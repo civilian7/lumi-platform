@@ -560,7 +560,7 @@ begin
   end;
   if Result then
     Result := Compile(Win32Dir + '\win32.dpk', ['-WB118000000'], LibDir, LibDir, [Win32Dir, LibDir], False);
-  for U in ['UI.Styles', 'UI.Rtti', 'UI.CommandLine', 'UI.Settings', 'UI.FormFile', 'UI.Graphics', 'UI.Controls', 'UI.Forms', 'UI.Automation', 'UI.StdCtrls', 'UI.Grids'] do
+  for U in ['UI.Styles', 'UI.Rtti', 'UI.CommandLine', 'UI.Settings', 'UI.FormFile', 'UI.Graphics', 'UI.Controls', 'UI.Timers', 'UI.Forms', 'UI.Automation', 'UI.StdCtrls', 'UI.Grids'] do
     if Result then
       Result := Compile(UIDir + '\' + U + '.pas', [], LibDir, LibDir, [UIDir, LibDir], False);
   if Result then

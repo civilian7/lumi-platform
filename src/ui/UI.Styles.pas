@@ -581,7 +581,7 @@ begin
       Continue;
     end;
     Advance;   // {
-    { @media (prefers-color-scheme: light | dark) { rules } }
+    // @media (prefers-color-scheme: light | dark) { rules }
     if Trim(Sel).StartsWith('@') then
     begin
       var Condition := LowerCase(StringReplace(Trim(Sel), ' ', '', [rfReplaceAll]));

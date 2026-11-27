@@ -22,6 +22,18 @@ uses
 type
   TAlign = (alNone, alTop, alBottom, alLeft, alRight, alClient);
 
+  TMouseButton = (mbLeft, mbRight, mbMiddle);
+
+  { The keys a focused control handles itself instead of the window: with wkTab
+    the Tab key reaches KeyDown instead of moving the focus (Delphi's
+    WM_GETDLGCODE answers). }
+  TWantKey = (wkArrows, wkTab, wkEnter, wkEscape);
+  TWantKeys = set of TWantKey;
+
+  { A mouse pointer shape; the values are Delphi's (crDefault: the window's). }
+  TCursor = type Integer;
+
+
   { What a control is to UI Automation (screen readers, test and RPA tools):
     UI.Automation maps it to a UIA control type. }
   TAutomationKind = (akCustom, akPane, akText, akButton, akEdit, akDataGrid, akWindow, akTitleBar);
@@ -53,6 +65,7 @@ type
     FTabOrder: Integer;
     FAlign: TAlign;
     FHint: string;
+    FCursor: TCursor;
     FAutomationProvider: IInterface;
     FStyleClass, FStyle: string;
     FStyleCache: array of record Gen: Integer; States: TStyleStates; Part: string; Style: TStyle; end;
@@ -84,11 +97,23 @@ type
     procedure MouseDown(X, Y: Single; AShift: TShiftState); virtual;
     procedure MouseUp(X, Y: Single; AShift: TShiftState); virtual;
     procedure MouseMove(X, Y: Single; AShift: TShiftState); virtual;
+    { The pointer came over the control (MouseLeave: it left it, or the window). }
+    procedure MouseEnter; virtual;
     procedure MouseLeave; virtual;
+    { Any button; the default passes the left one to MouseDown / MouseUp. }
+    procedure MouseButtonDown(AButton: TMouseButton; X, Y: Single; AShift: TShiftState); virtual;
+    procedure MouseButtonUp(AButton: TMouseButton; X, Y: Single; AShift: TShiftState); virtual;
     procedure MouseWheel(ADelta: Integer); virtual;
     procedure DoubleClick(X, Y: Single); virtual;
     procedure KeyDown(AKey: Word; AShift: TShiftState); virtual;
     procedure KeyChar(AChar: WideChar); virtual;
+    procedure KeyUp(AKey: Word; AShift: TShiftState); virtual;
+    function WantKeys: TWantKeys; virtual;
+    { The context menu key or a right click (X, Y in the control; -1, -1 from
+      the keyboard). AHandled := True stops it; else the parent is asked. }
+    procedure ContextPopup(X, Y: Single; var AHandled: Boolean); virtual;
+    { The pointer shape over (X, Y); the default is Cursor. }
+    function CursorAt(X, Y: Single): TCursor; virtual;
     procedure FocusChanged(AFocused: Boolean); virtual;
     procedure Tick; virtual;
     procedure LayoutChildren; virtual;
@@ -120,6 +145,8 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure SetBounds(ALeft, ATop, AWidth, AHeight: Single);
+    { Repaint (Delphi's name for Changed). Any thread. }
+    procedure Invalidate;
     { The window this control is drawn into (itself for a TWinControl). }
     function WindowControl: TWinControl;
     function Focused: Boolean;
@@ -142,6 +169,7 @@ type
     property TabOrder: Integer read FTabOrder write FTabOrder default 0;
     property Align: TAlign read FAlign write SetAlign default alNone;
     property Hint: string read FHint write FHint;
+    property Cursor: TCursor read FCursor write FCursor default 0;
     { CSS classes (.primary), separated by spaces }
     property StyleClass: string read FStyleClass write SetStyleClass;
     { the control's own declarations, last in the cascade: 'color: red; border-radius: 0' }
@@ -160,6 +188,7 @@ type
     FHover: TControl;
     FCapture: TControl;
     FPaintPosted: Boolean;
+    FTrackingLeave: Boolean;
     FDesigner: TDesigner;
     procedure SetDesigner(AValue: TDesigner);
     function ShiftState: TShiftState;
@@ -190,6 +219,15 @@ type
 const
   WM_UI_PAINT = WM_APP + 1;
 
+  crDefault = TCursor(0); crNone = TCursor(-1); crArrow = TCursor(-2); crCross = TCursor(-3);
+  crIBeam = TCursor(-4); crSizeNESW = TCursor(-6); crSizeNS = TCursor(-7); crSizeNWSE = TCursor(-8);
+  crSizeWE = TCursor(-9); crUpArrow = TCursor(-10); crHourGlass = TCursor(-11); crNo = TCursor(-18);
+  crAppStart = TCursor(-19); crHelp = TCursor(-20); crHandPoint = TCursor(-21); crSizeAll = TCursor(-22);
+  crHSplit = TCursor(-14); crVSplit = TCursor(-15); crDrag = TCursor(-12); crNoDrop = TCursor(-13);
+
+{ The system cursor for a TCursor (0 for crDefault and crNone). }
+function CursorHandle(ACursor: TCursor): HCURSOR;
+
 var
   { Set by UI.Automation: answers WM_GETOBJECT (True = handled, AResult set),
     and hears about focus, value changes and controls going away. }
@@ -206,6 +244,10 @@ procedure UILock;
 procedure UIUnlock;
 
 implementation
+
+const
+  { in Win32.UI.Controls (commctrl.h), which this unit does not otherwise need }
+  WM_MOUSELEAVE = $02A3;
 
 var
   GLock: CRITICAL_SECTION;
@@ -541,6 +583,35 @@ procedure TControl.MouseWheel(ADelta: Integer); begin end;
 procedure TControl.DoubleClick(X, Y: Single); begin end;
 procedure TControl.KeyDown(AKey: Word; AShift: TShiftState); begin end;
 procedure TControl.KeyChar(AChar: WideChar); begin end;
+procedure TControl.KeyUp(AKey: Word; AShift: TShiftState); begin end;
+procedure TControl.MouseEnter; begin end;
+function TControl.WantKeys: TWantKeys; begin Result := []; end;
+procedure TControl.ContextPopup(X, Y: Single; var AHandled: Boolean); begin end;
+function TControl.CursorAt(X, Y: Single): TCursor; begin Result := FCursor; end;
+procedure TControl.Invalidate; begin Changed; end;
+
+procedure TControl.MouseButtonDown(AButton: TMouseButton; X, Y: Single; AShift: TShiftState);
+begin
+  if AButton = mbLeft then
+    MouseDown(X, Y, AShift);
+end;
+
+procedure TControl.MouseButtonUp(AButton: TMouseButton; X, Y: Single; AShift: TShiftState);
+begin
+  if AButton = mbLeft then
+    MouseUp(X, Y, AShift);
+end;
+
+function CursorHandle(ACursor: TCursor): HCURSOR;
+begin
+  var Id: PWideChar := case ACursor of
+    crArrow: IDC_ARROW; crCross: IDC_CROSS; crIBeam: IDC_IBEAM; crSizeNESW: IDC_SIZENESW;
+    crSizeNS, crVSplit: IDC_SIZENS; crSizeNWSE: IDC_SIZENWSE; crSizeWE, crHSplit: IDC_SIZEWE;
+    crUpArrow: IDC_UPARROW; crHourGlass: IDC_WAIT; crNo, crNoDrop: IDC_NO; crAppStart: IDC_APPSTARTING;
+    crHelp: IDC_HELP; crHandPoint: IDC_HAND; crSizeAll, crDrag: IDC_SIZEALL;
+    else nil;
+  Result := if Id = nil then 0 else LoadCursorW(0, Id);
+end;
 procedure TControl.FocusChanged(AFocused: Boolean); begin end;
 procedure TControl.Tick; begin end;
 
@@ -780,6 +851,9 @@ begin
   if GetKeyState(VK_SHIFT) < 0 then Include(Result, ssShift);
   if GetKeyState(VK_CONTROL) < 0 then Include(Result, ssCtrl);
   if GetKeyState(VK_MENU) < 0 then Include(Result, ssAlt);
+  if GetKeyState(VK_LBUTTON) < 0 then Include(Result, ssLeft);
+  if GetKeyState(VK_RBUTTON) < 0 then Include(Result, ssRight);
+  if GetKeyState(VK_MBUTTON) < 0 then Include(Result, ssMiddle);
 end;
 
 procedure TWinControl.CollectTabStops(AControl: TControl; AList: TList);
@@ -904,24 +978,33 @@ begin
         SetWindowPos(FHandle, 0, Suggested^.Left, Suggested^.Top, Suggested^.Right - Suggested^.Left,
           Suggested^.Bottom - Suggested^.Top, SWP_NOZORDER or SWP_NOACTIVATE);
       end;
-    WM_LBUTTONDOWN:
+    WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN:
       begin
+        var Button := case AMsg of WM_RBUTTONDOWN: mbRight; WM_MBUTTONDOWN: mbMiddle; else mbLeft;
         C := Target(MouseX, MouseY, LX, LY);
         if C.FEnabled then
         begin
-          if C.CanFocus then C.SetFocus;
+          if (Button = mbLeft) and C.CanFocus then C.SetFocus;
           FCapture := C;
           SetCapture(FHandle);
-          C.MouseDown(LX, LY, ShiftState);
+          C.MouseButtonDown(Button, LX, LY, ShiftState);
         end;
       end;
-    WM_LBUTTONUP:
+    WM_LBUTTONUP, WM_RBUTTONUP, WM_MBUTTONUP:
       begin
+        var Button := case AMsg of WM_RBUTTONUP: mbRight; WM_MBUTTONUP: mbMiddle; else mbLeft;
         C := Target(MouseX, MouseY, LX, LY);
-        FCapture := nil;
-        ReleaseCapture;
+        { the capture ends with the last button released }
+        if GetKeyState(VK_LBUTTON) or GetKeyState(VK_RBUTTON) or GetKeyState(VK_MBUTTON) >= 0 then
+        begin
+          FCapture := nil;
+          ReleaseCapture;
+        end;
         if C.FEnabled then
-          C.MouseUp(LX, LY, ShiftState);
+          C.MouseButtonUp(Button, LX, LY, ShiftState);
+        { WM_CONTEXTMENU follows a right button up from DefWindowProc }
+        if Button = mbRight then
+          AHandled := False;
       end;
     WM_LBUTTONDBLCLK:
       begin
@@ -934,6 +1017,18 @@ begin
       end;
     WM_MOUSEMOVE:
       begin
+        { Track the leave only while the real pointer is over the window: a
+          posted WM_MOUSEMOVE (a test, an automation tool) with the pointer
+          elsewhere would otherwise get WM_MOUSELEAVE at once and lose :hover. }
+        var CursorPos: TPoint;
+        if not FTrackingLeave and GetCursorPos(CursorPos) and (WindowFromPoint(CursorPos) = FHandle) then
+        begin
+          var Track := Default(TRACKMOUSEEVENT_);
+          Track.cbSize := SizeOf(Track);
+          Track.dwFlags := TME_LEAVE;
+          Track.hwndTrack := FHandle;
+          FTrackingLeave := TrackMouseEvent(Track);
+        end;
         C := Target(MouseX, MouseY, LX, LY);
         if C <> FHover then
         begin
@@ -943,20 +1038,81 @@ begin
             FHover.Changed;   { :hover }
           end;
           FHover := C;
+          C.MouseEnter;
           C.Changed;
         end;
         C.MouseMove(LX, LY, ShiftState);
       end;
-    WM_MOUSEWHEEL:
+    WM_MOUSELEAVE:
+      begin
+        FTrackingLeave := False;
+        if Assigned(FHover) and not Assigned(FCapture) then
+        begin
+          FHover.MouseLeave;
+          FHover.Changed;
+          FHover := nil;
+        end;
+      end;
+    WM_SETCURSOR:
+      begin
+        AHandled := False;
+        if LoWord(ALParam) = HTCLIENT then
+        begin
+          var Pt: TPoint;
+          GetCursorPos(Pt);
+          ScreenToClient(FHandle, Pt);
+          C := Target(Pt.X / Scale, Pt.Y / Scale, LX, LY);
+          var Shape := CursorHandle(C.CursorAt(LX, LY));
+          if Shape <> 0 then
+          begin
+            SetCursor(Shape);
+            Result := 1;
+            AHandled := True;
+          end;
+        end;
+      end;
+    WM_CONTEXTMENU:
+      begin
+        var Pt: TPoint;
+        Pt.X := SmallInt(LoWord(ALParam));
+        Pt.Y := SmallInt(HiWord(ALParam));
+        var FromKeyboard := (Pt.X = -1) and (Pt.Y = -1);
+        if FromKeyboard then
+        begin
+          C := if Assigned(FFocused) then FFocused else Self;
+          LX := -1;
+          LY := -1;
+        end
+        else
+        begin
+          ScreenToClient(FHandle, Pt);
+          C := Target(Pt.X / Scale, Pt.Y / Scale, LX, LY);
+        end;
+        var Done := False;
+        while Assigned(C) and not Done do
+        begin
+          C.ContextPopup(LX, LY, Done);
+          if not Done and not FromKeyboard and Assigned(C.Parent) then
+          begin
+            LX += C.Left;
+            LY += C.Top;
+          end;
+          C := C.Parent;
+        end;
+        AHandled := Done;
+      end;    WM_MOUSEWHEEL:
       if Assigned(FHover) then
         FHover.MouseWheel(SmallInt(HiWord(AWParam)))
       else if Assigned(FFocused) then
         FFocused.MouseWheel(SmallInt(HiWord(AWParam)));
     WM_KEYDOWN:
-      if (AWParam = VK_TAB) then
+      if (AWParam = VK_TAB) and not (Assigned(FFocused) and (wkTab in FFocused.WantKeys)) then
         FocusNext(GetKeyState(VK_SHIFT) < 0)
       else if Assigned(FFocused) then
         FFocused.KeyDown(Word(AWParam), ShiftState);
+    WM_KEYUP:
+      if Assigned(FFocused) then
+        FFocused.KeyUp(Word(AWParam), ShiftState);
     WM_CHAR:
       if Assigned(FFocused) and (AWParam >= 32) then
         FFocused.KeyChar(WideChar(AWParam));

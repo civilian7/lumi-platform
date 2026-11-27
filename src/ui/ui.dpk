@@ -16,6 +16,7 @@ contains
   UI.FormFile,
   UI.Graphics,
   UI.Controls,
+  UI.Timers,
   UI.Forms,
   UI.Automation,
   UI.StdCtrls,

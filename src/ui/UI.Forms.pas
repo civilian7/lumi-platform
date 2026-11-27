@@ -125,8 +125,16 @@ type
   EElevatedTaskError = class(Exception);
 
   { The application host: one per process, see Application. }
+  { Every message the application loop takes, before it is dispatched: Handled
+    := True keeps it from its window (Delphi's Application.OnMessage). }
+  TMessageEvent = procedure(var Msg: MSG; var Handled: Boolean) of object;
+  { The queue is empty: Done := False to be called again at once (Delphi's OnIdle). }
+  TIdleEvent = procedure(Sender: TObject; var Done: Boolean) of object;
+
   TApplication = class(TComponent)
   private
+    FOnMessage: TMessageEvent;
+    FOnIdle: TIdleEvent;
     FMainForm: TForm;
     FTerminated: Boolean;
     FOnException: TExceptionEvent;
@@ -162,6 +170,9 @@ type
     procedure HandOver;
     function RunElevatedRequest: Boolean;
     function RunTask(const AName: string; const AArgs: TStringArray): Integer;
+    { one message through OnMessage, translation and dispatch; False: WM_QUIT }
+    function HandleOne(var M: MSG): Boolean;
+    procedure Idle;
   public
     destructor Destroy; override;
     { Before Initialize: Title, Company, AppUserModelID, MaxInstances and the
@@ -177,6 +188,11 @@ type
     property MainForm: TForm read FMainForm;
     property Terminated: Boolean read FTerminated;
     property LastError: string read FLastError;
+    { see TMessageEvent, TIdleEvent }
+    property OnMessage: TMessageEvent read FOnMessage write FOnMessage;
+    property OnIdle: TIdleEvent read FOnIdle write FOnIdle;
+    { Handle one message, or be idle (and wait) when there is none }
+    procedure HandleMessage;
     property OnException: TExceptionEvent read FOnException write FOnException;
     { Unattended runs (self-tests, tools): forms never take the foreground and
       sit outside the visible desktop, so they neither steal the user's focus
@@ -1080,24 +1096,55 @@ begin
 end;
 
 procedure TApplication.Run;
-var
-  M: MSG;
 begin
   if Assigned(FMainForm) then
     FMainForm.Show;
-  while not FTerminated and GetMessageW(M, 0, 0, 0) do
-  begin
-    if (M.hwnd = 0) and (M.message = WM_UI_SYNC) then
-    begin
-      CheckSynchronize;
-      Continue;
-    end;
-    if DropDeviceInput(M.message) then
-      Continue;
-    TranslateMessage(M);
-    DispatchMessageW(M);
-  end;
+  while not FTerminated do
+    HandleMessage;
   FTerminated := True;
+end;
+
+function TApplication.HandleOne(var M: MSG): Boolean;
+begin
+  Result := M.message <> WM_QUIT;
+  if not Result then
+    Exit;
+  if (M.hwnd = 0) and (M.message = WM_UI_SYNC) then
+  begin
+    CheckSynchronize;
+    Exit;
+  end;
+  if DropDeviceInput(M.message) then
+    Exit;
+  var Handled := False;
+  if Assigned(FOnMessage) then
+    FOnMessage(M, Handled);
+  if Handled then
+    Exit;
+  TranslateMessage(M);
+  DispatchMessageW(M);
+end;
+
+procedure TApplication.Idle;
+begin
+  var Done := True;
+  if Assigned(FOnIdle) then
+    FOnIdle(Self, Done);
+  if Done and not FTerminated then
+    WaitMessage;
+end;
+
+procedure TApplication.HandleMessage;
+var
+  M: MSG;
+begin
+  if PeekMessageW(M, 0, 0, 0, PM_REMOVE) then
+  begin
+    if not HandleOne(M) then
+      FTerminated := True;
+  end
+  else
+    Idle;
 end;
 
 procedure TApplication.Terminate;
@@ -1111,19 +1158,11 @@ var
   M: MSG;
 begin
   while PeekMessageW(M, 0, 0, 0, PM_REMOVE) do
-  begin
-    if M.message = WM_QUIT then
+    if not HandleOne(M) then
     begin
       FTerminated := True;
       Exit;
     end;
-    if (M.hwnd = 0) and (M.message = WM_UI_SYNC) then
-      Continue;
-    if DropDeviceInput(M.message) then
-      Continue;
-    TranslateMessage(M);
-    DispatchMessageW(M);
-  end;
   CheckSynchronize;
 end;
 

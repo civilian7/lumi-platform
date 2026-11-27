@@ -24,6 +24,11 @@ type
 
   TMouseButton = (mbLeft, mbRight, mbMiddle);
 
+  { Which edges of its parent a control keeps its distance to when the parent
+    is resized (alNone controls; Delphi's). Left and right: it stretches. }
+  TAnchorKind = (akLeft, akTop, akRight, akBottom);
+  TAnchors = set of TAnchorKind;
+
   { The keys a focused control handles itself instead of the window: with wkTab
     the Tab key reaches KeyDown instead of moving the focus (Delphi's
     WM_GETDLGCODE answers). }
@@ -54,6 +59,9 @@ type
     function IsDesignMsg(AForm: TWinControl; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): Boolean; virtual; abstract;
     { After the controls are painted; the canvas origin is the client area. }
     procedure PaintOverlay(AForm: TWinControl; ACanvas: TCanvas); virtual;
+    { Something on the form changed outside the designer's own edits (a
+      control's in-place editor); the host marks the form modified. }
+    procedure Modified; virtual;
   end;
 
   TControl = class(TComponent)
@@ -64,6 +72,10 @@ type
     FVisible, FEnabled, FTabStop: Boolean;
     FTabOrder: Integer;
     FAlign: TAlign;
+    FAnchors: TAnchors;
+    { the size the children were last laid out for (anchors follow the change) }
+    FLaidOutWidth, FLaidOutHeight: Single;
+    FLaidOut: Boolean;
     FHint: string;
     FCursor: TCursor;
     FAutomationProvider: IInterface;
@@ -71,7 +83,6 @@ type
     FStyleCache: array of record Gen: Integer; States: TStyleStates; Part: string; Style: TStyle; end;
     procedure SetStyleClass(const AValue: string);
     procedure SetStyle(const AValue: string);
-    procedure SetParent(AValue: TControl);
     function GetLeft: Single;
     function GetTop: Single;
     function GetWidth: Single;
@@ -85,10 +96,17 @@ type
     function GetEnabled: Boolean;
     procedure SetEnabled(AValue: Boolean);
     procedure SetAlign(AValue: TAlign);
+    function GetMouseCapture: Boolean;
+    procedure SetMouseCapture(AValue: Boolean);
     function GetChildCount: Integer;
     function GetChild(AIndex: Integer): TControl;
   protected
     procedure SetParentComponent(AParent: TComponent); override;
+    { Moves the control under another parent (nil: none). }
+    procedure SetParent(AValue: TControl); virtual;
+    { The area the aligned children are laid out in (Align); the whole control
+      by default. A control with a border or padding returns less. }
+    function AlignRect: TRectF; virtual;
     function GetParentComponent: TComponent; override;
     function HasParent: Boolean; override;
     { Call after changing anything that affects the picture. Any thread. }
@@ -105,9 +123,9 @@ type
     procedure MouseButtonUp(AButton: TMouseButton; X, Y: Single; AShift: TShiftState); virtual;
     procedure MouseWheel(ADelta: Integer); virtual;
     procedure DoubleClick(X, Y: Single); virtual;
-    procedure KeyDown(AKey: Word; AShift: TShiftState); virtual;
+    procedure KeyDown(var AKey: Word; AShift: TShiftState); virtual;
     procedure KeyChar(AChar: WideChar); virtual;
-    procedure KeyUp(AKey: Word; AShift: TShiftState); virtual;
+    procedure KeyUp(var AKey: Word; AShift: TShiftState); virtual;
     function WantKeys: TWantKeys; virtual;
     { The context menu key or a right click (X, Y in the control; -1, -1 from
       the keyboard). AHandled := True stops it; else the parent is asked. }
@@ -117,6 +135,11 @@ type
     procedure FocusChanged(AFocused: Boolean); virtual;
     procedure Tick; virtual;
     procedure LayoutChildren; virtual;
+    { After the size changed (SetBounds or the parent's layout); UI thread. }
+    procedure Resize; virtual;
+    { After Enabled / Visible changed. }
+    procedure EnabledChanged; virtual;
+    procedure VisibleChanged; virtual;
     { Tell automation clients that the value (AutomationValue) changed. }
     procedure AutomationValueChanged;
   public
@@ -145,12 +168,18 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure SetBounds(ALeft, ATop, AWidth, AHeight: Single);
+    { Draw over (BringToFront) or under (SendToBack) the parent's other children. }
+    procedure BringToFront;
+    procedure SendToBack;
+    { Mouse input goes to this control until released (also while the
+      pointer is outside it); set while a button is down, released on the last up. }
+    property MouseCapture: Boolean read GetMouseCapture write SetMouseCapture;
     { Repaint (Delphi's name for Changed). Any thread. }
-    procedure Invalidate;
+    procedure Invalidate; virtual;
     { The window this control is drawn into (itself for a TWinControl). }
     function WindowControl: TWinControl;
     function Focused: Boolean;
-    procedure SetFocus;
+    procedure SetFocus; virtual;
     function CanFocus: Boolean;
     { position of this control relative to its window's client area }
     procedure FormOrigin(out X, Y: Single);
@@ -168,6 +197,7 @@ type
     property TabStop: Boolean read FTabStop write FTabStop default False;
     property TabOrder: Integer read FTabOrder write FTabOrder default 0;
     property Align: TAlign read FAlign write SetAlign default alNone;
+    property Anchors: TAnchors read FAnchors write FAnchors default [akLeft, akTop];
     property Hint: string read FHint write FHint;
     property Cursor: TCursor read FCursor write FCursor default 0;
     { CSS classes (.primary), separated by spaces }
@@ -269,6 +299,7 @@ begin
   inherited Create(AOwner);
   FChildren := TList.Create;
   FVisible := True;
+  FAnchors := [akLeft, akTop];
   FEnabled := True;
   FWidth := 100;
   FHeight := 24;
@@ -391,6 +422,7 @@ end;
 
 procedure TControl.SetBounds(ALeft, ATop, AWidth, AHeight: Single);
 begin
+  var Resized := (AWidth <> FWidth) or (AHeight <> FHeight);
   UILock;
   try
     FLeft := ALeft;
@@ -403,6 +435,8 @@ begin
   finally
     UIUnlock;
   end;
+  if Resized then
+    Resize;
   Changed;
 end;
 
@@ -415,11 +449,14 @@ procedure TControl.SetVisible(AValue: Boolean);
 begin
   UILock;
   try
+    if FVisible = AValue then
+      Exit;
     FVisible := AValue;
     if Assigned(FParent) then FParent.LayoutChildren;
   finally
     UIUnlock;
   end;
+  VisibleChanged;
   Changed;
 end;
 
@@ -430,7 +467,10 @@ end;
 
 procedure TControl.SetEnabled(AValue: Boolean);
 begin
+  if FEnabled = AValue then
+    Exit;
   UILock; try FEnabled := AValue; finally UIUnlock; end;
+  EnabledChanged;
   Changed;
 end;
 
@@ -543,10 +583,35 @@ var
   C: TControl;
   L, T, R, B: Single;
 begin
-  L := 0;
-  T := 0;
-  R := FWidth;
-  B := FHeight;
+  { the sizes before, to tell the children whose size this changes }
+  var OldSizes: TArray<TPointF>;
+  SetLength(OldSizes, FChildren.Count);
+  for I := 0 to FChildren.Count - 1 do
+    OldSizes[I] := PointF(TControl(FChildren[I]).FWidth, TControl(FChildren[I]).FHeight);
+  { anchored (alNone) children follow the change of this control's size }
+  if FLaidOut then
+  begin
+    var DW := FWidth - FLaidOutWidth;
+    var DH := FHeight - FLaidOutHeight;
+    if (DW <> 0) or (DH <> 0) then
+      for I := 0 to FChildren.Count - 1 do
+      begin
+        C := TControl(FChildren[I]);
+        if C.FAlign <> alNone then Continue;
+        if akRight in C.FAnchors then
+          if akLeft in C.FAnchors then C.FWidth := C.FWidth + DW else C.FLeft := C.FLeft + DW;
+        if akBottom in C.FAnchors then
+          if akTop in C.FAnchors then C.FHeight := C.FHeight + DH else C.FTop := C.FTop + DH;
+      end;
+  end;
+  FLaidOutWidth := FWidth;
+  FLaidOutHeight := FHeight;
+  FLaidOut := True;
+  var Area := AlignRect;
+  L := Area.Left;
+  T := Area.Top;
+  R := Area.Right;
+  B := Area.Bottom;
   for I := 0 to FChildren.Count - 1 do
   begin
     C := TControl(FChildren[I]);
@@ -568,7 +633,69 @@ begin
     end;
   end;
   for I := 0 to FChildren.Count - 1 do
-    TControl(FChildren[I]).LayoutChildren;
+  begin
+    C := TControl(FChildren[I]);
+    C.LayoutChildren;
+    if (I < Length(OldSizes)) and ((OldSizes[I].X <> C.FWidth) or (OldSizes[I].Y <> C.FHeight)) then
+      C.Resize;
+  end;
+end;
+
+procedure TControl.Resize; begin end;
+
+function TControl.AlignRect: TRectF;
+begin
+  Result := Types.RectF(0, 0, FWidth, FHeight);
+end;
+procedure TControl.EnabledChanged; begin end;
+procedure TControl.VisibleChanged; begin end;
+
+procedure TControl.BringToFront;
+begin
+  UILock;
+  try
+    if Assigned(FParent) and (FParent.FChildren.Remove(Self) >= 0) then
+      FParent.FChildren.Add(Self);
+  finally
+    UIUnlock;
+  end;
+  Changed;
+end;
+
+procedure TControl.SendToBack;
+begin
+  UILock;
+  try
+    if Assigned(FParent) and (FParent.FChildren.Remove(Self) >= 0) then
+      FParent.FChildren.Insert(0, Self);
+  finally
+    UIUnlock;
+  end;
+  Changed;
+end;
+
+function TControl.GetMouseCapture: Boolean;
+begin
+  var W := WindowControl;
+  Result := Assigned(W) and (W.FCapture = Self);
+end;
+
+procedure TControl.SetMouseCapture(AValue: Boolean);
+begin
+  var W := WindowControl;
+  if not Assigned(W) then
+    Exit;
+  if AValue then
+  begin
+    W.FCapture := Self;
+    if W.FHandle <> 0 then
+      SetCapture(W.FHandle);
+  end
+  else if W.FCapture = Self then
+  begin
+    W.FCapture := nil;
+    ReleaseCapture;
+  end;
 end;
 
 procedure TControl.Paint(ACanvas: TCanvas);
@@ -581,9 +708,9 @@ procedure TControl.MouseMove(X, Y: Single; AShift: TShiftState); begin end;
 procedure TControl.MouseLeave; begin end;
 procedure TControl.MouseWheel(ADelta: Integer); begin end;
 procedure TControl.DoubleClick(X, Y: Single); begin end;
-procedure TControl.KeyDown(AKey: Word; AShift: TShiftState); begin end;
+procedure TControl.KeyDown(var AKey: Word; AShift: TShiftState); begin end;
 procedure TControl.KeyChar(AChar: WideChar); begin end;
-procedure TControl.KeyUp(AKey: Word; AShift: TShiftState); begin end;
+procedure TControl.KeyUp(var AKey: Word; AShift: TShiftState); begin end;
 procedure TControl.MouseEnter; begin end;
 function TControl.WantKeys: TWantKeys; begin Result := []; end;
 procedure TControl.ContextPopup(X, Y: Single; var AHandled: Boolean); begin end;
@@ -753,6 +880,10 @@ begin
     UIUnlock;
   end;
   PostMessageW(FHandle, WM_UI_PAINT, 0, 0);
+end;
+
+procedure TDesigner.Modified;
+begin
 end;
 
 procedure TDesigner.PaintOverlay(AForm: TWinControl; ACanvas: TCanvas);
@@ -1109,10 +1240,17 @@ begin
       if (AWParam = VK_TAB) and not (Assigned(FFocused) and (wkTab in FFocused.WantKeys)) then
         FocusNext(GetKeyState(VK_SHIFT) < 0)
       else if Assigned(FFocused) then
-        FFocused.KeyDown(Word(AWParam), ShiftState);
+      begin
+        { a control that handles the key sets it to 0 }
+        var Key := Word(AWParam);
+        FFocused.KeyDown(Key, ShiftState);
+      end;
     WM_KEYUP:
       if Assigned(FFocused) then
-        FFocused.KeyUp(Word(AWParam), ShiftState);
+      begin
+        var Key := Word(AWParam);
+        FFocused.KeyUp(Key, ShiftState);
+      end;
     WM_CHAR:
       if Assigned(FFocused) and (AWParam >= 32) then
         FFocused.KeyChar(WideChar(AWParam));

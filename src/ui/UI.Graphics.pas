@@ -45,6 +45,9 @@ type
     procedure PopClip;
     property OriginX: Single read FOriginX;
     property OriginY: Single read FOriginY;
+    { The render target being painted (nil outside a paint): for controls
+      that draw with Direct2D themselves. Set its transform back when done. }
+    property Target: ID2D1RenderTarget read FTarget;
   end;
 
 { The process-wide factories, created on first use. }

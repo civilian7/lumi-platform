@@ -54,7 +54,7 @@ type
     procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
     procedure DoubleClick(X, Y: Single); override;
     procedure MouseWheel(ADelta: Integer); override;
-    procedure KeyDown(AKey: Word; AShift: TShiftState); override;
+    procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     procedure KeyChar(AChar: WideChar); override;
     procedure Tick; override;
   public
@@ -358,7 +358,7 @@ begin
   Changed;
 end;
 
-procedure TGrid.KeyDown(AKey: Word; AShift: TShiftState);
+procedure TGrid.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   if FEditing then
   begin

@@ -40,7 +40,7 @@ type
     procedure MouseUp(X, Y: Single; AShift: TShiftState); override;
     procedure MouseMove(X, Y: Single; AShift: TShiftState); override;
     procedure MouseLeave; override;
-    procedure KeyDown(AKey: Word; AShift: TShiftState); override;
+    procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     procedure FocusChanged(AFocused: Boolean); override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -72,7 +72,7 @@ type
   protected
     procedure Paint(ACanvas: TCanvas); override;
     procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
-    procedure KeyDown(AKey: Word; AShift: TShiftState); override;
+    procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     procedure KeyChar(AChar: WideChar); override;
     procedure FocusChanged(AFocused: Boolean); override;
     procedure Tick; override;
@@ -214,7 +214,7 @@ begin
   Changed;
 end;
 
-procedure TButton.KeyDown(AKey: Word; AShift: TShiftState);
+procedure TButton.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   if AKey in [VK_RETURN, VK_SPACE] then
     Click;
@@ -304,7 +304,7 @@ begin
   Changed;
 end;
 
-procedure TEdit.KeyDown(AKey: Word; AShift: TShiftState);
+procedure TEdit.KeyDown(var AKey: Word; AShift: TShiftState);
 var
   T: string;
   C: Integer;

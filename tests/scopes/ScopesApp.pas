@@ -1,0 +1,17 @@
+program ScopesApp;
+
+{ lumi.json "unitScopes": ["UI", "Data"] - short unit names resolve to the
+  platform's (Forms is UI.Forms, Window is Data.Window). }
+
+uses
+  Forms, StdCtrls, Styles, Window;
+
+var
+  B: TButton;
+  D: TDataWindow;
+begin
+  B := nil;
+  D := nil;
+  if (B = nil) and (D = nil) and (CssColor('oklch(0.6 0.1 250)').A = 1) then
+    ExitCode := 0;
+end.

@@ -1,0 +1,27 @@
+# build output: lumi lib, build-tools.ps1, lumi build/test
+/bin/
+/lib/
+/redist/
+/out/
+**/out/
+tools/win32gen/bin/
+tools/win32gen/obj/
+
+# compiler and tool leftovers
+*.ppu
+*.o
+*.a
+*.fcp
+*.fpl
+*.exe
+*.dll
+*.res
+*.compiled
+__pycache__/
+*.pyc
+
+# editors and the OS
+.vs/
+.vscode/
+*.swp
+Thumbs.db

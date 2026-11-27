@@ -1,0 +1,75 @@
+package rtl;
+
+{ The RTL shared by every module of a platform application: one System, one
+  heap, one class registry. Run-only: linked with -FP, never installed.
+
+  Two layers:
+    FPC        System/ObjPas (always in), SysUtils, Classes, ... the language
+               runtime the compiler and mORMot depend on; Rtti and the
+               generic collections, which reach into System's internals
+               and so must not be linked into another package.
+    mORMot     JSON, HTTP client and server, threads, logging, crypto, ORM,
+               REST and interface services (MoonORMot, from the toolchain).
+               It must live in this package: its assembler calls RTL helpers
+               and its data references RTL class tables directly, which a
+               package boundary cannot carry.
+
+  fpjson and fphttpclient are not part of the platform: use mormot.core.json /
+  mormot.core.variants and mormot.net.client. }
+{$RUNONLY}
+{$I package.inc}
+
+{ system and objpas are part of every package already (the compiler loads
+  them first); naming them again is a duplicate. }
+contains
+  sysutils,
+  classes,
+  types,
+  typinfo,
+  rtti,
+  generics.strings,
+  generics.memoryexpanders,
+  generics.helpers,
+  generics.hashes,
+  generics.defaults,
+  generics.collections,
+  math,
+  windows,
+  messages,
+  syncobjs,
+  contnrs,
+  variants,
+  mormot.core.base,
+  mormot.core.os,
+  mormot.core.unicode,
+  mormot.core.text,
+  mormot.core.datetime,
+  mormot.core.rtti,
+  mormot.core.buffers,
+  mormot.core.data,
+  mormot.core.variants,
+  mormot.core.json,
+  mormot.core.log,
+  mormot.core.threads,
+  mormot.core.perf,
+  mormot.core.search,
+  mormot.crypt.core,
+  mormot.crypt.secure,
+  mormot.net.sock,
+  mormot.net.http,
+  mormot.net.client,
+  mormot.net.server,
+  mormot.net.async,
+  mormot.db.core,
+  mormot.orm.base,
+  mormot.orm.core,
+  mormot.rest.core,
+  mormot.rest.server,
+  mormot.rest.client,
+  mormot.rest.http.server,
+  mormot.rest.http.client,
+  mormot.soa.core,
+  mormot.soa.server,
+  mormot.soa.client;
+
+end.

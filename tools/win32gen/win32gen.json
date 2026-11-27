@@ -1,0 +1,61 @@
+{
+  // What to generate. A "Windows.Win32.*" entry takes the whole namespace
+  // (Unicode functions only); any other entry is one symbol from anywhere.
+  // Everything they need comes along. Paths are relative to the platform root.
+  "output": "src/win32",
+  "unitPrefix": "Win32",
+  "include": [
+    "Windows.Win32.Foundation",
+    "Windows.Win32.UI.HiDpi",
+    "Windows.Win32.UI.WindowsAndMessaging",
+    "Windows.Win32.UI.Input.KeyboardAndMouse",
+    "Windows.Win32.Graphics.Gdi",
+    "Windows.Win32.Graphics.Dwm",
+    "Windows.Win32.Graphics.Direct2D",
+    "Windows.Win32.Graphics.Direct2D.Common",
+    "Windows.Win32.Graphics.DirectWrite",
+    "Windows.Win32.System.Threading",
+    "Windows.Win32.System.LibraryLoader",
+    "Windows.Win32.System.DataExchange",
+    "Windows.Win32.UI.Input",
+    "Windows.Win32.UI.Input.Ime",
+    "Windows.Win32.UI.Controls",
+    "Windows.Win32.UI.Controls.Dialogs",
+    "Windows.Win32.UI.Shell",
+    "Windows.Win32.UI.Shell.Common",
+    "Windows.Win32.UI.Shell.PropertiesSystem",
+    "Windows.Win32.UI.Accessibility",
+    "Windows.Win32.Graphics.Printing",
+    "Windows.Win32.Graphics.Imaging",
+    "Windows.Win32.Graphics.Dxgi",
+    "Windows.Win32.Graphics.Dxgi.Common",
+    "Windows.Win32.Graphics.Direct3D",
+    "Windows.Win32.Graphics.Direct3D11",
+    "Windows.Win32.Storage.Xps",
+    "Windows.Win32.Storage.Xps.Printing",
+    "Windows.Win32.System.Com",
+    "Windows.Win32.System.Com.StructuredStorage",
+    "Windows.Win32.System.Ole",
+    "Windows.Win32.System.Registry",
+    "Windows.Win32.System.Kernel",
+    "Windows.Win32.System.SystemInformation",
+    "Windows.Win32.System.SystemServices",
+    "Windows.Win32.System.Memory",
+    "Windows.Win32.Security",
+    "Windows.Win32.Globalization",
+    "Windows.Win32.Storage.FileSystem",
+    "Windows.Win32.Security.Credentials",
+    "Windows.Win32.Security.Authorization",
+    "Windows.Win32.System.Environment",
+    "Windows.Win32.System.Console",
+    "PrintWindow",
+    "MODIFIERKEYS_FLAGS"
+  ],
+  "exclude": [],
+  // SDK macros (FAILED, LOWORD, MAKELPARAM, ...): written by hand, shipped with the generated units
+  "handWritten": [ "tools/win32gen/Win32.Macros.pas" ],
+  // DECLSPEC_ALIGN that the metadata leaves out (found by the MSVC size check)
+  "align": {
+    "SLIST_ENTRY": { "alignment": 16, "padding": "_Padding: Pointer;" }
+  }
+}

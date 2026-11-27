@@ -1,0 +1,60 @@
+win32gen: 63 units, 7624 types, 5238 functions, 45602 constants, metadata 71.0.45-preview
+renamed type INITCOMMONCONTROLSEX -> INITCOMMONCONTROLSEX_ (a constant or function has the same name)
+renamed type VARCMP -> VARCMP_ (a constant or function has the same name)
+renamed type OLECREATE -> OLECREATE_ (a constant or function has the same name)
+renamed type OLEUIINSERTOBJECTW -> OLEUIINSERTOBJECTW_ (a constant or function has the same name)
+renamed type OLEUIPASTESPECIALW -> OLEUIPASTESPECIALW_ (a constant or function has the same name)
+renamed type OLEUIEDITLINKSW -> OLEUIEDITLINKSW_ (a constant or function has the same name)
+renamed type OLEUICHANGEICONW -> OLEUICHANGEICONW_ (a constant or function has the same name)
+renamed type OLEUICONVERTW -> OLEUICONVERTW_ (a constant or function has the same name)
+renamed type OLEUIBUSYW -> OLEUIBUSYW_ (a constant or function has the same name)
+renamed type OLEUICHANGESOURCEW -> OLEUICHANGESOURCEW_ (a constant or function has the same name)
+renamed type CONSOLECONTROL -> CONSOLECONTROL_ (a constant or function has the same name)
+renamed type CHOOSECOLORW -> CHOOSECOLORW_ (a constant or function has the same name)
+renamed type CHOOSEFONTW -> CHOOSEFONTW_ (a constant or function has the same name)
+renamed type PRINTDLGW -> PRINTDLGW_ (a constant or function has the same name)
+renamed type PRINTDLGEXW -> PRINTDLGEXW_ (a constant or function has the same name)
+renamed type PAGESETUPDLGW -> PAGESETUPDLGW_ (a constant or function has the same name)
+renamed type TRACKMOUSEEVENT -> TRACKMOUSEEVENT_ (a constant or function has the same name)
+renamed type INPUT -> INPUT_ (would hide the RTL's INPUT)
+renamed type CONSOLEENDTASK -> CONSOLEENDTASK_ (a constant or function has the same name)
+renamed type CONSOLESETFOREGROUND -> CONSOLESETFOREGROUND_ (a constant or function has the same name)
+renamed type ABORTPATH -> ABORTPATH_ (a constant or function has the same name)
+renamed type VK_F -> VK_F_ (a constant or function has the same name)
+renamed enum member UCOL_EQUAL -> UCOL_EQUAL_ (a function has the same name)
+renamed enum member UCOL_GREATER -> UCOL_GREATER_ (a function has the same name)
+renamed enum member UCNV_RESET -> UCNV_RESET_ (a function has the same name)
+renamed enum member UCNV_CLOSE -> UCNV_CLOSE_ (a function has the same name)
+renamed enum member UCNV_CLONE -> UCNV_CLONE_ (a function has the same name)
+renamed constant SETMITERLIMIT -> SETMITERLIMIT_ (a function has the same name)
+renamed constant STRETCHBLT -> STRETCHBLT_ (a function has the same name)
+constant not representable: SECURITY_NULL_SID_AUTHORITY (SID_IDENTIFIER_AUTHORITY)
+constant not representable: SECURITY_WORLD_SID_AUTHORITY (SID_IDENTIFIER_AUTHORITY)
+constant not representable: SECURITY_LOCAL_SID_AUTHORITY (SID_IDENTIFIER_AUTHORITY)
+constant not representable: SECURITY_CREATOR_SID_AUTHORITY (SID_IDENTIFIER_AUTHORITY)
+constant not representable: SECURITY_NON_UNIQUE_AUTHORITY (SID_IDENTIFIER_AUTHORITY)
+constant not representable: SECURITY_NT_AUTHORITY (SID_IDENTIFIER_AUTHORITY)
+constant not representable: SECURITY_RESOURCE_MANAGER_AUTHORITY (SID_IDENTIFIER_AUTHORITY)
+constant not representable: SECURITY_APP_PACKAGE_AUTHORITY (SID_IDENTIFIER_AUTHORITY)
+constant not representable: SECURITY_MANDATORY_LABEL_AUTHORITY (SID_IDENTIFIER_AUTHORITY)
+constant not representable: SECURITY_SCOPED_POLICY_ID_AUTHORITY (SID_IDENTIFIER_AUTHORITY)
+constant not representable: SECURITY_AUTHENTICATION_AUTHORITY (SID_IDENTIFIER_AUTHORITY)
+constant not representable: SECURITY_PROCESS_TRUST_AUTHORITY (SID_IDENTIFIER_AUTHORITY)
+constant not representable: CONDITION_VARIABLE_INIT (CONDITION_VARIABLE)
+constant not representable: SRWLOCK_INIT (SRWLOCK)
+constant not representable: INIT_ONCE_STATIC_INIT (INIT_ONCE)
+varargs skipped: utrace_format
+varargs skipped: u_formatMessage
+varargs skipped: u_parseMessage
+varargs skipped: u_formatMessageWithError
+varargs skipped: u_parseMessageWithError
+varargs skipped: umsg_format
+varargs skipped: umsg_parse
+varargs skipped: OleUIPromptUserW
+varargs skipped: ShellMessageBoxW
+varargs skipped: wnsprintfW
+varargs skipped: AuthzInitializeObjectAccessAuditEvent
+varargs skipped: AuthzInitializeObjectAccessAuditEvent2
+varargs skipped: AuthzReportSecurityEvent
+varargs skipped: wsprintfW
+shared types (Win32.Core.Shell): Win32.Data.Xml.MsXml, Win32.Graphics.DirectComposition, Win32.Storage.FileSystem, Win32.System.Com, Win32.System.Com.StructuredStorage, Win32.System.Console, Win32.System.Ole, Win32.System.Search, Win32.System.SystemInformation, Win32.System.SystemServices, Win32.System.Threading, Win32.System.Variant, Win32.UI.Controls, Win32.UI.Controls.Dialogs, Win32.UI.Shell, Win32.UI.Shell.Common, Win32.UI.Shell.PropertiesSystem, Win32.UI.WindowsAndMessaging

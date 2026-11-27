@@ -1,0 +1,240 @@
+"""Platform MVP tests. Run: python -I tests/run_tests.py
+
+1. customers sample: `lumi test` (build, form check, REST server, self-test)
+2. negative projects: the build fails with the expected codes at the expected lines
+3. language server: an LSP session publishes the same diagnostics
+4. generated Windows bindings (src/win32): structure sizes equal MSVC's
+5. design host: lumidesign loads the design-time packages and checks design mode
+6. repeatability: the sample's self-test three more times (tests/stress.ps1 -Runs 40 for a long run)
+
+Exit code 0 when every check passes. Prints one line per check."""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+LUMI = ROOT / 'bin' / 'lumi.exe'
+LSP = ROOT / 'bin' / 'lumilsp.exe'
+FLAGS = 0x08000000 if os.name == 'nt' else 0
+failures = []
+
+
+def check(ok, name, detail=''):
+    print(('[OK]   ' if ok else '[FAIL] ') + name + (f'  ({detail})' if detail else ''))
+    if not ok:
+        failures.append(name)
+
+
+def lumi(command, project):
+    run = subprocess.run([str(LUMI), command, str(project), '--json'], capture_output=True,
+                         timeout=900, creationflags=FLAGS)
+    text = run.stdout.decode('utf-8', errors='replace').strip().splitlines()
+    return run.returncode, json.loads(text[-1]) if text else {}
+
+
+def codes_at(result):
+    return {(Path(d['file']).name, d['line'], d['code']) for d in result.get('diagnostics', [])}
+
+
+# 1. sample
+code, result = lumi('test', ROOT / 'samples' / 'customers')
+checks = result.get('checks', [])
+check(code == 0 and result.get('ok'), 'customers: lumi test', f'{sum(c["pass"] for c in checks)}/{len(checks)} self-test checks')
+
+# 2a. a $MODE directive is a build error
+code, result = lumi('build', ROOT / 'tests' / 'negative' / 'mode-violation')
+check(code == 1 and ('ModeApp.pas', 3, 'LUMI0001') in codes_at(result), 'mode directive rejected (LUMI0001)',
+      str(sorted(codes_at(result))))
+
+# 2b. every kind of form-file mistake is a build error at its line
+code, result = lumi('build', ROOT / 'tests' / 'negative' / 'bad-form')
+got = codes_at(result)
+expected = {
+    ('BadForm.form', 5, 'LUMI1002'),   # Colour: no such property
+    ('BadForm.form', 9, 'LUMI1004'),   # Align = alMiddle: no such enum value
+    ('BadForm.form', 10, 'LUMI1005'),  # OnClick = CancelClick: no such handler
+    ('BadForm.form', 12, 'LUMI1001'),  # TNothing: no such class
+    ('BadForm.form', 15, 'LUMI1006'),  # DataSource = NoSuchData: no such component
+    ('BadForm.form', 16, 'LUMI1003'),  # Width = 'wide': not a number
+}
+# 2c. every kind of style sheet mistake is a build error at its line (BadForm.css)
+expected_css = {
+    ('BadForm.css', 3, 'LUMI2002'),   # colour: no such property
+    ('BadForm.css', 6, 'LUMI2003'),   # border-radius: wide
+    ('BadForm.css', 8, 'LUMI2005'),   # #Missing: no such component in the form
+    ('BadForm.css', 11, 'LUMI2004'),  # Gadget: no such control type
+    ('BadForm.css', 15, 'LUMI2007'),  # var(--nope): undefined
+    ('BadForm.css', 17, 'LUMI2006'),  # :wobbly: no such pseudo-class
+    ('BadForm.css', 21, 'LUMI2001'),  # "color red": syntax
+}
+check(code == 1, 'bad form: build fails')
+for item in sorted(expected_css):
+    check(item in got, f'bad style sheet: {item[2]} at line {item[1]}')
+for item in sorted(expected):
+    check(item in got, f'bad form: {item[2]} at line {item[1]}')
+check(got <= expected | expected_css, 'bad form: no unexpected diagnostics', str(sorted(got - expected - expected_css)))
+
+
+# 2d. uses: a missing unit is named by the build (fix addUses), an unused one
+#     is reported (fix removeUses), and lumi build --fix applies both
+code, result = lumi('build', ROOT / 'tests' / 'negative' / 'uses')
+fixes = {(d['line'], d.get('fix', {}).get('addUses')) for d in result.get('diagnostics', [])}
+check(code == 1 and (18, 'UI.StdCtrls') in fixes and (20, 'UI.StdCtrls') in fixes,
+      'uses: a missing unit is named, with a fix', str(sorted(fixes, key=str)))
+import shutil, tempfile
+work = Path(tempfile.mkdtemp(prefix='lumi-uses-'))
+for name in ('lumi.json', 'UsesApp.pas', 'UsesUnit.pas'):
+    shutil.copy(ROOT / 'tests' / 'negative' / 'uses' / name, work / name)
+run = subprocess.run([str(LUMI), 'build', str(work), '--fix', '--json'], capture_output=True, timeout=900,
+                     creationflags=FLAGS)
+fixed = json.loads(run.stdout.decode('utf-8', errors='replace').strip().splitlines()[-1])
+text = (work / 'UsesUnit.pas').read_text(encoding='utf-8')
+uses_clause = text[text.index('\nuses'):].split(';')[0]
+check(run.returncode == 0 and fixed.get('ok') and 'UI.StdCtrls' in uses_clause and 'Win32.Foundation' not in uses_clause,
+      'uses: lumi build --fix adds the missing unit and removes the unused one', str(fixed.get('applied')))
+shutil.rmtree(work, ignore_errors=True)
+
+# 2e. unit scopes: "unitScopes": ["UI", "Data"] lets uses say Forms, Window
+code, result = lumi('build', ROOT / 'tests' / 'scopes')
+check(code == 0 and result.get('ok'), 'unit scopes: uses Forms, StdCtrls, Styles, Window',
+      str([d['message'] for d in result.get('diagnostics', [])]))
+
+# 2e'. one name for the platform: unit Lumi re-exports it ("uses export"),
+#      lumi.json "uses" gives it to every unit (--project-uses)
+code, result = lumi('build', ROOT / 'tests' / 'bundle')
+check(code == 0 and result.get('ok') and not result.get('diagnostics'),
+      'bundle: uses Lumi and project-wide uses build clean (no unused-unit warning)',
+      str([d['message'] for d in result.get('diagnostics', [])]))
+run = subprocess.run([str(ROOT / 'tests' / 'bundle' / 'out' / 'BundleApp.exe')], capture_output=True, timeout=60,
+                     creationflags=FLAGS)
+check(run.stdout.decode().strip() == 'ok TDataWindow 1 TForm', 'bundle: re-exported names and qualified names work',
+      run.stdout.decode().strip())
+# 2f. application services: folders, settings, command line, window state,
+#     instances, elevated tasks (tests/app/app_services.py)
+code, result = lumi('build', ROOT / 'tests' / 'app')
+check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'app services: AppTest builds clean',
+      str([d['message'] for d in result.get('diagnostics', [])]))
+sys.path.insert(0, str(ROOT / 'tests' / 'app'))
+import app_services
+app_services.run_all(check, ROOT / 'tests' / 'app' / 'out' / 'AppTest.exe')
+
+# 3. language server
+def frame(obj):
+    body = json.dumps(obj).encode('utf-8')
+    return b'Content-Length: ' + str(len(body)).encode() + b'\r\n\r\n' + body
+
+
+def read_message(stream):
+    length = None
+    while True:
+        line = stream.readline()
+        if not line:
+            return None
+        line = line.strip()
+        if not line:
+            break
+        if line.lower().startswith(b'content-length:'):
+            length = int(line.split(b':')[1])
+    return json.loads(stream.read(length))
+
+
+doc = ROOT / 'tests' / 'negative' / 'bad-form' / 'BadForm.pas'
+uri = doc.as_uri()
+server = subprocess.Popen([str(LSP)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          creationflags=FLAGS)
+server.stdin.write(frame({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize',
+                          'params': {'processId': None, 'rootUri': None, 'capabilities': {}}}))
+server.stdin.write(frame({'jsonrpc': '2.0', 'method': 'initialized', 'params': {}}))
+server.stdin.write(frame({'jsonrpc': '2.0', 'method': 'textDocument/didOpen',
+                          'params': {'textDocument': {'uri': uri, 'languageId': 'pascal',
+                                                      'version': 1, 'text': doc.read_text(encoding='utf-8')}}}))
+server.stdin.flush()
+init = read_message(server.stdout)
+check(init and init.get('id') == 1 and 'capabilities' in init.get('result', {}), 'lsp: initialize')
+published = read_message(server.stdout)
+lsp_codes = set()
+if published and published.get('method') == 'textDocument/publishDiagnostics':
+    for d in published['params']['diagnostics']:
+        lsp_codes.add((Path(published['params']['uri']).name, d['range']['start']['line'] + 1, d['code']))
+check(published and published['params']['uri'].endswith('BadForm.form'), 'lsp: diagnostics for the form file',
+      published['params']['uri'] if published else 'none')
+check(expected <= lsp_codes, 'lsp: same codes and lines as the build', str(sorted(lsp_codes)))
+server.stdin.write(frame({'jsonrpc': '2.0', 'id': 2, 'method': 'shutdown'}))
+server.stdin.write(frame({'jsonrpc': '2.0', 'method': 'exit'}))
+server.stdin.flush()
+# skip notifications (diagnostics of other files, such as BadForm.css) up to the reply
+reply = read_message(server.stdout)
+while reply and 'id' not in reply:
+    reply = read_message(server.stdout)
+check(reply and reply.get('id') == 2, 'lsp: shutdown')
+check(server.wait(timeout=10) == 0, 'lsp: exit code 0 after shutdown')
+
+# 4. generated Windows API bindings: every structure has the SDK's size (MSVC);
+#    skipped where MSVC or the Windows SDK is not installed
+run = subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'tests' / 'win32' / 'sizecheck.ps1')],
+                     capture_output=True, timeout=900, creationflags=FLAGS)
+last = (run.stdout.decode('utf-8', errors='replace').strip().splitlines() or [''])[-1]
+if run.returncode == 2:
+    print('[SKIP] win32: structure sizes against MSVC  (' + last + ')')
+else:
+    check(run.returncode == 0, 'win32: structure sizes against MSVC', last)
+
+# 5. design host: load dclui at run time, Register through REGPROCS, design
+#    mode (the designer gets the input), unload and reload
+run = subprocess.run([str(ROOT / 'bin' / 'lumidesign.exe'), 'check', '--json'], capture_output=True,
+                     timeout=120, creationflags=FLAGS)
+lines = run.stdout.decode('utf-8', errors='replace').strip().splitlines()
+design = json.loads(lines[-1]) if lines else {}
+design_checks = design.get('checks', [])
+check(run.returncode == 0 and design.get('ok'), 'design host: lumidesign check',
+      f'{sum(c["pass"] for c in design_checks)}/{len(design_checks)} checks')
+
+# 6. an intermittent failure is a failure: run the self-test again
+run = subprocess.run(['pwsh', '-NoProfile', '-File', str(ROOT / 'tests' / 'stress.ps1'), '-Runs', '3'],
+                     capture_output=True, timeout=900, creationflags=FLAGS)
+last = (run.stdout.decode('utf-8', errors='replace').strip().splitlines() or [''])[-1]
+check(run.returncode == 0, 'customers: self-test repeated', last)
+
+# 3b. language server quick fix: the missing unit's diagnostic carries the fix,
+#     the code action edits the uses clause
+doc = ROOT / 'tests' / 'negative' / 'uses' / 'UsesUnit.pas'
+server = subprocess.Popen([str(LSP)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, creationflags=FLAGS)
+server.stdin.write(frame({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize',
+                          'params': {'processId': None, 'rootUri': None, 'capabilities': {}}}))
+server.stdin.write(frame({'jsonrpc': '2.0', 'method': 'textDocument/didOpen',
+                          'params': {'textDocument': {'uri': doc.as_uri(), 'languageId': 'pascal', 'version': 1,
+                                                      'text': doc.read_text(encoding='utf-8')}}}))
+server.stdin.flush()
+init = read_message(server.stdout)
+check(init and init['result']['capabilities'].get('codeActionProvider'), 'lsp: offers code actions')
+missing = None
+while True:
+    m = read_message(server.stdout)
+    if not m or m.get('method') != 'textDocument/publishDiagnostics':
+        break
+    if m['params']['uri'].endswith('UsesUnit.pas'):
+        missing = next((d for d in m['params']['diagnostics'] if d.get('data', {}).get('addUses')), None)
+        break
+check(missing is not None, 'lsp: the diagnostic carries the fix', str(missing))
+if missing:
+    server.stdin.write(frame({'jsonrpc': '2.0', 'id': 2, 'method': 'textDocument/codeAction',
+                              'params': {'textDocument': {'uri': doc.as_uri()}, 'range': missing['range'],
+                                         'context': {'diagnostics': [missing]}}}))
+    server.stdin.flush()
+    reply = read_message(server.stdout)
+    while reply and 'id' not in reply:
+        reply = read_message(server.stdout)
+    actions = (reply or {}).get('result') or []
+    edits = [e for a in actions for e in a['edit']['changes'].get(doc.as_uri(), [])]
+    check(any(e['newText'] == ', UI.StdCtrls' for e in edits), 'lsp: quick fix adds UI.StdCtrls to uses',
+          str([a['title'] for a in actions]))
+server.stdin.write(frame({'jsonrpc': '2.0', 'id': 3, 'method': 'shutdown'}))
+server.stdin.write(frame({'jsonrpc': '2.0', 'method': 'exit'}))
+server.stdin.flush()
+server.wait(timeout=10)
+
+print(f'PLATFORM_TESTS {"FAIL" if failures else "OK"} failures={len(failures)}')
+sys.exit(1 if failures else 0)

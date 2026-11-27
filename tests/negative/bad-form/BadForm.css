@@ -1,0 +1,22 @@
+/* every kind of style sheet mistake, one per rule */
+#Ok {
+  colour: red;
+}
+#Cancel {
+  border-radius: wide;
+}
+#Missing {
+  color: red;
+}
+Gadget {
+  color: red;
+}
+#Ok {
+  color: var(--nope);
+}
+#Ok:wobbly {
+  color: red;
+}
+#Ok {
+  color red
+}

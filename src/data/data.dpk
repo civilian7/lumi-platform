@@ -1,0 +1,15 @@
+package data;
+
+{ Data windows over REST, and Lumi: the platform's units in one name. }
+{$RUNONLY}
+{$I package.inc}
+
+requires
+  rtl,
+  ui;
+
+contains
+  Data.Window,
+  Lumi;
+
+end.

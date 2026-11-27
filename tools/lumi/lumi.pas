@@ -1,0 +1,1157 @@
+program lumi;
+
+(* Platform build tool. Everything a person or an AI does with a project goes
+  through here, from the command line:
+
+    lumi lib                     build the platform library from source:
+                                units (.ppu/.o) and package symbols (.fcp)
+                                into lib\win64, packages (.fpl) into redist\win64;
+                                rtl.fpl takes mORMot from LUMI_MORMOT
+                                (default <toolchain>\..\mormot)
+    lumi build [dir] [--json]    mode check, compile, form check
+    lumi check [dir] [--json]    mode check and form check only
+    lumi run   [dir]             build, then start the application
+    lumi test  [dir] [--json]    build app and test server, run the self-test
+
+  A project directory holds lumi.json:
+
+    { "main": "CustomersApp.pas",
+      "paths": ["."],
+      "testServer": "../customers-server/CustomersServer.pas" }
+
+  Diagnostics carry file, line, column, a stable code and a message. With
+  --json the whole result is one JSON object on stdout:
+    {"ok":true|false,"command":"build","output":"...","diagnostics":[...],"checks":[...]}
+
+  An application build reads the platform only from lib\win64 (compiled
+  units) and redist\win64 (packages), never its sources, like Delphi's
+  lib\*.dcu. The project's own units go to <project>\out\dcu and are compiled
+  again only when they, their form files, the platform library or the
+  compiler changed.
+
+  Exit code: 0 success, 1 diagnostics/failed checks, 2 usage or tool error. *)
+
+{$APPTYPE CONSOLE}
+
+uses
+  Windows, SysUtils, Classes, Process, fpjson, jsonparser, fphttpclient, LumiUses, LumiPe;
+
+type
+  TDiag = record
+    FileName: string;
+    Line, Col: Integer;
+    Severity, Code, Message: string;
+    { a fix a tool can apply (lumi build --fix, the language server):
+      add this unit to the uses clause, or remove it }
+    FixAddUses, FixRemoveUses: string;
+  end;
+
+const
+  { the platform's run-time packages, in dependency order }
+  PlatformPackages: array[0..3] of string = ('rtl', 'win32', 'ui', 'data');
+  { design-time packages: loaded by a design host (IDE, lumidesign), never
+    copied next to an application }
+  DesignPackages: array[0..0] of string = ('dclui');
+
+var
+  PackageSuffix: string;
+  PlatformDir, ToolchainDir, MormotDir, ProjectDir, OutDir, DcuDir, LibDir, RedistDir: string;
+  Diags: array of TDiag;
+  Checks: TJSONArray;
+  JsonOut, FixMode: Boolean;
+  OutputExe: string;
+  { "NAME<TAB>Unit" lines, sorted: which unit declares a name }
+  Symbols: TStringList;
+  Applied: TStringList;
+  { lumi.json "unitScopes": uses UI.Forms as Forms (-FN) }
+  UnitScopes: TStringArray;
+  { lumi.json "uses": units every unit of the project uses (--project-uses) }
+  ProjectUses: TStringArray;
+
+procedure AddDiag(const AFile: string; ALine, ACol: Integer; const ASeverity, ACode, AMessage: string);
+var
+  N: Integer;
+begin
+  N := Length(Diags);
+  SetLength(Diags, N + 1);
+  Diags[N].FileName := AFile;
+  Diags[N].Line := ALine;
+  Diags[N].Col := ACol;
+  Diags[N].Severity := ASeverity;
+  Diags[N].Code := ACode;
+  Diags[N].Message := AMessage;
+end;
+
+function IfThen(B: Boolean; const T, F: string): string;
+begin
+  if B then Result := T else Result := F;
+end;
+
+function JStr(O: TJSONObject; const AName: string): string;
+var
+  D: TJSONData;
+begin
+  D := O.Find(UTF8Encode(AName));
+  if Assigned(D) and (D.JSONType = jtString) then Result := D.AsUnicodeString else Result := '';
+end;
+
+function JInt(O: TJSONObject; const AName: string): Integer;
+var
+  D: TJSONData;
+begin
+  D := O.Find(UTF8Encode(AName));
+  if Assigned(D) and (D.JSONType = jtNumber) then Result := D.AsInteger else Result := 0;
+end;
+
+function JBool(O: TJSONObject; const AName: string): Boolean;
+var
+  D: TJSONData;
+begin
+  D := O.Find(UTF8Encode(AName));
+  Result := Assigned(D) and (D.JSONType = jtBoolean) and D.AsBoolean;
+end;
+
+function ErrorCount: Integer;
+var
+  D: TDiag;
+begin
+  Result := 0;
+  for D in Diags do
+    if D.Severity = 'error' then Inc(Result);
+end;
+
+procedure Say(const S: string);
+begin
+  if not JsonOut then
+    WriteLn(S);
+end;
+
+{ ---- running tools ---- }
+
+function RunTool(const AExe: string; const AArgs: array of string; const ADir: string;
+  out AOutput: string): Integer;
+var
+  P: TProcess;
+  S: string;
+  Buf: TStringStream;
+  Chunk: array[0..4095] of Byte;
+  N: Integer;
+begin
+  P := TProcess.Create(nil);
+  Buf := TStringStream.Create('');
+  try
+    P.Executable := AExe;
+    for S in AArgs do
+      P.Parameters.Add(S);
+    P.CurrentDirectory := ADir;
+    P.Options := [poUsePipes, poStderrToOutPut, poNoConsole];
+    P.Execute;
+    repeat
+      N := P.Output.Read(Chunk, SizeOf(Chunk));
+      if N > 0 then Buf.Write(Chunk, N);
+    until (N = 0) and not P.Running;
+    repeat
+      N := P.Output.Read(Chunk, SizeOf(Chunk));
+      if N > 0 then Buf.Write(Chunk, N);
+    until N = 0;
+    P.WaitOnExit;
+    Result := P.ExitStatus;
+    AOutput := UTF8Decode(Buf.DataString);
+  finally
+    Buf.Free;
+    P.Free;
+  end;
+end;
+
+{ ---- compiler ---- }
+
+function Compiler: string;
+begin
+  Result := IncludeTrailingPathDelimiter(ToolchainDir) + 'bin\x86_64-win64\ppcx64.exe';
+end;
+
+function BaseCfg: string;
+begin
+  Result := IncludeTrailingPathDelimiter(ToolchainDir) + 'bin\x86_64-win64\moon-base.cfg';
+end;
+
+{ file(line,col) Error: message  /  file(line) Fatal: message }
+{ The units that declare AName: the project's first, then the platform's
+  (UI, Data), mORMot, the RTL, the Windows API. }
+function DeclaringUnits(const AName: string): TStringArray;
+var
+  I: Integer;
+  Key, U: string;
+  Ranked: array[0..3] of TStringArray;
+  R: Integer;
+begin
+  Result := nil;
+  if not Assigned(Symbols) then
+    Exit;
+  for R := 0 to High(Ranked) do Ranked[R] := nil;
+  Key := UpperCase(AName) + #9;
+  Symbols.Find(Key, I);
+  while (I < Symbols.Count) and Symbols[I].StartsWith(Key) do
+  begin
+    U := Copy(Symbols[I], Length(Key) + 1, MaxInt);
+    if U.StartsWith('*') then R := 0           { the project's own units }
+    else if U.StartsWith('UI.') or U.StartsWith('Data.') then R := 1
+    else if U.StartsWith('Win32.') then R := 3
+    else R := 2;
+    if U.StartsWith('*') then Delete(U, 1, 1);
+    { the shared Windows type unit is internal: its namespace units re-export }
+    if not U.StartsWith('Win32.Core.') and (string.Join(#9, Ranked[R]).IndexOf(U) < 0) then
+      Ranked[R] := Ranked[R] + [U];
+    Inc(I);
+  end;
+  for R := 0 to High(Ranked) do
+    Result := Result + Ranked[R];
+end;
+
+procedure ParseCompilerOutput(const AText: string; const ADir: string);
+var
+  L: TStringList;
+  S, F, Kind, Msg, U, Ident: string;
+  Owners: TStringArray;
+  I, P1, P2, Comma, Line, Col: Integer;
+begin
+  L := TStringList.Create;
+  try
+    L.Text := AText;
+    for S in L do
+    begin
+      P1 := Pos('(', S);
+      P2 := Pos(') ', S);
+      if (P1 < 2) or (P2 < P1) then
+        Continue;
+      F := Copy(S, 1, P1 - 1);
+      Msg := Copy(S, P2 + 2, MaxInt);
+      if Msg.StartsWith('Error: ') then Kind := 'error'
+      else if Msg.StartsWith('Fatal: ') then Kind := 'error'
+      else if Msg.StartsWith('Warning: ') then Kind := 'warning'
+      else if Msg.StartsWith('Hint: (5023)') then Kind := 'unused'
+      else Continue;
+      Msg := Copy(Msg, Pos(': ', Msg) + 2, MaxInt);
+      I := P1 + 1;
+      Comma := Pos(',', Copy(S, I, P2 - I));
+      if Comma > 0 then
+      begin
+        Line := StrToIntDef(Copy(S, I, Comma - 1), 0);
+        Col := StrToIntDef(Copy(S, I + Comma, P2 - I - Comma), 0);
+      end
+      else
+      begin
+        Line := StrToIntDef(Copy(S, I, P2 - I), 0);
+        Col := 0;
+      end;
+      if (F <> '') and not FileExists(F) and FileExists(ADir + F) then
+        F := ADir + F;
+      if Msg.StartsWith('There were ') or Msg.StartsWith('Compilation aborted') then
+        Continue;
+      if Kind = 'unused' then
+      begin
+        { (5023) Unit "X" not used in Y: only units without initialization
+          are reported, so removing one changes nothing at run time }
+        U := Copy(Msg, Pos('"', Msg) + 1, MaxInt);
+        U := Copy(U, 1, Pos('"', U) - 1);
+        AddDiag(F, Line, Col, 'warning', 'LUMI0010', Format('unit %s is not used here: remove it from uses', [U]));
+        Diags[High(Diags)].FixRemoveUses := U;
+        Continue;
+      end;
+      AddDiag(F, Line, Col, Kind, 'FPC', Msg);
+      { (5000) Identifier not found "X": which unit declares it }
+      if Pos('(5000) Identifier not found "', Msg) = 1 then
+      begin
+        Ident := Copy(Msg, Length('(5000) Identifier not found "') + 1, MaxInt);
+        Ident := Copy(Ident, 1, Pos('"', Ident) - 1);
+        Owners := DeclaringUnits(Ident);
+        if Length(Owners) > 0 then
+        begin
+          Diags[High(Diags)].Message := Msg + Format(' - declared in %s: add it to uses', [string.Join(' or ', Owners)]);
+          Diags[High(Diags)].FixAddUses := Owners[0];
+        end;
+      end;
+    end;
+  finally
+    L.Free;
+  end;
+end;
+
+function PackagePathCfg: string;
+var
+  L: TStringList;
+begin
+  ForceDirectories(LibDir);
+  Result := LibDir + 'packages.cfg';
+  L := TStringList.Create;
+  try
+    L.Add('-Fp' + LibDir);
+    L.WriteBOM := False;
+    L.SaveToFile(Result);
+  finally
+    L.Free;
+  end;
+end;
+
+{ AOut receives the program or package, AUnitOut the compiled units. }
+function Compile(const ASource: string; const AExtra: array of string; const AOut, AUnitOut: string;
+  const AUnitPaths: array of string; AUsePackages: Boolean; const ACwd: string = ''): Boolean;
+var
+  Args: TStringList;
+  Output, P: string;
+  Code: Integer;
+  A: array of string;
+  I: Integer;
+begin
+  ForceDirectories(AOut);
+  ForceDirectories(AUnitOut);
+  Args := TStringList.Create;
+  try
+    Args.Add('-n');
+    Args.Add('@' + BaseCfg);
+    Args.Add('@' + PlatformDir + 'platform.cfg');
+    { the package search path is only read from a configuration file }
+    Args.Add('@' + PackagePathCfg);
+    Args.Add('-FU' + AUnitOut);
+    Args.Add('-FE' + AOut);
+    Args.Add('-vq');
+    { src\package.inc: the packages' version suffix }
+    Args.Add('-Fi' + PlatformDir + 'src');
+    for P in AUnitPaths do
+    begin
+      Args.Add('-Fu' + P);
+      Args.Add('-Fi' + P);
+    end;
+    if AUsePackages then
+    begin
+      { hints: only "unit not used" (5023) is reported, see ParseCompilerOutput }
+      Args.Add('-vh');
+      for P in UnitScopes do
+        Args.Add('-FN' + P);
+      if Length(ProjectUses) > 0 then
+        Args.Add('--project-uses=' + string.Join(',', ProjectUses));
+      Args.Add('-Fu' + LibDir);
+      for P in PlatformPackages do
+        Args.Add('-FP' + P);
+    end;
+    for P in AExtra do
+      Args.Add(P);
+    Args.Add(ASource);
+    SetLength(A, Args.Count);
+    for I := 0 to Args.Count - 1 do A[I] := Args[I];
+    Code := RunTool(Compiler, A, IfThen(ACwd <> '', ACwd, AOut), Output);
+  finally
+    Args.Free;
+  end;
+  ParseCompilerOutput(Output, IncludeTrailingPathDelimiter(ExtractFileDir(ASource)));
+  Result := Code = 0;
+  if not Result and (ErrorCount = 0) then
+    AddDiag(ASource, 0, 0, 'error', 'LUMI0002', 'compiler failed: ' + Trim(Output));
+end;
+
+{ ---- platform rule ③: no other $MODE ---- }
+
+procedure CheckModes(const ADirs: array of string);
+var
+  D, F, S, U: string;
+  SR: TSearchRec;
+  L: TStringList;
+  I, P: Integer;
+begin
+  L := TStringList.Create;
+  try
+    for D in ADirs do
+      if FindFirst(IncludeTrailingPathDelimiter(D) + '*.pas', faAnyFile, SR) = 0 then
+      try
+        repeat
+          F := IncludeTrailingPathDelimiter(D) + SR.Name;
+          L.LoadFromFile(F, TEncoding.UTF8);
+          for I := 0 to L.Count - 1 do
+          begin
+            U := UpperCase(L[I]);
+            P := Pos('{$MODE ', U);
+            if P = 0 then P := Pos('{$MODE', U);
+            if (P > 0) and (Pos('{$MODESWITCH', U) <> P) then
+            begin
+              S := Trim(Copy(U, P + 6, Pos('}', Copy(U, P, MaxInt)) - 7));
+              AddDiag(F, I + 1, P, 'error', 'LUMI0001',
+                'the platform compiles every source in unleashed mode; remove {$mode ' + LowerCase(S) +
+                '} (third-party code in another mode belongs in a separate prebuilt package)');
+            end;
+          end;
+        until FindNext(SR) <> 0;
+      finally
+        FindClose(SR);
+      end;
+  finally
+    L.Free;
+  end;
+end;
+
+{ ---- platform library (lumi lib) ---- }
+
+
+procedure ClearDir(const ADir: string);
+var
+  SR: TSearchRec;
+begin
+  if FindFirst(ADir + '*', faAnyFile, SR) = 0 then
+  try
+    repeat
+      if (SR.Attr and faDirectory) = 0 then
+        DeleteFile(ADir + SR.Name);
+    until FindNext(SR) <> 0;
+  finally
+    FindClose(SR);
+  end;
+end;
+
+{ The packages' file names carry the platform version (src\package.inc,
+  LIBSUFFIX '_1' -> rtl_1.fpl); the symbol files (.fcp) do not. }
+function FplName(const APackage: string): string;
+begin
+  Result := APackage + PackageSuffix + '.fpl';
+end;
+
+function ReadPackageSuffix(const AInc: string): string;
+var
+  L: TStringList;
+  S: string;
+  I: Integer;
+begin
+  Result := '';
+  L := TStringList.Create;
+  try
+    L.LoadFromFile(AInc);
+    for S in L do
+    begin
+      I := Pos('{$LIBSUFFIX', UpperCase(S));
+      if I > 0 then
+        Result := Copy(S, Pos('''', S) + 1, LastDelimiter('''', S) - Pos('''', S) - 1);
+    end;
+  finally
+    L.Free;
+  end;
+end;
+
+{ ---- the symbol index: which unit declares a name ---- }
+
+procedure IndexFile(const AFile, AUnit: string; AOut: TStrings);
+var
+  L, Found: TStringList;
+  S: string;
+begin
+  L := TStringList.Create;
+  Found := TStringList.Create;
+  try
+    L.LoadFromFile(AFile, TEncoding.UTF8);
+    IndexInterface(L.Text, AUnit, Found);
+    for S in Found do
+      AOut.Add(UpperCase(Copy(S, 1, Pos(#9, S) - 1)) + Copy(S, Pos(#9, S), MaxInt));
+  finally
+    Found.Free;
+    L.Free;
+  end;
+end;
+
+procedure IndexDir(const ADir, APrefix: string; AOut: TStrings);
+var
+  SR: TSearchRec;
+begin
+  if FindFirst(IncludeTrailingPathDelimiter(ADir) + '*.pas', faAnyFile, SR) = 0 then
+  try
+    repeat
+      IndexFile(IncludeTrailingPathDelimiter(ADir) + SR.Name, APrefix + ChangeFileExt(SR.Name, ''), AOut);
+    until FindNext(SR) <> 0;
+  finally
+    FindClose(SR);
+  end;
+end;
+
+{ The mORMot units rtl.dpk contains, in its order. }
+function RtlMormotUnits(const ADpk: string): TStringArray;
+var
+  L: TStringList;
+  S: string;
+  Contains: Boolean;
+begin
+  Result := nil;
+  Contains := False;
+  L := TStringList.Create;
+  try
+    L.LoadFromFile(ADpk);
+    for S in L do
+      if SameText(Trim(S), 'contains') then
+        Contains := True
+      else if Contains and LowerCase(Trim(S)).StartsWith('mormot.') then
+      begin
+        SetLength(Result, Length(Result) + 1);
+        Result[High(Result)] := Trim(S).TrimRight([',', ';']);
+      end;
+  finally
+    L.Free;
+  end;
+end;
+
+{ Compile the platform sources once into lib\win64 (units, package symbols,
+  import libraries) and redist\win64 (packages). Applications never see the
+  sources. }
+{ LUMI0011: a module imports from a package what that package does not
+  export - Windows would refuse to start it (0xC0000139). }
+function CheckPackageImports(const AFileName, APackageDir: string): Boolean;
+begin
+  var Missing := MissingPackageImports(AFileName, APackageDir);
+  for var Item in Missing do
+    AddDiag(AFileName, 0, 0, 'error', 'LUMI0011', $'imports {Item}, which the package does not export');
+  Result := Length(Missing) = 0;
+end;
+
+function BuildLib: Boolean;
+var
+  UIDir, DataDir, RtlDir, Win32Dir, DesignDir, P, Src: string;
+  U: string;
+  MormotPaths, All: TStringArray;
+  Index: TStringList;
+  Win32Units: TStringList;
+begin
+  UIDir := PlatformDir + 'src\ui';
+  Win32Dir := PlatformDir + 'src\win32';
+  DataDir := PlatformDir + 'src\data';
+  RtlDir := PlatformDir + 'src\rtl';
+  DesignDir := PlatformDir + 'src\design';
+  ForceDirectories(LibDir);
+  ForceDirectories(RedistDir);
+  ClearDir(LibDir);
+  ClearDir(RedistDir);
+  Say('  lib: rtl, win32, ui, data -> ' + LibDir);
+  { order: contained units without -FP, then the package, then the next one }
+  { mORMot comes from the toolchain's MoonORMot checkout. A package compile
+    cannot compile what it contains from source, so its units go first (their
+    warnings are mORMot's business, not the platform's). Their static C
+    objects are named relative to the unit directories (..\static\delphi\...),
+    so the package is linked from one of them. }
+  MormotPaths := [MormotDir + 'core', MormotDir + 'lib', MormotDir + 'crypt', MormotDir + 'net',
+    MormotDir + 'db', MormotDir + 'orm', MormotDir + 'rest', MormotDir + 'soa'];
+  Result := True;
+  for U in RtlMormotUnits(RtlDir + '\rtl.dpk') do
+    if Result then
+    begin
+      Src := FileSearch(U + '.pas', string.Join(';', MormotPaths));
+      if Src = '' then
+      begin
+        AddDiag(RtlDir + '\rtl.dpk', 0, 0, 'error', 'LUMI0008', U + ' not found in ' + MormotDir + ' (LUMI_MORMOT)');
+        Exit(False);
+      end;
+      Result := Compile(Src, ['-vw-', '-vn-', '-vh-', '-Fi' + MormotDir, '-Fl' + MormotDir + 'static\x86_64-win64'],
+        LibDir, LibDir, Concat([LibDir], MormotPaths), False);
+    end;
+  if Result then
+    Result := Compile(RtlDir + '\rtl.dpk', ['-WB110000000', '-Fl' + MormotDir + 'static\x86_64-win64'],
+      LibDir, LibDir, [LibDir], False, MormotDir + 'crypt');
+  { Windows API bindings generated by tools\win32gen, in dependency order }
+  Win32Units := TStringList.Create;
+  try
+    Win32Units.LoadFromFile(Win32Dir + '\units.txt');
+    for U in Win32Units do
+      if Result and (Trim(U) <> '') then
+        Result := Compile(Win32Dir + '\' + Trim(U) + '.pas', [], LibDir, LibDir, [Win32Dir, LibDir], False);
+  finally
+    Win32Units.Free;
+  end;
+  if Result then
+    Result := Compile(Win32Dir + '\win32.dpk', ['-WB118000000'], LibDir, LibDir, [Win32Dir, LibDir], False);
+  for U in ['UI.Styles', 'UI.Rtti', 'UI.CommandLine', 'UI.Settings', 'UI.FormFile', 'UI.Graphics', 'UI.Controls', 'UI.Forms', 'UI.Automation', 'UI.StdCtrls', 'UI.Grids'] do
+    if Result then
+      Result := Compile(UIDir + '\' + U + '.pas', [], LibDir, LibDir, [UIDir, LibDir], False);
+  if Result then
+    Result := Compile(UIDir + '\ui.dpk', ['-WB120000000'], LibDir, LibDir, [UIDir, LibDir], False);
+  if Result then
+    Result := Compile(DataDir + '\Data.Window.pas', [], LibDir, LibDir, [DataDir, UIDir, LibDir], False);
+  if Result then
+    Result := Compile(DataDir + '\Lumi.pas', [], LibDir, LibDir, [DataDir, UIDir, LibDir], False);
+  if Result then
+    Result := Compile(DataDir + '\data.dpk', ['-WB130000000'], LibDir, LibDir, [DataDir, UIDir, LibDir], False);
+  { design time: registration for the IDE's palette }
+  if Result then
+    Result := Compile(DesignDir + '\UI.Reg.pas', [], LibDir, LibDir, [DesignDir, LibDir], False);
+  if Result then
+    Result := Compile(DesignDir + '\dclui.dpk', ['-WB150000000'], LibDir, LibDir, [DesignDir, LibDir], False);
+  if not Result then
+    Exit;
+  { the packages go where applications and design hosts load them from;
+    the suffix is recorded for builds, which do not read the sources }
+  PackageSuffix := ReadPackageSuffix(PlatformDir + 'src\package.inc');
+  with TStringList.Create do
+  try
+    Text := PackageSuffix;
+    WriteBOM := False;
+    SaveToFile(LibDir + 'package.suffix');
+  finally
+    Free;
+  end;
+  All := nil;
+  for P in PlatformPackages do All := All + [P];
+  for P in DesignPackages do All := All + [P];
+  { the symbol index of what the library offers: UI, Data, the Windows API, mORMot }
+  Index := TStringList.Create;
+  try
+    IndexDir(PlatformDir + 'src\ui', '', Index);
+    IndexDir(PlatformDir + 'src\data', '', Index);
+    IndexDir(PlatformDir + 'src\win32', '', Index);
+    for U in RtlMormotUnits(RtlDir + '\rtl.dpk') do
+    begin
+      Src := FileSearch(U + '.pas', string.Join(';', MormotPaths));
+      if Src <> '' then
+        IndexFile(Src, U, Index);
+    end;
+    Index.Sorted := True;
+    Index.Duplicates := dupIgnore;
+    Index.WriteBOM := False;
+    Index.SaveToFile(LibDir + 'symbols.txt', TEncoding.UTF8);
+  finally
+    Index.Free;
+  end;
+  for P in All do
+    if not RenameFile(LibDir + FplName(P), RedistDir + FplName(P)) then
+    begin
+      AddDiag(LibDir + FplName(P), 0, 0, 'error', 'LUMI0007', 'cannot move the package to ' + RedistDir);
+      Exit(False);
+    end;
+  { every package finds what it imports from the others }
+  for P in All do
+    if not CheckPackageImports(RedistDir + FplName(P), RedistDir) then
+      Result := False;
+end;
+
+function LibReady: Boolean;
+var
+  P: string;
+begin
+  if FileExists(LibDir + 'package.suffix') then
+    with TStringList.Create do
+    try
+      LoadFromFile(LibDir + 'package.suffix');
+      PackageSuffix := Trim(Text);
+    finally
+      Free;
+    end;
+  for P in PlatformPackages do
+    if not FileExists(LibDir + P + '.fcp') or not FileExists(RedistDir + FplName(P)) then
+    begin
+      AddDiag(LibDir, 0, 0, 'error', 'LUMI0006', 'the platform library is not built (' + P +
+        '): run "lumi lib"');
+      Exit(False);
+    end;
+  Result := True;
+end;
+
+{ Last write time in 100 ns units (FileAge only has 2 second resolution:
+  a form file saved right after a build would look older than its unit). }
+function FileTime(const AFile: string): Int64;
+var
+  D: TWin32FileAttributeData;
+begin
+  Result := 0;
+  if GetFileAttributesExW(PWideChar(UnicodeString(AFile)), GetFileExInfoStandard, @D) then
+    Result := Int64(D.ftLastWriteTime.dwHighDateTime) shl 32 or D.ftLastWriteTime.dwLowDateTime;
+end;
+
+{ What the project's compiled units depend on besides their own sources: the
+  compiler and the platform library. When it changes, the units are thrown
+  away instead of trusting the compiler to notice (-B used to do this on
+  every build). }
+function LibStamp: string;
+var
+  P: string;
+begin
+  Result := 'compiler=' + IntToStr(FileTime(Compiler));
+  for P in PlatformPackages do
+    Result := Result + ' ' + P + '=' + IntToStr(FileTime(LibDir + P + '.fcp'));
+end;
+
+procedure PrepareDcu(const ASourceDirs: array of string);
+var
+  StampFile, Old, D, F, Embedded, Ppu: string;
+  L: TStringList;
+  SR: TSearchRec;
+  I, P, Q: Integer;
+begin
+  ForceDirectories(DcuDir);
+  StampFile := DcuDir + 'build.stamp';
+  Old := '';
+  L := TStringList.Create;
+  try
+    if FileExists(StampFile) then
+    begin
+      L.LoadFromFile(StampFile);
+      Old := Trim(L.Text);
+    end;
+    if Old <> LibStamp then
+    begin
+      ClearDir(DcuDir);
+      L.Text := LibStamp;
+      L.WriteBOM := False;
+      L.SaveToFile(StampFile);
+    end;
+    { A unit embeds its form file with $embedstr, which the compiler does not
+      track as a dependency: drop the unit when its form file is newer. }
+    for D in ASourceDirs do
+      if FindFirst(IncludeTrailingPathDelimiter(D) + '*.pas', faAnyFile, SR) = 0 then
+      try
+        repeat
+          F := IncludeTrailingPathDelimiter(D) + SR.Name;
+          Ppu := DcuDir + ChangeFileExt(SR.Name, '.ppu');
+          if not FileExists(Ppu) then
+            Continue;
+          L.LoadFromFile(F, TEncoding.UTF8);
+          for I := 0 to L.Count - 1 do
+          begin
+            P := Pos('{$EMBEDSTR', UpperCase(L[I]));
+            if P = 0 then
+              Continue;
+            Embedded := Copy(L[I], P, MaxInt);
+            P := Pos('''', Embedded);
+            Q := Pos('''', Copy(Embedded, P + 1, MaxInt));
+            if (P = 0) or (Q = 0) then
+              Continue;
+            Embedded := ExpandFileName(IncludeTrailingPathDelimiter(D) + Copy(Embedded, P + 1, Q - 1));
+            if FileExists(Embedded) and (FileTime(Embedded) > FileTime(Ppu)) then
+              DeleteFile(Ppu);
+          end;
+        until FindNext(SR) <> 0;
+      finally
+        FindClose(SR);
+      end;
+  finally
+    L.Free;
+  end;
+end;
+{ ---- project ---- }
+
+var
+  Project: TJSONObject;
+
+function ProjectPaths: TStringArray;
+var
+  A: TJSONArray;
+  I: Integer;
+begin
+  Result := [ProjectDir];
+  A := Project.Get('paths', TJSONArray(nil));
+  if Assigned(A) then
+    for I := 0 to A.Count - 1 do
+      Result := Result + [ExpandFileName(ProjectDir + UTF8Decode(A.Strings[I]))];
+end;
+
+procedure LoadProject;
+var
+  S: TStringList;
+  A: TJSONArray;
+  I: Integer;
+begin
+  if not FileExists(ProjectDir + 'lumi.json') then
+    raise Exception.Create('no lumi.json in ' + ProjectDir);
+  S := TStringList.Create;
+  try
+    S.LoadFromFile(ProjectDir + 'lumi.json', TEncoding.UTF8);
+    Project := TJSONObject(GetJSON(UTF8Encode(S.Text)));
+  finally
+    S.Free;
+  end;
+  UnitScopes := nil;
+  A := Project.Get('unitScopes', TJSONArray(nil));
+  if Assigned(A) then
+    for I := 0 to A.Count - 1 do
+      UnitScopes := UnitScopes + [UTF8Decode(A.Strings[I])];
+  ProjectUses := nil;
+  A := Project.Get('uses', TJSONArray(nil));
+  if Assigned(A) then
+    for I := 0 to A.Count - 1 do
+      ProjectUses := ProjectUses + [UTF8Decode(A.Strings[I])];
+end;
+
+{ The library's symbol index plus the project's own units (marked *). }
+procedure LoadSymbols;
+var
+  D: string;
+begin
+  FreeAndNil(Symbols);
+  Symbols := TStringList.Create;
+  if FileExists(LibDir + 'symbols.txt') then
+    Symbols.LoadFromFile(LibDir + 'symbols.txt', TEncoding.UTF8);
+  for D in ProjectPaths do
+    IndexDir(D, '*', Symbols);
+  Symbols.Sorted := True;
+end;
+
+{ Apply the fixes the last build reported (add or remove a uses entry).
+  Returns how many were applied. }
+function ApplyFixes: Integer;
+var
+  D: TDiag;
+  Done: TStringList;
+  Text, Key, What: string;
+  E: TTextEdit;
+  Ok, Bom: Boolean;
+begin
+  Result := 0;
+  Done := TStringList.Create;
+  try
+    for D in Diags do
+    begin
+      if (D.FixAddUses = '') and (D.FixRemoveUses = '') then
+        Continue;
+      Key := LowerCase(D.FileName + '|' + D.FixAddUses + '|' + D.FixRemoveUses);
+      if Done.IndexOf(Key) >= 0 then
+        Continue;
+      Done.Add(Key);
+      Text := ReadSource(D.FileName, Bom);
+      begin
+        if D.FixAddUses <> '' then
+        begin
+          Ok := AddUsesEdit(Text, D.FixAddUses, E);
+          What := 'added ' + D.FixAddUses + ' to uses';
+        end
+        else
+        begin
+          Ok := RemoveUsesEdit(Text, D.FixRemoveUses, E);
+          What := 'removed ' + D.FixRemoveUses + ' from uses';
+        end;
+        if not Ok then
+          Continue;
+        WriteSource(D.FileName, ApplyEdit(Text, E), Bom);
+        Applied.Add(ExtractFileName(D.FileName) + ': ' + What);
+        Say('  fix ' + ExtractFileName(D.FileName) + ': ' + What);
+        Inc(Result);
+      end;
+    end;
+  finally
+    Done.Free;
+  end;
+end;
+
+{ Does the project register form files or style sheets? Only then is there
+  anything for --formcheck (and only then is the program run for it). }
+function ProjectHasForms: Boolean;
+var
+  D: string;
+  SR: TSearchRec;
+  L: TStringList;
+begin
+  Result := False;
+  L := TStringList.Create;
+  try
+    for D in ProjectPaths do
+      if FindFirst(IncludeTrailingPathDelimiter(D) + '*.pas', faAnyFile, SR) = 0 then
+      try
+        repeat
+          L.LoadFromFile(IncludeTrailingPathDelimiter(D) + SR.Name, TEncoding.UTF8);
+          if (Pos('RegisterFormDef', L.Text) > 0) or (Pos('RegisterFormStyle', L.Text) > 0) or
+            (Pos('RegisterAppStyle', L.Text) > 0) then
+            Exit(True);
+        until FindNext(SR) <> 0;
+      finally
+        FindClose(SR);
+      end;
+  finally
+    L.Free;
+  end;
+end;
+
+function FormCheck: Boolean;
+var
+  Report, Output: string;
+  Data: TJSONData;
+  I: Integer;
+  O: TJSONObject;
+  S: TStringList;
+begin
+  Report := OutDir + 'formcheck.json';
+  DeleteFile(Report);
+  RunTool(OutputExe, ['--formcheck', Report], OutDir, Output);
+  if not FileExists(Report) then
+  begin
+    AddDiag(OutputExe, 0, 0, 'error', 'LUMI0003', 'form check did not run: ' + Trim(Output));
+    Exit(False);
+  end;
+  S := TStringList.Create;
+  try
+    S.LoadFromFile(Report, TEncoding.UTF8);
+    Data := GetJSON(UTF8Encode(S.Text));
+  finally
+    S.Free;
+  end;
+  try
+    for I := 0 to TJSONArray(Data).Count - 1 do
+    begin
+      O := TJSONArray(Data).Objects[I];
+      AddDiag(ProjectDir + JStr(O, 'file'), JInt(O, 'line'), JInt(O, 'column'), 'error',
+        JStr(O, 'code'), JStr(O, 'message'));
+    end;
+  finally
+    Data.Free;
+  end;
+  Result := ErrorCount = 0;
+end;
+
+function Build: Boolean;
+var
+  Main, P: string;
+begin
+  Main := ProjectDir + JStr(Project, 'main');
+  OutputExe := OutDir + ChangeFileExt(ExtractFileName(Main), '.exe');
+  CheckModes(ProjectPaths);
+  if ErrorCount > 0 then
+    Exit(False);
+  if not LibReady then
+    Exit(False);
+  PrepareDcu(ProjectPaths);
+  Say('  compile ' + ExtractFileName(Main));
+  if not Compile(Main, [], OutDir, DcuDir, ProjectPaths, True) then
+    Exit(False);
+  { packages next to the executable }
+  for P in PlatformPackages do
+    CopyFile(PChar(RedistDir + FplName(P)), PChar(OutDir + FplName(P)), False);
+  if not CheckPackageImports(OutputExe, OutDir) then
+    Exit(False);
+  if ProjectHasForms then
+  begin
+    Say('  check forms');
+    Result := FormCheck;
+  end
+  else
+    Result := ErrorCount = 0;
+end;
+
+function ServerReady(APort: Integer; ATimeoutMs: Cardinal): Boolean;
+var
+  Start: QWord;
+  Client: TFPHTTPClient;
+begin
+  Start := GetTickCount64;
+  Client := TFPHTTPClient.Create(nil);
+  try
+    Client.ConnectTimeout := 1000;
+    repeat
+      try
+        Client.Get('http://127.0.0.1:' + IntToStr(APort) + '/health');
+        if Client.ResponseStatusCode = 200 then
+          Exit(True);
+      except
+        { not listening yet }
+      end;
+      Sleep(50);
+    until GetTickCount64 - Start > ATimeoutMs;
+  finally
+    Client.Free;
+  end;
+  Result := False;
+end;
+
+function FreePort: Integer;
+begin
+  Result := 18000 + Random(2000);
+end;
+
+function Test: Boolean;
+var
+  ServerSrc, ServerExe, Report, Output, P: string;
+  Server: TProcess;
+  Port, I: Integer;
+  Data: TJSONData;
+  S: TStringList;
+  O: TJSONObject;
+begin
+  Result := Build;
+  if not Result then
+    Exit;
+  ServerSrc := JStr(Project, 'testServer');
+  Server := nil;
+  if ServerSrc <> '' then
+  begin
+    ServerSrc := ExpandFileName(ProjectDir + ServerSrc);
+    Say('  compile test server ' + ExtractFileName(ServerSrc));
+    { built against the platform library like the application (mORMot is in rtl.fpl) }
+    if not Compile(ServerSrc, [], OutDir + 'server\', OutDir + 'server\dcu\', [ExtractFileDir(ServerSrc)], True) then
+      Exit(False);
+    for P in PlatformPackages do
+      CopyFile(PChar(RedistDir + FplName(P)), PChar(OutDir + 'server\' + FplName(P)), False);
+    ServerExe := OutDir + 'server\' + ChangeFileExt(ExtractFileName(ServerSrc), '.exe');
+  end;
+  Randomize;
+  Port := FreePort;
+  try
+    if ServerSrc <> '' then
+    begin
+      Server := TProcess.Create(nil);
+      Server.Executable := ServerExe;
+      Server.Parameters.Add(IntToStr(Port));
+      Server.Options := [poNoConsole];
+      Server.Execute;
+      { the test server must answer GET /health before the application starts }
+      if not ServerReady(Port, 15000) then
+      begin
+        AddDiag(ServerSrc, 0, 0, 'error', 'LUMI0009', Format('the test server did not answer GET /health on port %d within 15 s', [Port]));
+        Exit(False);
+      end;
+    end;
+    Report := OutDir + 'selftest.json';
+    DeleteFile(Report);
+    Say('  self-test');
+    RunTool(OutputExe, ['--selftest', Report, '--url', 'http://127.0.0.1:' + IntToStr(Port),
+      '--shot', OutDir + 'screenshot.bmp', '--uia', PlatformDir + 'tools\uia\uia.ps1'], OutDir, Output);
+  finally
+    if Assigned(Server) then
+    begin
+      Server.Terminate(0);
+      Server.Free;
+    end;
+  end;
+  if not FileExists(Report) then
+  begin
+    AddDiag(OutputExe, 0, 0, 'error', 'LUMI0004', 'self-test wrote no report: ' + Trim(Output));
+    Exit(False);
+  end;
+  S := TStringList.Create;
+  try
+    S.LoadFromFile(Report, TEncoding.UTF8);
+    Data := GetJSON(UTF8Encode(S.Text));
+  finally
+    S.Free;
+  end;
+  Checks := TJSONArray(Data);
+  for I := 0 to Checks.Count - 1 do
+  begin
+    O := Checks.Objects[I];
+    if not JBool(O, 'pass') then
+    begin
+      Result := False;
+      AddDiag(OutputExe, 0, 0, 'error', 'LUMI0005', 'self-test check failed: ' +
+        JStr(O, 'check') + ' (' + JStr(O, 'detail') + ')');
+    end;
+    Say(Format('  %s %s %s', [IfThen(JBool(O, 'pass'), '[OK]  ', '[FAIL]'),
+      JStr(O, 'check'), JStr(O, 'detail')]));
+  end;
+end;
+
+
+procedure Report(const ACommand: string; AOk: Boolean);
+var
+  O: TJSONObject;
+  A: TJSONArray;
+  D: TDiag;
+  E: TJSONObject;
+  I: Integer;
+begin
+  if JsonOut then
+  begin
+    O := TJSONObject.Create;
+    try
+      O.Add('ok', AOk);
+      O.Add('command', ACommand);
+      O.Add('output', TJSONString.Create(UTF8Encode(OutputExe)));
+      A := TJSONArray.Create;
+      for D in Diags do
+      begin
+        E := TJSONObject.Create;
+        E.Add('file', TJSONString.Create(UTF8Encode(D.FileName)));
+        E.Add('line', D.Line);
+        E.Add('column', D.Col);
+        E.Add('severity', TJSONString.Create(UTF8Encode(D.Severity)));
+        E.Add('code', TJSONString.Create(UTF8Encode(D.Code)));
+        E.Add('message', TJSONString.Create(UTF8Encode(D.Message)));
+        if D.FixAddUses <> '' then
+          E.Add('fix', TJSONObject.Create(['addUses', TJSONString.Create(UTF8Encode(D.FixAddUses))]))
+        else if D.FixRemoveUses <> '' then
+          E.Add('fix', TJSONObject.Create(['removeUses', TJSONString.Create(UTF8Encode(D.FixRemoveUses))]));
+        A.Add(E);
+      end;
+      O.Add('diagnostics', A);
+      if Applied.Count > 0 then
+      begin
+        A := TJSONArray.Create;
+        for I := 0 to Applied.Count - 1 do
+          A.Add(TJSONString.Create(UTF8Encode(Applied[I])));
+        O.Add('applied', A);
+      end;
+      if Assigned(Checks) then
+        O.Add('checks', Checks.Clone);
+      WriteLn(UTF8Decode(O.AsJSON));
+    finally
+      O.Free;
+    end;
+  end
+  else
+  begin
+    for D in Diags do
+      WriteLn(Format('%s(%d,%d) %s %s: %s', [D.FileName, D.Line, D.Col, D.Severity, D.Code, D.Message]));
+    WriteLn(IfThen(AOk, ACommand + ': ok', ACommand + ': FAILED'));
+  end;
+end;
+
+var
+  Command, Arg: string;
+  I, Round: Integer;
+  Ok: Boolean;
+  ToolOutput: string;
+begin
+  SetConsoleOutputCP(CP_UTF8);
+  SetTextCodePage(Output, CP_UTF8);
+  Applied := TStringList.Create;
+  Command := LowerCase(ParamStr(1));
+  ProjectDir := '';
+  for I := 2 to ParamCount do
+  begin
+    Arg := ParamStr(I);
+    if Arg = '--json' then JsonOut := True
+    else if Arg = '--fix' then FixMode := True
+    else ProjectDir := Arg;
+  end;
+  if ProjectDir = '' then ProjectDir := GetCurrentDir;
+  ProjectDir := IncludeTrailingPathDelimiter(ExpandFileName(ProjectDir));
+  PlatformDir := IncludeTrailingPathDelimiter(ExpandFileName(ExtractFileDir(ParamStr(0)) + '\..'));
+  ToolchainDir := GetEnvironmentVariable('LUMI_TOOLCHAIN');
+  if ToolchainDir = '' then ToolchainDir := 'E:\ide\MoonCompiler\toolchain';
+  MormotDir := GetEnvironmentVariable('LUMI_MORMOT');
+  if MormotDir = '' then MormotDir := ExpandFileName(IncludeTrailingPathDelimiter(ToolchainDir) + '..\mormot');
+  MormotDir := IncludeTrailingPathDelimiter(MormotDir);
+  LibDir := PlatformDir + 'lib\win64\';
+  RedistDir := PlatformDir + 'redist\win64\';
+  OutDir := ProjectDir + 'out\';
+  DcuDir := OutDir + 'dcu\';
+  if Command = 'lib' then
+  begin
+    Ok := BuildLib;
+    Report(Command, Ok and (ErrorCount = 0));
+    if Ok and (ErrorCount = 0) then Halt(0) else Halt(1);
+  end;
+  if (Command = '') or not ((Command = 'build') or (Command = 'check') or (Command = 'run') or (Command = 'test')) then
+  begin
+    WriteLn('usage: lumi lib | lumi build|check|run|test [project dir] [--json] [--fix]');
+    Halt(2);
+  end;
+  try
+    LoadProject;
+    LoadSymbols;
+    { --fix: apply the reported uses fixes and build again, a few rounds }
+    Round := 0;
+    repeat
+      Inc(Round);
+      Diags := nil;
+      if Command = 'test' then
+        Ok := Test
+      else
+        Ok := Build;
+    until not FixMode or (Round >= 3) or (ApplyFixes = 0);
+    if Ok and (Command = 'run') then
+      RunTool(OutputExe, [], OutDir, ToolOutput);
+  except
+    on E: Exception do
+    begin
+      AddDiag(ProjectDir, 0, 0, 'error', 'LUMI0000', E.Message);
+      Ok := False;
+    end;
+  end;
+  Report(Command, Ok and (ErrorCount = 0));
+  if Ok and (ErrorCount = 0) then Halt(0) else Halt(1);
+end.

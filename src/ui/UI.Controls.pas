@@ -1,0 +1,977 @@
+unit UI.Controls;
+
+{ Controls: TControl (windowless) and TWinControl (owns the window that its
+  windowless children are drawn into; TForm in UI.Forms is the one in use).
+
+  Threading: every control property may be read and written from any thread.
+  The whole control tree is guarded by one lock (UILock). A change only marks
+  the window dirty and posts a repaint request to it; painting, layout and
+  input run on the thread that owns the window. Events (OnClick, OnChange,
+  ...) fire on that thread.
+
+  Coordinates are device independent pixels (1/96 inch). The window converts
+  to physical pixels with its DPI (per-monitor DPI v2). }
+
+interface
+
+uses
+  SysUtils, Classes, Types, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse,
+  Win32.Graphics.Gdi, Win32.Graphics.Direct2D.Common, Win32.Graphics.Direct2D, Win32.System.Threading,
+  Win32.Macros, UI.Styles, UI.Graphics;
+
+type
+  TAlign = (alNone, alTop, alBottom, alLeft, alRight, alClient);
+
+  { What a control is to UI Automation (screen readers, test and RPA tools):
+    UI.Automation maps it to a UIA control type. }
+  TAutomationKind = (akCustom, akPane, akText, akButton, akEdit, akDataGrid, akWindow, akTitleBar);
+
+  TControl = class;
+  TWinControl = class;
+
+  { Design-time hook, Delphi's IDesignerHook: while a form has a designer,
+    mouse and keyboard input goes to the designer instead of the controls
+    (which never see a click or a key, so no event handler runs), and the
+    designer paints its marks (selection, grid) over the form. Set by a
+    design host (the IDE), never by an application. }
+  TDesigner = class
+  public
+    { A mouse or keyboard message for AForm. True: handled, the controls do
+      not get it. Coordinates in lParam are device pixels; divide by
+      AForm.Scale for the controls' units. }
+    function IsDesignMsg(AForm: TWinControl; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): Boolean; virtual; abstract;
+    { After the controls are painted; the canvas origin is the client area. }
+    procedure PaintOverlay(AForm: TWinControl; ACanvas: TCanvas); virtual;
+  end;
+
+  TControl = class(TComponent)
+  private
+    FParent: TControl;
+    FChildren: TList;
+    FLeft, FTop, FWidth, FHeight: Single;
+    FVisible, FEnabled, FTabStop: Boolean;
+    FTabOrder: Integer;
+    FAlign: TAlign;
+    FHint: string;
+    FAutomationProvider: IInterface;
+    FStyleClass, FStyle: string;
+    FStyleCache: array of record Gen: Integer; States: TStyleStates; Part: string; Style: TStyle; end;
+    procedure SetStyleClass(const AValue: string);
+    procedure SetStyle(const AValue: string);
+    procedure SetParent(AValue: TControl);
+    function GetLeft: Single;
+    function GetTop: Single;
+    function GetWidth: Single;
+    function GetHeight: Single;
+    procedure SetLeft(AValue: Single);
+    procedure SetTop(AValue: Single);
+    procedure SetWidth(AValue: Single);
+    procedure SetHeight(AValue: Single);
+    function GetVisible: Boolean;
+    procedure SetVisible(AValue: Boolean);
+    function GetEnabled: Boolean;
+    procedure SetEnabled(AValue: Boolean);
+    procedure SetAlign(AValue: TAlign);
+    function GetChildCount: Integer;
+    function GetChild(AIndex: Integer): TControl;
+  protected
+    procedure SetParentComponent(AParent: TComponent); override;
+    function GetParentComponent: TComponent; override;
+    function HasParent: Boolean; override;
+    { Call after changing anything that affects the picture. Any thread. }
+    procedure Changed;
+    procedure Paint(ACanvas: TCanvas); virtual;
+    procedure MouseDown(X, Y: Single; AShift: TShiftState); virtual;
+    procedure MouseUp(X, Y: Single; AShift: TShiftState); virtual;
+    procedure MouseMove(X, Y: Single; AShift: TShiftState); virtual;
+    procedure MouseLeave; virtual;
+    procedure MouseWheel(ADelta: Integer); virtual;
+    procedure DoubleClick(X, Y: Single); virtual;
+    procedure KeyDown(AKey: Word; AShift: TShiftState); virtual;
+    procedure KeyChar(AChar: WideChar); virtual;
+    procedure FocusChanged(AFocused: Boolean); virtual;
+    procedure Tick; virtual;
+    procedure LayoutChildren; virtual;
+    { Tell automation clients that the value (AutomationValue) changed. }
+    procedure AutomationValueChanged;
+  public
+    { ---- CSS (UI.Styles) ---- }
+    { The state pseudo-classes that apply now (:hover :active :focus :disabled). }
+    function StyleStates: TStyleStates; virtual;
+    { What the style sheets say for this control, or for its part APart
+      (Grid::header). UI thread (painting). }
+    function ComputedStyle(const APart: string = ''): TStyle;
+    { ---- UI Automation: what the control is and does, for UI.Automation.
+      Called from any thread (UIA calls come from its own threads): read
+      thread-safe properties only. The actions run on the UI thread. }
+    function AutomationKind: TAutomationKind; virtual;
+    { The accessible name: a caption, or empty. }
+    function AutomationName: string; virtual;
+    { A value (the Value pattern): False when the control has none. }
+    function AutomationValue(out AValue: string): Boolean; virtual;
+    function AutomationReadOnly: Boolean; virtual;
+    { As if the user changed the value. UI thread. }
+    procedure SetAutomationValue(const AValue: string); virtual;
+    { The Invoke pattern: does the control have one, and do it (UI thread). }
+    function AutomationCanInvoke: Boolean; virtual;
+    procedure AutomationInvoke; virtual;
+    { The provider UI.Automation keeps for this control (nil until a client asks). }
+    property AutomationProvider: IInterface read FAutomationProvider write FAutomationProvider;
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    procedure SetBounds(ALeft, ATop, AWidth, AHeight: Single);
+    { The window this control is drawn into (itself for a TWinControl). }
+    function WindowControl: TWinControl;
+    function Focused: Boolean;
+    procedure SetFocus;
+    function CanFocus: Boolean;
+    { position of this control relative to its window's client area }
+    procedure FormOrigin(out X, Y: Single);
+    function ControlAt(X, Y: Single): TControl;
+    property Parent: TControl read FParent write SetParent;
+    property ChildCount: Integer read GetChildCount;
+    property Children[AIndex: Integer]: TControl read GetChild;
+  published
+    property Left: Single read GetLeft write SetLeft;
+    property Top: Single read GetTop write SetTop;
+    property Width: Single read GetWidth write SetWidth;
+    property Height: Single read GetHeight write SetHeight;
+    property Visible: Boolean read GetVisible write SetVisible default True;
+    property Enabled: Boolean read GetEnabled write SetEnabled default True;
+    property TabStop: Boolean read FTabStop write FTabStop default False;
+    property TabOrder: Integer read FTabOrder write FTabOrder default 0;
+    property Align: TAlign read FAlign write SetAlign default alNone;
+    property Hint: string read FHint write FHint;
+    { CSS classes (.primary), separated by spaces }
+    property StyleClass: string read FStyleClass write SetStyleClass;
+    { the control's own declarations, last in the cascade: 'color: red; border-radius: 0' }
+    property Style: string read FStyle write SetStyle;
+  end;
+  TControlClass = class of TControl;
+
+  { A control with a window: paints its windowless children with Direct2D and
+    routes mouse and keyboard input to them. Creating the window is left to
+    the descendant (TForm). }
+  TWinControl = class(TControl)
+  private
+    FTarget: ID2D1HwndRenderTarget;
+    FCanvas: TCanvas;
+    FFocused: TControl;
+    FHover: TControl;
+    FCapture: TControl;
+    FPaintPosted: Boolean;
+    FDesigner: TDesigner;
+    procedure SetDesigner(AValue: TDesigner);
+    function ShiftState: TShiftState;
+    procedure CollectTabStops(AControl: TControl; AList: TList);
+  protected
+    FHandle: HWND;
+    FDpi: Cardinal;
+    { Move the focus to the next (previous) tab stop. }
+    procedure FocusNext(ABackwards: Boolean);
+    procedure Render;
+    procedure DiscardTarget;
+    { Window messages; AHandled = False passes the message to DefWindowProc. }
+    function WndProc(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; out AHandled: Boolean): LRESULT; virtual;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    { Ask for a repaint. Any thread. }
+    procedure RequestPaint;
+    { device pixels per control unit (DPI / 96) }
+    function Scale: Single;
+    { The design host's hook; nil in an application. }
+    property Designer: TDesigner read FDesigner write SetDesigner;
+    property Handle: HWND read FHandle;
+    property Dpi: Cardinal read FDpi;
+    property FocusedControl: TControl read FFocused;
+  end;
+
+const
+  WM_UI_PAINT = WM_APP + 1;
+
+var
+  { Set by UI.Automation: answers WM_GETOBJECT (True = handled, AResult set),
+    and hears about focus, value changes and controls going away. }
+  AutomationGetObject: function(AWindow: TWinControl; AWParam: WPARAM; ALParam: LPARAM; out AResult: LRESULT): Boolean;
+  AutomationNotify: procedure(AControl: TControl; AWhat: Integer);
+
+const
+  { AutomationNotify.AWhat }
+  anFocus = 1;
+  anValue = 2;
+  anGone = 3;
+
+procedure UILock;
+procedure UIUnlock;
+
+implementation
+
+var
+  GLock: CRITICAL_SECTION;
+
+procedure UILock;
+begin
+  EnterCriticalSection(GLock);
+end;
+
+procedure UIUnlock;
+begin
+  LeaveCriticalSection(GLock);
+end;
+
+{ TControl }
+
+constructor TControl.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FChildren := TList.Create;
+  FVisible := True;
+  FEnabled := True;
+  FWidth := 100;
+  FHeight := 24;
+end;
+
+destructor TControl.Destroy;
+var
+  I: Integer;
+  W: TWinControl;
+begin
+  UILock;
+  try
+    W := WindowControl;
+    if Assigned(W) then
+    begin
+      if W.FFocused = Self then W.FFocused := nil;
+      if W.FHover = Self then W.FHover := nil;
+      if W.FCapture = Self then W.FCapture := nil;
+    end;
+    if Assigned(FAutomationProvider) and Assigned(AutomationNotify) then
+      AutomationNotify(Self, anGone);
+    FAutomationProvider := nil;
+    SetParent(nil);
+    for I := 0 to FChildren.Count - 1 do
+      TControl(FChildren[I]).FParent := nil;
+    FreeAndNil(FChildren);
+  finally
+    UIUnlock;
+  end;
+  inherited Destroy;
+end;
+
+procedure TControl.SetParentComponent(AParent: TComponent);
+begin
+  if AParent is TControl then
+    Parent := TControl(AParent);
+end;
+
+function TControl.GetParentComponent: TComponent;
+begin
+  Result := FParent;
+end;
+
+function TControl.HasParent: Boolean;
+begin
+  Result := Assigned(FParent);
+end;
+
+procedure TControl.Changed;
+var
+  W: TWinControl;
+begin
+  W := WindowControl;
+  if Assigned(W) then
+    W.RequestPaint;
+end;
+
+procedure TControl.SetParent(AValue: TControl);
+begin
+  UILock;
+  try
+    if FParent = AValue then
+      Exit;
+    if Assigned(FParent) then
+    begin
+      FParent.FChildren.Remove(Self);
+      FParent.Changed;
+    end;
+    FParent := AValue;
+    if Assigned(FParent) then
+    begin
+      FParent.FChildren.Add(Self);
+      FParent.LayoutChildren;
+    end;
+  finally
+    UIUnlock;
+  end;
+  Changed;
+end;
+
+function TControl.GetLeft: Single;
+begin
+  UILock; try Result := FLeft; finally UIUnlock; end;
+end;
+
+function TControl.GetTop: Single;
+begin
+  UILock; try Result := FTop; finally UIUnlock; end;
+end;
+
+function TControl.GetWidth: Single;
+begin
+  UILock; try Result := FWidth; finally UIUnlock; end;
+end;
+
+function TControl.GetHeight: Single;
+begin
+  UILock; try Result := FHeight; finally UIUnlock; end;
+end;
+
+procedure TControl.SetLeft(AValue: Single);
+begin
+  SetBounds(AValue, Top, Width, Height);
+end;
+
+procedure TControl.SetTop(AValue: Single);
+begin
+  SetBounds(Left, AValue, Width, Height);
+end;
+
+procedure TControl.SetWidth(AValue: Single);
+begin
+  SetBounds(Left, Top, AValue, Height);
+end;
+
+procedure TControl.SetHeight(AValue: Single);
+begin
+  SetBounds(Left, Top, Width, AValue);
+end;
+
+procedure TControl.SetBounds(ALeft, ATop, AWidth, AHeight: Single);
+begin
+  UILock;
+  try
+    FLeft := ALeft;
+    FTop := ATop;
+    FWidth := AWidth;
+    FHeight := AHeight;
+    LayoutChildren;
+    if Assigned(FParent) and (FAlign <> alNone) then
+      FParent.LayoutChildren;
+  finally
+    UIUnlock;
+  end;
+  Changed;
+end;
+
+function TControl.GetVisible: Boolean;
+begin
+  UILock; try Result := FVisible; finally UIUnlock; end;
+end;
+
+procedure TControl.SetVisible(AValue: Boolean);
+begin
+  UILock;
+  try
+    FVisible := AValue;
+    if Assigned(FParent) then FParent.LayoutChildren;
+  finally
+    UIUnlock;
+  end;
+  Changed;
+end;
+
+function TControl.GetEnabled: Boolean;
+begin
+  UILock; try Result := FEnabled; finally UIUnlock; end;
+end;
+
+procedure TControl.SetEnabled(AValue: Boolean);
+begin
+  UILock; try FEnabled := AValue; finally UIUnlock; end;
+  Changed;
+end;
+
+procedure TControl.SetAlign(AValue: TAlign);
+begin
+  UILock;
+  try
+    FAlign := AValue;
+    if Assigned(FParent) then FParent.LayoutChildren;
+  finally
+    UIUnlock;
+  end;
+  Changed;
+end;
+
+function TControl.GetChildCount: Integer;
+begin
+  UILock; try Result := FChildren.Count; finally UIUnlock; end;
+end;
+
+function TControl.GetChild(AIndex: Integer): TControl;
+begin
+  UILock; try Result := TControl(FChildren[AIndex]); finally UIUnlock; end;
+end;
+
+function TControl.WindowControl: TWinControl;
+var
+  C: TControl;
+begin
+  C := Self;
+  while Assigned(C) and not (C is TWinControl) do
+    C := C.FParent;
+  Result := TWinControl(C);
+end;
+
+function TControl.Focused: Boolean;
+var
+  W: TWinControl;
+begin
+  W := WindowControl;
+  Result := Assigned(W) and (W.FFocused = Self);
+end;
+
+function TControl.CanFocus: Boolean;
+var
+  C: TControl;
+begin
+  Result := FTabStop;
+  C := Self;
+  while Result and Assigned(C) do
+  begin
+    Result := C.FVisible and C.FEnabled;
+    C := C.FParent;
+  end;
+end;
+
+procedure TControl.SetFocus;
+var
+  W: TWinControl;
+  Old: TControl;
+begin
+  W := WindowControl;
+  if not Assigned(W) then
+    Exit;
+  Old := W.FFocused;
+  if Old = Self then
+    Exit;
+  W.FFocused := Self;
+  if Assigned(Old) then
+    Old.FocusChanged(False);
+  FocusChanged(True);
+  Changed;
+  if Assigned(AutomationNotify) then
+    AutomationNotify(Self, anFocus);
+end;
+
+procedure TControl.FormOrigin(out X, Y: Single);
+var
+  C: TControl;
+begin
+  X := 0;
+  Y := 0;
+  C := Self;
+  while Assigned(C) and not (C is TWinControl) do
+  begin
+    X := X + C.FLeft;
+    Y := Y + C.FTop;
+    C := C.FParent;
+  end;
+end;
+
+function TControl.ControlAt(X, Y: Single): TControl;
+var
+  I: Integer;
+  C: TControl;
+begin
+  for I := FChildren.Count - 1 downto 0 do
+  begin
+    C := TControl(FChildren[I]);
+    if C.FVisible and (X >= C.FLeft) and (Y >= C.FTop) and
+      (X < C.FLeft + C.FWidth) and (Y < C.FTop + C.FHeight) then
+      Exit(C.ControlAt(X - C.FLeft, Y - C.FTop));
+  end;
+  Result := Self;
+end;
+
+procedure TControl.LayoutChildren;
+var
+  I: Integer;
+  C: TControl;
+  L, T, R, B: Single;
+begin
+  L := 0;
+  T := 0;
+  R := FWidth;
+  B := FHeight;
+  for I := 0 to FChildren.Count - 1 do
+  begin
+    C := TControl(FChildren[I]);
+    if not C.FVisible then Continue;
+    case C.FAlign of
+      alTop:    begin C.FLeft := L; C.FTop := T; C.FWidth := R - L; T := T + C.FHeight; end;
+      alBottom: begin C.FLeft := L; C.FTop := B - C.FHeight; C.FWidth := R - L; B := B - C.FHeight; end;
+      alLeft:   begin C.FLeft := L; C.FTop := T; C.FHeight := B - T; L := L + C.FWidth; end;
+      alRight:  begin C.FLeft := R - C.FWidth; C.FTop := T; C.FHeight := B - T; R := R - C.FWidth; end;
+    else
+    end;
+  end;
+  for I := 0 to FChildren.Count - 1 do
+  begin
+    C := TControl(FChildren[I]);
+    if C.FVisible and (C.FAlign = alClient) then
+    begin
+      C.FLeft := L; C.FTop := T; C.FWidth := R - L; C.FHeight := B - T;
+    end;
+  end;
+  for I := 0 to FChildren.Count - 1 do
+    TControl(FChildren[I]).LayoutChildren;
+end;
+
+procedure TControl.Paint(ACanvas: TCanvas);
+begin
+end;
+
+procedure TControl.MouseDown(X, Y: Single; AShift: TShiftState); begin end;
+procedure TControl.MouseUp(X, Y: Single; AShift: TShiftState); begin end;
+procedure TControl.MouseMove(X, Y: Single; AShift: TShiftState); begin end;
+procedure TControl.MouseLeave; begin end;
+procedure TControl.MouseWheel(ADelta: Integer); begin end;
+procedure TControl.DoubleClick(X, Y: Single); begin end;
+procedure TControl.KeyDown(AKey: Word; AShift: TShiftState); begin end;
+procedure TControl.KeyChar(AChar: WideChar); begin end;
+procedure TControl.FocusChanged(AFocused: Boolean); begin end;
+procedure TControl.Tick; begin end;
+
+function TControl.AutomationKind: TAutomationKind; begin Result := akCustom; end;
+function TControl.AutomationName: string; begin Result := ''; end;
+function TControl.AutomationValue(out AValue: string): Boolean; begin AValue := ''; Result := False; end;
+function TControl.AutomationReadOnly: Boolean; begin Result := True; end;
+procedure TControl.SetAutomationValue(const AValue: string); begin end;
+function TControl.AutomationCanInvoke: Boolean; begin Result := False; end;
+procedure TControl.AutomationInvoke; begin end;
+
+{ ---- CSS ---- }
+
+procedure TControl.SetStyleClass(const AValue: string);
+begin
+  FStyleClass := AValue;
+  StylesChanged;
+  Changed;
+end;
+
+procedure TControl.SetStyle(const AValue: string);
+begin
+  FStyle := AValue;
+  StylesChanged;
+  Changed;
+end;
+
+function TControl.StyleStates: TStyleStates;
+var
+  W: TWinControl;
+begin
+  Result := [];
+  W := WindowControl;
+  if Assigned(W) and (W.FHover = Self) then Include(Result, ssHover);
+  if Focused then Include(Result, ssFocus);
+  if not Enabled then Include(Result, ssDisabled);
+end;
+
+{ The element as a selector sees it: its class chain down to Control, its
+  name, its classes, its state, its own declarations. }
+function StyleNodeOf(AControl: TControl): TStyleNode;
+var
+  C: TClass;
+  N: string;
+begin
+  Result := Default(TStyleNode);
+  C := AControl.ClassType;
+  while Assigned(C) do
+  begin
+    N := string(C.ClassName);
+    if (Length(N) > 1) and (N[1] = 'T') then Delete(N, 1, 1);
+    SetLength(Result.Types, Length(Result.Types) + 1);
+    Result.Types[High(Result.Types)] := N;
+    if C = TControl then Break;
+    C := C.ClassParent;
+  end;
+  Result.Id := AControl.Name;
+  Result.Classes := AControl.FStyleClass.Split([' '], TStringSplitOptions.ExcludeEmpty);
+  Result.States := AControl.StyleStates;
+  Result.InlineStyle := AControl.FStyle;
+end;
+
+function TControl.ComputedStyle(const APart: string): TStyle;
+var
+  Chain: array of TStyleNode;
+  C: TControl;
+  States: TStyleStates;
+  Gen, I, N: Integer;
+begin
+  States := StyleStates;
+  Gen := StyleGeneration;
+  for I := 0 to High(FStyleCache) do
+    if (FStyleCache[I].Gen = Gen) and (FStyleCache[I].States = States) and (FStyleCache[I].Part = APart) then
+      Exit(FStyleCache[I].Style);
+  { root (the form) first }
+  N := 0;
+  C := Self;
+  while Assigned(C) do begin Inc(N); C := C.FParent; end;
+  SetLength(Chain, N);
+  C := Self;
+  for I := N - 1 downto 0 do
+  begin
+    Chain[I] := StyleNodeOf(C);
+    C := C.FParent;
+  end;
+  C := Self;
+  while Assigned(C.FParent) do C := C.FParent;
+  Result := UI.Styles.ComputeStyle(Chain, APart, C.ClassType);
+  { a small cache: drop what an older generation left }
+  N := 0;
+  for I := 0 to High(FStyleCache) do
+    if FStyleCache[I].Gen = Gen then
+    begin
+      FStyleCache[N] := FStyleCache[I];
+      Inc(N);
+    end;
+  SetLength(FStyleCache, N + 1);
+  FStyleCache[N].Gen := Gen;
+  FStyleCache[N].States := States;
+  FStyleCache[N].Part := APart;
+  FStyleCache[N].Style := Result;
+end;
+
+procedure TControl.AutomationValueChanged;
+begin
+  if Assigned(FAutomationProvider) and Assigned(AutomationNotify) then
+    AutomationNotify(Self, anValue);
+end;
+
+{ TWinControl }
+
+constructor TWinControl.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FDpi := 96;
+  FCanvas := TCanvas.Create;
+end;
+
+destructor TWinControl.Destroy;
+begin
+  DiscardTarget;
+  FCanvas.Free;
+  inherited Destroy;
+end;
+
+function TWinControl.Scale: Single;
+begin
+  Result := FDpi / 96;
+end;
+
+procedure TWinControl.RequestPaint;
+begin
+  UILock;
+  try
+    if FPaintPosted or (FHandle = 0) then
+      Exit;
+    FPaintPosted := True;
+  finally
+    UIUnlock;
+  end;
+  PostMessageW(FHandle, WM_UI_PAINT, 0, 0);
+end;
+
+procedure TDesigner.PaintOverlay(AForm: TWinControl; ACanvas: TCanvas);
+begin
+end;
+
+procedure TWinControl.SetDesigner(AValue: TDesigner);
+begin
+  FDesigner := AValue;
+  FCapture := nil;
+  FHover := nil;
+  RequestPaint;
+end;
+
+procedure TWinControl.DiscardTarget;
+begin
+  if Assigned(FCanvas) then
+    FCanvas.Detach;
+  FTarget := nil;
+end;
+
+procedure TWinControl.Render;
+
+  procedure PaintTree(C: TControl; X, Y: Single);
+  var
+    I: Integer;
+    K: TControl;
+  begin
+    FCanvas.SetOrigin(X, Y);
+    FCanvas.PushClip(0, 0, C.FWidth, C.FHeight);
+    try
+      C.Paint(FCanvas);
+      for I := 0 to C.FChildren.Count - 1 do
+      begin
+        K := TControl(C.FChildren[I]);
+        if K.FVisible then
+          PaintTree(K, X + K.FLeft, Y + K.FTop);
+      end;
+    finally
+      FCanvas.SetOrigin(X, Y);
+      FCanvas.PopClip;
+    end;
+  end;
+
+var
+  Props: D2D1_RENDER_TARGET_PROPERTIES;
+  HProps: D2D1_HWND_RENDER_TARGET_PROPERTIES;
+  R: TRect;
+  Size: D2D_SIZE_U;
+  HR: HRESULT;
+begin
+  GetClientRect(FHandle, R);
+  if FTarget = nil then
+  begin
+    FillChar(Props, SizeOf(Props), 0);
+    Props.dpiX := FDpi;
+    Props.dpiY := FDpi;
+    HProps.hwnd := FHandle;
+    HProps.pixelSize.width := R.Right - R.Left;
+    HProps.pixelSize.height := R.Bottom - R.Top;
+    HProps.presentOptions := D2D1_PRESENT_OPTIONS_NONE;
+    if Failed(D2DFactory.CreateHwndRenderTarget(Props, HProps, FTarget)) then
+      Exit;
+    FCanvas.Attach(FTarget);
+  end
+  else
+  begin
+    Size.width := R.Right - R.Left;
+    Size.height := R.Bottom - R.Top;
+    FTarget.Resize(Size);
+  end;
+  UILock;
+  try
+    FPaintPosted := False;
+    FTarget.BeginDraw;
+    try
+      PaintTree(Self, 0, 0);
+      if Assigned(FDesigner) then
+      begin
+        FCanvas.SetOrigin(0, 0);
+        FDesigner.PaintOverlay(Self, FCanvas);
+      end;
+    finally
+      HR := FTarget.EndDraw(nil, nil);
+    end;
+  finally
+    UIUnlock;
+  end;
+  if HR = D2DERR_RECREATE_TARGET then
+    DiscardTarget;
+end;
+
+function TWinControl.ShiftState: TShiftState;
+begin
+  Result := [];
+  if GetKeyState(VK_SHIFT) < 0 then Include(Result, ssShift);
+  if GetKeyState(VK_CONTROL) < 0 then Include(Result, ssCtrl);
+  if GetKeyState(VK_MENU) < 0 then Include(Result, ssAlt);
+end;
+
+procedure TWinControl.CollectTabStops(AControl: TControl; AList: TList);
+var
+  I, J: Integer;
+  C: TControl;
+  Sorted: TList;
+begin
+  Sorted := TList.Create;
+  try
+    for I := 0 to AControl.FChildren.Count - 1 do
+    begin
+      C := TControl(AControl.FChildren[I]);
+      J := 0;
+      while (J < Sorted.Count) and (TControl(Sorted[J]).FTabOrder <= C.FTabOrder) do
+        Inc(J);
+      Sorted.Insert(J, C);
+    end;
+    for I := 0 to Sorted.Count - 1 do
+    begin
+      C := TControl(Sorted[I]);
+      if C.CanFocus then
+        AList.Add(C);
+      CollectTabStops(C, AList);
+    end;
+  finally
+    Sorted.Free;
+  end;
+end;
+
+procedure TWinControl.FocusNext(ABackwards: Boolean);
+var
+  L: TList;
+  I: Integer;
+begin
+  L := TList.Create;
+  try
+    CollectTabStops(Self, L);
+    if L.Count = 0 then
+      Exit;
+    I := L.IndexOf(FFocused);
+    if ABackwards then
+    begin
+      if I <= 0 then I := L.Count - 1 else Dec(I);
+    end
+    else if (I < 0) or (I >= L.Count - 1) then
+      I := 0
+    else
+      Inc(I);
+    TControl(L[I]).SetFocus;
+  finally
+    L.Free;
+  end;
+end;
+
+function TWinControl.WndProc(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; out AHandled: Boolean): LRESULT;
+
+  function MouseX: Single;
+  begin
+    Result := SmallInt(LoWord(ALParam)) / Scale;
+  end;
+
+  function MouseY: Single;
+  begin
+    Result := SmallInt(HiWord(ALParam)) / Scale;
+  end;
+
+  function Target(X, Y: Single; out LX, LY: Single): TControl;
+  var
+    OX, OY: Single;
+  begin
+    if Assigned(FCapture) then
+      Result := FCapture
+    else
+      Result := ControlAt(X, Y);
+    Result.FormOrigin(OX, OY);
+    LX := X - OX;
+    LY := Y - OY;
+  end;
+
+var
+  C: TControl;
+  LX, LY: Single;
+  PS: PAINTSTRUCT;
+  Suggested: PRect;
+begin
+  AHandled := True;
+  Result := 0;
+  if Assigned(FDesigner) and (((AMsg >= WM_MOUSEFIRST) and (AMsg <= WM_MOUSELAST)) or
+    ((AMsg >= WM_KEYFIRST) and (AMsg <= WM_KEYLAST))) and FDesigner.IsDesignMsg(Self, AMsg, AWParam, ALParam) then
+    Exit;
+  if (AMsg = WM_GETOBJECT) and Assigned(AutomationGetObject) and AutomationGetObject(Self, AWParam, ALParam, Result) then
+    Exit;
+  case AMsg of
+    WM_UI_PAINT:
+      Render;
+    WM_PAINT:
+      begin
+        BeginPaint(FHandle, PS);
+        Render;
+        EndPaint(FHandle, PS);
+      end;
+    WM_ERASEBKGND:
+      Result := 1;
+    WM_SIZE:
+      begin
+        UILock;
+        try
+          FWidth := LoWord(ALParam) / Scale;
+          FHeight := HiWord(ALParam) / Scale;
+          LayoutChildren;
+        finally
+          UIUnlock;
+        end;
+        Render;
+      end;
+    WM_DPICHANGED:
+      begin
+        FDpi := HiWord(AWParam);
+        DiscardTarget;
+        Suggested := PRect(ALParam);
+        SetWindowPos(FHandle, 0, Suggested^.Left, Suggested^.Top, Suggested^.Right - Suggested^.Left,
+          Suggested^.Bottom - Suggested^.Top, SWP_NOZORDER or SWP_NOACTIVATE);
+      end;
+    WM_LBUTTONDOWN:
+      begin
+        C := Target(MouseX, MouseY, LX, LY);
+        if C.FEnabled then
+        begin
+          if C.CanFocus then C.SetFocus;
+          FCapture := C;
+          SetCapture(FHandle);
+          C.MouseDown(LX, LY, ShiftState);
+        end;
+      end;
+    WM_LBUTTONUP:
+      begin
+        C := Target(MouseX, MouseY, LX, LY);
+        FCapture := nil;
+        ReleaseCapture;
+        if C.FEnabled then
+          C.MouseUp(LX, LY, ShiftState);
+      end;
+    WM_LBUTTONDBLCLK:
+      begin
+        C := Target(MouseX, MouseY, LX, LY);
+        if C.FEnabled then
+        begin
+          if C.CanFocus then C.SetFocus;
+          C.DoubleClick(LX, LY);
+        end;
+      end;
+    WM_MOUSEMOVE:
+      begin
+        C := Target(MouseX, MouseY, LX, LY);
+        if C <> FHover then
+        begin
+          if Assigned(FHover) then
+          begin
+            FHover.MouseLeave;
+            FHover.Changed;   { :hover }
+          end;
+          FHover := C;
+          C.Changed;
+        end;
+        C.MouseMove(LX, LY, ShiftState);
+      end;
+    WM_MOUSEWHEEL:
+      if Assigned(FHover) then
+        FHover.MouseWheel(SmallInt(HiWord(AWParam)))
+      else if Assigned(FFocused) then
+        FFocused.MouseWheel(SmallInt(HiWord(AWParam)));
+    WM_KEYDOWN:
+      if (AWParam = VK_TAB) then
+        FocusNext(GetKeyState(VK_SHIFT) < 0)
+      else if Assigned(FFocused) then
+        FFocused.KeyDown(Word(AWParam), ShiftState);
+    WM_CHAR:
+      if Assigned(FFocused) and (AWParam >= 32) then
+        FFocused.KeyChar(WideChar(AWParam));
+    WM_TIMER:
+      if Assigned(FFocused) then
+        FFocused.Tick;
+  else
+    AHandled := False;
+  end;
+end;
+
+initialization
+  InitializeCriticalSection(GLock);
+
+finalization
+  DeleteCriticalSection(GLock);
+
+end.

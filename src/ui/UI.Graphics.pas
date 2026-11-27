@@ -1,0 +1,295 @@
+unit UI.Graphics;
+
+{ Drawing: the canvas handed to TControl.Paint and the shared Direct2D and
+  DirectWrite factories.
+
+  What things look like is not decided here: colors, borders, radii and
+  fonts come from CSS (UI.Styles) as a TStyle; the canvas draws a style's box
+  and text. Coordinates are device independent pixels, relative to the
+  control being painted. }
+
+interface
+
+uses
+  SysUtils, Classes, Win32.Foundation, Win32.Graphics.Direct2D.Common, Win32.Graphics.Direct2D,
+  Win32.Graphics.DirectWrite, Win32.Macros, UI.Styles;
+
+type
+  { $RRGGBB }
+  TColor = Cardinal;
+
+  TCanvas = class
+  private
+    FTarget: ID2D1RenderTarget;
+    FBrush: ID2D1SolidColorBrush;
+    FOriginX, FOriginY: Single;
+    function Format(const S: TStyle): IDWriteTextFormat;
+    function MeasureFormat(const S: TStyle): IDWriteTextFormat;
+    procedure UseColor(const C: TStyleColor);
+  public
+    { Bind to a render target (creates the brush), or release it. }
+    procedure Attach(const ATarget: ID2D1RenderTarget);
+    procedure Detach;
+    { Offset of the control being painted, in form coordinates. }
+    procedure SetOrigin(X, Y: Single);
+    { A style's box: background, then border, with its radius. }
+    procedure PaintBox(X, Y, W, H: Single; const S: TStyle);
+    procedure FillRect(X, Y, W, H: Single; const C: TStyleColor; ARadius: Single = 0);
+    procedure FrameRect(X, Y, W, H: Single; const C: TStyleColor; AWidth: Single = 1; ARadius: Single = 0);
+    { Text in a style's color, font and alignment, centred vertically. }
+    procedure DrawText(const AText: string; X, Y, W, H: Single; const S: TStyle);
+    { Width of AText, and the x offset of the caret before character AIndex (0-based). }
+    function TextWidth(const AText: string; const S: TStyle): Single;
+    function CaretX(const AText: string; AIndex: Integer; const S: TStyle): Single;
+    procedure PushClip(X, Y, W, H: Single);
+    procedure PopClip;
+    property OriginX: Single read FOriginX;
+    property OriginY: Single read FOriginY;
+  end;
+
+{ The process-wide factories, created on first use. }
+function D2DFactory: ID2D1Factory;
+function DWriteFactory: IDWriteFactory;
+
+{ $RRGGBB (and alpha) as a Direct2D color, and a rectangle from its edges. }
+function ColorF(ARgb: TColor; AAlpha: Single = 1.0): D2D1_COLOR_F;
+function RectF(ALeft, ATop, ARight, ABottom: Single): D2D_RECT_F;
+
+implementation
+
+type
+  TFormatEntry = record
+    Family: string;
+    Size: Single;
+    Weight: Integer;
+    Format: IDWriteTextFormat;
+  end;
+
+var
+  GD2DFactory: ID2D1Factory;
+  GDWFactory: IDWriteFactory;
+  GFormats: array of TFormatEntry;
+
+function ColorF(ARgb: TColor; AAlpha: Single): D2D1_COLOR_F;
+begin
+  Result.r := ((ARgb shr 16) and $FF) / 255;
+  Result.g := ((ARgb shr 8) and $FF) / 255;
+  Result.b := (ARgb and $FF) / 255;
+  Result.a := AAlpha;
+end;
+
+function RectF(ALeft, ATop, ARight, ABottom: Single): D2D_RECT_F;
+begin
+  Result.left := ALeft;
+  Result.top := ATop;
+  Result.right := ARight;
+  Result.bottom := ABottom;
+end;
+
+function D2DFactory: ID2D1Factory;
+begin
+  if GD2DFactory = nil then
+    if Failed(D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, ID2D1Factory, nil, GD2DFactory)) then
+      raise Exception.Create('D2D1CreateFactory failed');
+  Result := GD2DFactory;
+end;
+
+function DWriteFactory: IDWriteFactory;
+begin
+  if GDWFactory = nil then
+    if Failed(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, IDWriteFactory, GDWFactory)) then
+      raise Exception.Create('DWriteCreateFactory failed');
+  Result := GDWFactory;
+end;
+
+{ TCanvas }
+
+procedure TCanvas.Attach(const ATarget: ID2D1RenderTarget);
+begin
+  FTarget := ATarget;
+  FBrush := nil;
+  FTarget.CreateSolidColorBrush(ColorF(0), nil, FBrush);
+end;
+
+procedure TCanvas.Detach;
+begin
+  FBrush := nil;
+  FTarget := nil;
+end;
+
+procedure TCanvas.SetOrigin(X, Y: Single);
+begin
+  FOriginX := X;
+  FOriginY := Y;
+end;
+
+procedure TCanvas.UseColor(const C: TStyleColor);
+begin
+  FBrush.SetColor(ColorF(C.Rgb, C.A));
+end;
+
+{ The first family of a CSS list that is installed (or the last one). }
+function InstalledFamily(const AList: string): string;
+var
+  Fonts: IDWriteFontCollection;
+  Index: Cardinal;
+  Exists: BOOL;
+  F: string;
+  U: UnicodeString;
+begin
+  Result := '';
+  if Failed(DWriteFactory.GetSystemFontCollection(Fonts, False)) then
+    Exit(Trim(AList.Split([','])[0]));
+  for F in AList.Split([',']) do
+  begin
+    Result := Trim(F);
+    U := Result;
+    if Succeeded(Fonts.FindFamilyName(PWideChar(U), Index, Exists)) and Exists then
+      Exit;
+  end;
+end;
+
+{ One text format per family list, size and weight (UI thread: no lock). }
+function TCanvas.Format(const S: TStyle): IDWriteTextFormat;
+var
+  I: Integer;
+  U: UnicodeString;
+begin
+  for I := 0 to High(GFormats) do
+    if (GFormats[I].Size = S.FontSize) and (GFormats[I].Weight = S.FontWeight) and (GFormats[I].Family = S.FontFamily) then
+      Exit(GFormats[I].Format);
+  U := InstalledFamily(S.FontFamily);
+  if Failed(DWriteFactory.CreateTextFormat(PWideChar(U), nil, DWRITE_FONT_WEIGHT(S.FontWeight), DWRITE_FONT_STYLE_NORMAL,
+    DWRITE_FONT_STRETCH_NORMAL, S.FontSize, 'ko-kr', Result)) then
+    raise Exception.Create('CreateTextFormat failed for ' + S.FontFamily);
+  Result.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+  I := Length(GFormats);
+  SetLength(GFormats, I + 1);
+  GFormats[I].Family := S.FontFamily;
+  GFormats[I].Size := S.FontSize;
+  GFormats[I].Weight := S.FontWeight;
+  GFormats[I].Format := Result;
+end;
+
+procedure TCanvas.FillRect(X, Y, W, H: Single; const C: TStyleColor; ARadius: Single);
+var
+  R: D2D1_ROUNDED_RECT;
+begin
+  if C.A <= 0 then
+    Exit;
+  UseColor(C);
+  if ARadius > 0 then
+  begin
+    R.rect := RectF(FOriginX + X, FOriginY + Y, FOriginX + X + W, FOriginY + Y + H);
+    R.radiusX := ARadius;
+    R.radiusY := ARadius;
+    FTarget.FillRoundedRectangle(R, FBrush);
+  end
+  else
+    FTarget.FillRectangle(RectF(FOriginX + X, FOriginY + Y, FOriginX + X + W, FOriginY + Y + H), FBrush);
+end;
+
+procedure TCanvas.FrameRect(X, Y, W, H: Single; const C: TStyleColor; AWidth: Single; ARadius: Single);
+var
+  Half: Single;
+  R: D2D1_ROUNDED_RECT;
+begin
+  if (C.A <= 0) or (AWidth <= 0) then
+    Exit;
+  Half := AWidth / 2;
+  UseColor(C);
+  R.rect := RectF(FOriginX + X + Half, FOriginY + Y + Half, FOriginX + X + W - Half, FOriginY + Y + H - Half);
+  if ARadius > 0 then
+  begin
+    R.radiusX := ARadius;
+    R.radiusY := ARadius;
+    FTarget.DrawRoundedRectangle(R, FBrush, AWidth, nil);
+  end
+  else
+    FTarget.DrawRectangle(R.rect, FBrush, AWidth, nil);
+end;
+
+procedure TCanvas.PaintBox(X, Y, W, H: Single; const S: TStyle);
+begin
+  FillRect(X, Y, W, H, S.Background, S.BorderRadius);
+  FrameRect(X, Y, W, H, S.BorderColor, S.BorderWidth, S.BorderRadius);
+end;
+
+procedure TCanvas.DrawText(const AText: string; X, Y, W, H: Single; const S: TStyle);
+const
+  Aligns: array[TTextAlign] of DWRITE_TEXT_ALIGNMENT = (DWRITE_TEXT_ALIGNMENT_LEADING,
+    DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_TRAILING);
+var
+  F: IDWriteTextFormat;
+  U: UnicodeString;
+begin
+  if (AText = '') or (S.Color.A <= 0) then
+    Exit;
+  F := Format(S);
+  F.SetTextAlignment(Aligns[S.TextAlign]);
+  F.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+  UseColor(S.Color);
+  U := AText;
+  FTarget.DrawText(PWideChar(U), Length(U), F, RectF(FOriginX + X, FOriginY + Y,
+    FOriginX + X + W, FOriginY + Y + H), FBrush, D2D1_DRAW_TEXT_OPTIONS_CLIP,
+    DWRITE_MEASURING_MODE_NATURAL);
+end;
+
+{ The shared text format, reset for measuring: DrawText leaves the alignment
+  of its last call on it, and a trailing alignment in a 100000-wide layout
+  puts every caret position near 100000. }
+function TCanvas.MeasureFormat(const S: TStyle): IDWriteTextFormat;
+begin
+  Result := Format(S);
+  Result.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
+  Result.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+end;
+
+function TCanvas.TextWidth(const AText: string; const S: TStyle): Single;
+var
+  L: IDWriteTextLayout;
+  M: DWRITE_TEXT_METRICS;
+  U: UnicodeString;
+begin
+  if AText = '' then
+    Exit(0);
+  U := AText;
+  if Failed(DWriteFactory.CreateTextLayout(PWideChar(U), Length(U), MeasureFormat(S), 100000, 1000, L)) then
+    Exit(0);
+  L.GetMetrics(M);
+  Result := M.widthIncludingTrailingWhitespace;
+end;
+
+function TCanvas.CaretX(const AText: string; AIndex: Integer; const S: TStyle): Single;
+var
+  L: IDWriteTextLayout;
+  HM: DWRITE_HIT_TEST_METRICS;
+  PX, PY: Single;
+  U: UnicodeString;
+begin
+  if (AText = '') or (AIndex <= 0) then
+    Exit(0);
+  U := AText;
+  if Failed(DWriteFactory.CreateTextLayout(PWideChar(U), Length(U), MeasureFormat(S), 100000, 1000, L)) then
+    Exit(0);
+  L.HitTestTextPosition(AIndex, False, PX, PY, HM);
+  Result := PX;
+end;
+
+procedure TCanvas.PushClip(X, Y, W, H: Single);
+begin
+  FTarget.PushAxisAlignedClip(RectF(FOriginX + X, FOriginY + Y, FOriginX + X + W, FOriginY + Y + H),
+    D2D1_ANTIALIAS_MODE_ALIASED);
+end;
+
+procedure TCanvas.PopClip;
+begin
+  FTarget.PopAxisAlignedClip;
+end;
+
+finalization
+  GFormats := nil;
+  GDWFactory := nil;
+  GD2DFactory := nil;
+
+end.

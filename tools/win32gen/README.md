@@ -1,0 +1,81 @@
+# win32gen
+
+Pascal bindings for the Windows API, generated from Microsoft's Win32
+metadata (`Microsoft.Windows.SDK.Win32Metadata`, the source the Rust `windows`
+crate and C#/Win32 are generated from). Output: `src/win32`, one unit per
+metadata namespace (`Windows.Win32.UI.HiDpi` -> `Win32.UI.HiDpi`), plus
+`win32.dpk` and the unit order `units.txt`. Never edit the output; change
+`win32gen.json` and run the generator.
+
+```text
+dotnet run -c Release --project tools\win32gen      regenerate src\win32
+bin\lumi lib                                         rebuild the platform library (win32.fpl)
+tests\win32\sizecheck.ps1                           every structure's size against MSVC + SDK headers
+```
+
+The metadata version is pinned in `win32gen.csproj` (`Win32MetadataVersion`);
+NuGet fetches it on the first run.
+
+## What gets generated
+
+`win32gen.json` names namespaces (everything in them, Unicode functions only)
+or single symbols. Everything they reference comes along. Interfaces outside
+the named namespaces are emitted as stubs (GUID, no methods); name the
+namespace to get the methods.
+
+## Mapping
+
+| Metadata | Pascal |
+|---|---|
+| names | as in the SDK (`HWND`, `RECT`, `D2D1_COLOR_F`, `WM_PAINT`), pointers `P<name>` |
+| handles (`HWND`, `HDC`, ...) | `NativeUInt`, the same type as FPC's `THandle` |
+| `BOOL`, `WPARAM`, `LPARAM`, `LRESULT`, `PWSTR` | aliases of `LongBool`, `NativeUInt`, `NativeInt`, `NativeInt`, `PWideChar` |
+| `RECT`, `POINT`, `SIZE` | `Types.TRect`, `TPoint`, `TSize` |
+| `HINSTANCE` | `HMODULE` (the name would hide `System.HInstance`) |
+| enums | integer alias + typed constants (`SW_SHOW = SHOW_WINDOW_CMD(5)`) |
+| single, non-optional pointer parameters | `constref` (in), `out` (out), `var` (in/out) |
+| arrays, optional pointers | pointers (`nil` allowed) |
+| `[out] void**` (`riid`/`ppv`) | untyped `out` |
+| `const GUID*` | `constref TGUID`: pass an interface name (`ID2D1Factory`) |
+| COM method returning a structure | leading `out` parameter (MSVC member-function ABI) |
+| interface methods | `overload` (a derived interface never hides a base method) |
+| unions | variant records |
+| `DECLSPEC_ALIGN` | not in the metadata: `align` in `win32gen.json` (e.g. `SLIST_ENTRY`) |
+| interfaces inside a union (`VARIANT`, `PROPVARIANT`) | `Pointer` (FPC allows no reference-counted field in a variant record; Delphi's `TVarData` does the same) |
+| a member that is a packed record (`#pragma pack(2)` union) | the holding record gets the same packing when no other member needs more |
+| architecture-specific types (`CONTEXT`, `APPBARDATA`) | the x64 definition |
+| variable-length arrays (`ANYSIZE_ARRAY`) | one element, marked `{ variable length }` |
+
+Name clashes: Pascal is case-insensitive. A type named like a constant or
+function of its unit, or like an RTL name (`INPUT` vs `Input`), gets a `_`
+suffix (`INPUT_`); parameters named like a type get an `a` prefix
+(`aHWnd: HWND`). In your own code, avoid variables named after Windows types
+(`Msg: MSG` does not compile) and qualify a type a method name hides
+(`Win32.UI.WindowsAndMessaging.WNDPROC` inside a class with `WndProc`).
+
+A constant or enum named like a function of its namespace gets the `_` suffix
+instead, so the function keeps its name (`STRETCHBLT_` next to `StretchBlt`,
+`VARCMP_` next to `VarCmp`).
+
+## Namespaces that refer to each other
+
+Some namespaces' types refer to each other (`UI.WindowsAndMessaging`,
+`UI.Shell`, `UI.Controls`, `System.Com`, `System.Ole`, ...), which Pascal units
+cannot do. Their type declarations go to one shared unit, `Win32.Core.Shell`;
+each namespace unit keeps its constants and functions and re-exports its types
+as aliases of the shared ones (`MSG = Win32.Core.Shell.MSG`). Code keeps using
+the namespace units; the shared unit is an implementation detail. The report
+lists which namespaces share it.
+
+C macros (`FAILED`, `LOWORD`, `MAKELPARAM`, `GET_X_LPARAM`, ...) are not in the
+metadata: they are hand-written in `Win32.Macros.pas` and shipped with the
+generated units.
+
+## Checks
+
+- `tests\win32\sizecheck.ps1` compiles `SizeOf` of every generated structure (1616 compared;
+  four differ by C's own rules and are listed in the script)
+  with MoonCompiler and `sizeof` with MSVC against the Windows SDK headers and
+  compares them (part of `tests\run_tests.py`; skipped without MSVC).
+- The generator report (`src\win32\win32gen.report.txt`) lists renamed
+  types, skipped duplicates and constants that cannot be expressed.

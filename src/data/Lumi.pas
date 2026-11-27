@@ -1,0 +1,27 @@
+unit Lumi;
+
+{ The platform in one name: `uses Lumi;` (or lumi.json "uses": ["Lumi"],
+  which gives it to every unit of a project) brings forms, controls, styles,
+  settings, the command line and data windows. The units stay reachable by
+  their own names (UI.Forms.TForm) and can be used one by one as well.
+
+  Internal units (UI.Automation, UI.Rtti, the Windows API) are not passed on:
+  name them when you need them. }
+
+interface
+
+uses export
+  UI.Styles,
+  UI.Graphics,
+  UI.Controls,
+  UI.Forms,
+  UI.StdCtrls,
+  UI.Grids,
+  UI.FormFile,
+  UI.Settings,
+  UI.CommandLine,
+  Data.Window;
+
+implementation
+
+end.

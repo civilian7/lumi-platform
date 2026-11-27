@@ -1,0 +1,1350 @@
+// win32gen: Pascal bindings from Microsoft's Win32 metadata (Windows.Win32.winmd).
+//
+//   dotnet run -c Release --project tools\win32gen [-- <config.json>]
+//
+// The configuration names what to generate: whole namespaces, or single
+// symbols (functions, types, constants) anywhere. Everything they need is
+// pulled in (the closure), one Pascal unit per namespace:
+// Windows.Win32.UI.HiDpi -> Win32.UI.HiDpi. Interfaces outside the configured
+// namespaces are emitted as stubs (GUID, no methods) to keep the closure small.
+//
+// Mapping (Win64 only, Unicode only):
+// - names stay as in the Windows SDK (HWND, RECT, D2D1_COLOR_F, ...), so they
+//   match Microsoft's documentation; pointers are P<name>;
+// - handle and scalar typedefs are aliases of the same Pascal types FPC's
+//   Windows unit uses (HWND = NativeUInt, BOOL = LongBool, ...) and RECT/POINT/
+//   SIZE are Types.TRect/TPoint/TSize, so values pass between the two freely;
+// - pointer parameters become var/out/constref when the metadata says the
+//   pointer is a single, non-optional value; arrays and optional pointers
+//   stay pointers; [out] void** becomes an untyped out;
+// - COM methods that return a structure take it as a leading out parameter
+//   (the MSVC member-function ABI);
+// - enums are integer aliases with typed constants (flags combine with "or").
+
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Win32Gen;
+
+// ---------- signature types ----------
+
+abstract record Ty;
+sealed record PrimTy(PrimitiveTypeCode Code) : Ty;
+sealed record NamedTy(TypeDefinitionHandle Def, string ExternalName) : Ty;   // ExternalName for System.Guid etc.
+sealed record PtrTy(Ty Elem) : Ty;
+sealed record ArrTy(Ty Elem, int Size) : Ty;
+
+sealed class TyProvider : ISignatureTypeProvider<Ty, object>, ICustomAttributeTypeProvider<Ty>
+{
+    readonly Meta M;
+    public TyProvider(Meta m) { M = m; }
+    public Ty GetPrimitiveType(PrimitiveTypeCode c) => new PrimTy(c);
+    public Ty GetTypeFromDefinition(MetadataReader r, TypeDefinitionHandle h, byte k) => new NamedTy(h, null);
+    public Ty GetTypeFromReference(MetadataReader r, TypeReferenceHandle h, byte k) => M.Resolve(h);
+    public Ty GetPointerType(Ty e) => new PtrTy(e);
+    public Ty GetByReferenceType(Ty e) => new PtrTy(e);
+    public Ty GetSZArrayType(Ty e) => new PtrTy(e);
+    public Ty GetArrayType(Ty e, ArrayShape s) => new ArrTy(e, s.Sizes.Length > 0 ? s.Sizes[0] : 1);
+    public Ty GetPinnedType(Ty e) => e;
+    public Ty GetGenericInstantiation(Ty g, ImmutableArray<Ty> a) => g;
+    public Ty GetGenericMethodParameter(object c, int i) => new PrimTy(PrimitiveTypeCode.IntPtr);
+    public Ty GetGenericTypeParameter(object c, int i) => new PrimTy(PrimitiveTypeCode.IntPtr);
+    public Ty GetModifiedType(Ty m, Ty u, bool req) => u;
+    public Ty GetFunctionPointerType(MethodSignature<Ty> s) => new PrimTy(PrimitiveTypeCode.IntPtr);
+    public Ty GetTypeFromSpecification(MetadataReader r, object c, TypeSpecificationHandle h, byte k) => new PrimTy(PrimitiveTypeCode.IntPtr);
+    // custom attribute arguments
+    public Ty GetSystemType() => new NamedTy(default, "System.Type");
+    public Ty GetTypeFromSerializedName(string name) => new NamedTy(default, name);
+    public PrimitiveTypeCode GetUnderlyingEnumType(Ty t) => PrimitiveTypeCode.Int32;
+    public bool IsSystemType(Ty t) => t is NamedTy n && n.ExternalName == "System.Type";
+}
+
+// ---------- metadata access ----------
+
+enum Kind { Struct, Union, Enum, Typedef, Interface, Delegate, Other }
+
+sealed class Meta
+{
+    public readonly MetadataReader R;
+    public readonly TyProvider P;
+    readonly Dictionary<(string, string), TypeDefinitionHandle> byName = new();
+    public readonly Dictionary<string, List<TypeDefinitionHandle>> bySimpleName = new(StringComparer.Ordinal);
+
+    public Meta(MetadataReader r)
+    {
+        R = r;
+        P = new TyProvider(this);
+        foreach (var h in r.TypeDefinitions)
+        {
+            var t = r.GetTypeDefinition(h);
+            if (t.GetDeclaringType().IsNil)
+            {
+                // architecture variants share a name: the x64 one is the one we bind
+                var key = (r.GetString(t.Namespace), r.GetString(t.Name));
+                if (!byName.ContainsKey(key) || ForX64(t.GetCustomAttributes())) byName[key] = h;
+                var n = r.GetString(t.Name);
+                if (!bySimpleName.TryGetValue(n, out var l)) bySimpleName[n] = l = new();
+                l.Add(h);
+            }
+        }
+    }
+
+    public Ty Resolve(TypeReferenceHandle h)
+    {
+        var tr = R.GetTypeReference(h);
+        var ns = R.GetString(tr.Namespace);
+        var name = R.GetString(tr.Name);
+        if (tr.ResolutionScope.Kind == HandleKind.TypeReference)
+        {
+            // nested type referenced from outside its parent
+            var parent = Resolve((TypeReferenceHandle)tr.ResolutionScope) as NamedTy;
+            if (parent != null && !parent.Def.IsNil)
+                foreach (var nh in R.GetTypeDefinition(parent.Def).GetNestedTypes())
+                    if (R.GetString(R.GetTypeDefinition(nh).Name) == name) return new NamedTy(nh, null);
+        }
+        if (byName.TryGetValue((ns, name), out var d)) return new NamedTy(d, null);
+        return new NamedTy(default, ns + "." + name);
+    }
+
+    public string AttrName(CustomAttribute a)
+    {
+        if (a.Constructor.Kind == HandleKind.MemberReference)
+        {
+            var mr = R.GetMemberReference((MemberReferenceHandle)a.Constructor);
+            if (mr.Parent.Kind == HandleKind.TypeReference)
+                return R.GetString(R.GetTypeReference((TypeReferenceHandle)mr.Parent).Name);
+        }
+        else if (a.Constructor.Kind == HandleKind.MethodDefinition)
+        {
+            var md = R.GetMethodDefinition((MethodDefinitionHandle)a.Constructor);
+            return R.GetString(R.GetTypeDefinition(md.GetDeclaringType()).Name);
+        }
+        return "";
+    }
+
+    public CustomAttribute? FindAttr(CustomAttributeHandleCollection attrs, string name)
+    {
+        foreach (var h in attrs)
+        {
+            var a = R.GetCustomAttribute(h);
+            if (AttrName(a) == name) return a;
+        }
+        return null;
+    }
+
+    public bool HasAttr(CustomAttributeHandleCollection attrs, string name) => FindAttr(attrs, name) != null;
+
+    public ImmutableArray<CustomAttributeTypedArgument<Ty>> AttrArgs(CustomAttribute a) => a.DecodeValue(P).FixedArguments;
+
+    /// False for definitions that exist only for other architectures.
+    public bool ForX64(CustomAttributeHandleCollection attrs)
+    {
+        var a = FindAttr(attrs, "SupportedArchitectureAttribute");
+        if (a == null) return true;
+        var v = Convert.ToInt32(AttrArgs(a.Value)[0].Value);
+        return (v & 2) != 0;   // Architecture.X64
+    }
+
+    public Kind KindOf(TypeDefinitionHandle h)
+    {
+        var t = R.GetTypeDefinition(h);
+        if ((t.Attributes & TypeAttributes.Interface) != 0) return Kind.Interface;
+        if (t.BaseType.IsNil) return Kind.Other;
+        string b = t.BaseType.Kind == HandleKind.TypeReference
+            ? R.GetString(R.GetTypeReference((TypeReferenceHandle)t.BaseType).Name) : "";
+        if (b == "Enum") return Kind.Enum;
+        if (b == "MulticastDelegate") return Kind.Delegate;
+        if (b == "ValueType")
+        {
+            if (HasAttr(t.GetCustomAttributes(), "NativeTypedefAttribute")) return Kind.Typedef;
+            return (t.Attributes & TypeAttributes.ExplicitLayout) != 0 ? Kind.Union : Kind.Struct;
+        }
+        return Kind.Other;
+    }
+
+    public string Namespace(TypeDefinitionHandle h)
+    {
+        var t = R.GetTypeDefinition(h);
+        while (!t.GetDeclaringType().IsNil) t = R.GetTypeDefinition(t.GetDeclaringType());
+        return R.GetString(t.Namespace);
+    }
+
+    public string RawName(TypeDefinitionHandle h) => R.GetString(R.GetTypeDefinition(h).Name);
+}
+
+// ---------- configuration ----------
+
+sealed class Config
+{
+    public string Output { get; set; } = "src/win32";
+    public string UnitPrefix { get; set; } = "Win32";
+    public List<string> Include { get; set; } = new();
+    public List<string> Exclude { get; set; } = new();
+    /// Hand-written units (relative to the platform root) shipped with the generated ones.
+    public List<string> HandWritten { get; set; } = new();
+    [System.Text.Json.Serialization.JsonIgnore] public string Root { get; set; } = "";
+    /// DECLSPEC_ALIGN the metadata does not record: name -> alignment and the
+    /// padding that makes SizeOf a multiple of it (FPC does not round it up).
+    public Dictionary<string, AlignFix> Align { get; set; } = new();
+}
+
+sealed class AlignFix
+{
+    public int Alignment { get; set; }
+    public string Padding { get; set; } = "";
+}
+
+// ---------- generator ----------
+
+sealed class Gen
+{
+    readonly Meta M;
+    readonly MetadataReader R;
+    readonly Config C;
+    readonly string Version;
+    readonly StringBuilder report = new();
+
+    // what gets emitted
+    readonly HashSet<TypeDefinitionHandle> types = new();
+    readonly HashSet<TypeDefinitionHandle> fullInterfaces = new();
+    readonly List<MethodDefinitionHandle> functions = new();
+    readonly List<FieldDefinitionHandle> constants = new();
+    readonly HashSet<string> includedNamespaces = new();
+    readonly HashSet<string> excluded = new(StringComparer.Ordinal);
+    readonly Queue<TypeDefinitionHandle> work = new();
+    readonly Dictionary<TypeDefinitionHandle, string> pasName = new();
+    readonly HashSet<string> allMetaNames;
+
+    // pointer types needed: base pascal name -> max depth, by unit
+    readonly Dictionary<string, Dictionary<string, int>> pointers = new();
+
+    static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "and","array","as","asm","begin","case","class","const","constructor","destructor","dispinterface",
+        "div","do","downto","else","end","except","exports","file","finalization","finally","for","function",
+        "goto","if","implementation","in","inherited","initialization","inline","interface","is","label",
+        "library","mod","nil","not","object","of","on","operator","or","out","packed","procedure","program",
+        "property","raise","record","repeat","resourcestring","set","shl","shr","string","then","threadvar",
+        "to","try","type","unit","until","uses","var","while","with","xor","self","result","exit",
+        "defer","match","autofree","lock","trylock","async","await","sync","cppclass","specialize","generic",
+        "objcclass","objccategory","objcprotocol","absolute","break","continue","true","false","univ","return"
+    };
+
+    // scalar typedefs: the same Pascal types FPC's Windows unit uses
+    static readonly Dictionary<string, string> TypedefMap = new(StringComparer.Ordinal)
+    {
+        ["BOOL"] = "LongBool", ["BOOLEAN"] = "ByteBool", ["HRESULT"] = "HRESULT", ["NTSTATUS"] = "LongInt",
+        ["PWSTR"] = "PWideChar", ["PCWSTR"] = "PWideChar", ["PSTR"] = "PAnsiChar", ["PCSTR"] = "PAnsiChar",
+        ["BSTR"] = "PWideChar", ["LPARAM"] = "NativeInt", ["WPARAM"] = "NativeUInt", ["LRESULT"] = "NativeInt",
+        ["CHAR"] = "AnsiChar",
+        // HINSTANCE would hide System.HInstance; HMODULE is the same handle
+        ["HINSTANCE"] = "HMODULE",
+    };
+    // RTL names a generated type must not hide (case-insensitive): renamed <name>_
+    static readonly HashSet<string> RtlNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Input", "Output", "Text", "Error", "Exception", "Result", "Self", "HInstance", "ExitCode", "MainThreadID",
+    };
+    // mapped typedefs that are also declared under their SDK name (readability);
+    // BOOLEAN and CHAR are not: they would shadow System.Boolean and System.Char
+    static readonly HashSet<string> TypedefAlias = new(StringComparer.Ordinal)
+    {
+        "BOOL", "NTSTATUS", "PWSTR", "PCWSTR", "PSTR", "PCSTR", "BSTR", "LPARAM", "WPARAM", "LRESULT",
+    };
+    // structures that are the RTL's own types
+    static readonly Dictionary<string, string> StructMap = new(StringComparer.Ordinal)
+    {
+        ["RECT"] = "TRect", ["POINT"] = "TPoint", ["SIZE"] = "TSize",
+    };
+    // the RTL's interfaces
+    static readonly Dictionary<string, string> InterfaceMap = new(StringComparer.Ordinal)
+    {
+        ["IUnknown"] = "IUnknown", ["IDispatch"] = "IDispatch",
+    };
+    // names the RTL already declares that must not be shadowed
+    static readonly HashSet<string> SkipNames = new(StringComparer.OrdinalIgnoreCase) { "TRUE", "FALSE", "NULL", "HRESULT" };
+
+    public Gen(Meta m, Config c, string version)
+    {
+        M = m; R = m.R; C = c; Version = version;
+        allMetaNames = new HashSet<string>(m.bySimpleName.Keys, StringComparer.OrdinalIgnoreCase);
+        foreach (var e in c.Exclude) excluded.Add(e);
+    }
+
+    // ----- names -----
+
+    public string NameOf(TypeDefinitionHandle h)
+    {
+        { var x = X64(h); if (!x.IsNil) h = x; }
+        if (pasName.TryGetValue(h, out var n)) return n;
+        var t = R.GetTypeDefinition(h);
+        var raw = R.GetString(t.Name);
+        if (!t.GetDeclaringType().IsNil)
+            n = NameOf(t.GetDeclaringType()) + "_" + raw.TrimStart('_');
+        else
+            n = raw;
+        pasName[h] = n;
+        return n;
+    }
+
+    static string Ident(string n) => Reserved.Contains(n) ? "&" + n : n;
+
+    string UnitOf(string ns) => C.UnitPrefix + "." + (ns.StartsWith("Windows.Win32.") ? ns.Substring(14) : ns);
+    string UnitOfType(TypeDefinitionHandle h) => UnitOf(M.Namespace(h));
+    string TypesUnit => C.UnitPrefix + ".Types";
+
+    // ----- closure -----
+
+    void Want(TypeDefinitionHandle h)
+    {
+        if (h.IsNil) return;
+        var t = R.GetTypeDefinition(h);
+        if (!t.GetDeclaringType().IsNil) { Want(t.GetDeclaringType()); return; }
+        // a signature may point at the x86/ARM64 variant of an architecture-specific
+        // structure; the binding is x64, so take the x64 definition of that name
+        h = X64(h);
+        if (h.IsNil) return;
+        if (types.Add(h)) work.Enqueue(h);
+    }
+
+    /// The x64 definition of a top-level type (itself, or the x64 variant of the same name).
+    public TypeDefinitionHandle X64(TypeDefinitionHandle h)
+    {
+        var t = R.GetTypeDefinition(h);
+        if (!t.GetDeclaringType().IsNil || M.ForX64(t.GetCustomAttributes())) return h;
+        if (x64Defs == null)
+        {
+            x64Defs = new();
+            foreach (var d in R.TypeDefinitions)
+            {
+                var dt = R.GetTypeDefinition(d);
+                if (dt.GetDeclaringType().IsNil && M.ForX64(dt.GetCustomAttributes()))
+                    x64Defs[(R.GetString(dt.Namespace), R.GetString(dt.Name))] = d;
+            }
+        }
+        var key = (R.GetString(t.Namespace), R.GetString(t.Name));
+        if (x64Defs.TryGetValue(key, out var x)) return x;
+        report.AppendLine($"no x64 definition: {key.Item1}.{key.Item2}");
+        return default;
+    }
+    Dictionary<(string, string), TypeDefinitionHandle> x64Defs;
+
+    void WantTy(Ty t)
+    {
+        switch (t)
+        {
+            case NamedTy n when !n.Def.IsNil: Want(n.Def); break;
+            case PtrTy p: WantTy(p.Elem); break;
+            case ArrTy a: WantTy(a.Elem); break;
+        }
+    }
+
+    void WantSignature(MethodDefinition md)
+    {
+        var sig = md.DecodeSignature(M.P, null);
+        WantTy(sig.ReturnType);
+        foreach (var p in sig.ParameterTypes) WantTy(p);
+    }
+
+    void Visit(TypeDefinitionHandle h)
+    {
+        var t = R.GetTypeDefinition(h);
+        foreach (var nh in t.GetNestedTypes()) Visit(nh);
+        switch (M.KindOf(h))
+        {
+            case Kind.Struct:
+            case Kind.Union:
+            case Kind.Typedef:
+                foreach (var fh in t.GetFields())
+                {
+                    var f = R.GetFieldDefinition(fh);
+                    if ((f.Attributes & FieldAttributes.Static) != 0) continue;
+                    WantTy(f.DecodeSignature(M.P, null));
+                }
+                break;
+            case Kind.Delegate:
+                foreach (var mh in t.GetMethods())
+                    if (R.GetString(R.GetMethodDefinition(mh).Name) == "Invoke") WantSignature(R.GetMethodDefinition(mh));
+                break;
+            case Kind.Interface:
+                foreach (var ih in t.GetInterfaceImplementations())
+                {
+                    var it = R.GetInterfaceImplementation(ih).Interface;
+                    if (it.Kind == HandleKind.TypeDefinition) Want((TypeDefinitionHandle)it);
+                    else if (it.Kind == HandleKind.TypeReference) WantTy(M.Resolve((TypeReferenceHandle)it));
+                }
+                if (FullInterface(h))
+                {
+                    fullInterfaces.Add(h);
+                    foreach (var mh in t.GetMethods()) WantSignature(R.GetMethodDefinition(mh));
+                }
+                break;
+        }
+    }
+
+    bool FullInterface(TypeDefinitionHandle h) =>
+        includedNamespaces.Contains(M.Namespace(h)) || C.Include.Contains(M.RawName(h));
+
+    bool IsAnsi(MethodDefinition md) => M.HasAttr(md.GetCustomAttributes(), "AnsiAttribute");
+
+    public void Collect()
+    {
+        var symbols = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var inc in C.Include)
+            if (inc.StartsWith("Windows.Win32.")) includedNamespaces.Add(inc); else symbols.Add(inc);
+        var found = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var h in R.TypeDefinitions)
+        {
+            var t = R.GetTypeDefinition(h);
+            if (!t.GetDeclaringType().IsNil) continue;
+            var ns = R.GetString(t.Namespace);
+            var name = R.GetString(t.Name);
+            if (ns.Length == 0 || !M.ForX64(t.GetCustomAttributes()) || excluded.Contains(name)) continue;
+            bool wholeNs = includedNamespaces.Contains(ns);
+            if (name == "Apis")
+            {
+                foreach (var mh in t.GetMethods())
+                {
+                    var md = R.GetMethodDefinition(mh);
+                    var mn = R.GetString(md.Name);
+                    if (md.GetImport().Module.IsNil || !M.ForX64(md.GetCustomAttributes()) || excluded.Contains(mn)) continue;
+                    if ((wholeNs && !IsAnsi(md)) || symbols.Contains(mn))
+                    {
+                        functions.Add(mh);
+                        WantSignature(md);
+                        found.Add(mn);
+                    }
+                }
+                foreach (var fh in t.GetFields())
+                {
+                    var f = R.GetFieldDefinition(fh);
+                    var fn = R.GetString(f.Name);
+                    if (excluded.Contains(fn)) continue;
+                    if (wholeNs || symbols.Contains(fn))
+                    {
+                        constants.Add(fh);
+                        WantTy(f.DecodeSignature(M.P, null));
+                        found.Add(fn);
+                    }
+                }
+                continue;
+            }
+            if (wholeNs || symbols.Contains(name))
+            {
+                Want(h);
+                found.Add(name);
+            }
+        }
+        foreach (var s in symbols)
+            if (!found.Contains(s)) report.AppendLine("not found: " + s);
+        while (work.Count > 0) Visit(work.Dequeue());
+    }
+
+    // ----- type mapping -----
+
+    string Prim(PrimitiveTypeCode c) => c switch
+    {
+        PrimitiveTypeCode.Void => "",
+        PrimitiveTypeCode.Boolean => "Boolean",
+        PrimitiveTypeCode.Char => "WideChar",
+        PrimitiveTypeCode.SByte => "ShortInt",
+        PrimitiveTypeCode.Byte => "Byte",
+        PrimitiveTypeCode.Int16 => "SmallInt",
+        PrimitiveTypeCode.UInt16 => "Word",
+        PrimitiveTypeCode.Int32 => "Integer",
+        PrimitiveTypeCode.UInt32 => "Cardinal",
+        PrimitiveTypeCode.Int64 => "Int64",
+        PrimitiveTypeCode.UInt64 => "UInt64",
+        PrimitiveTypeCode.Single => "Single",
+        PrimitiveTypeCode.Double => "Double",
+        PrimitiveTypeCode.IntPtr => "NativeInt",
+        PrimitiveTypeCode.UIntPtr => "NativeUInt",
+        _ => "Pointer",
+    };
+
+    // pointer names the RTL already has, by base type
+    static readonly Dictionary<string, string> RtlPointer = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Byte"] = "PByte", ["ShortInt"] = "PShortInt", ["Word"] = "PWord", ["SmallInt"] = "PSmallInt",
+        ["Cardinal"] = "PCardinal", ["Integer"] = "PInteger", ["Int64"] = "PInt64", ["UInt64"] = "PUInt64",
+        ["Single"] = "PSingle", ["Double"] = "PDouble", ["NativeInt"] = "PNativeInt", ["NativeUInt"] = "PNativeUInt",
+        ["Pointer"] = "PPointer", ["WideChar"] = "PWideChar", ["AnsiChar"] = "PAnsiChar", ["Boolean"] = "PBoolean",
+        ["PWideChar"] = "PPWideChar", ["PAnsiChar"] = "PPAnsiChar", ["PPointer"] = "PPPointer", ["TGUID"] = "PGUID",
+        ["LongBool"] = "PLongBool", ["ByteBool"] = "PByteBool", ["LongInt"] = "PLongint",
+        ["TRect"] = "PRect", ["TPoint"] = "PPoint", ["TSize"] = "PSize", ["PByte"] = "PPByte", ["PDouble"] = "PPDouble",
+        ["IUnknown"] = "PUnknown",
+    };
+
+    /// Pascal name of a type as used in a declaration; requests pointer types.
+    public string Pas(Ty t, string forUnit)
+    {
+        switch (t)
+        {
+            case PrimTy p: return Prim(p.Code);
+            case NamedTy n when n.Def.IsNil:
+                return n.ExternalName switch { "System.Guid" => "TGUID", _ => "Pointer" };
+            case NamedTy n:
+                return TypeRef(n.Def);
+            case ArrTy a:
+                return "array[0.." + (a.Size - 1) + "] of " + Pas(a.Elem, forUnit);
+            case PtrTy p:
+                {
+                    if (p.Elem is PrimTy pp && pp.Code == PrimitiveTypeCode.Void) return "Pointer";
+                    var inner = Pas(p.Elem, forUnit);
+                    if (inner.StartsWith("array[")) return "Pointer";
+                    return PointerTo(inner, p.Elem);
+                }
+        }
+        return "Pointer";
+    }
+
+    string TypeRef(TypeDefinitionHandle h)
+    {
+        var name = NameOf(h);
+        switch (M.KindOf(h))
+        {
+            case Kind.Typedef:
+                if (TypedefAlias.Contains(name)) return name;
+                if (TypedefMap.TryGetValue(name, out var mapped)) return mapped;
+                return name;
+            case Kind.Struct:
+                if (StructMap.TryGetValue(name, out var s)) return s;
+                return name;
+            case Kind.Interface:
+                if (InterfaceMap.TryGetValue(name, out var i)) return i;
+                return name;
+        }
+        return name;
+    }
+
+    string PointerTo(string inner, Ty elem)
+    {
+        if (RtlPointer.TryGetValue(inner, out var rp)) return rp;
+        string home = elem switch
+        {
+            NamedTy n when !n.Def.IsNil => UnitOfType(n.Def),
+            PtrTy p => HomeOf(p),
+            _ => TypesUnit,
+        };
+        var name = "P" + inner;
+        if (allMetaNames.Contains(name) && !(elem is PtrTy)) name = inner + "_Ptr";
+        if (!pointers.TryGetValue(home, out var d)) pointers[home] = d = new(StringComparer.OrdinalIgnoreCase);
+        d[name] = 0;
+        ptrBase[name] = inner;
+        return name;
+    }
+    readonly Dictionary<string, string> ptrBase = new(StringComparer.OrdinalIgnoreCase);
+
+    string HomeOf(PtrTy p)
+    {
+        Ty e = p;
+        while (e is PtrTy q) e = q.Elem;
+        return e is NamedTy n && !n.Def.IsNil ? UnitOfType(n.Def) : TypesUnit;
+    }
+
+    // the namespaces a type mentions (for the uses clause and unit order)
+    void Deps(Ty t, HashSet<string> into)
+    {
+        switch (t)
+        {
+            case NamedTy n when !n.Def.IsNil: into.Add(UnitOfType(n.Def)); break;
+            case PtrTy p: Deps(p.Elem, into); into.Add(HomeOf(p)); break;
+            case ArrTy a: Deps(a.Elem, into); break;
+        }
+    }
+
+    // ----- emitting -----
+
+    sealed class UnitText
+    {
+        public string Name;
+        public readonly HashSet<string> Uses = new(StringComparer.OrdinalIgnoreCase);
+        // what the type declarations need (Uses: the constants and functions)
+        public readonly HashSet<string> TypeUses = new(StringComparer.OrdinalIgnoreCase);
+        public readonly List<(string name, string text, HashSet<string> valueDeps)> Aliases = new();
+        public readonly List<string> Forwards = new();
+        public readonly List<(string name, string text, HashSet<string> valueDeps)> Records = new();
+        public readonly List<(string name, string text, HashSet<string> valueDeps)> Interfaces = new();
+        public readonly List<string> Consts = new();
+        public readonly List<string> Functions = new();
+        public readonly HashSet<string> Idents = new(StringComparer.OrdinalIgnoreCase);
+        public int Skipped;
+    }
+
+    readonly Dictionary<string, UnitText> units = new(StringComparer.OrdinalIgnoreCase);
+
+    UnitText U(string unit)
+    {
+        if (!units.TryGetValue(unit, out var u)) units[unit] = u = new UnitText { Name = unit };
+        return u;
+    }
+
+    bool Claim(UnitText u, string ident, string what)
+    {
+        if (SkipNames.Contains(ident)) return false;
+        if (u.Idents.Add(ident)) return true;
+        report.AppendLine($"duplicate in {u.Name}: {what} {ident} (skipped)");
+        u.Skipped++;
+        return false;
+    }
+
+    string ParamName(string n, HashSet<string> used)
+    {
+        var x = n;
+        if (allMetaNames.Contains(x) || pascalTypeNames.Contains(x) || Reserved.Contains(x)) x = "a" + char.ToUpperInvariant(x[0]) + x.Substring(1);
+        while (!used.Add(x)) x += "_";
+        return x;
+    }
+    static readonly HashSet<string> pascalTypeNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Byte","Word","Cardinal","Integer","Int64","UInt64","Single","Double","Pointer","Boolean","LongBool","ByteBool",
+        "NativeInt","NativeUInt","WideChar","AnsiChar","TGUID","TRect","TPoint","TSize","SmallInt","ShortInt","LongInt",
+        "PWideChar","PAnsiChar","IUnknown","IDispatch","string","HRESULT","Exception","TObject"
+    };
+
+    /// Is this the definition of a structure (not a scalar typedef)?
+    bool IsRecord(Ty t) => (t is NamedTy g && g.Def.IsNil && g.ExternalName == "System.Guid") || t is NamedTy n && !n.Def.IsNil &&
+        (M.KindOf(n.Def) is Kind.Struct or Kind.Union) ;
+
+    bool IsInterface(Ty t) => t is NamedTy n && !n.Def.IsNil && M.KindOf(n.Def) == Kind.Interface;
+
+    /// One parameter: "const name: T" etc.
+    string Param(Parameter? p, Ty t, string unit, HashSet<string> used, string fallbackName, bool refs)
+    {
+        var name = ParamName(p.HasValue ? R.GetString(p.Value.Name) : fallbackName, used);
+        if (refs && t is PtrTy pt && p.HasValue)
+        {
+            var attrs = p.Value.GetCustomAttributes();
+            var flags = p.Value.Attributes;
+            bool isIn = (flags & ParameterAttributes.In) != 0, isOut = (flags & ParameterAttributes.Out) != 0;
+            bool optional = (flags & ParameterAttributes.Optional) != 0 || M.HasAttr(attrs, "ReservedAttribute");
+            bool array = M.HasAttr(attrs, "NativeArrayInfoAttribute") || M.HasAttr(attrs, "MemorySizeAttribute");
+            var elem = pt.Elem;
+            if (!optional && !array)
+            {
+                // [out] void** (and IFoo** written as void**): untyped out
+                if (isOut && elem is PtrTy inner && inner.Elem is PrimTy v && v.Code == PrimitiveTypeCode.Void)
+                    return "out " + name;
+                if (IsInterface(elem) || IsRecord(elem) || (elem is NamedTy nt && !nt.Def.IsNil && M.KindOf(nt.Def) is Kind.Typedef or Kind.Enum)
+                    || (isOut && !isIn && elem is PrimTy ep && ep.Code != PrimitiveTypeCode.Void))
+                {
+                    var et = Pas(elem, unit);
+                    if (isOut && !isIn) return "out " + name + ": " + et;
+                    if (isIn && isOut) return "var " + name + ": " + et;
+                    if (elem is PrimTy) return name + ": " + Pas(t, unit);
+                    if (IsInterface(elem)) return "var " + name + ": " + et;
+                    return "constref " + name + ": " + et;
+                }
+            }
+        }
+        return name + ": " + Pas(t, unit);
+    }
+
+    string Signature(MethodDefinition md, MethodSignature<Ty> sig, string unit, bool comMethod, out bool isFunction, HashSet<string> deps, bool refs = true)
+    {
+        var ps = md.GetParameters().Select(h => R.GetParameter(h)).ToList();
+        var byIndex = ps.Where(p => p.SequenceNumber > 0).ToDictionary(p => (int)p.SequenceNumber);
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var list = new List<string>();
+        bool structReturn = comMethod && IsRecord(sig.ReturnType);
+        if (structReturn)
+            list.Add("out " + ParamName("retval", used) + ": " + Pas(sig.ReturnType, unit));
+        for (int i = 0; i < sig.ParameterTypes.Length; i++)
+        {
+            Parameter? p = byIndex.TryGetValue(i + 1, out var pp) ? pp : null;
+            list.Add(Param(p, sig.ParameterTypes[i], unit, used, "p" + i, refs));
+            Deps(sig.ParameterTypes[i], deps);
+        }
+        Deps(sig.ReturnType, deps);
+        var ret = structReturn ? "" : Pas(sig.ReturnType, unit);
+        isFunction = ret != "";
+        return (list.Count > 0 ? "(" + string.Join("; ", list) + ")" : "") + (isFunction ? ": " + ret : "");
+    }
+
+    void EmitTypes()
+    {
+        // records laid over each other in a union (VARIANT, PROPVARIANT) and what they
+        // contain by value: FPC allows no reference-counted field in a variant record
+        void Overlaid(TypeDefinitionHandle h)
+        {
+            if (!inUnion.Add(h)) return;
+            var td = R.GetTypeDefinition(h);
+            foreach (var nh in td.GetNestedTypes()) Overlaid(nh);
+            foreach (var fh in td.GetFields())
+            {
+                var f = R.GetFieldDefinition(fh);
+                if ((f.Attributes & FieldAttributes.Static) != 0) continue;
+                Ty ft = f.DecodeSignature(M.P, null);
+                while (ft is ArrTy a) ft = a.Elem;
+                if (ft is NamedTy n && !n.Def.IsNil && M.KindOf(n.Def) is Kind.Struct or Kind.Union) Overlaid(n.Def);
+            }
+        }
+        void FindUnions(TypeDefinitionHandle h)
+        {
+            if (M.KindOf(h) == Kind.Union) Overlaid(h);
+            foreach (var nh in R.GetTypeDefinition(h).GetNestedTypes()) FindUnions(nh);
+        }
+        foreach (var h in types) FindUnions(h);
+        foreach (var h in types.OrderBy(h => NameOf(h), StringComparer.Ordinal))
+            EmitType(h);
+    }
+    readonly HashSet<TypeDefinitionHandle> inUnion = new();
+
+    void EmitType(TypeDefinitionHandle h)
+    {
+        var unit = UnitOfType(h);
+        var u = U(unit);
+        var t = R.GetTypeDefinition(h);
+        var name = NameOf(h);
+        foreach (var nh in t.GetNestedTypes()) EmitType(nh);
+        var kind = M.KindOf(h);
+        switch (kind)
+        {
+            case Kind.Typedef:
+                {
+                    if (TypedefMap.TryGetValue(name, out var mappedTo))
+                    {
+                        if (TypedefAlias.Contains(name) && Claim(u, name, "typedef"))
+                            u.Aliases.Add((name, $"  {Ident(name)} = {mappedTo};", new()));
+                        return;
+                    }
+                    if (!Claim(u, name, "typedef")) return;
+                    var f = t.GetFields().Select(fh => R.GetFieldDefinition(fh)).First(f => (f.Attributes & FieldAttributes.Static) == 0);
+                    var ft = f.DecodeSignature(M.P, null);
+                    string target;
+                    // handles: the same type as FPC's THandle, whatever the metadata says underneath
+                    if (name.StartsWith("H") && ((ft is PrimTy pt && pt.Code is PrimitiveTypeCode.IntPtr or PrimitiveTypeCode.UIntPtr) || ft is PtrTy)) target = "NativeUInt";
+                    else target = Pas(ft, unit);
+                    var deps = new HashSet<string>(); Deps(ft, u.TypeUses);
+                    u.Aliases.Add((name, $"  {Ident(name)} = {target};", deps));
+                    break;
+                }
+            case Kind.Enum:
+                {
+                    if (!Claim(u, name, "enum")) return;
+                    string baseType = "Integer";
+                    var members = new List<string>();
+                    foreach (var fh in t.GetFields())
+                    {
+                        var f = R.GetFieldDefinition(fh);
+                        var fn = R.GetString(f.Name);
+                        if ((f.Attributes & FieldAttributes.Static) == 0) { baseType = Pas(f.DecodeSignature(M.P, null), unit); continue; }
+                        if (fnNames.Contains(unit + "|" + fn)) { report.AppendLine($"renamed enum member {fn} -> {fn}_ (a function has the same name)"); fn += "_"; }
+                        if (!Claim(u, fn, "enum member")) continue;
+                        var v = R.GetConstant(f.GetDefaultValue());
+                        members.Add($"  {Ident(fn)} = {name}({Literal(v, baseType)});");
+                    }
+                    u.Aliases.Add((name, $"  {Ident(name)} = {baseType};", new()));
+                    u.Consts.AddRange(members);
+                    break;
+                }
+            case Kind.Struct:
+            case Kind.Union:
+                {
+                    if (StructMap.ContainsKey(name)) { u.TypeUses.Add("Types"); return; }
+                    if (!Claim(u, name, "struct")) return;
+                    var sb = new StringBuilder();
+                    var valueDeps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    var pack = t.GetLayout().PackingSize;
+                    if (pack == 0) pack = InheritedPack(t);
+                    if (pack != 0) sb.AppendLine($"  {{$PACKRECORDS {pack}}}");
+                    sb.AppendLine($"  {Ident(name)} = record");
+                    var fields = t.GetFields().Select(fh => R.GetFieldDefinition(fh)).Where(f => (f.Attributes & FieldAttributes.Static) == 0).ToList();
+                    var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    string FieldText(FieldDefinition f)
+                    {
+                        var ft = f.DecodeSignature(M.P, null);
+                        Deps(ft, u.TypeUses);
+                        ValueDeps(ft, valueDeps);
+                        var fn = R.GetString(f.Name);
+                        while (!used.Add(fn)) fn += "_";
+                        // an interface overlaid by a union is a raw pointer (as Delphi's TVarData)
+                        if (inUnion.Contains(h) && IsInterface(ft))
+                            return $"{Ident(fn)}: Pointer;  {{ {Pas(ft, unit)} }}";
+                        // variable-length array (ANYSIZE_ARRAY): the declared element count is a placeholder
+                        if (M.HasAttr(f.GetCustomAttributes(), "FlexibleArrayAttribute"))
+                            return $"{Ident(fn)}: {Pas(ft, unit)};  {{ variable length }}";
+                        return $"{Ident(fn)}: {Pas(ft, unit)};";
+                    }
+                    if (kind == Kind.Union)
+                    {
+                        if (fields.Any(f => f.GetOffset() != 0))
+                            report.AppendLine($"explicit layout with offsets: {name} (emitted as a variant record at offset 0)");
+                        sb.AppendLine("    case Integer of");
+                        for (int i = 0; i < fields.Count; i++)
+                            sb.AppendLine($"      {i}: ({FieldText(fields[i])});");
+                    }
+                    else
+                        foreach (var f in fields) sb.AppendLine("    " + FieldText(f));
+                    if (fields.Count == 0) sb.AppendLine("    Reserved: Byte;");
+                    if (C.Align.TryGetValue(name, out var fix))
+                    {
+                        if (fix.Padding != "") sb.AppendLine("    " + fix.Padding + "  { padding: C rounds the size up to the alignment }");
+                        sb.Append($"  end align {fix.Alignment};  {{ DECLSPEC_ALIGN({fix.Alignment}), not in the metadata }}");
+                    }
+                    else
+                        sb.Append("  end;");
+                    if (pack != 0) sb.Append("\n  {$PACKRECORDS C}");
+                    u.Records.Add((name, sb.ToString(), valueDeps));
+                    break;
+                }
+            case Kind.Delegate:
+                {
+                    if (!Claim(u, name, "callback")) return;
+                    var inv = t.GetMethods().Select(mh => R.GetMethodDefinition(mh)).First(m => R.GetString(m.Name) == "Invoke");
+                    var sig = inv.DecodeSignature(M.P, null);
+                    // callbacks keep raw pointers: no declaration-order dependency on the pointed-to types
+                    var sigText = Signature(inv, sig, unit, false, out var isFn, u.TypeUses, refs: false);
+                    var valueDeps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var p in sig.ParameterTypes) ValueDeps(p, valueDeps);
+                    ValueDeps(sig.ReturnType, valueDeps);
+                    u.Records.Add((name, $"  {Ident(name)} = {(isFn ? "function" : "procedure")}{sigText}; stdcall;", valueDeps));
+                    break;
+                }
+            case Kind.Interface:
+                {
+                    if (InterfaceMap.ContainsKey(name) || !Claim(u, name, "interface")) return;
+                    u.Forwards.Add($"  {Ident(name)} = interface;");
+                    var sb = new StringBuilder();
+                    string baseName = "IUnknown";
+                    foreach (var ih in t.GetInterfaceImplementations())
+                    {
+                        var it = R.GetInterfaceImplementation(ih).Interface;
+                        Ty bt = it.Kind == HandleKind.TypeDefinition ? new NamedTy((TypeDefinitionHandle)it, null) : M.Resolve((TypeReferenceHandle)it);
+                        baseName = Pas(bt, unit);
+                        Deps(bt, u.TypeUses);
+                        break;
+                    }
+                    sb.AppendLine($"  {Ident(name)} = interface({baseName})");
+                    var g = M.FindAttr(t.GetCustomAttributes(), "GuidAttribute");
+                    if (g != null) sb.AppendLine($"    ['{GuidText(M.AttrArgs(g.Value))}']");
+                    if (fullInterfaces.Contains(h))
+                    {
+                        var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                        var methods = t.GetMethods().Select(mh => R.GetMethodDefinition(mh)).ToList();
+                        foreach (var md in methods) { var mn = R.GetString(md.Name); seen[mn] = seen.TryGetValue(mn, out var c) ? c + 1 : 1; }
+                        foreach (var md in methods)
+                        {
+                            var sig = md.DecodeSignature(M.P, null);
+                            var mn = R.GetString(md.Name);
+                            var sigText = Signature(md, sig, unit, true, out var isFn, u.TypeUses);
+                            // overload always: a derived interface declaring the same name must not hide the base method
+                            var ov = " overload;";
+                            sb.AppendLine($"    {(isFn ? "function" : "procedure")} {Ident(mn)}{sigText}; stdcall;{ov}");
+                        }
+                    }
+                    else
+                        sb.AppendLine($"    {{ methods not generated: add {M.Namespace(h)} or {name} to win32gen.json }}");
+                    sb.Append("  end;");
+                    u.Interfaces.Add((name, sb.ToString(), new HashSet<string>(StringComparer.OrdinalIgnoreCase) { baseName }));
+                    break;
+                }
+        }
+    }
+
+    /// C: a member that is a packed record (#pragma pack(2) union) lowers the alignment
+    /// of the record holding it. FPC does not carry a packed record's alignment into
+    /// the record that holds it, so such a holder gets the same packing - when no
+    /// other member needs more alignment than that, which keeps their offsets.
+    int InheritedPack(TypeDefinition t)
+    {
+        int packed = 0, need = 1;
+        foreach (var fh in t.GetFields())
+        {
+            var f = R.GetFieldDefinition(fh);
+            if ((f.Attributes & FieldAttributes.Static) != 0) continue;
+            Ty ft = f.DecodeSignature(M.P, null);
+            while (ft is ArrTy a) ft = a.Elem;
+            if (ft is NamedTy n && !n.Def.IsNil && M.KindOf(n.Def) is Kind.Struct or Kind.Union
+                && R.GetTypeDefinition(n.Def).GetLayout().PackingSize is var p2 and > 0)
+                packed = packed == 0 ? p2 : Math.Min(packed, p2);
+            else
+                need = Math.Max(need, AlignOf(ft));
+        }
+        return packed != 0 && need <= packed ? packed : 0;
+    }
+
+    /// C alignment of a member type (8 when unsure: then nothing is inherited).
+    int AlignOf(Ty t)
+    {
+        switch (t)
+        {
+            case PrimTy p:
+                return p.Code switch
+                {
+                    PrimitiveTypeCode.Byte or PrimitiveTypeCode.SByte or PrimitiveTypeCode.Boolean => 1,
+                    PrimitiveTypeCode.Int16 or PrimitiveTypeCode.UInt16 or PrimitiveTypeCode.Char => 2,
+                    PrimitiveTypeCode.Int32 or PrimitiveTypeCode.UInt32 or PrimitiveTypeCode.Single => 4,
+                    _ => 8,
+                };
+            case ArrTy a: return AlignOf(a.Elem);
+            case NamedTy n when !n.Def.IsNil:
+                {
+                    var td = R.GetTypeDefinition(n.Def);
+                    var kind = M.KindOf(n.Def);
+                    if (kind is Kind.Struct or Kind.Union or Kind.Typedef or Kind.Enum)
+                    {
+                        int a = 1;
+                        foreach (var fh in td.GetFields())
+                        {
+                            var f = R.GetFieldDefinition(fh);
+                            if ((f.Attributes & FieldAttributes.Static) != 0) continue;
+                            a = Math.Max(a, AlignOf(f.DecodeSignature(M.P, null)));
+                        }
+                        var pk = td.GetLayout().PackingSize;
+                        return pk > 0 ? Math.Min(pk, a) : a;
+                    }
+                    return 8;
+                }
+        }
+        return 8;
+    }
+    // types needed by value (must be declared before the user)
+    void ValueDeps(Ty t, HashSet<string> into)
+    {
+        switch (t)
+        {
+            case NamedTy n when !n.Def.IsNil:
+                if (M.KindOf(n.Def) is Kind.Struct or Kind.Union or Kind.Delegate) into.Add(NameOf(n.Def));
+                break;
+            case ArrTy a: ValueDeps(a.Elem, into); break;
+        }
+    }
+
+    static string GuidText(ImmutableArray<CustomAttributeTypedArgument<Ty>> a)
+    {
+        var b = a.Skip(3).Select(x => Convert.ToByte(x.Value)).ToArray();
+        return string.Format(CultureInfo.InvariantCulture, "{{{0:X8}-{1:X4}-{2:X4}-{3:X2}{4:X2}-{5:X2}{6:X2}{7:X2}{8:X2}{9:X2}{10:X2}}}",
+            Convert.ToUInt32(a[0].Value), Convert.ToUInt16(a[1].Value), Convert.ToUInt16(a[2].Value),
+            b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]);
+    }
+
+    static string PasString(string s)
+    {
+        var sb = new StringBuilder();
+        bool inQuote = false;
+        foreach (var ch in s)
+        {
+            if (ch < ' ' || ch > '~')
+            {
+                if (inQuote) { sb.Append('\''); inQuote = false; }
+                sb.Append('#').Append((int)ch);
+            }
+            else
+            {
+                if (!inQuote) { sb.Append('\''); inQuote = true; }
+                sb.Append(ch == '\'' ? "''" : ch.ToString());
+            }
+        }
+        if (inQuote) sb.Append('\'');
+        return sb.Length == 0 ? "''" : sb.ToString();
+    }
+
+    string Literal(Constant c, string pasType)
+    {
+        var blob = R.GetBlobReader(c.Value);
+        switch (c.TypeCode)
+        {
+            case ConstantTypeCode.Boolean: return blob.ReadBoolean() ? "True" : "False";
+            case ConstantTypeCode.Char: return "WideChar(" + blob.ReadUInt16() + ")";
+            case ConstantTypeCode.SByte: return blob.ReadSByte().ToString(CultureInfo.InvariantCulture);
+            case ConstantTypeCode.Byte: return blob.ReadByte().ToString(CultureInfo.InvariantCulture);
+            case ConstantTypeCode.Int16: return blob.ReadInt16().ToString(CultureInfo.InvariantCulture);
+            case ConstantTypeCode.UInt16: return blob.ReadUInt16().ToString(CultureInfo.InvariantCulture);
+            case ConstantTypeCode.Int32: return blob.ReadInt32().ToString(CultureInfo.InvariantCulture);
+            case ConstantTypeCode.UInt32: { var v = blob.ReadUInt32(); return v > int.MaxValue ? "$" + v.ToString("X8") : v.ToString(CultureInfo.InvariantCulture); }
+            case ConstantTypeCode.Int64: return blob.ReadInt64().ToString(CultureInfo.InvariantCulture);
+            case ConstantTypeCode.UInt64: { var v = blob.ReadUInt64(); return v > long.MaxValue ? "$" + v.ToString("X16") : v.ToString(CultureInfo.InvariantCulture); }
+            case ConstantTypeCode.Single: return FloatText(blob.ReadSingle());
+            case ConstantTypeCode.Double: return FloatText(blob.ReadDouble());
+            case ConstantTypeCode.String: return PasString(blob.ReadUTF16(blob.Length));
+            case ConstantTypeCode.NullReference: return "nil";
+        }
+        return null;
+    }
+
+    static string FloatText(double d)
+    {
+        if (double.IsNaN(d) || double.IsInfinity(d)) return null;
+        var s = d.ToString("R", CultureInfo.InvariantCulture);
+        if (!s.Contains('.') && !s.Contains('E')) s += ".0";
+        return s;
+    }
+
+    void EmitConstants()
+    {
+        // a constant named like a function of its namespace (STRETCHBLT, the metafile
+        // record, and StretchBlt) gets a _ suffix: the function keeps its name
+        foreach (var fh in constants)
+        {
+            var f = R.GetFieldDefinition(fh);
+            var name = R.GetString(f.Name);
+            var ns = R.GetString(R.GetTypeDefinition(f.GetDeclaringType()).Namespace);
+            var u = U(UnitOf(ns));
+            if (fnNames.Contains(u.Name + "|" + name))
+            {
+                report.AppendLine($"renamed constant {name} -> {name}_ (a function has the same name)");
+                name += "_";
+            }
+            var ft = f.DecodeSignature(M.P, null);
+            Deps(ft, u.Uses);
+            var pasType = Pas(ft, u.Name);
+            string text = null;
+            var dv = f.GetDefaultValue();
+            if (!dv.IsNil)
+            {
+                var lit = Literal(R.GetConstant(dv), pasType);
+                if (lit != null)
+                {
+                    bool typed = ft is NamedTy nt && !nt.Def.IsNil;
+                    text = typed ? $"{pasType}({lit})" : lit;
+                }
+            }
+            else if (M.FindAttr(f.GetCustomAttributes(), "GuidAttribute") is CustomAttribute g)
+                text = null; // typed constant below
+            else if (M.FindAttr(f.GetCustomAttributes(), "ConstantAttribute") is CustomAttribute ca)
+            {
+                var s = M.AttrArgs(ca)[0].Value as string;
+                if (s != null && !IsRecord(ft) && long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var iv))
+                {
+                    bool unsignedTarget = pasType is "NativeUInt" or "Cardinal" or "UInt64" or "Word" or "Byte" or "PWideChar" or "PAnsiChar" or "Pointer"
+                        || (ft is NamedTy nt2 && !nt2.Def.IsNil && M.KindOf(nt2.Def) == Kind.Typedef && UnsignedTypedef(nt2.Def));
+                    var lit = iv < 0 && unsignedTarget ? "$" + unchecked((ulong)iv).ToString("X16") : iv.ToString(CultureInfo.InvariantCulture);
+                    text = $"{pasType}({lit})";
+                }
+            }
+            if (M.FindAttr(f.GetCustomAttributes(), "GuidAttribute") is CustomAttribute gg && pasType == "TGUID")
+            {
+                if (Claim(u, name, "guid")) u.Consts.Add($"  {Ident(name)}: TGUID = '{GuidText(M.AttrArgs(gg))}';");
+                continue;
+            }
+            if (text == null) { u.Skipped++; report.AppendLine($"constant not representable: {name} ({pasType})"); continue; }
+            if (Claim(u, name, "constant")) u.Consts.Add($"  {Ident(name)} = {text};");
+        }
+    }
+
+    bool UnsignedTypedef(TypeDefinitionHandle h)
+    {
+        var name = NameOf(h);
+        if (TypedefMap.TryGetValue(name, out var m)) return m is "NativeUInt" or "PWideChar" or "PAnsiChar";
+        var f = R.GetTypeDefinition(h).GetFields().Select(fh => R.GetFieldDefinition(fh)).First(x => (x.Attributes & FieldAttributes.Static) == 0);
+        var ft = f.DecodeSignature(M.P, null);
+        if (ft is PrimTy p) return p.Code is PrimitiveTypeCode.UIntPtr or PrimitiveTypeCode.UInt32 or PrimitiveTypeCode.UInt64 or PrimitiveTypeCode.UInt16 or PrimitiveTypeCode.Byte
+            || (p.Code == PrimitiveTypeCode.IntPtr && name.StartsWith("H"));
+        return ft is PtrTy || name.StartsWith("H");
+    }
+
+    void EmitFunctions()
+    {
+        foreach (var mh in functions)
+        {
+            var md = R.GetMethodDefinition(mh);
+            var name = R.GetString(md.Name);
+            var ns = R.GetString(R.GetTypeDefinition(md.GetDeclaringType()).Namespace);
+            var u = U(UnitOf(ns));
+            if (!Claim(u, name, "function")) continue;
+            var imp = md.GetImport();
+            var dll = R.GetString(R.GetModuleReference(imp.Module).Name).ToLowerInvariant();
+            if (!dll.Contains('.')) dll += ".dll";
+            var entry = R.GetString(imp.Name);
+            var sig = md.DecodeSignature(M.P, null);
+            if (sig.Header.CallingConvention == SignatureCallingConvention.VarArgs) { report.AppendLine("varargs skipped: " + name); u.Skipped++; continue; }
+            var sigText = Signature(md, sig, u.Name, false, out var isFn, u.Uses);
+            u.Functions.Add($"{(isFn ? "function" : "procedure")} {Ident(name)}{sigText}; stdcall; external '{dll}' name '{entry}';");
+        }
+    }
+
+    // ----- writing -----
+
+    /// A type whose name a constant, enum member or function of the same unit
+    /// also uses (Pascal is case-insensitive) is renamed to <name>_.
+    readonly HashSet<string> fnNames = new(StringComparer.OrdinalIgnoreCase);   // "<unit>|<function>"
+
+    void RenameClashingTypes()
+    {
+        foreach (var mh in functions)
+        {
+            var md = R.GetMethodDefinition(mh);
+            fnNames.Add(UnitOf(R.GetString(R.GetTypeDefinition(md.GetDeclaringType()).Namespace)) + "|" + R.GetString(md.Name));
+        }
+        var values = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> V(string ns) { if (!values.TryGetValue(ns, out var x)) values[ns] = x = new(StringComparer.OrdinalIgnoreCase); return x; }
+        foreach (var fh in constants) { var f = R.GetFieldDefinition(fh); V(R.GetString(R.GetTypeDefinition(f.GetDeclaringType()).Namespace)).Add(R.GetString(f.Name)); }
+        foreach (var mh in functions) { var md = R.GetMethodDefinition(mh); V(R.GetString(R.GetTypeDefinition(md.GetDeclaringType()).Namespace)).Add(R.GetString(md.Name)); }
+        foreach (var h in types)
+            if (M.KindOf(h) == Kind.Enum)
+                foreach (var fh in R.GetTypeDefinition(h).GetFields())
+                {
+                    var f = R.GetFieldDefinition(fh);
+                    if ((f.Attributes & FieldAttributes.Static) != 0) V(M.Namespace(h)).Add(R.GetString(f.Name));
+                }
+        foreach (var h in types)
+        {
+            var name = NameOf(h);
+            if (TypedefMap.ContainsKey(name)) continue;
+            if ((M.KindOf(h) != Kind.Enum && V(M.Namespace(h)).Contains(name)) || fnNames.Contains(UnitOf(M.Namespace(h)) + "|" + name))
+            {
+                pasName[h] = name + "_";
+                report.AppendLine($"renamed type {name} -> {name}_ (a constant or function has the same name)");
+            }
+            else if (RtlNames.Contains(name))
+            {
+                pasName[h] = name + "_";
+                report.AppendLine($"renamed type {name} -> {name}_ (would hide the RTL's {name})");
+            }
+        }
+    }
+
+    public void Write(string outDir)
+    {
+        RenameClashingTypes();
+        EmitTypes();
+        EmitConstants();
+        EmitFunctions();
+        // pointer types land in the unit of their base type
+        foreach (var (home, names) in pointers)
+        {
+            var u = U(home);
+            foreach (var pn in names.Keys.OrderBy(n => n.Length).ThenBy(n => n, StringComparer.Ordinal))
+            {
+                if (!Claim(u, pn, "pointer")) continue;
+                u.Aliases.Add((pn, $"  {pn} = ^{ptrBase[pn]};", new()));
+            }
+        }
+        U(TypesUnit);
+
+        // unit graph. Namespaces whose types refer to each other (UI.WindowsAndMessaging,
+        // UI.Shell, System.Com, ...) cannot be units that use each other. Their type
+        // declarations move to one shared unit, Win32.Core.<name>; each namespace unit
+        // keeps its constants and functions and re-exports its types as aliases of the
+        // shared ones, so `uses Win32.UI.WindowsAndMessaging` still gives MSG and HWND.
+        foreach (var u in units.Values)
+            foreach (var s in new[] { u.Uses, u.TypeUses }) { s.Remove(u.Name); s.Add(TypesUnit); s.Add("Types"); s.Remove(""); }
+        foreach (var u in units.Values) { u.TypeUses.Remove(TypesUnit); u.TypeUses.Remove("Types"); }
+        var sccs = Tarjan(units.Keys.ToList(), n => units[n].Uses.Concat(units[n].TypeUses).Where(units.ContainsKey));
+        var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // member -> shared unit
+        var final = new Dictionary<string, UnitText>(StringComparer.OrdinalIgnoreCase);
+        foreach (var u in units.Values) final[u.Name] = u;
+        int reexports = 0;
+        foreach (var scc in sccs.Where(s => s.Count > 1))
+        {
+            var head = scc.OrderBy(n => n.Length).ThenBy(n => n, StringComparer.Ordinal).First();
+            var core = new UnitText { Name = C.UnitPrefix + ".Core." + head.Substring(head.LastIndexOf('.') + 1) };
+            core.Uses.Add(TypesUnit); core.Uses.Add("Types");
+            final[core.Name] = core;
+            report.AppendLine($"shared types ({core.Name}): " + string.Join(", ", scc.OrderBy(n => n, StringComparer.Ordinal)));
+            foreach (var n in scc)
+            {
+                merged[n] = core.Name;
+                var u = units[n];
+                core.Uses.UnionWith(u.TypeUses);
+                core.Aliases.AddRange(u.Aliases); core.Forwards.AddRange(u.Forwards);
+                core.Records.AddRange(u.Records); core.Interfaces.AddRange(u.Interfaces);
+                var names = u.Aliases.Concat(u.Records).Concat(u.Interfaces)
+                    .Select(x => Regex.Match(x.text, @"(?m)^\s{2}(&?[A-Za-z_]\w*)\s*=").Groups[1].Value)
+                    .Where(x => x != "").ToList();
+                u.Aliases.Clear(); u.Forwards.Clear(); u.Records.Clear(); u.Interfaces.Clear();
+                foreach (var nm in names)
+                    u.Aliases.Add((nm, $"  {nm} = {core.Name}.{nm};", new()));
+                reexports += names.Count;
+                u.Uses.Add(core.Name);
+            }
+        }
+        foreach (var u in final.Values)
+        {
+            u.Uses.UnionWith(u.TypeUses);
+            // inside a cycle every member's types come from the shared unit
+            bool inCycle = merged.ContainsKey(u.Name) || merged.ContainsValue(u.Name);
+            var mapped = u.Uses.Select(x => inCycle && merged.TryGetValue(x, out var m) ? m : x)
+                .Where(x => !x.Equals(u.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+            u.Uses.Clear(); u.Uses.UnionWith(mapped);
+        }
+        Directory.CreateDirectory(outDir);
+        foreach (var old in Directory.GetFiles(outDir, C.UnitPrefix + ".*.pas")) File.Delete(old);
+        int nTypes = 0, nFuncs = 0, nConsts = 0;
+        foreach (var u in final.Values)
+        {
+            var uses = u.Uses.Where(x => !x.Equals(u.Name, StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x == "Types" ? "" : x, StringComparer.Ordinal).ToList();
+            var sb = new StringBuilder();
+            sb.AppendLine($"unit {u.Name};");
+            sb.AppendLine();
+            sb.AppendLine($"{{ Generated by win32gen from Microsoft.Windows.SDK.Win32Metadata {Version}.");
+            sb.AppendLine($"  Do not edit: change tools\\win32gen\\win32gen.json and run tools\\win32gen. }}");
+            sb.AppendLine();
+            sb.AppendLine("interface");
+            sb.AppendLine();
+            if (uses.Count > 0) { sb.AppendLine("uses"); sb.AppendLine("  " + string.Join(", ", uses) + ";"); sb.AppendLine(); }
+            sb.AppendLine("{$PACKRECORDS C}");
+            sb.AppendLine();
+            var aliases = OrderAliases(u.Aliases);
+            if (aliases.Count + u.Forwards.Count + u.Records.Count + u.Interfaces.Count > 0)
+            {
+                sb.AppendLine("type");
+                foreach (var a in aliases) sb.AppendLine(a);
+                foreach (var f in u.Forwards) sb.AppendLine(f);
+                foreach (var r in OrderRecords(u.Records)) sb.AppendLine(r);
+                foreach (var i in OrderRecords(u.Interfaces)) sb.AppendLine(i);
+                sb.AppendLine();
+            }
+            if (u.Consts.Count > 0)
+            {
+                sb.AppendLine("const");
+                foreach (var c in u.Consts) sb.AppendLine(c);
+                sb.AppendLine();
+            }
+            foreach (var f in u.Functions) sb.AppendLine(f);
+            sb.AppendLine();
+            sb.AppendLine("implementation");
+            sb.AppendLine();
+            sb.AppendLine("end.");
+            File.WriteAllText(Path.Combine(outDir, u.Name + ".pas"), sb.ToString().Replace("\r\n", "\n").Replace("\n", "\r\n"), new UTF8Encoding(false));
+            nTypes += aliases.Count + u.Records.Count + u.Interfaces.Count; nFuncs += u.Functions.Count; nConsts += u.Consts.Count;
+        }
+        // unit list in dependency order (for the package and the build)
+        var order = TopoUnits(final);
+        // hand-written units (SDK macros): copied as they are, after the generated ones
+        foreach (var hw in C.HandWritten)
+        {
+            var src = Path.Combine(C.Root, hw);
+            File.Copy(src, Path.Combine(outDir, Path.GetFileName(src)), true);
+            order.Add(Path.GetFileNameWithoutExtension(src));
+        }
+        File.WriteAllLines(Path.Combine(outDir, "units.txt"), order);
+        // the package: declarations only, so modules import from Windows only what they call
+        var dpk = new StringBuilder();
+        dpk.AppendLine("package win32;");
+        dpk.AppendLine();
+        dpk.AppendLine($"{{ Generated by win32gen: Windows API bindings ({Version}). }}");
+        dpk.AppendLine("{$RUNONLY}");
+        dpk.AppendLine("{$I package.inc}");
+        dpk.AppendLine();
+        dpk.AppendLine("requires");
+        dpk.AppendLine("  rtl;");
+        dpk.AppendLine();
+        dpk.AppendLine("contains");
+        dpk.AppendLine("  " + string.Join(",\n  ", order) + ";");
+        dpk.AppendLine();
+        dpk.AppendLine("end.");
+        File.WriteAllText(Path.Combine(outDir, "win32.dpk"), dpk.ToString().Replace("\r\n", "\n").Replace("\n", "\r\n"), new UTF8Encoding(false));
+        nTypes -= reexports;
+        var head2 = $"win32gen: {final.Count} units, {nTypes} types, {nFuncs} functions, {nConsts} constants, metadata {Version}";
+        File.WriteAllText(Path.Combine(outDir, "win32gen.report.txt"), head2 + "\r\n" + report.ToString().Replace("\r\n", "\n").Replace("\n", "\r\n"));
+        Console.WriteLine(head2);
+        UnitsInOrder = order;
+    }
+
+    public List<string> UnitsInOrder;
+
+    List<string> TopoUnits(Dictionary<string, UnitText> final)
+    {
+        var res = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Go(string n)
+        {
+            if (!seen.Add(n)) return;
+            foreach (var d in final[n].Uses) { var m = d; if (final.ContainsKey(m)) Go(m); }
+            res.Add(n);
+        }
+        foreach (var n in final.Keys.OrderBy(x => x, StringComparer.Ordinal)) Go(n);
+        return res;
+    }
+
+    // scalar aliases: those that name another alias of this unit come after it
+    static List<string> OrderAliases(List<(string name, string text, HashSet<string> deps)> items)
+    {
+        var names = new HashSet<string>(items.Select(i => i.name), StringComparer.OrdinalIgnoreCase);
+        var res = new List<string>();
+        var done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var byName = items.GroupBy(i => i.name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        void Go(string n)
+        {
+            if (!done.Add(n)) return;
+            var it = byName[n];
+            var rhs = it.text.Substring(it.text.IndexOf('=') + 1).Trim().TrimEnd(';').TrimStart('^');
+            if (names.Contains(rhs) && !it.text.Contains('^')) Go(rhs);
+            res.Add(it.text);
+        }
+        // non-pointer aliases first (in dependency order), then pointers
+        foreach (var i in items.Where(i => !i.text.Contains('^'))) Go(i.name);
+        foreach (var i in items.Where(i => i.text.Contains('^'))) Go(i.name);
+        return res;
+    }
+
+    // records and callbacks: by-value dependencies first
+    static List<string> OrderRecords(List<(string name, string text, HashSet<string> deps)> items)
+    {
+        var byName = items.GroupBy(i => i.name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        var res = new List<string>();
+        var state = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        void Go(string n)
+        {
+            if (state.TryGetValue(n, out var s)) return;
+            state[n] = 1;
+            foreach (var d in byName[n].deps) if (byName.ContainsKey(d)) Go(d);
+            state[n] = 2;
+            res.Add(byName[n].text);
+        }
+        foreach (var i in items) Go(i.name);
+        return res;
+    }
+
+    static List<List<string>> Tarjan(List<string> nodes, Func<string, IEnumerable<string>> edges)
+    {
+        int index = 0;
+        var idx = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var low = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var on = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var stack = new Stack<string>();
+        var res = new List<List<string>>();
+        void Strong(string v)
+        {
+            idx[v] = low[v] = index++;
+            stack.Push(v); on.Add(v);
+            foreach (var w in edges(v))
+            {
+                if (!idx.ContainsKey(w)) { Strong(w); low[v] = Math.Min(low[v], low[w]); }
+                else if (on.Contains(w)) low[v] = Math.Min(low[v], idx[w]);
+            }
+            if (low[v] == idx[v])
+            {
+                var c = new List<string>();
+                string w;
+                do { w = stack.Pop(); on.Remove(w); c.Add(w); } while (!w.Equals(v, StringComparison.OrdinalIgnoreCase));
+                res.Add(c);
+            }
+        }
+        foreach (var n in nodes) if (!idx.ContainsKey(n)) Strong(n);
+        return res;
+    }
+
+}
+
+static class Program
+{
+    static int Main(string[] args)
+    {
+        var asm = Assembly.GetExecutingAssembly();
+        string Meta(string key) => asm.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == key).Value;
+        var configPath = args.Length > 0 ? args[0] : Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "win32gen.json");
+        configPath = Path.GetFullPath(configPath);
+        var root = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configPath), "..", ".."));
+        var cfg = JsonSerializer.Deserialize<Config>(File.ReadAllText(configPath), new JsonSerializerOptions { PropertyNameCaseInsensitive = true, ReadCommentHandling = JsonCommentHandling.Skip });
+        cfg.Root = root;
+        var winmd = Meta("Win32Metadata");
+        using var fs = File.OpenRead(winmd);
+        using var pe = new PEReader(fs);
+        var m = new Win32Gen.Meta(pe.GetMetadataReader());
+        var g = new Gen(m, cfg, Meta("Win32MetadataVersion"));
+        g.Collect();
+        g.Write(Path.Combine(root, cfg.Output));
+        return 0;
+    }
+}

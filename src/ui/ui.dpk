@@ -1,0 +1,24 @@
+package ui;
+
+{ UI foundation: windowless controls, forms, form files. }
+{$RUNONLY}
+{$I package.inc}
+
+requires
+  rtl,
+  win32;
+
+contains
+  UI.Styles,
+  UI.Rtti,
+  UI.CommandLine,
+  UI.Settings,
+  UI.FormFile,
+  UI.Graphics,
+  UI.Controls,
+  UI.Forms,
+  UI.Automation,
+  UI.StdCtrls,
+  UI.Grids;
+
+end.

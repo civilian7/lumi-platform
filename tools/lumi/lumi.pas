@@ -469,6 +469,31 @@ begin
 end;
 
 { The mORMot units rtl.dpk contains, in its order. }
+{ the units a package's contains clause lists, in order }
+function PackageUnits(const ADpk: string): TStringArray;
+begin
+  Result := nil;
+  var Contains := False;
+  var Lines := TStringList.Create;
+  try
+    Lines.LoadFromFile(ADpk);
+    for var Line in Lines do
+    begin
+      var Entry := Trim(Line);
+      if SameText(Entry, 'contains') then
+        Contains := True
+      else if Contains and (Entry <> '') and not Entry.StartsWith('{') and not Entry.StartsWith('//') then
+      begin
+        Result := Result + [Entry.TrimRight([',', ';']).Split([' '])[0]];
+        if Entry.EndsWith(';') then
+          Break;
+      end;
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+
 function RtlMormotUnits(const ADpk: string): TStringArray;
 var
   L: TStringList;
@@ -560,7 +585,8 @@ begin
   end;
   if Result then
     Result := Compile(Win32Dir + '\win32.dpk', ['-WB118000000'], LibDir, LibDir, [Win32Dir, LibDir], False);
-  for U in ['UI.Styles', 'UI.Rtti', 'UI.CommandLine', 'UI.Settings', 'UI.FormFile', 'UI.Graphics', 'UI.Controls', 'UI.Timers', 'UI.Forms', 'UI.Automation', 'UI.StdCtrls', 'UI.Grids'] do
+  { the units ui.dpk contains, in its order (the package is the one list) }
+  for U in PackageUnits(UIDir + '\ui.dpk') do
     if Result then
       Result := Compile(UIDir + '\' + U + '.pas', [], LibDir, LibDir, [UIDir, LibDir], False);
   if Result then

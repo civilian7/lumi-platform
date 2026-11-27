@@ -17,7 +17,26 @@ type
   TTitleBar = class;
   TCaptionButton = class;
 
+  { the window frame: none (a popup), fixed, sizeable, a dialog's, a tool window's }
+  TFormBorderStyle = (bsNone, bsSingle, bsSizeable, bsDialog, bsToolWindow, bsSizeToolWin);
+  TFormStyle = (fsNormal, fsStayOnTop);
+
+  { the window a form is about to create: its styles (WS_, WS_EX_) and its
+    owner (a top-level window's owner keeps it above that one, out of the taskbar) }
+  TWindowParams = record
+    Style: Cardinal;
+    ExStyle: Cardinal;
+    Owner: HWND;
+  end;
+
   TForm = class(TWinControl)
+  private
+    FBorderStyle: TFormBorderStyle;
+    FFormStyle: TFormStyle;
+    FModalResult: Integer;
+    FModal: Boolean;
+    procedure SetBorderStyle(AValue: TFormBorderStyle);
+    procedure SetFormStyle(AValue: TFormStyle);
   private
     FOwnerThread: TThreadID;
     FNcHot, FNcPressed: TCaptionButton;
@@ -38,14 +57,30 @@ type
     function WndProc(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; out AHandled: Boolean): LRESULT; override;
     procedure Paint(ACanvas: TCanvas); override;
     procedure DoCreate; virtual;
-  public
-    function AutomationKind: TAutomationKind; override;
+    { the window's styles and owner, from BorderStyle and FormStyle; override
+      to change them (Delphi's CreateParams) }
+    procedure CreateWindowParams(var AParams: TWindowParams); virtual;
+    { the window exists now (Handle) - not shown yet }
+    procedure HandleCreated; virtual;
+    { the form was shown (OnShow) / hidden }
+    procedure DoShow; virtual;
+    procedure DoHide; virtual;
+
+  public    function AutomationKind: TAutomationKind; override;
     function AutomationName: string; override;
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure AfterConstruction; override;
     procedure Show;
+    procedure Hide;
     procedure Close;
+    { show it and wait - the application's other windows disabled - until
+      ModalResult is set or the form closes (then mrCancel); the form is hidden
+      again, not freed }
+    function ShowModal: Integer; virtual;
+    { a non-zero value ends ShowModal with it (mrOk ... = IDOK ...) }
+    property ModalResult: Integer read FModalResult write FModalResult;
+    property Modal: Boolean read FModal;
     { Paint synchronously into a 32-bit BMP file (for tests and documentation). }
     procedure SaveScreenshot(const AFileName: string);
     { The form's own title bar (a TTitleBar child), or nil: then Windows draws one. }
@@ -62,6 +97,8 @@ type
   published
     property Caption: string read GetCaption write SetCaption;
     property RememberState: Boolean read FRememberState write FRememberState default False;
+    property BorderStyle: TFormBorderStyle read FBorderStyle write SetBorderStyle default bsSizeable;
+    property FormStyle: TFormStyle read FFormStyle write SetFormStyle default fsNormal;
     property OnCreate: TNotifyEvent read FOnCreate write FOnCreate;
     property OnShow: TNotifyEvent read FOnShow write FOnShow;
     property OnClose: TNotifyEvent read FOnClose write FOnClose;
@@ -130,8 +167,45 @@ type
   TMessageEvent = procedure(var Msg: MSG; var Handled: Boolean) of object;
   { The queue is empty: Done := False to be called again at once (Delphi's OnIdle). }
   TIdleEvent = procedure(Sender: TObject; var Done: Boolean) of object;
+  { A key went down (with or without Ctrl, Alt, Shift) before the focused
+    control sees it: Handled := True takes it - a command's or menu's shortcut
+    (Delphi's OnShortCut). Runs after OnMessage. }
+  TShortCutEvent = procedure(AKey: Word; AShift: TShiftState; var AHandled: Boolean) of object;
+
+  { The application's events for any number of listeners (Delphi's
+    TApplicationEvents): each instance gets them, in creation order, after
+    Application's own. A Handled stops the message or key from going further. }
+  TApplicationEvents = class(TComponent)
+  private
+    FOnMessage: TMessageEvent;
+    FOnIdle: TIdleEvent;
+    FOnException: TExceptionEvent;
+    FOnActivate: TNotifyEvent;
+    FOnDeactivate: TNotifyEvent;
+    FOnShortCut: TShortCutEvent;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+  published
+    property OnMessage: TMessageEvent read FOnMessage write FOnMessage;
+    property OnIdle: TIdleEvent read FOnIdle write FOnIdle;
+    property OnException: TExceptionEvent read FOnException write FOnException;
+    { the application became the active one / another application did }
+    property OnActivate: TNotifyEvent read FOnActivate write FOnActivate;
+    property OnDeactivate: TNotifyEvent read FOnDeactivate write FOnDeactivate;
+    property OnShortCut: TShortCutEvent read FOnShortCut write FOnShortCut;
+  end;
 
   TApplication = class(TComponent)
+  private
+    FOnShortCut: TShortCutEvent;
+    FOnActivate: TNotifyEvent;
+    FOnDeactivate: TNotifyEvent;
+    FActive: Boolean;
+    { WM_ACTIVATEAPP reached the main form }
+    procedure ActiveChanged(AActive: Boolean);
+    { a key down through OnShortCut; True: taken }
+    function IsShortCut(const M: MSG): Boolean;
   private
     FOnMessage: TMessageEvent;
     FOnIdle: TIdleEvent;
@@ -194,6 +268,11 @@ type
     { Handle one message, or be idle (and wait) when there is none }
     procedure HandleMessage;
     property OnException: TExceptionEvent read FOnException write FOnException;
+    property OnShortCut: TShortCutEvent read FOnShortCut write FOnShortCut;
+    property OnActivate: TNotifyEvent read FOnActivate write FOnActivate;
+    property OnDeactivate: TNotifyEvent read FOnDeactivate write FOnDeactivate;
+    { the application is the active one (one of its windows has the focus) }
+    property Active: Boolean read FActive;
     { Unattended runs (self-tests, tools): forms never take the foreground and
       sit outside the visible desktop, so they neither steal the user's focus
       nor receive the user's keyboard and mouse; input that still arrives from
@@ -293,6 +372,15 @@ uses
   Win32.UI.HiDpi, Win32.UI.Input, Win32.UI.Input.KeyboardAndMouse, Win32.UI.Accessibility, Win32.System.Com, Win32.System.Threading, Win32.Graphics.Gdi, Win32.Storage.Xps, Win32.System.LibraryLoader, Win32.System.Registry, Win32.Macros, UI.FormFile,
   UI.Automation;  { linked with every form: answers UI Automation clients }
 
+var
+  { the TApplicationEvents alive, in creation order }
+  ApplicationEventsList: TList<TApplicationEvents>;
+
+{ a copy to walk: a handler may create or free TApplicationEvents }
+function ApplicationEventsSnapshot: TArray<TApplicationEvents>;
+begin
+  Result := if Assigned(ApplicationEventsList) then ApplicationEventsList.ToArray else nil;
+end;
 { Input a device produced (keyboard, mouse, pen, SendInput) - not a message a
   program posted to the window. }
 function FromDevice: Boolean;
@@ -478,6 +566,7 @@ end;
 constructor TForm.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
+  FBorderStyle := bsSizeable;
   SetBounds(0, 0, 640, 420);
 end;
 
@@ -542,12 +631,13 @@ begin
     GClassRegistered := True;
   end;
   FOwnerThread := GetCurrentThreadId;
+  var Params := Default(TWindowParams);
+  CreateWindowParams(Params);
+  ExStyle := WINDOW_EX_STYLE(Params.ExStyle);
   if Assigned(Application) and Application.Unattended then
-    ExStyle := WS_EX_NOACTIVATE
-  else
-    ExStyle := 0;
+    ExStyle := ExStyle or WS_EX_NOACTIVATE;
   FHandle := CreateWindowExW(ExStyle, FormWindowClass, PWideChar(UnicodeString(FCaption)),
-    WS_OVERLAPPEDWINDOW, Integer(CW_USEDEFAULT), Integer(CW_USEDEFAULT), 100, 100, 0, 0,
+    WINDOW_STYLE(Params.Style), Integer(CW_USEDEFAULT), Integer(CW_USEDEFAULT), 100, 100, Params.Owner, 0,
     HInstance, Pointer(Self));
   if FHandle = 0 then
     RaiseLastOSError;
@@ -555,7 +645,7 @@ begin
   if FDpi = 0 then FDpi := 96;
   S := Scale;
   R := Rect(0, 0, Round(Width * S), Round(Height * S));
-  AdjustWindowRectEx(R, WS_OVERLAPPEDWINDOW, False, 0);
+  AdjustWindowRectEx(R, WINDOW_STYLE(Params.Style), False, WINDOW_EX_STYLE(Params.ExStyle));
   { an own title bar: the client area starts at the top of the window }
   if Assigned(TitleBar) then
   begin
@@ -569,6 +659,21 @@ begin
       GetSystemMetrics(SM_YVIRTUALSCREEN), 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
   ApplyFrameScheme(FHandle);
   SetTimer(FHandle, CaretTimerId, 530, nil);
+  HandleCreated;
+end;
+
+procedure TForm.HandleCreated;
+begin
+end;
+
+procedure TForm.DoShow;
+begin
+  if Assigned(FOnShow) then
+    FOnShow(Self);
+end;
+
+procedure TForm.DoHide;
+begin
 end;
 
 procedure TForm.Show;
@@ -582,6 +687,7 @@ begin
     if H > 0 then
       TitleBar.Height := H;
   end;
+  FClosed := False;
   if FHandle = 0 then
     CreateHandle;
   LayoutChildren;
@@ -606,8 +712,119 @@ begin
   UpdateWindow(FHandle);
   if not Assigned(FocusedControl) then
     FocusNext(False);
-  if Assigned(FOnShow) then
-    FOnShow(Self);
+  DoShow;
+end;
+
+procedure TForm.CreateWindowParams(var AParams: TWindowParams);
+begin
+  AParams.Style := case FBorderStyle of
+    bsNone: WS_POPUP;
+    bsSingle: WS_OVERLAPPEDWINDOW and not (WS_THICKFRAME or WS_MAXIMIZEBOX);
+    bsDialog: WS_POPUP or WS_CAPTION or WS_SYSMENU;
+    bsToolWindow: WS_POPUP or WS_CAPTION or WS_SYSMENU;
+    bsSizeToolWin: WS_POPUP or WS_CAPTION or WS_SYSMENU or WS_THICKFRAME;
+    else WS_OVERLAPPEDWINDOW;
+  AParams.ExStyle := case FBorderStyle of
+    bsDialog: WS_EX_DLGMODALFRAME;
+    bsToolWindow, bsSizeToolWin: WS_EX_TOOLWINDOW;
+    else 0;
+  if FFormStyle = fsStayOnTop then
+    AParams.ExStyle := AParams.ExStyle or WS_EX_TOPMOST;
+  { a dialog, tool window or popup belongs to the main form }
+  if (FBorderStyle in [bsNone, bsDialog, bsToolWindow, bsSizeToolWin]) and Assigned(Application) and
+    Assigned(Application.MainForm) and (Application.MainForm <> Self) then
+    AParams.Owner := Application.MainForm.Handle;
+end;
+
+procedure TForm.SetBorderStyle(AValue: TFormBorderStyle);
+begin
+  if FBorderStyle = AValue then
+    Exit;
+  FBorderStyle := AValue;
+  if FHandle <> 0 then
+  begin
+    var Params := Default(TWindowParams);
+    CreateWindowParams(Params);
+    var Visible := IsWindowVisible(FHandle);
+    SetWindowLongPtrW(FHandle, GWL_STYLE, NativeInt(Params.Style or (if Visible then WS_VISIBLE else 0)));
+    SetWindowLongPtrW(FHandle, GWL_EXSTYLE, NativeInt(Params.ExStyle));
+    SetWindowPos(FHandle, 0, 0, 0, 0, 0, SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+  end;
+end;
+
+procedure TForm.SetFormStyle(AValue: TFormStyle);
+begin
+  if FFormStyle = AValue then
+    Exit;
+  FFormStyle := AValue;
+  if FHandle <> 0 then
+    SetWindowPos(FHandle, if AValue = fsStayOnTop then HWND_TOPMOST else HWND_NOTOPMOST, 0, 0, 0, 0,
+      SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
+end;
+
+procedure TForm.Hide;
+begin
+  if (FHandle <> 0) and IsWindowVisible(FHandle) then
+  begin
+    ShowWindow(FHandle, SW_HIDE);
+    DoHide;
+  end;
+end;
+
+type
+  TModalWindows = record
+    Form: HWND;
+    Disabled: TList<HWND>;
+  end;
+  PModalWindows = ^TModalWindows;
+
+{ the thread's other visible, enabled top-level windows: disabled while modal }
+function CollectModalWindow(AWindow: HWND; AParam: LPARAM): BOOL; stdcall;
+begin
+  var Windows := PModalWindows(AParam);
+  if (AWindow <> Windows^.Form) and IsWindowVisible(AWindow) and IsWindowEnabled(AWindow) then
+    Windows^.Disabled.Add(AWindow);
+  Result := True;
+end;
+
+function TForm.ShowModal: Integer;
+var
+  Windows: TModalWindows;
+begin
+  if FModal then
+    raise EInvalidOperation.Create('The form is already modal');
+  HandleNeeded;
+  var ActiveBefore := GetActiveWindow;
+  Windows.Form := FHandle;
+  Windows.Disabled := TList<HWND>.Create;
+  try
+    EnumThreadWindows(GetCurrentThreadId, @CollectModalWindow, LPARAM(@Windows));
+    for var Window in Windows.Disabled do
+      EnableWindow(Window, False);
+    FModal := True;
+    FModalResult := 0;
+    try
+      Show;
+      while (FModalResult = 0) and not FClosed and Assigned(Application) and not Application.Terminated do
+        Application.HandleMessage;
+    finally
+      FModal := False;
+      { enabled again before this one hides: Windows activates the next window }
+      for var Window in Windows.Disabled do
+        EnableWindow(Window, True);
+      Hide;
+      if (ActiveBefore <> 0) and IsWindowVisible(ActiveBefore) then
+        SetActiveWindow(ActiveBefore);
+    end;
+  finally
+    Windows.Disabled.Free;
+  end;
+  { a WM_QUIT the loop took belongs to the outer loop }
+  if Assigned(Application) and Application.Terminated then
+    PostQuitMessage(0);
+  if FModalResult = 0 then
+    FModalResult := IDCANCEL;
+  Result := FModalResult;
 end;
 
 procedure TForm.Close;
@@ -752,6 +969,9 @@ begin
         { back to the application: settings another instance or an editor changed }
         if (AWParam <> 0) and Assigned(Application) then
           Application.CheckSettingsChanged;
+        { every top-level window gets it: the main form (or the only one) reports it }
+        if Assigned(Application) and ((Application.MainForm = nil) or (Application.MainForm = Self)) then
+          Application.ActiveChanged(AWParam <> 0);
         Result := inherited WndProc(AMsg, AWParam, ALParam, AHandled);
       end;
     WM_CLOSE:
@@ -1119,7 +1339,12 @@ begin
   var Handled := False;
   if Assigned(FOnMessage) then
     FOnMessage(M, Handled);
+  for var Events in ApplicationEventsSnapshot do
+    if not Handled and Assigned(Events.FOnMessage) then
+      Events.FOnMessage(M, Handled);
   if Handled then
+    Exit;
+  if ((M.message = WM_KEYDOWN) or (M.message = WM_SYSKEYDOWN)) and IsShortCut(M) then
     Exit;
   TranslateMessage(M);
   DispatchMessageW(M);
@@ -1130,6 +1355,9 @@ begin
   var Done := True;
   if Assigned(FOnIdle) then
     FOnIdle(Self, Done);
+  for var Events in ApplicationEventsSnapshot do
+    if Assigned(Events.FOnIdle) then
+      Events.FOnIdle(Self, Done);
   if Done and not FTerminated then
     WaitMessage;
 end;
@@ -1228,6 +1456,60 @@ begin
     ExtractFileName(string(UnicodeString(PWideChar(@ModName[0])))), Pointer(Module)]);
   if Assigned(FOnException) then
     FOnException(Self, E);
+  for var Events in ApplicationEventsSnapshot do
+    if Assigned(Events.FOnException) then
+      Events.FOnException(Self, E);
+end;
+
+procedure TApplication.ActiveChanged(AActive: Boolean);
+begin
+  if FActive = AActive then
+    Exit;
+  FActive := AActive;
+  var Event := if AActive then FOnActivate else FOnDeactivate;
+  if Assigned(Event) then
+    Event(Self);
+  for var Events in ApplicationEventsSnapshot do
+  begin
+    Event := if AActive then Events.FOnActivate else Events.FOnDeactivate;
+    if Assigned(Event) then
+      Event(Self);
+  end;
+end;
+
+function TApplication.IsShortCut(const M: MSG): Boolean;
+begin
+  var Shift: TShiftState := [];
+  if GetKeyState(VK_SHIFT) < 0 then
+    Include(Shift, ssShift);
+  if GetKeyState(VK_CONTROL) < 0 then
+    Include(Shift, ssCtrl);
+  if GetKeyState(VK_MENU) < 0 then
+    Include(Shift, ssAlt);
+  var Key := Word(M.wParam);
+  Result := False;
+  if Assigned(FOnShortCut) then
+    FOnShortCut(Key, Shift, Result);
+  for var Events in ApplicationEventsSnapshot do
+    if not Result and Assigned(Events.FOnShortCut) then
+      Events.FOnShortCut(Key, Shift, Result);
+end;
+
+{ ---- TApplicationEvents ---- }
+
+constructor TApplicationEvents.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  if not Assigned(ApplicationEventsList) then
+    ApplicationEventsList := TList<TApplicationEvents>.Create;
+  ApplicationEventsList.Add(Self);
+end;
+
+destructor TApplicationEvents.Destroy;
+begin
+  if Assigned(ApplicationEventsList) then
+    ApplicationEventsList.Remove(Self);
+  inherited Destroy;
 end;
 
 { ---- light and dark ---- }
@@ -1783,6 +2065,7 @@ finalization
   WakeMainThread := nil;
 
   FreeAndNil(Application);
+  FreeAndNil(ApplicationEventsList);
   AutomationShutdown;
   if GComApartment then
     CoUninitialize;

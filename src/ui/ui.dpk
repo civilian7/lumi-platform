@@ -17,6 +17,8 @@ contains
   UI.Graphics,
   UI.Controls,
   UI.Timers,
+  UI.Clipboard,
+  UI.Dialogs,
   UI.Forms,
   UI.Automation,
   UI.StdCtrls,

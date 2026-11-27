@@ -2566,7 +2566,7 @@ function GetMessageExtraInfo: LPARAM; stdcall; external 'user32.dll' name 'GetMe
 function IsWow64Message: BOOL; stdcall; external 'user32.dll' name 'IsWow64Message';
 function SetMessageExtraInfo(aLParam: LPARAM): LPARAM; stdcall; external 'user32.dll' name 'SetMessageExtraInfo';
 function SendMessageW(aHWnd: HWND; aMsg: Cardinal; aWParam: WPARAM; aLParam: LPARAM): LRESULT; stdcall; external 'user32.dll' name 'SendMessageW';
-function SendMessageTimeoutW(aHWnd: HWND; aMsg: Cardinal; aWParam: WPARAM; aLParam: LPARAM; fuFlags: SEND_MESSAGE_TIMEOUT_FLAGS; uTimeout: Cardinal; lpdwResult: PNativeUInt): LRESULT; stdcall; external 'user32.dll' name 'SendMessageTimeoutW';
+function SendMessageTimeoutW(aHWnd: HWND; aMsg: Cardinal; aWParam: WPARAM; aLParam: LPARAM; fuFlags: SEND_MESSAGE_TIMEOUT_FLAGS; uTimeout: Cardinal; lpdwResult: PNativeUInt = nil): LRESULT; stdcall; external 'user32.dll' name 'SendMessageTimeoutW';
 function SendNotifyMessageW(aHWnd: HWND; aMsg: Cardinal; aWParam: WPARAM; aLParam: LPARAM): BOOL; stdcall; external 'user32.dll' name 'SendNotifyMessageW';
 function SendMessageCallbackW(aHWnd: HWND; aMsg: Cardinal; aWParam: WPARAM; aLParam: LPARAM; lpResultCallBack: SENDASYNCPROC; dwData: NativeUInt): BOOL; stdcall; external 'user32.dll' name 'SendMessageCallbackW';
 function RegisterDeviceNotificationW(hRecipient: HANDLE; NotificationFilter: Pointer; Flags: REGISTER_NOTIFICATION_FLAGS): HDEVNOTIFY; stdcall; external 'user32.dll' name 'RegisterDeviceNotificationW';
@@ -2579,13 +2579,13 @@ function DefWindowProcW(aHWnd: HWND; aMsg: Cardinal; aWParam: WPARAM; aLParam: L
 procedure PostQuitMessage(nExitCode: Integer); stdcall; external 'user32.dll' name 'PostQuitMessage';
 function CallWindowProcW(lpPrevWndFunc: WNDPROC; aHWnd: HWND; aMsg: Cardinal; aWParam: WPARAM; aLParam: LPARAM): LRESULT; stdcall; external 'user32.dll' name 'CallWindowProcW';
 function InSendMessage: BOOL; stdcall; external 'user32.dll' name 'InSendMessage';
-function InSendMessageEx(lpReserved: Pointer): Cardinal; stdcall; external 'user32.dll' name 'InSendMessageEx';
+function InSendMessageEx(lpReserved: Pointer = nil): Cardinal; stdcall; external 'user32.dll' name 'InSendMessageEx';
 function RegisterClassW(constref lpWndClass: WNDCLASSW): Word; stdcall; external 'user32.dll' name 'RegisterClassW';
 function UnregisterClassW(lpClassName: PWSTR; aHInstance: HMODULE): BOOL; stdcall; external 'user32.dll' name 'UnregisterClassW';
 function GetClassInfoW(aHInstance: HMODULE; lpClassName: PWSTR; out lpWndClass: WNDCLASSW): BOOL; stdcall; external 'user32.dll' name 'GetClassInfoW';
 function RegisterClassExW(constref param0: WNDCLASSEXW): Word; stdcall; external 'user32.dll' name 'RegisterClassExW';
 function GetClassInfoExW(aHInstance: HMODULE; lpszClass: PWSTR; out lpwcx: WNDCLASSEXW): BOOL; stdcall; external 'user32.dll' name 'GetClassInfoExW';
-function CreateWindowExW(dwExStyle: WINDOW_EX_STYLE; lpClassName: PWSTR; lpWindowName: PWSTR; dwStyle: WINDOW_STYLE; X: Integer; Y: Integer; nWidth: Integer; nHeight: Integer; hWndParent: HWND; aHMenu: HMENU; aHInstance: HMODULE; lpParam: Pointer): HWND; stdcall; external 'user32.dll' name 'CreateWindowExW';
+function CreateWindowExW(dwExStyle: WINDOW_EX_STYLE; lpClassName: PWSTR; lpWindowName: PWSTR; dwStyle: WINDOW_STYLE; X: Integer; Y: Integer; nWidth: Integer; nHeight: Integer; hWndParent: HWND; aHMenu: HMENU; aHInstance: HMODULE; lpParam: Pointer = nil): HWND; stdcall; external 'user32.dll' name 'CreateWindowExW';
 function IsWindow(aHWnd: HWND): BOOL; stdcall; external 'user32.dll' name 'IsWindow';
 function IsMenu(aHMenu: HMENU): BOOL; stdcall; external 'user32.dll' name 'IsMenu';
 function IsChild(hWndParent: HWND; aHWnd: HWND): BOOL; stdcall; external 'user32.dll' name 'IsChild';
@@ -2594,7 +2594,7 @@ function ShowWindow(aHWnd: HWND; nCmdShow: SHOW_WINDOW_CMD): BOOL; stdcall; exte
 function AnimateWindow(aHWnd: HWND; dwTime: Cardinal; dwFlags: ANIMATE_WINDOW_FLAGS): BOOL; stdcall; external 'user32.dll' name 'AnimateWindow';
 function UpdateLayeredWindow(aHWnd: HWND; hdcDst: HDC; pptDst: PPoint; psize: PSize; hdcSrc: HDC; pptSrc: PPoint; crKey: COLORREF; pblend: PBLENDFUNCTION; dwFlags: UPDATE_LAYERED_WINDOW_FLAGS): BOOL; stdcall; external 'user32.dll' name 'UpdateLayeredWindow';
 function UpdateLayeredWindowIndirect(aHWnd: HWND; constref pULWInfo: UPDATELAYEREDWINDOWINFO): BOOL; stdcall; external 'user32.dll' name 'UpdateLayeredWindowIndirect';
-function GetLayeredWindowAttributes(aHwnd: HWND; pcrKey: PCOLORREF; pbAlpha: PByte; pdwFlags: PLAYERED_WINDOW_ATTRIBUTES_FLAGS): BOOL; stdcall; external 'user32.dll' name 'GetLayeredWindowAttributes';
+function GetLayeredWindowAttributes(aHwnd: HWND; pcrKey: PCOLORREF = nil; pbAlpha: PByte = nil; pdwFlags: PLAYERED_WINDOW_ATTRIBUTES_FLAGS = nil): BOOL; stdcall; external 'user32.dll' name 'GetLayeredWindowAttributes';
 function SetLayeredWindowAttributes(aHwnd: HWND; crKey: COLORREF; bAlpha: Byte; dwFlags: LAYERED_WINDOW_ATTRIBUTES_FLAGS): BOOL; stdcall; external 'user32.dll' name 'SetLayeredWindowAttributes';
 function ShowWindowAsync(aHWnd: HWND; nCmdShow: SHOW_WINDOW_CMD): BOOL; stdcall; external 'user32.dll' name 'ShowWindowAsync';
 function FlashWindow(aHWnd: HWND; bInvert: BOOL): BOOL; stdcall; external 'user32.dll' name 'FlashWindow';
@@ -2689,8 +2689,8 @@ function RemoveMenu(aHMenu: HMENU; uPosition: Cardinal; uFlags: MENU_ITEM_FLAGS)
 function DeleteMenu(aHMenu: HMENU; uPosition: Cardinal; uFlags: MENU_ITEM_FLAGS): BOOL; stdcall; external 'user32.dll' name 'DeleteMenu';
 function SetMenuItemBitmaps(aHMenu: HMENU; uPosition: Cardinal; uFlags: MENU_ITEM_FLAGS; hBitmapUnchecked: HBITMAP; hBitmapChecked: HBITMAP): BOOL; stdcall; external 'user32.dll' name 'SetMenuItemBitmaps';
 function GetMenuCheckMarkDimensions: Integer; stdcall; external 'user32.dll' name 'GetMenuCheckMarkDimensions';
-function TrackPopupMenu(aHMenu: HMENU; uFlags: TRACK_POPUP_MENU_FLAGS; x: Integer; y: Integer; nReserved: Integer; aHWnd: HWND; prcRect: PRect): BOOL; stdcall; external 'user32.dll' name 'TrackPopupMenu';
-function TrackPopupMenuEx(aHMenu: HMENU; uFlags: Cardinal; x: Integer; y: Integer; aHwnd: HWND; lptpm: PTPMPARAMS): BOOL; stdcall; external 'user32.dll' name 'TrackPopupMenuEx';
+function TrackPopupMenu(aHMenu: HMENU; uFlags: TRACK_POPUP_MENU_FLAGS; x: Integer; y: Integer; nReserved: Integer; aHWnd: HWND; prcRect: PRect = nil): BOOL; stdcall; external 'user32.dll' name 'TrackPopupMenu';
+function TrackPopupMenuEx(aHMenu: HMENU; uFlags: Cardinal; x: Integer; y: Integer; aHwnd: HWND; lptpm: PTPMPARAMS = nil): BOOL; stdcall; external 'user32.dll' name 'TrackPopupMenuEx';
 function CalculatePopupWindowPosition(constref anchorPoint: TPoint; constref windowSize: TSize; flags: Cardinal; excludeRect: PRect; out popupWindowPosition: TRect): BOOL; stdcall; external 'user32.dll' name 'CalculatePopupWindowPosition';
 function GetMenuInfo(param0: HMENU; var param1: MENUINFO): BOOL; stdcall; external 'user32.dll' name 'GetMenuInfo';
 function SetMenuInfo(param0: HMENU; constref param1: MENUINFO): BOOL; stdcall; external 'user32.dll' name 'SetMenuInfo';
@@ -2709,8 +2709,8 @@ procedure SwitchToThisWindow(aHwnd: HWND; fUnknown: BOOL); stdcall; external 'us
 function SetForegroundWindow(aHWnd: HWND): BOOL; stdcall; external 'user32.dll' name 'SetForegroundWindow';
 function AllowSetForegroundWindow(dwProcessId: Cardinal): BOOL; stdcall; external 'user32.dll' name 'AllowSetForegroundWindow';
 function LockSetForegroundWindow(uLockCode: FOREGROUND_WINDOW_LOCK_CODE): BOOL; stdcall; external 'user32.dll' name 'LockSetForegroundWindow';
-function ScrollWindow(aHWnd: HWND; XAmount: Integer; YAmount: Integer; lpRect: PRect; lpClipRect: PRect): BOOL; stdcall; external 'user32.dll' name 'ScrollWindow';
-function ScrollDC(aHDC: HDC; dx: Integer; dy: Integer; lprcScroll: PRect; lprcClip: PRect; hrgnUpdate: HRGN; lprcUpdate: PRect): BOOL; stdcall; external 'user32.dll' name 'ScrollDC';
+function ScrollWindow(aHWnd: HWND; XAmount: Integer; YAmount: Integer; lpRect: PRect = nil; lpClipRect: PRect = nil): BOOL; stdcall; external 'user32.dll' name 'ScrollWindow';
+function ScrollDC(aHDC: HDC; dx: Integer; dy: Integer; lprcScroll: PRect; lprcClip: PRect; hrgnUpdate: HRGN; lprcUpdate: PRect = nil): BOOL; stdcall; external 'user32.dll' name 'ScrollDC';
 function ScrollWindowEx(aHWnd: HWND; dx: Integer; dy: Integer; prcScroll: PRect; prcClip: PRect; hrgnUpdate: HRGN; prcUpdate: PRect; flags: SCROLL_WINDOW_FLAGS): Integer; stdcall; external 'user32.dll' name 'ScrollWindowEx';
 function GetScrollPos(aHWnd: HWND; nBar: SCROLLBAR_CONSTANTS): Integer; stdcall; external 'user32.dll' name 'GetScrollPos';
 function GetScrollRange(aHWnd: HWND; nBar: SCROLLBAR_CONSTANTS; out lpMinPos: Integer; out lpMaxPos: Integer): BOOL; stdcall; external 'user32.dll' name 'GetScrollRange';
@@ -2750,7 +2750,7 @@ function PhysicalToLogicalPoint(aHWnd: HWND; var lpPoint: TPoint): BOOL; stdcall
 function WindowFromPoint(aPoint: TPoint): HWND; stdcall; external 'user32.dll' name 'WindowFromPoint';
 function WindowFromPhysicalPoint(aPoint: TPoint): HWND; stdcall; external 'user32.dll' name 'WindowFromPhysicalPoint';
 function ChildWindowFromPoint(hWndParent: HWND; aPoint: TPoint): HWND; stdcall; external 'user32.dll' name 'ChildWindowFromPoint';
-function ClipCursor(lpRect: PRect): BOOL; stdcall; external 'user32.dll' name 'ClipCursor';
+function ClipCursor(lpRect: PRect = nil): BOOL; stdcall; external 'user32.dll' name 'ClipCursor';
 function ChildWindowFromPointEx(aHwnd: HWND; pt: TPoint; flags: CWP_FLAGS): HWND; stdcall; external 'user32.dll' name 'ChildWindowFromPointEx';
 function GetWindowWord(aHWnd: HWND; nIndex: Integer): Word; stdcall; external 'user32.dll' name 'GetWindowWord';
 function SetWindowWord(aHWnd: HWND; nIndex: Integer; wNewWord: Word): Word; stdcall; external 'user32.dll' name 'SetWindowWord';
@@ -2775,7 +2775,7 @@ function EnumWindows(lpEnumFunc: WNDENUMPROC; aLParam: LPARAM): BOOL; stdcall; e
 function EnumThreadWindows(dwThreadId: Cardinal; lpfn: WNDENUMPROC; aLParam: LPARAM): BOOL; stdcall; external 'user32.dll' name 'EnumThreadWindows';
 function GetClassNameW(aHWnd: HWND; lpClassName: PWSTR; nMaxCount: Integer): Integer; stdcall; external 'user32.dll' name 'GetClassNameW';
 function GetTopWindow(aHWnd: HWND): HWND; stdcall; external 'user32.dll' name 'GetTopWindow';
-function GetWindowThreadProcessId(aHWnd: HWND; lpdwProcessId: PCardinal): Cardinal; stdcall; external 'user32.dll' name 'GetWindowThreadProcessId';
+function GetWindowThreadProcessId(aHWnd: HWND; lpdwProcessId: PCardinal = nil): Cardinal; stdcall; external 'user32.dll' name 'GetWindowThreadProcessId';
 function IsGUIThread(bConvert: BOOL): BOOL; stdcall; external 'user32.dll' name 'IsGUIThread';
 function GetLastActivePopup(aHWnd: HWND): HWND; stdcall; external 'user32.dll' name 'GetLastActivePopup';
 function GetWindow(aHWnd: HWND; uCmd: GET_WINDOW_CMD): HWND; stdcall; external 'user32.dll' name 'GetWindow';
@@ -2813,8 +2813,8 @@ function DefMDIChildProcW(aHWnd: HWND; uMsg: Cardinal; aWParam: WPARAM; aLParam:
 function TranslateMDISysAccel(hWndClient: HWND; constref lpMsg: MSG): BOOL; stdcall; external 'user32.dll' name 'TranslateMDISysAccel';
 function ArrangeIconicWindows(aHWnd: HWND): Cardinal; stdcall; external 'user32.dll' name 'ArrangeIconicWindows';
 function CreateMDIWindowW(lpClassName: PWSTR; lpWindowName: PWSTR; dwStyle: WINDOW_STYLE; X: Integer; Y: Integer; nWidth: Integer; nHeight: Integer; hWndParent: HWND; aHInstance: HMODULE; aLParam: LPARAM): HWND; stdcall; external 'user32.dll' name 'CreateMDIWindowW';
-function TileWindows(hwndParent: HWND; wHow: TILE_WINDOWS_HOW; lpRect: PRect; cKids: Cardinal; lpKids: PHWND): Word; stdcall; external 'user32.dll' name 'TileWindows';
-function CascadeWindows(hwndParent: HWND; wHow: CASCADE_WINDOWS_HOW; lpRect: PRect; cKids: Cardinal; lpKids: PHWND): Word; stdcall; external 'user32.dll' name 'CascadeWindows';
+function TileWindows(hwndParent: HWND; wHow: TILE_WINDOWS_HOW; lpRect: PRect; cKids: Cardinal; lpKids: PHWND = nil): Word; stdcall; external 'user32.dll' name 'TileWindows';
+function CascadeWindows(hwndParent: HWND; wHow: CASCADE_WINDOWS_HOW; lpRect: PRect; cKids: Cardinal; lpKids: PHWND = nil): Word; stdcall; external 'user32.dll' name 'CascadeWindows';
 function SystemParametersInfoW(uiAction: SYSTEM_PARAMETERS_INFO_ACTION; uiParam: Cardinal; pvParam: Pointer; fWinIni: SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS): BOOL; stdcall; external 'user32.dll' name 'SystemParametersInfoW';
 function SoundSentry: BOOL; stdcall; external 'user32.dll' name 'SoundSentry';
 procedure SetDebugErrorLevel(dwLevel: Cardinal); stdcall; external 'user32.dll' name 'SetDebugErrorLevel';
@@ -2838,7 +2838,7 @@ function RegisterTouchpadCapableWindow(aHWnd: HWND; fEnable: BOOL): BOOL; stdcal
 function RegisterTouchpadCapableThread(fEnable: BOOL): BOOL; stdcall; external 'user32.dll' name 'RegisterTouchpadCapableThread';
 function SetMaxTouchpadSensitivity(maxSensitivity: BOOL): BOOL; stdcall; external 'user32.dll' name 'SetMaxTouchpadSensitivity';
 function ChangeWindowMessageFilter(message: Cardinal; dwFlag: CHANGE_WINDOW_MESSAGE_FILTER_FLAGS): BOOL; stdcall; external 'user32.dll' name 'ChangeWindowMessageFilter';
-function ChangeWindowMessageFilterEx(aHwnd: HWND; message: Cardinal; action: WINDOW_MESSAGE_FILTER_ACTION; pChangeFilterStruct: PCHANGEFILTERSTRUCT): BOOL; stdcall; external 'user32.dll' name 'ChangeWindowMessageFilterEx';
+function ChangeWindowMessageFilterEx(aHwnd: HWND; message: Cardinal; action: WINDOW_MESSAGE_FILTER_ACTION; pChangeFilterStruct: PCHANGEFILTERSTRUCT = nil): BOOL; stdcall; external 'user32.dll' name 'ChangeWindowMessageFilterEx';
 function ConvertToInterceptWindow(topLevelWindow: HWND): BOOL; stdcall; external 'user32.dll' name 'ConvertToInterceptWindow';
 function IsInterceptWindow(topLevelWindow: HWND; out isIntercept: BOOL): BOOL; stdcall; external 'user32.dll' name 'IsInterceptWindow';
 function ApplyWindowAction(aHwnd: HWND; var pAction: WINDOW_ACTION): BOOL; stdcall; external 'user32.dll' name 'ApplyWindowAction';
@@ -2850,9 +2850,9 @@ function GetCurrentMonitorTopologyId: Cardinal; stdcall; external 'user32.dll' n
 function RegisterCloakedNotification(aHwnd: HWND; fRegister: BOOL): BOOL; stdcall; external 'user32.dll' name 'RegisterCloakedNotification';
 function EnterMoveSizeLoop(aHwnd: HWND; ptCursor: TPoint; moveSizeCode: MOVESIZE_OPERATION): BOOL; stdcall; external 'user32.dll' name 'EnterMoveSizeLoop';
 function CreateResourceIndexer(projectRoot: PWSTR; extensionDllPath: PWSTR; out ppResourceIndexer): HRESULT; stdcall; external 'mrmsupport.dll' name 'CreateResourceIndexer';
-procedure DestroyResourceIndexer(resourceIndexer: Pointer); stdcall; external 'mrmsupport.dll' name 'DestroyResourceIndexer';
+procedure DestroyResourceIndexer(resourceIndexer: Pointer = nil); stdcall; external 'mrmsupport.dll' name 'DestroyResourceIndexer';
 function IndexFilePath(resourceIndexer: Pointer; filePath: PWSTR; out ppResourceUri: PWSTR; out pQualifierCount: Cardinal; ppQualifiers: PPIndexedResourceQualifier): HRESULT; stdcall; external 'mrmsupport.dll' name 'IndexFilePath';
-procedure DestroyIndexedResults(resourceUri: PWSTR; qualifierCount: Cardinal; qualifiers: PIndexedResourceQualifier); stdcall; external 'mrmsupport.dll' name 'DestroyIndexedResults';
+procedure DestroyIndexedResults(resourceUri: PWSTR; qualifierCount: Cardinal; qualifiers: PIndexedResourceQualifier = nil); stdcall; external 'mrmsupport.dll' name 'DestroyIndexedResults';
 function MrmCreateResourceIndexer(packageFamilyName: PWSTR; projectRoot: PWSTR; platformVersion: MrmPlatformVersion; defaultQualifiers: PWSTR; var indexer: MrmResourceIndexerHandle): HRESULT; stdcall; external 'mrmsupport.dll' name 'MrmCreateResourceIndexer';
 function MrmCreateResourceIndexerFromPreviousSchemaFile(projectRoot: PWSTR; platformVersion: MrmPlatformVersion; defaultQualifiers: PWSTR; schemaFile: PWSTR; var indexer: MrmResourceIndexerHandle): HRESULT; stdcall; external 'mrmsupport.dll' name 'MrmCreateResourceIndexerFromPreviousSchemaFile';
 function MrmCreateResourceIndexerFromPreviousPriFile(projectRoot: PWSTR; platformVersion: MrmPlatformVersion; defaultQualifiers: PWSTR; priFile: PWSTR; var indexer: MrmResourceIndexerHandle): HRESULT; stdcall; external 'mrmsupport.dll' name 'MrmCreateResourceIndexerFromPreviousPriFile';

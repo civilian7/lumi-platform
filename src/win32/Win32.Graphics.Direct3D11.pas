@@ -502,7 +502,9 @@ type
   end;
   D3D11_BUFFER_RTV = record
     Anonymous1: D3D11_BUFFER_RTV_Anonymous1_e__Union;
-    Anonymous2: D3D11_BUFFER_RTV_Anonymous2_e__Union;
+    case Integer of
+      0: (NumElements: Cardinal;);
+      1: (ElementWidth: Cardinal;);
   end;
   D3D11_BUFFER_SRV_Anonymous1_e__Union = record
     case Integer of
@@ -516,7 +518,9 @@ type
   end;
   D3D11_BUFFER_SRV = record
     Anonymous1: D3D11_BUFFER_SRV_Anonymous1_e__Union;
-    Anonymous2: D3D11_BUFFER_SRV_Anonymous2_e__Union;
+    case Integer of
+      0: (NumElements: Cardinal;);
+      1: (ElementWidth: Cardinal;);
   end;
   D3D11_BUFFER_UAV = record
     FirstElement: Cardinal;
@@ -599,7 +603,13 @@ type
     Format: DXGI_FORMAT;
     ViewDimension: D3D11_DSV_DIMENSION;
     Flags: Cardinal;
-    Anonymous: D3D11_DEPTH_STENCIL_VIEW_DESC_Anonymous_e__Union;
+    case Integer of
+      0: (Texture1D: D3D11_TEX1D_DSV;);
+      1: (Texture1DArray: D3D11_TEX1D_ARRAY_DSV;);
+      2: (Texture2D: D3D11_TEX2D_DSV;);
+      3: (Texture2DArray: D3D11_TEX2D_ARRAY_DSV;);
+      4: (Texture2DMS: D3D11_TEX2DMS_DSV;);
+      5: (Texture2DMSArray: D3D11_TEX2DMS_ARRAY_DSV;);
   end;
   D3D11_DOMAIN_SHADER_TRACE_DESC = record
     Invocation: UInt64;
@@ -967,7 +977,15 @@ type
   D3D11_RENDER_TARGET_VIEW_DESC = record
     Format: DXGI_FORMAT;
     ViewDimension: D3D11_RTV_DIMENSION;
-    Anonymous: D3D11_RENDER_TARGET_VIEW_DESC_Anonymous_e__Union;
+    case Integer of
+      0: (Buffer: D3D11_BUFFER_RTV;);
+      1: (Texture1D: D3D11_TEX1D_RTV;);
+      2: (Texture1DArray: D3D11_TEX1D_ARRAY_RTV;);
+      3: (Texture2D: D3D11_TEX2D_RTV;);
+      4: (Texture2DArray: D3D11_TEX2D_ARRAY_RTV;);
+      5: (Texture2DMS: D3D11_TEX2DMS_RTV;);
+      6: (Texture2DMSArray: D3D11_TEX2DMS_ARRAY_RTV;);
+      7: (Texture3D: D3D11_TEX3D_RTV;);
   end;
   D3D11_TEX2D_RTV1 = record
     MipSlice: Cardinal;
@@ -993,7 +1011,15 @@ type
   D3D11_RENDER_TARGET_VIEW_DESC1 = record
     Format: DXGI_FORMAT;
     ViewDimension: D3D11_RTV_DIMENSION;
-    Anonymous: D3D11_RENDER_TARGET_VIEW_DESC1_Anonymous_e__Union;
+    case Integer of
+      0: (Buffer: D3D11_BUFFER_RTV;);
+      1: (Texture1D: D3D11_TEX1D_RTV;);
+      2: (Texture1DArray: D3D11_TEX1D_ARRAY_RTV;);
+      3: (Texture2D: D3D11_TEX2D_RTV1;);
+      4: (Texture2DArray: D3D11_TEX2D_ARRAY_RTV1;);
+      5: (Texture2DMS: D3D11_TEX2DMS_RTV;);
+      6: (Texture2DMSArray: D3D11_TEX2DMS_ARRAY_RTV;);
+      7: (Texture3D: D3D11_TEX3D_RTV;);
   end;
   D3D11_SAMPLER_DESC = record
     Filter: D3D11_FILTER;
@@ -1122,7 +1148,18 @@ type
   D3D11_SHADER_RESOURCE_VIEW_DESC = record
     Format: DXGI_FORMAT;
     ViewDimension: D3D_SRV_DIMENSION;
-    Anonymous: D3D11_SHADER_RESOURCE_VIEW_DESC_Anonymous_e__Union;
+    case Integer of
+      0: (Buffer: D3D11_BUFFER_SRV;);
+      1: (Texture1D: D3D11_TEX1D_SRV;);
+      2: (Texture1DArray: D3D11_TEX1D_ARRAY_SRV;);
+      3: (Texture2D: D3D11_TEX2D_SRV;);
+      4: (Texture2DArray: D3D11_TEX2D_ARRAY_SRV;);
+      5: (Texture2DMS: D3D11_TEX2DMS_SRV;);
+      6: (Texture2DMSArray: D3D11_TEX2DMS_ARRAY_SRV;);
+      7: (Texture3D: D3D11_TEX3D_SRV;);
+      8: (TextureCube: D3D11_TEXCUBE_SRV;);
+      9: (TextureCubeArray: D3D11_TEXCUBE_ARRAY_SRV;);
+      10: (BufferEx: D3D11_BUFFEREX_SRV;);
   end;
   D3D11_TEX2D_SRV1 = record
     MostDetailedMip: Cardinal;
@@ -1153,7 +1190,18 @@ type
   D3D11_SHADER_RESOURCE_VIEW_DESC1 = record
     Format: DXGI_FORMAT;
     ViewDimension: D3D_SRV_DIMENSION;
-    Anonymous: D3D11_SHADER_RESOURCE_VIEW_DESC1_Anonymous_e__Union;
+    case Integer of
+      0: (Buffer: D3D11_BUFFER_SRV;);
+      1: (Texture1D: D3D11_TEX1D_SRV;);
+      2: (Texture1DArray: D3D11_TEX1D_ARRAY_SRV;);
+      3: (Texture2D: D3D11_TEX2D_SRV1;);
+      4: (Texture2DArray: D3D11_TEX2D_ARRAY_SRV1;);
+      5: (Texture2DMS: D3D11_TEX2DMS_SRV;);
+      6: (Texture2DMSArray: D3D11_TEX2DMS_ARRAY_SRV;);
+      7: (Texture3D: D3D11_TEX3D_SRV;);
+      8: (TextureCube: D3D11_TEXCUBE_SRV;);
+      9: (TextureCubeArray: D3D11_TEXCUBE_ARRAY_SRV;);
+      10: (BufferEx: D3D11_BUFFEREX_SRV;);
   end;
   D3D11_VERTEX_SHADER_TRACE_DESC = record
     Invocation: UInt64;
@@ -1170,7 +1218,13 @@ type
   D3D11_SHADER_TRACE_DESC = record
     &Type: D3D11_SHADER_TYPE;
     Flags: Cardinal;
-    Anonymous: D3D11_SHADER_TRACE_DESC_Anonymous_e__Union;
+    case Integer of
+      0: (VertexShaderTraceDesc: D3D11_VERTEX_SHADER_TRACE_DESC;);
+      1: (HullShaderTraceDesc: D3D11_HULL_SHADER_TRACE_DESC;);
+      2: (DomainShaderTraceDesc: D3D11_DOMAIN_SHADER_TRACE_DESC;);
+      3: (GeometryShaderTraceDesc: D3D11_GEOMETRY_SHADER_TRACE_DESC;);
+      4: (PixelShaderTraceDesc: D3D11_PIXEL_SHADER_TRACE_DESC;);
+      5: (ComputeShaderTraceDesc: D3D11_COMPUTE_SHADER_TRACE_DESC;);
   end;
   D3D11_SHADER_TYPE_DESC = record
     &Class: D3D_SHADER_VARIABLE_CLASS;
@@ -1406,7 +1460,13 @@ type
   D3D11_UNORDERED_ACCESS_VIEW_DESC = record
     Format: DXGI_FORMAT;
     ViewDimension: D3D11_UAV_DIMENSION;
-    Anonymous: D3D11_UNORDERED_ACCESS_VIEW_DESC_Anonymous_e__Union;
+    case Integer of
+      0: (Buffer: D3D11_BUFFER_UAV;);
+      1: (Texture1D: D3D11_TEX1D_UAV;);
+      2: (Texture1DArray: D3D11_TEX1D_ARRAY_UAV;);
+      3: (Texture2D: D3D11_TEX2D_UAV;);
+      4: (Texture2DArray: D3D11_TEX2D_ARRAY_UAV;);
+      5: (Texture3D: D3D11_TEX3D_UAV;);
   end;
   D3D11_UNORDERED_ACCESS_VIEW_DESC1_Anonymous_e__Union = record
     case Integer of
@@ -1420,7 +1480,13 @@ type
   D3D11_UNORDERED_ACCESS_VIEW_DESC1 = record
     Format: DXGI_FORMAT;
     ViewDimension: D3D11_UAV_DIMENSION;
-    Anonymous: D3D11_UNORDERED_ACCESS_VIEW_DESC1_Anonymous_e__Union;
+    case Integer of
+      0: (Buffer: D3D11_BUFFER_UAV;);
+      1: (Texture1D: D3D11_TEX1D_UAV;);
+      2: (Texture1DArray: D3D11_TEX1D_ARRAY_UAV;);
+      3: (Texture2D: D3D11_TEX2D_UAV1;);
+      4: (Texture2DArray: D3D11_TEX2D_ARRAY_UAV1;);
+      5: (Texture3D: D3D11_TEX3D_UAV;);
   end;
   D3D11_VIDEO_COLOR_YCbCrA = record
     Y: Single;
@@ -1440,7 +1506,9 @@ type
       1: (RGBA: D3D11_VIDEO_COLOR_RGBA;);
   end;
   D3D11_VIDEO_COLOR = record
-    Anonymous: D3D11_VIDEO_COLOR_Anonymous_e__Union;
+    case Integer of
+      0: (YCbCr: D3D11_VIDEO_COLOR_YCbCrA;);
+      1: (RGBA: D3D11_VIDEO_COLOR_RGBA;);
   end;
   D3D11_VIDEO_CONTENT_PROTECTION_CAPS = record
     Caps: Cardinal;
@@ -1527,7 +1595,8 @@ type
   D3D11_VIDEO_DECODER_OUTPUT_VIEW_DESC = record
     DecodeProfile: TGUID;
     ViewDimension: D3D11_VDOV_DIMENSION;
-    Anonymous: D3D11_VIDEO_DECODER_OUTPUT_VIEW_DESC_Anonymous_e__Union;
+    case Integer of
+      0: (Texture2D: D3D11_TEX2D_VDOV;);
   end;
   D3D11_VIDEO_DECODER_SUB_SAMPLE_MAPPING_BLOCK = record
     ClearSize: Cardinal;
@@ -1576,7 +1645,8 @@ type
   D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC = record
     FourCC: Cardinal;
     ViewDimension: D3D11_VPIV_DIMENSION;
-    Anonymous: D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC_Anonymous_e__Union;
+    case Integer of
+      0: (Texture2D: D3D11_TEX2D_VPIV;);
   end;
   D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC_Anonymous_e__Union = record
     case Integer of
@@ -1585,7 +1655,9 @@ type
   end;
   D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC = record
     ViewDimension: D3D11_VPOV_DIMENSION;
-    Anonymous: D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC_Anonymous_e__Union;
+    case Integer of
+      0: (Texture2D: D3D11_TEX2D_VPOV;);
+      1: (Texture2DArray: D3D11_TEX2D_ARRAY_VPOV;);
   end;
   D3D11_VIDEO_PROCESSOR_RATE_CONVERSION_CAPS = record
     PastFrames: Cardinal;
@@ -1644,9 +1716,9 @@ type
   ID3D11DeviceChild = interface(IUnknown)
     ['{1841E5C8-16B0-489B-BCC8-44CFB0D5DEAE}']
     procedure GetDevice(out ppDevice: ID3D11Device); stdcall; overload;
-    function GetPrivateData(constref guid: TGUID; pDataSize: PCardinal; pData: Pointer): HRESULT; stdcall; overload;
-    function SetPrivateData(constref guid: TGUID; DataSize: Cardinal; pData: Pointer): HRESULT; stdcall; overload;
-    function SetPrivateDataInterface(constref guid: TGUID; pData: IUnknown): HRESULT; stdcall; overload;
+    function GetPrivateData(constref guid: TGUID; pDataSize: PCardinal; pData: Pointer = nil): HRESULT; stdcall; overload;
+    function SetPrivateData(constref guid: TGUID; DataSize: Cardinal; pData: Pointer = nil): HRESULT; stdcall; overload;
+    function SetPrivateDataInterface(constref guid: TGUID; pData: IUnknown = nil): HRESULT; stdcall; overload;
   end;
   ID3D11Asynchronous = interface(ID3D11DeviceChild)
     ['{4B35D0CD-1E15-4258-9C98-1B1333F6DD3B}']
@@ -1713,7 +1785,7 @@ type
     function GetFeatureMask: Cardinal; stdcall; overload;
     function SetPresentPerRenderOpDelay(Milliseconds: Cardinal): HRESULT; stdcall; overload;
     function GetPresentPerRenderOpDelay: Cardinal; stdcall; overload;
-    function SetSwapChain(pSwapChain: IDXGISwapChain): HRESULT; stdcall; overload;
+    function SetSwapChain(pSwapChain: IDXGISwapChain = nil): HRESULT; stdcall; overload;
     function GetSwapChain(out ppSwapChain: IDXGISwapChain): HRESULT; stdcall; overload;
     function ValidateContext(pContext: ID3D11DeviceContext): HRESULT; stdcall; overload;
     function ReportLiveDeviceObjects(Flags: D3D11_RLDO_FLAGS): HRESULT; stdcall; overload;
@@ -1733,40 +1805,40 @@ type
   end;
   ID3D11Device = interface(IUnknown)
     ['{DB6F6DDB-AC77-4E88-8253-819DF9BBF140}']
-    function CreateBuffer(constref pDesc: D3D11_BUFFER_DESC; pInitialData: PD3D11_SUBRESOURCE_DATA; ppBuffer: PID3D11Buffer): HRESULT; stdcall; overload;
-    function CreateTexture1D(constref pDesc: D3D11_TEXTURE1D_DESC; pInitialData: PD3D11_SUBRESOURCE_DATA; ppTexture1D: PID3D11Texture1D): HRESULT; stdcall; overload;
-    function CreateTexture2D(constref pDesc: D3D11_TEXTURE2D_DESC; pInitialData: PD3D11_SUBRESOURCE_DATA; ppTexture2D: PID3D11Texture2D): HRESULT; stdcall; overload;
-    function CreateTexture3D(constref pDesc: D3D11_TEXTURE3D_DESC; pInitialData: PD3D11_SUBRESOURCE_DATA; ppTexture3D: PID3D11Texture3D): HRESULT; stdcall; overload;
-    function CreateShaderResourceView(pResource: ID3D11Resource; pDesc: PD3D11_SHADER_RESOURCE_VIEW_DESC; ppSRView: PID3D11ShaderResourceView): HRESULT; stdcall; overload;
-    function CreateUnorderedAccessView(pResource: ID3D11Resource; pDesc: PD3D11_UNORDERED_ACCESS_VIEW_DESC; ppUAView: PID3D11UnorderedAccessView): HRESULT; stdcall; overload;
-    function CreateRenderTargetView(pResource: ID3D11Resource; pDesc: PD3D11_RENDER_TARGET_VIEW_DESC; ppRTView: PID3D11RenderTargetView): HRESULT; stdcall; overload;
-    function CreateDepthStencilView(pResource: ID3D11Resource; pDesc: PD3D11_DEPTH_STENCIL_VIEW_DESC; ppDepthStencilView: PID3D11DepthStencilView): HRESULT; stdcall; overload;
-    function CreateInputLayout(pInputElementDescs: PD3D11_INPUT_ELEMENT_DESC; NumElements: Cardinal; pShaderBytecodeWithInputSignature: Pointer; BytecodeLength: NativeUInt; ppInputLayout: PID3D11InputLayout): HRESULT; stdcall; overload;
-    function CreateVertexShader(pShaderBytecode: Pointer; BytecodeLength: NativeUInt; pClassLinkage: ID3D11ClassLinkage; ppVertexShader: PID3D11VertexShader): HRESULT; stdcall; overload;
-    function CreateGeometryShader(pShaderBytecode: Pointer; BytecodeLength: NativeUInt; pClassLinkage: ID3D11ClassLinkage; ppGeometryShader: PID3D11GeometryShader): HRESULT; stdcall; overload;
-    function CreateGeometryShaderWithStreamOutput(pShaderBytecode: Pointer; BytecodeLength: NativeUInt; pSODeclaration: PD3D11_SO_DECLARATION_ENTRY; NumEntries: Cardinal; pBufferStrides: PCardinal; NumStrides: Cardinal; RasterizedStream: Cardinal; pClassLinkage: ID3D11ClassLinkage; ppGeometryShader: PID3D11GeometryShader): HRESULT; stdcall; overload;
-    function CreatePixelShader(pShaderBytecode: Pointer; BytecodeLength: NativeUInt; pClassLinkage: ID3D11ClassLinkage; ppPixelShader: PID3D11PixelShader): HRESULT; stdcall; overload;
-    function CreateHullShader(pShaderBytecode: Pointer; BytecodeLength: NativeUInt; pClassLinkage: ID3D11ClassLinkage; ppHullShader: PID3D11HullShader): HRESULT; stdcall; overload;
-    function CreateDomainShader(pShaderBytecode: Pointer; BytecodeLength: NativeUInt; pClassLinkage: ID3D11ClassLinkage; ppDomainShader: PID3D11DomainShader): HRESULT; stdcall; overload;
-    function CreateComputeShader(pShaderBytecode: Pointer; BytecodeLength: NativeUInt; pClassLinkage: ID3D11ClassLinkage; ppComputeShader: PID3D11ComputeShader): HRESULT; stdcall; overload;
+    function CreateBuffer(constref pDesc: D3D11_BUFFER_DESC; pInitialData: PD3D11_SUBRESOURCE_DATA = nil; ppBuffer: PID3D11Buffer = nil): HRESULT; stdcall; overload;
+    function CreateTexture1D(constref pDesc: D3D11_TEXTURE1D_DESC; pInitialData: PD3D11_SUBRESOURCE_DATA = nil; ppTexture1D: PID3D11Texture1D = nil): HRESULT; stdcall; overload;
+    function CreateTexture2D(constref pDesc: D3D11_TEXTURE2D_DESC; pInitialData: PD3D11_SUBRESOURCE_DATA = nil; ppTexture2D: PID3D11Texture2D = nil): HRESULT; stdcall; overload;
+    function CreateTexture3D(constref pDesc: D3D11_TEXTURE3D_DESC; pInitialData: PD3D11_SUBRESOURCE_DATA = nil; ppTexture3D: PID3D11Texture3D = nil): HRESULT; stdcall; overload;
+    function CreateShaderResourceView(pResource: ID3D11Resource; pDesc: PD3D11_SHADER_RESOURCE_VIEW_DESC = nil; ppSRView: PID3D11ShaderResourceView = nil): HRESULT; stdcall; overload;
+    function CreateUnorderedAccessView(pResource: ID3D11Resource; pDesc: PD3D11_UNORDERED_ACCESS_VIEW_DESC = nil; ppUAView: PID3D11UnorderedAccessView = nil): HRESULT; stdcall; overload;
+    function CreateRenderTargetView(pResource: ID3D11Resource; pDesc: PD3D11_RENDER_TARGET_VIEW_DESC = nil; ppRTView: PID3D11RenderTargetView = nil): HRESULT; stdcall; overload;
+    function CreateDepthStencilView(pResource: ID3D11Resource; pDesc: PD3D11_DEPTH_STENCIL_VIEW_DESC = nil; ppDepthStencilView: PID3D11DepthStencilView = nil): HRESULT; stdcall; overload;
+    function CreateInputLayout(pInputElementDescs: PD3D11_INPUT_ELEMENT_DESC; NumElements: Cardinal; pShaderBytecodeWithInputSignature: Pointer; BytecodeLength: NativeUInt; ppInputLayout: PID3D11InputLayout = nil): HRESULT; stdcall; overload;
+    function CreateVertexShader(pShaderBytecode: Pointer; BytecodeLength: NativeUInt; pClassLinkage: ID3D11ClassLinkage = nil; ppVertexShader: PID3D11VertexShader = nil): HRESULT; stdcall; overload;
+    function CreateGeometryShader(pShaderBytecode: Pointer; BytecodeLength: NativeUInt; pClassLinkage: ID3D11ClassLinkage = nil; ppGeometryShader: PID3D11GeometryShader = nil): HRESULT; stdcall; overload;
+    function CreateGeometryShaderWithStreamOutput(pShaderBytecode: Pointer; BytecodeLength: NativeUInt; pSODeclaration: PD3D11_SO_DECLARATION_ENTRY; NumEntries: Cardinal; pBufferStrides: PCardinal; NumStrides: Cardinal; RasterizedStream: Cardinal; pClassLinkage: ID3D11ClassLinkage = nil; ppGeometryShader: PID3D11GeometryShader = nil): HRESULT; stdcall; overload;
+    function CreatePixelShader(pShaderBytecode: Pointer; BytecodeLength: NativeUInt; pClassLinkage: ID3D11ClassLinkage = nil; ppPixelShader: PID3D11PixelShader = nil): HRESULT; stdcall; overload;
+    function CreateHullShader(pShaderBytecode: Pointer; BytecodeLength: NativeUInt; pClassLinkage: ID3D11ClassLinkage = nil; ppHullShader: PID3D11HullShader = nil): HRESULT; stdcall; overload;
+    function CreateDomainShader(pShaderBytecode: Pointer; BytecodeLength: NativeUInt; pClassLinkage: ID3D11ClassLinkage = nil; ppDomainShader: PID3D11DomainShader = nil): HRESULT; stdcall; overload;
+    function CreateComputeShader(pShaderBytecode: Pointer; BytecodeLength: NativeUInt; pClassLinkage: ID3D11ClassLinkage = nil; ppComputeShader: PID3D11ComputeShader = nil): HRESULT; stdcall; overload;
     function CreateClassLinkage(out ppLinkage: ID3D11ClassLinkage): HRESULT; stdcall; overload;
-    function CreateBlendState(constref pBlendStateDesc: D3D11_BLEND_DESC; ppBlendState: PID3D11BlendState): HRESULT; stdcall; overload;
-    function CreateDepthStencilState(constref pDepthStencilDesc: D3D11_DEPTH_STENCIL_DESC; ppDepthStencilState: PID3D11DepthStencilState): HRESULT; stdcall; overload;
-    function CreateRasterizerState(constref pRasterizerDesc: D3D11_RASTERIZER_DESC; ppRasterizerState: PID3D11RasterizerState): HRESULT; stdcall; overload;
-    function CreateSamplerState(constref pSamplerDesc: D3D11_SAMPLER_DESC; ppSamplerState: PID3D11SamplerState): HRESULT; stdcall; overload;
-    function CreateQuery(constref pQueryDesc: D3D11_QUERY_DESC; ppQuery: PID3D11Query): HRESULT; stdcall; overload;
-    function CreatePredicate(constref pPredicateDesc: D3D11_QUERY_DESC; ppPredicate: PID3D11Predicate): HRESULT; stdcall; overload;
-    function CreateCounter(constref pCounterDesc: D3D11_COUNTER_DESC; ppCounter: PID3D11Counter): HRESULT; stdcall; overload;
-    function CreateDeferredContext(ContextFlags: Cardinal; ppDeferredContext: PID3D11DeviceContext): HRESULT; stdcall; overload;
-    function OpenSharedResource(aHResource: HANDLE; constref ReturnedInterface: TGUID; ppResource: PPointer): HRESULT; stdcall; overload;
+    function CreateBlendState(constref pBlendStateDesc: D3D11_BLEND_DESC; ppBlendState: PID3D11BlendState = nil): HRESULT; stdcall; overload;
+    function CreateDepthStencilState(constref pDepthStencilDesc: D3D11_DEPTH_STENCIL_DESC; ppDepthStencilState: PID3D11DepthStencilState = nil): HRESULT; stdcall; overload;
+    function CreateRasterizerState(constref pRasterizerDesc: D3D11_RASTERIZER_DESC; ppRasterizerState: PID3D11RasterizerState = nil): HRESULT; stdcall; overload;
+    function CreateSamplerState(constref pSamplerDesc: D3D11_SAMPLER_DESC; ppSamplerState: PID3D11SamplerState = nil): HRESULT; stdcall; overload;
+    function CreateQuery(constref pQueryDesc: D3D11_QUERY_DESC; ppQuery: PID3D11Query = nil): HRESULT; stdcall; overload;
+    function CreatePredicate(constref pPredicateDesc: D3D11_QUERY_DESC; ppPredicate: PID3D11Predicate = nil): HRESULT; stdcall; overload;
+    function CreateCounter(constref pCounterDesc: D3D11_COUNTER_DESC; ppCounter: PID3D11Counter = nil): HRESULT; stdcall; overload;
+    function CreateDeferredContext(ContextFlags: Cardinal; ppDeferredContext: PID3D11DeviceContext = nil): HRESULT; stdcall; overload;
+    function OpenSharedResource(aHResource: HANDLE; constref ReturnedInterface: TGUID; ppResource: PPointer = nil): HRESULT; stdcall; overload;
     function CheckFormatSupport(Format: DXGI_FORMAT; out pFormatSupport: Cardinal): HRESULT; stdcall; overload;
     function CheckMultisampleQualityLevels(Format: DXGI_FORMAT; SampleCount: Cardinal; out pNumQualityLevels: Cardinal): HRESULT; stdcall; overload;
     procedure CheckCounterInfo(out pCounterInfo: D3D11_COUNTER_INFO); stdcall; overload;
-    function CheckCounter(constref pDesc: D3D11_COUNTER_DESC; out pType: D3D11_COUNTER_TYPE; out pActiveCounters: Cardinal; szName: PSTR; pNameLength: PCardinal; szUnits: PSTR; pUnitsLength: PCardinal; szDescription: PSTR; pDescriptionLength: PCardinal): HRESULT; stdcall; overload;
+    function CheckCounter(constref pDesc: D3D11_COUNTER_DESC; out pType: D3D11_COUNTER_TYPE; out pActiveCounters: Cardinal; szName: PSTR; pNameLength: PCardinal; szUnits: PSTR; pUnitsLength: PCardinal; szDescription: PSTR; pDescriptionLength: PCardinal = nil): HRESULT; stdcall; overload;
     function CheckFeatureSupport(Feature: D3D11_FEATURE; pFeatureSupportData: Pointer; FeatureSupportDataSize: Cardinal): HRESULT; stdcall; overload;
-    function GetPrivateData(constref guid: TGUID; pDataSize: PCardinal; pData: Pointer): HRESULT; stdcall; overload;
-    function SetPrivateData(constref guid: TGUID; DataSize: Cardinal; pData: Pointer): HRESULT; stdcall; overload;
-    function SetPrivateDataInterface(constref guid: TGUID; pData: IUnknown): HRESULT; stdcall; overload;
+    function GetPrivateData(constref guid: TGUID; pDataSize: PCardinal; pData: Pointer = nil): HRESULT; stdcall; overload;
+    function SetPrivateData(constref guid: TGUID; DataSize: Cardinal; pData: Pointer = nil): HRESULT; stdcall; overload;
+    function SetPrivateDataInterface(constref guid: TGUID; pData: IUnknown = nil): HRESULT; stdcall; overload;
     function GetFeatureLevel: D3D_FEATURE_LEVEL; stdcall; overload;
     function GetCreationFlags: Cardinal; stdcall; overload;
     function GetDeviceRemovedReason: HRESULT; stdcall; overload;
@@ -1777,33 +1849,33 @@ type
   ID3D11Device1 = interface(ID3D11Device)
     ['{A04BFB29-08EF-43D6-A49C-A9BDBDCBE686}']
     procedure GetImmediateContext1(out ppImmediateContext: ID3D11DeviceContext1); stdcall; overload;
-    function CreateDeferredContext1(ContextFlags: Cardinal; ppDeferredContext: PID3D11DeviceContext1): HRESULT; stdcall; overload;
-    function CreateBlendState1(constref pBlendStateDesc: D3D11_BLEND_DESC1; ppBlendState: PID3D11BlendState1): HRESULT; stdcall; overload;
-    function CreateRasterizerState1(constref pRasterizerDesc: D3D11_RASTERIZER_DESC1; ppRasterizerState: PID3D11RasterizerState1): HRESULT; stdcall; overload;
-    function CreateDeviceContextState(Flags: Cardinal; pFeatureLevels: PD3D_FEATURE_LEVEL; FeatureLevels: Cardinal; SDKVersion: Cardinal; constref EmulatedInterface: TGUID; pChosenFeatureLevel: PD3D_FEATURE_LEVEL; ppContextState: PID3DDeviceContextState): HRESULT; stdcall; overload;
+    function CreateDeferredContext1(ContextFlags: Cardinal; ppDeferredContext: PID3D11DeviceContext1 = nil): HRESULT; stdcall; overload;
+    function CreateBlendState1(constref pBlendStateDesc: D3D11_BLEND_DESC1; ppBlendState: PID3D11BlendState1 = nil): HRESULT; stdcall; overload;
+    function CreateRasterizerState1(constref pRasterizerDesc: D3D11_RASTERIZER_DESC1; ppRasterizerState: PID3D11RasterizerState1 = nil): HRESULT; stdcall; overload;
+    function CreateDeviceContextState(Flags: Cardinal; pFeatureLevels: PD3D_FEATURE_LEVEL; FeatureLevels: Cardinal; SDKVersion: Cardinal; constref EmulatedInterface: TGUID; pChosenFeatureLevel: PD3D_FEATURE_LEVEL = nil; ppContextState: PID3DDeviceContextState = nil): HRESULT; stdcall; overload;
     function OpenSharedResource1(aHResource: HANDLE; constref returnedInterface: TGUID; out ppResource): HRESULT; stdcall; overload;
     function OpenSharedResourceByName(lpName: PWSTR; dwDesiredAccess: Cardinal; constref returnedInterface: TGUID; out ppResource): HRESULT; stdcall; overload;
   end;
   ID3D11Device2 = interface(ID3D11Device1)
     ['{9D06DFFA-D1E5-4D07-83A8-1BB123F2F841}']
     procedure GetImmediateContext2(out ppImmediateContext: ID3D11DeviceContext2); stdcall; overload;
-    function CreateDeferredContext2(ContextFlags: Cardinal; ppDeferredContext: PID3D11DeviceContext2): HRESULT; stdcall; overload;
+    function CreateDeferredContext2(ContextFlags: Cardinal; ppDeferredContext: PID3D11DeviceContext2 = nil): HRESULT; stdcall; overload;
     procedure GetResourceTiling(pTiledResource: ID3D11Resource; pNumTilesForEntireResource: PCardinal; pPackedMipDesc: PD3D11_PACKED_MIP_DESC; pStandardTileShapeForNonPackedMips: PD3D11_TILE_SHAPE; pNumSubresourceTilings: PCardinal; FirstSubresourceTilingToGet: Cardinal; pSubresourceTilingsForNonPackedMips: PD3D11_SUBRESOURCE_TILING); stdcall; overload;
     function CheckMultisampleQualityLevels1(Format: DXGI_FORMAT; SampleCount: Cardinal; Flags: Cardinal; out pNumQualityLevels: Cardinal): HRESULT; stdcall; overload;
   end;
   ID3D11Device3 = interface(ID3D11Device2)
     ['{A05C8C37-D2C6-4732-B3A0-9CE0B0DC9AE6}']
-    function CreateTexture2D1(constref pDesc1: D3D11_TEXTURE2D_DESC1; pInitialData: PD3D11_SUBRESOURCE_DATA; ppTexture2D: PID3D11Texture2D1): HRESULT; stdcall; overload;
-    function CreateTexture3D1(constref pDesc1: D3D11_TEXTURE3D_DESC1; pInitialData: PD3D11_SUBRESOURCE_DATA; ppTexture3D: PID3D11Texture3D1): HRESULT; stdcall; overload;
-    function CreateRasterizerState2(constref pRasterizerDesc: D3D11_RASTERIZER_DESC2; ppRasterizerState: PID3D11RasterizerState2): HRESULT; stdcall; overload;
-    function CreateShaderResourceView1(pResource: ID3D11Resource; pDesc1: PD3D11_SHADER_RESOURCE_VIEW_DESC1; ppSRView1: PID3D11ShaderResourceView1): HRESULT; stdcall; overload;
-    function CreateUnorderedAccessView1(pResource: ID3D11Resource; pDesc1: PD3D11_UNORDERED_ACCESS_VIEW_DESC1; ppUAView1: PID3D11UnorderedAccessView1): HRESULT; stdcall; overload;
-    function CreateRenderTargetView1(pResource: ID3D11Resource; pDesc1: PD3D11_RENDER_TARGET_VIEW_DESC1; ppRTView1: PID3D11RenderTargetView1): HRESULT; stdcall; overload;
-    function CreateQuery1(constref pQueryDesc1: D3D11_QUERY_DESC1; ppQuery1: PID3D11Query1): HRESULT; stdcall; overload;
+    function CreateTexture2D1(constref pDesc1: D3D11_TEXTURE2D_DESC1; pInitialData: PD3D11_SUBRESOURCE_DATA = nil; ppTexture2D: PID3D11Texture2D1 = nil): HRESULT; stdcall; overload;
+    function CreateTexture3D1(constref pDesc1: D3D11_TEXTURE3D_DESC1; pInitialData: PD3D11_SUBRESOURCE_DATA = nil; ppTexture3D: PID3D11Texture3D1 = nil): HRESULT; stdcall; overload;
+    function CreateRasterizerState2(constref pRasterizerDesc: D3D11_RASTERIZER_DESC2; ppRasterizerState: PID3D11RasterizerState2 = nil): HRESULT; stdcall; overload;
+    function CreateShaderResourceView1(pResource: ID3D11Resource; pDesc1: PD3D11_SHADER_RESOURCE_VIEW_DESC1 = nil; ppSRView1: PID3D11ShaderResourceView1 = nil): HRESULT; stdcall; overload;
+    function CreateUnorderedAccessView1(pResource: ID3D11Resource; pDesc1: PD3D11_UNORDERED_ACCESS_VIEW_DESC1 = nil; ppUAView1: PID3D11UnorderedAccessView1 = nil): HRESULT; stdcall; overload;
+    function CreateRenderTargetView1(pResource: ID3D11Resource; pDesc1: PD3D11_RENDER_TARGET_VIEW_DESC1 = nil; ppRTView1: PID3D11RenderTargetView1 = nil): HRESULT; stdcall; overload;
+    function CreateQuery1(constref pQueryDesc1: D3D11_QUERY_DESC1; ppQuery1: PID3D11Query1 = nil): HRESULT; stdcall; overload;
     procedure GetImmediateContext3(out ppImmediateContext: ID3D11DeviceContext3); stdcall; overload;
-    function CreateDeferredContext3(ContextFlags: Cardinal; ppDeferredContext: PID3D11DeviceContext3): HRESULT; stdcall; overload;
+    function CreateDeferredContext3(ContextFlags: Cardinal; ppDeferredContext: PID3D11DeviceContext3 = nil): HRESULT; stdcall; overload;
     procedure WriteToSubresource(pDstResource: ID3D11Resource; DstSubresource: Cardinal; pDstBox: PD3D11_BOX; pSrcData: Pointer; SrcRowPitch: Cardinal; SrcDepthPitch: Cardinal); stdcall; overload;
-    procedure ReadFromSubresource(pDstData: Pointer; DstRowPitch: Cardinal; DstDepthPitch: Cardinal; pSrcResource: ID3D11Resource; SrcSubresource: Cardinal; pSrcBox: PD3D11_BOX); stdcall; overload;
+    procedure ReadFromSubresource(pDstData: Pointer; DstRowPitch: Cardinal; DstDepthPitch: Cardinal; pSrcResource: ID3D11Resource; SrcSubresource: Cardinal; pSrcBox: PD3D11_BOX = nil); stdcall; overload;
   end;
   ID3D11Device4 = interface(ID3D11Device3)
     ['{8992AB71-02E6-4B8D-BA48-B056DCDA42C4}']
@@ -1812,51 +1884,51 @@ type
   end;
   ID3D11Device5 = interface(ID3D11Device4)
     ['{8FFDE202-A0E7-45DF-9E01-E837801B5EA0}']
-    function OpenSharedFence(hFence: HANDLE; constref ReturnedInterface: TGUID; ppFence: PPointer): HRESULT; stdcall; overload;
-    function CreateFence(InitialValue: UInt64; Flags: D3D11_FENCE_FLAG; constref ReturnedInterface: TGUID; ppFence: PPointer): HRESULT; stdcall; overload;
+    function OpenSharedFence(hFence: HANDLE; constref ReturnedInterface: TGUID; ppFence: PPointer = nil): HRESULT; stdcall; overload;
+    function CreateFence(InitialValue: UInt64; Flags: D3D11_FENCE_FLAG; constref ReturnedInterface: TGUID; ppFence: PPointer = nil): HRESULT; stdcall; overload;
   end;
   ID3D11DeviceContext = interface(ID3D11DeviceChild)
     ['{C0BFA96C-E089-44FB-8EAF-26F8796190DA}']
-    procedure VSSetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer); stdcall; overload;
-    procedure PSSetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView); stdcall; overload;
+    procedure VSSetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil); stdcall; overload;
+    procedure PSSetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView = nil); stdcall; overload;
     procedure PSSetShader(pPixelShader: ID3D11PixelShader; ppClassInstances: PID3D11ClassInstance; NumClassInstances: Cardinal); stdcall; overload;
-    procedure PSSetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState); stdcall; overload;
+    procedure PSSetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState = nil); stdcall; overload;
     procedure VSSetShader(pVertexShader: ID3D11VertexShader; ppClassInstances: PID3D11ClassInstance; NumClassInstances: Cardinal); stdcall; overload;
     procedure DrawIndexed(IndexCount: Cardinal; StartIndexLocation: Cardinal; BaseVertexLocation: Integer); stdcall; overload;
     procedure Draw(VertexCount: Cardinal; StartVertexLocation: Cardinal); stdcall; overload;
-    function Map(pResource: ID3D11Resource; Subresource: Cardinal; MapType: D3D11_MAP; MapFlags: Cardinal; pMappedResource: PD3D11_MAPPED_SUBRESOURCE): HRESULT; stdcall; overload;
+    function Map(pResource: ID3D11Resource; Subresource: Cardinal; MapType: D3D11_MAP; MapFlags: Cardinal; pMappedResource: PD3D11_MAPPED_SUBRESOURCE = nil): HRESULT; stdcall; overload;
     procedure Unmap(pResource: ID3D11Resource; Subresource: Cardinal); stdcall; overload;
-    procedure PSSetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer); stdcall; overload;
-    procedure IASetInputLayout(pInputLayout: ID3D11InputLayout); stdcall; overload;
-    procedure IASetVertexBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppVertexBuffers: PID3D11Buffer; pStrides: PCardinal; pOffsets: PCardinal); stdcall; overload;
+    procedure PSSetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil); stdcall; overload;
+    procedure IASetInputLayout(pInputLayout: ID3D11InputLayout = nil); stdcall; overload;
+    procedure IASetVertexBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppVertexBuffers: PID3D11Buffer = nil; pStrides: PCardinal = nil; pOffsets: PCardinal = nil); stdcall; overload;
     procedure IASetIndexBuffer(pIndexBuffer: ID3D11Buffer; Format: DXGI_FORMAT; Offset: Cardinal); stdcall; overload;
     procedure DrawIndexedInstanced(IndexCountPerInstance: Cardinal; InstanceCount: Cardinal; StartIndexLocation: Cardinal; BaseVertexLocation: Integer; StartInstanceLocation: Cardinal); stdcall; overload;
     procedure DrawInstanced(VertexCountPerInstance: Cardinal; InstanceCount: Cardinal; StartVertexLocation: Cardinal; StartInstanceLocation: Cardinal); stdcall; overload;
-    procedure GSSetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer); stdcall; overload;
+    procedure GSSetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil); stdcall; overload;
     procedure GSSetShader(pShader: ID3D11GeometryShader; ppClassInstances: PID3D11ClassInstance; NumClassInstances: Cardinal); stdcall; overload;
     procedure IASetPrimitiveTopology(Topology: D3D_PRIMITIVE_TOPOLOGY); stdcall; overload;
-    procedure VSSetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView); stdcall; overload;
-    procedure VSSetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState); stdcall; overload;
+    procedure VSSetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView = nil); stdcall; overload;
+    procedure VSSetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState = nil); stdcall; overload;
     procedure &Begin(pAsync: ID3D11Asynchronous); stdcall; overload;
     procedure &End(pAsync: ID3D11Asynchronous); stdcall; overload;
     function GetData(pAsync: ID3D11Asynchronous; pData: Pointer; DataSize: Cardinal; GetDataFlags: Cardinal): HRESULT; stdcall; overload;
     procedure SetPredication(pPredicate: ID3D11Predicate; PredicateValue: BOOL); stdcall; overload;
-    procedure GSSetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView); stdcall; overload;
-    procedure GSSetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState); stdcall; overload;
-    procedure OMSetRenderTargets(NumViews: Cardinal; ppRenderTargetViews: PID3D11RenderTargetView; pDepthStencilView: ID3D11DepthStencilView); stdcall; overload;
-    procedure OMSetRenderTargetsAndUnorderedAccessViews(NumRTVs: Cardinal; ppRenderTargetViews: PID3D11RenderTargetView; pDepthStencilView: ID3D11DepthStencilView; UAVStartSlot: Cardinal; NumUAVs: Cardinal; ppUnorderedAccessViews: PID3D11UnorderedAccessView; pUAVInitialCounts: PCardinal); stdcall; overload;
+    procedure GSSetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView = nil); stdcall; overload;
+    procedure GSSetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState = nil); stdcall; overload;
+    procedure OMSetRenderTargets(NumViews: Cardinal; ppRenderTargetViews: PID3D11RenderTargetView = nil; pDepthStencilView: ID3D11DepthStencilView = nil); stdcall; overload;
+    procedure OMSetRenderTargetsAndUnorderedAccessViews(NumRTVs: Cardinal; ppRenderTargetViews: PID3D11RenderTargetView; pDepthStencilView: ID3D11DepthStencilView; UAVStartSlot: Cardinal; NumUAVs: Cardinal; ppUnorderedAccessViews: PID3D11UnorderedAccessView = nil; pUAVInitialCounts: PCardinal = nil); stdcall; overload;
     procedure OMSetBlendState(pBlendState: ID3D11BlendState; BlendFactor: PSingle; SampleMask: Cardinal); stdcall; overload;
     procedure OMSetDepthStencilState(pDepthStencilState: ID3D11DepthStencilState; StencilRef: Cardinal); stdcall; overload;
-    procedure SOSetTargets(NumBuffers: Cardinal; ppSOTargets: PID3D11Buffer; pOffsets: PCardinal); stdcall; overload;
+    procedure SOSetTargets(NumBuffers: Cardinal; ppSOTargets: PID3D11Buffer = nil; pOffsets: PCardinal = nil); stdcall; overload;
     procedure DrawAuto; stdcall; overload;
     procedure DrawIndexedInstancedIndirect(pBufferForArgs: ID3D11Buffer; AlignedByteOffsetForArgs: Cardinal); stdcall; overload;
     procedure DrawInstancedIndirect(pBufferForArgs: ID3D11Buffer; AlignedByteOffsetForArgs: Cardinal); stdcall; overload;
     procedure Dispatch(ThreadGroupCountX: Cardinal; ThreadGroupCountY: Cardinal; ThreadGroupCountZ: Cardinal); stdcall; overload;
     procedure DispatchIndirect(pBufferForArgs: ID3D11Buffer; AlignedByteOffsetForArgs: Cardinal); stdcall; overload;
-    procedure RSSetState(pRasterizerState: ID3D11RasterizerState); stdcall; overload;
-    procedure RSSetViewports(NumViewports: Cardinal; pViewports: PD3D11_VIEWPORT); stdcall; overload;
-    procedure RSSetScissorRects(NumRects: Cardinal; pRects: PRect); stdcall; overload;
-    procedure CopySubresourceRegion(pDstResource: ID3D11Resource; DstSubresource: Cardinal; DstX: Cardinal; DstY: Cardinal; DstZ: Cardinal; pSrcResource: ID3D11Resource; SrcSubresource: Cardinal; pSrcBox: PD3D11_BOX); stdcall; overload;
+    procedure RSSetState(pRasterizerState: ID3D11RasterizerState = nil); stdcall; overload;
+    procedure RSSetViewports(NumViewports: Cardinal; pViewports: PD3D11_VIEWPORT = nil); stdcall; overload;
+    procedure RSSetScissorRects(NumRects: Cardinal; pRects: PRect = nil); stdcall; overload;
+    procedure CopySubresourceRegion(pDstResource: ID3D11Resource; DstSubresource: Cardinal; DstX: Cardinal; DstY: Cardinal; DstZ: Cardinal; pSrcResource: ID3D11Resource; SrcSubresource: Cardinal; pSrcBox: PD3D11_BOX = nil); stdcall; overload;
     procedure CopyResource(pDstResource: ID3D11Resource; pSrcResource: ID3D11Resource); stdcall; overload;
     procedure UpdateSubresource(pDstResource: ID3D11Resource; DstSubresource: Cardinal; pDstBox: PD3D11_BOX; pSrcData: Pointer; SrcRowPitch: Cardinal; SrcDepthPitch: Cardinal); stdcall; overload;
     procedure CopyStructureCount(pDstBuffer: ID3D11Buffer; DstAlignedByteOffset: Cardinal; pSrcView: ID3D11UnorderedAccessView); stdcall; overload;
@@ -1869,62 +1941,62 @@ type
     function GetResourceMinLOD(pResource: ID3D11Resource): Single; stdcall; overload;
     procedure ResolveSubresource(pDstResource: ID3D11Resource; DstSubresource: Cardinal; pSrcResource: ID3D11Resource; SrcSubresource: Cardinal; Format: DXGI_FORMAT); stdcall; overload;
     procedure ExecuteCommandList(pCommandList: ID3D11CommandList; RestoreContextState: BOOL); stdcall; overload;
-    procedure HSSetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView); stdcall; overload;
+    procedure HSSetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView = nil); stdcall; overload;
     procedure HSSetShader(pHullShader: ID3D11HullShader; ppClassInstances: PID3D11ClassInstance; NumClassInstances: Cardinal); stdcall; overload;
-    procedure HSSetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState); stdcall; overload;
-    procedure HSSetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer); stdcall; overload;
-    procedure DSSetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView); stdcall; overload;
+    procedure HSSetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState = nil); stdcall; overload;
+    procedure HSSetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil); stdcall; overload;
+    procedure DSSetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView = nil); stdcall; overload;
     procedure DSSetShader(pDomainShader: ID3D11DomainShader; ppClassInstances: PID3D11ClassInstance; NumClassInstances: Cardinal); stdcall; overload;
-    procedure DSSetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState); stdcall; overload;
-    procedure DSSetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer); stdcall; overload;
-    procedure CSSetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView); stdcall; overload;
-    procedure CSSetUnorderedAccessViews(StartSlot: Cardinal; NumUAVs: Cardinal; ppUnorderedAccessViews: PID3D11UnorderedAccessView; pUAVInitialCounts: PCardinal); stdcall; overload;
+    procedure DSSetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState = nil); stdcall; overload;
+    procedure DSSetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil); stdcall; overload;
+    procedure CSSetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView = nil); stdcall; overload;
+    procedure CSSetUnorderedAccessViews(StartSlot: Cardinal; NumUAVs: Cardinal; ppUnorderedAccessViews: PID3D11UnorderedAccessView = nil; pUAVInitialCounts: PCardinal = nil); stdcall; overload;
     procedure CSSetShader(pComputeShader: ID3D11ComputeShader; ppClassInstances: PID3D11ClassInstance; NumClassInstances: Cardinal); stdcall; overload;
-    procedure CSSetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState); stdcall; overload;
-    procedure CSSetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer); stdcall; overload;
-    procedure VSGetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer); stdcall; overload;
-    procedure PSGetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView); stdcall; overload;
-    procedure PSGetShader(out ppPixelShader: ID3D11PixelShader; ppClassInstances: PID3D11ClassInstance; pNumClassInstances: PCardinal); stdcall; overload;
-    procedure PSGetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState); stdcall; overload;
-    procedure VSGetShader(out ppVertexShader: ID3D11VertexShader; ppClassInstances: PID3D11ClassInstance; pNumClassInstances: PCardinal); stdcall; overload;
-    procedure PSGetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer); stdcall; overload;
+    procedure CSSetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState = nil); stdcall; overload;
+    procedure CSSetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil); stdcall; overload;
+    procedure VSGetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil); stdcall; overload;
+    procedure PSGetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView = nil); stdcall; overload;
+    procedure PSGetShader(out ppPixelShader: ID3D11PixelShader; ppClassInstances: PID3D11ClassInstance = nil; pNumClassInstances: PCardinal = nil); stdcall; overload;
+    procedure PSGetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState = nil); stdcall; overload;
+    procedure VSGetShader(out ppVertexShader: ID3D11VertexShader; ppClassInstances: PID3D11ClassInstance = nil; pNumClassInstances: PCardinal = nil); stdcall; overload;
+    procedure PSGetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil); stdcall; overload;
     procedure IAGetInputLayout(out ppInputLayout: ID3D11InputLayout); stdcall; overload;
-    procedure IAGetVertexBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppVertexBuffers: PID3D11Buffer; pStrides: PCardinal; pOffsets: PCardinal); stdcall; overload;
-    procedure IAGetIndexBuffer(pIndexBuffer: PID3D11Buffer; Format: PDXGI_FORMAT; Offset: PCardinal); stdcall; overload;
-    procedure GSGetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer); stdcall; overload;
-    procedure GSGetShader(out ppGeometryShader: ID3D11GeometryShader; ppClassInstances: PID3D11ClassInstance; pNumClassInstances: PCardinal); stdcall; overload;
+    procedure IAGetVertexBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppVertexBuffers: PID3D11Buffer = nil; pStrides: PCardinal = nil; pOffsets: PCardinal = nil); stdcall; overload;
+    procedure IAGetIndexBuffer(pIndexBuffer: PID3D11Buffer = nil; Format: PDXGI_FORMAT = nil; Offset: PCardinal = nil); stdcall; overload;
+    procedure GSGetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil); stdcall; overload;
+    procedure GSGetShader(out ppGeometryShader: ID3D11GeometryShader; ppClassInstances: PID3D11ClassInstance = nil; pNumClassInstances: PCardinal = nil); stdcall; overload;
     procedure IAGetPrimitiveTopology(out pTopology: D3D_PRIMITIVE_TOPOLOGY); stdcall; overload;
-    procedure VSGetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView); stdcall; overload;
-    procedure VSGetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState); stdcall; overload;
-    procedure GetPredication(ppPredicate: PID3D11Predicate; pPredicateValue: PBOOL); stdcall; overload;
-    procedure GSGetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView); stdcall; overload;
-    procedure GSGetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState); stdcall; overload;
-    procedure OMGetRenderTargets(NumViews: Cardinal; ppRenderTargetViews: PID3D11RenderTargetView; ppDepthStencilView: PID3D11DepthStencilView); stdcall; overload;
-    procedure OMGetRenderTargetsAndUnorderedAccessViews(NumRTVs: Cardinal; ppRenderTargetViews: PID3D11RenderTargetView; ppDepthStencilView: PID3D11DepthStencilView; UAVStartSlot: Cardinal; NumUAVs: Cardinal; ppUnorderedAccessViews: PID3D11UnorderedAccessView); stdcall; overload;
-    procedure OMGetBlendState(ppBlendState: PID3D11BlendState; BlendFactor: PSingle; pSampleMask: PCardinal); stdcall; overload;
-    procedure OMGetDepthStencilState(ppDepthStencilState: PID3D11DepthStencilState; pStencilRef: PCardinal); stdcall; overload;
-    procedure SOGetTargets(NumBuffers: Cardinal; ppSOTargets: PID3D11Buffer); stdcall; overload;
+    procedure VSGetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView = nil); stdcall; overload;
+    procedure VSGetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState = nil); stdcall; overload;
+    procedure GetPredication(ppPredicate: PID3D11Predicate = nil; pPredicateValue: PBOOL = nil); stdcall; overload;
+    procedure GSGetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView = nil); stdcall; overload;
+    procedure GSGetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState = nil); stdcall; overload;
+    procedure OMGetRenderTargets(NumViews: Cardinal; ppRenderTargetViews: PID3D11RenderTargetView = nil; ppDepthStencilView: PID3D11DepthStencilView = nil); stdcall; overload;
+    procedure OMGetRenderTargetsAndUnorderedAccessViews(NumRTVs: Cardinal; ppRenderTargetViews: PID3D11RenderTargetView; ppDepthStencilView: PID3D11DepthStencilView; UAVStartSlot: Cardinal; NumUAVs: Cardinal; ppUnorderedAccessViews: PID3D11UnorderedAccessView = nil); stdcall; overload;
+    procedure OMGetBlendState(ppBlendState: PID3D11BlendState = nil; BlendFactor: PSingle = nil; pSampleMask: PCardinal = nil); stdcall; overload;
+    procedure OMGetDepthStencilState(ppDepthStencilState: PID3D11DepthStencilState = nil; pStencilRef: PCardinal = nil); stdcall; overload;
+    procedure SOGetTargets(NumBuffers: Cardinal; ppSOTargets: PID3D11Buffer = nil); stdcall; overload;
     procedure RSGetState(out ppRasterizerState: ID3D11RasterizerState); stdcall; overload;
-    procedure RSGetViewports(pNumViewports: PCardinal; pViewports: PD3D11_VIEWPORT); stdcall; overload;
-    procedure RSGetScissorRects(pNumRects: PCardinal; pRects: PRect); stdcall; overload;
-    procedure HSGetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView); stdcall; overload;
-    procedure HSGetShader(out ppHullShader: ID3D11HullShader; ppClassInstances: PID3D11ClassInstance; pNumClassInstances: PCardinal); stdcall; overload;
-    procedure HSGetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState); stdcall; overload;
-    procedure HSGetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer); stdcall; overload;
-    procedure DSGetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView); stdcall; overload;
-    procedure DSGetShader(out ppDomainShader: ID3D11DomainShader; ppClassInstances: PID3D11ClassInstance; pNumClassInstances: PCardinal); stdcall; overload;
-    procedure DSGetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState); stdcall; overload;
-    procedure DSGetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer); stdcall; overload;
-    procedure CSGetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView); stdcall; overload;
-    procedure CSGetUnorderedAccessViews(StartSlot: Cardinal; NumUAVs: Cardinal; ppUnorderedAccessViews: PID3D11UnorderedAccessView); stdcall; overload;
-    procedure CSGetShader(out ppComputeShader: ID3D11ComputeShader; ppClassInstances: PID3D11ClassInstance; pNumClassInstances: PCardinal); stdcall; overload;
-    procedure CSGetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState); stdcall; overload;
-    procedure CSGetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer); stdcall; overload;
+    procedure RSGetViewports(pNumViewports: PCardinal; pViewports: PD3D11_VIEWPORT = nil); stdcall; overload;
+    procedure RSGetScissorRects(pNumRects: PCardinal; pRects: PRect = nil); stdcall; overload;
+    procedure HSGetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView = nil); stdcall; overload;
+    procedure HSGetShader(out ppHullShader: ID3D11HullShader; ppClassInstances: PID3D11ClassInstance = nil; pNumClassInstances: PCardinal = nil); stdcall; overload;
+    procedure HSGetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState = nil); stdcall; overload;
+    procedure HSGetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil); stdcall; overload;
+    procedure DSGetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView = nil); stdcall; overload;
+    procedure DSGetShader(out ppDomainShader: ID3D11DomainShader; ppClassInstances: PID3D11ClassInstance = nil; pNumClassInstances: PCardinal = nil); stdcall; overload;
+    procedure DSGetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState = nil); stdcall; overload;
+    procedure DSGetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil); stdcall; overload;
+    procedure CSGetShaderResources(StartSlot: Cardinal; NumViews: Cardinal; ppShaderResourceViews: PID3D11ShaderResourceView = nil); stdcall; overload;
+    procedure CSGetUnorderedAccessViews(StartSlot: Cardinal; NumUAVs: Cardinal; ppUnorderedAccessViews: PID3D11UnorderedAccessView = nil); stdcall; overload;
+    procedure CSGetShader(out ppComputeShader: ID3D11ComputeShader; ppClassInstances: PID3D11ClassInstance = nil; pNumClassInstances: PCardinal = nil); stdcall; overload;
+    procedure CSGetSamplers(StartSlot: Cardinal; NumSamplers: Cardinal; ppSamplers: PID3D11SamplerState = nil); stdcall; overload;
+    procedure CSGetConstantBuffers(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil); stdcall; overload;
     procedure ClearState; stdcall; overload;
     procedure Flush; stdcall; overload;
     function GetType: D3D11_DEVICE_CONTEXT_TYPE; stdcall; overload;
     function GetContextFlags: Cardinal; stdcall; overload;
-    function FinishCommandList(RestoreDeferredContextState: BOOL; ppCommandList: PID3D11CommandList): HRESULT; stdcall; overload;
+    function FinishCommandList(RestoreDeferredContextState: BOOL; ppCommandList: PID3D11CommandList = nil): HRESULT; stdcall; overload;
   end;
   ID3D11DeviceContext1 = interface(ID3D11DeviceContext)
     ['{BB2C6FAA-B5FB-4082-8E6B-388B8CFA90E1}']
@@ -1932,19 +2004,19 @@ type
     procedure UpdateSubresource1(pDstResource: ID3D11Resource; DstSubresource: Cardinal; pDstBox: PD3D11_BOX; pSrcData: Pointer; SrcRowPitch: Cardinal; SrcDepthPitch: Cardinal; CopyFlags: Cardinal); stdcall; overload;
     procedure DiscardResource(pResource: ID3D11Resource); stdcall; overload;
     procedure DiscardView(pResourceView: ID3D11View); stdcall; overload;
-    procedure VSSetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer; pFirstConstant: PCardinal; pNumConstants: PCardinal); stdcall; overload;
-    procedure HSSetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer; pFirstConstant: PCardinal; pNumConstants: PCardinal); stdcall; overload;
-    procedure DSSetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer; pFirstConstant: PCardinal; pNumConstants: PCardinal); stdcall; overload;
-    procedure GSSetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer; pFirstConstant: PCardinal; pNumConstants: PCardinal); stdcall; overload;
-    procedure PSSetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer; pFirstConstant: PCardinal; pNumConstants: PCardinal); stdcall; overload;
-    procedure CSSetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer; pFirstConstant: PCardinal; pNumConstants: PCardinal); stdcall; overload;
-    procedure VSGetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer; pFirstConstant: PCardinal; pNumConstants: PCardinal); stdcall; overload;
-    procedure HSGetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer; pFirstConstant: PCardinal; pNumConstants: PCardinal); stdcall; overload;
-    procedure DSGetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer; pFirstConstant: PCardinal; pNumConstants: PCardinal); stdcall; overload;
-    procedure GSGetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer; pFirstConstant: PCardinal; pNumConstants: PCardinal); stdcall; overload;
-    procedure PSGetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer; pFirstConstant: PCardinal; pNumConstants: PCardinal); stdcall; overload;
-    procedure CSGetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer; pFirstConstant: PCardinal; pNumConstants: PCardinal); stdcall; overload;
-    procedure SwapDeviceContextState(pState: ID3DDeviceContextState; ppPreviousState: PID3DDeviceContextState); stdcall; overload;
+    procedure VSSetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil; pFirstConstant: PCardinal = nil; pNumConstants: PCardinal = nil); stdcall; overload;
+    procedure HSSetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil; pFirstConstant: PCardinal = nil; pNumConstants: PCardinal = nil); stdcall; overload;
+    procedure DSSetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil; pFirstConstant: PCardinal = nil; pNumConstants: PCardinal = nil); stdcall; overload;
+    procedure GSSetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil; pFirstConstant: PCardinal = nil; pNumConstants: PCardinal = nil); stdcall; overload;
+    procedure PSSetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil; pFirstConstant: PCardinal = nil; pNumConstants: PCardinal = nil); stdcall; overload;
+    procedure CSSetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil; pFirstConstant: PCardinal = nil; pNumConstants: PCardinal = nil); stdcall; overload;
+    procedure VSGetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil; pFirstConstant: PCardinal = nil; pNumConstants: PCardinal = nil); stdcall; overload;
+    procedure HSGetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil; pFirstConstant: PCardinal = nil; pNumConstants: PCardinal = nil); stdcall; overload;
+    procedure DSGetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil; pFirstConstant: PCardinal = nil; pNumConstants: PCardinal = nil); stdcall; overload;
+    procedure GSGetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil; pFirstConstant: PCardinal = nil; pNumConstants: PCardinal = nil); stdcall; overload;
+    procedure PSGetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil; pFirstConstant: PCardinal = nil; pNumConstants: PCardinal = nil); stdcall; overload;
+    procedure CSGetConstantBuffers1(StartSlot: Cardinal; NumBuffers: Cardinal; ppConstantBuffers: PID3D11Buffer = nil; pFirstConstant: PCardinal = nil; pNumConstants: PCardinal = nil); stdcall; overload;
+    procedure SwapDeviceContextState(pState: ID3DDeviceContextState; ppPreviousState: PID3DDeviceContextState = nil); stdcall; overload;
     procedure ClearView(pView: ID3D11View; aColor: PSingle; pRect: PRect; NumRects: Cardinal); stdcall; overload;
     procedure DiscardView1(pResourceView: ID3D11View; pRects: PRect; NumRects: Cardinal); stdcall; overload;
   end;
@@ -1955,7 +2027,7 @@ type
     procedure CopyTiles(pTiledResource: ID3D11Resource; constref pTileRegionStartCoordinate: D3D11_TILED_RESOURCE_COORDINATE; constref pTileRegionSize: D3D11_TILE_REGION_SIZE; pBuffer: ID3D11Buffer; BufferStartOffsetInBytes: UInt64; Flags: Cardinal); stdcall; overload;
     procedure UpdateTiles(pDestTiledResource: ID3D11Resource; constref pDestTileRegionStartCoordinate: D3D11_TILED_RESOURCE_COORDINATE; constref pDestTileRegionSize: D3D11_TILE_REGION_SIZE; pSourceTileData: Pointer; Flags: Cardinal); stdcall; overload;
     function ResizeTilePool(pTilePool: ID3D11Buffer; NewSizeInBytes: UInt64): HRESULT; stdcall; overload;
-    procedure TiledResourceBarrier(pTiledResourceOrViewAccessBeforeBarrier: ID3D11DeviceChild; pTiledResourceOrViewAccessAfterBarrier: ID3D11DeviceChild); stdcall; overload;
+    procedure TiledResourceBarrier(pTiledResourceOrViewAccessBeforeBarrier: ID3D11DeviceChild = nil; pTiledResourceOrViewAccessAfterBarrier: ID3D11DeviceChild = nil); stdcall; overload;
     function IsAnnotationEnabled: BOOL; stdcall; overload;
     procedure SetMarkerInt(pLabel: PWSTR; Data: Integer); stdcall; overload;
     procedure BeginEventInt(pLabel: PWSTR; Data: Integer); stdcall; overload;
@@ -1983,13 +2055,13 @@ type
   end;
   ID3D11FunctionLinkingGraph = interface(IUnknown)
     ['{54133220-1CE8-43D3-8236-9855C5CEECFF}']
-    function CreateModuleInstance(out ppModuleInstance: ID3D11ModuleInstance; ppErrorBuffer: PID3DBlob): HRESULT; stdcall; overload;
+    function CreateModuleInstance(out ppModuleInstance: ID3D11ModuleInstance; ppErrorBuffer: PID3DBlob = nil): HRESULT; stdcall; overload;
     function SetInputSignature(pInputParameters: PD3D11_PARAMETER_DESC; cInputParameters: Cardinal; out ppInputNode: ID3D11LinkingNode): HRESULT; stdcall; overload;
     function SetOutputSignature(pOutputParameters: PD3D11_PARAMETER_DESC; cOutputParameters: Cardinal; out ppOutputNode: ID3D11LinkingNode): HRESULT; stdcall; overload;
     function CallFunction(pModuleInstanceNamespace: PSTR; pModuleWithFunctionPrototype: ID3D11Module; pFunctionName: PSTR; out ppCallNode: ID3D11LinkingNode): HRESULT; stdcall; overload;
     function PassValue(pSrcNode: ID3D11LinkingNode; SrcParameterIndex: Integer; pDstNode: ID3D11LinkingNode; DstParameterIndex: Integer): HRESULT; stdcall; overload;
     function PassValueWithSwizzle(pSrcNode: ID3D11LinkingNode; SrcParameterIndex: Integer; pSrcSwizzle: PSTR; pDstNode: ID3D11LinkingNode; DstParameterIndex: Integer; pDstSwizzle: PSTR): HRESULT; stdcall; overload;
-    function GetLastError(ppErrorBuffer: PID3DBlob): HRESULT; stdcall; overload;
+    function GetLastError(ppErrorBuffer: PID3DBlob = nil): HRESULT; stdcall; overload;
     function GenerateHlsl(uFlags: Cardinal; out ppBuffer: ID3DBlob): HRESULT; stdcall; overload;
   end;
   ID3D11FunctionParameterReflection = interface(IUnknown)
@@ -2060,7 +2132,7 @@ type
   end;
   ID3D11Linker = interface(IUnknown)
     ['{59A6CD0E-E10D-4C1F-88C0-63ABA1DAF30E}']
-    function Link(pEntry: ID3D11ModuleInstance; pEntryName: PSTR; pTargetName: PSTR; uFlags: Cardinal; out ppShaderBlob: ID3DBlob; ppErrorBuffer: PID3DBlob): HRESULT; stdcall; overload;
+    function Link(pEntry: ID3D11ModuleInstance; pEntryName: PSTR; pTargetName: PSTR; uFlags: Cardinal; out ppShaderBlob: ID3DBlob; ppErrorBuffer: PID3DBlob = nil): HRESULT; stdcall; overload;
     function UseLibrary(pLibraryMI: ID3D11ModuleInstance): HRESULT; stdcall; overload;
     function AddClipPlaneFromCBuffer(uCBufferSlot: Cardinal; uCBufferEntry: Cardinal): HRESULT; stdcall; overload;
   end;
@@ -2156,7 +2228,7 @@ type
     function IsSampleFrequencyShader: BOOL; stdcall; overload;
     function GetNumInterfaceSlots: Cardinal; stdcall; overload;
     function GetMinFeatureLevel(out pLevel: D3D_FEATURE_LEVEL): HRESULT; stdcall; overload;
-    function GetThreadGroupSize(pSizeX: PCardinal; pSizeY: PCardinal; pSizeZ: PCardinal): Cardinal; stdcall; overload;
+    function GetThreadGroupSize(pSizeX: PCardinal = nil; pSizeY: PCardinal = nil; pSizeZ: PCardinal = nil): Cardinal; stdcall; overload;
     function GetRequiresFlags: UInt64; stdcall; overload;
   end;
   ID3D11ShaderReflectionConstantBuffer = interface(IUnknown)
@@ -2196,7 +2268,7 @@ type
   end;
   ID3D11ShaderTrace = interface(IUnknown)
     ['{36B013E6-2811-4845-BAA7-D623FE0DF104}']
-    function TraceReady(pTestCount: PUInt64): HRESULT; stdcall; overload;
+    function TraceReady(pTestCount: PUInt64 = nil): HRESULT; stdcall; overload;
     procedure ResetTrace; stdcall; overload;
     function GetTraceStats(out pTraceStats: D3D11_TRACE_STATS): HRESULT; stdcall; overload;
     function PSSelectStamp(stampIndex: Cardinal): HRESULT; stdcall; overload;
@@ -2254,11 +2326,11 @@ type
     ['{61F21C45-3C0E-4A74-9CEA-67100D9AD5E4}']
     function GetDecoderBuffer(pDecoder: ID3D11VideoDecoder; aType: D3D11_VIDEO_DECODER_BUFFER_TYPE; out pBufferSize: Cardinal; out ppBuffer): HRESULT; stdcall; overload;
     function ReleaseDecoderBuffer(pDecoder: ID3D11VideoDecoder; aType: D3D11_VIDEO_DECODER_BUFFER_TYPE): HRESULT; stdcall; overload;
-    function DecoderBeginFrame(pDecoder: ID3D11VideoDecoder; pView: ID3D11VideoDecoderOutputView; ContentKeySize: Cardinal; pContentKey: Pointer): HRESULT; stdcall; overload;
+    function DecoderBeginFrame(pDecoder: ID3D11VideoDecoder; pView: ID3D11VideoDecoderOutputView; ContentKeySize: Cardinal; pContentKey: Pointer = nil): HRESULT; stdcall; overload;
     function DecoderEndFrame(pDecoder: ID3D11VideoDecoder): HRESULT; stdcall; overload;
     function SubmitDecoderBuffers(pDecoder: ID3D11VideoDecoder; NumBuffers: Cardinal; pBufferDesc: PD3D11_VIDEO_DECODER_BUFFER_DESC): HRESULT; stdcall; overload;
     function DecoderExtension(pDecoder: ID3D11VideoDecoder; constref pExtensionData: D3D11_VIDEO_DECODER_EXTENSION): Integer; stdcall; overload;
-    procedure VideoProcessorSetOutputTargetRect(pVideoProcessor: ID3D11VideoProcessor; Enable: BOOL; pRect: PRect); stdcall; overload;
+    procedure VideoProcessorSetOutputTargetRect(pVideoProcessor: ID3D11VideoProcessor; Enable: BOOL; pRect: PRect = nil); stdcall; overload;
     procedure VideoProcessorSetOutputBackgroundColor(pVideoProcessor: ID3D11VideoProcessor; YCbCr: BOOL; constref pColor: D3D11_VIDEO_COLOR); stdcall; overload;
     procedure VideoProcessorSetOutputColorSpace(pVideoProcessor: ID3D11VideoProcessor; constref pColorSpace: D3D11_VIDEO_PROCESSOR_COLOR_SPACE); stdcall; overload;
     procedure VideoProcessorSetOutputAlphaFillMode(pVideoProcessor: ID3D11VideoProcessor; AlphaFillMode: D3D11_VIDEO_PROCESSOR_ALPHA_FILL_MODE; StreamIndex: Cardinal); stdcall; overload;
@@ -2274,12 +2346,12 @@ type
     function VideoProcessorGetOutputExtension(pVideoProcessor: ID3D11VideoProcessor; constref pExtensionGuid: TGUID; DataSize: Cardinal; pData: Pointer): Integer; stdcall; overload;
     procedure VideoProcessorSetStreamFrameFormat(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; FrameFormat: D3D11_VIDEO_FRAME_FORMAT); stdcall; overload;
     procedure VideoProcessorSetStreamColorSpace(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; constref pColorSpace: D3D11_VIDEO_PROCESSOR_COLOR_SPACE); stdcall; overload;
-    procedure VideoProcessorSetStreamOutputRate(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; OutputRate: D3D11_VIDEO_PROCESSOR_OUTPUT_RATE; RepeatFrame: BOOL; pCustomRate: PDXGI_RATIONAL); stdcall; overload;
-    procedure VideoProcessorSetStreamSourceRect(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; Enable: BOOL; pRect: PRect); stdcall; overload;
-    procedure VideoProcessorSetStreamDestRect(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; Enable: BOOL; pRect: PRect); stdcall; overload;
+    procedure VideoProcessorSetStreamOutputRate(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; OutputRate: D3D11_VIDEO_PROCESSOR_OUTPUT_RATE; RepeatFrame: BOOL; pCustomRate: PDXGI_RATIONAL = nil); stdcall; overload;
+    procedure VideoProcessorSetStreamSourceRect(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; Enable: BOOL; pRect: PRect = nil); stdcall; overload;
+    procedure VideoProcessorSetStreamDestRect(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; Enable: BOOL; pRect: PRect = nil); stdcall; overload;
     procedure VideoProcessorSetStreamAlpha(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; Enable: BOOL; Alpha: Single); stdcall; overload;
-    procedure VideoProcessorSetStreamPalette(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; Count: Cardinal; pEntries: PCardinal); stdcall; overload;
-    procedure VideoProcessorSetStreamPixelAspectRatio(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; Enable: BOOL; pSourceAspectRatio: PDXGI_RATIONAL; pDestinationAspectRatio: PDXGI_RATIONAL); stdcall; overload;
+    procedure VideoProcessorSetStreamPalette(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; Count: Cardinal; pEntries: PCardinal = nil); stdcall; overload;
+    procedure VideoProcessorSetStreamPixelAspectRatio(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; Enable: BOOL; pSourceAspectRatio: PDXGI_RATIONAL = nil; pDestinationAspectRatio: PDXGI_RATIONAL = nil); stdcall; overload;
     procedure VideoProcessorSetStreamLumaKey(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; Enable: BOOL; Lower: Single; Upper: Single); stdcall; overload;
     procedure VideoProcessorSetStreamStereoFormat(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; Enable: BOOL; Format: D3D11_VIDEO_PROCESSOR_STEREO_FORMAT; LeftViewFrame0: BOOL; BaseViewFrame0: BOOL; FlipMode: D3D11_VIDEO_PROCESSOR_STEREO_FLIP_MODE; MonoOffset: Integer); stdcall; overload;
     procedure VideoProcessorSetStreamAutoProcessingMode(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; Enable: BOOL); stdcall; overload;
@@ -2300,8 +2372,8 @@ type
     function VideoProcessorGetStreamExtension(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; constref pExtensionGuid: TGUID; DataSize: Cardinal; pData: Pointer): Integer; stdcall; overload;
     function VideoProcessorBlt(pVideoProcessor: ID3D11VideoProcessor; pView: ID3D11VideoProcessorOutputView; OutputFrame: Cardinal; StreamCount: Cardinal; pStreams: PD3D11_VIDEO_PROCESSOR_STREAM): HRESULT; stdcall; overload;
     function NegotiateCryptoSessionKeyExchange(pCryptoSession: ID3D11CryptoSession; DataSize: Cardinal; pData: Pointer): HRESULT; stdcall; overload;
-    procedure EncryptionBlt(pCryptoSession: ID3D11CryptoSession; pSrcSurface: ID3D11Texture2D; pDstSurface: ID3D11Texture2D; IVSize: Cardinal; pIV: Pointer); stdcall; overload;
-    procedure DecryptionBlt(pCryptoSession: ID3D11CryptoSession; pSrcSurface: ID3D11Texture2D; pDstSurface: ID3D11Texture2D; pEncryptedBlockInfo: PD3D11_ENCRYPTED_BLOCK_INFO; ContentKeySize: Cardinal; pContentKey: Pointer; IVSize: Cardinal; pIV: Pointer); stdcall; overload;
+    procedure EncryptionBlt(pCryptoSession: ID3D11CryptoSession; pSrcSurface: ID3D11Texture2D; pDstSurface: ID3D11Texture2D; IVSize: Cardinal; pIV: Pointer = nil); stdcall; overload;
+    procedure DecryptionBlt(pCryptoSession: ID3D11CryptoSession; pSrcSurface: ID3D11Texture2D; pDstSurface: ID3D11Texture2D; pEncryptedBlockInfo: PD3D11_ENCRYPTED_BLOCK_INFO; ContentKeySize: Cardinal; pContentKey: Pointer; IVSize: Cardinal; pIV: Pointer = nil); stdcall; overload;
     procedure StartSessionKeyRefresh(pCryptoSession: ID3D11CryptoSession; RandomNumberSize: Cardinal; pRandomNumber: Pointer); stdcall; overload;
     procedure FinishSessionKeyRefresh(pCryptoSession: ID3D11CryptoSession); stdcall; overload;
     function GetEncryptionBltKey(pCryptoSession: ID3D11CryptoSession; KeySize: Cardinal; pReadbackKey: Pointer): HRESULT; stdcall; overload;
@@ -2330,14 +2402,14 @@ type
   end;
   ID3D11VideoContext2 = interface(ID3D11VideoContext1)
     ['{C4E7374C-6243-4D1B-AE87-52B4F740E261}']
-    procedure VideoProcessorSetOutputHDRMetaData(pVideoProcessor: ID3D11VideoProcessor; aType: DXGI_HDR_METADATA_TYPE; aSize: Cardinal; pHDRMetaData: Pointer); stdcall; overload;
-    procedure VideoProcessorGetOutputHDRMetaData(pVideoProcessor: ID3D11VideoProcessor; out pType: DXGI_HDR_METADATA_TYPE; aSize: Cardinal; pMetaData: Pointer); stdcall; overload;
-    procedure VideoProcessorSetStreamHDRMetaData(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; aType: DXGI_HDR_METADATA_TYPE; aSize: Cardinal; pHDRMetaData: Pointer); stdcall; overload;
-    procedure VideoProcessorGetStreamHDRMetaData(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; out pType: DXGI_HDR_METADATA_TYPE; aSize: Cardinal; pMetaData: Pointer); stdcall; overload;
+    procedure VideoProcessorSetOutputHDRMetaData(pVideoProcessor: ID3D11VideoProcessor; aType: DXGI_HDR_METADATA_TYPE; aSize: Cardinal; pHDRMetaData: Pointer = nil); stdcall; overload;
+    procedure VideoProcessorGetOutputHDRMetaData(pVideoProcessor: ID3D11VideoProcessor; out pType: DXGI_HDR_METADATA_TYPE; aSize: Cardinal; pMetaData: Pointer = nil); stdcall; overload;
+    procedure VideoProcessorSetStreamHDRMetaData(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; aType: DXGI_HDR_METADATA_TYPE; aSize: Cardinal; pHDRMetaData: Pointer = nil); stdcall; overload;
+    procedure VideoProcessorGetStreamHDRMetaData(pVideoProcessor: ID3D11VideoProcessor; StreamIndex: Cardinal; out pType: DXGI_HDR_METADATA_TYPE; aSize: Cardinal; pMetaData: Pointer = nil); stdcall; overload;
   end;
   ID3D11VideoContext3 = interface(ID3D11VideoContext2)
     ['{A9E2FAA0-CB39-418F-A0B7-D8AAD4DE672E}']
-    function DecoderBeginFrame1(pDecoder: ID3D11VideoDecoder; pView: ID3D11VideoDecoderOutputView; ContentKeySize: Cardinal; pContentKey: Pointer; NumComponentHistograms: Cardinal; pHistogramOffsets: PCardinal; ppHistogramBuffers: PID3D11Buffer): HRESULT; stdcall; overload;
+    function DecoderBeginFrame1(pDecoder: ID3D11VideoDecoder; pView: ID3D11VideoDecoderOutputView; ContentKeySize: Cardinal; pContentKey: Pointer; NumComponentHistograms: Cardinal; pHistogramOffsets: PCardinal = nil; ppHistogramBuffers: PID3D11Buffer = nil): HRESULT; stdcall; overload;
     function SubmitDecoderBuffers2(pDecoder: ID3D11VideoDecoder; NumBuffers: Cardinal; pBufferDesc: PD3D11_VIDEO_DECODER_BUFFER_DESC2): HRESULT; stdcall; overload;
   end;
   ID3D11VideoDecoder = interface(ID3D11DeviceChild)
@@ -2355,9 +2427,9 @@ type
     function CreateVideoProcessor(pEnum: ID3D11VideoProcessorEnumerator; RateConversionIndex: Cardinal; out ppVideoProcessor: ID3D11VideoProcessor): HRESULT; stdcall; overload;
     function CreateAuthenticatedChannel(aChannelType: D3D11_AUTHENTICATED_CHANNEL_TYPE; out ppAuthenticatedChannel: ID3D11AuthenticatedChannel): HRESULT; stdcall; overload;
     function CreateCryptoSession(constref pCryptoType: TGUID; pDecoderProfile: PGUID; constref pKeyExchangeType: TGUID; out ppCryptoSession: ID3D11CryptoSession): HRESULT; stdcall; overload;
-    function CreateVideoDecoderOutputView(pResource: ID3D11Resource; constref pDesc: D3D11_VIDEO_DECODER_OUTPUT_VIEW_DESC; ppVDOVView: PID3D11VideoDecoderOutputView): HRESULT; stdcall; overload;
-    function CreateVideoProcessorInputView(pResource: ID3D11Resource; pEnum: ID3D11VideoProcessorEnumerator; constref pDesc: D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC; ppVPIView: PID3D11VideoProcessorInputView): HRESULT; stdcall; overload;
-    function CreateVideoProcessorOutputView(pResource: ID3D11Resource; pEnum: ID3D11VideoProcessorEnumerator; constref pDesc: D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC; ppVPOView: PID3D11VideoProcessorOutputView): HRESULT; stdcall; overload;
+    function CreateVideoDecoderOutputView(pResource: ID3D11Resource; constref pDesc: D3D11_VIDEO_DECODER_OUTPUT_VIEW_DESC; ppVDOVView: PID3D11VideoDecoderOutputView = nil): HRESULT; stdcall; overload;
+    function CreateVideoProcessorInputView(pResource: ID3D11Resource; pEnum: ID3D11VideoProcessorEnumerator; constref pDesc: D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC; ppVPIView: PID3D11VideoProcessorInputView = nil): HRESULT; stdcall; overload;
+    function CreateVideoProcessorOutputView(pResource: ID3D11Resource; pEnum: ID3D11VideoProcessorEnumerator; constref pDesc: D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC; ppVPOView: PID3D11VideoProcessorOutputView = nil): HRESULT; stdcall; overload;
     function CreateVideoProcessorEnumerator(constref pDesc: D3D11_VIDEO_PROCESSOR_CONTENT_DESC; out ppEnum: ID3D11VideoProcessorEnumerator): HRESULT; stdcall; overload;
     function GetVideoDecoderProfileCount: Cardinal; stdcall; overload;
     function GetVideoDecoderProfile(Index: Cardinal; out pDecoderProfile: TGUID): HRESULT; stdcall; overload;
@@ -2366,8 +2438,8 @@ type
     function GetVideoDecoderConfig(constref pDesc: D3D11_VIDEO_DECODER_DESC; Index: Cardinal; out pConfig: D3D11_VIDEO_DECODER_CONFIG): HRESULT; stdcall; overload;
     function GetContentProtectionCaps(pCryptoType: PGUID; pDecoderProfile: PGUID; out pCaps: D3D11_VIDEO_CONTENT_PROTECTION_CAPS): HRESULT; stdcall; overload;
     function CheckCryptoKeyExchange(constref pCryptoType: TGUID; pDecoderProfile: PGUID; Index: Cardinal; out pKeyExchangeType: TGUID): HRESULT; stdcall; overload;
-    function SetPrivateData(constref guid: TGUID; DataSize: Cardinal; pData: Pointer): HRESULT; stdcall; overload;
-    function SetPrivateDataInterface(constref guid: TGUID; pData: IUnknown): HRESULT; stdcall; overload;
+    function SetPrivateData(constref guid: TGUID; DataSize: Cardinal; pData: Pointer = nil): HRESULT; stdcall; overload;
+    function SetPrivateDataInterface(constref guid: TGUID; pData: IUnknown = nil): HRESULT; stdcall; overload;
   end;
   ID3D11VideoDevice1 = interface(ID3D11VideoDevice)
     ['{29DA1D51-1321-4454-804B-F5FC9F861F0F}']
@@ -4946,8 +5018,8 @@ const
   D3DX11_FFT_MAX_TEMP_BUFFERS = 4;
   D3DX11_FFT_MAX_DIMENSIONS = 32;
 
-function D3D11CreateDevice(pAdapter: IDXGIAdapter; DriverType: D3D_DRIVER_TYPE; Software: HMODULE; Flags: D3D11_CREATE_DEVICE_FLAG; pFeatureLevels: PD3D_FEATURE_LEVEL; FeatureLevels: Cardinal; SDKVersion: Cardinal; ppDevice: PID3D11Device; pFeatureLevel: PD3D_FEATURE_LEVEL; ppImmediateContext: PID3D11DeviceContext): HRESULT; stdcall; external 'd3d11.dll' name 'D3D11CreateDevice';
-function D3D11CreateDeviceAndSwapChain(pAdapter: IDXGIAdapter; DriverType: D3D_DRIVER_TYPE; Software: HMODULE; Flags: D3D11_CREATE_DEVICE_FLAG; pFeatureLevels: PD3D_FEATURE_LEVEL; FeatureLevels: Cardinal; SDKVersion: Cardinal; pSwapChainDesc: PDXGI_SWAP_CHAIN_DESC; ppSwapChain: PIDXGISwapChain; ppDevice: PID3D11Device; pFeatureLevel: PD3D_FEATURE_LEVEL; ppImmediateContext: PID3D11DeviceContext): HRESULT; stdcall; external 'd3d11.dll' name 'D3D11CreateDeviceAndSwapChain';
+function D3D11CreateDevice(pAdapter: IDXGIAdapter; DriverType: D3D_DRIVER_TYPE; Software: HMODULE; Flags: D3D11_CREATE_DEVICE_FLAG; pFeatureLevels: PD3D_FEATURE_LEVEL; FeatureLevels: Cardinal; SDKVersion: Cardinal; ppDevice: PID3D11Device = nil; pFeatureLevel: PD3D_FEATURE_LEVEL = nil; ppImmediateContext: PID3D11DeviceContext = nil): HRESULT; stdcall; external 'd3d11.dll' name 'D3D11CreateDevice';
+function D3D11CreateDeviceAndSwapChain(pAdapter: IDXGIAdapter; DriverType: D3D_DRIVER_TYPE; Software: HMODULE; Flags: D3D11_CREATE_DEVICE_FLAG; pFeatureLevels: PD3D_FEATURE_LEVEL; FeatureLevels: Cardinal; SDKVersion: Cardinal; pSwapChainDesc: PDXGI_SWAP_CHAIN_DESC = nil; ppSwapChain: PIDXGISwapChain = nil; ppDevice: PID3D11Device = nil; pFeatureLevel: PD3D_FEATURE_LEVEL = nil; ppImmediateContext: PID3D11DeviceContext = nil): HRESULT; stdcall; external 'd3d11.dll' name 'D3D11CreateDeviceAndSwapChain';
 function D3DDisassemble11Trace(pSrcData: Pointer; SrcDataSize: NativeUInt; pTrace: ID3D11ShaderTrace; StartStep: Cardinal; NumSteps: Cardinal; Flags: Cardinal; out ppDisassembly: ID3DBlob): HRESULT; stdcall; external 'd3dcompiler_47.dll' name 'D3DDisassemble11Trace';
 function D3DX11CreateScan(pDeviceContext: ID3D11DeviceContext; MaxElementScanSize: Cardinal; MaxScanCount: Cardinal; out ppScan: ID3DX11Scan): HRESULT; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateScan';
 function D3DX11CreateSegmentedScan(pDeviceContext: ID3D11DeviceContext; MaxElementScanSize: Cardinal; out ppScan: ID3DX11SegmentedScan): HRESULT; stdcall; external 'd3dcsx.dll' name 'D3DX11CreateSegmentedScan';

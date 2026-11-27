@@ -593,12 +593,12 @@ type
   end;
   IDWriteBitmapRenderTarget = interface(IUnknown)
     ['{5E5A32A3-8DFF-4773-9FF6-0696EAB77267}']
-    function DrawGlyphRun(baselineOriginX: Single; baselineOriginY: Single; measuringMode: DWRITE_MEASURING_MODE; constref aGlyphRun: DWRITE_GLYPH_RUN; renderingParams: IDWriteRenderingParams; textColor: COLORREF; blackBoxRect: PRect): HRESULT; stdcall; overload;
+    function DrawGlyphRun(baselineOriginX: Single; baselineOriginY: Single; measuringMode: DWRITE_MEASURING_MODE; constref aGlyphRun: DWRITE_GLYPH_RUN; renderingParams: IDWriteRenderingParams; textColor: COLORREF; blackBoxRect: PRect = nil): HRESULT; stdcall; overload;
     function GetMemoryDC: HDC; stdcall; overload;
     function GetPixelsPerDip: Single; stdcall; overload;
     function SetPixelsPerDip(pixelsPerDip: Single): HRESULT; stdcall; overload;
     function GetCurrentTransform(out transform: DWRITE_MATRIX): HRESULT; stdcall; overload;
-    function SetCurrentTransform(transform: PDWRITE_MATRIX): HRESULT; stdcall; overload;
+    function SetCurrentTransform(transform: PDWRITE_MATRIX = nil): HRESULT; stdcall; overload;
     function GetSize(out aSize: TSize): HRESULT; stdcall; overload;
     function Resize(width: Cardinal; height: Cardinal): HRESULT; stdcall; overload;
   end;
@@ -614,8 +614,8 @@ type
   IDWriteBitmapRenderTarget3 = interface(IDWriteBitmapRenderTarget2)
     ['{AEEC37DB-C337-40F1-8E2A-9A41B167B238}']
     function GetPaintFeatureLevel: DWRITE_PAINT_FEATURE_LEVEL; stdcall; overload;
-    function DrawPaintGlyphRun(baselineOriginX: Single; baselineOriginY: Single; measuringMode: DWRITE_MEASURING_MODE; constref aGlyphRun: DWRITE_GLYPH_RUN; glyphImageFormat: DWRITE_GLYPH_IMAGE_FORMATS; textColor: COLORREF; colorPaletteIndex: Cardinal; blackBoxRect: PRect): HRESULT; stdcall; overload;
-    function DrawGlyphRunWithColorSupport(baselineOriginX: Single; baselineOriginY: Single; measuringMode: DWRITE_MEASURING_MODE; constref aGlyphRun: DWRITE_GLYPH_RUN; renderingParams: IDWriteRenderingParams; textColor: COLORREF; colorPaletteIndex: Cardinal; blackBoxRect: PRect): HRESULT; stdcall; overload;
+    function DrawPaintGlyphRun(baselineOriginX: Single; baselineOriginY: Single; measuringMode: DWRITE_MEASURING_MODE; constref aGlyphRun: DWRITE_GLYPH_RUN; glyphImageFormat: DWRITE_GLYPH_IMAGE_FORMATS; textColor: COLORREF; colorPaletteIndex: Cardinal; blackBoxRect: PRect = nil): HRESULT; stdcall; overload;
+    function DrawGlyphRunWithColorSupport(baselineOriginX: Single; baselineOriginY: Single; measuringMode: DWRITE_MEASURING_MODE; constref aGlyphRun: DWRITE_GLYPH_RUN; renderingParams: IDWriteRenderingParams; textColor: COLORREF; colorPaletteIndex: Cardinal; blackBoxRect: PRect = nil): HRESULT; stdcall; overload;
   end;
   IDWriteColorGlyphRunEnumerator = interface(IUnknown)
     ['{D31FBE17-F157-41A2-8D24-CB779E0560E8}']
@@ -777,14 +777,14 @@ type
     function AddListener(listener: IDWriteFontDownloadListener; out token: Cardinal): HRESULT; stdcall; overload;
     function RemoveListener(token: Cardinal): HRESULT; stdcall; overload;
     function IsEmpty: BOOL; stdcall; overload;
-    function BeginDownload(aContext: IUnknown): HRESULT; stdcall; overload;
+    function BeginDownload(aContext: IUnknown = nil): HRESULT; stdcall; overload;
     function CancelDownload: HRESULT; stdcall; overload;
     function GetGenerationCount: UInt64; stdcall; overload;
   end;
   IDWriteFontFace = interface(IUnknown)
     ['{5F49804D-7024-4D43-BFA9-D25984F53849}']
     function GetType: DWRITE_FONT_FACE_TYPE; stdcall; overload;
-    function GetFiles(numberOfFiles: PCardinal; fontFiles: PIDWriteFontFile): HRESULT; stdcall; overload;
+    function GetFiles(numberOfFiles: PCardinal; fontFiles: PIDWriteFontFile = nil): HRESULT; stdcall; overload;
     function GetIndex: Cardinal; stdcall; overload;
     function GetSimulations: DWRITE_FONT_SIMULATIONS; stdcall; overload;
     function IsSymbolFont: BOOL; stdcall; overload;
@@ -1059,7 +1059,7 @@ type
   end;
   IDWriteInlineObject = interface(IUnknown)
     ['{8339FDE3-106F-47AB-8373-1C6295EB10B3}']
-    function Draw(clientDrawingContext: Pointer; renderer: IDWriteTextRenderer; originX: Single; originY: Single; isSideways: BOOL; isRightToLeft: BOOL; clientDrawingEffect: IUnknown): HRESULT; stdcall; overload;
+    function Draw(clientDrawingContext: Pointer; renderer: IDWriteTextRenderer; originX: Single; originY: Single; isSideways: BOOL; isRightToLeft: BOOL; clientDrawingEffect: IUnknown = nil): HRESULT; stdcall; overload;
     function GetMetrics(out metrics: DWRITE_INLINE_OBJECT_METRICS): HRESULT; stdcall; overload;
     function GetOverhangMetrics(out overhangs: DWRITE_OVERHANG_METRICS): HRESULT; stdcall; overload;
     function GetBreakConditions(out breakConditionBefore: DWRITE_BREAK_CONDITION; out breakConditionAfter: DWRITE_BREAK_CONDITION): HRESULT; stdcall; overload;
@@ -1084,7 +1084,7 @@ type
   end;
   IDWritePaintReader = interface(IUnknown)
     ['{8128E912-3B97-42A5-AB6C-24AAD3A86E54}']
-    function SetCurrentGlyph(glyphIndex: Cardinal; paintElement: PDWRITE_PAINT_ELEMENT; structSize: Cardinal; out clipBox: D2D_RECT_F; glyphAttributes: PDWRITE_PAINT_ATTRIBUTES): HRESULT; stdcall; overload;
+    function SetCurrentGlyph(glyphIndex: Cardinal; paintElement: PDWRITE_PAINT_ELEMENT; structSize: Cardinal; out clipBox: D2D_RECT_F; glyphAttributes: PDWRITE_PAINT_ATTRIBUTES = nil): HRESULT; stdcall; overload;
     function SetTextColor(constref textColor: DWRITE_COLOR_F): HRESULT; stdcall; overload;
     function SetColorPaletteIndex(colorPaletteIndex: Cardinal): HRESULT; stdcall; overload;
     function SetCustomColorPalette(paletteEntries: PDWRITE_COLOR_F; paletteEntryCount: Cardinal): HRESULT; stdcall; overload;
@@ -1181,9 +1181,9 @@ type
     function AnalyzeVerticalGlyphOrientation(analysisSource: IDWriteTextAnalysisSource1; textPosition: Cardinal; textLength: Cardinal; analysisSink: IDWriteTextAnalysisSink1): HRESULT; stdcall; overload;
     function GetGlyphOrientationTransform(glyphOrientationAngle: DWRITE_GLYPH_ORIENTATION_ANGLE; isSideways: BOOL; out transform: DWRITE_MATRIX): HRESULT; stdcall; overload;
     function GetScriptProperties(scriptAnalysis: DWRITE_SCRIPT_ANALYSIS; out scriptProperties: DWRITE_SCRIPT_PROPERTIES): HRESULT; stdcall; overload;
-    function GetTextComplexity(textString: PWSTR; textLength: Cardinal; fontFace: IDWriteFontFace; out isTextSimple: BOOL; textLengthRead: PCardinal; glyphIndices: PWord): HRESULT; stdcall; overload;
+    function GetTextComplexity(textString: PWSTR; textLength: Cardinal; fontFace: IDWriteFontFace; out isTextSimple: BOOL; textLengthRead: PCardinal; glyphIndices: PWord = nil): HRESULT; stdcall; overload;
     function GetJustificationOpportunities(fontFace: IDWriteFontFace; fontEmSize: Single; scriptAnalysis: DWRITE_SCRIPT_ANALYSIS; textLength: Cardinal; glyphCount: Cardinal; textString: PWSTR; clusterMap: PWord; glyphProperties: PDWRITE_SHAPING_GLYPH_PROPERTIES; justificationOpportunities: PDWRITE_JUSTIFICATION_OPPORTUNITY): HRESULT; stdcall; overload;
-    function JustifyGlyphAdvances(lineWidth: Single; glyphCount: Cardinal; justificationOpportunities: PDWRITE_JUSTIFICATION_OPPORTUNITY; glyphAdvances: PSingle; glyphOffsets: PDWRITE_GLYPH_OFFSET; justifiedGlyphAdvances: PSingle; justifiedGlyphOffsets: PDWRITE_GLYPH_OFFSET): HRESULT; stdcall; overload;
+    function JustifyGlyphAdvances(lineWidth: Single; glyphCount: Cardinal; justificationOpportunities: PDWRITE_JUSTIFICATION_OPPORTUNITY; glyphAdvances: PSingle; glyphOffsets: PDWRITE_GLYPH_OFFSET; justifiedGlyphAdvances: PSingle; justifiedGlyphOffsets: PDWRITE_GLYPH_OFFSET = nil): HRESULT; stdcall; overload;
     function GetJustifiedGlyphs(fontFace: IDWriteFontFace; fontEmSize: Single; scriptAnalysis: DWRITE_SCRIPT_ANALYSIS; textLength: Cardinal; glyphCount: Cardinal; maxGlyphCount: Cardinal; clusterMap: PWord; glyphIndices: PWord; glyphAdvances: PSingle; justifiedGlyphAdvances: PSingle; justifiedGlyphOffsets: PDWRITE_GLYPH_OFFSET; glyphProperties: PDWRITE_SHAPING_GLYPH_PROPERTIES; actualGlyphCount: PCardinal; modifiedClusterMap: PWord; modifiedGlyphIndices: PWord; modifiedGlyphAdvances: PSingle; modifiedGlyphOffsets: PDWRITE_GLYPH_OFFSET): HRESULT; stdcall; overload;
   end;
   IDWriteTextAnalyzer2 = interface(IDWriteTextAnalyzer1)
@@ -1200,7 +1200,7 @@ type
     function SetReadingDirection(readingDirection: DWRITE_READING_DIRECTION): HRESULT; stdcall; overload;
     function SetFlowDirection(flowDirection: DWRITE_FLOW_DIRECTION): HRESULT; stdcall; overload;
     function SetIncrementalTabStop(incrementalTabStop: Single): HRESULT; stdcall; overload;
-    function SetTrimming(constref trimmingOptions: DWRITE_TRIMMING; trimmingSign: IDWriteInlineObject): HRESULT; stdcall; overload;
+    function SetTrimming(constref trimmingOptions: DWRITE_TRIMMING; trimmingSign: IDWriteInlineObject = nil): HRESULT; stdcall; overload;
     function SetLineSpacing(lineSpacingMethod: DWRITE_LINE_SPACING_METHOD; lineSpacing: Single; baseline: Single): HRESULT; stdcall; overload;
     function GetTextAlignment: DWRITE_TEXT_ALIGNMENT; stdcall; overload;
     function GetParagraphAlignment: DWRITE_PARAGRAPH_ALIGNMENT; stdcall; overload;
@@ -1262,20 +1262,20 @@ type
     function SetLocaleName(localeName: PWSTR; textRange: DWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
     function GetMaxWidth: Single; stdcall; overload;
     function GetMaxHeight: Single; stdcall; overload;
-    function GetFontCollection(currentPosition: Cardinal; out aFontCollection: IDWriteFontCollection; textRange: PDWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
-    function GetFontFamilyNameLength(currentPosition: Cardinal; out nameLength: Cardinal; textRange: PDWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
-    function GetFontFamilyName(currentPosition: Cardinal; fontFamilyName: PWSTR; nameSize: Cardinal; textRange: PDWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
-    function GetFontWeight(currentPosition: Cardinal; out fontWeight: DWRITE_FONT_WEIGHT; textRange: PDWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
-    function GetFontStyle(currentPosition: Cardinal; out aFontStyle: DWRITE_FONT_STYLE; textRange: PDWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
-    function GetFontStretch(currentPosition: Cardinal; out fontStretch: DWRITE_FONT_STRETCH; textRange: PDWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
-    function GetFontSize(currentPosition: Cardinal; out fontSize: Single; textRange: PDWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
-    function GetUnderline(currentPosition: Cardinal; out hasUnderline: BOOL; textRange: PDWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
-    function GetStrikethrough(currentPosition: Cardinal; out hasStrikethrough: BOOL; textRange: PDWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
-    function GetDrawingEffect(currentPosition: Cardinal; out drawingEffect: IUnknown; textRange: PDWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
-    function GetInlineObject(currentPosition: Cardinal; out inlineObject: IDWriteInlineObject; textRange: PDWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
-    function GetTypography(currentPosition: Cardinal; out typography: IDWriteTypography; textRange: PDWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
-    function GetLocaleNameLength(currentPosition: Cardinal; out nameLength: Cardinal; textRange: PDWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
-    function GetLocaleName(currentPosition: Cardinal; localeName: PWSTR; nameSize: Cardinal; textRange: PDWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
+    function GetFontCollection(currentPosition: Cardinal; out aFontCollection: IDWriteFontCollection; textRange: PDWRITE_TEXT_RANGE = nil): HRESULT; stdcall; overload;
+    function GetFontFamilyNameLength(currentPosition: Cardinal; out nameLength: Cardinal; textRange: PDWRITE_TEXT_RANGE = nil): HRESULT; stdcall; overload;
+    function GetFontFamilyName(currentPosition: Cardinal; fontFamilyName: PWSTR; nameSize: Cardinal; textRange: PDWRITE_TEXT_RANGE = nil): HRESULT; stdcall; overload;
+    function GetFontWeight(currentPosition: Cardinal; out fontWeight: DWRITE_FONT_WEIGHT; textRange: PDWRITE_TEXT_RANGE = nil): HRESULT; stdcall; overload;
+    function GetFontStyle(currentPosition: Cardinal; out aFontStyle: DWRITE_FONT_STYLE; textRange: PDWRITE_TEXT_RANGE = nil): HRESULT; stdcall; overload;
+    function GetFontStretch(currentPosition: Cardinal; out fontStretch: DWRITE_FONT_STRETCH; textRange: PDWRITE_TEXT_RANGE = nil): HRESULT; stdcall; overload;
+    function GetFontSize(currentPosition: Cardinal; out fontSize: Single; textRange: PDWRITE_TEXT_RANGE = nil): HRESULT; stdcall; overload;
+    function GetUnderline(currentPosition: Cardinal; out hasUnderline: BOOL; textRange: PDWRITE_TEXT_RANGE = nil): HRESULT; stdcall; overload;
+    function GetStrikethrough(currentPosition: Cardinal; out hasStrikethrough: BOOL; textRange: PDWRITE_TEXT_RANGE = nil): HRESULT; stdcall; overload;
+    function GetDrawingEffect(currentPosition: Cardinal; out drawingEffect: IUnknown; textRange: PDWRITE_TEXT_RANGE = nil): HRESULT; stdcall; overload;
+    function GetInlineObject(currentPosition: Cardinal; out inlineObject: IDWriteInlineObject; textRange: PDWRITE_TEXT_RANGE = nil): HRESULT; stdcall; overload;
+    function GetTypography(currentPosition: Cardinal; out typography: IDWriteTypography; textRange: PDWRITE_TEXT_RANGE = nil): HRESULT; stdcall; overload;
+    function GetLocaleNameLength(currentPosition: Cardinal; out nameLength: Cardinal; textRange: PDWRITE_TEXT_RANGE = nil): HRESULT; stdcall; overload;
+    function GetLocaleName(currentPosition: Cardinal; localeName: PWSTR; nameSize: Cardinal; textRange: PDWRITE_TEXT_RANGE = nil): HRESULT; stdcall; overload;
     function Draw(clientDrawingContext: Pointer; renderer: IDWriteTextRenderer; originX: Single; originY: Single): HRESULT; stdcall; overload;
     function GetLineMetrics(lineMetrics: PDWRITE_LINE_METRICS; maxLineCount: Cardinal; out actualLineCount: Cardinal): HRESULT; stdcall; overload;
     function GetMetrics(out textMetrics: DWRITE_TEXT_METRICS): HRESULT; stdcall; overload;
@@ -1289,9 +1289,9 @@ type
   IDWriteTextLayout1 = interface(IDWriteTextLayout)
     ['{9064D822-80A7-465C-A986-DF65F78B8FEB}']
     function SetPairKerning(isPairKerningEnabled: BOOL; textRange: DWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
-    function GetPairKerning(currentPosition: Cardinal; out isPairKerningEnabled: BOOL; textRange: PDWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
+    function GetPairKerning(currentPosition: Cardinal; out isPairKerningEnabled: BOOL; textRange: PDWRITE_TEXT_RANGE = nil): HRESULT; stdcall; overload;
     function SetCharacterSpacing(leadingSpacing: Single; trailingSpacing: Single; minimumAdvanceWidth: Single; textRange: DWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
-    function GetCharacterSpacing(currentPosition: Cardinal; out leadingSpacing: Single; out trailingSpacing: Single; out minimumAdvanceWidth: Single; textRange: PDWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
+    function GetCharacterSpacing(currentPosition: Cardinal; out leadingSpacing: Single; out trailingSpacing: Single; out minimumAdvanceWidth: Single; textRange: PDWRITE_TEXT_RANGE = nil): HRESULT; stdcall; overload;
   end;
   IDWriteTextLayout2 = interface(IDWriteTextLayout1)
     ['{1093C18F-8D5E-43F0-B064-0917311B525E}']
@@ -1316,23 +1316,23 @@ type
     ['{05A9BF42-223F-4441-B5FB-8263685F55E9}']
     function SetFontAxisValues(fontAxisValues: PDWRITE_FONT_AXIS_VALUE; fontAxisValueCount: Cardinal; textRange: DWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
     function GetFontAxisValueCount(currentPosition: Cardinal): Cardinal; stdcall; overload;
-    function GetFontAxisValues(currentPosition: Cardinal; fontAxisValues: PDWRITE_FONT_AXIS_VALUE; fontAxisValueCount: Cardinal; textRange: PDWRITE_TEXT_RANGE): HRESULT; stdcall; overload;
+    function GetFontAxisValues(currentPosition: Cardinal; fontAxisValues: PDWRITE_FONT_AXIS_VALUE; fontAxisValueCount: Cardinal; textRange: PDWRITE_TEXT_RANGE = nil): HRESULT; stdcall; overload;
     function GetAutomaticFontAxes: DWRITE_AUTOMATIC_FONT_AXES; stdcall; overload;
     function SetAutomaticFontAxes(automaticFontAxes: DWRITE_AUTOMATIC_FONT_AXES): HRESULT; stdcall; overload;
   end;
   IDWriteTextRenderer = interface(IDWritePixelSnapping)
     ['{EF8A8135-5CC6-45FE-8825-C5A0724EB819}']
-    function DrawGlyphRun(clientDrawingContext: Pointer; baselineOriginX: Single; baselineOriginY: Single; measuringMode: DWRITE_MEASURING_MODE; constref aGlyphRun: DWRITE_GLYPH_RUN; constref glyphRunDescription: DWRITE_GLYPH_RUN_DESCRIPTION; clientDrawingEffect: IUnknown): HRESULT; stdcall; overload;
-    function DrawUnderline(clientDrawingContext: Pointer; baselineOriginX: Single; baselineOriginY: Single; constref underline: DWRITE_UNDERLINE; clientDrawingEffect: IUnknown): HRESULT; stdcall; overload;
-    function DrawStrikethrough(clientDrawingContext: Pointer; baselineOriginX: Single; baselineOriginY: Single; constref strikethrough: DWRITE_STRIKETHROUGH; clientDrawingEffect: IUnknown): HRESULT; stdcall; overload;
-    function DrawInlineObject(clientDrawingContext: Pointer; originX: Single; originY: Single; inlineObject: IDWriteInlineObject; isSideways: BOOL; isRightToLeft: BOOL; clientDrawingEffect: IUnknown): HRESULT; stdcall; overload;
+    function DrawGlyphRun(clientDrawingContext: Pointer; baselineOriginX: Single; baselineOriginY: Single; measuringMode: DWRITE_MEASURING_MODE; constref aGlyphRun: DWRITE_GLYPH_RUN; constref glyphRunDescription: DWRITE_GLYPH_RUN_DESCRIPTION; clientDrawingEffect: IUnknown = nil): HRESULT; stdcall; overload;
+    function DrawUnderline(clientDrawingContext: Pointer; baselineOriginX: Single; baselineOriginY: Single; constref underline: DWRITE_UNDERLINE; clientDrawingEffect: IUnknown = nil): HRESULT; stdcall; overload;
+    function DrawStrikethrough(clientDrawingContext: Pointer; baselineOriginX: Single; baselineOriginY: Single; constref strikethrough: DWRITE_STRIKETHROUGH; clientDrawingEffect: IUnknown = nil): HRESULT; stdcall; overload;
+    function DrawInlineObject(clientDrawingContext: Pointer; originX: Single; originY: Single; inlineObject: IDWriteInlineObject; isSideways: BOOL; isRightToLeft: BOOL; clientDrawingEffect: IUnknown = nil): HRESULT; stdcall; overload;
   end;
   IDWriteTextRenderer1 = interface(IDWriteTextRenderer)
     ['{D3E0E934-22A0-427E-AAE4-7D9574B59DB1}']
-    function DrawGlyphRun(clientDrawingContext: Pointer; baselineOriginX: Single; baselineOriginY: Single; orientationAngle: DWRITE_GLYPH_ORIENTATION_ANGLE; measuringMode: DWRITE_MEASURING_MODE; constref aGlyphRun: DWRITE_GLYPH_RUN; constref glyphRunDescription: DWRITE_GLYPH_RUN_DESCRIPTION; clientDrawingEffect: IUnknown): HRESULT; stdcall; overload;
-    function DrawUnderline(clientDrawingContext: Pointer; baselineOriginX: Single; baselineOriginY: Single; orientationAngle: DWRITE_GLYPH_ORIENTATION_ANGLE; constref underline: DWRITE_UNDERLINE; clientDrawingEffect: IUnknown): HRESULT; stdcall; overload;
-    function DrawStrikethrough(clientDrawingContext: Pointer; baselineOriginX: Single; baselineOriginY: Single; orientationAngle: DWRITE_GLYPH_ORIENTATION_ANGLE; constref strikethrough: DWRITE_STRIKETHROUGH; clientDrawingEffect: IUnknown): HRESULT; stdcall; overload;
-    function DrawInlineObject(clientDrawingContext: Pointer; originX: Single; originY: Single; orientationAngle: DWRITE_GLYPH_ORIENTATION_ANGLE; inlineObject: IDWriteInlineObject; isSideways: BOOL; isRightToLeft: BOOL; clientDrawingEffect: IUnknown): HRESULT; stdcall; overload;
+    function DrawGlyphRun(clientDrawingContext: Pointer; baselineOriginX: Single; baselineOriginY: Single; orientationAngle: DWRITE_GLYPH_ORIENTATION_ANGLE; measuringMode: DWRITE_MEASURING_MODE; constref aGlyphRun: DWRITE_GLYPH_RUN; constref glyphRunDescription: DWRITE_GLYPH_RUN_DESCRIPTION; clientDrawingEffect: IUnknown = nil): HRESULT; stdcall; overload;
+    function DrawUnderline(clientDrawingContext: Pointer; baselineOriginX: Single; baselineOriginY: Single; orientationAngle: DWRITE_GLYPH_ORIENTATION_ANGLE; constref underline: DWRITE_UNDERLINE; clientDrawingEffect: IUnknown = nil): HRESULT; stdcall; overload;
+    function DrawStrikethrough(clientDrawingContext: Pointer; baselineOriginX: Single; baselineOriginY: Single; orientationAngle: DWRITE_GLYPH_ORIENTATION_ANGLE; constref strikethrough: DWRITE_STRIKETHROUGH; clientDrawingEffect: IUnknown = nil): HRESULT; stdcall; overload;
+    function DrawInlineObject(clientDrawingContext: Pointer; originX: Single; originY: Single; orientationAngle: DWRITE_GLYPH_ORIENTATION_ANGLE; inlineObject: IDWriteInlineObject; isSideways: BOOL; isRightToLeft: BOOL; clientDrawingEffect: IUnknown = nil): HRESULT; stdcall; overload;
   end;
   IDWriteTypography = interface(IUnknown)
     ['{55F1112B-1DC2-4B3C-9541-F46894ED85B6}']

@@ -26,7 +26,11 @@ type
   end;
   NET_ADDRESS_INFO = record
     Format: NET_ADDRESS_FORMAT;
-    Anonymous: NET_ADDRESS_INFO_Anonymous_e__Union;
+    case Integer of
+      0: (NamedAddress: NET_ADDRESS_INFO_Anonymous_e__Union_NamedAddress_e__Struct;);
+      1: (Ipv4Address: SOCKADDR_IN;);
+      2: (Ipv6Address: SOCKADDR_IN6;);
+      3: (IpAddress: SOCKADDR;);
   end;
 
 const

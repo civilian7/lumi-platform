@@ -62,11 +62,13 @@ type
   end;
   D3DMATRIX_Anonymous_e__Union = record
     case Integer of
-      0: (Anonymous: D3DMATRIX_Anonymous_e__Union_Anonymous_e__Struct;);
+      0: (_11: Single; _12: Single; _13: Single; _14: Single; _21: Single; _22: Single; _23: Single; _24: Single; _31: Single; _32: Single; _33: Single; _34: Single; _41: Single; _42: Single; _43: Single; _44: Single;);
       1: (m: array[0..15] of Single;);
   end;
   D3DMATRIX = record
-    Anonymous: D3DMATRIX_Anonymous_e__Union;
+    case Integer of
+      0: (_11: Single; _12: Single; _13: Single; _14: Single; _21: Single; _22: Single; _23: Single; _24: Single; _31: Single; _32: Single; _33: Single; _34: Single; _41: Single; _42: Single; _43: Single; _44: Single;);
+      1: (m: array[0..15] of Single;);
   end;
   D3DVECTOR = record
     x: Single;

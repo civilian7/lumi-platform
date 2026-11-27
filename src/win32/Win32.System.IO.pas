@@ -19,7 +19,7 @@ type
   end;
   OVERLAPPED_Anonymous_e__Union = record
     case Integer of
-      0: (Anonymous: OVERLAPPED_Anonymous_e__Union_Anonymous_e__Struct;);
+      0: (Offset: Cardinal; OffsetHigh: Cardinal;);
       1: (Pointer: Pointer;);
   end;
   OVERLAPPED = record

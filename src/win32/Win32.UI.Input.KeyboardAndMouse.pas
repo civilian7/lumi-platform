@@ -66,7 +66,10 @@ type
   end;
   INPUT_ = record
     &type: INPUT_TYPE;
-    Anonymous: INPUT__Anonymous_e__Union;
+    case Integer of
+      0: (mi: MOUSEINPUT;);
+      1: (ki: KEYBDINPUT;);
+      2: (hi: HARDWAREINPUT;);
   end;
   KBDNLSTABLES = record
     OEMIdentifier: Word;
@@ -672,7 +675,7 @@ function ActivateKeyboardLayout(aHkl: HKL; Flags: ACTIVATE_KEYBOARD_LAYOUT_FLAGS
 function ToUnicodeEx(wVirtKey: Cardinal; wScanCode: Cardinal; lpKeyState: PByte; pwszBuff: PWSTR; cchBuff: Integer; wFlags: Cardinal; dwhkl: HKL): Integer; stdcall; external 'user32.dll' name 'ToUnicodeEx';
 function UnloadKeyboardLayout(aHkl: HKL): BOOL; stdcall; external 'user32.dll' name 'UnloadKeyboardLayout';
 function GetKeyboardLayoutNameW(pwszKLID: PWSTR): BOOL; stdcall; external 'user32.dll' name 'GetKeyboardLayoutNameW';
-function GetKeyboardLayoutList(nBuff: Integer; lpList: PHKL): Integer; stdcall; external 'user32.dll' name 'GetKeyboardLayoutList';
+function GetKeyboardLayoutList(nBuff: Integer; lpList: PHKL = nil): Integer; stdcall; external 'user32.dll' name 'GetKeyboardLayoutList';
 function GetKeyboardLayout(idThread: Cardinal): HKL; stdcall; external 'user32.dll' name 'GetKeyboardLayout';
 function GetMouseMovePointsEx(cbSize: Cardinal; constref lppt: MOUSEMOVEPOINT; lpptBuf: PMOUSEMOVEPOINT; nBufPoints: Integer; resolution: GET_MOUSE_MOVE_POINTS_EX_RESOLUTION): Integer; stdcall; external 'user32.dll' name 'GetMouseMovePointsEx';
 function TrackMouseEvent(var lpEventTrack: TRACKMOUSEEVENT_): BOOL; stdcall; external 'user32.dll' name 'TrackMouseEvent';

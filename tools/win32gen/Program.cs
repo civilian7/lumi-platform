@@ -266,6 +266,8 @@ sealed class Gen
     static readonly Dictionary<string, string> InterfaceMap = new(StringComparer.Ordinal)
     {
         ["IUnknown"] = "IUnknown", ["IDispatch"] = "IDispatch",
+        // one COM stream type: the RTL's (TStreamAdapter implements it), as in Delphi
+        ["IStream"] = "Types.IStream", ["ISequentialStream"] = "Types.ISequentialStream",
     };
     // names the RTL already declares that must not be shadowed
     static readonly HashSet<string> SkipNames = new(StringComparer.OrdinalIgnoreCase) { "TRUE", "FALSE", "NULL", "HRESULT" };
@@ -647,6 +649,53 @@ sealed class Gen
         return name + ": " + Pas(t, unit);
     }
 
+    // C++'s default arguments of value parameters, which the metadata does not
+    // (enumeration values as typed literals: the constants come later in a unit)
+    // carry (pointer and interface parameters marked [Optional] get nil anyway):
+    // "Interface.Method.parameter" -> Pascal expression
+    static readonly Dictionary<string, string> ValueDefaults = new(StringComparer.Ordinal)
+    {
+        ["ID2D1RenderTarget.DrawLine.strokeWidth"] = "1.0",
+        ["ID2D1RenderTarget.DrawRectangle.strokeWidth"] = "1.0",
+        ["ID2D1RenderTarget.DrawRoundedRectangle.strokeWidth"] = "1.0",
+        ["ID2D1RenderTarget.DrawEllipse.strokeWidth"] = "1.0",
+        ["ID2D1RenderTarget.DrawGeometry.strokeWidth"] = "1.0",
+        ["ID2D1RenderTarget.DrawBitmap.opacity"] = "1.0",
+        ["ID2D1RenderTarget.DrawBitmap.interpolationMode"] = "D2D1_BITMAP_INTERPOLATION_MODE(1) {LINEAR}",
+        ["ID2D1RenderTarget.DrawText.options"] = "D2D1_DRAW_TEXT_OPTIONS(0) {NONE}",
+        ["ID2D1RenderTarget.DrawText.measuringMode"] = "DWRITE_MEASURING_MODE(0) {NATURAL}",
+        ["ID2D1RenderTarget.DrawTextLayout.options"] = "D2D1_DRAW_TEXT_OPTIONS(0) {NONE}",
+        ["ID2D1RenderTarget.DrawGlyphRun.measuringMode"] = "DWRITE_MEASURING_MODE(0) {NATURAL}",
+        ["ID2D1DeviceContext.DrawImage.interpolationMode"] = "D2D1_INTERPOLATION_MODE(1) {LINEAR}",
+        ["ID2D1DeviceContext.DrawImage.compositeMode"] = "D2D1_COMPOSITE_MODE(0) {SOURCE_OVER}",
+        ["ID2D1DeviceContext.DrawBitmap.opacity"] = "1.0",
+        ["ID2D1DeviceContext.DrawBitmap.interpolationMode"] = "D2D1_INTERPOLATION_MODE(1) {LINEAR}",
+        ["ID2D1DeviceContext.DrawGlyphRun.measuringMode"] = "DWRITE_MEASURING_MODE(0) {NATURAL}",
+    };
+
+    // trailing parameters that C/C++ lets a caller leave out get a Pascal default:
+    // [Optional] pointers and interfaces nil, the C++ value defaults above
+    void AddDefaults(MethodDefinition md, MethodSignature<Ty> sig, Dictionary<int, Parameter> byIndex, List<string> list, int offset)
+    {
+        var owner = md.GetDeclaringType();
+        var key = owner.IsNil ? "" : NameOf(owner) + "." + R.GetString(md.Name) + ".";
+        for (int i = sig.ParameterTypes.Length - 1; i >= 0; i--)
+        {
+            var text = list[i + offset];
+            if (text.StartsWith("var ") || text.StartsWith("out ") || text.StartsWith("constref ") || text.StartsWith("const "))
+                return;
+            if (!byIndex.TryGetValue(i + 1, out var p)) return;
+            var t = sig.ParameterTypes[i];
+            string? value = null;
+            if ((p.Attributes & ParameterAttributes.Optional) != 0 && (t is PtrTy || IsInterface(t)))
+                value = "nil";
+            else if (ValueDefaults.TryGetValue(key + R.GetString(p.Name), out var v))
+                value = v;
+            if (value == null) return;
+            list[i + offset] = text + " = " + value;
+        }
+    }
+
     string Signature(MethodDefinition md, MethodSignature<Ty> sig, string unit, bool comMethod, out bool isFunction, HashSet<string> deps, bool refs = true)
     {
         var ps = md.GetParameters().Select(h => R.GetParameter(h)).ToList();
@@ -662,6 +711,8 @@ sealed class Gen
             list.Add(Param(p, sig.ParameterTypes[i], unit, used, "p" + i, refs));
             Deps(sig.ParameterTypes[i], deps);
         }
+        if (refs)
+            AddDefaults(md, sig, byIndex, list, structReturn ? 1 : 0);
         Deps(sig.ReturnType, deps);
         var ret = structReturn ? "" : Pas(sig.ReturnType, unit);
         isFunction = ret != "";
@@ -696,6 +747,112 @@ sealed class Gen
             EmitType(h);
     }
     readonly HashSet<TypeDefinitionHandle> inUnion = new();
+
+    // ---- anonymous members flattened into variant parts ----
+    sealed class Flat { public List<string> Lines = new(); public List<string> Names = new(); }
+
+    List<FieldDefinition> InstanceFields(TypeDefinitionHandle h) =>
+        R.GetTypeDefinition(h).GetFields().Select(fh => R.GetFieldDefinition(fh))
+            .Where(f => (f.Attributes & FieldAttributes.Static) == 0).ToList();
+
+    // the nested type of an anonymous member (Anonymous, Anonymous1, ...), or nil
+    TypeDefinitionHandle AnonymousMember(FieldDefinition f)
+    {
+        if (!R.GetString(f.Name).StartsWith("Anonymous")) return default;
+        if (f.DecodeSignature(M.P, null) is not NamedTy n || n.Def.IsNil) return default;
+        var nested = NameOf(n.Def);
+        if (!nested.Contains("_Anonymous") || !nested.Contains("_e__")) return default;
+        var k = M.KindOf(n.Def);
+        if (k != Kind.Struct && k != Kind.Union) return default;
+        // a nested type with its own packing could be laid out differently inline
+        if (R.GetTypeDefinition(n.Def).GetLayout().PackingSize != 0) return default;
+        return n.Def;
+    }
+
+    // one plain field, or null when it cannot sit in a flattened record
+    string? PlainField(FieldDefinition f, string unit, UnitText u, HashSet<string> valueDeps, Flat into)
+    {
+        var ft = f.DecodeSignature(M.P, null);
+        if (IsInterface(ft) || M.HasAttr(f.GetCustomAttributes(), "FlexibleArrayAttribute")) return null;
+        Deps(ft, u.TypeUses);
+        ValueDeps(ft, valueDeps);
+        var fn = R.GetString(f.Name);
+        into.Names.Add(fn);
+        return $"{Ident(fn)}: {Pas(ft, unit)};";
+    }
+
+    // a struct's fields; an anonymous union may only be the last one (it becomes
+    // the variant part); anonymous structs are left named (inlining one could
+    // move its fields: C aligns the nested struct as a whole)
+    Flat? FlatStruct(TypeDefinitionHandle h, string unit, UnitText u, HashSet<string> valueDeps)
+    {
+        var fields = InstanceFields(h);
+        if (fields.Count == 0) return null;
+        bool any = false;
+        var flat = new Flat();
+        for (int i = 0; i < fields.Count; i++)
+        {
+            var anon = AnonymousMember(fields[i]);
+            if (!anon.IsNil && M.KindOf(anon) == Kind.Union && i == fields.Count - 1)
+            {
+                var variant = FlatUnion(anon, unit, u, valueDeps, 1);
+                if (variant == null) return null;
+                flat.Lines.AddRange(variant.Lines);
+                flat.Names.AddRange(variant.Names);
+                any = true;
+                continue;
+            }
+            var text = PlainField(fields[i], unit, u, valueDeps, flat);
+            if (text == null) return null;
+            flat.Lines.Add("    " + text);
+        }
+        return any ? flat : null;
+    }
+
+    // a union as a variant part; a branch that is an anonymous struct gets its
+    // fields inline (a branch starts at the union's own, fully aligned offset),
+    // and that struct may end in an anonymous union of its own (a nested variant)
+    Flat? FlatUnion(TypeDefinitionHandle h, string unit, UnitText u, HashSet<string> valueDeps, int depth)
+    {
+        var fields = InstanceFields(h);
+        if (fields.Count == 0 || fields.Any(f => f.GetOffset() > 0) || depth > 3) return null;
+        var flat = new Flat();
+        var indent = new string(' ', 2 + 2 * depth);
+        flat.Lines.Add($"{indent}case Integer of");
+        for (int i = 0; i < fields.Count; i++)
+        {
+            var anon = AnonymousMember(fields[i]);
+            if (!anon.IsNil && M.KindOf(anon) == Kind.Struct)
+            {
+                var inner = InstanceFields(anon);
+                var parts = new List<string>();
+                for (int j = 0; j < inner.Count; j++)
+                {
+                    var nestedAnon = AnonymousMember(inner[j]);
+                    if (!nestedAnon.IsNil && M.KindOf(nestedAnon) == Kind.Union && j == inner.Count - 1)
+                    {
+                        var nested = FlatUnion(nestedAnon, unit, u, valueDeps, depth + 2);
+                        if (nested == null) return null;
+                        flat.Names.AddRange(nested.Names);
+                        parts.Add(string.Join(" ", nested.Lines.Select(l => l.Trim())));
+                        continue;
+                    }
+                    var text = PlainField(inner[j], unit, u, valueDeps, flat);
+                    if (text == null) return null;
+                    parts.Add(text);
+                }
+                if (parts.Count == 0) return null;
+                flat.Lines.Add($"{indent}  {i}: ({string.Join(" ", parts)});");
+            }
+            else
+            {
+                var text = PlainField(fields[i], unit, u, valueDeps, flat);
+                if (text == null) return null;
+                flat.Lines.Add($"{indent}  {i}: ({text});");
+            }
+        }
+        return flat;
+    }
 
     void EmitType(TypeDefinitionHandle h)
     {
@@ -773,6 +930,22 @@ sealed class Gen
                             return $"{Ident(fn)}: {Pas(ft, unit)};  {{ variable length }}";
                         return $"{Ident(fn)}: {Pas(ft, unit)};";
                     }
+                    // C's anonymous members (the metadata names them Anonymous, Anonymous1,
+                    // ... with a nested type *_Anonymous*_e__Union/Struct) are reached
+                    // directly in C and in Delphi's headers (m.m11, not
+                    // m.Anonymous.Anonymous1.m11). Pascal can say that with a variant part,
+                    // which must come last and whose field names must be unique across the
+                    // record: flatten when both hold, else keep the named member.
+                    var flat = kind == Kind.Union ? FlatUnion(h, unit, u, valueDeps, 1) : FlatStruct(h, unit, u, valueDeps);
+                    if (flat != null)
+                    {
+                        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        if (flat.Names.All(n => names.Add(n)))
+                        {
+                            foreach (var line in flat.Lines) sb.AppendLine(line);
+                            goto fieldsDone;
+                        }
+                    }
                     if (kind == Kind.Union)
                     {
                         if (fields.Any(f => f.GetOffset() != 0))
@@ -783,6 +956,7 @@ sealed class Gen
                     }
                     else
                         foreach (var f in fields) sb.AppendLine("    " + FieldText(f));
+                    fieldsDone:
                     if (fields.Count == 0) sb.AppendLine("    Reserved: Byte;");
                     if (C.Align.TryGetValue(name, out var fix))
                     {

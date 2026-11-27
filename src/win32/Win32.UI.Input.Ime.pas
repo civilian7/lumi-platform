@@ -1567,7 +1567,7 @@ function ImmSetCompositionStringW(param0: HIMC; dwIndex: SET_COMPOSITION_STRING_
 function ImmGetCandidateListCountW(param0: HIMC; out lpdwListCount: Cardinal): Cardinal; stdcall; external 'imm32.dll' name 'ImmGetCandidateListCountW';
 function ImmGetCandidateListW(param0: HIMC; deIndex: Cardinal; lpCandList: PCANDIDATELIST; dwBufLen: Cardinal): Cardinal; stdcall; external 'imm32.dll' name 'ImmGetCandidateListW';
 function ImmGetGuideLineW(param0: HIMC; dwIndex: GET_GUIDE_LINE_TYPE; lpBuf: PWSTR; dwBufLen: Cardinal): Cardinal; stdcall; external 'imm32.dll' name 'ImmGetGuideLineW';
-function ImmGetConversionStatus(param0: HIMC; lpfdwConversion: PIME_CONVERSION_MODE; lpfdwSentence: PIME_SENTENCE_MODE): BOOL; stdcall; external 'imm32.dll' name 'ImmGetConversionStatus';
+function ImmGetConversionStatus(param0: HIMC; lpfdwConversion: PIME_CONVERSION_MODE = nil; lpfdwSentence: PIME_SENTENCE_MODE = nil): BOOL; stdcall; external 'imm32.dll' name 'ImmGetConversionStatus';
 function ImmSetConversionStatus(param0: HIMC; param1: IME_CONVERSION_MODE; param2: IME_SENTENCE_MODE): BOOL; stdcall; external 'imm32.dll' name 'ImmSetConversionStatus';
 function ImmGetOpenStatus(param0: HIMC): BOOL; stdcall; external 'imm32.dll' name 'ImmGetOpenStatus';
 function ImmSetOpenStatus(param0: HIMC; param1: BOOL): BOOL; stdcall; external 'imm32.dll' name 'ImmSetOpenStatus';

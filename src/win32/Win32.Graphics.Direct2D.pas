@@ -628,8 +628,8 @@ type
     procedure GetPixelSize(out retval: D2D_SIZE_U); stdcall; overload;
     procedure GetPixelFormat(out retval: D2D1_PIXEL_FORMAT); stdcall; overload;
     procedure GetDpi(out dpiX: Single; out dpiY: Single); stdcall; overload;
-    function CopyFromBitmap(destPoint: PD2D_POINT_2U; aBitmap: ID2D1Bitmap; srcRect: PD2D_RECT_U): HRESULT; stdcall; overload;
-    function CopyFromRenderTarget(destPoint: PD2D_POINT_2U; renderTarget: ID2D1RenderTarget; srcRect: PD2D_RECT_U): HRESULT; stdcall; overload;
+    function CopyFromBitmap(destPoint: PD2D_POINT_2U; aBitmap: ID2D1Bitmap; srcRect: PD2D_RECT_U = nil): HRESULT; stdcall; overload;
+    function CopyFromRenderTarget(destPoint: PD2D_POINT_2U; renderTarget: ID2D1RenderTarget; srcRect: PD2D_RECT_U = nil): HRESULT; stdcall; overload;
     function CopyFromMemory(dstRect: PD2D_RECT_U; srcData: Pointer; pitch: Cardinal): HRESULT; stdcall; overload;
   end;
   ID2D1Bitmap1 = interface(ID2D1Bitmap)
@@ -652,7 +652,7 @@ type
     procedure SetExtendModeX(extendModeX: D2D1_EXTEND_MODE); stdcall; overload;
     procedure SetExtendModeY(extendModeY: D2D1_EXTEND_MODE); stdcall; overload;
     procedure SetInterpolationMode(aInterpolationMode: D2D1_BITMAP_INTERPOLATION_MODE); stdcall; overload;
-    procedure SetBitmap(aBitmap: ID2D1Bitmap); stdcall; overload;
+    procedure SetBitmap(aBitmap: ID2D1Bitmap = nil); stdcall; overload;
     function GetExtendModeX: D2D1_EXTEND_MODE; stdcall; overload;
     function GetExtendModeY: D2D1_EXTEND_MODE; stdcall; overload;
     function GetInterpolationMode: D2D1_BITMAP_INTERPOLATION_MODE; stdcall; overload;
@@ -676,41 +676,41 @@ type
     function CreateCompatibleRenderTarget(desiredSize: PD2D_SIZE_F; desiredPixelSize: PD2D_SIZE_U; desiredFormat: PD2D1_PIXEL_FORMAT; options: D2D1_COMPATIBLE_RENDER_TARGET_OPTIONS; out bitmapRenderTarget: ID2D1BitmapRenderTarget): HRESULT; stdcall; overload;
     function CreateLayer(aSize: PD2D_SIZE_F; out layer: ID2D1Layer): HRESULT; stdcall; overload;
     function CreateMesh(out mesh: ID2D1Mesh): HRESULT; stdcall; overload;
-    procedure DrawLine(point0: D2D_POINT_2F; point1: D2D_POINT_2F; brush: ID2D1Brush; strokeWidth: Single; strokeStyle: ID2D1StrokeStyle); stdcall; overload;
-    procedure DrawRectangle(constref aRect: D2D_RECT_F; brush: ID2D1Brush; strokeWidth: Single; strokeStyle: ID2D1StrokeStyle); stdcall; overload;
+    procedure DrawLine(point0: D2D_POINT_2F; point1: D2D_POINT_2F; brush: ID2D1Brush; strokeWidth: Single = 1.0; strokeStyle: ID2D1StrokeStyle = nil); stdcall; overload;
+    procedure DrawRectangle(constref aRect: D2D_RECT_F; brush: ID2D1Brush; strokeWidth: Single = 1.0; strokeStyle: ID2D1StrokeStyle = nil); stdcall; overload;
     procedure FillRectangle(constref aRect: D2D_RECT_F; brush: ID2D1Brush); stdcall; overload;
-    procedure DrawRoundedRectangle(constref roundedRect: D2D1_ROUNDED_RECT; brush: ID2D1Brush; strokeWidth: Single; strokeStyle: ID2D1StrokeStyle); stdcall; overload;
+    procedure DrawRoundedRectangle(constref roundedRect: D2D1_ROUNDED_RECT; brush: ID2D1Brush; strokeWidth: Single = 1.0; strokeStyle: ID2D1StrokeStyle = nil); stdcall; overload;
     procedure FillRoundedRectangle(constref roundedRect: D2D1_ROUNDED_RECT; brush: ID2D1Brush); stdcall; overload;
-    procedure DrawEllipse(constref ellipse: D2D1_ELLIPSE; brush: ID2D1Brush; strokeWidth: Single; strokeStyle: ID2D1StrokeStyle); stdcall; overload;
+    procedure DrawEllipse(constref ellipse: D2D1_ELLIPSE; brush: ID2D1Brush; strokeWidth: Single = 1.0; strokeStyle: ID2D1StrokeStyle = nil); stdcall; overload;
     procedure FillEllipse(constref ellipse: D2D1_ELLIPSE; brush: ID2D1Brush); stdcall; overload;
-    procedure DrawGeometry(geometry: ID2D1Geometry; brush: ID2D1Brush; strokeWidth: Single; strokeStyle: ID2D1StrokeStyle); stdcall; overload;
-    procedure FillGeometry(geometry: ID2D1Geometry; brush: ID2D1Brush; opacityBrush: ID2D1Brush); stdcall; overload;
+    procedure DrawGeometry(geometry: ID2D1Geometry; brush: ID2D1Brush; strokeWidth: Single = 1.0; strokeStyle: ID2D1StrokeStyle = nil); stdcall; overload;
+    procedure FillGeometry(geometry: ID2D1Geometry; brush: ID2D1Brush; opacityBrush: ID2D1Brush = nil); stdcall; overload;
     procedure FillMesh(mesh: ID2D1Mesh; brush: ID2D1Brush); stdcall; overload;
-    procedure FillOpacityMask(opacityMask: ID2D1Bitmap; brush: ID2D1Brush; content: D2D1_OPACITY_MASK_CONTENT; destinationRectangle: PD2D_RECT_F; sourceRectangle: PD2D_RECT_F); stdcall; overload;
-    procedure DrawBitmap(aBitmap: ID2D1Bitmap; destinationRectangle: PD2D_RECT_F; opacity: Single; aInterpolationMode: D2D1_BITMAP_INTERPOLATION_MODE; sourceRectangle: PD2D_RECT_F); stdcall; overload;
-    procedure DrawText(aString: PWSTR; stringLength: Cardinal; textFormat: IDWriteTextFormat; constref layoutRect: D2D_RECT_F; defaultFillBrush: ID2D1Brush; options: D2D1_DRAW_TEXT_OPTIONS; measuringMode: DWRITE_MEASURING_MODE); stdcall; overload;
-    procedure DrawTextLayout(origin: D2D_POINT_2F; textLayout: IDWriteTextLayout; defaultFillBrush: ID2D1Brush; options: D2D1_DRAW_TEXT_OPTIONS); stdcall; overload;
-    procedure DrawGlyphRun(baselineOrigin: D2D_POINT_2F; constref aGlyphRun: DWRITE_GLYPH_RUN; foregroundBrush: ID2D1Brush; measuringMode: DWRITE_MEASURING_MODE); stdcall; overload;
+    procedure FillOpacityMask(opacityMask: ID2D1Bitmap; brush: ID2D1Brush; content: D2D1_OPACITY_MASK_CONTENT; destinationRectangle: PD2D_RECT_F = nil; sourceRectangle: PD2D_RECT_F = nil); stdcall; overload;
+    procedure DrawBitmap(aBitmap: ID2D1Bitmap; destinationRectangle: PD2D_RECT_F = nil; opacity: Single = 1.0; aInterpolationMode: D2D1_BITMAP_INTERPOLATION_MODE = D2D1_BITMAP_INTERPOLATION_MODE(1) {LINEAR}; sourceRectangle: PD2D_RECT_F = nil); stdcall; overload;
+    procedure DrawText(aString: PWSTR; stringLength: Cardinal; textFormat: IDWriteTextFormat; constref layoutRect: D2D_RECT_F; defaultFillBrush: ID2D1Brush; options: D2D1_DRAW_TEXT_OPTIONS = D2D1_DRAW_TEXT_OPTIONS(0) {NONE}; measuringMode: DWRITE_MEASURING_MODE = DWRITE_MEASURING_MODE(0) {NATURAL}); stdcall; overload;
+    procedure DrawTextLayout(origin: D2D_POINT_2F; textLayout: IDWriteTextLayout; defaultFillBrush: ID2D1Brush; options: D2D1_DRAW_TEXT_OPTIONS = D2D1_DRAW_TEXT_OPTIONS(0) {NONE}); stdcall; overload;
+    procedure DrawGlyphRun(baselineOrigin: D2D_POINT_2F; constref aGlyphRun: DWRITE_GLYPH_RUN; foregroundBrush: ID2D1Brush; measuringMode: DWRITE_MEASURING_MODE = DWRITE_MEASURING_MODE(0) {NATURAL}); stdcall; overload;
     procedure SetTransform(constref transform: D2D_MATRIX_3X2_F); stdcall; overload;
     procedure GetTransform(out transform: D2D_MATRIX_3X2_F); stdcall; overload;
     procedure SetAntialiasMode(antialiasMode: D2D1_ANTIALIAS_MODE); stdcall; overload;
     function GetAntialiasMode: D2D1_ANTIALIAS_MODE; stdcall; overload;
     procedure SetTextAntialiasMode(textAntialiasMode: D2D1_TEXT_ANTIALIAS_MODE); stdcall; overload;
     function GetTextAntialiasMode: D2D1_TEXT_ANTIALIAS_MODE; stdcall; overload;
-    procedure SetTextRenderingParams(textRenderingParams: IDWriteRenderingParams); stdcall; overload;
+    procedure SetTextRenderingParams(textRenderingParams: IDWriteRenderingParams = nil); stdcall; overload;
     procedure GetTextRenderingParams(out textRenderingParams: IDWriteRenderingParams); stdcall; overload;
     procedure SetTags(tag1: UInt64; tag2: UInt64); stdcall; overload;
-    procedure GetTags(tag1: PUInt64; tag2: PUInt64); stdcall; overload;
-    procedure PushLayer(constref layerParameters: D2D1_LAYER_PARAMETERS; layer: ID2D1Layer); stdcall; overload;
+    procedure GetTags(tag1: PUInt64 = nil; tag2: PUInt64 = nil); stdcall; overload;
+    procedure PushLayer(constref layerParameters: D2D1_LAYER_PARAMETERS; layer: ID2D1Layer = nil); stdcall; overload;
     procedure PopLayer; stdcall; overload;
-    function Flush(tag1: PUInt64; tag2: PUInt64): HRESULT; stdcall; overload;
+    function Flush(tag1: PUInt64 = nil; tag2: PUInt64 = nil): HRESULT; stdcall; overload;
     procedure SaveDrawingState(drawingStateBlock: ID2D1DrawingStateBlock); stdcall; overload;
     procedure RestoreDrawingState(drawingStateBlock: ID2D1DrawingStateBlock); stdcall; overload;
     procedure PushAxisAlignedClip(constref clipRect: D2D_RECT_F; antialiasMode: D2D1_ANTIALIAS_MODE); stdcall; overload;
     procedure PopAxisAlignedClip; stdcall; overload;
-    procedure Clear(clearColor: PD2D1_COLOR_F); stdcall; overload;
+    procedure Clear(clearColor: PD2D1_COLOR_F = nil); stdcall; overload;
     procedure BeginDraw; stdcall; overload;
-    function EndDraw(tag1: PUInt64; tag2: PUInt64): HRESULT; stdcall; overload;
+    function EndDraw(tag1: PUInt64 = nil; tag2: PUInt64 = nil): HRESULT; stdcall; overload;
     procedure GetPixelFormat(out retval: D2D1_PIXEL_FORMAT); stdcall; overload;
     procedure SetDpi(dpiX: Single; dpiY: Single); stdcall; overload;
     procedure GetDpi(out dpiX: Single; out dpiY: Single); stdcall; overload;
@@ -773,24 +773,24 @@ type
     function SetAntialiasMode(antialiasMode: D2D1_ANTIALIAS_MODE): HRESULT; stdcall; overload;
     function SetTags(tag1: UInt64; tag2: UInt64): HRESULT; stdcall; overload;
     function SetTextAntialiasMode(textAntialiasMode: D2D1_TEXT_ANTIALIAS_MODE): HRESULT; stdcall; overload;
-    function SetTextRenderingParams(textRenderingParams: IDWriteRenderingParams): HRESULT; stdcall; overload;
+    function SetTextRenderingParams(textRenderingParams: IDWriteRenderingParams = nil): HRESULT; stdcall; overload;
     function SetTransform(constref transform: D2D_MATRIX_3X2_F): HRESULT; stdcall; overload;
     function SetPrimitiveBlend(primitiveBlend: D2D1_PRIMITIVE_BLEND): HRESULT; stdcall; overload;
     function SetUnitMode(unitMode: D2D1_UNIT_MODE): HRESULT; stdcall; overload;
-    function Clear(aColor: PD2D1_COLOR_F): HRESULT; stdcall; overload;
+    function Clear(aColor: PD2D1_COLOR_F = nil): HRESULT; stdcall; overload;
     function DrawGlyphRun(baselineOrigin: D2D_POINT_2F; constref aGlyphRun: DWRITE_GLYPH_RUN; glyphRunDescription: PDWRITE_GLYPH_RUN_DESCRIPTION; foregroundBrush: ID2D1Brush; measuringMode: DWRITE_MEASURING_MODE): HRESULT; stdcall; overload;
-    function DrawLine(point0: D2D_POINT_2F; point1: D2D_POINT_2F; brush: ID2D1Brush; strokeWidth: Single; strokeStyle: ID2D1StrokeStyle): HRESULT; stdcall; overload;
-    function DrawGeometry(geometry: ID2D1Geometry; brush: ID2D1Brush; strokeWidth: Single; strokeStyle: ID2D1StrokeStyle): HRESULT; stdcall; overload;
-    function DrawRectangle(constref aRect: D2D_RECT_F; brush: ID2D1Brush; strokeWidth: Single; strokeStyle: ID2D1StrokeStyle): HRESULT; stdcall; overload;
-    function DrawBitmap(aBitmap: ID2D1Bitmap; destinationRectangle: PD2D_RECT_F; opacity: Single; aInterpolationMode: D2D1_INTERPOLATION_MODE; sourceRectangle: PD2D_RECT_F; perspectiveTransform: PD2D_MATRIX_4X4_F): HRESULT; stdcall; overload;
+    function DrawLine(point0: D2D_POINT_2F; point1: D2D_POINT_2F; brush: ID2D1Brush; strokeWidth: Single; strokeStyle: ID2D1StrokeStyle = nil): HRESULT; stdcall; overload;
+    function DrawGeometry(geometry: ID2D1Geometry; brush: ID2D1Brush; strokeWidth: Single; strokeStyle: ID2D1StrokeStyle = nil): HRESULT; stdcall; overload;
+    function DrawRectangle(constref aRect: D2D_RECT_F; brush: ID2D1Brush; strokeWidth: Single; strokeStyle: ID2D1StrokeStyle = nil): HRESULT; stdcall; overload;
+    function DrawBitmap(aBitmap: ID2D1Bitmap; destinationRectangle: PD2D_RECT_F; opacity: Single; aInterpolationMode: D2D1_INTERPOLATION_MODE; sourceRectangle: PD2D_RECT_F = nil; perspectiveTransform: PD2D_MATRIX_4X4_F = nil): HRESULT; stdcall; overload;
     function DrawImage(aImage: ID2D1Image; targetOffset: PD2D_POINT_2F; imageRectangle: PD2D_RECT_F; aInterpolationMode: D2D1_INTERPOLATION_MODE; compositeMode: D2D1_COMPOSITE_MODE): HRESULT; stdcall; overload;
-    function DrawGdiMetafile(gdiMetafile: ID2D1GdiMetafile; targetOffset: PD2D_POINT_2F): HRESULT; stdcall; overload;
+    function DrawGdiMetafile(gdiMetafile: ID2D1GdiMetafile; targetOffset: PD2D_POINT_2F = nil): HRESULT; stdcall; overload;
     function FillMesh(mesh: ID2D1Mesh; brush: ID2D1Brush): HRESULT; stdcall; overload;
-    function FillOpacityMask(opacityMask: ID2D1Bitmap; brush: ID2D1Brush; destinationRectangle: PD2D_RECT_F; sourceRectangle: PD2D_RECT_F): HRESULT; stdcall; overload;
-    function FillGeometry(geometry: ID2D1Geometry; brush: ID2D1Brush; opacityBrush: ID2D1Brush): HRESULT; stdcall; overload;
+    function FillOpacityMask(opacityMask: ID2D1Bitmap; brush: ID2D1Brush; destinationRectangle: PD2D_RECT_F = nil; sourceRectangle: PD2D_RECT_F = nil): HRESULT; stdcall; overload;
+    function FillGeometry(geometry: ID2D1Geometry; brush: ID2D1Brush; opacityBrush: ID2D1Brush = nil): HRESULT; stdcall; overload;
     function FillRectangle(constref aRect: D2D_RECT_F; brush: ID2D1Brush): HRESULT; stdcall; overload;
     function PushAxisAlignedClip(constref clipRect: D2D_RECT_F; antialiasMode: D2D1_ANTIALIAS_MODE): HRESULT; stdcall; overload;
-    function PushLayer(constref layerParameters1: D2D1_LAYER_PARAMETERS1; layer: ID2D1Layer): HRESULT; stdcall; overload;
+    function PushLayer(constref layerParameters1: D2D1_LAYER_PARAMETERS1; layer: ID2D1Layer = nil): HRESULT; stdcall; overload;
     function PopAxisAlignedClip: HRESULT; stdcall; overload;
     function PopLayer: HRESULT; stdcall; overload;
   end;
@@ -800,9 +800,9 @@ type
   end;
   ID2D1CommandSink2 = interface(ID2D1CommandSink1)
     ['{3BAB440E-417E-47DF-A2E2-BC0BE6A00916}']
-    function DrawInk(aInk: ID2D1Ink; brush: ID2D1Brush; inkStyle: ID2D1InkStyle): HRESULT; stdcall; overload;
+    function DrawInk(aInk: ID2D1Ink; brush: ID2D1Brush; inkStyle: ID2D1InkStyle = nil): HRESULT; stdcall; overload;
     function DrawGradientMesh(gradientMesh: ID2D1GradientMesh): HRESULT; stdcall; overload;
-    function DrawGdiMetafile(gdiMetafile: ID2D1GdiMetafile; destinationRectangle: PD2D_RECT_F; sourceRectangle: PD2D_RECT_F): HRESULT; stdcall; overload;
+    function DrawGdiMetafile(gdiMetafile: ID2D1GdiMetafile; destinationRectangle: PD2D_RECT_F = nil; sourceRectangle: PD2D_RECT_F = nil): HRESULT; stdcall; overload;
   end;
   ID2D1CommandSink3 = interface(ID2D1CommandSink2)
     ['{18079135-4CF3-4868-BC8E-06067E6D242D}']
@@ -905,7 +905,7 @@ type
     function GetImageWorldBounds(aImage: ID2D1Image; out worldBounds: D2D_RECT_F): HRESULT; stdcall; overload;
     function GetGlyphRunWorldBounds(baselineOrigin: D2D_POINT_2F; constref aGlyphRun: DWRITE_GLYPH_RUN; measuringMode: DWRITE_MEASURING_MODE; out bounds: D2D_RECT_F): HRESULT; stdcall; overload;
     procedure GetDevice(out device: ID2D1Device); stdcall; overload;
-    procedure SetTarget(aImage: ID2D1Image); stdcall; overload;
+    procedure SetTarget(aImage: ID2D1Image = nil); stdcall; overload;
     procedure GetTarget(out aImage: ID2D1Image); stdcall; overload;
     procedure SetRenderingControls(constref renderingControls: D2D1_RENDERING_CONTROLS); stdcall; overload;
     procedure GetRenderingControls(out renderingControls: D2D1_RENDERING_CONTROLS); stdcall; overload;
@@ -913,16 +913,16 @@ type
     function GetPrimitiveBlend: D2D1_PRIMITIVE_BLEND; stdcall; overload;
     procedure SetUnitMode(unitMode: D2D1_UNIT_MODE); stdcall; overload;
     function GetUnitMode: D2D1_UNIT_MODE; stdcall; overload;
-    procedure DrawGlyphRun(baselineOrigin: D2D_POINT_2F; constref aGlyphRun: DWRITE_GLYPH_RUN; glyphRunDescription: PDWRITE_GLYPH_RUN_DESCRIPTION; foregroundBrush: ID2D1Brush; measuringMode: DWRITE_MEASURING_MODE); stdcall; overload;
-    procedure DrawImage(aImage: ID2D1Image; targetOffset: PD2D_POINT_2F; imageRectangle: PD2D_RECT_F; aInterpolationMode: D2D1_INTERPOLATION_MODE; compositeMode: D2D1_COMPOSITE_MODE); stdcall; overload;
-    procedure DrawGdiMetafile(gdiMetafile: ID2D1GdiMetafile; targetOffset: PD2D_POINT_2F); stdcall; overload;
-    procedure DrawBitmap(aBitmap: ID2D1Bitmap; destinationRectangle: PD2D_RECT_F; opacity: Single; aInterpolationMode: D2D1_INTERPOLATION_MODE; sourceRectangle: PD2D_RECT_F; perspectiveTransform: PD2D_MATRIX_4X4_F); stdcall; overload;
-    procedure PushLayer(constref layerParameters: D2D1_LAYER_PARAMETERS1; layer: ID2D1Layer); stdcall; overload;
+    procedure DrawGlyphRun(baselineOrigin: D2D_POINT_2F; constref aGlyphRun: DWRITE_GLYPH_RUN; glyphRunDescription: PDWRITE_GLYPH_RUN_DESCRIPTION; foregroundBrush: ID2D1Brush; measuringMode: DWRITE_MEASURING_MODE = DWRITE_MEASURING_MODE(0) {NATURAL}); stdcall; overload;
+    procedure DrawImage(aImage: ID2D1Image; targetOffset: PD2D_POINT_2F = nil; imageRectangle: PD2D_RECT_F = nil; aInterpolationMode: D2D1_INTERPOLATION_MODE = D2D1_INTERPOLATION_MODE(1) {LINEAR}; compositeMode: D2D1_COMPOSITE_MODE = D2D1_COMPOSITE_MODE(0) {SOURCE_OVER}); stdcall; overload;
+    procedure DrawGdiMetafile(gdiMetafile: ID2D1GdiMetafile; targetOffset: PD2D_POINT_2F = nil); stdcall; overload;
+    procedure DrawBitmap(aBitmap: ID2D1Bitmap; destinationRectangle: PD2D_RECT_F = nil; opacity: Single = 1.0; aInterpolationMode: D2D1_INTERPOLATION_MODE = D2D1_INTERPOLATION_MODE(1) {LINEAR}; sourceRectangle: PD2D_RECT_F = nil; perspectiveTransform: PD2D_MATRIX_4X4_F = nil); stdcall; overload;
+    procedure PushLayer(constref layerParameters: D2D1_LAYER_PARAMETERS1; layer: ID2D1Layer = nil); stdcall; overload;
     function InvalidateEffectInputRectangle(aEffect: ID2D1Effect; aInput: Cardinal; constref inputRectangle: D2D_RECT_F): HRESULT; stdcall; overload;
     function GetEffectInvalidRectangleCount(aEffect: ID2D1Effect; out rectangleCount: Cardinal): HRESULT; stdcall; overload;
     function GetEffectInvalidRectangles(aEffect: ID2D1Effect; rectangles: PD2D_RECT_F; rectanglesCount: Cardinal): HRESULT; stdcall; overload;
     function GetEffectRequiredInputRectangles(renderEffect: ID2D1Effect; renderImageRectangle: PD2D_RECT_F; inputDescriptions: PD2D1_EFFECT_INPUT_DESCRIPTION; requiredInputRects: PD2D_RECT_F; inputCount: Cardinal): HRESULT; stdcall; overload;
-    procedure FillOpacityMask(opacityMask: ID2D1Bitmap; brush: ID2D1Brush; destinationRectangle: PD2D_RECT_F; sourceRectangle: PD2D_RECT_F); stdcall; overload;
+    procedure FillOpacityMask(opacityMask: ID2D1Bitmap; brush: ID2D1Brush; destinationRectangle: PD2D_RECT_F = nil; sourceRectangle: PD2D_RECT_F = nil); stdcall; overload;
   end;
   ID2D1DeviceContext1 = interface(ID2D1DeviceContext)
     ['{D37F57E4-6908-459F-A199-E72F24F79987}']
@@ -939,9 +939,9 @@ type
     function CreateLookupTable3D(precision: D2D1_BUFFER_PRECISION; extents: PCardinal; data: PByte; dataCount: Cardinal; strides: PCardinal; out lookupTable: ID2D1LookupTable3D): HRESULT; stdcall; overload;
     function CreateImageSourceFromDxgi(surfaces: PIDXGISurface; surfaceCount: Cardinal; colorSpace: DXGI_COLOR_SPACE_TYPE; options: D2D1_IMAGE_SOURCE_FROM_DXGI_OPTIONS; out imageSource: ID2D1ImageSource): HRESULT; stdcall; overload;
     function GetGradientMeshWorldBounds(gradientMesh: ID2D1GradientMesh; out pBounds: D2D_RECT_F): HRESULT; stdcall; overload;
-    procedure DrawInk(aInk: ID2D1Ink; brush: ID2D1Brush; inkStyle: ID2D1InkStyle); stdcall; overload;
+    procedure DrawInk(aInk: ID2D1Ink; brush: ID2D1Brush; inkStyle: ID2D1InkStyle = nil); stdcall; overload;
     procedure DrawGradientMesh(gradientMesh: ID2D1GradientMesh); stdcall; overload;
-    procedure DrawGdiMetafile(gdiMetafile: ID2D1GdiMetafile; destinationRectangle: PD2D_RECT_F; sourceRectangle: PD2D_RECT_F); stdcall; overload;
+    procedure DrawGdiMetafile(gdiMetafile: ID2D1GdiMetafile; destinationRectangle: PD2D_RECT_F = nil; sourceRectangle: PD2D_RECT_F = nil); stdcall; overload;
     function CreateTransformedImageSource(imageSource: ID2D1ImageSource; constref aProperties: D2D1_TRANSFORMED_IMAGE_SOURCE_PROPERTIES; out transformedImageSource: ID2D1TransformedImageSource): HRESULT; stdcall; overload;
   end;
   ID2D1DeviceContext3 = interface(ID2D1DeviceContext2)
@@ -961,7 +961,7 @@ type
   end;
   ID2D1DeviceContext5 = interface(ID2D1DeviceContext4)
     ['{7836D248-68CC-4DF6-B9E8-DE991BF62EB7}']
-    function CreateSvgDocument(inputXmlStream: IStream; viewportSize: D2D_SIZE_F; out svgDocument: ID2D1SvgDocument): HRESULT; stdcall; overload;
+    function CreateSvgDocument(inputXmlStream: Types.IStream; viewportSize: D2D_SIZE_F; out svgDocument: ID2D1SvgDocument): HRESULT; stdcall; overload;
     procedure DrawSvgDocument(svgDocument: ID2D1SvgDocument); stdcall; overload;
     function CreateColorContextFromDxgiColorSpace(colorSpace: DXGI_COLOR_SPACE_TYPE; out colorContext: ID2D1ColorContext1): HRESULT; stdcall; overload;
     function CreateColorContextFromSimpleColorProfile(constref simpleProfile: D2D1_SIMPLE_COLOR_PROFILE; out colorContext: ID2D1ColorContext1): HRESULT; stdcall; overload;
@@ -982,7 +982,7 @@ type
     function SetResourceTexture(textureIndex: Cardinal; resourceTexture: ID2D1ResourceTexture): HRESULT; stdcall; overload;
     function SetVertexShaderConstantBuffer(buffer: PByte; bufferCount: Cardinal): HRESULT; stdcall; overload;
     function SetPixelShader(constref shaderId: TGUID; pixelOptions: D2D1_PIXEL_OPTIONS): HRESULT; stdcall; overload;
-    function SetVertexProcessing(vertexBuffer: ID2D1VertexBuffer; vertexOptions: D2D1_VERTEX_OPTIONS; blendDescription: PD2D1_BLEND_DESCRIPTION; vertexRange: PD2D1_VERTEX_RANGE; vertexShader: PGUID): HRESULT; stdcall; overload;
+    function SetVertexProcessing(vertexBuffer: ID2D1VertexBuffer; vertexOptions: D2D1_VERTEX_OPTIONS; blendDescription: PD2D1_BLEND_DESCRIPTION = nil; vertexRange: PD2D1_VERTEX_RANGE = nil; vertexShader: PGUID = nil): HRESULT; stdcall; overload;
   end;
   ID2D1DrawTransform = interface(ID2D1Transform)
     ['{36BFDCB6-9739-435D-A30D-A653BEFF6A6F}']
@@ -992,7 +992,7 @@ type
     ['{28506E39-EBF6-46A1-BB47-FD85565AB957}']
     procedure GetDescription(out stateDescription: D2D1_DRAWING_STATE_DESCRIPTION); stdcall; overload;
     procedure SetDescription(constref stateDescription: D2D1_DRAWING_STATE_DESCRIPTION); stdcall; overload;
-    procedure SetTextRenderingParams(textRenderingParams: IDWriteRenderingParams); stdcall; overload;
+    procedure SetTextRenderingParams(textRenderingParams: IDWriteRenderingParams = nil); stdcall; overload;
     procedure GetTextRenderingParams(out textRenderingParams: IDWriteRenderingParams); stdcall; overload;
   end;
   ID2D1DrawingStateBlock1 = interface(ID2D1DrawingStateBlock)
@@ -1074,7 +1074,7 @@ type
     function Outline(worldTransform: PD2D_MATRIX_3X2_F; flatteningTolerance: Single; geometrySink: ID2D1SimplifiedGeometrySink): HRESULT; stdcall; overload;
     function ComputeArea(worldTransform: PD2D_MATRIX_3X2_F; flatteningTolerance: Single; out area: Single): HRESULT; stdcall; overload;
     function ComputeLength(worldTransform: PD2D_MATRIX_3X2_F; flatteningTolerance: Single; out length: Single): HRESULT; stdcall; overload;
-    function ComputePointAtLength(length: Single; worldTransform: PD2D_MATRIX_3X2_F; flatteningTolerance: Single; aPoint: PD2D_POINT_2F; unitTangentVector: PD2D_POINT_2F): HRESULT; stdcall; overload;
+    function ComputePointAtLength(length: Single; worldTransform: PD2D_MATRIX_3X2_F; flatteningTolerance: Single; aPoint: PD2D_POINT_2F = nil; unitTangentVector: PD2D_POINT_2F = nil): HRESULT; stdcall; overload;
     function Widen(strokeWidth: Single; strokeStyle: ID2D1StrokeStyle; worldTransform: PD2D_MATRIX_3X2_F; flatteningTolerance: Single; geometrySink: ID2D1SimplifiedGeometrySink): HRESULT; stdcall; overload;
   end;
   ID2D1EllipseGeometry = interface(ID2D1Geometry)
@@ -1104,11 +1104,11 @@ type
     function CreateStrokeStyle(constref strokeStyleProperties: D2D1_STROKE_STYLE_PROPERTIES1; dashes: PSingle; dashesCount: Cardinal; out strokeStyle: ID2D1StrokeStyle1): HRESULT; stdcall; overload;
     function CreatePathGeometry(out pathGeometry: ID2D1PathGeometry1): HRESULT; stdcall; overload;
     function CreateDrawingStateBlock(drawingStateDescription: PD2D1_DRAWING_STATE_DESCRIPTION1; textRenderingParams: IDWriteRenderingParams; out drawingStateBlock: ID2D1DrawingStateBlock1): HRESULT; stdcall; overload;
-    function CreateGdiMetafile(metafileStream: IStream; out aMetafile: ID2D1GdiMetafile): HRESULT; stdcall; overload;
-    function RegisterEffectFromStream(constref classId: TGUID; propertyXml: IStream; bindings: PD2D1_PROPERTY_BINDING; bindingsCount: Cardinal; effectFactory: PD2D1_EFFECT_FACTORY): HRESULT; stdcall; overload;
+    function CreateGdiMetafile(metafileStream: Types.IStream; out aMetafile: ID2D1GdiMetafile): HRESULT; stdcall; overload;
+    function RegisterEffectFromStream(constref classId: TGUID; propertyXml: Types.IStream; bindings: PD2D1_PROPERTY_BINDING; bindingsCount: Cardinal; effectFactory: PD2D1_EFFECT_FACTORY): HRESULT; stdcall; overload;
     function RegisterEffectFromString(constref classId: TGUID; propertyXml: PWSTR; bindings: PD2D1_PROPERTY_BINDING; bindingsCount: Cardinal; effectFactory: PD2D1_EFFECT_FACTORY): HRESULT; stdcall; overload;
     function UnregisterEffect(constref classId: TGUID): HRESULT; stdcall; overload;
-    function GetRegisteredEffects(effects: PGUID; effectsCount: Cardinal; effectsReturned: PCardinal; effectsRegistered: PCardinal): HRESULT; stdcall; overload;
+    function GetRegisteredEffects(effects: PGUID; effectsCount: Cardinal; effectsReturned: PCardinal = nil; effectsRegistered: PCardinal = nil): HRESULT; stdcall; overload;
     function GetEffectProperties(constref effectId: TGUID; out aProperties: ID2D1Properties): HRESULT; stdcall; overload;
   end;
   ID2D1Factory2 = interface(ID2D1Factory1)
@@ -1142,7 +1142,7 @@ type
   ID2D1GdiInteropRenderTarget = interface(IUnknown)
     ['{E0DB51C3-6F77-4BAE-B3D5-E47509B35838}']
     function GetDC(mode: D2D1_DC_INITIALIZE_MODE; out aHdc: HDC): HRESULT; stdcall; overload;
-    function ReleaseDC(update: PRect): HRESULT; stdcall; overload;
+    function ReleaseDC(update: PRect = nil): HRESULT; stdcall; overload;
   end;
   ID2D1GdiMetafile = interface(ID2D1Resource)
     ['{2F543DC3-CFC1-4211-864F-CFD91C6F3395}']
@@ -1207,7 +1207,7 @@ type
   end;
   ID2D1ImageBrush = interface(ID2D1Brush)
     ['{FE9E984D-3F95-407C-B5DB-CB94D4E8F87C}']
-    procedure SetImage(aImage: ID2D1Image); stdcall; overload;
+    procedure SetImage(aImage: ID2D1Image = nil); stdcall; overload;
     procedure SetExtendModeX(extendModeX: D2D1_EXTEND_MODE); stdcall; overload;
     procedure SetExtendModeY(extendModeY: D2D1_EXTEND_MODE); stdcall; overload;
     procedure SetInterpolationMode(aInterpolationMode: D2D1_INTERPOLATION_MODE); stdcall; overload;
@@ -1225,8 +1225,8 @@ type
   end;
   ID2D1ImageSourceFromWic = interface(ID2D1ImageSource)
     ['{77395441-1C8F-4555-8683-F50DAB0FE792}']
-    function EnsureCached(rectangleToFill: PD2D_RECT_U): HRESULT; stdcall; overload;
-    function TrimCache(rectangleToPreserve: PD2D_RECT_U): HRESULT; stdcall; overload;
+    function EnsureCached(rectangleToFill: PD2D_RECT_U = nil): HRESULT; stdcall; overload;
+    function TrimCache(rectangleToPreserve: PD2D_RECT_U = nil): HRESULT; stdcall; overload;
     procedure GetSource(out wicBitmapSource: IWICBitmapSource); stdcall; overload;
   end;
   ID2D1Ink = interface(ID2D1Resource)
@@ -1292,7 +1292,7 @@ type
   end;
   ID2D1PrintControl = interface(IUnknown)
     ['{2C1D867D-C290-41C8-AE7E-34A98702E9A5}']
-    function AddPage(commandList: ID2D1CommandList; pageSize: D2D_SIZE_F; pagePrintTicketStream: IStream; tag1: PUInt64; tag2: PUInt64): HRESULT; stdcall; overload;
+    function AddPage(commandList: ID2D1CommandList; pageSize: D2D_SIZE_F; pagePrintTicketStream: Types.IStream = nil; tag1: PUInt64 = nil; tag2: PUInt64 = nil): HRESULT; stdcall; overload;
     function Close: HRESULT; stdcall; overload;
   end;
   ID2D1RadialGradientBrush = interface(ID2D1Brush)
@@ -1333,7 +1333,7 @@ type
     ['{4DC583BF-3A10-438A-8722-E9765224F1F1}']
     function AddSprites(spriteCount: Cardinal; constref destinationRectangles: D2D_RECT_F; sourceRectangles: PD2D_RECT_U; colors: PD2D1_COLOR_F; transforms: PD2D_MATRIX_3X2_F; destinationRectanglesStride: Cardinal; sourceRectanglesStride: Cardinal; colorsStride: Cardinal; transformsStride: Cardinal): HRESULT; stdcall; overload;
     function SetSprites(startIndex: Cardinal; spriteCount: Cardinal; destinationRectangles: PD2D_RECT_F; sourceRectangles: PD2D_RECT_U; colors: PD2D1_COLOR_F; transforms: PD2D_MATRIX_3X2_F; destinationRectanglesStride: Cardinal; sourceRectanglesStride: Cardinal; colorsStride: Cardinal; transformsStride: Cardinal): HRESULT; stdcall; overload;
-    function GetSprites(startIndex: Cardinal; spriteCount: Cardinal; destinationRectangles: PD2D_RECT_F; sourceRectangles: PD2D_RECT_U; colors: PD2D1_COLOR_F; transforms: PD2D_MATRIX_3X2_F): HRESULT; stdcall; overload;
+    function GetSprites(startIndex: Cardinal; spriteCount: Cardinal; destinationRectangles: PD2D_RECT_F = nil; sourceRectangles: PD2D_RECT_U = nil; colors: PD2D1_COLOR_F = nil; transforms: PD2D_MATRIX_3X2_F = nil): HRESULT; stdcall; overload;
     function GetSpriteCount: Cardinal; stdcall; overload;
     procedure Clear; stdcall; overload;
   end;
@@ -1362,11 +1362,11 @@ type
     ['{86B88E4D-AFA4-4D7B-88E4-68A51C4A0AEC}']
     function SetViewportSize(viewportSize: D2D_SIZE_F): HRESULT; stdcall; overload;
     procedure GetViewportSize(out retval: D2D_SIZE_F); stdcall; overload;
-    function SetRoot(root: ID2D1SvgElement): HRESULT; stdcall; overload;
+    function SetRoot(root: ID2D1SvgElement = nil): HRESULT; stdcall; overload;
     procedure GetRoot(out root: ID2D1SvgElement); stdcall; overload;
     function FindElementById(id: PWSTR; out aSvgElement: ID2D1SvgElement): HRESULT; stdcall; overload;
-    function Serialize(outputXmlStream: IStream; subtree: ID2D1SvgElement): HRESULT; stdcall; overload;
-    function Deserialize(inputXmlStream: IStream; out subtree: ID2D1SvgElement): HRESULT; stdcall; overload;
+    function Serialize(outputXmlStream: Types.IStream; subtree: ID2D1SvgElement = nil): HRESULT; stdcall; overload;
+    function Deserialize(inputXmlStream: Types.IStream; out subtree: ID2D1SvgElement): HRESULT; stdcall; overload;
     function CreatePaint(paintType: D2D1_SVG_PAINT_TYPE; aColor: PD2D1_COLOR_F; id: PWSTR; out paint: ID2D1SvgPaint): HRESULT; stdcall; overload;
     function CreateStrokeDashArray(dashes: PD2D1_SVG_LENGTH; dashesCount: Cardinal; out strokeDashArray: ID2D1SvgStrokeDashArray): HRESULT; stdcall; overload;
     function CreatePointCollection(aPoints: PD2D_POINT_2F; pointsCount: Cardinal; out pointCollection: ID2D1SvgPointCollection): HRESULT; stdcall; overload;
@@ -1384,15 +1384,15 @@ type
     procedure GetLastChild(out child: ID2D1SvgElement); stdcall; overload;
     function GetPreviousChild(referenceChild: ID2D1SvgElement; out previousChild: ID2D1SvgElement): HRESULT; stdcall; overload;
     function GetNextChild(referenceChild: ID2D1SvgElement; out nextChild: ID2D1SvgElement): HRESULT; stdcall; overload;
-    function InsertChildBefore(newChild: ID2D1SvgElement; referenceChild: ID2D1SvgElement): HRESULT; stdcall; overload;
+    function InsertChildBefore(newChild: ID2D1SvgElement; referenceChild: ID2D1SvgElement = nil): HRESULT; stdcall; overload;
     function AppendChild(newChild: ID2D1SvgElement): HRESULT; stdcall; overload;
     function ReplaceChild(newChild: ID2D1SvgElement; oldChild: ID2D1SvgElement): HRESULT; stdcall; overload;
     function RemoveChild(oldChild: ID2D1SvgElement): HRESULT; stdcall; overload;
     function CreateChild(tagName: PWSTR; out newChild: ID2D1SvgElement): HRESULT; stdcall; overload;
-    function IsAttributeSpecified(name: PWSTR; aInherited: PBOOL): BOOL; stdcall; overload;
+    function IsAttributeSpecified(name: PWSTR; aInherited: PBOOL = nil): BOOL; stdcall; overload;
     function GetSpecifiedAttributeCount: Cardinal; stdcall; overload;
-    function GetSpecifiedAttributeName(index: Cardinal; name: PWSTR; nameCount: Cardinal; aInherited: PBOOL): HRESULT; stdcall; overload;
-    function GetSpecifiedAttributeNameLength(index: Cardinal; out nameLength: Cardinal; aInherited: PBOOL): HRESULT; stdcall; overload;
+    function GetSpecifiedAttributeName(index: Cardinal; name: PWSTR; nameCount: Cardinal; aInherited: PBOOL = nil): HRESULT; stdcall; overload;
+    function GetSpecifiedAttributeNameLength(index: Cardinal; out nameLength: Cardinal; aInherited: PBOOL = nil): HRESULT; stdcall; overload;
     function RemoveAttribute(name: PWSTR): HRESULT; stdcall; overload;
     function SetTextValue(name: PWSTR; nameCount: Cardinal): HRESULT; stdcall; overload;
     function GetTextValue(name: PWSTR; nameCount: Cardinal): HRESULT; stdcall; overload;
@@ -1407,11 +1407,11 @@ type
   end;
   ID2D1SvgGlyphStyle = interface(ID2D1Resource)
     ['{AF671749-D241-4DB8-8E41-DCC2E5C1A438}']
-    function SetFill(brush: ID2D1Brush): HRESULT; stdcall; overload;
+    function SetFill(brush: ID2D1Brush = nil): HRESULT; stdcall; overload;
     procedure GetFill(out brush: ID2D1Brush); stdcall; overload;
     function SetStroke(brush: ID2D1Brush; strokeWidth: Single; dashes: PSingle; dashesCount: Cardinal; dashOffset: Single): HRESULT; stdcall; overload;
     function GetStrokeDashesCount: Cardinal; stdcall; overload;
-    procedure GetStroke(brush: PID2D1Brush; strokeWidth: PSingle; dashes: PSingle; dashesCount: Cardinal; dashOffset: PSingle); stdcall; overload;
+    procedure GetStroke(brush: PID2D1Brush; strokeWidth: PSingle; dashes: PSingle; dashesCount: Cardinal; dashOffset: PSingle = nil); stdcall; overload;
   end;
   ID2D1SvgPaint = interface(ID2D1SvgAttribute)
     ['{D59BAB0A-68A2-455B-A5DC-9EB2854E2490}']

@@ -438,7 +438,9 @@ type
     DlgProc: DLGPROC;
     pTabName: PShortInt;
     IconID: NativeUInt;
-    Anonymous: DLGPAGE_Anonymous_e__Union;
+    case Integer of
+      0: (DlgTemplateID: Word;);
+      1: (hDlgTemplate: HANDLE;);
   end;
   DOCEVENT_CREATEDCPRE = record
     pszDriver: PWSTR;
@@ -1831,7 +1833,9 @@ type
     pTitle: PShortInt;
     hWndParent: HWND;
     hInst: HMODULE;
-    Anonymous: PROPSHEETUI_INFO_HEADER_Anonymous_e__Union;
+    case Integer of
+      0: (hIcon: HICON;);
+      1: (IconID: NativeUInt;);
   end;
   PROVIDOR_INFO_1A = record
     pName: PSTR;
@@ -2086,7 +2090,7 @@ type
   end;
   IBidiRequestContainer = interface(IUnknown)
     ['{D752F6C0-94A8-4275-A77D-8F1D1A1121AE}']
-    function AddRequest(pRequest: IBidiRequest): HRESULT; stdcall; overload;
+    function AddRequest(pRequest: IBidiRequest = nil): HRESULT; stdcall; overload;
     function GetEnumObject(out ppenum: IEnumUnknown): HRESULT; stdcall; overload;
     function GetRequestCount(out puCount: Cardinal): HRESULT; stdcall; overload;
   end;
@@ -2094,15 +2098,15 @@ type
     ['{D580DC0E-DE39-4649-BAA8-BF0B85A03A97}']
     function BindDevice(pszDeviceName: PWSTR; dwAccess: Cardinal): HRESULT; stdcall; overload;
     function UnbindDevice: HRESULT; stdcall; overload;
-    function SendRecv(pszAction: PWSTR; pRequest: IBidiRequest): HRESULT; stdcall; overload;
-    function MultiSendRecv(pszAction: PWSTR; pRequestContainer: IBidiRequestContainer): HRESULT; stdcall; overload;
+    function SendRecv(pszAction: PWSTR; pRequest: IBidiRequest = nil): HRESULT; stdcall; overload;
+    function MultiSendRecv(pszAction: PWSTR; pRequestContainer: IBidiRequestContainer = nil): HRESULT; stdcall; overload;
   end;
   IBidiSpl2 = interface(IUnknown)
     ['{0E8F51B8-8273-4906-8E7B-BE453FFD2E2B}']
     function BindDevice(pszDeviceName: PWSTR; dwAccess: Cardinal): HRESULT; stdcall; overload;
     function UnbindDevice: HRESULT; stdcall; overload;
     function SendRecvXMLString(bstrRequest: BSTR; out pbstrResponse: BSTR): HRESULT; stdcall; overload;
-    function SendRecvXMLStream(pSRequest: IStream; out ppSResponse: IStream): HRESULT; stdcall; overload;
+    function SendRecvXMLStream(pSRequest: Types.IStream; out ppSResponse: Types.IStream): HRESULT; stdcall; overload;
   end;
   IFixedDocument = interface(IUnknown)
     ['{F222CA9F-9968-4DB9-81BD-ABAEBF15F93F}']
@@ -2200,7 +2204,7 @@ type
   end;
   IPrintAsyncNotifyDataObject = interface(IUnknown)
     ['{77CF513E-5D49-4789-9F30-D0822B335C0D}']
-    function AcquireData(ppNotificationData: PPByte; pSize: PCardinal; ppSchema: PPGUID): HRESULT; stdcall; overload;
+    function AcquireData(ppNotificationData: PPByte = nil; pSize: PCardinal = nil; ppSchema: PPGUID = nil): HRESULT; stdcall; overload;
     function ReleaseData: HRESULT; stdcall; overload;
   end;
   IPrintAsyncNotifyRegistration = interface(IUnknown)
@@ -2240,8 +2244,8 @@ type
   end;
   IPrintCoreHelperUni = interface(IPrintCoreHelper)
     ['{7E8E51D6-E5EE-4426-817B-958B9444EB79}']
-    function CreateGDLSnapshot(var pDevmode: DEVMODEA; cbSize: Cardinal; dwFlags: Cardinal; out ppSnapshotStream: IStream): HRESULT; stdcall; overload;
-    function CreateDefaultGDLSnapshot(dwFlags: Cardinal; out ppSnapshotStream: IStream): HRESULT; stdcall; overload;
+    function CreateGDLSnapshot(var pDevmode: DEVMODEA; cbSize: Cardinal; dwFlags: Cardinal; out ppSnapshotStream: Types.IStream): HRESULT; stdcall; overload;
+    function CreateDefaultGDLSnapshot(dwFlags: Cardinal; out ppSnapshotStream: Types.IStream): HRESULT; stdcall; overload;
   end;
   IPrintCoreHelperUni2 = interface(IPrintCoreHelperUni)
     ['{6C8AFDFC-EAD0-4D2D-8071-9BF0175A6C3A}']
@@ -2343,7 +2347,7 @@ type
   end;
   IPrintReadStream = interface(IUnknown)
     ['{4D47A67C-66CC-4430-850E-DAF466FE5BC4}']
-    function Seek(dlibMove: Int64; dwOrigin: Cardinal; plibNewPosition: PUInt64): HRESULT; stdcall; overload;
+    function Seek(dlibMove: Int64; dwOrigin: Cardinal; plibNewPosition: PUInt64 = nil): HRESULT; stdcall; overload;
     function ReadBytes(pvBuffer: Pointer; cbRequested: Cardinal; out pcbRead: Cardinal; out pbEndOfFile: BOOL): HRESULT; stdcall; overload;
   end;
   IPrintReadStreamFactory = interface(IUnknown)
@@ -2532,8 +2536,8 @@ type
     function SetString(bstrName: BSTR; bstrValue: BSTR): HRESULT; stdcall; overload;
     function GetBytes(bstrName: BSTR; out pcbValue: Cardinal; ppValue: PPByte): HRESULT; stdcall; overload;
     function SetBytes(bstrName: BSTR; cbValue: Cardinal; pValue: PByte): HRESULT; stdcall; overload;
-    function GetReadStream(bstrName: BSTR; out ppValue: IStream): HRESULT; stdcall; overload;
-    function GetWriteStream(bstrName: BSTR; out ppValue: IStream): HRESULT; stdcall; overload;
+    function GetReadStream(bstrName: BSTR; out ppValue: Types.IStream): HRESULT; stdcall; overload;
+    function GetWriteStream(bstrName: BSTR; out ppValue: Types.IStream): HRESULT; stdcall; overload;
   end;
   IPrinterQueue = interface(IDispatch)
     ['{3580A828-07FE-4B94-AC1A-757D9D2D3056}']
@@ -4235,15 +4239,15 @@ const
   GUID_DEVINTERFACE_IPPUSB_PRINT: TGUID = '{F2F40381-F46D-4E51-BCE7-62DE6CF2D098}';
   CLSID_XPSRASTERIZER_FACTORY: TGUID = '{503E79BF-1D09-4764-9D72-1EB0C65967C6}';
 
-function CommonPropertySheetUIW(hWndOwner: HWND; aPfnPropSheetUI: PFNPROPSHEETUI; aLParam: LPARAM; pResult: PCardinal): Integer; stdcall; external 'compstui.dll' name 'CommonPropertySheetUIW';
+function CommonPropertySheetUIW(hWndOwner: HWND; aPfnPropSheetUI: PFNPROPSHEETUI; aLParam: LPARAM; pResult: PCardinal = nil): Integer; stdcall; external 'compstui.dll' name 'CommonPropertySheetUIW';
 function GetCPSUIUserData(hDlg: HWND): NativeUInt; stdcall; external 'compstui.dll' name 'GetCPSUIUserData';
 function SetCPSUIUserData(hDlg: HWND; CPSUIUserData: NativeUInt): BOOL; stdcall; external 'compstui.dll' name 'SetCPSUIUserData';
 function EnumPrintersW(Flags: Cardinal; Name: PWSTR; Level: Cardinal; pPrinterEnum: PByte; cbBuf: Cardinal; out pcbNeeded: Cardinal; out pcReturned: Cardinal): BOOL; stdcall; external 'winspool.drv' name 'EnumPrintersW';
 function GetSpoolFileHandle(hPrinter: PRINTER_HANDLE): HANDLE; stdcall; external 'winspool.drv' name 'GetSpoolFileHandle';
 function CommitSpoolData(hPrinter: PRINTER_HANDLE; hSpoolFile: HANDLE; cbCommit: Cardinal): HANDLE; stdcall; external 'winspool.drv' name 'CommitSpoolData';
 function CloseSpoolFileHandle(hPrinter: PRINTER_HANDLE; hSpoolFile: HANDLE): BOOL; stdcall; external 'winspool.drv' name 'CloseSpoolFileHandle';
-function OpenPrinterW(pPrinterName: PWSTR; out phPrinter: PRINTER_HANDLE; pDefault: PPRINTER_DEFAULTSW): BOOL; stdcall; external 'winspool.drv' name 'OpenPrinterW';
-function ResetPrinterW(hPrinter: PRINTER_HANDLE; pDefault: PPRINTER_DEFAULTSW): BOOL; stdcall; external 'winspool.drv' name 'ResetPrinterW';
+function OpenPrinterW(pPrinterName: PWSTR; out phPrinter: PRINTER_HANDLE; pDefault: PPRINTER_DEFAULTSW = nil): BOOL; stdcall; external 'winspool.drv' name 'OpenPrinterW';
+function ResetPrinterW(hPrinter: PRINTER_HANDLE; pDefault: PPRINTER_DEFAULTSW = nil): BOOL; stdcall; external 'winspool.drv' name 'ResetPrinterW';
 function SetJobW(hPrinter: PRINTER_HANDLE; JobId: Cardinal; Level: Cardinal; pJob: PByte; Command: Cardinal): BOOL; stdcall; external 'winspool.drv' name 'SetJobW';
 function GetJobW(hPrinter: PRINTER_HANDLE; JobId: Cardinal; Level: Cardinal; pJob: PByte; cbBuf: Cardinal; out pcbNeeded: Cardinal): BOOL; stdcall; external 'winspool.drv' name 'GetJobW';
 function EnumJobsW(hPrinter: PRINTER_HANDLE; FirstJob: Cardinal; NoJobs: Cardinal; Level: Cardinal; pJob: PByte; cbBuf: Cardinal; out pcbNeeded: Cardinal; out pcReturned: Cardinal): BOOL; stdcall; external 'winspool.drv' name 'EnumJobsW';
@@ -4275,11 +4279,11 @@ function AddJobW(hPrinter: PRINTER_HANDLE; Level: Cardinal; pData: PByte; cbBuf:
 function ScheduleJob(hPrinter: PRINTER_HANDLE; JobId: Cardinal): BOOL; stdcall; external 'winspool.drv' name 'ScheduleJob';
 function PrinterProperties(aHWnd: HWND; hPrinter: PRINTER_HANDLE): BOOL; stdcall; external 'winspool.drv' name 'PrinterProperties';
 function DocumentPropertiesW(aHWnd: HWND; hPrinter: PRINTER_HANDLE; pDeviceName: PWSTR; pDevModeOutput: PDEVMODEW; pDevModeInput: PDEVMODEW; fMode: Cardinal): Integer; stdcall; external 'winspool.drv' name 'DocumentPropertiesW';
-function AdvancedDocumentPropertiesW(aHWnd: HWND; hPrinter: PRINTER_HANDLE; pDeviceName: PWSTR; pDevModeOutput: PDEVMODEW; pDevModeInput: PDEVMODEW): Integer; stdcall; external 'winspool.drv' name 'AdvancedDocumentPropertiesW';
+function AdvancedDocumentPropertiesW(aHWnd: HWND; hPrinter: PRINTER_HANDLE; pDeviceName: PWSTR; pDevModeOutput: PDEVMODEW = nil; pDevModeInput: PDEVMODEW = nil): Integer; stdcall; external 'winspool.drv' name 'AdvancedDocumentPropertiesW';
 function ExtDeviceMode(aHWnd: HWND; hInst: HANDLE; pDevModeOutput: PDEVMODEA; pDeviceName: PSTR; pPort: PSTR; pDevModeInput: PDEVMODEA; pProfile: PSTR; fMode: Cardinal): Integer; stdcall; external 'winspool.drv' name 'ExtDeviceMode';
 function GetPrinterDataW(hPrinter: PRINTER_HANDLE; pValueName: PWSTR; pType: PCardinal; pData: PByte; nSize: Cardinal; out pcbNeeded: Cardinal): Cardinal; stdcall; external 'winspool.drv' name 'GetPrinterDataW';
 function GetPrinterDataExW(hPrinter: PRINTER_HANDLE; pKeyName: PWSTR; pValueName: PWSTR; pType: PCardinal; pData: PByte; nSize: Cardinal; out pcbNeeded: Cardinal): Cardinal; stdcall; external 'winspool.drv' name 'GetPrinterDataExW';
-function EnumPrinterDataW(hPrinter: PRINTER_HANDLE; dwIndex: Cardinal; pValueName: PWSTR; cbValueName: Cardinal; out pcbValueName: Cardinal; pType: PCardinal; pData: PByte; cbData: Cardinal; pcbData: PCardinal): Cardinal; stdcall; external 'winspool.drv' name 'EnumPrinterDataW';
+function EnumPrinterDataW(hPrinter: PRINTER_HANDLE; dwIndex: Cardinal; pValueName: PWSTR; cbValueName: Cardinal; out pcbValueName: Cardinal; pType: PCardinal; pData: PByte; cbData: Cardinal; pcbData: PCardinal = nil): Cardinal; stdcall; external 'winspool.drv' name 'EnumPrinterDataW';
 function EnumPrinterDataExW(hPrinter: PRINTER_HANDLE; pKeyName: PWSTR; pEnumValues: PByte; cbEnumValues: Cardinal; out pcbEnumValues: Cardinal; out pnEnumValues: Cardinal): Cardinal; stdcall; external 'winspool.drv' name 'EnumPrinterDataExW';
 function EnumPrinterKeyW(hPrinter: PRINTER_HANDLE; pKeyName: PWSTR; pSubkey: PWSTR; cbSubkey: Cardinal; out pcbSubkey: Cardinal): Cardinal; stdcall; external 'winspool.drv' name 'EnumPrinterKeyW';
 function SetPrinterDataW(hPrinter: PRINTER_HANDLE; pValueName: PWSTR; aType: Cardinal; pData: PByte; cbData: Cardinal): Cardinal; stdcall; external 'winspool.drv' name 'SetPrinterDataW';
@@ -4288,8 +4292,8 @@ function DeletePrinterDataW(hPrinter: PRINTER_HANDLE; pValueName: PWSTR): Cardin
 function DeletePrinterDataExW(hPrinter: PRINTER_HANDLE; pKeyName: PWSTR; pValueName: PWSTR): Cardinal; stdcall; external 'winspool.drv' name 'DeletePrinterDataExW';
 function DeletePrinterKeyW(hPrinter: PRINTER_HANDLE; pKeyName: PWSTR): Cardinal; stdcall; external 'winspool.drv' name 'DeletePrinterKeyW';
 function WaitForPrinterChange(hPrinter: PRINTER_HANDLE; Flags: Cardinal): Cardinal; stdcall; external 'winspool.drv' name 'WaitForPrinterChange';
-function FindFirstPrinterChangeNotification(hPrinter: PRINTER_HANDLE; fdwFilter: Cardinal; fdwOptions: Cardinal; pPrinterNotifyOptions: Pointer): FINDPRINTERCHANGENOTIFICATION_HANDLE; stdcall; external 'winspool.drv' name 'FindFirstPrinterChangeNotification';
-function FindNextPrinterChangeNotification(aHChange: FINDPRINTERCHANGENOTIFICATION_HANDLE; pdwChange: PCardinal; pvReserved: Pointer; ppPrinterNotifyInfo: PPointer): BOOL; stdcall; external 'winspool.drv' name 'FindNextPrinterChangeNotification';
+function FindFirstPrinterChangeNotification(hPrinter: PRINTER_HANDLE; fdwFilter: Cardinal; fdwOptions: Cardinal; pPrinterNotifyOptions: Pointer = nil): FINDPRINTERCHANGENOTIFICATION_HANDLE; stdcall; external 'winspool.drv' name 'FindFirstPrinterChangeNotification';
+function FindNextPrinterChangeNotification(aHChange: FINDPRINTERCHANGENOTIFICATION_HANDLE; pdwChange: PCardinal = nil; pvReserved: Pointer = nil; ppPrinterNotifyInfo: PPointer = nil): BOOL; stdcall; external 'winspool.drv' name 'FindNextPrinterChangeNotification';
 function FreePrinterNotifyInfo(constref pPrinterNotifyInfo: PRINTER_NOTIFY_INFO): BOOL; stdcall; external 'winspool.drv' name 'FreePrinterNotifyInfo';
 function FindClosePrinterChangeNotification(aHChange: FINDPRINTERCHANGENOTIFICATION_HANDLE): BOOL; stdcall; external 'winspool.drv' name 'FindClosePrinterChangeNotification';
 function PrinterMessageBoxW(hPrinter: PRINTER_HANDLE; Error: Cardinal; aHWnd: HWND; pText: PWSTR; pCaption: PWSTR; dwType: Cardinal): Cardinal; stdcall; external 'winspool.drv' name 'PrinterMessageBoxW';
@@ -4300,13 +4304,13 @@ function GetFormW(hPrinter: PRINTER_HANDLE; pFormName: PWSTR; Level: Cardinal; p
 function SetFormW(hPrinter: PRINTER_HANDLE; pFormName: PWSTR; Level: Cardinal; pForm: PByte): BOOL; stdcall; external 'winspool.drv' name 'SetFormW';
 function EnumFormsW(hPrinter: PRINTER_HANDLE; Level: Cardinal; pForm: PByte; cbBuf: Cardinal; out pcbNeeded: Cardinal; out pcReturned: Cardinal): BOOL; stdcall; external 'winspool.drv' name 'EnumFormsW';
 function EnumMonitorsW(pName: PWSTR; Level: Cardinal; pMonitor: PByte; cbBuf: Cardinal; out pcbNeeded: Cardinal; out pcReturned: Cardinal): BOOL; stdcall; external 'winspool.drv' name 'EnumMonitorsW';
-function AddMonitorW(pName: PWSTR; Level: Cardinal; pMonitors: PByte): BOOL; stdcall; external 'winspool.drv' name 'AddMonitorW';
+function AddMonitorW(pName: PWSTR; Level: Cardinal; pMonitors: PByte = nil): BOOL; stdcall; external 'winspool.drv' name 'AddMonitorW';
 function DeleteMonitorW(pName: PWSTR; pEnvironment: PWSTR; pMonitorName: PWSTR): BOOL; stdcall; external 'winspool.drv' name 'DeleteMonitorW';
 function EnumPortsW(pName: PWSTR; Level: Cardinal; pPort: PByte; cbBuf: Cardinal; out pcbNeeded: Cardinal; out pcReturned: Cardinal): BOOL; stdcall; external 'winspool.drv' name 'EnumPortsW';
 function AddPortW(pName: PWSTR; aHWnd: HWND; pMonitorName: PWSTR): BOOL; stdcall; external 'winspool.drv' name 'AddPortW';
 function ConfigurePortW(pName: PWSTR; aHWnd: HWND; pPortName: PWSTR): BOOL; stdcall; external 'winspool.drv' name 'ConfigurePortW';
 function DeletePortW(pName: PWSTR; aHWnd: HWND; pPortName: PWSTR): BOOL; stdcall; external 'winspool.drv' name 'DeletePortW';
-function XcvDataW(hXcv: HANDLE; pszDataName: PWSTR; pInputData: PByte; cbInputData: Cardinal; pOutputData: PByte; cbOutputData: Cardinal; out pcbOutputNeeded: Cardinal; pdwStatus: PCardinal): BOOL; stdcall; external 'winspool.drv' name 'XcvDataW';
+function XcvDataW(hXcv: HANDLE; pszDataName: PWSTR; pInputData: PByte; cbInputData: Cardinal; pOutputData: PByte; cbOutputData: Cardinal; out pcbOutputNeeded: Cardinal; pdwStatus: PCardinal = nil): BOOL; stdcall; external 'winspool.drv' name 'XcvDataW';
 function GetDefaultPrinterW(pszBuffer: PWSTR; pcchBuffer: PCardinal): BOOL; stdcall; external 'winspool.drv' name 'GetDefaultPrinterW';
 function SetDefaultPrinterW(pszPrinter: PWSTR): BOOL; stdcall; external 'winspool.drv' name 'SetDefaultPrinterW';
 function SetPortW(pName: PWSTR; pPortName: PWSTR; dwLevel: Cardinal; pPortInfo: PByte): BOOL; stdcall; external 'winspool.drv' name 'SetPortW';
@@ -4316,7 +4320,7 @@ function ConnectToPrinterDlg(aHwnd: HWND; Flags: Cardinal): HANDLE; stdcall; ext
 function AddPrintProvidorW(pName: PWSTR; Level: Cardinal; pProvidorInfo: PByte): BOOL; stdcall; external 'winspool.drv' name 'AddPrintProvidorW';
 function DeletePrintProvidorW(pName: PWSTR; pEnvironment: PWSTR; pPrintProvidorName: PWSTR): BOOL; stdcall; external 'winspool.drv' name 'DeletePrintProvidorW';
 function IsValidDevmodeW(pDevmode: PDEVMODEW; DevmodeSize: NativeUInt): BOOL; stdcall; external 'winspool.drv' name 'IsValidDevmodeW';
-function OpenPrinter2W(pPrinterName: PWSTR; out phPrinter: PRINTER_HANDLE; pDefault: PPRINTER_DEFAULTSW; pOptions: PPRINTER_OPTIONSW): BOOL; stdcall; external 'winspool.drv' name 'OpenPrinter2W';
+function OpenPrinter2W(pPrinterName: PWSTR; out phPrinter: PRINTER_HANDLE; pDefault: PPRINTER_DEFAULTSW = nil; pOptions: PPRINTER_OPTIONSW = nil): BOOL; stdcall; external 'winspool.drv' name 'OpenPrinter2W';
 function AddPrinterConnection2W(aHWnd: HWND; pszName: PWSTR; dwLevel: Cardinal; pConnectionInfo: Pointer): BOOL; stdcall; external 'winspool.drv' name 'AddPrinterConnection2W';
 function InstallPrinterDriverFromPackageW(pszServer: PWSTR; pszInfPath: PWSTR; pszDriverName: PWSTR; pszEnvironment: PWSTR; dwFlags: Cardinal): HRESULT; stdcall; external 'winspool.drv' name 'InstallPrinterDriverFromPackageW';
 function UploadPrinterDriverPackageW(pszServer: PWSTR; pszInfPath: PWSTR; pszEnvironment: PWSTR; dwFlags: Cardinal; aHwnd: HWND; pszDestInfPath: PWSTR; pcchDestInfPath: PCardinal): HRESULT; stdcall; external 'winspool.drv' name 'UploadPrinterDriverPackageW';
@@ -4329,7 +4333,7 @@ function GetPrinterDriver2W(aHWnd: HWND; hPrinter: PRINTER_HANDLE; pEnvironment:
 function GetPrintExecutionData(out pData: PRINT_EXECUTION_DATA): BOOL; stdcall; external 'winspool.drv' name 'GetPrintExecutionData';
 function GetJobNamedPropertyValue(hPrinter: PRINTER_HANDLE; JobId: Cardinal; pszName: PWSTR; out pValue: PrintPropertyValue): Cardinal; stdcall; external 'winspool.drv' name 'GetJobNamedPropertyValue';
 procedure FreePrintPropertyValue(var pValue: PrintPropertyValue); stdcall; external 'winspool.drv' name 'FreePrintPropertyValue';
-procedure FreePrintNamedPropertyArray(cProperties: Cardinal; ppProperties: PPPrintNamedProperty); stdcall; external 'winspool.drv' name 'FreePrintNamedPropertyArray';
+procedure FreePrintNamedPropertyArray(cProperties: Cardinal; ppProperties: PPPrintNamedProperty = nil); stdcall; external 'winspool.drv' name 'FreePrintNamedPropertyArray';
 function SetJobNamedProperty(hPrinter: PRINTER_HANDLE; JobId: Cardinal; constref pProperty: PrintNamedProperty): Cardinal; stdcall; external 'winspool.drv' name 'SetJobNamedProperty';
 function DeleteJobNamedProperty(hPrinter: PRINTER_HANDLE; JobId: Cardinal; pszName: PWSTR): Cardinal; stdcall; external 'winspool.drv' name 'DeleteJobNamedProperty';
 function EnumJobNamedProperties(hPrinter: PRINTER_HANDLE; JobId: Cardinal; out pcProperties: Cardinal; ppProperties: PPPrintNamedProperty): Cardinal; stdcall; external 'winspool.drv' name 'EnumJobNamedProperties';
@@ -4355,28 +4359,28 @@ function GdiGetDevmodeForPage(SpoolFileHandle: HANDLE; dwPageNumber: Cardinal; p
 function GdiResetDCEMF(SpoolFileHandle: HANDLE; var pCurrDM: DEVMODEW): BOOL; stdcall; external 'gdi32.dll' name 'GdiResetDCEMF';
 function GetJobAttributes(pPrinterName: PWSTR; constref pDevmode: DEVMODEW; out pAttributeInfo: ATTRIBUTE_INFO_3): BOOL; stdcall; external 'spoolss.dll' name 'GetJobAttributes';
 function GetJobAttributesEx(pPrinterName: PWSTR; constref pDevmode: DEVMODEW; dwLevel: Cardinal; pAttributeInfo: PByte; nSize: Cardinal; dwFlags: Cardinal): BOOL; stdcall; external 'spoolss.dll' name 'GetJobAttributesEx';
-function CreatePrinterIC(hPrinter: PRINTER_HANDLE; pDevMode: PDEVMODEW): HANDLE; stdcall; external 'winspool.drv' name 'CreatePrinterIC';
+function CreatePrinterIC(hPrinter: PRINTER_HANDLE; pDevMode: PDEVMODEW = nil): HANDLE; stdcall; external 'winspool.drv' name 'CreatePrinterIC';
 function PlayGdiScriptOnPrinterIC(hPrinterIC: HANDLE; pIn: PByte; cIn: Cardinal; pOut: PByte; cOut: Cardinal; ul: Cardinal): BOOL; stdcall; external 'winspool.drv' name 'PlayGdiScriptOnPrinterIC';
 function DeletePrinterIC(hPrinterIC: HANDLE): BOOL; stdcall; external 'winspool.drv' name 'DeletePrinterIC';
 function DevQueryPrint(hPrinter: PRINTER_HANDLE; constref pDevMode: DEVMODEA; out pResID: Cardinal): BOOL; stdcall; external 'winspool.drv' name 'DevQueryPrint';
 function RevertToPrinterSelf: HANDLE; stdcall; external 'spoolss.dll' name 'RevertToPrinterSelf';
 function ImpersonatePrinterClient(hToken: HANDLE): BOOL; stdcall; external 'spoolss.dll' name 'ImpersonatePrinterClient';
-function ReplyPrinterChangeNotification(hPrinter: PRINTER_HANDLE; fdwChangeFlags: Cardinal; pdwResult: PCardinal; pPrinterNotifyInfo: Pointer): BOOL; stdcall; external 'spoolss.dll' name 'ReplyPrinterChangeNotification';
+function ReplyPrinterChangeNotification(hPrinter: PRINTER_HANDLE; fdwChangeFlags: Cardinal; pdwResult: PCardinal = nil; pPrinterNotifyInfo: Pointer = nil): BOOL; stdcall; external 'spoolss.dll' name 'ReplyPrinterChangeNotification';
 function ReplyPrinterChangeNotificationEx(hNotify: HANDLE; dwColor: Cardinal; fdwFlags: Cardinal; out pdwResult: Cardinal; pPrinterNotifyInfo: Pointer): BOOL; stdcall; external 'spoolss.dll' name 'ReplyPrinterChangeNotificationEx';
-function PartialReplyPrinterChangeNotification(hPrinter: PRINTER_HANDLE; pDataSrc: PPRINTER_NOTIFY_INFO_DATA): BOOL; stdcall; external 'spoolss.dll' name 'PartialReplyPrinterChangeNotification';
+function PartialReplyPrinterChangeNotification(hPrinter: PRINTER_HANDLE; pDataSrc: PPRINTER_NOTIFY_INFO_DATA = nil): BOOL; stdcall; external 'spoolss.dll' name 'PartialReplyPrinterChangeNotification';
 function RouterAllocPrinterNotifyInfo(cPrinterNotifyInfoData: Cardinal): PPRINTER_NOTIFY_INFO; stdcall; external 'spoolss.dll' name 'RouterAllocPrinterNotifyInfo';
-function RouterFreePrinterNotifyInfo(pInfo: PPRINTER_NOTIFY_INFO): BOOL; stdcall; external 'spoolss.dll' name 'RouterFreePrinterNotifyInfo';
+function RouterFreePrinterNotifyInfo(pInfo: PPRINTER_NOTIFY_INFO = nil): BOOL; stdcall; external 'spoolss.dll' name 'RouterFreePrinterNotifyInfo';
 function RouterAllocBidiResponseContainer(Count: Cardinal): PBIDI_RESPONSE_CONTAINER; stdcall; external 'spoolss.dll' name 'RouterAllocBidiResponseContainer';
 function RouterAllocBidiMem(NumBytes: NativeUInt): Pointer; stdcall; external 'spoolss.dll' name 'RouterAllocBidiMem';
 function RouterFreeBidiResponseContainer(constref pData: BIDI_RESPONSE_CONTAINER): Cardinal; stdcall; external 'winspool.drv' name 'RouterFreeBidiResponseContainer';
 procedure RouterFreeBidiMem(pMemPointer: Pointer); stdcall; external 'spoolss.dll' name 'RouterFreeBidiMem';
 function AppendPrinterNotifyInfoData(constref pInfoDest: PRINTER_NOTIFY_INFO; pDataSrc: PPRINTER_NOTIFY_INFO_DATA; fdwFlags: Cardinal): BOOL; stdcall; external 'spoolss.dll' name 'AppendPrinterNotifyInfoData';
 function CallRouterFindFirstPrinterChangeNotification(hPrinterRPC: HANDLE; fdwFilterFlags: Cardinal; fdwOptions: Cardinal; hNotify: HANDLE; constref pPrinterNotifyOptions: PRINTER_NOTIFY_OPTIONS): Cardinal; stdcall; external 'spoolss.dll' name 'CallRouterFindFirstPrinterChangeNotification';
-function ProvidorFindFirstPrinterChangeNotification(hPrinter: PRINTER_HANDLE; fdwFlags: Cardinal; fdwOptions: Cardinal; hNotify: HANDLE; pPrinterNotifyOptions: Pointer; pvReserved1: Pointer): BOOL; stdcall; external 'spoolss.dll' name 'ProvidorFindFirstPrinterChangeNotification';
+function ProvidorFindFirstPrinterChangeNotification(hPrinter: PRINTER_HANDLE; fdwFlags: Cardinal; fdwOptions: Cardinal; hNotify: HANDLE; pPrinterNotifyOptions: Pointer = nil; pvReserved1: Pointer = nil): BOOL; stdcall; external 'spoolss.dll' name 'ProvidorFindFirstPrinterChangeNotification';
 function ProvidorFindClosePrinterChangeNotification(hPrinter: PRINTER_HANDLE): BOOL; stdcall; external 'spoolss.dll' name 'ProvidorFindClosePrinterChangeNotification';
-function SpoolerFindFirstPrinterChangeNotification(hPrinter: PRINTER_HANDLE; fdwFilterFlags: Cardinal; fdwOptions: Cardinal; pPrinterNotifyOptions: Pointer; pvReserved: Pointer; pNotificationConfig: Pointer; phNotify: PHANDLE; phEvent: PHANDLE): BOOL; stdcall; external 'spoolss.dll' name 'SpoolerFindFirstPrinterChangeNotification';
-function SpoolerFindNextPrinterChangeNotification(hPrinter: PRINTER_HANDLE; out pfdwChange: Cardinal; pPrinterNotifyOptions: Pointer; ppPrinterNotifyInfo: PPointer): BOOL; stdcall; external 'spoolss.dll' name 'SpoolerFindNextPrinterChangeNotification';
-function SpoolerRefreshPrinterChangeNotification(hPrinter: PRINTER_HANDLE; dwColor: Cardinal; constref pOptions: PRINTER_NOTIFY_OPTIONS; ppInfo: PPPRINTER_NOTIFY_INFO): BOOL; stdcall; external 'spoolss.dll' name 'SpoolerRefreshPrinterChangeNotification';
+function SpoolerFindFirstPrinterChangeNotification(hPrinter: PRINTER_HANDLE; fdwFilterFlags: Cardinal; fdwOptions: Cardinal; pPrinterNotifyOptions: Pointer; pvReserved: Pointer; pNotificationConfig: Pointer; phNotify: PHANDLE = nil; phEvent: PHANDLE = nil): BOOL; stdcall; external 'spoolss.dll' name 'SpoolerFindFirstPrinterChangeNotification';
+function SpoolerFindNextPrinterChangeNotification(hPrinter: PRINTER_HANDLE; out pfdwChange: Cardinal; pPrinterNotifyOptions: Pointer = nil; ppPrinterNotifyInfo: PPointer = nil): BOOL; stdcall; external 'spoolss.dll' name 'SpoolerFindNextPrinterChangeNotification';
+function SpoolerRefreshPrinterChangeNotification(hPrinter: PRINTER_HANDLE; dwColor: Cardinal; constref pOptions: PRINTER_NOTIFY_OPTIONS; ppInfo: PPPRINTER_NOTIFY_INFO = nil): BOOL; stdcall; external 'spoolss.dll' name 'SpoolerRefreshPrinterChangeNotification';
 procedure SpoolerFreePrinterNotifyInfo(constref pInfo: PRINTER_NOTIFY_INFO); stdcall; external 'spoolss.dll' name 'SpoolerFreePrinterNotifyInfo';
 function SpoolerFindClosePrinterChangeNotification(hPrinter: PRINTER_HANDLE): BOOL; stdcall; external 'spoolss.dll' name 'SpoolerFindClosePrinterChangeNotification';
 function SpoolerCopyFileEvent(pszPrinterName: PWSTR; pszKey: PWSTR; dwCopyFileEvent: Cardinal): BOOL; stdcall; external 'mscms.dll' name 'SpoolerCopyFileEvent';

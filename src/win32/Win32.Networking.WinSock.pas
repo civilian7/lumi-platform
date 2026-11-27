@@ -44,11 +44,13 @@ type
   end;
   SCOPE_ID_Anonymous_e__Union = record
     case Integer of
-      0: (Anonymous: SCOPE_ID_Anonymous_e__Union_Anonymous_e__Struct;);
+      0: (_bitfield: Cardinal;);
       1: (Value: Cardinal;);
   end;
   SCOPE_ID = record
-    Anonymous: SCOPE_ID_Anonymous_e__Union;
+    case Integer of
+      0: (_bitfield: Cardinal;);
+      1: (Value: Cardinal;);
   end;
   SOCKADDR = record
     sa_family: ADDRESS_FAMILY;
@@ -70,7 +72,9 @@ type
     sin6_port: Word;
     sin6_flowinfo: Cardinal;
     sin6_addr: IN6_ADDR;
-    Anonymous: SOCKADDR_IN6_Anonymous_e__Union;
+    case Integer of
+      0: (sin6_scope_id: Cardinal;);
+      1: (sin6_scope_struct: SCOPE_ID;);
   end;
 
 const

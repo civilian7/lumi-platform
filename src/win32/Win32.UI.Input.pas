@@ -32,14 +32,10 @@ type
     dwCount: Cardinal;
     bRawData: array[0..0] of Byte;  { variable length }
   end;
-  RAWMOUSE_Anonymous_e__Union_Anonymous_e__Struct = record
-    usButtonFlags: Word;
-    usButtonData: Word;
-  end;
   RAWMOUSE_Anonymous_e__Union = record
     case Integer of
       0: (ulButtons: Cardinal;);
-      1: (Anonymous: RAWMOUSE_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (usButtonFlags: Word; usButtonData: Word;);
   end;
   RAWMOUSE = record
     usFlags: MOUSE_STATE;
@@ -83,6 +79,10 @@ type
     hDevice: HANDLE;
     dwType: RID_DEVICE_INFO_TYPE;
   end;
+  RAWMOUSE_Anonymous_e__Union_Anonymous_e__Struct = record
+    usButtonFlags: Word;
+    usButtonData: Word;
+  end;
   RID_DEVICE_INFO_MOUSE = record
     dwId: Cardinal;
     dwNumberOfButtons: Cardinal;
@@ -113,7 +113,10 @@ type
   RID_DEVICE_INFO = record
     cbSize: Cardinal;
     dwType: RID_DEVICE_INFO_TYPE;
-    Anonymous: RID_DEVICE_INFO_Anonymous_e__Union;
+    case Integer of
+      0: (mouse: RID_DEVICE_INFO_MOUSE;);
+      1: (keyboard: RID_DEVICE_INFO_KEYBOARD;);
+      2: (hid: RID_DEVICE_INFO_HID;);
   end;
 
 const

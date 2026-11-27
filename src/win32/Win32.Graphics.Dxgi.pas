@@ -382,7 +382,7 @@ type
   IDXGIObject = interface(IUnknown)
     ['{AEC22FB8-76F3-4639-9BE0-28EB43A67A2E}']
     function SetPrivateData(constref Name: TGUID; DataSize: Cardinal; pData: Pointer): HRESULT; stdcall; overload;
-    function SetPrivateDataInterface(constref Name: TGUID; pUnknown: IUnknown): HRESULT; stdcall; overload;
+    function SetPrivateDataInterface(constref Name: TGUID; pUnknown: IUnknown = nil): HRESULT; stdcall; overload;
     function GetPrivateData(constref Name: TGUID; pDataSize: PCardinal; pData: Pointer): HRESULT; stdcall; overload;
     function GetParent(constref riid: TGUID; out ppParent): HRESULT; stdcall; overload;
   end;
@@ -457,7 +457,7 @@ type
   IDXGIDevice2 = interface(IDXGIDevice1)
     ['{05008617-FBFD-4051-A790-144884B4F6A9}']
     function OfferResources(NumResources: Cardinal; ppResources: PIDXGIResource; aPriority: DXGI_OFFER_RESOURCE_PRIORITY): HRESULT; stdcall; overload;
-    function ReclaimResources(NumResources: Cardinal; ppResources: PIDXGIResource; pDiscarded: PBOOL): HRESULT; stdcall; overload;
+    function ReclaimResources(NumResources: Cardinal; ppResources: PIDXGIResource; pDiscarded: PBOOL = nil): HRESULT; stdcall; overload;
     function EnqueueSetEvent(hEvent: HANDLE): HRESULT; stdcall; overload;
   end;
   IDXGIDevice3 = interface(IDXGIDevice2)
@@ -590,8 +590,8 @@ type
   IDXGIOutput = interface(IDXGIObject)
     ['{AE02EEDB-C735-4690-8D52-5A8DC20213AA}']
     function GetDesc(out pDesc: DXGI_OUTPUT_DESC): HRESULT; stdcall; overload;
-    function GetDisplayModeList(EnumFormat: DXGI_FORMAT; Flags: DXGI_ENUM_MODES; pNumModes: PCardinal; pDesc: PDXGI_MODE_DESC): HRESULT; stdcall; overload;
-    function FindClosestMatchingMode(constref pModeToMatch: DXGI_MODE_DESC; out pClosestMatch: DXGI_MODE_DESC; pConcernedDevice: IUnknown): HRESULT; stdcall; overload;
+    function GetDisplayModeList(EnumFormat: DXGI_FORMAT; Flags: DXGI_ENUM_MODES; pNumModes: PCardinal; pDesc: PDXGI_MODE_DESC = nil): HRESULT; stdcall; overload;
+    function FindClosestMatchingMode(constref pModeToMatch: DXGI_MODE_DESC; out pClosestMatch: DXGI_MODE_DESC; pConcernedDevice: IUnknown = nil): HRESULT; stdcall; overload;
     function WaitForVBlank: HRESULT; stdcall; overload;
     function TakeOwnership(pDevice: IUnknown; Exclusive: BOOL): HRESULT; stdcall; overload;
     procedure ReleaseOwnership; stdcall; overload;
@@ -604,8 +604,8 @@ type
   end;
   IDXGIOutput1 = interface(IDXGIOutput)
     ['{00CDDEA8-939B-4B83-A340-A685226666CC}']
-    function GetDisplayModeList1(EnumFormat: DXGI_FORMAT; Flags: DXGI_ENUM_MODES; pNumModes: PCardinal; pDesc: PDXGI_MODE_DESC1): HRESULT; stdcall; overload;
-    function FindClosestMatchingMode1(constref pModeToMatch: DXGI_MODE_DESC1; out pClosestMatch: DXGI_MODE_DESC1; pConcernedDevice: IUnknown): HRESULT; stdcall; overload;
+    function GetDisplayModeList1(EnumFormat: DXGI_FORMAT; Flags: DXGI_ENUM_MODES; pNumModes: PCardinal; pDesc: PDXGI_MODE_DESC1 = nil): HRESULT; stdcall; overload;
+    function FindClosestMatchingMode1(constref pModeToMatch: DXGI_MODE_DESC1; out pClosestMatch: DXGI_MODE_DESC1; pConcernedDevice: IUnknown = nil): HRESULT; stdcall; overload;
     function GetDisplaySurfaceData1(pDestination: IDXGIResource): HRESULT; stdcall; overload;
     function DuplicateOutput(pDevice: IUnknown; out ppOutputDuplication: IDXGIOutputDuplication): HRESULT; stdcall; overload;
   end;
@@ -662,7 +662,7 @@ type
   IDXGISurface1 = interface(IDXGISurface)
     ['{4AE63092-6327-4C1B-80AE-BFE12EA32B86}']
     function GetDC(Discard: BOOL; out phdc: HDC): HRESULT; stdcall; overload;
-    function ReleaseDC(pDirtyRect: PRect): HRESULT; stdcall; overload;
+    function ReleaseDC(pDirtyRect: PRect = nil): HRESULT; stdcall; overload;
   end;
   IDXGISurface2 = interface(IDXGISurface1)
     ['{ABA496DD-B617-4CB8-A866-BC44D7EB1FA2}']
@@ -672,8 +672,8 @@ type
     ['{310D36A0-D2E7-4C0A-AA04-6A9D23B8886A}']
     function Present(SyncInterval: Cardinal; Flags: DXGI_PRESENT): HRESULT; stdcall; overload;
     function GetBuffer(Buffer: Cardinal; constref riid: TGUID; out ppSurface): HRESULT; stdcall; overload;
-    function SetFullscreenState(Fullscreen: BOOL; pTarget: IDXGIOutput): HRESULT; stdcall; overload;
-    function GetFullscreenState(pFullscreen: PBOOL; ppTarget: PIDXGIOutput): HRESULT; stdcall; overload;
+    function SetFullscreenState(Fullscreen: BOOL; pTarget: IDXGIOutput = nil): HRESULT; stdcall; overload;
+    function GetFullscreenState(pFullscreen: PBOOL = nil; ppTarget: PIDXGIOutput = nil): HRESULT; stdcall; overload;
     function GetDesc(out pDesc: DXGI_SWAP_CHAIN_DESC): HRESULT; stdcall; overload;
     function ResizeBuffers(BufferCount: Cardinal; Width: Cardinal; Height: Cardinal; NewFormat: DXGI_FORMAT; SwapChainFlags: Cardinal): HRESULT; stdcall; overload;
     function ResizeTarget(constref pNewTargetParameters: DXGI_MODE_DESC): HRESULT; stdcall; overload;
@@ -714,7 +714,7 @@ type
   end;
   IDXGISwapChain4 = interface(IDXGISwapChain3)
     ['{3D585D5A-BD4A-489E-B1F4-3DBCB6452FFB}']
-    function SetHDRMetaData(aType: DXGI_HDR_METADATA_TYPE; aSize: Cardinal; pMetaData: Pointer): HRESULT; stdcall; overload;
+    function SetHDRMetaData(aType: DXGI_HDR_METADATA_TYPE; aSize: Cardinal; pMetaData: Pointer = nil): HRESULT; stdcall; overload;
   end;
   IDXGISwapChain5 = interface(IDXGISwapChain4)
     ['{9086BF22-9338-43BB-87CE-7790B6438A7F}']

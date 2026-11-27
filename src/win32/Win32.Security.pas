@@ -202,7 +202,9 @@ type
       1: (ft: FILETIME;);
   end;
   LLFILETIME = record
-    Anonymous: LLFILETIME_Anonymous_e__Union;
+    case Integer of
+      0: (ll: Int64;);
+      1: (ft: FILETIME;);
   end;
   LUID_AND_ATTRIBUTES = record
     Luid: LUID;
@@ -904,15 +906,15 @@ function AddAuditAccessObjectAce(var pAcl: ACL; dwAceRevision: ACE_REVISION; Ace
 function AddMandatoryAce(var pAcl: ACL; dwAceRevision: ACE_REVISION; AceFlags: ACE_FLAGS; MandatoryPolicy: Cardinal; pLabelSid: PSID): BOOL; stdcall; external 'advapi32.dll' name 'AddMandatoryAce';
 function AddResourceAttributeAce(var pAcl: ACL; dwAceRevision: ACE_REVISION; AceFlags: ACE_FLAGS; AccessMask: Cardinal; aPSid: PSID; constref pAttributeInfo: CLAIM_SECURITY_ATTRIBUTES_INFORMATION; out pReturnLength: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'AddResourceAttributeAce';
 function AddScopedPolicyIDAce(var pAcl: ACL; dwAceRevision: ACE_REVISION; AceFlags: ACE_FLAGS; AccessMask: Cardinal; aPSid: PSID): BOOL; stdcall; external 'kernel32.dll' name 'AddScopedPolicyIDAce';
-function AdjustTokenGroups(TokenHandle: HANDLE; ResetToDefault: BOOL; NewState: PTOKEN_GROUPS; BufferLength: Cardinal; PreviousState: PTOKEN_GROUPS; ReturnLength: PCardinal): BOOL; stdcall; external 'advapi32.dll' name 'AdjustTokenGroups';
-function AdjustTokenPrivileges(TokenHandle: HANDLE; DisableAllPrivileges: BOOL; NewState: PTOKEN_PRIVILEGES; BufferLength: Cardinal; PreviousState: PTOKEN_PRIVILEGES; ReturnLength: PCardinal): BOOL; stdcall; external 'advapi32.dll' name 'AdjustTokenPrivileges';
+function AdjustTokenGroups(TokenHandle: HANDLE; ResetToDefault: BOOL; NewState: PTOKEN_GROUPS; BufferLength: Cardinal; PreviousState: PTOKEN_GROUPS = nil; ReturnLength: PCardinal = nil): BOOL; stdcall; external 'advapi32.dll' name 'AdjustTokenGroups';
+function AdjustTokenPrivileges(TokenHandle: HANDLE; DisableAllPrivileges: BOOL; NewState: PTOKEN_PRIVILEGES; BufferLength: Cardinal; PreviousState: PTOKEN_PRIVILEGES = nil; ReturnLength: PCardinal = nil): BOOL; stdcall; external 'advapi32.dll' name 'AdjustTokenPrivileges';
 function AllocateAndInitializeSid(constref pIdentifierAuthority: SID_IDENTIFIER_AUTHORITY; nSubAuthorityCount: Byte; nSubAuthority0: Cardinal; nSubAuthority1: Cardinal; nSubAuthority2: Cardinal; nSubAuthority3: Cardinal; nSubAuthority4: Cardinal; nSubAuthority5: Cardinal; nSubAuthority6: Cardinal; nSubAuthority7: Cardinal; out aPSid: PSID): BOOL; stdcall; external 'advapi32.dll' name 'AllocateAndInitializeSid';
 function AllocateLocallyUniqueId(out aLuid: LUID): BOOL; stdcall; external 'advapi32.dll' name 'AllocateLocallyUniqueId';
 function AreAllAccessesGranted(GrantedAccess: Cardinal; DesiredAccess: Cardinal): BOOL; stdcall; external 'advapi32.dll' name 'AreAllAccessesGranted';
 function AreAnyAccessesGranted(GrantedAccess: Cardinal; DesiredAccess: Cardinal): BOOL; stdcall; external 'advapi32.dll' name 'AreAnyAccessesGranted';
 function CheckTokenMembership(TokenHandle: HANDLE; SidToCheck: PSID; out IsMember: BOOL): BOOL; stdcall; external 'advapi32.dll' name 'CheckTokenMembership';
 function CheckTokenCapability(TokenHandle: HANDLE; CapabilitySidToCheck: PSID; out HasCapability: BOOL): BOOL; stdcall; external 'kernel32.dll' name 'CheckTokenCapability';
-function GetAppContainerAce(constref aAcl: ACL; StartingAceIndex: Cardinal; out AppContainerAce; AppContainerAceIndex: PCardinal): BOOL; stdcall; external 'kernel32.dll' name 'GetAppContainerAce';
+function GetAppContainerAce(constref aAcl: ACL; StartingAceIndex: Cardinal; out AppContainerAce; AppContainerAceIndex: PCardinal = nil): BOOL; stdcall; external 'kernel32.dll' name 'GetAppContainerAce';
 function CheckTokenMembershipEx(TokenHandle: HANDLE; SidToCheck: PSID; Flags: Cardinal; out IsMember: BOOL): BOOL; stdcall; external 'kernel32.dll' name 'CheckTokenMembershipEx';
 function ConvertToAutoInheritPrivateObjectSecurity(ParentDescriptor: PSECURITY_DESCRIPTOR; CurrentSecurityDescriptor: PSECURITY_DESCRIPTOR; out NewSecurityDescriptor: PSECURITY_DESCRIPTOR; aObjectType: PGUID; IsDirectoryObject: ByteBool; constref GenericMapping: GENERIC_MAPPING): BOOL; stdcall; external 'advapi32.dll' name 'ConvertToAutoInheritPrivateObjectSecurity';
 function CopySid(nDestinationSidLength: Cardinal; pDestinationSid: PSID; pSourceSid: PSID): BOOL; stdcall; external 'advapi32.dll' name 'CopySid';
@@ -981,11 +983,11 @@ function SetSecurityDescriptorControl(pSecurityDescriptor: PSECURITY_DESCRIPTOR;
 function SetSecurityDescriptorDacl(pSecurityDescriptor: PSECURITY_DESCRIPTOR; bDaclPresent: BOOL; pDacl: PACL; bDaclDefaulted: BOOL): BOOL; stdcall; external 'advapi32.dll' name 'SetSecurityDescriptorDacl';
 function SetSecurityDescriptorGroup(pSecurityDescriptor: PSECURITY_DESCRIPTOR; pGroup: PSID; bGroupDefaulted: BOOL): BOOL; stdcall; external 'advapi32.dll' name 'SetSecurityDescriptorGroup';
 function SetSecurityDescriptorOwner(pSecurityDescriptor: PSECURITY_DESCRIPTOR; pOwner: PSID; bOwnerDefaulted: BOOL): BOOL; stdcall; external 'advapi32.dll' name 'SetSecurityDescriptorOwner';
-function SetSecurityDescriptorRMControl(aSecurityDescriptor: PSECURITY_DESCRIPTOR; RMControl: PByte): Cardinal; stdcall; external 'advapi32.dll' name 'SetSecurityDescriptorRMControl';
+function SetSecurityDescriptorRMControl(aSecurityDescriptor: PSECURITY_DESCRIPTOR; RMControl: PByte = nil): Cardinal; stdcall; external 'advapi32.dll' name 'SetSecurityDescriptorRMControl';
 function SetSecurityDescriptorSacl(pSecurityDescriptor: PSECURITY_DESCRIPTOR; bSaclPresent: BOOL; pSacl: PACL; bSaclDefaulted: BOOL): BOOL; stdcall; external 'advapi32.dll' name 'SetSecurityDescriptorSacl';
 function SetTokenInformation(TokenHandle: HANDLE; TokenInformationClass: TOKEN_INFORMATION_CLASS; TokenInformation: Pointer; TokenInformationLength: Cardinal): BOOL; stdcall; external 'advapi32.dll' name 'SetTokenInformation';
 function SetCachedSigningLevel(SourceFiles: PHANDLE; SourceFileCount: Cardinal; Flags: Cardinal; TargetFile: HANDLE): BOOL; stdcall; external 'kernel32.dll' name 'SetCachedSigningLevel';
-function GetCachedSigningLevel(aFile: HANDLE; out Flags: Cardinal; out SigningLevel: Cardinal; Thumbprint: PByte; ThumbprintSize: PCardinal; ThumbprintAlgorithm: PCardinal): BOOL; stdcall; external 'kernel32.dll' name 'GetCachedSigningLevel';
+function GetCachedSigningLevel(aFile: HANDLE; out Flags: Cardinal; out SigningLevel: Cardinal; Thumbprint: PByte = nil; ThumbprintSize: PCardinal = nil; ThumbprintAlgorithm: PCardinal = nil): BOOL; stdcall; external 'kernel32.dll' name 'GetCachedSigningLevel';
 function DeriveCapabilitySidsFromName(CapName: PWSTR; CapabilityGroupSids: PPPSID; out CapabilityGroupSidCount: Cardinal; CapabilitySids: PPPSID; out CapabilitySidCount: Cardinal): BOOL; stdcall; external 'api-ms-win-security-base-l1-2-2.dll' name 'DeriveCapabilitySidsFromName';
 function RtlNormalizeSecurityDescriptor(var aSecurityDescriptor: PSECURITY_DESCRIPTOR; SecurityDescriptorLength: Cardinal; NewSecurityDescriptor: PPSECURITY_DESCRIPTOR; NewSecurityDescriptorLength: PCardinal; CheckOnly: ByteBool): ByteBool; stdcall; external 'ntdll.dll' name 'RtlNormalizeSecurityDescriptor';
 function SetUserObjectSecurity(hObj: HANDLE; constref pSIRequested: OBJECT_SECURITY_INFORMATION; aPSID: PSECURITY_DESCRIPTOR): BOOL; stdcall; external 'user32.dll' name 'SetUserObjectSecurity';
@@ -997,7 +999,7 @@ function LookupPrivilegeValueW(lpSystemName: PWSTR; lpName: PWSTR; out lpLuid: L
 function LookupPrivilegeNameW(lpSystemName: PWSTR; constref lpLuid: LUID; lpName: PWSTR; cchName: PCardinal): BOOL; stdcall; external 'advapi32.dll' name 'LookupPrivilegeNameW';
 function LookupPrivilegeDisplayNameW(lpSystemName: PWSTR; lpName: PWSTR; lpDisplayName: PWSTR; cchDisplayName: PCardinal; out lpLanguageId: Cardinal): BOOL; stdcall; external 'advapi32.dll' name 'LookupPrivilegeDisplayNameW';
 function LogonUserW(lpszUsername: PWSTR; lpszDomain: PWSTR; lpszPassword: PWSTR; dwLogonType: LOGON32_LOGON; dwLogonProvider: LOGON32_PROVIDER; out phToken: HANDLE): BOOL; stdcall; external 'advapi32.dll' name 'LogonUserW';
-function LogonUserExW(lpszUsername: PWSTR; lpszDomain: PWSTR; lpszPassword: PWSTR; dwLogonType: LOGON32_LOGON; dwLogonProvider: LOGON32_PROVIDER; phToken: PHANDLE; ppLogonSid: PPSID; ppProfileBuffer: PPointer; pdwProfileLength: PCardinal; pQuotaLimits: PQUOTA_LIMITS): BOOL; stdcall; external 'advapi32.dll' name 'LogonUserExW';
+function LogonUserExW(lpszUsername: PWSTR; lpszDomain: PWSTR; lpszPassword: PWSTR; dwLogonType: LOGON32_LOGON; dwLogonProvider: LOGON32_PROVIDER; phToken: PHANDLE = nil; ppLogonSid: PPSID = nil; ppProfileBuffer: PPointer = nil; pdwProfileLength: PCardinal = nil; pQuotaLimits: PQUOTA_LIMITS = nil): BOOL; stdcall; external 'advapi32.dll' name 'LogonUserExW';
 function RtlConvertSidToUnicodeString(var UnicodeString: UNICODE_STRING; aSid: PSID; AllocateDestinationString: ByteBool): NTSTATUS; stdcall; external 'ntdll.dll' name 'RtlConvertSidToUnicodeString';
 
 implementation

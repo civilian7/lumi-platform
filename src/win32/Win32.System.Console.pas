@@ -202,7 +202,7 @@ const
   FOCUS_EVENT = 16;
 
 function AllocConsole: BOOL; stdcall; external 'kernel32.dll' name 'AllocConsole';
-function AllocConsoleWithOptions(options: PALLOC_CONSOLE_OPTIONS; aResult: PALLOC_CONSOLE_RESULT): HRESULT; stdcall; external 'kernel32.dll' name 'AllocConsoleWithOptions';
+function AllocConsoleWithOptions(options: PALLOC_CONSOLE_OPTIONS = nil; aResult: PALLOC_CONSOLE_RESULT = nil): HRESULT; stdcall; external 'kernel32.dll' name 'AllocConsoleWithOptions';
 function FreeConsole: BOOL; stdcall; external 'kernel32.dll' name 'FreeConsole';
 function AttachConsole(dwProcessId: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'AttachConsole';
 function GetConsoleCP: Cardinal; stdcall; external 'kernel32.dll' name 'GetConsoleCP';
@@ -212,8 +212,8 @@ function SetConsoleMode(hConsoleHandle: HANDLE; dwMode: CONSOLE_MODE): BOOL; std
 function GetNumberOfConsoleInputEvents(hConsoleInput: HANDLE; out lpNumberOfEvents: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'GetNumberOfConsoleInputEvents';
 function ReadConsoleInputW(hConsoleInput: HANDLE; lpBuffer: PINPUT_RECORD; nLength: Cardinal; out lpNumberOfEventsRead: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'ReadConsoleInputW';
 function PeekConsoleInputW(hConsoleInput: HANDLE; lpBuffer: PINPUT_RECORD; nLength: Cardinal; out lpNumberOfEventsRead: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'PeekConsoleInputW';
-function ReadConsoleW(hConsoleInput: HANDLE; lpBuffer: Pointer; nNumberOfCharsToRead: Cardinal; out lpNumberOfCharsRead: Cardinal; pInputControl: PCONSOLE_READCONSOLE_CONTROL): BOOL; stdcall; external 'kernel32.dll' name 'ReadConsoleW';
-function WriteConsoleW(hConsoleOutput: HANDLE; lpBuffer: PWSTR; nNumberOfCharsToWrite: Cardinal; lpNumberOfCharsWritten: PCardinal; lpReserved: Pointer): BOOL; stdcall; external 'kernel32.dll' name 'WriteConsoleW';
+function ReadConsoleW(hConsoleInput: HANDLE; lpBuffer: Pointer; nNumberOfCharsToRead: Cardinal; out lpNumberOfCharsRead: Cardinal; pInputControl: PCONSOLE_READCONSOLE_CONTROL = nil): BOOL; stdcall; external 'kernel32.dll' name 'ReadConsoleW';
+function WriteConsoleW(hConsoleOutput: HANDLE; lpBuffer: PWSTR; nNumberOfCharsToWrite: Cardinal; lpNumberOfCharsWritten: PCardinal = nil; lpReserved: Pointer = nil): BOOL; stdcall; external 'kernel32.dll' name 'WriteConsoleW';
 function SetConsoleCtrlHandler(HandlerRoutine: PHANDLER_ROUTINE; Add: BOOL): BOOL; stdcall; external 'kernel32.dll' name 'SetConsoleCtrlHandler';
 function CreatePseudoConsole(aSize: COORD; hInput: HANDLE; hOutput: HANDLE; dwFlags: Cardinal; out phPC: HPCON): HRESULT; stdcall; external 'kernel32.dll' name 'CreatePseudoConsole';
 function ResizePseudoConsole(hPC: HPCON; aSize: COORD): HRESULT; stdcall; external 'kernel32.dll' name 'ResizePseudoConsole';
@@ -222,7 +222,7 @@ function ReleasePseudoConsole(hPC: HPCON): HRESULT; stdcall; external 'kernel32.
 function FillConsoleOutputCharacterW(hConsoleOutput: HANDLE; cCharacter: WideChar; nLength: Cardinal; dwWriteCoord: COORD; out lpNumberOfCharsWritten: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'FillConsoleOutputCharacterW';
 function FillConsoleOutputAttribute(hConsoleOutput: HANDLE; wAttribute: Word; nLength: Cardinal; dwWriteCoord: COORD; out lpNumberOfAttrsWritten: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'FillConsoleOutputAttribute';
 function GenerateConsoleCtrlEvent(dwCtrlEvent: Cardinal; dwProcessGroupId: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'GenerateConsoleCtrlEvent';
-function CreateConsoleScreenBuffer(dwDesiredAccess: Cardinal; dwShareMode: Cardinal; lpSecurityAttributes: PSECURITY_ATTRIBUTES; dwFlags: Cardinal; lpScreenBufferData: Pointer): HANDLE; stdcall; external 'kernel32.dll' name 'CreateConsoleScreenBuffer';
+function CreateConsoleScreenBuffer(dwDesiredAccess: Cardinal; dwShareMode: Cardinal; lpSecurityAttributes: PSECURITY_ATTRIBUTES; dwFlags: Cardinal; lpScreenBufferData: Pointer = nil): HANDLE; stdcall; external 'kernel32.dll' name 'CreateConsoleScreenBuffer';
 function SetConsoleActiveScreenBuffer(hConsoleOutput: HANDLE): BOOL; stdcall; external 'kernel32.dll' name 'SetConsoleActiveScreenBuffer';
 function FlushConsoleInputBuffer(hConsoleInput: HANDLE): BOOL; stdcall; external 'kernel32.dll' name 'FlushConsoleInputBuffer';
 function SetConsoleCP(wCodePageID: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'SetConsoleCP';
@@ -257,7 +257,7 @@ function GetConsoleSelectionInfo(out lpConsoleSelectionInfo: CONSOLE_SELECTION_I
 function GetConsoleHistoryInfo(out lpConsoleHistoryInfo: CONSOLE_HISTORY_INFO): BOOL; stdcall; external 'kernel32.dll' name 'GetConsoleHistoryInfo';
 function SetConsoleHistoryInfo(constref lpConsoleHistoryInfo: CONSOLE_HISTORY_INFO): BOOL; stdcall; external 'kernel32.dll' name 'SetConsoleHistoryInfo';
 function GetConsoleDisplayMode(out lpModeFlags: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'GetConsoleDisplayMode';
-function SetConsoleDisplayMode(hConsoleOutput: HANDLE; dwFlags: Cardinal; lpNewScreenBufferDimensions: PCOORD): BOOL; stdcall; external 'kernel32.dll' name 'SetConsoleDisplayMode';
+function SetConsoleDisplayMode(hConsoleOutput: HANDLE; dwFlags: Cardinal; lpNewScreenBufferDimensions: PCOORD = nil): BOOL; stdcall; external 'kernel32.dll' name 'SetConsoleDisplayMode';
 function GetConsoleWindow: HWND; stdcall; external 'kernel32.dll' name 'GetConsoleWindow';
 function AddConsoleAliasW(Source: PWSTR; Target: PWSTR; ExeName: PWSTR): BOOL; stdcall; external 'kernel32.dll' name 'AddConsoleAliasW';
 function GetConsoleAliasW(Source: PWSTR; TargetBuffer: PWSTR; TargetBufferLength: Cardinal; ExeName: PWSTR): Cardinal; stdcall; external 'kernel32.dll' name 'GetConsoleAliasW';
@@ -273,7 +273,7 @@ function GetConsoleProcessList(lpdwProcessList: PCardinal; dwProcessCount: Cardi
 function GetConsoleKeyboardLayoutNameW(pszLayout: PWSTR): BOOL; stdcall; external 'user32.dll' name 'GetConsoleKeyboardLayoutNameW';
 function InvalidateConsoleDIBits(hConsoleOutput: HANDLE; constref lpRect: SMALL_RECT): BOOL; stdcall; external 'kernel32.dll' name 'InvalidateConsoleDIBits';
 procedure SetLastConsoleEventActive; stdcall; external 'kernel32.dll' name 'SetLastConsoleEventActive';
-function VDMConsoleOperation(iFunction: Cardinal; lpData: Pointer): BOOL; stdcall; external 'kernel32.dll' name 'VDMConsoleOperation';
+function VDMConsoleOperation(iFunction: Cardinal; lpData: Pointer = nil): BOOL; stdcall; external 'kernel32.dll' name 'VDMConsoleOperation';
 function SetConsoleIcon(aHIcon: HICON): BOOL; stdcall; external 'kernel32.dll' name 'SetConsoleIcon';
 function SetConsoleFont(hConsoleOutput: HANDLE; nFont: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'SetConsoleFont';
 function GetConsoleFontInfo(hConsoleOutput: HANDLE; bMaximumWindow: BOOL; nLength: Cardinal; out lpConsoleFontInfo: CONSOLE_FONT_INFO): Cardinal; stdcall; external 'kernel32.dll' name 'GetConsoleFontInfo';
@@ -299,7 +299,7 @@ function SetConsoleCursorMode(hConsoleHandle: HANDLE; Blink: BOOL; DBEnable: BOO
 function GetConsoleCursorMode(hConsoleHandle: HANDLE; out pbBlink: BOOL; out pbDBEnable: BOOL): BOOL; stdcall; external 'kernel32.dll' name 'GetConsoleCursorMode';
 function RegisterConsoleOS2(fOs2Register: BOOL): BOOL; stdcall; external 'kernel32.dll' name 'RegisterConsoleOS2';
 function SetConsoleOS2OemFormat(fOs2OemFormat: BOOL): BOOL; stdcall; external 'kernel32.dll' name 'SetConsoleOS2OemFormat';
-function RegisterConsoleIME(hWndConsoleIME: HWND; lpdwConsoleThreadId: PCardinal): BOOL; stdcall; external 'kernel32.dll' name 'RegisterConsoleIME';
+function RegisterConsoleIME(hWndConsoleIME: HWND; lpdwConsoleThreadId: PCardinal = nil): BOOL; stdcall; external 'kernel32.dll' name 'RegisterConsoleIME';
 function UnregisterConsoleIME: BOOL; stdcall; external 'kernel32.dll' name 'UnregisterConsoleIME';
 function OpenConsoleW(lpConsoleDevice: PWSTR; dwDesiredAccess: Cardinal; bInheritHandle: BOOL; dwShareMode: Cardinal): HANDLE; stdcall; external 'kernel32.dll' name 'OpenConsoleW';
 function DuplicateConsoleHandle(hSourceHandle: HANDLE; dwDesiredAccess: Cardinal; bInheritHandle: BOOL; dwOptions: Cardinal): HANDLE; stdcall; external 'kernel32.dll' name 'DuplicateConsoleHandle';
@@ -309,7 +309,7 @@ function GetConsoleInputWaitHandle: HANDLE; stdcall; external 'kernel32.dll' nam
 function ConsoleControl(Command: CONSOLECONTROL_; ConsoleInformation: Pointer; ConsoleInformationLength: Cardinal): NTSTATUS; stdcall; external 'user32.dll' name 'ConsoleControl';
 function GetStdHandle(nStdHandle: STD_HANDLE): HANDLE; stdcall; external 'kernel32.dll' name 'GetStdHandle';
 function SetStdHandle(nStdHandle: STD_HANDLE; hHandle: HANDLE): BOOL; stdcall; external 'kernel32.dll' name 'SetStdHandle';
-function SetStdHandleEx(nStdHandle: STD_HANDLE; hHandle: HANDLE; phPrevValue: PHANDLE): BOOL; stdcall; external 'kernel32.dll' name 'SetStdHandleEx';
+function SetStdHandleEx(nStdHandle: STD_HANDLE; hHandle: HANDLE; phPrevValue: PHANDLE = nil): BOOL; stdcall; external 'kernel32.dll' name 'SetStdHandleEx';
 
 implementation
 

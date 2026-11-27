@@ -62,7 +62,7 @@ type
   CONTEXT_Anonymous_e__Union = record
     case Integer of
       0: (FltSave: XSAVE_FORMAT;);
-      1: (Anonymous: CONTEXT_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (Header: array[0..1] of M128A; Legacy: array[0..7] of M128A; Xmm0: M128A; Xmm1: M128A; Xmm2: M128A; Xmm3: M128A; Xmm4: M128A; Xmm5: M128A; Xmm6: M128A; Xmm7: M128A; Xmm8: M128A; Xmm9: M128A; Xmm10: M128A; Xmm11: M128A; Xmm12: M128A; Xmm13: M128A; Xmm14: M128A; Xmm15: M128A;);
   end;
   CONTEXT = record
     P1Home: UInt64;
@@ -132,7 +132,9 @@ type
   IMAGE_RUNTIME_FUNCTION_ENTRY = record
     BeginAddress: Cardinal;
     EndAddress: Cardinal;
-    Anonymous: IMAGE_RUNTIME_FUNCTION_ENTRY_Anonymous_e__Union;
+    case Integer of
+      0: (UnwindInfoAddress: Cardinal;);
+      1: (UnwindData: Cardinal;);
   end;
 
 const

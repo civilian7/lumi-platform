@@ -111,7 +111,12 @@ type
   end;
   MEM_EXTENDED_PARAMETER = record
     Anonymous1: MEM_EXTENDED_PARAMETER_Anonymous1_e__Struct;
-    Anonymous2: MEM_EXTENDED_PARAMETER_Anonymous2_e__Union;
+    case Integer of
+      0: (ULong64: UInt64;);
+      1: (Pointer: Pointer;);
+      2: (Size: NativeUInt;);
+      3: (Handle: HANDLE;);
+      4: (ULong: Cardinal;);
   end;
   NUMA_NODE_MEMORY_PERFORMANCE_MEASUREMENT_CONDITION_Flags_e__Struct = record
     _bitfield: Byte;
@@ -150,7 +155,9 @@ type
     cbOverhead: Byte;
     iRegionIndex: Byte;
     wFlags: Word;
-    Anonymous: PROCESS_HEAP_ENTRY_Anonymous_e__Union;
+    case Integer of
+      0: (Block: PROCESS_HEAP_ENTRY_Anonymous_e__Union_Block_e__Struct;);
+      1: (Region: PROCESS_HEAP_ENTRY_Anonymous_e__Union_Region_e__Struct;);
   end;
   PSECURE_MEMORY_CACHE_CALLBACK = function(Addr: Pointer; Range: NativeUInt): ByteBool; stdcall;
   WIN32_MEMORY_PARTITION_INFORMATION = record
@@ -182,7 +189,7 @@ type
   WIN32_MEMORY_REGION_INFORMATION_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: WIN32_MEMORY_REGION_INFORMATION_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   WIN32_MEMORY_REGION_INFORMATION = record
     AllocationBase: Pointer;
@@ -339,18 +346,18 @@ function HeapCreate(flOptions: HEAP_FLAGS; dwInitialSize: NativeUInt; dwMaximumS
 function HeapDestroy(hHeap: HANDLE): BOOL; stdcall; external 'kernel32.dll' name 'HeapDestroy';
 function HeapAlloc(hHeap: HANDLE; dwFlags: HEAP_FLAGS; dwBytes: NativeUInt): Pointer; stdcall; external 'kernel32.dll' name 'HeapAlloc';
 function HeapReAlloc(hHeap: HANDLE; dwFlags: HEAP_FLAGS; lpMem: Pointer; dwBytes: NativeUInt): Pointer; stdcall; external 'kernel32.dll' name 'HeapReAlloc';
-function HeapFree(hHeap: HANDLE; dwFlags: HEAP_FLAGS; lpMem: Pointer): BOOL; stdcall; external 'kernel32.dll' name 'HeapFree';
+function HeapFree(hHeap: HANDLE; dwFlags: HEAP_FLAGS; lpMem: Pointer = nil): BOOL; stdcall; external 'kernel32.dll' name 'HeapFree';
 function HeapSize(hHeap: HANDLE; dwFlags: HEAP_FLAGS; lpMem: Pointer): NativeUInt; stdcall; external 'kernel32.dll' name 'HeapSize';
 function GetProcessHeap: HANDLE; stdcall; external 'kernel32.dll' name 'GetProcessHeap';
 function HeapCompact(hHeap: HANDLE; dwFlags: HEAP_FLAGS): NativeUInt; stdcall; external 'kernel32.dll' name 'HeapCompact';
 function HeapSetInformation(HeapHandle: HANDLE; HeapInformationClass: HEAP_INFORMATION_CLASS; HeapInformation: Pointer; HeapInformationLength: NativeUInt): BOOL; stdcall; external 'kernel32.dll' name 'HeapSetInformation';
-function HeapValidate(hHeap: HANDLE; dwFlags: HEAP_FLAGS; lpMem: Pointer): BOOL; stdcall; external 'kernel32.dll' name 'HeapValidate';
+function HeapValidate(hHeap: HANDLE; dwFlags: HEAP_FLAGS; lpMem: Pointer = nil): BOOL; stdcall; external 'kernel32.dll' name 'HeapValidate';
 function HeapSummary(hHeap: HANDLE; dwFlags: Cardinal; out lpSummary: HEAP_SUMMARY): BOOL; stdcall; external 'kernel32.dll' name 'HeapSummary';
 function GetProcessHeaps(NumberOfHeaps: Cardinal; ProcessHeaps: PHANDLE): Cardinal; stdcall; external 'kernel32.dll' name 'GetProcessHeaps';
 function HeapLock(hHeap: HANDLE): BOOL; stdcall; external 'kernel32.dll' name 'HeapLock';
 function HeapUnlock(hHeap: HANDLE): BOOL; stdcall; external 'kernel32.dll' name 'HeapUnlock';
 function HeapWalk(hHeap: HANDLE; var lpEntry: PROCESS_HEAP_ENTRY): BOOL; stdcall; external 'kernel32.dll' name 'HeapWalk';
-function HeapQueryInformation(HeapHandle: HANDLE; HeapInformationClass: HEAP_INFORMATION_CLASS; HeapInformation: Pointer; HeapInformationLength: NativeUInt; ReturnLength: PNativeUInt): BOOL; stdcall; external 'kernel32.dll' name 'HeapQueryInformation';
+function HeapQueryInformation(HeapHandle: HANDLE; HeapInformationClass: HEAP_INFORMATION_CLASS; HeapInformation: Pointer; HeapInformationLength: NativeUInt; ReturnLength: PNativeUInt = nil): BOOL; stdcall; external 'kernel32.dll' name 'HeapQueryInformation';
 function VirtualAlloc(lpAddress: Pointer; dwSize: NativeUInt; flAllocationType: VIRTUAL_ALLOCATION_TYPE; flProtect: PAGE_PROTECTION_FLAGS): Pointer; stdcall; external 'kernel32.dll' name 'VirtualAlloc';
 function VirtualProtect(lpAddress: Pointer; dwSize: NativeUInt; flNewProtect: PAGE_PROTECTION_FLAGS; out lpflOldProtect: PAGE_PROTECTION_FLAGS): BOOL; stdcall; external 'kernel32.dll' name 'VirtualProtect';
 function VirtualFree(lpAddress: Pointer; dwSize: NativeUInt; dwFreeType: VIRTUAL_FREE_TYPE): BOOL; stdcall; external 'kernel32.dll' name 'VirtualFree';
@@ -361,7 +368,7 @@ function VirtualQueryEx(hProcess: HANDLE; lpAddress: Pointer; lpBuffer: PMEMORY_
 function CreateFileMappingW(hFile: HANDLE; lpFileMappingAttributes: PSECURITY_ATTRIBUTES; flProtect: PAGE_PROTECTION_FLAGS; dwMaximumSizeHigh: Cardinal; dwMaximumSizeLow: Cardinal; lpName: PWSTR): HANDLE; stdcall; external 'kernel32.dll' name 'CreateFileMappingW';
 function OpenFileMappingW(dwDesiredAccess: Cardinal; bInheritHandle: BOOL; lpName: PWSTR): HANDLE; stdcall; external 'kernel32.dll' name 'OpenFileMappingW';
 function MapViewOfFile(hFileMappingObject: HANDLE; dwDesiredAccess: FILE_MAP; dwFileOffsetHigh: Cardinal; dwFileOffsetLow: Cardinal; dwNumberOfBytesToMap: NativeUInt): MEMORY_MAPPED_VIEW_ADDRESS; stdcall; external 'kernel32.dll' name 'MapViewOfFile';
-function MapViewOfFileEx(hFileMappingObject: HANDLE; dwDesiredAccess: FILE_MAP; dwFileOffsetHigh: Cardinal; dwFileOffsetLow: Cardinal; dwNumberOfBytesToMap: NativeUInt; lpBaseAddress: Pointer): MEMORY_MAPPED_VIEW_ADDRESS; stdcall; external 'kernel32.dll' name 'MapViewOfFileEx';
+function MapViewOfFileEx(hFileMappingObject: HANDLE; dwDesiredAccess: FILE_MAP; dwFileOffsetHigh: Cardinal; dwFileOffsetLow: Cardinal; dwNumberOfBytesToMap: NativeUInt; lpBaseAddress: Pointer = nil): MEMORY_MAPPED_VIEW_ADDRESS; stdcall; external 'kernel32.dll' name 'MapViewOfFileEx';
 function VirtualFreeEx(hProcess: HANDLE; lpAddress: Pointer; dwSize: NativeUInt; dwFreeType: VIRTUAL_FREE_TYPE): BOOL; stdcall; external 'kernel32.dll' name 'VirtualFreeEx';
 function FlushViewOfFile(lpBaseAddress: Pointer; dwNumberOfBytesToFlush: NativeUInt): BOOL; stdcall; external 'kernel32.dll' name 'FlushViewOfFile';
 function UnmapViewOfFile(lpBaseAddress: MEMORY_MAPPED_VIEW_ADDRESS): BOOL; stdcall; external 'kernel32.dll' name 'UnmapViewOfFile';
@@ -370,7 +377,7 @@ function GetProcessWorkingSetSizeEx(hProcess: HANDLE; out lpMinimumWorkingSetSiz
 function SetProcessWorkingSetSizeEx(hProcess: HANDLE; dwMinimumWorkingSetSize: NativeUInt; dwMaximumWorkingSetSize: NativeUInt; Flags: SETPROCESSWORKINGSETSIZEEX_FLAGS): BOOL; stdcall; external 'kernel32.dll' name 'SetProcessWorkingSetSizeEx';
 function VirtualLock(lpAddress: Pointer; dwSize: NativeUInt): BOOL; stdcall; external 'kernel32.dll' name 'VirtualLock';
 function VirtualUnlock(lpAddress: Pointer; dwSize: NativeUInt): BOOL; stdcall; external 'kernel32.dll' name 'VirtualUnlock';
-function GetWriteWatch(dwFlags: Cardinal; lpBaseAddress: Pointer; dwRegionSize: NativeUInt; lpAddresses: PPointer; lpdwCount: PNativeUInt; lpdwGranularity: PCardinal): Cardinal; stdcall; external 'kernel32.dll' name 'GetWriteWatch';
+function GetWriteWatch(dwFlags: Cardinal; lpBaseAddress: Pointer; dwRegionSize: NativeUInt; lpAddresses: PPointer = nil; lpdwCount: PNativeUInt = nil; lpdwGranularity: PCardinal = nil): Cardinal; stdcall; external 'kernel32.dll' name 'GetWriteWatch';
 function ResetWriteWatch(lpBaseAddress: Pointer; dwRegionSize: NativeUInt): Cardinal; stdcall; external 'kernel32.dll' name 'ResetWriteWatch';
 function CreateMemoryResourceNotification(NotificationType: MEMORY_RESOURCE_NOTIFICATION_TYPE): HANDLE; stdcall; external 'kernel32.dll' name 'CreateMemoryResourceNotification';
 function QueryMemoryResourceNotification(ResourceNotificationHandle: HANDLE; out ResourceState: BOOL): BOOL; stdcall; external 'kernel32.dll' name 'QueryMemoryResourceNotification';
@@ -383,7 +390,7 @@ function MapViewOfFileFromApp(hFileMappingObject: HANDLE; DesiredAccess: FILE_MA
 function UnmapViewOfFileEx(BaseAddress: MEMORY_MAPPED_VIEW_ADDRESS; UnmapFlags: UNMAP_VIEW_OF_FILE_FLAGS): BOOL; stdcall; external 'kernel32.dll' name 'UnmapViewOfFileEx';
 function AllocateUserPhysicalPages(hProcess: HANDLE; NumberOfPages: PNativeUInt; PageArray: PNativeUInt): BOOL; stdcall; external 'kernel32.dll' name 'AllocateUserPhysicalPages';
 function FreeUserPhysicalPages(hProcess: HANDLE; NumberOfPages: PNativeUInt; PageArray: PNativeUInt): BOOL; stdcall; external 'kernel32.dll' name 'FreeUserPhysicalPages';
-function MapUserPhysicalPages(VirtualAddress: Pointer; NumberOfPages: NativeUInt; PageArray: PNativeUInt): BOOL; stdcall; external 'kernel32.dll' name 'MapUserPhysicalPages';
+function MapUserPhysicalPages(VirtualAddress: Pointer; NumberOfPages: NativeUInt; PageArray: PNativeUInt = nil): BOOL; stdcall; external 'kernel32.dll' name 'MapUserPhysicalPages';
 function AllocateUserPhysicalPagesNuma(hProcess: HANDLE; NumberOfPages: PNativeUInt; PageArray: PNativeUInt; nndPreferred: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'AllocateUserPhysicalPagesNuma';
 function VirtualAllocExNuma(hProcess: HANDLE; lpAddress: Pointer; dwSize: NativeUInt; flAllocationType: VIRTUAL_ALLOCATION_TYPE; flProtect: Cardinal; nndPreferred: Cardinal): Pointer; stdcall; external 'kernel32.dll' name 'VirtualAllocExNuma';
 function GetMemoryErrorHandlingCapabilities(out Capabilities: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'GetMemoryErrorHandlingCapabilities';
@@ -397,7 +404,7 @@ function SetProcessValidCallTargetsForMappedView(Process: HANDLE; VirtualAddress
 function VirtualAllocFromApp(BaseAddress: Pointer; aSize: NativeUInt; AllocationType: VIRTUAL_ALLOCATION_TYPE; Protection: Cardinal): Pointer; stdcall; external 'api-ms-win-core-memory-l1-1-3.dll' name 'VirtualAllocFromApp';
 function VirtualProtectFromApp(aAddress: Pointer; aSize: NativeUInt; NewProtection: Cardinal; out OldProtection: Cardinal): BOOL; stdcall; external 'api-ms-win-core-memory-l1-1-3.dll' name 'VirtualProtectFromApp';
 function OpenFileMappingFromApp(DesiredAccess: Cardinal; InheritHandle: BOOL; Name: PWSTR): HANDLE; stdcall; external 'api-ms-win-core-memory-l1-1-3.dll' name 'OpenFileMappingFromApp';
-function QueryVirtualMemoryInformation(Process: HANDLE; VirtualAddress: Pointer; MemoryInformationClass: WIN32_MEMORY_INFORMATION_CLASS; MemoryInformation: Pointer; MemoryInformationSize: NativeUInt; ReturnSize: PNativeUInt): BOOL; stdcall; external 'api-ms-win-core-memory-l1-1-4.dll' name 'QueryVirtualMemoryInformation';
+function QueryVirtualMemoryInformation(Process: HANDLE; VirtualAddress: Pointer; MemoryInformationClass: WIN32_MEMORY_INFORMATION_CLASS; MemoryInformation: Pointer; MemoryInformationSize: NativeUInt; ReturnSize: PNativeUInt = nil): BOOL; stdcall; external 'api-ms-win-core-memory-l1-1-4.dll' name 'QueryVirtualMemoryInformation';
 function MapViewOfFileNuma2(FileMappingHandle: HANDLE; ProcessHandle: HANDLE; Offset: UInt64; BaseAddress: Pointer; ViewSize: NativeUInt; AllocationType: Cardinal; PageProtection: Cardinal; PreferredNode: Cardinal): MEMORY_MAPPED_VIEW_ADDRESS; stdcall; external 'api-ms-win-core-memory-l1-1-5.dll' name 'MapViewOfFileNuma2';
 function UnmapViewOfFile2(Process: HANDLE; BaseAddress: MEMORY_MAPPED_VIEW_ADDRESS; UnmapFlags: UNMAP_VIEW_OF_FILE_FLAGS): BOOL; stdcall; external 'api-ms-win-core-memory-l1-1-5.dll' name 'UnmapViewOfFile2';
 function VirtualUnlockEx(Process: HANDLE; aAddress: Pointer; aSize: NativeUInt): BOOL; stdcall; external 'api-ms-win-core-memory-l1-1-5.dll' name 'VirtualUnlockEx';
@@ -437,7 +444,7 @@ function IsBadReadPtr(lp: Pointer; ucb: NativeUInt): BOOL; stdcall; external 'ke
 function IsBadWritePtr(lp: Pointer; ucb: NativeUInt): BOOL; stdcall; external 'kernel32.dll' name 'IsBadWritePtr';
 function IsBadCodePtr(lpfn: FARPROC): BOOL; stdcall; external 'kernel32.dll' name 'IsBadCodePtr';
 function IsBadStringPtrW(lpsz: PWSTR; ucchMax: NativeUInt): BOOL; stdcall; external 'kernel32.dll' name 'IsBadStringPtrW';
-function MapUserPhysicalPagesScatter(VirtualAddresses: PPointer; NumberOfPages: NativeUInt; PageArray: PNativeUInt): BOOL; stdcall; external 'kernel32.dll' name 'MapUserPhysicalPagesScatter';
+function MapUserPhysicalPagesScatter(VirtualAddresses: PPointer; NumberOfPages: NativeUInt; PageArray: PNativeUInt = nil): BOOL; stdcall; external 'kernel32.dll' name 'MapUserPhysicalPagesScatter';
 function AddSecureMemoryCacheCallback(aPfnCallBack: PSECURE_MEMORY_CACHE_CALLBACK): BOOL; stdcall; external 'kernel32.dll' name 'AddSecureMemoryCacheCallback';
 function RemoveSecureMemoryCacheCallback(aPfnCallBack: PSECURE_MEMORY_CACHE_CALLBACK): BOOL; stdcall; external 'kernel32.dll' name 'RemoveSecureMemoryCacheCallback';
 

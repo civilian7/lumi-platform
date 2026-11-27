@@ -199,9 +199,9 @@ function CreateEnvironmentBlock(out lpEnvironment; hToken: HANDLE; bInherit: BOO
 function DestroyEnvironmentBlock(lpEnvironment: Pointer): BOOL; stdcall; external 'userenv.dll' name 'DestroyEnvironmentBlock';
 function ExpandEnvironmentStringsForUserW(hToken: HANDLE; lpSrc: PWSTR; lpDest: PWSTR; dwSize: Cardinal): BOOL; stdcall; external 'userenv.dll' name 'ExpandEnvironmentStringsForUserW';
 function IsEnclaveTypeSupported(flEnclaveType: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'IsEnclaveTypeSupported';
-function CreateEnclave(hProcess: HANDLE; lpAddress: Pointer; dwSize: NativeUInt; dwInitialCommitment: NativeUInt; flEnclaveType: Cardinal; lpEnclaveInformation: Pointer; dwInfoLength: Cardinal; lpEnclaveError: PCardinal): Pointer; stdcall; external 'kernel32.dll' name 'CreateEnclave';
-function LoadEnclaveData(hProcess: HANDLE; lpAddress: Pointer; lpBuffer: Pointer; nSize: NativeUInt; flProtect: Cardinal; lpPageInformation: Pointer; dwInfoLength: Cardinal; out lpNumberOfBytesWritten: NativeUInt; lpEnclaveError: PCardinal): BOOL; stdcall; external 'kernel32.dll' name 'LoadEnclaveData';
-function InitializeEnclave(hProcess: HANDLE; lpAddress: Pointer; lpEnclaveInformation: Pointer; dwInfoLength: Cardinal; lpEnclaveError: PCardinal): BOOL; stdcall; external 'kernel32.dll' name 'InitializeEnclave';
+function CreateEnclave(hProcess: HANDLE; lpAddress: Pointer; dwSize: NativeUInt; dwInitialCommitment: NativeUInt; flEnclaveType: Cardinal; lpEnclaveInformation: Pointer; dwInfoLength: Cardinal; lpEnclaveError: PCardinal = nil): Pointer; stdcall; external 'kernel32.dll' name 'CreateEnclave';
+function LoadEnclaveData(hProcess: HANDLE; lpAddress: Pointer; lpBuffer: Pointer; nSize: NativeUInt; flProtect: Cardinal; lpPageInformation: Pointer; dwInfoLength: Cardinal; out lpNumberOfBytesWritten: NativeUInt; lpEnclaveError: PCardinal = nil): BOOL; stdcall; external 'kernel32.dll' name 'LoadEnclaveData';
+function InitializeEnclave(hProcess: HANDLE; lpAddress: Pointer; lpEnclaveInformation: Pointer; dwInfoLength: Cardinal; lpEnclaveError: PCardinal = nil): BOOL; stdcall; external 'kernel32.dll' name 'InitializeEnclave';
 function LoadEnclaveImageW(lpEnclaveAddress: Pointer; lpImageName: PWSTR): BOOL; stdcall; external 'api-ms-win-core-enclave-l1-1-1.dll' name 'LoadEnclaveImageW';
 function CallEnclave(lpRoutine: NativeInt; lpParameter: Pointer; fWaitForThread: BOOL; out lpReturnValue): BOOL; stdcall; external 'vertdll.dll' name 'CallEnclave';
 function TerminateEnclave(lpAddress: Pointer; fWait: BOOL): BOOL; stdcall; external 'vertdll.dll' name 'TerminateEnclave';
@@ -209,11 +209,11 @@ function DeleteEnclave(lpAddress: Pointer): BOOL; stdcall; external 'api-ms-win-
 function EnclaveGetAttestationReport(EnclaveData: PByte; Report: Pointer; BufferSize: Cardinal; out OutputSize: Cardinal): HRESULT; stdcall; external 'vertdll.dll' name 'EnclaveGetAttestationReport';
 function EnclaveVerifyAttestationReport(EnclaveType: Cardinal; Report: Pointer; ReportSize: Cardinal): HRESULT; stdcall; external 'vertdll.dll' name 'EnclaveVerifyAttestationReport';
 function EnclaveSealData(DataToEncrypt: Pointer; DataToEncryptSize: Cardinal; IdentityPolicy: ENCLAVE_SEALING_IDENTITY_POLICY; RuntimePolicy: Cardinal; ProtectedBlob: Pointer; BufferSize: Cardinal; out ProtectedBlobSize: Cardinal): HRESULT; stdcall; external 'vertdll.dll' name 'EnclaveSealData';
-function EnclaveUnsealData(ProtectedBlob: Pointer; ProtectedBlobSize: Cardinal; DecryptedData: Pointer; BufferSize: Cardinal; out DecryptedDataSize: Cardinal; SealingIdentity: PENCLAVE_IDENTITY; UnsealingFlags: PCardinal): HRESULT; stdcall; external 'vertdll.dll' name 'EnclaveUnsealData';
+function EnclaveUnsealData(ProtectedBlob: Pointer; ProtectedBlobSize: Cardinal; DecryptedData: Pointer; BufferSize: Cardinal; out DecryptedDataSize: Cardinal; SealingIdentity: PENCLAVE_IDENTITY = nil; UnsealingFlags: PCardinal = nil): HRESULT; stdcall; external 'vertdll.dll' name 'EnclaveUnsealData';
 function EnclaveEncryptDataForTrustlet(DataToEncrypt: Pointer; DataToEncryptSize: Cardinal; constref TrustletBindingData: TRUSTLET_BINDING_DATA; EncryptedData: Pointer; BufferSize: Cardinal; out EncryptedDataSize: Cardinal): HRESULT; stdcall; external 'vertdll.dll' name 'EnclaveEncryptDataForTrustlet';
 function EnclaveGetEnclaveInformation(InformationSize: Cardinal; EnclaveInformation: PENCLAVE_INFORMATION): HRESULT; stdcall; external 'vertdll.dll' name 'EnclaveGetEnclaveInformation';
 function EnclaveUsesAttestedKeys: ByteBool; stdcall; external 'vertdll.dll' name 'EnclaveUsesAttestedKeys';
-function EnclaveRestrictContainingProcessAccess(RestrictAccess: BOOL; PreviouslyRestricted: PBOOL): HRESULT; stdcall; external 'vertdll.dll' name 'EnclaveRestrictContainingProcessAccess';
+function EnclaveRestrictContainingProcessAccess(RestrictAccess: BOOL; PreviouslyRestricted: PBOOL = nil): HRESULT; stdcall; external 'vertdll.dll' name 'EnclaveRestrictContainingProcessAccess';
 function EnclaveCopyIntoEnclave(EnclaveAddress: Pointer; UnsecureAddress: Pointer; NumberOfBytes: NativeUInt): HRESULT; stdcall; external 'vertdll.dll' name 'EnclaveCopyIntoEnclave';
 function EnclaveCopyOutOfEnclave(UnsecureAddress: Pointer; EnclaveAddress: Pointer; NumberOfBytes: NativeUInt): HRESULT; stdcall; external 'vertdll.dll' name 'EnclaveCopyOutOfEnclave';
 

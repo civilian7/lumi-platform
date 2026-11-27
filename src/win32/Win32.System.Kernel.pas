@@ -87,7 +87,9 @@ type
       1: (DoNotUseThisField: Double;);
   end;
   QUAD = record
-    Anonymous: QUAD_Anonymous_e__Union;
+    case Integer of
+      0: (UseThisFieldToCopy: Int64;);
+      1: (DoNotUseThisField: Double;);
   end;
   RTL_BALANCED_NODE_Anonymous1_e__Union_Anonymous_e__Struct = record
     Left: PRTL_BALANCED_NODE;
@@ -96,7 +98,7 @@ type
   RTL_BALANCED_NODE_Anonymous1_e__Union = record
     case Integer of
       0: (Children: array[0..1] of PRTL_BALANCED_NODE;);
-      1: (Anonymous: RTL_BALANCED_NODE_Anonymous1_e__Union_Anonymous_e__Struct;);
+      1: (Left: PRTL_BALANCED_NODE; Right: PRTL_BALANCED_NODE;);
   end;
   RTL_BALANCED_NODE_Anonymous2_e__Union = record
     case Integer of
@@ -105,7 +107,9 @@ type
   end;
   RTL_BALANCED_NODE = record
     Anonymous1: RTL_BALANCED_NODE_Anonymous1_e__Union;
-    Anonymous2: RTL_BALANCED_NODE_Anonymous2_e__Union;
+    case Integer of
+      0: (_bitfield: Byte;);
+      1: (ParentValue: NativeUInt;);
   end;
   SINGLE_LIST_ENTRY = record
     Next: PSINGLE_LIST_ENTRY;
@@ -127,7 +131,7 @@ type
   end;
   SLIST_HEADER = record
     case Integer of
-      0: (Anonymous: SLIST_HEADER_Anonymous_e__Struct;);
+      0: (Alignment: UInt64; Region: UInt64;);
       1: (HeaderX64: SLIST_HEADER_HeaderX64_e__Struct;);
   end;
   &STRING = record

@@ -284,11 +284,9 @@ type
   IRpcSyntaxNegotiate = Win32.Core.Shell.IRpcSyntaxNegotiate;
   IRunnableObject = Win32.Core.Shell.IRunnableObject;
   IRunningObjectTable = Win32.Core.Shell.IRunningObjectTable;
-  ISequentialStream = Win32.Core.Shell.ISequentialStream;
   IServerSecurity = Win32.Core.Shell.IServerSecurity;
   IServiceProvider = Win32.Core.Shell.IServiceProvider;
   IStdMarshalInfo = Win32.Core.Shell.IStdMarshalInfo;
-  IStream = Win32.Core.Shell.IStream;
   ISupportActivateAsActivatorPackaged = Win32.Core.Shell.ISupportActivateAsActivatorPackaged;
   ISupportActivationFromPackage = Win32.Core.Shell.ISupportActivationFromPackage;
   ISupportAllowLowerTrustActivation = Win32.Core.Shell.ISupportAllowLowerTrustActivation;
@@ -782,7 +780,7 @@ const
   DMUS_ERRBASE = 4096;
 
 function CoBuildVersion: Cardinal; stdcall; external 'ole32.dll' name 'CoBuildVersion';
-function CoInitialize(pvReserved: Pointer): HRESULT; stdcall; external 'ole32.dll' name 'CoInitialize';
+function CoInitialize(pvReserved: Pointer = nil): HRESULT; stdcall; external 'ole32.dll' name 'CoInitialize';
 function CoRegisterMallocSpy(pMallocSpy: IMallocSpy): HRESULT; stdcall; external 'ole32.dll' name 'CoRegisterMallocSpy';
 function CoRevokeMallocSpy: HRESULT; stdcall; external 'ole32.dll' name 'CoRevokeMallocSpy';
 function CoRegisterInitializeSpy(pSpy: IInitializeSpy; out puliCookie: UInt64): HRESULT; stdcall; external 'ole32.dll' name 'CoRegisterInitializeSpy';
@@ -791,7 +789,7 @@ function CoGetSystemSecurityPermissions(comSDType: COMSD; var ppSD: PSECURITY_DE
 function CoLoadLibrary(lpszLibName: PWSTR; bAutoFree: BOOL): HMODULE; stdcall; external 'ole32.dll' name 'CoLoadLibrary';
 procedure CoFreeLibrary(hInst: HMODULE); stdcall; external 'ole32.dll' name 'CoFreeLibrary';
 procedure CoFreeAllLibraries; stdcall; external 'ole32.dll' name 'CoFreeAllLibraries';
-function CoAllowSetForegroundWindow(pUnk: IUnknown; lpvReserved: Pointer): HRESULT; stdcall; external 'ole32.dll' name 'CoAllowSetForegroundWindow';
+function CoAllowSetForegroundWindow(pUnk: IUnknown; lpvReserved: Pointer = nil): HRESULT; stdcall; external 'ole32.dll' name 'CoAllowSetForegroundWindow';
 function DcomChannelSetHResult(pvReserved: Pointer; pulReserved: PCardinal; appsHR: HRESULT): HRESULT; stdcall; external 'ole32.dll' name 'DcomChannelSetHResult';
 function CoIsOle1Class(constref rclsid: TGUID): BOOL; stdcall; external 'ole32.dll' name 'CoIsOle1Class';
 function CLSIDFromProgIDEx(lpszProgID: PWSTR; out lpclsid: TGUID): HRESULT; stdcall; external 'ole32.dll' name 'CLSIDFromProgIDEx';
@@ -848,12 +846,12 @@ function CoCreateFreeThreadedMarshaler(punkOuter: IUnknown; out ppunkMarshal: IU
 procedure CoFreeUnusedLibraries; stdcall; external 'ole32.dll' name 'CoFreeUnusedLibraries';
 procedure CoFreeUnusedLibrariesEx(dwUnloadDelay: Cardinal; dwReserved: Cardinal); stdcall; external 'ole32.dll' name 'CoFreeUnusedLibrariesEx';
 function CoDisconnectContext(dwTimeout: Cardinal): HRESULT; stdcall; external 'ole32.dll' name 'CoDisconnectContext';
-function CoInitializeSecurity(pSecDesc: PSECURITY_DESCRIPTOR; cAuthSvc: Integer; asAuthSvc: PSOLE_AUTHENTICATION_SERVICE; pReserved1: Pointer; dwAuthnLevel: RPC_C_AUTHN_LEVEL; dwImpLevel: RPC_C_IMP_LEVEL; pAuthList: Pointer; dwCapabilities: Cardinal; pReserved3: Pointer): HRESULT; stdcall; external 'ole32.dll' name 'CoInitializeSecurity';
+function CoInitializeSecurity(pSecDesc: PSECURITY_DESCRIPTOR; cAuthSvc: Integer; asAuthSvc: PSOLE_AUTHENTICATION_SERVICE; pReserved1: Pointer; dwAuthnLevel: RPC_C_AUTHN_LEVEL; dwImpLevel: RPC_C_IMP_LEVEL; pAuthList: Pointer; dwCapabilities: Cardinal; pReserved3: Pointer = nil): HRESULT; stdcall; external 'ole32.dll' name 'CoInitializeSecurity';
 function CoGetCallContext(constref riid: TGUID; out ppInterface): HRESULT; stdcall; external 'ole32.dll' name 'CoGetCallContext';
-function CoQueryProxyBlanket(pProxy: IUnknown; pwAuthnSvc: PCardinal; pAuthzSvc: PCardinal; pServerPrincName: PPWSTR; pAuthnLevel: PCardinal; pImpLevel: PCardinal; pAuthInfo: PPointer; pCapabilites: PCardinal): HRESULT; stdcall; external 'ole32.dll' name 'CoQueryProxyBlanket';
+function CoQueryProxyBlanket(pProxy: IUnknown; pwAuthnSvc: PCardinal = nil; pAuthzSvc: PCardinal = nil; pServerPrincName: PPWSTR = nil; pAuthnLevel: PCardinal = nil; pImpLevel: PCardinal = nil; pAuthInfo: PPointer = nil; pCapabilites: PCardinal = nil): HRESULT; stdcall; external 'ole32.dll' name 'CoQueryProxyBlanket';
 function CoSetProxyBlanket(pProxy: IUnknown; dwAuthnSvc: Cardinal; dwAuthzSvc: Cardinal; pServerPrincName: PWSTR; dwAuthnLevel: RPC_C_AUTHN_LEVEL; dwImpLevel: RPC_C_IMP_LEVEL; pAuthInfo: Pointer; dwCapabilities: Cardinal): HRESULT; stdcall; external 'ole32.dll' name 'CoSetProxyBlanket';
 function CoCopyProxy(pProxy: IUnknown; out ppCopy: IUnknown): HRESULT; stdcall; external 'ole32.dll' name 'CoCopyProxy';
-function CoQueryClientBlanket(pAuthnSvc: PCardinal; pAuthzSvc: PCardinal; pServerPrincName: PPWSTR; pAuthnLevel: PCardinal; pImpLevel: PCardinal; pPrivs: PPointer; pCapabilities: PCardinal): HRESULT; stdcall; external 'ole32.dll' name 'CoQueryClientBlanket';
+function CoQueryClientBlanket(pAuthnSvc: PCardinal = nil; pAuthzSvc: PCardinal = nil; pServerPrincName: PPWSTR = nil; pAuthnLevel: PCardinal = nil; pImpLevel: PCardinal = nil; pPrivs: PPointer = nil; pCapabilities: PCardinal = nil): HRESULT; stdcall; external 'ole32.dll' name 'CoQueryClientBlanket';
 function CoImpersonateClient: HRESULT; stdcall; external 'ole32.dll' name 'CoImpersonateClient';
 function CoRevertToSelf: HRESULT; stdcall; external 'ole32.dll' name 'CoRevertToSelf';
 function CoQueryAuthenticationServices(out pcAuthSvc: Cardinal; asAuthSvc: PPSOLE_AUTHENTICATION_SERVICE): HRESULT; stdcall; external 'ole32.dll' name 'CoQueryAuthenticationServices';
@@ -863,11 +861,11 @@ function CoCreateInstanceEx(constref Clsid: TGUID; punkOuter: IUnknown; dwClsCtx
 function CoCreateInstanceFromApp(constref Clsid: TGUID; punkOuter: IUnknown; dwClsCtx: CLSCTX; reserved: Pointer; dwCount: Cardinal; pResults: PMULTI_QI): HRESULT; stdcall; external 'ole32.dll' name 'CoCreateInstanceFromApp';
 function CoRegisterActivationFilter(pActivationFilter: IActivationFilter): HRESULT; stdcall; external 'ole32.dll' name 'CoRegisterActivationFilter';
 function CoGetCancelObject(dwThreadId: Cardinal; constref iid: TGUID; out ppUnk): HRESULT; stdcall; external 'ole32.dll' name 'CoGetCancelObject';
-function CoSetCancelObject(pUnk: IUnknown): HRESULT; stdcall; external 'ole32.dll' name 'CoSetCancelObject';
+function CoSetCancelObject(pUnk: IUnknown = nil): HRESULT; stdcall; external 'ole32.dll' name 'CoSetCancelObject';
 function CoCancelCall(dwThreadId: Cardinal; ulTimeout: Cardinal): HRESULT; stdcall; external 'ole32.dll' name 'CoCancelCall';
 function CoTestCancel: HRESULT; stdcall; external 'ole32.dll' name 'CoTestCancel';
-function CoEnableCallCancellation(pReserved: Pointer): HRESULT; stdcall; external 'ole32.dll' name 'CoEnableCallCancellation';
-function CoDisableCallCancellation(pReserved: Pointer): HRESULT; stdcall; external 'ole32.dll' name 'CoDisableCallCancellation';
+function CoEnableCallCancellation(pReserved: Pointer = nil): HRESULT; stdcall; external 'ole32.dll' name 'CoEnableCallCancellation';
+function CoDisableCallCancellation(pReserved: Pointer = nil): HRESULT; stdcall; external 'ole32.dll' name 'CoDisableCallCancellation';
 function StringFromCLSID(constref rclsid: TGUID; out lplpsz: PWSTR): HRESULT; stdcall; external 'ole32.dll' name 'StringFromCLSID';
 function CLSIDFromString(lpsz: PWSTR; out pclsid: TGUID): HRESULT; stdcall; external 'ole32.dll' name 'CLSIDFromString';
 function StringFromIID(constref rclsid: TGUID; out lplpsz: PWSTR): HRESULT; stdcall; external 'ole32.dll' name 'StringFromIID';
@@ -882,14 +880,14 @@ function CoGetTreatAsClass(constref clsidOld: TGUID; out pClsidNew: TGUID): HRES
 function CoInvalidateRemoteMachineBindings(pszMachineName: PWSTR): HRESULT; stdcall; external 'ole32.dll' name 'CoInvalidateRemoteMachineBindings';
 function CoTaskMemAlloc(cb: NativeUInt): Pointer; stdcall; external 'ole32.dll' name 'CoTaskMemAlloc';
 function CoTaskMemRealloc(pv: Pointer; cb: NativeUInt): Pointer; stdcall; external 'ole32.dll' name 'CoTaskMemRealloc';
-procedure CoTaskMemFree(pv: Pointer); stdcall; external 'ole32.dll' name 'CoTaskMemFree';
+procedure CoTaskMemFree(pv: Pointer = nil); stdcall; external 'ole32.dll' name 'CoTaskMemFree';
 function CoRegisterDeviceCatalog(deviceInstanceId: PWSTR; out cookie: CO_DEVICE_CATALOG_COOKIE): HRESULT; stdcall; external 'ole32.dll' name 'CoRegisterDeviceCatalog';
 function CoRevokeDeviceCatalog(cookie: CO_DEVICE_CATALOG_COOKIE): HRESULT; stdcall; external 'ole32.dll' name 'CoRevokeDeviceCatalog';
 function CreateUri(pwzURI: PWSTR; dwFlags: URI_CREATE_FLAGS; dwReserved: NativeUInt; out ppURI: IUri): HRESULT; stdcall; external 'urlmon.dll' name 'CreateUri';
 function CreateUriWithFragment(pwzURI: PWSTR; pwzFragment: PWSTR; dwFlags: Cardinal; dwReserved: NativeUInt; out ppURI: IUri): HRESULT; stdcall; external 'urlmon.dll' name 'CreateUriWithFragment';
 function CreateUriFromMultiByteString(pszANSIInputUri: PSTR; dwEncodingFlags: Cardinal; dwCodePage: Cardinal; dwCreateFlags: Cardinal; dwReserved: NativeUInt; out ppUri: IUri): HRESULT; stdcall; external 'urlmon.dll' name 'CreateUriFromMultiByteString';
 function CreateIUriBuilder(pIUri: IUri; dwFlags: Cardinal; dwReserved: NativeUInt; out ppIUriBuilder: IUriBuilder): HRESULT; stdcall; external 'urlmon.dll' name 'CreateIUriBuilder';
-function SetErrorInfo(dwReserved: Cardinal; perrinfo: IErrorInfo): HRESULT; stdcall; external 'oleaut32.dll' name 'SetErrorInfo';
+function SetErrorInfo(dwReserved: Cardinal; perrinfo: IErrorInfo = nil): HRESULT; stdcall; external 'oleaut32.dll' name 'SetErrorInfo';
 function GetErrorInfo(dwReserved: Cardinal; out pperrinfo: IErrorInfo): HRESULT; stdcall; external 'oleaut32.dll' name 'GetErrorInfo';
 
 implementation

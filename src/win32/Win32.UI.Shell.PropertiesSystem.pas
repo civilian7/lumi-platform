@@ -308,8 +308,8 @@ function PSPropertyBag_ReadPOINTS(propBag: IPropertyBag; propName: PWSTR; out va
 function PSPropertyBag_WritePOINTS(propBag: IPropertyBag; propName: PWSTR; constref value: POINTS): HRESULT; stdcall; external 'propsys.dll' name 'PSPropertyBag_WritePOINTS';
 function PSPropertyBag_ReadRECTL(propBag: IPropertyBag; propName: PWSTR; out value: RECTL): HRESULT; stdcall; external 'propsys.dll' name 'PSPropertyBag_ReadRECTL';
 function PSPropertyBag_WriteRECTL(propBag: IPropertyBag; propName: PWSTR; constref value: RECTL): HRESULT; stdcall; external 'propsys.dll' name 'PSPropertyBag_WriteRECTL';
-function PSPropertyBag_ReadStream(propBag: IPropertyBag; propName: PWSTR; out value: IStream): HRESULT; stdcall; external 'propsys.dll' name 'PSPropertyBag_ReadStream';
-function PSPropertyBag_WriteStream(propBag: IPropertyBag; propName: PWSTR; value: IStream): HRESULT; stdcall; external 'propsys.dll' name 'PSPropertyBag_WriteStream';
+function PSPropertyBag_ReadStream(propBag: IPropertyBag; propName: PWSTR; out value: Types.IStream): HRESULT; stdcall; external 'propsys.dll' name 'PSPropertyBag_ReadStream';
+function PSPropertyBag_WriteStream(propBag: IPropertyBag; propName: PWSTR; value: Types.IStream): HRESULT; stdcall; external 'propsys.dll' name 'PSPropertyBag_WriteStream';
 function PSPropertyBag_Delete(propBag: IPropertyBag; propName: PWSTR): HRESULT; stdcall; external 'propsys.dll' name 'PSPropertyBag_Delete';
 function PSPropertyBag_ReadULONGLONG(propBag: IPropertyBag; propName: PWSTR; out value: UInt64): HRESULT; stdcall; external 'propsys.dll' name 'PSPropertyBag_ReadULONGLONG';
 function PSPropertyBag_WriteULONGLONG(propBag: IPropertyBag; propName: PWSTR; value: UInt64): HRESULT; stdcall; external 'propsys.dll' name 'PSPropertyBag_WriteULONGLONG';
@@ -326,7 +326,7 @@ function PifMgr_OpenProperties(pszApp: PWSTR; pszPIF: PWSTR; hInf: Cardinal; flO
 function PifMgr_GetProperties(hProps: HANDLE; pszGroup: PSTR; lpProps: Pointer; cbProps: Integer; flOpt: Cardinal): Integer; stdcall; external 'shell32.dll' name 'PifMgr_GetProperties';
 function PifMgr_SetProperties(hProps: HANDLE; pszGroup: PSTR; lpProps: Pointer; cbProps: Integer; flOpt: Cardinal): Integer; stdcall; external 'shell32.dll' name 'PifMgr_SetProperties';
 function PifMgr_CloseProperties(hProps: HANDLE; flOpt: Cardinal): HANDLE; stdcall; external 'shell32.dll' name 'PifMgr_CloseProperties';
-function SHPropStgCreate(psstg: IPropertySetStorage; constref fmtid: TGUID; pclsid: PGUID; grfFlags: Cardinal; grfMode: Cardinal; dwDisposition: Cardinal; out ppstg: IPropertyStorage; puCodePage: PCardinal): HRESULT; stdcall; external 'shell32.dll' name 'SHPropStgCreate';
+function SHPropStgCreate(psstg: IPropertySetStorage; constref fmtid: TGUID; pclsid: PGUID; grfFlags: Cardinal; grfMode: Cardinal; dwDisposition: Cardinal; out ppstg: IPropertyStorage; puCodePage: PCardinal = nil): HRESULT; stdcall; external 'shell32.dll' name 'SHPropStgCreate';
 function SHPropStgReadMultiple(pps: IPropertyStorage; uCodePage: Cardinal; cpspec: Cardinal; rgpspec: PPROPSPEC; rgvar: PPROPVARIANT): HRESULT; stdcall; external 'shell32.dll' name 'SHPropStgReadMultiple';
 function SHPropStgWriteMultiple(pps: IPropertyStorage; puCodePage: PCardinal; cpspec: Cardinal; rgpspec: PPROPSPEC; rgvar: PPROPVARIANT; propidNameFirst: Cardinal): HRESULT; stdcall; external 'shell32.dll' name 'SHPropStgWriteMultiple';
 function SHGetPropertyStoreForWindow(aHwnd: HWND; constref riid: TGUID; out ppv): HRESULT; stdcall; external 'shell32.dll' name 'SHGetPropertyStoreForWindow';

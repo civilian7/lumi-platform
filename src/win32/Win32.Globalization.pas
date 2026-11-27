@@ -885,22 +885,22 @@ type
   end;
   IEnumCodePage = interface(IUnknown)
     ['{275C23E3-3747-11D0-9FEA-00AA003F8646}']
-    function Clone(ppEnum: PIEnumCodePage): HRESULT; stdcall; overload;
-    function Next(celt: Cardinal; out rgelt: MIMECPINFO; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Clone(ppEnum: PIEnumCodePage = nil): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; out rgelt: MIMECPINFO; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
   end;
   IEnumRfc1766 = interface(IUnknown)
     ['{3DC39D1D-C030-11D0-B81B-00C04FC9B31F}']
-    function Clone(ppEnum: PIEnumRfc1766): HRESULT; stdcall; overload;
-    function Next(celt: Cardinal; out rgelt: RFC1766INFO; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Clone(ppEnum: PIEnumRfc1766 = nil): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; out rgelt: RFC1766INFO; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
   end;
   IEnumScript = interface(IUnknown)
     ['{AE5F1430-388B-11D2-8380-00C04F8F5DA1}']
-    function Clone(ppEnum: PIEnumScript): HRESULT; stdcall; overload;
-    function Next(celt: Cardinal; out rgelt: SCRIPTINFO; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Clone(ppEnum: PIEnumScript = nil): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; out rgelt: SCRIPTINFO; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
   end;
@@ -911,7 +911,7 @@ type
   IMLangCodePages = interface(IUnknown)
     ['{359F3443-BD4A-11D0-B188-00AA0038C969}']
     function GetCharCodePages(chSrc: WideChar; out pdwCodePages: Cardinal): HRESULT; stdcall; overload;
-    function GetStrCodePages(pszSrc: PWSTR; cchSrc: Integer; dwPriorityCodePages: Cardinal; pdwCodePages: PCardinal; pcchCodePages: PInteger): HRESULT; stdcall; overload;
+    function GetStrCodePages(pszSrc: PWSTR; cchSrc: Integer; dwPriorityCodePages: Cardinal; pdwCodePages: PCardinal = nil; pcchCodePages: PInteger = nil): HRESULT; stdcall; overload;
     function CodePageToCodePages(uCodePage: Cardinal; out pdwCodePages: Cardinal): HRESULT; stdcall; overload;
     function CodePagesToCodePage(dwCodePages: Cardinal; uDefaultCodePage: Cardinal; out puCodePage: Cardinal): HRESULT; stdcall; overload;
   end;
@@ -921,77 +921,77 @@ type
     function GetSourceCodePage(out puiSrcCodePage: Cardinal): HRESULT; stdcall; overload;
     function GetDestinationCodePage(out puiDstCodePage: Cardinal): HRESULT; stdcall; overload;
     function GetProperty(out pdwProperty: Cardinal): HRESULT; stdcall; overload;
-    function DoConversion(pSrcStr: PByte; pcSrcSize: PCardinal; pDstStr: PByte; pcDstSize: PCardinal): HRESULT; stdcall; overload;
-    function DoConversionToUnicode(pSrcStr: PSTR; pcSrcSize: PCardinal; pDstStr: PWSTR; pcDstSize: PCardinal): HRESULT; stdcall; overload;
-    function DoConversionFromUnicode(pSrcStr: PWSTR; pcSrcSize: PCardinal; pDstStr: PSTR; pcDstSize: PCardinal): HRESULT; stdcall; overload;
+    function DoConversion(pSrcStr: PByte; pcSrcSize: PCardinal; pDstStr: PByte; pcDstSize: PCardinal = nil): HRESULT; stdcall; overload;
+    function DoConversionToUnicode(pSrcStr: PSTR; pcSrcSize: PCardinal; pDstStr: PWSTR; pcDstSize: PCardinal = nil): HRESULT; stdcall; overload;
+    function DoConversionFromUnicode(pSrcStr: PWSTR; pcSrcSize: PCardinal; pDstStr: PSTR; pcDstSize: PCardinal = nil): HRESULT; stdcall; overload;
   end;
   IMLangFontLink = interface(IMLangCodePages)
     ['{359F3441-BD4A-11D0-B188-00AA0038C969}']
-    function GetFontCodePages(aHDC: HDC; aHFont: HFONT; pdwCodePages: PCardinal): HRESULT; stdcall; overload;
-    function MapFont(aHDC: HDC; dwCodePages: Cardinal; hSrcFont: HFONT; phDestFont: PHFONT): HRESULT; stdcall; overload;
+    function GetFontCodePages(aHDC: HDC; aHFont: HFONT; pdwCodePages: PCardinal = nil): HRESULT; stdcall; overload;
+    function MapFont(aHDC: HDC; dwCodePages: Cardinal; hSrcFont: HFONT; phDestFont: PHFONT = nil): HRESULT; stdcall; overload;
     function ReleaseFont(aHFont: HFONT): HRESULT; stdcall; overload;
     function ResetFontMapping: HRESULT; stdcall; overload;
   end;
   IMLangFontLink2 = interface(IMLangCodePages)
     ['{DCCFC162-2B38-11D2-B7EC-00C04F8F5D9A}']
-    function GetFontCodePages(aHDC: HDC; aHFont: HFONT; pdwCodePages: PCardinal): HRESULT; stdcall; overload;
+    function GetFontCodePages(aHDC: HDC; aHFont: HFONT; pdwCodePages: PCardinal = nil): HRESULT; stdcall; overload;
     function ReleaseFont(aHFont: HFONT): HRESULT; stdcall; overload;
     function ResetFontMapping: HRESULT; stdcall; overload;
-    function MapFont(aHDC: HDC; dwCodePages: Cardinal; chSrc: WideChar; pFont: PHFONT): HRESULT; stdcall; overload;
-    function GetFontUnicodeRanges(aHDC: HDC; puiRanges: PCardinal; pUranges: PUNICODERANGE): HRESULT; stdcall; overload;
-    function GetScriptFontInfo(aSid: Byte; dwFlags: Cardinal; puiFonts: PCardinal; pScriptFont: PSCRIPTFONTINFO): HRESULT; stdcall; overload;
+    function MapFont(aHDC: HDC; dwCodePages: Cardinal; chSrc: WideChar; pFont: PHFONT = nil): HRESULT; stdcall; overload;
+    function GetFontUnicodeRanges(aHDC: HDC; puiRanges: PCardinal; pUranges: PUNICODERANGE = nil): HRESULT; stdcall; overload;
+    function GetScriptFontInfo(aSid: Byte; dwFlags: Cardinal; puiFonts: PCardinal; pScriptFont: PSCRIPTFONTINFO = nil): HRESULT; stdcall; overload;
     function CodePageToScriptID(uiCodePage: Cardinal; out aPSid: Byte): HRESULT; stdcall; overload;
   end;
   IMLangLineBreakConsole = interface(IUnknown)
     ['{F5BE2EE1-BFD7-11D0-B188-00AA0038C969}']
-    function BreakLineML(pSrcMLStr: IMLangString; lSrcPos: Integer; lSrcLen: Integer; cMinColumns: Integer; cMaxColumns: Integer; plLineLen: PInteger; plSkipLen: PInteger): HRESULT; stdcall; overload;
-    function BreakLineW(locale: Cardinal; pszSrc: PWSTR; cchSrc: Integer; cMaxColumns: Integer; pcchLine: PInteger; pcchSkip: PInteger): HRESULT; stdcall; overload;
-    function BreakLineA(locale: Cardinal; uCodePage: Cardinal; pszSrc: PSTR; cchSrc: Integer; cMaxColumns: Integer; pcchLine: PInteger; pcchSkip: PInteger): HRESULT; stdcall; overload;
+    function BreakLineML(pSrcMLStr: IMLangString; lSrcPos: Integer; lSrcLen: Integer; cMinColumns: Integer; cMaxColumns: Integer; plLineLen: PInteger = nil; plSkipLen: PInteger = nil): HRESULT; stdcall; overload;
+    function BreakLineW(locale: Cardinal; pszSrc: PWSTR; cchSrc: Integer; cMaxColumns: Integer; pcchLine: PInteger = nil; pcchSkip: PInteger = nil): HRESULT; stdcall; overload;
+    function BreakLineA(locale: Cardinal; uCodePage: Cardinal; pszSrc: PSTR; cchSrc: Integer; cMaxColumns: Integer; pcchLine: PInteger = nil; pcchSkip: PInteger = nil): HRESULT; stdcall; overload;
   end;
   IMLangString = interface(IUnknown)
     ['{C04D65CE-B70D-11D0-B188-00AA0038C969}']
     function &Sync(fNoAccess: BOOL): HRESULT; stdcall; overload;
-    function GetLength(plLen: PInteger): HRESULT; stdcall; overload;
+    function GetLength(plLen: PInteger = nil): HRESULT; stdcall; overload;
     function SetMLStr(lDestPos: Integer; lDestLen: Integer; pSrcMLStr: IUnknown; lSrcPos: Integer; lSrcLen: Integer): HRESULT; stdcall; overload;
-    function GetMLStr(lSrcPos: Integer; lSrcLen: Integer; pUnkOuter: IUnknown; dwClsContext: Cardinal; constref piid: TGUID; out ppDestMLStr: IUnknown; plDestPos: PInteger; plDestLen: PInteger): HRESULT; stdcall; overload;
+    function GetMLStr(lSrcPos: Integer; lSrcLen: Integer; pUnkOuter: IUnknown; dwClsContext: Cardinal; constref piid: TGUID; out ppDestMLStr: IUnknown; plDestPos: PInteger = nil; plDestLen: PInteger = nil): HRESULT; stdcall; overload;
   end;
   IMLangStringAStr = interface(IMLangString)
     ['{C04D65D2-B70D-11D0-B188-00AA0038C969}']
-    function SetAStr(lDestPos: Integer; lDestLen: Integer; uCodePage: Cardinal; pszSrc: PSTR; cchSrc: Integer; pcchActual: PInteger; plActualLen: PInteger): HRESULT; stdcall; overload;
-    function SetStrBufA(lDestPos: Integer; lDestLen: Integer; uCodePage: Cardinal; pSrcBuf: IMLangStringBufA; pcchActual: PInteger; plActualLen: PInteger): HRESULT; stdcall; overload;
-    function GetAStr(lSrcPos: Integer; lSrcLen: Integer; uCodePageIn: Cardinal; puCodePageOut: PCardinal; pszDest: PSTR; cchDest: Integer; pcchActual: PInteger; plActualLen: PInteger): HRESULT; stdcall; overload;
-    function GetStrBufA(lSrcPos: Integer; lSrcMaxLen: Integer; puDestCodePage: PCardinal; out ppDestBuf: IMLangStringBufA; plDestLen: PInteger): HRESULT; stdcall; overload;
-    function LockAStr(lSrcPos: Integer; lSrcLen: Integer; lFlags: Integer; uCodePageIn: Cardinal; cchRequest: Integer; puCodePageOut: PCardinal; ppszDest: PPSTR; pcchDest: PInteger; plDestLen: PInteger): HRESULT; stdcall; overload;
-    function UnlockAStr(pszSrc: PSTR; cchSrc: Integer; pcchActual: PInteger; plActualLen: PInteger): HRESULT; stdcall; overload;
+    function SetAStr(lDestPos: Integer; lDestLen: Integer; uCodePage: Cardinal; pszSrc: PSTR; cchSrc: Integer; pcchActual: PInteger = nil; plActualLen: PInteger = nil): HRESULT; stdcall; overload;
+    function SetStrBufA(lDestPos: Integer; lDestLen: Integer; uCodePage: Cardinal; pSrcBuf: IMLangStringBufA = nil; pcchActual: PInteger = nil; plActualLen: PInteger = nil): HRESULT; stdcall; overload;
+    function GetAStr(lSrcPos: Integer; lSrcLen: Integer; uCodePageIn: Cardinal; puCodePageOut: PCardinal; pszDest: PSTR; cchDest: Integer; pcchActual: PInteger = nil; plActualLen: PInteger = nil): HRESULT; stdcall; overload;
+    function GetStrBufA(lSrcPos: Integer; lSrcMaxLen: Integer; puDestCodePage: PCardinal; out ppDestBuf: IMLangStringBufA; plDestLen: PInteger = nil): HRESULT; stdcall; overload;
+    function LockAStr(lSrcPos: Integer; lSrcLen: Integer; lFlags: Integer; uCodePageIn: Cardinal; cchRequest: Integer; puCodePageOut: PCardinal = nil; ppszDest: PPSTR = nil; pcchDest: PInteger = nil; plDestLen: PInteger = nil): HRESULT; stdcall; overload;
+    function UnlockAStr(pszSrc: PSTR; cchSrc: Integer; pcchActual: PInteger = nil; plActualLen: PInteger = nil): HRESULT; stdcall; overload;
     function SetLocale(lDestPos: Integer; lDestLen: Integer; locale: Cardinal): HRESULT; stdcall; overload;
-    function GetLocale(lSrcPos: Integer; lSrcMaxLen: Integer; plocale: PCardinal; plLocalePos: PInteger; plLocaleLen: PInteger): HRESULT; stdcall; overload;
+    function GetLocale(lSrcPos: Integer; lSrcMaxLen: Integer; plocale: PCardinal = nil; plLocalePos: PInteger = nil; plLocaleLen: PInteger = nil): HRESULT; stdcall; overload;
   end;
   IMLangStringBufA = interface(IUnknown)
     ['{D24ACD23-BA72-11D0-B188-00AA0038C969}']
-    function GetStatus(plFlags: PInteger; pcchBuf: PInteger): HRESULT; stdcall; overload;
-    function LockBuf(cchOffset: Integer; cchMaxLock: Integer; ppszBuf: PPAnsiChar; pcchBuf: PInteger): HRESULT; stdcall; overload;
+    function GetStatus(plFlags: PInteger = nil; pcchBuf: PInteger = nil): HRESULT; stdcall; overload;
+    function LockBuf(cchOffset: Integer; cchMaxLock: Integer; ppszBuf: PPAnsiChar; pcchBuf: PInteger = nil): HRESULT; stdcall; overload;
     function UnlockBuf(pszBuf: PSTR; cchOffset: Integer; cchWrite: Integer): HRESULT; stdcall; overload;
-    function Insert(cchOffset: Integer; cchMaxInsert: Integer; pcchActual: PInteger): HRESULT; stdcall; overload;
+    function Insert(cchOffset: Integer; cchMaxInsert: Integer; pcchActual: PInteger = nil): HRESULT; stdcall; overload;
     function Delete(cchOffset: Integer; cchDelete: Integer): HRESULT; stdcall; overload;
   end;
   IMLangStringBufW = interface(IUnknown)
     ['{D24ACD21-BA72-11D0-B188-00AA0038C969}']
-    function GetStatus(plFlags: PInteger; pcchBuf: PInteger): HRESULT; stdcall; overload;
-    function LockBuf(cchOffset: Integer; cchMaxLock: Integer; ppszBuf: PPWord; pcchBuf: PInteger): HRESULT; stdcall; overload;
+    function GetStatus(plFlags: PInteger = nil; pcchBuf: PInteger = nil): HRESULT; stdcall; overload;
+    function LockBuf(cchOffset: Integer; cchMaxLock: Integer; ppszBuf: PPWord; pcchBuf: PInteger = nil): HRESULT; stdcall; overload;
     function UnlockBuf(pszBuf: PWSTR; cchOffset: Integer; cchWrite: Integer): HRESULT; stdcall; overload;
-    function Insert(cchOffset: Integer; cchMaxInsert: Integer; pcchActual: PInteger): HRESULT; stdcall; overload;
+    function Insert(cchOffset: Integer; cchMaxInsert: Integer; pcchActual: PInteger = nil): HRESULT; stdcall; overload;
     function Delete(cchOffset: Integer; cchDelete: Integer): HRESULT; stdcall; overload;
   end;
   IMLangStringWStr = interface(IMLangString)
     ['{C04D65D0-B70D-11D0-B188-00AA0038C969}']
-    function SetWStr(lDestPos: Integer; lDestLen: Integer; pszSrc: PWSTR; cchSrc: Integer; pcchActual: PInteger; plActualLen: PInteger): HRESULT; stdcall; overload;
-    function SetStrBufW(lDestPos: Integer; lDestLen: Integer; pSrcBuf: IMLangStringBufW; pcchActual: PInteger; plActualLen: PInteger): HRESULT; stdcall; overload;
-    function GetWStr(lSrcPos: Integer; lSrcLen: Integer; pszDest: PWSTR; cchDest: Integer; pcchActual: PInteger; plActualLen: PInteger): HRESULT; stdcall; overload;
-    function GetStrBufW(lSrcPos: Integer; lSrcMaxLen: Integer; out ppDestBuf: IMLangStringBufW; plDestLen: PInteger): HRESULT; stdcall; overload;
-    function LockWStr(lSrcPos: Integer; lSrcLen: Integer; lFlags: Integer; cchRequest: Integer; ppszDest: PPWSTR; pcchDest: PInteger; plDestLen: PInteger): HRESULT; stdcall; overload;
-    function UnlockWStr(pszSrc: PWSTR; cchSrc: Integer; pcchActual: PInteger; plActualLen: PInteger): HRESULT; stdcall; overload;
+    function SetWStr(lDestPos: Integer; lDestLen: Integer; pszSrc: PWSTR; cchSrc: Integer; pcchActual: PInteger = nil; plActualLen: PInteger = nil): HRESULT; stdcall; overload;
+    function SetStrBufW(lDestPos: Integer; lDestLen: Integer; pSrcBuf: IMLangStringBufW = nil; pcchActual: PInteger = nil; plActualLen: PInteger = nil): HRESULT; stdcall; overload;
+    function GetWStr(lSrcPos: Integer; lSrcLen: Integer; pszDest: PWSTR; cchDest: Integer; pcchActual: PInteger = nil; plActualLen: PInteger = nil): HRESULT; stdcall; overload;
+    function GetStrBufW(lSrcPos: Integer; lSrcMaxLen: Integer; out ppDestBuf: IMLangStringBufW; plDestLen: PInteger = nil): HRESULT; stdcall; overload;
+    function LockWStr(lSrcPos: Integer; lSrcLen: Integer; lFlags: Integer; cchRequest: Integer; ppszDest: PPWSTR = nil; pcchDest: PInteger = nil; plDestLen: PInteger = nil): HRESULT; stdcall; overload;
+    function UnlockWStr(pszSrc: PWSTR; cchSrc: Integer; pcchActual: PInteger = nil; plActualLen: PInteger = nil): HRESULT; stdcall; overload;
     function SetLocale(lDestPos: Integer; lDestLen: Integer; locale: Cardinal): HRESULT; stdcall; overload;
-    function GetLocale(lSrcPos: Integer; lSrcMaxLen: Integer; plocale: PCardinal; plLocalePos: PInteger; plLocaleLen: PInteger): HRESULT; stdcall; overload;
+    function GetLocale(lSrcPos: Integer; lSrcMaxLen: Integer; plocale: PCardinal = nil; plLocalePos: PInteger = nil; plLocaleLen: PInteger = nil): HRESULT; stdcall; overload;
   end;
   IMultiLanguage = interface(IUnknown)
     ['{275C23E1-3747-11D0-9FEA-00AA003F8646}']
@@ -1001,9 +1001,9 @@ type
     function EnumCodePages(grfFlags: Cardinal; out ppEnumCodePage: IEnumCodePage): HRESULT; stdcall; overload;
     function GetCharsetInfo(Charset: BSTR; out pCharsetInfo: MIMECSETINFO): HRESULT; stdcall; overload;
     function IsConvertible(dwSrcEncoding: Cardinal; dwDstEncoding: Cardinal): HRESULT; stdcall; overload;
-    function ConvertString(pdwMode: PCardinal; dwSrcEncoding: Cardinal; dwDstEncoding: Cardinal; pSrcStr: PByte; pcSrcSize: PCardinal; pDstStr: PByte; pcDstSize: PCardinal): HRESULT; stdcall; overload;
-    function ConvertStringToUnicode(pdwMode: PCardinal; dwEncoding: Cardinal; pSrcStr: PSTR; pcSrcSize: PCardinal; pDstStr: PWSTR; pcDstSize: PCardinal): HRESULT; stdcall; overload;
-    function ConvertStringFromUnicode(pdwMode: PCardinal; dwEncoding: Cardinal; pSrcStr: PWSTR; pcSrcSize: PCardinal; pDstStr: PSTR; pcDstSize: PCardinal): HRESULT; stdcall; overload;
+    function ConvertString(pdwMode: PCardinal; dwSrcEncoding: Cardinal; dwDstEncoding: Cardinal; pSrcStr: PByte = nil; pcSrcSize: PCardinal = nil; pDstStr: PByte = nil; pcDstSize: PCardinal = nil): HRESULT; stdcall; overload;
+    function ConvertStringToUnicode(pdwMode: PCardinal; dwEncoding: Cardinal; pSrcStr: PSTR; pcSrcSize: PCardinal; pDstStr: PWSTR; pcDstSize: PCardinal = nil): HRESULT; stdcall; overload;
+    function ConvertStringFromUnicode(pdwMode: PCardinal; dwEncoding: Cardinal; pSrcStr: PWSTR; pcSrcSize: PCardinal; pDstStr: PSTR; pcDstSize: PCardinal = nil): HRESULT; stdcall; overload;
     function ConvertStringReset: HRESULT; stdcall; overload;
     function GetRfc1766FromLcid(Locale: Cardinal; out pbstrRfc1766: BSTR): HRESULT; stdcall; overload;
     function GetLcidFromRfc1766(out pLocale: Cardinal; bstrRfc1766: BSTR): HRESULT; stdcall; overload;
@@ -1019,19 +1019,19 @@ type
     function EnumCodePages(grfFlags: Cardinal; LangId: Word; out ppEnumCodePage: IEnumCodePage): HRESULT; stdcall; overload;
     function GetCharsetInfo(Charset: BSTR; out pCharsetInfo: MIMECSETINFO): HRESULT; stdcall; overload;
     function IsConvertible(dwSrcEncoding: Cardinal; dwDstEncoding: Cardinal): HRESULT; stdcall; overload;
-    function ConvertString(pdwMode: PCardinal; dwSrcEncoding: Cardinal; dwDstEncoding: Cardinal; pSrcStr: PByte; pcSrcSize: PCardinal; pDstStr: PByte; pcDstSize: PCardinal): HRESULT; stdcall; overload;
-    function ConvertStringToUnicode(pdwMode: PCardinal; dwEncoding: Cardinal; pSrcStr: PSTR; pcSrcSize: PCardinal; pDstStr: PWSTR; pcDstSize: PCardinal): HRESULT; stdcall; overload;
-    function ConvertStringFromUnicode(pdwMode: PCardinal; dwEncoding: Cardinal; pSrcStr: PWSTR; pcSrcSize: PCardinal; pDstStr: PSTR; pcDstSize: PCardinal): HRESULT; stdcall; overload;
+    function ConvertString(pdwMode: PCardinal; dwSrcEncoding: Cardinal; dwDstEncoding: Cardinal; pSrcStr: PByte = nil; pcSrcSize: PCardinal = nil; pDstStr: PByte = nil; pcDstSize: PCardinal = nil): HRESULT; stdcall; overload;
+    function ConvertStringToUnicode(pdwMode: PCardinal; dwEncoding: Cardinal; pSrcStr: PSTR; pcSrcSize: PCardinal; pDstStr: PWSTR; pcDstSize: PCardinal = nil): HRESULT; stdcall; overload;
+    function ConvertStringFromUnicode(pdwMode: PCardinal; dwEncoding: Cardinal; pSrcStr: PWSTR; pcSrcSize: PCardinal; pDstStr: PSTR; pcDstSize: PCardinal = nil): HRESULT; stdcall; overload;
     function ConvertStringReset: HRESULT; stdcall; overload;
     function GetRfc1766FromLcid(Locale: Cardinal; out pbstrRfc1766: BSTR): HRESULT; stdcall; overload;
     function GetLcidFromRfc1766(out pLocale: Cardinal; bstrRfc1766: BSTR): HRESULT; stdcall; overload;
     function EnumRfc1766(LangId: Word; out ppEnumRfc1766: IEnumRfc1766): HRESULT; stdcall; overload;
     function GetRfc1766Info(Locale: Cardinal; LangId: Word; out pRfc1766Info: RFC1766INFO): HRESULT; stdcall; overload;
     function CreateConvertCharset(uiSrcCodePage: Cardinal; uiDstCodePage: Cardinal; dwProperty: Cardinal; out ppMLangConvertCharset: IMLangConvertCharset): HRESULT; stdcall; overload;
-    function ConvertStringInIStream(pdwMode: PCardinal; dwFlag: Cardinal; lpFallBack: PWSTR; dwSrcEncoding: Cardinal; dwDstEncoding: Cardinal; pstmIn: IStream; pstmOut: IStream): HRESULT; stdcall; overload;
+    function ConvertStringInIStream(pdwMode: PCardinal; dwFlag: Cardinal; lpFallBack: PWSTR; dwSrcEncoding: Cardinal; dwDstEncoding: Cardinal; pstmIn: Types.IStream; pstmOut: Types.IStream): HRESULT; stdcall; overload;
     function ConvertStringToUnicodeEx(pdwMode: PCardinal; dwEncoding: Cardinal; pSrcStr: PSTR; pcSrcSize: PCardinal; pDstStr: PWSTR; pcDstSize: PCardinal; dwFlag: Cardinal; lpFallBack: PWSTR): HRESULT; stdcall; overload;
     function ConvertStringFromUnicodeEx(pdwMode: PCardinal; dwEncoding: Cardinal; pSrcStr: PWSTR; pcSrcSize: PCardinal; pDstStr: PSTR; pcDstSize: PCardinal; dwFlag: Cardinal; lpFallBack: PWSTR): HRESULT; stdcall; overload;
-    function DetectCodepageInIStream(dwFlag: Cardinal; dwPrefWinCodePage: Cardinal; pstmIn: IStream; out lpEncoding: DetectEncodingInfo; pnScores: PInteger): HRESULT; stdcall; overload;
+    function DetectCodepageInIStream(dwFlag: Cardinal; dwPrefWinCodePage: Cardinal; pstmIn: Types.IStream; out lpEncoding: DetectEncodingInfo; pnScores: PInteger): HRESULT; stdcall; overload;
     function DetectInputCodepage(dwFlag: Cardinal; dwPrefWinCodePage: Cardinal; pSrcStr: PSTR; pcSrcSize: PInteger; out lpEncoding: DetectEncodingInfo; pnScores: PInteger): HRESULT; stdcall; overload;
     function ValidateCodePage(uiCodePage: Cardinal; aHwnd: HWND): HRESULT; stdcall; overload;
     function GetCodePageDescription(uiCodePage: Cardinal; lcid: Cardinal; lpWideCharStr: PWSTR; cchWideChar: Integer): HRESULT; stdcall; overload;
@@ -1044,7 +1044,7 @@ type
   IMultiLanguage3 = interface(IMultiLanguage2)
     ['{4E5868AB-B157-4623-9ACC-6A1D9CAEBE04}']
     function DetectOutboundCodePage(dwFlags: Cardinal; lpWideCharStr: PWSTR; cchWideChar: Cardinal; puiPreferredCodePages: PCardinal; nPreferredCodePages: Cardinal; puiDetectedCodePages: PCardinal; pnDetectedCodePages: PCardinal; lpSpecialChar: PWSTR): HRESULT; stdcall; overload;
-    function DetectOutboundCodePageInIStream(dwFlags: Cardinal; pStrIn: IStream; puiPreferredCodePages: PCardinal; nPreferredCodePages: Cardinal; puiDetectedCodePages: PCardinal; pnDetectedCodePages: PCardinal; lpSpecialChar: PWSTR): HRESULT; stdcall; overload;
+    function DetectOutboundCodePageInIStream(dwFlags: Cardinal; pStrIn: Types.IStream; puiPreferredCodePages: PCardinal; nPreferredCodePages: Cardinal; puiDetectedCodePages: PCardinal; pnDetectedCodePages: PCardinal; lpSpecialChar: PWSTR): HRESULT; stdcall; overload;
   end;
   IOptionDescription = interface(IUnknown)
     ['{432E5F85-35CF-4606-A801-6F70277E1D7A}']
@@ -4212,17 +4212,17 @@ function FoldStringW(dwMapFlags: FOLD_STRING_MAP_FLAGS; lpSrcStr: PWSTR; cchSrc:
 function GetStringTypeExW(Locale: Cardinal; dwInfoType: Cardinal; lpSrcStr: PWSTR; cchSrc: Integer; lpCharType: PWord): BOOL; stdcall; external 'kernel32.dll' name 'GetStringTypeExW';
 function GetStringTypeW(dwInfoType: Cardinal; lpSrcStr: PWSTR; cchSrc: Integer; out lpCharType: Word): BOOL; stdcall; external 'kernel32.dll' name 'GetStringTypeW';
 function MultiByteToWideChar(CodePage: Cardinal; dwFlags: MULTI_BYTE_TO_WIDE_CHAR_FLAGS; lpMultiByteStr: PSTR; cbMultiByte: Integer; lpWideCharStr: PWSTR; cchWideChar: Integer): Integer; stdcall; external 'kernel32.dll' name 'MultiByteToWideChar';
-function WideCharToMultiByte(CodePage: Cardinal; dwFlags: Cardinal; lpWideCharStr: PWSTR; cchWideChar: Integer; lpMultiByteStr: PSTR; cbMultiByte: Integer; lpDefaultChar: PSTR; lpUsedDefaultChar: PBOOL): Integer; stdcall; external 'kernel32.dll' name 'WideCharToMultiByte';
+function WideCharToMultiByte(CodePage: Cardinal; dwFlags: Cardinal; lpWideCharStr: PWSTR; cchWideChar: Integer; lpMultiByteStr: PSTR; cbMultiByte: Integer; lpDefaultChar: PSTR; lpUsedDefaultChar: PBOOL = nil): Integer; stdcall; external 'kernel32.dll' name 'WideCharToMultiByte';
 function IsValidCodePage(CodePage: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'IsValidCodePage';
 function GetACP: Cardinal; stdcall; external 'kernel32.dll' name 'GetACP';
 function GetOEMCP: Cardinal; stdcall; external 'kernel32.dll' name 'GetOEMCP';
 function GetCPInfo(CodePage: Cardinal; out lpCPInfo: CPINFO): BOOL; stdcall; external 'kernel32.dll' name 'GetCPInfo';
 function GetCPInfoExW(CodePage: Cardinal; dwFlags: Cardinal; out lpCPInfoEx: CPINFOEXW): BOOL; stdcall; external 'kernel32.dll' name 'GetCPInfoExW';
-function FindNLSString(Locale: Cardinal; dwFindNLSStringFlags: Cardinal; lpStringSource: PWSTR; cchSource: Integer; lpStringValue: PWSTR; cchValue: Integer; pcchFound: PInteger): Integer; stdcall; external 'kernel32.dll' name 'FindNLSString';
+function FindNLSString(Locale: Cardinal; dwFindNLSStringFlags: Cardinal; lpStringSource: PWSTR; cchSource: Integer; lpStringValue: PWSTR; cchValue: Integer; pcchFound: PInteger = nil): Integer; stdcall; external 'kernel32.dll' name 'FindNLSString';
 function LCMapStringW(Locale: Cardinal; dwMapFlags: Cardinal; lpSrcStr: PWSTR; cchSrc: Integer; lpDestStr: PWSTR; cchDest: Integer): Integer; stdcall; external 'kernel32.dll' name 'LCMapStringW';
 function GetLocaleInfoW(Locale: Cardinal; LCType: Cardinal; lpLCData: PWSTR; cchData: Integer): Integer; stdcall; external 'kernel32.dll' name 'GetLocaleInfoW';
 function SetLocaleInfoW(Locale: Cardinal; LCType: Cardinal; lpLCData: PWSTR): BOOL; stdcall; external 'kernel32.dll' name 'SetLocaleInfoW';
-function GetCalendarInfoW(Locale: Cardinal; Calendar: Cardinal; CalType: Cardinal; lpCalData: PWSTR; cchData: Integer; lpValue: PCardinal): Integer; stdcall; external 'kernel32.dll' name 'GetCalendarInfoW';
+function GetCalendarInfoW(Locale: Cardinal; Calendar: Cardinal; CalType: Cardinal; lpCalData: PWSTR; cchData: Integer; lpValue: PCardinal = nil): Integer; stdcall; external 'kernel32.dll' name 'GetCalendarInfoW';
 function SetCalendarInfoW(Locale: Cardinal; Calendar: Cardinal; CalType: Cardinal; lpCalData: PWSTR): BOOL; stdcall; external 'kernel32.dll' name 'SetCalendarInfoW';
 function IsDBCSLeadByte(TestChar: Byte): BOOL; stdcall; external 'kernel32.dll' name 'IsDBCSLeadByte';
 function IsDBCSLeadByteEx(CodePage: Cardinal; TestChar: Byte): BOOL; stdcall; external 'kernel32.dll' name 'IsDBCSLeadByteEx';
@@ -4259,17 +4259,17 @@ function GetUserDefaultLCID: Cardinal; stdcall; external 'kernel32.dll' name 'Ge
 function SetThreadUILanguage(LangId: Word): Word; stdcall; external 'kernel32.dll' name 'SetThreadUILanguage';
 function GetThreadUILanguage: Word; stdcall; external 'kernel32.dll' name 'GetThreadUILanguage';
 function GetProcessPreferredUILanguages(dwFlags: Cardinal; out pulNumLanguages: Cardinal; pwszLanguagesBuffer: PWSTR; pcchLanguagesBuffer: PCardinal): BOOL; stdcall; external 'kernel32.dll' name 'GetProcessPreferredUILanguages';
-function SetProcessPreferredUILanguages(dwFlags: Cardinal; pwszLanguagesBuffer: PWSTR; pulNumLanguages: PCardinal): BOOL; stdcall; external 'kernel32.dll' name 'SetProcessPreferredUILanguages';
+function SetProcessPreferredUILanguages(dwFlags: Cardinal; pwszLanguagesBuffer: PWSTR; pulNumLanguages: PCardinal = nil): BOOL; stdcall; external 'kernel32.dll' name 'SetProcessPreferredUILanguages';
 function GetUserPreferredUILanguages(dwFlags: Cardinal; out pulNumLanguages: Cardinal; pwszLanguagesBuffer: PWSTR; pcchLanguagesBuffer: PCardinal): BOOL; stdcall; external 'kernel32.dll' name 'GetUserPreferredUILanguages';
 function GetSystemPreferredUILanguages(dwFlags: Cardinal; out pulNumLanguages: Cardinal; pwszLanguagesBuffer: PWSTR; pcchLanguagesBuffer: PCardinal): BOOL; stdcall; external 'kernel32.dll' name 'GetSystemPreferredUILanguages';
 function GetThreadPreferredUILanguages(dwFlags: Cardinal; out pulNumLanguages: Cardinal; pwszLanguagesBuffer: PWSTR; pcchLanguagesBuffer: PCardinal): BOOL; stdcall; external 'kernel32.dll' name 'GetThreadPreferredUILanguages';
-function SetThreadPreferredUILanguages(dwFlags: Cardinal; pwszLanguagesBuffer: PWSTR; pulNumLanguages: PCardinal): BOOL; stdcall; external 'kernel32.dll' name 'SetThreadPreferredUILanguages';
+function SetThreadPreferredUILanguages(dwFlags: Cardinal; pwszLanguagesBuffer: PWSTR; pulNumLanguages: PCardinal = nil): BOOL; stdcall; external 'kernel32.dll' name 'SetThreadPreferredUILanguages';
 function GetFileMUIInfo(dwFlags: Cardinal; pcwszFilePath: PWSTR; pFileMUIInfo: PFILEMUIINFO; pcbFileMUIInfo: PCardinal): BOOL; stdcall; external 'kernel32.dll' name 'GetFileMUIInfo';
 function GetFileMUIPath(dwFlags: Cardinal; pcwszFilePath: PWSTR; pwszLanguage: PWSTR; pcchLanguage: PCardinal; pwszFileMUIPath: PWSTR; pcchFileMUIPath: PCardinal; pululEnumerator: PUInt64): BOOL; stdcall; external 'kernel32.dll' name 'GetFileMUIPath';
 function GetUILanguageInfo(dwFlags: Cardinal; pwmszLanguage: PWSTR; pwszFallbackLanguages: PWSTR; pcchFallbackLanguages: PCardinal; out pAttributes: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'GetUILanguageInfo';
-function SetThreadPreferredUILanguages2(flags: Cardinal; languages: PWSTR; numLanguagesSet: PCardinal; snapshot: PHSAVEDUILANGUAGES): BOOL; stdcall; external 'kernel32.dll' name 'SetThreadPreferredUILanguages2';
+function SetThreadPreferredUILanguages2(flags: Cardinal; languages: PWSTR; numLanguagesSet: PCardinal = nil; snapshot: PHSAVEDUILANGUAGES = nil): BOOL; stdcall; external 'kernel32.dll' name 'SetThreadPreferredUILanguages2';
 procedure RestoreThreadPreferredUILanguages(snapshot: HSAVEDUILANGUAGES); stdcall; external 'kernel32.dll' name 'RestoreThreadPreferredUILanguages';
-function NotifyUILanguageChange(dwFlags: Cardinal; pcwstrNewLanguage: PWSTR; pcwstrPreviousLanguage: PWSTR; dwReserved: Cardinal; pdwStatusRtrn: PCardinal): BOOL; stdcall; external 'kernel32.dll' name 'NotifyUILanguageChange';
+function NotifyUILanguageChange(dwFlags: Cardinal; pcwstrNewLanguage: PWSTR; pcwstrPreviousLanguage: PWSTR; dwReserved: Cardinal; pdwStatusRtrn: PCardinal = nil): BOOL; stdcall; external 'kernel32.dll' name 'NotifyUILanguageChange';
 function EnumSystemLocalesW(lpLocaleEnumProc: LOCALE_ENUMPROCW; dwFlags: Cardinal): BOOL; stdcall; external 'kernel32.dll' name 'EnumSystemLocalesW';
 function EnumSystemLanguageGroupsW(lpLanguageGroupEnumProc: LANGUAGEGROUP_ENUMPROCW; dwFlags: ENUM_SYSTEM_LANGUAGE_GROUPS_FLAGS; aLParam: NativeInt): BOOL; stdcall; external 'kernel32.dll' name 'EnumSystemLanguageGroupsW';
 function EnumLanguageGroupLocalesW(lpLangGroupLocaleEnumProc: LANGGROUPLOCALE_ENUMPROCW; LanguageGroup: Cardinal; dwFlags: Cardinal; aLParam: NativeInt): BOOL; stdcall; external 'kernel32.dll' name 'EnumLanguageGroupLocalesW';
@@ -4283,7 +4283,7 @@ function IsNormalizedString(NormForm: NORM_FORM; lpString: PWSTR; cwLength: Inte
 function VerifyScripts(dwFlags: Cardinal; lpLocaleScripts: PWSTR; cchLocaleScripts: Integer; lpTestScripts: PWSTR; cchTestScripts: Integer): BOOL; stdcall; external 'kernel32.dll' name 'VerifyScripts';
 function GetStringScripts(dwFlags: Cardinal; lpString: PWSTR; cchString: Integer; lpScripts: PWSTR; cchScripts: Integer): Integer; stdcall; external 'kernel32.dll' name 'GetStringScripts';
 function GetLocaleInfoEx(lpLocaleName: PWSTR; LCType: Cardinal; lpLCData: PWSTR; cchData: Integer): Integer; stdcall; external 'kernel32.dll' name 'GetLocaleInfoEx';
-function GetCalendarInfoEx(lpLocaleName: PWSTR; Calendar: Cardinal; lpReserved: PWSTR; CalType: Cardinal; lpCalData: PWSTR; cchData: Integer; lpValue: PCardinal): Integer; stdcall; external 'kernel32.dll' name 'GetCalendarInfoEx';
+function GetCalendarInfoEx(lpLocaleName: PWSTR; Calendar: Cardinal; lpReserved: PWSTR; CalType: Cardinal; lpCalData: PWSTR; cchData: Integer; lpValue: PCardinal = nil): Integer; stdcall; external 'kernel32.dll' name 'GetCalendarInfoEx';
 function GetNumberFormatEx(lpLocaleName: PWSTR; dwFlags: Cardinal; lpValue: PWSTR; lpFormat: PNUMBERFMTW; lpNumberStr: PWSTR; cchNumber: Integer): Integer; stdcall; external 'kernel32.dll' name 'GetNumberFormatEx';
 function GetCurrencyFormatEx(lpLocaleName: PWSTR; dwFlags: Cardinal; lpValue: PWSTR; lpFormat: PCURRENCYFMTW; lpCurrencyStr: PWSTR; cchCurrency: Integer): Integer; stdcall; external 'kernel32.dll' name 'GetCurrencyFormatEx';
 function GetUserDefaultLocaleName(lpLocaleName: PWSTR; cchLocaleName: Integer): Integer; stdcall; external 'kernel32.dll' name 'GetUserDefaultLocaleName';
@@ -4297,7 +4297,7 @@ function IsValidLocaleName(lpLocaleName: PWSTR): BOOL; stdcall; external 'kernel
 function EnumCalendarInfoExEx(pCalInfoEnumProcExEx: CALINFO_ENUMPROCEXEX; lpLocaleName: PWSTR; Calendar: Cardinal; lpReserved: PWSTR; CalType: Cardinal; aLParam: LPARAM): BOOL; stdcall; external 'kernel32.dll' name 'EnumCalendarInfoExEx';
 function EnumDateFormatsExEx(lpDateFmtEnumProcExEx: DATEFMT_ENUMPROCEXEX; lpLocaleName: PWSTR; dwFlags: ENUM_DATE_FORMATS_FLAGS; aLParam: LPARAM): BOOL; stdcall; external 'kernel32.dll' name 'EnumDateFormatsExEx';
 function EnumTimeFormatsEx(lpTimeFmtEnumProcEx: TIMEFMT_ENUMPROCEX; lpLocaleName: PWSTR; dwFlags: Cardinal; aLParam: LPARAM): BOOL; stdcall; external 'kernel32.dll' name 'EnumTimeFormatsEx';
-function EnumSystemLocalesEx(lpLocaleEnumProcEx: LOCALE_ENUMPROCEX; dwFlags: Cardinal; aLParam: LPARAM; lpReserved: Pointer): BOOL; stdcall; external 'kernel32.dll' name 'EnumSystemLocalesEx';
+function EnumSystemLocalesEx(lpLocaleEnumProcEx: LOCALE_ENUMPROCEX; dwFlags: Cardinal; aLParam: LPARAM; lpReserved: Pointer = nil): BOOL; stdcall; external 'kernel32.dll' name 'EnumSystemLocalesEx';
 function ResolveLocaleName(lpNameToResolve: PWSTR; lpLocaleName: PWSTR; cchLocaleName: Integer): Integer; stdcall; external 'kernel32.dll' name 'ResolveLocaleName';
 function MappingGetServices(pOptions: PMAPPING_ENUM_OPTIONS; prgServices: PPMAPPING_SERVICE_INFO; out pdwServicesCount: Cardinal): HRESULT; stdcall; external 'elscore.dll' name 'MappingGetServices';
 function MappingFreeServices(constref pServiceInfo: MAPPING_SERVICE_INFO): HRESULT; stdcall; external 'elscore.dll' name 'MappingFreeServices';
@@ -4306,7 +4306,7 @@ function MappingDoAction(var pBag: MAPPING_PROPERTY_BAG; dwRangeIndex: Cardinal;
 function MappingFreePropertyBag(constref pBag: MAPPING_PROPERTY_BAG): HRESULT; stdcall; external 'elscore.dll' name 'MappingFreePropertyBag';
 function ScriptFreeCache(out psc): HRESULT; stdcall; external 'usp10.dll' name 'ScriptFreeCache';
 function ScriptItemize(pwcInChars: PWSTR; cInChars: Integer; cMaxItems: Integer; psControl: PSCRIPT_CONTROL; psState: PSCRIPT_STATE; pItems: PSCRIPT_ITEM; out pcItems: Integer): HRESULT; stdcall; external 'usp10.dll' name 'ScriptItemize';
-function ScriptLayout(cRuns: Integer; pbLevel: PByte; piVisualToLogical: PInteger; piLogicalToVisual: PInteger): HRESULT; stdcall; external 'usp10.dll' name 'ScriptLayout';
+function ScriptLayout(cRuns: Integer; pbLevel: PByte; piVisualToLogical: PInteger = nil; piLogicalToVisual: PInteger = nil): HRESULT; stdcall; external 'usp10.dll' name 'ScriptLayout';
 function ScriptShape(aHdc: HDC; out psc; pwcChars: PWSTR; cChars: Integer; cMaxGlyphs: Integer; var psa: SCRIPT_ANALYSIS; pwOutGlyphs: PWord; pwLogClust: PWord; psva: PSCRIPT_VISATTR; out pcGlyphs: Integer): HRESULT; stdcall; external 'usp10.dll' name 'ScriptShape';
 function ScriptPlace(aHdc: HDC; out psc; pwGlyphs: PWord; cGlyphs: Integer; psva: PSCRIPT_VISATTR; var psa: SCRIPT_ANALYSIS; piAdvance: PInteger; pGoffset: PGOFFSET; out pABC: ABC): HRESULT; stdcall; external 'usp10.dll' name 'ScriptPlace';
 function ScriptTextOut(aHdc: HDC; out psc; x: Integer; y: Integer; fuOptions: Cardinal; lprc: PRect; constref psa: SCRIPT_ANALYSIS; pwcReserved: PWSTR; iReserved: Integer; pwGlyphs: PWord; cGlyphs: Integer; piAdvance: PInteger; piJustify: PInteger; pGoffset: PGOFFSET): HRESULT; stdcall; external 'usp10.dll' name 'ScriptTextOut';
@@ -4336,7 +4336,7 @@ function ScriptIsComplex(pwcInChars: PWSTR; cInChars: Integer; dwFlags: SCRIPT_I
 function ScriptRecordDigitSubstitution(Locale: Cardinal; out psds: SCRIPT_DIGITSUBSTITUTE): HRESULT; stdcall; external 'usp10.dll' name 'ScriptRecordDigitSubstitution';
 function ScriptApplyDigitSubstitution(constref psds: SCRIPT_DIGITSUBSTITUTE; out psc: SCRIPT_CONTROL; out pss: SCRIPT_STATE): HRESULT; stdcall; external 'usp10.dll' name 'ScriptApplyDigitSubstitution';
 function ScriptShapeOpenType(aHdc: HDC; out psc; var psa: SCRIPT_ANALYSIS; tagScript: Cardinal; tagLangSys: Cardinal; rcRangeChars: PInteger; rpRangeProperties: PPTEXTRANGE_PROPERTIES; cRanges: Integer; pwcChars: PWSTR; cChars: Integer; cMaxGlyphs: Integer; pwLogClust: PWord; pCharProps: PSCRIPT_CHARPROP; pwOutGlyphs: PWord; pOutGlyphProps: PSCRIPT_GLYPHPROP; out pcGlyphs: Integer): HRESULT; stdcall; external 'usp10.dll' name 'ScriptShapeOpenType';
-function ScriptPlaceOpenType(aHdc: HDC; out psc; var psa: SCRIPT_ANALYSIS; tagScript: Cardinal; tagLangSys: Cardinal; rcRangeChars: PInteger; rpRangeProperties: PPTEXTRANGE_PROPERTIES; cRanges: Integer; pwcChars: PWSTR; pwLogClust: PWord; pCharProps: PSCRIPT_CHARPROP; cChars: Integer; pwGlyphs: PWord; pGlyphProps: PSCRIPT_GLYPHPROP; cGlyphs: Integer; piAdvance: PInteger; pGoffset: PGOFFSET; pABC: PABC): HRESULT; stdcall; external 'usp10.dll' name 'ScriptPlaceOpenType';
+function ScriptPlaceOpenType(aHdc: HDC; out psc; var psa: SCRIPT_ANALYSIS; tagScript: Cardinal; tagLangSys: Cardinal; rcRangeChars: PInteger; rpRangeProperties: PPTEXTRANGE_PROPERTIES; cRanges: Integer; pwcChars: PWSTR; pwLogClust: PWord; pCharProps: PSCRIPT_CHARPROP; cChars: Integer; pwGlyphs: PWord; pGlyphProps: PSCRIPT_GLYPHPROP; cGlyphs: Integer; piAdvance: PInteger; pGoffset: PGOFFSET; pABC: PABC = nil): HRESULT; stdcall; external 'usp10.dll' name 'ScriptPlaceOpenType';
 function ScriptItemizeOpenType(pwcInChars: PWSTR; cInChars: Integer; cMaxItems: Integer; psControl: PSCRIPT_CONTROL; psState: PSCRIPT_STATE; pItems: PSCRIPT_ITEM; pScriptTags: PCardinal; out pcItems: Integer): HRESULT; stdcall; external 'usp10.dll' name 'ScriptItemizeOpenType';
 function ScriptGetFontScriptTags(aHdc: HDC; out psc; psa: PSCRIPT_ANALYSIS; cMaxTags: Integer; pScriptTags: PCardinal; out pcTags: Integer): HRESULT; stdcall; external 'usp10.dll' name 'ScriptGetFontScriptTags';
 function ScriptGetFontLanguageTags(aHdc: HDC; out psc; psa: PSCRIPT_ANALYSIS; tagScript: Cardinal; cMaxTags: Integer; pLangsysTags: PCardinal; out pcTags: Integer): HRESULT; stdcall; external 'usp10.dll' name 'ScriptGetFontLanguageTags';
@@ -5406,7 +5406,7 @@ function lstrcpynW(lpString1: PWSTR; lpString2: PWSTR; iMaxLength: Integer): PWS
 function lstrcpyW(lpString1: PWSTR; lpString2: PWSTR): PWSTR; stdcall; external 'kernel32.dll' name 'lstrcpyW';
 function lstrcatW(lpString1: PWSTR; lpString2: PWSTR): PWSTR; stdcall; external 'kernel32.dll' name 'lstrcatW';
 function lstrlenW(lpString: PWSTR): Integer; stdcall; external 'kernel32.dll' name 'lstrlenW';
-function IsTextUnicode(lpv: Pointer; iSize: Integer; lpiResult: PIS_TEXT_UNICODE_RESULT): BOOL; stdcall; external 'advapi32.dll' name 'IsTextUnicode';
+function IsTextUnicode(lpv: Pointer; iSize: Integer; lpiResult: PIS_TEXT_UNICODE_RESULT = nil): BOOL; stdcall; external 'advapi32.dll' name 'IsTextUnicode';
 
 implementation
 

@@ -58,14 +58,14 @@ type
   end;
   IPrintDocumentPackageTargetFactory = interface(IUnknown)
     ['{D2959BF7-B31B-4A3D-9600-712EB1335BA4}']
-    function CreateDocumentPackageTargetForPrintJob(printerName: PWSTR; jobName: PWSTR; jobOutputStream: IStream; jobPrintTicketStream: IStream; out docPackageTarget: IPrintDocumentPackageTarget): HRESULT; stdcall; overload;
+    function CreateDocumentPackageTargetForPrintJob(printerName: PWSTR; jobName: PWSTR; jobOutputStream: Types.IStream; jobPrintTicketStream: Types.IStream; out docPackageTarget: IPrintDocumentPackageTarget): HRESULT; stdcall; overload;
   end;
   IXpsPrintJob = interface(IUnknown)
     ['{5AB89B06-8194-425F-AB3B-D7A96E350161}']
     function Cancel: HRESULT; stdcall; overload;
     function GetJobStatus(out jobStatus: XPS_JOB_STATUS): HRESULT; stdcall; overload;
   end;
-  IXpsPrintJobStream = interface(ISequentialStream)
+  IXpsPrintJobStream = interface(Types.ISequentialStream)
     ['{7A77DC5F-45D6-4DFF-9307-D8CB846347CA}']
     function Close: HRESULT; stdcall; overload;
   end;

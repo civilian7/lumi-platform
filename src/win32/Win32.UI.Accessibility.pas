@@ -2909,7 +2909,7 @@ const
 
 function LresultFromObject(constref riid: TGUID; aWParam: WPARAM; punk: IUnknown): LRESULT; stdcall; external 'oleacc.dll' name 'LresultFromObject';
 function ObjectFromLresult(aLResult: LRESULT; constref riid: TGUID; aWParam: WPARAM; out ppvObject): HRESULT; stdcall; external 'oleacc.dll' name 'ObjectFromLresult';
-function WindowFromAccessibleObject(param0: IAccessible; phwnd: PHWND): HRESULT; stdcall; external 'oleacc.dll' name 'WindowFromAccessibleObject';
+function WindowFromAccessibleObject(param0: IAccessible; phwnd: PHWND = nil): HRESULT; stdcall; external 'oleacc.dll' name 'WindowFromAccessibleObject';
 function AccessibleObjectFromWindow(aHwnd: HWND; dwId: Cardinal; constref riid: TGUID; out ppvObject): HRESULT; stdcall; external 'oleacc.dll' name 'AccessibleObjectFromWindow';
 function AccessibleObjectFromEvent(aHwnd: HWND; dwId: Cardinal; dwChildId: Cardinal; out ppacc: IAccessible; out pvarChild: VARIANT): HRESULT; stdcall; external 'oleacc.dll' name 'AccessibleObjectFromEvent';
 function AccessibleObjectFromPoint(ptScreen: TPoint; out ppacc: IAccessible; out pvarChild: VARIANT): HRESULT; stdcall; external 'oleacc.dll' name 'AccessibleObjectFromPoint';
@@ -2950,7 +2950,7 @@ function UiaRaiseAsyncContentLoadedEvent(pProvider: IRawElementProviderSimple; a
 function UiaRaiseTextEditTextChangedEvent(pProvider: IRawElementProviderSimple; aTextEditChangeType: TextEditChangeType; var pChangedData: SAFEARRAY): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseTextEditTextChangedEvent';
 function UiaRaiseChangesEvent(pProvider: IRawElementProviderSimple; eventIdCount: Integer; var pUiaChanges: UiaChangeInfo): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseChangesEvent';
 function UiaRaiseNotificationEvent(provider: IRawElementProviderSimple; aNotificationKind: NotificationKind; aNotificationProcessing: NotificationProcessing; displayString: BSTR; activityId: BSTR): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseNotificationEvent';
-function UiaRaiseActiveTextPositionChangedEvent(provider: IRawElementProviderSimple; textRange: ITextRangeProvider): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseActiveTextPositionChangedEvent';
+function UiaRaiseActiveTextPositionChangedEvent(provider: IRawElementProviderSimple; textRange: ITextRangeProvider = nil): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaRaiseActiveTextPositionChangedEvent';
 function UiaAddEvent(aHnode: HUIANODE; eventId: Integer; pCallback: PUiaEventCallback; scope: TreeScope; pProperties: PInteger; cProperties: Integer; var pRequest: UiaCacheRequest; var phEvent: HUIAEVENT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaAddEvent';
 function UiaRemoveEvent(hEvent: HUIAEVENT): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaRemoveEvent';
 function UiaEventAddWindow(hEvent: HUIAEVENT; aHwnd: HWND): HRESULT; stdcall; external 'uiautomationcore.dll' name 'UiaEventAddWindow';

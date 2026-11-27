@@ -1612,11 +1612,9 @@ type
   IRpcSyntaxNegotiate = interface;
   IRunnableObject = interface;
   IRunningObjectTable = interface;
-  ISequentialStream = interface;
   IServerSecurity = interface;
   IServiceProvider = interface;
   IStdMarshalInfo = interface;
-  IStream = interface;
   ISupportActivateAsActivatorPackaged = interface;
   ISupportActivationFromPackage = interface;
   ISupportAllowLowerTrustActivation = interface;
@@ -2539,12 +2537,14 @@ type
   end;
   UMS_SYSTEM_THREAD_INFORMATION_Anonymous_e__Union = record
     case Integer of
-      0: (Anonymous: UMS_SYSTEM_THREAD_INFORMATION_Anonymous_e__Union_Anonymous_e__Struct;);
+      0: (_bitfield: Cardinal;);
       1: (ThreadUmsFlags: Cardinal;);
   end;
   UMS_SYSTEM_THREAD_INFORMATION = record
     UmsVersion: Cardinal;
-    Anonymous: UMS_SYSTEM_THREAD_INFORMATION_Anonymous_e__Union;
+    case Integer of
+      0: (_bitfield: Cardinal;);
+      1: (ThreadUmsFlags: Cardinal;);
   end;
   WAITORTIMERCALLBACK = procedure(param0: Pointer; param1: ByteBool); stdcall;
   WORKERCALLBACKFUNC = procedure(param0: Pointer); stdcall;
@@ -3032,7 +3032,10 @@ type
   FILE_ID_DESCRIPTOR = record
     dwSize: Cardinal;
     &Type: FILE_ID_TYPE;
-    Anonymous: FILE_ID_DESCRIPTOR_Anonymous_e__Union;
+    case Integer of
+      0: (FileId: Int64;);
+      1: (ObjectId: TGUID;);
+      2: (ExtendedFileId: FILE_ID_128;);
   end;
   FILE_ID_EXTD_DIR_INFO = record
     NextEntryOffset: Cardinal;
@@ -5495,7 +5498,7 @@ type
   PFNDAENUMCALLBACKCONST = function(p: Pointer; pData: Pointer): Integer; stdcall;
   PFNDPAMERGE = function(uMsg: DPAMM_MESSAGE; pvDest: Pointer; pvSrc: Pointer; aLParam: LPARAM): Pointer; stdcall;
   PFNDPAMERGECONST = function(uMsg: DPAMM_MESSAGE; pvDest: Pointer; pvSrc: Pointer; aLParam: LPARAM): Pointer; stdcall;
-  PFNDPASTREAM = function(pinfo: PDPASTREAMINFO; pstream: IStream; pvInstData: Pointer): HRESULT; stdcall;
+  PFNDPASTREAM = function(pinfo: PDPASTREAMINFO; pstream: Types.IStream; pvInstData: Pointer): HRESULT; stdcall;
   PFNLVCOMPARE = function(param0: LPARAM; param1: LPARAM; param2: LPARAM): Integer; stdcall;
   PFNPROPSHEETCALLBACK = function(param0: HWND; param1: Cardinal; param2: LPARAM): Integer; stdcall;
   PFNTVCOMPARE = function(lParam1: LPARAM; lParam2: LPARAM; lParamSort: LPARAM): Integer; stdcall;
@@ -5565,7 +5568,9 @@ type
     pfnCallback: PFNPROPSHEETCALLBACK;
     Anonymous4: PROPSHEETHEADERA_V2_Anonymous4_e__Union;
     hplWatermark: HPALETTE;
-    Anonymous5: PROPSHEETHEADERA_V2_Anonymous5_e__Union;
+    case Integer of
+      0: (hbmHeader: HBITMAP;);
+      1: (pszbmHeader: PSTR;);
   end;
   PROPSHEETHEADERW_V1_Anonymous1_e__Union = record
     case Integer of
@@ -5632,7 +5637,9 @@ type
     pfnCallback: PFNPROPSHEETCALLBACK;
     Anonymous4: PROPSHEETHEADERW_V2_Anonymous4_e__Union;
     hplWatermark: HPALETTE;
-    Anonymous5: PROPSHEETHEADERW_V2_Anonymous5_e__Union;
+    case Integer of
+      0: (hbmHeader: HBITMAP;);
+      1: (pszbmHeader: PWSTR;);
   end;
   PROPSHEETPAGEA_Anonymous1_e__Union = record
     case Integer of
@@ -5664,7 +5671,9 @@ type
     pszHeaderTitle: PSTR;
     pszHeaderSubTitle: PSTR;
     hActCtx: HANDLE;
-    Anonymous3: PROPSHEETPAGEA_Anonymous3_e__Union;
+    case Integer of
+      0: (hbmHeader: HBITMAP;);
+      1: (pszbmHeader: PSTR;);
   end;
   PROPSHEETPAGEA_V1_Anonymous1_e__Union = record
     case Integer of
@@ -5766,7 +5775,9 @@ type
     pszHeaderTitle: PWSTR;
     pszHeaderSubTitle: PWSTR;
     hActCtx: HANDLE;
-    Anonymous3: PROPSHEETPAGEW_Anonymous3_e__Union;
+    case Integer of
+      0: (hbmHeader: HBITMAP;);
+      1: (pszbmHeader: PWSTR;);
   end;
   PROPSHEETPAGEW_V1_Anonymous1_e__Union = record
     case Integer of
@@ -6164,7 +6175,9 @@ type
   TVINSERTSTRUCTA = record
     hParent: HTREEITEM;
     hInsertAfter: HTREEITEM;
-    Anonymous: TVINSERTSTRUCTA_Anonymous_e__Union;
+    case Integer of
+      0: (itemex: TVITEMEXA;);
+      1: (item: TVITEMA;);
   end;
   TVINSERTSTRUCTW_Anonymous_e__Union = record
     case Integer of
@@ -6174,7 +6187,9 @@ type
   TVINSERTSTRUCTW = record
     hParent: HTREEITEM;
     hInsertAfter: HTREEITEM;
-    Anonymous: TVINSERTSTRUCTW_Anonymous_e__Union;
+    case Integer of
+      0: (itemex: TVITEMEXW;);
+      1: (item: TVITEMW;);
   end;
   TVSORTCB = record
     hParent: HTREEITEM;
@@ -6677,7 +6692,7 @@ type
   SYSTEM_CPU_SET_INFORMATION_Anonymous_e__Union_CpuSet_e__Struct_Anonymous1_e__Union = record
     case Integer of
       0: (AllFlags: Byte;);
-      1: (Anonymous: SYSTEM_CPU_SET_INFORMATION_Anonymous_e__Union_CpuSet_e__Struct_Anonymous1_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Byte;);
   end;
   SYSTEM_CPU_SET_INFORMATION_Anonymous_e__Union_CpuSet_e__Struct_Anonymous2_e__Union = record
     case Integer of
@@ -6703,7 +6718,8 @@ type
   SYSTEM_CPU_SET_INFORMATION = record
     Size: Cardinal;
     &Type: CPU_SET_INFORMATION_TYPE;
-    Anonymous: SYSTEM_CPU_SET_INFORMATION_Anonymous_e__Union;
+    case Integer of
+      0: (CpuSet: SYSTEM_CPU_SET_INFORMATION_Anonymous_e__Union_CpuSet_e__Struct;);
   end;
   SYSTEM_INFO_Anonymous_e__Union_Anonymous_e__Struct = record
     wProcessorArchitecture: PROCESSOR_ARCHITECTURE;
@@ -6712,7 +6728,7 @@ type
   SYSTEM_INFO_Anonymous_e__Union = record
     case Integer of
       0: (dwOemId: Cardinal;);
-      1: (Anonymous: SYSTEM_INFO_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (wProcessorArchitecture: PROCESSOR_ARCHITECTURE; wReserved: Word;);
   end;
   SYSTEM_INFO = record
     Anonymous: SYSTEM_INFO_Anonymous_e__Union;
@@ -6742,7 +6758,11 @@ type
   SYSTEM_LOGICAL_PROCESSOR_INFORMATION = record
     ProcessorMask: NativeUInt;
     Relationship: LOGICAL_PROCESSOR_RELATIONSHIP;
-    Anonymous: SYSTEM_LOGICAL_PROCESSOR_INFORMATION_Anonymous_e__Union;
+    case Integer of
+      0: (ProcessorCore: SYSTEM_LOGICAL_PROCESSOR_INFORMATION_Anonymous_e__Union_ProcessorCore_e__Struct;);
+      1: (NumaNode: SYSTEM_LOGICAL_PROCESSOR_INFORMATION_Anonymous_e__Union_NumaNode_e__Struct;);
+      2: (Cache: CACHE_DESCRIPTOR;);
+      3: (Reserved: array[0..1] of UInt64;);
   end;
   SHARED_COMPUTE_UNIT_RELATIONSHIP = record
     &Type: Cardinal;
@@ -6762,7 +6782,12 @@ type
   SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX = record
     Relationship: LOGICAL_PROCESSOR_RELATIONSHIP;
     Size: Cardinal;
-    Anonymous: SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX_Anonymous_e__Union;
+    case Integer of
+      0: (Processor: PROCESSOR_RELATIONSHIP;);
+      1: (NumaNode: NUMA_NODE_RELATIONSHIP;);
+      2: (Cache: CACHE_RELATIONSHIP;);
+      3: (Group: GROUP_RELATIONSHIP;);
+      4: (SharedComputeUnit: SHARED_COMPUTE_UNIT_RELATIONSHIP;);
   end;
   SYSTEM_POOL_ZEROING_INFORMATION = record
     PoolZeroingSupportPresent: ByteBool;
@@ -6856,14 +6881,14 @@ type
   DISPATCHER_CONTEXT_NONVOLREG_ARM64 = record
     case Integer of
       0: (Buffer: array[0..151] of Byte;);
-      1: (Anonymous: DISPATCHER_CONTEXT_NONVOLREG_ARM64_Anonymous_e__Struct;);
+      1: (GpNvRegs: array[0..10] of UInt64; FpNvRegs: array[0..7] of Double;);
   end;
   DRIVER_INFO_ENTRY_Flags_e__Union_Anonymous_e__Struct = record
     _bitfield: Word;
   end;
   DRIVER_INFO_ENTRY_Flags_e__Union = record
     case Integer of
-      0: (Anonymous: DRIVER_INFO_ENTRY_Flags_e__Union_Anonymous_e__Struct;);
+      0: (_bitfield: Word;);
       1: (AsUInt16: Word;);
   end;
   DRIVER_INFO_ENTRY = record
@@ -6883,7 +6908,7 @@ type
   end;
   DRIVER_RUNTIME_REPORT_Flags_e__Union = record
     case Integer of
-      0: (Anonymous: DRIVER_RUNTIME_REPORT_Flags_e__Union_Anonymous_e__Struct;);
+      0: (_bitfield: Word;);
       1: (AsUInt16: Word;);
   end;
   DRIVER_RUNTIME_REPORT = record
@@ -7026,7 +7051,7 @@ type
   IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY_XDATA = record
     case Integer of
       0: (HeaderData: Cardinal;);
-      1: (Anonymous: IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY_XDATA_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY_XDATA_EPILOG_SCOPE_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -7034,7 +7059,7 @@ type
   IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY_XDATA_EPILOG_SCOPE = record
     case Integer of
       0: (EpilogScopeData: Cardinal;);
-      1: (Anonymous: IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY_XDATA_EPILOG_SCOPE_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY_XDATA_EXTENDED_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -7042,7 +7067,7 @@ type
   IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY_XDATA_EXTENDED = record
     case Integer of
       0: (ExtendedHeaderData: Cardinal;);
-      1: (Anonymous: IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY_XDATA_EXTENDED_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   IMAGE_ARM_RUNTIME_FUNCTION_ENTRY_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -7050,11 +7075,13 @@ type
   IMAGE_ARM_RUNTIME_FUNCTION_ENTRY_Anonymous_e__Union = record
     case Integer of
       0: (UnwindData: Cardinal;);
-      1: (Anonymous: IMAGE_ARM_RUNTIME_FUNCTION_ENTRY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   IMAGE_ARM_RUNTIME_FUNCTION_ENTRY = record
     BeginAddress: Cardinal;
-    Anonymous: IMAGE_ARM_RUNTIME_FUNCTION_ENTRY_Anonymous_e__Union;
+    case Integer of
+      0: (UnwindData: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   IMAGE_AUX_SYMBOL_Sym_e__Struct_Misc_e__Union_LnSz_e__Struct = record
     Linenumber: Word;
@@ -7171,7 +7198,7 @@ type
       0: (Sym: IMAGE_AUX_SYMBOL_EX_Sym_e__Struct;);
       1: (&File: IMAGE_AUX_SYMBOL_EX_File_e__Struct;);
       2: (Section: IMAGE_AUX_SYMBOL_EX_Section_e__Struct;);
-      3: (Anonymous: IMAGE_AUX_SYMBOL_EX_Anonymous_e__Struct;);
+      3: (TokenDef: IMAGE_AUX_SYMBOL_TOKEN_DEF; rgbReserved: array[0..1] of Byte;);
       4: (CRC: IMAGE_AUX_SYMBOL_EX_CRC_e__Struct;);
   end;
   {$PACKRECORDS C}
@@ -7297,10 +7324,12 @@ type
   IMAGE_FILE_MACHINES_Anonymous_e__Union = record
     case Integer of
       0: (Value: Cardinal;);
-      1: (Anonymous: IMAGE_FILE_MACHINES_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   IMAGE_FILE_MACHINES = record
-    Anonymous: IMAGE_FILE_MACHINES_Anonymous_e__Union;
+    case Integer of
+      0: (Value: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   {$PACKRECORDS 1}
   IMAGE_FUNCTION_OVERRIDE_DYNAMIC_RELOCATION = record
@@ -7515,7 +7544,7 @@ type
   end;
   IMAGE_RESOURCE_DIRECTORY_ENTRY_Anonymous1_e__Union = record
     case Integer of
-      0: (Anonymous: IMAGE_RESOURCE_DIRECTORY_ENTRY_Anonymous1_e__Union_Anonymous_e__Struct;);
+      0: (_bitfield: Cardinal;);
       1: (Name: Cardinal;);
       2: (Id: Word;);
   end;
@@ -7525,11 +7554,13 @@ type
   IMAGE_RESOURCE_DIRECTORY_ENTRY_Anonymous2_e__Union = record
     case Integer of
       0: (OffsetToData: Cardinal;);
-      1: (Anonymous: IMAGE_RESOURCE_DIRECTORY_ENTRY_Anonymous2_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   IMAGE_RESOURCE_DIRECTORY_ENTRY = record
     Anonymous1: IMAGE_RESOURCE_DIRECTORY_ENTRY_Anonymous1_e__Union;
-    Anonymous2: IMAGE_RESOURCE_DIRECTORY_ENTRY_Anonymous2_e__Union;
+    case Integer of
+      0: (OffsetToData: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   IMAGE_RESOURCE_DIRECTORY_STRING = record
     Length: Word;
@@ -7613,7 +7644,7 @@ type
   IMAGE_TLS_DIRECTORY32_Anonymous_e__Union = record
     case Integer of
       0: (Characteristics: Cardinal;);
-      1: (Anonymous: IMAGE_TLS_DIRECTORY32_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   IMAGE_TLS_DIRECTORY32 = record
     StartAddressOfRawData: Cardinal;
@@ -7621,7 +7652,9 @@ type
     AddressOfIndex: Cardinal;
     AddressOfCallBacks: Cardinal;
     SizeOfZeroFill: Cardinal;
-    Anonymous: IMAGE_TLS_DIRECTORY32_Anonymous_e__Union;
+    case Integer of
+      0: (Characteristics: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   IMAGE_TLS_DIRECTORY64_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -7629,7 +7662,7 @@ type
   IMAGE_TLS_DIRECTORY64_Anonymous_e__Union = record
     case Integer of
       0: (Characteristics: Cardinal;);
-      1: (Anonymous: IMAGE_TLS_DIRECTORY64_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   {$PACKRECORDS 4}
   IMAGE_TLS_DIRECTORY64 = record
@@ -7638,7 +7671,9 @@ type
     AddressOfIndex: UInt64;
     AddressOfCallBacks: UInt64;
     SizeOfZeroFill: Cardinal;
-    Anonymous: IMAGE_TLS_DIRECTORY64_Anonymous_e__Union;
+    case Integer of
+      0: (Characteristics: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   {$PACKRECORDS C}
   {$PACKRECORDS 2}
@@ -7721,7 +7756,7 @@ type
   KERNEL_CET_CONTEXT_Anonymous_e__Union = record
     case Integer of
       0: (AllFlags: Word;);
-      1: (Anonymous: KERNEL_CET_CONTEXT_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Word;);
   end;
   KERNEL_CET_CONTEXT = record
     Ssp: UInt64;
@@ -7799,7 +7834,7 @@ type
   end;
   POWER_LIMIT_ATTRIBUTES_Flags_e__Union = record
     case Integer of
-      0: (Anonymous: POWER_LIMIT_ATTRIBUTES_Flags_e__Union_Anonymous_e__Struct;);
+      0: (_bitfield: Cardinal;);
       1: (AsUlong: Cardinal;);
   end;
   POWER_LIMIT_ATTRIBUTES = record
@@ -7831,7 +7866,7 @@ type
   PROCESSOR_IDLESTATE_POLICY_Flags_e__Union = record
     case Integer of
       0: (AsWORD: Word;);
-      1: (Anonymous: PROCESSOR_IDLESTATE_POLICY_Flags_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Word;);
   end;
   PROCESSOR_IDLESTATE_POLICY = record
     Revision: Word;
@@ -7845,7 +7880,7 @@ type
   PROCESSOR_PERFSTATE_POLICY_Anonymous_e__Union_Flags_e__Union = record
     case Integer of
       0: (AsBYTE: Byte;);
-      1: (Anonymous: PROCESSOR_PERFSTATE_POLICY_Anonymous_e__Union_Flags_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Byte;);
   end;
   PROCESSOR_PERFSTATE_POLICY_Anonymous_e__Union = record
     case Integer of
@@ -7870,10 +7905,12 @@ type
   PROCESS_MITIGATION_ASLR_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_ASLR_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_ASLR_POLICY = record
-    Anonymous: PROCESS_MITIGATION_ASLR_POLICY_Anonymous_e__Union;
+    case Integer of
+      0: (Flags: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_BINARY_SIGNATURE_POLICY_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -7881,10 +7918,12 @@ type
   PROCESS_MITIGATION_BINARY_SIGNATURE_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_BINARY_SIGNATURE_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_BINARY_SIGNATURE_POLICY = record
-    Anonymous: PROCESS_MITIGATION_BINARY_SIGNATURE_POLICY_Anonymous_e__Union;
+    case Integer of
+      0: (Flags: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_CHILD_PROCESS_POLICY_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -7892,10 +7931,12 @@ type
   PROCESS_MITIGATION_CHILD_PROCESS_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_CHILD_PROCESS_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_CHILD_PROCESS_POLICY = record
-    Anonymous: PROCESS_MITIGATION_CHILD_PROCESS_POLICY_Anonymous_e__Union;
+    case Integer of
+      0: (Flags: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_CONTROL_FLOW_GUARD_POLICY_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -7903,10 +7944,12 @@ type
   PROCESS_MITIGATION_CONTROL_FLOW_GUARD_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_CONTROL_FLOW_GUARD_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_CONTROL_FLOW_GUARD_POLICY = record
-    Anonymous: PROCESS_MITIGATION_CONTROL_FLOW_GUARD_POLICY_Anonymous_e__Union;
+    case Integer of
+      0: (Flags: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_DEP_POLICY_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -7914,7 +7957,7 @@ type
   PROCESS_MITIGATION_DEP_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_DEP_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_DEP_POLICY = record
     Anonymous: PROCESS_MITIGATION_DEP_POLICY_Anonymous_e__Union;
@@ -7926,10 +7969,12 @@ type
   PROCESS_MITIGATION_DYNAMIC_CODE_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_DYNAMIC_CODE_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_DYNAMIC_CODE_POLICY = record
-    Anonymous: PROCESS_MITIGATION_DYNAMIC_CODE_POLICY_Anonymous_e__Union;
+    case Integer of
+      0: (Flags: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_EXTENSION_POINT_DISABLE_POLICY_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -7937,10 +7982,12 @@ type
   PROCESS_MITIGATION_EXTENSION_POINT_DISABLE_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_EXTENSION_POINT_DISABLE_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_EXTENSION_POINT_DISABLE_POLICY = record
-    Anonymous: PROCESS_MITIGATION_EXTENSION_POINT_DISABLE_POLICY_Anonymous_e__Union;
+    case Integer of
+      0: (Flags: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_FONT_DISABLE_POLICY_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -7948,10 +7995,12 @@ type
   PROCESS_MITIGATION_FONT_DISABLE_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_FONT_DISABLE_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_FONT_DISABLE_POLICY = record
-    Anonymous: PROCESS_MITIGATION_FONT_DISABLE_POLICY_Anonymous_e__Union;
+    case Integer of
+      0: (Flags: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_IMAGE_LOAD_POLICY_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -7959,10 +8008,12 @@ type
   PROCESS_MITIGATION_IMAGE_LOAD_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_IMAGE_LOAD_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_IMAGE_LOAD_POLICY = record
-    Anonymous: PROCESS_MITIGATION_IMAGE_LOAD_POLICY_Anonymous_e__Union;
+    case Integer of
+      0: (Flags: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_PAYLOAD_RESTRICTION_POLICY_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -7970,10 +8021,12 @@ type
   PROCESS_MITIGATION_PAYLOAD_RESTRICTION_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_PAYLOAD_RESTRICTION_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_PAYLOAD_RESTRICTION_POLICY = record
-    Anonymous: PROCESS_MITIGATION_PAYLOAD_RESTRICTION_POLICY_Anonymous_e__Union;
+    case Integer of
+      0: (Flags: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_REDIRECTION_TRUST_POLICY_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -7981,10 +8034,12 @@ type
   PROCESS_MITIGATION_REDIRECTION_TRUST_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_REDIRECTION_TRUST_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_REDIRECTION_TRUST_POLICY = record
-    Anonymous: PROCESS_MITIGATION_REDIRECTION_TRUST_POLICY_Anonymous_e__Union;
+    case Integer of
+      0: (Flags: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_SEHOP_POLICY_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -7992,10 +8047,12 @@ type
   PROCESS_MITIGATION_SEHOP_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_SEHOP_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_SEHOP_POLICY = record
-    Anonymous: PROCESS_MITIGATION_SEHOP_POLICY_Anonymous_e__Union;
+    case Integer of
+      0: (Flags: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_SIDE_CHANNEL_ISOLATION_POLICY_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -8003,10 +8060,12 @@ type
   PROCESS_MITIGATION_SIDE_CHANNEL_ISOLATION_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_SIDE_CHANNEL_ISOLATION_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_SIDE_CHANNEL_ISOLATION_POLICY = record
-    Anonymous: PROCESS_MITIGATION_SIDE_CHANNEL_ISOLATION_POLICY_Anonymous_e__Union;
+    case Integer of
+      0: (Flags: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_STRICT_HANDLE_CHECK_POLICY_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -8014,10 +8073,12 @@ type
   PROCESS_MITIGATION_STRICT_HANDLE_CHECK_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_STRICT_HANDLE_CHECK_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_STRICT_HANDLE_CHECK_POLICY = record
-    Anonymous: PROCESS_MITIGATION_STRICT_HANDLE_CHECK_POLICY_Anonymous_e__Union;
+    case Integer of
+      0: (Flags: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_SYSTEM_CALL_DISABLE_POLICY_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -8025,10 +8086,12 @@ type
   PROCESS_MITIGATION_SYSTEM_CALL_DISABLE_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_SYSTEM_CALL_DISABLE_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_SYSTEM_CALL_DISABLE_POLICY = record
-    Anonymous: PROCESS_MITIGATION_SYSTEM_CALL_DISABLE_POLICY_Anonymous_e__Union;
+    case Integer of
+      0: (Flags: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_SYSTEM_CALL_FILTER_POLICY_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -8036,10 +8099,12 @@ type
   PROCESS_MITIGATION_SYSTEM_CALL_FILTER_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_SYSTEM_CALL_FILTER_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_SYSTEM_CALL_FILTER_POLICY = record
-    Anonymous: PROCESS_MITIGATION_SYSTEM_CALL_FILTER_POLICY_Anonymous_e__Union;
+    case Integer of
+      0: (Flags: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_USER_POINTER_AUTH_POLICY_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -8047,10 +8112,12 @@ type
   PROCESS_MITIGATION_USER_POINTER_AUTH_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_USER_POINTER_AUTH_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_USER_POINTER_AUTH_POLICY = record
-    Anonymous: PROCESS_MITIGATION_USER_POINTER_AUTH_POLICY_Anonymous_e__Union;
+    case Integer of
+      0: (Flags: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_USER_SHADOW_STACK_POLICY_Anonymous_e__Union_Anonymous_e__Struct = record
     _bitfield: Cardinal;
@@ -8058,10 +8125,12 @@ type
   PROCESS_MITIGATION_USER_SHADOW_STACK_POLICY_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: PROCESS_MITIGATION_USER_SHADOW_STACK_POLICY_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_MITIGATION_USER_SHADOW_STACK_POLICY = record
-    Anonymous: PROCESS_MITIGATION_USER_SHADOW_STACK_POLICY_Anonymous_e__Union;
+    case Integer of
+      0: (Flags: Cardinal;);
+      1: (_bitfield: Cardinal;);
   end;
   PROCESS_NETWORK_COUNTERS = record
     BytesIn: UInt64;
@@ -8069,13 +8138,10 @@ type
   end;
   PTERMINATION_HANDLER = procedure(_abnormal_termination: ByteBool; EstablisherFrame: Pointer); stdcall;
   PUMS_SCHEDULER_ENTRY_POINT = procedure(Reason: RTL_UMS_SCHEDULER_REASON; ActivationPayload: NativeUInt; SchedulerParam: Pointer); stdcall;
-  RATE_QUOTA_LIMIT_Anonymous_e__Struct = record
-    _bitfield: Cardinal;
-  end;
   RATE_QUOTA_LIMIT = record
     case Integer of
       0: (RateData: Cardinal;);
-      1: (Anonymous: RATE_QUOTA_LIMIT_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   QUOTA_LIMITS_EX = record
     PagedPoolLimit: NativeUInt;
@@ -8090,6 +8156,9 @@ type
     Reserved4: NativeUInt;
     Flags: Cardinal;
     CpuRateLimit: RATE_QUOTA_LIMIT;
+  end;
+  RATE_QUOTA_LIMIT_Anonymous_e__Struct = record
+    _bitfield: Cardinal;
   end;
   REARRANGE_FILE_DATA = record
     SourceStartingOffset: UInt64;
@@ -8260,7 +8329,7 @@ type
   SECURITY_CONTAINMENT_CONFIGURATION_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: SECURITY_CONTAINMENT_CONFIGURATION_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   SECURITY_CONTAINMENT_CONFIGURATION = record
     Size: Cardinal;
@@ -8300,7 +8369,9 @@ type
   end;
   SE_TOKEN_USER = record
     Anonymous1: SE_TOKEN_USER_Anonymous1_e__Union;
-    Anonymous2: SE_TOKEN_USER_Anonymous2_e__Union;
+    case Integer of
+      0: (Sid: SID;);
+      1: (Buffer: array[0..67] of Byte;);
   end;
   SHARED_VIRTUAL_DISK_SUPPORT = record
     SharedVirtualDiskSupport: SharedVirtualDiskSupportType;
@@ -8461,7 +8532,7 @@ type
   XSAVE_ARM64_SME_ZA_HEADER_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: XSAVE_ARM64_SME_ZA_HEADER_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   XSAVE_ARM64_SME_ZA_HEADER = record
     VectorLength: Cardinal;
@@ -8478,7 +8549,7 @@ type
   XSAVE_ARM64_SVE_HEADER_Anonymous_e__Union = record
     case Integer of
       0: (Flags: Cardinal;);
-      1: (Anonymous: XSAVE_ARM64_SVE_HEADER_Anonymous_e__Union_Anonymous_e__Struct;);
+      1: (_bitfield: Cardinal;);
   end;
   XSAVE_ARM64_SVE_HEADER = record
     VectorLength: Cardinal;
@@ -9047,7 +9118,9 @@ type
       1: (MenuEx: MENUTEMPLATEEX_Anonymous_e__Union_MenuEx_e__Struct;);
   end;
   MENUTEMPLATEEX = record
-    Anonymous: MENUTEMPLATEEX_Anonymous_e__Union;
+    case Integer of
+      0: (Menu: MENUTEMPLATEEX_Anonymous_e__Union_Menu_e__Struct;);
+      1: (MenuEx: MENUTEMPLATEEX_Anonymous_e__Union_MenuEx_e__Struct;);
   end;
   MESSAGE_RESOURCE_BLOCK = record
     LowId: Cardinal;
@@ -9493,15 +9566,13 @@ type
   end;
   PROPSPEC = record
     ulKind: PROPSPEC_KIND;
-    Anonymous: PROPSPEC_Anonymous_e__Union;
-  end;
-  CY_Anonymous_e__Struct = record
-    Lo: Cardinal;
-    Hi: Integer;
+    case Integer of
+      0: (propid: Cardinal;);
+      1: (lpwstr: PWSTR;);
   end;
   CY = record
     case Integer of
-      0: (Anonymous: CY_Anonymous_e__Struct;);
+      0: (Lo: Cardinal; Hi: Integer;);
       1: (int64: Int64;);
   end;
   BLOB = record
@@ -9537,7 +9608,7 @@ type
       24: (pwszVal: PWSTR;);
       25: (punkVal: Pointer;  { IUnknown });
       26: (pdispVal: Pointer;  { IDispatch });
-      27: (pStream: Pointer;  { IStream });
+      27: (pStream: Pointer;  { Types.IStream });
       28: (pStorage: Pointer;  { IStorage });
       29: (pVersionedStream: PVERSIONEDSTREAM;);
       30: (parray: PSAFEARRAY;);
@@ -9630,7 +9701,7 @@ type
   end;
   VERSIONEDSTREAM = record
     guidVersion: TGUID;
-    pStream: IStream;
+    pStream: Types.IStream;
   end;
   TYPEDESC_Anonymous_e__Union = record
     case Integer of
@@ -10248,7 +10319,11 @@ type
   PICTDESC = record
     cbSizeofstruct: Cardinal;
     picType: Cardinal;
-    Anonymous: PICTDESC_Anonymous_e__Union;
+    case Integer of
+      0: (bmp: PICTDESC_Anonymous_e__Union_bmp_e__Struct;);
+      1: (wmf: PICTDESC_Anonymous_e__Union_wmf_e__Struct;);
+      2: (icon: PICTDESC_Anonymous_e__Union_icon_e__Struct;);
+      3: (emf: PICTDESC_Anonymous_e__Union_emf_e__Struct;);
   end;
   POINTF = record
     x: Single;
@@ -10431,7 +10506,7 @@ type
       2: (hEnhMetaFile: HENHMETAFILE;);
       3: (hGlobal: HGLOBAL;);
       4: (lpszFileName: PWSTR;);
-      5: (pstm: Pointer;  { IStream });
+      5: (pstm: Pointer;  { Types.IStream });
       6: (pstg: Pointer;  { IStorage });
   end;
   STGMEDIUM = record
@@ -10529,6 +10604,10 @@ type
     guid: TGUID;
     varValue: VARIANT;
   end;
+  CY_Anonymous_e__Struct = record
+    Lo: Cardinal;
+    Hi: Integer;
+  end;
   ComCallData = record
     dwDispid: Cardinal;
     dwReserved: Cardinal;
@@ -10568,7 +10647,9 @@ type
   end;
   ELEMDESC = record
     tdesc: TYPEDESC;
-    Anonymous: ELEMDESC_Anonymous_e__Union;
+    case Integer of
+      0: (idldesc: IDLDESC;);
+      1: (paramdesc: PARAMDESC;);
   end;
   LPEXCEPFINO_DEFERRED_FILLIN = function(pExcepInfo: PEXCEPINFO): HRESULT; stdcall;
   EXCEPINFO = record
@@ -10819,15 +10900,12 @@ type
     mkid: SHITEMID;
   end;
   {$PACKRECORDS C}
-  STRRET_Anonymous_e__Union = record
+  STRRET = record
+    uType: Cardinal;
     case Integer of
       0: (pOleStr: PWSTR;);
       1: (uOffset: Cardinal;);
       2: (cStr: array[0..259] of Byte;);
-  end;
-  STRRET = record
-    uType: Cardinal;
-    Anonymous: STRRET_Anonymous_e__Union;
   end;
   {$PACKRECORDS 1}
   SHELLDETAILS = record
@@ -10836,6 +10914,12 @@ type
     str: STRRET;
   end;
   {$PACKRECORDS C}
+  STRRET_Anonymous_e__Union = record
+    case Integer of
+      0: (pOleStr: PWSTR;);
+      1: (uOffset: Cardinal;);
+      2: (cStr: array[0..259] of Byte;);
+  end;
   AASHELLMENUFILENAME = record
     cbTotal: SmallInt;
     rgbReserved: array[0..11] of Byte;
@@ -12359,8 +12443,8 @@ type
   IPersistStream = interface(IPersist)
     ['{00000109-0000-0000-C000-000000000046}']
     function IsDirty: HRESULT; stdcall; overload;
-    function Load(pStm: IStream): HRESULT; stdcall; overload;
-    function Save(pStm: IStream; fClearDirty: BOOL): HRESULT; stdcall; overload;
+    function Load(pStm: Types.IStream): HRESULT; stdcall; overload;
+    function Save(pStm: Types.IStream; fClearDirty: BOOL): HRESULT; stdcall; overload;
     function GetSizeMax(out pcbSize: UInt64): HRESULT; stdcall; overload;
   end;
   ICondition = interface(IPersistStream)
@@ -12402,7 +12486,7 @@ type
   end;
   IInitializeWithStream = interface(IUnknown)
     ['{B824B49D-22AC-4161-AC8A-9916E8FA3F7F}']
-    function Initialize(pstream: IStream; grfMode: Cardinal): HRESULT; stdcall; overload;
+    function Initialize(pstream: Types.IStream; grfMode: Cardinal): HRESULT; stdcall; overload;
   end;
   INamedPropertyStore = interface(IUnknown)
     ['{71604B0F-97B0-4764-8577-2F13E98A1422}']
@@ -12678,7 +12762,7 @@ type
     function Resize(cxNewIconSize: Integer; cyNewIconSize: Integer): HRESULT; stdcall; overload;
     function GetOriginalSize(iImage: Integer; dwFlags: Cardinal; out pcx: Integer; out pcy: Integer): HRESULT; stdcall; overload;
     function SetOriginalSize(iImage: Integer; cx: Integer; aCy: Integer): HRESULT; stdcall; overload;
-    function SetCallback(punk: IUnknown): HRESULT; stdcall; overload;
+    function SetCallback(punk: IUnknown = nil): HRESULT; stdcall; overload;
     function GetCallback(constref riid: TGUID; out ppv): HRESULT; stdcall; overload;
     function ForceImagePresent(iImage: Integer; dwFlags: Cardinal): HRESULT; stdcall; overload;
     function DiscardImages(iFirstImage: Integer; iLastImage: Integer; dwFlags: Cardinal): HRESULT; stdcall; overload;
@@ -12708,21 +12792,21 @@ type
   end;
   IEnumSTATPROPSETSTG = interface(IUnknown)
     ['{0000013B-0000-0000-C000-000000000046}']
-    function Next(celt: Cardinal; rgelt: PSTATPROPSETSTG; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; rgelt: PSTATPROPSETSTG; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Clone(out ppenum: IEnumSTATPROPSETSTG): HRESULT; stdcall; overload;
   end;
   IEnumSTATPROPSTG = interface(IUnknown)
     ['{00000139-0000-0000-C000-000000000046}']
-    function Next(celt: Cardinal; rgelt: PSTATPROPSTG; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; rgelt: PSTATPROPSTG; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Clone(out ppenum: IEnumSTATPROPSTG): HRESULT; stdcall; overload;
   end;
   IEnumSTATSTG = interface(IUnknown)
     ['{0000000D-0000-0000-C000-000000000046}']
-    function Next(celt: Cardinal; rgelt: PSTATSTG; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; rgelt: PSTATSTG; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Clone(out ppenum: IEnumSTATSTG): HRESULT; stdcall; overload;
@@ -12744,8 +12828,8 @@ type
   end;
   ILockBytes = interface(IUnknown)
     ['{0000000A-0000-0000-C000-000000000046}']
-    function ReadAt(ulOffset: UInt64; pv: Pointer; cb: Cardinal; pcbRead: PCardinal): HRESULT; stdcall; overload;
-    function WriteAt(ulOffset: UInt64; pv: Pointer; cb: Cardinal; pcbWritten: PCardinal): HRESULT; stdcall; overload;
+    function ReadAt(ulOffset: UInt64; pv: Pointer; cb: Cardinal; pcbRead: PCardinal = nil): HRESULT; stdcall; overload;
+    function WriteAt(ulOffset: UInt64; pv: Pointer; cb: Cardinal; pcbWritten: PCardinal = nil): HRESULT; stdcall; overload;
     function Flush: HRESULT; stdcall; overload;
     function SetSize(cb: UInt64): HRESULT; stdcall; overload;
     function LockRegion(libOffset: UInt64; cb: UInt64; dwLockType: Cardinal): HRESULT; stdcall; overload;
@@ -12806,8 +12890,8 @@ type
   end;
   IStorage = interface(IUnknown)
     ['{0000000B-0000-0000-C000-000000000046}']
-    function CreateStream(pwcsName: PWSTR; grfMode: STGM; reserved1: Cardinal; reserved2: Cardinal; out ppstm: IStream): HRESULT; stdcall; overload;
-    function OpenStream(pwcsName: PWSTR; reserved1: Pointer; grfMode: STGM; reserved2: Cardinal; out ppstm: IStream): HRESULT; stdcall; overload;
+    function CreateStream(pwcsName: PWSTR; grfMode: STGM; reserved1: Cardinal; reserved2: Cardinal; out ppstm: Types.IStream): HRESULT; stdcall; overload;
+    function OpenStream(pwcsName: PWSTR; reserved1: Pointer; grfMode: STGM; reserved2: Cardinal; out ppstm: Types.IStream): HRESULT; stdcall; overload;
     function CreateStorage(pwcsName: PWSTR; grfMode: STGM; reserved1: Cardinal; reserved2: Cardinal; out ppstg: IStorage): HRESULT; stdcall; overload;
     function OpenStorage(pwcsName: PWSTR; pstgPriority: IStorage; grfMode: STGM; snbExclude: PPWord; reserved: Cardinal; out ppstg: IStorage): HRESULT; stdcall; overload;
     function CopyTo(ciidExclude: Cardinal; rgiidExclude: PGUID; snbExclude: PPWord; pstgDest: IStorage): HRESULT; stdcall; overload;
@@ -12942,7 +13026,7 @@ type
   IDispatchEx = interface(IDispatch)
     ['{A6EF9860-C720-11D0-9337-00A0C90DCAA9}']
     function GetDispID(bstrName: BSTR; grfdex: Cardinal; out pid: Integer): HRESULT; stdcall; overload;
-    function InvokeEx(id: Integer; lcid: Cardinal; wFlags: Word; constref pdp: DISPPARAMS; pvarRes: PVARIANT; pei: PEXCEPINFO; pspCaller: IServiceProvider): HRESULT; stdcall; overload;
+    function InvokeEx(id: Integer; lcid: Cardinal; wFlags: Word; constref pdp: DISPPARAMS; pvarRes: PVARIANT = nil; pei: PEXCEPINFO = nil; pspCaller: IServiceProvider = nil): HRESULT; stdcall; overload;
     function DeleteMemberByName(bstrName: BSTR; grfdex: Cardinal): HRESULT; stdcall; overload;
     function DeleteMemberByDispID(id: Integer): HRESULT; stdcall; overload;
     function GetMemberProperties(id: Integer; grfdexFetch: Cardinal; out pgrfdex: FDEX_PROP_FLAGS): HRESULT; stdcall; overload;
@@ -12974,7 +13058,7 @@ type
   end;
   IEnumOLEVERB = interface(IUnknown)
     ['{00000104-0000-0000-C000-000000000046}']
-    function Next(celt: Cardinal; rgelt: POLEVERB; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; rgelt: POLEVERB; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Clone(out ppenum: IEnumOLEVERB): HRESULT; stdcall; overload;
@@ -13069,12 +13153,12 @@ type
   end;
   IOleCache2 = interface(IOleCache)
     ['{00000128-0000-0000-C000-000000000046}']
-    function UpdateCache(pDataObject: IDataObject; grfUpdf: UPDFCACHE_FLAGS; pReserved: Pointer): HRESULT; stdcall; overload;
+    function UpdateCache(pDataObject: IDataObject; grfUpdf: UPDFCACHE_FLAGS; pReserved: Pointer = nil): HRESULT; stdcall; overload;
     function DiscardCache(dwDiscardOptions: Cardinal): HRESULT; stdcall; overload;
   end;
   IOleCacheControl = interface(IUnknown)
     ['{00000129-0000-0000-C000-000000000046}']
-    function OnRun(pDataObject: IDataObject): HRESULT; stdcall; overload;
+    function OnRun(pDataObject: IDataObject = nil): HRESULT; stdcall; overload;
     function OnStop: HRESULT; stdcall; overload;
   end;
   IOleClientSite = interface(IUnknown)
@@ -13119,7 +13203,7 @@ type
   end;
   IOleDocument = interface(IUnknown)
     ['{B722BCC5-4E68-101B-A2BC-00AA00404770}']
-    function CreateView(pIPSite: IOleInPlaceSite; pstm: IStream; dwReserved: Cardinal; out ppView: IOleDocumentView): HRESULT; stdcall; overload;
+    function CreateView(pIPSite: IOleInPlaceSite; pstm: Types.IStream; dwReserved: Cardinal; out ppView: IOleDocumentView): HRESULT; stdcall; overload;
     function GetDocMiscStatus(out pdwStatus: Cardinal): HRESULT; stdcall; overload;
     function EnumViews(out ppEnum: IEnumOleDocumentViews; out ppView: IOleDocumentView): HRESULT; stdcall; overload;
   end;
@@ -13139,8 +13223,8 @@ type
     function UIActivate(fUIActivate: BOOL): HRESULT; stdcall; overload;
     function Open: HRESULT; stdcall; overload;
     function CloseView(dwReserved: Cardinal): HRESULT; stdcall; overload;
-    function SaveViewState(pstm: IStream): HRESULT; stdcall; overload;
-    function ApplyViewState(pstm: IStream): HRESULT; stdcall; overload;
+    function SaveViewState(pstm: Types.IStream): HRESULT; stdcall; overload;
+    function ApplyViewState(pstm: Types.IStream): HRESULT; stdcall; overload;
     function Clone(pIPSiteNew: IOleInPlaceSite; out ppViewNew: IOleDocumentView): HRESULT; stdcall; overload;
   end;
   IOleWindow = interface(IUnknown)
@@ -13150,7 +13234,7 @@ type
   end;
   IOleInPlaceActiveObject = interface(IOleWindow)
     ['{00000117-0000-0000-C000-000000000046}']
-    function TranslateAccelerator(lpmsg: PMSG): HRESULT; stdcall; overload;
+    function TranslateAccelerator(lpmsg: PMSG = nil): HRESULT; stdcall; overload;
     function OnFrameWindowActivate(fActivate: BOOL): HRESULT; stdcall; overload;
     function OnDocWindowActivate(fActivate: BOOL): HRESULT; stdcall; overload;
     function ResizeBorder(constref prcBorder: TRect; pUIWindow: IOleInPlaceUIWindow; fFrameWindow: BOOL): HRESULT; stdcall; overload;
@@ -13304,17 +13388,17 @@ type
     function GetLastUpdate(dwLink: Cardinal; out lpLastUpdate: FILETIME): HRESULT; stdcall; overload;
   end;
   IOleUIObjInfoA = interface(IUnknown)
-    function GetObjectInfo(dwObject: Cardinal; out lpdwObjSize: Cardinal; lplpszLabel: PPSTR; lplpszType: PPSTR; lplpszShortType: PPSTR; lplpszLocation: PPSTR): HRESULT; stdcall; overload;
-    function GetConvertInfo(dwObject: Cardinal; out lpClassID: TGUID; out lpwFormat: Word; out lpConvertDefaultClassID: TGUID; lplpClsidExclude: PPGUID; lpcClsidExclude: PCardinal): HRESULT; stdcall; overload;
+    function GetObjectInfo(dwObject: Cardinal; out lpdwObjSize: Cardinal; lplpszLabel: PPSTR = nil; lplpszType: PPSTR = nil; lplpszShortType: PPSTR = nil; lplpszLocation: PPSTR = nil): HRESULT; stdcall; overload;
+    function GetConvertInfo(dwObject: Cardinal; out lpClassID: TGUID; out lpwFormat: Word; out lpConvertDefaultClassID: TGUID; lplpClsidExclude: PPGUID; lpcClsidExclude: PCardinal = nil): HRESULT; stdcall; overload;
     function ConvertObject(dwObject: Cardinal; constref clsidNew: TGUID): HRESULT; stdcall; overload;
-    function GetViewInfo(dwObject: Cardinal; phMetaPict: PHGLOBAL; pdvAspect: PCardinal; pnCurrentScale: PInteger): HRESULT; stdcall; overload;
+    function GetViewInfo(dwObject: Cardinal; phMetaPict: PHGLOBAL = nil; pdvAspect: PCardinal = nil; pnCurrentScale: PInteger = nil): HRESULT; stdcall; overload;
     function SetViewInfo(dwObject: Cardinal; hMetaPict: HGLOBAL; aDvAspect: Cardinal; nCurrentScale: Integer; bRelativeToOrig: BOOL): HRESULT; stdcall; overload;
   end;
   IOleUIObjInfoW = interface(IUnknown)
-    function GetObjectInfo(dwObject: Cardinal; out lpdwObjSize: Cardinal; lplpszLabel: PPWSTR; lplpszType: PPWSTR; lplpszShortType: PPWSTR; lplpszLocation: PPWSTR): HRESULT; stdcall; overload;
-    function GetConvertInfo(dwObject: Cardinal; out lpClassID: TGUID; out lpwFormat: Word; out lpConvertDefaultClassID: TGUID; lplpClsidExclude: PPGUID; lpcClsidExclude: PCardinal): HRESULT; stdcall; overload;
+    function GetObjectInfo(dwObject: Cardinal; out lpdwObjSize: Cardinal; lplpszLabel: PPWSTR = nil; lplpszType: PPWSTR = nil; lplpszShortType: PPWSTR = nil; lplpszLocation: PPWSTR = nil): HRESULT; stdcall; overload;
+    function GetConvertInfo(dwObject: Cardinal; out lpClassID: TGUID; out lpwFormat: Word; out lpConvertDefaultClassID: TGUID; lplpClsidExclude: PPGUID; lpcClsidExclude: PCardinal = nil): HRESULT; stdcall; overload;
     function ConvertObject(dwObject: Cardinal; constref clsidNew: TGUID): HRESULT; stdcall; overload;
-    function GetViewInfo(dwObject: Cardinal; phMetaPict: PHGLOBAL; pdvAspect: PCardinal; pnCurrentScale: PInteger): HRESULT; stdcall; overload;
+    function GetViewInfo(dwObject: Cardinal; phMetaPict: PHGLOBAL = nil; pdvAspect: PCardinal = nil; pnCurrentScale: PInteger = nil): HRESULT; stdcall; overload;
     function SetViewInfo(dwObject: Cardinal; hMetaPict: HGLOBAL; aDvAspect: Cardinal; nCurrentScale: Integer; bRelativeToOrig: BOOL): HRESULT; stdcall; overload;
   end;
   IOleUndoManager = interface(IUnknown)
@@ -13366,7 +13450,7 @@ type
     function get_KeepOriginalFormat(out pKeep: BOOL): HRESULT; stdcall; overload;
     function put_KeepOriginalFormat(keep: BOOL): HRESULT; stdcall; overload;
     function PictureChanged: HRESULT; stdcall; overload;
-    function SaveAsFile(pStream: IStream; fSaveMemCopy: BOOL; out pCbSize: Integer): HRESULT; stdcall; overload;
+    function SaveAsFile(pStream: Types.IStream; fSaveMemCopy: BOOL; out pCbSize: Integer): HRESULT; stdcall; overload;
     function get_Attributes(out pDwAttr: Cardinal): HRESULT; stdcall; overload;
   end;
   IPicture2 = interface(IUnknown)
@@ -13383,7 +13467,7 @@ type
     function get_KeepOriginalFormat(out pKeep: BOOL): HRESULT; stdcall; overload;
     function put_KeepOriginalFormat(keep: BOOL): HRESULT; stdcall; overload;
     function PictureChanged: HRESULT; stdcall; overload;
-    function SaveAsFile(pStream: IStream; fSaveMemCopy: BOOL; out pCbSize: Integer): HRESULT; stdcall; overload;
+    function SaveAsFile(pStream: Types.IStream; fSaveMemCopy: BOOL; out pCbSize: Integer): HRESULT; stdcall; overload;
     function get_Attributes(out pDwAttr: Cardinal): HRESULT; stdcall; overload;
   end;
   IPictureDisp = interface(IDispatch)
@@ -13628,7 +13712,7 @@ type
   IRpcChannelBuffer = interface(IUnknown)
     ['{D5F56B60-593B-101A-B569-08002B2DBF7A}']
     function GetBuffer(var pMessage: RPCOLEMESSAGE; constref riid: TGUID): HRESULT; stdcall; overload;
-    function SendReceive(var pMessage: RPCOLEMESSAGE; pStatus: PCardinal): HRESULT; stdcall; overload;
+    function SendReceive(var pMessage: RPCOLEMESSAGE; pStatus: PCardinal = nil): HRESULT; stdcall; overload;
     function FreeBuffer(var pMessage: RPCOLEMESSAGE): HRESULT; stdcall; overload;
     function GetDestCtx(out pdwDestContext: Cardinal; out ppvDestContext): HRESULT; stdcall; overload;
     function IsConnected: HRESULT; stdcall; overload;
@@ -13641,7 +13725,7 @@ type
     ['{A5029FB6-3C34-11D1-9C99-00C04FB998AA}']
     function Send(var pMsg: RPCOLEMESSAGE; pSync: ISynchronize; out pulStatus: Cardinal): HRESULT; stdcall; overload;
     function Receive(var pMsg: RPCOLEMESSAGE; out pulStatus: Cardinal): HRESULT; stdcall; overload;
-    function GetDestCtxEx(constref pMsg: RPCOLEMESSAGE; out pdwDestContext: Cardinal; ppvDestContext: PPointer): HRESULT; stdcall; overload;
+    function GetDestCtxEx(constref pMsg: RPCOLEMESSAGE; out pdwDestContext: Cardinal; ppvDestContext: PPointer = nil): HRESULT; stdcall; overload;
   end;
   IAuthenticate = interface(IUnknown)
     ['{79EAC9D0-BAF9-11CE-8C82-00AA004BA90B}']
@@ -13741,7 +13825,7 @@ type
   end;
   IClientSecurity = interface(IUnknown)
     ['{0000013D-0000-0000-C000-000000000046}']
-    function QueryBlanket(pProxy: IUnknown; out pAuthnSvc: Cardinal; pAuthzSvc: PCardinal; pServerPrincName: PPWord; pAuthnLevel: PRPC_C_AUTHN_LEVEL; pImpLevel: PRPC_C_IMP_LEVEL; out pAuthInfo; pCapabilites: PCardinal): HRESULT; stdcall; overload;
+    function QueryBlanket(pProxy: IUnknown; out pAuthnSvc: Cardinal; pAuthzSvc: PCardinal; pServerPrincName: PPWord; pAuthnLevel: PRPC_C_AUTHN_LEVEL; pImpLevel: PRPC_C_IMP_LEVEL; out pAuthInfo; pCapabilites: PCardinal = nil): HRESULT; stdcall; overload;
     function SetBlanket(pProxy: IUnknown; dwAuthnSvc: Cardinal; dwAuthzSvc: Cardinal; pServerPrincName: PWSTR; dwAuthnLevel: RPC_C_AUTHN_LEVEL; dwImpLevel: RPC_C_IMP_LEVEL; pAuthInfo: Pointer; dwCapabilities: Cardinal): HRESULT; stdcall; overload;
     function CopyProxy(pProxy: IUnknown; out ppCopy: IUnknown): HRESULT; stdcall; overload;
   end;
@@ -13821,42 +13905,42 @@ type
   end;
   IEnumFORMATETC = interface(IUnknown)
     ['{00000103-0000-0000-C000-000000000046}']
-    function Next(celt: Cardinal; rgelt: PFORMATETC; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; rgelt: PFORMATETC; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Clone(out ppenum: IEnumFORMATETC): HRESULT; stdcall; overload;
   end;
   IEnumGUID = interface(IUnknown)
     ['{0002E000-0000-0000-C000-000000000046}']
-    function Next(celt: Cardinal; rgelt: PGUID; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; rgelt: PGUID; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Clone(out ppenum: IEnumGUID): HRESULT; stdcall; overload;
   end;
   IEnumMoniker = interface(IUnknown)
     ['{00000102-0000-0000-C000-000000000046}']
-    function Next(celt: Cardinal; rgelt: PIMoniker; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; rgelt: PIMoniker; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Clone(out ppenum: IEnumMoniker): HRESULT; stdcall; overload;
   end;
   IEnumSTATDATA = interface(IUnknown)
     ['{00000105-0000-0000-C000-000000000046}']
-    function Next(celt: Cardinal; rgelt: PSTATDATA; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; rgelt: PSTATDATA; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Clone(out ppenum: IEnumSTATDATA): HRESULT; stdcall; overload;
   end;
   IEnumString = interface(IUnknown)
     ['{00000101-0000-0000-C000-000000000046}']
-    function Next(celt: Cardinal; rgelt: PPWSTR; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; rgelt: PPWSTR; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Clone(out ppenum: IEnumString): HRESULT; stdcall; overload;
   end;
   IEnumUnknown = interface(IUnknown)
     ['{00000100-0000-0000-C000-000000000046}']
-    function Next(celt: Cardinal; rgelt: PUnknown; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; rgelt: PUnknown; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Clone(out ppenum: IEnumUnknown): HRESULT; stdcall; overload;
@@ -13883,7 +13967,7 @@ type
   end;
   IForegroundTransfer = interface(IUnknown)
     ['{00000145-0000-0000-C000-000000000046}']
-    function AllowForegroundTransfer(lpvReserved: Pointer): HRESULT; stdcall; overload;
+    function AllowForegroundTransfer(lpvReserved: Pointer = nil): HRESULT; stdcall; overload;
   end;
   IGlobalInterfaceTable = interface(IUnknown)
     ['{00000146-0000-0000-C000-000000000046}']
@@ -13917,9 +14001,9 @@ type
     ['{00000002-0000-0000-C000-000000000046}']
     function Alloc(cb: NativeUInt): Pointer; stdcall; overload;
     function Realloc(pv: Pointer; cb: NativeUInt): Pointer; stdcall; overload;
-    procedure Free(pv: Pointer); stdcall; overload;
-    function GetSize(pv: Pointer): NativeUInt; stdcall; overload;
-    function DidAlloc(pv: Pointer): Integer; stdcall; overload;
+    procedure Free(pv: Pointer = nil); stdcall; overload;
+    function GetSize(pv: Pointer = nil): NativeUInt; stdcall; overload;
+    function DidAlloc(pv: Pointer = nil): Integer; stdcall; overload;
     procedure HeapMinimize; stdcall; overload;
   end;
   IMallocSpy = interface(IUnknown)
@@ -13995,8 +14079,8 @@ type
   IPersistStreamInit = interface(IPersist)
     ['{7FD52380-4E07-101B-AE2D-08002B2EC713}']
     function IsDirty: HRESULT; stdcall; overload;
-    function Load(pStm: IStream): HRESULT; stdcall; overload;
-    function Save(pStm: IStream; fClearDirty: BOOL): HRESULT; stdcall; overload;
+    function Load(pStm: Types.IStream): HRESULT; stdcall; overload;
+    function Save(pStm: Types.IStream; fClearDirty: BOOL): HRESULT; stdcall; overload;
     function GetSizeMax(out pCbSize: UInt64): HRESULT; stdcall; overload;
     function InitNew: HRESULT; stdcall; overload;
   end;
@@ -14034,7 +14118,7 @@ type
   end;
   IReleaseMarshalBuffers = interface(IUnknown)
     ['{EB0CB9E8-7996-11D2-872E-0000F8080859}']
-    function ReleaseMarshalBuffer(var pMsg: RPCOLEMESSAGE; dwFlags: Cardinal; pChnl: IUnknown): HRESULT; stdcall; overload;
+    function ReleaseMarshalBuffer(var pMsg: RPCOLEMESSAGE; dwFlags: Cardinal; pChnl: IUnknown = nil): HRESULT; stdcall; overload;
   end;
   IRpcChannelBuffer3 = interface(IRpcChannelBuffer2)
     ['{25B15600-0115-11D0-BF0D-00AA00B8DFD2}']
@@ -14042,7 +14126,7 @@ type
     function Receive(var pMsg: RPCOLEMESSAGE; ulSize: Cardinal; out pulStatus: Cardinal): HRESULT; stdcall; overload;
     function Cancel(var pMsg: RPCOLEMESSAGE): HRESULT; stdcall; overload;
     function GetCallContext(constref pMsg: RPCOLEMESSAGE; constref riid: TGUID; out pInterface): HRESULT; stdcall; overload;
-    function GetDestCtxEx(constref pMsg: RPCOLEMESSAGE; out pdwDestContext: Cardinal; ppvDestContext: PPointer): HRESULT; stdcall; overload;
+    function GetDestCtxEx(constref pMsg: RPCOLEMESSAGE; out pdwDestContext: Cardinal; ppvDestContext: PPointer = nil): HRESULT; stdcall; overload;
     function GetState(constref pMsg: RPCOLEMESSAGE; out pState: Cardinal): HRESULT; stdcall; overload;
     function RegisterAsync(var pMsg: RPCOLEMESSAGE; pAsyncMgr: IAsyncManager): HRESULT; stdcall; overload;
   end;
@@ -14093,14 +14177,9 @@ type
     function GetTimeOfLastChange(pmkObjectName: IMoniker; out pfiletime: FILETIME): HRESULT; stdcall; overload;
     function EnumRunning(out ppenumMoniker: IEnumMoniker): HRESULT; stdcall; overload;
   end;
-  ISequentialStream = interface(IUnknown)
-    ['{0C733A30-2A1C-11CE-ADE5-00AA0044773D}']
-    function Read(pv: Pointer; cb: Cardinal; pcbRead: PCardinal): HRESULT; stdcall; overload;
-    function Write(pv: Pointer; cb: Cardinal; pcbWritten: PCardinal): HRESULT; stdcall; overload;
-  end;
   IServerSecurity = interface(IUnknown)
     ['{0000013E-0000-0000-C000-000000000046}']
-    function QueryBlanket(pAuthnSvc: PCardinal; pAuthzSvc: PCardinal; pServerPrincName: PPWord; pAuthnLevel: PCardinal; pImpLevel: PCardinal; out pPrivs; pCapabilities: PCardinal): HRESULT; stdcall; overload;
+    function QueryBlanket(pAuthnSvc: PCardinal; pAuthzSvc: PCardinal; pServerPrincName: PPWord; pAuthnLevel: PCardinal; pImpLevel: PCardinal; out pPrivs; pCapabilities: PCardinal = nil): HRESULT; stdcall; overload;
     function ImpersonateClient: HRESULT; stdcall; overload;
     function RevertToSelf: HRESULT; stdcall; overload;
     function IsImpersonating: BOOL; stdcall; overload;
@@ -14112,18 +14191,6 @@ type
   IStdMarshalInfo = interface(IUnknown)
     ['{00000018-0000-0000-C000-000000000046}']
     function GetClassForHandler(dwDestContext: Cardinal; pvDestContext: Pointer; out pClsid: TGUID): HRESULT; stdcall; overload;
-  end;
-  IStream = interface(ISequentialStream)
-    ['{0000000C-0000-0000-C000-000000000046}']
-    function Seek(dlibMove: Int64; dwOrigin: STREAM_SEEK; plibNewPosition: PUInt64): HRESULT; stdcall; overload;
-    function SetSize(libNewSize: UInt64): HRESULT; stdcall; overload;
-    function CopyTo(pstm: IStream; cb: UInt64; pcbRead: PUInt64; pcbWritten: PUInt64): HRESULT; stdcall; overload;
-    function Commit(grfCommitFlags: Cardinal): HRESULT; stdcall; overload;
-    function Revert: HRESULT; stdcall; overload;
-    function LockRegion(libOffset: UInt64; cb: UInt64; dwLockType: Cardinal): HRESULT; stdcall; overload;
-    function UnlockRegion(libOffset: UInt64; cb: UInt64; dwLockType: Cardinal): HRESULT; stdcall; overload;
-    function Stat(out pstatstg: STATSTG; grfStatFlag: Cardinal): HRESULT; stdcall; overload;
-    function Clone(out ppstm: IStream): HRESULT; stdcall; overload;
   end;
   ISupportActivateAsActivatorPackaged = interface(IUnknown)
     ['{765D1DF2-F0AF-4EF8-AA50-84789CA330ED}']
@@ -14209,7 +14276,7 @@ type
     function GetImplTypeFlags(index: Cardinal; out pImplTypeFlags: IMPLTYPEFLAGS): HRESULT; stdcall; overload;
     function GetIDsOfNames(rgszNames: PPWSTR; cNames: Cardinal; pMemId: PInteger): HRESULT; stdcall; overload;
     function Invoke(pvInstance: Pointer; memid: Integer; wFlags: DISPATCH_FLAGS; var pDispParams: DISPPARAMS; out pVarResult: VARIANT; out pExcepInfo: EXCEPINFO; out puArgErr: Cardinal): HRESULT; stdcall; overload;
-    function GetDocumentation(memid: Integer; pBstrName: PBSTR; pBstrDocString: PBSTR; out pdwHelpContext: Cardinal; pBstrHelpFile: PBSTR): HRESULT; stdcall; overload;
+    function GetDocumentation(memid: Integer; pBstrName: PBSTR; pBstrDocString: PBSTR; out pdwHelpContext: Cardinal; pBstrHelpFile: PBSTR = nil): HRESULT; stdcall; overload;
     function GetDllEntry(memid: Integer; invKind: INVOKEKIND; pBstrDllName: PBSTR; pBstrName: PBSTR; out pwOrdinal: Word): HRESULT; stdcall; overload;
     function GetRefTypeInfo(hRefType: Cardinal; out ppTInfo: ITypeInfo): HRESULT; stdcall; overload;
     function AddressOfMember(memid: Integer; invKind: INVOKEKIND; out ppv): HRESULT; stdcall; overload;
@@ -14231,7 +14298,7 @@ type
     function GetParamCustData(indexFunc: Cardinal; indexParam: Cardinal; constref guid: TGUID; out pVarVal: VARIANT): HRESULT; stdcall; overload;
     function GetVarCustData(index: Cardinal; constref guid: TGUID; out pVarVal: VARIANT): HRESULT; stdcall; overload;
     function GetImplTypeCustData(index: Cardinal; constref guid: TGUID; out pVarVal: VARIANT): HRESULT; stdcall; overload;
-    function GetDocumentation2(memid: Integer; lcid: Cardinal; pbstrHelpString: PBSTR; out pdwHelpStringContext: Cardinal; pbstrHelpStringDll: PBSTR): HRESULT; stdcall; overload;
+    function GetDocumentation2(memid: Integer; lcid: Cardinal; pbstrHelpString: PBSTR; out pdwHelpStringContext: Cardinal; pbstrHelpStringDll: PBSTR = nil): HRESULT; stdcall; overload;
     function GetAllCustData(out pCustData: CUSTDATA): HRESULT; stdcall; overload;
     function GetAllFuncCustData(index: Cardinal; out pCustData: CUSTDATA): HRESULT; stdcall; overload;
     function GetAllParamCustData(indexFunc: Cardinal; indexParam: Cardinal; out pCustData: CUSTDATA): HRESULT; stdcall; overload;
@@ -14246,7 +14313,7 @@ type
     function GetTypeInfoOfGuid(constref guid: TGUID; out ppTinfo: ITypeInfo): HRESULT; stdcall; overload;
     function GetLibAttr(ppTLibAttr: PPTLIBATTR): HRESULT; stdcall; overload;
     function GetTypeComp(out ppTComp: ITypeComp): HRESULT; stdcall; overload;
-    function GetDocumentation(index: Integer; pBstrName: PBSTR; pBstrDocString: PBSTR; out pdwHelpContext: Cardinal; pBstrHelpFile: PBSTR): HRESULT; stdcall; overload;
+    function GetDocumentation(index: Integer; pBstrName: PBSTR; pBstrDocString: PBSTR; out pdwHelpContext: Cardinal; pBstrHelpFile: PBSTR = nil): HRESULT; stdcall; overload;
     function IsName(szNameBuf: PWSTR; lHashVal: Cardinal; out pfName: BOOL): HRESULT; stdcall; overload;
     function FindName(szNameBuf: PWSTR; lHashVal: Cardinal; ppTInfo: PITypeInfo; rgMemId: PInteger; pcFound: PWord): HRESULT; stdcall; overload;
     procedure ReleaseTLibAttr(constref pTLibAttr: TLIBATTR); stdcall; overload;
@@ -14255,7 +14322,7 @@ type
     ['{00020411-0000-0000-C000-000000000046}']
     function GetCustData(constref guid: TGUID; out pVarVal: VARIANT): HRESULT; stdcall; overload;
     function GetLibStatistics(out pcUniqueNames: Cardinal; out pcchUniqueNames: Cardinal): HRESULT; stdcall; overload;
-    function GetDocumentation2(index: Integer; lcid: Cardinal; pbstrHelpString: PBSTR; out pdwHelpStringContext: Cardinal; pbstrHelpStringDll: PBSTR): HRESULT; stdcall; overload;
+    function GetDocumentation2(index: Integer; lcid: Cardinal; pbstrHelpString: PBSTR; out pdwHelpStringContext: Cardinal; pbstrHelpStringDll: PBSTR = nil): HRESULT; stdcall; overload;
     function GetAllCustData(out pCustData: CUSTDATA): HRESULT; stdcall; overload;
   end;
   ITypeLibRegistration = interface(IUnknown)
@@ -14307,7 +14374,7 @@ type
     function CreateUri(dwCreateFlags: Cardinal; dwAllowEncodingPropertyMask: Cardinal; dwReserved: NativeUInt; out ppIUri: IUri): HRESULT; stdcall; overload;
     function CreateUriWithFlags(dwCreateFlags: Cardinal; dwUriBuilderFlags: Cardinal; dwAllowEncodingPropertyMask: Cardinal; dwReserved: NativeUInt; out ppIUri: IUri): HRESULT; stdcall; overload;
     function GetIUri(out ppIUri: IUri): HRESULT; stdcall; overload;
-    function SetIUri(pIUri: IUri): HRESULT; stdcall; overload;
+    function SetIUri(pIUri: IUri = nil): HRESULT; stdcall; overload;
     function GetFragment(out pcchFragment: Cardinal; out ppwzFragment: PWSTR): HRESULT; stdcall; overload;
     function GetHost(out pcchHost: Cardinal; out ppwzHost: PWSTR): HRESULT; stdcall; overload;
     function GetPassword(out pcchPassword: Cardinal; out ppwzPassword: PWSTR): HRESULT; stdcall; overload;
@@ -14594,7 +14661,7 @@ type
     function CheckPolicy: HRESULT; stdcall; overload;
     function Prompt(aHwnd: HWND; prompt: ATTACHMENT_PROMPT; out paction: ATTACHMENT_ACTION): HRESULT; stdcall; overload;
     function Save: HRESULT; stdcall; overload;
-    function Execute(aHwnd: HWND; pszVerb: PWSTR; phProcess: PHANDLE): HRESULT; stdcall; overload;
+    function Execute(aHwnd: HWND; pszVerb: PWSTR; phProcess: PHANDLE = nil): HRESULT; stdcall; overload;
     function SaveWithUI(aHwnd: HWND): HRESULT; stdcall; overload;
     function ClearClientState: HRESULT; stdcall; overload;
   end;
@@ -14675,7 +14742,7 @@ type
     function SetReferrer(constref pidl: ITEMIDLIST): HRESULT; stdcall; overload;
     function GetBrowserIndex: Cardinal; stdcall; overload;
     function GetBrowserByIndex(dwID: Cardinal; out ppunk: IUnknown): HRESULT; stdcall; overload;
-    function GetHistoryObject(out ppole: IOleObject; out pstm: IStream; out ppbc: IBindCtx): HRESULT; stdcall; overload;
+    function GetHistoryObject(out ppole: IOleObject; out pstm: Types.IStream; out ppbc: IBindCtx): HRESULT; stdcall; overload;
     function SetHistoryObject(pole: IOleObject; fIsLocalAnchor: BOOL): HRESULT; stdcall; overload;
     function CacheOLEServer(pole: IOleObject): HRESULT; stdcall; overload;
     function GetSetCodePage(constref pvarIn: VARIANT; out pvarOut: VARIANT): HRESULT; stdcall; overload;
@@ -14719,7 +14786,7 @@ type
     function _NavigateToPidl2(constref pidl: ITEMIDLIST; grfHLNF: Cardinal; dwFlags: Cardinal): HRESULT; stdcall; overload;
     function _TryShell2Rename(psv: IShellView; constref pidlNew: ITEMIDLIST): HRESULT; stdcall; overload;
     function _SwitchActivationNow: HRESULT; stdcall; overload;
-    function _ExecChildren(punkBar: IUnknown; fBroadcast: BOOL; pguidCmdGroup: PGUID; nCmdID: Cardinal; nCmdexecopt: Cardinal; pvarargIn: PVARIANT; pvarargOut: PVARIANT): HRESULT; stdcall; overload;
+    function _ExecChildren(punkBar: IUnknown; fBroadcast: BOOL; pguidCmdGroup: PGUID; nCmdID: Cardinal; nCmdexecopt: Cardinal; pvarargIn: PVARIANT = nil; pvarargOut: PVARIANT = nil): HRESULT; stdcall; overload;
     function _SendChildren(hwndBar: HWND; fBroadcast: BOOL; uMsg: Cardinal; aWParam: WPARAM; aLParam: LPARAM): HRESULT; stdcall; overload;
     function GetFolderSetData(var pfsd: FOLDERSETDATA): HRESULT; stdcall; overload;
     function _OnFocusChange(itb: Cardinal): HRESULT; stdcall; overload;
@@ -14732,13 +14799,13 @@ type
     function _ResizeNextBorder(itb: Cardinal): HRESULT; stdcall; overload;
     function _ResizeView: HRESULT; stdcall; overload;
     function _GetEffectiveClientArea(out lprectBorder: TRect; hmon: HMONITOR): HRESULT; stdcall; overload;
-    function v_GetViewStream(var pidl: ITEMIDLIST; grfMode: Cardinal; pwszName: PWSTR): IStream; stdcall; overload;
+    function v_GetViewStream(var pidl: ITEMIDLIST; grfMode: Cardinal; pwszName: PWSTR): Types.IStream; stdcall; overload;
     function ForwardViewMsg(uMsg: Cardinal; aWParam: WPARAM; aLParam: LPARAM): LRESULT; stdcall; overload;
     function SetAcceleratorMenu(hacc: HACCEL): HRESULT; stdcall; overload;
     function _GetToolbarCount: Integer; stdcall; overload;
     function _GetToolbarItem(itb: Integer): PTOOLBARITEM; stdcall; overload;
-    function _SaveToolbars(pstm: IStream): HRESULT; stdcall; overload;
-    function _LoadToolbars(pstm: IStream): HRESULT; stdcall; overload;
+    function _SaveToolbars(pstm: Types.IStream): HRESULT; stdcall; overload;
+    function _LoadToolbars(pstm: Types.IStream): HRESULT; stdcall; overload;
     function _CloseAndReleaseToolbars(fClose: BOOL): HRESULT; stdcall; overload;
     function v_MayGetNextToolbarFocus(constref lpMsg: MSG; itbNext: Cardinal; citb: Integer; pptbi: PPTOOLBARITEM; out phwnd: HWND): HRESULT; stdcall; overload;
     function _ResizeNextBorderHelper(itb: Cardinal; bUseHmonitor: BOOL): HRESULT; stdcall; overload;
@@ -14862,7 +14929,7 @@ type
   end;
   IContextMenu3 = interface(IContextMenu2)
     ['{BCFCE0A0-EC17-11D0-8D10-00A0C90F2719}']
-    function HandleMenuMsg2(uMsg: Cardinal; aWParam: WPARAM; aLParam: LPARAM; plResult: PLRESULT): HRESULT; stdcall; overload;
+    function HandleMenuMsg2(uMsg: Cardinal; aWParam: WPARAM; aLParam: LPARAM; plResult: PLRESULT = nil): HRESULT; stdcall; overload;
   end;
   IContextMenuCB = interface(IUnknown)
     ['{3409E930-5A39-11D1-83FA-00A0C90DC849}']
@@ -14988,7 +15055,7 @@ type
     ['{3D8B0590-F691-11D2-8EA9-006097DF5BD4}']
     function SetAsyncMode(fDoOpAsync: BOOL): HRESULT; stdcall; overload;
     function GetAsyncMode(out pfIsOpAsync: BOOL): HRESULT; stdcall; overload;
-    function StartOperation(pbcReserved: IBindCtx): HRESULT; stdcall; overload;
+    function StartOperation(pbcReserved: IBindCtx = nil): HRESULT; stdcall; overload;
     function InOperation(out pfInAsyncOp: BOOL): HRESULT; stdcall; overload;
     function EndOperation(aHResult: HRESULT; pbcReserved: IBindCtx; dwEffects: Cardinal): HRESULT; stdcall; overload;
   end;
@@ -15013,7 +15080,7 @@ type
   end;
   IDefaultFolderMenuInitialize = interface(IUnknown)
     ['{7690AA79-F8FC-4615-A327-36F7D18F5D91}']
-    function Initialize(aHwnd: HWND; pcmcb: IContextMenuCB; pidlFolder: PITEMIDLIST; psf: IShellFolder; cidl: Cardinal; apidl: PPITEMIDLIST; punkAssociation: IUnknown; cKeys: Cardinal; aKeys: PHKEY): HRESULT; stdcall; overload;
+    function Initialize(aHwnd: HWND; pcmcb: IContextMenuCB; pidlFolder: PITEMIDLIST; psf: IShellFolder; cidl: Cardinal; apidl: PPITEMIDLIST; punkAssociation: IUnknown; cKeys: Cardinal; aKeys: PHKEY = nil): HRESULT; stdcall; overload;
     function SetMenuRestrictions(dfmrValues: DEFAULT_FOLDER_MENU_RESTRICTIONS): HRESULT; stdcall; overload;
     function GetMenuRestrictions(dfmrMask: DEFAULT_FOLDER_MENU_RESTRICTIONS; out pdfmrValues: DEFAULT_FOLDER_MENU_RESTRICTIONS): HRESULT; stdcall; overload;
     function SetHandlerClsid(constref rclsid: TGUID): HRESULT; stdcall; overload;
@@ -15047,13 +15114,13 @@ type
   end;
   IDeskBar = interface(IOleWindow)
     ['{EB0FE173-1A3A-11D0-89B3-00A0C90A90AC}']
-    function SetClient(punkClient: IUnknown): HRESULT; stdcall; overload;
+    function SetClient(punkClient: IUnknown = nil): HRESULT; stdcall; overload;
     function GetClient(out ppunkClient: IUnknown): HRESULT; stdcall; overload;
     function OnPosRectChangeDB(constref prc: TRect): HRESULT; stdcall; overload;
   end;
   IDeskBarClient = interface(IOleWindow)
     ['{EB0FE175-1A3A-11D0-89B3-00A0C90A90AC}']
-    function SetDeskBarSite(punkSite: IUnknown): HRESULT; stdcall; overload;
+    function SetDeskBarSite(punkSite: IUnknown = nil): HRESULT; stdcall; overload;
     function SetModeDBC(dwMode: Cardinal): HRESULT; stdcall; overload;
     function UIActivateDBC(dwState: Cardinal): HRESULT; stdcall; overload;
     function GetSize(dwWhich: Cardinal; out prc: TRect): HRESULT; stdcall; overload;
@@ -15083,7 +15150,7 @@ type
   end;
   IDestinationStreamFactory = interface(IUnknown)
     ['{8A87781B-39A7-4A1F-AAB3-A39B9C34A7D9}']
-    function GetDestinationStream(out ppstm: IStream): HRESULT; stdcall; overload;
+    function GetDestinationStream(out ppstm: Types.IStream): HRESULT; stdcall; overload;
   end;
   IDisplayItem = interface(IRelatedItem)
     ['{C6FD5997-9F6B-4888-8703-94E80E8CDE3F}']
@@ -15133,11 +15200,11 @@ type
   end;
   IEnumAssocHandlers = interface(IUnknown)
     ['{973810AE-9599-4B88-9E4D-6EE98C9552DA}']
-    function Next(celt: Cardinal; rgelt: PIAssocHandler; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; rgelt: PIAssocHandler; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
   end;
   IEnumExplorerCommand = interface(IUnknown)
     ['{A88826F8-186F-4987-AADE-EA0CEF8FBFE8}']
-    function Next(celt: Cardinal; pUICommand: PIExplorerCommand; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; pUICommand: PIExplorerCommand; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Clone(out ppenum: IEnumExplorerCommand): HRESULT; stdcall; overload;
@@ -15151,7 +15218,7 @@ type
   end;
   IEnumFullIDList = interface(IUnknown)
     ['{D0191542-7954-4908-BC06-B2360BBE45BA}']
-    function Next(celt: Cardinal; rgelt: PPITEMIDLIST; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; rgelt: PPITEMIDLIST; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Clone(out ppenum: IEnumFullIDList): HRESULT; stdcall; overload;
@@ -15165,14 +15232,14 @@ type
   end;
   IEnumIDList = interface(IUnknown)
     ['{000214F2-0000-0000-C000-000000000046}']
-    function Next(celt: Cardinal; rgelt: PPITEMIDLIST; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; rgelt: PPITEMIDLIST; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Clone(out ppenum: IEnumIDList): HRESULT; stdcall; overload;
   end;
   IEnumObjects = interface(IUnknown)
     ['{2C1C7E2E-2D0E-4059-831E-1E6F82335C2E}']
-    function Next(celt: Cardinal; constref riid: TGUID; rgelt: PPointer; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; constref riid: TGUID; rgelt: PPointer; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Clone(out ppenum: IEnumObjects): HRESULT; stdcall; overload;
@@ -15195,7 +15262,7 @@ type
   end;
   IEnumShellItems = interface(IUnknown)
     ['{70629033-E363-4A28-A567-0DB78006E6D7}']
-    function Next(celt: Cardinal; rgelt: PIShellItem; pceltFetched: PCardinal): HRESULT; stdcall; overload;
+    function Next(celt: Cardinal; rgelt: PIShellItem; pceltFetched: PCardinal = nil): HRESULT; stdcall; overload;
     function Skip(celt: Cardinal): HRESULT; stdcall; overload;
     function Reset: HRESULT; stdcall; overload;
     function Clone(out ppenum: IEnumShellItems): HRESULT; stdcall; overload;
@@ -15265,7 +15332,7 @@ type
   end;
   IExplorerBrowser = interface(IUnknown)
     ['{DFD3B6B5-C10C-4BE9-85F6-A66969F402F6}']
-    function Initialize(hwndParent: HWND; constref prc: TRect; pfs: PFOLDERSETTINGS): HRESULT; stdcall; overload;
+    function Initialize(hwndParent: HWND; constref prc: TRect; pfs: PFOLDERSETTINGS = nil): HRESULT; stdcall; overload;
     function Destroy: HRESULT; stdcall; overload;
     function SetRect(phdwp: PHDWP; rcBrowser: TRect): HRESULT; stdcall; overload;
     function SetPropertyBag(pszPropertyBag: PWSTR): HRESULT; stdcall; overload;
@@ -15546,7 +15613,7 @@ type
   IFolderView2 = interface(IFolderView)
     ['{1AF3A467-214F-4298-908E-06B03E0B39F9}']
     function SetGroupBy(constref key: PROPERTYKEY; fAscending: BOOL): HRESULT; stdcall; overload;
-    function GetGroupBy(out pkey: PROPERTYKEY; pfAscending: PBOOL): HRESULT; stdcall; overload;
+    function GetGroupBy(out pkey: PROPERTYKEY; pfAscending: PBOOL = nil): HRESULT; stdcall; overload;
     function SetViewProperty(constref pidl: ITEMIDLIST; constref propkey: PROPERTYKEY; constref propvar: PROPVARIANT): HRESULT; stdcall; overload;
     function GetViewProperty(constref pidl: ITEMIDLIST; constref propkey: PROPERTYKEY; out ppropvar: PROPVARIANT): HRESULT; stdcall; overload;
     function SetTileViewProperties(constref pidl: ITEMIDLIST; pszPropList: PWSTR): HRESULT; stdcall; overload;
@@ -15640,9 +15707,9 @@ type
     function SetHlinkSite(pihlSite: IHlinkSite; dwSiteData: Cardinal): HRESULT; stdcall; overload;
     function GetHlinkSite(out ppihlSite: IHlinkSite; out pdwSiteData: Cardinal): HRESULT; stdcall; overload;
     function SetMonikerReference(grfHLSETF: Cardinal; pimkTarget: IMoniker; pwzLocation: PWSTR): HRESULT; stdcall; overload;
-    function GetMonikerReference(dwWhichRef: Cardinal; ppimkTarget: PIMoniker; ppwzLocation: PPWSTR): HRESULT; stdcall; overload;
+    function GetMonikerReference(dwWhichRef: Cardinal; ppimkTarget: PIMoniker = nil; ppwzLocation: PPWSTR = nil): HRESULT; stdcall; overload;
     function SetStringReference(grfHLSETF: Cardinal; pwzTarget: PWSTR; pwzLocation: PWSTR): HRESULT; stdcall; overload;
-    function GetStringReference(dwWhichRef: Cardinal; ppwzTarget: PPWSTR; ppwzLocation: PPWSTR): HRESULT; stdcall; overload;
+    function GetStringReference(dwWhichRef: Cardinal; ppwzTarget: PPWSTR = nil; ppwzLocation: PPWSTR = nil): HRESULT; stdcall; overload;
     function SetFriendlyName(pwzFriendlyName: PWSTR): HRESULT; stdcall; overload;
     function GetFriendlyName(grfHLFNAMEF: Cardinal; out ppwzFriendlyName: PWSTR): HRESULT; stdcall; overload;
     function SetTargetFrameName(pwzTargetFrameName: PWSTR): HRESULT; stdcall; overload;
@@ -15700,14 +15767,14 @@ type
   IIOCancelInformation = interface(IUnknown)
     ['{F5B0BF81-8CB5-4B1B-9449-1A159E0C733C}']
     function SetCancelInformation(dwThreadID: Cardinal; uMsgCancel: Cardinal): HRESULT; stdcall; overload;
-    function GetCancelInformation(pdwThreadID: PCardinal; puMsgCancel: PCardinal): HRESULT; stdcall; overload;
+    function GetCancelInformation(pdwThreadID: PCardinal = nil; puMsgCancel: PCardinal = nil): HRESULT; stdcall; overload;
   end;
   IIdentityName = interface(IRelatedItem)
     ['{7D903FCA-D6F9-4810-8332-946C0177E247}']
   end;
   IImageRecompress = interface(IUnknown)
     ['{505F1513-6B3E-4892-A272-59F8889A4D3E}']
-    function RecompressImage(psi: IShellItem; cx: Integer; aCy: Integer; iQuality: Integer; pstg: IStorage; out ppstrmOut: IStream): HRESULT; stdcall; overload;
+    function RecompressImage(psi: IShellItem; cx: Integer; aCy: Integer; iQuality: Integer; pstg: IStorage; out ppstrmOut: Types.IStream): HRESULT; stdcall; overload;
   end;
   IInitializeCommand = interface(IUnknown)
     ['{85075ACF-231F-40EA-9610-D26B7B58F638}']
@@ -15795,7 +15862,7 @@ type
     function UnregisterFolder(constref rfid: TGUID): HRESULT; stdcall; overload;
     function FindFolderFromPath(pszPath: PWSTR; mode: FFFP_MODE; out ppkf: IKnownFolder): HRESULT; stdcall; overload;
     function FindFolderFromIDList(constref pidl: ITEMIDLIST; out ppkf: IKnownFolder): HRESULT; stdcall; overload;
-    function Redirect(constref rfid: TGUID; aHwnd: HWND; flags: Cardinal; pszTargetPath: PWSTR; cFolders: Cardinal; pExclusion: PGUID; ppszError: PPWSTR): HRESULT; stdcall; overload;
+    function Redirect(constref rfid: TGUID; aHwnd: HWND; flags: Cardinal; pszTargetPath: PWSTR; cFolders: Cardinal; pExclusion: PGUID = nil; ppszError: PPWSTR = nil): HRESULT; stdcall; overload;
   end;
   ILaunchSourceAppUserModelId = interface(IUnknown)
     ['{989191AC-28FF-4CF0-9584-E0D078BC2396}']
@@ -15883,7 +15950,7 @@ type
     function OnDragPosition(psiOver: IShellItem; psiaData: IShellItemArray; iNewPosition: Integer; iOldPosition: Integer): HRESULT; stdcall; overload;
     function OnDrop(psiOver: IShellItem; psiaData: IShellItemArray; iPosition: Integer; grfKeyState: Cardinal; pdwEffect: PCardinal): HRESULT; stdcall; overload;
     function OnDropPosition(psiOver: IShellItem; psiaData: IShellItemArray; iNewPosition: Integer; iOldPosition: Integer): HRESULT; stdcall; overload;
-    function OnDragLeave(psiOver: IShellItem): HRESULT; stdcall; overload;
+    function OnDragLeave(psiOver: IShellItem = nil): HRESULT; stdcall; overload;
   end;
   INameSpaceTreeControlEvents = interface(IUnknown)
     ['{93D77985-B3D8-4484-8318-672CDDA002CE}']
@@ -16079,7 +16146,7 @@ type
   IParentAndItem = interface(IUnknown)
     ['{B3A4B685-B685-4805-99D9-5DEAD2873236}']
     function SetParentAndItem(constref pidlParent: ITEMIDLIST; psf: IShellFolder; constref pidlChild: ITEMIDLIST): HRESULT; stdcall; overload;
-    function GetParentAndItem(ppidlParent: PPITEMIDLIST; ppsf: PIShellFolder; ppidlChild: PPITEMIDLIST): HRESULT; stdcall; overload;
+    function GetParentAndItem(ppidlParent: PPITEMIDLIST = nil; ppsf: PIShellFolder = nil; ppidlChild: PPITEMIDLIST = nil): HRESULT; stdcall; overload;
   end;
   IParseAndCreateItem = interface(IUnknown)
     ['{67EFED0E-E827-4408-B493-78F3982B685C}']
@@ -16139,16 +16206,16 @@ type
   end;
   IProgressDialog = interface(IUnknown)
     ['{EBBC7C04-315E-11D2-B62F-006097DF5BD4}']
-    function StartProgressDialog(hwndParent: HWND; punkEnableModless: IUnknown; dwFlags: Cardinal; pvResevered: Pointer): HRESULT; stdcall; overload;
+    function StartProgressDialog(hwndParent: HWND; punkEnableModless: IUnknown; dwFlags: Cardinal; pvResevered: Pointer = nil): HRESULT; stdcall; overload;
     function StopProgressDialog: HRESULT; stdcall; overload;
     function SetTitle(pwzTitle: PWSTR): HRESULT; stdcall; overload;
     function SetAnimation(hInstAnimation: HMODULE; idAnimation: Cardinal): HRESULT; stdcall; overload;
     function HasUserCancelled: BOOL; stdcall; overload;
     function SetProgress(dwCompleted: Cardinal; dwTotal: Cardinal): HRESULT; stdcall; overload;
     function SetProgress64(ullCompleted: UInt64; ullTotal: UInt64): HRESULT; stdcall; overload;
-    function SetLine(dwLineNum: Cardinal; pwzString: PWSTR; fCompactPath: BOOL; pvResevered: Pointer): HRESULT; stdcall; overload;
-    function SetCancelMsg(pwzCancelMsg: PWSTR; pvResevered: Pointer): HRESULT; stdcall; overload;
-    function Timer(dwTimerAction: Cardinal; pvResevered: Pointer): HRESULT; stdcall; overload;
+    function SetLine(dwLineNum: Cardinal; pwzString: PWSTR; fCompactPath: BOOL; pvResevered: Pointer = nil): HRESULT; stdcall; overload;
+    function SetCancelMsg(pwzCancelMsg: PWSTR; pvResevered: Pointer = nil): HRESULT; stdcall; overload;
+    function Timer(dwTimerAction: Cardinal; pvResevered: Pointer = nil): HRESULT; stdcall; overload;
   end;
   IPropertyKeyStore = interface(IUnknown)
     ['{75BD59AA-F23B-4963-ABA4-0B355752A91B}']
@@ -16186,14 +16253,14 @@ type
   IPublishingWizard = interface(IWizardExtension)
     ['{AA9198BB-CCEC-472D-BEED-19A4F6733F7A}']
     function Initialize(pdo: IDataObject; dwOptions: Cardinal; pszServiceScope: PWSTR): HRESULT; stdcall; overload;
-    function GetTransferManifest(phrFromTransfer: PHRESULT; pdocManifest: PIXMLDOMDocument): HRESULT; stdcall; overload;
+    function GetTransferManifest(phrFromTransfer: PHRESULT = nil; pdocManifest: PIXMLDOMDocument = nil): HRESULT; stdcall; overload;
   end;
   IQueryAssociations = interface(IUnknown)
     ['{C46CA590-3C3F-11D2-BEE6-0000F805CA57}']
     function Init(flags: ASSOCF; pszAssoc: PWSTR; hkProgid: HKEY; aHwnd: HWND): HRESULT; stdcall; overload;
     function GetString(flags: ASSOCF; str: ASSOCSTR; pszExtra: PWSTR; pszOut: PWSTR; pcchOut: PCardinal): HRESULT; stdcall; overload;
     function GetKey(flags: ASSOCF; key: ASSOCKEY; pszExtra: PWSTR; out phkeyOut: HKEY): HRESULT; stdcall; overload;
-    function GetData(flags: ASSOCF; data: ASSOCDATA; pszExtra: PWSTR; pvOut: Pointer; pcbOut: PCardinal): HRESULT; stdcall; overload;
+    function GetData(flags: ASSOCF; data: ASSOCDATA; pszExtra: PWSTR; pvOut: Pointer = nil; pcbOut: PCardinal = nil): HRESULT; stdcall; overload;
     function GetEnum(flags: ASSOCF; aAssocenum: ASSOCENUM; pszExtra: PWSTR; constref riid: TGUID; out ppvOut): HRESULT; stdcall; overload;
   end;
   IQueryCancelAutoPlay = interface(IUnknown)
@@ -16234,7 +16301,7 @@ type
   IResultsFolder = interface(IUnknown)
     ['{96E5AE6D-6AE1-4B1C-900C-C6480EAA8828}']
     function AddItem(psi: IShellItem): HRESULT; stdcall; overload;
-    function AddIDList(constref pidl: ITEMIDLIST; ppidlAdded: PPITEMIDLIST): HRESULT; stdcall; overload;
+    function AddIDList(constref pidl: ITEMIDLIST; ppidlAdded: PPITEMIDLIST = nil): HRESULT; stdcall; overload;
     function RemoveItem(psi: IShellItem): HRESULT; stdcall; overload;
     function RemoveIDList(constref pidl: ITEMIDLIST): HRESULT; stdcall; overload;
     function RemoveAll: HRESULT; stdcall; overload;
@@ -16317,16 +16384,16 @@ type
     function EnableModelessSB(fEnable: BOOL): HRESULT; stdcall; overload;
     function TranslateAcceleratorSB(constref pmsg: MSG; wID: Word): HRESULT; stdcall; overload;
     function BrowseObject(constref pidl: ITEMIDLIST; wFlags: Cardinal): HRESULT; stdcall; overload;
-    function GetViewStateStream(grfMode: Cardinal; out ppStrm: IStream): HRESULT; stdcall; overload;
+    function GetViewStateStream(grfMode: Cardinal; out ppStrm: Types.IStream): HRESULT; stdcall; overload;
     function GetControlWindow(id: Cardinal; out phwnd: HWND): HRESULT; stdcall; overload;
-    function SendControlMsg(id: Cardinal; uMsg: Cardinal; aWParam: WPARAM; aLParam: LPARAM; pret: PLRESULT): HRESULT; stdcall; overload;
+    function SendControlMsg(id: Cardinal; uMsg: Cardinal; aWParam: WPARAM; aLParam: LPARAM; pret: PLRESULT = nil): HRESULT; stdcall; overload;
     function QueryActiveShellView(out ppshv: IShellView): HRESULT; stdcall; overload;
     function OnViewWindowActive(pshv: IShellView): HRESULT; stdcall; overload;
     function SetToolbarItems(lpButtons: PTBBUTTON; nButtons: Cardinal; uFlags: Cardinal): HRESULT; stdcall; overload;
   end;
   IShellChangeNotify = interface(IUnknown)
     ['{D82BE2B1-5764-11D0-A96E-00C04FD705A2}']
-    function OnChange(lEvent: Integer; pidl1: PITEMIDLIST; pidl2: PITEMIDLIST): HRESULT; stdcall; overload;
+    function OnChange(lEvent: Integer; pidl1: PITEMIDLIST = nil; pidl2: PITEMIDLIST = nil): HRESULT; stdcall; overload;
   end;
   IShellDetails = interface(IUnknown)
     ['{000214EC-0000-0000-C000-000000000046}']
@@ -16421,7 +16488,7 @@ type
     function GetAttributesOf(cidl: Cardinal; apidl: PPITEMIDLIST; rgfInOut: PCardinal): HRESULT; stdcall; overload;
     function GetUIObjectOf(hwndOwner: HWND; cidl: Cardinal; apidl: PPITEMIDLIST; constref riid: TGUID; rgfReserved: PCardinal; out ppv): HRESULT; stdcall; overload;
     function GetDisplayNameOf(constref pidl: ITEMIDLIST; uFlags: SHGDNF; out pName: STRRET): HRESULT; stdcall; overload;
-    function SetNameOf(aHwnd: HWND; constref pidl: ITEMIDLIST; pszName: PWSTR; uFlags: SHGDNF; ppidlOut: PPITEMIDLIST): HRESULT; stdcall; overload;
+    function SetNameOf(aHwnd: HWND; constref pidl: ITEMIDLIST; pszName: PWSTR; uFlags: SHGDNF; ppidlOut: PPITEMIDLIST = nil): HRESULT; stdcall; overload;
   end;
   IShellFolder2 = interface(IShellFolder)
     ['{93F2F68C-1D1B-11D3-A30E-00C04F79ABD1}']
@@ -16435,7 +16502,7 @@ type
   end;
   IShellFolderBand = interface(IUnknown)
     ['{7FE80CC8-C247-11D0-B93A-00A0C90312E1}']
-    function InitializeSFB(psf: IShellFolder; pidl: PITEMIDLIST): HRESULT; stdcall; overload;
+    function InitializeSFB(psf: IShellFolder = nil; pidl: PITEMIDLIST = nil): HRESULT; stdcall; overload;
     function SetBandInfoSFB(constref pbi: BANDINFOSFB): HRESULT; stdcall; overload;
     function GetBandInfoSFB(var pbi: BANDINFOSFB): HRESULT; stdcall; overload;
   end;
@@ -16456,19 +16523,19 @@ type
     function SetRedraw(bRedraw: BOOL): HRESULT; stdcall; overload;
     function GetSelectedCount(out puSelected: Cardinal): HRESULT; stdcall; overload;
     function GetSelectedObjects(pppidl: PPPITEMIDLIST; out puItems: Cardinal): HRESULT; stdcall; overload;
-    function IsDropOnSource(pDropTarget: IDropTarget): HRESULT; stdcall; overload;
+    function IsDropOnSource(pDropTarget: IDropTarget = nil): HRESULT; stdcall; overload;
     function GetDragPoint(out ppt: TPoint): HRESULT; stdcall; overload;
     function GetDropPoint(out ppt: TPoint): HRESULT; stdcall; overload;
     function MoveIcons(pDataObject: IDataObject): HRESULT; stdcall; overload;
     function SetItemPos(constref pidl: ITEMIDLIST; constref ppt: TPoint): HRESULT; stdcall; overload;
-    function IsBkDropTarget(pDropTarget: IDropTarget): HRESULT; stdcall; overload;
+    function IsBkDropTarget(pDropTarget: IDropTarget = nil): HRESULT; stdcall; overload;
     function SetClipboard(bMove: BOOL): HRESULT; stdcall; overload;
     function SetPoints(pDataObject: IDataObject): HRESULT; stdcall; overload;
     function GetItemSpacing(out pSpacing: ITEMSPACING): HRESULT; stdcall; overload;
     function SetCallback(pNewCB: IShellFolderViewCB; out ppOldCB: IShellFolderViewCB): HRESULT; stdcall; overload;
     function Select(dwFlags: Cardinal): HRESULT; stdcall; overload;
     function QuerySupport(pdwSupport: PCardinal): HRESULT; stdcall; overload;
-    function SetAutomationObject(pdisp: IDispatch): HRESULT; stdcall; overload;
+    function SetAutomationObject(pdisp: IDispatch = nil): HRESULT; stdcall; overload;
   end;
   IShellFolderViewCB = interface(IUnknown)
     ['{2047E320-F2A9-11CE-AE65-08002B2E1262}']
@@ -16568,7 +16635,7 @@ type
     ['{9BE8ED5C-EDAB-4D75-90F3-BD5BDBB21C82}']
     function CreateIShellImageData(out ppshimg: IShellImageData): HRESULT; stdcall; overload;
     function CreateImageFromFile(pszPath: PWSTR; out ppshimg: IShellImageData): HRESULT; stdcall; overload;
-    function CreateImageFromStream(pStream: IStream; out ppshimg: IShellImageData): HRESULT; stdcall; overload;
+    function CreateImageFromStream(pStream: Types.IStream; out ppshimg: IShellImageData): HRESULT; stdcall; overload;
     function GetDataFormatFromPath(pszPath: PWSTR; out pDataFormat: TGUID): HRESULT; stdcall; overload;
   end;
   IShellItem = interface(IUnknown)
@@ -16723,11 +16790,11 @@ type
   IShellMenu = interface(IUnknown)
     ['{EE1F7637-E138-11D1-8379-00C04FD918D0}']
     function Initialize(psmc: IShellMenuCallback; uId: Cardinal; uIdAncestor: Cardinal; dwFlags: Cardinal): HRESULT; stdcall; overload;
-    function GetMenuInfo(ppsmc: PIShellMenuCallback; puId: PCardinal; puIdAncestor: PCardinal; pdwFlags: PCardinal): HRESULT; stdcall; overload;
+    function GetMenuInfo(ppsmc: PIShellMenuCallback = nil; puId: PCardinal = nil; puIdAncestor: PCardinal = nil; pdwFlags: PCardinal = nil): HRESULT; stdcall; overload;
     function SetShellFolder(psf: IShellFolder; pidlFolder: PITEMIDLIST; aHKey: HKEY; dwFlags: Cardinal): HRESULT; stdcall; overload;
     function GetShellFolder(out pdwFlags: Cardinal; ppidl: PPITEMIDLIST; constref riid: TGUID; out ppv): HRESULT; stdcall; overload;
     function SetMenu(aHmenu: HMENU; aHwnd: HWND; dwFlags: Cardinal): HRESULT; stdcall; overload;
-    function GetMenu(phmenu: PHMENU; phwnd: PHWND; pdwFlags: PCardinal): HRESULT; stdcall; overload;
+    function GetMenu(phmenu: PHMENU = nil; phwnd: PHWND = nil; pdwFlags: PCardinal = nil): HRESULT; stdcall; overload;
     function InvalidateItem(psmd: PSMDATA; dwFlags: Cardinal): HRESULT; stdcall; overload;
     function GetState(out psmd: SMDATA): HRESULT; stdcall; overload;
     function SetMenuToolbar(punk: IUnknown; dwFlags: Cardinal): HRESULT; stdcall; overload;
@@ -16771,7 +16838,7 @@ type
   end;
   IShellService = interface(IUnknown)
     ['{5836FB00-8187-11CF-A12B-00AA004AE837}']
-    function SetOwner(punkOwner: IUnknown): HRESULT; stdcall; overload;
+    function SetOwner(punkOwner: IUnknown = nil): HRESULT; stdcall; overload;
   end;
   IShellTaskScheduler = interface(IUnknown)
     ['{6CCB7BE0-6807-11D0-B810-00C04FD706EC}']
@@ -16785,15 +16852,15 @@ type
     function ResetFirstBootMode: HRESULT; stdcall; overload;
     function ResetSafeMode: HRESULT; stdcall; overload;
     function RefreshOfflineDesktop: HRESULT; stdcall; overload;
-    function AddFavorite(URL: BSTR; Title: PVARIANT): HRESULT; stdcall; overload;
+    function AddFavorite(URL: BSTR; Title: PVARIANT = nil): HRESULT; stdcall; overload;
     function AddChannel(URL: BSTR): HRESULT; stdcall; overload;
-    function AddDesktopComponent(URL: BSTR; aType: BSTR; Left: PVARIANT; Top: PVARIANT; Width: PVARIANT; Height: PVARIANT): HRESULT; stdcall; overload;
+    function AddDesktopComponent(URL: BSTR; aType: BSTR; Left: PVARIANT = nil; Top: PVARIANT = nil; Width: PVARIANT = nil; Height: PVARIANT = nil): HRESULT; stdcall; overload;
     function IsSubscribed(URL: BSTR; out pBool: VARIANT_BOOL): HRESULT; stdcall; overload;
     function NavigateAndFind(URL: BSTR; strQuery: BSTR; constref varTargetFrame: VARIANT): HRESULT; stdcall; overload;
     function ImportExportFavorites(fImport: VARIANT_BOOL; strImpExpPath: BSTR): HRESULT; stdcall; overload;
-    function AutoCompleteSaveForm(Form: PVARIANT): HRESULT; stdcall; overload;
-    function AutoScan(strSearch: BSTR; strFailureUrl: BSTR; pvarTargetFrame: PVARIANT): HRESULT; stdcall; overload;
-    function AutoCompleteAttach(Reserved: PVARIANT): HRESULT; stdcall; overload;
+    function AutoCompleteSaveForm(Form: PVARIANT = nil): HRESULT; stdcall; overload;
+    function AutoScan(strSearch: BSTR; strFailureUrl: BSTR; pvarTargetFrame: PVARIANT = nil): HRESULT; stdcall; overload;
+    function AutoCompleteAttach(Reserved: PVARIANT = nil): HRESULT; stdcall; overload;
     function ShowBrowserUI(bstrName: BSTR; constref pvarIn: VARIANT; out pvarOut: VARIANT): HRESULT; stdcall; overload;
   end;
   IShellUIHelper2 = interface(IShellUIHelper)
@@ -16980,7 +17047,7 @@ type
     function RetrieveProperties(propertiesToRetrieve: PPROPERTYKEY; propertiesToRetrieveCount: Cardinal; out retrievedProperties: IPropertyStore): HRESULT; stdcall; overload;
     function SaveProperties(propertiesToSave: IPropertyStore): HRESULT; stdcall; overload;
   end;
-  IStreamAsync = interface(IStream)
+  IStreamAsync = interface(Types.IStream)
     ['{FE0B6665-E0CA-49B9-A178-2B5CB48D92A5}']
     function ReadAsync(pv: Pointer; cb: Cardinal; pcbRead: PCardinal; constref lpOverlapped: OVERLAPPED): HRESULT; stdcall; overload;
     function WriteAsync(lpBuffer: Pointer; cb: Cardinal; pcbWritten: PCardinal; constref lpOverlapped: OVERLAPPED): HRESULT; stdcall; overload;
@@ -17248,8 +17315,8 @@ type
   end;
   IThumbnailCache = interface(IUnknown)
     ['{F676C15D-596A-4CE2-8234-33996F445DB1}']
-    function GetThumbnail(pShellItem: IShellItem; cxyRequestedThumbSize: Cardinal; flags: WTS_FLAGS; ppvThumb: PISharedBitmap; pOutFlags: PWTS_CACHEFLAGS; pThumbnailID: PWTS_THUMBNAILID): HRESULT; stdcall; overload;
-    function GetThumbnailByID(thumbnailID: WTS_THUMBNAILID; cxyRequestedThumbSize: Cardinal; ppvThumb: PISharedBitmap; pOutFlags: PWTS_CACHEFLAGS): HRESULT; stdcall; overload;
+    function GetThumbnail(pShellItem: IShellItem; cxyRequestedThumbSize: Cardinal; flags: WTS_FLAGS; ppvThumb: PISharedBitmap = nil; pOutFlags: PWTS_CACHEFLAGS = nil; pThumbnailID: PWTS_THUMBNAILID = nil): HRESULT; stdcall; overload;
+    function GetThumbnailByID(thumbnailID: WTS_THUMBNAILID; cxyRequestedThumbSize: Cardinal; ppvThumb: PISharedBitmap = nil; pOutFlags: PWTS_CACHEFLAGS = nil): HRESULT; stdcall; overload;
   end;
   IThumbnailCachePrimer = interface(IUnknown)
     ['{0F03F8FE-2B26-46F0-965A-212AA8D66B76}']
@@ -17273,8 +17340,8 @@ type
   end;
   IThumbnailStreamCache = interface(IUnknown)
     ['{90E11430-9569-41D8-AE75-6D4D2AE7CCA0}']
-    function GetThumbnailStream(aPath: PWSTR; cacheId: UInt64; options: ThumbnailStreamCacheOptions; requestedThumbnailSize: Cardinal; out thumbnailSize: TSize; out thumbnailStream: IStream): HRESULT; stdcall; overload;
-    function SetThumbnailStream(aPath: PWSTR; cacheId: UInt64; thumbnailSize: TSize; thumbnailStream: IStream): HRESULT; stdcall; overload;
+    function GetThumbnailStream(aPath: PWSTR; cacheId: UInt64; options: ThumbnailStreamCacheOptions; requestedThumbnailSize: Cardinal; out thumbnailSize: TSize; out thumbnailStream: Types.IStream): HRESULT; stdcall; overload;
+    function SetThumbnailStream(aPath: PWSTR; cacheId: UInt64; thumbnailSize: TSize; thumbnailStream: Types.IStream): HRESULT; stdcall; overload;
   end;
   ITrackShellMenu = interface(IShellMenu)
     ['{8278F932-2A3E-11D2-838F-00C04FD918D0}']
@@ -17283,7 +17350,7 @@ type
   end;
   ITranscodeImage = interface(IUnknown)
     ['{BAE86DDD-DC11-421C-B7AB-CC55D1D65C44}']
-    function TranscodeImage(pShellItem: IShellItem; uiMaxWidth: Cardinal; uiMaxHeight: Cardinal; flags: Cardinal; pvImage: IStream; out puiWidth: Cardinal; out puiHeight: Cardinal): HRESULT; stdcall; overload;
+    function TranscodeImage(pShellItem: IShellItem; uiMaxWidth: Cardinal; uiMaxHeight: Cardinal; flags: Cardinal; pvImage: Types.IStream; out puiWidth: Cardinal; out puiHeight: Cardinal): HRESULT; stdcall; overload;
   end;
   ITransferAdviseSink = interface(IUnknown)
     ['{D594D0D8-8DA7-457B-B3B4-CE5DBAAC0B88}']
@@ -17322,7 +17389,7 @@ type
   end;
   ITravelEntry = interface(IUnknown)
     ['{F46EDB3B-BC2F-11D0-9412-00AA00A3EBD3}']
-    function Invoke(punk: IUnknown): HRESULT; stdcall; overload;
+    function Invoke(punk: IUnknown = nil): HRESULT; stdcall; overload;
     function Update(punk: IUnknown; fIsLocalAnchor: BOOL): HRESULT; stdcall; overload;
     function GetPidl(ppidl: PPITEMIDLIST): HRESULT; stdcall; overload;
   end;
@@ -17330,9 +17397,9 @@ type
     ['{66A9CB08-4802-11D2-A561-00A0C92DBFE8}']
     function AddEntry(punk: IUnknown; fIsLocalAnchor: BOOL): HRESULT; stdcall; overload;
     function UpdateEntry(punk: IUnknown; fIsLocalAnchor: BOOL): HRESULT; stdcall; overload;
-    function UpdateExternal(punk: IUnknown; punkHLBrowseContext: IUnknown): HRESULT; stdcall; overload;
+    function UpdateExternal(punk: IUnknown = nil; punkHLBrowseContext: IUnknown = nil): HRESULT; stdcall; overload;
     function Travel(punk: IUnknown; iOffset: Integer): HRESULT; stdcall; overload;
-    function GetTravelEntry(punk: IUnknown; iOffset: Integer; ppte: PITravelEntry): HRESULT; stdcall; overload;
+    function GetTravelEntry(punk: IUnknown; iOffset: Integer; ppte: PITravelEntry = nil): HRESULT; stdcall; overload;
     function FindTravelEntry(punk: IUnknown; constref pidl: ITEMIDLIST; out ppte: ITravelEntry): HRESULT; stdcall; overload;
     function GetToolTipText(punk: IUnknown; iOffset: Integer; idsTemplate: Integer; pwzText: PWSTR; cchText: Cardinal): HRESULT; stdcall; overload;
     function InsertMenuEntries(punk: IUnknown; aHmenu: HMENU; nPos: Integer; idFirst: Integer; idLast: Integer; dwFlags: Cardinal): HRESULT; stdcall; overload;
@@ -17343,7 +17410,7 @@ type
   ITravelLogClient = interface(IUnknown)
     ['{241C033E-E659-43DA-AA4D-4086DBC4758D}']
     function FindWindowByIndex(dwID: Cardinal; out ppunk: IUnknown): HRESULT; stdcall; overload;
-    function GetWindowData(pStream: IStream; out pWinData: WINDOWDATA): HRESULT; stdcall; overload;
+    function GetWindowData(pStream: Types.IStream; out pWinData: WINDOWDATA): HRESULT; stdcall; overload;
     function LoadHistoryPosition(pszUrlLocation: PWSTR; dwPosition: Cardinal): HRESULT; stdcall; overload;
   end;
   ITravelLogEntry = interface(IUnknown)
@@ -17374,7 +17441,7 @@ type
   end;
   IURLSearchHook2 = interface(IURLSearchHook)
     ['{5EE44DA4-6D32-46E3-86BC-07540DEDD0E0}']
-    function TranslateWithSearchContext(pwszSearchURL: PWSTR; cchBufferSize: Cardinal; pSearchContext: ISearchContext): HRESULT; stdcall; overload;
+    function TranslateWithSearchContext(pwszSearchURL: PWSTR; cchBufferSize: Cardinal; pSearchContext: ISearchContext = nil): HRESULT; stdcall; overload;
   end;
   IUniformResourceLocatorA = interface(IUnknown)
     ['{FBF23B80-E3F0-101B-8488-00AA003E56F8}']
@@ -17447,9 +17514,9 @@ type
     function GoForward: HRESULT; stdcall; overload;
     function GoHome: HRESULT; stdcall; overload;
     function GoSearch: HRESULT; stdcall; overload;
-    function Navigate(URL: BSTR; Flags: PVARIANT; TargetFrameName: PVARIANT; PostData: PVARIANT; Headers: PVARIANT): HRESULT; stdcall; overload;
+    function Navigate(URL: BSTR; Flags: PVARIANT = nil; TargetFrameName: PVARIANT = nil; PostData: PVARIANT = nil; Headers: PVARIANT = nil): HRESULT; stdcall; overload;
     function Refresh: HRESULT; stdcall; overload;
-    function Refresh2(Level: PVARIANT): HRESULT; stdcall; overload;
+    function Refresh2(Level: PVARIANT = nil): HRESULT; stdcall; overload;
     function Stop: HRESULT; stdcall; overload;
     function get_Application(out ppDisp: IDispatch): HRESULT; stdcall; overload;
     function get_Parent(out ppDisp: IDispatch): HRESULT; stdcall; overload;
@@ -17494,10 +17561,10 @@ type
   end;
   IWebBrowser2 = interface(IWebBrowserApp)
     ['{D30C1661-CDAF-11D0-8A3E-00C04FC9E26E}']
-    function Navigate2(constref URL: VARIANT; Flags: PVARIANT; TargetFrameName: PVARIANT; PostData: PVARIANT; Headers: PVARIANT): HRESULT; stdcall; overload;
+    function Navigate2(constref URL: VARIANT; Flags: PVARIANT = nil; TargetFrameName: PVARIANT = nil; PostData: PVARIANT = nil; Headers: PVARIANT = nil): HRESULT; stdcall; overload;
     function QueryStatusWB(cmdID: OLECMDID; out pcmdf: OLECMDF): HRESULT; stdcall; overload;
-    function ExecWB(cmdID: OLECMDID; cmdexecopt: OLECMDEXECOPT; pvaIn: PVARIANT; pvaOut: PVARIANT): HRESULT; stdcall; overload;
-    function ShowBrowserBar(constref pvaClsid: VARIANT; pvarShow: PVARIANT; pvarSize: PVARIANT): HRESULT; stdcall; overload;
+    function ExecWB(cmdID: OLECMDID; cmdexecopt: OLECMDEXECOPT; pvaIn: PVARIANT = nil; pvaOut: PVARIANT = nil): HRESULT; stdcall; overload;
+    function ShowBrowserBar(constref pvaClsid: VARIANT; pvarShow: PVARIANT = nil; pvarSize: PVARIANT = nil): HRESULT; stdcall; overload;
     function get_ReadyState(out plReadyState: READYSTATE): HRESULT; stdcall; overload;
     function get_Offline(out pbOffline: VARIANT_BOOL): HRESULT; stdcall; overload;
     function put_Offline(bOffline: VARIANT_BOOL): HRESULT; stdcall; overload;

@@ -610,7 +610,7 @@ function IsWow64GuestMachineSupported(WowGuestMachine: IMAGE_FILE_MACHINE; out M
 function RtlGetProductInfo(OSMajorVersion: Cardinal; OSMinorVersion: Cardinal; SpMajorVersion: Cardinal; SpMinorVersion: Cardinal; out ReturnedProductType: Cardinal): ByteBool; stdcall; external 'ntdll.dll' name 'RtlGetProductInfo';
 function RtlOsDeploymentState(Flags: Cardinal): OS_DEPLOYEMENT_STATE_VALUES; stdcall; external 'ntdll.dll' name 'RtlOsDeploymentState';
 function RtlGetSystemGlobalData(DataId: RTL_SYSTEM_GLOBAL_DATA_ID; Buffer: Pointer; aSize: Cardinal): Cardinal; stdcall; external 'ntdllk.dll' name 'RtlGetSystemGlobalData';
-procedure RtlGetDeviceFamilyInfoEnum(pullUAPInfo: PUInt64; pulDeviceFamily: PDEVICEFAMILYINFOENUM; pulDeviceForm: PDEVICEFAMILYDEVICEFORM); stdcall; external 'ntdll.dll' name 'RtlGetDeviceFamilyInfoEnum';
+procedure RtlGetDeviceFamilyInfoEnum(pullUAPInfo: PUInt64 = nil; pulDeviceFamily: PDEVICEFAMILYINFOENUM = nil; pulDeviceForm: PDEVICEFAMILYDEVICEFORM = nil); stdcall; external 'ntdll.dll' name 'RtlGetDeviceFamilyInfoEnum';
 function RtlConvertDeviceFamilyInfoToString(pulDeviceFamilyBufferSize: PCardinal; pulDeviceFormBufferSize: PCardinal; DeviceFamily: PWSTR; DeviceForm: PWSTR): Cardinal; stdcall; external 'ntdll.dll' name 'RtlConvertDeviceFamilyInfoToString';
 function RtlSwitchedVVI(constref VersionInfo: OSVERSIONINFOEXW; TypeMask: Cardinal; ConditionMask: UInt64): Cardinal; stdcall; external 'ntdll.dll' name 'RtlSwitchedVVI';
 procedure GlobalMemoryStatus(out lpBuffer: MEMORYSTATUS); stdcall; external 'kernel32.dll' name 'GlobalMemoryStatus';

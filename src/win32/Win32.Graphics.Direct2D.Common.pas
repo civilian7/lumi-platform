@@ -82,12 +82,15 @@ type
   end;
   D2D_MATRIX_3X2_F_Anonymous_e__Union = record
     case Integer of
-      0: (Anonymous1: D2D_MATRIX_3X2_F_Anonymous_e__Union_Anonymous1_e__Struct;);
-      1: (Anonymous2: D2D_MATRIX_3X2_F_Anonymous_e__Union_Anonymous2_e__Struct;);
+      0: (m11: Single; m12: Single; m21: Single; m22: Single; dx: Single; dy: Single;);
+      1: (_11: Single; _12: Single; _21: Single; _22: Single; _31: Single; _32: Single;);
       2: (m: array[0..5] of Single;);
   end;
   D2D_MATRIX_3X2_F = record
-    Anonymous: D2D_MATRIX_3X2_F_Anonymous_e__Union;
+    case Integer of
+      0: (m11: Single; m12: Single; m21: Single; m22: Single; dx: Single; dy: Single;);
+      1: (_11: Single; _12: Single; _21: Single; _22: Single; _31: Single; _32: Single;);
+      2: (m: array[0..5] of Single;);
   end;
   D2D_MATRIX_4X3_F_Anonymous_e__Union_Anonymous_e__Struct = record
     _11: Single;
@@ -105,11 +108,13 @@ type
   end;
   D2D_MATRIX_4X3_F_Anonymous_e__Union = record
     case Integer of
-      0: (Anonymous: D2D_MATRIX_4X3_F_Anonymous_e__Union_Anonymous_e__Struct;);
+      0: (_11: Single; _12: Single; _13: Single; _21: Single; _22: Single; _23: Single; _31: Single; _32: Single; _33: Single; _41: Single; _42: Single; _43: Single;);
       1: (m: array[0..11] of Single;);
   end;
   D2D_MATRIX_4X3_F = record
-    Anonymous: D2D_MATRIX_4X3_F_Anonymous_e__Union;
+    case Integer of
+      0: (_11: Single; _12: Single; _13: Single; _21: Single; _22: Single; _23: Single; _31: Single; _32: Single; _33: Single; _41: Single; _42: Single; _43: Single;);
+      1: (m: array[0..11] of Single;);
   end;
   D2D_MATRIX_4X4_F_Anonymous_e__Union_Anonymous_e__Struct = record
     _11: Single;
@@ -131,11 +136,13 @@ type
   end;
   D2D_MATRIX_4X4_F_Anonymous_e__Union = record
     case Integer of
-      0: (Anonymous: D2D_MATRIX_4X4_F_Anonymous_e__Union_Anonymous_e__Struct;);
+      0: (_11: Single; _12: Single; _13: Single; _14: Single; _21: Single; _22: Single; _23: Single; _24: Single; _31: Single; _32: Single; _33: Single; _34: Single; _41: Single; _42: Single; _43: Single; _44: Single;);
       1: (m: array[0..15] of Single;);
   end;
   D2D_MATRIX_4X4_F = record
-    Anonymous: D2D_MATRIX_4X4_F_Anonymous_e__Union;
+    case Integer of
+      0: (_11: Single; _12: Single; _13: Single; _14: Single; _21: Single; _22: Single; _23: Single; _24: Single; _31: Single; _32: Single; _33: Single; _34: Single; _41: Single; _42: Single; _43: Single; _44: Single;);
+      1: (m: array[0..15] of Single;);
   end;
   D2D_MATRIX_5X4_F_Anonymous_e__Union_Anonymous_e__Struct = record
     _11: Single;
@@ -161,11 +168,13 @@ type
   end;
   D2D_MATRIX_5X4_F_Anonymous_e__Union = record
     case Integer of
-      0: (Anonymous: D2D_MATRIX_5X4_F_Anonymous_e__Union_Anonymous_e__Struct;);
+      0: (_11: Single; _12: Single; _13: Single; _14: Single; _21: Single; _22: Single; _23: Single; _24: Single; _31: Single; _32: Single; _33: Single; _34: Single; _41: Single; _42: Single; _43: Single; _44: Single; _51: Single; _52: Single; _53: Single; _54: Single;);
       1: (m: array[0..19] of Single;);
   end;
   D2D_MATRIX_5X4_F = record
-    Anonymous: D2D_MATRIX_5X4_F_Anonymous_e__Union;
+    case Integer of
+      0: (_11: Single; _12: Single; _13: Single; _14: Single; _21: Single; _22: Single; _23: Single; _24: Single; _31: Single; _32: Single; _33: Single; _34: Single; _41: Single; _42: Single; _43: Single; _44: Single; _51: Single; _52: Single; _53: Single; _54: Single;);
+      1: (m: array[0..19] of Single;);
   end;
   D2D_POINT_2U = record
     x: Cardinal;

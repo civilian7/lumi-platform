@@ -1652,7 +1652,7 @@ function VarFormatCurrency(constref pvarIn: VARIANT; iNumDig: Integer; iIncLead:
 function VarWeekdayName(iWeekday: Integer; fAbbrev: Integer; iFirstDay: Integer; dwFlags: Cardinal; out pbstrOut: BSTR): HRESULT; stdcall; external 'oleaut32.dll' name 'VarWeekdayName';
 function VarMonthName(iMonth: Integer; fAbbrev: Integer; dwFlags: Cardinal; out pbstrOut: BSTR): HRESULT; stdcall; external 'oleaut32.dll' name 'VarMonthName';
 function VarFormatFromTokens(constref pvarIn: VARIANT; pstrFormat: PWSTR; pbTokCur: PByte; dwFlags: Cardinal; out pbstrOut: BSTR; lcid: Cardinal): HRESULT; stdcall; external 'oleaut32.dll' name 'VarFormatFromTokens';
-function VarTokenizeFormatString(pstrFormat: PWSTR; rgbTok: PByte; cbTok: Integer; iFirstDay: VARFORMAT_FIRST_DAY; iFirstWeek: VARFORMAT_FIRST_WEEK; lcid: Cardinal; pcbActual: PInteger): HRESULT; stdcall; external 'oleaut32.dll' name 'VarTokenizeFormatString';
+function VarTokenizeFormatString(pstrFormat: PWSTR; rgbTok: PByte; cbTok: Integer; iFirstDay: VARFORMAT_FIRST_DAY; iFirstWeek: VARFORMAT_FIRST_WEEK; lcid: Cardinal; pcbActual: PInteger = nil): HRESULT; stdcall; external 'oleaut32.dll' name 'VarTokenizeFormatString';
 function LHashValOfNameSysA(aSyskind: SYSKIND; lcid: Cardinal; szName: PSTR): Cardinal; stdcall; external 'oleaut32.dll' name 'LHashValOfNameSysA';
 function LHashValOfNameSys(aSyskind: SYSKIND; lcid: Cardinal; szName: PWSTR): Cardinal; stdcall; external 'oleaut32.dll' name 'LHashValOfNameSys';
 function LoadTypeLib(szFile: PWSTR; out pptlib: ITypeLib): HRESULT; stdcall; external 'oleaut32.dll' name 'LoadTypeLib';
@@ -1665,7 +1665,7 @@ function RegisterTypeLibForUser(ptlib: ITypeLib; szFullPath: PWSTR; szHelpDir: P
 function UnRegisterTypeLibForUser(constref libID: TGUID; wMajorVerNum: Word; wMinorVerNum: Word; lcid: Cardinal; aSyskind: SYSKIND): HRESULT; stdcall; external 'oleaut32.dll' name 'UnRegisterTypeLibForUser';
 function CreateTypeLib(aSyskind: SYSKIND; szFile: PWSTR; out ppctlib: ICreateTypeLib): HRESULT; stdcall; external 'oleaut32.dll' name 'CreateTypeLib';
 function CreateTypeLib2(aSyskind: SYSKIND; szFile: PWSTR; out ppctlib: ICreateTypeLib2): HRESULT; stdcall; external 'oleaut32.dll' name 'CreateTypeLib2';
-function DispGetParam(constref pdispparams: DISPPARAMS; position: Cardinal; vtTarg: VARENUM; out pvarResult: VARIANT; puArgErr: PCardinal): HRESULT; stdcall; external 'oleaut32.dll' name 'DispGetParam';
+function DispGetParam(constref pdispparams: DISPPARAMS; position: Cardinal; vtTarg: VARENUM; out pvarResult: VARIANT; puArgErr: PCardinal = nil): HRESULT; stdcall; external 'oleaut32.dll' name 'DispGetParam';
 function DispGetIDsOfNames(ptinfo: ITypeInfo; rgszNames: PPWSTR; cNames: Cardinal; rgdispid: PInteger): HRESULT; stdcall; external 'oleaut32.dll' name 'DispGetIDsOfNames';
 function DispInvoke(_this: Pointer; ptinfo: ITypeInfo; dispidMember: Integer; wFlags: Word; var pparams: DISPPARAMS; var pvarResult: VARIANT; var pexcepinfo: EXCEPINFO; puArgErr: PCardinal): HRESULT; stdcall; external 'oleaut32.dll' name 'DispInvoke';
 function CreateDispTypeInfo(var pidata: INTERFACEDATA; lcid: Cardinal; out pptinfo: ITypeInfo): HRESULT; stdcall; external 'oleaut32.dll' name 'CreateDispTypeInfo';
@@ -1700,8 +1700,8 @@ function OleCreateFromFile(constref rclsid: TGUID; lpszFileName: PWSTR; constref
 function OleCreateFromFileEx(constref rclsid: TGUID; lpszFileName: PWSTR; constref riid: TGUID; dwFlags: OLECREATE_; renderopt: Cardinal; cFormats: Cardinal; rgAdvf: PCardinal; constref rgFormatEtc: FORMATETC; lpAdviseSink: IAdviseSink; out rgdwConnection: Cardinal; pClientSite: IOleClientSite; pStg: IStorage; out ppvObj): HRESULT; stdcall; external 'ole32.dll' name 'OleCreateFromFileEx';
 function OleLoad(pStg: IStorage; constref riid: TGUID; pClientSite: IOleClientSite; out ppvObj): HRESULT; stdcall; external 'ole32.dll' name 'OleLoad';
 function OleSave(pPS: IPersistStorage; pStg: IStorage; fSameAsLoad: BOOL): HRESULT; stdcall; external 'ole32.dll' name 'OleSave';
-function OleLoadFromStream(pStm: IStream; constref iidInterface: TGUID; out ppvObj): HRESULT; stdcall; external 'ole32.dll' name 'OleLoadFromStream';
-function OleSaveToStream(pPStm: IPersistStream; pStm: IStream): HRESULT; stdcall; external 'ole32.dll' name 'OleSaveToStream';
+function OleLoadFromStream(pStm: Types.IStream; constref iidInterface: TGUID; out ppvObj): HRESULT; stdcall; external 'ole32.dll' name 'OleLoadFromStream';
+function OleSaveToStream(pPStm: IPersistStream; pStm: Types.IStream): HRESULT; stdcall; external 'ole32.dll' name 'OleSaveToStream';
 function OleSetContainedObject(pUnknown: IUnknown; fContained: BOOL): HRESULT; stdcall; external 'ole32.dll' name 'OleSetContainedObject';
 function OleNoteObjectVisible(pUnknown: IUnknown; fVisible: BOOL): HRESULT; stdcall; external 'ole32.dll' name 'OleNoteObjectVisible';
 function RegisterDragDrop(aHwnd: HWND; pDropTarget: IDropTarget): HRESULT; stdcall; external 'ole32.dll' name 'RegisterDragDrop';
@@ -1751,8 +1751,8 @@ function OleCreatePropertyFrameIndirect(constref lpParams: OCPFIPARAMS): HRESULT
 function OleTranslateColor(clr: Cardinal; hpal: HPALETTE; out lpcolorref: COLORREF): HRESULT; stdcall; external 'oleaut32.dll' name 'OleTranslateColor';
 function OleCreateFontIndirect(constref lpFontDesc: FONTDESC; constref riid: TGUID; out lplpvObj): HRESULT; stdcall; external 'oleaut32.dll' name 'OleCreateFontIndirect';
 function OleCreatePictureIndirect(constref lpPictDesc: PICTDESC; constref riid: TGUID; fOwn: BOOL; out lplpvObj): HRESULT; stdcall; external 'oleaut32.dll' name 'OleCreatePictureIndirect';
-function OleLoadPicture(lpstream: IStream; lSize: Integer; fRunmode: BOOL; constref riid: TGUID; out lplpvObj): HRESULT; stdcall; external 'oleaut32.dll' name 'OleLoadPicture';
-function OleLoadPictureEx(lpstream: IStream; lSize: Integer; fRunmode: BOOL; constref riid: TGUID; xSizeDesired: Cardinal; ySizeDesired: Cardinal; dwFlags: LOAD_PICTURE_FLAGS; out lplpvObj): HRESULT; stdcall; external 'oleaut32.dll' name 'OleLoadPictureEx';
+function OleLoadPicture(lpstream: Types.IStream; lSize: Integer; fRunmode: BOOL; constref riid: TGUID; out lplpvObj): HRESULT; stdcall; external 'oleaut32.dll' name 'OleLoadPicture';
+function OleLoadPictureEx(lpstream: Types.IStream; lSize: Integer; fRunmode: BOOL; constref riid: TGUID; xSizeDesired: Cardinal; ySizeDesired: Cardinal; dwFlags: LOAD_PICTURE_FLAGS; out lplpvObj): HRESULT; stdcall; external 'oleaut32.dll' name 'OleLoadPictureEx';
 function OleLoadPicturePath(szURLorPath: PWSTR; punkCaller: IUnknown; dwReserved: Cardinal; clrReserved: Cardinal; constref riid: TGUID; out ppvRet): HRESULT; stdcall; external 'oleaut32.dll' name 'OleLoadPicturePath';
 function OleLoadPictureFile(varFileName: VARIANT; out lplpdispPicture: IDispatch): HRESULT; stdcall; external 'oleaut32.dll' name 'OleLoadPictureFile';
 function OleLoadPictureFileEx(varFileName: VARIANT; xSizeDesired: Cardinal; ySizeDesired: Cardinal; dwFlags: LOAD_PICTURE_FLAGS; out lplpdispPicture: IDispatch): HRESULT; stdcall; external 'oleaut32.dll' name 'OleLoadPictureFileEx';

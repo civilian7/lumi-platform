@@ -288,7 +288,9 @@ type
     dwShareMode: Cardinal;
     dwPreferredProtocols: Cardinal;
     MatchType: READER_SEL_REQUEST_MATCH_TYPE;
-    Anonymous: READER_SEL_REQUEST_Anonymous_e__Union;
+    case Integer of
+      0: (ReaderAndContainerParameter: READER_SEL_REQUEST_Anonymous_e__Union_ReaderAndContainerParameter_e__Struct;);
+      1: (SerialNumberParameter: READER_SEL_REQUEST_Anonymous_e__Union_SerialNumberParameter_e__Struct;);
   end;
   READER_SEL_RESPONSE = record
     cbReaderNameOffset: Cardinal;
@@ -337,7 +339,9 @@ type
     ioRequest: SCARD_IO_REQUEST;
     bSw1: Byte;
     bSw2: Byte;
-    Anonymous: SCARD_T0_REQUEST_Anonymous_e__Union;
+    case Integer of
+      0: (CmdBytes: SCARD_T0_COMMAND;);
+      1: (rgbHeader: array[0..4] of Byte;);
   end;
   SCARD_T1_REQUEST = record
     ioRequest: SCARD_IO_REQUEST;
@@ -642,7 +646,7 @@ function CredUnmarshalCredentialW(MarshaledCredential: PWSTR; out CredType: CRED
 function CredIsMarshaledCredentialW(MarshaledCredential: PWSTR): BOOL; stdcall; external 'advapi32.dll' name 'CredIsMarshaledCredentialW';
 function CredUnPackAuthenticationBufferW(dwFlags: CRED_PACK_FLAGS; pAuthBuffer: Pointer; cbAuthBuffer: Cardinal; pszUserName: PWSTR; pcchMaxUserName: PCardinal; pszDomainName: PWSTR; pcchMaxDomainName: PCardinal; pszPassword: PWSTR; pcchMaxPassword: PCardinal): BOOL; stdcall; external 'credui.dll' name 'CredUnPackAuthenticationBufferW';
 function CredPackAuthenticationBufferW(dwFlags: CRED_PACK_FLAGS; pszUserName: PWSTR; pszPassword: PWSTR; pPackedCredentials: PByte; pcbPackedCredentials: PCardinal): BOOL; stdcall; external 'credui.dll' name 'CredPackAuthenticationBufferW';
-function CredProtectW(fAsSelf: BOOL; pszCredentials: PWSTR; cchCredentials: Cardinal; pszProtectedCredentials: PWSTR; pcchMaxChars: PCardinal; ProtectionType: PCRED_PROTECTION_TYPE): BOOL; stdcall; external 'advapi32.dll' name 'CredProtectW';
+function CredProtectW(fAsSelf: BOOL; pszCredentials: PWSTR; cchCredentials: Cardinal; pszProtectedCredentials: PWSTR; pcchMaxChars: PCardinal; ProtectionType: PCRED_PROTECTION_TYPE = nil): BOOL; stdcall; external 'advapi32.dll' name 'CredProtectW';
 function CredUnprotectW(fAsSelf: BOOL; pszProtectedCredentials: PWSTR; cchProtectedCredentials: Cardinal; pszCredentials: PWSTR; pcchMaxChars: PCardinal): BOOL; stdcall; external 'advapi32.dll' name 'CredUnprotectW';
 function CredIsProtectedW(pszProtectedCredentials: PWSTR; out pProtectionType: CRED_PROTECTION_TYPE): BOOL; stdcall; external 'advapi32.dll' name 'CredIsProtectedW';
 function CredFindBestCredentialW(TargetName: PWSTR; aType: Cardinal; Flags: Cardinal; Credential: PPCREDENTIALW): BOOL; stdcall; external 'advapi32.dll' name 'CredFindBestCredentialW';
@@ -681,12 +685,12 @@ function SCardLocateCardsByATRW(hContext: NativeUInt; constref rgAtrMasks: SCARD
 function SCardGetStatusChangeW(hContext: NativeUInt; dwTimeout: Cardinal; var rgReaderStates: SCARD_READERSTATEW; cReaders: Cardinal): Integer; stdcall; external 'winscard.dll' name 'SCardGetStatusChangeW';
 function SCardCancel(hContext: NativeUInt): Integer; stdcall; external 'winscard.dll' name 'SCardCancel';
 function SCardConnectW(hContext: NativeUInt; szReader: PWSTR; dwShareMode: Cardinal; dwPreferredProtocols: Cardinal; out phCard: NativeUInt; out pdwActiveProtocol: Cardinal): Integer; stdcall; external 'winscard.dll' name 'SCardConnectW';
-function SCardReconnect(hCard: NativeUInt; dwShareMode: Cardinal; dwPreferredProtocols: Cardinal; dwInitialization: Cardinal; pdwActiveProtocol: PCardinal): Integer; stdcall; external 'winscard.dll' name 'SCardReconnect';
+function SCardReconnect(hCard: NativeUInt; dwShareMode: Cardinal; dwPreferredProtocols: Cardinal; dwInitialization: Cardinal; pdwActiveProtocol: PCardinal = nil): Integer; stdcall; external 'winscard.dll' name 'SCardReconnect';
 function SCardDisconnect(hCard: NativeUInt; dwDisposition: Cardinal): Integer; stdcall; external 'winscard.dll' name 'SCardDisconnect';
 function SCardBeginTransaction(hCard: NativeUInt): Integer; stdcall; external 'winscard.dll' name 'SCardBeginTransaction';
 function SCardEndTransaction(hCard: NativeUInt; dwDisposition: Cardinal): Integer; stdcall; external 'winscard.dll' name 'SCardEndTransaction';
 function SCardState(hCard: NativeUInt; out pdwState: Cardinal; out pdwProtocol: Cardinal; pbAtr: PByte; pcbAtrLen: PCardinal): Integer; stdcall; external 'winscard.dll' name 'SCardState';
-function SCardStatusW(hCard: NativeUInt; mszReaderNames: PWSTR; pcchReaderLen: PCardinal; pdwState: PCardinal; pdwProtocol: PCardinal; pbAtr: PByte; pcbAtrLen: PCardinal): Integer; stdcall; external 'winscard.dll' name 'SCardStatusW';
+function SCardStatusW(hCard: NativeUInt; mszReaderNames: PWSTR; pcchReaderLen: PCardinal = nil; pdwState: PCardinal = nil; pdwProtocol: PCardinal = nil; pbAtr: PByte = nil; pcbAtrLen: PCardinal = nil): Integer; stdcall; external 'winscard.dll' name 'SCardStatusW';
 function SCardTransmit(hCard: NativeUInt; constref pioSendPci: SCARD_IO_REQUEST; pbSendBuffer: PByte; cbSendLength: Cardinal; pioRecvPci: PSCARD_IO_REQUEST; pbRecvBuffer: PByte; pcbRecvLength: PCardinal): Integer; stdcall; external 'winscard.dll' name 'SCardTransmit';
 function SCardGetTransmitCount(hCard: NativeUInt; out pcTransmitCount: Cardinal): Integer; stdcall; external 'winscard.dll' name 'SCardGetTransmitCount';
 function SCardControl(hCard: NativeUInt; dwControlCode: Cardinal; lpInBuffer: Pointer; cbInBufferSize: Cardinal; lpOutBuffer: Pointer; cbOutBufferSize: Cardinal; out lpBytesReturned: Cardinal): Integer; stdcall; external 'winscard.dll' name 'SCardControl';

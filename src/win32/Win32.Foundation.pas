@@ -75,7 +75,7 @@ type
   end;
   DECIMAL_Anonymous1_e__Union = record
     case Integer of
-      0: (Anonymous: DECIMAL_Anonymous1_e__Union_Anonymous_e__Struct;);
+      0: (scale: Byte; sign: Byte;);
       1: (signscale: Word;);
   end;
   DECIMAL_Anonymous2_e__Union_Anonymous_e__Struct = record
@@ -84,14 +84,16 @@ type
   end;
   DECIMAL_Anonymous2_e__Union = record
     case Integer of
-      0: (Anonymous: DECIMAL_Anonymous2_e__Union_Anonymous_e__Struct;);
+      0: (Lo32: Cardinal; Mid32: Cardinal;);
       1: (Lo64: UInt64;);
   end;
   DECIMAL = record
     wReserved: Word;
     Anonymous1: DECIMAL_Anonymous1_e__Union;
     Hi32: Cardinal;
-    Anonymous2: DECIMAL_Anonymous2_e__Union;
+    case Integer of
+      0: (Lo32: Cardinal; Mid32: Cardinal;);
+      1: (Lo64: UInt64;);
   end;
   DEVPROPKEY = record
     fmtid: TGUID;

@@ -328,10 +328,10 @@ function FreeDDElParam(aMsg: Cardinal; aLParam: LPARAM): BOOL; stdcall; external
 function ReuseDDElParam(aLParam: LPARAM; msgIn: Cardinal; msgOut: Cardinal; uiLo: NativeUInt; uiHi: NativeUInt): LPARAM; stdcall; external 'user32.dll' name 'ReuseDDElParam';
 function DdeInitializeW(pidInst: PCardinal; aPfnCallback: PFNCALLBACK; afCmd: DDE_INITIALIZE_COMMAND; ulRes: Cardinal): Cardinal; stdcall; external 'user32.dll' name 'DdeInitializeW';
 function DdeUninitialize(idInst: Cardinal): BOOL; stdcall; external 'user32.dll' name 'DdeUninitialize';
-function DdeConnectList(idInst: Cardinal; hszService: HSZ; hszTopic: HSZ; aHConvList: HCONVLIST; pCC: PCONVCONTEXT): HCONVLIST; stdcall; external 'user32.dll' name 'DdeConnectList';
+function DdeConnectList(idInst: Cardinal; hszService: HSZ; hszTopic: HSZ; aHConvList: HCONVLIST; pCC: PCONVCONTEXT = nil): HCONVLIST; stdcall; external 'user32.dll' name 'DdeConnectList';
 function DdeQueryNextServer(aHConvList: HCONVLIST; hConvPrev: HCONV): HCONV; stdcall; external 'user32.dll' name 'DdeQueryNextServer';
 function DdeDisconnectList(aHConvList: HCONVLIST): BOOL; stdcall; external 'user32.dll' name 'DdeDisconnectList';
-function DdeConnect(idInst: Cardinal; hszService: HSZ; hszTopic: HSZ; pCC: PCONVCONTEXT): HCONV; stdcall; external 'user32.dll' name 'DdeConnect';
+function DdeConnect(idInst: Cardinal; hszService: HSZ; hszTopic: HSZ; pCC: PCONVCONTEXT = nil): HCONV; stdcall; external 'user32.dll' name 'DdeConnect';
 function DdeDisconnect(aHConv: HCONV): BOOL; stdcall; external 'user32.dll' name 'DdeDisconnect';
 function DdeReconnect(aHConv: HCONV): HCONV; stdcall; external 'user32.dll' name 'DdeReconnect';
 function DdeQueryConvInfo(aHConv: HCONV; idTransaction: Cardinal; var pConvInfo: CONVINFO): Cardinal; stdcall; external 'user32.dll' name 'DdeQueryConvInfo';
@@ -341,11 +341,11 @@ function DdePostAdvise(idInst: Cardinal; hszTopic: HSZ; hszItem: HSZ): BOOL; std
 function DdeEnableCallback(idInst: Cardinal; aHConv: HCONV; wCmd: DDE_ENABLE_CALLBACK_CMD): BOOL; stdcall; external 'user32.dll' name 'DdeEnableCallback';
 function DdeImpersonateClient(aHConv: HCONV): BOOL; stdcall; external 'user32.dll' name 'DdeImpersonateClient';
 function DdeNameService(idInst: Cardinal; hsz1: HSZ; hsz2: HSZ; afCmd: DDE_NAME_SERVICE_CMD): HDDEDATA; stdcall; external 'user32.dll' name 'DdeNameService';
-function DdeClientTransaction(pData: PByte; cbData: Cardinal; aHConv: HCONV; hszItem: HSZ; wFmt: Cardinal; wType: DDE_CLIENT_TRANSACTION_TYPE; dwTimeout: Cardinal; pdwResult: PCardinal): HDDEDATA; stdcall; external 'user32.dll' name 'DdeClientTransaction';
+function DdeClientTransaction(pData: PByte; cbData: Cardinal; aHConv: HCONV; hszItem: HSZ; wFmt: Cardinal; wType: DDE_CLIENT_TRANSACTION_TYPE; dwTimeout: Cardinal; pdwResult: PCardinal = nil): HDDEDATA; stdcall; external 'user32.dll' name 'DdeClientTransaction';
 function DdeCreateDataHandle(idInst: Cardinal; pSrc: PByte; cb: Cardinal; cbOff: Cardinal; hszItem: HSZ; wFmt: Cardinal; afCmd: Cardinal): HDDEDATA; stdcall; external 'user32.dll' name 'DdeCreateDataHandle';
 function DdeAddData(hData: HDDEDATA; pSrc: PByte; cb: Cardinal; cbOff: Cardinal): HDDEDATA; stdcall; external 'user32.dll' name 'DdeAddData';
 function DdeGetData(hData: HDDEDATA; pDst: PByte; cbMax: Cardinal; cbOff: Cardinal): Cardinal; stdcall; external 'user32.dll' name 'DdeGetData';
-function DdeAccessData(hData: HDDEDATA; pcbDataSize: PCardinal): PByte; stdcall; external 'user32.dll' name 'DdeAccessData';
+function DdeAccessData(hData: HDDEDATA; pcbDataSize: PCardinal = nil): PByte; stdcall; external 'user32.dll' name 'DdeAccessData';
 function DdeUnaccessData(hData: HDDEDATA): BOOL; stdcall; external 'user32.dll' name 'DdeUnaccessData';
 function DdeFreeDataHandle(hData: HDDEDATA): BOOL; stdcall; external 'user32.dll' name 'DdeFreeDataHandle';
 function DdeGetLastError(idInst: Cardinal): Cardinal; stdcall; external 'user32.dll' name 'DdeGetLastError';
@@ -354,7 +354,7 @@ function DdeQueryStringW(idInst: Cardinal; aHsz: HSZ; psz: PWSTR; cchMax: Cardin
 function DdeFreeStringHandle(idInst: Cardinal; aHsz: HSZ): BOOL; stdcall; external 'user32.dll' name 'DdeFreeStringHandle';
 function DdeKeepStringHandle(idInst: Cardinal; aHsz: HSZ): BOOL; stdcall; external 'user32.dll' name 'DdeKeepStringHandle';
 function DdeCmpStringHandles(hsz1: HSZ; hsz2: HSZ): Integer; stdcall; external 'user32.dll' name 'DdeCmpStringHandles';
-function SetWinMetaFileBits(nSize: Cardinal; lpMeta16Data: PByte; hdcRef: HDC; lpMFP: PMETAFILEPICT): HENHMETAFILE; stdcall; external 'gdi32.dll' name 'SetWinMetaFileBits';
+function SetWinMetaFileBits(nSize: Cardinal; lpMeta16Data: PByte; hdcRef: HDC; lpMFP: PMETAFILEPICT = nil): HENHMETAFILE; stdcall; external 'gdi32.dll' name 'SetWinMetaFileBits';
 function OpenClipboard(hWndNewOwner: HWND): BOOL; stdcall; external 'user32.dll' name 'OpenClipboard';
 function CloseClipboard: BOOL; stdcall; external 'user32.dll' name 'CloseClipboard';
 function GetClipboardSequenceNumber: Cardinal; stdcall; external 'user32.dll' name 'GetClipboardSequenceNumber';

@@ -1,4 +1,4 @@
-win32gen: 63 units, 7624 types, 5238 functions, 45602 constants, metadata 71.0.45-preview
+win32gen: 63 units, 7622 types, 5238 functions, 45602 constants, metadata 71.0.45-preview
 renamed type INITCOMMONCONTROLSEX -> INITCOMMONCONTROLSEX_ (a constant or function has the same name)
 renamed type VARCMP -> VARCMP_ (a constant or function has the same name)
 renamed type OLECREATE -> OLECREATE_ (a constant or function has the same name)

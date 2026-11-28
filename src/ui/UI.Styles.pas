@@ -33,7 +33,9 @@ uses
   SysUtils, Classes, Math;
 
 type
-  TStyleState = (ssHover, ssActive, ssFocus, ssDisabled);
+  { :checked - a check box, a toggle, a radio item that is on; :selected - an
+    item, a tab, a row that is chosen (a control sets them in StyleStates) }
+  TStyleState = (ssHover, ssActive, ssFocus, ssDisabled, ssChecked, ssSelected);
   TStyleStates = set of TStyleState;
 
   { $RRGGBB and an opacity; A = 0 is transparent (not drawn) }
@@ -427,6 +429,8 @@ begin
             else if (W = 'active') or (W = 'pressed') then Include(C.States, ssActive)
             else if W = 'focus' then Include(C.States, ssFocus)
             else if W = 'disabled' then Include(C.States, ssDisabled)
+            else if W = 'checked' then Include(C.States, ssChecked)
+            else if W = 'selected' then Include(C.States, ssSelected)
             else if W = 'root' then C.Root := True
             else begin AError := 'LUMI2006:unknown pseudo-class :' + W; Exit(False); end;
           end;

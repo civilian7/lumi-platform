@@ -158,6 +158,8 @@ type
     procedure LayoutChildren; virtual;
     { After the size changed (SetBounds or the parent's layout); UI thread. }
     procedure Resize; virtual;
+    { SetBounds changed the place or the size: a form moves or sizes its window }
+    procedure BoundsChanged(AMoved, AResized: Boolean); virtual;
     { After Enabled / Visible changed. }
     procedure EnabledChanged; virtual;
     procedure VisibleChanged; virtual;
@@ -449,6 +451,7 @@ end;
 procedure TControl.SetBounds(ALeft, ATop, AWidth, AHeight: Single);
 begin
   var Resized := (AWidth <> FWidth) or (AHeight <> FHeight);
+  var WasMoved := (ALeft <> FLeft) or (ATop <> FTop);
   UILock;
   try
     FLeft := ALeft;
@@ -465,7 +468,13 @@ begin
     size would hear it before its fields exist); it hears its size when placed }
   if Resized and Assigned(FParent) then
     Resize;
+  if WasMoved or Resized then
+    BoundsChanged(WasMoved, Resized);
   Changed;
+end;
+
+procedure TControl.BoundsChanged(AMoved, AResized: Boolean);
+begin
 end;
 
 function TControl.GetVisible: Boolean;
@@ -1173,6 +1182,23 @@ begin
       end;
     WM_ERASEBKGND:
       Result := 1;
+    WM_MOVE:
+      { a top-level window moved (by the user, by Windows): Left and Top are its
+        place on the screen, in pixels (as a VCL form's) }
+      if FParent = nil then
+      begin
+        var WindowRect: TRect;
+        if GetWindowRect(FHandle, WindowRect) then
+        begin
+          UILock;
+          try
+            FLeft := WindowRect.Left;
+            FTop := WindowRect.Top;
+          finally
+            UIUnlock;
+          end;
+        end;
+      end;
     WM_SIZE:
       begin
         UILock;

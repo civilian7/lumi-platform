@@ -220,6 +220,12 @@ run = subprocess.run([str(LUMI), 'build', str(field_work), '--fix', '--json'], c
 unit_text = (field_work / 'DesignForms.pas').read_text(encoding='utf-8')
 check(run.returncode == 0 and 'Grid1: TGrid;' in unit_text and 'UI.Grids' in unit_text,
       'field fix: --fix adds the unit, then the field (LUMI1012 carries it), the build passes', run.stdout.decode('utf-8', 'replace')[-300:])
+# commands: register, run with JSON, results, titles, shortcuts, owners, the list
+code, result = lumi('build', ROOT / 'tests' / 'commands')
+run = subprocess.run([str(ROOT / 'tests' / 'commands' / 'out' / 'CommandsApp.exe')], capture_output=True, timeout=60, creationflags=FLAGS)
+command_lines = run.stdout.decode('utf-8', 'replace').splitlines()
+check(code == 0 and run.returncode == 0 and len(command_lines) == 16 and all(l.startswith('ok') for l in command_lines),
+      'commands: the registry', '; '.join(l for l in command_lines if not l.startswith('ok')) or str(len(command_lines)))
 # 2e''''. pictures: file("...") in a form file is copied beside the program, checked, decoded and painted
 code, result = lumi('build', ROOT / 'tests' / 'image')
 check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'image: builds with its picture file',

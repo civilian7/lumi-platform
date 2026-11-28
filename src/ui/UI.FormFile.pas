@@ -1669,6 +1669,9 @@ begin
     else if SameText(AlignName, 'alLeft') or SameText(AlignName, 'alRight') then
       Layout := ['Left', 'Top', 'Height'];
     var BoundsNames: TArray<string> := ['Left', 'Top', 'Width', 'Height'];
+    { the form itself: its Left and Top are where its window is (state, not design) }
+    if AInstance = Root then
+      Layout := Layout + ['Left', 'Top'];
     var HasBounds := (Layout = nil) and Assigned(GetPropInfo(AInstance, 'Left')) and
       Assigned(GetPropInfo(AInstance, 'Top')) and Assigned(GetPropInfo(AInstance, 'Width')) and
       Assigned(GetPropInfo(AInstance, 'Height'));

@@ -62,6 +62,10 @@ type
     procedure CreateWindowParams(var AParams: TWindowParams); virtual;
     { the window exists now (Handle) - not shown yet }
     procedure HandleCreated; virtual;
+    { Left, Top, Width or Height set on a form with a window: the window moves
+      (not unattended: that keeps it out of the mouse's reach) or takes the
+      client size }
+    procedure BoundsChanged(AMoved, AResized: Boolean); override;
     { the form was shown (OnShow) / hidden }
     procedure DoShow; virtual;
     procedure DoHide; virtual;
@@ -636,6 +640,10 @@ begin
   ExStyle := WINDOW_EX_STYLE(Params.ExStyle);
   if Assigned(Application) and Application.Unattended then
     ExStyle := ExStyle or WS_EX_NOACTIVATE;
+  { the size asked for: a popup window gets WM_SIZE while it is created, with
+    the creation's 100 x 100, which would overwrite it }
+  var WantedWidth := Width;
+  var WantedHeight := Height;
   FHandle := CreateWindowExW(ExStyle, FormWindowClass, PWideChar(UnicodeString(FCaption)),
     WINDOW_STYLE(Params.Style), Integer(CW_USEDEFAULT), Integer(CW_USEDEFAULT), 100, 100, Params.Owner, 0,
     HInstance, Pointer(Self));
@@ -644,7 +652,7 @@ begin
   FDpi := GetDpiForWindow(FHandle);
   if FDpi = 0 then FDpi := 96;
   S := Scale;
-  R := Rect(0, 0, Round(Width * S), Round(Height * S));
+  R := Rect(0, 0, Round(WantedWidth * S), Round(WantedHeight * S));
   AdjustWindowRectEx(R, WINDOW_STYLE(Params.Style), False, WINDOW_EX_STYLE(Params.ExStyle));
   { an own title bar: the client area starts at the top of the window }
   if Assigned(TitleBar) then
@@ -653,6 +661,10 @@ begin
     SetWindowPos(FHandle, 0, 0, 0, 0, 0, SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
   end;
   SetWindowPos(FHandle, 0, 0, 0, R.Right - R.Left, R.Bottom - R.Top, SWP_NOMOVE or SWP_NOZORDER);
+  { a place set before the window existed (a popup at the item it opens from):
+    Left and Top are screen pixels, as a VCL form's; 0, 0 leaves it to Windows }
+  if (Left <> 0) or (Top <> 0) then
+    SetWindowPos(FHandle, 0, Round(Left), Round(Top), 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
   { unattended: left of the whole virtual desktop, out of the mouse's reach }
   if Assigned(Application) and Application.Unattended then
     SetWindowPos(FHandle, 0, GetSystemMetrics(SM_XVIRTUALSCREEN) - (R.Right - R.Left) - 200,
@@ -664,6 +676,34 @@ end;
 
 procedure TForm.HandleCreated;
 begin
+end;
+
+procedure TForm.BoundsChanged(AMoved, AResized: Boolean);
+begin
+  if FHandle = 0 then
+    Exit;
+  if AResized then
+  begin
+    { the client area in DIPs, the window around it }
+    var Client: TRect;
+    GetClientRect(FHandle, Client);
+    var S := Scale;
+    var WantedWidth := Round(Width * S);
+    var WantedHeight := Round(Height * S);
+    if (Client.Right <> WantedWidth) or (Client.Bottom <> WantedHeight) then
+    begin
+      var Window: TRect;
+      GetWindowRect(FHandle, Window);
+      SetWindowPos(FHandle, 0, 0, 0, Window.Right - Window.Left + WantedWidth - Client.Right,
+        Window.Bottom - Window.Top + WantedHeight - Client.Bottom, SWP_NOMOVE or SWP_NOZORDER or SWP_NOACTIVATE);
+    end;
+  end;
+  if AMoved and not (Assigned(Application) and Application.Unattended) then
+  begin
+    var WindowRect: TRect;
+    if not (GetWindowRect(FHandle, WindowRect) and (WindowRect.Left = Round(Left)) and (WindowRect.Top = Round(Top))) then
+      SetWindowPos(FHandle, 0, Round(Left), Round(Top), 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+  end;
 end;
 
 procedure TForm.DoShow;

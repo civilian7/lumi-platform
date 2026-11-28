@@ -23,6 +23,7 @@ contains
   UI.Automation,
   UI.StdCtrls,
   UI.Grids,
-  UI.Designer;
+  UI.Designer,
+  UI.Commands;
 
 end.

@@ -45,7 +45,8 @@ type
   TWantKeys = set of TWantKey;
 
   { A mouse pointer shape; the values are Delphi's (crDefault: the window's). }
-  TCursor = type Integer;
+  { Delphi's (System.UITypes), so code naming either unit agrees }
+  TCursor = System.UITypes.TCursor;
 
 
   { What a control is to UI Automation (screen readers, test and RPA tools):
@@ -135,6 +136,10 @@ type
     procedure KeyDown(var AKey: Word; AShift: TShiftState); virtual;
     procedure KeyChar(AChar: WideChar); virtual;
     procedure KeyUp(var AKey: Word; AShift: TShiftState); virtual;
+    { the raw key message (WM_KEYDOWN, WM_SYSKEYDOWN, WM_KEYUP) before KeyDown /
+      KeyUp: True when the control took it (a control that routes messages its
+      own way). The base takes nothing. }
+    function KeyMessage(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): Boolean; virtual;
     function WantKeys: TWantKeys; virtual;
     { The context menu key or a right click (X, Y in the control; -1, -1 from
       the keyboard). AHandled := True stops it; else the parent is asked. }
@@ -719,6 +724,7 @@ procedure TControl.MouseWheel(ADelta: Integer); begin end;
 procedure TControl.DoubleClick(X, Y: Single); begin end;
 procedure TControl.KeyDown(var AKey: Word; AShift: TShiftState); begin end;
 procedure TControl.KeyChar(AChar: WideChar); begin end;
+function TControl.KeyMessage(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): Boolean; begin Result := False; end;
 procedure TControl.KeyUp(var AKey: Word; AShift: TShiftState); begin end;
 procedure TControl.MouseEnter; begin end;
 function TControl.WantKeys: TWantKeys; begin Result := []; end;
@@ -1248,14 +1254,18 @@ begin
     WM_KEYDOWN:
       if (AWParam = VK_TAB) and not (Assigned(FFocused) and (wkTab in FFocused.WantKeys)) then
         FocusNext(GetKeyState(VK_SHIFT) < 0)
-      else if Assigned(FFocused) then
+      else if Assigned(FFocused) and not FFocused.KeyMessage(AMsg, AWParam, ALParam) then
       begin
         { a control that handles the key sets it to 0 }
         var Key := Word(AWParam);
         FFocused.KeyDown(Key, ShiftState);
       end;
+    WM_SYSKEYDOWN:
+      { Alt+key: only a control that takes raw key messages sees it; else
+        the window's default (menus, Alt+F4) }
+      AHandled := Assigned(FFocused) and FFocused.KeyMessage(AMsg, AWParam, ALParam);
     WM_KEYUP:
-      if Assigned(FFocused) then
+      if Assigned(FFocused) and not FFocused.KeyMessage(AMsg, AWParam, ALParam) then
       begin
         var Key := Word(AWParam);
         FFocused.KeyUp(Key, ShiftState);

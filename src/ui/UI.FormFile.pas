@@ -744,6 +744,10 @@ type
     Fixups: array of TFixup;
     procedure Error(ALine, ACol: Integer; const ACode, AMsg: string);
     procedure CollectNames(ANode: TObjNode);
+    { the new components of ANode's tree: name=type }
+    procedure AddComponents(ANode: TObjNode; AList: TStringList);
+    { an error at the component's own line (the root's when not found) }
+    procedure ErrorAt(ARootNode: TObjNode; const AName, ACode, AMsg: string);
     procedure WalkProp(AClass: TClass; AInstance: TObject; AProp: TPropNode; const AName: string);
     procedure WalkProps(AClass: TClass; AInstance: TObject; AProps: TList);
     procedure WalkChildren(AParentInstance: TComponent; ANode: TObjNode);
@@ -768,6 +772,41 @@ begin
         Names.Add(Child.Name);
     CollectNames(Child);
   end;
+end;
+
+procedure TWalker.AddComponents(ANode: TObjNode; AList: TStringList);
+begin
+  for var Index := 0 to ANode.Children.Count - 1 do
+  begin
+    var Child := TObjNode(ANode.Children[Index]);
+    if not Child.IsInherited then
+      AList.Values[Child.Name] := Child.TypeName;
+    AddComponents(Child, AList);
+  end;
+end;
+
+procedure TWalker.ErrorAt(ARootNode: TObjNode; const AName, ACode, AMsg: string);
+
+  function Find(ANode: TObjNode): TObjNode;
+  begin
+    for var Index := 0 to ANode.Children.Count - 1 do
+    begin
+      var Child := TObjNode(ANode.Children[Index]);
+      if SameText(Child.Name, AName) and not Child.IsInherited then
+        Exit(Child);
+      Result := Find(Child);
+      if Assigned(Result) then
+        Exit;
+    end;
+    Result := nil;
+  end;
+
+begin
+  var Found := Find(ARootNode);
+  if Assigned(Found) then
+    Error(Found.Line, Found.Col, ACode, AMsg)
+  else
+    Error(ARootNode.Line, ARootNode.Col, ACode, AMsg);
 end;
 
 function KindName(AKind: TTypeKind): string;
@@ -1103,6 +1142,25 @@ begin
   end;
 end;
 
+{ the published component fields of AClass and its ancestors: name=class }
+procedure AddPublishedFields(AClass: TClass; AList: TStringList);
+begin
+  var Current := AClass;
+  while Assigned(Current) and (Current <> TComponent) do
+  begin
+    var Table := PVmtFieldTable(PVmt(Current)^.vFieldTable);
+    if Assigned(Table) and Assigned(Table^.ClassTab) then
+      for var Index := 0 to Table^.Count - 1 do
+      begin
+        var Entry := Table^.Field[Index];
+        var FieldClass := TClass(Pointer(Table^.ClassTab^.ClassRef[Entry^.TypeIndex - 1])^);
+        if AList.IndexOfName(string(Entry^.Name)) < 0 then
+          AList.Values[string(Entry^.Name)] := FieldClass.ClassName;
+      end;
+    Current := Current.ClassParent;
+  end;
+end;
+
 { ARootClass: the class whose form file AText is (checked against its form
   line); ARoot: the instance it is applied to (a descendant when a derived
   form loads its bases), nil to check only }
@@ -1155,6 +1213,43 @@ begin
           Walker.WalkChildren(ARoot, Node);
           if Walker.Apply and (Length(Parser.Diags) = 0) then
             Walker.ResolveFixups;
+        end;
+        { one name in two places: the form file's components and the class's
+          published fields agree (the last form of the chain only: a base form
+          is checked with its own class) }
+        if not Assigned(ARoot) or (ARoot.ClassType = ARootClass) then
+        begin
+          var Fields := TStringList.Create;
+          var Components := TStringList.Create;
+          try
+            Fields.CaseSensitive := False;
+            Components.CaseSensitive := False;
+            AddPublishedFields(ARootClass, Fields);
+            Components.AddStrings(Walker.BaseComponents);
+            Walker.AddComponents(Node, Components);
+            for var Index := 0 to Components.Count - 1 do
+            begin
+              var Name := Components.Names[Index];
+              var FieldIndex := Fields.IndexOfName(Name);
+              var ComponentClass := GetClass(Components.ValueFromIndex[Index]);
+              if ComponentClass = nil then
+                { an unknown class is LUMI1001 already }
+              else if FieldIndex < 0 then
+                Walker.ErrorAt(Node, Name, 'LUMI1012', Format('%s has no published field "%s: %s" for the form''s component',
+                  [ARootClass.ClassName, Name, Components.ValueFromIndex[Index]]))
+              else if Assigned(ComponentClass) and Assigned(GetClass(Fields.ValueFromIndex[FieldIndex])) and
+                not ComponentClass.InheritsFrom(GetClass(Fields.ValueFromIndex[FieldIndex])) then
+                Walker.ErrorAt(Node, Name, 'LUMI1012', Format('the field %s.%s is a %s; the form makes a %s',
+                  [ARootClass.ClassName, Name, Fields.ValueFromIndex[FieldIndex], Components.ValueFromIndex[Index]]));
+            end;
+            for var Index := 0 to Fields.Count - 1 do
+              if Components.IndexOfName(Fields.Names[Index]) < 0 then
+                Parser.Error(Node.Line, Node.Col, 'LUMI1012', Format('the field %s.%s has no component in the form file (it would stay nil)',
+                  [ARootClass.ClassName, Fields.Names[Index]]));
+          finally
+            Components.Free;
+            Fields.Free;
+          end;
         end;
       end;
     finally

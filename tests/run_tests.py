@@ -59,6 +59,7 @@ expected = {
     ('BadForm.form', 14, 'LUMI1001'),  # TNothing: no such class
     ('BadForm.form', 17, 'LUMI1006'),  # DataSource = NoSuchData: no such component
     ('BadForm.form', 18, 'LUMI1003'),  # Width = "wide": not a number
+    ('BadForm.form', 3, 'LUMI1012'),   # field Orphan: no such component in the form file
 }
 # 2c. every kind of style sheet mistake is a build error at its line (BadForm.css)
 expected_css = {

@@ -12,6 +12,7 @@ uses
 type
   TCustomerForm = class(TForm)
   published
+    TitleBar: TTitleBar;
     Title: TLabel;
     RetrieveButton, AddButton, SaveButton: TButton;
     SearchLabel: TLabel;

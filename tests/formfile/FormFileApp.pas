@@ -70,7 +70,7 @@ type
   { a form derived from TTestRoot: Derived.form extends Test.form }
   TTestDerived = class(TTestRoot)
   published
-    Third: TTestThing;
+    Third, Extra: TTestThing;
   end;
 
 constructor TTestThing.Create(AOwner: TComponent);

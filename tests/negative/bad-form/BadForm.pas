@@ -8,6 +8,10 @@ uses
 type
   TBadForm = class(TForm)
   published
+    Ok, Cancel: TButton;
+    Grid: TGrid;
+    { no component of this name in BadForm.form: LUMI1012 }
+    Orphan: TButton;
     procedure OkClick(Sender: TObject);
   end;
 

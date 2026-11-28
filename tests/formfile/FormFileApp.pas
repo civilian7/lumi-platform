@@ -136,6 +136,25 @@ begin
     Check('text block', Thing.Notes = '첫 줄' + sLineBreak + '  들여쓴 줄', Thing.Notes.Replace(sLineBreak, '|'));
     Thing.OnPing(Thing);
     Check('event and reference', (Pings = 1) and (Thing.Link = Root.Second), 'pings=' + IntToStr(Pings));
+
+    { the writer: the saved text checks clean, loads back and saves the same;
+      only values that differ from a new component's are there }
+    var Saved := SaveFormFile(Root);
+    var SavedDiags := CheckFormText(TTestRoot, Saved, 'saved.form');
+    Check('save checks', Length(SavedDiags) = 0, if Length(SavedDiags) > 0 then SavedDiags[0].ToText else 'clean');
+    var Again := TTestRoot.Create(nil);
+    try
+      LoadFormText(Again, Saved, 'saved.form');
+      var SavedAgain := SaveFormFile(Again);
+      Check('save round trip', SavedAgain = Saved, if SavedAgain = Saved then 'same text' else SavedAgain);
+    finally
+      Again.Free;
+    end;
+    Check('save writes differences', (Pos('Bounds = (1, 2, 30, 40)', Saved) > 0) and (Pos('Count = 42', Saved) > 0) and
+      (Pos('Second: TTestThing {' + #10 + '  }', Saved) > 0) and (Pos('Flag = false', Saved) = 0) and
+      { declaration order: Text before Count, events and references where declared }
+      (Pos('Text = ', Saved) < Pos('Count = ', Saved)) and (Pos('OnPing = Pinged', Saved) > Pos('Link = Second', Saved)),
+      Saved.Replace(#10, ' / '));
   finally
     Root.Free;
   end;
@@ -147,6 +166,10 @@ begin
     Check('inherited', (Derived.First.Count = 99) and (Derived.First.Mode = tmFast) and Assigned(Extra) and
       (Extra.Text = '추가') and Assigned(Derived.Third) and (Derived.Third.Link = Derived.First),
       Format('count=%d extra=%s', [Derived.First.Count, BoolToStr(Assigned(Extra), True)]));
+    var SavedDerived := SaveFormFile(Derived);
+    Check('save derived', (Pos('form Derived: TTestDerived extends TTestRoot', SavedDerived) > 0) and (Pos('inherited First {', SavedDerived) > 0) and
+      (Pos('Count = 99', SavedDerived) > 0) and (Pos('Mode', SavedDerived) = 0) and (Pos('Third: TTestThing', SavedDerived) > 0),
+      SavedDerived.Replace(#10, ' / '));
   finally
     Derived.Free;
   end;

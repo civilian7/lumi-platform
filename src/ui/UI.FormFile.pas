@@ -67,6 +67,16 @@ function CheckRegisteredForms: TFormDiagnostics;
 function CheckFormText(ARootClass: TClass; const AText, AFileName: string): TFormDiagnostics;
 { Register component classes usable in form files. }
 procedure RegisterFormClasses(const AClasses: array of TPersistentClass);
+{ AForm as a form file in the platform's syntax, written the one way: only the
+  values that differ from the form its base forms make (a new instance with
+  the ancestors' form files applied), Bounds as one bundle, no coordinates an
+  Align decides, TabOrder only where it differs from the declaration order,
+  properties in declaration order and events last. The same state gives the
+  same text. }
+function SaveFormFile(AForm: TComponent): string;
+{ Apply a form file text to AForm (its base forms' files first): what a
+  designer reloads after editing. Raises EFormFileError on diagnostics. }
+procedure LoadFormText(AForm: TComponent; const AText, AFileName: string);
 
 implementation
 
@@ -120,6 +130,11 @@ type
 
 var
   GDefs: TList;
+
+threadvar
+  { while a prototype is made: LoadRegisteredForm applies nothing (the
+    writer applies the base forms itself) }
+  GMakingPrototype: Boolean;
 
 function JsonEscape(const S: string): string;
 var
@@ -1127,6 +1142,9 @@ begin
         end;
         Walker.Apply := Assigned(ARoot);
         Walker.Root := ARoot;
+        { the form's name, as Delphi's loader sets it }
+        if Assigned(ARoot) and (ARoot.ClassType = ARootClass) and (Node.Name <> '') then
+          ARoot.Name := Node.Name;
         { handlers are looked up on the instance's class: a base form's handlers
           are its methods too }
         Walker.RootClass := if Assigned(ARoot) then ARoot.ClassType else ARootClass;
@@ -1179,6 +1197,8 @@ end;
 { a form and its bases: the base form files first, the class's own last }
 procedure LoadRegisteredForm(AForm: TComponent);
 begin
+  if GMakingPrototype then
+    Exit;
   var Chain: TArray<TFormDef> := nil;
   var FormClass := AForm.ClassType;
   while Assigned(FormClass) do
@@ -1201,6 +1221,397 @@ begin
   end;
 end;
 
+{ ---- writing (the designer's save) ---- }
+
+{ the base forms' files applied to AForm, its own class's left out }
+procedure ApplyBaseForms(AForm: TComponent);
+begin
+  var Chain: TArray<TFormDef> := nil;
+  var FormClass := AForm.ClassType.ClassParent;
+  while Assigned(FormClass) do
+  begin
+    var Def := FindFormDef(FormClass);
+    if Assigned(Def) then
+      Chain := [Def] + Chain;
+    FormClass := FormClass.ClassParent;
+  end;
+  for var Def in Chain do
+  begin
+    var Diags := Walk(Def.FormClass, AForm, Def.Text, Def.FileName);
+    if Length(Diags) > 0 then
+      raise EFormFileError.Create(Diags[0].ToText);
+  end;
+end;
+
+procedure LoadFormText(AForm: TComponent; const AText, AFileName: string);
+begin
+  ApplyBaseForms(AForm);
+  var Diags := Walk(AForm.ClassType, AForm, AText, AFileName);
+  if Length(Diags) > 0 then
+  begin
+    var Message := '';
+    for var Diag in Diags do
+      Message := Message + Diag.ToText + LineEnding;
+    raise EFormFileError.Create(Message);
+  end;
+end;
+
+{ "text" with the syntax's escapes (one line) }
+function QuoteText(const AText: string): string;
+begin
+  Result := '"';
+  for var Ch in AText do
+    case Ch of
+      '"': Result := Result + '\"';
+      '\': Result := Result + '\\';
+      #9: Result := Result + '\t';
+      #10: Result := Result + '\n';
+      #13: ;
+    else
+      if Ch < ' ' then
+        Result := Result + '\u{' + IntToHex(Ord(Ch), 4) + '}'
+      else
+        Result := Result + Ch;
+    end;
+  Result := Result + '"';
+end;
+
+type
+  TFormWriter = class
+    Output: TStringList;
+    Root: TComponent;
+    function Pad(AIndent: Integer): string;
+    function ScalarText(AInstance: TObject; AInfo: PPropInfo; AIndent: Integer): string;
+    function SameValue(AInstance, APrototype: TObject; AInfo: PPropInfo): Boolean;
+    procedure WriteValueLines(const AName, AValue: string; AIndent: Integer);
+    function ObjectLines(AInstance, APrototype: TObject; AIndent: Integer): TArray<string>;
+    function CollectionText(ACollection: TCollection; AIndent: Integer): TArray<string>;
+    procedure WriteProps(AInstance, APrototype: TObject; AIndent: Integer; AExpectedTabOrder: Integer);
+    procedure WriteChildren(AParent: TComponent; APrototypeRoot: TComponent; AIndent: Integer);
+  end;
+
+function TFormWriter.Pad(AIndent: Integer): string;
+begin
+  Result := StringOfChar(' ', AIndent * 2);
+end;
+
+{ the value of a scalar property as the syntax writes it ('' when it cannot be written) }
+function TFormWriter.ScalarText(AInstance: TObject; AInfo: PPropInfo; AIndent: Integer): string;
+begin
+  var Settings := DefaultFormatSettings;
+  Settings.DecimalSeparator := '.';
+  var TypeData := AInfo^.PropType;
+  case TypeData^.Kind of
+    tkInteger, tkChar, tkWChar:
+      Result := IntToStr(GetOrdProp(AInstance, AInfo));
+    tkInt64, tkQWord:
+      Result := IntToStr(GetInt64Prop(AInstance, AInfo));
+    tkFloat:
+      Result := FloatToStr(GetFloatProp(AInstance, AInfo), Settings);
+    tkBool:
+      Result := if GetOrdProp(AInstance, AInfo) <> 0 then 'true' else 'false';
+    tkEnumeration:
+      Result := GetEnumName(TypeData, GetOrdProp(AInstance, AInfo));
+    tkSet:
+      begin
+        var ElementType := GetTypeData(TypeData)^.CompType;
+        var Mask := GetOrdProp(AInstance, AInfo);
+        var Names := '';
+        for var Ordinal := GetTypeData(ElementType)^.MinValue to GetTypeData(ElementType)^.MaxValue do
+          if (Ordinal < 64) and (Mask and (Int64(1) shl Ordinal) <> 0) then
+            Names := Names + (if Names = '' then '' else ', ') + GetEnumName(ElementType, Ordinal);
+        Result := '[' + Names + ']';
+      end;
+    tkSString, tkLString, tkAString, tkUString, tkWString:
+      begin
+        var Text := GetUnicodeStrProp(AInstance, AInfo);
+        if Pos(#10, Text) > 0 then
+        begin
+          { a """ block, its lines indented one level past the property }
+          var Block := '"""';
+          for var BlockLine in Text.Replace(#13, '').Split([#10]) do
+            Block := Block + #10 + Pad(AIndent + 1) + BlockLine;
+          Result := Block + #10 + Pad(AIndent + 1) + '"""';
+        end
+        else
+          Result := QuoteText(Text);
+      end;
+    tkMethod:
+      begin
+        var Method := GetMethodProp(AInstance, AInfo);
+        Result := if Assigned(Method.Code) and Assigned(Root) then string(Root.MethodName(Method.Code)) else '';
+      end;
+    tkClass:
+      begin
+        var Value := GetObjectProp(AInstance, AInfo);
+        Result := if (Value is TComponent) and (TComponent(Value).Owner = Root) and (TComponent(Value).Name <> '') then
+          TComponent(Value).Name else '';
+      end;
+  else
+    Result := '';
+  end;
+end;
+
+function TFormWriter.SameValue(AInstance, APrototype: TObject; AInfo: PPropInfo): Boolean;
+begin
+  if not Assigned(APrototype) then
+    Exit(False);
+  var PrototypeInfo := GetPropInfo(APrototype, string(AInfo^.Name));
+  if PrototypeInfo = nil then
+    Exit(False);
+  { a reference compares by name: the prototype's component is another object }
+  if AInfo^.PropType^.Kind = tkClass then
+  begin
+    var Value := GetObjectProp(AInstance, AInfo);
+    var PrototypeValue := GetObjectProp(APrototype, PrototypeInfo);
+    if (Value is TComponent) or (PrototypeValue is TComponent) then
+      Exit(((Value = nil) and (PrototypeValue = nil)) or ((Value is TComponent) and (PrototypeValue is TComponent) and
+        SameText(TComponent(Value).Name, TComponent(PrototypeValue).Name)));
+  end;
+  if AInfo^.PropType^.Kind = tkMethod then
+  begin
+    var Method := GetMethodProp(AInstance, AInfo);
+    var PrototypeMethod := GetMethodProp(APrototype, PrototypeInfo);
+    Exit(Method.Code = PrototypeMethod.Code);
+  end;
+  Result := ScalarText(AInstance, AInfo, 0) = ScalarText(APrototype, PrototypeInfo, 0);
+end;
+
+procedure TFormWriter.WriteValueLines(const AName, AValue: string; AIndent: Integer);
+begin
+  var ValueLines := AValue.Split([#10]);
+  Output.Add(Pad(AIndent) + AName + ' = ' + ValueLines[0]);
+  for var Index := 1 to High(ValueLines) do
+    Output.Add(ValueLines[Index]);
+end;
+
+{ the properties of a nested object that differ from the prototype's, as lines }
+function TFormWriter.ObjectLines(AInstance, APrototype: TObject; AIndent: Integer): TArray<string>;
+begin
+  var Saved := Output;
+  Output := TStringList.Create;
+  try
+    WriteProps(AInstance, APrototype, AIndent, -1);
+    Result := Output.ToStringArray;
+  finally
+    Output.Free;
+    Output := Saved;
+  end;
+end;
+
+{ a collection, every item with the values that differ from a new item's }
+function TFormWriter.CollectionText(ACollection: TCollection; AIndent: Integer): TArray<string>;
+begin
+  Result := nil;
+  for var Index := 0 to ACollection.Count - 1 do
+  begin
+    var Item := ACollection.Items[Index];
+    var Fresh := TCollectionItemClass(Item.ClassType).Create(nil);
+    try
+      Result := Result + [Pad(AIndent) + '{'] + ObjectLines(Item, Fresh, AIndent + 1) + [Pad(AIndent) + '}'];
+    finally
+      Fresh.Free;
+    end;
+  end;
+end;
+
+procedure TFormWriter.WriteProps(AInstance, APrototype: TObject; AIndent: Integer; AExpectedTabOrder: Integer);
+begin
+  var List: PPropList := nil;
+  { declaration order (FPC sorts by name unless told not to); tkAny: FPC's
+    tkProperties leaves the events out }
+  var Count := GetPropList(AInstance.ClassInfo, tkAny, nil, False);
+  if Count = 0 then
+    Exit;
+  GetMem(List, Count * SizeOf(PPropInfo));
+  try
+    GetPropList(AInstance.ClassInfo, tkAny, List, False);
+    { the coordinates an Align decides are not written; the others as one Bounds }
+    var AlignInfo := GetPropInfo(AInstance, 'Align');
+    var AlignName := if Assigned(AlignInfo) and (AlignInfo^.PropType^.Kind = tkEnumeration) then
+      GetEnumName(AlignInfo^.PropType, GetOrdProp(AInstance, AlignInfo)) else '';
+    var Layout: TArray<string> := nil;
+    if SameText(AlignName, 'alClient') then
+      Layout := ['Left', 'Top', 'Width', 'Height']
+    else if SameText(AlignName, 'alTop') or SameText(AlignName, 'alBottom') then
+      Layout := ['Left', 'Top', 'Width']
+    else if SameText(AlignName, 'alLeft') or SameText(AlignName, 'alRight') then
+      Layout := ['Left', 'Top', 'Height'];
+    var BoundsNames: TArray<string> := ['Left', 'Top', 'Width', 'Height'];
+    var HasBounds := (Layout = nil) and Assigned(GetPropInfo(AInstance, 'Left')) and
+      Assigned(GetPropInfo(AInstance, 'Top')) and Assigned(GetPropInfo(AInstance, 'Width')) and
+      Assigned(GetPropInfo(AInstance, 'Height'));
+    var Events := TStringList.Create;
+    try
+      for var Index := 0 to Count - 1 do
+      begin
+        var Info := List^[Index];
+        var Name := string(Info^.Name);
+        if SameText(Name, 'Name') then
+          Continue;
+        var InLayout := False;
+        for var LayoutName in Layout do
+          if SameText(Name, LayoutName) then
+            InLayout := True;
+        if InLayout then
+          Continue;
+        if HasBounds and (SameText(Name, 'Top') or SameText(Name, 'Width') or SameText(Name, 'Height')) then
+          Continue;
+        if HasBounds and SameText(Name, 'Left') then
+        begin
+          var Differs := False;
+          for var BoundsName in BoundsNames do
+            if not SameValue(AInstance, APrototype, GetPropInfo(AInstance, BoundsName)) then
+              Differs := True;
+          if Differs then
+            Output.Add(Format('%sBounds = (%d, %d, %d, %d)', [Pad(AIndent),
+              GetOrdProp(AInstance, 'Left'), GetOrdProp(AInstance, 'Top'), GetOrdProp(AInstance, 'Width'),
+              GetOrdProp(AInstance, 'Height')]));
+          Continue;
+        end;
+        if SameText(Name, 'TabOrder') and (AExpectedTabOrder >= 0) and (Info^.PropType^.Kind in [tkInteger, tkInt64]) and
+          (GetOrdProp(AInstance, Info) = AExpectedTabOrder) then
+          Continue;
+        case Info^.PropType^.Kind of
+          tkClass:
+            begin
+              var Value := GetObjectProp(AInstance, Info);
+              var PrototypeValue: TObject := nil;
+              if Assigned(APrototype) and Assigned(GetPropInfo(APrototype, Name)) then
+                PrototypeValue := GetObjectProp(APrototype, Name);
+              if Value is TComponent then
+              begin
+                if not SameValue(AInstance, APrototype, Info) then
+                  Output.Add(Pad(AIndent) + Name + ' = ' + ScalarText(AInstance, Info, AIndent));
+              end
+              else if Value is TCollection then
+              begin
+                var Mine := CollectionText(TCollection(Value), AIndent + 1);
+                var Theirs: TArray<string> := nil;
+                if PrototypeValue is TCollection then
+                  Theirs := CollectionText(TCollection(PrototypeValue), AIndent + 1);
+                if string.Join(#10, Mine) <> string.Join(#10, Theirs) then
+                begin
+                  Output.Add(Pad(AIndent) + Name + ' = [');
+                  Output.AddStrings(Mine);
+                  Output.Add(Pad(AIndent) + ']');
+                end;
+              end
+              else if Value is TPersistent then
+              begin
+                var Inner := ObjectLines(Value, PrototypeValue, AIndent + 1);
+                if Length(Inner) > 0 then
+                begin
+                  Output.Add(Pad(AIndent) + Name + ' = {');
+                  Output.AddStrings(Inner);
+                  Output.Add(Pad(AIndent) + '}');
+                end;
+              end
+              else if (Value = nil) and Assigned(PrototypeValue) and (PrototypeValue is TComponent) then
+                { a reference cleared: no syntax for nil yet - left as the prototype's }
+                ;
+            end;
+          tkMethod:
+            if not SameValue(AInstance, APrototype, Info) and (ScalarText(AInstance, Info, AIndent) <> '') then
+              Events.Add(Pad(AIndent) + Name + ' = ' + ScalarText(AInstance, Info, AIndent));
+        else
+          if Assigned(Info^.SetProc) and not SameValue(AInstance, APrototype, Info) then
+          begin
+            var Text := ScalarText(AInstance, Info, AIndent);
+            if Text <> '' then
+              WriteValueLines(Name, Text, AIndent);
+          end;
+        end;
+      end;
+      Output.AddStrings(Events);
+    finally
+      Events.Free;
+    end;
+  finally
+    FreeMem(List);
+  end;
+end;
+
+{ the components whose parent is AParent (the root: no parent, or the root),
+  in the order the root owns them; a component the base forms made is an
+  "inherited" block, written only when it changed or holds new ones }
+procedure TFormWriter.WriteChildren(AParent: TComponent; APrototypeRoot: TComponent; AIndent: Integer);
+begin
+  var TabIndex := 0;
+  for var Index := 0 to Root.ComponentCount - 1 do
+  begin
+    var Component := Root.Components[Index];
+    var Parent := Component.GetParentComponent;
+    if (Parent <> AParent) and not ((AParent = Root) and (Parent = nil)) then
+      Continue;
+    var Expected := -1;
+    if Assigned(GetPropInfo(Component, 'TabOrder')) then
+    begin
+      Expected := TabIndex;
+      Inc(TabIndex);
+    end;
+    var Prototype: TComponent := nil;
+    if Assigned(APrototypeRoot) and (Component.Name <> '') then
+      Prototype := APrototypeRoot.FindComponent(Component.Name);
+    if Assigned(Prototype) then
+    begin
+      var Mark := Output.Count;
+      Output.Add(Pad(AIndent) + 'inherited ' + Component.Name + ' {');
+      var Before := Output.Count;
+      WriteProps(Component, Prototype, AIndent + 1, Expected);
+      WriteChildren(Component, APrototypeRoot, AIndent + 1);
+      if Output.Count = Before then
+        { unchanged: no block }
+        while Output.Count > Mark do
+          Output.Delete(Output.Count - 1)
+      else
+        Output.Add(Pad(AIndent) + '}');
+      Continue;
+    end;
+    Output.Add(Pad(AIndent) + Component.Name + ': ' + Component.ClassName + ' {');
+    var Fresh := TComponentClass(Component.ClassType).Create(nil);
+    try
+      WriteProps(Component, Fresh, AIndent + 1, Expected);
+    finally
+      Fresh.Free;
+    end;
+    WriteChildren(Component, APrototypeRoot, AIndent + 1);
+    Output.Add(Pad(AIndent) + '}');
+  end;
+end;
+
+function SaveFormFile(AForm: TComponent): string;
+begin
+  { the prototype: a new instance with only the base forms' files }
+  GMakingPrototype := True;
+  var Prototype: TComponent;
+  try
+    Prototype := TComponentClass(AForm.ClassType).Create(nil);
+  finally
+    GMakingPrototype := False;
+  end;
+  var Writer := TFormWriter.Create;
+  Writer.Output := TStringList.Create;
+  try
+    ApplyBaseForms(Prototype);
+    Writer.Root := AForm;
+    Writer.Output.Add('format ' + FormFormatVersion);
+    Writer.Output.Add('');
+    var Header := 'form ' + AForm.Name + ': ' + AForm.ClassName;
+    if Assigned(AForm.ClassType.ClassParent) and Assigned(FindFormDef(AForm.ClassType.ClassParent)) then
+      Header := Header + ' extends ' + AForm.ClassType.ClassParent.ClassName;
+    Writer.Output.Add(Header + ' {');
+    Writer.WriteProps(AForm, Prototype, 1, -1);
+    Writer.WriteChildren(AForm, Prototype, 1);
+    Writer.Output.Add('}');
+    Writer.Output.LineBreak := #10;
+    Result := Writer.Output.Text;
+  finally
+    Writer.Output.Free;
+    Writer.Free;
+    Prototype.Free;
+  end;
+end;
 function CheckFormText(ARootClass: TClass; const AText, AFileName: string): TFormDiagnostics;
 begin
   Result := Walk(ARootClass, nil, AText, AFileName);

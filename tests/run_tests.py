@@ -120,7 +120,7 @@ check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'form fi
 run = subprocess.run([str(ROOT / 'tests' / 'formfile' / 'out' / 'FormFileApp.exe')], capture_output=True, timeout=60,
                      creationflags=FLAGS)
 lines = run.stdout.decode('utf-8', 'replace').splitlines()
-check(len(lines) == 24 and all(line.startswith('ok') for line in lines), 'form file: every value kind and diagnostic',
+check(len(lines) == 25 and all(line.startswith('ok') for line in lines), 'form file: every value kind and diagnostic',
       '; '.join(line for line in lines if not line.startswith('ok')) or str(len(lines)))
 # 2e'''''. completion in form files: the language server reads out\formschema.json (written by the form check)
 check((ROOT / 'tests' / 'formfile' / 'out' / 'formschema.json').exists(), 'form schema: written by the form check', '')

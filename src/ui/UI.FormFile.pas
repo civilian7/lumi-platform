@@ -87,8 +87,10 @@ procedure RegisterFormClasses(const AClasses: array of TPersistentClass);
   the ancestors' form files applied), Bounds as one bundle, no coordinates an
   Align decides, TabOrder only where it differs from the declaration order,
   properties in declaration order and events last. The same state gives the
-  same text. }
-function SaveFormFile(AForm: TComponent): string;
+  same text. AOriginal: the text the form was loaded from - its comments are
+  kept, before (or at the end of) the line of the same component or
+  property; a comment whose line is gone goes to the end of the form. }
+function SaveFormFile(AForm: TComponent; const AOriginal: string = ''): string;
 { Apply a form file text to AForm (its base forms' files first): what a
   designer reloads after editing. Raises EFormFileError on diagnostics. }
 procedure LoadFormText(AForm: TComponent; const AText, AFileName: string);
@@ -1749,8 +1751,207 @@ begin
   end;
 end;
 
-function SaveFormFile(AForm: TComponent): string;
+{ ---- comments kept on save ----
+  Every line of a form file gets a key: the path of the blocks it is in and
+  the component or property it starts ("Root/First/Items/#2/Caption"). The
+  comments of the original text are attached to the key of the line after
+  them (or of their own line, at its end) and put back where the written
+  text has the same key. }
+
+type
+  TKeyedLine = record
+    Key: string;          // '' for a closing brace, a blank line or a comment
+    Comment: string;      // a comment line ('' otherwise)
+    Trailing: string;     // a comment at the line's end
+  end;
+
+{ where a // or /* comment starts outside "...", 0 when there is none }
+function CommentStart(const ALine: string): Integer;
 begin
+  var InText := False;
+  var Index := 1;
+  while Index <= Length(ALine) do
+  begin
+    var Ch := ALine[Index];
+    if InText then
+    begin
+      if Ch = '\' then
+        Inc(Index)
+      else if Ch = '"' then
+        InText := False;
+    end
+    else if Ch = '"' then
+      InText := True
+    else if (Ch = '/') and (Index < Length(ALine)) and (ALine[Index + 1] in ['/', '*']) then
+      Exit(Index);
+    Inc(Index);
+  end;
+  Result := 0;
+end;
+
+function KeyLines(const ALines: TArray<string>): TArray<TKeyedLine>;
+begin
+  SetLength(Result, Length(ALines));
+  var Stack := TStringList.Create;
+  var ItemCounts := TStringList.Create;   // per open list: items so far
+  try
+    var InBlock := False;      // inside a """ text
+    var InComment := False;    // inside a /* */ over lines
+    for var Index := 0 to High(ALines) do
+    begin
+      Result[Index] := Default(TKeyedLine);
+      var Line := Trim(ALines[Index]);
+      if InBlock then
+      begin
+        if Line.EndsWith('"""') then
+          InBlock := False;
+        Continue;
+      end;
+      if InComment then
+      begin
+        Result[Index].Comment := Line;
+        if Pos('*/', Line) > 0 then
+          InComment := False;
+        Continue;
+      end;
+      if Line.StartsWith('//') or Line.StartsWith('/*') then
+      begin
+        Result[Index].Comment := Line;
+        InComment := Line.StartsWith('/*') and (Pos('*/', Line) = 0);
+        Continue;
+      end;
+      var At := CommentStart(Line);
+      if At > 0 then
+      begin
+        Result[Index].Trailing := Trim(Copy(Line, At, MaxInt));
+        Line := Trim(Copy(Line, 1, At - 1));
+      end;
+      if (Line = '') or Line.StartsWith('format ') then
+        Continue;
+      if (Line[1] = '}') or (Line[1] = ']') then
+      begin
+        if Stack.Count > 0 then
+          Stack.Delete(Stack.Count - 1);
+        Continue;
+      end;
+      var Path := string.Join('/', Stack.ToStringArray);
+      var Name := '';
+      var Opens := Line.EndsWith('{') or Line.EndsWith('[');
+      if Line = '{' then
+      begin
+        { an item of a list: its place in it }
+        var Count := StrToIntDef(ItemCounts.Values[Path], 0) + 1;
+        ItemCounts.Values[Path] := IntToStr(Count);
+        Name := '#' + IntToStr(Count);
+      end
+      else if Line.StartsWith('form ') then
+        Name := Trim(Copy(Line, 6, Pos(':', Line) - 6))
+      else if Line.StartsWith('inherited ') then
+        Name := Trim(Copy(Line, 11, Length(Line) - 11).TrimRight(['{', ' ']))
+      else
+      begin
+        var Equals := Pos('=', Line);
+        var Colon := Pos(':', Line);
+        if (Equals > 0) and ((Colon = 0) or (Equals < Colon)) then
+          Name := Trim(Copy(Line, 1, Equals - 1))
+        else if Colon > 0 then
+          Name := Trim(Copy(Line, 1, Colon - 1));
+        { a """ text: its lines are not keyed }
+        if (Equals > 0) and (Trim(Copy(Line, Equals + 1, MaxInt)) = '"""') then
+          InBlock := True;
+      end;
+      Result[Index].Key := Path + '/' + Name;
+      if Opens then
+        Stack.Add(Name);
+    end;
+  finally
+    ItemCounts.Free;
+    Stack.Free;
+  end;
+end;
+
+function KeepComments(const AOriginal, AWritten: string): string;
+begin
+  var Original := AOriginal.Replace(#13, '').Split([#10]);
+  var Written := AWritten.Replace(#13, '').Split([#10]);
+  var OriginalKeys := KeyLines(Original);
+  var WrittenKeys := KeyLines(Written);
+  { the comments before each key, and at its end }
+  var Before := TStringList.Create;
+  var After := TStringList.Create;
+  var Orphans := TStringList.Create;
+  var Output := TStringList.Create;
+  try
+    var Pending := TStringList.Create;
+    try
+      for var Index := 0 to High(OriginalKeys) do
+      begin
+        if OriginalKeys[Index].Comment <> '' then
+          Pending.Add(OriginalKeys[Index].Comment)
+        else if OriginalKeys[Index].Key <> '' then
+        begin
+          if Pending.Count > 0 then
+            Before.Values[OriginalKeys[Index].Key] := Pending.Text;
+          Pending.Clear;
+          if OriginalKeys[Index].Trailing <> '' then
+            After.Values[OriginalKeys[Index].Key] := OriginalKeys[Index].Trailing;
+        end;
+      end;
+      Orphans.AddStrings(Pending);
+    finally
+      Pending.Free;
+    end;
+    { keys the written text no longer has: their comments are orphans }
+    var WrittenSet := TStringList.Create;
+    try
+      WrittenSet.Sorted := True;
+      for var Keyed in WrittenKeys do
+        if Keyed.Key <> '' then
+          WrittenSet.Add(Keyed.Key);
+      for var Index := 0 to Before.Count - 1 do
+        if WrittenSet.IndexOf(Before.Names[Index]) < 0 then
+          Orphans.Text := Orphans.Text + Before.ValueFromIndex[Index];
+      for var Index := 0 to After.Count - 1 do
+        if WrittenSet.IndexOf(After.Names[Index]) < 0 then
+          Orphans.Add(After.ValueFromIndex[Index]);
+    finally
+      WrittenSet.Free;
+    end;
+    { the last closing brace of the form: where orphans go }
+    var LastBrace := High(Written);
+    while (LastBrace > 0) and (Trim(Written[LastBrace]) <> '}') do
+      Dec(LastBrace);
+    for var Index := 0 to High(Written) do
+    begin
+      var Line := Written[Index];
+      var Indent := Copy(Line, 1, Length(Line) - Length(TrimLeft(Line)));
+      if (Index = LastBrace) and (Orphans.Count > 0) then
+        for var Orphan in Orphans do
+          Output.Add(Indent + '  ' + Orphan);
+      var Key := WrittenKeys[Index].Key;
+      if Key <> '' then
+      begin
+        var BeforeIndex := Before.IndexOfName(Key);
+        if BeforeIndex >= 0 then
+          for var Comment in Before.ValueFromIndex[BeforeIndex].TrimRight([#13, #10]).Split([#10]) do
+            Output.Add(Indent + Comment.TrimRight([#13]));
+        var AfterIndex := After.IndexOfName(Key);
+        if AfterIndex >= 0 then
+          Line := Line + ' ' + After.ValueFromIndex[AfterIndex];
+      end;
+      Output.Add(Line);
+    end;
+    { Text ends every line; the written text's own last line break is kept by its empty last item }
+    Result := string.Join(#10, Output.ToStringArray);
+  finally
+    Output.Free;
+    Orphans.Free;
+    After.Free;
+    Before.Free;
+  end;
+end;
+
+function SaveFormFile(AForm: TComponent; const AOriginal: string): string;begin
   { the prototype: a new instance with only the base forms' files }
   GMakingPrototype := True;
   var Prototype: TComponent;
@@ -1775,6 +1976,8 @@ begin
     Writer.Output.Add('}');
     Writer.Output.LineBreak := #10;
     Result := Writer.Output.Text;
+    if AOriginal <> '' then
+      Result := KeepComments(AOriginal, Result);
   finally
     Writer.Output.Free;
     Writer.Free;

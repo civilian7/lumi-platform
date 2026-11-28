@@ -201,6 +201,21 @@ begin
     finally
       Again.Free;
     end;
+    { comments are kept where their component or property is }
+    var Commented := SaveFormFile(Root, TestFormText);
+    var CommentLines := Commented.Split([#10]);
+    var FormLine := -1;
+    var ItemsLine := -1;
+    for var Index := 0 to High(CommentLines) do
+    begin
+      if CommentLines[Index].StartsWith('form Root') then
+        FormLine := Index;
+      if CommentLines[Index].Trim.StartsWith('Items = [') then
+        ItemsLine := Index;
+    end;
+    Check('save keeps comments', (FormLine > 0) and (CommentLines[FormLine - 1] = '// every kind of value the syntax has') and
+      (ItemsLine > 0) and (CommentLines[ItemsLine - 1] = '    /* a collection of items */') and
+      (SaveFormFile(Root, Commented) = Commented), Commented.Replace(#10, ' / '));
     Check('save writes differences', (Pos('Bounds = (1, 2, 30, 40)', Saved) > 0) and (Pos('Count = 42', Saved) > 0) and
       (Pos('Second: TTestThing {' + #10 + '  }', Saved) > 0) and (Pos('Flag = false', Saved) = 0) and
       { declaration order: Text before Count, events and references where declared }

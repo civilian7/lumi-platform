@@ -125,6 +125,18 @@ type
   TFormNames = function(AFormClass: TClass): TStringArray;
 function CheckStyles(AKnownType: TKnownType; AFormNames: TFormNames): TStyleDiagnostics;
 
+{ Another control library styled from the application's sheets (one place for
+  an application's look). RegisterForeignStyleTypes('SC'): a rule whose type
+  starts with SC is that library's - the build check leaves its type, parts
+  and property names to it (variables must still be defined), and
+  ForeignStyleText('SC') gives those rules in the library's own syntax:
+  T<type>[.class][::part][:state] (one compound, one class, one state; :active
+  as :pressed), variables resolved, colors as #rrggbb or transparent (so
+  light-dark(), color-mix(), AccentColor work for it), in the current scheme.
+  Only the application sheets (RegisterAppStyle, SetAppStyleText). }
+procedure RegisterForeignStyleTypes(const APrefix: string);
+function ForeignStyleText(const APrefix: string): string;
+
 { AFrom blended toward ATo: AProgress 0 is AFrom, 1 is ATo (channels and opacity). }
 function MixColor(const AFrom, ATo: TStyleColor; AProgress: Single): TStyleColor;
 
@@ -1697,6 +1709,90 @@ end;
 
 { ---- build-time check ---- }
 
+var
+  GForeignPrefixes: TStringArray;
+
+procedure RegisterForeignStyleTypes(const APrefix: string);
+begin
+  for var Prefix in GForeignPrefixes do
+    if Prefix = APrefix then
+      Exit;
+  GForeignPrefixes := GForeignPrefixes + [APrefix];
+end;
+
+function ForeignPrefixOf(const ATypeName: string): string;
+begin
+  for var Prefix in GForeignPrefixes do
+    if (Length(ATypeName) > Length(Prefix)) and (Copy(ATypeName, 1, Length(Prefix)) = Prefix) then
+      Exit(Prefix);
+  Result := '';
+end;
+
+function IsColorProperty(const AName: string): Boolean;
+begin
+  Result := (AName = 'color') or (AName = 'fg') or (AName = 'background') or (AName = 'background-color') or
+    (AName = 'bg') or (AName = 'border-color');
+end;
+
+function ForeignStyleText(const APrefix: string): string;
+begin
+  Result := '';
+  EnterCriticalSection(GLock);
+  try
+    { the variables every application rule can use }
+    var Vars: TStringArray := nil;
+    for var SheetIndex := -1 to GApp.Count - 1 do
+    begin
+      var Sheet := if SheetIndex < 0 then GDefault else TSheet(GApp[SheetIndex]);
+      for var RuleIndex := 0 to Sheet.Rules.Count - 1 do
+        if SchemeApplies(TRule(Sheet.Rules[RuleIndex])) then
+          for var Decl in TRule(Sheet.Rules[RuleIndex]).Decls do
+            if Copy(Decl.Name, 1, 2) = '--' then
+              PushStr(Vars, Decl.Name + '=' + Decl.Value);
+    end;
+    for var SheetIndex := 0 to GApp.Count - 1 do
+    begin
+      var Sheet := TSheet(GApp[SheetIndex]);
+      for var RuleIndex := 0 to Sheet.Rules.Count - 1 do
+      begin
+        var Rule := TRule(Sheet.Rules[RuleIndex]);
+        if (Length(Rule.Compounds) <> 1) or not SchemeApplies(Rule) then
+          Continue;
+        var Compound := Rule.Compounds[0];
+        if (ForeignPrefixOf(Compound.TypeName) <> APrefix) or (Length(Compound.Classes) > 1) or
+          (StateCount(Compound.States) > 1) or (Compound.Id <> '') then
+          Continue;
+        var Selector := 'T' + Compound.TypeName;
+        if Length(Compound.Classes) = 1 then
+          Selector := Selector + '.' + Compound.Classes[0];
+        if Compound.Part <> '' then
+          Selector := Selector + '::' + Compound.Part;
+        for var State in Compound.States do
+          Selector := Selector + ':' + (case State of
+            ssHover: 'hover'; ssActive: 'pressed'; ssFocus: 'focus'; ssDisabled: 'disabled';
+            ssChecked: 'checked'; ssSelected: 'selected'; end);
+        var Body := '';
+        for var Decl in Rule.Decls do
+        begin
+          if Copy(Decl.Name, 1, 2) = '--' then
+            Continue;
+          var Value, Missing: string;
+          if not ResolveVars(Decl.Value, Vars, Value, Missing) then
+            Continue;
+          var Color: TStyleColor;
+          if IsColorProperty(Decl.Name) and ParseColor(Value, Color) then
+            Value := if Color.A <= 0 then 'transparent' else '#' + IntToHex(Color.Rgb and $FFFFFF, 6);
+          Body := Body + ' ' + Decl.Name + ': ' + Value + ';';
+        end;
+        if Body <> '' then
+          Result := Result + Selector + ' {' + Body + ' }' + LineEnding;
+      end;
+    end;
+  finally
+    LeaveCriticalSection(GLock);
+  end;
+end;
+
 function CheckStyles(AKnownType: TKnownType; AFormNames: TFormNames): TStyleDiagnostics;
 const
   KnownParts: array[0..9] of string = ('caption', 'header', 'gridline', 'row-selected', 'row-modified', 'indicator',
@@ -1744,6 +1840,19 @@ var
     for I := 0 to ASheet.Rules.Count - 1 do
     begin
       R := TRule(ASheet.Rules[I]);
+      { another library's rule: its own type, parts and properties; one compound,
+        one class, one state; its variables must be defined }
+      if (Length(R.Compounds) > 0) and (ForeignPrefixOf(R.Compounds[High(R.Compounds)].TypeName) <> '') then
+      begin
+        C := R.Compounds[High(R.Compounds)];
+        if (Length(R.Compounds) > 1) or (Length(C.Classes) > 1) or (StateCount(C.States) > 1) or (C.Id <> '') then
+          AddError(Result, ASheet.FileName, R.Line, R.Col, 'LUMI2008', Format('a rule for %s (another library''s ' +
+            'control) is one type with at most one class, part and state', [C.TypeName]));
+        for D in R.Decls do
+          if (Copy(D.Name, 1, 2) <> '--') and not ResolveVars(D.Value, AllVars, V, Missing) then
+            AddError(Result, ASheet.FileName, D.Line, D.Col, 'LUMI2007', 'undefined variable ' + Missing);
+        Continue;
+      end;
       for C in R.Compounds do
       begin
         if (C.TypeName <> '') and Assigned(AKnownType) and not AKnownType(C.TypeName) then

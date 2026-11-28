@@ -130,5 +130,22 @@ begin
   RemoveStyleListener(CountChange);
   StylesChanged;
   Check(Notified = 3, 'listener: removed, not notified', IntToStr(Notified));
+  { another library's rules: given in its own syntax, variables and colors resolved;
+    the build check leaves their names alone but wants one compound }
+  RegisterForeignStyleTypes('XY');
+  SetColorScheme(csLight);
+  SetAppStyleText(':root { --ink: light-dark(#ffffff, #000000); }' + LineEnding +
+    'XYButton.big:active { background-color: var(--ink); padding-left: 3px; }' + LineEnding +
+    'XYButton::bar { bg: color-mix(in srgb, #ff0000 50%, #0000ff); }' + LineEnding +
+    'Panel XYButton { color: red; }' + LineEnding, 'foreign.css');
+  var Foreign := ForeignStyleText('XY');
+  Check(Foreign = 'TXYButton.big:pressed { background-color: #FFFFFF; padding-left: 3px; }' + LineEnding +
+    'TXYButton::bar { bg: #800080; }' + LineEnding, 'foreign: its syntax, variables and colors resolved', Foreign.Replace(LineEnding, ' / '));
+  SetColorScheme(csDark);
+  Check(Pos('background-color: #000000', ForeignStyleText('XY')) > 0, 'foreign: follows the scheme', '');
+  var Codes := '';
+  for var Diag in CheckStyles(nil, nil) do
+    Codes := Codes + Diag.Code + '@' + IntToStr(Diag.Line) + ' ';
+  Check(Trim(Codes) = 'LUMI2008@4', 'foreign: the check wants one compound, takes its property names', Codes);
   ExitCode := if Failed > 0 then 1 else 0;
 end.

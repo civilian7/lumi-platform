@@ -134,6 +134,31 @@ class Lexer:
         return ''.join(parts)
 
 
+SIGNATURES = [(b'\x89PNG\r\n\x1a\n', 'png'), (b'BM', 'bmp'), (b'\xff\xd8\xff', 'jpg'), (b'GIF8', 'gif'),
+              (b'\x00\x00\x01\x00', 'ico')]
+
+
+def picture_payload(raw):
+    '''The picture file inside a .dfm binary block and its extension, or
+    (raw, None): the file itself; a TBitmap's (4-byte size, then BM); a
+    TPicture's (its graphic's class name as a short string, then that).'''
+    def plain(data):
+        for signature, extension in SIGNATURES:
+            if data.startswith(signature):
+                return extension
+        return None
+    extension = plain(raw)
+    if extension:
+        return raw, extension
+    if len(raw) > 8 and plain(raw[4:]) and int.from_bytes(raw[:4], 'little') <= len(raw) - 4:
+        return raw[4:], plain(raw[4:])
+    if raw and 0 < raw[0] < 64 and len(raw) > raw[0] + 1:
+        class_name = raw[1:1 + raw[0]]
+        if class_name.isascii() and class_name[:1] == b'T':
+            return picture_payload(raw[1 + raw[0]:])
+    return raw, None
+
+
 class Converter:
     def __init__(self, path, out_dir):
         self.path = path
@@ -299,9 +324,14 @@ class Converter:
             parts.append('  ' * indent + ']')
             return '\n'.join(parts)
         if kind == 'binary':
-            name = f'{self.path.stem}.{node.name}.{prop}.bin'
+            raw = bytes.fromhex(data)
+            payload, extension = picture_payload(raw)
+            if extension is None:
+                payload, extension = raw, 'bin'
+                self.notes['review'].append(f'{node.name}.{prop}: binary data that is not a picture (kept as .bin)')
+            name = f'{self.path.stem}.{node.name}.{prop.removesuffix(".Data")}.{extension}'
             if self.out_dir:
-                (self.out_dir / name).write_bytes(bytes.fromhex(data))
+                (self.out_dir / name).write_bytes(payload)
             self.notes['extracted'].append(name)
             return f'file("{name}")'
         return str(data)
@@ -332,7 +362,14 @@ class Converter:
                     lines.append(f'{pad}  Bounds = ({nums})')
                     bounds_written = True
                 continue
-            lines.append(f'{pad}  {prop} = {self.value(node, prop, value, indent + 1)}')
+            # Glyph.Data / Picture.Data = { picture } -> Glyph = file("..."): the
+            # platform's TPicture takes the file; Lines.Strings = ( .. ) -> Lines = text
+            written = prop
+            if value[0] == 'binary' and prop.endswith('.Data') and picture_payload(bytes.fromhex(value[1]))[1]:
+                written = prop.removesuffix('.Data')
+            elif value[0] == 'list' and prop.endswith('.Strings'):
+                written = prop.removesuffix('.Strings')
+            lines.append(f'{pad}  {written} = {self.value(node, prop, value, indent + 1)}')
         if is_root:
             out.append(f'form {node.name}: {node.type_name} {{')
         elif node.kind == 'inherited' and not node.type_name:

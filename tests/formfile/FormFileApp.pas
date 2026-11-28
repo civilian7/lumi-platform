@@ -4,7 +4,7 @@ program FormFileApp;
   malformed text gives its diagnostic code. Prints one line per check. }
 
 uses
-  SysUtils, Classes, UI.FormFile;
+  SysUtils, Classes, UI.Graphics, UI.FormFile;
 
 type
   TTestMode = (tmSlow, tmFast);
@@ -40,6 +40,11 @@ type
     FItems: TCollection;
     FOnPing: TNotifyEvent;
     FLink: TTestThing;
+    FPicture: TPicture;
+    FLines: TStrings;
+    FRemark: string;
+    procedure SetPicture(AValue: TPicture);
+    procedure SetLines(AValue: TStrings);
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -59,6 +64,9 @@ type
     property Items: TCollection read FItems;
     property OnPing: TNotifyEvent read FOnPing write FOnPing;
     property Link: TTestThing read FLink write FLink;
+    property Picture: TPicture read FPicture write SetPicture;
+    property Lines: TStrings read FLines write SetLines;
+    property Remark: string read FRemark write FRemark;
   end;
 
   TTestRoot = class(TComponent)
@@ -78,10 +86,24 @@ begin
   inherited Create(AOwner);
   FInner := TTestInner.Create;
   FItems := TCollection.Create(TTestItem);
+  FPicture := TPicture.Create;
+  FLines := TStringList.Create;
+end;
+
+procedure TTestThing.SetPicture(AValue: TPicture);
+begin
+  FPicture.Assign(AValue);
+end;
+
+procedure TTestThing.SetLines(AValue: TStrings);
+begin
+  FLines.Assign(AValue);
 end;
 
 destructor TTestThing.Destroy;
 begin
+  FLines.Free;
+  FPicture.Free;
   FItems.Free;
   FInner.Free;
   inherited Destroy;
@@ -161,6 +183,10 @@ begin
     Check('text block', Thing.Notes = '첫 줄' + sLineBreak + '  들여쓴 줄', Thing.Notes.Replace(sLineBreak, '|'));
     Thing.OnPing(Thing);
     Check('event and reference', (Pings = 1) and (Thing.Link = Root.Second), 'pings=' + IntToStr(Pings));
+    { file("..."): a picture (decoded by WIC), a string list, a text (its BOM dropped) }
+    Check('file values', (Thing.Picture.Width = 3) and (Thing.Picture.Height = 2) and (Thing.Lines.Count = 2) and
+      (Thing.Lines[1] = '다라') and (Thing.Remark = '파일에서 읽은 글'),
+      Format('picture=%dx%d lines=%d remark=%s', [Thing.Picture.Width, Thing.Picture.Height, Thing.Lines.Count, Thing.Remark]));
 
     { the writer: the saved text checks clean, loads back and saves the same;
       only values that differ from a new component's are there }
@@ -178,7 +204,7 @@ begin
     Check('save writes differences', (Pos('Bounds = (1, 2, 30, 40)', Saved) > 0) and (Pos('Count = 42', Saved) > 0) and
       (Pos('Second: TTestThing {' + #10 + '  }', Saved) > 0) and (Pos('Flag = false', Saved) = 0) and
       { declaration order: Text before Count, events and references where declared }
-      (Pos('Text = ', Saved) < Pos('Count = ', Saved)) and (Pos('OnPing = Pinged', Saved) > Pos('Link = Second', Saved)),
+      (Pos('Text = ', Saved) < Pos('Count = ', Saved)) and (Pos('Picture = file("assets/dot.png")', Saved) > 0) and (Pos('OnPing = Pinged', Saved) > Pos('Link = Second', Saved)),
       Saved.Replace(#10, ' / '));
   finally
     Root.Free;
@@ -213,6 +239,11 @@ begin
   Check('inherited unknown', CheckFormText(TTestDerived, 'format 1' + sLineBreak +
     'form Derived: TTestDerived extends TTestRoot {' + sLineBreak + '  inherited Missing {' + sLineBreak + '  }' +
     sLineBreak + '}', 'bad.form')[0].Code = 'LUMI1014', 'the base form has no Missing');
+  Check('file errors', (FirstCode('format 1' + sLineBreak + 'form Root: TTestRoot {' + sLineBreak +
+    '  First: TTestThing {' + sLineBreak + '    Picture = file("assets/none.png")' + sLineBreak + '  }' + sLineBreak + '}') =
+    'LUMI1013@4') and (FirstCode('format 1' + sLineBreak + 'form Root: TTestRoot {' + sLineBreak +
+    '  First: TTestThing {' + sLineBreak + '    Count = file("assets/dot.png")' + sLineBreak + '  }' + sLineBreak + '}') =
+    'LUMI1013@4'), 'a missing file, a file for an integer');
   Check('wrong base', CheckFormText(TTestDerived, 'format 1' + sLineBreak +
     'form Derived: TTestDerived extends TTestThing {' + sLineBreak + '}', 'bad.form')[0].Code = 'LUMI1014',
     'extends a class that is not the parent');

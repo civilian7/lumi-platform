@@ -28,6 +28,9 @@ form Root: TTestRoot {
         들여쓴 줄
       """
     OnPing = Pinged
+    Picture = file("assets/dot.png")
+    Lines = file("assets/lines.txt")
+    Remark = file("assets/note.txt")
     Link = Second
   }
   Second: TTestThing {

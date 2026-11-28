@@ -2067,6 +2067,7 @@ finalization
   FreeAndNil(Application);
   FreeAndNil(ApplicationEventsList);
   AutomationShutdown;
+  ReleaseImaging;
   if GComApartment then
     CoUninitialize;
 

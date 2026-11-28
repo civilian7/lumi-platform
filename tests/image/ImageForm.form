@@ -1,0 +1,17 @@
+format 1
+
+// a picture from a file beside the form: fitted keeping its shape, and stretched
+form ImageForm: TImageForm {
+  Caption = "그림"
+  Width = 420
+  Height = 260
+  Fitted: TImage {
+    Bounds = (0, 0, 120, 120)
+    Picture = file("assets/dot.png")
+  }
+  Stretched: TImage {
+    Bounds = (200, 0, 150, 100)
+    Picture = file("assets/dot.png")
+    Proportional = false
+  }
+}

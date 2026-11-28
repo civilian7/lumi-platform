@@ -12,11 +12,42 @@ interface
 
 uses
   SysUtils, Classes, Win32.Foundation, Win32.Graphics.Direct2D.Common, Win32.Graphics.Direct2D,
-  Win32.Graphics.DirectWrite, Win32.Macros, UI.Styles;
+  Win32.Graphics.DirectWrite, Win32.Graphics.Imaging, Win32.System.Com, Win32.Macros, UI.Styles;
 
 type
   { $RRGGBB }
   TColor = Cardinal;
+
+  { A picture (PNG, JPEG, BMP, GIF, ICO, TIFF: what WIC decodes) kept as its
+    file's bytes, decoded on first use and drawn with Direct2D. A form file
+    gives it with file("logo.png"). }
+  TPicture = class(TPersistent)
+  private
+    FData: TBytes;
+    FSourceName: string;
+    FWidth, FHeight: Integer;
+    FSource: IWICBitmapSource;
+    FBitmap: ID2D1Bitmap;
+    FBitmapTarget: Pointer;
+    FOnChange: TNotifyEvent;
+    procedure Decode;
+    procedure Changed;
+    function GetWidth: Integer;
+    function GetHeight: Integer;
+  public
+    procedure Assign(ASource: TPersistent); override;
+    { ASourceName: the path the bytes came from (what a form file writes back) }
+    procedure LoadFromBytes(const AData: TBytes; const ASourceName: string = '');
+    procedure LoadFromFile(const AFileName: string);
+    procedure Clear;
+    function Empty: Boolean;
+    { the picture's size in pixels (0 when empty; raises when the bytes are not a picture) }
+    property Width: Integer read GetWidth;
+    property Height: Integer read GetHeight;
+    property Data: TBytes read FData;
+    property SourceName: string read FSourceName;
+    property OnChange: TNotifyEvent read FOnChange write FOnChange;
+  end;
 
   TCanvas = class
   private
@@ -43,12 +74,17 @@ type
     function CaretX(const AText: string; AIndex: Integer; const S: TStyle): Single;
     procedure PushClip(X, Y, W, H: Single);
     procedure PopClip;
+    { A picture stretched to the rectangle (nothing when it is empty). }
+    procedure DrawPicture(APicture: TPicture; X, Y, W, H: Single; AOpacity: Single = 1);
     property OriginX: Single read FOriginX;
     property OriginY: Single read FOriginY;
     { The render target being painted (nil outside a paint): for controls
       that draw with Direct2D themselves. Set its transform back when done. }
     property Target: ID2D1RenderTarget read FTarget;
   end;
+
+{ Release the WIC factory: before COM is shut down (UI.Forms' finalization). }
+procedure ReleaseImaging;
 
 { The process-wide factories, created on first use. }
 function D2DFactory: ID2D1Factory;
@@ -105,7 +141,139 @@ begin
   Result := GDWFactory;
 end;
 
+{ TPicture }
+
+var
+  GWICFactory: IWICImagingFactory;
+
+function WICFactory: IWICImagingFactory;
+begin
+  if GWICFactory = nil then
+  begin
+    var Status := CoCreateInstance(CLSID_WICImagingFactory, nil, CLSCTX_INPROC_SERVER, IWICImagingFactory, GWICFactory);
+    if Status = HRESULT($800401F0) then { CO_E_NOTINITIALIZED: a program without a form }
+    begin
+      CoInitializeEx(nil, Cardinal(COINIT_APARTMENTTHREADED));
+      Status := CoCreateInstance(CLSID_WICImagingFactory, nil, CLSCTX_INPROC_SERVER, IWICImagingFactory, GWICFactory);
+    end;
+    if Failed(Status) then
+      raise Exception.CreateFmt('the WIC imaging factory could not be created ($%x)', [Cardinal(Status)]);
+  end;
+  Result := GWICFactory;
+end;
+
+procedure ReleaseImaging;
+begin
+  GWICFactory := nil;
+end;
+
+procedure TPicture.Decode;
+begin
+  if Assigned(FSource) or (Length(FData) = 0) then
+    Exit;
+  var Factory := WICFactory;
+  var Stream: IWICStream;
+  var Decoder: IWICBitmapDecoder;
+  var Frame: IWICBitmapFrameDecode;
+  var Converter: IWICFormatConverter;
+  var NoVendor: TGUID := Default(TGUID);
+  if Failed(Factory.CreateStream(Stream)) or Failed(Stream.InitializeFromMemory(@FData[0], Length(FData))) or
+    Failed(Factory.CreateDecoderFromStream(Stream, NoVendor, WICDecodeMetadataCacheOnLoad, Decoder)) or
+    Failed(Decoder.GetFrame(0, Frame)) or Failed(Factory.CreateFormatConverter(Converter)) or
+    Failed(Converter.Initialize(Frame, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nil, 0,
+      WICBitmapPaletteTypeMedianCut)) then
+    raise Exception.CreateFmt('%s is not a picture WIC can read', [if FSourceName <> '' then FSourceName else 'the data']);
+  var PixelWidth, PixelHeight: Cardinal;
+  Converter.GetSize(PixelWidth, PixelHeight);
+  FWidth := PixelWidth;
+  FHeight := PixelHeight;
+  FSource := Converter;
+end;
+
+procedure TPicture.Changed;
+begin
+  FSource := nil;
+  FBitmap := nil;
+  FBitmapTarget := nil;
+  FWidth := 0;
+  FHeight := 0;
+  if Assigned(FOnChange) then
+    FOnChange(Self);
+end;
+
+function TPicture.GetWidth: Integer;
+begin
+  Decode;
+  Result := FWidth;
+end;
+
+function TPicture.GetHeight: Integer;
+begin
+  Decode;
+  Result := FHeight;
+end;
+
+procedure TPicture.Assign(ASource: TPersistent);
+begin
+  if ASource is TPicture then
+    LoadFromBytes(Copy(TPicture(ASource).FData), TPicture(ASource).FSourceName)
+  else if ASource = nil then
+    Clear
+  else
+    inherited Assign(ASource);
+end;
+
+procedure TPicture.LoadFromBytes(const AData: TBytes; const ASourceName: string);
+begin
+  FData := Copy(AData);
+  FSourceName := ASourceName;
+  Changed;
+end;
+
+procedure TPicture.LoadFromFile(const AFileName: string);
+begin
+  var Stream := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyWrite);
+  try
+    var Bytes: TBytes;
+    SetLength(Bytes, Stream.Size);
+    if Length(Bytes) > 0 then
+      Stream.ReadBuffer(Bytes[0], Length(Bytes));
+    LoadFromBytes(Bytes, AFileName);
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure TPicture.Clear;
+begin
+  FData := nil;
+  FSourceName := '';
+  Changed;
+end;
+
+function TPicture.Empty: Boolean;
+begin
+  Result := Length(FData) = 0;
+end;
+
 { TCanvas }
+
+procedure TCanvas.DrawPicture(APicture: TPicture; X, Y, W, H: Single; AOpacity: Single);
+begin
+  if not Assigned(APicture) or APicture.Empty or (FTarget = nil) then
+    Exit;
+  APicture.Decode;
+  { a Direct2D bitmap belongs to one render target: made again for another }
+  if (APicture.FBitmap = nil) or (APicture.FBitmapTarget <> Pointer(FTarget)) then
+  begin
+    APicture.FBitmap := nil;
+    if Failed(FTarget.CreateBitmapFromWicBitmap(APicture.FSource, nil, APicture.FBitmap)) then
+      Exit;
+    APicture.FBitmapTarget := Pointer(FTarget);
+  end;
+  var Destination := RectF(FOriginX + X, FOriginY + Y, FOriginX + X + W, FOriginY + Y + H);
+  FTarget.DrawBitmap(APicture.FBitmap, @Destination, AOpacity, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, nil);
+end;
 
 procedure TCanvas.Attach(const ATarget: ID2D1RenderTarget);
 begin

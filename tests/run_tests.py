@@ -120,8 +120,18 @@ check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'form fi
 run = subprocess.run([str(ROOT / 'tests' / 'formfile' / 'out' / 'FormFileApp.exe')], capture_output=True, timeout=60,
                      creationflags=FLAGS)
 lines = run.stdout.decode('utf-8', 'replace').splitlines()
-check(len(lines) == 22 and all(line.startswith('ok') for line in lines), 'form file: every value kind and diagnostic',
+check(len(lines) == 24 and all(line.startswith('ok') for line in lines), 'form file: every value kind and diagnostic',
       '; '.join(line for line in lines if not line.startswith('ok')) or str(len(lines)))
+# 2e''''. pictures: file("...") in a form file is copied beside the program, checked, decoded and painted
+code, result = lumi('build', ROOT / 'tests' / 'image')
+check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'image: builds with its picture file',
+      str([d['message'] for d in result.get('diagnostics', [])]))
+import tempfile
+image_report = Path(tempfile.mkdtemp(prefix='image-')) / 'report.txt'
+run = subprocess.run([str(ROOT / 'tests' / 'image' / 'out' / 'ImageApp.exe'), str(image_report)], timeout=120, creationflags=FLAGS)
+image_lines = image_report.read_text(encoding='utf-8-sig').splitlines() if image_report.exists() else []
+check(run.returncode == 0 and len(image_lines) == 6 and all(line.startswith('ok') for line in image_lines),
+      'image: the picture is painted fitted and stretched', '; '.join(image_lines) or 'exit %d' % run.returncode)
 # 2e'''. dfm2form: a Delphi .dfm to the form syntax - the expected text, and the parser takes it
 import tempfile
 convert_out = Path(tempfile.mkdtemp(prefix='dfm2form-'))

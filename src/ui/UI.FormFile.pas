@@ -65,6 +65,13 @@ procedure LoadRegisteredForm(AForm: TComponent);
 function CheckRegisteredForms: TFormDiagnostics;
 { Check one definition text against RTTI (used by tests and tools). }
 function CheckFormText(ARootClass: TClass; const AText, AFileName: string): TFormDiagnostics;
+{ Where a form file's file("...") values are read: below FormFileBaseDir (the
+  program's folder when empty), in the form file's own folder; a form file
+  named with a full path looks beside itself. }
+var
+  FormFileBaseDir: string;
+function ResolveFormFile(const AFormFileName, APath: string): string;
+
 { The syntax of a form file only, no class needed (converted files, editors). }
 function CheckFormSyntax(const AText, AFileName: string): TFormDiagnostics;
 { Register component classes usable in form files. }
@@ -81,6 +88,9 @@ function SaveFormFile(AForm: TComponent): string;
 procedure LoadFormText(AForm: TComponent; const AText, AFileName: string);
 
 implementation
+
+uses
+  UI.Graphics;
 
 const
   { the form file format this parser reads (the file's first line: format 1) }
@@ -898,7 +908,40 @@ begin
   end;
   if AProp.Kind = vkFile then
   begin
-    Error(AProp.Line, AProp.Col, 'LUMI1013', Format('%s.%s: file(...) values are not supported yet', [Owner, AName]));
+    { file("..."): a text, a string list or a picture from a file beside the form }
+    var FilePath := ResolveFormFile(Parser.FileName, AProp.Value);
+    var TargetClass: TClass := nil;
+    if Info^.PropType^.Kind = tkClass then
+      TargetClass := GetTypeData(Info^.PropType)^.ClassType;
+    var IsText := Info^.PropType^.Kind in [tkSString, tkLString, tkAString, tkUString, tkWString];
+    if not IsText and not (Assigned(TargetClass) and (TargetClass.InheritsFrom(TStrings) or TargetClass.InheritsFrom(TPicture))) then
+      Error(AProp.Line, AProp.Col, 'LUMI1013', Format('%s.%s: file(...) fills a text, a string list or a picture, not a %s',
+        [Owner, AName, KindName(Info^.PropType^.Kind)]))
+    else if not FileExists(FilePath) then
+      Error(AProp.Line, AProp.Col, 'LUMI1013', Format('%s.%s: no file "%s" (looked for %s)', [Owner, AName, AProp.Value, FilePath]))
+    else if Apply and Assigned(AInstance) then
+    begin
+      var Stream := TFileStream.Create(FilePath, fmOpenRead or fmShareDenyWrite);
+      var Bytes: TBytes;
+      try
+        SetLength(Bytes, Stream.Size);
+        if Length(Bytes) > 0 then
+          Stream.ReadBuffer(Bytes[0], Length(Bytes));
+      finally
+        Stream.Free;
+      end;
+      if TargetClass = nil then
+      begin
+        var Text := TEncoding.UTF8.GetString(Bytes);
+        if Text.StartsWith(#$FEFF) then
+          Text := Text.Substring(1);
+        SetUnicodeStrProp(AInstance, Info, Text);
+      end
+      else if TargetClass.InheritsFrom(TPicture) then
+        TPicture(GetObjectProp(AInstance, Info)).LoadFromBytes(Bytes, AProp.Value)
+      else
+        TStrings(GetObjectProp(AInstance, Info)).LoadFromFile(FilePath, TEncoding.UTF8);
+    end;
     Exit;
   end;
   var TypeData := Info^.PropType;
@@ -1014,6 +1057,13 @@ begin
                 SubInstance := GetObjectProp(AInstance, Info);
               WalkProps(PropClass, SubInstance, AProp.Props);
             end;
+          vkString:
+            { a string list from text: one item per line }
+            if not PropClass.InheritsFrom(TStrings) then
+              Error(AProp.Line, AProp.Col, 'LUMI1003', Format('%s.%s expects a component name or { .. }, got %s',
+                [Owner, AName, ValueKindNames[AProp.Kind]]))
+            else if Apply and Assigned(AInstance) then
+              TStrings(GetObjectProp(AInstance, Info)).Text := AProp.Value;
           vkCollection:
             if not PropClass.InheritsFrom(TCollection) then
               Error(AProp.Line, AProp.Col, 'LUMI1003', Format('%s.%s is not a collection', [Owner, AName]))
@@ -1378,6 +1428,7 @@ type
     Output: TStringList;
     Root: TComponent;
     function Pad(AIndent: Integer): string;
+    function TextLiteral(const AText: string; AIndent: Integer): string;
     function ScalarText(AInstance: TObject; AInfo: PPropInfo; AIndent: Integer): string;
     function SameValue(AInstance, APrototype: TObject; AInfo: PPropInfo): Boolean;
     procedure WriteValueLines(const AName, AValue: string; AIndent: Integer);
@@ -1386,6 +1437,18 @@ type
     procedure WriteProps(AInstance, APrototype: TObject; AIndent: Integer; AExpectedTabOrder: Integer);
     procedure WriteChildren(AParent: TComponent; APrototypeRoot: TComponent; AIndent: Integer);
   end;
+
+{ a text as the syntax writes it: "..." on one line, a """ block when it has several }
+function TFormWriter.TextLiteral(const AText: string; AIndent: Integer): string;
+begin
+  if Pos(#10, AText) = 0 then
+    Exit(QuoteText(AText));
+  { the block's lines indented one level past the property }
+  Result := '"""';
+  for var BlockLine in AText.Replace(#13, '').Split([#10]) do
+    Result := Result + #10 + Pad(AIndent + 1) + BlockLine;
+  Result := Result + #10 + Pad(AIndent + 1) + '"""';
+end;
 
 function TFormWriter.Pad(AIndent: Integer): string;
 begin
@@ -1420,19 +1483,7 @@ begin
         Result := '[' + Names + ']';
       end;
     tkSString, tkLString, tkAString, tkUString, tkWString:
-      begin
-        var Text := GetUnicodeStrProp(AInstance, AInfo);
-        if Pos(#10, Text) > 0 then
-        begin
-          { a """ block, its lines indented one level past the property }
-          var Block := '"""';
-          for var BlockLine in Text.Replace(#13, '').Split([#10]) do
-            Block := Block + #10 + Pad(AIndent + 1) + BlockLine;
-          Result := Block + #10 + Pad(AIndent + 1) + '"""';
-        end
-        else
-          Result := QuoteText(Text);
-      end;
+      Result := TextLiteral(GetUnicodeStrProp(AInstance, AInfo), AIndent);
     tkMethod:
       begin
         var Method := GetMethodProp(AInstance, AInfo);
@@ -1581,6 +1632,21 @@ begin
                 if not SameValue(AInstance, APrototype, Info) then
                   Output.Add(Pad(AIndent) + Name + ' = ' + ScalarText(AInstance, Info, AIndent));
               end
+              else if Value is TPicture then
+              begin
+                { a picture is the file it came from }
+                var Theirs := if PrototypeValue is TPicture then TPicture(PrototypeValue).SourceName else '';
+                if (TPicture(Value).SourceName <> '') and (TPicture(Value).SourceName <> Theirs) then
+                  Output.Add(Pad(AIndent) + Name + ' = file(' + QuoteText(TPicture(Value).SourceName) + ')');
+              end
+              else if Value is TStrings then
+              begin
+                { a string list is its lines, as a text }
+                var Mine := TStrings(Value).Text;
+                var Theirs := if PrototypeValue is TStrings then TStrings(PrototypeValue).Text else '';
+                if Mine <> Theirs then
+                  WriteValueLines(Name, TextLiteral(Mine.TrimRight([#13, #10]), AIndent), AIndent);
+              end
               else if Value is TCollection then
               begin
                 var Mine := CollectionText(TCollection(Value), AIndent + 1);
@@ -1709,6 +1775,14 @@ begin
     Prototype.Free;
   end;
 end;
+function ResolveFormFile(const AFormFileName, APath: string): string;
+begin
+  var Base := ExtractFilePath(AFormFileName);
+  if not ((Length(Base) > 1) and ((Base[2] = ':') or Base.StartsWith('\\'))) then
+    Base := IncludeTrailingPathDelimiter(if FormFileBaseDir <> '' then FormFileBaseDir else ExtractFilePath(ParamStr(0))) + Base;
+  Result := ExpandFileName(IncludeTrailingPathDelimiter(Base) + APath.Replace('/', PathDelim));
+end;
+
 function CheckFormSyntax(const AText, AFileName: string): TFormDiagnostics;
 begin
   var Parser := TParser.Create;

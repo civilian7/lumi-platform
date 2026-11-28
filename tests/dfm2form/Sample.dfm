@@ -30,6 +30,8 @@ object SampleForm: TSampleForm
     Width = 400
     Height = 259
     Align = alClient
+    Glyph.Data = {
+      06000000424D01020304}
     Lines.Strings = (
       'first'
       'second')

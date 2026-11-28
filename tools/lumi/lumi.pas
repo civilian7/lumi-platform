@@ -884,6 +884,50 @@ begin
   end;
 end;
 
+{ The files a form file names with file("...") go beside the program, at the
+  same path below it: UI.FormFile reads them from there, and the form check
+  reports the ones that are missing (LUMI1013). }
+procedure CopyFormFiles;
+var
+  D, Text, Rel, Source, Target: string;
+  SR: TSearchRec;
+  L: TStringList;
+  P, Q: Integer;
+begin
+  L := TStringList.Create;
+  try
+    for D in ProjectPaths do
+      if FindFirst(IncludeTrailingPathDelimiter(D) + '*.form', faAnyFile, SR) = 0 then
+      try
+        repeat
+          L.LoadFromFile(IncludeTrailingPathDelimiter(D) + SR.Name, TEncoding.UTF8);
+          Text := L.Text;
+          P := Pos('file("', Text);
+          while P > 0 do
+          begin
+            Q := Pos('")', Text, P + 6);
+            if Q > 0 then
+            begin
+              Rel := StringReplace(Copy(Text, P + 6, Q - P - 6), '/', '\', [rfReplaceAll]);
+              Source := ExpandFileName(IncludeTrailingPathDelimiter(D) + Rel);
+              Target := ExpandFileName(OutDir + Rel);
+              if FileExists(Source) then
+              begin
+                ForceDirectories(ExtractFilePath(Target));
+                CopyFile(PChar(Source), PChar(Target), False);
+              end;
+            end;
+            P := Pos('file("', Text, P + 6);
+          end;
+        until FindNext(SR) <> 0;
+      finally
+        FindClose(SR);
+      end;
+  finally
+    L.Free;
+  end;
+end;
+
 function FormCheck: Boolean;
 var
   Report, Output: string;
@@ -940,6 +984,7 @@ begin
     CopyFile(PChar(RedistDir + FplName(P)), PChar(OutDir + FplName(P)), False);
   if not CheckPackageImports(OutputExe, OutDir) then
     Exit(False);
+  CopyFormFiles;
   if ProjectHasForms then
   begin
     Say('  check forms');

@@ -16,7 +16,8 @@ form SampleForm: TSampleForm {
   }
   Memo: TMemo {
     Align = alClient
-    Lines.Strings = """
+    Glyph = file("Sample.Memo.Glyph.bmp")
+    Lines = """
       first
       second
       """

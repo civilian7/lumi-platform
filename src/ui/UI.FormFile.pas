@@ -44,6 +44,9 @@ type
     Line, Col: Integer;
     Code: string;
     Message: string;
+    { LUMI1012 for a component without a field: the field a tool adds to
+      FixClass (lumi build --fix) - its name, type and the type's unit }
+    FixClass, FixField, FixType, FixUnit: string;
     function ToText: string;
     function ToJson: string;
   end;
@@ -189,8 +192,12 @@ end;
 
 function TFormDiagnostic.ToJson: string;
 begin
-  Result := Format('{"file":"%s","line":%d,"column":%d,"severity":"error","code":"%s","message":"%s"}',
+  Result := Format('{"file":"%s","line":%d,"column":%d,"severity":"error","code":"%s","message":"%s"',
     [JsonEscape(FileName), Line, Col, Code, JsonEscape(Message)]);
+  if FixField <> '' then
+    Result := Result + Format(',"fix":{"addField":"%s","type":"%s","unit":"%s","class":"%s"}',
+      [JsonEscape(FixField), JsonEscape(FixType), JsonEscape(FixUnit), JsonEscape(FixClass)]);
+  Result := Result + '}';
 end;
 
 constructor TPropNode.Create;
@@ -1301,8 +1308,16 @@ begin
               if ComponentClass = nil then
                 { an unknown class is LUMI1001 already }
               else if FieldIndex < 0 then
+              begin
                 Walker.ErrorAt(Node, Name, 'LUMI1012', Format('%s has no published field "%s: %s" for the form''s component',
-                  [ARootClass.ClassName, Name, Components.ValueFromIndex[Index]]))
+                  [ARootClass.ClassName, Name, Components.ValueFromIndex[Index]]));
+                { the fix: that field in the form class }
+                var Last := High(Parser.Diags);
+                Parser.Diags[Last].FixClass := ARootClass.ClassName;
+                Parser.Diags[Last].FixField := Name;
+                Parser.Diags[Last].FixType := ComponentClass.ClassName;
+                Parser.Diags[Last].FixUnit := ComponentClass.UnitName;
+              end
               else if Assigned(ComponentClass) and Assigned(GetClass(Fields.ValueFromIndex[FieldIndex])) and
                 not ComponentClass.InheritsFrom(GetClass(Fields.ValueFromIndex[FieldIndex])) then
                 Walker.ErrorAt(Node, Name, 'LUMI1012', Format('the field %s.%s is a %s; the form makes a %s',

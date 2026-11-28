@@ -44,6 +44,11 @@ type
     { a fix a tool can apply (lumi build --fix, the language server):
       add this unit to the uses clause, or remove it }
     FixAddUses, FixRemoveUses: string;
+    { or (a form file's component without a field, LUMI1012): add the field
+      FixField: FixType to the class FixClass, FixUnit to its unit's uses }
+    FixClass, FixField, FixType, FixUnit: string;
+    { the file a uses fix edits when it is not FileName (a form file's unit) }
+    FixFile: string;
   end;
 
 const
@@ -810,8 +815,126 @@ begin
   Symbols.Sorted := True;
 end;
 
-{ Apply the fixes the last build reported (add or remove a uses entry).
-  Returns how many were applied. }
+{ Does ASource name the unit AUnit (as a whole word: in a uses clause, a qualified name)? }
+function NamesUnit(const ASource, AUnit: string): Boolean;
+begin
+  var Lower := LowerCase(ASource);
+  var Wanted := LowerCase(AUnit);
+  var At := Pos(Wanted, Lower);
+  while At > 0 do
+  begin
+    var Before := if At > 1 then Lower[At - 1] else ' ';
+    var After := if At + Length(Wanted) <= Length(Lower) then Lower[At + Length(Wanted)] else ' ';
+    if not (Before in ['a'..'z', '0'..'9', '_', '.']) and not (After in ['a'..'z', '0'..'9', '_']) then
+      Exit(True);
+    At := Pos(Wanted, Lower, At + 1);
+  end;
+  Result := False;
+end;
+
+{ The unit (in the project's folders) that embeds the form file AFormFile with $embedstr. }
+function UnitEmbedding(const AFormFile: string): string;
+begin
+  Result := '';
+  var Lines := TStringList.Create;
+  try
+    for var Dir in ProjectPaths do
+    begin
+      var Search: TSearchRec;
+      if FindFirst(IncludeTrailingPathDelimiter(Dir) + '*.pas', faAnyFile, Search) <> 0 then
+        Continue;
+      try
+        repeat
+          var UnitPath := IncludeTrailingPathDelimiter(Dir) + Search.Name;
+          Lines.LoadFromFile(UnitPath, TEncoding.UTF8);
+          for var Line in Lines do
+            if (Pos('{$EMBEDSTR', UpperCase(Line)) > 0) and (Pos('''' + LowerCase(AFormFile) + '''', LowerCase(Line)) > 0) then
+              Exit(UnitPath);
+        until FindNext(Search) <> 0;
+      finally
+        FindClose(Search);
+      end;
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+
+{ The unit (in the project's folders) that declares "AClass = class(". }
+function UnitDeclaring(const AClass: string): string;
+begin
+  Result := '';
+  var Lines := TStringList.Create;
+  try
+    for var Dir in ProjectPaths do
+    begin
+      var Search: TSearchRec;
+      if FindFirst(IncludeTrailingPathDelimiter(Dir) + '*.pas', faAnyFile, Search) <> 0 then
+        Continue;
+      try
+        repeat
+          var UnitPath := IncludeTrailingPathDelimiter(Dir) + Search.Name;
+          Lines.LoadFromFile(UnitPath, TEncoding.UTF8);
+          for var Line in Lines do
+            if LowerCase(StringReplace(Trim(Line), ' ', '', [rfReplaceAll])).StartsWith(LowerCase(AClass) + '=class(') then
+              Exit(UnitPath);
+        until FindNext(Search) <> 0;
+      finally
+        FindClose(Search);
+      end;
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+
+{ AText with "AField: AType;" in the class AClass: under its published
+  section, or right after its first line (a component's default section is
+  published). False when the class is not there or already has the field. }
+function AddFieldEdit(var AText: string; const AClass, AField, AType: string): Boolean;
+begin
+  Result := False;
+  var Lines := TStringList.Create;
+  try
+    Lines.Text := AText;
+    var ClassLine := -1;
+    for var Index := 0 to Lines.Count - 1 do
+      if LowerCase(StringReplace(Trim(Lines[Index]), ' ', '', [rfReplaceAll])).StartsWith(LowerCase(AClass) + '=class(') then
+      begin
+        ClassLine := Index;
+        Break;
+      end;
+    if ClassLine < 0 then
+      Exit;
+    var Indent := Copy(Lines[ClassLine], 1, Length(Lines[ClassLine]) - Length(TrimLeft(Lines[ClassLine])));
+    var InsertAt := ClassLine + 1;
+    var FieldIndent := Indent + '  ';
+    for var Index := ClassLine + 1 to Lines.Count - 1 do
+    begin
+      var Trimmed := LowerCase(Trim(Lines[Index]));
+      if (Trimmed = 'end;') or (Trimmed = 'end') then
+        Break;
+      { the field already there }
+      if LowerCase(StringReplace(Trimmed, ' ', '', [rfReplaceAll])).StartsWith(LowerCase(AField) + ':') then
+        Exit;
+      if Trimmed = 'published' then
+      begin
+        InsertAt := Index + 1;
+        FieldIndent := Copy(Lines[Index], 1, Length(Lines[Index]) - Length(TrimLeft(Lines[Index]))) + '  ';
+        Break;
+      end;
+    end;
+    Lines.Insert(InsertAt, FieldIndent + AField + ': ' + AType + ';');
+    var LineBreak := if Pos(#13#10, AText) > 0 then #13#10 else #10;
+    Lines.LineBreak := LineBreak;
+    AText := Lines.Text;
+    Result := True;
+  finally
+    Lines.Free;
+  end;
+end;
+
+{ Apply the fixes the last build reported (add or remove a uses entry).  Returns how many were applied. }
 function ApplyFixes: Integer;
 var
   D: TDiag;
@@ -825,13 +948,36 @@ begin
   try
     for D in Diags do
     begin
+      if D.FixField <> '' then
+      begin
+        { a field for the form's new component, and its type's unit }
+        var UnitPath := UnitDeclaring(D.FixClass);
+        if (UnitPath = '') or (Done.IndexOf(LowerCase(D.FixClass + '.' + D.FixField)) >= 0) then
+          Continue;
+        Done.Add(LowerCase(D.FixClass + '.' + D.FixField));
+        Text := ReadSource(UnitPath, Bom);
+        if not AddFieldEdit(Text, D.FixClass, D.FixField, D.FixType) then
+          Continue;
+        What := 'added the field ' + D.FixField + ': ' + D.FixType + ' to ' + D.FixClass;
+        if (D.FixUnit <> '') and not NamesUnit(Text, D.FixUnit) and AddUsesEdit(Text, D.FixUnit, E) then
+        begin
+          Text := ApplyEdit(Text, E);
+          What := What + ', ' + D.FixUnit + ' to uses';
+        end;
+        WriteSource(UnitPath, Text, Bom);
+        Applied.Add(ExtractFileName(UnitPath) + ': ' + What);
+        Say('  fix ' + ExtractFileName(UnitPath) + ': ' + What);
+        Inc(Result);
+        Continue;
+      end;
       if (D.FixAddUses = '') and (D.FixRemoveUses = '') then
         Continue;
-      Key := LowerCase(D.FileName + '|' + D.FixAddUses + '|' + D.FixRemoveUses);
+      var Target := if D.FixFile <> '' then D.FixFile else D.FileName;
+      Key := LowerCase(Target + '|' + D.FixAddUses + '|' + D.FixRemoveUses);
       if Done.IndexOf(Key) >= 0 then
         Continue;
       Done.Add(Key);
-      Text := ReadSource(D.FileName, Bom);
+      Text := ReadSource(Target, Bom);
       begin
         if D.FixAddUses <> '' then
         begin
@@ -845,9 +991,9 @@ begin
         end;
         if not Ok then
           Continue;
-        WriteSource(D.FileName, ApplyEdit(Text, E), Bom);
-        Applied.Add(ExtractFileName(D.FileName) + ': ' + What);
-        Say('  fix ' + ExtractFileName(D.FileName) + ': ' + What);
+        WriteSource(Target, ApplyEdit(Text, E), Bom);
+        Applied.Add(ExtractFileName(Target) + ': ' + What);
+        Say('  fix ' + ExtractFileName(Target) + ': ' + What);
         Inc(Result);
       end;
     end;
@@ -957,6 +1103,29 @@ begin
       O := TJSONArray(Data).Objects[I];
       AddDiag(ProjectDir + JStr(O, 'file'), JInt(O, 'line'), JInt(O, 'column'), 'error',
         JStr(O, 'code'), JStr(O, 'message'));
+      { an unknown component class: the unit that declares it, added to the
+        unit that holds the form file (the program does not link it yet) }
+      if (JStr(O, 'code') = 'LUMI1001') and (Pos('unknown component class "', JStr(O, 'message')) = 1) then
+      begin
+        var ClassName := Copy(JStr(O, 'message'), Length('unknown component class "') + 1, MaxInt);
+        ClassName := Copy(ClassName, 1, Pos('"', ClassName) - 1);
+        var Owners := DeclaringUnits(ClassName);
+        var FormUnit := UnitEmbedding(ExtractFileName(JStr(O, 'file')));
+        if (Length(Owners) > 0) and (FormUnit <> '') then
+        begin
+          Diags[High(Diags)].Message := Diags[High(Diags)].Message + Format(' - declared in %s: add it to the uses of %s',
+            [string.Join(' or ', Owners), ExtractFileName(FormUnit)]);
+          Diags[High(Diags)].FixAddUses := Owners[0];
+          Diags[High(Diags)].FixFile := FormUnit;
+        end;
+      end;
+      if O.Find('fix') is TJSONObject then
+      begin
+        Diags[High(Diags)].FixField := JStr(TJSONObject(O.Find('fix')), 'addField');
+        Diags[High(Diags)].FixType := JStr(TJSONObject(O.Find('fix')), 'type');
+        Diags[High(Diags)].FixUnit := JStr(TJSONObject(O.Find('fix')), 'unit');
+        Diags[High(Diags)].FixClass := JStr(TJSONObject(O.Find('fix')), 'class');
+      end;
     end;
   finally
     Data.Free;
@@ -1134,7 +1303,11 @@ begin
         if D.FixAddUses <> '' then
           E.Add('fix', TJSONObject.Create(['addUses', TJSONString.Create(UTF8Encode(D.FixAddUses))]))
         else if D.FixRemoveUses <> '' then
-          E.Add('fix', TJSONObject.Create(['removeUses', TJSONString.Create(UTF8Encode(D.FixRemoveUses))]));
+          E.Add('fix', TJSONObject.Create(['removeUses', TJSONString.Create(UTF8Encode(D.FixRemoveUses))]))
+        else if D.FixField <> '' then
+          E.Add('fix', TJSONObject.Create(['addField', TJSONString.Create(UTF8Encode(D.FixField)),
+            'type', TJSONString.Create(UTF8Encode(D.FixType)), 'unit', TJSONString.Create(UTF8Encode(D.FixUnit)),
+            'class', TJSONString.Create(UTF8Encode(D.FixClass))]));
         A.Add(E);
       end;
       O.Add('diagnostics', A);

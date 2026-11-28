@@ -203,6 +203,23 @@ run = subprocess.run([str(ROOT / 'tests' / 'designer' / 'out' / 'DesignerApp.exe
 designer_lines = designer_report.read_text(encoding='utf-8-sig').splitlines() if designer_report.exists() else []
 check(run.returncode == 0 and len(designer_lines) == 9 and all(line.startswith('ok') for line in designer_lines),
       'designer: editing a form, saving it', '; '.join(l for l in designer_lines if not l.startswith('ok')) or 'exit %d, %d lines' % (run.returncode, len(designer_lines)))
+# 2e''''''''. a component the designer added: the build reports the missing field with its fix, --fix adds
+#   the field to the form class and the type's unit to uses
+import shutil
+field_work = Path(tempfile.mkdtemp(prefix='field-fix-')) / 'designer'
+shutil.copytree(ROOT / 'tests' / 'designer', field_work, ignore=shutil.ignore_patterns('out'))
+design_form = field_work / 'DesignForm.form'
+design_text = design_form.read_text(encoding='utf-8').rstrip()
+assert design_text.endswith('}')
+design_form.write_text(design_text[:-1] + '  Grid1: TGrid {\n    Bounds = (16, 90, 300, 80)\n  }\n}\n', encoding='utf-8', newline='\n')
+code, result = lumi('build', field_work)
+fixes = [d.get('fix') for d in result.get('diagnostics', []) if d.get('code') in ('LUMI1001', 'LUMI1012')]
+check(code != 0 and fixes == [{'addUses': 'UI.Grids'}],
+      'field fix: an unknown class names the unit to add (the program does not link it yet)', str(fixes))
+run = subprocess.run([str(LUMI), 'build', str(field_work), '--fix', '--json'], capture_output=True, timeout=900, creationflags=FLAGS)
+unit_text = (field_work / 'DesignForms.pas').read_text(encoding='utf-8')
+check(run.returncode == 0 and 'Grid1: TGrid;' in unit_text and 'UI.Grids' in unit_text,
+      'field fix: --fix adds the unit, then the field (LUMI1012 carries it), the build passes', run.stdout.decode('utf-8', 'replace')[-300:])
 # 2e''''. pictures: file("...") in a form file is copied beside the program, checked, decoded and painted
 code, result = lumi('build', ROOT / 'tests' / 'image')
 check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'image: builds with its picture file',

@@ -373,10 +373,12 @@ end;
 
 procedure TControl.SetParent(AValue: TControl);
 begin
+  var Placed := False;
   UILock;
   try
     if FParent = AValue then
       Exit;
+    Placed := not Assigned(FParent) and Assigned(AValue);
     if Assigned(FParent) then
     begin
       FParent.FChildren.Remove(Self);
@@ -391,6 +393,9 @@ begin
   finally
     UIUnlock;
   end;
+  { first placed in a tree: the size it was given before (see SetBounds) }
+  if Placed and ((FWidth > 0) or (FHeight > 0)) then
+    Resize;
   Changed;
 end;
 
@@ -449,7 +454,9 @@ begin
   finally
     UIUnlock;
   end;
-  if Resized then
+  { a control outside a tree is told nothing (a constructor that sets its own
+    size would hear it before its fields exist); it hears its size when placed }
+  if Resized and Assigned(FParent) then
     Resize;
   Changed;
 end;

@@ -15,14 +15,23 @@ unit UI.Controls;
 interface
 
 uses
-  SysUtils, Classes, Types, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse,
+  { first: the names of the units after it win (TColor is UI.Graphics') }
+  System.UITypes, SysUtils, Classes, Types, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse,
   Win32.Graphics.Gdi, Win32.Graphics.Direct2D.Common, Win32.Graphics.Direct2D, Win32.System.Threading,
   Win32.Macros, UI.Styles, UI.Graphics;
 
+
+const
+  mbLeft = System.UITypes.mbLeft;
+  mbRight = System.UITypes.mbRight;
+  mbMiddle = System.UITypes.mbMiddle;
+  mbExtra1 = System.UITypes.mbExtra1;
+  mbExtra2 = System.UITypes.mbExtra2;
 type
   TAlign = (alNone, alTop, alBottom, alLeft, alRight, alClient);
 
-  TMouseButton = (mbLeft, mbRight, mbMiddle);
+  { Delphi's (System.UITypes), so code that names either unit agrees }
+  TMouseButton = System.UITypes.TMouseButton;
 
   { Which edges of its parent a control keeps its distance to when the parent
     is resized (alNone controls; Delphi's). Left and right: it stretches. }

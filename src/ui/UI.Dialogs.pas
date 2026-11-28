@@ -63,7 +63,6 @@ type
   TFileOpenDialog = class(TFileDialog)
   protected
     function CreateDialog: IFileDialog; override;
-    procedure ReadResults(const ADialog: IFileDialog); override;
   public
     constructor Create(AOwner: TComponent); override;
   end;
@@ -211,10 +210,22 @@ end;
 procedure TFileDialog.ReadResults(const ADialog: IFileDialog);
 var
   Item: IShellItem;
+  Items: IShellItemArray;
+  OpenDialog: IFileOpenDialog;
+  Count: Cardinal;
   TypeIndex: Cardinal;
 begin
   Files.Clear;
-  if Succeeded(ADialog.GetResult(Item)) then
+  { several files: an open dialog's results; one: its result }
+  if (fdoAllowMultiSelect in FOptions) and Supports(ADialog, IFileOpenDialog, OpenDialog) and
+    Succeeded(OpenDialog.GetResults(Items)) and Succeeded(Items.GetCount(Count)) then
+  begin
+    for var Index := 0 to Integer(Count) - 1 do
+      if Succeeded(Items.GetItemAt(Index, Item)) then
+        Files.Add(ShellItemPath(Item));
+    FFileName := if Files.Count > 0 then Files[0] else '';
+  end
+  else if Succeeded(ADialog.GetResult(Item)) then
   begin
     FFileName := ShellItemPath(Item);
     Files.Add(FFileName);
@@ -238,28 +249,6 @@ begin
   Result := nil;
   if Succeeded(CoCreateInstance(CLSID_FileOpenDialog, nil, CLSCTX_INPROC_SERVER, IFileOpenDialog, Dialog)) then
     Result := Dialog;
-end;
-
-procedure TFileOpenDialog.ReadResults(const ADialog: IFileDialog);
-var
-  Items: IShellItemArray;
-  Item: IShellItem;
-  Count: Cardinal;
-  TypeIndex: Cardinal;
-begin
-  if not (fdoAllowMultiSelect in Options) then
-  begin
-    inherited ReadResults(ADialog);
-    Exit;
-  end;
-  Files.Clear;
-  if Succeeded((ADialog as IFileOpenDialog).GetResults(Items)) and Succeeded(Items.GetCount(Count)) then
-    for var Index := 0 to Integer(Count) - 1 do
-      if Succeeded(Items.GetItemAt(Index, Item)) then
-        Files.Add(ShellItemPath(Item));
-  FileName := if Files.Count > 0 then Files[0] else '';
-  if Succeeded(ADialog.GetFileTypeIndex(TypeIndex)) then
-    FilterIndex := TypeIndex;
 end;
 
 { ---- TFileSaveDialog ---- }

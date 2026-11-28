@@ -167,6 +167,24 @@ labels = complete_at(head + '  Extra: TTestThing {\n    Text = "a { b"\n    Flag
 check(labels == ['true', 'false'], 'lsp: braces in strings do not open blocks', str(labels))
 labels = complete_at(head + '  Another: ', 7)
 check('TTestThing' in labels and 'TTestDerived' not in labels, 'lsp: component classes after a name', str(labels))
+def definition_at(path, line, character, request_id):
+    uri = 'file:///' + str(path).replace('\\', '/')
+    completion_send({'jsonrpc': '2.0', 'method': 'textDocument/didOpen',
+                     'params': {'textDocument': {'uri': uri, 'text': path.read_text(encoding='utf-8')}}})
+    completion_send({'jsonrpc': '2.0', 'id': request_id, 'method': 'textDocument/definition',
+                     'params': {'textDocument': {'uri': uri}, 'position': {'line': line, 'character': character}}})
+    return completion_reply(request_id)['result']
+test_form = ROOT / 'tests' / 'formfile' / 'Test.form'
+test_lines = test_form.read_text(encoding='utf-8').splitlines()
+event_line = next(i for i, l in enumerate(test_lines) if 'OnPing = Pinged' in l)
+target = definition_at(test_form, event_line, test_lines[event_line].index('Pinged') + 2, 9)
+unit_lines = (ROOT / 'tests' / 'formfile' / 'FormFileApp.pas').read_text(encoding='utf-8').splitlines()
+check(target and target['uri'].endswith('FormFileApp.pas') and 'TTestRoot.Pinged' in unit_lines[target['range']['start']['line']],
+      'lsp: an event goes to its handler in the unit', str(target))
+link_line = next(i for i, l in enumerate(test_lines) if 'Link = Second' in l)
+target = definition_at(test_form, link_line, test_lines[link_line].index('Second') + 1, 10)
+check(target and test_lines[target['range']['start']['line']].strip().startswith('Second: TTestThing'),
+      'lsp: a reference goes to the component in the form file', str(target))
 completion_send({'jsonrpc': '2.0', 'id': 8, 'method': 'shutdown'})
 completion_reply(8)
 completion_send({'jsonrpc': '2.0', 'method': 'exit'})

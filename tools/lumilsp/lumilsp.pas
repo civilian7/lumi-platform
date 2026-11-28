@@ -671,6 +671,123 @@ begin
   end;
 end;
 
+{ ---- go to definition in form files: an event's handler in the unit, a
+  referenced component's declaration in the form file ---- }
+
+function LocationJson(const APath: string; ALine, AColumn: Integer): TJSONObject;
+begin
+  var Position := TJSONObject.Create(['line', ALine, 'character', AColumn]);
+  Result := TJSONObject.Create(['uri', TJSONString.Create(UTF8Encode(PathToUri(APath))),
+    'range', TJSONObject.Create(['start', Position, 'end', Position.Clone])]);
+end;
+
+{ "procedure TClass.AMethod" in the project's units, for AClass and its ancestors }
+function FindHandler(ASchema: TJSONObject; const AProjectDir, AClass, AMethod: string): TJSONObject;
+begin
+  Result := nil;
+  var Candidates := TStringList.Create;
+  var Lines := TStringList.Create;
+  try
+    var Current := AClass;
+    while (Current <> '') and (Candidates.IndexOf(Current) < 0) do
+    begin
+      Candidates.Add(Current);
+      var ClassInfo := SchemaClass(ASchema, Current);
+      Current := if Assigned(ClassInfo) then JStr(ClassInfo, 'parent') else '';
+    end;
+    var Search: TSearchRec;
+    if FindFirst(IncludeTrailingPathDelimiter(AProjectDir) + '*.pas', faAnyFile, Search) <> 0 then
+      Exit;
+    try
+      repeat
+        var UnitPath := IncludeTrailingPathDelimiter(AProjectDir) + Search.Name;
+        Lines.LoadFromFile(UnitPath, TEncoding.UTF8);
+        for var LineIndex := 0 to Lines.Count - 1 do
+        begin
+          var Line := Trim(Lines[LineIndex]);
+          if not (Line.StartsWith('procedure ', True) or Line.StartsWith('function ', True)) then
+            Continue;
+          for var Candidate in Candidates do
+          begin
+            var Wanted := Candidate + '.' + AMethod;
+            var At := Pos(LowerCase(Wanted), LowerCase(Line));
+            if (At > 0) and ((At + Length(Wanted) > Length(Line)) or not IsIdentChar(Line[At + Length(Wanted)])) then
+              Exit(LocationJson(UnitPath, LineIndex, Pos(LowerCase(Wanted), LowerCase(Lines[LineIndex])) - 1));
+          end;
+        end;
+      until FindNext(Search) <> 0;
+    finally
+      FindClose(Search);
+    end;
+  finally
+    Lines.Free;
+    Candidates.Free;
+  end;
+end;
+
+function Definition(AParams: TJSONObject): TJSONData;
+begin
+  Result := TJSONNull.Create;
+  var Uri := JStr(TJSONObject(AParams.FindPath('textDocument')), 'uri');
+  var Path := UriToPath(Uri);
+  if not SameText(ExtractFileExt(Path), '.form') then
+    Exit;
+  var Schema := LoadSchema(Path);
+  if Schema = nil then
+    Exit;
+  try
+    var Lines := DocText(Uri).Replace(#13, '').Split([#10]);
+    var LineIndex := JInt(TJSONObject(AParams.FindPath('position')), 'line', 0);
+    if LineIndex > High(Lines) then
+      Exit;
+    { Name = Value: the word after = is what the cursor names }
+    var Line := Lines[LineIndex];
+    var Equals := Pos('=', Line);
+    if Equals = 0 then
+      Exit;
+    var PropName := Trim(Copy(Line, 1, Equals - 1));
+    var Value := Trim(Copy(Line, Equals + 1, MaxInt));
+    if (Value = '') or not IsIdentChar(Value[1]) then
+      Exit;
+    var Before := '';
+    for var Index := 0 to LineIndex - 1 do
+      Before := Before + Lines[Index] + #10;
+    var Root: string;
+    var Blocks := OpenBlocks(Before, Schema, Root);
+    try
+      var Owner := if Blocks.Count > 0 then Blocks[Blocks.Count - 1] else '';
+      var Prop := SchemaProp(Schema, Owner, PropName);
+      if Prop = nil then
+        Exit;
+      if JStr(Prop, 'kind') = 'event' then
+      begin
+        var Found := FindHandler(Schema, ProjectDirOf(Path), Root, Value);
+        if Assigned(Found) then
+        begin
+          Result.Free;
+          Result := Found;
+        end;
+      end
+      else if JStr(Prop, 'kind') = 'reference' then
+        for var Index := 0 to High(Lines) do
+        begin
+          var Declaration := TrimLeft(Lines[Index]);
+          if Declaration.StartsWith(Value) and (Length(Declaration) > Length(Value)) and
+            (Trim(Copy(Declaration, Length(Value) + 1, MaxInt)).StartsWith(':')) then
+          begin
+            Result.Free;
+            Result := LocationJson(Path, Index, Length(Lines[Index]) - Length(Declaration));
+            Exit;
+          end;
+        end;
+    finally
+      Blocks.Free;
+    end;
+  finally
+    Schema.Free;
+  end;
+end;
+
 { ---- dispatch ---- }
 
 var
@@ -695,6 +812,7 @@ begin
         { full text on change: completion reads the editor's text }
         Sync := TJSONObject.Create(['openClose', True, 'change', 1, 'save', TJSONObject.Create(['includeText', False])]);
         Caps := TJSONObject.Create(['textDocumentSync', Sync,
+          'definitionProvider', True,
           'completionProvider', TJSONObject.Create(['triggerCharacters', TJSONArray.Create([' ', '=', ':', '[', ','])]),
           'codeActionProvider', TJSONObject.Create(['codeActionKinds', TJSONArray.Create(['quickfix'])])]);
         Info := TJSONObject.Create(['name', 'lumilsp', 'version', '0.1']);
@@ -728,6 +846,8 @@ begin
         if Assigned(Doc) and (Docs.IndexOf(JStr(Doc, 'uri')) >= 0) then
           Docs.Delete(Docs.IndexOf(JStr(Doc, 'uri')));
       end
+      else if Method = 'textDocument/definition' then
+        Reply(Msg.Find('id'), Definition(TJSONObject(Msg.Find('params'))))
       else if Method = 'textDocument/completion' then
         Reply(Msg.Find('id'), Completion(TJSONObject(Msg.Find('params'))))
       else if Method = 'textDocument/codeAction' then

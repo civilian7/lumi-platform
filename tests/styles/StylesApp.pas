@@ -7,7 +7,30 @@ program StylesApp;
 {$APPTYPE CONSOLE}
 
 uses
-  SysUtils, UI.Styles;
+  SysUtils, Classes, UI.Styles, UI.Controls;
+
+type
+  { a control that is :checked when On }
+  TSwatch = class(TControl)
+  public
+    On: Boolean;
+    function StyleStates: TStyleStates; override;
+  end;
+
+function TSwatch.StyleStates: TStyleStates;
+begin
+  Result := inherited StyleStates;
+  if On then
+    Include(Result, ssChecked);
+end;
+
+var
+  FakeNow: QWord;
+
+function FakeClock: QWord;
+begin
+  Result := FakeNow;
+end;
 
 var
   Failed: Integer;
@@ -44,7 +67,10 @@ const
     'Toggle:checked { background-color: #ff0000; }' + LineEnding +
     'Toggle:checked:hover { background-color: #aa0000; }' + LineEnding +
     'Item:selected { background-color: #0000ff; }' + LineEnding +
-    'Item:pressed { background-color: #00ff00; }' + LineEnding;
+    'Item:pressed { background-color: #00ff00; }' + LineEnding +
+    'Swatch { background-color: #000000; transition: background-color 100ms, color 0.2s ease-in; }' + LineEnding +
+    'Swatch:checked { background-color: #ffffff; }' + LineEnding +
+    'Plain { transition: fast; }' + LineEnding;
 
 begin
   AddStyleListener(CountChange);
@@ -72,6 +98,34 @@ begin
   Check((Light = $FFFFFF) and (Dark = $000000), 'variable: light-dark() follows the scheme',
     IntToHex(Light, 6) + ' ' + IntToHex(Dark, 6));
   Check(Notified = 3, 'listener: scheme changes notify', IntToStr(Notified));
+
+  { transitions: the first style at once, then blended in over the time;
+    turned back mid-way, from what is shown }
+  var Parsed := ComputeStyle([NodeOf('Swatch', [])], '', nil);
+  Check((Abs(Parsed.TransitionBackground - 0.1) < 0.0001) and (Abs(Parsed.TransitionColor - 0.2) < 0.0001) and
+    (Parsed.TransitionBorder = 0), 'transition: durations per property', FloatToStr(Parsed.TransitionBackground));
+  Check(ComputeStyle([NodeOf('Plain', [])], '', nil).TransitionBackground = 0, 'transition: an invalid value is dropped', '');
+  StyleClock := FakeClock;
+  FakeNow := 1000;
+  var Swatch := TSwatch.Create(nil);
+  var Start := Swatch.ComputedStyle.Background.Rgb;
+  Swatch.On := True;
+  var AtSwitch := Swatch.ComputedStyle.Background.Rgb;
+  FakeNow := 1050;
+  var Half := Swatch.ComputedStyle.Background.Rgb;
+  FakeNow := 1100;
+  var Done := Swatch.ComputedStyle.Background.Rgb;
+  Check((Start = 0) and (AtSwitch = 0) and (Half and $FF in [$7F, $80]) and (Done = $FFFFFF), 'transition: blended over 100 ms',
+    Format('%.6x %.6x %.6x %.6x', [Start, AtSwitch, Half, Done]));
+  FakeNow := 1120;
+  Swatch.On := False;
+  Swatch.ComputedStyle;
+  FakeNow := 1170;
+  var Back := Swatch.ComputedStyle.Background.Rgb;
+  FakeNow := 1300;
+  var Rest := Swatch.ComputedStyle.Background.Rgb;
+  Check((Back and $FF in [$7F, $80]) and (Rest = 0), 'transition: turned back from what is shown', Format('%.6x %.6x', [Back, Rest]));
+  Swatch.Free;
 
   RemoveStyleListener(CountChange);
   StylesChanged;

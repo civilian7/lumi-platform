@@ -56,6 +56,9 @@ type
     { FontFamily: the family list, comma-separated, first installed one wins }
     { custom properties, name=value, inherited }
     Vars: TStringArray;
+    { transition: seconds over which a change of the color, background or
+      border color is blended in (0: at once); not inherited }
+    TransitionColor, TransitionBackground, TransitionBorder: Single;
   end;
 
   { what a selector sees of one element }
@@ -121,6 +124,13 @@ type
   TKnownType = function(const AName: string): Boolean;
   TFormNames = function(AFormClass: TClass): TStringArray;
 function CheckStyles(AKnownType: TKnownType; AFormNames: TFormNames): TStyleDiagnostics;
+
+{ AFrom blended toward ATo: AProgress 0 is AFrom, 1 is ATo (channels and opacity). }
+function MixColor(const AFrom, ATo: TStyleColor; AProgress: Single): TStyleColor;
+
+var
+  { milliseconds, for transitions (GetTickCount64; tests set their own) }
+  StyleClock: function: QWord;
 
 { Values a control draws with. }
 function StyleColorOf(ARgb: Cardinal; AAlpha: Single = 1): TStyleColor;
@@ -220,6 +230,27 @@ function StyleColorOf(ARgb: Cardinal; AAlpha: Single): TStyleColor;
 begin
   Result.Rgb := ARgb and $FFFFFF;
   Result.A := AAlpha;
+end;
+
+function MixColor(const AFrom, ATo: TStyleColor; AProgress: Single): TStyleColor;
+begin
+  if AProgress <= 0 then
+    Exit(AFrom);
+  if AProgress >= 1 then
+    Exit(ATo);
+  Result.Rgb := 0;
+  for var Shift in [0, 8, 16] do
+  begin
+    var FromChannel := (AFrom.Rgb shr Shift) and $FF;
+    var ToChannel := (ATo.Rgb shr Shift) and $FF;
+    Result.Rgb := Result.Rgb or (Cardinal(Round(FromChannel + (Integer(ToChannel) - Integer(FromChannel)) * AProgress)) shl Shift);
+  end;
+  Result.A := AFrom.A + (ATo.A - AFrom.A) * AProgress;
+end;
+
+function DefaultStyleClock: QWord;
+begin
+  Result := GetTickCount64;
 end;
 
 function StyleGeneration: Integer;
@@ -1312,9 +1343,9 @@ begin
 end;
 
 const
-  KnownProps: array[0..15] of string = ('color', 'background', 'background-color', 'border', 'border-color',
+  KnownProps: array[0..16] of string = ('color', 'background', 'background-color', 'border', 'border-color',
     'border-width', 'border-radius', 'font-family', 'font-size', 'font-weight', 'text-align', 'padding', 'height',
-    'caret-color', 'border-style', 'opacity');
+    'caret-color', 'border-style', 'opacity', 'transition');
 
 function KnownProperty(const AName: string): Boolean;
 var
@@ -1361,6 +1392,35 @@ begin
     if Result and SameText(V, 'none') then S.BorderWidth := 0;
   end
   else if AName = 'opacity' then Result := True   { accepted, not drawn yet }
+  else if AName = 'transition' then
+  begin
+    { <property> <duration> [timing, delay: ignored], ... ; none }
+    S.TransitionColor := 0;
+    S.TransitionBackground := 0;
+    S.TransitionBorder := 0;
+    if SameText(V, 'none') then
+      Exit(True);
+    for Item in V.Split([',']) do
+    begin
+      Tok := Trim(Item).Split([' '], TStringSplitOptions.ExcludeEmpty);
+      if Length(Tok) < 2 then
+        Exit(False);
+      var Seconds: Double;
+      var Invariant := TFormatSettings.Invariant;
+      T := LowerCase(Tok[1]);
+      if T.EndsWith('ms') and TryStrToFloat(Copy(T, 1, Length(T) - 2), Seconds, Invariant) then
+        Seconds := Seconds / 1000
+      else if not (T.EndsWith('s') and TryStrToFloat(Copy(T, 1, Length(T) - 1), Seconds, Invariant)) then
+        Exit(False);
+      if Seconds < 0 then
+        Exit(False);
+      T := LowerCase(Tok[0]);
+      if (T = 'all') or (T = 'color') then S.TransitionColor := Seconds;
+      if (T = 'all') or (T = 'background-color') or (T = 'background') then S.TransitionBackground := Seconds;
+      if (T = 'all') or (T = 'border-color') then S.TransitionBorder := Seconds;
+      { other properties are not animated: accepted, ignored }
+    end;
+  end
   else if AName = 'font-weight' then
   begin
     if SameText(V, 'normal') then S.FontWeight := 400
@@ -1748,6 +1808,7 @@ begin
 end;
 
 initialization
+  StyleClock := DefaultStyleClock;
   InitCriticalSection(GLock);
   GDefault := TSheet.Create(DefaultSheet, 'default.css');
   GApp := TList.Create;

@@ -193,7 +193,7 @@ completion_server.wait(timeout=10)
 code, result = lumi('build', ROOT / 'tests' / 'styles')
 run = subprocess.run([str(ROOT / 'tests' / 'styles' / 'out' / 'StylesApp.exe')], capture_output=True, timeout=60, creationflags=FLAGS)
 style_lines = run.stdout.decode('utf-8', 'replace').splitlines()
-check(code == 0 and run.returncode == 0 and len(style_lines) == 12 and all(line.startswith('ok') for line in style_lines),
+check(code == 0 and run.returncode == 0 and len(style_lines) == 16 and all(line.startswith('ok') for line in style_lines),
       'styles: states, variables and the listener', '; '.join(line for line in style_lines if not line.startswith('ok')) or str(len(style_lines)))
 # 2e''''. pictures: file("...") in a form file is copied beside the program, checked, decoded and painted
 code, result = lumi('build', ROOT / 'tests' / 'image')

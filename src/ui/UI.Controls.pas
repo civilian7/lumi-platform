@@ -91,6 +91,13 @@ type
     FAutomationProvider: IInterface;
     FStyleClass, FStyle: string;
     FStyleCache: array of record Gen: Integer; States: TStyleStates; Part: string; Style: TStyle; end;
+    { a transition in progress: from what was shown toward the cascade's style }
+    FTransitionKnown: Boolean;
+    FTransitionFrom, FTransitionTo: TStyle;
+    FTransitionStart: QWord;
+    function CascadedStyle(const APart: string): TStyle;
+    { AStyle's colors as the transition shows them at ANow; True while it runs }
+    function BlendTransition(var AStyle: TStyle; ANow: QWord): Boolean;
     procedure SetStyleClass(const AValue: string);
     procedure SetStyle(const AValue: string);
     function GetLeft: Single;
@@ -823,7 +830,62 @@ begin
   Result.InlineStyle := AControl.FStyle;
 end;
 
+function TControl.BlendTransition(var AStyle: TStyle; ANow: QWord): Boolean;
+begin
+  var Elapsed := (ANow - FTransitionStart) / 1000;
+  var ColorProgress := if FTransitionTo.TransitionColor > 0 then Elapsed / FTransitionTo.TransitionColor else 1.0;
+  var BackgroundProgress := if FTransitionTo.TransitionBackground > 0 then Elapsed / FTransitionTo.TransitionBackground else 1.0;
+  var BorderProgress := if FTransitionTo.TransitionBorder > 0 then Elapsed / FTransitionTo.TransitionBorder else 1.0;
+  AStyle.Color := MixColor(FTransitionFrom.Color, FTransitionTo.Color, ColorProgress);
+  AStyle.Background := MixColor(FTransitionFrom.Background, FTransitionTo.Background, BackgroundProgress);
+  AStyle.BorderColor := MixColor(FTransitionFrom.BorderColor, FTransitionTo.BorderColor, BorderProgress);
+  Result := (ColorProgress < 1) or (BackgroundProgress < 1) or (BorderProgress < 1);
+end;
+
+function SameColor(const A, B: TStyleColor): Boolean;
+begin
+  Result := (A.Rgb = B.Rgb) and (Abs(A.A - B.A) < 0.001);
+end;
+
+{ The cascade's style; for the element itself (no part) with its transitions:
+  when the cascade gives new colors they are blended in from what was shown,
+  over the transition's time, a frame at a time. The first style is shown at
+  once. }
 function TControl.ComputedStyle(const APart: string): TStyle;
+begin
+  Result := CascadedStyle(APart);
+  if APart <> '' then
+    Exit;
+  if (Result.TransitionColor <= 0) and (Result.TransitionBackground <= 0) and (Result.TransitionBorder <= 0) then
+  begin
+    FTransitionKnown := False;
+    Exit;
+  end;
+  var Now := StyleClock();
+  if not FTransitionKnown then
+  begin
+    FTransitionKnown := True;
+    FTransitionFrom := Result;
+    FTransitionTo := Result;
+    FTransitionStart := Now;
+    Exit;
+  end;
+  if not SameColor(Result.Color, FTransitionTo.Color) or not SameColor(Result.Background, FTransitionTo.Background) or
+    not SameColor(Result.BorderColor, FTransitionTo.BorderColor) then
+  begin
+    { from what is shown now (perhaps mid-way) toward the new colors }
+    var Shown := FTransitionTo;
+    BlendTransition(Shown, Now);
+    FTransitionFrom := Shown;
+    FTransitionTo := Result;
+    FTransitionStart := Now;
+  end;
+  if BlendTransition(Result, Now) then
+    { the next frame }
+    Changed;
+end;
+
+function TControl.CascadedStyle(const APart: string): TStyle;
 var
   Chain: array of TStyleNode;
   C: TControl;

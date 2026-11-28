@@ -42,6 +42,7 @@ type
     FGrid: Single;
     FOnChange: TNotifyEvent;
     FDesigned: TDesignedForm;
+    FOnSelect: TNotifyEvent;
     function Snap(AValue: Single): Single;
     { the component the form owns that holds AControl (the form itself at last) }
     function DesignedControl(AControl: TControl): TControl;
@@ -72,6 +73,8 @@ type
     property Grid: Single read FGrid write FGrid;
     { the form changed (moved, resized, added, deleted) }
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
+    { the selection changed (an object inspector follows it) }
+    property OnSelect: TNotifyEvent read FOnSelect write FOnSelect;
   end;
 
 implementation
@@ -158,8 +161,11 @@ end;
 
 procedure TFormDesigner.Select(AControl: TControl);
 begin
+  var Changed := FSelected <> AControl;
   FSelected := AControl;
   FForm.RequestPaint;
+  if Changed and Assigned(FOnSelect) then
+    FOnSelect(Self);
 end;
 
 function TFormDesigner.IsDesignMsg(AForm: TWinControl; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): Boolean;
@@ -291,13 +297,14 @@ begin
     finally
       Pending.Free;
     end;
+    { nothing selected before it goes: an inspector lets go of it }
+    Select(nil);
     { the innermost first: a parent never outlives the children it frees }
     for var Index := Doomed.Count - 1 downto 0 do
       TControl(Doomed[Index]).Free;
   finally
     Doomed.Free;
   end;
-  FSelected := nil;
   NotifyChange;
   Result := True;
 end;

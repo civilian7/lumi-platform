@@ -3,7 +3,7 @@ unit DesignForms;
 interface
 
 uses
-  Classes, UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, UI.FormFile;
+  SysUtils, Classes, UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, UI.FormFile;
 
 type
   TBaseDesignForm = class(TForm)
@@ -25,15 +25,31 @@ var
 
 { DesignForm.form as embedded: the text the designer keeps comments from }
 function DesignFormDefTextForTest: string;
+function BaseDesignDefTextForTest: string;
 
 implementation
 
 {$embedstr BaseDesignDef 'BaseDesign.form'}
 {$embedstr DesignFormDefText 'DesignForm.form'}
 
+{ $embedstr gives the file's bytes, one character each: the text is their UTF-8 }
+function DecodeEmbedded(const AEmbedded: string): string;
+begin
+  var Bytes: TBytes;
+  SetLength(Bytes, Length(AEmbedded));
+  for var Index := 1 to Length(AEmbedded) do
+    Bytes[Index - 1] := Byte(Ord(AEmbedded[Index]));
+  Result := TEncoding.UTF8.GetString(Bytes);
+end;
+
 function DesignFormDefTextForTest: string;
 begin
-  Result := DesignFormDefText;
+  Result := DecodeEmbedded(DesignFormDefText);
+end;
+
+function BaseDesignDefTextForTest: string;
+begin
+  Result := DecodeEmbedded(BaseDesignDef);
 end;
 
 procedure TBaseDesignForm.OkClick(Sender: TObject);

@@ -965,6 +965,8 @@ begin
           What := What + ', ' + D.FixUnit + ' to uses';
         end;
         WriteSource(UnitPath, Text, Bom);
+        { compiled again for sure: within the same second as its .ppu the compiler would keep it }
+        DeleteFile(DcuDir + ChangeFileExt(ExtractFileName(UnitPath), '.ppu'));
         Applied.Add(ExtractFileName(UnitPath) + ': ' + What);
         Say('  fix ' + ExtractFileName(UnitPath) + ': ' + What);
         Inc(Result);
@@ -992,6 +994,7 @@ begin
         if not Ok then
           Continue;
         WriteSource(Target, ApplyEdit(Text, E), Bom);
+        DeleteFile(DcuDir + ChangeFileExt(ExtractFileName(Target), '.ppu'));
         Applied.Add(ExtractFileName(Target) + ': ' + What);
         Say('  fix ' + ExtractFileName(Target) + ': ' + What);
         Inc(Result);

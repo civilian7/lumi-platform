@@ -145,6 +145,27 @@ begin
 
   Form.Designer := nil;
   Designer.Free;
+
+  { an IDE opens the form without its class: a plain TForm, the base form's text first }
+  var Plain := TForm.Create(nil);
+  var Designed := TDesignedForm.Create(Plain, DesignFormDefTextForTest, 'DesignForm.form', [BaseDesignDefTextForTest]);
+  Check((Length(Designed.Diagnostics) = 0) and (Designed.FormClassName = 'TDesignForm') and
+    (Designed.BaseClassName = 'TBaseDesignForm') and (Designed.Events.Values['OkButton.OnClick'] = 'OkClick') and
+    (Plain.FindComponent('NameEdit') is TEdit) and (Length(Designed.InheritedNames) = 1),
+    'design load: into a TForm, class and handlers kept', if Length(Designed.Diagnostics) > 0 then
+      Designed.Diagnostics[0].ToText else Designed.Events.CommaText);
+  Check(Designed.Save = Saved, 'design load: saves the text its own class saves', Designed.Save.Replace(#10, ' / '));
+  var PlainDesigner := TFormDesigner.CreateDesigned(Designed);
+  PlainDesigner.Select(TControl(Plain.FindComponent('NameLabel')));
+  PlainDesigner.MoveSelected(4, 0);
+  var PlainChange := ChangedLines(Saved, PlainDesigner.Save);
+  var LabelDeleted := PlainDesigner.DeleteSelected;
+  Check((PlainChange = '[Bounds = (16, 16, 120, 24) -> Bounds = (20, 16, 120, 24)]') and
+    PlainDesigner.IsInherited(Plain.FindComponent('OkButton')) and LabelDeleted,
+    'design load: the designer edits it, one line', PlainChange);
+  PlainDesigner.Free;
+  Designed.Free;
+  Plain.Free;
   Counter.Free;
   Report.SaveToFile(ParamStr(1), TEncoding.UTF8);
   Report.Free;

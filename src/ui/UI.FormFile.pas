@@ -97,6 +97,38 @@ function SaveFormFile(AForm: TComponent; const AOriginal: string = ''): string;
 { Apply a form file text to AForm (its base forms' files first): what a
   designer reloads after editing. Raises EFormFileError on diagnostics. }
 procedure LoadFormText(AForm: TComponent; const AText, AFileName: string);
+type
+  { A form opened by a design host that does not have its class (an IDE
+    has TForm, not the application's TCustomerForm): the file is applied to
+    ARoot, an instance of a class the host has, after its base forms' files
+    (ABaseTexts, the farthest first). The class name, the extends and the
+    event handlers' names are kept and written back by Save - the same text
+    the application's own class would save. No class check and no field
+    check (the build does those). }
+  TDesignedForm = class
+  private
+    FRoot: TComponent;
+    FFormClassName, FBaseClassName, FOriginal, FFileName: string;
+    FBaseTexts: TArray<string>;
+    FEvents, FBaseEvents: TStringList;
+    FInheritedNames: TArray<string>;
+    FDiagnostics: TFormDiagnostics;
+  public
+    constructor Create(ARoot: TComponent; const AText, AFileName: string; const ABaseTexts: array of string);
+    destructor Destroy; override;
+    { the form file now: only what differs from the base forms, deterministic,
+      the original's comments kept }
+    function Save: string;
+    property Root: TComponent read FRoot;
+    property FormClassName: string read FFormClassName;
+    property BaseClassName: string read FBaseClassName;
+    { Component.Event=Handler, as the files say }
+    property Events: TStringList read FEvents;
+    { the components the base forms make }
+    property InheritedNames: TArray<string> read FInheritedNames;
+    property Diagnostics: TFormDiagnostics read FDiagnostics;
+  end;
+
 { For a designer: the components a new AFormClass has before its own form
   file (its base forms' and its constructor's) - kept, not deleted; and the
   components of AForm that have no published field of that name (the unit
@@ -164,6 +196,9 @@ threadvar
   { while a prototype is made: LoadRegisteredForm applies nothing (the
     writer applies the base forms itself) }
   GMakingPrototype: Boolean;
+  { a design load or save in progress (TDesignedForm): events go to GDesignEvents }
+  GDesign: TDesignedForm;
+  GDesignEvents: TStringList;
 
 function JsonEscape(const S: string): string;
 var
@@ -1038,6 +1073,15 @@ begin
       else if Apply and Assigned(AInstance) then
         SetUnicodeStrProp(AInstance, Info, AProp.Value);
     tkMethod:
+      if Assigned(GDesign) then
+      begin
+        { design: the handler's name is kept, nothing runs }
+        if AProp.Kind <> vkIdent then
+          Error(AProp.Line, AProp.Col, 'LUMI1005', Format('%s.%s: a handler is a method name', [Owner, AName]))
+        else if Assigned(GDesignEvents) and (AInstance is TComponent) then
+          GDesignEvents.Values[TComponent(AInstance).Name + '.' + AName] := AProp.Value;
+      end
+      else
       begin
         var Code: Pointer := nil;
         if AProp.Kind = vkIdent then
@@ -1251,12 +1295,22 @@ begin
     try
       if Assigned(Node) then
       begin
-        if not SameText(Node.TypeName, string(ARootClass.ClassName)) then
+        if not Assigned(GDesign) and not SameText(Node.TypeName, string(ARootClass.ClassName)) then
           Parser.Error(Node.Line, Node.Col, 'LUMI1009', Format('the file describes %s but is registered for %s',
             [Node.TypeName, ARootClass.ClassName]));
         Walker.Parser := Parser;
         { extends: the class's own parent, whose form file is there }
-        if Node.BaseTypeName <> '' then
+        if Assigned(GDesign) and Assigned(ARoot) then
+        begin
+          { design: the base forms' files are applied already - their components are in ARoot }
+          for var Index := 0 to ARoot.ComponentCount - 1 do
+            if ARoot.Components[Index].Name <> '' then
+            begin
+              Walker.BaseComponents.Values[ARoot.Components[Index].Name] := ARoot.Components[Index].ClassName;
+              Walker.Names.Add(ARoot.Components[Index].Name);
+            end;
+        end
+        else if Node.BaseTypeName <> '' then
         begin
           var ParentClass := ARootClass.ClassParent;
           if not SameText(string(ParentClass.ClassName), Node.BaseTypeName) then
@@ -1274,7 +1328,7 @@ begin
         Walker.Apply := Assigned(ARoot);
         Walker.Root := ARoot;
         { the form's name, as Delphi's loader sets it }
-        if Assigned(ARoot) and (ARoot.ClassType = ARootClass) and (Node.Name <> '') then
+        if Assigned(ARoot) and ((ARoot.ClassType = ARootClass) or Assigned(GDesign)) and (Node.Name <> '') then
           ARoot.Name := Node.Name;
         { handlers are looked up on the instance's class: a base form's handlers
           are its methods too }
@@ -1290,7 +1344,7 @@ begin
         { one name in two places: the form file's components and the class's
           published fields agree (the last form of the chain only: a base form
           is checked with its own class) }
-        if not Assigned(ARoot) or (ARoot.ClassType = ARootClass) then
+        if not Assigned(GDesign) and (not Assigned(ARoot) or (ARoot.ClassType = ARootClass)) then
         begin
           var Fields := TStringList.Create;
           var Components := TStringList.Create;
@@ -1705,7 +1759,18 @@ begin
                 ;
             end;
           tkMethod:
-            if not SameValue(AInstance, APrototype, Info) and (ScalarText(AInstance, Info, AIndent) <> '') then
+            if Assigned(GDesign) then
+            begin
+              { design: the handlers are names in a table }
+              if AInstance is TComponent then
+              begin
+                var Key := TComponent(AInstance).Name + '.' + Name;
+                var Mine := GDesign.FEvents.Values[Key];
+                if (Mine <> '') and (Mine <> GDesign.FBaseEvents.Values[Key]) then
+                  Events.Add(Pad(AIndent) + Name + ' = ' + Mine);
+              end;
+            end
+            else if not SameValue(AInstance, APrototype, Info) and (ScalarText(AInstance, Info, AIndent) <> '') then
               Events.Add(Pad(AIndent) + Name + ' = ' + ScalarText(AInstance, Info, AIndent));
         else
           if Assigned(Info^.SetProc) and not SameValue(AInstance, APrototype, Info) then
@@ -1973,8 +2038,77 @@ begin
   end;
 end;
 
-function BaseFormComponentNames(AFormClass: TClass): TStringArray;
+{ ---- TDesignedForm ---- }
+
+constructor TDesignedForm.Create(ARoot: TComponent; const AText, AFileName: string; const ABaseTexts: array of string);
 begin
+  inherited Create;
+  FRoot := ARoot;
+  FOriginal := AText;
+  FFileName := AFileName;
+  FBaseTexts := nil;
+  for var BaseText in ABaseTexts do
+    FBaseTexts := FBaseTexts + [BaseText];
+  FEvents := TStringList.Create;
+  FBaseEvents := TStringList.Create;
+  { the class and the base it names }
+  var Parser := TParser.Create;
+  try
+    Parser.FileName := AFileName;
+    var Node := Parser.Parse(AText);
+    try
+      if Assigned(Node) then
+      begin
+        FFormClassName := Node.TypeName;
+        FBaseClassName := Node.BaseTypeName;
+      end;
+    finally
+      Node.Free;
+    end;
+    FDiagnostics := Parser.Diags;
+  finally
+    Parser.Free;
+  end;
+  if Length(FDiagnostics) > 0 then
+    Exit;
+  GDesign := Self;
+  try
+    { the base forms first: what they make is inherited }
+    GDesignEvents := FBaseEvents;
+    for var BaseText in FBaseTexts do
+      FDiagnostics := FDiagnostics + Walk(ARoot.ClassType, ARoot, BaseText, AFileName);
+    FInheritedNames := nil;
+    for var Index := 0 to ARoot.ComponentCount - 1 do
+      if ARoot.Components[Index].Name <> '' then
+        FInheritedNames := FInheritedNames + [ARoot.Components[Index].Name];
+    FEvents.Assign(FBaseEvents);
+    GDesignEvents := FEvents;
+    FDiagnostics := FDiagnostics + Walk(ARoot.ClassType, ARoot, AText, AFileName);
+  finally
+    GDesign := nil;
+    GDesignEvents := nil;
+  end;
+end;
+
+destructor TDesignedForm.Destroy;
+begin
+  FBaseEvents.Free;
+  FEvents.Free;
+  inherited Destroy;
+end;
+
+function TDesignedForm.Save: string;
+begin
+  GDesign := Self;
+  try
+    Result := SaveFormFile(FRoot, FOriginal);
+  finally
+    GDesign := nil;
+    GDesignEvents := nil;
+  end;
+end;
+
+function BaseFormComponentNames(AFormClass: TClass): TStringArray;begin
   Result := nil;
   GMakingPrototype := True;
   var Prototype: TComponent;
@@ -2024,12 +2158,26 @@ begin
   var Writer := TFormWriter.Create;
   Writer.Output := TStringList.Create;
   try
-    ApplyBaseForms(Prototype);
+    if Assigned(GDesign) then
+    begin
+      { design: the base forms are texts the host gave; their handlers are known already }
+      GDesignEvents := nil;
+      for var BaseText in GDesign.FBaseTexts do
+        Walk(Prototype.ClassType, Prototype, BaseText, GDesign.FFileName);
+    end
+    else
+      ApplyBaseForms(Prototype);
     Writer.Root := AForm;
     Writer.Output.Add('format ' + FormFormatVersion);
     Writer.Output.Add('');
     var Header := 'form ' + AForm.Name + ': ' + AForm.ClassName;
-    if Assigned(AForm.ClassType.ClassParent) and Assigned(FindFormDef(AForm.ClassType.ClassParent)) then
+    if Assigned(GDesign) then
+    begin
+      Header := 'form ' + AForm.Name + ': ' + GDesign.FFormClassName;
+      if GDesign.FBaseClassName <> '' then
+        Header := Header + ' extends ' + GDesign.FBaseClassName;
+    end
+    else if Assigned(AForm.ClassType.ClassParent) and Assigned(FindFormDef(AForm.ClassType.ClassParent)) then
       Header := Header + ' extends ' + AForm.ClassType.ClassParent.ClassName;
     Writer.Output.Add(Header + ' {');
     Writer.WriteProps(AForm, Prototype, 1, -1);

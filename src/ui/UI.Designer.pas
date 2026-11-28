@@ -41,6 +41,7 @@ type
     FInherited: TStringList;
     FGrid: Single;
     FOnChange: TNotifyEvent;
+    FDesigned: TDesignedForm;
     function Snap(AValue: Single): Single;
     { the component the form owns that holds AControl (the form itself at last) }
     function DesignedControl(AControl: TControl): TControl;
@@ -49,6 +50,9 @@ type
   public
     { AOriginal: the form file text the form was loaded from (its comments are kept) }
     constructor Create(AForm: TWinControl; const AOriginal: string = '');
+    { a form a design host opened without its class (UI.FormFile.TDesignedForm:
+      an IDE): its inherited components and its Save }
+    constructor CreateDesigned(ADesigned: TDesignedForm);
     destructor Destroy; override;
     function IsDesignMsg(AForm: TWinControl; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): Boolean; override;
     procedure PaintOverlay(AForm: TWinControl; ACanvas: TCanvas); override;
@@ -87,6 +91,19 @@ begin
   FInherited.CaseSensitive := False;
   FInherited.Sorted := True;
   for var Name in BaseFormComponentNames(AForm.ClassType) do
+    FInherited.Add(Name);
+end;
+
+constructor TFormDesigner.CreateDesigned(ADesigned: TDesignedForm);
+begin
+  inherited Create;
+  FForm := ADesigned.Root as TWinControl;
+  FDesigned := ADesigned;
+  FGrid := 4;
+  FInherited := TStringList.Create;
+  FInherited.CaseSensitive := False;
+  FInherited.Sorted := True;
+  for var Name in ADesigned.InheritedNames do
     FInherited.Add(Name);
 end;
 
@@ -287,7 +304,7 @@ end;
 
 function TFormDesigner.Save: string;
 begin
-  Result := SaveFormFile(FForm, FOriginal);
+  Result := if Assigned(FDesigned) then FDesigned.Save else SaveFormFile(FForm, FOriginal);
 end;
 
 procedure TFormDesigner.PaintOverlay(AForm: TWinControl; ACanvas: TCanvas);

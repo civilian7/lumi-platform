@@ -122,6 +122,20 @@ run = subprocess.run([str(ROOT / 'tests' / 'formfile' / 'out' / 'FormFileApp.exe
 lines = run.stdout.decode('utf-8', 'replace').splitlines()
 check(len(lines) == 22 and all(line.startswith('ok') for line in lines), 'form file: every value kind and diagnostic',
       '; '.join(line for line in lines if not line.startswith('ok')) or str(len(lines)))
+# 2e'''. dfm2form: a Delphi .dfm to the form syntax - the expected text, and the parser takes it
+import tempfile
+convert_out = Path(tempfile.mkdtemp(prefix='dfm2form-'))
+run = subprocess.run([sys.executable, '-I', str(ROOT / 'tools' / 'dfm2form' / 'dfm2form.py'),
+                      str(ROOT / 'tests' / 'dfm2form' / 'Sample.dfm'), '--out', str(convert_out)],
+                     capture_output=True, timeout=120, creationflags=FLAGS)
+converted = (convert_out / 'Sample.form').read_text(encoding='utf-8') if (convert_out / 'Sample.form').exists() else ''
+expected_form = (ROOT / 'tests' / 'dfm2form' / 'Sample.expected.form').read_text(encoding='utf-8')
+check(run.returncode == 0 and converted == expected_form, 'dfm2form: the expected form text',
+      run.stderr.decode('utf-8', 'replace').strip())
+check((convert_out / 'Sample.Grid.Data.bin').read_bytes() == bytes([10, 11, 12]), 'dfm2form: binary data to a file', '')
+run = subprocess.run([str(ROOT / 'tests' / 'formfile' / 'out' / 'FormFileApp.exe'), '--syntax', str(convert_out / 'Sample.form')],
+                     capture_output=True, timeout=60, creationflags=FLAGS)
+check(run.returncode == 0, 'dfm2form: the parser takes the output', run.stdout.decode('utf-8', 'replace').strip())
 # 2f. application services: folders, settings, command line, window state,
 #     instances, elevated tasks (tests/app/app_services.py)
 code, result = lumi('build', ROOT / 'tests' / 'app')

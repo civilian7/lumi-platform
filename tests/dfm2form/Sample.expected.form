@@ -1,0 +1,37 @@
+format 1
+
+form SampleForm: TSampleForm {
+  Caption = "주문 입력"
+  ClientHeight = 300
+  ClientWidth = 400
+  Font.Name = "Segoe UI"
+  Panel: TPanel {
+    Height = 41
+    Align = alTop
+    SaveButton: TButton {
+      Bounds = (8, 8, 75, 25)
+      Caption = "저장"
+      OnClick = SaveClick
+    }
+  }
+  Memo: TMemo {
+    Align = alClient
+    Lines.Strings = """
+      first
+      second
+      """
+    TabOrder = 3
+  }
+  Grid: TGrid {
+    Bounds = (1, 2, 3, 4)
+    Options = [goRowSelect, goEditing]
+    Hint = "ab"
+    Columns = [
+      {
+        Title = "No"
+        Width = 60
+      }
+    ]
+    Data = file("Sample.Grid.Data.bin")
+  }
+}

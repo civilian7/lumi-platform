@@ -65,6 +65,8 @@ procedure LoadRegisteredForm(AForm: TComponent);
 function CheckRegisteredForms: TFormDiagnostics;
 { Check one definition text against RTTI (used by tests and tools). }
 function CheckFormText(ARootClass: TClass; const AText, AFileName: string): TFormDiagnostics;
+{ The syntax of a form file only, no class needed (converted files, editors). }
+function CheckFormSyntax(const AText, AFileName: string): TFormDiagnostics;
 { Register component classes usable in form files. }
 procedure RegisterFormClasses(const AClasses: array of TPersistentClass);
 { AForm as a form file in the platform's syntax, written the one way: only the
@@ -1707,6 +1709,18 @@ begin
     Prototype.Free;
   end;
 end;
+function CheckFormSyntax(const AText, AFileName: string): TFormDiagnostics;
+begin
+  var Parser := TParser.Create;
+  try
+    Parser.FileName := AFileName;
+    Parser.Parse(AText).Free;
+    Result := Parser.Diags;
+  finally
+    Parser.Free;
+  end;
+end;
+
 function CheckFormText(ARootClass: TClass; const AText, AFileName: string): TFormDiagnostics;
 begin
   Result := Walk(ARootClass, nil, AText, AFileName);

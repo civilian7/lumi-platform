@@ -110,7 +110,32 @@ begin
   Result := if Length(Diags) > 0 then Format('%s@%d', [Diags[0].Code, Diags[0].Line]) else 'none';
 end;
 
+{ --syntax <file>...: the syntax of form files (dfm2form's output), one line per diagnostic }
+function CheckSyntaxFiles: Boolean;
 begin
+  Result := ParamStr(1) = '--syntax';
+  if not Result then
+    Exit;
+  var Failed := 0;
+  for var Index := 2 to ParamCount do
+  begin
+    var Lines := TStringList.Create;
+    Lines.LoadFromFile(ParamStr(Index), TEncoding.UTF8);
+    var Text := Lines.Text;
+    Lines.Free;
+    for var Diag in CheckFormSyntax(Text, ParamStr(Index)) do
+    begin
+      WriteLn(Diag.ToText);
+      Inc(Failed);
+    end;
+  end;
+  WriteLn(Format('syntax: %d files, %d diagnostics', [ParamCount - 1, Failed]));
+  ExitCode := if Failed > 0 then 1 else 0;
+end;
+
+begin
+  if CheckSyntaxFiles then
+    Exit;
   RegisterFormClasses([TTestThing]);
   RegisterFormDef(TTestRoot, TestFormText, 'Test.form');
   RegisterFormDef(TTestDerived, DerivedFormText, 'Derived.form');

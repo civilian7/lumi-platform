@@ -1,20 +1,29 @@
 unit UI.FormFile;
 
-{ Declarative form files (.form): UTF-8 text, one component per `object`
-  block, one property per line.
+(* Declarative form files (.form): UTF-8 text in the platform's own syntax
+  (docs\design\form-file-modernization.md), one property per line, blocks in
+  braces:
 
-    object CustomerForm: TCustomerForm
-      Caption = '고객 관리'
-      Width = 800
-      object Grid: TGrid
+    format 1
+
+    form CustomerForm: TCustomerForm {
+      Caption = "고객 관리"
+      Bounds = (0, 0, 800, 600)
+      Grid: TGrid {
         Align = alClient
         DataSource = Customers
-      end
-      object SaveButton: TButton
-        Caption = '저장'
+      }
+      SaveButton: TButton {
+        Caption = "저장"
         OnClick = SaveClick
-      end
-    end
+      }
+    }
+
+  Values: "text" (escapes \" \\ \n \t \u{AC00}; """ blocks span lines),
+  numbers, true / false, names (an enumeration value, a component, an event
+  handler - the property's type says which), [a, b] sets, (x, y) bundles
+  (Bounds, ClientSize), { Name = value } nested objects, [ { .. } { .. } ]
+  collections, Margins.Left = 4 paths. // and /* */ are comments.
 
   The same parser serves two purposes:
   - load: applied to a form instance through RTTI when the form is created;
@@ -22,7 +31,7 @@ unit UI.FormFile;
     anything. Every problem the loader would hit at run time - unknown class,
     property, enum value, event handler or component reference - is reported
     as a diagnostic with file, line, column and a stable code, so the build
-    fails instead of the running application. }
+    fails instead of the running application. *)
 
 interface
 
@@ -61,18 +70,32 @@ procedure RegisterFormClasses(const AClasses: array of TPersistentClass);
 
 implementation
 
+const
+  { the form file format this parser reads (the file's first line: format 1) }
+  FormFormatVersion = '1';
+
 type
-  TValueKind = (vkString, vkNumber, vkIdent);
+  TValueKind = (vkString, vkNumber, vkIdent, vkSet, vkTuple, vkObject, vkCollection, vkFile);
 
   TPropNode = class
     Name: string;
     Kind: TValueKind;
     Value: string;
     Line, Col: Integer;
+    { vkSet, vkTuple, vkCollection: the element values (TPropNode) }
+    Items: TList;
+    { vkObject: its properties (TPropNode) }
+    Props: TList;
+    constructor Create;
+    destructor Destroy; override;
   end;
 
   TObjNode = class
     Name, TypeName: string;
+    { the root's "extends" type }
+    BaseTypeName: string;
+    (* "inherited Name { .. }": a component of the base form *)
+    IsInherited: Boolean;
     Line, Col: Integer;
     Props: TList;
     Children: TList;
@@ -129,6 +152,23 @@ begin
     [JsonEscape(FileName), Line, Col, Code, JsonEscape(Message)]);
 end;
 
+constructor TPropNode.Create;
+begin
+  Items := TList.Create;
+  Props := TList.Create;
+end;
+
+destructor TPropNode.Destroy;
+begin
+  for var Index := 0 to Items.Count - 1 do
+    TPropNode(Items[Index]).Free;
+  for var Index := 0 to Props.Count - 1 do
+    TPropNode(Props[Index]).Free;
+  Items.Free;
+  Props.Free;
+  inherited Destroy;
+end;
+
 constructor TObjNode.Create;
 begin
   Props := TList.Create;
@@ -136,11 +176,11 @@ begin
 end;
 
 destructor TObjNode.Destroy;
-var
-  I: Integer;
 begin
-  for I := 0 to Props.Count - 1 do TPropNode(Props[I]).Free;
-  for I := 0 to Children.Count - 1 do TObjNode(Children[I]).Free;
+  for var Index := 0 to Props.Count - 1 do
+    TPropNode(Props[Index]).Free;
+  for var Index := 0 to Children.Count - 1 do
+    TObjNode(Children[Index]).Free;
   Props.Free;
   Children.Free;
   inherited Destroy;
@@ -149,153 +189,530 @@ end;
 { ---- parser ---- }
 
 type
+  TTokenKind = (tkEnd, tkName, tkNumber, tkText, tkSymbol);
+
+  TToken = record
+    Kind: TTokenKind;
+    Text: string;
+    Line, Col: Integer;
+  end;
+
   TParser = class
-    Lines: TStringList;
     FileName: string;
     Diags: TFormDiagnostics;
-    LineNo: Integer;
+    Source: string;
+    Position, Line, Col: Integer;
+    Token: TToken;
     procedure Error(ALine, ACol: Integer; const ACode, AMsg: string);
-    function ParseObject(const AHeader: string; ALine, ACol: Integer): TObjNode;
+    procedure Advance;
+    procedure SkipBlank;
+    procedure ReadText;
+    procedure Next;
+    function IsSymbol(const ASymbol: string): Boolean;
+    function IsName(const AName: string): Boolean;
+    function Expect(const ASymbol: string): Boolean;
+    function ParseValue: TPropNode;
+    function ParseObjectValue: TPropNode;
+    procedure ParseBlock(ANode: TObjNode);
     function Parse(const AText: string): TObjNode;
   end;
 
 procedure TParser.Error(ALine, ACol: Integer; const ACode, AMsg: string);
-var
-  N: Integer;
 begin
-  N := Length(Diags);
-  SetLength(Diags, N + 1);
-  Diags[N].FileName := FileName;
-  Diags[N].Line := ALine;
-  Diags[N].Col := ACol;
-  Diags[N].Code := ACode;
-  Diags[N].Message := AMsg;
+  var Count := Length(Diags);
+  SetLength(Diags, Count + 1);
+  Diags[Count].FileName := FileName;
+  Diags[Count].Line := ALine;
+  Diags[Count].Col := ACol;
+  Diags[Count].Code := ACode;
+  Diags[Count].Message := AMsg;
 end;
 
-function IsIdentChar(C: Char): Boolean;
+procedure TParser.Advance;
 begin
-  Result := CharInSet(C, ['A'..'Z', 'a'..'z', '0'..'9', '_', '.']);
+  if (Position <= Length(Source)) and (Source[Position] = #10) then
+  begin
+    Inc(Line);
+    Col := 1;
+  end
+  else
+    Inc(Col);
+  Inc(Position);
 end;
 
-function TParser.ParseObject(const AHeader: string; ALine, ACol: Integer): TObjNode;
-var
-  P: Integer;
-  S, T, Name, Val: string;
-  Prop: TPropNode;
-  Indent, I: Integer;
+procedure TParser.SkipBlank;
 begin
-  Result := TObjNode.Create;
-  Result.Line := ALine;
-  Result.Col := ACol;
-  { header: object Name: ClassName }
-  S := Trim(Copy(AHeader, 7, MaxInt));
-  P := Pos(':', S);
-  if P = 0 then
-    Error(ALine, ACol, 'LUMI1008', 'expected "object Name: ClassName"')
+  while Position <= Length(Source) do
+  begin
+    var Ch := Source[Position];
+    if CharInSet(Ch, [' ', #9, #10, #13, #$FEFF]) then
+      Advance
+    else if (Ch = '/') and (Position < Length(Source)) and (Source[Position + 1] = '/') then
+    begin
+      while (Position <= Length(Source)) and (Source[Position] <> #10) do
+        Advance;
+    end
+    else if (Ch = '/') and (Position < Length(Source)) and (Source[Position + 1] = '*') then
+    begin
+      var StartLine := Line;
+      var StartCol := Col;
+      Advance;
+      Advance;
+      while (Position < Length(Source)) and not ((Source[Position] = '*') and (Source[Position + 1] = '/')) do
+        Advance;
+      if Position >= Length(Source) then
+      begin
+        Error(StartLine, StartCol, 'LUMI1008', 'comment "/*" has no closing "*/"');
+        Position := Length(Source) + 1;
+      end
+      else
+      begin
+        Advance;
+        Advance;
+      end;
+    end
+    else
+      Break;
+  end;
+end;
+
+{ "text" with escapes, or a """ block: its lines lose the indentation of
+  the closing """ }
+procedure TParser.ReadText;
+begin
+  var StartLine := Line;
+  var StartCol := Col;
+  if Copy(Source, Position, 3) = '"""' then
+  begin
+    Advance; Advance; Advance;
+    var Body := '';
+    while (Position <= Length(Source)) and (Copy(Source, Position, 3) <> '"""') do
+    begin
+      Body := Body + Source[Position];
+      Advance;
+    end;
+    if Position > Length(Source) then
+    begin
+      Error(StartLine, StartCol, 'LUMI1008', 'text block """ has no closing """');
+      Token.Text := Body;
+      Exit;
+    end;
+    Advance; Advance; Advance;
+    var BlockLines := Body.Replace(#13, '').Split([#10]);
+    { the first line break belongs to the opening """, the last line holds the
+      closing one's indentation }
+    var Indent := '';
+    if Length(BlockLines) > 0 then
+    begin
+      Indent := BlockLines[High(BlockLines)];
+      if Trim(Indent) = '' then
+        SetLength(BlockLines, Length(BlockLines) - 1)
+      else
+        Indent := '';
+    end;
+    if (Length(BlockLines) > 0) and (Trim(BlockLines[0]) = '') then
+      Delete(BlockLines, 0, 1);
+    var Joined := '';
+    for var Index := 0 to High(BlockLines) do
+    begin
+      var BlockLine := BlockLines[Index];
+      if BlockLine.StartsWith(Indent) then
+        BlockLine := Copy(BlockLine, Length(Indent) + 1, MaxInt);
+      Joined := Joined + (if Index > 0 then sLineBreak else '') + BlockLine;
+    end;
+    Token.Text := Joined;
+    Exit;
+  end;
+  Advance;
+  var Text := '';
+  while (Position <= Length(Source)) and not CharInSet(Source[Position], ['"', #10]) do
+  begin
+    if (Source[Position] = '\') and (Position < Length(Source)) then
+    begin
+      var EscapeCol := Col;
+      Advance;
+      case Source[Position] of
+        '"', '\': Text := Text + Source[Position];
+        'n': Text := Text + #10;
+        't': Text := Text + #9;
+        'u':
+          begin
+            (* \u{AC00} *)
+            if (Position < Length(Source)) and (Source[Position + 1] = '{') then
+            begin
+              Advance;
+              var Hex := '';
+              while (Position < Length(Source)) and (Source[Position + 1] <> '}') do
+              begin
+                Advance;
+                Hex := Hex + Source[Position];
+              end;
+              Advance;
+              var CodePoint: Integer;
+              if TryStrToInt('$' + Hex, CodePoint) and (CodePoint >= 0) and (CodePoint <= $10FFFF) then
+                Text := Text + UnicodeString(UCS4String([UCS4Char(CodePoint), 0]))
+              else
+                Error(Line, EscapeCol, 'LUMI1008', 'invalid character code \u{' + Hex + '}');
+            end
+            else
+              Error(Line, EscapeCol, 'LUMI1008', 'expected \u{hex}');
+          end;
+      else
+        Error(Line, EscapeCol, 'LUMI1008', 'unknown escape \' + Source[Position]);
+      end;
+      Advance;
+      Continue;
+    end;
+    Text := Text + Source[Position];
+    Advance;
+  end;
+  if (Position > Length(Source)) or (Source[Position] <> '"') then
+    Error(StartLine, StartCol, 'LUMI1008', 'unterminated text')
+  else
+    Advance;
+  Token.Text := Text;
+end;
+
+procedure TParser.Next;
+begin
+  SkipBlank;
+  Token.Line := Line;
+  Token.Col := Col;
+  Token.Text := '';
+  if Position > Length(Source) then
+  begin
+    Token.Kind := tkEnd;
+    Exit;
+  end;
+  var Ch := Source[Position];
+  if CharInSet(Ch, ['A'..'Z', 'a'..'z', '_']) or (Ord(Ch) > 127) then
+  begin
+    Token.Kind := tkName;
+    { a path or a qualified type: Margins.Left, UI.Grids.TGrid }
+    while (Position <= Length(Source)) and (CharInSet(Source[Position], ['A'..'Z', 'a'..'z', '0'..'9', '_']) or
+      (Ord(Source[Position]) > 127) or ((Source[Position] = '.') and (Position < Length(Source)) and
+      CharInSet(Source[Position + 1], ['A'..'Z', 'a'..'z', '_']))) do
+    begin
+      Token.Text := Token.Text + Source[Position];
+      Advance;
+    end;
+  end
+  else if CharInSet(Ch, ['0'..'9', '$']) or ((Ch = '-') and (Position < Length(Source)) and
+    CharInSet(Source[Position + 1], ['0'..'9', '$'])) then
+  begin
+    Token.Kind := tkNumber;
+    Token.Text := Ch;
+    Advance;
+    while (Position <= Length(Source)) and CharInSet(Source[Position], ['0'..'9', '.', 'A'..'F', 'a'..'f', 'x']) do
+    begin
+      Token.Text := Token.Text + Source[Position];
+      Advance;
+    end;
+  end
+  else if Ch = '"' then
+  begin
+    Token.Kind := tkText;
+    ReadText;
+  end
+  else if CharInSet(Ch, ['{', '}', '[', ']', '(', ')', ':', '=', ',', ';']) then
+  begin
+    Token.Kind := tkSymbol;
+    Token.Text := Ch;
+    Advance;
+  end
   else
   begin
-    Result.Name := Trim(Copy(S, 1, P - 1));
-    Result.TypeName := Trim(Copy(S, P + 1, MaxInt));
+    Error(Line, Col, 'LUMI1008', 'unexpected character "' + Ch + '"');
+    Advance;
+    Next;
   end;
-  while LineNo < Lines.Count do
+end;
+
+function TParser.IsSymbol(const ASymbol: string): Boolean;
+begin
+  Result := (Token.Kind = tkSymbol) and (Token.Text = ASymbol);
+end;
+
+function TParser.IsName(const AName: string): Boolean;
+begin
+  Result := (Token.Kind = tkName) and (Token.Text = AName);
+end;
+
+function TParser.Expect(const ASymbol: string): Boolean;
+begin
+  Result := IsSymbol(ASymbol);
+  if Result then
+    Next
+  else
+    Error(Token.Line, Token.Col, 'LUMI1008', Format('expected "%s"%s', [ASymbol,
+      if Token.Kind = tkEnd then ' before the end of the file' else ', found "' + Token.Text + '"']));
+end;
+
+(* the { Name = value ... } object value *)
+function TParser.ParseObjectValue: TPropNode;
+begin
+  Result := TPropNode.Create;
+  Result.Kind := vkObject;
+  Result.Line := Token.Line;
+  Result.Col := Token.Col;
+  Next;
+  while not IsSymbol('}') and (Token.Kind <> tkEnd) do
   begin
-    S := Lines[LineNo];
-    Inc(LineNo);
-    T := Trim(S);
-    Indent := 1;
-    while (Indent <= Length(S)) and CharInSet(S[Indent], [' ', #9]) do Inc(Indent);
-    if (T = '') or T.StartsWith('//') then
-      Continue;
-    if SameText(T, 'end') then
-      Exit;
-    if T.StartsWith('object ') then
+    if Token.Kind <> tkName then
     begin
-      Result.Children.Add(ParseObject(T, LineNo, Indent));
+      Error(Token.Line, Token.Col, 'LUMI1008', 'expected "Property = value", found "' + Token.Text + '"');
+      Next;
       Continue;
     end;
-    P := Pos('=', T);
-    if P = 0 then
-    begin
-      Error(LineNo, Indent, 'LUMI1008', 'expected "Property = Value", "object" or "end"');
+    var Name := Token.Text;
+    var NameLine := Token.Line;
+    var NameCol := Token.Col;
+    Next;
+    if not Expect('=') then
       Continue;
-    end;
-    Name := Trim(Copy(T, 1, P - 1));
-    Val := Trim(Copy(T, P + 1, MaxInt));
-    Prop := TPropNode.Create;
-    Prop.Name := Name;
-    Prop.Line := LineNo;
-    Prop.Col := Indent;
-    if (Val <> '') and (Val[1] = '''') then
-    begin
-      { string literal, '' is a quote }
-      Prop.Kind := vkString;
-      Prop.Value := '';
-      I := 2;
-      while I <= Length(Val) do
+    var Value := ParseValue;
+    Value.Name := Name;
+    Value.Line := NameLine;
+    Value.Col := NameCol;
+    Result.Props.Add(Value);
+    if IsSymbol(';') or IsSymbol(',') then
+      Next;
+  end;
+  Expect('}');
+end;
+
+function TParser.ParseValue: TPropNode;
+begin
+  Result := TPropNode.Create;
+  Result.Line := Token.Line;
+  Result.Col := Token.Col;
+  case Token.Kind of
+    tkText:
       begin
-        if Val[I] = '''' then
-        begin
-          if (I < Length(Val)) and (Val[I + 1] = '''') then
-          begin
-            Prop.Value := Prop.Value + '''';
-            Inc(I, 2);
-            Continue;
-          end;
-          Break;
-        end;
-        Prop.Value := Prop.Value + Val[I];
-        Inc(I);
+        Result.Kind := vkString;
+        Result.Value := Token.Text;
+        Next;
       end;
-      if I > Length(Val) then
-        Error(LineNo, Indent + P + 1, 'LUMI1008', 'unterminated string');
-    end
-    else if (Val <> '') and CharInSet(Val[1], ['0'..'9', '-', '$']) then
+    tkNumber:
+      begin
+        Result.Kind := vkNumber;
+        Result.Value := Token.Text;
+        Next;
+      end;
+    tkName:
+      if Token.Text = 'file' then
+      begin
+        { file("images/logo.png") }
+        Result.Kind := vkFile;
+        Next;
+        if Expect('(') then
+        begin
+          if Token.Kind = tkText then
+          begin
+            Result.Value := Token.Text;
+            Next;
+          end
+          else
+            Error(Token.Line, Token.Col, 'LUMI1008', 'file(...) takes a quoted path');
+          Expect(')');
+        end;
+      end
+      else
+      begin
+        Result.Kind := vkIdent;
+        Result.Value := Token.Text;
+        Next;
+      end;
+    tkSymbol:
+      if Token.Text = '[' then
+      begin
+        (* a set [a, b], or a collection [ { .. } { .. } ] *)
+        Result.Kind := vkSet;
+        Next;
+        while not IsSymbol(']') and (Token.Kind <> tkEnd) do
+        begin
+          if IsSymbol('{') then
+          begin
+            Result.Kind := vkCollection;
+            Result.Items.Add(ParseObjectValue);
+          end
+          else
+            Result.Items.Add(ParseValue);
+          if IsSymbol(',') then
+            Next;
+        end;
+        Expect(']');
+      end
+      else if Token.Text = '(' then
+      begin
+        Result.Kind := vkTuple;
+        Next;
+        while not IsSymbol(')') and (Token.Kind <> tkEnd) do
+        begin
+          Result.Items.Add(ParseValue);
+          if IsSymbol(',') then
+            Next
+          else
+            Break;
+        end;
+        Expect(')');
+      end
+      else if Token.Text = '{' then
+      begin
+        Result.Free;
+        Result := ParseObjectValue;
+      end
+      else
+      begin
+        Error(Token.Line, Token.Col, 'LUMI1008', 'expected a value, found "' + Token.Text + '"');
+        Result.Kind := vkIdent;
+        Next;
+      end;
+  else
+    Error(Token.Line, Token.Col, 'LUMI1008', 'expected a value before the end of the file');
+    Result.Kind := vkIdent;
+  end;
+end;
+
+(* a block: Property = value, Name: Type { .. }, inherited Name { .. } *)
+procedure TParser.ParseBlock(ANode: TObjNode);
+begin
+  var OpenLine := Token.Line;
+  var OpenCol := Token.Col;
+  if not Expect('{') then
+    Exit;
+  while not IsSymbol('}') do
+  begin
+    if Token.Kind = tkEnd then
     begin
-      Prop.Kind := vkNumber;
-      Prop.Value := Val;
+      Error(OpenLine, OpenCol, 'LUMI1008', Format('"%s" has no closing "}"', [ANode.Name]));
+      Exit;
+    end;
+    if Token.Kind <> tkName then
+    begin
+      Error(Token.Line, Token.Col, 'LUMI1008', 'expected "Property = value", "Name: Type {" or "inherited Name {", found "' +
+        Token.Text + '"');
+      Next;
+      Continue;
+    end;
+    var NameLine := Token.Line;
+    var NameCol := Token.Col;
+    if IsName('inherited') then
+    begin
+      Next;
+      var Child := TObjNode.Create;
+      Child.IsInherited := True;
+      Child.Name := Token.Text;
+      Child.Line := NameLine;
+      Child.Col := NameCol;
+      ANode.Children.Add(Child);
+      if Token.Kind <> tkName then
+        Error(Token.Line, Token.Col, 'LUMI1008', 'expected the name of an inherited component')
+      else
+        Next;
+      ParseBlock(Child);
+      Continue;
+    end;
+    var Name := Token.Text;
+    Next;
+    if IsSymbol(':') then
+    begin
+      Next;
+      var Child := TObjNode.Create;
+      Child.Name := Name;
+      Child.Line := NameLine;
+      Child.Col := NameCol;
+      ANode.Children.Add(Child);
+      if Token.Kind = tkName then
+      begin
+        Child.TypeName := Token.Text;
+        Next;
+      end
+      else
+        Error(Token.Line, Token.Col, 'LUMI1008', 'expected a component type after "' + Name + ':"');
+      ParseBlock(Child);
+    end
+    else if IsSymbol('=') then
+    begin
+      Next;
+      var Prop := ParseValue;
+      Prop.Name := Name;
+      Prop.Line := NameLine;
+      Prop.Col := NameCol;
+      ANode.Props.Add(Prop);
     end
     else
     begin
-      Prop.Kind := vkIdent;
-      Prop.Value := Val;
-      for I := 1 to Length(Val) do
-        if not IsIdentChar(Val[I]) then
-        begin
-          Error(LineNo, Indent + P + 1, 'LUMI1008', 'invalid value "' + Val + '"');
-          Break;
-        end;
+      Error(Token.Line, Token.Col, 'LUMI1008', Format('expected "=" or ":" after "%s"', [Name]));
+      if Token.Kind <> tkEnd then
+        Next;
     end;
-    Result.Props.Add(Prop);
   end;
-  Error(ALine, ACol, 'LUMI1008', 'object "' + Result.Name + '" has no matching "end"');
+  Next;
 end;
 
+{ the file: format 1, then form Name: Type [extends Base] and its block }
 function TParser.Parse(const AText: string): TObjNode;
-var
-  T: string;
 begin
   Result := nil;
-  Lines := TStringList.Create;
-  try
-    Lines.Text := AText;
-    LineNo := 0;
-    while LineNo < Lines.Count do
-    begin
-      T := Trim(Lines[LineNo]);
-      Inc(LineNo);
-      if (T = '') or T.StartsWith('//') then
-        Continue;
-      if not T.StartsWith('object ') then
-      begin
-        Error(LineNo, 1, 'LUMI1008', 'a form file starts with "object Name: ClassName"');
-        Exit;
-      end;
-      Result := ParseObject(T, LineNo, 1);
-      Break;
-    end;
-  finally
-    Lines.Free;
+  Source := AText;
+  Position := 1;
+  Line := 1;
+  Col := 1;
+  Next;
+  if not IsName('format') then
+  begin
+    Error(Token.Line, Token.Col, 'LUMI1011', 'a form file starts with "format ' + FormFormatVersion + '"');
+    Exit;
   end;
+  Next;
+  if (Token.Kind <> tkNumber) or (Token.Text <> FormFormatVersion) then
+  begin
+    Error(Token.Line, Token.Col, 'LUMI1011', Format('form file format "%s" is not supported (this build reads %s)',
+      [Token.Text, FormFormatVersion]));
+    Exit;
+  end;
+  Next;
+  if not IsName('form') then
+  begin
+    Error(Token.Line, Token.Col, 'LUMI1008', 'expected "form Name: Type {"');
+    Exit;
+  end;
+  Result := TObjNode.Create;
+  Result.Line := Token.Line;
+  Result.Col := Token.Col;
+  Next;
+  if Token.Kind = tkName then
+  begin
+    Result.Name := Token.Text;
+    Next;
+  end
+  else
+    Error(Token.Line, Token.Col, 'LUMI1008', 'expected the form''s name after "form"');
+  if Expect(':') then
+  begin
+    if Token.Kind = tkName then
+    begin
+      Result.TypeName := Token.Text;
+      Next;
+    end
+    else
+      Error(Token.Line, Token.Col, 'LUMI1008', 'expected the form''s type');
+  end;
+  if IsName('extends') then
+  begin
+    Next;
+    if Token.Kind = tkName then
+    begin
+      Result.BaseTypeName := Token.Text;
+      Next;
+    end
+    else
+      Error(Token.Line, Token.Col, 'LUMI1008', 'expected the base form''s type after "extends"');
+  end;
+  ParseBlock(Result);
+  if Token.Kind <> tkEnd then
+    Error(Token.Line, Token.Col, 'LUMI1008', 'unexpected text after the form''s closing "}"');
 end;
 
 { ---- checking and applying ---- }
@@ -310,7 +727,8 @@ type
     Fixups: array of TFixup;
     procedure Error(ALine, ACol: Integer; const ACode, AMsg: string);
     procedure CollectNames(ANode: TObjNode);
-    procedure WalkProps(AClass: TClass; AInstance: TObject; ANode: TObjNode);
+    procedure WalkProp(AClass: TClass; AInstance: TObject; AProp: TPropNode; const AName: string);
+    procedure WalkProps(AClass: TClass; AInstance: TObject; AProps: TList);
     procedure WalkChildren(AParentInstance: TComponent; ANode: TObjNode);
     procedure ResolveFixups;
   end;
@@ -321,18 +739,15 @@ begin
 end;
 
 procedure TWalker.CollectNames(ANode: TObjNode);
-var
-  I: Integer;
-  C: TObjNode;
 begin
-  for I := 0 to ANode.Children.Count - 1 do
+  for var Index := 0 to ANode.Children.Count - 1 do
   begin
-    C := TObjNode(ANode.Children[I]);
-    if Names.IndexOf(C.Name) >= 0 then
-      Error(C.Line, C.Col, 'LUMI1007', 'duplicate component name "' + C.Name + '"')
+    var Child := TObjNode(ANode.Children[Index]);
+    if Names.IndexOf(Child.Name) >= 0 then
+      Error(Child.Line, Child.Col, 'LUMI1007', 'duplicate component name "' + Child.Name + '"')
     else
-      Names.Add(C.Name);
-    CollectNames(C);
+      Names.Add(Child.Name);
+    CollectNames(Child);
   end;
 end;
 
@@ -341,180 +756,300 @@ begin
   Result := string(GetEnumName(TypeInfo(TTypeKind), Ord(AKind)));
 end;
 
-procedure TWalker.WalkProps(AClass: TClass; AInstance: TObject; ANode: TObjNode);
-var
-  I, N: Integer;
-  P: TPropNode;
-  PI: PPropInfo;
-  TD: PTypeInfo;
-  EnumVal: Integer;
-  IntVal: Int64;
-  FloatVal: Double;
-  Code: Pointer;
-  M: TMethod;
-  FS: TFormatSettings;
+const
+  ValueKindNames: array[TValueKind] of string = ('text', 'number', 'name', 'set', 'bundle', 'object', 'collection',
+    'file');
+
+{ the published properties a bundle value (x, y, ...) sets, in order }
+function BundleProps(AClass: TClass; const AName: string): TArray<string>;
 begin
-  FS := DefaultFormatSettings;
-  FS.DecimalSeparator := '.';
-  for I := 0 to ANode.Props.Count - 1 do
+  if SameText(AName, 'Bounds') then
+    Result := ['Left', 'Top', 'Width', 'Height']
+  else if SameText(AName, 'ClientSize') then
   begin
-    P := TPropNode(ANode.Props[I]);
-    PI := GetPropInfo(AClass, P.Name);
-    if PI = nil then
-    begin
-      Error(P.Line, P.Col, 'LUMI1002', Format('%s has no published property "%s"', [AClass.ClassName, P.Name]));
-      Continue;
-    end;
-    TD := PI^.PropType;
-    case TD^.Kind of
-      tkInteger, tkInt64, tkQWord, tkChar, tkWChar:
-        if (P.Kind <> vkNumber) or not TryStrToInt64(P.Value, IntVal) then
-          Error(P.Line, P.Col, 'LUMI1003', Format('%s.%s expects an integer, got %s', [AClass.ClassName, P.Name, P.Value]))
-        else if Apply then
-          SetInt64Prop(AInstance, PI, IntVal);
-      tkFloat:
-        if (P.Kind <> vkNumber) or not TryStrToFloat(P.Value, FloatVal, FS) then
-          Error(P.Line, P.Col, 'LUMI1003', Format('%s.%s expects a number, got %s', [AClass.ClassName, P.Name, P.Value]))
-        else if Apply then
-          SetFloatProp(AInstance, PI, FloatVal);
-      tkBool:
-        if not (SameText(P.Value, 'True') or SameText(P.Value, 'False')) or (P.Kind <> vkIdent) then
-          Error(P.Line, P.Col, 'LUMI1003', Format('%s.%s expects True or False, got %s', [AClass.ClassName, P.Name, P.Value]))
-        else if Apply then
-          SetOrdProp(AInstance, PI, Ord(SameText(P.Value, 'True')));
-      tkEnumeration:
-        begin
-          EnumVal := -1;
-          if P.Kind = vkIdent then
-            EnumVal := GetEnumValue(TD, P.Value);
-          if EnumVal < 0 then
-          begin
-            N := GetEnumNameCount(TD);
-            Error(P.Line, P.Col, 'LUMI1004', Format('%s.%s: "%s" is not a value of %s (%s .. %s)',
-              [AClass.ClassName, P.Name, P.Value, string(TD^.Name), GetEnumName(TD, 0), GetEnumName(TD, N - 1)]));
-          end
-          else if Apply then
-            SetOrdProp(AInstance, PI, EnumVal);
-        end;
-      tkSString, tkLString, tkAString, tkUString, tkWString:
-        if P.Kind <> vkString then
-          Error(P.Line, P.Col, 'LUMI1003', Format('%s.%s expects a quoted string, got %s', [AClass.ClassName, P.Name, P.Value]))
-        else if Apply then
-          SetUnicodeStrProp(AInstance, PI, P.Value);
-      tkMethod:
-        begin
-          Code := nil;
-          if P.Kind = vkIdent then
-            Code := RootClass.MethodAddress(ShortString(P.Value));
-          if Code = nil then
-            Error(P.Line, P.Col, 'LUMI1005', Format('%s.%s: %s has no published method "%s"',
-              [AClass.ClassName, P.Name, RootClass.ClassName, P.Value]))
-          else if Apply then
-          begin
-            M.Code := Code;
-            M.Data := Root;
-            SetMethodProp(AInstance, PI, M);
-          end;
-        end;
-      tkClass:
-        if (P.Kind <> vkIdent) or (Names.IndexOf(P.Value) < 0) then
-          Error(P.Line, P.Col, 'LUMI1006', Format('%s.%s: no component named "%s" in this form',
-            [AClass.ClassName, P.Name, P.Value]))
-        else if Apply then
-        begin
-          N := Length(Fixups);
-          SetLength(Fixups, N + 1);
-          Fixups[N].Instance := AInstance;
-          Fixups[N].Prop := PI;
-          Fixups[N].Target := P.Value;
-          Fixups[N].Line := P.Line;
-          Fixups[N].Col := P.Col;
-        end;
+    if GetPropInfo(AClass, 'ClientWidth') <> nil then
+      Result := ['ClientWidth', 'ClientHeight']
     else
-      Error(P.Line, P.Col, 'LUMI1003', Format('%s.%s: properties of kind %s cannot be set in a form file',
-        [AClass.ClassName, P.Name, KindName(TD^.Kind)]));
+      Result := ['Width', 'Height'];
+  end
+  else
+    Result := nil;
+end;
+
+procedure TWalker.WalkProps(AClass: TClass; AInstance: TObject; AProps: TList);
+begin
+  for var Index := 0 to AProps.Count - 1 do
+  begin
+    var Prop := TPropNode(AProps[Index]);
+    WalkProp(AClass, AInstance, Prop, Prop.Name);
+  end;
+end;
+
+procedure TWalker.WalkProp(AClass: TClass; AInstance: TObject; AProp: TPropNode; const AName: string);
+begin
+  var Settings := DefaultFormatSettings;
+  Settings.DecimalSeparator := '.';
+  var Owner := AClass.ClassName;
+
+  { Margins.Left = 4: the property of the object property }
+  var Dot := Pos('.', AName);
+  if Dot > 0 then
+  begin
+    var Head := Copy(AName, 1, Dot - 1);
+    var HeadInfo := GetPropInfo(AClass, Head);
+    if HeadInfo = nil then
+    begin
+      Error(AProp.Line, AProp.Col, 'LUMI1002', Format('%s has no published property "%s"', [Owner, Head]));
+      Exit;
     end;
+    if HeadInfo^.PropType^.Kind <> tkClass then
+    begin
+      Error(AProp.Line, AProp.Col, 'LUMI1003', Format('%s.%s is not an object: "%s" cannot be set',
+        [Owner, Head, AName]));
+      Exit;
+    end;
+    var SubInstance: TObject := nil;
+    if Apply and Assigned(AInstance) then
+      SubInstance := GetObjectProp(AInstance, HeadInfo);
+    WalkProp(GetTypeData(HeadInfo^.PropType)^.ClassType, SubInstance, AProp, Copy(AName, Dot + 1, MaxInt));
+    Exit;
+  end;
+
+  { Bounds = (x, y, w, h), ClientSize = (w, h) }
+  var Bundle := BundleProps(AClass, AName);
+  if Assigned(Bundle) then
+  begin
+    if (AProp.Kind <> vkTuple) or (AProp.Items.Count <> Length(Bundle)) then
+    begin
+      Error(AProp.Line, AProp.Col, 'LUMI1003', Format('%s.%s expects (%s)', [Owner, AName,
+        string.Join(', ', Bundle)]));
+      Exit;
+    end;
+    for var Index := 0 to High(Bundle) do
+      WalkProp(AClass, AInstance, TPropNode(AProp.Items[Index]), Bundle[Index]);
+    Exit;
+  end;
+
+  var Info := GetPropInfo(AClass, AName);
+  if Info = nil then
+  begin
+    Error(AProp.Line, AProp.Col, 'LUMI1002', Format('%s has no published property "%s"', [Owner, AName]));
+    Exit;
+  end;
+  if AProp.Kind = vkFile then
+  begin
+    Error(AProp.Line, AProp.Col, 'LUMI1013', Format('%s.%s: file(...) values are not supported yet', [Owner, AName]));
+    Exit;
+  end;
+  var TypeData := Info^.PropType;
+  case TypeData^.Kind of
+    tkInteger, tkInt64, tkQWord, tkChar, tkWChar:
+      begin
+        var IntValue: Int64;
+        if (AProp.Kind <> vkNumber) or not TryStrToInt64(AProp.Value, IntValue) then
+          Error(AProp.Line, AProp.Col, 'LUMI1003', Format('%s.%s expects an integer, got %s %s',
+            [Owner, AName, ValueKindNames[AProp.Kind], AProp.Value]))
+        else if Apply and Assigned(AInstance) then
+          SetInt64Prop(AInstance, Info, IntValue);
+      end;
+    tkFloat:
+      begin
+        var FloatValue: Double;
+        if (AProp.Kind <> vkNumber) or not TryStrToFloat(AProp.Value, FloatValue, Settings) then
+          Error(AProp.Line, AProp.Col, 'LUMI1003', Format('%s.%s expects a number, got %s %s',
+            [Owner, AName, ValueKindNames[AProp.Kind], AProp.Value]))
+        else if Apply and Assigned(AInstance) then
+          SetFloatProp(AInstance, Info, FloatValue);
+      end;
+    tkBool:
+      if (AProp.Kind <> vkIdent) or ((AProp.Value <> 'true') and (AProp.Value <> 'false')) then
+        Error(AProp.Line, AProp.Col, 'LUMI1003', Format('%s.%s expects true or false, got %s',
+          [Owner, AName, AProp.Value]))
+      else if Apply and Assigned(AInstance) then
+        SetOrdProp(AInstance, Info, Ord(AProp.Value = 'true'));
+    tkEnumeration:
+      begin
+        var EnumValue := -1;
+        if AProp.Kind = vkIdent then
+          EnumValue := GetEnumValue(TypeData, AProp.Value);
+        if EnumValue < 0 then
+        begin
+          var Count := GetEnumNameCount(TypeData);
+          Error(AProp.Line, AProp.Col, 'LUMI1004', Format('%s.%s: "%s" is not a value of %s (%s .. %s)',
+            [Owner, AName, AProp.Value, string(TypeData^.Name), GetEnumName(TypeData, 0),
+             GetEnumName(TypeData, Count - 1)]));
+        end
+        else if Apply and Assigned(AInstance) then
+          SetOrdProp(AInstance, Info, EnumValue);
+      end;
+    tkSet:
+      begin
+        var ElementType := GetTypeData(TypeData)^.CompType;
+        var Mask: Int64 := 0;
+        var Valid := AProp.Kind = vkSet;
+        if not Valid then
+          Error(AProp.Line, AProp.Col, 'LUMI1003', Format('%s.%s expects a set [..], got %s %s',
+            [Owner, AName, ValueKindNames[AProp.Kind], AProp.Value]))
+        else
+          for var Index := 0 to AProp.Items.Count - 1 do
+          begin
+            var Element := TPropNode(AProp.Items[Index]);
+            var Ordinal := if Element.Kind = vkIdent then GetEnumValue(ElementType, Element.Value) else -1;
+            if Ordinal < 0 then
+            begin
+              Error(Element.Line, Element.Col, 'LUMI1004', Format('%s.%s: "%s" is not a value of %s',
+                [Owner, AName, Element.Value, string(ElementType^.Name)]));
+              Valid := False;
+            end
+            else
+              Mask := Mask or (Int64(1) shl Ordinal);
+          end;
+        if Valid and Apply and Assigned(AInstance) then
+          SetOrdProp(AInstance, Info, Mask);
+      end;
+    tkSString, tkLString, tkAString, tkUString, tkWString:
+      if AProp.Kind <> vkString then
+        Error(AProp.Line, AProp.Col, 'LUMI1003', Format('%s.%s expects a quoted text, got %s %s',
+          [Owner, AName, ValueKindNames[AProp.Kind], AProp.Value]))
+      else if Apply and Assigned(AInstance) then
+        SetUnicodeStrProp(AInstance, Info, AProp.Value);
+    tkMethod:
+      begin
+        var Code: Pointer := nil;
+        if AProp.Kind = vkIdent then
+          Code := RootClass.MethodAddress(ShortString(AProp.Value));
+        if Code = nil then
+          Error(AProp.Line, AProp.Col, 'LUMI1005', Format('%s.%s: %s has no published method "%s"',
+            [Owner, AName, RootClass.ClassName, AProp.Value]))
+        else if Apply and Assigned(AInstance) then
+        begin
+          var Method: TMethod;
+          Method.Code := Code;
+          Method.Data := Root;
+          SetMethodProp(AInstance, Info, Method);
+        end;
+      end;
+    tkClass:
+      begin
+        var PropClass := GetTypeData(TypeData)^.ClassType;
+        case AProp.Kind of
+          vkIdent:
+            if Names.IndexOf(AProp.Value) < 0 then
+              Error(AProp.Line, AProp.Col, 'LUMI1006', Format('%s.%s: no component named "%s" in this form',
+                [Owner, AName, AProp.Value]))
+            else if Apply and Assigned(AInstance) then
+            begin
+              var Count := Length(Fixups);
+              SetLength(Fixups, Count + 1);
+              Fixups[Count].Instance := AInstance;
+              Fixups[Count].Prop := Info;
+              Fixups[Count].Target := AProp.Value;
+              Fixups[Count].Line := AProp.Line;
+              Fixups[Count].Col := AProp.Col;
+            end;
+          vkObject:
+            begin
+              var SubInstance: TObject := nil;
+              if Apply and Assigned(AInstance) then
+                SubInstance := GetObjectProp(AInstance, Info);
+              WalkProps(PropClass, SubInstance, AProp.Props);
+            end;
+          vkCollection:
+            if not PropClass.InheritsFrom(TCollection) then
+              Error(AProp.Line, AProp.Col, 'LUMI1003', Format('%s.%s is not a collection', [Owner, AName]))
+            else if Apply and Assigned(AInstance) then
+            begin
+              var Collection := TCollection(GetObjectProp(AInstance, Info));
+              Collection.Clear;
+              for var Index := 0 to AProp.Items.Count - 1 do
+              begin
+                var Item := Collection.Add;
+                WalkProps(Item.ClassType, Item, TPropNode(AProp.Items[Index]).Props);
+              end;
+            end;
+        else
+          Error(AProp.Line, AProp.Col, 'LUMI1003', Format('%s.%s expects a component name or { .. }, got %s',
+            [Owner, AName, ValueKindNames[AProp.Kind]]));
+        end;
+      end;
+  else
+    Error(AProp.Line, AProp.Col, 'LUMI1003', Format('%s.%s: properties of kind %s cannot be set in a form file',
+      [Owner, AName, KindName(TypeData^.Kind)]));
   end;
 end;
 
 procedure TWalker.WalkChildren(AParentInstance: TComponent; ANode: TObjNode);
-var
-  I: Integer;
-  C: TObjNode;
-  Cls: TPersistentClass;
-  Comp: TComponent;
-  Field: ^TComponent;
 begin
-  for I := 0 to ANode.Children.Count - 1 do
+  for var Index := 0 to ANode.Children.Count - 1 do
   begin
-    C := TObjNode(ANode.Children[I]);
-    Cls := GetClass(C.TypeName);
-    if (Cls = nil) or not Cls.InheritsFrom(TComponent) then
+    var Child := TObjNode(ANode.Children[Index]);
+    if Child.IsInherited then
     begin
-      Error(C.Line, C.Col, 'LUMI1001', Format('unknown component class "%s"', [C.TypeName]));
+      Error(Child.Line, Child.Col, 'LUMI1014', 'inherited components are not supported yet: "' + Child.Name + '"');
       Continue;
     end;
-    Comp := nil;
+    var ChildClass := GetClass(Child.TypeName);
+    if (ChildClass = nil) or not ChildClass.InheritsFrom(TComponent) then
+    begin
+      Error(Child.Line, Child.Col, 'LUMI1001', Format('unknown component class "%s"', [Child.TypeName]));
+      Continue;
+    end;
+    var Component: TComponent := nil;
     if Apply then
     begin
-      Comp := TComponentClass(Cls).Create(Root);
-      Comp.Name := C.Name;
-      Field := Root.FieldAddress(ShortString(C.Name));
+      Component := TComponentClass(ChildClass).Create(Root);
+      Component.Name := Child.Name;
+      var Field: ^TComponent := Root.FieldAddress(ShortString(Child.Name));
       if Assigned(Field) then
-        Field^ := Comp;
+        Field^ := Component;
       if Assigned(AParentInstance) then
-        TComponentAccess(Comp).SetParentComponent(AParentInstance);
+        TComponentAccess(Component).SetParentComponent(AParentInstance);
     end;
-    WalkProps(Cls, Comp, C);
-    WalkChildren(Comp, C);
+    WalkProps(ChildClass, Component, Child.Props);
+    WalkChildren(Component, Child);
   end;
 end;
 
 procedure TWalker.ResolveFixups;
-var
-  I: Integer;
-  Target: TComponent;
 begin
-  for I := 0 to High(Fixups) do
+  for var Index := 0 to High(Fixups) do
   begin
-    Target := Root.FindComponent(Fixups[I].Target);
+    var Target := Root.FindComponent(Fixups[Index].Target);
     if Target = nil then
-      Error(Fixups[I].Line, Fixups[I].Col, 'LUMI1006', 'no component named "' + Fixups[I].Target + '"')
+      Error(Fixups[Index].Line, Fixups[Index].Col, 'LUMI1006', 'no component named "' + Fixups[Index].Target + '"')
     else
-      SetObjectProp(Fixups[I].Instance, Fixups[I].Prop, Target);
+      SetObjectProp(Fixups[Index].Instance, Fixups[Index].Prop, Target);
   end;
 end;
 
 function Walk(ARootClass: TClass; ARoot: TComponent; const AText, AFileName: string): TFormDiagnostics;
-var
-  Parser: TParser;
-  W: TWalker;
-  Node: TObjNode;
 begin
-  Parser := TParser.Create;
-  W := TWalker.Create;
-  W.Names := TStringList.Create;
-  W.Names.CaseSensitive := False;
+  var Parser := TParser.Create;
+  var Walker := TWalker.Create;
+  Walker.Names := TStringList.Create;
+  Walker.Names.CaseSensitive := False;
   try
     Parser.FileName := AFileName;
-    Node := Parser.Parse(AText);
+    var Node := Parser.Parse(AText);
     try
       if Assigned(Node) then
       begin
         if not SameText(Node.TypeName, string(ARootClass.ClassName)) then
           Parser.Error(Node.Line, Node.Col, 'LUMI1009', Format('the file describes %s but is registered for %s',
             [Node.TypeName, ARootClass.ClassName]));
-        W.Parser := Parser;
-        W.Apply := Assigned(ARoot);
-        W.Root := ARoot;
-        W.RootClass := ARootClass;
-        W.CollectNames(Node);
+        if Node.BaseTypeName <> '' then
+          Parser.Error(Node.Line, Node.Col, 'LUMI1014', 'form inheritance (extends) is not supported yet');
+        Walker.Parser := Parser;
+        Walker.Apply := Assigned(ARoot);
+        Walker.Root := ARoot;
+        Walker.RootClass := ARootClass;
+        Walker.CollectNames(Node);
         if Length(Parser.Diags) = 0 then
         begin
-          W.WalkProps(ARootClass, ARoot, Node);
-          W.WalkChildren(ARoot, Node);
-          if W.Apply and (Length(Parser.Diags) = 0) then
-            W.ResolveFixups;
+          Walker.WalkProps(ARootClass, ARoot, Node.Props);
+          Walker.WalkChildren(ARoot, Node);
+          if Walker.Apply and (Length(Parser.Diags) = 0) then
+            Walker.ResolveFixups;
         end;
       end;
     finally
@@ -522,8 +1057,8 @@ begin
     end;
     Result := Parser.Diags;
   finally
-    W.Names.Free;
-    W.Free;
+    Walker.Names.Free;
+    Walker.Free;
     Parser.Free;
   end;
 end;
@@ -608,28 +1143,35 @@ begin
   Result := False;
 end;
 
-{ The component names a form file declares: "object Name: Class" lines. }
+procedure AddComponentNames(ANode: TObjNode; var ANames: TStringArray);
+begin
+  for var Index := 0 to ANode.Children.Count - 1 do
+  begin
+    var Child := TObjNode(ANode.Children[Index]);
+    SetLength(ANames, Length(ANames) + 1);
+    ANames[High(ANames)] := Child.Name;
+    AddComponentNames(Child, ANames);
+  end;
+end;
+
+{ The component names a form file declares (the #name selectors of its sheet). }
 function StyleFormNames(AFormClass: TClass): TStringArray;
-var
-  I: Integer;
-  L: TStringList;
-  S: string;
 begin
   Result := nil;
-  for I := 0 to GDefs.Count - 1 do
-    if AFormClass.InheritsFrom(TFormDef(GDefs[I]).FormClass) then
+  for var Index := 0 to GDefs.Count - 1 do
+    if AFormClass.InheritsFrom(TFormDef(GDefs[Index]).FormClass) then
     begin
-      L := TStringList.Create;
+      var Parser := TParser.Create;
       try
-        L.Text := TFormDef(GDefs[I]).Text;
-        for S in L do
-          if SameText(Copy(Trim(S), 1, 7), 'object ') and (Pos(':', S) > 0) then
-          begin
-            SetLength(Result, Length(Result) + 1);
-            Result[High(Result)] := Trim(Copy(Trim(S), 8, Pos(':', Trim(S)) - 8));
-          end;
+        var Node := Parser.Parse(TFormDef(GDefs[Index]).Text);
+        try
+          if Assigned(Node) then
+            AddComponentNames(Node, Result);
+        finally
+          Node.Free;
+        end;
       finally
-        L.Free;
+        Parser.Free;
       end;
     end;
 end;

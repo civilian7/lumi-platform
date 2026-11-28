@@ -1,0 +1,149 @@
+program FormFileApp;
+
+{ The form file syntax: every value kind loads into the components, and
+  malformed text gives its diagnostic code. Prints one line per check. }
+
+uses
+  SysUtils, Classes, UI.FormFile;
+
+type
+  TTestMode = (tmSlow, tmFast);
+  TTestOption = (toOne, toTwo, toThree);
+  TTestOptions = set of TTestOption;
+
+  TTestInner = class(TPersistent)
+  private
+    FX, FY: Integer;
+  published
+    property X: Integer read FX write FX;
+    property Y: Integer read FY write FY;
+  end;
+
+  TTestItem = class(TCollectionItem)
+  private
+    FCaption: string;
+    FSize: Integer;
+  published
+    property Caption: string read FCaption write FCaption;
+    property Size: Integer read FSize write FSize;
+  end;
+
+  TTestThing = class(TComponent)
+  private
+    FText, FNotes: string;
+    FCount, FLeft, FTop, FWidth, FHeight: Integer;
+    FRatio: Double;
+    FFlag: Boolean;
+    FMode: TTestMode;
+    FOptions: TTestOptions;
+    FInner: TTestInner;
+    FItems: TCollection;
+    FOnPing: TNotifyEvent;
+    FLink: TTestThing;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+  published
+    property Text: string read FText write FText;
+    property Notes: string read FNotes write FNotes;
+    property Count: Integer read FCount write FCount;
+    property Ratio: Double read FRatio write FRatio;
+    property Flag: Boolean read FFlag write FFlag;
+    property Mode: TTestMode read FMode write FMode;
+    property Options: TTestOptions read FOptions write FOptions;
+    property Left: Integer read FLeft write FLeft;
+    property Top: Integer read FTop write FTop;
+    property Width: Integer read FWidth write FWidth;
+    property Height: Integer read FHeight write FHeight;
+    property Inner: TTestInner read FInner;
+    property Items: TCollection read FItems;
+    property OnPing: TNotifyEvent read FOnPing write FOnPing;
+    property Link: TTestThing read FLink write FLink;
+  end;
+
+  TTestRoot = class(TComponent)
+  published
+    First, Second: TTestThing;
+    procedure Pinged(Sender: TObject);
+  end;
+
+constructor TTestThing.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FInner := TTestInner.Create;
+  FItems := TCollection.Create(TTestItem);
+end;
+
+destructor TTestThing.Destroy;
+begin
+  FItems.Free;
+  FInner.Free;
+  inherited Destroy;
+end;
+
+var
+  Pings: Integer = 0;
+
+procedure TTestRoot.Pinged(Sender: TObject);
+begin
+  Inc(Pings);
+end;
+
+{$embedstr TestFormText 'Test.form'}
+
+procedure Check(const AName: string; AOk: Boolean; const ADetail: string);
+begin
+  WriteLn(if AOk then 'ok   ' else 'FAIL ', AName, ': ', ADetail);
+end;
+
+{ the first diagnostic code of a malformed text }
+function FirstCode(const AText: string): string;
+begin
+  var Diags := CheckFormText(TTestRoot, AText, 'bad.form');
+  Result := if Length(Diags) > 0 then Format('%s@%d', [Diags[0].Code, Diags[0].Line]) else 'none';
+end;
+
+begin
+  RegisterFormClasses([TTestThing]);
+  RegisterFormDef(TTestRoot, TestFormText, 'Test.form');
+  { lumi build checks the registered forms through this }
+  if HandleFormCheck then
+    Exit;
+  var Diags := CheckRegisteredForms;
+  Check('check', Length(Diags) = 0, IntToStr(Length(Diags)) + ' diagnostics' +
+    (if Length(Diags) > 0 then ': ' + Diags[0].ToText else ''));
+  var Root := TTestRoot.Create(nil);
+  try
+    LoadRegisteredForm(Root);
+    var Thing := Root.First;
+    Check('text', Thing.Text = '한글 "인용"' + #9 + '탭 ' + UnicodeString(UCS4String([$1F600, 0])), Thing.Text);
+    Check('numbers', (Thing.Count = 42) and (Thing.Ratio = 2.5), Format('%d %g', [Thing.Count, Thing.Ratio]));
+    Check('bool and enum', Thing.Flag and (Thing.Mode = tmFast), BoolToStr(Thing.Flag, True));
+    Check('set', Thing.Options = [toOne, toThree], 'options');
+    Check('bundle', (Thing.Left = 1) and (Thing.Top = 2) and (Thing.Width = 30) and (Thing.Height = 40),
+      Format('%d %d %d %d', [Thing.Left, Thing.Top, Thing.Width, Thing.Height]));
+    Check('object and path', (Thing.Inner.X = 9) and (Thing.Inner.Y = 8), Format('%d %d', [Thing.Inner.X, Thing.Inner.Y]));
+    Check('collection', (Thing.Items.Count = 2) and (TTestItem(Thing.Items.Items[1]).Caption = '둘째') and
+      (TTestItem(Thing.Items.Items[1]).Size = 20), IntToStr(Thing.Items.Count) + ' items');
+    Check('text block', Thing.Notes = '첫 줄' + sLineBreak + '  들여쓴 줄', Thing.Notes.Replace(sLineBreak, '|'));
+    Thing.OnPing(Thing);
+    Check('event and reference', (Pings = 1) and (Thing.Link = Root.Second), 'pings=' + IntToStr(Pings));
+  finally
+    Root.Free;
+  end;
+  { malformed text: the code and the line it points at }
+  Check('no format line', FirstCode('form Root: TTestRoot {' + sLineBreak + '}') = 'LUMI1011@1',
+    FirstCode('form Root: TTestRoot {}'));
+  Check('unterminated text', FirstCode('format 1' + sLineBreak + 'form Root: TTestRoot {' + sLineBreak +
+    '  First: TTestThing {' + sLineBreak + '    Text = "abc' + sLineBreak + '  }' + sLineBreak + '}') = 'LUMI1008@4',
+    'got ' + FirstCode('format 1' + sLineBreak + 'form Root: TTestRoot {' + sLineBreak + '  First: TTestThing {' +
+    sLineBreak + '    Text = "abc' + sLineBreak + '  }' + sLineBreak + '}'));
+  Check('unclosed block', FirstCode('format 1' + sLineBreak + 'form Root: TTestRoot {' + sLineBreak +
+    '  First: TTestThing {' + sLineBreak + '}') = 'LUMI1008@2', 'brace');
+  Check('set member', FirstCode('format 1' + sLineBreak + 'form Root: TTestRoot {' + sLineBreak +
+    '  First: TTestThing {' + sLineBreak + '    Options = [toOne, toFour]' + sLineBreak + '  }' + sLineBreak + '}') =
+    'LUMI1004@4', 'toFour');
+  Check('bundle size', FirstCode('format 1' + sLineBreak + 'form Root: TTestRoot {' + sLineBreak +
+    '  First: TTestThing {' + sLineBreak + '    Bounds = (1, 2)' + sLineBreak + '  }' + sLineBreak + '}') = 'LUMI1003@4',
+    'two of four');
+end.

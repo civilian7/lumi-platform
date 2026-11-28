@@ -1,18 +1,20 @@
-object BadForm: TBadForm
-  Caption = '잘못된 폼'
-  object Ok: TButton
-    Caption = '확인'
+format 1
+
+form BadForm: TBadForm {
+  Caption = "잘못된 폼"
+  Ok: TButton {
+    Caption = "확인"
     Colour = 255
     OnClick = OkClick
-  end
-  object Cancel: TButton
+  }
+  Cancel: TButton {
     Align = alMiddle
     OnClick = CancelClick
-  end
-  object Nope: TNothing
-  end
-  object Grid: TGrid
+  }
+  Nope: TNothing {
+  }
+  Grid: TGrid {
     DataSource = NoSuchData
-    Width = 'wide'
-  end
-end
+    Width = "wide"
+  }
+}

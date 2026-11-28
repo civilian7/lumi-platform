@@ -53,12 +53,12 @@ check(code == 1 and ('ModeApp.pas', 3, 'LUMI0001') in codes_at(result), 'mode di
 code, result = lumi('build', ROOT / 'tests' / 'negative' / 'bad-form')
 got = codes_at(result)
 expected = {
-    ('BadForm.form', 5, 'LUMI1002'),   # Colour: no such property
-    ('BadForm.form', 9, 'LUMI1004'),   # Align = alMiddle: no such enum value
-    ('BadForm.form', 10, 'LUMI1005'),  # OnClick = CancelClick: no such handler
-    ('BadForm.form', 12, 'LUMI1001'),  # TNothing: no such class
-    ('BadForm.form', 15, 'LUMI1006'),  # DataSource = NoSuchData: no such component
-    ('BadForm.form', 16, 'LUMI1003'),  # Width = 'wide': not a number
+    ('BadForm.form', 7, 'LUMI1002'),   # Colour: no such property
+    ('BadForm.form', 11, 'LUMI1004'),  # Align = alMiddle: no such enum value
+    ('BadForm.form', 12, 'LUMI1005'),  # OnClick = CancelClick: no such handler
+    ('BadForm.form', 14, 'LUMI1001'),  # TNothing: no such class
+    ('BadForm.form', 17, 'LUMI1006'),  # DataSource = NoSuchData: no such component
+    ('BadForm.form', 18, 'LUMI1003'),  # Width = "wide": not a number
 }
 # 2c. every kind of style sheet mistake is a build error at its line (BadForm.css)
 expected_css = {
@@ -112,6 +112,15 @@ run = subprocess.run([str(ROOT / 'tests' / 'bundle' / 'out' / 'BundleApp.exe')],
                      creationflags=FLAGS)
 check(run.stdout.decode().strip() == 'ok TDataWindow 1 TForm', 'bundle: re-exported names and qualified names work',
       run.stdout.decode().strip())
+# 2e''. form file syntax: every value kind loads, malformed text gives its code
+code, result = lumi('build', ROOT / 'tests' / 'formfile')
+check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'form file: test form builds and checks clean',
+      str([d['message'] for d in result.get('diagnostics', [])]))
+run = subprocess.run([str(ROOT / 'tests' / 'formfile' / 'out' / 'FormFileApp.exe')], capture_output=True, timeout=60,
+                     creationflags=FLAGS)
+lines = run.stdout.decode('utf-8', 'replace').splitlines()
+check(len(lines) == 15 and all(line.startswith('ok') for line in lines), 'form file: every value kind and diagnostic',
+      '; '.join(line for line in lines if not line.startswith('ok')) or str(len(lines)))
 # 2f. application services: folders, settings, command line, window state,
 #     instances, elevated tasks (tests/app/app_services.py)
 code, result = lumi('build', ROOT / 'tests' / 'app')

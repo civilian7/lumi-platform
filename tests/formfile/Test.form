@@ -1,0 +1,36 @@
+format 1
+
+// every kind of value the syntax has
+form Root: TTestRoot {
+  First: TTestThing {
+    Text = "한글 \"인용\"\t탭 \u{1F600}"
+    Count = 42
+    Ratio = 2.5
+    Flag = true
+    Mode = tmFast
+    Options = [toOne, toThree]
+    Bounds = (1, 2, 30, 40)
+    Inner = { X = 7  Y = 8 }
+    Inner.X = 9
+    /* a collection of items */
+    Items = [
+      {
+        Caption = "첫째"
+        Size = 10
+      }
+      {
+        Caption = "둘째"
+        Size = 20
+      }
+    ]
+    Notes = """
+      첫 줄
+        들여쓴 줄
+      """
+    OnPing = Pinged
+    Link = Second
+  }
+  Second: TTestThing {
+    Text = ""
+  }
+}

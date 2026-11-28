@@ -94,6 +94,12 @@ function SaveFormFile(AForm: TComponent; const AOriginal: string = ''): string;
 { Apply a form file text to AForm (its base forms' files first): what a
   designer reloads after editing. Raises EFormFileError on diagnostics. }
 procedure LoadFormText(AForm: TComponent; const AText, AFileName: string);
+{ For a designer: the components a new AFormClass has before its own form
+  file (its base forms' and its constructor's) - kept, not deleted; and the
+  components of AForm that have no published field of that name (the unit
+  needs one: LUMI1012). }
+function BaseFormComponentNames(AFormClass: TClass): TStringArray;
+function ComponentsWithoutField(AForm: TComponent): TStringArray;
 
 implementation
 
@@ -1620,9 +1626,10 @@ begin
             if not SameValue(AInstance, APrototype, GetPropInfo(AInstance, BoundsName)) then
               Differs := True;
           if Differs then
-            Output.Add(Format('%sBounds = (%d, %d, %d, %d)', [Pad(AIndent),
-              GetOrdProp(AInstance, 'Left'), GetOrdProp(AInstance, 'Top'), GetOrdProp(AInstance, 'Width'),
-              GetOrdProp(AInstance, 'Height')]));
+            { integer or floating (a platform control's units are Single) }
+            Output.Add(Format('%sBounds = (%s, %s, %s, %s)', [Pad(AIndent),
+              ScalarText(AInstance, GetPropInfo(AInstance, 'Left'), 0), ScalarText(AInstance, GetPropInfo(AInstance, 'Top'), 0),
+              ScalarText(AInstance, GetPropInfo(AInstance, 'Width'), 0), ScalarText(AInstance, GetPropInfo(AInstance, 'Height'), 0)]));
           Continue;
         end;
         if SameText(Name, 'TabOrder') and (AExpectedTabOrder >= 0) and (Info^.PropType^.Kind in [tkInteger, tkInt64]) and
@@ -1951,7 +1958,46 @@ begin
   end;
 end;
 
-function SaveFormFile(AForm: TComponent; const AOriginal: string): string;begin
+function BaseFormComponentNames(AFormClass: TClass): TStringArray;
+begin
+  Result := nil;
+  GMakingPrototype := True;
+  var Prototype: TComponent;
+  try
+    Prototype := TComponentClass(AFormClass).Create(nil);
+  finally
+    GMakingPrototype := False;
+  end;
+  try
+    ApplyBaseForms(Prototype);
+    for var Index := 0 to Prototype.ComponentCount - 1 do
+      if Prototype.Components[Index].Name <> '' then
+        Result := Result + [Prototype.Components[Index].Name];
+  finally
+    Prototype.Free;
+  end;
+end;
+
+function ComponentsWithoutField(AForm: TComponent): TStringArray;
+begin
+  Result := nil;
+  var Fields := TStringList.Create;
+  try
+    Fields.CaseSensitive := False;
+    AddPublishedFields(AForm.ClassType, Fields);
+    for var Index := 0 to AForm.ComponentCount - 1 do
+    begin
+      var Name := AForm.Components[Index].Name;
+      if (Name <> '') and (Fields.IndexOfName(Name) < 0) then
+        Result := Result + [Name];
+    end;
+  finally
+    Fields.Free;
+  end;
+end;
+
+function SaveFormFile(AForm: TComponent; const AOriginal: string): string;
+begin
   { the prototype: a new instance with only the base forms' files }
   GMakingPrototype := True;
   var Prototype: TComponent;

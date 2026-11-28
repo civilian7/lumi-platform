@@ -1,0 +1,14 @@
+format 1
+
+// a form built on BaseDesign.form: what the designer edits
+form DesignForm: TDesignForm extends TBaseDesignForm {
+  Caption = "고객 입력"
+  NameLabel: TLabel {
+    Bounds = (16, 16, 120, 24)
+    Caption = "이름"
+  }
+  // the edit the test moves
+  NameEdit: TEdit {
+    Bounds = (16, 48, 200, 28)
+  }
+}

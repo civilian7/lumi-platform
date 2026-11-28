@@ -195,6 +195,14 @@ run = subprocess.run([str(ROOT / 'tests' / 'styles' / 'out' / 'StylesApp.exe')],
 style_lines = run.stdout.decode('utf-8', 'replace').splitlines()
 check(code == 0 and run.returncode == 0 and len(style_lines) == 19 and all(line.startswith('ok') for line in style_lines),
       'styles: states, variables and the listener', '; '.join(line for line in style_lines if not line.startswith('ok')) or str(len(style_lines)))
+# 2e'''''''. the form designer: select, drag on the grid, resize, keys, add, delete, inherited kept; one move, one line
+code, result = lumi('build', ROOT / 'tests' / 'designer')
+check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'designer: builds', str([d['message'] for d in result.get('diagnostics', [])]))
+designer_report = Path(tempfile.mkdtemp(prefix='designer-')) / 'report.txt'
+run = subprocess.run([str(ROOT / 'tests' / 'designer' / 'out' / 'DesignerApp.exe'), str(designer_report)], timeout=120, creationflags=FLAGS)
+designer_lines = designer_report.read_text(encoding='utf-8-sig').splitlines() if designer_report.exists() else []
+check(run.returncode == 0 and len(designer_lines) == 9 and all(line.startswith('ok') for line in designer_lines),
+      'designer: editing a form, saving it', '; '.join(l for l in designer_lines if not l.startswith('ok')) or 'exit %d, %d lines' % (run.returncode, len(designer_lines)))
 # 2e''''. pictures: file("...") in a form file is copied beside the program, checked, decoded and painted
 code, result = lumi('build', ROOT / 'tests' / 'image')
 check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'image: builds with its picture file',

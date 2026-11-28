@@ -1,0 +1,152 @@
+program DesignerApp;
+
+{ DesignerApp <report.txt>: a form open in the designer, driven by window
+  messages - select, drag on the grid, resize, keys, add, delete, the
+  inherited component kept; the saved form file changes by one line when
+  one control moves. One line per check, "ok" or "FAIL". }
+
+{$APPTYPE GUI}
+
+uses
+  SysUtils, Classes, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse, Win32.System.SystemServices, Win32.Macros,
+  UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, UI.FormFile, UI.Designer, DesignForms;
+
+var
+  Report: TStringList;
+  Failed, Changes: Integer;
+  Form: TDesignForm;
+  Designer: TFormDesigner;
+
+type
+  TChangeCounter = class
+    procedure Changed(Sender: TObject);
+  end;
+
+procedure TChangeCounter.Changed(Sender: TObject);
+begin
+  Inc(Changes);
+end;
+
+procedure Check(AOk: Boolean; const AName, ADetail: string);
+begin
+  Report.Add((if AOk then 'ok   ' else 'FAIL ') + AName + ': ' + ADetail);
+  if not AOk then
+    Inc(Failed);
+end;
+
+{ a mouse message at form coordinates X, Y }
+procedure Mouse(AMsg: Cardinal; X, Y: Single);
+begin
+  SendMessageW(Form.Handle, AMsg, if AMsg = WM_LBUTTONUP then 0 else MK_LBUTTON,
+    MAKELPARAM(Round(X * Form.Scale), Round(Y * Form.Scale)));
+end;
+
+procedure Drag(AFromX, AFromY, AToX, AToY: Single);
+begin
+  Mouse(WM_LBUTTONDOWN, AFromX, AFromY);
+  Mouse(WM_MOUSEMOVE, (AFromX + AToX) / 2, (AFromY + AToY) / 2);
+  Mouse(WM_MOUSEMOVE, AToX, AToY);
+  Mouse(WM_LBUTTONUP, AToX, AToY);
+end;
+
+{ the lines of B that are not in A, and of A not in B }
+function ChangedLines(const A, B: string): string;
+begin
+  Result := '';
+  var Before := A.Split([#10]);
+  var After := B.Split([#10]);
+  if Length(Before) <> Length(After) then
+    Exit('line count ' + IntToStr(Length(Before)) + ' -> ' + IntToStr(Length(After)));
+  for var Index := 0 to High(Before) do
+    if Before[Index] <> After[Index] then
+      Result := Result + '[' + Trim(Before[Index]) + ' -> ' + Trim(After[Index]) + ']';
+end;
+
+function PixelAt(X, Y: Single; const AFile: string): Cardinal;
+begin
+  Form.SaveScreenshot(AFile);
+  var Stream := TFileStream.Create(AFile, fmOpenRead);
+  try
+    var BitmapWidth, BitmapHeight: Integer;
+    Stream.Position := 18;
+    Stream.ReadBuffer(BitmapWidth, 4);
+    Stream.ReadBuffer(BitmapHeight, 4);
+    var PixelX := Round(X * Form.Scale);
+    var PixelY := Round(Y * Form.Scale);
+    Stream.Position := 14 + 40 + ((BitmapHeight - 1 - PixelY) * BitmapWidth + PixelX) * 4;
+    var Color: Cardinal;
+    Stream.ReadBuffer(Color, 4);
+    Result := Color and $FFFFFF;
+  finally
+    Stream.Free;
+  end;
+end;
+
+begin
+  Application.Initialize;
+  if HandleFormCheck then
+    Exit;
+  Application.Unattended := True;
+  Report := TStringList.Create;
+  Application.CreateForm(TDesignForm, DesignFormInstance);
+  Form := DesignFormInstance;
+  Form.Show;
+  Application.ProcessMessages;
+  Designer := TFormDesigner.Create(Form, DesignFormDefTextForTest);
+  var Counter := TChangeCounter.Create;
+  Designer.OnChange := Counter.Changed;
+  Form.Designer := Designer;
+
+  var Saved := Designer.Save;
+  var SavedDiags := CheckFormText(TDesignForm, Saved, 'DesignForm.form');
+  Check((Length(SavedDiags) = 0) and (Pos('extends TBaseDesignForm', Saved) > 0) and
+    (Pos('// the edit the test moves', Saved) > 0) and (Pos('OkButton', Saved) = 0),
+    'save: clean, extends, comments kept, the unchanged base component not written',
+    if Length(SavedDiags) > 0 then SavedDiags[0].ToText else Saved.Replace(#10, ' / '));
+
+  { drag the edit by (23, 9): on the grid of 4 it lands at (40, 56) }
+  Drag(116, 62, 139, 71);
+  Check((Designer.Selected = Form.NameEdit) and (Form.NameEdit.Left = 40) and (Form.NameEdit.Top = 56) and (Changes = 1),
+    'drag: selected, moved on the grid, one change', Format('left=%g top=%g changes=%d', [Form.NameEdit.Left,
+      Form.NameEdit.Top, Changes]));
+  var Moved := Designer.Save;
+  Check(ChangedLines(Saved, Moved) = '[Bounds = (16, 48, 200, 28) -> Bounds = (40, 56, 200, 28)]',
+    'save: moving one control changes one line', ChangedLines(Saved, Moved));
+
+  { the bottom-right square resizes }
+  Drag(40 + 200, 56 + 28, 40 + 219, 56 + 28);
+  Check((Form.NameEdit.Width = 220) and (Form.NameEdit.Height = 28) and (Form.NameEdit.Left = 40),
+    'resize: the corner square, on the grid', Format('%g x %g', [Form.NameEdit.Width, Form.NameEdit.Height]));
+
+  SendMessageW(Form.Handle, WM_KEYDOWN, VK_RIGHT, 0);
+  Check(Form.NameEdit.Left = 41, 'keys: an arrow moves one unit', FloatToStr(Form.NameEdit.Left));
+
+  { the base form's button: selected, not deleted, its handler not run }
+  Mouse(WM_LBUTTONDOWN, 340, 190);
+  Mouse(WM_LBUTTONUP, 340, 190);
+  SendMessageW(Form.Handle, WM_KEYDOWN, VK_DELETE, 0);
+  Check((Designer.Selected = Form.OkButton) and Designer.IsInherited(Form.OkButton) and
+    (Form.FindComponent('OkButton') <> nil) and (Form.Clicks = 0),
+    'inherited: selected, kept on Delete, no handler', Format('clicks=%d', [Form.Clicks]));
+
+  var Added := Designer.AddControl(TButton, nil, 17, 101);
+  var Missing := ComponentsWithoutField(Form);
+  Check((Added.Name = 'Button1') and (Added.Left = 16) and (Added.Top = 100) and (Length(Missing) = 1) and
+    (Missing[0] = 'Button1') and (Pos('Button1: TButton {', Designer.Save) > 0),
+    'add: named after its class, on the grid, saved, needs a field', Added.Name);
+  Check(Designer.DeleteSelected and (Form.FindComponent('Button1') = nil) and (Pos('Button1', Designer.Save) = 0),
+    'delete: gone from the form and the file', '');
+
+  { the selection is drawn: the frame left of the edit }
+  Designer.Select(Form.NameEdit);
+  var Shot := ChangeFileExt(ParamStr(1), '.bmp');
+  var FrameColor := PixelAt(Form.NameEdit.Left - 1, Form.NameEdit.Top + 10, Shot);
+  Check(FrameColor = $0067C0, 'overlay: the selection frame', '#' + IntToHex(FrameColor, 6));
+
+  Form.Designer := nil;
+  Designer.Free;
+  Counter.Free;
+  Report.SaveToFile(ParamStr(1), TEncoding.UTF8);
+  Report.Free;
+  ExitCode := if Failed > 0 then 1 else 0;
+end.

@@ -1,0 +1,12 @@
+format 1
+
+form BaseDesign: TBaseDesignForm {
+  Caption = "기준 폼"
+  Width = 420
+  Height = 260
+  OkButton: TButton {
+    Bounds = (300, 180, 96, 32)
+    Caption = "확인"
+    OnClick = OkClick
+  }
+}

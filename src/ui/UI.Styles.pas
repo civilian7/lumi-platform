@@ -87,6 +87,20 @@ function ComputeStyle(const AChain: array of TStyleNode; const APart: string; AF
 function StyleGeneration: Integer;
 procedure StylesChanged;
 
+{ Called after every StylesChanged (a sheet, the color scheme, Windows' theme
+  or accent color changed): for what draws with colors the cascade does not
+  reach - another component library's theme, for one. }
+type
+  TStyleListener = procedure;
+procedure AddStyleListener(AListener: TStyleListener);
+procedure RemoveStyleListener(AListener: TStyleListener);
+
+{ A custom property (--name) as the root sees it, var() resolved; '' when no
+  sheet defines it. AFormClass adds that form's sheets. }
+function StyleVariable(const AName: string; AFormClass: TClass = nil): string;
+{ The same, as a color: False when it is not defined or not a color. }
+function TryStyleVariableColor(const AName: string; out AColor: TStyleColor; AFormClass: TClass = nil): Boolean;
+
 type
   { light or dark: what light-dark(a, b) picks and which
     @media (prefers-color-scheme: ...) rules apply. csSystem follows the
@@ -216,9 +230,26 @@ var
   GSystemDark: Boolean;
   GSystemDarkGeneration: Integer;
 
+var
+  GListeners: array of TStyleListener;
+
 procedure StylesChanged;
 begin
   AtomicIncrement(GGeneration);
+  for var Listener in Copy(GListeners) do
+    Listener();
+end;
+
+procedure AddStyleListener(AListener: TStyleListener);
+begin
+  GListeners := GListeners + [AListener];
+end;
+
+procedure RemoveStyleListener(AListener: TStyleListener);
+begin
+  for var Index := High(GListeners) downto 0 do
+    if @GListeners[Index] = @AListener then
+      Delete(GListeners, Index, 1);
 end;
 
 procedure SetColorScheme(AScheme: TColorScheme);
@@ -1581,6 +1612,23 @@ begin
   finally
     LeaveCriticalSection(GLock);
   end;
+end;
+
+function StyleVariable(const AName: string; AFormClass: TClass): string;
+begin
+  Result := '';
+  var Node: TStyleNode := Default(TStyleNode);
+  Node.Types := ['Form'];
+  var Style := ComputeStyle([Node], '', AFormClass);
+  var Raw, Missing: string;
+  if VarValue(Style.Vars, AName, Raw) and not ResolveVars(Raw, Style.Vars, Result, Missing) then
+    Result := '';
+end;
+
+function TryStyleVariableColor(const AName: string; out AColor: TStyleColor; AFormClass: TClass): Boolean;
+begin
+  var Value := StyleVariable(AName, AFormClass);
+  Result := (Value <> '') and ParseColor(Value, AColor);
 end;
 
 { ---- build-time check ---- }

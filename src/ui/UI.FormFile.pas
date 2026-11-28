@@ -724,6 +724,8 @@ type
     Root: TComponent;
     RootClass: TClass;
     Names: TStringList;
+    { the base forms' components: name=type, for inherited blocks }
+    BaseComponents: TStringList;
     Fixups: array of TFixup;
     procedure Error(ALine, ACol: Integer; const ACode, AMsg: string);
     procedure CollectNames(ANode: TObjNode);
@@ -743,10 +745,12 @@ begin
   for var Index := 0 to ANode.Children.Count - 1 do
   begin
     var Child := TObjNode(ANode.Children[Index]);
-    if Names.IndexOf(Child.Name) >= 0 then
-      Error(Child.Line, Child.Col, 'LUMI1007', 'duplicate component name "' + Child.Name + '"')
-    else
-      Names.Add(Child.Name);
+    { an inherited block names a base form's component, not a new one }
+    if not Child.IsInherited then
+      if Names.IndexOf(Child.Name) >= 0 then
+        Error(Child.Line, Child.Col, 'LUMI1007', 'duplicate component name "' + Child.Name + '"')
+      else
+        Names.Add(Child.Name);
     CollectNames(Child);
   end;
 end;
@@ -985,7 +989,25 @@ begin
     var Child := TObjNode(ANode.Children[Index]);
     if Child.IsInherited then
     begin
-      Error(Child.Line, Child.Col, 'LUMI1014', 'inherited components are not supported yet: "' + Child.Name + '"');
+      { a component of a base form: its properties changed, children added }
+      var BaseIndex := BaseComponents.IndexOfName(Child.Name);
+      if BaseIndex < 0 then
+      begin
+        Error(Child.Line, Child.Col, 'LUMI1014', Format('the base form has no component "%s"', [Child.Name]));
+        Continue;
+      end;
+      var BaseClass := GetClass(BaseComponents.ValueFromIndex[BaseIndex]);
+      if BaseClass = nil then
+      begin
+        Error(Child.Line, Child.Col, 'LUMI1001', Format('unknown component class "%s"',
+          [BaseComponents.ValueFromIndex[BaseIndex]]));
+        Continue;
+      end;
+      var BaseComponent: TComponent := nil;
+      if Apply then
+        BaseComponent := Root.FindComponent(Child.Name);
+      WalkProps(BaseClass, BaseComponent, Child.Props);
+      WalkChildren(BaseComponent, Child);
       Continue;
     end;
     var ChildClass := GetClass(Child.TypeName);
@@ -1022,12 +1044,61 @@ begin
   end;
 end;
 
+function FindFormDef(AClass: TClass): TFormDef;
+begin
+  for var Index := 0 to GDefs.Count - 1 do
+    if TFormDef(GDefs[Index]).FormClass = AClass then
+      Exit(TFormDef(GDefs[Index]));
+  Result := nil;
+end;
+
+{ the components the form files of AClass and its ancestors declare: name=type }
+procedure AddFormComponents(AClass: TClass; AList: TStringList);
+
+  procedure AddNode(ANode: TObjNode);
+  begin
+    for var Index := 0 to ANode.Children.Count - 1 do
+    begin
+      var Child := TObjNode(ANode.Children[Index]);
+      if not Child.IsInherited then
+        AList.Values[Child.Name] := Child.TypeName;
+      AddNode(Child);
+    end;
+  end;
+
+begin
+  var Def := FindFormDef(AClass);
+  if Def = nil then
+    Exit;
+  var Parser := TParser.Create;
+  try
+    var Node := Parser.Parse(Def.Text);
+    try
+      if Assigned(Node) then
+      begin
+        if Node.BaseTypeName <> '' then
+          AddFormComponents(AClass.ClassParent, AList);
+        AddNode(Node);
+      end;
+    finally
+      Node.Free;
+    end;
+  finally
+    Parser.Free;
+  end;
+end;
+
+{ ARootClass: the class whose form file AText is (checked against its form
+  line); ARoot: the instance it is applied to (a descendant when a derived
+  form loads its bases), nil to check only }
 function Walk(ARootClass: TClass; ARoot: TComponent; const AText, AFileName: string): TFormDiagnostics;
 begin
   var Parser := TParser.Create;
   var Walker := TWalker.Create;
   Walker.Names := TStringList.Create;
   Walker.Names.CaseSensitive := False;
+  Walker.BaseComponents := TStringList.Create;
+  Walker.BaseComponents.CaseSensitive := False;
   try
     Parser.FileName := AFileName;
     var Node := Parser.Parse(AText);
@@ -1037,12 +1108,28 @@ begin
         if not SameText(Node.TypeName, string(ARootClass.ClassName)) then
           Parser.Error(Node.Line, Node.Col, 'LUMI1009', Format('the file describes %s but is registered for %s',
             [Node.TypeName, ARootClass.ClassName]));
-        if Node.BaseTypeName <> '' then
-          Parser.Error(Node.Line, Node.Col, 'LUMI1014', 'form inheritance (extends) is not supported yet');
         Walker.Parser := Parser;
+        { extends: the class's own parent, whose form file is there }
+        if Node.BaseTypeName <> '' then
+        begin
+          var ParentClass := ARootClass.ClassParent;
+          if not SameText(string(ParentClass.ClassName), Node.BaseTypeName) then
+            Parser.Error(Node.Line, Node.Col, 'LUMI1014', Format('%s extends %s, but its class derives from %s',
+              [Node.TypeName, Node.BaseTypeName, ParentClass.ClassName]))
+          else if FindFormDef(ParentClass) = nil then
+            Parser.Error(Node.Line, Node.Col, 'LUMI1014', Format('%s has no form file to extend', [Node.BaseTypeName]))
+          else
+          begin
+            AddFormComponents(ParentClass, Walker.BaseComponents);
+            for var Index := 0 to Walker.BaseComponents.Count - 1 do
+              Walker.Names.Add(Walker.BaseComponents.Names[Index]);
+          end;
+        end;
         Walker.Apply := Assigned(ARoot);
         Walker.Root := ARoot;
-        Walker.RootClass := ARootClass;
+        { handlers are looked up on the instance's class: a base form's handlers
+          are its methods too }
+        Walker.RootClass := if Assigned(ARoot) then ARoot.ClassType else ARootClass;
         Walker.CollectNames(Node);
         if Length(Parser.Diags) = 0 then
         begin
@@ -1057,6 +1144,7 @@ begin
     end;
     Result := Parser.Diags;
   finally
+    Walker.BaseComponents.Free;
     Walker.Names.Free;
     Walker.Free;
     Parser.Free;
@@ -1088,27 +1176,27 @@ begin
   GDefs.Add(D);
 end;
 
+{ a form and its bases: the base form files first, the class's own last }
 procedure LoadRegisteredForm(AForm: TComponent);
-var
-  I, J: Integer;
-  D: TFormDef;
-  Diags: TFormDiagnostics;
-  Msg: string;
 begin
-  for I := 0 to GDefs.Count - 1 do
+  var Chain: TArray<TFormDef> := nil;
+  var FormClass := AForm.ClassType;
+  while Assigned(FormClass) do
   begin
-    D := TFormDef(GDefs[I]);
-    if D.FormClass = AForm.ClassType then
+    var Def := FindFormDef(FormClass);
+    if Assigned(Def) then
+      Chain := [Def] + Chain;
+    FormClass := FormClass.ClassParent;
+  end;
+  for var Def in Chain do
+  begin
+    var Diags := Walk(Def.FormClass, AForm, Def.Text, Def.FileName);
+    if Length(Diags) > 0 then
     begin
-      Diags := Walk(D.FormClass, AForm, D.Text, D.FileName);
-      if Length(Diags) > 0 then
-      begin
-        Msg := '';
-        for J := 0 to High(Diags) do
-          Msg := Msg + Diags[J].ToText + LineEnding;
-        raise EFormFileError.Create(Msg);
-      end;
-      Exit;
+      var Message := '';
+      for var Diag in Diags do
+        Message := Message + Diag.ToText + LineEnding;
+      raise EFormFileError.Create(Message);
     end;
   end;
 end;

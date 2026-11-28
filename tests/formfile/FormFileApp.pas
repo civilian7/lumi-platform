@@ -67,6 +67,12 @@ type
     procedure Pinged(Sender: TObject);
   end;
 
+  { a form derived from TTestRoot: Derived.form extends Test.form }
+  TTestDerived = class(TTestRoot)
+  published
+    Third: TTestThing;
+  end;
+
 constructor TTestThing.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
@@ -90,6 +96,7 @@ begin
 end;
 
 {$embedstr TestFormText 'Test.form'}
+{$embedstr DerivedFormText 'Derived.form'}
 
 procedure Check(const AName: string; AOk: Boolean; const ADetail: string);
 begin
@@ -106,6 +113,7 @@ end;
 begin
   RegisterFormClasses([TTestThing]);
   RegisterFormDef(TTestRoot, TestFormText, 'Test.form');
+  RegisterFormDef(TTestDerived, DerivedFormText, 'Derived.form');
   { lumi build checks the registered forms through this }
   if HandleFormCheck then
     Exit;
@@ -131,6 +139,17 @@ begin
   finally
     Root.Free;
   end;
+  { the derived form: the base's form first, then its changes and additions }
+  var Derived := TTestDerived.Create(nil);
+  try
+    LoadRegisteredForm(Derived);
+    var Extra := TTestThing(Derived.FindComponent('Extra'));
+    Check('inherited', (Derived.First.Count = 99) and (Derived.First.Mode = tmFast) and Assigned(Extra) and
+      (Extra.Text = '추가') and Assigned(Derived.Third) and (Derived.Third.Link = Derived.First),
+      Format('count=%d extra=%s', [Derived.First.Count, BoolToStr(Assigned(Extra), True)]));
+  finally
+    Derived.Free;
+  end;
   { malformed text: the code and the line it points at }
   Check('no format line', FirstCode('form Root: TTestRoot {' + sLineBreak + '}') = 'LUMI1011@1',
     FirstCode('form Root: TTestRoot {}'));
@@ -143,6 +162,12 @@ begin
   Check('set member', FirstCode('format 1' + sLineBreak + 'form Root: TTestRoot {' + sLineBreak +
     '  First: TTestThing {' + sLineBreak + '    Options = [toOne, toFour]' + sLineBreak + '  }' + sLineBreak + '}') =
     'LUMI1004@4', 'toFour');
+  Check('inherited unknown', CheckFormText(TTestDerived, 'format 1' + sLineBreak +
+    'form Derived: TTestDerived extends TTestRoot {' + sLineBreak + '  inherited Missing {' + sLineBreak + '  }' +
+    sLineBreak + '}', 'bad.form')[0].Code = 'LUMI1014', 'the base form has no Missing');
+  Check('wrong base', CheckFormText(TTestDerived, 'format 1' + sLineBreak +
+    'form Derived: TTestDerived extends TTestThing {' + sLineBreak + '}', 'bad.form')[0].Code = 'LUMI1014',
+    'extends a class that is not the parent');
   Check('bundle size', FirstCode('format 1' + sLineBreak + 'form Root: TTestRoot {' + sLineBreak +
     '  First: TTestThing {' + sLineBreak + '    Bounds = (1, 2)' + sLineBreak + '  }' + sLineBreak + '}') = 'LUMI1003@4',
     'two of four');

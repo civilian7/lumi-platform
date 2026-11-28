@@ -1,0 +1,14 @@
+format 1
+
+// a form that extends Test.form's: changes a base component, adds new ones
+form Derived: TTestDerived extends TTestRoot {
+  inherited First {
+    Count = 99
+    Extra: TTestThing {
+      Text = "추가"
+    }
+  }
+  Third: TTestThing {
+    Link = First
+  }
+}

@@ -119,7 +119,7 @@ check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'form fi
 run = subprocess.run([str(ROOT / 'tests' / 'formfile' / 'out' / 'FormFileApp.exe')], capture_output=True, timeout=60,
                      creationflags=FLAGS)
 lines = run.stdout.decode('utf-8', 'replace').splitlines()
-check(len(lines) == 15 and all(line.startswith('ok') for line in lines), 'form file: every value kind and diagnostic',
+check(len(lines) == 18 and all(line.startswith('ok') for line in lines), 'form file: every value kind and diagnostic',
       '; '.join(line for line in lines if not line.startswith('ok')) or str(len(lines)))
 # 2f. application services: folders, settings, command line, window state,
 #     instances, elevated tasks (tests/app/app_services.py)

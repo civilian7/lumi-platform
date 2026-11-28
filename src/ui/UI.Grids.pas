@@ -74,6 +74,9 @@ type
 
 implementation
 
+uses
+  UI.FormFile;
+
 const
   RowH = 28;
   HeaderH = 30;
@@ -413,6 +416,6 @@ function TGrid.AutomationKind: TAutomationKind; begin Result := akDataGrid; end;
 function TGrid.AutomationName: string; begin Result := ''; end;
 
 initialization
-  RegisterClasses([TGrid]);
+  RegisterFormClasses([TGrid]);
 
 end.

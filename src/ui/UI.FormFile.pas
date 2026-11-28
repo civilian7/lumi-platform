@@ -74,6 +74,12 @@ function ResolveFormFile(const AFormFileName, APath: string): string;
 
 { The syntax of a form file only, no class needed (converted files, editors). }
 function CheckFormSyntax(const AText, AFileName: string): TFormDiagnostics;
+{ The schema of the form files as JSON: every registered form (class, file,
+  base) and every class a form file can name or reach, with its published
+  properties (kind, enumeration and set members, the class of an object).
+  --formcheck writes it beside its report as formschema.json, for editors
+  (completion) and tools. }
+function FormSchemaJson: string;
 { Register component classes usable in form files. }
 procedure RegisterFormClasses(const AClasses: array of TPersistentClass);
 { AForm as a form file in the platform's syntax, written the one way: only the
@@ -1913,6 +1919,9 @@ begin
         Out.Add(']');
         Out.WriteBOM := False;
         Out.SaveToFile(ParamStr(ParamCount), TEncoding.UTF8);
+        { the schema beside the report: what an editor completes form files with }
+        Out.Text := FormSchemaJson;
+        Out.SaveToFile(ExtractFilePath(ExpandFileName(ParamStr(ParamCount))) + 'formschema.json', TEncoding.UTF8);
       finally
         Out.Free;
       end;
@@ -1921,13 +1930,167 @@ begin
     end;
 end;
 
+var
+  GFormClasses: TList;
+
 procedure RegisterFormClasses(const AClasses: array of TPersistentClass);
 var
   C: TPersistentClass;
 begin
+  if GFormClasses = nil then
+    GFormClasses := TList.Create;
   for C in AClasses do
+  begin
     if GetClass(string(C.ClassName)) = nil then
       RegisterClass(C);
+    if GFormClasses.IndexOf(C) < 0 then
+      GFormClasses.Add(C);
+  end;
+end;
+
+{ the classes a form file can name or reach, by name }
+procedure AddSchemaClass(AClass: TClass; AClasses: TStringList);
+begin
+  if (AClass = nil) or not AClass.InheritsFrom(TPersistent) or (AClasses.IndexOf(AClass.ClassName) >= 0) then
+    Exit;
+  AClasses.AddObject(AClass.ClassName, TObject(AClass));
+  { the component fields of a form class }
+  var Current := AClass;
+  while Assigned(Current) and (Current <> TComponent) do
+  begin
+    var Table := PVmtFieldTable(PVmt(Current)^.vFieldTable);
+    if Assigned(Table) and Assigned(Table^.ClassTab) then
+      for var Index := 0 to Table^.ClassTab^.Count - 1 do
+        AddSchemaClass(TClass(Pointer(Table^.ClassTab^.ClassRef[Index])^), AClasses);
+    Current := Current.ClassParent;
+  end;
+  { the classes of its object properties }
+  var Count := GetPropList(AClass.ClassInfo, tkAny, nil, False);
+  if Count = 0 then
+    Exit;
+  var List: PPropList;
+  GetMem(List, Count * SizeOf(PPropInfo));
+  try
+    GetPropList(AClass.ClassInfo, tkAny, List, False);
+    for var Index := 0 to Count - 1 do
+      if List^[Index]^.PropType^.Kind = tkClass then
+        AddSchemaClass(GetTypeData(List^[Index]^.PropType)^.ClassType, AClasses);
+  finally
+    FreeMem(List);
+  end;
+end;
+
+function MemberNames(ATypeInfo: PTypeInfo): string;
+begin
+  Result := '';
+  var Data := GetTypeData(ATypeInfo);
+  for var Ordinal := Data^.MinValue to Data^.MaxValue do
+    Result := Result + (if Result = '' then '' else ',') + '"' + JsonEscape(GetEnumName(ATypeInfo, Ordinal)) + '"';
+end;
+
+function PropSchemaJson(AInfo: PPropInfo): string;
+begin
+  var TypeInfo := AInfo^.PropType;
+  var Kind := '';
+  var Extra := '';
+  case TypeInfo^.Kind of
+    tkInteger, tkInt64, tkQWord, tkChar, tkWChar: Kind := 'integer';
+    tkFloat: Kind := 'number';
+    tkBool: Kind := 'boolean';
+    tkSString, tkLString, tkAString, tkUString, tkWString: Kind := 'text';
+    tkEnumeration:
+      begin
+        Kind := 'enum';
+        Extra := ',"values":[' + MemberNames(TypeInfo) + ']';
+      end;
+    tkSet:
+      begin
+        Kind := 'set';
+        Extra := ',"values":[' + MemberNames(GetTypeData(TypeInfo)^.CompType) + ']';
+      end;
+    tkMethod: Kind := 'event';
+    tkClass:
+      begin
+        var PropClass := GetTypeData(TypeInfo)^.ClassType;
+        if PropClass.InheritsFrom(TComponent) then
+          Kind := 'reference'
+        else if PropClass.InheritsFrom(TCollection) then
+          Kind := 'collection'
+        else if PropClass.InheritsFrom(TStrings) then
+          Kind := 'lines'
+        else if PropClass.InheritsFrom(TPicture) then
+          Kind := 'picture'
+        else
+          Kind := 'object';
+        Extra := ',"class":"' + JsonEscape(PropClass.ClassName) + '"';
+      end;
+  else
+    Kind := 'other';
+  end;
+  Result := '{"name":"' + JsonEscape(string(AInfo^.Name)) + '","kind":"' + Kind + '"' + Extra + '}';
+end;
+
+function FormSchemaJson: string;
+begin
+  var Classes := TStringList.Create;
+  var Output := TStringList.Create;
+  try
+    Classes.Sorted := True;
+    Classes.CaseSensitive := False;
+    if Assigned(GFormClasses) then
+      for var Index := 0 to GFormClasses.Count - 1 do
+        AddSchemaClass(TClass(GFormClasses[Index]), Classes);
+    Output.Add('{"format":1,"forms":[');
+    if Assigned(GDefs) then
+      for var Index := 0 to GDefs.Count - 1 do
+      begin
+        var Def := TFormDef(GDefs[Index]);
+        AddSchemaClass(Def.FormClass, Classes);
+        var BaseName := if Assigned(Def.FormClass.ClassParent) then Def.FormClass.ClassParent.ClassName else '';
+        { its component fields (name: class), the base forms' too: what an inherited block is }
+        var Fields := TStringList.Create;
+        var FieldsJson := '';
+        try
+          AddPublishedFields(Def.FormClass, Fields);
+          for var FieldIndex := 0 to Fields.Count - 1 do
+            FieldsJson := FieldsJson + (if FieldsJson = '' then '' else ',') + '"' + JsonEscape(Fields.Names[FieldIndex]) +
+              '":"' + JsonEscape(Fields.ValueFromIndex[FieldIndex]) + '"';
+        finally
+          Fields.Free;
+        end;
+        Output.Add(Format('  {"class":"%s","file":"%s","base":"%s","fields":{%s}}%s', [JsonEscape(Def.FormClass.ClassName),
+          JsonEscape(Def.FileName), JsonEscape(BaseName), FieldsJson, if Index < GDefs.Count - 1 then ',' else '']));
+      end;
+    Output.Add('],"classes":{');
+    for var Index := 0 to Classes.Count - 1 do
+    begin
+      var SchemaClass := TClass(Classes.Objects[Index]);
+      var Props := '';
+      var Count := GetPropList(SchemaClass.ClassInfo, tkAny, nil, False);
+      if Count > 0 then
+      begin
+        var List: PPropList;
+        GetMem(List, Count * SizeOf(PPropInfo));
+        try
+          GetPropList(SchemaClass.ClassInfo, tkAny, List, False);
+          for var PropIndex := 0 to Count - 1 do
+            Props := Props + (if Props = '' then '' else ',') + PropSchemaJson(List^[PropIndex]);
+        finally
+          FreeMem(List);
+        end;
+      end;
+      var ParentName := if Assigned(SchemaClass.ClassParent) then SchemaClass.ClassParent.ClassName else '';
+      Output.Add(Format('  "%s":{"parent":"%s","component":%s,"props":[%s]}%s', [JsonEscape(SchemaClass.ClassName),
+        JsonEscape(ParentName), if SchemaClass.InheritsFrom(TComponent) then 'true' else 'false', Props,
+        if Index < Classes.Count - 1 then ',' else '']));
+    end;
+    Output.Add('}}');
+    Output.LineBreak := #10;
+    Result := Output.Text;
+  finally
+    Output.Free;
+    Classes.Free;
+  end;
 end;
 
 var

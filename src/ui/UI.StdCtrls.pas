@@ -111,6 +111,9 @@ type
 
 implementation
 
+uses
+  UI.FormFile;
+
 { TLabel }
 
 { TImage }
@@ -469,6 +472,6 @@ begin
 end;
 
 initialization
-  RegisterClasses([TLabel, TButton, TEdit, TImage]);
+  RegisterFormClasses([TLabel, TButton, TEdit, TImage]);
 
 end.

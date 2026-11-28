@@ -328,6 +328,349 @@ begin
   end;
 end;
 
+{ ---- completion in form files ----
+  What a form file can say comes from the program itself: the build's form
+  check writes out\formschema.json (UI.FormFile.FormSchemaJson) - the forms,
+  their component fields, and every class with its published properties.
+  The block the cursor is in is found by reading the text before it. }
+
+type
+  TDocText = class
+    Text: string;
+  end;
+
+var
+  Docs: TStringList;   // uri -> TDocText, the editor's current text
+
+function DocText(const AUri: string): string;
+begin
+  var Index := Docs.IndexOf(AUri);
+  if Index >= 0 then
+    Exit(TDocText(Docs.Objects[Index]).Text);
+  Result := '';
+  var Path := UriToPath(AUri);
+  if FileExists(Path) then
+  begin
+    var Lines := TStringList.Create;
+    try
+      Lines.LoadFromFile(Path, TEncoding.UTF8);
+      Result := Lines.Text;
+    finally
+      Lines.Free;
+    end;
+  end;
+end;
+
+procedure SetDocText(const AUri, AText: string);
+begin
+  var Index := Docs.IndexOf(AUri);
+  if Index < 0 then
+    Index := Docs.AddObject(AUri, TDocText.Create);
+  TDocText(Docs.Objects[Index]).Text := AText;
+end;
+
+function LoadSchema(const ADocPath: string): TJSONObject;
+begin
+  Result := nil;
+  var Dir := ProjectDirOf(ADocPath);
+  if Dir = '' then
+    Exit;
+  var SchemaFile := IncludeTrailingPathDelimiter(Dir) + 'out\formschema.json';
+  if not FileExists(SchemaFile) then
+    Exit;
+  var Lines := TStringList.Create;
+  try
+    Lines.LoadFromFile(SchemaFile, TEncoding.UTF8);
+    var Data := GetJSON(UTF8Encode(Lines.Text));
+    if Data is TJSONObject then
+      Result := TJSONObject(Data)
+    else
+      Data.Free;
+  finally
+    Lines.Free;
+  end;
+end;
+
+function SchemaClass(ASchema: TJSONObject; const AName: string): TJSONObject;
+begin
+  Result := nil;
+  var Classes := ASchema.Find('classes');
+  if (AName <> '') and (Classes is TJSONObject) and (TJSONObject(Classes).Find(UTF8Encode(AName)) is TJSONObject) then
+    Result := TJSONObject(TJSONObject(Classes).Find(UTF8Encode(AName)));
+end;
+
+function SchemaProp(ASchema: TJSONObject; const AClassName, AProp: string): TJSONObject;
+begin
+  Result := nil;
+  var ClassInfo := SchemaClass(ASchema, AClassName);
+  if ClassInfo = nil then
+    Exit;
+  var Props := ClassInfo.Find('props');
+  if Props is TJSONArray then
+    for var Index := 0 to TJSONArray(Props).Count - 1 do
+      if SameText(JStr(TJSONArray(Props).Objects[Index], 'name'), AProp) then
+        Exit(TJSONArray(Props).Objects[Index]);
+end;
+
+{ is AClass one of the forms? }
+function IsFormClass(ASchema: TJSONObject; const AClass: string): Boolean;
+begin
+  Result := False;
+  var Forms := ASchema.Find('forms');
+  if Forms is TJSONArray then
+    for var Index := 0 to TJSONArray(Forms).Count - 1 do
+      if SameText(JStr(TJSONArray(Forms).Objects[Index], 'class'), AClass) then
+        Exit(True);
+end;
+
+{ the class of a component field of the form class (an inherited block) }
+function FieldClass(ASchema: TJSONObject; const AFormClass, AField: string): string;
+begin
+  Result := '';
+  var Forms := ASchema.Find('forms');
+  if not (Forms is TJSONArray) then
+    Exit;
+  for var Index := 0 to TJSONArray(Forms).Count - 1 do
+  begin
+    var Form := TJSONArray(Forms).Objects[Index];
+    if SameText(JStr(Form, 'class'), AFormClass) and (Form.Find('fields') is TJSONObject) then
+      Exit(JStr(TJSONObject(Form.Find('fields')), AField));
+  end;
+end;
+
+function IsIdentChar(C: Char): Boolean;
+begin
+  Result := C in ['A'..'Z', 'a'..'z', '0'..'9', '_'];
+end;
+
+{ The classes of the blocks open before the text's end (innermost last; ''
+  where not known, '[' for a [ ] list); ARoot gets the form's class.
+  Strings and comments are skipped. }
+function OpenBlocks(const AText: string; ASchema: TJSONObject; out ARoot: string): TStringList;
+begin
+  Result := TStringList.Create;
+  ARoot := '';
+  var Recent := TStringList.Create;   // the tokens since the last brace
+  try
+    var Index := 1;
+    while Index <= Length(AText) do
+    begin
+      var Ch := AText[Index];
+      if (Ch = '/') and (Index < Length(AText)) and (AText[Index + 1] = '/') then
+      begin
+        while (Index <= Length(AText)) and (AText[Index] <> #10) do
+          Inc(Index);
+        Continue;
+      end;
+      if (Ch = '/') and (Index < Length(AText)) and (AText[Index + 1] = '*') then
+      begin
+        var Close := Pos('*/', AText, Index + 2);
+        Index := if Close = 0 then Length(AText) + 1 else Close + 2;
+        Continue;
+      end;
+      if Ch = '"' then
+      begin
+        if Copy(AText, Index, 3) = '"""' then
+        begin
+          var Close := Pos('"""', AText, Index + 3);
+          Index := if Close = 0 then Length(AText) + 1 else Close + 3;
+        end
+        else
+        begin
+          Inc(Index);
+          while (Index <= Length(AText)) and not (AText[Index] in ['"', #10]) do
+            Inc(Index, if AText[Index] = '\' then 2 else 1);
+          Inc(Index);
+        end;
+        Recent.Add('"');
+        Continue;
+      end;
+      if IsIdentChar(Ch) then
+      begin
+        var Start := Index;
+        while (Index <= Length(AText)) and IsIdentChar(AText[Index]) do
+          Inc(Index);
+        Recent.Add(Copy(AText, Start, Index - Start));
+        Continue;
+      end;
+      case Ch of
+        '{':
+          begin
+            var Count := Recent.Count;
+            var Opened := '';
+            if (Count >= 3) and (Recent[Count - 2] = 'extends') then
+              Opened := Recent[Count - 3]
+            else if (Count >= 3) and (Recent[Count - 2] = ':') then
+              Opened := Recent[Count - 1]
+            else if (Count >= 2) and (Recent[Count - 2] = 'inherited') then
+              Opened := FieldClass(ASchema, ARoot, Recent[Count - 1])
+            else if (Count >= 2) and (Recent[Count - 1] = '=') and (Result.Count > 0) then
+            begin
+              var Prop := SchemaProp(ASchema, Result[Result.Count - 1], Recent[Count - 2]);
+              if Assigned(Prop) then
+                Opened := JStr(Prop, 'class');
+            end;
+            if (Result.Count = 0) and (ARoot = '') then
+              ARoot := Opened;
+            Result.Add(Opened);
+            Recent.Clear;
+          end;
+        '}':
+          begin
+            if (Result.Count > 0) and (Result[Result.Count - 1] <> '[') then
+              Result.Delete(Result.Count - 1);
+            Recent.Clear;
+          end;
+        '[':
+          begin
+            Result.Add('[');
+            Recent.Clear;
+          end;
+        ']':
+          begin
+            if (Result.Count > 0) and (Result[Result.Count - 1] = '[') then
+              Result.Delete(Result.Count - 1);
+            Recent.Clear;
+          end;
+        ':', '=':
+          Recent.Add(Ch);
+        #10:
+          { a property's value ends with its line: what follows is not "Name =" any more }
+          if (Recent.Count > 0) and (Recent[Recent.Count - 1] <> ':') and (Recent[Recent.Count - 1] <> '=') then
+            Recent.Clear;
+      end;
+      Inc(Index);
+    end;
+  finally
+    Recent.Free;
+  end;
+end;
+
+function Item(const ALabel: string; AKind: Integer; const ADetail: string): TJSONObject;
+begin
+  Result := TJSONObject.Create(['label', TJSONString.Create(UTF8Encode(ALabel)), 'kind', AKind,
+    'detail', TJSONString.Create(UTF8Encode(ADetail))]);
+end;
+
+const
+  KindValue = 12;
+  KindClass = 7;
+  KindProperty = 10;
+  KindEnumMember = 20;
+  KindReference = 18;
+  KindSnippet = 15;
+
+function Completion(AParams: TJSONObject): TJSONObject;
+begin
+  var Items := TJSONArray.Create;
+  Result := TJSONObject.Create(['isIncomplete', False, 'items', Items]);
+  var Uri := JStr(TJSONObject(AParams.FindPath('textDocument')), 'uri');
+  if not SameText(ExtractFileExt(UriToPath(Uri)), '.form') then
+    Exit;
+  var Schema := LoadSchema(UriToPath(Uri));
+  if Schema = nil then
+    Exit;
+  try
+    var Text := DocText(Uri).Replace(#13, '');
+    var LineIndex := JInt(TJSONObject(AParams.FindPath('position')), 'line', 0);
+    var Column := JInt(TJSONObject(AParams.FindPath('position')), 'character', 0);
+    var Lines := Text.Split([#10]);
+    if LineIndex > High(Lines) then
+      Exit;
+    var Before := '';
+    for var Index := 0 to LineIndex - 1 do
+      Before := Before + Lines[Index] + #10;
+    var LinePrefix := Copy(Lines[LineIndex], 1, Column);
+    var Root: string;
+    var Blocks := OpenBlocks(Before + LinePrefix, Schema, Root);
+    try
+      var Current := if Blocks.Count > 0 then Blocks[Blocks.Count - 1] else '';
+      var Trimmed := Trim(LinePrefix);
+      var Equals := Pos('=', Trimmed);
+      var Colon := Pos(':', Trimmed);
+      if Equals > 0 then
+      begin
+        { a value: Name = | ; inside a set: Name = [a, | }
+        var PropName := Trim(Copy(Trimmed, 1, Equals - 1));
+        var Owner := Current;
+        if Current = '[' then
+          Owner := if Blocks.Count > 1 then Blocks[Blocks.Count - 2] else '';
+        var Prop := SchemaProp(Schema, Owner, PropName);
+        if Prop = nil then
+          Exit;
+        var Kind := JStr(Prop, 'kind');
+        if (Kind = 'enum') or (Kind = 'set') then
+        begin
+          var Values := Prop.Find('values');
+          if Values is TJSONArray then
+            for var Index := 0 to TJSONArray(Values).Count - 1 do
+              Items.Add(Item(TJSONArray(Values).Strings[Index], KindEnumMember, PropName));
+        end
+        else if Kind = 'boolean' then
+        begin
+          Items.Add(Item('true', KindValue, PropName));
+          Items.Add(Item('false', KindValue, PropName));
+        end
+        else if Kind = 'reference' then
+        begin
+          { the components of this form file: "Name: Type {" }
+          for var Line in Lines do
+          begin
+            var Declaration := Trim(Line);
+            var DeclColon := Pos(':', Declaration);
+            if (DeclColon > 1) and Declaration.EndsWith('{') and not Declaration.StartsWith('form ') then
+              Items.Add(Item(Trim(Copy(Declaration, 1, DeclColon - 1)), KindReference,
+                Trim(Copy(Declaration, DeclColon + 1, Length(Declaration) - DeclColon - 1))));
+          end;
+        end
+        else if (Kind = 'picture') or (Kind = 'lines') or (Kind = 'text') then
+          Items.Add(Item('file("")', KindSnippet, 'a ' + Kind + ' from a file beside the form'));
+      end
+      else if Colon > 0 then
+      begin
+        { a new component: Name: | }
+        var Classes := Schema.Find('classes');
+        if Classes is TJSONObject then
+          for var Index := 0 to TJSONObject(Classes).Count - 1 do
+            if (TJSONObject(Classes).Items[Index] is TJSONObject) and
+              TJSONObject(TJSONObject(Classes).Items[Index]).Get('component', False) and
+              { a form is not placed on another form }
+              (IsFormClass(Schema, UTF8Decode(TJSONObject(Classes).Names[Index])) = False) then
+              Items.Add(Item(UTF8Decode(TJSONObject(Classes).Names[Index]), KindClass,
+                JStr(TJSONObject(TJSONObject(Classes).Items[Index]), 'parent')));
+      end
+      else if (Current <> '') and (Current <> '[') then
+      begin
+        { a property of the block's class }
+        var ClassInfo := SchemaClass(Schema, Current);
+        if ClassInfo = nil then
+          Exit;
+        var Props := ClassInfo.Find('props');
+        var HasBounds := 0;
+        if Props is TJSONArray then
+          for var Index := 0 to TJSONArray(Props).Count - 1 do
+          begin
+            var Prop := TJSONArray(Props).Objects[Index];
+            var PropName := JStr(Prop, 'name');
+            if SameText(PropName, 'Name') then
+              Continue;
+            if SameText(PropName, 'Left') or SameText(PropName, 'Top') or SameText(PropName, 'Width') or
+              SameText(PropName, 'Height') then
+              Inc(HasBounds);
+            Items.Add(Item(PropName, KindProperty, JStr(Prop, 'kind') +
+              (if JStr(Prop, 'class') <> '' then ' ' + JStr(Prop, 'class') else '')));
+          end;
+        if HasBounds = 4 then
+          Items.Add(Item('Bounds', KindProperty, '(left, top, width, height)'));
+      end;
+    finally
+      Blocks.Free;
+    end;
+  finally
+    Schema.Free;
+  end;
+end;
+
 { ---- dispatch ---- }
 
 var
@@ -340,6 +683,8 @@ begin
   StdIn := THandleStream.Create(GetStdHandle(STD_INPUT_HANDLE));
   StdOut := THandleStream.Create(GetStdHandle(STD_OUTPUT_HANDLE));
   Published := TStringList.Create;
+  Docs := TStringList.Create;
+  Docs.OwnsObjects := True;
   LumiExe := ExtractFilePath(ParamStr(0)) + 'lumi.exe';
   try
     while ReadMessage(Msg) do
@@ -347,8 +692,10 @@ begin
       Method := JStr(Msg, 'method');
       if Method = 'initialize' then
       begin
-        Sync := TJSONObject.Create(['openClose', True, 'change', 0, 'save', TJSONObject.Create(['includeText', False])]);
+        { full text on change: completion reads the editor's text }
+        Sync := TJSONObject.Create(['openClose', True, 'change', 1, 'save', TJSONObject.Create(['includeText', False])]);
         Caps := TJSONObject.Create(['textDocumentSync', Sync,
+          'completionProvider', TJSONObject.Create(['triggerCharacters', TJSONArray.Create([' ', '=', ':', '[', ','])]),
           'codeActionProvider', TJSONObject.Create(['codeActionKinds', TJSONArray.Create(['quickfix'])])]);
         Info := TJSONObject.Create(['name', 'lumilsp', 'version', '0.1']);
         Reply(Msg.Find('id'), TJSONObject.Create(['capabilities', Caps, 'serverInfo', Info]));
@@ -363,9 +710,26 @@ begin
       else if (Method = 'textDocument/didOpen') or (Method = 'textDocument/didSave') then
       begin
         Doc := TJSONObject(Msg.FindPath('params.textDocument'));
+        if Assigned(Doc) and (Doc.Find('text') is TJSONString) then
+          SetDocText(JStr(Doc, 'uri'), JStr(Doc, 'text'));
         if Assigned(Doc) then
           PublishFor(UriToPath(JStr(Doc, 'uri')));
       end
+      else if Method = 'textDocument/didChange' then
+      begin
+        Doc := TJSONObject(Msg.FindPath('params.textDocument'));
+        var Changes := Msg.FindPath('params.contentChanges');
+        if Assigned(Doc) and (Changes is TJSONArray) and (TJSONArray(Changes).Count > 0) then
+          SetDocText(JStr(Doc, 'uri'), JStr(TJSONArray(Changes).Objects[TJSONArray(Changes).Count - 1], 'text'));
+      end
+      else if Method = 'textDocument/didClose' then
+      begin
+        Doc := TJSONObject(Msg.FindPath('params.textDocument'));
+        if Assigned(Doc) and (Docs.IndexOf(JStr(Doc, 'uri')) >= 0) then
+          Docs.Delete(Docs.IndexOf(JStr(Doc, 'uri')));
+      end
+      else if Method = 'textDocument/completion' then
+        Reply(Msg.Find('id'), Completion(TJSONObject(Msg.Find('params'))))
       else if Method = 'textDocument/codeAction' then
         Reply(Msg.Find('id'), CodeActions(TJSONObject(Msg.Find('params'))))
       else if Assigned(Msg.Find('id')) then

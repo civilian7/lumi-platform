@@ -2052,7 +2052,7 @@ var
   GComApartment: Boolean;
 
 initialization
-  RegisterClasses([TTitleBar]);
+  RegisterFormClasses([TTitleBar]);
   { the UI thread is a COM single-threaded apartment: UI Automation, the shell
     dialogs, drag and drop and the clipboard's data objects need one }
   SystemColorHook := WindowsSystemColor;

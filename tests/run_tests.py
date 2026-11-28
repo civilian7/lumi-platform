@@ -122,6 +122,55 @@ run = subprocess.run([str(ROOT / 'tests' / 'formfile' / 'out' / 'FormFileApp.exe
 lines = run.stdout.decode('utf-8', 'replace').splitlines()
 check(len(lines) == 24 and all(line.startswith('ok') for line in lines), 'form file: every value kind and diagnostic',
       '; '.join(line for line in lines if not line.startswith('ok')) or str(len(lines)))
+# 2e'''''. completion in form files: the language server reads out\formschema.json (written by the form check)
+check((ROOT / 'tests' / 'formfile' / 'out' / 'formschema.json').exists(), 'form schema: written by the form check', '')
+completion_server = subprocess.Popen([str(LSP)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, creationflags=FLAGS)
+def completion_send(message):
+    body = json.dumps(message).encode('utf-8')
+    completion_server.stdin.write(b'Content-Length: %d\r\n\r\n' % len(body) + body)
+    completion_server.stdin.flush()
+def completion_reply(request_id):
+    while True:
+        length = 0
+        while True:
+            line = completion_server.stdout.readline()
+            if line in (b'\r\n', b''):
+                break
+            if line.lower().startswith(b'content-length'):
+                length = int(line.split(b':')[1])
+        message = json.loads(completion_server.stdout.read(length))
+        if message.get('id') == request_id:
+            return message
+completion_send({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {}})
+check('completionProvider' in completion_reply(1)['result']['capabilities'], 'lsp: offers completion', '')
+completion_uri = 'file:///' + str(ROOT / 'tests' / 'formfile' / 'Derived.form').replace('\\', '/')
+def complete_at(text, request_id):
+    '''the labels offered at the end of text (the cursor is where text stops)'''
+    lines = text.split('\n')
+    completion_send({'jsonrpc': '2.0', 'method': 'textDocument/didChange',
+                     'params': {'textDocument': {'uri': completion_uri}, 'contentChanges': [{'text': text + '\n}\n'}]}})
+    completion_send({'jsonrpc': '2.0', 'id': request_id, 'method': 'textDocument/completion',
+                     'params': {'textDocument': {'uri': completion_uri},
+                                'position': {'line': len(lines) - 1, 'character': len(lines[-1])}}})
+    return [item['label'] for item in completion_reply(request_id)['result']['items']]
+head = 'format 1\n\nform Derived: TTestDerived extends TTestRoot {\n'
+labels = complete_at(head + '  inherited First {\n    ', 2)
+check({'Count', 'Mode', 'OnPing', 'Bounds', 'Picture'} <= set(labels) and 'Name' not in labels,
+      'lsp: properties of an inherited block (its class from the form\'s fields)', str(labels))
+labels = complete_at(head + '  Extra: TTestThing {\n    Mode = ', 3)
+check(labels == ['tmSlow', 'tmFast'], 'lsp: enumeration values after =', str(labels))
+labels = complete_at(head + '  Extra: TTestThing {\n    Options = [toOne, ', 4)
+check(labels == ['toOne', 'toTwo', 'toThree'], 'lsp: set members inside [ ]', str(labels))
+labels = complete_at(head + '  Extra: TTestThing {\n    Inner = {\n      ', 5)
+check(set(labels) == {'X', 'Y'}, 'lsp: properties of a nested object', str(labels))
+labels = complete_at(head + '  Extra: TTestThing {\n    Text = "a { b"\n    Flag = ', 6)
+check(labels == ['true', 'false'], 'lsp: braces in strings do not open blocks', str(labels))
+labels = complete_at(head + '  Another: ', 7)
+check('TTestThing' in labels and 'TTestDerived' not in labels, 'lsp: component classes after a name', str(labels))
+completion_send({'jsonrpc': '2.0', 'id': 8, 'method': 'shutdown'})
+completion_reply(8)
+completion_send({'jsonrpc': '2.0', 'method': 'exit'})
+completion_server.wait(timeout=10)
 # 2e''''. pictures: file("...") in a form file is copied beside the program, checked, decoded and painted
 code, result = lumi('build', ROOT / 'tests' / 'image')
 check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'image: builds with its picture file',

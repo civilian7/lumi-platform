@@ -536,14 +536,23 @@ begin
     Result := TForm(W);
 end;
 
+var
+  { the first top-level form window: Queue's window when the application has no main form (a form
+    made with CreateNew, not Application.CreateForm - an IDE shell) }
+  GFirstFormWindow: HWND;
+
 procedure Queue(const AProc: TProc);
 var
   Q: TQueuedProc;
 begin
   Q := TQueuedProc.Create;
   Q.Proc := AProc;
-  if not (Assigned(Application) and Assigned(Application.MainForm) and (Application.MainForm.Handle <> 0) and
-    PostMessageW(Application.MainForm.Handle, WM_UI_CALL, 0, LPARAM(Q))) then
+  var Target: HWND := 0;
+  if Assigned(Application) and Assigned(Application.MainForm) then
+    Target := Application.MainForm.Handle;
+  if Target = 0 then
+    Target := GFirstFormWindow;
+  if (Target = 0) or not PostMessageW(Target, WM_UI_CALL, 0, LPARAM(Q)) then
   begin
     Q.Free;
     raise Exception.Create('Queue: no main form window to run on');
@@ -598,6 +607,8 @@ begin
   if FHandle <> 0 then
   begin
     SetWindowLongPtrW(FHandle, GWLP_USERDATA, 0);
+    if GFirstFormWindow = FHandle then
+      GFirstFormWindow := 0;
     DestroyWindow(FHandle);
     FHandle := 0;
   end;
@@ -659,6 +670,8 @@ begin
     HInstance, Pointer(Self));
   if FHandle = 0 then
     RaiseLastOSError;
+  if (FParentWindow = 0) and (GFirstFormWindow = 0) then
+    GFirstFormWindow := FHandle;
   FDpi := GetDpiForWindow(FHandle);
   if FDpi = 0 then FDpi := 96;
   S := Scale;

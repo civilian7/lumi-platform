@@ -221,7 +221,7 @@ begin
   var Designed := TDesignedForm.Create(Plain, DesignFormDefTextForTest, 'DesignForm.form', [BaseDesignDefTextForTest]);
   Check((Length(Designed.Diagnostics) = 0) and (Designed.FormClassName = 'TDesignForm') and
     (Designed.BaseClassName = 'TBaseDesignForm') and (Designed.Events.Values['OkButton.OnClick'] = 'OkClick') and
-    (Plain.FindComponent('NameEdit') is TEdit) and (Length(Designed.InheritedNames) = 1),
+    (Plain.FindComponent('NameEdit') is TEdit) and (Length(Designed.InheritedNames) = 1) and (Plain.Caption = '고객 입력'),
     'design load: into a TForm, class and handlers kept', if Length(Designed.Diagnostics) > 0 then
       Designed.Diagnostics[0].ToText else Designed.Events.CommaText);
   Check(Designed.Save = Saved, 'design load: saves the text its own class saves', Designed.Save.Replace(#10, ' / '));

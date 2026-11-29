@@ -22,6 +22,9 @@ resourcestring
   SViewCode = '코드';
   SViewDesign = '디자인';
   SViewHistory = '기록';
+  SProjectMain = '주 프로그램(&M)';
+  SProjectPaths = '유닛 경로(&P)';
+  SProjectScopes = '유닛 범위 이름(&S)';
   SOptionsDesigner = '폼 디자이너';
   SOptionsLanguage = '언어';
   SOptionsGridSize = '격자 크기(&G)';
@@ -112,13 +115,16 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..77] of TSCResStringItem = (
+  IdeStringItems: array[0..80] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SViewHistory; Name: 'SViewHistory'),
+    (Res: @SProjectMain; Name: 'SProjectMain'),
+    (Res: @SProjectPaths; Name: 'SProjectPaths'),
+    (Res: @SProjectScopes; Name: 'SProjectScopes'),
     (Res: @SOptionsDesigner; Name: 'SOptionsDesigner'),
     (Res: @SOptionsLanguage; Name: 'SOptionsLanguage'),
     (Res: @SOptionsGridSize; Name: 'SOptionsGridSize'),

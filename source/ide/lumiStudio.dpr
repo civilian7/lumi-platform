@@ -236,6 +236,10 @@ type
     procedure SaveOptions;
     procedure ApplyOptions;
     procedure OptionsDialog;
+    { Project | Options: lumi.json's program, unit paths and unit scopes (other keys kept) }
+    function ReadProjectSetting(const AFolder, AName: string): string;
+    procedure WriteProjectSettings(const AFolder, AMain, APaths, AScopes: string);
+    procedure ProjectOptionsDialog;
     procedure SearchResultDblClick(ASender: TObject; AIndex: Integer);
     { Delphi's designer menu (right button): Edit, Control, Position, Flip Children, Tab Order, Lock
       Controls, View as Text - the same commands as the Edit menu }
@@ -899,6 +903,7 @@ begin
   else if (AId = 'file.new.form') or (AId = 'file.new.vclApp') then Result := procedure begin NewForm; end
   else if AId = 'view.terminal' then Result := procedure begin ShowTerminal; end
   else if AId = 'view.toggleFormUnit' then Result := procedure begin ToggleFormUnit; end
+  else if AId = 'project.options' then Result := procedure begin ProjectOptionsDialog; end
   else if AId = 'tools.options' then Result := procedure begin OptionsDialog; end
   else if AId = 'tools.language.korean' then Result := procedure begin SetLanguage('ko'); end
   else if AId = 'tools.language.english' then Result := procedure begin SetLanguage('en'); end;
@@ -1858,6 +1863,95 @@ begin
     ApplyOptions;
     if (Language.ItemIndex = 1) <> (CurrentLangCode = 'en') then
       SetLanguage(if Language.ItemIndex = 1 then 'en' else 'ko');
+  finally
+    Dialog.Free;
+  end;
+end;
+
+{ a string value as it is, an array as its items joined with ';' }
+function TIdeShell.ReadProjectSetting(const AFolder, AName: string): string;
+begin
+  Result := '';
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  if not FileExists(ProjectFile) then
+    Exit;
+  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Exit;
+  try
+    if not Doc.Contains(AName) then
+      Exit;
+    if Doc.Types[AName] = jdtArray then
+    begin
+      var Items := Doc.A[AName];
+      for var Index := 0 to Items.Count - 1 do
+        Result := Result + (if Index > 0 then ';' else '') + Items.S[Index];
+    end
+    else
+      Result := Doc.S[AName];
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeShell.WriteProjectSettings(const AFolder, AMain, APaths, AScopes: string);
+begin
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var Doc: TJsonObject := nil;
+  if FileExists(ProjectFile) then
+    Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Doc := TJsonObject.Create;
+  try
+    Doc.S['main'] := Trim(AMain);
+    var Names: TArray<string> := ['paths', 'unitScopes'];
+    var Texts: TArray<string> := [APaths, AScopes];
+    for var Index := 0 to High(Names) do
+    begin
+      var Items := Texts[Index].Split([';'], TStringSplitOptions.ExcludeEmpty);
+      if Length(Items) = 0 then
+      begin
+        if Doc.Contains(Names[Index]) then
+          Doc.Remove(Names[Index]);
+        Continue;
+      end;
+      var List := Doc.A[Names[Index]];
+      List.Clear;
+      for var Item in Items do
+        List.Add(Trim(Item));
+    end;
+    TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeShell.ProjectOptionsDialog;
+begin
+  if FFolder = '' then
+    Exit;
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdProjectOptions)), 480, 250);
+  try
+    var Captions := [SRes(@SProjectMain), SRes(@SProjectPaths), SRes(@SProjectScopes)];
+    var Values := [ReadProjectSetting(FFolder, 'main'), ReadProjectSetting(FFolder, 'paths'),
+      ReadProjectSetting(FFolder, 'unitScopes')];
+    var Edits: TArray<TSCEdit> := nil;
+    for var Index := 0 to High(Captions) do
+    begin
+      var Caption := TSCLabel.Create(Dialog);
+      Caption.Parent := Dialog;
+      Caption.Caption := Captions[Index];
+      Caption.SetBounds(12, 12 + Index * 58, 440, 20);
+      var Edit := TSCEdit.Create(Dialog);
+      Edit.Parent := Dialog;
+      Edit.Text := Values[Index];
+      Edit.SetBounds(12, 34 + Index * 58, 440, 28);
+      Edits := Edits + [Edit];
+    end;
+    Dialog.ActiveControl := Edits[0];
+    DialogButtons(Dialog);
+    if Dialog.ShowModal = mrOk then
+      WriteProjectSettings(FFolder, Edits[0].Text, Edits[1].Text, Edits[2].Text);
   finally
     Dialog.Free;
   end;
@@ -3549,6 +3643,15 @@ begin
       Check('inspector: several selected', Shell.InspectedCount = 2, IntToStr(Shell.InspectedCount));
       NewDesign.Designer.Select(EditC);
       NewDesign.Designer.DeleteSelected;
+      { project options: lumi.json written and read back, other keys kept }
+      var ProjectFolder := ExtractFilePath(MainFile);
+      var OldProject := TFile.ReadAllText(ProjectFolder + 'lumi.json', TEncoding.UTF8);
+      TFile.WriteAllText(ProjectFolder + 'lumi.json', '{"main":"Hello.pas","paths":["."],"keep":1}', TEncoding.UTF8);
+      Shell.WriteProjectSettings(ProjectFolder, 'Hello.pas', '.;lib', 'System;Data');
+      Check('project options', (Shell.ReadProjectSetting(ProjectFolder, 'paths') = '.;lib') and
+        (Shell.ReadProjectSetting(ProjectFolder, 'unitScopes') = 'System;Data') and
+        (Shell.ReadProjectSetting(ProjectFolder, 'keep') = '1'), TFile.ReadAllText(ProjectFolder + 'lumi.json'));
+      TFile.WriteAllText(ProjectFolder + 'lumi.json', OldProject, TEncoding.UTF8);
       { the options: written and read back, put on the designs }
       var Saved := TIdeOptions.Defaults;
       Saved.GridSize := 8;

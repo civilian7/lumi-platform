@@ -38,7 +38,7 @@ type
 implementation
 
 const
-  { the field: deep blue-grey, lighter toward the bottom; the accent stroke and the codename in blue }
+  { the field: deep blue-grey, lighter toward the bottom; the codename in blue }
   FieldTop = TColor($3A2A1E);
   FieldBottom = TColor($5A4330);
   AccentBlue = TColor($E0A040);
@@ -119,8 +119,6 @@ begin
   var Margin := Round(40 * Unit_);
   var FontName := Font.Name;
   ACanvas.FillGradientRect(ClientRect, FieldTop, FieldBottom, True);
-  { the accent stroke at the left }
-  ACanvas.FillRect(Rect(0, 0, Round(6 * Unit_), ClientHeight), AccentBlue);
   PaintSeoul(ACanvas, Unit_);
   { the name, the codename }
   ACanvas.SetFont(FontName, 34, True);

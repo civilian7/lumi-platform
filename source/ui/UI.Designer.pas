@@ -39,6 +39,25 @@ type
   { Edit | Size: the selection's widths or heights to the smallest or the largest }
   TDesignSize = (dsWidthSmallest, dsWidthLargest, dsHeightSmallest, dsHeightLargest);
 
+  TFormDesigner = class;
+
+  { Delphi's TComponentEditor: a designed component's verbs (the top of the designer's menu) and what a
+    double click does (Edit: the first verb) }
+  TComponentEditor = class
+  private
+    FComponent: TComponent;
+    FDesigner: TFormDesigner;
+  public
+    constructor Create(AComponent: TComponent; ADesigner: TFormDesigner); virtual;
+    function GetVerbCount: Integer; virtual;
+    function GetVerb(AIndex: Integer): string; virtual;
+    procedure ExecuteVerb(AIndex: Integer); virtual;
+    procedure Edit; virtual;
+    property Component: TComponent read FComponent;
+    property Designer: TFormDesigner read FDesigner;
+  end;
+  TComponentEditorClass = class of TComponentEditor;
+
   TFormDesigner = class(TDesigner)
   private
     FForm: TWinControl;
@@ -166,6 +185,11 @@ type
     { a class picked in a palette: the next click on the form places one there (and clears it) }
     property PlaceClass: TControlClass read FPlaceClass write FPlaceClass;
   end;
+
+{ the editor for AClass and its descendants (a later, closer registration wins) }
+procedure RegisterComponentEditor(AClass: TComponentClass; AEditor: TComponentEditorClass);
+{ the editor of the closest registered class, or nil; the caller frees it }
+function GetComponentEditor(AComponent: TComponent; ADesigner: TFormDesigner): TComponentEditor;
 
 implementation
 
@@ -1433,6 +1457,68 @@ begin
     HandlePoint(Index, HandleX, HandleY);
     ACanvas.FillRect(HandleX - HandleSize / 2, HandleY - HandleSize / 2, HandleSize, HandleSize, Color);
   end;
+end;
+
+type
+  TEditorEntry = record
+    ComponentClass: TComponentClass;
+    EditorClass: TComponentEditorClass;
+  end;
+
+var
+  GComponentEditors: array of TEditorEntry;
+
+constructor TComponentEditor.Create(AComponent: TComponent; ADesigner: TFormDesigner);
+begin
+  inherited Create;
+  FComponent := AComponent;
+  FDesigner := ADesigner;
+end;
+
+function TComponentEditor.GetVerbCount: Integer;
+begin
+  Result := 0;
+end;
+
+function TComponentEditor.GetVerb(AIndex: Integer): string;
+begin
+  Result := '';
+end;
+
+procedure TComponentEditor.ExecuteVerb(AIndex: Integer);
+begin
+end;
+
+procedure TComponentEditor.Edit;
+begin
+  if GetVerbCount > 0 then
+    ExecuteVerb(0);
+end;
+
+procedure RegisterComponentEditor(AClass: TComponentClass; AEditor: TComponentEditorClass);
+begin
+  var Entry: TEditorEntry;
+  Entry.ComponentClass := AClass;
+  Entry.EditorClass := AEditor;
+  GComponentEditors := GComponentEditors + [Entry];
+end;
+
+function GetComponentEditor(AComponent: TComponent; ADesigner: TFormDesigner): TComponentEditor;
+begin
+  Result := nil;
+  if AComponent = nil then
+    Exit;
+  var Best: TComponentEditorClass := nil;
+  var BestClass: TClass := nil;
+  for var Entry in GComponentEditors do
+    if AComponent.InheritsFrom(Entry.ComponentClass) and
+      ((BestClass = nil) or Entry.ComponentClass.InheritsFrom(BestClass)) then
+    begin
+      Best := Entry.EditorClass;
+      BestClass := Entry.ComponentClass;
+    end;
+  if Assigned(Best) then
+    Result := Best.Create(AComponent, ADesigner);
 end;
 
 end.

@@ -87,6 +87,14 @@ type
     procedure GetValues(AList: TStrings); override;
   end;
 
+  { TImage's editor: Load Picture... (its first verb, a double click too) }
+  TImageEditor = class(TComponentEditor)
+  public
+    function GetVerbCount: Integer; override;
+    function GetVerb(AIndex: Integer): string; override;
+    procedure ExecuteVerb(AIndex: Integer); override;
+  end;
+
   { a list to choose from (View | Units, Forms): double click or Enter chooses, Esc cancels }
   TListChoice = class
     Dialog: Vcl.Forms.TForm;
@@ -280,6 +288,8 @@ type
     { the designer menu's items, for the menu and for tests: command ids, '-' a separator, '>Name' a
       submenu begins, '<' it ends }
     function DesignMenuLayout: TArray<string>;
+    { the verbs of the design's selected component (its editor's), for the menu and tests }
+    function DesignVerbs(ADesign: TDesign): TArray<string>;
     { Delphi's Edit menu dialogs on the design in front: Align (across and down), Size (width and height),
       Scale (percent), Tab Order (the tab stops in order); the choices applied by the Apply* methods }
     procedure AlignDialog;
@@ -1729,9 +1739,57 @@ begin
     'edit.tabOrder', 'edit.lockControls', '-', 'designer.viewAsText'];
 end;
 
+function TIdeShell.DesignVerbs(ADesign: TDesign): TArray<string>;
+begin
+  Result := nil;
+  var Editor := GetComponentEditor(ADesign.Designer.Selected, ADesign.Designer);
+  if Editor = nil then
+    Exit;
+  try
+    for var Index := 0 to Editor.GetVerbCount - 1 do
+      Result := Result + [Editor.GetVerb(Index)];
+  finally
+    Editor.Free;
+  end;
+end;
+
+type
+  { a verb's menu item: runs the selected component's verb (an editor made for the click) }
+  TVerbHolder = class(TComponent)
+  public
+    Design: TFormDesigner;
+    Index: Integer;
+    procedure Click(Sender: TObject);
+  end;
+
+procedure TVerbHolder.Click(Sender: TObject);
+begin
+  var Editor := GetComponentEditor(Design.Selected, Design);
+  if Assigned(Editor) then
+  try
+    Editor.ExecuteVerb(Index);
+  finally
+    Editor.Free;
+  end;
+end;
+
 procedure TIdeShell.DesignContextMenu(AScreenX, AScreenY: Integer);
 begin
   var Popup := TSCPopupMenu.Create(Self);
+  { the selected component's verbs first, as Delphi's }
+  if Assigned(ActiveDesign) then
+  begin
+    var Verbs := DesignVerbs(ActiveDesign);
+    for var Index := 0 to High(Verbs) do
+    begin
+      var Holder := TVerbHolder.Create(Popup);
+      Holder.Design := ActiveDesign.Designer;
+      Holder.Index := Index;
+      Popup.AddItem(Verbs[Index], Holder.Click);
+    end;
+    if Length(Verbs) > 0 then
+      Popup.AddSeparator;
+  end;
   var Parent: TSCMenuItem := nil;
   for var Entry in DesignMenuLayout do
     if Entry = '-' then
@@ -2973,6 +3031,18 @@ begin
   if (Design = nil) or (Design.Designer.Selected = nil) then
     Exit;
   var Component: TComponent := Design.Designer.Selected;
+  { a component editor with verbs: its Edit (Delphi) }
+  var Editor := GetComponentEditor(Component, Design.Designer);
+  if Assigned(Editor) then
+  try
+    if Editor.GetVerbCount > 0 then
+    begin
+      Editor.Edit;
+      Exit;
+    end;
+  finally
+    Editor.Free;
+  end;
   { the default event: the first of these the component has, a TNotifyEvent }
   var EventName := '';
   for var Candidate in ['OnClick', 'OnChange', 'OnCreate', 'OnShow'] do
@@ -3538,6 +3608,29 @@ begin
   Result := True;
 end;
 
+function TImageEditor.GetVerbCount: Integer;
+begin
+  Result := 1;
+end;
+
+function TImageEditor.GetVerb(AIndex: Integer): string;
+begin
+  Result := SRes(@SVerbLoadPicture);
+end;
+
+procedure TImageEditor.ExecuteVerb(AIndex: Integer);
+begin
+  var Dialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+  try
+    if not Dialog.Execute(0) then
+      Exit;
+    UI.StdCtrls.TImage(Component).Picture.LoadFromFile(Dialog.FileName);
+    Designer.Modified;
+  finally
+    Dialog.Free;
+  end;
+end;
+
 function TDesignEventEditor.GetEditKind: TSCInspectorEditKind;
 begin
   Result := iekComboText;
@@ -3831,6 +3924,8 @@ begin
   var Language := GetEnvironmentVariable('PILOT_LANG');
   ChangeLanguage(if Language <> '' then Language else SystemLanguageCode);
   Shell.Build;
+  { the IDE's component editors (Delphi's design packages register theirs) }
+  RegisterComponentEditor(UI.StdCtrls.TImage, TImageEditor);
   if (ParamCount >= 1) and SameText(ExtractFileExt(ParamStr(1)), '.bmp') then
   begin
     var Project := TPath.Combine(TPath.GetTempPath, 'sc-ide-' + IntToStr(GetTickCount64));
@@ -4285,6 +4380,12 @@ begin
         if Assigned(FindCommand('designer.align.' + AlignId)) and (FindCommand('designer.align.' + AlignId).TitleText <> '') then
           Inc(AlignTitles);
       Check('align tool bar', AlignTitles = 10, IntToStr(AlignTitles));
+      { component editors: an image's verb on top of the menu }
+      ExecuteCommand('designer.add', '{"class":"TImage","x":300,"y":16}');
+      var ImageVerbs := Shell.DesignVerbs(NewDesign);
+      Check('component editor verbs', (Length(ImageVerbs) = 1) and (ImageVerbs[0] = SRes(@SVerbLoadPicture)),
+        string.Join(',', ImageVerbs) + ' sel=' + (if Assigned(NewDesign.Designer.Selected) then NewDesign.Designer.Selected.ClassName else 'nil'));
+      NewDesign.Designer.DeleteSelected;
       { the designer menu: every item is a command the IDE has }
       var MissingCommands := '';
       for var Entry in Shell.DesignMenuLayout do

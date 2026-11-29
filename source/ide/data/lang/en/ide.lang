@@ -5,6 +5,7 @@ IdeStrings.SPanelEditors=Editors
 IdeStrings.SViewCode=Code
 IdeStrings.SViewDesign=Design
 IdeStrings.SViewHistory=History
+IdeStrings.SVerbLoadPicture=Load Picture...
 IdeStrings.SAlignBarLefts=Align left edges
 IdeStrings.SAlignBarCenters=Align horizontal centers
 IdeStrings.SAlignBarCenterAcross=Center horizontally in window

@@ -22,6 +22,7 @@ resourcestring
   SViewCode = '코드';
   SViewDesign = '디자인';
   SViewHistory = '기록';
+  SVerbLoadPicture = '그림 불러오기...';
   SAlignBarLefts = '왼쪽 가장자리 맞춤';
   SAlignBarCenters = '가로 가운데 맞춤';
   SAlignBarCenterAcross = '창에서 가로 가운데';
@@ -139,13 +140,14 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..104] of TSCResStringItem = (
+  IdeStringItems: array[0..105] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SViewHistory; Name: 'SViewHistory'),
+    (Res: @SVerbLoadPicture; Name: 'SVerbLoadPicture'),
     (Res: @SAlignBarLefts; Name: 'SAlignBarLefts'),
     (Res: @SAlignBarCenters; Name: 'SAlignBarCenters'),
     (Res: @SAlignBarCenterAcross; Name: 'SAlignBarCenterAcross'),

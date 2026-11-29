@@ -54,6 +54,10 @@ type
     Showing: Boolean;
     { View as Text (Alt+F12): the form file in an editor on the tab, instead of the design }
     TextEditor: TSCCodeEditor;
+    { undo and redo (Ctrl+Z, Shift+Ctrl+Z; d7studio's way): the form text before each change, the form
+      remade from it; SavedText is the text now }
+    UndoTexts, RedoTexts: TStringList;
+    SavedText: string;
     Host: HWND;
     { the window over the tab: Delphi's design area - its background, the form's frame and title bar
       around the surface (the form at its own size) }
@@ -134,6 +138,7 @@ type
     InstanceNames: TArray<string>;
     FillingInstances: Boolean;
     ClosingTab: Boolean;
+    RemakingDesign: Boolean;
     WelcomeTab: TSCPageTabSheet;
     Tree: TSCTreeView;
     Tabs: TSCPageControl;
@@ -199,6 +204,11 @@ type
     function OpenDesignText(const AFileName, AText: string): TDesign;
     { Alt+F12: the design as its form file text and back (Delphi's View as Text / View as Form) }
     procedure ToggleFormText;
+    { the design made again from AText on its tab, its undo and redo kept; the new design }
+    function RemakeDesign(ADesign: TDesign; const AText: string): TDesign;
+    procedure UndoDesign(ADesign: TDesign);
+    procedure RedoDesign(ADesign: TDesign);
+    procedure SelectAllInDesign(ADesign: TDesign);
     { the design on a tab, in front or not }
     function DesignOnPage(APage: TSCPageTabSheet): TDesign;
     procedure PlaceDesigns;
@@ -794,12 +804,13 @@ begin
     Result := procedure begin SaveAll; BuildProject; if LastBuildOk then RunProgram; end
   else if AId = 'run.reset' then Result := procedure begin ResetProgram; end
   { Edit: the active editor (Delete on a design deletes its selection) }
-  else if AId = 'edit.undo' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.DoUndo; end
-  else if AId = 'edit.redo' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.DoRedo; end
-  else if AId = 'edit.cut' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.CutToClipboard; end
-  else if AId = 'edit.copy' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.CopyToClipboard; end
-  else if AId = 'edit.paste' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.PasteFromClipboard; end
-  else if AId = 'edit.selectAll' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.SelectAll; end
+  { the Edit menu works on what is in front: the design, else the code }
+  else if AId = 'edit.undo' then Result := procedure begin if Assigned(ActiveDesign) then UndoDesign(ActiveDesign) else if Assigned(ActiveEditor) then ActiveEditor.DoUndo; end
+  else if AId = 'edit.redo' then Result := procedure begin if Assigned(ActiveDesign) then RedoDesign(ActiveDesign) else if Assigned(ActiveEditor) then ActiveEditor.DoRedo; end
+  else if AId = 'edit.cut' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.CutSelection else if Assigned(ActiveEditor) then ActiveEditor.CutToClipboard; end
+  else if AId = 'edit.copy' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.CopySelection else if Assigned(ActiveEditor) then ActiveEditor.CopyToClipboard; end
+  else if AId = 'edit.paste' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.PasteSelection else if Assigned(ActiveEditor) then ActiveEditor.PasteFromClipboard; end
+  else if AId = 'edit.selectAll' then Result := procedure begin if Assigned(ActiveDesign) then SelectAllInDesign(ActiveDesign) else if Assigned(ActiveEditor) then ActiveEditor.SelectAll; end
   else if AId = 'edit.delete' then
     Result := procedure
       begin
@@ -1153,6 +1164,8 @@ begin
   Surface.Free;
   HostForm.Free;
   TextEditor.Free;
+  UndoTexts.Free;
+  RedoTexts.Free;
   inherited Destroy;
 end;
 
@@ -1220,22 +1233,80 @@ begin
     Design.TextEditor.SetFocus;
     Exit;
   end;
-  { back to the form: made again from the text (it is not saved - the design is modified) }
+  { back to the form: made again from the text (it is not saved - the design is modified); the step can
+    be undone }
   var Text := Design.TextEditor.Text;
-  var FileName := Design.FileName;
-  var Page := Design.Page;
+  FreeAndNil(Design.TextEditor);
+  Design.UndoTexts.Add(Design.SavedText);
+  Design.RedoTexts.Clear;
+  RemakeDesign(Design, Text);
+end;
+
+function TIdeShell.RemakeDesign(ADesign: TDesign; const AText: string): TDesign;
+begin
+  var FileName := ADesign.FileName;
+  var Page := ADesign.Page;
+  var Undo := ADesign.UndoTexts;
+  var Redo := ADesign.RedoTexts;
+  ADesign.UndoTexts := nil;
+  ADesign.RedoTexts := nil;
   var Kept: TArray<TDesign> := nil;
   for var Open in Designs do
-    if Open <> Design then
+    if Open <> ADesign then
       Kept := Kept + [Open];
   Designs := Kept;
-  if LastDesign = Design then
+  if LastDesign = ADesign then
     LastDesign := nil;
   Inspector.Component := nil;
-  Design.Free;
+  ADesign.Free;
   Tabs.ActivePage := Page;
-  var Remade := OpenDesignText(FileName, Text);
-  Remade.Modified := True;
+  RemakingDesign := True;
+  try
+    Result := OpenDesignText(FileName, AText);
+  finally
+    RemakingDesign := False;
+  end;
+  Result.UndoTexts.Free;
+  Result.RedoTexts.Free;
+  Result.UndoTexts := Undo;
+  Result.RedoTexts := Redo;
+  Result.Modified := True;
+end;
+
+procedure TIdeShell.UndoDesign(ADesign: TDesign);
+begin
+  if (ADesign = nil) or (ADesign.UndoTexts.Count = 0) then
+    Exit;
+  var Text := ADesign.UndoTexts[ADesign.UndoTexts.Count - 1];
+  ADesign.UndoTexts.Delete(ADesign.UndoTexts.Count - 1);
+  ADesign.RedoTexts.Add(ADesign.SavedText);
+  RemakeDesign(ADesign, Text);
+end;
+
+procedure TIdeShell.RedoDesign(ADesign: TDesign);
+begin
+  if (ADesign = nil) or (ADesign.RedoTexts.Count = 0) then
+    Exit;
+  var Text := ADesign.RedoTexts[ADesign.RedoTexts.Count - 1];
+  ADesign.RedoTexts.Delete(ADesign.RedoTexts.Count - 1);
+  ADesign.UndoTexts.Add(ADesign.SavedText);
+  RemakeDesign(ADesign, Text);
+end;
+
+procedure TIdeShell.SelectAllInDesign(ADesign: TDesign);
+begin
+  if ADesign = nil then
+    Exit;
+  var First := True;
+  for var Index := 0 to ADesign.Surface.ChildCount - 1 do
+    if ADesign.Surface.Children[Index].Owner = ADesign.Surface then
+      if First then
+      begin
+        ADesign.Designer.Select(ADesign.Surface.Children[Index]);
+        First := False;
+      end
+      else
+        ADesign.Designer.ToggleSelection(ADesign.Surface.Children[Index]);
 end;
 
 function TIdeShell.OpenDesignText(const AFileName, AText: string): TDesign;
@@ -1297,6 +1368,9 @@ begin
   Result.Designer.OnChange := DesignChanged;
   Result.Designer.OnDefaultAction := DesignDefaultAction;
   Result.Backdrop.Designer := Result.Designer;
+  Result.UndoTexts := TStringList.Create;
+  Result.RedoTexts := TStringList.Create;
+  Result.SavedText := Result.Designer.Save;
   Result.Designer.OnWheel := Result.Backdrop.DesignerWheel;
   Result.Surface.Designer := Result.Designer;
   Result.Surface.Show;
@@ -1830,6 +1904,19 @@ begin
     begin
       Open.Modified := True;
       LastDesign := Open;
+      { the text before this change, to undo (a hundred steps) }
+      if not RemakingDesign and Assigned(Open.UndoTexts) then
+      begin
+        var Now := Open.Designer.Save;
+        if Now <> Open.SavedText then
+        begin
+          Open.UndoTexts.Add(Open.SavedText);
+          if Open.UndoTexts.Count > 100 then
+            Open.UndoTexts.Delete(0);
+          Open.RedoTexts.Clear;
+          Open.SavedText := Now;
+        end;
+      end;
       { the title bar shows the form's caption and size }
       if Assigned(Open.Backdrop) then
         Open.Backdrop.Redraw;
@@ -2859,6 +2946,18 @@ begin
       Shell.Tabs.ActivePage := NewDesign.Page;
       Shell.PlaceDesigns;
       Shell.SaveAll;
+      { undo and redo in the designer: a label added, undone (gone), redone (back) }
+      NewDesign.Showing := True;
+      Shell.PlaceDesigns;
+      ExecuteCommand('designer.add', '{"class":"TLabel","x":40,"y":300}');
+      var Added := Assigned(Shell.ActiveDesign) and (Shell.ActiveDesign.Surface.FindComponent('Label1') <> nil);
+      ExecuteCommand('edit.undo');
+      var Undone := Assigned(Shell.ActiveDesign) and (Shell.ActiveDesign.Surface.FindComponent('Label1') = nil);
+      ExecuteCommand('edit.redo');
+      var Redone := Assigned(Shell.ActiveDesign) and (Shell.ActiveDesign.Surface.FindComponent('Label1') <> nil);
+      Check('designer undo/redo', Added and Undone and Redone, Format('%s %s %s', [BoolToStr(Added, True), BoolToStr(Undone, True), BoolToStr(Redone, True)]));
+      ExecuteCommand('edit.undo');
+      NewDesign := Shell.ActiveDesign;
       { Alt+F12: the form as its text, a caption changed there, and back: the form has it }
       NewDesign.Showing := True;
       Shell.PlaceDesigns;

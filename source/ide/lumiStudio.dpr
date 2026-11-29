@@ -26,7 +26,7 @@ program lumiStudio;
 uses
   SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
   UI.CommandServer, UI.IdeServices, Net.Json, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -372,6 +372,13 @@ type
     procedure SaveActive;
     { lumi build, or lumi check (Syntax Check: compiled, not linked) }
     procedure BuildProject(const ACommand: string = 'build');
+    { a project is open: the folder has lumi.json or a program (.dpr) }
+    function HasProject: Boolean;
+    { what shows around the editor: no Code/Design line on the Welcome Page, no bottom dock without a
+      project (Delphi) }
+    procedure UpdateChrome;
+    { a bottom panel brought forward - the dock shown first if it was hidden }
+    procedure ShowBottomPanel(const AId: string);
     { lumi's JSON report: the result, the diagnostics into the error list }
     procedure ApplyBuildReport(const AReport: string);
     procedure GoToDiagnostic(AIndex: Integer);
@@ -992,8 +999,8 @@ begin
   else if AId = 'file.new.unit' then Result := procedure begin NewUnit; end
   else if (AId = 'file.new.form') or (AId = 'file.new.vclApp') then Result := procedure begin NewForm; end
   else if AId = 'view.bookmarks' then Result := procedure begin ShowBookmarks; end
-  else if AId = 'view.findResults' then Result := procedure begin BottomDock.Docking.ShowPanel('search'); end
-  else if AId = 'view.messages' then Result := procedure begin BottomDock.Docking.ShowPanel('output'); end
+  else if AId = 'view.findResults' then Result := procedure begin ShowBottomPanel('search'); end
+  else if AId = 'view.messages' then Result := procedure begin ShowBottomPanel('output'); end
   else if AId = 'view.terminal' then Result := procedure begin ShowTerminal; end
   else if AId = 'view.toggleFormUnit' then Result := procedure begin ToggleFormUnit; end
   else if AId = 'project.options' then Result := procedure begin ProjectOptionsDialog; end
@@ -1043,7 +1050,7 @@ end;
 { the terminal panel brought forward; its shell started in the project folder once }
 procedure TIdeShell.ShowTerminal;
 begin
-  BottomDock.Docking.ShowPanel('terminal');
+  ShowBottomPanel('terminal');
   if Terminal.IsAlive then
     Exit;
   try
@@ -1251,6 +1258,35 @@ begin
   OpenFile(WelcomeUserFile);
 end;
 
+function TIdeShell.HasProject: Boolean;
+begin
+  Result := (FFolder <> '') and DirectoryExists(FFolder) and (FileExists(IncludeTrailingPathDelimiter(FFolder) + 'lumi.json') or
+    (Length(TDirectory.GetFiles(FFolder, '*.dpr')) > 0));
+end;
+
+procedure TIdeShell.UpdateChrome;
+begin
+  if Assigned(EditorBar) then
+    EditorBar.Visible := Assigned(Tabs.ActivePage) and (Tabs.ActivePage <> WelcomeTab);
+  if Assigned(BottomDock) and (BottomDock.Visible <> HasProject) then
+  begin
+    BottomDock.Visible := HasProject;
+    { back under the editor's line }
+    if BottomDock.Visible then
+      BottomDock.Top := EditorArea.ClientHeight;
+  end;
+end;
+
+procedure TIdeShell.ShowBottomPanel(const AId: string);
+begin
+  if not BottomDock.Visible then
+  begin
+    BottomDock.Visible := True;
+    BottomDock.Top := EditorArea.ClientHeight;
+  end;
+  BottomDock.Docking.ShowPanel(AId);
+end;
+
 procedure TIdeShell.ShowWelcome;
 begin
   if Assigned(WelcomeTab) then
@@ -1258,6 +1294,7 @@ begin
     Tabs.ActivePage := WelcomeTab;
     FillWelcome;
     PlaceDesigns;
+    UpdateChrome;
     Exit;
   end;
   WelcomeTab := Tabs.AddTab(SRes(@SWelcomeTab));
@@ -1268,6 +1305,7 @@ begin
   FillWelcome;
   Tabs.ActivePage := WelcomeTab;
   PlaceDesigns;
+  UpdateChrome;
 end;
 
 procedure TIdeShell.WelcomeItem(ASender: TObject; const AItem: TIdeWelcomeItem);
@@ -1301,6 +1339,7 @@ begin
   end;
   Root.Expanded := True;
   Log(SRes(@SLogFolder, [FFolder]));
+  UpdateChrome;
 end;
 
 type
@@ -1947,7 +1986,7 @@ begin
       Lines.Free;
     end;
   end;
-  BottomDock.Docking.ShowPanel('search');
+  ShowBottomPanel('search');
 end;
 
 function TIdeShell.FindInFiles(const AText, AMasks, AFolder: string; ACaseSensitive: Boolean; ARegex: Boolean): Integer;
@@ -1976,7 +2015,7 @@ begin
       end;
     end;
   Result := Length(FoundAt);
-  BottomDock.Docking.ShowPanel('search');
+  ShowBottomPanel('search');
 end;
 
 procedure TIdeShell.SearchResultDblClick(ASender: TObject; AIndex: Integer);
@@ -2524,7 +2563,7 @@ begin
     end;
   end;
   Result := Length(BookmarkAt);
-  BottomDock.Docking.ShowPanel('bookmarks');
+  ShowBottomPanel('bookmarks');
 end;
 
 procedure TIdeShell.BookmarkDblClick(ASender: TObject; AIndex: Integer);
@@ -2795,6 +2834,7 @@ end;
 
 procedure TIdeShell.EditorTabChanged(ASender: TObject; ATabIndex: Integer);
 begin
+  UpdateChrome;
   PlaceDesigns;
   FillInstances;
   var Design := ActiveDesign;
@@ -3392,6 +3432,9 @@ type
     Dialog: Vcl.Forms.TForm;
     StateLabel, UnitsLabel, LinesLabel, HintsLabel, WarningsLabel, ErrorsLabel, TimeLabel: TSCLabel;
     Button: TSCButton;
+    { how far: the units compiled against the project's own (its .pas files and the program) }
+    Progress: TSCProgressBar;
+    ExpectedUnits: Integer;
     Timer: UI.Timers.TTimer;
     Incoming: TThreadList;
     ProcessId: Cardinal;
@@ -3470,6 +3513,9 @@ begin
   HintsLabel.Caption := IntToStr(HintCount);
   WarningsLabel.Caption := IntToStr(WarningCount);
   ErrorsLabel.Caption := IntToStr(ErrorCount);
+  { below the end until the build is over (linking, the forms' check follow the last unit) }
+  if Assigned(Progress) and not Finished then
+    Progress.Position := Min(95, (UnitCount * 100) div System.Math.Max(1, ExpectedUnits));
 end;
 
 procedure TBuildWatch.Tick(Sender: TObject);
@@ -3513,6 +3559,8 @@ begin
     StateLabel.Caption := if Cancelled then SRes(@SBuildCancelled) else if Ok then SRes(@SBuildDone) else
       Format(SRes(@SBuildFailedCount), [ErrorCount]);
     Button.Caption := SRes(@SDialogOk);
+    if Ok and not Cancelled then
+      Progress.Position := 100;
     if Cancelled or (Ok and Shell.Options.CloseOnSuccess) then
       Dialog.ModalResult := mrOk;
   end;
@@ -3553,7 +3601,7 @@ begin
   else
   begin
     { Delphi's Compiling window: the build runs beside it, telling each unit (lumi --progress) }
-    var Dialog := ModalDialog(SRes(@SBuildCompiling), 420, 236);
+    var Dialog := ModalDialog(SRes(@SBuildCompiling), 420, 270);
     var Watch := TBuildWatch.Create(Dialog);
     try
       Watch.Shell := Self;
@@ -3575,6 +3623,11 @@ begin
       Watch.StateLabel.Font.Size := 12;
       Watch.StateLabel.Font.Style := [TFontStyle.fsBold];
       Watch.StateLabel.Caption := SRes(@SBuildCompiling) + '...';
+      Watch.Progress := TSCProgressBar.Create(Dialog);
+      Watch.Progress.Parent := Dialog;
+      Watch.Progress.ShowText := True;
+      Watch.Progress.SetBounds(20, 76, 380, 20);
+      Watch.ExpectedUnits := Length(SearchFiles('*.pas;*.dpr', Folder)) + 1;
       { two columns of name and number: units, lines, time | hints, warnings, errors }
       var Names := [SRes(@SBuildUnits), SRes(@SBuildLines), SRes(@SBuildElapsed), SRes(@SBuildHints),
         SRes(@SBuildWarnings), SRes(@SBuildErrors)];
@@ -3582,7 +3635,7 @@ begin
       for var Index := 0 to 5 do
       begin
         var Column := Index div 3;
-        var Top := 86 + (Index mod 3) * 24;
+        var Top := 112 + (Index mod 3) * 24;
         NewLabel(20 + Column * 200, Top, 90, False).Caption := Names[Index];
         Values := Values + [NewLabel(110 + Column * 200, Top, 80, True)];
       end;
@@ -3722,7 +3775,7 @@ begin
   Log(if LastBuildOk then SRes(@SLogBuildOk) else SRes(@SLogBuildFailed, [Length(FDiagnostics)]));
   { a failed build brings the error list forward (Delphi's Messages slide out) }
   if not LastBuildOk then
-    BottomDock.Docking.ShowPanel('errors');
+    ShowBottomPanel('errors');
 end;
 
 { the active tab closed - a changed file asked about first; False when cancelled }
@@ -4327,6 +4380,10 @@ begin
   RegisterComponentEditor(UI.StdCtrls.TImage, TImageEditor);
   if (ParamCount >= 1) and SameText(ExtractFileExt(ParamStr(1)), '.bmp') then
   begin
+    { a test run: nothing of the user's is read or written (options, recent projects, the session), no window
+      waits for them, the mouse and keys stay theirs }
+    UI.Forms.Application.Unattended := True;
+    Shell.Options := TIdeOptions.Defaults;
     var Project := TPath.Combine(TPath.GetTempPath, 'sc-ide-' + IntToStr(GetTickCount64));
     ForceDirectories(Project);
     var MainFile := TPath.Combine(Project, 'Hello.pas');
@@ -4801,6 +4858,14 @@ begin
       var MovedDown := Shell.HostOfPanel('structure') = Shell.BottomDock;
       Shell.MoveDockPanel('structure', Shell.LeftDock);
       Check('dock: move a panel between docks', MovedDown and (Shell.HostOfPanel('structure') = Shell.LeftDock), '');
+      { the Welcome Page: no Code/Design line; a project: the bottom dock }
+      var PageBefore := Shell.Tabs.ActivePage;
+      Shell.ShowWelcome;
+      var BarOnWelcome := Shell.EditorBar.Visible;
+      Shell.Tabs.ActivePage := PageBefore;
+      Shell.EditorTabChanged(Shell.Tabs, 0);
+      Check('welcome page chrome', not BarOnWelcome and Shell.EditorBar.Visible and Shell.BottomDock.Visible and Assigned(Shell.ActiveDesign),
+        BoolToStr(BarOnWelcome, True));
       { the designer menu: every item is a command the IDE has }
       var MissingCommands := '';
       for var Entry in Shell.DesignMenuLayout do

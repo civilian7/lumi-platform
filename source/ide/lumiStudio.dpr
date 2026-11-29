@@ -24,7 +24,7 @@ program lumiStudio;
   LUMI names lumi.exe (default: E:\ide\platform\bin\lumi.exe). }
 
 uses
-  SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
+  SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
@@ -46,6 +46,8 @@ type
     GridSize: Integer;
     ShowGrid: Boolean;
     SnapLines: Boolean;
+    { the Compiling window closes by itself when the build succeeded (Delphi's option) }
+    CloseOnSuccess: Boolean;
     class function Defaults: TIdeOptions; static;
     function ToJson: string;
     class function FromJson(const AJson: string): TIdeOptions; static;
@@ -370,6 +372,8 @@ type
     procedure SaveActive;
     { lumi build, or lumi check (Syntax Check: compiled, not linked) }
     procedure BuildProject(const ACommand: string = 'build');
+    { lumi's JSON report: the result, the diagnostics into the error list }
+    procedure ApplyBuildReport(const AReport: string);
     procedure GoToDiagnostic(AIndex: Integer);
     procedure Log(const AText: string);
     { the screen text in the current language (and again on each change) }
@@ -1322,11 +1326,12 @@ begin
   Result.GridSize := 4;
   Result.ShowGrid := True;
   Result.SnapLines := True;
+  Result.CloseOnSuccess := True;
 end;
 
 function TIdeOptions.ToJson: string;
 begin
-  var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines]);
+  var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -1347,6 +1352,8 @@ begin
       Result.ShowGrid := Doc.B['showGrid'];
     if Doc.Contains('snapLines') then
       Result.SnapLines := Doc.B['snapLines'];
+    if Doc.Contains('closeOnSuccess') then
+      Result.CloseOnSuccess := Doc.B['closeOnSuccess'];
   finally
     Doc.Free;
   end;
@@ -3376,6 +3383,163 @@ begin
 end;
 
 { lumi build <folder> --json: the build's result and its diagnostics }
+type
+  { Delphi's Compiling window: what the compiler does, as lumi --progress tells it (lines handed over from
+    the build's thread, read on a timer) }
+  TBuildWatch = class(TComponent)
+  public
+    Shell: TIdeShell;
+    Dialog: Vcl.Forms.TForm;
+    StateLabel, UnitsLabel, LinesLabel, HintsLabel, WarningsLabel, ErrorsLabel, TimeLabel: TSCLabel;
+    Button: TSCButton;
+    Timer: UI.Timers.TTimer;
+    Incoming: TThreadList;
+    ProcessId: Cardinal;
+    Started: TDateTime;
+    UnitCount, HintCount, WarningCount, ErrorCount: Integer;
+    TotalLines: string;
+    Finished, Cancelled, Closing: Boolean;
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    { a line from the build's thread }
+    procedure Add(const ALine: string);
+    procedure Take(const ALine: string);
+    procedure Take2(const ALine: string);
+    procedure Tick(Sender: TObject);
+    procedure ButtonClick(Sender: TObject);
+    procedure CloseOnSuccessClick(Sender: TObject);
+    procedure ShowCounts;
+  end;
+
+constructor TBuildWatch.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  Incoming := TThreadList.Create;
+  Started := Now;
+end;
+
+destructor TBuildWatch.Destroy;
+begin
+  Incoming.Free;
+  inherited Destroy;
+end;
+
+procedure TBuildWatch.Add(const ALine: string);
+begin
+  var List := Incoming.LockList;
+  try
+    List.Add(Pointer(NewStr(ALine)));
+  finally
+    Incoming.UnlockList;
+  end;
+end;
+
+{ "Compiling X", "N lines compiled, ...", "file(l,c) Error: ..." }
+procedure TBuildWatch.Take(const ALine: string);
+begin
+  { -vq: a message number first, "(3104) Compiling X" }
+  var Text := ALine;
+  if Text.StartsWith('(') and (Pos(') ', Text) > 0) then
+    Text := Copy(Text, Pos(') ', Text) + 2, MaxInt);
+  Take2(Text);
+end;
+
+procedure TBuildWatch.Take2(const ALine: string);
+begin
+  if ALine.StartsWith('Compiling ') then
+  begin
+    Inc(UnitCount);
+    StateLabel.Caption := Format(SRes(@SBuildCurrent), [ExtractFileName(Trim(Copy(ALine, 11, MaxInt)))]);
+  end
+  else if Pos(' lines compiled', ALine) > 0 then
+    TotalLines := Trim(Copy(ALine, 1, Pos(' lines compiled', ALine) - 1))
+  else if (Pos(' Error: ', ALine) > 0) or (Pos(' Fatal: ', ALine) > 0) then
+    Inc(ErrorCount)
+  else if Pos(' Warning: ', ALine) > 0 then
+    Inc(WarningCount)
+  else if (Pos(' Hint: ', ALine) > 0) or (Pos(' Note: ', ALine) > 0) then
+    Inc(HintCount);
+end;
+
+procedure TBuildWatch.ShowCounts;
+begin
+  { the values only: their names stand beside them }
+  UnitsLabel.Caption := IntToStr(UnitCount);
+  LinesLabel.Caption := if TotalLines = '' then '-' else FormatFloat('#,##0', StrToIntDef(TotalLines, 0));
+  TimeLabel.Caption := FormatFloat('0.0', (Now - Started) * SecsPerDay) + 's';
+  HintsLabel.Caption := IntToStr(HintCount);
+  WarningsLabel.Caption := IntToStr(WarningCount);
+  ErrorsLabel.Caption := IntToStr(ErrorCount);
+end;
+
+procedure TBuildWatch.Tick(Sender: TObject);
+begin
+  var Lines: TArray<string> := nil;
+  var List := Incoming.LockList;
+  try
+    for var Index := 0 to List.Count - 1 do
+    begin
+      Lines := Lines + [PString(List[Index])^];
+      DisposeStr(PString(List[Index]));
+    end;
+    List.Clear;
+  finally
+    Incoming.UnlockList;
+  end;
+  for var Line in Lines do
+    Take(Line);
+  if not Closing then
+    ShowCounts;
+  if Finished and not Closing then
+  begin
+    Closing := True;
+    Timer.Enabled := False;
+    var Ok := Shell.LastBuildOk;
+    { the final counts: the report's, as the error list shows them }
+    if not Cancelled then
+    begin
+      HintCount := 0;
+      WarningCount := 0;
+      ErrorCount := 0;
+      for var Diagnostic in Shell.FDiagnostics do
+        { the compiler's closing "There were N errors" is not one more }
+        if Diagnostic.Message.StartsWith('(10026)') then
+          Continue
+        else if SameText(Diagnostic.Severity, 'error') or SameText(Diagnostic.Severity, 'fatal') then Inc(ErrorCount)
+        else if SameText(Diagnostic.Severity, 'warning') then Inc(WarningCount)
+        else Inc(HintCount);
+      ShowCounts;
+    end;
+    StateLabel.Caption := if Cancelled then SRes(@SBuildCancelled) else if Ok then SRes(@SBuildDone) else
+      Format(SRes(@SBuildFailedCount), [ErrorCount]);
+    Button.Caption := SRes(@SDialogOk);
+    if Cancelled or (Ok and Shell.Options.CloseOnSuccess) then
+      Dialog.ModalResult := mrOk;
+  end;
+end;
+
+procedure TBuildWatch.ButtonClick(Sender: TObject);
+begin
+  if Finished then
+  begin
+    Dialog.ModalResult := mrOk;
+    Exit;
+  end;
+  { cancel: lumi and the compiler under it }
+  Cancelled := True;
+  if ProcessId <> 0 then
+  begin
+    var Ignored := '';
+    RunCommand('taskkill', ['/F', '/T', '/PID', IntToStr(ProcessId)], Ignored, [poNoConsole]);
+  end;
+end;
+
+procedure TBuildWatch.CloseOnSuccessClick(Sender: TObject);
+begin
+  Shell.Options.CloseOnSuccess := TSCCheckBox(Sender).Checked;
+  Shell.SaveOptions;
+end;
+
 procedure TIdeShell.BuildProject(const ACommand: string);
 begin
   var Lumi := GetEnvironmentVariable('LUMI');
@@ -3388,33 +3552,120 @@ begin
     RunCommand(Lumi, [ACommand, Folder, '--json'], Report, [poNoConsole])
   else
   begin
-    { Delphi's Compiling dialog: the build runs beside it, the dialog closes when it ends }
-    var Dialog := ModalDialog(SRes(@SBuildCompiling), 360, 120);
+    { Delphi's Compiling window: the build runs beside it, telling each unit (lumi --progress) }
+    var Dialog := ModalDialog(SRes(@SBuildCompiling), 420, 236);
+    var Watch := TBuildWatch.Create(Dialog);
     try
-      var ProjectLabel := TSCLabel.Create(Dialog);
-      ProjectLabel.Parent := Dialog;
-      ProjectLabel.Caption := SRes(@SBuildProject) + ': ' + ExtractFileName(ExcludeTrailingPathDelimiter(Folder));
-      ProjectLabel.SetBounds(16, 16, 320, 20);
-      var StateLabel := TSCLabel.Create(Dialog);
-      StateLabel.Parent := Dialog;
-      StateLabel.Caption := SRes(@SBuildCompiling) + '...';
-      StateLabel.SetBounds(16, 44, 320, 20);
-      var Done := False;
+      Watch.Shell := Self;
+      Watch.Dialog := Dialog;
+      var NewLabel := function(ALeft, ATop, AWidth: Integer; ARight: Boolean): TSCLabel
+        begin
+          Result := TSCLabel.Create(Dialog);
+          Result.Parent := Dialog;
+          Result.AutoSize := False;
+          if ARight then
+            Result.Alignment := taRightJustify;
+          Result.SetBounds(ALeft, ATop, AWidth, 20);
+        end;
+      { the project, then what the compiler is doing in larger type }
+      NewLabel(20, 16, 380, False).Caption := SRes(@SBuildProject) + ': ' +
+        ExtractFileName(ExcludeTrailingPathDelimiter(Folder));
+      Watch.StateLabel := NewLabel(20, 42, 380, False);
+      Watch.StateLabel.Height := 26;
+      Watch.StateLabel.Font.Size := 12;
+      Watch.StateLabel.Font.Style := [TFontStyle.fsBold];
+      Watch.StateLabel.Caption := SRes(@SBuildCompiling) + '...';
+      { two columns of name and number: units, lines, time | hints, warnings, errors }
+      var Names := [SRes(@SBuildUnits), SRes(@SBuildLines), SRes(@SBuildElapsed), SRes(@SBuildHints),
+        SRes(@SBuildWarnings), SRes(@SBuildErrors)];
+      var Values: TArray<TSCLabel> := nil;
+      for var Index := 0 to 5 do
+      begin
+        var Column := Index div 3;
+        var Top := 86 + (Index mod 3) * 24;
+        NewLabel(20 + Column * 200, Top, 90, False).Caption := Names[Index];
+        Values := Values + [NewLabel(110 + Column * 200, Top, 80, True)];
+      end;
+      Watch.UnitsLabel := Values[0];
+      Watch.LinesLabel := Values[1];
+      Watch.TimeLabel := Values[2];
+      Watch.HintsLabel := Values[3];
+      Watch.WarningsLabel := Values[4];
+      Watch.ErrorsLabel := Values[5];
+      Watch.ShowCounts;
+      { the button row: the option at the left, the button at the right }
+      var Bar := TSCPanel.Create(Dialog);
+      Bar.Parent := Dialog;
+      Bar.Align := alBottom;
+      Bar.Height := 48;
+      var CloseOnSuccess := TSCCheckBox.Create(Dialog);
+      CloseOnSuccess.Parent := Bar;
+      CloseOnSuccess.Caption := SRes(@SBuildCloseOnSuccess);
+      CloseOnSuccess.Checked := Options.CloseOnSuccess;
+      CloseOnSuccess.SetBounds(16, 12, 260, 24);
+      CloseOnSuccess.OnClick := Watch.CloseOnSuccessClick;
+      Watch.Button := TSCButton.Create(Dialog);
+      Watch.Button.Parent := Bar;
+      Watch.Button.Caption := SRes(@SDialogCancel);
+      Watch.Button.SetBounds(Dialog.ClientWidth - 100, 10, 84, 28);
+      Watch.Button.OnClick := Watch.ButtonClick;
+      Dialog.ActiveControl := Watch.Button;
+      Watch.Timer := UI.Timers.TTimer.Create(Dialog);
+      Watch.Timer.Interval := 100;
+      Watch.Timer.OnTimer := Watch.Tick;
+      Watch.Timer.Enabled := True;
       var Worker := TThread.CreateAnonymousThread(
         procedure
         begin
-          var Output := '';
+          var Collected := TStringBuilder.Create;
+          var Process := TProcess.Create(nil);
           try
-            RunCommand(Lumi, [ACommand, Folder, '--json'], Output, [poNoConsole]);
-          except
-            Output := '';
+            try
+              Process.Executable := Lumi;
+              Process.Parameters.Add(ACommand);
+              Process.Parameters.Add(Folder);
+              Process.Parameters.Add('--json');
+              Process.Parameters.Add('--progress');
+              Process.Options := [poUsePipes, poStderrToOutPut, poNoConsole];
+              Process.Execute;
+              Watch.ProcessId := Process.ProcessID;
+              var Pending: RawByteString := '';
+              var Chunk: array[0..4095] of Byte;
+              repeat
+                var Count := Process.Output.Read(Chunk, SizeOf(Chunk));
+                if Count > 0 then
+                begin
+                  var Part: RawByteString;
+                  SetString(Part, PAnsiChar(@Chunk[0]), Count);
+                  Pending := Pending + Part;
+                  while Pos(#10, Pending) > 0 do
+                  begin
+                    var Line := UTF8Decode(TrimRight(Copy(Pending, 1, Pos(#10, Pending) - 1)));
+                    Delete(Pending, 1, Pos(#10, Pending));
+                    if Line.StartsWith('progress: ') then
+                      Watch.Add(Copy(Line, 11, MaxInt))
+                    else
+                      Collected.Append(Line).Append(#10);
+                  end;
+                end
+                else if not Process.Running then
+                  Break;
+              until False;
+              Collected.Append(UTF8Decode(Pending));
+              Process.WaitOnExit;
+            except
+            end;
+          finally
+            Process.Free;
+            Report := Collected.ToString;
+            Collected.Free;
           end;
-          Report := Output;
           UI.Forms.Queue(
             procedure
             begin
-              Done := True;
-              Dialog.ModalResult := mrOk;
+              { the result first, then the window says it }
+              ApplyBuildReport(Report);
+              Watch.Finished := True;
             end);
         end);
       Worker.FreeOnTerminate := False;
@@ -3422,10 +3673,22 @@ begin
       Dialog.ShowModal;
       Worker.WaitFor;
       Worker.Free;
+      { the queued result may not have run while the window closed: once more }
+      if not Watch.Finished then
+        ApplyBuildReport(Report);
+      if Watch.Cancelled then
+        Log(SRes(@SBuildCancelled));
     finally
       Dialog.Free;
     end;
+    Exit;
   end;
+  ApplyBuildReport(Report);
+end;
+
+procedure TIdeShell.ApplyBuildReport(const AReport: string);
+begin
+  var Report := AReport;
   FDiagnostics := [];
   Errors.Items.Clear;
   LastBuildOk := False;

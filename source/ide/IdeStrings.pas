@@ -19,6 +19,18 @@ resourcestring
   SShellCaption = 'lumiStudio';
   SPanelProject = '프로젝트';
   SPanelEditors = '편집기';
+  SBuildCurrent = '컴파일 중: %s';
+  SBuildDone = '완료';
+  SBuildFailed = '실패';
+  SBuildCancelled = '빌드 취소됨';
+  SBuildUnits = '유닛';
+  SBuildLines = '전체 줄';
+  SBuildHints = '힌트';
+  SBuildWarnings = '경고';
+  SBuildErrors = '오류';
+  SBuildElapsed = '시간';
+  SBuildCloseOnSuccess = '성공하면 자동으로 닫기(&A)';
+  SBuildFailedCount = '실패: 오류 %d개';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -145,10 +157,22 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..110] of TSCResStringItem = (
+  IdeStringItems: array[0..122] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
+    (Res: @SBuildCurrent; Name: 'SBuildCurrent'),
+    (Res: @SBuildDone; Name: 'SBuildDone'),
+    (Res: @SBuildFailed; Name: 'SBuildFailed'),
+    (Res: @SBuildCancelled; Name: 'SBuildCancelled'),
+    (Res: @SBuildUnits; Name: 'SBuildUnits'),
+    (Res: @SBuildLines; Name: 'SBuildLines'),
+    (Res: @SBuildHints; Name: 'SBuildHints'),
+    (Res: @SBuildWarnings; Name: 'SBuildWarnings'),
+    (Res: @SBuildErrors; Name: 'SBuildErrors'),
+    (Res: @SBuildElapsed; Name: 'SBuildElapsed'),
+    (Res: @SBuildCloseOnSuccess; Name: 'SBuildCloseOnSuccess'),
+    (Res: @SBuildFailedCount; Name: 'SBuildFailedCount'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

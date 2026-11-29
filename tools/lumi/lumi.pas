@@ -62,6 +62,11 @@ var
   Diags: array of TDiag;
   Checks: TJSONArray;
   JsonOut, FixMode: Boolean;
+  { --progress: the program's compile tells each unit and its result as it goes ("progress: " lines on
+    stdout, before the report) - an IDE's Compiling window reads them }
+  ProgressMode: Boolean;
+  { set while the program itself compiles (not the library) }
+  StreamCompiler: Boolean;
   { lumi check: Delphi's Syntax Check - the program compiled, not linked }
   SyntaxOnly: Boolean;
   OutputExe: string;
@@ -144,6 +149,7 @@ var
   Buf: TStringStream;
   Chunk: array[0..4095] of Byte;
   N: Integer;
+  Pending, Part: RawByteString;
 begin
   P := TProcess.Create(nil);
   Buf := TStringStream.Create('');
@@ -154,9 +160,25 @@ begin
     P.CurrentDirectory := ADir;
     P.Options := [poUsePipes, poStderrToOutPut, poNoConsole];
     P.Execute;
+    Pending := '';
     repeat
       N := P.Output.Read(Chunk, SizeOf(Chunk));
-      if N > 0 then Buf.Write(Chunk, N);
+      if N > 0 then
+      begin
+        Buf.Write(Chunk, N);
+        if StreamCompiler then
+        begin
+          { whole lines out at once, as they come }
+          SetString(Part, PAnsiChar(@Chunk[0]), N);
+          Pending := Pending + Part;
+          while Pos(#10, Pending) > 0 do
+          begin
+            WriteLn('progress: ', TrimRight(Copy(Pending, 1, Pos(#10, Pending) - 1)));
+            Flush(Output);
+            Delete(Pending, 1, Pos(#10, Pending));
+          end;
+        end;
+      end;
     until (N = 0) and not P.Running;
     repeat
       N := P.Output.Read(Chunk, SizeOf(Chunk));
@@ -359,6 +381,9 @@ begin
         Args.Add('-d' + P);
       if ProjectOptimize then
         Args.Add('-O2');
+      { --progress: "Compiling <unit>" and the closing "N lines compiled" }
+      if ProgressMode then
+        Args.Add('-vi');
       if ProjectDebugInfo then
       begin
         Args.Add('-gw');
@@ -1184,10 +1209,15 @@ begin
   PrepareDcu(ProjectPaths);
   Say('  compile ' + ExtractFileName(Main));
   var Compiled: Boolean;
-  if SyntaxOnly then
-    Compiled := Compile(Main, ['-Cn'], OutDir, DcuDir, ProjectPaths, True)
-  else
-    Compiled := Compile(Main, [], OutDir, DcuDir, ProjectPaths, True);
+  StreamCompiler := ProgressMode;
+  try
+    if SyntaxOnly then
+      Compiled := Compile(Main, ['-Cn'], OutDir, DcuDir, ProjectPaths, True)
+    else
+      Compiled := Compile(Main, [], OutDir, DcuDir, ProjectPaths, True);
+  finally
+    StreamCompiler := False;
+  end;
   if not Compiled then
     Exit(False);
   if SyntaxOnly then
@@ -1577,6 +1607,7 @@ begin
     Arg := ParamStr(I);
     if Arg = '--json' then JsonOut := True
     else if Arg = '--fix' then FixMode := True
+    else if Arg = '--progress' then ProgressMode := True
     else ProjectDir := Arg;
   end;
   if ProjectDir = '' then ProjectDir := GetCurrentDir;

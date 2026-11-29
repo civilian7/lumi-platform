@@ -690,10 +690,10 @@ begin
         var DeltaY := Y - FDragY;
         if FDrag = ddMove then
         begin
-          var MoveLeft := Snap(FStartLeft + DeltaX);
-          var MoveTop := Snap(FStartTop + DeltaY);
-          var MoveWidth := FStartWidth;
-          var MoveHeight := FStartHeight;
+          var MoveLeft: Single := Snap(FStartLeft + DeltaX);
+          var MoveTop: Single := Snap(FStartTop + DeltaY);
+          var MoveWidth: Single := FStartWidth;
+          var MoveHeight: Single := FStartHeight;
           SnapToSiblings(FSelected, MoveLeft, MoveTop, MoveWidth, MoveHeight, True, True, True, True);
           FSelected.SetBounds(MoveLeft, MoveTop, FStartWidth, FStartHeight);
           { the others by the same distance as the first one went }
@@ -724,8 +724,8 @@ begin
             if FHandle in [0, 6, 7] then NewLeft := NewRight - FGrid else NewRight := NewLeft + FGrid;
           if NewBottom - NewTop < FGrid then
             if FHandle in [0, 1, 2] then NewTop := NewBottom - FGrid else NewBottom := NewTop + FGrid;
-          var SizeWidth := NewRight - NewLeft;
-          var SizeHeight := NewBottom - NewTop;
+          var SizeWidth: Single := NewRight - NewLeft;
+          var SizeHeight: Single := NewBottom - NewTop;
           SnapToSiblings(FSelected, NewLeft, NewTop, SizeWidth, SizeHeight, FHandle in [0, 6, 7], FHandle in [0, 1, 2],
             FHandle in [2, 3, 4], FHandle in [4, 5, 6]);
           FSelected.SetBounds(NewLeft, NewTop, SizeWidth, SizeHeight);

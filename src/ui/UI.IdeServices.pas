@@ -78,13 +78,23 @@ type
     function Build(out ADiagnosticsJson: WideString): WordBool; safecall;
   end;
 
-  TIdeServicesImpl = class(TInterfacedObject, IIdeServices, IIdeServices2)
+  TFormEditorServices = class(TInterfacedObject, IFormEditorServices)
+    function StateJson: WideString; safecall;
+    procedure Select(const AName: WideString); safecall;
+    function Add(const AClassName: WideString; X, Y: Integer): WideString; safecall;
+    procedure SetProperty(const AComponent, AProperty, AValue: WideString); safecall;
+    function FormText: WideString; safecall;
+  end;
+
+  TIdeServicesImpl = class(TInterfacedObject, IIdeServices, IIdeServices2, IIdeServices3)
     FCommands: ICommandServices;
     FMenus: IMenuServices;
     FMessages: IMessageServices;
     FModules: IModuleServices;
     FEditor: IEditorServices;
     FProject: IProjectServices;
+    FFormEditor: IFormEditorServices;
+    function FormEditor: IFormEditorServices; safecall;
     function Modules: IModuleServices; safecall;
     function Editor: IEditorServices; safecall;
     function Project: IProjectServices; safecall;
@@ -206,6 +216,48 @@ begin
   Result := Boolean(_Safe(Answer)^.Value['ok']);
 end;
 
+{ a JSON value (a command's result) as text: a string unquoted, anything else as it is }
+function JsonValueText(const AJson: string): string;
+begin
+  var Wrapper := _JsonFast(StringToUtf8('{"v":' + AJson + '}'));
+  Result := VariantToString(_Safe(Wrapper)^.Value['v']);
+end;
+
+{ the designer commands (designer.*) behind IFormEditorServices }
+function TFormEditorServices.StateJson: WideString;
+begin
+  Result := WideString(ExecuteCommand('designer.state'));
+end;
+
+procedure TFormEditorServices.Select(const AName: WideString);
+begin
+  ExecuteCommand('designer.select', ArgsJson(['name'], [string(AName)]));
+end;
+
+function TFormEditorServices.Add(const AClassName: WideString; X, Y: Integer): WideString;
+begin
+  var Doc := _ObjFast(['class', string(AClassName), 'x', X, 'y', Y]);
+  Result := WideString(JsonValueText(ExecuteCommand('designer.add', Utf8ToString(_Safe(Doc)^.ToJson))));
+end;
+
+procedure TFormEditorServices.SetProperty(const AComponent, AProperty, AValue: WideString);
+begin
+  var Doc := _ObjFast(['property', string(AProperty), 'value', string(AValue)]);
+  if AComponent <> '' then
+    _Safe(Doc)^.AddValue('component', string(AComponent));
+  ExecuteCommand('designer.setProperty', Utf8ToString(_Safe(Doc)^.ToJson));
+end;
+
+function TFormEditorServices.FormText: WideString;
+begin
+  Result := WideString(JsonValueText(ExecuteCommand('designer.formText')));
+end;
+
+function TIdeServicesImpl.FormEditor: IFormEditorServices;
+begin
+  Result := FFormEditor;
+end;
+
 function TIdeServicesImpl.Modules: IModuleServices;
 begin
   Result := FModules;
@@ -260,6 +312,7 @@ begin
     Services.FModules := TModuleServices.Create;
     Services.FEditor := TEditorServices.Create;
     Services.FProject := TProjectServices.Create;
+    Services.FFormEditor := TFormEditorServices.Create;
     GServices := Services;
   end;
   Result := GServices;

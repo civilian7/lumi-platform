@@ -40,11 +40,19 @@ begin
   RegisterCommand('ide.build', function: string begin Result := 'Build'; end,
     procedure(ACall: TCommandCall) begin ACall.Result := _ObjFast(['ok', True, 'diagnostics', _Arr([])]); end);
 
+  var Caption := '';
+  RegisterCommand('designer.add', function: string begin Result := 'Add'; end,
+    procedure(ACall: TCommandCall) begin ACall.Result := 'Label1'; end);
+  RegisterCommand('designer.setProperty', function: string begin Result := 'Set'; end,
+    procedure(ACall: TCommandCall) begin Caption := ACall.ArgText('component') + '.' + ACall.ArgText('property') + '=' + ACall.ArgText('value'); end);
+  RegisterCommand('designer.formText', function: string begin Result := 'Text'; end,
+    procedure(ACall: TCommandCall) begin ACall.Result := Caption; end);
+
   var Module := LoadIdePlugin(ParamStr(1));
   var Greet := FindCommand('hello.greet');
   Check(Assigned(Greet) and (Greet.TitleText = '인사') and (Greet.Shortcut = 'Ctrl+Alt+H'), 'register: the command, its title in the language',
     if Assigned(Greet) then Greet.TitleText else 'none');
-  Check((Menus.Text.Trim = 'tools=hello.greet') and (Messages.Count = 1) and (Pos('API 2', Messages[0]) > 0),
+  Check((Menus.Text.Trim = 'tools=hello.greet') and (Messages.Count = 1) and (Pos('API 3', Messages[0]) > 0),
     'register: a menu item and a message', Menus.Text.Trim + ' / ' + Messages.Text.Trim);
   var Answer := ExecuteCommand('hello.greet', '{"name":"한글"}');
   Check((Pos('"name":"한글"', Answer) > 0) and (Pos('"host":"pong"', Answer) > 0) and (Pos('"language":"ko"', Answer) > 0),
@@ -59,6 +67,8 @@ begin
   Check(Error <> '', 'run: a plugin''s failure is the command''s error', Error);
   var Upper := ExecuteCommand('hello.upper');
   Check((EditorText = 'UNIT A;') and (Upper = '{"built":true,"diagnostics":[]}'), 'IIdeServices2: editor text and a build', EditorText + ' ' + Upper);
+  var Designed := ExecuteCommand('hello.design');
+  Check(Designed = '{"name":"Label1","formText":"Label1.Caption=플러그인"}', 'IIdeServices3: the form editor', Designed);
   Check(Pos('"id":"hello.greet"', CommandsJson) > 0, 'list: the plugin''s commands are the IDE''s', '');
   UnloadIdePlugin(Module);
   Check((FindCommand('hello.greet') = nil) and (FindCommand('hello.upper') = nil) and (FindCommand('hello.fail') = nil) and (FindCommand('ide.state') <> nil),

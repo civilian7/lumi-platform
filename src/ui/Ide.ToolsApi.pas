@@ -90,12 +90,32 @@ type
     function Project: IProjectServices; safecall;
   end;
 
+  { the form in the designer (the one in front, or the last one) }
+  IFormEditorServices = interface
+    ['{B7E2D48A-1F63-4C95-8D20-4A9C3E5F6B17}']
+    { file, class, components (name, class, inherited), selected, modified - JSON }
+    function StateJson: WideString; safecall;
+    procedure Select(const AName: WideString); safecall;
+    { a new control of AClassName at X, Y: its name }
+    function Add(const AClassName: WideString; X, Y: Integer): WideString; safecall;
+    { a property from text ('' AComponent: the form itself) }
+    procedure SetProperty(const AComponent, AProperty, AValue: WideString); safecall;
+    { the form file now (only what differs, comments kept) }
+    function FormText: WideString; safecall;
+  end;
+
+  { IIdeServices2 with the form editor (version 3) }
+  IIdeServices3 = interface(IIdeServices2)
+    ['{4E81A0C6-D29B-4F37-A5E8-0B6C1D7F3A95}']
+    function FormEditor: IFormEditorServices; safecall;
+  end;
+
   TIdePluginRegister = procedure(const AServices: IIdeServices); stdcall;
   TIdePluginUnregister = procedure; stdcall;
 
 const
-  { 2: IIdeServices2 (Supports(Services, IIdeServices2, Services2)) }
-  IdeApiVersion = 2;
+  { 2: IIdeServices2; 3: IIdeServices3 (Supports(Services, IIdeServices3, Services3)) }
+  IdeApiVersion = 3;
   IdePluginRegisterName = 'IdePluginRegister';
   IdePluginUnregisterName = 'IdePluginUnregister';
 

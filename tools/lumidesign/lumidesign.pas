@@ -20,7 +20,7 @@ program lumidesign;
 {$APPTYPE CONSOLE}
 
 uses
-  mormot.core.base, mormot.core.unicode, mormot.core.text, mormot.core.variants,
+  Net.Json,
   Windows, SysUtils, Classes, TypInfo,
   Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.Macros,
   UI.Styles, UI.Graphics, UI.Controls, UI.Forms, UI.StdCtrls;
@@ -73,7 +73,7 @@ var
   Registered: array of TRegistered;
   Loading: string;
   JsonOut: Boolean;
-  Checks: TDocVariantData;
+  Checks: TJsonArray;
   Failures: Integer;
 
 procedure CollectComponents(const Page: string; ComponentClasses: array of TComponentClass);
@@ -118,9 +118,14 @@ begin
   if ACond then Result := AYes else Result := ANo;
 end;
 
-function JsonText(const AValue: Variant): string;
+{ a document written, then freed }
+function JsonText(ADoc: TJsonBaseObject): string;
 begin
-  Result := Utf8ToString(_Safe(AValue)^.ToJson);
+  try
+    Result := ADoc.ToJSON(True);
+  finally
+    ADoc.Free;
+  end;
 end;
 
 procedure TClickCounter.Click(Sender: TObject);
@@ -198,44 +203,37 @@ end;
 
 { ---- output ---- }
 
-function TypeText(AInfo: PTypeInfo): RawUtf8;
-begin
-  Result := StringToUtf8(string(AInfo^.Name));
-end;
-
-function ComponentJson(const R: TRegistered): Variant;
+function ComponentJson(const R: TRegistered): TJsonObject;
 var
-  Props, Events: TDocVariantData;
   List: PPropList;
   N, I: Integer;
   Info: PPropInfo;
 begin
-  Props.InitFast(dvArray);
-  Events.InitFast(dvArray);
+  var Props := TJsonArray.Create;
+  var Events := TJsonArray.Create;
   N := GetPropList(R.ComponentClass, List);
   try
     for I := 0 to N - 1 do
     begin
       Info := List^[I];
       if Info^.PropType^.Kind = tkMethod then
-        Events.AddItem(StringToUtf8(string(Info^.Name)))
+        Events.Add(string(Info^.Name))
       else
-        Props.AddItem(_ObjFast(['name', StringToUtf8(string(Info^.Name)), 'type', TypeText(Info^.PropType)]));
+        Props.Add(JsonObjectOf(['name', string(Info^.Name), 'type', string(Info^.PropType^.Name)]));
     end;
   finally
     FreeMem(List);
   end;
-  Result := _ObjFast(['page', StringToUtf8(R.Page), 'class', StringToUtf8(R.ComponentClass.ClassName),
-    'unit', StringToUtf8(R.ComponentClass.UnitName), 'package', StringToUtf8(R.Package),
-    'ancestor', StringToUtf8(R.ComponentClass.ClassParent.ClassName),
-    'properties', Variant(Props), 'events', Variant(Events)]);
+  Result := JsonObjectOf(['page', R.Page, 'class', string(R.ComponentClass.ClassName),
+    'unit', string(R.ComponentClass.UnitName), 'package', R.Package,
+    'ancestor', string(R.ComponentClass.ClassParent.ClassName), 'properties', Props, 'events', Events]);
 end;
 
 procedure Check(AOk: Boolean; const AName: string; const ADetail: string = '');
 begin
   if not AOk then
     Inc(Failures);
-  Checks.AddItem(_ObjFast(['check', StringToUtf8(AName), 'pass', AOk, 'detail', StringToUtf8(ADetail)]));
+  Checks.Add(JsonObjectOf(['check', AName, 'pass', AOk, 'detail', ADetail]));
   if not JsonOut then
   begin
     if AOk then Write('[OK]   ') else Write('[FAIL] ');
@@ -247,12 +245,12 @@ function Palette: Boolean;
 var
   Files: TStringArray;
   Loaded: array of TLoaded;
-  Items: TDocVariantData;
+  Items: TJsonArray;
   F: string;
   I: Integer;
 begin
   Files := DesignPackageFiles;
-  Items.InitFast(dvArray);
+  Items := TJsonArray.Create;
   SetLength(Loaded, 0);
   for F in Files do
   begin
@@ -261,14 +259,16 @@ begin
   end;
   for I := 0 to High(Registered) do
     if JsonOut then
-      Items.AddItem(ComponentJson(Registered[I]))
+      Items.Add(ComponentJson(Registered[I]))
     else
       WriteLn(Format('%-10s %-14s %-18s %s', [Registered[I].Page, Registered[I].ComponentClass.ClassName,
         Registered[I].ComponentClass.UnitName, Registered[I].Package]));
   for I := High(Loaded) downto 0 do
     UninstallPackage(Loaded[I]);
   if JsonOut then
-    WriteLn(JsonText(_ObjFast(['ok', True, 'command', 'palette', 'components', Variant(Items)])));
+    WriteLn(JsonText(JsonObjectOf(['ok', True, 'command', 'palette', 'components', Items])))
+  else
+    Items.Free;
   Result := Length(Files) > 0;
 end;
 
@@ -373,7 +373,7 @@ begin
   for I := 2 to ParamCount do
     if ParamStr(I) = '--json' then
       JsonOut := True;
-  Checks.InitFast(dvArray);
+  Checks := TJsonArray.Create;
   Application.Initialize;
   try
     if Command = 'palette' then
@@ -382,7 +382,7 @@ begin
     begin
       Ok := CheckContract;
       if JsonOut then
-        WriteLn(JsonText(_ObjFast(['ok', Ok, 'command', 'check', 'checks', Variant(Checks)])))
+        WriteLn(JsonText(JsonObjectOf(['ok', Ok, 'command', 'check', 'checks', Checks.Clone])))
       else
         WriteLn('DESIGN_CHECK ', Pick(Ok, 'OK', 'FAIL'), ' failures=', Failures);
     end

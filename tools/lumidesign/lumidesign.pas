@@ -1,7 +1,7 @@
 program lumidesign;
 
 (* Design host: what an IDE does with the platform's packages, from the
-  command line. Built against the run-time packages (rtl, win32, ui,
+  command line. Built against the run-time packages (rtl, winapi, ui,
   data) like an application, it loads the design-time packages at run
   time, as Delphi's IDE loads a .bpl, and calls their Register procedures.
 

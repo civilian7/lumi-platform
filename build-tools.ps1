@@ -36,14 +36,14 @@ $DesignOut = Join-Path $Out 'lumidesign'
 New-Item -ItemType Directory -Force -Path $DesignOut | Out-Null
 $designArgs = @('-n', "@$(Join-Path $Bin 'moon-base.cfg')", "@$(Join-Path $Root 'platform.cfg')",
   "@$(Join-Path $Lib 'packages.cfg')", "-Fi$(Join-Path $Root 'source')", "-Fu$Lib",
-  '-FPrtl', '-FPwin32', '-FPui', '-FPdata', "-FU$DesignOut", "-FE$(Join-Path $Root 'bin')",
+  '-FPrtl', '-FPwinapi', '-FPui', '-FPdata', "-FU$DesignOut", "-FE$(Join-Path $Root 'bin')",
   (Join-Path $Root 'tools\lumidesign\lumidesign.pas'))
 $log = & (Join-Path $Bin 'ppcx64.exe') @designArgs 2>&1 | ForEach-Object { "$_" }
 if ($LASTEXITCODE -ne 0) {
   $log | Select-String 'Error|Fatal' | ForEach-Object { "  $_" }
   throw 'lumidesign did not compile'
 }
-foreach ($p in 'rtl', 'win32', 'ui', 'data') {
+foreach ($p in 'rtl', 'winapi', 'ui', 'data') {
   Copy-Item (Join-Path $Root "redist\win64\$p$suffix.fpl") (Join-Path $Root 'bin') -Force
 }
 Write-Host '  [OK] bin\lumidesign.exe'

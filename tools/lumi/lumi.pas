@@ -53,7 +53,7 @@ type
 
 const
   { the platform's run-time packages, in dependency order }
-  PlatformPackages: array[0..3] of string = ('rtl', 'win32', 'ui', 'data');
+  PlatformPackages: array[0..3] of string = ('rtl', 'winapi', 'ui', 'data');
   { design-time packages: loaded by a design host (IDE, lumidesign), never
     copied next to an application }
   DesignPackages: array[0..0] of string = ('dclui');
@@ -429,7 +429,7 @@ begin
 end;
 
 { The packages' file names carry the platform version (source\package.inc,
-  LIBSUFFIX '_1' -> rtl_1.fpl); the symbol files (.fcp) do not. }
+  LIBSUFFIX '100' -> rtl100.fpl); the symbol files (.fcp) do not. }
 function FplName(const APackage: string): string;
 begin
   Result := APackage + PackageSuffix + '.fpl';
@@ -574,7 +574,7 @@ begin
   ForceDirectories(RedistDir);
   ClearDir(LibDir);
   ClearDir(RedistDir);
-  Say('  lib: rtl, win32, ui, data -> ' + LibDir);
+  Say('  lib: rtl, winapi, ui, data -> ' + LibDir);
   { order: contained units without -FP, then the package, then the next one }
   { mORMot comes from the toolchain's MoonORMot checkout. A package compile
     cannot compile what it contains from source, so its units go first (their
@@ -616,7 +616,7 @@ begin
     Win32Units.Free;
   end;
   if Result then
-    Result := Compile(Win32Dir + '\win32.dpk', ['-WB118000000'], LibDir, LibDir, [Win32Dir, LibDir], False);
+    Result := Compile(Win32Dir + '\winapi.dpk', ['-WB118000000'], LibDir, LibDir, [Win32Dir, LibDir], False);
   { the units ui.dpk contains, in its order (the package is the one list) }
   for U in PackageUnits(UIDir + '\ui.dpk') do
     if Result then

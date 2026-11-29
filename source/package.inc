@@ -7,6 +7,7 @@
   names, so a package built for another version does not load, instead of
   loading against the wrong classes.
 
-  Raise the number whenever the packages' binary interface changes. The
+  The number is the platform's version without dots, as Delphi's (1.0 -> 100: rtl100.fpl). Raise it
+  whenever the packages' binary interface changes. The
   symbol files (.fcp) keep the plain name: `requires rtl` stays the same. }
-{$LIBSUFFIX '_1'}
+{$LIBSUFFIX '100'}

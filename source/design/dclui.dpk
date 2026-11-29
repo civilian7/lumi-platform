@@ -7,7 +7,7 @@ package dclui;
 
 requires
   rtl,
-  win32,
+  winapi,
   ui,
   data;
 

@@ -22,6 +22,11 @@ resourcestring
   SViewCode = '코드';
   SViewDesign = '디자인';
   SViewHistory = '기록';
+  SOptionsDesigner = '폼 디자이너';
+  SOptionsLanguage = '언어';
+  SOptionsGridSize = '격자 크기(&G)';
+  SOptionsShowGrid = '격자 표시(&D)';
+  SOptionsSnapLines = '스냅 선 사용(&S)';
   SFindText = '찾을 문자열(&T)';
   SFindMask = '파일 마스크(&M)';
   SFindCase = '대소문자 구분(&C)';
@@ -107,13 +112,18 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..72] of TSCResStringItem = (
+  IdeStringItems: array[0..77] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SViewHistory; Name: 'SViewHistory'),
+    (Res: @SOptionsDesigner; Name: 'SOptionsDesigner'),
+    (Res: @SOptionsLanguage; Name: 'SOptionsLanguage'),
+    (Res: @SOptionsGridSize; Name: 'SOptionsGridSize'),
+    (Res: @SOptionsShowGrid; Name: 'SOptionsShowGrid'),
+    (Res: @SOptionsSnapLines; Name: 'SOptionsSnapLines'),
     (Res: @SFindText; Name: 'SFindText'),
     (Res: @SFindMask; Name: 'SFindMask'),
     (Res: @SFindCase; Name: 'SFindCase'),

@@ -41,6 +41,16 @@ type
     Severity, Message: string;
   end;
 
+  { Tools | Options: what the user sets for the IDE (%LOCALAPPDATA%\Lumi\lumiStudio\options.json) }
+  TIdeOptions = record
+    GridSize: Integer;
+    ShowGrid: Boolean;
+    SnapLines: Boolean;
+    class function Defaults: TIdeOptions; static;
+    function ToJson: string;
+    class function FromJson(const AJson: string): TIdeOptions; static;
+  end;
+
   { a form file open in the designer: a window of its own (Delphi 7's floating designer) }
   TDesign = class
     FileName: string;
@@ -143,6 +153,7 @@ type
     { Find in Files: its results (a panel under the editor, as Delphi's Search Results) }
     SearchResults: TSCListBox;
     FoundAt: TArray<TDiagnostic>;
+    Options: TIdeOptions;
     RemakingDesign: Boolean;
     WelcomeTab: TSCPageTabSheet;
     Tree: TSCTreeView;
@@ -218,6 +229,13 @@ type
       have AText (ACaseSensitive or not), into the Search Results panel; the count }
     function FindInFiles(const AText, AMasks, AFolder: string; ACaseSensitive: Boolean): Integer;
     procedure FindInFilesDialog;
+    { the options: read at start, written when the dialog changes them (not in a test run), put on every
+      design }
+    function OptionsFile: string;
+    procedure LoadOptions;
+    procedure SaveOptions;
+    procedure ApplyOptions;
+    procedure OptionsDialog;
     procedure SearchResultDblClick(ASender: TObject; AIndex: Integer);
     { Delphi's designer menu (right button): Edit, Control, Position, Flip Children, Tab Order, Lock
       Controls, View as Text - the same commands as the Edit menu }
@@ -881,6 +899,7 @@ begin
   else if (AId = 'file.new.form') or (AId = 'file.new.vclApp') then Result := procedure begin NewForm; end
   else if AId = 'view.terminal' then Result := procedure begin ShowTerminal; end
   else if AId = 'view.toggleFormUnit' then Result := procedure begin ToggleFormUnit; end
+  else if AId = 'tools.options' then Result := procedure begin OptionsDialog; end
   else if AId = 'tools.language.korean' then Result := procedure begin SetLanguage('ko'); end
   else if AId = 'tools.language.english' then Result := procedure begin SetLanguage('en'); end;
 end;
@@ -1200,6 +1219,41 @@ begin
     Result := FindDockSplitter(Child);
     if Assigned(Result) then
       Exit;
+  end;
+end;
+
+class function TIdeOptions.Defaults: TIdeOptions;
+begin
+  Result.GridSize := 4;
+  Result.ShowGrid := True;
+  Result.SnapLines := True;
+end;
+
+function TIdeOptions.ToJson: string;
+begin
+  var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines]);
+  try
+    Result := Doc.ToJSON(False);
+  finally
+    Doc.Free;
+  end;
+end;
+
+class function TIdeOptions.FromJson(const AJson: string): TIdeOptions;
+begin
+  Result := TIdeOptions.Defaults;
+  var Doc := ParseJsonObject(AJson);
+  if Doc = nil then
+    Exit;
+  try
+    if Doc.Contains('gridSize') then
+      Result.GridSize := EnsureRange(Doc.I['gridSize'], 2, 32);
+    if Doc.Contains('showGrid') then
+      Result.ShowGrid := Doc.B['showGrid'];
+    if Doc.Contains('snapLines') then
+      Result.SnapLines := Doc.B['snapLines'];
+  finally
+    Doc.Free;
   end;
 end;
 
@@ -1700,6 +1754,115 @@ begin
   end;
 end;
 
+function TIdeShell.OptionsFile: string;
+begin
+  Result := ExtractFilePath(RecentFile) + 'options.json';
+end;
+
+procedure TIdeShell.LoadOptions;
+begin
+  Options := TIdeOptions.Defaults;
+  if not UI.Forms.Application.Unattended and FileExists(OptionsFile) then
+    Options := TIdeOptions.FromJson(TFile.ReadAllText(OptionsFile, TEncoding.UTF8));
+end;
+
+procedure TIdeShell.SaveOptions;
+begin
+  if UI.Forms.Application.Unattended then
+    Exit;
+  ForceDirectories(ExtractFilePath(OptionsFile));
+  TFile.WriteAllText(OptionsFile, Options.ToJson, TEncoding.UTF8);
+end;
+
+procedure TIdeShell.ApplyOptions;
+begin
+  for var Open in Designs do
+  begin
+    Open.Designer.Grid := Options.GridSize;
+    Open.Designer.GridVisible := Options.ShowGrid;
+    Open.Designer.SnapLines := Options.SnapLines;
+    Open.Surface.Invalidate;
+  end;
+end;
+
+type
+  { the options dialog: a page per tree node }
+  TOptionsPages = class(TComponent)
+  public
+    Tree: TSCTreeView;
+    Pages: TArray<TSCPanel>;
+    procedure TreeSelected(Sender: TObject);
+  end;
+
+procedure TOptionsPages.TreeSelected(Sender: TObject);
+begin
+  var Node := Tree.SelectedNode;
+  for var Index := 0 to High(Pages) do
+    Pages[Index].Visible := Assigned(Node) and (Node.Hint = IntToStr(Index));
+end;
+
+procedure TIdeShell.OptionsDialog;
+begin
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdToolsOptions)), 620, 420);
+  try
+    var Holder := TOptionsPages.Create(Dialog);
+    DialogButtons(Dialog);
+    Holder.Tree := TSCTreeView.Create(Dialog);
+    Holder.Tree.Parent := Dialog;
+    Holder.Tree.Align := alLeft;
+    Holder.Tree.Width := 180;
+    var Titles := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage)];
+    for var Index := 0 to High(Titles) do
+    begin
+      var Node := TSCTreeNode(Holder.Tree.RootNodes.Add);
+      Node.Text := Titles[Index];
+      Node.Hint := IntToStr(Index);
+      var Page := TSCPanel.Create(Dialog);
+      Page.Parent := Dialog;
+      Page.Align := alClient;
+      Page.Visible := Index = 0;
+      Holder.Pages := Holder.Pages + [Page];
+    end;
+    { Form Designer: the grid and the snap lines }
+    var GridLabel := TSCLabel.Create(Dialog);
+    GridLabel.Parent := Holder.Pages[0];
+    GridLabel.Caption := SRes(@SOptionsGridSize);
+    GridLabel.SetBounds(16, 16, 200, 20);
+    var Grid := TSCSpinEdit.Create(Dialog);
+    Grid.Parent := Holder.Pages[0];
+    Grid.Min := 2;
+    Grid.Max := 32;
+    Grid.Value := Options.GridSize;
+    Grid.SetBounds(16, 38, 120, 28);
+    var ShowGrid := TSCCheckBox.Create(Dialog);
+    ShowGrid.Parent := Holder.Pages[0];
+    ShowGrid.Caption := SRes(@SOptionsShowGrid);
+    ShowGrid.Checked := Options.ShowGrid;
+    ShowGrid.SetBounds(16, 78, 300, 24);
+    var Snap := TSCCheckBox.Create(Dialog);
+    Snap.Parent := Holder.Pages[0];
+    Snap.Caption := SRes(@SOptionsSnapLines);
+    Snap.Checked := Options.SnapLines;
+    Snap.SetBounds(16, 106, 300, 24);
+    { Language }
+    var Language := RadioGroupOf(Dialog, SRes(@SOptionsLanguage), ['한국어', 'English'], 16, 220);
+    Language.Parent := Holder.Pages[1];
+    Language.ItemIndex := if CurrentLangCode = 'en' then 1 else 0;
+    Holder.Tree.OnSelectionChange := Holder.TreeSelected;
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    Options.GridSize := Round(Grid.Value);
+    Options.ShowGrid := ShowGrid.Checked;
+    Options.SnapLines := Snap.Checked;
+    SaveOptions;
+    ApplyOptions;
+    if (Language.ItemIndex = 1) <> (CurrentLangCode = 'en') then
+      SetLanguage(if Language.ItemIndex = 1 then 'en' else 'ko');
+  finally
+    Dialog.Free;
+  end;
+end;
+
 procedure TIdeShell.SelectAllInDesign(ADesign: TDesign);
 begin
   if ADesign = nil then
@@ -1780,6 +1943,9 @@ begin
   Result.SavedText := Result.Designer.Save;
   Result.Designer.OnWheel := Result.Backdrop.DesignerWheel;
   Result.Designer.OnContextMenu := DesignContextMenu;
+  Result.Designer.Grid := Options.GridSize;
+  Result.Designer.GridVisible := Options.ShowGrid;
+  Result.Designer.SnapLines := Options.SnapLines;
   Result.Surface.Designer := Result.Designer;
   Result.Surface.Show;
   Tabs.ActivePage := Page;
@@ -3380,6 +3546,18 @@ begin
       Check('inspector: several selected', Shell.InspectedCount = 2, IntToStr(Shell.InspectedCount));
       NewDesign.Designer.Select(EditC);
       NewDesign.Designer.DeleteSelected;
+      { the options: written and read back, put on the designs }
+      var Saved := TIdeOptions.Defaults;
+      Saved.GridSize := 8;
+      Saved.SnapLines := False;
+      var ReadBack := TIdeOptions.FromJson(Saved.ToJson);
+      var OldOptions := Shell.Options;
+      Shell.Options := ReadBack;
+      Shell.ApplyOptions;
+      Check('options', (ReadBack.GridSize = 8) and not ReadBack.SnapLines and ReadBack.ShowGrid and
+        (NewDesign.Designer.Grid = 8) and not NewDesign.Designer.SnapLines, Saved.ToJson);
+      Shell.Options := OldOptions;
+      Shell.ApplyOptions;
       { Find in Files: the form class's name in the project's units }
       var FoundCount := Shell.FindInFiles('TForm1', '*.pas', ExtractFilePath(MainFile), False);
       Check('find in files', (FoundCount >= 2) and (Pos('Form1.pas(', Shell.SearchResults.Items[0].Caption) > 0),
@@ -3463,6 +3641,7 @@ begin
     Exit;
   end;
   Shell.Show;
+  Shell.LoadOptions;
   { a folder named on the command line; else the last session (Delphi reopens its last project) }
   if ParamCount >= 1 then
     Shell.OpenFolder(ParamStr(1))

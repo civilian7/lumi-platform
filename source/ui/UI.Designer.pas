@@ -63,6 +63,10 @@ type
     function GetSelection(AIndex: Integer): TControl;
     { a drag given up (Esc): everything where it started }
     procedure CancelDrag;
+    { the innermost container (or the form) at X, Y, the selection and what is inside it left out }
+    function ContainerAt(X, Y: Single): TControl;
+    { a moved selection dropped over another container: into it, where it was on the screen }
+    procedure Reparent(ATarget: TControl);
     function Snap(AValue: Single): Single;
     { the component the form owns that holds AControl (the form itself at last) }
     function DesignedControl(AControl: TControl): TControl;
@@ -278,6 +282,70 @@ begin
     Select(TControl(Controls[At]));
   finally
     Controls.Free;
+  end;
+end;
+
+function TFormDesigner.ContainerAt(X, Y: Single): TControl;
+
+  function InSelection(AControl: TControl): Boolean;
+  begin
+    Result := False;
+    var Walk := AControl;
+    while Assigned(Walk) and (Walk <> FForm) do
+    begin
+      if IsSelected(Walk) then
+        Exit(True);
+      Walk := Walk.Parent;
+    end;
+  end;
+
+  function Search(AParent: TControl; AX, AY: Single): TControl;
+  begin
+    Result := nil;
+    { the last child is drawn on top: look from the top }
+    for var Index := AParent.ChildCount - 1 downto 0 do
+    begin
+      var Child := AParent.Children[Index];
+      if not Child.Visible or InSelection(Child) or (Child.Owner <> FForm) then
+        Continue;
+      if (AX >= Child.Left) and (AY >= Child.Top) and (AX < Child.Left + Child.Width) and (AY < Child.Top + Child.Height) then
+      begin
+        Result := Search(Child, AX - Child.Left, AY - Child.Top);
+        if (Result = nil) and Child.AcceptsControls then
+          Result := Child;
+        if Assigned(Result) then
+          Exit;
+      end;
+    end;
+  end;
+
+begin
+  Result := Search(FForm, X, Y);
+  if Result = nil then
+    Result := FForm;
+end;
+
+procedure TFormDesigner.Reparent(ATarget: TControl);
+begin
+  if (ATarget = nil) or (FSelected = nil) or (FSelected = FForm) then
+    Exit;
+  var TargetLeft, TargetTop: Single;
+  if ATarget = FForm then
+  begin
+    TargetLeft := 0;
+    TargetTop := 0;
+  end
+  else
+    ATarget.FormOrigin(TargetLeft, TargetTop);
+  for var Index := 0 to SelectionCount - 1 do
+  begin
+    var Control := Selection[Index];
+    if (Control.Parent = ATarget) or IsInherited(Control) then
+      Continue;
+    var Left, Top: Single;
+    Control.FormOrigin(Left, Top);
+    Control.Parent := ATarget;
+    Control.SetBounds(Snap(Left - TargetLeft), Snap(Top - TargetTop), Control.Width, Control.Height);
   end;
 end;
 
@@ -592,8 +660,16 @@ begin
       end
       else if FDrag <> ddNone then
       begin
+        var WasMove := FDrag = ddMove;
         FDrag := ddNone;
         ReleaseCapture;
+        { dropped over another container (Delphi): the selection goes into it }
+        if WasMove and FDragMoved then
+        begin
+          var Target := ContainerAt(X, Y);
+          if Target <> FSelected.Parent then
+            Reparent(Target);
+        end;
         if FDragMoved then
           NotifyChange;
       end;

@@ -52,6 +52,8 @@ type
       over the tab's area the surface lives in; Showing: the design is in front, not the code }
     Page: TSCPageTabSheet;
     Showing: Boolean;
+    { View as Text (Alt+F12): the form file in an editor on the tab, instead of the design }
+    TextEditor: TSCCodeEditor;
     Host: HWND;
     { the window over the tab: Delphi's design area - its background, the form's frame and title bar
       around the surface (the form at its own size) }
@@ -159,6 +161,10 @@ type
     { a .form file in the designer (its base forms' files from the same folder) }
     function OpenDesign(const AFileName: string): TDesign;
     function ActiveDesign: TDesign;
+    { a form file's design from its text (OpenDesign: the file's) }
+    function OpenDesignText(const AFileName, AText: string): TDesign;
+    { Alt+F12: the design as its form file text and back (Delphi's View as Text / View as Form) }
+    procedure ToggleFormText;
     { the design on a tab, in front or not }
     function DesignOnPage(APage: TSCPageTabSheet): TDesign;
     procedure PlaceDesigns;
@@ -548,6 +554,8 @@ begin
         raise Exception.Create('no form is open in the designer');
       ACall.Result := Design.Designer.Save;
     end, 'designer', '', '', '', Self);
+  RegisterCommand('designer.viewAsText', function: string begin Result := 'View as Text'; end,
+    procedure(ACall: TCommandCall) begin ToggleFormText; end, 'designer', 'Alt+F12', '', '', Self);
   RegisterCommand('messages.list', function: string begin Result := 'Messages'; end,
     procedure(ACall: TCommandCall) begin ACall.Result := DiagnosticsDoc; end, 'view', '', '', '', Self);
 end;
@@ -799,6 +807,7 @@ begin
   Designed.Free;
   Surface.Free;
   HostForm.Free;
+  TextEditor.Free;
   inherited Destroy;
 end;
 
@@ -843,7 +852,50 @@ begin
       RefreshStructure;
       Exit(Open);
     end;
-  var Text := TFile.ReadAllText(AFileName, TEncoding.UTF8);
+  Result := OpenDesignText(AFileName, TFile.ReadAllText(AFileName, TEncoding.UTF8));
+end;
+
+procedure TIdeShell.ToggleFormText;
+begin
+  var Design := DesignOnPage(Tabs.ActivePage);
+  if Design = nil then
+    Exit;
+  if Design.TextEditor = nil then
+  begin
+    { the form as text: an editor over the tab, the design hidden }
+    if not Design.Showing then
+      Exit;
+    Design.TextEditor := TSCCodeEditor.Create(Self);
+    Design.TextEditor.Parent := Design.Page;
+    Design.TextEditor.Align := alClient;
+    Design.TextEditor.Text := Design.Designer.Save;
+    Design.TextEditor.BringToFront;
+    Design.Showing := False;
+    PlaceDesigns;
+    Design.TextEditor.SetFocus;
+    Exit;
+  end;
+  { back to the form: made again from the text (it is not saved - the design is modified) }
+  var Text := Design.TextEditor.Text;
+  var FileName := Design.FileName;
+  var Page := Design.Page;
+  var Kept: TArray<TDesign> := nil;
+  for var Open in Designs do
+    if Open <> Design then
+      Kept := Kept + [Open];
+  Designs := Kept;
+  if LastDesign = Design then
+    LastDesign := nil;
+  Inspector.Component := nil;
+  Design.Free;
+  Tabs.ActivePage := Page;
+  var Remade := OpenDesignText(FileName, Text);
+  Remade.Modified := True;
+end;
+
+function TIdeShell.OpenDesignText(const AFileName, AText: string): TDesign;
+begin
+  var Text := AText;
   { the base forms, the farthest first: each one's extends, in the same folder }
   var BaseTexts: TArray<string> := nil;
   var Current := Text;
@@ -2347,6 +2399,24 @@ begin
       end;
       Shell.Tabs.ActivePage := NewDesign.Page;
       Shell.PlaceDesigns;
+      Shell.SaveAll;
+      { Alt+F12: the form as its text, a caption changed there, and back: the form has it }
+      NewDesign.Showing := True;
+      Shell.PlaceDesigns;
+      ExecuteCommand('designer.viewAsText');
+      var AsText := NewDesign.TextEditor;
+      var TextShown := Assigned(AsText) and (Pos('form Form1', AsText.Text) > 0) and (Shell.ActiveDesign = nil);
+      if Assigned(AsText) then
+        AsText.Text := AsText.Text.Replace('Caption = "Form1"', 'Caption = "Edited"');
+      var BackResult := '';
+      try
+        BackResult := ExecuteCommand('designer.viewAsText');
+      except
+        on E: Exception do BackResult := E.Message;
+      end;
+      NewDesign := Shell.ActiveDesign;
+      Check('view as text', TextShown and Assigned(NewDesign) and (NewDesign.Surface.Caption = 'Edited') and NewDesign.Modified,
+        if Assigned(NewDesign) then NewDesign.Surface.Caption else 'no design: ' + BackResult + ' shown=' + BoolToStr(TextShown, True));
       Shell.SaveAll;
       ExecuteCommand('file.close');
       var BuiltWithForm := ExecuteCommand('ide.build');

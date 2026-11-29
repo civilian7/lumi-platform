@@ -178,6 +178,14 @@ begin
     (Box.Caption = 'CheckBox1') and (Pos('CheckBox1: TCheckBox', Designer.Save) > 0),
     'container: placed inside the panel',
     if Assigned(Box) then Format('%s %g,%g', [Box.Parent.Name, Box.Left, Box.Top]) else 'none');
+  { dragged out of the panel onto the form: the form's again, where it was dropped; back in: the panel's }
+  Designer.Select(Box);
+  Drag(212 + 40, 216 + 12, 212 + 40, 300 + 12);
+  var OutParent := Box.Parent;
+  var OutTop := Box.Top;
+  Drag(212 + 40, 300 + 12, 212 + 40, 216 + 12);
+  Check((OutParent = Form) and (OutTop = 300) and (Box.Parent = Panel) and (Box.Top = 16),
+    'drag: out of a container and into it', Format('%s %g / %s %g', [OutParent.Name, OutTop, Box.Parent.Name, Box.Top]));
   Designer.Select(Panel);
   Designer.DeleteSelected;
 

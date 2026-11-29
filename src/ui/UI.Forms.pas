@@ -32,6 +32,7 @@ type
   TForm = class(TWinControl)
   private
     FBorderStyle: TFormBorderStyle;
+    FParentWindow: HWND;
     FFormStyle: TFormStyle;
     FModalResult: Integer;
     FModal: Boolean;
@@ -70,7 +71,13 @@ type
     procedure DoShow; virtual;
     procedure DoHide; virtual;
 
-  public    function AutomationKind: TAutomationKind; override;
+  public
+    { a window to live in (VCL's ParentWindow; a state, not published): called
+      before the window is made, the form is a child window of it - no frame,
+      Left and Top in its client area (an IDE's designer in an editor tab) }
+    procedure EmbedIn(AWindow: HWND);
+    function EmbeddedIn: HWND;
+    function AutomationKind: TAutomationKind; override;
     function AutomationName: string; override;
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -669,7 +676,7 @@ begin
   if (Left <> 0) or (Top <> 0) then
     SetWindowPos(FHandle, 0, Round(Left), Round(Top), 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
   { unattended: left of the whole virtual desktop, out of the mouse's reach }
-  if Assigned(Application) and Application.Unattended then
+  if Assigned(Application) and Application.Unattended and (FParentWindow = 0) then
     SetWindowPos(FHandle, 0, GetSystemMetrics(SM_XVIRTUALSCREEN) - (R.Right - R.Left) - 200,
       GetSystemMetrics(SM_YVIRTUALSCREEN), 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
   ApplyFrameScheme(FHandle);
@@ -679,6 +686,16 @@ end;
 
 procedure TForm.HandleCreated;
 begin
+end;
+
+procedure TForm.EmbedIn(AWindow: HWND);
+begin
+  FParentWindow := AWindow;
+end;
+
+function TForm.EmbeddedIn: HWND;
+begin
+  Result := FParentWindow;
 end;
 
 procedure TForm.BoundsChanged(AMoved, AResized: Boolean);
@@ -701,7 +718,10 @@ begin
         Window.Bottom - Window.Top + WantedHeight - Client.Bottom, SWP_NOMOVE or SWP_NOZORDER or SWP_NOACTIVATE);
     end;
   end;
-  if AMoved and not (Assigned(Application) and Application.Unattended) then
+  if AMoved and (FParentWindow <> 0) then
+    { a child window: Left and Top in the parent's client area }
+    SetWindowPos(FHandle, 0, Round(Left), Round(Top), 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE)
+  else if AMoved and not (Assigned(Application) and Application.Unattended) then
   begin
     var WindowRect: TRect;
     if not (GetWindowRect(FHandle, WindowRect) and (WindowRect.Left = Round(Left)) and (WindowRect.Top = Round(Top))) then
@@ -773,6 +793,13 @@ begin
     else 0;
   if FFormStyle = fsStayOnTop then
     AParams.ExStyle := AParams.ExStyle or WS_EX_TOPMOST;
+  if FParentWindow <> 0 then
+  begin
+    AParams.Style := WS_CHILD or WS_CLIPSIBLINGS or WS_CLIPCHILDREN;
+    AParams.ExStyle := 0;
+    AParams.Owner := FParentWindow;
+    Exit;
+  end;
   { a dialog, tool window or popup belongs to the main form }
   if (FBorderStyle in [bsNone, bsDialog, bsToolWindow, bsSizeToolWin]) and Assigned(Application) and
     Assigned(Application.MainForm) and (Application.MainForm <> Self) then

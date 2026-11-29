@@ -1190,6 +1190,9 @@ begin
         var WindowRect: TRect;
         if GetWindowRect(FHandle, WindowRect) then
         begin
+          { a child window (a form in another window): its place in the parent's client area }
+          if (GetWindowLongPtrW(FHandle, GWL_STYLE) and WS_CHILD) <> 0 then
+            MapWindowPoints(0, GetParent(FHandle), PPOINT(@WindowRect), 2);
           UILock;
           try
             FLeft := WindowRect.Left;

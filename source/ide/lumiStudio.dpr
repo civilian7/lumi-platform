@@ -26,7 +26,7 @@ program lumiStudio;
 uses
   SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
   UI.CommandServer, UI.IdeServices, Net.Json, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -209,6 +209,22 @@ type
     procedure UndoDesign(ADesign: TDesign);
     procedure RedoDesign(ADesign: TDesign);
     procedure SelectAllInDesign(ADesign: TDesign);
+    { Delphi's Edit menu dialogs on the design in front: Align (across and down), Size (width and height),
+      Scale (percent), Tab Order (the tab stops in order); the choices applied by the Apply* methods }
+    procedure AlignDialog;
+    procedure SizeDialog;
+    procedure ScaleDialog;
+    procedure TabOrderDialog;
+    { the Align dialog's choice: 0 no change; across 1 lefts 2 centers 3 rights 4 space equally 5 center in
+      window; down 1 tops 2 centers 3 bottoms 4 space equally 5 center in window }
+    procedure ApplyAlign(AAcross, ADown: Integer);
+    { the Size dialog's: 0 no change, 1 shrink to smallest, 2 grow to largest, 3 the value }
+    procedure ApplySize(AWidthHow: Integer; AWidth: Single; AHeightHow: Integer; AHeight: Single);
+    { the tab stops of a container in their tab order, and that order set }
+    function TabStops(AParent: UI.Controls.TControl): TArray<UI.Controls.TControl>;
+    procedure ApplyTabOrder(const AOrder: TArray<UI.Controls.TControl>);
+    function ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.Forms.TForm;
+    procedure DialogButtons(ADialog: Vcl.Forms.TForm);
     { the design on a tab, in front or not }
     function DesignOnPage(APage: TSCPageTabSheet): TDesign;
     procedure PlaceDesigns;
@@ -804,6 +820,16 @@ begin
     Result := procedure begin SaveAll; BuildProject; if LastBuildOk then RunProgram; end
   else if AId = 'run.reset' then Result := procedure begin ResetProgram; end
   { Edit: the active editor (Delete on a design deletes its selection) }
+  else if AId = 'edit.alignToGrid' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelectionToGrid; end
+  else if AId = 'edit.bringToFront' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.BringSelectionToFront; end
+  else if AId = 'edit.sendToBack' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.SendSelectionToBack; end
+  else if AId = 'edit.align' then Result := procedure begin AlignDialog; end
+  else if AId = 'edit.size' then Result := procedure begin SizeDialog; end
+  else if AId = 'edit.scale' then Result := procedure begin ScaleDialog; end
+  else if AId = 'edit.tabOrder' then Result := procedure begin TabOrderDialog; end
+  else if AId = 'edit.flipChildren.all' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.FlipChildren(True); end
+  else if AId = 'edit.flipChildren.selected' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.FlipChildren(False); end
+  else if AId = 'edit.lockControls' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.Locked := not ActiveDesign.Designer.Locked; end
   { the Edit menu works on what is in front: the design, else the code }
   else if AId = 'edit.undo' then Result := procedure begin if Assigned(ActiveDesign) then UndoDesign(ActiveDesign) else if Assigned(ActiveEditor) then ActiveEditor.DoUndo; end
   else if AId = 'edit.redo' then Result := procedure begin if Assigned(ActiveDesign) then RedoDesign(ActiveDesign) else if Assigned(ActiveEditor) then ActiveEditor.DoRedo; end
@@ -1291,6 +1317,247 @@ begin
   ADesign.RedoTexts.Delete(ADesign.RedoTexts.Count - 1);
   ADesign.UndoTexts.Add(ADesign.SavedText);
   RemakeDesign(ADesign, Text);
+end;
+
+procedure TIdeShell.ApplyAlign(AAcross, ADown: Integer);
+begin
+  var Design := ActiveDesign;
+  if Design = nil then
+    Exit;
+  case AAcross of
+    1: Design.Designer.AlignSelection(daLefts);
+    2: Design.Designer.AlignSelection(daCenters);
+    3: Design.Designer.AlignSelection(daRights);
+    4: Design.Designer.AlignSelection(daSpaceAcross);
+    5: Design.Designer.AlignSelection(daCenterInWindowAcross);
+  end;
+  case ADown of
+    1: Design.Designer.AlignSelection(daTops);
+    2: Design.Designer.AlignSelection(daMiddles);
+    3: Design.Designer.AlignSelection(daBottoms);
+    4: Design.Designer.AlignSelection(daSpaceDown);
+    5: Design.Designer.AlignSelection(daCenterInWindowDown);
+  end;
+end;
+
+procedure TIdeShell.ApplySize(AWidthHow: Integer; AWidth: Single; AHeightHow: Integer; AHeight: Single);
+begin
+  var Design := ActiveDesign;
+  if Design = nil then
+    Exit;
+  case AWidthHow of
+    1: Design.Designer.SizeSelection(dsWidthSmallest);
+    2: Design.Designer.SizeSelection(dsWidthLargest);
+    3: Design.Designer.SizeSelectionTo(AWidth, 0);
+  end;
+  case AHeightHow of
+    1: Design.Designer.SizeSelection(dsHeightSmallest);
+    2: Design.Designer.SizeSelection(dsHeightLargest);
+    3: Design.Designer.SizeSelectionTo(0, AHeight);
+  end;
+end;
+
+function TIdeShell.TabStops(AParent: UI.Controls.TControl): TArray<UI.Controls.TControl>;
+begin
+  Result := nil;
+  for var Index := 0 to AParent.ChildCount - 1 do
+    if AParent.Children[Index].TabStop then
+      Result := Result + [AParent.Children[Index]];
+  for var Outer := 1 to High(Result) do
+    for var Inner := Outer downto 1 do
+    begin
+      if Result[Inner - 1].TabOrder <= Result[Inner].TabOrder then
+        Break;
+      var Swap := Result[Inner - 1];
+      Result[Inner - 1] := Result[Inner];
+      Result[Inner] := Swap;
+    end;
+end;
+
+procedure TIdeShell.ApplyTabOrder(const AOrder: TArray<UI.Controls.TControl>);
+begin
+  for var Index := 0 to High(AOrder) do
+    AOrder[Index].TabOrder := Index;
+  if Assigned(ActiveDesign) then
+    ActiveDesign.Designer.Modified;
+end;
+
+function TIdeShell.ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.Forms.TForm;
+begin
+  Result := Vcl.Forms.TForm.CreateNew(Self);
+  Result.Caption := ACaption;
+  Result.Position := poOwnerFormCenter;
+  Result.SetBounds(0, 0, AWidth, AHeight);
+end;
+
+{ OK and Cancel at the bottom right (Delphi's dialogs) }
+procedure TIdeShell.DialogButtons(ADialog: Vcl.Forms.TForm);
+begin
+  var Bar := TSCPanel.Create(ADialog);
+  Bar.Parent := ADialog;
+  Bar.Align := alBottom;
+  Bar.Height := 44;
+  var Cancel := TSCButton.Create(ADialog);
+  Cancel.Parent := Bar;
+  Cancel.Caption := SRes(@SDialogCancel);
+  Cancel.ModalResult := mrCancel;
+  Cancel.Cancel := True;
+  Cancel.SetBounds(ADialog.ClientWidth - 96, 8, 84, 28);
+  var Ok := TSCButton.Create(ADialog);
+  Ok.Parent := Bar;
+  Ok.Caption := SRes(@SDialogOk);
+  Ok.ModalResult := mrOk;
+  Ok.Default := True;
+  Ok.SetBounds(ADialog.ClientWidth - 188, 8, 84, 28);
+end;
+
+type
+  TClickHolder = class(TComponent)
+  public
+    Action: TProc;
+    procedure Click(Sender: TObject);
+  end;
+
+procedure TClickHolder.Click(Sender: TObject);
+begin
+  Action();
+end;
+
+function TabOrderMoveHandler(const AMove: TProc<Integer>; ADelta: Integer): TNotifyEvent;
+begin
+  var Holder := TClickHolder.Create(Application);
+  Holder.Action := procedure begin AMove(ADelta); end;
+  Result := Holder.Click;
+end;
+
+function RadioGroupOf(ADialog: Vcl.Forms.TForm; const ACaption: string; const AItems: array of string;
+  ALeft, AWidth: Integer): TSCRadioGroup;
+begin
+  Result := TSCRadioGroup.Create(ADialog);
+  Result.Parent := ADialog;
+  Result.Caption := ACaption;
+  for var Item in AItems do
+    Result.Items.Add(Item);
+  Result.ItemIndex := 0;
+  Result.SetBounds(ALeft, 12, AWidth, 190);
+end;
+
+procedure TIdeShell.AlignDialog;
+begin
+  if (ActiveDesign = nil) or (ActiveDesign.Designer.SelectionCount = 0) then
+    Exit;
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdEditAlign)), 460, 290);
+  try
+    var Across := RadioGroupOf(Dialog, SRes(@SAlignAcross), [SRes(@SNoChange), SRes(@SAlignLefts), SRes(@SAlignCenters),
+      SRes(@SAlignRights), SRes(@SSpaceEqually), SRes(@SCenterInWindow)], 12, 210);
+    var Down := RadioGroupOf(Dialog, SRes(@SAlignDown), [SRes(@SNoChange), SRes(@SAlignTops), SRes(@SAlignCenters),
+      SRes(@SAlignBottoms), SRes(@SSpaceEqually), SRes(@SCenterInWindow)], 232, 210);
+    DialogButtons(Dialog);
+    if Dialog.ShowModal = mrOk then
+      ApplyAlign(Across.ItemIndex, Down.ItemIndex);
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TIdeShell.SizeDialog;
+begin
+  if (ActiveDesign = nil) or (ActiveDesign.Designer.SelectionCount = 0) then
+    Exit;
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdEditSize)), 460, 290);
+  try
+    var Width := RadioGroupOf(Dialog, SRes(@SSizeWidth), [SRes(@SNoChange), SRes(@SShrinkToSmallest),
+      SRes(@SGrowToLargest), SRes(@SSizeValue)], 12, 210);
+    var Height := RadioGroupOf(Dialog, SRes(@SSizeHeight), [SRes(@SNoChange), SRes(@SShrinkToSmallest),
+      SRes(@SGrowToLargest), SRes(@SSizeValue)], 232, 210);
+    var WidthValue := TSCSpinEdit.Create(Dialog);
+    WidthValue.Parent := Dialog;
+    WidthValue.Min := 1;
+    WidthValue.Max := 10000;
+    WidthValue.Value := ActiveDesign.Designer.Selected.Width;
+    WidthValue.SetBounds(12, 206, 210, 28);
+    var HeightValue := TSCSpinEdit.Create(Dialog);
+    HeightValue.Parent := Dialog;
+    HeightValue.Min := 1;
+    HeightValue.Max := 10000;
+    HeightValue.Value := ActiveDesign.Designer.Selected.Height;
+    HeightValue.SetBounds(232, 206, 210, 28);
+    DialogButtons(Dialog);
+    if Dialog.ShowModal = mrOk then
+      ApplySize(Width.ItemIndex, WidthValue.Value, Height.ItemIndex, HeightValue.Value);
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TIdeShell.ScaleDialog;
+begin
+  if ActiveDesign = nil then
+    Exit;
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdEditScale)), 260, 150);
+  try
+    var Percent := TSCSpinEdit.Create(Dialog);
+    Percent.Parent := Dialog;
+    Percent.Min := 10;
+    Percent.Max := 1000;
+    Percent.Value := 100;
+    Percent.SetBounds(12, 16, 120, 28);
+    DialogButtons(Dialog);
+    if Dialog.ShowModal = mrOk then
+      ActiveDesign.Designer.ScaleSelection(Round(Percent.Value));
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TIdeShell.TabOrderDialog;
+begin
+  var Design := ActiveDesign;
+  if Design = nil then
+    Exit;
+  { the tab stops of the selected container, else of the form }
+  var Container: UI.Controls.TControl := Design.Surface;
+  if Assigned(Design.Designer.Selected) and Design.Designer.Selected.AcceptsControls then
+    Container := Design.Designer.Selected;
+  var Order := TabStops(Container);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdEditTabOrder)), 340, 380);
+  try
+    var List := TSCListBox.Create(Dialog);
+    List.Parent := Dialog;
+    List.SetBounds(12, 12, 230, 300);
+    for var Control in Order do
+      List.Items.Add(Control.Name + ': ' + Control.ClassName);
+    var Move := procedure(ADelta: Integer)
+      begin
+        var At := List.SelectedIndex;
+        if (At < 0) or (At + ADelta < 0) or (At + ADelta > High(Order)) then
+          Exit;
+        var Swap := Order[At];
+        Order[At] := Order[At + ADelta];
+        Order[At + ADelta] := Swap;
+        List.Items.Clear;
+        for var Control in Order do
+          List.Items.Add(Control.Name + ': ' + Control.ClassName);
+        List.SelectedIndex := At + ADelta;
+      end;
+    var Up := TSCButton.Create(Dialog);
+    Up.Parent := Dialog;
+    Up.Caption := #$2191;
+    Up.SetBounds(252, 12, 72, 28);
+    Up.OnClick := TabOrderMoveHandler(Move, -1);
+    var Down := TSCButton.Create(Dialog);
+    Down.Parent := Dialog;
+    Down.Caption := #$2193;
+    Down.SetBounds(252, 46, 72, 28);
+    Down.OnClick := TabOrderMoveHandler(Move, 1);
+    if List.Items.Count > 0 then
+      List.SelectedIndex := 0;
+    DialogButtons(Dialog);
+    if Dialog.ShowModal = mrOk then
+      ApplyTabOrder(Order);
+  finally
+    Dialog.Free;
+  end;
 end;
 
 procedure TIdeShell.SelectAllInDesign(ADesign: TDesign);
@@ -2946,6 +3213,26 @@ begin
       Shell.Tabs.ActivePage := NewDesign.Page;
       Shell.PlaceDesigns;
       Shell.SaveAll;
+      { the Align and Tab Order dialogs' choices applied: two edits' lefts, the tab order reversed }
+      NewDesign.Showing := True;
+      Shell.PlaceDesigns;
+      var EditA := NewDesign.Surface.FindComponent('Edit1') as UI.Controls.TControl;
+      ExecuteCommand('designer.add', '{"class":"TEdit","x":200,"y":260}');
+      var EditB := NewDesign.Surface.FindComponent('Edit2') as UI.Controls.TControl;
+      NewDesign.Designer.Select(EditA);
+      NewDesign.Designer.ToggleSelection(EditB);
+      Shell.ApplyAlign(1, 0);
+      var Aligned := Assigned(EditA) and Assigned(EditB) and (EditA.Left = EditB.Left);
+      var Stops := Shell.TabStops(NewDesign.Surface);
+      var Reversed: TArray<UI.Controls.TControl> := nil;
+      for var Index := High(Stops) downto 0 do
+        Reversed := Reversed + [Stops[Index]];
+      Shell.ApplyTabOrder(Reversed);
+      var Again := Shell.TabStops(NewDesign.Surface);
+      Check('align and tab order dialogs', Aligned and (Length(Again) >= 2) and (Again[0] = Reversed[0]),
+        Format('aligned=%s stops=%d', [BoolToStr(Aligned, True), Length(Again)]));
+      NewDesign.Designer.Select(EditB);
+      NewDesign.Designer.DeleteSelected;
       { undo and redo in the designer: a label added, undone (gone), redone (back) }
       NewDesign.Showing := True;
       Shell.PlaceDesigns;

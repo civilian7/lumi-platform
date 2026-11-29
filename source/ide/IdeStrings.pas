@@ -22,6 +22,23 @@ resourcestring
   SViewCode = '코드';
   SViewDesign = '디자인';
   SViewHistory = '기록';
+  SDialogOk = '확인';
+  SDialogCancel = '취소';
+  SAlignAcross = '가로';
+  SAlignDown = '세로';
+  SNoChange = '변경 없음';
+  SAlignLefts = '왼쪽';
+  SAlignCenters = '가운데';
+  SAlignRights = '오른쪽';
+  SAlignTops = '위쪽';
+  SAlignBottoms = '아래쪽';
+  SSpaceEqually = '같은 간격';
+  SCenterInWindow = '창 가운데';
+  SSizeWidth = '너비';
+  SSizeHeight = '높이';
+  SShrinkToSmallest = '가장 작은 것에 맞춤';
+  SGrowToLargest = '가장 큰 것에 맞춤';
+  SSizeValue = '값';
   SWelcomeTab = '시작 페이지';
   SWelcomeNew = '새로 만들기';
   SWelcomeOpen = '열기';
@@ -83,13 +100,30 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..48] of TSCResStringItem = (
+  IdeStringItems: array[0..65] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SViewHistory; Name: 'SViewHistory'),
+    (Res: @SDialogOk; Name: 'SDialogOk'),
+    (Res: @SDialogCancel; Name: 'SDialogCancel'),
+    (Res: @SAlignAcross; Name: 'SAlignAcross'),
+    (Res: @SAlignDown; Name: 'SAlignDown'),
+    (Res: @SNoChange; Name: 'SNoChange'),
+    (Res: @SAlignLefts; Name: 'SAlignLefts'),
+    (Res: @SAlignCenters; Name: 'SAlignCenters'),
+    (Res: @SAlignRights; Name: 'SAlignRights'),
+    (Res: @SAlignTops; Name: 'SAlignTops'),
+    (Res: @SAlignBottoms; Name: 'SAlignBottoms'),
+    (Res: @SSpaceEqually; Name: 'SSpaceEqually'),
+    (Res: @SCenterInWindow; Name: 'SCenterInWindow'),
+    (Res: @SSizeWidth; Name: 'SSizeWidth'),
+    (Res: @SSizeHeight; Name: 'SSizeHeight'),
+    (Res: @SShrinkToSmallest; Name: 'SShrinkToSmallest'),
+    (Res: @SGrowToLargest; Name: 'SGrowToLargest'),
+    (Res: @SSizeValue; Name: 'SSizeValue'),
     (Res: @SWelcomeTab; Name: 'SWelcomeTab'),
     (Res: @SWelcomeNew; Name: 'SWelcomeNew'),
     (Res: @SWelcomeOpen; Name: 'SWelcomeOpen'),

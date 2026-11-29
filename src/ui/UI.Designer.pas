@@ -24,7 +24,7 @@ interface
 
 uses
   SysUtils, Classes, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse,
-  Win32.Macros, UI.Styles, UI.Graphics, UI.Controls, UI.FormFile;
+  Win32.Macros, UI.Styles, UI.Graphics, UI.Controls, UI.FormFile, UI.Commands;
 
 type
   TDesignDrag = (ddNone, ddMove, ddResize);
@@ -220,6 +220,9 @@ begin
         if FDragMoved then
           NotifyChange;
       end;
+    WM_SYSKEYDOWN:
+      { Alt+key: a shortcut }
+      RunKeyShortcut(Word(AWParam), GetKeyState(VK_SHIFT) < 0, GetKeyState(VK_CONTROL) < 0, True);
     WM_KEYDOWN:
       begin
         var Shift := GetKeyState(VK_SHIFT) < 0;
@@ -229,6 +232,9 @@ begin
           VK_UP: if Shift then ResizeSelected(0, -1) else MoveSelected(0, -1);
           VK_DOWN: if Shift then ResizeSelected(0, 1) else MoveSelected(0, 1);
           VK_DELETE: DeleteSelected;
+        else
+          { the application's (the IDE's) commands work in the design window too }
+          RunKeyShortcut(Word(AWParam), Shift, GetKeyState(VK_CONTROL) < 0, GetKeyState(VK_MENU) < 0);
         end;
       end;
   end;

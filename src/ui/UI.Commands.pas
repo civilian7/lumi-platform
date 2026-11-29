@@ -81,6 +81,11 @@ function ExecuteCommandArgs(const AId: string; const AArgs: Variant): Variant;
 
 { The command whose shortcut is AShortcut ('Ctrl+S', any case), or nil. }
 function CommandForShortcut(const AShortcut: string): TCommand;
+{ A key as menus write it: Shift+Ctrl+Alt+<key> ('' for a key no shortcut uses).
+  AKey: a virtual key; the modifiers as they are down. }
+function KeyShortcutText(AKey: Word; AShift, ACtrl, AAlt: Boolean): string;
+{ Run the command whose shortcut the key is: True when there is one. }
+function RunKeyShortcut(AKey: Word; AShift, ACtrl, AAlt: Boolean): Boolean;
 
 (* every command as JSON: [{"id", "title", "category", "shortcut", "icon",
   "enabled", "schema"}], by id *)
@@ -273,6 +278,33 @@ begin
     if SameText(TCommand(GCommands.Objects[Index]).Shortcut, AShortcut) then
       Exit(TCommand(GCommands.Objects[Index]));
   Result := nil;
+end;
+
+function KeyShortcutText(AKey: Word; AShift, ACtrl, AAlt: Boolean): string;
+begin
+  var Name := '';
+  case AKey of
+    $70..$7B: Name := 'F' + IntToStr(AKey - $70 + 1);       { VK_F1..VK_F12 }
+    $0D: Name := 'Enter';
+    $2E: Name := 'Del';
+    $23: Name := 'End';
+    Ord('0')..Ord('9'), Ord('A')..Ord('Z'): Name := Chr(AKey);
+  else
+    Exit('');
+  end;
+  Result := '';
+  if AShift then Result := Result + 'Shift+';
+  if ACtrl then Result := Result + 'Ctrl+';
+  if AAlt then Result := Result + 'Alt+';
+  Result := Result + Name;
+end;
+
+function RunKeyShortcut(AKey: Word; AShift, ACtrl, AAlt: Boolean): Boolean;
+begin
+  var Command := CommandForShortcut(KeyShortcutText(AKey, AShift, ACtrl, AAlt));
+  Result := Assigned(Command) and Command.IsEnabled;
+  if Result then
+    ExecuteCommand(Command.Id);
 end;
 
 function CommandsJson: string;

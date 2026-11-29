@@ -412,7 +412,10 @@ end;
 
 const
   FormWindowClass = 'UIForm';
-  CaretTimerId = 1;
+  { the platform's own timers on a form's window: ids no other code picks -
+    a component library's timer 1 on the same window (SC's menu popup: its
+    submenu delay) would take the caret's ticks for its own }
+  CaretTimerId = $4C550001;
 
 type
   TQueuedProc = class
@@ -423,7 +426,7 @@ type
   PNcCalcSize = ^NCCALCSIZE_PARAMS;
 
 const
-  GiveBackTimerId = 2;
+  GiveBackTimerId = $4C550002;
 
 var
   GClassRegistered: Boolean;

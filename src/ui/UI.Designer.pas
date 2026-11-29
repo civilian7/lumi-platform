@@ -44,6 +44,7 @@ type
     FPlaceX, FPlaceY: Single;
     { the size handle being dragged: 0 top-left, then clockwise to 7 left }
     FHandle: Integer;
+    FGridVisible: Boolean;
     FStartLeft, FStartTop, FStartWidth, FStartHeight: Single;
     FInherited: TStringList;
     FGrid: Single;
@@ -75,6 +76,8 @@ type
     destructor Destroy; override;
     function IsDesignMsg(AForm: TWinControl; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): Boolean; override;
     procedure PaintOverlay(AForm: TWinControl; ACanvas: TCanvas); override;
+    { Delphi's design grid: dots on the form and in its containers }
+    procedure PaintBackground(AControl: TControl; ACanvas: TCanvas); override;
     procedure Modified; override;
     procedure Select(AControl: TControl);
     { Shift+click: in or out of the selection (the form itself never joins one) }
@@ -107,6 +110,8 @@ type
     property Form: TWinControl read FForm;
     property Selected: TControl read FSelected;
     property Grid: Single read FGrid write FGrid;
+    { the grid's dots shown (Delphi: Display grid) }
+    property GridVisible: Boolean read FGridVisible write FGridVisible;
     { the form changed (moved, resized, added, deleted) }
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
     { the selection changed (an object inspector follows it) }
@@ -124,6 +129,7 @@ const
   InheritedColor: TStyleColor = (Rgb: $8A63D2; A: 1);
   HandleColor: TStyleColor = (Rgb: $000000; A: 1);
   MultiColor: TStyleColor = (Rgb: $808080; A: 1);
+  GridColor: TStyleColor = (Rgb: $000000; A: 0.45);
   HandleSize = 6;
   { MK_SHIFT in a mouse message's wParam }
   ShiftKeyFlag = $0004;
@@ -135,6 +141,7 @@ begin
   FOriginal := AOriginal;
   FGrid := 4;
   FExtra := TList.Create;
+  FGridVisible := True;
   FInherited := TStringList.Create;
   FInherited.CaseSensitive := False;
   FInherited.Sorted := True;
@@ -149,6 +156,7 @@ begin
   FDesigned := ADesigned;
   FGrid := 4;
   FExtra := TList.Create;
+  FGridVisible := True;
   FInherited := TStringList.Create;
   FInherited.CaseSensitive := False;
   FInherited.Sorted := True;
@@ -734,6 +742,27 @@ end;
 function TFormDesigner.Save: string;
 begin
   Result := if Assigned(FDesigned) then FDesigned.Save else SaveFormFile(FForm, FOriginal);
+end;
+
+procedure TFormDesigner.PaintBackground(AControl: TControl; ACanvas: TCanvas);
+begin
+  if not FGridVisible or (FGrid <= 0) then
+    Exit;
+  { a dot every 8 units at least (a 4-unit snap shows every other one), as Delphi's 8 }
+  var Step := FGrid;
+  while Step < 8 do
+    Step := Step + FGrid;
+  var Y := Step;
+  while Y < AControl.Height do
+  begin
+    var X := Step;
+    while X < AControl.Width do
+    begin
+      ACanvas.FillRect(X, Y, 1, 1, GridColor);
+      X := X + Step;
+    end;
+    Y := Y + Step;
+  end;
 end;
 
 procedure TFormDesigner.PaintOverlay(AForm: TWinControl; ACanvas: TCanvas);

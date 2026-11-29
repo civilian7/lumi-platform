@@ -69,6 +69,9 @@ type
     function IsDesignMsg(AForm: TWinControl; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): Boolean; virtual; abstract;
     { After the controls are painted; the canvas origin is the client area. }
     procedure PaintOverlay(AForm: TWinControl; ACanvas: TCanvas); virtual;
+    { over a container's own background, under its children (a designer's grid); the canvas origin
+      is the container's corner }
+    procedure PaintBackground(AControl: TControl; ACanvas: TCanvas); virtual;
     { Something on the form changed outside the designer's own edits (a
       control's in-place editor); the host marks the form modified. }
     procedure Modified; virtual;
@@ -986,6 +989,10 @@ procedure TDesigner.Modified;
 begin
 end;
 
+procedure TDesigner.PaintBackground(AControl: TControl; ACanvas: TCanvas);
+begin
+end;
+
 procedure TDesigner.PaintOverlay(AForm: TWinControl; ACanvas: TCanvas);
 begin
 end;
@@ -1016,6 +1023,8 @@ procedure TWinControl.Render;
     FCanvas.PushClip(0, 0, C.FWidth, C.FHeight);
     try
       C.Paint(FCanvas);
+      if Assigned(FDesigner) and C.AcceptsControls then
+        FDesigner.PaintBackground(C, FCanvas);
       for I := 0 to C.FChildren.Count - 1 do
       begin
         K := TControl(C.FChildren[I]);

@@ -26,7 +26,7 @@ program lumiStudio;
 uses
   SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
   UI.CommandServer, UI.IdeServices, Net.Json, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -140,6 +140,9 @@ type
     ClosingTab: Boolean;
     { how many objects the inspector shows (several: their common properties) }
     InspectedCount: Integer;
+    { Find in Files: its results (a panel under the editor, as Delphi's Search Results) }
+    SearchResults: TSCListBox;
+    FoundAt: TArray<TDiagnostic>;
     RemakingDesign: Boolean;
     WelcomeTab: TSCPageTabSheet;
     Tree: TSCTreeView;
@@ -211,6 +214,11 @@ type
     procedure UndoDesign(ADesign: TDesign);
     procedure RedoDesign(ADesign: TDesign);
     procedure SelectAllInDesign(ADesign: TDesign);
+    { Delphi's Find in Files: the lines of the files under AFolder that match AMasks (';'-separated) and
+      have AText (ACaseSensitive or not), into the Search Results panel; the count }
+    function FindInFiles(const AText, AMasks, AFolder: string; ACaseSensitive: Boolean): Integer;
+    procedure FindInFilesDialog;
+    procedure SearchResultDblClick(ASender: TObject; AIndex: Integer);
     { Delphi's designer menu (right button): Edit, Control, Position, Flip Children, Tab Order, Lock
       Controls, View as Text - the same commands as the Edit menu }
     procedure DesignContextMenu(AScreenX, AScreenY: Integer);
@@ -499,6 +507,9 @@ begin
   NewPanel('output', Output, BottomDock);
   NewPanel('errors', Errors, BottomDock);
   NewPanel('terminal', Terminal, BottomDock);
+  SearchResults := TSCListBox.Create(Self);
+  SearchResults.OnDblClickItem := SearchResultDblClick;
+  NewPanel('search', SearchResults, BottomDock);
   Structure := TSCTreeView.Create(Self);
   Palette := TIdeToolPalette.Create(Self);
   NewPanel('structure', Structure, LeftDock);
@@ -521,6 +532,7 @@ begin
   BottomDock.Docking.AddFirstPanel('output');
   BottomDock.Docking.DockPanel('output', daCenter, 'errors');
   BottomDock.Docking.DockPanel('output', daCenter, 'terminal');
+  BottomDock.Docking.DockPanel('output', daCenter, 'search');
   LeftDock.Docking.Relayout;
   RightDock.Docking.Relayout;
   BottomDock.Docking.Relayout;
@@ -783,6 +795,7 @@ begin
     else if Panel.PanelId = 'inspector' then Panel.Title := SRes(@SPanelInspector)
     else if Panel.PanelId = 'output' then Panel.Title := SRes(@SPanelOutput)
     else if Panel.PanelId = 'errors' then Panel.Title := SRes(@SPanelErrors)
+    else if Panel.PanelId = 'search' then Panel.Title := SRes(@SPanelSearchResults)
     else if Panel.PanelId = 'terminal' then Panel.Title := SRes(@SPanelTerminal)
     else if Panel.PanelId = 'structure' then Panel.Title := SRes(@SPanelStructure)
     else if Panel.PanelId = 'palette' then Panel.Title := SRes(@SPanelPalette);
@@ -854,6 +867,8 @@ begin
   { Search: the editor's find window }
   else if AId = 'search.find' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFind); end
   else if AId = 'search.replace' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdReplace); end
+  else if AId = 'search.incremental' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFind); end
+  else if AId = 'search.findInFiles' then Result := procedure begin FindInFilesDialog; end
   else if AId = 'search.again' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFindNext); end
   else if AId = 'search.goToLine' then Result := procedure begin GoToLineAsked; end
   else if AId = 'file.close' then Result := procedure begin CloseActive; end
@@ -1603,6 +1618,86 @@ begin
         Popup.AddItem(Command.TitleText, MenuClickOf(Command.Id), Command.Shortcut);
     end;
   Popup.Popup(AScreenX, AScreenY);
+end;
+
+function TIdeShell.FindInFiles(const AText, AMasks, AFolder: string; ACaseSensitive: Boolean): Integer;
+begin
+  FoundAt := nil;
+  SearchResults.Items.Clear;
+  if (AText = '') or not DirectoryExists(AFolder) then
+    Exit(0);
+  var Needle := if ACaseSensitive then AText else LowerCase(AText);
+  for var Mask in AMasks.Split([';'], TStringSplitOptions.ExcludeEmpty) do
+    for var FileName in TDirectory.GetFiles(AFolder, Trim(Mask), TSearchOption.soAllDirectories) do
+    begin
+      { compiler output is not searched }
+      if (Pos('\out\', FileName) > 0) or (Pos('\lib\', FileName) > 0) then
+        Continue;
+      var Lines := TFile.ReadAllLines(FileName, TEncoding.UTF8);
+      for var LineIndex := 0 to High(Lines) do
+      begin
+        var Line := Lines[LineIndex];
+        var At := Pos(Needle, if ACaseSensitive then Line else LowerCase(Line));
+        if At = 0 then
+          Continue;
+        var Found := Default(TDiagnostic);
+        Found.FileName := FileName;
+        Found.Line := LineIndex + 1;
+        Found.Column := At;
+        Found.Message := Trim(Line);
+        FoundAt := FoundAt + [Found];
+        SearchResults.Items.Add(Format('%s(%d): %s', [ExtractRelativePath(IncludeTrailingPathDelimiter(AFolder), FileName),
+          LineIndex + 1, Trim(Line)]));
+      end;
+    end;
+  Result := Length(FoundAt);
+  BottomDock.Docking.ShowPanel('search');
+end;
+
+procedure TIdeShell.SearchResultDblClick(ASender: TObject; AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex > High(FoundAt)) then
+    Exit;
+  var Editor := OpenFile(FoundAt[AIndex].FileName);
+  if Editor = nil then
+    Exit;
+  Editor.TextPosition := GetPosition(FoundAt[AIndex].Column - 1, FoundAt[AIndex].Line - 1);
+  Editor.SetFocus;
+end;
+
+procedure TIdeShell.FindInFilesDialog;
+begin
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdSearchFindInFiles)), 440, 230);
+  try
+    var TextLabel := TSCLabel.Create(Dialog);
+    TextLabel.Parent := Dialog;
+    TextLabel.Caption := SRes(@SFindText);
+    TextLabel.SetBounds(12, 12, 400, 20);
+    var Text := TSCEdit.Create(Dialog);
+    Text.Parent := Dialog;
+    Text.SetBounds(12, 34, 400, 28);
+    { the word at the caret to start with, as Delphi }
+    if Assigned(ActiveEditor) then
+      Text.Text := ActiveEditor.WordAtCursor;
+    var MaskLabel := TSCLabel.Create(Dialog);
+    MaskLabel.Parent := Dialog;
+    MaskLabel.Caption := SRes(@SFindMask);
+    MaskLabel.SetBounds(12, 70, 400, 20);
+    var Masks := TSCEdit.Create(Dialog);
+    Masks.Parent := Dialog;
+    Masks.Text := '*.pas;*.dpr;*.form';
+    Masks.SetBounds(12, 92, 400, 28);
+    var CaseSensitive := TSCCheckBox.Create(Dialog);
+    CaseSensitive.Parent := Dialog;
+    CaseSensitive.Caption := SRes(@SFindCase);
+    CaseSensitive.SetBounds(12, 128, 400, 24);
+    Dialog.ActiveControl := Text;
+    DialogButtons(Dialog);
+    if Dialog.ShowModal = mrOk then
+      FindInFiles(Text.Text, Masks.Text, FFolder, CaseSensitive.Checked);
+  finally
+    Dialog.Free;
+  end;
 end;
 
 procedure TIdeShell.SelectAllInDesign(ADesign: TDesign);
@@ -3285,6 +3380,10 @@ begin
       Check('inspector: several selected', Shell.InspectedCount = 2, IntToStr(Shell.InspectedCount));
       NewDesign.Designer.Select(EditC);
       NewDesign.Designer.DeleteSelected;
+      { Find in Files: the form class's name in the project's units }
+      var FoundCount := Shell.FindInFiles('TForm1', '*.pas', ExtractFilePath(MainFile), False);
+      Check('find in files', (FoundCount >= 2) and (Pos('Form1.pas(', Shell.SearchResults.Items[0].Caption) > 0),
+        IntToStr(FoundCount) + ' ' + (if Shell.SearchResults.Items.Count > 0 then Shell.SearchResults.Items[0].Caption else ''));
       { the designer menu: every item is a command the IDE has }
       var MissingCommands := '';
       for var Entry in Shell.DesignMenuLayout do

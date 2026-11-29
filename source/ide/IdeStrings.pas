@@ -22,6 +22,10 @@ resourcestring
   SViewCode = '코드';
   SViewDesign = '디자인';
   SViewHistory = '기록';
+  SFindText = '찾을 문자열(&T)';
+  SFindMask = '파일 마스크(&M)';
+  SFindCase = '대소문자 구분(&C)';
+  SPanelSearchResults = '검색 결과';
   SViewAsText = '텍스트로 보기(&X)';
   SMenuControl = '컨트롤(&C)';
   SMenuPosition = '위치(&P)';
@@ -103,13 +107,17 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..68] of TSCResStringItem = (
+  IdeStringItems: array[0..72] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SViewHistory; Name: 'SViewHistory'),
+    (Res: @SFindText; Name: 'SFindText'),
+    (Res: @SFindMask; Name: 'SFindMask'),
+    (Res: @SFindCase; Name: 'SFindCase'),
+    (Res: @SPanelSearchResults; Name: 'SPanelSearchResults'),
     (Res: @SViewAsText; Name: 'SViewAsText'),
     (Res: @SMenuControl; Name: 'SMenuControl'),
     (Res: @SMenuPosition; Name: 'SMenuPosition'),

@@ -22,7 +22,7 @@ function Test-Imports([string]$Exe) {
     }
   }
 }
-$pilots = @(Get-ChildItem $PSScriptRoot -Filter 'PilotDemo*.dpr' | Sort-Object Name) + @(Get-Item (Join-Path $Root 'source\ide\lumiStudio.dpr'))
+$pilots = @(Get-ChildItem $PSScriptRoot -Filter '*.dpr' | Sort-Object Name) + @(Get-Item (Join-Path $Root 'source\ide\lumiStudio.dpr'))
 if ($Only) { $pilots = $pilots | Where-Object { $Only -contains $_.BaseName } }
 # the IDE's self-check makes projects in %TEMP%\sc-ide-*: the last run's go
 Get-ChildItem $env:TEMP -Directory -Filter 'sc-ide-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
@@ -67,7 +67,9 @@ foreach ($pilot in $pilots) {
     $image.Dispose()
     $colors = $seen.Count
   }
-  $ok = ($process.ExitCode -eq 0) -and ($checkFailures.Count -eq 0) -and ($colors -gt 1)
+  # a console check program draws nothing: its lines decide
+  $drawn = ($colors -gt 1) -or (-not $gui -and -not (Test-Path $bitmap) -and @($report).Count -gt 0)
+  $ok = ($process.ExitCode -eq 0) -and ($checkFailures.Count -eq 0) -and $drawn
   $state = if ($ok) { 'ok  ' } else { $failed++; 'FAIL' }
   "$state $($pilot.BaseName): exit=$($process.ExitCode) checks=$(@($report).Count - $checkFailures.Count)/$(@($report).Count) colors=$colors$(if ($checkFailures) { ' - ' + ($checkFailures -join ' | ') })"
   if (-not $KeepOutput -and $ok) { Remove-Item $out -Recurse -Force -ErrorAction SilentlyContinue }

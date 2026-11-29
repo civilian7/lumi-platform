@@ -49,6 +49,8 @@ function Install-RuntimeData([string]$Dir) {
   }
   Copy-Item (Join-Path $Root 'source\ide\data\lang\*') $langOut -Recurse -Force
   Copy-Item (Join-Path $Root 'source\ide\data\welcome.json') (Join-Path $Dir 'data\welcome.json') -Force
+  # the native libraries the SC packages load
+  Copy-Item (Join-Path $Root 'third_party\win64\*.dll') $Dir -Force
   $highlighters = Join-Path $Dir 'Highlighters'
   if (-not (Test-Path $highlighters)) { Copy-Item (Join-Path $Root 'source\sc\TextEditor\Highlighters') $highlighters -Recurse }
 }

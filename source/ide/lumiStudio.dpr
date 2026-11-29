@@ -24,11 +24,11 @@ program lumiStudio;
   LUMI names lumi.exe (default: E:\ide\platform\bin\lumi.exe). }
 
 uses
-  mormot.core.base, mormot.core.unicode, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
+  SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
-  UI.CommandServer, UI.IdeServices, mormot.core.variants, TypInfo,
+  UI.CommandServer, UI.IdeServices, Net.Json, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
@@ -184,7 +184,7 @@ type
     { plugins: <exe>\plugins\*.dll (Ide.ToolsApi), and their menu items in the menus }
     procedure LoadPlugins;
     procedure AddPluginMenuItems;
-    function DiagnosticsDoc: Variant;
+    function DiagnosticsDoc: TJsonArray;
     procedure BuildMenu;
     procedure BuildToolBar;
     procedure ChooseFolder;
@@ -495,11 +495,11 @@ begin
   RegisterLanguageObserver(ApplyLanguage);
 end;
 
-function TIdeShell.DiagnosticsDoc: Variant;
+function TIdeShell.DiagnosticsDoc: TJsonArray;
 begin
-  Result := _Arr([]);
+  Result := TJsonArray.Create;
   for var Diagnostic in FDiagnostics do
-    _Safe(Result)^.AddItem(_ObjFast(['file', Diagnostic.FileName, 'line', Diagnostic.Line, 'column', Diagnostic.Column,
+    Result.Add(JsonObjectOf(['file', Diagnostic.FileName, 'line', Diagnostic.Line, 'column', Diagnostic.Column,
       'severity', Diagnostic.Severity, 'message', Diagnostic.Message]));
 end;
 
@@ -546,13 +546,13 @@ begin
   RegisterCommand('ide.state', function: string begin Result := 'IDE state'; end,
     procedure(ACall: TCommandCall)
     begin
-      var Files := _Arr([]);
+      var Files := TJsonArray.Create;
       for var Index := 0 to Tabs.PageCount - 1 do
-        _Safe(Files)^.AddItem(Tabs.Pages[Index].Hint);
+        Files.Add(Tabs.Pages[Index].Hint);
       for var Open in Designs do
-        _Safe(Files)^.AddItem(Open.FileName);
+        Files.Add(Open.FileName);
       var Active := if Assigned(Tabs.ActivePage) then Tabs.ActivePage.Hint else '';
-      ACall.Result := _ObjFast(['folder', FFolder, 'files', Files, 'active', Active, 'language', CurrentLangCode,
+      ACall.ResultDoc := JsonObjectOf(['folder', FFolder, 'files', Files, 'active', Active, 'language', CurrentLangCode,
         'lastBuildOk', LastBuildOk]);
     end, 'ide', '', '', '', Self);
   RegisterCommand('ide.openFolder', function: string begin Result := 'Open folder'; end,
@@ -574,7 +574,7 @@ begin
         Editor := OpenFile(ACall.ArgText('path'));
       if Editor = nil then
         raise Exception.Create('no editor open');
-      ACall.Result := _ObjFast(['path', Tabs.ActivePage.Hint, 'text', Editor.Text, 'modified', Editor.Modified,
+      ACall.ResultDoc := JsonObjectOf(['path', Tabs.ActivePage.Hint, 'text', Editor.Text, 'modified', Editor.Modified,
         'line', Editor.TextPosition.Line + 1, 'column', Editor.TextPosition.Char]);
     end, 'editor', '', '', '{"type":"object","properties":{"path":{"type":"string"}}}', Self);
   RegisterCommand('editor.setText', function: string begin Result := 'Set editor text'; end,
@@ -592,7 +592,7 @@ begin
     begin
       SaveAll;
       BuildProject;
-      ACall.Result := _ObjFast(['ok', LastBuildOk, 'diagnostics', DiagnosticsDoc]);
+      ACall.ResultDoc := JsonObjectOf(['ok', LastBuildOk, 'diagnostics', DiagnosticsDoc]);
     end, 'project', '', '', '', Self);
   { the design in front (or the last one): its components, the selection, adding, a property, its text }
   RegisterCommand('designer.state', function: string begin Result := 'Designer state'; end,
@@ -601,14 +601,14 @@ begin
       var Design := if Assigned(ActiveDesign) then ActiveDesign else LastDesign;
       if Design = nil then
         raise Exception.Create('no form is open in the designer');
-      var Components := _Arr([]);
+      var Components := TJsonArray.Create;
       for var Index := 0 to Design.Surface.ComponentCount - 1 do
       begin
         var Component := Design.Surface.Components[Index];
-        _Safe(Components)^.AddItem(_ObjFast(['name', Component.Name, 'class', Component.ClassName,
+        Components.Add(JsonObjectOf(['name', Component.Name, 'class', string(Component.ClassName),
           'inherited', Design.Designer.IsInherited(Component)]));
       end;
-      ACall.Result := _ObjFast(['file', Design.FileName, 'class', Design.Designed.FormClassName, 'caption', Design.Surface.Caption,
+      ACall.ResultDoc := JsonObjectOf(['file', Design.FileName, 'class', Design.Designed.FormClassName, 'caption', Design.Surface.Caption,
         'width', Design.Surface.Width, 'height', Design.Surface.Height, 'components', Components,
         'selected', if Assigned(Design.Designer.Selected) then Design.Designer.Selected.Name else '',
         'modified', Design.Modified]);
@@ -670,7 +670,7 @@ begin
   RegisterCommand('designer.viewAsText', function: string begin Result := 'View as Text'; end,
     procedure(ACall: TCommandCall) begin ToggleFormText; end, 'designer', 'Alt+F12', '', '', Self);
   RegisterCommand('messages.list', function: string begin Result := 'Messages'; end,
-    procedure(ACall: TCommandCall) begin ACall.Result := DiagnosticsDoc; end, 'view', '', '', '', Self);
+    procedure(ACall: TCommandCall) begin ACall.ResultDoc := DiagnosticsDoc; end, 'view', '', '', '', Self);
 end;
 procedure TIdeShell.ApplyTabLook(AParent: TWinControl);
 begin
@@ -995,21 +995,24 @@ begin
   var SpecText := '';
   if FileExists(WelcomeSpecFile) then
     SpecText := TFile.ReadAllText(WelcomeSpecFile, TEncoding.UTF8);
-  var Spec := _JsonFast(StringToUtf8(SpecText));
-  var Root := _Safe(Spec);
-  if Root^.Exists('title') then
-    Welcome.Title := Text(Utf8ToString(Root^.U['title']));
-  var Sections: PDocVariantData;
-  if Root^.GetAsArray('sections', Sections) then
-    for var SectionIndex := 0 to Sections^.Count - 1 do
+  var Root := ParseJsonObject(SpecText);
+  if Root = nil then
+    Root := TJsonObject.Create;
+  try
+  if Root.Contains('title') then
+    Welcome.Title := Text(Root.S['title']);
+  if Root.Contains('sections') and (Root.Types['sections'] = jdtArray) then
+    for var SectionIndex := 0 to Root.A['sections'].Count - 1 do
     begin
-      var Section := _Safe(Sections^.Values[SectionIndex]);
-      var Caption := Utf8ToString(Section^.U['heading']);
+      if Root.A['sections'].Types[SectionIndex] <> jdtObject then
+        Continue;
+      var Section := Root.A['sections'].O[SectionIndex];
+      var Caption := Section.S['heading'];
       { the recent projects, as many as asked for (a heading only when there are some) }
-      if Section^.Exists('recent') then
+      if Section.Contains('recent') then
       begin
         var Recent := RecentProjects;
-        var Limit := Section^.I['recent'];
+        var Limit := Section.I['recent'];
         if Length(Recent) = 0 then
           Continue;
         if Caption <> '' then
@@ -1025,17 +1028,18 @@ begin
       end;
       if Caption <> '' then
         Items := Items + [Heading(Caption)];
-      var Links: PDocVariantData;
-      if Section^.GetAsArray('items', Links) then
-        for var LinkIndex := 0 to Links^.Count - 1 do
+      if Section.Contains('items') and (Section.Types['items'] = jdtArray) then
+        for var LinkIndex := 0 to Section.A['items'].Count - 1 do
         begin
-          var Link := _Safe(Links^.Values[LinkIndex]);
+          if Section.A['items'].Types[LinkIndex] <> jdtObject then
+            Continue;
+          var Link := Section.A['items'].O[LinkIndex];
           var Item := Default(TIdeWelcomeItem);
-          Item.CommandId := Utf8ToString(Link^.U['command']);
-          Item.Path := Utf8ToString(Link^.U['folder']);
-          Item.FileName := Utf8ToString(Link^.U['file']);
-          Item.Url := Utf8ToString(Link^.U['url']);
-          Item.Caption := Text(Utf8ToString(Link^.U['caption']));
+          Item.CommandId := Link.S['command'];
+          Item.Path := Link.S['folder'];
+          Item.FileName := Link.S['file'];
+          Item.Url := Link.S['url'];
+          Item.Caption := Text(Link.S['caption']);
           { a command's own title when none is given }
           if (Item.Caption = '') and (Item.CommandId <> '') then
           begin
@@ -1047,6 +1051,9 @@ begin
           Items := Items + [Item];
         end;
     end;
+  finally
+    Root.Free;
+  end;
   Welcome.SetItems(Items);
 end;
 

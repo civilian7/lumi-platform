@@ -26,7 +26,7 @@ program lumiStudio;
 uses
   mormot.core.base, mormot.core.unicode, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, IdeToolPalette, IdeDesignArea, IdeWelcomePage, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, IdeToolPalette, IdeDesignArea, IdeWelcomePage, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
   UI.CommandServer, UI.IdeServices, mormot.core.variants, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -102,6 +102,8 @@ type
     procedure CustomizeWelcome;
     { the editor area resized (the window, a dock's split): the design windows follow at once }
     procedure EditorAreaResized(Sender: TObject);
+    procedure FillInstances;
+    procedure InstancesChange(Sender: TObject);
   public
     { the panels by id, for the language: their titles come from IdeStrings }
     Panels: TArray<TSCDockPanel>;
@@ -114,6 +116,11 @@ type
     ViewTabs: TSCTabSet;
     SyncingViewTabs: Boolean;
     Welcome: TIdeWelcomePage;
+    { the object inspector's instance list on top (Delphi): the design's form and components }
+    InspectorHost: TSCPanel;
+    Instances: TSCComboBox;
+    InstanceNames: TArray<string>;
+    FillingInstances: Boolean;
     WelcomeTab: TSCPageTabSheet;
     Tree: TSCTreeView;
     Tabs: TSCPageControl;
@@ -249,6 +256,48 @@ begin
   AHost.Docking.RegisterPanel(Result);
 end;
 
+procedure TIdeShell.FillInstances;
+begin
+  FillingInstances := True;
+  try
+    Instances.Items.Clear;
+    InstanceNames := nil;
+    var Design := ActiveDesign;
+    if Design = nil then
+      Exit;
+    { the form first, then its components in their order: "Name: Class" }
+    Instances.Items.Add(Design.Surface.Name + ': ' + Design.Designed.FormClassName);
+    InstanceNames := InstanceNames + [Design.Surface.Name];
+    for var Index := 0 to Design.Surface.ComponentCount - 1 do
+    begin
+      var Component := Design.Surface.Components[Index];
+      if Component.Name = '' then
+        Continue;
+      Instances.Items.Add(Component.Name + ': ' + Component.ClassName);
+      InstanceNames := InstanceNames + [Component.Name];
+    end;
+    var Selected := Design.Designer.Selected;
+    for var Index := 0 to High(InstanceNames) do
+      if Assigned(Selected) and SameText(InstanceNames[Index], Selected.Name) then
+        Instances.ItemIndex := Index;
+  finally
+    FillingInstances := False;
+  end;
+end;
+
+procedure TIdeShell.InstancesChange(Sender: TObject);
+begin
+  if FillingInstances then
+    Exit;
+  var Design := ActiveDesign;
+  var Index := Instances.ItemIndex;
+  if (Design = nil) or (Index < 0) or (Index > High(InstanceNames)) then
+    Exit;
+  var Component := if Index = 0 then TComponent(Design.Surface) else Design.Surface.FindComponent(InstanceNames[Index]);
+  if Component is UI.Controls.TControl then
+    Design.Designer.Select(UI.Controls.TControl(Component));
+end;
+
 procedure TIdeShell.EditorAreaResized(Sender: TObject);
 begin
   PlaceDesigns;
@@ -360,8 +409,17 @@ begin
   Tabs.Align := alClient;
   Tabs.OnResize := EditorAreaResized;
   Tabs.OnTabChange := EditorTabChanged;
+  InspectorHost := TSCPanel.Create(Self);
+  Instances := TSCComboBox.Create(Self);
+  Instances.Parent := InspectorHost;
+  Instances.Align := alTop;
+  Instances.OnChange := InstancesChange;
   Inspector := TSCObjectInspector.Create(Self);
+  Inspector.Parent := InspectorHost;
+  Inspector.Align := alClient;
   Inspector.ShowPages := True;
+  { Delphi 13's property search }
+  Inspector.ShowSearch := True;
   Output := TSCMemo.Create(Self);
   Output.ReadOnly := True;
   Errors := TSCListBox.Create(Self);
@@ -370,7 +428,7 @@ begin
   Terminal.ShellPath := GetEnvironmentVariable('ComSpec');
 
   NewPanel('project', Tree, RightDock);
-  NewPanel('inspector', Inspector, LeftDock);
+  NewPanel('inspector', InspectorHost, LeftDock);
   NewPanel('output', Output, BottomDock);
   NewPanel('errors', Errors, BottomDock);
   NewPanel('terminal', Terminal, BottomDock);
@@ -1194,6 +1252,7 @@ end;
 procedure TIdeShell.EditorTabChanged(ASender: TObject; ATabIndex: Integer);
 begin
   PlaceDesigns;
+  FillInstances;
   var Design := ActiveDesign;
   if Assigned(Design) then
   begin
@@ -1425,6 +1484,7 @@ begin
       RefreshStructure;
     end;
   Inspector.Component := TFormDesigner(Sender).Selected;
+  FillInstances;
   { the form's size handles show while the form itself is selected }
   for var Open in Designs do
     if (Open.Designer = Sender) and Assigned(Open.Backdrop) then
@@ -2593,6 +2653,22 @@ begin
       var Placed := NewDesign.Surface.FindComponent('Edit1');
       Check('palette: click to place', Assigned(Placed) and (UI.Controls.TControl(Placed).Left = 120) and
         (UI.StdCtrls.TEdit(Placed).Text = 'Edit1') and (NewDesign.Designer.PlaceClass = nil), 'Edit1 at 120,200');
+      { the inspector's instance list: the form and its components; choosing one selects it }
+      NewDesign.Showing := True;
+      Shell.PlaceDesigns;
+      Shell.FillInstances;
+      var EditAt := -1;
+      for var Index := 0 to Shell.Instances.Items.Count - 1 do
+        if Shell.Instances.Items[Index] = 'Edit1: TEdit' then
+          EditAt := Index;
+      NewDesign.Designer.Select(NewDesign.Surface);
+      if EditAt >= 0 then
+      begin
+        Shell.Instances.ItemIndex := EditAt;
+        Shell.InstancesChange(Shell.Instances);
+      end;
+      Check('inspector instances', (EditAt > 0) and (NewDesign.Designer.Selected = Placed) and
+        Shell.Instances.Items[0].StartsWith('Form1: TForm1'), Shell.Instances.Items.CommaText);
       Shell.Inspector.Component := Placed;
       var EventItem := TSCInspectorItem.Create(nil);
       var EventEditor := TDesignEventEditor.Create(Shell.Inspector, EventItem, nil, nil);

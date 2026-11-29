@@ -28,6 +28,10 @@ uses
 
 type
   TDesignDrag = (ddNone, ddMove, ddResize, ddPlace, ddBand);
+  { Edit | Align: to the first selected one (Delphi) }
+  TDesignAlign = (daLefts, daCenters, daRights, daTops, daMiddles, daBottoms);
+  { Edit | Size: the selection's widths or heights to the smallest or the largest }
+  TDesignSize = (dsWidthSmallest, dsWidthLargest, dsHeightSmallest, dsHeightLargest);
 
   TFormDesigner = class(TDesigner)
   private
@@ -78,6 +82,12 @@ type
     function DeleteSelected: Boolean;
     function IsInherited(AComponent: TComponent): Boolean;
     procedure MoveSelected(ADeltaX, ADeltaY: Single);
+    procedure AlignSelection(AHow: TDesignAlign);
+    procedure SizeSelection(AHow: TDesignSize);
+    { Edit | Align to Grid, Bring to Front, Send to Back: the whole selection }
+    procedure AlignSelectionToGrid;
+    procedure BringSelectionToFront;
+    procedure SendSelectionToBack;
     procedure ResizeSelected(ADeltaX, ADeltaY: Single);
     { the form file now }
     function Save: string;
@@ -428,6 +438,79 @@ begin
     Control.SetBounds(Control.Left + ADeltaX, Control.Top + ADeltaY, Control.Width, Control.Height);
   end;
   NotifyChange;
+end;
+
+procedure TFormDesigner.AlignSelection(AHow: TDesignAlign);
+begin
+  if SelectionCount < 2 then
+    Exit;
+  for var Index := 1 to SelectionCount - 1 do
+  begin
+    var Control := Selection[Index];
+    var Left := Control.Left;
+    var Top := Control.Top;
+    case AHow of
+      daLefts: Left := FSelected.Left;
+      daCenters: Left := FSelected.Left + (FSelected.Width - Control.Width) / 2;
+      daRights: Left := FSelected.Left + FSelected.Width - Control.Width;
+      daTops: Top := FSelected.Top;
+      daMiddles: Top := FSelected.Top + (FSelected.Height - Control.Height) / 2;
+      daBottoms: Top := FSelected.Top + FSelected.Height - Control.Height;
+    end;
+    Control.SetBounds(Left, Top, Control.Width, Control.Height);
+  end;
+  NotifyChange;
+end;
+
+procedure TFormDesigner.SizeSelection(AHow: TDesignSize);
+begin
+  if SelectionCount < 2 then
+    Exit;
+  var Target := if AHow in [dsWidthSmallest, dsWidthLargest] then FSelected.Width else FSelected.Height;
+  for var Index := 1 to SelectionCount - 1 do
+  begin
+    var Control := Selection[Index];
+    var Value := if AHow in [dsWidthSmallest, dsWidthLargest] then Control.Width else Control.Height;
+    if ((AHow in [dsWidthSmallest, dsHeightSmallest]) and (Value < Target)) or
+      ((AHow in [dsWidthLargest, dsHeightLargest]) and (Value > Target)) then
+      Target := Value;
+  end;
+  for var Index := 0 to SelectionCount - 1 do
+  begin
+    var Control := Selection[Index];
+    if AHow in [dsWidthSmallest, dsWidthLargest] then
+      Control.SetBounds(Control.Left, Control.Top, Target, Control.Height)
+    else
+      Control.SetBounds(Control.Left, Control.Top, Control.Width, Target);
+  end;
+  NotifyChange;
+end;
+
+procedure TFormDesigner.AlignSelectionToGrid;
+begin
+  for var Index := 0 to SelectionCount - 1 do
+  begin
+    var Control := Selection[Index];
+    Control.SetBounds(Snap(Control.Left), Snap(Control.Top), Control.Width, Control.Height);
+  end;
+  if SelectionCount > 0 then
+    NotifyChange;
+end;
+
+procedure TFormDesigner.BringSelectionToFront;
+begin
+  for var Index := 0 to SelectionCount - 1 do
+    Selection[Index].BringToFront;
+  if SelectionCount > 0 then
+    NotifyChange;
+end;
+
+procedure TFormDesigner.SendSelectionToBack;
+begin
+  for var Index := SelectionCount - 1 downto 0 do
+    Selection[Index].SendToBack;
+  if SelectionCount > 0 then
+    NotifyChange;
 end;
 
 procedure TFormDesigner.ResizeSelected(ADeltaX, ADeltaY: Single);

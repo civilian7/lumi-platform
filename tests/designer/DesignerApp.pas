@@ -165,6 +165,17 @@ begin
   Check(BothSelected and BothMoved and (Form.NameLabel.Left = LabelLeft) and (Form.NameEdit.Left = EditLeft) and
     (Designer.SelectionCount = 2), 'several: Shift+click, moved together, a band',
     Format('both=%s moved=%s count=%d', [BoolToStr(BothSelected, True), BoolToStr(BothMoved, True), Designer.SelectionCount]));
+  { Edit | Align, Size: to the first one; then back as it was }
+  var EditTop := Form.NameEdit.Top;
+  var EditWidth := Form.NameEdit.Width;
+  Designer.Select(Form.NameLabel);
+  Designer.ToggleSelection(Form.NameEdit);
+  Designer.AlignSelection(daRights);
+  var RightsAligned := Form.NameEdit.Left + Form.NameEdit.Width = Form.NameLabel.Left + Form.NameLabel.Width;
+  Designer.SizeSelection(dsWidthSmallest);
+  Check(RightsAligned and (Form.NameEdit.Width = Form.NameLabel.Width) and (Form.NameEdit.Top = EditTop),
+    'align and size: to the first one', Format('%g %g', [Form.NameEdit.Left, Form.NameEdit.Width]));
+  Form.NameEdit.SetBounds(EditLeft, EditTop, EditWidth, Form.NameEdit.Height);
   Designer.Select(Form);
 
   { the selection is drawn: the frame left of the edit }

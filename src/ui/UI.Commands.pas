@@ -134,7 +134,7 @@ end;
 function TCommandCall.ArgText(const AName, ADefault: string): string;
 begin
   var Value := Arg(AName);
-  Result := if VarIsNull(Value) or VarIsEmpty(Value) then ADefault else VarToStr(Value);
+  Result := if VarIsNull(Value) or VarIsEmpty(Value) then ADefault else VariantToString(Value);
 end;
 
 function TCommandCall.ArgInt(const AName: string; ADefault: Integer): Integer;
@@ -142,7 +142,12 @@ begin
   var Value := Arg(AName);
   if VarIsNull(Value) or VarIsEmpty(Value) then
     Exit(ADefault);
-  Result := StrToIntDef(VarToStr(Value), ADefault);
+  { 5 or 5.0: JSON has one kind of number }
+  var Number: Double;
+  if TryStrToFloat(VariantToString(Value), Number, TFormatSettings.Invariant) then
+    Result := Round(Number)
+  else
+    Result := ADefault;
 end;
 
 function TCommandCall.HasArg(const AName: string): Boolean;

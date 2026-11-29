@@ -24,6 +24,7 @@ contains
   UI.StdCtrls,
   UI.Grids,
   UI.Designer,
-  UI.Commands;
+  UI.Commands,
+  UI.CommandServer;
 
 end.

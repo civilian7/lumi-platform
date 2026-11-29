@@ -224,8 +224,45 @@ check(run.returncode == 0 and 'Grid1: TGrid;' in unit_text and 'UI.Grids' in uni
 code, result = lumi('build', ROOT / 'tests' / 'commands')
 run = subprocess.run([str(ROOT / 'tests' / 'commands' / 'out' / 'CommandsApp.exe')], capture_output=True, timeout=60, creationflags=FLAGS)
 command_lines = run.stdout.decode('utf-8', 'replace').splitlines()
-check(code == 0 and run.returncode == 0 and len(command_lines) == 16 and all(l.startswith('ok') for l in command_lines),
+check(code == 0 and run.returncode == 0 and len(command_lines) == 17 and all(l.startswith('ok') for l in command_lines),
       'commands: the registry', '; '.join(l for l in command_lines if not l.startswith('ok')) or str(len(command_lines)))
+# commands for other programs: JSON-RPC over a named pipe, local HTTP, standard input and output; lumi ide
+import time
+import urllib.request
+code, result = lumi('build', ROOT / 'tests' / 'commandserver')
+server = subprocess.Popen([str(ROOT / 'tests' / 'commandserver' / 'out' / 'CommandServerApp.exe'), '--stdio'],
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=FLAGS)
+instance_file = Path(os.environ['LOCALAPPDATA']) / 'Lumi' / 'test' / f'{server.pid}.json'
+for _ in range(100):
+    if instance_file.exists():
+        break
+    time.sleep(0.1)
+instance = json.loads(instance_file.read_text(encoding='utf-8')) if instance_file.exists() else {}
+check(code == 0 and bool(instance.get('pipe')) and instance.get('http', 0) > 0, 'command server: the instance file', str(instance))
+def pipe_call(message):
+    with open(instance['pipe'], 'r+b', buffering=0) as pipe:
+        pipe.write((json.dumps(message) + '\n').encode('utf-8'))
+        return json.loads(pipe.read(65536))
+listed = pipe_call({'jsonrpc': '2.0', 'id': 1, 'method': 'ide/commands'})
+check('test.add' in [c['id'] for c in listed.get('result', [])], 'command server: the pipe lists the commands', '')
+added = pipe_call({'jsonrpc': '2.0', 'id': 2, 'method': 'ide/call', 'params': {'command': 'test.add', 'args': {'a': 2, 'b': 40}}})
+check(added.get('result') == 42 and added.get('id') == 2, 'command server: a call through the pipe', str(added))
+failed = pipe_call({'jsonrpc': '2.0', 'id': 3, 'method': 'ide/call', 'params': {'command': 'test.fail'}})
+check(failed.get('error', {}).get('code') == -32000 and 'on purpose' in failed['error']['message'], 'command server: a failing command is an error', str(failed))
+body = json.dumps({'jsonrpc': '2.0', 'id': 4, 'method': 'ide/call', 'params': {'command': 'test.caption', 'args': {'text': '한글 제목'}}}).encode()
+http_answer = json.loads(urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{instance['http']}/rpc", data=body, method='POST'), timeout=10).read().decode('utf-8'))
+check(http_answer.get('result') == '한글 제목', 'command server: local HTTP, Korean whole', ascii(http_answer))
+run = subprocess.run([str(LUMI), 'ide', 'call', 'test.add', 'a=5', 'b=6', '--kind', 'test'], capture_output=True, timeout=60, creationflags=FLAGS)
+check(run.returncode == 0 and run.stdout.decode().strip() == '11', 'command server: lumi ide call', run.stdout.decode() + run.stderr.decode())
+run = subprocess.run([str(LUMI), 'ide', 'call', 'test.fail', '--kind', 'test'], capture_output=True, timeout=60, creationflags=FLAGS)
+check(run.returncode == 1 and 'on purpose' in run.stderr.decode(), 'command server: lumi ide call reports a failure', run.stderr.decode())
+server.stdin.write((json.dumps({'jsonrpc': '2.0', 'id': 5, 'method': 'ide/call', 'params': {'command': 'test.add', 'args': {'a': 1, 'b': 1}}}) + '\n').encode())
+server.stdin.flush()
+check(json.loads(server.stdout.readline()).get('result') == 2, 'command server: standard input and output', '')
+server.stdin.write((json.dumps({'jsonrpc': '2.0', 'id': 6, 'method': 'ide/call', 'params': {'command': 'test.quit'}}) + '\n').encode())
+server.stdin.flush()
+server.stdout.readline()
+check(server.wait(timeout=20) == 0 and not instance_file.exists(), 'command server: quits, its instance file gone', '')
 # 2e''''. pictures: file("...") in a form file is copied beside the program, checked, decoded and painted
 code, result = lumi('build', ROOT / 'tests' / 'image')
 check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'image: builds with its picture file',

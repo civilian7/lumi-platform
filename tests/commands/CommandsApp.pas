@@ -57,6 +57,8 @@ begin
   Check(Changes = 6, 'listener: each registration', IntToStr(Changes));
 
   Check((ExecuteCommand('file.save', '{"path":"a.pas"}') = 'null') and (Saved = 'a.pas'), 'run: arguments reach the handler', Saved);
+  ExecuteCommand('file.save', '{"path":"한글.pas"}');
+  Check(Saved = '한글.pas', 'run: a Korean argument arrives whole', Saved);
   ExecuteCommand('file.save');
   Check(Saved = '(active)', 'run: no arguments, the default', Saved);
   Check(ExecuteCommand('math.add', '{"a":2,"b":40}') = '42', 'result: a value as JSON', ExecuteCommand('math.add', '{"a":2,"b":40}'));

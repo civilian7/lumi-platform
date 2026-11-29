@@ -1336,6 +1336,185 @@ begin
   end;
 end;
 
+{ ---- lumi ide: a running IDE's commands (UI.CommandServer) ----
+
+  lumi ide commands [--kind K]            the commands, as JSON
+  lumi ide call <command> [name=value ...|JSON] [--kind K]
+                                          run one (arguments as name=value -
+                                          numbers and true/false as such - or
+                                          one JSON object);
+                                          its result as JSON, exit 1 on an error
+
+  The instance: the newest %LOCALAPPDATA%\Lumi\<kind>\<pid>.json (kind: ide)
+  whose process still runs; its pipe takes one JSON-RPC message a line. }
+
+function InstancePipe(const AKind: string; out APipe: string): Boolean;
+var
+  Search: TSearchRec;
+  Dir: string;
+  Newest: LongInt;
+  Lines: TStringList;
+begin
+  Result := False;
+  APipe := '';
+  Newest := 0;
+  Dir := IncludeTrailingPathDelimiter(GetEnvironmentVariable('LOCALAPPDATA')) + 'Lumi\' + AKind + '\';
+  Lines := TStringList.Create;
+  try
+    if FindFirst(Dir + '*.json', faAnyFile, Search) = 0 then
+    try
+      repeat
+        { a process that is gone left its file: skip it }
+        var Process := OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, StrToIntDef(ChangeFileExt(Search.Name, ''), 0));
+        if Process = 0 then
+          Continue;
+        var ExitCode: DWORD := 0;
+        var Running := GetExitCodeProcess(Process, ExitCode) and (ExitCode = STILL_ACTIVE);
+        CloseHandle(Process);
+        if not Running or (Search.Time < Newest) then
+          Continue;
+        Lines.LoadFromFile(Dir + Search.Name, TEncoding.UTF8);
+        var Info := GetJSON(UTF8Encode(Lines.Text));
+        try
+          if Info is TJSONObject then
+          begin
+            APipe := JStr(TJSONObject(Info), 'pipe');
+            Newest := Search.Time;
+            Result := APipe <> '';
+          end;
+        finally
+          Info.Free;
+        end;
+      until FindNext(Search) <> 0;
+    finally
+      FindClose(Search);
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+
+function PipeRequest(const APipe: string; const ARequest: RawByteString; out AAnswer: RawByteString): Boolean;
+var
+  Handle: THandle;
+  Written, Count: DWORD;
+  Buffer: array[0..65535] of AnsiChar;
+  Chunk: RawByteString;
+begin
+  Result := False;
+  AAnswer := '';
+  Handle := CreateFileW(PWideChar(UnicodeString(APipe)), GENERIC_READ or GENERIC_WRITE, 0, nil, OPEN_EXISTING, 0, 0);
+  if Handle = INVALID_HANDLE_VALUE then
+    Exit;
+  try
+    if not WriteFile(Handle, PAnsiChar(ARequest)^, Length(ARequest), Written, nil) then
+      Exit;
+    repeat
+      if not ReadFile(Handle, Buffer, SizeOf(Buffer), Count, nil) or (Count = 0) then
+        Break;
+      SetString(Chunk, PAnsiChar(@Buffer[0]), Count);
+      AAnswer := AAnswer + Chunk;
+    until (AAnswer <> '') and (AAnswer[Length(AAnswer)] = #10);
+    Result := AAnswer <> '';
+  finally
+    CloseHandle(Handle);
+  end;
+end;
+
+{ name=value arguments as a JSON object }
+function ArgsObject(const APairs: TStringList): string;
+begin
+  var Obj := TJSONObject.Create;
+  try
+    for var Index := 0 to APairs.Count - 1 do
+    begin
+      var Name := APairs.Names[Index];
+      var Value := APairs.ValueFromIndex[Index];
+      var Number: Double;
+      var Whole: Int64;
+      if TryStrToInt64(Value, Whole) then
+        Obj.Add(UTF8Encode(Name), TJSONInt64Number.Create(Whole))
+      else if SameText(Value, 'true') or SameText(Value, 'false') then
+        Obj.Add(UTF8Encode(Name), SameText(Value, 'true'))
+      else if TryStrToFloat(Value, Number, DefaultFormatSettings) and (Pos(',', Value) = 0) then
+        Obj.Add(UTF8Encode(Name), TJSONFloatNumber.Create(Number))
+      else
+        Obj.Add(UTF8Encode(Name), TJSONString.Create(UTF8Encode(Value)));
+    end;
+    Result := UTF8Decode(Obj.AsJSON);
+  finally
+    Obj.Free;
+  end;
+end;
+
+procedure IdeCommand;
+var
+  Kind, Action, Target, Args, Pipe: string;
+  Pairs: TStringList;
+  Request, Answer: RawByteString;
+  Data: TJSONData;
+  I: Integer;
+begin
+  Kind := 'ide';
+  Action := LowerCase(ParamStr(2));
+  Target := '';
+  Args := '';
+  Pairs := TStringList.Create;
+  I := 3;
+  while I <= ParamCount do
+  begin
+    if ParamStr(I) = '--kind' then
+    begin
+      Kind := ParamStr(I + 1);
+      Inc(I);
+    end
+    else if Target = '' then
+      Target := ParamStr(I)
+    else if ParamStr(I).StartsWith('{') then
+      Args := ParamStr(I)
+    else if Pos('=', ParamStr(I)) > 1 then
+      Pairs.Add(ParamStr(I));
+    Inc(I);
+  end;
+  if not ((Action = 'commands') or ((Action = 'call') and (Target <> ''))) then
+  begin
+    WriteLn('usage: lumi ide commands | lumi ide call <command> [args JSON] [--kind K]');
+    Halt(2);
+  end;
+  if not InstancePipe(Kind, Pipe) then
+  begin
+    WriteLn(ErrOutput, 'no running ', Kind, ' (no live instance in %LOCALAPPDATA%\Lumi\', Kind, ')');
+    Halt(1);
+  end;
+  if Action = 'commands' then
+    Request := '{"jsonrpc":"2.0","id":1,"method":"ide/commands"}'
+  else
+  begin
+    if Trim(Args) = '' then
+      Args := if Pairs.Count > 0 then ArgsObject(Pairs) else '{}';
+    Request := UTF8Encode('{"jsonrpc":"2.0","id":1,"method":"ide/call","params":{"command":"' + Target + '","args":' + Args + '}}');
+  end;
+  if not PipeRequest(Pipe, Request + #10, Answer) then
+  begin
+    WriteLn(ErrOutput, 'no answer from ', Pipe);
+    Halt(1);
+  end;
+  Data := GetJSON(Answer);
+  try
+    if (Data is TJSONObject) and Assigned(TJSONObject(Data).Find('error')) then
+    begin
+      WriteLn(ErrOutput, JStr(TJSONObject(TJSONObject(Data).Find('error')), 'message'));
+      Halt(1);
+    end;
+    if (Data is TJSONObject) and Assigned(TJSONObject(Data).Find('result')) then
+      WriteLn(UTF8Decode(TJSONObject(Data).Find('result').AsJSON))
+    else
+      WriteLn('null');
+  finally
+    Data.Free;
+  end;
+  Halt(0);
+end;
 var
   Command, Arg: string;
   I, Round: Integer;
@@ -1346,6 +1525,8 @@ begin
   SetTextCodePage(Output, CP_UTF8);
   Applied := TStringList.Create;
   Command := LowerCase(ParamStr(1));
+  if Command = 'ide' then
+    IdeCommand;
   ProjectDir := '';
   for I := 2 to ParamCount do
   begin
@@ -1374,7 +1555,7 @@ begin
   end;
   if (Command = '') or not ((Command = 'build') or (Command = 'check') or (Command = 'run') or (Command = 'test')) then
   begin
-    WriteLn('usage: lumi lib | lumi build|check|run|test [project dir] [--json] [--fix]');
+    WriteLn('usage: lumi lib | lumi build|check|run|test [project dir] [--json] [--fix] | lumi ide commands|call ...');
     Halt(2);
   end;
   try

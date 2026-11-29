@@ -85,6 +85,8 @@ function CheckFormSyntax(const AText, AFileName: string): TFormDiagnostics;
 function FormSchemaJson: string;
 { Register component classes usable in form files. }
 procedure RegisterFormClasses(const AClasses: array of TPersistentClass);
+{ The classes RegisterFormClasses registered, in that order (a component palette). }
+function RegisteredFormClasses: TArray<TPersistentClass>;
 { AForm as a form file in the platform's syntax, written the one way: only the
   values that differ from the form its base forms make (a new instance with
   the ancestors' form files applied), Bounds as one bundle, no coordinates an
@@ -2361,6 +2363,14 @@ begin
     if GFormClasses.IndexOf(C) < 0 then
       GFormClasses.Add(C);
   end;
+end;
+
+function RegisteredFormClasses: TArray<TPersistentClass>;
+begin
+  Result := nil;
+  if Assigned(GFormClasses) then
+    for var Index := 0 to GFormClasses.Count - 1 do
+      Result := Result + [TPersistentClass(GFormClasses[Index])];
 end;
 
 { the classes a form file can name or reach, by name }

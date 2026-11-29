@@ -466,12 +466,6 @@ begin
         if AAllow then
           ToggleFormUnit;
       end;
-  else
-    begin
-      { History: not yet }
-      AAllow := False;
-      Log(SRes(@SLogNotYet, [ViewTabs.Items[ANewIndex].Caption]));
-    end;
   end;
 end;
 
@@ -529,13 +523,12 @@ begin
   EditorBar.Top := BottomDock.Top - 1;
   ViewTabs := TSCTabSet.Create(Self);
   ViewTabs.Parent := EditorBar;
+  { Code / Design at the right edge, the editor's state filling the rest (its line runs the bar's width) }
   ViewTabs.Align := alRight;
-  ViewTabs.Width := 190;
+  ViewTabs.Width := 120;
   EditorStatus := TSCStatusBar.Create(Self);
   EditorStatus.Parent := EditorBar;
-  EditorStatus.Align := alRight;
-  EditorStatus.Width := 250;
-  EditorStatus.Left := ViewTabs.Left - EditorStatus.Width - 1;
+  EditorStatus.Align := alClient;
   EditorStatus.SizeGrip := False;
   var PositionPanel := EditorStatus.Panels.Add('position');
   PositionPanel.MinWidth := 90;
@@ -546,7 +539,6 @@ begin
   ViewTabs.Position := tbpBottom;
   ViewTabs.Items.Add(SRes(@SViewCode));
   ViewTabs.Items.Add(SRes(@SViewDesign));
-  ViewTabs.Items.Add(SRes(@SViewHistory));
   ViewTabs.TabIndex := 0;
   ViewTabs.OnChange := ViewTabChange;
 

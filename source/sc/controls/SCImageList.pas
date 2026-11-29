@@ -1,0 +1,568 @@
+﻿/// <summary>
+///   SVG 기반 이미지 리스트. VCL TImageList(래스터)의 SVG 대응 — 항목이 자체 SVG/path 를
+///   보유하고(DFM 저장), ImageIndex 로 조회·렌더한다. 렌더는 TSCSvgIcon(ThorVG→D2D 비트맵,
+///   버퍼 캐시)을 재사용한다.
+/// </summary>
+/// <remarks>
+///   컨트롤 연결 패턴(표준 VCL 방식):
+///   <code>
+///   private
+///     FImages: TSCImageList;
+///     FImageIndex: Integer;
+///     procedure SetImages(AValue: TSCImageList);
+///   protected
+///     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
+///   published
+///     property Images: TSCImageList read FImages write SetImages;
+///     property ImageIndex: Integer read FImageIndex write SetImageIndex default -1;
+///
+///   procedure TMyControl.SetImages(AValue: TSCImageList);
+///   begin
+///     if FImages = AValue then Exit;
+///     if Assigned(FImages) then FImages.RemoveFreeNotification(Self);
+///     FImages := AValue;
+///     if Assigned(FImages) then
+///     begin
+///       FImages.FreeNotification(Self);
+///       FImages.OnChange := ImagesChanged;   // 항목 변경 시 재그리기 구독
+///     end;
+///     Invalidate;
+///   end;
+///
+///   procedure TMyControl.ImagesChanged(ASender: TObject);
+///   begin
+///     Invalidate;
+///   end;
+///
+///   procedure TMyControl.Notification(AComponent: TComponent; AOperation: TOperation);
+///   begin
+///     inherited;
+///     if (AOperation = opRemove) and (AComponent = FImages) then
+///       FImages := nil;
+///   end;
+///
+///   // 그리기 시:
+///   if Assigned(FImages) then
+///     FImages.Draw(FD2D, FImageIndex, LX, LY, LSize, LColor);
+///   </code>
+/// </remarks>
+unit SCImageList;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.UITypes,
+  System.Generics.Collections,
+  Vcl.Controls,
+  SCDirect2D,
+  SCBase,
+  SCSvg,
+  SCColor;
+{$ENDREGION}
+
+type
+  TSCImageList = class;
+
+  /// <summary>
+  ///   이미지 리스트의 한 항목. SvgText(풀 SVG, 다색) 또는 PathData(단일 path, 재색상) 중
+  ///   하나로 SVG 를 정의한다. SvgText 가 우선.
+  /// </summary>
+  TSCImageItem = class(TCollectionItem)
+  private
+    FIcon: TSCSvgIcon;   // 지연 생성 캐시
+    FName: string;
+    FPathData: string;
+    FStrokeWidth: Single;
+    FSvgText: string;
+    FViewBoxH: Single;
+    FViewBoxW: Single;
+
+    function  GetIcon: TSCSvgIcon;
+    procedure InvalidateIcon;
+    procedure SetPathData(const AValue: string);
+    procedure SetStrokeWidth(const AValue: Single);
+    procedure SetSvgText(const AValue: string);
+    procedure SetViewBoxH(const AValue: Single);
+    procedure SetViewBoxW(const AValue: Single);
+  protected
+    function GetDisplayName: string; override;
+  public
+    constructor Create(ACollection: TCollection); override;
+    destructor Destroy; override;
+
+    procedure Assign(ASource: TPersistent); override;
+
+    /// <summary>이 항목의 렌더용 TSCSvgIcon(지연 생성). 소스가 비어 있으면 nil.</summary>
+    property Icon: TSCSvgIcon read GetIcon;
+  published
+    /// <summary>디자인타임 식별용 이름(선택). 렌더에는 영향 없음.</summary>
+    property Name: string read FName write FName;
+    /// <summary>단일 path 의 d 데이터(단색·재색상용). SvgText 가 비어 있을 때 사용.</summary>
+    property PathData: string read FPathData write SetPathData;
+    /// <summary>풀 SVG XML(다색, 색 재지정 없이 원본 렌더). 지정 시 PathData 보다 우선.</summary>
+    property SvgText: string read FSvgText write SetSvgText;
+    /// <summary>PathData 모드의 viewBox 폭(기본 24).</summary>
+    property ViewBoxW: Single read FViewBoxW write SetViewBoxW;
+    /// <summary>PathData 모드의 viewBox 높이(기본 24).</summary>
+    property ViewBoxH: Single read FViewBoxH write SetViewBoxH;
+    /// <summary>PathData 모드에서 0 이면 fill, &gt;0 이면 stroke(아웃라인) 렌더.</summary>
+    property StrokeWidth: Single read FStrokeWidth write SetStrokeWidth;
+  end;
+
+  /// <summary>TSCImageItem 컬렉션.</summary>
+  TSCImageCollection = class(TSCOwnedCollection)
+  private
+    function  GetItem(AIndex: Integer): TSCImageItem;
+    procedure SetItem(AIndex: Integer; const AValue: TSCImageItem);
+  protected
+    procedure Update(AItem: TCollectionItem); override;
+  public
+    constructor Create(AOwner: TPersistent);
+    /// <summary>새 항목을 추가해 반환합니다.</summary>
+    function Add: TSCImageItem;
+    /// <summary>인덱스로 이미지에 접근합니다.</summary>
+    property Items[AIndex: Integer]: TSCImageItem read GetItem write SetItem; default;
+  end;
+
+  /// <summary>
+  ///   SVG 아이콘 이미지 리스트 컴포넌트. 컨트롤의 Images 프로퍼티에 연결하고 ImageIndex 로
+  ///   항목을 지정해 그린다.
+  /// </summary>
+  [ComponentPlatforms(pfidWindows)]
+  TSCImageList = class(TComponent)
+  private
+    FChangeListeners: TList<TNotifyEvent>;
+    FColor: TColor;
+    FItems: TSCImageCollection;
+    FSize: Integer;
+
+    FOnChange: TNotifyEvent;
+    procedure SetItems(const AValue: TSCImageCollection);
+    function  IsItemsStored: Boolean;
+  protected
+    /// <summary>Items 변경 시 OnChange 및 등록된 모든 리스너를 호출합니다.</summary>
+    procedure DoChange; virtual;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+
+    /// <summary>변경 알림 리스너를 등록합니다(다중 구독). 여러 컨트롤이 한 리스트를 공유할 때 각자 등록.</summary>
+    procedure RegisterChanges(AListener: TNotifyEvent);
+    /// <summary>변경 알림 리스너를 해제합니다.</summary>
+    procedure UnregisterChanges(AListener: TNotifyEvent);
+
+    /// <summary>항목 수.</summary>
+    function Count: Integer;
+    /// <summary>인덱스의 렌더용 아이콘. 범위 밖이거나 소스가 비면 nil.</summary>
+    function GetIcon(AIndex: Integer): TSCSvgIcon;
+    /// <summary>인덱스가 유효한 항목을 가리키는지.</summary>
+    function IsValidIndex(AIndex: Integer): Boolean;
+
+    /// <summary>기본 Size·Color 로 (AX,AY)에 그립니다.</summary>
+    procedure Draw(AD2D: TSCD2DCanvas; AIndex, AX, AY: Integer); overload;
+    /// <summary>크기·색을 지정해 그립니다. PathData 항목만 색이 적용됩니다(풀 SVG 는 원본색).</summary>
+    procedure Draw(AD2D: TSCD2DCanvas; AIndex, AX, AY, ASize: Integer; AColor: TColor; AAlpha: Single = 1.0); overload;
+  published
+    /// <summary>이미지 항목 목록.</summary>
+    property Items: TSCImageCollection read FItems write SetItems stored IsItemsStored;
+    /// <summary>기본 렌더 크기(픽셀). Draw 의 크기 미지정 오버로드에서 사용. 기본 16.</summary>
+    property Size: Integer read FSize write FSize default 16;
+    /// <summary>PathData 항목의 기본 렌더 색. 기본 clWindowText.</summary>
+    property Color: TColor read FColor write FColor default clWindowText;
+    /// <summary>Items(항목 추가·삭제·속성 변경)가 바뀔 때 발생. 연결 컨트롤이 Invalidate 하도록 구독.</summary>
+    property OnChange: TNotifyEvent read FOnChange write FOnChange;
+  end;
+
+  /// <summary>
+  ///   컨트롤이 TSCImageList 를 참조할 때의 연결 보일러플레이트(free-notification + 변경 구독 +
+  ///   무효화)를 캡슐화한다. 컨트롤은 이 링크를 소유(Create/Free)하고, 자신의 Notification 을
+  ///   HandleNotification 으로 포워딩하며, Images 프로퍼티를 링크에 위임하면 된다.
+  /// </summary>
+  TSCImageListLink = class
+  private
+    FControl: TControl;
+    FImages: TSCImageList;
+
+    FOnChange: TNotifyEvent;
+    procedure ImagesChanged(ASender: TObject);
+    procedure SetImages(AValue: TSCImageList);
+  public
+    /// <summary>AControl = 이 링크를 소유하는 컨트롤(무효화·free-notification 대상).</summary>
+    constructor Create(AControl: TControl);
+    destructor Destroy; override;
+    /// <summary>소유 컨트롤의 Notification 에서 호출 — 이미지리스트 해제 시 참조를 정리한다.</summary>
+    procedure HandleNotification(AComponent: TComponent; AOperation: TOperation);
+    /// <summary>연결된 이미지 리스트. 설정 시 이전 리스트 구독 해제 + 새 리스트 구독.</summary>
+    property Images: TSCImageList read FImages write SetImages;
+    /// <summary>연결된 리스트가 바뀌거나(교체·해제 포함) 그 내용이 바뀌면 무효화 <b>전에</b> 불린다.</summary>
+    /// <remarks>아이콘 유무처럼 리스트 내용에서 계산해 캐시한 값을 버리는 자리다.</remarks>
+    property OnChange: TNotifyEvent read FOnChange write FOnChange;
+  end;
+
+/// <summary>
+///   아이템 아이콘을 해석한다: AImages[AImageIndex] 가 유효하면 그 아이콘을, 아니면 AIconName 을
+///   전역 레지스트리(SvgIcons)에서 찾는다. 둘 다 없으면 nil. 아이템 컨트롤의 아이콘 그리기 공통.
+/// </summary>
+function SCItemIcon(AImages: TSCImageList; AImageIndex: Integer; const AIconName: string): TSCSvgIcon;
+
+implementation
+
+{$REGION 'TSCImageItem'}
+constructor TSCImageItem.Create(ACollection: TCollection);
+begin
+  inherited Create(ACollection);
+  FViewBoxW := 24;
+  FViewBoxH := 24;
+  FStrokeWidth := 0;
+end;
+
+destructor TSCImageItem.Destroy;
+begin
+  FreeAndNil(FIcon);
+  inherited;
+end;
+
+procedure TSCImageItem.Assign(ASource: TPersistent);
+begin
+  if ASource is TSCImageItem then
+  begin
+    var LSrc := TSCImageItem(ASource);
+    FName := LSrc.FName;
+    FPathData := LSrc.FPathData;
+    FSvgText := LSrc.FSvgText;
+    FViewBoxW := LSrc.FViewBoxW;
+    FViewBoxH := LSrc.FViewBoxH;
+    FStrokeWidth := LSrc.FStrokeWidth;
+    InvalidateIcon;
+    Changed(False);
+  end
+  else
+  begin
+    inherited Assign(ASource);
+  end;
+end;
+
+function TSCImageItem.GetDisplayName: string;
+begin
+  if FName <> '' then
+  begin
+    Result := FName;
+  end
+  else
+  begin
+    Result := Format('Item %d', [Index]);
+  end;
+end;
+
+procedure TSCImageItem.InvalidateIcon;
+begin
+  FreeAndNil(FIcon);
+end;
+
+function TSCImageItem.GetIcon: TSCSvgIcon;
+begin
+  if FIcon = nil then
+  begin
+    if FSvgText <> '' then
+    begin
+      FIcon := TSCSvgIcon.CreateFromSvg(FSvgText);
+    end
+    else
+    if FPathData <> '' then
+    begin
+      FIcon := TSCSvgIcon.Create(FPathData, FViewBoxW, FViewBoxH, FStrokeWidth);
+    end;
+  end;
+
+  Result := FIcon;
+end;
+
+procedure TSCImageItem.SetPathData(const AValue: string);
+begin
+  if FPathData = AValue then
+  begin
+    Exit;
+  end;
+
+  FPathData := AValue;
+  InvalidateIcon;
+  Changed(False);
+end;
+
+procedure TSCImageItem.SetSvgText(const AValue: string);
+begin
+  if FSvgText = AValue then
+  begin
+    Exit;
+  end;
+
+  FSvgText := AValue;
+  InvalidateIcon;
+  Changed(False);
+end;
+
+procedure TSCImageItem.SetStrokeWidth(const AValue: Single);
+begin
+  if FStrokeWidth = AValue then
+  begin
+    Exit;
+  end;
+
+  FStrokeWidth := AValue;
+  InvalidateIcon;
+  Changed(False);
+end;
+
+procedure TSCImageItem.SetViewBoxW(const AValue: Single);
+begin
+  if FViewBoxW = AValue then
+  begin
+    Exit;
+  end;
+
+  FViewBoxW := AValue;
+  InvalidateIcon;
+  Changed(False);
+end;
+
+procedure TSCImageItem.SetViewBoxH(const AValue: Single);
+begin
+  if FViewBoxH = AValue then
+  begin
+    Exit;
+  end;
+
+  FViewBoxH := AValue;
+  InvalidateIcon;
+  Changed(False);
+end;
+{$ENDREGION}
+
+{$REGION 'TSCImageCollection'}
+constructor TSCImageCollection.Create(AOwner: TPersistent);
+begin
+  inherited Create(AOwner, TSCImageItem);
+end;
+
+function TSCImageCollection.Add: TSCImageItem;
+begin
+  Result := TSCImageItem(inherited Add);
+end;
+
+function TSCImageCollection.GetItem(AIndex: Integer): TSCImageItem;
+begin
+  Result := TSCImageItem(inherited Items[AIndex]);
+end;
+
+procedure TSCImageCollection.SetItem(AIndex: Integer; const AValue: TSCImageItem);
+begin
+  inherited Items[AIndex] := AValue;
+end;
+
+procedure TSCImageCollection.Update(AItem: TCollectionItem);
+begin
+  inherited;
+  if GetOwner is TSCImageList then
+  begin
+    TSCImageList(GetOwner).DoChange;
+  end;
+end;
+{$ENDREGION}
+
+{$REGION 'TSCImageList'}
+function TSCImageList.IsItemsStored: Boolean;
+begin
+  Result := Items.Count > 0;
+end;
+
+constructor TSCImageList.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FChangeListeners := TList<TNotifyEvent>.Create;
+  FItems := TSCImageCollection.Create(Self);
+  FSize := 16;
+  FColor := clWindowText;
+end;
+
+destructor TSCImageList.Destroy;
+begin
+  FItems.Free;
+  // inherited 가 링크된 컨트롤들에게 opRemove 를 브로드캐스트하고, 링크는 그 시점에
+  // UnregisterChanges 를 호출한다 — 리스너 목록은 반드시 inherited 이후에 해제한다.
+  inherited;
+  FreeAndNil(FChangeListeners);
+end;
+
+procedure TSCImageList.RegisterChanges(AListener: TNotifyEvent);
+begin
+  if Assigned(FChangeListeners) and Assigned(AListener) and not FChangeListeners.Contains(AListener) then
+  begin
+    FChangeListeners.Add(AListener);
+  end;
+end;
+
+procedure TSCImageList.UnregisterChanges(AListener: TNotifyEvent);
+begin
+  if Assigned(FChangeListeners) then
+  begin
+    FChangeListeners.Remove(AListener);
+  end;
+end;
+
+procedure TSCImageList.DoChange;
+begin
+  if Assigned(FOnChange) then
+  begin
+    FOnChange(Self);
+  end;
+
+  if not Assigned(FChangeListeners) then
+  begin
+    Exit;
+  end;
+
+  // 스냅샷 순회 — 리스너가 통지 중 Register/Unregister 로 목록을 변경해도 안전
+  for var LListener in FChangeListeners.ToArray do
+  begin
+    LListener(Self);
+  end;
+end;
+
+function TSCImageList.Count: Integer;
+begin
+  Result := FItems.Count;
+end;
+
+function TSCImageList.IsValidIndex(AIndex: Integer): Boolean;
+begin
+  Result := (AIndex >= 0) and (AIndex < FItems.Count);
+end;
+
+function TSCImageList.GetIcon(AIndex: Integer): TSCSvgIcon;
+begin
+  if IsValidIndex(AIndex) then
+  begin
+    Result := FItems[AIndex].Icon;
+  end
+  else
+  begin
+    Result := nil;
+  end;
+end;
+
+procedure TSCImageList.SetItems(const AValue: TSCImageCollection);
+begin
+  FItems.Assign(AValue);
+end;
+
+procedure TSCImageList.Draw(AD2D: TSCD2DCanvas; AIndex, AX, AY: Integer);
+begin
+  Draw(AD2D, AIndex, AX, AY, FSize, FColor, 1.0);
+end;
+
+procedure TSCImageList.Draw(AD2D: TSCD2DCanvas; AIndex, AX, AY, ASize: Integer; AColor: TColor; AAlpha: Single);
+begin
+  var LIcon := GetIcon(AIndex);
+  if LIcon <> nil then
+  begin
+    LIcon.Draw(AD2D, AX, AY, ASize, AColor, AAlpha);
+  end;
+end;
+{$ENDREGION}
+
+{$REGION 'TSCImageListLink'}
+constructor TSCImageListLink.Create(AControl: TControl);
+begin
+  inherited Create;
+  FControl := AControl;
+end;
+
+destructor TSCImageListLink.Destroy;
+begin
+  SetImages(nil);   // 구독/free-notification 해제
+  inherited;
+end;
+
+procedure TSCImageListLink.ImagesChanged(ASender: TObject);
+begin
+  if Assigned(FOnChange) then
+  begin
+    FOnChange(Self);
+  end;
+
+  if Assigned(FControl) then
+  begin
+    FControl.Invalidate;
+  end;
+end;
+
+procedure TSCImageListLink.SetImages(AValue: TSCImageList);
+begin
+  if FImages = AValue then
+  begin
+    Exit;
+  end;
+
+  if Assigned(FImages) then
+  begin
+    FImages.UnregisterChanges(ImagesChanged);
+    FImages.RemoveFreeNotification(FControl);
+  end;
+
+  FImages := AValue;
+
+  if Assigned(FImages) then
+  begin
+    FImages.FreeNotification(FControl);
+    FImages.RegisterChanges(ImagesChanged);
+  end;
+
+  if Assigned(FOnChange) then
+  begin
+    FOnChange(Self);
+  end;
+
+  if Assigned(FControl) then
+  begin
+    FControl.Invalidate;
+  end;
+end;
+
+procedure TSCImageListLink.HandleNotification(AComponent: TComponent; AOperation: TOperation);
+begin
+  if (AOperation = opRemove) and (AComponent = FImages) then
+  begin
+    // 참조를 끊기 전에 리스너 등록도 해제 — 남겨두면 리스트가 파괴된 뒤(또는 다른
+    // 폼으로 옮겨진 뒤) 지연 통지가 이 링크를 호출하는 UAF 가 된다.
+    // (TSCImageList.Destroy 가 리스너 목록을 inherited 이후 해제하므로 이 시점에 안전)
+    FImages.UnregisterChanges(ImagesChanged);
+    FImages := nil;
+    if Assigned(FControl) then
+    begin
+      FControl.Invalidate;
+    end;
+  end;
+end;
+{$ENDREGION}
+
+function SCItemIcon(AImages: TSCImageList; AImageIndex: Integer; const AIconName: string): TSCSvgIcon;
+begin
+  if Assigned(AImages) and AImages.IsValidIndex(AImageIndex) then
+  begin
+    Result := AImages.GetIcon(AImageIndex);
+  end
+  else
+  if AIconName <> '' then
+  begin
+    Result := SvgIcons.Get(AIconName);
+  end
+  else
+  begin
+    Result := nil;
+  end;
+end;
+
+end.

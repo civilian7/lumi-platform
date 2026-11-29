@@ -1,0 +1,1558 @@
+﻿/// <summary>
+///   테마 지원 콤보박스. 목록에서 고르거나(기본) 직접 입력할 수 있습니다.
+/// </summary>
+/// <remarks>
+///   TSCDropdownEdit 기반 — 내장 TSCListBox 를 드롭다운으로 호스팅합니다. 표시명과
+///   저장값을 따로 두고(<c>AddItem(Name, Value)</c>) 아이콘을 붙일 수 있으며,
+///   <c>Style</c> 로 직접 입력 여부를 정합니다. Alt+Down / F4 로도 목록이 열립니다.
+///
+///   주의: 목록 전용과 입력 가능은 클래스가 아니라 <c>Style</c> 프로퍼티로 가른다 —
+///   둘의 차이는 <b>입력을 받느냐</b>뿐이다.
+/// </remarks>
+unit SCComboBox;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.Generics.Collections,
+  Winapi.Windows,
+  Vcl.Controls,
+  SCButtonEdit,
+  SCDirect2D,
+  SCImageList,
+  SCListBox,
+  SCSvg,          { TSCSvgIcon — 항목 아이콘 }
+  SCUIAProvider;
+{$ENDREGION}
+
+type
+  /// <summary>
+  ///   드롭다운이 열리기 직전 목록을 채우는 이벤트 — <c>AItems</c> 를 그 자리에서 바꿀 수 있다.
+  /// </summary>
+  TSCComboDropDownEvent = procedure(Sender: TObject; AItems: TStrings) of object;
+
+  /// <summary><see cref="TSCComboDropDownEvent"/> 와 같은 인자의 익명 메서드 — <see cref="SCEvent"/> 로 건다.</summary>
+  TSCComboDropDownProc = reference to procedure(Sender: TObject; AItems: TStrings);
+
+  /// <summary>선택이 바뀌었을 때의 핸들러. <c>TNotifyEvent</c> 와 같은 인자를 받습니다.</summary>
+  TSCComboChangeEvent = TNotifyEvent;
+
+  /// <summary>항목 하나를 <b>직접 그릴</b> 때의 핸들러.</summary>
+  /// <remarks>
+  ///   드롭다운 목록과 닫힌 칸에 <b>같은</b> 핸들러가 쓰인다 — 색 견본이 목록에서만 보이고
+  ///   칸에서는 글자로 나오면 같은 컨트롤로 보이지 않는다. 닫힌 칸일 때는 <c>ASelected</c>·
+  ///   <c>AHover</c> 가 모두 False 로 온다.
+  /// </remarks>
+  /// <param name="AD2D">그리기 캔버스. 이미 BeginDraw 된 세션이다.</param>
+  /// <param name="AIndex">항목 인덱스. 닫힌 칸에서는 현재 선택 인덱스다.</param>
+  /// <param name="ARect">그릴 영역(컨트롤 좌표).</param>
+  /// <param name="AHandled">True 로 두면 기본 렌더를 하지 않습니다.</param>
+  TSCComboDrawItemEvent = procedure(ASender: TObject; AD2D: TSCD2DCanvas;
+    AIndex: Integer; const ARect: TRect; ASelected, AHover: Boolean;
+    var AHandled: Boolean) of object;
+
+  /// <summary>항목 하나를 한 덩어리로 본 것 — 표시명·저장값·아이콘.</summary>
+  TSCComboItemInfo = record
+    /// <summary>화면에 보이는 이름.</summary>
+    Name: string;
+    /// <summary>이름 뒤에 숨은 저장값(코드 등). 지정하지 않았으면 이름과 같습니다.</summary>
+    Value: string;
+    /// <summary><see cref="TSCComboBox.Images"/> 의 아이콘 인덱스. -1 이면 아이콘 없음.</summary>
+    ImageIndex: Integer;
+    /// <summary>
+    ///   전역 SVG 레지스트리의 아이콘 이름. <see cref="ImageIndex"/> 가 유효하면 그쪽이 우선합니다.
+    /// </summary>
+    /// <remarks>
+    ///   주의: <c>Images</c> 를 따로 만들지 않고도 항목마다 아이콘을 붙일 수 있다 —
+    ///   VCL 시절 이런 목록은 <c>OnDrawItem</c> 으로 손수 그려야 했다.
+    /// </remarks>
+    IconName: string;
+  end;
+
+  /// <summary>항목 하나(표시명·저장값·아이콘). <see cref="TSCComboItemInfo"/> 의 옛 이름.</summary>
+  TSCComboItem = TSCComboItemInfo;
+
+  { 전방 선언 — TSCComboStrings 가 이 타입을 파라미터로 받는다(선언 순서가 반대다). }
+  TSCComboItemData = class;
+
+  /// <summary>
+  ///   콤보의 항목 목록. <c>Objects[]</c> 에서 <b>자기 부가 정보만</b> 해제합니다.
+  /// </summary>
+  /// <remarks>
+  ///   주의: <c>OwnsObjects := True</c> 로 두면 앱이 <c>Items.AddObject(s, MyObj)</c> 로 넣은
+  ///   <b>남의 객체까지 해제</b>한다 — VCL <c>TComboBox</c> 에서 옮겨 온 코드가 거의 다
+  ///   그 관용구를 쓰므로, 목록을 비우는 순간 앱의 객체가 사라지고 한참 뒤 엉뚱한 자리에서
+  ///   접근 위반이 난다.
+  ///   <para>그래서 소유권을 끄고, 우리가 만든 것만 골라 해제한다. 앱이 넣은 객체는 앱이
+  ///   그대로 소유한다.</para>
+  ///
+  ///   주의: <b>골라내는 판별에 <c>is</c> 를 쓰면 안 된다</b>. <c>Objects[]</c> 에
+  ///   <b>객체가 아닌 값</b>을 싣는 것이 VCL 의 흔한 관용구다 — 오브젝트 인스펙터는 열거형
+  ///   서수를 <c>AddObject(name, TObject(I))</c> 로, 색상 편집기는 <c>TColor</c> 를 그대로
+  ///   싣는다. <c>is</c> 는 <c>nil</c> 만 걸러 내고 <b>1·2·3 같은 값을 그대로 역참조</b>해
+  ///   <c>Read of address 0000000000000003</c> 으로 죽는다(성별 콤보 = 값 4개, 마지막 서수 3).
+  ///   주의: 해제 경로만의 문제가 아니다 — 항목을 <b>읽는</b> <c>GetItem</c> 도 같은 판별을 쓴다.
+  ///   그래서 <c>OwnsObjects</c> 를 어떻게 두든 낫지 않는다. 판별은 <b>포인터 신원</b>으로 한다.
+  ///
+  ///   주의: 부가 정보를 <c>Objects[]</c> <b>밖으로 빼지 않는</b> 이유: <c>TStringList.QuickSort</c> 는
+  ///   비가상 <c>ExchangeItems</c> 를 부르므로 <c>Exchange</c> 를 재정의해도 병렬 배열이
+  ///   조용히 어긋난다. <c>Objects[]</c> 는 문자열과 함께 옮겨진다.
+  /// </remarks>
+  TSCComboStrings = class(TStringList)
+  private
+    /// <summary>
+    ///   이 목록이 만들어 소유한 부가 정보의 <b>주소값</b>. 판별의 유일한 근거다.
+    /// </summary>
+    /// <remarks>
+    ///   주의: 키가 <c>TObject</c> 가 아니라 <c>NativeUInt</c> 인 것이 핵심이다.
+    ///   <c>TDictionary</c> 의 <b>객체 키</b> 기본 비교자는 키의 가상 <c>GetHashCode</c> 를
+    ///   호출한다(<c>System.Generics.Defaults.GetHashCode_Class</c>) — 즉 포인터를 역참조한다.
+    ///   객체 키면 <c>is</c> 를 안 써도 딕셔너리에서 똑같이 죽는다. 정수 키는 비트만
+    ///   해싱하므로 무엇이 들어와도 역참조하지 않는다.
+    /// </remarks>
+    FOwnData: TDictionary<NativeUInt, Boolean>;
+  protected
+    /// <summary>이 인덱스의 부가 정보만 해제한다(남의 객체는 건드리지 않는다).</summary>
+    procedure FreeOwnData(AIndex: Integer);
+  public
+    constructor Create;
+    destructor Destroy; override;
+
+    /// <summary>이 목록이 소유할 부가 정보와 함께 항목을 추가한다.</summary>
+    /// <param name="AName">표시 문자열.</param>
+    /// <param name="AData">이 목록이 소유할 부가 정보. <c>nil</c> 이면 소유 등록을 하지 않는다.</param>
+    /// <returns>추가된 인덱스.</returns>
+    function  AddOwnData(const AName: string; AData: TSCComboItemData): Integer;
+    /// <summary>모든 항목을 지웁니다. 앱이 <c>Objects[]</c> 에 넣은 객체는 <b>해제하지 않습니다</b>.</summary>
+    procedure Clear; override;
+    /// <summary>항목 하나를 지웁니다. 앱이 넣은 객체는 <b>해제하지 않습니다</b>.</summary>
+    procedure Delete(AIndex: Integer); override;
+    /// <summary>그 슬롯에 실린 것이 <b>이 목록이 만든</b> 부가 정보인가.</summary>
+    /// <param name="AObject"><c>Objects[]</c> 에서 읽은 값. <b>객체가 아닐 수 있다.</b></param>
+    /// <returns>이 목록이 소유한 부가 정보이면 True.</returns>
+    /// <remarks>
+    ///   주의: <c>is</c> 를 쓰지 않는다 — 포인터 값으로만 조회하므로 서수·색상값이 들어와도 안전하다.
+    /// </remarks>
+    function  IsOwnData(AObject: TObject): Boolean;
+  end;
+
+  /// <summary>항목의 부가 정보(값·아이콘). <c>Items.Objects[]</c> 에 실린다.</summary>
+  /// <remarks>
+  ///   주의: 부가 정보를 <b>별도 배열</b>로 두지 않고 문자열에 붙여 둔 이유: TStringList 는
+  ///   정렬·삽입·삭제 때 Objects 를 문자열과 <b>함께</b> 옮긴다. 따로 두면 Sort 한 번에
+  ///   값과 이름이 어긋나고, 그 어긋남은 한참 뒤에야 드러난다.
+  ///   그래서 <c>Items.Objects[]</c> 는 이 컨트롤이 쓰는 자리다 — 앱이 다른 객체를 넣으면
+  ///   부가 정보가 사라진다.
+  /// </remarks>
+  TSCComboItemData = class
+  public
+    Value: string;
+    ImageIndex: Integer;
+    IconName: string;
+    /// <summary>고를 수 있는가(기본 <c>True</c>). <see cref="TSCComboBox.ItemEnabled"/> 참조.</summary>
+    Enabled: Boolean;
+    constructor Create(const AValue: string; AImageIndex: Integer;
+      const AIconName: string = '');
+  end;
+
+  /// <summary>콤보의 입력 방식.</summary>
+  /// <remarks>
+  ///   주의: <b>편집 가능이 상위집합</b>이라 이 컨트롤(편집 계열)에 "고르기만" 모드를 얹는다.
+  ///   반대 방향 — 편집이 없는 컨트롤에 입력을 더하는 것 — 은 캐럿·선택·IME 를 처음부터
+  ///   다시 만드는 일이다.
+  /// </remarks>
+  TSCComboStyle = (
+    /// <summary>직접 입력 + 목록 선택(기본). VCL <c>csDropDown</c> 에 대응.</summary>
+    cbsDropDown,
+    /// <summary>목록에서 고르기만 한다. VCL <c>csDropDownList</c> 에 대응.</summary>
+    cbsDropDownList
+  );
+
+  /// <summary>
+  ///   에디트+드롭다운 콤보 컨트롤.
+  ///   TSCDropdownEdit 를 기반으로 하며, 내장 TSCListBox 를 DropdownControl 로 호스팅합니다.
+  /// </summary>
+  [ComponentPlatforms(pfidWindows)]
+  TSCComboBox = class(TSCDropdownEdit)
+  private
+    FAutoFilter: Boolean;
+    { cbsDropDownList 타입어헤드 — 누른 글자를 모아 두는 버퍼와 마지막 입력 시각.
+      일정 시간이 지나면 버퍼를 버려 다음 타이핑이 새 검색이 되게 한다. }
+    FTypeAhead: string;
+    { 고른 항목의 번호. 선택을 글자로만 기억하면 이름이 같은 항목(동명이인, 값은 다름) 가운데 늘 첫째가 답이 된다.
+      -1 이거나 그 항목의 글자가 지금 글자와 다르면(사용자가 직접 쳤다) 글자로 찾는다. }
+    FPickedIndex: Integer;
+    { 펼친 목록의 줄 번호 → 원본 항목 번호. 자동 필터로 걸러진 목록에서는 둘이 다르다. }
+    FDropSource: TArray<Integer>;
+    FTypeAheadTick: Cardinal;
+    { 다중 컬럼 드롭다운 — 컬럼별 폭(96DPI 논리 px)을 문자열로 담는다. 비어 있으면 한 칸. }
+    FDropDownColumns: TStringList;
+    FColumnSeparator: Char;
+    FDropDownCount: Integer;
+    FFilterOnShow: Boolean;   // True 인 동안(타이핑 오픈)만 ShowDropdown 이 Text 로 필터
+    FImagesLink: TSCImageListLink;
+    FItems: TSCComboStrings;
+    FListBox: TSCListBox;
+    FStyle: TSCComboStyle;
+
+    FOwnerDraw: Boolean;
+
+    FOnDrawItem: TSCComboDrawItemEvent;
+    FOnDropDown: TSCComboDropDownEvent;
+
+    /// <summary>내장 목록에서 고른 항목을 에디트에 적고 팝업을 닫는다.</summary>
+    procedure ListSelect(ASender: TObject; AIndex: Integer);
+    /// <summary>내장 목록에서 ESC — 팝업을 닫고 포커스를 돌려준다.</summary>
+    procedure ListCancel(ASender: TObject);
+    /// <summary>내장 목록의 그리기 요청을 <see cref="DrawComboItem"/> 으로 넘긴다.</summary>
+    procedure ListDrawItem(ASender: TObject; AD2D: TSCD2DCanvas; AIndex: Integer;
+      const ARect: TRect; ASelected, AHover: Boolean; var AHandled: Boolean);
+    procedure SetOwnerDraw(AValue: Boolean);
+    procedure SetItems(AValue: TSCComboStrings);
+    procedure SetDropDownColumns(AValue: TStringList);
+    procedure SetStyle(AValue: TSCComboStyle);
+    function  GetCount: Integer;
+    function  GetItem(AIndex: Integer): TSCComboItemInfo;
+    function  GetItemEnabled(AIndex: Integer): Boolean;
+    procedure SetItemEnabled(AIndex: Integer; AValue: Boolean);
+    function  GetItemIndex: Integer;
+    procedure SetItemIndex(AValue: Integer);
+    function  GetSelectedName: string;
+    function  GetSelectedValue: string;
+    function  GetImages: TSCImageList;
+    procedure SetImages(AValue: TSCImageList);
+    /// <summary>현재 Text 와 같은 항목의 인덱스. 없으면 -1.</summary>
+    function  CurrentItemIndex: Integer;
+    /// <summary>목록에서 ADelta 만큼 떨어진 항목으로 옮긴다(고르기 전용 모드의 위/아래 키).</summary>
+    procedure StepItem(ADelta: Integer);
+    /// <summary>
+    ///   FItems 로 FListBox 를 채우고(필터 적용) 팝업 높이를 계산합니다.
+    ///   팝업이 이미 열려 있으면 그 자리에서 높이까지 반영합니다.
+    /// </summary>
+    /// <returns>표시할 항목이 하나라도 있으면 True.</returns>
+    function  PopulateList: Boolean;
+  protected
+    /// <summary>
+    ///   드롭다운 목록에 항목이 추가될 때마다 호출됩니다(ShowDropdown 채우기 중).
+    ///   서브클래스가 항목별 표시(예: FontName)를 설정하도록 override 합니다. 기본은 no-op.
+    /// </summary>
+    /// <param name="AItem">방금 추가된 리스트 항목</param>
+    /// <param name="AIndex">원본 FItems 상의 인덱스</param>
+    procedure InitDropItem(AItem: TSCListItem; AIndex: Integer); virtual;
+    /// <summary>
+    ///   항목 하나를 직접 그립니다. 기본 구현은 <see cref="OnDrawItem"/> 을 발화합니다.
+    /// </summary>
+    /// <remarks>
+    ///   주의: 파생 클래스(색·선모양 콤보 등)는 <b>이것을</b> override 한다 — 이벤트를 가로채면
+    ///   앱이 쓸 자리를 빼앗는다. 그리고 나서 <c>inherited</c> 를 부르면 앱이 더 얹을 수 있다.
+    /// </remarks>
+    procedure DrawComboItem(AD2D: TSCD2DCanvas; AIndex: Integer; const ARect: TRect;
+      ASelected, AHover: Boolean; var AHandled: Boolean); virtual;
+    /// <summary>
+    ///   칸 안쪽 영역. 고른 항목에 아이콘이 있으면 그만큼 왼쪽을 비웁니다.
+    /// </summary>
+    /// <remarks>
+    ///   주의: 텍스트 배치와 아이콘 그리기가 <b>같은 값</b>을 보게 하려고 여기서 한 번만 잡는다.
+    ///   따로 계산하면 밀도·DPI 를 바꿀 때 한쪽만 따라가 글자가 아이콘에 물린다.
+    /// </remarks>
+    function  GetEditContentRect: TRect; override;
+    function  PaintsText: Boolean; override;
+    /// <summary>고른 항목의 아이콘. 없으면 nil.</summary>
+    function  SelectedIcon: TSCSvgIcon;
+    /// <summary><see cref="Items"/> 를 <c>.dfm</c> 에 쓸지. 기본 True(비어 있으면 VCL 이 알아서 건너뛴다).</summary>
+    /// <returns>쓸 것이면 True.</returns>
+    /// <remarks>
+    ///   주의: 생성자가 목록을 채우는 파생(글꼴·선 모양·무늬 콤보)은 재정의한다 — 그 목록은 컴퓨터마다,
+    ///   언어마다 다른 값이라 <c>.dfm</c> 에 박히면 다른 곳에서 엉뚱한 목록으로 뜬다.
+    /// </remarks>
+    function  IsItemsStored: Boolean; virtual;
+    /// <summary><see cref="ItemIndex"/> 를 <c>.dfm</c> 에 쓸지. 기본 True.</summary>
+    /// <returns>쓸 것이면 True.</returns>
+    /// <remarks>고른 값이 다른 프로퍼티(<c>BrushStyle</c>·<c>Kind</c>·<c>LineWidth</c>)로 저장되는 파생은 False 로 재정의한다.</remarks>
+    function  IsItemIndexStored: Boolean; virtual;
+    /// <summary>닫힌 칸의 내용을 <see cref="DrawComboItem"/> 으로 그린다.</summary>
+    procedure PaintOverlay(AD2D: TSCD2DCanvas); override;
+    /// <summary>
+    ///   IME 조합 중에도 필터를 갱신합니다. 조합 글자는 <c>Text</c> 에 아직 없으므로
+    ///   이걸 하지 않으면 한글이 한 음절 확정될 때까지 목록이 따라오지 않습니다.
+    /// </summary>
+    procedure DoCompositionChange; override;
+    /// <summary>고르기 전용(<c>cbsDropDownList</c>)이면 편집을 막는다.</summary>
+    /// <remarks>
+    ///   주의: <c>ReadOnly</c> 를 대신 켜지 않는다 — 그러면 앱이 설정한 <c>ReadOnly</c> 와
+    ///   스타일이 같은 필드를 두고 다투고, 스타일을 되돌릴 때 앱의 의도가 지워진다.
+    /// </remarks>
+    function  IsReadOnly: Boolean; override;
+    procedure KeyDown(var Key: Word; Shift: TShiftState); override;
+    /// <summary>
+    ///   <c>cbsDropDownList</c> 에서 글자를 누르면 그 글자로 시작하는 항목으로 건너뛴다
+    ///   (윈도우 콤보의 타입어헤드). 편집 가능한 스타일에서는 타이핑이 곧 입력이므로
+    ///   가로채지 않는다 — 그쪽은 <see cref="AutoFilter"/> 가 목록을 걸러 준다.
+    /// </summary>
+    procedure KeyPress(var Key: Char); override;
+    /// <summary>
+    ///   목록 전용(<c>cbsDropDownList</c>)이면 칸 전체를 반전합니다.
+    /// </summary>
+    /// <remarks>
+    ///   주의: 그 스타일에는 타이핑이 없으므로 선택은 '글자 일부를 골랐다'가 아니라
+    ///   '이 칸이 지금 대상이다'라는 뜻이다 — 글자 폭만 반전하면 편집 가능한 칸처럼
+    ///   보인다. 윈도우 기본 콤보도 칸 전체를 반전한다.
+    /// </remarks>
+    function  SelectionFillsField: Boolean; override;
+    function  ShowsSelectionBg: Boolean; override;
+    /// <summary>
+    ///   휠로 항목을 옮깁니다(위로 굴리면 이전, 아래로 굴리면 다음).
+    /// </summary>
+    /// <remarks>
+    ///   주의: <b>포커스가 있을 때만</b> 값을 바꿉니다. 포커스 없이도 받으면, 스크롤 상자를
+    ///   굴리다 위를 지나가는 것만으로 값이 조용히 바뀐다 — 폼에 콤보가 여럿일수록
+    ///   위험합니다. 윈도우 기본 콤보도 같은 규칙입니다.
+    ///   <para>목록이 열려 있으면 목록이 스크롤되도록 넘깁니다.</para>
+    /// </remarks>
+    function  DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
+      AMousePos: TPoint): Boolean; override;
+    procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
+    /// <summary>
+    ///   드롭다운에서 항목을 선택해 값이 확정되었을 때 호출됩니다(타이핑 중에는 호출되지 않음).
+    ///   서브클래스가 override 하여 확정된 선택을 통지합니다. 기본은 no-op.
+    /// </summary>
+    procedure DoConfirm; virtual;
+    /// <summary>내용이 바뀌면 목록 필터를 갱신한다.</summary>
+    /// <remarks>
+    ///   주의: 생성자에서 <c>OnChange := DoEditChanged</c> 로 걸면 <b>앱의 이벤트를 빼앗아</b>
+    ///   앱이 <c>OnChange</c> 를 아예 쓸 수 없다. 가상 디스패처를 override 하는 것이 규칙이다.
+    /// </remarks>
+    procedure DoChange; override;
+    /// <summary>목록에서 고른 값 확정을 앱에 알린다.</summary>
+    /// <remarks>
+    ///   주의: 필터를 <b>거치지 않는다</b>. 우리 DoChange 는 타이핑에 맞춰 목록을 다시 여는데,
+    ///   방금 닫은 팝업을 그 자리에서 또 열면 모달 프레임이 겹친다(한글 조합에서 멈추던
+    ///   것과 같은 함정). 그래서 베이스의 통지만 부른다.
+    /// </remarks>
+    procedure NotifyPicked;
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+
+    /// <summary>표시명과 저장값이 다른 항목을 추가합니다.</summary>
+    /// <param name="AName">화면에 보일 이름.</param>
+    /// <param name="AValue">이름 뒤에 숨을 값(코드 등).</param>
+    /// <returns>추가된 항목의 인덱스.</returns>
+    function AddItem(const AName, AValue: string): Integer; overload;
+    /// <summary>아이콘까지 지정해 항목을 추가합니다.</summary>
+    /// <param name="AImageIndex"><see cref="Images"/> 의 인덱스. -1 이면 아이콘 없음.</param>
+    function AddItem(const AName, AValue: string; AImageIndex: Integer): Integer; overload;
+    /// <summary>이름·값·<b>레지스트리 아이콘 이름</b>으로 항목을 더합니다.</summary>
+    /// <param name="AName">화면에 보이는 이름.</param>
+    /// <param name="AValue">숨은 저장값. 빈 문자열이면 이름과 같습니다.</param>
+    /// <param name="AIconName">전역 SVG 레지스트리의 아이콘 이름.</param>
+    /// <returns>추가된 항목의 인덱스.</returns>
+    /// <remarks>
+    ///   주의: <see cref="Images"/> 목록을 따로 만들지 않아도 된다 — 아이콘 한 개 때문에
+    ///   이미지 리스트를 붙이던 일이 사라진다.
+    /// </remarks>
+    function AddItem(const AName, AValue, AIconName: string): Integer; overload;
+    /// <summary>저장값으로 항목을 찾아 선택합니다.</summary>
+    /// <returns>찾아서 선택했으면 True.</returns>
+    function SelectByValue(const AValue: string): Boolean;
+    /// <summary>목록과 선택을 함께 비웁니다.</summary>
+    /// <remarks>
+    ///   주의: <c>Clear</c> 와 <b>다르다</b>. <c>Clear</c> 는 에디트에서 물려받은 것이라 글자만
+    ///   지우며, 지우기(X) 버튼이 누르는 것도 그쪽이다. 목록을 비우는 뜻을 <c>Clear</c> 에
+    ///   실었다면 <b>X 버튼 한 번에 목록 전체가 날아간다</b> — 그래서 이름을 나눴다.
+    /// </remarks>
+    procedure ClearItems;
+
+    /// <summary>항목 수.</summary>
+    property Count: Integer read GetCount;
+    /// <summary>항목 하나를 이름·값·아이콘 묶음으로 봅니다.</summary>
+    /// <remarks>
+    ///   <c>Items[I]</c> 는 이름 문자열만 돌려줍니다. 값·아이콘까지 필요하면 이쪽을 씁니다.
+    /// </remarks>
+    property Item[AIndex: Integer]: TSCComboItemInfo read GetItem;
+
+    /// <summary>그 항목을 고를 수 있는가(기본 <c>True</c>).</summary>
+    /// <remarks>
+    ///   주의: <b>목록에서 빼는 것과 다르다.</b> 빼면 <b>그런 것이 있다는 사실조차</b>
+    ///   안 보인다 — 아직 살 수 없는 기능을 알리는 자리에서는 그것이 손해다.
+    ///   흐리게 남겨 두면 「있는데 지금은 못 쓴다」가 한눈에 읽힌다.
+    ///   주의: <b>고르지 못하게 막는 것은 <c>TSCListBox</c> 가 이미 한다</b> — 마우스·키보드
+    ///   양쪽에서 비활성 항목을 건너뛴다. 여기서는 그 값을 <b>전달만</b> 한다.
+    ///   주의: <b>지금 고른 항목을 비활성으로 바꿔도 선택은 그대로다</b> — 저장된 설정이
+    ///   조용히 바뀌면 안 되기 때문이다. 못 쓴다는 것은 부르는 쪽이 알린다.
+    /// </remarks>
+    property ItemEnabled[AIndex: Integer]: Boolean read GetItemEnabled write SetItemEnabled;
+    /// <summary>선택된 항목의 표시명. 선택이 없으면 빈 문자열.</summary>
+    property SelectedName: string read GetSelectedName;
+    /// <summary>선택된 항목의 저장값. 선택이 없으면 빈 문자열.</summary>
+    property SelectedValue: string read GetSelectedValue;
+
+    /// <summary>
+    ///   ISCAccessible — 역할을 콤보박스로 보고합니다(베이스는 urEdit). ExpandCollapse 는
+    ///   TSCDropdownEdit 에서 상속됩니다.
+    /// </summary>
+    /// <remarks>
+    ///   Selection 패턴은 <b>일부러 광고하지 않습니다</b>. 드롭다운이 열리면 목록은 팝업 창의
+    ///   TSCListBox(자체 HWND + 자체 SelectionProvider)가 담당하므로, 여기서 중복 구현하면
+    ///   같은 항목이 두 갈래로 노출되고 선택 상태가 갈립니다. 표준 UIA 상호작용
+    ///   (Expand → 목록 항목 Select)이 그대로 성립합니다.
+    /// </remarks>
+    function  UIARole: TSCUIARole; override;
+
+    /// <summary>고를 수 있는 값 — <see cref="Items"/> 를 그대로 낸다.</summary>
+    /// <remarks>
+    ///   주의: 위 <c>UIARole</c> 주석대로 <b>항목을 UIA 로는 내지 않는다</b>. 그래서 도구
+    ///   스키마의 선택지는 이 길로만 얻을 수 있다 — 없으면 모델이 항목을 지어낸다.
+    /// </remarks>
+    function  AgentOptions: TArray<string>; override;
+
+    /// <summary>드롭다운 목록을 펼칩니다.</summary>
+    procedure ShowDropdown; override;
+    /// <summary>가장 긴 항목이 잘리지 않는 목록 폭 — 글자·아이콘·좌우 여백·세로 스크롤바까지.</summary>
+    /// <remarks>주의: 여러 칸(<c>DropDownColumns</c>)을 쓰는 목록은 칸 폭을 앱이 정하므로 0 을 돌려준다.</remarks>
+    function DropdownContentWidth: Integer; override;
+
+    /// <summary>
+    ///   드롭다운을 닫습니다.
+    ///   소멸 도중 클로저가 해제된 Self 를 참조하지 않도록 콜백을 먼저 nil 로 설정합니다.
+    /// </summary>
+    procedure CloseDropdown; override;
+
+    /// <summary>
+    ///   타이핑 시 목록 자동 필터링
+    /// </summary>
+  published
+    { Items(TStringList)는 세터가 있어야 스트리밍된다 — 디자이너에서 목록을 넣을 수 있게 한다. }
+    /// <summary>항목 목록. <c>AddObject</c> 로 앱 객체를 함께 담아도 안전합니다.</summary>
+    property Items: TSCComboStrings read FItems write SetItems stored IsItemsStored;
+    /// <summary>선택된 항목의 인덱스. 목록에 없는 값이 들어 있으면 -1.</summary>
+    /// <remarks>
+    ///   대입하면 그 항목의 <b>이름</b>이 Text 가 됩니다. -1 이면 Text 를 비웁니다.
+    ///   주의: <b>반드시 <c>Items</c> 뒤에 선언한다.</b> <c>.dfm</c> 은 published 선언 순서대로
+    ///   쓰고 그 순서대로 읽으므로, 앞에 두면 <b>목록이 채워지기 전에</b> 인덱스가 들어가
+    ///   조용히 -1 로 되돌아간다.
+    ///   주의: <b>published 여야 한다</b> — <c>public</c> 이면 디자이너에서 고른 값이 저장되지
+    ///   않는 정도가 아니라, <c>.dfm</c> 에 손으로 적으면 <b>폼을 띄우는 순간</b>
+    ///   <c>EReadError: Property ItemIndex does not exist</c> 로 죽는다.
+    /// </remarks>
+    property ItemIndex: Integer read GetItemIndex write SetItemIndex stored IsItemIndexStored default -1;
+    /// <summary>입력 방식. 기본 <c>cbsDropDown</c>(직접 입력 + 목록 선택).</summary>
+    /// <remarks>
+    ///   <c>cbsDropDownList</c> 면 타이핑·붙여넣기·삭제가 막히고 캐럿이 사라지며,
+    ///   컨트롤 <b>어디를 눌러도</b> 목록이 열립니다. 위/아래 키로 항목을 옮깁니다.
+    ///   목록에 없는 값을 받을 이유가 없는 칸(상태·분류 등)에 씁니다.
+    /// </remarks>
+    property Style: TSCComboStyle read FStyle write SetStyle default cbsDropDownList;
+    /// <summary>항목 아이콘을 담은 이미지 목록.</summary>
+    /// <remarks><see cref="AddItem"/> 의 <c>AImageIndex</c> 가 이 목록을 가리킵니다.</remarks>
+    property Images: TSCImageList read GetImages write SetImages;
+    /// <summary>타이핑에 따라 목록을 걸러냅니다. <c>cbsDropDownList</c> 에서는 타이핑이
+    ///   없으므로 의미가 없습니다.</summary>
+    property AutoFilter: Boolean read FAutoFilter write FAutoFilter default True;
+    /// <summary>
+    ///   드롭다운을 <b>여러 칸</b>으로 나눠 그린다 — 한 줄에 하나씩 <b>컬럼 폭</b>(96DPI 논리 px)을
+    ///   적는다. 비워 두면(기본) 한 칸으로 그린다.
+    /// </summary>
+    /// <remarks>
+    ///   항목 이름을 <see cref="ColumnSeparator"/> 로 잘라 각 칸에 넣는다. 폭을 적지 않은
+    ///   <b>마지막 조각</b>은 남은 자리를 전부 쓴다.
+    ///   <para>주의: <see cref="OnDrawItem"/> 을 달아 두면 <b>그쪽이 이긴다</b> — 직접 그리기로
+    ///   가져간 것을 우리가 덮어쓰지 않는다.</para>
+    ///   <example>
+    ///   <code>
+    ///   Combo.DropDownColumns.Add('60');    // 코드 칸 60px
+    ///   Combo.DropDownColumns.Add('');      // 명칭 칸 — 남은 자리 전부
+    ///   Combo.Items.Add('U1'#9'김도현');
+    ///   </code>
+    ///   </example>
+    /// </remarks>
+    property DropDownColumns: TStringList read FDropDownColumns write SetDropDownColumns;
+    /// <summary>다중 컬럼에서 항목 이름을 자를 문자. 기본 탭(<c>#9</c>).</summary>
+    property ColumnSeparator: Char read FColumnSeparator write FColumnSeparator default #9;
+    /// <summary>
+    ///   드롭다운 최대 표시 항목 수
+    /// </summary>
+    property DropDownCount: Integer read FDropDownCount write FDropDownCount default 8;
+    /// <summary>
+    ///   항목을 글자가 아니라 <b>그림</b>으로 보여 줍니다(색 견본·선모양 등).
+    /// </summary>
+    /// <remarks>
+    ///   켜면 닫힌 칸의 기본 텍스트를 그리지 않고 <see cref="OnDrawItem"/>(또는 파생의
+    ///   <c>DrawComboItem</c>)이 그 자리를 채웁니다. 드롭다운 목록에는 이 값과 무관하게
+    ///   같은 핸들러가 걸립니다 — 목록만 그림이고 칸은 글자인 상태를 만들지 않기 위해서다.
+    /// </remarks>
+    property OwnerDraw: Boolean read FOwnerDraw write SetOwnerDraw default False;
+    /// <summary>
+    ///   드롭다운 목록과 닫힌 칸의 항목을 직접 그리는 핸들러.
+    /// </summary>
+    property OnDrawItem: TSCComboDrawItemEvent read FOnDrawItem write FOnDrawItem;
+    /// <summary>
+    ///   드롭다운 표시 직전 이벤트
+    /// </summary>
+    property OnDropDown: TSCComboDropDownEvent read FOnDropDown write FOnDropDown;
+    property OnClick;
+  end;
+
+/// <summary>람다를 <see cref="TSCComboDropDownEvent"/>(<c>OnDropDown</c>) 로 바꾼다.</summary>
+/// <param name="AOwner">람다를 쥔 어댑터의 주인 — 보통 콤보 자신. 주인이 해제될 때 람다도 풀린다.</param>
+/// <param name="AProc">부를 람다.</param>
+/// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
+function SCEvent(AOwner: TComponent; const AProc: TSCComboDropDownProc): TSCComboDropDownEvent; overload;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  SCEvents;   { SCEventCheckOwner }
+{$ENDREGION}
+
+const
+  CB_ICON_SIZE = 16;   { 항목 아이콘 한 변(96DPI 논리값) — 목록의 것과 같은 크기 }
+  CB_ICON_GAP  = 4;    { 아이콘과 글자 사이(96DPI 논리값) }
+
+type
+  { 람다 하나를 쥐고 TSCComboDropDownEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
+  TSCComboDropDownAdapter = class(TComponent)
+  public
+    Proc: TSCComboDropDownProc;
+    procedure Invoke(Sender: TObject; AItems: TStrings);
+  end;
+
+procedure TSCComboDropDownAdapter.Invoke(Sender: TObject; AItems: TStrings);
+begin
+  // 주의: 지역 변수로 붙잡고 부른다 — 람다가 주인을 해제해도 도는 클로저는 산다.
+  var LProc := Proc;
+  LProc(Sender, AItems);
+end;
+
+function SCEvent(AOwner: TComponent; const AProc: TSCComboDropDownProc): TSCComboDropDownEvent;
+begin
+  Result := nil;
+  if Assigned(AProc) then
+  begin
+    SCEventCheckOwner(AOwner);
+    var LAdapter := TSCComboDropDownAdapter.Create(AOwner);
+    LAdapter.Proc := AProc;
+    Result := LAdapter.Invoke;
+  end;
+end;
+
+{$REGION 'TSCComboItemData'}
+{$REGION 'TSCComboStrings'}
+constructor TSCComboStrings.Create;
+begin
+  inherited Create;
+
+  FOwnData := TDictionary<NativeUInt, Boolean>.Create;
+end;
+
+destructor TSCComboStrings.Destroy;
+begin
+  Clear;
+  FOwnData.Free;
+
+  inherited;
+end;
+
+function TSCComboStrings.AddOwnData(const AName: string; AData: TSCComboItemData): Integer;
+begin
+  Result := AddObject(AName, AData);
+
+  if Assigned(AData) then
+  begin
+    FOwnData.AddOrSetValue(NativeUInt(AData), True);
+  end;
+end;
+
+function TSCComboStrings.IsOwnData(AObject: TObject): Boolean;
+begin
+  { 주의: is 를 쓰지 않는다 — Objects[] 에는 객체가 아닌 값(열거형 서수·TColor)이 실려 올 수
+    있고, is 는 그것을 역참조해 죽는다. 포인터 값 조회는 무엇이 들어와도 안전하다. }
+  Result := Assigned(AObject) and Assigned(FOwnData) and FOwnData.ContainsKey(NativeUInt(AObject));
+end;
+
+procedure TSCComboStrings.FreeOwnData(AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex >= Count) then
+  begin
+    Exit;
+  end;
+
+  { 주의: 우리가 만든 부가 정보만 해제한다 — 앱이 넣은 객체는 앱 것이다. }
+  var LObj := Objects[AIndex];
+  if IsOwnData(LObj) then
+  begin
+    Objects[AIndex] := nil;
+    FOwnData.Remove(NativeUInt(LObj));
+    LObj.Free;
+  end;
+end;
+
+procedure TSCComboStrings.Clear;
+begin
+  for var I := Count - 1 downto 0 do
+  begin
+    FreeOwnData(I);
+  end;
+
+  inherited;
+end;
+
+procedure TSCComboStrings.Delete(AIndex: Integer);
+begin
+  FreeOwnData(AIndex);
+
+  inherited;
+end;
+{$ENDREGION}
+
+constructor TSCComboItemData.Create(const AValue: string; AImageIndex: Integer;
+  const AIconName: string);
+begin
+  inherited Create;
+
+  Value := AValue;
+  ImageIndex := AImageIndex;
+  IconName := AIconName;
+  Enabled := True;
+end;
+{$ENDREGION}
+
+{$REGION 'TSCComboBox'}
+constructor TSCComboBox.Create(AOwner: TComponent);
+begin
+  inherited;
+
+  { 주의: 소유권은 목록이 스스로 가린다 — OwnsObjects 를 켜면 앱이 Objects[] 에 넣은
+    객체까지 해제한다(TSCComboStrings 주석 참조). }
+  FItems := TSCComboStrings.Create;
+  FPickedIndex := -1;
+
+  FImagesLink := TSCImageListLink.Create(Self);
+  FAutoFilter := True;
+  FDropDownColumns := TStringList.Create;
+  FColumnSeparator := #9;
+  FDropDownCount := 8;
+
+  { 주의: 기본은 고르기 전용이다 — 이 컨트롤을 쓰는 곳이 압도적으로 그쪽이고(36곳),
+    기본을 편집 가능으로 두면 그 전부가 <b>조용히</b> 자유 입력을 받게 된다. 목록에 없는
+    값이 들어오면 SelectedValue 가 빈 문자열이 되므로 증상도 늦게 드러난다.
+    직접 입력이 필요한 곳은 Style 을 명시한다. }
+  FStyle := cbsDropDownList;
+
+  { FListBox 생성 — DropdownControl 로 베이스에 등록. 소유권은 TSCComboBox 가 유지 }
+  FListBox := TSCListBox.Create(nil);
+  DropdownControl := FListBox;
+
+  { 목록 항목 그리기를 <b>언제나</b> 우리 쪽으로 돌린다 — OwnerDraw 와 무관하다.
+    핸들러가 없으면 ListDrawItem 이 AHandled 를 False 로 두고 돌아가 기본 렌더가 그대로 돈다. }
+  FListBox.OnDrawItem := ListDrawItem;
+end;
+
+destructor TSCComboBox.Destroy;
+begin
+  { 소멸자 진입 시 클로저가 freed Self 를 참조하지 않도록 콜백 먼저 해제 }
+  if Assigned(FListBox) then
+  begin
+    FListBox.OnSelect := nil;
+    FListBox.OnCancel := nil;
+    FListBox.OnDrawItem := nil;
+  end;
+
+  { 베이스가 FDropdownControl(= FListBox) 을 참조하기 전에 먼저 nil 로 제거.
+    베이스는 FDropdownControl 을 해제하지 않으므로 이중 해제 위험 없음 }
+  DropdownControl := nil;
+
+  FreeAndNil(FListBox);
+  FreeAndNil(FItems);
+  FreeAndNil(FDropDownColumns);
+  inherited;
+end;
+
+procedure TSCComboBox.SetDropDownColumns(AValue: TStringList);
+begin
+  FDropDownColumns.Assign(AValue);
+end;
+
+{ DFM 스트리밍용 Items 세터 — Assign 으로 문자열 목록을 복사한다. }
+
+procedure TSCComboBox.SetItems(AValue: TSCComboStrings);
+begin
+  FItems.Assign(AValue);
+end;
+
+function TSCComboBox.IsItemsStored: Boolean;
+begin
+  Result := True;
+end;
+
+function TSCComboBox.IsItemIndexStored: Boolean;
+begin
+  Result := True;
+end;
+
+procedure TSCComboBox.SetStyle(AValue: TSCComboStyle);
+begin
+  if FStyle = AValue then
+  begin
+    Exit;
+  end;
+
+  FStyle := AValue;
+
+  { 캐럿·지우기 버튼이 이 값에 달려 있으므로 다시 그린다. }
+  Invalidate;
+end;
+
+function TSCComboBox.IsReadOnly: Boolean;
+begin
+  Result := inherited IsReadOnly or (FStyle = cbsDropDownList);
+end;
+
+function TSCComboBox.GetImages: TSCImageList;
+begin
+  Result := FImagesLink.Images;
+end;
+
+procedure TSCComboBox.SetImages(AValue: TSCImageList);
+begin
+  FImagesLink.Images := AValue;
+  Invalidate;
+end;
+
+procedure TSCComboBox.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited;
+
+  { 이미지 목록이 먼저 사라졌을 때 매달린 참조를 끊는 일은 링크가 안다 — 여기서
+    직접 비교하면 링크의 규칙(다중 참조·설계시)과 갈라진다. }
+  if Assigned(FImagesLink) then
+  begin
+    FImagesLink.HandleNotification(AComponent, Operation);
+  end;
+end;
+
+function TSCComboBox.GetCount: Integer;
+begin
+  Result := FItems.Count;
+end;
+
+function TSCComboBox.GetItem(AIndex: Integer): TSCComboItemInfo;
+begin
+  Result.Name := '';
+  Result.Value := '';
+  Result.ImageIndex := -1;
+  Result.IconName := '';
+
+  if (AIndex < 0) or (AIndex >= FItems.Count) then
+  begin
+    Exit;
+  end;
+
+  Result.Name := FItems[AIndex];
+
+  { 주의: 부가 정보가 없을 수 있다 — .dfm 으로 들어온 항목이나 앱이 Items.Add 로 직접 넣은
+    항목은 문자열뿐이다. 그때는 값이 곧 이름이다(별도 값을 준 적이 없으므로). }
+  if FItems.IsOwnData(FItems.Objects[AIndex]) then
+  begin
+    var LData := TSCComboItemData(FItems.Objects[AIndex]);
+    Result.Value := LData.Value;
+    Result.ImageIndex := LData.ImageIndex;
+    Result.IconName := LData.IconName;
+  end
+  else
+  begin
+    Result.Value := Result.Name;
+  end;
+end;
+
+function TSCComboBox.GetItemEnabled(AIndex: Integer): Boolean;
+begin
+  { 주의: <b>모르면 「고를 수 있다」</b> — <c>.dfm</c> 이나 <c>Items.Add</c> 로 들어온 항목은
+    부가 정보가 없다. 그것을 「못 고른다」로 보면 <b>기존 목록이 통째로 잠긴다</b>. }
+  Result := True;
+
+  if (AIndex < 0) or (AIndex >= FItems.Count) then
+  begin
+    Exit;
+  end;
+
+  if FItems.IsOwnData(FItems.Objects[AIndex]) then
+  begin
+    Result := TSCComboItemData(FItems.Objects[AIndex]).Enabled;
+  end;
+end;
+
+procedure TSCComboBox.SetItemEnabled(AIndex: Integer; AValue: Boolean);
+begin
+  if (AIndex < 0) or (AIndex >= FItems.Count) then
+  begin
+    Exit;
+  end;
+
+  { 주의: 부가 정보가 없는 항목(문자열만)은 켜고 끌 자리가 없다. 조용히 지나간다 —
+    여기서 예외를 내면 <c>.dfm</c> 으로 채운 콤보에 이 값을 쓰는 순간 죽는다. }
+  if not FItems.IsOwnData(FItems.Objects[AIndex]) then
+  begin
+    Exit;
+  end;
+
+  var LData := TSCComboItemData(FItems.Objects[AIndex]);
+  if LData.Enabled = AValue then
+  begin
+    Exit;
+  end;
+
+  LData.Enabled := AValue;
+
+  { 목록은 열 때마다 다시 채우므로(<c>ShowDropdown</c>) 여기서 손댈 것이 없다. }
+end;
+
+function TSCComboBox.AddItem(const AName, AValue: string): Integer;
+begin
+  Result := AddItem(AName, AValue, -1);
+end;
+
+function TSCComboBox.AddItem(const AName, AValue: string; AImageIndex: Integer): Integer;
+begin
+  Result := FItems.AddOwnData(AName, TSCComboItemData.Create(AValue, AImageIndex));
+end;
+
+function TSCComboBox.AddItem(const AName, AValue, AIconName: string): Integer;
+begin
+  Result := FItems.AddOwnData(AName, TSCComboItemData.Create(AValue, -1, AIconName));
+end;
+
+function TSCComboBox.GetItemIndex: Integer;
+begin
+  Result := CurrentItemIndex;
+end;
+
+procedure TSCComboBox.SetItemIndex(AValue: Integer);
+begin
+  if (AValue < 0) or (AValue >= FItems.Count) then
+  begin
+    FPickedIndex := -1;
+    Text := '';
+
+    Exit;
+  end;
+
+  FPickedIndex := AValue;
+  Text := FItems[AValue];
+end;
+
+function TSCComboBox.GetSelectedName: string;
+begin
+  Result := Item[CurrentItemIndex].Name;
+end;
+
+function TSCComboBox.GetSelectedValue: string;
+begin
+  Result := Item[CurrentItemIndex].Value;
+end;
+
+procedure TSCComboBox.ClearItems;
+begin
+  FItems.Clear;
+  FPickedIndex := -1;
+  Text := '';
+end;
+
+function TSCComboBox.SelectByValue(const AValue: string): Boolean;
+begin
+  Result := False;
+
+  for var I := 0 to FItems.Count - 1 do
+  begin
+    if Item[I].Value = AValue then
+    begin
+      ItemIndex := I;
+      Result := True;
+
+      Exit;
+    end;
+  end;
+end;
+
+function TSCComboBox.CurrentItemIndex: Integer;
+begin
+  // 고른 번호가 아직 맞으면(그 항목의 글자가 지금 글자와 같으면) 그것이 답이다 — 이름이 같은 항목을 가른다.
+  if (FPickedIndex >= 0) and (FPickedIndex < FItems.Count) and (FItems[FPickedIndex] = Text) then
+  begin
+    Exit(FPickedIndex);
+  end;
+
+  Result := FItems.IndexOf(Text);
+end;
+
+procedure TSCComboBox.StepItem(ADelta: Integer);
+begin
+  if FItems.Count = 0 then
+  begin
+    Exit;
+  end;
+
+  { 주의: 목록에 없는 값이면(-1) 첫 항목부터 시작한다 — 아래 키를 눌렀는데 아무 일도
+    일어나지 않는 상태를 만들지 않는다. }
+  var LNew := CurrentItemIndex + ADelta;
+  if CurrentItemIndex < 0 then
+  begin
+    LNew := 0;
+  end;
+
+  if (LNew < 0) or (LNew >= FItems.Count) then
+  begin
+    Exit;
+  end;
+
+  var LOld := Text;
+  FPickedIndex := LNew;
+  Text := FItems[LNew];
+  SelectAll;
+
+  { 주의: 키보드(위/아래)·휠로 옮긴 것도 <b>값이 바뀐 것</b>이다 — 목록에서 고른 경로
+    (ListSelect)와 같은 규칙으로 앱의 OnChange 를 낸다.
+    SetText 는 통지하지 않으므로(타이핑 경로만 DoChange 를 거친다) 이걸 빼면
+    <b>칸에 보이는 값만 바뀌고 앱은 옛 값을 그대로 쓴다</b> — 예외도 로그도 없는
+    조용한 불일치라 눈으로 보고도 지나친다(LumiCamera 소스 콤보에서 실측:
+    휠 한 칸에 이름은 B 카메라로 바뀌는데 A 카메라가 계속 송출됐다). }
+  if LOld <> Text then
+  begin
+    NotifyPicked;
+  end;
+
+  DoConfirm;
+end;
+
+{ 주의: <b>목록 전용에서는 선택 강조를 그리지 않는다.</b> 값을 바꿀 때마다 <c>SelectAll</c> 을
+  하므로 그대로 두면 <b>고른 값이 늘 파랗게</b> 보인다 — 고칠 수 없는 칸에서 그것은
+  「글자를 골라 놓았다」는 <b>거짓 신호</b>다. 편집 가능한 콤보는 그대로 둔다. }
+function TSCComboBox.ShowsSelectionBg: Boolean;
+begin
+  Result := FStyle <> cbsDropDownList;
+end;
+
+function TSCComboBox.SelectionFillsField: Boolean;
+begin
+  { 주의: <b>칸 전체를 칠하지 않는다</b>. 윈도우 목록 콤보처럼 「이 칸이 지금 대상이다」를
+    <b>반전</b>으로 보이면 <b>너무 무겁다</b> — 포커스를 옮겼을 뿐인데 칸이 통째로 물들어 <b>고른 값보다
+    칠이 먼저</b> 눈에 들어온다. 이 컨트롤은 이미 <b>테두리 강조</b>로 포커스를 알린다.
+
+    주의: <b>베이스의 기능은 그대로 있다</b>(<c>TSCCustomEdit.SelectionFillsField</c>) — 켜면
+      세로·오른쪽 끝·둥근 모서리까지 제대로 칠해진다. 다른 컨트롤이 필요해지면
+      <c>True</c> 하나로 얻는다.
+    주의: <b>「윈도우가 그렇게 한다」를 근거로 켜지 말 것.</b> 이 컨트롤의 색·둥근
+      모서리·아이콘과 함께 놓으면 인상이 다르다 — <b>눈으로 보고</b> 정할 일이다. }
+  Result := False;
+end;
+
+function TSCComboBox.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
+  AMousePos: TPoint): Boolean;
+begin
+  { 목록이 열려 있으면 목록이 굴러야 한다 — 뒤에 있는 콤보가 값을 바꾸면 안 된다. }
+  if IsDropdownOpen or (not Focused) or ReadOnly or (not Enabled) then
+  begin
+    Exit(inherited DoMouseWheel(AShift, AWheelDelta, AMousePos));
+  end;
+
+  if FItems.Count = 0 then
+  begin
+    Exit(inherited DoMouseWheel(AShift, AWheelDelta, AMousePos));
+  end;
+
+  { 위로 굴리면(양수) 이전 항목 — 키보드 위/아래와 같은 방향이다. }
+  if AWheelDelta > 0 then
+  begin
+    StepItem(-1);
+  end
+  else
+  begin
+    StepItem(1);
+  end;
+
+  { True 를 돌려 부모(스크롤 상자 등)로 넘기지 않는다 — 값을 바꾸면서 화면도 함께
+    구르면 어느 쪽을 의도했는지 알 수 없다. }
+  Result := True;
+end;
+
+procedure TSCComboBox.KeyDown(var Key: Word; Shift: TShiftState);
+begin
+  { Alt+Down / F4 — 어느 스타일에서나 목록을 연다(윈도우 콤보의 관용). }
+  if ((Key = VK_DOWN) and (ssAlt in Shift)) or (Key = VK_F4) then
+  begin
+    Key := 0;
+    ShowDropdown;
+
+    Exit;
+  end;
+
+  if FStyle = cbsDropDownList then
+  begin
+    { 타이핑이 없으므로 위/아래는 목록 이동에 쓴다(윈도우 콤보와 같다). }
+    case Key of
+      VK_DOWN:
+        begin
+          Key := 0;
+          StepItem(1);
+
+          Exit;
+        end;
+      VK_UP:
+        begin
+          Key := 0;
+          StepItem(-1);
+
+          Exit;
+        end;
+      VK_SPACE:
+        begin
+          Key := 0;
+          ShowDropdown;
+
+          Exit;
+        end;
+    end;
+  end;
+
+  inherited;
+end;
+
+procedure TSCComboBox.KeyPress(var Key: Char);
+const
+  { 이 시간(ms) 이 지나면 모아 둔 글자를 버린다 — 윈도우 탐색기·콤보의 관용값. }
+  TYPEAHEAD_RESET_MS = 1000;
+begin
+  { 편집 가능한 스타일은 타이핑이 곧 입력이다 — 건드리지 않는다. }
+  if (FStyle <> cbsDropDownList) or (Key < ' ') or (Count = 0) then
+  begin
+    inherited;
+
+    Exit;
+  end;
+
+  var LNow := Winapi.Windows.GetTickCount;
+  if (FTypeAhead <> '') and (LNow - FTypeAheadTick > TYPEAHEAD_RESET_MS) then
+  begin
+    FTypeAhead := '';
+  end;
+
+  FTypeAheadTick := LNow;
+
+  var LPrefix := FTypeAhead + Key;
+  var LStart := 0;
+
+  { 주의: 같은 글자를 거듭 누르면 그 글자로 시작하는 항목을 <b>차례로 돈다</b> — 'ㅅ' 로 시작하는
+    항목이 여럿일 때 첫 항목에만 머물면 나머지에 닿을 방법이 없다(윈도우 콤보와 같은 동작). }
+  if (Length(FTypeAhead) = 1) and SameText(FTypeAhead, string(Key)) then
+  begin
+    LPrefix := string(Key);
+    LStart := ItemIndex + 1;
+  end;
+
+  var LFound := -1;
+  for var I := 0 to Count - 1 do
+  begin
+    var LIdx := (LStart + I) mod Count;
+    { StartsText(System.StrUtils) 를 쓰지 않고 직접 비교한다 — 이 유닛에 유닛 하나를 더
+      끌어들이지 않기 위해서다(대소문자 무시는 SameText 로 충분하다). }
+    if SameText(Copy(Item[LIdx].Name, 1, Length(LPrefix)), LPrefix) then
+    begin
+      LFound := LIdx;
+
+      Break;
+    end;
+  end;
+
+  { 맞는 항목이 없으면 버퍼를 늘리지 않는다 — 오타 한 글자 때문에 이후 타이핑이 전부
+    빗나가지 않게 한다. }
+  if LFound < 0 then
+  begin
+    Key := #0;
+
+    Exit;
+  end;
+
+  FTypeAhead := LPrefix;
+
+  { 글자 키로 옮긴 것도 값이 바뀐 것이다 — StepItem 과 같은 규칙으로 알린다(그 주의 참조).
+    알리지 않으면 칸에 보이는 값만 바뀌고 앱은 옛 값을 쓴다. }
+  var LOldText := Text;
+  ItemIndex := LFound;
+  if LOldText <> Text then
+  begin
+    NotifyPicked;
+    DoConfirm;
+  end;
+
+  { 우리가 소비했다 — 편집 칸으로 흘려보내지 않는다. }
+  Key := #0;
+end;
+
+procedure TSCComboBox.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+begin
+  { 주의: 고르기 전용이면 <b>어디를 눌러도</b> 목록이 열린다 — 글자 위를 눌렀을 때 캐럿도
+    안 서고 목록도 안 열리면 "죽은 칸"으로 보인다. 윈도우 콤보도 같다. }
+  if (AButton = mbLeft) and (FStyle = cbsDropDownList) and (not IsDropdownOpen) then
+  begin
+    if CanFocus and (not Focused) then
+    begin
+      SetFocus;
+    end;
+
+    ShowDropdown;
+
+    Exit;
+  end;
+
+  inherited;
+end;
+
+procedure TSCComboBox.NotifyPicked;
+begin
+  inherited DoChange;
+end;
+
+procedure TSCComboBox.DoChange;
+begin
+  { 앱의 OnChange 를 먼저 살린다 — 우리 필터는 그 뒤의 부가 동작이다. }
+  inherited;
+
+  { 고르기 전용(cbsDropDownList)은 타이핑이 없으므로 필터가 성립하지 않는다. }
+  if not (FAutoFilter and (FStyle = cbsDropDown) and Focused and (Text.Trim <> '')) then
+  begin
+    Exit;
+  end;
+
+  { 사용자 타이핑으로 여는 경우에만 필터 적용. 화살표/프로그램 오픈은 전체 목록을 유지한다 }
+  FFilterOnShow := True;
+
+  { 주의: 팝업이 이미 열려 있으면 <b>닫았다 다시 열지 않는다</b>.
+    ShowDropdown 은 자체 모달 루프(TSCPopupControl.ShowAt → Application.HandleMessage)라
+    글자마다 부르면 프레임이 중첩된다. 앞 프레임의 루프는 우리가 이 함수에서 반환해야
+    비로소 풀리는데, 그 반환은 우리가 방금 연 루프가 끝나야 오므로 서로를 기다린다.
+    한글 IME 조합처럼 한 글자 안에서 통지가 여러 번 오면 그대로 멈춘다
+    ("맑으" 까지 입력하면 마비). 제자리 갱신이면 모달 프레임이 늘 하나뿐이다. }
+  if IsDropdownOpen then
+  begin
+    try
+      if not PopulateList then
+      begin
+        CloseDropdown;
+      end;
+    finally
+      FFilterOnShow := False;
+    end;
+
+    Exit;
+  end;
+
+  { 닫혀 있을 때만 새로 연다 — 여기서만 모달 프레임이 하나 생긴다.
+    ShowDropdown 도중 Self 가 파괴될 수 있으므로 finally 의 FFilterOnShow 쓰기를 가드한다. }
+  var LNode: TSCAliveNode;
+  BeginAliveGuard(LNode);
+  try
+    ShowDropdown;
+  finally
+    if EndAliveGuard(LNode) then
+    begin
+      FFilterOnShow := False;
+    end;
+  end;
+end;
+
+procedure TSCComboBox.DoCompositionChange;
+begin
+  inherited;   { 앱이 지정한 OnCompositionChange 도 살린다 }
+
+  { 조합 중에는 <b>열려 있을 때만</b> 제자리 갱신한다. 조합 도중 팝업을 새로 열면
+    모달 루프가 IME 조합 위에 얹혀 조작이 막힌다(B7 과 같은 함정). }
+  if FAutoFilter and Focused and IsDropdownOpen then
+  begin
+    FFilterOnShow := True;
+    try
+      if not PopulateList then
+      begin
+        CloseDropdown;
+      end;
+    finally
+      FFilterOnShow := False;
+    end;
+  end;
+end;
+
+procedure TSCComboBox.InitDropItem(AItem: TSCListItem; AIndex: Integer);
+begin
+  // 기본 no-op. 서브클래스가 override.
+end;
+
+procedure TSCComboBox.DrawComboItem(AD2D: TSCD2DCanvas; AIndex: Integer;
+  const ARect: TRect; ASelected, AHover: Boolean; var AHandled: Boolean);
+begin
+  { 다중 컬럼 — 항목 이름을 구분자로 잘라 컬럼 폭만큼 띄워 그린다.
+    주의: 코드+명칭처럼 두 조각을 나란히 보여 주는 조회 UI 의 기본형이다. 앱이 OnDrawItem 을
+    직접 달았으면 그쪽이 이긴다(아래에서 먼저 호출하지 않고, 여기서 그린 뒤 넘긴다). }
+  if (FDropDownColumns.Count > 0) and not Assigned(FOnDrawItem) and
+    (AIndex >= 0) and (AIndex < FItems.Count) then
+  begin
+    { 주의: <c>FItems</c> 는 <c>TStringList</c> 라 인덱싱하면 <b>문자열</b>이 나온다 — 이름·값·아이콘을
+      묶어 보는 것은 <c>Item[]</c> 프로퍼티다. }
+    var LParts := Item[AIndex].Name.Split([FColumnSeparator]);
+    var LX := ARect.Left + MulDiv(CB_ICON_GAP, CurrentPPI, 96);
+
+    { 색은 컨트롤 폰트를 따른다 — 이 유닛은 테마 토큰을 직접 읽지 않는다(목록 렌더가
+      선택 배경을 이미 칠해 두므로 글자색만 있으면 된다). }
+    var LColor := Font.Color;
+
+    for var I := 0 to High(LParts) do
+    begin
+      if LX >= ARect.Right then
+      begin
+        Break;
+      end;
+
+      { 폭을 지정하지 않은 뒤쪽 조각은 남은 자리를 전부 쓴다. }
+      var LRight := ARect.Right;
+      if I < FDropDownColumns.Count then
+      begin
+        var LW := StrToIntDef(FDropDownColumns[I], 0);
+        if LW > 0 then
+        begin
+          LRight := LX + MulDiv(LW, CurrentPPI, 96);
+          if LRight > ARect.Right then
+          begin
+            LRight := ARect.Right;
+          end;
+        end;
+      end;
+
+      AD2D.DrawTextRect(Rect(LX, ARect.Top, LRight, ARect.Bottom), LParts[I],
+        taLeftJustify, LColor, 1.0, 0, True);
+
+      LX := LRight + MulDiv(CB_ICON_GAP, CurrentPPI, 96);
+    end;
+
+    AHandled := True;
+
+    Exit;
+  end;
+
+  if Assigned(FOnDrawItem) then
+  begin
+    FOnDrawItem(Self, AD2D, AIndex, ARect, ASelected, AHover, AHandled);
+  end;
+end;
+
+procedure TSCComboBox.ListDrawItem(ASender: TObject; AD2D: TSCD2DCanvas;
+  AIndex: Integer; const ARect: TRect; ASelected, AHover: Boolean;
+  var AHandled: Boolean);
+begin
+  { 목록의 인덱스는 <b>필터가 걸린 목록</b> 기준이다. 원본 FItems 인덱스로 되돌려 넘긴다 —
+    파생 클래스는 자기 값 배열을 원본 인덱스로 들고 있다. }
+  var LSource := AIndex;
+  if (FListBox <> nil) and (AIndex >= 0) and (AIndex < FListBox.Items.Count) then
+  begin
+    if AIndex < Length(FDropSource) then
+    begin
+      LSource := FDropSource[AIndex];
+    end
+    else
+    begin
+      var LFound := FItems.IndexOf(FListBox.Items[AIndex].Caption);
+      if LFound >= 0 then
+      begin
+        LSource := LFound;
+      end;
+    end;
+  end;
+
+  DrawComboItem(AD2D, LSource, ARect, ASelected, AHover, AHandled);
+end;
+
+function TSCComboBox.SelectedIcon: TSCSvgIcon;
+begin
+  Result := nil;
+
+  { 주의: FItems 는 inherited Create 가 끝난 뒤에 만들어진다 — 베이스 생성자가 레이아웃을
+    건드리면 이 함수가 그보다 먼저 불린다(GetEditContentRect override 경유).
+    그때 FItems 는 아직 nil 이다. }
+  if FItems = nil then
+  begin
+    Exit;
+  end;
+
+  if (ItemIndex < 0) or (ItemIndex >= Count) then
+  begin
+    Exit;
+  end;
+
+  var LInfo := Item[ItemIndex];
+  Result := SCItemIcon(Images, LInfo.ImageIndex, LInfo.IconName);
+end;
+
+function TSCComboBox.GetEditContentRect: TRect;
+begin
+  Result := inherited;
+
+  { Assigned() 는 변수를 받는다 — 함수 결과는 지역에 받아 판정한다. }
+  var LIcon := SelectedIcon;
+  if LIcon <> nil then
+  begin
+    Inc(Result.Left, MulDiv(CB_ICON_SIZE + CB_ICON_GAP, CurrentPPI, 96));
+  end;
+end;
+
+function TSCComboBox.PaintsText: Boolean;
+begin
+  Result := not FOwnerDraw;
+end;
+
+procedure TSCComboBox.PaintOverlay(AD2D: TSCD2DCanvas);
+begin
+  { 베이스가 드롭다운 버튼을 그린다 — 칸 <b>내용</b>만 우리가 대신 그린다. }
+  inherited PaintOverlay(AD2D);
+
+  { 고른 항목의 아이콘 — 닫힌 상태에서도 보여야 한다. VCL 시절에는 이것 하나 때문에
+    OnDrawItem 을 붙이고 목록·칸 두 경우를 손수 갈라 그려야 했다. }
+  var LIcon := SelectedIcon;
+  if Assigned(LIcon) then
+  begin
+    var LSize := MulDiv(CB_ICON_SIZE, CurrentPPI, 96);
+    var LRect := inherited GetEditContentRect;
+    LIcon.Draw(AD2D, LRect.Left, LRect.Top + (LRect.Height - LSize) div 2, LSize, Font.Color);
+  end;
+
+  if not FOwnerDraw then
+  begin
+    Exit;
+  end;
+
+  var LHandled := False;
+  DrawComboItem(AD2D, ItemIndex, GetEditContentRect, False, False, LHandled);
+end;
+
+procedure TSCComboBox.SetOwnerDraw(AValue: Boolean);
+begin
+  if FOwnerDraw = AValue then
+  begin
+    Exit;
+  end;
+
+  FOwnerDraw := AValue;
+  Invalidate;
+end;
+
+procedure TSCComboBox.DoConfirm;
+begin
+  // 기본 no-op. 서브클래스가 override.
+end;
+
+function TSCComboBox.UIARole: TSCUIARole;
+begin
+  Result := urComboBox;
+end;
+
+function TSCComboBox.AgentOptions: TArray<string>;
+begin
+  Result := FItems.ToStringArray;
+end;
+
+function TSCComboBox.PopulateList: Boolean;
+begin
+  Result := False;
+
+  { OnDropDown 에서 Items 동적 갱신 }
+  if Assigned(FOnDropDown) then
+  begin
+    FOnDropDown(Self, FItems);
+  end;
+
+  if FItems.Count = 0 then
+  begin
+    Exit;
+  end;
+
+  FListBox.Clear;
+  FDropSource := nil;
+  FListBox.Images := GetImages;
+
+  { 필터링 — FFilterOnShow(타이핑으로 열 때)일 때만 적용. 화살표/프로그램 오픈은 전체 목록 표시 }
+  { 주의: 조합 중 글자까지 포함해 거른다 — Text 만 보면 한글이 확정돼야 목록이 좁혀진다. }
+  var LFilter := TextWithComposition.Trim.ToLower;
+  for var I := 0 to FItems.Count - 1 do
+  begin
+    if FAutoFilter and FFilterOnShow and (LFilter <> '') then
+    begin
+      if not FItems[I].ToLower.Contains(LFilter) then
+      begin
+        Continue;
+      end;
+    end;
+
+    var LListItem := FListBox.Add(FItems[I]);
+    FDropSource := FDropSource + [I];
+
+    { 값·아이콘을 목록 항목에 실어 준다. InitDropItem 보다 <b>먼저</b> 해야 파생이
+      필요하면 덮어쓸 수 있다. }
+    var LInfo := Item[I];
+    LListItem.Value := LInfo.Value;
+    LListItem.ImageIndex := LInfo.ImageIndex;
+    LListItem.IconName := LInfo.IconName;
+    LListItem.Enabled := GetItemEnabled(I);
+
+    InitDropItem(LListItem, I);
+  end;
+
+  if FListBox.Items.Count = 0 then
+  begin
+    Exit;
+  end;
+
+  { 팝업 높이 계산 — 항목 수 × 행 높이 + 여백 4px.
+    FListBox.ItemHeight 는 이미 물리 픽셀(DPI 적용됨)이므로 추가 스케일 불필요 }
+  var LVisCount := FListBox.Items.Count;
+  if LVisCount > FDropDownCount then
+  begin
+    LVisCount := FDropDownCount;
+  end;
+
+  SetDropdownHeight(LVisCount * FListBox.ItemHeight + 4);
+
+  FListBox.SelectedIndex := -1;
+  Result := True;
+end;
+
+procedure TSCComboBox.ListSelect(ASender: TObject; AIndex: Integer);
+begin
+  if (FListBox = nil) or (AIndex < 0) or (AIndex >= FListBox.Items.Count) then
+  begin
+    Exit;
+  end;
+
+  var LOld := Text;
+  var LOldIndex := CurrentItemIndex;
+
+  // 걸러진 목록의 줄 번호를 원본 항목 번호로 바꿔 적어 둔다(이름이 같은 항목을 가르는 열쇠).
+  if AIndex < Length(FDropSource) then
+  begin
+    FPickedIndex := FDropSource[AIndex];
+  end
+  else
+  begin
+    FPickedIndex := -1;
+  end;
+
+  Text := FListBox.Items[AIndex].Caption;
+  CloseDropdown;
+  if CanFocus then
+  begin
+    SetFocus;
+  end;
+  SelStart := Length(Text);
+
+  { 주의: 목록에서 고른 것도 <b>값이 바뀐 것</b>이다 — 앱의 OnChange 를 여기서 낸다.
+    SetText 는 통지하지 않으므로(타이핑 경로만 DoChange 를 거친다), 이걸 빼면
+    "콤보에서 골랐는데 아무 일도 일어나지 않는" 상태가 된다. }
+  // 글자가 같아도 다른 항목을 골랐으면 값이 바뀐 것이다.
+  if (LOld <> Text) or (LOldIndex <> CurrentItemIndex) then
+  begin
+    NotifyPicked;
+  end;
+
+  { 선택 확정 통지 — 타이핑 중에는 호출되지 않고, 목록에서 값을 고른 시점에만 호출된다 }
+  DoConfirm;
+end;
+
+procedure TSCComboBox.ListCancel(ASender: TObject);
+begin
+  CloseDropdown;
+  if CanFocus then
+  begin
+    SetFocus;
+  end;
+end;
+
+procedure TSCComboBox.ShowDropdown;
+begin
+  if not PopulateList then
+  begin
+    CloseDropdown;
+    Exit;
+  end;
+
+  { 고르면 에디트에 반영하고 닫는다. ESC 면 닫고 포커스를 돌려준다. 닫을 때(CloseDropdown) 다시 떼어 낸다. }
+  FListBox.OnSelect := ListSelect;
+  FListBox.OnCancel := ListCancel;
+
+  { 베이스 ShowDropdown 호출 — FListBox 를 팝업에 호스팅하고 모달 루프 실행 }
+  inherited ShowDropdown;
+end;
+
+function TSCComboBox.DropdownContentWidth: Integer;
+begin
+  Result := 0;
+
+  if (FItems.Count = 0) or (FDropDownColumns.Count > 0) then
+  begin
+    Exit;
+  end;
+
+  var LHasIcon := False;
+  var LMax := 0;
+
+  { 주의: 잰 값을 지역변수에 담고 나서 잠금을 놓는다 — SCMeasureBegin 의 계약. }
+  var LMeasure := SCMeasureBegin(CurrentPPI);
+  try
+    LMeasure.SetFont(Font.Name, Font.Size, False, False);
+
+    for var I := 0 to FItems.Count - 1 do
+    begin
+      var LW := LMeasure.TextWidth(FItems[I]);
+      if LW > LMax then
+      begin
+        LMax := LW;
+      end;
+
+      if (Item[I].IconName <> '') or (Item[I].ImageIndex >= 0) then
+      begin
+        LHasIcon := True;
+      end;
+    end;
+  finally
+    SCMeasureEnd;
+  end;
+
+  { 좌우 여백(목록 항목의 글자 들여쓰기 + 오른쪽 여유)과 팝업 테두리. }
+  Result := LMax + MulDiv(28, CurrentPPI, 96);
+
+  if LHasIcon then
+  begin
+    Inc(Result, MulDiv(CB_ICON_SIZE + CB_ICON_GAP + 6, CurrentPPI, 96));
+  end;
+
+  { 한 번에 다 못 보이면 세로 스크롤바가 글자 자리를 먹는다. }
+  if FItems.Count > FDropDownCount then
+  begin
+    Inc(Result, GetSystemMetricsForDpi(SM_CXVSCROLL, CurrentPPI));
+  end;
+end;
+
+procedure TSCComboBox.CloseDropdown;
+begin
+  { 팝업 닫기 전 클로저 콜백 해제 — 팝업 닫히는 도중 fired Self 접근 방지 }
+  if Assigned(FListBox) then
+  begin
+    FListBox.OnSelect := nil;
+    FListBox.OnCancel := nil;
+  end;
+
+  inherited CloseDropdown;
+end;
+
+{$ENDREGION}
+
+end.

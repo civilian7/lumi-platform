@@ -1,0 +1,165 @@
+﻿/// <summary>
+///   데이터셋 필드와 그리드 계열 컨트롤 사이의 <b>공용 변환 규칙</b>.
+/// </summary>
+/// <remarks>
+///   주의: 가로 그리드와 세로 그리드가 <b>같은 규칙</b>을 쓰게 하려고 뺐다. 한쪽에만 있으면 같은
+///   필드를 다른 편집기로 열거나 같은 입력을 다르게 저장하게 되고, 그 차이는 사용자가 두
+///   화면을 번갈아 볼 때에야 드러난다.
+/// </remarks>
+unit SCDbMapping;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  Data.DB,
+  SCDataBinding,
+  SCGrid;
+{$ENDREGION}
+
+/// <summary>
+///   필드 타입에 맞는 컬럼 타입과 편집기 종류를 정합니다.
+/// </summary>
+/// <param name="AField">대상 필드.</param>
+/// <param name="AColumnType">표시·정렬에 쓸 논리 타입.</param>
+/// <param name="AEditorKind">인플레이스 편집기 종류.</param>
+procedure MapFieldToEditor(const AField: TField; out AColumnType: TSCColumnType;
+  out AEditorKind: TSCEditorKind);
+
+/// <summary>
+///   화면에서 받은 문자열을 컬럼 타입에 맞는 <b>타입별 접근자</b>로 바인딩에 씁니다.
+/// </summary>
+/// <remarks>
+///   전부 문자열로 넘기면 소스가 다시 파싱해야 하고, 로케일에 따라 숫자·날짜가 왕복에서
+///   깨진다. 빈 문자열은 값 지움(<c>Clear</c>)으로 다루되, <c>ctBoolean</c> 만은 예외로
+///   <b>False</b> 로 저장한다 — 체크박스의 "미체크"는 값 없음이 아니라 거짓이다.
+/// </remarks>
+/// <param name="ABinding">쓸 대상 바인딩. 편집 상태는 호출측이 미리 열어 둔다.</param>
+/// <param name="AColumnType">컬럼(행)의 논리 타입.</param>
+/// <param name="AText">화면에서 받은 문자열.</param>
+/// <param name="AFormat">숫자·날짜 파싱에 쓸 서식 설정.</param>
+/// <exception cref="EConvertError">숫자·날짜로 바꿀 수 없는 문자열이면 발생합니다.</exception>
+procedure AssignBindingFromText(const ABinding: ISCFieldBinding; AColumnType: TSCColumnType;
+  const AText: string; const AFormat: TFormatSettings);
+
+implementation
+
+procedure MapFieldToEditor(const AField: TField; out AColumnType: TSCColumnType;
+  out AEditorKind: TSCEditorKind);
+begin
+  case AField.DataType of
+    ftShortint, ftByte, ftSmallint, ftWord, ftInteger, ftLongWord, ftLargeint:
+      begin
+        AColumnType := ctNumber;
+        AEditorKind := ekSpin;
+      end;
+
+    ftSingle, ftFloat, ftCurrency, ftBCD, ftFMTBcd, ftExtended:
+      begin
+        AColumnType := ctNumber;
+        AEditorKind := ekText;
+      end;
+
+    ftBoolean:
+      begin
+        AColumnType := ctBoolean;
+        AEditorKind := ekCheckBox;
+      end;
+
+    ftDate, ftDateTime, ftTimeStamp:
+      begin
+        AColumnType := ctDate;
+        AEditorKind := ekDate;
+      end;
+
+    { 주의: 시각만 든 필드는 글로 편집한다 — 날짜 편집기는 「14:30:00」 을 읽지 못해 오늘 날짜로 열고, 확정하면 시각이
+      00:00:00 으로 지워졌다. }
+    ftTime:
+      begin
+        AColumnType := ctText;
+        AEditorKind := ekText;
+      end;
+
+    ftBlob, ftGraphic:
+      begin
+        AColumnType := ctBlob;
+        AEditorKind := ekImage;
+      end;
+  else
+    begin
+      AColumnType := ctText;
+      AEditorKind := ekText;
+    end;
+  end;
+end;
+
+// 그리드의 날짜 편집기가 빈 칸에 쓰는 ISO 꼴(yyyy-mm-dd, 뒤에 시각이 붙을 수 있다)을 로캘과 무관하게 읽는다.
+function TryIsoDateTime(const AText: string; out AValue: TDateTime): Boolean;
+begin
+  var LText := Trim(AText);
+  if (Length(LText) < 10) or (LText[5] <> '-') or (LText[8] <> '-') then
+  begin
+    Exit(False);
+  end;
+
+  var LIso := TFormatSettings.Invariant;
+  LIso.DateSeparator := '-';
+  LIso.ShortDateFormat := 'yyyy-mm-dd';
+  LIso.TimeSeparator := ':';
+  Result := TryStrToDateTime(LText.Replace('T', ' '), AValue, LIso);
+end;
+
+procedure AssignBindingFromText(const ABinding: ISCFieldBinding; AColumnType: TSCColumnType;
+  const AText: string; const AFormat: TFormatSettings);
+begin
+  // ctBoolean 은 빈값을 NULL 이 아니라 False 로 저장(체크박스 미체크 = False).
+  if AColumnType = ctBoolean then
+  begin
+    ABinding.SetAsBoolean(SameText(AText, 'True') or (AText = '1') or SameText(AText, 'Y'));
+
+    Exit;
+  end;
+
+  if AText = '' then
+  begin
+    ABinding.Clear;
+
+    Exit;
+  end;
+
+  case AColumnType of
+    ctNumber:
+    begin
+      { 주의: 정수 필드는 실수를 거치지 않는다 — Double 은 2^53 을 넘는 Largeint 를 반올림하고, 「2.5」 를 조용히 2 로
+        넣었다. 정수가 아니면 EConvertError 로 알린다. }
+      if ABinding.FieldInfo.DataType = dtInteger then
+      begin
+        ABinding.SetAsInteger(StrToInt64(Trim(AText)));
+      end
+      else
+      begin
+        ABinding.SetAsFloat(StrToFloat(AText, AFormat));
+      end;
+    end;
+
+    ctDate:
+    begin
+      { 주의: 날짜 편집기는 빈 칸에서 고른 날을 ISO 꼴로 돌려준다 — 로캘 서식으로만 읽으면 ko-KR 밖(en-US·de-DE)에서
+        EConvertError 로 입력이 버려졌다. }
+      var LValue: TDateTime;
+      if not TryIsoDateTime(AText, LValue) then
+      begin
+        LValue := StrToDateTime(AText, AFormat);
+      end;
+
+      ABinding.SetAsDateTime(LValue);
+    end;
+  else
+    begin
+      ABinding.SetText(AText);
+    end;
+  end;
+end;
+
+end.

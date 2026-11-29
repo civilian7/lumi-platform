@@ -1,0 +1,52 @@
+﻿{ 이 파일은 gen-resstrings.ps1 이 생성합니다. 직접 고치지 마세요. }
+unit SCResStrings.Inspector;
+
+interface
+
+/// <summary>이 유닛의 resourcestring 을 번역 등록표에 올린다. initialization 이 스스로 부르며, 다시 불러도 안전하다.</summary>
+procedure Register;
+/// <summary>등록표에서 이 유닛의 항목을 내린다. finalization 이 스스로 부른다.</summary>
+/// <remarks>주의: 등록표의 키가 주소 자체라, 이 유닛이 담긴 BPL 이 언로드된 뒤에도 항목이 남으면
+/// 같은 주소를 쓰는 다른 모듈의 문자열이 엉뚱한 키로 해석된다.</remarks>
+procedure Unregister;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  SCLang,
+  SCInspector,
+  SCInspector.Rtti;
+{$ENDREGION}
+
+const
+  CSCInspectorItems: array[0..3] of TSCResStringItem = (
+    (Res: @SInspectorTabProperties; Name: 'SInspectorTabProperties'),
+    (Res: @SInspectorTabEvents; Name: 'SInspectorTabEvents'),
+    (Res: @SInspectorHeaderPropText; Name: 'SInspectorHeaderPropText'),
+    (Res: @SInspectorHeaderValueText; Name: 'SInspectorHeaderValueText')
+  );
+  CSCInspectorRttiItems: array[0..1] of TSCResStringItem = (
+    (Res: @SInspectorValueUnreadable; Name: 'SInspectorValueUnreadable'),
+    (Res: @SInspectorValueNone; Name: 'SInspectorValueNone')
+  );
+
+procedure Register;
+begin
+  SCRegisterResStrings('SCInspector', CSCInspectorItems);
+  SCRegisterResStrings('SCInspector.Rtti', CSCInspectorRttiItems);
+end;
+
+procedure Unregister;
+begin
+  SCUnregisterResStrings(CSCInspectorItems);
+  SCUnregisterResStrings(CSCInspectorRttiItems);
+end;
+
+initialization
+  Register;
+
+finalization
+  Unregister;
+
+end.

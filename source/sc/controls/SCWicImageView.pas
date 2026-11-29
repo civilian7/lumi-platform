@@ -1,0 +1,211 @@
+﻿/// <summary>
+///   WIC 로 디코딩해 D2D 로 그리는 가벼운 이미지 표시 컨트롤.
+/// </summary>
+/// <remarks>
+///   주의: <c>TSCImage</c>(SCImageBox) 대신 쓴다 — 그쪽은 <c>sc_image.dll</c>(8.8MB, 코덱 십여 개 정적 포함)로
+///   디코딩하는데, BLOB 미리보기·로고처럼 <b>한 장을 보여 주기만</b> 하는 자리에는 과하다. Windows 기본 WIC 가
+///   PNG·JPEG·GIF·BMP·TIFF·ICO 를, 이미지 확장이 깔려 있으면 WebP·HEIF 까지 디코딩한다.
+///   그리드 셀의 BLOB 미리보기도 같은 WIC 경로다. 그리드 BLOB 보기 창(SCGridBlobViewer)도 이것을 쓴다 —
+///   그래서 그리드를 쓰는 앱이 sc_image.dll 을 안고 가지 않는다.
+/// </remarks>
+unit SCWicImageView;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  Winapi.D2D1,
+  SCBase,
+  SCDirect2D;
+{$ENDREGION}
+
+type
+  /// <summary>이미지 한 장을 영역 안에 비율을 지켜 가운데 맞춰 그리는 컨트롤.</summary>
+  TSCWicImageView = class(TSCCustomControl)
+  private
+    FAllowUpscale: Boolean;
+    FBitmap: ID2D1Bitmap;
+    FData: TBytes;
+    FDeviceGeneration: Cardinal;
+    { FDeviceGeneration 의 타깃에서 비트맵을 만들지 못했다 — 같은 타깃에서는 다시 디코딩하지 않는다. }
+    FBuildFailed: Boolean;
+    FImageHeight: Integer;
+    FImageWidth: Integer;
+    procedure SetAllowUpscale(const AValue: Boolean);
+  protected
+    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+  public
+    constructor Create(AOwner: TComponent); override;
+
+    /// <summary>
+    ///   이미지 파일 바이트를 읽어 표시합니다. 디코딩할 수 있는지는 이 자리에서 WIC 로 확인합니다.
+    /// </summary>
+    /// <param name="AData">PNG·JPEG 등 이미지 파일 바이트. 비어 있으면 표시를 지웁니다.</param>
+    /// <returns>WIC 가 읽을 수 있는 이미지면 True. False 면 아무것도 그리지 않습니다.</returns>
+    function  LoadFromBytes(const AData: TBytes): Boolean;
+    /// <summary>스트림의 처음부터 끝까지를 이미지 파일로 읽어 표시합니다.</summary>
+    /// <param name="AStream">이미지 파일 스트림. 위치를 처음으로 되감아 읽습니다.</param>
+    /// <returns>WIC 가 읽을 수 있는 이미지면 True.</returns>
+    function  LoadFromStream(AStream: TStream): Boolean;
+
+    /// <summary>
+    ///   영역이 이미지보다 클 때 원본보다 키워 그릴지. 기본 False — BLOB 미리보기에서 작은 이미지가
+    ///   뭉개지지 않게 원래 크기로 둡니다.
+    /// </summary>
+    property AllowUpscale: Boolean read FAllowUpscale write SetAllowUpscale;
+    /// <summary>원본 이미지 높이(px). 읽지 못했으면 0.</summary>
+    property ImageHeight: Integer read FImageHeight;
+    /// <summary>원본 이미지 폭(px). 읽지 못했으면 0.</summary>
+    property ImageWidth: Integer read FImageWidth;
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.Math,
+  Winapi.Windows,
+  Winapi.ActiveX,
+  Winapi.Wincodec,
+  Vcl.Controls,
+  SCTheme,
+  SCWic;
+{$ENDREGION}
+
+/// <summary>WIC 로 첫 프레임의 크기만 읽는다 — 화면에 그리기 전에 정보 줄과 표시 여부를 정해야 한다.</summary>
+function ReadImageSize(const AData: TBytes; out AWidth, AHeight: Integer): Boolean;
+begin
+  AWidth := 0;
+  AHeight := 0;
+  Result := False;
+
+  if (Length(AData) = 0) or not TSCWic.IsAvailable then
+  begin
+    Exit;
+  end;
+
+  var LStream := TStreamAdapter.Create(TBytesStream.Create(AData), soOwned) as IStream;
+
+  var LDecoder: IWICBitmapDecoder;
+  if Failed(TSCWic.Factory.CreateDecoderFromStream(LStream, GUID_NULL, WICDecodeMetadataCacheOnDemand,
+    LDecoder)) then
+  begin
+    Exit;
+  end;
+
+  var LFrame: IWICBitmapFrameDecode;
+  if Failed(LDecoder.GetFrame(0, LFrame)) then
+  begin
+    Exit;
+  end;
+
+  var LW: UINT := 0;
+  var LH: UINT := 0;
+  if Failed(LFrame.GetSize(LW, LH)) or (LW = 0) or (LH = 0) then
+  begin
+    Exit;
+  end;
+
+  AWidth := LW;
+  AHeight := LH;
+  Result := True;
+end;
+
+{$REGION 'TSCWicImageView'}
+constructor TSCWicImageView.Create(AOwner: TComponent);
+begin
+  inherited;
+
+  ControlStyle := ControlStyle + [csOpaque];
+end;
+
+procedure TSCWicImageView.DoPaintD2D(ACanvas: TSCD2DCanvas);
+begin
+  ACanvas.FillRect(ClientRect, Theme('bg'));
+
+  if (FImageWidth <= 0) or (FImageHeight <= 0) then
+  begin
+    Exit;
+  end;
+
+  { 주의: D2D 비트맵은 렌더 타깃에 묶인다 — 장치를 잃어 타깃이 다시 만들어지면(DeviceGeneration 변경) 옛 비트맵은
+    쓸 수 없으므로 다시 만든다. 디코딩은 그때와 처음 한 번뿐이다. }
+  { 주의: 만들지 못한 것(타깃 최대 크기를 넘는 그림, 잘린 파일)은 같은 타깃에서 다시 시도하지 않는다 — 다시 하면
+    그릴 때마다 그림 전체를 디코딩해 화면이 멈칫거리면서 여전히 아무것도 보이지 않았다. }
+  if ACanvas.DeviceGeneration <> FDeviceGeneration then
+  begin
+    FBitmap := nil;
+    FBuildFailed := False;
+  end;
+
+  if (FBitmap = nil) and not FBuildFailed then
+  begin
+    FBitmap := ACanvas.CreateBitmapFromBytes(FData);
+    FDeviceGeneration := ACanvas.DeviceGeneration;
+    FBuildFailed := FBitmap = nil;
+  end;
+
+  if FBitmap = nil then
+  begin
+    Exit;
+  end;
+
+  var LScale := System.Math.Min(ClientWidth / FImageWidth, ClientHeight / FImageHeight);
+  if not FAllowUpscale then
+  begin
+    LScale := System.Math.Min(LScale, 1.0);
+  end;
+
+  var LW := System.Math.Max(1, Round(FImageWidth * LScale));
+  var LH := System.Math.Max(1, Round(FImageHeight * LScale));
+  var LLeft := (ClientWidth - LW) div 2;
+  var LTop := (ClientHeight - LH) div 2;
+
+  ACanvas.DrawBitmap(FBitmap, Rect(LLeft, LTop, LLeft + LW, LTop + LH), 1.0, bqHighCubic);
+end;
+
+function TSCWicImageView.LoadFromBytes(const AData: TBytes): Boolean;
+begin
+  FBitmap := nil;
+  FBuildFailed := False;
+  { 주의: 복사해 둔다 — 동적 배열은 참조로 나뉘어, 같은 버퍼를 다음 BLOB 으로 채워 쓰는 호출자가 있으면 장치를 잃은
+    뒤 다시 만들 때 다른 그림이 나왔다. }
+  FData := Copy(AData);
+
+  Result := ReadImageSize(FData, FImageWidth, FImageHeight);
+  if not Result then
+  begin
+    FData := nil;
+  end;
+
+  Invalidate;
+end;
+
+function TSCWicImageView.LoadFromStream(AStream: TStream): Boolean;
+begin
+  var LData: TBytes;
+  SetLength(LData, AStream.Size);
+  AStream.Position := 0;
+  if Length(LData) > 0 then
+  begin
+    AStream.ReadBuffer(LData[0], Length(LData));
+  end;
+
+  Result := LoadFromBytes(LData);
+end;
+
+procedure TSCWicImageView.SetAllowUpscale(const AValue: Boolean);
+begin
+  if FAllowUpscale = AValue then
+  begin
+    Exit;
+  end;
+
+  FAllowUpscale := AValue;
+  Invalidate;
+end;
+{$ENDREGION}
+
+end.

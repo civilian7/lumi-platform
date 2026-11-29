@@ -16,6 +16,8 @@ tools/win32gen/obj/
 *.exe
 *.dll
 *.res
+# ...except the ones SC links from its sources
+!source/**/*.res
 *.compiled
 __pycache__/
 *.pyc

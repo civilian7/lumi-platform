@@ -1,0 +1,268 @@
+﻿/// <summary>
+///   화면 녹화용 클릭 시각 효과. 투명 오버레이 창에 리플 애니메이션을 표시합니다.
+/// </summary>
+unit SCClickEffect;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.UITypes,
+  System.SysUtils,
+  System.Classes,
+  System.Math,
+  System.Types,
+  Winapi.Windows,
+  Winapi.Messages,
+  Vcl.Forms,
+  SCDirect2D,
+  SCGhostWindow,
+  SCColor;
+{$ENDREGION}
+
+type
+  /// <summary>
+  ///   클릭 리플 효과를 화면에 표시하는 투명 오버레이
+  /// </summary>
+  TSCClickOverlay = class
+  private
+    class var FInstance: TSCClickOverlay;
+  private
+    FGhost: TSCGhostWindow;
+    FTimer: UINT_PTR;
+    FClickX: Integer;
+    FClickY: Integer;
+    FFrame: Integer;
+    FMaxFrames: Integer;
+    FPPI: Integer;
+    FRippleColor: TColor;
+    FRippleMaxRadius: Integer;
+
+    procedure DestroyOverlay;
+  public
+    constructor Create;
+    destructor Destroy; override;
+
+    /// <summary>리플 애니메이션을 한 프레임 진행하고, 끝나면 오버레이를 숨깁니다.</summary>
+    procedure UpdateOverlay;
+    /// <summary>지정한 화면 좌표를 중심으로 해당 모니터의 배율에 맞춰 리플 애니메이션을 처음부터 재생합니다.</summary>
+    /// <remarks>주의: 타이머는 Instance로 얻는 공유 오버레이만 갱신하므로, 직접 생성한 객체의 애니메이션은 자동으로 진행되지 않습니다.</remarks>
+    procedure ShowRipple(AScreenX, AScreenY: Integer);
+
+    /// <summary>리플을 그릴 때 사용할 고리 색을 지정합니다.</summary>
+    property RippleColor: TColor read FRippleColor write FRippleColor;
+    /// <summary>리플 고리의 최대 반경을 96 DPI 기준 픽셀로 지정합니다.</summary>
+    property RippleMaxRadius: Integer read FRippleMaxRadius write FRippleMaxRadius;
+
+    /// <summary>공유 오버레이가 없으면 생성하고, 그 인스턴스를 반환합니다.</summary>
+    class function Instance: TSCClickOverlay;
+    /// <summary>공유 오버레이를 해제하고 실행 중인 애니메이션 타이머를 중지합니다.</summary>
+    class procedure ReleaseInstance;
+  end;
+
+/// <summary>
+///   화면 좌표로 마우스를 부드럽게 이동합니다.
+/// </summary>
+procedure SmoothMoveMouse(AFromX, AFromY, AToX, AToY: Integer; ADurationMs: Integer = 300);
+
+/// <summary>
+///   화면 좌표에서 마우스 클릭을 시뮬레이션합니다 (리플 효과 포함).
+/// </summary>
+procedure SimulateClick(AScreenX, AScreenY: Integer; AWithRipple: Boolean = True);
+
+implementation
+
+const
+  ANIM_INTERVAL = 16;
+  DEFAULT_MAX_FRAMES = 20;
+  DEFAULT_RIPPLE_RADIUS = 30;
+  OVERLAY_SIZE = 80;
+  /// <summary>파문 고리의 두께(px).</summary>
+  RIPPLE_THICKNESS = 3;
+
+procedure TimerCallback(AWnd: HWND; AMsg: UINT; AIdEvent: UINT_PTR; ATick: DWORD); stdcall;
+begin
+  if TSCClickOverlay.FInstance <> nil then
+    TSCClickOverlay.FInstance.UpdateOverlay;
+end;
+
+{$REGION 'TSCClickOverlay'}
+
+class function TSCClickOverlay.Instance: TSCClickOverlay;
+begin
+  if FInstance = nil then
+    FInstance := TSCClickOverlay.Create;
+
+  Result := FInstance;
+end;
+
+class procedure TSCClickOverlay.ReleaseInstance;
+begin
+  FreeAndNil(FInstance);
+end;
+
+constructor TSCClickOverlay.Create;
+begin
+  inherited Create;
+
+  FMaxFrames := DEFAULT_MAX_FRAMES;
+  FRippleColor := $0066CCFF;
+  FRippleMaxRadius := DEFAULT_RIPPLE_RADIUS;
+  FFrame := -1;
+  FPPI := 96;
+end;
+
+destructor TSCClickOverlay.Destroy;
+begin
+  DestroyOverlay;
+  if FInstance = Self then
+    FInstance := nil;
+
+  inherited;
+end;
+
+procedure TSCClickOverlay.DestroyOverlay;
+begin
+  if FTimer <> 0 then
+  begin
+    KillTimer(0, FTimer);
+    FTimer := 0;
+  end;
+
+  FreeAndNil(FGhost);
+end;
+
+procedure TSCClickOverlay.ShowRipple(AScreenX, AScreenY: Integer);
+begin
+  FClickX := AScreenX;
+  FClickY := AScreenY;
+  FFrame := 0;
+
+  { 주의: 오버레이는 어느 창에도 매이지 않으므로 컨트롤의 CurrentPPI 가 없다 — 클릭한 자리의
+    모니터 배율을 따른다. 안 그러면 고배율 모니터에서 파문이 작게 보인다. }
+  var LMonitor := Screen.MonitorFromPoint(Point(AScreenX, AScreenY));
+  FPPI := 96;
+  if Assigned(LMonitor) and (LMonitor.PixelsPerInch > 0) then
+  begin
+    FPPI := LMonitor.PixelsPerInch;
+  end;
+
+  if not Assigned(FGhost) then
+  begin
+    { 소유 창이 없다 — 화면 전역 오버레이라 어느 창에도 매이지 않는다. }
+    FGhost := TSCGhostWindow.Create(0);
+  end;
+
+  UpdateOverlay;
+  FGhost.Show;
+
+  { 주의: 타이머를 창 없이 건다(hWnd=0) — 고스트가 제 창을 들고 있으므로 타이머용 폼이
+    필요 없다.
+    주의: hWnd=0 으로 걸면 SetTimer 가 <b>새 ID 를 돌려주므로</b> KillTimer 에 그 값을
+    넘겨야 한다(상수 TIMER_ID 가 아니다). }
+  if FTimer = 0 then
+  begin
+    FTimer := SetTimer(0, 0, ANIM_INTERVAL, @TimerCallback);
+  end;
+end;
+
+procedure TSCClickOverlay.UpdateOverlay;
+var
+  { 주의: Render 의 익명 메서드가 캡처한다 — 인라인 변수를 캡처하면 컴파일되지 않는다. }
+  LAlpha: Single;
+  LColor: TColor;
+  LRadius: Single;
+  LSize: Integer;
+  LThickness: Single;
+begin
+  if not Assigned(FGhost) or (FFrame < 0) then
+  begin
+    Exit;
+  end;
+
+  var LProgress := FFrame / FMaxFrames;
+  { 크기·반경·두께는 96DPI 논리값이다. }
+  LSize := MulDiv(OVERLAY_SIZE, FPPI, 96);
+  LThickness := RIPPLE_THICKNESS * FPPI / 96;
+  LRadius := FRippleMaxRadius * FPPI / 96 * LProgress;
+  LAlpha := 1.0 - LProgress;
+  LColor := FRippleColor;
+
+  { 주의: 6,400 픽셀을 프레임마다 손으로 칠하던 것이 원 하나가 됐다 — 게다가 D2D 는
+    가장자리를 안티에일리어싱하므로 고리가 계단으로 보이지 않는다. }
+  FGhost.Render(LSize, LSize,
+    procedure(AD2D: TSCD2DCanvas)
+    begin
+      if LRadius >= 1 then
+      begin
+        AD2D.DrawEllipse(
+          Rect(Round(LSize / 2 - LRadius), Round(LSize / 2 - LRadius),
+            Round(LSize / 2 + LRadius), Round(LSize / 2 + LRadius)),
+          LColor, LAlpha, LThickness);
+      end;
+    end);
+
+  FGhost.MoveTo(Point(FClickX - LSize div 2, FClickY - LSize div 2));
+
+  Inc(FFrame);
+  if FFrame > FMaxFrames then
+  begin
+    if FTimer <> 0 then
+    begin
+      KillTimer(0, FTimer);
+      FTimer := 0;
+    end;
+
+    FGhost.Hide;
+    FFrame := -1;
+  end;
+end;
+
+{ Helper procedures }
+
+procedure SmoothMoveMouse(AFromX, AFromY, AToX, AToY: Integer; ADurationMs: Integer);
+var
+  LSteps, LX, LY: Integer;
+begin
+  LSteps := ADurationMs div 10;
+  if LSteps < 5 then
+    LSteps := 5;
+
+  if LSteps > 60 then
+    LSteps := 60;
+
+  for var I := 1 to LSteps do
+  begin
+    LX := AFromX + Round((AToX - AFromX) * I / LSteps);
+    LY := AFromY + Round((AToY - AFromY) * I / LSteps);
+    SetCursorPos(LX, LY);
+    Sleep(ADurationMs div LSteps);
+  end;
+end;
+
+procedure SimulateClick(AScreenX, AScreenY: Integer; AWithRipple: Boolean);
+var
+  LInput: array[0..1] of TInput;
+begin
+  SetCursorPos(AScreenX, AScreenY);
+
+  FillChar(LInput, SizeOf(LInput), 0);
+  LInput[0].Itype := INPUT_MOUSE;
+  LInput[0].mi.dwFlags := MOUSEEVENTF_LEFTDOWN;
+  LInput[1].Itype := INPUT_MOUSE;
+  LInput[1].mi.dwFlags := MOUSEEVENTF_LEFTUP;
+  SendInput(2, LInput[0], SizeOf(TInput));
+
+  if AWithRipple then
+    TSCClickOverlay.Instance.ShowRipple(AScreenX, AScreenY);
+end;
+
+{$ENDREGION}
+
+initialization
+
+finalization
+  { 싱글톤 오버레이를 유닛 종료 시 해제 — 안 하면 프로세스 종료까지 누수(폼/비트맵/타이머 포함). }
+  TSCClickOverlay.ReleaseInstance;
+
+end.

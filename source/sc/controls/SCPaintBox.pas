@@ -1,0 +1,364 @@
+﻿/// <summary>
+///   사용자 D2D 페인트 서피스. VCL TPaintBox 대응 SC D2D 버전.
+/// </summary>
+unit SCPaintBox;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.UITypes,
+  Winapi.Windows,
+  Winapi.Messages,
+  Vcl.Controls,
+  Vcl.Graphics,
+  SCBase,
+  SCDirect2D,
+  SCUIAProvider;
+{$ENDREGION}
+
+resourcestring
+  SPaintBoxOffscreenRenderFailed = '페인트박스 오프스크린 렌더에 실패했습니다 (D2D 렌더타깃 없음)';
+  SPaintBoxPixelReadFailed = '페인트박스 픽셀을 읽어오지 못했습니다 (ID2D1DeviceContext 없음)';
+
+type
+  /// <summary>TSCPaintBox 의 렌더·내보내기 실패를 알리는 예외.</summary>
+  ESCPaintBoxError = class(Exception);
+
+  /// <summary>
+  ///   D2D 페인트 이벤트 — <b>디자이너에서 붙이는</b> 메서드 판.
+  /// </summary>
+  /// <remarks>
+  ///   코드로 람다를 걸 때는 <c>SCEvent</c>(<c>SCEvents.TSCD2DPaintProc</c>)로 감싸 <c>OnPaint</c> 에 건다.
+  /// </remarks>
+  TSCPaintBoxPaintEvent = procedure(ASender: TObject; AD2D: TSCD2DCanvas) of object;
+
+  /// <summary>
+  ///   사용자 정의 D2D 렌더링 서피스. VCL TPaintBox 대응.
+  ///   OnPaint 핸들러에서 D2D 캔버스를 통해 직접 그릴 수 있습니다.
+  /// </summary>
+  [ComponentPlatforms(pfidWindows)]
+  TSCPaintBox = class(TSCCustomControl, ISCAccessible)
+  private
+    FOnPaint: TSCPaintBoxPaintEvent;
+
+    procedure DrawContent(AD2D: TSCD2DCanvas);
+  protected
+    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+  public
+    constructor Create(AOwner: TComponent); override;
+
+    /// <summary>
+    ///   현재 그림을 클립보드로 복사합니다. <c>OnPaint</c> 가 없으면 배경만 복사됩니다.
+    /// </summary>
+    /// <exception cref="ESCPaintBoxError">오프스크린 렌더 또는 픽셀 읽기에 실패한 경우</exception>
+    procedure CopyToClipboard;
+
+    /// <summary>
+    ///   현재 그림을 화면에 보이는 것과 같은 크기로 비트맵에 렌더링해 돌려줍니다.
+    ///   <b>반환된 비트맵은 호출자가 해제</b>해야 합니다.
+    /// </summary>
+    /// <returns>32비트 비트맵. 컨트롤 크기가 0 이하이면 nil.</returns>
+    /// <exception cref="ESCPaintBoxError">오프스크린 렌더 또는 픽셀 읽기에 실패한 경우</exception>
+    function  RenderToBitmap: TBitmap;
+
+    /// <summary>
+    ///   현재 그림을 파일로 저장합니다. 확장자가 <c>.png</c> 면 PNG, 그 외에는 BMP 로 씁니다.
+    /// </summary>
+    /// <param name="AFileName">저장할 경로. 상위 폴더는 미리 있어야 합니다.</param>
+    /// <exception cref="ESCPaintBoxError">오프스크린 렌더 또는 픽셀 읽기에 실패한 경우</exception>
+    procedure SaveToFile(const AFileName: string);
+
+    // ISCAccessible — UIA 커스텀 드로잉 표면(Pane).
+    function  UIARole: TSCUIARole;
+    function  UIAName: string;
+    function  UIAValue: string;
+    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAEnabled: Boolean;
+    procedure UIAInvoke;
+    function  UIAToggleState: TSCUIAToggle;
+    procedure UIAToggle;
+    function  UIAReadOnly: Boolean;
+    procedure UIASetValue(const AValue: string);
+    function  UIAElements: TSCUIAElements;
+    procedure UIAElementInvoke(const AId: Integer);
+    procedure UIAElementSelect(const AId: Integer);
+    procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
+    function  UIASelected: Boolean;
+    procedure UIASelectSelf;
+    procedure UIAElementToggle(const AId: Integer);
+    function  UIARange: TSCUIARange;
+    procedure UIARangeSetValue(const AValue: Double);
+    function  UIAExpanded: Boolean;
+    procedure UIAExpandSelf(const AExpand: Boolean);
+
+
+  published
+    { 상속 프로퍼티 재노출 — public 이 아니라 published 여야 오브젝트 인스펙터에 보이고
+      .dfm 에 저장된다. }
+    property Align;
+    property AlignWithMargins;
+    property Anchors;
+    property Color;
+    property Constraints;
+    property Enabled;
+    property Hint;
+    property ParentShowHint;
+    property ShowHint;
+    property Visible;
+    property Width;
+    property Height;
+    property OnClick;
+    property OnMouseDown;
+    property OnMouseMove;
+    property OnMouseUp;
+    property OnResize;
+    /// <summary>
+    ///   D2D 렌더링 이벤트. <c>AD2D</c> 캔버스로 직접 그립니다.
+    ///   디자이너에서 붙일 수 있고 <c>.dfm</c> 으로 저장됩니다.
+    /// </summary>
+    property OnPaint: TSCPaintBoxPaintEvent read FOnPaint write FOnPaint;
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.IOUtils,
+  Vcl.Clipbrd,
+  SCWic,
+  SCLang,
+  SCStyle,
+  SCTheme;
+{$ENDREGION}
+
+{$REGION 'TSCPaintBox'}
+
+constructor TSCPaintBox.Create(AOwner: TComponent);
+begin
+  inherited;
+
+  Width  := 105;
+  Height := 105;
+end;
+
+{ 화면과 내보내기가 <b>같은 코드</b>로 그리도록 한 곳에 모은다. 두 벌로 나뉘면 한쪽만
+  고쳐져 "화면과 저장 결과가 다르다"가 된다. }
+procedure TSCPaintBox.DrawContent(AD2D: TSCD2DCanvas);
+begin
+  { 주의: 오프스크린은 투명으로 시작한다. 여기서 배경을 깔지 않으면 내보낸 그림만 배경이 비어
+    화면과 달라진다. }
+  { 시트가 값을 주면 그것을, 없으면 기존 테마 토큰 그대로(무회귀). }
+  var LBg: TColor;
+  SCResolveColor(ResolvedStyle(ssNormal).Bg, Theme('bg'), LBg);
+  AD2D.Clear(LBg);
+
+  if Assigned(FOnPaint) then
+  begin
+    FOnPaint(Self, AD2D);
+  end;
+end;
+
+procedure TSCPaintBox.DoPaintD2D(ACanvas: TSCD2DCanvas);
+begin
+  DrawContent(ACanvas);
+end;
+
+function TSCPaintBox.RenderToBitmap: TBitmap;
+begin
+  Result := nil;
+  if (Width <= 0) or (Height <= 0) then
+  begin
+    Exit;
+  end;
+
+  var LBitmap := D2D.SnapshotToBitmap(Width, Height,
+    procedure(ACanvas: TSCD2DCanvas)
+    begin
+      DrawContent(ACanvas);
+    end);
+
+  if LBitmap = nil then
+  begin
+    raise ESCPaintBoxError.Create(SRes(@SPaintBoxOffscreenRenderFailed));
+  end;
+
+  var LBuffer: TArray<Cardinal>;
+  var LW := 0;
+  var LH := 0;
+
+  { 주의: 픽셀 읽기는 EndOffscreen 이후에만 유효하다 — SnapshotToBitmap 이 이미 닫아 준 뒤다. }
+  if not D2D.BitmapToBuffer(LBitmap, LBuffer, LW, LH) then
+  begin
+    raise ESCPaintBoxError.Create(SRes(@SPaintBoxPixelReadFailed));
+  end;
+
+  Result := TBitmap.Create;
+  try
+    Result.PixelFormat := pf32bit;
+    Result.SetSize(LW, LH);
+
+    for var Y := 0 to LH - 1 do
+    begin
+      var LRow := PCardinal(Result.ScanLine[Y]);
+      Move(LBuffer[Y * LW], LRow^, LW * SizeOf(Cardinal));
+    end;
+  except
+    Result.Free;
+    raise;
+  end;
+end;
+
+procedure TSCPaintBox.CopyToClipboard;
+begin
+  var LBmp := RenderToBitmap;
+  if LBmp = nil then
+  begin
+    Exit;
+  end;
+
+  try
+    Clipboard.Assign(LBmp);
+  finally
+    LBmp.Free;
+  end;
+end;
+
+procedure TSCPaintBox.SaveToFile(const AFileName: string);
+begin
+  var LBmp := RenderToBitmap;
+  if LBmp = nil then
+  begin
+    Exit;
+  end;
+
+  try
+    if SameText(TPath.GetExtension(AFileName), '.png') then
+    begin
+      { PNG 은 WIC 로 쓴다 — OS 코덱이라 sc_image.dll 이 없어도 동작하고,
+        TPngImage(순수 파스칼 zlib)보다 몇 배 빠르다(graphics\test\WicBench). }
+      TSCWic.SaveToFile(LBmp, AFileName, wfPng);
+    end
+    else
+    begin
+      LBmp.SaveToFile(AFileName);
+    end;
+  finally
+    LBmp.Free;
+  end;
+end;
+
+function TSCPaintBox.UIARole: TSCUIARole;
+begin
+  Result := urPane;
+end;
+
+function TSCPaintBox.UIAName: string;
+begin
+  Result := Hint;
+  if Result = '' then
+  begin
+    Result := Name;
+  end;
+end;
+
+function TSCPaintBox.UIAValue: string;
+begin
+  Result := '';
+end;
+
+function TSCPaintBox.UIAPatterns: TSCUIAPatterns;
+begin
+  Result := [];
+end;
+
+function TSCPaintBox.UIAEnabled: Boolean;
+begin
+  Result := Enabled;
+end;
+
+procedure TSCPaintBox.UIAInvoke;
+begin
+  // 커스텀 드로잉 표면 — Invoke 패턴 미지원(무동작).
+end;
+
+function TSCPaintBox.UIAToggleState: TSCUIAToggle;
+begin
+  Result := utOff;
+end;
+
+procedure TSCPaintBox.UIAToggle;
+begin
+  // Toggle 패턴 미지원 — 무동작.
+end;
+
+function TSCPaintBox.UIAReadOnly: Boolean;
+begin
+  Result := True;
+end;
+
+procedure TSCPaintBox.UIASetValue(const AValue: string);
+begin
+  // Value 패턴 미지원 — 무동작.
+end;
+
+function TSCPaintBox.UIAElements: TSCUIAElements;
+begin
+  Result := nil;
+end;
+
+procedure TSCPaintBox.UIAElementInvoke(const AId: Integer);
+begin
+  // 내부 요소 없음(no-op).
+end;
+
+procedure TSCPaintBox.UIAElementSelect(const AId: Integer);
+begin
+  // 내부 요소 없음(no-op).
+end;
+
+procedure TSCPaintBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+begin
+  // 확장/축소 개념 없음(no-op).
+end;
+
+function TSCPaintBox.UIASelected: Boolean;
+begin
+  Result := False;
+end;
+
+procedure TSCPaintBox.UIASelectSelf;
+begin
+  // 선택 항목형 컨트롤 아님(no-op).
+end;
+
+procedure TSCPaintBox.UIAElementToggle(const AId: Integer);
+begin
+  // 토글 가능한 내부 요소 없음(no-op).
+end;
+
+function TSCPaintBox.UIARange: TSCUIARange;
+begin
+  Result := Default(TSCUIARange);
+end;
+
+procedure TSCPaintBox.UIARangeSetValue(const AValue: Double);
+begin
+  // RangeValue 패턴 미지원 — 무동작.
+end;
+
+function TSCPaintBox.UIAExpanded: Boolean;
+begin
+  Result := False;
+end;
+
+procedure TSCPaintBox.UIAExpandSelf(const AExpand: Boolean);
+begin
+  // no-op.
+end;
+
+{$ENDREGION}
+
+end.

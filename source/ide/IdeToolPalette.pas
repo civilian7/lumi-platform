@@ -1,0 +1,524 @@
+unit IdeToolPalette;
+
+{ The IDE's tool palette (Delphi's Tool Palette / d7studio's Components view): the components the
+  form files can name, under their palette pages (categories) that fold, a filter line on top that
+  typing goes to (prefix matches first, * and ? masks, Backspace, Esc clears), a letter tile and the
+  name per component, the recently used ones in bold.
+
+  - A click picks a class: the next click on the form places it there (OnPick).
+  - Enter or a double click adds it to the form at once (OnPlace).
+  - Up/Down move, Left/Right fold and unfold a page, Home/End.
+  - Sort: palette order, by name, or recently used first.
+
+  Not a general tree: rows are pages and components only, and the keys and the filter are a
+  palette's. IDE-only (the user's decision, docs\design\ide-implementation-plan.md). }
+
+interface
+
+uses
+  System.UITypes, System.SysUtils, System.Classes, System.Types, System.Math, Winapi.Windows, Winapi.Messages,
+  Vcl.Controls, SCBase, SCDirect2D, SCScrollControl, SCTheme;
+
+type
+  TIdePaletteSort = (psPalette, psName, psRecent);
+
+  TIdePaletteClassEvent = procedure(ASender: TObject; AClass: TClass) of object;
+
+  TIdeToolPalette = class(TSCScrollControl)
+  private type
+    TRow = record
+      IsPage: Boolean;
+      Page: string;
+      ItemClass: TClass;
+    end;
+  private
+    FClasses: TArray<TClass>;
+    FPages: TStringList;          // page names in palette order
+    FFolded: TStringList;         // pages folded by the user
+    FRecent: TStringList;         // class names, the last used first
+    FRows: TArray<TRow>;
+    FSelected: Integer;
+    FFilter: string;
+    FSort: TIdePaletteSort;
+    FOnPick: TIdePaletteClassEvent;
+    FOnPlace: TIdePaletteClassEvent;
+    procedure SetFilter(const AValue: string);
+    procedure SetSort(AValue: TIdePaletteSort);
+    function RowHeight: Integer;
+    function FilterHeight: Integer;
+    function RowAt(AY: Integer): Integer;
+    function Matches(AClass: TClass; out APrefix: Boolean): Boolean;
+    procedure Rebuild;
+    procedure SelectRow(AIndex: Integer);
+    procedure RevealRow(AIndex: Integer);
+    function GetSelectedClass: TClass;
+  protected
+    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
+    procedure DblClick; override;
+    procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
+    procedure KeyPress(var AKey: Char); override;
+    function ArrowKeysMoveSelection: Boolean; override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    { the palette's components: their pages from APageOf ('' = Standard) }
+    procedure SetClasses(const AClasses: TArray<TClass>; const APageOf: TFunc<TClass, string>);
+    { a class was used (placed): it goes first among the recent ones }
+    procedure Used(AClass: TClass);
+    { what the list shows now: page rows as '[Page]', components by class name - for tests and the
+      open API }
+    function VisibleNames: TArray<string>;
+    procedure FoldPage(const APage: string; AFolded: Boolean);
+    property Filter: string read FFilter write SetFilter;
+    property Sort: TIdePaletteSort read FSort write SetSort;
+    property SelectedClass: TClass read GetSelectedClass;
+    property OnPick: TIdePaletteClassEvent read FOnPick write FOnPick;
+    property OnPlace: TIdePaletteClassEvent read FOnPlace write FOnPlace;
+  end;
+
+implementation
+
+{ * and ? masks, case-insensitive }
+function MaskMatches(const AMask, AText: string): Boolean;
+
+  function MatchFrom(AMaskAt, ATextAt: Integer): Boolean;
+  begin
+    while AMaskAt <= Length(AMask) do
+    begin
+      case AMask[AMaskAt] of
+        '*':
+          begin
+            for var Rest := ATextAt to Length(AText) + 1 do
+              if MatchFrom(AMaskAt + 1, Rest) then
+                Exit(True);
+            Exit(False);
+          end;
+        '?':
+          if ATextAt > Length(AText) then
+            Exit(False);
+      else
+        if (ATextAt > Length(AText)) or (UpCase(AMask[AMaskAt]) <> UpCase(AText[ATextAt])) then
+          Exit(False);
+      end;
+      Inc(AMaskAt);
+      Inc(ATextAt);
+    end;
+    Result := ATextAt > Length(AText);
+  end;
+
+begin
+  Result := MatchFrom(1, 1);
+end;
+
+{ TIdeToolPalette }
+
+constructor TIdeToolPalette.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  TabStop := True;
+  FPages := TStringList.Create;
+  FFolded := TStringList.Create;
+  FRecent := TStringList.Create;
+  FSelected := -1;
+end;
+
+destructor TIdeToolPalette.Destroy;
+begin
+  FPages.Free;
+  FFolded.Free;
+  FRecent.Free;
+  inherited Destroy;
+end;
+
+function TIdeToolPalette.RowHeight: Integer;
+begin
+  Result := MulDiv(24, CurrentPPI, 96);
+end;
+
+function TIdeToolPalette.FilterHeight: Integer;
+begin
+  Result := MulDiv(28, CurrentPPI, 96);
+end;
+
+procedure TIdeToolPalette.SetClasses(const AClasses: TArray<TClass>; const APageOf: TFunc<TClass, string>);
+begin
+  FClasses := AClasses;
+  FPages.Clear;
+  FPages.NameValueSeparator := #1;
+  for var ItemClass in FClasses do
+  begin
+    var Page := APageOf(ItemClass);
+    if Page = '' then
+      Page := 'Standard';
+    if FPages.IndexOf(Page) < 0 then
+      FPages.Add(Page);
+    FPages.Add(#1 + ItemClass.ClassName + #1 + Page);
+  end;
+  { the pages in Delphi's order (the ones it does not know after them, as they came) }
+  var Known := ['Standard', 'Additional', 'Win32', 'System', 'Data Access', 'Data Controls', 'Dialogs'];
+  var Ordered := TStringList.Create;
+  try
+    for var Page in Known do
+      if FPages.IndexOf(Page) >= 0 then
+        Ordered.Add(Page);
+    for var Line in FPages do
+      if Ordered.IndexOf(Line) < 0 then
+        Ordered.Add(Line);
+    FPages.Assign(Ordered);
+  finally
+    Ordered.Free;
+  end;
+  Rebuild;
+end;
+
+function PageOfIn(APages: TStringList; AClass: TClass): string;
+begin
+  Result := 'Standard';
+  var Key := #1 + AClass.ClassName + #1;
+  for var Line in APages do
+    if Line.StartsWith(Key) then
+      Exit(Copy(Line, Length(Key) + 1, MaxInt));
+end;
+
+function TIdeToolPalette.Matches(AClass: TClass; out APrefix: Boolean): Boolean;
+begin
+  APrefix := False;
+  if FFilter = '' then
+    Exit(True);
+  var Name := AClass.ClassName;
+  var Bare := if Name.StartsWith('T') then Copy(Name, 2, MaxInt) else Name;
+  if (Pos('*', FFilter) > 0) or (Pos('?', FFilter) > 0) then
+    Exit(MaskMatches(FFilter, Bare) or MaskMatches(FFilter, Name));
+  APrefix := Bare.ToLower.StartsWith(FFilter.ToLower) or Name.ToLower.StartsWith(FFilter.ToLower);
+  Result := APrefix or (Pos(FFilter.ToLower, Name.ToLower) > 0);
+end;
+
+procedure TIdeToolPalette.Rebuild;
+
+  procedure AddClass(AClass: TClass);
+  begin
+    var Row := Default(TRow);
+    Row.ItemClass := AClass;
+    Row.Page := PageOfIn(FPages, AClass);
+    FRows := FRows + [Row];
+  end;
+
+  function Ordered(const AList: TArray<TClass>): TArray<TClass>;
+  begin
+    Result := Copy(AList);
+    if FSort = psPalette then
+      Exit;
+    for var Outer := 1 to High(Result) do
+      for var Inner := Outer downto 1 do
+      begin
+        var Left := Result[Inner - 1];
+        var Right := Result[Inner];
+        var Swap := False;
+        if FSort = psName then
+          Swap := CompareText(Left.ClassName, Right.ClassName) > 0
+        else
+        begin
+          { recent first, in the order they were used; the rest by palette order }
+          var LeftAt := FRecent.IndexOf(Left.ClassName);
+          var RightAt := FRecent.IndexOf(Right.ClassName);
+          Swap := (RightAt >= 0) and ((LeftAt < 0) or (RightAt < LeftAt));
+        end;
+        if not Swap then
+          Break;
+        Result[Inner - 1] := Right;
+        Result[Inner] := Left;
+      end;
+  end;
+
+begin
+  var Keep := GetSelectedClass;
+  FRows := nil;
+  if FFilter <> '' then
+  begin
+    { filtered: one flat list, the ones that start with the filter first }
+    var Prefixed, Containing: TArray<TClass>;
+    for var ItemClass in FClasses do
+    begin
+      var Prefix: Boolean;
+      if Matches(ItemClass, Prefix) then
+        if Prefix then
+          Prefixed := Prefixed + [ItemClass]
+        else
+          Containing := Containing + [ItemClass];
+    end;
+    for var ItemClass in Ordered(Prefixed) do
+      AddClass(ItemClass);
+    for var ItemClass in Ordered(Containing) do
+      AddClass(ItemClass);
+  end
+  else
+    for var Page in FPages do
+    begin
+      if Page.StartsWith(#1) then
+        Continue;
+      var Row := Default(TRow);
+      Row.IsPage := True;
+      Row.Page := Page;
+      FRows := FRows + [Row];
+      if FFolded.IndexOf(Page) >= 0 then
+        Continue;
+      var OnPage: TArray<TClass>;
+      for var ItemClass in FClasses do
+        if PageOfIn(FPages, ItemClass) = Page then
+          OnPage := OnPage + [ItemClass];
+      for var ItemClass in Ordered(OnPage) do
+        AddClass(ItemClass);
+    end;
+  { the same component stays selected; else the first component }
+  FSelected := -1;
+  for var Index := 0 to High(FRows) do
+    if not FRows[Index].IsPage and ((FRows[Index].ItemClass = Keep) or ((Keep = nil) and (FFilter <> ''))) then
+    begin
+      FSelected := Index;
+      Break;
+    end;
+  if (FSelected < 0) and (FFilter <> '') and (Length(FRows) > 0) then
+    FSelected := 0;
+  SetContentSize(ClientWidth, FilterHeight + Length(FRows) * RowHeight);
+  Invalidate;
+end;
+
+function TIdeToolPalette.VisibleNames: TArray<string>;
+begin
+  Result := nil;
+  for var Row in FRows do
+    Result := Result + [if Row.IsPage then '[' + Row.Page + ']' else Row.ItemClass.ClassName];
+end;
+
+procedure TIdeToolPalette.FoldPage(const APage: string; AFolded: Boolean);
+begin
+  var At := FFolded.IndexOf(APage);
+  if AFolded and (At < 0) then
+    FFolded.Add(APage)
+  else if not AFolded and (At >= 0) then
+    FFolded.Delete(At);
+  Rebuild;
+end;
+
+procedure TIdeToolPalette.SetFilter(const AValue: string);
+begin
+  if FFilter = AValue then
+    Exit;
+  FFilter := AValue;
+  Rebuild;
+  RevealRow(FSelected);
+end;
+
+procedure TIdeToolPalette.SetSort(AValue: TIdePaletteSort);
+begin
+  FSort := AValue;
+  Rebuild;
+end;
+
+procedure TIdeToolPalette.Used(AClass: TClass);
+begin
+  if AClass = nil then
+    Exit;
+  var At := FRecent.IndexOf(AClass.ClassName);
+  if At >= 0 then
+    FRecent.Delete(At);
+  FRecent.Insert(0, AClass.ClassName);
+  if FSort = psRecent then
+    Rebuild
+  else
+    Invalidate;
+end;
+
+function TIdeToolPalette.GetSelectedClass: TClass;
+begin
+  Result := if (FSelected >= 0) and (FSelected <= High(FRows)) and not FRows[FSelected].IsPage then
+    FRows[FSelected].ItemClass else nil;
+end;
+
+function TIdeToolPalette.RowAt(AY: Integer): Integer;
+begin
+  if AY < FilterHeight then
+    Exit(-1);
+  Result := (AY - FilterHeight + ScrollTop) div RowHeight;
+  if Result > High(FRows) then
+    Result := -1;
+end;
+
+procedure TIdeToolPalette.RevealRow(AIndex: Integer);
+begin
+  if AIndex < 0 then
+    Exit;
+  var Top := AIndex * RowHeight;
+  var Visible := ClientHeight - FilterHeight;
+  if Top < ScrollTop then
+    ScrollTop := Top
+  else if Top + RowHeight > ScrollTop + Visible then
+    ScrollTop := Top + RowHeight - Visible;
+end;
+
+procedure TIdeToolPalette.SelectRow(AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex > High(FRows)) then
+    Exit;
+  FSelected := AIndex;
+  RevealRow(AIndex);
+  Invalidate;
+end;
+
+function TIdeToolPalette.ArrowKeysMoveSelection: Boolean;
+begin
+  Result := True;
+end;
+
+procedure TIdeToolPalette.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+begin
+  inherited;
+  if IsScrollBarHit(AX, AY) then
+    Exit;
+  if CanFocus and not Focused then
+    SetFocus;
+  var Index := RowAt(AY);
+  if Index < 0 then
+    Exit;
+  FSelected := Index;
+  if FRows[Index].IsPage then
+    { a page row: fold or unfold it }
+    FoldPage(FRows[Index].Page, FFolded.IndexOf(FRows[Index].Page) < 0)
+  else
+  begin
+    Invalidate;
+    if Assigned(FOnPick) then
+      FOnPick(Self, FRows[Index].ItemClass);
+  end;
+end;
+
+procedure TIdeToolPalette.DblClick;
+begin
+  inherited;
+  var Picked := GetSelectedClass;
+  if Assigned(Picked) and Assigned(FOnPlace) then
+  begin
+    Used(Picked);
+    FOnPlace(Self, Picked);
+  end;
+end;
+
+procedure TIdeToolPalette.KeyDown(var AKey: Word; AShift: TShiftState);
+begin
+  case AKey of
+    VK_UP: SelectRow(Max(FSelected - 1, 0));
+    VK_DOWN: SelectRow(Min(FSelected + 1, High(FRows)));
+    VK_HOME: SelectRow(0);
+    VK_END: SelectRow(High(FRows));
+    VK_LEFT, VK_RIGHT:
+      if (FSelected >= 0) and (FFilter = '') then
+      begin
+        var Page := FRows[FSelected].Page;
+        FoldPage(Page, AKey = VK_LEFT);
+        { on the page row after folding }
+        for var Index := 0 to High(FRows) do
+          if FRows[Index].IsPage and (FRows[Index].Page = Page) then
+            SelectRow(Index);
+      end;
+    VK_RETURN:
+      begin
+        var Picked := GetSelectedClass;
+        if Assigned(Picked) and Assigned(FOnPlace) then
+        begin
+          Used(Picked);
+          FOnPlace(Self, Picked);
+        end;
+      end;
+    VK_ESCAPE:
+      if FFilter <> '' then
+        Filter := '';
+    VK_BACK:
+      if FFilter <> '' then
+        Filter := Copy(FFilter, 1, Length(FFilter) - 1);
+  else
+    Exit;
+  end;
+  AKey := 0;
+end;
+
+procedure TIdeToolPalette.KeyPress(var AKey: Char);
+begin
+  { typing goes to the filter }
+  if (AKey >= ' ') and (AKey <> #127) then
+  begin
+    Filter := FFilter + AKey;
+    AKey := #0;
+  end;
+end;
+
+procedure TIdeToolPalette.DoPaintD2D(ACanvas: TSCD2DCanvas);
+begin
+  SetContentSize(ClientWidth, FilterHeight + Length(FRows) * RowHeight);
+  ACanvas.FillRect(ClientRect, Theme('bg'));
+  var Row := RowHeight;
+  var Pad := MulDiv(6, CurrentPPI, 96);
+  var Tile := MulDiv(18, CurrentPPI, 96);
+  var Right := ScrollViewportRect.Right;
+  var TextColor := Theme('text');
+  var Muted := Theme('text.secondary');
+  var Accent := Theme('accent');
+  var FontName := Font.Name;
+  var FontSize := Font.Size;
+
+  { the rows under the filter line, scrolled }
+  ACanvas.PushClip(Rect(0, FilterHeight, Right, ClientHeight));
+  try
+    for var Index := 0 to High(FRows) do
+    begin
+      var Top := FilterHeight + Index * Row - ScrollTop;
+      if Top + Row < FilterHeight then
+        Continue;
+      if Top > ClientHeight then
+        Break;
+      var RowRect := Rect(0, Top, Right, Top + Row);
+      if Index = FSelected then
+        ACanvas.FillRect(RowRect, Accent, if Focused then 0.22 else 0.12);
+      if FRows[Index].IsPage then
+      begin
+        { the page: a chevron, its name in bold }
+        var Folded := FFolded.IndexOf(FRows[Index].Page) >= 0;
+        ACanvas.SetFont('Segoe Fluent Icons', FontSize * 0.75);
+        ACanvas.DrawTextRect(Rect(Pad, Top, Pad + Tile, Top + Row), if Folded then #$E76C else #$E70D, taCenter, Muted, 1, 0);
+        ACanvas.SetFont(FontName, FontSize, True);
+        ACanvas.DrawTextRect(Rect(Pad + Tile + Pad, Top, Right, Top + Row), FRows[Index].Page, taLeftJustify, TextColor);
+      end
+      else
+      begin
+        { a component: a letter tile, its name (bold when used lately) }
+        var ItemClass := FRows[Index].ItemClass;
+        var Name := ItemClass.ClassName;
+        var Letter := if Name.StartsWith('T') and (Length(Name) > 1) then Name[2] else Name[1];
+        var TileLeft := Pad + Tile;
+        var TileTop := Top + (Row - Tile) div 2;
+        ACanvas.FillRoundRect(Rect(TileLeft, TileTop, TileLeft + Tile, TileTop + Tile), MulDiv(3, CurrentPPI, 96), Accent, 0.16);
+        ACanvas.SetFont(FontName, FontSize * 0.85, True);
+        ACanvas.DrawTextRect(Rect(TileLeft, TileTop, TileLeft + Tile, TileTop + Tile), Letter, taCenter, Accent, 1, 0);
+        ACanvas.SetFont(FontName, FontSize, FRecent.IndexOf(Name) >= 0);
+        ACanvas.DrawTextRect(Rect(TileLeft + Tile + Pad, Top, Right, Top + Row), Name, taLeftJustify, TextColor);
+      end;
+    end;
+  finally
+    ACanvas.PopClip;
+  end;
+
+  { the filter line on top: the magnifier and what was typed }
+  var FilterRect := Rect(0, 0, ClientWidth, FilterHeight);
+  ACanvas.FillRect(FilterRect, Theme('bg'));
+  ACanvas.DrawLine(0, FilterHeight - 1, ClientWidth, FilterHeight - 1, Theme('border'));
+  ACanvas.SetFont('Segoe Fluent Icons', FontSize * 0.8);
+  ACanvas.DrawTextRect(Rect(Pad, 0, Pad + Tile, FilterHeight), #$E721, taCenter, Muted, 1, 0);
+  ACanvas.SetFont(FontName, FontSize);
+  { only what was typed - no placeholder text }
+  if FFilter <> '' then
+    ACanvas.DrawTextRect(Rect(Pad + Tile + Pad, 0, ClientWidth, FilterHeight),
+      Format('%s   (%d)', [FFilter, Length(FRows)]), taLeftJustify, TextColor);
+  PaintScrollBars(ACanvas);
+end;
+
+end.

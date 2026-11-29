@@ -1,0 +1,6031 @@
+﻿{ 리본(Ribbon) — 탭 > 그룹 > 아이템 3계층 명령 표면.
+
+  주의: 리본을 툴바와 가르는 것은 '폭이 줄어들 때의 행동'이다. 툴바는 넘치면 잘리거나
+  오버플로 단추로 밀어 넣지만, 리본은 그룹이 단계적으로 몸을 줄인다
+  (큰 버튼 -> 작은 버튼 3행 -> 그룹 전체가 드롭다운 하나). 이 적응 축소가 이 유닛의
+  핵심이고, 나머지(QAT·파일 버튼·컨텍스트 탭·키팁)는 그 위에 얹힌 것이다.
+
+  기존 자산을 그대로 쓴다 — 명령 모델은 TSCCommand, 아이콘은 SCItemIcon/TSCSvgIcon,
+  드롭다운은 TSCPopupMenu. 키팁 배지는 이미 있는 액셀러레이터 표시 상태
+  (SCDirect2D.SCShowAccelerators — Alt 를 누르면 Windows 가 WM_UPDATEUISTATE 로
+  알려 주고 TSCCustomForm 이 그 전역을 갱신한다)를 그대로 따라간다. }
+unit SCRibbon;
+
+interface
+
+{$REGION 'uses'}
+uses
+  SCItemAction,
+  Vcl.ActnList,
+  System.Classes,
+  System.Types,
+  System.UITypes,
+  Winapi.Messages,
+  Vcl.Controls,
+  SCBackstage,     { 파일 단추가 여는 화면 }
+  SCBar,           { TSCPopupMenu — 드롭다운·split 이 여는 메뉴 }
+  SCBase,
+  SCDirect2D,
+  SCForm,          { TSCRibbonForm 의 조상 }
+  SCImageList,
+  SCUIAProvider,
+  SCTheme,         { TSCDensity — 리본의 기본 밀도 }
+  SCColor;   { ISCAccessible — 화면 리더·UI 자동화 }
+{$ENDREGION}
+
+type
+  /// <summary>리본 아이템의 종류.</summary>
+  TSCRibbonItemKind = (
+    /// <summary>보통 단추.</summary>
+    rikButton,
+    /// <summary>눌린 상태를 유지하는 단추.</summary>
+    rikToggle,
+    /// <summary>누르면 메뉴가 열리는 단추.</summary>
+    rikDropdown,
+    /// <summary>본체와 화살표가 나뉜 단추 — 본체는 실행, 화살표는 메뉴.</summary>
+    rikSplit,
+    /// <summary>세로 구분선.</summary>
+    rikSeparator,
+    /// <summary>임의의 컨트롤을 얹는다(콤보 등).</summary>
+    rikControl,
+    /// <summary>
+    ///   선택지를 가로로 늘어놓는 갤러리(스타일 목록 등). <c>Choices</c> 를 채운다.
+    /// </summary>
+    rikGallery
+  );
+
+  /// <summary>아이템이 <b>원하는</b> 크기. 폭이 모자라면 리본이 더 줄일 수 있다.</summary>
+  TSCRibbonItemSize = (
+    /// <summary>큰 단추 — 아이콘 위, 글자 아래. 그룹 높이를 다 쓴다.</summary>
+    risLarge,
+    /// <summary>보통 — 아이콘과 글자를 가로로. 3행 중 한 행.</summary>
+    risMedium,
+    /// <summary>작게 — 아이콘만. 3행 중 한 행.</summary>
+    risSmall
+  );
+
+  /// <summary>그룹이 몸을 줄인 단계.</summary>
+  TSCRibbonGroupState = (
+    /// <summary>지정한 크기 그대로.</summary>
+    rgsNormal,
+    /// <summary>큰 아이템도 보통 크기로 낮춰 3행에 채운다.</summary>
+    rgsCompact,
+    /// <summary>그룹 전체가 드롭다운 단추 하나로 접힌다.</summary>
+    rgsCollapsed
+  );
+
+  /// <summary>
+  ///   키팁(Alt 배지)의 단계. Office 는 Alt 를 누르면 <b>탭 글자만</b> 보여 주고,
+  ///   탭을 고른 뒤에야 그 탭의 <b>아이템 글자</b>를 보여 준다.
+  /// </summary>
+  TSCRibbonKeyTipStage = (
+    /// <summary>키팁을 쓰지 않는 상태(호스트가 단계를 몰면 Alt 눌림으로 폴백).</summary>
+    ktsNone,
+    /// <summary>1단계 — 탭 글자만 보인다.</summary>
+    ktsTabs,
+    /// <summary>2단계 — 고른 탭의 아이템 글자가 보인다.</summary>
+    ktsItems
+  );
+
+  TSCRibbon = class;
+  TSCRibbonTab = class;
+  TSCRibbonGroup = class;
+  TSCRibbonItem = class;
+
+  /// <summary>아이템을 눌렀을 때.</summary>
+  /// <param name="ASender">리본.</param>
+  /// <param name="AItem">눌린 아이템.</param>
+  TSCRibbonItemEvent = procedure(ASender: TObject; AItem: TSCRibbonItem) of object;
+
+  /// <summary>그룹의 다이얼로그 런처를 눌렀을 때.</summary>
+  /// <param name="ASender">리본.</param>
+  /// <param name="AGroup">해당 그룹.</param>
+  TSCRibbonGroupEvent = procedure(ASender: TObject; AGroup: TSCRibbonGroup) of object;
+
+  /// <summary>리본 그룹 안의 명령 하나.</summary>
+  TSCRibbonItem = class(TCollectionItem)
+  private
+    FActionLink: TSCItemActionLink;
+    FCaption: string;
+    FChecked: Boolean;
+    FChoiceIndex: Integer;
+    FChoices: TStrings;
+    FCommandName: string;
+    FControl: TControl;
+    FControlWidth: Integer;
+    FDescription: string;
+    FDropdownMenu: TSCPopupMenu;
+    FEnabled: Boolean;
+    FHint: string;
+    FIconName: string;
+    FImageIndex: Integer;
+    FKeyTip: string;
+    FKind: TSCRibbonItemKind;
+    FShortcutText: string;
+    FSize: TSCRibbonItemSize;
+    FVisible: Boolean;
+
+    FOnClick: TNotifyEvent;
+
+    { 배치 결과 — 그리기와 히트 테스트가 공유한다. }
+    FBounds: TRect;
+    FEffSize: TSCRibbonItemSize;
+    { 갤러리에서 맨 왼쪽에 보이는 선택지의 인덱스(▲▼ 로 움직인다). }
+    FGalleryTop: Integer;
+    procedure SetShortcutText(const AValue: string);
+    procedure SetKeyTip(const AValue: string);
+    procedure SetHint(const AValue: string);
+
+    procedure ChoicesChanged(ASender: TObject);
+    procedure SetChoiceIndex(AValue: Integer);
+    procedure SetChoices(AValue: TStrings);
+    procedure SetDescription(const AValue: string);
+
+    function  GetGroup: TSCRibbonGroup;
+    function  GetRibbon: TSCRibbon;
+    procedure SetCaption(const AValue: string);
+    procedure SetChecked(AValue: Boolean);
+    procedure SetCommandName(const AValue: string);
+    procedure SetControl(AValue: TControl);
+    procedure SetControlWidth(AValue: Integer);
+    procedure SetDropdownMenu(AValue: TSCPopupMenu);
+    procedure SetEnabled(AValue: Boolean);
+    procedure SetIconName(const AValue: string);
+    procedure SetImageIndex(AValue: Integer);
+    procedure SetKind(AValue: TSCRibbonItemKind);
+    procedure SetSize(AValue: TSCRibbonItemSize);
+    procedure SetVisible(AValue: Boolean);
+    function  GetAction: TBasicAction;
+    procedure SetAction(AValue: TBasicAction);
+    procedure ActionChanged;
+  protected
+    function GetDisplayName: string; override;
+  public
+    /// <summary>클릭을 보낸다 — 처리기가 따로 있으면 그것, 아니면 연결된 액션을 실행한다.</summary>
+    procedure InvokeClick;
+    constructor Create(ACollection: TCollection); override;
+    destructor Destroy; override;
+
+    procedure Assign(ASource: TPersistent); override;
+
+    /// <summary>실제로 보여 줄 캡션 — 자체 값이 없으면 연결된 명령에서 가져온다.</summary>
+    /// <returns>캡션 문자열.</returns>
+    function DisplayCaption: string;
+    /// <summary>실제로 그릴 아이콘 이름 — 자체 값이 없으면 연결된 명령에서 가져온다.</summary>
+    /// <returns>SVG 아이콘 이름.</returns>
+    function DisplayIcon: string;
+    /// <summary>실제 활성 상태 — 명령이 비활성이면 아이템도 비활성이다.</summary>
+    /// <returns>활성이면 True.</returns>
+    function DisplayEnabled: Boolean;
+    /// <summary>실제 체크 상태 — 명령의 Checked 를 반영한다.</summary>
+    /// <returns>체크되어 있으면 True.</returns>
+    function DisplayChecked: Boolean;
+
+    /// <summary>이 아이템을 담은 그룹.</summary>
+    property Group: TSCRibbonGroup read GetGroup;
+    /// <summary>이 아이템이 속한 리본.</summary>
+    property Ribbon: TSCRibbon read GetRibbon;
+    /// <summary>마지막 배치에서 이 아이템이 차지한 사각형(클라이언트 좌표).</summary>
+    property Bounds: TRect read FBounds;
+    /// <summary>축소를 거쳐 실제로 그려진 크기.</summary>
+    property EffectiveSize: TSCRibbonItemSize read FEffSize;
+  published
+    /// <summary>연결할 액션. 캡션·활성·표시·힌트·아이콘·체크가 액션을 따라가고, 누르면 실행된다.</summary>
+    property Action: TBasicAction read GetAction write SetAction;
+    /// <summary>표시할 글자. 비우면 <see cref="CommandName"/> 의 캡션을 쓴다.</summary>
+    property Caption: string read FCaption write SetCaption;
+    /// <summary>토글 아이템의 눌림 상태.</summary>
+    property Checked: Boolean read FChecked write SetChecked default False;
+    /// <summary><c>rikGallery</c> 에서 고른 선택지의 인덱스.</summary>
+    property ChoiceIndex: Integer read FChoiceIndex write SetChoiceIndex default -1;
+    /// <summary><c>rikGallery</c> 가 늘어놓을 선택지들.</summary>
+    property Choices: TStrings read FChoices write SetChoices;
+    /// <summary>
+    ///   연결할 명령 이름(<c>TSCCommandManager</c> 기준). 캡션·아이콘·활성·체크를 위임한다.
+    /// </summary>
+    /// <remarks>
+    ///   주의: 명령을 연결해도 <see cref="OnClick"/> 은 <b>그대로 발생한다</b> — 명령은
+    ///   <c>OnClick</c> 을 대신하는 것이 아니라 그 앞에 하나 더 놓이는 것이다.
+    ///   같은 일을 두 번 시키지 않으려면 한쪽만 채운다
+    ///   (자세한 계약은 <see cref="TSCRibbon.ExecuteItem"/> 참조).
+    /// </remarks>
+    property CommandName: string read FCommandName write SetCommandName;
+    /// <summary><c>rikControl</c> 일 때 얹을 컨트롤.</summary>
+    property Control: TControl read FControl write SetControl;
+    /// <summary><c>rikControl</c> 의 폭(96DPI 논리값). 0 이면 컨트롤의 현재 폭.</summary>
+    property ControlWidth: Integer read FControlWidth write SetControlWidth default 0;
+    /// <summary>
+    ///   <c>rikDropdown</c> / <c>rikSplit</c> 이 펼칠 메뉴.
+    /// </summary>
+    /// <remarks>
+    ///   지정하지 않으면 <see cref="Choices"/> 로 메뉴를 만들고, 그것도 비어 있으면
+    ///   리본의 <c>OnItemDropdown</c> 이벤트만 발생한다. 셋 다 없으면 아무 일도 없다.
+    /// </remarks>
+    property DropdownMenu: TSCPopupMenu read FDropdownMenu write SetDropdownMenu;
+    /// <summary>
+    ///   큰 툴팁의 본문. 비우면 제목만 있는 한 줄짜리 툴팁이 뜬다.
+    /// </summary>
+    /// <remarks>
+    ///   주의: Office 의 툴팁은 '제목 + 설명 + 단축키' 세 줄이다. 이름만 다시 보여 주는
+    ///   툴팁은 정보가 없다 — 무엇을 하는 명령인지가 설명에 들어가야 한다.
+    /// </remarks>
+    property Description: string read FDescription write SetDescription;
+    /// <summary>활성 여부. 명령이 비활성이면 이 값과 무관하게 비활성이다.</summary>
+    property Enabled: Boolean read FEnabled write SetEnabled default True;
+    /// <summary>툴팁 제목으로 쓸 글. 비우면 캡션을 쓴다.</summary>
+    property Hint: string read FHint write SetHint;
+    /// <summary>SVG 아이콘 이름(전역 레지스트리 키).</summary>
+    property IconName: string read FIconName write SetIconName;
+    /// <summary>리본의 <c>Images</c> 안 인덱스. 지정하면 <see cref="IconName"/> 보다 우선.</summary>
+    property ImageIndex: Integer read FImageIndex write SetImageIndex default -1;
+    /// <summary>Alt 로 탐색할 때 이 아이템에 배지로 뜨는 글자.</summary>
+    property KeyTip: string read FKeyTip write SetKeyTip;
+    /// <summary>아이템 종류.</summary>
+    property Kind: TSCRibbonItemKind read FKind write SetKind default rikButton;
+    /// <summary>큰 툴팁 오른쪽에 적을 단축키 표기(예: <c>'Ctrl+V'</c>).</summary>
+    property ShortcutText: string read FShortcutText write SetShortcutText;
+    /// <summary>원하는 크기. 폭이 모자라면 리본이 더 낮출 수 있다.</summary>
+    property Size: TSCRibbonItemSize read FSize write SetSize default risMedium;
+    /// <summary>보이기 여부.</summary>
+    property Visible: Boolean read FVisible write SetVisible default True;
+
+    /// <summary>눌렸을 때. 명령을 연결했으면 명령이 먼저 실행되고, 그다음 이것이 발생한다.</summary>
+    /// <remarks>
+    ///   주의: <see cref="CommandName"/> 이 있어도 <b>건너뛰지 않는다</b> — "공통 동작 +
+    ///   이 자리에서만 더 하는 일" 을 함께 쓸 수 있다
+    ///   (자세한 계약은 <see cref="TSCRibbon.ExecuteItem"/> 참조).
+    /// </remarks>
+    property OnClick: TNotifyEvent read FOnClick write FOnClick;
+  end;
+
+  /// <summary>그룹 안의 아이템 목록.</summary>
+  TSCRibbonItems = class(TSCOwnedCollection)
+  private
+    function  GetItem(AIndex: Integer): TSCRibbonItem;
+    procedure SetItem(AIndex: Integer; AValue: TSCRibbonItem);
+  protected
+    /// <summary>이 컬렉션을 품은 리본. 없으면 <c>nil</c>.</summary>
+    /// <remarks>
+    ///   주의: 소유자를 직접 묻는다 — <c>Items[0].Ribbon</c> 처럼 <b>0번 항목을
+    ///   경유</b>하면 <c>Count &gt; 0</c> 가드가 필요해져
+    ///   <b>마지막 항목을 지울 때 화면이 갱신되지 않는다</b>. 컬렉션은 자기 소유자를
+    ///   알고 있으므로 항목 개수와 무관하게 리본을 찾을 수 있다.
+    /// </remarks>
+    /// <returns>소유 리본. 아직 붙지 않았으면 <c>nil</c>.</returns>
+    function  OwnerRibbon: TSCRibbon;
+    procedure Notify(AItem: TCollectionItem; AAction: TCollectionNotification); override;
+    procedure Update(AItem: TCollectionItem); override;
+  public
+    constructor Create(AOwner: TPersistent);
+
+    /// <summary>아이템을 하나 추가한다.</summary>
+    /// <returns>추가된 아이템.</returns>
+    function Add: TSCRibbonItem;
+    /// <summary>캡션·아이콘·크기를 지정해 단추를 추가한다.</summary>
+    /// <param name="ACaption">캡션.</param>
+    /// <param name="AIconName">SVG 아이콘 이름.</param>
+    /// <param name="ASize">원하는 크기.</param>
+    /// <returns>추가된 아이템.</returns>
+    function AddButton(const ACaption, AIconName: string;
+      ASize: TSCRibbonItemSize = risMedium): TSCRibbonItem;
+    /// <summary>구분선을 추가한다.</summary>
+    /// <returns>추가된 아이템.</returns>
+    function AddSeparator: TSCRibbonItem;
+
+    /// <summary>인덱스로 항목에 접근합니다.</summary>
+    property Items[AIndex: Integer]: TSCRibbonItem read GetItem write SetItem; default;
+  end;
+
+  /// <summary>탭 안의 명령 묶음. 캡션이 아래에 붙고, 폭이 모자라면 단계적으로 줄어든다.</summary>
+  TSCRibbonGroup = class(TCollectionItem)
+  private
+    FCaption: string;
+    FIconName: string;
+    FItems: TSCRibbonItems;
+    FKeyTip: string;
+    FShowLauncher: Boolean;
+    FVisible: Boolean;
+
+    FOnLauncherClick: TNotifyEvent;
+
+    { 배치 결과. }
+    FBounds: TRect;
+    FLauncherRect: TRect;
+    FState: TSCRibbonGroupState;
+    procedure SetKeyTip(const AValue: string);
+
+    function  GetRibbon: TSCRibbon;
+    function  GetTab: TSCRibbonTab;
+    procedure SetCaption(const AValue: string);
+    procedure SetIconName(const AValue: string);
+    procedure SetItems(AValue: TSCRibbonItems);
+    procedure SetShowLauncher(AValue: Boolean);
+    procedure SetVisible(AValue: Boolean);
+  protected
+    function GetDisplayName: string; override;
+  public
+    constructor Create(ACollection: TCollection); override;
+    destructor Destroy; override;
+
+    procedure Assign(ASource: TPersistent); override;
+
+    /// <summary>이 그룹을 담은 탭.</summary>
+    property Tab: TSCRibbonTab read GetTab;
+    /// <summary>이 그룹이 속한 리본.</summary>
+    property Ribbon: TSCRibbon read GetRibbon;
+    /// <summary>마지막 배치에서 그룹이 차지한 사각형.</summary>
+    property Bounds: TRect read FBounds;
+    /// <summary>마지막 배치에서 정해진 축소 단계.</summary>
+    property State: TSCRibbonGroupState read FState;
+  published
+    /// <summary>그룹 아래에 적히는 이름.</summary>
+    property Caption: string read FCaption write SetCaption;
+    /// <summary>접혔을 때(<c>rgsCollapsed</c>) 대표로 보여 줄 아이콘.</summary>
+    property IconName: string read FIconName write SetIconName;
+    /// <summary>하위 항목. 폼 디자이너의 컬렉션 편집기에서 편집합니다.</summary>
+    property Items: TSCRibbonItems read FItems write SetItems;
+    /// <summary>Alt 탐색용 배지 글자.</summary>
+    property KeyTip: string read FKeyTip write SetKeyTip;
+    /// <summary>True 면 그룹 오른쪽 아래에 대화상자 런처(작은 화살표)를 그린다.</summary>
+    property ShowLauncher: Boolean read FShowLauncher write SetShowLauncher default False;
+    /// <summary>보이기 여부.</summary>
+    property Visible: Boolean read FVisible write SetVisible default True;
+
+    /// <summary>대화상자 런처를 눌렀을 때.</summary>
+    property OnLauncherClick: TNotifyEvent read FOnLauncherClick write FOnLauncherClick;
+  end;
+
+  /// <summary>탭 안의 그룹 목록.</summary>
+  TSCRibbonGroups = class(TSCOwnedCollection)
+  private
+    function  GetItem(AIndex: Integer): TSCRibbonGroup;
+    procedure SetItem(AIndex: Integer; AValue: TSCRibbonGroup);
+  protected
+    /// <summary>이 컬렉션을 품은 리본. 없으면 <c>nil</c>.</summary>
+    /// <returns>소유 리본. 아직 붙지 않았으면 <c>nil</c>.</returns>
+    function  OwnerRibbon: TSCRibbon;
+    procedure Notify(AItem: TCollectionItem; AAction: TCollectionNotification); override;
+    procedure Update(AItem: TCollectionItem); override;
+  public
+    constructor Create(AOwner: TPersistent);
+
+    /// <summary>그룹을 하나 추가한다.</summary>
+    /// <param name="ACaption">그룹 이름.</param>
+    /// <returns>추가된 그룹.</returns>
+    function Add(const ACaption: string = ''): TSCRibbonGroup;
+
+    /// <summary>인덱스로 항목에 접근합니다.</summary>
+    property Items[AIndex: Integer]: TSCRibbonGroup read GetItem write SetItem; default;
+  end;
+
+  /// <summary>리본의 탭 하나.</summary>
+  TSCRibbonTab = class(TCollectionItem)
+  private
+    FCaption: string;
+    FContextColor: TColor;
+    FContextName: string;
+    FGroups: TSCRibbonGroups;
+    FKeyTip: string;
+    FVisible: Boolean;
+
+    { 배치 결과. }
+    FTabRect: TRect;
+    procedure SetKeyTip(const AValue: string);
+
+    function  GetRibbon: TSCRibbon;
+    procedure SetCaption(const AValue: string);
+    procedure SetContextColor(AValue: TColor);
+    procedure SetContextName(const AValue: string);
+    procedure SetGroups(AValue: TSCRibbonGroups);
+    procedure SetVisible(AValue: Boolean);
+  protected
+    function GetDisplayName: string; override;
+  public
+    constructor Create(ACollection: TCollection); override;
+    destructor Destroy; override;
+
+    procedure Assign(ASource: TPersistent); override;
+
+    /// <summary>이 탭이 속한 리본.</summary>
+    property Ribbon: TSCRibbon read GetRibbon;
+    /// <summary>마지막 배치에서 탭 머리가 차지한 사각형.</summary>
+    property TabRect: TRect read FTabRect;
+  published
+    /// <summary>탭 머리에 적히는 이름.</summary>
+    property Caption: string read FCaption write SetCaption;
+    /// <summary>
+    ///   컨텍스트 탭 묶음의 이름. 비어 있지 않으면 <b>컨텍스트 탭</b>이 되어
+    ///   탭 머리 위에 같은 이름끼리 묶인 색 띠가 얹힌다.
+    /// </summary>
+    /// <remarks>
+    ///   표를 고르면 '표 도구'가 나타나는 식으로 쓴다 — 상황에 따라
+    ///   <see cref="Visible"/> 를 켜고 끄면 된다.
+    /// </remarks>
+    property ContextName: string read FContextName write SetContextName;
+    /// <summary>컨텍스트 띠의 색. <c>clNone</c> 이면 테마 강조색.</summary>
+    property ContextColor: TColor read FContextColor write SetContextColor default clNone;
+    /// <summary>이 탭의 그룹들.</summary>
+    property Groups: TSCRibbonGroups read FGroups write SetGroups;
+    /// <summary>Alt 탐색용 배지 글자.</summary>
+    property KeyTip: string read FKeyTip write SetKeyTip;
+    /// <summary>보이기 여부. 컨텍스트 탭은 이 값으로 나타났다 사라진다.</summary>
+    property Visible: Boolean read FVisible write SetVisible default True;
+  end;
+
+  /// <summary>리본의 탭 목록.</summary>
+  TSCRibbonTabs = class(TSCOwnedCollection)
+  private
+    function  GetItem(AIndex: Integer): TSCRibbonTab;
+    procedure SetItem(AIndex: Integer; AValue: TSCRibbonTab);
+  protected
+    /// <summary>이 컬렉션을 품은 리본. 없으면 <c>nil</c>.</summary>
+    /// <returns>소유 리본. 아직 붙지 않았으면 <c>nil</c>.</returns>
+    function  OwnerRibbon: TSCRibbon;
+    procedure Notify(AItem: TCollectionItem; AAction: TCollectionNotification); override;
+    procedure Update(AItem: TCollectionItem); override;
+  public
+    constructor Create(AOwner: TPersistent);
+
+    /// <summary>탭을 하나 추가한다.</summary>
+    /// <param name="ACaption">탭 이름.</param>
+    /// <returns>추가된 탭.</returns>
+    function Add(const ACaption: string = ''): TSCRibbonTab;
+
+    /// <summary>인덱스로 항목에 접근합니다.</summary>
+    property Items[AIndex: Integer]: TSCRibbonTab read GetItem write SetItem; default;
+  end;
+
+  /// <summary>
+  ///   리본 — 탭·그룹·아이템으로 명령을 늘어놓고, <b>폭이 줄면 그룹이 단계적으로 몸을 줄인다.</b>
+  /// </summary>
+  /// <remarks>
+  ///   <code>
+  ///   var LTab := Ribbon.Tabs.Add('홈');
+  ///   var LGrp := LTab.Groups.Add('클립보드');
+  ///   LGrp.Items.AddButton('붙여넣기', 'clipboard', risLarge);
+  ///   LGrp.Items.AddButton('잘라내기', 'scissors', risMedium);
+  ///   LGrp.ShowLauncher := True;
+  ///   </code>
+  ///   <para>주의: <c>Align</c> 은 <c>alTop</c> 으로 두고 높이는 리본이 정한다 —
+  ///   탭 줄·그룹 영역·컨텍스트 띠가 켜지고 꺼짐에 따라 필요한 높이가 달라진다.</para>
+  /// </remarks>
+  [ComponentPlatforms(pfidWindows)]
+  TSCRibbon = class(TSCCustomControl, ISCAccessible)
+  private
+    FActiveTabIndex: Integer;
+    FApplicationCaption: string;
+    FBackstage: TSCBackstage;
+    FGroupHeight: Integer;
+    FImages: TSCImageList;
+    FMinimized: Boolean;
+    FQuickAccess: TSCRibbonItems;
+    FShowApplicationButton: Boolean;
+    FShowQuickAccess: Boolean;
+    FTabs: TSCRibbonTabs;
+
+    FOnApplicationClick: TNotifyEvent;
+    FOnGroupLauncherClick: TSCRibbonGroupEvent;
+    FOnItemClick: TSCRibbonItemEvent;
+    FOnItemDropdown: TSCRibbonItemEvent;
+    FOnTabChange: TNotifyEvent;
+
+    { 배치 결과 — 그리기·히트 테스트가 공유한다. }
+    FAppRect: TRect;
+    FContextBandRect: TRect;
+    FGroupAreaRect: TRect;
+    FLayoutValid: Boolean;
+    FMinButtonRect: TRect;
+    FQatCustomRect: TRect;
+    FQatRect: TRect;
+    FTabStripRect: TRect;
+
+    { 상호작용 상태. }
+    FHotGroup: TSCRibbonGroup;
+    FHotItem: TSCRibbonItem;
+    FHotTab: Integer;
+    FPressedItem: TSCRibbonItem;
+    { 주의: 키보드 포커스가 앉은 아이템. nil 이면 <b>탭 줄</b>에 있다(리본에 포커스가 있는 동안).
+      hot(마우스)과 <b>따로</b> 둔다 — 마우스가 지나가도 키보드 자리는 움직이지 않아야 한다. }
+    FKeyItem: TSCRibbonItem;
+    { ExecuteItem 이 지금 돌리고 있는 항목. 콜백이 그 항목을 지우면 ItemRemoved 가 nil 로 내린다. }
+    FExecutingItem: TSCRibbonItem;
+    { 마지막 마우스 자리 — 갤러리 단추처럼 '아이템 안의 어느 조각'을 강조할 때 쓴다. }
+    FMouseX: Integer;
+    FMouseY: Integer;
+
+    { Alt 를 단독으로 눌렀는지 — 다른 키가 끼면 취소된다(Alt+Tab 등에서 배지가 뜨지 않게). }
+    FAltAlone: Boolean;
+
+    { 주의: 키팁 2단계 — Alt→탭 글자를 받으면 그 탭으로 '들어가서' 다음 글자를
+      아이템 키팁으로 해석한다. -1 이면 1단계(탭 선택 단계). }
+    FKeyTipTab: Integer;
+    FKeyTipStage: TSCRibbonKeyTipStage;
+    { 접힌 리본에서 탭을 눌러 잠시만 펼친 상태. 실행하거나 밖을 누르면 도로 접힌다. }
+    FTempExpanded: Boolean;
+    { 잠시 펼치느라 Align 을 alNone 으로 바꿔 두었는지(되돌릴 때 필요). }
+    FFloatRestore: Boolean;
+    { 드롭다운 팝업이 떠 있는 동안 세는 깊이 — 그 사이의 클릭은 '바깥'이 아니다. }
+    FPopupDepth: Integer;
+
+    procedure CMMouseLeave(var AMessage: TMessage); message CM_MOUSELEAVE;
+    procedure CMDialogChar(var AMsg: TCMDialogChar); message CM_DIALOGCHAR;
+
+    function  GetActiveTab: TSCRibbonTab;
+    procedure SetActiveTabIndex(AValue: Integer);
+    procedure SetApplicationCaption(const AValue: string);
+    function  DisplayApplicationCaption: string;
+    procedure SetBackstage(AValue: TSCBackstage);
+    procedure SetGroupHeight(AValue: Integer);
+    procedure SetImages(AValue: TSCImageList);
+    procedure SetMinimized(AValue: Boolean);
+    procedure SetQuickAccess(AValue: TSCRibbonItems);
+    procedure SetShowApplicationButton(AValue: Boolean);
+    procedure SetShowQuickAccess(AValue: Boolean);
+    procedure SetTabs(AValue: TSCRibbonTabs);
+
+    function  ScF(AValue: Single): Single;
+
+    { --- 컬렉션이 알려 오는 삭제 --- }
+    /// <summary>아이템이 해제되기 직전에 컬렉션이 부른다 — 그것을 가리키던 상태를 끊는다.</summary>
+    /// <remarks>
+    ///   주의: <b>이 통보가 없어서 해제된 객체를 역참조했다.</b> <c>FHotItem</c> ·
+    ///   <c>FPressedItem</c> 은 마우스 경로에서만 지워졌는데, 마우스가 아이템 위에 있는
+    ///   채로 그것을 코드로 지우면(갤러리 항목 제거·명령에 따른 탭 재구성·
+    ///   <c>OnItemClick</c> 안에서의 자기 삭제) 다음 <c>MouseMove</c> 가
+    ///   <c>FHotItem.Kind</c> 를 읽었다. <c>Assigned</c> 는 해제된 포인터를 걸러내지 못한다.
+    /// </remarks>
+    /// <param name="AItem">해제되는 아이템.</param>
+    procedure ItemRemoved(AItem: TSCRibbonItem); virtual;
+    /// <summary>그룹이 해제되기 직전에 컬렉션이 부른다 — 그것을 가리키던 상태를 끊는다.</summary>
+    /// <param name="AGroup">해제되는 그룹.</param>
+    procedure GroupRemoved(AGroup: TSCRibbonGroup); virtual;
+    /// <summary>탭 목록이 바뀐 뒤 활성 탭 번호를 범위 안으로 되돌린다.</summary>
+    /// <remarks>
+    ///   주의: 탭을 지우면 <c>FActiveTabIndex</c> 가 범위를 벗어난 채 남아
+    ///   <see cref="TSCRibbon.ActiveTab"/> 이 <c>nil</c> 이 됐다 — AV 는 나지 않지만
+    ///   <b>리본 본문이 통째로 비었다</b>. 세터는 clamp 하는데 삭제 경로가 세터를
+    ///   거치지 않는 것이 원인이었다.
+    /// </remarks>
+    procedure ValidateActiveTab; virtual;
+
+    { --- 배치 --- }
+    procedure Relayout;
+    procedure LayoutTabStrip;
+    procedure LayoutGroups;
+    /// <summary>
+    ///   지금 보이지 않는 탭(과 접힌 상태의 모든 탭)의 아이템 자리를 비우고,
+    ///   얹은 컨트롤을 숨긴다.
+    /// </summary>
+    procedure HideInactiveItems;
+    function  MeasureGroup(AGroup: TSCRibbonGroup; AState: TSCRibbonGroupState): Integer;
+    procedure PlaceGroupItems(AGroup: TSCRibbonGroup; const ARect: TRect);
+    function  MeasureItem(AItem: TSCRibbonItem; ASize: TSCRibbonItemSize): Integer;
+    function  HasContextTabs: Boolean;
+
+    { --- 렌더 --- }
+    procedure PaintTabStrip;
+    procedure PaintContextBand;
+    procedure PaintQuickAccess;
+    procedure PaintGroupArea;
+    procedure PaintGroup(AGroup: TSCRibbonGroup);
+    procedure PaintItem(AItem: TSCRibbonItem; AGroup: TSCRibbonGroup);
+    procedure PaintKeyTip(const ARect: TRect; const AText: string;
+      AStage: TSCRibbonKeyTipStage);
+
+    { --- 동작 --- }
+    function  BuildItemHint(AItem: TSCRibbonItem): string;
+    /// <summary>
+    ///   접힌 리본을 <b>본문 위에 떠 있는 판으로</b> 잠시 펼친다(Office 관례).
+    /// </summary>
+    procedure BeginTempExpand;
+    procedure CollapseTemporary;
+    /// <summary>
+    ///   전환 동안 부모의 <b>재도색을 아예 멈춘다</b>. 반드시 <see cref="EndLayoutFreeze"/>
+    ///   와 짝지어 쓴다.
+    /// </summary>
+    /// <remarks>
+    ///   주의: 리본이 <b>줄어들 때만</b> 검게 번쩍인 이유는, 줄어드는 쪽에서만 '아무도 아직
+    ///   칠하지 않은 영역' 이 생기기 때문이다(커질 때는 리본이 그 자리를 직접 칠한다).
+    ///   전환이 끝난 뒤 다시 그리게 해서는 늦다 — 재배치 중의 <c>SetWindowPos</c> 가
+    ///   그 중간 상태를 이미 화면에 올린다. DWM 합성 타이밍에 따라 올라가기도 하고 아니기도
+    ///   해서 <b>어떤 때는 깜빡이고 어떤 때는 안 깜빡였다</b>.
+    ///   그래서 중간 프레임이 <b>생기지 않게</b> 막고, 끝난 뒤 한 번만 그린다
+    ///   (<c>TSCErdViewer</c>·<c>TSCPageControl</c> 이 쓰는 것과 같은 관용구).
+    /// </remarks>
+    procedure BeginLayoutFreeze;
+    /// <summary>재도색을 다시 켜고 부모·형제를 한 번에 동기 재도색한다.</summary>
+    procedure EndLayoutFreeze;
+    /// <summary>
+    ///   떠 있는 리본 <b>바깥</b>을 눌렀으면 도로 접는다. 마우스 훅이 부른다.
+    /// </summary>
+    /// <param name="AScreenPt">눌린 화면 좌표.</param>
+    procedure CollapseIfOutside(const AScreenPt: TPoint);
+    /// <summary>아이템 하나를 실행한다 — 명령·아이템 이벤트·리본 이벤트를 <b>모두</b> 부른다.</summary>
+    /// <remarks>
+    ///   <para>주의: <b>실행 통로는 셋이고 서로를 막지 않는다.</b> 순서는 아래와 같다.</para>
+    ///   <para>1. <see cref="TSCRibbonItem.CommandName"/> 이 가리키는 명령 —
+    ///   앱 전역에서 뜻이 같은 동작.<br/>
+    ///   2. <see cref="TSCRibbonItem.OnClick"/> — <b>이 아이템에만</b> 있는 처리.<br/>
+    ///   3. <see cref="TSCRibbon.OnItemClick"/> — 어느 아이템이 눌렸든 지나가는 자리
+    ///   (로깅·통계 등).</para>
+    ///   <para>주의: <b>명령이 붙어 있어도 <c>OnClick</c> 을 건너뛰지 않는다.</b> 건너뛰면
+    ///   <c>CommandName</c> 을 채우는 순간 <c>OnClick</c> 이 <b>조용히 죽은 코드</b>가 된다 —
+    ///   컴파일도 통과하고 화면도 멀쩡한데 하던 일만 사라지므로 알아채기가 대단히 어렵다.
+    ///   둘을 함께 채우는 것은 마이그레이션 중에 자연스럽고, "공통 동작 + 이 자리에서만
+    ///   더 하는 일" 이라는 조합 자체가 쓸모 있다. <b>같은 일을 두 번 시키고 싶지 않으면
+    ///   한쪽만 채운다</b> — 컨트롤은 그것을 대신 판단하지 않는다.</para>
+    ///   <para>토글(<c>rikToggle</c>)의 체크 상태는 명령이 있으면 <b>명령이 갖는다</b> —
+    ///   컨트롤이 먼저 뒤집으면 명령의 상태와 어긋난다.</para>
+    /// </remarks>
+    /// <param name="AItem">실행할 아이템. <c>nil</c> 이거나 비활성이면 아무 일도 하지 않는다.</param>
+    /// <summary>지금 탭에서 <b>키보드로 갈 수 있는</b> 아이템을 화면 순서대로 모은다.</summary>
+    /// <remarks>
+    ///   주의: <b>그릴 때와 같은 조건으로 거른다</b> — 배치되지 않았거나(<c>Bounds</c> 가 비었거나)
+    ///   숨겨졌거나 비활성인 것, 구분선은 뺀다. 얹은 컨트롤(<c>rikControl</c>)도 뺀다 —
+    ///   그 컨트롤이 스스로 포커스를 받으므로 리본이 대신 잡으면 두 겹이 된다.
+    ///   화면에 없는 것에 포커스가 가면 <b>어디에 있는지 알 수 없게 된다.</b>
+    /// </remarks>
+    /// <returns>화면 순서(그룹 → 아이템)대로 늘어놓은 배열. 없으면 빈 배열.</returns>
+    function  KeyItems: TArray<TSCRibbonItem>;
+    /// <summary>키보드 자리를 <paramref name="ADelta"/> 만큼 옮긴다.</summary>
+    /// <param name="ADelta">+1 다음, -1 이전.</param>
+    procedure MoveKeyItem(ADelta: Integer);
+    /// <summary>키보드 자리를 지정 아이템으로 옮기고 다시 그린다.</summary>
+    /// <param name="AItem">앉힐 아이템. <c>nil</c> 이면 탭 줄로 올라간다.</param>
+    procedure SetKeyItem(AItem: TSCRibbonItem);
+    /// <summary>좌표 없이 아이템을 활성화한다 — 키보드·접근성이 쓰는 기본 동작.</summary>
+    /// <remarks>
+    ///   주의: 마우스는 <b>아이템 안 어디를</b> 눌렀는지까지 보고 갈라지지만(갤러리 칸,
+    ///   split 의 화살표) 키보드에는 그 좌표가 없다. 여기서는 <b>주 동작</b>을 고른다 —
+    ///   메뉴를 여는 것이 본업인 종류만 펼치고 나머지는 실행한다.
+    ///   펼침을 명시적으로 원하면 Alt+↓ 또는 F4 를 쓴다.
+    /// </remarks>
+    /// <param name="AItem">활성화할 아이템. <c>nil</c> 이거나 비활성이면 아무 일도 없다.</param>
+    procedure ActivateItem(AItem: TSCRibbonItem);
+    procedure ExecuteItem(AItem: TSCRibbonItem);
+    function  GalleryCellAt(AItem: TSCRibbonItem; AX: Integer): Integer;
+    /// <summary>
+    ///   갤러리 오른쪽 단추 띠(▲▼⌄)가 차지하는 영역. 갤러리가 아니면 빈 사각형.
+    /// </summary>
+    function  GalleryButtonStrip(AItem: TSCRibbonItem): TRect;
+    /// <summary>
+    ///   좌표가 갤러리의 어느 단추 위인지. 0=위로, 1=아래로, 2=펼침, -1=아님.
+    /// </summary>
+    function  GalleryButtonAt(AItem: TSCRibbonItem; AX, AY: Integer): Integer;
+    /// <summary>갤러리를 좌우로 굴린다(칸 하나씩).</summary>
+    /// <param name="AItem">대상 갤러리 아이템.</param>
+    /// <param name="ADelta">-1=왼쪽, +1=오른쪽.</param>
+    procedure ScrollGallery(AItem: TSCRibbonItem; ADelta: Integer);
+    procedure ShowGalleryDropdown(AItem: TSCRibbonItem);
+    procedure ShowGroupDropdown(AGroup: TSCRibbonGroup);
+    /// <summary>QAT 오른쪽 끝 '사용자 지정' 메뉴를 펼친다.</summary>
+    procedure ShowQuickAccessMenu;
+    /// <summary>
+    ///   메뉴를 띄우되 그동안 <c>FPopupDepth</c> 를 올려 둔다 — 떠 있는 리본이
+    ///   메뉴 클릭을 '바깥 클릭' 으로 오해해 먼저 접히는 것을 막는다.
+    /// </summary>
+    /// <param name="AMenu">띄울 메뉴.</param>
+    /// <param name="AX">화면 X.</param>
+    /// <param name="AY">화면 Y.</param>
+    procedure PopupMenuAt(AMenu: TSCPopupMenu; AX, AY: Integer);
+    /// <summary>
+    ///   아이템의 드롭다운을 펼친다. <c>DropdownMenu</c> → <c>Choices</c> →
+    ///   <c>OnItemDropdown</c> 순으로 찾아 첫 번째로 있는 것을 쓴다.
+    /// </summary>
+    procedure ShowItemDropdown(AItem: TSCRibbonItem);
+    /// <summary>
+    ///   split 단추에서 <b>화살표 쪽</b>이 차지하는 영역. split 이 아니면 빈 사각형.
+    /// </summary>
+    /// <remarks>
+    ///   주의: 큰 단추는 아래 띠, 작은/보통 단추는 오른쪽 띠다 — Office 와 같다.
+    ///   본문과 화살표가 서로 다른 동작을 하므로 두 영역은 반드시 나뉘어야 한다.
+    /// </remarks>
+    function  SplitArrowRect(AItem: TSCRibbonItem): TRect;
+
+    { --- UIA(접근성) 보조 --- }
+    /// <summary>UIA 요소 Id 로 아이템을 되찾는다. 못 찾으면 nil.</summary>
+    function  UIAItemById(AId: Integer): TSCRibbonItem;
+    /// <summary>UIA 요소 Id 로 (접힌) 그룹을 되찾는다. 못 찾으면 nil.</summary>
+    function  UIAGroupById(AId: Integer): TSCRibbonGroup;
+    /// <summary>클라이언트 사각형을 화면 좌표로 옮긴다(UIA 는 화면 좌표를 쓴다).</summary>
+    function  UIAScreenRect(const ARect: TRect): TRect;
+    function  IsQuickAccessStored: Boolean;
+    function  IsTabsStored: Boolean;
+  protected
+    /// <summary>디자인 중 그 점의 탭·단추.</summary>
+    function  DesignItemAt(AX, AY: Integer): TPersistent; override;
+    /// <summary>디자인 중 탭을 누르면 그것으로 넘긴다.</summary>
+    procedure DesignItemClick(AItem: TPersistent); override;
+    procedure DblClick; override;
+    function  DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
+      AMousePos: TPoint): Boolean; override;
+    procedure DoContextPopup(AMousePos: TPoint; var AHandled: Boolean); override;
+    procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
+    procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
+    procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
+    procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
+    procedure Resize; override;
+    /// <summary>글꼴·배율이 바뀌어 <b>글자 폭이 달라졌을 때</b> 배치를 버린다.</summary>
+    /// <remarks>
+    ///   주의: 리본은 항목·그룹 폭을 <c>MeasureItem</c>/<c>MeasureGroup</c> 으로 <b>재서
+    ///   들고 있다</b>(<c>FLayoutValid</c>). 조상의 기본 구현은 다시 그리기만 하므로,
+    ///   이 훅을 세우지 않으면 글꼴이 바뀌어도 <b>옛 글자 폭으로 잡은 폭</b>이 그대로 남아
+    ///   캡션이 잘린다 — 긴 항목에서만 드러나 원인을 배치가 아닌 곳에서 찾게 된다.
+    ///   주의: <c>ChangeScale</c> 도 이 훅을 거치므로 DPI 변경까지 함께 덮인다.
+    /// </remarks>
+    procedure MetricsChanged; override;
+    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    /// <summary>
+    ///   키보드로 리본을 훑고 실행한다 — ←/→ 이동, ↓ 진입, ↑·Esc 복귀, Enter/Space 실행.
+    /// </summary>
+    /// <remarks>
+    ///   주의: <b>키보드로 리본에 들어올 수 있어야 한다</b> — <see cref="UIAElements"/> 가 빠른
+    ///   실행 도구 모음·탭·그룹·아이템을 내므로, 키 처리가 없으면 <b>스크린 리더에는 다 읽히는데
+    ///   조작할 방법이 없는</b> 상태가 된다(툴바와 같은 규칙).
+    ///   <para>자리는 두 층이다 — <b>탭 줄</b>과 <b>아이템</b>. ←/→ 는 그 층 안에서 옮기고,
+    ///   ↓ 로 탭 줄에서 아이템으로 내려가며 ↑ 로 돌아온다. 접혀 있으면 ↓ 가 먼저 펼친다
+    ///   (Office 관례).</para>
+    ///   <para>빠른 실행 도구 모음은 이 순회에 넣지 않았다 — 키팁(Alt)으로 닿는 자리이고,
+    ///   화살표 순회에 끼우면 탭과 아이템 사이에 세 번째 층이 생겨 어디 있는지 알기 어려워진다.</para>
+    /// </remarks>
+    /// <param name="AKey">눌린 가상 키 코드. 처리했으면 0 으로 지운다.</param>
+    /// <param name="AShift">보조 키 상태.</param>
+    procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
+    /// <summary>키팁 배지가 떠 있는 동안 <b>Alt 없는 맨 글자</b>를 키팁으로 받는다.</summary>
+    /// <remarks>
+    ///   Alt 를 누른 채 친 글자는 <c>CM_DIALOGCHAR</c> 로 따로 들어온다 — 여기 오는 것은
+    ///   Alt 를 뗀 뒤 이어 치는 글자다(Office 의 Alt→H→B 와 같은 흐름).
+    /// </remarks>
+    /// <param name="AKey">눌린 문자. 처리했으면 <c>#0</c> 으로 지운다.</param>
+    procedure KeyPress(var AKey: Char); override;
+    /// <summary>Alt 를 <b>단독으로</b> 눌렀다 떼면 키팁 배지를 켜고 끈다.</summary>
+    /// <remarks>
+    ///   주의: <b>일반 <c>TForm</c> 에 얹힌 리본도 배지를 띄운다</b> — 배지가 안 뜨면 키팁은
+    ///   <b>어떤 글자인지 이미 아는 사람만</b> 쓸 수 있고, 배울 방법이 없다.
+    ///   <para>리본이 포커스를 가지므로(<see cref="KeyDown"/>) 자기 포커스일 때는
+    ///   스스로 받는다. <b>포커스가 다른 컨트롤에 있을 때까지</b> 잡으려면
+    ///   여전히 <see cref="TSCRibbonForm"/> 이 필요하다 — Alt 는 포커스를 가진 창에만 간다.</para>
+    /// </remarks>
+    /// <param name="AKey">떼어진 가상 키 코드.</param>
+    /// <param name="AShift">보조 키 상태.</param>
+    procedure KeyUp(var AKey: Word; AShift: TShiftState); override;
+    procedure DoEnter; override;
+    procedure DoExit; override;
+    procedure WMGetDlgCode(var AMessage: TWMGetDlgCode); message WM_GETDLGCODE;
+    /// <summary>
+    ///   얹은 컨트롤이 둥근 모서리 바깥을 메울 때 물어보는 '실제로 칠하는 색'.
+    /// </summary>
+    /// <returns>그룹 영역의 배경색.</returns>
+    function  PaintedBgColor: TColor; override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+
+    /// <summary>현재 테마 색을 리본 전체에 다시 적용합니다.</summary>
+    procedure ApplyTheme; override;
+
+    /// <summary>배치를 다시 계산하게 한다(다음 그리기에서 반영).</summary>
+    procedure InvalidateLayout;
+
+    /// <summary>리본이 필요로 하는 높이. <c>Align=alTop</c> 이면 이 값으로 맞춰진다.</summary>
+    /// <returns>픽셀 높이.</returns>
+    function CalcHeight: Integer;
+
+    /// <summary>좌표 위의 아이템을 찾는다.</summary>
+    /// <param name="AX">클라이언트 X.</param>
+    /// <param name="AY">클라이언트 Y.</param>
+    /// <returns>찾은 아이템. 없으면 nil.</returns>
+    function ItemAt(AX, AY: Integer): TSCRibbonItem;
+    /// <summary>좌표 위의 탭 인덱스를 찾는다.</summary>
+    /// <param name="AX">클라이언트 X.</param>
+    /// <param name="AY">클라이언트 Y.</param>
+    /// <returns>탭 인덱스. 없으면 -1.</returns>
+    function TabAt(AX, AY: Integer): Integer;
+
+    /// <summary>
+    ///   키팁 1단계를 시작한다 — 탭 글자 배지만 보인다. 보통 호스트 폼이
+    ///   Alt 키를 뗀 순간 호출한다(<see cref="TSCRibbonForm"/> 이 이미 한다).
+    /// </summary>
+    procedure BeginKeyTips;
+    /// <summary>키팁을 끝낸다(배지를 거둔다).</summary>
+    procedure EndKeyTips;
+
+    /// <summary>
+    ///   아이템을 빠른 실행 도구 모음에 넣는다. 같은 명령·같은 캡션이 이미 있으면
+    ///   아무 일도 하지 않는다.
+    /// </summary>
+    /// <param name="AItem">원본 아이템. 속성만 복사되며 원본은 그대로 둔다.</param>
+    /// <returns>새로 만든 QAT 아이템. 이미 있었으면 그 아이템.</returns>
+    function AddToQuickAccess(AItem: TSCRibbonItem): TSCRibbonItem;
+    /// <summary>빠른 실행 도구 모음에서 아이템을 뺀다.</summary>
+    /// <param name="AItem">QAT 안의 아이템. 다른 곳의 아이템이면 무시한다.</param>
+    procedure RemoveFromQuickAccess(AItem: TSCRibbonItem);
+    /// <summary>이 아이템과 같은 것이 이미 QAT 에 있는지.</summary>
+    /// <param name="AItem">확인할 아이템.</param>
+    /// <returns>있으면 그 QAT 아이템, 없으면 nil.</returns>
+    function FindInQuickAccess(AItem: TSCRibbonItem): TSCRibbonItem;
+
+    { ISCAccessible — 화면 리더·UI 자동화에 탭>그룹>아이템 3계층을 그대로 노출한다. }
+    function  UIARole: TSCUIARole;
+    function  UIAName: string;
+    function  UIAValue: string;
+    function  UIASelectionKey: NativeInt; override;
+    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAEnabled: Boolean;
+    procedure UIAInvoke;
+    function  UIAToggleState: TSCUIAToggle;
+    procedure UIAToggle;
+    function  UIAReadOnly: Boolean;
+    procedure UIASetValue(const AValue: string);
+    function  UIAElements: TSCUIAElements;
+    procedure UIAElementInvoke(const AId: Integer);
+    procedure UIAElementSelect(const AId: Integer);
+    procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
+    function  UIASelected: Boolean;
+    procedure UIASelectSelf;
+    procedure UIAElementToggle(const AId: Integer);
+    function  UIARange: TSCUIARange;
+    procedure UIARangeSetValue(const AValue: Double);
+    function  UIAExpanded: Boolean;
+    procedure UIAExpandSelf(const AExpand: Boolean);
+    function  UIACanSelectMultiple: Boolean;
+    /// <summary>
+    ///   키팁 단계에서 글자 하나를 처리한다. 1단계면 탭을 고르고 2단계로 넘어가며,
+    ///   2단계면 그 탭의 아이템·그룹을 찾아 실행한다.
+    /// </summary>
+    /// <param name="AChar">눌린 글자(대소문자 무관).</param>
+    /// <returns>이 글자를 소비했으면 True.</returns>
+    function ProcessKeyTip(AChar: Char): Boolean;
+
+    /// <summary>지금 보이는 탭.</summary>
+    property ActiveTab: TSCRibbonTab read GetActiveTab;
+    /// <summary>지금 키팁 단계.</summary>
+    property KeyTipStage: TSCRibbonKeyTipStage read FKeyTipStage;
+  published
+    /// <summary>보이는 탭의 인덱스.</summary>
+    property ActiveTabIndex: Integer read FActiveTabIndex write SetActiveTabIndex default 0;
+    /// <summary>애플리케이션 단추의 글자. 비우면(기본) 현재 언어의 번역을 쓴다.</summary>
+    /// <remarks>
+    ///   주의: 값을 넣으면 <b>번역보다 앞선다</b> — 앱이 정한 이름(예: 제품명)을 쓰려는 것이므로
+    ///   언어를 바꿔도 그대로 둔다. 번역을 따르게 하려면 <b>비워 둔다</b>.
+    /// </remarks>
+    property ApplicationCaption: string read FApplicationCaption write SetApplicationCaption;
+    /// <summary>
+    ///   파일 단추를 눌렀을 때 펼칠 백스테이지. 지정하지 않으면
+    ///   <see cref="OnApplicationClick"/> 만 발생한다.
+    /// </summary>
+    property Backstage: TSCBackstage read FBackstage write SetBackstage;
+    /// <summary>그룹 영역의 높이(96DPI 논리값). 기본 92.</summary>
+    property GroupHeight: Integer read FGroupHeight write SetGroupHeight default 92;
+    /// <summary>아이템이 <c>ImageIndex</c> 로 참조할 이미지 목록.</summary>
+    property Images: TSCImageList read FImages write SetImages;
+    /// <summary>True 면 탭 줄만 남기고 그룹 영역을 접는다.</summary>
+    property Minimized: Boolean read FMinimized write SetMinimized default False;
+    /// <summary>빠른 실행 도구 모음에 놓을 아이템들.</summary>
+    property QuickAccess: TSCRibbonItems read FQuickAccess write SetQuickAccess stored IsQuickAccessStored;
+    /// <summary>True(기본)면 왼쪽 위에 애플리케이션 단추를 그린다.</summary>
+    property ShowApplicationButton: Boolean read FShowApplicationButton
+      write SetShowApplicationButton default True;
+    /// <summary>True(기본)면 빠른 실행 도구 모음을 그린다.</summary>
+    property ShowQuickAccess: Boolean read FShowQuickAccess write SetShowQuickAccess default True;
+    /// <summary>탭 목록.</summary>
+    property Tabs: TSCRibbonTabs read FTabs write SetTabs stored IsTabsStored;
+
+    /// <summary>애플리케이션 단추를 눌렀을 때(백스테이지를 여는 자리).</summary>
+    property OnApplicationClick: TNotifyEvent read FOnApplicationClick write FOnApplicationClick;
+    /// <summary>어느 그룹이든 대화상자 런처를 눌렀을 때.</summary>
+    property OnGroupLauncherClick: TSCRibbonGroupEvent read FOnGroupLauncherClick
+      write FOnGroupLauncherClick;
+    /// <summary>어느 아이템이든 눌렸을 때 — 아이템의 명령·<c>OnClick</c> 이 <b>모두 끝난 뒤</b>.</summary>
+    /// <remarks>
+    ///   주의: 아이템별 처리가 아니라 <b>지나가는 자리</b>다(로깅·통계·상태표시줄 갱신).
+    ///   아이템 하나에만 있는 동작은 <see cref="TSCRibbonItem.OnClick"/> 에 둔다.
+    /// </remarks>
+    property OnItemClick: TSCRibbonItemEvent read FOnItemClick write FOnItemClick;
+    /// <summary>
+    ///   드롭다운/split 아이템의 화살표를 눌렀을 때. <c>DropdownMenu</c> 도
+    ///   <c>Choices</c> 도 없을 때만 발생하므로, 메뉴를 그때그때 만들어 띄우는 자리다.
+    /// </summary>
+    property OnItemDropdown: TSCRibbonItemEvent read FOnItemDropdown write FOnItemDropdown;
+    /// <summary>보이는 탭이 바뀌었을 때.</summary>
+    property OnTabChange: TNotifyEvent read FOnTabChange write FOnTabChange;
+
+    /// <summary>리본은 폼 위에 붙는 것이 기본이다.</summary>
+    property Align default alTop;
+    property Anchors;
+    property Color;
+    property Font;
+    property ParentFont;
+    property PopupMenu;
+    property ShowHint;
+    property Visible;
+    /// <summary>리본은 촘촘한 밀도가 기본이다.</summary>
+    property Density default cdCompact;
+  end;
+
+  /// <summary>
+  ///   주의: <b>캡션 병합형</b> 리본 폼 — 빠른 실행 도구 모음이 <b>제목 표시줄 안</b>에
+  ///   들어간다(Office·DevExpress <c>TdxRibbonForm</c> 과 같은 모양).
+  /// </summary>
+  /// <remarks>
+  ///   <para>OS 캡션을 지우고 클라이언트 영역에 캡션을 그리는 일은 이미
+  ///   <see cref="TSCFramelessForm"/> 이 하고 있다 — 여기서 다시 만들지 않는다.
+  ///   QAT 는 캡션바가 이미 제공하는 <b>호스트 버튼</b>(<c>CaptionButtons</c>)으로
+  ///   옮겨 그린다. 리본 자신의 QAT 줄은 꺼서 한 줄(약 26px)을 돌려받는다.</para>
+  ///   <para>주의: NC 영역에 D2D 캡션을 그리는 <see cref="TSCForm"/> 방식으로는 이 모양을
+  ///   낼 수 없다 — Win11 DWM 이 그 위를 덮는다. 그래서 조상을 프레임리스로 잡는다.</para>
+  /// </remarks>
+  TSCRibbonCaptionForm = class(TSCFramelessForm)
+  private
+    FRibbon: TSCRibbon;
+
+    /// <summary>QAT 아이템을 캡션 호스트 버튼으로 옮겨 담는다.</summary>
+    procedure SyncQuickAccessToCaption;
+    /// <summary>캡션에 얹힌 QAT 버튼을 눌렀을 때 원래 리본 아이템을 실행한다.</summary>
+    procedure CaptionQatClick(ASender: TObject);
+  protected
+    procedure InitializeNewForm; override;
+    procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
+  public
+    /// <summary>
+    ///   리본의 QAT 를 제목 표시줄로 옮겨 다시 그린다. <c>Ribbon.QuickAccess</c> 를
+    ///   코드로 바꾼 뒤 한 번 부르면 된다.
+    /// </summary>
+    procedure RefreshMergedCaption;
+
+    /// <summary>이 폼이 소유한 리본.</summary>
+    property Ribbon: TSCRibbon read FRibbon;
+  end;
+
+  /// <summary>
+  ///   리본을 캡션 자리까지 끌어올린 폼. 리본 탭이 제목 표시줄과 한 줄로 합쳐집니다.
+  /// </summary>
+  TSCRibbonForm = class(TSCForm)
+  private
+    FRibbon: TSCRibbon;
+    { 주의: Alt 를 '단독으로' 눌렀다 떼었는지. Alt+H 처럼 조합이면 False 가 되어
+      Alt 를 떼는 순간 키팁이 꺼지는 일이 없다. }
+    FAltAlone: Boolean;
+  protected
+    procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
+    procedure KeyPress(var AKey: Char); override;
+    procedure KeyUp(var AKey: Word; AShift: TShiftState); override;
+  public
+    /// <summary>
+    ///   <c>.dfm</c> 없이 폼을 만듭니다. 리본과 캡션 병합에 필요한 초기화를 함께 합니다.
+    /// </summary>
+    constructor CreateNew(AOwner: TComponent; ADummy: Integer = 0); override;
+
+    /// <summary>이 폼이 소유한 리본.</summary>
+    property Ribbon: TSCRibbon read FRibbon;
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  SCLang,
+  System.SysUtils,
+  System.Math,
+  System.Generics.Collections,
+  Winapi.Windows,
+  Vcl.Forms,
+  SCCanvas,
+  SCCaptionBar,    { 병합형 폼이 QAT 를 얹는 캡션 호스트 버튼 }
+  SCCommand,
+  SCSvg;
+{$ENDREGION}
+
+
+var
+  { 주의: 잠시 펼쳐 떠 있는 리본. 마우스 훅이 '어느 리본을 접어야 하는지' 알려면 필요하다.
+    떠 있을 수 있는 리본은 한 번에 하나뿐이라 단일 변수로 충분하다. }
+  GFloatingRibbon: TSCRibbon = nil;
+  { 훅은 떠 있는 동안에만 건다 — 상시 훅은 비용이 크다(SCHintWindow 와 같은 판단). }
+  GRibbonMouseHook: HHOOK = 0;
+
+const
+  { 아래 값은 모두 96DPI 기준 논리 픽셀이다. 쓰는 자리에서 CurrentPPI 로 스케일한다. }
+  CTAB_H = 28;            // 탭 머리 줄 높이
+  CTAB_PAD = 14;          // 탭 머리 좌우 여백
+  CQAT_H = 26;            // 빠른 실행 도구 모음 높이
+  CQAT_BTN = 24;          // QAT 단추 한 칸
+  CCTX_H = 16;            // 컨텍스트 띠 높이
+  CGROUP_PAD = 6;         // 그룹 안쪽 여백
+  CGROUP_GAP = 2;         // 그룹 사이 간격
+  CGROUP_CAPTION_H = 15;  // 그룹 캡션 줄 높이
+  CGROUP_MIN_W = 44;      // 접힌 그룹의 최소 폭
+  CITEM_GAP = 2;          // 아이템 사이 간격
+  CLARGE_ICON = 32;       // 큰 단추 아이콘
+  CSMALL_ICON = 16;       // 작은/보통 단추 아이콘
+  CROW_H = 22;            // 3행 배치에서 한 행 높이
+  CLAUNCHER = 12;         // 대화상자 런처 클릭 영역
+  CLAUNCHER_INSET = 2;    // 그 안에서 글리프가 물러나는 여백(글리프 자체는 8)
+  CSPLIT_BAND = 14;       // 큰 split 단추에서 화살표가 차지하는 아래 띠 높이
+  CSPLIT_ARROW_W = 14;    // 작은 split 단추에서 화살표가 차지하는 오른쪽 띠 폭
+  CGALLERY_BTN_W = 14;    // 갤러리 오른쪽 ▲▼⌄ 단추 띠 폭
+  CGALLERY_SHOWN = 4;     // 갤러리가 한 번에 보여 주는 칸 수
+  CSEP_W = 7;             // 구분선이 차지하는 폭
+  CTEXT_PAD = 4;          // 글자 좌우 여백
+  CKEYTIP_PAD = 3;        // 키팁 배지 안쪽 여백
+  CMIN_BTN = 20;          // 리본 접기 단추
+  CGALLERY_CELL = 46;     // 갤러리 한 칸 폭
+  CTIP_PAD = 8;           // 큰 툴팁 안쪽 여백
+  CTIP_LINE = 3;          // 큰 툴팁 줄 간격
+  CTIP_MAXW = 280;        // 큰 툴팁 최대 폭
+  CTIP_DELAY = 500;       // 큰 툴팁이 뜨기까지(ms)
+
+  { UIA 요소 Id 대역. 대역이 곧 요소의 종류다(UIAElements 주석 참조). }
+  CUIA_QAT = 100;         // 빠른 실행 도구 모음
+  CUIA_TAB = 1000;        // 탭 머리
+  CUIA_GROUP = 2000;      // 그룹
+  CUIA_ITEM = 10000;      // 아이템
+  CUIA_ITEM_SPAN = 100;   // 그룹 하나가 쓰는 아이템 Id 폭
+
+{ 마우스 훅 헬퍼 — 구현은 BeginTempExpand 곁에 두었으나 Destroy·SetMinimized 가
+  그보다 먼저 나오므로 여기서 미리 알린다. }
+procedure InstallRibbonMouseHook(ARibbon: TSCRibbon); forward;
+procedure RemoveRibbonMouseHook(ARibbon: TSCRibbon); forward;
+
+/// <summary>
+///   큰 단추의 캡션을 두 줄로 나눈다. 나눌 자리가 없으면 한 줄로 둔다.
+/// </summary>
+/// <param name="AText">원래 캡션.</param>
+/// <param name="ALine1">첫 줄.</param>
+/// <param name="ALine2">둘째 줄. 나누지 않았으면 빈 문자열.</param>
+/// <remarks>
+///   주의: Office 의 큰 단추는 캡션을 두 줄로 접는다. 한 줄로 두면 '서식 복사' 같은
+///   긴 캡션이 단추 폭을 통째로 늘려 리본이 헐렁해 보인다. 가운데에 가장 가까운
+///   공백에서 나눠 두 줄의 길이가 비슷해지게 한다.
+///   <para>공백이 없는 한국어 캡션('붙여넣기')은 억지로 자르지 않는다 —
+///   글자 중간을 끊으면 읽기 더 나빠진다.</para>
+/// </remarks>
+procedure SplitLargeCaption(const AText: string; out ALine1, ALine2: string);
+begin
+  ALine1 := AText;
+  ALine2 := '';
+
+  var LMid := Length(AText) div 2;
+  var LPos := 0;
+  var LBest := MaxInt;
+
+  for var I := 1 to Length(AText) do
+  begin
+    if AText[I] = ' ' then
+    begin
+      if Abs(I - LMid) < LBest then
+      begin
+        LBest := Abs(I - LMid);
+        LPos := I;
+      end;
+    end;
+  end;
+
+  if LPos > 0 then
+  begin
+    ALine1 := Copy(AText, 1, LPos - 1);
+    ALine2 := Copy(AText, LPos + 1, MaxInt);
+  end;
+end;
+
+/// <summary>이 컨트롤이 붙은 폼의 명령 관리자에서 명령을 찾는다. 없으면 nil.</summary>
+function FindCommand(const AName: string): TSCCommand;
+begin
+  Result := nil;
+
+  if AName = '' then
+  begin
+    Exit;
+  end;
+
+  Result := TSCCommandManager.Instance.Get(AName);
+end;
+
+{$REGION 'TSCRibbonItem'}
+procedure TSCRibbonItem.SetShortcutText(const AValue: string);
+begin
+  if FShortcutText <> AValue then
+  begin
+    FShortcutText := AValue;
+
+    { 값만 바꾸고 끝내지 않는다 — 컬렉션의 Update 가 이 알림을 받아 리본을 다시 잡는다. }
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonItem.SetKeyTip(const AValue: string);
+begin
+  if FKeyTip <> AValue then
+  begin
+    FKeyTip := AValue;
+
+    { 값만 바꾸고 끝내지 않는다 — 컬렉션의 Update 가 이 알림을 받아 리본을 다시 잡는다. }
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonItem.SetHint(const AValue: string);
+begin
+  if FHint <> AValue then
+  begin
+    FHint := AValue;
+
+    { 값만 바꾸고 끝내지 않는다 — 컬렉션의 Update 가 이 알림을 받아 리본을 다시 잡는다. }
+    Changed(False);
+  end;
+end;
+
+constructor TSCRibbonItem.Create(ACollection: TCollection);
+begin
+  inherited Create(ACollection);
+
+  FChoiceIndex := -1;
+  FEnabled := True;
+  FImageIndex := -1;
+  FKind := rikButton;
+  FSize := risMedium;
+  FVisible := True;
+  FEffSize := risMedium;
+
+  var LChoices := TStringList.Create;
+  LChoices.OnChange := ChoicesChanged;
+  FChoices := LChoices;
+end;
+
+destructor TSCRibbonItem.Destroy;
+begin
+  FreeAndNil(FActionLink);
+  FreeAndNil(FChoices);
+
+  inherited Destroy;
+end;
+
+procedure TSCRibbonItem.ChoicesChanged(ASender: TObject);
+begin
+  Changed(False);
+end;
+
+procedure TSCRibbonItem.SetChoiceIndex(AValue: Integer);
+begin
+  var LClamped := AValue;
+
+  if (LClamped < -1) or (LClamped > FChoices.Count - 1) then
+  begin
+    LClamped := -1;
+  end;
+
+  if FChoiceIndex <> LClamped then
+  begin
+    FChoiceIndex := LClamped;
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonItem.SetChoices(AValue: TStrings);
+begin
+  FChoices.Assign(AValue);
+end;
+
+procedure TSCRibbonItem.SetDescription(const AValue: string);
+begin
+  if FDescription <> AValue then
+  begin
+    FDescription := AValue;
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonItem.Assign(ASource: TPersistent);
+begin
+  if not (ASource is TSCRibbonItem) then
+  begin
+    inherited Assign(ASource);
+    Exit;
+  end;
+
+  var LSrc := TSCRibbonItem(ASource);
+
+  FCaption := LSrc.FCaption;
+  FChecked := LSrc.FChecked;
+  FChoiceIndex := LSrc.FChoiceIndex;
+  FCommandName := LSrc.FCommandName;
+  FControlWidth := LSrc.FControlWidth;
+  FDescription := LSrc.FDescription;
+  FEnabled := LSrc.FEnabled;
+  FHint := LSrc.FHint;
+  FIconName := LSrc.FIconName;
+  FImageIndex := LSrc.FImageIndex;
+  FKeyTip := LSrc.FKeyTip;
+  FKind := LSrc.FKind;
+  FShortcutText := LSrc.FShortcutText;
+  FSize := LSrc.FSize;
+  FVisible := LSrc.FVisible;
+  FChoices.Assign(LSrc.FChoices);
+
+  Changed(False);
+end;
+
+function TSCRibbonItem.GetDisplayName: string;
+begin
+  Result := DisplayCaption;
+
+  if Result = '' then
+  begin
+    Result := Format('아이템 %d', [Index]);
+  end;
+end;
+
+function TSCRibbonItem.GetGroup: TSCRibbonGroup;
+begin
+  Result := nil;
+
+  if (Collection <> nil) and (Collection.Owner is TSCRibbonGroup) then
+  begin
+    Result := TSCRibbonGroup(Collection.Owner);
+  end;
+end;
+
+function TSCRibbonItem.GetRibbon: TSCRibbon;
+begin
+  { QAT 아이템은 리본이 직접 소유하고, 그룹 아이템은 그룹을 거쳐 올라간다. }
+  if (Collection <> nil) and (Collection.Owner is TSCRibbon) then
+  begin
+    Result := TSCRibbon(Collection.Owner);
+    Exit;
+  end;
+
+  var LGroup := GetGroup;
+  if Assigned(LGroup) then
+  begin
+    Result := LGroup.Ribbon;
+  end
+  else
+  begin
+    Result := nil;
+  end;
+end;
+
+function TSCRibbonItem.DisplayCaption: string;
+begin
+  if FCaption <> '' then
+  begin
+    Result := FCaption;
+    Exit;
+  end;
+
+  var LCmd := FindCommand(FCommandName);
+  if Assigned(LCmd) then
+  begin
+    Result := LCmd.Caption;
+  end
+  else
+  begin
+    Result := '';
+  end;
+end;
+
+function TSCRibbonItem.DisplayIcon: string;
+begin
+  if FIconName <> '' then
+  begin
+    Result := FIconName;
+    Exit;
+  end;
+
+  var LCmd := FindCommand(FCommandName);
+  if Assigned(LCmd) then
+  begin
+    Result := LCmd.IconName;
+  end
+  else
+  begin
+    Result := '';
+  end;
+end;
+
+function TSCRibbonItem.DisplayEnabled: Boolean;
+begin
+  Result := FEnabled;
+
+  if not Result then
+  begin
+    Exit;
+  end;
+
+  var LCmd := FindCommand(FCommandName);
+  if Assigned(LCmd) then
+  begin
+    Result := LCmd.Enabled;
+  end;
+end;
+
+function TSCRibbonItem.DisplayChecked: Boolean;
+begin
+  var LCmd := FindCommand(FCommandName);
+
+  if Assigned(LCmd) then
+  begin
+    Result := LCmd.Checked;
+  end
+  else
+  begin
+    Result := FChecked;
+  end;
+end;
+
+procedure TSCRibbonItem.SetCaption(const AValue: string);
+begin
+  if FCaption <> AValue then
+  begin
+    FCaption := AValue;
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonItem.SetChecked(AValue: Boolean);
+begin
+  if FChecked <> AValue then
+  begin
+    FChecked := AValue;
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonItem.SetCommandName(const AValue: string);
+begin
+  if FCommandName <> AValue then
+  begin
+    FCommandName := AValue;
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonItem.SetControl(AValue: TControl);
+begin
+  if FControl = AValue then
+  begin
+    Exit;
+  end;
+
+  FControl := AValue;
+
+  { 얹은 컨트롤은 리본이 부모가 되어야 리본 안에서 움직인다. }
+  var LRibbon := GetRibbon;
+  if Assigned(FControl) and Assigned(LRibbon) then
+  begin
+    FControl.Parent := LRibbon;
+
+    { 주의: 방향에 주의 — 사라질 쪽(FControl)에게 '너 죽을 때 나(LRibbon)한테 알려라'
+      라고 등록해야 한다. 반대로 쓰면 리본이 죽을 때 컨트롤이 통보받는 꼴이 되어
+      정작 필요한 통보가 오지 않는다. }
+    FControl.FreeNotification(LRibbon);
+  end;
+
+  Changed(False);
+end;
+
+procedure TSCRibbonItem.SetDropdownMenu(AValue: TSCPopupMenu);
+begin
+  if FDropdownMenu = AValue then
+  begin
+    Exit;
+  end;
+
+  FDropdownMenu := AValue;
+
+  { 주의: 방향 주의 — 사라질 쪽(메뉴)에게 '너 죽을 때 리본한테 알려라'고 등록한다. }
+  var LRibbon := GetRibbon;
+
+  if Assigned(FDropdownMenu) and Assigned(LRibbon) then
+  begin
+    FDropdownMenu.FreeNotification(LRibbon);
+  end;
+end;
+
+procedure TSCRibbonItem.SetControlWidth(AValue: Integer);
+begin
+  var LClamped := Max(0, AValue);
+
+  if FControlWidth <> LClamped then
+  begin
+    FControlWidth := LClamped;
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonItem.SetEnabled(AValue: Boolean);
+begin
+  if FEnabled <> AValue then
+  begin
+    FEnabled := AValue;
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonItem.SetIconName(const AValue: string);
+begin
+  if FIconName <> AValue then
+  begin
+    FIconName := AValue;
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonItem.SetImageIndex(AValue: Integer);
+begin
+  if FImageIndex <> AValue then
+  begin
+    FImageIndex := AValue;
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonItem.SetKind(AValue: TSCRibbonItemKind);
+begin
+  if FKind <> AValue then
+  begin
+    FKind := AValue;
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonItem.SetSize(AValue: TSCRibbonItemSize);
+begin
+  if FSize <> AValue then
+  begin
+    FSize := AValue;
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonItem.SetVisible(AValue: Boolean);
+begin
+  if FVisible <> AValue then
+  begin
+    FVisible := AValue;
+    Changed(False);
+  end;
+end;
+{$ENDREGION}
+
+{$REGION 'TSCRibbonItems'}
+constructor TSCRibbonItems.Create(AOwner: TPersistent);
+begin
+  inherited Create(AOwner, TSCRibbonItem);
+end;
+
+function TSCRibbonItems.Add: TSCRibbonItem;
+begin
+  Result := TSCRibbonItem(inherited Add);
+end;
+
+function TSCRibbonItems.AddButton(const ACaption, AIconName: string;
+  ASize: TSCRibbonItemSize): TSCRibbonItem;
+begin
+  Result := Add;
+
+  BeginUpdate;
+  try
+    Result.Caption := ACaption;
+    Result.IconName := AIconName;
+    Result.Size := ASize;
+  finally
+    EndUpdate;
+  end;
+end;
+
+function TSCRibbonItems.AddSeparator: TSCRibbonItem;
+begin
+  Result := Add;
+  Result.Kind := rikSeparator;
+end;
+
+function TSCRibbonItems.GetItem(AIndex: Integer): TSCRibbonItem;
+begin
+  Result := TSCRibbonItem(inherited Items[AIndex]);
+end;
+
+procedure TSCRibbonItems.SetItem(AIndex: Integer; AValue: TSCRibbonItem);
+begin
+  inherited Items[AIndex] := AValue;
+end;
+
+function TSCRibbonItems.OwnerRibbon: TSCRibbon;
+begin
+  Result := nil;
+
+  { 빠른 실행 도구 모음은 리본이 직접 소유하고, 그룹 아이템은 그룹을 거쳐 올라간다. }
+  if Owner is TSCRibbon then
+  begin
+    Result := TSCRibbon(Owner);
+  end
+  else
+  if Owner is TSCRibbonGroup then
+  begin
+    Result := TSCRibbonGroup(Owner).Ribbon;
+  end;
+end;
+
+procedure TSCRibbonItems.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
+begin
+  { 주의: 해제되기 <b>전에</b> 알린다 — 그 뒤에는 AItem 이 이미 못 쓸 포인터다.
+    RTL 은 삭제 경로에서 cnExtracting 을, 소유 해제에서 cnDeleting 을 보내므로 둘 다 본다. }
+  if AAction in [cnDeleting, cnExtracting] then
+  begin
+    var LRibbon := OwnerRibbon;
+    if Assigned(LRibbon) then
+    begin
+      LRibbon.ItemRemoved(TSCRibbonItem(AItem));
+    end;
+  end;
+
+  inherited Notify(AItem, AAction);
+end;
+
+procedure TSCRibbonItems.Update(AItem: TCollectionItem);
+begin
+  inherited Update(AItem);
+
+  { 아이템이 바뀌면 폭이 달라지므로 배치부터 다시 잡아야 한다.
+    주의: 소유자에게 직접 묻는다 — 항목이 0개여도(마지막 하나를 지운 직후) 리본을 찾는다. }
+  var LRibbon := OwnerRibbon;
+  if Assigned(LRibbon) then
+  begin
+    LRibbon.InvalidateLayout;
+  end;
+end;
+{$ENDREGION}
+
+{$REGION 'TSCRibbonGroup'}
+procedure TSCRibbonGroup.SetKeyTip(const AValue: string);
+begin
+  if FKeyTip <> AValue then
+  begin
+    FKeyTip := AValue;
+
+    { 값만 바꾸고 끝내지 않는다 — 컬렉션의 Update 가 이 알림을 받아 리본을 다시 잡는다. }
+    Changed(False);
+  end;
+end;
+
+constructor TSCRibbonGroup.Create(ACollection: TCollection);
+begin
+  inherited Create(ACollection);
+
+  FItems := TSCRibbonItems.Create(Self);
+  FVisible := True;
+  FState := rgsNormal;
+end;
+
+destructor TSCRibbonGroup.Destroy;
+begin
+  FreeAndNil(FItems);
+
+  inherited Destroy;
+end;
+
+procedure TSCRibbonGroup.Assign(ASource: TPersistent);
+begin
+  if not (ASource is TSCRibbonGroup) then
+  begin
+    inherited Assign(ASource);
+    Exit;
+  end;
+
+  var LSrc := TSCRibbonGroup(ASource);
+
+  FCaption := LSrc.FCaption;
+  FIconName := LSrc.FIconName;
+  FKeyTip := LSrc.FKeyTip;
+  FShowLauncher := LSrc.FShowLauncher;
+  FVisible := LSrc.FVisible;
+  FItems.Assign(LSrc.FItems);
+
+  Changed(False);
+end;
+
+function TSCRibbonGroup.GetDisplayName: string;
+begin
+  if FCaption <> '' then
+  begin
+    Result := FCaption;
+  end
+  else
+  begin
+    Result := Format('그룹 %d', [Index]);
+  end;
+end;
+
+function TSCRibbonGroup.GetTab: TSCRibbonTab;
+begin
+  Result := nil;
+
+  if (Collection <> nil) and (Collection.Owner is TSCRibbonTab) then
+  begin
+    Result := TSCRibbonTab(Collection.Owner);
+  end;
+end;
+
+function TSCRibbonGroup.GetRibbon: TSCRibbon;
+begin
+  var LTab := GetTab;
+
+  if Assigned(LTab) then
+  begin
+    Result := LTab.Ribbon;
+  end
+  else
+  begin
+    Result := nil;
+  end;
+end;
+
+procedure TSCRibbonGroup.SetCaption(const AValue: string);
+begin
+  if FCaption <> AValue then
+  begin
+    FCaption := AValue;
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonGroup.SetIconName(const AValue: string);
+begin
+  if FIconName <> AValue then
+  begin
+    FIconName := AValue;
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonGroup.SetItems(AValue: TSCRibbonItems);
+begin
+  FItems.Assign(AValue);
+end;
+
+procedure TSCRibbonGroup.SetShowLauncher(AValue: Boolean);
+begin
+  if FShowLauncher <> AValue then
+  begin
+    FShowLauncher := AValue;
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonGroup.SetVisible(AValue: Boolean);
+begin
+  if FVisible <> AValue then
+  begin
+    FVisible := AValue;
+    Changed(False);
+  end;
+end;
+{$ENDREGION}
+
+{$REGION 'TSCRibbonGroups'}
+constructor TSCRibbonGroups.Create(AOwner: TPersistent);
+begin
+  inherited Create(AOwner, TSCRibbonGroup);
+end;
+
+function TSCRibbonGroups.Add(const ACaption: string): TSCRibbonGroup;
+begin
+  Result := TSCRibbonGroup(inherited Add);
+  Result.Caption := ACaption;
+end;
+
+function TSCRibbonGroups.GetItem(AIndex: Integer): TSCRibbonGroup;
+begin
+  Result := TSCRibbonGroup(inherited Items[AIndex]);
+end;
+
+procedure TSCRibbonGroups.SetItem(AIndex: Integer; AValue: TSCRibbonGroup);
+begin
+  inherited Items[AIndex] := AValue;
+end;
+
+function TSCRibbonGroups.OwnerRibbon: TSCRibbon;
+begin
+  Result := nil;
+
+  if Owner is TSCRibbonTab then
+  begin
+    Result := TSCRibbonTab(Owner).Ribbon;
+  end;
+end;
+
+procedure TSCRibbonGroups.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
+begin
+  if AAction in [cnDeleting, cnExtracting] then
+  begin
+    var LRibbon := OwnerRibbon;
+    if Assigned(LRibbon) then
+    begin
+      LRibbon.GroupRemoved(TSCRibbonGroup(AItem));
+    end;
+  end;
+
+  inherited Notify(AItem, AAction);
+end;
+
+procedure TSCRibbonGroups.Update(AItem: TCollectionItem);
+begin
+  inherited Update(AItem);
+
+  var LRibbon := OwnerRibbon;
+  if Assigned(LRibbon) then
+  begin
+    LRibbon.InvalidateLayout;
+  end;
+end;
+{$ENDREGION}
+
+{$REGION 'TSCRibbonTab'}
+procedure TSCRibbonTab.SetKeyTip(const AValue: string);
+begin
+  if FKeyTip <> AValue then
+  begin
+    FKeyTip := AValue;
+
+    { 값만 바꾸고 끝내지 않는다 — 컬렉션의 Update 가 이 알림을 받아 리본을 다시 잡는다. }
+    Changed(False);
+  end;
+end;
+
+constructor TSCRibbonTab.Create(ACollection: TCollection);
+begin
+  inherited Create(ACollection);
+
+  FContextColor := clNone;
+  FGroups := TSCRibbonGroups.Create(Self);
+  FVisible := True;
+end;
+
+destructor TSCRibbonTab.Destroy;
+begin
+  FreeAndNil(FGroups);
+
+  inherited Destroy;
+end;
+
+procedure TSCRibbonTab.Assign(ASource: TPersistent);
+begin
+  if not (ASource is TSCRibbonTab) then
+  begin
+    inherited Assign(ASource);
+    Exit;
+  end;
+
+  var LSrc := TSCRibbonTab(ASource);
+
+  FCaption := LSrc.FCaption;
+  FContextColor := LSrc.FContextColor;
+  FContextName := LSrc.FContextName;
+  FKeyTip := LSrc.FKeyTip;
+  FVisible := LSrc.FVisible;
+  FGroups.Assign(LSrc.FGroups);
+
+  Changed(False);
+end;
+
+function TSCRibbonTab.GetDisplayName: string;
+begin
+  if FCaption <> '' then
+  begin
+    Result := FCaption;
+  end
+  else
+  begin
+    Result := Format('탭 %d', [Index]);
+  end;
+end;
+
+function TSCRibbonTab.GetRibbon: TSCRibbon;
+begin
+  Result := nil;
+
+  if (Collection <> nil) and (Collection.Owner is TSCRibbon) then
+  begin
+    Result := TSCRibbon(Collection.Owner);
+  end;
+end;
+
+procedure TSCRibbonTab.SetCaption(const AValue: string);
+begin
+  if FCaption <> AValue then
+  begin
+    FCaption := AValue;
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonTab.SetContextColor(AValue: TColor);
+begin
+  if FContextColor <> AValue then
+  begin
+    FContextColor := AValue;
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonTab.SetContextName(const AValue: string);
+begin
+  if FContextName <> AValue then
+  begin
+    FContextName := AValue;
+    Changed(False);
+  end;
+end;
+
+procedure TSCRibbonTab.SetGroups(AValue: TSCRibbonGroups);
+begin
+  FGroups.Assign(AValue);
+end;
+
+procedure TSCRibbonTab.SetVisible(AValue: Boolean);
+begin
+  if FVisible <> AValue then
+  begin
+    FVisible := AValue;
+    Changed(False);
+  end;
+end;
+{$ENDREGION}
+
+{$REGION 'TSCRibbonTabs'}
+constructor TSCRibbonTabs.Create(AOwner: TPersistent);
+begin
+  inherited Create(AOwner, TSCRibbonTab);
+end;
+
+function TSCRibbonTabs.Add(const ACaption: string): TSCRibbonTab;
+begin
+  Result := TSCRibbonTab(inherited Add);
+  Result.Caption := ACaption;
+end;
+
+function TSCRibbonTabs.GetItem(AIndex: Integer): TSCRibbonTab;
+begin
+  Result := TSCRibbonTab(inherited Items[AIndex]);
+end;
+
+procedure TSCRibbonTabs.SetItem(AIndex: Integer; AValue: TSCRibbonTab);
+begin
+  inherited Items[AIndex] := AValue;
+end;
+
+function TSCRibbonTabs.OwnerRibbon: TSCRibbon;
+begin
+  Result := nil;
+
+  if Owner is TSCRibbon then
+  begin
+    Result := TSCRibbon(Owner);
+  end;
+end;
+
+procedure TSCRibbonTabs.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
+begin
+  if AAction in [cnDeleting, cnExtracting] then
+  begin
+    var LRibbon := OwnerRibbon;
+    var LTab := TSCRibbonTab(AItem);
+
+    { 탭이 품은 그룹·아이템이 hot 이었을 수 있다 — 하위 컬렉션의 Notify 는 탭 소멸자가
+      FGroups 를 해제할 때 따로 오지만, 그때 이 탭이 이미 컬렉션에서 빠져 있으면
+      소유 리본을 찾지 못한다. 여기서 미리 끊어 둔다.
+
+      주의: <b>단, 탭이 이미 자기 것을 놓은 뒤일 수 있다.</b> <c>TSCRibbonTab.Destroy</c> 는
+      <c>FreeAndNil(FGroups)</c> 를 하고 <b>그 다음</b> <c>inherited</c> 로 컬렉션에서
+      빠지는데, 그 빠짐이 바로 이 <c>Notify</c> 를 부른다 — 즉 여기 올 때 <c>Groups</c> 가
+      <b>이미 nil</b> 이다. 가드가 없으면 리본 폼을 해제할 때 여기서 AV(read of 0x10)가
+      나고, 스모크 결과 파일은 그 전에 쓰인 뒤라 <b>PASS 인데 프로세스만 비정상 종료</b>한다.
+      그래서 <b>둘 다</b> 둔다 — 소멸자의 <c>FreeAndNil</c> 과 이 가드. }
+    if Assigned(LRibbon) and Assigned(LTab.Groups) then
+    begin
+      for var G := 0 to LTab.Groups.Count - 1 do
+      begin
+        var LGroup := LTab.Groups[G];
+        if not Assigned(LGroup) or not Assigned(LGroup.Items) then
+        begin
+          Continue;
+        end;
+
+        for var I := 0 to LGroup.Items.Count - 1 do
+        begin
+          LRibbon.ItemRemoved(LGroup.Items[I]);
+        end;
+
+        LRibbon.GroupRemoved(LGroup);
+      end;
+    end;
+  end;
+
+  inherited Notify(AItem, AAction);
+end;
+
+procedure TSCRibbonTabs.Update(AItem: TCollectionItem);
+begin
+  inherited Update(AItem);
+
+  var LRibbon := OwnerRibbon;
+  if Assigned(LRibbon) then
+  begin
+    { 주의: 탭이 지워졌을 수 있다 — 활성 번호를 먼저 범위 안으로 되돌린 뒤 배치한다.
+      순서가 반대면 없는 탭을 기준으로 한 번 배치하게 된다. }
+    LRibbon.ValidateActiveTab;
+    LRibbon.InvalidateLayout;
+  end;
+end;
+{$ENDREGION}
+
+{$REGION 'TSCRibbon'}
+function TSCRibbon.IsTabsStored: Boolean;
+begin
+  Result := Tabs.Count > 0;
+end;
+
+function TSCRibbon.IsQuickAccessStored: Boolean;
+begin
+  Result := QuickAccess.Count > 0;
+end;
+
+constructor TSCRibbon.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+
+  FActiveTabIndex := 0;
+  FGroupHeight := 92;
+  FHotTab := -1;
+  FKeyTipTab := -1;
+  FShowApplicationButton := True;
+  FShowQuickAccess := True;
+
+  FQuickAccess := TSCRibbonItems.Create(Self);
+  FTabs := TSCRibbonTabs.Create(Self);
+
+  { 큰 툴팁은 Hint 를 갈아 끼우며 낸다 — 힌트 표시를 켜 둔다. }
+  ShowHint := True;
+
+  { 주의: 키보드로 들어올 수 있어야 한다 — 접근성 트리에는 아이템이 다 나오는데
+    조작할 방법이 없으면 두 경로가 서로 다른 리본을 말하게 된다(KeyDown 참조). }
+  TabStop := True;
+
+  { 주의: 리본은 compact 밀도 범위다(ISCDensityScope). 얹은 컨트롤(rikControl)이
+    이 범위를 물려받아 24px·9pt 로 줄어든다 — 안 그러면 콤보만 본문 크기(10pt)라
+    리본 글자보다 확연히 커 보인다. }
+  Density := cdCompact;
+  Align := alTop;
+  Height := CalcHeight;
+end;
+
+destructor TSCRibbon.Destroy;
+begin
+  { 주의: 훅을 먼저 거둔다 — 안 거두면 이미 해제된 리본을 훅이 계속 가리켜
+    다음 클릭에서 죽는다(전역 변수라 소유자가 사라져도 남는다). }
+  RemoveRibbonMouseHook(Self);
+
+  { 주의: 이미지 목록에 걸어 둔 통보를 먼저 끊는다 — 안 끊으면 나중에 이미지 목록이
+    죽을 때 이미 해제된 리본에게 Notification 을 보낸다. }
+  if Assigned(FImages) then
+  begin
+    FImages.RemoveFreeNotification(Self);
+    FImages := nil;
+  end;
+
+  if Assigned(FBackstage) then
+  begin
+    FBackstage.RemoveFreeNotification(Self);
+    FBackstage := nil;
+  end;
+
+  FreeAndNil(FTabs);
+  FreeAndNil(FQuickAccess);
+
+  inherited Destroy;
+end;
+
+function TSCRibbon.ScF(AValue: Single): Single;
+begin
+  Result := AValue * CurrentPPI / 96;
+end;
+
+procedure TSCRibbon.MetricsChanged;
+begin
+  // 주의: 항목·그룹 폭이 글자 폭에서 나오므로 글꼴이 바뀌면 통째로 옛 값이다.
+  InvalidateLayout;
+
+  inherited;
+end;
+
+procedure TSCRibbon.InvalidateLayout;
+begin
+  FLayoutValid := False;
+
+  { 주의: 파괴 중에는 다시 그리지 않는다 — 컬렉션이 해제되며 Update 를 부르는 경로가
+    여기로 들어온다. }
+  if csDestroying in ComponentState then
+  begin
+    Exit;
+  end;
+
+  Invalidate;
+end;
+
+procedure TSCRibbon.ApplyTheme;
+begin
+  inherited ApplyTheme;
+
+  InvalidateLayout;
+end;
+
+procedure TSCRibbon.Resize;
+begin
+  inherited Resize;
+
+  InvalidateLayout;
+end;
+
+procedure TSCRibbon.Notification(AComponent: TComponent; AOperation: TOperation);
+begin
+  inherited Notification(AComponent, AOperation);
+
+  if AOperation <> opRemove then
+  begin
+    Exit;
+  end;
+
+  if AComponent = FImages then
+  begin
+    FImages := nil;
+
+    if not (csDestroying in ComponentState) then
+    begin
+      Invalidate;
+    end;
+  end;
+
+  if AComponent = FBackstage then
+  begin
+    FBackstage := nil;
+  end;
+
+  { 주의: Destroy 가 FTabs 를 이미 해제한 뒤에도 Notification 은 들어올 수 있다
+    (소유 컴포넌트들이 차례로 죽으면서 통보한다). 그때 FTabs.Count 를 읽으면
+    nil 참조로 죽는다 — 리본 폼을 닫을 때 나던 AV 가 이것이었다. }
+  if not Assigned(FTabs) then
+  begin
+    Exit;
+  end;
+
+  { 얹어 둔 컨트롤이 사라지면 참조를 끊는다(허상 포인터 방지). }
+  for var T := 0 to FTabs.Count - 1 do
+  begin
+    for var G := 0 to FTabs[T].Groups.Count - 1 do
+    begin
+      var LItems := FTabs[T].Groups[G].Items;
+      for var I := 0 to LItems.Count - 1 do
+      begin
+        if LItems[I].FControl = AComponent then
+        begin
+          LItems[I].FControl := nil;
+        end;
+
+        { 붙여 둔 드롭다운 메뉴가 사라져도 참조를 끊는다. }
+        if LItems[I].FDropdownMenu = AComponent then
+        begin
+          LItems[I].FDropdownMenu := nil;
+        end;
+      end;
+    end;
+  end;
+end;
+
+function TSCRibbon.HasContextTabs: Boolean;
+begin
+  Result := False;
+
+  for var I := 0 to FTabs.Count - 1 do
+  begin
+    if FTabs[I].Visible and (FTabs[I].ContextName <> '') then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
+function TSCRibbon.CalcHeight: Integer;
+begin
+  Result := Sc(CTAB_H);
+
+  if FShowQuickAccess then
+  begin
+    Inc(Result, Sc(CQAT_H));
+  end;
+
+  if HasContextTabs then
+  begin
+    Inc(Result, Sc(CCTX_H));
+  end;
+
+  if not FMinimized then
+  begin
+    Inc(Result, Sc(FGroupHeight));
+  end;
+end;
+
+procedure TSCRibbon.GroupRemoved(AGroup: TSCRibbonGroup);
+begin
+  if FHotGroup = AGroup then
+  begin
+    FHotGroup := nil;
+  end;
+end;
+
+procedure TSCRibbon.ItemRemoved(AItem: TSCRibbonItem);
+begin
+  if FHotItem = AItem then
+  begin
+    FHotItem := nil;
+  end;
+
+  if FKeyItem = AItem then
+  begin
+    FKeyItem := nil;
+  end;
+
+  if FPressedItem = AItem then
+  begin
+    FPressedItem := nil;
+  end;
+
+  if FExecutingItem = AItem then
+  begin
+    FExecutingItem := nil;
+  end;
+end;
+
+procedure TSCRibbon.ValidateActiveTab;
+begin
+  var LClamped := 0;
+
+  if FTabs.Count > 0 then
+  begin
+    LClamped := EnsureRange(FActiveTabIndex, 0, FTabs.Count - 1);
+  end;
+
+  if FActiveTabIndex = LClamped then
+  begin
+    Exit;
+  end;
+
+  FActiveTabIndex := LClamped;
+
+  { 활성 탭이 실제로 바뀌었으므로 알린다 — 앱이 탭에 따라 화면을 맞춘다면 알아야 한다.
+    파괴 중에는 쏘지 않는다(컬렉션이 해제되며 이 경로로 들어온다). }
+  if not (csDestroying in ComponentState) and Assigned(FOnTabChange) then
+  begin
+    FOnTabChange(Self);
+  end;
+end;
+
+function TSCRibbon.GetActiveTab: TSCRibbonTab;
+begin
+  Result := nil;
+
+  if (FActiveTabIndex >= 0) and (FActiveTabIndex < FTabs.Count) then
+  begin
+    Result := FTabs[FActiveTabIndex];
+  end;
+end;
+
+procedure TSCRibbon.SetActiveTabIndex(AValue: Integer);
+begin
+  var LClamped := 0;
+
+  if FTabs.Count > 0 then
+  begin
+    LClamped := EnsureRange(AValue, 0, FTabs.Count - 1);
+  end;
+
+  if FActiveTabIndex = LClamped then
+  begin
+    Exit;
+  end;
+
+  FActiveTabIndex := LClamped;
+  InvalidateLayout;
+
+  if Assigned(FOnTabChange) then
+  begin
+    FOnTabChange(Self);
+  end;
+end;
+
+function TSCRibbon.DisplayApplicationCaption: string;
+begin
+  Result := FApplicationCaption;
+
+  { 주의: 기본값을 생성자에 <b>박지 않는다</b> — 언어를 바꿔도 갱신되지 않고, 무엇보다
+    한글 리터럴이 기본이면 영어 환경에서 '파일' 이 그대로 뜬다. 비어 있을 때만
+    그릴 때 번역을 묻는다. }
+  if Result = '' then
+  begin
+    Result := SLang('ribbon.appbutton');
+  end;
+end;
+
+procedure TSCRibbon.SetApplicationCaption(const AValue: string);
+begin
+  if FApplicationCaption <> AValue then
+  begin
+    FApplicationCaption := AValue;
+    InvalidateLayout;
+  end;
+end;
+
+procedure TSCRibbon.SetBackstage(AValue: TSCBackstage);
+begin
+  if FBackstage = AValue then
+  begin
+    Exit;
+  end;
+
+  if Assigned(FBackstage) then
+  begin
+    FBackstage.RemoveFreeNotification(Self);
+  end;
+
+  FBackstage := AValue;
+
+  if Assigned(FBackstage) then
+  begin
+    FBackstage.FreeNotification(Self);
+  end;
+end;
+
+procedure TSCRibbon.SetGroupHeight(AValue: Integer);
+begin
+  var LClamped := EnsureRange(AValue, 48, 200);
+
+  if FGroupHeight <> LClamped then
+  begin
+    FGroupHeight := LClamped;
+    Height := CalcHeight;
+    InvalidateLayout;
+  end;
+end;
+
+procedure TSCRibbon.SetImages(AValue: TSCImageList);
+begin
+  if FImages = AValue then
+  begin
+    Exit;
+  end;
+
+  if Assigned(FImages) then
+  begin
+    FImages.RemoveFreeNotification(Self);
+  end;
+
+  FImages := AValue;
+
+  if Assigned(FImages) then
+  begin
+    FImages.FreeNotification(Self);
+  end;
+
+  InvalidateLayout;
+end;
+
+procedure TSCRibbon.SetMinimized(AValue: Boolean);
+begin
+  { 주의: 배치를 한 번만 돌린다. Align 복귀와 Height 를 따로 건드리면 부모가 두 번
+    재정렬되고, 그 사이 비워진 띠를 아무도 칠하지 않아 검게 번쩍인다.
+    떠 있는 동안(alNone)에는 Height 대입이 부모를 건드리지 않으므로 높이를 먼저 정한다. }
+  BeginLayoutFreeze;
+  try
+    if Assigned(Parent) then
+    begin
+      Parent.DisableAlign;
+    end;
+
+    try
+      if FTempExpanded then
+      begin
+        FTempExpanded := False;
+        RemoveRibbonMouseHook(Self);
+      end;
+
+      FMinimized := AValue;
+      Height := CalcHeight;
+
+      if FFloatRestore then
+      begin
+        FFloatRestore := False;
+        Align := alTop;   { 이미 최종 높이 — 배치가 한 번만 돈다 }
+      end;
+    finally
+      if Assigned(Parent) then
+      begin
+        Parent.EnableAlign;
+      end;
+    end;
+
+    InvalidateLayout;
+
+    { 얹은 컨트롤 숨김도 얼어 있는 동안 끝낸다 — 자식 창이 사라지는 순간이
+      화면에 따로 보이지 않는다. }
+    HideInactiveItems;
+  finally
+    EndLayoutFreeze;
+  end;
+end;
+
+procedure TSCRibbon.SetQuickAccess(AValue: TSCRibbonItems);
+begin
+  FQuickAccess.Assign(AValue);
+end;
+
+procedure TSCRibbon.SetShowApplicationButton(AValue: Boolean);
+begin
+  if FShowApplicationButton <> AValue then
+  begin
+    FShowApplicationButton := AValue;
+    InvalidateLayout;
+  end;
+end;
+
+procedure TSCRibbon.SetShowQuickAccess(AValue: Boolean);
+begin
+  if FShowQuickAccess <> AValue then
+  begin
+    FShowQuickAccess := AValue;
+    Height := CalcHeight;
+    InvalidateLayout;
+  end;
+end;
+
+procedure TSCRibbon.SetTabs(AValue: TSCRibbonTabs);
+begin
+  FTabs.Assign(AValue);
+end;
+
+function TSCRibbon.MeasureItem(AItem: TSCRibbonItem; ASize: TSCRibbonItemSize): Integer;
+begin
+  if AItem.Kind = rikSeparator then
+  begin
+    Result := Sc(CSEP_W);
+    Exit;
+  end;
+
+  if AItem.Kind = rikGallery then
+  begin
+    { 갤러리는 선택지를 정해진 칸수까지 보여 주고 오른쪽에 ▲▼⌄ 띠를 둔다. }
+    var LShown := Min(CGALLERY_SHOWN, Max(1, AItem.Choices.Count));
+    Result := LShown * Sc(CGALLERY_CELL) + Sc(CGALLERY_BTN_W);
+    Exit;
+  end;
+
+  if AItem.Kind = rikControl then
+  begin
+    if AItem.ControlWidth > 0 then
+    begin
+      Result := Sc(AItem.ControlWidth);
+    end
+    else
+    if Assigned(AItem.Control) then
+    begin
+      Result := AItem.Control.Width;
+    end
+    else
+    begin
+      Result := Sc(80);
+    end;
+
+    Exit;
+  end;
+
+  D2D.SetFont(Font.Name, Font.Size);
+  var LTxt := AItem.DisplayCaption;
+  var LTw := 0;
+  if LTxt <> '' then
+  begin
+    LTw := Round(D2D.MeasureText(LTxt).cx);
+  end;
+
+  case ASize of
+    risLarge:
+      begin
+        { 큰 단추는 글자를 아이콘 아래 두 줄로 두므로, 아이콘과 '가장 긴 줄' 중
+          넓은 쪽이 폭을 정한다. }
+        var LL1 := '';
+        var LL2 := '';
+        SplitLargeCaption(LTxt, LL1, LL2);
+
+        var LLineW := 0;
+        if LL1 <> '' then
+        begin
+          LLineW := Round(D2D.MeasureText(LL1).cx);
+        end;
+
+        if LL2 <> '' then
+        begin
+          LLineW := Max(LLineW, Round(D2D.MeasureText(LL2).cx));
+        end;
+
+        Result := Max(Sc(CLARGE_ICON) + Sc(CTEXT_PAD) * 2, LLineW + Sc(CTEXT_PAD) * 2);
+        Result := Max(Result, Sc(40));
+      end;
+
+    risSmall:
+      begin
+        Result := Sc(CSMALL_ICON) + Sc(CTEXT_PAD) * 2;
+      end;
+  else
+    { risMedium — 아이콘 + 글자를 가로로 }
+    Result := Sc(CSMALL_ICON) + Sc(CTEXT_PAD) * 2 + LTw;
+    if LTxt <> '' then
+    begin
+      Inc(Result, Sc(CTEXT_PAD));
+    end;
+  end;
+
+  { 드롭다운/분할 단추는 화살표 자리가 더 든다.
+    주의: split 의 화살표는 '따로 누를 수 있는 영역'이라 드롭다운보다 넓게 잡아야
+    본문 글자와 겹치지 않는다. 큰 단추는 화살표가 아래 띠라 폭은 그대로다. }
+  if (AItem.Kind = rikSplit) and (ASize <> risLarge) then
+  begin
+    Inc(Result, Sc(CSPLIT_ARROW_W));
+  end
+  else
+  if AItem.Kind in [rikDropdown, rikSplit] then
+  begin
+    Inc(Result, Sc(10));
+  end;
+end;
+
+function TSCRibbon.MeasureGroup(AGroup: TSCRibbonGroup; AState: TSCRibbonGroupState): Integer;
+begin
+  if AState = rgsCollapsed then
+  begin
+    { 접힌 그룹은 아이콘 하나 + 캡션 + 화살표. }
+    D2D.SetFont(Font.Name, Font.Size);
+    var LW := Sc(CGROUP_MIN_W);
+
+    if AGroup.Caption <> '' then
+    begin
+      LW := Max(LW, Round(D2D.MeasureText(AGroup.Caption).cx) + Sc(CTEXT_PAD) * 2);
+    end;
+
+    Result := LW + Sc(CGROUP_PAD) * 2;
+    Exit;
+  end;
+
+  { 보통/압축 — 큰 아이템은 자기 열을 하나 차지하고,
+    나머지는 3행짜리 열에 위에서부터 채운다. }
+  var LWidth := 0;
+  var LColW := 0;
+  var LRow := 0;
+
+  for var I := 0 to AGroup.Items.Count - 1 do
+  begin
+    var LItem := AGroup.Items[I];
+    if not LItem.Visible then
+    begin
+      Continue;
+    end;
+
+    var LSize := LItem.Size;
+    if (AState = rgsCompact) and (LSize = risLarge) then
+    begin
+      LSize := risMedium;
+    end;
+
+    if LItem.Kind = rikSeparator then
+    begin
+      { 구분선은 지금까지 쌓던 열을 끝낸다. }
+      if LColW > 0 then
+      begin
+        Inc(LWidth, LColW + Sc(CITEM_GAP));
+        LColW := 0;
+        LRow := 0;
+      end;
+
+      Inc(LWidth, Sc(CSEP_W));
+      Continue;
+    end;
+
+    var LIw := MeasureItem(LItem, LSize);
+
+    { 주의: 갤러리는 크기 지정과 무관하게 자기 열을 통째로 쓴다 — 배치와 같은 판정. }
+    if (LSize = risLarge) or (LItem.Kind = rikGallery) then
+    begin
+      { 큰 아이템은 쌓던 열을 끝내고 자기 열을 차지한다. }
+      if LColW > 0 then
+      begin
+        Inc(LWidth, LColW + Sc(CITEM_GAP));
+        LColW := 0;
+        LRow := 0;
+      end;
+
+      Inc(LWidth, LIw + Sc(CITEM_GAP));
+      Continue;
+    end;
+
+    LColW := Max(LColW, LIw);
+    Inc(LRow);
+
+    if LRow >= 3 then
+    begin
+      Inc(LWidth, LColW + Sc(CITEM_GAP));
+      LColW := 0;
+      LRow := 0;
+    end;
+  end;
+
+  if LColW > 0 then
+  begin
+    Inc(LWidth, LColW + Sc(CITEM_GAP));
+  end;
+
+  { 캡션이 아이템보다 넓으면 캡션이 폭을 정한다. }
+  if AGroup.Caption <> '' then
+  begin
+    D2D.SetFont(Font.Name, Font.Size);
+    LWidth := Max(LWidth, Round(D2D.MeasureText(AGroup.Caption).cx) + Sc(CTEXT_PAD) * 2);
+  end;
+
+  Result := LWidth + Sc(CGROUP_PAD) * 2;
+end;
+
+procedure TSCRibbon.PlaceGroupItems(AGroup: TSCRibbonGroup; const ARect: TRect);
+begin
+  var LRowH := Sc(CROW_H);
+  var LTop := ARect.Top + Sc(CGROUP_PAD);
+  var LBodyH := ARect.Height - Sc(CGROUP_PAD) - Sc(CGROUP_CAPTION_H);
+
+  var LX := ARect.Left + Sc(CGROUP_PAD);
+  var LColW := 0;
+  var LRow := 0;
+  var LColStart := LX;
+
+  for var I := 0 to AGroup.Items.Count - 1 do
+  begin
+    var LItem := AGroup.Items[I];
+    LItem.FBounds := TRect.Empty;
+
+    if not LItem.Visible then
+    begin
+      Continue;
+    end;
+
+    var LSize := LItem.Size;
+    if (AGroup.State = rgsCompact) and (LSize = risLarge) then
+    begin
+      LSize := risMedium;
+    end;
+
+    LItem.FEffSize := LSize;
+
+    if LItem.Kind = rikSeparator then
+    begin
+      if LColW > 0 then
+      begin
+        Inc(LX, LColW + Sc(CITEM_GAP));
+        LColW := 0;
+        LRow := 0;
+      end;
+
+      LItem.FBounds := Rect(LX, LTop, LX + Sc(CSEP_W), LTop + LBodyH);
+      Inc(LX, Sc(CSEP_W));
+      LColStart := LX;
+      Continue;
+    end;
+
+    var LIw := MeasureItem(LItem, LSize);
+
+    { 주의: 갤러리는 크기 지정과 무관하게 그룹 높이를 다 쓴다 — 한 행짜리로 두면
+      그룹 아래쪽이 통째로 비어 보인다(Office 의 빠른 스타일도 전체 높이다). }
+    if (LSize = risLarge) or (LItem.Kind = rikGallery) then
+    begin
+      if LColW > 0 then
+      begin
+        Inc(LX, LColW + Sc(CITEM_GAP));
+        LColW := 0;
+        LRow := 0;
+      end;
+
+      LItem.FBounds := Rect(LX, LTop, LX + LIw, LTop + LBodyH);
+      Inc(LX, LIw + Sc(CITEM_GAP));
+      LColStart := LX;
+      Continue;
+    end;
+
+    { 작은/보통 — 열 안에서 위에서부터 3행까지 쌓는다. }
+    if LRow = 0 then
+    begin
+      LColStart := LX;
+    end;
+
+    LItem.FBounds := Rect(LColStart, LTop + LRow * LRowH, LColStart + LIw,
+      LTop + LRow * LRowH + LRowH);
+
+    LColW := Max(LColW, LIw);
+    Inc(LRow);
+
+    if LRow >= 3 then
+    begin
+      Inc(LX, LColW + Sc(CITEM_GAP));
+      LColW := 0;
+      LRow := 0;
+    end;
+  end;
+
+  { 주의: 같은 열(같은 Left)의 아이템은 오른쪽 끝을 맞춰 넓힌다.
+    안 맞추면 호버 사각형이 글자 길이대로 들쭉날쭉해서 Office 와 확연히 달라 보인다.
+    한 번 훑어 열별 최대 오른쪽을 구하고, 두 번째로 훑어 적용한다. }
+  for var I := 0 to AGroup.Items.Count - 1 do
+  begin
+    var LItem := AGroup.Items[I];
+
+    if LItem.FBounds.IsEmpty or (LItem.FEffSize = risLarge) or
+       (LItem.Kind = rikSeparator) then
+    begin
+      Continue;
+    end;
+
+    var LRight := LItem.FBounds.Right;
+
+    for var J := 0 to AGroup.Items.Count - 1 do
+    begin
+      var LOther := AGroup.Items[J];
+
+      if not LOther.FBounds.IsEmpty and (LOther.FEffSize <> risLarge) and
+         (LOther.Kind <> rikSeparator) and
+         (LOther.FBounds.Left = LItem.FBounds.Left) then
+      begin
+        LRight := Max(LRight, LOther.FBounds.Right);
+      end;
+    end;
+
+    LItem.FBounds.Right := LRight;
+  end;
+
+  { 얹은 컨트롤은 자리에 맞춰 옮긴다. }
+  for var I := 0 to AGroup.Items.Count - 1 do
+  begin
+    var LItem := AGroup.Items[I];
+
+    if (LItem.Kind = rikControl) and Assigned(LItem.Control) and
+       not LItem.FBounds.IsEmpty then
+    begin
+      { 주의: 컨트롤은 제 높이를 지키고 행 안에서 세로 가운데로 둔다. 행 높이에
+        맞춰 눌러 담으면(22-4=18) 글자가 잘린다. 본문 높이는 넘지 않게만 막는다. }
+      var LCh := LItem.Control.Height;
+
+      if LCh <= 0 then
+      begin
+        LCh := LItem.FBounds.Height;
+      end;
+
+      LCh := Min(LCh, LBodyH);
+
+      LItem.Control.SetBounds(LItem.FBounds.Left,
+        LItem.FBounds.Top + (LItem.FBounds.Height - LCh) div 2,
+        LItem.FBounds.Width, LCh);
+      LItem.Control.Visible := True;
+    end;
+  end;
+end;
+
+procedure TSCRibbon.LayoutTabStrip;
+begin
+  var LTop := 0;
+
+  if FShowQuickAccess then
+  begin
+    FQatRect := Rect(0, 0, Width, Sc(CQAT_H));
+    LTop := FQatRect.Bottom;
+  end
+  else
+  begin
+    FQatRect := TRect.Empty;
+  end;
+
+  if HasContextTabs then
+  begin
+    FContextBandRect := Rect(0, LTop, Width, LTop + Sc(CCTX_H));
+    LTop := FContextBandRect.Bottom;
+  end
+  else
+  begin
+    FContextBandRect := TRect.Empty;
+  end;
+
+  FTabStripRect := Rect(0, LTop, Width, LTop + Sc(CTAB_H));
+
+  { 애플리케이션 단추 }
+  var LX := 0;
+  if FShowApplicationButton then
+  begin
+    D2D.SetFont(Font.Name, Font.Size);
+    var LW := Round(D2D.MeasureText(DisplayApplicationCaption).cx) + Sc(CTAB_PAD) * 2;
+    FAppRect := Rect(0, FTabStripRect.Top, LW, FTabStripRect.Bottom);
+    LX := FAppRect.Right + Sc(4);
+  end
+  else
+  begin
+    FAppRect := TRect.Empty;
+  end;
+
+  { 탭 머리 }
+  D2D.SetFont(Font.Name, Font.Size);
+
+  for var I := 0 to FTabs.Count - 1 do
+  begin
+    var LTab := FTabs[I];
+    LTab.FTabRect := TRect.Empty;
+
+    if not LTab.Visible then
+    begin
+      Continue;
+    end;
+
+    var LW := Round(D2D.MeasureText(LTab.Caption).cx) + Sc(CTAB_PAD) * 2;
+    LTab.FTabRect := Rect(LX, FTabStripRect.Top, LX + LW, FTabStripRect.Bottom);
+    Inc(LX, LW);
+  end;
+
+  { 접기 단추는 오른쪽 끝에. }
+  var LBtn := Sc(CMIN_BTN);
+  FMinButtonRect := Rect(Width - LBtn - Sc(6), FTabStripRect.Top + (Sc(CTAB_H) - LBtn) div 2,
+    Width - Sc(6), FTabStripRect.Top + (Sc(CTAB_H) - LBtn) div 2 + LBtn);
+end;
+
+procedure TSCRibbon.HideInactiveItems;
+begin
+  { 주의: 얹은 컨트롤(rikControl)은 진짜 자식 윈도우라, 자리를 안 잡아 준다고 사라지지
+    않는다 — 직접 숨겨야 한다. 배치는 '지금 보이는 탭'만 훑으므로 다른 탭의 컨트롤은
+    숨길 기회가 아예 없었고, 그래서 홈 탭의 글꼴 콤보가 삽입 탭에서도 떠 있었다.
+    접힌 상태에서는 보이는 탭의 컨트롤도 화면에 없으므로 같이 숨긴다. }
+  var LActive := GetActiveTab;
+
+  for var T := 0 to FTabs.Count - 1 do
+  begin
+    var LTab := FTabs[T];
+
+    if (LTab = LActive) and not FMinimized then
+    begin
+      { 이 탭은 PlaceGroupItems 가 곧 다시 자리를 잡아 준다. }
+      Continue;
+    end;
+
+    for var G := 0 to LTab.Groups.Count - 1 do
+    begin
+      var LGrp := LTab.Groups[G];
+
+      for var I := 0 to LGrp.Items.Count - 1 do
+      begin
+        var LItem := LGrp.Items[I];
+
+        { 화면에 없으면 자리도 없다 — 'FBounds 가 비었다 = 화면에 없다' 를 지킨다. }
+        LItem.FBounds := TRect.Empty;
+
+        if (LItem.Kind = rikControl) and Assigned(LItem.Control) then
+        begin
+          LItem.Control.Visible := False;
+        end;
+      end;
+    end;
+  end;
+end;
+
+procedure TSCRibbon.LayoutGroups;
+begin
+  FGroupAreaRect := Rect(0, FTabStripRect.Bottom, Width,
+    FTabStripRect.Bottom + Sc(FGroupHeight));
+
+  HideInactiveItems;
+
+  var LTab := GetActiveTab;
+  if not Assigned(LTab) or FMinimized then
+  begin
+    Exit;
+  end;
+
+  { 1) 모두 보통 상태로 재 본다. }
+  var LStates: TArray<TSCRibbonGroupState>;
+  SetLength(LStates, LTab.Groups.Count);
+
+  var LTotal := Sc(CGROUP_PAD);
+  for var I := 0 to LTab.Groups.Count - 1 do
+  begin
+    LStates[I] := rgsNormal;
+
+    if LTab.Groups[I].Visible then
+    begin
+      Inc(LTotal, MeasureGroup(LTab.Groups[I], rgsNormal) + Sc(CGROUP_GAP));
+    end;
+  end;
+
+  var LAvail := Width - Sc(CGROUP_PAD);
+
+  { 2) 주의: 넘치면 한 단계씩 낮춘다. 어느 그룹을 먼저 줄일지는 '지금 가장 넓은 그룹'.
+       가장 넓은 것부터 줄여야 한 번에 가장 많이 회수되고, 좁은 그룹이 먼저
+       뭉개져 알아보기 어려워지는 것을 피할 수 있다. }
+  var LGuard := 0;
+  while (LTotal > LAvail) and (LGuard < LTab.Groups.Count * 2 + 4) do
+  begin
+    Inc(LGuard);
+
+    var LBest := -1;
+    var LBestW := -1;
+
+    for var I := 0 to LTab.Groups.Count - 1 do
+    begin
+      if not LTab.Groups[I].Visible or (LStates[I] = rgsCollapsed) then
+      begin
+        Continue;
+      end;
+
+      var LW := MeasureGroup(LTab.Groups[I], LStates[I]);
+      if LW > LBestW then
+      begin
+        LBestW := LW;
+        LBest := I;
+      end;
+    end;
+
+    if LBest < 0 then
+    begin
+      Break;   { 더 줄일 그룹이 없다 — 남는 만큼은 잘려 보인다 }
+    end;
+
+    var LOld := MeasureGroup(LTab.Groups[LBest], LStates[LBest]);
+
+    if LStates[LBest] = rgsNormal then
+    begin
+      LStates[LBest] := rgsCompact;
+    end
+    else
+    begin
+      LStates[LBest] := rgsCollapsed;
+    end;
+
+    var LNew := MeasureGroup(LTab.Groups[LBest], LStates[LBest]);
+    Dec(LTotal, LOld - LNew);
+  end;
+
+  { 3) 확정된 상태로 자리를 잡는다. }
+  var LX := Sc(CGROUP_PAD);
+
+  for var I := 0 to LTab.Groups.Count - 1 do
+  begin
+    var LGrp := LTab.Groups[I];
+    LGrp.FBounds := TRect.Empty;
+    LGrp.FLauncherRect := TRect.Empty;
+
+    if not LGrp.Visible then
+    begin
+      { 안 보이는 그룹의 아이템은 얹은 컨트롤도 숨긴다. }
+      for var K := 0 to LGrp.Items.Count - 1 do
+      begin
+        LGrp.Items[K].FBounds := TRect.Empty;
+
+        if (LGrp.Items[K].Kind = rikControl) and Assigned(LGrp.Items[K].Control) then
+        begin
+          LGrp.Items[K].Control.Visible := False;
+        end;
+      end;
+
+      Continue;
+    end;
+
+    LGrp.FState := LStates[I];
+
+    var LW := MeasureGroup(LGrp, LStates[I]);
+    LGrp.FBounds := Rect(LX, FGroupAreaRect.Top + Sc(2), LX + LW,
+      FGroupAreaRect.Bottom - Sc(2));
+
+    if LStates[I] = rgsCollapsed then
+    begin
+      { 접힌 그룹은 아이템 자리를 잡지 않는다 — 눌렀을 때 팝업으로 보여 준다. }
+      for var K := 0 to LGrp.Items.Count - 1 do
+      begin
+        LGrp.Items[K].FBounds := TRect.Empty;
+
+        if (LGrp.Items[K].Kind = rikControl) and Assigned(LGrp.Items[K].Control) then
+        begin
+          LGrp.Items[K].Control.Visible := False;
+        end;
+      end;
+    end
+    else
+    begin
+      PlaceGroupItems(LGrp, LGrp.FBounds);
+    end;
+
+    if LGrp.ShowLauncher and (LStates[I] <> rgsCollapsed) then
+    begin
+      var LSz := Sc(CLAUNCHER);
+      LGrp.FLauncherRect := Rect(LGrp.FBounds.Right - LSz - Sc(3),
+        LGrp.FBounds.Bottom - LSz - Sc(1),
+        LGrp.FBounds.Right - Sc(3), LGrp.FBounds.Bottom - Sc(1));
+    end;
+
+    Inc(LX, LW + Sc(CGROUP_GAP));
+  end;
+end;
+
+procedure TSCRibbon.Relayout;
+begin
+  { QAT 아이템 자리 — 왼쪽부터 한 칸씩. }
+  var LQx := Sc(6);
+  var LBtn := Sc(CQAT_BTN);
+
+  for var I := 0 to FQuickAccess.Count - 1 do
+  begin
+    var LItem := FQuickAccess[I];
+    LItem.FBounds := TRect.Empty;
+    LItem.FEffSize := risSmall;
+
+    if not LItem.Visible or not FShowQuickAccess then
+    begin
+      Continue;
+    end;
+
+    LItem.FBounds := Rect(LQx, Sc(1), LQx + LBtn, Sc(1) + LBtn);
+    Inc(LQx, LBtn + Sc(1));
+  end;
+
+  { 주의: QAT 오른쪽 끝의 '사용자 지정' 꺾쇠 — Office 에 늘 있는 단추다.
+    이것이 없으면 QAT 를 손볼 방법이 우클릭뿐이라 발견하기 어렵다. }
+  if FShowQuickAccess then
+  begin
+    FQatCustomRect := Rect(LQx, Sc(1), LQx + LBtn, Sc(1) + LBtn);
+  end
+  else
+  begin
+    FQatCustomRect := TRect.Empty;
+  end;
+
+  LayoutTabStrip;
+  LayoutGroups;
+
+  FLayoutValid := True;
+end;
+
+function TSCRibbon.TabAt(AX, AY: Integer): Integer;
+begin
+  Result := -1;
+
+  for var I := 0 to FTabs.Count - 1 do
+  begin
+    if FTabs[I].Visible and FTabs[I].FTabRect.Contains(Point(AX, AY)) then
+    begin
+      Result := I;
+      Exit;
+    end;
+  end;
+end;
+
+function TSCRibbon.DesignItemAt(AX, AY: Integer): TPersistent;
+begin
+  var LTab := TabAt(AX, AY);
+  if (LTab >= 0) and (LTab < FTabs.Count) then
+  begin
+    Exit(FTabs[LTab]);
+  end;
+
+  Result := ItemAt(AX, AY);
+end;
+
+procedure TSCRibbon.DesignItemClick(AItem: TPersistent);
+begin
+  if (AItem is TSCRibbonTab) and (TSCRibbonTab(AItem).Index <> FActiveTabIndex) then
+  begin
+    ActiveTabIndex := TSCRibbonTab(AItem).Index;
+    SCDesignModified(Self);
+  end;
+end;
+
+function TSCRibbon.ItemAt(AX, AY: Integer): TSCRibbonItem;
+begin
+  Result := nil;
+  var LPt := Point(AX, AY);
+
+  { QAT 먼저 — 위쪽 줄이라 그룹과 겹치지 않는다. }
+  for var I := 0 to FQuickAccess.Count - 1 do
+  begin
+    if FQuickAccess[I].FBounds.Contains(LPt) then
+    begin
+      Result := FQuickAccess[I];
+      Exit;
+    end;
+  end;
+
+  var LTab := GetActiveTab;
+  if not Assigned(LTab) or FMinimized then
+  begin
+    Exit;
+  end;
+
+  for var G := 0 to LTab.Groups.Count - 1 do
+  begin
+    var LGrp := LTab.Groups[G];
+
+    for var I := 0 to LGrp.Items.Count - 1 do
+    begin
+      var LItem := LGrp.Items[I];
+
+      if (LItem.Kind <> rikSeparator) and LItem.FBounds.Contains(LPt) then
+      begin
+        Result := LItem;
+        Exit;
+      end;
+    end;
+  end;
+end;
+
+function TSCRibbon.BuildItemHint(AItem: TSCRibbonItem): string;
+begin
+  { 주의: Office 식 '큰 툴팁' — 제목(굵게) + 단축키 + 설명.
+    새 팝업을 만들지 않고 이미 있는 TSCHintWindow 의 HTML 힌트를 쓴다. }
+  Result := '';
+
+  if not Assigned(AItem) then
+  begin
+    Exit;
+  end;
+
+  var LTitle := AItem.DisplayCaption;
+
+  if LTitle = '' then
+  begin
+    LTitle := AItem.Hint;
+  end;
+
+  if LTitle = '' then
+  begin
+    Exit;
+  end;
+
+  Result := '<b>' + LTitle + '</b>';
+
+  if AItem.ShortcutText <> '' then
+  begin
+    Result := Result + ' <kbd>' + AItem.ShortcutText + '</kbd>';
+  end;
+
+  var LBody := AItem.Description;
+
+  if LBody = '' then
+  begin
+    LBody := AItem.Hint;
+  end;
+
+  { 제목과 같은 글이면 한 번만 보여 준다. }
+  if (LBody <> '') and not SameText(LBody, LTitle) then
+  begin
+    Result := Result + '<br>' + LBody;
+  end;
+end;
+
+{ 떠 있는 리본 바깥을 눌렀는지 감시한다. WH_MOUSE 는 <b>스레드 로컬</b> 훅이라
+  이 앱의 UI 스레드에만 걸린다(SCHintWindow 와 같은 관용구). }
+function RibbonMouseHookProc(ACode: Integer; AWParam: WPARAM; ALParam: LPARAM): LRESULT; stdcall;
+begin
+  if (ACode >= 0) and Assigned(GFloatingRibbon) then
+  begin
+    case AWParam of
+      WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN,
+      WM_NCLBUTTONDOWN, WM_NCRBUTTONDOWN, WM_NCMBUTTONDOWN:
+        begin
+          GFloatingRibbon.CollapseIfOutside(PMouseHookStruct(ALParam)^.pt);
+        end;
+    end;
+  end;
+
+  Result := CallNextHookEx(GRibbonMouseHook, ACode, AWParam, ALParam);
+end;
+
+procedure InstallRibbonMouseHook(ARibbon: TSCRibbon);
+begin
+  GFloatingRibbon := ARibbon;
+
+  if GRibbonMouseHook = 0 then
+  begin
+    GRibbonMouseHook := SetWindowsHookEx(WH_MOUSE, @RibbonMouseHookProc, 0,
+      GetCurrentThreadId);
+  end;
+end;
+
+procedure RemoveRibbonMouseHook(ARibbon: TSCRibbon);
+begin
+  { 내가 건 훅일 때만 거둔다 — 남의 것을 끊으면 그쪽이 영영 안 닫힌다. }
+  if GFloatingRibbon <> ARibbon then
+  begin
+    Exit;
+  end;
+
+  GFloatingRibbon := nil;
+
+  if GRibbonMouseHook <> 0 then
+  begin
+    UnhookWindowsHookEx(GRibbonMouseHook);
+    GRibbonMouseHook := 0;
+  end;
+end;
+
+procedure TSCRibbon.PopupMenuAt(AMenu: TSCPopupMenu; AX, AY: Integer);
+begin
+  if not Assigned(AMenu) then
+  begin
+    Exit;
+  end;
+
+  Inc(FPopupDepth);
+  try
+    AMenu.Popup(AX, AY);
+  finally
+    Dec(FPopupDepth);
+  end;
+end;
+
+procedure TSCRibbon.CollapseIfOutside(const AScreenPt: TPoint);
+begin
+  if not FTempExpanded then
+  begin
+    Exit;
+  end;
+
+  { 주의: 드롭다운이 떠 있는 동안의 클릭은 '바깥'이 아니다 — 메뉴는 리본과 다른 창이라
+    이 검사를 빼면 메뉴 항목을 고르는 순간 리본이 먼저 접혀 자리가 흔들린다. }
+  if FPopupDepth > 0 then
+  begin
+    Exit;
+  end;
+
+  if not HandleAllocated then
+  begin
+    Exit;
+  end;
+
+  var LPt := ScreenToClient(AScreenPt);
+
+  if ClientRect.Contains(LPt) then
+  begin
+    Exit;   { 리본 안이면 그대로 둔다 }
+  end;
+
+  CollapseTemporary;
+end;
+
+procedure TSCRibbon.BeginLayoutFreeze;
+begin
+  if not Assigned(Parent) or not Parent.HandleAllocated then
+  begin
+    Exit;
+  end;
+
+  { 이 순간부터 부모와 그 자식들은 화면에 아무것도 올리지 않는다 —
+    재배치 중의 SetWindowPos 가 만드는 중간 상태가 아예 보이지 않는다. }
+  SendMessage(Parent.Handle, WM_SETREDRAW, 0, 0);
+end;
+
+procedure TSCRibbon.EndLayoutFreeze;
+begin
+  if not Assigned(Parent) or not Parent.HandleAllocated then
+  begin
+    Exit;
+  end;
+
+  SendMessage(Parent.Handle, WM_SETREDRAW, 1, 0);
+
+  { 주의: 재도색을 끈 동안에는 무효 영역이 쌓이지 않는다 — 켠 뒤 <b>직접</b> 전체를
+    무효화해야 한다. RDW_ALLCHILDREN 으로 형제까지, RDW_UPDATENOW 로 지금 당장. }
+  RedrawWindow(Parent.Handle, nil, 0,
+    RDW_INVALIDATE or RDW_ALLCHILDREN or RDW_UPDATENOW or RDW_ERASE);
+end;
+
+procedure TSCRibbon.BeginTempExpand;
+begin
+  if FTempExpanded or not FMinimized then
+  begin
+    Exit;
+  end;
+
+  FTempExpanded := True;
+  FMinimized := False;   { 그룹 영역을 그리도록 — 프로퍼티를 거치면 Align 처리와 엉킨다 }
+
+  { 주의: 본문을 밀지 않고 <b>덮는다</b>. alTop 인 채로 높이만 키우면 VCL 정렬이 다시 돌아
+    아래 본문이 통째로 밀려 내려간다 — Office 의 접힌 리본은 떠 있는 판으로 펼쳐진다.
+    백스테이지와 같은 수법: 정렬에서 빠져나와 앞으로 끌어올린다.
+
+    주의: 배치를 한 번만 돌게 묶는다. Align 과 Height 를 따로 건드리면 부모가 두 번
+    재정렬되고, 그 사이 잠깐 드러나는 띠가 칠해지지 않아 검게 번쩍인다. }
+  BeginLayoutFreeze;
+  try
+    if Assigned(Parent) then
+    begin
+      Parent.DisableAlign;
+    end;
+
+    try
+      if Align = alTop then
+      begin
+        FFloatRestore := True;
+        Align := alNone;
+        Anchors := [akLeft, akTop, akRight];
+      end;
+
+      Height := CalcHeight;
+    finally
+      if Assigned(Parent) then
+      begin
+        Parent.EnableAlign;
+      end;
+    end;
+
+    BringToFront;
+
+    { 떠 있는 동안에만 훅을 건다 — 바깥을 누르면 도로 접는다. }
+    InstallRibbonMouseHook(Self);
+
+    InvalidateLayout;
+    HideInactiveItems;   { 보이지 않게 될 탭의 얹은 컨트롤 정리 }
+  finally
+    EndLayoutFreeze;
+  end;
+end;
+
+procedure TSCRibbon.CollapseTemporary;
+begin
+  { 잠시 펼친 상태였다면 도로 접는다. }
+  if not FTempExpanded then
+  begin
+    Exit;
+  end;
+
+  FTempExpanded := False;
+  FMinimized := True;
+
+  RemoveRibbonMouseHook(Self);
+
+  { 주의: 순서가 중요하다. Align 을 먼저 되돌리면 그 순간 리본은 아직 '펼친
+    높이' 라 부모가 그 높이로 한 번 배치하고(본문이 리본 높이만큼 통째로 내려감),
+    이어서 Height 를 줄이며 다시 배치한다 — 그 사이 드러난 띠가 칠해지지 않아
+    검게 번쩍인다. 정렬 밖(alNone)에 있는 동안 높이를 먼저 줄이면 부모 재정렬은
+    Align 복귀 때 한 번만 일어난다. }
+  BeginLayoutFreeze;
+  try
+    if Assigned(Parent) then
+    begin
+      Parent.DisableAlign;
+    end;
+
+    try
+      Height := CalcHeight;   { alNone 이라 이 대입은 부모를 건드리지 않는다 }
+
+      if FFloatRestore then
+      begin
+        FFloatRestore := False;
+        Align := alTop;   { 이미 최종 높이 — 배치가 한 번만 돈다 }
+      end;
+    finally
+      if Assigned(Parent) then
+      begin
+        Parent.EnableAlign;
+      end;
+    end;
+
+    InvalidateLayout;
+
+    { 주의: 접히는 쪽이라 여기가 가장 중요하다. }
+    HideInactiveItems;
+  finally
+    EndLayoutFreeze;
+  end;
+end;
+
+function TSCRibbon.GalleryButtonStrip(AItem: TSCRibbonItem): TRect;
+begin
+  Result := TRect.Empty;
+
+  if not Assigned(AItem) or (AItem.Kind <> rikGallery) or AItem.FBounds.IsEmpty then
+  begin
+    Exit;
+  end;
+
+  var LW := Sc(CGALLERY_BTN_W);
+
+  if AItem.FBounds.Width <= LW * 2 then
+  begin
+    Exit;
+  end;
+
+  Result := Rect(AItem.FBounds.Right - LW, AItem.FBounds.Top,
+    AItem.FBounds.Right, AItem.FBounds.Bottom);
+end;
+
+function TSCRibbon.GalleryButtonAt(AItem: TSCRibbonItem; AX, AY: Integer): Integer;
+begin
+  Result := -1;
+
+  var LStrip := GalleryButtonStrip(AItem);
+
+  if LStrip.IsEmpty or not LStrip.Contains(Point(AX, AY)) then
+  begin
+    Exit;
+  end;
+
+  { 띠를 위에서부터 3등분 — ▲ / ▼ / ⌄(펼침). Office 와 같은 배치다. }
+  var LThird := LStrip.Height div 3;
+
+  if LThird <= 0 then
+  begin
+    Exit(2);
+  end;
+
+  Result := Min(2, (AY - LStrip.Top) div LThird);
+end;
+
+procedure TSCRibbon.ScrollGallery(AItem: TSCRibbonItem; ADelta: Integer);
+begin
+  if not Assigned(AItem) or (AItem.Kind <> rikGallery) then
+  begin
+    Exit;
+  end;
+
+  { 마지막 칸이 오른쪽 끝에 오면 더는 굴리지 않는다. }
+  var LMaxTop := Max(0, AItem.Choices.Count - CGALLERY_SHOWN);
+  var LNew := Max(0, Min(LMaxTop, AItem.FGalleryTop + ADelta));
+
+  if LNew = AItem.FGalleryTop then
+  begin
+    Exit;
+  end;
+
+  AItem.FGalleryTop := LNew;
+  Invalidate;
+end;
+
+function TSCRibbon.GalleryCellAt(AItem: TSCRibbonItem; AX: Integer): Integer;
+begin
+  Result := -1;
+
+  if not Assigned(AItem) or (AItem.Kind <> rikGallery) then
+  begin
+    Exit;
+  end;
+
+  { 오른쪽 단추 띠는 칸이 아니다. }
+  var LStrip := GalleryButtonStrip(AItem);
+
+  if not LStrip.IsEmpty and (AX >= LStrip.Left) then
+  begin
+    Exit;
+  end;
+
+  var LCell := Sc(CGALLERY_CELL);
+
+  if LCell <= 0 then
+  begin
+    Exit;
+  end;
+
+  var LSlot := (AX - AItem.FBounds.Left - Sc(2)) div LCell;
+
+  if (LSlot < 0) or (LSlot >= CGALLERY_SHOWN) then
+  begin
+    Exit;
+  end;
+
+  { 주의: 슬롯이 아니라 <b>선택지 인덱스</b>를 돌려준다 — 굴려 놓은 만큼 더해야 한다.
+    이걸 빠뜨리면 스크롤한 뒤 엉뚱한 항목이 골라진다. }
+  var LIdx := AItem.FGalleryTop + LSlot;
+
+  if LIdx < AItem.Choices.Count then
+  begin
+    Result := LIdx;
+  end;
+end;
+
+procedure TSCRibbon.ShowGalleryDropdown(AItem: TSCRibbonItem);
+begin
+  { 갤러리 펼침 — 선택지 전부를 메뉴로 낸다. }
+  if not Assigned(AItem) or (AItem.Choices.Count = 0) then
+  begin
+    Exit;
+  end;
+
+  var LMenu := TSCPopupMenu.Create(Self);
+  try
+    for var I := 0 to AItem.Choices.Count - 1 do
+    begin
+      { 주의: 클로저가 캡처할 값은 var 블록 지역 변수로 — 반복 변수를 그대로 캡처하면
+        모든 항목이 마지막 값을 가리킨다. }
+      var LCapturedItem: TSCRibbonItem := AItem;
+      var LCapturedIdx: Integer := I;
+
+      var LMi := LMenu.AddItem(AItem.Choices[I],
+        procedure(Sender: TObject)
+        begin
+          LCapturedItem.ChoiceIndex := LCapturedIdx;
+          ExecuteItem(LCapturedItem);
+        end);
+
+      if Assigned(LMi) then
+      begin
+        { 배타 선택이므로 가운데 점 표기 }
+        LMi.GroupIndex := 1;
+        LMi.Checked := I = AItem.ChoiceIndex;
+      end;
+    end;
+
+    var LPt := ClientToScreen(Point(AItem.FBounds.Left, AItem.FBounds.Bottom));
+    PopupMenuAt(LMenu, LPt.X, LPt.Y);
+  finally
+    LMenu.Free;
+  end;
+end;
+
+procedure TSCRibbon.ActivateItem(AItem: TSCRibbonItem);
+begin
+  if not Assigned(AItem) or not AItem.DisplayEnabled then
+  begin
+    Exit;
+  end;
+
+  { 메뉴를 여는 것이 본업인 종류만 펼친다 — 나머지는(split 포함) 주 명령을 실행한다.
+    split 의 화살표는 좌표가 있어야 가려낼 수 있으므로 키보드에서는 Alt+↓ 로 연다. }
+  case AItem.Kind of
+    rikDropdown:
+    begin
+      ShowItemDropdown(AItem);
+    end;
+
+    rikGallery:
+    begin
+      ShowGalleryDropdown(AItem);
+    end;
+  else
+    ExecuteItem(AItem);
+  end;
+end;
+
+procedure TSCRibbon.DoEnter;
+begin
+  inherited DoEnter;
+
+  { 들어오면 탭 줄부터 — 아무 데도 앉지 않은 채로 두면 화살표가 어디서 시작할지 알 수 없다. }
+  Invalidate;
+end;
+
+procedure TSCRibbon.DoExit;
+begin
+  { 나갈 때 키보드 자리를 지운다 — 포커스가 없는데 포커스 사각이 남아 있으면
+    지금 어디에 입력이 가는지 잘못 알려 준다. }
+  FKeyItem := nil;
+  FAltAlone := False;
+
+  { 배지도 걷는다 — 다음 글자를 받을 곳이 없는데 배지만 떠 있으면 안내가 거짓이 된다.
+    (호스트가 TSCRibbonForm 이면 그쪽이 계속 받으므로 그때는 폼이 다시 켠다.) }
+  EndKeyTips;
+
+  Invalidate;
+
+  inherited DoExit;
+end;
+
+function TSCRibbon.KeyItems: TArray<TSCRibbonItem>;
+begin
+  Result := nil;
+
+  var LTab := GetActiveTab;
+  if not Assigned(LTab) then
+  begin
+    Exit;
+  end;
+
+  var LList := TList<TSCRibbonItem>.Create;
+  try
+    for var G := 0 to LTab.Groups.Count - 1 do
+    begin
+      var LGroup := LTab.Groups[G];
+
+      if not LGroup.Visible then
+      begin
+        Continue;
+      end;
+
+      { 접힌 그룹은 아이템이 배치되지 않는다 — 그룹 자체가 하나의 단추처럼 동작하므로
+        아래 Bounds 검사에서 자연히 걸러진다. }
+      for var I := 0 to LGroup.Items.Count - 1 do
+      begin
+        var LItem := LGroup.Items[I];
+
+        if LItem.FBounds.IsEmpty or not LItem.Visible or not LItem.DisplayEnabled then
+        begin
+          Continue;
+        end;
+
+        if LItem.Kind in [rikSeparator, rikControl] then
+        begin
+          Continue;
+        end;
+
+        LList.Add(LItem);
+      end;
+    end;
+
+    Result := LList.ToArray;
+  finally
+    LList.Free;
+  end;
+end;
+
+procedure TSCRibbon.MoveKeyItem(ADelta: Integer);
+begin
+  var LItems := KeyItems;
+  if Length(LItems) = 0 then
+  begin
+    Exit;
+  end;
+
+  var LIndex := -1;
+  for var I := 0 to High(LItems) do
+  begin
+    if LItems[I] = FKeyItem then
+    begin
+      LIndex := I;
+      Break;
+    end;
+  end;
+
+  { 아직 아이템에 앉지 않았으면(탭 줄) 방향에 맞는 끝에서 시작한다. }
+  if LIndex < 0 then
+  begin
+    if ADelta >= 0 then
+    begin
+      SetKeyItem(LItems[0]);
+    end
+    else
+    begin
+      SetKeyItem(LItems[High(LItems)]);
+    end;
+
+    Exit;
+  end;
+
+  { 끝에서 순환하지 않는다 — 되감기면 지금 어디인지 놓치기 쉽다(트리·칸반과 같은 규칙). }
+  LIndex := EnsureRange(LIndex + ADelta, 0, High(LItems));
+  SetKeyItem(LItems[LIndex]);
+end;
+
+procedure TSCRibbon.SetKeyItem(AItem: TSCRibbonItem);
+begin
+  if FKeyItem = AItem then
+  begin
+    Exit;
+  end;
+
+  FKeyItem := AItem;
+  Invalidate;
+end;
+
+procedure TSCRibbon.KeyPress(var AKey: Char);
+begin
+  { 주의: 키팁 2단계 — Alt 를 뗀 뒤에는 '맨 글자'를 키팁으로 받는다.
+    (Alt 를 누른 채 친 글자는 CM_DIALOGCHAR 로 리본이 직접 받는다.) }
+  if (FKeyTipStage <> ktsNone) and ProcessKeyTip(AKey) then
+  begin
+    AKey := #0;
+    Exit;
+  end;
+
+  inherited KeyPress(AKey);
+end;
+
+procedure TSCRibbon.KeyUp(var AKey: Word; AShift: TShiftState);
+begin
+  if (AKey = VK_MENU) and FAltAlone then
+  begin
+    FAltAlone := False;
+
+    if FKeyTipStage = ktsNone then
+    begin
+      BeginKeyTips;
+    end
+    else
+    begin
+      EndKeyTips;
+    end;
+
+    { 키를 소비한다 — 안 그러면 창의 시스템 메뉴가 함께 열린다. }
+    AKey := 0;
+    Exit;
+  end;
+
+  inherited KeyUp(AKey, AShift);
+end;
+
+procedure TSCRibbon.KeyDown(var AKey: Word; AShift: TShiftState);
+begin
+  { Alt 단독 여부 판정 — Alt 가 눌리면 후보로 두고, 다른 키가 오면 취소한다.
+    (TSCRibbonForm 과 같은 규칙. 폼이 있으면 폼이 먼저 소비하므로 겹치지 않는다.) }
+  FAltAlone := AKey = VK_MENU;
+
+  { Office 관례 — Ctrl+F1 로 리본을 접었다 편다. }
+  if (AKey = VK_F1) and (ssCtrl in AShift) then
+  begin
+    Minimized := not Minimized;
+    AKey := 0;
+    Exit;
+  end;
+
+  { 키팁이 떠 있는 동안 Esc 는 한 단계 물러난다 — 2단계면 탭 선택으로, 1단계면 해제.
+    주의: 아래의 '아이템 → 탭 줄' Esc 보다 <b>먼저</b> 본다. 배지가 떠 있는데 키보드 자리만
+    올라가면 배지가 남아 무엇이 켜져 있는지 알 수 없다. }
+  if (AKey = VK_ESCAPE) and (FKeyTipStage <> ktsNone) then
+  begin
+    if FKeyTipStage = ktsItems then
+    begin
+      BeginKeyTips;
+    end
+    else
+    begin
+      EndKeyTips;
+    end;
+
+    AKey := 0;
+    Exit;
+  end;
+
+  { Alt+↓ / F4 — 펼칠 수 있는 아이템을 명시적으로 연다(콤보 관례). }
+  if Assigned(FKeyItem) and
+     (((AKey = VK_DOWN) and (ssAlt in AShift)) or (AKey = VK_F4)) then
+  begin
+    if FKeyItem.Kind in [rikDropdown, rikSplit, rikGallery] then
+    begin
+      if FKeyItem.Kind = rikGallery then
+      begin
+        ShowGalleryDropdown(FKeyItem);
+      end
+      else
+      begin
+        ShowItemDropdown(FKeyItem);
+      end;
+
+      AKey := 0;
+      Exit;
+    end;
+  end;
+
+  case AKey of
+    VK_LEFT:
+    begin
+      if Assigned(FKeyItem) then
+      begin
+        MoveKeyItem(-1);
+      end
+      else
+      begin
+        ActiveTabIndex := ActiveTabIndex - 1;
+      end;
+
+      AKey := 0;
+    end;
+
+    VK_RIGHT:
+    begin
+      if Assigned(FKeyItem) then
+      begin
+        MoveKeyItem(1);
+      end
+      else
+      begin
+        ActiveTabIndex := ActiveTabIndex + 1;
+      end;
+
+      AKey := 0;
+    end;
+
+    VK_DOWN:
+    begin
+      if not Assigned(FKeyItem) then
+      begin
+        { 접혀 있으면 먼저 펼친다 — 아이템이 배치돼 있어야 앉을 자리가 생긴다. }
+        if FMinimized and not FTempExpanded then
+        begin
+          BeginTempExpand;
+        end;
+
+        MoveKeyItem(1);
+      end;
+
+      AKey := 0;
+    end;
+
+    VK_UP:
+    begin
+      if Assigned(FKeyItem) then
+      begin
+        SetKeyItem(nil);
+      end;
+
+      AKey := 0;
+    end;
+
+    VK_HOME, VK_END:
+    begin
+      if Assigned(FKeyItem) then
+      begin
+        var LItems := KeyItems;
+        if Length(LItems) > 0 then
+        begin
+          if AKey = VK_HOME then
+          begin
+            SetKeyItem(LItems[0]);
+          end
+          else
+          begin
+            SetKeyItem(LItems[High(LItems)]);
+          end;
+        end;
+
+        AKey := 0;
+      end;
+    end;
+
+    VK_RETURN, VK_SPACE:
+    begin
+      if Assigned(FKeyItem) then
+      begin
+        ActivateItem(FKeyItem);
+        AKey := 0;
+      end;
+    end;
+
+    VK_ESCAPE:
+    begin
+      if Assigned(FKeyItem) then
+      begin
+        { 한 단계만 올라간다 — 탭 줄에서 다시 Esc 를 누르면 폼이 받는다(닫기 등). }
+        SetKeyItem(nil);
+        CollapseTemporary;
+        AKey := 0;
+      end;
+    end;
+  end;
+
+  inherited KeyDown(AKey, AShift);
+end;
+
+procedure TSCRibbon.WMGetDlgCode(var AMessage: TWMGetDlgCode);
+begin
+  inherited;
+
+  { 주의: 이것이 없으면 화살표가 KeyDown 에 닿지 않는다 — 대화상자 관리자가 먼저 가로채
+    형제 컨트롤로 포커스를 옮긴다. Tab 은 넘겨 둔다(폼 안을 계속 돌 수 있어야 한다). }
+  AMessage.Result := AMessage.Result or DLGC_WANTARROWS;
+end;
+
+procedure TSCRibbon.ExecuteItem(AItem: TSCRibbonItem);
+begin
+  if not Assigned(AItem) or not AItem.DisplayEnabled then
+  begin
+    Exit;
+  end;
+
+  { 한 번만 찾아 두고 아래에서 함께 쓴다. }
+  var LCmd := FindCommand(AItem.CommandName);
+
+  { 토글은 눌린 상태를 뒤집는다 — 명령이 붙어 있으면 명령 쪽이 상태를 갖는다. }
+  if (AItem.Kind = rikToggle) and not Assigned(LCmd) then
+  begin
+    AItem.Checked := not AItem.Checked;
+  end;
+
+  { 주의: <b>콜백이 지금 돌리는 항목을 지울 수 있다</b> — 명령이 리본을 다시 짜거나 탭을 닫는 경우다.
+    콜백을 부를 때마다 항목이 살아 있는지 다시 본다. 지워졌으면 <c>ItemRemoved</c> 가
+    <c>FExecutingItem</c> 을 내려 두므로, 그 뒤로는 항목을 건드리지 않는다. }
+  var LPrevExecuting := FExecutingItem;
+  FExecutingItem := AItem;
+  try
+    { 주의: 셋을 모두 부른다 — 서로를 막지 않는 것이 계약이다(ExecuteItem 의 remarks 참조).
+      명령이 있다고 OnClick 을 건너뛰면 CommandName 을 채우는 순간 OnClick 이 조용히
+      죽은 코드가 된다. }
+    if Assigned(LCmd) then
+    begin
+      LCmd.Execute;
+    end;
+
+    if FExecutingItem = AItem then
+    begin
+      AItem.InvokeClick;
+    end;
+
+    if (FExecutingItem = AItem) and Assigned(FOnItemClick) then
+    begin
+      FOnItemClick(Self, AItem);
+    end;
+  finally
+    FExecutingItem := LPrevExecuting;
+  end;
+
+  { 명령을 하나 고르면 잠시 펼친 리본은 도로 접힌다. }
+  CollapseTemporary;
+
+  Invalidate;
+end;
+
+procedure TSCRibbon.ShowQuickAccessMenu;
+begin
+  { Office 의 '빠른 실행 도구 모음 사용자 지정' — 올려 둔 명령을 켜고 끄고,
+    도구 모음·리본 자체를 감추거나 되살린다. }
+  var LMenu := TSCPopupMenu.Create(Self);
+  try
+    for var I := 0 to FQuickAccess.Count - 1 do
+    begin
+      var LQ := FQuickAccess[I];
+
+      { 주의: 클로저가 캡처할 참조는 var 블록 지역 변수로. }
+      var LCaptured: TSCRibbonItem := LQ;
+
+      var LName := LQ.DisplayCaption;
+
+      if LName = '' then
+      begin
+        LName := LQ.Hint;
+      end;
+
+      if LName = '' then
+      begin
+        LName := Format('명령 %d', [I + 1]);
+      end;
+
+      var LMi := LMenu.AddItem(LName,
+        procedure(Sender: TObject)
+        begin
+          LCaptured.Visible := not LCaptured.Visible;
+          InvalidateLayout;
+          Invalidate;
+        end);
+
+      if Assigned(LMi) then
+      begin
+        LMi.Checked := LQ.Visible;
+      end;
+    end;
+
+    if FQuickAccess.Count > 0 then
+    begin
+      LMenu.AddSeparator;
+    end;
+
+    var LMinMi := LMenu.AddItem(SLang('ribbon.menu.minimize'),
+      procedure(Sender: TObject)
+      begin
+        Minimized := not Minimized;
+      end,
+      'Ctrl+F1');
+
+    if Assigned(LMinMi) then
+    begin
+      LMinMi.Checked := FMinimized;
+    end;
+
+    LMenu.AddItem(SLang('ribbon.menu.qat.hide'),
+      procedure(Sender: TObject)
+      begin
+        ShowQuickAccess := False;
+      end);
+
+    var LPt := ClientToScreen(Point(FQatCustomRect.Left, FQatCustomRect.Bottom));
+    PopupMenuAt(LMenu, LPt.X, LPt.Y);
+  finally
+    LMenu.Free;
+  end;
+end;
+
+function TSCRibbon.SplitArrowRect(AItem: TSCRibbonItem): TRect;
+begin
+  Result := TRect.Empty;
+
+  if not Assigned(AItem) or (AItem.Kind <> rikSplit) or AItem.FBounds.IsEmpty then
+  begin
+    Exit;
+  end;
+
+  var LR := AItem.FBounds;
+
+  if AItem.FEffSize = risLarge then
+  begin
+    { 큰 단추 — 캡션 아래 띠가 화살표 몫이다. }
+    var LBand := Sc(CSPLIT_BAND);
+
+    if LR.Height <= LBand * 2 then
+    begin
+      Exit;
+    end;
+
+    Result := Rect(LR.Left, LR.Bottom - LBand, LR.Right, LR.Bottom);
+  end
+  else
+  begin
+    { 보통/작게 — 오른쪽 띠. }
+    var LBand := Sc(CSPLIT_ARROW_W);
+
+    if LR.Width <= LBand * 2 then
+    begin
+      Exit;
+    end;
+
+    Result := Rect(LR.Right - LBand, LR.Top, LR.Right, LR.Bottom);
+  end;
+end;
+
+procedure TSCRibbon.ShowItemDropdown(AItem: TSCRibbonItem);
+begin
+  if not Assigned(AItem) or not AItem.DisplayEnabled then
+  begin
+    Exit;
+  end;
+
+  var LPt := ClientToScreen(Point(AItem.FBounds.Left, AItem.FBounds.Bottom));
+
+  { 1) 붙여 둔 메뉴가 최우선이다. }
+  if Assigned(AItem.DropdownMenu) then
+  begin
+    PopupMenuAt(AItem.DropdownMenu, LPt.X, LPt.Y);
+    Exit;
+  end;
+
+  { 2) 선택지가 있으면 그것으로 메뉴를 만든다(갤러리와 같은 규칙). }
+  if AItem.Choices.Count > 0 then
+  begin
+    ShowGalleryDropdown(AItem);
+    Exit;
+  end;
+
+  { 3) 둘 다 없으면 앱이 그때그때 띄우도록 이벤트만 낸다. }
+  if Assigned(FOnItemDropdown) then
+  begin
+    FOnItemDropdown(Self, AItem);
+  end;
+end;
+
+procedure TSCRibbon.ShowGroupDropdown(AGroup: TSCRibbonGroup);
+begin
+  { 접힌 그룹을 누르면 그 안의 아이템을 팝업 메뉴로 보여 준다.
+    주의: 팝업은 이미 있는 TSCPopupMenu 를 쓴다 — 새로 만들 이유가 없다. }
+  var LMenu := TSCPopupMenu.Create(Self);
+  try
+    for var I := 0 to AGroup.Items.Count - 1 do
+    begin
+      var LItem := AGroup.Items[I];
+
+      if not LItem.Visible then
+      begin
+        Continue;
+      end;
+
+      if LItem.Kind = rikSeparator then
+      begin
+        LMenu.AddSeparator;
+        Continue;
+      end;
+
+      { 주의: 클로저가 캡처할 참조는 var 블록 지역 변수로 — 반복 변수를 그대로 캡처하면
+        모든 항목이 마지막 아이템을 가리킨다. }
+      var LCaptured: TSCRibbonItem := LItem;
+
+      var LMi := LMenu.AddItem(LItem.DisplayCaption,
+        procedure(Sender: TObject)
+        begin
+          ExecuteItem(LCaptured);
+        end,
+        '', LItem.DisplayIcon);
+
+      if not Assigned(LMi) then
+      begin
+        Continue;
+      end;
+    end;
+
+    var LPt := ClientToScreen(Point(AGroup.FBounds.Left, AGroup.FBounds.Bottom));
+    PopupMenuAt(LMenu, LPt.X, LPt.Y);
+  finally
+    { 팝업은 모달로 돌아온 뒤 해제해도 안전하다. }
+    LMenu.Free;
+  end;
+end;
+
+procedure TSCRibbon.DblClick;
+begin
+  inherited DblClick;
+
+  { Office 관례 — 탭 머리를 두 번 누르면 리본이 접혔다 펴진다. }
+  if FHotTab >= 0 then
+  begin
+    Minimized := not Minimized;
+  end;
+end;
+
+function TSCRibbon.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
+  AMousePos: TPoint): Boolean;
+begin
+  Result := inherited DoMouseWheel(AShift, AWheelDelta, AMousePos);
+
+  if Result then
+  begin
+    Exit;
+  end;
+
+  { 주의: 갤러리 위에서는 휠이 갤러리를 굴린다 — 탭이 바뀌면 보고 있던 목록이 사라진다.
+    AMousePos 는 화면 좌표라 클라이언트로 옮겨야 한다. }
+  var LPt := ScreenToClient(AMousePos);
+  var LOver := ItemAt(LPt.X, LPt.Y);
+
+  if Assigned(LOver) and (LOver.Kind = rikGallery) and LOver.DisplayEnabled then
+  begin
+    if AWheelDelta < 0 then
+    begin
+      ScrollGallery(LOver, 1);
+    end
+    else
+    begin
+      ScrollGallery(LOver, -1);
+    end;
+
+    Exit(True);
+  end;
+
+  if FTabs.Count = 0 then
+  begin
+    Exit;
+  end;
+
+  { Office 관례 — 리본 위에서 휠을 돌리면 탭이 바뀐다.
+    주의: 안 보이는 탭(컨텍스트 꺼짐)은 건너뛴다. }
+  var LStep := -1;
+  if AWheelDelta < 0 then
+  begin
+    LStep := 1;
+  end;
+
+  var LIdx := FActiveTabIndex;
+
+  for var I := 1 to FTabs.Count do
+  begin
+    LIdx := LIdx + LStep;
+
+    if (LIdx < 0) or (LIdx > FTabs.Count - 1) then
+    begin
+      Exit;   { 끝에 닿으면 멈춘다 — 순환하면 어디쯤인지 감을 잃는다 }
+    end;
+
+    if FTabs[LIdx].Visible then
+    begin
+      if FMinimized then
+      begin
+        Minimized := False;
+      end;
+
+      ActiveTabIndex := LIdx;
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
+procedure TSCRibbon.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+begin
+  inherited MouseDown(AButton, AShift, AX, AY);
+
+  if AButton <> mbLeft then
+  begin
+    Exit;
+  end;
+
+  var LPt := Point(AX, AY);
+
+  { 접기 단추 }
+  if FMinButtonRect.Contains(LPt) then
+  begin
+    Minimized := not Minimized;
+    Exit;
+  end;
+
+  { QAT 사용자 지정 }
+  if not FQatCustomRect.IsEmpty and FQatCustomRect.Contains(LPt) then
+  begin
+    ShowQuickAccessMenu;
+    Exit;
+  end;
+
+  { 애플리케이션 단추 — 백스테이지가 붙어 있으면 그것을 펼친다. }
+  if FShowApplicationButton and FAppRect.Contains(LPt) then
+  begin
+    if Assigned(FBackstage) then
+    begin
+      FBackstage.Open;
+    end;
+
+    if Assigned(FOnApplicationClick) then
+    begin
+      FOnApplicationClick(Self);
+    end;
+
+    Exit;
+  end;
+
+  { 탭 머리 }
+  var LTabIdx := TabAt(AX, AY);
+  if LTabIdx >= 0 then
+  begin
+    { 주의: 접힌 상태에서 탭을 누르면 '잠시만' 펼친다 — Office 의 관례다.
+      명령을 하나 고르거나 리본 밖을 누르면 도로 접힌다. 영구히 펼치면
+      접기 상태가 사실상 한 번만 동작한다. }
+    if FTempExpanded and (LTabIdx = FActiveTabIndex) then
+    begin
+      { 잠시 펼친 상태에서 같은 탭을 다시 누르면 도로 접는다. }
+      CollapseTemporary;
+      Exit;
+    end;
+
+    ActiveTabIndex := LTabIdx;
+    BeginTempExpand;
+    Exit;
+  end;
+
+  var LTab := GetActiveTab;
+  if not Assigned(LTab) or FMinimized then
+  begin
+    Exit;
+  end;
+
+  { 그룹 런처 · 접힌 그룹 }
+  for var G := 0 to LTab.Groups.Count - 1 do
+  begin
+    var LGrp := LTab.Groups[G];
+
+    if not LGrp.FLauncherRect.IsEmpty and LGrp.FLauncherRect.Contains(LPt) then
+    begin
+      if Assigned(LGrp.OnLauncherClick) then
+      begin
+        LGrp.OnLauncherClick(LGrp);
+      end;
+
+      if Assigned(FOnGroupLauncherClick) then
+      begin
+        FOnGroupLauncherClick(Self, LGrp);
+      end;
+
+      Exit;
+    end;
+
+    if (LGrp.State = rgsCollapsed) and LGrp.FBounds.Contains(LPt) then
+    begin
+      ShowGroupDropdown(LGrp);
+      Exit;
+    end;
+  end;
+
+  var LHit := ItemAt(AX, AY);
+
+  { 갤러리 — 오른쪽 띠는 ▲(위로)/▼(아래로)/⌄(펼침), 그 밖은 칸 선택. }
+  if Assigned(LHit) and (LHit.Kind = rikGallery) and LHit.DisplayEnabled then
+  begin
+    var LBtn := GalleryButtonAt(LHit, AX, AY);
+
+    case LBtn of
+      0:
+        begin
+          ScrollGallery(LHit, -1);
+        end;
+
+      1:
+        begin
+          ScrollGallery(LHit, 1);
+        end;
+
+      2:
+        begin
+          ShowGalleryDropdown(LHit);
+        end;
+    else
+      var LCell := GalleryCellAt(LHit, AX);
+
+      if LCell >= 0 then
+      begin
+        LHit.ChoiceIndex := LCell;
+        ExecuteItem(LHit);
+      end;
+    end;
+
+    Exit;
+  end;
+
+  { 주의: 드롭다운은 누르는 즉시 펼친다 — 단추처럼 눌렀다 떼기를 기다리지 않는다.
+    split 은 화살표 쪽을 눌렀을 때만 펼치고, 본문 쪽은 주 명령을 실행한다. }
+  if Assigned(LHit) and LHit.DisplayEnabled then
+  begin
+    if LHit.Kind = rikDropdown then
+    begin
+      ShowItemDropdown(LHit);
+      Exit;
+    end;
+
+    if LHit.Kind = rikSplit then
+    begin
+      var LArrow := SplitArrowRect(LHit);
+
+      if not LArrow.IsEmpty and LArrow.Contains(LPt) then
+      begin
+        ShowItemDropdown(LHit);
+        Exit;
+      end;
+    end;
+  end;
+
+  FPressedItem := LHit;
+  if Assigned(FPressedItem) then
+  begin
+    Invalidate;
+  end;
+end;
+
+procedure TSCRibbon.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+begin
+  inherited MouseUp(AButton, AShift, AX, AY);
+
+  if AButton <> mbLeft then
+  begin
+    Exit;
+  end;
+
+  var LItem := FPressedItem;
+  FPressedItem := nil;
+
+  if Assigned(LItem) and (ItemAt(AX, AY) = LItem) then
+  begin
+    ExecuteItem(LItem);
+  end
+  else
+  begin
+    Invalidate;
+  end;
+end;
+
+procedure TSCRibbon.MouseMove(AShift: TShiftState; AX, AY: Integer);
+begin
+  inherited MouseMove(AShift, AX, AY);
+
+  { 주의: 갤러리 ▲▼ 처럼 '아이템 안의 조각'을 강조하려면 아이템만으로는 모자라다.
+    자리가 바뀌면 같은 아이템 위여도 다시 그려야 한다. }
+  var LOverGallery := Assigned(FHotItem) and (FHotItem.Kind = rikGallery);
+
+  FMouseX := AX;
+  FMouseY := AY;
+
+  var LItem := ItemAt(AX, AY);
+  var LTab := TabAt(AX, AY);
+  var LGroup: TSCRibbonGroup := nil;
+
+  var LActive := GetActiveTab;
+  if Assigned(LActive) and not FMinimized then
+  begin
+    for var G := 0 to LActive.Groups.Count - 1 do
+    begin
+      if LActive.Groups[G].FBounds.Contains(Point(AX, AY)) then
+      begin
+        LGroup := LActive.Groups[G];
+        Break;
+      end;
+    end;
+  end;
+
+  if (LItem = FHotItem) and (LTab = FHotTab) and (LGroup = FHotGroup) then
+  begin
+    { 갤러리 위에서는 같은 아이템이어도 어느 단추 위인지가 달라질 수 있다. }
+    if LOverGallery or (Assigned(LItem) and (LItem.Kind = rikGallery)) then
+    begin
+      Invalidate;
+    end;
+
+    Exit;
+  end;
+
+  FHotItem := LItem;
+  FHotTab := LTab;
+  FHotGroup := LGroup;
+
+  { 주의: 큰 툴팁 — 제목·단축키·설명을 HTML 힌트로 넘긴다(TSCHintWindow 가 렌더). }
+  var LNewHint := BuildItemHint(LItem);
+
+  if LNewHint <> Hint then
+  begin
+    { 힌트 문자열이 바뀌면 떠 있던 힌트를 거두어야 새 내용으로 다시 뜬다. }
+    Application.CancelHint;
+    Hint := LNewHint;
+  end;
+
+  Invalidate;
+end;
+
+procedure TSCRibbon.CMMouseLeave(var AMessage: TMessage);
+begin
+  inherited;
+
+  if (FHotItem = nil) and (FHotTab < 0) and (FHotGroup = nil) then
+  begin
+    Exit;
+  end;
+
+  FHotItem := nil;
+  FHotTab := -1;
+  FHotGroup := nil;
+  Invalidate;
+end;
+
+function TSCRibbon.FindInQuickAccess(AItem: TSCRibbonItem): TSCRibbonItem;
+begin
+  Result := nil;
+
+  if not Assigned(AItem) then
+  begin
+    Exit;
+  end;
+
+  for var I := 0 to FQuickAccess.Count - 1 do
+  begin
+    var LQ := FQuickAccess[I];
+
+    { 명령 이름이 있으면 그것이 동일성의 기준, 없으면 캡션으로 본다. }
+    if AItem.CommandName <> '' then
+    begin
+      if SameText(LQ.CommandName, AItem.CommandName) then
+      begin
+        Exit(LQ);
+      end;
+    end
+    else
+    if (AItem.Caption <> '') and SameText(LQ.Caption, AItem.Caption) then
+    begin
+      Exit(LQ);
+    end;
+  end;
+end;
+
+function TSCRibbon.AddToQuickAccess(AItem: TSCRibbonItem): TSCRibbonItem;
+begin
+  Result := FindInQuickAccess(AItem);
+
+  if Assigned(Result) or not Assigned(AItem) then
+  begin
+    Exit;
+  end;
+
+  Result := FQuickAccess.Add;
+  Result.Assign(AItem);
+
+  { QAT 는 작은 단추 한 줄이다 — 크기·키팁은 원본을 따르지 않는다. }
+  Result.Size := risSmall;
+  Result.KeyTip := '';
+
+  InvalidateLayout;
+  Invalidate;
+end;
+
+procedure TSCRibbon.RemoveFromQuickAccess(AItem: TSCRibbonItem);
+begin
+  if not Assigned(AItem) or (AItem.Collection <> FQuickAccess) then
+  begin
+    Exit;
+  end;
+
+  AItem.Free;
+
+  InvalidateLayout;
+  Invalidate;
+end;
+
+{ --- ISCAccessible ---------------------------------------------------------
+
+  Id 대역을 겹치지 않게 나눈다. 대역이 곧 요소의 종류다.
+    QAT 아이템 : CUIA_QAT   + 순번
+    탭         : CUIA_TAB   + 탭 인덱스
+    그룹       : CUIA_GROUP + 그룹 인덱스
+    아이템     : CUIA_ITEM  + 그룹 인덱스 * CUIA_ITEM_SPAN + 아이템 인덱스
+  주의: 탭·QAT 만 ParentId=-1(루트)이고, 그룹은 활성 탭의 자식, 아이템은 그룹의 자식이다.
+  화면에 없는 것(다른 탭의 그룹·접혀서 자리를 못 받은 아이템)은 트리에도 내지 않는다. }
+
+function TSCRibbon.UIAScreenRect(const ARect: TRect): TRect;
+begin
+  var LTopLeft := ClientToScreen(ARect.TopLeft);
+  var LBotRight := ClientToScreen(ARect.BottomRight);
+  Result := TRect.Create(LTopLeft.X, LTopLeft.Y, LBotRight.X, LBotRight.Y);
+end;
+
+function TSCRibbon.UIAItemById(AId: Integer): TSCRibbonItem;
+begin
+  Result := nil;
+
+  if (AId >= CUIA_QAT) and (AId < CUIA_TAB) then
+  begin
+    var LIdx := AId - CUIA_QAT;
+
+    if (LIdx >= 0) and (LIdx < FQuickAccess.Count) then
+    begin
+      Result := FQuickAccess[LIdx];
+    end;
+
+    Exit;
+  end;
+
+  if AId < CUIA_ITEM then
+  begin
+    Exit;
+  end;
+
+  var LTab := GetActiveTab;
+
+  if not Assigned(LTab) then
+  begin
+    Exit;
+  end;
+
+  var LRel := AId - CUIA_ITEM;
+  var LG := LRel div CUIA_ITEM_SPAN;
+  var LI := LRel mod CUIA_ITEM_SPAN;
+
+  if (LG < 0) or (LG >= LTab.Groups.Count) then
+  begin
+    Exit;
+  end;
+
+  var LGrp := LTab.Groups[LG];
+
+  if (LI >= 0) and (LI < LGrp.Items.Count) then
+  begin
+    Result := LGrp.Items[LI];
+  end;
+end;
+
+function TSCRibbon.UIAGroupById(AId: Integer): TSCRibbonGroup;
+begin
+  Result := nil;
+
+  if (AId < CUIA_GROUP) or (AId >= CUIA_ITEM) then
+  begin
+    Exit;
+  end;
+
+  var LTab := GetActiveTab;
+
+  if not Assigned(LTab) then
+  begin
+    Exit;
+  end;
+
+  var LIdx := AId - CUIA_GROUP;
+
+  if (LIdx >= 0) and (LIdx < LTab.Groups.Count) then
+  begin
+    Result := LTab.Groups[LIdx];
+  end;
+end;
+
+function TSCRibbon.UIARole: TSCUIARole;
+begin
+  { 리본 자체는 명령 표면 — 툴바로 보고한다(Office 도 UIA 에서 ToolBar 로 나온다). }
+  Result := urToolBar;
+end;
+
+function TSCRibbon.UIAName: string;
+begin
+  Result := Hint;
+
+  if Result = '' then
+  begin
+    Result := Name;
+  end;
+end;
+
+function TSCRibbon.UIAValue: string;
+begin
+  { 리본은 단일 값을 갖지 않는다 — 지금 탭 이름을 값처럼 알려 준다. }
+  var LTab := GetActiveTab;
+
+  if Assigned(LTab) then
+  begin
+    Result := LTab.Caption;
+  end
+  else
+  begin
+    Result := '';
+  end;
+end;
+
+function TSCRibbon.UIASelectionKey: NativeInt;
+begin
+  Result := FActiveTabIndex;
+end;
+
+function TSCRibbon.UIAPatterns: TSCUIAPatterns;
+begin
+  { 루트는 컨테이너 — 탭 하나를 고르는 Selection 만 광고한다. }
+  Result := [upSelection];
+end;
+
+function TSCRibbon.UIAEnabled: Boolean;
+begin
+  Result := Enabled;
+end;
+
+procedure TSCRibbon.UIAInvoke;
+begin
+  { 루트는 Invoke 대상이 아니다. }
+end;
+
+function TSCRibbon.UIAToggleState: TSCUIAToggle;
+begin
+  Result := utOff;
+end;
+
+procedure TSCRibbon.UIAToggle;
+begin
+  { 루트는 토글 대상이 아니다. }
+end;
+
+function TSCRibbon.UIAReadOnly: Boolean;
+begin
+  Result := True;
+end;
+
+procedure TSCRibbon.UIASetValue(const AValue: string);
+begin
+  { 값 쓰기 미지원. }
+end;
+
+function TSCRibbon.UIASelected: Boolean;
+begin
+  Result := False;
+end;
+
+procedure TSCRibbon.UIASelectSelf;
+begin
+  { 리본 자체는 선택 항목이 아니다. }
+end;
+
+function TSCRibbon.UIARange: TSCUIARange;
+begin
+  Result := Default(TSCUIARange);
+end;
+
+procedure TSCRibbon.UIARangeSetValue(const AValue: Double);
+begin
+  { RangeValue 미지원. }
+end;
+
+function TSCRibbon.UIAExpanded: Boolean;
+begin
+  { 접힌 리본 = 축소 상태. }
+  Result := not FMinimized;
+end;
+
+procedure TSCRibbon.UIAExpandSelf(const AExpand: Boolean);
+begin
+  Minimized := not AExpand;
+end;
+
+function TSCRibbon.UIACanSelectMultiple: Boolean;
+begin
+  { 탭은 하나만 고를 수 있다. }
+  Result := False;
+end;
+
+function TSCRibbon.UIAElements: TSCUIAElements;
+var
+  LList: TList<TSCUIAElement>;
+begin
+  { 프로바이더가 메인 스레드에서 부른다 — 값 복사 스냅샷을 돌려준다. }
+  Result := nil;
+
+  LList := TList<TSCUIAElement>.Create;
+  try
+    { --- 빠른 실행 도구 모음(루트) --- }
+    if FShowQuickAccess then
+    begin
+      for var I := 0 to FQuickAccess.Count - 1 do
+      begin
+        var LQ := FQuickAccess[I];
+
+        if not LQ.Visible or LQ.FBounds.IsEmpty or (LQ.Kind = rikSeparator) then
+        begin
+          Continue;
+        end;
+
+        var LE := Default(TSCUIAElement);
+        LE.Id := CUIA_QAT + I;
+        LE.Role := urButton;
+        LE.Name := SCUIACaptionName(LQ.DisplayCaption);
+
+        if LE.Name = '' then
+        begin
+          LE.Name := LQ.Hint;
+        end;
+
+        LE.Bounds := UIAScreenRect(LQ.FBounds);
+        LE.Patterns := [upInvoke];
+        LE.Row := -1;
+        LE.Col := -1;
+        LE.Level := 0;
+        LE.ParentId := -1;
+        LE.Enabled := LQ.DisplayEnabled;
+        LList.Add(LE);
+      end;
+    end;
+
+    { --- 탭 머리(루트) --- }
+    for var T := 0 to FTabs.Count - 1 do
+    begin
+      var LTab := FTabs[T];
+
+      if not LTab.Visible or LTab.FTabRect.IsEmpty then
+      begin
+        Continue;
+      end;
+
+      var LE := Default(TSCUIAElement);
+      LE.Id := CUIA_TAB + T;
+      LE.Role := urTabItem;
+      LE.Name := SCUIACaptionName(LTab.Caption);
+      LE.Bounds := UIAScreenRect(LTab.FTabRect);
+      LE.Patterns := [upSelectionItem];
+      LE.Row := -1;
+      LE.Col := -1;
+      LE.Level := 0;
+      LE.ParentId := -1;
+      LE.Enabled := Enabled;
+      LE.Selected := T = FActiveTabIndex;
+      LList.Add(LE);
+    end;
+
+    { --- 지금 보이는 탭의 그룹·아이템 --- }
+    var LActive := GetActiveTab;
+
+    if Assigned(LActive) and not FMinimized then
+    begin
+      for var G := 0 to LActive.Groups.Count - 1 do
+      begin
+        var LGrp := LActive.Groups[G];
+
+        if not LGrp.Visible or LGrp.FBounds.IsEmpty then
+        begin
+          Continue;
+        end;
+
+        var LGe := Default(TSCUIAElement);
+        LGe.Id := CUIA_GROUP + G;
+        LGe.Role := urGroup;
+        LGe.Name := SCUIACaptionName(LGrp.Caption);
+        LGe.Bounds := UIAScreenRect(LGrp.FBounds);
+        LGe.Row := -1;
+        LGe.Col := -1;
+        LGe.Level := 1;
+        LGe.ParentId := CUIA_TAB + FActiveTabIndex;
+        LGe.Enabled := Enabled;
+
+        { 접힌 그룹은 그 자체가 펼침 단추다 — 아이템을 따로 내지 않는다. }
+        if LGrp.State = rgsCollapsed then
+        begin
+          LGe.Patterns := [upInvoke, upExpandCollapse];
+          LGe.Expandable := True;
+          LGe.Expanded := False;
+          LList.Add(LGe);
+          Continue;
+        end;
+
+        LGe.Patterns := [];
+        LList.Add(LGe);
+
+        for var I := 0 to LGrp.Items.Count - 1 do
+        begin
+          var LItem := LGrp.Items[I];
+
+          if not LItem.Visible or LItem.FBounds.IsEmpty or
+             (LItem.Kind = rikSeparator) then
+          begin
+            Continue;
+          end;
+
+          { 얹은 컨트롤은 그 컨트롤이 자기 프로바이더로 따로 나온다 — 여기서 빼지 않으면
+            같은 것이 두 번 보인다. }
+          if LItem.Kind = rikControl then
+          begin
+            Continue;
+          end;
+
+          var LE := Default(TSCUIAElement);
+          LE.Id := CUIA_ITEM + G * CUIA_ITEM_SPAN + I;
+          LE.Name := SCUIACaptionName(LItem.DisplayCaption);
+
+          if LE.Name = '' then
+          begin
+            LE.Name := LItem.Hint;
+          end;
+
+          LE.Bounds := UIAScreenRect(LItem.FBounds);
+          LE.Row := -1;
+          LE.Col := -1;
+          LE.Level := 2;
+          LE.ParentId := CUIA_GROUP + G;
+          LE.Enabled := LItem.DisplayEnabled;
+
+          case LItem.Kind of
+            rikToggle:
+              begin
+                LE.Role := urCheckBox;
+                LE.Patterns := [upInvoke, upToggle];
+                LE.Checked := LItem.DisplayChecked;
+              end;
+
+            rikDropdown, rikSplit:
+              begin
+                LE.Role := urButton;
+                LE.Patterns := [upInvoke, upExpandCollapse];
+                LE.Expandable := True;
+                LE.Expanded := False;
+              end;
+
+            rikGallery:
+              begin
+                { 갤러리는 목록이다 — 고른 선택지를 값으로 알려 준다. }
+                LE.Role := urComboBox;
+                LE.Patterns := [upValue, upExpandCollapse];
+                LE.Expandable := True;
+                LE.Expanded := False;
+
+                if (LItem.ChoiceIndex >= 0) and
+                   (LItem.ChoiceIndex < LItem.Choices.Count) then
+                begin
+                  LE.Value := LItem.Choices[LItem.ChoiceIndex];
+                end;
+              end;
+          else
+            LE.Role := urButton;
+            LE.Patterns := [upInvoke];
+          end;
+
+          LList.Add(LE);
+        end;
+      end;
+    end;
+
+    Result := LList.ToArray;
+  finally
+    LList.Free;
+  end;
+end;
+
+procedure TSCRibbon.UIAElementInvoke(const AId: Integer);
+begin
+  var LGrp := UIAGroupById(AId);
+
+  if Assigned(LGrp) then
+  begin
+    ShowGroupDropdown(LGrp);
+    Exit;
+  end;
+
+  ExecuteItem(UIAItemById(AId));
+end;
+
+procedure TSCRibbon.UIAElementSelect(const AId: Integer);
+begin
+  if (AId >= CUIA_TAB) and (AId < CUIA_GROUP) then
+  begin
+    var LIdx := AId - CUIA_TAB;
+
+    if (LIdx >= 0) and (LIdx < FTabs.Count) and FTabs[LIdx].Visible then
+    begin
+      ActiveTabIndex := LIdx;
+      BeginTempExpand;
+    end;
+  end;
+end;
+
+procedure TSCRibbon.UIAElementToggle(const AId: Integer);
+begin
+  var LItem := UIAItemById(AId);
+
+  if Assigned(LItem) and (LItem.Kind = rikToggle) then
+  begin
+    { 실제 클릭과 같은 경로로 — 명령이 붙어 있으면 명령이 상태를 갖는다. }
+    ExecuteItem(LItem);
+  end;
+end;
+
+procedure TSCRibbon.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+begin
+  if not AExpand then
+  begin
+    { 팝업은 자체 모달 루프로 닫히므로 프로그램적 축소는 no-op 다. }
+    Exit;
+  end;
+
+  var LGrp := UIAGroupById(AId);
+
+  if Assigned(LGrp) then
+  begin
+    ShowGroupDropdown(LGrp);
+    Exit;
+  end;
+
+  var LItem := UIAItemById(AId);
+
+  if not Assigned(LItem) or not LItem.DisplayEnabled then
+  begin
+    Exit;
+  end;
+
+  if LItem.Kind = rikGallery then
+  begin
+    ShowGalleryDropdown(LItem);
+    Exit;
+  end;
+
+  if LItem.Kind in [rikDropdown, rikSplit] then
+  begin
+    ExecuteItem(LItem);
+  end;
+end;
+
+procedure TSCRibbon.DoContextPopup(AMousePos: TPoint; var AHandled: Boolean);
+begin
+  inherited DoContextPopup(AMousePos, AHandled);
+
+  if AHandled or Assigned(PopupMenu) then
+  begin
+    Exit;
+  end;
+
+  { 주의: 리본 우클릭 — Office 처럼 QAT 넣기/빼기와 리본 접기를 낸다. }
+  var LItem := ItemAt(AMousePos.X, AMousePos.Y);
+
+  var LMenu := TSCPopupMenu.Create(Self);
+  try
+    if Assigned(LItem) and (LItem.Kind <> rikSeparator) and (LItem.Kind <> rikControl) then
+    begin
+      { 주의: 클로저가 캡처할 참조는 var 블록 지역 변수로. }
+      var LCaptured: TSCRibbonItem := LItem;
+
+      if LItem.Collection = FQuickAccess then
+      begin
+        LMenu.AddItem(SLang('ribbon.menu.qat.remove'),
+          procedure(Sender: TObject)
+          begin
+            RemoveFromQuickAccess(LCaptured);
+          end);
+      end
+      else
+      begin
+        var LExisting := FindInQuickAccess(LItem);
+        var LMi := LMenu.AddItem(SLang('ribbon.menu.qat.add'),
+          procedure(Sender: TObject)
+          begin
+            AddToQuickAccess(LCaptured);
+          end);
+
+        if Assigned(LMi) and Assigned(LExisting) then
+        begin
+          LMi.Enabled := False;
+        end;
+      end;
+
+      LMenu.AddSeparator;
+    end;
+
+    var LMinMi := LMenu.AddItem(SLang('ribbon.menu.minimize'),
+      procedure(Sender: TObject)
+      begin
+        Minimized := not Minimized;
+      end,
+      'Ctrl+F1');
+
+    if Assigned(LMinMi) then
+    begin
+      LMinMi.Checked := FMinimized;
+    end;
+
+    var LPt := ClientToScreen(AMousePos);
+    PopupMenuAt(LMenu, LPt.X, LPt.Y);
+  finally
+    LMenu.Free;
+  end;
+
+  AHandled := True;
+end;
+
+procedure TSCRibbon.BeginKeyTips;
+begin
+  if FKeyTipStage = ktsTabs then
+  begin
+    Exit;
+  end;
+
+  FKeyTipStage := ktsTabs;
+  FKeyTipTab := -1;
+  Invalidate;
+end;
+
+procedure TSCRibbon.EndKeyTips;
+begin
+  if FKeyTipStage = ktsNone then
+  begin
+    Exit;
+  end;
+
+  FKeyTipStage := ktsNone;
+  FKeyTipTab := -1;
+  Invalidate;
+end;
+
+function TSCRibbon.ProcessKeyTip(AChar: Char): Boolean;
+begin
+  Result := False;
+
+  if FKeyTipStage = ktsNone then
+  begin
+    Exit;
+  end;
+
+  var LCh := UpCase(AChar);
+
+  { --- 1단계: 탭 글자 --- }
+  if FKeyTipStage = ktsTabs then
+  begin
+    { 주의: QAT 는 숫자로 부른다(Alt→1,2,3…) — Office 와 같다. 탭 글자와 겹치지 않는다. }
+    if FShowQuickAccess and CharInSet(LCh, ['1'..'9']) then
+    begin
+      var LQi := Ord(LCh) - Ord('1');
+      var LShown := 0;
+
+      for var I := 0 to FQuickAccess.Count - 1 do
+      begin
+        if not FQuickAccess[I].Visible then
+        begin
+          Continue;
+        end;
+
+        if LShown = LQi then
+        begin
+          EndKeyTips;
+          ExecuteItem(FQuickAccess[I]);
+          Exit(True);
+        end;
+
+        Inc(LShown);
+      end;
+    end;
+
+    for var I := 0 to FTabs.Count - 1 do
+    begin
+      if FTabs[I].Visible and (FTabs[I].KeyTip <> '') and
+         (UpCase(FTabs[I].KeyTip[1]) = LCh) then
+      begin
+        ActiveTabIndex := I;
+        BeginTempExpand;
+        FKeyTipTab := I;
+        FKeyTipStage := ktsItems;
+        Invalidate;
+        Exit(True);
+      end;
+    end;
+
+    Exit;
+  end;
+
+  { --- 2단계: 그 탭의 아이템·그룹 글자 --- }
+  var LTab := GetActiveTab;
+
+  if not Assigned(LTab) then
+  begin
+    Exit;
+  end;
+
+  for var G := 0 to LTab.Groups.Count - 1 do
+  begin
+    var LGrp := LTab.Groups[G];
+
+    { 접힌 그룹은 그룹 자체가 하나의 단추다 — 그룹 키팁으로 펼친다. }
+    if (LGrp.State = rgsCollapsed) and (LGrp.KeyTip <> '') and
+       (UpCase(LGrp.KeyTip[1]) = LCh) then
+    begin
+      EndKeyTips;
+      ShowGroupDropdown(LGrp);
+      Exit(True);
+    end;
+
+    for var I := 0 to LGrp.Items.Count - 1 do
+    begin
+      var LItem := LGrp.Items[I];
+
+      if LItem.Visible and (LItem.KeyTip <> '') and
+         (UpCase(LItem.KeyTip[1]) = LCh) and LItem.DisplayEnabled then
+      begin
+        EndKeyTips;
+
+        if LItem.Kind = rikGallery then
+        begin
+          ShowGalleryDropdown(LItem);
+        end
+        else
+        begin
+          ExecuteItem(LItem);
+        end;
+
+        Exit(True);
+      end;
+    end;
+  end;
+end;
+
+procedure TSCRibbon.CMDialogChar(var AMsg: TCMDialogChar);
+begin
+  { 주의: 키팁 — Alt+글자. VCL 이 Alt 조합을 CM_DIALOGCHAR 로 뿌려 주므로 후킹이 필요 없다.
+    Alt 를 누른 채 글자를 치면 단계와 무관하게 바로 먹는다(Office 도 Alt+H+B 로 이어친다).
+    호스트가 단계를 몰아 주면(ProcessKeyTip) 두 번째 글자는 Alt 없이도 받는다. }
+  var LCh := UpCase(Char(AMsg.CharCode));
+
+  { 아직 단계를 시작하지 않았으면 1단계부터 — 탭을 먼저 맞춰 본다. }
+  if FKeyTipStage = ktsNone then
+  begin
+    FKeyTipStage := ktsTabs;
+  end;
+
+  if ProcessKeyTip(LCh) then
+  begin
+    AMsg.Result := 1;
+    Exit;
+  end;
+
+  { 1단계에서 못 맞췄으면 지금 탭의 아이템으로 한 번 더 시도한다 —
+    Alt 를 누른 채로는 탭을 거치지 않고 바로 아이템을 부를 수 있어야 한다. }
+  if FKeyTipStage = ktsTabs then
+  begin
+    FKeyTipStage := ktsItems;
+    try
+      if ProcessKeyTip(LCh) then
+      begin
+        AMsg.Result := 1;
+        Exit;
+      end;
+    finally
+      { 못 맞췄으면 단계를 되돌린다 — 배지가 엉뚱하게 남지 않도록. }
+      if FKeyTipStage = ktsItems then
+      begin
+        FKeyTipStage := ktsNone;
+      end;
+    end;
+  end;
+
+  inherited;
+end;
+
+procedure TSCRibbon.PaintKeyTip(const ARect: TRect; const AText: string;
+  AStage: TSCRibbonKeyTipStage);
+begin
+  if AText = '' then
+  begin
+    Exit;
+  end;
+
+  { 주의: 단계가 돌고 있으면 그 단계의 배지만 낸다 — Office 는 Alt 직후 탭 글자만,
+    탭을 고른 뒤에 아이템 글자를 보여 준다.
+    단계를 몰아 주는 호스트가 없으면(ktsNone) Alt 눌림으로 판단한다.
+    SCShowAccelerators 는 WM_UPDATEUISTATE 를 TSCCustomForm 이 받아 갱신하는 전역 상태다. }
+  if FKeyTipStage <> ktsNone then
+  begin
+    if FKeyTipStage <> AStage then
+    begin
+      Exit;
+    end;
+  end
+  else
+  if not SCShowAccelerators then
+  begin
+    Exit;
+  end;
+
+  D2D.SetFont(Font.Name, Font.Size - 1, True);
+  var LTs := D2D.MeasureText(AText);
+  var LPad := Sc(CKEYTIP_PAD);
+
+  var LW := Round(LTs.cx) + LPad * 2;
+  var LH := Round(LTs.cy) + LPad;
+
+  { 주의: 배지는 대상 사각형 '안' 아래쪽에 얹는다. 아래 변에 가운데를 맞추면
+    (ARect.Bottom - LH div 2) 절반이 밖으로 나가 잘려 보인다. }
+  var LX := ARect.Left + (ARect.Width - LW) div 2;
+  var LY := ARect.Bottom - LH - Sc(1);
+
+  if LY < ARect.Top then
+  begin
+    LY := ARect.Top;
+  end;
+
+  var LR := Rect(LX, LY, LX + LW, LY + LH);
+
+  D2D.FillRoundRect(LR, Sc(2), Theme('tooltip.bg'));
+  D2D.DrawRoundRectOutline(LR, Sc(2), Theme('tooltip.border'));
+  D2D.DrawText(AText, LR.Left + LPad, LR.Top + LPad div 2, Theme('tooltip.fg'));
+end;
+
+procedure TSCRibbon.PaintQuickAccess;
+begin
+  if FQatRect.IsEmpty then
+  begin
+    Exit;
+  end;
+
+  D2D.FillRect(FQatRect, Theme('bg.secondary'));
+
+  for var I := 0 to FQuickAccess.Count - 1 do
+  begin
+    var LItem := FQuickAccess[I];
+
+    if LItem.FBounds.IsEmpty then
+    begin
+      Continue;
+    end;
+
+    var LEnabled := LItem.DisplayEnabled;
+    var LFg := Theme('text');
+
+    if not LEnabled then
+    begin
+      LFg := Theme('text.disabled');
+    end;
+
+    if (FHotItem = LItem) and LEnabled then
+    begin
+      D2D.FillRoundRect(LItem.FBounds, Sc(3), Theme('accent.subtle'));
+    end;
+
+    var LIcon := SCItemIcon(FImages, LItem.ImageIndex, LItem.DisplayIcon);
+    if Assigned(LIcon) then
+    begin
+      var LSz := Sc(CSMALL_ICON);
+      LIcon.Draw(D2D,
+        LItem.FBounds.Left + (LItem.FBounds.Width - LSz) div 2,
+        LItem.FBounds.Top + (LItem.FBounds.Height - LSz) div 2, LSz, LFg);
+    end;
+
+    { 주의: QAT 키팁은 Office 에서 숫자다(Alt→1,2,3…). 아이템에 적어 두지 않아도
+      자리 순서대로 매긴다 — 순서가 바뀌면 번호도 따라 바뀌는 것이 맞다. }
+    if I < 9 then
+    begin
+      PaintKeyTip(LItem.FBounds, IntToStr(I + 1), ktsTabs);
+    end;
+  end;
+
+  { 사용자 지정 꺾쇠 }
+  if not FQatCustomRect.IsEmpty then
+  begin
+    D2D.DrawArrow(FQatCustomRect.CenterPoint.X, FQatCustomRect.CenterPoint.Y,
+      adDown, Theme('text.secondary'), Sc(3));
+  end;
+end;
+
+procedure TSCRibbon.PaintContextBand;
+begin
+  if FContextBandRect.IsEmpty then
+  begin
+    Exit;
+  end;
+
+  D2D.SetFont(Font.Name, Font.Size);
+
+  { 같은 ContextName 을 가진 연속 탭을 하나의 색 띠로 묶는다. }
+  var I := 0;
+  while I < FTabs.Count do
+  begin
+    var LTab := FTabs[I];
+
+    if not LTab.Visible or (LTab.ContextName = '') then
+    begin
+      Inc(I);
+      Continue;
+    end;
+
+    var LLeft := LTab.FTabRect.Left;
+    var LRight := LTab.FTabRect.Right;
+    var LName := LTab.ContextName;
+
+    var LColor := LTab.ContextColor;
+    if LColor = clNone then
+    begin
+      LColor := Theme('accent');
+    end;
+
+    var J := I + 1;
+    while (J < FTabs.Count) and FTabs[J].Visible and
+          SameText(FTabs[J].ContextName, LName) do
+    begin
+      LRight := FTabs[J].FTabRect.Right;
+      Inc(J);
+    end;
+
+    var LBand := Rect(LLeft, FContextBandRect.Top, LRight, FContextBandRect.Bottom);
+    D2D.FillRect(LBand, LColor, 0.18);
+    D2D.DrawHLine(LBand.Left, LBand.Right, LBand.Top, LColor, 1.0, ScF(2));
+
+    var LTs := D2D.MeasureText(LName);
+    D2D.DrawText(LName,
+      LBand.Left + (LBand.Width - Round(LTs.cx)) div 2,
+      LBand.Top + (LBand.Height - Round(LTs.cy)) div 2, LColor);
+
+    I := J;
+  end;
+end;
+
+procedure TSCRibbon.PaintTabStrip;
+begin
+  D2D.FillRect(FTabStripRect, Theme('bg.secondary'));
+
+  { 애플리케이션 단추 }
+  if not FAppRect.IsEmpty then
+  begin
+    D2D.FillRect(FAppRect, Theme('accent'));
+    D2D.SetFont(Font.Name, Font.Size);
+
+    var LCap := DisplayApplicationCaption;
+    var LTs := D2D.MeasureText(LCap);
+    D2D.DrawText(LCap,
+      FAppRect.Left + (FAppRect.Width - Round(LTs.cx)) div 2,
+      FAppRect.Top + (FAppRect.Height - Round(LTs.cy)) div 2,
+      Theme('button.primary.fg'));
+  end;
+
+  D2D.SetFont(Font.Name, Font.Size);
+
+  for var I := 0 to FTabs.Count - 1 do
+  begin
+    var LTab := FTabs[I];
+
+    if LTab.FTabRect.IsEmpty then
+    begin
+      Continue;
+    end;
+
+    var LActive := (I = FActiveTabIndex) and not FMinimized;
+    var LFg := Theme('text.secondary');
+
+    if LActive then
+    begin
+      { 주의: 활성 탭은 그룹 영역과 '같은 색'으로 칠하고 아래 경계선을 끊는다 —
+        그래야 탭과 본문이 한 장으로 이어져 보인다. 이게 없으면 탭이 본문 위에
+        따로 떠 있는 것처럼 보여 Office 와 확연히 달라진다. }
+      D2D.FillRect(LTab.FTabRect, Theme('bg'));
+      D2D.DrawRoundRectOutline(
+        Rect(LTab.FTabRect.Left, LTab.FTabRect.Top,
+             LTab.FTabRect.Right, LTab.FTabRect.Bottom + Sc(4)),
+        Sc(4), Theme('border.subtle'));
+      D2D.DrawHLine(LTab.FTabRect.Left + 1, LTab.FTabRect.Right - 1,
+        LTab.FTabRect.Bottom - 1, Theme('bg'), 1.0, ScF(2));
+
+      LFg := Theme('text');
+    end
+    else
+    if FHotTab = I then
+    begin
+      D2D.FillRoundRect(
+        Rect(LTab.FTabRect.Left + Sc(2), LTab.FTabRect.Top + Sc(3),
+             LTab.FTabRect.Right - Sc(2), LTab.FTabRect.Bottom - Sc(1)),
+        Sc(3), Theme('accent.subtle'), 0.7);
+      LFg := Theme('text');
+    end;
+
+    { 컨텍스트 탭은 글자색으로도 구분한다 — 띠만으로는 활성 탭에서 표가 안 난다. }
+    if LTab.ContextName <> '' then
+    begin
+      var LC := LTab.ContextColor;
+      if LC = clNone then
+      begin
+        LC := Theme('accent');
+      end;
+
+      LFg := LC;
+    end;
+
+    var LTs := D2D.MeasureText(LTab.Caption);
+    D2D.DrawText(LTab.Caption,
+      LTab.FTabRect.Left + (LTab.FTabRect.Width - Round(LTs.cx)) div 2,
+      LTab.FTabRect.Top + (LTab.FTabRect.Height - Round(LTs.cy)) div 2, LFg);
+
+    { 키보드가 탭 줄에 있으면(아이템에 앉지 않았으면) 활성 탭에 포커스 사각을 그린다. }
+    if Focused and not Assigned(FKeyItem) and (I = FActiveTabIndex) then
+    begin
+      D2D.DrawFocusRect(LTab.FTabRect, Theme('accent'));
+    end;
+
+    PaintKeyTip(LTab.FTabRect, LTab.KeyTip, ktsTabs);
+  end;
+
+  { 접기 단추 — 위/아래 꺾쇠. }
+  var LArrowDir := adUp;
+  if FMinimized then
+  begin
+    LArrowDir := adDown;
+  end;
+
+  D2D.DrawArrow(FMinButtonRect.CenterPoint.X, FMinButtonRect.CenterPoint.Y,
+    LArrowDir, Theme('text.secondary'), Sc(4));
+end;
+
+procedure TSCRibbon.PaintItem(AItem: TSCRibbonItem; AGroup: TSCRibbonGroup);
+begin
+  if AItem.FBounds.IsEmpty then
+  begin
+    Exit;
+  end;
+
+  var LR := AItem.FBounds;
+
+  if AItem.Kind = rikSeparator then
+  begin
+    var LX := LR.CenterPoint.X;
+    D2D.DrawLine(LX, LR.Top + Sc(3), LX, LR.Bottom - Sc(3), Theme('border.subtle'), 1.0, 1.0);
+    Exit;
+  end;
+
+  if AItem.Kind = rikControl then
+  begin
+    Exit;   { 얹은 컨트롤이 스스로 그린다 }
+  end;
+
+  if AItem.Kind = rikGallery then
+  begin
+    { 갤러리 — 칸을 늘어놓고 고른 칸을 강조, 오른쪽 끝에 펼침 화살표.
+      칸은 그룹 높이를 다 쓰는 세로로 긴 미리보기다(Office 빠른 스타일과 같다). }
+    D2D.FillRoundRect(LR, Sc(3), Theme('control.bg'));
+    D2D.DrawRoundRectOutline(LR, Sc(3), Theme('border.subtle'));
+
+    var LCell := Sc(CGALLERY_CELL);
+    var LTop := AItem.FGalleryTop;
+    var LCount := Min(CGALLERY_SHOWN, Max(0, AItem.Choices.Count - LTop));
+
+    D2D.SetFont(Font.Name, Max(7, Font.Size - 1));
+
+    for var S := 0 to LCount - 1 do
+    begin
+      var C := LTop + S;   { 슬롯 → 선택지 인덱스 }
+
+      var LCr := Rect(LR.Left + Sc(2) + S * LCell, LR.Top + Sc(2),
+        LR.Left + Sc(2) + (S + 1) * LCell - Sc(2), LR.Bottom - Sc(2));
+
+      if C = AItem.ChoiceIndex then
+      begin
+        D2D.FillRoundRect(LCr, Sc(2), Theme('accent.subtle'));
+        D2D.DrawRoundRectOutline(LCr, Sc(2), Theme('accent'), 0.55);
+      end
+      else
+      begin
+        D2D.FillRoundRect(LCr, Sc(2), Theme('bg'));
+        D2D.DrawRoundRectOutline(LCr, Sc(2), Theme('border.subtle'), 0.6);
+      end;
+
+      { 주의: 칸 안쪽은 '문단 미리보기' — 가로줄 몇 개로 서식을 짐작하게 한다.
+        글자만 있으면 칸이 커진 만큼 더 허전해 보인다. }
+      var LPad := Sc(5);
+      var LLineY := LCr.Top + LPad + Sc(2);
+      var LLineGap := Sc(4);
+      var LLineH := Max(1, Sc(2));
+
+      for var K := 0 to 2 do
+      begin
+        if LLineY + LLineH > LCr.Bottom - Sc(16) then
+        begin
+          Break;
+        end;
+
+        { 첫 줄은 제목처럼 굵고 짧게, 나머지는 본문처럼 얇고 길게. }
+        var LLineW := LCr.Width - LPad * 2;
+        var LThick := LLineH;
+
+        if K = 0 then
+        begin
+          LLineW := (LCr.Width - LPad * 2) * 2 div 3;
+          LThick := LLineH + Sc(1);
+        end;
+
+        D2D.FillRect(Rect(LCr.Left + LPad, LLineY,
+          LCr.Left + LPad + LLineW, LLineY + LThick), Theme('text.secondary'), 0.45);
+
+        Inc(LLineY, LThick + LLineGap);
+      end;
+
+      var LTxt := AItem.Choices[C];
+      var LTs := D2D.MeasureText(LTxt);
+
+      D2D.DrawText(LTxt,
+        LCr.Left + (LCr.Width - Round(LTs.cx)) div 2,
+        LCr.Bottom - Round(LTs.cy) - Sc(3), Theme('text'));
+    end;
+
+    { 주의: 오른쪽 단추 띠 — ▲(위로) / ▼(아래로) / ⌄(펼침). Office 갤러리와 같다.
+      끝에 닿은 방향은 흐리게 그려 더 굴릴 수 없음을 알린다. }
+    var LStrip := GalleryButtonStrip(AItem);
+
+    if not LStrip.IsEmpty then
+    begin
+      D2D.DrawVLine(LStrip.Left, LStrip.Top + Sc(2), LStrip.Bottom - Sc(2),
+        Theme('border.subtle'), 0.8, 1.0);
+
+      var LThird := LStrip.Height div 3;
+      var LMaxTop := Max(0, AItem.Choices.Count - CGALLERY_SHOWN);
+      var LCx := LStrip.CenterPoint.X;
+
+      { 눌린 단추 자리를 알 수 있게 마우스가 얹힌 칸은 옅게 칠한다. }
+      var LHotBtn := -1;
+
+      if FHotItem = AItem then
+      begin
+        LHotBtn := GalleryButtonAt(AItem, FMouseX, FMouseY);
+      end;
+
+      for var B := 0 to 2 do
+      begin
+        var LBr := Rect(LStrip.Left, LStrip.Top + B * LThird,
+          LStrip.Right, LStrip.Top + (B + 1) * LThird);
+
+        if B = 2 then
+        begin
+          LBr.Bottom := LStrip.Bottom;   { 나머지 높이는 마지막 칸이 갖는다 }
+        end;
+
+        var LEnabledBtn := True;
+
+        if B = 0 then
+        begin
+          LEnabledBtn := AItem.FGalleryTop > 0;
+        end
+        else
+        if B = 1 then
+        begin
+          LEnabledBtn := AItem.FGalleryTop < LMaxTop;
+        end;
+
+        if (LHotBtn = B) and LEnabledBtn then
+        begin
+          D2D.FillRect(LBr, Theme('accent.subtle'), 0.7);
+        end;
+
+        { DrawArrow 에는 알파 인자가 없다 — 흐리게 보여야 하면 색을 흐린 토큰으로 바꾼다. }
+        var LBtnFg := Theme('text.secondary');
+
+        if not LEnabledBtn then
+        begin
+          LBtnFg := Theme('text.disabled');
+        end;
+
+        var LDir := adUp;
+
+        if B > 0 then
+        begin
+          LDir := adDown;
+        end;
+
+        D2D.DrawArrow(LCx, LBr.CenterPoint.Y, LDir, LBtnFg, Sc(3));
+      end;
+
+      { 세 번째는 '펼침' 이라 아래 짧은 선을 덧대 ▼ 와 구분한다. }
+      var LMoreY := LStrip.Top + 2 * LThird + (LStrip.Bottom - (LStrip.Top + 2 * LThird)) div 2;
+      D2D.DrawHLine(LCx - Sc(3), LCx + Sc(3), LMoreY + Sc(4),
+        Theme('text.secondary'), 1.0, 1.0);
+    end;
+
+    Exit;
+  end;
+
+  var LEnabled := AItem.DisplayEnabled;
+  var LChecked := AItem.DisplayChecked;
+
+  var LFg := Theme('text');
+  if not LEnabled then
+  begin
+    LFg := Theme('text.disabled');
+  end;
+
+  { 배경 — 눌림 > 체크 > 호버.
+    주의: 채움만으로는 경계가 흐려 '떠 있는' 느낌이 안 난다. 얇은 테두리를 같이 둔다. }
+  if (FPressedItem = AItem) and LEnabled then
+  begin
+    D2D.FillRoundRect(LR, Sc(3), Theme('accent'), 0.30);
+    D2D.DrawRoundRectOutline(LR, Sc(3), Theme('accent'), 0.55);
+  end
+  else
+  if LChecked then
+  begin
+    D2D.FillRoundRect(LR, Sc(3), Theme('accent.subtle'));
+    D2D.DrawRoundRectOutline(LR, Sc(3), Theme('accent'), 0.45);
+  end
+  else
+  if (FHotItem = AItem) and LEnabled then
+  begin
+    D2D.FillRoundRect(LR, Sc(3), Theme('accent.subtle'), 0.60);
+    D2D.DrawRoundRectOutline(LR, Sc(3), Theme('accent'), 0.30);
+  end;
+
+  var LIcon := SCItemIcon(FImages, AItem.ImageIndex, AItem.DisplayIcon);
+  var LTxt := AItem.DisplayCaption;
+
+  D2D.SetFont(Font.Name, Font.Size);
+
+  if AItem.FEffSize = risLarge then
+  begin
+    { 큰 단추 — 아이콘 위, 글자 아래(최대 두 줄). }
+    var LSz := Sc(CLARGE_ICON);
+
+    if Assigned(LIcon) then
+    begin
+      LIcon.Draw(D2D, LR.Left + (LR.Width - LSz) div 2, LR.Top + Sc(5), LSz, LFg);
+    end;
+
+    if LTxt <> '' then
+    begin
+      var LL1 := '';
+      var LL2 := '';
+      SplitLargeCaption(LTxt, LL1, LL2);
+
+      var LY := LR.Top + Sc(5) + LSz + Sc(3);
+      var LTs := D2D.MeasureText(LL1);
+
+      D2D.DrawText(LL1, LR.Left + (LR.Width - Round(LTs.cx)) div 2, LY, LFg);
+
+      if LL2 <> '' then
+      begin
+        Inc(LY, Round(LTs.cy));
+        var LTs2 := D2D.MeasureText(LL2);
+        D2D.DrawText(LL2, LR.Left + (LR.Width - Round(LTs2.cx)) div 2, LY, LFg);
+      end;
+    end;
+
+    if AItem.Kind in [rikDropdown, rikSplit] then
+    begin
+      D2D.DrawArrow(LR.CenterPoint.X, LR.Bottom - Sc(4), adDown, LFg, Sc(3));
+    end;
+
+    { 주의: split 은 본문과 화살표가 서로 다른 동작을 한다 — 마우스를 얹었을 때만
+      경계선을 보여 준다. 늘 그으면 두 줄짜리 캡션과 겹친다. }
+    if (FHotItem = AItem) and LEnabled then
+    begin
+      var LSplitLarge := SplitArrowRect(AItem);
+
+      if not LSplitLarge.IsEmpty then
+      begin
+        D2D.DrawHLine(LSplitLarge.Left + Sc(4), LSplitLarge.Right - Sc(4),
+          LSplitLarge.Top, LFg, 0.35, 1.0);
+      end;
+    end;
+  end
+  else
+  begin
+    { 보통/작게 — 아이콘과 글자를 가로로. }
+    var LSz := Sc(CSMALL_ICON);
+    var LX := LR.Left + Sc(CTEXT_PAD);
+
+    if Assigned(LIcon) then
+    begin
+      LIcon.Draw(D2D, LX, LR.Top + (LR.Height - LSz) div 2, LSz, LFg);
+      Inc(LX, LSz + Sc(CTEXT_PAD));
+    end;
+
+    if (AItem.FEffSize = risMedium) and (LTxt <> '') then
+    begin
+      var LTs := D2D.MeasureText(LTxt);
+      D2D.DrawText(LTxt, LX, LR.Top + (LR.Height - Round(LTs.cy)) div 2, LFg);
+    end;
+
+    if AItem.Kind in [rikDropdown, rikSplit] then
+    begin
+      D2D.DrawArrow(LR.Right - Sc(6), LR.CenterPoint.Y, adDown, LFg, Sc(3));
+    end;
+
+    { split 의 두 영역 경계 — 마우스를 얹었을 때만 세로선을 보여 준다. }
+    if (FHotItem = AItem) and LEnabled then
+    begin
+      var LSplitSmall := SplitArrowRect(AItem);
+
+      if not LSplitSmall.IsEmpty then
+      begin
+        D2D.DrawVLine(LSplitSmall.Left, LSplitSmall.Top + Sc(3),
+          LSplitSmall.Bottom - Sc(3), LFg, 0.35, 1.0);
+      end;
+    end;
+  end;
+
+  { 주의: 키보드 자리는 hot(마우스)과 <b>따로</b> 표시한다 — 마우스를 얹은 것과 지금 입력이
+    가는 곳은 다른 뜻이다. 포커스를 잃으면 사라지는 것이 맞다. }
+  if Focused and (FKeyItem = AItem) then
+  begin
+    D2D.DrawFocusRect(LR, Theme('accent'));
+  end;
+
+  PaintKeyTip(LR, AItem.KeyTip, ktsItems);
+end;
+
+procedure TSCRibbon.PaintGroup(AGroup: TSCRibbonGroup);
+begin
+  if AGroup.FBounds.IsEmpty then
+  begin
+    Exit;
+  end;
+
+  var LR := AGroup.FBounds;
+
+  { 그룹 사이 구분선 — 그룹과 그룹 '사이 가운데'에 두고 위아래를 넉넉히 띄운다.
+    주의: 그룹 경계에 딱 붙이면 아이템과 너무 가까워 답답해 보인다. }
+  D2D.DrawLine(LR.Right + Sc(CGROUP_GAP) div 2, LR.Top + Sc(6),
+    LR.Right + Sc(CGROUP_GAP) div 2, LR.Bottom - Sc(6),
+    Theme('border.subtle'), 1.0, 1.0);
+
+  D2D.SetFont(Font.Name, Font.Size);
+
+  if AGroup.State = rgsCollapsed then
+  begin
+    { 접힌 그룹 — 아이콘 + 캡션 + 아래 화살표를 한 덩어리로. }
+    var LFg := Theme('text');
+
+    if FHotGroup = AGroup then
+    begin
+      D2D.FillRoundRect(LR, Sc(3), Theme('accent.subtle'), 0.60);
+    end;
+
+    var LIcon := SCItemIcon(FImages, -1, AGroup.IconName);
+    var LSz := Sc(CLARGE_ICON);
+
+    if Assigned(LIcon) then
+    begin
+      LIcon.Draw(D2D, LR.Left + (LR.Width - LSz) div 2, LR.Top + Sc(8), LSz, LFg);
+    end;
+
+    if AGroup.Caption <> '' then
+    begin
+      var LTs := D2D.MeasureText(AGroup.Caption);
+      D2D.DrawText(AGroup.Caption,
+        LR.Left + (LR.Width - Round(LTs.cx)) div 2,
+        LR.Bottom - Sc(CGROUP_CAPTION_H) - Sc(2), LFg);
+    end;
+
+    D2D.DrawArrow(LR.CenterPoint.X, LR.Bottom - Sc(4), adDown, LFg, Sc(3));
+    PaintKeyTip(LR, AGroup.KeyTip, ktsItems);
+    Exit;
+  end;
+
+  for var I := 0 to AGroup.Items.Count - 1 do
+  begin
+    PaintItem(AGroup.Items[I], AGroup);
+  end;
+
+  { 그룹 캡션 — 아래쪽 가운데. 본문보다 한 단계 작게 둔다(Office 와 같은 위계). }
+  if AGroup.Caption <> '' then
+  begin
+    D2D.SetFont(Font.Name, Max(7, Font.Size - 1));
+    var LTs := D2D.MeasureText(AGroup.Caption);
+    D2D.DrawText(AGroup.Caption,
+      LR.Left + (LR.Width - Round(LTs.cx)) div 2,
+      LR.Bottom - Sc(CGROUP_CAPTION_H) + Sc(1), Theme('text.secondary'));
+  end;
+
+  { 대화상자 런처 — 구석의 작은 화살표. }
+  if not AGroup.FLauncherRect.IsEmpty then
+  begin
+    var LLr := AGroup.FLauncherRect;
+
+    if FHotGroup = AGroup then
+    begin
+      D2D.FillRoundRect(LLr, Sc(2), Theme('accent.subtle'), 0.60);
+    end;
+
+    { 주의: 글리프는 클릭 영역보다 작다. 사각형을 꽉 채워 그리면 Office 것보다 확연히
+      커 보인다 — 누르기 쉬운 넓이는 유지하고 표시만 안쪽으로 물린다. }
+    var LGlyph := LLr;
+    LGlyph.Inflate(-Sc(CLAUNCHER_INSET), -Sc(CLAUNCHER_INSET));
+
+    D2D.DrawDialogLauncher(LGlyph, Theme('text.secondary'));
+  end;
+end;
+
+function TSCRibbon.PaintedBgColor: TColor;
+begin
+  { 주의: 리본은 Color 를 놔둔 채 테마색을 칠한다. 이걸 알려 주지 않으면 얹은 컨트롤
+    (rikControl 의 콤보 등)이 둥근 모서리 <b>바깥 삼각형</b>을 엉뚱한 색으로 메워
+    네 꼭짓점이 각진 얼룩처럼 보인다 — ParentBgColor 가 Color 만 읽기 때문이다.
+    PaintGroupArea 가 칠하는 것과 같은 색을 돌려준다. }
+  Result := Theme('bg');
+end;
+
+procedure TSCRibbon.PaintGroupArea;
+begin
+  if FMinimized then
+  begin
+    Exit;
+  end;
+
+  D2D.FillRect(FGroupAreaRect, Theme('bg'));
+
+  var LTab := GetActiveTab;
+  if not Assigned(LTab) then
+  begin
+    Exit;
+  end;
+
+  for var G := 0 to LTab.Groups.Count - 1 do
+  begin
+    PaintGroup(LTab.Groups[G]);
+  end;
+end;
+
+procedure TSCRibbon.DoPaintD2D(ACanvas: TSCD2DCanvas);
+begin
+  if not FLayoutValid then
+  begin
+    Relayout;
+  end;
+
+  D2D.FillRect(Rect(0, 0, Width, Height), Theme('bg.secondary'));
+
+  PaintQuickAccess;
+  PaintContextBand;
+  PaintTabStrip;
+  PaintGroupArea;
+
+  { 주의: BeginD2DPaint 로 연 배치는 반드시 EndDraw 로 닫는다 — 안 닫으면 아무것도 나오지 않는다. }
+end;
+{$ENDREGION}
+
+{$REGION 'TSCRibbonForm'}
+constructor TSCRibbonForm.CreateNew(AOwner: TComponent; ADummy: Integer);
+begin
+  inherited CreateNew(AOwner, ADummy);
+
+  { 주의: 디자이너로 만든 폼은 Create 가 CreateNew 를 부르지 않는다. 그래서 리본을
+    여기서만 만들면 .dfm 폼에서는 리본이 없다 — TSCForm 이 InitializeNewForm 에서
+    공통 초기화를 하도록 되어 있으므로 그 경로를 타야 안전하다.
+    다만 리본은 '있으면 쓰는' 것이 아니라 이 클래스의 정체라, 두 경로 모두에서
+    확실히 생기도록 아래에서 한 번 더 확인한다. }
+  if not Assigned(FRibbon) then
+  begin
+    FRibbon := TSCRibbon.Create(Self);
+    FRibbon.Parent := Self;      { 주의: Parent 를 먼저 — 이후 크기 관련 호출이 안전해진다 }
+    FRibbon.Align := alTop;
+  end;
+
+  KeyPreview := True;   { Ctrl+F1 을 폼이 먼저 받는다 }
+end;
+
+procedure TSCRibbonForm.KeyDown(var AKey: Word; AShift: TShiftState);
+begin
+  { Alt 단독 여부 판정 — Alt 가 눌리면 후보로 두고, 다른 키가 오면 취소한다. }
+  if AKey = VK_MENU then
+  begin
+    FAltAlone := True;
+  end
+  else
+  begin
+    FAltAlone := False;
+  end;
+
+  { Office 관례 — Ctrl+F1 로 리본을 접었다 편다. }
+  if (AKey = VK_F1) and (ssCtrl in AShift) and Assigned(FRibbon) then
+  begin
+    FRibbon.Minimized := not FRibbon.Minimized;
+    AKey := 0;
+    Exit;
+  end;
+
+  { 키팁이 떠 있는 동안 Esc 는 한 단계 물러난다 — 2단계면 탭 선택으로, 1단계면 해제. }
+  if (AKey = VK_ESCAPE) and Assigned(FRibbon) and (FRibbon.KeyTipStage <> ktsNone) then
+  begin
+    if FRibbon.KeyTipStage = ktsItems then
+    begin
+      FRibbon.BeginKeyTips;
+    end
+    else
+    begin
+      FRibbon.EndKeyTips;
+    end;
+
+    AKey := 0;
+    Exit;
+  end;
+
+  inherited KeyDown(AKey, AShift);
+end;
+
+procedure TSCRibbonForm.KeyPress(var AKey: Char);
+begin
+  { 주의: 키팁 2단계 — Alt 를 뗀 뒤에는 '맨 글자'를 키팁으로 받는다.
+    (Alt 를 누른 채 친 글자는 CM_DIALOGCHAR 로 리본이 직접 받는다.) }
+  if Assigned(FRibbon) and (FRibbon.KeyTipStage <> ktsNone) and
+     FRibbon.ProcessKeyTip(AKey) then
+  begin
+    AKey := #0;
+    Exit;
+  end;
+
+  inherited KeyPress(AKey);
+end;
+
+procedure TSCRibbonForm.KeyUp(var AKey: Word; AShift: TShiftState);
+begin
+  { 주의: Alt 를 단독으로 눌렀다 떼면 키팁 1단계를 시작한다(Office 와 같다).
+    Alt+글자 조합이었다면 그 글자에서 이미 CM_DIALOGCHAR 가 처리했으므로
+    여기 오는 것은 '조합 없는 Alt' 뿐이다. }
+  if (AKey = VK_MENU) and FAltAlone and Assigned(FRibbon) then
+  begin
+    FAltAlone := False;
+
+    if FRibbon.KeyTipStage = ktsNone then
+    begin
+      FRibbon.BeginKeyTips;
+    end
+    else
+    begin
+      FRibbon.EndKeyTips;
+    end;
+
+    AKey := 0;
+    Exit;
+  end;
+
+  inherited KeyUp(AKey, AShift);
+end;
+{$ENDREGION}
+
+{$REGION 'TSCRibbonCaptionForm'}
+procedure TSCRibbonCaptionForm.InitializeNewForm;
+begin
+  inherited InitializeNewForm;
+
+  if not Assigned(FRibbon) then
+  begin
+    FRibbon := TSCRibbon.Create(Self);
+    FRibbon.Parent := Self;      { 주의: Parent 를 먼저 }
+    FRibbon.Align := alTop;
+
+    { 주의: QAT 는 제목 표시줄로 올라가므로 리본 자신의 QAT 줄은 끈다 — 이것이
+      '병합형' 이 한 줄을 돌려받는 지점이다. }
+    FRibbon.ShowQuickAccess := False;
+
+    { 캡션바가 alTop 으로 먼저 자리를 잡았으므로 리본은 그 아래로 간다.
+      Top 을 캡션바 아래로 밀어 정렬 순서를 확정한다(같은 alTop 은 Top 순). }
+    if Assigned(CaptionBar) then
+    begin
+      FRibbon.Top := CaptionBar.BoundsRect.Bottom;
+    end;
+  end;
+
+  KeyPreview := True;   { Ctrl+F1 을 폼이 먼저 받는다 }
+end;
+
+procedure TSCRibbonCaptionForm.CaptionQatClick(ASender: TObject);
+begin
+  { 호스트 버튼의 Sender 는 TSCCaptionButtonItem 이다. 같은 자리의 QAT 아이템을 실행한다. }
+  if not Assigned(FRibbon) or not (ASender is TSCCaptionButtonItem) then
+  begin
+    Exit;
+  end;
+
+  var LItem := TSCCaptionButtonItem(ASender);
+  var LIdx := LItem.Index;
+
+  if (LIdx >= 0) and (LIdx < FRibbon.QuickAccess.Count) then
+  begin
+    FRibbon.ExecuteItem(FRibbon.QuickAccess[LIdx]);
+  end;
+end;
+
+procedure TSCRibbonCaptionForm.SyncQuickAccessToCaption;
+begin
+  if not Assigned(FRibbon) then
+  begin
+    Exit;
+  end;
+
+  CaptionButtons.BeginUpdate;
+  try
+    CaptionButtons.Clear;
+
+    for var I := 0 to FRibbon.QuickAccess.Count - 1 do
+    begin
+      var LQ := FRibbon.QuickAccess[I];
+
+      if not LQ.Visible then
+      begin
+        Continue;
+      end;
+
+      var LIcon := LQ.DisplayIcon;
+      var LHasIcon := (LIcon <> '') or (LQ.ImageIndex >= 0);
+
+      var LBtn := CaptionButtons.Add;
+      LBtn.Align := cbaLeft;   { 앱 아이콘 오른쪽 — Office 의 QAT 자리 }
+      LBtn.IconName := LIcon;
+      LBtn.ImageIndex := LQ.ImageIndex;
+      LBtn.Enabled := LQ.DisplayEnabled;
+      LBtn.OnClick := CaptionQatClick;
+
+      { 주의: 캡션에 올리는 QAT 는 <b>이미지만</b> 쓴다 — 글자를 같이 넣으면 제목
+        표시줄이 금세 좁아지고 Office 와도 다르다.
+        다만 아이콘이 없는 항목은 빈 칸이 되어 버리므로 그때만 글자를 남긴다. }
+      if LHasIcon then
+      begin
+        LBtn.Caption := '';
+      end
+      else
+      begin
+        LBtn.Caption := LQ.DisplayCaption;
+      end;
+
+      { 주의: 그리지 않더라도 <b>이름은 남긴다</b> — 아이콘만 있는 단추가 화면 리더·자동화에
+        '이름 없는 단추' 로 나가지 않도록.
+        AccessibleName 은 평문(접근성), Hint 는 툴팁이다. QAT 는 둘이 같은 글이지만
+        역할이 다르므로 각각 채운다 — 나중에 툴팁을 HTML 로 꾸며도 이름은 평문으로 남는다. }
+      LBtn.AccessibleName := LQ.DisplayCaption;
+      LBtn.Hint := LQ.DisplayCaption;
+    end;
+  finally
+    CaptionButtons.EndUpdate;
+  end;
+end;
+
+procedure TSCRibbonCaptionForm.RefreshMergedCaption;
+begin
+  SyncQuickAccessToCaption;
+
+  if Assigned(CaptionBar) then
+  begin
+    CaptionBar.Invalidate;
+  end;
+end;
+
+procedure TSCRibbonCaptionForm.KeyDown(var AKey: Word; AShift: TShiftState);
+begin
+  { Office 관례 — Ctrl+F1 로 리본을 접었다 편다. }
+  if (AKey = VK_F1) and (ssCtrl in AShift) and Assigned(FRibbon) then
+  begin
+    FRibbon.Minimized := not FRibbon.Minimized;
+    AKey := 0;
+    Exit;
+  end;
+
+  inherited KeyDown(AKey, AShift);
+end;
+{$ENDREGION}
+
+{$REGION 'TSCRibbonItem (Action)'}
+function TSCRibbonItem.GetAction: TBasicAction;
+begin
+  Result := SCItemGetAction(FActionLink);
+end;
+
+procedure TSCRibbonItem.SetAction(AValue: TBasicAction);
+begin
+  SCSetItemAction(FActionLink, Self, AValue, ActionChanged);
+end;
+
+procedure TSCRibbonItem.ActionChanged;
+begin
+  if FActionLink = nil then
+  begin
+    Exit;
+  end;
+
+  { 주의: 액션이 아니라 링크에서 읽는다 — 액션은 링크에 알린 뒤에야 자기 값을 바꾼다. }
+  var LAct := FActionLink;
+  Caption := LAct.Caption;
+  Enabled := LAct.Enabled;
+  Visible := LAct.Visible;
+  Hint := LAct.Hint;
+  Checked := LAct.Checked;
+  if LAct.ImageName <> '' then
+  begin
+    IconName := LAct.ImageName;
+  end;
+end;
+
+procedure TSCRibbonItem.InvokeClick;
+begin
+  SCItemClick(FActionLink, Self, FOnClick);
+end;
+{$ENDREGION}
+
+end.

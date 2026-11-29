@@ -1,0 +1,1266 @@
+﻿/// <summary>
+///   그리드 컬럼 필터 팝업. 체크리스트 기반 값 필터링. D2D 렌더링.
+/// </summary>
+unit SCGridFilter;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.UITypes,
+  System.SysUtils,
+  System.Classes,
+  System.Types,
+  System.Generics.Collections,
+  System.Generics.Defaults,
+  Winapi.Windows,
+  Winapi.Messages,
+  Vcl.Controls,
+  Vcl.Forms,
+  SCBase,
+  SCDirect2D,
+  SCTheme,
+  SCLang,
+  SCUIAProvider,
+  SCPopupControl,
+  SCColor;
+{$ENDREGION}
+
+type
+  /// <summary>필터 체크리스트 항목의 원본 값, 표시 문구, 체크 상태와 검색 결과에 표시할지를 담는 레코드.</summary>
+  TSCFilterItem = record
+    Value: string;
+    DisplayText: string;
+    Checked: Boolean;
+    Visible: Boolean;
+  end;
+
+  TSCFilterApplyEvent = reference to procedure(ACol: Integer; const AExcluded: TArray<string>);
+  TSCFilterClearEvent = reference to procedure(ACol: Integer);
+
+  /// <summary>
+  ///   그리드 컬럼 필터 팝업의 리스트 영역 (D2D 렌더링).
+  /// </summary>
+  TSCGridFilterContent = class(TSCCustomControl, ISCAccessible)
+  private
+    const
+      { 주의: 96DPI 기준 논리값 — 쓸 때 Sc 로 올린다(이름의 _96 이 그 약속이다).
+        그대로 그리면 150% 에서 글자만 커지고 줄 높이는 22px 로 남는다. }
+      ITEM_H_96     = 22;
+      CHECK_SIZE_96 = 12;
+      PAD_96        = 8;
+      SEARCH_H_96   = 28;
+    var
+      FAllChecked: Boolean;
+      FColIndex: Integer;
+      FHoverItem: Integer;
+      FItems: TList<TSCFilterItem>;
+      FSearchText: string;
+      FTruncated: Boolean;   // 값이 너무 많아 일부만 실렸다
+      FTopItem: Integer;
+      FOnApply: TSCFilterApplyEvent;
+      FOnClear: TSCFilterClearEvent;
+
+    function  ItemAtY(AY: Integer): Integer;
+    /// <summary>항목 목록이 시작하는 Y(검색상자 + '(전체)' 줄 아래).</summary>
+    /// <remarks>
+    ///   주의: <b>그리기·클릭 판정·높이 계산·UIA 가 모두 이 값에서 출발해야 한다</b> —
+    ///   따로 계산하면 항목 하나만큼 어긋나 <b>다른 항목이 켜진다</b>.
+    /// </remarks>
+    /// <returns>목록 시작 Y(픽셀).</returns>
+    function  ListTopY: Integer;
+    function  ListHeight: Integer;
+    function  MaxVisibleItems: Integer;
+    procedure PaintCheck(AD2D: TSCD2DCanvas; AX, AY: Integer; AChecked: Boolean; AAccent, ABorder: TColor);
+    procedure ToggleAll;
+    procedure ToggleItem(AIndex: Integer);
+    procedure UpdateAllCheckedState;
+    procedure UpdateFilter;
+    function  VisibleItemCount: Integer;
+  protected
+    function  DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean; override;
+    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
+    procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
+    procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
+    procedure WMChar(var AMsg: TWMChar); message WM_CHAR;
+  public
+    /// <summary>항목을 <paramref name="AMaxItems"/> 개까지 보여 줄 때 필요한 목록 높이.</summary>
+    /// <remarks>
+    ///   주의: <b>바깥이 이 컨트롤의 픽셀 상수를 알 필요가 없다.</b> 팝업이 상수를 직접
+    ///   더해 높이를 내면, 그 상수는 이 클래스 안에 있어 스코프 밖이고 DPI 스케일도 두 곳에서
+    ///   따로 해야 한다.
+    /// </remarks>
+    /// <param name="AMaxItems">최대 몇 줄까지 보여 줄지.</param>
+    /// <returns>검색바 + '모두 선택' + 항목들의 높이(픽셀).</returns>
+    function  PreferredListHeight(AMaxItems: Integer): Integer;
+    constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+
+    /// <summary>검색으로 숨겨진 항목도 포함해 체크가 해제된 값을 모아 대상 컬럼과 함께 등록된 적용 핸들러에 전달하고, 연결된 팝업을 닫는다.</summary>
+    procedure DoApply;
+    /// <summary>등록된 초기화 핸들러에 대상 컬럼의 필터 해제를 요청하고, 연결된 팝업을 닫는다.</summary>
+    procedure DoClear;
+    /// <summary>검색과 스크롤을 초기화하고, 대상 컬럼의 값 목록을 제외 값만 체크 해제된 상태로 채운다.</summary>
+    procedure LoadValues(ACol: Integer; const AValues: TArray<string>; const AExcluded: TArray<string>);
+
+    // ISCAccessible — UIA 체크리스트(urList + 값 항목 urCheckBox). 항목 Toggle=체크 전환.
+    function  UIARole: TSCUIARole;
+    function  UIAName: string;
+    function  UIAValue: string;
+    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAEnabled: Boolean;
+    procedure UIAInvoke;
+    function  UIAToggleState: TSCUIAToggle;
+    procedure UIAToggle;
+    function  UIAReadOnly: Boolean;
+    procedure UIASetValue(const AValue: string);
+    function  UIAElements: TSCUIAElements;
+    procedure UIAElementInvoke(const AId: Integer);
+    procedure UIAElementSelect(const AId: Integer);
+    procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
+    function  UIASelected: Boolean;
+    procedure UIASelectSelf;
+    procedure UIAElementToggle(const AId: Integer);
+    function  UIARange: TSCUIARange;
+    procedure UIARangeSetValue(const AValue: Double);
+    function  UIAExpanded: Boolean;
+    procedure UIAExpandSelf(const AExpand: Boolean);
+
+    /// <summary>마지막으로 불러온 필터 값 목록의 대상 그리드 컬럼 인덱스.</summary>
+    property ColIndex: Integer read FColIndex;
+
+    /// <summary>팝업을 닫기 전에 대상 컬럼 인덱스와 제외할 원본 값 배열을 받는 적용 이벤트.</summary>
+    property OnApply: TSCFilterApplyEvent read FOnApply write FOnApply;
+    /// <summary>팝업을 닫기 전에 필터를 해제할 컬럼 인덱스를 받는 초기화 이벤트.</summary>
+    property OnClear: TSCFilterClearEvent read FOnClear write FOnClear;
+  end;
+
+  /// <summary>
+  ///   필터 팝업 푸터 (alBottom, 버튼 영역).
+  /// </summary>
+  TSCGridFilterFooter = class(TSCCustomControl, ISCAccessible)
+  private
+    const
+      { 96DPI 기준 논리값 — Sc 로 올려 쓴다. }
+      BTN_W_96 = 56;
+      BTN_H_96 = 24;
+      PAD_96   = 8;
+      GAP_96   = 4;
+    var
+      FContent: TSCGridFilterContent;
+      FHoverBtn: Integer; // 0=none, 1=clear, 2=apply, 3=cancel
+
+    /// <summary>단추 캡션(1=초기화, 2=적용, 3=취소).</summary>
+    /// <param name="ABtn">단추 번호.</param>
+    /// <returns>번역된 캡션.</returns>
+    function BtnCaption(ABtn: Integer): string;
+    /// <summary>단추 폭 — 캡션에서 끌어내되 기본 폭을 하한으로 둔다.</summary>
+    /// <remarks>
+    ///   주의: <b>고정 폭이면 번역이 길어질 때 캡션이 말줄임으로 잘린다.</b> 한국어로는
+    ///   '적용'·'취소' 가 짧아 멀쩡해 보이므로 <b>그 언어에서만</b> 드러나고, 빌드도
+    ///   테스트도 잡지 못한다. 글꼴이 커질 때(DPI·앱 줌)도 같은 일이 생긴다.
+    /// </remarks>
+    /// <param name="ABtn">단추 번호.</param>
+    /// <returns>폭(픽셀).</returns>
+    function BtnWidth(ABtn: Integer): Integer;
+    function BtnAtX(AX: Integer): Integer;
+    function BtnRect(ABtn: Integer): TRect;
+    procedure DoCancel;
+  protected
+    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
+    procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
+
+    // ISCAccessible — 푸터 자체는 urPane(버튼 그룹), 버튼 3종은 직접렌더라 UIAElements 로 노출
+    // (urButton/[upInvoke]). BtnAtX 히트테스트와 동일한 Id 체계(1=초기화, 2=적용, 3=취소).
+    function  UIARole: TSCUIARole;
+    function  UIAName: string;
+    function  UIAValue: string;
+    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAEnabled: Boolean;
+    procedure UIAInvoke;
+    function  UIAToggleState: TSCUIAToggle;
+    procedure UIAToggle;
+    function  UIAReadOnly: Boolean;
+    procedure UIASetValue(const AValue: string);
+    function  UIAElements: TSCUIAElements;
+    procedure UIAElementInvoke(const AId: Integer);
+    procedure UIAElementSelect(const AId: Integer);
+    procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
+    function  UIASelected: Boolean;
+    procedure UIASelectSelf;
+    procedure UIAElementToggle(const AId: Integer);
+    function  UIARange: TSCUIARange;
+    procedure UIARangeSetValue(const AValue: Double);
+    function  UIAExpanded: Boolean;
+    procedure UIAExpandSelf(const AExpand: Boolean);
+  public
+    constructor Create(AOwner: TComponent); override;
+  end;
+
+  /// <summary>
+  ///   그리드 컬럼 필터 팝업.
+  /// </summary>
+  TSCGridFilterPopup = class
+  private
+    FContent: TSCGridFilterContent;
+    FFooter: TSCGridFilterFooter;
+    FPopup: TSCPopupControl;
+
+    /// <summary>96DPI 기준 논리값을 현재 화면 배율로 올린다.</summary>
+    /// <param name="AValue">96DPI 기준 값.</param>
+    /// <returns>현재 DPI 의 픽셀 값.</returns>
+    function  Sc(AValue: Integer): Integer;
+  public
+    constructor Create;
+    destructor Destroy; override;
+
+    /// <summary>필터 팝업을 띄웁니다.</summary>
+    /// <remarks>
+    ///   주의: <c>ATruncated</c> 가 True 면 목록이 <b>상한에 걸려 잘렸다</b>는 뜻이다 —
+    ///   검색 안내 문구를 바꿔 그 사실을 알린다. 말없이 자르면 사용자는 없는 값을
+    ///   찾다가 "필터가 고장났다"고 여긴다.
+    /// </remarks>
+    procedure Show(ACol: Integer; const AValues, AExcluded: TArray<string>;
+      AScreenX, AScreenY: Integer;
+      AOnApply: TSCFilterApplyEvent; AOnClear: TSCFilterClearEvent;
+      ATruncated: Boolean = False);
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.Math,
+  SCStyle;
+{$ENDREGION}
+
+const
+  { 96DPI 기준 논리값. }
+  FOOTER_H_96 = 36;
+  POPUP_W_96  = 250;
+
+{$REGION 'TSCGridFilterContent'}
+
+
+function TSCGridFilterContent.PreferredListHeight(AMaxItems: Integer): Integer;
+begin
+  { 검색바 + '모두 선택' 한 줄 + 항목들. 전부 같은 Sc 를 지나므로 배율이 어긋나지 않는다. }
+  Result := ListTopY +
+    Min(VisibleItemCount, AMaxItems) * Sc(ITEM_H_96);
+end;
+
+constructor TSCGridFilterContent.Create(AOwner: TComponent);
+begin
+  inherited;
+
+  FItems := TList<TSCFilterItem>.Create;
+  FTopItem := 0;
+  FHoverItem := -1;
+  FSearchText := '';
+  FAllChecked := True;
+  Width := Sc(POPUP_W_96);
+  Height := 300;
+  TabStop := True;
+end;
+
+destructor TSCGridFilterContent.Destroy;
+begin
+  FItems.Free;
+
+  inherited;
+end;
+
+procedure TSCGridFilterContent.DoApply;
+begin
+  var LExcluded := TList<string>.Create;
+  try
+    for var I := 0 to FItems.Count - 1 do
+    begin
+      if not FItems[I].Checked then
+        LExcluded.Add(FItems[I].Value);
+    end;
+
+    if Assigned(FOnApply) then
+      FOnApply(FColIndex, LExcluded.ToArray);
+  finally
+    LExcluded.Free;
+  end;
+
+  if Parent is TSCPopupControl then
+    TSCPopupControl(Parent).ClosePopup
+  else
+  if (Parent <> nil) and (Parent.Parent is TSCPopupControl) then
+    TSCPopupControl(Parent.Parent).ClosePopup;
+end;
+
+procedure TSCGridFilterContent.DoClear;
+begin
+  if Assigned(FOnClear) then
+    FOnClear(FColIndex);
+
+  if Parent is TSCPopupControl then
+    TSCPopupControl(Parent).ClosePopup
+  else
+  if (Parent <> nil) and (Parent.Parent is TSCPopupControl) then
+    TSCPopupControl(Parent.Parent).ClosePopup;
+end;
+
+function TSCGridFilterContent.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
+begin
+  Result := True;
+  var LMaxTop := Max(0, VisibleItemCount - MaxVisibleItems);
+  if AWheelDelta > 0 then
+    FTopItem := Max(0, FTopItem - 3)
+  else
+    FTopItem := Min(LMaxTop, FTopItem + 3);
+
+  Invalidate;
+end;
+
+function TSCGridFilterContent.ListTopY: Integer;
+begin
+  Result := Sc(SEARCH_H_96) + Sc(ITEM_H_96);
+end;
+
+function TSCGridFilterContent.ItemAtY(AY: Integer): Integer;
+begin
+  Result := -1;
+
+  if (AY >= Sc(SEARCH_H_96)) and (AY < ListTopY) then
+    Exit(-2);
+
+  var LY := ListTopY;
+  var LIdx := 0;
+  for var I := 0 to FItems.Count - 1 do
+  begin
+    if not FItems[I].Visible then
+      Continue;
+
+    if LIdx >= FTopItem then
+    begin
+      if (AY >= LY) and (AY < LY + Sc(ITEM_H_96)) then
+        Exit(I);
+      Inc(LY, Sc(ITEM_H_96));
+      if LY >= ClientHeight then
+        Break;
+    end;
+    Inc(LIdx);
+  end;
+end;
+
+procedure TSCGridFilterContent.KeyDown(var AKey: Word; AShift: TShiftState);
+begin
+  inherited;
+
+  if AKey = VK_ESCAPE then
+  begin
+    if Parent is TSCPopupControl then
+      TSCPopupControl(Parent).ClosePopup
+    else
+    if (Parent <> nil) and (Parent.Parent is TSCPopupControl) then
+      TSCPopupControl(Parent.Parent).ClosePopup;
+  end
+  else
+  if AKey = VK_RETURN then
+    DoApply;
+end;
+
+function TSCGridFilterContent.ListHeight: Integer;
+begin
+  Result := ClientHeight - Sc(SEARCH_H_96) - Sc(ITEM_H_96);
+end;
+
+procedure TSCGridFilterContent.LoadValues(ACol: Integer; const AValues: TArray<string>; const AExcluded: TArray<string>);
+begin
+  FColIndex := ACol;
+  FItems.Clear;
+  FTopItem := 0;
+  FSearchText := '';
+
+  var LExSet := TDictionary<string, Boolean>.Create;
+  try
+    for var I := 0 to High(AExcluded) do
+      LExSet.AddOrSetValue(AExcluded[I], True);
+
+    for var I := 0 to High(AValues) do
+    begin
+      var LItem: TSCFilterItem;
+      LItem.Value := AValues[I];
+      if LItem.Value = '' then
+        LItem.DisplayText := '(empty)'
+      else
+        LItem.DisplayText := LItem.Value;
+      LItem.Checked := not LExSet.ContainsKey(LItem.Value);
+      LItem.Visible := True;
+      FItems.Add(LItem);
+    end;
+  finally
+    LExSet.Free;
+  end;
+
+  UpdateAllCheckedState;
+  Invalidate;
+end;
+
+function TSCGridFilterContent.MaxVisibleItems: Integer;
+begin
+  Result := ListHeight div Sc(ITEM_H_96);
+end;
+
+procedure TSCGridFilterContent.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+begin
+  inherited;
+  if AButton <> mbLeft then
+    Exit;
+
+  var LIdx := ItemAtY(AY);
+  if LIdx = -2 then
+    ToggleAll
+  else
+  if LIdx >= 0 then
+    ToggleItem(LIdx);
+end;
+
+procedure TSCGridFilterContent.MouseMove(AShift: TShiftState; AX, AY: Integer);
+begin
+  inherited;
+
+  var LIdx := ItemAtY(AY);
+  if LIdx <> FHoverItem then
+  begin
+    FHoverItem := LIdx;
+    ChangeHotPart(LIdx);   { 항목 인덱스가 곧 부분 ID — "없음"인 -1 이 SCNoPart 와 맞는다 }
+    Invalidate;
+  end;
+end;
+
+procedure TSCGridFilterContent.DoPaintD2D(ACanvas: TSCD2DCanvas);
+begin
+  var LD := ACanvas;
+
+  { 콘텐츠 배경 box — 미지정 시 기존 Theme('bg') = 회귀 0. 부분(part) 스타일은 항목 루프
+    밖에서 1회만 해석(핫패스). 외곽 테두리는 3변(좌/상/우) 분할선이라 box 정책 밖 — 무변경. }
+  var LStyle := ResolvedStyle(ssNormal);
+  var LBgCol: TColor;
+  if SCResolveColor(LStyle.Bg, SC_STYLE_TRANSPARENT, LBgCol) then
+  begin
+    LD.FillRect(ClientRect, LBgCol);
+  end
+  else
+  begin
+    LD.Clear(Theme('bg'));
+  end;
+
+  var LTextColor: TColor;
+  SCResolveColor(LStyle.Fg, Theme('text'), LTextColor);
+  var LBorderColor: TColor;
+  SCResolveColor(LStyle.BorderColor, Theme('border'), LBorderColor);
+
+  var LPlaceholderStyle := ResolvedPartStyle('placeholder', ssNormal);
+  var LDimColor: TColor;
+  SCResolveColor(LPlaceholderStyle.Fg, Theme('text.secondary'), LDimColor);
+
+  var LCheckStyle := ResolvedPartStyle('check', ssNormal);
+  var LAccent: TColor;
+  SCResolveColor(LCheckStyle.Bg, Theme('accent'), LAccent);
+
+  var LItemHoverStyle := ResolvedPartStyle('item', ssHover);
+  var LHoverBg: TColor;
+  SCResolveColor(LItemHoverStyle.Bg, Theme('bg.tertiary'), LHoverBg);
+
+  var LSearchStyle := ResolvedPartStyle('search', ssNormal);
+  var LSearchBg: TColor;
+  SCResolveColor(LSearchStyle.Bg, Theme('bg.input'), LSearchBg);
+
+  { 검색바 }
+  LD.FillRoundRect(Rect(Sc(PAD_96), 4, Width - Sc(PAD_96), Sc(SEARCH_H_96) - 2), 3, LSearchBg);
+  LD.DrawRoundRectOutline(Rect(Sc(PAD_96), 4, Width - Sc(PAD_96), Sc(SEARCH_H_96) - 2), 3, LBorderColor, 1.0, 1);
+
+  LD.SetFont(Font.Name, Font.Size);
+  if FSearchText <> '' then
+    LD.DrawText(FSearchText, Sc(PAD_96) + 6, 7, LTextColor)
+  else
+  if FTruncated then
+    { 주의: 잘렸다는 사실을 <b>손이 가는 자리</b>에 적는다 — 목록만 짧게 보여 주면
+      사용자는 없는 값을 찾다가 필터가 고장났다고 여긴다. }
+    LD.DrawText(SLangDef('grid.filter.toomany', '값이 너무 많습니다 — 검색하세요'),
+      Sc(PAD_96) + 6, 7, LDimColor)
+  else
+    LD.DrawText(SLangDef('grid.filter.search', '검색...'), Sc(PAD_96) + 6, 7, LDimColor);
+
+  { 구분선 }
+  LD.DrawHLine(0, Width, Sc(SEARCH_H_96), LBorderColor, 0.5);
+
+  { "모두 선택" 행 }
+  var LY := Sc(SEARCH_H_96);
+  if FHoverItem = -2 then
+    LD.FillRect(Rect(0, LY, Width, LY + Sc(ITEM_H_96)), LHoverBg);
+
+  var LCheckX := Sc(PAD_96);
+  var LCheckY := LY + (Sc(ITEM_H_96) - Sc(CHECK_SIZE_96)) div 2;
+  PaintCheck(LD, LCheckX, LCheckY, FAllChecked, LAccent, LBorderColor);
+
+  LD.SetFont(Font.Name, Font.Size);
+  LD.DrawText(SLangDef('grid.filter.select_all', '(모두 선택)'), LCheckX + Sc(CHECK_SIZE_96) + 6, LY + 4, LTextColor);
+
+  LD.DrawHLine(0, Width, LY + Sc(ITEM_H_96), LBorderColor, 0.3);
+
+  { 값 목록 }
+  LY := ListTopY;
+  var LVisIdx := 0;
+
+  for var I := 0 to FItems.Count - 1 do
+  begin
+    if not FItems[I].Visible then
+      Continue;
+
+    if LVisIdx >= FTopItem then
+    begin
+      if LY + Sc(ITEM_H_96) > ClientHeight then
+        Break;
+
+      { hover 배경은 진행률만큼 차오르고 빠진다. }
+      var LHoverT := PartHoverAlpha(I);
+      if LHoverT > 0.001 then
+      begin
+        LD.FillRect(Rect(0, LY, Width, LY + Sc(ITEM_H_96)), LHoverBg, LHoverT);
+      end;
+
+      LCheckY := LY + (Sc(ITEM_H_96) - Sc(CHECK_SIZE_96)) div 2;
+      PaintCheck(LD, LCheckX, LCheckY, FItems[I].Checked, LAccent, LBorderColor);
+
+      var LDisplayText := FItems[I].DisplayText;
+      if Length(LDisplayText) > 35 then
+        LDisplayText := Copy(LDisplayText, 1, 35) + '...';
+
+      LD.SetFont(Font.Name, Font.Size);
+      if FItems[I].Value = '' then
+        LD.DrawText(LDisplayText, LCheckX + Sc(CHECK_SIZE_96) + 6, LY + 4, LDimColor)
+      else
+        LD.DrawText(LDisplayText, LCheckX + Sc(CHECK_SIZE_96) + 6, LY + 4, LTextColor);
+
+      Inc(LY, Sc(ITEM_H_96));
+    end;
+
+    Inc(LVisIdx);
+  end;
+
+  { 테두리 (좌/상/우만 — 하단은 푸터가 담당) }
+  LD.DrawLine(0, 0, Width - 1, 0, LBorderColor, 1.0, 1);
+  LD.DrawLine(0, 0, 0, ClientHeight, LBorderColor, 1.0, 1);
+  LD.DrawLine(Width - 1, 0, Width - 1, ClientHeight, LBorderColor, 1.0, 1);
+end;
+
+procedure TSCGridFilterContent.PaintCheck(AD2D: TSCD2DCanvas; AX, AY: Integer; AChecked: Boolean; AAccent, ABorder: TColor);
+begin
+  if AChecked then
+  begin
+    AD2D.FillRoundRect(Rect(AX, AY, AX + Sc(CHECK_SIZE_96), AY + Sc(CHECK_SIZE_96)), 2, AAccent);
+    { 체크마크 — V }
+    AD2D.DrawLine(AX + 2, AY + Sc(CHECK_SIZE_96) div 2,
+                  AX + Sc(CHECK_SIZE_96) div 2 - 1, AY + Sc(CHECK_SIZE_96) - 3, $FFFFFF, 1.0, 2);
+    AD2D.DrawLine(AX + Sc(CHECK_SIZE_96) div 2 - 1, AY + Sc(CHECK_SIZE_96) - 3,
+                  AX + Sc(CHECK_SIZE_96) - 2, AY + 2, $FFFFFF, 1.0, 2);
+  end
+  else
+  begin
+    AD2D.DrawRoundRectOutline(Rect(AX, AY, AX + Sc(CHECK_SIZE_96), AY + Sc(CHECK_SIZE_96)), 2, ABorder, 1.0, 1);
+  end;
+end;
+
+procedure TSCGridFilterContent.ToggleAll;
+begin
+  FAllChecked := not FAllChecked;
+  for var I := 0 to FItems.Count - 1 do
+  begin
+    var LItem := FItems[I];
+    if LItem.Visible then
+      LItem.Checked := FAllChecked;
+    FItems[I] := LItem;
+  end;
+
+  Invalidate;
+end;
+
+procedure TSCGridFilterContent.ToggleItem(AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex >= FItems.Count) then
+    Exit;
+
+  var LItem := FItems[AIndex];
+  LItem.Checked := not LItem.Checked;
+  FItems[AIndex] := LItem;
+  UpdateAllCheckedState;
+  Invalidate;
+end;
+
+procedure TSCGridFilterContent.UpdateAllCheckedState;
+begin
+  FAllChecked := True;
+  for var I := 0 to FItems.Count - 1 do
+  begin
+    if FItems[I].Visible and not FItems[I].Checked then
+    begin
+      FAllChecked := False;
+      Break;
+    end;
+  end;
+end;
+
+procedure TSCGridFilterContent.UpdateFilter;
+begin
+  var LLower := LowerCase(FSearchText);
+  for var I := 0 to FItems.Count - 1 do
+  begin
+    var LItem := FItems[I];
+    if LLower = '' then
+      LItem.Visible := True
+    else
+      LItem.Visible := Pos(LLower, LowerCase(LItem.DisplayText)) > 0;
+    FItems[I] := LItem;
+  end;
+
+  FTopItem := 0;
+  UpdateAllCheckedState;
+  Invalidate;
+end;
+
+function TSCGridFilterContent.VisibleItemCount: Integer;
+begin
+  Result := 0;
+
+  for var I := 0 to FItems.Count - 1 do
+    if FItems[I].Visible then
+      Inc(Result);
+end;
+
+procedure TSCGridFilterContent.WMChar(var AMsg: TWMChar);
+begin
+  var LCh := Char(AMsg.CharCode);
+  if LCh = #8 then
+  begin
+    if FSearchText <> '' then
+    begin
+      Delete(FSearchText, Length(FSearchText), 1);
+      UpdateFilter;
+    end;
+  end
+  else
+  if LCh >= ' ' then
+  begin
+    FSearchText := FSearchText + LCh;
+    UpdateFilter;
+  end;
+end;
+
+function TSCGridFilterContent.UIARole: TSCUIARole;
+begin
+  Result := urList;
+end;
+
+function TSCGridFilterContent.UIAName: string;
+begin
+  Result := Hint;
+  if Result = '' then
+  begin
+    Result := Name;
+  end;
+end;
+
+function TSCGridFilterContent.UIAValue: string;
+begin
+  Result := '';
+end;
+
+function TSCGridFilterContent.UIAPatterns: TSCUIAPatterns;
+begin
+  // 체크리스트 컨테이너 — 체크된 항목이 곧 선택으로 노출된다.
+  Result := [upSelection];
+end;
+
+function TSCGridFilterContent.UIAEnabled: Boolean;
+begin
+  Result := Enabled;
+end;
+
+procedure TSCGridFilterContent.UIAInvoke;
+begin
+  // 리스트 루트는 Invoke 대상 아님(no-op).
+end;
+
+function TSCGridFilterContent.UIAToggleState: TSCUIAToggle;
+begin
+  Result := utOff;
+end;
+
+procedure TSCGridFilterContent.UIAToggle;
+begin
+  // no-op.
+end;
+
+function TSCGridFilterContent.UIAReadOnly: Boolean;
+begin
+  Result := True;
+end;
+
+procedure TSCGridFilterContent.UIASetValue(const AValue: string);
+begin
+  // no-op.
+end;
+
+function TSCGridFilterContent.UIAElements: TSCUIAElements;
+var
+  LList: TList<TSCUIAElement>;
+begin
+  // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 값복사 스냅샷을 반환한다.
+  // Paint 의 뷰포트 레이아웃(검색바 + "모두 선택" 행 아래에서 시작, FTopItem 스크롤)과
+  // 동일하게 화면상 보이는 필터 값 항목만 노출한다.
+  Result := nil;
+  if FItems.Count = 0 then
+  begin
+    Exit;
+  end;
+
+  { 주의: 값이 적으면 <b>전부</b> 낸다 — 필터 목록에서 스크롤 밖을 빼면 스크린리더
+    사용자가 <b>화면에 걸친 몇 개만</b> 고를 수 있고, 에이전트가 "○○ 를 체크해"
+    하면 스크롤 위치에 따라 성공/실패한다. 검색으로 걸러진 것(Visible=False)은
+    수와 무관하게 언제나 뺀다 — 그건 뷰포트가 아니라 <b>논리적 가시성</b>이다. }
+  var LEmitAll := SCUIAEmitAll(FItems.Count);
+
+  LList := TList<TSCUIAElement>.Create;
+  try
+    var LY := ListTopY;
+    var LVisIdx := 0;
+    for var I := 0 to FItems.Count - 1 do
+    begin
+      if not FItems[I].Visible then
+      begin
+        Continue;
+      end;
+
+      if LEmitAll or (LVisIdx >= FTopItem) then
+      begin
+        if not LEmitAll and (LY + Sc(ITEM_H_96) > ClientHeight) then
+        begin
+          Break;
+        end;
+
+        var LClientRect := Rect(0, LY, Width, LY + Sc(ITEM_H_96));
+        var LTopLeft := ClientToScreen(LClientRect.TopLeft);
+        var LBotRight := ClientToScreen(LClientRect.BottomRight);
+
+        var LElement := Default(TSCUIAElement);
+        LElement.Id := I;
+        LElement.Role := urCheckBox;
+        LElement.Name := FItems[I].DisplayText;
+        LElement.Value := '';
+        LElement.Bounds := TRect.Create(LTopLeft.X, LTopLeft.Y, LBotRight.X, LBotRight.Y);
+        LElement.Patterns := [upSelectionItem, upToggle];
+        LElement.Row := -1;
+        LElement.Col := -1;
+        LElement.Selected := FItems[I].Checked;
+        LElement.Checked := FItems[I].Checked;
+        LElement.Enabled := True;
+        LElement.Level := -1;
+        LElement.ParentId := -1;
+
+        LList.Add(LElement);
+
+        Inc(LY, Sc(ITEM_H_96));
+      end;
+
+      Inc(LVisIdx);
+    end;
+
+    Result := LList.ToArray;
+  finally
+    LList.Free;
+  end;
+end;
+
+procedure TSCGridFilterContent.UIAElementInvoke(const AId: Integer);
+begin
+  // 항목 활성화 = 체크 전환(체크박스 항목).
+  ToggleItem(AId);
+end;
+
+procedure TSCGridFilterContent.UIAElementSelect(const AId: Integer);
+begin
+  // 항목 선택 = 체크 전환.
+  ToggleItem(AId);
+end;
+
+procedure TSCGridFilterContent.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+begin
+  // 체크리스트 항목은 확장/축소 개념 없음(no-op).
+end;
+
+function TSCGridFilterContent.UIASelected: Boolean;
+begin
+  // 리스트 루트는 선택 항목형 컨트롤 아님(Selection 컨테이너).
+  Result := False;
+end;
+
+procedure TSCGridFilterContent.UIASelectSelf;
+begin
+  // 선택 항목형 컨트롤 아님(no-op).
+end;
+
+procedure TSCGridFilterContent.UIAElementToggle(const AId: Integer);
+begin
+  // 항목 체크 전환(마우스 클릭과 동일 경로).
+  ToggleItem(AId);
+end;
+
+function TSCGridFilterContent.UIARange: TSCUIARange;
+begin
+  Result := Default(TSCUIARange);
+end;
+
+procedure TSCGridFilterContent.UIARangeSetValue(const AValue: Double);
+begin
+  // RangeValue 패턴 미지원(no-op).
+end;
+
+function TSCGridFilterContent.UIAExpanded: Boolean;
+begin
+  Result := False;
+end;
+
+procedure TSCGridFilterContent.UIAExpandSelf(const AExpand: Boolean);
+begin
+  // no-op.
+end;
+
+{$ENDREGION}
+
+{$REGION 'TSCGridFilterFooter'}
+
+
+constructor TSCGridFilterFooter.Create(AOwner: TComponent);
+begin
+  inherited;
+
+  FHoverBtn := 0;
+  Height := Sc(FOOTER_H_96);
+  Align := alBottom;
+end;
+
+function TSCGridFilterFooter.BtnCaption(ABtn: Integer): string;
+begin
+  case ABtn of
+    1:
+      Result := SLangDef('grid.filter.clear', '초기화');
+    2:
+      Result := SLangDef('grid.filter.apply', '적용');
+    3:
+      Result := SLangDef('grid.filter.cancel', '취소');
+  else
+    Result := '';
+  end;
+end;
+
+function TSCGridFilterFooter.BtnWidth(ABtn: Integer): Integer;
+begin
+  Result := MeasureTextWidth(BtnCaption(ABtn)) + Sc(PAD_96) * 2;
+
+  var LMin := Sc(BTN_W_96);
+  if Result < LMin then
+  begin
+    Result := LMin;
+  end;
+end;
+
+function TSCGridFilterFooter.BtnAtX(AX: Integer): Integer;
+begin
+  Result := 0;
+  for var I := 1 to 3 do
+  begin
+    var LR := BtnRect(I);
+    if (AX >= LR.Left) and (AX < LR.Right) then
+    begin
+      Exit(I);
+    end;
+  end;
+end;
+
+function TSCGridFilterFooter.BtnRect(ABtn: Integer): TRect;
+begin
+  { 주의: <b>단추 자리를 여기 하나로 모은다.</b> 같은 산식을 맞히기·그리기에 따로 두면
+    하나라도 어긋날 때 <b>보이는 자리와 눌리는 자리가 달라진다</b>.
+    배치는 대화상자 단추 줄(TSCDialogFooter)과 같은 규칙이다 — 닫지 않는 보조 동작(초기화)은 왼쪽 끝,
+    닫는 단추는 오른쪽에 「적용 · 취소」 차례로 두고 취소가 맨 끝이다. }
+  var LBtnY := (Sc(FOOTER_H_96) - Sc(BTN_H_96)) div 2;
+  var LBottom := LBtnY + Sc(BTN_H_96);
+  var LPad := Sc(PAD_96);
+  case ABtn of
+    1:
+      begin
+        Result := Rect(LPad, LBtnY, LPad + BtnWidth(1), LBottom);
+      end;
+
+    3:
+      begin
+        Result := Rect(Width - LPad - BtnWidth(3), LBtnY, Width - LPad, LBottom);
+      end;
+
+    2:
+      begin
+        var LRight := Width - LPad - BtnWidth(3) - Sc(GAP_96);
+        Result := Rect(LRight - BtnWidth(2), LBtnY, LRight, LBottom);
+      end;
+  else
+    Result := TRect.Empty;
+  end;
+end;
+
+procedure TSCGridFilterFooter.DoCancel;
+begin
+  { 취소: 아무것도 안 하고 닫기 }
+  if Parent is TSCPopupControl then
+    TSCPopupControl(Parent).ClosePopup
+  else
+  if (Parent <> nil) and (Parent.Parent is TSCPopupControl) then
+    TSCPopupControl(Parent.Parent).ClosePopup;
+end;
+
+procedure TSCGridFilterFooter.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+begin
+  inherited;
+
+  if AButton <> mbLeft then
+    Exit;
+
+  if FContent <> nil then
+  begin
+    var LBtn := BtnAtX(AX);
+    if LBtn = 2 then
+      FContent.DoApply
+    else
+    if LBtn = 1 then
+      FContent.DoClear
+    else
+    if LBtn = 3 then
+      DoCancel;
+  end;
+end;
+
+procedure TSCGridFilterFooter.MouseMove(AShift: TShiftState; AX, AY: Integer);
+begin
+  inherited;
+
+  var LBtn := BtnAtX(AX);
+  if LBtn <> FHoverBtn then
+  begin
+    FHoverBtn := LBtn;
+    Invalidate;
+  end;
+end;
+
+procedure TSCGridFilterFooter.DoPaintD2D(ACanvas: TSCD2DCanvas);
+begin
+  var LD := ACanvas;
+
+  { 콘텐츠 배경 box — 미지정 시 기존 Theme('bg') = 회귀 0. 버튼(부분) 스타일은 1회만
+    해석한다(핫패스 아님 — 버튼 3개 고정). 외곽 테두리는 3변 분할선이라 box 정책 밖 — 무변경. }
+  var LStyle := ResolvedStyle(ssNormal);
+  var LBgCol: TColor;
+  if SCResolveColor(LStyle.Bg, SC_STYLE_TRANSPARENT, LBgCol) then
+  begin
+    LD.FillRect(ClientRect, LBgCol);
+  end
+  else
+  begin
+    LD.Clear(Theme('bg'));
+  end;
+
+  var LBorderColor: TColor;
+  SCResolveColor(LStyle.BorderColor, Theme('border'), LBorderColor);
+  var LTextColor: TColor;
+  SCResolveColor(LStyle.Fg, Theme('text'), LTextColor);
+
+  var LPrimaryStyle := ResolvedPartStyle('primary', ssNormal);
+  var LAccent: TColor;
+  SCResolveColor(LPrimaryStyle.Bg, Theme('accent'), LAccent);
+  var LPrimaryHoverStyle := ResolvedPartStyle('primary', ssHover);
+  var LAccentHover: TColor;
+  SCResolveColor(LPrimaryHoverStyle.Bg, Theme('accent.hover'), LAccentHover);
+
+  var LSecondaryStyle := ResolvedPartStyle('secondary', ssNormal);
+  var LButtonBg: TColor;
+  SCResolveColor(LSecondaryStyle.Bg, Theme('button.bg'), LButtonBg);
+  var LSecondaryHoverStyle := ResolvedPartStyle('secondary', ssHover);
+  var LButtonHoverBg: TColor;
+  SCResolveColor(LSecondaryHoverStyle.Bg, Theme('button.hover'), LButtonHoverBg);
+
+  { 상단 구분선 }
+  LD.DrawHLine(0, Width, 0, LBorderColor, 0.5);
+
+  { 주의: 자리는 BtnRect 하나에서 나온다 — 맞히기와 같은 값을 쓴다. }
+  LD.SetFont(Font.Name, Font.Size);
+
+  for var LBtn := 1 to 3 do
+  begin
+    var LR := BtnRect(LBtn);
+
+    var LBg := LButtonBg;
+    var LFg := LTextColor;
+    if LBtn = 2 then
+    begin
+      LBg := LAccent;
+      LFg := Theme('text.inverse');   { 강조면 위 글자 — 흰색을 박지 않는다 }
+    end;
+
+    if FHoverBtn = LBtn then
+    begin
+      if LBtn = 2 then
+      begin
+        LBg := LAccentHover;
+      end
+      else
+      begin
+        LBg := LButtonHoverBg;
+      end;
+    end;
+
+    LD.FillRoundRect(LR, Sc(3), LBg);
+    LD.DrawTextRect(LR, BtnCaption(LBtn), taCenter, LFg);
+  end;
+
+  { 테두리 (좌/하/우) 와 위 구분선 — 구분선이 없으면 단추 줄이 바로 위 목록 항목에 붙어 보인다. }
+  LD.DrawLine(0, 0, Width, 0, LBorderColor, 1.0, 1);
+  LD.DrawLine(0, 0, 0, Sc(FOOTER_H_96), LBorderColor, 1.0, 1);
+  LD.DrawLine(Width - 1, 0, Width - 1, Sc(FOOTER_H_96), LBorderColor, 1.0, 1);
+  LD.DrawLine(0, Sc(FOOTER_H_96) - 1, Width, Sc(FOOTER_H_96) - 1, LBorderColor, 1.0, 1);
+end;
+
+function TSCGridFilterFooter.UIARole: TSCUIARole;
+begin
+  Result := urPane;
+end;
+
+function TSCGridFilterFooter.UIAName: string;
+begin
+  Result := Hint;
+  if Result = '' then
+  begin
+    Result := Name;
+  end;
+end;
+
+function TSCGridFilterFooter.UIAValue: string;
+begin
+  Result := '';
+end;
+
+function TSCGridFilterFooter.UIAPatterns: TSCUIAPatterns;
+begin
+  // 버튼 3종은 UIAElements 로 개별 노출(Invoke) — 루트 자체는 패턴 없음.
+  Result := [];
+end;
+
+function TSCGridFilterFooter.UIAEnabled: Boolean;
+begin
+  Result := Enabled;
+end;
+
+procedure TSCGridFilterFooter.UIAInvoke;
+begin
+  // 루트(푸터)는 Invoke 대상 아님(no-op) — 버튼은 UIAElementInvoke 경유.
+end;
+
+function TSCGridFilterFooter.UIAToggleState: TSCUIAToggle;
+begin
+  Result := utOff;
+end;
+
+procedure TSCGridFilterFooter.UIAToggle;
+begin
+  // Toggle 패턴 미지원(no-op).
+end;
+
+function TSCGridFilterFooter.UIAReadOnly: Boolean;
+begin
+  Result := True;
+end;
+
+procedure TSCGridFilterFooter.UIASetValue(const AValue: string);
+begin
+  // Value 패턴 미지원(no-op).
+end;
+
+function TSCGridFilterFooter.UIAElements: TSCUIAElements;
+begin
+  // 버튼 3종을 직접렌더 논리 요소로 노출(Id 는 BtnAtX/BtnRect 와 동일 체계: 1=초기화, 2=적용, 3=취소).
+  SetLength(Result, 3);
+
+  var LNames: TArray<string> := [
+    SLangDef('grid.filter.clear', '초기화'),
+    SLangDef('grid.filter.apply', '적용'),
+    SLangDef('grid.filter.cancel', '취소')
+  ];
+
+  for var I := 1 to 3 do
+  begin
+    var LClientRect := BtnRect(I);
+    var LTopLeft := ClientToScreen(LClientRect.TopLeft);
+    var LBotRight := ClientToScreen(LClientRect.BottomRight);
+
+    var LElement := Default(TSCUIAElement);
+    LElement.Id := I;
+    LElement.Role := urButton;
+    LElement.Name := LNames[I - 1];
+    LElement.Value := '';
+    LElement.Bounds := TRect.Create(LTopLeft.X, LTopLeft.Y, LBotRight.X, LBotRight.Y);
+    LElement.Patterns := [upInvoke];
+    LElement.Row := -1;
+    LElement.Col := -1;
+    LElement.Selected := False;
+    LElement.Checked := False;
+    LElement.Enabled := True;
+    LElement.Level := -1;
+    LElement.ParentId := -1;
+
+    Result[I - 1] := LElement;
+  end;
+end;
+
+procedure TSCGridFilterFooter.UIAElementInvoke(const AId: Integer);
+begin
+  // 버튼 활성화 — MouseDown 과 동일 경로(초기화/적용/취소).
+  if FContent = nil then
+  begin
+    Exit;
+  end;
+
+  case AId of
+    1:
+      FContent.DoClear;
+    2:
+      FContent.DoApply;
+    3:
+      DoCancel;
+  end;
+end;
+
+procedure TSCGridFilterFooter.UIAElementSelect(const AId: Integer);
+begin
+  // 버튼은 선택 항목 아님(no-op).
+end;
+
+procedure TSCGridFilterFooter.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+begin
+  // 확장/축소 개념 없음(no-op).
+end;
+
+function TSCGridFilterFooter.UIASelected: Boolean;
+begin
+  Result := False;
+end;
+
+procedure TSCGridFilterFooter.UIASelectSelf;
+begin
+  // 선택 항목형 컨트롤 아님(no-op).
+end;
+
+procedure TSCGridFilterFooter.UIAElementToggle(const AId: Integer);
+begin
+  // 토글 가능한 버튼 없음(no-op).
+end;
+
+function TSCGridFilterFooter.UIARange: TSCUIARange;
+begin
+  Result := Default(TSCUIARange);
+end;
+
+procedure TSCGridFilterFooter.UIARangeSetValue(const AValue: Double);
+begin
+  // RangeValue 패턴 미지원(no-op).
+end;
+
+function TSCGridFilterFooter.UIAExpanded: Boolean;
+begin
+  Result := False;
+end;
+
+procedure TSCGridFilterFooter.UIAExpandSelf(const AExpand: Boolean);
+begin
+  // ExpandCollapse 패턴 미지원(no-op).
+end;
+
+{$ENDREGION}
+
+{$REGION 'TSCGridFilterPopup'}
+
+function TSCGridFilterPopup.Sc(AValue: Integer): Integer;
+begin
+  // 주의: Screen.PixelsPerInch 는 주 모니터(시스템) 배율이다. 팝업 창은 CreatePopup 에서 자기 배율을
+  //   잡고 ShowAt 이 뜰 모니터로 다시 스케일하므로, 그 창의 배율로 올려야 두 번 곱해지지 않는다.
+  if Assigned(FPopup) then
+  begin
+    Result := MulDiv(AValue, FPopup.CurrentPPI, 96);
+  end
+  else
+  begin
+    Result := MulDiv(AValue, Screen.PixelsPerInch, 96);
+  end;
+end;
+
+constructor TSCGridFilterPopup.Create;
+begin
+  inherited;
+
+  FContent := TSCGridFilterContent.Create(nil);
+  FFooter := TSCGridFilterFooter.Create(nil);
+  FFooter.FContent := FContent;
+end;
+
+destructor TSCGridFilterPopup.Destroy;
+begin
+  FFooter.Free;
+  FContent.Free;
+
+  inherited;
+end;
+
+procedure TSCGridFilterPopup.Show(ACol: Integer; const AValues, AExcluded: TArray<string>;
+  AScreenX, AScreenY: Integer;
+  AOnApply: TSCFilterApplyEvent; AOnClear: TSCFilterClearEvent;
+  ATruncated: Boolean);
+begin
+  FContent.FTruncated := ATruncated;
+  FContent.LoadValues(ACol, AValues, AExcluded);
+  FContent.OnApply := AOnApply;
+  FContent.OnClear := AOnClear;
+
+  { 팝업 높이 계산: 검색바 + "모두 선택" + 아이템(최대 15) + 푸터 }
+  var LListH := FContent.PreferredListHeight(15);
+  LListH := Min(LListH, FContent.Sc(400));
+
+  FPopup := TSCPopupControl.CreatePopup(nil);
+  try
+    // 주의: 콘텐츠는 재사용되어 지난번에 붙었던 창의 배율을 들고 있다 — 잰 높이를 이 팝업의 배율로 옮긴다.
+    LListH := MulDiv(LListH, FPopup.CurrentPPI, FContent.CurrentPPI);
+    FPopup.Width := Sc(POPUP_W_96);
+    FPopup.Height := LListH + Sc(FOOTER_H_96);
+
+    { alBottom 먼저 → alClient 나중 (VCL 생성 순서 규칙) }
+    FFooter.Parent := FPopup;
+    FContent.Parent := FPopup;
+    FContent.Align := alClient;
+
+    { SetFocus는 ShowAt 내부에서 Show 이후 처리됨 — 여기서 호출 금지 }
+    FPopup.ShowAt(AScreenX, AScreenY);
+  finally
+    FContent.Parent := nil;
+    FContent.Align := alNone;
+    FFooter.Parent := nil;
+    FreeAndNil(FPopup);
+  end;
+end;
+
+{$ENDREGION}
+
+end.

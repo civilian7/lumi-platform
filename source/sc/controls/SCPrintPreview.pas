@@ -1,0 +1,1910 @@
+﻿/// <summary>
+///   라이브러리 공용 인쇄 미리보기 창. <see cref="ISCPrintable"/> 을 구현한 것이면
+///   무엇이든 — 그리드든 메모든 차트든 — 같은 창으로 미리 보고 인쇄합니다.
+/// </summary>
+/// <remarks>
+///   주의: 미리보기와 인쇄가 <b>같은 렌더 경로</b>(<c>TSCPrintJob.RenderPageToDC</c>)를 쓴다 —
+///   미리보기 전용으로 다시 그리면 화면과 종이가 어긋나고, 그 어긋남은 종이를 뽑아 보기
+///   전까지 드러나지 않는다. 배치가 같은 이유는 페이지네이션과 그리기가 전부 96DPI
+///   <b>논리 단위</b>로 이뤄지고 해상도는 캔버스 확대에만 쓰이기 때문이다.
+///   <para>주의: 페이지는 <b>화면에 보이는 크기 그대로</b> 그린다. 프린터 해상도(600dpi)로
+///   구워 두고 화면 크기로 줄이면 6:1 축소가 되는데, D2D 비트맵 보간이 <c>LINEAR</c>
+///   (2×2 탭)라 가는 획이 샘플링에서 빠져 <b>글자가 거칠어진다</b>. 화면 크기로 그리면
+///   DirectWrite 가 그 크기에서 안티에일리어싱하므로 화면 렌더와 같은 선명도가 나오고,
+///   비트맵도 A4 600dpi 기준 139MB → 수 MB 로 줄어든다.</para>
+///   <para>대신 <b>배율이 바뀌면 다시 그려야 한다</b>. 연속 조작(휠 확대·창 크기 조절)에서
+///   매번 그리면 끊기므로 타이머로 모아서 한 번만 그린다 — 그 사이에는 직전 비트맵을
+///   늘려 보여 주므로 조작은 여전히 즉각적이다.</para>
+/// </remarks>
+unit SCPrintPreview;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.Types,
+  System.Generics.Collections,   { TObjectList — 축소판 캐시 }
+  Winapi.Windows,   { HWND — 배치 인자에 쓰인다. 주의: Vcl.Graphics 보다 <b>먼저</b> 둔다:
+                      나중에 적은 유닛이 이기므로, 뒤에 두면 Winapi 의 tagBITMAP 이
+                      Vcl 의 TBitmap 을 가려 FPageBmp 가 통째로 깨진다. }
+  Winapi.D2D1,      { ID2D1Bitmap — 구운 페이지를 GPU 에 한 번만 올려 두고 다시 쓴다 }
+  Vcl.Controls,
+  Vcl.Graphics,
+  Vcl.Forms,
+  Vcl.ExtCtrls,
+  SCBase,           { TSCBorderedControl — 종이·축소판을 얹는 판의 조상 }
+  SCBar,
+  SCForm,
+  SCDirect2D,       { TSCD2DCanvas — 종이 그림자를 직접 그린다 }
+  SCPrint,
+  SCPanel,
+  SCRangeControls,  { TSCSlider — 상태바의 배율 막대 }
+  SCScrollBox,
+  SCStatusBar,
+  SCUIAProvider;    { ISCAccessible — 접근성 계약 }
+{$ENDREGION}
+
+type
+  /// <summary>미리보기 배율 모드.</summary>
+  TSCPreviewZoom = (
+    /// <summary>페이지 전체가 창에 들어오도록 자동.</summary>
+    pzFitPage,
+    /// <summary>페이지 폭이 창 폭에 맞도록 자동.</summary>
+    pzFitWidth,
+    /// <summary>사용자가 지정한 배율.</summary>
+    pzCustom
+  );
+
+  /// <summary>미리보기 창을 <b>어디에 어떤 크기로</b> 띄울지.</summary>
+  /// <remarks>
+  ///   주의: 셸마다 원하는 자리가 다르다 — 어떤 앱은 주 창 가운데, 어떤 앱은 지난번 자리,
+  ///   MDI·도킹 셸은 자기 창을 부모로 삼아야 한다. 창을 띄우는 쪽만 아는 것이라
+  ///   컴포넌트가 정하지 않고 <b>받는다</b>.
+  ///   주의: <c>Maximized</c> 는 <c>UseBounds</c> 를 이긴다 — 최대화하면 좌표가 뜻이 없지만,
+  ///   창을 복원했을 때 돌아갈 자리로 <c>Bounds</c> 를 그대로 심어 둔다.
+  /// </remarks>
+  TSCPrintPreviewPlacement = record
+    /// <summary>
+    ///   <b>소유자</b>(popup parent) 창 핸들. <c>0</c> 이면 응용프로그램 기본값을 쓴다.
+    /// </summary>
+    /// <remarks>
+    ///   주의: 자식으로 <b>심는</b> 것이 아니다 — 모달 대화상자의 부모는 소유자를 뜻한다.
+    ///   VCL 폼으로 되짚을 수 없는 핸들(다른 프로세스·비 VCL)이면 무시한다.
+    /// </remarks>
+    ParentHandle: HWND;
+    /// 띄울 자리·크기(화면 좌표). <c>UseBounds</c> 가 True 일 때만 쓴다.
+    Bounds: TRect;
+    /// <c>Bounds</c> 를 쓸지. False 면 주 창 가운데에 기본 크기로 뜬다.
+    UseBounds: Boolean;
+    /// 최대화한 채로 띄울지.
+    Maximized: Boolean;
+    /// <summary>최소화·최대화 단추를 <b>감출지</b>. 기본 False(둘 다 보인다).</summary>
+    /// <remarks>
+    ///   주의: 단추를 감추면 그 조작 자체가 막힌다 — 시스템 메뉴의 항목도 함께 사라지고
+    ///   더블클릭 최대화도 먹지 않는다. 창 크기를 고정해 두고 쓰는 셸에서 쓴다.
+    ///   주의: <c>Maximized</c> 와 함께 주면 "최대화한 채로 열고 되돌릴 수 없게" 가 된다 —
+    ///   의도한 조합인지 부르는 쪽이 판단한다.
+    /// </remarks>
+    NoMinMax: Boolean;
+    /// <summary>아무것도 지정하지 않은 기본 배치.</summary>
+    class function Default: TSCPrintPreviewPlacement; static;
+  end;
+
+  /// <summary>이미 구워 둔 비트맵 <b>한 장</b>을 화면에 얹기만 하는 판(미리보기 전용).</summary>
+  /// <remarks>
+  ///   주의: <b><c>TSCImage</c> 를 쓰지 않는 까닭</b>: 그것은 <b>파일 형식</b>을 다루는 컨트롤이라
+  ///   네이티브 코덱(<c>sc_image.dll</c>)을 링크에 끌고 들어온다. 미리보기가 하려는 일은
+  ///   <b>이미 메모리에 있는 픽셀</b>을 그대로 얹는 것뿐인데, 그러자고 비트맵을 스트림으로
+  ///   <b>인코딩했다가 곧바로 디코딩</b>하고 있었다. 게다가 그 DLL 은 지연 임포트라 미리보기를
+  ///   <b>열기 전까지</b> 아무 일도 없다 — 「내 컴퓨터에서는 되는데」의 전형이다.
+  ///   <para>주의: <b>비트맵을 소유하지 않는다.</b> 굽는 쪽(폼)이 만들고 해제한다. 내용만 바꿔
+  ///   다시 그렸으면 <see cref="BitmapChanged"/> 로 알린다.</para>
+  ///   <para>주의: <b>GPU 비트맵을 캐시한다.</b> 원본을 매번 올리면 스크롤 한 번에 A4 한 장을
+  ///   통째로 업로드하게 된다. 원본이 바뀌었을 때와 디바이스를 잃었을 때만 다시 만든다 —
+  ///   후자를 빠뜨리면 GPU 리셋 뒤에 <b>그림만 사라진다</b>.</para>
+  /// </remarks>
+  TSCPreviewSheet = class(TSCBorderedControl, ISCAccessible)
+  private
+    FBitmap: TBitmap;
+    FCache: ID2D1Bitmap;
+    FCacheGen: Cardinal;
+    FCacheStamp: Integer;
+    FDescription: string;
+    FStamp: Integer;
+    function  EnsureCache: Boolean;
+    procedure SetBitmap(const AValue: TBitmap);
+  protected
+    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    /// <summary>원본의 <b>내용</b>이 바뀌었음을 알린다(같은 객체에 다시 그렸을 때).</summary>
+    procedure BitmapChanged;
+
+    { ISCAccessible — 그림 한 장. 읽을 것은 <see cref="Description"/> 뿐이다. }
+    function  UIARole: TSCUIARole;
+    function  UIAName: string;
+    function  UIAValue: string;
+    function  UIAPatterns: TSCUIAPatterns;
+    function  UIAEnabled: Boolean;
+    procedure UIAInvoke;
+    function  UIAToggleState: TSCUIAToggle;
+    procedure UIAToggle;
+    function  UIAReadOnly: Boolean;
+    procedure UIASetValue(const AValue: string);
+    function  UIAElements: TSCUIAElements;
+    procedure UIAElementInvoke(const AId: Integer);
+    procedure UIAElementSelect(const AId: Integer);
+    procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
+    function  UIASelected: Boolean;
+    procedure UIASelectSelf;
+    procedure UIAElementToggle(const AId: Integer);
+    function  UIARange: TSCUIARange;
+    procedure UIARangeSetValue(const AValue: Double);
+    function  UIAExpanded: Boolean;
+    procedure UIAExpandSelf(const AExpand: Boolean);
+
+    /// <summary>얹을 그림. <b>소유하지 않는다</b> — 만든 쪽이 해제한다.</summary>
+    property Bitmap: TBitmap read FBitmap write SetBitmap;
+    /// <summary>낭독기에 읽힐 설명 — 얹는 쪽이 「3 / 12 페이지」처럼 적어 준다.</summary>
+    /// <remarks>
+    ///   주의: <b>이 판은 제가 무엇을 보이고 있는지 모른다</b> — 픽셀만 받아 얹을 뿐이다.
+    ///   비워 두면 낭독기에는 <b>이름 없는 그림</b>이 되어, 종이가 몇 쪽인지도 무엇의
+    ///   미리보기인지도 알 길이 없다. 쪽이 바뀔 때마다 다시 적어 준다.
+    /// </remarks>
+    property Description: string read FDescription write FDescription;
+  end;
+
+  /// <summary>공용 인쇄 미리보기 창.</summary>
+  TSCPrintPreviewForm = class(TSCForm)
+  private
+    FDoc: ISCPrintable;
+    FOptions: TSCPrintOptions;
+    FPageInfo: TSCPrintPageInfo;
+    FPageNo: Integer;
+    FPageCount: Integer;
+    FOnPageChanged: TNotifyEvent;
+    FPageBmp: TBitmap;
+    FDispW: Double;
+    FDispH: Double;
+    FRasterScale: Double;
+    FZoom: Double;
+    FZoomMode: TSCPreviewZoom;
+
+    FToolBar: TSCToolBar;
+    FScroll: TSCScrollBox;
+    /// <summary>왼쪽 축소판 띠를 담는 스크롤 상자. 기본으로 감춰져 있다.</summary>
+    FThumbBox: TSCScrollBox;
+    FHostPanel: TSCPanel;
+    /// <summary>축소판 띠 전체를 담은 <b>한 장의</b> 그림.</summary>
+    /// <remarks>
+    ///   주의: <b>페이지마다 컨트롤을 두지 않는다.</b> 200장짜리 문서에서 컨트롤 200개는
+    ///   생성·정렬·그리기가 모두 200배가 된다. 띠를 한 장으로 합쳐 이미지 하나에 얹으면
+    ///   스크롤·클릭 판정이 <b>이미 있는 코드 그대로</b>다(본문 페이지와 같은 구조).
+    /// </remarks>
+    FThumbView: TSCPreviewSheet;
+    FThumbBmp: TBitmap;
+    /// <summary>페이지별 원본 축소 그림. 강조 표시는 여기에 굽지 않는다.</summary>
+    /// <remarks>
+    ///   주의: 강조를 원본에 구워 두면 <b>쪽을 옮길 때마다 전부 다시 렌더</b>해야 한다.
+    ///   원본은 그대로 두고 합칠 때만 테두리를 얹으면, 쪽 이동은 blit 몇 번으로 끝난다.
+    /// </remarks>
+    FThumbCache: TObjectList<TBitmap>;
+    FThumbsVisible: Boolean;
+    FPageView: TSCPreviewSheet;
+    FStatus: TSCStatusBar;
+    FRasterTimer: TTimer;
+    /// <summary>두 장을 나란히 보는가.</summary>
+    /// <remarks>
+    ///   주의: <b>장이 두 개가 되는 것이 아니라 한 비트맵에 둘을 굽는다.</b> 종이 면을 둘로
+    ///   늘리면 스크롤·배율·자리 계산이 전부 두 벌이 된다 — 지금 구조에서는 <c>FPageBmp</c>
+    ///   하나가 화면에 놓이는 유일한 그림이고, 그 안에 왼쪽·오른쪽 장을 나란히 그리면
+    ///   확대·스크롤·맞춤이 이미 있는 코드 그대로 동작한다.
+    ///   주의: 홀수 장에서 마지막 오른쪽은 <b>빈 자리</b>다 — 없는 장을 그리지 않는다.
+    /// </remarks>
+    FTwoPage: Boolean;
+    /// <summary>상태표시줄의 확대/축소 칸이 담은 막대. <b>빌려 쓴다</b> — 해제는 그쪽이 한다.</summary>
+    FZoomSlider: TSCSlider;
+    /// 주의: 코드로 막대를 옮기는 중인지 — 그때 온 OnChange 를 되먹임으로 처리하면 배율이
+    /// 스스로 흔들린다(막대 → 배율 → 막대 → …).
+    FZoomSyncing: Boolean;
+    FPlacement: TSCPrintPreviewPlacement;
+
+    procedure BuildPage;
+    /// <summary>현재 배율에 맞는 해상도로 페이지 비트맵을 다시 굽는다.</summary>
+    procedure BuildRaster;
+    /// <summary>논리 좌표 1 단위가 화면에서 몇 픽셀인지(모니터 DPI 반영).</summary>
+    function  DisplayScale: Double;
+    procedure RasterTimerTick(ASender: TObject);
+    /// <summary>배율이 바뀌었을 때 다시 굽기를 예약한다(연속 조작을 모아 한 번만 굽는다).</summary>
+    procedure ScheduleRaster;
+    /// <summary>현재 배율(자동 모드면 창 크기에서 계산)을 돌려준다.</summary>
+    function  EffectiveZoom: Double;
+    procedure DoCloseView;
+    procedure DoFirst;
+    procedure DoFitPage;
+    procedure DoFitWidth;
+    procedure DoLast;
+    procedure DoNext;
+    procedure SetPageNo(AValue: Integer);
+    procedure DoPrev;
+    procedure DoPrint;
+    /// <summary>등록된 필터로 문서를 파일로 내보낸다.</summary>
+    /// <remarks>
+    ///   주의: <c>TSCPrintExport.Execute</c> 를 지난다 — 필터를 직접 부르면 출력 권한 검사와
+    ///   도장이 통째로 빠진다(그 통로를 만든 이유가 이것이다).
+    /// </remarks>
+    procedure DoExport;
+    /// <summary>축소판 패널을 열고 닫는다.</summary>
+    procedure DoToggleThumbs;
+    /// <summary>페이지마다 축소 그림을 구워 캐시에 채운다(비싸다 — 패널을 열 때만).</summary>
+    procedure BuildThumbs;
+    /// <summary>캐시와 현재 쪽 강조로 띠 한 장을 합쳐 화면에 얹는다(싸다).</summary>
+    procedure ComposeThumbs;
+    /// <summary>쪽 수가 바뀌었으면 다시 굽고, 아니면 강조만 옮긴다.</summary>
+    procedure UpdateThumbs;
+    procedure ClearThumbCache;
+    /// <summary>축소판 한 칸의 높이(그림 + 쪽 번호 + 사이 여백). 실제 화면 픽셀.</summary>
+    function  ThumbCellHeight: Integer;
+    { 축소판 띠에 놓는 쪽 수 — 굽는 상한과 띠 비트맵의 높이 상한 중 작은 쪽. }
+    function  ThumbStripPages: Integer;
+    /// <summary>축소판을 눌렀을 때 그 쪽으로 옮긴다.</summary>
+    /// <param name="ASender">축소판 이미지.</param>
+    /// <param name="AButton">누른 단추.</param>
+    /// <param name="AShift">보조키.</param>
+    /// <param name="AX">이미지 안 X.</param>
+    /// <param name="AY">이미지 안 Y — 이 값으로 쪽을 가른다.</param>
+    procedure ThumbMouseDown(ASender: TObject; AButton: TMouseButton;
+      AShift: TShiftState; AX, AY: Integer);
+    /// <summary>한 장 보기 ↔ 두 장 보기를 뒤집는다.</summary>
+    procedure DoToggleTwoPage;
+    /// <summary>지금 화면에 놓일 종이 면의 크기(논리). 두 장 보기면 가로로 두 배 + 사이 여백.</summary>
+    /// <param name="AW">면 폭.</param>
+    /// <param name="AH">면 높이.</param>
+    procedure SheetSize(out AW, AH: Double);
+    /// <summary>두 장 보기에서 왼쪽 장의 번호(홀수 쪽). 한 장 보기면 <c>FPageNo</c> 그대로.</summary>
+    function  LeftPageNo: Integer;
+    procedure DoZoom100;
+    procedure DoZoomIn;
+    procedure DoZoomOut;
+    procedure ScrollResize(ASender: TObject);
+    /// <summary>받은 배치를 창에 적용한다(<c>ShowModal</c> 앞에서 한 번).</summary>
+    procedure ApplyPlacement;
+    /// <summary>배율 막대를 끌었을 때 배율에 반영한다.</summary>
+    procedure ZoomSliderChange(ASender: TObject);
+    /// <summary>종이 뒤에 그림자를 깔아 배경에서 떠 보이게 한다.</summary>
+    /// <param name="ASender">그리는 스크롤 상자.</param>
+    /// <param name="AD2D">그릴 캔버스.</param>
+    procedure PaintPageShadow(ASender: TObject; AD2D: TSCD2DCanvas);
+    procedure SetZoomMode(AMode: TSCPreviewZoom; AZoom: Double);
+    /// <summary>스크롤을 델타만큼 움직인다. 범위를 벗어나면 잘린다.</summary>
+    /// <param name="ADelta">이동량(양수=아래/오른쪽).</param>
+    /// <param name="AVertical">True 면 세로, False 면 가로.</param>
+    procedure ScrollBy(ADelta: Integer; AVertical: Boolean);
+    procedure UpdatePageExtent;
+    procedure UpdateStatus;
+  protected
+    procedure CreateControls; override;
+
+    /// <summary>
+    ///   휠 처리 — <b>스크롤</b>, <c>Shift</c>+휠은 좌우, <c>Ctrl</c>+휠은 확대/축소.
+    /// </summary>
+    /// <param name="AShift">보조키 상태.</param>
+    /// <param name="AWheelDelta">휠 델타(한 칸 120).</param>
+    /// <param name="AMousePos">화면 좌표 마우스 위치(쓰지 않음).</param>
+    /// <returns>처리했으면 True.</returns>
+    /// <remarks>
+    ///   주의: 폼에서 받는다 — 휠 메시지는 <b>포커스를 가진 컨트롤</b>로 가는데, 미리보기에서는
+    ///   보통 도구모음 단추가 포커스를 쥐고 있어 스크롤 상자에 닿지 않는다. 폼에서
+    ///   받으면 창 안 어디에 커서가 있든 종이가 움직인다.
+    /// </remarks>
+    function  DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
+      AMousePos: TPoint): Boolean; override;
+  public
+    /// <summary>미리볼 문서와 인쇄 옵션, 창 배치 설정을 저장하고 첫 쪽과 페이지 전체 맞춤 모드로 초기화한다.</summary>
+    constructor CreateFor(const ADoc: ISCPrintable; const AOptions: TSCPrintOptions;
+      const APlacement: TSCPrintPreviewPlacement); reintroduce;
+    destructor Destroy; override;
+
+    /// <summary>미리보기 창을 모달로 띄웁니다.</summary>
+    /// <param name="ADoc">미리볼 문서. nil 이면 아무 동작도 하지 않습니다.</param>
+    /// <param name="AOptions">여백·제목.</param>
+    class procedure Execute(const ADoc: ISCPrintable; const AOptions: TSCPrintOptions); overload;
+
+    /// <summary>자리·크기·부모까지 지정해 미리보기 창을 모달로 띄웁니다.</summary>
+    /// <param name="ADoc">미리볼 문서. nil 이면 아무 동작도 하지 않습니다.</param>
+    /// <param name="AOptions">여백·제목.</param>
+    /// <param name="APlacement">띄울 자리·크기·최대화·부모 핸들.</param>
+    class procedure Execute(const ADoc: ISCPrintable; const AOptions: TSCPrintOptions;
+      const APlacement: TSCPrintPreviewPlacement); overload;
+
+    /// <summary>제목만 주고 나머지는 기본값으로 미리보기를 띄웁니다.</summary>
+    /// <param name="ADoc">미리볼 문서.</param>
+    /// <param name="ATitle">문서 제목.</param>
+    class procedure Execute(const ADoc: ISCPrintable; const ATitle: string = ''); overload;
+
+    /// <summary>도구 모음 — 호스트가 자기 항목을 덧붙일 수 있습니다.</summary>
+    /// <remarks>주의: <see cref="RegisterExtender"/> 안에서 쓴다. 그 밖에서 만지면 아직 없거나 이미 사라졌다.</remarks>
+    property ToolBar: TSCToolBar read FToolBar;
+
+    /// <summary>상태 표시줄 — 호스트가 자기 칸을 덧붙일 수 있습니다.</summary>
+    property StatusBar: TSCStatusBar read FStatus;
+
+    /// <summary>호스트 패널을 붙일 수 있는 <b>왼쪽 자리</b>(기본은 비어 있고 폭 0).</summary>
+    /// <remarks>
+    ///   주의: 개요·축소판 같은 곁 패널을 여기에 얹는다. 폭을 주고 자식을 넣으면 보인다 —
+    ///   비워 두면 자리를 차지하지 않는다.
+    /// </remarks>
+    property HostPanel: TSCPanel read FHostPanel;
+
+    /// <summary>미리볼 문서. 호스트가 자기 것을 되찾을 때 쓴다.</summary>
+    property Doc: ISCPrintable read FDoc;
+
+    /// <summary>지금 보고 있는 쪽(1부터). 값을 넣으면 그 쪽으로 넘어갑니다.</summary>
+    /// <remarks>
+    ///   주의: <b>확장 계약에 이것이 없으면 곁 패널이 쓸모없다.</b> 개요·축소판·검색 결과는
+    ///   전부 "누르면 그 쪽으로 간다" 가 본체인데, 훅이 페이지를 넘길 수단이 없으면
+    ///   목록만 보여 주고 아무 일도 못 한다(실측으로 이 구멍을 발견했다).
+    ///   주의: 범위 밖 값은 <b>잘라서</b> 받는다 — 호스트가 계산을 조금 틀렸다고 창이
+    ///   깨지는 것보다 낫다.
+    /// </remarks>
+    property PageNo: Integer read FPageNo write SetPageNo;
+
+    /// <summary>전체 쪽 수. <c>PreparePrint</c> 가 돌려준 값입니다.</summary>
+    property PageCount: Integer read FPageCount;
+
+    /// <summary>문서가 <b>바뀌었음</b>을 알려 다시 계산·다시 그리게 합니다.</summary>
+    /// <remarks>
+    ///   <para>주의: <b>확장 계약의 마지막 조각이다.</b> 곁 패널·툴바 버튼으로 문서를 바꾸는
+    ///   기능(워터마크·페이지 설정·데이터 새로 고침)은 바꾼 뒤 <b>다시 계산해 달라고 말할
+    ///   수단</b>이 있어야 한다. 없으면 호스트는 문서를 바꿔 놓고 화면은 옛것인 상태로
+    ///   둔다 — 사용자에게는 "눌러도 아무 일이 없다" 로 보인다.</para>
+    ///
+    ///   <para>주의: <b>축소판 캐시를 먼저 버린다</b> — 안 버리면 곁의 축소판만 옛 페이지를
+    ///   보여 준다. 본문과 축소판이 어긋나는 것은 그냥 틀린 것보다 알아채기 어렵다.</para>
+    ///
+    ///   <para>주의: 보고 있던 쪽은 <b>지키되</b> 쪽 수가 줄었으면 범위 안으로 당겨진다.</para>
+    /// </remarks>
+    procedure ReloadDoc;
+
+    /// <summary>쪽이 바뀌거나 다시 계산된 <b>뒤</b> 불립니다.</summary>
+    /// <remarks>
+    ///   주의: <b>곁 패널이 「지금 몇 쪽인가」를 아는 유일한 길이다.</b> 쪽을 바꾸는 길은
+    ///   넷(다음·이전·<see cref="PageNo"/>·<see cref="ReloadDoc"/>)인데 곁 패널은 그중
+    ///   자기가 부른 것만 안다 — 툴바로 넘긴 쪽은 모르므로 표시가 조용히 어긋난다.
+    ///   주의: <b>창이 처음 뜰 때도 여기서 알려 준다.</b> 확장 훅은 <c>BuildPage</c> 보다
+    ///   먼저 불려 그 시점에는 쪽 수도 페이지 계획도 없다 — 훅 안에서 읽은 값으로
+    ///   화면을 채우면 <b>언제나 비어</b> 있다.
+    ///   주의: <see cref="RegisterExtender"/> 안에서 건다.
+    /// </remarks>
+    property OnPageChanged: TNotifyEvent read FOnPageChanged write FOnPageChanged;
+  end;
+
+type
+  /// <summary>미리보기 창이 다 만들어진 뒤 불리는 확장 훅.</summary>
+  /// <param name="AForm">방금 만들어진 미리보기 창.</param>
+  TSCPrintPreviewExtender = reference to procedure(AForm: TSCPrintPreviewForm);
+
+/// <summary>미리보기 창에 <b>호스트 기능을 얹을</b> 훅을 등록합니다.</summary>
+/// <param name="AExtender">창이 만들어진 직후 불릴 것. <c>nil</c> 이면 등록을 해제합니다.</param>
+/// <remarks>
+///   <para>주의: <b>왜 훅인가.</b> 리포트 미리보기는 개요·축소판·찾기·탭·현장 편집을 갖는
+///   <b>상위집합</b>이라 공용 창이 그것을 다 품을 수 없다. 반대로 리포트가 자기 창을
+///   계속 쓰면 제품 안에 미리보기가 둘로 남는다. 훅을 두면 <b>셸은 하나</b>이고
+///   기능은 얹는 쪽이 가져온다 — 이 저장소가 디자이너에서 이미 쓰는 방식이다
+///   (SCRToolbarFactory 계열).</para>
+///
+///   <para>주의: <b>전역이고 하나뿐이다.</b> 여러 호스트가 경쟁하는 상황을 만들지 않는다 —
+///   그런 것이 필요해지면 그때 목록으로 바꾼다. 등록하지 않으면 아무 일도 없다.</para>
+/// </remarks>
+procedure SCRegisterPreviewExtender(const AExtender: TSCPrintPreviewExtender);
+
+/// <summary>
+///   물리 크기(mm)로 표준 용지 이름을 추정합니다. 알아볼 수 없으면 빈 문자열.
+/// </summary>
+/// <param name="AWidthMM">용지 폭(mm).</param>
+/// <param name="AHeightMM">용지 높이(mm).</param>
+/// <returns>'A4'·'Letter' 등 규격 이름, 또는 빈 문자열.</returns>
+/// <remarks>
+///   드라이버의 <c>dmPaperSize</c> 를 캐내는 대신 크기로 맞추는 이유는, 프린터가 없을 때
+///   (가정 용지)도 같은 방식으로 답이 나오기 때문이다. ±3mm 여유는 드라이버마다 인쇄 가능
+///   영역을 조금씩 다르게 보고하는 것을 흡수한다.
+/// </remarks>
+function SCPaperName(AWidthMM, AHeightMM: Double): string;
+
+/// <summary>저장 대화상자로 파일 형식과 경로를 묻고 문서를 내보낸다 — 미리보기 창의 「파일로」와 인쇄 액션이 같이 쓴다.</summary>
+/// <remarks>PDF 내보내기가 등록돼 있으면 그것을 기본 형식으로 고른다. 내보낼 페이지가 없으면 경고를 띄운다.</remarks>
+/// <param name="ADoc">내보낼 문서. nil 이면 아무것도 하지 않는다.</param>
+/// <param name="AOptions">여백·제목 등 잡 설정.</param>
+/// <param name="AOwner">대화상자의 주인. nil 이어도 된다.</param>
+/// <returns>쓴 파일 수. 취소했거나 형식이 없으면 0.</returns>
+function SCExportPrintable(const ADoc: ISCPrintable; const AOptions: TSCPrintOptions;
+  AOwner: TComponent = nil): Integer;
+
+resourcestring
+  SPrintPreviewExpandHookFailedFormat = '미리보기 확장 훅 실패: %s: %s';
+  SPrintPreviewPageViewDescriptionFormat = '%d / %d 페이지 미리보기';
+  SPrintPreviewThumbViewDescriptionFormat = '축소판 %d장, 지금 %d쪽';
+
+implementation
+
+{$R *.dfm}
+
+
+{$REGION 'uses'}
+uses
+  System.Math,
+  Vcl.Dialogs,      { ofOverwritePrompt — TOpenOption 값은 여기 있다 }
+  SCBitmapRaster,   { SCFillBitmap32 — GDI 없이 DIB 단색 채우기 }
+  SCDialogs,        { TSCSaveDialog — 내보낼 경로를 받는다 }
+  SCPrintExport,    { 내보내기가 지나는 단 하나의 통로 }
+  SCTaskDialog,     { SCShowWarning }
+  SCLog,            { 확장 훅이 실패해도 창은 떠야 한다 — 사유는 로그로 }
+  SCTheme,          { SCBlendColor — 레일 바탕을 본문보다 어둡게 섞는다 }
+  SCLang;
+{$ENDREGION}
+
+var
+  { 주의: 전역이고 하나뿐이다 — 여러 호스트가 경쟁하는 상황을 만들지 않는다. }
+  GPreviewExtender: TSCPrintPreviewExtender = nil;
+
+procedure SCRegisterPreviewExtender(const AExtender: TSCPrintPreviewExtender);
+begin
+  GPreviewExtender := AExtender;
+end;
+
+const
+  CZoomMin = 0.1;
+  CZoomMax = 4.0;
+  CZoomStep = 1.25;
+  CPagePad = 12;      { 종이 둘레 여백(96DPI 논리값 — 화면에서는 Sc 로 올린다. 두 장 사이 간격은 문서 단위로 쓴다) }
+  { 축소판 — 전부 96DPI 논리값. }
+  CThumbW = 96;          { 축소 그림 폭 — 세로 종이가 잘리지 않게 작게 잡는다 }
+  CThumbGap = 10;        { 칸 사이 여백 }
+  CThumbLabelH = 15;     { 쪽 번호 줄 }
+  CThumbPanelW = 132;    { 패널 폭(그림 + 좌우 여백 + 스크롤바) }
+  { 주의: 한 번에 구울 축소판 수의 상한. 넘는 쪽은 <b>번호만 적힌 빈 칸</b>으로 두어
+    이동은 되게 한다 — 조용히 빠뜨리면 "뒤쪽이 사라졌다"로 보인다.
+    500쪽 문서에서 축소판을 전부 구우면 수십 초가 걸리고 메모리도 그만큼 든다. }
+  CThumbMaxPages = 100;
+  { 내보내기 해상도(dpi). 주의: 화면용 150 이 아니라 <b>인쇄 원고</b> 기준으로 굽는다 —
+    미리보기에서 내보내는 것은 대개 그대로 문서에 넣거나 인쇄하려는 것이다. }
+  CExportDpi = 300;
+  CLogicalPPI = 96;
+  CWheelStep = 120;   { 휠 한 칸에 움직일 픽셀 }
+  { 배율을 아주 크게 올리면 화면 크기 그대로 굽는 것도 커진다(4K·200% 에서 A4 4배면
+    5천만 화소). 여기서 자르고 모자란 만큼은 늘려서 보여 준다 — 확대는 뭉개질 뿐
+    거칠어지지 않으므로 축소와 달리 눈에 거슬리지 않는다. }
+  CMaxRasterPx = 16 * 1024 * 1024;
+  CRasterDelayMs = 120;   { 연속 조작을 모으는 시간 }
+
+{ 주의: <b>축소판 레일은 본문 바탕보다 한 단 어둡다.</b> 같은 색이면 둘이 한 판으로 읽혀
+  레일이 어디서 끝나는지 알 수 없고, 축소판이 <b>본문 위에 떠 있는</b> 것처럼 보인다.
+  크롬·아크로뱃의 축소판 레일도 캔버스보다 어둡다.
+  주의: <b>어두운 쪽이 아니라 밝은 쪽으로 가른다</b>. 어둡게 하면(0.45·0.2 모두) 너무 진해
+    창에서 가장 어두운 덩어리가 <b>본문도 아닌 곁 패널</b>이 되어 시선이 그리로 끌린다. 밝히면 레일이 창 테두리 쪽 마감처럼 물러선다.
+  주의: 흰 종이가 묻히지 않는 근거: 축소판마다 <c>clSilver</c> 테두리를 두르고 현재 쪽은
+    <c>clHighlight</c> 로 굵게 긋는다 — 바탕이 밝아도 한 장 한 장의 경계가 남는다. }
+function SCPreviewRailColor: TColor;
+begin
+  Result := SCBlendColor(clGrayText, clWhite, 0.35);
+end;
+
+function SCPaperName(AWidthMM, AHeightMM: Double): string;
+
+  function Near(AValue, ARef: Double): Boolean;
+  begin
+    Result := Abs(AValue - ARef) <= 3;
+  end;
+
+  function Matches(AW, AH: Double): Boolean;
+  begin
+    { 가로/세로 어느 방향으로 놓였든 같은 용지다. }
+    Result := (Near(AWidthMM, AW) and Near(AHeightMM, AH)) or
+      (Near(AWidthMM, AH) and Near(AHeightMM, AW));
+  end;
+
+begin
+  if Matches(210, 297) then
+  begin
+    Exit('A4');
+  end;
+
+  if Matches(297, 420) then
+  begin
+    Exit('A3');
+  end;
+
+  if Matches(148, 210) then
+  begin
+    Exit('A5');
+  end;
+
+  if Matches(216, 279) then
+  begin
+    Exit('Letter');
+  end;
+
+  if Matches(216, 356) then
+  begin
+    Exit('Legal');
+  end;
+
+  if Matches(176, 250) then
+  begin
+    Exit('B5');
+  end;
+
+  if Matches(250, 353) then
+  begin
+    Exit('B4');
+  end;
+
+  Result := '';
+end;
+
+{$REGION 'TSCPreviewSheet'}
+
+constructor TSCPreviewSheet.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+
+  { 그림이 클라이언트를 남김없이 덮으므로 배경 지우기는 낭비다 — 그만큼 깜빡인다. }
+  ControlStyle := ControlStyle + [csOpaque];
+  DoubleBuffered := False;
+end;
+
+procedure TSCPreviewSheet.BitmapChanged;
+begin
+  Inc(FStamp);
+
+  Invalidate;
+end;
+
+function TSCPreviewSheet.EnsureCache: Boolean;
+begin
+  Result := False;
+
+  if not Assigned(FBitmap) or (FBitmap.Width <= 0) or (FBitmap.Height <= 0) then
+  begin
+    FCache := nil;
+
+    Exit;
+  end;
+
+  { 원본도 그대로고 디바이스도 그대로면 올려 둔 것을 다시 쓴다. }
+  if Assigned(FCache) and (FCacheStamp = FStamp) and (FCacheGen = D2D.DeviceGeneration) then
+  begin
+    Exit(True);
+  end;
+
+  FCache := nil;
+
+  { ScanLine 을 4바이트씩 읽으려면 32비트여야 한다. 미리보기가 굽는 것은 늘 pf32bit 이지만,
+    아니면 그리지 않는 편이 낫다 — 색이 조용히 어긋나는 것보다 안 나오는 편이 낫다. }
+  if FBitmap.PixelFormat <> pf32bit then
+  begin
+    Exit;
+  end;
+
+  var LW := FBitmap.Width;
+  var LH := FBitmap.Height;
+
+  var LPixels: TArray<Cardinal>;
+  SetLength(LPixels, LW * LH);
+
+  for var Y := 0 to LH - 1 do
+  begin
+    var LSrc := PCardinal(FBitmap.ScanLine[Y]);
+    var LRow := Y * LW;
+
+    for var X := 0 to LW - 1 do
+    begin
+      { 주의: 알파를 <b>채워 넣는다</b> — GDI 로 그린 픽셀의 네 번째 바이트는 0 으로 남는 일이
+        흔한데, premultiplied 로 읽으면 그것이 「완전 투명」이라 종이가 통째로 사라진다. }
+      LPixels[LRow + X] := (LSrc^ and $00FFFFFF) or $FF000000;
+
+      Inc(LSrc);
+    end;
+  end;
+
+  FCache := D2D.CreateBitmapFromBuffer(@LPixels[0], LW, LH);
+  FCacheGen := D2D.DeviceGeneration;
+  FCacheStamp := FStamp;
+
+  Result := Assigned(FCache);
+end;
+
+procedure TSCPreviewSheet.DoPaintD2D(ACanvas: TSCD2DCanvas);
+begin
+  D2D.Clear(clWhite);
+
+  if EnsureCache then
+  begin
+    { 대상은 클라이언트 전체다 — 구운 크기와 달라도 늘려 놓는다. 다시 굽는 동안 조작이
+      멈추지 않는 것이 이 구조의 요점이다. }
+    D2D.DrawBitmap(FCache, ClientRect);
+  end;
+
+  DrawBorder;
+end;
+
+function TSCPreviewSheet.UIARole: TSCUIARole;
+begin
+  Result := urImage;
+end;
+
+function TSCPreviewSheet.UIAName: string;
+begin
+  Result := FDescription;
+  if Result = '' then
+  begin
+    Result := Name;
+  end;
+end;
+
+function TSCPreviewSheet.UIAValue: string;
+begin
+  Result := '';
+end;
+
+function TSCPreviewSheet.UIAPatterns: TSCUIAPatterns;
+begin
+  Result := [];
+end;
+
+function TSCPreviewSheet.UIAEnabled: Boolean;
+begin
+  Result := Enabled;
+end;
+
+procedure TSCPreviewSheet.UIAInvoke;
+begin
+  // 그림은 누를 것이 아니다 — 쪽 이동은 툴바가 낸다.
+end;
+
+function TSCPreviewSheet.UIAToggleState: TSCUIAToggle;
+begin
+  Result := utOff;
+end;
+
+procedure TSCPreviewSheet.UIAToggle;
+begin
+  // no-op.
+end;
+
+function TSCPreviewSheet.UIAReadOnly: Boolean;
+begin
+  Result := True;
+end;
+
+procedure TSCPreviewSheet.UIASetValue(const AValue: string);
+begin
+  // no-op.
+end;
+
+function TSCPreviewSheet.UIAElements: TSCUIAElements;
+begin
+  { 한 장의 그림이라 쪼갤 것이 없다 — 축소판 띠도 <b>합쳐 구운 한 장</b>이다. }
+  Result := nil;
+end;
+
+procedure TSCPreviewSheet.UIAElementInvoke(const AId: Integer);
+begin
+  // no-op.
+end;
+
+procedure TSCPreviewSheet.UIAElementSelect(const AId: Integer);
+begin
+  // no-op.
+end;
+
+procedure TSCPreviewSheet.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+begin
+  // no-op.
+end;
+
+function TSCPreviewSheet.UIASelected: Boolean;
+begin
+  Result := False;
+end;
+
+procedure TSCPreviewSheet.UIASelectSelf;
+begin
+  // no-op.
+end;
+
+procedure TSCPreviewSheet.UIAElementToggle(const AId: Integer);
+begin
+  // no-op.
+end;
+
+function TSCPreviewSheet.UIARange: TSCUIARange;
+begin
+  Result := Default(TSCUIARange);
+end;
+
+procedure TSCPreviewSheet.UIARangeSetValue(const AValue: Double);
+begin
+  // no-op.
+end;
+
+function TSCPreviewSheet.UIAExpanded: Boolean;
+begin
+  Result := False;
+end;
+
+procedure TSCPreviewSheet.UIAExpandSelf(const AExpand: Boolean);
+begin
+  // no-op.
+end;
+
+procedure TSCPreviewSheet.SetBitmap(const AValue: TBitmap);
+begin
+  if FBitmap = AValue then
+  begin
+    Exit;
+  end;
+
+  FBitmap := AValue;
+
+  BitmapChanged;
+end;
+
+{$ENDREGION}
+
+{$REGION 'TSCPrintPreviewForm'}
+
+destructor TSCPrintPreviewForm.Destroy;
+begin
+  { 주의: 판이 <b>원본을 가리키기만</b> 하므로, 비트맵을 지우기 전에 먼저 손을 뗀다 — 순서를
+    뒤집으면 헐리는 도중에 오는 그리기가 이미 없어진 비트맵을 읽는다. }
+  if Assigned(FThumbView) then
+  begin
+    FThumbView.Bitmap := nil;
+  end;
+
+  if Assigned(FPageView) then
+  begin
+    FPageView.Bitmap := nil;
+  end;
+
+  FThumbCache.Free;
+  FThumbBmp.Free;
+  { 주의: 타이머를 먼저 멈춘다 — 폼이 헐리는 도중에 틱이 들어오면 이미 없어진 것을 그린다. }
+  if Assigned(FRasterTimer) then
+  begin
+    FRasterTimer.Enabled := False;
+  end;
+
+  FreeAndNil(FPageBmp);
+
+  inherited;
+end;
+
+class function TSCPrintPreviewPlacement.Default: TSCPrintPreviewPlacement;
+begin
+  Result := System.Default(TSCPrintPreviewPlacement);
+end;
+
+class procedure TSCPrintPreviewForm.Execute(const ADoc: ISCPrintable;
+  const AOptions: TSCPrintOptions);
+begin
+  Execute(ADoc, AOptions, TSCPrintPreviewPlacement.Default);
+end;
+
+class procedure TSCPrintPreviewForm.Execute(const ADoc: ISCPrintable;
+  const AOptions: TSCPrintOptions; const APlacement: TSCPrintPreviewPlacement);
+begin
+  if not Assigned(ADoc) then
+  begin
+    Exit;
+  end;
+
+  var LForm := TSCPrintPreviewForm.CreateFor(ADoc, AOptions, APlacement);
+  try
+    { 주의: <b>호스트가 기능을 얹는 자리.</b> UI 가 다 만들어진 <b>뒤</b>, 자리를 잡기
+      <b>전</b>에 부른다 — 훅이 곁 패널을 붙여 창 크기가 달라질 수 있으므로
+      ApplyPlacement 가 그 결과를 보고 계산해야 한다.
+      주의: 훅이 예외를 던져도 미리보기 자체는 떠야 한다 — 얹는 기능이 없는 것과
+      창이 안 뜨는 것은 무게가 다르다. }
+    if Assigned(GPreviewExtender) then
+    begin
+      try
+        GPreviewExtender(LForm);
+      except
+        on E: Exception do
+        begin
+          TSCLog.Instance.Error(SRes(@SPrintPreviewExpandHookFailedFormat, [E.ClassName, E.Message]), 'Print');
+        end;
+      end;
+    end;
+
+    LForm.ApplyPlacement;
+    LForm.BuildPage;
+    LForm.ShowModal;
+  finally
+    { 주의: 인터페이스 참조를 먼저 끊는다 — 폼이 문서를 붙잡은 채 사라지면 소유 관계가
+      모호해진다(문서가 컨트롤이면 컨트롤이 폼보다 오래 산다). }
+    LForm.FDoc := nil;
+    LForm.Free;
+  end;
+end;
+
+class procedure TSCPrintPreviewForm.Execute(const ADoc: ISCPrintable; const ATitle: string);
+begin
+  var LOptions := TSCPrintOptions.Default;
+  LOptions.Title := ATitle;
+
+  Execute(ADoc, LOptions);
+end;
+
+constructor TSCPrintPreviewForm.CreateFor(const ADoc: ISCPrintable;
+  const AOptions: TSCPrintOptions; const APlacement: TSCPrintPreviewPlacement);
+begin
+  inherited Create(nil);
+
+  FDoc := ADoc;
+  FOptions := AOptions;
+  FPlacement := APlacement;
+  FZoom := 1.0;
+  FZoomMode := pzFitPage;
+  FPageNo := 1;
+end;
+
+procedure TSCPrintPreviewForm.CreateControls;
+begin
+  Caption := SLangDef('print.preview.caption', '인쇄 미리보기');
+  // 주의: CreateControls 는 .dfm 로드가 폼을 현재 DPI 로 올린 <b>뒤</b>에 불린다 — 맨손 값은 물리 px 로 굳는다.
+  Width := Sc(980);
+  Height := Sc(760);
+  Position := poMainFormCenter;
+
+  { 도구 모음 — 아이콘은 뜻이 바로 읽히는 것으로 고른다(first/prev/next/last, 돋보기). }
+  FToolBar := TSCToolBar.Create(Self);
+  FToolBar.Parent := Self;        { Parent 를 가장 먼저 }
+  FToolBar.Align := alTop;
+  { 주의: 높이는 <b>아이콘 크기로</b> 정한다 — 세터가 높이를 따라 맞춘다(IconSize + 8).
+    Height 를 직접 박으면 아이콘은 그대로라 위아래 여백만 늘어난다.
+    주의: <b>16 이 기본이고 그것을 쓴다</b>. 아이콘의 선 굵기는
+    24 격자 안의 값(<c>SC_SVG_ICON_STROKE</c> = 1.25)이라 <b>그린 크기에 비례해 굵어진다</b> —
+    24px 로 그리면 1.25px, 16px 면 0.83px 다. 이 창만 24 로 키우면 <b>같은 아이콘이
+    여기서만 굵게</b> 보인다(리포트 미리보기도 16 을 쓴다).
+    선만 얇게 하려고 전역 상수를 내리면 <b>제품 전체</b>의 툴바가 함께 얇아진다. }
+  FToolBar.IconSize := 16;
+
+  { 주의: <b>인쇄가 맨 앞이다.</b> 이 창에 온 이유가 그것이고, 페이지 넘기기·배율은 그
+    전에 확인하는 수단이다. 목적을 수단 뒤에 두면 매번 눈으로 찾아야 한다. }
+  { 주의: 아이콘은 <c>printer</c> 다 — <c>report</c> 는 보고서(문서) 아이콘이라 "인쇄" 로 읽히지 않는다. }
+  FToolBar.AddButton('printer', DoPrint).Hint := SLangDef('print.preview.print', '인쇄');
+
+  FToolBar.AddSeparator;
+
+  FToolBar.AddButton('first', DoFirst).Hint := SLangDef('print.preview.first', '첫 페이지');
+  FToolBar.AddButton('prev', DoPrev).Hint := SLangDef('print.preview.prev', '이전 페이지');
+  FToolBar.AddButton('next', DoNext).Hint := SLangDef('print.preview.next', '다음 페이지');
+  FToolBar.AddButton('last', DoLast).Hint := SLangDef('print.preview.last', '마지막 페이지');
+
+  FToolBar.AddSeparator;
+
+  FToolBar.AddButton('zoom-out', DoZoomOut).Hint := SLangDef('print.preview.zoomout', '축소');
+  FToolBar.AddButton('zoom-in', DoZoomIn).Hint := SLangDef('print.preview.zoomin', '확대');
+
+  { 배율 프리셋은 아이콘으로 뜻을 전하기 어렵다 — 글자로 둔다. }
+  var LBtn100 := FToolBar.AddButton('', DoZoom100);
+  LBtn100.Caption := '100%';
+  LBtn100.DisplayStyle := dsTextOnly;
+  LBtn100.Hint := SLangDef('print.preview.zoom100', '실제 크기');
+
+  { 주의: <b>딱 맞는 아이콘이 없다.</b> 레지스트리(SvgIcons)에 'fit-page'·'fit-width' 는
+    없어서 뜻이 가장 가까운 것을 골랐다 — 페이지 맞춤은 <c>expand</c>(모서리 화살표),
+    폭 맞춤은 <c>same-width</c>(폭을 맞춤)다. 그림만으로는 갈리지 않으므로 <b>힌트를
+    반드시 둔다</b> — 아이콘만 있는 단추는 힌트가 없으면 스크린리더가 "버튼" 이라고만 읽는다. }
+  FToolBar.AddButton('expand', DoFitPage).Hint :=
+    SLangDef('print.preview.fitpage', '페이지 맞춤');
+  { 주의: 위에 가로선을 둔다 — 없으면 도구모음과 캡션이 한 덩어리로 보인다(TopLine 은 기본 꺼짐). }
+  FToolBar.TopLine := True;
+
+  FToolBar.AddButton('same-width', DoFitWidth).Hint :=
+    SLangDef('print.preview.fitwidth', '폭 맞춤');
+
+  { 주의: 두 장 보기 — 펼친 책처럼 나란히 본다. 장 넘김이 잦은 문서에서 앞뒤 관계를 한눈에
+    본다(인물 표가 붙은 문서가 그 예다). }
+  FToolBar.AddButton('columns', DoToggleTwoPage).Hint :=
+    SLangDef('print.preview.twopage', '두 장 보기');
+
+  { 축소판 — 장수가 많은 문서에서 어디쯤인지 보이게 한다. }
+  FToolBar.AddButton('sidebar', DoToggleThumbs).Hint :=
+    SLangDef('print.preview.thumbs', '축소판');
+
+  { 내보내기 — 등록된 필터가 하나도 없으면 단추 자체를 만들지 않는다. }
+  if TSCPrintExport.Count > 0 then
+  begin
+    FToolBar.AddSeparator;
+    FToolBar.AddButton('export', DoExport).Hint :=
+      SLangDef('print.preview.export', '파일로 내보내기');
+  end;
+
+  FToolBar.AddSeparator;
+
+  FToolBar.AddButton('close', DoCloseView).Hint := SLangDef('print.preview.close', '닫기');
+
+  { 상태 표시줄 — 왼쪽은 메시지, 오른쪽은 페이지·용지·배율.
+    주의: <b>메시지 칸이 남는 자리를 전부 갖는다.</b> 알림은 길이를 미리 알 수 없어서
+    고정 폭을 주면 반드시 잘린다 — 잘린 알림은 알림이 아니다. 반대로 페이지·용지·배율은
+    길이가 정해져 있으므로 그쪽을 고정하고 나머지를 메시지에 준다. }
+  FStatus := TSCStatusBar.Create(Self);
+  FStatus.Parent := Self;
+  FStatus.Align := alBottom;
+
+  var LMsg := FStatus.Panels.Add('message');
+  LMsg.Kind := spkMessage;
+  LMsg.AutoWidth := True;
+  LMsg.ShowSeparator := False;
+
+  { 주의: 오른쪽 정렬 패널은 <b>나중에 넣은 것이 더 오른쪽</b>에 온다(레이아웃이 뒤에서부터
+    자리를 잡는다). 그래서 보이는 순서대로 넣으면 된다. }
+  var LPagePanel := FStatus.Panels.Add('page');
+  LPagePanel.PanelAlign := spaRight;
+  LPagePanel.Width := 110;
+
+  var LPaperPanel := FStatus.Panels.Add('paper');
+  LPaperPanel.PanelAlign := spaRight;
+  LPaperPanel.Width := 150;
+
+  { 배율 — 상태표시줄에 <b>들어 있는</b> 확대/축소 칸을 쓴다(<c>spkZoom</c>).
+    주의: 패널 넷(−·막대·+·백분율)을 손으로 세워 같은 모양을 흉내 내지 않는다.
+    그러면 슬라이더의 <b>크기·색·DPI</b> 를 이 창이 따로 관리하게 되어, 상태바가 그것을
+    고칠 때마다 여기만 옛 모양으로 남는다.
+    주의: 「100%」 되돌리기 단추와 끄는 동안의 숫자 말풍선도 그쪽이 갖고 있다. }
+  var LZoomPanel := FStatus.Panels.Add('zoom');
+  LZoomPanel.PanelAlign := spaRight;
+  LZoomPanel.Kind := spkZoom;
+
+  { 주의: <c>Kind</c> 를 준 <b>뒤</b>에 만진다 — 슬라이더는 그 세터가 만든다. }
+  FZoomSlider := LZoomPanel.Zoom;
+
+  if Assigned(FZoomSlider) then
+  begin
+    FZoomSlider.Min := Round(CZoomMin * 100);
+    FZoomSlider.Max := Round(CZoomMax * 100);
+    FZoomSlider.Position := 100;
+    FZoomSlider.Hint := SLangDef('print.preview.zoomslider', '배율');
+    FZoomSlider.ShowHint := True;
+
+    // 「100%」 단추의 글자는 패널이 따로 맞춘다 — OnChange 는 이쪽 것이다.
+    FZoomSlider.OnChange := ZoomSliderChange;
+  end;
+
+  { 축소판 패널 — 왼쪽에 붙는다. 주의: alClient 인 본문보다 <b>먼저</b> 만들어야 자리를
+    먼저 가져간다. 기본은 감춰 두고 도구모음 단추로 연다. }
+  FThumbBox := TSCScrollBox.Create(Self);
+  FThumbBox.Parent := Self;
+  FThumbBox.Align := alLeft;
+  FThumbBox.Width := MulDiv(CThumbPanelW, CurrentPPI, 96);
+  FThumbBox.BorderStyle := bsNone;
+  FThumbBox.Background.Color := SCPreviewRailColor;
+  FThumbBox.Visible := False;
+
+  FThumbView := TSCPreviewSheet.Create(Self);
+  FThumbView.Parent := FThumbBox;
+  FThumbView.Border.Visible := False;   { 띠 자체가 배경색이라 두를 것이 없다 }
+  FThumbView.OnMouseDown := ThumbMouseDown;
+
+  FThumbBmp := TBitmap.Create;
+  FThumbBmp.PixelFormat := pf32bit;
+  FThumbView.Bitmap := FThumbBmp;
+  { 주의: OwnsObjects — 캐시가 페이지 그림의 주인이다. }
+  FThumbCache := TObjectList<TBitmap>.Create(True);
+
+  { 확대하면 종이가 창보다 커지므로 스크롤이 필요하다. }
+  FScroll := TSCScrollBox.Create(Self);
+  FScroll.Parent := Self;
+  FScroll.Align := alClient;
+  FScroll.BorderStyle := bsNone;
+  FScroll.Background.Color := clGrayText;   { 배경색은 Background 그룹이 갖는다 }
+  FScroll.OnResize := ScrollResize;
+  { 끝까지 스크롤해도 종이 둘레가 고르게 비도록 콘텐츠를 그만큼 넓힌다 — 이것이 없으면
+    아래·오른쪽 끝에서 종이가 창에 딱 붙는다. }
+  FScroll.ContentMargin := CPagePad;
+  FScroll.OnPaintContent := PaintPageShadow;
+
+  { 주의: 호스트가 곁 패널(개요·축소판 따위)을 붙일 자리. 기본은 <b>폭 0</b> 이라 아무것도
+    차지하지 않는다 — 얹는 쪽이 폭을 주고 자식을 넣으면 그때 보인다.
+    주의: <c>FScroll</c> <b>뒤에</b> 만들어야 왼쪽에 붙는다(alLeft 는 선언 순서가 아니라
+    좌표를 따르지만, 나중에 만든 것이 남은 자리를 가른다). }
+  FHostPanel := TSCPanel.Create(Self);
+  FHostPanel.Parent := Self;
+  FHostPanel.Align := alLeft;
+  FHostPanel.Width := 0;
+
+  { 종이 면 — 렌더한 페이지 비트맵을 컨트롤 크기에 맞춰 늘려 보여 준다. 배율은 SetBounds 가
+    정한다: 다시 구워질 때까지는 직전 비트맵이 늘어난 채 보이므로 조작이 끊기지 않는다. }
+  FPageView := TSCPreviewSheet.Create(Self);
+  FPageView.Parent := FScroll;
+  FPageView.Border.Visible := True;
+  FPageView.Border.Color := clGray;   { 흰 종이가 배경에 묻히지 않게 }
+
+  { 배율이 바뀔 때마다 굽지 않고 모아서 한 번만 굽는다(휠 확대·창 크기 조절). }
+  FRasterTimer := TTimer.Create(Self);
+  FRasterTimer.Enabled := False;
+  FRasterTimer.Interval := CRasterDelayMs;
+  FRasterTimer.OnTimer := RasterTimerTick;
+end;
+
+procedure TSCPrintPreviewForm.BuildPage;
+begin
+  if not Assigned(FDoc) then
+  begin
+    Exit;
+  end;
+
+  FPageInfo := TSCPrintJob.PageInfoFromPrinter(FOptions);
+  FPageCount := FDoc.PreparePrint(FPageInfo);
+  FPageInfo.PageCount := FPageCount;
+
+  FPageNo := Max(1, Min(FPageNo, Max(1, FPageCount)));
+  FPageInfo.PageIndex := FPageNo;
+
+  { 100% 로 봤을 때 화면에서 차지할 크기. 종이 크기는 논리(96DPI) 단위이므로 모니터
+    DPI 만 곱하면 된다 — 프린터 해상도는 여기에 관여하지 않는다. }
+  var LSheetW: Double;
+  var LSheetH: Double;
+  SheetSize(LSheetW, LSheetH);
+
+  FDispW := Max(1, LSheetW * DisplayScale);
+  FDispH := Max(1, LSheetH * DisplayScale);
+
+  UpdatePageExtent;
+  UpdateStatus;
+  BuildRaster;
+  UpdateThumbs;
+
+  { 주의: <b>확장 계약의 마지막 한 조각.</b> 곁 패널은 「지금 몇 쪽인가」를 늘 알아야 하는데,
+    쪽이 바뀌는 길이 넷(다음·이전·<c>PageNo</c>·<c>ReloadDoc</c>)이고 <b>전부 여기로
+    모인다</b> — 그래서 알림도 여기 하나면 된다.
+    주의: 없으면 곁 패널이 <b>자기가 넘긴 쪽만</b> 안다. 툴바로 넘긴 쪽은 모르니 「지금 쪽」
+    표시가 조용히 어긋나고, 창이 처음 뜰 때는 <b>쪽 수조차 없다</b> — 확장 훅은
+    <c>BuildPage</c> 보다 <b>먼저</b> 불리기 때문이다. }
+  if Assigned(FOnPageChanged) then
+  begin
+    FOnPageChanged(Self);
+  end;
+end;
+
+procedure TSCPrintPreviewForm.BuildRaster;
+begin
+  if not Assigned(FDoc) or not Assigned(FPageView) then
+  begin
+    Exit;
+  end;
+
+  var LZoom := EffectiveZoom;
+
+  { 화면에 놓일 크기가 목표 해상도다. 너무 커지면 잘라 낸다. }
+  var LSheetW: Double;
+  var LSheetH: Double;
+  SheetSize(LSheetW, LSheetH);
+
+  var LScale := DisplayScale * LZoom;
+  var LPxW := Max(1, Round(LSheetW * LScale));
+  var LPxH := Max(1, Round(LSheetH * LScale));
+
+  if Int64(LPxW) * LPxH > CMaxRasterPx then
+  begin
+    var LShrink := Sqrt(CMaxRasterPx / (Int64(LPxW) * LPxH));
+    LScale := LScale * LShrink;
+    LPxW := Max(1, Round(LSheetW * LScale));
+    LPxH := Max(1, Round(LSheetH * LScale));
+  end;
+
+  FRasterScale := LScale;
+
+  if not Assigned(FPageBmp) then
+  begin
+    { 주의: 유닛을 한정한다 — implementation uses 의 다른 유닛이 같은 이름을 가릴 수 있다. }
+    FPageBmp := Vcl.Graphics.TBitmap.Create;
+  end;
+
+  FPageBmp.PixelFormat := pf32bit;
+  FPageBmp.SetSize(LPxW, LPxH);
+  { 주의: D2D 렌더타깃을 열지 못해도 종이 바탕은 보장돼야 한다 — DIB 에 직접 쓴다(GDI 불필요). }
+  SCFillBitmap32(FPageBmp, clWhite);
+
+  if FPageCount > 0 then
+  begin
+    { 주의: 해상도만 다르게 준다 — APage 는 그대로다. 페이지네이션은 논리 단위로 하므로
+      화면 해상도로 그려도 종이와 배치가 같다. }
+    if FTwoPage then
+    begin
+      { 주의: <b>한 비트맵에 두 장을 나란히 굽는다.</b> RenderPageToDC 는 DC 원점(0,0)에
+        blit 하므로, 오른쪽 장은 <b>DC 원점을 옮겨</b> 놓고 굽는다(SetWindowOrgEx 는
+        반대 부호다 — 원점을 왼쪽으로 밀어야 그림이 오른쪽에 놓인다).
+        주의: 없는 장은 그리지 않는다 — 홀수 장 문서의 오른쪽은 빈 자리로 둔다. }
+      var LLeft := LeftPageNo;
+      var LPageW := Max(1, Round(FPageInfo.PageRect.Width * LScale));
+
+      var LInfo := FPageInfo;
+      LInfo.PageIndex := LLeft;
+      TSCPrintJob.RenderPageToDC(FDoc, LInfo, FPageBmp.Canvas.Handle,
+        CLogicalPPI * LScale);
+
+      if LLeft + 1 <= FPageCount then
+      begin
+        var LOrg: TPoint;
+        Winapi.Windows.SetWindowOrgEx(FPageBmp.Canvas.Handle,
+          -(LPageW + Round(CPagePad * LScale)), 0, @LOrg);
+        try
+          LInfo.PageIndex := LLeft + 1;
+          TSCPrintJob.RenderPageToDC(FDoc, LInfo, FPageBmp.Canvas.Handle,
+            CLogicalPPI * LScale);
+        finally
+          Winapi.Windows.SetWindowOrgEx(FPageBmp.Canvas.Handle, LOrg.X, LOrg.Y, nil);
+        end;
+      end;
+    end
+    else
+    begin
+      TSCPrintJob.RenderPageToDC(FDoc, FPageInfo, FPageBmp.Canvas.Handle,
+        CLogicalPPI * LScale);
+    end;
+  end;
+
+  { 판이 원본을 직접 들고 있으므로 「바뀌었다」만 알린다 — 그러면 다음 그리기에서 GPU
+    비트맵을 한 번 다시 만든다. }
+  FPageView.Bitmap := FPageBmp;
+  FPageView.BitmapChanged;
+end;
+
+function TSCPrintPreviewForm.DisplayScale: Double;
+begin
+  Result := CurrentPPI / CLogicalPPI;
+
+  if Result <= 0 then
+  begin
+    Result := 1.0;
+  end;
+end;
+
+procedure TSCPrintPreviewForm.RasterTimerTick(ASender: TObject);
+begin
+  FRasterTimer.Enabled := False;
+  BuildRaster;
+end;
+
+procedure TSCPrintPreviewForm.ScheduleRaster;
+begin
+  if not Assigned(FRasterTimer) then
+  begin
+    Exit;
+  end;
+
+  { 이미 그 배율로 구워져 있으면 다시 구울 것이 없다. 반올림 오차는 무시한다. }
+  if SameValue(FRasterScale, DisplayScale * EffectiveZoom, 0.001) then
+  begin
+    Exit;
+  end;
+
+  { 다시 걸어 타이머를 뒤로 민다 — 연속 조작 중에는 굽지 않고 멈춘 뒤 한 번만 굽는다. }
+  FRasterTimer.Enabled := False;
+  FRasterTimer.Enabled := True;
+end;
+
+function TSCPrintPreviewForm.EffectiveZoom: Double;
+begin
+  if (FDispW <= 0) or (FDispH <= 0) then
+  begin
+    Exit(1.0);
+  end;
+
+  // 주의: ContentMargin 이 CPagePad 를 배율로 올려 두르므로 여기서도 같은 값으로 빼야 맞춤이 스크롤바를 부르지 않는다.
+  var LAvailW := FScroll.ClientWidth - Sc(CPagePad) * 2;
+  var LAvailH := FScroll.ClientHeight - Sc(CPagePad) * 2;
+
+  case FZoomMode of
+    pzFitPage:
+      begin
+        if (LAvailW <= 0) or (LAvailH <= 0) then
+        begin
+          Exit(1.0);
+        end;
+
+        Result := Min(LAvailW / FDispW, LAvailH / FDispH);
+      end;
+
+    pzFitWidth:
+      begin
+        if LAvailW <= 0 then
+        begin
+          Exit(1.0);
+        end;
+
+        Result := LAvailW / FDispW;
+      end;
+  else
+    Result := FZoom;
+  end;
+
+  Result := Min(CZoomMax, Max(CZoomMin, Result));
+end;
+
+procedure TSCPrintPreviewForm.UpdatePageExtent;
+begin
+  var LZoom := EffectiveZoom;
+  var LW := Max(1, Round(FDispW * LZoom));
+  var LH := Max(1, Round(FDispH * LZoom));
+
+  { 종이를 스크롤 영역 가운데에 놓는다. 종이가 창보다 크면 여백 없이 왼쪽·위에 붙인다. }
+  var LX := Max(Sc(CPagePad), (FScroll.ClientWidth - LW) div 2);
+  var LY := Max(Sc(CPagePad), (FScroll.ClientHeight - LH) div 2);
+
+  FPageView.SetBounds(LX, LY, LW, LH);
+end;
+
+procedure TSCPrintPreviewForm.ApplyPlacement;
+begin
+  { 주의: <b><c>ParentWindow</c> 를 쓰면 안 된다.</b> 그것은 폼을 그 창의 <b>자식(WS_CHILD)</b>
+    으로 심는 속성이라, 미리보기가 주 창 클라이언트 안에 박혀 테두리도 상태표시줄도 없이
+    잘린 채 뜬다(이 자리에서 그렇게 깨졌다). 모달 대화상자에서 "부모" 는
+    <b>소유자</b>를 뜻하고, VCL 에서 그것은 <c>PopupParent</c> 다.
+    주의: 핸들을 폼으로 되짚는다 — 컴포넌트 인자를 <c>TCustomForm</c> 으로 받으면 셸이 폼을
+    들고 있어야 하지만, 핸들은 어디서든 얻을 수 있다. 되짚지 못하는 창(다른 프로세스·
+    비 VCL)은 <b>그냥 둔다</b> — 소유자를 못 걸어 Z-순서만 아쉬울 뿐, 창은 정상으로 뜬다. }
+  if FPlacement.ParentHandle <> 0 then
+  begin
+    var LOwner := FindControl(FPlacement.ParentHandle);
+
+    if LOwner is TCustomForm then
+    begin
+      PopupMode := pmExplicit;
+      PopupParent := TCustomForm(LOwner);
+    end;
+  end;
+
+  if FPlacement.UseBounds and not FPlacement.Bounds.IsEmpty then
+  begin
+    { 주의: Position 을 먼저 poDesigned 로 돌린다 — poMainFormCenter 인 채로 좌표를 주면
+      VCL 이 창을 띄우면서 다시 가운데로 옮긴다. }
+    Position := poDesigned;
+    SetBounds(FPlacement.Bounds.Left, FPlacement.Bounds.Top,
+      FPlacement.Bounds.Width, FPlacement.Bounds.Height);
+  end;
+
+  if FPlacement.Maximized then
+  begin
+    WindowState := wsMaximized;
+  end;
+
+  { 주의: 단추를 <b>빼서</b> 막는다 — 비활성으로 두면 눌리는데 아무 일도 안 나 고장으로 읽힌다. }
+  if FPlacement.NoMinMax then
+  begin
+    BorderIcons := BorderIcons - [biMinimize, biMaximize];
+  end;
+end;
+
+procedure TSCPrintPreviewForm.PaintPageShadow(ASender: TObject; AD2D: TSCD2DCanvas);
+begin
+  if not Assigned(FPageView) or not FPageView.Visible then
+  begin
+    Exit;
+  end;
+
+  { 주의: 종이 <b>뒤</b>에 깔린다 — 그림 컨트롤은 제 창이라 이 위를 덮으므로, 사각형을 그대로
+    주어도 보이는 것은 삐져나온 테두리뿐이다. 아래로 살짝 치우쳐 종이가 떠 보이게 한다. }
+  AD2D.DrawShadow(FPageView.BoundsRect, 0, MulDiv(8, CurrentPPI, 96),
+    0, MulDiv(2, CurrentPPI, 96), clBlack, 0.45);
+end;
+
+procedure TSCPrintPreviewForm.DoToggleTwoPage;
+begin
+  FTwoPage := not FTwoPage;
+
+  // 주의: 왼쪽이 홀수 쪽이 되도록 맞춘다 — 펼친 책과 같다. 짝수 쪽에서 켜면 그 장이
+  // 오른쪽으로 가므로 왼쪽 짝을 함께 보여 준다.
+  BuildPage;
+end;
+
+function TSCPrintPreviewForm.LeftPageNo: Integer;
+begin
+  Result := FPageNo;
+
+  if not FTwoPage then
+  begin
+    Exit;
+  end;
+
+  // 1,2 / 3,4 / … 로 묶는다.
+  if not Odd(Result) then
+  begin
+    Dec(Result);
+  end;
+
+  if Result < 1 then
+  begin
+    Result := 1;
+  end;
+end;
+
+procedure TSCPrintPreviewForm.SheetSize(out AW, AH: Double);
+begin
+  AW := FPageInfo.PageRect.Width;
+  AH := FPageInfo.PageRect.Height;
+
+  if FTwoPage then
+  begin
+    AW := AW * 2 + CPagePad;
+  end;
+end;
+
+procedure TSCPrintPreviewForm.ZoomSliderChange(ASender: TObject);
+begin
+  { 주의: 코드가 막대를 옮겨 놓고 온 알림이면 아무것도 하지 않는다 — 여기서 다시 배율을
+    세우면 반올림 오차만큼 값이 스스로 흔들린다. }
+  if FZoomSyncing then
+  begin
+    Exit;
+  end;
+
+  SetZoomMode(pzCustom, FZoomSlider.Position / 100);
+end;
+
+procedure TSCPrintPreviewForm.ScrollResize(ASender: TObject);
+begin
+  { 자동 배율은 창 크기에 매여 있으므로 크기가 바뀌면 다시 잡는다. }
+  UpdatePageExtent;
+  UpdateStatus;
+  ScheduleRaster;
+end;
+
+procedure TSCPrintPreviewForm.UpdateStatus;
+begin
+  if not Assigned(FStatus) then
+  begin
+    Exit;
+  end;
+
+  var LPagePanel := FStatus.Panels.Find('page');
+  if Assigned(LPagePanel) then
+  begin
+    LPagePanel.Caption := Format(SLangDef('print.preview.pageof', '%d / %d 페이지'),
+      [FPageNo, Max(1, FPageCount)]);
+  end;
+
+  { 주의: 종이 판은 제가 몇 쪽을 보이는지 모른다 — 쪽이 바뀌는 길 넷이 전부 여기로 모이므로
+    낭독기용 설명도 여기서 함께 적는다(상태바와 <b>같은 글</b>이다). }
+  if Assigned(FPageView) then
+  begin
+    FPageView.Description := SRes(@SPrintPreviewPageViewDescriptionFormat, [FPageNo, Max(1, FPageCount)]);
+  end;
+
+  if Assigned(FThumbView) then
+  begin
+    FThumbView.Description := SRes(@SPrintPreviewThumbViewDescriptionFormat, [Max(1, FPageCount), FPageNo]);
+  end;
+
+  var LZoom := EffectiveZoom;
+
+  { 막대를 같은 값에 세운다 — 페이지 맞춤·휠 확대로 바뀐 배율이 막대에 반영되지 않으면
+    한 화면의 두 곳이 서로 다른 말을 한다. 백분율 글자는 막대가 움직이면 상태바의
+    「100%」 단추가 스스로 고쳐 적으므로 여기서 따로 쓰지 않는다. }
+  if Assigned(FZoomSlider) then
+  begin
+    FZoomSyncing := True;
+    try
+      FZoomSlider.Position := Round(LZoom * 100);
+    finally
+      FZoomSyncing := False;
+    end;
+  end;
+
+  var LPaperPanel := FStatus.Panels.Find('paper');
+  if Assigned(LPaperPanel) then
+  begin
+    { 픽셀은 사용자에게 아무 뜻이 없다 — 물리 크기(mm)로 바꾸고, 알아볼 수 있는
+      규격이면 이름을 앞에 붙인다. }
+    { 주의: 프린터의 지면은 인쇄 가능 영역이라 종이보다 작다(A4 가 「203 x 289」 로 나와 이름이 붙지 않았다) — 실제 종이
+      크기를 알면 그것을 쓴다. }
+    var LMmW := FPageInfo.PageRect.Width / CLogicalPPI * 25.4;
+    var LMmH := FPageInfo.PageRect.Height / CLogicalPPI * 25.4;
+    if (FPageInfo.PaperWidthMM > 0) and (FPageInfo.PaperHeightMM > 0) then
+    begin
+      LMmW := FPageInfo.PaperWidthMM;
+      LMmH := FPageInfo.PaperHeightMM;
+    end;
+    var LName := SCPaperName(LMmW, LMmH);
+
+    if LName <> '' then
+    begin
+      LPaperPanel.Caption := Format('%s  %.0f x %.0f mm', [LName, LMmW, LMmH]);
+    end
+    else
+    begin
+      LPaperPanel.Caption := Format('%.0f x %.0f mm', [LMmW, LMmH]);
+    end;
+  end;
+end;
+
+procedure TSCPrintPreviewForm.SetZoomMode(AMode: TSCPreviewZoom; AZoom: Double);
+begin
+  FZoomMode := AMode;
+  if AMode = pzCustom then
+  begin
+    FZoom := Min(CZoomMax, Max(CZoomMin, AZoom));
+  end;
+
+  UpdatePageExtent;
+  UpdateStatus;
+  FPageView.Invalidate;
+  { 새 배율에 맞는 해상도로 다시 굽는다. 구워질 때까지는 직전 비트맵이 늘어난 채 보인다. }
+  ScheduleRaster;
+end;
+
+procedure TSCPrintPreviewForm.ScrollBy(ADelta: Integer; AVertical: Boolean);
+begin
+  if not Assigned(FScroll) then
+  begin
+    Exit;
+  end;
+
+  { 범위 밖 값은 세터가 스스로 자른다 — 여기서 다시 계산하면 보이는 영역 크기를
+    어림해야 하고, 그 어림이 틀리면 끝에서 한 칸이 남는다. }
+  if AVertical then
+  begin
+    FScroll.ScrollTop := FScroll.ScrollTop + ADelta;
+  end
+  else
+  begin
+    FScroll.ScrollLeft := FScroll.ScrollLeft + ADelta;
+  end;
+end;
+
+function TSCPrintPreviewForm.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
+  AMousePos: TPoint): Boolean;
+begin
+  Result := inherited DoMouseWheel(AShift, AWheelDelta, AMousePos);
+  if Result or not Assigned(FScroll) then
+  begin
+    Exit;
+  end;
+
+  { Ctrl+휠 = 확대/축소. 미리보기에서 가장 기대되는 조합이라 스크롤보다 먼저 본다. }
+  if ssCtrl in AShift then
+  begin
+    if AWheelDelta > 0 then
+    begin
+      DoZoomIn;
+    end
+    else
+    begin
+      DoZoomOut;
+    end;
+
+    Exit(True);
+  end;
+
+  { 휠 한 칸(120) 당 CWheelStep 픽셀. 델타 부호를 뒤집는다 — 위로 굴리면 내용이 내려온다. }
+  var LAmount := -Round(AWheelDelta / 120 * CWheelStep);
+
+  if ssShift in AShift then
+  begin
+    ScrollBy(LAmount, False);
+  end
+  else
+  begin
+    ScrollBy(LAmount, True);
+  end;
+
+  { 더 굴릴 곳이 없어도 소비한다 — 그러지 않으면 폼 뒤쪽으로 휠이 새어 나간다. }
+  Result := True;
+end;
+
+procedure TSCPrintPreviewForm.DoZoomIn;
+begin
+  { 자동 모드에서 확대를 누르면 지금 보이는 배율에서 이어 간다 — 100% 로 튀지 않게. }
+  SetZoomMode(pzCustom, EffectiveZoom * CZoomStep);
+end;
+
+procedure TSCPrintPreviewForm.DoZoomOut;
+begin
+  SetZoomMode(pzCustom, EffectiveZoom / CZoomStep);
+end;
+
+procedure TSCPrintPreviewForm.DoZoom100;
+begin
+  SetZoomMode(pzCustom, 1.0);
+end;
+
+procedure TSCPrintPreviewForm.DoFitPage;
+begin
+  SetZoomMode(pzFitPage, 0);
+end;
+
+procedure TSCPrintPreviewForm.DoFitWidth;
+begin
+  SetZoomMode(pzFitWidth, 0);
+end;
+
+procedure TSCPrintPreviewForm.DoFirst;
+begin
+  FPageNo := 1;
+  BuildPage;
+end;
+
+procedure TSCPrintPreviewForm.DoLast;
+begin
+  FPageNo := Max(1, FPageCount);
+  BuildPage;
+end;
+
+procedure TSCPrintPreviewForm.ReloadDoc;
+begin
+  { 주의: 축소판 캐시를 먼저 버린다 — 안 버리면 곁의 축소판만 옛 페이지를 보여 준다.
+    본문과 축소판이 어긋나는 것은 그냥 틀린 것보다 알아채기 어렵다. }
+  ClearThumbCache;
+
+  { BuildPage 가 PreparePrint 를 다시 부르고 쪽 수를 새로 받는다. 보고 있던 쪽은
+    지켜지되, 쪽 수가 줄었으면 그 안으로 당겨진다(BuildPage 의 Min/Max). }
+  BuildPage;
+end;
+
+procedure TSCPrintPreviewForm.SetPageNo(AValue: Integer);
+begin
+  { 범위 밖은 잘라서 받는다 — 호스트가 계산을 조금 틀렸다고 창이 깨지면 안 된다. }
+  var LNew := Max(1, Min(AValue, Max(1, FPageCount)));
+  if LNew = FPageNo then
+  begin
+    Exit;
+  end;
+
+  FPageNo := LNew;
+  BuildPage;
+end;
+
+procedure TSCPrintPreviewForm.DoNext;
+begin
+  { 주의: 두 장 보기는 펼침면(1·2 / 3·4) 단위로 넘긴다 — 한 쪽만 올리면 LeftPageNo 가 짝수를 홀수로 내려 같은 펼침면이
+    그대로 보이고, 상태줄 번호만 바뀌어 「다음」 을 두 번 눌러야 넘어갔다. }
+  var LNext := FPageNo + 1;
+  if FTwoPage then
+  begin
+    LNext := LeftPageNo + 2;
+  end;
+
+  if LNext <= FPageCount then
+  begin
+    FPageNo := LNext;
+    BuildPage;
+  end;
+end;
+
+procedure TSCPrintPreviewForm.DoPrev;
+begin
+  var LPrev := FPageNo - 1;
+  if FTwoPage then
+  begin
+    LPrev := LeftPageNo - 2;
+  end;
+
+  if LPrev >= 1 then
+  begin
+    FPageNo := LPrev;
+    BuildPage;
+  end;
+end;
+
+procedure TSCPrintPreviewForm.DoPrint;
+begin
+  { 주의: 어느 프린터로 보낼지는 <c>TSCPrintJob.Print</c> 가 묻는다(등록된 확인 훅) — 여기서
+    직접 대화상자를 띄우지 않는다. 이 유닛은 FBControls 이고 인쇄 대화상자는 그보다 위
+    (FBControls.Widgets)에 있어 <b>uses 할 수 없다</b>(E2200). 물어보는 자리를 잡 한 곳에
+    두면 셸 메뉴·미리보기·그리드가 <b>저마다</b> 묻거나 아무도 안 묻는 일이 없다. }
+  { 주의: 인쇄한 쪽이 있을 때만 닫는다 — 대화상자에서 취소하거나 프린터가 없으면 미리보기를 그대로 두어 다시 시도하게 한다.
+    인쇄가 던지는 예외(프린터 없음·드라이버 오류)는 여기서 받아 알린다 — 툴바 처리기 밖으로 새면 앱의 전역 처리기로 간다. }
+  var LPrinted := 0;
+  try
+    LPrinted := TSCPrintJob.Print(FDoc, FOptions);
+  except
+    on E: Exception do
+    begin
+      TSCLog.Instance.Warn(E.ClassName + ': ' + E.Message, 'PRINT');
+      SCShowError(E.Message, '', Self);
+
+      Exit;
+    end;
+  end;
+
+  if LPrinted > 0 then
+  begin
+    Close;
+  end;
+end;
+
+procedure TSCPrintPreviewForm.DoExport;
+begin
+  SCExportPrintable(FDoc, FOptions, Self);
+end;
+
+procedure TSCPrintPreviewForm.DoToggleThumbs;
+begin
+  FThumbsVisible := not FThumbsVisible;
+  FThumbBox.Visible := FThumbsVisible;
+
+  if FThumbsVisible then
+  begin
+    { 주의: 열 때 굽는다 — 안 볼 사람에게 렌더 비용을 물리지 않는다. }
+    BuildThumbs;
+  end
+  else
+  begin
+    { 감출 때 비운다 — 100장 분량의 비트맵을 창이 닫힐 때까지 들고 있을 이유가 없다. }
+    ClearThumbCache;
+  end;
+
+  { 본문이 차지할 폭이 달라졌다 — 페이지 맞춤 배율을 다시 잡는다. }
+  UpdatePageExtent;
+  ScheduleRaster;
+end;
+
+function TSCPrintPreviewForm.ThumbCellHeight: Integer;
+begin
+  var LW := MulDiv(CThumbW, CurrentPPI, 96);
+  var LH := LW;
+
+  if not FPageInfo.PageRect.IsEmpty and (FPageInfo.PageRect.Width > 0) then
+  begin
+    LH := Max(1, Round(LW * FPageInfo.PageRect.Height / FPageInfo.PageRect.Width));
+  end;
+
+  Result := LH + MulDiv(CThumbLabelH, CurrentPPI, 96) + MulDiv(CThumbGap, CurrentPPI, 96);
+end;
+
+function TSCPrintPreviewForm.ThumbStripPages: Integer;
+const
+  { D2D 가 한 장으로 받는 비트맵의 한 변 상한(대부분 장치 16384) — 여유를 둔다. }
+  CMaxStripPx = 16000;
+begin
+  { 주의: 띠는 비트맵 한 장으로 굽는다 — 높이가 장치의 상한을 넘으면 비트맵을 만들지 못해 띠가 <b>통째로</b> 하얗게
+    나왔다(A4 로 96DPI 에서 약 100쪽, 150% 에서 약 68쪽). 그 높이에 들어가는 쪽까지만 놓는다 — 넘는 쪽은 원래도 굽지 않고
+    빈 종이로만 그렸고, 쪽 이동은 그대로 된다. }
+  var LCellH := Max(1, ThumbCellHeight);
+  Result := Min(Min(FPageCount, CThumbMaxPages), Max(1, (CMaxStripPx - MulDiv(CThumbGap, CurrentPPI, 96)) div LCellH));
+  if FPageCount <= 0 then
+  begin
+    Result := 0;
+  end;
+end;
+
+procedure TSCPrintPreviewForm.ClearThumbCache;
+begin
+  if Assigned(FThumbCache) then
+  begin
+    FThumbCache.Clear;
+  end;
+end;
+
+procedure TSCPrintPreviewForm.BuildThumbs;
+begin
+  ClearThumbCache;
+
+  if not Assigned(FDoc) or (FPageCount <= 0) then
+  begin
+    Exit;
+  end;
+
+  var LW := MulDiv(CThumbW, CurrentPPI, 96);
+  var LScale := LW / Max(1.0, FPageInfo.PageRect.Width);
+  var LH := Max(1, Round(FPageInfo.PageRect.Height * LScale));
+
+  { 주의: 상한을 넘는 쪽은 굽지 않는다 — 캐시에 없으면 합칠 때 번호만 있는 빈 칸이 된다.
+    이동은 그대로 되므로 기능이 사라지지는 않는다. }
+  for var I := 1 to ThumbStripPages do
+  begin
+    var LBmp := TBitmap.Create;
+    LBmp.PixelFormat := pf32bit;
+    LBmp.SetSize(LW, LH);
+    SCFillBitmap32(LBmp, clWhite);
+
+    var LInfo := FPageInfo;
+    LInfo.PageIndex := I;
+    TSCPrintJob.RenderPageToDC(FDoc, LInfo, LBmp.Canvas.Handle, CLogicalPPI * LScale);
+
+    FThumbCache.Add(LBmp);
+  end;
+
+  ComposeThumbs;
+end;
+
+procedure TSCPrintPreviewForm.ComposeThumbs;
+begin
+  if not Assigned(FThumbBmp) or not Assigned(FThumbView) or (FPageCount <= 0) then
+  begin
+    Exit;
+  end;
+
+  var LGap := MulDiv(CThumbGap, CurrentPPI, 96);
+  var LLabelH := MulDiv(CThumbLabelH, CurrentPPI, 96);
+  var LW := MulDiv(CThumbW, CurrentPPI, 96);
+  var LCellH := ThumbCellHeight;
+  var LImgH := LCellH - LLabelH - LGap;
+
+  var LStripW := LW + LGap * 2;
+  var LPages := ThumbStripPages;
+  FThumbBmp.SetSize(LStripW, LPages * LCellH + LGap);
+
+  { 주의: 띠를 <b>D2D 로</b> 그린다. 비트맵이 필요한 것과 그 안을 GDI 로 그리는 것은 다른
+    문제다 — TSCD2DCanvas 는 ID2D1DCRenderTarget 기반이라 이 비트맵의 HDC 에 그대로
+    바인딩된다(SCShell.Painter 와 같은 길). }
+  var LD2D := TSCD2DCanvas.Create;
+  try
+    if not LD2D.BeginDraw(FThumbBmp.Canvas.Handle,
+      Rect(0, 0, FThumbBmp.Width, FThumbBmp.Height)) then
+    begin
+      Exit;
+    end;
+
+    try
+      LD2D.PPI := CurrentPPI;
+
+      { 주의: 띠 그림의 바탕도 같은 색이어야 한다 — 레일만 어둡게 하면 그림이 덮은 자리에
+        옛 색이 남아 <b>레일 안에 또 하나의 상자</b>가 생긴다. }
+      LD2D.FillRect(Rect(0, 0, FThumbBmp.Width, FThumbBmp.Height), SCPreviewRailColor);
+
+      { 11px(96DPI 기준) = 8.25pt. 주의: 크기를 pt 로 주면 배율은 PPI 가 알아서 먹인다 —
+        Font.Height 를 MulDiv 로 직접 올리지 않는다. }
+      LD2D.SetFont(Font.Name, 11 * 72 / 96);
+
+      for var I := 1 to LPages do
+      begin
+        var LTop := LGap + (I - 1) * LCellH;
+        var LCell := Rect(LGap, LTop, LGap + LW, LTop + LImgH);
+
+        if I <= FThumbCache.Count then
+        begin
+          LD2D.DrawBitmap(FThumbCache[I - 1], LCell);
+        end
+        else
+        begin
+          { 상한을 넘어 굽지 않은 쪽 — 빈 종이로 둔다. }
+          LD2D.FillRect(LCell, clWhite);
+        end;
+
+        { 테두리 — 지금 보고 있는 쪽만 굵고 진하게. }
+        if I = FPageNo then
+        begin
+          LD2D.DrawRect(LCell, clHighlight, 1.0, Max(2, MulDiv(2, CurrentPPI, 96)));
+        end
+        else
+        begin
+          LD2D.DrawRect(LCell, clSilver);
+        end;
+
+        { 주의: 바탕을 밝게 바꾸면 <b>글자색도 같이 뒤집어야 한다</b> — 흰 번호가 밝은 회색 위에
+          남으면 쪽 번호가 사실상 사라진다(바탕만 고치고 넘어가기 쉬운 자리다). }
+        var LNo := IntToStr(I);
+        var LTextW := LD2D.TextWidth(LNo);
+        LD2D.DrawText(LNo, LGap + (LW - LTextW) div 2, LCell.Bottom + 1, clBlack);
+      end;
+    finally
+      LD2D.EndDraw;
+    end;
+  finally
+    LD2D.Free;
+  end;
+
+  FThumbView.SetBounds(0, 0, FThumbBmp.Width, FThumbBmp.Height);
+  FThumbView.BitmapChanged;
+end;
+
+procedure TSCPrintPreviewForm.UpdateThumbs;
+begin
+  if not FThumbsVisible then
+  begin
+    Exit;
+  end;
+
+  { 장수가 달라졌으면 다시 굽는다 — 두 장 보기 전환·문서 갱신에서 그렇다. }
+  if FThumbCache.Count <> ThumbStripPages then
+  begin
+    BuildThumbs;
+
+    Exit;
+  end;
+
+  ComposeThumbs;
+end;
+
+procedure TSCPrintPreviewForm.ThumbMouseDown(ASender: TObject; AButton: TMouseButton;
+  AShift: TShiftState; AX, AY: Integer);
+begin
+  if (AButton <> mbLeft) or (FPageCount <= 0) then
+  begin
+    Exit;
+  end;
+
+  var LCellH := ThumbCellHeight;
+  if LCellH <= 0 then
+  begin
+    Exit;
+  end;
+
+  var LPage := (AY - MulDiv(CThumbGap, CurrentPPI, 96)) div LCellH + 1;
+  LPage := Max(1, Min(LPage, FPageCount));
+
+  if LPage = FPageNo then
+  begin
+    Exit;
+  end;
+
+  FPageNo := LPage;
+  BuildPage;
+end;
+
+procedure TSCPrintPreviewForm.DoCloseView;
+begin
+  Close;
+end;
+
+{$ENDREGION}
+
+
+function SCExportPrintable(const ADoc: ISCPrintable; const AOptions: TSCPrintOptions;
+  AOwner: TComponent): Integer;
+begin
+  Result := 0;
+  if not Assigned(ADoc) or (TSCPrintExport.Count = 0) then
+  begin
+    Exit;
+  end;
+
+  var LDlg := TSCSaveDialog.Create(AOwner);
+  try
+    LDlg.Filter := TSCPrintExport.DialogFilterText;
+    LDlg.Options := LDlg.Options + [ofOverwritePrompt, ofPathMustExist];
+
+    { 주의: <b>PDF 가 등록돼 있으면 그것을 기본으로 고른다.</b> 인쇄 미리보기에서 「파일로」는
+      대개 PDF 를 뜻한다 — 화면 그림 한 장이 아니라 <b>문서</b>를 받으려는 것이다.
+      그림 필터가 먼저 등록돼 있다는 이유로 PNG 가 기본이면, 여러 쪽을 내보내려던
+      사람이 <b>쪽마다 갈라진 그림 파일</b>을 받게 된다.
+
+      주의: 확장자 문자열로만 고른다 — 여기서 PDF 유닛을 <c>uses</c> 하면 controls 가
+      pdf 에 의존하게 된다. 이 판정에는 그럴 필요가 없다. }
+    var LPick := 0;
+    for var I := 0 to TSCPrintExport.Count - 1 do
+    begin
+      var LF := TSCPrintExport.Filter(I);
+      if Assigned(LF) and SameText(LF.Extension, '.pdf') then
+      begin
+        LPick := I;
+
+        Break;
+      end;
+    end;
+
+    LDlg.FilterIndex := LPick + 1;
+
+    var LFirst := TSCPrintExport.Filter(LPick);
+    if Assigned(LFirst) then
+    begin
+      LDlg.DefaultExt := Copy(LFirst.Extension, 2, MaxInt);   { 점을 뺀다 }
+    end;
+
+    if not LDlg.Execute then
+    begin
+      Exit;
+    end;
+
+    { 주의: 대화상자의 FilterIndex 는 1부터다 — 등록 순서와 맞추려면 하나 뺀다. }
+    Result := TSCPrintExport.Execute(LDlg.FilterIndex - 1, ADoc, AOptions,
+      LDlg.FileName, CExportDpi);
+
+    if Result = 0 then
+    begin
+      SCShowWarning(SLangDef('print.preview.export.empty', '내보낼 페이지가 없습니다.'));
+    end;
+  finally
+    LDlg.Free;
+  end;
+end;
+
+end.

@@ -1,0 +1,2339 @@
+﻿/// <summary>
+///   테마 시스템. JSON 기반 Key-Value 색상 맵, RCDATA 임베드 + 외부 오버라이드.
+/// </summary>
+unit SCTheme;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.Generics.Collections,
+  System.UITypes,
+  Vcl.Forms,
+  Vcl.Controls,
+  Winapi.Messages,
+  Winapi.Windows,
+  SCSyncObjs;
+{$ENDREGION}
+
+type
+  /// <summary>
+  ///   테마 변경 알림을 받는 인터페이스
+  /// </summary>
+  IThemeObserver = interface
+    ['{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}']
+    /// <summary>테마 변경 통지를 받으면 새 테마에 맞춰 화면 상태를 갱신하는 콜백이다.</summary>
+    procedure ThemeChanged;
+  end;
+
+  /// <summary>
+  ///   [Deprecated] 하위 호환용 레코드. 신규 코드는 Theme(key) 사용.
+  /// </summary>
+  TThemeColors = record
+    BG: TColor;
+    CaptionBG: TColor;
+    TabBar: TColor;
+    TabActive: TColor;
+    Nav: TColor;
+    Border: TColor;
+    DialogBorder: TColor;
+    Text: TColor;
+    TextDim: TColor;
+    Accent: TColor;
+    Control: TColor;
+    ControlText: TColor;
+    ButtonFace: TColor;
+  end;
+
+  /// <summary>다크와 라이트를 구분하는 테마 열거형.</summary>
+  TThemeType = (ttDark, ttLight);
+
+  /// <summary>한 테마의 이름, 다크 여부, 색상 토큰, metric 및 모양 프리셋을 보관한다.</summary>
+  TThemeData = class
+    Name: string;
+    IsDark: Boolean;
+    Colors: TDictionary<string, TColor>;
+    /// <summary>
+    ///   metric 값 (font.size/spacing.md/radius.sm 등). 정수형은 IntValue,
+    ///   문자열형은 StrValue 사용. 키 부재 시 호출자가 default fallback.
+    /// </summary>
+    Metrics: TDictionary<string, string>;
+    /// <summary>
+    ///   이 테마가 함께 쓰는 <b>모양 프리셋 이름</b>(SCStyle 에 등록된 이름). 비어 있으면
+    ///   모양 규칙 없이 색·metric 만 적용한다.
+    /// </summary>
+    /// <remarks>
+    ///   주의: 테마와 프리셋을 어떻게 통합하는가 — 겹치는 것은 개념이 아니라 <b>범위</b>다.
+    ///   테마 metric(<c>radius.md</c> 등)은 <b>전역 기본값</b>이고, 프리셋 CSS 는
+    ///   <b>타입·부분·상태별 예외</b>다. 그래서 프리셋은 테마의 대체재가 아니라 그 위에 얹는
+    ///   층이며, <b>테마가 자기 층을 지목</b>하는 방향으로 묶는다.
+    ///   그 결과 사용자가 고르는 목록은 <b>테마 하나</b>뿐이다 — 'Windows 11 Dark' 는
+    ///   Dark 팔레트 + win11 프리셋을 가리키는 테마 이름이다.
+    ///
+    ///   반대 방향(프리셋이 테마를 지목)은 두지 않는다 — 두 방향이 다 있으면 어느 쪽이
+    ///   이겼는지 추적할 수 없다.
+    /// </remarks>
+    StylePreset: string;
+    constructor Create;
+    destructor Destroy; override;
+  end;
+
+  /// <summary>
+  ///   테마 매니저. 싱글톤 패턴.
+  /// </summary>
+  TSCThemeManager = class
+  strict private
+    class var FInstance: TSCThemeManager;
+    class constructor Create;
+    class destructor Destroy;
+  private
+    FCacheLock: TSCLock;
+    FCurrent: TThemeData;
+    FCurrentName: string;
+    FObservers: TList<IThemeObserver>;
+    { 통지를 도는 중에 등록을 푼 관찰자(주소). 도는 동안만 쓴다 — NotifyChanged 참조. }
+    FRemovedInNotify: TDictionary<Pointer, Boolean>;
+    FNotifying: Integer;
+    FResolvedCache: TDictionary<string, TColor>;
+    FThemes: TObjectDictionary<string, TThemeData>;
+    /// <summary>
+    ///   등록된 테마 변형 정의(이름 → 베이스 테마 이름 + 프리셋 이름).
+    ///   외부 테마 파일이 베이스를 덮어쓰면 이 정의로 변형을 다시 만든다.
+    /// </summary>
+    FVariants: TDictionary<string, TPair<string, string>>;
+
+    procedure ApplyBuiltinBase(AData: TThemeData; AIsDark: Boolean);
+    procedure LoadBuiltinThemes;
+    procedure LoadThemeFromFile(const APath: string);
+    procedure ParseThemeJson(const AJsonStr: string; AData: TThemeData);
+    /// <summary>
+    ///   폴백 체인을 따라 토큰을 최종 색상으로 해석합니다 (캐시 미적용 — GetColor 전용).
+    /// </summary>
+    function ResolveColor(const AKey: string): TColor;
+  public
+    constructor Create;
+    destructor Destroy; override;
+
+    /// <summary>등록된 테마 이름을 정렬한 배열로 반환한다.</summary>
+    function AvailableThemes: TArray<string>;
+    /// <summary>
+    ///   현재 테마에 정의된 색상 토큰 키 목록(정렬). 색 관리 UI 용.
+    /// </summary>
+    function ColorKeys: TArray<string>;
+    /// <summary>현재 테마와 내장 기본값에서 색상 토큰을 폴백 체인으로 해석하고 결과를 캐시한다.</summary>
+    /// <returns>폴백 체인에서 색을 찾지 못하면 내장 배경색을 반환한다.</returns>
+    function GetColor(const AKey: string): TColor;
+    function GetCurrent: TThemeData;
+    /// <summary>선택된 테마의 이름을 반환합니다(선택 전에는 빈 문자열).</summary>
+    function GetCurrentName: string;
+    /// <summary>문서 루트에 현재 테마의 색상과 시스템 글꼴을 CSS 변수로 설정하는 JavaScript를 반환한다.</summary>
+    /// <returns>현재 테마가 없으면 빈 문자열.</returns>
+    function GetThemeCssJs: string;
+    /// <summary>
+    ///   HTML에 직접 주입하는 CSS 블록 반환. :root 선택자 + 전체 테마 변수.
+    /// </summary>
+    function GetThemeCssVariables: string;
+    /// <summary>내장 테마와 <c>data/themes</c>의 JSON 테마를 등록하고 설정에 지정된 테마를 선택한다. 해당 테마가 없으면 <c>Light</c>를 선택한다.</summary>
+    procedure Initialize;
+    /// <summary>현재 테마가 다크이면 True를 반환합니다(테마 미설정 시 False).</summary>
+    function IsDark: Boolean;
+    /// <summary>
+    ///   JSON 파일에서 테마를 로드·등록하고 현재 테마로 적용합니다.
+    ///   반환값은 로드된 테마 이름(실패 시 빈 문자열).
+    /// </summary>
+    function LoadFromFile(const APath: string): string;
+    /// <summary>스트림(UTF-8 JSON)에서 테마를 읽어 등록·적용합니다. LoadFromFile 이 내부적으로 사용합니다.</summary>
+    /// <returns>로드된 테마 이름(실패 시 빈 문자열).</returns>
+    function LoadFromStream(AStream: TStream): string;
+    /// <summary>현재 테마가 다크이면 Monaco Editor의 <c>vs-dark</c>, 그 외에는 <c>vs</c>를 반환한다.</summary>
+    function MonacoName: string;
+    /// <summary>팔레트 세대를 올리고 색상 캐시를 비운 뒤 옵저버에 통지하고 보이는 폼을 다시 그린다.</summary>
+    procedure NotifyChanged;
+    /// <summary>
+    ///   기존 테마의 색·metric 을 복제하고 모양 프리셋만 바꾼 변형을 등록한다.
+    /// </summary>
+    /// <param name="AName">새 테마 이름.</param>
+    /// <param name="ABaseName">복제할 기존 테마 이름.</param>
+    /// <param name="APresetName">이 테마가 쓸 프리셋 이름.</param>
+    procedure RegisterVariant(const AName, ABaseName, APresetName: string);
+    /// <summary>
+    ///   등록된 변형들을 베이스 테마의 <b>현재</b> 색·metric 으로 다시 만든다.
+    /// </summary>
+    /// <remarks>
+    ///   주의: 변형은 값 복사다 — 나중에 외부 JSON 이 베이스('Dark' 등)를 덮어쓰면 변형만 옛 색으로
+    ///   남는다. 테마 파일을 읽을 때마다 다시 만들어 그 어긋남을 막는다.
+    /// </remarks>
+    procedure RebuildVariants;
+    /// <summary>테마 변경 통지를 받을 옵저버를 목록에 추가한다.</summary>
+    /// <remarks>주의: 같은 옵저버를 여러 번 등록하면 변경 통지가 중복된다.</remarks>
+    procedure RegisterObserver(AObserver: IThemeObserver);
+    /// <summary>
+    ///   현재 테마 색상을 JSON 파일로 저장(ParseThemeJson 호환 — 재로드 가능).
+    /// </summary>
+    procedure SaveToFile(const APath: string);
+    /// <summary>현재 테마 색상을 JSON 으로 스트림에 씁니다(ParseThemeJson 호환). SaveToFile 이 내부적으로 사용합니다.</summary>
+    procedure SaveToStream(AStream: TStream);
+    /// <summary>지정 디렉터리 바로 아래의 JSON 테마를 읽어 등록하고 같은 이름의 테마를 교체한다.</summary>
+    procedure ScanDirectory(const ADir: string);
+    /// <summary>지정한 이름으로 등록된 테마를 선택한다. 현재 이름과 다를 때만 전환하고 변경을 통지한다.</summary>
+    /// <remarks>모양 프리셋 적용 훅이 설정되어 있으면 변경 통지 전에 호출한다.</remarks>
+    procedure SetByName(const AName: string);
+    /// <summary><c>ttDark</c>는 <c>Dark</c>, <c>ttLight</c>는 <c>Light</c>라는 이름의 테마로 전환한다.</summary>
+    procedure SetByType(AType: TThemeType);
+    /// <summary>
+    ///   색상 토큰을 현재 테마에서 덮어쓰고 즉시 반영(라이브 프리뷰).
+    /// </summary>
+    procedure SetColor(const AKey: string; AColor: TColor);
+    /// <summary>현재 테마의 다크 여부를 <c>ttDark</c> 또는 <c>ttLight</c>로 반환합니다(미설정 시 <c>ttLight</c>).</summary>
+    function ThemeType: TThemeType;
+    /// <summary>
+    ///   지정한 이름의 테마(활성 여부 무관)에서 색상 토큰을 폴백 체인으로 해석해 반환합니다.
+    ///   테마나 키가 없으면 ADefault. 셀렉터 미리보기 등 비활성 테마 색 조회용.
+    /// </summary>
+    function ThemeColorOf(const AThemeName, AKey: string; ADefault: TColor): TColor;
+    /// <summary>
+    ///   로드된 테마가 키를 명시적으로 정의했는지 확인합니다 (폴백 미적용).
+    /// </summary>
+    function TryGetThemeColor(const AKey: string; out AColor: TColor): Boolean;
+    /// <summary>테마 변경 옵저버 목록에서 지정한 옵저버를 한 번 제거한다.</summary>
+    procedure UnregisterObserver(AObserver: IThemeObserver);
+
+    /// <summary>클래스 초기화에서 생성한 공유 테마 매니저에 접근한다.</summary>
+    class property Instance: TSCThemeManager read FInstance;
+  end;
+
+/// <summary>
+///   현재 테마에서 색상을 반환합니다.
+/// </summary>
+function Theme(const AKey: string): TColor;
+
+/// <summary>
+///   로드된 테마가 키를 명시적으로 정의했으면 그 색을, 아니면 ADefault 를 반환.
+///   컨트롤이 자체 기본 팔레트를 유지하면서 테마 override 를 허용할 때 사용한다
+///   (폴백 체인을 거치지 않음 — 명시적 정의 여부만 확인).
+/// </summary>
+function ThemeColorOr(const AKey: string; ADefault: TColor): TColor;
+
+/// <summary>색 토큰 이름 — 기본 토큰과 지금 테마가 정의한 키를 합쳐 정렬(디자인타임 고르기용).</summary>
+function ThemeColorTokenNames: TArray<string>;
+
+/// <summary>
+///   지정한 이름의 테마(활성 여부 무관)에서 색상을 폴백 체인으로 해석해 반환합니다.
+///   테마나 키가 없으면 ADefault. 셀렉터의 비활성 테마 미리보기 칩 등에 사용.
+/// </summary>
+function ThemeColorOf(const AThemeName, AKey: string; ADefault: TColor): TColor;
+
+/// <summary>
+///   현재 테마의 metric 값을 반환합니다 (font/spacing/radius).
+///   키 예: 'font.size', 'spacing.md', 'radius.sm'. ADefault 는 키 부재 시 폴백.
+/// </summary>
+function ThemeMetric(const AKey: string; ADefault: Integer = 0): Integer;
+/// <summary>
+///   문자열 metric (font.family 등). ADefault 는 키 부재 시 폴백.
+/// </summary>
+function ThemeMetricStr(const AKey, ADefault: string): string;
+
+/// <summary>두 색을 선형 혼합한다.</summary>
+/// <remarks>
+///   주의: 테마에 대응 토큰이 <b>없는</b> 고유색(예: 채팅 말풍선)을 만들 때 쓴다.
+///   색을 박아 두면 라이트 테마에서 대비가 무너지므로, <c>Theme('bg')</c> 같은
+///   기준색에서 출발해 <c>accent</c> 쪽으로 섞어 <b>테마의 명도를 따라가게</b> 한다.
+/// </remarks>
+/// <param name="AFrom">기준색(AT=0 일 때의 결과).</param>
+/// <param name="ATo">섞을 색(AT=1 일 때의 결과).</param>
+/// <param name="AT">섞는 비율(0..1). 범위 밖은 재단한다.</param>
+/// <returns>혼합된 색.</returns>
+function SCBlendColor(AFrom, ATo: TColor; AT: Single): TColor;
+
+/// <summary>
+///   에디터/입력 컨트롤 공통 코너 반지름(device px)을 반환합니다. 모든 에디터가 이
+///   함수로 반지름을 구해 전역 설정에 따라 일관된 모서리를 갖습니다.
+///   AStyleRadius 가 0 이상이면 그 96DPI 논리값(스타일 override)을, 음수(미지정)면
+///   전역 테마 metric 'radius.md' 를 사용하며 현재 DPI(APPI)로 스케일합니다.
+/// </summary>
+function SCControlRadius(AStyleRadius, APPI: Integer): Integer;
+
+type
+  /// <summary>컨트롤 높이 단계.</summary>
+  TSCControlSize = (
+    csSmall,
+    csMedium,
+    csLarge
+  );
+
+  /// <summary>Windows 11 타입 램프 단계.</summary>
+  TSCTypeScale = (
+    tsCaption,
+    tsBody,
+    tsBodyLarge,
+    tsSubtitle,
+    tsTitle,
+    tsTitleLarge,
+    tsDisplay
+  );
+
+  /// <summary>
+  ///   컨트롤 밀도. <c>cdDefault</c> 는 "미지정" — 부모 스코프나 전역을 따른다.
+  /// </summary>
+  TSCDensity = (
+    cdDefault,
+    cdCompact,
+    cdNormal,
+    cdRelaxed
+  );
+
+  /// <summary>밀도 ↔ 문자열 변환. 설정 파일·레지스트리·디자인 시점 통로가 쓴다.</summary>
+  TSCDensityHelper = record helper for TSCDensity
+    /// <summary>밀도를 소문자 식별자로 변환합니다('default'/'compact'/'normal'/'relaxed').</summary>
+    function ToString: string;
+    /// <summary>문자열을 밀도로 변환합니다(대소문자 무시). 매칭되지 않으면 <c>cdDefault</c>.</summary>
+    class function FromString(const AStr: string): TSCDensity; static;
+  end;
+
+  /// <summary>
+  ///   밀도 스코프. 컨트롤·컨테이너·폼이 구현해 자식에게 밀도를 물려준다.
+  ///   <c>TSCCustomForm</c> 은 <c>TForm</c> 상속이라 <c>TSCCustomControl</c> 이 아니다 —
+  ///   그래서 클래스가 아니라 인터페이스로 묻는다.
+  /// </summary>
+  ISCDensityScope = interface
+    ['{2F7A9C31-64B8-4E0D-9A5C-7B1E3D8F0A62}']
+    /// <summary>이 스코프가 지정한 밀도. <c>cdDefault</c> 면 "지정 안 함".</summary>
+    function ScopeDensity: TSCDensity;
+  end;
+
+  /// <summary>모션 지속 시간 단계.</summary>
+  TSCMotionSpeed = (
+    msFast,
+    msNormal
+  );
+
+/// <summary>
+///   표준 컨트롤 높이(device px). 전역 metric <c>control.height.*</c> 를 현재 DPI 로 스케일합니다.
+/// </summary>
+/// <param name="AKind">높이 단계. 기본은 <c>csMedium</c>(32).</param>
+/// <param name="APPI">현재 DPI.</param>
+/// <returns>컨트롤 높이(device px).</returns>
+function SCControlHeight(AKind: TSCControlSize; APPI: Integer): Integer;
+
+/// <summary>
+///   클릭 판정 최소 변(device px). <b>시각 크기가 아니라 히트 영역</b>에 쓰는 값입니다.
+/// </summary>
+/// <remarks>
+///   주의: 시각 크기를 이 값으로 키우지 않는다 — 스핀 버튼을 40 으로 만들면 텍스트 영역을
+///   잡아먹는다. <c>TSCSplitter.HotZone</c> 처럼 "얇은 시각 요소 + 넓은 판정"으로 쓴다.
+/// </remarks>
+/// <param name="APPI">현재 DPI.</param>
+/// <returns>히트 영역 최소 변(device px).</returns>
+function SCHitMin(APPI: Integer): Integer;
+
+/// <summary>
+///   타입 램프 글자 크기(device px). VCL <c>Font.Size</c>(pt)에 넣으려면 72/96 을 곱합니다.
+/// </summary>
+/// <param name="AKind">램프 단계.</param>
+/// <param name="APPI">현재 DPI.</param>
+/// <returns>글자 크기(device px).</returns>
+function SCTypeSize(AKind: TSCTypeScale; APPI: Integer): Integer;
+
+/// <summary>
+///   모션 지속 시간(밀리초). 호버·포커스처럼 짧은 전이는 <c>msFast</c>(160),
+///   패널 펼침처럼 거리가 있는 전이는 <c>msNormal</c>(200) 을 쓴다.
+/// </summary>
+/// <remarks>주의: DPI 로 스케일하지 않는다 — 시간은 화면 배율과 무관하다.</remarks>
+/// <param name="AKind">지속 시간 단계.</param>
+/// <returns>지속 시간(밀리초).</returns>
+function SCMotionDuration(AKind: TSCMotionSpeed): Integer;
+
+var
+  /// <summary>
+  ///   앱 전역 기본 밀도. 아무 스코프도 밀도를 지정하지 않았을 때 쓰인다.
+  /// </summary>
+  /// <remarks>
+  ///   <para>주의: 기본은 <c>cdCompact</c> — 이 라이브러리가 겨냥하는 업무용 화면은 한 창에
+  ///   입력칸이 수십 개씩 들어간다. 넉넉한 쪽을 기본으로 두면 그런 화면이 전부 스크롤을
+  ///   달게 된다. 여유가 필요한 화면만 <c>Density</c> 를 <c>cdNormal</c>/<c>cdRelaxed</c> 로
+  ///   올리는 편이 낫다.</para>
+  ///   <para>주의: 이 값을 실행 중에 바꿔도 <b>이미 만들어진 폼은 갱신되지 않는다</b> —
+  ///   앱 시작 시 한 번 정하는 값이다. 실행 중 전환은 폼의 <c>Density</c> 를 바꾼다.</para>
+  /// </remarks>
+  SCControlDensity: TSCDensity = cdCompact;
+
+/// <summary>밀도를 높이 단계로 옮긴다. <c>cdDefault</c> 는 <c>csMedium</c> 으로 떨어진다.</summary>
+function SCDensityToSize(ADensity: TSCDensity): TSCControlSize;
+
+/// <summary>
+///   컨트롤에 적용될 밀도를 3단으로 해석한다 — 자신 → 부모 체인 → 전역.
+/// </summary>
+/// <param name="AControl">해석 대상. nil 이면 전역값을 돌려준다.</param>
+/// <param name="AExplicit">
+///   <b>누군가 실제로 지정했는지.</b> 아무도 지정하지 않아 전역 기본으로 떨어졌으면 False.
+///   주의: 호출자는 이 값으로 "밀도를 적용할지"를 가른다 — False 면 기존 크기를 건드리지 않는다.
+/// </param>
+/// <returns>적용할 밀도. <c>cdDefault</c> 는 절대 반환하지 않는다.</returns>
+function SCResolveDensity(AControl: TControl; out AExplicit: Boolean): TSCDensity;
+
+/// <summary>컨트롤 좌우 안쪽 여백(device px). metric <c>pad.control.*</c> 를 DPI 로 스케일.</summary>
+function SCControlPadding(AKind: TSCControlSize; APPI: Integer): Integer;
+
+/// <summary>
+///   [Deprecated] 기존 레코드 기반 접근. 신규 코드는 Theme(key) 사용.
+/// </summary>
+function ThemeColors: TThemeColors;
+
+/// <summary>
+///   현재 테마 이름을 반환합니다.
+/// </summary>
+function ThemeName: string;
+
+/// <summary>
+///   현재 테마가 다크모드인지 반환합니다.
+/// </summary>
+function IsDarkTheme: Boolean;
+
+/// <summary>
+///   현재 테마 타입을 반환합니다.
+/// </summary>
+function ThemeType: TThemeType;
+
+/// <summary>
+///   Monaco Editor 테마 이름을 반환합니다.
+/// </summary>
+function MonacoThemeName: string;
+
+/// <summary>
+///   사용 가능한 테마 이름 목록을 반환합니다.
+/// </summary>
+function AvailableThemes: TArray<string>;
+
+/// <summary>
+///   테마를 이름으로 전환합니다.
+/// </summary>
+procedure SetThemeByName(const AName: string);
+
+/// <summary>
+///   테마를 타입으로 전환합니다. 하위 호환.
+/// </summary>
+procedure SetTheme(AType: TThemeType);
+
+/// <summary>
+///   기본 테마를 로드합니다. 앱 시작 시 스플래시 후 호출합니다.
+/// </summary>
+procedure InitTheme;
+
+/// <summary>
+///   외부 테마 디렉토리를 스캔하여 추가 테마를 로드합니다.
+/// </summary>
+procedure ScanThemeDirectory(const ADir: string);
+
+/// <summary>
+///   기존 테마(색·metric)를 그대로 쓰되 <b>모양 프리셋만 다른</b> 테마 변형을 등록합니다.
+/// </summary>
+/// <remarks>
+///   'Windows 11 Dark' = Dark 팔레트 + win11 프리셋 — 이렇게 사용자가 한 줄에서 고르는
+///   항목을 만든다. 베이스 테마가 없으면 아무 것도 하지 않는다.
+/// </remarks>
+/// <param name="AName">새 테마 이름(선택 목록에 이 이름이 보인다).</param>
+/// <param name="ABaseName">색·metric 을 복제해 올 기존 테마 이름.</param>
+/// <param name="APresetName">SCStyle 에 등록된 프리셋 이름.</param>
+procedure RegisterThemeVariant(const AName, ABaseName, APresetName: string);
+
+/// <summary>
+///   테마가 지목한 모양 프리셋을 실제로 적용하는 훅. `SCStyle` 이 자기 초기화에서 꽂는다.
+/// </summary>
+/// <remarks>
+///   주의: <c>SCStyle</c> 이 <c>SCTheme</c> 을 uses 하므로 그 반대 방향 호출은 순환이다.
+///   그래서 테마는 "이 프리셋을 적용해 달라"는 신호만 보내고, 실제 적용은 SCStyle 이 꽂아 둔
+///   이 프로시저가 한다(인포바-HTML 렌더러와 같은 후기 바인딩 관용구).
+///   빈 문자열이 오면 "프리셋 해제" 를 뜻한다.
+/// </remarks>
+var
+  SCThemeStylePresetApplier: TProc<string> = nil;
+
+/// <summary>공유 테마 매니저에 테마 변경 통지를 받을 옵저버를 등록한다.</summary>
+/// <remarks>주의: 같은 옵저버를 여러 번 등록하면 변경 통지가 중복된다.</remarks>
+procedure RegisterThemeObserver(AObserver: IThemeObserver);
+
+/// <summary>
+///   테마 변경 옵저버를 해제합니다.
+/// </summary>
+procedure UnregisterThemeObserver(AObserver: IThemeObserver);
+
+/// <summary>
+///   등록된 모든 옵저버에 테마 변경을 통지합니다.
+/// </summary>
+procedure NotifyThemeChanged;
+
+/// <summary>
+///   팔레트 세대. 테마/팔레트가 바뀔 때마다 증가한다.
+///   토큰을 참조하는 캐시가 이 값을 키에 넣어 무효화한다.
+/// </summary>
+function ThemeGeneration: Integer;
+
+/// <summary>
+///   현재 테마에 정의된 색상 토큰 키 목록(정렬).
+/// </summary>
+function ThemeColorKeys: TArray<string>;
+/// <summary>
+///   색상 토큰을 덮어쓰고 즉시 반영합니다(라이브 프리뷰).
+/// </summary>
+procedure SetThemeColor(const AKey: string; AColor: TColor);
+/// <summary>
+///   현재 테마 색상을 JSON 파일로 저장합니다(재로드 가능).
+/// </summary>
+procedure SaveThemeToFile(const APath: string);
+/// <summary>
+///   현재 테마 색상을 JSON 으로 스트림에 씁니다(재로드 가능).
+/// </summary>
+procedure SaveThemeToStream(AStream: TStream);
+
+/// <summary>
+///   TColor($BBGGRR)를 웹 hex 문자열(#RRGGBB)로 변환합니다.
+/// </summary>
+function TColorToWebHex(AColor: TColor): string;
+
+/// <summary>
+///   #RRGGBB 웹 hex를 TColor($BBGGRR)로 변환합니다.
+/// </summary>
+function WebHexToTColor(const AHex: string): TColor;
+
+/// <summary>
+///   현재 테마를 CSS custom property로 설정하는 JS 코드를 반환합니다.
+/// </summary>
+function ThemeCssJs: string;
+
+resourcestring
+  SThemeTokenCanvasBg = '디자인 지면 바깥(작업 영역) 배경 — 흰 지면이 종이처럼 도드라지게';
+  SThemeTokenDiffAddedLine = '비교: 추가된 줄 배경';
+  SThemeTokenDiffAddedText = '비교: 추가된 낱말';
+  SThemeTokenDiffChanged = '비교: 수정 표시(연결 띠·개요 막대)';
+  SThemeTokenDiffHatch = '비교: 맞춤 빈 칸 빗금';
+  SThemeTokenDiffMoved = '비교: 이동한 줄 배경·연결 표시';
+  SThemeTokenDiffRemovedLine = '비교: 삭제된 줄 배경';
+  SThemeTokenDiffRemovedText = '비교: 삭제된 낱말';
+  SThemeTokenDockCaptionBg = '도크 패널 캡션(제목 띠) 배경 — 콘텐츠(흰 바탕)와 구분되는 띠';
+  SThemeTokenCaptionBgInactive = '창이 포커스를 잃었을 때의 캡션바 배경 — Windows 처럼 활성 창과 구분된다';
+  SThemeTokenGridBg = '그리드 배경';
+  SThemeTokenGridRowAltBg = '교대 행 배경';
+  SThemeTokenGridRowHoverBg = '호버 행 배경';
+  SThemeTokenGridRowSelectedBg = '선택 행 배경';
+  SThemeTokenGridRowSelectedFg = '선택 행 글자';
+  SThemeTokenGridRowInsertedBg = '삽입 행 배경';
+  SThemeTokenGridCellFg = '그리드 셀 글자';
+  SThemeTokenGridCellDeletedFg = '삭제 셀 글자';
+  SThemeTokenGridCellModifiedBg = '수정 셀 배경';
+  SThemeTokenGridCellNullBg = 'NULL 셀 배경';
+  SThemeTokenGridCellNullFg = 'NULL 셀 글자';
+  SThemeTokenGridLine = '그리드 격자선';
+  SThemeTokenGridHeaderBg = '그리드 헤더 배경';
+  SThemeTokenGridHeaderFg = '그리드 헤더 글자';
+  SThemeTokenGridHeaderLine = '헤더 구분선';
+  SThemeTokenGridFocusBorder = '포커스 셀 테두리';
+  SThemeTokenGridIndicatorModified = '수정 표시자';
+  SThemeTokenGridEditorBg = '인라인 에디터 배경';
+  SThemeTokenGridEditorFg = '인라인 에디터 글자';
+  SThemeTokenGridNavbarBg = '네비바 배경';
+  SThemeTokenGridNavbarBorder = '네비바 테두리';
+  SThemeTokenGridNavbarFg = '네비바 글자';
+  SThemeTokenNavBg = '네비게이터 배경';
+  SThemeTokenNavItemFg = '네비게이터 항목 글자';
+  SThemeTokenNavItemHoverBg = '항목 호버 배경';
+  SThemeTokenNavItemSelectedBg = '선택 항목 배경';
+  SThemeTokenNavItemSelectedFg = '선택 항목 글자';
+  SThemeTokenNavGroupFg = '사이드 네비 섹션 헤더 글자';
+  SThemeTokenNavAccent = '사이드 네비 선택 accent bar';
+  SThemeTokenNavBadgeBg = '사이드 네비 배지 배경';
+  SThemeTokenNavBadgeFg = '사이드 네비 배지 글자';
+  SThemeTokenNavSearchBg = '사이드 네비 검색창 배경';
+  SThemeTokenNavSearchMatch = '사이드 네비 검색 매칭 강조(빨강)';
+  SThemeTokenNavResizeBar = '사이드 네비 리사이즈 드래그 막대(라이트=짙은 회색/다크=밝은 회색)';
+  SThemeTokenTabActiveFg = '활성 탭 글자';
+  SThemeTokenTabInactiveFg = '비활성 탭 글자';
+  SThemeTokenTabBorder = '탭 테두리';
+  SThemeTokenSplitterLine = '스플리터·리사이즈 그립 경계선';
+  SThemeTokenSplitterHover = '스플리터 호버·드래그 표시(잡을 수 있는 경계에 뜨는 선)';
+  SThemeTokenScrollbarTrack = '스크롤바 트랙';
+  SThemeTokenScrollbarThumb = '스크롤바 thumb';
+  SThemeTokenScrollbarThumbHover = 'thumb 호버';
+  SThemeTokenScrollbarButton = '스크롤바 화살표 버튼 배경';
+  SThemeTokenScrollbarThumbPressed = 'thumb/화살표 눌림·강조';
+  SThemeTokenMenuBg = '메뉴 배경';
+  SThemeTokenMenuItemFg = '메뉴 항목 글자';
+  SThemeTokenMenuItemHoverBg = '메뉴 항목 호버 배경';
+  SThemeTokenMenuItemDisabledFg = '비활성 메뉴 글자';
+  SThemeTokenMenuSeparator = '메뉴 구분선';
+  SThemeTokenInputBg = '입력 컨트롤 배경';
+  SThemeTokenInputFg = '입력 글자';
+  SThemeTokenInputBorder = '입력 테두리';
+  SThemeTokenInputBorderFocus = '포커스 입력 테두리';
+  SThemeTokenInputBorderHover = '호버 입력 테두리';
+  SThemeTokenInputPlaceholder = '플레이스홀더 글자';
+  SThemeTokenButtonFg = '버튼 글자';
+  SThemeTokenButtonBorder = '버튼 테두리';
+  SThemeTokenButtonDisabledBg = '비활성 버튼 배경';
+  SThemeTokenButtonDisabledFg = '비활성 버튼 글자';
+  SThemeTokenButtonDefaultBg = '기본(default) 버튼 배경';
+  SThemeTokenButtonDefaultFg = '기본(default) 버튼 글자';
+  SThemeTokenButtonDefaultBorder = '기본(default) 버튼 테두리';
+  SThemeTokenFocus = '포커스 표시 링';
+  SThemeTokenRequiredMark = '필수 라벨 별표(*) 색';
+  SThemeTokenRequiredBorder = '필수 입력 컨트롤 테두리';
+  SThemeTokenStatusbarBg = '상태바 배경';
+  SThemeTokenStatusbarFg = '상태바 글자';
+  SThemeTokenStatusbarFgDim = '상태바 흐린 글자';
+  SThemeTokenStatusbarBorder = '상태바 테두리';
+  SThemeTokenTooltipBg = '툴팁 배경';
+  SThemeTokenTooltipFg = '툴팁 글자';
+  SThemeTokenTooltipBorder = '툴팁 테두리';
+  SThemeTokenInspectorBg = '인스펙터 배경';
+  SThemeTokenInspectorSplitter = '이름/값 스플리터';
+  SThemeTokenInspectorGrid = '행 격자선';
+  SThemeTokenInspectorGutter = '좌측 거터 배경';
+  SThemeTokenInspectorGutterEdge = '거터 경계선';
+  SThemeTokenInspectorHeaderBg = '헤더 배경';
+  SThemeTokenInspectorHeaderFg = '헤더 글자';
+  SThemeTokenInspectorCategory = '카테고리 행 배경';
+  SThemeTokenInspectorSelected = '선택 행 강조색';
+  SThemeTokenInspectorHot = '호버 행 강조색';
+  SThemeTokenInspectorName = '프로퍼티 이름 글자';
+  SThemeTokenInspectorReadonly = '읽기전용 이름 글자';
+  SThemeTokenInspectorSubprop = '하위 프로퍼티 이름 글자';
+  SThemeTokenInspectorValue = '값 글자';
+  SThemeTokenInspectorValueNondefault = '기본값과 다른 값 글자';
+  SThemeTokenInspectorChipBorder = '색상칩 테두리';
+  SThemeTokenInspectorTabActive = '활성 탭 배경';
+  SThemeTokenInspectorTabInactive = '비활성 탭 배경';
+  SThemeTokenInspectorTabFg = '탭 글자';
+  SThemeTokenChartPaperBg = '차트 전체 배경(용지)';
+  SThemeTokenChartPlotBg = '플롯 영역 배경';
+  SThemeTokenChartAxis = '축선';
+  SThemeTokenChartGrid = '격자선';
+  SThemeTokenChartLabel = '축 눈금 라벨';
+  SThemeTokenChartTitle = '차트 제목';
+  SThemeTokenChartSubtitle = '차트 부제';
+  SThemeTokenChartBorder = '플롯 영역 테두리';
+  SThemeTokenChartLegendFg = '범례 글자';
+  SThemeTokenChartLegendBorder = '범례 테두리';
+  SThemeTokenContentBg = '콘텐츠 패널 배경';
+  SThemeTokenContentTitleBg = '콘텐츠 패널 헤더 제목 바 배경';
+  SThemeTokenContentTitleFg = '콘텐츠 패널 헤더 제목 글자';
+  SThemeTokenContentDescFg = '콘텐츠 패널 헤더 설명 글자(HTML 기본색)';
+  SThemeTokenContentDivider = '콘텐츠 패널 헤더/본문 구분선';
+  SThemeTokenToggleFg = '확장/축소 chevron 색';
+  SThemeTokenToggleBorder = '확장/축소 원 테두리';
+  SThemeTokenToggleHoverBg = '확장/축소 원 호버 배경';
+  SThemeTokenSplitpanelHeaderBg = '분할 패널 헤더 스트립 배경';
+  SThemeTokenSplitpanelHeaderFg = '분할 패널 헤더 캡션 글자';
+  SThemeTokenSplitpanelFooterBg = '분할 패널 푸터 스트립 배경';
+  SThemeTokenSplitpanelFooterFg = '분할 패널 푸터 캡션 글자';
+  SThemeTokenSplitpanelDivider = '분할 패널 헤더/푸터 구분선';
+  SThemeTokenSplitpanelPaneBg = '분할 패널 pane 배경';
+  SThemeVariantRegisterFailedFormat = '[Theme] 테마 변형 등록 실패 — 베이스 테마 없음: %s';
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.IOUtils,
+  System.Generics.Defaults,
+  SCColor,
+  SCEncoding,
+  SCGlobal,
+  SCJson,
+  SCLang,
+  SCPalette,
+  SCSettings,
+  SCUtils;
+{$ENDREGION}
+
+var
+  // 팔레트 세대 카운터. TSCThemeManager.NotifyChanged 에서 증가.
+  GThemeGen: Integer = 0;
+
+type
+  TThemeTokenDef = record
+    Key: string;
+    Hex: string;
+  end;
+
+  TThemeMetricDef = record
+    Key: string;
+    Value: string;
+  end;
+
+  /// <summary>
+  ///   스코프 토큰 카탈로그 항목 — 토큰 키 + 폴백 부모 + 설명.
+  ///   Fallback 은 베이스 토큰 또는 또 다른 카탈로그 토큰을 가리킨다.
+  /// </summary>
+  TThemeCatalogEntry = record
+    Key: string;
+    Fallback: string;
+    Desc: PResStringRec;
+  end;
+
+const
+  { 내장 기본 Dark 테마 — data/themes/dark.json 과 1:1 동일.
+    외부 테마 파일이 없거나 일부 키를 누락해도 이 테이블이 색상을 보장한다. }
+  CBuiltinDark: array[0..52] of TThemeTokenDef = (
+    (Key: 'bg';              Hex: '#1E1E1E'),
+    (Key: 'bg.secondary';    Hex: '#252526'),
+    (Key: 'bg.tertiary';     Hex: '#2D2D2D'),
+    (Key: 'bg.card';         Hex: '#252526'),
+    (Key: 'bg.input';        Hex: '#3C3C3C'),
+    (Key: 'bg.disabled';     Hex: '#2D2D2D'),
+    (Key: 'panel.bg';        Hex: '#252526'),
+    (Key: 'selection';       Hex: '#264F78'),
+    (Key: 'selection.text';  Hex: '#FFFFFF'),
+    (Key: 'caption.bg';      Hex: '#1A1A1A'),
+    (Key: 'tab.bar';         Hex: '#252526'),
+    (Key: 'tab.active';      Hex: '#1E1E1E'),
+    (Key: 'tab.inactive';    Hex: '#2D2D2D'),
+    (Key: 'tab.hover';       Hex: '#37373D'),
+    (Key: 'text';            Hex: '#D4D4D4'),
+    (Key: 'text.secondary';  Hex: '#808080'),
+    (Key: 'text.disabled';   Hex: '#5A5A5A'),
+    (Key: 'text.inverse';    Hex: '#FFFFFF'),
+    (Key: 'text.link';       Hex: '#4FC1FF'),
+    (Key: 'border';          Hex: '#3C3C3C'),
+    (Key: 'border.subtle';   Hex: '#2D2D2D'),
+    (Key: 'border.strong';   Hex: '#444444'),
+    (Key: 'border.focus';    Hex: '#0078D4'),
+    (Key: 'border.emphasis'; Hex: '#9CA3AF'),   // 테마 무관 시각 강조용 회색(리사이즈 그립 등) — 어두운 배경에서 밝은 회색
+    (Key: 'accent';          Hex: '#0078D4'),
+    (Key: 'accent.hover';    Hex: '#106EBE'),
+    (Key: 'accent.pressed';  Hex: '#005A9E'),
+    (Key: 'accent.subtle';   Hex: '#264F78'),
+    (Key: 'control.bg';      Hex: '#3C3C3C'),
+    (Key: 'control.text';    Hex: '#CCCCCC'),
+    (Key: 'button.bg';       Hex: '#333333'),
+    (Key: 'button.hover';    Hex: '#3E3E42'),
+    (Key: 'button.pressed';  Hex: '#2A2A2E'),
+    (Key: 'button.primary';  Hex: '#0078D4'),
+    (Key: 'status.success';  Hex: '#4EC9B0'),
+    (Key: 'status.warning';  Hex: '#CCA700'),
+    (Key: 'status.danger';   Hex: '#F44747'),
+    (Key: 'scrollbar';       Hex: '#424242'),
+    (Key: 'scrollbar.hover'; Hex: '#555555'),
+    (Key: 'splitter';        Hex: '#1E1E1E'),
+    // 주의: 호버·끌기 표시는 강조색(파랑)이 아니라 회색이다.
+    (Key: 'splitter.hover';  Hex: '#7A7A7A'),
+    (Key: 'shadow';          Hex: '#000000'),
+    (Key: 'window.border';   Hex: '#555555'),
+    (Key: 'syntax.keyword';      Hex: '#C678DD'),
+    (Key: 'syntax.string';       Hex: '#98C379'),
+    (Key: 'syntax.number';       Hex: '#D19A66'),
+    (Key: 'syntax.function';     Hex: '#61AFEF'),
+    (Key: 'syntax.type';         Hex: '#E5C07B'),
+    (Key: 'syntax.operator';     Hex: '#56B6C2'),
+    (Key: 'syntax.variable';     Hex: '#E06C75'),
+    (Key: 'syntax.directive';    Hex: '#7F848E'),
+    { 콘텐츠 패널 제목 바 — 패널(#252526)보다 한 톤 밝은 슬레이트 바 + 밝은 글자 }
+    (Key: 'content.title.bg';    Hex: '#34383F'),
+    (Key: 'content.title.fg';    Hex: '#F5F5F5')
+  );
+
+  { 내장 기본 Light 테마 — data/themes/light.json 과 1:1 동일. }
+  CBuiltinLight: array[0..52] of TThemeTokenDef = (
+    (Key: 'bg';              Hex: '#FFFFFF'),
+    (Key: 'bg.secondary';    Hex: '#F3F3F3'),
+    (Key: 'bg.tertiary';     Hex: '#E8E8E8'),
+    (Key: 'bg.card';         Hex: '#FFFFFF'),
+    (Key: 'bg.input';        Hex: '#FFFFFF'),
+    (Key: 'bg.disabled';     Hex: '#F0F0F0'),
+    (Key: 'panel.bg';        Hex: '#F3F3F3'),
+    (Key: 'selection';       Hex: '#D0E8FF'),
+    (Key: 'selection.text';  Hex: '#1E1E1E'),
+    (Key: 'caption.bg';      Hex: '#F3F3F3'),
+    (Key: 'tab.bar';         Hex: '#F3F3F3'),
+    (Key: 'tab.active';      Hex: '#FFFFFF'),
+    (Key: 'tab.inactive';    Hex: '#ECECEC'),
+    (Key: 'tab.hover';       Hex: '#E8E8E8'),
+    (Key: 'text';            Hex: '#1E1E1E'),
+    (Key: 'text.secondary';  Hex: '#6E6E6E'),
+    (Key: 'text.disabled';   Hex: '#A0A0A0'),
+    (Key: 'text.inverse';    Hex: '#FFFFFF'),
+    (Key: 'text.link';       Hex: '#0066CC'),
+    { 주의: 테두리는 한 단계 옅게 둔다 — #BDBDBD·#D6D6D6 이면 탭·패널·분할선마다 선이 진하다. }
+    (Key: 'border';          Hex: '#D9D9D9'),
+    (Key: 'border.subtle';   Hex: '#E6E6E6'),
+    (Key: 'border.strong';   Hex: '#888888'),
+    (Key: 'border.focus';    Hex: '#0078D4'),
+    (Key: 'border.emphasis'; Hex: '#4B5563'),   // 테마 무관 시각 강조용 회색(리사이즈 그립 등) — 밝은 배경에서 짙은 회색
+    (Key: 'accent';          Hex: '#0078D4'),
+    (Key: 'accent.hover';    Hex: '#005A9E'),
+    (Key: 'accent.pressed';  Hex: '#004578'),
+    (Key: 'accent.subtle';   Hex: '#D0E8FF'),
+    (Key: 'control.bg';      Hex: '#FFFFFF'),
+    (Key: 'control.text';    Hex: '#1E1E1E'),
+    (Key: 'button.bg';       Hex: '#E1E1E1'),
+    (Key: 'button.hover';    Hex: '#D4D4D4'),
+    (Key: 'button.pressed';  Hex: '#C0C0C0'),
+    (Key: 'button.primary';  Hex: '#0078D4'),
+    (Key: 'status.success';  Hex: '#107C10'),
+    (Key: 'status.warning';  Hex: '#9D5D00'),
+    (Key: 'status.danger';   Hex: '#D32F2F'),
+    (Key: 'scrollbar';       Hex: '#AEAEAE'),
+    (Key: 'scrollbar.hover'; Hex: '#888888'),
+    (Key: 'splitter';        Hex: '#C6C6C6'),
+    (Key: 'splitter.hover';  Hex: '#666666'),
+    (Key: 'shadow';          Hex: '#000000'),
+    (Key: 'window.border';   Hex: '#6F6F6F'),
+    (Key: 'syntax.keyword';      Hex: '#A626A4'),
+    (Key: 'syntax.string';       Hex: '#50A14F'),
+    (Key: 'syntax.number';       Hex: '#986801'),
+    (Key: 'syntax.function';     Hex: '#4078F2'),
+    (Key: 'syntax.type';         Hex: '#C18401'),
+    (Key: 'syntax.operator';     Hex: '#0184BC'),
+    (Key: 'syntax.variable';     Hex: '#E45649'),
+    (Key: 'syntax.directive';    Hex: '#A0A1A7'),
+    { 콘텐츠 패널 제목 바 — 짙은 슬레이트 그레이 바 + 흰색 글자(라이트 테마 대비 강조) }
+    (Key: 'content.title.bg';    Hex: '#37414A'),
+    (Key: 'content.title.fg';    Hex: '#FFFFFF')
+  );
+
+  { 내장 기본 metric — Dark/Light 공통. 준거: Windows 11 / WinUI. }
+  CBuiltinMetrics: array[0..29] of TThemeMetricDef = (
+    (Key: 'font.family';      Value: 'Segoe UI'),
+    (Key: 'font.family.mono'; Value: 'Cascadia Mono, Consolas'),
+    (Key: 'font.size';        Value: '9'),
+    (Key: 'font.size.small';  Value: '8'),
+    (Key: 'font.size.large';  Value: '11'),
+    (Key: 'spacing.xs';       Value: '2'),
+    (Key: 'spacing.sm';       Value: '4'),
+    (Key: 'spacing.md';       Value: '8'),
+    (Key: 'spacing.lg';       Value: '12'),
+    (Key: 'spacing.xl';       Value: '16'),
+    (Key: 'radius.sm';        Value: '2'),
+    (Key: 'radius.md';        Value: '4'),
+    (Key: 'radius.lg';        Value: '8'),
+    (Key: 'radius.full';      Value: '9999'),
+    { 컨트롤 높이 — WinUI 타깃 규칙: 최소 40x40, 단 폭 120 이상이면 높이 32 로 완화. }
+    (Key: 'control.height.sm'; Value: '24'),
+    (Key: 'control.height.md'; Value: '32'),
+    (Key: 'control.height.lg'; Value: '40'),
+    { 컨트롤 좌우 안쪽 여백 — 밀도 단계별. 지금까지 컨트롤마다 6/8 로 흩어져 있었다. }
+    (Key: 'pad.control.sm';   Value: '6'),
+    (Key: 'pad.control.md';   Value: '8'),
+    (Key: 'pad.control.lg';   Value: '12'),
+    { 클릭 판정 최소 변(px). 시각 크기와 별개 — 판정만 넓힌다. }
+    (Key: 'hit.min';           Value: '40'),
+    { 모션 — 현재 코드가 이미 쓰는 값을 성문화(접기 애니메이션 5곳이 160/200). }
+    (Key: 'motion.duration.fast';   Value: '160'),
+    (Key: 'motion.duration.normal'; Value: '200'),
+    { 타입 램프(px). 주의: VCL Font.Size 는 pt 라 쓰는 자리에서 변환한다(pt = px * 72 / 96). }
+    (Key: 'type.caption';      Value: '12'),
+    (Key: 'type.body';         Value: '14'),
+    (Key: 'type.body.large';   Value: '18'),
+    (Key: 'type.subtitle';     Value: '20'),
+    (Key: 'type.title';        Value: '28'),
+    (Key: 'type.title.large';  Value: '40'),
+    (Key: 'type.display';      Value: '68')
+  );
+
+  { 스코프 토큰 카탈로그 — 컨트롤·요소·상태 단위 세분화 토큰의 단일 소스.
+    각 항목의 Fallback 은 베이스 토큰(내장 41) 또는 또 다른 카탈로그 토큰을
+    가리킨다. 테마가 스코프 토큰을 정의하지 않으면 이 폴백을 따라 해석된다.
+    Phase C(컨트롤 마이그레이션)에서 컨트롤이 채택하며 점진 확장된다. }
+  CScopedTokens: array[0..126] of TThemeCatalogEntry = (
+    { 디자인 지면 }
+    (Key: 'canvas.bg'; Fallback: 'bg.tertiary'; Desc: @SThemeTokenCanvasBg),
+
+    { 도킹 패널 }
+    (Key: 'dock.caption.bg'; Fallback: 'bg.tertiary'; Desc: @SThemeTokenDockCaptionBg),
+
+    { 캡션바 — 비활성 창. 주의: 폴백은 'bg' — 밝음에선 흰색, 어둠에선 활성(#1A1A1A)보다 밝은 #1E1E1E 라 활성 창이 한눈에 갈린다. }
+    (Key: 'caption.bg.inactive'; Fallback: 'bg'; Desc: @SThemeTokenCaptionBgInactive),
+
+    { 그리드 (TSCGrid FColors 전체 매핑) }
+    (Key: 'grid.bg'; Fallback: 'panel.bg'; Desc: @SThemeTokenGridBg),
+    (Key: 'grid.row.alt.bg'; Fallback: 'grid.bg'; Desc: @SThemeTokenGridRowAltBg),
+    (Key: 'grid.row.hover.bg'; Fallback: 'bg.tertiary'; Desc: @SThemeTokenGridRowHoverBg),
+    (Key: 'grid.row.selected.bg'; Fallback: 'selection'; Desc: @SThemeTokenGridRowSelectedBg),
+    (Key: 'grid.row.selected.fg'; Fallback: 'selection.text'; Desc: @SThemeTokenGridRowSelectedFg),
+    (Key: 'grid.row.inserted.bg'; Fallback: 'status.success'; Desc: @SThemeTokenGridRowInsertedBg),
+    (Key: 'grid.cell.fg'; Fallback: 'text'; Desc: @SThemeTokenGridCellFg),
+    (Key: 'grid.cell.deleted.fg'; Fallback: 'text.disabled'; Desc: @SThemeTokenGridCellDeletedFg),
+    (Key: 'grid.cell.modified.bg'; Fallback: 'accent.subtle'; Desc: @SThemeTokenGridCellModifiedBg),
+    (Key: 'grid.cell.null.bg'; Fallback: 'accent'; Desc: @SThemeTokenGridCellNullBg),
+    (Key: 'grid.cell.null.fg'; Fallback: 'accent.subtle'; Desc: @SThemeTokenGridCellNullFg),
+    (Key: 'grid.line'; Fallback: 'border.subtle'; Desc: @SThemeTokenGridLine),
+    (Key: 'grid.header.bg'; Fallback: 'grid.bg'; Desc: @SThemeTokenGridHeaderBg),
+    (Key: 'grid.header.fg'; Fallback: 'text.secondary'; Desc: @SThemeTokenGridHeaderFg),
+    (Key: 'grid.header.line'; Fallback: 'border'; Desc: @SThemeTokenGridHeaderLine),
+    (Key: 'grid.focus.border'; Fallback: 'border.strong'; Desc: @SThemeTokenGridFocusBorder),
+    (Key: 'grid.indicator.modified'; Fallback: 'accent'; Desc: @SThemeTokenGridIndicatorModified),
+    (Key: 'grid.editor.bg'; Fallback: 'bg.input'; Desc: @SThemeTokenGridEditorBg),
+    (Key: 'grid.editor.fg'; Fallback: 'text'; Desc: @SThemeTokenGridEditorFg),
+    (Key: 'grid.navbar.bg'; Fallback: 'bg.tertiary'; Desc: @SThemeTokenGridNavbarBg),
+    (Key: 'grid.navbar.border'; Fallback: 'border.strong'; Desc: @SThemeTokenGridNavbarBorder),
+    (Key: 'grid.navbar.fg'; Fallback: 'text.secondary'; Desc: @SThemeTokenGridNavbarFg),
+    { 네비게이터 / 트리 }
+    (Key: 'nav.bg'; Fallback: 'panel.bg'; Desc: @SThemeTokenNavBg),
+    (Key: 'nav.item.fg'; Fallback: 'text'; Desc: @SThemeTokenNavItemFg),
+    (Key: 'nav.item.hover.bg'; Fallback: 'bg.tertiary'; Desc: @SThemeTokenNavItemHoverBg),
+    (Key: 'nav.item.selected.bg'; Fallback: 'selection'; Desc: @SThemeTokenNavItemSelectedBg),
+    (Key: 'nav.item.selected.fg'; Fallback: 'selection.text'; Desc: @SThemeTokenNavItemSelectedFg),
+    (Key: 'nav.group.fg'; Fallback: 'text.secondary'; Desc: @SThemeTokenNavGroupFg),
+    (Key: 'nav.accent'; Fallback: 'accent'; Desc: @SThemeTokenNavAccent),
+    (Key: 'nav.badge.bg'; Fallback: 'bg.tertiary'; Desc: @SThemeTokenNavBadgeBg),
+    (Key: 'nav.badge.fg'; Fallback: 'text.secondary'; Desc: @SThemeTokenNavBadgeFg),
+    (Key: 'nav.search.bg'; Fallback: 'bg'; Desc: @SThemeTokenNavSearchBg),
+    (Key: 'nav.search.match'; Fallback: 'status.danger'; Desc: @SThemeTokenNavSearchMatch),
+    (Key: 'nav.resize.bar'; Fallback: 'border.emphasis'; Desc: @SThemeTokenNavResizeBar),
+    { 탭 }
+    (Key: 'tab.active.fg'; Fallback: 'text'; Desc: @SThemeTokenTabActiveFg),
+    (Key: 'tab.inactive.fg'; Fallback: 'text.secondary'; Desc: @SThemeTokenTabInactiveFg),
+    (Key: 'tab.border'; Fallback: 'border'; Desc: @SThemeTokenTabBorder),
+    { 스플리터 }
+    (Key: 'splitter.line'; Fallback: 'border'; Desc: @SThemeTokenSplitterLine),
+    (Key: 'splitter.hover'; Fallback: 'border.emphasis'; Desc: @SThemeTokenSplitterHover),
+    { 스크롤바 }
+    (Key: 'scrollbar.track'; Fallback: 'bg.secondary'; Desc: @SThemeTokenScrollbarTrack),
+    (Key: 'scrollbar.thumb'; Fallback: 'scrollbar'; Desc: @SThemeTokenScrollbarThumb),
+    (Key: 'scrollbar.thumb.hover'; Fallback: 'scrollbar.hover'; Desc: @SThemeTokenScrollbarThumbHover),
+    (Key: 'scrollbar.button'; Fallback: 'control.bg'; Desc: @SThemeTokenScrollbarButton),
+    (Key: 'scrollbar.thumb.pressed'; Fallback: 'text.secondary'; Desc: @SThemeTokenScrollbarThumbPressed),
+    { 메뉴 }
+    (Key: 'menu.bg'; Fallback: 'bg.secondary'; Desc: @SThemeTokenMenuBg),
+    (Key: 'menu.item.fg'; Fallback: 'text'; Desc: @SThemeTokenMenuItemFg),
+    (Key: 'menu.item.hover.bg'; Fallback: 'accent.subtle'; Desc: @SThemeTokenMenuItemHoverBg),
+    (Key: 'menu.item.disabled.fg'; Fallback: 'text.disabled'; Desc: @SThemeTokenMenuItemDisabledFg),
+    (Key: 'menu.separator'; Fallback: 'border.subtle'; Desc: @SThemeTokenMenuSeparator),
+    { 입력 컨트롤 }
+    (Key: 'input.bg'; Fallback: 'bg.input'; Desc: @SThemeTokenInputBg),
+    (Key: 'input.fg'; Fallback: 'text'; Desc: @SThemeTokenInputFg),
+    (Key: 'input.border'; Fallback: 'border'; Desc: @SThemeTokenInputBorder),
+    (Key: 'input.border.focus'; Fallback: 'border.focus'; Desc: @SThemeTokenInputBorderFocus),
+    (Key: 'input.border.hover'; Fallback: 'border.strong'; Desc: @SThemeTokenInputBorderHover),
+    (Key: 'input.placeholder'; Fallback: 'text.disabled'; Desc: @SThemeTokenInputPlaceholder),
+    { 버튼 (button.bg/hover/pressed/primary 는 내장 베이스 토큰) }
+    (Key: 'button.fg'; Fallback: 'control.text'; Desc: @SThemeTokenButtonFg),
+    (Key: 'button.border'; Fallback: 'border'; Desc: @SThemeTokenButtonBorder),
+    (Key: 'button.disabled.bg'; Fallback: 'bg.disabled'; Desc: @SThemeTokenButtonDisabledBg),
+    (Key: 'button.disabled.fg'; Fallback: 'text.disabled'; Desc: @SThemeTokenButtonDisabledFg),
+    (Key: 'button.default.bg'; Fallback: 'accent.subtle'; Desc: @SThemeTokenButtonDefaultBg),
+    (Key: 'button.default.fg'; Fallback: 'text.link'; Desc: @SThemeTokenButtonDefaultFg),
+    (Key: 'button.default.border'; Fallback: 'border'; Desc: @SThemeTokenButtonDefaultBorder),
+    { 포커스 }
+    (Key: 'focus'; Fallback: 'border.focus'; Desc: @SThemeTokenFocus),
+    { 필수 입력 강조 }
+    (Key: 'required.mark'; Fallback: 'status.danger'; Desc: @SThemeTokenRequiredMark),
+    (Key: 'required.border'; Fallback: 'status.danger'; Desc: @SThemeTokenRequiredBorder),
+    { 상태바 }
+    (Key: 'statusbar.bg'; Fallback: 'bg.secondary'; Desc: @SThemeTokenStatusbarBg),
+    (Key: 'statusbar.fg'; Fallback: 'text'; Desc: @SThemeTokenStatusbarFg),
+    (Key: 'statusbar.fg.dim'; Fallback: 'text.secondary'; Desc: @SThemeTokenStatusbarFgDim),
+    (Key: 'statusbar.border'; Fallback: 'border'; Desc: @SThemeTokenStatusbarBorder),
+    { 툴팁 }
+    (Key: 'tooltip.bg'; Fallback: 'bg.card'; Desc: @SThemeTokenTooltipBg),
+    (Key: 'tooltip.fg'; Fallback: 'text'; Desc: @SThemeTokenTooltipFg),
+    (Key: 'tooltip.border'; Fallback: 'border.strong'; Desc: @SThemeTokenTooltipBorder),
+    { 오브젝트 인스펙터 (TSCObjectInspector — 폴백은 컨트롤의 ThemeColorOr 기본값과 동일하다) }
+    (Key: 'inspector.bg'; Fallback: 'bg'; Desc: @SThemeTokenInspectorBg),
+    (Key: 'inspector.splitter'; Fallback: 'border'; Desc: @SThemeTokenInspectorSplitter),
+    (Key: 'inspector.grid'; Fallback: 'border.subtle'; Desc: @SThemeTokenInspectorGrid),
+    (Key: 'inspector.gutter'; Fallback: 'bg.secondary'; Desc: @SThemeTokenInspectorGutter),
+    (Key: 'inspector.gutter.edge'; Fallback: 'border'; Desc: @SThemeTokenInspectorGutterEdge),
+    (Key: 'inspector.header.bg'; Fallback: 'bg.secondary'; Desc: @SThemeTokenInspectorHeaderBg),
+    (Key: 'inspector.header.fg'; Fallback: 'text.secondary'; Desc: @SThemeTokenInspectorHeaderFg),
+    (Key: 'inspector.header.line'; Fallback: 'border'; Desc: @SThemeTokenGridHeaderLine),
+    (Key: 'inspector.category'; Fallback: 'bg.tertiary'; Desc: @SThemeTokenInspectorCategory),
+    (Key: 'inspector.selected'; Fallback: 'accent'; Desc: @SThemeTokenInspectorSelected),
+    (Key: 'inspector.hot'; Fallback: 'border'; Desc: @SThemeTokenInspectorHot),
+    (Key: 'inspector.name'; Fallback: 'text'; Desc: @SThemeTokenInspectorName),
+    (Key: 'inspector.readonly'; Fallback: 'text.disabled'; Desc: @SThemeTokenInspectorReadonly),
+    (Key: 'inspector.subprop'; Fallback: 'text.link'; Desc: @SThemeTokenInspectorSubprop),
+    (Key: 'inspector.value'; Fallback: 'text'; Desc: @SThemeTokenInspectorValue),
+    (Key: 'inspector.value.nondefault'; Fallback: 'text'; Desc: @SThemeTokenInspectorValueNondefault),
+    (Key: 'inspector.chip.border'; Fallback: 'border.strong'; Desc: @SThemeTokenInspectorChipBorder),
+    (Key: 'inspector.tab.active'; Fallback: 'bg'; Desc: @SThemeTokenInspectorTabActive),
+    (Key: 'inspector.tab.inactive'; Fallback: 'tab.bar'; Desc: @SThemeTokenInspectorTabInactive),
+    (Key: 'inspector.tab.fg'; Fallback: 'text'; Desc: @SThemeTokenInspectorTabFg),
+    (Key: 'inspector.tab.border'; Fallback: 'border'; Desc: @SThemeTokenTabBorder),
+
+    { 차트 (TCPChart 의 TCPLayout 색 매핑).
+      주의: 데이터 계열 색(colorway)은 여기 없다 — 계열 구분은 테마가 아니라 데이터 표현의
+      일부이고, 팔레트는 CP_COLORWAY / Layout.Colorway 가 소유한다. 테마가 바꾸는 것은
+      차트를 '감싸는' 색(배경·축·격자·라벨)뿐이다. }
+    (Key: 'chart.paper.bg'; Fallback: 'panel.bg'; Desc: @SThemeTokenChartPaperBg),
+    (Key: 'chart.plot.bg'; Fallback: 'chart.paper.bg'; Desc: @SThemeTokenChartPlotBg),
+    (Key: 'chart.axis'; Fallback: 'border.strong'; Desc: @SThemeTokenChartAxis),
+    (Key: 'chart.grid'; Fallback: 'border.subtle'; Desc: @SThemeTokenChartGrid),
+    (Key: 'chart.label'; Fallback: 'text.secondary'; Desc: @SThemeTokenChartLabel),
+    (Key: 'chart.title'; Fallback: 'text'; Desc: @SThemeTokenChartTitle),
+    (Key: 'chart.subtitle'; Fallback: 'text.secondary'; Desc: @SThemeTokenChartSubtitle),
+    (Key: 'chart.border'; Fallback: 'border'; Desc: @SThemeTokenChartBorder),
+    (Key: 'chart.legend.fg'; Fallback: 'text'; Desc: @SThemeTokenChartLegendFg),
+    (Key: 'chart.legend.border'; Fallback: 'border.subtle'; Desc: @SThemeTokenChartLegendBorder),
+
+    { 콘텐츠 패널 (TSCContentPanel) }
+    (Key: 'content.bg'; Fallback: 'panel.bg'; Desc: @SThemeTokenContentBg),
+    (Key: 'content.title.bg'; Fallback: 'content.bg'; Desc: @SThemeTokenContentTitleBg),
+    (Key: 'content.title.fg'; Fallback: 'text'; Desc: @SThemeTokenContentTitleFg),
+    (Key: 'content.desc.fg'; Fallback: 'text.secondary'; Desc: @SThemeTokenContentDescFg),
+    (Key: 'content.divider'; Fallback: 'border.subtle'; Desc: @SThemeTokenContentDivider),
+
+    { 펼치기/접기 토글 (DrawExpandToggle — 원형 chevron 공유 헬퍼) }
+    (Key: 'toggle.fg'; Fallback: 'text.secondary'; Desc: @SThemeTokenToggleFg),
+    (Key: 'toggle.border'; Fallback: 'border.subtle'; Desc: @SThemeTokenToggleBorder),
+    (Key: 'toggle.hover.bg'; Fallback: 'bg.tertiary'; Desc: @SThemeTokenToggleHoverBg),
+
+    { 분할 패널 (TSCSplitPanel — 헤더/푸터 스트립 + 루트 2분할) }
+    (Key: 'splitpanel.header.bg'; Fallback: 'bg.secondary'; Desc: @SThemeTokenSplitpanelHeaderBg),
+    (Key: 'splitpanel.header.fg'; Fallback: 'text'; Desc: @SThemeTokenSplitpanelHeaderFg),
+    (Key: 'splitpanel.footer.bg'; Fallback: 'bg.secondary'; Desc: @SThemeTokenSplitpanelFooterBg),
+    (Key: 'splitpanel.footer.fg'; Fallback: 'text.secondary'; Desc: @SThemeTokenSplitpanelFooterFg),
+    (Key: 'splitpanel.divider'; Fallback: 'border'; Desc: @SThemeTokenSplitpanelDivider),
+    (Key: 'splitpanel.pane.bg'; Fallback: 'bg'; Desc: @SThemeTokenSplitpanelPaneBg),
+
+    { 비교(diff) — TSCDiffViewer. 폴백은 진한 상태색이라 그대로 줄 배경에 쓰지 않는다
+      (호출부가 'bg' 와 섞어 옅게 만든다 — SCDiffViewer 참조). }
+    (Key: 'diff.added.line'; Fallback: 'status.success'; Desc: @SThemeTokenDiffAddedLine),
+    (Key: 'diff.added.text'; Fallback: 'status.success'; Desc: @SThemeTokenDiffAddedText),
+    (Key: 'diff.changed'; Fallback: 'status.warning'; Desc: @SThemeTokenDiffChanged),
+    (Key: 'diff.hatch'; Fallback: 'border'; Desc: @SThemeTokenDiffHatch),
+    { 이동한 줄 — 추가(녹)·삭제(적)·수정(황)과 겹치지 않고 선택(청)과도 갈리는 보라. 밝음·어둠 내장 테이블 모두에 있는 토큰이다. }
+    (Key: 'diff.moved'; Fallback: 'syntax.keyword'; Desc: @SThemeTokenDiffMoved),
+    (Key: 'diff.removed.line'; Fallback: 'status.danger'; Desc: @SThemeTokenDiffRemovedLine),
+    (Key: 'diff.removed.text'; Fallback: 'status.danger'; Desc: @SThemeTokenDiffRemovedText)
+  );
+
+/// <summary>
+///   내장 기본 테마 테이블에서 색상을 조회합니다.
+/// </summary>
+/// <param name="AKey">
+///   색상 토큰 키
+/// </param>
+/// <param name="AIsDark">
+///   True 면 Dark, False 면 Light 테이블 조회
+/// </param>
+/// <param name="AColor">
+///   발견 시 색상 반환
+/// </param>
+/// <returns>
+///   키가 내장 테이블에 있으면 True
+/// </returns>
+function BuiltinColorLookup(const AKey: string; AIsDark: Boolean;
+  out AColor: TColor): Boolean;
+begin
+  if AIsDark then
+  begin
+    for var LDef in CBuiltinDark do
+      if LDef.Key = AKey then
+      begin
+        AColor := WebHexToTColor(LDef.Hex);
+        Exit(True);
+      end;
+  end
+  else
+  begin
+    for var LDef in CBuiltinLight do
+      if LDef.Key = AKey then
+      begin
+        AColor := WebHexToTColor(LDef.Hex);
+        Exit(True);
+      end;
+  end;
+
+  Result := False;
+end;
+
+/// <summary>
+///   규칙 기반 폴백 체인 — 카탈로그 미등록 스코프 토큰에 적용.
+///   원본 키부터 prefix 세그먼트를 오른쪽부터 제거하며 베이스 토큰으로 수렴.
+///   예: 'grid.header.bg' -> ['grid.header.bg', 'grid.bg', 'bg'].
+///   단일 세그먼트(기존 베이스 토큰)는 1-step 체인 -> 기존 동작 불변.
+/// </summary>
+function BuildRuleChain(const AKey: string): TArray<string>;
+var
+  LSegs: TArray<string>;
+  LChain: TList<string>;
+begin
+  LSegs := AKey.Split(['.']);
+  if Length(LSegs) <= 1 then
+  begin
+    Result := [AKey];
+    Exit;
+  end;
+
+  LChain := TList<string>.Create;
+  try
+    var LProp := LSegs[High(LSegs)];
+
+    { property -> 베이스 색상 토큰 매핑. fg 는 베이스 토큰 'text' 로,
+      bg/border/accent 는 동명 베이스 토큰이 존재하므로 그대로. }
+    var LBase := LProp;
+    if LProp = 'fg' then
+      LBase := 'text';
+
+    { 1) 원본 키(정확 일치) }
+    LChain.Add(AKey);
+
+    { 2) prefix 세그먼트를 오른쪽부터 제거 — 'grid.header.bg' -> 'grid.bg' }
+    for var K := High(LSegs) - 1 downto 1 do
+    begin
+      var LCand := LSegs[0];
+      for var J := 1 to K - 1 do
+        LCand := LCand + '.' + LSegs[J];
+      LChain.Add(LCand + '.' + LProp);
+    end;
+
+    { 3) 말단 베이스 토큰 — 내장 기본 테마가 항상 보장 }
+    LChain.Add(LBase);
+
+    Result := LChain.ToArray;
+  finally
+    LChain.Free;
+  end;
+end;
+
+/// <summary>
+///   키가 내장 베이스 토큰(41) 인지 판정합니다.
+/// </summary>
+function IsBaseToken(const AKey: string): Boolean;
+var
+  LDummy: TColor;
+begin
+  Result := BuiltinColorLookup(AKey, True, LDummy);
+end;
+
+/// <summary>
+///   스코프 토큰 카탈로그에서 폴백 부모를 조회합니다.
+/// </summary>
+function CatalogFallback(const AKey: string; out AFallback: string): Boolean;
+begin
+  for var LEntry in CScopedTokens do
+    if LEntry.Key = AKey then
+    begin
+      AFallback := LEntry.Fallback;
+      Exit(True);
+    end;
+
+  Result := False;
+end;
+
+/// <summary>
+///   토큰의 폴백 체인을 생성합니다.
+///   카탈로그에 등록된 토큰은 Fallback 포인터를 따라가고(사이클/깊이 가드),
+///   미등록 토큰은 규칙 기반 체인(BuildRuleChain)으로 해석합니다.
+/// </summary>
+function BuildFallbackChain(const AKey: string): TArray<string>;
+var
+  LChain: TList<string>;
+  LCur: string;
+  LFallback: string;
+  LDepth: Integer;
+begin
+  LChain := TList<string>.Create;
+  try
+    LChain.Add(AKey);
+    LCur := AKey;
+    LDepth := 0;
+
+    { 카탈로그 폴백 포인터를 따라간다. }
+    while CatalogFallback(LCur, LFallback) and (LDepth < 16) do
+    begin
+      if LChain.IndexOf(LFallback) >= 0 then
+        Break;
+
+      LChain.Add(LFallback);
+      LCur := LFallback;
+      Inc(LDepth);
+    end;
+
+    { 카탈로그 체인이 베이스 토큰에서 끝나지 않으면(미등록 스코프 토큰 등)
+      규칙 기반 체인으로 보강. }
+    if not IsBaseToken(LCur) then
+    begin
+      for var LRule in BuildRuleChain(LCur) do
+        if LChain.IndexOf(LRule) < 0 then
+          LChain.Add(LRule);
+    end;
+
+    Result := LChain.ToArray;
+  finally
+    LChain.Free;
+  end;
+end;
+
+{ TThemeData }
+
+constructor TThemeData.Create;
+begin
+  inherited;
+  Colors := TDictionary<string, TColor>.Create;
+  Metrics := TDictionary<string, string>.Create;
+end;
+
+destructor TThemeData.Destroy;
+begin
+  Colors.Free;
+  Metrics.Free;
+  inherited;
+end;
+
+{ TSCThemeManager }
+
+class constructor TSCThemeManager.Create;
+begin
+  FInstance := TSCThemeManager.Create;
+end;
+
+class destructor TSCThemeManager.Destroy;
+begin
+  { finalization 단계 dangling IInterface ref 의 _Release 가 stale 객체 destroy
+    → cascade exception → RTE 217. Clear 로 명시 해제 + try/except 로 swallow. }
+  try
+    if FInstance <> nil then
+    begin
+      try
+        FInstance.FObservers.Clear;
+      except
+        { 주의: 삼키는 것이 의도다 — finalization 중이라 여기서 예외가 새면 RTE 217 로 이어진다.
+          로깅도 하지 않는다: 로거 자신이 이미 정리됐을 수 있다(위 주석 참조). }
+      end;
+
+      FreeAndNil(FInstance);
+    end;
+  except
+  end;
+end;
+
+constructor TSCThemeManager.Create;
+begin
+  inherited;
+  FThemes := TObjectDictionary<string, TThemeData>.Create([doOwnsValues]);
+  FVariants := TDictionary<string, TPair<string, string>>.Create;
+  FObservers := TList<IThemeObserver>.Create;
+  FRemovedInNotify := TDictionary<Pointer, Boolean>.Create;
+  FResolvedCache := TDictionary<string, TColor>.Create;
+end;
+
+destructor TSCThemeManager.Destroy;
+begin
+  FObservers.Free;
+  FRemovedInNotify.Free;
+  FCurrent := nil;
+  FVariants.Free;
+  FThemes.Free;
+  FResolvedCache.Free;
+  inherited;
+end;
+
+function TSCThemeManager.AvailableThemes: TArray<string>;
+begin
+  Result := FThemes.Keys.ToArray;
+  TArray.Sort<string>(Result);
+end;
+
+function TSCThemeManager.ResolveColor(const AKey: string): TColor;
+var
+  LDark: Boolean;
+begin
+  // 테마가 아직 없으면(InitTheme 미호출) Light 로 본다 — 델파이로 새 앱을 만들면 폼이 Light 라,
+  // 아무것도 설정하지 않은 상태의 기본이 Dark 면 SC 컨트롤만 검게 떠서 화면이 깨져 보인다.
+  LDark := (FCurrent <> nil) and FCurrent.IsDark;
+
+  { 폴백 체인 — 가장 구체적인 키부터 베이스 토큰까지. 각 후보를
+    로드된 테마에서 먼저, 없으면 내장 기본 테마에서 조회한다. }
+  for var LCandidate in BuildFallbackChain(AKey) do
+  begin
+    if (FCurrent <> nil) and FCurrent.Colors.TryGetValue(LCandidate, Result) then
+      Exit;
+
+    if BuiltinColorLookup(LCandidate, LDark, Result) then
+      Exit;
+  end;
+
+  { 체인 어디에도 없음 = 코드 측 오타/누락 (테마 파일 문제 아님).
+    진단 로그 + 안전하게 bg 로 폴백. }
+  ODS('[SCTheme] Missing key: ' + AKey);
+  if not BuiltinColorLookup('bg', LDark, Result) then
+    Result := clFuchsia;
+end;
+
+function TSCThemeManager.GetColor(const AKey: string): TColor;
+begin
+  { 해석값 캐시 — Theme() 는 페인트마다 호출되므로 폴백 체인 walk 결과를
+    캐싱한다. 테마 전환 시 NotifyChanged 가 캐시를 비운다. }
+  FCacheLock.Enter;
+  try
+    if FResolvedCache.TryGetValue(AKey, Result) then
+      Exit;
+
+    Result := ResolveColor(AKey);
+    FResolvedCache.AddOrSetValue(AKey, Result);
+  finally
+    FCacheLock.Leave;
+  end;
+end;
+
+function TSCThemeManager.TryGetThemeColor(const AKey: string;
+  out AColor: TColor): Boolean;
+begin
+  { 로드된 테마(내장 베이스 + JSON 오버레이)가 키를 명시적으로 가진 경우만 True.
+    폴백 체인은 거치지 않는다 — 컨트롤의 ThemeColorOr 기본값 판정용. }
+  Result := (FCurrent <> nil) and FCurrent.Colors.TryGetValue(AKey, AColor);
+end;
+
+function TSCThemeManager.ThemeColorOf(const AThemeName, AKey: string;
+  ADefault: TColor): TColor;
+var
+  LData: TThemeData;
+begin
+  { 지정 테마를 활성화하지 않고 색을 해석한다. ResolveColor 와 동일한 폴백
+    체인 로직을 쓰되 FCurrent 대신 명명된 테마를 대상으로 한다. }
+  if (FThemes = nil) or not FThemes.TryGetValue(AThemeName, LData) or (LData = nil) then
+  begin
+    Result := ADefault;
+    Exit;
+  end;
+
+  for var LCandidate in BuildFallbackChain(AKey) do
+  begin
+    if LData.Colors.TryGetValue(LCandidate, Result) then
+      Exit;
+
+    if BuiltinColorLookup(LCandidate, LData.IsDark, Result) then
+      Exit;
+  end;
+
+  Result := ADefault;
+end;
+
+function TSCThemeManager.GetCurrent: TThemeData;
+begin
+  Result := FCurrent;
+end;
+
+function TSCThemeManager.GetCurrentName: string;
+begin
+  Result := FCurrentName;
+end;
+
+function TSCThemeManager.GetThemeCssJs: string;
+var
+  LSB: TStringBuilder;
+  LKeys: TArray<string>;
+begin
+  if FCurrent = nil then
+    Exit('');
+
+  LSB := TStringBuilder.Create(1024);
+  try
+    LSB.Append('(function(){var r=document.documentElement.style;');
+
+    LKeys := FCurrent.Colors.Keys.ToArray;
+    TArray.Sort<string>(LKeys);
+
+    for var I := 0 to High(LKeys) do
+    begin
+      var LCssName := '--sc-' + StringReplace(LKeys[I], '.', '-', [rfReplaceAll]);
+      LSB.Append('r.setProperty(''').Append(LCssName).Append(''',''')
+         .Append(TColorToWebHex(FCurrent.Colors[LKeys[I]])).Append(''');');
+    end;
+
+    LSB.Append('r.setProperty(''--sc-font'',''').Append(SLang('system.font')).Append(''');');
+    LSB.Append('r.setProperty(''--sc-font-mono'',''').Append(SLang('system.font.mono')).Append(''');');
+    LSB.Append('})()');
+    Result := LSB.ToString;
+  finally
+    LSB.Free;
+  end;
+end;
+
+function TSCThemeManager.GetThemeCssVariables: string;
+var
+  LSB: TStringBuilder;
+  LKeys: TArray<string>;
+begin
+  if FCurrent = nil then
+  begin
+    Exit('');
+  end;
+
+  LSB := TStringBuilder.Create(1024);
+  try
+    LSB.Append(':root{');
+    LKeys := FCurrent.Colors.Keys.ToArray;
+    TArray.Sort<string>(LKeys);
+    for var I := 0 to High(LKeys) do
+    begin
+      LSB.Append('--sc-')
+         .Append(StringReplace(LKeys[I], '.', '-', [rfReplaceAll]))
+         .Append(':')
+         .Append(TColorToWebHex(FCurrent.Colors[LKeys[I]]))
+         .Append(';');
+    end;
+    LSB.Append('--sc-font:''').Append(SLang('system.font')).Append(''';');
+    LSB.Append('--sc-font-mono:''').Append(SLang('system.font.mono')).Append(''';');
+    LSB.Append('}');
+
+    { mkdocs Material 스타일 단축키 표시 — 모든 WebView2 페이지에서 <kbd>X</kbd> 사용 시
+      자동으로 일관된 키 캡 스타일이 적용된다. }
+    LSB.Append('kbd{display:inline-block;padding:1px 7px;');
+    LSB.Append('font-family:var(--sc-font-mono);font-size:0.85em;line-height:1.4;');
+    LSB.Append('color:var(--sc-text);background:var(--sc-bg-secondary);');
+    LSB.Append('border:1px solid var(--sc-border);border-bottom-width:2px;');
+    LSB.Append('border-radius:4px;box-shadow:0 1px 0 rgba(0,0,0,0.25);');
+    LSB.Append('white-space:nowrap;vertical-align:middle;min-width:1em;text-align:center;}');
+    LSB.Append('kbd+kbd{margin-left:2px;}');
+    LSB.Append('kbd+kbd::before{content:''+'';display:inline-block;margin:0 4px 0 -2px;');
+    LSB.Append('color:var(--sc-text-dim);font-family:var(--sc-font);font-weight:normal;}');
+
+    Result := LSB.ToString;
+  finally
+    LSB.Free;
+  end;
+end;
+
+procedure TSCThemeManager.Initialize;
+var
+  LName: string;
+begin
+  { 내장 기본 테마(Dark/Light)를 먼저 등록 — data/themes 폴더가 없거나
+    비어 있어도 항상 완전한 테마가 보장된다. 외부 JSON 은 그 위에 오버레이. }
+  LoadBuiltinThemes;
+
+  ScanDirectory(
+    TSCGlobal.GetFullPath('data', 'themes'));
+
+  { 기본은 Light — 델파이로 새 앱을 만들면 폼이 Light 이므로, 아무 설정도 하지 않은
+    상태에서 SC 컨트롤만 검게 뜨지 않도록 한다. Dark 나 커스텀 테마는 설정 또는
+    SetTheme/UseTheme 로 명시 선택한다. }
+  LName := TSCSettings.Instance.GetStr('app', 'theme', 'light');
+
+  { 'dark'/'light' 는 대소문자 무관하게 내장 테마로, 그 외 이름은 등록된 테마
+    (data/themes 의 JSON, 코어 팔레트 테마 등)에서 그대로 찾는다.
+    종전에는 'light' 가 아닌 모든 이름을 Dark 로 뭉개서 커스텀 테마 설정이 무시됐다. }
+  if SameText(LName, 'dark') then
+  begin
+    LName := 'Dark';
+  end
+  else
+  if SameText(LName, 'light') then
+  begin
+    LName := 'Light';
+  end;
+
+  if not FThemes.ContainsKey(LName) then
+  begin
+    LName := 'Light';   // 설정에 적힌 테마가 없으면 Light 로 폴백
+  end;
+
+  FCurrentName := LName;
+  FThemes.TryGetValue(LName, FCurrent);
+end;
+
+function TSCThemeManager.IsDark: Boolean;
+begin
+  if FCurrent <> nil then
+    Result := FCurrent.IsDark
+  else
+    Result := False;   // 테마 미설정 = Light (ResolveColor 의 폴백과 동일 기준)
+end;
+
+procedure TSCThemeManager.ApplyBuiltinBase(AData: TThemeData; AIsDark: Boolean);
+begin
+  if AIsDark then
+  begin
+    for var LDef in CBuiltinDark do
+      AData.Colors.AddOrSetValue(LDef.Key, WebHexToTColor(LDef.Hex));
+  end
+  else
+  begin
+    for var LDef in CBuiltinLight do
+      AData.Colors.AddOrSetValue(LDef.Key, WebHexToTColor(LDef.Hex));
+  end;
+
+  for var LMet in CBuiltinMetrics do
+    AData.Metrics.AddOrSetValue(LMet.Key, LMet.Value);
+end;
+
+procedure TSCThemeManager.LoadBuiltinThemes;
+
+  function BuildBuiltin(const AName: string; AIsDark: Boolean): TThemeData;
+  begin
+    Result := TThemeData.Create;
+    Result.Name := AName;
+    Result.IsDark := AIsDark;
+    ApplyBuiltinBase(Result, AIsDark);
+  end;
+
+begin
+  { 내장은 Dark/Light 둘뿐이다. 외부 JSON 이 같은 이름으로 로드되면
+    완전한(내장 베이스 + 파일 오버레이) 테마로 교체된다. 다른 테마·변형은 앱이 JSON 이나
+    RegisterThemeVariant 로 더한다. }
+  FThemes.AddOrSetValue('Dark', BuildBuiltin('Dark', True));
+  FThemes.AddOrSetValue('Light', BuildBuiltin('Light', False));
+end;
+
+procedure TSCThemeManager.LoadThemeFromFile(const APath: string);
+var
+  LSL: TStringList;
+  LData: TThemeData;
+  LIsCurrent: Boolean;
+begin
+  if not TFile.Exists(APath) then
+    Exit;
+
+  LSL := TStringList.Create;
+  try
+    LSL.LoadFromFile(APath, TEncoding.UTF8);
+
+    LData := TThemeData.Create;
+    try
+      { 새 TThemeData 를 로컬에 완전히 빌드한 뒤에야 FThemes/FCurrent 를 갱신한다.
+        파싱이 실패하면 기존 테마(FCurrent)는 그대로 유지된다. }
+      ParseThemeJson(LSL.Text, LData);
+    except
+      LData.Free;
+      raise;
+    end;
+
+    { 현재 테마를 재로드하는 경우인지 미리 판정. AddOrSetValue 는 doOwnsValues
+      때문에 기존 객체를 해제하므로, FCurrent 가 그 사이 stale 포인터/nil 을
+      가리키지 않도록 갱신 후 단일 문장으로 재할당한다.
+      재할당 대상: 이름이 현재 테마와 같고, 기존에 FCurrent 가 그 테마를
+      가리켰거나 아직 nil(최초 로드) 인 경우. }
+    LIsCurrent := (FCurrentName = LData.Name) and
+      ((FCurrent = nil) or
+       (FThemes.ContainsKey(LData.Name) and (FCurrent = FThemes[LData.Name])));
+    FThemes.AddOrSetValue(LData.Name, LData);
+
+    { 이 파일이 어떤 변형의 베이스일 수 있다 — 변형을 새 색으로 다시 만든다. }
+    RebuildVariants;
+
+    if LIsCurrent then
+    begin
+      FCurrent := LData;
+
+      { 주의: 캐시를 직접 비우지 않고 NotifyChanged 를 부른다. 여기서 현재 팔레트가
+        통째로 바뀌는데, 직접 비우면 (a) 옵저버가 ThemeChanged 를 못 받고
+        (b) 팔레트 세대가 안 올라 SCStyle 의 해석 캐시가 옛 색을 계속 돌려준다.
+        NotifyChanged 가 세대 증가와 캐시 비우기를 함께 한다. }
+      NotifyChanged;
+    end;
+  finally
+    LSL.Free;
+  end;
+end;
+
+function TSCThemeManager.LoadFromFile(const APath: string): string;
+begin
+  Result := '';
+  if not TFile.Exists(APath) then
+    Exit;
+
+  var LStream := TFileStream.Create(APath, fmOpenRead or fmShareDenyWrite);
+  try
+    Result := LoadFromStream(LStream);
+  finally
+    LStream.Free;
+  end;
+end;
+
+function TSCThemeManager.LoadFromStream(AStream: TStream): string;
+var
+  LSL: TStringList;
+  LData: TThemeData;
+begin
+  Result := '';
+
+  LSL := TStringList.Create;
+  try
+    LSL.LoadFromStream(AStream, TEncoding.UTF8);
+    LData := TThemeData.Create;
+    try
+      ParseThemeJson(LSL.Text, LData);
+    except
+      LData.Free;
+      raise;
+    end;
+
+    Result := LData.Name;
+    FThemes.AddOrSetValue(LData.Name, LData);
+  finally
+    LSL.Free;
+  end;
+
+  if Result <> '' then
+  begin
+    FCurrentName := Result;
+    FCurrent := FThemes[Result];
+    NotifyChanged;   { 이름 동일 재로드여도 강제 반영 }
+  end;
+end;
+
+function TSCThemeManager.MonacoName: string;
+begin
+  if IsDark then
+    Result := 'vs-dark'
+  else
+    Result := 'vs';
+end;
+
+procedure TSCThemeManager.NotifyChanged;
+var
+  LFormHandles: TArray<HWND>;
+begin
+  { 팔레트 세대 증가 — SCStyle 의 해석 캐시가 이 값을 키에 넣어 무효화한다.
+    ThemeGeneration() 은 이 세대를 읽기만 한다. }
+  Inc(GThemeGen);
+
+  { 테마가 바뀌었으므로 해석값 캐시를 무효화 — 옵저버가 ThemeChanged 에서
+    Theme() 를 호출하기 전에 비워야 새 테마 색이 반영된다. }
+  FCacheLock.Enter;
+  try
+    FResolvedCache.Clear;
+  finally
+    FCacheLock.Leave;
+  end;
+
+  { 모든 보이는 최상위 폼의 페인트 일시정지 — 옵저버가 N회 Invalidate 해도
+    화면에는 단일 commit. 마지막에 RDW_UPDATENOW 로 한 번에 그림. }
+  SetLength(LFormHandles, 0);
+  if Application <> nil then
+  begin
+    for var I := 0 to Screen.FormCount - 1 do
+    begin
+      var LForm := Screen.Forms[I];
+      if (LForm <> nil) and LForm.HandleAllocated and LForm.Visible then
+      begin
+        LFormHandles := LFormHandles + [LForm.Handle];
+        SendMessage(LForm.Handle, WM_SETREDRAW, 0, 0);
+      end;
+    end;
+  end;
+
+  try
+    // 옵저버 통지 중 한 옵저버가 다른 옵저버를 Unregister 하면 라이브 리스트의 인덱스가 밀려
+    // 중복/스킵 통지가 발생한다. 스냅샷(인터페이스라 RC로 생존)으로 순회 집합을 고정하고,
+    // 매 통지 직전 여전히 등록돼 있는지 재확인해 도중 제거된 옵저버는 건너뛴다.
+    { 주의: 「아직 등록돼 있는가」를 목록을 훑어 확인하면 관찰자 수의 제곱이 든다(컨트롤 5,000개 화면에서 테마를
+      바꾸면 비교 2,500만 번). 도는 동안 등록을 푼 것만 따로 적어 두고 그것을 본다. }
+    var LSnapshot := FObservers.ToArray;
+    Inc(FNotifying);
+    try
+      for var LObs in LSnapshot do
+      begin
+        if FRemovedInNotify.ContainsKey(Pointer(LObs)) then
+        begin
+          Continue;
+        end;
+
+        try
+          LObs.ThemeChanged;
+        except
+          on E: Exception do
+            ODS('[Theme] Observer ERR: %s', [E.Message]);
+        end;
+      end;
+    finally
+      Dec(FNotifying);
+      if FNotifying = 0 then
+      begin
+        FRemovedInNotify.Clear;
+      end;
+    end;
+  finally
+    for var H in LFormHandles do
+    begin
+      SendMessage(H, WM_SETREDRAW, 1, 0);
+
+      { ApplyDwmTheme 의 SetWindowPos(SWP_FRAMECHANGED) 는 WM_SETREDRAW=0 동안
+        억제됐다. RedrawWindow(RDW_FRAME) 만으로는 NC 영역만 무효화될 뿐
+        DWM 이 DWMWA_BORDER_COLOR 로 테두리를 재합성하지 않는다 — 프레임 변경을
+        재발행해야 새 테두리색이 화면에 반영된다. }
+      SetWindowPos(H, 0, 0, 0, 0, 0,
+        SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+
+      RedrawWindow(H, nil, 0,
+        RDW_INVALIDATE or RDW_ALLCHILDREN or RDW_FRAME or RDW_UPDATENOW or RDW_ERASE);
+    end;
+  end;
+end;
+
+function TSCThemeManager.ColorKeys: TArray<string>;
+begin
+  if FCurrent = nil then
+  begin
+    Exit(nil);
+  end;
+
+  Result := FCurrent.Colors.Keys.ToArray;
+  TArray.Sort<string>(Result);
+end;
+
+procedure TSCThemeManager.SetColor(const AKey: string; AColor: TColor);
+begin
+  if FCurrent = nil then
+  begin
+    Exit;
+  end;
+
+  FCurrent.Colors.AddOrSetValue(AKey, AColor);
+  NotifyChanged;   { 해석 캐시 무효화 + 옵저버 ThemeChanged + 재그리기(라이브 프리뷰) }
+end;
+
+procedure TSCThemeManager.SaveToFile(const APath: string);
+begin
+  var LStream := TFileStream.Create(APath, fmCreate);
+  try
+    SaveToStream(LStream);
+  finally
+    LStream.Free;
+  end;
+end;
+
+procedure TSCThemeManager.SaveToStream(AStream: TStream);
+var
+  LObj, LColors: TJsonObject;
+begin
+  if FCurrent = nil then
+  begin
+    Exit;
+  end;
+
+  LObj := TJsonObject.Create;
+  try
+    LObj.S['name'] := FCurrent.Name;
+    if FCurrent.IsDark then
+    begin
+      LObj.S['type'] := 'dark';
+    end
+    else
+    begin
+      LObj.S['type'] := 'light';
+    end;
+
+    LColors := LObj.O['colors'];
+    for var LKey in ColorKeys do
+      LColors.S[LKey] := TColorToWebHex(FCurrent.Colors[LKey]);
+    LObj.SaveToStream(AStream, False);
+  finally
+    LObj.Free;
+  end;
+end;
+
+procedure TSCThemeManager.ParseThemeJson(const AJsonStr: string; AData: TThemeData);
+var
+  LObj, LColors: TJsonObject;
+begin
+  LObj := TJsonObject.Parse(AJsonStr) as TJsonObject;
+  try
+    AData.Name := LObj.S['name'];
+    AData.IsDark := LObj.S['type'] = 'dark';
+
+    { 내장 기본값으로 먼저 채운다 — 파일이 일부 토큰만 정의해도 완전한
+      테마가 된다. 파일 값은 아래에서 오버레이(override). }
+    ApplyBuiltinBase(AData, AData.IsDark);
+
+    { core 섹션이 있으면 코어 팔레트 → 파생으로 채운다 (colors 오버레이보다 먼저). }
+    if LObj.Contains('core') then
+    begin
+      var LCoreObj := LObj.O['core'];
+      var LCore := TDictionary<string, TColor>.Create;
+      try
+        for var I := 0 to LCoreObj.Count - 1 do
+        begin
+          LCore.AddOrSetValue(LCoreObj.Names[I], WebHexToTColor(LCoreObj.S[LCoreObj.Names[I]]));
+        end;
+
+        var LDerived := DeriveFromCore(LCore, AData.IsDark);
+        try
+          for var LKey in LDerived.Keys do
+          begin
+            AData.Colors.AddOrSetValue(LKey, LDerived[LKey]);
+          end;
+        finally
+          LDerived.Free;
+        end;
+      finally
+        LCore.Free;
+      end;
+    end;
+
+    LColors := LObj.O['colors'];
+    for var I := 0 to LColors.Count - 1 do
+    begin
+      var LKey := LColors.Names[I];
+      AData.Colors.AddOrSetValue(LKey, WebHexToTColor(LColors.S[LKey]));
+    end;
+
+    { preset 섹션 — 옵셔널. 이 테마가 함께 쓸 모양 프리셋 이름(SCStyle 등록명). }
+    if LObj.Contains('preset') then
+    begin
+      AData.StylePreset := LObj.S['preset'];
+    end;
+
+    { metrics 섹션 — 옵셔널. 정수/문자열 모두 string 으로 저장, 사용자 측에서 변환. }
+    if LObj.Contains('metrics') then
+    begin
+      var LMetrics := LObj.O['metrics'];
+      for var I := 0 to LMetrics.Count - 1 do
+      begin
+        var LKey := LMetrics.Names[I];
+        AData.Metrics.AddOrSetValue(LKey, LMetrics.S[LKey]);
+      end;
+    end;
+  finally
+    LObj.Free;
+  end;
+end;
+
+procedure TSCThemeManager.RebuildVariants;
+begin
+  if (FVariants = nil) or (FVariants.Count = 0) then
+  begin
+    Exit;
+  end;
+
+  { 스냅샷을 뜬 뒤 순회한다 — RegisterVariant 가 FVariants 를 갱신한다. }
+  var LNames := FVariants.Keys.ToArray;
+  for var LName in LNames do
+  begin
+    var LDef := FVariants[LName];
+    RegisterVariant(LName, LDef.Key, LDef.Value);
+  end;
+end;
+
+procedure TSCThemeManager.RegisterVariant(const AName, ABaseName, APresetName: string);
+begin
+  var LBase: TThemeData;
+  if not FThemes.TryGetValue(ABaseName, LBase) then
+  begin
+    { SCLog 를 끌어오면 core→controls 의존이 생긴다 — 디버그 출력으로 남긴다. }
+    ODS(SRes(@SThemeVariantRegisterFailedFormat, [ABaseName]));
+    Exit;
+  end;
+
+  var LData := TThemeData.Create;
+  LData.Name := AName;
+  LData.IsDark := LBase.IsDark;
+  LData.StylePreset := APresetName;
+
+  { 색·metric 은 값 복사다 — 베이스 테마가 나중에 파일로 교체돼도 변형은 흔들리지 않는다. }
+  for var LKey in LBase.Colors.Keys do
+  begin
+    LData.Colors.AddOrSetValue(LKey, LBase.Colors[LKey]);
+  end;
+
+  for var LKey in LBase.Metrics.Keys do
+  begin
+    LData.Metrics.AddOrSetValue(LKey, LBase.Metrics[LKey]);
+  end;
+
+  { 주의: 현재 보고 있는 테마를 다시 만든 경우 FCurrent 가 해제된 객체를 가리키게 된다
+    (FThemes 가 doOwnsValues). 같은 문장 안에서 새 인스턴스로 옮겨 준다. }
+  var LWasCurrent := (FCurrentName = AName) and (FCurrent <> nil);
+  FThemes.AddOrSetValue(AName, LData);
+  if LWasCurrent then
+  begin
+    FCurrent := LData;
+  end;
+
+  FVariants.AddOrSetValue(AName, TPair<string, string>.Create(ABaseName, APresetName));
+end;
+
+procedure TSCThemeManager.RegisterObserver(AObserver: IThemeObserver);
+begin
+  FObservers.Add(AObserver);
+end;
+
+procedure TSCThemeManager.ScanDirectory(const ADir: string);
+begin
+  if not TDirectory.Exists(ADir) then
+    Exit;
+
+  var LFiles := TDirectory.GetFiles(ADir, '*.json');
+  for var I := 0 to High(LFiles) do
+    LoadThemeFromFile(LFiles[I]);
+end;
+
+procedure TSCThemeManager.SetByName(const AName: string);
+var
+  LData: TThemeData;
+begin
+  if FThemes.TryGetValue(AName, LData) then
+  begin
+    if FCurrentName <> AName then
+    begin
+      FCurrentName := AName;
+      FCurrent := LData;
+
+      { 테마가 지목한 모양 프리셋을 함께 적용한다 — 색과 모양이 한 벌로 움직인다.
+        주의: NotifyChanged <b>앞</b>에서 바꿔야 한다. 관찰자들이 그 통지를 받아 다시 그리는데,
+          그때 스타일 시트가 아직 옛 프리셋이면 한 프레임 동안 색만 바뀐 화면이 보인다. }
+      if Assigned(SCThemeStylePresetApplier) then
+      begin
+        SCThemeStylePresetApplier(LData.StylePreset);
+      end;
+
+      NotifyChanged;
+    end;
+  end;
+end;
+
+procedure TSCThemeManager.SetByType(AType: TThemeType);
+begin
+  case AType of
+    ttDark:  SetByName('Dark');
+    ttLight: SetByName('Light');
+  end;
+end;
+
+function TSCThemeManager.ThemeType: TThemeType;
+begin
+  if IsDark then
+    Result := ttDark
+  else
+    Result := ttLight;
+end;
+
+procedure TSCThemeManager.UnregisterObserver(AObserver: IThemeObserver);
+begin
+  FObservers.Remove(AObserver);
+
+  if FNotifying > 0 then
+  begin
+    FRemovedInNotify.AddOrSetValue(Pointer(AObserver), True);
+  end;
+end;
+
+{ ---- Public wrapper functions (하위 호환) ---- }
+
+function Theme(const AKey: string): TColor;
+begin
+  var LManager := TSCThemeManager.Instance;
+  if LManager = nil then
+  begin
+    Exit(clNone);
+  end;
+
+  Result := LManager.GetColor(AKey);
+end;
+
+function ThemeColorTokenNames: TArray<string>;
+begin
+  var LSet := TDictionary<string, Boolean>.Create;
+  try
+    for var LDef in CBuiltinLight do
+    begin
+      LSet.AddOrSetValue(LDef.Key, True);
+    end;
+
+    for var K in TSCThemeManager.Instance.ColorKeys do
+    begin
+      LSet.AddOrSetValue(K, True);
+    end;
+
+    Result := LSet.Keys.ToArray;
+    TArray.Sort<string>(Result);
+  finally
+    LSet.Free;
+  end;
+end;
+
+function ThemeColorOr(const AKey: string; ADefault: TColor): TColor;
+begin
+  if not TSCThemeManager.Instance.TryGetThemeColor(AKey, Result) then
+    Result := ADefault;
+end;
+
+function ThemeColorOf(const AThemeName, AKey: string; ADefault: TColor): TColor;
+begin
+  Result := TSCThemeManager.Instance.ThemeColorOf(AThemeName, AKey, ADefault);
+end;
+
+// 구현은 SCColor 에 있다. 부르던 코드가 깨지지 않게 여기서 다시 열어 둘 뿐이다 —
+// 주의: 새 코드는 SCColor 를 직접 uses 한다. 그리고 유닛 한정이 없으면 자기를 불러 스택이 터진다.
+function SCBlendColor(AFrom, ATo: TColor; AT: Single): TColor;
+begin
+  Result := SCColor.SCBlendColor(AFrom, ATo, AT);
+end;
+
+
+function ThemeMetricStr(const AKey, ADefault: string): string;
+var
+  LMgr: TSCThemeManager;
+  LData: TThemeData;
+begin
+  Result := ADefault;
+  LMgr := TSCThemeManager.Instance;
+  if LMgr = nil then
+  begin
+    Exit;
+  end;
+
+  LData := LMgr.GetCurrent;
+  if (LData = nil) or (LData.Metrics = nil) then
+  begin
+    Exit;
+  end;
+
+  if not LData.Metrics.TryGetValue(AKey, Result) then
+    Result := ADefault;
+end;
+
+function ThemeMetric(const AKey: string; ADefault: Integer): Integer;
+var
+  LStr: string;
+begin
+  LStr := ThemeMetricStr(AKey, '');
+  if LStr = '' then
+  begin
+    Exit(ADefault);
+  end;
+
+  Result := StrToIntDef(LStr, ADefault);
+end;
+
+function TSCDensityHelper.ToString: string;
+begin
+  case Self of
+    cdCompact:
+      begin
+        Result := 'compact';
+      end;
+
+    cdNormal:
+      begin
+        Result := 'normal';
+      end;
+
+    cdRelaxed:
+      begin
+        Result := 'relaxed';
+      end;
+  else
+    Result := 'default';
+  end;
+end;
+
+class function TSCDensityHelper.FromString(const AStr: string): TSCDensity;
+begin
+  if SameText(AStr, 'compact') then
+  begin
+    Result := cdCompact;
+  end
+  else
+  if SameText(AStr, 'normal') then
+  begin
+    Result := cdNormal;
+  end
+  else
+  if SameText(AStr, 'relaxed') then
+  begin
+    Result := cdRelaxed;
+  end
+  else
+  begin
+    Result := cdDefault;
+  end;
+end;
+
+function SCControlRadius(AStyleRadius, APPI: Integer): Integer;
+begin
+  var LLogical := AStyleRadius;
+  if LLogical < 0 then
+  begin
+    // 스타일 미지정 — 전역 테마 metric 을 따른다(모든 에디터 동일)
+    LLogical := ThemeMetric('radius.md', 4);
+  end;
+
+  Result := MulDiv(LLogical, APPI, 96);
+end;
+
+function SCControlHeight(AKind: TSCControlSize; APPI: Integer): Integer;
+begin
+  var LKey := 'control.height.md';
+  var LDefault := 32;
+
+  case AKind of
+    csSmall:
+    begin
+      LKey := 'control.height.sm';
+      LDefault := 24;
+    end;
+
+    csLarge:
+    begin
+      LKey := 'control.height.lg';
+      LDefault := 40;
+    end;
+  end;
+
+  Result := MulDiv(ThemeMetric(LKey, LDefault), APPI, 96);
+end;
+
+function SCHitMin(APPI: Integer): Integer;
+begin
+  Result := MulDiv(ThemeMetric('hit.min', 40), APPI, 96);
+end;
+
+function SCTypeSize(AKind: TSCTypeScale; APPI: Integer): Integer;
+begin
+  var LKey := 'type.body';
+  var LDefault := 14;
+
+  case AKind of
+    tsCaption:
+    begin
+      LKey := 'type.caption';
+      LDefault := 12;
+    end;
+
+    tsBodyLarge:
+    begin
+      LKey := 'type.body.large';
+      LDefault := 18;
+    end;
+
+    tsSubtitle:
+    begin
+      LKey := 'type.subtitle';
+      LDefault := 20;
+    end;
+
+    tsTitle:
+    begin
+      LKey := 'type.title';
+      LDefault := 28;
+    end;
+
+    tsTitleLarge:
+    begin
+      LKey := 'type.title.large';
+      LDefault := 40;
+    end;
+
+    tsDisplay:
+    begin
+      LKey := 'type.display';
+      LDefault := 68;
+    end;
+  end;
+
+  Result := MulDiv(ThemeMetric(LKey, LDefault), APPI, 96);
+end;
+
+function SCMotionDuration(AKind: TSCMotionSpeed): Integer;
+begin
+  var LKey := 'motion.duration.normal';
+  var LDefault := 200;
+
+  if AKind = msFast then
+  begin
+    LKey := 'motion.duration.fast';
+    LDefault := 160;
+  end;
+
+  Result := ThemeMetric(LKey, LDefault);
+end;
+
+function SCDensityToSize(ADensity: TSCDensity): TSCControlSize;
+begin
+  case ADensity of
+    cdCompact:
+    begin
+      Result := csSmall;
+    end;
+
+    cdRelaxed:
+    begin
+      Result := csLarge;
+    end;
+  else
+    Result := csMedium;
+  end;
+end;
+
+function SCResolveDensity(AControl: TControl; out AExplicit: Boolean): TSCDensity;
+begin
+  AExplicit := False;
+  Result := SCControlDensity;
+
+  var LNode: TControl := AControl;
+  while Assigned(LNode) do
+  begin
+    var LScope: ISCDensityScope;
+    if Supports(LNode, ISCDensityScope, LScope) and (LScope.ScopeDensity <> cdDefault) then
+    begin
+      AExplicit := True;
+      Result := LScope.ScopeDensity;
+
+      Exit;
+    end;
+
+    LNode := LNode.Parent;
+  end;
+
+  { 컨트롤 체인 끝 — 폼도 스코프일 수 있다. Parent 가 nil 이 되는 지점이 폼이므로
+    위 루프가 폼까지 이미 훑는다(TCustomForm 도 TControl 이다). 여기 오면 지정 없음. }
+  if Result = cdDefault then
+  begin
+    Result := cdNormal;
+  end;
+end;
+
+function SCControlPadding(AKind: TSCControlSize; APPI: Integer): Integer;
+begin
+  var LKey := 'pad.control.md';
+  var LDefault := 8;
+
+  case AKind of
+    csSmall:
+    begin
+      LKey := 'pad.control.sm';
+      LDefault := 6;
+    end;
+
+    csLarge:
+    begin
+      LKey := 'pad.control.lg';
+      LDefault := 12;
+    end;
+  end;
+
+  Result := MulDiv(ThemeMetric(LKey, LDefault), APPI, 96);
+end;
+
+function ThemeColors: TThemeColors;
+begin
+  Result.BG          := Theme('bg');
+  Result.CaptionBG   := Theme('caption.bg');
+  Result.TabBar      := Theme('tab.bar');
+  Result.TabActive   := Theme('tab.active');
+  Result.Nav         := Theme('bg.secondary');
+  Result.Border      := Theme('border');
+  Result.DialogBorder := Theme('border.strong');
+  Result.Text        := Theme('text');
+  Result.TextDim     := Theme('text.secondary');
+  Result.Accent      := Theme('accent');
+  Result.Control     := Theme('control.bg');
+  Result.ControlText := Theme('control.text');
+  Result.ButtonFace  := Theme('button.bg');
+end;
+
+function ThemeName: string;
+begin
+  Result := TSCThemeManager.Instance.GetCurrentName;
+end;
+
+function IsDarkTheme: Boolean;
+begin
+  Result := TSCThemeManager.Instance.IsDark;
+end;
+
+function ThemeType: TThemeType;
+begin
+  Result := TSCThemeManager.Instance.ThemeType;
+end;
+
+function MonacoThemeName: string;
+begin
+  Result := TSCThemeManager.Instance.MonacoName;
+end;
+
+function AvailableThemes: TArray<string>;
+begin
+  Result := TSCThemeManager.Instance.AvailableThemes;
+end;
+
+procedure SetThemeByName(const AName: string);
+begin
+  TSCThemeManager.Instance.SetByName(AName);
+end;
+
+procedure SetTheme(AType: TThemeType);
+begin
+  TSCThemeManager.Instance.SetByType(AType);
+end;
+
+procedure InitTheme;
+begin
+  TSCThemeManager.Instance.Initialize;
+end;
+
+procedure ScanThemeDirectory(const ADir: string);
+begin
+  TSCThemeManager.Instance.ScanDirectory(ADir);
+end;
+
+procedure RegisterThemeVariant(const AName, ABaseName, APresetName: string);
+begin
+  TSCThemeManager.Instance.RegisterVariant(AName, ABaseName, APresetName);
+end;
+
+{ 주의: 아래 넷은 관리자가 없으면 조용히 물러난다. Application.Run 을 타지 않는 프로세스(폼을 띄우는 DLL·도구·
+  테스트 러너)에서는 폼이 Vcl.Forms 의 finalization 에서 해제되는데, 그것은 이 유닛의 정리보다 <b>뒤</b>다.
+  그때 파괴되는 컨트롤이 관찰자 등록을 풀려다 nil 을 따라가면 종료 중에 AV 가 난다. }
+procedure RegisterThemeObserver(AObserver: IThemeObserver);
+begin
+  var LManager := TSCThemeManager.Instance;
+  if LManager <> nil then
+  begin
+    LManager.RegisterObserver(AObserver);
+  end;
+end;
+
+procedure UnregisterThemeObserver(AObserver: IThemeObserver);
+begin
+  var LManager := TSCThemeManager.Instance;
+  if LManager <> nil then
+  begin
+    LManager.UnregisterObserver(AObserver);
+  end;
+end;
+
+procedure NotifyThemeChanged;
+begin
+  var LManager := TSCThemeManager.Instance;
+  if LManager <> nil then
+  begin
+    LManager.NotifyChanged;
+  end;
+end;
+
+function ThemeGeneration: Integer;
+begin
+  Result := GThemeGen;
+end;
+
+function ThemeColorKeys: TArray<string>;
+begin
+  Result := TSCThemeManager.Instance.ColorKeys;
+end;
+
+procedure SetThemeColor(const AKey: string; AColor: TColor);
+begin
+  TSCThemeManager.Instance.SetColor(AKey, AColor);
+end;
+
+procedure SaveThemeToFile(const APath: string);
+begin
+  TSCThemeManager.Instance.SaveToFile(APath);
+end;
+
+procedure SaveThemeToStream(AStream: TStream);
+begin
+  TSCThemeManager.Instance.SaveToStream(AStream);
+end;
+
+function TColorToWebHex(AColor: TColor): string;
+begin
+  Result := SCColor.TColorToWebHex(AColor);
+end;
+
+function WebHexToTColor(const AHex: string): TColor;
+begin
+  Result := SCColor.WebHexToTColor(AHex);
+end;
+
+function ThemeCssJs: string;
+begin
+  Result := TSCThemeManager.Instance.GetThemeCssJs;
+end;
+
+end.

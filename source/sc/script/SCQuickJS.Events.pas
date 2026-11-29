@@ -1,0 +1,487 @@
+﻿unit SCQuickJS.Events;
+
+/// <summary>
+///   JS 함수를 Delphi 이벤트(tkMethod)에 동적으로 바인딩하는 매니저
+/// </summary>
+/// <remarks>
+///   TRttiInvokableType.CreateImplementation을 사용하여
+///   임의의 이벤트 시그니처를 런타임에 지원한다.
+/// </remarks>
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Generics.Collections,
+  System.Generics.Defaults,
+  System.Rtti,
+  System.TypInfo,
+  SCQuickJS.API;
+{$ENDREGION}
+
+type
+  /// <summary>
+  ///   하나의 이벤트 바인딩 정보
+  /// </summary>
+  TEventBinding = class
+  private
+    FCtx: PJSContext;
+    FInstance: TObject;
+    FJSFunc: JSValue;
+    FJSThis: JSValue;
+    FMethodImpl: TMethodImplementation;
+    FRttiProperty: TRttiProperty;
+  public
+    destructor Destroy; override;
+  end;
+
+  /// <summary>
+  ///   JS 함수 → Delphi 이벤트 바인딩 매니저
+  /// </summary>
+  TQuickJSEventManager = class
+  private
+    class var FBindings: TObjectDictionary<TObject, TObjectList<TEventBinding>>;
+
+    class procedure EventCallback(AUserData: Pointer;  const AArgs: TArray<TValue>; out AResult: TValue);
+  public
+    /// <summary>
+    ///   JS 함수를 Delphi 이벤트 프로퍼티에 바인딩한다
+    /// </summary>
+    /// <param name="ACtx">
+    ///   QuickJS 컨텍스트
+    /// </param>
+    /// <param name="AInstance">
+    ///   이벤트를 소유한 Delphi 객체
+    /// </param>
+    /// <param name="ARttiProperty">
+    ///   이벤트 프로퍼티의 RTTI 정보
+    /// </param>
+    /// <param name="AJSFunc">
+    ///   바인딩할 JS 함수
+    /// </param>
+    /// <param name="AJSThis">
+    ///   JS this 객체
+    /// </param>
+    class procedure BindEvent(ACtx: PJSContext; AInstance: TObject; ARttiProperty: TRttiProperty; AJSFunc, AJSThis: JSValue);
+
+    /// <summary>유닛 종료 때 남은 바인딩의 컨텍스트를 무효화한다.</summary>
+    /// <remarks>
+    ///   주의: 유닛 종료 전용이다. 다른 때 부르면 이후 바인딩의 JS 값이 해제되지 않고 새는데, 아무 오류도 나지 않는다.
+    /// </remarks>
+    class procedure Finalize;
+
+    /// <summary>
+    ///   바인딩된 JS 함수를 반환한다 (DupValue)
+    /// </summary>
+    /// <param name="AInstance">
+    ///   이벤트를 소유한 Delphi 객체
+    /// </param>
+    /// <param name="ARttiProperty">
+    ///   이벤트 프로퍼티의 RTTI 정보
+    /// </param>
+    /// <returns>
+    ///   바인딩된 JS 함수 (DupValue됨), 없으면 JS_NULL
+    /// </returns>
+    class function GetBoundFunction(AInstance: TObject; ARttiProperty: TRttiProperty): JSValue;
+
+    /// <summary>
+    ///   지정한 컨텍스트에서 만든 모든 이벤트 바인딩을 해제한다. 컨텍스트를 해제하기
+    ///   직전에 호출해, 죽은 컨텍스트에 매달린 바인딩이 남지 않게 한다(JS 함수/this
+    ///   참조는 컨텍스트가 살아있는 지금 해제된다). <c>TQuickJSBridge.ForgetContext</c>
+    ///   가 위임 호출한다.
+    /// </summary>
+    /// <param name="ACtx">해제 예정인 QuickJS 컨텍스트 핸들.</param>
+    class procedure ForgetContext(ACtx: PJSContext);
+
+    /// <summary>바인딩 사전을 만든다. 키 비교는 객체 포인터 값으로 한다.</summary>
+    class procedure Initialize;
+
+    /// <summary>
+    ///   GC mark 단계에서 호출. 지정 인스턴스의 모든 바인딩이 보유한 JS 함수/this
+    ///   값을 마킹하여, QuickJS GC 가 JS래퍼 ↔ 이벤트바인딩 순환을 추적·수집할 수
+    ///   있게 한다(순환 참조 누수 방지). Bridge 의 gc_mark 콜백에서 호출한다.
+    /// </summary>
+    /// <param name="rt">
+    ///   런타임 핸들
+    /// </param>
+    /// <param name="AInstance">
+    ///   대상 Delphi 객체
+    /// </param>
+    /// <param name="AMarkFunc">
+    ///   gc_mark 콜백이 전달받은 mark 함수 포인터
+    /// </param>
+    class procedure MarkBindings(rt: PJSRuntime; AInstance: TObject; AMarkFunc: Pointer);
+
+    /// <summary>
+    ///   특정 인스턴스의 모든 이벤트 바인딩을 해제한다
+    /// </summary>
+    /// <param name="AInstance">
+    ///   대상 Delphi 객체
+    /// </param>
+    class procedure ReleaseBindings(AInstance: TObject);
+
+    /// <summary>
+    ///   이벤트 바인딩을 해제한다
+    /// </summary>
+    /// <param name="ACtx">
+    ///   QuickJS 컨텍스트
+    /// </param>
+    /// <param name="AInstance">
+    ///   이벤트를 소유한 Delphi 객체
+    /// </param>
+    /// <param name="ARttiProperty">
+    ///   이벤트 프로퍼티의 RTTI 정보
+    /// </param>
+    class procedure UnbindEvent(ACtx: PJSContext; AInstance: TObject; ARttiProperty: TRttiProperty);
+
+    /// <summary>
+    ///   이벤트 핸들러(JS) 실행 중 발생한 예외를 통지받는 호스트 훅.
+    ///   VCL 이벤트 경로에서는 예외를 전파할 수 없어 조용히 삼켜지므로,
+    ///   호스트(IDE 등)가 이 훅으로 받아 사용자에게 표시해야 한다.
+    /// </summary>
+    class var OnEventError: TProc<string>;
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  SCQuickJS.Bridge,
+  SCUtils;
+{$ENDREGION}
+
+/// <summary>
+///   TMethod 를 이벤트 프로퍼티의 실제 메서드 타입 TValue 로 만들어 대입한다.
+///   TValue.From&lt;TMethod&gt; 는 레코드 타입 TValue 가 되어 tkMethod 프로퍼티에
+///   SetValue 시 EInvalidCast 가 발생하므로 반드시 TValue.Make 를 사용해야 한다.
+/// </summary>
+procedure SetMethodPropValue(AInstance: TObject; AProp: TRttiProperty; const AMethod: TMethod);
+var
+  LValue: TValue;
+begin
+  TValue.Make(@AMethod, AProp.PropertyType.Handle, LValue);
+  AProp.SetValue(AInstance, LValue);
+end;
+
+{$REGION 'TEventBinding'}
+destructor TEventBinding.Destroy;
+begin
+  // 댕글링 포인터 방지: 이벤트를 nil로 초기화
+  if (FRttiProperty <> nil) and (FInstance <> nil) then
+  begin
+    var LEmptyMethod: TMethod;
+    LEmptyMethod.Code := nil;
+    LEmptyMethod.Data := nil;
+    try
+      SetMethodPropValue(FInstance, FRttiProperty, LEmptyMethod);
+    except
+      on E: Exception do
+        ODS('[Events] Unbind SetValue error: %s', [E.Message]);
+    end;
+  end;
+
+  FreeAndNil(FMethodImpl);
+
+  { 주의: 이 Destroy 는 BridgeFinalizer(객체 GC) 또는 명시적 Unbind 경로에서
+    호출되며, 두 경우 모두 FCtx 가 가리키는 컨텍스트가 아직 살아있다는 계약에
+    의존한다. 컨텍스트/런타임을 먼저 통째로 해제하면 여기의 JS_FreeValue 가
+    use-after-free 가 되므로, 컨텍스트 해제 전에 반드시 ReleaseBindings 로
+    바인딩을 비워야 한다. }
+  if FCtx <> nil then
+  begin
+    JS_FreeValue(FCtx, FJSFunc);
+    JS_FreeValue(FCtx, FJSThis);
+  end;
+
+  inherited;
+end;
+{$ENDREGION}
+
+{$REGION 'TQuickJSEventManager'}
+class procedure TQuickJSEventManager.BindEvent(ACtx: PJSContext; AInstance: TObject; ARttiProperty: TRttiProperty; AJSFunc, AJSThis: JSValue);
+begin
+  // 기존 바인딩 제거
+  UnbindEvent(ACtx, AInstance, ARttiProperty);
+
+  // JS 함수가 아니면 이벤트를 nil로 초기화
+  // (외부 JS_IsFunction 은 Win64 에서 undefined 를 함수로 오판하므로 태그 기반
+  //  JS_IsObject_ 로 먼저 걸러 미정의 값이 바인딩되지 않게 한다 — 함수는 항상 객체)
+  if not (JS_IsObject_(AJSFunc) and JS_IsFunction(ACtx, AJSFunc)) then
+  begin
+    var LNilMethod: TMethod;
+    LNilMethod.Code := nil;
+    LNilMethod.Data := nil;
+    SetMethodPropValue(AInstance, ARttiProperty, LNilMethod);
+    Exit;
+  end;
+
+  var LInvokableType := ARttiProperty.PropertyType as TRttiInvokableType;
+
+  var LBinding := TEventBinding.Create;
+  LBinding.FCtx := ACtx;
+  LBinding.FInstance := AInstance;
+  LBinding.FJSFunc := JS_DupValue(ACtx, AJSFunc);
+  LBinding.FJSThis := JS_DupValue(ACtx, AJSThis);
+  LBinding.FRttiProperty := ARttiProperty;
+
+  // TMethodImplementation 생성
+  LBinding.FMethodImpl := LInvokableType.CreateImplementation(LBinding, EventCallback);
+
+  // TMethod 구성 및 이벤트 할당
+  var LMethod: TMethod;
+  LMethod.Code := LBinding.FMethodImpl.CodeAddress;
+  LMethod.Data := LBinding;
+  SetMethodPropValue(AInstance, ARttiProperty, LMethod);
+
+  // 바인딩 목록에 추가
+  var LBindingList: TObjectList<TEventBinding>;
+  if not FBindings.TryGetValue(AInstance, LBindingList) then
+  begin
+    LBindingList := TObjectList<TEventBinding>.Create(True);
+    FBindings.Add(AInstance, LBindingList);
+  end;
+  LBindingList.Add(LBinding);
+end;
+
+class procedure TQuickJSEventManager.EventCallback(AUserData: Pointer; const AArgs: TArray<TValue>; out AResult: TValue);
+var
+  LBinding: TEventBinding;
+  LInvokableType: TRttiInvokableType;
+  LParams: TArray<TRttiParameter>;
+  LJSArgs: array of JSValue;
+  LCallResult: JSValue;
+  LBuilt: Integer;
+begin
+  LBinding := TEventBinding(AUserData);
+  AResult := TValue.Empty;
+
+  LInvokableType := LBinding.FRttiProperty.PropertyType as TRttiInvokableType;
+  LParams := LInvokableType.GetParameters;
+
+  // AArgs[0]은 Self(hidden param)이므로, 실제 파라미터는 AArgs[1..N]
+  // TMethodImplementation은 Self를 AArgs[0]에 넣어주므로 스킵
+  SetLength(LJSArgs, Length(LParams));
+  LBuilt := 0;
+  try
+    try
+      for var I := 0 to Length(LParams) - 1 do
+      begin
+        if (I + 1) < Length(AArgs) then
+          LJSArgs[I] := TQuickJSBridge.DelphiToJS(LBinding.FCtx, AArgs[I + 1])
+        else
+          LJSArgs[I] := JS_UNDEFINED;
+
+        LBuilt := I + 1;
+      end;
+
+      if Length(LJSArgs) > 0 then
+        LCallResult := JS_Call(LBinding.FCtx, LBinding.FJSFunc, LBinding.FJSThis, Length(LJSArgs), @LJSArgs[0])
+      else
+        LCallResult := JS_Call(LBinding.FCtx, LBinding.FJSFunc, LBinding.FJSThis, 0, nil);
+
+      if JS_IsException_(LCallResult) then
+      begin
+        { 콜백이 throw — 예외를 비워 다음 JS 실행으로 누출되지 않게 하되,
+          버리기 전에 메시지를 추출해 호스트에 알린다 (조용한 삼킴 금지) }
+        var LExc := JS_GetException(LBinding.FCtx);
+        var LMessage := '';
+        var LCStr := JS_ToCString(LBinding.FCtx, LExc);
+        if LCStr <> nil then
+        begin
+          LMessage := string(UTF8String(LCStr));
+          JS_FreeCString(LBinding.FCtx, LCStr);
+        end;
+        JS_FreeValue(LBinding.FCtx, LExc);
+
+        LMessage := Format('[Events] %s.%s 핸들러 실행 오류: %s',
+          [LBinding.FInstance.ClassName, LBinding.FRttiProperty.Name, LMessage]);
+        ODS('%s', [LMessage]);
+        if Assigned(OnEventError) then
+          OnEventError(LMessage);
+      end
+      else
+      begin
+        try
+          if LInvokableType.ReturnType <> nil then
+            AResult := TQuickJSBridge.JSToDelphi(LBinding.FCtx, LCallResult, LInvokableType.ReturnType);
+        finally
+          JS_FreeValue(LBinding.FCtx, LCallResult);
+        end;
+      end;
+    except
+      { DelphiToJS/JSToDelphi 변환 실패 등 — Delphi 예외가 QuickJS C 스택을
+        가로질러 전파되면 안 되므로 여기서 차단하고 호스트에 알린다. }
+      on E: Exception do
+      begin
+        var LErrorText := Format('[Events] EventCallback 오류: %s (%s)', [E.Message, E.ClassName]);
+        ODS('%s', [LErrorText]);
+        if Assigned(OnEventError) then
+          OnEventError(LErrorText);
+      end;
+    end;
+  finally
+    // 만들어진 인자만 정리
+    for var I := 0 to LBuilt - 1 do
+      JS_FreeValue(LBinding.FCtx, LJSArgs[I]);
+  end;
+end;
+
+class procedure TQuickJSEventManager.Finalize;
+begin
+  { 유닛 종료(finalization) 시점에는 런타임/컨텍스트가 이미 해제됐을 수 있다.
+    남은 바인딩의 FCtx 를 무효화해, TEventBinding.Destroy 가 죽은 컨텍스트에
+    JS_FreeValue 를 호출(use-after-free)하지 않게 한다. 프로세스 종료 중이므로
+    JS 값 누수는 무해하다(정상 경로에서는 BridgeFinalizer→ReleaseBindings 가
+    런타임 생존 중에 이미 정리한다). }
+  if FBindings <> nil then
+  begin
+    for var LList in FBindings.Values do
+    begin
+      for var LBinding in LList do
+        LBinding.FCtx := nil;
+    end;
+  end;
+
+  FreeAndNil(FBindings);
+end;
+
+class procedure TQuickJSEventManager.MarkBindings(rt: PJSRuntime; AInstance: TObject; AMarkFunc: Pointer);
+begin
+  if FBindings = nil then
+    Exit;
+
+  var LBindingList: TObjectList<TEventBinding>;
+  if FBindings.TryGetValue(AInstance, LBindingList) then
+  begin
+    for var LBinding in LBindingList do
+    begin
+      JS_MarkValue(rt, LBinding.FJSFunc, AMarkFunc);
+      JS_MarkValue(rt, LBinding.FJSThis, AMarkFunc);
+    end;
+  end;
+end;
+
+class function TQuickJSEventManager.GetBoundFunction(AInstance: TObject; ARttiProperty: TRttiProperty): JSValue;
+begin
+  var LBindingList: TObjectList<TEventBinding>;
+  if FBindings.TryGetValue(AInstance, LBindingList) then
+  begin
+    for var LBinding in LBindingList do
+    begin
+      if LBinding.FRttiProperty = ARttiProperty then
+      begin
+        Result := JS_DupValue(LBinding.FCtx, LBinding.FJSFunc);
+        Exit;
+      end;
+    end;
+  end;
+
+  Result := JS_NULL;
+end;
+
+class procedure TQuickJSEventManager.Initialize;
+begin
+  { 키 비교기를 '포인터 아이덴티티' 로 명시 지정한다. 기본 TObject 키 비교기는
+    GetHashCode_Class → 가상 TObject.GetHashCode 를 호출해 인스턴스를 역참조하는데,
+    컨텍스트/래퍼 teardown 시점에 대상 인스턴스가 이미 해제됐으면(ReleaseBindings/
+    MarkBindings 가 죽은 포인터로 조회) use-after-free(GetHashCode_Class AV)가 된다.
+    포인터 값 기반 해시/비교는 살아있는 객체에 대해 기본 비교기와 동작이 동일하면서도
+    (기본 GetHashCode·Equals 도 포인터 아이덴티티) 죽은 포인터를 역참조하지 않는다. }
+  FBindings := TObjectDictionary<TObject, TObjectList<TEventBinding>>.Create([doOwnsValues],
+    TEqualityComparer<TObject>.Construct(
+      function(const L, R: TObject): Boolean
+      begin
+        Result := Pointer(L) = Pointer(R);
+      end,
+      function(const V: TObject): Integer
+      var
+        LPtr: NativeUInt;
+      begin
+        LPtr := NativeUInt(Pointer(V));
+        Result := Integer(LPtr xor (LPtr shr 32));
+      end));
+end;
+
+class procedure TQuickJSEventManager.ForgetContext(ACtx: PJSContext);
+var
+  LDeadInstances: TArray<TObject>;
+  LDeadCount: Integer;
+begin
+  if FBindings = nil then
+    Exit;
+
+  SetLength(LDeadInstances, FBindings.Count);
+  LDeadCount := 0;
+
+  { 이 컨텍스트에 속한 바인딩만 제거한다(FBindings 는 프로세스 전역 — stockchart/automation
+    등 다른 컨텍스트의 바인딩과 공존). TObjectList(OwnsObjects)이므로 Delete 가
+    TEventBinding.Destroy 를 부르고, FCtx(=ACtx)가 살아있는 지금 JS 참조를 해제한다.
+    딕셔너리 구조 변경(키 제거)은 열거가 끝난 뒤에 수행한다. }
+  for var LPair in FBindings do
+  begin
+    var LList := LPair.Value;
+    for var I := LList.Count - 1 downto 0 do
+    begin
+      if LList[I].FCtx = ACtx then
+      begin
+        LList.Delete(I);
+      end;
+    end;
+
+    if LList.Count = 0 then
+    begin
+      LDeadInstances[LDeadCount] := LPair.Key;
+      Inc(LDeadCount);
+    end;
+  end;
+
+  for var I := 0 to LDeadCount - 1 do
+  begin
+    FBindings.Remove(LDeadInstances[I]);
+  end;
+end;
+
+class procedure TQuickJSEventManager.ReleaseBindings(AInstance: TObject);
+begin
+  if FBindings = nil then
+    Exit;
+
+  var LBindingList: TObjectList<TEventBinding>;
+  if FBindings.TryGetValue(AInstance, LBindingList) then
+  begin
+    // 댕글링 방지: 인스턴스가 해제될 예정이므로 이벤트 초기화 스킵
+    for var LBinding in LBindingList do
+      LBinding.FInstance := nil;
+
+    FBindings.Remove(AInstance);
+  end;
+end;
+
+class procedure TQuickJSEventManager.UnbindEvent(ACtx: PJSContext; AInstance: TObject; ARttiProperty: TRttiProperty);
+begin
+  var LBindingList: TObjectList<TEventBinding>;
+  if not FBindings.TryGetValue(AInstance, LBindingList) then
+    Exit;
+
+  for var I := LBindingList.Count - 1 downto 0 do
+  begin
+    if LBindingList[I].FRttiProperty = ARttiProperty then
+    begin
+      LBindingList.Delete(I);
+      Break;
+    end;
+  end;
+
+  if LBindingList.Count = 0 then
+    FBindings.Remove(AInstance);
+end;
+{$ENDREGION}
+
+initialization
+  TQuickJSEventManager.Initialize;
+
+finalization
+  TQuickJSEventManager.Finalize;
+
+end.

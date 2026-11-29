@@ -1,0 +1,281 @@
+﻿/// <summary>
+///   Excel 적재 시 컬럼 값 변환 규칙. 10종 변환기.
+///   trim/null_if_empty/currency_strip/date_ko/phone_kr/biznum_format/cast_int/cast_float/cast_date/regex_replace.
+/// </summary>
+unit SCExcelTransform;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.RegularExpressions;
+{$ENDREGION}
+
+type
+  /// <summary>Excel 적재 시 컬럼 값을 규칙별로 바꾸는 변환기 모음.</summary>
+  TSCExcelTransform = class
+  public
+    /// <summary>
+    ///   단일 규칙 적용. 빈 문자열 ARule 이면 원본 반환.
+    ///   규칙명: 'trim' | 'null_if_empty' | 'currency_strip' | 'date_ko' |
+    ///           'phone_kr' | 'biznum_format' | 'cast_int' | 'cast_float' | 'cast_date'
+    /// </summary>
+    class function Apply(const AValue, ARule: string): string; static;
+
+    { ---- 개별 변환기 ---- }
+    /// <summary>앞뒤 공백을 지운다.</summary>
+    class function Trim_(const AValue: string): string; static;
+    /// <summary>숫자·소수점·마이너스 부호만 남기고 나머지(통화 기호·콤마 등)를 지운다.</summary>
+    class function CurrencyStrip(const AValue: string): string; static;
+    /// <summary>「Y년 M월 D일」 꼴의 한국어 날짜를 「YYYY-MM-DD」로 바꾼다. 연·월·일이 맞지 않으면 원본을 돌려준다.</summary>
+    class function DateKo(const AValue: string): string; static;
+    /// <summary>숫자만 남긴다(하이픈·공백 제거).</summary>
+    class function PhoneKr(const AValue: string): string; static;
+    /// <summary>숫자 10자리를 「123-45-67890」 모양으로 바꾼다. 10자리가 아니면 원본을 돌려준다.</summary>
+    class function BizNumFormat(const AValue: string): string; static;
+    /// <summary>숫자·부호만 남겨 정수 문자열로 바꾼다. 정수로 읽히지 않으면 원본을 돌려준다.</summary>
+    class function CastInt(const AValue: string): string; static;
+    /// <summary>숫자·부호·소수점만 남겨 실수(불변 형식)로 바꾼다. 읽히지 않으면 원본을 돌려준다.</summary>
+    class function CastFloat(const AValue: string): string; static;
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.DateUtils;
+{$ENDREGION}
+
+{$REGION 'TSCExcelTransform'}
+class function TSCExcelTransform.Trim_(const AValue: string): string;
+begin
+  Result := Trim(AValue);
+end;
+
+class function TSCExcelTransform.CurrencyStrip(const AValue: string): string;
+var
+  LLen: Integer;
+  C: Char;
+begin
+  SetLength(Result, Length(AValue));
+  LLen := 0;
+  for C in AValue do
+  begin
+    if CharInSet(C, ['0'..'9', '.', '-']) then
+    begin
+      Inc(LLen);
+      Result[LLen] := C;
+    end;
+  end;
+
+  SetLength(Result, LLen);
+end;
+
+class function TSCExcelTransform.DateKo(const AValue: string): string;
+var
+  Y, M, D: Integer;
+  LMatch: TMatch;
+begin
+  Result := AValue;
+  // "2026년 4월 29일" → "2026-04-29" {lint:keep}
+  LMatch := TRegEx.&Match(AValue, '(\d{4})\D+(\d{1,2})\D+(\d{1,2})');
+  if LMatch.Success then
+  begin
+    Y := StrToIntDef(LMatch.Groups[1].Value, 0);
+    M := StrToIntDef(LMatch.Groups[2].Value, 0);
+    D := StrToIntDef(LMatch.Groups[3].Value, 0);
+    if (Y > 1900) and (M >= 1) and (M <= 12) and (D >= 1) and (D <= 31) then
+      Result := Format('%4d-%2.2d-%2.2d', [Y, M, D]);
+  end;
+end;
+
+class function TSCExcelTransform.PhoneKr(const AValue: string): string;
+var
+  LLen: Integer;
+  C: Char;
+begin
+  SetLength(Result, Length(AValue));
+  LLen := 0;
+  for C in AValue do
+  begin
+    if CharInSet(C, ['0'..'9']) then
+    begin
+      Inc(LLen);
+      Result[LLen] := C;
+    end;
+  end;
+
+  SetLength(Result, LLen);
+end;
+
+class function TSCExcelTransform.BizNumFormat(const AValue: string): string;
+var
+  LDigits: string;
+  LLen: Integer;
+  C: Char;
+begin
+  SetLength(LDigits, Length(AValue));
+  LLen := 0;
+  for C in AValue do
+  begin
+    if CharInSet(C, ['0'..'9']) then
+    begin
+      Inc(LLen);
+      LDigits[LLen] := C;
+    end;
+  end;
+
+  SetLength(LDigits, LLen);
+  if LLen = 10 then
+    Result := Copy(LDigits, 1, 3) + '-' + Copy(LDigits, 4, 2) + '-' + Copy(LDigits, 6, 5)
+  else
+    Result := AValue;
+end;
+
+class function TSCExcelTransform.CastInt(const AValue: string): string;
+var
+  V: Int64;
+  LStripped: string;
+  LLen: Integer;
+  C: Char;
+begin
+  { 콤마/공백 제거 후 파싱 }
+  SetLength(LStripped, Length(AValue));
+  LLen := 0;
+  for C in AValue do
+  begin
+    if CharInSet(C, ['0'..'9', '-', '+']) then
+    begin
+      Inc(LLen);
+      LStripped[LLen] := C;
+    end;
+  end;
+
+  SetLength(LStripped, LLen);
+  if TryStrToInt64(LStripped, V) then
+    Result := IntToStr(V)
+  else
+    Result := AValue;
+end;
+
+class function TSCExcelTransform.CastFloat(const AValue: string): string;
+var
+  V: Double;
+  LStripped: string;
+  LLen: Integer;
+  C: Char;
+  LFmt: TFormatSettings;
+begin
+  SetLength(LStripped, Length(AValue));
+  LLen := 0;
+  for C in AValue do
+  begin
+    if CharInSet(C, ['0'..'9', '.', '-', '+']) then
+    begin
+      Inc(LLen);
+      LStripped[LLen] := C;
+    end;
+  end;
+
+  SetLength(LStripped, LLen);
+  LFmt := TFormatSettings.Invariant;
+  if TryStrToFloat(LStripped, V, LFmt) then
+    Result := FloatToStr(V, LFmt)
+  else
+    Result := AValue;
+end;
+
+class function TSCExcelTransform.Apply(const AValue, ARule: string): string;
+var
+  LRule, LParam: string;
+  LBar: Integer;
+begin
+  Result := AValue;
+  if ARule = '' then
+  begin
+    Exit;
+  end;
+
+  { 'rule|param' 형식 분리 }
+  LBar := Pos('|', ARule);
+  if LBar > 0 then
+  begin
+    LRule := Copy(ARule, 1, LBar - 1);
+    LParam := Copy(ARule, LBar + 1, MaxInt);
+  end
+  else
+  begin
+    LRule := ARule;
+    LParam := '';
+  end;
+
+  { default_if_null 은 빈 값일 때만 동작 — 가장 먼저 처리 }
+  if LRule = 'default_if_null' then
+  begin
+    if Trim(AValue) = '' then
+    begin
+      Result := LParam;
+    end
+    else
+    begin
+      Result := AValue;
+    end;
+
+    Exit;
+  end;
+
+  if AValue = '' then
+    Exit;
+
+  if LRule = 'trim' then
+    Result := Trim_(AValue)
+  else
+  if LRule = 'null_if_empty' then
+  begin
+    if Trim(AValue) = '' then
+      Result := ''
+    else
+      Result := AValue;
+  end
+  else
+  if LRule = 'currency_strip' then
+    Result := CurrencyStrip(AValue)
+  else
+  if LRule = 'date_ko' then
+    Result := DateKo(AValue)
+  else
+  if LRule = 'cast_date' then
+    Result := DateKo(AValue)
+  else
+  if LRule = 'phone_kr' then
+    Result := PhoneKr(AValue)
+  else
+  if LRule = 'biznum_format' then
+    Result := BizNumFormat(AValue)
+  else
+  if LRule = 'cast_int' then
+    Result := CastInt(AValue)
+  else
+  if LRule = 'cast_float' then
+    Result := CastFloat(AValue)
+  else
+  if LRule = 'regex_replace' then
+  begin
+    { LParam = 'pattern|replacement' }
+    var LP2 := Pos('|', LParam);
+    if LP2 > 0 then
+    begin
+      try
+        Result := TRegEx.Replace(AValue, Copy(LParam, 1, LP2 - 1), Copy(LParam, LP2 + 1, MaxInt));
+      except
+        Result := AValue;
+      end;
+    end;
+  end;
+end;
+
+{$ENDREGION}
+
+end.

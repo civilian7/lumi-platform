@@ -1,0 +1,2525 @@
+program lumiStudio;
+
+{ lumiStudio (codename seoul): the IDE of the platform, laid out as Delphi's. A GUI program: a
+  console one hands its console to the terminal's shell.
+  Self-check: lumiStudio <bitmap>.bmp runs its checks unattended, writes them to <bitmap>.txt and
+  paints its window into the bitmap (tests\sc\run_pilots.ps1). }
+{$APPTYPE GUI}
+
+{ Port pilot P9: the IDE shell put together from the parts the earlier
+  pilots checked one by one. A dock host holds the project tree (the files of
+  a folder), the editor tabs (a TSCCodeEditor per opened file), the object
+  inspector (the active editor), the output log and the error list.
+  Double-clicking a file opens it in a tab (or brings its tab back); Ctrl+S
+  saves the active tab; F9 builds the folder with the platform's lumi tool
+  and lists its diagnostics; double-clicking one opens the file at its line.
+
+  PilotDemo9 [folder]      shows the shell on the folder (default: current)
+  PilotDemo9 <file.bmp>    makes a project in a temporary folder and goes
+                           through open, type, save, a failing build, the
+                           jump to the error, the fix and a clean build,
+                           checking each step; paints the shell into the
+                           bitmap and quits (exit code 1 if a step fails)
+
+  LUMI names lumi.exe (default: E:\ide\platform\bin\lumi.exe). }
+
+uses
+  SysUtils, Classes, IOUtils, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
+  SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, IdeToolPalette, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
+  IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
+  UI.CommandServer, UI.IdeServices, mormot.core.variants, TypInfo,
+  { SC's own screen text in the current language: the packages' resourcestring
+    registrations (a package build links them; a static program names them) }
+  SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
+  SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector;
+
+type
+  TDiagnostic = record
+    FileName: string;
+    Line, Column: Integer;
+    Severity, Message: string;
+  end;
+
+  { a form file open in the designer: a window of its own (Delphi 7's floating designer) }
+  TDesignBackdrop = class;
+
+  TDesign = class
+    FileName: string;
+    Surface: UI.Forms.TForm;
+    Designed: TDesignedForm;
+    Designer: TFormDesigner;
+    Modified: Boolean;
+    { its unit's editor tab (Delphi: one tab per unit, Code and Design at its foot), and the window
+      over the tab's area the surface lives in; Showing: the design is in front, not the code }
+    Page: TSCPageTabSheet;
+    Showing: Boolean;
+    Host: HWND;
+    { the window over the tab: Delphi's design area - its background, the form's frame and title bar
+      around the surface (the form at its own size) }
+    HostForm: UI.Forms.TForm;
+    Backdrop: TDesignBackdrop;
+    destructor Destroy; override;
+  end;
+
+  { Delphi's design area behind the form: the workspace, and the form's frame and title bar drawn
+    around it (the form itself is the surface window, at its own size) }
+  TDesignBackdrop = class(UI.Controls.TControl)
+  public
+    Surface: UI.Forms.TForm;
+    Designer: TFormDesigner;
+    { the form's size handle being dragged: 0 none, 1 right edge, 2 bottom edge, 3 the corner }
+    Sizing: Integer;
+    { the handle at X, Y (0: none) }
+    function GripAt(X, Y: Single): Integer;
+  protected
+    procedure Paint(ACanvas: UI.Graphics.TCanvas); override;
+    procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
+    procedure MouseMove(X, Y: Single; AShift: TShiftState); override;
+    procedure MouseUp(X, Y: Single; AShift: TShiftState); override;
+  public
+    function CursorAt(X, Y: Single): TCursor; override;
+  end;
+
+  { the inspector's event column for a designed form: the handler's name from the form file's
+    event table (the designed form has no code to point at), typing a name makes that handler }
+  TDesignEventEditor = class(TSCMethodInspectorEditor)
+  public
+    function GetValueText: string; override;
+    function SetValueText(const AText: string): Boolean; override;
+  end;
+
+  { a list to choose from (View | Units, Forms): double click or Enter chooses, Esc cancels }
+  TListChoice = class
+    Dialog: Vcl.Forms.TForm;
+    List: TSCListBox;
+    Chosen: Integer;
+    procedure ItemDblClick(ASender: TObject; AIndex: Integer);
+    procedure DialogKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+  end;
+
+  TIdeShell = class(Vcl.Forms.TForm)
+  private
+    FFolder: string;
+    FDiagnostics: TArray<TDiagnostic>;
+    procedure TreeNodeDblClick(ANode: TSCTreeNode);
+    procedure ErrorDblClick(ASender: TObject; AIndex: Integer);
+    procedure ShellKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    function NewPanel(const AId: string; AContent: TControl; AHost: TSCDockHost): TSCDockPanel;
+    procedure ViewTabChange(Sender: TObject; ANewIndex: Integer; var AAllow: Boolean);
+    { the editor area resized (the window, a dock's split): the design windows follow at once }
+    procedure EditorAreaResized(Sender: TObject);
+  public
+    { the panels by id, for the language: their titles come from IdeStrings }
+    Panels: TArray<TSCDockPanel>;
+    { Delphi's main window: the tool windows dock at the left, the right and under the editor;
+      the editor window itself is not a dock panel - the client area, its file tabs on top and
+      its own line below (position, insert, modified | Code, Design, History) }
+    LeftDock, RightDock, BottomDock: TSCDockHost;
+    EditorArea, EditorBar: TSCPanel;
+    EditorStatus: TSCStatusBar;
+    ViewTabs: TSCTabSet;
+    SyncingViewTabs: Boolean;
+    Tree: TSCTreeView;
+    Tabs: TSCPageControl;
+    Inspector: TSCObjectInspector;
+    Output: TSCMemo;
+    Errors: TSCListBox;
+    Menu: TSCMenuBar;
+    Tools: TSCToolBar;
+    Terminal: TSCTerminal;
+    Structure: TSCTreeView;
+    Palette: TIdeToolPalette;
+    { Delphi's status bar: the last message, line: column, modified, insert or overwrite }
+    StatusBar: TSCStatusBar;
+    StatusTimer: UI.Timers.TTimer;
+    LastBuildOk: Boolean;
+    { the last build's program, the one running (F9) and how it ended }
+    LastOutput: string;
+    Running: TProcess;
+    LastRunExitCode: Integer;
+    procedure RunProgram;
+    { Alt+G: the line number asked, the caret there }
+    procedure GoToLineAsked;
+    { the project's units, and the units that have a form file (Ctrl+F12, Shift+F12) }
+    function ProjectUnits: TArray<string>;
+    function ProjectForms: TArray<string>;
+    function ChooseFrom(const ACaption: string; const AItems: TArray<string>): Integer;
+    procedure ViewUnits;
+    procedure ViewForms;
+    { Ctrl+Space: the editor's words and keywords, and the project's unit names, the component
+      classes, the types and routines of the other open units }
+    procedure CompletionExecute(const ASender: TObject; var AParams: TCompletionProposalParams);
+    { File: close (asking to save a changed file), save as, a new unit or form }
+    function CloseActive: Boolean;
+    procedure CloseAll;
+    procedure SaveActiveAs;
+    procedure NewUnit;
+    procedure NewForm;
+    function FreeName(const APrefix, AExtension: string): string;
+    { Delphi adds a new form to the project: the program's uses (and its form check) }
+    procedure AddToProgram(const AUnitName: string);
+    procedure ResetProgram;
+    procedure WatchProgram;
+    procedure UpdateStatus(Sender: TObject);
+    { a development tool's tabs: flat and low (SC's default is a business application's) }
+    procedure ApplyTabLook(AParent: TWinControl);
+    { the IDE's open API: commands with arguments, for other programs (UI.CommandServer) }
+    procedure RegisterApiCommands;
+    { plugins: <exe>\plugins\*.dll (Ide.ToolsApi), and their menu items in the menus }
+    procedure LoadPlugins;
+    procedure AddPluginMenuItems;
+    function DiagnosticsDoc: Variant;
+    procedure BuildMenu;
+    procedure BuildToolBar;
+    procedure ChooseFolder;
+    procedure ChooseFile;
+  public
+    { the designs open now }
+    Designs: TArray<TDesign>;
+    { a .form file in the designer (its base forms' files from the same folder) }
+    function OpenDesign(const AFileName: string): TDesign;
+    function ActiveDesign: TDesign;
+    { the design on a tab, in front or not }
+    function DesignOnPage(APage: TSCPageTabSheet): TDesign;
+    procedure PlaceDesigns;
+    { another editor tab: its design shows or hides at once }
+    procedure EditorTabChanged(ASender: TObject; ATabIndex: Integer);
+    procedure ToggleFormUnit;
+    procedure SaveDesign(ADesign: TDesign);
+    procedure DesignSelected(Sender: TObject);
+    procedure DesignChanged(Sender: TObject);
+    { double click on a component: its default event's handler (Delphi) - declared in the
+      form class, an empty body in the unit, the event in the form file, the caret in the body }
+    procedure DesignDefaultAction(Sender: TObject);
+    { an event's handler (AMethodName: the given one, '' the table's or Button1Click): declared in
+      the form class, a body in the unit, the event in the form file, the caret in the body }
+    procedure CreateEventHandler(ADesign: TDesign; AComponent: TComponent; const AEventName: string;
+      const AMethodName: string = '');
+    function DesignOf(AComponent: TComponent): TDesign;
+    procedure InspectorEventDblClick(ASender: TObject; const AEventName: string);
+    procedure InspectorEditorClass(ASender: TObject; AItem: TSCInspectorItem; var AClass: TSCInspectorEditorClass);
+    { the palette: a class picked, the next click on the form places it (Delphi) }
+    procedure PalettePick(ASender: TObject; AClass: TClass);
+    { the form class's fields follow the form (Delphi adds one per component it places), the
+      components' units in uses }
+    procedure SyncFormFields(ADesign: TDesign);
+  public
+    { the design the palette adds to and the structure shows: the last one used }
+    LastDesign: TDesign;
+    { the component classes a form file can use (UI.FormFile's registry) }
+    procedure FillPalette;
+    { the palette: Enter or a double click adds the class to the form (Delphi) }
+    procedure PalettePlace(ASender: TObject; AClass: TClass);
+    { the design's components, nested as their parents }
+    procedure RefreshStructure;
+    procedure StructureSelected(Sender: TObject);
+  public
+    { the structure shows code (the active unit's uses, types, routines) or a design }
+    StructureIsCode: Boolean;
+    StructureSignature: string;
+    { the active editor's unit: what Delphi's structure view shows for code }
+    procedure RefreshCodeStructure;
+    { a code node: its line in the editor }
+    procedure GoToStructureNode(ANode: TSCTreeNode);
+    procedure SaveAll;
+    { what the IDE does for a menu command (nil: not yet) }
+    function ActionFor(const AId: string): TCommandAction;
+    procedure ShowTerminal;
+    procedure Build;
+    procedure OpenFolder(const AFolder: string);
+    function OpenFile(const AFileName: string): TSCCodeEditor;
+    function ActiveEditor: TSCCodeEditor;
+    procedure SaveActive;
+    procedure BuildProject;
+    procedure GoToDiagnostic(AIndex: Integer);
+    procedure Log(const AText: string);
+    { the screen text in the current language (and again on each change) }
+    procedure ApplyLanguage;
+    procedure SetLanguage(const ACode: string);
+    { the design windows go first: they call back into the shell }
+    destructor Destroy; override;
+  end;
+
+function TIdeShell.NewPanel(const AId: string; AContent: TControl; AHost: TSCDockHost): TSCDockPanel;
+begin
+  Result := TSCDockPanel.Create(Self);
+  Result.PanelId := AId;
+  Panels := Panels + [Result];
+  Result.Content := AContent;
+  AHost.Docking.RegisterPanel(Result);
+end;
+
+procedure TIdeShell.EditorAreaResized(Sender: TObject);
+begin
+  PlaceDesigns;
+end;
+
+procedure TIdeShell.ViewTabChange(Sender: TObject; ANewIndex: Integer; var AAllow: Boolean);
+begin
+  if SyncingViewTabs then
+    Exit;
+  case ANewIndex of
+    { Code, Design: the unit and its form (F12) }
+    0: if Assigned(ActiveDesign) then ToggleFormUnit;
+    1:
+      if ActiveDesign = nil then
+      begin
+        AAllow := Assigned(DesignOnPage(Tabs.ActivePage)) or
+          (Assigned(Tabs.ActivePage) and FileExists(ChangeFileExt(Tabs.ActivePage.Hint, '.form')));
+        if AAllow then
+          ToggleFormUnit;
+      end;
+  else
+    begin
+      { History: not yet }
+      AAllow := False;
+      Log(SRes(@SLogNotYet, [ViewTabs.Items[ANewIndex].Caption]));
+    end;
+  end;
+end;
+
+procedure TIdeShell.Build;
+begin
+  SetBounds(40, 40, 1100, 700);
+  KeyPreview := True;
+  OnKeyDown := ShellKeyDown;
+
+  Menu := TSCMenuBar.Create(Self);
+  Menu.Parent := Self;
+  Menu.Align := alTop;
+
+  Tools := TSCToolBar.Create(Self);
+  Tools.Parent := Self;
+  Tools.Align := alTop;
+  Tools.Top := Menu.Top + Menu.Height;
+  { every menu command into the command registry (the IDE's open API) }
+  RegisterIdeCommands(ActionFor, procedure(const ATitle: string) begin Log(SRes(@SLogNotYet, [ATitle])); end, Self);
+  RegisterApiCommands;
+
+  StatusBar := TSCStatusBar.Create(Self);
+  StatusBar.Parent := Self;
+  StatusBar.Align := alBottom;
+  var MessagePanel := StatusBar.Panels.Add('message');
+  MessagePanel.Kind := spkMessage;
+  MessagePanel.AutoWidth := True;
+  StatusTimer := UI.Timers.TTimer.Create(Self);
+  StatusTimer.Interval := 200;
+  StatusTimer.OnTimer := UpdateStatus;
+
+  LeftDock := TSCDockHost.Create(Self);
+  LeftDock.Parent := Self;
+  LeftDock.DockEdge := deLeft;
+  LeftDock.Align := alLeft;
+  LeftDock.Width := 260;
+  RightDock := TSCDockHost.Create(Self);
+  RightDock.Parent := Self;
+  RightDock.DockEdge := deRight;
+  RightDock.Align := alRight;
+  RightDock.Width := 240;
+  EditorArea := TSCPanel.Create(Self);
+  EditorArea.Parent := Self;
+  EditorArea.Align := alClient;
+  BottomDock := TSCDockHost.Create(Self);
+  BottomDock.Parent := EditorArea;
+  BottomDock.DockEdge := deBottom;
+  BottomDock.Align := alBottom;
+  BottomDock.Height := 160;
+  { the editor window's own line, over the messages }
+  EditorBar := TSCPanel.Create(Self);
+  EditorBar.Parent := EditorArea;
+  EditorBar.Align := alBottom;
+  EditorBar.Height := 24;
+  EditorBar.Top := BottomDock.Top - 1;
+  ViewTabs := TSCTabSet.Create(Self);
+  ViewTabs.Parent := EditorBar;
+  ViewTabs.Align := alRight;
+  ViewTabs.Width := 190;
+  EditorStatus := TSCStatusBar.Create(Self);
+  EditorStatus.Parent := EditorBar;
+  EditorStatus.Align := alRight;
+  EditorStatus.Width := 250;
+  EditorStatus.Left := ViewTabs.Left - EditorStatus.Width - 1;
+  EditorStatus.SizeGrip := False;
+  var PositionPanel := EditorStatus.Panels.Add('position');
+  PositionPanel.MinWidth := 90;
+  var InsertPanel := EditorStatus.Panels.Add('insert');
+  InsertPanel.MinWidth := 70;
+  var ModifiedPanel := EditorStatus.Panels.Add('modified');
+  ModifiedPanel.MinWidth := 70;
+  ViewTabs.Position := tbpBottom;
+  ViewTabs.Items.Add(SRes(@SViewCode));
+  ViewTabs.Items.Add(SRes(@SViewDesign));
+  ViewTabs.Items.Add(SRes(@SViewHistory));
+  ViewTabs.TabIndex := 0;
+  ViewTabs.OnChange := ViewTabChange;
+
+  Tree := TSCTreeView.Create(Self);
+  Tree.OnNodeDblClick := TreeNodeDblClick;
+  Tabs := TSCPageControl.Create(Self);
+  Tabs.Parent := EditorArea;
+  Tabs.Align := alClient;
+  Tabs.OnResize := EditorAreaResized;
+  Tabs.OnTabChange := EditorTabChanged;
+  Inspector := TSCObjectInspector.Create(Self);
+  Inspector.ShowPages := True;
+  Output := TSCMemo.Create(Self);
+  Output.ReadOnly := True;
+  Errors := TSCListBox.Create(Self);
+  Errors.OnDblClickItem := ErrorDblClick;
+  Terminal := TSCTerminal.Create(Self);
+  Terminal.ShellPath := GetEnvironmentVariable('ComSpec');
+
+  NewPanel('project', Tree, RightDock);
+  NewPanel('inspector', Inspector, LeftDock);
+  NewPanel('output', Output, BottomDock);
+  NewPanel('errors', Errors, BottomDock);
+  NewPanel('terminal', Terminal, BottomDock);
+  Structure := TSCTreeView.Create(Self);
+  Palette := TIdeToolPalette.Create(Self);
+  NewPanel('structure', Structure, LeftDock);
+  NewPanel('palette', Palette, RightDock);
+  Palette.OnPlace := PalettePlace;
+  Palette.OnPick := PalettePick;
+  Inspector.OnEventDblClick := InspectorEventDblClick;
+  Inspector.OnGetEditorClass := InspectorEditorClass;
+  Structure.OnSelectionChange := StructureSelected;
+  FillPalette;
+
+  { Delphi's layout: left the structure over the object inspector, the editors
+    in the middle, right the projects over the tool palette, the messages below }
+  LeftDock.Docking.AddFirstPanel('inspector');
+  LeftDock.Docking.DockPanel('inspector', daTop, 'structure');
+  LeftDock.Docking.Layout.FindLeafOf('structure').Size := TSCDockSize.Pixel(200);
+  RightDock.Docking.AddFirstPanel('project');
+  RightDock.Docking.DockPanel('project', daBottom, 'palette');
+  RightDock.Docking.Layout.FindLeafOf('palette').Size := TSCDockSize.Pixel(300);
+  BottomDock.Docking.AddFirstPanel('output');
+  BottomDock.Docking.DockPanel('output', daCenter, 'errors');
+  BottomDock.Docking.DockPanel('output', daCenter, 'terminal');
+  LeftDock.Docking.Relayout;
+  RightDock.Docking.Relayout;
+  BottomDock.Docking.Relayout;
+  ApplyTabLook(Self);
+  ApplyLanguage;
+  RegisterLanguageObserver(ApplyLanguage);
+end;
+
+function TIdeShell.DiagnosticsDoc: Variant;
+begin
+  Result := _Arr([]);
+  for var Diagnostic in FDiagnostics do
+    _Safe(Result)^.AddItem(_ObjFast(['file', Diagnostic.FileName, 'line', Diagnostic.Line, 'column', Diagnostic.Column,
+      'severity', Diagnostic.Severity, 'message', Diagnostic.Message]));
+end;
+
+function MenuClickOf(const AId: string): TSCMenuClickEvent;
+begin
+  Result := procedure(ASender: TObject) begin ExecuteCommand(AId); end;
+end;
+
+procedure TIdeShell.AddPluginMenuItems;
+const
+  MenuIds: array[0..10] of string = ('file', 'edit', 'search', 'view', 'refactor', 'project', 'run', 'component',
+    'tools', 'window', 'help');
+begin
+  for var Index := 0 to IdePluginMenuItems.Count - 1 do
+  begin
+    var Command := FindCommand(IdePluginMenuItems.ValueFromIndex[Index]);
+    if Command = nil then
+      Continue;
+    for var MenuIndex := 0 to High(MenuIds) do
+      if SameText(MenuIds[MenuIndex], IdePluginMenuItems.Names[Index]) and (MenuIndex < Menu.Items.Count) then
+        Menu.Items[MenuIndex].AddItem(Command.TitleText, MenuClickOf(Command.Id), Command.Shortcut);
+  end;
+end;
+
+procedure TIdeShell.LoadPlugins;
+begin
+  IdeAddMessage := procedure(const AText: string) begin Log(AText); end;
+  IdeLanguage := function: string begin Result := CurrentLangCode; end;
+  IdeAddMenuItem := procedure(const AMenuId, ACommandId: string) begin BuildMenu; end;
+  var Folder := ExtractFilePath(ParamStr(0)) + 'plugins';
+  if not DirectoryExists(Folder) then
+    Exit;
+  for var Plugin in TDirectory.GetFiles(Folder, '*.dll') do
+    try
+      LoadIdePlugin(Plugin);
+    except
+      on E: Exception do
+        Log(E.Message);
+    end;
+end;
+
+procedure TIdeShell.RegisterApiCommands;
+begin
+  RegisterCommand('ide.state', function: string begin Result := 'IDE state'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Files := _Arr([]);
+      for var Index := 0 to Tabs.PageCount - 1 do
+        _Safe(Files)^.AddItem(Tabs.Pages[Index].Hint);
+      for var Open in Designs do
+        _Safe(Files)^.AddItem(Open.FileName);
+      var Active := if Assigned(Tabs.ActivePage) then Tabs.ActivePage.Hint else '';
+      ACall.Result := _ObjFast(['folder', FFolder, 'files', Files, 'active', Active, 'language', CurrentLangCode,
+        'lastBuildOk', LastBuildOk]);
+    end, 'ide', '', '', '', Self);
+  RegisterCommand('ide.openFolder', function: string begin Result := 'Open folder'; end,
+    procedure(ACall: TCommandCall) begin OpenFolder(ACall.ArgText('path')); end, 'ide', '', '',
+    '{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}', Self);
+  RegisterCommand('ide.openFile', function: string begin Result := 'Open file'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Path := ACall.ArgText('path');
+      if not FileExists(Path) then
+        raise Exception.CreateFmt('no file %s', [Path]);
+      OpenFile(Path);
+    end, 'ide', '', '', '{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}', Self);
+  RegisterCommand('editor.text', function: string begin Result := 'Editor text'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Editor := ActiveEditor;
+      if ACall.HasArg('path') then
+        Editor := OpenFile(ACall.ArgText('path'));
+      if Editor = nil then
+        raise Exception.Create('no editor open');
+      ACall.Result := _ObjFast(['path', Tabs.ActivePage.Hint, 'text', Editor.Text, 'modified', Editor.Modified,
+        'line', Editor.TextPosition.Line + 1, 'column', Editor.TextPosition.Char]);
+    end, 'editor', '', '', '{"type":"object","properties":{"path":{"type":"string"}}}', Self);
+  RegisterCommand('editor.setText', function: string begin Result := 'Set editor text'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Editor := ActiveEditor;
+      if ACall.HasArg('path') then
+        Editor := OpenFile(ACall.ArgText('path'));
+      if Editor = nil then
+        raise Exception.Create('no editor open');
+      Editor.Text := ACall.ArgText('text');
+    end, 'editor', '', '', '{"type":"object","properties":{"path":{"type":"string"},"text":{"type":"string"}},"required":["text"]}', Self);
+  RegisterCommand('ide.build', function: string begin Result := 'Build and report'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      SaveAll;
+      BuildProject;
+      ACall.Result := _ObjFast(['ok', LastBuildOk, 'diagnostics', DiagnosticsDoc]);
+    end, 'project', '', '', '', Self);
+  { the design in front (or the last one): its components, the selection, adding, a property, its text }
+  RegisterCommand('designer.state', function: string begin Result := 'Designer state'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Design := if Assigned(ActiveDesign) then ActiveDesign else LastDesign;
+      if Design = nil then
+        raise Exception.Create('no form is open in the designer');
+      var Components := _Arr([]);
+      for var Index := 0 to Design.Surface.ComponentCount - 1 do
+      begin
+        var Component := Design.Surface.Components[Index];
+        _Safe(Components)^.AddItem(_ObjFast(['name', Component.Name, 'class', Component.ClassName,
+          'inherited', Design.Designer.IsInherited(Component)]));
+      end;
+      ACall.Result := _ObjFast(['file', Design.FileName, 'class', Design.Designed.FormClassName, 'caption', Design.Surface.Caption,
+        'width', Design.Surface.Width, 'height', Design.Surface.Height, 'components', Components,
+        'selected', if Assigned(Design.Designer.Selected) then Design.Designer.Selected.Name else '',
+        'modified', Design.Modified]);
+    end, 'designer', '', '', '', Self);
+  RegisterCommand('designer.select', function: string begin Result := 'Select a component'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Design := if Assigned(ActiveDesign) then ActiveDesign else LastDesign;
+      if Design = nil then
+        raise Exception.Create('no form is open in the designer');
+      var Component := Design.Surface.FindComponent(ACall.ArgText('name'));
+      if not (Component is UI.Controls.TControl) then
+        raise Exception.CreateFmt('no control %s', [ACall.ArgText('name')]);
+      Design.Designer.Select(UI.Controls.TControl(Component));
+    end, 'designer', '', '', '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}', Self);
+  RegisterCommand('designer.add', function: string begin Result := 'Add a component'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Design := if Assigned(ActiveDesign) then ActiveDesign else LastDesign;
+      if Design = nil then
+        raise Exception.Create('no form is open in the designer');
+      var ComponentClass := GetClass(ACall.ArgText('class'));
+      if not Assigned(ComponentClass) or not ComponentClass.InheritsFrom(UI.Controls.TControl) then
+        raise Exception.CreateFmt('no control class %s', [ACall.ArgText('class')]);
+      var Added := Design.Designer.AddControl(UI.Controls.TControlClass(ComponentClass), nil, ACall.ArgInt('x', 16), ACall.ArgInt('y', 16));
+      ACall.Result := Added.Name;
+    end, 'designer', '', '', '{"type":"object","properties":{"class":{"type":"string"},"x":{"type":"integer"},"y":{"type":"integer"}},"required":["class"]}', Self);
+  RegisterCommand('designer.setProperty', function: string begin Result := 'Set a property'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Design := if Assigned(ActiveDesign) then ActiveDesign else LastDesign;
+      if Design = nil then
+        raise Exception.Create('no form is open in the designer');
+      var Target: TComponent := Design.Surface;
+      if ACall.ArgText('component') <> '' then
+        Target := Design.Surface.FindComponent(ACall.ArgText('component'));
+      if Target = nil then
+        raise Exception.CreateFmt('no component %s', [ACall.ArgText('component')]);
+      { text in, the property's own type out (TypInfo: numbers, enumerations, sets, text) }
+      SetPropValue(Target, ACall.ArgText('property'), ACall.ArgText('value'));
+      Design.Designer.Modified;
+    end, 'designer', '', '', '{"type":"object","properties":{"component":{"type":"string"},"property":{"type":"string"},"value":{"type":"string"}},"required":["property","value"]}', Self);
+  RegisterCommand('designer.formText', function: string begin Result := 'Form file text'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Design := if Assigned(ActiveDesign) then ActiveDesign else LastDesign;
+      if Design = nil then
+        raise Exception.Create('no form is open in the designer');
+      ACall.Result := Design.Designer.Save;
+    end, 'designer', '', '', '', Self);
+  RegisterCommand('messages.list', function: string begin Result := 'Messages'; end,
+    procedure(ACall: TCommandCall) begin ACall.Result := DiagnosticsDoc; end, 'view', '', '', '', Self);
+end;
+procedure TIdeShell.ApplyTabLook(AParent: TWinControl);
+begin
+  for var Index := 0 to AParent.ControlCount - 1 do
+  begin
+    var Child := AParent.Controls[Index];
+    if Child is TSCPageControl then
+    begin
+      var Pages := TSCPageControl(Child);
+      if Pages.TabStyle <> tsFlat then
+        Pages.TabStyle := tsFlat;
+      if Pages.TabBarHeight <> 24 then
+        Pages.TabBarHeight := 24;
+    end;
+    if Child is TWinControl then
+      ApplyTabLook(TWinControl(Child));
+  end;
+end;
+
+procedure TIdeShell.UpdateStatus(Sender: TObject);
+begin
+  WatchProgram;
+  { the dock makes tab groups as panels move: they get the IDE's look too }
+  ApplyTabLook(Self);
+  PlaceDesigns;
+  { a unit in front: its structure (read again when it changed) }
+  if (ActiveDesign = nil) and Assigned(ActiveEditor) then
+    RefreshCodeStructure;
+  var Editor := ActiveEditor;
+  if Assigned(Editor) then
+  begin
+    EditorStatus.Panels[0].Text := Format('%d: %d', [Editor.TextPosition.Line + 1, Editor.TextPosition.Char]);
+    EditorStatus.Panels[1].Text := if Editor.OvertypeMode = omOverwrite then SRes(@SStatusOverwrite) else SRes(@SStatusInsert);
+    EditorStatus.Panels[2].Text := if Editor.Modified then SRes(@SStatusModified) else '';
+  end
+  else
+  begin
+    EditorStatus.Panels[0].Text := '';
+    EditorStatus.Panels[1].Text := '';
+    EditorStatus.Panels[2].Text := if Assigned(ActiveDesign) and ActiveDesign.Modified then SRes(@SStatusModified) else '';
+  end;
+  { Code or Design, as the tab in front }
+  var ViewIndex := if Assigned(ActiveDesign) then 1 else 0;
+  if ViewTabs.TabIndex <> ViewIndex then
+  begin
+    SyncingViewTabs := True;
+    try
+      ViewTabs.TabIndex := ViewIndex;
+    finally
+      SyncingViewTabs := False;
+    end;
+  end;
+end;
+
+procedure TIdeShell.ApplyLanguage;
+begin
+  Caption := SRes(@SShellCaption);
+  for var Panel in Panels do
+    if Panel.PanelId = 'project' then Panel.Title := SRes(@SPanelProject)
+    else if Panel.PanelId = 'inspector' then Panel.Title := SRes(@SPanelInspector)
+    else if Panel.PanelId = 'output' then Panel.Title := SRes(@SPanelOutput)
+    else if Panel.PanelId = 'errors' then Panel.Title := SRes(@SPanelErrors)
+    else if Panel.PanelId = 'terminal' then Panel.Title := SRes(@SPanelTerminal)
+    else if Panel.PanelId = 'structure' then Panel.Title := SRes(@SPanelStructure)
+    else if Panel.PanelId = 'palette' then Panel.Title := SRes(@SPanelPalette);
+  BuildMenu;
+  BuildToolBar;
+end;
+
+{ Delphi 13's main menu (IdeMenus), in the current language, the language
+  items checked; built again on a language change }
+procedure TIdeShell.BuildMenu;
+begin
+  BuildIdeMenu(Menu);
+  AddPluginMenuItems;
+  for var Index := 0 to Menu.Items.Count - 1 do
+    for var ItemIndex := 0 to Menu.Items[Index].Items.Count - 1 do
+    begin
+      var Item := Menu.Items[Index].Items[ItemIndex];
+      if (Item.Items.Count = 2) and (PlainCaption(Item.Caption) = PlainCaption(SRes(@SCmdToolsLanguage))) then
+      begin
+        Item.Items[0].Checked := CurrentLangCode = 'ko';
+        Item.Items[1].Checked := CurrentLangCode = 'en';
+      end;
+    end;
+end;
+
+procedure TIdeShell.BuildToolBar;
+begin
+  BuildIdeToolBar(Tools);
+end;
+
+function TIdeShell.ActionFor(const AId: string): TCommandAction;
+begin
+  Result := nil;
+  if AId = 'file.open' then Result := procedure begin ChooseFile; end
+  else if AId = 'file.openProject' then Result := procedure begin ChooseFolder; end
+  else if AId = 'file.save' then Result := procedure begin SaveActive; end
+  else if AId = 'file.saveAll' then Result := procedure begin SaveAll; end
+  else if AId = 'file.exit' then Result := procedure begin Close; end
+  else if (AId = 'project.compile') or (AId = 'project.build') then
+    Result := procedure begin SaveAll; BuildProject; end
+  else if (AId = 'run.run') or (AId = 'run.withoutDebugging') then
+    { Delphi's F9: build, and when it built, run it (no debugger yet: both alike) }
+    Result := procedure begin SaveAll; BuildProject; if LastBuildOk then RunProgram; end
+  else if AId = 'run.reset' then Result := procedure begin ResetProgram; end
+  { Edit: the active editor (Delete on a design deletes its selection) }
+  else if AId = 'edit.undo' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.DoUndo; end
+  else if AId = 'edit.redo' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.DoRedo; end
+  else if AId = 'edit.cut' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.CutToClipboard; end
+  else if AId = 'edit.copy' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.CopyToClipboard; end
+  else if AId = 'edit.paste' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.PasteFromClipboard; end
+  else if AId = 'edit.selectAll' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.SelectAll; end
+  else if AId = 'edit.delete' then
+    Result := procedure
+      begin
+        if Assigned(ActiveDesign) then ActiveDesign.Designer.DeleteSelected
+        else if Assigned(ActiveEditor) then ActiveEditor.DeleteSelection;
+      end
+  { Search: the editor's find window }
+  else if AId = 'search.find' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFind); end
+  else if AId = 'search.replace' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdReplace); end
+  else if AId = 'search.again' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFindNext); end
+  else if AId = 'search.goToLine' then Result := procedure begin GoToLineAsked; end
+  else if AId = 'file.close' then Result := procedure begin CloseActive; end
+  else if AId = 'view.units' then Result := procedure begin ViewUnits; end
+  else if AId = 'view.forms' then Result := procedure begin ViewForms; end
+  else if AId = 'file.closeAll' then Result := procedure begin CloseAll; end
+  else if AId = 'file.saveAs' then Result := procedure begin SaveActiveAs; end
+  else if AId = 'file.new.unit' then Result := procedure begin NewUnit; end
+  else if (AId = 'file.new.form') or (AId = 'file.new.vclApp') then Result := procedure begin NewForm; end
+  else if AId = 'view.terminal' then Result := procedure begin ShowTerminal; end
+  else if AId = 'view.toggleFormUnit' then Result := procedure begin ToggleFormUnit; end
+  else if AId = 'tools.language.korean' then Result := procedure begin SetLanguage('ko'); end
+  else if AId = 'tools.language.english' then Result := procedure begin SetLanguage('en'); end;
+end;
+
+procedure TIdeShell.ChooseFile;
+begin
+  var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+  try
+    FileDialog.InitialDir := FFolder;
+    if FileDialog.Execute(Handle) then
+      OpenFile(FileDialog.FileName);
+  finally
+    FileDialog.Free;
+  end;
+end;
+
+procedure TIdeShell.SaveAll;
+begin
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+    begin
+      TSCCodeEditor(Tabs.Pages[Index].Controls[0]).SaveToFile(Tabs.Pages[Index].Hint);
+      Log(SRes(@SLogSave, [ExtractFileName(Tabs.Pages[Index].Hint)]));
+    end;
+  for var Open in Designs do
+    if Open.Modified then
+      SaveDesign(Open);
+end;
+procedure TIdeShell.ChooseFolder;
+begin
+  var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+  try
+    FolderDialog.Options := [fdoPickFolders];
+    FolderDialog.InitialDir := FFolder;
+    if FolderDialog.Execute(Handle) then
+      OpenFolder(FolderDialog.FileName);
+  finally
+    FolderDialog.Free;
+  end;
+end;
+
+{ the terminal panel brought forward; its shell started in the project folder once }
+procedure TIdeShell.ShowTerminal;
+begin
+  BottomDock.Docking.ShowPanel('terminal');
+  if Terminal.IsAlive then
+    Exit;
+  try
+    Terminal.WorkingDir := FFolder;
+    Terminal.Start;
+  except
+    on E: Exception do
+      Log(SRes(@SLogTerminalMissing));
+  end;
+end;
+
+procedure TIdeShell.SetLanguage(const ACode: string);
+begin
+  ChangeLanguage(ACode);
+  Log(SRes(@SLogLanguage, [ACode]));
+end;
+
+procedure TIdeShell.Log(const AText: string);
+begin
+  if Assigned(StatusBar) then
+    StatusBar.Panels[0].Text := AText;
+  Output.Text := Output.Text + AText + sLineBreak;
+end;
+
+procedure TIdeShell.OpenFolder(const AFolder: string);
+begin
+  FFolder := ExcludeTrailingPathDelimiter(AFolder);
+  Tree.RootNodes.Clear;
+  var Root := TSCTreeNode(Tree.RootNodes.Add);
+  Root.Text := ExtractFileName(FFolder);
+  { the sources only, as Delphi's project manager: no compiler output }
+  for var FileName in TDirectory.GetFiles(FFolder) do
+  begin
+    var Extension := LowerCase(ExtractFileExt(FileName));
+    if not ((Extension = '.pas') or (Extension = '.dpr') or (Extension = '.dpk') or (Extension = '.inc') or
+      (Extension = '.form') or (Extension = '.css') or SameText(ExtractFileName(FileName), 'lumi.json')) then
+      Continue;
+    var Node := Root.AddChild(ExtractFileName(FileName));
+    Node.Hint := FileName;
+  end;
+  Root.Expanded := True;
+  Log(SRes(@SLogFolder, [FFolder]));
+end;
+
+const
+  DesignMargin = 16;
+  DesignCaption = 31;
+
+type
+  TSplitterAccess = class(TSCDockSplitter);
+
+{ the first visible split inside a dock that moves up and down (between two stacked panels) }
+function FindDockSplitter(AParent: UI.Controls.TControl): TSCDockSplitter;
+begin
+  Result := nil;
+  for var Index := 0 to AParent.ChildCount - 1 do
+  begin
+    var Child := AParent.Children[Index];
+    if (Child is TSCDockSplitter) and Child.Visible and (TSCDockSplitter(Child).Orientation = doVertical) then
+      Exit(TSCDockSplitter(Child));
+    Result := FindDockSplitter(Child);
+    if Assigned(Result) then
+      Exit;
+  end;
+end;
+
+const
+  FormGripSize = 6;
+
+function TDesignBackdrop.GripAt(X, Y: Single): Integer;
+begin
+  Result := 0;
+  if Surface = nil then
+    Exit;
+  { the form's right edge, bottom edge and corner, as Delphi's handles on a designed form }
+  var Right := DesignMargin + 1 + Surface.Width;
+  var Bottom := DesignMargin + DesignCaption + 1 + Surface.Height;
+  var NearRight := Abs(X - Right) <= FormGripSize;
+  var NearBottom := Abs(Y - Bottom) <= FormGripSize;
+  if NearRight and NearBottom then
+    Result := 3
+  else if NearRight and (Y >= DesignMargin) and (Y <= Bottom) then
+    Result := 1
+  else if NearBottom and (X >= DesignMargin) and (X <= Right) then
+    Result := 2;
+end;
+
+function TDesignBackdrop.CursorAt(X, Y: Single): TCursor;
+begin
+  var Grip := if Sizing > 0 then Sizing else GripAt(X, Y);
+  Result := case Grip of 1: crSizeWE; 2: crSizeNS; 3: crSizeNWSE; else inherited CursorAt(X, Y);
+end;
+
+procedure TDesignBackdrop.MouseDown(X, Y: Single; AShift: TShiftState);
+begin
+  Sizing := GripAt(X, Y);
+  { the form itself selected, as a click on it would }
+  if (Sizing > 0) and Assigned(Designer) then
+    Designer.Select(Surface);
+end;
+
+procedure TDesignBackdrop.MouseMove(X, Y: Single; AShift: TShiftState);
+begin
+  if (Sizing = 0) or (Surface = nil) then
+    Exit;
+  var NewWidth := Surface.Width;
+  var NewHeight := Surface.Height;
+  if Sizing in [1, 3] then
+    NewWidth := Round(X - DesignMargin - 1);
+  if Sizing in [2, 3] then
+    NewHeight := Round(Y - DesignMargin - DesignCaption - 1);
+  { on the designer's grid, never smaller than a little form }
+  if Assigned(Designer) and (Designer.Grid > 0) then
+  begin
+    NewWidth := Round(Round(NewWidth / Designer.Grid) * Designer.Grid);
+    NewHeight := Round(Round(NewHeight / Designer.Grid) * Designer.Grid);
+  end;
+  if NewWidth < 120 then
+    NewWidth := 120;
+  if NewHeight < 60 then
+    NewHeight := 60;
+  if (NewWidth <> Surface.Width) or (NewHeight <> Surface.Height) then
+  begin
+    Surface.SetBounds(Surface.Left, Surface.Top, NewWidth, NewHeight);
+    Changed;
+  end;
+end;
+
+procedure TDesignBackdrop.MouseUp(X, Y: Single; AShift: TShiftState);
+begin
+  if Sizing = 0 then
+    Exit;
+  Sizing := 0;
+  { the form file gets the new size; the IDE marks the design modified }
+  if Assigned(Designer) then
+    Designer.Modified;
+  Changed;
+end;
+
+procedure TDesignBackdrop.Paint(ACanvas: UI.Graphics.TCanvas);
+const
+  Workspace: TStyleColor = (Rgb: $FFFFFF; A: 1);
+  Frame: TStyleColor = (Rgb: $8A8A8A; A: 1);
+  TitleBar: TStyleColor = (Rgb: $F3F3F3; A: 1);
+  TitleText: TStyleColor = (Rgb: $202020; A: 1);
+  GripColor: TStyleColor = (Rgb: $000000; A: 1);
+begin
+  ACanvas.FillRect(0, 0, Width, Height, Workspace);
+  if Surface = nil then
+    Exit;
+  var FormWidth := Surface.Width;
+  var FormHeight := Surface.Height;
+  { the frame, the title bar with the form's caption and its buttons }
+  ACanvas.FrameRect(DesignMargin, DesignMargin, FormWidth + 2, FormHeight + DesignCaption + 2, Frame);
+  ACanvas.FillRect(DesignMargin + 1, DesignMargin + 1, FormWidth, DesignCaption, TitleBar);
+  var Style := ComputedStyle;
+  Style.TextAlign := txStart;
+  Style.Color := TitleText;
+  Style.FontFamily := 'Segoe UI';
+  Style.FontSize := 12;
+  ACanvas.DrawText(Surface.Caption, DesignMargin + 12, DesignMargin + 1, FormWidth - 150, DesignCaption, Style);
+  var Icons := Style;
+  Icons.FontFamily := 'Segoe Fluent Icons, Segoe MDL2 Assets';
+  Icons.FontSize := 10;
+  Icons.TextAlign := txCenter;
+  var ButtonLeft := DesignMargin + 1 + FormWidth - 3 * 46;
+  for var Glyph in [#$E921, #$E922, #$E8BB] do
+  begin
+    ACanvas.DrawText(Glyph, ButtonLeft, DesignMargin + 1, 46, DesignCaption, Icons);
+    ButtonLeft := ButtonLeft + 46;
+  end;
+  { the form selected: its size handles on the right edge, the bottom edge and the corner }
+  if Assigned(Designer) and ((Designer.Selected = nil) or (Designer.Selected = Surface)) then
+  begin
+    var Right := DesignMargin + 1 + FormWidth;
+    var Bottom := DesignMargin + DesignCaption + 1 + FormHeight;
+    var MiddleY := DesignMargin + (DesignCaption + 2 + FormHeight) / 2;
+    var MiddleX := DesignMargin + 1 + FormWidth / 2;
+    ACanvas.FillRect(Right - 3, MiddleY - 3, FormGripSize, FormGripSize, GripColor);
+    ACanvas.FillRect(MiddleX - 3, Bottom - 3, FormGripSize, FormGripSize, GripColor);
+    ACanvas.FillRect(Right - 3, Bottom - 3, FormGripSize, FormGripSize, GripColor);
+  end;
+end;
+
+destructor TDesign.Destroy;
+begin
+  Designer.OnSelect := nil;
+  Designer.OnChange := nil;
+  Surface.Designer := nil;
+  Designer.Free;
+  Designed.Free;
+  Surface.Free;
+  HostForm.Free;
+  inherited Destroy;
+end;
+
+{ the form file in AFolder whose header names AClass (form X: AClass ...) }
+function FormFileOfClass(const AFolder, AClass: string): string;
+begin
+  Result := '';
+  for var Candidate in TDirectory.GetFiles(AFolder, '*.form') do
+  begin
+    var Text := TFile.ReadAllText(Candidate, TEncoding.UTF8);
+    var Header := Copy(Text, Pos('form ', Text), 200);
+    Header := Copy(Header, 1, Pos('{', Header));
+    var Colon := Pos(':', Header);
+    if (Colon > 0) and SameText(Trim(Copy(Header, Colon + 1, MaxInt)).Split([' ', '{'])[0], AClass) then
+      Exit(Candidate);
+  end;
+end;
+
+destructor TIdeShell.Destroy;
+begin
+  StatusTimer.Enabled := False;
+  ResetProgram;
+  FreeAndNil(Running);
+  Inspector.Component := nil;
+  LastDesign := nil;
+  for var Open in Designs do
+    Open.Free;
+  Designs := nil;
+  inherited Destroy;
+end;
+
+function TIdeShell.OpenDesign(const AFileName: string): TDesign;
+begin
+  for var Open in Designs do
+    if SameText(Open.FileName, AFileName) then
+    begin
+      Open.Showing := True;
+      Tabs.ActivePage := Open.Page;
+      Open.Surface.Show;
+      LastDesign := Open;
+      PlaceDesigns;
+      RefreshStructure;
+      Exit(Open);
+    end;
+  var Text := TFile.ReadAllText(AFileName, TEncoding.UTF8);
+  { the base forms, the farthest first: each one's extends, in the same folder }
+  var BaseTexts: TArray<string> := nil;
+  var Current := Text;
+  for var Depth := 1 to 8 do
+  begin
+    var At := Pos(' extends ', Copy(Current, 1, Pos('{', Current)));
+    if At = 0 then
+      Break;
+    var BaseClass := Trim(Copy(Current, At + 9, Pos('{', Current) - At - 9));
+    var BaseFile := FormFileOfClass(ExtractFilePath(AFileName), BaseClass);
+    if BaseFile = '' then
+      Break;
+    Current := TFile.ReadAllText(BaseFile, TEncoding.UTF8);
+    BaseTexts := [Current] + BaseTexts;
+  end;
+  Result := TDesign.Create;
+  Result.FileName := AFileName;
+  { owned by the shell: it goes with it (after the shell's destructor lets go of it) }
+  Result.Surface := UI.Forms.TForm.Create(Self);
+  { Delphi's embedded designer: the form in its editor tab - a window over the
+    tab's area (it clips the form) holds the form as a child window }
+  { the unit's tab (opened when it is not); a form without a unit gets a tab of its own }
+  var Page: TSCPageTabSheet;
+  var UnitFile := ChangeFileExt(AFileName, '.pas');
+  if FileExists(UnitFile) then
+  begin
+    OpenFile(UnitFile);
+    Page := Tabs.ActivePage;
+  end
+  else
+  begin
+    Page := Tabs.AddTab(ExtractFileName(AFileName));
+    Page.Hint := AFileName;
+  end;
+  Result.Page := Page;
+  Result.Showing := True;
+  Result.HostForm := UI.Forms.TForm.Create(Self);
+  Result.HostForm.EmbedIn(Handle);
+  Result.HostForm.HandleNeeded;
+  var Backdrop := TDesignBackdrop.Create(Result.HostForm);
+  Backdrop.Surface := Result.Surface;
+  Result.Backdrop := Backdrop;
+  Backdrop.Parent := Result.HostForm;
+  Backdrop.Align := alClient;
+  Result.Host := Result.HostForm.Handle;
+  Result.Surface.EmbedIn(Result.Host);
+  Result.Designed := TDesignedForm.Create(Result.Surface, Text, ExtractFileName(AFileName), BaseTexts);
+  { in from the tab's corner, under the title bar the backdrop draws (pixels of the host window) }
+  Result.Surface.SetBounds(DesignMargin + 1, DesignMargin + DesignCaption + 1, Result.Surface.Width, Result.Surface.Height);
+  for var Diag in Result.Designed.Diagnostics do
+    Log(Diag.ToText);
+  Result.Designer := TFormDesigner.CreateDesigned(Result.Designed);
+  Result.Designer.OnSelect := DesignSelected;
+  Result.Designer.OnChange := DesignChanged;
+  Result.Designer.OnDefaultAction := DesignDefaultAction;
+  Result.Backdrop.Designer := Result.Designer;
+  Result.Surface.Designer := Result.Designer;
+  Result.Surface.Show;
+  Tabs.ActivePage := Page;
+  Designs := Designs + [Result];
+  LastDesign := Result;
+  RefreshStructure;
+  PlaceDesigns;
+  Log(SRes(@SLogOpen, [ExtractFileName(AFileName)]));
+end;
+
+function TIdeShell.DesignOnPage(APage: TSCPageTabSheet): TDesign;
+begin
+  Result := nil;
+  if APage = nil then
+    Exit;
+  for var Open in Designs do
+    if Open.Page = APage then
+      Exit(Open);
+end;
+
+function TIdeShell.ActiveDesign: TDesign;
+begin
+  Result := DesignOnPage(Tabs.ActivePage);
+  if Assigned(Result) and not Result.Showing then
+    Result := nil;
+end;
+
+{ each design's window over its tab's area when that tab shows, hidden otherwise }
+procedure TIdeShell.PlaceDesigns;
+begin
+  for var Open in Designs do
+  begin
+    if (Open.Page <> Tabs.ActivePage) or not Open.Page.Visible or not Open.Showing then
+    begin
+      ShowWindow(Open.Host, SW_HIDE);
+      Continue;
+    end;
+    var X, Y: Single;
+    UI.Controls.TControl(Open.Page).FormOrigin(X, Y);
+    var S := Scale;
+    SetWindowPos(Open.Host, HWND_TOP, Round(X * S), Round(Y * S), Round(Open.Page.Width * S), Round(Open.Page.Height * S),
+      SWP_SHOWWINDOW or SWP_NOACTIVATE);
+  end;
+end;
+
+procedure TIdeShell.EditorTabChanged(ASender: TObject; ATabIndex: Integer);
+begin
+  PlaceDesigns;
+  var Design := ActiveDesign;
+  if Assigned(Design) then
+  begin
+    LastDesign := Design;
+    RefreshStructure;
+  end
+  else
+    RefreshCodeStructure;
+end;
+
+{ F12: from a unit to its form file (X.pas -> X.form) and back }
+procedure TIdeShell.ToggleFormUnit;
+begin
+  { the tab's design: in front or behind its code, on the same tab }
+  var Design := DesignOnPage(Tabs.ActivePage);
+  if Assigned(Design) then
+  begin
+    if Design.Showing and (ActiveEditor = nil) then
+      Exit;
+    Design.Showing := not Design.Showing;
+    PlaceDesigns;
+    if Design.Showing then
+    begin
+      LastDesign := Design;
+      Inspector.Component := Design.Designer.Selected;
+      RefreshStructure;
+    end
+    else
+    begin
+      Inspector.Component := ActiveEditor;
+      StructureSignature := '';
+      RefreshCodeStructure;
+      if Assigned(ActiveEditor) and ActiveEditor.CanFocus then
+        ActiveEditor.SetFocus;
+    end;
+    Exit;
+  end;
+  if Assigned(Tabs.ActivePage) then
+  begin
+    var FormFile := ChangeFileExt(Tabs.ActivePage.Hint, '.form');
+    if FileExists(FormFile) then
+      OpenDesign(FormFile);
+  end;
+end;
+
+procedure TIdeShell.SaveDesign(ADesign: TDesign);
+begin
+  SyncFormFields(ADesign);
+  TFile.WriteAllText(ADesign.FileName, ADesign.Designer.Save, TEncoding.UTF8);
+  ADesign.Modified := False;
+  Log(SRes(@SLogSave, [ExtractFileName(ADesign.FileName)]));
+end;
+
+procedure TIdeShell.FillPalette;
+begin
+  var Classes: TArray<TClass>;
+  for var ComponentClass in RegisteredFormClasses do
+    if ComponentClass.InheritsFrom(UI.Controls.TControl) and not ComponentClass.InheritsFrom(UI.Forms.TForm) then
+      Classes := Classes + [TClass(ComponentClass)];
+  Palette.SetClasses(Classes, function(AClass: TClass): string begin Result := FormClassCategory(AClass); end);
+end;
+
+procedure TIdeShell.PalettePlace(ASender: TObject; AClass: TClass);
+begin
+  if (LastDesign = nil) or not Assigned(AClass) or not AClass.InheritsFrom(UI.Controls.TControl) then
+    Exit;
+  LastDesign.Designer.PlaceClass := nil;
+  LastDesign.Designer.AddControl(UI.Controls.TControlClass(AClass), nil, 16, 16);
+end;
+
+procedure TIdeShell.RefreshStructure;
+
+  procedure AddChildren(ANode: TSCTreeNode; AParent: UI.Controls.TControl);
+  begin
+    for var Index := 0 to AParent.ChildCount - 1 do
+    begin
+      var Child := AParent.Children[Index];
+      if Child.Owner <> LastDesign.Surface then
+        Continue;
+      var Node := ANode.AddChild(Child.Name, Child.ClassName);
+      Node.Hint := Child.Name;
+      AddChildren(Node, Child);
+    end;
+  end;
+
+begin
+  StructureIsCode := False;
+  StructureSignature := '';
+  Structure.RootNodes.Clear;
+  if LastDesign = nil then
+    Exit;
+  var Root := TSCTreeNode(Structure.RootNodes.Add);
+  Root.Text := LastDesign.Surface.Name;
+  Root.Hint := '';
+  AddChildren(Root, LastDesign.Surface);
+  Root.Expanded := True;
+end;
+
+{ a light read of a unit: enough for the structure view, not a parser }
+procedure TIdeShell.RefreshCodeStructure;
+begin
+  var Editor := ActiveEditor;
+  if Editor = nil then
+    Exit;
+  var Signature := Tabs.ActivePage.Hint + '|' + IntToStr(Editor.Lines.Count) + '|' + IntToStr(Length(Editor.Text));
+  if StructureIsCode and (Signature = StructureSignature) then
+    Exit;
+  StructureSignature := Signature;
+  StructureIsCode := True;
+  Structure.RootNodes.Clear;
+  var Root := TSCTreeNode(Structure.RootNodes.Add);
+  Root.Text := ExtractFileName(Tabs.ActivePage.Hint);
+  var UsesNode := Root.AddChild(SRes(@SStructureUses));
+  var TypesNode := Root.AddChild(SRes(@SStructureTypes));
+  var RoutinesNode := Root.AddChild(SRes(@SStructureRoutines));
+  var ClassNodes := TStringList.Create;
+  try
+    var InUses := False;
+    { a unit's routines are their bodies, after implementation (the interface only declares them) }
+    var IsUnit := False;
+    var InImplementation := False;
+    for var Index := 0 to Editor.Lines.Count - 1 do
+    begin
+      var Line := Trim(Editor.Lines[Index]);
+      var Lower := LowerCase(Line);
+      if Lower.StartsWith('unit ') then
+        IsUnit := True;
+      if Lower = 'implementation' then
+        InImplementation := True;
+      if Lower.StartsWith('uses') and ((Length(Lower) = 4) or not CharInSet(Lower[5], ['a'..'z', '0'..'9', '_'])) then
+      begin
+        InUses := True;
+        Line := Trim(Copy(Line, 5, MaxInt));
+      end;
+      if InUses then
+      begin
+        for var Name in Line.Split([',', ';', ' '], TStringSplitOptions.ExcludeEmpty) do
+          if not Name.StartsWith('{') and not Name.StartsWith('//') then
+            UsesNode.AddChild(Name).Tag := Index + 1;
+        if Pos(';', Line) > 0 then
+          InUses := False;
+        Continue;
+      end;
+      { TName = class(...) / record / interface / ...: a type }
+      var Equals := Pos('=', Line);
+      if (Equals > 1) and Line.StartsWith('T') and not Line.Contains(':') then
+      begin
+        var TypeName := Trim(Copy(Line, 1, Equals - 1));
+        if IsValidIdent(TypeName) then
+        begin
+          var Node := TypesNode.AddChild(TypeName, Trim(Copy(Line, Equals + 1, 40)));
+          Node.Tag := Index + 1;
+          ClassNodes.AddObject(TypeName, Node);
+        end;
+        Continue;
+      end;
+      { a routine's body: procedure TX.Name / function Name }
+      for var Kind in ['procedure ', 'function ', 'constructor ', 'destructor '] do
+        if Lower.StartsWith(Kind) and (InImplementation or not IsUnit) then
+        begin
+          var Rest := Trim(Copy(Line, Length(Kind) + 1, MaxInt));
+          var NameEnd := 1;
+          while (NameEnd <= Length(Rest)) and CharInSet(Rest[NameEnd], ['A'..'Z', 'a'..'z', '0'..'9', '_', '.']) do
+            Inc(NameEnd);
+          var FullName := Copy(Rest, 1, NameEnd - 1);
+          var Dot := Pos('.', FullName);
+          if Dot > 0 then
+          begin
+            { a method: under its class }
+            var Owner := Copy(FullName, 1, Dot - 1);
+            var OwnerIndex := ClassNodes.IndexOf(Owner);
+            var OwnerNode: TSCTreeNode;
+            if OwnerIndex >= 0 then
+              OwnerNode := TSCTreeNode(ClassNodes.Objects[OwnerIndex])
+            else
+            begin
+              OwnerNode := RoutinesNode.AddChild(Owner);
+              ClassNodes.AddObject(Owner, OwnerNode);
+            end;
+            OwnerNode.AddChild(Copy(FullName, Dot + 1, MaxInt)).Tag := Index + 1;
+            OwnerNode.Expanded := True;
+          end
+          else if (FullName <> '') and (Pos(';', Rest) > 0) and not Lower.Contains('forward') then
+            RoutinesNode.AddChild(FullName).Tag := Index + 1;
+          Break;
+        end;
+    end;
+  finally
+    ClassNodes.Free;
+  end;
+  Root.Expanded := True;
+  UsesNode.Expanded := False;
+  TypesNode.Expanded := True;
+  RoutinesNode.Expanded := True;
+end;
+procedure TIdeShell.GoToStructureNode(ANode: TSCTreeNode);
+begin
+  var Editor := ActiveEditor;
+  if Assigned(ANode) and (ANode.Tag > 0) and Assigned(Editor) then
+  begin
+    Editor.TextPosition := GetPosition(0, ANode.Tag - 1);
+    Editor.SetFocus;
+  end;
+end;
+
+procedure TIdeShell.StructureSelected(Sender: TObject);
+begin
+  var Node := Structure.SelectedNode;
+  { code: to the line }
+  if StructureIsCode then
+  begin
+    GoToStructureNode(Node);
+    Exit;
+  end;
+  if (LastDesign = nil) or (Node = nil) or (Node.Hint = '') then
+    Exit;
+  var Component := LastDesign.Surface.FindComponent(Node.Hint);
+  if Component is UI.Controls.TControl then
+    LastDesign.Designer.Select(UI.Controls.TControl(Component));
+end;
+
+procedure TIdeShell.DesignSelected(Sender: TObject);
+begin
+  for var Open in Designs do
+    if (Open.Designer = Sender) and (Open <> LastDesign) then
+    begin
+      LastDesign := Open;
+      RefreshStructure;
+    end;
+  Inspector.Component := TFormDesigner(Sender).Selected;
+  { the form's size handles show while the form itself is selected }
+  for var Open in Designs do
+    if (Open.Designer = Sender) and Assigned(Open.Backdrop) then
+      Open.Backdrop.Changed;
+end;
+
+{ where a form class's published section takes a field (before its first method) and a method
+  (at its end); False: no such class }
+function FormClassSlots(ALines: TStrings; const AFormClass: string; out AFieldAt, AMethodAt: Integer): Boolean;
+begin
+  AFieldAt := -1;
+  AMethodAt := -1;
+  var ClassLine := -1;
+  for var Index := 0 to ALines.Count - 1 do
+    if LowerCase(StringReplace(Trim(ALines[Index]), ' ', '', [rfReplaceAll])).StartsWith(LowerCase(AFormClass) + '=class(') then
+    begin
+      ClassLine := Index;
+      Break;
+    end;
+  if ClassLine < 0 then
+    Exit(False);
+  { the section: after "published" (or the class line) to the next visibility word or the end }
+  var SectionStart := ClassLine + 1;
+  for var Index := ClassLine + 1 to ALines.Count - 1 do
+  begin
+    var Word := LowerCase(Trim(ALines[Index]));
+    if Word = 'published' then
+    begin
+      SectionStart := Index + 1;
+      Break;
+    end;
+    if (Word = 'end;') or (Word = 'end') then
+      Break;
+  end;
+  AMethodAt := ALines.Count;
+  for var Index := SectionStart to ALines.Count - 1 do
+  begin
+    var Word := LowerCase(Trim(ALines[Index]));
+    if (Word = 'end;') or (Word = 'end') or (Word = 'private') or (Word = 'protected') or (Word = 'public') or
+      (Word = 'published') or Word.StartsWith('strict ') then
+    begin
+      AMethodAt := Index;
+      Break;
+    end;
+    if (AFieldAt < 0) and (Word.StartsWith('procedure ') or Word.StartsWith('function ') or
+      Word.StartsWith('property ') or Word.StartsWith('constructor ') or Word.StartsWith('destructor ')) then
+      AFieldAt := Index;
+  end;
+  if AFieldAt < 0 then
+    AFieldAt := AMethodAt;
+  Result := True;
+end;
+
+procedure TIdeShell.SyncFormFields(ADesign: TDesign);
+begin
+  var UnitFile := ChangeFileExt(ADesign.FileName, '.pas');
+  if not FileExists(UnitFile) then
+    Exit;
+  var Lines := TStringList.Create;
+  try
+    Lines.LoadFromFile(UnitFile, TEncoding.UTF8);
+    var Changed := False;
+    var InsertAt, MethodAt: Integer;
+    if not FormClassSlots(Lines, ADesign.Designed.FormClassName, InsertAt, MethodAt) then
+      Exit;
+    var ClassLine := 0;
+    for var Index := InsertAt - 1 downto 0 do
+      if Pos('=class(', LowerCase(StringReplace(Lines[Index], ' ', '', [rfReplaceAll]))) > 0 then
+      begin
+        ClassLine := Index;
+        Break;
+      end;
+    var ClassEnd := if MethodAt < Lines.Count then MethodAt else Lines.Count - 1;
+    var ClassText := '';
+    for var Index := ClassLine to ClassEnd do
+      ClassText := ClassText + LowerCase(StringReplace(Lines[Index], ' ', '', [rfReplaceAll])) + #10;
+    var UsesNeeded := TStringList.Create;
+    try
+      for var Index := 0 to ADesign.Surface.ComponentCount - 1 do
+      begin
+        var Component := ADesign.Surface.Components[Index];
+        if (Component.Name = '') or ADesign.Designer.IsInherited(Component) then
+          Continue;
+        if not ClassText.Contains(#10 + LowerCase(Component.Name) + ':') then
+        begin
+          Lines.Insert(InsertAt, '    ' + Component.Name + ': ' + Component.ClassName + ';');
+          Inc(InsertAt);
+          Changed := True;
+        end;
+        if (UsesNeeded.IndexOf(Component.UnitName) < 0) and not LowerCase(Lines.Text).Contains(LowerCase(Component.UnitName)) then
+          UsesNeeded.Add(Component.UnitName);
+      end;
+      { the units of those classes: into the first uses clause }
+      if UsesNeeded.Count > 0 then
+        for var Index := 0 to Lines.Count - 1 do
+          if LowerCase(Trim(Lines[Index])).StartsWith('uses') then
+          begin
+            for var Inner := Index to Lines.Count - 1 do
+              if Pos(';', Lines[Inner]) > 0 then
+              begin
+                var At := Pos(';', Lines[Inner]);
+                Lines[Inner] := Copy(Lines[Inner], 1, At - 1) + ', ' + string.Join(', ', UsesNeeded.ToStringArray) +
+                  Copy(Lines[Inner], At, MaxInt);
+                Changed := True;
+                Break;
+              end;
+            Break;
+          end;
+    finally
+      UsesNeeded.Free;
+    end;
+    if Changed then
+    begin
+      Lines.WriteBOM := False;
+      Lines.SaveToFile(UnitFile, TEncoding.UTF8);
+      for var Index := 0 to Tabs.PageCount - 1 do
+        if SameText(Tabs.Pages[Index].Hint, UnitFile) and (Tabs.Pages[Index].ControlCount > 0) and
+          (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+          TSCCodeEditor(Tabs.Pages[Index].Controls[0]).LoadFromFile(UnitFile);
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+procedure TIdeShell.DesignDefaultAction(Sender: TObject);
+begin
+  var Design: TDesign := nil;
+  for var Open in Designs do
+    if Open.Designer = Sender then
+      Design := Open;
+  if (Design = nil) or (Design.Designer.Selected = nil) then
+    Exit;
+  var Component: TComponent := Design.Designer.Selected;
+  { the default event: the first of these the component has, a TNotifyEvent }
+  var EventName := '';
+  for var Candidate in ['OnClick', 'OnChange', 'OnCreate', 'OnShow'] do
+  begin
+    var Info := GetPropInfo(Component, Candidate);
+    if Assigned(Info) and (Info^.PropType^.Kind = tkMethod) and SameText(string(Info^.PropType^.Name), 'TNotifyEvent') then
+    begin
+      EventName := Candidate;
+      Break;
+    end;
+  end;
+  if EventName <> '' then
+    CreateEventHandler(Design, Component, EventName);
+end;
+
+function TIdeShell.DesignOf(AComponent: TComponent): TDesign;
+begin
+  Result := nil;
+  for var Open in Designs do
+    if Assigned(AComponent) and ((AComponent = Open.Surface) or (AComponent.Owner = Open.Surface)) then
+      Exit(Open);
+end;
+
+procedure TIdeShell.InspectorEventDblClick(ASender: TObject; const AEventName: string);
+begin
+  if not (Inspector.Component is TComponent) then
+    Exit;
+  var Component := TComponent(Inspector.Component);
+  var Design := DesignOf(Component);
+  if Assigned(Design) then
+    CreateEventHandler(Design, Component, AEventName);
+end;
+
+procedure TIdeShell.InspectorEditorClass(ASender: TObject; AItem: TSCInspectorItem; var AClass: TSCInspectorEditorClass);
+begin
+  if (AItem.Kind = iikEvent) and (AItem.Instance is TComponent) and Assigned(DesignOf(TComponent(AItem.Instance))) then
+    AClass := TDesignEventEditor;
+end;
+
+procedure TIdeShell.PalettePick(ASender: TObject; AClass: TClass);
+begin
+  if (LastDesign = nil) or not Assigned(AClass) or not AClass.InheritsFrom(UI.Controls.TControl) then
+    Exit;
+  LastDesign.Designer.PlaceClass := UI.Controls.TControlClass(AClass);
+  Palette.Used(AClass);
+end;
+
+procedure TIdeShell.CreateEventHandler(ADesign: TDesign; AComponent: TComponent; const AEventName: string;
+  const AMethodName: string);
+begin
+  var Design := ADesign;
+  var Component := AComponent;
+  var EventName := AEventName;
+  var Key := (Component.Name + '.') + EventName;
+  var MethodName := AMethodName;
+  if MethodName = '' then
+    MethodName := Design.Designed.Events.Values[Key];
+  if MethodName = '' then
+    MethodName := (if Component = Design.Surface then 'Form' else Component.Name) + Copy(EventName, 3, MaxInt);
+  var FormClass := Design.Designed.FormClassName;
+  var UnitFile := ChangeFileExt(Design.FileName, '.pas');
+  if not FileExists(UnitFile) then
+    Exit;
+  var Lines := TStringList.Create;
+  var BodyLine := -1;
+  try
+    Lines.LoadFromFile(UnitFile, TEncoding.UTF8);
+    var Text := LowerCase(Lines.Text);
+    { the declaration, under published in the form class }
+    var FieldAt, MethodAt: Integer;
+    if not Text.Contains(LowerCase('procedure ' + MethodName + '(')) and FormClassSlots(Lines, FormClass, FieldAt, MethodAt) then
+      Lines.Insert(MethodAt, '    procedure ' + MethodName + '(Sender: TObject);');
+    { the body: there already, or new before initialization (or the unit's end) }
+    for var Index := 0 to Lines.Count - 1 do
+      if LowerCase(Trim(Lines[Index])).StartsWith(LowerCase('procedure ' + FormClass + '.' + MethodName + '(')) then
+        BodyLine := Index;
+    if BodyLine < 0 then
+    begin
+      var InsertAt := Lines.Count - 1;
+      for var Index := Lines.Count - 1 downto 0 do
+      begin
+        var Trimmed := LowerCase(Trim(Lines[Index]));
+        if (Trimmed = 'initialization') or (Trimmed = 'end.') then
+          InsertAt := Index;
+        if Trimmed = 'initialization' then
+          Break;
+      end;
+      Lines.Insert(InsertAt, 'procedure ' + FormClass + '.' + MethodName + '(Sender: TObject);');
+      Lines.Insert(InsertAt + 1, 'begin');
+      Lines.Insert(InsertAt + 2, '');
+      Lines.Insert(InsertAt + 3, 'end;');
+      Lines.Insert(InsertAt + 4, '');
+      BodyLine := InsertAt;
+    end;
+    Lines.WriteBOM := False;
+    Lines.SaveToFile(UnitFile, TEncoding.UTF8);
+  finally
+    Lines.Free;
+  end;
+  { the form file: the event's handler }
+  Design.Designed.Events.Values[Key] := MethodName;
+  Design.Modified := True;
+  { the unit: open (or read again), the caret in the body }
+  var Editor := OpenFile(UnitFile);
+  if Assigned(Editor) then
+  begin
+    Editor.LoadFromFile(UnitFile);
+    Editor.TextPosition := GetPosition(2, BodyLine + 2);
+    Editor.SetFocus;
+  end;
+end;
+procedure TIdeShell.DesignChanged(Sender: TObject);
+begin
+  for var Open in Designs do
+    if Open.Designer = Sender then
+    begin
+      Open.Modified := True;
+      LastDesign := Open;
+      { the title bar shows the form's caption and size }
+      if Assigned(Open.Backdrop) then
+        Open.Backdrop.Changed;
+    end;
+  RefreshStructure;
+end;
+
+function TIdeShell.OpenFile(const AFileName: string): TSCCodeEditor;
+begin
+  { a form file opens in the designer }
+  if SameText(ExtractFileExt(AFileName), '.form') then
+  begin
+    OpenDesign(AFileName);
+    Exit(nil);
+  end;
+  { the file's tab when it is open already }
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if SameText(Tabs.Pages[Index].Hint, AFileName) then
+    begin
+      Tabs.ActivePage := Tabs.Pages[Index];
+      var OnPage := DesignOnPage(Tabs.Pages[Index]);
+      if Assigned(OnPage) then
+        OnPage.Showing := False;
+      PlaceDesigns;
+      Exit(TSCCodeEditor(Tabs.Pages[Index].Controls[0]));
+    end;
+  var Page := Tabs.AddTab(ExtractFileName(AFileName));
+  Page.Hint := AFileName;
+  Result := TSCCodeEditor.Create(Self);
+  Result.Parent := Page;
+  Result.Align := alClient;
+  if SameText(ExtractFileExt(AFileName), '.pas') or SameText(ExtractFileExt(AFileName), '.dpr') then
+    Result.SetLanguage('Object Pascal');
+  Result.LoadFromFile(AFileName);
+  Result.OnCompletionProposalExecute := CompletionExecute;
+  Tabs.ActivePage := Page;
+  PlaceDesigns;
+  Inspector.Component := Result;
+  Log(SRes(@SLogOpen, [ExtractFileName(AFileName)]));
+end;
+
+function TIdeShell.ActiveEditor: TSCCodeEditor;
+begin
+  var Page := Tabs.ActivePage;
+  Result := if Assigned(Page) and (Page.ControlCount > 0) and (Page.Controls[0] is TSCCodeEditor) then
+    TSCCodeEditor(Page.Controls[0]) else nil;
+end;
+
+procedure TIdeShell.SaveActive;
+begin
+  { the unit and its form together, as Delphi saves them }
+  var Design := DesignOnPage(Tabs.ActivePage);
+  if Assigned(Design) and Design.Modified then
+    SaveDesign(Design);
+  var Editor := ActiveEditor;
+  if not Assigned(Editor) then
+    Exit;
+  Editor.SaveToFile(Tabs.ActivePage.Hint);
+  Log(SRes(@SLogSave, [ExtractFileName(Tabs.ActivePage.Hint)]));
+end;
+
+{ lumi build <folder> --json: the build's result and its diagnostics }
+procedure TIdeShell.BuildProject;
+begin
+  var Lumi := GetEnvironmentVariable('LUMI');
+  if Lumi = '' then
+    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  Log(SRes(@SLogBuild, [ExtractFileName(FFolder)]));
+  var Report := '';
+  RunCommand(Lumi, ['build', FFolder, '--json'], Report, [poNoConsole]);
+  FDiagnostics := [];
+  Errors.Items.Clear;
+  LastBuildOk := False;
+  var Start := Pos('{', Report);
+  if Start = 0 then
+  begin
+    Log(SRes(@SLogBuildUnreadable, [Trim(Report)]));
+    Exit;
+  end;
+  var Root := TJsonObject.Parse(Copy(Report, Start, MaxInt)) as TJsonObject;
+  try
+    LastBuildOk := Root.B['ok'];
+    LastOutput := Root.S['output'];
+    var List := Root.A['diagnostics'];
+    for var Index := 0 to List.Count - 1 do
+    begin
+      var Item := List.O[Index];
+      var Diagnostic: TDiagnostic;
+      Diagnostic.FileName := Item.S['file'];
+      Diagnostic.Line := Item.I['line'];
+      Diagnostic.Column := Item.I['column'];
+      Diagnostic.Severity := Item.S['severity'];
+      Diagnostic.Message := Item.S['message'];
+      FDiagnostics := FDiagnostics + [Diagnostic];
+      Errors.Items.Add(Format('%s(%d,%d) %s: %s', [ExtractFileName(Diagnostic.FileName), Diagnostic.Line,
+        Diagnostic.Column, Diagnostic.Severity, Diagnostic.Message]));
+    end;
+  finally
+    Root.Free;
+  end;
+  Log(if LastBuildOk then SRes(@SLogBuildOk) else SRes(@SLogBuildFailed, [Length(FDiagnostics)]));
+end;
+
+{ the active tab closed - a changed file asked about first; False when cancelled }
+function TIdeShell.CloseActive: Boolean;
+begin
+  Result := True;
+  var Page := Tabs.ActivePage;
+  if Page = nil then
+    Exit;
+  var Design := DesignOnPage(Page);
+  var Editor := ActiveEditor;
+  var Changed := (Assigned(Design) and Design.Modified) or (Assigned(Editor) and Editor.Modified);
+  if Changed and not UI.Forms.Application.Unattended then
+    case MessageBoxW(Handle, PWideChar(UnicodeString(SRes(@SAskSave, [ExtractFileName(Page.Hint)]))),
+      PWideChar(UnicodeString(SRes(@SShellCaption))), MB_YESNOCANCEL or MB_ICONQUESTION) of
+      IDYES: SaveActive;
+      IDCANCEL: Exit(False);
+    end;
+  if Assigned(Design) then
+  begin
+    Inspector.Component := nil;
+    var Kept: TArray<TDesign> := nil;
+    for var Open in Designs do
+      if Open <> Design then
+        Kept := Kept + [Open];
+    Designs := Kept;
+    if LastDesign = Design then
+      LastDesign := nil;
+    Design.Free;
+  end
+  ;
+  if Assigned(Editor) and (Inspector.Component = Editor) then
+    Inspector.Component := nil;
+  Tabs.CloseTab(Tabs.TabIndex);
+  StructureSignature := '';
+  PlaceDesigns;
+  if Assigned(ActiveDesign) then
+  begin
+    LastDesign := ActiveDesign;
+    RefreshStructure;
+  end
+  else if Assigned(ActiveEditor) then
+    RefreshCodeStructure
+  else
+    Structure.RootNodes.Clear;
+end;
+
+procedure TIdeShell.CloseAll;
+begin
+  while Tabs.PageCount > 0 do
+    if not CloseActive then
+      Exit;
+end;
+
+procedure TIdeShell.SaveActiveAs;
+begin
+  var Editor := ActiveEditor;
+  if Editor = nil then
+    Exit;
+  var SaveDialog := UI.Dialogs.TFileSaveDialog.Create(nil);
+  try
+    SaveDialog.InitialDir := ExtractFilePath(Tabs.ActivePage.Hint);
+    SaveDialog.FileName := ExtractFileName(Tabs.ActivePage.Hint);
+    if not SaveDialog.Execute(Handle) then
+      Exit;
+    Editor.SaveToFile(SaveDialog.FileName);
+    Tabs.ActivePage.Hint := SaveDialog.FileName;
+    Tabs.ActivePage.Caption := ExtractFileName(SaveDialog.FileName);
+    Log(SRes(@SLogSave, [ExtractFileName(SaveDialog.FileName)]));
+    OpenFolder(FFolder);
+  finally
+    SaveDialog.Free;
+  end;
+end;
+
+{ Unit1.pas, Unit2.pas, ...: the first name free in the project folder }
+function TIdeShell.FreeName(const APrefix, AExtension: string): string;
+begin
+  var Number := 1;
+  while FileExists(IncludeTrailingPathDelimiter(FFolder) + APrefix + IntToStr(Number) + AExtension) do
+    Inc(Number);
+  Result := APrefix + IntToStr(Number);
+end;
+
+procedure TIdeShell.NewUnit;
+begin
+  var Name := FreeName('Unit', '.pas');
+  var Path := IncludeTrailingPathDelimiter(FFolder) + Name + '.pas';
+  TFile.WriteAllText(Path, 'unit ' + Name + ';' + sLineBreak + sLineBreak + 'interface' + sLineBreak + sLineBreak +
+    'implementation' + sLineBreak + sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
+  OpenFolder(FFolder);
+  OpenFile(Path);
+end;
+
+{ the project's program (lumi.json "main"): AUnitName in its uses, UI.FormFile too,
+  and the form check at the start of its block (the build runs the program with
+  --formcheck: it checks its forms and does nothing else) }
+procedure TIdeShell.AddToProgram(const AUnitName: string);
+begin
+  var ProjectFile := IncludeTrailingPathDelimiter(FFolder) + 'lumi.json';
+  if not FileExists(ProjectFile) then
+    Exit;
+  var Project := TJsonObject.Parse(TFile.ReadAllText(ProjectFile, TEncoding.UTF8)) as TJsonObject;
+  var MainFile := '';
+  try
+    MainFile := IncludeTrailingPathDelimiter(FFolder) + Project.S['main'];
+  finally
+    Project.Free;
+  end;
+  if not FileExists(MainFile) then
+    Exit;
+  var Lines := TStringList.Create;
+  try
+    Lines.LoadFromFile(MainFile, TEncoding.UTF8);
+    var Text := LowerCase(Lines.Text);
+    var Needed: TArray<string> := [AUnitName];
+    if not Text.Contains('ui.formfile') then
+      Needed := ['UI.FormFile'] + Needed;
+    { the uses clause after "program X;" - or a new one }
+    var UsesLine := -1;
+    var ProgramLine := -1;
+    for var Index := 0 to Lines.Count - 1 do
+    begin
+      var Lower := LowerCase(Trim(Lines[Index]));
+      if (ProgramLine < 0) and Lower.StartsWith('program ') then
+        ProgramLine := Index;
+      if (UsesLine < 0) and (Lower = 'uses') or Lower.StartsWith('uses ') then
+      begin
+        UsesLine := Index;
+        Break;
+      end;
+    end;
+    if UsesLine >= 0 then
+    begin
+      { the line that ends the clause: add before its ";" }
+      for var Index := UsesLine to Lines.Count - 1 do
+        if Pos(';', Lines[Index]) > 0 then
+        begin
+          var At := Pos(';', Lines[Index]);
+          Lines[Index] := Copy(Lines[Index], 1, At - 1) + ', ' + string.Join(', ', Needed) + Copy(Lines[Index], At, MaxInt);
+          Break;
+        end;
+    end
+    else if ProgramLine >= 0 then
+    begin
+      Lines.Insert(ProgramLine + 1, '');
+      Lines.Insert(ProgramLine + 2, 'uses');
+      Lines.Insert(ProgramLine + 3, '  ' + string.Join(', ', Needed) + ';');
+    end;
+    { the form check first thing in the program's block (its last "begin") }
+    if not Text.Contains('handleformcheck') then
+      for var Index := Lines.Count - 1 downto 0 do
+        if LowerCase(Trim(Lines[Index])) = 'begin' then
+        begin
+          Lines.Insert(Index + 1, '  if HandleFormCheck then');
+          Lines.Insert(Index + 2, '    Exit;');
+          Break;
+        end;
+    Lines.WriteBOM := False;
+    Lines.SaveToFile(MainFile, TEncoding.UTF8);
+  finally
+    Lines.Free;
+  end;
+  { an open tab of the program shows the change }
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if SameText(Tabs.Pages[Index].Hint, MainFile) and (Tabs.Pages[Index].ControlCount > 0) and
+      (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+      TSCCodeEditor(Tabs.Pages[Index].Controls[0]).LoadFromFile(MainFile);
+end;
+{ a platform form: its unit (the class, the form file embedded and registered) and its form file }
+procedure TIdeShell.NewForm;
+begin
+  var Name := FreeName('Form', '.pas');
+  var Folder := IncludeTrailingPathDelimiter(FFolder);
+  TFile.WriteAllText(Folder + Name + '.pas',
+    'unit ' + Name + ';' + sLineBreak + sLineBreak +
+    'interface' + sLineBreak + sLineBreak +
+    'uses' + sLineBreak + '  Classes, UI.Forms, UI.StdCtrls, UI.FormFile;' + sLineBreak + sLineBreak +
+    'type' + sLineBreak + '  T' + Name + ' = class(TForm)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
+    'var' + sLineBreak + '  ' + Name + 'Instance: T' + Name + ';' + sLineBreak + sLineBreak +
+    'implementation' + sLineBreak + sLineBreak +
+    '{$embedstr ' + Name + 'Def ''' + Name + '.form''}' + sLineBreak + sLineBreak +
+    'initialization' + sLineBreak + '  RegisterFormDef(T' + Name + ', ' + Name + 'Def, ''' + Name + '.form'');' + sLineBreak + sLineBreak +
+    'end.' + sLineBreak, TEncoding.UTF8);
+  TFile.WriteAllText(Folder + Name + '.form',
+    'format 1' + #10#10 + 'form ' + Name + ': T' + Name + ' {' + #10 + '  Caption = "' + Name + '"' + #10 +
+    '  Width = 640' + #10 + '  Height = 480' + #10 + '}' + #10, TEncoding.UTF8);
+  AddToProgram(Name);
+  OpenFolder(FFolder);
+  OpenFile(Folder + Name + '.pas');
+  OpenDesign(Folder + Name + '.form');
+end;
+procedure TIdeShell.CompletionExecute(const ASender: TObject; var AParams: TCompletionProposalParams);
+
+  procedure AddItem(const AKeyword, ADescription: string);
+  begin
+    for var Index := 0 to AParams.Items.Count - 1 do
+      if SameText(AParams.Items[Index].Keyword, AKeyword) then
+        Exit;
+    var Item: TTextEditorCompletionProposalItem := Default(TTextEditorCompletionProposalItem);
+    Item.Keyword := AKeyword;
+    Item.Description := ADescription;
+    AParams.Items.Add(Item);
+  end;
+
+begin
+  { the project's units }
+  if FFolder <> '' then
+    for var UnitFile in TDirectory.GetFiles(FFolder, '*.pas') do
+      AddItem(ChangeFileExt(ExtractFileName(UnitFile), ''), 'unit');
+  { the components a form can use }
+  for var ComponentClass in RegisteredFormClasses do
+    AddItem(ComponentClass.ClassName, 'class');
+  { the other open units' types and routines }
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) and
+      (Tabs.Pages[Index].Controls[0] <> ASender) then
+    begin
+      var Other := TSCCodeEditor(Tabs.Pages[Index].Controls[0]);
+      for var LineIndex := 0 to Other.Lines.Count - 1 do
+      begin
+        var Line := Trim(Other.Lines[LineIndex]);
+        var Equals := Pos('=', Line);
+        if (Equals > 1) and Line.StartsWith('T') and IsValidIdent(Trim(Copy(Line, 1, Equals - 1))) then
+          AddItem(Trim(Copy(Line, 1, Equals - 1)), ExtractFileName(Tabs.Pages[Index].Hint));
+        var Lower := LowerCase(Line);
+        for var Kind in ['procedure ', 'function '] do
+          if Lower.StartsWith(Kind) then
+          begin
+            var Name := Trim(Copy(Line, Length(Kind) + 1, MaxInt));
+            var NameEnd := 1;
+            while (NameEnd <= Length(Name)) and CharInSet(Name[NameEnd], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+              Inc(NameEnd);
+            Name := Copy(Name, 1, NameEnd - 1);
+            if (Name <> '') and (Pos('.', Line) = 0) then
+              AddItem(Name, ExtractFileName(Tabs.Pages[Index].Hint));
+          end;
+      end;
+    end;
+end;
+function TDesignEventEditor.GetValueText: string;
+begin
+  Result := '';
+  var Shell := TIdeShell(Inspector.Owner);
+  if not (Item.Instance is TComponent) then
+    Exit;
+  var Component := TComponent(Item.Instance);
+  var Design := Shell.DesignOf(Component);
+  if Assigned(Design) then
+    Result := Design.Designed.Events.Values[(Component.Name + '.') + Item.Name];
+end;
+
+function TDesignEventEditor.SetValueText(const AText: string): Boolean;
+begin
+  Result := False;
+  var Shell := TIdeShell(Inspector.Owner);
+  if not (Item.Instance is TComponent) then
+    Exit;
+  var Component := TComponent(Item.Instance);
+  var Design := Shell.DesignOf(Component);
+  if Design = nil then
+    Exit;
+  var Key := (Component.Name + '.') + Item.Name;
+  if Trim(AText) = '' then
+  begin
+    { cleared: the form file forgets it, the code stays (Delphi removes only empty bodies) }
+    var Index := Design.Designed.Events.IndexOfName(Key);
+    if Index >= 0 then
+      Design.Designed.Events.Delete(Index);
+    Design.Modified := True;
+    Exit(True);
+  end;
+  if not IsValidIdent(Trim(AText)) then
+    Exit;
+  Shell.CreateEventHandler(Design, Component, Item.Name, Trim(AText));
+  Result := True;
+end;
+
+procedure TListChoice.ItemDblClick(ASender: TObject; AIndex: Integer);
+begin
+  Chosen := AIndex;
+  Dialog.ModalResult := mrOk;
+end;
+
+procedure TListChoice.DialogKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_RETURN then
+  begin
+    Chosen := List.SelectedIndex;
+    Dialog.ModalResult := mrOk;
+    Key := 0;
+  end
+  else if Key = VK_ESCAPE then
+  begin
+    Dialog.ModalResult := mrCancel;
+    Key := 0;
+  end;
+end;
+
+function TIdeShell.ProjectUnits: TArray<string>;
+begin
+  Result := nil;
+  if FFolder <> '' then
+    for var UnitFile in TDirectory.GetFiles(FFolder, '*.pas') do
+      Result := Result + [UnitFile];
+end;
+
+function TIdeShell.ProjectForms: TArray<string>;
+begin
+  Result := nil;
+  if FFolder <> '' then
+    for var FormFile in TDirectory.GetFiles(FFolder, '*.form') do
+      Result := Result + [FormFile];
+end;
+
+function TIdeShell.ChooseFrom(const ACaption: string; const AItems: TArray<string>): Integer;
+begin
+  Result := -1;
+  var Choice := TListChoice.Create;
+  try
+    Choice.Chosen := -1;
+    Choice.Dialog := Vcl.Forms.TForm.CreateNew(Self);
+    Choice.Dialog.Caption := ACaption;
+    Choice.Dialog.Position := poOwnerFormCenter;
+    Choice.Dialog.SetBounds(0, 0, 360, 420);
+    Choice.Dialog.KeyPreview := True;
+    Choice.Dialog.OnKeyDown := Choice.DialogKeyDown;
+    Choice.List := TSCListBox.Create(Choice.Dialog);
+    Choice.List.Parent := Choice.Dialog;
+    Choice.List.Align := alClient;
+    for var Item in AItems do
+      Choice.List.Items.Add(ExtractFileName(Item));
+    Choice.List.OnDblClickItem := Choice.ItemDblClick;
+    if Length(AItems) > 0 then
+      Choice.List.SelectedIndex := 0;
+    if Choice.Dialog.ShowModal = mrOk then
+      Result := Choice.Chosen;
+  finally
+    Choice.Dialog.Free;
+    Choice.Free;
+  end;
+end;
+
+procedure TIdeShell.ViewUnits;
+begin
+  var Units := ProjectUnits;
+  var Index := ChooseFrom(PlainCaption(SRes(@SCmdViewUnits)), Units);
+  if (Index >= 0) and (Index < Length(Units)) then
+    OpenFile(Units[Index]);
+end;
+
+procedure TIdeShell.ViewForms;
+begin
+  var Forms := ProjectForms;
+  var Index := ChooseFrom(PlainCaption(SRes(@SCmdViewForms)), Forms);
+  if (Index >= 0) and (Index < Length(Forms)) then
+    OpenDesign(Forms[Index]);
+end;
+procedure TIdeShell.GoToLineAsked;
+begin
+  var Editor := ActiveEditor;
+  if Editor = nil then
+    Exit;
+  var Answer := IntToStr(Editor.TextPosition.Line + 1);
+  if SCInputQuery(PlainCaption(SRes(@SCmdSearchGoToLine)), SRes(@SPromptLineNumber), Answer) then
+  begin
+    var LineNumber := StrToIntDef(Trim(Answer), 0);
+    if (LineNumber >= 1) and (LineNumber <= Editor.Lines.Count) then
+      Editor.GoToLine(LineNumber);
+  end;
+end;
+
+procedure TIdeShell.RunProgram;
+begin
+  if Assigned(Running) and Running.Running then
+  begin
+    Log(SRes(@SLogRunBusy, [ExtractFileName(LastOutput)]));
+    Exit;
+  end;
+  FreeAndNil(Running);
+  if (LastOutput = '') or not FileExists(LastOutput) then
+    Exit;
+  Running := TProcess.Create(nil);
+  Running.Executable := LastOutput;
+  Running.CurrentDirectory := ExtractFilePath(LastOutput);
+  Running.Options := [];
+  Running.Execute;
+  LastRunExitCode := -1;
+  Log(SRes(@SLogRun, [ExtractFileName(LastOutput)]));
+end;
+
+procedure TIdeShell.ResetProgram;
+begin
+  if Assigned(Running) and Running.Running then
+  begin
+    Running.Terminate(1);
+    Log(SRes(@SLogReset, [ExtractFileName(LastOutput)]));
+  end;
+end;
+
+{ the program ended: its exit code, once }
+procedure TIdeShell.WatchProgram;
+begin
+  if Assigned(Running) and not Running.Running then
+  begin
+    LastRunExitCode := Running.ExitCode;
+    Log(SRes(@SLogRunEnded, [ExtractFileName(LastOutput), LastRunExitCode]));
+    FreeAndNil(Running);
+  end;
+end;
+
+procedure TIdeShell.GoToDiagnostic(AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex >= Length(FDiagnostics)) then
+    Exit;
+  var Diagnostic := FDiagnostics[AIndex];
+  var Editor := OpenFile(Diagnostic.FileName);
+  { diagnostics count lines and columns from 1, the editor from 0 }
+  Editor.TextPosition := GetPosition(Diagnostic.Column - 1, Diagnostic.Line - 1);
+  Editor.SetFocus;
+end;
+
+procedure TIdeShell.TreeNodeDblClick(ANode: TSCTreeNode);
+begin
+  if Assigned(ANode) and (ANode.Hint <> '') and FileExists(ANode.Hint) then
+    OpenFile(ANode.Hint);
+end;
+
+procedure TIdeShell.ErrorDblClick(ASender: TObject; AIndex: Integer);
+begin
+  GoToDiagnostic(AIndex);
+end;
+
+{ a key as the menus write it: Shift+Ctrl+Alt+<key> }
+function ShortcutText(AKey: Word; AShift: TShiftState): string;
+begin
+  var Name := '';
+  case AKey of
+    VK_F1..VK_F12: Name := 'F' + IntToStr(AKey - VK_F1 + 1);
+    VK_RETURN: Name := 'Enter';
+    VK_DELETE: Name := 'Del';
+    VK_END: Name := 'End';
+    Ord('0')..Ord('9'), Ord('A')..Ord('Z'): Name := Chr(AKey);
+  else
+    Exit('');
+  end;
+  Result := '';
+  if ssShift in AShift then Result := Result + 'Shift+';
+  if ssCtrl in AShift then Result := Result + 'Ctrl+';
+  if ssAlt in AShift then Result := Result + 'Alt+';
+  Result := Result + Name;
+end;
+
+procedure TIdeShell.ShellKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  { the command whose shortcut the key is }
+  var Text := ShortcutText(Key, Shift * [ssShift, ssCtrl, ssAlt]);
+  if (Text <> '') and RunShortcut(Text) then
+    Key := 0;
+end;
+{$I PilotTrace.inc}
+
+var
+  Shell: TIdeShell;
+  Failures: Integer = 0;
+
+procedure Check(const AStep: string; AOk: Boolean; const ADetail: string);
+begin
+  var Report := TStringList.Create;
+  try
+    if FileExists(ParamStr(1) + '.txt') then
+      Report.LoadFromFile(ParamStr(1) + '.txt', TEncoding.UTF8);
+    Report.Add((if AOk then 'ok   ' else 'FAIL ') + AStep + ': ' + ADetail);
+    Report.SaveToFile(ParamStr(1) + '.txt', TEncoding.UTF8);
+  finally
+    Report.Free;
+  end;
+  if not AOk then
+    Inc(Failures);
+end;
+
+procedure Pump;
+begin
+  for var Round := 1 to 3 do
+    Application.ProcessMessages;
+end;
+
+procedure TypeKeys(const AText: string);
+begin
+  for var Ch in AText do
+  begin
+    SendMessage(Shell.Handle, WM_KEYDOWN, Ord(UpCase(Ch)), 1);
+    SendMessage(Shell.Handle, WM_CHAR, WPARAM(Ord(Ch)), 1);
+  end;
+end;
+
+begin
+  InstallPilotTrace;
+  Application.Initialize;
+  Shell := TIdeShell.CreateNew(Application);
+  { the language: PILOT_LANG, else the system's UI language }
+  var Language := GetEnvironmentVariable('PILOT_LANG');
+  ChangeLanguage(if Language <> '' then Language else SystemLanguageCode);
+  Shell.Build;
+  if (ParamCount >= 1) and SameText(ExtractFileExt(ParamStr(1)), '.bmp') then
+  begin
+    var Project := TPath.Combine(TPath.GetTempPath, 'sc-ide-' + IntToStr(GetTickCount64));
+    ForceDirectories(Project);
+    var MainFile := TPath.Combine(Project, 'Hello.pas');
+    TFile.WriteAllText(TPath.Combine(Project, 'lumi.json'), '{ "main": "Hello.pas", "paths": ["."] }');
+    TFile.WriteAllText(MainFile, 'program Hello;' + sLineBreak + sLineBreak + 'begin' + sLineBreak +
+      '  WriteLn(Greeting);' + sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
+    try
+      Shell.Show;
+      Pump;
+      Shell.OpenFolder(Project);
+      Pump;
+      var Root := TSCTreeNode(Shell.Tree.RootNodes.Items[0]);
+      Check('project', Root.Children.Count = 2, 'files=' + IntToStr(Root.Children.Count));
+
+      { the user's double click on Hello.pas }
+      var MainNode: TSCTreeNode := nil;
+      for var Index := 0 to Root.Children.Count - 1 do
+        if Root.Children.Items[Index].Text = 'Hello.pas' then
+          MainNode := Root.Children.Items[Index];
+      Shell.TreeNodeDblClick(MainNode);
+      Pump;
+      var Editor := Shell.ActiveEditor;
+      Check('open', Assigned(Editor) and (Editor.Lines.Count >= 5),
+        if Assigned(Editor) then 'lines=' + IntToStr(Editor.Lines.Count) else 'no editor');
+      Shell.TreeNodeDblClick(MainNode);
+      Pump;
+      Check('one tab', Shell.Tabs.PageCount = 1, 'tabs=' + IntToStr(Shell.Tabs.PageCount));
+
+      { typed as the keyboard sends it, then Ctrl+S }
+      Editor.SetFocus;
+      Pump;
+      TypeKeys('// 수정 ');
+      { Ctrl+S: the shell's key handler with Ctrl down (a real Ctrl press would
+        mix with the user's keyboard) }
+      var SaveKey: Word := Ord('S');
+      Shell.ShellKeyDown(Shell, SaveKey, [ssCtrl]);
+      Pump;
+      var OnDisk := TFile.ReadAllText(MainFile, TEncoding.UTF8);
+      Check('save', OnDisk.StartsWith('// 수정 program Hello;'), 'file starts "' + Copy(OnDisk, 1, 24) + '"');
+
+      { F9: Greeting is not declared - the build fails with it on line 4 }
+      var BuildKey: Word := VK_F9;
+      Shell.ShellKeyDown(Shell, BuildKey, []);
+      Pump;
+      Check('build fails', not Shell.LastBuildOk and (Shell.Errors.Items.Count > 0) and
+        (Pos('Greeting', Shell.Errors.Items[0].Caption) > 0),
+        if Shell.Errors.Items.Count > 0 then 'first="' + Shell.Errors.Items[0].Caption + '"' else 'no diagnostics');
+
+      { the double click on the error: the caret goes to its line }
+      Shell.ErrorDblClick(Shell.Errors, 0);
+      Pump;
+      Check('go to error', Editor.TextPosition.Line = 3, 'caret line ' + IntToStr(Editor.TextPosition.Line + 1));
+
+      { the fix, saved, and the build passes }
+      Editor.Text := 'program Hello;' + sLineBreak + sLineBreak + 'const' + sLineBreak +
+        '  Greeting = ''안녕하세요'';' + sLineBreak + sLineBreak + 'begin' + sLineBreak +
+        '  WriteLn(Greeting);' + sLineBreak + 'end.' + sLineBreak;
+      Shell.SaveActive;
+      Shell.BuildProject;
+      Pump;
+      Check('build passes', Shell.LastBuildOk and (Shell.Errors.Items.Count = 0),
+        Format('ok=%s diagnostics=%d', [BoolToStr(Shell.LastBuildOk, True), Shell.Errors.Items.Count]));
+      Check('inspector', Shell.Inspector.Component = Editor, 'inspects the active editor');
+
+      { both first languages: the titles follow a change at once }
+      Shell.SetLanguage('ko');
+      Pump;
+      { the right dock's split between the projects and the palette: a press reaches it, a drag moves it }
+      var Splitter := FindDockSplitter(Shell.RightDock);
+      var SplitHit := '';
+      var PaletteBefore := Shell.Palette.Height;
+      var PaletteAfter := PaletteBefore;
+      if Assigned(Splitter) then
+      begin
+        var SplitX, SplitY: Single;
+        UI.Controls.TControl(Splitter).FormOrigin(SplitX, SplitY);
+        var Hit := UI.Controls.TControl(Shell).ControlAt(SplitX + Splitter.Width / 2, SplitY + Splitter.Height / 2);
+        SplitHit := if Assigned(Hit) then Hit.ClassName else 'nil';
+        TSplitterAccess(Splitter).DoSplitDrag(-40);
+        Application.ProcessMessages;
+        PaletteAfter := Shell.Palette.Height;
+      end;
+      Check('dock split', Assigned(Splitter) and (SplitHit = 'TSCDockSplitter') and (PaletteAfter <> PaletteBefore),
+        Format('splitter=%s hit=%s palette %d -> %d', [BoolToStr(Assigned(Splitter), True), SplitHit, PaletteBefore, PaletteAfter]));
+      { the tool palette: pages, a filter (prefix matches first, a mask), a folded page }
+      var PaletteAll := string.Join(',', Shell.Palette.VisibleNames);
+      Shell.Palette.Filter := 'ed';
+      var PaletteFiltered := string.Join(',', Shell.Palette.VisibleNames);
+      Shell.Palette.Filter := '*box';
+      var PaletteMasked := string.Join(',', Shell.Palette.VisibleNames);
+      Shell.Palette.Filter := '';
+      Shell.Palette.FoldPage('Standard', True);
+      var PaletteFolded := string.Join(',', Shell.Palette.VisibleNames);
+      Shell.Palette.FoldPage('Standard', False);
+      Check('tool palette', PaletteAll.StartsWith('[Standard],TLabel,TEdit,TButton') and
+        PaletteFiltered.StartsWith('TEdit') and (PaletteMasked = 'TCheckBox,TGroupBox') and
+        not PaletteFolded.Contains('TLabel') and PaletteFolded.StartsWith('[Standard],[Additional]'),
+        PaletteAll + ' | ' + PaletteFiltered + ' | ' + PaletteMasked + ' | ' + PaletteFolded);
+      Check('korean', (Shell.Panels[0].Title = '프로젝트') and (Pos('언어: ko', Shell.Output.Text) > 0),
+        'project panel="' + Shell.Panels[0].Title + '"');
+      Shell.SetLanguage('en');
+      Pump;
+      Check('english', (Shell.Panels[0].Title = 'Project') and (Shell.Panels[3].Title = 'Error List') and
+        (Pos('Language: en', Shell.Output.Text) > 0), 'project panel="' + Shell.Panels[0].Title + '"');
+      Shell.BuildProject;
+      Check('english sc text', SRes(@SInspectorHeaderPropText) = 'Name', 'inspector header="' + SRes(@SInspectorHeaderPropText) + '"');
+      Check('english log', Pos('Build succeeded', Shell.Output.Text) > 0, 'last="' +
+        Trim(Copy(Shell.Output.Text, Length(Shell.Output.Text) - 40, 41)) + '"');
+      { the menu and the tool bar, in English now; the language menu turns it back }
+      Check('menu', (Shell.Menu.Items.Count = 11) and (Shell.Menu.Items[0].Caption = '&File') and
+        (Shell.Menu.Items[10].Caption = '&Help') and (FindCommand('file.save').Shortcut = 'Ctrl+S'),
+        'menus=' + IntToStr(Shell.Menu.Items.Count) + ' first="' + Shell.Menu.Items[0].Caption + '"');
+      Check('tool bar', Shell.Tools.Items.Count >= 18, 'buttons=' + IntToStr(Shell.Tools.Items.Count));
+      Check('commands', (Length(CommandIds) > 150) and (ExecuteCommand('refactor.rename') = 'null'),
+        IntToStr(Length(CommandIds)) + ' commands');
+      var KoreanItem := Shell.Menu.Items[8].Items[1].Items[0];
+      KoreanItem.ClickHandler()(KoreanItem);
+      Pump;
+      Check('language menu', (Shell.Menu.Items[0].Caption = '파일(&F)') and (Shell.Panels[0].Title = '프로젝트') and
+        Shell.Menu.Items[8].Items[1].Items[0].Checked, 'first menu="' + Shell.Menu.Items[0].Caption + '"');
+
+      { a form file opens in the designer (its base form from the folder); the
+        inspector follows the selection; a move saved is one line of the file }
+      var FormFolder := ExtractFilePath(MainFile);
+      TFile.WriteAllText(FormFolder + 'Base.form', 'format 1' + #10#10 + 'form Base: TBaseForm {' + #10 +
+        '  Caption = "기준"' + #10 + '  OkButton: TButton {' + #10 + '    Bounds = (300, 180, 96, 32)' + #10 +
+        '    Caption = "확인"' + #10 + '  }' + #10 + '}' + #10, TEncoding.UTF8);
+      var MainFormText := 'format 1' + #10#10 + 'form Main: TMainForm extends TBaseForm {' + #10 +
+        '  NameEdit: TEdit {' + #10 + '    Bounds = (16, 48, 200, 28)' + #10 + '  }' + #10 + '}' + #10;
+      TFile.WriteAllText(FormFolder + 'Main.form', MainFormText, TEncoding.UTF8);
+      Shell.OpenFile(FormFolder + 'Main.form');
+      Pump;
+      var Design := if Length(Shell.Designs) = 1 then Shell.Designs[0] else nil;
+      Check('design in a tab', Assigned(Design) and (Shell.Tabs.ActivePage = Design.Page) and IsWindowVisible(Design.Host) and
+        (Shell.ActiveDesign = Design), 'its window over the tab: ' + BoolToStr(Assigned(Design) and IsWindowVisible(Design.Host), True));
+      Check('design open', Assigned(Design) and (Design.Surface.FindComponent('NameEdit') <> nil) and
+        Design.Designer.IsInherited(Design.Surface.FindComponent('OkButton')),
+        'designs=' + IntToStr(Length(Shell.Designs)));
+      if Assigned(Design) then
+      begin
+        var NameEdit := UI.Controls.TControl(Design.Surface.FindComponent('NameEdit'));
+        Design.Designer.Select(NameEdit);
+        Check('design inspector', Shell.Inspector.Component = NameEdit, 'the inspector follows the selection');
+        { the designer through commands: add, a property, the form text }
+        var AddedName := ExecuteCommand('designer.add', '{"class":"TLabel","x":16,"y":100}');
+        ExecuteCommand('designer.setProperty', '{"component":"Label1","property":"Caption","value":"주소"}');
+        var FormText := ExecuteCommand('designer.formText');
+        var DesignerState := ExecuteCommand('designer.state');
+        Check('designer commands', (AddedName = '"Label1"') and (Pos('Caption = \"주소\"', FormText) > 0) and
+          (Pos('"name":"Label1"', DesignerState) > 0), Copy(FormText, 1, 200));
+        ExecuteCommand('designer.select', '{"name":"Label1"}');
+        Design.Designer.DeleteSelected;
+        Design.Designer.Select(NameEdit);
+        Shell.OpenFile(MainFile);
+        Check('back to the code: the design hides', not IsWindowVisible(Design.Host) and (Shell.ActiveDesign = nil), '');
+        Shell.Tabs.ActivePage := Design.Page;
+        Shell.PlaceDesigns;
+        Design.Designer.MoveSelected(4, 0);
+        Shell.SaveAll;
+        var SavedForm := TFile.ReadAllText(FormFolder + 'Main.form', TEncoding.UTF8);
+        Check('design save', SavedForm = MainFormText.Replace('(16, 48', '(20, 48'),
+          SavedForm.Replace(#10, ' / '));
+        { the structure: the form's components; the palette adds to the design }
+        var StructureRoot := TSCTreeNode(Shell.Structure.RootNodes[0]);
+        Check('structure', (StructureRoot.Text = 'Main') and (StructureRoot.Children.Count = 2), 'children=' + IntToStr(StructureRoot.Children.Count));
+        var ButtonIndex := 0;
+        Shell.PalettePlace(Shell.Palette, UI.StdCtrls.TButton);
+        Check('palette', (ButtonIndex >= 0) and (Design.Surface.FindComponent('Button1') <> nil) and
+          (TSCTreeNode(Shell.Structure.RootNodes[0]).Children.Count = 3), 'palette items=' + IntToStr(Length(Shell.Palette.VisibleNames)));
+        Design.Designer.DeleteSelected;
+      end;
+
+      { the terminal panel: a shell in the project folder (when sc_shell.dll is there) }
+      if FileExists(ExtractFilePath(ParamStr(0)) + 'sc_shell.dll') then
+      begin
+        Shell.ShowTerminal;
+        var Ready := GetTickCount64 + 3000;
+        while not Shell.Terminal.IsAlive and (GetTickCount64 < Ready) do
+        begin
+          Application.ProcessMessages;
+          Sleep(20);
+        end;
+        Check('terminal', Shell.Terminal.IsAlive, 'shell alive=' + BoolToStr(Shell.Terminal.IsAlive, True));
+        Shell.Terminal.SendText('exit 4' + #13);
+        var Gone := GetTickCount64 + 5000;
+        while Shell.Terminal.IsAlive and (GetTickCount64 < Gone) do
+        begin
+          Application.ProcessMessages;
+          Sleep(20);
+        end;
+        { the exit notice arrives as a message after the process is gone }
+        var Settle := GetTickCount64 + 500;
+        while GetTickCount64 < Settle do
+        begin
+          Application.ProcessMessages;
+          Sleep(20);
+        end;
+        Check('terminal exit', not Shell.Terminal.IsAlive and (Shell.Terminal.ExitCode = 4),
+          'exit code=' + IntToStr(Shell.Terminal.ExitCode));
+      end;
+      { the structure of a unit: uses, types with their methods, routines; a node goes to its line }
+      var ShapesFile := ExtractFilePath(MainFile) + 'Shapes.pas';
+      TFile.WriteAllText(ShapesFile, 'unit Shapes;' + #10#10 + 'interface' + #10#10 + 'uses' + #10 + '  SysUtils, Classes;' + #10#10 +
+        'type' + #10 + '  TShape = class' + #10 + '    procedure Draw;' + #10 + '  end;' + #10#10 + 'function Area: Integer;' + #10#10 +
+        'implementation' + #10#10 + 'procedure TShape.Draw;' + #10 + 'begin' + #10 + 'end;' + #10#10 + 'function Area: Integer;' + #10 +
+        'begin' + #10 + '  Result := 1;' + #10 + 'end;' + #10#10 + 'end.' + #10, TEncoding.UTF8);
+      var ShapesEditor := Shell.OpenFile(ShapesFile);
+      Pump;
+      Shell.RefreshCodeStructure;
+      var StructureRoot := TSCTreeNode(Shell.Structure.RootNodes[0]);
+      var UsesCount := StructureRoot.Children[0].Children.Count;
+      var ShapeNode := if StructureRoot.Children[1].Children.Count > 0 then StructureRoot.Children[1].Children[0] else nil;
+      var Methods := if Assigned(ShapeNode) then ShapeNode.Children.Count else -1;
+      var Routines := StructureRoot.Children[2].Children.Count;
+      Check('code structure', (StructureRoot.Text = 'Shapes.pas') and (UsesCount = 2) and Assigned(ShapeNode) and
+        (ShapeNode.Text = 'TShape') and (Methods = 1) and (Routines = 1),
+        Format('uses=%d methods=%d routines=%d', [UsesCount, Methods, Routines]));
+      if Assigned(ShapeNode) and (Methods = 1) then
+      begin
+        Shell.GoToStructureNode(ShapeNode.Children[0]);
+        Pump;
+        Check('structure goes to the line', ShapesEditor.TextPosition.Line = ShapeNode.Children[0].Tag - 1,
+          Format('line %d, node %d', [ShapesEditor.TextPosition.Line + 1, ShapeNode.Children[0].Tag]));
+      end;
+      { F9: build and run - the program runs and its exit code comes back }
+      ExecuteCommand('run.run');
+      var RunUntil := GetTickCount64 + 20000;
+      while Assigned(Shell.Running) and (GetTickCount64 < RunUntil) do
+      begin
+        Application.ProcessMessages;
+        Sleep(50);
+        Shell.WatchProgram;
+      end;
+      Check('run', (Shell.LastRunExitCode = 0) and not Assigned(Shell.Running), 'exit code ' + IntToStr(Shell.LastRunExitCode));
+      { Edit menu on the editor: select all, copy, undo through the commands }
+      ShapesEditor.SetFocus;
+      ExecuteCommand('edit.selectAll');
+      var AllSelected := ShapesEditor.SelectionAvailable and (Length(ShapesEditor.SelectedText) >= Length(Trim(ShapesEditor.Text)));
+      ExecuteCommand('edit.delete');
+      var Emptied := Trim(ShapesEditor.Text) = '';
+      ExecuteCommand('edit.undo');
+      Check('edit commands', AllSelected and Emptied and (Pos('TShape', ShapesEditor.Text) > 0), Format('selected=%s emptied=%s', [BoolToStr(AllSelected, True), BoolToStr(Emptied, True)]));
+      Check('units and forms', (Length(Shell.ProjectUnits) >= 2) and (Length(Shell.ProjectForms) >= 2),
+        Format('units=%d forms=%d', [Length(Shell.ProjectUnits), Length(Shell.ProjectForms)]));
+      { Ctrl+Space: the IDE's candidates beside the editor's own (Shapes.pas is open: TShape) }
+      var Candidates: TCompletionProposalParams := Default(TCompletionProposalParams);
+      Candidates.Items := TTextEditorCompletionProposalItems.Create;
+      try
+        Shell.CompletionExecute(Shell.ActiveEditor, Candidates);
+        var Found := '';
+        for var Candidate in Candidates.Items do
+          if (Candidate.Keyword = 'TShape') or (Candidate.Keyword = 'Shapes') or (Candidate.Keyword = 'TButton') then
+            Found := Found + Candidate.Keyword + ' ';
+        Check('completion', (Pos('Shapes ', Found) > 0) and (Pos('TButton ', Found) > 0), Found);
+      finally
+        Candidates.Items.Free;
+      end;
+      { the open API: what another program asks the IDE (the same commands the pipe runs) }
+      var State := ExecuteCommand('ide.state');
+      Check('api state', (Pos('"files":[', State) > 0) and (Pos('Hello.pas', State) > 0), Copy(State, 1, 160));
+      var EditorText := ExecuteCommand('editor.text', '{"path":"' + MainFile.Replace('\', '\\') + '"}');
+      Check('api editor text', Pos('WriteLn(Greeting)', EditorText) > 0, Copy(EditorText, 1, 120));
+      var Built := ExecuteCommand('ide.build');
+      Check('api build', Pos('"ok":true', Built) > 0, Copy(Built, 1, 160));
+      { File: a new form (unit + form file, in the designer), a new unit; closing tabs }
+      var DesignsBefore := Length(Shell.Designs);
+      ExecuteCommand('file.new.form');
+      var NewDesign := Shell.ActiveDesign;
+      Check('new form', Assigned(NewDesign) and (Length(Shell.Designs) = DesignsBefore + 1) and
+        FileExists(ExtractFilePath(MainFile) + 'Form1.pas') and (NewDesign.Designed.FormClassName = 'TForm1') and
+        (NewDesign.Surface.Caption = 'Form1'),
+        if Assigned(NewDesign) then NewDesign.FileName + ' caption=' + NewDesign.Surface.Caption else 'no design');
+      { double click on a button: OnClick's handler in the unit and the form file, and it builds }
+      var ButtonName := ExecuteCommand('designer.add', '{"class":"TButton","x":16,"y":16}');
+      Shell.DesignDefaultAction(NewDesign.Designer);
+      var FormUnit := TFile.ReadAllText(ExtractFilePath(MainFile) + 'Form1.pas', TEncoding.UTF8);
+      Shell.SaveAll;
+      var FormFileText := TFile.ReadAllText(ExtractFilePath(MainFile) + 'Form1.form', TEncoding.UTF8);
+      Check('double click: the handler', (ButtonName = '"Button1"') and (Pos('procedure Button1Click(Sender: TObject);', FormUnit) > 0) and
+        (Pos('procedure TForm1.Button1Click(Sender: TObject);', FormUnit) > 0) and (Pos('OnClick = Button1Click', FormFileText) > 0) and
+        SameText(ExtractFileName(Shell.Tabs.ActivePage.Hint), 'Form1.pas'), FormFileText.Replace(#10, ' / '));
+      { the palette and the form: pick TEdit, click the form - it is there, named and showing its name;
+        the inspector's event column: a typed handler name goes into the code and the form file }
+      Shell.Tabs.ActivePage := NewDesign.Page;
+      Shell.PlaceDesigns;
+      Shell.PalettePick(Shell.Palette, UI.StdCtrls.TEdit);
+      var ClickAt := 120 or (200 shl 16);
+      SendMessage(NewDesign.Surface.Handle, WM_LBUTTONDOWN, MK_LBUTTON, ClickAt);
+      SendMessage(NewDesign.Surface.Handle, WM_LBUTTONUP, 0, ClickAt);
+      var Placed := NewDesign.Surface.FindComponent('Edit1');
+      Check('palette: click to place', Assigned(Placed) and (UI.Controls.TControl(Placed).Left = 120) and
+        (UI.StdCtrls.TEdit(Placed).Text = 'Edit1') and (NewDesign.Designer.PlaceClass = nil), 'Edit1 at 120,200');
+      Shell.Inspector.Component := Placed;
+      var EventItem := TSCInspectorItem.Create(nil);
+      var EventEditor := TDesignEventEditor.Create(Shell.Inspector, EventItem, nil, nil);
+      try
+        EventItem.Instance := Placed;
+        EventItem.Name := 'OnChange';
+        EventItem.Kind := iikEvent;
+        var Typed := EventEditor.SetValueText('NameChanged');
+        var Shown := EventEditor.GetValueText;
+        var EditUnit := TFile.ReadAllText(ExtractFilePath(MainFile) + 'Form1.pas', TEncoding.UTF8);
+        Check('inspector: an event handler by name', Typed and (Shown = 'NameChanged') and
+          (Pos('procedure TForm1.NameChanged(Sender: TObject);', EditUnit) > 0), Shown);
+      finally
+        EventEditor.Free;
+        EventItem.Free;
+      end;
+      Shell.Tabs.ActivePage := NewDesign.Page;
+      Shell.PlaceDesigns;
+      Shell.SaveAll;
+      ExecuteCommand('file.close');
+      var BuiltWithForm := ExecuteCommand('ide.build');
+      Check('new form in the program: it builds', (Pos('"ok":true', BuiltWithForm) > 0) and
+        (Pos('Form1', TFile.ReadAllText(MainFile, TEncoding.UTF8)) > 0), Copy(BuiltWithForm, 1, 200));
+      var TabsBefore := Shell.Tabs.PageCount;
+      ExecuteCommand('file.new.unit');
+      Check('new unit and close', (Length(Shell.Designs) = DesignsBefore) and (Shell.Tabs.PageCount = TabsBefore + 1) and
+        FileExists(ExtractFilePath(MainFile) + 'Unit1.pas'), Format('designs=%d tabs=%d', [Length(Shell.Designs), Shell.Tabs.PageCount]));
+      ExecuteCommand('file.close');
+      for var Made in ['Form1.pas', 'Form1.form', 'Unit1.pas'] do
+        SysUtils.DeleteFile(ExtractFilePath(MainFile) + Made);
+      { the inspector shows the design's edit while the screenshot paints (its events once faulted it) }
+      if Length(Shell.Designs) > 0 then
+        Shell.Inspector.Component := Shell.Designs[0].Surface.FindComponent('NameEdit');
+      Shell.SaveScreenshot(ParamStr(1));
+    finally
+      TDirectory.Delete(Project, True);
+    end;
+    if Failures > 0 then
+      Halt(1);
+    Exit;
+  end;
+  Shell.Show;
+  Shell.OpenFolder(if ParamCount >= 1 then ParamStr(1) else GetCurrentDir);
+  { other programs reach the IDE: a named pipe and local HTTP, found through
+    %LOCALAPPDATA%\Lumi\ide\<pid>.json (lumi ide call ...) }
+  Shell.LoadPlugins;
+  StartCommandPipe(CommandPipeName('lumi-ide'));
+  StartCommandHttp(0);
+  RegisterCommandInstance('ide');
+  Application.Run;
+  StopCommandServers;
+end.

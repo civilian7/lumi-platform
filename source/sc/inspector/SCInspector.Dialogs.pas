@@ -1,0 +1,999 @@
+﻿/// <summary>
+///   오브젝트 인스펙터 부속 다이얼로그 — TStrings 편집기, TGraphic 편집기, TCollection 편집기.
+///   에디터(SCInspector.Editors)가 이 유닛을 사용한다(방향: Editors → Dialogs). 이 유닛의
+///   interface 는 인스펙터 컨트롤(SCInspector.pas)이나 에디터를 참조하지 않는다(순환 방지).
+///   컬렉션 다이얼로그는 중첩 인스펙터(TSCObjectInspector)를 쓰지만 그 참조는 implementation
+///   에만 둔다(interface 에 두면 Editors → Dialogs → SCInspector → Editors 순환).
+///   모든 폼은 .dfm 없이 코드로 컨트롤을 생성한다(TSCDialog + CreateNew).
+/// </summary>
+unit SCInspector.Dialogs;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.Classes,
+  System.Rtti,
+  Winapi.Messages,
+  Vcl.Graphics,
+  SCButtons,
+  SCForm,
+  SCListBox,
+  SCMemo,
+  SCPanel,
+  SCWicImageView,
+  SCInspector.Types;
+{$ENDREGION}
+
+const
+  // 중첩 인스펙터에서 값이 바뀐 뒤(DisplayName 변동 가능) 목록을 다시 그리라는 자가 메시지.
+  // 훅(OnItemSetValue)은 값이 기록되기 "직전" 에 발화하므로 그 자리에서 갱신하면 옛 이름을 읽는다.
+  CM_INSPECTOR_COLLECTION_REFRESH = WM_USER + 731;
+
+type
+  /// <summary>
+  ///   확인(mrOk) 직후 대상 객체에 반영하기 직전 호출되는 승인 콜백. False 를 반환하면 반영하지
+  ///   않는다. 에디터가 인스펙터의 veto 훅(OnItemSetValue)을 여기에 연결한다.
+  /// </summary>
+  TSCInspectorApplyCheck = reference to function: Boolean;
+
+  /// <summary>
+  ///   TStrings 프로퍼티를 여러 줄 메모로 편집하는 다이얼로그.
+  /// </summary>
+  TSCInspectorStringsDialog = class(TSCDialog)
+  private
+    FBtnCancel: TSCButton;
+    FBtnOK: TSCButton;
+    FMemo: TSCMemo;
+    FPanelBody: TSCPanel;
+    FPanelFooter: TSCPanel;
+
+    FStrings: TStrings;
+    procedure DoBtnClick(ASender: TObject);
+  protected
+    procedure CreateControls; override;
+    procedure InitializeNewForm; override;
+  public
+    /// <summary>문자열 편집 다이얼로그를 만든다. AStrings 는 참조만 보관한다.</summary>
+    constructor CreateFor(AStrings: TStrings); reintroduce;
+
+    /// <summary>
+    ///   문자열 편집 다이얼로그를 띄웁니다. 현재 내용을 메모에 복사해 편집하고, 확인을 누르면
+    ///   AStrings 에 되돌려 씁니다(Assign). 취소하거나 AStrings 가 nil 이면 아무것도 바꾸지 않습니다.
+    ///   되쓰기 중 예외가 나면(읽기 전용 리스트 등) 로깅 후 False 를 반환합니다 — 예외를 밖으로
+    ///   던지지 않습니다.
+    /// </summary>
+    /// <param name="AStrings">편집 대상 문자열 목록(입력·출력)</param>
+    /// <param name="ACanApply">
+    ///   되쓰기 직전 승인 콜백(nil 허용). False 를 반환하면 되쓰기를 하지 않고 False 를 반환합니다.
+    /// </param>
+    /// <returns>확인을 눌러 내용이 실제로 반영되면 True</returns>
+    class function Execute(AStrings: TStrings; const ACanApply: TSCInspectorApplyCheck = nil): Boolean;
+  end;
+
+  /// <summary>
+  ///   TGraphic(TBitmap/TIcon/TPngImage…) 프로퍼티를 미리보기·불러오기·저장·지우기로 편집하는
+  ///   다이얼로그. 편집은 내부 작업 사본(TPicture)에서 이루어지며, 확인을 눌러야 대상에 반영된다.
+  /// </summary>
+  TSCInspectorGraphicDialog = class(TSCDialog)
+  private
+    FBtnCancel: TSCButton;
+    FBtnClear: TSCButton;
+    FBtnLoad: TSCButton;
+    FBtnOK: TSCButton;
+    FBtnSave: TSCButton;
+    FImage: TSCWicImageView;
+    FPanelBody: TSCPanel;
+    FPanelFooter: TSCPanel;
+    FPicture: TPicture;
+
+    FGraphic: TGraphic;
+
+    procedure DoBtnClick(ASender: TObject);
+    procedure DoClear;
+    procedure DoLoad;
+    procedure DoSave;
+    procedure UpdatePreview;
+  protected
+    procedure CreateControls; override;
+    procedure InitializeNewForm; override;
+  public
+    /// <summary>그래픽 편집 다이얼로그를 만든다. AGraphic 은 참조만 보관한다.</summary>
+    constructor CreateFor(AGraphic: TGraphic); reintroduce;
+    destructor Destroy; override;
+
+    /// <summary>
+    ///   그래픽 편집 다이얼로그를 띄웁니다. 현재 이미지를 작업 사본에 복사해 편집하고, 확인을
+    ///   누르면 AGraphic 에 되돌려 씁니다(Assign). 취소하거나 AGraphic 이 nil 이면 아무것도
+    ///   바꾸지 않습니다. 되쓰기 중 예외가 나면(포맷 변환 불가 등) 로깅 후 False 를 반환합니다 —
+    ///   예외를 밖으로 던지지 않습니다.
+    /// </summary>
+    /// <param name="AGraphic">편집 대상 그래픽(입력·출력)</param>
+    /// <param name="ACanApply">
+    ///   되쓰기 직전 승인 콜백(nil 허용). False 를 반환하면 되쓰기를 하지 않고 False 를 반환합니다.
+    /// </param>
+    /// <returns>확인을 눌러 이미지가 실제로 반영되면 True</returns>
+    class function Execute(AGraphic: TGraphic; const ACanApply: TSCInspectorApplyCheck = nil): Boolean;
+  end;
+
+  /// <summary>
+  ///   TCollection 프로퍼티 편집 다이얼로그(Delphi IDE 의 컬렉션 편집기 상당). 좌측 목록에서
+  ///   항목을 고르고 추가/삭제/순서변경하며, 우측의 중첩 오브젝트 인스펙터로 선택된
+  ///   TCollectionItem 의 프로퍼티를 편집한다.
+  ///   주의: 설계: 이 다이얼로그는 컬렉션을 <b>직접(live) 편집</b> 한다 — 항목 클래스가 제각각이라
+  ///   작업 사본을 안전하게 뜰 수 없기 때문이다(Delphi IDE 도 동일). 따라서 "취소" 가 없고
+  ///   "닫기" 만 있으며, 승인(veto) 콜백은 다이얼로그를 열기 <b>전에</b> 한 번만 태운다.
+  /// </summary>
+  TSCInspectorCollectionDialog = class(TSCDialog)
+  private
+    FBtnAdd: TSCButton;
+    FBtnClose: TSCButton;
+    FBtnDelete: TSCButton;
+    FBtnDown: TSCButton;
+    FBtnUp: TSCButton;
+    FCollection: TCollection;
+    FInspector: TComponent;   // 실제 타입은 TSCObjectInspector — 순환 참조를 피해 TComponent 로 보관
+    FList: TSCListBox;
+    FModified: Boolean;
+    FPanelBody: TSCPanel;
+    FPanelButtons: TSCPanel;
+    FPanelFooter: TSCPanel;
+    FPanelLeft: TSCPanel;
+
+    procedure CMRefreshItems(var AMessage: TMessage); message CM_INSPECTOR_COLLECTION_REFRESH;
+    procedure DoAdd;
+    procedure DoBtnClick(ASender: TObject);
+    procedure DoDelete;
+    procedure DoListKeyUp(ASender: TObject; var AKey: Word; AShift: TShiftState);
+    procedure DoMove(ADelta: Integer);
+    function  InspectorSetValue(ASender: TObject; AItem: TSCInspectorItem; var AValue: TValue): Boolean;
+    procedure RebuildList(ASelectIndex: Integer);
+    function  SelectedItem: TCollectionItem;
+    procedure SetInspectorTarget(AIndex: Integer);
+    procedure UpdateButtons;
+  protected
+    procedure CreateControls; override;
+    procedure InitializeNewForm; override;
+  public
+    /// <summary>컬렉션 편집 다이얼로그를 만든다. ACollection 은 참조만 보관한다.</summary>
+    constructor CreateFor(ACollection: TCollection); reintroduce;
+
+    /// <summary>
+    ///   컬렉션 편집 다이얼로그를 띄웁니다. 편집은 대상 컬렉션에 즉시(live) 반영되므로 취소가
+    ///   없습니다 — 승인 콜백(ACanApply)은 다이얼로그를 열기 전에 한 번 호출하며, 거부되면
+    ///   다이얼로그를 아예 열지 않고 False 를 반환합니다.
+    ///   항목 추가/삭제/순서변경 또는 중첩 인스펙터의 값 변경이 한 번이라도 있었으면 True 를
+    ///   반환합니다(호출자는 이때 인스펙터 트리를 갱신하면 됩니다).
+    /// </summary>
+    /// <param name="ACollection">편집 대상 컬렉션(입력·출력). nil 이면 아무 일도 하지 않습니다.</param>
+    /// <param name="ACanApply">열기 전 승인 콜백(nil 허용). False 를 반환하면 열지 않습니다.</param>
+    /// <returns>편집으로 컬렉션이 실제로 바뀌었으면 True</returns>
+    class function Execute(ACollection: TCollection; const ACanApply: TSCInspectorApplyCheck = nil): Boolean;
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  Winapi.Windows,
+  Vcl.Controls,
+  Vcl.Forms,
+  Vcl.Dialogs,
+  SCDialogs,
+  SCLang,
+  SCLog,
+  SCTheme,
+  SCInspector,
+  SCEvents;   // 주의: implementation 전용 — 중첩 인스펙터(순환 참조 방지)
+{$ENDREGION}
+
+const
+  // 96DPI 기준 논리값 — 폼/패널은 VCL 스케일링(Scaled)이 처리한다.
+  BTN_HEIGHT   = 28;
+  BTN_WIDTH    = 80;
+  FOOTER_HEIGHT = 48;
+  PAD          = 12;
+
+  // 컬렉션 다이얼로그 전용 메트릭(96DPI 기준)
+  LIST_WIDTH    = 240;
+  TOOLBAR_HEIGHT = 36;
+  TOOL_BTN_WIDTH = 54;
+  TOOL_BTN_HEIGHT = 26;
+
+  // 컬렉션 다이얼로그 버튼 Tag — DoBtnClick 분기 전용. 이름 있는 상수로 매직넘버를 없애고,
+  // 여기 없는 Tag(툴바에 새 버튼을 추가하며 지정을 빠뜨린 경우)는 DoBtnClick 에서 아무 동작도
+  // 하지 않는다(else 를 "닫기"로 두면 조용히 다이얼로그가 닫힌다).
+  TAG_BTN_CLOSE  = 0;
+  TAG_BTN_ADD    = 2;
+  TAG_BTN_DELETE = 3;
+  TAG_BTN_UP     = 4;
+  TAG_BTN_DOWN   = 5;
+
+/// <summary>
+///   대상 그래픽을 비웁니다. TPersistent.Assign(nil) 의 기본 구현은 EConvertError 를 던지므로
+///   (TBitmap/TIcon/TPngImage 는 처리하지만 커스텀 TGraphic 은 그렇지 않다) 같은 클래스의 빈
+///   인스턴스를 대입하는 방식으로 지웁니다. 그래도 실패하면 예외가 호출자로 전파됩니다
+///   (호출자가 로깅 후 False 로 처리).
+/// </summary>
+procedure ClearGraphic(AGraphic: TGraphic);
+begin
+  var LEmpty := TGraphicClass(AGraphic.ClassType).Create;   // TGraphic.Create 는 virtual
+  try
+    AGraphic.Assign(LEmpty);
+  finally
+    LEmpty.Free;
+  end;
+end;
+
+{$REGION 'TSCInspectorStringsDialog'}
+procedure TSCInspectorStringsDialog.InitializeNewForm;
+begin
+  inherited;
+
+  Width := 520;
+  Height := 420;
+  ContentPadding := 0;
+end;
+
+constructor TSCInspectorStringsDialog.CreateFor(AStrings: TStrings);
+begin
+  inherited CreateNew(Application);
+
+  FStrings := AStrings;
+
+  Caption := '문자열 편집';
+  SetTitle('문자열 편집');
+  ApplyFormTheme;
+end;
+
+procedure TSCInspectorStringsDialog.CreateControls;
+begin
+  { 푸터 — 먼저 만들어 하단을 차지하게 한다 }
+  FPanelFooter := TSCPanel.Create(Self);
+  FPanelFooter.Parent := ContentPanel;   // 주의: Parent 를 가장 먼저(핸들 확보) — CLAUDE.md
+  FPanelFooter.Align := alBottom;
+  FPanelFooter.Height := Sc(FOOTER_HEIGHT);
+  FPanelFooter.Color := Theme('bg.secondary');
+
+  FBtnCancel := TSCButton.Create(Self);
+  FBtnCancel.Parent := FPanelFooter;
+  FBtnCancel.Caption := SLang('btn.cancel');
+  FBtnCancel.SetBounds(FPanelFooter.Width - Sc(BTN_WIDTH + PAD), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
+  FBtnCancel.Anchors := [akTop, akRight];
+  FBtnCancel.Tag := 0;
+  FBtnCancel.TabStop := True;
+  FBtnCancel.TabOrder := 2;
+  FBtnCancel.OnClick := DoBtnClick;
+
+  FBtnOK := TSCButton.Create(Self);
+  FBtnOK.Parent := FPanelFooter;
+  FBtnOK.Caption := SLang('btn.ok');
+  FBtnOK.SetBounds(FPanelFooter.Width - Sc(BTN_WIDTH * 2 + PAD * 2), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
+  FBtnOK.Anchors := [akTop, akRight];
+  FBtnOK.Tag := 1;
+  FBtnOK.TabStop := True;
+  FBtnOK.TabOrder := 1;
+  FBtnOK.OnClick := DoBtnClick;
+
+  { 바디 }
+  FPanelBody := TSCPanel.Create(Self);
+  FPanelBody.Parent := ContentPanel;
+  FPanelBody.Align := alClient;
+  FPanelBody.Color := Theme('bg');
+
+  FMemo := TSCMemo.Create(Self);
+  FMemo.Parent := FPanelBody;
+  FMemo.AlignWithMargins := True;
+  FMemo.Margins.SetBounds(Sc(PAD), Sc(PAD), Sc(PAD), Sc(PAD));
+  FMemo.Align := alClient;
+  FMemo.TabStop := True;
+  FMemo.TabOrder := 0;
+  if Assigned(FStrings) then
+  begin
+    FMemo.Lines.Assign(FStrings);
+  end;
+end;
+
+procedure TSCInspectorStringsDialog.DoBtnClick(ASender: TObject);
+begin
+  if TSCButton(ASender).Tag = 1 then
+  begin
+    ModalResult := mrOk;
+  end
+  else
+  begin
+    ModalResult := mrCancel;
+  end;
+end;
+
+class function TSCInspectorStringsDialog.Execute(AStrings: TStrings;
+  const ACanApply: TSCInspectorApplyCheck): Boolean;
+begin
+  Result := False;
+  if not Assigned(AStrings) then
+  begin
+    Exit;
+  end;
+
+  var LDialog := TSCInspectorStringsDialog.CreateFor(AStrings);
+  try
+    if LDialog.ShowModal <> mrOk then
+    begin
+      Exit;
+    end;
+
+    // 되쓰기 직전 승인(veto) — 거부되면 대상에 손대지 않는다.
+    if Assigned(ACanApply) and (not ACanApply()) then
+    begin
+      Exit;
+    end;
+
+    try
+      AStrings.Assign(LDialog.FMemo.Lines);
+      Result := True;
+    except
+      on E: Exception do
+      begin
+        // 대상이 되쓰기를 거부할 수 있다(읽기 전용 목록 등). 에디터 계약상 예외를 밖으로 던지지 않는다.
+        TSCLog.Instance.Error(Format('문자열 되쓰기 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
+        Result := False;
+      end;
+    end;
+  finally
+    LDialog.Free;
+  end;
+end;
+{$ENDREGION}
+
+{$REGION 'TSCInspectorGraphicDialog'}
+destructor TSCInspectorGraphicDialog.Destroy;
+begin
+  FreeAndNil(FPicture);
+  inherited;
+end;
+
+procedure TSCInspectorGraphicDialog.InitializeNewForm;
+begin
+  inherited;
+
+  Width := 560;
+  Height := 460;
+  ContentPadding := 0;
+
+  FPicture := TPicture.Create;
+end;
+
+constructor TSCInspectorGraphicDialog.CreateFor(AGraphic: TGraphic);
+begin
+  inherited CreateNew(Application);
+
+  FGraphic := AGraphic;
+
+  Caption := '그래픽 편집';
+  SetTitle('그래픽 편집');
+  ApplyFormTheme;
+end;
+
+procedure TSCInspectorGraphicDialog.CreateControls;
+begin
+  { 푸터 — 좌측은 불러오기/저장/지우기, 우측은 확인/취소 }
+  FPanelFooter := TSCPanel.Create(Self);
+  FPanelFooter.Parent := ContentPanel;   // 주의: Parent 를 가장 먼저(핸들 확보) — CLAUDE.md
+  FPanelFooter.Align := alBottom;
+  FPanelFooter.Height := Sc(FOOTER_HEIGHT);
+  FPanelFooter.Color := Theme('bg.secondary');
+
+  FBtnLoad := TSCButton.Create(Self);
+  FBtnLoad.Parent := FPanelFooter;
+  FBtnLoad.Caption := '불러오기';
+  FBtnLoad.SetBounds(Sc(PAD), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
+  FBtnLoad.Tag := 2;
+  FBtnLoad.TabStop := True;
+  FBtnLoad.TabOrder := 1;
+  FBtnLoad.OnClick := DoBtnClick;
+
+  FBtnSave := TSCButton.Create(Self);
+  FBtnSave.Parent := FPanelFooter;
+  FBtnSave.Caption := '저장';
+  FBtnSave.SetBounds(Sc(PAD * 2 + BTN_WIDTH), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
+  FBtnSave.Tag := 3;
+  FBtnSave.TabStop := True;
+  FBtnSave.TabOrder := 2;
+  FBtnSave.OnClick := DoBtnClick;
+
+  FBtnClear := TSCButton.Create(Self);
+  FBtnClear.Parent := FPanelFooter;
+  FBtnClear.Caption := '지우기';
+  FBtnClear.SetBounds(Sc(PAD * 3 + BTN_WIDTH * 2), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
+  FBtnClear.Tag := 4;
+  FBtnClear.TabStop := True;
+  FBtnClear.TabOrder := 3;
+  FBtnClear.OnClick := DoBtnClick;
+
+  FBtnCancel := TSCButton.Create(Self);
+  FBtnCancel.Parent := FPanelFooter;
+  FBtnCancel.Caption := SLang('btn.cancel');
+  FBtnCancel.SetBounds(FPanelFooter.Width - Sc(BTN_WIDTH + PAD), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
+  FBtnCancel.Anchors := [akTop, akRight];
+  FBtnCancel.Tag := 0;
+  FBtnCancel.TabStop := True;
+  FBtnCancel.TabOrder := 5;
+  FBtnCancel.OnClick := DoBtnClick;
+
+  FBtnOK := TSCButton.Create(Self);
+  FBtnOK.Parent := FPanelFooter;
+  FBtnOK.Caption := SLang('btn.ok');
+  FBtnOK.SetBounds(FPanelFooter.Width - Sc(BTN_WIDTH * 2 + PAD * 2), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
+  FBtnOK.Anchors := [akTop, akRight];
+  FBtnOK.Tag := 1;
+  FBtnOK.TabStop := True;
+  FBtnOK.TabOrder := 4;
+  FBtnOK.OnClick := DoBtnClick;
+
+  { 바디 — 미리보기 }
+  FPanelBody := TSCPanel.Create(Self);
+  FPanelBody.Parent := ContentPanel;
+  FPanelBody.Align := alClient;
+  FPanelBody.Color := Theme('bg');
+
+  // 주의: TSCImage(SCImageBox) 대신 WIC 로 그린다 — 그쪽은 sc_image.dll(8.8MB)로 디코딩해, 인스펙터를 쓰는
+  //   앱이 그림 미리보기 하나 때문에 그 DLL 을 안고 갔다.
+  FImage := TSCWicImageView.Create(Self);
+  FImage.Parent := FPanelBody;
+  FImage.AlignWithMargins := True;
+  FImage.Margins.SetBounds(Sc(PAD), Sc(PAD), Sc(PAD), Sc(PAD));
+  FImage.Align := alClient;
+
+  if Assigned(FGraphic) and (not FGraphic.Empty) then
+  begin
+    try
+      FPicture.Assign(FGraphic);
+    except
+      on E: Exception do
+      begin
+        TSCLog.Instance.Warn(Format('그래픽 복사 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
+      end;
+    end;
+  end;
+
+  UpdatePreview;
+end;
+
+procedure TSCInspectorGraphicDialog.DoBtnClick(ASender: TObject);
+begin
+  case TSCButton(ASender).Tag of
+    1:
+      begin
+        ModalResult := mrOk;
+      end;
+    2:
+      begin
+        DoLoad;
+      end;
+    3:
+      begin
+        DoSave;
+      end;
+    4:
+      begin
+        DoClear;
+      end;
+  else
+    begin
+      ModalResult := mrCancel;
+    end;
+  end;
+end;
+
+procedure TSCInspectorGraphicDialog.DoClear;
+begin
+  FPicture.Graphic := nil;
+  UpdatePreview;
+end;
+
+procedure TSCInspectorGraphicDialog.DoLoad;
+begin
+  var LDialog := TSCOpenDialog.Create(nil);
+  try
+    LDialog.Filter := GraphicFilter(TGraphic);
+    LDialog.Options := LDialog.Options + [ofFileMustExist];
+    if not LDialog.Execute(Handle) then
+    begin
+      Exit;
+    end;
+
+    try
+      FPicture.LoadFromFile(LDialog.FileName);
+    except
+      on E: Exception do
+      begin
+        // 지원하지 않는 포맷·손상 파일 — 다이얼로그를 닫지 않고 기존 이미지를 유지한다.
+        TSCLog.Instance.Error(Format('이미지 불러오기 실패: %s (%s: %s)',
+          [LDialog.FileName, E.ClassName, E.Message]), 'Inspector');
+      end;
+    end;
+
+    UpdatePreview;
+  finally
+    LDialog.Free;
+  end;
+end;
+
+procedure TSCInspectorGraphicDialog.DoSave;
+begin
+  if not Assigned(FPicture.Graphic) then
+  begin
+    Exit;
+  end;
+
+  var LDialog := TSCSaveDialog.Create(nil);
+  try
+    LDialog.Filter := GraphicFilter(TGraphic);
+    LDialog.DefaultExt := GraphicExtension(TGraphicClass(FPicture.Graphic.ClassType));
+    LDialog.Options := LDialog.Options + [ofOverwritePrompt];
+    if not LDialog.Execute(Handle) then
+    begin
+      Exit;
+    end;
+
+    try
+      FPicture.SaveToFile(LDialog.FileName);
+    except
+      on E: Exception do
+      begin
+        TSCLog.Instance.Error(Format('이미지 저장 실패: %s (%s: %s)',
+          [LDialog.FileName, E.ClassName, E.Message]), 'Inspector');
+      end;
+    end;
+  finally
+    LDialog.Free;
+  end;
+end;
+
+procedure TSCInspectorGraphicDialog.UpdatePreview;
+begin
+  if (not Assigned(FPicture.Graphic)) or FPicture.Graphic.Empty then
+  begin
+    FImage.LoadFromBytes(nil);
+    Exit;
+  end;
+
+  // 그래픽을 원래 포맷 그대로 스트림에 써서 WIC 로 디코딩한다(BMP/PNG/JPEG/ICO…). 읽지 못하면 빈 미리보기.
+  var LStream := TMemoryStream.Create;
+  try
+    try
+      FPicture.Graphic.SaveToStream(LStream);
+      LStream.Position := 0;
+      FImage.LoadFromStream(LStream);
+    except
+      on E: Exception do
+      begin
+        TSCLog.Instance.Warn(Format('미리보기 생성 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
+        FImage.LoadFromBytes(nil);
+      end;
+    end;
+  finally
+    LStream.Free;
+  end;
+end;
+
+class function TSCInspectorGraphicDialog.Execute(AGraphic: TGraphic;
+  const ACanApply: TSCInspectorApplyCheck): Boolean;
+begin
+  Result := False;
+  if not Assigned(AGraphic) then
+  begin
+    Exit;
+  end;
+
+  var LDialog := TSCInspectorGraphicDialog.CreateFor(AGraphic);
+  try
+    if LDialog.ShowModal <> mrOk then
+    begin
+      Exit;
+    end;
+
+    // 되쓰기 직전 승인(veto) — 거부되면 대상에 손대지 않는다.
+    if Assigned(ACanApply) and (not ACanApply()) then
+    begin
+      Exit;
+    end;
+
+    try
+      if Assigned(LDialog.FPicture.Graphic) then
+      begin
+        AGraphic.Assign(LDialog.FPicture.Graphic);
+      end
+      else
+      begin
+        ClearGraphic(AGraphic);   // 지우기 — Assign(nil) 은 EConvertError 가 날 수 있다
+      end;
+
+      Result := True;
+    except
+      on E: Exception do
+      begin
+        // 포맷 변환 불가(예: PNG → TIcon)·지우기 불가 등. 에디터 계약상 예외를 밖으로 던지지 않는다.
+        TSCLog.Instance.Error(Format('그래픽 되쓰기 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
+        Result := False;
+      end;
+    end;
+  finally
+    LDialog.Free;
+  end;
+end;
+{$ENDREGION}
+
+{$REGION 'TSCInspectorCollectionDialog'}
+procedure TSCInspectorCollectionDialog.InitializeNewForm;
+begin
+  inherited;
+
+  Width := 720;
+  Height := 480;
+  ContentPadding := 0;
+end;
+
+constructor TSCInspectorCollectionDialog.CreateFor(ACollection: TCollection);
+begin
+  inherited CreateNew(Application);
+
+  FCollection := ACollection;
+
+  Caption := '컬렉션 편집';
+  SetTitle('컬렉션 편집');
+  ApplyFormTheme;
+end;
+
+procedure TSCInspectorCollectionDialog.CreateControls;
+begin
+  { 푸터 — 먼저 만들어 하단을 차지하게 한다 }
+  FPanelFooter := TSCPanel.Create(Self);
+  FPanelFooter.Parent := ContentPanel;   // 주의: Parent 를 가장 먼저(핸들 확보) — CLAUDE.md
+  FPanelFooter.Align := alBottom;
+  FPanelFooter.Height := Sc(FOOTER_HEIGHT);
+  FPanelFooter.Color := Theme('bg.secondary');
+
+  FBtnClose := TSCButton.Create(Self);
+  FBtnClose.Parent := FPanelFooter;
+  FBtnClose.Caption := SLang('btn.close');
+  FBtnClose.SetBounds(FPanelFooter.Width - Sc(BTN_WIDTH + PAD), Sc(10), Sc(BTN_WIDTH), Sc(BTN_HEIGHT));
+  FBtnClose.Anchors := [akTop, akRight];
+  FBtnClose.Tag := TAG_BTN_CLOSE;
+  FBtnClose.TabStop := True;
+  FBtnClose.TabOrder := 5;
+  FBtnClose.OnClick := DoBtnClick;
+
+  { 바디 }
+  FPanelBody := TSCPanel.Create(Self);
+  FPanelBody.Parent := ContentPanel;
+  FPanelBody.Align := alClient;
+  FPanelBody.Color := Theme('bg');
+
+  { 좌측 — 항목 목록 + 도구 버튼 }
+  FPanelLeft := TSCPanel.Create(Self);
+  FPanelLeft.Parent := FPanelBody;
+  FPanelLeft.Align := alLeft;
+  FPanelLeft.Width := Sc(LIST_WIDTH);
+  FPanelLeft.Color := Theme('bg');
+
+  FPanelButtons := TSCPanel.Create(Self);
+  FPanelButtons.Parent := FPanelLeft;   // 도구 버튼 밴드를 먼저(alBottom) → 목록이 남은 영역을 먹는다
+  FPanelButtons.Align := alBottom;
+  FPanelButtons.Height := Sc(TOOLBAR_HEIGHT);
+  FPanelButtons.Color := Theme('bg');
+
+  FBtnAdd := TSCButton.Create(Self);
+  FBtnAdd.Parent := FPanelButtons;
+  FBtnAdd.Caption := '추가';
+  FBtnAdd.SetBounds(Sc(PAD), Sc(4), Sc(TOOL_BTN_WIDTH), Sc(TOOL_BTN_HEIGHT));
+  FBtnAdd.Tag := TAG_BTN_ADD;
+  FBtnAdd.TabStop := True;
+  FBtnAdd.TabOrder := 1;
+  FBtnAdd.OnClick := DoBtnClick;
+
+  FBtnDelete := TSCButton.Create(Self);
+  FBtnDelete.Parent := FPanelButtons;
+  FBtnDelete.Caption := '삭제';
+  FBtnDelete.SetBounds(Sc(PAD + (TOOL_BTN_WIDTH + 4)), Sc(4), Sc(TOOL_BTN_WIDTH), Sc(TOOL_BTN_HEIGHT));
+  FBtnDelete.Tag := TAG_BTN_DELETE;
+  FBtnDelete.TabStop := True;
+  FBtnDelete.TabOrder := 2;
+  FBtnDelete.OnClick := DoBtnClick;
+
+  FBtnUp := TSCButton.Create(Self);
+  FBtnUp.Parent := FPanelButtons;
+  FBtnUp.Caption := '위로';
+  FBtnUp.SetBounds(Sc(PAD + (TOOL_BTN_WIDTH + 4) * 2), Sc(4), Sc(TOOL_BTN_WIDTH), Sc(TOOL_BTN_HEIGHT));
+  FBtnUp.Tag := TAG_BTN_UP;
+  FBtnUp.TabStop := True;
+  FBtnUp.TabOrder := 3;
+  FBtnUp.OnClick := DoBtnClick;
+
+  FBtnDown := TSCButton.Create(Self);
+  FBtnDown.Parent := FPanelButtons;
+  FBtnDown.Caption := '아래로';
+  FBtnDown.SetBounds(Sc(PAD + (TOOL_BTN_WIDTH + 4) * 3), Sc(4), Sc(TOOL_BTN_WIDTH), Sc(TOOL_BTN_HEIGHT));
+  FBtnDown.Tag := TAG_BTN_DOWN;
+  FBtnDown.TabStop := True;
+  FBtnDown.TabOrder := 4;
+  FBtnDown.OnClick := DoBtnClick;
+
+  FList := TSCListBox.Create(Self);
+  FList.Parent := FPanelLeft;
+  FList.AlignWithMargins := True;
+  FList.Margins.SetBounds(Sc(PAD), Sc(PAD), 0, 0);
+  FList.Align := alClient;
+  FList.TabStop := True;
+  FList.TabOrder := 0;
+  FList.OnSelect := SCEvent(FList,
+    procedure(ASender: TObject; AIndex: Integer)
+    begin
+      SetInspectorTarget(AIndex);
+      UpdateButtons;
+    end);
+  // 주의: TSCListBox.KeyDown 은 화살표(VK_UP/VK_DOWN 등) 이동 시 FSelectedIndex 만 바꾸고
+  //   OnSelect 를 발화하지 않는다(마우스 클릭·VK_RETURN 경로에서만 발화) — 공용 컨트롤이라
+  //   여기서 발화 여부를 바꾸면 다른 소비자(SCComboBox/SCBar/SCDbCtrls 등, OnSelect 에서
+  //   팝업 닫기·DB 기록 등을 수행)가 키 반복마다 그 동작을 타는 회귀가 생긴다. 따라서 베이스는
+  //   그대로 두고, 이 다이얼로그에서만 OnKeyUp 후처리로 중첩 인스펙터/버튼 상태를 동기화한다.
+  FList.OnKeyUp := DoListKeyUp;
+
+  { 우측 — 중첩 인스펙터 }
+  var LInspector := TSCObjectInspector.Create(Self);
+  LInspector.Parent := FPanelBody;
+  LInspector.AlignWithMargins := True;
+  LInspector.Margins.SetBounds(Sc(PAD), Sc(PAD), Sc(PAD), Sc(PAD));
+  LInspector.Align := alClient;
+  LInspector.TabStop := True;
+  LInspector.TabOrder := 1;
+  // 주의: veto 훅이지만 여기서는 거부하지 않는다(항상 True) — 값이 바뀌었음을 알고 목록 캡션을
+  //   갱신하기 위한 통지 용도로만 쓴다.
+  LInspector.OnItemSetValue := InspectorSetValue;
+  FInspector := LInspector;
+
+  RebuildList(0);
+end;
+
+procedure TSCInspectorCollectionDialog.CMRefreshItems(var AMessage: TMessage);
+begin
+  // 중첩 인스펙터가 값을 기록한 뒤 도착한다 — 이제 DisplayName 이 새 값을 반영한다.
+  RebuildList(FList.SelectedIndex);
+end;
+
+procedure TSCInspectorCollectionDialog.DoAdd;
+begin
+  if not Assigned(FCollection) then
+  begin
+    Exit;
+  end;
+
+  try
+    FCollection.Add;
+  except
+    on E: Exception do
+    begin
+      // 항목 생성이 대상 컴포넌트에서 거부될 수 있다(최대 개수 제한 등). 예외를 밖으로 던지지 않는다.
+      TSCLog.Instance.Error(Format('컬렉션 항목 추가 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
+      Exit;
+    end;
+  end;
+
+  FModified := True;
+  RebuildList(FCollection.Count - 1);
+end;
+
+procedure TSCInspectorCollectionDialog.DoBtnClick(ASender: TObject);
+begin
+  // 주의: 알 수 없는 Tag(툴바에 새 버튼을 추가하며 Tag 지정을 빠뜨린 경우)는 아무 case 에도 걸리지
+  //   않아 아무 동작도 하지 않는다 — else 를 "닫기" 로 두면 조용히 다이얼로그가 닫힌다.
+  case TSCButton(ASender).Tag of
+    TAG_BTN_ADD:
+      begin
+        DoAdd;
+      end;
+    TAG_BTN_DELETE:
+      begin
+        DoDelete;
+      end;
+    TAG_BTN_UP:
+      begin
+        DoMove(-1);
+      end;
+    TAG_BTN_DOWN:
+      begin
+        DoMove(1);
+      end;
+    TAG_BTN_CLOSE:
+      begin
+        ModalResult := mrOk;   // 닫기 — 편집은 이미 live 반영됐다(취소 없음)
+      end;
+  end;
+end;
+
+procedure TSCInspectorCollectionDialog.DoDelete;
+begin
+  var LItem := SelectedItem;
+  if not Assigned(LItem) then
+  begin
+    Exit;
+  end;
+
+  var LIndex := FList.SelectedIndex;
+
+  // 주의: UAF 방지 — 곧 해제될 항목을 중첩 인스펙터가 붙들고 있으면 dangling 이 된다.
+  //   반드시 Free 보다 먼저 떼어낸다.
+  TSCObjectInspector(FInspector).Component := nil;
+
+  try
+    LItem.Free;   // TCollectionItem.Free 가 컬렉션에서 자신을 제거한다(별도 Remove 불필요)
+  except
+    on E: Exception do
+    begin
+      TSCLog.Instance.Error(Format('컬렉션 항목 삭제 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
+    end;
+  end;
+
+  FModified := True;
+  RebuildList(LIndex);
+end;
+
+procedure TSCInspectorCollectionDialog.DoListKeyUp(ASender: TObject; var AKey: Word; AShift: TShiftState);
+begin
+  // 화살표/Home/End 로 목록 선택이 바뀐 뒤(KeyDown 은 이미 처리 완료) 중첩 인스펙터 타깃과
+  // 버튼 상태를 현재 SelectedIndex 에 맞춰 동기화한다. 그렇지 않으면 인스펙터가 옛 항목을 계속
+  // 보여주는 상태에서 삭제를 누를 때 화면과 다른 항목이 지워진다.
+  case AKey of
+    VK_UP, VK_DOWN, VK_HOME, VK_END:
+      begin
+        SetInspectorTarget(FList.SelectedIndex);
+        UpdateButtons;
+      end;
+  end;
+end;
+
+procedure TSCInspectorCollectionDialog.DoMove(ADelta: Integer);
+begin
+  var LItem := SelectedItem;
+  if not Assigned(LItem) then
+  begin
+    Exit;
+  end;
+
+  var LNewIndex := LItem.Index + ADelta;
+  if (LNewIndex < 0) or (LNewIndex >= FCollection.Count) then
+  begin
+    Exit;
+  end;
+
+  try
+    LItem.Index := LNewIndex;   // 순서 변경 — 항목 객체는 그대로다(해제되지 않는다)
+  except
+    on E: Exception do
+    begin
+      TSCLog.Instance.Error(Format('컬렉션 항목 이동 실패 (%s: %s)', [E.ClassName, E.Message]), 'Inspector');
+      Exit;
+    end;
+  end;
+
+  FModified := True;
+  RebuildList(LNewIndex);
+end;
+
+function TSCInspectorCollectionDialog.InspectorSetValue(ASender: TObject; AItem: TSCInspectorItem;
+  var AValue: TValue): Boolean;
+begin
+  Result := True;   // 주의: veto 훅이다 — 값 설정을 막지 않도록 반드시 True 를 반환한다.
+  FModified := True;
+
+  // DisplayName 은 값이 기록된 "뒤" 에야 바뀐다. 여기서 목록을 갱신하면 옛 이름을 읽으므로
+  // 자가 메시지를 던져 기록 완료 후에 갱신한다(폼이 닫히면 메시지도 함께 사라져 안전하다).
+  if HandleAllocated then
+  begin
+    PostMessage(Handle, CM_INSPECTOR_COLLECTION_REFRESH, 0, 0);
+  end;
+end;
+
+procedure TSCInspectorCollectionDialog.RebuildList(ASelectIndex: Integer);
+begin
+  FList.Clear;
+  if Assigned(FCollection) then
+  begin
+    for var I := 0 to FCollection.Count - 1 do
+    begin
+      FList.Add(Format('%d - %s', [I, FCollection.Items[I].DisplayName]));
+    end;
+  end;
+
+  var LIndex := ASelectIndex;
+  if LIndex >= FList.Items.Count then
+  begin
+    LIndex := FList.Items.Count - 1;
+  end;
+
+  if (LIndex < 0) and (FList.Items.Count > 0) then
+  begin
+    LIndex := 0;
+  end;
+
+  FList.SelectedIndex := LIndex;   // 필드 직접 대입 — OnSelect 는 발화하지 않는다(재진입 없음)
+  FList.EnsureItemVisible(LIndex);   // 추가/삭제/이동 후 새로 선택된 항목이 화면 밖에 남지 않도록 스크롤
+  FList.Invalidate;
+
+  SetInspectorTarget(LIndex);
+  UpdateButtons;
+end;
+
+function TSCInspectorCollectionDialog.SelectedItem: TCollectionItem;
+begin
+  Result := nil;
+  if not Assigned(FCollection) then
+  begin
+    Exit;
+  end;
+
+  var LIndex := FList.SelectedIndex;
+  if (LIndex < 0) or (LIndex >= FCollection.Count) then
+  begin
+    Exit;
+  end;
+
+  Result := FCollection.Items[LIndex];
+end;
+
+procedure TSCInspectorCollectionDialog.SetInspectorTarget(AIndex: Integer);
+begin
+  var LTarget: TObject := nil;
+  if Assigned(FCollection) and (AIndex >= 0) and (AIndex < FCollection.Count) then
+  begin
+    LTarget := FCollection.Items[AIndex];
+  end;
+
+  // 같은 객체면 SetComponent 가 즉시 Exit 한다(불필요한 트리 재구축 없음).
+  TSCObjectInspector(FInspector).Component := LTarget;
+end;
+
+procedure TSCInspectorCollectionDialog.UpdateButtons;
+begin
+  var LCount := 0;
+  if Assigned(FCollection) then
+  begin
+    LCount := FCollection.Count;
+  end;
+
+  var LIndex := FList.SelectedIndex;
+  var LHasSel := (LIndex >= 0) and (LIndex < LCount);
+
+  FBtnDelete.Enabled := LHasSel;
+  FBtnUp.Enabled := LHasSel and (LIndex > 0);
+  FBtnDown.Enabled := LHasSel and (LIndex < LCount - 1);
+end;
+
+class function TSCInspectorCollectionDialog.Execute(ACollection: TCollection;
+  const ACanApply: TSCInspectorApplyCheck): Boolean;
+begin
+  Result := False;
+  if not Assigned(ACollection) then
+  begin
+    Exit;
+  end;
+
+  // 주의: 이 다이얼로그는 컬렉션을 직접(live) 편집한다 — 작업 사본이 없으므로 되쓰기 시점이 없다.
+  //   따라서 승인(veto)은 "열기 전" 에 한 번 태우고, 거부되면 아예 열지 않는다.
+  if Assigned(ACanApply) and (not ACanApply()) then
+  begin
+    Exit;
+  end;
+
+  var LDialog := TSCInspectorCollectionDialog.CreateFor(ACollection);
+  try
+    LDialog.ShowModal;
+    Result := LDialog.FModified;   // 편집은 live 반영 — 바뀐 게 있으면 호출자가 트리를 갱신한다
+  finally
+    LDialog.Free;
+  end;
+end;
+{$ENDREGION}
+
+end.

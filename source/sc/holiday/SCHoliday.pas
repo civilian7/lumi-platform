@@ -1,0 +1,560 @@
+﻿/// <summary>
+///   SCHoliday — 대한민국 공휴일. 양력 고정일·음력 기준일·<b>대체공휴일</b>을 계산합니다.
+/// </summary>
+/// <remarks>
+///   <para>
+///     음력 기준 공휴일(설날·추석·부처님오신날)은 <b>미리 변환한 표</b>를 씁니다. 매번
+///     <c>SCLunar</c> 로 계산해도 되지만, 표로 두면 눈으로 확인·대조할 수 있고 달력이 한 화면에
+///     42칸을 그릴 때 변환 비용도 들지 않습니다. 표 생성·검증 절차는
+///     <c>docs/reference/holiday-table.md</c> 를 보십시오.
+///   </para>
+///   <para>
+///     주의: 임시공휴일(선거일·정부 지정)은 <b>예측할 수 없으므로 담지 않습니다.</b>
+///     그런 날은 사용자 정의 공휴일로 추가하십시오.
+///   </para>
+/// </remarks>
+unit SCHoliday;
+
+interface
+
+{$REGION 'uses'}
+uses
+  System.SysUtils,
+  System.Classes,
+  System.DateUtils,
+  System.Generics.Collections;
+{$ENDREGION}
+
+resourcestring
+  SHolidayYearOutOfRange = '%d년은 공휴일 표 범위(%d~%d)를 벗어납니다';
+  { 주의: 아래 이름들은 <c>화면 표시용</c>이다 — 내부 판정(대체공휴일 시행년도·토요일 대체 여부)은
+    이 표의 <b>원문 한글</b>로 비교하므로 <c>HolidayDisplayName</c> 을 거친 뒤의 값을 다시
+    비교에 쓰면 안 된다(구현부의 SubstituteFromYear·TriggersOnSaturday 참조). }
+  SHolidayNewYearsDay = '새해첫날';
+  SHolidayIndependenceMovementDay = '삼일절';
+  SHolidayChildrensDay = '어린이날';
+  SHolidayMemorialDay = '현충일';
+  SHolidayLiberationDay = '광복절';
+  SHolidayNationalFoundationDay = '개천절';
+  SHolidayHangulDay = '한글날';
+  SHolidayChristmas = '성탄절';
+  SHolidaySeollalEve = '설날 연휴';
+  SHolidaySeollal = '설날';
+  SHolidayChuseokEve = '추석 연휴';
+  SHolidayChuseok = '추석';
+  SHolidayBuddhaBirthday = '부처님오신날';
+  SHolidaySubstitute = '대체공휴일';
+
+type
+  /// <summary>공휴일 조회에서 범위를 벗어난 경우 발생합니다.</summary>
+  ESCHolidayError = class(Exception);
+
+  /// <summary>공휴일의 종류.</summary>
+  TSCHolidayKind = (
+    /// <summary>양력 고정일(새해첫날·삼일절 등).</summary>
+    hkFixed,
+    /// <summary>음력 기준일(설날·추석·부처님오신날).</summary>
+    hkLunar,
+    /// <summary>대체공휴일.</summary>
+    hkSubstitute
+  );
+
+  /// <summary>공휴일 하루.</summary>
+  TSCHoliday = record
+    Date: TDate;
+    Name: string;
+    Kind: TSCHolidayKind;
+
+    /// <summary>이 날이 대체공휴일이면 그 원인이 된 공휴일의 이름.</summary>
+    SubstituteFor: string;
+  end;
+
+  /// <summary>
+  ///   대한민국 공휴일 계산.
+  /// </summary>
+  TSCKoreanHolidays = class
+  strict private
+    class function LunarRow(AYear: Integer; AIndex: Integer): TDate; static;
+  public
+    /// <summary>표가 담고 있는 가장 이른 해.</summary>
+    class function MinYear: Integer; static;
+
+    /// <summary>표가 담고 있는 가장 늦은 해.</summary>
+    class function MaxYear: Integer; static;
+
+    /// <summary>
+    ///   한 해의 공휴일을 날짜순으로 돌려줍니다.
+    /// </summary>
+    /// <param name="AYear">대상 연도.</param>
+    /// <param name="AUseSubstitute">
+    ///   대체공휴일을 포함할지 여부(기본 True). 끄면 법정 공휴일만 돌려줍니다.
+    /// </param>
+    /// <exception cref="ESCHolidayError">표 범위를 벗어난 경우</exception>
+    class function ForYear(AYear: Integer; AUseSubstitute: Boolean = True): TArray<TSCHoliday>; static;
+
+    /// <summary>
+    ///   그 날짜가 공휴일인지 확인합니다.
+    /// </summary>
+    /// <param name="ADate">확인할 날짜.</param>
+    /// <param name="AName">공휴일 이름. 아니면 빈 문자열.</param>
+    /// <param name="AUseSubstitute">대체공휴일을 포함할지 여부.</param>
+    class function IsHoliday(ADate: TDate; out AName: string;
+      AUseSubstitute: Boolean = True): Boolean; static;
+
+    /// <summary>
+    ///   <c>날짜=이름</c> 형식(<c>TSCCalendarWeekOptions.Holidays</c> 가 읽는 형식)으로 채웁니다.
+    /// </summary>
+    /// <param name="ATarget">채울 목록. 기존 내용은 지워집니다.</param>
+    /// <param name="AFromYear">시작 연도.</param>
+    /// <param name="AToYear">끝 연도.</param>
+    /// <param name="AUseSubstitute">대체공휴일 포함 여부.</param>
+    /// <exception cref="ESCHolidayError">표 범위를 벗어난 경우</exception>
+    class procedure FillStrings(ATarget: TStrings; AFromYear, AToYear: Integer;
+      AUseSubstitute: Boolean = True); static;
+
+    /// <summary>
+    ///   연도 구간의 공휴일을 JSON 문서로 돌려줍니다.
+    /// </summary>
+    /// <exception cref="ESCHolidayError">표 범위를 벗어난 경우</exception>
+    class function ToJson(AFromYear, AToYear: Integer;
+      AUseSubstitute: Boolean = True): string; static;
+  end;
+
+implementation
+
+{$REGION 'uses'}
+uses
+  System.Generics.Defaults,
+  SCJson,
+  SCLang;
+{$ENDREGION}
+
+const
+  HOLIDAY_MIN_YEAR = 1950;
+  HOLIDAY_MAX_YEAR = 2050;
+
+  { 음력 기준 공휴일의 양력 날짜를 미리 변환해 둔 표. 값은 MMDD 다.
+    열 순서: 설날(음 1/1) · 추석(음 8/15) · 부처님오신날(음 4/8)
+
+    주의: 손으로 고치지 말 것. 생성·검증 절차는 docs/reference/holiday-table.md 참조. }
+  LUNAR_HOLIDAYS: array[HOLIDAY_MIN_YEAR..HOLIDAY_MAX_YEAR, 0..2] of SmallInt = (
+{$I SCHoliday.LunarTable.inc}
+  );
+
+  IDX_SEOLLAL = 0;
+  IDX_CHUSEOK = 1;
+  IDX_BUDDHA  = 2;
+
+type
+  { 양력 고정 공휴일 정의. AFromYear 는 그 날이 공휴일이 된 해다. }
+  TFixedHoliday = record
+    Month: Byte;
+    Day: Byte;
+    FromYear: Word;
+    Name: string;
+  end;
+
+const
+  FIXED_HOLIDAYS: array[0..7] of TFixedHoliday = (
+    (Month:  1; Day:  1; FromYear: 1950; Name: '새해첫날'),
+    (Month:  3; Day:  1; FromYear: 1950; Name: '삼일절'),
+    (Month:  5; Day:  5; FromYear: 1975; Name: '어린이날'),
+    (Month:  6; Day:  6; FromYear: 1956; Name: '현충일'),
+    (Month:  8; Day: 15; FromYear: 1950; Name: '광복절'),
+    (Month: 10; Day:  3; FromYear: 1950; Name: '개천절'),
+    { 주의: 한글날은 1991~2012 년에 공휴일이 아니었다가 2013 년에 다시 지정됐다.
+      한 구간만 적을 수 없으므로 아래 IsFixedActive 에서 따로 처리한다. }
+    (Month: 10; Day:  9; FromYear: 1949; Name: '한글날'),
+    (Month: 12; Day: 25; FromYear: 1950; Name: '성탄절')
+  );
+
+{ 대체공휴일이 적용되기 시작한 해.
+
+  주의: 공휴일마다 시행 시점이 다르다. 한 해로 뭉뚱그리면 과거 연도가 실제와 달라진다.
+    설날·추석·어린이날 2014년, 삼일절·광복절·개천절·한글날 2021년,
+    부처님오신날·성탄절 2023년. }
+function SubstituteFromYear(const AName: string): Integer;
+begin
+  if (AName = '설날') or (AName = '설날 연휴') or (AName = '추석') or (AName = '추석 연휴') or
+     (AName = '어린이날') then
+  begin
+    Exit(2014);
+  end;
+
+  if (AName = '삼일절') or (AName = '광복절') or (AName = '개천절') or (AName = '한글날') then
+  begin
+    Exit(2021);
+  end;
+
+  if (AName = '부처님오신날') or (AName = '성탄절') then
+  begin
+    Exit(2023);
+  end;
+
+  { 새해첫날·현충일은 대체공휴일이 없다. }
+  Result := MaxInt;
+end;
+
+{ 설날·추석 연휴는 <b>일요일</b>과 겹칠 때만 대체공휴일이 생긴다.
+  나머지는 토·일요일 모두 해당한다. }
+function TriggersOnSaturday(const AName: string): Boolean;
+begin
+  Result := (Pos('설날', AName) = 0) and (Pos('추석', AName) = 0);
+end;
+
+function IsFixedActive(const AFixed: TFixedHoliday; AYear: Integer): Boolean;
+begin
+  if AYear < AFixed.FromYear then
+  begin
+    Exit(False);
+  end;
+
+  { 한글날 — 1991~2012 는 공휴일이 아니었다. }
+  if (AFixed.Month = 10) and (AFixed.Day = 9) and (AYear >= 1991) and (AYear <= 2012) then
+  begin
+    Exit(False);
+  end;
+
+  Result := True;
+end;
+
+procedure CheckYear(AYear: Integer);
+begin
+  if (AYear < HOLIDAY_MIN_YEAR) or (AYear > HOLIDAY_MAX_YEAR) then
+  begin
+    raise ESCHolidayError.Create(SRes(@SHolidayYearOutOfRange,
+      [AYear, HOLIDAY_MIN_YEAR, HOLIDAY_MAX_YEAR]));
+  end;
+end;
+
+type
+  THolidayNameMap = record
+    Source: string;
+    Display: PResStringRec;
+  end;
+
+const
+  { 원문 한글 → 표시용 resourcestring 대응표. }
+  HOLIDAY_NAME_MAP: array[0..13] of THolidayNameMap = (
+    (Source: '새해첫날'; Display: @SHolidayNewYearsDay),
+    (Source: '삼일절'; Display: @SHolidayIndependenceMovementDay),
+    (Source: '어린이날'; Display: @SHolidayChildrensDay),
+    (Source: '현충일'; Display: @SHolidayMemorialDay),
+    (Source: '광복절'; Display: @SHolidayLiberationDay),
+    (Source: '개천절'; Display: @SHolidayNationalFoundationDay),
+    (Source: '한글날'; Display: @SHolidayHangulDay),
+    (Source: '성탄절'; Display: @SHolidayChristmas),
+    (Source: '설날 연휴'; Display: @SHolidaySeollalEve),
+    (Source: '설날'; Display: @SHolidaySeollal),
+    (Source: '추석 연휴'; Display: @SHolidayChuseokEve),
+    (Source: '추석'; Display: @SHolidayChuseok),
+    (Source: '부처님오신날'; Display: @SHolidayBuddhaBirthday),
+    (Source: '대체공휴일'; Display: @SHolidaySubstitute)
+  );
+
+{ 주의: 공휴일 이름을 <b>표시용으로만</b> 옮긴다 — FIXED_HOLIDAYS 표·AddDay 호출의 원문 한글은
+  SubstituteFromYear·TriggersOnSaturday 의 비교 키를 겸하므로 그대로 두고, 결과를 밖으로
+  내보내기 <b>직전</b>(ForYear 끝)에서만 이 함수로 옮긴다. 사용자 정의 이름 등 표에 없는
+  값은 그대로 돌려준다. }
+function HolidayDisplayName(const AName: string): string;
+begin
+  Result := AName;
+
+  for var LMap in HOLIDAY_NAME_MAP do
+  begin
+    if LMap.Source = AName then
+    begin
+      Result := SRes(LMap.Display);
+      Break;
+    end;
+  end;
+end;
+
+{$REGION 'TSCKoreanHolidays'}
+
+class function TSCKoreanHolidays.MinYear: Integer;
+begin
+  Result := HOLIDAY_MIN_YEAR;
+end;
+
+class function TSCKoreanHolidays.MaxYear: Integer;
+begin
+  Result := HOLIDAY_MAX_YEAR;
+end;
+
+class function TSCKoreanHolidays.LunarRow(AYear, AIndex: Integer): TDate;
+begin
+  CheckYear(AYear);
+
+  var LMMDD := LUNAR_HOLIDAYS[AYear, AIndex];
+  Result := EncodeDate(AYear, LMMDD div 100, LMMDD mod 100);
+end;
+
+class function TSCKoreanHolidays.ForYear(AYear: Integer; AUseSubstitute: Boolean): TArray<TSCHoliday>;
+var
+  LList: TList<TSCHoliday>;
+  LTaken: TDictionary<Integer, string>;
+
+  procedure AddDay(ADate: TDate; const AName: string; AKind: TSCHolidayKind;
+    const ASubstituteFor: string = '');
+  begin
+    var LItem := Default(TSCHoliday);
+    LItem.Date := ADate;
+    LItem.Name := AName;
+    LItem.Kind := AKind;
+    LItem.SubstituteFor := ASubstituteFor;
+    LList.Add(LItem);
+
+    LTaken.AddOrSetValue(Trunc(ADate), AName);
+  end;
+
+begin
+  CheckYear(AYear);
+
+  LList := TList<TSCHoliday>.Create;
+  LTaken := TDictionary<Integer, string>.Create;
+  try
+    { 1) 양력 고정 공휴일 }
+    for var I := Low(FIXED_HOLIDAYS) to High(FIXED_HOLIDAYS) do
+    begin
+      if not IsFixedActive(FIXED_HOLIDAYS[I], AYear) then
+      begin
+        Continue;
+      end;
+
+      AddDay(EncodeDate(AYear, FIXED_HOLIDAYS[I].Month, FIXED_HOLIDAYS[I].Day),
+        FIXED_HOLIDAYS[I].Name, hkFixed);
+    end;
+
+    { 2) 음력 기준 공휴일. 설날·추석은 앞뒤 하루씩 붙어 사흘이다.
+
+      주의: 설날 전날은 음력 12월 말일이라 달 크기(29/30)에 따라 날짜가 다르지만, 양력으로는
+        언제나 "설날 하루 전"이다. 그래서 음력을 다시 계산하지 않고 -1 일로 구한다. }
+    var LSeollal := LunarRow(AYear, IDX_SEOLLAL);
+    AddDay(IncDay(LSeollal, -1), '설날 연휴', hkLunar);
+    AddDay(LSeollal, '설날', hkLunar);
+    AddDay(IncDay(LSeollal, 1), '설날 연휴', hkLunar);
+
+    var LChuseok := LunarRow(AYear, IDX_CHUSEOK);
+    AddDay(IncDay(LChuseok, -1), '추석 연휴', hkLunar);
+    AddDay(LChuseok, '추석', hkLunar);
+    AddDay(IncDay(LChuseok, 1), '추석 연휴', hkLunar);
+
+    { 부처님오신날은 1975년부터 공휴일이다. }
+    if AYear >= 1975 then
+    begin
+      AddDay(LunarRow(AYear, IDX_BUDDHA), '부처님오신날', hkLunar);
+    end;
+
+    { 3) 대체공휴일.
+
+      주의: 원래 공휴일 목록을 먼저 다 만든 뒤에 계산한다. 만들면서 같이 하면 뒤에 추가될
+        공휴일과의 겹침을 놓친다(2025년 어린이날·부처님오신날이 실제로 그런 경우다). }
+    if AUseSubstitute then
+    begin
+      { 날짜순으로 훑어야 앞선 대체공휴일이 뒤 계산에 반영된다. }
+      LList.Sort(TComparer<TSCHoliday>.Construct(
+        function(const A, B: TSCHoliday): Integer
+        begin
+          Result := CompareDate(A.Date, B.Date);
+        end));
+
+      var LBase := LList.ToArray;
+
+      for var I := 0 to High(LBase) do
+      begin
+        var LEligible := AYear >= SubstituteFromYear(LBase[I].Name);
+        var LDow := DayOfWeek(LBase[I].Date);
+        var LNeeds := LEligible and (LDow = 1);   // 일요일
+
+        if LEligible and (LDow = 7) and TriggersOnSaturday(LBase[I].Name) then
+        begin
+          LNeeds := True;
+        end;
+
+        { 다른 공휴일과 겹쳐도 대체공휴일이 생긴다. 같은 날에 이름이 둘 이상이면 겹친 것이다.
+          설날·추석 연휴는 사흘이 서로 다른 날이므로 겹침이 아니다.
+          주의: 겹침은 <b>날짜 단위</b>로 한 번만 본다 — 같은 날의 첫 항목에서, 그날의 공휴일 중 하나라도 그해
+            대체 대상이면 생긴다. 항목마다 따지면 정렬 순서(불안정 정렬)에 따라 원인이 바뀌고, 대체 시작 연도가 늦은
+            쪽이 뒤에 오면 빠졌다(2017년 개천절 + 추석 연휴 → 10/6 대체공휴일). }
+        if not LNeeds then
+        begin
+          var LCount := 0;
+          var LAnyEligible := False;
+          var LFirst := True;
+          for var J := 0 to High(LBase) do
+          begin
+            if Trunc(LBase[J].Date) = Trunc(LBase[I].Date) then
+            begin
+              Inc(LCount);
+              if AYear >= SubstituteFromYear(LBase[J].Name) then
+              begin
+                LAnyEligible := True;
+              end;
+
+              if J < I then
+              begin
+                LFirst := False;
+              end;
+            end;
+          end;
+
+          LNeeds := (LCount > 1) and LAnyEligible and LFirst;
+        end;
+
+        if not LNeeds then
+        begin
+          Continue;
+        end;
+
+        { 다음 평일 중 아직 공휴일이 아닌 첫 날.
+          주의: 토요일도 건너뛴다 — 2021년 한글날(10/9 토)의 대체공휴일이 10/10(일)이 아니라
+            10/11(월)이었던 것이 이 규칙 때문이다. }
+        var LNext := IncDay(LBase[I].Date);
+        var LGuard := 0;
+
+        while (DayOfWeek(LNext) = 1) or (DayOfWeek(LNext) = 7) or
+              LTaken.ContainsKey(Trunc(LNext)) do
+        begin
+          LNext := IncDay(LNext);
+          Inc(LGuard);
+
+          if LGuard > 30 then
+          begin
+            Break;   // 있을 수 없는 상황이지만 무한 루프는 막는다
+          end;
+        end;
+
+        if LGuard <= 30 then
+        begin
+          AddDay(LNext, '대체공휴일', hkSubstitute, LBase[I].Name);
+        end;
+      end;
+    end;
+
+    LList.Sort(TComparer<TSCHoliday>.Construct(
+      function(const A, B: TSCHoliday): Integer
+      begin
+        Result := CompareDate(A.Date, B.Date);
+      end));
+
+    { 판정이 전부 끝난 뒤에만 표시용으로 옮긴다 — 위 판정은 원문 한글 이름을 키로 쓴다. }
+    for var I := 0 to LList.Count - 1 do
+    begin
+      var LItem := LList[I];
+      LItem.Name := HolidayDisplayName(LItem.Name);
+      LItem.SubstituteFor := HolidayDisplayName(LItem.SubstituteFor);
+      LList[I] := LItem;
+    end;
+
+    Result := LList.ToArray;
+  finally
+    LTaken.Free;
+    LList.Free;
+  end;
+end;
+
+class function TSCKoreanHolidays.IsHoliday(ADate: TDate; out AName: string;
+  AUseSubstitute: Boolean): Boolean;
+begin
+  AName := '';
+  ADate := DateOf(ADate);
+
+  var LYear := YearOf(ADate);
+  if (LYear < HOLIDAY_MIN_YEAR) or (LYear > HOLIDAY_MAX_YEAR) then
+  begin
+    Exit(False);
+  end;
+
+  for var LItem in ForYear(LYear, AUseSubstitute) do
+  begin
+    if Trunc(LItem.Date) = Trunc(ADate) then
+    begin
+      AName := LItem.Name;
+      Exit(True);
+    end;
+  end;
+
+  Result := False;
+end;
+
+class procedure TSCKoreanHolidays.FillStrings(ATarget: TStrings;
+  AFromYear, AToYear: Integer; AUseSubstitute: Boolean);
+begin
+  CheckYear(AFromYear);
+  CheckYear(AToYear);
+
+  ATarget.BeginUpdate;
+  try
+    ATarget.Clear;
+
+    for var LYear := AFromYear to AToYear do
+    begin
+      for var LItem in ForYear(LYear, AUseSubstitute) do
+      begin
+        { 대체공휴일은 원인이 된 공휴일을 이름에 함께 적는다 — 달력에서 "대체공휴일"만
+          보이면 무엇 때문인지 알 수 없다. }
+        var LName := LItem.Name;
+        if LItem.SubstituteFor <> '' then
+        begin
+          LName := Format('%s(%s)', [LItem.Name, LItem.SubstituteFor]);
+        end;
+
+        ATarget.Add(Format('%s=%s', [FormatDateTime('yyyy-mm-dd', LItem.Date), LName]));
+      end;
+    end;
+  finally
+    ATarget.EndUpdate;
+  end;
+end;
+
+class function TSCKoreanHolidays.ToJson(AFromYear, AToYear: Integer;
+  AUseSubstitute: Boolean): string;
+const
+  KIND_NAMES: array[TSCHolidayKind] of string = ('fixed', 'lunar', 'substitute');
+begin
+  CheckYear(AFromYear);
+  CheckYear(AToYear);
+
+  var LRoot := TJsonObject.Create;
+  try
+    LRoot.S['country'] := 'KR';
+    LRoot.I['fromYear'] := AFromYear;
+    LRoot.I['toYear'] := AToYear;
+    LRoot.B['includesSubstitute'] := AUseSubstitute;
+
+    { 자식은 부모가 소유한다 — 만들어 붙이지 않으므로 Free 도 필요 없다. }
+    var LYears := LRoot.A['years'];
+
+    for var LYear := AFromYear to AToYear do
+    begin
+      var LYearObj := LYears.AddObject;
+      LYearObj.I['year'] := LYear;
+
+      var LDays := LYearObj.A['holidays'];
+
+      for var LItem in ForYear(LYear, AUseSubstitute) do
+      begin
+        var LDay := LDays.AddObject;
+        LDay.S['date'] := FormatDateTime('yyyy-mm-dd', LItem.Date);
+        LDay.S['name'] := LItem.Name;
+        LDay.S['kind'] := KIND_NAMES[LItem.Kind];
+
+        if LItem.SubstituteFor <> '' then
+        begin
+          LDay.S['substituteFor'] := LItem.SubstituteFor;
+        end;
+      end;
+    end;
+
+    { 사람이 읽는 자료라 들여쓴다 — 공휴일 이름은 현재 UI 언어(SRes)를 따르고, 비 ASCII
+      문자는 SCJson 기본값(EscapeAllNonASCIIChars=False)대로 이스케이프하지 않는다. }
+    Result := LRoot.ToJSON(False);
+  finally
+    LRoot.Free;
+  end;
+end;
+
+{$ENDREGION}
+
+end.

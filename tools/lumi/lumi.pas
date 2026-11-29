@@ -175,6 +175,18 @@ begin
   Result := IncludeTrailingPathDelimiter(ToolchainDir) + 'bin\x86_64-win64\ppcx64.exe';
 end;
 
+{ a directive the parser met where it wanted a name }
+function IsDirective(const AName: string): Boolean;
+const
+  Directives: array[0..15] of string = ('stdcall', 'cdecl', 'safecall', 'register', 'pascal', 'winapi', 'overload',
+    'override', 'virtual', 'abstract', 'inline', 'static', 'reintroduce', 'external', 'forward', 'assembler');
+begin
+  for var Directive in Directives do
+    if SameText(AName, Directive) then
+      Exit(True);
+  Result := False;
+end;
+
 function BaseCfg: string;
 begin
   Result := IncludeTrailingPathDelimiter(ToolchainDir) + 'bin\x86_64-win64\moon-base.cfg';
@@ -269,7 +281,12 @@ begin
       begin
         Ident := Copy(Msg, Length('(5000) Identifier not found "') + 1, MaxInt);
         Ident := Copy(Ident, 1, Pos('"', Ident) - 1);
-        Owners := DeclaringUnits(Ident);
+        { a calling convention or another directive where the parser wanted an
+          identifier is a syntax matter, not a missing unit }
+        if IsDirective(Ident) then
+          Owners := nil
+        else
+          Owners := DeclaringUnits(Ident);
         if Length(Owners) > 0 then
         begin
           Diags[High(Diags)].Message := Msg + Format(' - declared in %s: add it to uses', [string.Join(' or ', Owners)]);

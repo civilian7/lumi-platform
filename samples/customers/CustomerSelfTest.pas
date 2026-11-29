@@ -18,7 +18,7 @@ uses
   SysUtils, Classes, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse,
   Win32.UI.HiDpi, Win32.System.SystemServices, Win32.System.Threading, Win32.Graphics.Gdi, Win32.Macros, UI.Controls, UI.Forms,
   UI.Styles, UI.StdCtrls, UI.Grids, Data.Window, CustomerForm,
-  UI.Automation, mormot.core.base, mormot.core.unicode, mormot.core.text, mormot.core.variants;
+  UI.Automation, Net.Json;
 
 function Arg(const AName: string): string;
 var
@@ -566,77 +566,75 @@ begin
 end;
 
 { The element with this AutomationId in a "tree" step's list, or nil. }
-function UiaElement(const ATree: TDocVariantData; const AId: string): PDocVariantData;
-var
-  I: Integer;
+function UiaElement(ATree: TJsonArray; const AId: string): TJsonObject;
 begin
-  for I := 0 to ATree.Count - 1 do
-    if Utf8ToString(_Safe(ATree.Values[I])^.U['id']) = AId then
-      Exit(_Safe(ATree.Values[I]));
+  for var Index := 0 to ATree.Count - 1 do
+    if (ATree.Types[Index] = jdtObject) and (ATree.O[Index].S['id'] = AId) then
+      Exit(ATree.O[Index]);
   Result := nil;
 end;
 
 procedure UiaChecks(T: TChecks; F: TCustomerForm; const AScript, AOut: string);
 var
-  Report: TDocVariantData;
-  Steps, Step, Tree, E: PDocVariantData;
-  I: Integer;
-  Name, Detail: string;
+  Tree: TJsonArray;
 
   function Kind(const AId: string): string;
-  var
-    X: PDocVariantData;
   begin
-    X := UiaElement(Tree^, AId);
-    if X = nil then Result := 'missing' else Result := Utf8ToString(X^.U['type']);
+    var X := UiaElement(Tree, AId);
+    Result := if X = nil then 'missing' else X.S['type'];
   end;
 
 begin
-  Report.InitJson(StringToUtf8(RunUia(AScript, F.Handle, AOut,
+  var Report := ParseJsonObject(RunUia(AScript, F.Handle, AOut,
     ['tree', 'patterns:RetrieveButton', 'patterns:SearchEdit', 'patterns:Title',
      'set:SearchEdit=한지민', 'wait:SearchEdit.value=한지민', 'wait:Status.name=한지민: 6번째 행',
      'invoke:RetrieveButton', 'wait:Status.name=6건 조회했습니다.',
-     'get:SearchEdit'])), JSON_FAST);
-  Steps := _Safe(Report.Value['steps']);
-  T.Check(Steps^.Count > 0, 'uia client ran', $'WM_GETOBJECT={AutomationRequests} roots={AutomationRootsServed} SetFocus={AutomationFocusCalls} last lParam={AutomationLastObjectId}');
-  { every step of the client succeeded }
-  Tree := nil;
-  for I := 0 to Steps^.Count - 1 do
-  begin
-    Step := _Safe(Steps^.Values[I]);
-    Name := Utf8ToString(Step^.U['step']);
-    Detail := Utf8ToString(Step^.U['error'] + Step^.U['got']);
-    if Name = 'tree' then
-      Tree := _Safe(Step^.Value['elements'])
-    else if Copy(Name, 1, 9) = 'patterns:' then
-      Detail := Utf8ToString(_Safe(Step^.Value['patterns'])^.ToJson);
-    T.Check(Step^.B['ok'], 'uia ' + Name, Detail);
+     'get:SearchEdit']));
+  if Report = nil then
+    Report := TJsonObject.Create;
+  try
+    var Steps := Report.A['steps'];
+    T.Check(Steps.Count > 0, 'uia client ran', $'WM_GETOBJECT={AutomationRequests} roots={AutomationRootsServed} SetFocus={AutomationFocusCalls} last lParam={AutomationLastObjectId}');
+    { every step of the client succeeded }
+    Tree := nil;
+    for var I := 0 to Steps.Count - 1 do
+    begin
+      var Step := Steps.O[I];
+      var Name := Step.S['step'];
+      var Detail := Step.S['error'] + Step.S['got'];
+      if Name = 'tree' then
+        Tree := Step.A['elements']
+      else if Copy(Name, 1, 9) = 'patterns:' then
+        Detail := if Step.Types['patterns'] = jdtArray then Step.A['patterns'].ToJSON(True) else Step.O['patterns'].ToJSON(True);
+      T.Check(Step.B['ok'], 'uia ' + Name, Detail);
+    end;
+    if Tree = nil then
+      Exit;
+    { what the tree shows }
+    T.Check((Kind('TitleBar') = 'TitleBar') and (Kind('MinimizeButton') = 'Button') and (Kind('MaximizeButton') = 'Button') and
+      (Kind('CloseButton') = 'Button'), 'uia: title bar and its window buttons',
+      $'TitleBar={Kind('TitleBar')} Minimize={Kind('MinimizeButton')} Maximize={Kind('MaximizeButton')} Close={Kind('CloseButton')}');
+    T.Check((Kind('RetrieveButton') = 'Button') and (Kind('SearchEdit') = 'Edit') and (Kind('Title') = 'Text') and
+      (Kind('Grid') = 'DataGrid'), 'uia: controls by form-file name and kind',
+      $'RetrieveButton={Kind('RetrieveButton')} SearchEdit={Kind('SearchEdit')} Title={Kind('Title')} Grid={Kind('Grid')}');
+    var E := UiaElement(Tree, 'SaveButton');
+    if E = nil then
+      T.Check(False, 'uia: SaveButton in the tree', 'missing')
+    else
+    begin
+      T.Check((E.S['name'] = '저장') and (E.S['framework'] = 'Lumi'), 'uia: button name and framework', E.ToJSON(True));
+      T.Check((E.A['bounds'].Count = 4) and (E.A['bounds'].F[2] > 0), 'uia: bounding rectangle', E.A['bounds'].ToJSON(True));
+    end;
+    T.Check(F.SearchEdit.Text = '한지민', 'uia: the value set by the client reached the edit', F.SearchEdit.Text);
+    { the last step read the edit: its focus as UIA reports it is the form's }
+    var Last := if Steps.Count > 0 then Steps.O[Steps.Count - 1].O['element'] else nil;
+    T.Check(Assigned(Last) and (Last.Count > 0) and (Last.B['focused'] = F.SearchEdit.Focused), 'uia: keyboard focus as the form has it',
+      (if Assigned(Last) then Last.ToJSON(True) else '-') + $' form={F.SearchEdit.Focused}');
+  finally
+    Report.Free;
   end;
-  if Tree = nil then
-    Exit;
-  { what the tree shows }
-  T.Check((Kind('TitleBar') = 'TitleBar') and (Kind('MinimizeButton') = 'Button') and (Kind('MaximizeButton') = 'Button') and
-    (Kind('CloseButton') = 'Button'), 'uia: title bar and its window buttons',
-    $'TitleBar={Kind('TitleBar')} Minimize={Kind('MinimizeButton')} Maximize={Kind('MaximizeButton')} Close={Kind('CloseButton')}');
-  T.Check((Kind('RetrieveButton') = 'Button') and (Kind('SearchEdit') = 'Edit') and (Kind('Title') = 'Text') and
-    (Kind('Grid') = 'DataGrid'), 'uia: controls by form-file name and kind',
-    $'RetrieveButton={Kind('RetrieveButton')} SearchEdit={Kind('SearchEdit')} Title={Kind('Title')} Grid={Kind('Grid')}');
-  E := UiaElement(Tree^, 'SaveButton');
-  if E = nil then
-    T.Check(False, 'uia: SaveButton in the tree', 'missing')
-  else
-  begin
-    T.Check((Utf8ToString(E^.U['name']) = '저장') and (Utf8ToString(E^.U['framework']) = 'Lumi'),
-      'uia: button name and framework', Utf8ToString(E^.ToJson));
-    T.Check((_Safe(E^.Value['bounds'])^.Count = 4) and (_Safe(E^.Value['bounds'])^.Values[2] > 0),
-      'uia: bounding rectangle', Utf8ToString(_Safe(E^.Value['bounds'])^.ToJson));
-  end;
-  T.Check(F.SearchEdit.Text = '한지민', 'uia: the value set by the client reached the edit', F.SearchEdit.Text);
-  { the last step read the edit: its focus as UIA reports it is the form's }
-  E := _Safe(_Safe(Steps^.Values[Steps^.Count - 1])^.Value['element']);
-  T.Check((E^.Count > 0) and (E^.B['focused'] = F.SearchEdit.Focused), 'uia: keyboard focus as the form has it',
-    Utf8ToString(E^.ToJson) + $' form={F.SearchEdit.Focused}');
 end;
+
 function RunSelfTest: Boolean;
 var
   T: TChecks;

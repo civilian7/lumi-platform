@@ -1,6 +1,7 @@
 program CustomersServer;
 
-{ Minimal REST server for the customers sample. In-memory store.
+{ Minimal REST server for the customers sample (a stand-in for the real server, which runs on
+  Linux with mORMot). In-memory store.
 
     CustomersServer [port]          (default 8080)
 
@@ -9,37 +10,33 @@ program CustomersServer;
     PUT  /customers/<id>            <- object, answers the stored object
     POST /customers                 <- object, answers it with a new id
 
-  HTTP and JSON are mORMot's (THttpServer, TDocVariant), from rtl.fpl.
-  Requests run on the server's thread pool, so the store is locked. }
+  HTTP and JSON are the platform's (Net.Http.Server, Net.Json), from rtl.fpl.
+  Requests run on the server's threads, so the store is locked. }
 
 uses
-  mormot.core.base, mormot.core.os, mormot.core.unicode, mormot.core.text,
-  mormot.core.variants, mormot.core.json, mormot.net.http, mormot.net.server,
-  SysUtils, Classes, SyncObjs;
+  SysUtils, Classes, SyncObjs, Net.Json, Net.Http.Server;
 
 type
-  TServer = class
-    Store: TDocVariantData;   // array of objects
+  TStore = class
+    Items: TJsonArray;   // the customers, objects
     NextId: Int64;
     Guard: TCriticalSection;
     constructor Create;
     destructor Destroy; override;
     function FindIndex(AId: Int64): Integer;
-    function Request(Ctxt: THttpServerRequestAbstract): Cardinal;
   end;
 
-constructor TServer.Create;
+constructor TStore.Create;
 
   procedure Add(const AName, APhone, AEmail: string);
   begin
-    Store.AddItem(_ObjFast(['id', NextId, 'name', StringToUtf8(AName),
-      'phone', StringToUtf8(APhone), 'email', StringToUtf8(AEmail)]));
+    Items.Add(JsonObjectOf(['id', NextId, 'name', AName, 'phone', APhone, 'email', AEmail]));
     Inc(NextId);
   end;
 
 begin
   Guard := TCriticalSection.Create;
-  Store.InitFast(dvArray);
+  Items := TJsonArray.Create;
   NextId := 1;
   Add('김민준', '010-1234-5678', 'minjun@example.com');
   Add('이서연', '010-2345-6789', 'seoyeon@example.com');
@@ -48,102 +45,97 @@ begin
   Add('정하준', '010-5678-9012', 'hajun@example.com');
 end;
 
-destructor TServer.Destroy;
+destructor TStore.Destroy;
 begin
+  Items.Free;
   Guard.Free;
   inherited Destroy;
 end;
 
-function TServer.FindIndex(AId: Int64): Integer;
-var
-  I: Integer;
+function TStore.FindIndex(AId: Int64): Integer;
 begin
-  for I := 0 to Store.Count - 1 do
-    if _Safe(Store.Values[I])^.I['id'] = AId then
-      Exit(I);
+  for var Index := 0 to Items.Count - 1 do
+    if Items.O[Index].L['id'] = AId then
+      Exit(Index);
   Result := -1;
 end;
 
-function TServer.Request(Ctxt: THttpServerRequestAbstract): Cardinal;
-
-  function Reply(ACode: Cardinal; const AJson: RawUtf8): Cardinal;
-  begin
-    Ctxt.OutContent := AJson;
-    Ctxt.OutContentType := JSON_CONTENT_TYPE;
-    Result := ACode;
-  end;
-
 var
-  Path, Method: string;
-  Body: TDocVariantData;
-  Id: Int64;
-  I: Integer;
+  Store: TStore;
+  Http: TSCHttpServer;
+  Port: Integer;
 begin
-  { routing compares text: take the request line as strings }
-  Path := Utf8ToString(Ctxt.Url);
-  Method := Utf8ToString(Ctxt.Method);
-  Guard.Enter;
+  Port := StrToIntDef(ParamStr(1), 8080);
+  Store := TStore.Create;
+  Http := TSCHttpServer.Create(Port);
   try
-    try
-      if (Method = 'GET') and (Path = '/health') then
-        Result := Reply(200, '{"status":"ok"}')
-      else if (Method = 'GET') and (Path = '/customers') then
-        Result := Reply(200, Store.ToJson)
-      else if (Method = 'PUT') and (Copy(Path, 1, 11) = '/customers/') then
+    Http.Get('/health', procedure(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse)
       begin
-        Id := StrToInt64Def(Copy(Path, 12, MaxInt), -1);
-        I := FindIndex(Id);
-        if I < 0 then
-          Result := Reply(404, '{"error":"no such customer"}')
-        else if not Body.InitJson(Ctxt.InContent, JSON_FAST_FLOAT) or not Body.IsObject then
-          Result := Reply(400, '{"error":"expected an object"}')
-        else
-        begin
-          Body.Delete('id');
-          Body.AddValue('id', Id);
-          Store.Values[I] := Variant(Body);
-          Result := Reply(200, Body.ToJson);
-        end;
-      end
-      else if (Method = 'POST') and (Path = '/customers') then
+        ARes.Json(200, '{"status":"ok"}');
+      end);
+    Http.Get('/customers', procedure(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse)
       begin
-        if not Body.InitJson(Ctxt.InContent, JSON_FAST_FLOAT) or not Body.IsObject then
-          Result := Reply(400, '{"error":"expected an object"}')
-        else
-        begin
-          Body.Delete('id');
-          Body.AddValue('id', NextId);
-          Inc(NextId);
-          Store.AddItem(Variant(Body));
-          Result := Reply(201, Body.ToJson);
+        Store.Guard.Enter;
+        try
+          ARes.Json(200, Store.Items.ToJSON(True));
+        finally
+          Store.Guard.Leave;
         end;
-      end
-      else
-        Result := Reply(404, '{"error":"not found"}');
-    except
-      on E: Exception do
-        Result := Reply(500, FormatUtf8('{"error":%}', [QuotedStrJson(StringToUtf8(E.Message))]));
+      end);
+    Http.Put('/customers/:id', procedure(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse)
+      begin
+        var Id := StrToInt64Def(AReq.Params.Get('id'), -1);
+        var Body := ParseJsonObject(AReq.Body);
+        if Body = nil then
+        begin
+          ARes.Json(400, '{"error":"expected an object"}');
+          Exit;
+        end;
+        Store.Guard.Enter;
+        try
+          var At := Store.FindIndex(Id);
+          if At < 0 then
+          begin
+            Body.Free;
+            ARes.Json(404, '{"error":"no such customer"}');
+            Exit;
+          end;
+          Body.L['id'] := Id;
+          ARes.Json(200, Body.ToJSON(True));
+          Store.Items.O[At] := Body;
+        finally
+          Store.Guard.Leave;
+        end;
+      end);
+    Http.Post('/customers', procedure(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse)
+      begin
+        var Body := ParseJsonObject(AReq.Body);
+        if Body = nil then
+        begin
+          ARes.Json(400, '{"error":"expected an object"}');
+          Exit;
+        end;
+        Store.Guard.Enter;
+        try
+          Body.L['id'] := Store.NextId;
+          Inc(Store.NextId);
+          ARes.Json(201, Body.ToJSON(True));
+          Store.Items.Add(Body);
+        finally
+          Store.Guard.Leave;
+        end;
+      end);
+    if not Http.Start then
+    begin
+      WriteLn('CustomersServer: port ', Port, ': ', Http.GetLastError);
+      Halt(1);
     end;
-  finally
-    Guard.Leave;
-  end;
-end;
-
-var
-  Server: TServer;
-  Http: THttpServer;
-begin
-  Server := TServer.Create;
-  Http := THttpServer.Create(StringToUtf8(IntToStr(StrToIntDef(ParamStr(1), 8080))), nil, nil, 'customers', 4);
-  try
-    Http.OnRequest := Server.Request;
-    Http.WaitStarted;
-    WriteLn('CustomersServer listening on port ', StrToIntDef(ParamStr(1), 8080));
+    WriteLn('CustomersServer listening on port ', Port);
     { serve until the process is ended }
     while True do
       Sleep(1000);
   finally
     Http.Free;
-    Server.Free;
+    Store.Free;
   end;
 end.

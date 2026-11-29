@@ -5,9 +5,7 @@ program lumi;
 
     lumi lib                     build the platform library from source:
                                 units (.ppu/.o) and package symbols (.fcp)
-                                into lib\win64, packages (.fpl) into redist\win64;
-                                rtl.fpl takes mORMot from LUMI_MORMOT
-                                (default <toolchain>\..\mormot)
+                                into lib\win64, packages (.fpl) into redist\win64
     lumi build [dir] [--json]    mode check, compile, form check
     lumi check [dir] [--json]    mode check and form check only
     lumi run   [dir]             build, then start the application
@@ -60,7 +58,7 @@ const
 
 var
   PackageSuffix: string;
-  PlatformDir, ToolchainDir, MormotDir, ProjectDir, OutDir, DcuDir, LibDir, RedistDir: string;
+  PlatformDir, ToolchainDir, ProjectDir, OutDir, DcuDir, LibDir, RedistDir: string;
   Diags: array of TDiag;
   Checks: TJSONArray;
   JsonOut, FixMode: Boolean;
@@ -194,7 +192,7 @@ end;
 
 { file(line,col) Error: message  /  file(line) Fatal: message }
 { The units that declare AName: the project's first, then the platform's
-  (UI, Data), mORMot, the RTL, the Windows API. }
+  (UI, Data), the RTL with Net.*, the Windows API. }
 function DeclaringUnits(const AName: string): TStringArray;
 var
   I: Integer;
@@ -430,6 +428,22 @@ end;
 
 { The packages' file names carry the platform version (source\package.inc,
   LIBSUFFIX '100' -> rtl100.fpl); the symbol files (.fcp) do not. }
+{ the native libraries the platform's packages load (Net.Http.*: sc_http.dll, sc_httpserver.dll)
+  next to a program: third_party\win64 }
+procedure CopyNativeLibraries(const ADir: string);
+begin
+  var Found: TSearchRec;
+  var Source := PlatformDir + 'third_party\win64\';
+  if FindFirst(Source + '*.dll', faAnyFile, Found) = 0 then
+  try
+    repeat
+      CopyFile(PChar(Source + Found.Name), PChar(IncludeTrailingPathDelimiter(ADir) + Found.Name), False);
+    until FindNext(Found) <> 0;
+  finally
+    FindClose(Found);
+  end;
+end;
+
 function FplName(const APackage: string): string;
 begin
   Result := APackage + PackageSuffix + '.fpl';
@@ -490,8 +504,20 @@ begin
   end;
 end;
 
-{ The mORMot units rtl.dpk contains, in its order. }
-{ the units a package's contains clause lists, in order }
+{ Compile the platform sources once into lib\win64 (units, package symbols,
+  import libraries) and redist\win64 (packages). Applications never see the
+  sources. }
+{ LUMI0011: a module imports from a package what that package does not
+  export - Windows would refuse to start it (0xC0000139). }
+function CheckPackageImports(const AFileName, APackageDir: string): Boolean;
+begin
+  var Missing := MissingPackageImports(AFileName, APackageDir);
+  for var Item in Missing do
+    AddDiag(AFileName, 0, 0, 'error', 'LUMI0011', $'imports {Item}, which the package does not export');
+  Result := Length(Missing) = 0;
+end;
+
+{ The units a package (.dpk) contains, in its order. }
 function PackageUnits(const ADpk: string): TStringArray;
 begin
   Result := nil;
@@ -516,48 +542,11 @@ begin
   end;
 end;
 
-function RtlMormotUnits(const ADpk: string): TStringArray;
-var
-  L: TStringList;
-  S: string;
-  Contains: Boolean;
-begin
-  Result := nil;
-  Contains := False;
-  L := TStringList.Create;
-  try
-    L.LoadFromFile(ADpk);
-    for S in L do
-      if SameText(Trim(S), 'contains') then
-        Contains := True
-      else if Contains and LowerCase(Trim(S)).StartsWith('mormot.') then
-      begin
-        SetLength(Result, Length(Result) + 1);
-        Result[High(Result)] := Trim(S).TrimRight([',', ';']);
-      end;
-  finally
-    L.Free;
-  end;
-end;
-
-{ Compile the platform sources once into lib\win64 (units, package symbols,
-  import libraries) and redist\win64 (packages). Applications never see the
-  sources. }
-{ LUMI0011: a module imports from a package what that package does not
-  export - Windows would refuse to start it (0xC0000139). }
-function CheckPackageImports(const AFileName, APackageDir: string): Boolean;
-begin
-  var Missing := MissingPackageImports(AFileName, APackageDir);
-  for var Item in Missing do
-    AddDiag(AFileName, 0, 0, 'error', 'LUMI0011', $'imports {Item}, which the package does not export');
-  Result := Length(Missing) = 0;
-end;
-
 function BuildLib: Boolean;
 var
   UIDir, DataDir, RtlDir, Win32Dir, DesignDir, ToolsApiDir, NetDir, WinDir, P, Src: string;
   U: string;
-  MormotPaths, All: TStringArray;
+  All: TStringArray;
   Index: TStringList;
   Win32Units: TStringList;
 begin
@@ -576,35 +565,16 @@ begin
   ClearDir(RedistDir);
   Say('  lib: rtl, winapi, ui, data -> ' + LibDir);
   { order: contained units without -FP, then the package, then the next one }
-  { mORMot comes from the toolchain's MoonORMot checkout. A package compile
-    cannot compile what it contains from source, so its units go first (their
-    warnings are mORMot's business, not the platform's). Their static C
-    objects are named relative to the unit directories (..\static\delphi\...),
-    so the package is linked from one of them. }
-  MormotPaths := [MormotDir + 'core', MormotDir + 'lib', MormotDir + 'crypt', MormotDir + 'net',
-    MormotDir + 'db', MormotDir + 'orm', MormotDir + 'rest', MormotDir + 'soa'];
   Result := True;
-  for U in RtlMormotUnits(RtlDir + '\rtl.dpk') do
-    if Result then
-    begin
-      Src := FileSearch(U + '.pas', string.Join(';', MormotPaths));
-      if Src = '' then
-      begin
-        AddDiag(RtlDir + '\rtl.dpk', 0, 0, 'error', 'LUMI0008', U + ' not found in ' + MormotDir + ' (LUMI_MORMOT)');
-        Exit(False);
-      end;
-      Result := Compile(Src, ['-vw-', '-vn-', '-vh-', '-Fi' + MormotDir, '-Fl' + MormotDir + 'static\x86_64-win64'],
-        LibDir, LibDir, Concat([LibDir], MormotPaths), False);
-    end;
-  { the platform's JSON and HTTP (source\net, rtl.dpk's units after mORMot's) and the Delphi-named
+  { the platform's JSON and HTTP (source\net, rtl.dpk's units after the RTL's) and the Delphi-named
     Windows units they use (source\rtl\win); SC's sources name the RTL as Delphi does: net.cfg }
   for U in PackageUnits(RtlDir + '\rtl.dpk') do
     if Result and (FileExists(NetDir + '\' + U + '.pas') or FileExists(WinDir + '\' + U + '.pas')) then
       Result := Compile(if FileExists(NetDir + '\' + U + '.pas') then NetDir + '\' + U + '.pas' else WinDir + '\' + U + '.pas',
         ['@' + NetDir + '\net.cfg'], LibDir, LibDir, [NetDir, WinDir, LibDir], False);
   if Result then
-    Result := Compile(RtlDir + '\rtl.dpk', ['-WB110000000', '-Fl' + MormotDir + 'static\x86_64-win64', '@' + NetDir + '\net.cfg'],
-      LibDir, LibDir, [LibDir, NetDir, WinDir], False, MormotDir + 'crypt');
+    Result := Compile(RtlDir + '\rtl.dpk', ['-WB110000000', '@' + NetDir + '\net.cfg'],
+      LibDir, LibDir, [LibDir, NetDir, WinDir], False);
   { Windows API bindings generated by tools\win32gen, in dependency order }
   Win32Units := TStringList.Create;
   try
@@ -654,19 +624,14 @@ begin
   All := nil;
   for P in PlatformPackages do All := All + [P];
   for P in DesignPackages do All := All + [P];
-  { the symbol index of what the library offers: UI, Data, the Windows API, mORMot }
+  { the symbol index of what the library offers: UI, Data, the Windows API, Net }
   Index := TStringList.Create;
   try
     IndexDir(PlatformDir + 'source\ui', '', Index);
     IndexDir(PlatformDir + 'source\ToolsAPI', '', Index);
     IndexDir(PlatformDir + 'source\data', '', Index);
     IndexDir(PlatformDir + 'source\rtl\win32', '', Index);
-    for U in RtlMormotUnits(RtlDir + '\rtl.dpk') do
-    begin
-      Src := FileSearch(U + '.pas', string.Join(';', MormotPaths));
-      if Src <> '' then
-        IndexFile(Src, U, Index);
-    end;
+    IndexDir(PlatformDir + 'source\net', '', Index);
     Index.Sorted := True;
     Index.Duplicates := dupIgnore;
     Index.WriteBOM := False;
@@ -1201,6 +1166,7 @@ begin
   { packages next to the executable }
   for P in PlatformPackages do
     CopyFile(PChar(RedistDir + FplName(P)), PChar(OutDir + FplName(P)), False);
+  CopyNativeLibraries(OutDir);
   if not CheckPackageImports(OutputExe, OutDir) then
     Exit(False);
   CopyFormFiles;
@@ -1261,11 +1227,12 @@ begin
   begin
     ServerSrc := ExpandFileName(ProjectDir + ServerSrc);
     Say('  compile test server ' + ExtractFileName(ServerSrc));
-    { built against the platform library like the application (mORMot is in rtl.fpl) }
+    { built against the platform library like the application (Net.* is in rtl.fpl) }
     if not Compile(ServerSrc, [], OutDir + 'server\', OutDir + 'server\dcu\', [ExtractFileDir(ServerSrc)], True) then
       Exit(False);
     for P in PlatformPackages do
       CopyFile(PChar(RedistDir + FplName(P)), PChar(OutDir + 'server\' + FplName(P)), False);
+    CopyNativeLibraries(OutDir + 'server\');
     ServerExe := OutDir + 'server\' + ChangeFileExt(ExtractFileName(ServerSrc), '.exe');
   end;
   Randomize;
@@ -1587,9 +1554,6 @@ begin
   PlatformDir := IncludeTrailingPathDelimiter(ExpandFileName(ExtractFileDir(ParamStr(0)) + '\..'));
   ToolchainDir := GetEnvironmentVariable('LUMI_TOOLCHAIN');
   if ToolchainDir = '' then ToolchainDir := 'E:\ide\MoonCompiler\toolchain';
-  MormotDir := GetEnvironmentVariable('LUMI_MORMOT');
-  if MormotDir = '' then MormotDir := ExpandFileName(IncludeTrailingPathDelimiter(ToolchainDir) + '..\mormot');
-  MormotDir := IncludeTrailingPathDelimiter(MormotDir);
   LibDir := PlatformDir + 'lib\win64\';
   RedistDir := PlatformDir + 'redist\win64\';
   OutDir := ProjectDir + 'out\';

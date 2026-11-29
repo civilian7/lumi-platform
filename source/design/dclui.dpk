@@ -12,6 +12,7 @@ requires
   data;
 
 contains
+  UI.Icons,
   UI.Reg;
 
 end.

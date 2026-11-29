@@ -625,6 +625,8 @@ begin
     Result := Compile(DataDir + '\data.dpk', ['-WB130000000'], LibDir, LibDir, [DataDir, UIDir, LibDir], False);
   { design time: registration for the IDE's palette }
   if Result then
+    Result := Compile(DesignDir + '\UI.Icons.pas', [], LibDir, LibDir, [DesignDir, LibDir], False);
+  if Result then
     Result := Compile(DesignDir + '\UI.Reg.pas', [], LibDir, LibDir, [DesignDir, LibDir], False);
   if Result then
     Result := Compile(DesignDir + '\dclui.dpk', ['-WB150000000'], LibDir, LibDir, [DesignDir, LibDir], False);

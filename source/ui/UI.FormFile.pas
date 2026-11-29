@@ -90,6 +90,11 @@ procedure RegisterFormClasses(const AClasses: array of TPersistentClass; const A
 function RegisteredFormClasses: TArray<TPersistentClass>;
 { the palette page a class was registered on ('' none) }
 function FormClassCategory(AClass: TClass): string;
+{ a component's palette icon: SVG text (24-unit, currentColor), as Delphi's .dcr bitmaps but vector -
+  a design package registers them (dclui: source\design\icons) }
+procedure RegisterFormClassIcon(AClass: TClass; const ASvg: string);
+{ its SVG ('' none) }
+function FormClassIcon(AClass: TClass): string;
 { AForm as a form file in the platform's syntax, written the one way: only the
   values that differ from the form its base forms make (a new instance with
   the ancestors' form files applied), Bounds as one bundle, no coordinates an
@@ -2355,6 +2360,7 @@ var
 
 var
   GFormClassCategories: TStringList;
+  GFormClassIconTexts: TArray<string>;
 
 procedure RegisterFormClasses(const AClasses: array of TPersistentClass; const ACategory: string);
 var
@@ -2373,6 +2379,23 @@ begin
     if ACategory <> '' then
       GFormClassCategories.Values[string(C.ClassName)] := ACategory;
   end;
+end;
+
+procedure RegisterFormClassIcon(AClass: TClass; const ASvg: string);
+begin
+  { name #0 text (an SVG holds '=' and line breaks: not a Values pair); the last one wins }
+  GFormClassIconTexts := GFormClassIconTexts + [string(AClass.ClassName) + #0 + ASvg];
+end;
+
+function FormClassIcon(AClass: TClass): string;
+begin
+  Result := '';
+  if AClass = nil then
+    Exit;
+  var Key := string(AClass.ClassName) + #0;
+  for var Index := High(GFormClassIconTexts) downto 0 do
+    if GFormClassIconTexts[Index].StartsWith(Key) then
+      Exit(Copy(GFormClassIconTexts[Index], Length(Key) + 1, MaxInt));
 end;
 
 function FormClassCategory(AClass: TClass): string;

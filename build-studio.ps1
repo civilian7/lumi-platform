@@ -17,7 +17,7 @@ $Studio = -not $Program
 if ($Studio) { $Program = Join-Path $Root 'source\ide\lumiStudio.dpr' }
 if (-not $Out) { $Out = if ($Studio) { Join-Path $Root 'lib\win64\studio' } else { Join-Path $env:TEMP ('studio-' + [IO.Path]::GetFileNameWithoutExtension($Program)) } }
 
-$roots = @('vclcompat', 'ui', 'data', 'rtl', 'ToolsAPI', 'idectrls', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
+$roots = @('vclcompat', 'ui', 'data', 'rtl', 'ToolsAPI', 'design', 'idectrls', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
 $roots += Get-ChildItem (Join-Path $Root 'source\sc') -Directory | Where-Object { $_.Name -notin 'lang' } | ForEach-Object FullName
 $dirs = foreach ($r in $roots) {
   $r

@@ -27,7 +27,7 @@ uses
   SysUtils, Classes, IOUtils, Math, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, IdeToolPalette, IdeDesignArea, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
-  IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
+  IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
   UI.CommandServer, UI.IdeServices, mormot.core.variants, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -1060,7 +1060,8 @@ begin
   for var ComponentClass in RegisteredFormClasses do
     if ComponentClass.InheritsFrom(UI.Controls.TControl) and not ComponentClass.InheritsFrom(UI.Forms.TForm) then
       Classes := Classes + [TClass(ComponentClass)];
-  Palette.SetClasses(Classes, function(AClass: TClass): string begin Result := FormClassCategory(AClass); end);
+  Palette.SetClasses(Classes, function(AClass: TClass): string begin Result := FormClassCategory(AClass); end,
+    function(AClass: TClass): string begin Result := FormClassIcon(AClass); end);
 end;
 
 procedure TIdeShell.PalettePlace(ASender: TObject; AClass: TClass);
@@ -2183,7 +2184,7 @@ begin
       Shell.Palette.FoldPage('Standard', True);
       var PaletteFolded := string.Join(',', Shell.Palette.VisibleNames);
       Shell.Palette.FoldPage('Standard', False);
-      Check('tool palette', PaletteAll.StartsWith('[Standard],TLabel,TEdit,TButton') and
+      Check('tool palette', PaletteAll.StartsWith('[Standard],TLabel,TEdit,TButton') and (Pos('<path', FormClassIcon(UI.StdCtrls.TButton)) > 0) and
         PaletteFiltered.StartsWith('TEdit') and (PaletteMasked = 'TCheckBox,TGroupBox') and
         not PaletteFolded.Contains('TLabel') and PaletteFolded.StartsWith('[Standard],[Additional]'),
         PaletteAll + ' | ' + PaletteFiltered + ' | ' + PaletteMasked + ' | ' + PaletteFolded);

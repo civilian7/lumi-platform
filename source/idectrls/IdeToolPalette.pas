@@ -17,7 +17,7 @@ interface
 
 uses
   System.UITypes, System.SysUtils, System.Classes, System.Types, System.Math, Winapi.Windows, Winapi.Messages,
-  Vcl.Controls, SCBase, SCDirect2D, SCScrollControl, SCTheme;
+  System.Generics.Collections, Vcl.Controls, SCBase, SCDirect2D, SCScrollControl, SCTheme, SCSvg;
 
 type
   TIdePaletteSort = (psPalette, psName, psRecent);
@@ -42,6 +42,10 @@ type
     FSort: TIdePaletteSort;
     FOnPick: TIdePaletteClassEvent;
     FOnPlace: TIdePaletteClassEvent;
+    FIconOf: TFunc<TClass, string>;
+    { the components' icons, made once from their SVG (nil: none - a letter tile) }
+    FIcons: TObjectDictionary<TClass, TSCSvgIcon>;
+    function IconFor(AClass: TClass): TSCSvgIcon;
     procedure SetFilter(const AValue: string);
     procedure SetSort(AValue: TIdePaletteSort);
     function RowHeight: Integer;
@@ -62,8 +66,10 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
-    { the palette's components: their pages from APageOf ('' = Standard) }
-    procedure SetClasses(const AClasses: TArray<TClass>; const APageOf: TFunc<TClass, string>);
+    { the palette's components: their pages from APageOf ('' = Standard), their icons from AIconOf
+      (SVG text, 24 units, one colour; '' or nil: a letter tile) }
+    procedure SetClasses(const AClasses: TArray<TClass>; const APageOf: TFunc<TClass, string>;
+      const AIconOf: TFunc<TClass, string> = nil);
     { a class was used (placed): it goes first among the recent ones }
     procedure Used(AClass: TClass);
     { what the list shows now: page rows as '[Page]', components by class name - for tests and the
@@ -120,6 +126,7 @@ begin
   FPages := TStringList.Create;
   FFolded := TStringList.Create;
   FRecent := TStringList.Create;
+  FIcons := TObjectDictionary<TClass, TSCSvgIcon>.Create([doOwnsValues]);
   FSelected := -1;
 end;
 
@@ -128,6 +135,7 @@ begin
   FPages.Free;
   FFolded.Free;
   FRecent.Free;
+  FIcons.Free;
   inherited Destroy;
 end;
 
@@ -141,9 +149,70 @@ begin
   Result := MulDiv(28, CurrentPPI, 96);
 end;
 
-procedure TIdeToolPalette.SetClasses(const AClasses: TArray<TClass>; const APageOf: TFunc<TClass, string>);
+{ an SVG's paths as one path (every d="..." joined), its viewBox and stroke width }
+function SvgIconOf(const ASvg: string): TSCSvgIcon;
+
+  function Attribute(const AName: string; AFrom: Integer; out AValue: string): Integer;
+  begin
+    Result := Pos(AName + '="', ASvg, AFrom);
+    if Result = 0 then
+      Exit;
+    var Start := Result + Length(AName) + 2;
+    var Stop := Pos('"', ASvg, Start);
+    AValue := Copy(ASvg, Start, Stop - Start);
+    Result := Stop;
+  end;
+
+begin
+  Result := nil;
+  var PathData := '';
+  var At := 1;
+  var Value: string;
+  repeat
+    At := Attribute(' d', At, Value);
+    if At > 0 then
+      PathData := PathData + ' ' + Value;
+  until At = 0;
+  if Trim(PathData) = '' then
+    Exit;
+  var ViewW: Single := 24;
+  var ViewH: Single := 24;
+  if Attribute('viewBox', 1, Value) > 0 then
+  begin
+    var Parts := Value.Split([' '], TStringSplitOptions.ExcludeEmpty);
+    if Length(Parts) = 4 then
+    begin
+      ViewW := StrToFloatDef(Parts[2], 24, TFormatSettings.Invariant);
+      ViewH := StrToFloatDef(Parts[3], 24, TFormatSettings.Invariant);
+    end;
+  end;
+  { a line icon (fill none): drawn as strokes }
+  var Stroke: Single := 0;
+  if Pos('fill="none"', ASvg) > 0 then
+    Stroke := if Attribute('stroke-width', 1, Value) > 0 then StrToFloatDef(Value, 1.5, TFormatSettings.Invariant) else 1.5;
+  Result := TSCSvgIcon.Create(Trim(PathData), ViewW, ViewH, Stroke);
+end;
+
+function TIdeToolPalette.IconFor(AClass: TClass): TSCSvgIcon;
+begin
+  if FIcons.TryGetValue(AClass, Result) then
+    Exit;
+  Result := nil;
+  if Assigned(FIconOf) then
+  begin
+    var Svg := FIconOf(AClass);
+    if Svg <> '' then
+      Result := SvgIconOf(Svg);
+  end;
+  FIcons.Add(AClass, Result);
+end;
+
+procedure TIdeToolPalette.SetClasses(const AClasses: TArray<TClass>; const APageOf: TFunc<TClass, string>;
+  const AIconOf: TFunc<TClass, string>);
 begin
   FClasses := AClasses;
+  FIconOf := AIconOf;
+  FIcons.Clear;
   FPages.Clear;
   FPages.NameValueSeparator := #1;
   for var ItemClass in FClasses do
@@ -490,15 +559,21 @@ begin
       end
       else
       begin
-        { a component: a letter tile, its name (bold when used lately) }
+        { a component: its icon (SVG, in the text colour) or a letter tile, its name (bold when used lately) }
         var ItemClass := FRows[Index].ItemClass;
         var Name := ItemClass.ClassName;
-        var Letter := if Name.StartsWith('T') and (Length(Name) > 1) then Name[2] else Name[1];
         var TileLeft := Pad + Tile;
         var TileTop := Top + (Row - Tile) div 2;
-        ACanvas.FillRoundRect(Rect(TileLeft, TileTop, TileLeft + Tile, TileTop + Tile), MulDiv(3, CurrentPPI, 96), Accent, 0.16);
-        ACanvas.SetFont(FontName, FontSize * 0.85, True);
-        ACanvas.DrawTextRect(Rect(TileLeft, TileTop, TileLeft + Tile, TileTop + Tile), Letter, taCenter, Accent, 1, 0);
+        var Icon := IconFor(ItemClass);
+        if Assigned(Icon) then
+          Icon.Draw(ACanvas, TileLeft, TileTop, Tile, TextColor)
+        else
+        begin
+          var Letter := if Name.StartsWith('T') and (Length(Name) > 1) then Name[2] else Name[1];
+          ACanvas.FillRoundRect(Rect(TileLeft, TileTop, TileLeft + Tile, TileTop + Tile), MulDiv(3, CurrentPPI, 96), Accent, 0.16);
+          ACanvas.SetFont(FontName, FontSize * 0.85, True);
+          ACanvas.DrawTextRect(Rect(TileLeft, TileTop, TileLeft + Tile, TileTop + Tile), Letter, taCenter, Accent, 1, 0);
+        end;
         ACanvas.SetFont(FontName, FontSize, FRecent.IndexOf(Name) >= 0);
         ACanvas.DrawTextRect(Rect(TileLeft + Tile + Pad, Top, Right, Top + Row), Name, taLeftJustify, TextColor);
       end;

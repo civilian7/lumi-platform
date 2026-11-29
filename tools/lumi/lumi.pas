@@ -72,6 +72,9 @@ var
   UnitScopes: TStringArray;
   { lumi.json "uses": units every unit of the project uses (--project-uses) }
   ProjectUses: TStringArray;
+  { lumi.json's compiler options: "defines" (-d), "optimize" (-O2), "debugInfo" (-gw) }
+  ProjectDefines: TStringArray;
+  ProjectOptimize, ProjectDebugInfo: Boolean;
 
 procedure AddDiag(const AFile: string; ALine, ACol: Integer; const ASeverity, ACode, AMessage: string);
 var
@@ -352,6 +355,12 @@ begin
         Args.Add('-FN' + P);
       if Length(ProjectUses) > 0 then
         Args.Add('--project-uses=' + string.Join(',', ProjectUses));
+      for P in ProjectDefines do
+        Args.Add('-d' + P);
+      if ProjectOptimize then
+        Args.Add('-O2');
+      if ProjectDebugInfo then
+        Args.Add('-gw');
       Args.Add('-Fu' + LibDir);
       for P in PlatformPackages do
         Args.Add('-FP' + P);
@@ -798,6 +807,13 @@ begin
   if Assigned(A) then
     for I := 0 to A.Count - 1 do
       ProjectUses := ProjectUses + [UTF8Decode(A.Strings[I])];
+  ProjectDefines := nil;
+  A := Project.Get('defines', TJSONArray(nil));
+  if Assigned(A) then
+    for I := 0 to A.Count - 1 do
+      ProjectDefines := ProjectDefines + [UTF8Decode(A.Strings[I])];
+  ProjectOptimize := Project.Get('optimize', False);
+  ProjectDebugInfo := Project.Get('debugInfo', False);
 end;
 
 { The library's symbol index plus the project's own units (marked *). }

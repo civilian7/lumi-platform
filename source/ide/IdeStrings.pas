@@ -22,6 +22,9 @@ resourcestring
   SViewCode = '코드';
   SViewDesign = '디자인';
   SViewHistory = '기록';
+  SProjectDefines = '조건부 정의(&D)';
+  SProjectOptimize = '최적화(&O)';
+  SProjectDebugInfo = '디버그 정보(&B)';
   SInfoUnits = '유닛';
   SInfoLines = '소스 줄';
   SInfoState = '마지막 컴파일';
@@ -126,13 +129,16 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..91] of TSCResStringItem = (
+  IdeStringItems: array[0..94] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SViewHistory; Name: 'SViewHistory'),
+    (Res: @SProjectDefines; Name: 'SProjectDefines'),
+    (Res: @SProjectOptimize; Name: 'SProjectOptimize'),
+    (Res: @SProjectDebugInfo; Name: 'SProjectDebugInfo'),
     (Res: @SInfoUnits; Name: 'SInfoUnits'),
     (Res: @SInfoLines; Name: 'SInfoLines'),
     (Res: @SInfoState; Name: 'SInfoState'),

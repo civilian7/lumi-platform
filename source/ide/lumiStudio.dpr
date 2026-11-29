@@ -254,6 +254,9 @@ type
     function ReadProjectSetting(const AFolder, AName: string): string;
     procedure WriteProjectSettings(const AFolder, AMain, APaths, AScopes: string);
     procedure ProjectOptionsDialog;
+    { the compiler options in lumi.json: "defines" (';'-separated here), "optimize", "debugInfo" }
+    function ReadProjectFlag(const AFolder, AName: string): Boolean;
+    procedure WriteCompilerOptions(const AFolder, ADefines: string; AOptimize, ADebugInfo: Boolean);
     { Delphi's Project | Information: the project's source lines and units, the last build's state and
       program size; as name/value lines (for the dialog and for tests) }
     function ProjectInformation: TArray<string>;
@@ -2081,11 +2084,58 @@ begin
   end;
 end;
 
+function TIdeShell.ReadProjectFlag(const AFolder, AName: string): Boolean;
+begin
+  Result := False;
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  if not FileExists(ProjectFile) then
+    Exit;
+  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Exit;
+  try
+    Result := Doc.Contains(AName) and Doc.B[AName];
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeShell.WriteCompilerOptions(const AFolder, ADefines: string; AOptimize, ADebugInfo: Boolean);
+begin
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var Doc: TJsonObject := nil;
+  if FileExists(ProjectFile) then
+    Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Doc := TJsonObject.Create;
+  try
+    var Items := ADefines.Split([';'], TStringSplitOptions.ExcludeEmpty);
+    if Length(Items) = 0 then
+    begin
+      if Doc.Contains('defines') then
+        Doc.Remove('defines');
+    end
+    else
+    begin
+      var List := Doc.A['defines'];
+      List.Clear;
+      for var Item in Items do
+        List.Add(Trim(Item));
+    end;
+    { false is the default: left out }
+    if AOptimize then Doc.B['optimize'] := True else if Doc.Contains('optimize') then Doc.Remove('optimize');
+    if ADebugInfo then Doc.B['debugInfo'] := True else if Doc.Contains('debugInfo') then Doc.Remove('debugInfo');
+    TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
+end;
+
 procedure TIdeShell.ProjectOptionsDialog;
 begin
   if FFolder = '' then
     Exit;
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdProjectOptions)), 480, 250);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdProjectOptions)), 480, 380);
   try
     var Captions := [SRes(@SProjectMain), SRes(@SProjectPaths), SRes(@SProjectScopes)];
     var Values := [ReadProjectSetting(FFolder, 'main'), ReadProjectSetting(FFolder, 'paths'),
@@ -2103,10 +2153,32 @@ begin
       Edit.SetBounds(12, 34 + Index * 58, 440, 28);
       Edits := Edits + [Edit];
     end;
+    { the compiler: conditional defines, optimization, debug information }
+    var DefinesLabel := TSCLabel.Create(Dialog);
+    DefinesLabel.Parent := Dialog;
+    DefinesLabel.Caption := SRes(@SProjectDefines);
+    DefinesLabel.SetBounds(12, 186, 440, 20);
+    var Defines := TSCEdit.Create(Dialog);
+    Defines.Parent := Dialog;
+    Defines.Text := ReadProjectSetting(FFolder, 'defines');
+    Defines.SetBounds(12, 208, 440, 28);
+    var Optimize := TSCCheckBox.Create(Dialog);
+    Optimize.Parent := Dialog;
+    Optimize.Caption := SRes(@SProjectOptimize);
+    Optimize.Checked := ReadProjectFlag(FFolder, 'optimize');
+    Optimize.SetBounds(12, 246, 220, 24);
+    var DebugInfo := TSCCheckBox.Create(Dialog);
+    DebugInfo.Parent := Dialog;
+    DebugInfo.Caption := SRes(@SProjectDebugInfo);
+    DebugInfo.Checked := ReadProjectFlag(FFolder, 'debugInfo');
+    DebugInfo.SetBounds(240, 246, 220, 24);
     Dialog.ActiveControl := Edits[0];
     DialogButtons(Dialog);
     if Dialog.ShowModal = mrOk then
+    begin
       WriteProjectSettings(FFolder, Edits[0].Text, Edits[1].Text, Edits[2].Text);
+      WriteCompilerOptions(FFolder, Defines.Text, Optimize.Checked, DebugInfo.Checked);
+    end;
   finally
     Dialog.Free;
   end;
@@ -4135,9 +4207,12 @@ begin
       var OldProject := TFile.ReadAllText(ProjectFolder + 'lumi.json', TEncoding.UTF8);
       TFile.WriteAllText(ProjectFolder + 'lumi.json', '{"main":"Hello.pas","paths":["."],"keep":1}', TEncoding.UTF8);
       Shell.WriteProjectSettings(ProjectFolder, 'Hello.pas', '.;lib', 'System;Data');
+      Shell.WriteCompilerOptions(ProjectFolder, 'DEMO;TRACE', True, False);
       Check('project options', (Shell.ReadProjectSetting(ProjectFolder, 'paths') = '.;lib') and
         (Shell.ReadProjectSetting(ProjectFolder, 'unitScopes') = 'System;Data') and
-        (Shell.ReadProjectSetting(ProjectFolder, 'keep') = '1'), TFile.ReadAllText(ProjectFolder + 'lumi.json'));
+        (Shell.ReadProjectSetting(ProjectFolder, 'keep') = '1') and (Shell.ReadProjectSetting(ProjectFolder, 'defines') = 'DEMO;TRACE') and
+        Shell.ReadProjectFlag(ProjectFolder, 'optimize') and not Shell.ReadProjectFlag(ProjectFolder, 'debugInfo'),
+        TFile.ReadAllText(ProjectFolder + 'lumi.json'));
       TFile.WriteAllText(ProjectFolder + 'lumi.json', OldProject, TEncoding.UTF8);
       { the options: written and read back, put on the designs }
       var Saved := TIdeOptions.Defaults;

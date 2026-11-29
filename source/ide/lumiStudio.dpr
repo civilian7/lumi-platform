@@ -156,6 +156,9 @@ type
     { Find in Files: its results (a panel under the editor, as Delphi's Search Results) }
     SearchResults: TSCListBox;
     FoundAt: TArray<TDiagnostic>;
+    { the bookmarks of the open files (Ctrl+Shift+digit), a panel beside Search Results }
+    Bookmarks: TSCListBox;
+    BookmarkAt: TArray<TDiagnostic>;
     Options: TIdeOptions;
     RemakingDesign: Boolean;
     WelcomeTab: TSCPageTabSheet;
@@ -236,6 +239,9 @@ type
     function ReplaceInFiles(const AText, AReplacement, AMasks, AFolder: string; ACaseSensitive, ARegex: Boolean): Integer;
     { the files under AFolder matching AMasks, compiler output left out }
     function SearchFiles(const AMasks, AFolder: string): TArray<string>;
+    { the bookmarks panel filled again and brought forward; the count }
+    function ShowBookmarks: Integer;
+    procedure BookmarkDblClick(ASender: TObject; AIndex: Integer);
     procedure FindInFilesDialog;
     { the options: read at start, written when the dialog changes them (not in a test run), put on every
       design }
@@ -552,6 +558,9 @@ begin
   SearchResults := TSCListBox.Create(Self);
   SearchResults.OnDblClickItem := SearchResultDblClick;
   NewPanel('search', SearchResults, BottomDock);
+  Bookmarks := TSCListBox.Create(Self);
+  Bookmarks.OnDblClickItem := BookmarkDblClick;
+  NewPanel('bookmarks', Bookmarks, BottomDock);
   Structure := TSCTreeView.Create(Self);
   Palette := TIdeToolPalette.Create(Self);
   NewPanel('structure', Structure, LeftDock);
@@ -575,6 +584,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'errors');
   BottomDock.Docking.DockPanel('output', daCenter, 'terminal');
   BottomDock.Docking.DockPanel('output', daCenter, 'search');
+  BottomDock.Docking.DockPanel('output', daCenter, 'bookmarks');
   LeftDock.Docking.Relayout;
   RightDock.Docking.Relayout;
   BottomDock.Docking.Relayout;
@@ -838,6 +848,7 @@ begin
     else if Panel.PanelId = 'output' then Panel.Title := SRes(@SPanelOutput)
     else if Panel.PanelId = 'errors' then Panel.Title := SRes(@SPanelErrors)
     else if Panel.PanelId = 'search' then Panel.Title := SRes(@SPanelSearchResults)
+    else if Panel.PanelId = 'bookmarks' then Panel.Title := PlainCaption(SRes(@SCmdViewBookmarks))
     else if Panel.PanelId = 'terminal' then Panel.Title := SRes(@SPanelTerminal)
     else if Panel.PanelId = 'structure' then Panel.Title := SRes(@SPanelStructure)
     else if Panel.PanelId = 'palette' then Panel.Title := SRes(@SPanelPalette);
@@ -921,6 +932,9 @@ begin
   else if AId = 'file.saveAs' then Result := procedure begin SaveActiveAs; end
   else if AId = 'file.new.unit' then Result := procedure begin NewUnit; end
   else if (AId = 'file.new.form') or (AId = 'file.new.vclApp') then Result := procedure begin NewForm; end
+  else if AId = 'view.bookmarks' then Result := procedure begin ShowBookmarks; end
+  else if AId = 'view.findResults' then Result := procedure begin BottomDock.Docking.ShowPanel('search'); end
+  else if AId = 'view.messages' then Result := procedure begin BottomDock.Docking.ShowPanel('output'); end
   else if AId = 'view.terminal' then Result := procedure begin ShowTerminal; end
   else if AId = 'view.toggleFormUnit' then Result := procedure begin ToggleFormUnit; end
   else if AId = 'project.options' then Result := procedure begin ProjectOptionsDialog; end
@@ -2255,6 +2269,45 @@ begin
   Events.Values[AKey] := ANewName;
   ADesign.Modified := True;
   Result := True;
+end;
+
+function TIdeShell.ShowBookmarks: Integer;
+begin
+  BookmarkAt := nil;
+  Bookmarks.Items.Clear;
+  for var PageIndex := 0 to Tabs.PageCount - 1 do
+  begin
+    var Page := Tabs.Pages[PageIndex];
+    if (Page.ControlCount = 0) or not (Page.Controls[0] is TSCCodeEditor) then
+      Continue;
+    var Editor := TSCCodeEditor(Page.Controls[0]);
+    for var Number := 0 to 9 do
+    begin
+      var Position: TTextEditorTextPosition;
+      if not Editor.GetBookmark(Number, Position) then
+        Continue;
+      var Mark := Default(TDiagnostic);
+      Mark.FileName := Page.Hint;
+      Mark.Line := Position.Line + 1;
+      Mark.Column := Position.Char + 1;
+      BookmarkAt := BookmarkAt + [Mark];
+      var LineText := if Position.Line < Editor.Lines.Count then Trim(Editor.Lines[Position.Line]) else '';
+      Bookmarks.Items.Add(Format('%d  %s(%d): %s', [Number, ExtractFileName(Page.Hint), Position.Line + 1, LineText]));
+    end;
+  end;
+  Result := Length(BookmarkAt);
+  BottomDock.Docking.ShowPanel('bookmarks');
+end;
+
+procedure TIdeShell.BookmarkDblClick(ASender: TObject; AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex > High(BookmarkAt)) then
+    Exit;
+  var Editor := OpenFile(BookmarkAt[AIndex].FileName);
+  if Editor = nil then
+    Exit;
+  Editor.TextPosition := GetPosition(BookmarkAt[AIndex].Column - 1, BookmarkAt[AIndex].Line - 1);
+  Editor.SetFocus;
 end;
 
 procedure TIdeShell.SelectAllInDesign(ADesign: TDesign);
@@ -4007,6 +4060,14 @@ begin
       var FoundCount := Shell.FindInFiles('TForm1', '*.pas', ExtractFilePath(MainFile), False);
       Check('find in files', (FoundCount >= 2) and (Pos('Form1.pas(', Shell.SearchResults.Items[0].Caption) > 0),
         IntToStr(FoundCount) + ' ' + (if Shell.SearchResults.Items.Count > 0 then Shell.SearchResults.Items[0].Caption else ''));
+      { a bookmark set in the open unit shows in the panel }
+      { the unit is open already: no tab switch (the design stays the active page) }
+      var MarkEditor := Shell.EditorForFile(MainFile);
+      MarkEditor.SetBookmark(3, GetPosition(0, 1));
+      var MarkCount := Shell.ShowBookmarks;
+      Check('bookmarks', (MarkCount >= 1) and Shell.Bookmarks.Items[0].Caption.StartsWith('3  Hello.pas(2)'),
+        if Shell.Bookmarks.Items.Count > 0 then Shell.Bookmarks.Items[0].Caption else 'none');
+      MarkEditor.DeleteBookmark(1, 3);
       { Find in Files with a pattern; Replace in Files in a scratch folder }
       var PatternCount := Shell.FindInFiles('T[A-Z]\w+1\b', '*.pas', ExtractFilePath(MainFile), True, True);
       var Scratch := TPath.Combine(TPath.GetTempPath, 'lumi-replace-' + IntToStr(GetCurrentProcessId));

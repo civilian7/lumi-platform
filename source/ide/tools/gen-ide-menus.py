@@ -90,6 +90,7 @@ view|보기(&V)|&View|
   view.classExplorer|클래스 탐색기(&C)|&Class Explorer|
   view.dataExplorer|데이터 탐색기(&A)|D&ata Explorer|
   view.findResults|찾기 결과(&R)|Find &Results|
+  view.bookmarks|책갈피(&K)|Boo&kmarks|
   view.welcomePage|시작 페이지(&W)|&Welcome Page|
   view.terminal|터미널(&L)|Termina&l|
   -

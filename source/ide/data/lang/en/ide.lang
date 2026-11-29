@@ -151,6 +151,7 @@ IdeMenus.SCmdViewToDoList=To-&Do List
 IdeMenus.SCmdViewClassExplorer=&Class Explorer
 IdeMenus.SCmdViewDataExplorer=D&ata Explorer
 IdeMenus.SCmdViewFindResults=Find &Results
+IdeMenus.SCmdViewBookmarks=Boo&kmarks
 IdeMenus.SCmdViewWelcomePage=&Welcome Page
 IdeMenus.SCmdViewTerminal=Termina&l
 IdeMenus.SCmdViewToggleFormUnit=Toggle Form/&Unit

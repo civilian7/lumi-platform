@@ -373,6 +373,15 @@ function GetParentForm(AControl: TControl): TForm;
 { Run AProc on the UI thread of the main form; returns immediately. }
 procedure Queue(const AProc: TProc);
 
+{ An exception told plainly: what went wrong (by its class, in the user's words), then its message }
+function ErrorCause(E: TObject; AAddress: Pointer = nil): string;
+{ A code address as "File.pas line N (Routine)", from the program's line information; '' without it }
+function ErrorPlace(AAddress: CodePointer): string;
+{ The error window (not Delphi's bare address box): the cause, where it happened, the call stack under
+  Details, a Copy button. AFatal: only Close (the program ends); else Continue or Quit. True: continue }
+function ShowErrorReport(E: TObject; AAddress: CodePointer; AFrameCount: Integer; AFrames: PCodePointer;
+  AFatal: Boolean): Boolean;
+
 { Unattended runs: what happened to the foreground (for self-test reports). }
 function UnattendedDiagnostics: string;
 
@@ -381,7 +390,33 @@ implementation
 uses
   Win32.UI.Shell, Win32.Security, Win32.System.DataExchange, Win32.Graphics.Dwm, Win32.System.Console, Win32.Storage.FileSystem, UI.CommandLine,
   Win32.UI.HiDpi, Win32.UI.Input, Win32.UI.Input.KeyboardAndMouse, Win32.UI.Accessibility, Win32.System.Com, Win32.System.Threading, Win32.Graphics.Gdi, Win32.Storage.Xps, Win32.System.LibraryLoader, Win32.System.Registry, Win32.Macros, UI.FormFile,
-  UI.Automation;  { linked with every form: answers UI Automation clients }
+  UI.Automation,  { linked with every form: answers UI Automation clients }
+  Win32.UI.Controls, UI.Clipboard;
+
+resourcestring
+  SErrorTitle = '오류';
+  SErrorWhere = '위치: %s';
+  SErrorNoPlace = '위치: 줄 정보가 없는 코드 (%s)';
+  SErrorDetails = '자세히';
+  SErrorContinue = '계속';
+  SErrorQuit = '프로그램 끝내기';
+  SErrorClose = '닫기';
+  SErrorCopy = '복사';
+  SErrorNilObject = '만들지 않았거나(nil) 이미 해제한 객체를 썼습니다.';
+  SErrorBadMemory = '해제된 메모리나 잘못된 주소를 읽거나 썼습니다.';
+  SErrorDoubleFree = '이미 해제한 객체를 다시 해제했습니다.';
+  SErrorBadCast = '객체를 맞지 않는 클래스로 바꾸려 했습니다(as).';
+  SErrorConvert = '글자를 숫자나 날짜로 바꾸지 못했습니다.';
+  SErrorIndex = '목록의 범위 밖 위치를 썼습니다.';
+  SErrorRange = '값이 형의 범위를 벗어났습니다.';
+  SErrorOverflow = '정수 계산이 넘쳤습니다.';
+  SErrorDivide = '0으로 나눴습니다.';
+  SErrorStack = '재귀가 끝나지 않아 스택이 넘쳤습니다.';
+  SErrorMemory = '메모리가 부족합니다.';
+  SErrorAbstract = '구현되지 않은 추상 메서드를 불렀습니다.';
+  SErrorFile = '파일을 열거나 만들거나 쓰지 못했습니다.';
+  SErrorWindows = 'Windows 호출이 실패했습니다.';
+  SErrorOther = '처리하지 못한 예외가 났습니다.';
 
 var
   { the TApplicationEvents alive, in creation order }
@@ -1519,6 +1554,235 @@ begin
   Halt(217);
 end;
 
+
+function ErrorCause(E: TObject; AAddress: Pointer): string;
+begin
+  if not (E is Exception) then
+    Exit(SErrorOther);
+  var Message := Exception(E).Message;
+  if E is EAccessViolation then
+  begin
+    { the address it touched: near nil is a nil object's field }
+    var Touched: NativeUInt := 0;
+    var At := Pos(' at address ', Message);
+    if At = 0 then
+      At := Pos('address $', Message);
+    if Assigned(AAddress) then
+      Touched := NativeUInt(AAddress);
+    Result := if (Touched < $10000) then SErrorNilObject else SErrorBadMemory;
+  end
+  else if E is EInvalidPointer then Result := SErrorDoubleFree
+  else if E is EInvalidCast then Result := SErrorBadCast
+  else if E is EConvertError then Result := SErrorConvert
+  else if (E is EListError) or (E is EArgumentOutOfRangeException) then Result := SErrorIndex
+  else if E is ERangeError then Result := SErrorRange
+  else if E is EIntOverflow then Result := SErrorOverflow
+  else if (E is EDivByZero) or (E is EZeroDivide) then Result := SErrorDivide
+  else if E is EStackOverflow then Result := SErrorStack
+  else if E is EOutOfMemory then Result := SErrorMemory
+  else if E is EAbstractError then Result := SErrorAbstract
+  else if (E is EInOutError) or (E is EFileNotFoundException) or (E is EStreamError) then Result := SErrorFile
+  else if E is EOSError then Result := SErrorWindows
+  else
+    Result := '';
+  if Result = '' then
+    Result := Message
+  else if Message <> '' then
+    Result := Result + sLineBreak + sLineBreak + string(E.ClassName) + ': ' + Message;
+end;
+
+{ FPC's back trace line: "  $0000... Routine,  line 12 of source/x/File.pas" }
+function ErrorPlace(AAddress: CodePointer): string;
+begin
+  Result := '';
+  if AAddress = nil then
+    Exit;
+  { FPC writes "Routine,  line N of File" (two spaces): one is enough to look for }
+  var Line := Trim(string(BackTraceStrFunc(AAddress)));
+  while Pos('  ', Line) > 0 do
+    Line := Line.Replace('  ', ' ');
+  var LineAt := Pos(', line ', Line);
+  var OfAt := Pos(' of ', Line);
+  if (LineAt = 0) or (OfAt < LineAt) then
+    Exit;
+  var Routine := Trim(Copy(Line, 1, LineAt - 1));
+  if Routine.StartsWith('$') and (Pos(' ', Routine) > 0) then
+    Routine := Trim(Copy(Routine, Pos(' ', Routine) + 1, MaxInt));
+  var LineNumber := Trim(Copy(Line, LineAt + Length(', line '), OfAt - LineAt - Length(', line ')));
+  var FileName := ExtractFileName(Trim(Copy(Line, OfAt + 4, MaxInt)).Replace('/', '\'));
+  Result := Format('%s %s줄 (%s)', [FileName, LineNumber, Routine]);
+end;
+
+type
+  TTaskDialogIndirectProc = function(constref AConfig: TASKDIALOGCONFIG; AButton: PInteger; ARadio: PInteger;
+    AVerify: PBOOL): HRESULT; stdcall;
+
+const
+  ErrorCopyButton = 100;
+  ErrorContinueButton = 101;
+  ErrorQuitButton = 102;
+
+var
+  GErrorReportText: string;
+
+type
+  { kernel32's activation context: Common Controls 6 (the task dialog) for a program without that manifest }
+  TActCtxW = record
+    cbSize: Cardinal;
+    dwFlags: Cardinal;
+    lpSource: PWideChar;
+    wProcessorArchitecture: Word;
+    wLangId: Word;
+    lpAssemblyDirectory: PWideChar;
+    lpResourceName: PWideChar;
+    lpApplicationName: PWideChar;
+    hModule: HMODULE;
+  end;
+
+function CreateActCtxW(constref AActCtx: TActCtxW): THandle; stdcall; external 'kernel32.dll';
+function ActivateActCtx(AActCtx: THandle; out ACookie: NativeUInt): BOOL; stdcall; external 'kernel32.dll';
+function DeactivateActCtx(AFlags: Cardinal; ACookie: NativeUInt): BOOL; stdcall; external 'kernel32.dll';
+procedure ReleaseActCtx(AActCtx: THandle); stdcall; external 'kernel32.dll';
+function GetSystemDirectoryW(ABuffer: PWideChar; ASize: Cardinal): Cardinal; stdcall; external 'kernel32.dll';
+
+{ shell32's manifest (resource 124) asks for Common Controls 6: under it comctl32 is the one with the task
+  dialog }
+function CommonControls6Context: THandle;
+begin
+  var SystemDir: array[0..MAX_PATH] of WideChar;
+  GetSystemDirectoryW(@SystemDir[0], MAX_PATH);
+  var Source := UnicodeString(PWideChar(@SystemDir[0])) + '\shell32.dll';
+  var Context := Default(TActCtxW);
+  Context.cbSize := SizeOf(Context);
+  Context.dwFlags := $8 or $4;   { ACTCTX_FLAG_RESOURCE_NAME_VALID, ACTCTX_FLAG_ASSEMBLY_DIRECTORY_VALID }
+  Context.lpSource := PWideChar(Source);
+  Context.lpAssemblyDirectory := @SystemDir[0];
+  Context.lpResourceName := PWideChar(124);
+  Result := CreateActCtxW(Context);
+end;
+
+function ErrorDialogCallback(AHwnd: HWND; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; ARefData: NativeInt): HRESULT; stdcall;
+begin
+  Result := S_OK;
+  if (AMsg = Cardinal(TDN_BUTTON_CLICKED)) and (AWParam = ErrorCopyButton) then
+  begin
+    try
+      Clipboard.AsText := GErrorReportText;
+    except
+    end;
+    { the window stays }
+    Result := S_FALSE;
+  end;
+end;
+
+function ShowErrorReport(E: TObject; AAddress: CodePointer; AFrameCount: Integer; AFrames: PCodePointer;
+  AFatal: Boolean): Boolean;
+begin
+  Result := not AFatal;
+  var Cause := ErrorCause(E, nil);
+  if E is EAccessViolation then
+  begin
+    { the address it touched is in the message: "Access violation ... address $0000000000000010" }
+    var Text := Exception(E).Message;
+    var Dollar := LastDelimiter('$', Text);
+    var Touched: Int64 := -1;
+    if (Dollar > 0) and TryStrToInt64('$' + Copy(Text, Dollar + 1, 16), Touched) and (Touched >= $10000) then
+      Cause := ErrorCause(E, Pointer(NativeUInt(Touched)))
+    else
+      Cause := ErrorCause(E, nil);
+  end;
+  { where: the first frame with line information, the raising one first }
+  var Place := ErrorPlace(AAddress);
+  var Frames := TStringList.Create;
+  try
+    Frames.Add(Trim(string(BackTraceStrFunc(AAddress))));
+    for var Index := 0 to AFrameCount - 1 do
+    begin
+      var Frame := AFrames[Index];
+      Frames.Add(Trim(string(BackTraceStrFunc(Frame))));
+      if Place = '' then
+        Place := ErrorPlace(Frame);
+    end;
+    var Where := if Place <> '' then Format(SErrorWhere, [Place]) else
+      Format(SErrorNoPlace, [ExtractFileName(ParamStr(0)) + ' $' + HexStr(AAddress)]);
+    var Kind := if E is Exception then string(E.ClassName) + ': ' + Exception(E).Message else string(E.ClassName);
+    GErrorReportText := Cause + sLineBreak + Where + sLineBreak + sLineBreak + Kind + sLineBreak +
+      Frames.Text + sLineBreak + ParamStr(0) + sLineBreak + DateTimeToStr(Now);
+    var ActCtx := CommonControls6Context;
+    var Cookie: NativeUInt := 0;
+    var Activated := (ActCtx <> THandle(-1)) and ActivateActCtx(ActCtx, Cookie);
+    var Library_ := LoadLibraryW('comctl32.dll');
+    var Indirect: TTaskDialogIndirectProc := nil;
+    if Library_ <> 0 then
+      Indirect := TTaskDialogIndirectProc(GetProcAddress(Library_, 'TaskDialogIndirect'));
+    try
+    var Title := ExtractFileName(ChangeFileExt(ParamStr(0), '')) + ' - ' + SErrorTitle;
+    if not Assigned(Indirect) then
+    begin
+      { no task dialog (comctl32 v5): a plain box with the same text }
+      MessageBoxW(0, PWideChar(UnicodeString(GErrorReportText)), PWideChar(UnicodeString(Title)), MB_ICONERROR or MB_OK);
+      Exit;
+    end;
+    var Buttons: array[0..2] of TASKDIALOG_BUTTON;
+    var Count := 0;
+    var TextCopy := UnicodeString(SErrorCopy);
+    var TextContinue := UnicodeString(SErrorContinue);
+    var TextQuit := UnicodeString(if AFatal then SErrorClose else SErrorQuit);
+    if not AFatal then
+    begin
+      Buttons[Count].nButtonID := ErrorContinueButton;
+      Buttons[Count].pszButtonText := PWideChar(TextContinue);
+      Inc(Count);
+    end;
+    Buttons[Count].nButtonID := ErrorQuitButton;
+    Buttons[Count].pszButtonText := PWideChar(TextQuit);
+    Inc(Count);
+    Buttons[Count].nButtonID := ErrorCopyButton;
+    Buttons[Count].pszButtonText := PWideChar(TextCopy);
+    Inc(Count);
+    var WideTitle := UnicodeString(Title);
+    var WideCause := UnicodeString(Cause);
+    var WideWhere := UnicodeString(Where);
+    var WideDetails := UnicodeString(Kind + sLineBreak + sLineBreak + Frames.Text);
+    var WideExpand := UnicodeString(SErrorDetails);
+    var Config := Default(TASKDIALOGCONFIG);
+    Config.cbSize := SizeOf(Config);
+    Config.hwndParent := GetActiveWindow;
+    Config.dwFlags := TDF_ALLOW_DIALOG_CANCELLATION or TDF_EXPAND_FOOTER_AREA or TDF_SIZE_TO_CONTENT;
+    Config.pszWindowTitle := PWideChar(WideTitle);
+    Config.Anonymous1.pszMainIcon := TD_ERROR_ICON;
+    Config.pszMainInstruction := PWideChar(WideCause);
+    Config.pszContent := PWideChar(WideWhere);
+    Config.cButtons := Count;
+    Config.pButtons := @Buttons[0];
+    Config.nDefaultButton := if AFatal then ErrorQuitButton else ErrorContinueButton;
+    Config.pszExpandedInformation := PWideChar(WideDetails);
+    Config.pszCollapsedControlText := PWideChar(WideExpand);
+    Config.pfCallback := ErrorDialogCallback;
+    var Pressed := 0;
+    if Indirect(Config, @Pressed, nil, nil) >= 0 then
+      Result := not AFatal and (Pressed <> ErrorQuitButton);
+    finally
+      if Activated then
+        DeactivateActCtx(0, Cookie);
+      if ActCtx <> THandle(-1) then
+        ReleaseActCtx(ActCtx);
+    end;
+  finally
+    Frames.Free;
+  end;
+end;
+
+{ an exception nothing caught (outside the message loop): the error window, then the end }
+procedure FriendlyUnhandled(Obj: TObject; Addr: CodePointer; FrameCount: LongInt; Frame: PCodePointer);
+begin
+  try
+    ShowErrorReport(Obj, Addr, FrameCount, Frame, True);
+  except
+  end;
+  Halt(217);
+end;
+
 procedure TApplication.SetUnattended(AValue: Boolean);
 begin
   FUnattended := AValue;
@@ -1539,11 +1803,19 @@ begin
     Module := 0;
   FLastError := Format('%s: %s at %p in %s (base %p)', [string(E.ClassName), E.Message, ExceptAddr,
     ExtractFileName(string(UnicodeString(PWideChar(@ModName[0])))), Pointer(Module)]);
+  var Handled := Assigned(FOnException);
   if Assigned(FOnException) then
     FOnException(Self, E);
   for var Events in ApplicationEventsSnapshot do
     if Assigned(Events.FOnException) then
+    begin
+      Handled := True;
       Events.FOnException(Self, E);
+    end;
+  { nobody listens: the error window, as Delphi's Application.ShowException - but saying what and where }
+  if not Handled and not FUnattended then
+    if not ShowErrorReport(E, ExceptAddr, ExceptFrameCount, ExceptFrames, False) then
+      Halt(1);
 end;
 
 procedure TApplication.ActiveChanged(AActive: Boolean);
@@ -2145,6 +2417,8 @@ initialization
   GComApartment := CoInitializeEx(nil, Cardinal(COINIT_APARTMENTTHREADED) or Cardinal(COINIT_DISABLE_OLE1DDE)) >= 0;
   Application := TApplication.Create(nil);
   WakeMainThread := Application.WakeMain;
+  { an exception nothing caught: the error window (SetUnattended puts its own back) }
+  ExceptProc := FriendlyUnhandled;
 
 finalization
   WakeMainThread := nil;

@@ -21,6 +21,9 @@ package rtl;
   them first); naming them again is a duplicate. }
 contains
   sysutils,
+  { line information (-gl): a stack's addresses as file and line for the error window }
+  exeinfo,
+  lnfodwrf,
   classes,
   types,
   typinfo,

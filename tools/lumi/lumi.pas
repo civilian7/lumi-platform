@@ -360,7 +360,11 @@ begin
       if ProjectOptimize then
         Args.Add('-O2');
       if ProjectDebugInfo then
+      begin
         Args.Add('-gw');
+        { line information: a stack's addresses as file and line (the error window shows them) }
+        Args.Add('-gl');
+      end;
       Args.Add('-Fu' + LibDir);
       for P in PlatformPackages do
         Args.Add('-FP' + P);

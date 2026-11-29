@@ -787,6 +787,8 @@ begin
     bsToolWindow: WS_POPUP or WS_CAPTION or WS_SYSMENU;
     bsSizeToolWin: WS_POPUP or WS_CAPTION or WS_SYSMENU or WS_THICKFRAME;
     else WS_OVERLAPPEDWINDOW;
+  { child windows (an embedded form, a designer's host) are not painted over when the form repaints }
+  AParams.Style := AParams.Style or WS_CLIPCHILDREN;
   AParams.ExStyle := case FBorderStyle of
     bsDialog: WS_EX_DLGMODALFRAME;
     bsToolWindow, bsSizeToolWin: WS_EX_TOOLWINDOW;

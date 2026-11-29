@@ -2,7 +2,7 @@
   // What to generate. A "Windows.Win32.*" entry takes the whole namespace
   // (Unicode functions only); any other entry is one symbol from anywhere.
   // Everything they need comes along. Paths are relative to the platform root.
-  "output": "src/win32",
+  "output": "source/rtl/win32",
   "unitPrefix": "Win32",
   "include": [
     "Windows.Win32.Foundation",

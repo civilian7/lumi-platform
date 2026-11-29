@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Generates Pascal bindings (src\win32) from Microsoft's Win32 metadata.
+  <!-- Generates Pascal bindings (source\rtl\win32) from Microsoft's Win32 metadata.
        dotnet run -c Release -/-project tools\win32gen (see README.md) -->
 
   <PropertyGroup>

@@ -3,7 +3,7 @@
 1. customers sample: `lumi test` (build, form check, REST server, self-test)
 2. negative projects: the build fails with the expected codes at the expected lines
 3. language server: an LSP session publishes the same diagnostics
-4. generated Windows bindings (src/win32): structure sizes equal MSVC's
+4. generated Windows bindings (source/rtl/win32): structure sizes equal MSVC's
 5. design host: lumidesign loads the design-time packages and checks design mode
 6. repeatability: the sample's self-test three more times (tests/stress.ps1 -Runs 40 for a long run)
 
@@ -267,7 +267,7 @@ check(server.wait(timeout=20) == 0 and not instance_file.exists(), 'command serv
 import tempfile
 plugin_out = Path(tempfile.mkdtemp(prefix='plugin-'))
 plugin_flags = [line.strip() for line in (Path(r'E:\ide\sc-probe\lang.txt').read_text(encoding='utf-8').splitlines()) if line.startswith(('-M', '-Fc'))]
-build = subprocess.run([r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64\fpc.exe', *plugin_flags, '-Fu' + str(ROOT / 'src' / 'ui'),
+build = subprocess.run([r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64\fpc.exe', *plugin_flags, '-Fu' + str(ROOT / 'source' / 'ui'), '-Fu' + str(ROOT / 'source' / 'ToolsAPI'),
                         f'-FE{plugin_out}', f'-FU{plugin_out}', str(ROOT / 'tests' / 'toolsapi' / 'plugin' / 'HelloPlugin.pas')],
                        capture_output=True, timeout=600, creationflags=FLAGS)
 code, result = lumi('build', ROOT / 'tests' / 'toolsapi' / 'host')

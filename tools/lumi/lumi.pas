@@ -337,8 +337,8 @@ begin
     Args.Add('-FU' + AUnitOut);
     Args.Add('-FE' + AOut);
     Args.Add('-vq');
-    { src\package.inc: the packages' version suffix }
-    Args.Add('-Fi' + PlatformDir + 'src');
+    { source\package.inc: the packages' version suffix }
+    Args.Add('-Fi' + PlatformDir + 'source');
     for P in AUnitPaths do
     begin
       Args.Add('-Fu' + P);
@@ -428,7 +428,7 @@ begin
   end;
 end;
 
-{ The packages' file names carry the platform version (src\package.inc,
+{ The packages' file names carry the platform version (source\package.inc,
   LIBSUFFIX '_1' -> rtl_1.fpl); the symbol files (.fcp) do not. }
 function FplName(const APackage: string): string;
 begin
@@ -555,17 +555,19 @@ end;
 
 function BuildLib: Boolean;
 var
-  UIDir, DataDir, RtlDir, Win32Dir, DesignDir, P, Src: string;
+  UIDir, DataDir, RtlDir, Win32Dir, DesignDir, ToolsApiDir, P, Src: string;
   U: string;
   MormotPaths, All: TStringArray;
   Index: TStringList;
   Win32Units: TStringList;
 begin
-  UIDir := PlatformDir + 'src\ui';
-  Win32Dir := PlatformDir + 'src\win32';
-  DataDir := PlatformDir + 'src\data';
-  RtlDir := PlatformDir + 'src\rtl';
-  DesignDir := PlatformDir + 'src\design';
+  { Delphi's layout: source\rtl (the Windows bindings in rtl\win32), ui, data, design, ToolsAPI }
+  UIDir := PlatformDir + 'source\ui';
+  Win32Dir := PlatformDir + 'source\rtl\win32';
+  DataDir := PlatformDir + 'source\data';
+  RtlDir := PlatformDir + 'source\rtl';
+  DesignDir := PlatformDir + 'source\design';
+  ToolsApiDir := PlatformDir + 'source\ToolsAPI';
   ForceDirectories(LibDir);
   ForceDirectories(RedistDir);
   ClearDir(LibDir);
@@ -610,9 +612,11 @@ begin
   { the units ui.dpk contains, in its order (the package is the one list) }
   for U in PackageUnits(UIDir + '\ui.dpk') do
     if Result then
-      Result := Compile(UIDir + '\' + U + '.pas', [], LibDir, LibDir, [UIDir, LibDir], False);
+      { the ui package holds the IDE's ToolsAPI too (source\ToolsAPI) }
+      Result := Compile(if FileExists(UIDir + '\' + U + '.pas') then UIDir + '\' + U + '.pas' else ToolsApiDir + '\' + U + '.pas',
+        [], LibDir, LibDir, [UIDir, ToolsApiDir, LibDir], False);
   if Result then
-    Result := Compile(UIDir + '\ui.dpk', ['-WB120000000'], LibDir, LibDir, [UIDir, LibDir], False);
+    Result := Compile(UIDir + '\ui.dpk', ['-WB120000000'], LibDir, LibDir, [UIDir, ToolsApiDir, LibDir], False);
   if Result then
     Result := Compile(DataDir + '\Data.Window.pas', [], LibDir, LibDir, [DataDir, UIDir, LibDir], False);
   if Result then
@@ -628,7 +632,7 @@ begin
     Exit;
   { the packages go where applications and design hosts load them from;
     the suffix is recorded for builds, which do not read the sources }
-  PackageSuffix := ReadPackageSuffix(PlatformDir + 'src\package.inc');
+  PackageSuffix := ReadPackageSuffix(PlatformDir + 'source\package.inc');
   with TStringList.Create do
   try
     Text := PackageSuffix;
@@ -643,9 +647,10 @@ begin
   { the symbol index of what the library offers: UI, Data, the Windows API, mORMot }
   Index := TStringList.Create;
   try
-    IndexDir(PlatformDir + 'src\ui', '', Index);
-    IndexDir(PlatformDir + 'src\data', '', Index);
-    IndexDir(PlatformDir + 'src\win32', '', Index);
+    IndexDir(PlatformDir + 'source\ui', '', Index);
+    IndexDir(PlatformDir + 'source\ToolsAPI', '', Index);
+    IndexDir(PlatformDir + 'source\data', '', Index);
+    IndexDir(PlatformDir + 'source\rtl\win32', '', Index);
     for U in RtlMormotUnits(RtlDir + '\rtl.dpk') do
     begin
       Src := FileSearch(U + '.pas', string.Join(';', MormotPaths));

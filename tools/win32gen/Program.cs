@@ -182,7 +182,7 @@ sealed class Meta
 
 sealed class Config
 {
-    public string Output { get; set; } = "src/win32";
+    public string Output { get; set; } = "source/rtl/win32";
     public string UnitPrefix { get; set; } = "Win32";
     public List<string> Include { get; set; } = new();
     public List<string> Exclude { get; set; } = new();

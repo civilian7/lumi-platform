@@ -1,4 +1,4 @@
-# Check every structure generated in src\win32 against the Windows SDK:
+# Check every structure generated in source\rtl\win32 against the Windows SDK:
 # SizeOf in Pascal (MoonCompiler, platform profile) must equal sizeof in C++
 # (MSVC with the SDK headers). Structures the headers do not declare under
 # that name (anonymous unions, documentation-only types) are skipped.
@@ -14,7 +14,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $Root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
-$Src = Join-Path $Root 'src\win32'
+$Src = Join-Path $Root 'source\rtl\win32'
 $Work = Join-Path $Root 'out\sizecheck'
 Remove-Item $Work -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $Work | Out-Null

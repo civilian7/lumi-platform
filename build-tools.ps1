@@ -35,7 +35,7 @@ $Lib = Join-Path $Root 'lib\win64'
 $DesignOut = Join-Path $Out 'lumidesign'
 New-Item -ItemType Directory -Force -Path $DesignOut | Out-Null
 $designArgs = @('-n', "@$(Join-Path $Bin 'moon-base.cfg')", "@$(Join-Path $Root 'platform.cfg')",
-  "@$(Join-Path $Lib 'packages.cfg')", "-Fi$(Join-Path $Root 'src')", "-Fu$Lib",
+  "@$(Join-Path $Lib 'packages.cfg')", "-Fi$(Join-Path $Root 'source')", "-Fu$Lib",
   '-FPrtl', '-FPwin32', '-FPui', '-FPdata', "-FU$DesignOut", "-FE$(Join-Path $Root 'bin')",
   (Join-Path $Root 'tools\lumidesign\lumidesign.pas'))
 $log = & (Join-Path $Bin 'ppcx64.exe') @designArgs 2>&1 | ForEach-Object { "$_" }

@@ -118,6 +118,21 @@ begin
   Check((Form.NameEdit.Width = 220) and (Form.NameEdit.Height = 28) and (Form.NameEdit.Left = 40),
     'resize: the corner square, on the grid', Format('%g x %g', [Form.NameEdit.Width, Form.NameEdit.Height]));
 
+  { the Edit menu's others: center in window, size to a value, lock }
+  Designer.Select(Form.NameEdit);
+  var Before := Form.NameEdit.Left;
+  var BeforeWidth := Form.NameEdit.Width;
+  Designer.AlignSelection(daCenterInWindowAcross);
+  var Centered := Abs(Form.NameEdit.Left - (Form.Width - Form.NameEdit.Width) / 2) < 0.5;
+  Designer.SizeSelectionTo(100, 0);
+  var Sized := (Form.NameEdit.Width = 100);
+  Form.NameEdit.SetBounds(Before, Form.NameEdit.Top, BeforeWidth, Form.NameEdit.Height);
+  Designer.Locked := True;
+  Designer.KeyDown(VK_RIGHT, False, True, False);
+  var StayedLocked := Form.NameEdit.Left = Before;
+  Designer.Locked := False;
+  Check(Centered and Sized and StayedLocked, 'center in window, size to, lock controls',
+    Format('%s %s %s', [BoolToStr(Centered, True), BoolToStr(Sized, True), BoolToStr(StayedLocked, True)]));
   { snap lines: the edit dragged until its left is 3 from the label's (the grid alone gives 20): 16, the label's }
   var LabelLeftNow := Form.NameLabel.Left;
   var EditLeftNow := Form.NameEdit.Left;

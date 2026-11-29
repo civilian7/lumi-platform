@@ -31,7 +31,9 @@ type
   { the wheel over the designed form: its host scrolls (Shift: across) }
   TDesignWheelEvent = procedure(ADelta: Integer; AShift: Boolean) of object;
   { Edit | Align: to the first selected one (Delphi) }
-  TDesignAlign = (daLefts, daCenters, daRights, daTops, daMiddles, daBottoms);
+  TDesignAlign = (daLefts, daCenters, daRights, daTops, daMiddles, daBottoms,
+    { Delphi's Align dialog's others: equal gaps between them, the middle of the parent }
+    daSpaceAcross, daSpaceDown, daCenterInWindowAcross, daCenterInWindowDown);
   { Edit | Size: the selection's widths or heights to the smallest or the largest }
   TDesignSize = (dsWidthSmallest, dsWidthLargest, dsHeightSmallest, dsHeightLargest);
 
@@ -48,6 +50,7 @@ type
     FHandle: Integer;
     FGridVisible: Boolean;
     FSnapLines: Boolean;
+    FLocked: Boolean;
     { the guides to draw while moving or sizing: x1, y1, x2, y2 in the form's units }
     FGuides: TArray<Single>;
     FOnWheel: TDesignWheelEvent;
@@ -116,6 +119,12 @@ type
     procedure SelectNext(AForward: Boolean);
     procedure AlignSelection(AHow: TDesignAlign);
     procedure SizeSelection(AHow: TDesignSize);
+    { the selection's width and height set (0: unchanged; Delphi's Size dialog's "Width:"/"Height:") }
+    procedure SizeSelectionTo(AWidth, AHeight: Single);
+    { the selection's - else the form's controls' - places and sizes by APercent (Delphi's Scale) }
+    procedure ScaleSelection(APercent: Integer);
+    { mirrored left to right inside their parents: the form's controls (AAll) or the selected ones }
+    procedure FlipChildren(AAll: Boolean);
     { Edit | Align to Grid, Bring to Front, Send to Back: the whole selection }
     procedure AlignSelectionToGrid;
     procedure BringSelectionToFront;
@@ -140,6 +149,8 @@ type
     property GridVisible: Boolean read FGridVisible write FGridVisible;
     { Delphi's snap lines: edges meet siblings' edges while moving or sizing (on by default) }
     property SnapLines: Boolean read FSnapLines write FSnapLines;
+    { Delphi's Lock Controls: nothing moves or changes size by the mouse or the keys }
+    property Locked: Boolean read FLocked write FLocked;
     property OnWheel: TDesignWheelEvent read FOnWheel write FOnWheel;
     { the form changed (moved, resized, added, deleted) }
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
@@ -489,7 +500,9 @@ begin
   var DeltaY := case AKey of VK_UP: -1; VK_DOWN: 1; else 0;
   if (DeltaX <> 0) or (DeltaY <> 0) then
   begin
-    if ACtrl and AShift then
+    if FLocked and (ACtrl or AShift) then
+      Exit
+    else if ACtrl and AShift then
       MoveSelected(DeltaX * FGrid, DeltaY * FGrid)
     else if ACtrl then
       MoveSelected(DeltaX, DeltaY)
@@ -607,7 +620,7 @@ begin
       else
       begin
         var Hit := DesignedControl(AForm.ControlAt(X, Y));
-        FHandle := HandleAt(X, Y);
+        FHandle := if FLocked then -1 else HandleAt(X, Y);
         if FHandle >= 0 then
           FDrag := ddResize
         else if (AWParam and ShiftKeyFlag) <> 0 then
@@ -632,7 +645,7 @@ begin
           { on a selected one, the whole selection moves }
           if not IsSelected(Hit) then
             Select(Hit);
-          FDrag := ddMove;
+          FDrag := if FLocked then ddNone else ddMove;
         end;
         if FDrag in [ddMove, ddResize] then
         begin
@@ -826,6 +839,70 @@ end;
 
 procedure TFormDesigner.AlignSelection(AHow: TDesignAlign);
 begin
+  if AHow in [daCenterInWindowAcross, daCenterInWindowDown] then
+  begin
+    { each in the middle of its parent }
+    for var Index := 0 to SelectionCount - 1 do
+    begin
+      var Control := Selection[Index];
+      if Control.Parent = nil then
+        Continue;
+      if AHow = daCenterInWindowAcross then
+        Control.SetBounds((Control.Parent.Width - Control.Width) / 2, Control.Top, Control.Width, Control.Height)
+      else
+        Control.SetBounds(Control.Left, (Control.Parent.Height - Control.Height) / 2, Control.Width, Control.Height);
+    end;
+    if SelectionCount > 0 then
+      NotifyChange;
+    Exit;
+  end;
+  if AHow in [daSpaceAcross, daSpaceDown] then
+  begin
+    { the first and the last stay, the gaps between them all the same }
+    if SelectionCount < 3 then
+      Exit;
+    var Ordered := TList.Create;
+    try
+      for var Index := 0 to SelectionCount - 1 do
+        Ordered.Add(Selection[Index]);
+      { by where they start, across or down }
+      for var Outer := 1 to Ordered.Count - 1 do
+        for var Inner := Outer downto 1 do
+        begin
+          var Before := TControl(Ordered[Inner - 1]);
+          var After := TControl(Ordered[Inner]);
+          if (if AHow = daSpaceAcross then Before.Left <= After.Left else Before.Top <= After.Top) then
+            Break;
+          Ordered.Exchange(Inner - 1, Inner);
+        end;
+      var Total: Single := 0;
+      for var Index := 0 to Ordered.Count - 1 do
+        Total := Total + (if AHow = daSpaceAcross then TControl(Ordered[Index]).Width else TControl(Ordered[Index]).Height);
+      var First := TControl(Ordered[0]);
+      var Last := TControl(Ordered[Ordered.Count - 1]);
+      var Span := if AHow = daSpaceAcross then Last.Left + Last.Width - First.Left else Last.Top + Last.Height - First.Top;
+      var Gap := (Span - Total) / (Ordered.Count - 1);
+      var At := if AHow = daSpaceAcross then First.Left else First.Top;
+      for var Index := 0 to Ordered.Count - 1 do
+      begin
+        var Control := TControl(Ordered[Index]);
+        if AHow = daSpaceAcross then
+        begin
+          Control.SetBounds(At, Control.Top, Control.Width, Control.Height);
+          At := At + Control.Width + Gap;
+        end
+        else
+        begin
+          Control.SetBounds(Control.Left, At, Control.Width, Control.Height);
+          At := At + Control.Height + Gap;
+        end;
+      end;
+    finally
+      Ordered.Free;
+    end;
+    NotifyChange;
+    Exit;
+  end;
   if SelectionCount < 2 then
     Exit;
   for var Index := 1 to SelectionCount - 1 do
@@ -843,6 +920,55 @@ begin
     end;
     Control.SetBounds(Left, Top, Control.Width, Control.Height);
   end;
+  NotifyChange;
+end;
+
+procedure TFormDesigner.SizeSelectionTo(AWidth, AHeight: Single);
+begin
+  for var Index := 0 to SelectionCount - 1 do
+  begin
+    var Control := Selection[Index];
+    Control.SetBounds(Control.Left, Control.Top, if AWidth > 0 then AWidth else Control.Width,
+      if AHeight > 0 then AHeight else Control.Height);
+  end;
+  if SelectionCount > 0 then
+    NotifyChange;
+end;
+
+procedure TFormDesigner.ScaleSelection(APercent: Integer);
+begin
+  if APercent <= 0 then
+    Exit;
+  var Targets := TList.Create;
+  try
+    if SelectionCount > 0 then
+      for var Index := 0 to SelectionCount - 1 do
+        Targets.Add(Selection[Index])
+    else
+      for var Index := 0 to FForm.ComponentCount - 1 do
+        if (FForm.Components[Index] is TControl) and not IsInherited(FForm.Components[Index]) then
+          Targets.Add(FForm.Components[Index]);
+    for var Index := 0 to Targets.Count - 1 do
+    begin
+      var Control := TControl(Targets[Index]);
+      Control.SetBounds(Round(Control.Left * APercent / 100), Round(Control.Top * APercent / 100),
+        Round(Control.Width * APercent / 100), Round(Control.Height * APercent / 100));
+    end;
+  finally
+    Targets.Free;
+  end;
+  NotifyChange;
+end;
+
+procedure TFormDesigner.FlipChildren(AAll: Boolean);
+begin
+  for var Index := 0 to FForm.ComponentCount - 1 do
+    if (FForm.Components[Index] is TControl) and not IsInherited(FForm.Components[Index]) then
+    begin
+      var Control := TControl(FForm.Components[Index]);
+      if Assigned(Control.Parent) and (AAll or IsSelected(Control)) then
+        Control.SetBounds(Control.Parent.Width - Control.Left - Control.Width, Control.Top, Control.Width, Control.Height);
+    end;
   NotifyChange;
 end;
 

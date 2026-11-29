@@ -254,6 +254,10 @@ type
     function ReadProjectSetting(const AFolder, AName: string): string;
     procedure WriteProjectSettings(const AFolder, AMain, APaths, AScopes: string);
     procedure ProjectOptionsDialog;
+    { Delphi's Project | Information: the project's source lines and units, the last build's state and
+      program size; as name/value lines (for the dialog and for tests) }
+    function ProjectInformation: TArray<string>;
+    procedure ProjectInformationDialog;
     { Delphi on save: an event handler the form names whose body is still empty goes (its declaration,
       its body, the form's link to it); the unit's open text is changed, the form too }
     procedure RemoveEmptyHandlers(AEditor: TSCCodeEditor; const AUnitFile: string);
@@ -888,6 +892,7 @@ begin
   else if AId = 'file.save' then Result := procedure begin SaveActive; end
   else if AId = 'file.saveAll' then Result := procedure begin SaveAll; end
   else if AId = 'file.exit' then Result := procedure begin Close; end
+  else if AId = 'project.information' then Result := procedure begin ProjectInformationDialog; end
   else if AId = 'project.syntaxCheck' then Result := procedure begin SaveAll; BuildProject('check'); end
   else if (AId = 'project.compile') or (AId = 'project.build') then
     Result := procedure begin SaveAll; BuildProject; end
@@ -2310,6 +2315,48 @@ begin
     Exit;
   Editor.TextPosition := GetPosition(BookmarkAt[AIndex].Column - 1, BookmarkAt[AIndex].Line - 1);
   Editor.SetFocus;
+end;
+
+function TIdeShell.ProjectInformation: TArray<string>;
+begin
+  var Units := SearchFiles('*.pas;*.dpr', FFolder);
+  var LineCount := 0;
+  for var FileName in Units do
+    Inc(LineCount, Length(UnitText(FileName).Split([#10])));
+  var State := if LastOutput = '' then '-' else if LastBuildOk then SRes(@SInfoSucceeded) else SRes(@SInfoFailed);
+  var Size := '-';
+  if (LastOutput <> '') and FileExists(LastOutput) then
+    Size := FormatFloat('#,##0', TFile.GetSize(LastOutput)) + ' bytes';
+  Result := [SRes(@SInfoUnits) + '=' + IntToStr(Length(Units)), SRes(@SInfoLines) + '=' + FormatFloat('#,##0', LineCount),
+    SRes(@SInfoState) + '=' + State, SRes(@SInfoFileSize) + '=' + Size,
+    SRes(@SInfoOutput) + '=' + (if LastOutput = '' then '-' else LastOutput)];
+end;
+
+procedure TIdeShell.ProjectInformationDialog;
+begin
+  if FFolder = '' then
+    Exit;
+  var Lines := ProjectInformation;
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdProjectInformation)) + ' - ' +
+    ExtractFileName(ExcludeTrailingPathDelimiter(FFolder)), 520, 80 + Length(Lines) * 26);
+  try
+    for var Index := 0 to High(Lines) do
+    begin
+      var At := Pos('=', Lines[Index]);
+      var Name := TSCLabel.Create(Dialog);
+      Name.Parent := Dialog;
+      Name.Caption := Copy(Lines[Index], 1, At - 1);
+      Name.SetBounds(16, 16 + Index * 26, 140, 20);
+      var Value := TSCLabel.Create(Dialog);
+      Value.Parent := Dialog;
+      Value.Caption := Copy(Lines[Index], At + 1, MaxInt);
+      Value.SetBounds(160, 16 + Index * 26, 340, 20);
+    end;
+    DialogButtons(Dialog);
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
+  end;
 end;
 
 procedure TIdeShell.SelectAllInDesign(ADesign: TDesign);
@@ -3985,6 +4032,8 @@ begin
       Shell.BuildProject('check');
       Check('syntax check', Shell.LastBuildOk, IntToStr(Length(Shell.FDiagnostics)));
       var Built := ExecuteCommand('ide.build');
+      var Information := string.Join('|', Shell.ProjectInformation);
+      Check('project information', Information.Contains('=' + SRes(@SInfoSucceeded)) and Information.Contains(' bytes'), Information);
       Check('api build', Pos('"ok":true', Built) > 0, Copy(Built, 1, 160));
       { File: a new form (unit + form file, in the designer), a new unit; closing tabs }
       var DesignsBefore := Length(Shell.Designs);

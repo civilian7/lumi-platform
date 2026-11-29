@@ -24,10 +24,10 @@ interface
 
 uses
   SysUtils, Classes, TypInfo, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse,
-  Win32.Macros, UI.Styles, UI.Graphics, UI.Controls, UI.FormFile, UI.Commands;
+  Win32.Graphics.Gdi, Win32.Macros, UI.Styles, UI.Graphics, UI.Controls, UI.FormFile, UI.Commands;
 
 type
-  TDesignDrag = (ddNone, ddMove, ddResize);
+  TDesignDrag = (ddNone, ddMove, ddResize, ddPlace);
 
   TFormDesigner = class(TDesigner)
   private
@@ -37,6 +37,7 @@ type
     FDrag: TDesignDrag;
     FDragMoved: Boolean;
     FDragX, FDragY: Single;
+    FPlaceX, FPlaceY: Single;
     FStartLeft, FStartTop, FStartWidth, FStartHeight: Single;
     FInherited: TStringList;
     FGrid: Single;
@@ -183,10 +184,15 @@ begin
     WM_LBUTTONDOWN:
       if Assigned(FPlaceClass) then
       begin
-        { place the palette's class where the click is, on the form }
-        var Placed := FPlaceClass;
-        FPlaceClass := nil;
-        AddControl(Placed, nil, X, Y);
+        { the palette's class: a click places it there at its own size, a drag gives it the
+          dragged rectangle (Delphi) }
+        FDrag := ddPlace;
+        FDragX := X;
+        FDragY := Y;
+        FPlaceX := X;
+        FPlaceY := Y;
+        if AForm.Handle <> 0 then
+          SetCapture(AForm.Handle);
       end
       else
       begin
@@ -217,8 +223,27 @@ begin
         if Assigned(FSelected) and Assigned(FOnDefaultAction) then
           FOnDefaultAction(Self);
       end;
+    WM_SETCURSOR:
+      begin
+        { placing: a cross; over the selection's size handle: the size arrows }
+        var Point: TPoint;
+        GetCursorPos(Point);
+        ScreenToClient(AForm.Handle, Point);
+        if Assigned(FPlaceClass) or (FDrag = ddPlace) then
+          SetCursor(LoadCursorW(0, PWideChar(IDC_CROSS)))
+        else if (FDrag = ddResize) or OnHandle(Point.X / AForm.Scale, Point.Y / AForm.Scale) then
+          SetCursor(LoadCursorW(0, PWideChar(IDC_SIZENWSE)))
+        else
+          Result := False;
+      end;
     WM_MOUSEMOVE:
-      if (FDrag <> ddNone) and Assigned(FSelected) then
+      if FDrag = ddPlace then
+      begin
+        FPlaceX := X;
+        FPlaceY := Y;
+        AForm.RequestPaint;
+      end
+      else if (FDrag <> ddNone) and Assigned(FSelected) then
       begin
         var DeltaX := X - FDragX;
         var DeltaY := Y - FDragY;
@@ -234,7 +259,22 @@ begin
         AForm.RequestPaint;
       end;
     WM_LBUTTONUP:
-      if FDrag <> ddNone then
+      if FDrag = ddPlace then
+      begin
+        FDrag := ddNone;
+        ReleaseCapture;
+        var Placed := FPlaceClass;
+        FPlaceClass := nil;
+        var Left := if X < FDragX then X else FDragX;
+        var Top := if Y < FDragY then Y else FDragY;
+        var Added := AddControl(Placed, nil, Left, Top);
+        if (Abs(X - FDragX) >= FGrid) and (Abs(Y - FDragY) >= FGrid) then
+        begin
+          Added.SetBounds(Added.Left, Added.Top, Snap(Abs(X - FDragX)), Snap(Abs(Y - FDragY)));
+          NotifyChange;
+        end;
+      end
+      else if FDrag <> ddNone then
       begin
         FDrag := ddNone;
         ReleaseCapture;
@@ -354,6 +394,13 @@ end;
 
 procedure TFormDesigner.PaintOverlay(AForm: TWinControl; ACanvas: TCanvas);
 begin
+  { placing by a drag: the rectangle it will get }
+  if FDrag = ddPlace then
+  begin
+    var Left := if FPlaceX < FDragX then FPlaceX else FDragX;
+    var Top := if FPlaceY < FDragY then FPlaceY else FDragY;
+    ACanvas.FrameRect(Left, Top, Abs(FPlaceX - FDragX), Abs(FPlaceY - FDragY), SelectionColor);
+  end;
   { the inherited components, marked }
   for var Index := 0 to FForm.ComponentCount - 1 do
     if (FForm.Components[Index] is TControl) and IsInherited(FForm.Components[Index]) and

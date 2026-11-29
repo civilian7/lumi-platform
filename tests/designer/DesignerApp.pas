@@ -137,6 +137,17 @@ begin
   Check(Designer.DeleteSelected and (Form.FindComponent('Button1') = nil) and (Pos('Button1', Designer.Save) = 0),
     'delete: gone from the form and the file', '');
 
+  { the palette: a class picked, a drag on the form places one in the dragged rectangle; a click,
+    at its own size; a new label shows its name }
+  Designer.PlaceClass := TLabel;
+  Drag(200, 120, 300, 160);
+  var Dragged := Form.FindComponent('Label1') as TLabel;
+  Check(Assigned(Dragged) and (Dragged.Left = 200) and (Dragged.Top = 120) and (Dragged.Width = 100) and
+    (Dragged.Height = 40) and (Dragged.Caption = 'Label1') and (Designer.PlaceClass = nil) and (Designer.Selected = Dragged),
+    'place: a drag gives the rectangle, the caption is the name',
+    if Assigned(Dragged) then Format('%g,%g %gx%g', [Dragged.Left, Dragged.Top, Dragged.Width, Dragged.Height]) else 'none');
+  Designer.DeleteSelected;
+
   { the selection is drawn: the frame left of the edit }
   Designer.Select(Form.NameEdit);
   var Shot := ChangeFileExt(ParamStr(1), '.bmp');

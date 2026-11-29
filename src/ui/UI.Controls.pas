@@ -1167,8 +1167,14 @@ begin
   AHandled := True;
   Result := 0;
   if Assigned(FDesigner) and (((AMsg >= WM_MOUSEFIRST) and (AMsg <= WM_MOUSELAST)) or
-    ((AMsg >= WM_KEYFIRST) and (AMsg <= WM_KEYLAST))) and FDesigner.IsDesignMsg(Self, AMsg, AWParam, ALParam) then
+    ((AMsg >= WM_KEYFIRST) and (AMsg <= WM_KEYLAST)) or (AMsg = WM_SETCURSOR)) and
+    FDesigner.IsDesignMsg(Self, AMsg, AWParam, ALParam) then
+  begin
+    { the designer set the cursor: stop there }
+    if AMsg = WM_SETCURSOR then
+      Result := 1;
     Exit;
+  end;
   if (AMsg = WM_GETOBJECT) and Assigned(AutomationGetObject) and AutomationGetObject(Self, AWParam, ALParam, Result) then
     Exit;
   case AMsg of

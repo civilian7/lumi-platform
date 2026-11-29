@@ -26,7 +26,7 @@ program lumiStudio;
 uses
   SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
   UI.CommandServer, UI.IdeServices, Net.Json, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -1285,6 +1285,29 @@ begin
     BottomDock.Top := EditorArea.ClientHeight;
   end;
   BottomDock.Docking.ShowPanel(AId);
+end;
+
+type
+  { hides the splash when its time is up }
+  TSplashCloser = class(TComponent)
+  public
+    Timer: UI.Timers.TTimer;
+    procedure Tick(Sender: TObject);
+  end;
+
+procedure TSplashCloser.Tick(Sender: TObject);
+begin
+  Timer.Enabled := False;
+  Vcl.Forms.TForm(Owner).Hide;
+end;
+
+{ the splash says the next step and is painted before the step runs }
+procedure SplashStep(ASplash: TIdeSplash; const AText: string);
+begin
+  if ASplash = nil then
+    Exit;
+  ASplash.Status := AText;
+  UI.Forms.Application.ProcessMessages;
 end;
 
 procedure TIdeShell.ShowWelcome;
@@ -4375,6 +4398,25 @@ begin
   { the language: PILOT_LANG, else the system's UI language }
   var Language := GetEnvironmentVariable('PILOT_LANG');
   ChangeLanguage(if Language <> '' then Language else SystemLanguageCode);
+  { Delphi's splash: up while the IDE builds itself and opens the project (not in a test run) }
+  var Splash: TIdeSplash := nil;
+  var SplashWindow: Vcl.Forms.TForm := nil;
+  if not ((ParamCount >= 1) and SameText(ExtractFileExt(ParamStr(1)), '.bmp')) then
+  begin
+    SplashWindow := Vcl.Forms.TForm.CreateNew(nil);
+    SplashWindow.BorderStyle := bsNone;
+    SplashWindow.FormStyle := fsStayOnTop;
+    SplashWindow.Position := poScreenCenter;
+    SplashWindow.SetBounds(0, 0, 560, 320);
+    Splash := TIdeSplash.Create(SplashWindow);
+    Splash.Parent := SplashWindow;
+    Splash.Align := alClient;
+    Splash.Title := ProductName;
+    Splash.Codename := ProductCodename;
+    Splash.Detail := Format(SRes(@SSplashBuild), [FormatDateTime('yyyy-mm-dd', FileDateToDateTime(FileAge(ParamStr(0))))]);
+    SplashWindow.Show;
+    SplashStep(Splash, SRes(@SSplashStarting));
+  end;
   Shell.Build;
   { the IDE's component editors (Delphi's design packages register theirs) }
   RegisterComponentEditor(UI.StdCtrls.TImage, TImageEditor);
@@ -4944,9 +4986,12 @@ begin
       Halt(1);
     Exit;
   end;
+  SplashStep(Splash, SRes(@SSplashOptions));
   Shell.Show;
   Shell.LoadOptions;
   { a folder named on the command line; else the last session (Delphi reopens its last project) }
+  SplashStep(Splash, Format(SRes(@SSplashProject), [if ParamCount >= 1 then ExtractFileName(ExcludeTrailingPathDelimiter(ParamStr(1)))
+    else '']));
   if ParamCount >= 1 then
     Shell.OpenFolder(ParamStr(1))
   else if not Shell.RestoreSession then
@@ -4955,11 +5000,23 @@ begin
   Shell.ShowWelcome;
   { other programs reach the IDE: a named pipe and local HTTP, found through
     %LOCALAPPDATA%\Lumi\ide\<pid>.json (lumi ide call ...) }
+  SplashStep(Splash, SRes(@SSplashPlugins));
   Shell.LoadPlugins;
   StartCommandPipe(CommandPipeName('lumi-ide'));
   StartCommandHttp(0);
   RegisterCommandInstance('ide');
+  { the splash stays a moment over the IDE (the start is quicker than the eye), then goes by a timer -
+    the IDE runs meanwhile }
+  if Assigned(SplashWindow) then
+  begin
+    var Closer := TSplashCloser.Create(SplashWindow);
+    Closer.Timer := UI.Timers.TTimer.Create(SplashWindow);
+    Closer.Timer.Interval := 1200;
+    Closer.Timer.OnTimer := Closer.Tick;
+    Closer.Timer.Enabled := True;
+  end;
   Application.Run;
+  SplashWindow.Free;
   { the folder and the open files, for the next start }
   Shell.SaveSession;
   StopCommandServers;

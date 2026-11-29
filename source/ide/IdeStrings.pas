@@ -31,6 +31,11 @@ resourcestring
   SBuildElapsed = '시간';
   SBuildCloseOnSuccess = '성공하면 자동으로 닫기(&A)';
   SBuildFailedCount = '실패: 오류 %d개';
+  SSplashBuild = '빌드 %s';
+  SSplashStarting = '시작하는 중...';
+  SSplashOptions = '설정 읽는 중...';
+  SSplashProject = '프로젝트 여는 중... %s';
+  SSplashPlugins = '플러그인 불러오는 중...';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -157,7 +162,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..122] of TSCResStringItem = (
+  IdeStringItems: array[0..127] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -173,6 +178,11 @@ const
     (Res: @SBuildElapsed; Name: 'SBuildElapsed'),
     (Res: @SBuildCloseOnSuccess; Name: 'SBuildCloseOnSuccess'),
     (Res: @SBuildFailedCount; Name: 'SBuildFailedCount'),
+    (Res: @SSplashBuild; Name: 'SSplashBuild'),
+    (Res: @SSplashStarting; Name: 'SSplashStarting'),
+    (Res: @SSplashOptions; Name: 'SSplashOptions'),
+    (Res: @SSplashProject; Name: 'SSplashProject'),
+    (Res: @SSplashPlugins; Name: 'SSplashPlugins'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

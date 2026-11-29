@@ -389,6 +389,8 @@ end;
 
 const
   SnapDistance = 5;
+  { Delphi's snap spacing: between siblings and in from the parent's edges }
+  SnapSpacing = 8;
 
 procedure TFormDesigner.SnapToSiblings(AControl: TControl; var ALeft, ATop, AWidth, AHeight: Single; AMoveLeft,
   AMoveTop, AMoveRight, AMoveBottom: Boolean);
@@ -440,6 +442,60 @@ begin
         SiblingY := Sibling;
       end;
     end;
+    { Delphi's spacing lines: SnapSpacing apart from a sibling, beside it or under it }
+    if AMoveLeft and (Abs(Sibling.Left + Sibling.Width + SnapSpacing - ALeft) < Abs(BestX)) then
+    begin
+      BestX := Sibling.Left + Sibling.Width + SnapSpacing - ALeft;
+      GuideX := Sibling.Left + Sibling.Width + SnapSpacing;
+      SiblingX := Sibling;
+    end;
+    if AMoveRight and (Abs(Sibling.Left - SnapSpacing - (ALeft + AWidth)) < Abs(BestX)) then
+    begin
+      BestX := Sibling.Left - SnapSpacing - (ALeft + AWidth);
+      GuideX := Sibling.Left - SnapSpacing;
+      SiblingX := Sibling;
+    end;
+    if AMoveTop and (Abs(Sibling.Top + Sibling.Height + SnapSpacing - ATop) < Abs(BestY)) then
+    begin
+      BestY := Sibling.Top + Sibling.Height + SnapSpacing - ATop;
+      GuideY := Sibling.Top + Sibling.Height + SnapSpacing;
+      SiblingY := Sibling;
+    end;
+    if AMoveBottom and (Abs(Sibling.Top - SnapSpacing - (ATop + AHeight)) < Abs(BestY)) then
+    begin
+      BestY := Sibling.Top - SnapSpacing - (ATop + AHeight);
+      GuideY := Sibling.Top - SnapSpacing;
+      SiblingY := Sibling;
+    end;
+  end;
+  { and the parent's margins: SnapSpacing in from its edges }
+  var Margins: array[0..1] of Single;
+  Margins[0] := SnapSpacing;
+  Margins[1] := Parent.Width - SnapSpacing;
+  if AMoveLeft and (Abs(Margins[0] - ALeft) < Abs(BestX)) then
+  begin
+    BestX := Margins[0] - ALeft;
+    GuideX := Margins[0];
+    SiblingX := nil;
+  end;
+  if AMoveRight and (Abs(Margins[1] - (ALeft + AWidth)) < Abs(BestX)) then
+  begin
+    BestX := Margins[1] - (ALeft + AWidth);
+    GuideX := Margins[1];
+    SiblingX := nil;
+  end;
+  Margins[1] := Parent.Height - SnapSpacing;
+  if AMoveTop and (Abs(Margins[0] - ATop) < Abs(BestY)) then
+  begin
+    BestY := Margins[0] - ATop;
+    GuideY := Margins[0];
+    SiblingY := nil;
+  end;
+  if AMoveBottom and (Abs(Margins[1] - (ATop + AHeight)) < Abs(BestY)) then
+  begin
+    BestY := Margins[1] - (ATop + AHeight);
+    GuideY := Margins[1];
+    SiblingY := nil;
   end;
   var OriginX: Single := 0;
   var OriginY: Single := 0;
@@ -457,8 +513,8 @@ begin
     end
     else
       AWidth := AWidth + BestX;
-    var Top := Min(ATop, SiblingX.Top);
-    var Bottom := Max(ATop + AHeight, SiblingX.Top + SiblingX.Height);
+    var Top := if Assigned(SiblingX) then Min(ATop, SiblingX.Top) else ATop;
+    var Bottom := if Assigned(SiblingX) then Max(ATop + AHeight, SiblingX.Top + SiblingX.Height) else ATop + AHeight;
     FGuides := FGuides + [OriginX + GuideX, OriginY + Top, OriginX + GuideX, OriginY + Bottom];
   end;
   if Abs(BestY) <= SnapDistance then
@@ -472,8 +528,8 @@ begin
     end
     else
       AHeight := AHeight + BestY;
-    var Left := Min(ALeft, SiblingY.Left);
-    var Right := Max(ALeft + AWidth, SiblingY.Left + SiblingY.Width);
+    var Left := if Assigned(SiblingY) then Min(ALeft, SiblingY.Left) else ALeft;
+    var Right := if Assigned(SiblingY) then Max(ALeft + AWidth, SiblingY.Left + SiblingY.Width) else ALeft + AWidth;
     FGuides := FGuides + [OriginX + Left, OriginY + GuideY, OriginX + Right, OriginY + GuideY];
   end;
 end;

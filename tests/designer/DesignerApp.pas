@@ -142,6 +142,13 @@ begin
   Designer.Select(Form.NameEdit);
   Form.NameEdit.SetBounds(EditLeftNow, EditTopNow, Form.NameEdit.Width, Form.NameEdit.Height);
   Check(Snapped = LabelLeftNow, 'snap lines: an edge meets a sibling''s', Format('%g (label %g)', [Snapped, LabelLeftNow]));
+  { spacing: dropped 3 past the label's bottom + 8, the edit's top snaps to 8 under the label }
+  var Wanted := Form.NameLabel.Top + Form.NameLabel.Height + 8;
+  Drag(EditLeftNow + 40, EditTopNow + 12, EditLeftNow + 40, Wanted + 3 + 12);
+  var SpacedTop := Form.NameEdit.Top;
+  Designer.Select(Form.NameEdit);
+  Form.NameEdit.SetBounds(EditLeftNow, EditTopNow, Form.NameEdit.Width, Form.NameEdit.Height);
+  Check(SpacedTop = Wanted, 'snap lines: spacing under a sibling', Format('%g (wanted %g)', [SpacedTop, Wanted]));
   { Delphi's keys: Ctrl+arrow moves one pixel, an arrow selects the neighbour, Esc the parent }
   Designer.KeyDown(VK_RIGHT, False, True, False);
   var MovedByKey := Form.NameEdit.Left = 41;

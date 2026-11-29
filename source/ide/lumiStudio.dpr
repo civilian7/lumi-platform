@@ -26,7 +26,7 @@ program lumiStudio;
 uses
   mormot.core.base, mormot.core.unicode, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, IdeToolPalette, IdeDesignArea, IdeWelcomePage, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
   UI.CommandServer, UI.IdeServices, mormot.core.variants, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -73,8 +73,14 @@ type
   { a list to choose from (View | Units, Forms): double click or Enter chooses, Esc cancels }
   TListChoice = class
     Dialog: Vcl.Forms.TForm;
+    Filter: TSCEdit;
     List: TSCListBox;
     Chosen: Integer;
+    { every item, and the indexes of the ones the filter lets through (the list's rows) }
+    Names: TArray<string>;
+    Shown: TArray<Integer>;
+    procedure Refill;
+    procedure FilterChange(Sender: TObject);
     procedure ItemDblClick(ASender: TObject; AIndex: Integer);
     procedure DialogKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
   end;
@@ -96,6 +102,10 @@ type
     function RecentFile: string;
     function RecentProjects: TArray<string>;
     procedure AddRecent(const AFolder: string);
+    { the last session (%LOCALAPPDATA%\Lumi\lumiStudio\session.txt): the folder, then the open files,
+      the one in front marked with '>' }
+    procedure SaveSession;
+    function RestoreSession: Boolean;
     { the welcome page is a file the user changes (not closed like Delphi's): welcome.json }
     function WelcomeUserFile: string;
     function WelcomeSpecFile: string;
@@ -892,6 +902,45 @@ begin
     for var Line in TFile.ReadAllLines(RecentFile, TEncoding.UTF8) do
       if (Trim(Line) <> '') and DirectoryExists(Trim(Line)) then
         Result := Result + [Trim(Line)];
+end;
+
+procedure TIdeShell.SaveSession;
+begin
+  if UI.Forms.Application.Unattended or (FFolder = '') then
+    Exit;
+  var Lines: TArray<string> := [FFolder];
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if (Tabs.Pages[Index].Hint <> '') and FileExists(Tabs.Pages[Index].Hint) then
+      Lines := Lines + [(if Tabs.Pages[Index] = Tabs.ActivePage then '>' else '') + Tabs.Pages[Index].Hint];
+  ForceDirectories(ExtractFilePath(RecentFile));
+  TFile.WriteAllLines(ExtractFilePath(RecentFile) + 'session.txt', Lines, TEncoding.UTF8);
+end;
+
+function TIdeShell.RestoreSession: Boolean;
+begin
+  Result := False;
+  var SessionFile := ExtractFilePath(RecentFile) + 'session.txt';
+  if UI.Forms.Application.Unattended or not FileExists(SessionFile) then
+    Exit;
+  var Lines := TFile.ReadAllLines(SessionFile, TEncoding.UTF8);
+  if (Length(Lines) = 0) or not DirectoryExists(Lines[0]) then
+    Exit;
+  OpenFolder(Lines[0]);
+  var Front := '';
+  for var Index := 1 to High(Lines) do
+  begin
+    var FileName := Lines[Index];
+    if FileName.StartsWith('>') then
+    begin
+      FileName := Copy(FileName, 2, MaxInt);
+      Front := FileName;
+    end;
+    if FileExists(FileName) then
+      OpenFile(FileName);
+  end;
+  if Front <> '' then
+    OpenFile(Front);
+  Result := True;
 end;
 
 procedure TIdeShell.AddRecent(const AFolder: string);
@@ -2160,24 +2209,72 @@ begin
   Result := True;
 end;
 
+{ Delphi's list dialogs filter as you type: part of the name, or a mask with * and ? }
+procedure TListChoice.Refill;
+begin
+  var Mask := Trim(Filter.Text);
+  List.Items.BeginUpdate;
+  try
+    List.Items.Clear;
+    Shown := nil;
+    for var Index := 0 to High(Names) do
+    begin
+      var Name := ExtractFileName(Names[Index]);
+      var Passes := (Mask = '') or
+        (if (Pos('*', Mask) > 0) or (Pos('?', Mask) > 0) then MatchesMask(Name, Mask) else Pos(LowerCase(Mask), LowerCase(Name)) > 0);
+      if Passes then
+      begin
+        List.Items.Add(Name);
+        Shown := Shown + [Index];
+      end;
+    end;
+  finally
+    List.Items.EndUpdate;
+  end;
+  if Length(Shown) > 0 then
+    List.SelectedIndex := 0;
+end;
+
+procedure TListChoice.FilterChange(Sender: TObject);
+begin
+  Refill;
+end;
+
 procedure TListChoice.ItemDblClick(ASender: TObject; AIndex: Integer);
 begin
-  Chosen := AIndex;
+  if (AIndex >= 0) and (AIndex <= High(Shown)) then
+    Chosen := Shown[AIndex];
   Dialog.ModalResult := mrOk;
 end;
 
 procedure TListChoice.DialogKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
-  if Key = VK_RETURN then
-  begin
-    Chosen := List.SelectedIndex;
-    Dialog.ModalResult := mrOk;
-    Key := 0;
-  end
-  else if Key = VK_ESCAPE then
-  begin
-    Dialog.ModalResult := mrCancel;
-    Key := 0;
+  case Key of
+    VK_RETURN:
+      begin
+        if (List.SelectedIndex >= 0) and (List.SelectedIndex <= High(Shown)) then
+          Chosen := Shown[List.SelectedIndex];
+        Dialog.ModalResult := mrOk;
+        Key := 0;
+      end;
+    VK_ESCAPE:
+      begin
+        Dialog.ModalResult := mrCancel;
+        Key := 0;
+      end;
+    { the arrows move in the list while typing in the filter }
+    VK_UP:
+      begin
+        if List.SelectedIndex > 0 then
+          List.SelectedIndex := List.SelectedIndex - 1;
+        Key := 0;
+      end;
+    VK_DOWN:
+      begin
+        if List.SelectedIndex < High(Shown) then
+          List.SelectedIndex := List.SelectedIndex + 1;
+        Key := 0;
+      end;
   end;
 end;
 
@@ -2209,14 +2306,17 @@ begin
     Choice.Dialog.SetBounds(0, 0, 360, 420);
     Choice.Dialog.KeyPreview := True;
     Choice.Dialog.OnKeyDown := Choice.DialogKeyDown;
+    Choice.Filter := TSCEdit.Create(Choice.Dialog);
+    Choice.Filter.Parent := Choice.Dialog;
+    Choice.Filter.Align := alTop;
+    Choice.Filter.OnChange := Choice.FilterChange;
     Choice.List := TSCListBox.Create(Choice.Dialog);
     Choice.List.Parent := Choice.Dialog;
     Choice.List.Align := alClient;
-    for var Item in AItems do
-      Choice.List.Items.Add(ExtractFileName(Item));
+    Choice.Names := AItems;
+    Choice.Refill;
     Choice.List.OnDblClickItem := Choice.ItemDblClick;
-    if Length(AItems) > 0 then
-      Choice.List.SelectedIndex := 0;
+    Choice.Dialog.ActiveControl := Choice.Filter;
     if Choice.Dialog.ShowModal = mrOk then
       Result := Choice.Chosen;
   finally
@@ -2486,6 +2586,26 @@ begin
         PaletteFiltered.StartsWith('TEdit') and (PaletteMasked = 'TCheckBox,TGroupBox') and
         not PaletteFolded.Contains('TLabel') and PaletteFolded.StartsWith('[Standard],[Additional]'),
         PaletteAll + ' | ' + PaletteFiltered + ' | ' + PaletteMasked + ' | ' + PaletteFolded);
+      { the list dialogs' filter: part of the name, or a mask }
+      var Probe := TListChoice.Create;
+      Probe.Dialog := Vcl.Forms.TForm.CreateNew(nil);
+      try
+        Probe.Filter := TSCEdit.Create(Probe.Dialog);
+        Probe.Filter.Parent := Probe.Dialog;
+        Probe.List := TSCListBox.Create(Probe.Dialog);
+        Probe.List.Parent := Probe.Dialog;
+        Probe.Names := ['p\Form1.pas', 'p\Unit2.pas', 'p\Main.pas'];
+        Probe.Filter.Text := 'form';
+        Probe.Refill;
+        var ByPart := Probe.List.Items.Count;
+        Probe.Filter.Text := 'u*';
+        Probe.Refill;
+        Check('list filter', (ByPart = 1) and (Probe.List.Items.Count = 1) and (Probe.Shown[0] = 1),
+          Format('%d %d', [ByPart, Probe.List.Items.Count]));
+      finally
+        Probe.Dialog.Free;
+        Probe.Free;
+      end;
       { the welcome page: its tab in front, links that are the File menu's commands }
       ExecuteCommand('view.welcomePage');
       var TabsBeforeClose := Shell.Tabs.PageCount;
@@ -2773,7 +2893,11 @@ begin
     Exit;
   end;
   Shell.Show;
-  Shell.OpenFolder(if ParamCount >= 1 then ParamStr(1) else GetCurrentDir);
+  { a folder named on the command line; else the last session (Delphi reopens its last project) }
+  if ParamCount >= 1 then
+    Shell.OpenFolder(ParamStr(1))
+  else if not Shell.RestoreSession then
+    Shell.OpenFolder(GetCurrentDir);
   { Delphi opens with its Welcome Page in front }
   Shell.ShowWelcome;
   { other programs reach the IDE: a named pipe and local HTTP, found through
@@ -2783,5 +2907,7 @@ begin
   StartCommandHttp(0);
   RegisterCommandInstance('ide');
   Application.Run;
+  { the folder and the open files, for the next start }
+  Shell.SaveSession;
   StopCommandServers;
 end.

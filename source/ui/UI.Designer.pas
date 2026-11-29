@@ -23,7 +23,7 @@ unit UI.Designer;
 interface
 
 uses
-  SysUtils, Classes, TypInfo, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse,
+  SysUtils, Classes, Math, TypInfo, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse,
   Win32.Graphics.Gdi, Win32.Macros, UI.Styles, UI.Graphics, UI.Controls, UI.FormFile, UI.Commands, UI.Clipboard, UI.Forms;
 
 type
@@ -47,6 +47,9 @@ type
     { the size handle being dragged: 0 top-left, then clockwise to 7 left }
     FHandle: Integer;
     FGridVisible: Boolean;
+    FSnapLines: Boolean;
+    { the guides to draw while moving or sizing: x1, y1, x2, y2 in the form's units }
+    FGuides: TArray<Single>;
     FOnWheel: TDesignWheelEvent;
     FStartLeft, FStartTop, FStartWidth, FStartHeight: Single;
     FInherited: TStringList;
@@ -67,6 +70,10 @@ type
     function ContainerAt(X, Y: Single): TControl;
     { a moved selection dropped over another container: into it, where it was on the screen }
     procedure Reparent(ATarget: TControl);
+    { the edges of the control at ALeft, ATop (in its parent) within SnapDistance of a sibling's edge go
+      onto it (Delphi's snap lines); AMoveX/AMoveY: which edges may move (a resize moves one) }
+    procedure SnapToSiblings(AControl: TControl; var ALeft, ATop, AWidth, AHeight: Single; AMoveLeft, AMoveTop,
+      AMoveRight, AMoveBottom: Boolean);
     function Snap(AValue: Single): Single;
     { the component the form owns that holds AControl (the form itself at last) }
     function DesignedControl(AControl: TControl): TControl;
@@ -131,6 +138,8 @@ type
     property Grid: Single read FGrid write FGrid;
     { the grid's dots shown (Delphi: Display grid) }
     property GridVisible: Boolean read FGridVisible write FGridVisible;
+    { Delphi's snap lines: edges meet siblings' edges while moving or sizing (on by default) }
+    property SnapLines: Boolean read FSnapLines write FSnapLines;
     property OnWheel: TDesignWheelEvent read FOnWheel write FOnWheel;
     { the form changed (moved, resized, added, deleted) }
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
@@ -151,6 +160,7 @@ const
   MultiColor: TStyleColor = (Rgb: $808080; A: 1);
   GridColor: TStyleColor = (Rgb: $000000; A: 0.45);
   TipBack: TStyleColor = (Rgb: $202020; A: 0.9);
+  GuideColor: TStyleColor = (Rgb: $0067C0; A: 1);
   TipText: TStyleColor = (Rgb: $FFFFFF; A: 1);
   HandleSize = 6;
   { MK_SHIFT in a mouse message's wParam }
@@ -164,6 +174,7 @@ begin
   FGrid := 4;
   FExtra := TList.Create;
   FGridVisible := True;
+  FSnapLines := True;
   FInherited := TStringList.Create;
   FInherited.CaseSensitive := False;
   FInherited.Sorted := True;
@@ -179,6 +190,7 @@ begin
   FGrid := 4;
   FExtra := TList.Create;
   FGridVisible := True;
+  FSnapLines := True;
   FInherited := TStringList.Create;
   FInherited.CaseSensitive := False;
   FInherited.Sorted := True;
@@ -359,6 +371,97 @@ begin
   end;
 end;
 
+const
+  SnapDistance = 5;
+
+procedure TFormDesigner.SnapToSiblings(AControl: TControl; var ALeft, ATop, AWidth, AHeight: Single; AMoveLeft,
+  AMoveTop, AMoveRight, AMoveBottom: Boolean);
+begin
+  FGuides := nil;
+  var Parent := AControl.Parent;
+  if not FSnapLines or (Parent = nil) then
+    Exit;
+  var BestX: Single := SnapDistance + 1;
+  var BestY: Single := SnapDistance + 1;
+  var GuideX: Single := 0;
+  var GuideY: Single := 0;
+  var Sibling: TControl := nil;
+  var SiblingX, SiblingY: TControl;
+  SiblingX := nil;
+  SiblingY := nil;
+  for var Index := 0 to Parent.ChildCount - 1 do
+  begin
+    Sibling := Parent.Children[Index];
+    if (Sibling = AControl) or IsSelected(Sibling) or not Sibling.Visible then
+      Continue;
+    for var Theirs in [Sibling.Left, Sibling.Left + Sibling.Width] do
+    begin
+      if AMoveLeft and (Abs(Theirs - ALeft) < Abs(BestX)) then
+      begin
+        BestX := Theirs - ALeft;
+        GuideX := Theirs;
+        SiblingX := Sibling;
+      end;
+      if AMoveRight and (Abs(Theirs - (ALeft + AWidth)) < Abs(BestX)) then
+      begin
+        BestX := Theirs - (ALeft + AWidth);
+        GuideX := Theirs;
+        SiblingX := Sibling;
+      end;
+    end;
+    for var Theirs in [Sibling.Top, Sibling.Top + Sibling.Height] do
+    begin
+      if AMoveTop and (Abs(Theirs - ATop) < Abs(BestY)) then
+      begin
+        BestY := Theirs - ATop;
+        GuideY := Theirs;
+        SiblingY := Sibling;
+      end;
+      if AMoveBottom and (Abs(Theirs - (ATop + AHeight)) < Abs(BestY)) then
+      begin
+        BestY := Theirs - (ATop + AHeight);
+        GuideY := Theirs;
+        SiblingY := Sibling;
+      end;
+    end;
+  end;
+  var OriginX: Single := 0;
+  var OriginY: Single := 0;
+  if Parent <> FForm then
+    Parent.FormOrigin(OriginX, OriginY);
+  if Abs(BestX) <= SnapDistance then
+  begin
+    { a move shifts the control, a resize moves the one edge }
+    if AMoveLeft and AMoveRight then
+      ALeft := ALeft + BestX
+    else if AMoveLeft then
+    begin
+      ALeft := ALeft + BestX;
+      AWidth := AWidth - BestX;
+    end
+    else
+      AWidth := AWidth + BestX;
+    var Top := Min(ATop, SiblingX.Top);
+    var Bottom := Max(ATop + AHeight, SiblingX.Top + SiblingX.Height);
+    FGuides := FGuides + [OriginX + GuideX, OriginY + Top, OriginX + GuideX, OriginY + Bottom];
+  end;
+  if Abs(BestY) <= SnapDistance then
+  begin
+    if AMoveTop and AMoveBottom then
+      ATop := ATop + BestY
+    else if AMoveTop then
+    begin
+      ATop := ATop + BestY;
+      AHeight := AHeight - BestY;
+    end
+    else
+      AHeight := AHeight + BestY;
+    var Left := Min(ALeft, SiblingY.Left);
+    var Right := Max(ALeft + AWidth, SiblingY.Left + SiblingY.Width);
+    FGuides := FGuides + [OriginX + Left, OriginY + GuideY, OriginX + Right, OriginY + GuideY];
+  end;
+end;
+
 procedure TFormDesigner.CancelDrag;
 begin
   if FDrag in [ddMove, ddResize] then
@@ -375,6 +478,7 @@ begin
     FPlaceClass := nil;
   FDrag := ddNone;
   FDragMoved := False;
+  FGuides := nil;
   ReleaseCapture;
   FForm.RequestPaint;
 end;
@@ -586,7 +690,12 @@ begin
         var DeltaY := Y - FDragY;
         if FDrag = ddMove then
         begin
-          FSelected.SetBounds(Snap(FStartLeft + DeltaX), Snap(FStartTop + DeltaY), FStartWidth, FStartHeight);
+          var MoveLeft := Snap(FStartLeft + DeltaX);
+          var MoveTop := Snap(FStartTop + DeltaY);
+          var MoveWidth := FStartWidth;
+          var MoveHeight := FStartHeight;
+          SnapToSiblings(FSelected, MoveLeft, MoveTop, MoveWidth, MoveHeight, True, True, True, True);
+          FSelected.SetBounds(MoveLeft, MoveTop, FStartWidth, FStartHeight);
           { the others by the same distance as the first one went }
           for var Index := 0 to FExtra.Count - 1 do
             if Index * 2 + 1 < Length(FExtraStarts) then
@@ -615,7 +724,11 @@ begin
             if FHandle in [0, 6, 7] then NewLeft := NewRight - FGrid else NewRight := NewLeft + FGrid;
           if NewBottom - NewTop < FGrid then
             if FHandle in [0, 1, 2] then NewTop := NewBottom - FGrid else NewBottom := NewTop + FGrid;
-          FSelected.SetBounds(NewLeft, NewTop, NewRight - NewLeft, NewBottom - NewTop);
+          var SizeWidth := NewRight - NewLeft;
+          var SizeHeight := NewBottom - NewTop;
+          SnapToSiblings(FSelected, NewLeft, NewTop, SizeWidth, SizeHeight, FHandle in [0, 6, 7], FHandle in [0, 1, 2],
+            FHandle in [2, 3, 4], FHandle in [4, 5, 6]);
+          FSelected.SetBounds(NewLeft, NewTop, SizeWidth, SizeHeight);
         end;
         if (FSelected.Width < FGrid) or (FSelected.Height < FGrid) then
           FSelected.SetBounds(FSelected.Left, FSelected.Top, if FSelected.Width < FGrid then FGrid else FSelected.Width,
@@ -675,6 +788,8 @@ begin
       begin
         var WasMove := FDrag = ddMove;
         FDrag := ddNone;
+        FGuides := nil;
+        AForm.RequestPaint;
         ReleaseCapture;
         { dropped over another container (Delphi): the selection goes into it }
         if WasMove and FDragMoved then
@@ -1073,6 +1188,17 @@ begin
       Control.FormOrigin(Left, Top);
       ACanvas.FrameRect(Left - 1, Top - 1, Control.Width + 2, Control.Height + 2, InheritedColor);
     end;
+  { the snap lines that hold now }
+  var GuideIndex := 0;
+  while GuideIndex + 3 <= High(FGuides) do
+  begin
+    var X1 := FGuides[GuideIndex];
+    var Y1 := FGuides[GuideIndex + 1];
+    var X2 := FGuides[GuideIndex + 2];
+    var Y2 := FGuides[GuideIndex + 3];
+    ACanvas.FillRect(Min(X1, X2), Min(Y1, Y2), Max(Abs(X2 - X1), 1), Max(Abs(Y2 - Y1), 1), GuideColor);
+    Inc(GuideIndex, 4);
+  end;
   { while moving or sizing: the new bounds beside the selection (Delphi's hint) }
   if (FDrag in [ddMove, ddResize]) and FDragMoved and Assigned(FSelected) then
   begin

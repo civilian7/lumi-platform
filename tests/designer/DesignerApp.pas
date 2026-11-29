@@ -118,6 +118,15 @@ begin
   Check((Form.NameEdit.Width = 220) and (Form.NameEdit.Height = 28) and (Form.NameEdit.Left = 40),
     'resize: the corner square, on the grid', Format('%g x %g', [Form.NameEdit.Width, Form.NameEdit.Height]));
 
+  { snap lines: the edit dragged until its left is 3 from the label's (the grid alone gives 20): 16, the label's }
+  var LabelLeftNow := Form.NameLabel.Left;
+  var EditLeftNow := Form.NameEdit.Left;
+  var EditTopNow := Form.NameEdit.Top;
+  Drag(EditLeftNow + 40, EditTopNow + 12, LabelLeftNow + 3 + 40, EditTopNow + 12);
+  var Snapped := Form.NameEdit.Left;
+  Designer.Select(Form.NameEdit);
+  Form.NameEdit.SetBounds(EditLeftNow, EditTopNow, Form.NameEdit.Width, Form.NameEdit.Height);
+  Check(Snapped = LabelLeftNow, 'snap lines: an edge meets a sibling''s', Format('%g (label %g)', [Snapped, LabelLeftNow]));
   { Delphi's keys: Ctrl+arrow moves one pixel, an arrow selects the neighbour, Esc the parent }
   Designer.KeyDown(VK_RIGHT, False, True, False);
   var MovedByKey := Form.NameEdit.Left = 41;
@@ -179,6 +188,7 @@ begin
     'container: placed inside the panel',
     if Assigned(Box) then Format('%s %g,%g', [Box.Parent.Name, Box.Left, Box.Top]) else 'none');
   { dragged out of the panel onto the form: the form's again, where it was dropped; back in: the panel's }
+  Designer.SnapLines := False;
   Designer.Select(Box);
   Drag(212 + 40, 216 + 12, 212 + 40, 300 + 12);
   var OutParent := Box.Parent;
@@ -186,6 +196,7 @@ begin
   Drag(212 + 40, 300 + 12, 212 + 40, 216 + 12);
   Check((OutParent = Form) and (OutTop = 300) and (Box.Parent = Panel) and (Box.Top = 16),
     'drag: out of a container and into it', Format('%s %g / %s %g', [OutParent.Name, OutTop, Box.Parent.Name, Box.Top]));
+  Designer.SnapLines := True;
   { the clipboard as form text: the panel with its check box copied, pasted - new names, inside each other,
     a grid step lower right }
   Designer.Select(Panel);

@@ -18,8 +18,7 @@ unit Data.Window;
     PUT  <Url>/<key>    <- JSON object (changed rows)
     POST <Url>          <- JSON object (new rows), answers the stored object
 
-  HTTP and JSON are mORMot's (mormot.net.client, TDocVariant). Bodies stay
-  UTF-8 (RawUtf8) end to end; text becomes a string only at the cell.
+  HTTP and JSON are the platform's (Net.Http.Client, Net.Json).
 
   Retrieve and Update run on a worker thread (unleashed `async`); the UI never
   waits. Completion events fire on the main thread (unleashed `sync`). The
@@ -28,8 +27,7 @@ unit Data.Window;
 interface
 
 uses
-  mormot.core.base, mormot.core.unicode, mormot.core.text, mormot.core.variants,
-  mormot.net.client,
+  Net.Json, Net.Http.Client,
   SysUtils, Classes, Variants, UI.Controls, UI.Grids;
 
 type
@@ -44,7 +42,7 @@ type
   TDataRow = class
     Values: array of string;
     State: TRowState;
-    Original: RawUtf8;   // the object as the server sent it (other fields kept), JSON
+    Original: string;    // the object as the server sent it (other fields kept), JSON
   end;
 
   TDataWindow = class(TGridSource)
@@ -58,12 +56,12 @@ type
     procedure SetColumnsText(const AValue: string);
     procedure ClearRows;
     function ColumnIndex(const AField: string): Integer;
-    function Http(const AMethod, AUrl: string; const ABody: RawUtf8;
-      const AExpected: array of Integer): RawUtf8;
-    function RowToJson(ARow: TDataRow): RawUtf8;
-    procedure ReadValues(ARow: TDataRow; const AObject: TDocVariantData);
+    function Http(const AMethod, AUrl: string; const ABody: string;
+      const AExpected: array of Integer): string;
+    function RowToJson(ARow: TDataRow): string;
+    procedure ReadValues(ARow: TDataRow; AObject: TJsonObject);
     procedure Fail(const AMessage: string);
-    procedure LoadJson(const AJson: RawUtf8);
+    procedure LoadJson(const AJson: string);
     function DoUpdate: Integer;
   public
     constructor Create(AOwner: TComponent); override;
@@ -286,67 +284,74 @@ end;
 
 { ---- HTTP and JSON ---- }
 
-{ One request; the body is UTF-8 both ways. Any status not in AExpected is an
-  error carrying the server's answer. }
-function TDataWindow.Http(const AMethod, AUrl: string; const ABody: RawUtf8;
-  const AExpected: array of Integer): RawUtf8;
-var
-  Client: IHttpClient;
-  Status, S: Integer;
+{ One request (JSON both ways). Any status not in AExpected is an error carrying the server's answer. }
+function TDataWindow.Http(const AMethod, AUrl: string; const ABody: string;
+  const AExpected: array of Integer): string;
 begin
-  Client := TSimpleHttpClient.Create;
-  if ABody = '' then
-    Status := Client.Request(StringToUtf8(AUrl), StringToUtf8(AMethod), 'Accept: application/json')
+  var Client: ISCHttpClient := TSCHttpClient.Create;
+  var Request := Client.NewRequest.Url(AUrl).Accept('application/json');
+  if AMethod = 'POST' then
+    Request.Method(hmPost)
+  else if AMethod = 'PUT' then
+    Request.Method(hmPut)
   else
-    Status := Client.Request(StringToUtf8(AUrl), StringToUtf8(AMethod), 'Accept: application/json',
-      ABody, 'application/json; charset=utf-8');
-  for S in AExpected do
-    if Status = S then
-      Exit(Client.Body);
-  if Status = 0 then
-    raise Exception.CreateFmt('%s %s: %s', [AMethod, AUrl, Client.LastError]);
-  raise Exception.CreateFmt('%s %s: HTTP %d %s', [AMethod, AUrl, Status, Utf8ToString(Client.Body)]);
+    Request.Method(hmGet);
+  if ABody <> '' then
+    Request.Json(ABody);
+  var Answer := Request.Send;
+  for var Expected in AExpected do
+    if Answer.StatusCode = Expected then
+      Exit(Answer.Body);
+  if Answer.StatusCode = 0 then
+    raise Exception.CreateFmt('%s %s: no answer', [AMethod, AUrl]);
+  raise Exception.CreateFmt('%s %s: HTTP %d %s', [AMethod, AUrl, Answer.StatusCode, Answer.Body]);
 end;
 
 { A field as cell text: strings as they are, null or missing as '', anything
   else (numbers, booleans, nested values) as its JSON. }
-function FieldText(const AObject: TDocVariantData; const AField: string): string;
-var
-  I: Integer;
+function FieldText(AObject: TJsonObject; const AField: string): string;
 begin
-  I := AObject.GetValueIndex(StringToUtf8(AField));
-  if (I < 0) or VarIsEmptyOrNull(AObject.Values[I]) then
-    Result := ''
+  if not AObject.Contains(AField) or AObject.Values[AField].IsNull then
+    Exit('');
+  case AObject.Types[AField] of
+    jdtObject: Result := AObject.O[AField].ToJSON(True);
+    jdtArray: Result := AObject.A[AField].ToJSON(True);
+    jdtBool: Result := if AObject.B[AField] then 'true' else 'false';
   else
-    Result := Utf8ToString(VariantToUtf8(AObject.Values[I]));
+    Result := AObject.S[AField];
+  end;
 end;
 
-procedure TDataWindow.ReadValues(ARow: TDataRow; const AObject: TDocVariantData);
-var
-  C: Integer;
+procedure TDataWindow.ReadValues(ARow: TDataRow; AObject: TJsonObject);
 begin
-  ARow.Original := AObject.ToJson;
+  ARow.Original := AObject.ToJSON(True);
   SetLength(ARow.Values, Length(FColumns));
-  for C := 0 to High(FColumns) do
+  for var C := 0 to High(FColumns) do
     ARow.Values[C] := FieldText(AObject, FColumns[C].Field);
 end;
 
-procedure TDataWindow.LoadJson(const AJson: RawUtf8);
-var
-  Doc: TDocVariantData;
-  R: TDataRow;
-  I: Integer;
-  NewRows: TList;
+procedure TDataWindow.LoadJson(const AJson: string);
 begin
-  if not Doc.InitJson(AJson, JSON_FAST_FLOAT) or not Doc.IsArray then
-    raise Exception.Create('expected a JSON array of objects');
-  NewRows := TList.Create;
+  var Parsed: TJsonBaseObject := nil;
   try
-    for I := 0 to Doc.Count - 1 do
-      if _Safe(Doc.Values[I])^.IsObject then
+    Parsed := TJsonBaseObject.Parse(AJson);
+  except
+    on EJsonException do
+      Parsed := nil;
+  end;
+  if not (Parsed is TJsonArray) then
+  begin
+    Parsed.Free;
+    raise Exception.Create('expected a JSON array of objects');
+  end;
+  var Items := TJsonArray(Parsed);
+  var NewRows := TList.Create;
+  try
+    for var I := 0 to Items.Count - 1 do
+      if (Items.Types[I] = jdtObject) and Assigned(Items.O[I]) then
       begin
-        R := TDataRow.Create;
-        ReadValues(R, _Safe(Doc.Values[I])^);
+        var R := TDataRow.Create;
+        ReadValues(R, Items.O[I]);
         NewRows.Add(R);
       end;
     ClearRows;
@@ -358,43 +363,45 @@ begin
     end;
   finally
     NewRows.Free;
+    Items.Free;
   end;
   DataChanged;
 end;
 
 { The row as the object to send: the server's original object with the
   column values put back, each keeping the JSON type the server used. }
-function TDataWindow.RowToJson(ARow: TDataRow): RawUtf8;
-var
-  Doc: TDocVariantData;
-  C, I: Integer;
-  Field: RawUtf8;
-  V: string;
-  N: Double;
-  FS: TFormatSettings;
+function TDataWindow.RowToJson(ARow: TDataRow): string;
 begin
-  FS := DefaultFormatSettings;
-  FS.DecimalSeparator := '.';
-  if (ARow.Original = '') or not Doc.InitJson(ARow.Original, JSON_FAST_FLOAT) then
-    Doc.InitFast(dvObject);
-  for C := 0 to High(FColumns) do
-  begin
-    Field := StringToUtf8(FColumns[C].Field);
-    V := ARow.Values[C];
-    I := Doc.GetValueIndex(Field);
-    if (I >= 0) and VarIsNumeric(Doc.Values[I]) and TryStrToFloat(V, N, FS) then
+  var Doc := if ARow.Original <> '' then ParseJsonObject(ARow.Original) else nil;
+  if Doc = nil then
+    Doc := TJsonObject.Create;
+  try
+    for var C := 0 to High(FColumns) do
     begin
-      if Frac(N) = 0 then
-        Doc.AddOrUpdateValue(Field, Int64(Trunc(N)))
+      var Field := FColumns[C].Field;
+      var V := ARow.Values[C];
+      var N: Double;
+      var WasNumber := Doc.Contains(Field) and (Doc.Types[Field] in [jdtInt, jdtLong, jdtULong, jdtFloat]);
+      if WasNumber and TryStrToFloat(V, N, TFormatSettings.Invariant) then
+      begin
+        if Frac(N) = 0 then
+          Doc.L[Field] := Trunc(N)
+        else
+          Doc.F[Field] := N;
+      end
+      else if (V = '') and SameText(Field, FKeyField) and (ARow.State = rsNew) then
+      begin
+        var At := Doc.IndexOf(Field);
+        if At >= 0 then
+          Doc.Delete(At);
+      end
       else
-        Doc.AddOrUpdateValue(Field, N);
-    end
-    else if (V = '') and SameText(FColumns[C].Field, FKeyField) and (ARow.State = rsNew) then
-      Doc.Delete(Field)
-    else
-      Doc.AddOrUpdateValue(Field, RawUtf8ToVariant(StringToUtf8(V)));
+        Doc.S[Field] := V;
+    end;
+    Result := Doc.ToJSON(True);
+  finally
+    Doc.Free;
   end;
-  Result := Doc.ToJson;
 end;
 
 procedure TDataWindow.Fail(const AMessage: string);
@@ -408,14 +415,18 @@ function TDataWindow.DoUpdate: Integer;
 var
   I, KeyCol: Integer;
   R: TDataRow;
-  Body, Answer: RawUtf8;
+  Body, Answer: string;
 
   procedure TakeAnswer;
-  var
-    Stored: TDocVariantData;
   begin
-    if (Answer <> '') and Stored.InitJson(Answer, JSON_FAST_FLOAT) and Stored.IsObject then
+    var Stored := ParseJsonObject(Answer);
+    if Stored = nil then
+      Exit;
+    try
       ReadValues(R, Stored);
+    finally
+      Stored.Free;
+    end;
   end;
 
 begin

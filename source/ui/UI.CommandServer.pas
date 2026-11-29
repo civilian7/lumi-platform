@@ -46,8 +46,7 @@ function CommandInstanceFile(const AKind: string): string;
 implementation
 
 uses
-  Windows, Variants, mormot.core.base, mormot.core.unicode, mormot.core.text, mormot.core.variants,
-  mormot.net.sock, mormot.net.http, mormot.net.server, UI.Commands;
+  Windows, Variants, Net.Json, Net.Http.Server, UI.Commands;
 
 const
   PIPE_ACCESS_DUPLEX = $00000003;
@@ -67,17 +66,11 @@ var
   GPipeName, GInstanceFile: string;
   GHttpPort: Word;
   GStopping: Boolean;
-  GHttpServer: THttpServer;
+  GHttpServer: TSCHttpServer;
 
 function JsonText(const AValue: Variant): string;
 begin
-  if VarIsNull(AValue) or VarIsEmpty(AValue) then
-    Exit('null');
-  if _Safe(AValue)^.Kind <> dvUndefined then
-    Exit(Utf8ToString(_Safe(AValue)^.ToJson));
-  var Wrapper := _ObjFast(['v', AValue]);
-  var Text := Utf8ToString(_Safe(Wrapper)^.ToJson);
-  Result := Copy(Text, Length('{"v":') + 1, Length(Text) - Length('{"v":') - 1);
+  Result := JsonValueText(AValue);
 end;
 
 function ErrorResponse(const AId: string; ACode: Integer; const AMessage: string): string;
@@ -87,14 +80,14 @@ begin
 end;
 
 { the command on the UI thread; its result as JSON }
-function RunOnUi(const ACommand: string; const AArgs: Variant): string;
+function RunOnUi(const ACommand, AArgsJson: string): string;
 begin
   var Output := '';
   var Failure := '';
   var Work: TThreadProcedure := procedure
     begin
       try
-        Output := JsonText(ExecuteCommandArgs(ACommand, AArgs));
+        Output := ExecuteCommand(ACommand, AArgsJson);
       except
         on E: Exception do
           Failure := E.Message;
@@ -122,44 +115,43 @@ end;
 
 function HandleCommandRequest(const ARequest: string): string;
 begin
-  var Request := _JsonFast(StringToUtf8(ARequest));
-  var Doc := _Safe(Request);
-  if Doc^.Kind <> dvObject then
+  var Request := ParseJsonObject(ARequest);
+  if Request = nil then
     Exit(ErrorResponse('null', -32700, 'not a JSON object'));
+  try
+  { the id as it came: a number or a string }
   var Id := 'null';
-  if Doc^.GetValueIndex('id') >= 0 then
-    Id := JsonText(Doc^.Value['id']);
-  var Method := '';
-  if Doc^.GetValueIndex('method') >= 0 then
-    Method := VariantToString(Doc^.Value['method']);
+  if Request.Contains('id') then
+    Id := if Request.Types['id'] = jdtString then JsonText(Request.S['id']) else Request.S['id'];
+  var Method := Request.S['method'];
   if Method = '' then
     Exit(ErrorResponse(Id, -32600, 'no method'));
-  var Params: Variant := Null;
-  if Doc^.GetValueIndex('params') >= 0 then
-    Params := Doc^.Value['params'];
   try
     if Method = 'ide/commands' then
       Result := Format('{"jsonrpc":"2.0","id":%s,"result":%s}', [Id, CommandsOnUi])
     else if Method = 'ide/call' then
     begin
       var CommandId := '';
-      var Args: Variant := Null;
-      if _Safe(Params)^.Kind = dvObject then
+      var ArgsJson := '';
+      if Request.Contains('params') and (Request.Types['params'] = jdtObject) then
       begin
-        if _Safe(Params)^.GetValueIndex('command') >= 0 then
-          CommandId := VariantToString(_Safe(Params)^.Value['command']);
-        if _Safe(Params)^.GetValueIndex('args') >= 0 then
-          Args := _Safe(Params)^.Value['args'];
+        var Params := Request.O['params'];
+        CommandId := Params.S['command'];
+        if Params.Contains('args') and (Params.Types['args'] = jdtObject) then
+          ArgsJson := Params.O['args'].ToJSON(True);
       end;
       if CommandId = '' then
         Exit(ErrorResponse(Id, -32602, 'ide/call needs params.command'));
-      Result := Format('{"jsonrpc":"2.0","id":%s,"result":%s}', [Id, RunOnUi(CommandId, Args)]);
+      Result := Format('{"jsonrpc":"2.0","id":%s,"result":%s}', [Id, RunOnUi(CommandId, ArgsJson)]);
     end
     else
       Result := ErrorResponse(Id, -32601, 'no method "' + Method + '"');
   except
     on E: Exception do
       Result := ErrorResponse(Id, -32000, E.Message);
+  end;
+  finally
+    Request.Free;
   end;
 end;
 
@@ -256,49 +248,26 @@ end;
 
 { ---- local HTTP ---- }
 
-type
-  THttpHandler = class
-    function Request(Ctxt: THttpServerRequestAbstract): cardinal;
-  end;
-
-function THttpHandler.Request(Ctxt: THttpServerRequestAbstract): cardinal;
-begin
-  Ctxt.OutContentType := 'application/json; charset=utf-8';
-  if (Ctxt.Method <> 'POST') or (Ctxt.Url <> '/rpc') then
-  begin
-    Ctxt.OutContent := '{"error":"POST /rpc"}';
-    Exit(404);
-  end;
-  { the body's bytes are UTF-8 as they are: no code page conversion on the way }
-  var Body: RawUtf8;
-  FastSetString(Body, pointer(Ctxt.InContent), length(Ctxt.InContent));
-  var Answer := StringToUtf8(HandleCommandRequest(Utf8ToString(Body)));
-  var Bytes: RawByteString;
-  FastSetRawByteString(Bytes, pointer(Answer), length(Answer));
-  Ctxt.OutContent := Bytes;
-  Result := 200;
-end;
-
-var
-  GHttpHandler: THttpHandler;
-
 function StartCommandHttp(APort: Word): Word;
 begin
-  GHttpHandler := THttpHandler.Create;
   { 0: the first free port of 48700..48799 }
   var First := if APort = 0 then 48700 else APort;
   var Last := if APort = 0 then 48799 else APort;
   for var Port := First to Last do
   begin
-    try
-      GHttpServer := THttpServer.Create(StringToUtf8('127.0.0.1:' + IntToStr(Port)), nil, nil, 'lumi', 2);
-      GHttpServer.OnRequest := GHttpHandler.Request;
-      GHttpServer.WaitStarted(5);
+    var Server := TSCHttpServer.Create(Port);
+    Server.SetBindAddress('127.0.0.1');
+    Server.Post('/rpc', procedure(const AReq: TSCHttpRequest; var ARes: TSCHttpResponse)
+      begin
+        ARes.Json(200, HandleCommandRequest(AReq.Body));
+      end);
+    if Server.Start then
+    begin
+      GHttpServer := Server;
       GHttpPort := Port;
       Exit(Port);
-    except
-      FreeAndNil(GHttpServer);
     end;
+    Server.Free;
   end;
   raise Exception.CreateFmt('no free port for the command server (%d..%d)', [First, Last]);
 end;
@@ -340,8 +309,9 @@ begin
     if Wake <> INVALID_HANDLE_VALUE then
       CloseHandle(Wake);
   end;
+  if Assigned(GHttpServer) then
+    GHttpServer.Stop;
   FreeAndNil(GHttpServer);
-  FreeAndNil(GHttpHandler);
 end;
 
 finalization

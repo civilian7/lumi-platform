@@ -38,7 +38,7 @@ function IdePluginMenuItems: TStringList;
 implementation
 
 uses
-  Windows, Variants, mormot.core.base, mormot.core.unicode, mormot.core.text, mormot.core.variants, UI.Commands;
+  Windows, Variants, Net.Json, UI.Commands;
 
 var
   GLoadingOwner: Pointer;
@@ -124,12 +124,28 @@ function HandlerOf(const AHandler: ICommandHandler): TCommandHandler;
 begin
   Result := procedure(ACall: TCommandCall)
     begin
-      var ArgsJson := '';
-      if _Safe(ACall.Args)^.Kind <> dvUndefined then
-        ArgsJson := Utf8ToString(_Safe(ACall.Args)^.ToJson);
-      var Answer := string(AHandler.Execute(WideString(ArgsJson)));
-      if Trim(Answer) <> '' then
-        ACall.Result := _JsonFast(StringToUtf8(Answer));
+      var ArgsJson := if Assigned(ACall.Args) then ACall.Args.ToJSON(True) else '';
+      var Answer := Trim(string(AHandler.Execute(WideString(ArgsJson))));
+      if Answer = '' then
+        Exit;
+      { the plugin's answer as the call's result: a document as one, a value as one }
+      var Wrapper := ParseJsonObject('{"v":' + Answer + '}');
+      if Wrapper = nil then
+        raise ECommandError.Create('the plugin answered no JSON: ' + Answer);
+      try
+        case Wrapper.Types['v'] of
+          jdtObject: ACall.ResultDoc := Wrapper.O['v'].Clone;
+          jdtArray: ACall.ResultDoc := Wrapper.A['v'].Clone;
+          jdtInt, jdtLong, jdtULong: ACall.Result := Wrapper.L['v'];
+          jdtFloat: ACall.Result := Wrapper.F['v'];
+          jdtBool: ACall.Result := Wrapper.B['v'];
+          jdtString: ACall.Result := Wrapper.S['v'];
+        else
+          ACall.Result := Null;
+        end;
+      finally
+        Wrapper.Free;
+      end;
     end;
 end;
 
@@ -173,11 +189,37 @@ end;
 { a JSON object of name=value text arguments }
 function ArgsJson(const ANames, AValues: array of string): string;
 begin
-  var Doc := _ObjFast([]);
-  for var Index := 0 to High(ANames) do
-    if AValues[Index] <> '' then
-      _Safe(Doc)^.AddValue(StringToUtf8(ANames[Index]), AValues[Index]);
-  Result := Utf8ToString(_Safe(Doc)^.ToJson);
+  var Doc := TJsonObject.Create;
+  try
+    for var Index := 0 to High(ANames) do
+      if AValues[Index] <> '' then
+        Doc.S[ANames[Index]] := AValues[Index];
+    Result := Doc.ToJSON(True);
+  finally
+    Doc.Free;
+  end;
+end;
+
+{ a JSON value (a command's result) as text: a string unquoted, anything else as it is }
+function PlainValue(const AJson: string): string;
+begin
+  Result := '';
+  var Wrapper := ParseJsonObject('{"v":' + AJson + '}');
+  if Wrapper = nil then
+    Exit;
+  try
+    Result := Wrapper.S['v'];
+  finally
+    Wrapper.Free;
+  end;
+end;
+
+{ a command's object result, read (nil: none) }
+function ResultObject(const AJson: string): TJsonObject;
+begin
+  Result := ParseJsonObject(AJson);
+  if Result = nil then
+    Result := TJsonObject.Create;
 end;
 
 procedure TModuleServices.OpenFolder(const APath: WideString);
@@ -197,31 +239,30 @@ end;
 
 function TEditorServices.GetText(const APath: WideString): WideString;
 begin
-  var Answer := _JsonFast(StringToUtf8(ExecuteCommand('editor.text', ArgsJson(['path'], [string(APath)]))));
-  Result := WideString(VariantToString(_Safe(Answer)^.Value['text']));
+  var Answer := ResultObject(ExecuteCommand('editor.text', ArgsJson(['path'], [string(APath)])));
+  try
+    Result := WideString(Answer.S['text']);
+  finally
+    Answer.Free;
+  end;
 end;
 
 procedure TEditorServices.SetText(const APath, AText: WideString);
 begin
-  var Doc := _ObjFast(['text', string(AText)]);
-  if APath <> '' then
-    _Safe(Doc)^.AddValue('path', string(APath));
-  ExecuteCommand('editor.setText', Utf8ToString(_Safe(Doc)^.ToJson));
+  ExecuteCommand('editor.setText', ArgsJson(['text', 'path'], [string(AText), string(APath)]));
 end;
 
 function TProjectServices.Build(out ADiagnosticsJson: WideString): WordBool;
 begin
-  var Answer := _JsonFast(StringToUtf8(ExecuteCommand('ide.build')));
-  ADiagnosticsJson := WideString(Utf8ToString(_Safe(_Safe(Answer)^.Value['diagnostics'])^.ToJson));
-  Result := Boolean(_Safe(Answer)^.Value['ok']);
+  var Answer := ResultObject(ExecuteCommand('ide.build'));
+  try
+    ADiagnosticsJson := WideString(Answer.A['diagnostics'].ToJSON(True));
+    Result := Answer.B['ok'];
+  finally
+    Answer.Free;
+  end;
 end;
 
-{ a JSON value (a command's result) as text: a string unquoted, anything else as it is }
-function JsonValueText(const AJson: string): string;
-begin
-  var Wrapper := _JsonFast(StringToUtf8('{"v":' + AJson + '}'));
-  Result := VariantToString(_Safe(Wrapper)^.Value['v']);
-end;
 
 { the designer commands (designer.*) behind IFormEditorServices }
 function TFormEditorServices.StateJson: WideString;
@@ -236,21 +277,29 @@ end;
 
 function TFormEditorServices.Add(const AClassName: WideString; X, Y: Integer): WideString;
 begin
-  var Doc := _ObjFast(['class', string(AClassName), 'x', X, 'y', Y]);
-  Result := WideString(JsonValueText(ExecuteCommand('designer.add', Utf8ToString(_Safe(Doc)^.ToJson))));
+  var Doc := JsonObjectOf(['class', string(AClassName), 'x', X, 'y', Y]);
+  try
+    Result := WideString(PlainValue(ExecuteCommand('designer.add', Doc.ToJSON(True))));
+  finally
+    Doc.Free;
+  end;
 end;
 
 procedure TFormEditorServices.SetProperty(const AComponent, AProperty, AValue: WideString);
 begin
-  var Doc := _ObjFast(['property', string(AProperty), 'value', string(AValue)]);
-  if AComponent <> '' then
-    _Safe(Doc)^.AddValue('component', string(AComponent));
-  ExecuteCommand('designer.setProperty', Utf8ToString(_Safe(Doc)^.ToJson));
+  var Doc := JsonObjectOf(['property', string(AProperty), 'value', string(AValue)]);
+  try
+    if AComponent <> '' then
+      Doc.S['component'] := string(AComponent);
+    ExecuteCommand('designer.setProperty', Doc.ToJSON(True));
+  finally
+    Doc.Free;
+  end;
 end;
 
 function TFormEditorServices.FormText: WideString;
 begin
-  Result := WideString(JsonValueText(ExecuteCommand('designer.formText')));
+  Result := WideString(PlainValue(ExecuteCommand('designer.formText')));
 end;
 
 function TIdeServicesImpl.FormEditor: IFormEditorServices;

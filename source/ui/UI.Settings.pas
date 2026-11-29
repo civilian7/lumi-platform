@@ -196,7 +196,7 @@ procedure WriteFileAtomic(const AFileName, AText: string);
 implementation
 
 uses
-  Variants, UI.Rtti, UI.CommandLine, mormot.core.base, mormot.core.text, mormot.core.json, mormot.core.unicode, mormot.core.variants,
+  Variants, UI.Rtti, UI.CommandLine, Net.Json,
   Win32.Foundation, Win32.UI.Shell, Win32.System.Com, Win32.Storage.FileSystem, Win32.Security.Credentials;
 
 constructor PersistentAttribute.Create(const AName: string; AVersion: Integer);
@@ -213,7 +213,7 @@ const
 
 function JsonQuote(const AText: string): string;
 begin
-  Result := Utf8ToString(QuotedStrJson(StringToUtf8(AText)));
+  Result := JsonValueText(AText);
 end;
 
 { ---- TAppPaths ---- }
@@ -361,34 +361,46 @@ begin
     varShortInt, varSmallint, varInteger, varInt64, varByte, varWord, varLongWord, varQWord: IntToStr(Int64(AValue));
     varSingle, varDouble, varCurrency: FloatToStr(Double(AValue), Invariant);
   else
-    if VarIsStr(AValue) then JsonQuote(Utf8ToString(VariantToUtf8(AValue)))
-    else Utf8ToString(VariantSaveJson(AValue));
+    if VarIsStr(AValue) then JsonQuote(string(AValue))
+    else JsonValueText(AValue);
 end;
 
 procedure TFlatJson.LoadJson(const AText: string);
 
-  procedure Walk(const AObject: TDocVariantData; const APrefix: string);
+  procedure Walk(AObject: TJsonObject; const APrefix: string);
   begin
     for var Index := 0 to AObject.Count - 1 do
     begin
-      var ItemPath := APrefix + Utf8ToString(AObject.Names[Index]);
-      var Item: Variant := AObject.Values[Index];
-      if _Safe(Item)^.IsObject then
-        Walk(_Safe(Item)^, ItemPath + '.')
+      var Name := AObject.Names[Index];
+      var ItemPath := APrefix + Name;
+      if AObject.Values[Name].IsNull then
+        Put(ItemPath, 'null')
       else
-        Put(ItemPath, ValueToJson(Item));
+        case AObject.Types[Name] of
+          jdtObject: Walk(AObject.O[Name], ItemPath + '.');
+          jdtArray: Put(ItemPath, AObject.A[Name].ToJSON(True));
+          jdtString: Put(ItemPath, JsonQuote(AObject.S[Name]));
+          jdtBool: Put(ItemPath, JsonBool[AObject.B[Name]]);
+          jdtInt, jdtLong, jdtULong: Put(ItemPath, IntToStr(AObject.L[Name]));
+          jdtFloat: Put(ItemPath, FloatToStr(AObject.F[Name], Invariant));
+        else
+          Put(ItemPath, JsonQuote(AObject.S[Name]));
+        end;
     end;
   end;
 
-var
-  Doc: TDocVariantData;
 begin
   Clear;
   if SysUtils.Trim(AText) = '' then
     Exit;
-  if not Doc.InitJson(StringToUtf8(AText), JSON_FAST_FLOAT) or not Doc.IsObject then
+  var Doc := ParseJsonObject(AText);
+  if Doc = nil then
     raise EConvertError.Create('not a JSON object');
-  Walk(Doc, '');
+  try
+    Walk(Doc, '');
+  finally
+    Doc.Free;
+  end;
 end;
 
 function TFlatJson.ToJson: string;
@@ -588,12 +600,30 @@ end;
   it is not valid JSON. A lone value is not a document, so it goes inside an
   array to be parsed. }
 function ParseJsonValue(const AJson: string): Variant;
-var
-  Doc: TDocVariantData;
 begin
   Result := Unassigned;
-  if Doc.InitJson(StringToUtf8('[' + AJson + ']'), JSON_FAST_FLOAT) and (Doc.Count = 1) then
-    Result := Doc.Values[0];
+  var Holder: TJsonBaseObject := nil;
+  try
+    Holder := TJsonBaseObject.Parse('[' + AJson + ']');
+  except
+    on EJsonException do
+      Exit;
+  end;
+  try
+    if not (Holder is TJsonArray) or (TJsonArray(Holder).Count <> 1) then
+      Exit;
+    var Values := TJsonArray(Holder);
+    if Values.Values[0].IsNull then
+      Exit(Null);
+    case Values.Types[0] of
+      jdtString: Result := Values.S[0];
+      jdtBool: Result := Values.B[0];
+      jdtInt, jdtLong, jdtULong: Result := Values.L[0];
+      jdtFloat: Result := Values.F[0];
+    end;
+  finally
+    Holder.Free;
+  end;
 end;
 
 { set one property from JSON text; AError says why not }
@@ -602,7 +632,7 @@ begin
   AError := '';
   var Value := ParseJsonValue(AJson);
   var IsText := VarIsStr(Value);
-  var Text := if IsText then Utf8ToString(VariantToUtf8(Value)) else '';
+  var Text := if IsText then string(Value) else '';
   var IsNumber := VarIsNumeric(Value) and not VarIsType(Value, varBoolean);
   try
     case AProp^.PropType^.Kind of

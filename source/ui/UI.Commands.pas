@@ -24,7 +24,7 @@ unit UI.Commands;
 interface
 
 uses
-  SysUtils, Classes, Variants, mormot.core.base, mormot.core.unicode, mormot.core.text, mormot.core.variants;
+  SysUtils, Classes, Variants, Net.Json;
 
 type
   ECommandError = class(Exception);
@@ -32,17 +32,21 @@ type
   { one call: its arguments in, its result out }
   TCommandCall = class
   private
-    FArgs: Variant;
+    FArgs: TJsonObject;
     FResult: Variant;
+    FResultDoc: TJsonBaseObject;
+    procedure SetResultDoc(AValue: TJsonBaseObject);
   public
-    { an argument (Null when not given) }
-    function Arg(const AName: string): Variant;
+    destructor Destroy; override;
     function ArgText(const AName: string; const ADefault: string = ''): string;
     function ArgInt(const AName: string; ADefault: Integer = 0): Integer;
     function HasArg(const AName: string): Boolean;
-    property Args: Variant read FArgs;
-    { what the command gives back: a value or a document (_ObjFast / _Arr) }
+    { the arguments as a document (nil when none were given) }
+    property Args: TJsonObject read FArgs;
+    { what the command gives back: a value (a string, a number, a Boolean) ... }
     property Result: Variant read FResult write FResult;
+    { ... or a document (JsonObjectOf / JsonArrayOf); the call owns it }
+    property ResultDoc: TJsonBaseObject read FResultDoc write SetResultDoc;
   end;
 
   TCommandHandler = reference to procedure(ACall: TCommandCall);
@@ -76,8 +80,6 @@ function CommandIds: TArray<string>;
   ('null' when it set none). ECommandError: no such command, not enabled,
   arguments that are not an object, or what the handler raised. }
 function ExecuteCommand(const AId: string; const AArgsJson: string = ''): string;
-{ The same with the arguments as a document. }
-function ExecuteCommandArgs(const AId: string; const AArgs: Variant): Variant;
 
 { The command whose shortcut is AShortcut ('Ctrl+S', any case), or nil. }
 function CommandForShortcut(const AShortcut: string): TCommand;
@@ -123,37 +125,41 @@ end;
 
 { TCommandCall }
 
-function TCommandCall.Arg(const AName: string): Variant;
+destructor TCommandCall.Destroy;
 begin
-  Result := Null;
-  var Doc := _Safe(FArgs);
-  if Doc^.Kind = dvObject then
-    Doc^.GetValueByPath(StringToUtf8(AName), Result);
+  FArgs.Free;
+  FResultDoc.Free;
+  inherited Destroy;
 end;
 
-function TCommandCall.ArgText(const AName, ADefault: string): string;
+procedure TCommandCall.SetResultDoc(AValue: TJsonBaseObject);
 begin
-  var Value := Arg(AName);
-  Result := if VarIsNull(Value) or VarIsEmpty(Value) then ADefault else VariantToString(Value);
-end;
-
-function TCommandCall.ArgInt(const AName: string; ADefault: Integer): Integer;
-begin
-  var Value := Arg(AName);
-  if VarIsNull(Value) or VarIsEmpty(Value) then
-    Exit(ADefault);
-  { 5 or 5.0: JSON has one kind of number }
-  var Number: Double;
-  if TryStrToFloat(VariantToString(Value), Number, TFormatSettings.Invariant) then
-    Result := Round(Number)
-  else
-    Result := ADefault;
+  if AValue = FResultDoc then
+    Exit;
+  FResultDoc.Free;
+  FResultDoc := AValue;
 end;
 
 function TCommandCall.HasArg(const AName: string): Boolean;
 begin
-  var Value := Arg(AName);
-  Result := not (VarIsNull(Value) or VarIsEmpty(Value));
+  Result := Assigned(FArgs) and FArgs.Contains(AName) and not FArgs.Values[AName].IsNull;
+end;
+
+function TCommandCall.ArgText(const AName, ADefault: string): string;
+begin
+  Result := if HasArg(AName) then FArgs.S[AName] else ADefault;
+end;
+
+function TCommandCall.ArgInt(const AName: string; ADefault: Integer): Integer;
+begin
+  if not HasArg(AName) then
+    Exit(ADefault);
+  { 5 or 5.0: JSON has one kind of number; text that is not one: the default }
+  var Number: Double;
+  if TryStrToFloat(FArgs.S[AName], Number, TFormatSettings.Invariant) then
+    Result := Round(Number)
+  else
+    Result := ADefault;
 end;
 
 { TCommand }
@@ -229,7 +235,7 @@ begin
     Result := Result + [GCommands[Index]];
 end;
 
-function ExecuteCommandArgs(const AId: string; const AArgs: Variant): Variant;
+function ExecuteCommand(const AId, AArgsJson: string): string;
 begin
   var Command := FindCommand(AId);
   if Command = nil then
@@ -238,7 +244,12 @@ begin
     raise ECommandError.CreateFmt('the command "%s" cannot run now', [AId]);
   var Call := TCommandCall.Create;
   try
-    Call.FArgs := AArgs;
+    if Trim(AArgsJson) <> '' then
+    begin
+      Call.FArgs := ParseJsonObject(AArgsJson);
+      if Call.FArgs = nil then
+        raise ECommandError.CreateFmt('%s: the arguments are not a JSON object', [AId]);
+    end;
     Call.FResult := Null;
     try
       Command.Handler(Call);
@@ -248,31 +259,10 @@ begin
       on E: Exception do
         raise ECommandError.CreateFmt('%s: %s', [AId, E.Message]);
     end;
-    Result := Call.FResult;
+    Result := if Assigned(Call.FResultDoc) then Call.FResultDoc.ToJSON(True) else JsonValueText(Call.FResult);
   finally
     Call.Free;
   end;
-end;
-
-function ExecuteCommand(const AId, AArgsJson: string): string;
-begin
-  var Args: Variant := Null;
-  if Trim(AArgsJson) <> '' then
-  begin
-    Args := _JsonFast(StringToUtf8(AArgsJson));
-    if _Safe(Args)^.Kind <> dvObject then
-      raise ECommandError.CreateFmt('%s: the arguments are not a JSON object', [AId]);
-  end;
-  var Value := ExecuteCommandArgs(AId, Args);
-  if VarIsNull(Value) or VarIsEmpty(Value) then
-    Exit('null');
-  if _Safe(Value)^.Kind <> dvUndefined then
-    Exit(Utf8ToString(_Safe(Value)^.ToJson));
-  { a plain value }
-  var Wrapper := _ObjFast(['value', Value]);
-  var Text := Utf8ToString(_Safe(Wrapper)^.ToJson);
-  (* {"value":X} -> X *)
-  Result := Copy(Text, Length('{"value":') + 1, Length(Text) - Length('{"value":') - 1);
 end;
 
 function CommandForShortcut(const AShortcut: string): TCommand;
@@ -314,17 +304,19 @@ end;
 
 function CommandsJson: string;
 begin
-  var List := _Arr([]);
-  for var Index := 0 to GCommands.Count - 1 do
-  begin
-    var Command := TCommand(GCommands.Objects[Index]);
-    var Schema: Variant := Null;
-    if Command.Schema <> '' then
-      Schema := _JsonFast(StringToUtf8(Command.Schema));
-    _Safe(List)^.AddItem(_ObjFast(['id', Command.Id, 'title', Command.TitleText, 'category', Command.Category,
-      'shortcut', Command.Shortcut, 'icon', Command.Icon, 'enabled', Command.IsEnabled, 'schema', Schema]));
+  var List := TJsonArray.Create;
+  try
+    for var Index := 0 to GCommands.Count - 1 do
+    begin
+      var Command := TCommand(GCommands.Objects[Index]);
+      List.Add(JsonObjectOf(['id', Command.Id, 'title', Command.TitleText, 'category', Command.Category,
+        'shortcut', Command.Shortcut, 'icon', Command.Icon, 'enabled', Command.IsEnabled,
+        'schema', ParseJsonObject(Command.Schema)]));
+    end;
+    Result := List.ToJSON(True);
+  finally
+    List.Free;
   end;
-  Result := Utf8ToString(_Safe(List)^.ToJson);
 end;
 
 initialization

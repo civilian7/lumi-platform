@@ -8,7 +8,7 @@ program PluginHost;
 {$APPTYPE CONSOLE}
 
 uses
-  SysUtils, Classes, mormot.core.variants, UI.Commands, UI.IdeServices;
+  SysUtils, Classes, Net.Json, UI.Commands, UI.IdeServices;
 
 var
   Failed: Integer;
@@ -34,11 +34,11 @@ begin
   { the IDE commands IIdeServices2 stands on }
   var EditorText := 'unit a;';
   RegisterCommand('editor.text', function: string begin Result := 'Text'; end,
-    procedure(ACall: TCommandCall) begin ACall.Result := _ObjFast(['text', EditorText]); end);
+    procedure(ACall: TCommandCall) begin ACall.ResultDoc := JsonObjectOf(['text', EditorText]); end);
   RegisterCommand('editor.setText', function: string begin Result := 'Set text'; end,
     procedure(ACall: TCommandCall) begin EditorText := ACall.ArgText('text'); end);
   RegisterCommand('ide.build', function: string begin Result := 'Build'; end,
-    procedure(ACall: TCommandCall) begin ACall.Result := _ObjFast(['ok', True, 'diagnostics', _Arr([])]); end);
+    procedure(ACall: TCommandCall) begin ACall.ResultDoc := JsonObjectOf(['ok', True, 'diagnostics', JsonArrayOf([])]); end);
 
   var Caption := '';
   RegisterCommand('designer.add', function: string begin Result := 'Add'; end,

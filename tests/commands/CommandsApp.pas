@@ -7,7 +7,7 @@ program CommandsApp;
 {$APPTYPE CONSOLE}
 
 uses
-  SysUtils, Variants, mormot.core.variants, UI.Commands;
+  SysUtils, Variants, Net.Json, UI.Commands;
 
 var
   Failed, Changes: Integer;
@@ -47,7 +47,7 @@ begin
     procedure(ACall: TCommandCall) begin ACall.Result := ACall.ArgInt('a') + ACall.ArgInt('b'); end, 'test', '', '',
     '{"type":"object","properties":{"a":{"type":"integer"},"b":{"type":"integer"}}}');
   RegisterCommand('editor.selection', function: string begin Result := 'Selection'; end,
-    procedure(ACall: TCommandCall) begin ACall.Result := _ObjFast(['line', 3, 'text', '한글']); end);
+    procedure(ACall: TCommandCall) begin ACall.ResultDoc := JsonObjectOf(['line', 3, 'text', '한글']); end);
   RegisterCommand('edit.paste', function: string begin Result := 'Paste'; end,
     procedure(ACall: TCommandCall) begin end).Enabled := function: Boolean begin Result := CanPaste; end;
   RegisterCommand('plugin.hello', function: string begin Result := 'Hello'; end,

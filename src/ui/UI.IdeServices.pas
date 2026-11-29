@@ -61,10 +61,33 @@ type
     procedure AddMessage(const AText: WideString); safecall;
   end;
 
-  TIdeServicesImpl = class(TInterfacedObject, IIdeServices)
+  { the IDE's commands behind typed interfaces: ide.openFolder, ide.openFile,
+    ide.state, editor.text, editor.setText, ide.build (the host registers them) }
+  TModuleServices = class(TInterfacedObject, IModuleServices)
+    procedure OpenFolder(const APath: WideString); safecall;
+    procedure OpenFile(const APath: WideString); safecall;
+    function StateJson: WideString; safecall;
+  end;
+
+  TEditorServices = class(TInterfacedObject, IEditorServices)
+    function GetText(const APath: WideString): WideString; safecall;
+    procedure SetText(const APath, AText: WideString); safecall;
+  end;
+
+  TProjectServices = class(TInterfacedObject, IProjectServices)
+    function Build(out ADiagnosticsJson: WideString): WordBool; safecall;
+  end;
+
+  TIdeServicesImpl = class(TInterfacedObject, IIdeServices, IIdeServices2)
     FCommands: ICommandServices;
     FMenus: IMenuServices;
     FMessages: IMessageServices;
+    FModules: IModuleServices;
+    FEditor: IEditorServices;
+    FProject: IProjectServices;
+    function Modules: IModuleServices; safecall;
+    function Editor: IEditorServices; safecall;
+    function Project: IProjectServices; safecall;
     function Version: Integer; safecall;
     function Language: WideString; safecall;
     function Commands: ICommandServices; safecall;
@@ -137,6 +160,67 @@ begin
     IdeAddMessage(string(AText));
 end;
 
+{ a JSON object of name=value text arguments }
+function ArgsJson(const ANames, AValues: array of string): string;
+begin
+  var Doc := _ObjFast([]);
+  for var Index := 0 to High(ANames) do
+    if AValues[Index] <> '' then
+      _Safe(Doc)^.AddValue(StringToUtf8(ANames[Index]), AValues[Index]);
+  Result := Utf8ToString(_Safe(Doc)^.ToJson);
+end;
+
+procedure TModuleServices.OpenFolder(const APath: WideString);
+begin
+  ExecuteCommand('ide.openFolder', ArgsJson(['path'], [string(APath)]));
+end;
+
+procedure TModuleServices.OpenFile(const APath: WideString);
+begin
+  ExecuteCommand('ide.openFile', ArgsJson(['path'], [string(APath)]));
+end;
+
+function TModuleServices.StateJson: WideString;
+begin
+  Result := WideString(ExecuteCommand('ide.state'));
+end;
+
+function TEditorServices.GetText(const APath: WideString): WideString;
+begin
+  var Answer := _JsonFast(StringToUtf8(ExecuteCommand('editor.text', ArgsJson(['path'], [string(APath)]))));
+  Result := WideString(VariantToString(_Safe(Answer)^.Value['text']));
+end;
+
+procedure TEditorServices.SetText(const APath, AText: WideString);
+begin
+  var Doc := _ObjFast(['text', string(AText)]);
+  if APath <> '' then
+    _Safe(Doc)^.AddValue('path', string(APath));
+  ExecuteCommand('editor.setText', Utf8ToString(_Safe(Doc)^.ToJson));
+end;
+
+function TProjectServices.Build(out ADiagnosticsJson: WideString): WordBool;
+begin
+  var Answer := _JsonFast(StringToUtf8(ExecuteCommand('ide.build')));
+  ADiagnosticsJson := WideString(Utf8ToString(_Safe(_Safe(Answer)^.Value['diagnostics'])^.ToJson));
+  Result := Boolean(_Safe(Answer)^.Value['ok']);
+end;
+
+function TIdeServicesImpl.Modules: IModuleServices;
+begin
+  Result := FModules;
+end;
+
+function TIdeServicesImpl.Editor: IEditorServices;
+begin
+  Result := FEditor;
+end;
+
+function TIdeServicesImpl.Project: IProjectServices;
+begin
+  Result := FProject;
+end;
+
 function TIdeServicesImpl.Version: Integer;
 begin
   Result := IdeApiVersion;
@@ -173,6 +257,9 @@ begin
     Services.FCommands := TCommandServices.Create;
     Services.FMenus := TMenuServices.Create;
     Services.FMessages := TMessageServices.Create;
+    Services.FModules := TModuleServices.Create;
+    Services.FEditor := TEditorServices.Create;
+    Services.FProject := TProjectServices.Create;
     GServices := Services;
   end;
   Result := GServices;

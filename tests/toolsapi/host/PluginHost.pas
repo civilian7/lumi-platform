@@ -8,7 +8,7 @@ program PluginHost;
 {$APPTYPE CONSOLE}
 
 uses
-  SysUtils, Classes, UI.Commands, UI.IdeServices;
+  SysUtils, Classes, mormot.core.variants, UI.Commands, UI.IdeServices;
 
 var
   Failed: Integer;
@@ -31,11 +31,20 @@ begin
   RegisterCommand('ide.state', function: string begin Result := 'State'; end,
     procedure(ACall: TCommandCall) begin ACall.Result := 'pong'; end);
 
+  { the IDE commands IIdeServices2 stands on }
+  var EditorText := 'unit a;';
+  RegisterCommand('editor.text', function: string begin Result := 'Text'; end,
+    procedure(ACall: TCommandCall) begin ACall.Result := _ObjFast(['text', EditorText]); end);
+  RegisterCommand('editor.setText', function: string begin Result := 'Set text'; end,
+    procedure(ACall: TCommandCall) begin EditorText := ACall.ArgText('text'); end);
+  RegisterCommand('ide.build', function: string begin Result := 'Build'; end,
+    procedure(ACall: TCommandCall) begin ACall.Result := _ObjFast(['ok', True, 'diagnostics', _Arr([])]); end);
+
   var Module := LoadIdePlugin(ParamStr(1));
   var Greet := FindCommand('hello.greet');
   Check(Assigned(Greet) and (Greet.TitleText = '인사') and (Greet.Shortcut = 'Ctrl+Alt+H'), 'register: the command, its title in the language',
     if Assigned(Greet) then Greet.TitleText else 'none');
-  Check((Menus.Text.Trim = 'tools=hello.greet') and (Messages.Count = 1) and (Pos('API 1', Messages[0]) > 0),
+  Check((Menus.Text.Trim = 'tools=hello.greet') and (Messages.Count = 1) and (Pos('API 2', Messages[0]) > 0),
     'register: a menu item and a message', Menus.Text.Trim + ' / ' + Messages.Text.Trim);
   var Answer := ExecuteCommand('hello.greet', '{"name":"한글"}');
   Check((Pos('"name":"한글"', Answer) > 0) and (Pos('"host":"pong"', Answer) > 0) and (Pos('"language":"ko"', Answer) > 0),
@@ -48,9 +57,11 @@ begin
       Error := E.Message;
   end;
   Check(Error <> '', 'run: a plugin''s failure is the command''s error', Error);
+  var Upper := ExecuteCommand('hello.upper');
+  Check((EditorText = 'UNIT A;') and (Upper = '{"built":true,"diagnostics":[]}'), 'IIdeServices2: editor text and a build', EditorText + ' ' + Upper);
   Check(Pos('"id":"hello.greet"', CommandsJson) > 0, 'list: the plugin''s commands are the IDE''s', '');
   UnloadIdePlugin(Module);
-  Check((FindCommand('hello.greet') = nil) and (FindCommand('hello.fail') = nil) and (FindCommand('ide.state') <> nil),
+  Check((FindCommand('hello.greet') = nil) and (FindCommand('hello.upper') = nil) and (FindCommand('hello.fail') = nil) and (FindCommand('ide.state') <> nil),
     'unload: its commands go, the IDE''s stay', '');
   ExitCode := if Failed > 0 then 1 else 0;
 end.

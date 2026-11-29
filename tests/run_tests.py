@@ -274,7 +274,7 @@ code, result = lumi('build', ROOT / 'tests' / 'toolsapi' / 'host')
 run = subprocess.run([str(ROOT / 'tests' / 'toolsapi' / 'host' / 'out' / 'PluginHost.exe'), str(plugin_out / 'HelloPlugin.dll')],
                      capture_output=True, timeout=60, creationflags=FLAGS)
 plugin_lines = run.stdout.decode('utf-8', 'replace').splitlines()
-check(build.returncode == 0 and code == 0 and run.returncode == 0 and len(plugin_lines) == 6 and all(l.startswith('ok') for l in plugin_lines),
+check(build.returncode == 0 and code == 0 and run.returncode == 0 and len(plugin_lines) == 7 and all(l.startswith('ok') for l in plugin_lines),
       'plugins: load, commands, menu, message, call back, failure, unload', '; '.join(l for l in plugin_lines if not l.startswith('ok')) or build.stdout.decode('utf-8', 'replace')[-300:])
 # 2e''''. pictures: file("...") in a form file is copied beside the program, checked, decoded and painted
 code, result = lumi('build', ROOT / 'tests' / 'image')

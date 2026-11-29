@@ -60,11 +60,42 @@ type
     function Messages: IMessageServices; safecall;
   end;
 
+  { files open in the IDE }
+  IModuleServices = interface
+    ['{6D2B8F41-3A9C-4E07-B5D1-0C7E2A4F9B36}']
+    procedure OpenFolder(const APath: WideString); safecall;
+    procedure OpenFile(const APath: WideString); safecall;
+    { the IDE's state as JSON: folder, files, active, language, lastBuildOk }
+    function StateJson: WideString; safecall;
+  end;
+
+  { the text of an open file (APath '' : the active one) }
+  IEditorServices = interface
+    ['{A18E5C27-9F3D-4B60-8C42-7E1D0B3A5F92}']
+    function GetText(const APath: WideString): WideString; safecall;
+    procedure SetText(const APath, AText: WideString); safecall;
+  end;
+
+  IProjectServices = interface
+    ['{3C7F1A96-2E4B-4D85-9A07-5B8C6E1F2D43}']
+    { save all and build: True when it built; ADiagnosticsJson the diagnostics }
+    function Build(out ADiagnosticsJson: WideString): WordBool; safecall;
+  end;
+
+  { IIdeServices with the file, editor and project services (version 2) }
+  IIdeServices2 = interface(IIdeServices)
+    ['{F04B7D3E-8A21-4C9F-B6E5-2D1C0A9E7B58}']
+    function Modules: IModuleServices; safecall;
+    function Editor: IEditorServices; safecall;
+    function Project: IProjectServices; safecall;
+  end;
+
   TIdePluginRegister = procedure(const AServices: IIdeServices); stdcall;
   TIdePluginUnregister = procedure; stdcall;
 
 const
-  IdeApiVersion = 1;
+  { 2: IIdeServices2 (Supports(Services, IIdeServices2, Services2)) }
+  IdeApiVersion = 2;
   IdePluginRegisterName = 'IdePluginRegister';
   IdePluginUnregisterName = 'IdePluginUnregister';
 

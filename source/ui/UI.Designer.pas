@@ -28,6 +28,8 @@ uses
 
 type
   TDesignDrag = (ddNone, ddMove, ddResize, ddPlace, ddBand);
+  { the wheel over the designed form: its host scrolls (Shift: across) }
+  TDesignWheelEvent = procedure(ADelta: Integer; AShift: Boolean) of object;
   { Edit | Align: to the first selected one (Delphi) }
   TDesignAlign = (daLefts, daCenters, daRights, daTops, daMiddles, daBottoms);
   { Edit | Size: the selection's widths or heights to the smallest or the largest }
@@ -45,6 +47,7 @@ type
     { the size handle being dragged: 0 top-left, then clockwise to 7 left }
     FHandle: Integer;
     FGridVisible: Boolean;
+    FOnWheel: TDesignWheelEvent;
     FStartLeft, FStartTop, FStartWidth, FStartHeight: Single;
     FInherited: TStringList;
     FGrid: Single;
@@ -58,6 +61,8 @@ type
     FExtraStarts: TArray<Single>;
     function GetSelectionCount: Integer;
     function GetSelection(AIndex: Integer): TControl;
+    { a drag given up (Esc): everything where it started }
+    procedure CancelDrag;
     function Snap(AValue: Single): Single;
     { the component the form owns that holds AControl (the form itself at last) }
     function DesignedControl(AControl: TControl): TControl;
@@ -112,6 +117,7 @@ type
     property Grid: Single read FGrid write FGrid;
     { the grid's dots shown (Delphi: Display grid) }
     property GridVisible: Boolean read FGridVisible write FGridVisible;
+    property OnWheel: TDesignWheelEvent read FOnWheel write FOnWheel;
     { the form changed (moved, resized, added, deleted) }
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
     { the selection changed (an object inspector follows it) }
@@ -130,6 +136,8 @@ const
   HandleColor: TStyleColor = (Rgb: $000000; A: 1);
   MultiColor: TStyleColor = (Rgb: $808080; A: 1);
   GridColor: TStyleColor = (Rgb: $000000; A: 0.45);
+  TipBack: TStyleColor = (Rgb: $202020; A: 0.9);
+  TipText: TStyleColor = (Rgb: $FFFFFF; A: 1);
   HandleSize = 6;
   { MK_SHIFT in a mouse message's wParam }
   ShiftKeyFlag = $0004;
@@ -273,6 +281,26 @@ begin
   end;
 end;
 
+procedure TFormDesigner.CancelDrag;
+begin
+  if FDrag in [ddMove, ddResize] then
+  begin
+    FSelected.SetBounds(FStartLeft, FStartTop, FStartWidth, FStartHeight);
+    for var Index := 0 to FExtra.Count - 1 do
+      if Index * 2 + 1 < Length(FExtraStarts) then
+      begin
+        var Other := TControl(FExtra[Index]);
+        Other.SetBounds(FExtraStarts[Index * 2], FExtraStarts[Index * 2 + 1], Other.Width, Other.Height);
+      end;
+  end;
+  if FDrag = ddPlace then
+    FPlaceClass := nil;
+  FDrag := ddNone;
+  FDragMoved := False;
+  ReleaseCapture;
+  FForm.RequestPaint;
+end;
+
 procedure TFormDesigner.KeyDown(AKey: Word; AShift, ACtrl, AAlt: Boolean);
 begin
   var DeltaX := case AKey of VK_LEFT: -1; VK_RIGHT: 1; else 0;
@@ -291,7 +319,9 @@ begin
   end;
   case AKey of
     VK_ESCAPE:
-      if Assigned(FSelected) and (FSelected <> FForm) then
+      if FDrag <> ddNone then
+        CancelDrag
+      else if Assigned(FSelected) and (FSelected <> FForm) then
         Select(DesignedControl(FSelected.Parent));
     VK_TAB: SelectNext(not AShift);
     VK_DELETE: DeleteSelected;
@@ -570,6 +600,9 @@ begin
     WM_SYSKEYDOWN:
       { Alt+key: a shortcut }
       RunKeyShortcut(Word(AWParam), GetKeyState(VK_SHIFT) < 0, GetKeyState(VK_CONTROL) < 0, True);
+    WM_MOUSEWHEEL:
+      if Assigned(FOnWheel) then
+        FOnWheel(SmallInt(HiWord(AWParam)), (LoWord(AWParam) and ShiftKeyFlag) <> 0);
     WM_KEYDOWN:
       KeyDown(Word(AWParam), GetKeyState(VK_SHIFT) < 0, GetKeyState(VK_CONTROL) < 0, GetKeyState(VK_MENU) < 0);
   end;
@@ -785,6 +818,23 @@ begin
       Control.FormOrigin(Left, Top);
       ACanvas.FrameRect(Left - 1, Top - 1, Control.Width + 2, Control.Height + 2, InheritedColor);
     end;
+  { while moving or sizing: the new bounds beside the selection (Delphi's hint) }
+  if (FDrag in [ddMove, ddResize]) and FDragMoved and Assigned(FSelected) then
+  begin
+    var TipLeft, TipTop: Single;
+    FSelected.FormOrigin(TipLeft, TipTop);
+    var Tip := if FDrag = ddMove then Format('%g, %g', [FSelected.Left, FSelected.Top])
+      else Format('%g × %g', [FSelected.Width, FSelected.Height]);
+    var TipStyle := Default(TStyle);
+    TipStyle.Color := TipText;
+    TipStyle.FontFamily := 'Segoe UI';
+    TipStyle.FontSize := 11;
+    TipStyle.TextAlign := txCenter;
+    var TipWidth := ACanvas.TextWidth(Tip, TipStyle) + 12;
+    var TipY := TipTop + FSelected.Height + 8;
+    ACanvas.FillRect(TipLeft, TipY, TipWidth, 20, TipBack, 3);
+    ACanvas.DrawText(Tip, TipLeft, TipY, TipWidth, 20, TipStyle);
+  end;
   if (FSelected = nil) or (FSelected = FForm) or (FExtra.Count > 0) then
     Exit;
   { one selected: eight size handles (Delphi), an inherited one's in its colour }

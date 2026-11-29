@@ -128,6 +128,15 @@ begin
     'keys: Ctrl+arrow moves, an arrow selects the neighbour, Esc the form',
     FloatToStr(Form.NameEdit.Left) + ' ' + (if Assigned(Neighbour) then Neighbour.Name else '-'));
   Designer.Select(Form.NameEdit);
+  { Esc while dragging: everything back where it started }
+  var BeforeLeft := Form.NameEdit.Left;
+  Mouse(WM_LBUTTONDOWN, Form.NameEdit.Left + 4, Form.NameEdit.Top + 4);
+  Mouse(WM_MOUSEMOVE, Form.NameEdit.Left + 44, Form.NameEdit.Top + 4);
+  var DraggedTo := Form.NameEdit.Left;
+  Designer.KeyDown(VK_ESCAPE, False, False, False);
+  Mouse(WM_LBUTTONUP, Form.NameEdit.Left + 44, Form.NameEdit.Top + 4);
+  Check((DraggedTo <> BeforeLeft) and (Form.NameEdit.Left = BeforeLeft) and (Designer.Selected = Form.NameEdit),
+    'Esc while dragging: back', Format('%g -> %g -> %g', [BeforeLeft, DraggedTo, Form.NameEdit.Left]));
 
   { the base form's button: selected, not deleted, its handler not run }
   Mouse(WM_LBUTTONDOWN, 340, 190);

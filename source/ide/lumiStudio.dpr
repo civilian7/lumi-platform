@@ -24,9 +24,9 @@ program lumiStudio;
   LUMI names lumi.exe (default: E:\ide\platform\bin\lumi.exe). }
 
 uses
-  SysUtils, Classes, IOUtils, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
+  SysUtils, Classes, IOUtils, Math, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, IdeToolPalette, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, IdeToolPalette, IdeDesignArea, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
   UI.CommandServer, UI.IdeServices, mormot.core.variants, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -42,8 +42,6 @@ type
   end;
 
   { a form file open in the designer: a window of its own (Delphi 7's floating designer) }
-  TDesignBackdrop = class;
-
   TDesign = class
     FileName: string;
     Surface: UI.Forms.TForm;
@@ -60,25 +58,6 @@ type
     HostForm: UI.Forms.TForm;
     Backdrop: TDesignBackdrop;
     destructor Destroy; override;
-  end;
-
-  { Delphi's design area behind the form: the workspace, and the form's frame and title bar drawn
-    around it (the form itself is the surface window, at its own size) }
-  TDesignBackdrop = class(UI.Controls.TControl)
-  public
-    Surface: UI.Forms.TForm;
-    Designer: TFormDesigner;
-    { the form's size handle being dragged: 0 none, 1 right edge, 2 bottom edge, 3 the corner }
-    Sizing: Integer;
-    { the handle at X, Y (0: none) }
-    function GripAt(X, Y: Single): Integer;
-  protected
-    procedure Paint(ACanvas: UI.Graphics.TCanvas); override;
-    procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
-    procedure MouseMove(X, Y: Single; AShift: TShiftState); override;
-    procedure MouseUp(X, Y: Single; AShift: TShiftState); override;
-  public
-    function CursorAt(X, Y: Single): TCursor; override;
   end;
 
   { the inspector's event column for a designed form: the handler's name from the form file's
@@ -793,10 +772,6 @@ begin
   Log(SRes(@SLogFolder, [FFolder]));
 end;
 
-const
-  DesignMargin = 16;
-  DesignCaption = 31;
-
 type
   TSplitterAccess = class(TSCDockSplitter);
 
@@ -812,124 +787,6 @@ begin
     Result := FindDockSplitter(Child);
     if Assigned(Result) then
       Exit;
-  end;
-end;
-
-const
-  FormGripSize = 6;
-
-function TDesignBackdrop.GripAt(X, Y: Single): Integer;
-begin
-  Result := 0;
-  if Surface = nil then
-    Exit;
-  { the form's right edge, bottom edge and corner, as Delphi's handles on a designed form }
-  var Right := DesignMargin + 1 + Surface.Width;
-  var Bottom := DesignMargin + DesignCaption + 1 + Surface.Height;
-  var NearRight := Abs(X - Right) <= FormGripSize;
-  var NearBottom := Abs(Y - Bottom) <= FormGripSize;
-  if NearRight and NearBottom then
-    Result := 3
-  else if NearRight and (Y >= DesignMargin) and (Y <= Bottom) then
-    Result := 1
-  else if NearBottom and (X >= DesignMargin) and (X <= Right) then
-    Result := 2;
-end;
-
-function TDesignBackdrop.CursorAt(X, Y: Single): TCursor;
-begin
-  var Grip := if Sizing > 0 then Sizing else GripAt(X, Y);
-  Result := case Grip of 1: crSizeWE; 2: crSizeNS; 3: crSizeNWSE; else inherited CursorAt(X, Y);
-end;
-
-procedure TDesignBackdrop.MouseDown(X, Y: Single; AShift: TShiftState);
-begin
-  Sizing := GripAt(X, Y);
-  { the form itself selected, as a click on it would }
-  if (Sizing > 0) and Assigned(Designer) then
-    Designer.Select(Surface);
-end;
-
-procedure TDesignBackdrop.MouseMove(X, Y: Single; AShift: TShiftState);
-begin
-  if (Sizing = 0) or (Surface = nil) then
-    Exit;
-  var NewWidth := Surface.Width;
-  var NewHeight := Surface.Height;
-  if Sizing in [1, 3] then
-    NewWidth := Round(X - DesignMargin - 1);
-  if Sizing in [2, 3] then
-    NewHeight := Round(Y - DesignMargin - DesignCaption - 1);
-  { on the designer's grid, never smaller than a little form }
-  if Assigned(Designer) and (Designer.Grid > 0) then
-  begin
-    NewWidth := Round(Round(NewWidth / Designer.Grid) * Designer.Grid);
-    NewHeight := Round(Round(NewHeight / Designer.Grid) * Designer.Grid);
-  end;
-  if NewWidth < 120 then
-    NewWidth := 120;
-  if NewHeight < 60 then
-    NewHeight := 60;
-  if (NewWidth <> Surface.Width) or (NewHeight <> Surface.Height) then
-  begin
-    Surface.SetBounds(Surface.Left, Surface.Top, NewWidth, NewHeight);
-    Changed;
-  end;
-end;
-
-procedure TDesignBackdrop.MouseUp(X, Y: Single; AShift: TShiftState);
-begin
-  if Sizing = 0 then
-    Exit;
-  Sizing := 0;
-  { the form file gets the new size; the IDE marks the design modified }
-  if Assigned(Designer) then
-    Designer.Modified;
-  Changed;
-end;
-
-procedure TDesignBackdrop.Paint(ACanvas: UI.Graphics.TCanvas);
-const
-  Workspace: TStyleColor = (Rgb: $FFFFFF; A: 1);
-  Frame: TStyleColor = (Rgb: $8A8A8A; A: 1);
-  TitleBar: TStyleColor = (Rgb: $F3F3F3; A: 1);
-  TitleText: TStyleColor = (Rgb: $202020; A: 1);
-  GripColor: TStyleColor = (Rgb: $000000; A: 1);
-begin
-  ACanvas.FillRect(0, 0, Width, Height, Workspace);
-  if Surface = nil then
-    Exit;
-  var FormWidth := Surface.Width;
-  var FormHeight := Surface.Height;
-  { the frame, the title bar with the form's caption and its buttons }
-  ACanvas.FrameRect(DesignMargin, DesignMargin, FormWidth + 2, FormHeight + DesignCaption + 2, Frame);
-  ACanvas.FillRect(DesignMargin + 1, DesignMargin + 1, FormWidth, DesignCaption, TitleBar);
-  var Style := ComputedStyle;
-  Style.TextAlign := txStart;
-  Style.Color := TitleText;
-  Style.FontFamily := 'Segoe UI';
-  Style.FontSize := 12;
-  ACanvas.DrawText(Surface.Caption, DesignMargin + 12, DesignMargin + 1, FormWidth - 150, DesignCaption, Style);
-  var Icons := Style;
-  Icons.FontFamily := 'Segoe Fluent Icons, Segoe MDL2 Assets';
-  Icons.FontSize := 10;
-  Icons.TextAlign := txCenter;
-  var ButtonLeft := DesignMargin + 1 + FormWidth - 3 * 46;
-  for var Glyph in [#$E921, #$E922, #$E8BB] do
-  begin
-    ACanvas.DrawText(Glyph, ButtonLeft, DesignMargin + 1, 46, DesignCaption, Icons);
-    ButtonLeft := ButtonLeft + 46;
-  end;
-  { the form selected: its size handles on the right edge, the bottom edge and the corner }
-  if Assigned(Designer) and ((Designer.Selected = nil) or (Designer.Selected = Surface)) then
-  begin
-    var Right := DesignMargin + 1 + FormWidth;
-    var Bottom := DesignMargin + DesignCaption + 1 + FormHeight;
-    var MiddleY := DesignMargin + (DesignCaption + 2 + FormHeight) / 2;
-    var MiddleX := DesignMargin + 1 + FormWidth / 2;
-    ACanvas.FillRect(Right - 3, MiddleY - 3, FormGripSize, FormGripSize, GripColor);
-    ACanvas.FillRect(MiddleX - 3, Bottom - 3, FormGripSize, FormGripSize, GripColor);
-    ACanvas.FillRect(Right - 3, Bottom - 3, FormGripSize, FormGripSize, GripColor);
   end;
 end;
 
@@ -1035,7 +892,7 @@ begin
   Result.Surface.EmbedIn(Result.Host);
   Result.Designed := TDesignedForm.Create(Result.Surface, Text, ExtractFileName(AFileName), BaseTexts);
   { in from the tab's corner, under the title bar the backdrop draws (pixels of the host window) }
-  Result.Surface.SetBounds(DesignMargin + 1, DesignMargin + DesignCaption + 1, Result.Surface.Width, Result.Surface.Height);
+  Result.Backdrop.PlaceSurface;
   for var Diag in Result.Designed.Diagnostics do
     Log(Diag.ToText);
   Result.Designer := TFormDesigner.CreateDesigned(Result.Designed);
@@ -1043,6 +900,7 @@ begin
   Result.Designer.OnChange := DesignChanged;
   Result.Designer.OnDefaultAction := DesignDefaultAction;
   Result.Backdrop.Designer := Result.Designer;
+  Result.Designer.OnWheel := Result.Backdrop.DesignerWheel;
   Result.Surface.Designer := Result.Designer;
   Result.Surface.Show;
   Tabs.ActivePage := Page;
@@ -1324,7 +1182,7 @@ begin
   { the form's size handles show while the form itself is selected }
   for var Open in Designs do
     if (Open.Designer = Sender) and Assigned(Open.Backdrop) then
-      Open.Backdrop.Changed;
+      Open.Backdrop.Redraw;
 end;
 
 { where a form class's published section takes a field (before its first method) and a method
@@ -1574,7 +1432,7 @@ begin
       LastDesign := Open;
       { the title bar shows the form's caption and size }
       if Assigned(Open.Backdrop) then
-        Open.Backdrop.Changed;
+        Open.Backdrop.Redraw;
     end;
   RefreshStructure;
 end;

@@ -778,7 +778,8 @@ begin
           SetCursor(LoadCursorW(0, PWideChar(Shape)));
         end
         else
-          Result := False;
+          { anywhere else the arrow, as Delphi's designer: not the controls' own (an edit's I-beam) }
+          SetCursor(LoadCursorW(0, PWideChar(IDC_ARROW)));
       end;
     WM_MOUSEMOVE:
       if FDrag in [ddPlace, ddBand] then

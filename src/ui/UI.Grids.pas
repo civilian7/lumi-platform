@@ -416,6 +416,6 @@ function TGrid.AutomationKind: TAutomationKind; begin Result := akDataGrid; end;
 function TGrid.AutomationName: string; begin Result := ''; end;
 
 initialization
-  RegisterFormClasses([TGrid]);
+  RegisterFormClasses([TGrid], 'Data Controls');
 
 end.

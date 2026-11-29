@@ -84,9 +84,12 @@ function CheckFormSyntax(const AText, AFileName: string): TFormDiagnostics;
   (completion) and tools. }
 function FormSchemaJson: string;
 { Register component classes usable in form files. }
-procedure RegisterFormClasses(const AClasses: array of TPersistentClass);
+{ ACategory: the palette page they go on (Delphi's RegisterComponents('Standard', ...)); '' none }
+procedure RegisterFormClasses(const AClasses: array of TPersistentClass; const ACategory: string = '');
 { The classes RegisterFormClasses registered, in that order (a component palette). }
 function RegisteredFormClasses: TArray<TPersistentClass>;
+{ the palette page a class was registered on ('' none) }
+function FormClassCategory(AClass: TClass): string;
 { AForm as a form file in the platform's syntax, written the one way: only the
   values that differ from the form its base forms make (a new instance with
   the ancestors' form files applied), Bounds as one bundle, no coordinates an
@@ -2350,19 +2353,32 @@ end;
 var
   GFormClasses: TList;
 
-procedure RegisterFormClasses(const AClasses: array of TPersistentClass);
+var
+  GFormClassCategories: TStringList;
+
+procedure RegisterFormClasses(const AClasses: array of TPersistentClass; const ACategory: string);
 var
   C: TPersistentClass;
 begin
   if GFormClasses = nil then
     GFormClasses := TList.Create;
+  if GFormClassCategories = nil then
+    GFormClassCategories := TStringList.Create;
   for C in AClasses do
   begin
     if GetClass(string(C.ClassName)) = nil then
       RegisterClass(C);
     if GFormClasses.IndexOf(C) < 0 then
       GFormClasses.Add(C);
+    if ACategory <> '' then
+      GFormClassCategories.Values[string(C.ClassName)] := ACategory;
   end;
+end;
+
+function FormClassCategory(AClass: TClass): string;
+begin
+  Result := if Assigned(GFormClassCategories) and Assigned(AClass) then
+    GFormClassCategories.Values[string(AClass.ClassName)] else '';
 end;
 
 function RegisteredFormClasses: TArray<TPersistentClass>;
@@ -2528,5 +2544,6 @@ finalization
   for I := 0 to GDefs.Count - 1 do
     TFormDef(GDefs[I]).Free;
   GDefs.Free;
+  GFormClassCategories.Free;
 
 end.

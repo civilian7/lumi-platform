@@ -74,6 +74,6 @@ function TPanel.AutomationKind: TAutomationKind; begin Result := akPane; end;
 function TPanel.AutomationName: string; begin Result := Caption; end;
 
 initialization
-  RegisterFormClasses([TPanel]);
+  RegisterFormClasses([TPanel], 'Standard');
 
 end.

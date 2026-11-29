@@ -689,6 +689,7 @@ function TGroupBox.AutomationKind: TAutomationKind; begin Result := akPane; end;
 function TGroupBox.AutomationName: string; begin Result := Caption; end;
 
 initialization
-  RegisterFormClasses([TLabel, TButton, TEdit, TImage, TCheckBox, TRadioButton, TGroupBox]);
+  RegisterFormClasses([TLabel, TEdit, TButton, TCheckBox, TRadioButton, TGroupBox], 'Standard');
+  RegisterFormClasses([TImage], 'Additional');
 
 end.

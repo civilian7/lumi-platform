@@ -187,6 +187,16 @@ const
     'Button::icon { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 14px; text-align: start; }' + LineEnding +
     'Edit { background-color: var(--window); border: 1px solid var(--border); border-radius: 4px; padding: 6px; }' + LineEnding +
     'Edit:focus { border-color: var(--accent); }' + LineEnding +
+    'CheckBox::box { background-color: var(--window); border: 1px solid var(--muted); border-radius: 3px; }' + LineEnding +
+    'CheckBox:checked::box { background-color: var(--accent); border-color: var(--accent); }' + LineEnding +
+    'CheckBox::mark { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 11px; color: #ffffff; text-align: center; }' + LineEnding +
+    'CheckBox:focus::box { border-color: var(--accent); }' + LineEnding +
+    'RadioButton::box { background-color: var(--window); border: 1px solid var(--muted); border-radius: 8px; }' + LineEnding +
+    'RadioButton:checked::box { background-color: var(--window); border-color: var(--accent); }' + LineEnding +
+    'RadioButton::mark { color: var(--accent); }' + LineEnding +
+    'GroupBox { border: 1px solid var(--border); border-radius: 4px; }' + LineEnding +
+    'GroupBox::caption { background-color: var(--face); padding: 4px; }' + LineEnding +
+    'Panel { background-color: var(--face); border: 1px solid var(--border); text-align: center; padding: 4px; }' + LineEnding +
     'Grid { background-color: var(--window); border: 1px solid var(--border); }' + LineEnding +
     'Grid::header { background-color: light-dark(#f5f5f5, #262626); font-weight: bold; border-color: var(--border); }' + LineEnding +
     'Grid::gridline { border-color: light-dark(#ececec, #333333); }' + LineEnding +
@@ -1276,6 +1286,31 @@ begin
     raise EConvertError.CreateFmt('not a CSS color: %s', [AText]);
 end;
 
+{ V split at the spaces outside parentheses }
+function SplitOutsideParens(const V: string): TArray<string>;
+begin
+  Result := nil;
+  var Depth := 0;
+  var Part := '';
+  for var Ch in V do
+  begin
+    if Ch = '(' then
+      Inc(Depth)
+    else if (Ch = ')') and (Depth > 0) then
+      Dec(Depth);
+    if (Ch = ' ') and (Depth = 0) then
+    begin
+      if Part <> '' then
+        Result := Result + [Part];
+      Part := '';
+    end
+    else
+      Part := Part + Ch;
+  end;
+  if Part <> '' then
+    Result := Result + [Part];
+end;
+
 function ParseLength(const AValue: string; out L: Single): Boolean;
 var
   S: string;
@@ -1465,8 +1500,9 @@ begin
   end
   else if AName = 'border' then
   begin
-    { width, style and color in any order }
-    for T in V.Split([' '], TStringSplitOptions.ExcludeEmpty) do
+    { width, style and color in any order; a color function (light-dark(#c8c8c8, #474747), rgb(0 0 0 / 6%))
+      is one part however many spaces it has }
+    for T in SplitOutsideParens(V) do
       if ParseLength(T, L) then S.BorderWidth := L
       else if SameText(T, 'solid') then
       else if SameText(T, 'none') then S.BorderWidth := 0

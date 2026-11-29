@@ -109,6 +109,61 @@ type
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
   end;
 
+  { a box with a check mark and a caption beside it; a click, Space toggles it (CSS: CheckBox, its
+    parts ::box and ::mark, :checked) }
+  TCheckBox = class(TControl)
+  private
+    FCaption: string;
+    FChecked: Boolean;
+    FOnClick: TNotifyEvent;
+    function GetCaption: string;
+    procedure SetCaption(const AValue: string);
+  protected
+    procedure SetChecked(AValue: Boolean); virtual;
+    procedure Paint(ACanvas: TCanvas); override;
+    procedure MouseUp(X, Y: Single; AShift: TShiftState); override;
+    procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
+    procedure FocusChanged(AFocused: Boolean); override;
+    { a click or Space: a check box toggles, a radio button is checked }
+    procedure Toggle; virtual;
+  public
+    constructor Create(AOwner: TComponent); override;
+    function StyleStates: TStyleStates; override;
+    function AutomationKind: TAutomationKind; override;
+    function AutomationName: string; override;
+    function AutomationCanInvoke: Boolean; override;
+    procedure AutomationInvoke; override;
+  published
+    property Caption: string read GetCaption write SetCaption;
+    property Checked: Boolean read FChecked write SetChecked default False;
+    property OnClick: TNotifyEvent read FOnClick write FOnClick;
+  end;
+
+  { one of a group: checking it unchecks the other radio buttons on the same parent (CSS: RadioButton) }
+  TRadioButton = class(TCheckBox)
+  protected
+    procedure SetChecked(AValue: Boolean); override;
+    procedure Paint(ACanvas: TCanvas); override;
+    procedure Toggle; override;
+  end;
+
+  { a frame with a caption on its top edge that holds other controls (CSS: GroupBox, ::caption) }
+  TGroupBox = class(TControl)
+  private
+    FCaption: string;
+    function GetCaption: string;
+    procedure SetCaption(const AValue: string);
+  protected
+    procedure Paint(ACanvas: TCanvas); override;
+  public
+    constructor Create(AOwner: TComponent); override;
+    function AcceptsControls: Boolean; override;
+    function AutomationKind: TAutomationKind; override;
+    function AutomationName: string; override;
+  published
+    property Caption: string read GetCaption write SetCaption;
+  end;
+
 implementation
 
 uses
@@ -471,7 +526,169 @@ begin
   Edited(AValue, Length(AValue));
 end;
 
+{ TCheckBox }
+
+const
+  GlyphCheckMark = #$E73E;
+  CheckBoxSize = 16;
+  CheckBoxGap = 8;
+
+constructor TCheckBox.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  TabStop := True;
+  SetBounds(0, 0, 120, 24);
+end;
+
+function TCheckBox.GetCaption: string;
+begin
+  UILock; try Result := FCaption; finally UIUnlock; end;
+end;
+
+procedure TCheckBox.SetCaption(const AValue: string);
+begin
+  UILock; try FCaption := AValue; finally UIUnlock; end;
+  Changed;
+end;
+
+procedure TCheckBox.SetChecked(AValue: Boolean);
+begin
+  if FChecked = AValue then
+    Exit;
+  FChecked := AValue;
+  Changed;
+end;
+
+procedure TCheckBox.Toggle;
+begin
+  Checked := not Checked;
+end;
+
+procedure TCheckBox.Paint(ACanvas: TCanvas);
+begin
+  var Style := ComputedStyle;
+  var BoxTop := (Height - CheckBoxSize) / 2;
+  ACanvas.PaintBox(0, BoxTop, CheckBoxSize, CheckBoxSize, ComputedStyle('box'));
+  if FChecked then
+    ACanvas.DrawText(GlyphCheckMark, 0, BoxTop, CheckBoxSize, CheckBoxSize, ComputedStyle('mark'));
+  ACanvas.DrawText(FCaption, CheckBoxSize + CheckBoxGap, 0, Width - CheckBoxSize - CheckBoxGap, Height, Style);
+end;
+
+procedure TCheckBox.MouseUp(X, Y: Single; AShift: TShiftState);
+begin
+  if (X >= 0) and (Y >= 0) and (X < Width) and (Y < Height) and Enabled then
+  begin
+    Toggle;
+    if Assigned(FOnClick) then
+      FOnClick(Self);
+  end;
+end;
+
+procedure TCheckBox.KeyDown(var AKey: Word; AShift: TShiftState);
+begin
+  if AKey = VK_SPACE then
+  begin
+    Toggle;
+    if Assigned(FOnClick) then
+      FOnClick(Self);
+  end;
+end;
+
+procedure TCheckBox.FocusChanged(AFocused: Boolean);
+begin
+  Changed;
+end;
+
+function TCheckBox.StyleStates: TStyleStates;
+begin
+  Result := inherited StyleStates;
+  if FChecked then Include(Result, ssChecked);
+end;
+
+function TCheckBox.AutomationKind: TAutomationKind; begin Result := akButton; end;
+function TCheckBox.AutomationName: string; begin Result := Caption; end;
+function TCheckBox.AutomationCanInvoke: Boolean; begin Result := Enabled; end;
+
+procedure TCheckBox.AutomationInvoke;
+begin
+  Toggle;
+  if Assigned(FOnClick) then
+    FOnClick(Self);
+end;
+
+{ TRadioButton }
+
+procedure TRadioButton.SetChecked(AValue: Boolean);
+begin
+  inherited SetChecked(AValue);
+  { one of the group: the others on the same parent let go }
+  if AValue and Assigned(Parent) then
+    for var Index := 0 to Parent.ChildCount - 1 do
+      if (Parent.Children[Index] is TRadioButton) and (Parent.Children[Index] <> Self) then
+        TRadioButton(Parent.Children[Index]).Checked := False;
+end;
+
+procedure TRadioButton.Toggle;
+begin
+  Checked := True;
+end;
+
+procedure TRadioButton.Paint(ACanvas: TCanvas);
+begin
+  var Style := ComputedStyle;
+  var BoxTop := (Height - CheckBoxSize) / 2;
+  ACanvas.PaintBox(0, BoxTop, CheckBoxSize, CheckBoxSize, ComputedStyle('box'));
+  if Checked then
+  begin
+    var Dot := ComputedStyle('mark');
+    ACanvas.FillRect(CheckBoxSize / 2 - 4, BoxTop + CheckBoxSize / 2 - 4, 8, 8, Dot.Color, 4);
+  end;
+  ACanvas.DrawText(Caption, CheckBoxSize + CheckBoxGap, 0, Width - CheckBoxSize - CheckBoxGap, Height, Style);
+end;
+
+{ TGroupBox }
+
+constructor TGroupBox.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  SetBounds(0, 0, 185, 105);
+end;
+
+function TGroupBox.GetCaption: string;
+begin
+  UILock; try Result := FCaption; finally UIUnlock; end;
+end;
+
+procedure TGroupBox.SetCaption(const AValue: string);
+begin
+  UILock; try FCaption := AValue; finally UIUnlock; end;
+  Changed;
+end;
+
+function TGroupBox.AcceptsControls: Boolean;
+begin
+  Result := True;
+end;
+
+procedure TGroupBox.Paint(ACanvas: TCanvas);
+begin
+  var Style := ComputedStyle;
+  var CaptionStyle := ComputedStyle('caption');
+  var CaptionHeight := CaptionStyle.FontSize * 1.5;
+  { the frame from the caption's middle down; the caption over its top edge }
+  ACanvas.PaintBox(0, CaptionHeight / 2, Width, Height - CaptionHeight / 2, Style);
+  if FCaption <> '' then
+  begin
+    var CaptionWidth := ACanvas.TextWidth(FCaption, CaptionStyle) + 2 * CaptionStyle.Padding;
+    ACanvas.PaintBox(8, 0, CaptionWidth, CaptionHeight, CaptionStyle);
+    ACanvas.DrawText(FCaption, 8 + CaptionStyle.Padding, 0, CaptionWidth, CaptionHeight, CaptionStyle);
+  end;
+end;
+
+function TGroupBox.AutomationKind: TAutomationKind; begin Result := akPane; end;
+function TGroupBox.AutomationName: string; begin Result := Caption; end;
+
 initialization
-  RegisterFormClasses([TLabel, TButton, TEdit, TImage]);
+  RegisterFormClasses([TLabel, TButton, TEdit, TImage, TCheckBox, TRadioButton, TGroupBox]);
 
 end.

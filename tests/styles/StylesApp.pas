@@ -70,12 +70,17 @@ const
     'Item:pressed { background-color: #00ff00; }' + LineEnding +
     'Swatch { background-color: #000000; transition: background-color 100ms, color 0.2s ease-in; }' + LineEnding +
     'Swatch:checked { background-color: #ffffff; }' + LineEnding +
+    'Framed { border: 1px solid var(--paper); }' + LineEnding +
     'Plain { transition: fast; }' + LineEnding;
 
 begin
   AddStyleListener(CountChange);
   SetAppStyleText(Sheet, 'test.css');
   Check(Notified = 1, 'listener: a new sheet notifies', IntToStr(Notified));
+  { the border shorthand with a color function in it (spaces inside the parentheses) }
+  var Framed := ComputeStyle([NodeOf('Framed', [])], '', nil);
+  Check((Framed.BorderWidth = 1) and (Framed.BorderColor.A > 0) and (Framed.BorderColor.Rgb = $FFFFFF),
+    'border: light-dark() through a variable', Format('%g #%s', [Framed.BorderWidth, IntToHex(Framed.BorderColor.Rgb, 6)]));
 
   Check(BackgroundOf('Toggle', []) = $EEEEEE, ':checked: not when off', IntToHex(BackgroundOf('Toggle', []), 6));
   Check(BackgroundOf('Toggle', [ssChecked]) = $FF0000, ':checked: when on', IntToHex(BackgroundOf('Toggle', [ssChecked]), 6));

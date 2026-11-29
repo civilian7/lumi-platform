@@ -514,7 +514,20 @@ begin
         FPlaceClass := nil;
         var Left := if X < FDragX then X else FDragX;
         var Top := if Y < FDragY then Y else FDragY;
-        var Added := AddControl(Placed, nil, Left, Top);
+        { into the container under the click (a panel, a group box), else the form - its own coordinates }
+        var Container := DesignedControl(AForm.ControlAt(FDragX, FDragY));
+        while Assigned(Container) and (Container <> FForm) and not Container.AcceptsControls do
+          Container := DesignedControl(Container.Parent);
+        var Into: TControl := nil;
+        if Assigned(Container) and (Container <> FForm) then
+        begin
+          var OriginX, OriginY: Single;
+          Container.FormOrigin(OriginX, OriginY);
+          Left := Left - OriginX;
+          Top := Top - OriginY;
+          Into := Container;
+        end;
+        var Added := AddControl(Placed, Into, Left, Top);
         if (Abs(X - FDragX) >= FGrid) and (Abs(Y - FDragY) >= FGrid) then
         begin
           Added.SetBounds(Added.Left, Added.Top, Snap(Abs(X - FDragX)), Snap(Abs(Y - FDragY)));

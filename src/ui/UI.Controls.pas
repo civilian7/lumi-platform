@@ -204,6 +204,8 @@ type
     function Focused: Boolean;
     procedure SetFocus; virtual;
     function CanFocus: Boolean;
+    { other controls go inside it in a designer (a form, a panel, a group box) }
+    function AcceptsControls: Boolean; virtual;
     { position of this control relative to its window's client area }
     procedure FormOrigin(out X, Y: Single);
     function ControlAt(X, Y: Single): TControl;
@@ -549,6 +551,11 @@ var
 begin
   W := WindowControl;
   Result := Assigned(W) and (W.FFocused = Self);
+end;
+
+function TControl.AcceptsControls: Boolean;
+begin
+  Result := Self is TWinControl;
 end;
 
 function TControl.CanFocus: Boolean;

@@ -193,7 +193,7 @@ completion_server.wait(timeout=10)
 code, result = lumi('build', ROOT / 'tests' / 'styles')
 run = subprocess.run([str(ROOT / 'tests' / 'styles' / 'out' / 'StylesApp.exe')], capture_output=True, timeout=60, creationflags=FLAGS)
 style_lines = run.stdout.decode('utf-8', 'replace').splitlines()
-check(code == 0 and run.returncode == 0 and len(style_lines) == 19 and all(line.startswith('ok') for line in style_lines),
+check(code == 0 and run.returncode == 0 and len(style_lines) == 20 and all(line.startswith('ok') for line in style_lines),
       'styles: states, variables and the listener', '; '.join(line for line in style_lines if not line.startswith('ok')) or str(len(style_lines)))
 # 2e'''''''. the form designer: select, drag on the grid, resize, keys, add, delete, inherited kept; one move, one line
 code, result = lumi('build', ROOT / 'tests' / 'designer')
@@ -201,7 +201,7 @@ check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'designe
 designer_report = Path(tempfile.mkdtemp(prefix='designer-')) / 'report.txt'
 run = subprocess.run([str(ROOT / 'tests' / 'designer' / 'out' / 'DesignerApp.exe'), str(designer_report)], timeout=120, creationflags=FLAGS)
 designer_lines = designer_report.read_text(encoding='utf-8-sig').splitlines() if designer_report.exists() else []
-check(run.returncode == 0 and len(designer_lines) == 15 and all(line.startswith('ok') for line in designer_lines),
+check(run.returncode == 0 and len(designer_lines) == 16 and all(line.startswith('ok') for line in designer_lines),
       'designer: editing a form, saving it', '; '.join(l for l in designer_lines if not l.startswith('ok')) or 'exit %d, %d lines' % (run.returncode, len(designer_lines)))
 # 2e''''''''. a component the designer added: the build reports the missing field with its fix, --fix adds
 #   the field to the form class and the type's unit to uses

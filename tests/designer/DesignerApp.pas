@@ -9,7 +9,7 @@ program DesignerApp;
 
 uses
   SysUtils, Classes, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse, Win32.System.SystemServices, Win32.Macros,
-  UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, UI.FormFile, UI.Designer, DesignForms;
+  UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, DesignForms;
 
 var
   Report: TStringList;
@@ -154,6 +154,22 @@ begin
     (Dragged.Height = 40) and (Dragged.Caption = 'Label1') and (Designer.PlaceClass = nil) and (Designer.Selected = Dragged),
     'place: a drag gives the rectangle, the caption is the name',
     if Assigned(Dragged) then Format('%g,%g %gx%g', [Dragged.Left, Dragged.Top, Dragged.Width, Dragged.Height]) else 'none');
+  Designer.DeleteSelected;
+
+  { a container: a check box placed on a panel goes inside it, at the panel's own coordinates;
+    the panel deleted takes it along }
+  Designer.PlaceClass := TPanel;
+  Drag(200, 200, 320, 260);
+  var Panel := Form.FindComponent('Panel1') as TPanel;
+  Designer.PlaceClass := TCheckBox;
+  Mouse(WM_LBUTTONDOWN, 212, 216);
+  Mouse(WM_LBUTTONUP, 212, 216);
+  var Box := Form.FindComponent('CheckBox1') as TCheckBox;
+  Check(Assigned(Panel) and Assigned(Box) and (Box.Parent = Panel) and (Box.Left = 12) and (Box.Top = 16) and
+    (Box.Caption = 'CheckBox1') and (Pos('CheckBox1: TCheckBox', Designer.Save) > 0),
+    'container: placed inside the panel',
+    if Assigned(Box) then Format('%s %g,%g', [Box.Parent.Name, Box.Left, Box.Top]) else 'none');
+  Designer.Select(Panel);
   Designer.DeleteSelected;
 
   { several at once: Shift+click adds, a drag moves them together, a band on the empty form selects

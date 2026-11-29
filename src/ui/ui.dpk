@@ -22,6 +22,7 @@ contains
   UI.Forms,
   UI.Automation,
   UI.StdCtrls,
+  UI.ExtCtrls,
   UI.Grids,
   UI.Designer,
   UI.Commands,

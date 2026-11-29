@@ -3025,7 +3025,49 @@ begin
     Lumi := 'E:\ide\platform\bin\lumi.exe';
   Log(SRes(@SLogBuild, [ExtractFileName(FFolder)]));
   var Report := '';
-  RunCommand(Lumi, ['build', FFolder, '--json'], Report, [poNoConsole]);
+  var Folder := FFolder;
+  if UI.Forms.Application.Unattended then
+    RunCommand(Lumi, ['build', Folder, '--json'], Report, [poNoConsole])
+  else
+  begin
+    { Delphi's Compiling dialog: the build runs beside it, the dialog closes when it ends }
+    var Dialog := ModalDialog(SRes(@SBuildCompiling), 360, 120);
+    try
+      var ProjectLabel := TSCLabel.Create(Dialog);
+      ProjectLabel.Parent := Dialog;
+      ProjectLabel.Caption := SRes(@SBuildProject) + ': ' + ExtractFileName(ExcludeTrailingPathDelimiter(Folder));
+      ProjectLabel.SetBounds(16, 16, 320, 20);
+      var StateLabel := TSCLabel.Create(Dialog);
+      StateLabel.Parent := Dialog;
+      StateLabel.Caption := SRes(@SBuildCompiling) + '...';
+      StateLabel.SetBounds(16, 44, 320, 20);
+      var Done := False;
+      var Worker := TThread.CreateAnonymousThread(
+        procedure
+        begin
+          var Output := '';
+          try
+            RunCommand(Lumi, ['build', Folder, '--json'], Output, [poNoConsole]);
+          except
+            Output := '';
+          end;
+          Report := Output;
+          UI.Forms.Queue(
+            procedure
+            begin
+              Done := True;
+              Dialog.ModalResult := mrOk;
+            end);
+        end);
+      Worker.FreeOnTerminate := False;
+      Worker.Start;
+      Dialog.ShowModal;
+      Worker.WaitFor;
+      Worker.Free;
+    finally
+      Dialog.Free;
+    end;
+  end;
   FDiagnostics := [];
   Errors.Items.Clear;
   LastBuildOk := False;

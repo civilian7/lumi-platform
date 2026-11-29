@@ -22,6 +22,8 @@ resourcestring
   SViewCode = '코드';
   SViewDesign = '디자인';
   SViewHistory = '기록';
+  SBuildCompiling = '컴파일 중';
+  SBuildProject = '프로젝트';
   SFindRegex = '정규식(&X)';
   SFindReplaceWith = '바꿀 문자열(&P)';
   SProjectMain = '주 프로그램(&M)';
@@ -117,13 +119,15 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..82] of TSCResStringItem = (
+  IdeStringItems: array[0..84] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SViewHistory; Name: 'SViewHistory'),
+    (Res: @SBuildCompiling; Name: 'SBuildCompiling'),
+    (Res: @SBuildProject; Name: 'SBuildProject'),
     (Res: @SFindRegex; Name: 'SFindRegex'),
     (Res: @SFindReplaceWith; Name: 'SFindReplaceWith'),
     (Res: @SProjectMain; Name: 'SProjectMain'),

@@ -209,6 +209,12 @@ type
     procedure UndoDesign(ADesign: TDesign);
     procedure RedoDesign(ADesign: TDesign);
     procedure SelectAllInDesign(ADesign: TDesign);
+    { Delphi's designer menu (right button): Edit, Control, Position, Flip Children, Tab Order, Lock
+      Controls, View as Text - the same commands as the Edit menu }
+    procedure DesignContextMenu(AScreenX, AScreenY: Integer);
+    { the designer menu's items, for the menu and for tests: command ids, '-' a separator, '>Name' a
+      submenu begins, '<' it ends }
+    function DesignMenuLayout: TArray<string>;
     { Delphi's Edit menu dialogs on the design in front: Align (across and down), Size (width and height),
       Scale (percent), Tab Order (the tab stops in order); the choices applied by the Apply* methods }
     procedure AlignDialog;
@@ -1562,6 +1568,41 @@ begin
   end;
 end;
 
+function TIdeShell.DesignMenuLayout: TArray<string>;
+begin
+  Result := ['>' + SRes(@SCmdEdit), 'edit.undo', 'edit.redo', '-', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.delete',
+    'edit.selectAll', '<', '>' + SRes(@SMenuControl), 'edit.bringToFront', 'edit.sendToBack', '<',
+    '>' + SRes(@SMenuPosition), 'edit.alignToGrid', 'edit.align', 'edit.size', 'edit.scale', '<',
+    '>' + SRes(@SCmdEditFlipChildren), 'edit.flipChildren.all', 'edit.flipChildren.selected', '<',
+    'edit.tabOrder', 'edit.lockControls', '-', 'designer.viewAsText'];
+end;
+
+procedure TIdeShell.DesignContextMenu(AScreenX, AScreenY: Integer);
+begin
+  var Popup := TSCPopupMenu.Create(Self);
+  var Parent: TSCMenuItem := nil;
+  for var Entry in DesignMenuLayout do
+    if Entry = '-' then
+    begin
+      if Assigned(Parent) then Parent.AddSeparator else Popup.AddSeparator;
+    end
+    else if Entry.StartsWith('>') then
+      Parent := Popup.AddSubmenu(Copy(Entry, 2, MaxInt))
+    else if Entry = '<' then
+      Parent := nil
+    else
+    begin
+      var Command := FindCommand(Entry);
+      if Command = nil then
+        Continue;
+      if Assigned(Parent) then
+        Parent.AddItem(Command.TitleText, MenuClickOf(Command.Id), Command.Shortcut)
+      else
+        Popup.AddItem(Command.TitleText, MenuClickOf(Command.Id), Command.Shortcut);
+    end;
+  Popup.Popup(AScreenX, AScreenY);
+end;
+
 procedure TIdeShell.SelectAllInDesign(ADesign: TDesign);
 begin
   if ADesign = nil then
@@ -1641,6 +1682,7 @@ begin
   Result.RedoTexts := TStringList.Create;
   Result.SavedText := Result.Designer.Save;
   Result.Designer.OnWheel := Result.Backdrop.DesignerWheel;
+  Result.Designer.OnContextMenu := DesignContextMenu;
   Result.Surface.Designer := Result.Designer;
   Result.Surface.Show;
   Tabs.ActivePage := Page;
@@ -3215,6 +3257,12 @@ begin
       Shell.Tabs.ActivePage := NewDesign.Page;
       Shell.PlaceDesigns;
       Shell.SaveAll;
+      { the designer menu: every item is a command the IDE has }
+      var MissingCommands := '';
+      for var Entry in Shell.DesignMenuLayout do
+        if not ((Entry = '-') or (Entry = '<') or Entry.StartsWith('>')) and (FindCommand(Entry) = nil) then
+          MissingCommands := MissingCommands + Entry + ' ';
+      Check('designer menu', MissingCommands = '', MissingCommands);
       { the Align and Tab Order dialogs' choices applied: two edits' lefts, the tab order reversed }
       NewDesign.Showing := True;
       Shell.PlaceDesigns;

@@ -22,6 +22,8 @@ resourcestring
   SViewCode = '코드';
   SViewDesign = '디자인';
   SViewHistory = '기록';
+  SMenuControl = '컨트롤(&C)';
+  SMenuPosition = '위치(&P)';
   SDialogOk = '확인';
   SDialogCancel = '취소';
   SAlignAcross = '가로';
@@ -100,13 +102,15 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..65] of TSCResStringItem = (
+  IdeStringItems: array[0..67] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SViewHistory; Name: 'SViewHistory'),
+    (Res: @SMenuControl; Name: 'SMenuControl'),
+    (Res: @SMenuPosition; Name: 'SMenuPosition'),
     (Res: @SDialogOk; Name: 'SDialogOk'),
     (Res: @SDialogCancel; Name: 'SDialogCancel'),
     (Res: @SAlignAcross; Name: 'SAlignAcross'),

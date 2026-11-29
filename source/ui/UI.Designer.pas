@@ -30,6 +30,8 @@ type
   TDesignDrag = (ddNone, ddMove, ddResize, ddPlace, ddBand);
   { the wheel over the designed form: its host scrolls (Shift: across) }
   TDesignWheelEvent = procedure(ADelta: Integer; AShift: Boolean) of object;
+  { the right button let go on the form: the host's menu at that screen point }
+  TDesignContextEvent = procedure(AScreenX, AScreenY: Integer) of object;
   { Edit | Align: to the first selected one (Delphi) }
   TDesignAlign = (daLefts, daCenters, daRights, daTops, daMiddles, daBottoms,
     { Delphi's Align dialog's others: equal gaps between them, the middle of the parent }
@@ -54,6 +56,7 @@ type
     { the guides to draw while moving or sizing: x1, y1, x2, y2 in the form's units }
     FGuides: TArray<Single>;
     FOnWheel: TDesignWheelEvent;
+    FOnContextMenu: TDesignContextEvent;
     FStartLeft, FStartTop, FStartWidth, FStartHeight: Single;
     FInherited: TStringList;
     FGrid: Single;
@@ -152,6 +155,8 @@ type
     { Delphi's Lock Controls: nothing moves or changes size by the mouse or the keys }
     property Locked: Boolean read FLocked write FLocked;
     property OnWheel: TDesignWheelEvent read FOnWheel write FOnWheel;
+    { Delphi's designer menu: the right button picks what is under it (keeping a selection it is in) }
+    property OnContextMenu: TDesignContextEvent read FOnContextMenu write FOnContextMenu;
     { the form changed (moved, resized, added, deleted) }
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
     { the selection changed (an object inspector follows it) }
@@ -817,6 +822,21 @@ begin
     WM_SYSKEYDOWN:
       { Alt+key: a shortcut }
       RunKeyShortcut(Word(AWParam), GetKeyState(VK_SHIFT) < 0, GetKeyState(VK_CONTROL) < 0, True);
+    WM_RBUTTONDOWN:
+      begin
+        var Hit := DesignedControl(AForm.ControlAt(X, Y));
+        if not IsSelected(Hit) then
+          Select(Hit);
+      end;
+    WM_RBUTTONUP:
+      if Assigned(FOnContextMenu) and (AForm.Handle <> 0) then
+      begin
+        var Point: TPoint;
+        Point.X := GET_X_LPARAM(ALParam);
+        Point.Y := GET_Y_LPARAM(ALParam);
+        ClientToScreen(AForm.Handle, Point);
+        FOnContextMenu(Point.X, Point.Y);
+      end;
     WM_MOUSEWHEEL:
       if Assigned(FOnWheel) then
         FOnWheel(SmallInt(HiWord(AWParam)), (LoWord(AWParam) and ShiftKeyFlag) <> 0);

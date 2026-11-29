@@ -2608,6 +2608,9 @@ begin
     Root.Free;
   end;
   Log(if LastBuildOk then SRes(@SLogBuildOk) else SRes(@SLogBuildFailed, [Length(FDiagnostics)]));
+  { a failed build brings the error list forward (Delphi's Messages slide out) }
+  if not LastBuildOk then
+    BottomDock.Docking.ShowPanel('errors');
 end;
 
 { the active tab closed - a changed file asked about first; False when cancelled }

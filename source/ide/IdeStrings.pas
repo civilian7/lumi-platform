@@ -22,6 +22,12 @@ resourcestring
   SViewCode = '코드';
   SViewDesign = '디자인';
   SViewHistory = '기록';
+  SDockLeft = '왼쪽에 도킹(&L)';
+  SDockRight = '오른쪽에 도킹(&R)';
+  SDockBottom = '아래에 도킹(&B)';
+  SDockFloat = '떠 있게(&F)';
+  SDockAutoHide = '자동 숨김(&H)';
+  SDockClose = '닫기(&C)';
   SVerbLoadPicture = '그림 불러오기...';
   SAlignBarLefts = '왼쪽 가장자리 맞춤';
   SAlignBarCenters = '가로 가운데 맞춤';
@@ -140,13 +146,19 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..105] of TSCResStringItem = (
+  IdeStringItems: array[0..111] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SViewHistory; Name: 'SViewHistory'),
+    (Res: @SDockLeft; Name: 'SDockLeft'),
+    (Res: @SDockRight; Name: 'SDockRight'),
+    (Res: @SDockBottom; Name: 'SDockBottom'),
+    (Res: @SDockFloat; Name: 'SDockFloat'),
+    (Res: @SDockAutoHide; Name: 'SDockAutoHide'),
+    (Res: @SDockClose; Name: 'SDockClose'),
     (Res: @SVerbLoadPicture; Name: 'SVerbLoadPicture'),
     (Res: @SAlignBarLefts; Name: 'SAlignBarLefts'),
     (Res: @SAlignBarCenters; Name: 'SAlignBarCenters'),

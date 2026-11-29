@@ -52,6 +52,8 @@ type
 
   /// <summary>패널 캡션 버튼 이벤트.</summary>
   TSCDockPanelEvent = procedure(ASender: TSCDockPanel) of object;
+  { [platform] the right button on the caption: the host's menu at that screen point }
+  TSCDockCaptionMenuEvent = procedure(ASender: TSCDockPanel; const AScreenPos: TPoint) of object;
   /// <summary>캡션 드래그 시작 통지(플로팅/재도킹의 출발점).</summary>
   TSCDockPanelDragEvent = procedure(ASender: TSCDockPanel; const AScreenPos: TPoint) of object;
   /// <summary>판이 실제로 화면에 보이게 되었거나 가려졌을 때.</summary>
@@ -89,6 +91,7 @@ type
     FTitle: string;
 
     FOnCaptionDblClick: TSCDockPanelEvent;
+    FOnCaptionMenu: TSCDockCaptionMenuEvent;
     FOnClose: TSCDockPanelEvent;
     FOnDragEnd: TSCDockPanelDragEvent;
     FOnDragMove: TSCDockPanelDragEvent;
@@ -238,6 +241,8 @@ type
 
     /// <summary>캡션을 더블클릭했을 때(플로팅 창을 마지막 도크 위치로 복귀시키는 데 쓴다).</summary>
     property OnCaptionDblClick: TSCDockPanelEvent read FOnCaptionDblClick write FOnCaptionDblClick;
+    { [platform] the caption's menu (dock, float, auto hide, close): the IDE builds it }
+    property OnCaptionMenu: TSCDockCaptionMenuEvent read FOnCaptionMenu write FOnCaptionMenu;
     /// <summary>도크 복귀 버튼을 눌렀을 때.</summary>
     property OnRedock: TSCDockPanelEvent read FOnRedock write FOnRedock;
     /// <summary>닫기 버튼을 눌렀을 때.</summary>
@@ -725,6 +730,13 @@ end;
 procedure TSCDockPanel.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
+  if AButton = mbRight then
+  begin
+    { [platform] the caption's menu }
+    if Assigned(FOnCaptionMenu) and (HitTest(AX, AY) = dphCaption) then
+      FOnCaptionMenu(Self, ClientToScreen(TPoint.Create(AX, AY)));
+    Exit;
+  end;
   if AButton <> mbLeft then
   begin
     Exit;

@@ -118,6 +118,12 @@ type
     procedure ErrorDblClick(ASender: TObject; AIndex: Integer);
     procedure ShellKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     function NewPanel(const AId: string; AContent: TControl; AHost: TSCDockHost): TSCDockPanel;
+    { the dock a panel is in (left, right, bottom), or nil }
+    function HostOfPanel(const AId: string): TSCDockHost;
+    { a panel moved to another dock, beside what is there (tabbed) or alone }
+    procedure MoveDockPanel(const AId: string; ATarget: TSCDockHost);
+    { the caption's menu: dock left, right, bottom; float; auto hide; close }
+    procedure PanelCaptionMenu(ASender: TSCDockPanel; const AScreenPos: TPoint);
     procedure ViewTabChange(Sender: TObject; ANewIndex: Integer; var AAllow: Boolean);
     { Delphi's Welcome Page: a tab of links - new, open, the recent projects }
     procedure ShowWelcome;
@@ -374,6 +380,7 @@ begin
   Result.PanelId := AId;
   Panels := Panels + [Result];
   Result.Content := AContent;
+  Result.OnCaptionMenu := PanelCaptionMenu;
   AHost.Docking.RegisterPanel(Result);
 end;
 
@@ -2520,6 +2527,91 @@ begin
   end;
 end;
 
+function TIdeShell.HostOfPanel(const AId: string): TSCDockHost;
+begin
+  for var Host in [LeftDock, RightDock, BottomDock] do
+    for var Index := 0 to Host.Docking.PanelCount - 1 do
+      if Host.Docking.Panels[Index].PanelId = AId then
+        Exit(Host);
+  Result := nil;
+end;
+
+procedure TIdeShell.MoveDockPanel(const AId: string; ATarget: TSCDockHost);
+begin
+  var Source := HostOfPanel(AId);
+  if (Source = nil) or (Source = ATarget) then
+    Exit;
+  { a shown panel there to sit beside }
+  var Beside := '';
+  for var Index := 0 to ATarget.Docking.PanelCount - 1 do
+  begin
+    var Other := ATarget.Docking.Panels[Index].PanelId;
+    if not ATarget.Docking.IsHidden(Other) and not ATarget.Docking.IsFloating(Other) then
+    begin
+      Beside := Other;
+      Break;
+    end;
+  end;
+  Source.Docking.MovePanelTo(AId, ATarget.Docking);
+  if Beside <> '' then
+    ATarget.Docking.DockPanel(Beside, daCenter, AId)
+  else
+    ATarget.Docking.AddFirstPanel(AId);
+  ATarget.Docking.ShowPanel(AId);
+end;
+
+type
+  { a caption menu item: what it does to its panel }
+  TCaptionMenuHolder = class(TComponent)
+  public
+    Shell: TIdeShell;
+    PanelId: string;
+    Target: TSCDockHost;
+    Kind: Integer;   { 0 dock to Target, 1 float, 2 auto hide, 3 close }
+    At: TPoint;
+    procedure Click(Sender: TObject);
+  end;
+
+procedure TCaptionMenuHolder.Click(Sender: TObject);
+begin
+  var Host := Shell.HostOfPanel(PanelId);
+  if Host = nil then
+    Exit;
+  case Kind of
+    0: Shell.MoveDockPanel(PanelId, Target);
+    1: Host.Docking.FloatPanel(PanelId, Rect(At.X, At.Y, At.X + 320, At.Y + 420));
+    2: Host.Docking.AutoHide(PanelId);
+    3: Host.Docking.UndockPanel(PanelId);
+  end;
+end;
+
+procedure TIdeShell.PanelCaptionMenu(ASender: TSCDockPanel; const AScreenPos: TPoint);
+begin
+  var Host := HostOfPanel(ASender.PanelId);
+  if Host = nil then
+    Exit;
+  var Popup := TSCPopupMenu.Create(Self);
+  var Targets: TArray<TSCDockHost> := [LeftDock, RightDock, BottomDock];
+  var Titles := [SRes(@SDockLeft), SRes(@SDockRight), SRes(@SDockBottom), SRes(@SDockFloat), SRes(@SDockAutoHide),
+    SRes(@SDockClose)];
+  for var Index := 0 to 5 do
+  begin
+    if (Index < 3) and (Targets[Index] = Host) then
+      Continue;
+    if Index = 3 then
+      Popup.AddSeparator;
+    var Holder := TCaptionMenuHolder.Create(Popup);
+    Holder.Shell := Self;
+    Holder.PanelId := ASender.PanelId;
+    Holder.Kind := if Index < 3 then 0 else Index - 2;
+    if Index < 3 then
+      Holder.Target := Targets[Index];
+    Holder.At := AScreenPos;
+    Popup.AddItem(Titles[Index], Holder.Click);
+  end;
+  Popup.Popup(AScreenPos.X, AScreenPos.Y);
+end;
+
 procedure TIdeShell.SelectAllInDesign(ADesign: TDesign);
 begin
   if ADesign = nil then
@@ -4386,6 +4478,11 @@ begin
       Check('component editor verbs', (Length(ImageVerbs) = 1) and (ImageVerbs[0] = SRes(@SVerbLoadPicture)),
         string.Join(',', ImageVerbs) + ' sel=' + (if Assigned(NewDesign.Designer.Selected) then NewDesign.Designer.Selected.ClassName else 'nil'));
       NewDesign.Designer.DeleteSelected;
+      { docking: the structure panel moved to the bottom dock and back }
+      Shell.MoveDockPanel('structure', Shell.BottomDock);
+      var MovedDown := Shell.HostOfPanel('structure') = Shell.BottomDock;
+      Shell.MoveDockPanel('structure', Shell.LeftDock);
+      Check('dock: move a panel between docks', MovedDown and (Shell.HostOfPanel('structure') = Shell.LeftDock), '');
       { the designer menu: every item is a command the IDE has }
       var MissingCommands := '';
       for var Entry in Shell.DesignMenuLayout do

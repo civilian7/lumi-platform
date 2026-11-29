@@ -699,7 +699,7 @@ begin
     procedure(ACall: TCommandCall) begin CustomizeWelcome; end, 'view', '', '', '', Self);
   RegisterCommand('welcome.reload', function: string begin Result := 'Reload Welcome Page'; end,
     procedure(ACall: TCommandCall) begin FillWelcome; end, 'view', '', '', '', Self);
-  RegisterCommand('designer.viewAsText', function: string begin Result := 'View as Text'; end,
+  RegisterCommand('designer.viewAsText', function: string begin Result := SRes(@SViewAsText); end,
     procedure(ACall: TCommandCall) begin ToggleFormText; end, 'designer', 'Alt+F12', '', '', Self);
   RegisterCommand('messages.list', function: string begin Result := 'Messages'; end,
     procedure(ACall: TCommandCall) begin ACall.ResultDoc := DiagnosticsDoc; end, 'view', '', '', '', Self);

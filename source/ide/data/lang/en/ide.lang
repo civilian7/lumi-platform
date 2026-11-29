@@ -5,6 +5,7 @@ IdeStrings.SPanelEditors=Editors
 IdeStrings.SViewCode=Code
 IdeStrings.SViewDesign=Design
 IdeStrings.SViewHistory=History
+IdeStrings.SViewAsText=View as Te&xt
 IdeStrings.SMenuControl=&Control
 IdeStrings.SMenuPosition=&Position
 IdeStrings.SDialogOk=OK

@@ -1757,7 +1757,8 @@ begin
   begin
     FSearch := TSCEdit.Create(Self);
     FSearch.Parent := Self;              // 주의: Parent 를 가장 먼저(핸들 확보) — CLAUDE.md
-    FSearch.TextHint := '프로퍼티 검색...';
+    { [platform] no placeholder text in the search box (the user's rule: no made-up hint lines) }
+    FSearch.TextHint := '';
     FSearch.ShowClearButton := True;
     FSearch.Visible := False;
     FSearch.OnChange := DoSearchChange;

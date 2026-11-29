@@ -62,6 +62,8 @@ var
   Diags: array of TDiag;
   Checks: TJSONArray;
   JsonOut, FixMode: Boolean;
+  { lumi check: Delphi's Syntax Check - the program compiled, not linked }
+  SyntaxOnly: Boolean;
   OutputExe: string;
   { "NAME<TAB>Unit" lines, sorted: which unit declares a name }
   Symbols: TStringList;
@@ -1161,8 +1163,15 @@ begin
     Exit(False);
   PrepareDcu(ProjectPaths);
   Say('  compile ' + ExtractFileName(Main));
-  if not Compile(Main, [], OutDir, DcuDir, ProjectPaths, True) then
+  var Compiled: Boolean;
+  if SyntaxOnly then
+    Compiled := Compile(Main, ['-Cn'], OutDir, DcuDir, ProjectPaths, True)
+  else
+    Compiled := Compile(Main, [], OutDir, DcuDir, ProjectPaths, True);
+  if not Compiled then
     Exit(False);
+  if SyntaxOnly then
+    Exit(ErrorCount = 0);
   { packages next to the executable }
   for P in PlatformPackages do
     CopyFile(PChar(RedistDir + FplName(P)), PChar(OutDir + FplName(P)), False);
@@ -1539,6 +1548,7 @@ begin
   SetTextCodePage(Output, CP_UTF8);
   Applied := TStringList.Create;
   Command := LowerCase(ParamStr(1));
+  SyntaxOnly := Command = 'check';
   if Command = 'ide' then
     IdeCommand;
   ProjectDir := '';

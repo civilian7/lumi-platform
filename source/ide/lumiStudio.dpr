@@ -340,7 +340,8 @@ type
     function OpenFile(const AFileName: string): TSCCodeEditor;
     function ActiveEditor: TSCCodeEditor;
     procedure SaveActive;
-    procedure BuildProject;
+    { lumi build, or lumi check (Syntax Check: compiled, not linked) }
+    procedure BuildProject(const ACommand: string = 'build');
     procedure GoToDiagnostic(AIndex: Integer);
     procedure Log(const AText: string);
     { the screen text in the current language (and again on each change) }
@@ -887,6 +888,7 @@ begin
   else if AId = 'file.save' then Result := procedure begin SaveActive; end
   else if AId = 'file.saveAll' then Result := procedure begin SaveAll; end
   else if AId = 'file.exit' then Result := procedure begin Close; end
+  else if AId = 'project.syntaxCheck' then Result := procedure begin SaveAll; BuildProject('check'); end
   else if (AId = 'project.compile') or (AId = 'project.build') then
     Result := procedure begin SaveAll; BuildProject; end
   else if (AId = 'run.run') or (AId = 'run.withoutDebugging') then
@@ -3018,7 +3020,7 @@ begin
 end;
 
 { lumi build <folder> --json: the build's result and its diagnostics }
-procedure TIdeShell.BuildProject;
+procedure TIdeShell.BuildProject(const ACommand: string);
 begin
   var Lumi := GetEnvironmentVariable('LUMI');
   if Lumi = '' then
@@ -3027,7 +3029,7 @@ begin
   var Report := '';
   var Folder := FFolder;
   if UI.Forms.Application.Unattended then
-    RunCommand(Lumi, ['build', Folder, '--json'], Report, [poNoConsole])
+    RunCommand(Lumi, [ACommand, Folder, '--json'], Report, [poNoConsole])
   else
   begin
     { Delphi's Compiling dialog: the build runs beside it, the dialog closes when it ends }
@@ -3047,7 +3049,7 @@ begin
         begin
           var Output := '';
           try
-            RunCommand(Lumi, ['build', Folder, '--json'], Output, [poNoConsole]);
+            RunCommand(Lumi, [ACommand, Folder, '--json'], Output, [poNoConsole]);
           except
             Output := '';
           end;
@@ -3980,6 +3982,8 @@ begin
       Check('api state', (Pos('"files":[', State) > 0) and (Pos('Hello.pas', State) > 0), Copy(State, 1, 160));
       var EditorText := ExecuteCommand('editor.text', '{"path":"' + MainFile.Replace('\', '\\') + '"}');
       Check('api editor text', Pos('WriteLn(Greeting)', EditorText) > 0, Copy(EditorText, 1, 120));
+      Shell.BuildProject('check');
+      Check('syntax check', Shell.LastBuildOk, IntToStr(Length(Shell.FDiagnostics)));
       var Built := ExecuteCommand('ide.build');
       Check('api build', Pos('"ok":true', Built) > 0, Copy(Built, 1, 160));
       { File: a new form (unit + form file, in the designer), a new unit; closing tabs }

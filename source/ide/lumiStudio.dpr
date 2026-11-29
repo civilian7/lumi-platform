@@ -282,6 +282,11 @@ type
     function EditorForFile(const AFileName: string): TSCCodeEditor;
     { a unit's text: its editor's when open, else the file's }
     function UnitText(const AUnitFile: string): string;
+    { a unit's text changed: in its editor when open (and on disk too with AToDisk), else on disk }
+    procedure SetUnitText(const AUnitFile, AText: string; AToDisk: Boolean);
+    { an undo step that changed the unit as well as the form: the form text before, the unit before and
+      after (Delphi undoes the code the designer wrote with the form) }
+    procedure AddUnitUndoStep(ADesign: TDesign; const AFormBefore, AUnitBefore, AUnitAfter: string);
     { the methods of a design's form class that take (Sender: TObject), as its unit declares them }
     function HandlerMethods(ADesign: TDesign): TArray<string>;
     { Delphi: typing a new name over a handler only this event uses renames the method (declaration and
@@ -1474,24 +1479,47 @@ begin
   Result.Modified := True;
 end;
 
+{ the same code but for line ends and the trailing blank lines (an editor's text against a file's) }
+function SameCode(const A, B: string): Boolean;
+begin
+  Result := A.Replace(#13#10, #10).TrimRight = B.Replace(#13#10, #10).TrimRight;
+end;
+
 procedure TIdeShell.UndoDesign(ADesign: TDesign);
 begin
   if (ADesign = nil) or (ADesign.UndoTexts.Count = 0) then
     Exit;
-  var Text := ADesign.UndoTexts[ADesign.UndoTexts.Count - 1];
+  var Parts := ADesign.UndoTexts[ADesign.UndoTexts.Count - 1].Split([#0]);
   ADesign.UndoTexts.Delete(ADesign.UndoTexts.Count - 1);
-  ADesign.RedoTexts.Add(ADesign.SavedText);
-  RemakeDesign(ADesign, Text);
+  var Unit_ := ChangeFileExt(ADesign.FileName, '.pas');
+  if Length(Parts) = 3 then
+  begin
+    ADesign.RedoTexts.Add(ADesign.SavedText + #0 + Parts[1] + #0 + Parts[2]);
+    { the unit back too - unless it was changed since (then the code stays, the form goes back) }
+    if SameCode(UnitText(Unit_), Parts[2]) then
+      SetUnitText(Unit_, Parts[1], False);
+  end
+  else
+    ADesign.RedoTexts.Add(ADesign.SavedText);
+  RemakeDesign(ADesign, Parts[0]);
 end;
 
 procedure TIdeShell.RedoDesign(ADesign: TDesign);
 begin
   if (ADesign = nil) or (ADesign.RedoTexts.Count = 0) then
     Exit;
-  var Text := ADesign.RedoTexts[ADesign.RedoTexts.Count - 1];
+  var Parts := ADesign.RedoTexts[ADesign.RedoTexts.Count - 1].Split([#0]);
   ADesign.RedoTexts.Delete(ADesign.RedoTexts.Count - 1);
-  ADesign.UndoTexts.Add(ADesign.SavedText);
-  RemakeDesign(ADesign, Text);
+  var Unit_ := ChangeFileExt(ADesign.FileName, '.pas');
+  if Length(Parts) = 3 then
+  begin
+    ADesign.UndoTexts.Add(ADesign.SavedText + #0 + Parts[1] + #0 + Parts[2]);
+    if SameCode(UnitText(Unit_), Parts[1]) then
+      SetUnitText(Unit_, Parts[2], False);
+  end
+  else
+    ADesign.UndoTexts.Add(ADesign.SavedText);
+  RemakeDesign(ADesign, Parts[0]);
 end;
 
 procedure TIdeShell.ApplyAlign(AAcross, ADown: Integer);
@@ -2362,6 +2390,32 @@ begin
       Exit(TSCCodeEditor(Tabs.Pages[Index].Controls[0]));
 end;
 
+procedure TIdeShell.SetUnitText(const AUnitFile, AText: string; AToDisk: Boolean);
+begin
+  var Editor := EditorForFile(AUnitFile);
+  if Assigned(Editor) then
+  begin
+    var Caret := Editor.TextPosition;
+    Editor.Text := AText;
+    if Caret.Line < Editor.Lines.Count then
+      Editor.TextPosition := Caret;
+  end;
+  if AToDisk or (Editor = nil) then
+    TFile.WriteAllText(AUnitFile, AText, TEncoding.UTF8);
+end;
+
+{ an undo step: the form text, then (when the unit changed too) #0 unit before #0 unit after }
+procedure TIdeShell.AddUnitUndoStep(ADesign: TDesign; const AFormBefore, AUnitBefore, AUnitAfter: string);
+begin
+  if (ADesign = nil) or (ADesign.UndoTexts = nil) then
+    Exit;
+  ADesign.UndoTexts.Add(AFormBefore + #0 + AUnitBefore + #0 + AUnitAfter);
+  if ADesign.UndoTexts.Count > 100 then
+    ADesign.UndoTexts.Delete(0);
+  ADesign.RedoTexts.Clear;
+  ADesign.SavedText := ADesign.Designer.Save;
+end;
+
 function TIdeShell.UnitText(const AUnitFile: string): string;
 begin
   var Editor := EditorForFile(AUnitFile);
@@ -3050,7 +3104,8 @@ begin
     Exit;
   var Lines := TStringList.Create;
   try
-    Lines.LoadFromFile(UnitFile, TEncoding.UTF8);
+    { the editor's text when the unit is open: what the user typed is kept }
+    Lines.Text := UnitText(UnitFile);
     var Changed := False;
     var InsertAt, MethodAt: Integer;
     if not FormClassSlots(Lines, ADesign.Designed.FormClassName, InsertAt, MethodAt) then
@@ -3102,14 +3157,7 @@ begin
       UsesNeeded.Free;
     end;
     if Changed then
-    begin
-      Lines.WriteBOM := False;
-      Lines.SaveToFile(UnitFile, TEncoding.UTF8);
-      for var Index := 0 to Tabs.PageCount - 1 do
-        if SameText(Tabs.Pages[Index].Hint, UnitFile) and (Tabs.Pages[Index].ControlCount > 0) and
-          (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
-          TSCCodeEditor(Tabs.Pages[Index].Controls[0]).LoadFromFile(UnitFile);
-    end;
+      SetUnitText(UnitFile, Lines.Text, True);
   finally
     Lines.Free;
   end;
@@ -3200,8 +3248,10 @@ begin
     Exit;
   var Lines := TStringList.Create;
   var BodyLine := -1;
+  var UnitBefore := UnitText(UnitFile);
+  var FormBefore := Design.Designer.Save;
   try
-    Lines.LoadFromFile(UnitFile, TEncoding.UTF8);
+    Lines.Text := UnitBefore;
     var Text := LowerCase(Lines.Text);
     { the declaration, under published in the form class }
     var FieldAt, MethodAt: Integer;
@@ -3229,19 +3279,21 @@ begin
       Lines.Insert(InsertAt + 4, '');
       BodyLine := InsertAt;
     end;
-    Lines.WriteBOM := False;
-    Lines.SaveToFile(UnitFile, TEncoding.UTF8);
+    { the unit open first (it reads the file), then the new code into its text }
+    OpenFile(UnitFile);
+    SetUnitText(UnitFile, Lines.Text, False);
   finally
     Lines.Free;
   end;
   { the form file: the event's handler }
   Design.Designed.Events.Values[Key] := MethodName;
   Design.Modified := True;
-  { the unit: open (or read again), the caret in the body }
-  var Editor := OpenFile(UnitFile);
+  { one undo step: the form and the code written for it }
+  AddUnitUndoStep(Design, FormBefore, UnitBefore, UnitText(UnitFile));
+  { the caret in the body }
+  var Editor := EditorForFile(UnitFile);
   if Assigned(Editor) then
   begin
-    Editor.LoadFromFile(UnitFile);
     Editor.TextPosition := GetPosition(2, BodyLine + 2);
     Editor.SetFocus;
   end;
@@ -4336,7 +4388,18 @@ begin
       { double click on a button: OnClick's handler in the unit and the form file, and it builds }
       var ButtonName := ExecuteCommand('designer.add', '{"class":"TButton","x":16,"y":16}');
       Shell.DesignDefaultAction(NewDesign.Designer);
-      var FormUnit := TFile.ReadAllText(ExtractFilePath(MainFile) + 'Form1.pas', TEncoding.UTF8);
+      var FormUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+      { undo takes the handler out of the unit too, redo puts it back }
+      { undo and redo make the design again: found again by its file }
+      var DesignFile := NewDesign.FileName;
+      Shell.UndoDesign(NewDesign);
+      for var Open in Shell.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
+      var UndoneUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+      Shell.RedoDesign(NewDesign);
+      for var Open in Shell.Designs do if SameText(Open.FileName, DesignFile) then NewDesign := Open;
+      var RedoneUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+      Check('undo with the code', not UndoneUnit.Contains('Button1Click') and SameCode(RedoneUnit, FormUnit) and
+        (NewDesign.Designed.Events.Values['Button1.OnClick'] = 'Button1Click'), UndoneUnit.Replace(#10, ' / '));
       { a statement in the body (the caret's line), so saving keeps the handler }
       Shell.ActiveEditor.Lines[Shell.ActiveEditor.TextPosition.Line] := '  Close;';
       Shell.SaveAll;
@@ -4380,7 +4443,7 @@ begin
         EventItem.Kind := iikEvent;
         var Typed := EventEditor.SetValueText('NameChanged');
         var Shown := EventEditor.GetValueText;
-        var EditUnit := TFile.ReadAllText(ExtractFilePath(MainFile) + 'Form1.pas', TEncoding.UTF8);
+        var EditUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
         Check('inspector: an event handler by name', Typed and (Shown = 'NameChanged') and
           (Pos('procedure TForm1.NameChanged(Sender: TObject);', EditUnit) > 0), Shown);
       finally

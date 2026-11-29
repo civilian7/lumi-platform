@@ -103,6 +103,8 @@ type
     { the editor area resized (the window, a dock's split): the design windows follow at once }
     procedure EditorAreaResized(Sender: TObject);
     procedure FillInstances;
+    { a tab's close button: the IDE's close (asks to save, lets its design go) }
+    procedure TabBeforeClose(ASender: TObject; AIndex: Integer; var AAllow: Boolean);
     procedure InstancesChange(Sender: TObject);
   public
     { the panels by id, for the language: their titles come from IdeStrings }
@@ -121,6 +123,7 @@ type
     Instances: TSCComboBox;
     InstanceNames: TArray<string>;
     FillingInstances: Boolean;
+    ClosingTab: Boolean;
     WelcomeTab: TSCPageTabSheet;
     Tree: TSCTreeView;
     Tabs: TSCPageControl;
@@ -254,6 +257,21 @@ begin
   Panels := Panels + [Result];
   Result.Content := AContent;
   AHost.Docking.RegisterPanel(Result);
+end;
+
+procedure TIdeShell.TabBeforeClose(ASender: TObject; AIndex: Integer; var AAllow: Boolean);
+begin
+  { CloseActive closes the tab itself (and comes back here): only the first call acts }
+  if ClosingTab then
+    Exit;
+  AAllow := False;
+  ClosingTab := True;
+  try
+    Tabs.ActivePage := Tabs.Pages[AIndex];
+    CloseActive;
+  finally
+    ClosingTab := False;
+  end;
 end;
 
 procedure TIdeShell.FillInstances;
@@ -408,6 +426,11 @@ begin
   Tabs.Parent := EditorArea;
   Tabs.Align := alClient;
   Tabs.OnResize := EditorAreaResized;
+  { Delphi's file tabs: a close button on the one in front or under the mouse, the list of them, a mark
+    on a modified one }
+  Tabs.TabCloseStyle := tcsActiveOrHover;
+  Tabs.ShowTabListButton := True;
+  Tabs.OnBeforeTabClose := TabBeforeClose;
   Tabs.OnTabChange := EditorTabChanged;
   InspectorHost := TSCPanel.Create(Self);
   Instances := TSCComboBox.Create(Self);
@@ -626,6 +649,10 @@ begin
         raise Exception.Create('no form is open in the designer');
       ACall.Result := Design.Designer.Save;
     end, 'designer', '', '', '', Self);
+  RegisterCommand('window.nextTab', function: string begin Result := 'Next Tab'; end,
+    procedure(ACall: TCommandCall) begin Tabs.SelectNextPage(True); end, 'window', 'Ctrl+Tab', '', '', Self);
+  RegisterCommand('window.previousTab', function: string begin Result := 'Previous Tab'; end,
+    procedure(ACall: TCommandCall) begin Tabs.SelectNextPage(False); end, 'window', 'Ctrl+Shift+Tab', '', '', Self);
   RegisterCommand('welcome.customize', function: string begin Result := 'Customize Welcome Page'; end,
     procedure(ACall: TCommandCall) begin CustomizeWelcome; end, 'view', '', '', '', Self);
   RegisterCommand('welcome.reload', function: string begin Result := 'Reload Welcome Page'; end,
@@ -674,6 +701,17 @@ begin
     EditorStatus.Panels[0].Text := '';
     EditorStatus.Panels[1].Text := '';
     EditorStatus.Panels[2].Text := if Assigned(ActiveDesign) and ActiveDesign.Modified then SRes(@SStatusModified) else '';
+  end;
+  { each tab's modified mark: its unit or its form }
+  for var Index := 0 to Tabs.PageCount - 1 do
+  begin
+    var Page := Tabs.Pages[Index];
+    var Dirty := (Page.ControlCount > 0) and (Page.Controls[0] is TSCCodeEditor) and TSCCodeEditor(Page.Controls[0]).Modified;
+    var OnPage := DesignOnPage(Page);
+    if Assigned(OnPage) and OnPage.Modified then
+      Dirty := True;
+    if Page.Modified <> Dirty then
+      Page.Modified := Dirty;
   end;
   { Code or Design, as the tab in front }
   var ViewIndex := if Assigned(ActiveDesign) then 1 else 0;
@@ -2449,6 +2487,12 @@ begin
         not PaletteFolded.Contains('TLabel') and PaletteFolded.StartsWith('[Standard],[Additional]'),
         PaletteAll + ' | ' + PaletteFiltered + ' | ' + PaletteMasked + ' | ' + PaletteFolded);
       { the welcome page: its tab in front, links that are the File menu's commands }
+      ExecuteCommand('view.welcomePage');
+      var TabsBeforeClose := Shell.Tabs.PageCount;
+      var CloseAllowed := True;
+      Shell.TabBeforeClose(Shell.Tabs, Shell.Tabs.TabIndex, CloseAllowed);
+      Check('tab close button', (Shell.Tabs.PageCount = TabsBeforeClose - 1) and not CloseAllowed and (Shell.WelcomeTab = nil),
+        Format('%d -> %d', [TabsBeforeClose, Shell.Tabs.PageCount]));
       ExecuteCommand('view.welcomePage');
       var WelcomeLinks := '';
       if Assigned(Shell.Welcome) then

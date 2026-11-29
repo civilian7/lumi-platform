@@ -217,6 +217,7 @@ TOOLBARS = r'''
 standard|file.new.other:file-new|file.open:file-open|file.save:file-save|file.saveAll:save-all|file.openProject:folder-open|project.add:add|project.remove:trash
 view|view.units:code|view.forms:layout|view.toggleFormUnit:tab-next|file.new.form:file-template
 debug|run.run:play|run.withoutDebugging:play-all|run.pause:pause|run.reset:stop|run.traceInto:arrow-down|run.stepOver:next|view.terminal:terminal
+align|designer.align.lefts:align-left|designer.align.centers:align-center-h|designer.align.centerAcross:center-horizontal|designer.align.spaceAcross:align-distribute|designer.align.rights:align-right|designer.align.tops:align-top|designer.align.middles:align-center-v|designer.align.centerDown:center-vertical|designer.align.spaceDown:align-distribute|designer.align.bottoms:align-bottom
 '''
 
 

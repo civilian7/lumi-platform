@@ -775,6 +775,37 @@ begin
     procedure(ACall: TCommandCall) begin FillWelcome; end, 'view', '', '', '', Self);
   RegisterCommand('designer.viewAsText', function: string begin Result := SRes(@SViewAsText); end,
     procedure(ACall: TCommandCall) begin ToggleFormText; end, 'designer', 'Alt+F12', '', '', Self);
+  { Delphi's Align tool bar: the selection's edges, centers, spacing, centered in the form }
+  RegisterCommand('designer.align.lefts', function: string begin Result := SRes(@SAlignBarLefts); end,
+    procedure(ACall: TCommandCall) begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelection(daLefts); end,
+    'designer', '', '', '', Self);
+  RegisterCommand('designer.align.centers', function: string begin Result := SRes(@SAlignBarCenters); end,
+    procedure(ACall: TCommandCall) begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelection(daCenters); end,
+    'designer', '', '', '', Self);
+  RegisterCommand('designer.align.centerAcross', function: string begin Result := SRes(@SAlignBarCenterAcross); end,
+    procedure(ACall: TCommandCall) begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelection(daCenterInWindowAcross); end,
+    'designer', '', '', '', Self);
+  RegisterCommand('designer.align.spaceAcross', function: string begin Result := SRes(@SAlignBarSpaceAcross); end,
+    procedure(ACall: TCommandCall) begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelection(daSpaceAcross); end,
+    'designer', '', '', '', Self);
+  RegisterCommand('designer.align.rights', function: string begin Result := SRes(@SAlignBarRights); end,
+    procedure(ACall: TCommandCall) begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelection(daRights); end,
+    'designer', '', '', '', Self);
+  RegisterCommand('designer.align.tops', function: string begin Result := SRes(@SAlignBarTops); end,
+    procedure(ACall: TCommandCall) begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelection(daTops); end,
+    'designer', '', '', '', Self);
+  RegisterCommand('designer.align.middles', function: string begin Result := SRes(@SAlignBarMiddles); end,
+    procedure(ACall: TCommandCall) begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelection(daMiddles); end,
+    'designer', '', '', '', Self);
+  RegisterCommand('designer.align.centerDown', function: string begin Result := SRes(@SAlignBarCenterDown); end,
+    procedure(ACall: TCommandCall) begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelection(daCenterInWindowDown); end,
+    'designer', '', '', '', Self);
+  RegisterCommand('designer.align.spaceDown', function: string begin Result := SRes(@SAlignBarSpaceDown); end,
+    procedure(ACall: TCommandCall) begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelection(daSpaceDown); end,
+    'designer', '', '', '', Self);
+  RegisterCommand('designer.align.bottoms', function: string begin Result := SRes(@SAlignBarBottoms); end,
+    procedure(ACall: TCommandCall) begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelection(daBottoms); end,
+    'designer', '', '', '', Self);
   RegisterCommand('messages.list', function: string begin Result := 'Messages'; end,
     procedure(ACall: TCommandCall) begin ACall.ResultDoc := DiagnosticsDoc; end, 'view', '', '', '', Self);
 end;
@@ -4248,6 +4279,12 @@ begin
       TDirectory.Delete(Scratch, True);
       Check('find/replace in files', (PatternCount >= 2) and (ReplacedCount = 1) and ReplacedText.StartsWith('New1 := New2;'),
         IntToStr(PatternCount) + ' ' + IntToStr(ReplacedCount) + ' ' + ReplacedText);
+      { the Align tool bar: its ten commands are there, titled }
+      var AlignTitles := 0;
+      for var AlignId in ['lefts', 'centers', 'centerAcross', 'spaceAcross', 'rights', 'tops', 'middles', 'centerDown', 'spaceDown', 'bottoms'] do
+        if Assigned(FindCommand('designer.align.' + AlignId)) and (FindCommand('designer.align.' + AlignId).TitleText <> '') then
+          Inc(AlignTitles);
+      Check('align tool bar', AlignTitles = 10, IntToStr(AlignTitles));
       { the designer menu: every item is a command the IDE has }
       var MissingCommands := '';
       for var Entry in Shell.DesignMenuLayout do

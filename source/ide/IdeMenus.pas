@@ -406,7 +406,7 @@ const
     (Level: 1; Id: 'help.checkUpdates'; Title: @SCmdHelpCheckUpdates; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'help.about'; Title: @SCmdHelpAbout; Shortcut: ''; IsMenu: False));
 
-  ToolEntries: array[0..17] of TToolEntry = (
+  ToolEntries: array[0..27] of TToolEntry = (
     (Bar: 'standard'; Id: 'file.new.other'; Icon: 'file-new'),
     (Bar: 'standard'; Id: 'file.open'; Icon: 'file-open'),
     (Bar: 'standard'; Id: 'file.save'; Icon: 'file-save'),
@@ -424,7 +424,17 @@ const
     (Bar: 'debug'; Id: 'run.reset'; Icon: 'stop'),
     (Bar: 'debug'; Id: 'run.traceInto'; Icon: 'arrow-down'),
     (Bar: 'debug'; Id: 'run.stepOver'; Icon: 'next'),
-    (Bar: 'debug'; Id: 'view.terminal'; Icon: 'terminal'));
+    (Bar: 'debug'; Id: 'view.terminal'; Icon: 'terminal'),
+    (Bar: 'align'; Id: 'designer.align.lefts'; Icon: 'align-left'),
+    (Bar: 'align'; Id: 'designer.align.centers'; Icon: 'align-center-h'),
+    (Bar: 'align'; Id: 'designer.align.centerAcross'; Icon: 'center-horizontal'),
+    (Bar: 'align'; Id: 'designer.align.spaceAcross'; Icon: 'align-distribute'),
+    (Bar: 'align'; Id: 'designer.align.rights'; Icon: 'align-right'),
+    (Bar: 'align'; Id: 'designer.align.tops'; Icon: 'align-top'),
+    (Bar: 'align'; Id: 'designer.align.middles'; Icon: 'align-center-v'),
+    (Bar: 'align'; Id: 'designer.align.centerDown'; Icon: 'center-vertical'),
+    (Bar: 'align'; Id: 'designer.align.spaceDown'; Icon: 'align-distribute'),
+    (Bar: 'align'; Id: 'designer.align.bottoms'; Icon: 'align-bottom'));
 
 type
   { what the IDE does for a command (nil: not yet) }

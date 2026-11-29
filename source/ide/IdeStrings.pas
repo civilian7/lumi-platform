@@ -22,6 +22,16 @@ resourcestring
   SViewCode = '코드';
   SViewDesign = '디자인';
   SViewHistory = '기록';
+  SAlignBarLefts = '왼쪽 가장자리 맞춤';
+  SAlignBarCenters = '가로 가운데 맞춤';
+  SAlignBarCenterAcross = '창에서 가로 가운데';
+  SAlignBarSpaceAcross = '가로 같은 간격';
+  SAlignBarRights = '오른쪽 가장자리 맞춤';
+  SAlignBarTops = '위쪽 가장자리 맞춤';
+  SAlignBarMiddles = '세로 가운데 맞춤';
+  SAlignBarCenterDown = '창에서 세로 가운데';
+  SAlignBarSpaceDown = '세로 같은 간격';
+  SAlignBarBottoms = '아래쪽 가장자리 맞춤';
   SProjectDefines = '조건부 정의(&D)';
   SProjectOptimize = '최적화(&O)';
   SProjectDebugInfo = '디버그 정보(&B)';
@@ -129,13 +139,23 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..94] of TSCResStringItem = (
+  IdeStringItems: array[0..104] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SViewHistory; Name: 'SViewHistory'),
+    (Res: @SAlignBarLefts; Name: 'SAlignBarLefts'),
+    (Res: @SAlignBarCenters; Name: 'SAlignBarCenters'),
+    (Res: @SAlignBarCenterAcross; Name: 'SAlignBarCenterAcross'),
+    (Res: @SAlignBarSpaceAcross; Name: 'SAlignBarSpaceAcross'),
+    (Res: @SAlignBarRights; Name: 'SAlignBarRights'),
+    (Res: @SAlignBarTops; Name: 'SAlignBarTops'),
+    (Res: @SAlignBarMiddles; Name: 'SAlignBarMiddles'),
+    (Res: @SAlignBarCenterDown; Name: 'SAlignBarCenterDown'),
+    (Res: @SAlignBarSpaceDown; Name: 'SAlignBarSpaceDown'),
+    (Res: @SAlignBarBottoms; Name: 'SAlignBarBottoms'),
     (Res: @SProjectDefines; Name: 'SProjectDefines'),
     (Res: @SProjectOptimize; Name: 'SProjectOptimize'),
     (Res: @SProjectDebugInfo; Name: 'SProjectDebugInfo'),

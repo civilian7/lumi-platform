@@ -23,7 +23,7 @@ unit UI.Designer;
 interface
 
 uses
-  SysUtils, Classes, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse,
+  SysUtils, Classes, TypInfo, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse,
   Win32.Macros, UI.Styles, UI.Graphics, UI.Controls, UI.FormFile, UI.Commands;
 
 type
@@ -44,6 +44,7 @@ type
     FDesigned: TDesignedForm;
     FOnSelect: TNotifyEvent;
     FOnDefaultAction: TNotifyEvent;
+    FPlaceClass: TControlClass;
     function Snap(AValue: Single): Single;
     { the component the form owns that holds AControl (the form itself at last) }
     function DesignedControl(AControl: TControl): TControl;
@@ -78,6 +79,8 @@ type
     property OnSelect: TNotifyEvent read FOnSelect write FOnSelect;
     { a double click on a component: the host's default action (Delphi: its default event's handler) }
     property OnDefaultAction: TNotifyEvent read FOnDefaultAction write FOnDefaultAction;
+    { a class picked in a palette: the next click on the form places one there (and clears it) }
+    property PlaceClass: TControlClass read FPlaceClass write FPlaceClass;
   end;
 
 implementation
@@ -178,6 +181,14 @@ begin
   var Y := GET_Y_LPARAM(ALParam) / AForm.Scale;
   case AMsg of
     WM_LBUTTONDOWN:
+      if Assigned(FPlaceClass) then
+      begin
+        { place the palette's class where the click is, on the form }
+        var Placed := FPlaceClass;
+        FPlaceClass := nil;
+        AddControl(Placed, nil, X, Y);
+      end
+      else
       begin
         if OnHandle(X, Y) then
           FDrag := ddResize
@@ -281,6 +292,17 @@ begin
     Inc(Number);
   Result := AClass.Create(FForm);
   Result.Name := Base + IntToStr(Number);
+  { as Delphi: a new control's Caption (or Text) is its name - an empty label draws nothing }
+  for var TextProperty in ['Caption', 'Text'] do
+  begin
+    var Info := GetPropInfo(Result, TextProperty);
+    if Assigned(Info) and (Info^.PropType^.Kind in [tkUString, tkAString, tkLString, tkWString]) and
+      (GetStrProp(Result, Info) = '') then
+    begin
+      SetStrProp(Result, Info, Result.Name);
+      Break;
+    end;
+  end;
   Result.Parent := if Assigned(AParent) then AParent else FForm;
   Result.SetBounds(Snap(X), Snap(Y), Result.Width, Result.Height);
   Select(Result);

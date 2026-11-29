@@ -148,6 +148,25 @@ begin
     if Assigned(Dragged) then Format('%g,%g %gx%g', [Dragged.Left, Dragged.Top, Dragged.Width, Dragged.Height]) else 'none');
   Designer.DeleteSelected;
 
+  { several at once: Shift+click adds, a drag moves them together, a band on the empty form selects
+    what it touches; arrows move them all }
+  var LabelLeft := Form.NameLabel.Left;
+  var EditLeft := Form.NameEdit.Left;
+  Designer.Select(Form.NameLabel);
+  SendMessageW(Form.Handle, WM_LBUTTONDOWN, MK_LBUTTON or 4 { MK_SHIFT },
+    MAKELPARAM(Round((Form.NameEdit.Left + 4) * Form.Scale), Round((Form.NameEdit.Top + 4) * Form.Scale)));
+  Mouse(WM_LBUTTONUP, Form.NameEdit.Left + 4, Form.NameEdit.Top + 4);
+  var BothSelected := (Designer.SelectionCount = 2) and Designer.IsSelected(Form.NameEdit);
+  Drag(Form.NameLabel.Left + 4, Form.NameLabel.Top + 4, Form.NameLabel.Left + 12, Form.NameLabel.Top + 4);
+  var BothMoved := (Form.NameLabel.Left = LabelLeft + 8) and (Form.NameEdit.Left = EditLeft + 8);
+  Designer.MoveSelected(-8, 0);
+  Designer.Select(Form);
+  Drag(2, 2, Form.NameEdit.Left + 10, Form.NameEdit.Top + 10);
+  Check(BothSelected and BothMoved and (Form.NameLabel.Left = LabelLeft) and (Form.NameEdit.Left = EditLeft) and
+    (Designer.SelectionCount = 2), 'several: Shift+click, moved together, a band',
+    Format('both=%s moved=%s count=%d', [BoolToStr(BothSelected, True), BoolToStr(BothMoved, True), Designer.SelectionCount]));
+  Designer.Select(Form);
+
   { the selection is drawn: the frame left of the edit }
   Designer.Select(Form.NameEdit);
   var Shot := ChangeFileExt(ParamStr(1), '.bmp');

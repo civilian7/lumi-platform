@@ -27,7 +27,7 @@ uses
   Win32.Graphics.Gdi, Win32.Macros, UI.Styles, UI.Graphics, UI.Controls, UI.FormFile, UI.Commands;
 
 type
-  TDesignDrag = (ddNone, ddMove, ddResize, ddPlace);
+  TDesignDrag = (ddNone, ddMove, ddResize, ddPlace, ddBand);
 
   TFormDesigner = class(TDesigner)
   private
@@ -46,6 +46,11 @@ type
     FOnSelect: TNotifyEvent;
     FOnDefaultAction: TNotifyEvent;
     FPlaceClass: TControlClass;
+    { the selection beyond FSelected (Shift+click, a band): moved and deleted with it }
+    FExtra: TList;
+    FExtraStarts: TArray<Single>;
+    function GetSelectionCount: Integer;
+    function GetSelection(AIndex: Integer): TControl;
     function Snap(AValue: Single): Single;
     { the component the form owns that holds AControl (the form itself at last) }
     function DesignedControl(AControl: TControl): TControl;
@@ -62,6 +67,11 @@ type
     procedure PaintOverlay(AForm: TWinControl; ACanvas: TCanvas); override;
     procedure Modified; override;
     procedure Select(AControl: TControl);
+    { Shift+click: in or out of the selection (the form itself never joins one) }
+    procedure ToggleSelection(AControl: TControl);
+    function IsSelected(AControl: TControl): Boolean;
+    property SelectionCount: Integer read GetSelectionCount;
+    property Selection[AIndex: Integer]: TControl read GetSelection;
     { a new component of AClass on AParent (the form when nil), at X, Y }
     function AddControl(AClass: TControlClass; AParent: TControl; X, Y: Single): TControl;
     { False when nothing is selected or it is inherited }
@@ -90,6 +100,8 @@ const
   SelectionColor: TStyleColor = (Rgb: $0067C0; A: 1);
   InheritedColor: TStyleColor = (Rgb: $8A63D2; A: 1);
   HandleSize = 7;
+  { MK_SHIFT in a mouse message's wParam }
+  ShiftKeyFlag = $0004;
 
 constructor TFormDesigner.Create(AForm: TWinControl; const AOriginal: string);
 begin
@@ -97,6 +109,7 @@ begin
   FForm := AForm;
   FOriginal := AOriginal;
   FGrid := 4;
+  FExtra := TList.Create;
   FInherited := TStringList.Create;
   FInherited.CaseSensitive := False;
   FInherited.Sorted := True;
@@ -110,6 +123,7 @@ begin
   FForm := ADesigned.Root as TWinControl;
   FDesigned := ADesigned;
   FGrid := 4;
+  FExtra := TList.Create;
   FInherited := TStringList.Create;
   FInherited.CaseSensitive := False;
   FInherited.Sorted := True;
@@ -120,6 +134,7 @@ end;
 destructor TFormDesigner.Destroy;
 begin
   FInherited.Free;
+  FExtra.Free;
   inherited Destroy;
 end;
 
@@ -166,8 +181,56 @@ begin
   NotifyChange;
 end;
 
+function TFormDesigner.GetSelectionCount: Integer;
+begin
+  Result := if (FSelected = nil) or (FSelected = FForm) then 0 else 1 + FExtra.Count;
+end;
+
+function TFormDesigner.GetSelection(AIndex: Integer): TControl;
+begin
+  Result := if AIndex = 0 then FSelected else TControl(FExtra[AIndex - 1]);
+end;
+
+function TFormDesigner.IsSelected(AControl: TControl): Boolean;
+begin
+  Result := Assigned(AControl) and ((AControl = FSelected) or (FExtra.IndexOf(AControl) >= 0));
+end;
+
+procedure TFormDesigner.ToggleSelection(AControl: TControl);
+begin
+  if (AControl = nil) or (AControl = FForm) then
+    Exit;
+  if (FSelected = nil) or (FSelected = FForm) then
+    Select(AControl)
+  else if AControl = FSelected then
+  begin
+    { the first one out: the next becomes the one an inspector shows }
+    if FExtra.Count = 0 then
+      Select(FForm)
+    else
+    begin
+      FSelected := TControl(FExtra[0]);
+      FExtra.Delete(0);
+      FForm.RequestPaint;
+      if Assigned(FOnSelect) then
+        FOnSelect(Self);
+    end;
+  end
+  else if FExtra.IndexOf(AControl) >= 0 then
+  begin
+    FExtra.Remove(AControl);
+    FForm.RequestPaint;
+  end
+  else
+  begin
+    FExtra.Add(AControl);
+    FForm.RequestPaint;
+  end;
+end;
+
 procedure TFormDesigner.Select(AControl: TControl);
 begin
+  FExtra.Clear;
   var Changed := FSelected <> AControl;
   FSelected := AControl;
   FForm.RequestPaint;
@@ -196,15 +259,41 @@ begin
       end
       else
       begin
-        if OnHandle(X, Y) then
+        var Hit := DesignedControl(AForm.ControlAt(X, Y));
+        if (FExtra.Count = 0) and OnHandle(X, Y) then
           FDrag := ddResize
+        else if (AWParam and ShiftKeyFlag) <> 0 then
+        begin
+          ToggleSelection(Hit);
+          FDrag := ddNone;
+        end
+        else if Hit = FForm then
+        begin
+          { the empty form: a band selects what it touches }
+          Select(FForm);
+          FDrag := ddBand;
+          FDragX := X;
+          FDragY := Y;
+          FPlaceX := X;
+          FPlaceY := Y;
+          if AForm.Handle <> 0 then
+            SetCapture(AForm.Handle);
+        end
         else
         begin
-          Select(DesignedControl(AForm.ControlAt(X, Y)));
-          FDrag := if FSelected <> FForm then ddMove else ddNone;
+          { on a selected one, the whole selection moves }
+          if not IsSelected(Hit) then
+            Select(Hit);
+          FDrag := ddMove;
         end;
-        if FDrag <> ddNone then
+        if FDrag in [ddMove, ddResize] then
         begin
+          SetLength(FExtraStarts, FExtra.Count * 2);
+          for var Index := 0 to FExtra.Count - 1 do
+          begin
+            FExtraStarts[Index * 2] := TControl(FExtra[Index]).Left;
+            FExtraStarts[Index * 2 + 1] := TControl(FExtra[Index]).Top;
+          end;
           FDragX := X;
           FDragY := Y;
           FStartLeft := FSelected.Left;
@@ -237,7 +326,7 @@ begin
           Result := False;
       end;
     WM_MOUSEMOVE:
-      if FDrag = ddPlace then
+      if FDrag in [ddPlace, ddBand] then
       begin
         FPlaceX := X;
         FPlaceY := Y;
@@ -248,7 +337,17 @@ begin
         var DeltaX := X - FDragX;
         var DeltaY := Y - FDragY;
         if FDrag = ddMove then
-          FSelected.SetBounds(Snap(FStartLeft + DeltaX), Snap(FStartTop + DeltaY), FStartWidth, FStartHeight)
+        begin
+          FSelected.SetBounds(Snap(FStartLeft + DeltaX), Snap(FStartTop + DeltaY), FStartWidth, FStartHeight);
+          { the others by the same distance as the first one went }
+          for var Index := 0 to FExtra.Count - 1 do
+            if Index * 2 + 1 < Length(FExtraStarts) then
+            begin
+              var Other := TControl(FExtra[Index]);
+              Other.SetBounds(FExtraStarts[Index * 2] + FSelected.Left - FStartLeft,
+                FExtraStarts[Index * 2 + 1] + FSelected.Top - FStartTop, Other.Width, Other.Height);
+            end;
+        end
         else
           FSelected.SetBounds(FStartLeft, FStartTop, Snap(FStartWidth + DeltaX), Snap(FStartHeight + DeltaY));
         if (FSelected.Width < FGrid) or (FSelected.Height < FGrid) then
@@ -273,6 +372,24 @@ begin
           Added.SetBounds(Added.Left, Added.Top, Snap(Abs(X - FDragX)), Snap(Abs(Y - FDragY)));
           NotifyChange;
         end;
+      end
+      else if FDrag = ddBand then
+      begin
+        FDrag := ddNone;
+        ReleaseCapture;
+        { the form's own controls the band touches }
+        var BandLeft := if X < FDragX then X else FDragX;
+        var BandTop := if Y < FDragY then Y else FDragY;
+        var BandRight := if X > FDragX then X else FDragX;
+        var BandBottom := if Y > FDragY then Y else FDragY;
+        for var Index := 0 to FForm.ChildCount - 1 do
+        begin
+          var Child := FForm.Children[Index];
+          if (Child.Owner = FForm) and (Child.Left < BandRight) and (Child.Left + Child.Width > BandLeft) and
+            (Child.Top < BandBottom) and (Child.Top + Child.Height > BandTop) then
+            ToggleSelection(Child);
+        end;
+        AForm.RequestPaint;
       end
       else if FDrag <> ddNone then
       begin
@@ -305,7 +422,11 @@ procedure TFormDesigner.MoveSelected(ADeltaX, ADeltaY: Single);
 begin
   if (FSelected = nil) or (FSelected = FForm) then
     Exit;
-  FSelected.SetBounds(FSelected.Left + ADeltaX, FSelected.Top + ADeltaY, FSelected.Width, FSelected.Height);
+  for var Index := 0 to SelectionCount - 1 do
+  begin
+    var Control := Selection[Index];
+    Control.SetBounds(Control.Left + ADeltaX, Control.Top + ADeltaY, Control.Width, Control.Height);
+  end;
   NotifyChange;
 end;
 
@@ -351,19 +472,20 @@ end;
 
 function TFormDesigner.DeleteSelected: Boolean;
 begin
-  if (FSelected = nil) or (FSelected = FForm) or IsInherited(FSelected) then
+  if (FSelected = nil) or (FSelected = FForm) then
     Exit(False);
-  { an inherited component inside it stays too: then nothing goes }
+  { an inherited component in the selection or inside it stays: then nothing goes }
   var Doomed := TList.Create;
   try
     var Pending := TList.Create;
     try
-      Pending.Add(FSelected);
+      for var Index := 0 to SelectionCount - 1 do
+        Pending.Add(Selection[Index]);
       while Pending.Count > 0 do
       begin
         var Current := TControl(Pending[Pending.Count - 1]);
         Pending.Delete(Pending.Count - 1);
-        if Current.Owner = FForm then
+        if (Current.Owner = FForm) and (Doomed.IndexOf(Current) < 0) then
         begin
           if IsInherited(Current) then
             Exit(False);
@@ -394,8 +516,16 @@ end;
 
 procedure TFormDesigner.PaintOverlay(AForm: TWinControl; ACanvas: TCanvas);
 begin
-  { placing by a drag: the rectangle it will get }
-  if FDrag = ddPlace then
+  { the rest of a selection: framed, no handle }
+  for var Index := 0 to FExtra.Count - 1 do
+  begin
+    var Other := TControl(FExtra[Index]);
+    var OtherLeft, OtherTop: Single;
+    Other.FormOrigin(OtherLeft, OtherTop);
+    ACanvas.FrameRect(OtherLeft - 2, OtherTop - 2, Other.Width + 4, Other.Height + 4, SelectionColor, 2);
+  end;
+  { placing by a drag: the rectangle it will get; a band: what it selects }
+  if FDrag in [ddPlace, ddBand] then
   begin
     var Left := if FPlaceX < FDragX then FPlaceX else FDragX;
     var Top := if FPlaceY < FDragY then FPlaceY else FDragY;

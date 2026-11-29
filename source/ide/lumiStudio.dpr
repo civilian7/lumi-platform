@@ -1385,7 +1385,9 @@ end;
 function TIdeShell.ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.Forms.TForm;
 begin
   Result := Vcl.Forms.TForm.CreateNew(Self);
-  Result.Caption := ACaption;
+  { a menu item's '...' is not the dialog's title }
+  Result.Caption := ACaption.TrimRight(['.']).Trim;
+  Result.BorderStyle := bsDialog;
   Result.Position := poOwnerFormCenter;
   Result.SetBounds(0, 0, AWidth, AHeight);
 end;

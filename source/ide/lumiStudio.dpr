@@ -1288,16 +1288,14 @@ begin
 end;
 
 type
-  { hides the splash when its time is up }
+  { hides the splash when it is clicked }
   TSplashCloser = class(TComponent)
   public
-    Timer: UI.Timers.TTimer;
     procedure Tick(Sender: TObject);
   end;
 
 procedure TSplashCloser.Tick(Sender: TObject);
 begin
-  Timer.Enabled := False;
   Vcl.Forms.TForm(Owner).Hide;
 end;
 
@@ -5005,15 +5003,11 @@ begin
   StartCommandPipe(CommandPipeName('lumi-ide'));
   StartCommandHttp(0);
   RegisterCommandInstance('ide');
-  { the splash stays a moment over the IDE (the start is quicker than the eye), then goes by a timer -
-    the IDE runs meanwhile }
+  { the splash stays over the IDE until it is clicked (the IDE runs meanwhile) }
   if Assigned(SplashWindow) then
   begin
     var Closer := TSplashCloser.Create(SplashWindow);
-    Closer.Timer := UI.Timers.TTimer.Create(SplashWindow);
-    Closer.Timer.Interval := 1200;
-    Closer.Timer.OnTimer := Closer.Tick;
-    Closer.Timer.Enabled := True;
+    Splash.OnClick := Closer.Tick;
   end;
   Application.Run;
   SplashWindow.Free;

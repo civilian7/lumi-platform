@@ -31,6 +31,8 @@ type
     property Detail: string read FDetail write FDetail;
     { what the start does now: drawn at once (the start does not pump messages between its steps) }
     property Status: string read FStatus write SetStatus;
+    { a click on it: the IDE hides it then (it stays until clicked) }
+    property OnClick;
   end;
 
 implementation

@@ -240,6 +240,9 @@ type
     function ReadProjectSetting(const AFolder, AName: string): string;
     procedure WriteProjectSettings(const AFolder, AMain, APaths, AScopes: string);
     procedure ProjectOptionsDialog;
+    { Delphi on save: an event handler the form names whose body is still empty goes (its declaration,
+      its body, the form's link to it); the unit's open text is changed, the form too }
+    procedure RemoveEmptyHandlers(AEditor: TSCCodeEditor; const AUnitFile: string);
     procedure SearchResultDblClick(ASender: TObject; AIndex: Integer);
     { Delphi's designer menu (right button): Edit, Control, Position, Flip Children, Tab Order, Lock
       Controls, View as Text - the same commands as the Edit menu }
@@ -926,6 +929,7 @@ begin
   for var Index := 0 to Tabs.PageCount - 1 do
     if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
     begin
+      RemoveEmptyHandlers(TSCCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
       TSCCodeEditor(Tabs.Pages[Index].Controls[0]).SaveToFile(Tabs.Pages[Index].Hint);
       Log(SRes(@SLogSave, [ExtractFileName(Tabs.Pages[Index].Hint)]));
     end;
@@ -1957,6 +1961,79 @@ begin
   end;
 end;
 
+{ AText without the methods of AFormClass named in AHandlers whose body has nothing between begin and
+  end; ARemoved the ones taken out }
+function WithoutEmptyHandlers(const AText, AFormClass: string; const AHandlers: TArray<string>;
+  out ARemoved: TArray<string>): string;
+begin
+  ARemoved := nil;
+  var Lines := TStringList.Create;
+  try
+    Lines.Text := AText;
+    for var Handler in AHandlers do
+    begin
+      var Head := LowerCase('procedure ' + AFormClass + '.' + Handler + '(');
+      var BodyAt := -1;
+      for var Index := 0 to Lines.Count - 1 do
+        if LowerCase(Trim(Lines[Index])).StartsWith(Head) then
+          BodyAt := Index;
+      { procedure ...; begin; (blank lines); end; }
+      if (BodyAt < 0) or (BodyAt + 2 >= Lines.Count) or not SameText(Trim(Lines[BodyAt + 1]), 'begin') then
+        Continue;
+      var EndAt := BodyAt + 2;
+      while (EndAt < Lines.Count) and (Trim(Lines[EndAt]) = '') do
+        Inc(EndAt);
+      if (EndAt >= Lines.Count) or not SameText(Trim(Lines[EndAt]), 'end;') then
+        Continue;
+      { the blank line after it goes too }
+      if (EndAt + 1 < Lines.Count) and (Trim(Lines[EndAt + 1]) = '') then
+        Inc(EndAt);
+      for var Index := EndAt downto BodyAt do
+        Lines.Delete(Index);
+      { the declaration in the class }
+      var Declaration := LowerCase('procedure ' + Handler + '(');
+      for var Index := 0 to Lines.Count - 1 do
+        if LowerCase(Trim(Lines[Index])).StartsWith(Declaration) then
+        begin
+          Lines.Delete(Index);
+          Break;
+        end;
+      ARemoved := ARemoved + [Handler];
+    end;
+    Result := if Length(ARemoved) = 0 then AText else Lines.Text;
+  finally
+    Lines.Free;
+  end;
+end;
+
+procedure TIdeShell.RemoveEmptyHandlers(AEditor: TSCCodeEditor; const AUnitFile: string);
+begin
+  for var Open in Designs do
+  begin
+    if not SameText(ChangeFileExt(Open.FileName, '.pas'), AUnitFile) then
+      Continue;
+    var Events := Open.Designed.Events;
+    var Handlers: TArray<string> := nil;
+    for var Index := 0 to Events.Count - 1 do
+      Handlers := Handlers + [Events.ValueFromIndex[Index]];
+    var Removed: TArray<string>;
+    var Text := WithoutEmptyHandlers(AEditor.Text, Open.Designed.FormClassName, Handlers, Removed);
+    if Length(Removed) = 0 then
+      Exit;
+    var Caret := AEditor.TextPosition;
+    AEditor.Text := Text;
+    if Caret.Line < AEditor.Lines.Count then
+      AEditor.TextPosition := Caret;
+    for var Handler in Removed do
+      for var Index := Events.Count - 1 downto 0 do
+        if SameText(Events.ValueFromIndex[Index], Handler) then
+          Events.Delete(Index);
+    Open.Modified := True;
+    SaveDesign(Open);
+    Exit;
+  end;
+end;
+
 procedure TIdeShell.SelectAllInDesign(ADesign: TDesign);
 begin
   if ADesign = nil then
@@ -2651,9 +2728,11 @@ procedure TIdeShell.SaveActive;
 begin
   { the unit and its form together, as Delphi saves them }
   var Design := DesignOnPage(Tabs.ActivePage);
+  var Editor := ActiveEditor;
+  if Assigned(Editor) then
+    RemoveEmptyHandlers(Editor, Tabs.ActivePage.Hint);
   if Assigned(Design) and Design.Modified then
     SaveDesign(Design);
-  var Editor := ActiveEditor;
   if not Assigned(Editor) then
     Exit;
   Editor.SaveToFile(Tabs.ActivePage.Hint);
@@ -3580,6 +3659,8 @@ begin
       var ButtonName := ExecuteCommand('designer.add', '{"class":"TButton","x":16,"y":16}');
       Shell.DesignDefaultAction(NewDesign.Designer);
       var FormUnit := TFile.ReadAllText(ExtractFilePath(MainFile) + 'Form1.pas', TEncoding.UTF8);
+      { a statement in the body (the caret's line), so saving keeps the handler }
+      Shell.ActiveEditor.Lines[Shell.ActiveEditor.TextPosition.Line] := '  Close;';
       Shell.SaveAll;
       var FormFileText := TFile.ReadAllText(ExtractFilePath(MainFile) + 'Form1.form', TEncoding.UTF8);
       Check('double click: the handler', (ButtonName = '"Button1"') and (Pos('procedure Button1Click(Sender: TObject);', FormUnit) > 0) and
@@ -3643,6 +3724,15 @@ begin
       Check('inspector: several selected', Shell.InspectedCount = 2, IntToStr(Shell.InspectedCount));
       NewDesign.Designer.Select(EditC);
       NewDesign.Designer.DeleteSelected;
+      { an empty handler goes on save, a written one stays }
+      var Gone: TArray<string>;
+      var Stripped := WithoutEmptyHandlers('type'#10'  TForm1 = class(TForm)'#10'    procedure Button1Click(Sender: TObject);'#10 +
+        '    procedure Button2Click(Sender: TObject);'#10'  end;'#10'implementation'#10 +
+        'procedure TForm1.Button1Click(Sender: TObject);'#10'begin'#10#10'end;'#10#10 +
+        'procedure TForm1.Button2Click(Sender: TObject);'#10'begin'#10'  Close;'#10'end;'#10'end.'#10,
+        'TForm1', ['Button1Click', 'Button2Click'], Gone);
+      Check('empty handlers removed', (Length(Gone) = 1) and (Gone[0] = 'Button1Click') and
+        not Stripped.Contains('Button1Click') and Stripped.Contains('procedure TForm1.Button2Click'), Stripped);
       { project options: lumi.json written and read back, other keys kept }
       var ProjectFolder := ExtractFilePath(MainFile);
       var OldProject := TFile.ReadAllText(ProjectFolder + 'lumi.json', TEncoding.UTF8);

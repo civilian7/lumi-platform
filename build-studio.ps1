@@ -48,6 +48,7 @@ function Install-RuntimeData([string]$Dir) {
     [IO.File]::WriteAllLines((Join-Path $langOut $langFile.Name), [string[]]$merged, (New-Object Text.UTF8Encoding($false)))
   }
   Copy-Item (Join-Path $Root 'source\ide\data\lang\*') $langOut -Recurse -Force
+  Copy-Item (Join-Path $Root 'source\ide\data\welcome.json') (Join-Path $Dir 'data\welcome.json') -Force
   $highlighters = Join-Path $Dir 'Highlighters'
   if (-not (Test-Path $highlighters)) { Copy-Item (Join-Path $Root 'source\sc\TextEditor\Highlighters') $highlighters -Recurse }
 }

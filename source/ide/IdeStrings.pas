@@ -22,6 +22,10 @@ resourcestring
   SViewCode = '코드';
   SViewDesign = '디자인';
   SViewHistory = '기록';
+  SWelcomeTab = '시작 페이지';
+  SWelcomeNew = '새로 만들기';
+  SWelcomeOpen = '열기';
+  SWelcomeRecent = '최근 프로젝트';
   SPanelInspector = '속성';
   SPanelOutput = '출력';
   SPanelErrors = '오류 목록';
@@ -65,10 +69,13 @@ resourcestring
 { the system's UI language as a language code: 'ko' for Korean, else 'en' }
 function SystemLanguageCode: string;
 
+{ an IDE screen text by its name (SWelcomeNew), in the current language; '' when there is none }
+function IdeText(const AName: string): string;
+
 implementation
 
 uses
-  Winapi.Windows;
+  Winapi.Windows, SysUtils;
 
 function SystemLanguageCode: string;
 begin
@@ -76,13 +83,17 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..44] of TSCResStringItem = (
+  IdeStringItems: array[0..48] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SViewHistory; Name: 'SViewHistory'),
+    (Res: @SWelcomeTab; Name: 'SWelcomeTab'),
+    (Res: @SWelcomeNew; Name: 'SWelcomeNew'),
+    (Res: @SWelcomeOpen; Name: 'SWelcomeOpen'),
+    (Res: @SWelcomeRecent; Name: 'SWelcomeRecent'),
     (Res: @SPanelInspector; Name: 'SPanelInspector'),
     (Res: @SPanelOutput; Name: 'SPanelOutput'),
     (Res: @SPanelErrors; Name: 'SPanelErrors'),
@@ -122,6 +133,14 @@ const
     (Res: @SLogReset; Name: 'SLogReset'),
     (Res: @SPromptLineNumber; Name: 'SPromptLineNumber'),
     (Res: @SAskSave; Name: 'SAskSave'));
+
+function IdeText(const AName: string): string;
+begin
+  Result := '';
+  for var Item in IdeStringItems do
+    if CompareText(Item.Name, AName) = 0 then
+      Exit(SRes(Item.Res));
+end;
 
 initialization
   SCRegisterResStrings('IdeStrings', IdeStringItems);

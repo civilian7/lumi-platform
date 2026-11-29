@@ -12,6 +12,7 @@ requires
 
 contains
   IdeToolPalette,
-  IdeDesignArea;
+  IdeDesignArea,
+  IdeWelcomePage;
 
 end.

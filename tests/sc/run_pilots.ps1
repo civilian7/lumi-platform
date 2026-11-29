@@ -24,8 +24,12 @@ function Test-Imports([string]$Exe) {
 }
 $pilots = @(Get-ChildItem $PSScriptRoot -Filter 'PilotDemo*.dpr' | Sort-Object Name) + @(Get-Item (Join-Path $Root 'source\ide\lumiStudio.dpr'))
 if ($Only) { $pilots = $pilots | Where-Object { $Only -contains $_.BaseName } }
+# the IDE's self-check makes projects in %TEMP%\sc-ide-*: the last run's go
+Get-ChildItem $env:TEMP -Directory -Filter 'sc-ide-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 $failed = 0
 foreach ($pilot in $pilots) {
+  # only the latest run's output stays (a kept or failed one): the older ones go first
+  Get-ChildItem $env:TEMP -Directory -Filter "pilots-$($pilot.BaseName)-*" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
   # a fresh folder each time: an old ppu of the pinned memory manager crashes the compiler
   $out = Join-Path $env:TEMP "pilots-$($pilot.BaseName)-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
   $build = try { & (Join-Path $Root 'build-studio.ps1') -Program $pilot.FullName -Out $out 2>&1 } catch { "$_" }

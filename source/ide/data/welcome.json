@@ -1,0 +1,24 @@
+{
+  "title": "lumiStudio",
+  "sections": [
+    {
+      "heading": "@SWelcomeNew",
+      "items": [
+        { "command": "file.new.vclApp" },
+        { "command": "file.new.form" },
+        { "command": "file.new.unit" }
+      ]
+    },
+    {
+      "heading": "@SWelcomeOpen",
+      "items": [
+        { "command": "file.openProject" },
+        { "command": "file.open" }
+      ]
+    },
+    {
+      "heading": "@SWelcomeRecent",
+      "recent": 10
+    }
+  ]
+}

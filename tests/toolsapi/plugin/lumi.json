@@ -1,0 +1,1 @@
+{ "main": "HelloPlugin.pas", "note": "built as a standalone DLL by run_tests (a library on the platform packages does not load yet: docs\\compiler-backlog.md)" }

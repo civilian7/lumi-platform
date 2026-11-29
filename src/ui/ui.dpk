@@ -25,6 +25,8 @@ contains
   UI.Grids,
   UI.Designer,
   UI.Commands,
-  UI.CommandServer;
+  UI.CommandServer,
+  Ide.ToolsApi,
+  UI.IdeServices;
 
 end.

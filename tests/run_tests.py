@@ -263,6 +263,19 @@ server.stdin.write((json.dumps({'jsonrpc': '2.0', 'id': 6, 'method': 'ide/call',
 server.stdin.flush()
 server.stdout.readline()
 check(server.wait(timeout=20) == 0 and not instance_file.exists(), 'command server: quits, its instance file gone', '')
+# plugins (Ide.ToolsApi): a library gets IIdeServices and adds commands, a menu item, a message; unloaded, they go
+import tempfile
+plugin_out = Path(tempfile.mkdtemp(prefix='plugin-'))
+plugin_flags = [line.strip() for line in (Path(r'E:\ide\sc-probe\lang.txt').read_text(encoding='utf-8').splitlines()) if line.startswith(('-M', '-Fc'))]
+build = subprocess.run([r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64\fpc.exe', *plugin_flags, '-Fu' + str(ROOT / 'src' / 'ui'),
+                        f'-FE{plugin_out}', f'-FU{plugin_out}', str(ROOT / 'tests' / 'toolsapi' / 'plugin' / 'HelloPlugin.pas')],
+                       capture_output=True, timeout=600, creationflags=FLAGS)
+code, result = lumi('build', ROOT / 'tests' / 'toolsapi' / 'host')
+run = subprocess.run([str(ROOT / 'tests' / 'toolsapi' / 'host' / 'out' / 'PluginHost.exe'), str(plugin_out / 'HelloPlugin.dll')],
+                     capture_output=True, timeout=60, creationflags=FLAGS)
+plugin_lines = run.stdout.decode('utf-8', 'replace').splitlines()
+check(build.returncode == 0 and code == 0 and run.returncode == 0 and len(plugin_lines) == 6 and all(l.startswith('ok') for l in plugin_lines),
+      'plugins: load, commands, menu, message, call back, failure, unload', '; '.join(l for l in plugin_lines if not l.startswith('ok')) or build.stdout.decode('utf-8', 'replace')[-300:])
 # 2e''''. pictures: file("...") in a form file is copied beside the program, checked, decoded and painted
 code, result = lumi('build', ROOT / 'tests' / 'image')
 check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'image: builds with its picture file',

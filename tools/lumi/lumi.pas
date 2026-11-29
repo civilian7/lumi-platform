@@ -1142,6 +1142,21 @@ var
 begin
   Main := ProjectDir + JStr(Project, 'main');
   OutputExe := OutDir + ChangeFileExt(ExtractFileName(Main), '.exe');
+  { a library (an IDE plugin, say) makes a .dll }
+  var MainText := TStringList.Create;
+  try
+    MainText.LoadFromFile(Main, TEncoding.UTF8);
+    for var MainLine in MainText do
+      if LowerCase(Trim(MainLine)).StartsWith('library ') then
+      begin
+        OutputExe := OutDir + ChangeFileExt(ExtractFileName(Main), '.dll');
+        Break;
+      end
+      else if LowerCase(Trim(MainLine)).StartsWith('program ') then
+        Break;
+  finally
+    MainText.Free;
+  end;
   CheckModes(ProjectPaths);
   if ErrorCount > 0 then
     Exit(False);

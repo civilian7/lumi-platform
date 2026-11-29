@@ -82,6 +82,9 @@ type
   public
     function GetValueText: string; override;
     function SetValueText(const AText: string): Boolean; override;
+    function GetEditKind: TSCInspectorEditKind; override;
+    { Delphi's event dropdown: the form's methods that fit (Sender: TObject) }
+    procedure GetValues(AList: TStrings); override;
   end;
 
   { a list to choose from (View | Units, Forms): double click or Enter chooses, Esc cancels }
@@ -243,6 +246,15 @@ type
     { Delphi on save: an event handler the form names whose body is still empty goes (its declaration,
       its body, the form's link to it); the unit's open text is changed, the form too }
     procedure RemoveEmptyHandlers(AEditor: TSCCodeEditor; const AUnitFile: string);
+    { the editor a file is open in, or nil }
+    function EditorForFile(const AFileName: string): TSCCodeEditor;
+    { a unit's text: its editor's when open, else the file's }
+    function UnitText(const AUnitFile: string): string;
+    { the methods of a design's form class that take (Sender: TObject), as its unit declares them }
+    function HandlerMethods(ADesign: TDesign): TArray<string>;
+    { Delphi: typing a new name over a handler only this event uses renames the method (declaration and
+      body) instead of making another; True when it did }
+    function RenameEventHandler(ADesign: TDesign; const AKey, ANewName: string): Boolean;
     procedure SearchResultDblClick(ASender: TObject; AIndex: Integer);
     { Delphi's designer menu (right button): Edit, Control, Position, Flip Children, Tab Order, Lock
       Controls, View as Text - the same commands as the Edit menu }
@@ -2034,6 +2046,99 @@ begin
   end;
 end;
 
+function TIdeShell.EditorForFile(const AFileName: string): TSCCodeEditor;
+begin
+  Result := nil;
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if SameText(Tabs.Pages[Index].Hint, AFileName) and (Tabs.Pages[Index].ControlCount > 0) and
+      (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+      Exit(TSCCodeEditor(Tabs.Pages[Index].Controls[0]));
+end;
+
+function TIdeShell.UnitText(const AUnitFile: string): string;
+begin
+  var Editor := EditorForFile(AUnitFile);
+  if Assigned(Editor) then
+    Result := Editor.Text
+  else if FileExists(AUnitFile) then
+    Result := TFile.ReadAllText(AUnitFile, TEncoding.UTF8)
+  else
+    Result := '';
+end;
+
+function TIdeShell.HandlerMethods(ADesign: TDesign): TArray<string>;
+begin
+  Result := nil;
+  var Head := LowerCase('procedure ' + ADesign.Designed.FormClassName + '.');
+  for var Line in UnitText(ChangeFileExt(ADesign.FileName, '.pas')).Split([#10]) do
+  begin
+    var Trimmed := Trim(Line);
+    if not LowerCase(Trimmed).StartsWith(Head) then
+      Continue;
+    var Rest := Copy(Trimmed, Length(Head) + 1, MaxInt);
+    var Open := Pos('(', Rest);
+    if (Open > 1) and SameText(Copy(Rest, Open, MaxInt).Replace(' ', ''), '(Sender:TObject);') then
+      Result := Result + [Copy(Rest, 1, Open - 1)];
+  end;
+end;
+
+function TIdeShell.RenameEventHandler(ADesign: TDesign; const AKey, ANewName: string): Boolean;
+begin
+  Result := False;
+  var Events := ADesign.Designed.Events;
+  var OldName := Events.Values[AKey];
+  if (OldName = '') or SameText(OldName, ANewName) then
+    Exit;
+  { another event uses it too, or the new name is taken: no rename }
+  for var Index := 0 to Events.Count - 1 do
+    if (Events.Names[Index] <> AKey) and SameText(Events.ValueFromIndex[Index], OldName) then
+      Exit;
+  var Methods := HandlerMethods(ADesign);
+  var HasOld := False;
+  for var Name in Methods do
+  begin
+    if SameText(Name, ANewName) then
+      Exit;
+    HasOld := HasOld or SameText(Name, OldName);
+  end;
+  if not HasOld then
+    Exit;
+  var UnitFile := ChangeFileExt(ADesign.FileName, '.pas');
+  var FormClass := ADesign.Designed.FormClassName;
+  var Lines := TStringList.Create;
+  try
+    Lines.Text := UnitText(UnitFile);
+    for var Index := 0 to Lines.Count - 1 do
+    begin
+      var Trimmed := LowerCase(Trim(Lines[Index]));
+      var Indent := Copy(Lines[Index], 1, Length(Lines[Index]) - Length(TrimLeft(Lines[Index])));
+      if Trimmed.StartsWith(LowerCase('procedure ' + OldName + '(')) then
+        Lines[Index] := Indent + 'procedure ' + ANewName + Copy(TrimLeft(Lines[Index]), Length('procedure ' + OldName) + 1, MaxInt)
+      else if Trimmed.StartsWith(LowerCase('procedure ' + FormClass + '.' + OldName + '(')) then
+        Lines[Index] := Indent + 'procedure ' + FormClass + '.' + ANewName +
+          Copy(TrimLeft(Lines[Index]), Length('procedure ' + FormClass + '.' + OldName) + 1, MaxInt);
+    end;
+    var Editor := EditorForFile(UnitFile);
+    if Assigned(Editor) then
+    begin
+      var Caret := Editor.TextPosition;
+      Editor.Text := Lines.Text;
+      if Caret.Line < Editor.Lines.Count then
+        Editor.TextPosition := Caret;
+    end
+    else
+    begin
+      Lines.WriteBOM := False;
+      Lines.SaveToFile(UnitFile, TEncoding.UTF8);
+    end;
+  finally
+    Lines.Free;
+  end;
+  Events.Values[AKey] := ANewName;
+  ADesign.Modified := True;
+  Result := True;
+end;
+
 procedure TIdeShell.SelectAllInDesign(ADesign: TDesign);
 begin
   if ADesign = nil then
@@ -3063,8 +3168,25 @@ begin
   end;
   if not IsValidIdent(Trim(AText)) then
     Exit;
-  Shell.CreateEventHandler(Design, Component, Item.Name, Trim(AText));
+  if not Shell.RenameEventHandler(Design, Key, Trim(AText)) then
+    Shell.CreateEventHandler(Design, Component, Item.Name, Trim(AText));
   Result := True;
+end;
+
+function TDesignEventEditor.GetEditKind: TSCInspectorEditKind;
+begin
+  Result := iekComboText;
+end;
+
+procedure TDesignEventEditor.GetValues(AList: TStrings);
+begin
+  if not (Item.Instance is TComponent) then
+    Exit;
+  var Shell := TIdeShell(Inspector.Owner);
+  var Design := Shell.DesignOf(TComponent(Item.Instance));
+  if Assigned(Design) then
+    for var Name in Shell.HandlerMethods(Design) do
+      AList.Add(Name);
 end;
 
 { Delphi's list dialogs filter as you type: part of the name, or a mask with * and ? }
@@ -3724,6 +3846,15 @@ begin
       Check('inspector: several selected', Shell.InspectedCount = 2, IntToStr(Shell.InspectedCount));
       NewDesign.Designer.Select(EditC);
       NewDesign.Designer.DeleteSelected;
+      { the event list and a rename: Button1Click is the form's (Sender: TObject) method, renamed it moves }
+      var Handlers := Shell.HandlerMethods(NewDesign);
+      Check('event list', string.Join(',', Handlers).Contains('Button1Click'), string.Join(',', Handlers));
+      var Renamed := Shell.RenameEventHandler(NewDesign, 'Button1.OnClick', 'OkClick');
+      var RenamedText := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+      Check('event rename', Renamed and (NewDesign.Designed.Events.Values['Button1.OnClick'] = 'OkClick') and
+        RenamedText.Contains('procedure OkClick(Sender: TObject);') and RenamedText.Contains('procedure TForm1.OkClick(Sender: TObject);') and
+        not RenamedText.Contains('Button1Click'), RenamedText);
+      Shell.RenameEventHandler(NewDesign, 'Button1.OnClick', 'Button1Click');
       { an empty handler goes on save, a written one stays }
       var Gone: TArray<string>;
       var Stripped := WithoutEmptyHandlers('type'#10'  TForm1 = class(TForm)'#10'    procedure Button1Click(Sender: TObject);'#10 +

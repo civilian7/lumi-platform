@@ -43,6 +43,7 @@ type
     FOnChange: TNotifyEvent;
     FDesigned: TDesignedForm;
     FOnSelect: TNotifyEvent;
+    FOnDefaultAction: TNotifyEvent;
     function Snap(AValue: Single): Single;
     { the component the form owns that holds AControl (the form itself at last) }
     function DesignedControl(AControl: TControl): TControl;
@@ -75,6 +76,8 @@ type
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
     { the selection changed (an object inspector follows it) }
     property OnSelect: TNotifyEvent read FOnSelect write FOnSelect;
+    { a double click on a component: the host's default action (Delphi: its default event's handler) }
+    property OnDefaultAction: TNotifyEvent read FOnDefaultAction write FOnDefaultAction;
   end;
 
 implementation
@@ -195,6 +198,13 @@ begin
           if AForm.Handle <> 0 then
             SetCapture(AForm.Handle);
         end;
+      end;
+    WM_LBUTTONDBLCLK:
+      begin
+        Select(DesignedControl(AForm.ControlAt(X, Y)));
+        FDrag := ddNone;
+        if Assigned(FSelected) and Assigned(FOnDefaultAction) then
+          FOnDefaultAction(Self);
       end;
     WM_MOUSEMOVE:
       if (FDrag <> ddNone) and Assigned(FSelected) then

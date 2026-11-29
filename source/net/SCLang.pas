@@ -260,8 +260,7 @@ implementation
 
 {$REGION 'uses'}
 uses
-  SCEncoding,
-  SCGlobal;
+  SCEncoding;
 {$ENDREGION}
 
 { 언어 파일 폴더(<c>data\lang</c>).
@@ -271,7 +270,9 @@ uses
   배포판에는 <c>data\lang</c> 이 함께 놓이므로(build-dist.py) 그쪽을 본다. 정적 링크된 앱은 모듈이 곧 exe 라 같다. }
 function LangRoot: string;
 begin
-  Result := TSCGlobal.GetFullPath('data', 'lang');
+  { [platform] the program's folder: SCGlobal (paths an SC app registers) is not in the platform's rtl -
+    it pulled the shell context, values and the event bus in with it }
+  Result := TPath.Combine(TPath.Combine(ExtractFilePath(ParamStr(0)), 'data'), 'lang');
   if TDirectory.Exists(Result) then
   begin
     Exit;

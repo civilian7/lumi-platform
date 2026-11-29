@@ -118,8 +118,16 @@ begin
   Check((Form.NameEdit.Width = 220) and (Form.NameEdit.Height = 28) and (Form.NameEdit.Left = 40),
     'resize: the corner square, on the grid', Format('%g x %g', [Form.NameEdit.Width, Form.NameEdit.Height]));
 
-  SendMessageW(Form.Handle, WM_KEYDOWN, VK_RIGHT, 0);
-  Check(Form.NameEdit.Left = 41, 'keys: an arrow moves one unit', FloatToStr(Form.NameEdit.Left));
+  { Delphi's keys: Ctrl+arrow moves one pixel, an arrow selects the neighbour, Esc the parent }
+  Designer.KeyDown(VK_RIGHT, False, True, False);
+  var MovedByKey := Form.NameEdit.Left = 41;
+  Designer.KeyDown(VK_UP, False, False, False);
+  var Neighbour := Designer.Selected;
+  Designer.KeyDown(VK_ESCAPE, False, False, False);
+  Check(MovedByKey and (Neighbour = Form.NameLabel) and (Designer.Selected = Form),
+    'keys: Ctrl+arrow moves, an arrow selects the neighbour, Esc the form',
+    FloatToStr(Form.NameEdit.Left) + ' ' + (if Assigned(Neighbour) then Neighbour.Name else '-'));
+  Designer.Select(Form.NameEdit);
 
   { the base form's button: selected, not deleted, its handler not run }
   Mouse(WM_LBUTTONDOWN, 340, 190);
@@ -178,11 +186,11 @@ begin
   Form.NameEdit.SetBounds(EditLeft, EditTop, EditWidth, Form.NameEdit.Height);
   Designer.Select(Form);
 
-  { the selection is drawn: the frame left of the edit }
+  { the selection is drawn: Delphi's black size handles, the top-left one at the edit's corner }
   Designer.Select(Form.NameEdit);
   var Shot := ChangeFileExt(ParamStr(1), '.bmp');
-  var FrameColor := PixelAt(Form.NameEdit.Left - 1, Form.NameEdit.Top + 10, Shot);
-  Check(FrameColor = $0067C0, 'overlay: the selection frame', '#' + IntToHex(FrameColor, 6));
+  var FrameColor := PixelAt(Form.NameEdit.Left - 1, Form.NameEdit.Top - 1, Shot);
+  Check(FrameColor = $000000, 'overlay: the size handles', '#' + IntToHex(FrameColor, 6));
 
   Form.Designer := nil;
   Designer.Free;

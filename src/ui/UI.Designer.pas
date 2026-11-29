@@ -42,6 +42,8 @@ type
     FDragMoved: Boolean;
     FDragX, FDragY: Single;
     FPlaceX, FPlaceY: Single;
+    { the size handle being dragged: 0 top-left, then clockwise to 7 left }
+    FHandle: Integer;
     FStartLeft, FStartTop, FStartWidth, FStartHeight: Single;
     FInherited: TStringList;
     FGrid: Single;
@@ -59,6 +61,10 @@ type
     { the component the form owns that holds AControl (the form itself at last) }
     function DesignedControl(AControl: TControl): TControl;
     function OnHandle(X, Y: Single): Boolean;
+    { the size handle at X, Y (-1: none): 0 top-left, 1 top, 2 top-right, 3 right, 4 bottom-right,
+      5 bottom, 6 bottom-left, 7 left }
+    function HandleAt(X, Y: Single): Integer;
+    procedure HandlePoint(AIndex: Integer; out X, Y: Single);
     procedure NotifyChange;
   public
     { AOriginal: the form file text the form was loaded from (its comments are kept) }
@@ -82,6 +88,13 @@ type
     function DeleteSelected: Boolean;
     function IsInherited(AComponent: TComponent): Boolean;
     procedure MoveSelected(ADeltaX, ADeltaY: Single);
+    { a key in the design window, as Delphi: an arrow selects the neighbour that way, Ctrl+arrow moves
+      one pixel, Shift+arrow sizes, Ctrl+Shift+arrow moves a grid step; Esc selects the parent, Tab
+      the next component (Shift+Tab the one before), Delete deletes; anything else is a shortcut }
+    procedure KeyDown(AKey: Word; AShift, ACtrl, AAlt: Boolean);
+    { the nearest component beside the selection in a direction, on the same parent }
+    procedure SelectNeighbour(ADeltaX, ADeltaY: Integer);
+    procedure SelectNext(AForward: Boolean);
     procedure AlignSelection(AHow: TDesignAlign);
     procedure SizeSelection(AHow: TDesignSize);
     { Edit | Align to Grid, Bring to Front, Send to Back: the whole selection }
@@ -109,7 +122,9 @@ implementation
 const
   SelectionColor: TStyleColor = (Rgb: $0067C0; A: 1);
   InheritedColor: TStyleColor = (Rgb: $8A63D2; A: 1);
-  HandleSize = 7;
+  HandleColor: TStyleColor = (Rgb: $000000; A: 1);
+  MultiColor: TStyleColor = (Rgb: $808080; A: 1);
+  HandleSize = 6;
   { MK_SHIFT in a mouse message's wParam }
   ShiftKeyFlag = $0004;
 
@@ -167,16 +182,115 @@ begin
   Result := (AComponent <> nil) and (AComponent.Name <> '') and (FInherited.IndexOf(AComponent.Name) >= 0);
 end;
 
-function TFormDesigner.OnHandle(X, Y: Single): Boolean;
+procedure TFormDesigner.HandlePoint(AIndex: Integer; out X, Y: Single);
 begin
-  if (FSelected = nil) or (FSelected = FForm) then
-    Exit(False);
   var Left, Top: Single;
   FSelected.FormOrigin(Left, Top);
-  var Right := Left + FSelected.Width;
-  var Bottom := Top + FSelected.Height;
-  Result := (X >= Right - HandleSize) and (X <= Right + HandleSize) and (Y >= Bottom - HandleSize) and
-    (Y <= Bottom + HandleSize);
+  X := case AIndex of 0, 6, 7: Left; 1, 5: Left + FSelected.Width / 2; else Left + FSelected.Width;
+  Y := case AIndex of 0, 1, 2: Top; 3, 7: Top + FSelected.Height / 2; else Top + FSelected.Height;
+end;
+
+function TFormDesigner.HandleAt(X, Y: Single): Integer;
+begin
+  Result := -1;
+  { handles only on one selected component (Delphi: several show corner marks, no handles) }
+  if (FSelected = nil) or (FSelected = FForm) or (FExtra.Count > 0) then
+    Exit;
+  for var Index := 0 to 7 do
+  begin
+    var HandleX, HandleY: Single;
+    HandlePoint(Index, HandleX, HandleY);
+    if (Abs(X - HandleX) <= HandleSize / 2 + 1) and (Abs(Y - HandleY) <= HandleSize / 2 + 1) then
+      Exit(Index);
+  end;
+end;
+
+function TFormDesigner.OnHandle(X, Y: Single): Boolean;
+begin
+  Result := HandleAt(X, Y) >= 0;
+end;
+
+procedure TFormDesigner.SelectNeighbour(ADeltaX, ADeltaY: Integer);
+begin
+  if (FSelected = nil) or (FSelected = FForm) then
+    Exit;
+  var CenterX := FSelected.Left + FSelected.Width / 2;
+  var CenterY := FSelected.Top + FSelected.Height / 2;
+  var Best: TControl := nil;
+  var BestScore := 0.0;
+  var Parent := FSelected.Parent;
+  if Parent = nil then
+    Exit;
+  for var Index := 0 to Parent.ChildCount - 1 do
+  begin
+    var Candidate := Parent.Children[Index];
+    if (Candidate = FSelected) or (Candidate.Owner <> FForm) then
+      Continue;
+    var OffsetX := Candidate.Left + Candidate.Width / 2 - CenterX;
+    var OffsetY := Candidate.Top + Candidate.Height / 2 - CenterY;
+    { only the ones that way; the straighter, the nearer }
+    var Along := OffsetX * ADeltaX + OffsetY * ADeltaY;
+    if Along <= 0 then
+      Continue;
+    var Across := Abs(OffsetX * ADeltaY) + Abs(OffsetY * ADeltaX);
+    var Score := Along + 2 * Across;
+    if (Best = nil) or (Score < BestScore) then
+    begin
+      Best := Candidate;
+      BestScore := Score;
+    end;
+  end;
+  if Assigned(Best) then
+    Select(Best);
+end;
+
+procedure TFormDesigner.SelectNext(AForward: Boolean);
+begin
+  { the form's components in their order (the creation order) }
+  var Controls := TList.Create;
+  try
+    for var Index := 0 to FForm.ComponentCount - 1 do
+      if FForm.Components[Index] is TControl then
+        Controls.Add(FForm.Components[Index]);
+    if Controls.Count = 0 then
+      Exit;
+    var At := Controls.IndexOf(FSelected);
+    if At < 0 then
+      At := if AForward then -1 else Controls.Count
+    ;
+    At := if AForward then (At + 1) mod Controls.Count else (At - 1 + Controls.Count) mod Controls.Count;
+    Select(TControl(Controls[At]));
+  finally
+    Controls.Free;
+  end;
+end;
+
+procedure TFormDesigner.KeyDown(AKey: Word; AShift, ACtrl, AAlt: Boolean);
+begin
+  var DeltaX := case AKey of VK_LEFT: -1; VK_RIGHT: 1; else 0;
+  var DeltaY := case AKey of VK_UP: -1; VK_DOWN: 1; else 0;
+  if (DeltaX <> 0) or (DeltaY <> 0) then
+  begin
+    if ACtrl and AShift then
+      MoveSelected(DeltaX * FGrid, DeltaY * FGrid)
+    else if ACtrl then
+      MoveSelected(DeltaX, DeltaY)
+    else if AShift then
+      ResizeSelected(DeltaX, DeltaY)
+    else
+      SelectNeighbour(DeltaX, DeltaY);
+    Exit;
+  end;
+  case AKey of
+    VK_ESCAPE:
+      if Assigned(FSelected) and (FSelected <> FForm) then
+        Select(DesignedControl(FSelected.Parent));
+    VK_TAB: SelectNext(not AShift);
+    VK_DELETE: DeleteSelected;
+  else
+    { the application's (the IDE's) commands work in the design window too }
+    RunKeyShortcut(AKey, AShift, ACtrl, AAlt);
+  end;
 end;
 
 procedure TFormDesigner.NotifyChange;
@@ -270,7 +384,8 @@ begin
       else
       begin
         var Hit := DesignedControl(AForm.ControlAt(X, Y));
-        if (FExtra.Count = 0) and OnHandle(X, Y) then
+        FHandle := HandleAt(X, Y);
+        if FHandle >= 0 then
           FDrag := ddResize
         else if (AWParam and ShiftKeyFlag) <> 0 then
         begin
@@ -331,7 +446,11 @@ begin
         if Assigned(FPlaceClass) or (FDrag = ddPlace) then
           SetCursor(LoadCursorW(0, PWideChar(IDC_CROSS)))
         else if (FDrag = ddResize) or OnHandle(Point.X / AForm.Scale, Point.Y / AForm.Scale) then
-          SetCursor(LoadCursorW(0, PWideChar(IDC_SIZENWSE)))
+        begin
+          var Handle := if FDrag = ddResize then FHandle else HandleAt(Point.X / AForm.Scale, Point.Y / AForm.Scale);
+          var Shape := case Handle of 0, 4: IDC_SIZENWSE; 2, 6: IDC_SIZENESW; 1, 5: IDC_SIZENS; else IDC_SIZEWE;
+          SetCursor(LoadCursorW(0, PWideChar(Shape)));
+        end
         else
           Result := False;
       end;
@@ -359,7 +478,26 @@ begin
             end;
         end
         else
-          FSelected.SetBounds(FStartLeft, FStartTop, Snap(FStartWidth + DeltaX), Snap(FStartHeight + DeltaY));
+        begin
+          { the dragged handle's edges follow the mouse, on the grid; the others stay }
+          var NewLeft := FStartLeft;
+          var NewTop := FStartTop;
+          var NewRight := FStartLeft + FStartWidth;
+          var NewBottom := FStartTop + FStartHeight;
+          if FHandle in [0, 6, 7] then
+            NewLeft := Snap(FStartLeft + DeltaX);
+          if FHandle in [2, 3, 4] then
+            NewRight := Snap(NewRight + DeltaX);
+          if FHandle in [0, 1, 2] then
+            NewTop := Snap(FStartTop + DeltaY);
+          if FHandle in [4, 5, 6] then
+            NewBottom := Snap(NewBottom + DeltaY);
+          if NewRight - NewLeft < FGrid then
+            if FHandle in [0, 6, 7] then NewLeft := NewRight - FGrid else NewRight := NewLeft + FGrid;
+          if NewBottom - NewTop < FGrid then
+            if FHandle in [0, 1, 2] then NewTop := NewBottom - FGrid else NewBottom := NewTop + FGrid;
+          FSelected.SetBounds(NewLeft, NewTop, NewRight - NewLeft, NewBottom - NewTop);
+        end;
         if (FSelected.Width < FGrid) or (FSelected.Height < FGrid) then
           FSelected.SetBounds(FSelected.Left, FSelected.Top, if FSelected.Width < FGrid then FGrid else FSelected.Width,
             if FSelected.Height < FGrid then FGrid else FSelected.Height);
@@ -412,19 +550,7 @@ begin
       { Alt+key: a shortcut }
       RunKeyShortcut(Word(AWParam), GetKeyState(VK_SHIFT) < 0, GetKeyState(VK_CONTROL) < 0, True);
     WM_KEYDOWN:
-      begin
-        var Shift := GetKeyState(VK_SHIFT) < 0;
-        case AWParam of
-          VK_LEFT: if Shift then ResizeSelected(-1, 0) else MoveSelected(-1, 0);
-          VK_RIGHT: if Shift then ResizeSelected(1, 0) else MoveSelected(1, 0);
-          VK_UP: if Shift then ResizeSelected(0, -1) else MoveSelected(0, -1);
-          VK_DOWN: if Shift then ResizeSelected(0, 1) else MoveSelected(0, 1);
-          VK_DELETE: DeleteSelected;
-        else
-          { the application's (the IDE's) commands work in the design window too }
-          RunKeyShortcut(Word(AWParam), Shift, GetKeyState(VK_CONTROL) < 0, GetKeyState(VK_MENU) < 0);
-        end;
-      end;
+      KeyDown(Word(AWParam), GetKeyState(VK_SHIFT) < 0, GetKeyState(VK_CONTROL) < 0, GetKeyState(VK_MENU) < 0);
   end;
 end;
 
@@ -599,14 +725,17 @@ end;
 
 procedure TFormDesigner.PaintOverlay(AForm: TWinControl; ACanvas: TCanvas);
 begin
-  { the rest of a selection: framed, no handle }
-  for var Index := 0 to FExtra.Count - 1 do
-  begin
-    var Other := TControl(FExtra[Index]);
-    var OtherLeft, OtherTop: Single;
-    Other.FormOrigin(OtherLeft, OtherTop);
-    ACanvas.FrameRect(OtherLeft - 2, OtherTop - 2, Other.Width + 4, Other.Height + 4, SelectionColor, 2);
-  end;
+  { several selected: grey marks at each one's corners (Delphi) }
+  if FExtra.Count > 0 then
+    for var Index := 0 to SelectionCount - 1 do
+    begin
+      var Other := Selection[Index];
+      var OtherLeft, OtherTop: Single;
+      Other.FormOrigin(OtherLeft, OtherTop);
+      for var Corner := 0 to 3 do
+        ACanvas.FillRect(OtherLeft + (if Corner in [1, 2] then Other.Width else 0) - HandleSize / 2,
+          OtherTop + (if Corner in [2, 3] then Other.Height else 0) - HandleSize / 2, HandleSize, HandleSize, MultiColor);
+    end;
   { placing by a drag: the rectangle it will get; a band: what it selects }
   if FDrag in [ddPlace, ddBand] then
   begin
@@ -624,14 +753,16 @@ begin
       Control.FormOrigin(Left, Top);
       ACanvas.FrameRect(Left - 1, Top - 1, Control.Width + 2, Control.Height + 2, InheritedColor);
     end;
-  if (FSelected = nil) or (FSelected = FForm) then
+  if (FSelected = nil) or (FSelected = FForm) or (FExtra.Count > 0) then
     Exit;
-  var Left, Top: Single;
-  FSelected.FormOrigin(Left, Top);
-  var Color := if IsInherited(FSelected) then InheritedColor else SelectionColor;
-  ACanvas.FrameRect(Left - 2, Top - 2, FSelected.Width + 4, FSelected.Height + 4, Color, 2);
-  ACanvas.FillRect(Left + FSelected.Width - HandleSize / 2, Top + FSelected.Height - HandleSize / 2, HandleSize,
-    HandleSize, Color);
+  { one selected: eight size handles (Delphi), an inherited one's in its colour }
+  var Color := if IsInherited(FSelected) then InheritedColor else HandleColor;
+  for var Index := 0 to 7 do
+  begin
+    var HandleX, HandleY: Single;
+    HandlePoint(Index, HandleX, HandleY);
+    ACanvas.FillRect(HandleX - HandleSize / 2, HandleY - HandleSize / 2, HandleSize, HandleSize, Color);
+  end;
 end;
 
 end.

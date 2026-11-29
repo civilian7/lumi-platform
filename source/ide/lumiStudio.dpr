@@ -26,7 +26,7 @@ program lumiStudio;
 uses
   SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
   UI.CommandServer, UI.IdeServices, Net.Json, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -230,7 +230,12 @@ type
     procedure SelectAllInDesign(ADesign: TDesign);
     { Delphi's Find in Files: the lines of the files under AFolder that match AMasks (';'-separated) and
       have AText (ACaseSensitive or not), into the Search Results panel; the count }
-    function FindInFiles(const AText, AMasks, AFolder: string; ACaseSensitive: Boolean): Integer;
+    function FindInFiles(const AText, AMasks, AFolder: string; ACaseSensitive: Boolean; ARegex: Boolean = False): Integer;
+    { the same files with AText (or the pattern) replaced: open ones in their editors (to save or undo),
+      the others on disk; the count of lines changed, listed in Search Results }
+    function ReplaceInFiles(const AText, AReplacement, AMasks, AFolder: string; ACaseSensitive, ARegex: Boolean): Integer;
+    { the files under AFolder matching AMasks, compiler output left out }
+    function SearchFiles(const AMasks, AFolder: string): TArray<string>;
     procedure FindInFilesDialog;
     { the options: read at start, written when the dialog changes them (not in a test run), put on every
       design }
@@ -1695,24 +1700,122 @@ begin
   Popup.Popup(AScreenX, AScreenY);
 end;
 
-function TIdeShell.FindInFiles(const AText, AMasks, AFolder: string; ACaseSensitive: Boolean): Integer;
+function TIdeShell.SearchFiles(const AMasks, AFolder: string): TArray<string>;
+begin
+  Result := nil;
+  if not DirectoryExists(AFolder) then
+    Exit;
+  for var Mask in AMasks.Split([';'], TStringSplitOptions.ExcludeEmpty) do
+    for var FileName in TDirectory.GetFiles(AFolder, Trim(Mask), TSearchOption.soAllDirectories) do
+      { compiler output is not searched }
+      if (Pos('\out\', FileName) = 0) and (Pos('\lib\', FileName) = 0) then
+        Result := Result + [FileName];
+end;
+
+{ where AText (a pattern when ARegex) is in ALine: 1-based, 0 when it is not }
+function FoundIn(const ALine, AText: string; ACaseSensitive, ARegex: Boolean): Integer;
+begin
+  if ARegex then
+  begin
+    var Expression := TRegExpr.Create(AText);
+    try
+      Expression.ModifierI := not ACaseSensitive;
+      Result := if Expression.Exec(ALine) then Expression.MatchPos[0] else 0;
+    finally
+      Expression.Free;
+    end;
+  end
+  else if ACaseSensitive then
+    Result := Pos(AText, ALine)
+  else
+    Result := Pos(LowerCase(AText), LowerCase(ALine));
+end;
+
+function ReplacedIn(const ALine, AText, AReplacement: string; ACaseSensitive, ARegex: Boolean): string;
+begin
+  if ARegex then
+  begin
+    var Expression := TRegExpr.Create(AText);
+    try
+      Expression.ModifierI := not ACaseSensitive;
+      Result := Expression.Replace(ALine, AReplacement, True);
+    finally
+      Expression.Free;
+    end;
+  end
+  else if ACaseSensitive then
+    Result := StringReplace(ALine, AText, AReplacement, [rfReplaceAll])
+  else
+    Result := StringReplace(ALine, AText, AReplacement, [rfReplaceAll, rfIgnoreCase]);
+end;
+
+function TIdeShell.ReplaceInFiles(const AText, AReplacement, AMasks, AFolder: string; ACaseSensitive, ARegex: Boolean): Integer;
+begin
+  FoundAt := nil;
+  SearchResults.Items.Clear;
+  Result := 0;
+  if AText = '' then
+    Exit;
+  for var FileName in SearchFiles(AMasks, AFolder) do
+  begin
+    var Lines := TStringList.Create;
+    try
+      Lines.Text := UnitText(FileName);
+      var Changed := False;
+      for var LineIndex := 0 to Lines.Count - 1 do
+      begin
+        if FoundIn(Lines[LineIndex], AText, ACaseSensitive, ARegex) = 0 then
+          Continue;
+        var NewLine := ReplacedIn(Lines[LineIndex], AText, AReplacement, ACaseSensitive, ARegex);
+        if NewLine = Lines[LineIndex] then
+          Continue;
+        Lines[LineIndex] := NewLine;
+        Changed := True;
+        Inc(Result);
+        var Found := Default(TDiagnostic);
+        Found.FileName := FileName;
+        Found.Line := LineIndex + 1;
+        Found.Column := 1;
+        Found.Message := Trim(NewLine);
+        FoundAt := FoundAt + [Found];
+        SearchResults.Items.Add(Format('%s(%d): %s', [ExtractRelativePath(IncludeTrailingPathDelimiter(AFolder), FileName),
+          LineIndex + 1, Trim(NewLine)]));
+      end;
+      if not Changed then
+        Continue;
+      var Editor := EditorForFile(FileName);
+      if Assigned(Editor) then
+      begin
+        var Caret := Editor.TextPosition;
+        Editor.Text := Lines.Text;
+        if Caret.Line < Editor.Lines.Count then
+          Editor.TextPosition := Caret;
+      end
+      else
+      begin
+        Lines.WriteBOM := False;
+        Lines.SaveToFile(FileName, TEncoding.UTF8);
+      end;
+    finally
+      Lines.Free;
+    end;
+  end;
+  BottomDock.Docking.ShowPanel('search');
+end;
+
+function TIdeShell.FindInFiles(const AText, AMasks, AFolder: string; ACaseSensitive: Boolean; ARegex: Boolean): Integer;
 begin
   FoundAt := nil;
   SearchResults.Items.Clear;
   if (AText = '') or not DirectoryExists(AFolder) then
     Exit(0);
-  var Needle := if ACaseSensitive then AText else LowerCase(AText);
-  for var Mask in AMasks.Split([';'], TStringSplitOptions.ExcludeEmpty) do
-    for var FileName in TDirectory.GetFiles(AFolder, Trim(Mask), TSearchOption.soAllDirectories) do
+  for var FileName in SearchFiles(AMasks, AFolder) do
     begin
-      { compiler output is not searched }
-      if (Pos('\out\', FileName) > 0) or (Pos('\lib\', FileName) > 0) then
-        Continue;
-      var Lines := TFile.ReadAllLines(FileName, TEncoding.UTF8);
+      var Lines := UnitText(FileName).Split([#10]);
       for var LineIndex := 0 to High(Lines) do
       begin
-        var Line := Lines[LineIndex];
-        var At := Pos(Needle, if ACaseSensitive then Line else LowerCase(Line));
+        var Line := Lines[LineIndex].TrimRight([#13]);
+        var At := FoundIn(Line, AText, ACaseSensitive, ARegex);
         if At = 0 then
           Continue;
         var Found := Default(TDiagnostic);
@@ -1742,7 +1845,7 @@ end;
 
 procedure TIdeShell.FindInFilesDialog;
 begin
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdSearchFindInFiles)), 440, 230);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdSearchFindInFiles)), 440, 300);
   try
     var TextLabel := TSCLabel.Create(Dialog);
     TextLabel.Parent := Dialog;
@@ -1765,11 +1868,26 @@ begin
     var CaseSensitive := TSCCheckBox.Create(Dialog);
     CaseSensitive.Parent := Dialog;
     CaseSensitive.Caption := SRes(@SFindCase);
-    CaseSensitive.SetBounds(12, 128, 400, 24);
+    CaseSensitive.SetBounds(12, 128, 200, 24);
+    var Regex := TSCCheckBox.Create(Dialog);
+    Regex.Parent := Dialog;
+    Regex.Caption := SRes(@SFindRegex);
+    Regex.SetBounds(220, 128, 200, 24);
+    var Replacing := TSCCheckBox.Create(Dialog);
+    Replacing.Parent := Dialog;
+    Replacing.Caption := SRes(@SFindReplaceWith);
+    Replacing.SetBounds(12, 160, 400, 24);
+    var Replacement := TSCEdit.Create(Dialog);
+    Replacement.Parent := Dialog;
+    Replacement.SetBounds(12, 188, 400, 28);
     Dialog.ActiveControl := Text;
     DialogButtons(Dialog);
-    if Dialog.ShowModal = mrOk then
-      FindInFiles(Text.Text, Masks.Text, FFolder, CaseSensitive.Checked);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    if Replacing.Checked then
+      ReplaceInFiles(Text.Text, Replacement.Text, Masks.Text, FFolder, CaseSensitive.Checked, Regex.Checked)
+    else
+      FindInFiles(Text.Text, Masks.Text, FFolder, CaseSensitive.Checked, Regex.Checked);
   finally
     Dialog.Free;
   end;
@@ -3889,6 +4007,16 @@ begin
       var FoundCount := Shell.FindInFiles('TForm1', '*.pas', ExtractFilePath(MainFile), False);
       Check('find in files', (FoundCount >= 2) and (Pos('Form1.pas(', Shell.SearchResults.Items[0].Caption) > 0),
         IntToStr(FoundCount) + ' ' + (if Shell.SearchResults.Items.Count > 0 then Shell.SearchResults.Items[0].Caption else ''));
+      { Find in Files with a pattern; Replace in Files in a scratch folder }
+      var PatternCount := Shell.FindInFiles('T[A-Z]\w+1\b', '*.pas', ExtractFilePath(MainFile), True, True);
+      var Scratch := TPath.Combine(TPath.GetTempPath, 'lumi-replace-' + IntToStr(GetCurrentProcessId));
+      ForceDirectories(Scratch);
+      TFile.WriteAllText(TPath.Combine(Scratch, 'A.pas'), 'Old1 := Old2;'#10'keep'#10, TEncoding.UTF8);
+      var ReplacedCount := Shell.ReplaceInFiles('Old(\d)', 'New$1', '*.pas', Scratch, True, True);
+      var ReplacedText := TFile.ReadAllText(TPath.Combine(Scratch, 'A.pas'), TEncoding.UTF8);
+      TDirectory.Delete(Scratch, True);
+      Check('find/replace in files', (PatternCount >= 2) and (ReplacedCount = 1) and ReplacedText.StartsWith('New1 := New2;'),
+        IntToStr(PatternCount) + ' ' + IntToStr(ReplacedCount) + ' ' + ReplacedText);
       { the designer menu: every item is a command the IDE has }
       var MissingCommands := '';
       for var Entry in Shell.DesignMenuLayout do

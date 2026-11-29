@@ -37,6 +37,7 @@ contains
   windows,
   messages,
   syncobjs,
+  system.threading,
   contnrs,
   variants,
   mormot.core.base,
@@ -70,6 +71,31 @@ contains
   mormot.rest.http.client,
   mormot.soa.core,
   mormot.soa.server,
-  mormot.soa.client;
+  mormot.soa.client,
+  { the platform's JSON and HTTP (source\net: SC's units, Net.Json, Net.Http.Client, Net.Http.Server) -
+    in this package for the reason mORMot is: they reach System's internals (thread variables, delayed
+    DLL imports) a package boundary cannot carry }
+  SCEncoding,
+  SCCrashHooks,
+  SCSyncObjs,
+  SCEventBus,
+  SCDictionary,
+  SCJson,
+  SCValue,
+  SCLang,
+  SCJsonMapper,
+  SCGlobal,
+  SCShellContext,
+  SCUtils,
+  SCLog,
+  SCBase64,
+  SCDllLoader,
+  SCHttp.Api,
+  SCHttp.Client,
+  SCHttpServer.Api,
+  SCHttpServer,
+  Net.Json,
+  Net.Http.Client,
+  Net.Http.Server;
 
 end.

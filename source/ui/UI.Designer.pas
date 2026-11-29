@@ -24,7 +24,7 @@ interface
 
 uses
   SysUtils, Classes, TypInfo, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse,
-  Win32.Graphics.Gdi, Win32.Macros, UI.Styles, UI.Graphics, UI.Controls, UI.FormFile, UI.Commands;
+  Win32.Graphics.Gdi, Win32.Macros, UI.Styles, UI.Graphics, UI.Controls, UI.FormFile, UI.Commands, UI.Clipboard, UI.Forms;
 
 type
   TDesignDrag = (ddNone, ddMove, ddResize, ddPlace, ddBand);
@@ -116,6 +116,16 @@ type
     procedure ResizeSelected(ADeltaX, ADeltaY: Single);
     { the form file now }
     function Save: string;
+    { Delphi's clipboard, as form text: the selection (with what is inside it) as a form file whose
+      components are the copied ones; '' when nothing (or the form) is selected }
+    function SelectionText: string;
+    procedure CopySelection;
+    procedure CutSelection;
+    { components from form text (SelectionText's, from any form): into the selected container, else the
+      form; names made unique, placed a little lower right when the spot is taken; False: not form text
+      (nothing changes) }
+    function PasteText(const AText: string): Boolean;
+    procedure PasteSelection;
     property Form: TWinControl read FForm;
     property Selected: TControl read FSelected;
     property Grid: Single read FGrid write FGrid;
@@ -393,6 +403,9 @@ begin
         Select(DesignedControl(FSelected.Parent));
     VK_TAB: SelectNext(not AShift);
     VK_DELETE: DeleteSelected;
+    Ord('C'): if ACtrl and not AShift then CopySelection else RunKeyShortcut(AKey, AShift, ACtrl, AAlt);
+    Ord('X'): if ACtrl and not AShift then CutSelection else RunKeyShortcut(AKey, AShift, ACtrl, AAlt);
+    Ord('V'): if ACtrl and not AShift then PasteSelection else RunKeyShortcut(AKey, AShift, ACtrl, AAlt);
   else
     { the application's (the IDE's) commands work in the design window too }
     RunKeyShortcut(AKey, AShift, ACtrl, AAlt);
@@ -846,6 +859,172 @@ begin
   end;
   NotifyChange;
   Result := True;
+end;
+
+{ the block of a component in form text: its line ("Name: Class {") to the brace that closes it, braces in
+  quoted text not counted; '' when it is not there }
+function ComponentBlock(const AText, AName: string): string;
+begin
+  Result := '';
+  var Lines := AText.Split([#10]);
+  for var Index := 0 to High(Lines) do
+  begin
+    var Line := Lines[Index].TrimRight([#13]);
+    var Trimmed := Line.Trim;
+    if not (Trimmed.StartsWith(AName + ':') and Trimmed.EndsWith('{')) then
+      Continue;
+    var Depth := 0;
+    for var Stop := Index to High(Lines) do
+    begin
+      var Quoted := False;
+      for var Ch in Lines[Stop] do
+        if Ch = '"' then
+          Quoted := not Quoted
+        else if not Quoted and (Ch = '{') then
+          Inc(Depth)
+        else if not Quoted and (Ch = '}') then
+          Dec(Depth);
+      Result := Result + Lines[Stop].TrimRight([#13]) + #10;
+      if Depth = 0 then
+        Exit;
+    end;
+    Exit('');
+  end;
+end;
+
+function TFormDesigner.SelectionText: string;
+begin
+  Result := '';
+  if SelectionCount = 0 then
+    Exit;
+  var Whole := Save;
+  var Blocks := '';
+  for var Index := 0 to SelectionCount - 1 do
+  begin
+    { a component inside another selected one comes with it }
+    var Control := Selection[Index];
+    var Inside := False;
+    var Walk := Control.Parent;
+    while Assigned(Walk) and (Walk <> FForm) do
+    begin
+      if IsSelected(Walk) then
+        Inside := True;
+      Walk := Walk.Parent;
+    end;
+    if not Inside then
+      Blocks := Blocks + ComponentBlock(Whole, Control.Name);
+  end;
+  if Blocks <> '' then
+    Result := 'format 1' + #10#10 + 'form Clipboard: TForm {' + #10 + Blocks + '}' + #10;
+end;
+
+procedure TFormDesigner.CopySelection;
+begin
+  var Text := SelectionText;
+  if Text <> '' then
+    Clipboard.AsText := Text;
+end;
+
+procedure TFormDesigner.CutSelection;
+begin
+  var Text := SelectionText;
+  if Text = '' then
+    Exit;
+  Clipboard.AsText := Text;
+  DeleteSelected;
+end;
+
+procedure TFormDesigner.PasteSelection;
+begin
+  PasteText(Clipboard.AsText);
+end;
+
+function TFormDesigner.PasteText(const AText: string): Boolean;
+begin
+  Result := False;
+  if not AText.TrimLeft.StartsWith('format ') then
+    Exit;
+  { the text made in a form of its own, its events kept apart (a design load) }
+  var Holder := TForm.Create(nil);
+  try
+    var Loaded := TDesignedForm.Create(Holder, AText, 'clipboard.form', []);
+    try
+      if Length(Loaded.Diagnostics) > 0 then
+        Exit;
+      { where: the selected container, else the form }
+      var Target: TControl := FForm;
+      if Assigned(FSelected) and (FSelected <> FForm) then
+        Target := if FSelected.AcceptsControls then FSelected else DesignedControl(FSelected.Parent);
+      if (Target = nil) or not Target.AcceptsControls then
+        Target := FForm;
+      var Pasted := TList.Create;
+      try
+        { every component over to the form, with a name of its own there }
+        for var Index := Holder.ComponentCount - 1 downto 0 do
+        begin
+          var Component := Holder.Components[Index];
+          var OldName := Component.Name;
+          Holder.RemoveComponent(Component);
+          if FForm.FindComponent(OldName) <> nil then
+          begin
+            var Base := OldName;
+            while (Length(Base) > 1) and CharInSet(Base[Length(Base)], ['0'..'9']) do
+              SetLength(Base, Length(Base) - 1);
+            var Number := 1;
+            while FForm.FindComponent(Base + IntToStr(Number)) <> nil do
+              Inc(Number);
+            Component.Name := Base + IntToStr(Number);
+          end;
+          FForm.InsertComponent(Component);
+          { its handlers, under its name now }
+          if Assigned(FDesigned) then
+            for var EventIndex := 0 to Loaded.Events.Count - 1 do
+              if Loaded.Events.Names[EventIndex].StartsWith(OldName + '.') then
+                FDesigned.Events.Values[Component.Name + Copy(Loaded.Events.Names[EventIndex], Length(OldName) + 1, MaxInt)] :=
+                  Loaded.Events.ValueFromIndex[EventIndex];
+          if (Component is TControl) and (TControl(Component).Parent = Holder) then
+            Pasted.Insert(0, Component);
+        end;
+        { the copied ones into the target, a grid step lower right when that spot is taken }
+        for var Index := 0 to Pasted.Count - 1 do
+        begin
+          var Control := TControl(Pasted[Index]);
+          var Left := Control.Left;
+          var Top := Control.Top;
+          var Taken := True;
+          while Taken do
+          begin
+            Taken := False;
+            for var Child := 0 to Target.ChildCount - 1 do
+              if (Target.Children[Child].Left = Left) and (Target.Children[Child].Top = Top) then
+                Taken := True;
+            if Taken then
+            begin
+              Left := Left + 2 * FGrid;
+              Top := Top + 2 * FGrid;
+            end;
+          end;
+          Control.Parent := Target;
+          Control.SetBounds(Left, Top, Control.Width, Control.Height);
+        end;
+        if Pasted.Count > 0 then
+        begin
+          Select(TControl(Pasted[0]));
+          for var Index := 1 to Pasted.Count - 1 do
+            ToggleSelection(TControl(Pasted[Index]));
+        end;
+        Result := Pasted.Count > 0;
+      finally
+        Pasted.Free;
+      end;
+    finally
+      Loaded.Free;
+    end;
+  finally
+    Holder.Free;
+  end;
+  if Result then
+    NotifyChange;
 end;
 
 function TFormDesigner.Save: string;

@@ -186,6 +186,19 @@ begin
   Drag(212 + 40, 300 + 12, 212 + 40, 216 + 12);
   Check((OutParent = Form) and (OutTop = 300) and (Box.Parent = Panel) and (Box.Top = 16),
     'drag: out of a container and into it', Format('%s %g / %s %g', [OutParent.Name, OutTop, Box.Parent.Name, Box.Top]));
+  { the clipboard as form text: the panel with its check box copied, pasted - new names, inside each other,
+    a grid step lower right }
+  Designer.Select(Panel);
+  var Copied := Designer.SelectionText;
+  Designer.Select(Form);
+  var PastedOk := Designer.PasteText(Copied);
+  var Panel2 := Form.FindComponent('Panel2') as TPanel;
+  var Box2 := Form.FindComponent('CheckBox2') as TCheckBox;
+  Check(PastedOk and (Pos('CheckBox1: TCheckBox', Copied) > 0) and Assigned(Panel2) and Assigned(Box2) and
+    (Box2.Parent = Panel2) and (Panel2.Parent = Form) and (Panel2.Left = Panel.Left + 8) and (Designer.Selected = Panel2),
+    'clipboard: copy and paste as form text', Format('ok=%s panel2=%s box2=%s parent=%s left=%g sel=%s', [BoolToStr(PastedOk, True), BoolToStr(Assigned(Panel2), True), BoolToStr(Assigned(Box2), True), if Assigned(Box2) and Assigned(Box2.Parent) then Box2.Parent.Name else '-', if Assigned(Panel2) then Panel2.Left else -1, if Assigned(Designer.Selected) then Designer.Selected.Name else '-']));
+  Designer.Select(Panel2);
+  Designer.DeleteSelected;
   Designer.Select(Panel);
   Designer.DeleteSelected;
 

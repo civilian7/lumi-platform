@@ -138,6 +138,8 @@ type
     InstanceNames: TArray<string>;
     FillingInstances: Boolean;
     ClosingTab: Boolean;
+    { how many objects the inspector shows (several: their common properties) }
+    InspectedCount: Integer;
     RemakingDesign: Boolean;
     WelcomeTab: TSCPageTabSheet;
     Tree: TSCTreeView;
@@ -1962,7 +1964,21 @@ begin
       LastDesign := Open;
       RefreshStructure;
     end;
-  Inspector.Component := TFormDesigner(Sender).Selected;
+  { several selected: the inspector shows (and sets) what they have in common, as Delphi's }
+  var Designer := TFormDesigner(Sender);
+  if Designer.SelectionCount > 1 then
+  begin
+    var Objects: TArray<TObject> := nil;
+    for var Index := 0 to Designer.SelectionCount - 1 do
+      Objects := Objects + [TObject(Designer.Selection[Index])];
+    Inspector.SetObjects(Objects);
+    InspectedCount := Length(Objects);
+  end
+  else
+  begin
+    Inspector.Component := Designer.Selected;
+    InspectedCount := 1;
+  end;
   FillInstances;
   { the form's size handles show while the form itself is selected }
   for var Open in Designs do
@@ -3257,6 +3273,18 @@ begin
       Shell.Tabs.ActivePage := NewDesign.Page;
       Shell.PlaceDesigns;
       Shell.SaveAll;
+      { several selected: the inspector holds them all }
+      var FirstEdit := NewDesign.Surface.FindComponent('Edit1') as UI.Controls.TControl;
+      NewDesign.Showing := True;
+      Shell.PlaceDesigns;
+      NewDesign.Designer.Select(FirstEdit);
+      ExecuteCommand('designer.add', '{"class":"TEdit","x":200,"y":300}');
+      var EditC := NewDesign.Surface.FindComponent('Edit2') as UI.Controls.TControl;
+      NewDesign.Designer.Select(FirstEdit);
+      NewDesign.Designer.ToggleSelection(EditC);
+      Check('inspector: several selected', Shell.InspectedCount = 2, IntToStr(Shell.InspectedCount));
+      NewDesign.Designer.Select(EditC);
+      NewDesign.Designer.DeleteSelected;
       { the designer menu: every item is a command the IDE has }
       var MissingCommands := '';
       for var Entry in Shell.DesignMenuLayout do

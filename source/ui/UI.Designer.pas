@@ -585,11 +585,16 @@ begin
   begin
     FExtra.Remove(AControl);
     FForm.RequestPaint;
+    { an object inspector shows what the selection has in common }
+    if Assigned(FOnSelect) then
+      FOnSelect(Self);
   end
   else
   begin
     FExtra.Add(AControl);
     FForm.RequestPaint;
+    if Assigned(FOnSelect) then
+      FOnSelect(Self);
   end;
 end;
 

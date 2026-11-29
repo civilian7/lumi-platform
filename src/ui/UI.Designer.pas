@@ -752,17 +752,7 @@ begin
   var Step := FGrid;
   while Step < 8 do
     Step := Step + FGrid;
-  var Y := Step;
-  while Y < AControl.Height do
-  begin
-    var X := Step;
-    while X < AControl.Width do
-    begin
-      ACanvas.FillRect(X, Y, 1, 1, GridColor);
-      X := X + Step;
-    end;
-    Y := Y + Step;
-  end;
+  ACanvas.FillDots(0, 0, AControl.Width, AControl.Height, Round(Step), GridColor);
 end;
 
 procedure TFormDesigner.PaintOverlay(AForm: TWinControl; ACanvas: TCanvas);

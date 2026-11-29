@@ -11,7 +11,7 @@ unit UI.Graphics;
 interface
 
 uses
-  SysUtils, Classes, Win32.Foundation, Win32.Graphics.Direct2D.Common, Win32.Graphics.Direct2D,
+  SysUtils, Classes, Win32.Foundation, Win32.Graphics.Direct2D.Common, Win32.Graphics.Direct2D, Win32.Graphics.Dxgi.Common,
   Win32.Graphics.DirectWrite, Win32.Graphics.Imaging, Win32.System.Com, Win32.Macros, UI.Styles;
 
 type
@@ -53,6 +53,10 @@ type
   private
     FTarget: ID2D1RenderTarget;
     FBrush: ID2D1SolidColorBrush;
+    { FillDots' tile: a brush that repeats one dot, kept for its step and color }
+    FDotBrush: ID2D1BitmapBrush;
+    FDotStep: Integer;
+    FDotColor: TStyleColor;
     FOriginX, FOriginY: Single;
     function Format(const S: TStyle): IDWriteTextFormat;
     function MeasureFormat(const S: TStyle): IDWriteTextFormat;
@@ -67,6 +71,9 @@ type
     procedure PaintBox(X, Y, W, H: Single; const S: TStyle);
     procedure FillRect(X, Y, W, H: Single; const C: TStyleColor; ARadius: Single = 0);
     procedure FrameRect(X, Y, W, H: Single; const C: TStyleColor; AWidth: Single = 1; ARadius: Single = 0);
+    { a one-unit dot every AStep units across the rectangle (a designer's grid): one tiled fill, not a
+      rectangle per dot; the dots fall on multiples of AStep from (X, Y), (X, Y) itself left out }
+    procedure FillDots(X, Y, W, H: Single; AStep: Integer; const C: TStyleColor);
     { Text in a style's color, font and alignment, centred vertically. }
     procedure DrawText(const AText: string; X, Y, W, H: Single; const S: TStyle);
     { Width of AText, and the x offset of the caret before character AIndex (0-based). }
@@ -279,12 +286,14 @@ procedure TCanvas.Attach(const ATarget: ID2D1RenderTarget);
 begin
   FTarget := ATarget;
   FBrush := nil;
+  FDotBrush := nil;
   FTarget.CreateSolidColorBrush(ColorF(0), nil, FBrush);
 end;
 
 procedure TCanvas.Detach;
 begin
   FBrush := nil;
+  FDotBrush := nil;
   FTarget := nil;
 end;
 
@@ -378,6 +387,55 @@ begin
   end
   else
     FTarget.DrawRectangle(R.rect, FBrush, AWidth, nil);
+end;
+
+procedure TCanvas.FillDots(X, Y, W, H: Single; AStep: Integer; const C: TStyleColor);
+begin
+  if (AStep < 2) or (C.A <= 0) or (W <= AStep) or (H <= AStep) then
+    Exit;
+  if (FDotBrush = nil) or (FDotStep <> AStep) or (FDotColor.Rgb <> C.Rgb) or (FDotColor.A <> C.A) then
+  begin
+    FDotBrush := nil;
+    { AStep x AStep pixels at 96 DPI (one unit each), the dot at the corner; premultiplied BGRA }
+    var Pixels: TArray<Cardinal>;
+    SetLength(Pixels, AStep * AStep);
+    var Alpha := Round(C.A * 255);
+    var Red := ((C.Rgb shr 16) and $FF) * Alpha div 255;
+    var Green := ((C.Rgb shr 8) and $FF) * Alpha div 255;
+    var Blue := (C.Rgb and $FF) * Alpha div 255;
+    Pixels[0] := Cardinal(Alpha shl 24) or Cardinal(Red shl 16) or Cardinal(Green shl 8) or Cardinal(Blue);
+    var Size: D2D_SIZE_U;
+    Size.width := AStep;
+    Size.height := AStep;
+    var BitmapProps := Default(D2D1_BITMAP_PROPERTIES);
+    BitmapProps.pixelFormat.format := DXGI_FORMAT_B8G8R8A8_UNORM;
+    BitmapProps.pixelFormat.alphaMode := D2D1_ALPHA_MODE_PREMULTIPLIED;
+    BitmapProps.dpiX := 96;
+    BitmapProps.dpiY := 96;
+    var Bitmap: ID2D1Bitmap;
+    if Failed(FTarget.CreateBitmap(Size, @Pixels[0], AStep * 4, BitmapProps, Bitmap)) then
+      Exit;
+    var BrushProps: D2D1_BITMAP_BRUSH_PROPERTIES;
+    BrushProps.extendModeX := D2D1_EXTEND_MODE_WRAP;
+    BrushProps.extendModeY := D2D1_EXTEND_MODE_WRAP;
+    BrushProps.interpolationMode := D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR;
+    if Failed(FTarget.CreateBitmapBrush(Bitmap, @BrushProps, nil, FDotBrush)) then
+    begin
+      FDotBrush := nil;
+      Exit;
+    end;
+    FDotStep := AStep;
+    FDotColor := C;
+  end;
+  { the tile's corner on (X, Y): the dots on its multiples }
+  var Shift := Default(D2D_MATRIX_3X2_F);
+  Shift.m11 := 1;
+  Shift.m22 := 1;
+  Shift.dx := FOriginX + X;
+  Shift.dy := FOriginY + Y;
+  FDotBrush.SetTransform(Shift);
+  var Half := AStep / 2;
+  FTarget.FillRectangle(RectF(FOriginX + X + Half, FOriginY + Y + Half, FOriginX + X + W, FOriginY + Y + H), FDotBrush);
 end;
 
 procedure TCanvas.PaintBox(X, Y, W, H: Single; const S: TStyle);

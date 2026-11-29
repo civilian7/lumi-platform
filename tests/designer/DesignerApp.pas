@@ -207,6 +207,11 @@ begin
   var Shot := ChangeFileExt(ParamStr(1), '.bmp');
   var FrameColor := PixelAt(Form.NameEdit.Left - 1, Form.NameEdit.Top - 1, Shot);
   Check(FrameColor = $000000, 'overlay: the size handles', '#' + IntToHex(FrameColor, 6));
+  { the grid: a dot on (8, 8), the form's own color between dots }
+  var GridDot := PixelAt(8, 8, Shot);
+  var BetweenDots := PixelAt(12, 12, Shot);
+  Check((GridDot <> BetweenDots) and (BetweenDots = $F3F3F3), 'grid: Delphi''s dots',
+    '#' + IntToHex(GridDot, 6) + ' / #' + IntToHex(BetweenDots, 6));
 
   Form.Designer := nil;
   Designer.Free;

@@ -254,6 +254,15 @@ type
     { Ctrl+Space: the editor's words and keywords, and the project's unit names, the component
       classes, the types and routines of the other open units }
     procedure CompletionExecute(const ASender: TObject; var AParams: TCompletionProposalParams);
+    { the code insight's outlines the editor's text can see: its own, the other open units', the project's
+      units' (from disk) - each parsed again only when changed }
+    function KnownOutlines(AEditor: TSCCodeEditor): TArray<TOutline>;
+    { the type AName names for the code at ALine (1-based) of AEditor: a type itself, a unit variable or
+      constant, a field or property of a type there, a parameter of the routine around the line, an inline
+      var (typed, or := T.Create); '' when unknown }
+    function TypeNameOf(AEditor: TSCCodeEditor; const AName: string; ALine: Integer): string;
+    { Delphi's member completion after "X.": the members of X's type and its ancestors, "Name|description" }
+    function MemberCompletions(AEditor: TSCCodeEditor; const AQualifier: string; ALine: Integer): TArray<string>;
     { File: close (asking to save a changed file), save as, a new unit or form }
     function CloseActive: Boolean;
     procedure CloseAll;
@@ -4074,6 +4083,151 @@ begin
   OpenFile(Folder + Name + '.pas');
   OpenDesign(Folder + Name + '.form');
 end;
+function TIdeShell.KnownOutlines(AEditor: TSCCodeEditor): TArray<TOutline>;
+begin
+  Result := nil;
+  var Seen := TStringList.Create;
+  try
+    Seen.CaseSensitive := False;
+    { the open texts first (what is typed, not what is saved) }
+    for var Index := 0 to Tabs.PageCount - 1 do
+    begin
+      var Page := Tabs.Pages[Index];
+      if (Page.ControlCount = 0) or not (Page.Controls[0] is TSCCodeEditor) or (Page.Hint = '') then
+        Continue;
+      if not (SameText(ExtractFileExt(Page.Hint), '.pas') or SameText(ExtractFileExt(Page.Hint), '.dpr')) then
+        Continue;
+      var Outline := Outlines.Outline(Page.Hint, TSCCodeEditor(Page.Controls[0]).Text);
+      if Page.Controls[0] = AEditor then
+        Result := [Outline] + Result
+      else
+        Result := Result + [Outline];
+      Seen.Add(Page.Hint);
+    end;
+    { the project's other units, from disk }
+    if FFolder <> '' then
+      for var FileName in TDirectory.GetFiles(FFolder, '*.pas') do
+        if Seen.IndexOf(FileName) < 0 then
+          Result := Result + [Outlines.Outline(FileName, TFile.ReadAllText(FileName, TEncoding.UTF8))];
+  finally
+    Seen.Free;
+  end;
+end;
+
+function TIdeShell.TypeNameOf(AEditor: TSCCodeEditor; const AName: string; ALine: Integer): string;
+begin
+  Result := '';
+  var Known := KnownOutlines(AEditor);
+  if Length(Known) = 0 then
+    Exit;
+  { a type's own name (TShape.Create, a class's members) }
+  for var Outline in Known do
+    if Assigned(Outline.FindType(AName)) then
+      Exit(AName);
+  var Current := Known[0];
+  { a parameter of the routine around the line, or an inline var before the line in it }
+  var Around: TOutlineNode := nil;
+  for var Index := 0 to Current.Root.Count - 1 do
+  begin
+    var Node := Current.Root[Index];
+    if (Node.Kind = okRoutine) and (Node.Line <= ALine) and (Node.EndLine >= ALine) then
+      Around := Node;
+  end;
+  if Assigned(Around) then
+  begin
+    { (const AName: T; B, C: U) }
+    for var Part in Around.Detail.Replace('(', ';').Replace(')', ';').Split([';']) do
+    begin
+      var Colon := Pos(':', Part);
+      if Colon = 0 then
+        Continue;
+      for var Name in Copy(Part, 1, Colon - 1).Split([',', ' ']) do
+        if SameText(Trim(Name), AName) then
+          Exit(Trim(Copy(Part, Colon + 1, MaxInt).Split(['='])[0]));
+    end;
+    { var AName: T / var AName := T.Create / var AName := T(...) in the lines of the routine before ALine }
+    for var LineIndex := Around.Line to Min(ALine, AEditor.Lines.Count) - 1 do
+    begin
+      var Code := Trim(AEditor.Lines[LineIndex]);
+      if not SameText(Copy(Code, 1, 4), 'var ') then
+        Continue;
+      var Rest := Trim(Copy(Code, 5, MaxInt));
+      if not SameText(Copy(Rest, 1, Length(AName)), AName) then
+        Continue;
+      Rest := Trim(Copy(Rest, Length(AName) + 1, MaxInt));
+      if Rest.StartsWith(':=') then
+      begin
+        { := T.Create(...) / := T(...) }
+        var Value := Trim(Copy(Rest, 3, MaxInt));
+        var Stop := 1;
+        while (Stop <= Length(Value)) and CharInSet(Value[Stop], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+          Inc(Stop);
+        Exit(Copy(Value, 1, Stop - 1));
+      end;
+      if Rest.StartsWith(':') then
+        Exit(Trim(Copy(Rest, 2, MaxInt).Split([';', '='])[0]));
+    end;
+  end;
+  { a unit variable or constant, a field or property of a type of the unit (Self's members) }
+  for var Outline in Known do
+  begin
+    for var Index := 0 to Outline.Root.Count - 1 do
+    begin
+      var Node := Outline.Root[Index];
+      if (Node.Kind in [okVar, okConst]) and SameText(Node.Name, AName) and (Node.Detail <> '') then
+        Exit(Node.Detail);
+    end;
+    if Outline <> Current then
+      Continue;
+    for var TypeNode in Outline.Types do
+      for var Index := 0 to TypeNode.Count - 1 do
+        if (TypeNode[Index].Kind in [okField, okProperty]) and SameText(TypeNode[Index].Name, AName) then
+          Exit(TypeNode[Index].Detail);
+  end;
+end;
+
+function TIdeShell.MemberCompletions(AEditor: TSCCodeEditor; const AQualifier: string; ALine: Integer): TArray<string>;
+begin
+  Result := nil;
+  var TypeName := TypeNameOf(AEditor, AQualifier, ALine);
+  if TypeName = '' then
+    Exit;
+  var Known := KnownOutlines(AEditor);
+  var Seen := TStringList.Create;
+  try
+    Seen.CaseSensitive := False;
+    { the type, then its ancestors (class(TBase, IFoo): the first), while they are known }
+    var Steps := 0;
+    while (TypeName <> '') and (Steps < 20) do
+    begin
+      Inc(Steps);
+      var Found: TOutlineNode := nil;
+      for var Outline in Known do
+        if Found = nil then
+          Found := Outline.FindType(TypeName);
+      if Found = nil then
+        Break;
+      for var Index := 0 to Found.Count - 1 do
+      begin
+        var Member := Found[Index];
+        if not (Member.Kind in [okField, okMethod, okProperty, okEnumValue, okConst]) or (Seen.IndexOf(Member.Name) >= 0) then
+          Continue;
+        Seen.Add(Member.Name);
+        var Kind := if Member.Kind = okField then 'var' else if Member.Kind = okMethod then 'method' else
+          if Member.Kind = okProperty then 'property' else if Member.Kind = okEnumValue then 'value' else 'const';
+        Result := Result + [Member.Name + '|' + Kind + ' ' + Member.Detail];
+      end;
+      { class(TBase, ...) }
+      TypeName := '';
+      var Open := Pos('(', Found.Detail);
+      if Open > 0 then
+        TypeName := Trim(Copy(Found.Detail, Open + 1, MaxInt).Split([',', ')'])[0]);
+    end;
+  finally
+    Seen.Free;
+  end;
+end;
+
 procedure TIdeShell.CompletionExecute(const ASender: TObject; var AParams: TCompletionProposalParams);
 
   procedure AddItem(const AKeyword, ADescription: string);
@@ -4088,6 +4242,36 @@ procedure TIdeShell.CompletionExecute(const ASender: TObject; var AParams: TComp
   end;
 
 begin
+  var Editor := if ASender is TSCCodeEditor then TSCCodeEditor(ASender) else nil;
+  { after "X." (and the start of a name): X's members only }
+  if Assigned(Editor) then
+  begin
+    var Caret := Editor.TextPosition;
+    var LineText := if Caret.Line < Editor.Lines.Count then Editor.Lines[Caret.Line] else '';
+    var Before := Copy(LineText, 1, Max(0, Caret.Char - 1));
+    var At := Length(Before);
+    while (At > 0) and CharInSet(Before[At], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+      Dec(At);
+    if (At > 0) and (Before[At] = '.') then
+    begin
+      var QualifierEnd := At - 1;
+      var QualifierStart := QualifierEnd;
+      while (QualifierStart > 0) and CharInSet(Before[QualifierStart], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+        Dec(QualifierStart);
+      var Qualifier := Copy(Before, QualifierStart + 1, QualifierEnd - QualifierStart);
+      if Qualifier <> '' then
+      begin
+        var Members := MemberCompletions(Editor, Qualifier, Caret.Line + 1);
+        if Length(Members) > 0 then
+        begin
+          AParams.Items.Clear;
+          for var Member in Members do
+            AddItem(Member.Split(['|'])[0], Member.Split(['|'])[1]);
+          Exit;
+        end;
+      end;
+    end;
+  end;
   { the project's units }
   if FFolder <> '' then
     for var UnitFile in TDirectory.GetFiles(FFolder, '*.pas') do
@@ -4095,33 +4279,23 @@ begin
   { the components a form can use }
   for var ComponentClass in RegisteredFormClasses do
     AddItem(ComponentClass.ClassName, 'class');
-  { the other open units' types and routines }
-  for var Index := 0 to Tabs.PageCount - 1 do
-    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) and
-      (Tabs.Pages[Index].Controls[0] <> ASender) then
+  { the known units' types, routines, variables and constants (the code insight's outlines) }
+  if Assigned(Editor) then
+    for var Outline in KnownOutlines(Editor) do
     begin
-      var Other := TSCCodeEditor(Tabs.Pages[Index].Controls[0]);
-      for var LineIndex := 0 to Other.Lines.Count - 1 do
+      for var TypeNode in Outline.Types do
+        AddItem(TypeNode.Name, Outline.UnitName);
+      for var Index := 0 to Outline.Root.Count - 1 do
       begin
-        var Line := Trim(Other.Lines[LineIndex]);
-        var Equals := Pos('=', Line);
-        if (Equals > 1) and Line.StartsWith('T') and IsValidIdent(Trim(Copy(Line, 1, Equals - 1))) then
-          AddItem(Trim(Copy(Line, 1, Equals - 1)), ExtractFileName(Tabs.Pages[Index].Hint));
-        var Lower := LowerCase(Line);
-        for var Kind in ['procedure ', 'function '] do
-          if Lower.StartsWith(Kind) then
-          begin
-            var Name := Trim(Copy(Line, Length(Kind) + 1, MaxInt));
-            var NameEnd := 1;
-            while (NameEnd <= Length(Name)) and CharInSet(Name[NameEnd], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
-              Inc(NameEnd);
-            Name := Copy(Name, 1, NameEnd - 1);
-            if (Name <> '') and (Pos('.', Line) = 0) then
-              AddItem(Name, ExtractFileName(Tabs.Pages[Index].Hint));
-          end;
+        var Node := Outline.Root[Index];
+        if (Node.Kind = okRoutine) and (Pos('.', Node.Name) = 0) then
+          AddItem(Node.Name, Outline.UnitName)
+        else if Node.Kind in [okVar, okConst] then
+          AddItem(Node.Name, Outline.UnitName);
       end;
     end;
 end;
+
 function TDesignEventEditor.GetValueText: string;
 begin
   Result := '';
@@ -5366,6 +5540,25 @@ begin
       Check('status: encoding, zoom', EncodingName(TEncoding.UTF8).StartsWith('UTF-8') and (EncodingName(TEncoding.Unicode) = 'UTF-16 LE') and
         Assigned(Shell.EditorForFile(MainFile)) and (Shell.EditorForFile(MainFile).ZoomPercentage = 100) and
         (Shell.EditorStatus.Panels.Count >= 6), EncodingName(TEncoding.UTF8));
+      { member completion: a variable's type's members and its ancestor's (the open Shapes.pas) }
+      var CompletionEditor := Shell.EditorForFile(ExtractFilePath(MainFile) + 'Shapes.pas');
+      if Assigned(CompletionEditor) then
+      begin
+        var SavedShapes := CompletionEditor.Text;
+        CompletionEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+          '  TShape = class' + sLineBreak + '    Color: Integer;' + sLineBreak + '    procedure Draw;' + sLineBreak + '  end;' + sLineBreak +
+          '  TCircle = class(TShape)' + sLineBreak + '    property Radius: Integer read FRadius;' + sLineBreak + '  end;' + sLineBreak +
+          'var' + sLineBreak + '  Main: TCircle;' + sLineBreak + 'implementation' + sLineBreak +
+          'procedure Paint(AShape: TShape);' + sLineBreak + 'begin' + sLineBreak + '  var Ring := TCircle.Create;' + sLineBreak +
+          '  Ring.' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        var OfVar := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'Main', 3));
+        var OfParam := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'AShape', 17));
+        var OfInline := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'Ring', 18));
+        Check('member completion', OfVar.Contains('Radius|property Integer') and OfVar.Contains('Draw|method') and
+          OfVar.Contains('Color|var Integer') and OfParam.Contains('Draw|') and not OfParam.Contains('Radius') and
+          OfInline.Contains('Radius|'), OfVar + ' / ' + OfParam + ' / ' + OfInline);
+        CompletionEditor.Text := SavedShapes;
+      end;
       { Error Insight: a diagnostic in the open unit is a wavy underline there (and counted) }
       var Synthetic: TDiagnostic;
       Synthetic.FileName := MainFile;

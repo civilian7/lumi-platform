@@ -2135,6 +2135,23 @@ begin
     Result := StringReplace(ALine, AText, AReplacement, [rfReplaceAll, rfIgnoreCase]);
 end;
 
+{ an editor's whole text replaced as one undoable step (not Text :=, which clears the undo history and
+  scrolls to the top); the caret back where it was }
+procedure ReplaceEditorText(AEditor: TSCCodeEditor; const AText: string);
+begin
+  var Caret := AEditor.TextPosition;
+  if AEditor.Lines.Count = 0 then
+  begin
+    AEditor.Text := AText;
+    Exit;
+  end;
+  var Last := AEditor.Lines.Count - 1;
+  AEditor.TextPosition := GetPosition(1, 0);
+  AEditor.TextBetween[GetPosition(1, 0), GetPosition(Length(AEditor.Lines[Last]) + 1, Last)] := AText;
+  if Caret.Line < AEditor.Lines.Count then
+    AEditor.TextPosition := Caret;
+end;
+
 function TIdeShell.ReplaceInFiles(const AText, AReplacement, AMasks, AFolder: string; ACaseSensitive, ARegex: Boolean): Integer;
 begin
   FoundAt := nil;
@@ -2172,10 +2189,7 @@ begin
       var Editor := EditorForFile(FileName);
       if Assigned(Editor) then
       begin
-        var Caret := Editor.TextPosition;
-        Editor.Text := Lines.Text;
-        if Caret.Line < Editor.Lines.Count then
-          Editor.TextPosition := Caret;
+        ReplaceEditorText(Editor, Lines.Text);
       end
       else
       begin
@@ -2606,10 +2620,7 @@ begin
     var Text := WithoutEmptyHandlers(AEditor.Text, Open.Designed.FormClassName, Handlers, Removed);
     if Length(Removed) = 0 then
       Exit;
-    var Caret := AEditor.TextPosition;
-    AEditor.Text := Text;
-    if Caret.Line < AEditor.Lines.Count then
-      AEditor.TextPosition := Caret;
+    ReplaceEditorText(AEditor, Text);
     for var Handler in Removed do
       for var Index := Events.Count - 1 downto 0 do
         if SameText(Events.ValueFromIndex[Index], Handler) then
@@ -2634,10 +2645,7 @@ begin
   var Editor := EditorForFile(AUnitFile);
   if Assigned(Editor) then
   begin
-    var Caret := Editor.TextPosition;
-    Editor.Text := AText;
-    if Caret.Line < Editor.Lines.Count then
-      Editor.TextPosition := Caret;
+    ReplaceEditorText(Editor, AText);
   end;
   if AToDisk or (Editor = nil) then
     TFile.WriteAllText(AUnitFile, AText, TEncoding.UTF8);
@@ -2721,10 +2729,7 @@ begin
     var Editor := EditorForFile(UnitFile);
     if Assigned(Editor) then
     begin
-      var Caret := Editor.TextPosition;
-      Editor.Text := Lines.Text;
-      if Caret.Line < Editor.Lines.Count then
-        Editor.TextPosition := Caret;
+      ReplaceEditorText(Editor, Lines.Text);
     end
     else
     begin

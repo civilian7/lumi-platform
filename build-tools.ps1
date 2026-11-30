@@ -45,5 +45,8 @@ if ($LASTEXITCODE -ne 0) {
 }
 foreach ($p in 'rtl', 'winapi', 'ui', 'data') {
   Copy-Item (Join-Path $Root "redist\win64\$p$suffix.fpl") (Join-Path $Root 'bin') -Force
+  # its debug information (-Xg) beside it: the error window's file and line in lumidesign
+  $dbg = Join-Path $Root "redist\win64\$p$suffix.dbg"
+  if (Test-Path $dbg) { Copy-Item $dbg (Join-Path $Root 'bin') -Force }
 }
 Write-Host '  [OK] bin\lumidesign.exe'

@@ -446,5 +446,22 @@ if code == 0:
     bad = [line for line in run.stdout.splitlines() if line.startswith('FAIL')]
     check(run.returncode == 0 and not bad, 'debugger: a session', '; '.join(bad) or run.stdout[-300:] + run.stderr[-300:])
 
+# line information through the packages' separate debug files (-Xg): an RTL frame (StrToInt) with its file and
+# line from rtl100.dbg beside rtl100.fpl; without the .dbg, the package's frame has none (the shipped size)
+code, result = lumi('build', ROOT / 'tests' / 'lineinfo')
+check(code == 0, 'line info: builds', str(result)[:200])
+if code == 0:
+    exe = ROOT / 'tests' / 'lineinfo' / 'out' / 'LineInfo.exe'
+    with_dbg = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60, creationflags=FLAGS).stdout
+    dbg = ROOT / 'tests' / 'lineinfo' / 'out' / 'rtl100.dbg'
+    aside = dbg.with_suffix('.dbg.off')
+    dbg.replace(aside)
+    try:
+        without = subprocess.run([str(exe)], capture_output=True, text=True, timeout=60, creationflags=FLAGS).stdout
+    finally:
+        aside.replace(dbg)
+    check('StrToInt,  line' in with_dbg and 'LineInfo.pas' in with_dbg and 'sysstr.inc' not in without and 'LineInfo.pas' in without,
+          'line info: the RTL package from its .dbg, the program from itself', with_dbg[:300] + ' // ' + without[:200])
+
 print(f'PLATFORM_TESTS {"FAIL" if failures else "OK"} failures={len(failures)}')
 sys.exit(1 if failures else 0)

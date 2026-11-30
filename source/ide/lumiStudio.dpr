@@ -24,7 +24,7 @@ program lumiStudio;
   LUMI names lumi.exe (default: E:\ide\platform\bin\lumi.exe). }
 
 uses
-  SCDock.Manager, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
+  SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, Insight.Lexer, Insight.Outline, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
@@ -4760,6 +4760,16 @@ begin
   Result.OnHoverInfo := EditorHoverInfo;
   Result.OnCompletionProposalInserted := CompletionInserted;
   Result.OnCustomLineColors := EditorLineColors;
+  { a Markdown file: its preview beside it, following the text }
+  if SameText(ExtractFileExt(AFileName), '.md') then
+  begin
+    var Preview := TSCMarkdownViewer.Create(Page);
+    Preview.Parent := Page;
+    Preview.Align := alRight;
+    Preview.Width := 420;
+    Preview.Markdown := Result.Text;
+    Preview.Name := 'MarkdownPreview';
+  end;
   if SameText(ExtractFileExt(AFileName), '.pas') or SameText(ExtractFileExt(AFileName), '.dpr') then
     Result.OnCustomTokenAttribute := EditorTokenColor;
   if SameText(ExtractFileExt(AFileName), '.pas') or SameText(ExtractFileExt(AFileName), '.dpr') then
@@ -9594,6 +9604,13 @@ end;
 
 procedure TIdeShell.EditorChanged(Sender: TObject);
 begin
+  { a Markdown file's preview follows its text }
+  if (Sender is TSCCodeEditor) and Assigned(TSCCodeEditor(Sender).Parent) then
+  begin
+    var Preview := TSCCodeEditor(Sender).Parent.FindComponent('MarkdownPreview');
+    if Preview is TSCMarkdownViewer then
+      TSCMarkdownViewer(Preview).Markdown := TSCCodeEditor(Sender).Text;
+  end;
   { the names' kinds are made again at the next paint }
   NameKindsEditor := nil;
   { typing: the check waits until it stops }
@@ -10235,6 +10252,21 @@ begin
         Shell.EditorChanged(KindEditor);
         Check('locals by kind', LocalsOk, '');
       end;
+      { a Markdown file: its preview beside it, following an edit }
+      var NotesFile := TPath.Combine(Project, 'Notes.md');
+      TFile.WriteAllText(NotesFile, '# Title' + sLineBreak + sLineBreak + 'text', TEncoding.UTF8);
+      var NotesEditor := Shell.OpenFile(NotesFile);
+      var PreviewOk := False;
+      if Assigned(NotesEditor) then
+      begin
+        NotesEditor.Text := '# Changed';
+        Shell.EditorChanged(NotesEditor);
+        var Preview := NotesEditor.Parent.FindComponent('MarkdownPreview');
+        PreviewOk := (Preview is TSCMarkdownViewer) and (TSCMarkdownViewer(Preview).Markdown = '# Changed');
+        ExecuteCommand('file.close');
+      end;
+      TFile.Delete(NotesFile);
+      Check('markdown preview', PreviewOk, '');
       { the file explorer: the project folder's files (Hello.pas among them) }
       ExecuteCommand('view.fileExplorer');
       var FilesShown := '';

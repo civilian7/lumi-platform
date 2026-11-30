@@ -263,6 +263,12 @@ type
     function TypeNameOf(AEditor: TSCCodeEditor; const AName: string; ALine: Integer): string;
     { Delphi's member completion after "X.": the members of X's type and its ancestors, "Name|description" }
     function MemberCompletions(AEditor: TSCCodeEditor; const AQualifier: string; ALine: Integer): TArray<string>;
+    { Delphi's Find Declaration (Alt+Up): the declaration of the name at the caret - a type, routine,
+      variable, constant, or X.Member through X's type and its ancestors; the unit's file and the place
+      (line, column from 1), False when not found }
+    function FindDeclaration(AEditor: TSCCodeEditor; const AFileName: string; out ATargetFile: string;
+      out ALine, AColumn: Integer): Boolean;
+    procedure GoToDeclaration;
     { File: close (asking to save a changed file), save as, a new unit or form }
     function CloseActive: Boolean;
     procedure CloseAll;
@@ -899,6 +905,8 @@ begin
   RegisterCommand('designer.align.bottoms', function: string begin Result := SRes(@SAlignBarBottoms); end,
     procedure(ACall: TCommandCall) begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelection(daBottoms); end,
     'designer', '', '', '', Self);
+  RegisterCommand('editor.findDeclaration', function: string begin Result := SRes(@SFindDeclaration); end,
+    procedure(ACall: TCommandCall) begin GoToDeclaration; end, 'editor', 'Alt+Up', '', '', Self);
   RegisterCommand('editor.codeTemplate', function: string begin Result := SRes(@SCodeTemplates); end,
     procedure(ACall: TCommandCall) begin CodeTemplateCommand; end, 'editor', 'Ctrl+J', '', '', Self);
   RegisterCommand('ide.insight', function: string begin Result := SRes(@SInsightTitle); end,
@@ -1077,6 +1085,7 @@ begin
   { Search: the editor's find window }
   else if AId = 'search.find' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFind); end
   else if AId = 'search.replace' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdReplace); end
+  else if AId = 'search.findOriginalSymbol' then Result := procedure begin GoToDeclaration; end
   else if AId = 'search.incremental' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFind); end
   else if AId = 'search.findInFiles' then Result := procedure begin FindInFilesDialog; end
   else if AId = 'search.again' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFindNext); end
@@ -4228,6 +4237,132 @@ begin
   end;
 end;
 
+function TIdeShell.FindDeclaration(AEditor: TSCCodeEditor; const AFileName: string; out ATargetFile: string;
+  out ALine, AColumn: Integer): Boolean;
+
+  function FileOf(AOutline: TOutline): string;
+  begin
+    Result := '';
+    for var Index := 0 to Tabs.PageCount - 1 do
+      if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) and
+        (Outlines.Outline(Tabs.Pages[Index].Hint, TSCCodeEditor(Tabs.Pages[Index].Controls[0]).Text) = AOutline) then
+        Exit(Tabs.Pages[Index].Hint);
+    if FFolder <> '' then
+      for var FileName in TDirectory.GetFiles(FFolder, '*.pas') do
+        if Outlines.Contains(FileName) and (Outlines.Outline(FileName, TFile.ReadAllText(FileName, TEncoding.UTF8)) = AOutline) then
+          Exit(FileName);
+  end;
+
+  function Found(AOutline: TOutline; ANode: TOutlineNode; out ATarget: string; out ALineOut, AColumnOut: Integer): Boolean;
+  begin
+    ATarget := FileOf(AOutline);
+    ALineOut := ANode.Line;
+    AColumnOut := ANode.Column;
+    Result := ATarget <> '';
+  end;
+
+begin
+  Result := False;
+  ATargetFile := '';
+  ALine := 0;
+  AColumn := 0;
+  var Caret := AEditor.TextPosition;
+  if Caret.Line >= AEditor.Lines.Count then
+    Exit;
+  var LineText := AEditor.Lines[Caret.Line];
+  { the name the caret is in (columns from 1), and a qualifier before a dot }
+  var WordStart := Min(Caret.Char, Length(LineText) + 1);
+  while (WordStart > 1) and CharInSet(LineText[WordStart - 1], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+    Dec(WordStart);
+  var WordStop := WordStart;
+  while (WordStop <= Length(LineText)) and CharInSet(LineText[WordStop], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+    Inc(WordStop);
+  var Name := Copy(LineText, WordStart, WordStop - WordStart);
+  if Name = '' then
+    Exit;
+  var Qualifier := '';
+  if (WordStart > 2) and (LineText[WordStart - 1] = '.') then
+  begin
+    var QualifierStart := WordStart - 2;
+    while (QualifierStart > 1) and CharInSet(LineText[QualifierStart - 1], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+      Dec(QualifierStart);
+    Qualifier := Copy(LineText, QualifierStart, WordStart - 1 - QualifierStart);
+  end;
+  var Known := KnownOutlines(AEditor);
+  { X.Member: in X's type, then its ancestors }
+  if Qualifier <> '' then
+  begin
+    var TypeName := TypeNameOf(AEditor, Qualifier, Caret.Line + 1);
+    var Steps := 0;
+    while (TypeName <> '') and (Steps < 20) do
+    begin
+      Inc(Steps);
+      var Owner: TOutlineNode := nil;
+      var OwnerOutline: TOutline := nil;
+      for var Outline in Known do
+        if Owner = nil then
+        begin
+          Owner := Outline.FindType(TypeName);
+          OwnerOutline := Outline;
+        end;
+      if Owner = nil then
+        Break;
+      for var Index := 0 to Owner.Count - 1 do
+        if SameText(Owner[Index].Name, Name) then
+          Exit(Found(OwnerOutline, Owner[Index], ATargetFile, ALine, AColumn));
+      TypeName := '';
+      var Open := Pos('(', Owner.Detail);
+      if Open > 0 then
+        TypeName := Trim(Copy(Owner.Detail, Open + 1, MaxInt).Split([',', ')'])[0]);
+    end;
+  end;
+  { a type, a unit routine (its declaration: the interface's, else the body), a variable or constant, an enum value }
+  for var Outline in Known do
+  begin
+    var TypeNode := Outline.FindType(Name);
+    if Assigned(TypeNode) then
+      Exit(Found(Outline, TypeNode, ATargetFile, ALine, AColumn));
+  end;
+  for var Outline in Known do
+    for var Index := 0 to Outline.Root.Count - 1 do
+    begin
+      var Node := Outline.Root[Index];
+      if (Node.Kind in [okRoutine, okVar, okConst, okResourceString]) and SameText(Node.Name, Name) then
+        Exit(Found(Outline, Node, ATargetFile, ALine, AColumn));
+    end;
+  for var Outline in Known do
+    for var TypeNode in Outline.Types do
+      for var Index := 0 to TypeNode.Count - 1 do
+        if (TypeNode[Index].Kind = okEnumValue) and SameText(TypeNode[Index].Name, Name) then
+          Exit(Found(Outline, TypeNode[Index], ATargetFile, ALine, AColumn));
+  { a member of a type of this unit used without a qualifier (inside its methods) }
+  if Length(Known) > 0 then
+    for var TypeNode in Known[0].Types do
+      for var Index := 0 to TypeNode.Count - 1 do
+        if SameText(TypeNode[Index].Name, Name) then
+          Exit(Found(Known[0], TypeNode[Index], ATargetFile, ALine, AColumn));
+end;
+
+procedure TIdeShell.GoToDeclaration;
+begin
+  var Editor := ActiveEditor;
+  if Editor = nil then
+    Exit;
+  var Target: string;
+  var Line, Column: Integer;
+  if not FindDeclaration(Editor, Tabs.ActivePage.Hint, Target, Line, Column) then
+  begin
+    Log(SRes(@SDeclarationNotFound));
+    Exit;
+  end;
+  var TargetEditor := OpenFile(Target);
+  if Assigned(TargetEditor) then
+  begin
+    TargetEditor.TextPosition := GetPosition(Column, Line - 1);
+    TargetEditor.SetFocus;
+  end;
+end;
+
 procedure TIdeShell.CompletionExecute(const ASender: TObject; var AParams: TCompletionProposalParams);
 
   procedure AddItem(const AKeyword, ADescription: string);
@@ -5550,13 +5685,20 @@ begin
           '  TCircle = class(TShape)' + sLineBreak + '    property Radius: Integer read FRadius;' + sLineBreak + '  end;' + sLineBreak +
           'var' + sLineBreak + '  Main: TCircle;' + sLineBreak + 'implementation' + sLineBreak +
           'procedure Paint(AShape: TShape);' + sLineBreak + 'begin' + sLineBreak + '  var Ring := TCircle.Create;' + sLineBreak +
-          '  Ring.' + sLineBreak + 'end;' + sLineBreak + 'end.';
+          '  Ring.Radius;' + sLineBreak + 'end;' + sLineBreak + 'end.';
         var OfVar := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'Main', 3));
         var OfParam := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'AShape', 17));
         var OfInline := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'Ring', 18));
         Check('member completion', OfVar.Contains('Radius|property Integer') and OfVar.Contains('Draw|method') and
           OfVar.Contains('Color|var Integer') and OfParam.Contains('Draw|') and not OfParam.Contains('Radius') and
           OfInline.Contains('Radius|'), OfVar + ' / ' + OfParam + ' / ' + OfInline);
+        { find declaration: Ring.Radius -> the property's line in TCircle }
+        CompletionEditor.TextPosition := GetPosition(9, 16);
+        var Target: string;
+        var DeclLine, DeclColumn: Integer;
+        var FoundIt := Shell.FindDeclaration(CompletionEditor, ExtractFilePath(MainFile) + 'Shapes.pas', Target, DeclLine, DeclColumn);
+        Check('find declaration', FoundIt and SameText(ExtractFileName(Target), 'Shapes.pas') and (DeclLine = 9) and (DeclColumn = 14),
+          Format('%s %s %d,%d', [BoolToStr(FoundIt, True), Target, DeclLine, DeclColumn]));
         CompletionEditor.Text := SavedShapes;
       end;
       { Error Insight: a diagnostic in the open unit is a wavy underline there (and counted) }

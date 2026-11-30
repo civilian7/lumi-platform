@@ -1666,6 +1666,8 @@ type
     procedure ClearCodeFolding(const AKeepCustomRanges: Boolean = False);
     /// <summary>적재된 모든 구문 진단 물결 밑줄을 제거한다. 적재분이 있을 때만 다시 그린다.</summary>
     procedure ClearDiagnostics;
+    { [platform] how many wavy underlines are loaded (an IDE's Error Insight, tests) }
+    function DiagnosticCount: Integer;
     procedure ClearHighlightLine;
     procedure ClearMarks;
     procedure ClearMatchingPair;
@@ -25318,6 +25320,11 @@ procedure TCustomTextEditor.ClearBookmarks;
 begin
   while FBookmarkList.Count > 0 do
     DeleteBookmark(FBookmarkList[0]);
+end;
+
+function TCustomTextEditor.DiagnosticCount: Integer;
+begin
+  Result := if Assigned(FDiagnostics) then FDiagnostics.Count else 0;
 end;
 
 procedure TCustomTextEditor.ClearDiagnostics;

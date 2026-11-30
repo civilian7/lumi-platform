@@ -24,6 +24,7 @@ IdeStrings.SInsightCommand=Command
 IdeStrings.SInsightFile=File
 IdeStrings.SInsightComponent=Component
 IdeStrings.SCodeTemplates=Code Templates
+IdeStrings.SStatusErrors=%d errors
 IdeStrings.SViewCode=Code
 IdeStrings.SViewDesign=Design
 IdeStrings.SDockLeft=Dock &Left

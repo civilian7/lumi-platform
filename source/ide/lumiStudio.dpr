@@ -206,6 +206,10 @@ type
     { Delphi's status bar: the last message, line: column, modified, insert or overwrite }
     StatusBar: TSCStatusBar;
     StatusTimer: UI.Timers.TTimer;
+    { Error Insight: the check after typing stops, one at a time; the errors it found }
+    InsightTimer: UI.Timers.TTimer;
+    InsightRunning: Boolean;
+    InsightErrors: Integer;
     LastBuildOk: Boolean;
     { the last build's program, the one running (F9) and how it ended }
     LastOutput: string;
@@ -236,6 +240,13 @@ type
       puts its end; under it at the same indent; True when it did }
     function CompleteBlockEnd(AEditor: TSCCodeEditor): Boolean;
     procedure EditorKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
+    { Delphi's Error Insight: the diagnostics as wavy underlines in the open editors (errors red, warnings
+      amber) - after a build, and after typing stops (a check of the project with the unsaved texts, in a
+      copy of the folder, beside the IDE); AFrom..ATo maps a copy's paths back to the project's }
+    procedure MarkDiagnostics(const ADiagnostics: TArray<TDiagnostic>; const AFrom: string = ''; const ATo: string = '');
+    procedure EditorChanged(Sender: TObject);
+    procedure InsightTick(Sender: TObject);
+    function InsightShadow: string;
     procedure ViewUnits;
     procedure ViewForms;
     { Ctrl+Space: the editor's words and keywords, and the project's unit names, the component
@@ -537,6 +548,10 @@ begin
   var MessagePanel := StatusBar.Panels.Add('message');
   MessagePanel.Kind := spkMessage;
   MessagePanel.AutoWidth := True;
+  InsightTimer := UI.Timers.TTimer.Create(Self);
+  InsightTimer.Interval := 1500;
+  InsightTimer.Enabled := False;
+  InsightTimer.OnTimer := InsightTick;
   StatusTimer := UI.Timers.TTimer.Create(Self);
   StatusTimer.Interval := 200;
   StatusTimer.OnTimer := UpdateStatus;
@@ -580,6 +595,8 @@ begin
   InsertPanel.MinWidth := 70;
   var ModifiedPanel := EditorStatus.Panels.Add('modified');
   ModifiedPanel.MinWidth := 70;
+  var ErrorsPanel := EditorStatus.Panels.Add('errors');
+  ErrorsPanel.MinWidth := 70;
   ViewTabs.Position := tbpBottom;
   ViewTabs.Items.Add(SRes(@SViewCode));
   ViewTabs.Items.Add(SRes(@SViewDesign));
@@ -750,6 +767,8 @@ begin
       if Editor = nil then
         raise Exception.Create('no editor open');
       Editor.Text := ACall.ArgText('text');
+      { as typing: Error Insight checks it after the pause }
+      EditorChanged(Editor);
     end, 'editor', '', '', '{"type":"object","properties":{"path":{"type":"string"},"text":{"type":"string"}},"required":["text"]}', Self);
   RegisterCommand('ide.build', function: string begin Result := 'Build and report'; end,
     procedure(ACall: TCommandCall)
@@ -904,6 +923,7 @@ begin
     EditorStatus.Panels[0].Text := Format('%d: %d', [Editor.TextPosition.Line + 1, Editor.TextPosition.Char]);
     EditorStatus.Panels[1].Text := if Editor.OvertypeMode = omOverwrite then SRes(@SStatusOverwrite) else SRes(@SStatusInsert);
     EditorStatus.Panels[2].Text := if Editor.Modified then SRes(@SStatusModified) else '';
+    EditorStatus.Panels[3].Text := if InsightErrors > 0 then Format(SRes(@SStatusErrors), [InsightErrors]) else '';
   end
   else
   begin
@@ -3454,6 +3474,7 @@ begin
   { the editing aids Delphi has on: a ( [ ' closes itself, begin gets its end }
   Result.MatchingPairs.AutoComplete := True;
   Result.OnKeyUp := EditorKeyUp;
+  Result.OnChange := EditorChanged;
   Tabs.ActivePage := Page;
   PlaceDesigns;
   Inspector.Component := Result;
@@ -3835,6 +3856,7 @@ begin
     Root.Free;
   end;
   Log(if LastBuildOk then SRes(@SLogBuildOk) else SRes(@SLogBuildFailed, [Length(FDiagnostics)]));
+  MarkDiagnostics(FDiagnostics);
   { a failed build brings the error list forward (Delphi's Messages slide out) }
   if not LastBuildOk then
     ShowBottomPanel('errors');
@@ -4506,6 +4528,138 @@ procedure TIdeShell.EditorKeyUp(Sender: TObject; var Key: Word; Shift: TShiftSta
 begin
   if (Key = VK_RETURN) and (Shift = []) and (Sender is TSCCodeEditor) then
     CompleteBlockEnd(TSCCodeEditor(Sender));
+end;
+
+procedure TIdeShell.MarkDiagnostics(const ADiagnostics: TArray<TDiagnostic>; const AFrom, ATo: string);
+begin
+  InsightErrors := 0;
+  for var Index := 0 to Tabs.PageCount - 1 do
+  begin
+    var Page := Tabs.Pages[Index];
+    if (Page.ControlCount = 0) or not (Page.Controls[0] is TSCCodeEditor) then
+      Continue;
+    var Editor := TSCCodeEditor(Page.Controls[0]);
+    Editor.ClearDiagnostics;
+    for var Diagnostic in ADiagnostics do
+    begin
+      var FileName := Diagnostic.FileName;
+      if (AFrom <> '') and SameText(Copy(FileName, 1, Length(AFrom)), AFrom) then
+        FileName := ATo + Copy(FileName, Length(AFrom) + 1, MaxInt);
+      if not SameText(ExpandFileName(FileName), ExpandFileName(Page.Hint)) or (Diagnostic.Line < 1) then
+        Continue;
+      { the compiler's closing "There were N errors" is no place in the code }
+      if Diagnostic.Message.StartsWith('(10026)') then
+        Continue;
+      var IsError := SameText(Diagnostic.Severity, 'error') or SameText(Diagnostic.Severity, 'fatal');
+      if not IsError and not SameText(Diagnostic.Severity, 'warning') then
+        Continue;
+      if IsError then
+        Inc(InsightErrors);
+      { the identifier at the column (columns from 0 here), at least one character }
+      var Line0 := Diagnostic.Line - 1;
+      if Line0 >= Editor.Lines.Count then
+        Continue;
+      var LineText := Editor.Lines[Line0];
+      var StartCol := Max(0, Diagnostic.Column - 1);
+      var EndCol := StartCol;
+      while (EndCol < Length(LineText)) and CharInSet(LineText[EndCol + 1], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+        Inc(EndCol);
+      if EndCol = StartCol then
+        EndCol := Min(StartCol + 1, Max(Length(LineText), StartCol + 1));
+      Editor.AddDiagnostic(Line0, StartCol, EndCol, if IsError then TColor($2020E0) else TColor($00A5FF));
+    end;
+  end;
+end;
+
+procedure TIdeShell.EditorChanged(Sender: TObject);
+begin
+  { typing: the check waits until it stops }
+  if Assigned(InsightTimer) and HasProject and (Sender is TSCCodeEditor) then
+  begin
+    InsightTimer.Enabled := False;
+    InsightTimer.Enabled := True;
+  end;
+end;
+
+function TIdeShell.InsightShadow: string;
+begin
+  Result := TPath.Combine(TPath.GetTempPath, 'lumi-insight-' + IntToStr(GetCurrentProcessId));
+end;
+
+procedure TIdeShell.InsightTick(Sender: TObject);
+begin
+  InsightTimer.Enabled := False;
+  if InsightRunning or not HasProject then
+    Exit;
+  InsightRunning := True;
+  var Folder := IncludeTrailingPathDelimiter(FFolder);
+  var Shadow := IncludeTrailingPathDelimiter(InsightShadow);
+  { the project's sources into the copy (not its compiler output), the unsaved texts over them }
+  ForceDirectories(Shadow);
+  for var FileName in TDirectory.GetFiles(Folder, '*', TSearchOption.soAllDirectories) do
+  begin
+    var Relative := Copy(FileName, Length(Folder) + 1, MaxInt);
+    if Relative.StartsWith('out\') or Relative.StartsWith('lib\') or Relative.StartsWith('.git\') then
+      Continue;
+    ForceDirectories(ExtractFilePath(Shadow + Relative));
+    TFile.Copy(FileName, Shadow + Relative, True);
+  end;
+  for var Index := 0 to Tabs.PageCount - 1 do
+  begin
+    var Page := Tabs.Pages[Index];
+    { every open text: what is in the editor is what is checked }
+    if (Page.ControlCount > 0) and (Page.Controls[0] is TSCCodeEditor) and
+      SameText(Copy(Page.Hint, 1, Length(Folder)), Folder) then
+      TFile.WriteAllText(Shadow + Copy(Page.Hint, Length(Folder) + 1, MaxInt), TSCCodeEditor(Page.Controls[0]).Text,
+        TEncoding.UTF8);
+  end;
+  var Lumi := GetEnvironmentVariable('LUMI');
+  if Lumi = '' then
+    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  var Checked := TThread.CreateAnonymousThread(
+    procedure
+    begin
+      var Report := '';
+      try
+        RunCommand(Lumi, ['check', ExcludeTrailingPathDelimiter(Shadow), '--json'], Report, [poNoConsole]);
+      except
+        Report := '';
+      end;
+      UI.Forms.Queue(
+        procedure
+        begin
+          InsightRunning := False;
+          var Found: TArray<TDiagnostic> := nil;
+          var Start := Pos('{', Report);
+          if Start > 0 then
+          begin
+            var Root := ParseJsonObject(Copy(Report, Start, MaxInt));
+            if Assigned(Root) then
+            try
+              if Root.Contains('diagnostics') then
+              begin
+                var List := Root.A['diagnostics'];
+                for var Index := 0 to List.Count - 1 do
+                begin
+                  var Item := List.O[Index];
+                  var Diagnostic: TDiagnostic;
+                  Diagnostic.FileName := Item.S['file'];
+                  Diagnostic.Line := Item.I['line'];
+                  Diagnostic.Column := Item.I['column'];
+                  Diagnostic.Severity := Item.S['severity'];
+                  Diagnostic.Message := Item.S['message'];
+                  Found := Found + [Diagnostic];
+                end;
+              end;
+            finally
+              Root.Free;
+            end;
+          end;
+          MarkDiagnostics(Found, Shadow, Folder);
+        end);
+    end);
+  Checked.FreeOnTerminate := True;
+  Checked.Start;
 end;
 
 procedure TIdeShell.ViewUnits;
@@ -5182,6 +5336,18 @@ begin
       Shell.EditorTabChanged(Shell.Tabs, 0);
       Check('welcome page chrome', not BarOnWelcome and Shell.EditorBar.Visible and Shell.BottomDock.Visible and Assigned(Shell.ActiveDesign),
         BoolToStr(BarOnWelcome, True));
+      { Error Insight: a diagnostic in the open unit is a wavy underline there (and counted) }
+      var Synthetic: TDiagnostic;
+      Synthetic.FileName := MainFile;
+      Synthetic.Line := 1;
+      Synthetic.Column := 1;
+      Synthetic.Severity := 'error';
+      Synthetic.Message := 'test';
+      Shell.MarkDiagnostics([Synthetic]);
+      var Underlined := Assigned(Shell.EditorForFile(MainFile)) and (Shell.EditorForFile(MainFile).DiagnosticCount = 1) and
+        (Shell.InsightErrors = 1);
+      Shell.MarkDiagnostics([]);
+      Check('error insight', Underlined and (Shell.EditorForFile(MainFile).DiagnosticCount = 0), '');
       { code templates: forb typed, Ctrl+J - the loop with the caret after "to " }
       var TemplateEditor := Shell.EditorForFile(MainFile);
       if Assigned(TemplateEditor) then
@@ -5330,6 +5496,12 @@ begin
   end;
   Application.Run;
   SplashWindow.Free;
+  { Error Insight's copy of the project goes with the IDE }
+  if DirectoryExists(Shell.InsightShadow) then
+    try
+      TDirectory.Delete(Shell.InsightShadow, True);
+    except
+    end;
   { the folder and the open files, for the next start }
   Shell.SaveSession;
   StopCommandServers;

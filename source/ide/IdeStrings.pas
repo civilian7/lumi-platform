@@ -41,6 +41,7 @@ resourcestring
   SInsightFile = '파일';
   SInsightComponent = '컴포넌트';
   SCodeTemplates = '코드 템플릿';
+  SStatusErrors = '오류 %d';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -167,7 +168,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..132] of TSCResStringItem = (
+  IdeStringItems: array[0..133] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -193,6 +194,7 @@ const
     (Res: @SInsightFile; Name: 'SInsightFile'),
     (Res: @SInsightComponent; Name: 'SInsightComponent'),
     (Res: @SCodeTemplates; Name: 'SCodeTemplates'),
+    (Res: @SStatusErrors; Name: 'SStatusErrors'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

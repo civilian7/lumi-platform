@@ -53,6 +53,7 @@ IdeStrings.SOptionsShowNonVisual=Show &non-visual components
 IdeStrings.SHideNonVisual=Hide Non-Visual Components
 IdeStrings.SPromptMethodName=Method name
 IdeStrings.SExtractMethodExit=The selected lines use Exit or Result: they cannot be extracted into a method
+IdeStrings.SPromptResourceName=Resource string name
 IdeStrings.SViewCode=Code
 IdeStrings.SViewDesign=Design
 IdeStrings.SDockLeft=Dock &Left

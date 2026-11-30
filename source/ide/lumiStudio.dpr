@@ -466,6 +466,11 @@ type
       they use become parameters (var when they are assigned). One undo step }
     function ExtractMethod(AEditor: TSCCodeEditor; const AName: string): Boolean;
     procedure ExtractMethodCommand;
+    { Delphi's Extract Resource String: the quoted text at the caret becomes a resourcestring of the unit's
+      implementation (its section when it has one), the text replaced by the name }
+    function StringLiteralAt(AEditor: TSCCodeEditor; out AStart, AStop: Integer): string;
+    function ExtractResourceString(AEditor: TSCCodeEditor; const AName: string): Boolean;
+    procedure ExtractResourceStringCommand;
     procedure DeclareCommand(AField: Boolean);
     { a name chosen from the completion list that one other unit declares: that unit into uses (Delphi);
       not a member after a dot, nor a name this unit declares; the unit added, or '' }
@@ -1431,6 +1436,7 @@ begin
   else if AId = 'edit.tabOrder' then Result := procedure begin TabOrderDialog; end
   else if AId = 'edit.creationOrder' then Result := procedure begin CreationOrderDialog; end
   else if AId = 'refactor.extractMethod' then Result := procedure begin ExtractMethodCommand; end
+  else if AId = 'refactor.extractResourceString' then Result := procedure begin ExtractResourceStringCommand; end
   else if AId = 'edit.flipChildren.all' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.FlipChildren(True); end
   else if AId = 'edit.flipChildren.selected' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.FlipChildren(False); end
   else if AId = 'edit.lockControls' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.Locked := not ActiveDesign.Designer.Locked; end
@@ -6022,6 +6028,134 @@ begin
   end;
 end;
 
+{ the quoted text around the caret: its 1-based columns (quotes included), '' none }
+function TIdeShell.StringLiteralAt(AEditor: TSCCodeEditor; out AStart, AStop: Integer): string;
+begin
+  Result := '';
+  AStart := 0;
+  AStop := 0;
+  var Caret := AEditor.TextPosition;
+  if Caret.Line >= AEditor.Lines.Count then
+    Exit;
+  var Line := AEditor.Lines[Caret.Line];
+  var Index := 1;
+  while Index <= Length(Line) do
+  begin
+    if (Line[Index] = '/') and (Index < Length(Line)) and (Line[Index + 1] = '/') then
+      Break;
+    if Line[Index] = '''' then
+    begin
+      var Start := Index;
+      Inc(Index);
+      while Index <= Length(Line) do
+      begin
+        if Line[Index] = '''' then
+        begin
+          if (Index < Length(Line)) and (Line[Index + 1] = '''') then
+            Inc(Index, 2)
+          else
+            Break;
+        end
+        else
+          Inc(Index);
+      end;
+      if (Caret.Char >= Start) and (Caret.Char <= Index + 1) then
+      begin
+        AStart := Start;
+        AStop := Index;
+        Exit(Copy(Line, Start, Index - Start + 1));
+      end;
+    end;
+    Inc(Index);
+  end;
+end;
+
+function TIdeShell.ExtractResourceString(AEditor: TSCCodeEditor; const AName: string): Boolean;
+begin
+  Result := False;
+  var Start, Stop: Integer;
+  var Literal := StringLiteralAt(AEditor, Start, Stop);
+  if (Literal = '') or not IsValidIdent(AName) then
+    Exit;
+  var CaretLine := AEditor.TextPosition.Line;
+  var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  { the implementation line, and a resourcestring section right after it }
+  var Implementation_ := -1;
+  for var Index := 0 to High(Lines) do
+    if SameText(Trim(Lines[Index]), 'implementation') then
+    begin
+      Implementation_ := Index;
+      Break;
+    end;
+  if (Implementation_ < 0) or (Implementation_ >= CaretLine) then
+    Exit;
+  var Line := Lines[CaretLine];
+  Lines[CaretLine] := Copy(Line, 1, Start - 1) + AName + Copy(Line, Stop + 1, MaxInt);
+  var Section := -1;
+  for var Index := Implementation_ + 1 to CaretLine - 1 do
+    if SameText(Trim(Lines[Index]), 'resourcestring') then
+    begin
+      Section := Index;
+      Break;
+    end
+    else if (Trim(Lines[Index]) <> '') and not SameText(Trim(Lines[Index]), 'uses') and not Lines[Index].StartsWith('  ') then
+      Break;
+  var Declaration := '  ' + AName + ' = ' + Literal + ';';
+  if Section >= 0 then
+  begin
+    { at the end of the section }
+    var At := Section + 1;
+    while (At < Length(Lines)) and Lines[At].StartsWith('  ') and (Trim(Lines[At]) <> '') do
+      Inc(At);
+    Insert([Declaration], Lines, At);
+  end
+  else
+  begin
+    { after the implementation's uses clause when it has one }
+    var At := Implementation_ + 1;
+    while (At < Length(Lines)) and (Trim(Lines[At]) = '') do
+      Inc(At);
+    if (At < Length(Lines)) and SameText(Trim(Lines[At]), 'uses') then
+    begin
+      while (At < Length(Lines)) and not Lines[At].TrimRight.EndsWith(';') do
+        Inc(At);
+      Inc(At);
+    end
+    else
+      At := Implementation_ + 1;
+    Insert(['', 'resourcestring', Declaration], Lines, At);
+  end;
+  ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
+  Result := True;
+end;
+
+procedure TIdeShell.ExtractResourceStringCommand;
+begin
+  var Editor := ActiveEditor;
+  if Editor = nil then
+    Exit;
+  var Start, Stop: Integer;
+  var Literal := StringLiteralAt(Editor, Start, Stop);
+  if Literal = '' then
+    Exit;
+  { Delphi's name: Str and the text's words }
+  var Name := 'Str';
+  for var Word in Copy(Literal, 2, Length(Literal) - 2).Split([' ', '.', ',', ':', '!', '?', '-', '''']) do
+    if (Word <> '') and CharInSet(Word[1], ['A'..'Z', 'a'..'z']) and (Length(Name) < 32) then
+    begin
+      var Clean := '';
+      for var Ch in Word do
+        if CharInSet(Ch, ['A'..'Z', 'a'..'z', '0'..'9', '_']) then
+          Clean := Clean + Ch;
+      if Clean <> '' then
+        Name := Name + UpperCase(Clean[1]) + Copy(Clean, 2, MaxInt);
+    end;
+  if Name = 'Str' then
+    Name := 'StrText';
+  if SCInputQuery(PlainCaption(SRes(@SCmdRefactorExtractResourceString)), SRes(@SPromptResourceName), Name) then
+    ExtractResourceString(Editor, Trim(Name));
+end;
+
 procedure TIdeShell.ExtractMethodCommand;
 begin
   var Editor := ActiveEditor;
@@ -8933,6 +9067,16 @@ begin
           ExtractedText.Contains('procedure TCircle.Compute(var Area: Integer);' + sLineBreak + 'begin' + sLineBreak +
           '  Area := Area + FRadius * 3;' + sLineBreak + '  Show(Area);' + sLineBreak + 'end;') and
           ExtractedText.Contains('  Area := 0;' + sLineBreak + '  Compute(Area);' + sLineBreak + 'end;'), ExtractedText.Replace(sLineBreak, ' | '));
+        { extract resource string: the text at the caret into an implementation resourcestring }
+        RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + sLineBreak +
+          'uses' + sLineBreak + '  SysUtils;' + sLineBreak + sLineBreak + 'procedure Greet;' + sLineBreak + 'begin' + sLineBreak +
+          '  Show(''Hello there'');' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        RenameEditor.TextPosition := GetPosition(12, 9);
+        var Resourced := Shell.ExtractResourceString(RenameEditor, 'StrHelloThere');
+        var ResourcedText := RenameEditor.Text;
+        Check('extract resource string', Resourced and ResourcedText.Contains('  SysUtils;' + sLineBreak + sLineBreak + 'resourcestring' +
+          sLineBreak + '  StrHelloThere = ''Hello there'';') and ResourcedText.Contains('  Show(StrHelloThere);'),
+          ResourcedText.Replace(sLineBreak, ' | '));
         RenameEditor.Text := SavedRename;
       end;
       { Error Insight: a diagnostic in the open unit is a wavy underline there (and counted) }

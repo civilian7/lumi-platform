@@ -70,6 +70,7 @@ resourcestring
   SHideNonVisual = '비시각 컴포넌트 숨기기';
   SPromptMethodName = '메서드 이름';
   SExtractMethodExit = '선택한 줄에 Exit 나 Result 가 있어 메서드로 추출할 수 없습니다';
+  SPromptResourceName = '리소스 문자열 이름';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -196,7 +197,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..161] of TSCResStringItem = (
+  IdeStringItems: array[0..162] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -251,6 +252,7 @@ const
     (Res: @SHideNonVisual; Name: 'SHideNonVisual'),
     (Res: @SPromptMethodName; Name: 'SPromptMethodName'),
     (Res: @SExtractMethodExit; Name: 'SExtractMethodExit'),
+    (Res: @SPromptResourceName; Name: 'SPromptResourceName'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

@@ -42,6 +42,11 @@ type
   end;
 
   { Tools | Options: what the user sets for the IDE (%LOCALAPPDATA%\Lumi\lumiStudio\options.json) }
+  { Delphi's Configure Tools: an external program the Tools menu runs }
+  TExternalTool = record
+    Title, Program_, Parameters: string;
+  end;
+
   TIdeOptions = record
     GridSize: Integer;
     ShowGrid: Boolean;
@@ -227,6 +232,8 @@ type
     ClassTree: TSCTreeView;
     { the project folder as it is on disk (every file but .git and the build output), double click: open }
     FileTree: TSCTreeView;
+    { the Tools menu's programs (%LOCALAPPDATA%\Lumi\lumiStudio\tools.json) }
+    ExternalTools: TArray<TExternalTool>;
     { code metrics: each routine's lines and decisions (most complex first); the units' uses among themselves }
     MetricsList: TSCListBox;
     MetricsPlaces: TArray<TCodePlace>;
@@ -698,6 +705,13 @@ type
     procedure RefreshToDo;
     procedure RefreshClassExplorer;
     procedure RefreshFileExplorer;
+    function ToolsFile: string;
+    procedure LoadExternalTools;
+    procedure SaveExternalTools;
+    { $EDNAME the active file, $PATH its folder, $PROJECT the project's, $LINE / $COL the caret's }
+    function ExpandToolMacros(const AText: string): string;
+    procedure RunExternalTool(AIndex: Integer);
+    procedure ConfigureToolsDialog;
     procedure RefreshMetrics;
     procedure MetricsDblClick(ASender: TObject; AIndex: Integer);
     procedure RefreshDependencies;
@@ -1140,6 +1154,57 @@ begin
     end;
 end;
 
+type
+  TToolButtonHolder = class(TComponent)
+  public
+    Action: TProc;
+    procedure Click(Sender: TObject);
+  end;
+  TToolListHolder = class(TComponent)
+  public
+    List: TSCListBox;
+    Show: TProc<Integer>;
+    procedure Changed(Sender: TObject; AIndex: Integer);
+  end;
+
+procedure TToolButtonHolder.Click(Sender: TObject);
+begin
+  Action();
+end;
+
+procedure TToolListHolder.Changed(Sender: TObject; AIndex: Integer);
+begin
+  Show(AIndex);
+end;
+
+function ExternalToolTitle(AShell: TIdeShell; AIndex: Integer): TCommandText;
+begin
+  Result := function: string
+    begin
+      Result := if AIndex <= High(AShell.ExternalTools) then AShell.ExternalTools[AIndex].Title else '';
+    end;
+end;
+
+function ExternalToolRun(AShell: TIdeShell; AIndex: Integer): TCommandHandler;
+begin
+  Result := procedure(ACall: TCommandCall) begin AShell.RunExternalTool(AIndex); end;
+end;
+
+function ToolButtonHandler(const AAction: TProc): TNotifyEvent;
+begin
+  var Holder := TToolButtonHolder.Create(Application);
+  Holder.Action := AAction;
+  Result := Holder.Click;
+end;
+
+function ToolListChangeHandler(AList: TSCListBox; const AShow: TProc<Integer>): TSCListBoxItemEvent;
+begin
+  var Holder := TToolListHolder.Create(AList);
+  Holder.List := AList;
+  Holder.Show := AShow;
+  Result := Holder.Changed;
+end;
+
 procedure TIdeShell.RegisterApiCommands;
 begin
   RegisterCommand('ide.state', function: string begin Result := 'IDE state'; end,
@@ -1222,6 +1287,10 @@ begin
       ACall.Result := DesktopText;
     end, 'ide', '', '', '{"type":"object","properties":{"layout":{"type":"string"}}}', Self);
   { the editing aids without a menu of their own: in IDE Insight (Ctrl+.) by name }
+  { the configured external tools: one command each (IDE Insight and the Tools menu run them) }
+  for var Number := 1 to 20 do
+    RegisterCommand('tools.external.' + IntToStr(Number), ExternalToolTitle(Self, Number - 1), ExternalToolRun(Self, Number - 1),
+      'tools', '', '', '', Self);
   RegisterCommand('edit.quickFix', function: string begin Result := SRes(@SQuickFix); end,
     procedure(ACall: TCommandCall) begin QuickFixCommand; end, 'edit', 'Alt+Enter', '', '', Self);
   RegisterCommand('edit.macro.record', function: string begin Result := SRes(@SMacroRecord); end,
@@ -1568,6 +1637,13 @@ procedure TIdeShell.BuildMenu;
 begin
   BuildIdeMenu(Menu);
   AddPluginMenuItems;
+  { the configured tools at the Tools menu's end (Delphi's), commands tools.external.1 .. 20 }
+  if (Length(ExternalTools) > 0) and (Menu.Items.Count > 8) then
+  begin
+    Menu.Items[8].AddSeparator;
+    for var Index := 0 to Min(High(ExternalTools), 19) do
+      Menu.Items[8].AddItem(ExternalTools[Index].Title, MenuClickOf('tools.external.' + IntToStr(Index + 1)), '');
+  end;
   for var Index := 0 to Menu.Items.Count - 1 do
     for var ItemIndex := 0 to Menu.Items[Index].Items.Count - 1 do
     begin
@@ -1897,6 +1973,7 @@ begin
   else if AId = 'view.toggleFormUnit' then Result := procedure begin ToggleFormUnit; end
   else if AId = 'project.options' then Result := procedure begin ProjectOptionsDialog; end
   else if AId = 'tools.options' then Result := procedure begin OptionsDialog; end
+  else if AId = 'tools.configureTools' then Result := procedure begin ConfigureToolsDialog; end
   else if AId = 'tools.language.korean' then Result := procedure begin SetLanguage('ko'); end
   else if AId = 'tools.language.english' then Result := procedure begin SetLanguage('en'); end;
 end;
@@ -2241,6 +2318,176 @@ begin
   finally
     Uses_.Free;
     Units.Free;
+  end;
+end;
+
+function TIdeShell.ToolsFile: string;
+begin
+  Result := ExtractFilePath(RecentFile) + 'tools.json';
+end;
+
+procedure TIdeShell.LoadExternalTools;
+begin
+  ExternalTools := nil;
+  if UI.Forms.Application.Unattended or not FileExists(ToolsFile) then
+    Exit;
+  var Root := TJsonObject.Parse(TFile.ReadAllText(ToolsFile, TEncoding.UTF8)) as TJsonObject;
+  try
+    var List := Root.A['tools'];
+    for var Index := 0 to List.Count - 1 do
+    begin
+      var Tool: TExternalTool;
+      Tool.Title := List.O[Index].S['title'];
+      Tool.Program_ := List.O[Index].S['program'];
+      Tool.Parameters := List.O[Index].S['parameters'];
+      if (Tool.Title <> '') and (Tool.Program_ <> '') then
+        ExternalTools := ExternalTools + [Tool];
+    end;
+  finally
+    Root.Free;
+  end;
+end;
+
+procedure TIdeShell.SaveExternalTools;
+begin
+  if UI.Forms.Application.Unattended then
+    Exit;
+  var List := TJsonArray.Create;
+  for var Tool in ExternalTools do
+    List.Add(JsonObjectOf(['title', Tool.Title, 'program', Tool.Program_, 'parameters', Tool.Parameters]));
+  var Root := JsonObjectOf(['tools', List]);
+  try
+    ForceDirectories(ExtractFilePath(ToolsFile));
+    TFile.WriteAllText(ToolsFile, Root.ToJSON, TEncoding.UTF8);
+  finally
+    Root.Free;
+  end;
+end;
+
+function TIdeShell.ExpandToolMacros(const AText: string): string;
+begin
+  var FileName := if Assigned(Tabs.ActivePage) then Tabs.ActivePage.Hint else '';
+  var Line := 0;
+  var Column := 0;
+  if Assigned(ActiveEditor) then
+  begin
+    Line := ActiveEditor.TextPosition.Line + 1;
+    Column := ActiveEditor.TextPosition.Char;
+  end;
+  Result := AText.Replace('$EDNAME', FileName, [rfReplaceAll, rfIgnoreCase])
+    .Replace('$PATH', ExtractFilePath(FileName), [rfReplaceAll, rfIgnoreCase])
+    .Replace('$PROJECT', FFolder, [rfReplaceAll, rfIgnoreCase])
+    .Replace('$LINE', IntToStr(Line), [rfReplaceAll, rfIgnoreCase])
+    .Replace('$COL', IntToStr(Column), [rfReplaceAll, rfIgnoreCase]);
+end;
+
+procedure TIdeShell.RunExternalTool(AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex > High(ExternalTools)) then
+    Exit;
+  SaveAll;
+  var Tool := ExternalTools[AIndex];
+  var Parameters := ExpandToolMacros(Tool.Parameters);
+  var Folder := if FFolder <> '' then FFolder else ExtractFilePath(Tool.Program_);
+  ShellExecuteW(0, 'open', PWideChar(UnicodeString(Tool.Program_)), PWideChar(UnicodeString(Parameters)),
+    PWideChar(UnicodeString(Folder)), SW_SHOWNORMAL);
+  Log(Tool.Title + ': ' + Tool.Program_ + ' ' + Parameters);
+end;
+
+procedure TIdeShell.ConfigureToolsDialog;
+begin
+  var Tools_ := Copy(ExternalTools);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdToolsConfigureTools)), 560, 400);
+  try
+    var List := TSCListBox.Create(Dialog);
+    List.Parent := Dialog;
+    List.SetBounds(12, 12, 200, 300);
+    var Labels := [SRes(@SToolTitle), SRes(@SToolProgram), SRes(@SToolParameters)];
+    var Edits: TArray<TSCEdit> := nil;
+    for var Index := 0 to 2 do
+    begin
+      var Caption := TSCLabel.Create(Dialog);
+      Caption.Parent := Dialog;
+      Caption.Caption := Labels[Index];
+      Caption.SetBounds(224, 12 + Index * 60, 320, 20);
+      var Edit := TSCEdit.Create(Dialog);
+      Edit.Parent := Dialog;
+      Edit.SetBounds(224, 34 + Index * 60, 320, 28);
+      Edits := Edits + [Edit];
+    end;
+    var Hint := TSCLabel.Create(Dialog);
+    Hint.Parent := Dialog;
+    Hint.Caption := '$EDNAME  $PATH  $PROJECT  $LINE  $COL';
+    Hint.SetBounds(224, 196, 320, 20);
+    var Shown := -1;
+    { the edits keep what is typed in the tool shown }
+    var Keep := procedure
+      begin
+        if (Shown >= 0) and (Shown <= High(Tools_)) then
+        begin
+          Tools_[Shown].Title := Edits[0].Text;
+          Tools_[Shown].Program_ := Edits[1].Text;
+          Tools_[Shown].Parameters := Edits[2].Text;
+          if Shown < List.Items.Count then
+            List.Items[Shown].Caption := Tools_[Shown].Title;
+        end;
+      end;
+    var Show := procedure(AIndex: Integer)
+      begin
+        Keep();
+        Shown := AIndex;
+        var Tool := if (AIndex >= 0) and (AIndex <= High(Tools_)) then Tools_[AIndex] else Default(TExternalTool);
+        Edits[0].Text := Tool.Title;
+        Edits[1].Text := Tool.Program_;
+        Edits[2].Text := Tool.Parameters;
+      end;
+    for var Tool in Tools_ do
+      List.Items.Add(Tool.Title);
+    List.OnSelect := ToolListChangeHandler(List, Show);
+    var Add := TSCButton.Create(Dialog);
+    Add.Parent := Dialog;
+    Add.Caption := SRes(@SToolAdd);
+    Add.SetBounds(12, 320, 96, 28);
+    Add.OnClick := ToolButtonHandler(procedure
+      begin
+        Keep();
+        var Tool := Default(TExternalTool);
+        Tool.Title := 'Tool' + IntToStr(Length(Tools_) + 1);
+        Tools_ := Tools_ + [Tool];
+        List.Items.Add(Tool.Title);
+        List.SelectedIndex := High(Tools_);
+        Show(High(Tools_));
+      end);
+    var Remove := TSCButton.Create(Dialog);
+    Remove.Parent := Dialog;
+    Remove.Caption := SRes(@SToolRemove);
+    Remove.SetBounds(116, 320, 96, 28);
+    Remove.OnClick := ToolButtonHandler(procedure
+      begin
+        if (Shown < 0) or (Shown > High(Tools_)) then
+          Exit;
+        Delete(Tools_, Shown, 1);
+        List.Items.Delete(Shown);
+        Shown := -1;
+        Show(-1);
+      end);
+    if Length(Tools_) > 0 then
+    begin
+      List.SelectedIndex := 0;
+      Show(0);
+    end;
+    DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    Keep();
+    ExternalTools := nil;
+    for var Tool in Tools_ do
+      if (Trim(Tool.Title) <> '') and (Trim(Tool.Program_) <> '') then
+        ExternalTools := ExternalTools + [Tool];
+    SaveExternalTools;
+    BuildMenu;
+  finally
+    Dialog.Free;
   end;
 end;
 
@@ -10517,6 +10764,19 @@ begin
         DependencyText := DependencyText + TSCTreeNode(Shell.DependencyTree.RootNodes.Items[Index]).Text + ' ';
       Check('code metrics and dependencies', (Shell.MetricsList.Items.Count > 0) and (Pos('Shapes', DependencyText) > 0),
         IntToStr(Shell.MetricsList.Items.Count) + ' / ' + DependencyText);
+      { external tools: the macros filled in, the Tools menu's item there }
+      var ToolsMenuBefore := Shell.Menu.Items[8].Items.Count;
+      var Tool: TExternalTool;
+      Tool.Title := 'Echo';
+      Tool.Program_ := 'cmd.exe';
+      Tool.Parameters := '/c echo $EDNAME $PROJECT';
+      Shell.ExternalTools := [Tool];
+      Shell.BuildMenu;
+      var ToolsMenuAfter := Shell.Menu.Items[8].Items.Count;
+      var Expanded := Shell.ExpandToolMacros('$PROJECT|$LINE');
+      Shell.ExternalTools := nil;
+      Shell.BuildMenu;
+      Check('external tools', (ToolsMenuAfter = ToolsMenuBefore + 2) and Expanded.StartsWith(Project + '|'), Expanded);
       { the file explorer: the project folder's files (Hello.pas among them) }
       ExecuteCommand('view.fileExplorer');
       var FilesShown := '';
@@ -11383,6 +11643,8 @@ begin
   SplashStep(Splash, SRes(@SSplashOptions));
   Shell.Show;
   Shell.LoadOptions;
+  Shell.LoadExternalTools;
+  Shell.BuildMenu;
   Shell.DefaultDesktop := Shell.DesktopText;
   Shell.LoadDesktop('Last');
   { a folder named on the command line; else the last session (Delphi reopens its last project) }

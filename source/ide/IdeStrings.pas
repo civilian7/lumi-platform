@@ -95,6 +95,11 @@ resourcestring
   SQuickFix = '빠른 수정 (Alt+Enter)';
   SQuickFixUses = 'uses 에 %s 넣기';
   SPanelErrorCounts = ' (오류 %d, 경고 %d)';
+  SToolTitle = '제목';
+  SToolProgram = '프로그램';
+  SToolParameters = '매개변수';
+  SToolAdd = '추가';
+  SToolRemove = '삭제';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -221,7 +226,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..186] of TSCResStringItem = (
+  IdeStringItems: array[0..191] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -301,6 +306,11 @@ const
     (Res: @SQuickFix; Name: 'SQuickFix'),
     (Res: @SQuickFixUses; Name: 'SQuickFixUses'),
     (Res: @SPanelErrorCounts; Name: 'SPanelErrorCounts'),
+    (Res: @SToolTitle; Name: 'SToolTitle'),
+    (Res: @SToolProgram; Name: 'SToolProgram'),
+    (Res: @SToolParameters; Name: 'SToolParameters'),
+    (Res: @SToolAdd; Name: 'SToolAdd'),
+    (Res: @SToolRemove; Name: 'SToolRemove'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

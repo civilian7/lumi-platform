@@ -419,6 +419,8 @@ type
     function GitRun(const AArguments: array of string; out AOutput: string): Boolean;
     procedure GitRefresh;
     function GitRelative(const APath: string): string;
+    { the editor's margin: the lines that differ from the last commit (git diff -U0 HEAD; a new file: all) }
+    procedure GitMarkLines(AEditor: TSCCodeEditor; const AFileName: string);
     procedure GitShowDiff(AIndex: Integer);
     function GitCommit(const AMessage: string): Boolean;
     procedure GitListDblClick(ASender: TObject; AIndex: Integer);
@@ -1535,6 +1537,7 @@ begin
   for var Open in Designs do
     if Open.Modified then
       SaveDesign(Open);
+  GitRefresh;
 end;
 procedure TIdeShell.ChooseFolder;
 begin
@@ -4023,6 +4026,7 @@ begin
   if SameText(ExtractFileExt(AFileName), '.pas') or SameText(ExtractFileExt(AFileName), '.dpr') then
     Result.SetLanguage('Object Pascal');
   Result.LoadFromFile(AFileName);
+  GitMarkLines(Result, AFileName);
   Result.OnCompletionProposalExecute := CompletionExecute;
   { the editing aids Delphi has on: a ( [ ' closes itself, begin gets its end }
   Result.MatchingPairs.AutoComplete := True;
@@ -4079,6 +4083,7 @@ begin
     Exit;
   Editor.SaveToFile(Tabs.ActivePage.Hint);
   Log(SRes(@SLogSave, [ExtractFileName(Tabs.ActivePage.Hint)]));
+  GitRefresh;
   if SameText(Tabs.ActivePage.Hint, WelcomeUserFile) then
     FillWelcome;
 end;
@@ -6809,6 +6814,58 @@ begin
   var Panel := StatusBar.Panels.Find('git');
   if Assigned(Panel) then
     Panel.Text := GitBranch;
+  { the open units' margins }
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+      GitMarkLines(TSCCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
+end;
+
+procedure TIdeShell.GitMarkLines(AEditor: TSCCodeEditor; const AFileName: string);
+begin
+  if (GitRoot = '') or (AEditor = nil) or not FileExists(AFileName) then
+    Exit;
+  var Code := '';
+  for var Index := 0 to High(GitPaths) do
+    if SameText(GitPaths[Index], AFileName) then
+      Code := GitCodes[Index];
+  var Count := AEditor.Lines.Count;
+  var Marked: TArray<Boolean>;
+  SetLength(Marked, Count);
+  if (Code = 'U') or (Code = 'A') then
+    for var Index := 0 to Count - 1 do
+      Marked[Index] := True
+  else if Code <> '' then
+  begin
+    var Output: string;
+    if GitRun(['diff', '-U0', 'HEAD', '--', GitRelative(AFileName)], Output) then
+      for var Line in Output.Replace(#13, '').Split([#10]) do
+        if Line.StartsWith('@@ ') then
+        begin
+          { "@@ -a,b +c,d @@": d lines from c (none: removed after c) }
+          var Plus := Copy(Line, Pos('+', Line) + 1, MaxInt);
+          Plus := Copy(Plus, 1, Pos(' ', Plus) - 1);
+          var Comma := Pos(',', Plus);
+          var First := StrToIntDef(if Comma > 0 then Copy(Plus, 1, Comma - 1) else Plus, 0);
+          var Lines := if Comma > 0 then StrToIntDef(Copy(Plus, Comma + 1, MaxInt), 1) else 1;
+          if Lines = 0 then
+          begin
+            if (First >= 1) and (First <= Count) then
+              Marked[First - 1] := True;
+          end
+          else
+            for var Index := First - 1 to First + Lines - 2 do
+              if (Index >= 0) and (Index < Count) then
+                Marked[Index] := True;
+        end;
+  end;
+  for var Index := 0 to Count - 1 do
+  begin
+    AEditor.Lines.ExcludeFlag(Index, sfLineStateNormal);
+    AEditor.Lines.ExcludeFlag(Index, sfLineStateModified);
+    if Marked[Index] then
+      AEditor.Lines.LineState[Index] := lsModified;
+  end;
+  AEditor.Invalidate;
 end;
 
 { a path as git takes it from the project folder (where it runs): relative, with / }
@@ -8106,6 +8163,21 @@ begin
       var Committed := Shell.GitCommit('first');
       Check('git: status and commit', (NewFiles > 0) and Committed and (Length(Shell.GitPaths) = 0) and (Shell.GitBranch <> ''),
         Format('new %d, committed %s, left %d, branch "%s"', [NewFiles, BoolToStr(Committed, True), Length(Shell.GitPaths), Shell.GitBranch]) + ' ' + Copy(Shell.GitError, 1, 300));
+      { a line added after the commit and saved: only it is marked in the margin }
+      var MarginEditor := Shell.EditorForFile(MainFile);
+      var MarkedRight := False;
+      if Assigned(MarginEditor) then
+      begin
+        MarginEditor.Lines.Add('// changed');
+        MarginEditor.SaveToFile(MainFile);
+        Shell.GitRefresh;
+        var Last := MarginEditor.Lines.Count - 1;
+        MarkedRight := (MarginEditor.Lines.LineState[Last] = lsModified) and (MarginEditor.Lines.LineState[0] = lsNone);
+        MarginEditor.Lines.Delete(Last);
+        MarginEditor.SaveToFile(MainFile);
+        Shell.GitRefresh;
+      end;
+      Check('git: changed lines in the margin', MarkedRight, 'editor ' + BoolToStr(Assigned(MarginEditor), True));
       { F9 under the debugger: a breakpoint on Hello.pas's WriteLn line - it stops there, then runs on to its end }
       var HelloEditor := Shell.EditorForFile(MainFile);
       if Assigned(HelloEditor) then

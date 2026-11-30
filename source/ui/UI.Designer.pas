@@ -1452,7 +1452,7 @@ begin
       Walk := Walk.Parent;
     end;
     if not Inside then
-      Blocks := Blocks + ComponentBlock(Whole, Control.Name);
+      Blocks := Blocks + ComponentBlock(Whole, ComponentOf(Control).Name);
   end;
   if Blocks <> '' then
     Result := 'format 1' + #10#10 + 'form Clipboard: TForm {' + #10 + Blocks + '}' + #10;
@@ -1498,6 +1498,7 @@ begin
       if (Target = nil) or not Target.AcceptsControls then
         Target := FForm;
       var Pasted := TList.Create;
+      var NonVisual := TList.Create;
       try
         { every component over to the form, with a name of its own there }
         for var Index := Holder.ComponentCount - 1 downto 0 do
@@ -1523,7 +1524,9 @@ begin
                 FDesigned.Events.Values[Component.Name + Copy(Loaded.Events.Names[EventIndex], Length(OldName) + 1, MaxInt)] :=
                   Loaded.Events.ValueFromIndex[EventIndex];
           if (Component is TControl) and (TControl(Component).Parent = Holder) then
-            Pasted.Insert(0, Component);
+            Pasted.Insert(0, Component)
+          else if not (Component is TControl) then
+            NonVisual.Insert(0, Component);
         end;
         { the copied ones into the target, a grid step lower right when that spot is taken }
         for var Index := 0 to Pasted.Count - 1 do
@@ -1547,6 +1550,31 @@ begin
           Control.Parent := Target;
           Control.SetBounds(Left, Top, Control.Width, Control.Height);
         end;
+        { the non-visual ones: their tiles, a grid step lower right when that spot is taken }
+        for var Index := 0 to NonVisual.Count - 1 do
+        begin
+          var Component := TComponent(NonVisual[Index]);
+          var Left := Component.DesignInfo and $FFFF;
+          var Top := (Component.DesignInfo shr 16) and $FFFF;
+          var Taken := True;
+          while Taken do
+          begin
+            Taken := False;
+            for var TileIndex := 0 to FTiles.Count - 1 do
+              if (Round(TComponentTile(FTiles[TileIndex]).Left) = Left) and (Round(TComponentTile(FTiles[TileIndex]).Top) = Top) then
+                Taken := True;
+            if Taken then
+            begin
+              Left := Left + 2 * Round(FGrid);
+              Top := Top + 2 * Round(FGrid);
+            end;
+          end;
+          Component.DesignInfo := LongInt((Top shl 16) or (Left and $FFFF));
+          var Tile := TComponentTile.CreateFor(Component);
+          Tile.Parent := FForm;
+          FTiles.Add(Tile);
+          Pasted.Add(Tile);
+        end;
         if Pasted.Count > 0 then
         begin
           Select(TControl(Pasted[0]));
@@ -1555,6 +1583,7 @@ begin
         end;
         Result := Pasted.Count > 0;
       finally
+        NonVisual.Free;
         Pasted.Free;
       end;
     finally

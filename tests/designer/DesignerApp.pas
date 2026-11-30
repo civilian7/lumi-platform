@@ -9,7 +9,7 @@ program DesignerApp;
 
 uses
   SysUtils, Classes, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse, Win32.System.SystemServices, Win32.Macros,
-  UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, DesignForms;
+  UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, DesignForms;
 
 var
   Report: TStringList;
@@ -232,6 +232,19 @@ begin
   Check((OutParent = Form) and (OutTop = 300) and (Box.Parent = Panel) and (Box.Top = 16),
     'drag: out of a container and into it', Format('%s %g / %s %g', [OutParent.Name, OutTop, Box.Parent.Name, Box.Top]));
   Designer.SnapLines := True;
+  { a non-visual component: a tile; copied and pasted - Timer2, its tile a grid step lower right; both gone again }
+  var Timer := Designer.AddComponent(UI.Timers.TTimer, 300, 200);
+  var TimerCopy := Designer.SelectionText;
+  var TimerPasted := Designer.PasteText(TimerCopy);
+  var Timer2 := Form.FindComponent('Timer2');
+  var Tile2 := if Assigned(Timer2) then Designer.TileOf(Timer2) else nil;
+  Check(TimerPasted and Assigned(Tile2) and (Designer.ComponentOf(Designer.Selected) = Timer2) and (Tile2.Left = 308) and
+    (Pos('DesignPosition = (300, 200)', TimerCopy) > 0), 'non-visual: a tile copied and pasted',
+    Format('pasted=%s tile=%s left=%g copy=%d chars', [BoolToStr(TimerPasted, True), BoolToStr(Assigned(Tile2), True),
+    if Assigned(Tile2) then Tile2.Left else -1, Length(TimerCopy)]));
+  Designer.Select(Designer.TileOf(Timer));
+  Designer.ToggleSelection(Tile2);
+  Designer.DeleteSelected;
   { the clipboard as form text: the panel with its check box copied, pasted - new names, inside each other,
     a grid step lower right }
   Designer.Select(Panel);

@@ -111,6 +111,13 @@ type
     Known: TArray<TOutline>;
   end;
 
+  { a place rename changes: the file, the line and column (from 1) of the name, the line's text }
+  TRenameSpot = record
+    FileName: string;
+    Line, Column: Integer;
+    Text: string;
+  end;
+
   { IDE Insight's entries: what is shown, and what choosing it does }
   TInsightKind = (ikCommand, ikFile, ikComponent, ikSetting);
   TInsightEntry = record
@@ -311,6 +318,15 @@ type
       program's); a clause made when there is none; False when it was there already }
     function AddUsesUnit(AEditor: TSCCodeEditor; const AUnit: string): Boolean;
     procedure FindUnitCommand;
+    { Delphi's Rename (Shift+Ctrl+E): the places of the name at APosition across the project's units - a
+      global one (type, routine, variable, constant) wherever it is not a member; a member of a class in the
+      class, in TClass.Name, after a chain that is the class or a descendant, bare in their methods.
+      AOldName the name; AFormHandler: a method some form names as an event handler }
+    function RenameSpots(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition; out AOldName: string;
+      out AFormHandler: Boolean): TArray<TRenameSpot>;
+    { the spots renamed (open units in their editors, the others on disk) and the forms' handlers; how many }
+    function ApplyRename(const ASpots: TArray<TRenameSpot>; const AOldName, ANewName: string; AFormHandler: Boolean): Integer;
+    procedure RenameCommand;
     { a name chosen from the completion list that one other unit declares: that unit into uses (Delphi);
       not a member after a dot, nor a name this unit declares; the unit added, or '' }
     function CompletionUsesUnit(AEditor: TSCCodeEditor; const AKeyword: string): string;
@@ -1134,6 +1150,7 @@ begin
   { Search: the editor's find window }
   else if AId = 'search.find' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFind); end
   else if AId = 'search.replace' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdReplace); end
+  else if AId = 'refactor.rename' then Result := procedure begin RenameCommand; end
   else if AId = 'refactor.findUnit' then Result := procedure begin FindUnitCommand; end
   else if AId = 'search.findOriginalSymbol' then Result := procedure begin GoToDeclaration; end
   else if AId = 'search.incremental' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFind); end
@@ -4545,7 +4562,36 @@ begin
         TypeName := Trim(Copy(Owner.Detail, Open + 1, MaxInt).Split([',', ')'])[0]);
     end;
   end;
-  { a type, a unit routine (its declaration: the interface's, else the body), a variable or constant, an enum value }
+  { unqualified: as scope finds it - the members of the type being declared (the caret in a class), of the
+    method's class and its ancestors (the caret in TX.Method's body), then this unit's names, then the others' }
+  if Length(Known) = 0 then
+    Exit;
+  var Own := Known[0];
+  var CaretLine := Caret.Line + 1;
+  var ScopeType := '';
+  for var TypeNode in Own.Types do
+    if (TypeNode.Kind in [okClass, okRecord, okInterface]) and (TypeNode.Line <= CaretLine) and (TypeNode.EndLine >= CaretLine) then
+      ScopeType := TypeNode.Name;
+  if ScopeType = '' then
+    for var Index := 0 to Own.Root.Count - 1 do
+    begin
+      var Body := Own.Root[Index];
+      if (Body.Kind = okRoutine) and (Body.Line <= CaretLine) and (Body.EndLine >= CaretLine) and (Pos('.', Body.Name) > 0) then
+        ScopeType := Copy(Body.Name, 1, LastDelimiter('.', Body.Name) - 1);
+    end;
+  if ScopeType <> '' then
+  begin
+    var Context: TCodeContext;
+    Context.Lines := nil;
+    Context.Known := Known;
+    var Member := MemberOfIn(Context, ScopeType, Name);
+    if Assigned(Member) then
+      for var Outline in Known do
+        if Outline.FindType(Member.Parent.Name) = Member.Parent then
+          Exit(Found(Outline, Member, ATargetFile, ALine, AColumn));
+  end;
+  { a type, a unit routine (its declaration: the interface's, else the body), a variable or constant, an enum
+    value - this unit's first }
   for var Outline in Known do
   begin
     var TypeNode := Outline.FindType(Name);
@@ -4564,12 +4610,6 @@ begin
       for var Index := 0 to TypeNode.Count - 1 do
         if (TypeNode[Index].Kind = okEnumValue) and SameText(TypeNode[Index].Name, Name) then
           Exit(Found(Outline, TypeNode[Index], ATargetFile, ALine, AColumn));
-  { a member of a type of this unit used without a qualifier (inside its methods) }
-  if Length(Known) > 0 then
-    for var TypeNode in Known[0].Types do
-      for var Index := 0 to TypeNode.Count - 1 do
-        if SameText(TypeNode[Index].Name, Name) then
-          Exit(Found(Known[0], TypeNode[Index], ATargetFile, ALine, AColumn));
 end;
 
 procedure TIdeShell.GoToDeclaration;
@@ -4893,6 +4933,194 @@ begin
     var Added := CompletionUsesUnit(TSCCodeEditor(ASender), AKeyword);
     if Added <> '' then
       Log(SRes(@SUnitAdded, [Added]));
+  end;
+end;
+
+{ ATypeName is AOwner or descends from it (class(TBase) followed while known) }
+function IsTypeOrDescendant(const AContext: TCodeContext; const ATypeName, AOwner: string): Boolean;
+begin
+  var TypeName := ATypeName;
+  for var Step := 1 to 20 do
+  begin
+    if TypeName = '' then
+      Exit(False);
+    if SameText(TypeName, AOwner) then
+      Exit(True);
+    var Found: TOutlineNode := nil;
+    for var Outline in AContext.Known do
+      if Found = nil then
+        Found := Outline.FindType(TypeName);
+    if Found = nil then
+      Exit(False);
+    TypeName := '';
+    var Open := Pos('(', Found.Detail);
+    if Open > 0 then
+      TypeName := Trim(Copy(Found.Detail, Open + 1, MaxInt).Split([',', ')'])[0]);
+  end;
+  Result := False;
+end;
+
+function TIdeShell.RenameSpots(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition; out AOldName: string;
+  out AFormHandler: Boolean): TArray<TRenameSpot>;
+begin
+  Result := nil;
+  AOldName := '';
+  AFormHandler := False;
+  var DeclFile: string;
+  var DeclLine, DeclColumn: Integer;
+  var Node: TOutlineNode;
+  if not DeclarationAt(AEditor, APosition, DeclFile, DeclLine, DeclColumn, Node) or (Node = nil) then
+    Exit;
+  AOldName := Node.Name;
+  if Pos('.', AOldName) > 0 then
+    AOldName := Copy(AOldName, LastDelimiter('.', AOldName) + 1, MaxInt);
+  { a member of a class (record, interface), or a global name }
+  var Owner: TOutlineNode := nil;
+  if (Node.Kind in [okField, okMethod, okProperty, okConst]) and Assigned(Node.Parent) and
+    (Node.Parent.Kind in [okClass, okRecord, okInterface]) then
+    Owner := Node.Parent;
+  var DeclUnit := Outlines.Outline(DeclFile, UnitText(DeclFile)).UnitName;
+  if Assigned(Owner) then
+    for var Open in Designs do
+      if SameText(Open.Designed.FormClassName, Owner.Name) then
+        for var Index := 0 to Open.Designed.Events.Count - 1 do
+          if SameText(Open.Designed.Events.ValueFromIndex[Index], AOldName) then
+            AFormHandler := True;
+  for var FileName in SearchFiles('*.pas;*.dpr', FFolder) do
+  begin
+    var Context := ContextOfFile(FileName);
+    var Own := Context.Known[0];
+    var Tokens := Tokenize(string.Join(#10, Context.Lines));
+    for var Index := 0 to High(Tokens) do
+    begin
+      var Token := Tokens[Index];
+      if (Token.Kind <> tkIdentifier) or not SameText(Token.Text, AOldName) then
+        Continue;
+      var AfterDot := (Index > 0) and Tokens[Index - 1].IsWord('.');
+      var Before := if (Index > 1) and AfterDot then Tokens[Index - 2] else Default(TToken);
+      var Take := False;
+      if Owner = nil then
+        { a global name: bare, or after its unit's name }
+        Take := not AfterDot or ((Before.Kind = tkIdentifier) and SameText(Before.Text, DeclUnit))
+      else if SameText(ExpandFileName(FileName), ExpandFileName(DeclFile)) and (Token.Line >= Owner.Line) and
+        (Token.Line <= Owner.EndLine) then
+        { in the class's declaration }
+        Take := True
+      else if AfterDot and (Before.Kind = tkIdentifier) and IsTypeOrDescendant(Context, Before.Text, Owner.Name) and
+        (Index > 2) and not Tokens[Index - 3].IsWord('.') then
+        { TClass.Name (a method's heading, a class member's use) }
+        Take := True
+      else if AfterDot then
+      begin
+        { X.Name: X's type is the class or a descendant }
+        var LineText := Context.Lines[Token.Line - 1];
+        var Chain := ChainBefore(LineText, Token.Column - 1);
+        Take := IsTypeOrDescendant(Context, ChainTypeIn(Context, Chain, Token.Line), Owner.Name);
+      end
+      else
+        { bare, inside a method of the class or a descendant }
+        for var Routine := 0 to Own.Root.Count - 1 do
+        begin
+          var Body := Own.Root[Routine];
+          if (Body.Kind = okRoutine) and (Body.Line <= Token.Line) and (Body.EndLine >= Token.Line) and (Pos('.', Body.Name) > 0) and
+            IsTypeOrDescendant(Context, Copy(Body.Name, 1, LastDelimiter('.', Body.Name) - 1), Owner.Name) then
+            Take := True;
+        end;
+      if not Take then
+        Continue;
+      var Spot: TRenameSpot;
+      Spot.FileName := FileName;
+      Spot.Line := Token.Line;
+      Spot.Column := Token.Column;
+      Spot.Text := Trim(Context.Lines[Token.Line - 1]);
+      Result := Result + [Spot];
+    end;
+  end;
+end;
+
+function TIdeShell.ApplyRename(const ASpots: TArray<TRenameSpot>; const AOldName, ANewName: string; AFormHandler: Boolean): Integer;
+begin
+  Result := 0;
+  var Files := TStringList.Create;
+  try
+    Files.Sorted := True;
+    Files.Duplicates := dupIgnore;
+    for var Spot in ASpots do
+      Files.Add(Spot.FileName);
+    for var FileName in Files do
+    begin
+      var Lines := UnitText(FileName).Replace(#13#10, #10).Split([#10]);
+      { right to left, bottom to top: the columns before each change stay right }
+      for var Index := High(ASpots) downto 0 do
+      begin
+        var Spot := ASpots[Index];
+        if not SameText(Spot.FileName, FileName) or (Spot.Line > Length(Lines)) then
+          Continue;
+        var LineText := Lines[Spot.Line - 1];
+        if SameText(Copy(LineText, Spot.Column, Length(AOldName)), AOldName) then
+        begin
+          Lines[Spot.Line - 1] := Copy(LineText, 1, Spot.Column - 1) + ANewName + Copy(LineText, Spot.Column + Length(AOldName), MaxInt);
+          Inc(Result);
+        end;
+      end;
+      SetUnitText(FileName, string.Join(sLineBreak, Lines), False);
+    end;
+  finally
+    Files.Free;
+  end;
+  { the forms that name the method as a handler }
+  if AFormHandler then
+    for var Open in Designs do
+      for var Index := 0 to Open.Designed.Events.Count - 1 do
+        if SameText(Open.Designed.Events.ValueFromIndex[Index], AOldName) then
+        begin
+          Open.Designed.Events.ValueFromIndex[Index] := ANewName;
+          Open.Modified := True;
+        end;
+end;
+
+procedure TIdeShell.RenameCommand;
+begin
+  var Editor := ActiveEditor;
+  if Editor = nil then
+    Exit;
+  var OldName: string;
+  var FormHandler: Boolean;
+  var Spots := RenameSpots(Editor, Editor.TextPosition, OldName, FormHandler);
+  if Length(Spots) = 0 then
+  begin
+    Log(SRes(@SDeclarationNotFound));
+    Exit;
+  end;
+  if UI.Forms.Application.Unattended then
+    Exit;
+  { the new name over the places it changes (Delphi's refactoring preview) }
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdRefactorRename)), 560, 420);
+  try
+    var NameLabel := TSCLabel.Create(Dialog);
+    NameLabel.Parent := Dialog;
+    NameLabel.Caption := SRes(@SRenameNewName);
+    NameLabel.SetBounds(12, 12, 520, 20);
+    var NewName := TSCEdit.Create(Dialog);
+    NewName.Parent := Dialog;
+    NewName.Text := OldName;
+    NewName.SetBounds(12, 34, 520, 28);
+    var List := TSCListBox.Create(Dialog);
+    List.Parent := Dialog;
+    List.SetBounds(12, 72, 520, 250);
+    for var Spot in Spots do
+      List.Items.Add(Format('%s(%d): %s', [ExtractFileName(Spot.FileName), Spot.Line, Spot.Text]));
+    Dialog.ActiveControl := NewName;
+    DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    var Wanted := Trim(NewName.Text);
+    if not IsValidIdent(Wanted) or SameText(Wanted, OldName) and (Wanted = OldName) then
+      Exit;
+    var Changed := ApplyRename(Spots, OldName, Wanted, FormHandler);
+    Log(SRes(@SRenamed, [OldName, Wanted, Changed]));
+  finally
+    Dialog.Free;
   end;
 end;
 
@@ -6312,6 +6540,35 @@ begin
         var Tip := Shell.DeclarationTip(CompletionEditor, GetPosition(9, 11));
         Check('declaration tip', Tip.StartsWith('property TCircle.Radius: Integer') and Tip.Contains('Shapes.pas (5)'), Tip);
         CompletionEditor.Text := SavedShapes;
+      end;
+      { rename: TShape.Draw -> Render in its class, its body, a descendant's bare call, Main.Draw here and in another
+        unit; another unit's own global Draw stays }
+      var RenameEditor := Shell.EditorForFile(ExtractFilePath(MainFile) + 'Shapes.pas');
+      if Assigned(RenameEditor) then
+      begin
+        var SavedRename := RenameEditor.Text;
+        var OtherFile := ExtractFilePath(MainFile) + 'Other.pas';
+        TFile.WriteAllText(OtherFile, 'unit Other;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+          'uses Shapes;' + sLineBreak + 'procedure Draw;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+          'procedure Go;' + sLineBreak + 'begin' + sLineBreak + '  Main.Draw;' + sLineBreak + '  Draw;' + sLineBreak + 'end;' + sLineBreak + 'end.',
+          TEncoding.UTF8);
+        RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+          '  TShape = class' + sLineBreak + '    procedure Draw;' + sLineBreak + '  end;' + sLineBreak +
+          '  TCircle = class(TShape)' + sLineBreak + '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak +
+          'var' + sLineBreak + '  Main: TCircle;' + sLineBreak + 'implementation' + sLineBreak +
+          'procedure TShape.Draw;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+          'procedure TCircle.Fill;' + sLineBreak + 'begin' + sLineBreak + '  Draw;' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        var OldName: string;
+        var IsHandler: Boolean;
+        var Spots := Shell.RenameSpots(RenameEditor, GetPosition(16, 4), OldName, IsHandler);
+        var Changed := Shell.ApplyRename(Spots, OldName, 'Render', IsHandler);
+        var OtherText := TFile.ReadAllText(OtherFile, TEncoding.UTF8);
+        Check('rename', (OldName = 'Draw') and (Changed = 4) and RenameEditor.Text.Contains('    procedure Render;') and
+          RenameEditor.Text.Contains('procedure TShape.Render;') and RenameEditor.Text.Contains('  Render;' + sLineBreak + 'end;') and
+          OtherText.Contains('Main.Render;') and OtherText.Contains('procedure Draw;') and OtherText.Contains('  Draw;'),
+          Format('%s %d / %s', [OldName, Changed, OtherText.Replace(sLineBreak, ' | ')]));
+        TFile.Delete(OtherFile);
+        RenameEditor.Text := SavedRename;
       end;
       { Error Insight: a diagnostic in the open unit is a wavy underline there (and counted) }
       var Synthetic: TDiagnostic;

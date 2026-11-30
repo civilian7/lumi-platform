@@ -47,6 +47,8 @@ resourcestring
   SDeclarationNotFound = '선언을 찾지 못했습니다';
   SParameterHint = '매개변수 힌트';
   SUnitAdded = 'uses 에 %s 추가';
+  SRenameNewName = '새 이름(&N)';
+  SRenamed = '%s → %s, %d곳';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -173,7 +175,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..138] of TSCResStringItem = (
+  IdeStringItems: array[0..140] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -205,6 +207,8 @@ const
     (Res: @SDeclarationNotFound; Name: 'SDeclarationNotFound'),
     (Res: @SParameterHint; Name: 'SParameterHint'),
     (Res: @SUnitAdded; Name: 'SUnitAdded'),
+    (Res: @SRenameNewName; Name: 'SRenameNewName'),
+    (Res: @SRenamed; Name: 'SRenamed'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

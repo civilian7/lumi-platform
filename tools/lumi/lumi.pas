@@ -65,6 +65,8 @@ var
   { --progress: the program's compile tells each unit and its result as it goes ("progress: " lines on
     stdout, before the report) - an IDE's Compiling window reads them }
   ProgressMode: Boolean;
+  { --debug: line information for this build whatever lumi.json says (the IDE's debugger needs it) }
+  DebugBuild: Boolean;
   { set while the program itself compiles (not the library) }
   StreamCompiler: Boolean;
   { lumi check: Delphi's Syntax Check - the program compiled, not linked }
@@ -1608,6 +1610,7 @@ begin
     if Arg = '--json' then JsonOut := True
     else if Arg = '--fix' then FixMode := True
     else if Arg = '--progress' then ProgressMode := True
+    else if Arg = '--debug' then DebugBuild := True
     else ProjectDir := Arg;
   end;
   if ProjectDir = '' then ProjectDir := GetCurrentDir;
@@ -1632,6 +1635,8 @@ begin
   end;
   try
     LoadProject;
+    if DebugBuild then
+      ProjectDebugInfo := True;
     LoadSymbols;
     { --fix: apply the reported uses fixes and build again, a few rounds }
     Round := 0;

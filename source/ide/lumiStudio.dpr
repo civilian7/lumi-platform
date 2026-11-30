@@ -256,6 +256,18 @@ type
     { the platform library's symbols (upper-case name -> units), read once }
     LibrarySymbols: TStringList;
     NavBars: TArray<TNavBar>;
+    { the debugger (bin\lumidbg): its process, the events its reader thread hands over, the breakpoints
+      ("file|line", the file in lower case), where it stopped }
+    Debugger: TProcess;
+    DebugEvents: TThreadList;
+    DebugTimer: UI.Timers.TTimer;
+    DebugBreakpoints: TStringList;
+    DebugPaused: Boolean;
+    ExecutionFile: string;
+    ExecutionLine: Integer;
+    BuildForDebugging: Boolean;
+    CallStack: TSCListBox;
+    CallStackPlaces: TArray<TCodePlace>;
     History: TArray<TCodePlace>;
     HistoryIndex: Integer;
     LastBuildOk: Boolean;
@@ -355,6 +367,21 @@ type
     { the spots renamed (open units in their editors, the others on disk) and the forms' handlers; how many }
     function ApplyRename(const ASpots: TArray<TRenameSpot>; const AOldName, ANewName: string; AFormHandler: Boolean): Integer;
     procedure RenameCommand;
+    { Delphi's debugging: F9 runs under the debugger (built with line information), F5 a breakpoint on the
+      caret's line, F7 / F8 a step into / over, Ctrl+F2 the end; the line it stopped on and the breakpoints in
+      color, the call stack in its panel, the program's output in the messages }
+    procedure DebugRun;
+    procedure DebugSend(const AJson: string);
+    procedure DebugStep(AInto: Boolean);
+    procedure DebugStop;
+    procedure ToggleBreakpoint;
+    function HasBreakpoint(const AFile: string; ALine: Integer): Boolean;
+    procedure DebugTick(Sender: TObject);
+    procedure DebugEvent(const ALine: string);
+    procedure EditorLineColors(const ASender: TObject; const ALine: Integer; var AUseColors: Boolean; var AForeground: System.UITypes.TColor;
+      var ABackground: System.UITypes.TColor);
+    procedure CallStackDblClick(ASender: TObject; AIndex: Integer);
+    function DebugRunning: Boolean;
     { Delphi's Find Symbol (Ctrl+T): the project's types, routines and members in one list ("TX.Member",
       "Routine", with the unit), filtered as typed; the chosen one's place }
     function ProjectSymbols(out APlaces: TArray<TCodePlace>): TArray<string>;
@@ -793,6 +820,16 @@ begin
   Bookmarks := TSCListBox.Create(Self);
   Bookmarks.OnDblClickItem := BookmarkDblClick;
   NewPanel('bookmarks', Bookmarks, BottomDock);
+  CallStack := TSCListBox.Create(Self);
+  CallStack.OnDblClickItem := CallStackDblClick;
+  NewPanel('callstack', CallStack, BottomDock);
+  DebugBreakpoints := TStringList.Create;
+  DebugBreakpoints.CaseSensitive := False;
+  DebugEvents := TThreadList.Create;
+  DebugTimer := UI.Timers.TTimer.Create(Self);
+  DebugTimer.Interval := 50;
+  DebugTimer.OnTimer := DebugTick;
+  DebugTimer.Enabled := True;
   Structure := TSCTreeView.Create(Self);
   Palette := TIdeToolPalette.Create(Self);
   NewPanel('structure', Structure, LeftDock);
@@ -817,6 +854,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'terminal');
   BottomDock.Docking.DockPanel('output', daCenter, 'search');
   BottomDock.Docking.DockPanel('output', daCenter, 'bookmarks');
+  BottomDock.Docking.DockPanel('output', daCenter, 'callstack');
   LeftDock.Docking.Relayout;
   RightDock.Docking.Relayout;
   BottomDock.Docking.Relayout;
@@ -919,6 +957,25 @@ begin
       { as typing: Error Insight checks it after the pause }
       EditorChanged(Editor);
     end, 'editor', '', '', '{"type":"object","properties":{"path":{"type":"string"},"text":{"type":"string"}},"required":["text"]}', Self);
+  { the debugger through the open API (as F5 / F9 do it) }
+  RegisterCommand('debug.toggleBreakpoint', function: string begin Result := 'Toggle a breakpoint'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Editor := OpenFile(ACall.ArgText('path', ''));
+      if Editor = nil then
+        raise Exception.Create('no such file');
+      Editor.TextPosition := GetPosition(1, ACall.ArgInt('line', 1) - 1);
+      ToggleBreakpoint;
+    end, 'debug', '', '', '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"}},"required":["path","line"]}', Self);
+  RegisterCommand('debug.state', function: string begin Result := 'Debugger state'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Points := TJsonArray.Create;
+      for var Key in DebugBreakpoints do
+        Points.Add(Key);
+      ACall.ResultDoc := JsonObjectOf(['running', DebugRunning, 'paused', DebugPaused, 'file', ExecutionFile, 'line', ExecutionLine,
+        'breakpoints', Points]);
+    end, 'debug', '', '', '', Self);
   RegisterCommand('ide.build', function: string begin Result := 'Build and report'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -1158,6 +1215,7 @@ begin
     else if Panel.PanelId = 'errors' then Panel.Title := SRes(@SPanelErrors)
     else if Panel.PanelId = 'search' then Panel.Title := SRes(@SPanelSearchResults)
     else if Panel.PanelId = 'bookmarks' then Panel.Title := PlainCaption(SRes(@SCmdViewBookmarks))
+    else if Panel.PanelId = 'callstack' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugCallStack))
     else if Panel.PanelId = 'terminal' then Panel.Title := SRes(@SPanelTerminal)
     else if Panel.PanelId = 'structure' then Panel.Title := SRes(@SPanelStructure)
     else if Panel.PanelId = 'palette' then Panel.Title := SRes(@SPanelPalette);
@@ -1200,10 +1258,15 @@ begin
   else if AId = 'project.syntaxCheck' then Result := procedure begin SaveAll; BuildProject('check'); end
   else if (AId = 'project.compile') or (AId = 'project.build') then
     Result := procedure begin SaveAll; BuildProject; end
-  else if (AId = 'run.run') or (AId = 'run.withoutDebugging') then
-    { Delphi's F9: build, and when it built, run it (no debugger yet: both alike) }
+  else if AId = 'run.run' then
+    { Delphi's F9: under the debugger (paused: on) }
+    Result := procedure begin DebugRun; end
+  else if AId = 'run.withoutDebugging' then
     Result := procedure begin SaveAll; BuildProject; if LastBuildOk then RunProgram; end
-  else if AId = 'run.reset' then Result := procedure begin ResetProgram; end
+  else if AId = 'run.stepOver' then Result := procedure begin DebugStep(False); end
+  else if AId = 'run.traceInto' then Result := procedure begin DebugStep(True); end
+  else if AId = 'run.toggleBreakpoint' then Result := procedure begin ToggleBreakpoint; end
+  else if AId = 'run.reset' then Result := procedure begin if DebugRunning then DebugStop else ResetProgram; end
   { Edit: the active editor (Delete on a design deletes its selection) }
   else if AId = 'edit.alignToGrid' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelectionToGrid; end
   else if AId = 'edit.bringToFront' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.BringSelectionToFront; end
@@ -1249,6 +1312,7 @@ begin
   else if AId = 'file.saveAs' then Result := procedure begin SaveActiveAs; end
   else if AId = 'file.new.unit' then Result := procedure begin NewUnit; end
   else if (AId = 'file.new.form') or (AId = 'file.new.vclApp') then Result := procedure begin NewForm; end
+  else if AId = 'view.debug.callStack' then Result := procedure begin ShowBottomPanel('callstack'); end
   else if AId = 'view.bookmarks' then Result := procedure begin ShowBookmarks; end
   else if AId = 'view.findResults' then Result := procedure begin ShowBottomPanel('search'); end
   else if AId = 'view.messages' then Result := procedure begin ShowBottomPanel('output'); end
@@ -3730,6 +3794,7 @@ begin
   Result.OnChange := EditorChanged;
   Result.OnHoverInfo := EditorHoverInfo;
   Result.OnCompletionProposalInserted := CompletionInserted;
+  Result.OnCustomLineColors := EditorLineColors;
   if SameText(ExtractFileExt(AFileName), '.pas') or SameText(ExtractFileExt(AFileName), '.dpr') then
   begin
     var Bar := TNavBar.Create(Self);
@@ -3957,7 +4022,7 @@ begin
   var Report := '';
   var Folder := FFolder;
   if UI.Forms.Application.Unattended then
-    RunCommand(Lumi, [ACommand, Folder, '--json'], Report, [poNoConsole])
+    RunCommand(Lumi, if BuildForDebugging then [ACommand, Folder, '--json', '--debug'] else [ACommand, Folder, '--json'], Report, [poNoConsole])
   else
   begin
     { Delphi's Compiling window: the build runs beside it, telling each unit (lumi --progress) }
@@ -4039,6 +4104,8 @@ begin
               Process.Parameters.Add(Folder);
               Process.Parameters.Add('--json');
               Process.Parameters.Add('--progress');
+              if BuildForDebugging then
+                Process.Parameters.Add('--debug');
               Process.Options := [poUsePipes, poStderrToOutPut, poNoConsole];
               Process.Execute;
               Watch.ProcessId := Process.ProcessID;
@@ -5915,6 +5982,268 @@ begin
   end;
 end;
 
+function TIdeShell.DebugRunning: Boolean;
+begin
+  Result := Assigned(Debugger) and Debugger.Running;
+end;
+
+procedure TIdeShell.DebugSend(const AJson: string);
+begin
+  if not DebugRunning then
+    Exit;
+  var Line := UTF8Encode(AJson + #10);
+  Debugger.Input.Write(Line[1], Length(Line));
+end;
+
+function TIdeShell.HasBreakpoint(const AFile: string; ALine: Integer): Boolean;
+begin
+  Result := DebugBreakpoints.IndexOf(LowerCase(AFile) + '|' + IntToStr(ALine)) >= 0;
+end;
+
+{ a JSON string's text: the quotes and the backslashes }
+function JsonQuote(const AText: string): string;
+begin
+  Result := '"' + AText.Replace('\', '\\').Replace('"', '\"') + '"';
+end;
+
+procedure TIdeShell.ToggleBreakpoint;
+begin
+  var Editor := ActiveEditor;
+  if (Editor = nil) or (Tabs.ActivePage = nil) then
+    Exit;
+  var FileName := Tabs.ActivePage.Hint;
+  var Line := Editor.TextPosition.Line + 1;
+  var Key := LowerCase(FileName) + '|' + IntToStr(Line);
+  var Index := DebugBreakpoints.IndexOf(Key);
+  if Index >= 0 then
+  begin
+    DebugBreakpoints.Delete(Index);
+    DebugSend('{"cmd":"clear","file":' + JsonQuote(ExtractFileName(FileName)) + ',"line":' + IntToStr(Line) + '}');
+  end
+  else
+  begin
+    DebugBreakpoints.Add(Key);
+    DebugSend('{"cmd":"break","file":' + JsonQuote(ExtractFileName(FileName)) + ',"line":' + IntToStr(Line) + '}');
+  end;
+  Editor.Invalidate;
+end;
+
+procedure TIdeShell.DebugRun;
+begin
+  { paused: on }
+  if DebugRunning then
+  begin
+    if DebugPaused then
+    begin
+      DebugPaused := False;
+      ExecutionFile := '';
+      DebugSend('{"cmd":"continue"}');
+      for var Index := 0 to Tabs.PageCount - 1 do
+        Tabs.Pages[Index].Invalidate;
+    end;
+    Exit;
+  end;
+  SaveAll;
+  BuildForDebugging := True;
+  try
+    BuildProject;
+  finally
+    BuildForDebugging := False;
+  end;
+  if not LastBuildOk or (LastOutput = '') then
+    Exit;
+  var Lumi := GetEnvironmentVariable('LUMI');
+  if Lumi = '' then
+    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  FreeAndNil(Debugger);
+  Debugger := TProcess.Create(nil);
+  Debugger.Executable := ExtractFilePath(Lumi) + 'lumidbg.exe';
+  Debugger.Parameters.Add('run');
+  Debugger.Parameters.Add(LastOutput);
+  Debugger.Options := [poUsePipes, poNoConsole];
+  Debugger.Execute;
+  { its events, line by line, to the timer }
+  var Source := Debugger;
+  var Events := DebugEvents;
+  TThread.CreateAnonymousThread(
+    procedure
+    begin
+      var Pending: RawByteString := '';
+      var Chunk: array[0..4095] of Byte;
+      while True do
+      begin
+        var Count := Source.Output.Read(Chunk, SizeOf(Chunk));
+        if Count <= 0 then
+          Break;
+        var Part: RawByteString;
+        SetString(Part, PAnsiChar(@Chunk[0]), Count);
+        Pending := Pending + Part;
+        while Pos(#10, Pending) > 0 do
+        begin
+          var Line := UTF8Decode(TrimRight(Copy(Pending, 1, Pos(#10, Pending) - 1)));
+          Delete(Pending, 1, Pos(#10, Pending));
+          var List := Events.LockList;
+          try
+            List.Add(Pointer(NewStr(Line)));
+          finally
+            Events.UnlockList;
+          end;
+        end;
+      end;
+    end).Start;
+  Log(SRes(@SDebugStarted, [ExtractFileName(LastOutput)]));
+end;
+
+procedure TIdeShell.DebugStep(AInto: Boolean);
+begin
+  if not DebugRunning then
+  begin
+    DebugRun;
+    Exit;
+  end;
+  if DebugPaused then
+  begin
+    DebugPaused := False;
+    DebugSend(if AInto then '{"cmd":"step"}' else '{"cmd":"next"}');
+  end;
+end;
+
+procedure TIdeShell.DebugStop;
+begin
+  if DebugRunning then
+    DebugSend('{"cmd":"stop"}');
+end;
+
+procedure TIdeShell.DebugTick(Sender: TObject);
+begin
+  var Lines: TArray<string> := nil;
+  var List := DebugEvents.LockList;
+  try
+    for var Index := 0 to List.Count - 1 do
+    begin
+      Lines := Lines + [PString(List[Index])^];
+      DisposeStr(PString(List[Index]));
+    end;
+    List.Clear;
+  finally
+    DebugEvents.UnlockList;
+  end;
+  for var Line in Lines do
+    DebugEvent(Line);
+end;
+
+procedure TIdeShell.DebugEvent(const ALine: string);
+begin
+  var Event := ParseJsonObject(ALine);
+  if Event = nil then
+    Exit;
+  try
+    var Kind := Event.S['event'];
+    if Kind = 'ready' then
+    begin
+      { the breakpoints, then on }
+      for var Key in DebugBreakpoints do
+      begin
+        var Bar := Pos('|', Key);
+        DebugSend('{"cmd":"break","file":' + JsonQuote(ExtractFileName(Copy(Key, 1, Bar - 1))) + ',"line":' +
+          Copy(Key, Bar + 1, MaxInt) + '}');
+      end;
+      DebugSend('{"cmd":"continue"}');
+    end
+    else if Kind = 'stopped' then
+    begin
+      DebugPaused := True;
+      ExecutionLine := Event.I['line'];
+      ExecutionFile := Event.S['file'];
+      { the unit: the project's file of that name (the line table may hold another path) }
+      var Found := ExecutionFile;
+      for var Candidate in SearchFiles('*.pas;*.dpr', FFolder) do
+        if SameText(ExtractFileName(Candidate), ExtractFileName(ExecutionFile)) then
+          Found := Candidate;
+      ExecutionFile := Found;
+      if FileExists(Found) and (ExecutionLine > 0) then
+      begin
+        var Editor := OpenFile(Found);
+        if Assigned(Editor) then
+        begin
+          Editor.TextPosition := GetPosition(1, ExecutionLine - 1);
+          Editor.Invalidate;
+        end;
+      end;
+      DebugSend('{"cmd":"stack"}');
+      Log(SRes(@SDebugStopped, [ExtractFileName(Found), ExecutionLine]));
+    end
+    else if Kind = 'stack' then
+    begin
+      CallStack.Items.Clear;
+      CallStackPlaces := nil;
+      var Frames := Event.A['frames'];
+      for var Index := 0 to Frames.Count - 1 do
+      begin
+        var Frame := Frames.O[Index];
+        var Place: TCodePlace;
+        Place.FileName := Frame.S['file'];
+        Place.Line := Frame.I['line'];
+        Place.Column := 1;
+        for var Candidate in SearchFiles('*.pas;*.dpr', FFolder) do
+          if SameText(ExtractFileName(Candidate), ExtractFileName(Place.FileName)) then
+            Place.FileName := Candidate;
+        CallStackPlaces := CallStackPlaces + [Place];
+        CallStack.Items.Add(if Frame.B['known'] then Format('%s(%d)', [ExtractFileName(Place.FileName), Place.Line]) else Frame.S['address']);
+      end;
+      ShowBottomPanel('callstack');
+    end
+    else if Kind = 'output' then
+      Log(TrimRight(Event.S['text']))
+    else if Kind = 'exception' then
+      Log(SRes(@SDebugException, [Event.S['code'], Event.S['address']]))
+    else if Kind = 'error' then
+      Log(Event.S['message'])
+    else if Kind = 'exited' then
+    begin
+      DebugPaused := False;
+      ExecutionFile := '';
+      CallStack.Items.Clear;
+      Log(SRes(@SLogRunEnded, [ExtractFileName(LastOutput), Event.I['code']]));
+      for var Index := 0 to Tabs.PageCount - 1 do
+        Tabs.Pages[Index].Invalidate;
+    end;
+  finally
+    Event.Free;
+  end;
+end;
+
+procedure TIdeShell.EditorLineColors(const ASender: TObject; const ALine: Integer; var AUseColors: Boolean; var AForeground: System.UITypes.TColor;
+  var ABackground: System.UITypes.TColor);
+begin
+  { the editor's file }
+  var FileName := '';
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] = ASender) then
+      FileName := Tabs.Pages[Index].Hint;
+  if FileName = '' then
+    Exit;
+  { the line it stopped on: blue; a breakpoint's: red (Delphi's) }
+  if DebugPaused and (ALine + 1 = ExecutionLine) and SameText(FileName, ExecutionFile) then
+  begin
+    AUseColors := True;
+    AForeground := System.UITypes.TColor($FFFFFF);
+    ABackground := System.UITypes.TColor($B0582A);
+  end
+  else if HasBreakpoint(FileName, ALine + 1) then
+  begin
+    AUseColors := True;
+    AForeground := System.UITypes.TColor($FFFFFF);
+    ABackground := System.UITypes.TColor($3030C8);
+  end;
+end;
+
+procedure TIdeShell.CallStackDblClick(ASender: TObject; AIndex: Integer);
+begin
+  if (AIndex >= 0) and (AIndex <= High(CallStackPlaces)) and FileExists(CallStackPlaces[AIndex].FileName) then
+    GoToPlace(CallStackPlaces[AIndex]);
+end;
+
 procedure TIdeShell.FindUnitCommand;
 begin
   var Editor := ActiveEditor;
@@ -7034,8 +7363,49 @@ begin
         Check('structure goes to the line', ShapesEditor.TextPosition.Line = ShapeNode.Children[0].Tag - 1,
           Format('line %d, node %d', [ShapesEditor.TextPosition.Line + 1, ShapeNode.Children[0].Tag]));
       end;
-      { F9: build and run - the program runs and its exit code comes back }
-      ExecuteCommand('run.run');
+      { F9 under the debugger: a breakpoint on Hello.pas's WriteLn line - it stops there, then runs on to its end }
+      var HelloEditor := Shell.EditorForFile(MainFile);
+      if Assigned(HelloEditor) then
+      begin
+        var WriteLine := -1;
+        for var Index := 0 to HelloEditor.Lines.Count - 1 do
+          if (WriteLine < 0) and HelloEditor.Lines[Index].Contains('WriteLn(') then
+            WriteLine := Index;
+        var PageBeforeDebug := Shell.Tabs.ActivePage;
+        Shell.Tabs.ActivePage := HelloEditor.Parent as TSCPageTabSheet;
+        HelloEditor.TextPosition := GetPosition(1, WriteLine);
+        Shell.ToggleBreakpoint;
+        ExecuteCommand('run.run');
+        var DebugUntil := GetTickCount64 + 30000;
+        while not Shell.DebugPaused and Shell.DebugRunning and (GetTickCount64 < DebugUntil) do
+        begin
+          Application.ProcessMessages;
+          Sleep(20);
+        end;
+        var StoppedAt := Shell.ExecutionLine;
+        var StackShown := False;
+        var StackUntil := GetTickCount64 + 5000;
+        while (Shell.CallStack.Items.Count = 0) and (GetTickCount64 < StackUntil) do
+        begin
+          Application.ProcessMessages;
+          Sleep(20);
+        end;
+        StackShown := Shell.CallStack.Items.Count > 0;
+        ExecuteCommand('run.run');
+        while Shell.DebugRunning and (GetTickCount64 < DebugUntil + 10000) do
+        begin
+          Application.ProcessMessages;
+          Sleep(20);
+        end;
+        Shell.DebugTick(nil);
+        Check('debugger in the IDE', (WriteLine >= 0) and (StoppedAt = WriteLine + 1) and StackShown and not Shell.DebugRunning,
+          Format('line %d, stopped %d, stack %s, running %s', [WriteLine + 1, StoppedAt, BoolToStr(StackShown, True), BoolToStr(Shell.DebugRunning, True)]));
+        Shell.ToggleBreakpoint;
+        Shell.Tabs.ActivePage := PageBeforeDebug;
+        Shell.EditorTabChanged(Shell.Tabs, 0);
+      end;
+      { run without debugging: the program runs and its exit code comes back }
+      ExecuteCommand('run.withoutDebugging');
       var RunUntil := GetTickCount64 + 20000;
       while Assigned(Shell.Running) and (GetTickCount64 < RunUntil) do
       begin

@@ -482,6 +482,13 @@ type
     { Introduce Field: the selected expression set into a new private field of the method's class on the line
       above ("FName := ..."), the field in its place; its type from the expression }
     function IntroduceField(AEditor: TSCCodeEditor; const AName: string): Boolean;
+    { the class the caret is in (its declaration, or one of its methods' bodies) }
+    function ClassAtCaret(AEditor: TSCCodeEditor; AOutline: TOutline): TOutlineNode;
+    { Extract Interface: the class's public methods into IName (a GUID of its own) above it; the class implements it }
+    function ExtractInterface(AEditor: TSCCodeEditor; const AName: string): Boolean;
+    { Pull Members Up / Push Members Down: the method at the caret (its declaration line) into the ancestor (the one
+      subclass) in this unit, the same visibility; its body's heading named for that class }
+    function MoveMember(AEditor: TSCCodeEditor; AUp: Boolean): Boolean;
     procedure DeclareCommand(AField: Boolean);
     { a name chosen from the completion list that one other unit declares: that unit into uses (Delphi);
       not a member after a dot, nor a name this unit declares; the unit added, or '' }
@@ -1457,6 +1464,15 @@ begin
         IntroduceVariable(ActiveEditor, Trim(Name));
     end
   else if AId = 'refactor.inlineVariable' then Result := procedure begin InlineVariable(ActiveEditor); end
+  else if AId = 'refactor.extractInterface' then
+    Result := procedure
+    begin
+      var Name := 'IExtracted';
+      if Assigned(ActiveEditor) and SCInputQuery(PlainCaption(SRes(@SCmdRefactorExtractInterface)), SRes(@SPromptInterfaceName), Name) then
+        ExtractInterface(ActiveEditor, Trim(Name));
+    end
+  else if AId = 'refactor.pullMembersUp' then Result := procedure begin MoveMember(ActiveEditor, True); end
+  else if AId = 'refactor.pushMembersDown' then Result := procedure begin MoveMember(ActiveEditor, False); end
   else if AId = 'refactor.introduceField' then
     Result := procedure
     begin
@@ -6278,6 +6294,205 @@ begin
   end;
 end;
 
+function TIdeShell.ClassAtCaret(AEditor: TSCCodeEditor; AOutline: TOutline): TOutlineNode;
+begin
+  Result := nil;
+  var Line := AEditor.TextPosition.Line + 1;
+  for var Node in AOutline.Types do
+    if (Node.Kind = okClass) and (Node.Line <= Line) and (Node.EndLine >= Line) then
+      Result := Node;
+  if Assigned(Result) then
+    Exit;
+  for var Index := 0 to AOutline.Root.Count - 1 do
+  begin
+    var Body := AOutline.Root[Index];
+    if (Body.Kind = okRoutine) and (Body.Line <= Line) and (Body.EndLine >= Line) and (Pos('.', Body.Name) > 0) then
+      Result := AOutline.FindType(Copy(Body.Name, 1, LastDelimiter('.', Body.Name) - 1));
+  end;
+  if Assigned(Result) and (Result.Kind <> okClass) then
+    Result := nil;
+end;
+
+{ a method's declaration as an interface takes it: no override, virtual, abstract, reintroduce, dynamic }
+function InterfaceDeclaration(const ALine: string): string;
+begin
+  Result := Trim(ALine);
+  for var Directive in ['override', 'virtual', 'abstract', 'reintroduce', 'dynamic', 'final'] do
+  begin
+    var Lower := LowerCase(Result);
+    var At := Pos('; ' + Directive + ';', Lower);
+    while At > 0 do
+    begin
+      System.Delete(Result, At, Length(Directive) + 2);
+      Lower := LowerCase(Result);
+      At := Pos('; ' + Directive + ';', Lower);
+    end;
+  end;
+end;
+
+function TIdeShell.ExtractInterface(AEditor: TSCCodeEditor; const AName: string): Boolean;
+begin
+  Result := False;
+  if (AEditor = nil) or not IsValidIdent(AName) then
+    Exit;
+  var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  var Outline := ParseOutline(string.Join(#10, Lines));
+  try
+    var ClassNode := ClassAtCaret(AEditor, Outline);
+    if ClassNode = nil then
+      Exit;
+    var ClassLine := ClassNode.Line - 1;
+    var Indent := Copy(Lines[ClassLine], 1, Length(Lines[ClassLine]) - Length(TrimLeft(Lines[ClassLine])));
+    var Methods: TArray<string> := nil;
+    for var Index := 0 to ClassNode.Count - 1 do
+    begin
+      var Member := ClassNode[Index];
+      var Text := Trim(Lines[Member.Line - 1]);
+      if (Member.Kind = okMethod) and (Member.Visibility in [vNone, vPublic, vPublished]) and not Member.IsClassMember and
+        (Text.StartsWith('procedure') or Text.StartsWith('function')) then
+        Methods := Methods + [Indent + '  ' + InterfaceDeclaration(Text)];
+    end;
+    if Methods = nil then
+      Exit;
+    var Guid: TGUID;
+    CreateGUID(Guid);
+    var Block: TArray<string> := [Indent + AName + ' = interface', Indent + '  [''' + GUIDToString(Guid) + ''']'];
+    Block := Block + Methods + [Indent + 'end;', ''];
+    { the class implements it: after its ancestor, else TInterfacedObject first }
+    var Heading := Lines[ClassLine];
+    var Close := Pos(')', Heading);
+    if (Pos('(', Heading) > 0) and (Close > 0) then
+      Lines[ClassLine] := Copy(Heading, 1, Close - 1) + ', ' + AName + Copy(Heading, Close, MaxInt)
+    else
+    begin
+      var At := Pos('class', LowerCase(Heading));
+      Lines[ClassLine] := Copy(Heading, 1, At + 4) + '(TInterfacedObject, ' + AName + ')' + Copy(Heading, At + 5, MaxInt);
+    end;
+    Insert(Block, Lines, ClassLine);
+    ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
+    Result := True;
+  finally
+    Outline.Free;
+  end;
+end;
+
+function TIdeShell.MoveMember(AEditor: TSCCodeEditor; AUp: Boolean): Boolean;
+const
+  VisibilityWords: array[TVisibility] of string = ('', 'private', 'strict private', 'protected', 'strict protected', 'public',
+    'published');
+begin
+  Result := False;
+  if AEditor = nil then
+    Exit;
+  var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  var Outline := ParseOutline(string.Join(#10, Lines));
+  try
+    var Source := ClassAtCaret(AEditor, Outline);
+    if Source = nil then
+      Exit;
+    { the method whose declaration the caret is on }
+    var Member: TOutlineNode := nil;
+    for var Index := 0 to Source.Count - 1 do
+      if (Source[Index].Kind = okMethod) and (Source[Index].Line = AEditor.TextPosition.Line + 1) then
+        Member := Source[Index];
+    if Member = nil then
+      Exit;
+    var Declaration := Lines[Member.Line - 1];
+    if AUp and (Pos('override', LowerCase(Declaration)) > 0) then
+    begin
+      Log(SRes(@SMoveMemberOverride, [Member.Name]));
+      Exit;
+    end;
+    { the target: the ancestor (class(TBase...)), or the one subclass in this unit }
+    var Target: TOutlineNode := nil;
+    if AUp then
+    begin
+      var Head := Source.Detail;
+      var Open := Pos('(', Head);
+      if Open > 0 then
+      begin
+        var Base := Copy(Head, Open + 1, MaxInt);
+        var Stop := 1;
+        while (Stop <= Length(Base)) and CharInSet(Base[Stop], ['A'..'Z', 'a'..'z', '0'..'9', '_', '.']) do
+          Inc(Stop);
+        Target := Outline.FindType(Copy(Base, 1, Stop - 1));
+      end;
+    end
+    else
+    begin
+      var Count := 0;
+      for var Node in Outline.Types do
+        if (Node.Kind = okClass) and (Node <> Source) and LowerCase(Node.Detail).Replace(' ', '').StartsWith('class(' + LowerCase(Source.Name)) then
+        begin
+          Target := Node;
+          Inc(Count);
+        end;
+      if Count <> 1 then
+        Target := nil;
+    end;
+    if (Target = nil) or (Target.Kind <> okClass) then
+    begin
+      Log(SRes(@SMoveMemberNoTarget, [Member.Name]));
+      Exit;
+    end;
+    var TargetLine := Target.Line - 1;
+    var TargetIndent := Copy(Lines[TargetLine], 1, Length(Lines[TargetLine]) - Length(TrimLeft(Lines[TargetLine])));
+    { where in the target: the end of its section of the same visibility, else a new section before its end }
+    var Word := VisibilityWords[Member.Visibility];
+    if Word = '' then
+      Word := 'public';
+    var SectionAt := -1;
+    for var LineIndex := TargetLine + 1 to Target.EndLine - 2 do
+      if SameText(Trim(Lines[LineIndex]), Word) then
+        SectionAt := LineIndex;
+    var Added: TArray<string>;
+    var InsertAt: Integer;
+    var Moved := TargetIndent + '  ' + TrimLeft(Declaration);
+    if SectionAt >= 0 then
+    begin
+      InsertAt := SectionAt + 1;
+      while (InsertAt < Target.EndLine - 1) and not SameText(Trim(Lines[InsertAt]), 'private') and
+        not SameText(Trim(Lines[InsertAt]), 'protected') and not SameText(Trim(Lines[InsertAt]), 'public') and
+        not SameText(Trim(Lines[InsertAt]), 'published') and not Trim(Lines[InsertAt]).StartsWith('strict') do
+        Inc(InsertAt);
+      Added := [Moved];
+    end
+    else
+    begin
+      InsertAt := Target.EndLine - 1;
+      Added := [TargetIndent + Word, Moved];
+    end;
+    { the body's heading: TSource.Name -> TTarget.Name }
+    for var Index := 0 to Outline.Root.Count - 1 do
+    begin
+      var Body := Outline.Root[Index];
+      if (Body.Kind = okRoutine) and SameText(Body.Name, Source.Name + '.' + Member.Name) then
+      begin
+        var Heading := Lines[Body.Line - 1];
+        var At := Pos(LowerCase(Source.Name + '.'), LowerCase(Heading));
+        if At > 0 then
+          Lines[Body.Line - 1] := Copy(Heading, 1, At - 1) + Target.Name + '.' + Copy(Heading, At + Length(Source.Name) + 1, MaxInt);
+      end;
+    end;
+    { out of the source, into the target (the later line first, so the earlier index holds) }
+    var From := Member.Line - 1;
+    if InsertAt > From then
+    begin
+      Insert(Added, Lines, InsertAt);
+      System.Delete(Lines, From, 1);
+    end
+    else
+    begin
+      System.Delete(Lines, From, 1);
+      Insert(Added, Lines, InsertAt);
+    end;
+    ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
+    Result := True;
+  finally
+    Outline.Free;
+  end;
+end;
+
 function TIdeShell.IntroduceField(AEditor: TSCCodeEditor; const AName: string): Boolean;
 begin
   Result := False;
@@ -9328,6 +9543,30 @@ begin
         var FieldText := RenameEditor.Text;
         Check('introduce field', FieldIntroduced and FieldText.Contains('  private' + sLineBreak + '    FDiameter: Integer;') and
           FieldText.Contains('  FDiameter := Radius * 2;' + sLineBreak + '  Show(FDiameter);'), FieldText.Replace(sLineBreak, ' | '));
+        { extract interface, then pull a method up into the ancestor and push it down again }
+        RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+          '  TShape = class' + sLineBreak + '  public' + sLineBreak + '    procedure Draw;' + sLineBreak + '  end;' + sLineBreak +
+          '  TCircle = class(TShape)' + sLineBreak + '  private' + sLineBreak + '    procedure Helper;' + sLineBreak + '  public' + sLineBreak +
+          '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak + 'procedure TShape.Draw;' + sLineBreak +
+          'begin' + sLineBreak + 'end;' + sLineBreak + 'procedure TCircle.Helper;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+          'procedure TCircle.Fill;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        RenameEditor.TextPosition := GetPosition(5, 11);
+        var PulledUp := Shell.MoveMember(RenameEditor, True);
+        var PulledText := RenameEditor.Text;
+        { Fill now TShape's (line 7, after Draw) }
+        RenameEditor.TextPosition := GetPosition(5, 6);
+        var PushedDown := Shell.MoveMember(RenameEditor, False);
+        var PushedText := RenameEditor.Text;
+        Check('pull up and push down', PulledUp and PulledText.Contains('    procedure Draw;' + sLineBreak + '    procedure Fill;' + sLineBreak +
+          '  end;') and PulledText.Contains('procedure TShape.Fill;') and PushedDown and PushedText.Contains('  public' + sLineBreak +
+          '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak + 'implementation') and PushedText.Contains('procedure TCircle.Fill;'),
+          PulledText.Replace(sLineBreak, ' | ') + ' // ' + PushedText.Replace(sLineBreak, ' | '));
+        RenameEditor.TextPosition := GetPosition(5, 4);
+        var InterfaceMade := Shell.ExtractInterface(RenameEditor, 'IShape');
+        var InterfaceText := RenameEditor.Text;
+        Check('extract interface', InterfaceMade and InterfaceText.Contains('  IShape = interface') and
+          InterfaceText.Contains('    procedure Draw;' + sLineBreak + '  end;' + sLineBreak + sLineBreak + '  TShape = class(TInterfacedObject, IShape)'),
+          InterfaceText.Replace(sLineBreak, ' | '));
         { safe delete: Used is called by Unused - it stays; Unused goes with its declaration }
         RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'procedure Used;' + sLineBreak +
           'procedure Unused;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Used;' + sLineBreak + 'begin' + sLineBreak +

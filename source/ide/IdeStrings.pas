@@ -75,6 +75,9 @@ resourcestring
   SSafeDeleteUsed = '%s 은(는) %d곳에서 쓰여 지우지 않았습니다(처음: %s)';
   SSafeDeleted = '%s 을(를) 지웠습니다';
   SIntroduceFieldNoType = '%s 의 형을 알 수 없어 필드를 만들지 않았습니다';
+  SPromptInterfaceName = '인터페이스 이름';
+  SMoveMemberOverride = '%s 은(는) override 라 상위 클래스로 올릴 수 없습니다';
+  SMoveMemberNoTarget = '%s 을(를) 옮길 클래스가 이 유닛에 없습니다';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -201,7 +204,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..166] of TSCResStringItem = (
+  IdeStringItems: array[0..169] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -261,6 +264,9 @@ const
     (Res: @SSafeDeleteUsed; Name: 'SSafeDeleteUsed'),
     (Res: @SSafeDeleted; Name: 'SSafeDeleted'),
     (Res: @SIntroduceFieldNoType; Name: 'SIntroduceFieldNoType'),
+    (Res: @SPromptInterfaceName; Name: 'SPromptInterfaceName'),
+    (Res: @SMoveMemberOverride; Name: 'SMoveMemberOverride'),
+    (Res: @SMoveMemberNoTarget; Name: 'SMoveMemberNoTarget'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

@@ -124,17 +124,25 @@ check(at_types and at_types.get('line') == types_line, 'debugger: stops in anoth
 send({'cmd': 'locals'})
 shown = {v['name']: v['value'] for v in (wait('locals') or {}).get('variables', [])}
 expected = {'Count': '3', 'Ratio': '1.5', 'Flag': 'True', 'Name': "'Seoul'", 'Kind': 'ckGreen', 'Point': '(X: 10; Y: 20)',
-            'Box': "TBox(Width: 7; Title: 'box')", 'Numbers': '(1, 2, 3)', 'Letter': "'L'"}
+            'Box': "TBox(Width: 7; Title: 'box')", 'Numbers': '(1, 2, 3)', 'Letter': "'L'",
+            'List': '(5, 6)'}
 wrong = {k: shown.get(k) for k, v in expected.items() if shown.get(k) != v}
 check(not wrong, 'debugger: locals of each kind', (wrong, shown))
 results = {}
-for expr in ('Counter', 'Box.Title', 'Point.Y', 'Numbers[2]', 'Total', 'Nothing'):
+for expr in ('Counter', 'Box.Title', 'Point.Y', 'Numbers[2]', 'Total', 'Nothing', 'List[1]'):
     send({'cmd': 'eval', 'expr': expr, 'id': expr})
     answer = wait('value')
     results[expr] = answer and (answer.get('value') if answer.get('ok') else 'error:' + answer.get('error', ''))
 check(results.get('Counter') == '41' and results.get('Box.Title') == "'box'" and results.get('Point.Y') == '20' and
-      results.get('Numbers[2]') == '3' and results.get('Total') == '7' and str(results.get('Nothing')).startswith('error:'),
+      results.get('Numbers[2]') == '3' and results.get('Total') == '7' and str(results.get('Nothing')).startswith('error:') and results.get('List[1]') == '6',
       'debugger: evaluates names, fields, elements, globals of other units', results)
+changed = {}
+for expr, value in (('Count', '9'), ('Kind', 'ckBlue'), ('Flag', 'False'), ('Ratio', '2.25'), ('Name', "'x'")):
+    send({'cmd': 'set', 'expr': expr, 'value': value, 'id': expr})
+    answer = wait('value')
+    changed[expr] = answer and (answer.get('value') if answer.get('ok') else 'error')
+check(changed == {'Count': '9', 'Kind': 'ckBlue', 'Flag': 'False', 'Ratio': '2.25', 'Name': 'error'},
+      'debugger: changes values (not a string)', changed)
 send({'cmd': 'out'})
 returned = wait('stopped')
 check(returned and returned.get('file', '').endswith('Debuggee.pas') and returned.get('line') in (27, 28), 'debugger: runs until the routine returns',

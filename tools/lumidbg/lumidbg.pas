@@ -9,6 +9,7 @@ program lumidbg;
   Commands: {"cmd":"break","file":"X.pas","line":12}  {"cmd":"clear","file":..,"line":..}  {"cmd":"continue"}
             {"cmd":"next"} (step over)  {"cmd":"step"} (step into)  {"cmd":"stack"}  {"cmd":"locals","frame":0}
             {"cmd":"eval","expr":"Box.Title","frame":0,"id":..}  {"cmd":"runto","file":..,"line":..}
+            {"cmd":"set","expr":"Count","value":"5","id":..}  {"cmd":"out"}
             {"cmd":"break","file":..,"line":..,"condition":"Count > 2"}  {"cmd":"pause"}  {"cmd":"stop"}
   Events:   {"event":"breakpoint","file":..,"line":..,"verified":true}  {"event":"stopped","reason":..,"file":..,
             "line":..}  {"event":"stack","frames":[{"file":..,"line":..,"address":..}]}  {"event":"exception",
@@ -200,6 +201,12 @@ function ReadMemory(AAddress: UInt64; ABuffer: Pointer; ASize: Integer): Boolean
 begin
   var Done: PtrUInt := 0;
   Result := ReadProcessMemory(Process, Pointer(AAddress), ABuffer, ASize, Done) and (Done = PtrUInt(ASize));
+end;
+
+function WriteMemory(AAddress: UInt64; ABuffer: Pointer; ASize: Integer): Boolean;
+begin
+  var Done: PtrUInt := 0;
+  Result := WriteProcessMemory(Process, Pointer(AAddress), ABuffer, ASize, Done) and (Done = PtrUInt(ASize));
 end;
 
 procedure WriteByte(AAddress: UInt64; AValue: Byte);
@@ -564,7 +571,10 @@ end;
 procedure EnsureVariables;
 begin
   if Variables = nil then
+  begin
     Variables := TDebugInfo.Create(Lines, @ReadMemory);
+    Variables.Write := @WriteMemory;
+  end;
   Variables.LoadOffset := LoadOffset;
 end;
 
@@ -660,6 +670,23 @@ begin
     var Name := Command.Get('cmd', '');
     if Name = 'break' then
       SetBreakpoint(Command.Get('file', ''), Command.Get('line', 0), Command.Get('condition', ''))
+    else if Name = 'set' then
+    begin
+      { a new value; the answer as for eval (the value read back) }
+      if Stopped then
+      begin
+        EnsureVariables;
+        var Registers: TRegisters;
+        var Error := 'no frame';
+        var Frame := Command.Get('frame', 0);
+        if FrameRegisters(Frame, Registers) and Variables.Assign(Command.Get('expr', ''), Command.Get('value', ''), Registers[16], Registers,
+          Error) then
+          EmitValue(Command.Get('expr', ''), Frame, Command.Get('id', ''))
+        else
+          Emit(TJSONObject.Create(['event', 'value', 'expr', Command.Get('expr', ''), 'id', Command.Get('id', ''), 'ok', False,
+            'error', Error]));
+      end;
+    end
     else if Name = 'out' then
     begin
       { until the routine returns: a stopping temporary breakpoint on its return address }

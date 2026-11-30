@@ -32,6 +32,7 @@ var
   Box: TBox;
   Numbers: array[0..2] of Integer;
   Letter: Char;
+  List: array of Integer;
 begin
   Count := 3;
   Ratio := 1.5;
@@ -47,6 +48,9 @@ begin
   Numbers[1] := 2;
   Numbers[2] := 3;
   Letter := 'L';
+  SetLength(List, 2);
+  List[0] := 5;
+  List[1] := 6;
   Inc(Counter);
   Box.Free;
 end;

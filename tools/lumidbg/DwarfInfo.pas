@@ -13,6 +13,7 @@ uses
 
 type
   TReadMemory = function(AAddress: UInt64; ABuffer: Pointer; ASize: Integer): Boolean;
+  TWriteMemory = function(AAddress: UInt64; ABuffer: Pointer; ASize: Integer): Boolean;
 
   { the registers a location reads, in DWARF's numbering: 0 rax, 1 rdx, 2 rcx, 3 rbx, 4 rsi, 5 rdi, 6 rbp,
     7 rsp, 8..15 r8..r15, 16 rip }
@@ -48,6 +49,7 @@ type
     FSources: TStringList;
     FLoadOffset: Int64;
     FRead: TReadMemory;
+    FWrite: TWriteMemory;
     procedure Parse(const AInfo, AAbbrev, AStrings, ALineStrings: TBytes);
     procedure LoadSpelling;
     function Spelled(const AName: string): string;
@@ -59,8 +61,14 @@ type
     function FieldsText(AType: Integer; AAddress: UInt64; ADepth: Integer): string;
     function ValueText(AType: Integer; AAddress: UInt64; ADepth: Integer): string;
     function VariablesOf(ARoutine: Integer): TArray<Integer>;
+    { an array type's element stride and its bounds (no upper: a dynamic array's) }
+    function ArrayShape(AArray: Integer; out AStride, ALower, AUpper: Int64): Boolean;
+    function IsDynamicArray(AType: Integer): Boolean;
+    function ElementsText(AElement: Integer; AStride: Int64; AAddress: UInt64; ACount: Int64; ADepth: Integer): string;
     function DisplayName(AVariable, ARoutine: Integer): string;
     function Member(AType: Integer; const AName: string; out AMember: Integer): Boolean;
+    function Locate(const AExpression: string; AAddress: UInt64; const ARegisters: TRegisters; out AAt: UInt64; out AType: Integer;
+      out AError: string): Boolean;
   public
     constructor Create(ALines: TLineTable; ARead: TReadMemory);
     destructor Destroy; override;
@@ -75,6 +83,9 @@ type
     function Evaluate(const AExpression: string; AAddress: UInt64; const ARegisters: TRegisters; out AVariable: TVariable;
       out AError: string): Boolean;
     function TypeName(AType: Integer): string;
+    { a new value for a variable of a simple type: integers, Boolean, reals, characters, enumerations }
+    function Assign(const AExpression, AValue: string; AAddress: UInt64; const ARegisters: TRegisters; out AError: string): Boolean;
+    property Write: TWriteMemory read FWrite write FWrite;
     property LoadOffset: Int64 read FLoadOffset write FLoadOffset;
     property Entries: TList<TEntry> read FEntries;
   end;
@@ -724,6 +735,18 @@ begin
         var Pointee := Resolved(TypeIndex(Kind));
         if Entry.Tag = TagReference then
           Exit(if Target = 0 then 'nil' else ValueText(TypeIndex(Kind), Target, ADepth));
+        if IsDynamicArray(Kind) then
+        begin
+          { its data: "high" (length - 1) just before it }
+          if Target = 0 then
+            Exit('()');
+          var High_: UInt64;
+          if not ReadUnsigned(Target - 8, 8, High_) then
+            Exit('?');
+          var Stride, Lower, Upper: Int64;
+          ArrayShape(Pointee, Stride, Lower, Upper);
+          Exit(ElementsText(TypeIndex(Pointee), Stride, Target, Int64(High_) + 1, ADepth));
+        end;
         if Target = 0 then
           Exit('nil');
         if (Pointee >= 0) and (FEntries[Pointee].Tag = TagClass) then
@@ -755,36 +778,9 @@ begin
       Result := FieldsText(Kind, AAddress, ADepth);
     TagArray:
       begin
-        var Element := TypeIndex(Kind);
-        var Lower: Int64 := 0;
-        var Upper: Int64 := -1;
-        var Child := Entry.FirstChild;
-        while Child >= 0 do
-        begin
-          if FEntries[Child].Tag = TagSubrange then
-          begin
-            Lower := FEntries[Child].LowerBound;
-            Upper := if FEntries[Child].HasUpper then FEntries[Child].UpperBound else Lower - 1;
-            Break;
-          end;
-          Child := FEntries[Child].NextSibling;
-        end;
-        var Stride := Entry.Stride;
-        if Stride <= 0 then
-        begin
-          var ElementKind := Resolved(Element);
-          Stride := if ElementKind >= 0 then FEntries[ElementKind].ByteSize else 0;
-        end;
-        if (Stride <= 0) or (Upper < Lower) then
-          Exit('()');
-        var Parts: TArray<string> := nil;
-        var Index := Lower;
-        while (Index <= Upper) and (Length(Parts) < 32) do
-        begin
-          Parts := Parts + [ValueText(Element, AAddress + UInt64((Index - Lower) * Stride), ADepth + 1)];
-          Inc(Index);
-        end;
-        Result := '(' + string.Join(', ', Parts) + if Upper - Lower + 1 > 32 then ', ...)' else ')';
+        var Stride, Lower, Upper: Int64;
+        ArrayShape(Kind, Stride, Lower, Upper);
+        Result := ElementsText(TypeIndex(Kind), Stride, AAddress, Upper - Lower + 1, ADepth);
       end;
     TagSet:
       begin
@@ -809,6 +805,60 @@ begin
   else
     Result := '?';
   end;
+end;
+
+function TDebugInfo.ArrayShape(AArray: Integer; out AStride, ALower, AUpper: Int64): Boolean;
+begin
+  ALower := 0;
+  AUpper := -1;
+  Result := False;
+  var Child := FEntries[AArray].FirstChild;
+  while Child >= 0 do
+  begin
+    if FEntries[Child].Tag = TagSubrange then
+    begin
+      ALower := FEntries[Child].LowerBound;
+      Result := FEntries[Child].HasUpper;
+      if Result then
+        AUpper := FEntries[Child].UpperBound;
+      Break;
+    end;
+    Child := FEntries[Child].NextSibling;
+  end;
+  AStride := FEntries[AArray].Stride;
+  if AStride <= 0 then
+  begin
+    var ElementKind := Resolved(TypeIndex(AArray));
+    AStride := if ElementKind >= 0 then FEntries[ElementKind].ByteSize else 0;
+  end;
+end;
+
+{ a pointer to an array without an upper bound (FPC's "array of T") }
+function TDebugInfo.IsDynamicArray(AType: Integer): Boolean;
+begin
+  Result := False;
+  var Kind := Resolved(AType);
+  if (Kind < 0) or (FEntries[Kind].Tag <> TagPointer) then
+    Exit;
+  var Target := Resolved(TypeIndex(Kind));
+  if (Target < 0) or (FEntries[Target].Tag <> TagArray) then
+    Exit;
+  var Stride, Lower, Upper: Int64;
+  Result := not ArrayShape(Target, Stride, Lower, Upper);
+end;
+
+function TDebugInfo.ElementsText(AElement: Integer; AStride: Int64; AAddress: UInt64; ACount: Int64; ADepth: Integer): string;
+begin
+  if (AStride <= 0) or (ACount <= 0) then
+    Exit('()');
+  var Parts: TArray<string> := nil;
+  var Index: Int64 := 0;
+  while (Index < ACount) and (Length(Parts) < 32) do
+  begin
+    Parts := Parts + [ValueText(AElement, AAddress + UInt64(Index * AStride), ADepth + 1)];
+    Inc(Index);
+  end;
+  Result := '(' + string.Join(', ', Parts) + if ACount > 32 then ', ...)' else ')';
 end;
 
 function TDebugInfo.RoutineAt(AAddress: UInt64): Integer;
@@ -921,13 +971,13 @@ begin
   end;
 end;
 
-function TDebugInfo.Evaluate(const AExpression: string; AAddress: UInt64; const ARegisters: TRegisters; out AVariable: TVariable;
-  out AError: string): Boolean;
+function TDebugInfo.Locate(const AExpression: string; AAddress: UInt64; const ARegisters: TRegisters; out AAt: UInt64;
+  out AType: Integer; out AError: string): Boolean;
 begin
   Result := False;
   AError := '';
-  AVariable := Default(TVariable);
-  AVariable.Name := Trim(AExpression);
+  AAt := 0;
+  AType := -1;
   { the parts: Name, then .Field / [Index] }
   var Text := Trim(AExpression);
   var Position := 1;
@@ -1048,6 +1098,19 @@ begin
       var Wanted := StrToInt64Def(Trim(Copy(Text, Position + 1, Close - Position - 1)), Low(Int64));
       Position := Close + 1;
       var Kind := Resolved(Current);
+      if (Wanted <> Low(Int64)) and IsDynamicArray(Current) then
+      begin
+        { through its pointer, from 0, within its length }
+        var Data, High_: UInt64;
+        if not ReadUnsigned(At, 8, Data) or (Data = 0) or not ReadUnsigned(Data - 8, 8, High_) or (Wanted < 0) or
+          (Wanted > Int64(High_)) then
+        begin
+          AError := 'index out of range';
+          Exit;
+        end;
+        At := Data;
+        Kind := Resolved(TypeIndex(Kind));
+      end;
       if (Wanted = Low(Int64)) or (Kind < 0) or (FEntries[Kind].Tag <> TagArray) then
       begin
         AError := 'not an array index';
@@ -1076,8 +1139,120 @@ begin
       Exit;
     end;
   end;
-  AVariable.TypeName := TypeName(Current);
-  AVariable.Value := ValueText(Current, At, 0);
+  AAt := At;
+  AType := Current;
+  Result := True;
+end;
+
+function TDebugInfo.Evaluate(const AExpression: string; AAddress: UInt64; const ARegisters: TRegisters; out AVariable: TVariable;
+  out AError: string): Boolean;
+begin
+  AVariable := Default(TVariable);
+  AVariable.Name := Trim(AExpression);
+  var At: UInt64;
+  var Kind: Integer;
+  Result := Locate(AExpression, AAddress, ARegisters, At, Kind, AError);
+  if Result then
+  begin
+    AVariable.TypeName := TypeName(Kind);
+    AVariable.Value := ValueText(Kind, At, 0);
+  end;
+end;
+
+function TDebugInfo.Assign(const AExpression, AValue: string; AAddress: UInt64; const ARegisters: TRegisters; out AError: string): Boolean;
+begin
+  Result := False;
+  var At: UInt64;
+  var Kind: Integer;
+  if not Locate(AExpression, AAddress, ARegisters, At, Kind, AError) then
+    Exit;
+  var Base := Resolved(Kind);
+  if (Base < 0) or not Assigned(FWrite) then
+  begin
+    AError := 'cannot change this';
+    Exit;
+  end;
+  var Entry := FEntries[Base];
+  var Text := Trim(AValue);
+  var Size := Integer(Entry.ByteSize);
+  var Raw: UInt64 := 0;
+  if Entry.Tag = TagEnumeration then
+  begin
+    { an enumerator's name, or its number }
+    var Found := False;
+    var Child := Entry.FirstChild;
+    while Child >= 0 do
+    begin
+      if (FEntries[Child].Tag = TagEnumerator) and SameText(FEntries[Child].Name, Text) then
+      begin
+        Raw := UInt64(FEntries[Child].ConstValue);
+        Found := True;
+      end;
+      Child := FEntries[Child].NextSibling;
+    end;
+    if not Found and not TryStrToUInt64(Text, Raw) then
+    begin
+      AError := 'not a value of ' + TypeName(Kind);
+      Exit;
+    end;
+    Size := Max(1, Size);
+  end
+  else if Entry.Tag <> TagBase then
+  begin
+    AError := 'cannot change a ' + TypeName(Kind);
+    Exit;
+  end
+  else
+    case Entry.Encoding of
+      2:
+        if SameText(Text, 'True') then Raw := 1
+        else if SameText(Text, 'False') then Raw := 0
+        else
+        begin
+          AError := 'not a Boolean';
+          Exit;
+        end;
+      4:
+        begin
+          var Number: Double;
+          if not TryStrToFloat(Text, Number) then
+          begin
+            AError := 'not a number';
+            Exit;
+          end;
+          if Size = 4 then
+          begin
+            var Single_: Single := Number;
+            Move(Single_, Raw, 4);
+          end
+          else
+            Move(Number, Raw, 8);
+        end;
+      6, 8, 16:
+        if (Length(Text) = 3) and (Text[1] = '''') and (Text[3] = '''') then
+          Raw := Ord(Text[2])
+        else if (Length(Text) > 1) and (Text[1] = '#') and TryStrToUInt64(Copy(Text, 2, MaxInt), Raw) then
+        else
+        begin
+          AError := 'not a character';
+          Exit;
+        end;
+    else
+      begin
+        var Number: Int64;
+        if not TryStrToInt64(Text, Number) then
+        begin
+          AError := 'not an integer';
+          Exit;
+        end;
+        Raw := UInt64(Number);
+      end;
+    end;
+  if (Size <= 0) or (Size > 8) or not FWrite(At, @Raw, Size) then
+  begin
+    AError := 'cannot write';
+    Exit;
+  end;
   Result := True;
 end;
 

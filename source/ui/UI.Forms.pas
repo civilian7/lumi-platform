@@ -1551,6 +1551,20 @@ begin
     Flush(ErrOutput);
   except
   end;
+  { a GUI program's ErrOutput goes nowhere: the same in %TEMP%\lumi-unattended-error.txt (with lines when it has them) }
+  try
+    var Report := TStringList.Create;
+    try
+      Report.Add(Msg);
+      Report.Add(BackTraceStrFunc(Addr));
+      for I := 0 to FrameCount - 1 do
+        Report.Add(BackTraceStrFunc(Frame[I]));
+      Report.SaveToFile(IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) + 'lumi-unattended-error.txt');
+    finally
+      Report.Free;
+    end;
+  except
+  end;
   Halt(217);
 end;
 

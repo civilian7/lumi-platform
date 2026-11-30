@@ -396,6 +396,9 @@ type
     { an expression's value in the paused program ("" running; the error's text when it has none), waiting
       for the debugger's answer up to a second }
     function DebugEvaluate(const AExpression: string): string;
+    { "Name := value" (Delphi's Modify): the value read back, or the error; the panels refreshed }
+    function DebugAssign(const AExpression, AValue: string): string;
+    function DebugAnswer(const ACommand, AId: string): string;
     procedure RefreshWatches;
     procedure AddWatch(const AExpression: string);
     procedure WatchDblClick(ASender: TObject; AIndex: Integer);
@@ -1019,6 +1022,11 @@ begin
     begin
       ACall.ResultDoc := JsonObjectOf(['value', DebugEvaluate(ACall.ArgText('expr', ''))]);
     end, 'debug', '', '', '{"type":"object","properties":{"expr":{"type":"string"}},"required":["expr"]}', Self);
+  RegisterCommand('debug.setValue', function: string begin Result := 'Change a variable in the paused program'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      ACall.ResultDoc := JsonObjectOf(['value', DebugAssign(ACall.ArgText('expr', ''), ACall.ArgText('value', ''))]);
+    end, 'debug', '', '', '{"type":"object","properties":{"expr":{"type":"string"},"value":{"type":"string"}},"required":["expr","value"]}', Self);
   RegisterCommand('debug.addWatch', function: string begin Result := 'Add a watch'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -1419,7 +1427,14 @@ begin
       { Delphi's Evaluate: the answer in the messages }
       var Expression := ExpressionAtCaret;
       if SCInputQuery(PlainCaption(SRes(@SCmdRunEvaluate)), SRes(@SPromptExpression), Expression) and DebugPaused then
-        Log(Expression + ' = ' + DebugEvaluate(Expression));
+      begin
+        var Assignment := Pos(':=', Expression);
+        if Assignment > 0 then
+          Log(Trim(Copy(Expression, 1, Assignment - 1)) + ' = ' + DebugAssign(Copy(Expression, 1, Assignment - 1),
+            Copy(Expression, Assignment + 2, MaxInt)))
+        else
+          Log(Expression + ' = ' + DebugEvaluate(Expression));
+      end;
     end
   else if AId = 'view.bookmarks' then Result := procedure begin ShowBookmarks; end
   else if AId = 'view.findResults' then Result := procedure begin ShowBottomPanel('search'); end
@@ -4002,9 +4017,13 @@ end;
 
 procedure TBuildWatch.Add(const ALine: string);
 begin
+  { a heap string of its own (NewStr gives nil for an empty line) }
+  var Item: PString;
+  New(Item);
+  Item^ := ALine;
   var List := Incoming.LockList;
   try
-    List.Add(Pointer(NewStr(ALine)));
+    List.Add(Item);
   finally
     Incoming.UnlockList;
   end;
@@ -4059,7 +4078,7 @@ begin
     for var Index := 0 to List.Count - 1 do
     begin
       Lines := Lines + [PString(List[Index])^];
-      DisposeStr(PString(List[Index]));
+      Dispose(PString(List[Index]));
     end;
     List.Clear;
   finally
@@ -6207,9 +6226,13 @@ begin
         begin
           var Line := UTF8Decode(TrimRight(Copy(Pending, 1, Pos(#10, Pending) - 1)));
           Delete(Pending, 1, Pos(#10, Pending));
+          { a heap string of its own (NewStr gives nil for an empty one) }
+          var Item: PString;
+          New(Item);
+          Item^ := Line;
           var List := Events.LockList;
           try
-            List.Add(Pointer(NewStr(Line)));
+            List.Add(Item);
           finally
             Events.UnlockList;
           end;
@@ -6247,7 +6270,7 @@ begin
     for var Index := 0 to List.Count - 1 do
     begin
       Lines := Lines + [PString(List[Index])^];
-      DisposeStr(PString(List[Index]));
+      Dispose(PString(List[Index]));
     end;
     List.Clear;
   finally
@@ -6426,7 +6449,27 @@ begin
     Exit;
   Inc(DebugSerial);
   var Id := 'eval:' + IntToStr(DebugSerial);
-  DebugSend('{"cmd":"eval","expr":' + JsonQuote(AExpression) + ',"id":"' + Id + '"}');
+  Result := DebugAnswer('{"cmd":"eval","expr":' + JsonQuote(AExpression) + ',"id":"' + Id + '"}', Id);
+end;
+
+function TIdeShell.DebugAssign(const AExpression, AValue: string): string;
+begin
+  Result := '';
+  if not DebugRunning or not DebugPaused or (Trim(AExpression) = '') then
+    Exit;
+  Inc(DebugSerial);
+  var Id := 'eval:' + IntToStr(DebugSerial);
+  Result := DebugAnswer('{"cmd":"set","expr":' + JsonQuote(Trim(AExpression)) + ',"value":' + JsonQuote(Trim(AValue)) + ',"id":"' + Id + '"}', Id);
+  DebugSend('{"cmd":"locals"}');
+  RefreshWatches;
+end;
+
+{ a command whose answer is a "value" event with this id, waited for up to a second }
+function TIdeShell.DebugAnswer(const ACommand, AId: string): string;
+begin
+  Result := '';
+  var Id := AId;
+  DebugSend(ACommand);
   var Until_ := GetTickCount64 + 1000;
   while (DebugValues.IndexOfName(Id) < 0) and DebugRunning and (GetTickCount64 < Until_) do
   begin

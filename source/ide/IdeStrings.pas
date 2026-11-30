@@ -71,6 +71,9 @@ resourcestring
   SPromptMethodName = '메서드 이름';
   SExtractMethodExit = '선택한 줄에 Exit 나 Result 가 있어 메서드로 추출할 수 없습니다';
   SPromptResourceName = '리소스 문자열 이름';
+  SPromptVariableName = '변수 이름';
+  SSafeDeleteUsed = '%s 은(는) %d곳에서 쓰여 지우지 않았습니다(처음: %s)';
+  SSafeDeleted = '%s 을(를) 지웠습니다';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -197,7 +200,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..162] of TSCResStringItem = (
+  IdeStringItems: array[0..165] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -253,6 +256,9 @@ const
     (Res: @SPromptMethodName; Name: 'SPromptMethodName'),
     (Res: @SExtractMethodExit; Name: 'SExtractMethodExit'),
     (Res: @SPromptResourceName; Name: 'SPromptResourceName'),
+    (Res: @SPromptVariableName; Name: 'SPromptVariableName'),
+    (Res: @SSafeDeleteUsed; Name: 'SSafeDeleteUsed'),
+    (Res: @SSafeDeleted; Name: 'SSafeDeleted'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

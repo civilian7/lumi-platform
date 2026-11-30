@@ -471,6 +471,14 @@ type
     function StringLiteralAt(AEditor: TSCCodeEditor; out AStart, AStop: Integer): string;
     function ExtractResourceString(AEditor: TSCCodeEditor; const AName: string): Boolean;
     procedure ExtractResourceStringCommand;
+    { Introduce Variable: the selected expression into "var Name := ..." on the line above, the name in its place }
+    function IntroduceVariable(AEditor: TSCCodeEditor; const AName: string): Boolean;
+    { Inline Variable: a variable set once ("var X := ..."): its uses take the expression (in brackets when an
+      operator is beside them), its line goes }
+    function InlineVariable(AEditor: TSCCodeEditor): Boolean;
+    { Safe Delete: the routine at the caret, its declaration and its body, when nothing else in the project
+      uses it (else the uses are told, nothing goes) }
+    function SafeDelete(AEditor: TSCCodeEditor): Boolean;
     procedure DeclareCommand(AField: Boolean);
     { a name chosen from the completion list that one other unit declares: that unit into uses (Delphi);
       not a member after a dot, nor a name this unit declares; the unit added, or '' }
@@ -1437,6 +1445,16 @@ begin
   else if AId = 'edit.creationOrder' then Result := procedure begin CreationOrderDialog; end
   else if AId = 'refactor.extractMethod' then Result := procedure begin ExtractMethodCommand; end
   else if AId = 'refactor.extractResourceString' then Result := procedure begin ExtractResourceStringCommand; end
+  else if AId = 'refactor.introduceVariable' then
+    Result := procedure
+    begin
+      var Name := 'Value';
+      if Assigned(ActiveEditor) and ActiveEditor.SelectionAvailable and
+        SCInputQuery(PlainCaption(SRes(@SCmdRefactorIntroduceVariable)), SRes(@SPromptVariableName), Name) then
+        IntroduceVariable(ActiveEditor, Trim(Name));
+    end
+  else if AId = 'refactor.inlineVariable' then Result := procedure begin InlineVariable(ActiveEditor); end
+  else if AId = 'refactor.safeDelete' then Result := procedure begin SafeDelete(ActiveEditor); end
   else if AId = 'edit.flipChildren.all' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.FlipChildren(True); end
   else if AId = 'edit.flipChildren.selected' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.FlipChildren(False); end
   else if AId = 'edit.lockControls' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.Locked := not ActiveDesign.Designer.Locked; end
@@ -6156,6 +6174,172 @@ begin
     ExtractResourceString(Editor, Trim(Name));
 end;
 
+function TIdeShell.IntroduceVariable(AEditor: TSCCodeEditor; const AName: string): Boolean;
+begin
+  Result := False;
+  if (AEditor = nil) or not AEditor.SelectionAvailable or not IsValidIdent(AName) then
+    Exit;
+  var Start := AEditor.SelectionStartPosition;
+  var Stop := AEditor.SelectionEndPosition;
+  if Start.Line <> Stop.Line then
+    Exit;
+  var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  var Line := Lines[Start.Line];
+  var Expression := Trim(Copy(Line, Start.Char, Stop.Char - Start.Char));
+  if Expression = '' then
+    Exit;
+  var Indent := Copy(Line, 1, Length(Line) - Length(TrimLeft(Line)));
+  Lines[Start.Line] := Copy(Line, 1, Start.Char - 1) + AName + Copy(Line, Stop.Char, MaxInt);
+  Insert([Indent + 'var ' + AName + ' := ' + Expression + ';'], Lines, Start.Line);
+  ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
+  AEditor.TextPosition := GetPosition(Start.Char, Start.Line + 1);
+  Result := True;
+end;
+
+function TIdeShell.InlineVariable(AEditor: TSCCodeEditor): Boolean;
+begin
+  Result := False;
+  if AEditor = nil then
+    Exit;
+  var Caret := AEditor.TextPosition;
+  var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  var Name := AEditor.WordAtTextPosition(Caret);
+  if not IsValidIdent(Name) then
+    Exit;
+  var Outline := ParseOutline(string.Join(#10, Lines));
+  try
+    var Routine: TOutlineNode := nil;
+    for var Index := 0 to Outline.Root.Count - 1 do
+      if (Outline.Root[Index].Kind = okRoutine) and (Outline.Root[Index].Line <= Caret.Line + 1) and
+        (Outline.Root[Index].EndLine >= Caret.Line + 1) then
+        Routine := Outline.Root[Index];
+    if Routine = nil then
+      Exit;
+    { its "var Name := expression;" line, and no other assignment }
+    var Declaration := -1;
+    var Expression := '';
+    for var LineIndex := Routine.Line - 1 to Min(Routine.EndLine - 1, High(Lines)) do
+    begin
+      var Code := Trim(Lines[LineIndex]);
+      if SameText(Copy(Code, 1, 4 + Length(Name)), 'var ' + Name) and Trim(Copy(Code, 5 + Length(Name), MaxInt)).StartsWith(':=') then
+      begin
+        Declaration := LineIndex;
+        Expression := Trim(Copy(Code, Pos(':=', Code) + 2, MaxInt)).TrimRight([';', ' ']);
+      end;
+    end;
+    if (Declaration < 0) or (Expression = '') then
+      Exit;
+    var Body := '';
+    for var LineIndex := Declaration + 1 to Min(Routine.EndLine - 1, High(Lines)) do
+      Body := Body + Lines[LineIndex] + #10;
+    var Tokens := Tokenize(Body);
+    var Complex := Length(Tokenize(Expression)) > 2;
+    { replaced from the last use back, so the earlier columns hold }
+    for var Index := High(Tokens) downto 0 do
+    begin
+      var Token := Tokens[Index];
+      if (Token.Kind <> tkIdentifier) or not SameText(Token.Text, Name) or ((Index > 0) and (Tokens[Index - 1].Text = '.')) then
+        Continue;
+      if (Index < High(Tokens)) and (Tokens[Index + 1].Text = ':=') then
+        { set again: not a constant expression }
+        Exit;
+      var Beside := False;
+      for var Near in [Index - 1, Index + 1] do
+        if (Near >= 0) and (Near <= High(Tokens)) then
+        begin
+          var Other := Tokens[Near];
+          if ((Other.Kind = tkSymbol) and (Pos(Other.Text, '(),;[]:=') = 0)) or Other.IsWord('and') or Other.IsWord('or') or
+            Other.IsWord('xor') or Other.IsWord('div') or Other.IsWord('mod') or Other.IsWord('shl') or Other.IsWord('shr') or
+            Other.IsWord('in') or Other.IsWord('not') or Other.IsWord('is') or Other.IsWord('as') then
+            Beside := True;
+        end;
+      var Text := if Complex and Beside then '(' + Expression + ')' else Expression;
+      var LineIndex := Declaration + Token.Line;
+      var LineText := Lines[LineIndex];
+      Lines[LineIndex] := Copy(LineText, 1, Token.Column - 1) + Text + Copy(LineText, Token.Column + Length(Token.Text), MaxInt);
+    end;
+    Delete(Lines, Declaration, 1);
+    ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
+    AEditor.TextPosition := GetPosition(1, Declaration);
+    Result := True;
+  finally
+    Outline.Free;
+  end;
+end;
+
+function TIdeShell.SafeDelete(AEditor: TSCCodeEditor): Boolean;
+begin
+  Result := False;
+  if AEditor = nil then
+    Exit;
+  var OldName: string;
+  var FormHandler: Boolean;
+  var Spots := RenameSpots(AEditor, AEditor.TextPosition, OldName, FormHandler);
+  if (OldName = '') or FormHandler then
+    Exit;
+  var DeclFile, Unused: string;
+  var DeclLine, DeclColumn: Integer;
+  var Node: TOutlineNode;
+  if not DeclarationAt(AEditor, AEditor.TextPosition, DeclFile, DeclLine, DeclColumn, Node) or (Node = nil) or
+    not (Node.Kind in [okRoutine, okMethod]) then
+    Exit;
+  var Text := UnitText(DeclFile);
+  var Lines := Text.Replace(#13#10, #10).Split([#10]);
+  var Outline := ParseOutline(string.Join(#10, Lines));
+  try
+    { its body: the routine node of that name (Class.Name for a method) }
+    var Qualified := if (Node.Kind = okMethod) and Assigned(Node.Parent) then Node.Parent.Name + '.' + OldName else OldName;
+    var Body: TOutlineNode := nil;
+    for var Index := 0 to Outline.Root.Count - 1 do
+      if (Outline.Root[Index].Kind = okRoutine) and SameText(Outline.Root[Index].Name, Qualified) and
+        (Outline.Root[Index].EndLine > Outline.Root[Index].Line) then
+        Body := Outline.Root[Index];
+    if Body = nil then
+      Exit;
+    { the uses: every spot but its declaration's line and its body's heading }
+    var Uses_ := 0;
+    var First := '';
+    for var Spot in Spots do
+      if not (SameText(ExpandFileName(Spot.FileName), ExpandFileName(DeclFile)) and ((Spot.Line = Body.Line) or (Spot.Line = DeclLine))) then
+      begin
+        Inc(Uses_);
+        if First = '' then
+          First := Format('%s(%d)', [ExtractFileName(Spot.FileName), Spot.Line]);
+      end;
+    if Uses_ > 0 then
+    begin
+      Log(SRes(@SSafeDeleteUsed, [OldName, Uses_, First]));
+      Exit;
+    end;
+    { the body (a comment right above it and one blank line after it too), then the declaration's line }
+    var From := Body.Line - 1;
+    while (From > 0) and (Trim(Lines[From - 1]).StartsWith('{') or Trim(Lines[From - 1]).StartsWith('//')) do
+      Dec(From);
+    var Till := Min(Body.EndLine - 1, High(Lines));
+    if (Till + 1 <= High(Lines)) and (Trim(Lines[Till + 1]) = '') then
+      Inc(Till);
+    Delete(Lines, From, Till - From + 1);
+    if DeclLine <> Body.Line then
+    begin
+      var At := DeclLine - 1;
+      if At > From then
+        Dec(At, Till - From + 1);
+      if (At >= 0) and (At <= High(Lines)) then
+        Delete(Lines, At, 1);
+    end;
+    var NewText := string.Join(sLineBreak, Lines);
+    var Open := EditorForFile(DeclFile);
+    if Assigned(Open) then
+      ReplaceEditorText(Open, NewText)
+    else
+      TFile.WriteAllText(DeclFile, NewText, TEncoding.UTF8);
+    Log(SRes(@SSafeDeleted, [OldName]));
+    Result := True;
+  finally
+    Outline.Free;
+  end;
+end;
+
 procedure TIdeShell.ExtractMethodCommand;
 begin
   var Editor := ActiveEditor;
@@ -9077,6 +9261,32 @@ begin
         Check('extract resource string', Resourced and ResourcedText.Contains('  SysUtils;' + sLineBreak + sLineBreak + 'resourcestring' +
           sLineBreak + '  StrHelloThere = ''Hello there'';') and ResourcedText.Contains('  Show(StrHelloThere);'),
           ResourcedText.Replace(sLineBreak, ' | '));
+        { introduce, then inline a variable: the expression out and back }
+        RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+          'procedure Draw(Width: Integer);' + sLineBreak + 'begin' + sLineBreak + '  Show(Width * 2 + 1);' + sLineBreak +
+          '  Log(Width);' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        RenameEditor.SelectionStartPosition := GetPosition(8, 5);
+        RenameEditor.SelectionEndPosition := GetPosition(17, 5);
+        var Introduced := Shell.IntroduceVariable(RenameEditor, 'Twice');
+        var IntroducedText := RenameEditor.Text;
+        RenameEditor.TextPosition := GetPosition(7, 5);
+        var Inlined := Shell.InlineVariable(RenameEditor);
+        var InlinedText := RenameEditor.Text;
+        Check('introduce and inline variable', Introduced and IntroducedText.Contains('  var Twice := Width * 2;' + sLineBreak +
+          '  Show(Twice + 1);') and Inlined and InlinedText.Contains('begin' + sLineBreak + '  Show((Width * 2) + 1);'),
+          IntroducedText.Replace(sLineBreak, ' | ') + ' // ' + InlinedText.Replace(sLineBreak, ' | '));
+        { safe delete: Used is called by Unused - it stays; Unused goes with its declaration }
+        RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'procedure Used;' + sLineBreak +
+          'procedure Unused;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Used;' + sLineBreak + 'begin' + sLineBreak +
+          'end;' + sLineBreak + sLineBreak + 'procedure Unused;' + sLineBreak + 'begin' + sLineBreak + '  Used;' + sLineBreak + 'end;' +
+          sLineBreak + sLineBreak + 'end.';
+        RenameEditor.TextPosition := GetPosition(12, 2);
+        var KeptUsed := not Shell.SafeDelete(RenameEditor);
+        RenameEditor.TextPosition := GetPosition(12, 3);
+        var DeletedUnused := Shell.SafeDelete(RenameEditor);
+        var SafeText := RenameEditor.Text;
+        Check('safe delete', KeptUsed and DeletedUnused and not SafeText.Contains('Unused') and SafeText.Contains('procedure Used;' +
+          sLineBreak + 'begin' + sLineBreak + 'end;'), SafeText.Replace(sLineBreak, ' | '));
         RenameEditor.Text := SavedRename;
       end;
       { Error Insight: a diagnostic in the open unit is a wavy underline there (and counted) }

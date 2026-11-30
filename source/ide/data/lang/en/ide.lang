@@ -61,6 +61,7 @@ IdeStrings.SIntroduceFieldNoType=The type of %s is not known: no field made
 IdeStrings.SPromptInterfaceName=Interface name
 IdeStrings.SMoveMemberOverride=%s overrides: it cannot go up into the ancestor
 IdeStrings.SMoveMemberNoTarget=No class in this unit to move %s to
+IdeStrings.SPromptClassName=Class name
 IdeStrings.SViewCode=Code
 IdeStrings.SViewDesign=Design
 IdeStrings.SDockLeft=Dock &Left

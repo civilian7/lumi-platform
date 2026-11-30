@@ -489,6 +489,9 @@ type
     { Pull Members Up / Push Members Down: the method at the caret (its declaration line) into the ancestor (the one
       subclass) in this unit, the same visibility; its body's heading named for that class }
     function MoveMember(AEditor: TSCCodeEditor; AUp: Boolean): Boolean;
+    { Extract Superclass: a new class between the class and its ancestor; the class's public methods (not the
+      overrides) go up into it }
+    function ExtractSuperclass(AEditor: TSCCodeEditor; const AName: string): Boolean;
     procedure DeclareCommand(AField: Boolean);
     { a name chosen from the completion list that one other unit declares: that unit into uses (Delphi);
       not a member after a dot, nor a name this unit declares; the unit added, or '' }
@@ -1470,6 +1473,13 @@ begin
       var Name := 'IExtracted';
       if Assigned(ActiveEditor) and SCInputQuery(PlainCaption(SRes(@SCmdRefactorExtractInterface)), SRes(@SPromptInterfaceName), Name) then
         ExtractInterface(ActiveEditor, Trim(Name));
+    end
+  else if AId = 'refactor.extractSuperclass' then
+    Result := procedure
+    begin
+      var Name := 'TBase';
+      if Assigned(ActiveEditor) and SCInputQuery(PlainCaption(SRes(@SCmdRefactorExtractSuperclass)), SRes(@SPromptClassName), Name) then
+        ExtractSuperclass(ActiveEditor, Trim(Name));
     end
   else if AId = 'refactor.pullMembersUp' then Result := procedure begin MoveMember(ActiveEditor, True); end
   else if AId = 'refactor.pushMembersDown' then Result := procedure begin MoveMember(ActiveEditor, False); end
@@ -6493,6 +6503,72 @@ begin
   end;
 end;
 
+function TIdeShell.ExtractSuperclass(AEditor: TSCCodeEditor; const AName: string): Boolean;
+begin
+  Result := False;
+  if (AEditor = nil) or not IsValidIdent(AName) then
+    Exit;
+  var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  var ClassName := '';
+  var Outline := ParseOutline(string.Join(#10, Lines));
+  try
+    var ClassNode := ClassAtCaret(AEditor, Outline);
+    if (ClassNode = nil) or Assigned(Outline.FindType(AName)) then
+      Exit;
+    ClassName := ClassNode.Name;
+    var ClassLine := ClassNode.Line - 1;
+    var Indent := Copy(Lines[ClassLine], 1, Length(Lines[ClassLine]) - Length(TrimLeft(Lines[ClassLine])));
+    { its ancestor goes to the new class; the class's own heading names the new one }
+    var Heading := Lines[ClassLine];
+    var Ancestor := '';
+    var Open := Pos('(', Heading);
+    var Close := Pos(')', Heading);
+    if (Open > 0) and (Close > Open) then
+    begin
+      Ancestor := Copy(Heading, Open, Close - Open + 1);
+      Lines[ClassLine] := Copy(Heading, 1, Open - 1) + '(' + AName + Copy(Heading, Close, MaxInt);
+    end
+    else
+    begin
+      var At := Pos('class', LowerCase(Heading));
+      Lines[ClassLine] := Copy(Heading, 1, At + 4) + '(' + AName + ')' + Copy(Heading, At + 5, MaxInt);
+    end;
+    Insert([Indent + AName + ' = class' + Ancestor, Indent + 'public', Indent + 'end;', ''], Lines, ClassLine);
+  finally
+    Outline.Free;
+  end;
+  ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
+  { the public methods, one by one (the lines move each time) }
+  var Moved := True;
+  while Moved do
+  begin
+    Moved := False;
+    var Text := AEditor.Text.Replace(#13#10, #10);
+    var Again := ParseOutline(Text);
+    try
+      var Node := Again.FindType(ClassName);
+      if Node = nil then
+        Break;
+      var Each := Text.Split([#10]);
+      for var Index := 0 to Node.Count - 1 do
+      begin
+        var Member := Node[Index];
+        if (Member.Kind = okMethod) and (Member.Visibility in [vNone, vPublic]) and not Member.IsClassMember and
+          (Pos('override', LowerCase(Each[Member.Line - 1])) = 0) and not Trim(Each[Member.Line - 1]).StartsWith('constructor') and
+          not Trim(Each[Member.Line - 1]).StartsWith('destructor') then
+        begin
+          AEditor.TextPosition := GetPosition(1, Member.Line - 1);
+          Moved := MoveMember(AEditor, True);
+          Break;
+        end;
+      end;
+    finally
+      Again.Free;
+    end;
+  end;
+  Result := True;
+end;
+
 function TIdeShell.IntroduceField(AEditor: TSCCodeEditor; const AName: string): Boolean;
 begin
   Result := False;
@@ -9561,6 +9637,15 @@ begin
           '  end;') and PulledText.Contains('procedure TShape.Fill;') and PushedDown and PushedText.Contains('  public' + sLineBreak +
           '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak + 'implementation') and PushedText.Contains('procedure TCircle.Fill;'),
           PulledText.Replace(sLineBreak, ' | ') + ' // ' + PushedText.Replace(sLineBreak, ' | '));
+        { extract superclass from TCircle: TRound between it and TShape, Fill up into it }
+        var BeforeSuper := RenameEditor.Text;
+        RenameEditor.TextPosition := GetPosition(5, 8);
+        var SuperMade := Shell.ExtractSuperclass(RenameEditor, 'TRound');
+        var SuperText := RenameEditor.Text;
+        Check('extract superclass', SuperMade and SuperText.Contains('  TRound = class(TShape)' + sLineBreak + '  public' + sLineBreak +
+          '    procedure Fill;' + sLineBreak + '  end;') and SuperText.Contains('  TCircle = class(TRound)') and
+          SuperText.Contains('procedure TRound.Fill;'), SuperText.Replace(sLineBreak, ' | '));
+        RenameEditor.Text := BeforeSuper;
         RenameEditor.TextPosition := GetPosition(5, 4);
         var InterfaceMade := Shell.ExtractInterface(RenameEditor, 'IShape');
         var InterfaceText := RenameEditor.Text;

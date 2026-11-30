@@ -26,7 +26,7 @@ program lumiStudio;
 uses
   SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, Insight.Lexer, Insight.Outline, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, Insight.Lexer, Insight.Outline, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
   UI.CommandServer, UI.IdeServices, Net.Json, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -212,6 +212,8 @@ type
     InsightErrors: Integer;
     { the code insight's outlines of the open and the project's units (parsed again only when changed) }
     Outlines: TOutlineCache;
+    { the parameter hint over the caret }
+    ParameterHintWindow: TSCHintWindow;
     LastBuildOk: Boolean;
     { the last build's program, the one running (F9) and how it ended }
     LastOutput: string;
@@ -269,6 +271,12 @@ type
     function FindDeclaration(AEditor: TSCCodeEditor; const AFileName: string; out ATargetFile: string;
       out ALine, AColumn: Integer): Boolean;
     procedure GoToDeclaration;
+    { Delphi's parameter hint (Ctrl+Shift+Space, and after typing ( or ,): the routine or method the caret's
+      call names, its parameters with the one the caret is in marked (in AMarked between ** **); False when
+      the caret is in no known call }
+    function ParameterHint(AEditor: TSCCodeEditor; out ASignature, AMarked: string; out AArgument: Integer): Boolean;
+    procedure ShowParameterHint(AEditor: TSCCodeEditor);
+    procedure HideParameterHint;
     { File: close (asking to save a changed file), save as, a new unit or form }
     function CloseActive: Boolean;
     procedure CloseAll;
@@ -905,6 +913,9 @@ begin
   RegisterCommand('designer.align.bottoms', function: string begin Result := SRes(@SAlignBarBottoms); end,
     procedure(ACall: TCommandCall) begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelection(daBottoms); end,
     'designer', '', '', '', Self);
+  RegisterCommand('editor.parameterHint', function: string begin Result := SRes(@SParameterHint); end,
+    procedure(ACall: TCommandCall) begin if Assigned(ActiveEditor) then ShowParameterHint(ActiveEditor); end, 'editor',
+    'Shift+Ctrl+Space', '', '', Self);
   RegisterCommand('editor.findDeclaration', function: string begin Result := SRes(@SFindDeclaration); end,
     procedure(ACall: TCommandCall) begin GoToDeclaration; end, 'editor', 'Alt+Up', '', '', Self);
   RegisterCommand('editor.codeTemplate', function: string begin Result := SRes(@SCodeTemplates); end,
@@ -4363,6 +4374,177 @@ begin
   end;
 end;
 
+function TIdeShell.ParameterHint(AEditor: TSCCodeEditor; out ASignature, AMarked: string; out AArgument: Integer): Boolean;
+begin
+  Result := False;
+  ASignature := '';
+  AMarked := '';
+  AArgument := 0;
+  var Caret := AEditor.TextPosition;
+  if Caret.Line >= AEditor.Lines.Count then
+    Exit;
+  { back from the caret over this line and up to 20 before: the ( no ) closes, the commas at its depth }
+  var Depth := 0;
+  var Commas := 0;
+  var OpenLine := -1;
+  var OpenAt := 0;
+  for var LineIndex := Caret.Line downto Max(0, Caret.Line - 20) do
+  begin
+    var Text := AEditor.Lines[LineIndex];
+    var Stop := if LineIndex = Caret.Line then Min(Caret.Char - 1, Length(Text)) else Length(Text);
+    { the line's strings blanked: their parentheses and commas are not code }
+    var Code := Text;
+    var InString := False;
+    for var Index := 1 to Length(Code) do
+    begin
+      if Code[Index] = '''' then
+        InString := not InString
+      else if InString then
+        Code[Index] := ' ';
+    end;
+    var Comment := Pos('//', Code);
+    if (Comment > 0) and (Comment <= Stop) then
+      Stop := Comment - 1;
+    for var Index := Stop downto 1 do
+    begin
+      case Code[Index] of
+        ')', ']': Inc(Depth);
+        '[': Dec(Depth);
+        '(':
+          if Depth = 0 then
+          begin
+            OpenLine := LineIndex;
+            OpenAt := Index;
+            Break;
+          end
+          else
+            Dec(Depth);
+        ',': if Depth = 0 then Inc(Commas);
+        ';': if Depth = 0 then Exit;
+      end;
+    end;
+    if OpenLine >= 0 then
+      Break;
+  end;
+  if OpenLine < 0 then
+    Exit;
+  { the name before the (, and its qualifier: X.Name( / Name( }
+  var Text := AEditor.Lines[OpenLine];
+  var NameEnd := OpenAt - 1;
+  while (NameEnd > 0) and (Text[NameEnd] = ' ') do
+    Dec(NameEnd);
+  var NameStart := NameEnd;
+  while (NameStart > 0) and CharInSet(Text[NameStart], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+    Dec(NameStart);
+  var Name := Copy(Text, NameStart + 1, NameEnd - NameStart);
+  if Name = '' then
+    Exit;
+  var Qualifier := '';
+  if (NameStart > 1) and (Text[NameStart] = '.') then
+  begin
+    var QualifierStart := NameStart - 1;
+    while (QualifierStart > 0) and CharInSet(Text[QualifierStart], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+      Dec(QualifierStart);
+    Qualifier := Copy(Text, QualifierStart + 1, NameStart - 1 - QualifierStart);
+  end;
+  var Known := KnownOutlines(AEditor);
+  var Detail := '';
+  if Qualifier <> '' then
+  begin
+    var TypeName := TypeNameOf(AEditor, Qualifier, Caret.Line + 1);
+    var Steps := 0;
+    while (Detail = '') and (TypeName <> '') and (Steps < 20) do
+    begin
+      Inc(Steps);
+      var Owner: TOutlineNode := nil;
+      for var Outline in Known do
+        if Owner = nil then
+          Owner := Outline.FindType(TypeName);
+      if Owner = nil then
+        Break;
+      for var Index := 0 to Owner.Count - 1 do
+        if (Owner[Index].Kind = okMethod) and SameText(Owner[Index].Name, Name) then
+        begin
+          Detail := Owner[Index].Detail;
+          Break;
+        end;
+      TypeName := '';
+      var Open := Pos('(', Owner.Detail);
+      if Open > 0 then
+        TypeName := Trim(Copy(Owner.Detail, Open + 1, MaxInt).Split([',', ')'])[0]);
+    end;
+  end
+  else
+  begin
+    for var Outline in Known do
+      for var Index := 0 to Outline.Root.Count - 1 do
+        if (Detail = '') and (Outline.Root[Index].Kind = okRoutine) and SameText(Outline.Root[Index].Name, Name) then
+          Detail := Outline.Root[Index].Detail;
+    { a method of this unit's class, called from its own methods }
+    if (Detail = '') and (Length(Known) > 0) then
+      for var TypeNode in Known[0].Types do
+        for var Index := 0 to TypeNode.Count - 1 do
+          if (Detail = '') and (TypeNode[Index].Kind = okMethod) and SameText(TypeNode[Index].Name, Name) then
+            Detail := TypeNode[Index].Detail;
+  end;
+  if (Detail = '') or not Detail.StartsWith('(') then
+    Exit;
+  { (A: T; const B, C: U): R - the parameters are the names; the caret's argument is the Commas-th of them }
+  var Close := Detail.LastIndexOf(')');
+  var Inside := Copy(Detail, 2, Close - 1);
+  var Groups := Inside.Split([';']);
+  var Marked := '';
+  var Argument := 0;
+  for var GroupIndex := 0 to High(Groups) do
+  begin
+    var Group := Trim(Groups[GroupIndex]);
+    var Colon := Pos(':', Group);
+    var Names := if Colon > 0 then Copy(Group, 1, Colon - 1) else Group;
+    var NameCount := Length(Names.Split([','], TStringSplitOptions.ExcludeEmpty));
+    var Part := Group;
+    if (Commas >= Argument) and (Commas < Argument + Max(1, NameCount)) then
+      Part := '**' + Group + '**';
+    Inc(Argument, Max(1, NameCount));
+    Marked := Marked + (if GroupIndex > 0 then '; ' else '') + Part;
+  end;
+  ASignature := Name + Detail;
+  AMarked := Name + '(' + Marked + Copy(Detail, Close + 1, MaxInt);
+  AArgument := Commas;
+  Result := True;
+end;
+
+procedure TIdeShell.ShowParameterHint(AEditor: TSCCodeEditor);
+begin
+  var Signature, Marked: string;
+  var Argument: Integer;
+  if not ParameterHint(AEditor, Signature, Marked, Argument) then
+  begin
+    HideParameterHint;
+    Exit;
+  end;
+  if ParameterHintWindow = nil then
+    ParameterHintWindow := TSCHintWindow.Create(Self);
+  { over the caret's line (the completion list opens under it) }
+  var Html := '<html><code>' + Marked.Replace('<', '&lt;').Replace('>', '&gt;').Replace('**', #1) + '</code>';
+  var Bold := True;
+  while Pos(#1, Html) > 0 do
+  begin
+    var At := Pos(#1, Html);
+    Html := Copy(Html, 1, At - 1) + (if Bold then '<b>' else '</b>') + Copy(Html, At + 1, MaxInt);
+    Bold := not Bold;
+  end;
+  var Point := AEditor.ClientToScreen(AEditor.ViewPositionToPixels(AEditor.ViewPosition));
+  var Rect := ParameterHintWindow.CalcHintRect(640, Html, nil);
+  OffsetRect(Rect, Point.X, Point.Y - Rect.Height - 4);
+  ParameterHintWindow.ActivateHint(Rect, Html);
+end;
+
+procedure TIdeShell.HideParameterHint;
+begin
+  if Assigned(ParameterHintWindow) and ParameterHintWindow.HandleAllocated then
+    ParameterHintWindow.ReleaseHandle;
+end;
+
 procedure TIdeShell.CompletionExecute(const ASender: TObject; var AParams: TCompletionProposalParams);
 
   procedure AddItem(const AKeyword, ADescription: string);
@@ -4861,8 +5043,17 @@ end;
 
 procedure TIdeShell.EditorKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
-  if (Key = VK_RETURN) and (Shift = []) and (Sender is TSCCodeEditor) then
-    CompleteBlockEnd(TSCCodeEditor(Sender));
+  if not (Sender is TSCCodeEditor) then
+    Exit;
+  var Editor := TSCCodeEditor(Sender);
+  if (Key = VK_RETURN) and (Shift = []) then
+    CompleteBlockEnd(Editor);
+  { the parameter hint: shown after ( or , in a call, gone after ) or Esc }
+  if Key = VK_ESCAPE then
+    HideParameterHint
+  else if Assigned(ParameterHintWindow) and ParameterHintWindow.HandleAllocated or ((Key = Ord('9')) and (ssShift in Shift)) or
+    (Key = VK_OEM_COMMA) then
+    ShowParameterHint(Editor);
 end;
 
 procedure TIdeShell.MarkDiagnostics(const ADiagnostics: TArray<TDiagnostic>; const AFrom, ATo: string);
@@ -5699,6 +5890,16 @@ begin
         var FoundIt := Shell.FindDeclaration(CompletionEditor, ExtractFilePath(MainFile) + 'Shapes.pas', Target, DeclLine, DeclColumn);
         Check('find declaration', FoundIt and SameText(ExtractFileName(Target), 'Shapes.pas') and (DeclLine = 9) and (DeclColumn = 14),
           Format('%s %s %d,%d', [BoolToStr(FoundIt, True), Target, DeclLine, DeclColumn]));
+        { parameter hint: Paint(Ring, | - the second parameter of a two-parameter routine }
+        CompletionEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+          'procedure Paint(AShape: TObject; const AColor, AWidth: Integer);' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+          'procedure Use;' + sLineBreak + 'begin' + sLineBreak + '  Paint(nil, Ord(''a''), ' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        CompletionEditor.TextPosition := GetPosition(Length('  Paint(nil, Ord(''a''), ') + 1, 8);
+        var HintSignature, HintMarked: string;
+        var HintArgument: Integer;
+        var HasHint := Shell.ParameterHint(CompletionEditor, HintSignature, HintMarked, HintArgument);
+        Check('parameter hint', HasHint and (HintArgument = 2) and
+          (HintMarked = 'Paint(AShape: TObject; **const AColor, AWidth: Integer**)'), HintMarked);
         CompletionEditor.Text := SavedShapes;
       end;
       { Error Insight: a diagnostic in the open unit is a wavy underline there (and counted) }

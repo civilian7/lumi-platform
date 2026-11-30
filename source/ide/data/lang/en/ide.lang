@@ -28,6 +28,7 @@ IdeStrings.SStatusErrors=%d errors
 IdeStrings.SInsightSetting=Setting
 IdeStrings.SFindDeclaration=Find Declaration
 IdeStrings.SDeclarationNotFound=Declaration not found
+IdeStrings.SParameterHint=Parameter Hint
 IdeStrings.SViewCode=Code
 IdeStrings.SViewDesign=Design
 IdeStrings.SDockLeft=Dock &Left

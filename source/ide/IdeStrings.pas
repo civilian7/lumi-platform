@@ -36,6 +36,10 @@ resourcestring
   SSplashOptions = '설정 읽는 중...';
   SSplashProject = '프로젝트 여는 중... %s';
   SSplashPlugins = '플러그인 불러오는 중...';
+  SInsightTitle = 'IDE 인사이트';
+  SInsightCommand = '명령';
+  SInsightFile = '파일';
+  SInsightComponent = '컴포넌트';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -162,7 +166,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..127] of TSCResStringItem = (
+  IdeStringItems: array[0..131] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -183,6 +187,10 @@ const
     (Res: @SSplashOptions; Name: 'SSplashOptions'),
     (Res: @SSplashProject; Name: 'SSplashProject'),
     (Res: @SSplashPlugins; Name: 'SSplashPlugins'),
+    (Res: @SInsightTitle; Name: 'SInsightTitle'),
+    (Res: @SInsightCommand; Name: 'SInsightCommand'),
+    (Res: @SInsightFile; Name: 'SInsightFile'),
+    (Res: @SInsightComponent; Name: 'SInsightComponent'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

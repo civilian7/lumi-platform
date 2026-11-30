@@ -284,6 +284,11 @@ begin
     $2E: Name := 'Del';
     $23: Name := 'End';
     Ord('0')..Ord('9'), Ord('A')..Ord('Z'): Name := Chr(AKey);
+    { the punctuation keys menus name: Ctrl+. (IDE Insight), Ctrl+/ (comment) }
+    $BC: Name := ',';
+    $BD: Name := '-';
+    $BE: Name := '.';
+    $BF: Name := '/';
   else
     Exit('');
   end;

@@ -97,6 +97,14 @@ type
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
+  { IDE Insight's entries: what is shown, and what choosing it does }
+  TInsightKind = (ikCommand, ikFile, ikComponent);
+  TInsightEntry = record
+    Text: string;
+    Kind: TInsightKind;
+    Value: string;
+  end;
+
   { a list to choose from (View | Units, Forms): double click or Enter chooses, Esc cancels }
   TListChoice = class
     Dialog: Vcl.Forms.TForm;
@@ -203,6 +211,11 @@ type
     function ProjectUnits: TArray<string>;
     function ProjectForms: TArray<string>;
     function ChooseFrom(const ACaption: string; const AItems: TArray<string>): Integer;
+    { Delphi's IDE Insight (Ctrl+.): the commands (with their keys), the project's files and the palette's
+      components in one list, filtered as typed; the chosen one runs, opens or is picked for the form }
+    function InsightEntries: TArray<TInsightEntry>;
+    procedure RunInsight(const AEntry: TInsightEntry);
+    procedure ShowInsight;
     procedure ViewUnits;
     procedure ViewForms;
     { Ctrl+Space: the editor's words and keywords, and the project's unit names, the component
@@ -831,6 +844,8 @@ begin
   RegisterCommand('designer.align.bottoms', function: string begin Result := SRes(@SAlignBarBottoms); end,
     procedure(ACall: TCommandCall) begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelection(daBottoms); end,
     'designer', '', '', '', Self);
+  RegisterCommand('ide.insight', function: string begin Result := SRes(@SInsightTitle); end,
+    procedure(ACall: TCommandCall) begin ShowInsight; end, 'ide', 'Ctrl+.', '', '', Self);
   RegisterCommand('messages.list', function: string begin Result := 'Messages'; end,
     procedure(ACall: TCommandCall) begin ACall.ResultDoc := DiagnosticsDoc; end, 'view', '', '', '', Self);
 end;
@@ -4236,6 +4251,75 @@ begin
   end;
 end;
 
+function TIdeShell.InsightEntries: TArray<TInsightEntry>;
+begin
+  Result := nil;
+  var Entry: TInsightEntry;
+  { the commands: their titles as the menus show them, with the key; not the menus themselves }
+  for var Id in CommandIds do
+  begin
+    var Command := FindCommand(Id);
+    if (Command = nil) or (Command.TitleText = '') or (Id = 'ide.insight') then
+      Continue;
+    { what the menus and tool bars offer (not the open API's own commands, nor the menus themselves) }
+    var Offered := Id = 'designer.viewAsText';
+    for var Item in MenuEntries do
+      if (Item.Id = Id) and not Item.IsMenu then
+        Offered := True;
+    for var Tool in ToolEntries do
+      if Tool.Id = Id then
+        Offered := True;
+    if not Offered then
+      Continue;
+    Entry.Text := PlainCaption(Command.TitleText) + (if Command.Shortcut <> '' then '  (' + Command.Shortcut + ')' else '') +
+      '  - ' + SRes(@SInsightCommand);
+    Entry.Kind := ikCommand;
+    Entry.Value := Id;
+    Result := Result + [Entry];
+  end;
+  { the project's files }
+  if FFolder <> '' then
+    for var FileName in SearchFiles('*.pas;*.dpr;*.form;*.css;lumi.json', FFolder) do
+    begin
+      Entry.Text := ExtractFileName(FileName) + '  - ' + SRes(@SInsightFile);
+      Entry.Kind := ikFile;
+      Entry.Value := FileName;
+      Result := Result + [Entry];
+    end;
+  { the palette's components }
+  for var ComponentClass in RegisteredFormClasses do
+    if ComponentClass.InheritsFrom(UI.Controls.TControl) and not ComponentClass.InheritsFrom(UI.Forms.TForm) then
+    begin
+      Entry.Text := ComponentClass.ClassName + '  - ' + SRes(@SInsightComponent);
+      Entry.Kind := ikComponent;
+      Entry.Value := ComponentClass.ClassName;
+      Result := Result + [Entry];
+    end;
+end;
+
+procedure TIdeShell.RunInsight(const AEntry: TInsightEntry);
+begin
+  case AEntry.Kind of
+    ikCommand: ExecuteCommand(AEntry.Value);
+    ikFile: OpenFile(AEntry.Value);
+    ikComponent:
+      for var ComponentClass in RegisteredFormClasses do
+        if SameText(ComponentClass.ClassName, AEntry.Value) then
+          PalettePick(Self, ComponentClass);
+  end;
+end;
+
+procedure TIdeShell.ShowInsight;
+begin
+  var Entries := InsightEntries;
+  var Texts: TArray<string> := nil;
+  for var Entry in Entries do
+    Texts := Texts + [Entry.Text];
+  var Index := ChooseFrom(SRes(@SInsightTitle), Texts);
+  if (Index >= 0) and (Index <= High(Entries)) then
+    RunInsight(Entries[Index]);
+end;
+
 procedure TIdeShell.ViewUnits;
 begin
   var Units := ProjectUnits;
@@ -4335,6 +4419,10 @@ begin
     VK_RETURN: Name := 'Enter';
     VK_DELETE: Name := 'Del';
     VK_END: Name := 'End';
+    $BC: Name := ',';
+    $BD: Name := '-';
+    $BE: Name := '.';
+    $BF: Name := '/';
     Ord('0')..Ord('9'), Ord('A')..Ord('Z'): Name := Chr(AKey);
   else
     Exit('');
@@ -4906,6 +4994,19 @@ begin
       Shell.EditorTabChanged(Shell.Tabs, 0);
       Check('welcome page chrome', not BarOnWelcome and Shell.EditorBar.Visible and Shell.BottomDock.Visible and Assigned(Shell.ActiveDesign),
         BoolToStr(BarOnWelcome, True));
+      { IDE Insight: commands with their keys, the project's files, the components }
+      var Insight := Shell.InsightEntries;
+      var HasSave := False;
+      var HasUnit := False;
+      var HasEdit := False;
+      for var Entry in Insight do
+      begin
+        HasSave := HasSave or ((Entry.Kind = ikCommand) and (Entry.Value = 'file.save') and Entry.Text.Contains('(Ctrl+S)'));
+        HasUnit := HasUnit or ((Entry.Kind = ikFile) and SameText(ExtractFileName(Entry.Value), 'Hello.pas'));
+        HasEdit := HasEdit or ((Entry.Kind = ikComponent) and (Entry.Value = 'TEdit'));
+      end;
+      Check('ide insight', HasSave and HasUnit and HasEdit and (FindCommand('ide.insight').Shortcut = 'Ctrl+.') and
+        (KeyShortcutText($BE, False, True, False) = 'Ctrl+.'), Format('%d entries', [Length(Insight)]));
       { the designer menu: every item is a command the IDE has }
       var MissingCommands := '';
       for var Entry in Shell.DesignMenuLayout do

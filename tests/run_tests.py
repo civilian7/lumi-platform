@@ -478,5 +478,12 @@ check(imported.returncode == 0 and made.get('main') == 'Sample.dpr' and made.get
       again.returncode == 1 and '$(BDS)' in imported.stdout,
       'import: a Delphi .dproj into lumi.json', json.dumps(made) + ' / ' + imported.stdout[-300:])
 
+# the symbol index (Find Unit, quick fixes): the RTL's names too, and a class that ends at its head
+# ("TDictionary<K, V> = class(TOpenAddressingLP<K, V>);") does not swallow the names after it
+index_text = (ROOT / 'lib' / 'win64' / 'symbols.txt').read_text(encoding='utf-8')
+check('TSTRINGLIST	Classes' in index_text and 'TDICTIONARY	Generics.Collections' in index_text and
+      'EXCEPTION	SysUtils' in index_text and 'ABSTRACT	' not in index_text,
+      'symbol index: the RTL units', '')
+
 print(f'PLATFORM_TESTS {"FAIL" if failures else "OK"} failures={len(failures)}')
 sys.exit(1 if failures else 0)

@@ -145,6 +145,8 @@ var
   Section: string;
   Depth, Paren: Integer;
   AtStart, InEnum: Boolean;
+  { "TFoo = class(TBase);" - a class (interface) whose head's brackets end it at once: nothing stays open }
+  HeadBrackets: Boolean;
 
   procedure Add(const AName: string);
   begin
@@ -164,6 +166,7 @@ begin
     Paren := 0;
     AtStart := True; // at the start of a declaration
     InEnum := False;
+    HeadBrackets := False;
     Prev := T;
     while True do
     begin
@@ -174,6 +177,8 @@ begin
       begin
         if T.Text = '(' then
         begin
+          if (Paren = 0) and (Depth > 0) and ((Prev.Up = 'CLASS') or (Prev.Up = 'INTERFACE') or (Prev.Up = 'OBJECT')) then
+            HeadBrackets := True;
           Inc(Paren);
           { "Name = (a, b, c)": an enumeration }
           InEnum := (Depth = 0) and (Paren = 1) and (Section = 'TYPE') and (Prev.Text = '=');
@@ -187,8 +192,9 @@ begin
         begin
           { "IFoo = interface;", "TFoo = class;": forward, nothing opened }
           if (Depth > 0) and ((Prev.Up = 'CLASS') or (Prev.Up = 'INTERFACE') or (Prev.Up = 'OBJECT') or
-            (Prev.Up = 'DISPINTERFACE')) then
+            (Prev.Up = 'DISPINTERFACE') or (HeadBrackets and (Prev.Text = ')'))) then
             Dec(Depth);
+          HeadBrackets := False;
           if Depth = 0 then
             AtStart := True;
         end;
@@ -200,6 +206,9 @@ begin
         Prev := T;
         Continue;
       end;
+      { a name after the head's brackets: the class has a body after all }
+      if Paren = 0 then
+        HeadBrackets := False;
       if InEnum and ((Prev.Text = '(') or (Prev.Text = ',')) then
         Add(T.Text)
       else if (T.Up = 'RECORD') or (T.Up = 'CLASS') or (T.Up = 'OBJECT') or (T.Up = 'INTERFACE') or

@@ -1175,6 +1175,19 @@ begin
       ACall.Result := DesktopText;
     end, 'ide', '', '', '{"type":"object","properties":{"layout":{"type":"string"}}}', Self);
   { the editing aids without a menu of their own: in IDE Insight (Ctrl+.) by name }
+  RegisterCommand('edit.macro.record', function: string begin Result := SRes(@SMacroRecord); end,
+    procedure(ACall: TCommandCall)
+    begin
+      { the editor's own recorder (TSCCodeEditor: Shift+Ctrl+R / Shift+Ctrl+P there too) }
+      if Assigned(ActiveEditor) then
+        ActiveEditor.MacroRecordToggle;
+    end, 'edit', '', '', '', Self);
+  RegisterCommand('edit.macro.play', function: string begin Result := SRes(@SMacroPlay); end,
+    procedure(ACall: TCommandCall)
+    begin
+      if Assigned(ActiveEditor) and not ActiveEditor.MacroIsEmpty then
+        ActiveEditor.MacroPlay;
+    end, 'edit', '', '', '', Self);
   RegisterCommand('edit.duplicateLine', function: string begin Result := SRes(@SDuplicateLine); end,
     procedure(ACall: TCommandCall) begin DuplicateLine(ActiveEditor); end, 'edit', 'Shift+Alt+D', '', '', Self);
   RegisterCommand('edit.surround.begin', function: string begin Result := SRes(@SSurroundWith) + ' begin..end'; end,
@@ -10196,6 +10209,18 @@ begin
       ShapesEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);
       Check('surround and duplicate', Surrounded and SurroundText.StartsWith('try|  ') and (Pos('|finally|end;', SurroundText) > 0) and
         SurroundUndone and Duplicated and (ShapesEditor.Text = SurroundBefore), SurroundText);
+      { a keystroke macro: "ab" recorded, played once more at the line's start - "abab" }
+      var MacroBefore := ShapesEditor.Text;
+      ShapesEditor.TextPosition := GetPosition(1, 0);
+      ShapesEditor.MacroRecordToggle;
+      { (keys go through the command processor - its handlers record them) }
+      ShapesEditor.CommandProcessor(TKeyCommands.Char, 'a', nil);
+      ShapesEditor.CommandProcessor(TKeyCommands.Char, 'b', nil);
+      ShapesEditor.MacroRecordToggle;
+      ShapesEditor.MacroPlay;
+      var MacroLine := ShapesEditor.Lines[0];
+      ShapesEditor.Text := MacroBefore;
+      Check('keystroke macro', MacroLine.StartsWith('abab'), MacroLine);
       { Ctrl+/: the line commented, again: as it was (the editor's own command) }
       ShapesEditor.TextPosition := GetPosition(1, 0);
       var LineBeforeComment := ShapesEditor.Lines[0];

@@ -90,6 +90,8 @@ resourcestring
   SPaletteSortMostUsed = '많이 쓴 순';
   SDuplicateLine = '줄 복제';
   SSurroundWith = '둘러싸기:';
+  SMacroRecord = '매크로 기록 시작/끝 (Shift+Ctrl+R)';
+  SMacroPlay = '매크로 재생 (Shift+Ctrl+P)';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -216,7 +218,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..181] of TSCResStringItem = (
+  IdeStringItems: array[0..183] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -291,6 +293,8 @@ const
     (Res: @SPaletteSortMostUsed; Name: 'SPaletteSortMostUsed'),
     (Res: @SDuplicateLine; Name: 'SDuplicateLine'),
     (Res: @SSurroundWith; Name: 'SSurroundWith'),
+    (Res: @SMacroRecord; Name: 'SMacroRecord'),
+    (Res: @SMacroPlay; Name: 'SMacroPlay'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

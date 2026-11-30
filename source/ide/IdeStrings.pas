@@ -51,6 +51,8 @@ resourcestring
   SRenamed = '%s → %s, %d곳';
   SToggleDeclaration = '선언/구현 전환';
   SCompleteClass = '클래스 완성';
+  SNavigateBack = '뒤로';
+  SNavigateForward = '앞으로';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -177,7 +179,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..142] of TSCResStringItem = (
+  IdeStringItems: array[0..144] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -213,6 +215,8 @@ const
     (Res: @SRenamed; Name: 'SRenamed'),
     (Res: @SToggleDeclaration; Name: 'SToggleDeclaration'),
     (Res: @SCompleteClass; Name: 'SCompleteClass'),
+    (Res: @SNavigateBack; Name: 'SNavigateBack'),
+    (Res: @SNavigateForward; Name: 'SNavigateForward'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

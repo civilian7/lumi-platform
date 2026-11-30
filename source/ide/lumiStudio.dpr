@@ -130,6 +130,12 @@ type
     procedure MembersChange(Sender: TObject);
   end;
 
+  { a place in the code: back / forward, the symbols' list }
+  TCodePlace = record
+    FileName: string;
+    Line, Column: Integer;
+  end;
+
   { a place rename changes: the file, the line and column (from 1) of the name, the line's text }
   TRenameSpot = record
     FileName: string;
@@ -250,6 +256,8 @@ type
     { the platform library's symbols (upper-case name -> units), read once }
     LibrarySymbols: TStringList;
     NavBars: TArray<TNavBar>;
+    History: TArray<TCodePlace>;
+    HistoryIndex: Integer;
     LastBuildOk: Boolean;
     { the last build's program, the one running (F9) and how it ended }
     LastOutput: string;
@@ -347,6 +355,15 @@ type
     { the spots renamed (open units in their editors, the others on disk) and the forms' handlers; how many }
     function ApplyRename(const ASpots: TArray<TRenameSpot>; const AOldName, ANewName: string; AFormHandler: Boolean): Integer;
     procedure RenameCommand;
+    { Delphi's Find Symbol (Ctrl+T): the project's types, routines and members in one list ("TX.Member",
+      "Routine", with the unit), filtered as typed; the chosen one's place }
+    function ProjectSymbols(out APlaces: TArray<TCodePlace>): TArray<string>;
+    procedure FindSymbolCommand;
+    { back / forward (Alt+Left / Alt+Right): where a jump left from, recorded by the jumps (declaration,
+      declaration/implementation, symbol, structure, error and search lists) }
+    procedure RecordPlace;
+    procedure GoToPlace(const APlace: TCodePlace);
+    procedure NavigateHistory(AStep: Integer);
     { Delphi's Shift+Ctrl+Up/Down: from a method's (unit routine's) declaration to its body and back; the
       line (1-based) to go to, 0 when there is no other side }
     function OtherSideLine(AEditor: TSCCodeEditor): Integer;
@@ -1021,6 +1038,12 @@ begin
     procedure(ACall: TCommandCall) begin ToggleDeclarationCommand; end, 'editor', 'Shift+Ctrl+Down', '', '', Self);
   RegisterCommand('editor.completeClass', function: string begin Result := SRes(@SCompleteClass); end,
     procedure(ACall: TCommandCall) begin if Assigned(ActiveEditor) then CompleteClass(ActiveEditor); end, 'editor', 'Shift+Ctrl+C', '', '', Self);
+  RegisterCommand('editor.findSymbol', function: string begin Result := PlainCaption(SRes(@SCmdSearchFindSymbol)); end,
+    procedure(ACall: TCommandCall) begin FindSymbolCommand; end, 'editor', 'Ctrl+T', '', '', Self);
+  RegisterCommand('editor.back', function: string begin Result := SRes(@SNavigateBack); end,
+    procedure(ACall: TCommandCall) begin NavigateHistory(-1); end, 'editor', 'Alt+Left', '', '', Self);
+  RegisterCommand('editor.forward', function: string begin Result := SRes(@SNavigateForward); end,
+    procedure(ACall: TCommandCall) begin NavigateHistory(1); end, 'editor', 'Alt+Right', '', '', Self);
   RegisterCommand('editor.findDeclaration', function: string begin Result := SRes(@SFindDeclaration); end,
     procedure(ACall: TCommandCall) begin GoToDeclaration; end, 'editor', 'Alt+Up', '', '', Self);
   RegisterCommand('editor.codeTemplate', function: string begin Result := SRes(@SCodeTemplates); end,
@@ -1205,6 +1228,7 @@ begin
   else if AId = 'search.replace' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdReplace); end
   else if AId = 'refactor.declareVariable' then Result := procedure begin DeclareCommand(False); end
   else if AId = 'refactor.declareField' then Result := procedure begin DeclareCommand(True); end
+  else if (AId = 'search.findSymbol') or (AId = 'search.browseSymbol') then Result := procedure begin FindSymbolCommand; end
   else if AId = 'refactor.rename' then Result := procedure begin RenameCommand; end
   else if AId = 'refactor.findUnit' then Result := procedure begin FindUnitCommand; end
   else if AId = 'search.findOriginalSymbol' then Result := procedure begin GoToDeclaration; end
@@ -2279,6 +2303,7 @@ procedure TIdeShell.SearchResultDblClick(ASender: TObject; AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex > High(FoundAt)) then
     Exit;
+  RecordPlace;
   var Editor := OpenFile(FoundAt[AIndex].FileName);
   if Editor = nil then
     Exit;
@@ -3278,6 +3303,7 @@ begin
   var Editor := ActiveEditor;
   if Assigned(ANode) and (ANode.Tag > 0) and Assigned(Editor) then
   begin
+    RecordPlace;
     { the line's start (the editor's columns count from 1) }
     Editor.TextPosition := GetPosition(1, ANode.Tag - 1);
     Editor.SetFocus;
@@ -4706,6 +4732,7 @@ begin
     Log(SRes(@SDeclarationNotFound));
     Exit;
   end;
+  RecordPlace;
   var TargetEditor := OpenFile(Target);
   if Assigned(TargetEditor) then
   begin
@@ -5586,6 +5613,7 @@ begin
   var Line := OtherSideLine(Editor);
   if Line > 0 then
   begin
+    RecordPlace;
     Editor.TextPosition := GetPosition(1, Line - 1);
     Editor.SetFocus;
   end;
@@ -5722,6 +5750,103 @@ begin
     end;
   finally
     Outline.Free;
+  end;
+end;
+
+function TIdeShell.ProjectSymbols(out APlaces: TArray<TCodePlace>): TArray<string>;
+begin
+  { collected in locals (a closure cannot hold the results) }
+  var Names: TArray<string> := nil;
+  var Places: TArray<TCodePlace> := nil;
+  for var FileName in SearchFiles('*.pas;*.dpr', FFolder) do
+  begin
+    var Outline := Outlines.Outline(FileName, UnitText(FileName));
+    var UnitLabel := '  - ' + ExtractFileName(FileName);
+    var AddPlace := procedure(const AText: string; ANode: TOutlineNode)
+      begin
+        var Place: TCodePlace;
+        Place.FileName := FileName;
+        Place.Line := ANode.Line;
+        Place.Column := ANode.Column;
+        Names := Names + [AText + UnitLabel];
+        Places := Places + [Place];
+      end;
+    for var TypeNode in Outline.Types do
+    begin
+      AddPlace(TypeNode.Name, TypeNode);
+      for var Index := 0 to TypeNode.Count - 1 do
+        if TypeNode[Index].Kind in [okMethod, okProperty, okField] then
+          AddPlace(TypeNode.Name + '.' + TypeNode[Index].Name, TypeNode[Index]);
+    end;
+    for var Index := 0 to Outline.Root.Count - 1 do
+    begin
+      var Node := Outline.Root[Index];
+      { a routine once (a unit's interface declaration, a program's body), the variables and constants }
+      if ((Node.Kind = okRoutine) and (Pos('.', Node.Name) = 0) and ((Outline.UnitKind <> 'unit') or not Node.InImplementation)) or
+        (Node.Kind in [okVar, okConst]) then
+        AddPlace(Node.Name, Node);
+    end;
+  end;
+  Result := Names;
+  APlaces := Places;
+end;
+
+procedure TIdeShell.RecordPlace;
+begin
+  var Editor := ActiveEditor;
+  if (Editor = nil) or (Tabs.ActivePage = nil) then
+    Exit;
+  var Place: TCodePlace;
+  Place.FileName := Tabs.ActivePage.Hint;
+  Place.Line := Editor.TextPosition.Line + 1;
+  Place.Column := Editor.TextPosition.Char;
+  { a jump after going back forgets the forward part }
+  SetLength(History, HistoryIndex);
+  History := History + [Place];
+  HistoryIndex := Length(History);
+end;
+
+procedure TIdeShell.GoToPlace(const APlace: TCodePlace);
+begin
+  var Editor := OpenFile(APlace.FileName);
+  if Assigned(Editor) then
+  begin
+    Editor.TextPosition := GetPosition(Max(1, APlace.Column), APlace.Line - 1);
+    Editor.SetFocus;
+  end;
+end;
+
+procedure TIdeShell.NavigateHistory(AStep: Integer);
+begin
+  if (AStep < 0) and (HistoryIndex > 0) then
+  begin
+    { going back the first time: where we are now goes on the list, to come forward to }
+    if HistoryIndex = Length(History) then
+    begin
+      RecordPlace;
+      Dec(HistoryIndex);
+    end;
+    Dec(HistoryIndex);
+    GoToPlace(History[HistoryIndex]);
+  end
+  else if (AStep > 0) and (HistoryIndex < High(History)) then
+  begin
+    Inc(HistoryIndex);
+    GoToPlace(History[HistoryIndex]);
+  end;
+end;
+
+procedure TIdeShell.FindSymbolCommand;
+begin
+  var Places: TArray<TCodePlace>;
+  var Names := ProjectSymbols(Places);
+  if Length(Names) = 0 then
+    Exit;
+  var Index := ChooseFrom(PlainCaption(SRes(@SCmdSearchFindSymbol)), Names);
+  if (Index >= 0) and (Index <= High(Places)) then
+  begin
+    RecordPlace;
+    GoToPlace(Places[Index]);
   end;
 end;
 
@@ -6463,6 +6588,7 @@ begin
   if (AIndex < 0) or (AIndex >= Length(FDiagnostics)) then
     Exit;
   var Diagnostic := FDiagnostics[AIndex];
+  RecordPlace;
   var Editor := OpenFile(Diagnostic.FileName);
   { diagnostics count lines from 1, the editor from 0; columns from 1 in both }
   Editor.TextPosition := GetPosition(Diagnostic.Column, Diagnostic.Line - 1);
@@ -7179,6 +7305,40 @@ begin
           NavEditor.Lines[BodyLine - 1].StartsWith('procedure TShape.Paint') and (BackLine = 8),
           Format('%d %d / %s', [Added, BodyLine, Completed.Replace(sLineBreak, ' | ')]));
         NavEditor.Text := SavedComplete;
+      end;
+      { symbols and back / forward: TShape.Fill is a symbol; a jump to it, back, forward }
+      if Assigned(NavEditor) then
+      begin
+        var SavedSymbols := NavEditor.Text;
+        { the jumps change tabs: the one in front now comes back after }
+        var PageBeforeSymbols := Shell.Tabs.ActivePage;
+        NavEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+          '  TShape = class' + sLineBreak + '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak +
+          'implementation' + sLineBreak + 'procedure TShape.Fill;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        var SymbolPlaces: TArray<TCodePlace>;
+        var SymbolNames := Shell.ProjectSymbols(SymbolPlaces);
+        var FillAt := -1;
+        for var Index := 0 to High(SymbolNames) do
+          if SymbolNames[Index].StartsWith('TShape.Fill  - Shapes.pas') then
+            FillAt := Index;
+        Shell.Tabs.ActivePage := NavEditor.Parent as TSCPageTabSheet;
+        NavEditor.TextPosition := GetPosition(1, 0);
+        Shell.HistoryIndex := Length(Shell.History);
+        if FillAt >= 0 then
+        begin
+          Shell.RecordPlace;
+          Shell.GoToPlace(SymbolPlaces[FillAt]);
+        end;
+        var AtFill := NavEditor.TextPosition.Line;
+        Shell.NavigateHistory(-1);
+        var Back := NavEditor.TextPosition.Line;
+        Shell.NavigateHistory(1);
+        var Forward := NavEditor.TextPosition.Line;
+        Check('symbols, back and forward', (FillAt >= 0) and (AtFill = 4) and (Back = 0) and (Forward = 4),
+          Format('%d %d %d %d', [FillAt, AtFill, Back, Forward]));
+        NavEditor.Text := SavedSymbols;
+        Shell.Tabs.ActivePage := PageBeforeSymbols;
+        Shell.EditorTabChanged(Shell.Tabs, 0);
       end;
       { rename: TShape.Draw -> Render in its class, its body, a descendant's bare call, Main.Draw here and in another
         unit; another unit's own global Draw stays }

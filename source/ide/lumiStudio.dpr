@@ -227,6 +227,9 @@ type
       editor and the text they were made for }
     NameKinds: TStringList;
     NameKindsEditor: TObject;
+    { the routines of that editor's unit: their lines (1-based) and their parameters and locals (upper case) }
+    LocalStarts, LocalStops: TArray<Integer>;
+    LocalNames: TArray<TStringList>;
     EditorArea, EditorBar: TSCPanel;
     EditorStatus: TSCStatusBar;
     ViewTabs: TSCTabSet;
@@ -668,6 +671,8 @@ type
     procedure RefreshClassExplorer;
     { the kind of a name in this editor's unit and the units it knows: 't', 'r', 'f' or #0 }
     function NameKind(AEditor: TSCCodeEditor; const AName: string): Char;
+    { a parameter or local of the routine around this line (0-based) }
+    function IsLocalName(AEditor: TSCCodeEditor; ALine: Integer; const AName: string): Boolean;
     procedure EditorTokenColor(const ASender: TObject; const AText: string; const ALine: Integer; const AChar: Integer;
       var AForegroundColor: System.UITypes.TColor; var ABackgroundColor: System.UITypes.TColor; var AStyles: TFontStyles;
       var AUnderline: TTextEditorUnderline; var AUnderlineColor: System.UITypes.TColor);
@@ -1793,11 +1798,83 @@ begin
           NameKinds.Add(UpperCase(Copy(Node.Name, LastDelimiter('.', Node.Name) + 1, MaxInt)) + '=r');
       end;
     end;
+    { the routines' own names: the parameters (in the heading's brackets), the var part, the inline vars }
+    for var Names in LocalNames do
+      Names.Free;
+    LocalNames := nil;
+    LocalStarts := nil;
+    LocalStops := nil;
+    var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+    var Own := ParseOutline(string.Join(#10, Lines));
+    try
+      for var Index := 0 to Own.Root.Count - 1 do
+      begin
+        var Body := Own.Root[Index];
+        if (Body.Kind <> okRoutine) or (Body.EndLine <= Body.Line) then
+          Continue;
+        var Text := '';
+        for var LineIndex := Body.Line - 1 to Min(Body.EndLine - 1, High(Lines)) do
+          Text := Text + Lines[LineIndex] + #10;
+        var Names := TStringList.Create;
+        Names.Sorted := True;
+        Names.Duplicates := dupIgnore;
+        var Tokens := Tokenize(Text);
+        var Depth := 0;
+        var InHeading := True;
+        var InVar := False;
+        for var At := 0 to High(Tokens) do
+        begin
+          var Token := Tokens[At];
+          if InHeading and (Token.Text = '(') then
+            Inc(Depth)
+          else if InHeading and (Token.Text = ')') then
+            Dec(Depth)
+          else if InHeading and (Depth = 0) and (Token.Text = ';') then
+            InHeading := False
+          else if InHeading and (Depth = 1) and (Token.Kind = tkIdentifier) and (At + 1 <= High(Tokens)) and
+            ((Tokens[At + 1].Text = ':') or (Tokens[At + 1].Text = ',')) and not Token.IsWord('const') and not Token.IsWord('var') and
+            not Token.IsWord('out') then
+            Names.Add(UpperCase(Token.Text))
+          else if not InHeading and Token.IsWord('var') then
+          begin
+            InVar := True;
+            { an inline var: its one name }
+            if (At + 1 <= High(Tokens)) and (Tokens[At + 1].Kind = tkIdentifier) and (At + 2 <= High(Tokens)) and
+              ((Tokens[At + 2].Text = ':') or (Tokens[At + 2].Text = ':=')) then
+              Names.Add(UpperCase(Tokens[At + 1].Text));
+          end
+          else if InVar and (Token.IsWord('begin') or Token.IsWord('const') or Token.IsWord('type') or Token.IsWord('procedure') or
+            Token.IsWord('function')) then
+            InVar := False
+          else if InVar and (Token.Kind = tkIdentifier) and (At + 1 <= High(Tokens)) and
+            ((Tokens[At + 1].Text = ':') or (Tokens[At + 1].Text = ',')) then
+            Names.Add(UpperCase(Token.Text));
+        end;
+        LocalStarts := LocalStarts + [Body.Line];
+        LocalStops := LocalStops + [Body.EndLine];
+        LocalNames := LocalNames + [Names];
+      end;
+    finally
+      Own.Free;
+    end;
     NameKindsEditor := AEditor;
   end;
   var At := NameKinds.IndexOfName(UpperCase(AName));
   if At >= 0 then
     Result := NameKinds.ValueFromIndex[At][1];
+end;
+
+function TIdeShell.IsLocalName(AEditor: TSCCodeEditor; ALine: Integer; const AName: string): Boolean;
+begin
+  Result := False;
+  NameKind(AEditor, AName);
+  { the innermost routine around the line }
+  var Best := -1;
+  for var Index := 0 to High(LocalStarts) do
+    if (LocalStarts[Index] <= ALine + 1) and (LocalStops[Index] >= ALine + 1) and
+      ((Best < 0) or (LocalStops[Index] - LocalStarts[Index] < LocalStops[Best] - LocalStarts[Best])) then
+      Best := Index;
+  Result := (Best >= 0) and (LocalNames[Best].IndexOf(UpperCase(AName)) >= 0);
 end;
 
 procedure TIdeShell.EditorTokenColor(const ASender: TObject; const AText: string; const ALine: Integer; const AChar: Integer;
@@ -1810,6 +1887,12 @@ begin
   for var Ch in AText do
     if not CharInSet(Ch, ['A'..'Z', 'a'..'z', '0'..'9', '_']) then
       Exit;
+  { a routine's own parameter or local: purple (over a field of the same name) }
+  if IsLocalName(TSCCodeEditor(ASender), ALine, AText) then
+  begin
+    AForegroundColor := System.UITypes.TColor($8C3C6E);
+    Exit;
+  end;
   case NameKind(TSCCodeEditor(ASender), AText) of
     't': AForegroundColor := System.UITypes.TColor($807F00);
     'r': AForegroundColor := System.UITypes.TColor($265E79);
@@ -9756,6 +9839,21 @@ begin
       var KindEditor := Shell.EditorForFile(TPath.Combine(Project, 'Shapes.pas'));
       Check('names by kind', Assigned(KindEditor) and (Shell.NameKind(KindEditor, 'TShape') = 't') and
         (Shell.NameKind(KindEditor, 'begin') = #0), '');
+      { locals by kind: Twice's AValue on its body line (Debuggee-like text in a scratch editor) }
+      if Assigned(KindEditor) then
+      begin
+        var KindBefore := KindEditor.Text;
+        KindEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+          'function Twice(AValue: Integer): Integer;' + sLineBreak + 'var' + sLineBreak + '  Half: Integer;' + sLineBreak + 'begin' + sLineBreak +
+          '  var Total := AValue;' + sLineBreak + '  Result := Total * 2;' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        Shell.EditorChanged(KindEditor);
+        var LocalsOk := Shell.IsLocalName(KindEditor, 8, 'AValue') and Shell.IsLocalName(KindEditor, 8, 'Half') and
+          Shell.IsLocalName(KindEditor, 8, 'Total') and not Shell.IsLocalName(KindEditor, 1, 'AValue') and
+          not Shell.IsLocalName(KindEditor, 8, 'Integer');
+        KindEditor.Text := KindBefore;
+        Shell.EditorChanged(KindEditor);
+        Check('locals by kind', LocalsOk, '');
+      end;
       { the class explorer: Shapes' TShape with its method }
       ExecuteCommand('view.classExplorer');
       var ExplorerText := '';

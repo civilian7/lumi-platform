@@ -9973,6 +9973,14 @@ begin
       var Emptied := Trim(ShapesEditor.Text) = '';
       ExecuteCommand('edit.undo');
       Check('edit commands', AllSelected and Emptied and (Pos('TShape', ShapesEditor.Text) > 0), Format('selected=%s emptied=%s', [BoolToStr(AllSelected, True), BoolToStr(Emptied, True)]));
+      { Ctrl+/: the line commented, again: as it was (the editor's own command) }
+      ShapesEditor.TextPosition := GetPosition(1, 0);
+      var LineBeforeComment := ShapesEditor.Lines[0];
+      ShapesEditor.ExecuteCommand(TKeyCommands.LineComment, #0, nil);
+      var Commented := ShapesEditor.Lines[0];
+      ShapesEditor.ExecuteCommand(TKeyCommands.LineComment, #0, nil);
+      Check('toggle comment', Commented.TrimLeft.StartsWith('//') and (ShapesEditor.Lines[0] = LineBeforeComment),
+        Commented + ' / ' + ShapesEditor.Lines[0]);
       Check('units and forms', (Length(Shell.ProjectUnits) >= 2) and (Length(Shell.ProjectForms) >= 2),
         Format('units=%d forms=%d', [Length(Shell.ProjectUnits), Length(Shell.ProjectForms)]));
       { Ctrl+Space: the IDE's candidates beside the editor's own (Shapes.pas is open: TShape) }

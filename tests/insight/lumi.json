@@ -1,0 +1,4 @@
+{
+  "main": "InsightTest.pas",
+  "paths": [".", "../../source/insight"]
+}

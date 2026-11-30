@@ -424,5 +424,18 @@ server.stdin.write(frame({'jsonrpc': '2.0', 'method': 'exit'}))
 server.stdin.flush()
 server.wait(timeout=10)
 
+# code insight: the lexer and the outline parser (source\insight) on dialect samples, and every source of the
+# platform parsed without failing
+code, result = lumi('build', ROOT / 'tests' / 'insight')
+check(code == 0, 'insight: builds', str(result)[:200])
+if code == 0:
+    run = subprocess.run([str(ROOT / 'tests' / 'insight' / 'out' / 'InsightTest.exe')], capture_output=True, text=True,
+                         encoding='utf-8', timeout=120, creationflags=FLAGS)
+    bad = [line for line in run.stdout.splitlines() if not line.startswith('ok')]
+    check(run.returncode == 0 and not bad, 'insight: lexer and outline', '; '.join(bad) or run.stderr[:200])
+    run = subprocess.run([str(ROOT / 'tests' / 'insight' / 'out' / 'InsightTest.exe'), '--scan', str(ROOT / 'source')],
+                         capture_output=True, text=True, encoding='utf-8', timeout=300, creationflags=FLAGS)
+    summary = [line for line in run.stdout.splitlines() if line.startswith('scan:')]
+    check(run.returncode == 0 and summary, 'insight: every platform source parsed', summary[0] if summary else run.stderr[:200])
 print(f'PLATFORM_TESTS {"FAIL" if failures else "OK"} failures={len(failures)}')
 sys.exit(1 if failures else 0)

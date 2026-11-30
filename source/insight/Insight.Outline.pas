@@ -1,0 +1,1068 @@
+unit Insight.Outline;
+
+{ The code insight's declaration parser: a unit's (program's, library's, package's) outline - its uses,
+  types with their members (fields, methods, properties, nested types, with visibility), enumerations,
+  routines (the global ones and the methods' bodies), variables, constants, resource strings - each with
+  its place. Bodies are skipped, not parsed. It never fails: what it does not understand it steps over to
+  the next ';' or section word, so a half-typed unit still has an outline.
+
+  TOutlineCache keeps each file's outline until its text changes (the incremental part: an editor asks
+  on every change, only a changed file is parsed again). }
+
+interface
+
+uses
+  SysUtils, Classes, Math, Generics.Collections, Insight.Lexer;
+
+type
+  TOutlineKind = (okFile, okUses, okUsedUnit, okTypeSection, okClass, okRecord, okInterface, okEnum, okTypeAlias,
+    okRoutineType, okField, okMethod, okProperty, okEnumValue, okRoutine, okVar, okConst, okResourceString);
+
+  TVisibility = (vNone, vPrivate, vStrictPrivate, vProtected, vStrictProtected, vPublic, vPublished);
+
+  TOutlineNode = class
+  private
+    FChildren: TObjectList<TOutlineNode>;
+    function GetChild(AIndex: Integer): TOutlineNode;
+    function GetCount: Integer;
+  public
+    Kind: TOutlineKind;
+    Name: string;
+    { what follows the name: a type's definition head (class(TBase)), a routine's parameters and result, a
+      field's or variable's type, a property's type }
+    Detail: string;
+    Line, Column: Integer;
+    EndLine: Integer;
+    Visibility: TVisibility;
+    IsClassMember: Boolean;
+    { units: interface (False) or implementation (True) uses; routines: in the implementation }
+    InImplementation: Boolean;
+    Parent: TOutlineNode;
+    constructor Create(AKind: TOutlineKind; const AName: string; ALine, AColumn: Integer);
+    destructor Destroy; override;
+    function Add(AKind: TOutlineKind; const AName: string; ALine, AColumn: Integer): TOutlineNode;
+    { the first child of this kind (okClass also finds records and interfaces when AAnyType) named AName }
+    function Find(const AName: string; AKind: TOutlineKind): TOutlineNode;
+    property Count: Integer read GetCount;
+    property Children[AIndex: Integer]: TOutlineNode read GetChild; default;
+  end;
+
+  { the unit's name and kind ('unit', 'program', 'library', 'package') are the root's Name and Detail }
+  TOutline = class
+  public
+    Root: TOutlineNode;
+    UnitName: string;
+    UnitKind: string;
+    constructor Create;
+    destructor Destroy; override;
+    { the type declared in this outline named AName (class, record, interface, enum, alias), or nil }
+    function FindType(const AName: string): TOutlineNode;
+    { every type in the outline, nested ones too }
+    function Types: TArray<TOutlineNode>;
+    { the used units, interface then implementation }
+    function UsedUnits: TArray<string>;
+  end;
+
+{ AText's outline (the caller frees it) }
+function ParseOutline(const AText: string): TOutline;
+
+type
+  { the outlines of files, parsed again only when their text changes; owns them }
+  TOutlineCache = class
+  private
+    FEntries: TObjectDictionary<string, TOutline>;
+    FHashes: TDictionary<string, Cardinal>;
+  public
+    constructor Create;
+    destructor Destroy; override;
+    { AFileName's outline for AText: the kept one when the text is the same }
+    function Outline(const AFileName, AText: string): TOutline;
+    function Contains(const AFileName: string): Boolean;
+    procedure Forget(const AFileName: string);
+    { how many times a text was parsed (tests: the incremental part) }
+    var Parses: Integer;
+  end;
+
+implementation
+
+{ ---- TOutlineNode ---- }
+
+constructor TOutlineNode.Create(AKind: TOutlineKind; const AName: string; ALine, AColumn: Integer);
+begin
+  inherited Create;
+  Kind := AKind;
+  Name := AName;
+  Line := ALine;
+  Column := AColumn;
+  EndLine := ALine;
+  FChildren := TObjectList<TOutlineNode>.Create(True);
+end;
+
+destructor TOutlineNode.Destroy;
+begin
+  FChildren.Free;
+  inherited Destroy;
+end;
+
+function TOutlineNode.Add(AKind: TOutlineKind; const AName: string; ALine, AColumn: Integer): TOutlineNode;
+begin
+  Result := TOutlineNode.Create(AKind, AName, ALine, AColumn);
+  Result.Parent := Self;
+  FChildren.Add(Result);
+end;
+
+function TOutlineNode.Find(const AName: string; AKind: TOutlineKind): TOutlineNode;
+begin
+  for var Child in FChildren do
+    if (Child.Kind = AKind) and SameText(Child.Name, AName) then
+      Exit(Child);
+  Result := nil;
+end;
+
+function TOutlineNode.GetChild(AIndex: Integer): TOutlineNode;
+begin
+  Result := FChildren[AIndex];
+end;
+
+function TOutlineNode.GetCount: Integer;
+begin
+  Result := FChildren.Count;
+end;
+
+{ ---- TOutline ---- }
+
+constructor TOutline.Create;
+begin
+  inherited Create;
+  Root := TOutlineNode.Create(okFile, '', 1, 1);
+end;
+
+destructor TOutline.Destroy;
+begin
+  Root.Free;
+  inherited Destroy;
+end;
+
+function IsTypeKind(AKind: TOutlineKind): Boolean;
+begin
+  Result := AKind in [okClass, okRecord, okInterface, okEnum, okTypeAlias, okRoutineType];
+end;
+
+function TOutline.Types: TArray<TOutlineNode>;
+var
+  Found: TArray<TOutlineNode>;
+
+  procedure Walk(ANode: TOutlineNode);
+  begin
+    for var Index := 0 to ANode.Count - 1 do
+    begin
+      var Child := ANode[Index];
+      if IsTypeKind(Child.Kind) then
+        Found := Found + [Child];
+      if Child.Kind in [okTypeSection, okClass, okRecord, okInterface] then
+        Walk(Child);
+    end;
+  end;
+
+begin
+  Found := nil;
+  Walk(Root);
+  Result := Found;
+end;
+
+function TOutline.FindType(const AName: string): TOutlineNode;
+begin
+  for var Node in Types do
+    if SameText(Node.Name, AName) then
+      Exit(Node);
+  Result := nil;
+end;
+
+function TOutline.UsedUnits: TArray<string>;
+begin
+  Result := nil;
+  for var Index := 0 to Root.Count - 1 do
+    if Root[Index].Kind = okUses then
+      for var Used := 0 to Root[Index].Count - 1 do
+        Result := Result + [Root[Index][Used].Name];
+end;
+
+{ ---- the parser ---- }
+
+type
+  TOutlineParser = class
+  private
+    Tokens: TArray<TToken>;
+    Position: Integer;
+    Outline: TOutline;
+    InImplementation: Boolean;
+    function Current: TToken;
+    function Peek(AAhead: Integer = 1): TToken;
+    function AtEnd: Boolean;
+    procedure Advance;
+    function IsWord(const AWord: string): Boolean;
+    function IsAnyWord(const AWords: array of string): Boolean;
+    function IsSectionWord: Boolean;
+    { the text of the tokens from AFrom to before Position, spaced as words }
+    function TextFrom(AFrom: Integer): string;
+    { to the ';' at depth 0 (parentheses, brackets, angle brackets of generics), past it }
+    procedure SkipToSemicolon;
+    { [attributes] }
+    procedure SkipAttributes;
+    { a dotted name: A.B.C }
+    function DottedName: string;
+    procedure ParseUses(AParent: TOutlineNode);
+    procedure ParseTypeSection(AParent: TOutlineNode);
+    function ParseTypeDeclaration(AParent: TOutlineNode): Boolean;
+    procedure ParseStructureBody(ANode: TOutlineNode; AIsInterface: Boolean);
+    procedure ParseEnum(ANode: TOutlineNode);
+    { procedure / function / constructor / destructor / operator after its word: the name, the signature,
+      the directives; a body when one follows (AHasBody: in an implementation or a program) }
+    function ParseRoutine(AParent: TOutlineNode; AKind: TOutlineKind; AHasBody: Boolean): TOutlineNode;
+    procedure ParseDirectives;
+    procedure SkipBody;
+    procedure ParseVarSection(AParent: TOutlineNode; AKind: TOutlineKind);
+    procedure ParseDeclarations(AParent: TOutlineNode; AHasBodies: Boolean);
+  public
+    function Parse(const AText: string): TOutline;
+  end;
+
+function TOutlineParser.Current: TToken;
+begin
+  Result := Tokens[Position];
+end;
+
+function TOutlineParser.Peek(AAhead: Integer): TToken;
+begin
+  Result := Tokens[Min(Position + AAhead, High(Tokens))];
+end;
+
+function TOutlineParser.AtEnd: Boolean;
+begin
+  Result := Tokens[Position].Kind = tkEnd;
+end;
+
+procedure TOutlineParser.Advance;
+begin
+  if Position < High(Tokens) then
+    Inc(Position);
+end;
+
+function TOutlineParser.IsWord(const AWord: string): Boolean;
+begin
+  Result := Current.IsWord(AWord);
+end;
+
+function TOutlineParser.IsAnyWord(const AWords: array of string): Boolean;
+begin
+  for var Word in AWords do
+    if Current.IsWord(Word) then
+      Exit(True);
+  Result := False;
+end;
+
+function TOutlineParser.IsSectionWord: Boolean;
+begin
+  Result := (Current.Kind = tkIdentifier) and IsAnyWord(['interface', 'implementation', 'initialization', 'finalization',
+    'uses', 'type', 'var', 'threadvar', 'const', 'resourcestring', 'label', 'exports', 'procedure', 'function',
+    'constructor', 'destructor', 'operator', 'begin', 'asm', 'end']);
+end;
+
+function TOutlineParser.TextFrom(AFrom: Integer): string;
+begin
+  Result := '';
+  for var Index := AFrom to Position - 1 do
+  begin
+    var Token := Tokens[Index];
+    if Token.Kind = tkDirective then
+      Continue;
+    var Glue := (Result = '') or (Token.Kind = tkSymbol) and CharInSet(Token.Text[1], [')', ']', ';', ',', ':', '.', '>', '<', '(', '[']) or
+      (Result <> '') and CharInSet(Result[Length(Result)], ['(', '[', '.', '<', '^', '@']);
+    { ( and [ after an operator or a keyword's space stay apart: "of (", "= (" }
+    if (Token.Kind = tkSymbol) and CharInSet(Token.Text[1], ['(', '[']) and (Result <> '') and
+      CharInSet(Result[Length(Result)], ['=', ',', ':', '+', '-', '*', '/']) then
+      Glue := False;
+    if (Token.Kind = tkSymbol) and (Token.Text = ':') then
+      Glue := True;
+    Result := Result + (if Glue then '' else ' ') + Token.Text;
+  end;
+  Result := Result.Replace(':', ': ').Replace(':  ', ': ').Replace(',', ', ').Replace(',  ', ', ').Replace(': =', ':=');
+end;
+
+procedure TOutlineParser.SkipToSemicolon;
+begin
+  var Depth := 0;
+  while not AtEnd do
+  begin
+    var Token := Current;
+    if Token.Kind = tkSymbol then
+    begin
+      if (Token.Text = '(') or (Token.Text = '[') then
+        Inc(Depth)
+      else if ((Token.Text = ')') or (Token.Text = ']')) and (Depth > 0) then
+        Dec(Depth)
+      else if (Token.Text = ';') and (Depth = 0) then
+      begin
+        Advance;
+        Exit;
+      end;
+    end
+    else if (Depth = 0) and (Token.Kind = tkIdentifier) and IsWord('record') then
+    begin
+      { an inline record type (var X: record .. end;): its end - a variant's case has none of its own }
+      var Nest := 1;
+      Advance;
+      while not AtEnd and (Nest > 0) do
+      begin
+        if IsWord('record') then
+          Inc(Nest)
+        else if IsWord('end') then
+          Dec(Nest);
+        Advance;
+      end;
+      Continue;
+    end;
+    Advance;
+  end;
+end;
+
+procedure TOutlineParser.SkipAttributes;
+begin
+  while Current.IsWord('[') do
+  begin
+    var Depth := 0;
+    repeat
+      if Current.IsWord('[') then
+        Inc(Depth)
+      else if Current.IsWord(']') then
+        Dec(Depth);
+      Advance;
+    until AtEnd or (Depth = 0);
+  end;
+end;
+
+function TOutlineParser.DottedName: string;
+begin
+  Result := '';
+  if Current.Kind <> tkIdentifier then
+    Exit;
+  Result := Current.Text;
+  Advance;
+  while Current.IsWord('.') and (Peek.Kind = tkIdentifier) do
+  begin
+    Advance;
+    Result := Result + '.' + Current.Text;
+    Advance;
+  end;
+end;
+
+procedure TOutlineParser.ParseUses(AParent: TOutlineNode);
+begin
+  var UsesNode := AParent.Add(okUses, 'uses', Current.Line, Current.Column);
+  UsesNode.InImplementation := InImplementation;
+  Advance;
+  while not AtEnd and not IsWord(';') do
+  begin
+    if Current.Kind = tkDirective then
+    begin
+      Advance;
+      Continue;
+    end;
+    if Current.Kind = tkIdentifier then
+    begin
+      var Line := Current.Line;
+      var Column := Current.Column;
+      var Name := DottedName;
+      var Used := UsesNode.Add(okUsedUnit, Name, Line, Column);
+      Used.InImplementation := InImplementation;
+      { in 'File.pas' }
+      if IsWord('in') then
+      begin
+        Advance;
+        Used.Detail := Current.Text;
+        Advance;
+      end;
+      Continue;
+    end;
+    Advance;
+  end;
+  UsesNode.EndLine := Current.Line;
+  Advance;
+end;
+
+procedure TOutlineParser.ParseEnum(ANode: TOutlineNode);
+begin
+  { at '(' }
+  Advance;
+  while not AtEnd and not IsWord(')') do
+  begin
+    if Current.Kind = tkIdentifier then
+    begin
+      ANode.Add(okEnumValue, Current.Text, Current.Line, Current.Column);
+      Advance;
+      { = value }
+      while not AtEnd and not IsWord(',') and not IsWord(')') do
+        Advance;
+    end
+    else
+      Advance;
+  end;
+  Advance;
+end;
+
+procedure TOutlineParser.ParseDirectives;
+begin
+  { ; virtual; override; overload; stdcall; external 'x' name 'y'; deprecated 'z'; ... }
+  while not AtEnd do
+  begin
+    if Current.Kind = tkDirective then
+    begin
+      Advance;
+      Continue;
+    end;
+    if IsAnyWord(['virtual', 'override', 'overload', 'abstract', 'dynamic', 'reintroduce', 'static', 'inline', 'stdcall',
+      'cdecl', 'register', 'pascal', 'safecall', 'winapi', 'assembler', 'external', 'forward', 'message', 'deprecated',
+      'platform', 'experimental', 'final', 'varargs', 'nostackframe', 'noreturn', 'public', 'export', 'dispid',
+      'unimplemented', 'library', 'iocheck', 'interrupt', 'local', 'compilerproc', 'hardfloat', 'mwpascal', 'ms_abi_default',
+      'sysv_abi_default', 'vectorcall', 'enumerator']) and
+      { a 'public' or 'library' after the routine that is the next section, not a directive: followed by a name }
+      not (IsAnyWord(['public', 'library']) and (Peek.Kind = tkIdentifier) and not Peek.IsWord('name')) then
+    begin
+      SkipToSemicolon;
+      Continue;
+    end;
+    Break;
+  end;
+end;
+
+procedure TOutlineParser.SkipBody;
+begin
+  { local declarations (nested routines with their own bodies, types, variables), then the body's
+    begin (or asm) .. end; - local things are not in the outline: they go into a node thrown away }
+  var Local := TOutlineNode.Create(okFile, '', 0, 0);
+  try
+    while not AtEnd do
+    begin
+      if Current.Kind = tkDirective then
+        Advance
+      else if IsAnyWord(['begin', 'asm']) then
+      begin
+        var Depth := 0;
+        while not AtEnd do
+        begin
+          if IsAnyWord(['begin', 'case', 'try', 'asm']) then
+            Inc(Depth)
+          else if IsWord('end') then
+          begin
+            Dec(Depth);
+            if Depth <= 0 then
+            begin
+              Advance;
+              if IsWord(';') then
+                Advance;
+              Exit;
+            end;
+          end;
+          Advance;
+        end;
+        Exit;
+      end
+      else if IsWord('class') and (Peek.IsWord('procedure') or Peek.IsWord('function')) then
+        Advance
+      else if IsAnyWord(['procedure', 'function', 'constructor', 'destructor', 'operator']) then
+      begin
+        Advance;
+        ParseRoutine(Local, okRoutine, True);
+      end
+      else if IsWord('type') then
+      begin
+        Advance;
+        ParseTypeSection(Local);
+      end
+      else if IsAnyWord(['var', 'threadvar', 'const', 'resourcestring']) then
+      begin
+        Advance;
+        ParseVarSection(Local, okVar);
+      end
+      else if IsWord('label') then
+        SkipToSemicolon
+      else if IsAnyWord(['implementation', 'initialization', 'finalization']) or (IsWord('end') and Peek.IsWord('.')) then
+        { a routine without a body where one was expected: no further }
+        Exit
+      else
+        Advance;
+    end;
+  finally
+    Local.Free;
+  end;
+end;
+
+function TOutlineParser.ParseRoutine(AParent: TOutlineNode; AKind: TOutlineKind; AHasBody: Boolean): TOutlineNode;
+begin
+  { at the name (the word procedure / function ... was passed) }
+  var Line := Current.Line;
+  var Column := Current.Column;
+  var Name := '';
+  if Current.Kind = tkIdentifier then
+    Name := Current.Text;
+  Advance;
+  { TClass.Method, TGeneric<T>.Method, A.B.C }
+  while True do
+  begin
+    if IsWord('<') then
+    begin
+      var Generic := Position;
+      var Depth := 0;
+      repeat
+        if IsWord('<') then Inc(Depth) else if IsWord('>') then Dec(Depth);
+        Advance;
+      until AtEnd or (Depth = 0);
+      Name := Name + TextFrom(Generic).Replace(' ', '');
+      Continue;
+    end;
+    if IsWord('.') and (Peek.Kind = tkIdentifier) then
+    begin
+      Advance;
+      Name := Name + '.' + Current.Text;
+      Line := Current.Line;
+      Column := Current.Column;
+      Advance;
+      Continue;
+    end;
+    Break;
+  end;
+  Result := AParent.Add(AKind, Name, Line, Column);
+  Result.InImplementation := InImplementation;
+  { the signature: (params) : Result ; }
+  var Signature := Position;
+  var Depth := 0;
+  while not AtEnd do
+  begin
+    if IsWord('(') then Inc(Depth)
+    else if IsWord(')') then Dec(Depth)
+    else if IsWord(';') and (Depth <= 0) then
+      Break
+    else if (Depth <= 0) and IsSectionWord and not IsAnyWord(['const', 'var']) then
+      Break
+    { an unclosed parenthesis: what can only start the next member or section ends it }
+    else if (Depth > 0) and IsAnyWord(['property', 'procedure', 'function', 'constructor', 'destructor', 'end', 'begin',
+      'implementation', 'type', 'private', 'protected', 'public', 'published', 'strict']) and not Peek.IsWord(':') then
+      Break;
+    Advance;
+  end;
+  Result.Detail := TextFrom(Signature);
+  if IsWord(';') then
+    Advance;
+  var External := False;
+  var Start := Position;
+  ParseDirectives;
+  for var Index := Start to Position - 1 do
+    if Tokens[Index].IsWord('external') or Tokens[Index].IsWord('forward') then
+      External := True;
+  if AHasBody and not External then
+  begin
+    { a body: local declarations (nested routines are not in the outline), begin .. end; }
+    SkipBody;
+  end;
+  Result.EndLine := Tokens[Max(0, Position - 1)].Line;
+end;
+
+procedure TOutlineParser.ParseStructureBody(ANode: TOutlineNode; AIsInterface: Boolean);
+begin
+  { members until the end that closes ANode }
+  var Visibility := if AIsInterface then vPublic else vPublic;
+  var Strict := False;
+  while not AtEnd do
+  begin
+    if Current.Kind = tkDirective then
+    begin
+      Advance;
+      Continue;
+    end;
+    SkipAttributes;
+    { what cannot be in a class or record: its end is missing (a half-typed unit) - the structure stops here }
+    if IsAnyWord(['implementation', 'initialization', 'finalization', 'begin']) then
+    begin
+      ANode.EndLine := Current.Line;
+      Exit;
+    end;
+    if IsWord('end') then
+    begin
+      ANode.EndLine := Current.Line;
+      Advance;
+      { end; or end deprecated; }
+      ParseDirectives;
+      if IsWord(';') then
+        Advance;
+      Exit;
+    end;
+    if IsWord('strict') then
+    begin
+      Strict := True;
+      Advance;
+      Continue;
+    end;
+    if IsAnyWord(['private', 'protected', 'public', 'published', 'automated']) and not Peek.IsWord(':') and
+      not Peek.IsWord(',') then
+    begin
+      if IsWord('private') then Visibility := if Strict then vStrictPrivate else vPrivate
+      else if IsWord('protected') then Visibility := if Strict then vStrictProtected else vProtected
+      else if IsWord('published') then Visibility := vPublished
+      else Visibility := vPublic;
+      Strict := False;
+      Advance;
+      Continue;
+    end;
+    var IsClassMember := False;
+    if IsWord('class') and (Peek.Kind = tkIdentifier) then
+    begin
+      IsClassMember := True;
+      Advance;
+    end;
+    if IsAnyWord(['procedure', 'function', 'constructor', 'destructor', 'operator']) then
+    begin
+      Advance;
+      var Method := ParseRoutine(ANode, okMethod, False);
+      Method.Visibility := Visibility;
+      Method.IsClassMember := IsClassMember;
+      Continue;
+    end;
+    if IsWord('property') then
+    begin
+      Advance;
+      var Prop := ANode.Add(okProperty, Current.Text, Current.Line, Current.Column);
+      Prop.Visibility := Visibility;
+      Prop.IsClassMember := IsClassMember;
+      Advance;
+      var Start := Position;
+      SkipToSemicolon;
+      { the type: after the ':' at depth 0, to read / write / ;  }
+      var Head := TextFrom(Start);
+      var Colon := Pos(':', Head);
+      if (Colon > 0) and not Head.StartsWith('[') or (Colon > Pos(']', Head)) then
+      begin
+        var TypeText := Trim(Copy(Head, Colon + 1, MaxInt));
+        for var Stop in [' read', ' write', ' index', ' default', ' stored', ' implements', ' nodefault', ';'] do
+          if Pos(Stop, TypeText) > 0 then
+            TypeText := Trim(Copy(TypeText, 1, Pos(Stop, TypeText) - 1));
+        Prop.Detail := TypeText;
+      end;
+      { default; after an array property }
+      if IsWord('default') and Peek.IsWord(';') then
+      begin
+        Advance;
+        Advance;
+      end;
+      Continue;
+    end;
+    if IsWord('type') then
+    begin
+      Advance;
+      ParseTypeSection(ANode);
+      Continue;
+    end;
+    if IsAnyWord(['var', 'threadvar']) then
+    begin
+      Advance;
+      Continue;
+    end;
+    if IsWord('const') then
+    begin
+      Advance;
+      while (Current.Kind = tkIdentifier) and (Peek.IsWord('=') or Peek.IsWord(':')) do
+      begin
+        var Constant := ANode.Add(okConst, Current.Text, Current.Line, Current.Column);
+        Constant.Visibility := Visibility;
+        Constant.IsClassMember := True;
+        Advance;
+        SkipToSemicolon;
+      end;
+      Continue;
+    end;
+    { a variant part of a record: case Tag: T of ... (to the record's end) }
+    if IsWord('case') then
+    begin
+      Advance;
+      while not AtEnd and not IsWord('of') do
+        Advance;
+      Advance;
+      Continue;
+    end;
+    { fields: A, B: T; (and the parenthesized fields of a variant) }
+    if Current.Kind = tkIdentifier then
+    begin
+      var Names: TArray<TToken> := [Current];
+      Advance;
+      while IsWord(',') and (Peek.Kind = tkIdentifier) do
+      begin
+        Advance;
+        Names := Names + [Current];
+        Advance;
+      end;
+      if IsWord(':') then
+      begin
+        Advance;
+        var Start := Position;
+        SkipToSemicolon;
+        var TypeText := TextFrom(Start);
+        if TypeText.EndsWith(';') then
+          TypeText := Copy(TypeText, 1, Length(TypeText) - 1);
+        for var Field in Names do
+        begin
+          var Node := ANode.Add(okField, Field.Text, Field.Line, Field.Column);
+          Node.Detail := Trim(TypeText);
+          Node.Visibility := Visibility;
+          Node.IsClassMember := IsClassMember;
+        end;
+        Continue;
+      end;
+      Continue;
+    end;
+    Advance;
+  end;
+end;
+
+function TOutlineParser.ParseTypeDeclaration(AParent: TOutlineNode): Boolean;
+begin
+  { Name[<T>] = definition; }
+  Result := False;
+  SkipAttributes;
+  if (Current.Kind <> tkIdentifier) or IsSectionWord then
+    Exit;
+  var NameToken := Current;
+  var Name := Current.Text;
+  Advance;
+  if IsWord('<') then
+  begin
+    var Generic := Position;
+    var Depth := 0;
+    repeat
+      if IsWord('<') then Inc(Depth) else if IsWord('>') then Dec(Depth);
+      Advance;
+    until AtEnd or (Depth = 0);
+    Name := Name + TextFrom(Generic).Replace(' ', '');
+  end;
+  if not IsWord('=') then
+  begin
+    SkipToSemicolon;
+    Exit(True);
+  end;
+  Advance;
+  if IsWord('type') then
+    Advance;
+  if IsWord('packed') then
+    Advance;
+  Result := True;
+  var HeadStart := Position;
+  { class, record, interface: a body (or a forward declaration / class of) }
+  if IsAnyWord(['class', 'record', 'interface', 'dispinterface', 'object']) then
+  begin
+    var Kind := if IsWord('record') then okRecord else if IsAnyWord(['interface', 'dispinterface']) then okInterface else okClass;
+    var IsInterface := Kind = okInterface;
+    Advance;
+    { class of TX; class; (forward) }
+    if IsWord('of') then
+    begin
+      SkipToSemicolon;
+      var Alias := AParent.Add(okTypeAlias, Name, NameToken.Line, NameToken.Column);
+      Alias.Detail := TextFrom(HeadStart);
+      Exit;
+    end;
+    if IsWord(';') then
+    begin
+      Advance;
+      Exit;
+    end;
+    if IsAnyWord(['abstract', 'sealed', 'helper']) then
+    begin
+      while not AtEnd and not IsWord('(') and not IsWord(';') and (Current.Kind = tkIdentifier) and
+        IsAnyWord(['abstract', 'sealed', 'helper', 'for']) do
+      begin
+        if IsWord('for') then
+        begin
+          Advance;
+          Advance;
+        end
+        else
+          Advance;
+      end;
+    end;
+    if IsWord('(') then
+    begin
+      var Depth := 0;
+      repeat
+        if IsWord('(') then Inc(Depth) else if IsWord(')') then Dec(Depth);
+        Advance;
+      until AtEnd or (Depth = 0);
+    end;
+    { helper for T after the ancestors }
+    if IsWord('for') then
+    begin
+      Advance;
+      Advance;
+    end;
+    var Node := AParent.Add(Kind, Name, NameToken.Line, NameToken.Column);
+    Node.Detail := TextFrom(HeadStart);
+    // interface ['GUID']
+    SkipAttributes;
+    { class(TBase); - no body }
+    if IsWord(';') then
+    begin
+      Advance;
+      Exit;
+    end;
+    ParseStructureBody(Node, IsInterface);
+    Exit;
+  end;
+  { (A, B, C) }
+  if IsWord('(') then
+  begin
+    var Node := AParent.Add(okEnum, Name, NameToken.Line, NameToken.Column);
+    ParseEnum(Node);
+    SkipToSemicolon;
+    Node.EndLine := Tokens[Position - 1].Line;
+    Exit;
+  end;
+  { procedure / function / reference to: a routine type }
+  if IsAnyWord(['procedure', 'function', 'reference']) then
+  begin
+    SkipToSemicolon;
+    ParseDirectives;
+    var Node := AParent.Add(okRoutineType, Name, NameToken.Line, NameToken.Column);
+    Node.Detail := TextFrom(HeadStart);
+    if Node.Detail.EndsWith(';') then
+      Node.Detail := Copy(Node.Detail, 1, Length(Node.Detail) - 1);
+    Exit;
+  end;
+  SkipToSemicolon;
+  var Node := AParent.Add(okTypeAlias, Name, NameToken.Line, NameToken.Column);
+  Node.Detail := TextFrom(HeadStart);
+  if Node.Detail.EndsWith(';') then
+    Node.Detail := Copy(Node.Detail, 1, Length(Node.Detail) - 1);
+end;
+
+procedure TOutlineParser.ParseTypeSection(AParent: TOutlineNode);
+begin
+  while not AtEnd do
+  begin
+    if Current.Kind = tkDirective then
+    begin
+      Advance;
+      Continue;
+    end;
+    SkipAttributes;
+    { a section word, a visibility word (nested types in a class) or a member: the section is over }
+    if IsSectionWord or IsAnyWord(['private', 'protected', 'public', 'published', 'strict', 'property', 'class']) then
+      Exit;
+    if not ParseTypeDeclaration(AParent) then
+    begin
+      if AtEnd or IsSectionWord then
+        Exit;
+      Advance;
+    end;
+  end;
+end;
+
+procedure TOutlineParser.ParseVarSection(AParent: TOutlineNode; AKind: TOutlineKind);
+begin
+  while not AtEnd do
+  begin
+    if Current.Kind = tkDirective then
+    begin
+      Advance;
+      Continue;
+    end;
+    SkipAttributes;
+    if IsSectionWord or (Current.Kind <> tkIdentifier) then
+      Exit;
+    var Names: TArray<TToken> := [Current];
+    Advance;
+    while IsWord(',') and (Peek.Kind = tkIdentifier) do
+    begin
+      Advance;
+      Names := Names + [Current];
+      Advance;
+    end;
+    var Detail := '';
+    if IsWord(':') then
+    begin
+      Advance;
+      var Start := Position;
+      while not AtEnd and not IsWord('=') and not IsWord(';') do
+      begin
+        if IsWord('(') or IsWord('[') then
+        begin
+          SkipToSemicolon;
+          Dec(Position);
+          Break;
+        end;
+        Advance;
+      end;
+      Detail := TextFrom(Start);
+    end;
+    SkipToSemicolon;
+    for var Name in Names do
+    begin
+      var Node := AParent.Add(AKind, Name.Text, Name.Line, Name.Column);
+      Node.Detail := Trim(Detail.TrimRight([';']));
+      Node.InImplementation := InImplementation;
+    end;
+    { var X: Integer absolute Y; / public name 'n'; }
+    ParseDirectives;
+  end;
+end;
+
+procedure TOutlineParser.ParseDeclarations(AParent: TOutlineNode; AHasBodies: Boolean);
+begin
+  while not AtEnd do
+  begin
+    if Current.Kind = tkDirective then
+    begin
+      Advance;
+      Continue;
+    end;
+    SkipAttributes;
+    if IsWord('uses') then
+      ParseUses(AParent)
+    else if IsWord('type') then
+    begin
+      var Section := AParent.Add(okTypeSection, 'type', Current.Line, Current.Column);
+      Advance;
+      ParseTypeSection(Section);
+      Section.EndLine := Tokens[Max(0, Position - 1)].Line;
+    end
+    else if IsAnyWord(['var', 'threadvar']) then
+    begin
+      Advance;
+      ParseVarSection(AParent, okVar);
+    end
+    else if IsWord('const') then
+    begin
+      Advance;
+      ParseVarSection(AParent, okConst);
+    end
+    else if IsWord('resourcestring') then
+    begin
+      Advance;
+      ParseVarSection(AParent, okResourceString);
+    end
+    else if IsAnyWord(['label', 'exports']) then
+      SkipToSemicolon
+    else if IsWord('class') and Peek.IsWord('procedure') or IsWord('class') and Peek.IsWord('function') or
+      IsWord('class') and Peek.IsWord('constructor') or IsWord('class') and Peek.IsWord('destructor') or
+      IsWord('class') and Peek.IsWord('operator') then
+      Advance
+    else if IsAnyWord(['procedure', 'function', 'constructor', 'destructor', 'operator']) then
+    begin
+      Advance;
+      ParseRoutine(AParent, okRoutine, AHasBodies);
+    end
+    else if IsWord('implementation') then
+    begin
+      InImplementation := True;
+      AHasBodies := True;
+      Advance;
+    end
+    else if IsWord('interface') then
+      Advance
+    else if IsAnyWord(['initialization', 'finalization', 'begin']) then
+    begin
+      { the unit's (program's) statements: to the final end. }
+      while not AtEnd do
+      begin
+        if IsWord('end') and Peek.IsWord('.') then
+          Break;
+        Advance;
+      end;
+    end
+    else if IsWord('end') and Peek.IsWord('.') then
+      Exit
+    else
+      Advance;
+  end;
+end;
+
+function TOutlineParser.Parse(const AText: string): TOutline;
+begin
+  Tokens := Tokenize(AText);
+  Position := 0;
+  InImplementation := False;
+  Outline := TOutline.Create;
+  Result := Outline;
+  { unit X; program X; library X; package X; - a program's declarations have bodies }
+  var HasBodies := True;
+  if IsAnyWord(['unit', 'program', 'library', 'package']) then
+  begin
+    Outline.UnitKind := Current.Lower;
+    HasBodies := Outline.UnitKind <> 'unit';
+    Advance;
+    Outline.Root.Line := Current.Line;
+    Outline.Root.Column := Current.Column;
+    Outline.UnitName := DottedName;
+    Outline.Root.Name := Outline.UnitName;
+    Outline.Root.Detail := Outline.UnitKind;
+    SkipToSemicolon;
+  end;
+  ParseDeclarations(Outline.Root, HasBodies);
+  Outline.Root.EndLine := Current.Line;
+end;
+
+function ParseOutline(const AText: string): TOutline;
+begin
+  var Parser := TOutlineParser.Create;
+  try
+    Result := Parser.Parse(AText);
+  finally
+    Parser.Free;
+  end;
+end;
+
+{ ---- TOutlineCache ---- }
+
+constructor TOutlineCache.Create;
+begin
+  inherited Create;
+  FEntries := TObjectDictionary<string, TOutline>.Create([doOwnsValues]);
+  FHashes := TDictionary<string, Cardinal>.Create;
+end;
+
+destructor TOutlineCache.Destroy;
+begin
+  FHashes.Free;
+  FEntries.Free;
+  inherited Destroy;
+end;
+
+{ FNV-1a over the characters }
+function TextHash(const AText: string): Cardinal;
+begin
+  Result := 2166136261;
+  for var Index := 1 to Length(AText) do
+    Result := (Result xor Ord(AText[Index])) * 16777619;
+end;
+
+function TOutlineCache.Outline(const AFileName, AText: string): TOutline;
+begin
+  var Key := LowerCase(AFileName);
+  var Hash := TextHash(AText) xor Cardinal(Length(AText));
+  var Known: Cardinal;
+  if FHashes.TryGetValue(Key, Known) and (Known = Hash) and FEntries.TryGetValue(Key, Result) then
+    Exit;
+  Result := ParseOutline(AText);
+  Inc(Parses);
+  FEntries.AddOrSetValue(Key, Result);
+  FHashes.AddOrSetValue(Key, Hash);
+end;
+
+function TOutlineCache.Contains(const AFileName: string): Boolean;
+begin
+  Result := FEntries.ContainsKey(LowerCase(AFileName));
+end;
+
+procedure TOutlineCache.Forget(const AFileName: string);
+begin
+  FEntries.Remove(LowerCase(AFileName));
+  FHashes.Remove(LowerCase(AFileName));
+end;
+
+end.

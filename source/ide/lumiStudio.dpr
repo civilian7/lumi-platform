@@ -214,6 +214,8 @@ type
     Outlines: TOutlineCache;
     { the parameter hint over the caret }
     ParameterHintWindow: TSCHintWindow;
+    { the platform library's symbols (upper-case name -> units), read once }
+    LibrarySymbols: TStringList;
     LastBuildOk: Boolean;
     { the last build's program, the one running (F9) and how it ended }
     LastOutput: string;
@@ -282,6 +284,13 @@ type
     function ParameterHint(AEditor: TSCCodeEditor; out ASignature, AMarked: string; out AArgument: Integer): Boolean;
     procedure ShowParameterHint(AEditor: TSCCodeEditor);
     procedure HideParameterHint;
+    { Delphi's Find Unit (Shift+Ctrl+A): the units that declare AName - the project's (their outlines) and
+      the platform library's (lumi's symbol index, lib\win64\symbols.txt) }
+    function UnitsDeclaring(AEditor: TSCCodeEditor; const AName: string): TArray<string>;
+    { AUnit into the editor's uses: the implementation's when there is one, else the interface's (a
+      program's); a clause made when there is none; False when it was there already }
+    function AddUsesUnit(AEditor: TSCCodeEditor; const AUnit: string): Boolean;
+    procedure FindUnitCommand;
     { File: close (asking to save a changed file), save as, a new unit or form }
     function CloseActive: Boolean;
     procedure CloseAll;
@@ -1101,6 +1110,7 @@ begin
   { Search: the editor's find window }
   else if AId = 'search.find' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFind); end
   else if AId = 'search.replace' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdReplace); end
+  else if AId = 'refactor.findUnit' then Result := procedure begin FindUnitCommand; end
   else if AId = 'search.findOriginalSymbol' then Result := procedure begin GoToDeclaration; end
   else if AId = 'search.incremental' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFind); end
   else if AId = 'search.findInFiles' then Result := procedure begin FindInFilesDialog; end
@@ -4641,6 +4651,135 @@ begin
     ParameterHintWindow.ReleaseHandle;
 end;
 
+function TIdeShell.UnitsDeclaring(AEditor: TSCCodeEditor; const AName: string): TArray<string>;
+
+  procedure Add(const AUnit: string);
+  begin
+    for var Known in Result do
+      if SameText(Known, AUnit) then
+        Exit;
+    Result := Result + [AUnit];
+  end;
+
+begin
+  Result := nil;
+  if AName = '' then
+    Exit;
+  { the project's units (not the editor's own) }
+  var Known := KnownOutlines(AEditor);
+  for var Index := 1 to High(Known) do
+  begin
+    var Outline := Known[Index];
+    if (Outline.UnitKind <> 'unit') or (Outline.UnitName = '') then
+      Continue;
+    var Declares := Assigned(Outline.FindType(AName));
+    for var Node := 0 to Outline.Root.Count - 1 do
+      if not Declares and (Outline.Root[Node].Kind in [okRoutine, okVar, okConst, okResourceString]) and
+        not Outline.Root[Node].InImplementation and SameText(Outline.Root[Node].Name, AName) then
+        Declares := True;
+    if Declares then
+      Add(Outline.UnitName);
+  end;
+  { the platform library's }
+  if LibrarySymbols = nil then
+  begin
+    LibrarySymbols := TStringList.Create;
+    var Lumi := GetEnvironmentVariable('LUMI');
+    if Lumi = '' then
+      Lumi := 'E:\ide\platform\bin\lumi.exe';
+    var SymbolsFile := ExpandFileName(ExtractFilePath(Lumi) + '..\lib\win64\symbols.txt');
+    if FileExists(SymbolsFile) then
+      LibrarySymbols.LoadFromFile(SymbolsFile, TEncoding.UTF8);
+    LibrarySymbols.Sorted := True;
+  end;
+  var Key := UpperCase(AName) + #9;
+  var At: Integer;
+  LibrarySymbols.Find(Key, At);
+  while (At < LibrarySymbols.Count) and LibrarySymbols[At].StartsWith(Key) do
+  begin
+    Add(Copy(LibrarySymbols[At], Length(Key) + 1, MaxInt));
+    Inc(At);
+  end;
+end;
+
+function TIdeShell.AddUsesUnit(AEditor: TSCCodeEditor; const AUnit: string): Boolean;
+begin
+  Result := False;
+  var Outline := ParseOutline(AEditor.Text);
+  try
+    for var Used in Outline.UsedUnits do
+      if SameText(Used, AUnit) then
+        Exit;
+    { the clause to add to: the implementation's, else the first (the interface's, a program's) }
+    var Clause: TOutlineNode := nil;
+    for var Index := 0 to Outline.Root.Count - 1 do
+      if Outline.Root[Index].Kind = okUses then
+        if (Clause = nil) or Outline.Root[Index].InImplementation then
+          Clause := Outline.Root[Index];
+    var Caret := AEditor.TextPosition;
+    if Assigned(Clause) and (Clause.Count > 0) then
+    begin
+      { after the clause's last unit (its name's end), before the ; }
+      var Last := Clause[Clause.Count - 1];
+      var LineText := AEditor.Lines[Last.Line - 1];
+      var After := Last.Column + Length(Last.Name);
+      if Last.Detail <> '' then
+      begin
+        { Name in 'File.pas': after the file }
+        var InAt := Pos(Last.Detail, LineText);
+        if InAt > 0 then
+          After := InAt + Length(Last.Detail);
+      end;
+      AEditor.TextPosition := GetPosition(After, Last.Line - 1);
+      AEditor.SelectedText := ', ' + AUnit;
+    end
+    else
+    begin
+      { no clause: one after "implementation" (a unit) or after the program's first line }
+      var InsertAfter := 0;
+      for var Index := 0 to AEditor.Lines.Count - 1 do
+        if SameText(Trim(AEditor.Lines[Index]), 'implementation') then
+          InsertAfter := Index;
+      if (InsertAfter = 0) and (Outline.UnitKind <> 'unit') then
+        InsertAfter := Outline.Root.Line - 1;
+      AEditor.TextPosition := GetPosition(Length(AEditor.Lines[InsertAfter]) + 1, InsertAfter);
+      AEditor.SelectedText := sLineBreak + sLineBreak + 'uses' + sLineBreak + '  ' + AUnit + ';';
+    end;
+    AEditor.TextPosition := Caret;
+    Result := True;
+  finally
+    Outline.Free;
+  end;
+end;
+
+procedure TIdeShell.FindUnitCommand;
+begin
+  var Editor := ActiveEditor;
+  if Editor = nil then
+    Exit;
+  { the name at the caret }
+  var Caret := Editor.TextPosition;
+  var LineText := if Caret.Line < Editor.Lines.Count then Editor.Lines[Caret.Line] else '';
+  var WordStart := Min(Caret.Char, Length(LineText) + 1);
+  while (WordStart > 1) and CharInSet(LineText[WordStart - 1], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+    Dec(WordStart);
+  var WordStop := WordStart;
+  while (WordStop <= Length(LineText)) and CharInSet(LineText[WordStop], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+    Inc(WordStop);
+  var Name := Copy(LineText, WordStart, WordStop - WordStart);
+  var Units := UnitsDeclaring(Editor, Name);
+  if Length(Units) = 0 then
+  begin
+    Log(SRes(@SDeclarationNotFound));
+    Exit;
+  end;
+  var Chosen := 0;
+  if Length(Units) > 1 then
+    Chosen := ChooseFrom(PlainCaption(SRes(@SCmdRefactorFindUnit)), Units);
+  if (Chosen >= 0) and (Chosen <= High(Units)) and AddUsesUnit(Editor, Units[Chosen]) then
+    Log(SRes(@SUnitAdded, [Units[Chosen]]));
+end;
+
 procedure TIdeShell.CompletionExecute(const ASender: TObject; var AParams: TCompletionProposalParams);
 
   procedure AddItem(const AKeyword, ADescription: string);
@@ -6002,6 +6141,15 @@ begin
         var HasHint := Shell.ParameterHint(CompletionEditor, HintSignature, HintMarked, HintArgument);
         Check('parameter hint', HasHint and (HintArgument = 2) and
           (HintMarked = 'Paint(AShape: TObject; **const AColor, AWidth: Integer**)'), HintMarked);
+        { find unit: TJsonObject is the library's SCJson; added to the implementation's uses once }
+        CompletionEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'uses' + sLineBreak + '  SysUtils;' + sLineBreak +
+          'implementation' + sLineBreak + 'uses' + sLineBreak + '  Classes;' + sLineBreak + 'end.';
+        var JsonUnits := string.Join(',', Shell.UnitsDeclaring(CompletionEditor, 'TJsonObject'));
+        var AddedOnce := Shell.AddUsesUnit(CompletionEditor, 'SCJson');
+        var AddedTwice := Shell.AddUsesUnit(CompletionEditor, 'SCJson');
+        Check('find unit', JsonUnits.Contains('SCJson') and AddedOnce and not AddedTwice and
+          (CompletionEditor.Lines[6] = '  Classes, SCJson;') and (CompletionEditor.Lines[3] = '  SysUtils;'),
+          JsonUnits + ' / ' + CompletionEditor.Lines[6]);
         CompletionEditor.Text := SavedShapes;
       end;
       { Error Insight: a diagnostic in the open unit is a wavy underline there (and counted) }

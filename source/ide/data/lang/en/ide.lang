@@ -29,6 +29,7 @@ IdeStrings.SInsightSetting=Setting
 IdeStrings.SFindDeclaration=Find Declaration
 IdeStrings.SDeclarationNotFound=Declaration not found
 IdeStrings.SParameterHint=Parameter Hint
+IdeStrings.SUnitAdded=Added %s to uses
 IdeStrings.SViewCode=Code
 IdeStrings.SViewDesign=Design
 IdeStrings.SDockLeft=Dock &Left

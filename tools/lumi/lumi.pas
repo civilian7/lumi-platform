@@ -10,6 +10,7 @@ program lumi;
     lumi check [dir] [--json]    mode check and form check only
     lumi run   [dir]             build, then start the application
     lumi test  [dir] [--json]    build app and test server, run the self-test
+    lumi import X.dproj [--force] a Delphi project's settings into lumi.json beside it
 
   A project directory holds lumi.json:
 
@@ -32,7 +33,7 @@ program lumi;
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, SysUtils, Classes, Process, fpjson, jsonparser, fphttpclient, LumiUses, LumiPe;
+  Windows, SysUtils, Classes, Process, fpjson, jsonparser, fphttpclient, LumiUses, LumiPe, LumiDproj;
 
 type
   TDiag = record
@@ -1632,6 +1633,51 @@ begin
   RedistDir := PlatformDir + 'redist\win64\';
   OutDir := ProjectDir + 'out\';
   DcuDir := OutDir + 'dcu\';
+  if Command = 'import' then
+  begin
+    { a Delphi .dproj: lumi.json beside it (never over one that is there, unless --force) }
+    var Dproj := ExpandFileName(ParamStr(2));
+    var Target := ExtractFilePath(Dproj) + 'lumi.json';
+    var Force := False;
+    for I := 3 to ParamCount do
+      if ParamStr(I) = '--force' then
+        Force := True;
+    if not FileExists(Dproj) or not SameText(ExtractFileExt(Dproj), '.dproj') then
+    begin
+      WriteLn('usage: lumi import <project>.dproj [--force] [--json]');
+      Halt(2);
+    end;
+    if FileExists(Target) and not Force then
+    begin
+      AddDiag(Target, 0, 0, 'error', 'LUMI0010', 'lumi.json is there already (--force writes over it)');
+      Report(Command, False);
+      Halt(1);
+    end;
+    var Warnings: TStringArray;
+    var Json := '';
+    try
+      Json := DprojToLumiJson(Dproj, Warnings);
+    except
+      on E: Exception do
+      begin
+        AddDiag(Dproj, 0, 0, 'error', 'LUMI0011', 'not a project file: ' + E.Message);
+        Report(Command, False);
+        Halt(1);
+      end;
+    end;
+    var Lines := TStringList.Create;
+    try
+      Lines.Text := Json;
+      Lines.WriteBOM := False;
+      Lines.SaveToFile(Target, TEncoding.UTF8);
+    finally
+      Lines.Free;
+    end;
+    for var Warning in Warnings do
+      AddDiag(Dproj, 0, 0, 'warning', 'LUMI0012', Warning);
+    Report(Command, True);
+    Halt(0);
+  end;
   if Command = 'lib' then
   begin
     Ok := BuildLib;

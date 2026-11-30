@@ -463,5 +463,20 @@ if code == 0:
     check('StrToInt,  line' in with_dbg and 'LineInfo.pas' in with_dbg and 'sysstr.inc' not in without and 'LineInfo.pas' in without,
           'line info: the RTL package from its .dbg, the program from itself', with_dbg[:300] + ' // ' + without[:200])
 
+# a Delphi project's .dproj into lumi.json: main source, the shared configuration's defines, search paths
+# (without $(BDS) and the like), unit scopes, the referenced units' folders; never over a lumi.json there
+import shutil as _shutil
+dproj_work = Path(tempfile.mkdtemp(prefix='dproj-'))
+_shutil.copy(ROOT / 'tests' / 'dproj' / 'Sample.dproj', dproj_work)
+imported = subprocess.run([str(ROOT / 'bin' / 'lumi.exe'), 'import', str(dproj_work / 'Sample.dproj'), '--json'],
+                          capture_output=True, text=True, encoding='utf-8', timeout=60, creationflags=FLAGS)
+made = json.loads((dproj_work / 'lumi.json').read_text(encoding='utf-8-sig')) if (dproj_work / 'lumi.json').exists() else {}
+again = subprocess.run([str(ROOT / 'bin' / 'lumi.exe'), 'import', str(dproj_work / 'Sample.dproj')],
+                       capture_output=True, text=True, encoding='utf-8', timeout=60, creationflags=FLAGS)
+check(imported.returncode == 0 and made.get('main') == 'Sample.dpr' and made.get('defines') == ['USE_GRID'] and
+      made.get('paths') == ['.', '../shared', 'lib/json', 'units'] and 'Vcl' in made.get('unitScopes', []) and
+      again.returncode == 1 and '$(BDS)' in imported.stdout,
+      'import: a Delphi .dproj into lumi.json', json.dumps(made) + ' / ' + imported.stdout[-300:])
+
 print(f'PLATFORM_TESTS {"FAIL" if failures else "OK"} failures={len(failures)}')
 sys.exit(1 if failures else 0)

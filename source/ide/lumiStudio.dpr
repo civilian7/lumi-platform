@@ -479,6 +479,9 @@ type
     { Safe Delete: the routine at the caret, its declaration and its body, when nothing else in the project
       uses it (else the uses are told, nothing goes) }
     function SafeDelete(AEditor: TSCCodeEditor): Boolean;
+    { Introduce Field: the selected expression set into a new private field of the method's class on the line
+      above ("FName := ..."), the field in its place; its type from the expression }
+    function IntroduceField(AEditor: TSCCodeEditor; const AName: string): Boolean;
     procedure DeclareCommand(AField: Boolean);
     { a name chosen from the completion list that one other unit declares: that unit into uses (Delphi);
       not a member after a dot, nor a name this unit declares; the unit added, or '' }
@@ -1454,6 +1457,14 @@ begin
         IntroduceVariable(ActiveEditor, Trim(Name));
     end
   else if AId = 'refactor.inlineVariable' then Result := procedure begin InlineVariable(ActiveEditor); end
+  else if AId = 'refactor.introduceField' then
+    Result := procedure
+    begin
+      var Name := 'FValue';
+      if Assigned(ActiveEditor) and ActiveEditor.SelectionAvailable and
+        SCInputQuery(PlainCaption(SRes(@SCmdRefactorIntroduceField)), SRes(@SPromptVariableName), Name) then
+        IntroduceField(ActiveEditor, Trim(Name));
+    end
   else if AId = 'refactor.safeDelete' then Result := procedure begin SafeDelete(ActiveEditor); end
   else if AId = 'edit.flipChildren.all' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.FlipChildren(True); end
   else if AId = 'edit.flipChildren.selected' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.FlipChildren(False); end
@@ -6267,6 +6278,37 @@ begin
   end;
 end;
 
+function TIdeShell.IntroduceField(AEditor: TSCCodeEditor; const AName: string): Boolean;
+begin
+  Result := False;
+  if (AEditor = nil) or not AEditor.SelectionAvailable or not IsValidIdent(AName) then
+    Exit;
+  var Start := AEditor.SelectionStartPosition;
+  var Stop := AEditor.SelectionEndPosition;
+  if Start.Line <> Stop.Line then
+    Exit;
+  var Before := AEditor.Text;
+  var Lines := Before.Replace(#13#10, #10).Split([#10]);
+  var Line := Lines[Start.Line];
+  var Expression := Trim(Copy(Line, Start.Char, Stop.Char - Start.Char));
+  if Expression = '' then
+    Exit;
+  var Indent := Copy(Line, 1, Length(Line) - Length(TrimLeft(Line)));
+  Lines[Start.Line] := Copy(Line, 1, Start.Char - 1) + AName + Copy(Line, Stop.Char, MaxInt);
+  Insert([Indent + AName + ' := ' + Expression + ';'], Lines, Start.Line);
+  ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
+  { its type from the assignment now there; the field in the class (the caret in the method) }
+  var TypeName := GuessType(AEditor, AName, Start.Line);
+  AEditor.TextPosition := GetPosition(Length(Indent) + 1, Start.Line);
+  if (TypeName = '') or not DeclareField(AEditor, AName, TypeName) then
+  begin
+    ReplaceEditorText(AEditor, Before);
+    Log(SRes(@SIntroduceFieldNoType, [Expression]));
+    Exit;
+  end;
+  Result := True;
+end;
+
 function TIdeShell.SafeDelete(AEditor: TSCCodeEditor): Boolean;
 begin
   Result := False;
@@ -9275,6 +9317,17 @@ begin
         Check('introduce and inline variable', Introduced and IntroducedText.Contains('  var Twice := Width * 2;' + sLineBreak +
           '  Show(Twice + 1);') and Inlined and InlinedText.Contains('begin' + sLineBreak + '  Show((Width * 2) + 1);'),
           IntroducedText.Replace(sLineBreak, ' | ') + ' // ' + InlinedText.Replace(sLineBreak, ' | '));
+        { introduce field: Radius * 2 into FDiameter (Integer), declared in TCircle's private part }
+        RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+          '  TCircle = class' + sLineBreak + '  private' + sLineBreak + '    Radius: Integer;' + sLineBreak + '  public' + sLineBreak +
+          '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak + 'procedure TCircle.Fill;' + sLineBreak +
+          'begin' + sLineBreak + '  Show(Radius * 2);' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        RenameEditor.SelectionStartPosition := GetPosition(8, 12);
+        RenameEditor.SelectionEndPosition := GetPosition(18, 12);
+        var FieldIntroduced := Shell.IntroduceField(RenameEditor, 'FDiameter');
+        var FieldText := RenameEditor.Text;
+        Check('introduce field', FieldIntroduced and FieldText.Contains('  private' + sLineBreak + '    FDiameter: Integer;') and
+          FieldText.Contains('  FDiameter := Radius * 2;' + sLineBreak + '  Show(FDiameter);'), FieldText.Replace(sLineBreak, ' | '));
         { safe delete: Used is called by Unused - it stays; Unused goes with its declaration }
         RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'procedure Used;' + sLineBreak +
           'procedure Unused;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Used;' + sLineBreak + 'begin' + sLineBreak +

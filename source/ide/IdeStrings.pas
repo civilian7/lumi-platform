@@ -74,6 +74,7 @@ resourcestring
   SPromptVariableName = '변수 이름';
   SSafeDeleteUsed = '%s 은(는) %d곳에서 쓰여 지우지 않았습니다(처음: %s)';
   SSafeDeleted = '%s 을(를) 지웠습니다';
+  SIntroduceFieldNoType = '%s 의 형을 알 수 없어 필드를 만들지 않았습니다';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -200,7 +201,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..165] of TSCResStringItem = (
+  IdeStringItems: array[0..166] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -259,6 +260,7 @@ const
     (Res: @SPromptVariableName; Name: 'SPromptVariableName'),
     (Res: @SSafeDeleteUsed; Name: 'SSafeDeleteUsed'),
     (Res: @SSafeDeleted; Name: 'SSafeDeleted'),
+    (Res: @SIntroduceFieldNoType; Name: 'SIntroduceFieldNoType'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

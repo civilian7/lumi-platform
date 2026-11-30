@@ -57,6 +57,7 @@ IdeStrings.SPromptResourceName=Resource string name
 IdeStrings.SPromptVariableName=Variable name
 IdeStrings.SSafeDeleteUsed=%s is used in %d places, not deleted (first: %s)
 IdeStrings.SSafeDeleted=Deleted %s
+IdeStrings.SIntroduceFieldNoType=The type of %s is not known: no field made
 IdeStrings.SViewCode=Code
 IdeStrings.SViewDesign=Design
 IdeStrings.SDockLeft=Dock &Left

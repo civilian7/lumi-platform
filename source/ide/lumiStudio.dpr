@@ -227,6 +227,10 @@ type
     ClassTree: TSCTreeView;
     { the project folder as it is on disk (every file but .git and the build output), double click: open }
     FileTree: TSCTreeView;
+    { code metrics: each routine's lines and decisions (most complex first); the units' uses among themselves }
+    MetricsList: TSCListBox;
+    MetricsPlaces: TArray<TCodePlace>;
+    DependencyTree: TSCTreeView;
     { Delphi's Event Log: what the debugger told (start, stops, exceptions, output, the end), timed }
     EventLog: TSCListBox;
     { the debugged program's threads (ids) and modules (paths, load addresses) }
@@ -687,6 +691,9 @@ type
     procedure RefreshToDo;
     procedure RefreshClassExplorer;
     procedure RefreshFileExplorer;
+    procedure RefreshMetrics;
+    procedure MetricsDblClick(ASender: TObject; AIndex: Integer);
+    procedure RefreshDependencies;
     procedure FileTreeDblClick(ANode: TSCTreeNode);
     { a dock panel shown wherever it is (closed or hidden: back), and in front }
     procedure ShowDockPanel(const AId: string);
@@ -1030,6 +1037,12 @@ begin
   FileTree := TSCTreeView.Create(Self);
   FileTree.OnNodeDblClick := FileTreeDblClick;
   NewPanel('files', FileTree, RightDock);
+  MetricsList := TSCListBox.Create(Self);
+  MetricsList.OnDblClickItem := MetricsDblClick;
+  NewPanel('metrics', MetricsList, BottomDock);
+  DependencyTree := TSCTreeView.Create(Self);
+  DependencyTree.OnNodeDblClick := FileTreeDblClick;
+  NewPanel('dependencies', DependencyTree, RightDock);
   NewPanel('palette', Palette, RightDock);
   Palette.OnPlace := PalettePlace;
   Palette.OnPick := PalettePick;
@@ -1049,6 +1062,7 @@ begin
   RightDock.Docking.DockPanel('project', daBottom, 'palette');
   { the file explorer: a tab beside the project manager (Delphi keeps such views together) }
   RightDock.Docking.DockPanel('project', daCenter, 'files');
+  RightDock.Docking.DockPanel('project', daCenter, 'dependencies');
   RightDock.Docking.Layout.FindLeafOf('palette').Size := TSCDockSize.Pixel(300);
   BottomDock.Docking.AddFirstPanel('output');
   BottomDock.Docking.DockPanel('output', daCenter, 'errors');
@@ -1064,6 +1078,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'events');
   BottomDock.Docking.DockPanel('output', daCenter, 'threads');
   BottomDock.Docking.DockPanel('output', daCenter, 'modules');
+  BottomDock.Docking.DockPanel('output', daCenter, 'metrics');
   LeftDock.Docking.Relayout;
   RightDock.Docking.Relayout;
   BottomDock.Docking.Relayout;
@@ -1529,6 +1544,8 @@ begin
     else if Panel.PanelId = 'modules' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugModules))
     else if Panel.PanelId = 'classes' then Panel.Title := PlainCaption(SRes(@SCmdViewClassExplorer))
     else if Panel.PanelId = 'files' then Panel.Title := PlainCaption(SRes(@SCmdViewFileExplorer))
+    else if Panel.PanelId = 'metrics' then Panel.Title := PlainCaption(SRes(@SCmdViewCodeMetrics))
+    else if Panel.PanelId = 'dependencies' then Panel.Title := PlainCaption(SRes(@SCmdViewUnitDependencies))
     else if Panel.PanelId = 'terminal' then Panel.Title := SRes(@SPanelTerminal)
     else if Panel.PanelId = 'structure' then Panel.Title := SRes(@SPanelStructure)
     else if Panel.PanelId = 'palette' then Panel.Title := SRes(@SPanelPalette);
@@ -1730,6 +1747,8 @@ begin
   else if AId = 'view.toolbars.customize' then Result := procedure begin CustomizeToolBar; end
   else if AId = 'view.projects' then Result := procedure begin ShowDockPanel('project'); end
   else if AId = 'view.fileExplorer' then Result := procedure begin RefreshFileExplorer; ShowDockPanel('files'); end
+  else if AId = 'view.codeMetrics' then Result := procedure begin RefreshMetrics; ShowBottomPanel('metrics'); end
+  else if AId = 'view.unitDependencies' then Result := procedure begin RefreshDependencies; ShowDockPanel('dependencies'); end
   else if AId = 'view.objectInspector' then Result := procedure begin ShowDockPanel('inspector'); end
   else if AId = 'view.structure' then Result := procedure begin ShowDockPanel('structure'); end
   else if AId = 'view.toolPalette' then Result := procedure begin ShowDockPanel('palette'); end
@@ -2094,6 +2113,123 @@ begin
   begin
     Host.Docking.SetCollapsed(AId, False);
     Host.Docking.ShowPanel(AId);
+  end;
+end;
+
+{ a routine's decisions + 1 (McCabe): if, case's branches are not counted apart, while, for, repeat, and, or,
+  except's on, the ? of an if expression is an if }
+function RoutineComplexity(const AText: string): Integer;
+begin
+  Result := 1;
+  for var Token in Tokenize(AText) do
+    if Token.IsWord('if') or Token.IsWord('case') or Token.IsWord('while') or Token.IsWord('for') or Token.IsWord('repeat') or
+      Token.IsWord('and') or Token.IsWord('or') or Token.IsWord('on') then
+      Inc(Result);
+end;
+
+procedure TIdeShell.RefreshMetrics;
+type
+  TRow = record
+    Text: string;
+    Complexity: Integer;
+    Place: TCodePlace;
+  end;
+begin
+  var Rows: TArray<TRow> := nil;
+  if FFolder <> '' then
+    for var FileName in SearchFiles('*.pas;*.dpr', FFolder) do
+    begin
+      var Lines := UnitText(FileName).Replace(#13#10, #10).Split([#10]);
+      var Outline := Outlines.Outline(FileName, string.Join(#10, Lines));
+      for var Index := 0 to Outline.Root.Count - 1 do
+      begin
+        var Body := Outline.Root[Index];
+        if (Body.Kind <> okRoutine) or (Body.EndLine <= Body.Line) then
+          Continue;
+        var Text := '';
+        for var LineIndex := Body.Line - 1 to Min(Body.EndLine - 1, High(Lines)) do
+          Text := Text + Lines[LineIndex] + #10;
+        var Row: TRow;
+        Row.Complexity := RoutineComplexity(Text);
+        Row.Text := Format('%3d   %4d   %s.%s', [Row.Complexity, Body.EndLine - Body.Line + 1, ChangeFileExt(ExtractFileName(FileName), ''),
+          Body.Name]);
+        Row.Place.FileName := FileName;
+        Row.Place.Line := Body.Line;
+        Row.Place.Column := 1;
+        Rows := Rows + [Row];
+      end;
+    end;
+  { the most complex first, then the longest }
+  for var Outer := 1 to High(Rows) do
+    for var Inner := Outer downto 1 do
+    begin
+      if Rows[Inner].Complexity <= Rows[Inner - 1].Complexity then
+        Break;
+      var Swap := Rows[Inner];
+      Rows[Inner] := Rows[Inner - 1];
+      Rows[Inner - 1] := Swap;
+    end;
+  MetricsPlaces := nil;
+  MetricsList.Items.BeginUpdate;
+  try
+    MetricsList.Items.Clear;
+    for var Row in Rows do
+    begin
+      MetricsList.Items.Add(Row.Text);
+      MetricsPlaces := MetricsPlaces + [Row.Place];
+    end;
+  finally
+    MetricsList.Items.EndUpdate;
+  end;
+end;
+
+procedure TIdeShell.MetricsDblClick(ASender: TObject; AIndex: Integer);
+begin
+  if (AIndex >= 0) and (AIndex <= High(MetricsPlaces)) then
+    GoToPlace(MetricsPlaces[AIndex]);
+end;
+
+procedure TIdeShell.RefreshDependencies;
+begin
+  DependencyTree.RootNodes.Clear;
+  if FFolder = '' then
+    Exit;
+  { the project's units and what each uses of them }
+  var Units := TStringList.Create;
+  var Uses_ := TStringList.Create;
+  try
+    Units.CaseSensitive := False;
+    var Files := SearchFiles('*.pas;*.dpr', FFolder);
+    for var FileName in Files do
+      Units.Add(ChangeFileExt(ExtractFileName(FileName), ''));
+    for var FileName in Files do
+    begin
+      var Outline := Outlines.Outline(FileName, UnitText(FileName));
+      var Own := '';
+      for var Used in Outline.UsedUnits do
+        if Units.IndexOf(Used) >= 0 then
+          Own := Own + ',' + LowerCase(Used);
+      Uses_.Values[LowerCase(ChangeFileExt(ExtractFileName(FileName), ''))] := Own + ',';
+    end;
+    for var FileName in Files do
+    begin
+      var Name := ChangeFileExt(ExtractFileName(FileName), '');
+      var Node := TSCTreeNode(DependencyTree.RootNodes.Add);
+      Node.Text := Name;
+      Node.Hint := FileName;
+      for var Used in Uses_.Values[LowerCase(Name)].Split([','], TStringSplitOptions.ExcludeEmpty) do
+      begin
+        { a cycle: the used one uses this one back }
+        var Back := Pos(',' + LowerCase(Name) + ',', Uses_.Values[Used]) > 0;
+        var Child := Node.AddChild(Units[Units.IndexOf(Used)] + (if Back then '   ' + #$2194 else ''));
+        for var Other in Files do
+          if SameText(ChangeFileExt(ExtractFileName(Other), ''), Used) then
+            Child.Hint := Other;
+      end;
+    end;
+  finally
+    Uses_.Free;
+    Units.Free;
   end;
 end;
 
@@ -10267,6 +10403,14 @@ begin
       end;
       TFile.Delete(NotesFile);
       Check('markdown preview', PreviewOk, '');
+      { code metrics and the units' dependencies: the project's routines listed, Hello and Shapes in the tree }
+      ExecuteCommand('view.codeMetrics');
+      ExecuteCommand('view.unitDependencies');
+      var DependencyText := '';
+      for var Index := 0 to Shell.DependencyTree.RootNodes.Count - 1 do
+        DependencyText := DependencyText + TSCTreeNode(Shell.DependencyTree.RootNodes.Items[Index]).Text + ' ';
+      Check('code metrics and dependencies', (Shell.MetricsList.Items.Count > 0) and (Pos('Shapes', DependencyText) > 0),
+        IntToStr(Shell.MetricsList.Items.Count) + ' / ' + DependencyText);
       { the file explorer: the project folder's files (Hello.pas among them) }
       ExecuteCommand('view.fileExplorer');
       var FilesShown := '';

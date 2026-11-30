@@ -298,6 +298,10 @@ type
       program's); a clause made when there is none; False when it was there already }
     function AddUsesUnit(AEditor: TSCCodeEditor; const AUnit: string): Boolean;
     procedure FindUnitCommand;
+    { a name chosen from the completion list that one other unit declares: that unit into uses (Delphi);
+      not a member after a dot, nor a name this unit declares; the unit added, or '' }
+    function CompletionUsesUnit(AEditor: TSCCodeEditor; const AKeyword: string): string;
+    procedure CompletionInserted(const ASender: TObject; const AKeyword: string);
     { File: close (asking to save a changed file), save as, a new unit or form }
     function CloseActive: Boolean;
     procedure CloseAll;
@@ -3544,6 +3548,7 @@ begin
   Result.OnKeyUp := EditorKeyUp;
   Result.OnChange := EditorChanged;
   Result.OnHoverInfo := EditorHoverInfo;
+  Result.OnCompletionProposalInserted := CompletionInserted;
   Tabs.ActivePage := Page;
   PlaceDesigns;
   Inspector.Component := Result;
@@ -4806,6 +4811,43 @@ begin
     Result := True;
   finally
     Outline.Free;
+  end;
+end;
+
+function TIdeShell.CompletionUsesUnit(AEditor: TSCCodeEditor; const AKeyword: string): string;
+begin
+  Result := '';
+  { a member (X.Name) needs no unit }
+  var Caret := AEditor.TextPosition;
+  var LineText := if Caret.Line < AEditor.Lines.Count then AEditor.Lines[Caret.Line] else '';
+  var Start := Min(Caret.Char, Length(LineText) + 1) - Length(AKeyword);
+  if (Start > 1) and (LineText[Start - 1] = '.') then
+    Exit;
+  { this unit's own names }
+  var Own := Outlines.Outline('', AEditor.Text);
+  if Assigned(Own.FindType(AKeyword)) then
+    Exit;
+  for var Index := 0 to Own.Root.Count - 1 do
+    if SameText(Own.Root[Index].Name, AKeyword) then
+      Exit;
+  var Units := UnitsDeclaring(AEditor, AKeyword);
+  { one unit only, and not used already (a name in several is the user's choice: Find Unit) }
+  if Length(Units) <> 1 then
+    Exit;
+  for var Used in Own.UsedUnits do
+    if SameText(Used, Units[0]) then
+      Exit;
+  if AddUsesUnit(AEditor, Units[0]) then
+    Result := Units[0];
+end;
+
+procedure TIdeShell.CompletionInserted(const ASender: TObject; const AKeyword: string);
+begin
+  if ASender is TSCCodeEditor then
+  begin
+    var Added := CompletionUsesUnit(TSCCodeEditor(ASender), AKeyword);
+    if Added <> '' then
+      Log(SRes(@SUnitAdded, [Added]));
   end;
 end;
 
@@ -6204,8 +6246,18 @@ begin
         var JsonUnits := string.Join(',', Shell.UnitsDeclaring(CompletionEditor, 'TJsonObject'));
         var AddedOnce := Shell.AddUsesUnit(CompletionEditor, 'SCJson');
         var AddedTwice := Shell.AddUsesUnit(CompletionEditor, 'SCJson');
-        Check('find unit', JsonUnits.Contains('SCJson') and AddedOnce and not AddedTwice and
-          (CompletionEditor.Lines[6] = '  Classes, SCJson;') and (CompletionEditor.Lines[3] = '  SysUtils;'),
+        { completion: TJsonArray chosen (one unit, SCJson - used now) adds nothing more; a member after a dot never }
+        CompletionEditor.Text := CompletionEditor.Text.Replace('end.', 'procedure P;' + sLineBreak + 'begin' + sLineBreak + '  TJsonArray' +
+          sLineBreak + 'end;' + sLineBreak + 'end.');
+        CompletionEditor.TextPosition := GetPosition(Length('  TJsonArray') + 1, 10);
+        var AutoAdded := Shell.CompletionUsesUnit(CompletionEditor, 'TJsonArray');
+        CompletionEditor.Lines[10] := '  TButton';
+        CompletionEditor.TextPosition := GetPosition(Length('  TButton') + 1, 10);
+        var ButtonUnit := Shell.CompletionUsesUnit(CompletionEditor, 'TButton');
+        Check('completion adds the unit', (ButtonUnit = 'UI.StdCtrls') and CompletionEditor.Text.Contains('Classes, SCJson, UI.StdCtrls;'),
+          ButtonUnit + ' / ' + string.Join(',', Shell.UnitsDeclaring(CompletionEditor, 'TButton')));
+        Check('find unit', JsonUnits.Contains('SCJson') and AddedOnce and not AddedTwice and (AutoAdded = '') and
+          CompletionEditor.Lines[6].StartsWith('  Classes, SCJson') and (CompletionEditor.Lines[3] = '  SysUtils;'),
           JsonUnits + ' / ' + CompletionEditor.Lines[6]);
         { declaration tip over Radius (the find-declaration text again) }
         CompletionEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +

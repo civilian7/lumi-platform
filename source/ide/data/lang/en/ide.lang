@@ -23,6 +23,7 @@ IdeStrings.SInsightTitle=IDE Insight
 IdeStrings.SInsightCommand=Command
 IdeStrings.SInsightFile=File
 IdeStrings.SInsightComponent=Component
+IdeStrings.SCodeTemplates=Code Templates
 IdeStrings.SViewCode=Code
 IdeStrings.SViewDesign=Design
 IdeStrings.SDockLeft=Dock &Left

@@ -97,6 +97,13 @@ type
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
+  { a code template (Delphi's live templates, Ctrl+J): its keyword, what it is, its text ('|' the caret) }
+  TCodeTemplate = record
+    Name: string;
+    Description: string;
+    Text: string;
+  end;
+
   { IDE Insight's entries: what is shown, and what choosing it does }
   TInsightKind = (ikCommand, ikFile, ikComponent);
   TInsightEntry = record
@@ -216,6 +223,15 @@ type
     function InsightEntries: TArray<TInsightEntry>;
     procedure RunInsight(const AEntry: TInsightEntry);
     procedure ShowInsight;
+    { the code templates: data\templates.json beside the IDE, then the user's file of the same name in the
+      IDE's settings folder (its entries add to or replace those by name) }
+    function CodeTemplates: TArray<TCodeTemplate>;
+    { a template's text at the editor's caret, indented as the line, the caret at its '|'; AWordToo: the
+      keyword just typed before the caret is replaced }
+    procedure InsertTemplate(AEditor: TSCCodeEditor; const ATemplate: TCodeTemplate; AWordToo: Boolean);
+    { Ctrl+J: the keyword before the caret expands; without one, the list to choose from }
+    procedure CodeTemplateCommand;
+    procedure CodeTemplateIn(AEditor: TSCCodeEditor);
     procedure ViewUnits;
     procedure ViewForms;
     { Ctrl+Space: the editor's words and keywords, and the project's unit names, the component
@@ -844,6 +860,8 @@ begin
   RegisterCommand('designer.align.bottoms', function: string begin Result := SRes(@SAlignBarBottoms); end,
     procedure(ACall: TCommandCall) begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelection(daBottoms); end,
     'designer', '', '', '', Self);
+  RegisterCommand('editor.codeTemplate', function: string begin Result := SRes(@SCodeTemplates); end,
+    procedure(ACall: TCommandCall) begin CodeTemplateCommand; end, 'editor', 'Ctrl+J', '', '', Self);
   RegisterCommand('ide.insight', function: string begin Result := SRes(@SInsightTitle); end,
     procedure(ACall: TCommandCall) begin ShowInsight; end, 'ide', 'Ctrl+.', '', '', Self);
   RegisterCommand('messages.list', function: string begin Result := 'Messages'; end,
@@ -4320,6 +4338,119 @@ begin
     RunInsight(Entries[Index]);
 end;
 
+function TIdeShell.CodeTemplates: TArray<TCodeTemplate>;
+
+  procedure ReadFrom(const AFileName: string);
+  begin
+    if not FileExists(AFileName) then
+      Exit;
+    var Doc := ParseJsonObject(TFile.ReadAllText(AFileName, TEncoding.UTF8));
+    if Doc = nil then
+      Exit;
+    try
+      if not Doc.Contains('templates') then
+        Exit;
+      var Items := Doc.A['templates'];
+      for var Index := 0 to Items.Count - 1 do
+      begin
+        var Item := Items.O[Index];
+        var Template: TCodeTemplate;
+        Template.Name := Item.S['name'];
+        Template.Description := Item.S['description'];
+        Template.Text := Item.S['text'];
+        if Template.Name = '' then
+          Continue;
+        { the user's replaces the IDE's of the same name }
+        var Found := -1;
+        for var Existing := 0 to High(Result) do
+          if SameText(Result[Existing].Name, Template.Name) then
+            Found := Existing;
+        if Found >= 0 then
+          Result[Found] := Template
+        else
+          Result := Result + [Template];
+      end;
+    finally
+      Doc.Free;
+    end;
+  end;
+
+begin
+  Result := nil;
+  ReadFrom(ExtractFilePath(ParamStr(0)) + 'data\templates.json');
+  if not UI.Forms.Application.Unattended then
+    ReadFrom(ExtractFilePath(RecentFile) + 'templates.json');
+end;
+
+procedure TIdeShell.InsertTemplate(AEditor: TSCCodeEditor; const ATemplate: TCodeTemplate; AWordToo: Boolean);
+begin
+  { the caret's place in the text: row and column (1-based) of '|', which goes }
+  var Lines := ATemplate.Text.Replace(#13#10, #10).Split([#10]);
+  var CaretRow := 0;
+  var CaretColumn := 0;
+  for var Index := 0 to High(Lines) do
+    if (CaretRow = 0) and (Pos('|', Lines[Index]) > 0) then
+    begin
+      CaretRow := Index + 1;
+      CaretColumn := Pos('|', Lines[Index]);
+      Lines[Index] := Lines[Index].Replace('|', '');
+    end;
+  { the editor replaces the word before the caret: when none was typed, the keyword is typed first }
+  if not AWordToo then
+    AEditor.SelectedText := ATemplate.Name;
+  var Item := AEditor.CompletionProposal.Snippets.Items.Add;
+  try
+    Item.Keyword := ATemplate.Name;
+    Item.Snippet.Text := string.Join(sLineBreak, Lines);
+    if CaretRow > 0 then
+    begin
+      Item.Position.Active := True;
+      Item.Position.Row := CaretRow;
+      { the snippet counts the column from 0 at the template's start }
+      Item.Position.Column := CaretColumn - 1;
+    end;
+    var At := AEditor.TextPosition;
+    Dec(At.Char);
+    AEditor.InsertSnippet(Item, At);
+  finally
+    Item.Free;
+  end;
+end;
+
+procedure TIdeShell.CodeTemplateCommand;
+begin
+  if Assigned(ActiveEditor) then
+    CodeTemplateIn(ActiveEditor);
+end;
+
+procedure TIdeShell.CodeTemplateIn(AEditor: TSCCodeEditor);
+begin
+  var Editor := AEditor;
+  var Templates := CodeTemplates;
+  { the word just typed (the letters that end at the caret): a template's keyword expands at once (Delphi) }
+  var Caret := Editor.TextPosition;
+  var LineText := if Caret.Line < Editor.Lines.Count then Editor.Lines[Caret.Line] else '';
+  var WordStart := Min(Caret.Char, Length(LineText));
+  while (WordStart > 0) and CharInSet(LineText[WordStart], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+    Dec(WordStart);
+  var Word := Copy(LineText, WordStart + 1, Min(Caret.Char, Length(LineText)) - WordStart);
+  for var Template in Templates do
+    if (Word <> '') and SameText(Template.Name, Word) then
+    begin
+      InsertTemplate(Editor, Template, True);
+      Exit;
+    end;
+  { a test run never waits on the list }
+  if UI.Forms.Application.Unattended then
+    Exit;
+  var Texts: TArray<string> := nil;
+  for var Template in Templates do
+    Texts := Texts + [Template.Name + '  - ' + Template.Description];
+  var Index := ChooseFrom(SRes(@SCodeTemplates), Texts);
+  if (Index >= 0) and (Index <= High(Templates)) then
+    InsertTemplate(Editor, Templates[Index], False);
+end;
+
 procedure TIdeShell.ViewUnits;
 begin
   var Units := ProjectUnits;
@@ -4994,6 +5125,28 @@ begin
       Shell.EditorTabChanged(Shell.Tabs, 0);
       Check('welcome page chrome', not BarOnWelcome and Shell.EditorBar.Visible and Shell.BottomDock.Visible and Assigned(Shell.ActiveDesign),
         BoolToStr(BarOnWelcome, True));
+      { code templates: forb typed, Ctrl+J - the loop with the caret after "to " }
+      var TemplateEditor := Shell.EditorForFile(MainFile);
+      if Assigned(TemplateEditor) then
+      begin
+        var TextBefore := TemplateEditor.Text;
+        TemplateEditor.Text := 'forb' + sLineBreak + TextBefore;
+        TemplateEditor.TextPosition := GetPosition(4, 0);
+        Shell.CodeTemplateIn(TemplateEditor);
+        var Inserted := TemplateEditor.Lines[0];
+        var Caret := TemplateEditor.TextPosition;
+        Check('code template', (Length(Shell.CodeTemplates) >= 16) and (Inserted = 'for var I := 0 to  do') and
+          (Caret.Line = 0) and (Caret.Char = Length('for var I := 0 to ')) and (TemplateEditor.Lines[1] = 'begin'),
+          Format('%s / %d,%d', [Inserted, Caret.Line, Caret.Char]));
+        { a caret on a later line: begin ... end, the caret indented in the middle }
+        TemplateEditor.Text := 'begin' + sLineBreak + TextBefore;
+        TemplateEditor.TextPosition := GetPosition(5, 0);
+        Shell.CodeTemplateIn(TemplateEditor);
+        var BlockCaret := TemplateEditor.TextPosition;
+        Check('code template: caret inside', (TemplateEditor.Lines[0] = 'begin') and (TemplateEditor.Lines[2] = 'end;') and
+          (BlockCaret.Line = 1) and (BlockCaret.Char = 2), Format('%d,%d', [BlockCaret.Line, BlockCaret.Char]));
+        TemplateEditor.Text := TextBefore;
+      end;
       { IDE Insight: commands with their keys, the project's files, the components }
       var Insight := Shell.InsightEntries;
       var HasSave := False;

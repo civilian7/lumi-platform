@@ -1,0 +1,20 @@
+{
+  "templates": [
+    { "name": "begin", "description": "begin ... end", "text": "begin\n  |\nend;" },
+    { "name": "if", "description": "if 문", "text": "if | then" },
+    { "name": "ifb", "description": "if 문 (begin ... end)", "text": "if | then\nbegin\n\nend;" },
+    { "name": "ife", "description": "if ... else 문", "text": "if | then\nbegin\n\nend\nelse\nbegin\n\nend;" },
+    { "name": "for", "description": "for 문", "text": "for var I := 0 to | do" },
+    { "name": "forb", "description": "for 문 (begin ... end)", "text": "for var I := 0 to | do\nbegin\n\nend;" },
+    { "name": "forin", "description": "for ... in 문", "text": "for var Item in | do\nbegin\n\nend;" },
+    { "name": "while", "description": "while 문", "text": "while | do\nbegin\n\nend;" },
+    { "name": "repeat", "description": "repeat ... until 문", "text": "repeat\n  |\nuntil ;" },
+    { "name": "case", "description": "case 문", "text": "case | of\n\nend;" },
+    { "name": "try", "description": "try ... finally", "text": "try\n  |\nfinally\n\nend;" },
+    { "name": "trye", "description": "try ... except", "text": "try\n  |\nexcept\n  on E: Exception do\n    ;\nend;" },
+    { "name": "proc", "description": "프로시저", "text": "procedure |;\nbegin\n\nend;" },
+    { "name": "func", "description": "함수", "text": "function |: ;\nbegin\n  Result := ;\nend;" },
+    { "name": "class", "description": "클래스 선언", "text": "T| = class\nprivate\npublic\nend;" },
+    { "name": "prop", "description": "속성", "text": "property |: string read F write F;" }
+  ]
+}

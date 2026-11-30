@@ -461,6 +461,11 @@ type
     { Delphi's Declare Field (Shift+Ctrl+D): "Name: AType;" in the private part of the class whose method the
       caret is in (a private part made when there is none). True when done }
     function DeclareField(AEditor: TSCCodeEditor; const AName, AType: string): Boolean;
+    { Delphi's Extract Method: the selected lines into a new routine above the one they are in (a method of
+      its class, declared in its private part), called where they were; the routine's parameters and locals
+      they use become parameters (var when they are assigned). One undo step }
+    function ExtractMethod(AEditor: TSCCodeEditor; const AName: string): Boolean;
+    procedure ExtractMethodCommand;
     procedure DeclareCommand(AField: Boolean);
     { a name chosen from the completion list that one other unit declares: that unit into uses (Delphi);
       not a member after a dot, nor a name this unit declares; the unit added, or '' }
@@ -1425,6 +1430,7 @@ begin
   else if AId = 'edit.scale' then Result := procedure begin ScaleDialog; end
   else if AId = 'edit.tabOrder' then Result := procedure begin TabOrderDialog; end
   else if AId = 'edit.creationOrder' then Result := procedure begin CreationOrderDialog; end
+  else if AId = 'refactor.extractMethod' then Result := procedure begin ExtractMethodCommand; end
   else if AId = 'edit.flipChildren.all' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.FlipChildren(True); end
   else if AId = 'edit.flipChildren.selected' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.FlipChildren(False); end
   else if AId = 'edit.lockControls' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.Locked := not ActiveDesign.Designer.Locked; end
@@ -5781,6 +5787,251 @@ begin
   end;
 end;
 
+function TIdeShell.ExtractMethod(AEditor: TSCCodeEditor; const AName: string): Boolean;
+begin
+  Result := False;
+  if (AEditor = nil) or not AEditor.SelectionAvailable or not IsValidIdent(AName) then
+    Exit;
+  var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  { whole lines: from the selection's first to its last (one ending at a line's start leaves that line) }
+  var First := AEditor.SelectionStartPosition.Line;
+  var Last := AEditor.SelectionEndPosition.Line;
+  if (Last > First) and (AEditor.SelectionEndPosition.Char <= 1) then
+    Dec(Last);
+  if (First < 0) or (Last >= Length(Lines)) then
+    Exit;
+  var Outline := ParseOutline(string.Join(#10, Lines));
+  try
+    { the routine the lines are in }
+    var Routine: TOutlineNode := nil;
+    for var Index := 0 to Outline.Root.Count - 1 do
+    begin
+      var Body := Outline.Root[Index];
+      if (Body.Kind = okRoutine) and (Body.Line <= First + 1) and (Body.EndLine >= Last + 1) then
+        Routine := Body;
+    end;
+    if Routine = nil then
+      Exit;
+    { its parameters, its var part and the inline vars before the lines: name -> type }
+    var Known := TStringList.Create;
+    try
+      Known.CaseSensitive := False;
+      var Head := '';
+      for var LineIndex := Routine.Line - 1 to First - 1 do
+        Head := Head + Lines[LineIndex] + #10;
+      var Tokens := Tokenize(Head);
+      var Position := 0;
+      { the header's parameter list }
+      while (Position < High(Tokens)) and not ((Tokens[Position].Kind = tkSymbol) and ((Tokens[Position].Text = '(') or (Tokens[Position].Text = ';'))) do
+        Inc(Position);
+      var Names: TArray<string> := nil;
+      if (Position < High(Tokens)) and (Tokens[Position].Text = '(') then
+      begin
+        Inc(Position);
+        while (Position < High(Tokens)) and (Tokens[Position].Text <> ')') do
+        begin
+          var Token := Tokens[Position];
+          if Token.IsWord('const') or Token.IsWord('var') or Token.IsWord('out') or Token.IsWord('constref') then
+          else if Token.Kind = tkIdentifier then
+            Names := Names + [Token.Text]
+          else if Token.Text = ':' then
+          begin
+            var TypeText := '';
+            Inc(Position);
+            while (Position < High(Tokens)) and (Tokens[Position].Text <> ';') and (Tokens[Position].Text <> ')') and (Tokens[Position].Text <> '=') do
+            begin
+              TypeText := TypeText + (if TypeText = '' then '' else ' ') + Tokens[Position].Text;
+              Inc(Position);
+            end;
+            for var Name in Names do
+              Known.Values[Name] := TypeText;
+            Names := nil;
+            Continue;
+          end;
+          Inc(Position);
+        end;
+      end;
+      { the var part up to begin, then the inline vars }
+      var InVar := False;
+      var InBody := False;
+      Names := nil;
+      while Position < High(Tokens) do
+      begin
+        var Token := Tokens[Position];
+        if Token.IsWord('begin') then
+        begin
+          InBody := True;
+          InVar := False;
+        end
+        else if not InBody and Token.IsWord('var') then
+          InVar := True
+        else if not InBody and (Token.IsWord('const') or Token.IsWord('type') or Token.IsWord('procedure') or Token.IsWord('function')) then
+          InVar := False
+        else if InVar and (Token.Kind = tkIdentifier) then
+          Names := Names + [Token.Text]
+        else if InVar and (Token.Text = ':') then
+        begin
+          var TypeText := '';
+          Inc(Position);
+          while (Position < High(Tokens)) and (Tokens[Position].Text <> ';') and (Tokens[Position].Text <> '=') do
+          begin
+            TypeText := TypeText + (if TypeText = '' then '' else ' ') + Tokens[Position].Text;
+            Inc(Position);
+          end;
+          for var Name in Names do
+            Known.Values[Name] := TypeText;
+          Names := nil;
+          Continue;
+        end
+        else if InBody and Token.IsWord('var') and (Position + 1 < High(Tokens)) and (Tokens[Position + 1].Kind = tkIdentifier) then
+        begin
+          var Name := Tokens[Position + 1].Text;
+          var TypeText := '';
+          if (Position + 2 < High(Tokens)) and (Tokens[Position + 2].Text = ':') then
+          begin
+            var Stop := Position + 3;
+            while (Stop < High(Tokens)) and (Tokens[Stop].Text <> ';') and (Tokens[Stop].Text <> ':=') do
+            begin
+              TypeText := TypeText + (if TypeText = '' then '' else ' ') + Tokens[Stop].Text;
+              Inc(Stop);
+            end;
+          end
+          else
+            TypeText := GuessType(AEditor, Name, Routine.Line - 1 + Tokens[Position].Line - 1);
+          if TypeText <> '' then
+            Known.Values[Name] := TypeText;
+        end;
+        Inc(Position);
+      end;
+      { what the lines use of them, and what they assign; Exit and Result stay where they mean the routine }
+      var Selected := '';
+      for var LineIndex := First to Last do
+        Selected := Selected + Lines[LineIndex] + #10;
+      var Used := Tokenize(Selected);
+      var Parameters := TStringList.Create;
+      var Assigned_ := TStringList.Create;
+      try
+        Parameters.CaseSensitive := False;
+        for var Index := 0 to High(Used) do
+        begin
+          var Token := Used[Index];
+          if Token.IsWord('Exit') or Token.IsWord('Result') then
+          begin
+            Log(SRes(@SExtractMethodExit));
+            Exit;
+          end;
+          if (Token.Kind <> tkIdentifier) or (Known.IndexOfName(Token.Text) < 0) then
+            Continue;
+          { a field or method of something (X.Name) is not the local }
+          if (Index > 0) and (Used[Index - 1].Text = '.') then
+            Continue;
+          if Parameters.IndexOf(Known.Names[Known.IndexOfName(Token.Text)]) < 0 then
+            Parameters.Add(Known.Names[Known.IndexOfName(Token.Text)]);
+          if (Index < High(Used)) and (Used[Index + 1].Text = ':=') then
+            Assigned_.Add(LowerCase(Token.Text));
+        end;
+        var Declared := '';
+        var Arguments := '';
+        for var Name in Parameters do
+        begin
+          var Mode := if Assigned_.IndexOf(LowerCase(Name)) >= 0 then 'var ' else '';
+          Declared := Declared + (if Declared = '' then '' else '; ') + Mode + Name + ': ' + Known.Values[Name];
+          Arguments := Arguments + (if Arguments = '' then '' else ', ') + Name;
+        end;
+        if Declared <> '' then
+          Declared := '(' + Declared + ')';
+        if Arguments <> '' then
+          Arguments := '(' + Arguments + ')';
+        { the lines in the new routine: indented two, as Delphi lays a routine out }
+        var Indent := MaxInt;
+        for var LineIndex := First to Last do
+          if Trim(Lines[LineIndex]) <> '' then
+            Indent := Min(Indent, Length(Lines[LineIndex]) - Length(TrimLeft(Lines[LineIndex])));
+        if Indent = MaxInt then
+          Indent := 0;
+        var CallIndent := Copy(Lines[First], 1, Length(Lines[First]) - Length(TrimLeft(Lines[First])));
+        var ClassName := if Pos('.', Routine.Name) > 0 then Copy(Routine.Name, 1, LastDelimiter('.', Routine.Name) - 1) else '';
+        var NewRoutine: TArray<string> := ['procedure ' + (if ClassName <> '' then ClassName + '.' else '') + AName + Declared + ';', 'begin'];
+        for var LineIndex := First to Last do
+          NewRoutine := NewRoutine + [if Trim(Lines[LineIndex]) = '' then '' else '  ' + Copy(Lines[LineIndex], Indent + 1, MaxInt)];
+        NewRoutine := NewRoutine + ['end;', ''];
+        { the text: the call in place of the lines, the routine above the one they were in, the declaration }
+        var Result_: TArray<string> := nil;
+        var HeaderLine := Routine.Line - 1;
+        { a comment right above the routine stays with it }
+        while (HeaderLine > 0) and (Trim(Lines[HeaderLine - 1]).StartsWith('{') or Trim(Lines[HeaderLine - 1]).StartsWith('//')) do
+          Dec(HeaderLine);
+        for var LineIndex := 0 to High(Lines) do
+        begin
+          if LineIndex = HeaderLine then
+            Result_ := Result_ + NewRoutine;
+          if LineIndex = First then
+            Result_ := Result_ + [CallIndent + AName + Arguments + ';']
+          else if (LineIndex > First) and (LineIndex <= Last) then
+            Continue
+          else
+            Result_ := Result_ + [Lines[LineIndex]];
+        end;
+        if ClassName <> '' then
+        begin
+          var ClassNode := Outline.FindType(ClassName);
+          if (ClassNode = nil) or (ClassNode.Kind <> okClass) then
+            Exit;
+          var ClassLine := ClassNode.Line - 1;
+          var ClassIndent := Copy(Lines[ClassLine], 1, Length(Lines[ClassLine]) - Length(TrimLeft(Lines[ClassLine])));
+          var Declaration := ClassIndent + '  procedure ' + AName + Declared + ';';
+          { after the class's private line (its fields first), else a private part right after the class's line }
+          var InsertAt := -1;
+          for var LineIndex := ClassLine + 1 to Min(ClassNode.EndLine - 1, High(Lines)) do
+            if SameText(Trim(Lines[LineIndex]), 'private') then
+            begin
+              InsertAt := LineIndex + 1;
+              { past the fields: a method comes after them }
+              while (InsertAt < ClassNode.EndLine - 1) and (Pos(':', Lines[InsertAt]) > 0) and
+                not Trim(Lines[InsertAt]).StartsWith('procedure') and not Trim(Lines[InsertAt]).StartsWith('function') and
+                not SameText(Trim(Lines[InsertAt]), 'protected') and not SameText(Trim(Lines[InsertAt]), 'public') do
+                Inc(InsertAt);
+              Break;
+            end;
+          var Added: TArray<string> := [Declaration];
+          if InsertAt < 0 then
+          begin
+            InsertAt := ClassLine + 1;
+            Added := [ClassIndent + 'private', Declaration];
+          end;
+          { the declaration is above everything else that moved }
+          Insert(Added, Result_, InsertAt);
+        end;
+        ReplaceEditorText(AEditor, string.Join(sLineBreak, Result_));
+        { the caret on the call }
+        var CallLine := 0;
+        for var LineIndex := 0 to High(Result_) do
+          if Result_[LineIndex] = CallIndent + AName + Arguments + ';' then
+            CallLine := LineIndex;
+        AEditor.TextPosition := GetPosition(Length(CallIndent) + 1, CallLine);
+        Result := True;
+      finally
+        Assigned_.Free;
+        Parameters.Free;
+      end;
+    finally
+      Known.Free;
+    end;
+  finally
+    Outline.Free;
+  end;
+end;
+
+procedure TIdeShell.ExtractMethodCommand;
+begin
+  var Editor := ActiveEditor;
+  if (Editor = nil) or not Editor.SelectionAvailable then
+    Exit;
+  var Name := 'NewMethod';
+  if SCInputQuery(PlainCaption(SRes(@SCmdRefactorExtractMethod)), SRes(@SPromptMethodName), Name) then
+    ExtractMethod(Editor, Trim(Name));
+end;
+
 procedure TIdeShell.DeclareCommand(AField: Boolean);
 begin
   var Editor := ActiveEditor;
@@ -8667,6 +8918,21 @@ begin
           (CacheType = 'TList') and RenameEditor.Text.Contains('  var Count := 0;') and RenameEditor.Text.Contains('  var Total: Integer;' +
           sLineBreak + '  Show(Total);') and RenameEditor.Text.Contains('  TCircle = class' + sLineBreak + '  private' + sLineBreak +
           '    Cache: TList;'), RenameEditor.Text.Replace(sLineBreak, ' | '));
+        { extract method: two lines that use the local Area (one assigns it) - Compute(var Area: Integer), declared
+          after the class's private field }
+        RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+          '  TCircle = class' + sLineBreak + '  private' + sLineBreak + '    FRadius: Integer;' + sLineBreak + '  public' + sLineBreak +
+          '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak + 'procedure TCircle.Fill;' + sLineBreak +
+          'var' + sLineBreak + '  Area: Integer;' + sLineBreak + 'begin' + sLineBreak + '  Area := 0;' + sLineBreak +
+          '  Area := Area + FRadius * 3;' + sLineBreak + '  Show(Area);' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        RenameEditor.SelectionStartPosition := GetPosition(1, 15);
+        RenameEditor.SelectionEndPosition := GetPosition(1, 17);
+        var Extracted := Shell.ExtractMethod(RenameEditor, 'Compute');
+        var ExtractedText := RenameEditor.Text;
+        Check('extract method', Extracted and ExtractedText.Contains('    FRadius: Integer;' + sLineBreak + '    procedure Compute(var Area: Integer);') and
+          ExtractedText.Contains('procedure TCircle.Compute(var Area: Integer);' + sLineBreak + 'begin' + sLineBreak +
+          '  Area := Area + FRadius * 3;' + sLineBreak + '  Show(Area);' + sLineBreak + 'end;') and
+          ExtractedText.Contains('  Area := 0;' + sLineBreak + '  Compute(Area);' + sLineBreak + 'end;'), ExtractedText.Replace(sLineBreak, ' | '));
         RenameEditor.Text := SavedRename;
       end;
       { Error Insight: a diagnostic in the open unit is a wavy underline there (and counted) }

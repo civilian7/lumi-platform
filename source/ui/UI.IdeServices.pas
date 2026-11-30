@@ -38,7 +38,7 @@ function IdePluginMenuItems: TStringList;
 implementation
 
 uses
-  Windows, Variants, Net.Json, UI.Commands;
+  Win32.Foundation, Win32.Storage.FileSystem, Win32.System.Threading, Win32.System.Console, Win32.System.LibraryLoader, Variants, Net.Json, UI.Commands;
 
 var
   GLoadingOwner: Pointer;

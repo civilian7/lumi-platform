@@ -46,7 +46,7 @@ function CommandInstanceFile(const AKind: string): string;
 implementation
 
 uses
-  Windows, Variants, Net.Json, Net.Http.Server, UI.Commands;
+  Win32.Foundation, Win32.Storage.FileSystem, Win32.System.Threading, Win32.System.Console, Variants, Net.Json, Net.Http.Server, UI.Commands;
 
 const
   PIPE_ACCESS_DUPLEX = $00000003;
@@ -164,7 +164,7 @@ begin
   while not GStopping do
   begin
     var Count: DWORD := 0;
-    if not ReadFile(AInput, Buffer, SizeOf(Buffer), Count, nil) or (Count = 0) then
+    if not ReadFile(AInput, PByte(@Buffer[0]), SizeOf(Buffer), @Count, nil) or (Count = 0) then
       Break;
     var Chunk: RawByteString;
     SetString(Chunk, PAnsiChar(@Buffer[0]), Count);
@@ -173,14 +173,14 @@ begin
     while LineEnd > 0 do
     begin
       var Line := Copy(Pending, 1, LineEnd - 1);
-      Delete(Pending, 1, LineEnd);
+      System.Delete(Pending, 1, LineEnd);
       if (Line <> '') and (Line[Length(Line)] = #13) then
         SetLength(Line, Length(Line) - 1);
       if Trim(string(Line)) <> '' then
       begin
         var Answer := UTF8Encode(HandleCommandRequest(UTF8ToString(Line))) + #10;
         var Written: DWORD := 0;
-        if not WriteFile(AOutput, PAnsiChar(Answer)^, Length(Answer), Written, nil) then
+        if not WriteFile(AOutput, PByte(PAnsiChar(Answer)), Length(Answer), @Written, nil) then
           Exit;
       end;
       LineEnd := Pos(#10, Pending);

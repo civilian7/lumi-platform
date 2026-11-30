@@ -47,6 +47,11 @@ type
     Title, Program_, Parameters: string;
   end;
 
+  { a lumi.json resource (Delphi's Resources and Images): its file (from the project), name and type }
+  TProjectResource = record
+    FileName, Name, Kind: string;
+  end;
+
   TIdeOptions = record
     GridSize: Integer;
     ShowGrid: Boolean;
@@ -712,6 +717,11 @@ type
     function ExpandToolMacros(const AText: string): string;
     procedure RunExternalTool(AIndex: Integer);
     procedure ConfigureToolsDialog;
+    function ReadResources(const AFolder: string): TArray<TProjectResource>;
+    procedure WriteResources(const AFolder: string; const AResources: TArray<TProjectResource>);
+    { a file as a resource: its name from the file's (upper case, letters and digits), its type from the extension }
+    function ResourceFor(const AFolder, AFileName: string): TProjectResource;
+    procedure ResourcesDialog;
     procedure RefreshMetrics;
     procedure MetricsDblClick(ASender: TObject; AIndex: Integer);
     procedure RefreshDependencies;
@@ -1974,6 +1984,7 @@ begin
   else if AId = 'project.options' then Result := procedure begin ProjectOptionsDialog; end
   else if AId = 'tools.options' then Result := procedure begin OptionsDialog; end
   else if AId = 'tools.configureTools' then Result := procedure begin ConfigureToolsDialog; end
+  else if AId = 'project.resources' then Result := procedure begin ResourcesDialog; end
   else if AId = 'tools.language.korean' then Result := procedure begin SetLanguage('ko'); end
   else if AId = 'tools.language.english' then Result := procedure begin SetLanguage('en'); end;
 end;
@@ -4038,6 +4049,129 @@ begin
     TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
   finally
     Doc.Free;
+  end;
+end;
+
+function TIdeShell.ReadResources(const AFolder: string): TArray<TProjectResource>;
+begin
+  Result := nil;
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  if not FileExists(ProjectFile) then
+    Exit;
+  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Exit;
+  try
+    if not Doc.Contains('resources') then
+      Exit;
+    var List := Doc.A['resources'];
+    for var Index := 0 to List.Count - 1 do
+    begin
+      var Item: TProjectResource;
+      Item.FileName := List.O[Index].S['file'];
+      Item.Name := List.O[Index].S['name'];
+      Item.Kind := List.O[Index].S['type'];
+      Result := Result + [Item];
+    end;
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeShell.WriteResources(const AFolder: string; const AResources: TArray<TProjectResource>);
+begin
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var Doc: TJsonObject := nil;
+  if FileExists(ProjectFile) then
+    Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Doc := TJsonObject.Create;
+  try
+    if Length(AResources) = 0 then
+    begin
+      if Doc.Contains('resources') then
+        Doc.Remove('resources');
+    end
+    else
+    begin
+      var List := Doc.A['resources'];
+      List.Clear;
+      for var Item in AResources do
+        List.Add(JsonObjectOf(['file', Item.FileName, 'name', Item.Name, 'type', Item.Kind]));
+    end;
+    TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
+end;
+
+function TIdeShell.ResourceFor(const AFolder, AFileName: string): TProjectResource;
+begin
+  Result.FileName := ExtractRelativePath(IncludeTrailingPathDelimiter(AFolder), AFileName).Replace('\', '/');
+  var Name := '';
+  for var Ch in UpperCase(ChangeFileExt(ExtractFileName(AFileName), '')) do
+    if CharInSet(Ch, ['A'..'Z', '0'..'9', '_']) then
+      Name := Name + Ch;
+  Result.Name := if Name = '' then 'RESOURCE' else Name;
+  var Extension := LowerCase(ExtractFileExt(AFileName));
+  Result.Kind := if Extension = '.ico' then 'ICON' else if Extension = '.cur' then 'CURSOR' else if Extension = '.bmp' then 'BITMAP'
+    else 'RCDATA';
+end;
+
+{ Delphi's Project > Resources and Images: the project's resources, added from files, taken out }
+procedure TIdeShell.ResourcesDialog;
+begin
+  if FFolder = '' then
+    Exit;
+  var Items := ReadResources(FFolder);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdProjectResources)), 560, 380);
+  try
+    var List := TSCListBox.Create(Dialog);
+    List.Parent := Dialog;
+    List.SetBounds(12, 12, 536, 270);
+    var Fill := procedure
+      begin
+        List.Items.Clear;
+        for var Item in Items do
+          List.Items.Add(Format('%s   %s   %s', [Item.Name, Item.Kind, Item.FileName]));
+      end;
+    Fill();
+    var Add := TSCButton.Create(Dialog);
+    Add.Parent := Dialog;
+    Add.Caption := SRes(@SToolAdd);
+    Add.SetBounds(12, 292, 96, 28);
+    Add.OnClick := ToolButtonHandler(procedure
+      begin
+        var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+        try
+          FileDialog.InitialDir := FFolder;
+          if FileDialog.Execute(Dialog.Handle) then
+          begin
+            Items := Items + [ResourceFor(FFolder, FileDialog.FileName)];
+            Fill();
+          end;
+        finally
+          FileDialog.Free;
+        end;
+      end);
+    var Remove := TSCButton.Create(Dialog);
+    Remove.Parent := Dialog;
+    Remove.Caption := SRes(@SToolRemove);
+    Remove.SetBounds(116, 292, 96, 28);
+    Remove.OnClick := ToolButtonHandler(procedure
+      begin
+        var At := List.SelectedIndex;
+        if (At >= 0) and (At <= High(Items)) then
+        begin
+          Delete(Items, At, 1);
+          Fill();
+        end;
+      end);
+    DialogButtons(Dialog);
+    if Dialog.ShowModal = mrOk then
+      WriteResources(FFolder, Items);
+  finally
+    Dialog.Free;
   end;
 end;
 
@@ -10764,6 +10898,15 @@ begin
         DependencyText := DependencyText + TSCTreeNode(Shell.DependencyTree.RootNodes.Items[Index]).Text + ' ';
       Check('code metrics and dependencies', (Shell.MetricsList.Items.Count > 0) and (Pos('Shapes', DependencyText) > 0),
         IntToStr(Shell.MetricsList.Items.Count) + ' / ' + DependencyText);
+      { resources: a file added as one, written into lumi.json and read back }
+      var LogoFile := TPath.Combine(Project, 'logo.ico');
+      TFile.WriteAllText(LogoFile, 'x');
+      Shell.WriteResources(Project, [Shell.ResourceFor(Project, LogoFile)]);
+      var ResourcesBack := Shell.ReadResources(Project);
+      Shell.WriteResources(Project, nil);
+      TFile.Delete(LogoFile);
+      Check('project resources', (Length(ResourcesBack) = 1) and (ResourcesBack[0].Name = 'LOGO') and (ResourcesBack[0].Kind = 'ICON') and
+        (ResourcesBack[0].FileName = 'logo.ico') and (Length(Shell.ReadResources(Project)) = 0), '');
       { external tools: the macros filled in, the Tools menu's item there }
       var ToolsMenuBefore := Shell.Menu.Items[8].Items.Count;
       var Tool: TExternalTool;

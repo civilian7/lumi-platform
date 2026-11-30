@@ -485,5 +485,13 @@ check('TSTRINGLIST	Classes' in index_text and 'TDICTIONARY	Generics.Collections'
       'EXCEPTION	SysUtils' in index_text and 'ABSTRACT	' not in index_text,
       'symbol index: the RTL units', '')
 
+# lumi.json's resources linked into the program: read back by name at run time, no warning about the unit
+code, result = lumi('build', ROOT / 'tests' / 'resources')
+check(code == 0 and not result.get('diagnostics'), 'resources: build', str(result)[:300])
+if code == 0:
+    said = subprocess.run([str(ROOT / 'tests' / 'resources' / 'out' / 'ResourceApp.exe')], capture_output=True, text=True,
+                          timeout=60, creationflags=FLAGS).stdout
+    check('hello from a resource' in said, 'resources: read back by name', said)
+
 print(f'PLATFORM_TESTS {"FAIL" if failures else "OK"} failures={len(failures)}')
 sys.exit(1 if failures else 0)

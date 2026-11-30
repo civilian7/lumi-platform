@@ -299,8 +299,12 @@ begin
           are reported, so removing one changes nothing at run time }
         U := Copy(Msg, Pos('"', Msg) + 1, MaxInt);
         U := Copy(U, 1, Pos('"', U) - 1);
-        AddDiag(F, Line, Col, 'warning', 'LUMI0010', Format('unit %s is not used here: remove it from uses', [U]));
-        Diags[High(Diags)].FixRemoveUses := U;
+        { the build's own resources unit is there for its resources, not to be used by name }
+        if not SameText(U, 'LumiResources') then
+        begin
+          AddDiag(F, Line, Col, 'warning', 'LUMI0010', Format('unit %s is not used here: remove it from uses', [U]));
+          Diags[High(Diags)].FixRemoveUses := U;
+        end;
         Continue;
       end;
       AddDiag(F, Line, Col, Kind, 'FPC', Msg);
@@ -1274,6 +1278,62 @@ begin
   Result := ErrorCount = 0;
 end;
 
+// lumi.json's "resources" (a list of file, name, type: Delphi's Resources and Images) into the program: a .rc
+// of them, fpcres makes it a .res, a unit of the build's own (LumiResources, in out\dcu) links it and the
+// compiler adds that unit to the program (--project-uses). TResourceStream reads them by name.
+function PrepareResources(const APaths: array of string): Boolean;
+begin
+  Result := True;
+  var List := Project.Get('resources', TJSONArray(nil));
+  if (List = nil) or (List.Count = 0) then
+    Exit;
+  var Script := TStringList.Create;
+  try
+    for var Index := 0 to List.Count - 1 do
+    begin
+      var Item := List.Objects[Index];
+      var FileName := ExpandFileName(ProjectDir + UTF8Decode(Item.Get('file', '')));
+      var Name := UpperCase(UTF8Decode(Item.Get('name', '')));
+      var Kind := UpperCase(UTF8Decode(Item.Get('type', 'RCDATA')));
+      if not FileExists(FileName) then
+      begin
+        AddDiag(ProjectDir + 'lumi.json', 0, 0, 'error', 'LUMI0013', 'resource file not found: ' + FileName);
+        Result := False;
+        Continue;
+      end;
+      Script.Add(Format('%s %s "%s"', [Name, Kind, FileName.Replace('\', '/')]));
+    end;
+    if not Result then
+      Exit;
+    ForceDirectories(DcuDir);
+    Script.WriteBOM := False;
+    Script.SaveToFile(DcuDir + 'resources.rc', TEncoding.UTF8);
+  finally
+    Script.Free;
+  end;
+  { the .rc -> .res: the toolchain's fpcres (windres would want gcc's preprocessor) }
+  var Output: string;
+  var Fpcres := IncludeTrailingPathDelimiter(ToolchainDir) + 'bin\x86_64-win64\fpcres.exe';
+  if not RunCommand(Fpcres, [DcuDir + 'resources.rc', '-of', 'res', '-o', DcuDir + 'resources.res'], Output, [poNoConsole]) or
+    not FileExists(DcuDir + 'resources.res') then
+  begin
+    AddDiag(ProjectDir + 'lumi.json', 0, 0, 'error', 'LUMI0013', 'resources did not compile: ' + Trim(Output));
+    Exit(False);
+  end;
+  var UnitText := TStringList.Create;
+  try
+    UnitText.Text := 'unit LumiResources;' + LineEnding + LineEnding +
+      '{ made by lumi build from lumi.json''s "resources": it links them into the program }' + LineEnding + LineEnding +
+      'interface' + LineEnding + LineEnding + 'implementation' + LineEnding + LineEnding + '{$R resources.res}' + LineEnding + LineEnding +
+      'end.' + LineEnding;
+    UnitText.WriteBOM := False;
+    UnitText.SaveToFile(DcuDir + 'LumiResources.pas', TEncoding.UTF8);
+  finally
+    UnitText.Free;
+  end;
+  ProjectUses := ProjectUses + ['LumiResources'];
+end;
+
 function Build: Boolean;
 var
   Main, P: string;
@@ -1301,6 +1361,8 @@ begin
   if not LibReady then
     Exit(False);
   PrepareDcu(ProjectPaths);
+  if not PrepareResources(ProjectPaths) then
+    Exit(False);
   Say('  compile ' + ExtractFileName(Main));
   var Compiled: Boolean;
   StreamCompiler := ProgressMode;
@@ -1308,7 +1370,9 @@ begin
     if SyntaxOnly then
       Compiled := Compile(Main, ['-Cn'], OutDir, DcuDir, ProjectPaths, True)
     else
-      Compiled := Compile(Main, [], OutDir, DcuDir, ProjectPaths, True);
+      { the resources' unit, when there is one, is in out\dcu }
+      Compiled := Compile(Main, if FileExists(DcuDir + 'LumiResources.pas') then ['-Fu' + DcuDir] else [], OutDir, DcuDir,
+        ProjectPaths, True);
   finally
     StreamCompiler := False;
   end;

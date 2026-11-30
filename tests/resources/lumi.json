@@ -1,0 +1,2 @@
+{ "main": "ResourceApp.pas", "paths": ["."],
+  "resources": [ { "file": "data/greeting.txt", "name": "GREETING", "type": "RCDATA" } ] }

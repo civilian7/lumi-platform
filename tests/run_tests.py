@@ -437,5 +437,14 @@ if code == 0:
                          capture_output=True, text=True, encoding='utf-8', timeout=300, creationflags=FLAGS)
     summary = [line for line in run.stdout.splitlines() if line.startswith('scan:')]
     check(run.returncode == 0 and summary, 'insight: every platform source parsed', summary[0] if summary else run.stderr[:200])
+# the debugger: a session on tests\debugger\Debuggee (built with debugInfo) - breakpoint, steps, stack, output, end
+code, result = lumi('build', ROOT / 'tests' / 'debugger')
+check(code == 0, 'debugger: the debuggee builds', str(result)[:200])
+if code == 0:
+    run = subprocess.run([sys.executable, str(ROOT / 'tests' / 'debugger' / 'session.py')], capture_output=True, text=True,
+                         encoding='utf-8', timeout=180, creationflags=FLAGS)
+    bad = [line for line in run.stdout.splitlines() if line.startswith('FAIL')]
+    check(run.returncode == 0 and not bad, 'debugger: a session', '; '.join(bad) or run.stdout[-300:] + run.stderr[-300:])
+
 print(f'PLATFORM_TESTS {"FAIL" if failures else "OK"} failures={len(failures)}')
 sys.exit(1 if failures else 0)

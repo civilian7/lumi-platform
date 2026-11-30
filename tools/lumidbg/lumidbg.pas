@@ -1,0 +1,746 @@
+program lumidbg;
+
+(* The platform's debugger (Win64), for the IDE and the command line alike.
+
+    lumidbg lines <exe> [file:line]   the line table: a line's addresses, or a summary
+    lumidbg run <exe> [args...]       the program under the debugger; commands on stdin, events on stdout,
+                                      one JSON object a line
+
+  Commands: {"cmd":"break","file":"X.pas","line":12}  {"cmd":"clear","file":..,"line":..}  {"cmd":"continue"}
+            {"cmd":"next"} (step over)  {"cmd":"step"} (step into)  {"cmd":"stack"}  {"cmd":"stop"}
+  Events:   {"event":"breakpoint","file":..,"line":..,"verified":true}  {"event":"stopped","reason":..,"file":..,
+            "line":..}  {"event":"stack","frames":[{"file":..,"line":..,"address":..}]}  {"event":"exception",
+            "code":..,"address":..}  {"event":"output","text":..}  {"event":"exited","code":..}  {"event":"error",..}
+
+  Line information comes from the program's DWARF (lumi.json "debugInfo": -gw -gl). Breakpoints are int3;
+  a step over a call puts a breakpoint after it; the call stack follows the frame pointers. *)
+
+{$APPTYPE CONSOLE}
+
+uses
+  Windows, SysUtils, Classes, Math, SyncObjs, Generics.Collections, fpjson, jsonparser, DwarfLines;
+
+type
+  TBreakpoint = record
+    Address: UInt64;
+    Original: Byte;
+    File_: string;
+    Line: Integer;
+    Temporary: Boolean;
+  end;
+
+  TStepMode = (smNone, smOver, smInto);
+
+  { commands from stdin, read on their own thread (the debug calls stay on the main one) }
+  TCommandReader = class(TThread)
+  protected
+    procedure Execute; override;
+  end;
+
+  { the program's stdout and stderr (a pipe of its own): "output" events }
+  TOutputReader = class(TThread)
+  public
+    Pipe: THandle;
+  protected
+    procedure Execute; override;
+  end;
+
+  { dbghelp's stack walk (x64: the unwind tables, any instruction) }
+  TAddress64 = record
+    Offset: UInt64;
+    Segment: Word;
+    Mode: Cardinal;
+  end;
+  TStackFrame64 = record
+    AddrPC, AddrReturn, AddrFrame, AddrStack: TAddress64;
+    AddrBStore: TAddress64;
+    FuncTableEntry: Pointer;
+    Params: array[0..3] of UInt64;
+    Far, Virtual_: LongBool;
+    Reserved: array[0..2] of UInt64;
+    KdHelp: array[0..15] of UInt64;
+  end;
+  TStackWalk64 = function(AMachine: Cardinal; AProcess, AThread: THandle; var AFrame: TStackFrame64; AContext: Pointer;
+    AReadMemory, AFunctionTable, AModuleBase, ATranslate: Pointer): LongBool; stdcall;
+  TSymInitialize = function(AProcess: THandle; ASearchPath: PAnsiChar; AInvade: LongBool): LongBool; stdcall;
+
+var
+  Commands: TThreadList;
+  EmitLock: TCriticalSection;
+  StackWalk64: TStackWalk64;
+  SymFunctionTableAccess64, SymGetModuleBase64: Pointer;
+  SymbolsReady: Boolean;
+  Lines: TLineTable;
+  Process, MainThread: THandle;
+  ProcessId: Cardinal;
+  LoadOffset: Int64;
+  Breakpoints: TList<TBreakpoint>;
+  Threads: TDictionary<Cardinal, THandle>;
+  Stopped: Boolean;
+  StopThread: Cardinal;
+  StepMode: TStepMode;
+  StepLine: Integer;
+  StepFile: string;
+  StepFrame: UInt64;
+  { the breakpoint stepped over (its int3 written back after one instruction) }
+  RearmAddress: UInt64;
+  Finished: Boolean;
+
+procedure Emit(AObject: TJSONObject);
+begin
+  EmitLock.Enter;
+  try
+    WriteLn(AObject.AsJSON);
+    Flush(Output);
+  finally
+    EmitLock.Leave;
+    AObject.Free;
+  end;
+end;
+
+procedure TOutputReader.Execute;
+begin
+  var Buffer: array[0..4095] of AnsiChar;
+  var Read: Cardinal := 0;
+  while ReadFile(Pipe, Buffer[0], SizeOf(Buffer), Read, nil) and (Read > 0) do
+  begin
+    var Text: AnsiString;
+    SetString(Text, PAnsiChar(@Buffer[0]), Read);
+    Emit(TJSONObject.Create(['event', 'output', 'text', UTF8Decode(Text)]));
+  end;
+end;
+
+procedure EmitError(const AText: string);
+begin
+  Emit(TJSONObject.Create(['event', 'error', 'message', AText]));
+end;
+
+procedure TCommandReader.Execute;
+begin
+  var Line: string;
+  while not Terminated and not EOF(Input) do
+  begin
+    ReadLn(Line);
+    if Trim(Line) = '' then
+      Continue;
+    var List := Commands.LockList;
+    try
+      List.Add(Pointer(NewStr(Line)));
+    finally
+      Commands.UnlockList;
+    end;
+  end;
+  { stdin gone: stop }
+  var List := Commands.LockList;
+  try
+    List.Add(Pointer(NewStr('{"cmd":"stop"}')));
+  finally
+    Commands.UnlockList;
+  end;
+end;
+
+function NextCommand: TJSONObject;
+begin
+  Result := nil;
+  var Text := '';
+  var List := Commands.LockList;
+  try
+    if List.Count > 0 then
+    begin
+      Text := PString(List[0])^;
+      DisposeStr(PString(List[0]));
+      List.Delete(0);
+    end;
+  finally
+    Commands.UnlockList;
+  end;
+  if Text = '' then
+    Exit;
+  try
+    var Data := GetJSON(UTF8Encode(Text));
+    if Data is TJSONObject then
+      Result := TJSONObject(Data)
+    else
+      Data.Free;
+  except
+    EmitError('not a command: ' + Text);
+  end;
+end;
+
+{ ---- the target's memory and registers ---- }
+
+function ReadByte(AAddress: UInt64): Byte;
+begin
+  Result := 0;
+  var Done: PtrUInt := 0;
+  ReadProcessMemory(Process, Pointer(AAddress), @Result, 1, Done);
+end;
+
+function ReadQWord(AAddress: UInt64): UInt64;
+begin
+  Result := 0;
+  var Done: PtrUInt := 0;
+  ReadProcessMemory(Process, Pointer(AAddress), @Result, 8, Done);
+end;
+
+procedure WriteByte(AAddress: UInt64; AValue: Byte);
+begin
+  var Done: PtrUInt := 0;
+  WriteProcessMemory(Process, Pointer(AAddress), @AValue, 1, Done);
+  FlushInstructionCache(Process, Pointer(AAddress), 1);
+end;
+
+type
+  PContext = ^TContext;
+
+{ a 16-byte aligned CONTEXT (GetThreadContext needs it) }
+var
+  ContextBuffer: array[0..SizeOf(TContext) + 16] of Byte;
+
+function ThreadContext(AThread: THandle): PContext;
+begin
+  Result := PContext((PtrUInt(@ContextBuffer[0]) + 15) and not PtrUInt(15));
+  FillChar(Result^, SizeOf(TContext), 0);
+  Result^.ContextFlags := CONTEXT_FULL;
+  GetThreadContext(AThread, Result^);
+end;
+
+procedure SetContext(AThread: THandle; AContext: PContext);
+begin
+  SetThreadContext(AThread, AContext^);
+end;
+
+function ThreadOf(AId: Cardinal): THandle;
+begin
+  if not Threads.TryGetValue(AId, Result) then
+    Result := MainThread;
+end;
+
+{ ---- breakpoints ---- }
+
+function BreakpointAt(AAddress: UInt64): Integer;
+begin
+  for var Index := 0 to Breakpoints.Count - 1 do
+    if Breakpoints[Index].Address = AAddress then
+      Exit(Index);
+  Result := -1;
+end;
+
+procedure Arm(AAddress: UInt64; const AFile: string; ALine: Integer; ATemporary: Boolean);
+begin
+  if BreakpointAt(AAddress) >= 0 then
+    Exit;
+  var Breakpoint: TBreakpoint;
+  Breakpoint.Address := AAddress;
+  Breakpoint.Original := ReadByte(AAddress);
+  Breakpoint.File_ := AFile;
+  Breakpoint.Line := ALine;
+  Breakpoint.Temporary := ATemporary;
+  Breakpoints.Add(Breakpoint);
+  WriteByte(AAddress, $CC);
+end;
+
+procedure Disarm(AIndex: Integer);
+begin
+  WriteByte(Breakpoints[AIndex].Address, Breakpoints[AIndex].Original);
+  Breakpoints.Delete(AIndex);
+end;
+
+procedure DropTemporaries;
+begin
+  for var Index := Breakpoints.Count - 1 downto 0 do
+    if Breakpoints[Index].Temporary then
+      Disarm(Index);
+end;
+
+{ the file:line's statement addresses, loaded; the line they are on }
+procedure SetBreakpoint(const AFile: string; ALine: Integer);
+begin
+  var Actual: Integer;
+  var Addresses := Lines.AddressesOf(AFile, ALine, Actual);
+  var Result_ := TJSONObject.Create(['event', 'breakpoint', 'file', AFile, 'line', Actual, 'verified', Length(Addresses) > 0]);
+  for var Address in Addresses do
+    Arm(UInt64(Int64(Address) + LoadOffset), AFile, Actual, False);
+  Emit(Result_);
+end;
+
+procedure ClearBreakpoint(const AFile: string; ALine: Integer);
+begin
+  for var Index := Breakpoints.Count - 1 downto 0 do
+    if not Breakpoints[Index].Temporary and SameText(ExtractFileName(Breakpoints[Index].File_), ExtractFileName(AFile)) and
+      (Breakpoints[Index].Line = ALine) then
+      Disarm(Index);
+end;
+
+{ ---- where the program is ---- }
+
+function LineAt(AAddress: UInt64; out AFile: string; out ALine: Integer): Boolean;
+begin
+  Result := Lines.LineOf(UInt64(Int64(AAddress) - LoadOffset), AFile, ALine);
+end;
+
+procedure EmitStopped(const AReason: string; AAddress: UInt64);
+begin
+  var FileName: string;
+  var Line: Integer;
+  LineAt(AAddress, FileName, Line);
+  Emit(TJSONObject.Create(['event', 'stopped', 'reason', AReason, 'file', FileName, 'line', Line, 'address',
+    '$' + IntToHex(AAddress, 16), 'thread', StopThread]));
+  Stopped := True;
+end;
+
+procedure EmitStack;
+begin
+  var Context := ThreadContext(ThreadOf(StopThread));
+  var Frames := TJSONArray.Create;
+  { dbghelp: the unwind tables (right at a function's first instruction too) }
+  if not SymbolsReady and Assigned(StackWalk64) then
+  begin
+    var Library_ := GetModuleHandle('dbghelp.dll');
+    var Initialize := TSymInitialize(GetProcAddress(Library_, 'SymInitialize'));
+    SymbolsReady := Assigned(Initialize) and Initialize(Process, nil, True);
+  end;
+  if SymbolsReady then
+  begin
+    var Frame: TStackFrame64;
+    FillChar(Frame, SizeOf(Frame), 0);
+    Frame.AddrPC.Offset := Context^.Rip;
+    Frame.AddrPC.Mode := 3;
+    Frame.AddrFrame.Offset := Context^.Rbp;
+    Frame.AddrFrame.Mode := 3;
+    Frame.AddrStack.Offset := Context^.Rsp;
+    Frame.AddrStack.Mode := 3;
+    for var Depth := 0 to 63 do
+    begin
+      if not StackWalk64($8664, Process, ThreadOf(StopThread), Frame, Context, nil, SymFunctionTableAccess64, SymGetModuleBase64, nil) or
+        (Frame.AddrPC.Offset = 0) then
+        Break;
+      { a return address is the instruction after the call: its line is the call's (one byte back) }
+      var Address := if Depth = 0 then Frame.AddrPC.Offset else Frame.AddrPC.Offset - 1;
+      var FileName: string;
+      var Line: Integer;
+      var Known := LineAt(Address, FileName, Line);
+      Frames.Add(TJSONObject.Create(['file', FileName, 'line', Line, 'address', '$' + IntToHex(Frame.AddrPC.Offset, 16), 'known', Known]));
+    end;
+    var Event := TJSONObject.Create(['event', 'stack']);
+    Event.Add('frames', Frames);
+    Emit(Event);
+    Exit;
+  end;
+  var Address := Context^.Rip;
+  var FramePointer := Context^.Rbp;
+  for var Depth := 0 to 63 do
+  begin
+    var FileName: string;
+    var Line: Integer;
+    var Known := LineAt(Address, FileName, Line);
+    Frames.Add(TJSONObject.Create(['file', FileName, 'line', Line, 'address', '$' + IntToHex(Address, 16), 'known', Known]));
+    { the caller: [rbp + 8] is the return address, [rbp] the caller's rbp }
+    if (FramePointer = 0) or (FramePointer and 7 <> 0) then
+      Break;
+    var Return := ReadQWord(FramePointer + 8);
+    var Next := ReadQWord(FramePointer);
+    if (Return = 0) or (Next <= FramePointer) then
+      Break;
+    Address := Return - 1;
+    FramePointer := Next;
+  end;
+  var Event := TJSONObject.Create(['event', 'stack']);
+  Event.Add('frames', Frames);
+  Emit(Event);
+end;
+
+{ ---- stepping ---- }
+
+{ the length of a call instruction at AAddress, 0 when it is not one: E8 rel32, FF /2 (with REX, ModRM, SIB,
+  displacement) }
+function CallLength(AAddress: UInt64): Integer;
+begin
+  Result := 0;
+  var At := AAddress;
+  var Code := ReadByte(At);
+  var Prefix := 0;
+  if Code in [$40..$4F] then
+  begin
+    Inc(At);
+    Inc(Prefix);
+    Code := ReadByte(At);
+  end;
+  if Code = $E8 then
+    Exit(Prefix + 5);
+  if Code <> $FF then
+    Exit;
+  var ModRM := ReadByte(At + 1);
+  if (ModRM shr 3) and 7 <> 2 then
+    Exit;
+  var Mode := ModRM shr 6;
+  var Rm := ModRM and 7;
+  Result := Prefix + 2;
+  if (Mode <> 3) and (Rm = 4) then
+  begin
+    { a SIB byte; base 5 with mod 0: disp32 }
+    var Sib := ReadByte(At + 2);
+    Inc(Result);
+    if (Mode = 0) and (Sib and 7 = 5) then
+      Inc(Result, 4);
+  end;
+  case Mode of
+    0: if Rm = 5 then Inc(Result, 4);  { rip-relative }
+    1: Inc(Result, 1);
+    2: Inc(Result, 4);
+  end;
+end;
+
+procedure SingleStep(AThread: THandle);
+begin
+  var Context := ThreadContext(AThread);
+  Context^.EFlags := Context^.EFlags or $100;
+  SetContext(AThread, Context);
+end;
+
+{ one step of a "next" / "step": over a call (a breakpoint after it), else one instruction }
+procedure StepOnce;
+begin
+  var Thread := ThreadOf(StopThread);
+  var Context := ThreadContext(Thread);
+  var Length_ := if StepMode = smOver then CallLength(Context^.Rip) else 0;
+  if Length_ > 0 then
+    Arm(Context^.Rip + UInt64(Length_), '', 0, True)
+  else
+    SingleStep(Thread);
+end;
+
+procedure StartStep(AMode: TStepMode);
+begin
+  var Context := ThreadContext(ThreadOf(StopThread));
+  StepMode := AMode;
+  LineAt(Context^.Rip, StepFile, StepLine);
+  StepFrame := Context^.Rsp;
+  StepOnce;
+  Stopped := False;
+end;
+
+{ after a step lands at AAddress: stop on another line, step on, or leave code without lines by its return }
+procedure StepLanded(AAddress: UInt64);
+begin
+  var FileName: string;
+  var Line: Integer;
+  var Known := LineAt(AAddress, FileName, Line);
+  var Context := ThreadContext(ThreadOf(StopThread));
+  if Known and ((Line <> StepLine) or not SameText(FileName, StepFile)) then
+  begin
+    StepMode := smNone;
+    DropTemporaries;
+    EmitStopped('step', AAddress);
+    Exit;
+  end;
+  if not Known then
+  begin
+    { in code without lines (the RTL): out through the return address at the stack's top }
+    Arm(ReadQWord(Context^.Rsp), '', 0, True);
+    Exit;
+  end;
+  StepOnce;
+end;
+
+{ ---- the debug loop ---- }
+
+procedure Resume(AThreadId: Cardinal; AStatus: Cardinal);
+begin
+  ContinueDebugEvent(ProcessId, AThreadId, AStatus);
+end;
+
+procedure HandleCommands;
+begin
+  var Command := NextCommand;
+  while Assigned(Command) do
+  try
+    var Name := Command.Get('cmd', '');
+    if Name = 'break' then
+      SetBreakpoint(Command.Get('file', ''), Command.Get('line', 0))
+    else if Name = 'clear' then
+      ClearBreakpoint(Command.Get('file', ''), Command.Get('line', 0))
+    else if Name = 'stack' then
+    begin
+      if Stopped then EmitStack;
+    end
+    else if Name = 'continue' then
+    begin
+      if Stopped then
+      begin
+        Stopped := False;
+        StepMode := smNone;
+        Resume(StopThread, DBG_CONTINUE);
+      end;
+    end
+    else if (Name = 'next') or (Name = 'step') then
+    begin
+      if Stopped then
+      begin
+        StartStep(if Name = 'next' then smOver else smInto);
+        Resume(StopThread, DBG_CONTINUE);
+      end;
+    end
+    else if Name = 'stop' then
+    begin
+      TerminateProcess(Process, 1);
+      if Stopped then
+      begin
+        Stopped := False;
+        Resume(StopThread, DBG_CONTINUE);
+      end;
+    end
+    else
+      EmitError('unknown command: ' + Name);
+  finally
+    Command.Free;
+    Command := NextCommand;
+  end;
+end;
+
+procedure DebugLoop;
+begin
+  var Event: TDebugEvent;
+  var SystemBreak := True;
+  while not Finished do
+  begin
+    HandleCommands;
+    if Stopped then
+    begin
+      Sleep(5);
+      Continue;
+    end;
+    if not WaitForDebugEvent(Event, 50) then
+      Continue;
+    var Status: Cardinal := DBG_CONTINUE;
+    StopThread := Event.dwThreadId;
+    case Event.dwDebugEventCode of
+      CREATE_PROCESS_DEBUG_EVENT:
+        begin
+          Process := Event.CreateProcessInfo.hProcess;
+          MainThread := Event.CreateProcessInfo.hThread;
+          Threads.AddOrSetValue(Event.dwThreadId, MainThread);
+          LoadOffset := Int64(PtrUInt(Event.CreateProcessInfo.lpBaseOfImage)) - Int64(Lines.ImageBase);
+          if Event.CreateProcessInfo.hFile <> 0 then
+            CloseHandle(Event.CreateProcessInfo.hFile);
+          Emit(TJSONObject.Create(['event', 'started', 'process', ProcessId]));
+          { breakpoints asked for before the start (none yet: they come while it waits at the system break) }
+        end;
+      CREATE_THREAD_DEBUG_EVENT:
+        Threads.AddOrSetValue(Event.dwThreadId, Event.CreateThread.hThread);
+      EXIT_THREAD_DEBUG_EVENT:
+        Threads.Remove(Event.dwThreadId);
+      LOAD_DLL_DEBUG_EVENT:
+        if Event.LoadDll.hFile <> 0 then
+          CloseHandle(Event.LoadDll.hFile);
+      OUTPUT_DEBUG_STRING_EVENT:
+        begin
+          var Info := Event.DebugString;
+          var Size := Info.nDebugStringLength;
+          if (Size > 0) and (Size < 65536) then
+          begin
+            var Done: PtrUInt := 0;
+            if Info.fUnicode <> 0 then
+            begin
+              var Text: UnicodeString;
+              SetLength(Text, Size);
+              ReadProcessMemory(Process, Info.lpDebugStringData, @Text[1], Size * 2, Done);
+              Emit(TJSONObject.Create(['event', 'output', 'text', string(Text).TrimRight([#0])]));
+            end
+            else
+            begin
+              var Text: AnsiString;
+              SetLength(Text, Size);
+              ReadProcessMemory(Process, Info.lpDebugStringData, @Text[1], Size, Done);
+              Emit(TJSONObject.Create(['event', 'output', 'text', string(Text).TrimRight([#0])]));
+            end;
+          end;
+        end;
+      EXCEPTION_DEBUG_EVENT:
+        begin
+          var Code := Event.Exception.ExceptionRecord.ExceptionCode;
+          var Address := UInt64(PtrUInt(Event.Exception.ExceptionRecord.ExceptionAddress));
+          if Code = EXCEPTION_BREAKPOINT then
+          begin
+            var Index := BreakpointAt(Address);
+            if SystemBreak and (Index < 0) then
+            begin
+              { the loader's breakpoint: the program is ready - its breakpoints may be set now }
+              SystemBreak := False;
+              Emit(TJSONObject.Create(['event', 'ready']));
+              Stopped := True;
+              Continue;
+            end;
+            if Index >= 0 then
+            begin
+              { back to the instruction, its byte restored; re-armed after one step unless it was a temporary one }
+              var Breakpoint := Breakpoints[Index];
+              var Thread := ThreadOf(Event.dwThreadId);
+              var Context := ThreadContext(Thread);
+              Context^.Rip := Address;
+              SetContext(Thread, Context);
+              WriteByte(Address, Breakpoint.Original);
+              if Breakpoint.Temporary then
+                Breakpoints.Delete(Index)
+              else
+              begin
+                RearmAddress := Address;
+                SingleStep(Thread);
+              end;
+              if StepMode <> smNone then
+              begin
+                StepLanded(Address);
+                if Stopped then
+                  Continue;
+              end
+              else if not Breakpoint.Temporary then
+              begin
+                EmitStopped('breakpoint', Address);
+                Continue;
+              end;
+            end;
+          end
+          else if Code = EXCEPTION_SINGLE_STEP then
+          begin
+            var Rearmed := False;
+            if RearmAddress <> 0 then
+            begin
+              if BreakpointAt(RearmAddress) >= 0 then
+                WriteByte(RearmAddress, $CC);
+              RearmAddress := 0;
+              Rearmed := True;
+            end;
+            if StepMode <> smNone then
+            begin
+              StepLanded(Address);
+              if Stopped then
+                Continue;
+            end
+            else if not Rearmed then
+              Status := DBG_EXCEPTION_NOT_HANDLED;
+          end
+          else
+          begin
+            { the program's own exception: told, then passed to it (its handlers, or its end) }
+            Emit(TJSONObject.Create(['event', 'exception', 'code', '$' + IntToHex(Code, 8), 'address', '$' + IntToHex(Address, 16),
+              'firstChance', Event.Exception.dwFirstChance <> 0]));
+            Status := DBG_EXCEPTION_NOT_HANDLED;
+          end;
+        end;
+      EXIT_PROCESS_DEBUG_EVENT:
+        begin
+          Emit(TJSONObject.Create(['event', 'exited', 'code', Integer(Event.ExitProcess.dwExitCode)]));
+          Finished := True;
+        end;
+    end;
+    Resume(Event.dwThreadId, Status);
+  end;
+end;
+
+procedure RunProgram;
+begin
+  var Exe := ExpandFileName(ParamStr(2));
+  if not Lines.LoadFromFile(Exe) then
+    EmitError('no line information in ' + Exe + ' (build with "debugInfo": true)');
+  var CommandLine := '"' + Exe + '"';
+  for var Index := 3 to ParamCount do
+    CommandLine := CommandLine + ' "' + ParamStr(Index) + '"';
+  { its stdout and stderr: a pipe of its own (the debugger's stdout carries only events) }
+  var Security: TSecurityAttributes;
+  Security.nLength := SizeOf(Security);
+  Security.lpSecurityDescriptor := nil;
+  Security.bInheritHandle := True;
+  var PipeRead, PipeWrite: THandle;
+  CreatePipe(PipeRead, PipeWrite, @Security, 0);
+  SetHandleInformation(PipeRead, HANDLE_FLAG_INHERIT, 0);
+  var StartInfo: TStartupInfoW;
+  FillChar(StartInfo, SizeOf(StartInfo), 0);
+  StartInfo.cb := SizeOf(StartInfo);
+  StartInfo.dwFlags := STARTF_USESTDHANDLES;
+  StartInfo.hStdInput := 0;
+  StartInfo.hStdOutput := PipeWrite;
+  StartInfo.hStdError := PipeWrite;
+  var ProcessInfo: TProcessInformation;
+  var WideLine := UnicodeString(CommandLine);
+  UniqueString(WideLine);
+  if not CreateProcessW(PWideChar(UnicodeString(Exe)), PWideChar(WideLine), nil, nil, True, DEBUG_ONLY_THIS_PROCESS or CREATE_NO_WINDOW,
+    nil, PWideChar(UnicodeString(ExtractFilePath(Exe))), StartInfo, ProcessInfo) then
+  begin
+    EmitError('cannot start ' + Exe + ': ' + SysErrorMessage(GetLastError));
+    ExitCode := 1;
+    Exit;
+  end;
+  ProcessId := ProcessInfo.dwProcessId;
+  CloseHandle(ProcessInfo.hThread);
+  CloseHandle(ProcessInfo.hProcess);
+  CloseHandle(PipeWrite);
+  var OutputReader := TOutputReader.Create(True);
+  OutputReader.Pipe := PipeRead;
+  OutputReader.FreeOnTerminate := True;
+  OutputReader.Start;
+  var Reader := TCommandReader.Create(False);
+  Reader.FreeOnTerminate := True;
+  DebugLoop;
+end;
+
+procedure ShowLines;
+begin
+  var Exe := ExpandFileName(ParamStr(2));
+  if not Lines.LoadFromFile(Exe) then
+  begin
+    EmitError('no line information in ' + Exe);
+    ExitCode := 1;
+    Exit;
+  end;
+  if ParamCount >= 3 then
+  begin
+    var Spec := ParamStr(3);
+    var Colon := LastDelimiter(':', Spec);
+    var Actual: Integer;
+    var Addresses := Lines.AddressesOf(Copy(Spec, 1, Colon - 1), StrToIntDef(Copy(Spec, Colon + 1, MaxInt), 0), Actual);
+    var List := TJSONArray.Create;
+    for var Address in Addresses do
+    begin
+      var FileName: string;
+      var Line: Integer;
+      Lines.LineOf(Address, FileName, Line);
+      List.Add('$' + IntToHex(Address, 16));
+    end;
+    var Event := TJSONObject.Create(['event', 'lines', 'line', Actual]);
+    Event.Add('addresses', List);
+    Emit(Event);
+  end
+  else
+    Emit(TJSONObject.Create(['event', 'lines', 'rows', Lines.Rows.Count, 'files', Lines.Files.Count,
+      'imageBase', '$' + IntToHex(Lines.ImageBase, 16)]));
+end;
+
+begin
+  Commands := TThreadList.Create;
+  EmitLock := TCriticalSection.Create;
+  var Help := LoadLibrary('dbghelp.dll');
+  if Help <> 0 then
+  begin
+    StackWalk64 := TStackWalk64(GetProcAddress(Help, 'StackWalk64'));
+    SymFunctionTableAccess64 := GetProcAddress(Help, 'SymFunctionTableAccess64');
+    SymGetModuleBase64 := GetProcAddress(Help, 'SymGetModuleBase64');
+  end;
+  Lines := TLineTable.Create;
+  Breakpoints := TList<TBreakpoint>.Create;
+  Threads := TDictionary<Cardinal, THandle>.Create;
+  try
+    if (ParamCount >= 2) and (ParamStr(1) = 'lines') then
+      ShowLines
+    else if (ParamCount >= 2) and (ParamStr(1) = 'run') then
+      RunProgram
+    else
+    begin
+      WriteLn('usage: lumidbg lines <exe> [file:line] | lumidbg run <exe> [args...]');
+      ExitCode := 2;
+    end;
+  finally
+    Threads.Free;
+    Breakpoints.Free;
+    Lines.Free;
+  end;
+end.

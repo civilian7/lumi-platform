@@ -265,6 +265,11 @@ type
     function TypeNameOf(AEditor: TSCCodeEditor; const AName: string; ALine: Integer): string;
     { Delphi's member completion after "X.": the members of X's type and its ancestors, "Name|description" }
     function MemberCompletions(AEditor: TSCCodeEditor; const AQualifier: string; ALine: Integer): TArray<string>;
+    { the type a chain names: A.B.C (calls' and indexes' arguments ignored: A.Items[1].Name, A.Get(2).X) -
+      A as TypeNameOf, then each member's type (a field's or property's, a function's result) }
+    function ChainTypeOf(AEditor: TSCCodeEditor; const AChain: string; ALine: Integer): string;
+    { a type's member named AName (its ancestors too), or nil }
+    function MemberOf(AEditor: TSCCodeEditor; const ATypeName, AName: string): TOutlineNode;
     { Delphi's Find Declaration (Alt+Up): the declaration of the name at the caret - a type, routine,
       variable, constant, or X.Member through X's type and its ancestors; the unit's file and the place
       (line, column from 1), False when not found }
@@ -4206,10 +4211,111 @@ begin
   end;
 end;
 
+function TIdeShell.MemberOf(AEditor: TSCCodeEditor; const ATypeName, AName: string): TOutlineNode;
+begin
+  Result := nil;
+  var Known := KnownOutlines(AEditor);
+  var TypeName := ATypeName;
+  var Steps := 0;
+  while (TypeName <> '') and (Steps < 20) do
+  begin
+    Inc(Steps);
+    var Owner: TOutlineNode := nil;
+    for var Outline in Known do
+      if Owner = nil then
+        Owner := Outline.FindType(TypeName);
+    if Owner = nil then
+      Exit;
+    for var Index := 0 to Owner.Count - 1 do
+      if (Owner[Index].Kind in [okField, okMethod, okProperty, okConst, okEnumValue]) and SameText(Owner[Index].Name, AName) then
+        Exit(Owner[Index]);
+    TypeName := '';
+    var Open := Pos('(', Owner.Detail);
+    if Open > 0 then
+      TypeName := Trim(Copy(Owner.Detail, Open + 1, MaxInt).Split([',', ')'])[0]);
+  end;
+end;
+
+{ a member's type: a field's or property's declared type, a function's result (after the parameters' ')') }
+function MemberType(AMember: TOutlineNode): string;
+begin
+  Result := '';
+  if AMember = nil then
+    Exit;
+  if AMember.Kind in [okField, okProperty, okConst] then
+    Exit(Trim(AMember.Detail));
+  if AMember.Kind = okMethod then
+  begin
+    var Detail := AMember.Detail;
+    var Close := Detail.LastIndexOf(')');
+    var Tail := if Close >= 0 then Copy(Detail, Close + 2, MaxInt) else Detail;
+    var Colon := Pos(':', Tail);
+    if Colon > 0 then
+      Result := Trim(Copy(Tail, Colon + 1, MaxInt));
+  end;
+end;
+
+function TIdeShell.ChainTypeOf(AEditor: TSCCodeEditor; const AChain: string; ALine: Integer): string;
+begin
+  { the chain's names (what is in () and [] goes) }
+  var Plain := '';
+  var Depth := 0;
+  for var Ch in AChain do
+    if CharInSet(Ch, ['(', '[']) then
+      Inc(Depth)
+    else if CharInSet(Ch, [')', ']']) then
+      Dec(Depth)
+    else if Depth = 0 then
+      Plain := Plain + Ch;
+  var Names := Plain.Split(['.'], TStringSplitOptions.ExcludeEmpty);
+  if Length(Names) = 0 then
+    Exit('');
+  Result := TypeNameOf(AEditor, Trim(Names[0]), ALine);
+  for var Index := 1 to High(Names) do
+  begin
+    if Result = '' then
+      Exit;
+    Result := MemberType(MemberOf(AEditor, Result, Trim(Names[Index])));
+  end;
+end;
+
+{ the chain that ends just before AStop (1-based, exclusive) in ALine: names, dots and the () [] after names }
+function ChainBefore(const ALine: string; AStop: Integer): string;
+begin
+  var At := AStop - 1;
+  while At > 0 do
+  begin
+    var Ch := ALine[At];
+    if CharInSet(Ch, ['A'..'Z', 'a'..'z', '0'..'9', '_', '.']) then
+      Dec(At)
+    else if CharInSet(Ch, [')', ']']) then
+    begin
+      { back over the balanced group }
+      var Depth := 0;
+      while At > 0 do
+      begin
+        if CharInSet(ALine[At], [')', ']']) then
+          Inc(Depth)
+        else if CharInSet(ALine[At], ['(', '[']) then
+        begin
+          Dec(Depth);
+          if Depth = 0 then
+            Break;
+        end;
+        Dec(At);
+      end;
+      Dec(At);
+    end
+    else
+      Break;
+  end;
+  Result := Copy(ALine, At + 1, AStop - 1 - At);
+end;
+
 function TIdeShell.MemberCompletions(AEditor: TSCCodeEditor; const AQualifier: string; ALine: Integer): TArray<string>;
 begin
   Result := nil;
-  var TypeName := TypeNameOf(AEditor, AQualifier, ALine);
+  var TypeName := ChainTypeOf(AEditor, AQualifier, ALine);
   if TypeName = '' then
     Exit;
   var Known := KnownOutlines(AEditor);
@@ -4293,17 +4399,12 @@ begin
     Exit;
   var Qualifier := '';
   if (WordStart > 2) and (LineText[WordStart - 1] = '.') then
-  begin
-    var QualifierStart := WordStart - 2;
-    while (QualifierStart > 1) and CharInSet(LineText[QualifierStart - 1], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
-      Dec(QualifierStart);
-    Qualifier := Copy(LineText, QualifierStart, WordStart - 1 - QualifierStart);
-  end;
+    Qualifier := ChainBefore(LineText, WordStart - 1);
   var Known := KnownOutlines(AEditor);
   { X.Member: in X's type, then its ancestors }
   if Qualifier <> '' then
   begin
-    var TypeName := TypeNameOf(AEditor, Qualifier, Caret.Line + 1);
+    var TypeName := ChainTypeOf(AEditor, Qualifier, Caret.Line + 1);
     var Steps := 0;
     while (TypeName <> '') and (Steps < 20) do
     begin
@@ -4441,17 +4542,12 @@ begin
     Exit;
   var Qualifier := '';
   if (NameStart > 1) and (Text[NameStart] = '.') then
-  begin
-    var QualifierStart := NameStart - 1;
-    while (QualifierStart > 0) and CharInSet(Text[QualifierStart], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
-      Dec(QualifierStart);
-    Qualifier := Copy(Text, QualifierStart + 1, NameStart - 1 - QualifierStart);
-  end;
+    Qualifier := ChainBefore(Text, NameStart);
   var Known := KnownOutlines(AEditor);
   var Detail := '';
   if Qualifier <> '' then
   begin
-    var TypeName := TypeNameOf(AEditor, Qualifier, Caret.Line + 1);
+    var TypeName := ChainTypeOf(AEditor, Qualifier, Caret.Line + 1);
     var Steps := 0;
     while (Detail = '') and (TypeName <> '') and (Steps < 20) do
     begin
@@ -4571,11 +4667,8 @@ begin
       Dec(At);
     if (At > 0) and (Before[At] = '.') then
     begin
-      var QualifierEnd := At - 1;
-      var QualifierStart := QualifierEnd;
-      while (QualifierStart > 0) and CharInSet(Before[QualifierStart], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
-        Dec(QualifierStart);
-      var Qualifier := Copy(Before, QualifierStart + 1, QualifierEnd - QualifierStart);
+      { the whole chain before the dot: A.B[1].C. }
+      var Qualifier := ChainBefore(Before, At);
       if Qualifier <> '' then
       begin
         var Members := MemberCompletions(Editor, Qualifier, Caret.Line + 1);
@@ -5880,11 +5973,20 @@ begin
         var OfVar := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'Main', 3));
         var OfParam := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'AShape', 17));
         var OfInline := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'Ring', 18));
+        { a chain: Main.Owner (a TShape property) and Main.Parent(1) (a function's result) }
+        CompletionEditor.Text := CompletionEditor.Text.Replace('    property Radius: Integer read FRadius;',
+          '    property Radius: Integer read FRadius;' + sLineBreak + '    property Owner: TShape read FOwner;' + sLineBreak +
+          '    function Parent(AIndex: Integer): TCircle;');
+        var OfChain := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'Main.Owner', 3));
+        var OfCall := string.Join(',', Shell.MemberCompletions(CompletionEditor, 'Main.Parent(1).Owner', 3));
+        Check('member completion: chains', OfChain.Contains('Draw|') and not OfChain.Contains('Radius|') and
+          OfCall.Contains('Color|'), OfChain + ' / ' + OfCall);
         Check('member completion', OfVar.Contains('Radius|property Integer') and OfVar.Contains('Draw|method') and
           OfVar.Contains('Color|var Integer') and OfParam.Contains('Draw|') and not OfParam.Contains('Radius') and
           OfInline.Contains('Radius|'), OfVar + ' / ' + OfParam + ' / ' + OfInline);
         { find declaration: Ring.Radius -> the property's line in TCircle }
-        CompletionEditor.TextPosition := GetPosition(9, 16);
+        { (two lines more since the chain check: Ring.Radius is on line 19) }
+        CompletionEditor.TextPosition := GetPosition(9, 18);
         var Target: string;
         var DeclLine, DeclColumn: Integer;
         var FoundIt := Shell.FindDeclaration(CompletionEditor, ExtractFilePath(MainFile) + 'Shapes.pas', Target, DeclLine, DeclColumn);

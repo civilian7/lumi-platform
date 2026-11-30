@@ -548,6 +548,7 @@ type
     procedure AlignDialog;
     procedure SizeDialog;
     procedure ScaleDialog;
+    procedure CreationOrderDialog;
     procedure TabOrderDialog;
     { the Align dialog's choice: 0 no change; across 1 lefts 2 centers 3 rights 4 space equally 5 center in
       window; down 1 tops 2 centers 3 bottoms 4 space equally 5 center in window }
@@ -1354,6 +1355,7 @@ begin
   else if AId = 'edit.size' then Result := procedure begin SizeDialog; end
   else if AId = 'edit.scale' then Result := procedure begin ScaleDialog; end
   else if AId = 'edit.tabOrder' then Result := procedure begin TabOrderDialog; end
+  else if AId = 'edit.creationOrder' then Result := procedure begin CreationOrderDialog; end
   else if AId = 'edit.flipChildren.all' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.FlipChildren(True); end
   else if AId = 'edit.flipChildren.selected' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.FlipChildren(False); end
   else if AId = 'edit.lockControls' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.Locked := not ActiveDesign.Designer.Locked; end
@@ -2216,6 +2218,53 @@ begin
   end;
 end;
 
+{ Delphi's Creation Order: the non-visual components, moved up and down }
+procedure TIdeShell.CreationOrderDialog;
+begin
+  var Design := ActiveDesign;
+  if Design = nil then
+    Exit;
+  var Order := Design.Designer.NonVisualComponents;
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdEditCreationOrder)), 340, 380);
+  try
+    var List := TSCListBox.Create(Dialog);
+    List.Parent := Dialog;
+    List.SetBounds(12, 12, 230, 300);
+    for var Component in Order do
+      List.Items.Add(Component.Name + ': ' + Component.ClassName);
+    var Move := procedure(ADelta: Integer)
+      begin
+        var At := List.SelectedIndex;
+        if (At < 0) or (At + ADelta < 0) or (At + ADelta > High(Order)) then
+          Exit;
+        var Swap := Order[At];
+        Order[At] := Order[At + ADelta];
+        Order[At + ADelta] := Swap;
+        List.Items.Clear;
+        for var Component in Order do
+          List.Items.Add(Component.Name + ': ' + Component.ClassName);
+        List.SelectedIndex := At + ADelta;
+      end;
+    var Up := TSCButton.Create(Dialog);
+    Up.Parent := Dialog;
+    Up.Caption := #$2191;
+    Up.SetBounds(252, 12, 72, 28);
+    Up.OnClick := TabOrderMoveHandler(Move, -1);
+    var Down := TSCButton.Create(Dialog);
+    Down.Parent := Dialog;
+    Down.Caption := #$2193;
+    Down.SetBounds(252, 46, 72, 28);
+    Down.OnClick := TabOrderMoveHandler(Move, 1);
+    if List.Items.Count > 0 then
+      List.SelectedIndex := 0;
+    DialogButtons(Dialog);
+    if Dialog.ShowModal = mrOk then
+      Design.Designer.SetCreationOrder(Order);
+  finally
+    Dialog.Free;
+  end;
+end;
+
 procedure TIdeShell.TabOrderDialog;
 begin
   var Design := ActiveDesign;
@@ -2272,7 +2321,7 @@ begin
     'edit.selectAll', '<', '>' + SRes(@SMenuControl), 'edit.bringToFront', 'edit.sendToBack', '<',
     '>' + SRes(@SMenuPosition), 'edit.alignToGrid', 'edit.align', 'edit.size', 'edit.scale', '<',
     '>' + SRes(@SCmdEditFlipChildren), 'edit.flipChildren.all', 'edit.flipChildren.selected', '<',
-    'edit.tabOrder', 'edit.lockControls', 'designer.revertToInherited', '-', 'designer.viewAsText'];
+    'edit.tabOrder', 'edit.creationOrder', 'edit.lockControls', 'designer.revertToInherited', '-', 'designer.viewAsText'];
 end;
 
 function TIdeShell.DesignVerbs(ADesign: TDesign): TArray<string>;
@@ -7665,6 +7714,19 @@ begin
         var TimerText := ExecuteCommand('designer.formText');
         var TimerInspected := Assigned(Shell.Inspector.Component) and (Shell.Inspector.Component.ClassName = 'TTimer');
         var TileShown := Shell.LastDesign.Designer.Selected is TComponentTile;
+        { the creation order: a second one put first - the form text has it first }
+        ExecuteCommand('designer.add', '{"class":"TTimer","x":260,"y":120}');
+        var NonVisual := Shell.LastDesign.Designer.NonVisualComponents;
+        var Reordered := False;
+        if Length(NonVisual) = 2 then
+        begin
+          Shell.LastDesign.Designer.SetCreationOrder([NonVisual[1], NonVisual[0]]);
+          var OrderText := ExecuteCommand('designer.formText');
+          Reordered := (Pos('Timer2: TTimer', OrderText) > 0) and (Pos('Timer2: TTimer', OrderText) < Pos('Timer1: TTimer', OrderText));
+          Shell.LastDesign.Designer.DeleteSelected;
+        end;
+        Check('creation order', Reordered, IntToStr(Length(NonVisual)) + ' non-visual');
+        Shell.LastDesign.Designer.Select(Shell.LastDesign.Designer.TileOf(Shell.LastDesign.Surface.FindComponent('Timer1')));
         var TimerGone := Shell.LastDesign.Designer.DeleteSelected and (Shell.LastDesign.Surface.FindComponent('Timer1') = nil);
         Check('non-visual component', (TimerName.Trim(['"']) = 'Timer1') and (Pos('Timer1: TTimer', TimerText) > 0) and
           (Pos('DesignPosition = (200, 120)', TimerText) > 0) and TimerInspected and TileShown and TimerGone,

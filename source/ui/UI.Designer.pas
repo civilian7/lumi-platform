@@ -149,6 +149,10 @@ type
     { the tiles again for the form's non-visual components (after its text was loaded anew) }
     procedure RefreshTiles;
     function TileOf(AComponent: TComponent): TComponentTile;
+    { the form's non-visual components in the order they are created (and written), and that order changed
+      (Delphi's Creation Order) }
+    function NonVisualComponents: TArray<TComponent>;
+    procedure SetCreationOrder(const AOrder: TArray<TComponent>);
     { False when nothing is selected or it is inherited }
     function DeleteSelected: Boolean;
     function IsInherited(AComponent: TComponent): Boolean;
@@ -334,6 +338,26 @@ begin
     Tile.Parent := FForm;
     FTiles.Add(Tile);
   end;
+end;
+
+function TFormDesigner.NonVisualComponents: TArray<TComponent>;
+begin
+  Result := nil;
+  for var Index := 0 to FForm.ComponentCount - 1 do
+    if not (FForm.Components[Index] is TControl) and (FForm.Components[Index].Name <> '') then
+      Result := Result + [FForm.Components[Index]];
+end;
+
+procedure TFormDesigner.SetCreationOrder(const AOrder: TArray<TComponent>);
+begin
+  { out and in again, one after the other: they come last in this order (the controls keep theirs) }
+  for var Component in AOrder do
+    if Component.Owner = FForm then
+    begin
+      FForm.RemoveComponent(Component);
+      FForm.InsertComponent(Component);
+    end;
+  NotifyChange;
 end;
 
 function TFormDesigner.ComponentOf(AControl: TControl): TComponent;

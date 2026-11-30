@@ -232,6 +232,10 @@ type
     { Ctrl+J: the keyword before the caret expands; without one, the list to choose from }
     procedure CodeTemplateCommand;
     procedure CodeTemplateIn(AEditor: TSCCodeEditor);
+    { Delphi's block completion: Enter after a begin (case ... of, record, class) that nothing closes below
+      puts its end; under it at the same indent; True when it did }
+    function CompleteBlockEnd(AEditor: TSCCodeEditor): Boolean;
+    procedure EditorKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure ViewUnits;
     procedure ViewForms;
     { Ctrl+Space: the editor's words and keywords, and the project's unit names, the component
@@ -2079,7 +2083,8 @@ begin
   var Editor := OpenFile(FoundAt[AIndex].FileName);
   if Editor = nil then
     Exit;
-  Editor.TextPosition := GetPosition(FoundAt[AIndex].Column - 1, FoundAt[AIndex].Line - 1);
+  { the editor's columns count from 1, as Pos and the compiler's do }
+  Editor.TextPosition := GetPosition(FoundAt[AIndex].Column, FoundAt[AIndex].Line - 1);
   Editor.SetFocus;
 end;
 
@@ -3446,6 +3451,9 @@ begin
     Result.SetLanguage('Object Pascal');
   Result.LoadFromFile(AFileName);
   Result.OnCompletionProposalExecute := CompletionExecute;
+  { the editing aids Delphi has on: a ( [ ' closes itself, begin gets its end }
+  Result.MatchingPairs.AutoComplete := True;
+  Result.OnKeyUp := EditorKeyUp;
   Tabs.ActivePage := Page;
   PlaceDesigns;
   Inspector.Component := Result;
@@ -4406,8 +4414,7 @@ begin
     begin
       Item.Position.Active := True;
       Item.Position.Row := CaretRow;
-      { the snippet counts the column from 0 at the template's start }
-      Item.Position.Column := CaretColumn - 1;
+      Item.Position.Column := CaretColumn;
     end;
     var At := AEditor.TextPosition;
     Dec(At.Char);
@@ -4430,10 +4437,11 @@ begin
   { the word just typed (the letters that end at the caret): a template's keyword expands at once (Delphi) }
   var Caret := Editor.TextPosition;
   var LineText := if Caret.Line < Editor.Lines.Count then Editor.Lines[Caret.Line] else '';
-  var WordStart := Min(Caret.Char, Length(LineText));
+  { the editor's columns count from 1: the characters before the caret are 1 .. Char - 1 }
+  var WordStart := Min(Caret.Char - 1, Length(LineText));
   while (WordStart > 0) and CharInSet(LineText[WordStart], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
     Dec(WordStart);
-  var Word := Copy(LineText, WordStart + 1, Min(Caret.Char, Length(LineText)) - WordStart);
+  var Word := Copy(LineText, WordStart + 1, Min(Caret.Char - 1, Length(LineText)) - WordStart);
   for var Template in Templates do
     if (Word <> '') and SameText(Template.Name, Word) then
     begin
@@ -4449,6 +4457,55 @@ begin
   var Index := ChooseFrom(SRes(@SCodeTemplates), Texts);
   if (Index >= 0) and (Index <= High(Templates)) then
     InsertTemplate(Editor, Templates[Index], False);
+end;
+
+function TIdeShell.CompleteBlockEnd(AEditor: TSCCodeEditor): Boolean;
+
+  function IndentOf(const ALine: string): string;
+  begin
+    Result := Copy(ALine, 1, Length(ALine) - Length(TrimLeft(ALine)));
+  end;
+
+begin
+  Result := False;
+  var Caret := AEditor.TextPosition;
+  if (Caret.Line < 1) or (Caret.Line >= AEditor.Lines.Count) then
+    Exit;
+  var Opening := AEditor.Lines[Caret.Line - 1];
+  var Code := LowerCase(Trim(Opening));
+  { the line opens a block: ends with begin, "case ... of", "= record", "= class" (with or without ancestors) }
+  var Opens := (Code = 'begin') or Code.EndsWith(' begin') or (Code.StartsWith('case ') and Code.EndsWith(' of')) or
+    Code.EndsWith('= record') or Code.EndsWith('= packed record') or Code.EndsWith('= class') or
+    (Code.Contains('= class(') and Code.EndsWith(')'));
+  if not Opens then
+    Exit;
+  var Indent := IndentOf(Opening);
+  { already closed: the next line with code at this indent (or less) is an end }
+  for var Index := Caret.Line + 1 to AEditor.Lines.Count - 1 do
+  begin
+    var Line := AEditor.Lines[Index];
+    if Trim(Line) = '' then
+      Continue;
+    if Length(IndentOf(Line)) <= Length(Indent) then
+    begin
+      if LowerCase(Trim(Line)).StartsWith('end') then
+        Exit;
+      Break;
+    end;
+  end;
+  { the end, under the caret's line; the caret stays where it is }
+  var LineText := AEditor.Lines[Caret.Line];
+  { the editor's columns count from 1: after the line's last character }
+  AEditor.TextPosition := GetPosition(Length(LineText) + 1, Caret.Line);
+  AEditor.SelectedText := sLineBreak + Indent + 'end;';
+  AEditor.TextPosition := Caret;
+  Result := True;
+end;
+
+procedure TIdeShell.EditorKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if (Key = VK_RETURN) and (Shift = []) and (Sender is TSCCodeEditor) then
+    CompleteBlockEnd(TSCCodeEditor(Sender));
 end;
 
 procedure TIdeShell.ViewUnits;
@@ -4525,8 +4582,8 @@ begin
     Exit;
   var Diagnostic := FDiagnostics[AIndex];
   var Editor := OpenFile(Diagnostic.FileName);
-  { diagnostics count lines and columns from 1, the editor from 0 }
-  Editor.TextPosition := GetPosition(Diagnostic.Column - 1, Diagnostic.Line - 1);
+  { diagnostics count lines from 1, the editor from 0; columns from 1 in both }
+  Editor.TextPosition := GetPosition(Diagnostic.Column, Diagnostic.Line - 1);
   Editor.SetFocus;
 end;
 
@@ -5131,20 +5188,28 @@ begin
       begin
         var TextBefore := TemplateEditor.Text;
         TemplateEditor.Text := 'forb' + sLineBreak + TextBefore;
-        TemplateEditor.TextPosition := GetPosition(4, 0);
+        TemplateEditor.TextPosition := GetPosition(5, 0);
         Shell.CodeTemplateIn(TemplateEditor);
         var Inserted := TemplateEditor.Lines[0];
         var Caret := TemplateEditor.TextPosition;
         Check('code template', (Length(Shell.CodeTemplates) >= 16) and (Inserted = 'for var I := 0 to  do') and
-          (Caret.Line = 0) and (Caret.Char = Length('for var I := 0 to ')) and (TemplateEditor.Lines[1] = 'begin'),
+          (Caret.Line = 0) and (Caret.Char = Length('for var I := 0 to ') + 1) and (TemplateEditor.Lines[1] = 'begin'),
           Format('%s / %d,%d', [Inserted, Caret.Line, Caret.Char]));
+        { block completion: Enter after begin - its end under it; again - nothing more }
+        TemplateEditor.Text := 'procedure P;' + sLineBreak + 'begin' + sLineBreak + '  ' + sLineBreak + sLineBreak + TextBefore;
+        TemplateEditor.TextPosition := GetPosition(3, 2);
+        var Completed := Shell.CompleteBlockEnd(TemplateEditor);
+        var Again := Shell.CompleteBlockEnd(TemplateEditor);
+        Check('block completion', Completed and not Again and (TemplateEditor.Lines[3] = 'end;') and
+          (TemplateEditor.TextPosition.Line = 2) and TemplateEditor.MatchingPairs.AutoComplete,
+          Format('[%s] [%s] [%s]', [TemplateEditor.Lines[1], TemplateEditor.Lines[2], TemplateEditor.Lines[3]]));
         { a caret on a later line: begin ... end, the caret indented in the middle }
         TemplateEditor.Text := 'begin' + sLineBreak + TextBefore;
-        TemplateEditor.TextPosition := GetPosition(5, 0);
+        TemplateEditor.TextPosition := GetPosition(6, 0);
         Shell.CodeTemplateIn(TemplateEditor);
         var BlockCaret := TemplateEditor.TextPosition;
         Check('code template: caret inside', (TemplateEditor.Lines[0] = 'begin') and (TemplateEditor.Lines[2] = 'end;') and
-          (BlockCaret.Line = 1) and (BlockCaret.Char = 2), Format('%d,%d', [BlockCaret.Line, BlockCaret.Char]));
+          (BlockCaret.Line = 1) and (BlockCaret.Char = 3), Format('%d,%d', [BlockCaret.Line, BlockCaret.Char]));
         TemplateEditor.Text := TextBefore;
       end;
       { IDE Insight: commands with their keys, the project's files, the components }

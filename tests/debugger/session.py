@@ -151,6 +151,9 @@ send({'cmd': 'continue'})
 end = wait('exited')
 check(end and end.get('code') == 7, 'debugger: the program runs to its end', end)
 output = ''.join(e.get('text', '') for e in log if isinstance(e, dict) and e.get('event') == 'output')
+modules = [e.get('path', '') for e in log if isinstance(e, dict) and e.get('event') == 'module']
+check(any(m.lower().endswith('kernel32.dll') for m in modules) and any(m.lower().endswith('rtl100.fpl') for m in modules),
+      'debugger: the modules it loads', modules[:6])
 check('7' in output, "debugger: the program's output as events", output)
 try:
     debugger.wait(timeout=10)

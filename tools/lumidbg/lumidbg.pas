@@ -72,6 +72,8 @@ type
   TSymInitialize = function(AProcess: THandle; ASearchPath: PAnsiChar; AInvade: LongBool): LongBool; stdcall;
 
 function DebugBreakProcess(AProcess: THandle): LongBool; stdcall; external 'kernel32.dll';
+function GetFinalPathNameByHandleW(AFile: THandle; APath: PWideChar; ALength, AFlags: Cardinal): Cardinal; stdcall;
+  external 'kernel32.dll';
 
 var
   Commands: TThreadList;
@@ -821,12 +823,34 @@ begin
           { breakpoints asked for before the start (none yet: they come while it waits at the system break) }
         end;
       CREATE_THREAD_DEBUG_EVENT:
-        Threads.AddOrSetValue(Event.dwThreadId, Event.CreateThread.hThread);
+        begin
+          Threads.AddOrSetValue(Event.dwThreadId, Event.CreateThread.hThread);
+          Emit(TJSONObject.Create(['event', 'thread', 'id', Event.dwThreadId, 'state', 'created']));
+        end;
       EXIT_THREAD_DEBUG_EVENT:
-        Threads.Remove(Event.dwThreadId);
+        begin
+          Threads.Remove(Event.dwThreadId);
+          Emit(TJSONObject.Create(['event', 'thread', 'id', Event.dwThreadId, 'state', 'exited',
+            'code', Event.ExitThread.dwExitCode]));
+        end;
       LOAD_DLL_DEBUG_EVENT:
-        if Event.LoadDll.hFile <> 0 then
-          CloseHandle(Event.LoadDll.hFile);
+        begin
+          { the module: its file's path (from the handle) and where it is loaded }
+          var Path := '';
+          if Event.LoadDll.hFile <> 0 then
+          begin
+            var Buffer: array[0..1023] of WideChar;
+            var Length_ := GetFinalPathNameByHandleW(Event.LoadDll.hFile, @Buffer[0], Length(Buffer), 0);
+            if (Length_ > 0) and (Length_ < Length(Buffer)) then
+            begin
+              Path := string(PWideChar(@Buffer[0]));
+              if Path.StartsWith('\\?\') then
+                Path := Copy(Path, 5, MaxInt);
+            end;
+            CloseHandle(Event.LoadDll.hFile);
+          end;
+          Emit(TJSONObject.Create(['event', 'module', 'path', Path, 'base', '$' + IntToHex(PtrUInt(Event.LoadDll.lpBaseOfDll), 16)]));
+        end;
       OUTPUT_DEBUG_STRING_EVENT:
         begin
           var Info := Event.DebugString;

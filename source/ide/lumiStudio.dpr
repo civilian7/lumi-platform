@@ -227,6 +227,8 @@ type
     ClassTree: TSCTreeView;
     { Delphi's Event Log: what the debugger told (start, stops, exceptions, output, the end), timed }
     EventLog: TSCListBox;
+    { the debugged program's threads (ids) and modules (paths, load addresses) }
+    ThreadList, ModuleList: TSCListBox;
     { names by kind for the editor's colours (upper case name=t type, r routine, f field or property): the
       editor and the text they were made for }
     NameKinds: TStringList;
@@ -1002,6 +1004,10 @@ begin
   NewPanel('todo', ToDoList, BottomDock);
   EventLog := TSCListBox.Create(Self);
   NewPanel('events', EventLog, BottomDock);
+  ThreadList := TSCListBox.Create(Self);
+  NewPanel('threads', ThreadList, BottomDock);
+  ModuleList := TSCListBox.Create(Self);
+  NewPanel('modules', ModuleList, BottomDock);
   DebugValues := TStringList.Create;
   DebugBreakpoints := TStringList.Create;
   DebugBreakpoints.CaseSensitive := False;
@@ -1046,6 +1052,8 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'changes');
   BottomDock.Docking.DockPanel('output', daCenter, 'todo');
   BottomDock.Docking.DockPanel('output', daCenter, 'events');
+  BottomDock.Docking.DockPanel('output', daCenter, 'threads');
+  BottomDock.Docking.DockPanel('output', daCenter, 'modules');
   LeftDock.Docking.Relayout;
   RightDock.Docking.Relayout;
   BottomDock.Docking.Relayout;
@@ -1507,6 +1515,8 @@ begin
     else if Panel.PanelId = 'changes' then Panel.Title := SRes(@SGitChanges)
     else if Panel.PanelId = 'todo' then Panel.Title := PlainCaption(SRes(@SCmdViewToDoList))
     else if Panel.PanelId = 'events' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugEventLog))
+    else if Panel.PanelId = 'threads' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugThreads))
+    else if Panel.PanelId = 'modules' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugModules))
     else if Panel.PanelId = 'classes' then Panel.Title := PlainCaption(SRes(@SCmdViewClassExplorer))
     else if Panel.PanelId = 'terminal' then Panel.Title := SRes(@SPanelTerminal)
     else if Panel.PanelId = 'structure' then Panel.Title := SRes(@SPanelStructure)
@@ -1703,6 +1713,8 @@ begin
   else if AId = 'view.structure' then Result := procedure begin ShowDockPanel('structure'); end
   else if AId = 'view.toolPalette' then Result := procedure begin ShowDockPanel('palette'); end
   else if AId = 'view.debug.eventLog' then Result := procedure begin ShowBottomPanel('events'); end
+  else if AId = 'view.debug.threads' then Result := procedure begin ShowBottomPanel('threads'); end
+  else if AId = 'view.debug.modules' then Result := procedure begin ShowBottomPanel('modules'); end
   else if AId = 'view.toDoList' then Result := procedure begin RefreshToDo; ShowBottomPanel('todo'); end
   else if AId = 'view.desktops.default' then Result := procedure begin ApplyDesktop(DefaultDesktop); end
   else if AId = 'view.desktops.debug' then
@@ -8221,6 +8233,8 @@ begin
   FreeAndNil(Debugger);
   Debugger := TProcess.Create(nil);
   Debugger.Executable := ExtractFilePath(Lumi) + 'lumidbg.exe';
+  ThreadList.Items.Clear;
+  ModuleList.Items.Clear;
   Debugger.Parameters.Add('run');
   Debugger.Parameters.Add(LastOutput);
   Debugger.Options := [poUsePipes, poNoConsole];
@@ -8427,6 +8441,27 @@ begin
       end
       else
         DebugValues.Add(Id + '=' + Text);
+    end
+    else if Kind = 'thread' then
+    begin
+      var Line := Event.S['id'];
+      var At := -1;
+      for var Index := 0 to ThreadList.Items.Count - 1 do
+        if ThreadList.Items[Index].Caption.StartsWith(Line + ' ') or (ThreadList.Items[Index].Caption = Line) then
+          At := Index;
+      if Event.S['state'] = 'exited' then
+      begin
+        if At >= 0 then
+          ThreadList.Items.Delete(At);
+      end
+      else if At < 0 then
+        ThreadList.Items.Add(Line);
+    end
+    else if Kind = 'module' then
+      ModuleList.Items.Add(Event.S['base'] + '   ' + Event.S['path'])
+    else if Kind = 'ready' then
+    begin
+      { a new run: the lists start empty (its main thread and image come before) }
     end
     else if Kind = 'output' then
       Log(TrimRight(Event.S['text']))
@@ -10218,6 +10253,7 @@ begin
           if Pos('stopped breakpoint', Shell.EventLog.Items[Index].Caption) > 0 then
             LoggedStop := True;
         Check('debugger event log', LoggedStop and (Shell.EventLog.Items.Count >= 3), IntToStr(Shell.EventLog.Items.Count));
+        Check('debugger modules', Shell.ModuleList.Items.Count >= 3, IntToStr(Shell.ModuleList.Items.Count));
         Check('debugger in the IDE', (WriteLine >= 0) and (StoppedAt = WriteLine + 1) and StackShown and not Shell.DebugRunning,
           Format('line %d, stopped %d, stack %s, running %s', [WriteLine + 1, StoppedAt, BoolToStr(StackShown, True), BoolToStr(Shell.DebugRunning, True)]));
         Shell.ToggleBreakpoint;

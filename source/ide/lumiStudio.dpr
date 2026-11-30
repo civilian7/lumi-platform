@@ -218,6 +218,9 @@ type
     { Delphi's desktops: the docks' layout (SC's layout JSON) - the one the IDE starts with, saved ones by
       name in %LOCALAPPDATA%\Lumi\lumiStudio\desktops, the last one put back at the next start }
     DefaultDesktop: string;
+    { Delphi's To-Do List: the project's "TODO" / "DONE" comments, double click: there }
+    ToDoList: TSCListBox;
+    ToDoPlaces: TArray<TCodePlace>;
     EditorArea, EditorBar: TSCPanel;
     EditorStatus: TSCStatusBar;
     ViewTabs: TSCTabSet;
@@ -655,6 +658,8 @@ type
     procedure PalettePick(ASender: TObject; AClass: TClass);
     procedure PaletteMenu(ASender: TObject; AX, AY: Integer);
     procedure KeepPaletteUsage;
+    procedure RefreshToDo;
+    procedure ToDoDblClick(ASender: TObject; AIndex: Integer);
     { the form class's fields follow the form (Delphi adds one per component it places), the
       components' units in uses }
     procedure SyncFormFields(ADesign: TDesign);
@@ -959,6 +964,9 @@ begin
   GitList.ShowCheckBoxes := True;
   GitList.OnDblClickItem := GitListDblClick;
   NewPanel('changes', GitPanel, BottomDock);
+  ToDoList := TSCListBox.Create(Self);
+  ToDoList.OnDblClickItem := ToDoDblClick;
+  NewPanel('todo', ToDoList, BottomDock);
   DebugValues := TStringList.Create;
   DebugBreakpoints := TStringList.Create;
   DebugBreakpoints.CaseSensitive := False;
@@ -997,6 +1005,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'watches');
   BottomDock.Docking.DockPanel('output', daCenter, 'breakpoints');
   BottomDock.Docking.DockPanel('output', daCenter, 'changes');
+  BottomDock.Docking.DockPanel('output', daCenter, 'todo');
   LeftDock.Docking.Relayout;
   RightDock.Docking.Relayout;
   BottomDock.Docking.Relayout;
@@ -1428,6 +1437,7 @@ begin
     else if Panel.PanelId = 'watches' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugWatches))
     else if Panel.PanelId = 'breakpoints' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugBreakpoints))
     else if Panel.PanelId = 'changes' then Panel.Title := SRes(@SGitChanges)
+    else if Panel.PanelId = 'todo' then Panel.Title := PlainCaption(SRes(@SCmdViewToDoList))
     else if Panel.PanelId = 'terminal' then Panel.Title := SRes(@SPanelTerminal)
     else if Panel.PanelId = 'structure' then Panel.Title := SRes(@SPanelStructure)
     else if Panel.PanelId = 'palette' then Panel.Title := SRes(@SPanelPalette);
@@ -1509,6 +1519,7 @@ begin
     end
   else if AId = 'refactor.changeParams' then Result := procedure begin ChangeParamsCommand; end
   else if AId = 'refactor.move' then Result := procedure begin MoveRoutineCommand; end
+  else if AId = 'view.toDoList' then Result := procedure begin RefreshToDo; ShowBottomPanel('todo'); end
   else if AId = 'view.desktops.default' then Result := procedure begin ApplyDesktop(DefaultDesktop); end
   else if AId = 'view.desktops.debug' then
     Result := procedure
@@ -1668,6 +1679,63 @@ begin
     if Open.Modified then
       SaveDesign(Open);
   GitRefresh;
+end;
+
+// a comment that starts with TODO or DONE (a line comment, a brace or a (* *) one): its text, '' none
+function ToDoText(const ALine: string): string;
+begin
+  Result := '';
+  for var Opener in ['//', '{', '(*'] do
+  begin
+    var At := Pos(Opener, ALine);
+    if At = 0 then
+      Continue;
+    var Rest := TrimLeft(Copy(ALine, At + Length(Opener), MaxInt));
+    if Rest.StartsWith('TODO', True) or Rest.StartsWith('DONE', True) then
+    begin
+      Result := Rest.TrimRight;
+      if Result.EndsWith('*)') then
+        Result := Copy(Result, 1, Length(Result) - 2).TrimRight
+      else if Result.EndsWith('}') then
+        Result := Copy(Result, 1, Length(Result) - 1).TrimRight;
+      Exit;
+    end;
+  end;
+end;
+
+procedure TIdeShell.RefreshToDo;
+begin
+  ToDoPlaces := nil;
+  ToDoList.Items.BeginUpdate;
+  try
+    ToDoList.Items.Clear;
+    if FFolder = '' then
+      Exit;
+    for var FileName in SearchFiles('*.pas;*.dpr', FFolder) do
+    begin
+      var Lines := UnitText(FileName).Replace(#13#10, #10).Split([#10]);
+      for var Index := 0 to High(Lines) do
+      begin
+        var Text := ToDoText(Lines[Index]);
+        if Text = '' then
+          Continue;
+        var Place: TCodePlace;
+        Place.FileName := FileName;
+        Place.Line := Index + 1;
+        Place.Column := 1;
+        ToDoPlaces := ToDoPlaces + [Place];
+        ToDoList.Items.Add(Format('%s   %s(%d)', [Text, ExtractFileName(FileName), Index + 1]));
+      end;
+    end;
+  finally
+    ToDoList.Items.EndUpdate;
+  end;
+end;
+
+procedure TIdeShell.ToDoDblClick(ASender: TObject; AIndex: Integer);
+begin
+  if (AIndex >= 0) and (AIndex <= High(ToDoPlaces)) then
+    GoToPlace(ToDoPlaces[AIndex]);
 end;
 
 { what the palette learned (its counts, the recent ones), for the next start }
@@ -9548,6 +9616,20 @@ begin
       Shell.Palette.Sort := psPalette;
       Check('palette by use', (Pos('TButton', ByUse) > 0) and (Pos('TButton', ByUse) < Pos('TLabel', ByUse)) and
         (Pos('TButton=2', Shell.Palette.UsageText) > 0), ByUse + ' / ' + Shell.Palette.UsageText);
+      { the to-do list: a TODO comment in the open unit (not saved) is listed with its place }
+      var ToDoEditor := Shell.EditorForFile(MainFile);
+      var ToDoFound := False;
+      if Assigned(ToDoEditor) then
+      begin
+        var ToDoBefore := ToDoEditor.Text;
+        ToDoEditor.Text := ToDoBefore + sLineBreak + '// TODO -oLumi: check the greeting';
+        ExecuteCommand('view.toDoList');
+        for var Index := 0 to Shell.ToDoList.Items.Count - 1 do
+          if Shell.ToDoList.Items[Index].Caption.StartsWith('TODO -oLumi: check the greeting') then
+            ToDoFound := True;
+        ToDoEditor.Text := ToDoBefore;
+      end;
+      Check('to-do list', ToDoFound, IntToStr(Shell.ToDoList.Items.Count));
       { desktops: a closed panel comes back with the layout saved before }
       var DesktopBefore := Shell.DesktopText;
       Shell.RightDock.Docking.SetCollapsed('project', True);

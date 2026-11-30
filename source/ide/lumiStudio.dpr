@@ -497,6 +497,10 @@ type
     function ChangeParams(AEditor: TSCCodeEditor; const ANewParams: string): Boolean;
     function RoutineParamsAt(AEditor: TSCCodeEditor): string;
     procedure ChangeParamsCommand;
+    { Move: the global routine at the caret into ATargetFile (declared in its interface, its body before the
+      unit's end); this unit uses the target when it still calls it; other units that call it are told }
+    function MoveRoutine(AEditor: TSCCodeEditor; const ATargetFile: string): Boolean;
+    procedure MoveRoutineCommand;
     procedure DeclareCommand(AField: Boolean);
     { a name chosen from the completion list that one other unit declares: that unit into uses (Delphi);
       not a member after a dot, nor a name this unit declares; the unit added, or '' }
@@ -1480,6 +1484,7 @@ begin
         ExtractInterface(ActiveEditor, Trim(Name));
     end
   else if AId = 'refactor.changeParams' then Result := procedure begin ChangeParamsCommand; end
+  else if AId = 'refactor.move' then Result := procedure begin MoveRoutineCommand; end
   else if AId = 'refactor.extractSuperclass' then
     Result := procedure
     begin
@@ -6762,6 +6767,123 @@ begin
   Result := True;
 end;
 
+function TIdeShell.MoveRoutine(AEditor: TSCCodeEditor; const ATargetFile: string): Boolean;
+begin
+  Result := False;
+  if (AEditor = nil) or not FileExists(ATargetFile) then
+    Exit;
+  var OldName: string;
+  var FormHandler: Boolean;
+  var Spots := RenameSpots(AEditor, AEditor.TextPosition, OldName, FormHandler);
+  var DeclFile: string;
+  var DeclLine, DeclColumn: Integer;
+  var Node: TOutlineNode;
+  if (OldName = '') or not DeclarationAt(AEditor, AEditor.TextPosition, DeclFile, DeclLine, DeclColumn, Node) or (Node = nil) or
+    (Node.Kind <> okRoutine) or (Pos('.', Node.Name) > 0) then
+    Exit;
+  { the editor's own file (its tab) }
+  var SourceFile := '';
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] = AEditor) then
+      SourceFile := Tabs.Pages[Index].Hint;
+  if not SameText(ExpandFileName(DeclFile), ExpandFileName(SourceFile)) or SameText(ExpandFileName(ATargetFile), ExpandFileName(SourceFile)) then
+    Exit;
+  var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  var Outline := ParseOutline(string.Join(#10, Lines));
+  var Body: TOutlineNode := nil;
+  try
+    for var Index := 0 to Outline.Root.Count - 1 do
+      if (Outline.Root[Index].Kind = okRoutine) and SameText(Outline.Root[Index].Name, OldName) and
+        (Outline.Root[Index].EndLine > Outline.Root[Index].Line) then
+        Body := Outline.Root[Index];
+    if Body = nil then
+      Exit;
+    { the body (a comment right above it too) and its heading, out of this unit }
+    var From := Body.Line - 1;
+    while (From > 0) and (Trim(Lines[From - 1]).StartsWith('{') or Trim(Lines[From - 1]).StartsWith('//')) do
+      Dec(From);
+    var Till := Min(Body.EndLine - 1, High(Lines));
+    var BodyLines := Copy(Lines, From, Till - From + 1);
+    var Heading := Trim(Lines[Body.Line - 1]);
+    if (Till + 1 <= High(Lines)) and (Trim(Lines[Till + 1]) = '') then
+      Inc(Till);
+    { the uses left in this unit: spots here other than the declaration and the heading }
+    var StillUsedHere := False;
+    var Elsewhere: TArray<string> := nil;
+    for var Spot in Spots do
+      if SameText(ExpandFileName(Spot.FileName), ExpandFileName(SourceFile)) then
+      begin
+        if (Spot.Line <> Body.Line) and (Spot.Line <> DeclLine) then
+          StillUsedHere := True;
+      end
+      else if not SameText(ExpandFileName(Spot.FileName), ExpandFileName(ATargetFile)) then
+      begin
+        var Listed := False;
+        for var Name in Elsewhere do
+          if SameText(Name, ExtractFileName(Spot.FileName)) then
+            Listed := True;
+        if not Listed then
+          Elsewhere := Elsewhere + [ExtractFileName(Spot.FileName)];
+      end;
+    System.Delete(Lines, From, Till - From + 1);
+    if DeclLine <> Body.Line then
+    begin
+      var At := DeclLine - 1;
+      if At > From then
+        Dec(At, Till - From + 1);
+      if (At >= 0) and (At <= High(Lines)) then
+        System.Delete(Lines, At, 1);
+    end;
+    ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
+    { into the target: the declaration before its implementation, the body before its initialization or end }
+    var TargetText := UnitText(ATargetFile).Replace(#13#10, #10).Split([#10]);
+    var ImplementationAt := -1;
+    var EndAt := -1;
+    for var Index := 0 to High(TargetText) do
+    begin
+      var Code := LowerCase(Trim(TargetText[Index]));
+      if (Code = 'implementation') and (ImplementationAt < 0) then
+        ImplementationAt := Index
+      else if ((Code = 'initialization') or (Code = 'finalization') or (Code = 'end.')) and (EndAt < 0) and (ImplementationAt >= 0) then
+        EndAt := Index;
+    end;
+    if (ImplementationAt < 0) or (EndAt < 0) then
+      Exit;
+    Insert(BodyLines + [''], TargetText, EndAt);
+    Insert([Heading, ''], TargetText, ImplementationAt);
+    var TargetOutput := string.Join(sLineBreak, TargetText);
+    var TargetEditor := EditorForFile(ATargetFile);
+    if Assigned(TargetEditor) then
+      ReplaceEditorText(TargetEditor, TargetOutput)
+    else
+      TFile.WriteAllText(ATargetFile, TargetOutput, TEncoding.UTF8);
+    if StillUsedHere then
+      AddUsesUnit(AEditor, ChangeFileExt(ExtractFileName(ATargetFile), ''));
+    if Elsewhere <> nil then
+      Log(SRes(@SMoveRoutineElsewhere, [OldName, string.Join(', ', Elsewhere), ChangeFileExt(ExtractFileName(ATargetFile), '')]));
+    Result := True;
+  finally
+    Outline.Free;
+  end;
+end;
+
+procedure TIdeShell.MoveRoutineCommand;
+begin
+  var Editor := ActiveEditor;
+  if Editor = nil then
+    Exit;
+  var Target := '';
+  if SCInputQuery(PlainCaption(SRes(@SCmdRefactorMove)), SRes(@SPromptTargetUnit), Target) then
+  begin
+    var TargetFile := Trim(Target);
+    if not TargetFile.EndsWith('.pas', True) then
+      TargetFile := TargetFile + '.pas';
+    if not FileExists(TargetFile) then
+      TargetFile := IncludeTrailingPathDelimiter(FFolder) + ExtractFileName(TargetFile);
+    MoveRoutine(Editor, TargetFile);
+  end;
+end;
+
 procedure TIdeShell.ChangeParamsCommand;
 begin
   var Editor := ActiveEditor;
@@ -9866,6 +9988,23 @@ begin
           ParamsText.Contains('interface' + sLineBreak + 'procedure Draw(B: string; A: Integer; C: Boolean = False);') and
           ParamsText.Contains('implementation' + sLineBreak + 'procedure Draw(B: string; A: Integer; C: Boolean = False);') and
           ParamsText.Contains('  Draw(''x'', 1);'), ParamsText.Replace(sLineBreak, ' | '));
+        { move: Helper from Shapes into a Tools unit - declared and kept there, Shapes uses Tools (it still calls it) }
+        var ToolsFile := TPath.Combine(Project, 'Tools.pas');
+        TFile.WriteAllText(ToolsFile, 'unit Tools;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + 'end.',
+          TEncoding.UTF8);
+        RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'procedure Helper;' + sLineBreak +
+          'procedure Use;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Helper;' + sLineBreak + 'begin' + sLineBreak +
+          'end;' + sLineBreak + sLineBreak + 'procedure Use;' + sLineBreak + 'begin' + sLineBreak + '  Helper;' + sLineBreak + 'end;' +
+          sLineBreak + sLineBreak + 'end.';
+        RenameEditor.TextPosition := GetPosition(12, 2);
+        var MovedRoutine := Shell.MoveRoutine(RenameEditor, ToolsFile);
+        var MovedSource := RenameEditor.Text;
+        var MovedTarget := TFile.ReadAllText(ToolsFile, TEncoding.UTF8);
+        TFile.Delete(ToolsFile);
+        Check('move a routine', MovedRoutine and not MovedSource.Contains('procedure Helper;') and MovedSource.Contains('Tools') and
+          MovedSource.Contains('  Helper;') and MovedTarget.Contains('interface' + sLineBreak + 'procedure Helper;' + sLineBreak + sLineBreak +
+          'implementation') and MovedTarget.Contains('procedure Helper;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak + sLineBreak + 'end.'),
+          MovedSource.Replace(sLineBreak, ' | ') + ' // ' + MovedTarget.Replace(sLineBreak, ' | '));
         { safe delete: Used is called by Unused - it stays; Unused goes with its declaration }
         RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'procedure Used;' + sLineBreak +
           'procedure Unused;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Used;' + sLineBreak + 'begin' + sLineBreak +

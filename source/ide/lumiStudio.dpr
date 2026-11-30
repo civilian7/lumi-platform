@@ -111,6 +111,25 @@ type
     Known: TArray<TOutline>;
   end;
 
+  { Delphi's navigation bar over a unit's editor: its types on the left, the chosen type's members (its
+    methods' bodies first) or the unit's routines on the right; the caret's place shown, a choice jumps }
+  TNavBar = class(TComponent)
+  public
+    Panel: TSCPanel;
+    Types, Members: TSCComboBox;
+    Editor: TSCCodeEditor;
+    FileName: string;
+    { the lines the items go to (1-based) and the types' names }
+    TypeNames: TArray<string>;
+    MemberLines: TArray<Integer>;
+    TypeLines: TArray<Integer>;
+    Signature: string;
+    Filling: Boolean;
+    Shell: TObject;
+    procedure TypesChange(Sender: TObject);
+    procedure MembersChange(Sender: TObject);
+  end;
+
   { a place rename changes: the file, the line and column (from 1) of the name, the line's text }
   TRenameSpot = record
     FileName: string;
@@ -230,6 +249,7 @@ type
     ParameterHintWindow: TSCHintWindow;
     { the platform library's symbols (upper-case name -> units), read once }
     LibrarySymbols: TStringList;
+    NavBars: TArray<TNavBar>;
     LastBuildOk: Boolean;
     { the last build's program, the one running (F9) and how it ended }
     LastOutput: string;
@@ -327,6 +347,13 @@ type
     { the spots renamed (open units in their editors, the others on disk) and the forms' handlers; how many }
     function ApplyRename(const ASpots: TArray<TRenameSpot>; const AOldName, ANewName: string; AFormHandler: Boolean): Integer;
     procedure RenameCommand;
+    { the navigation bars of the open units }
+    function NavBarOf(AEditor: TSCCodeEditor): TNavBar;
+    { the bar's lists from the unit's outline, and the caret's type and member chosen (only when the text or
+      the caret's line changed) }
+    procedure UpdateNavBar(ABar: TNavBar);
+    { the right list for the left's choice (-1: the unit's routines) }
+    procedure FillNavMembers(ABar: TNavBar; ATypeIndex: Integer);
     { the type an undeclared name gets: from "Name := expression" in the routine around ALine (a string, a
       whole or real number, True/False, T.Create, a chain's type); '' when it cannot tell }
     function GuessType(AEditor: TSCCodeEditor; const AName: string; ALine: Integer): string;
@@ -1033,6 +1060,8 @@ begin
   if (ActiveDesign = nil) and Assigned(ActiveEditor) then
     RefreshCodeStructure;
   var Editor := ActiveEditor;
+  if Assigned(Editor) and Assigned(NavBarOf(Editor)) then
+    UpdateNavBar(NavBarOf(Editor));
   if Assigned(Editor) then
   begin
     EditorStatus.Panels[0].Text := Format('%d: %d', [Editor.TextPosition.Line + 1, Editor.TextPosition.Char]);
@@ -3596,6 +3625,28 @@ begin
   Result.OnChange := EditorChanged;
   Result.OnHoverInfo := EditorHoverInfo;
   Result.OnCompletionProposalInserted := CompletionInserted;
+  if SameText(ExtractFileExt(AFileName), '.pas') or SameText(ExtractFileExt(AFileName), '.dpr') then
+  begin
+    var Bar := TNavBar.Create(Self);
+    Bar.Shell := Self;
+    Bar.Editor := Result;
+    Bar.FileName := AFileName;
+    Bar.Panel := TSCPanel.Create(Bar);
+    Bar.Panel.Parent := Page;
+    Bar.Panel.Align := alTop;
+    Bar.Panel.Height := 28;
+    Bar.Types := TSCComboBox.Create(Bar);
+    Bar.Types.Parent := Bar.Panel;
+    Bar.Types.Align := alLeft;
+    Bar.Types.Width := 260;
+    Bar.Types.OnChange := Bar.TypesChange;
+    Bar.Members := TSCComboBox.Create(Bar);
+    Bar.Members.Parent := Bar.Panel;
+    Bar.Members.Align := alClient;
+    Bar.Members.OnChange := Bar.MembersChange;
+    NavBars := NavBars + [Bar];
+    UpdateNavBar(Bar);
+  end;
   Tabs.ActivePage := Page;
   PlaceDesigns;
   Inspector.Component := Result;
@@ -5323,6 +5374,147 @@ begin
     DeclareVariable(Editor, Name, TypeName);
 end;
 
+function TIdeShell.NavBarOf(AEditor: TSCCodeEditor): TNavBar;
+begin
+  for var Bar in NavBars do
+    if Bar.Editor = AEditor then
+      Exit(Bar);
+  Result := nil;
+end;
+
+procedure TIdeShell.FillNavMembers(ABar: TNavBar; ATypeIndex: Integer);
+begin
+  ABar.Members.Items.Clear;
+  ABar.MemberLines := nil;
+  var Outline := Outlines.Outline(ABar.FileName, ABar.Editor.Text);
+  if (ATypeIndex >= 0) and (ATypeIndex <= High(ABar.TypeNames)) then
+  begin
+    var TypeName := ABar.TypeNames[ATypeIndex];
+    var TypeNode := Outline.FindType(TypeName);
+    { the methods' bodies (TX.Name) first, then the declared members without one }
+    for var Index := 0 to Outline.Root.Count - 1 do
+    begin
+      var Body := Outline.Root[Index];
+      if (Body.Kind = okRoutine) and SameText(Copy(Body.Name, 1, Length(TypeName) + 1), TypeName + '.') then
+      begin
+        ABar.Members.Items.Add(Copy(Body.Name, Length(TypeName) + 2, MaxInt) + Body.Detail);
+        ABar.MemberLines := ABar.MemberLines + [Body.Line];
+      end;
+    end;
+    if Assigned(TypeNode) then
+      for var Index := 0 to TypeNode.Count - 1 do
+      begin
+        var Member := TypeNode[Index];
+        if not (Member.Kind in [okField, okMethod, okProperty]) then
+          Continue;
+        var HasBody := False;
+        for var Body := 0 to Outline.Root.Count - 1 do
+          if SameText(Outline.Root[Body].Name, TypeName + '.' + Member.Name) then
+            HasBody := True;
+        if HasBody then
+          Continue;
+        ABar.Members.Items.Add(Member.Name + (if Member.Kind = okMethod then Member.Detail else ': ' + Member.Detail));
+        ABar.MemberLines := ABar.MemberLines + [Member.Line];
+      end;
+  end
+  else
+    for var Index := 0 to Outline.Root.Count - 1 do
+    begin
+      var Routine := Outline.Root[Index];
+      if (Routine.Kind = okRoutine) and (Pos('.', Routine.Name) = 0) and ((Outline.UnitKind <> 'unit') or Routine.InImplementation) then
+      begin
+        ABar.Members.Items.Add(Routine.Name + Routine.Detail);
+        ABar.MemberLines := ABar.MemberLines + [Routine.Line];
+      end;
+    end;
+end;
+
+procedure TIdeShell.UpdateNavBar(ABar: TNavBar);
+begin
+  var Caret := ABar.Editor.TextPosition;
+  var Signature := Format('%d|%d|%d', [ABar.Editor.Lines.Count, Length(ABar.Editor.Text), Caret.Line]);
+  if Signature = ABar.Signature then
+    Exit;
+  ABar.Signature := Signature;
+  var Outline := Outlines.Outline(ABar.FileName, ABar.Editor.Text);
+  ABar.Filling := True;
+  try
+    { the types: the unit's classes, records, interfaces; first "(the unit)" for its routines }
+    var Names: TArray<string> := nil;
+    var Lines: TArray<Integer> := [Outline.Root.Line];
+    for var TypeNode in Outline.Types do
+      if TypeNode.Kind in [okClass, okRecord, okInterface] then
+      begin
+        Names := Names + [TypeNode.Name];
+        Lines := Lines + [TypeNode.Line];
+      end;
+    if string.Join(',', Names) <> string.Join(',', ABar.TypeNames) then
+    begin
+      ABar.TypeNames := Names;
+      ABar.Types.Items.Clear;
+      ABar.Types.Items.Add(if Outline.UnitName <> '' then Outline.UnitName else ExtractFileName(ABar.FileName));
+      for var Name in Names do
+        ABar.Types.Items.Add(Name);
+    end;
+    ABar.TypeLines := Lines;
+    { the caret's type: the one whose declaration or method body it is in }
+    var CaretLine := Caret.Line + 1;
+    var TypeIndex := -1;
+    for var Index := 0 to High(Names) do
+    begin
+      var TypeNode := Outline.FindType(Names[Index]);
+      if Assigned(TypeNode) and (TypeNode.Line <= CaretLine) and (TypeNode.EndLine >= CaretLine) then
+        TypeIndex := Index;
+    end;
+    var BodyLine := 0;
+    for var Index := 0 to Outline.Root.Count - 1 do
+    begin
+      var Body := Outline.Root[Index];
+      if (Body.Kind = okRoutine) and (Body.Line <= CaretLine) and (Body.EndLine >= CaretLine) then
+      begin
+        BodyLine := Body.Line;
+        if Pos('.', Body.Name) > 0 then
+          for var Named := 0 to High(Names) do
+            if SameText(Names[Named], Copy(Body.Name, 1, LastDelimiter('.', Body.Name) - 1)) then
+              TypeIndex := Named;
+      end;
+    end;
+    ABar.Types.ItemIndex := TypeIndex + 1;
+    FillNavMembers(ABar, TypeIndex);
+    ABar.Members.ItemIndex := -1;
+    for var Index := 0 to High(ABar.MemberLines) do
+      if (ABar.MemberLines[Index] = BodyLine) and (BodyLine > 0) then
+        ABar.Members.ItemIndex := Index;
+  finally
+    ABar.Filling := False;
+  end;
+end;
+
+procedure TNavBar.TypesChange(Sender: TObject);
+begin
+  if Filling then
+    Exit;
+  var Index := Types.ItemIndex;
+  TIdeShell(Shell).FillNavMembers(Self, Index - 1);
+  if (Index >= 0) and (Index <= High(TypeLines)) then
+  begin
+    Editor.TextPosition := GetPosition(1, TypeLines[Index] - 1);
+    Editor.SetFocus;
+  end;
+end;
+
+procedure TNavBar.MembersChange(Sender: TObject);
+begin
+  if Filling then
+    Exit;
+  var Index := Members.ItemIndex;
+  if (Index >= 0) and (Index <= High(MemberLines)) then
+  begin
+    Editor.TextPosition := GetPosition(1, MemberLines[Index] - 1);
+    Editor.SetFocus;
+  end;
+end;
+
 procedure TIdeShell.FindUnitCommand;
 begin
   var Editor := ActiveEditor;
@@ -6736,6 +6928,23 @@ begin
         var Tip := Shell.DeclarationTip(CompletionEditor, GetPosition(9, 11));
         Check('declaration tip', Tip.StartsWith('property TCircle.Radius: Integer') and Tip.Contains('Shapes.pas (5)'), Tip);
         CompletionEditor.Text := SavedShapes;
+      end;
+      { the navigation bar: the unit's types, the caret's method chosen }
+      var NavEditor := Shell.EditorForFile(ExtractFilePath(MainFile) + 'Shapes.pas');
+      if Assigned(NavEditor) and Assigned(Shell.NavBarOf(NavEditor)) then
+      begin
+        var SavedNav := NavEditor.Text;
+        NavEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+          '  TShape = class' + sLineBreak + '    procedure Draw;' + sLineBreak + '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak +
+          'implementation' + sLineBreak + 'procedure TShape.Draw;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+          'procedure TShape.Fill;' + sLineBreak + 'begin' + sLineBreak + '  Draw;' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        NavEditor.TextPosition := GetPosition(3, 14);
+        var Bar := Shell.NavBarOf(NavEditor);
+        Shell.UpdateNavBar(Bar);
+        Check('navigation bar', (Bar.Types.Items.Count = 2) and (Bar.Types.ItemIndex = 1) and (Bar.Members.Items.Count = 2) and
+          (Bar.Members.ItemIndex = 1) and Bar.Members.Items[1].StartsWith('Fill'),
+          Format('%d %d %d %d', [Bar.Types.Items.Count, Bar.Types.ItemIndex, Bar.Members.Items.Count, Bar.Members.ItemIndex]));
+        NavEditor.Text := SavedNav;
       end;
       { rename: TShape.Draw -> Render in its class, its body, a descendant's bare call, Main.Draw here and in another
         unit; another unit's own global Draw stays }

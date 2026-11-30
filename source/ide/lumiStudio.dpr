@@ -974,7 +974,7 @@ begin
   RegisterCommand('window.nextTab', function: string begin Result := 'Next Tab'; end,
     procedure(ACall: TCommandCall) begin Tabs.SelectNextPage(True); end, 'window', 'Ctrl+Tab', '', '', Self);
   RegisterCommand('window.previousTab', function: string begin Result := 'Previous Tab'; end,
-    procedure(ACall: TCommandCall) begin Tabs.SelectNextPage(False); end, 'window', 'Ctrl+Shift+Tab', '', '', Self);
+    procedure(ACall: TCommandCall) begin Tabs.SelectNextPage(False); end, 'window', 'Shift+Ctrl+Tab', '', '', Self);
   RegisterCommand('welcome.customize', function: string begin Result := 'Customize Welcome Page'; end,
     procedure(ACall: TCommandCall) begin CustomizeWelcome; end, 'view', '', '', '', Self);
   RegisterCommand('welcome.reload', function: string begin Result := 'Reload Welcome Page'; end,
@@ -7290,7 +7290,9 @@ begin
         HasSetting := HasSetting or ((Entry.Kind = ikSetting) and Entry.Text.StartsWith(PlainCaption(SRes(@SOptionsSnapLines))));
       end;
       Check('ide insight', HasSave and HasUnit and HasEdit and HasSetting and (FindCommand('ide.insight').Shortcut = 'Ctrl+.') and
-        (KeyShortcutText($BE, False, True, False) = 'Ctrl+.'), Format('%d entries', [Length(Insight)]));
+        (KeyShortcutText($BE, False, True, False) = 'Ctrl+.') and (KeyShortcutText($26, True, True, False) = 'Shift+Ctrl+Up') and
+        (KeyShortcutText($20, True, True, False) = 'Shift+Ctrl+Space') and (KeyShortcutText($09, False, True, False) = 'Ctrl+Tab'),
+        Format('%d entries', [Length(Insight)]));
       { the designer menu: every item is a command the IDE has }
       var MissingCommands := '';
       for var Entry in Shell.DesignMenuLayout do

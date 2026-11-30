@@ -284,6 +284,18 @@ begin
     $2E: Name := 'Del';
     $23: Name := 'End';
     Ord('0')..Ord('9'), Ord('A')..Ord('Z'): Name := Chr(AKey);
+    { the moving and other named keys (Alt+Up, Shift+Ctrl+Space, Ctrl+Tab) }
+    $09: Name := 'Tab';
+    $1B: Name := 'Esc';
+    $20: Name := 'Space';
+    $21: Name := 'PgUp';
+    $22: Name := 'PgDn';
+    $24: Name := 'Home';
+    $25: Name := 'Left';
+    $26: Name := 'Up';
+    $27: Name := 'Right';
+    $28: Name := 'Down';
+    $2D: Name := 'Ins';
     { the punctuation keys menus name: Ctrl+. (IDE Insight), Ctrl+/ (comment) }
     $BC: Name := ',';
     $BD: Name := '-';

@@ -18,5 +18,14 @@ begin
   Total := Twice(Total);
   Total := Total + 5;
   WriteLn(Total);
+  try
+    raise Exception.Create('on purpose');
+  except
+    on E: Exception do
+      WriteLn(E.Message);
+  end;
+  { --wait: long enough for a pause }
+  if ParamStr(1) = '--wait' then
+    Sleep(3000);
   ExitCode := Total;
 end.

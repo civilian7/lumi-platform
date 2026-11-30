@@ -7,7 +7,7 @@ program lumidbg;
                                       one JSON object a line
 
   Commands: {"cmd":"break","file":"X.pas","line":12}  {"cmd":"clear","file":..,"line":..}  {"cmd":"continue"}
-            {"cmd":"next"} (step over)  {"cmd":"step"} (step into)  {"cmd":"stack"}  {"cmd":"stop"}
+            {"cmd":"next"} (step over)  {"cmd":"step"} (step into)  {"cmd":"stack"}  {"cmd":"pause"}  {"cmd":"stop"}
   Events:   {"event":"breakpoint","file":..,"line":..,"verified":true}  {"event":"stopped","reason":..,"file":..,
             "line":..}  {"event":"stack","frames":[{"file":..,"line":..,"address":..}]}  {"event":"exception",
             "code":..,"address":..}  {"event":"output","text":..}  {"event":"exited","code":..}  {"event":"error",..}
@@ -64,6 +64,8 @@ type
     AReadMemory, AFunctionTable, AModuleBase, ATranslate: Pointer): LongBool; stdcall;
   TSymInitialize = function(AProcess: THandle; ASearchPath: PAnsiChar; AInvade: LongBool): LongBool; stdcall;
 
+function DebugBreakProcess(AProcess: THandle): LongBool; stdcall; external 'kernel32.dll';
+
 var
   Commands: TThreadList;
   EmitLock: TCriticalSection;
@@ -85,6 +87,11 @@ var
   { the breakpoint stepped over (its int3 written back after one instruction) }
   RearmAddress: UInt64;
   Finished: Boolean;
+  { the program's main thread (a pause shows its stack, not the break-in thread's) }
+  MainThreadId: Cardinal;
+  PauseAsked: Boolean;
+  { the status the stopped event is resumed with: an exception stopped on goes to the program on "continue" }
+  ResumeStatus: Cardinal = DBG_CONTINUE;
 
 procedure Emit(AObject: TJSONObject);
 begin
@@ -447,7 +454,9 @@ end;
 
 procedure Resume(AThreadId: Cardinal; AStatus: Cardinal);
 begin
-  ContinueDebugEvent(ProcessId, AThreadId, AStatus);
+  { $FFFFFFFF: resumed already (a pause) }
+  if AStatus <> $FFFFFFFF then
+    ContinueDebugEvent(ProcessId, AThreadId, AStatus);
 end;
 
 procedure HandleCommands;
@@ -470,7 +479,8 @@ begin
       begin
         Stopped := False;
         StepMode := smNone;
-        Resume(StopThread, DBG_CONTINUE);
+        Resume(StopThread, ResumeStatus);
+        ResumeStatus := DBG_CONTINUE;
       end;
     end
     else if (Name = 'next') or (Name = 'step') then
@@ -478,7 +488,16 @@ begin
       if Stopped then
       begin
         StartStep(if Name = 'next' then smOver else smInto);
-        Resume(StopThread, DBG_CONTINUE);
+        Resume(StopThread, ResumeStatus);
+        ResumeStatus := DBG_CONTINUE;
+      end;
+    end
+    else if Name = 'pause' then
+    begin
+      if not Stopped and (Process <> 0) then
+      begin
+        PauseAsked := True;
+        DebugBreakProcess(Process);
       end;
     end
     else if Name = 'stop' then
@@ -518,6 +537,7 @@ begin
       CREATE_PROCESS_DEBUG_EVENT:
         begin
           Process := Event.CreateProcessInfo.hProcess;
+          MainThreadId := Event.dwThreadId;
           MainThread := Event.CreateProcessInfo.hThread;
           Threads.AddOrSetValue(Event.dwThreadId, MainThread);
           LoadOffset := Int64(PtrUInt(Event.CreateProcessInfo.lpBaseOfImage)) - Int64(Lines.ImageBase);
@@ -571,6 +591,18 @@ begin
               Stopped := True;
               Continue;
             end;
+            if (Index < 0) and PauseAsked then
+            begin
+              { the break-in thread DebugBreakProcess made: the program stops; its main thread is the one shown }
+              PauseAsked := False;
+              Resume(Event.dwThreadId, DBG_CONTINUE);
+              StopThread := MainThreadId;
+              var Context := ThreadContext(ThreadOf(MainThreadId));
+              EmitStopped('pause', Context^.Rip);
+              { the event is resumed already: "continue" resumes nothing more }
+              ResumeStatus := $FFFFFFFF;
+              Continue;
+            end;
             if Index >= 0 then
             begin
               { back to the instruction, its byte restored; re-armed after one step unless it was a temporary one }
@@ -621,10 +653,18 @@ begin
           end
           else
           begin
-            { the program's own exception: told, then passed to it (its handlers, or its end) }
+            { the program's own exception: told; a first chance one of the program's (not the system's notices)
+              stops it, as Delphi does - "continue" then passes it to the program (its handlers, or its end) }
+            var Notice := (Code = $406D1388) or (Code = $40010006) or (Code = $4001000A) or (Code = $E06D7363);
             Emit(TJSONObject.Create(['event', 'exception', 'code', '$' + IntToHex(Code, 8), 'address', '$' + IntToHex(Address, 16),
               'firstChance', Event.Exception.dwFirstChance <> 0]));
             Status := DBG_EXCEPTION_NOT_HANDLED;
+            if (Event.Exception.dwFirstChance <> 0) and not Notice then
+            begin
+              EmitStopped('exception', Address);
+              ResumeStatus := DBG_EXCEPTION_NOT_HANDLED;
+              Continue;
+            end;
           end;
         end;
       EXIT_PROCESS_DEBUG_EVENT:

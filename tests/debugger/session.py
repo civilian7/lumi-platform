@@ -81,6 +81,13 @@ send({'cmd': 'next'})
 over_call = wait('stopped')
 check(over_call and over_call.get('line') in (19, 20), 'debugger: a step over a line', over_call and over_call.get('line'))
 send({'cmd': 'continue'})
+raised = wait('stopped')
+check(raised and raised.get('reason') == 'exception', 'debugger: stops at an exception', raised)
+send({'cmd': 'stack'})
+raised_stack = wait('stack')
+raised_lines = [f.get('line') for f in (raised_stack or {}).get('frames', []) if f.get('known') and f.get('file', '').endswith('Debuggee.pas')]
+check(raised_lines and raised_lines[0] == 22, 'debugger: the exception is raised on its line', raised_lines)
+send({'cmd': 'continue'})
 end = wait('exited')
 check(end and end.get('code') == 7, 'debugger: the program runs to its end', end)
 output = ''.join(e.get('text', '') for e in log if isinstance(e, dict) and e.get('event') == 'output')
@@ -89,4 +96,27 @@ try:
     debugger.wait(timeout=10)
 except subprocess.TimeoutExpired:
     debugger.kill()
+
+# a pause: the program waits three seconds (--wait); "pause" stops it, "continue" lets it end
+paused_run = subprocess.Popen([str(ROOT / 'bin' / 'lumidbg.exe'), 'run', str(EXE), '--wait'], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, text=True, encoding='utf-8', bufsize=1)
+debugger = paused_run
+events = queue.Queue()
+threading.Thread(target=read_events, daemon=True).start()
+wait('ready')
+send({'cmd': 'continue'})
+wait('stopped')                    # the exception
+send({'cmd': 'continue'})
+import time
+time.sleep(1)
+send({'cmd': 'pause'})
+paused = wait('stopped')
+check(paused and paused.get('reason') == 'pause', 'debugger: a pause', paused)
+send({'cmd': 'continue'})
+paused_end = wait('exited')
+check(paused_end and paused_end.get('code') == 7, 'debugger: runs on after a pause', paused_end)
+try:
+    paused_run.wait(timeout=10)
+except subprocess.TimeoutExpired:
+    paused_run.kill()
 sys.exit(failures)

@@ -1265,6 +1265,7 @@ begin
     Result := procedure begin SaveAll; BuildProject; if LastBuildOk then RunProgram; end
   else if AId = 'run.stepOver' then Result := procedure begin DebugStep(False); end
   else if AId = 'run.traceInto' then Result := procedure begin DebugStep(True); end
+  else if AId = 'run.pause' then Result := procedure begin if DebugRunning and not DebugPaused then DebugSend('{"cmd":"pause"}'); end
   else if AId = 'run.toggleBreakpoint' then Result := procedure begin ToggleBreakpoint; end
   else if AId = 'run.reset' then Result := procedure begin if DebugRunning then DebugStop else ResetProgram; end
   { Edit: the active editor (Delete on a design deletes its selection) }
@@ -6153,6 +6154,10 @@ begin
     else if Kind = 'stopped' then
     begin
       DebugPaused := True;
+      if Event.S['reason'] = 'exception' then
+        Log(SRes(@SDebugStoppedException))
+      else if Event.S['reason'] = 'pause' then
+        Log(SRes(@SDebugPaused));
       ExecutionLine := Event.I['line'];
       ExecutionFile := Event.S['file'];
       { the unit: the project's file of that name (the line table may hold another path) }
@@ -6191,6 +6196,21 @@ begin
         CallStackPlaces := CallStackPlaces + [Place];
         CallStack.Items.Add(if Frame.B['known'] then Format('%s(%d)', [ExtractFileName(Place.FileName), Place.Line]) else Frame.S['address']);
       end;
+      { stopped where the project has no source (an exception in the RTL, a pause): its first frame in the project }
+      if DebugPaused and not FileExists(ExecutionFile) then
+        for var Place in CallStackPlaces do
+          if FileExists(Place.FileName) and SameText(Copy(Place.FileName, 1, Length(FFolder)), FFolder) and (Place.Line > 0) then
+          begin
+            ExecutionFile := Place.FileName;
+            ExecutionLine := Place.Line;
+            var Editor := OpenFile(Place.FileName);
+            if Assigned(Editor) then
+            begin
+              Editor.TextPosition := GetPosition(1, Place.Line - 1);
+              Editor.Invalidate;
+            end;
+            Break;
+          end;
       ShowBottomPanel('callstack');
     end
     else if Kind = 'output' then

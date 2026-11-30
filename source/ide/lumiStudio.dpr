@@ -4810,6 +4810,19 @@ begin
     ParameterHintWindow.ReleaseHandle;
 end;
 
+{ the editor's lines as an array to change, then back into the editor (the caret put at ACaret) }
+function EditorLines(AEditor: TSCCodeEditor): TArray<string>;
+begin
+  Result := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+end;
+
+procedure SetEditorLines(AEditor: TSCCodeEditor; const ALines: TArray<string>; const ACaret: TTextEditorTextPosition);
+begin
+  AEditor.Text := string.Join(sLineBreak, ALines);
+  if ACaret.Line < AEditor.Lines.Count then
+    AEditor.TextPosition := ACaret;
+end;
+
 function TIdeShell.UnitsDeclaring(AEditor: TSCCodeEditor; const AName: string): TArray<string>;
 
   procedure Add(const AUnit: string);
@@ -4889,22 +4902,23 @@ begin
         if InAt > 0 then
           After := InAt + Length(Last.Detail);
       end;
-      AEditor.TextPosition := GetPosition(After, Last.Line - 1);
-      AEditor.SelectedText := ', ' + AUnit;
+      var Lines := EditorLines(AEditor);
+      Lines[Last.Line - 1] := Copy(LineText, 1, After - 1) + ', ' + AUnit + Copy(LineText, After, MaxInt);
+      SetEditorLines(AEditor, Lines, Caret);
     end
     else
     begin
       { no clause: one after "implementation" (a unit) or after the program's first line }
+      var Lines := EditorLines(AEditor);
       var InsertAfter := 0;
-      for var Index := 0 to AEditor.Lines.Count - 1 do
-        if SameText(Trim(AEditor.Lines[Index]), 'implementation') then
+      for var Index := 0 to High(Lines) do
+        if SameText(Trim(Lines[Index]), 'implementation') then
           InsertAfter := Index;
       if (InsertAfter = 0) and (Outline.UnitKind <> 'unit') then
         InsertAfter := Outline.Root.Line - 1;
-      AEditor.TextPosition := GetPosition(Length(AEditor.Lines[InsertAfter]) + 1, InsertAfter);
-      AEditor.SelectedText := sLineBreak + sLineBreak + 'uses' + sLineBreak + '  ' + AUnit + ';';
+      Insert(['', 'uses', '  ' + AUnit + ';'], Lines, InsertAfter + 1);
+      SetEditorLines(AEditor, Lines, if Caret.Line > InsertAfter then GetPosition(Caret.Char, Caret.Line + 3) else Caret);
     end;
-    AEditor.TextPosition := Caret;
     Result := True;
   finally
     Outline.Free;
@@ -5177,19 +5191,6 @@ begin
     if Chain <> '' then
       Exit(ChainTypeOf(AEditor, Chain, LineIndex + 1));
   end;
-end;
-
-{ the editor's lines as an array to change, then back into the editor (the caret put at ACaret) }
-function EditorLines(AEditor: TSCCodeEditor): TArray<string>;
-begin
-  Result := AEditor.Text.Replace(#13#10, #10).Split([#10]);
-end;
-
-procedure SetEditorLines(AEditor: TSCCodeEditor; const ALines: TArray<string>; const ACaret: TTextEditorTextPosition);
-begin
-  AEditor.Text := string.Join(sLineBreak, ALines);
-  if ACaret.Line < AEditor.Lines.Count then
-    AEditor.TextPosition := ACaret;
 end;
 
 function TIdeShell.DeclareVariable(AEditor: TSCCodeEditor; const AName, AType: string): Boolean;
@@ -5822,11 +5823,9 @@ begin
     end;
   end;
   { the end, under the caret's line; the caret stays where it is }
-  var LineText := AEditor.Lines[Caret.Line];
-  { the editor's columns count from 1: after the line's last character }
-  AEditor.TextPosition := GetPosition(Length(LineText) + 1, Caret.Line);
-  AEditor.SelectedText := sLineBreak + Indent + 'end;';
-  AEditor.TextPosition := Caret;
+  var Lines := EditorLines(AEditor);
+  Insert(Indent + 'end;', Lines, Caret.Line + 1);
+  SetEditorLines(AEditor, Lines, Caret);
   Result := True;
 end;
 

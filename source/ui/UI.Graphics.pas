@@ -342,7 +342,8 @@ begin
     if (GFormats[I].Size = S.FontSize) and (GFormats[I].Weight = S.FontWeight) and (GFormats[I].Family = S.FontFamily) then
       Exit(GFormats[I].Format);
   U := InstalledFamily(S.FontFamily);
-  if Failed(DWriteFactory.CreateTextFormat(PWideChar(U), nil, DWRITE_FONT_WEIGHT(S.FontWeight), DWRITE_FONT_STYLE_NORMAL,
+  { weight 0 (a style made with Default(TStyle)): DirectWrite takes 1..999 only - the normal one }
+  if Failed(DWriteFactory.CreateTextFormat(PWideChar(U), nil, DWRITE_FONT_WEIGHT(if S.FontWeight <= 0 then 400 else S.FontWeight), DWRITE_FONT_STYLE_NORMAL,
     DWRITE_FONT_STRETCH_NORMAL, S.FontSize, 'ko-kr', Result)) then
     raise Exception.Create('CreateTextFormat failed for ' + S.FontFamily);
   Result.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);

@@ -58,6 +58,17 @@ type
   end;
   TComponentEditorClass = class of TComponentEditor;
 
+  { a non-visual component on the design surface (Delphi's 28 x 28 icon): the designer's own control, never in
+    the form file; where it is goes to the component's DesignInfo (low word left, high word top, as Delphi) }
+  TComponentTile = class(TControl)
+  private
+    FComponent: TComponent;
+  public
+    constructor CreateFor(AComponent: TComponent);
+    procedure Paint(ACanvas: TCanvas); override;
+    property Component: TComponent read FComponent;
+  end;
+
   TFormDesigner = class(TDesigner)
   private
     FForm: TWinControl;
@@ -85,7 +96,8 @@ type
     FDesigned: TDesignedForm;
     FOnSelect: TNotifyEvent;
     FOnDefaultAction: TNotifyEvent;
-    FPlaceClass: TControlClass;
+    FPlaceClass: TComponentClass;
+    FTiles: TList;
     { the selection beyond FSelected (Shift+click, a band): moved and deleted with it }
     FExtra: TList;
     FExtraStarts: TArray<Single>;
@@ -130,6 +142,13 @@ type
     property Selection[AIndex: Integer]: TControl read GetSelection;
     { a new component of AClass on AParent (the form when nil), at X, Y }
     function AddControl(AClass: TControlClass; AParent: TControl; X, Y: Single): TControl;
+    { a non-visual component (owned by the form, named as Delphi: Timer1) and its tile at X, Y; the tile selected }
+    function AddComponent(AClass: TComponentClass; X, Y: Single): TComponent;
+    { the component a selected control stands for: a tile's component, else the control itself }
+    function ComponentOf(AControl: TControl): TComponent;
+    { the tiles again for the form's non-visual components (after its text was loaded anew) }
+    procedure RefreshTiles;
+    function TileOf(AComponent: TComponent): TComponentTile;
     { False when nothing is selected or it is inherited }
     function DeleteSelected: Boolean;
     function IsInherited(AComponent: TComponent): Boolean;
@@ -185,7 +204,8 @@ type
     { a double click on a component: the host's default action (Delphi: its default event's handler) }
     property OnDefaultAction: TNotifyEvent read FOnDefaultAction write FOnDefaultAction;
     { a class picked in a palette: the next click on the form places one there (and clears it) }
-    property PlaceClass: TControlClass read FPlaceClass write FPlaceClass;
+    { the palette's class to place on the next click: a control, or a non-visual component (a tile) }
+    property PlaceClass: TComponentClass read FPlaceClass write FPlaceClass;
   end;
 
 { the editor for AClass and its descendants (a later, closer registration wins) }
@@ -223,6 +243,8 @@ begin
   FInherited.Sorted := True;
   for var Name in BaseFormComponentNames(AForm.ClassType) do
     FInherited.Add(Name);
+  FTiles := TList.Create;
+  RefreshTiles;
 end;
 
 constructor TFormDesigner.CreateDesigned(ADesigned: TDesignedForm);
@@ -239,10 +261,15 @@ begin
   FInherited.Sorted := True;
   for var Name in ADesigned.InheritedNames do
     FInherited.Add(Name);
+  FTiles := TList.Create;
+  RefreshTiles;
 end;
 
 destructor TFormDesigner.Destroy;
 begin
+  for var Index := 0 to FTiles.Count - 1 do
+    TObject(FTiles[Index]).Free;
+  FTiles.Free;
   FInherited.Free;
   FExtra.Free;
   inherited Destroy;
@@ -253,10 +280,91 @@ begin
   Result := if FGrid > 0 then Round(AValue / FGrid) * FGrid else AValue;
 end;
 
+const
+  TileSize = 28;
+  TileBack: TStyleColor = (Rgb: $FFFFFF; A: 1);
+  TileBorder: TStyleColor = (Rgb: $8A8A8A; A: 1);
+  TileText: TStyleColor = (Rgb: $404040; A: 1);
+
+constructor TComponentTile.CreateFor(AComponent: TComponent);
+begin
+  inherited Create(nil);
+  FComponent := AComponent;
+  var Place := AComponent.DesignInfo;
+  SetBounds(Place and $FFFF, (Place shr 16) and $FFFF, TileSize, TileSize);
+end;
+
+procedure TComponentTile.Paint(ACanvas: TCanvas);
+begin
+  ACanvas.FillRect(0, 0, Width, Height, TileBack, 3);
+  ACanvas.FrameRect(0, 0, Width, Height, TileBorder, 1, 3);
+  { its class in short (TTimer: Ti), the palette's picture is the IDE's }
+  var Short := FComponent.ClassName;
+  if Short.StartsWith('T') then
+    Short := Short.Substring(1);
+  Short := Copy(Short, 1, 2);
+  var Style := Default(TStyle);
+  Style.Color := TileText;
+  Style.FontFamily := 'Segoe UI';
+  Style.FontSize := 11;
+  Style.FontWeight := 600;
+  Style.TextAlign := txCenter;
+  ACanvas.DrawText(Short, 0, 0, Width, Height, Style);
+end;
+
+function TFormDesigner.TileOf(AComponent: TComponent): TComponentTile;
+begin
+  for var Index := 0 to FTiles.Count - 1 do
+    if TComponentTile(FTiles[Index]).Component = AComponent then
+      Exit(TComponentTile(FTiles[Index]));
+  Result := nil;
+end;
+
+procedure TFormDesigner.RefreshTiles;
+begin
+  for var Index := 0 to FTiles.Count - 1 do
+    TObject(FTiles[Index]).Free;
+  FTiles.Clear;
+  for var Index := 0 to FForm.ComponentCount - 1 do
+  begin
+    var Component := FForm.Components[Index];
+    if (Component is TControl) or (Component.Name = '') then
+      Continue;
+    var Tile := TComponentTile.CreateFor(Component);
+    Tile.Parent := FForm;
+    FTiles.Add(Tile);
+  end;
+end;
+
+function TFormDesigner.ComponentOf(AControl: TControl): TComponent;
+begin
+  Result := if AControl is TComponentTile then TComponentTile(AControl).Component else AControl;
+end;
+
+function TFormDesigner.AddComponent(AClass: TComponentClass; X, Y: Single): TComponent;
+begin
+  var Base := AClass.ClassName;
+  if Base.StartsWith('T') then
+    Base := Base.Substring(1);
+  var Number := 1;
+  while FForm.FindComponent(Base + IntToStr(Number)) <> nil do
+    Inc(Number);
+  Result := AClass.Create(FForm);
+  Result.Name := Base + IntToStr(Number);
+  var Left := Max(0, Round(Snap(X)));
+  var Top := Max(0, Round(Snap(Y)));
+  Result.DesignInfo := LongInt((Top shl 16) or (Left and $FFFF));
+  var Tile := TComponentTile.CreateFor(Result);
+  Tile.Parent := FForm;
+  FTiles.Add(Tile);
+  Select(Tile);
+  NotifyChange;
+end;
+
 function TFormDesigner.DesignedControl(AControl: TControl): TControl;
 begin
   Result := AControl;
-  while Assigned(Result) and (Result <> FForm) and (Result.Owner <> FForm) do
+  while Assigned(Result) and (Result <> FForm) and (Result.Owner <> FForm) and not (Result is TComponentTile) do
     Result := Result.Parent;
   if Result = nil then
     Result := FForm;
@@ -264,6 +372,8 @@ end;
 
 function TFormDesigner.IsInherited(AComponent: TComponent): Boolean;
 begin
+  if AComponent is TComponentTile then
+    AComponent := TComponentTile(AComponent).Component;
   Result := (AComponent <> nil) and (AComponent.Name <> '') and (FInherited.IndexOf(AComponent.Name) >= 0);
 end;
 
@@ -648,6 +758,11 @@ end;
 
 procedure TFormDesigner.NotifyChange;
 begin
+  for var Index := 0 to FTiles.Count - 1 do
+  begin
+    var Tile := TComponentTile(FTiles[Index]);
+    Tile.Component.DesignInfo := LongInt((Max(0, Round(Tile.Top)) shl 16) or (Max(0, Round(Tile.Left)) and $FFFF));
+  end;
   FForm.RequestPaint;
   if Assigned(FOnChange) then
     FOnChange(Self);
@@ -895,7 +1010,13 @@ begin
           Top := Top - OriginY;
           Into := Container;
         end;
-        var Added := AddControl(Placed, Into, Left, Top);
+        if not Placed.InheritsFrom(TControl) then
+        begin
+          { a non-visual component: a tile where it was clicked, on the form }
+          AddComponent(Placed, if X < FDragX then X else FDragX, if Y < FDragY then Y else FDragY);
+          Exit;
+        end;
+        var Added := AddControl(TControlClass(Placed), Into, Left, Top);
         if (Abs(X - FDragX) >= FGrid) and (Abs(Y - FDragY) >= FGrid) then
         begin
           Added.SetBounds(Added.Left, Added.Top, Snap(Abs(X - FDragX)), Snap(Abs(Y - FDragY)));
@@ -1217,6 +1338,13 @@ begin
       begin
         var Current := TControl(Pending[Pending.Count - 1]);
         Pending.Delete(Pending.Count - 1);
+        if (Current is TComponentTile) and (Doomed.IndexOf(Current) < 0) then
+        begin
+          if IsInherited(Current) then
+            Exit(False);
+          Doomed.Add(Current);
+          Continue;
+        end;
         if (Current.Owner = FForm) and (Doomed.IndexOf(Current) < 0) then
         begin
           if IsInherited(Current) then
@@ -1233,7 +1361,15 @@ begin
     Select(nil);
     { the innermost first: a parent never outlives the children it frees }
     for var Index := Doomed.Count - 1 downto 0 do
-      TControl(Doomed[Index]).Free;
+      if TObject(Doomed[Index]) is TComponentTile then
+      begin
+        var Tile := TComponentTile(Doomed[Index]);
+        FTiles.Remove(Tile);
+        Tile.Component.Free;
+        Tile.Free;
+      end
+      else
+        TControl(Doomed[Index]).Free;
   finally
     Doomed.Free;
   end;
@@ -1414,7 +1550,8 @@ end;
 
 procedure TFormDesigner.PaintBackground(AControl: TControl; ACanvas: TCanvas);
 begin
-  if not FGridVisible or (FGrid <= 0) then
+  { the grid is the form's: a panel or a group box paints its own background over it (Delphi) }
+  if not FGridVisible or (FGrid <= 0) or (AControl <> FForm) then
     Exit;
   { a dot every 8 units at least (a 4-unit snap shows every other one), as Delphi's 8 }
   var Step := FGrid;
@@ -1453,6 +1590,18 @@ begin
       Control.FormOrigin(Left, Top);
       ACanvas.FrameRect(Left - 1, Top - 1, Control.Width + 2, Control.Height + 2, InheritedColor);
     end;
+  { the non-visual components' names under their tiles (Delphi's captions) }
+  for var Index := 0 to FTiles.Count - 1 do
+  begin
+    var Tile := TComponentTile(FTiles[Index]);
+    var NameStyle := Default(TStyle);
+    NameStyle.Color := TileText;
+    NameStyle.FontFamily := 'Segoe UI';
+    NameStyle.FontSize := 11;
+    NameStyle.FontWeight := 400;
+    NameStyle.TextAlign := txCenter;
+    ACanvas.DrawText(Tile.Component.Name, Tile.Left - 40, Tile.Top + Tile.Height, Tile.Width + 80, 16, NameStyle);
+  end;
   { the snap lines that hold now }
   var GuideIndex := 0;
   while GuideIndex + 3 <= High(FGuides) do

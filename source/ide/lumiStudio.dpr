@@ -1070,7 +1070,7 @@ begin
       end;
       ACall.ResultDoc := JsonObjectOf(['file', Design.FileName, 'class', Design.Designed.FormClassName, 'caption', Design.Surface.Caption,
         'width', Design.Surface.Width, 'height', Design.Surface.Height, 'components', Components,
-        'selected', if Assigned(Design.Designer.Selected) then Design.Designer.Selected.Name else '',
+        'selected', if Assigned(Design.Designer.Selected) then Design.Designer.ComponentOf(Design.Designer.Selected).Name else '',
         'modified', Design.Modified]);
     end, 'designer', '', '', '', Self);
   RegisterCommand('designer.select', function: string begin Result := 'Select a component'; end,
@@ -1091,10 +1091,14 @@ begin
       if Design = nil then
         raise Exception.Create('no form is open in the designer');
       var ComponentClass := GetClass(ACall.ArgText('class'));
-      if not Assigned(ComponentClass) or not ComponentClass.InheritsFrom(UI.Controls.TControl) then
-        raise Exception.CreateFmt('no control class %s', [ACall.ArgText('class')]);
-      var Added := Design.Designer.AddControl(UI.Controls.TControlClass(ComponentClass), nil, ACall.ArgInt('x', 16), ACall.ArgInt('y', 16));
-      ACall.Result := Added.Name;
+      if not Assigned(ComponentClass) or not ComponentClass.InheritsFrom(TComponent) then
+        raise Exception.CreateFmt('no component class %s', [ACall.ArgText('class')]);
+      if ComponentClass.InheritsFrom(UI.Controls.TControl) then
+        ACall.Result := Design.Designer.AddControl(UI.Controls.TControlClass(ComponentClass), nil, ACall.ArgInt('x', 16),
+          ACall.ArgInt('y', 16)).Name
+      else
+        { a non-visual one: its tile there }
+        ACall.Result := Design.Designer.AddComponent(TComponentClass(ComponentClass), ACall.ArgInt('x', 16), ACall.ArgInt('y', 16)).Name;
     end, 'designer', '', '', '{"type":"object","properties":{"class":{"type":"string"},"x":{"type":"integer"},"y":{"type":"integer"}},"required":["class"]}', Self);
   RegisterCommand('designer.setProperty', function: string begin Result := 'Set a property'; end,
     procedure(ACall: TCommandCall)
@@ -2274,7 +2278,7 @@ end;
 function TIdeShell.DesignVerbs(ADesign: TDesign): TArray<string>;
 begin
   Result := nil;
-  var Editor := GetComponentEditor(ADesign.Designer.Selected, ADesign.Designer);
+  var Editor := GetComponentEditor(ADesign.Designer.ComponentOf(ADesign.Designer.Selected), ADesign.Designer);
   if Editor = nil then
     Exit;
   try
@@ -3387,7 +3391,7 @@ begin
     if Design.Showing then
     begin
       LastDesign := Design;
-      Inspector.Component := Design.Designer.Selected;
+      Inspector.Component := Design.Designer.ComponentOf(Design.Designer.Selected);
       RefreshStructure;
     end
     else
@@ -3592,13 +3596,13 @@ begin
   begin
     var Objects: TArray<TObject> := nil;
     for var Index := 0 to Designer.SelectionCount - 1 do
-      Objects := Objects + [TObject(Designer.Selection[Index])];
+      Objects := Objects + [TObject(Designer.ComponentOf(Designer.Selection[Index]))];
     Inspector.SetObjects(Objects);
     InspectedCount := Length(Objects);
   end
   else
   begin
-    Inspector.Component := Designer.Selected;
+    Inspector.Component := Designer.ComponentOf(Designer.Selected);
     InspectedCount := 1;
   end;
   FillInstances;
@@ -3728,7 +3732,7 @@ begin
       Design := Open;
   if (Design = nil) or (Design.Designer.Selected = nil) then
     Exit;
-  var Component: TComponent := Design.Designer.Selected;
+  var Component: TComponent := Design.Designer.ComponentOf(Design.Designer.Selected);
   { a component editor with verbs: its Edit (Delphi) }
   var Editor := GetComponentEditor(Component, Design.Designer);
   if Assigned(Editor) then
@@ -3782,9 +3786,10 @@ end;
 
 procedure TIdeShell.PalettePick(ASender: TObject; AClass: TClass);
 begin
-  if (LastDesign = nil) or not Assigned(AClass) or not AClass.InheritsFrom(UI.Controls.TControl) then
+  if (LastDesign = nil) or not Assigned(AClass) or not AClass.InheritsFrom(TComponent) then
     Exit;
-  LastDesign.Designer.PlaceClass := UI.Controls.TControlClass(AClass);
+  { a control, or a non-visual component (a tile on the form) }
+  LastDesign.Designer.PlaceClass := TComponentClass(AClass);
   Palette.Used(AClass);
 end;
 
@@ -7652,6 +7657,19 @@ begin
         Design.Designer.Select(NameEdit);
         Check('design inspector', Shell.Inspector.Component = NameEdit, 'the inspector follows the selection');
         { the designer through commands: add, a property, the form text }
+        { a non-visual component: a tile, the inspector on the timer, its place in the form text; then gone again }
+        var TimerName := ExecuteCommand('designer.add', '{"class":"TTimer","x":200,"y":120}');
+        { painted with its tile and name under it (a weight-0 style once failed here) }
+        Shell.LastDesign.Surface.RequestPaint;
+        Pump;
+        var TimerText := ExecuteCommand('designer.formText');
+        var TimerInspected := Assigned(Shell.Inspector.Component) and (Shell.Inspector.Component.ClassName = 'TTimer');
+        var TileShown := Shell.LastDesign.Designer.Selected is TComponentTile;
+        var TimerGone := Shell.LastDesign.Designer.DeleteSelected and (Shell.LastDesign.Surface.FindComponent('Timer1') = nil);
+        Check('non-visual component', (TimerName.Trim(['"']) = 'Timer1') and (Pos('Timer1: TTimer', TimerText) > 0) and
+          (Pos('DesignPosition = (200, 120)', TimerText) > 0) and TimerInspected and TileShown and TimerGone,
+          Format('name=%s inspected=%s tile=%s gone=%s text=%s', [TimerName, BoolToStr(TimerInspected, True), BoolToStr(TileShown, True),
+          BoolToStr(TimerGone, True), Copy(TimerText, Pos('Timer1', TimerText), 120)]));
         var AddedName := ExecuteCommand('designer.add', '{"class":"TLabel","x":16,"y":100}');
         ExecuteCommand('designer.setProperty', '{"component":"Label1","property":"Caption","value":"주소"}');
         var FormText := ExecuteCommand('designer.formText');

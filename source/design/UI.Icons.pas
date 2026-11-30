@@ -11,7 +11,7 @@ interface
 implementation
 
 uses
-  SysUtils, UI.FormFile, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Grids;
+  SysUtils, UI.FormFile, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Grids, UI.Timers;
 
 {$embedstr LabelIcon 'icons\Label.svg'}
 {$embedstr EditIcon 'icons\Edit.svg'}
@@ -23,6 +23,7 @@ uses
 {$embedstr ImageIcon 'icons\Image.svg'}
 {$embedstr GridIcon 'icons\Grid.svg'}
 {$embedstr TitleBarIcon 'icons\TitleBar.svg'}
+{$embedstr TimerIcon 'icons\Timer.svg'}
 
 { $embedstr gives the file's bytes, one character each: the text is their UTF-8 }
 function Utf8Text(const AEmbedded: string): string;
@@ -45,5 +46,6 @@ initialization
   RegisterFormClassIcon(TImage, Utf8Text(ImageIcon));
   RegisterFormClassIcon(TGrid, Utf8Text(GridIcon));
   RegisterFormClassIcon(TTitleBar, Utf8Text(TitleBarIcon));
+  RegisterFormClassIcon(TTimer, Utf8Text(TimerIcon));
 
 end.

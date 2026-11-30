@@ -36,6 +36,9 @@ type
 
 implementation
 
+uses
+  UI.FormFile;
+
 const
   TimerWindowClass = 'Lumi.TimerWindow';
 
@@ -145,5 +148,9 @@ begin
   FOnTimer := AValue;
   Start;
 end;
+
+initialization
+  { the palette's System page, as Delphi's }
+  RegisterFormClasses([TTimer], 'System');
 
 end.

@@ -951,6 +951,21 @@ begin
     Exit;
   end;
 
+  { a non-visual component's place on the design surface: DesignPosition = (x, y) (Delphi's DesignInfo) }
+  if SameText(AName, 'DesignPosition') and AClass.InheritsFrom(TComponent) and (GetPropInfo(AClass, 'Left') = nil) then
+  begin
+    if (AProp.Kind <> vkTuple) or (AProp.Items.Count <> 2) then
+    begin
+      Error(AProp.Line, AProp.Col, 'LUMI1003', Format('%s.%s expects (x, y)', [Owner, AName]));
+      Exit;
+    end;
+    var PlaceX := StrToIntDef(TPropNode(AProp.Items[0]).Value, 0);
+    var PlaceY := StrToIntDef(TPropNode(AProp.Items[1]).Value, 0);
+    if Apply and Assigned(AInstance) then
+      TComponent(AInstance).DesignInfo := LongInt((PlaceY shl 16) or (PlaceX and $FFFF));
+    Exit;
+  end;
+
   { Bounds = (x, y, w, h), ClientSize = (w, h) }
   var Bundle := BundleProps(AClass, AName);
   if Assigned(Bundle) then
@@ -1846,6 +1861,10 @@ begin
     finally
       Fresh.Free;
     end;
+    { a non-visual component: where the designer shows it }
+    if (GetPropInfo(Component, 'Left') = nil) and (Component.DesignInfo <> 0) then
+      Output.Add(Format('%sDesignPosition = (%d, %d)', [Pad(AIndent + 1), Component.DesignInfo and $FFFF,
+        (Component.DesignInfo shr 16) and $FFFF]));
     WriteChildren(Component, APrototypeRoot, AIndent + 1);
     Output.Add(Pad(AIndent) + '}');
   end;

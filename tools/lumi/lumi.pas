@@ -533,6 +533,90 @@ begin
   end;
 end;
 
+// a FPC RTL source with its include files (the $i and $include directives) put in place, a few levels deep:
+// the interface's declarations are in them (classes.pp's TStringList is in classesh.inc)
+function ExpandIncludes(const AFile: string; const ADirs: array of string; ADepth: Integer): string;
+begin
+  Result := '';
+  var Lines := TStringList.Create;
+  try
+    try
+      Lines.LoadFromFile(AFile);
+    except
+      Exit;
+    end;
+    for var Line in Lines do
+    begin
+      var Code := Trim(Line);
+      var Lower := LowerCase(Code);
+      if (ADepth < 4) and (Lower.StartsWith('{$i ') or Lower.StartsWith('{$include ')) and Code.EndsWith('}') then
+      begin
+        var Name := Trim(Copy(Code, Pos(' ', Code) + 1, Length(Code) - Pos(' ', Code) - 1));
+        if Pos('%', Name) = 0 then
+        begin
+          var Found := '';
+          var Candidates: TArray<string> := [ExtractFilePath(AFile)];
+          for var Dir in ADirs do
+            Candidates := Candidates + [Dir];
+          for var Dir in Candidates do
+            if Found = '' then
+              for var Ext in ['', '.inc', '.pp', '.pas'] do
+                if (Found = '') and FileExists(IncludeTrailingPathDelimiter(Dir) + Name + Ext) then
+                  Found := IncludeTrailingPathDelimiter(Dir) + Name + Ext;
+          if Found <> '' then
+          begin
+            Result := Result + ExpandIncludes(Found, ADirs, ADepth + 1) + #10;
+            Continue;
+          end;
+        end;
+      end;
+      Result := Result + Line + #10;
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+
+{ the RTL units in rtl.dpk that programs use by name (not windows, messages: the Win32.* bindings are those),
+  from the toolchain's sources, under the names the platform's code writes }
+procedure IndexRtl(AOut: TStrings);
+const
+  Names: array[0..11] of string = ('SysUtils', 'Classes', 'Types', 'TypInfo', 'Rtti', 'Generics.Defaults',
+    'Generics.Collections', 'Math', 'SyncObjs', 'System.Threading', 'Contnrs', 'Variants');
+begin
+  var Root := IncludeTrailingPathDelimiter(ExpandFileName(IncludeTrailingPathDelimiter(ToolchainDir) + '..'));
+  var Dirs: TArray<string> := [Root + 'rtl\win64', Root + 'rtl\win', Root + 'rtl\objpas', Root + 'rtl\objpas\classes',
+    Root + 'rtl\objpas\sysutils', Root + 'rtl\inc', Root + 'rtl\x86_64', Root + 'packages\rtl-generics\src',
+    Root + 'packages\rtl-objpas\src\inc', Root + 'packages\fcl-base\src', Root + 'rtl\objpas\common'];
+  for var UnitName in Names do
+  begin
+    var Source := '';
+    for var Dir in Dirs do
+      for var Ext in ['.pp', '.pas'] do
+        if (Source = '') and FileExists(IncludeTrailingPathDelimiter(Dir) + LowerCase(UnitName) + Ext) then
+          Source := IncludeTrailingPathDelimiter(Dir) + LowerCase(UnitName) + Ext;
+    if Source = '' then
+      Continue;
+    var Found := TStringList.Create;
+    try
+      IndexInterface(ExpandIncludes(Source, Dirs, 0), UnitName, Found);
+      { the FPC sources' directives and modifiers met where a name was looked for are not names }
+      var Words := ',ABSTRACT,SEALED,STATIC,OVERLOAD,OVERRIDE,VIRTUAL,DYNAMIC,PRIVATE,PUBLIC,PROTECTED,PUBLISHED,STRICT,' +
+        'INLINE,REINTRODUCE,DEPRECATED,PLATFORM,EXPERIMENTAL,BEGIN,END,CONST,VAR,OUT,READ,WRITE,DEFAULT,PROPERTY,' +
+        'CONSTRUCTOR,DESTRUCTOR,OPERATOR,GENERIC,SPECIALIZE,CDECL,STDCALL,REGISTER,EXTERNAL,FORWARD,ASSEMBLER,' +
+        'NAME,INDEX,MESSAGE,FINAL,HELPER,FOR,OF,IN,IS,AS,NIL,TRUE,FALSE,AND,OR,NOT,XOR,DIV,MOD,SHL,SHR,THEN,DO,';
+      for var S in Found do
+      begin
+        var Name := UpperCase(Copy(S, 1, Pos(#9, S) - 1));
+        if Pos(',' + Name + ',', Words) = 0 then
+          AOut.Add(Name + Copy(S, Pos(#9, S), MaxInt));
+      end;
+    finally
+      Found.Free;
+    end;
+  end;
+end;
+
 procedure IndexDir(const ADir, APrefix: string; AOut: TStrings);
 var
   SR: TSearchRec;
@@ -675,6 +759,7 @@ begin
     IndexDir(PlatformDir + 'source\data', '', Index);
     IndexDir(PlatformDir + 'source\rtl\win32', '', Index);
     IndexDir(PlatformDir + 'source\net', '', Index);
+    IndexRtl(Index);
     Index.Sorted := True;
     Index.Duplicates := dupIgnore;
     Index.WriteBOM := False;

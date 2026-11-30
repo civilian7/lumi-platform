@@ -92,6 +92,8 @@ resourcestring
   SSurroundWith = '둘러싸기:';
   SMacroRecord = '매크로 기록 시작/끝 (Shift+Ctrl+R)';
   SMacroPlay = '매크로 재생 (Shift+Ctrl+P)';
+  SQuickFix = '빠른 수정 (Alt+Enter)';
+  SQuickFixUses = 'uses 에 %s 넣기';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -218,7 +220,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..183] of TSCResStringItem = (
+  IdeStringItems: array[0..185] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -295,6 +297,8 @@ const
     (Res: @SSurroundWith; Name: 'SSurroundWith'),
     (Res: @SMacroRecord; Name: 'SMacroRecord'),
     (Res: @SMacroPlay; Name: 'SMacroPlay'),
+    (Res: @SQuickFix; Name: 'SQuickFix'),
+    (Res: @SQuickFixUses; Name: 'SQuickFixUses'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

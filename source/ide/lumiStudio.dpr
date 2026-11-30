@@ -497,6 +497,11 @@ type
       they use become parameters (var when they are assigned). One undo step }
     function ExtractMethod(AEditor: TSCCodeEditor; const AName: string): Boolean;
     procedure ExtractMethodCommand;
+    { Alt+Enter: what can be done for the name at the caret - "uses:<Unit>" for each unit that declares it,
+      "var" and "field" (declare it); the menu runs the chosen one }
+    function QuickFixes(AEditor: TSCCodeEditor): TArray<string>;
+    procedure ApplyQuickFix(AEditor: TSCCodeEditor; const AFix: string);
+    procedure QuickFixCommand;
     { Delphi's Extract Resource String: the quoted text at the caret becomes a resourcestring of the unit's
       implementation (its section when it has one), the text replaced by the name }
     function StringLiteralAt(AEditor: TSCCodeEditor; out AStart, AStop: Integer): string;
@@ -1215,6 +1220,8 @@ begin
       ACall.Result := DesktopText;
     end, 'ide', '', '', '{"type":"object","properties":{"layout":{"type":"string"}}}', Self);
   { the editing aids without a menu of their own: in IDE Insight (Ctrl+.) by name }
+  RegisterCommand('edit.quickFix', function: string begin Result := SRes(@SQuickFix); end,
+    procedure(ACall: TCommandCall) begin QuickFixCommand; end, 'edit', 'Alt+Enter', '', '', Self);
   RegisterCommand('edit.macro.record', function: string begin Result := SRes(@SMacroRecord); end,
     procedure(ACall: TCommandCall)
     begin
@@ -7881,6 +7888,80 @@ begin
   end;
 end;
 
+function TIdeShell.QuickFixes(AEditor: TSCCodeEditor): TArray<string>;
+begin
+  Result := nil;
+  if AEditor = nil then
+    Exit;
+  var Name := AEditor.WordAtTextPosition(AEditor.TextPosition);
+  if not IsValidIdent(Name) then
+    Exit;
+  { declared elsewhere: its unit into uses (not one this unit uses already) }
+  var Own := ParseOutline(AEditor.Text);
+  try
+    for var UnitName in UnitsDeclaring(AEditor, Name) do
+    begin
+      var Used := SameText(UnitName, Own.UnitName);
+      for var Already in Own.UsedUnits do
+        if SameText(Already, UnitName) then
+          Used := True;
+      if not Used then
+        Result := Result + ['uses:' + UnitName];
+    end;
+  finally
+    Own.Free;
+  end;
+  Result := Result + ['var', 'field'];
+end;
+
+procedure TIdeShell.ApplyQuickFix(AEditor: TSCCodeEditor; const AFix: string);
+begin
+  if AEditor = nil then
+    Exit;
+  if AFix.StartsWith('uses:') then
+    AddUsesUnit(AEditor, Copy(AFix, 6, MaxInt))
+  else if AFix = 'var' then
+    DeclareCommand(False)
+  else if AFix = 'field' then
+    DeclareCommand(True);
+end;
+
+type
+  { a quick fix's menu item }
+  TQuickFixHolder = class(TComponent)
+  public
+    Shell: TIdeShell;
+    Fix: string;
+    procedure Click(Sender: TObject);
+  end;
+
+procedure TQuickFixHolder.Click(Sender: TObject);
+begin
+  Shell.ApplyQuickFix(Shell.ActiveEditor, Fix);
+end;
+
+procedure TIdeShell.QuickFixCommand;
+begin
+  var Editor := ActiveEditor;
+  var Fixes := QuickFixes(Editor);
+  if Fixes = nil then
+    Exit;
+  var Popup := TSCPopupMenu.Create(Self);
+  for var Fix in Fixes do
+  begin
+    var Holder := TQuickFixHolder.Create(Popup);
+    Holder.Shell := Self;
+    Holder.Fix := Fix;
+    var Title := if Fix.StartsWith('uses:') then Format(SRes(@SQuickFixUses), [Copy(Fix, 6, MaxInt)])
+      else if Fix = 'var' then PlainCaption(SRes(@SCmdRefactorDeclareVariable)) else PlainCaption(SRes(@SCmdRefactorDeclareField));
+    Popup.AddItem(Title, Holder.Click);
+  end;
+  { at the mouse (the caret's place on the screen is the editor's) }
+  var At: TPoint;
+  GetCursorPos(At);
+  Popup.Popup(At.X, At.Y);
+end;
+
 procedure TIdeShell.ExtractMethodCommand;
 begin
   var Editor := ActiveEditor;
@@ -10575,6 +10656,17 @@ begin
       var MacroLine := ShapesEditor.Lines[0];
       ShapesEditor.Text := MacroBefore;
       Check('keystroke macro', MacroLine.StartsWith('abab'), MacroLine);
+      { quick fixes: TStringList in a unit without Classes - its unit offered, and the declarations }
+      var FixBefore := ShapesEditor.Text;
+      ShapesEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + 'procedure Go;' +
+        sLineBreak + 'begin' + sLineBreak + '  List := TStringList.Create;' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      ShapesEditor.TextPosition := GetPosition(12, 5);
+      var Fixes := string.Join(',', Shell.QuickFixes(ShapesEditor));
+      Shell.ApplyQuickFix(ShapesEditor, 'uses:Classes');
+      var FixedText := ShapesEditor.Text;
+      ShapesEditor.Text := FixBefore;
+      Check('quick fixes', (Pos('uses:Classes', Fixes) > 0) and (Pos('var', Fixes) > 0) and (Pos('Classes', FixedText) > 0) and
+        (Pos('uses', FixedText) > 0), Fixes + ' / ' + FixedText.Replace(sLineBreak, ' | '));
       { Ctrl+/: the line commented, again: as it was (the editor's own command) }
       ShapesEditor.TextPosition := GetPosition(1, 0);
       var LineBeforeComment := ShapesEditor.Lines[0];

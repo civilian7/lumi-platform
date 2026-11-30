@@ -225,6 +225,8 @@ type
     ToDoPlaces: TArray<TCodePlace>;
     { Delphi's Class Explorer: the project's classes by unit, their members; double click: the declaration }
     ClassTree: TSCTreeView;
+    { Delphi's Event Log: what the debugger told (start, stops, exceptions, output, the end), timed }
+    EventLog: TSCListBox;
     { names by kind for the editor's colours (upper case name=t type, r routine, f field or property): the
       editor and the text they were made for }
     NameKinds: TStringList;
@@ -679,6 +681,8 @@ type
     procedure ToolBarContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
     procedure RefreshToDo;
     procedure RefreshClassExplorer;
+    { a dock panel shown wherever it is (closed or hidden: back), and in front }
+    procedure ShowDockPanel(const AId: string);
     { the kind of a name in this editor's unit and the units it knows: 't', 'r', 'f' or #0 }
     function NameKind(AEditor: TSCCodeEditor; const AName: string): Char;
     { a parameter or local of the routine around this line (0-based) }
@@ -996,6 +1000,8 @@ begin
   ToDoList := TSCListBox.Create(Self);
   ToDoList.OnDblClickItem := ToDoDblClick;
   NewPanel('todo', ToDoList, BottomDock);
+  EventLog := TSCListBox.Create(Self);
+  NewPanel('events', EventLog, BottomDock);
   DebugValues := TStringList.Create;
   DebugBreakpoints := TStringList.Create;
   DebugBreakpoints.CaseSensitive := False;
@@ -1039,6 +1045,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'breakpoints');
   BottomDock.Docking.DockPanel('output', daCenter, 'changes');
   BottomDock.Docking.DockPanel('output', daCenter, 'todo');
+  BottomDock.Docking.DockPanel('output', daCenter, 'events');
   LeftDock.Docking.Relayout;
   RightDock.Docking.Relayout;
   BottomDock.Docking.Relayout;
@@ -1499,6 +1506,7 @@ begin
     else if Panel.PanelId = 'breakpoints' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugBreakpoints))
     else if Panel.PanelId = 'changes' then Panel.Title := SRes(@SGitChanges)
     else if Panel.PanelId = 'todo' then Panel.Title := PlainCaption(SRes(@SCmdViewToDoList))
+    else if Panel.PanelId = 'events' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugEventLog))
     else if Panel.PanelId = 'classes' then Panel.Title := PlainCaption(SRes(@SCmdViewClassExplorer))
     else if Panel.PanelId = 'terminal' then Panel.Title := SRes(@SPanelTerminal)
     else if Panel.PanelId = 'structure' then Panel.Title := SRes(@SPanelStructure)
@@ -1690,6 +1698,11 @@ begin
   else if AId = 'view.toolbars.view' then Result := procedure begin ToggleHiddenTool('bar:view'); end
   else if AId = 'view.toolbars.debug' then Result := procedure begin ToggleHiddenTool('bar:debug'); end
   else if AId = 'view.toolbars.customize' then Result := procedure begin CustomizeToolBar; end
+  else if AId = 'view.projects' then Result := procedure begin ShowDockPanel('project'); end
+  else if AId = 'view.objectInspector' then Result := procedure begin ShowDockPanel('inspector'); end
+  else if AId = 'view.structure' then Result := procedure begin ShowDockPanel('structure'); end
+  else if AId = 'view.toolPalette' then Result := procedure begin ShowDockPanel('palette'); end
+  else if AId = 'view.debug.eventLog' then Result := procedure begin ShowBottomPanel('events'); end
   else if AId = 'view.toDoList' then Result := procedure begin RefreshToDo; ShowBottomPanel('todo'); end
   else if AId = 'view.desktops.default' then Result := procedure begin ApplyDesktop(DefaultDesktop); end
   else if AId = 'view.desktops.debug' then
@@ -2038,6 +2051,16 @@ begin
     't': AForegroundColor := System.UITypes.TColor($807F00);
     'r': AForegroundColor := System.UITypes.TColor($265E79);
     'f': AForegroundColor := System.UITypes.TColor($801000);
+  end;
+end;
+
+procedure TIdeShell.ShowDockPanel(const AId: string);
+begin
+  var Host := HostOfPanel(AId);
+  if Assigned(Host) then
+  begin
+    Host.Docking.SetCollapsed(AId, False);
+    Host.Docking.ShowPanel(AId);
   end;
 end;
 
@@ -8291,6 +8314,20 @@ begin
     Exit;
   try
     var Kind := Event.S['event'];
+    { the event log: its time and what it said (stack and value answers are the panels') }
+    if Assigned(EventLog) and (Kind <> 'stack') and (Kind <> 'value') and (Kind <> 'locals') then
+    begin
+      var Said := Kind;
+      if Event.Contains('reason') then
+        Said := Said + ' ' + Event.S['reason'];
+      if Event.Contains('file') and (Event.S['file'] <> '') then
+        Said := Said + Format(' %s(%d)', [ExtractFileName(Event.S['file']), Event.I['line']]);
+      if Event.Contains('code') then
+        Said := Said + ' ' + Event.S['code'];
+      if Event.Contains('text') then
+        Said := Said + ' ' + Trim(Event.S['text']);
+      EventLog.Items.Add(FormatDateTime('hh:nn:ss.zzz', Now) + '  ' + Said);
+    end;
     if Kind = 'ready' then
     begin
       { the breakpoints, then on }
@@ -10077,6 +10114,10 @@ begin
         Shell.EditorChanged(KindEditor);
         Check('locals by kind', LocalsOk, '');
       end;
+      { the view menu's panels: the project manager closed, then back }
+      Shell.RightDock.Docking.SetCollapsed('project', True);
+      ExecuteCommand('view.projects');
+      Check('view: panels back', not Shell.RightDock.Docking.IsCollapsed('project'), '');
       { the class explorer: Shapes' TShape with its method }
       ExecuteCommand('view.classExplorer');
       var ExplorerText := '';
@@ -10172,6 +10213,11 @@ begin
         end;
         Shell.DebugTick(nil);
         Check('debugger events', Shell.LastDebugError = '', Shell.LastDebugError);
+        var LoggedStop := False;
+        for var Index := 0 to Shell.EventLog.Items.Count - 1 do
+          if Pos('stopped breakpoint', Shell.EventLog.Items[Index].Caption) > 0 then
+            LoggedStop := True;
+        Check('debugger event log', LoggedStop and (Shell.EventLog.Items.Count >= 3), IntToStr(Shell.EventLog.Items.Count));
         Check('debugger in the IDE', (WriteLine >= 0) and (StoppedAt = WriteLine + 1) and StackShown and not Shell.DebugRunning,
           Format('line %d, stopped %d, stack %s, running %s', [WriteLine + 1, StoppedAt, BoolToStr(StackShown, True), BoolToStr(Shell.DebugRunning, True)]));
         Shell.ToggleBreakpoint;

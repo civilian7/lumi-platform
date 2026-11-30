@@ -26,7 +26,7 @@ program lumiStudio;
 uses
   SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, Insight.Lexer, Insight.Outline, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
   UI.CommandServer, UI.IdeServices, Net.Json, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -210,6 +210,8 @@ type
     InsightTimer: UI.Timers.TTimer;
     InsightRunning: Boolean;
     InsightErrors: Integer;
+    { the code insight's outlines of the open and the project's units (parsed again only when changed) }
+    Outlines: TOutlineCache;
     LastBuildOk: Boolean;
     { the last build's program, the one running (F9) and how it ended }
     LastOutput: string;
@@ -548,6 +550,7 @@ begin
   var MessagePanel := StatusBar.Panels.Add('message');
   MessagePanel.Kind := spkMessage;
   MessagePanel.AutoWidth := True;
+  Outlines := TOutlineCache.Create;
   InsightTimer := UI.Timers.TTimer.Create(Self);
   InsightTimer.Interval := 1500;
   InsightTimer.Enabled := False;
@@ -3049,82 +3052,72 @@ begin
   StructureSignature := Signature;
   StructureIsCode := True;
   Structure.RootNodes.Clear;
+  { the code insight's outline of the editor's text (the cache parses it only when it changed) }
+  var Outline := Outlines.Outline(Tabs.ActivePage.Hint, Editor.Text);
   var Root := TSCTreeNode(Structure.RootNodes.Add);
   Root.Text := ExtractFileName(Tabs.ActivePage.Hint);
   var UsesNode := Root.AddChild(SRes(@SStructureUses));
   var TypesNode := Root.AddChild(SRes(@SStructureTypes));
   var RoutinesNode := Root.AddChild(SRes(@SStructureRoutines));
+  for var UnitName in Outline.UsedUnits do
+    UsesNode.AddChild(UnitName);
+  { the used units' lines }
+  var UsedIndex := 0;
+  for var Index := 0 to Outline.Root.Count - 1 do
+    if Outline.Root[Index].Kind = okUses then
+      for var Used := 0 to Outline.Root[Index].Count - 1 do
+      begin
+        if UsedIndex < UsesNode.Children.Count then
+          UsesNode.Children[UsedIndex].Tag := Outline.Root[Index][Used].Line;
+        Inc(UsedIndex);
+      end;
+  { types with their members; a class's methods' bodies under it too }
   var ClassNodes := TStringList.Create;
   try
-    var InUses := False;
-    { a unit's routines are their bodies, after implementation (the interface only declares them) }
-    var IsUnit := False;
-    var InImplementation := False;
-    for var Index := 0 to Editor.Lines.Count - 1 do
+    ClassNodes.CaseSensitive := False;
+    for var TypeNode in Outline.Types do
     begin
-      var Line := Trim(Editor.Lines[Index]);
-      var Lower := LowerCase(Line);
-      if Lower.StartsWith('unit ') then
-        IsUnit := True;
-      if Lower = 'implementation' then
-        InImplementation := True;
-      if Lower.StartsWith('uses') and ((Length(Lower) = 4) or not CharInSet(Lower[5], ['a'..'z', '0'..'9', '_'])) then
+      var Node := TypesNode.AddChild(TypeNode.Name, TypeNode.Detail);
+      Node.Tag := TypeNode.Line;
+      ClassNodes.AddObject(TypeNode.Name, Node);
+      for var Index := 0 to TypeNode.Count - 1 do
       begin
-        InUses := True;
-        Line := Trim(Copy(Line, 5, MaxInt));
+        var Member := TypeNode[Index];
+        if Member.Kind in [okField, okMethod, okProperty, okEnumValue, okConst] then
+          Node.AddChild(Member.Name, Member.Detail).Tag := Member.Line;
       end;
-      if InUses then
-      begin
-        for var Name in Line.Split([',', ';', ' '], TStringSplitOptions.ExcludeEmpty) do
-          if not Name.StartsWith('{') and not Name.StartsWith('//') then
-            UsesNode.AddChild(Name).Tag := Index + 1;
-        if Pos(';', Line) > 0 then
-          InUses := False;
+    end;
+    for var Index := 0 to Outline.Root.Count - 1 do
+    begin
+      var Routine := Outline.Root[Index];
+      if Routine.Kind <> okRoutine then
         Continue;
-      end;
-      { TName = class(...) / record / interface / ...: a type }
-      var Equals := Pos('=', Line);
-      if (Equals > 1) and Line.StartsWith('T') and not Line.Contains(':') then
-      begin
-        var TypeName := Trim(Copy(Line, 1, Equals - 1));
-        if IsValidIdent(TypeName) then
-        begin
-          var Node := TypesNode.AddChild(TypeName, Trim(Copy(Line, Equals + 1, 40)));
-          Node.Tag := Index + 1;
-          ClassNodes.AddObject(TypeName, Node);
-        end;
+      { a unit's routines are their bodies (the interface only declares them) }
+      if (Outline.UnitKind = 'unit') and not Routine.InImplementation then
         Continue;
-      end;
-      { a routine's body: procedure TX.Name / function Name }
-      for var Kind in ['procedure ', 'function ', 'constructor ', 'destructor '] do
-        if Lower.StartsWith(Kind) and (InImplementation or not IsUnit) then
+      var Dot := Pos('.', Routine.Name);
+      if Dot > 0 then
+      begin
+        { a method of a class declared here is already under the class (its members, as Delphi lists them);
+          one of a class declared elsewhere: under the class's name in the routines }
+        var Owner := Copy(Routine.Name, 1, Dot - 1);
+        if ClassNodes.IndexOf(Owner) >= 0 then
+          Continue;
+        var OwnerKey := 'body:' + Owner;
+        var OwnerIndex := ClassNodes.IndexOf(OwnerKey);
+        var OwnerNode: TSCTreeNode;
+        if OwnerIndex >= 0 then
+          OwnerNode := TSCTreeNode(ClassNodes.Objects[OwnerIndex])
+        else
         begin
-          var Rest := Trim(Copy(Line, Length(Kind) + 1, MaxInt));
-          var NameEnd := 1;
-          while (NameEnd <= Length(Rest)) and CharInSet(Rest[NameEnd], ['A'..'Z', 'a'..'z', '0'..'9', '_', '.']) do
-            Inc(NameEnd);
-          var FullName := Copy(Rest, 1, NameEnd - 1);
-          var Dot := Pos('.', FullName);
-          if Dot > 0 then
-          begin
-            { a method: under its class }
-            var Owner := Copy(FullName, 1, Dot - 1);
-            var OwnerIndex := ClassNodes.IndexOf(Owner);
-            var OwnerNode: TSCTreeNode;
-            if OwnerIndex >= 0 then
-              OwnerNode := TSCTreeNode(ClassNodes.Objects[OwnerIndex])
-            else
-            begin
-              OwnerNode := RoutinesNode.AddChild(Owner);
-              ClassNodes.AddObject(Owner, OwnerNode);
-            end;
-            OwnerNode.AddChild(Copy(FullName, Dot + 1, MaxInt)).Tag := Index + 1;
-            OwnerNode.Expanded := True;
-          end
-          else if (FullName <> '') and (Pos(';', Rest) > 0) and not Lower.Contains('forward') then
-            RoutinesNode.AddChild(FullName).Tag := Index + 1;
-          Break;
+          OwnerNode := RoutinesNode.AddChild(Owner);
+          ClassNodes.AddObject(OwnerKey, OwnerNode);
         end;
+        OwnerNode.AddChild(Copy(Routine.Name, Dot + 1, MaxInt), Routine.Detail).Tag := Routine.Line;
+        OwnerNode.Expanded := True;
+      end
+      else
+        RoutinesNode.AddChild(Routine.Name, Routine.Detail).Tag := Routine.Line;
     end;
   finally
     ClassNodes.Free;
@@ -3134,12 +3127,14 @@ begin
   TypesNode.Expanded := True;
   RoutinesNode.Expanded := True;
 end;
+
 procedure TIdeShell.GoToStructureNode(ANode: TSCTreeNode);
 begin
   var Editor := ActiveEditor;
   if Assigned(ANode) and (ANode.Tag > 0) and Assigned(Editor) then
   begin
-    Editor.TextPosition := GetPosition(0, ANode.Tag - 1);
+    { the line's start (the editor's columns count from 1) }
+    Editor.TextPosition := GetPosition(1, ANode.Tag - 1);
     Editor.SetFocus;
   end;
 end;

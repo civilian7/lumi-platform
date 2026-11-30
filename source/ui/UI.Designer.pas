@@ -1123,7 +1123,10 @@ begin
         FOnContextMenu(Point.X, Point.Y);
       end;
     WM_MOUSEWHEEL:
-      if Assigned(FOnWheel) then
+      if (LoWord(AWParam) and $0008) <> 0 then
+        { Ctrl+wheel: the design zoomed, a tenth a notch }
+        FForm.Zoom := FForm.Zoom * (if SmallInt(HiWord(AWParam)) > 0 then 1.1 else 1 / 1.1)
+      else if Assigned(FOnWheel) then
         FOnWheel(SmallInt(HiWord(AWParam)), (LoWord(AWParam) and ShiftKeyFlag) <> 0);
     WM_KEYDOWN:
       KeyDown(Word(AWParam), GetKeyState(VK_SHIFT) < 0, GetKeyState(VK_CONTROL) < 0, GetKeyState(VK_MENU) < 0);

@@ -256,6 +256,8 @@ type
   protected
     FHandle: HWND;
     FDpi: Cardinal;
+    { a magnification of its own over the DPI (a designer's zoom); 1 normally }
+    FZoom: Single;
     { Move the focus to the next (previous) tab stop. }
     procedure FocusNext(ABackwards: Boolean);
     procedure Render;
@@ -273,6 +275,9 @@ type
     property Designer: TDesigner read FDesigner write SetDesigner;
     property Handle: HWND read FHandle;
     property Dpi: Cardinal read FDpi;
+    { drawn and hit at this magnification (5% to 400%): the window grows with it, the units stay }
+    procedure SetZoom(AValue: Single);
+    property Zoom: Single read FZoom write SetZoom;
     property FocusedControl: TControl read FFocused;
   end;
 
@@ -964,6 +969,7 @@ constructor TWinControl.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FDpi := 96;
+  FZoom := 1;
   FCanvas := TCanvas.Create;
 end;
 
@@ -976,7 +982,21 @@ end;
 
 function TWinControl.Scale: Single;
 begin
-  Result := FDpi / 96;
+  Result := FDpi / 96 * FZoom;
+end;
+
+procedure TWinControl.SetZoom(AValue: Single);
+begin
+  if AValue < 0.05 then
+    AValue := 0.05
+  else if AValue > 4 then
+    AValue := 4;
+  if AValue = FZoom then
+    Exit;
+  FZoom := AValue;
+  DiscardTarget;
+  BoundsChanged(False, True);
+  RequestPaint;
 end;
 
 procedure TWinControl.RequestPaint;
@@ -1055,8 +1075,8 @@ begin
   if FTarget = nil then
   begin
     FillChar(Props, SizeOf(Props), 0);
-    Props.dpiX := FDpi;
-    Props.dpiY := FDpi;
+    Props.dpiX := FDpi * FZoom;
+    Props.dpiY := FDpi * FZoom;
     HProps.hwnd := FHandle;
     HProps.pixelSize.width := R.Right - R.Left;
     HProps.pixelSize.height := R.Bottom - R.Top;

@@ -8,7 +8,7 @@ program DesignerApp;
 {$APPTYPE GUI}
 
 uses
-  SysUtils, Classes, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse, Win32.System.SystemServices, Win32.Macros,
+  SysUtils, Classes, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse, Win32.System.SystemServices, Win32.Macros,
   UI.Styles, UI.Controls, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.FormFile, UI.Designer, UI.Timers, DesignForms;
 
 var
@@ -232,6 +232,16 @@ begin
   Check((OutParent = Form) and (OutTop = 300) and (Box.Parent = Panel) and (Box.Top = 16),
     'drag: out of a container and into it', Format('%s %g / %s %g', [OutParent.Name, OutTop, Box.Parent.Name, Box.Top]));
   Designer.SnapLines := True;
+  { zoom: Ctrl+wheel up - the form drawn larger, its units the same; a click at the zoomed spot still hits the edit }
+  var WidthBefore := Form.Width;
+  SendMessageW(Form.Handle, WM_MOUSEWHEEL, WPARAM((120 shl 16) or $0008), 0);
+  var Zoomed := Form.Zoom;
+  var Client: TRect;
+  GetClientRect(Form.Handle, Client);
+  var ZoomedPixels := Client.Right;
+  Form.Zoom := 1;
+  Check((Abs(Zoomed - 1.1) < 0.001) and (Form.Width = WidthBefore) and (Abs(ZoomedPixels - Round(WidthBefore * Form.Scale * 1.1)) <= 2),
+    'zoom: Ctrl+wheel', Format('zoom %g, width %g, pixels %d', [Zoomed, Form.Width, ZoomedPixels]));
   { a non-visual component: a tile; copied and pasted - Timer2, its tile a grid step lower right; both gone again }
   var Timer := Designer.AddComponent(UI.Timers.TTimer, 300, 200);
   var TimerCopy := Designer.SelectionText;

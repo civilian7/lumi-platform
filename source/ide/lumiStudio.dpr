@@ -670,6 +670,11 @@ type
     procedure PaletteMenu(ASender: TObject; AX, AY: Integer);
     procedure KeepPaletteUsage;
     procedure ToggleHiddenTool(const AId: string);
+    { Delphi's Surround: the selected lines (the caret's) inside begin/end, try/finally, try/except, if, for or
+      while ('begin', 'finally', 'except', 'if', 'for', 'while'), the caret where the code goes; one undo step }
+    function SurroundWith(AEditor: TSCCodeEditor; const AKind: string): Boolean;
+    { the caret's line once more below it }
+    function DuplicateLine(AEditor: TSCCodeEditor): Boolean;
     procedure CustomizeToolBar;
     procedure ToolBarContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
     procedure RefreshToDo;
@@ -1169,6 +1174,21 @@ begin
         ApplyDesktop(ACall.ArgText('layout', ''));
       ACall.Result := DesktopText;
     end, 'ide', '', '', '{"type":"object","properties":{"layout":{"type":"string"}}}', Self);
+  { the editing aids without a menu of their own: in IDE Insight (Ctrl+.) by name }
+  RegisterCommand('edit.duplicateLine', function: string begin Result := SRes(@SDuplicateLine); end,
+    procedure(ACall: TCommandCall) begin DuplicateLine(ActiveEditor); end, 'edit', 'Shift+Alt+D', '', '', Self);
+  RegisterCommand('edit.surround.begin', function: string begin Result := SRes(@SSurroundWith) + ' begin..end'; end,
+    procedure(ACall: TCommandCall) begin SurroundWith(ActiveEditor, 'begin'); end, 'edit', '', '', '', Self);
+  RegisterCommand('edit.surround.tryFinally', function: string begin Result := SRes(@SSurroundWith) + ' try..finally'; end,
+    procedure(ACall: TCommandCall) begin SurroundWith(ActiveEditor, 'finally'); end, 'edit', '', '', '', Self);
+  RegisterCommand('edit.surround.tryExcept', function: string begin Result := SRes(@SSurroundWith) + ' try..except'; end,
+    procedure(ACall: TCommandCall) begin SurroundWith(ActiveEditor, 'except'); end, 'edit', '', '', '', Self);
+  RegisterCommand('edit.surround.if', function: string begin Result := SRes(@SSurroundWith) + ' if..then'; end,
+    procedure(ACall: TCommandCall) begin SurroundWith(ActiveEditor, 'if'); end, 'edit', '', '', '', Self);
+  RegisterCommand('edit.surround.for', function: string begin Result := SRes(@SSurroundWith) + ' for'; end,
+    procedure(ACall: TCommandCall) begin SurroundWith(ActiveEditor, 'for'); end, 'edit', '', '', '', Self);
+  RegisterCommand('edit.surround.while', function: string begin Result := SRes(@SSurroundWith) + ' while'; end,
+    procedure(ACall: TCommandCall) begin SurroundWith(ActiveEditor, 'while'); end, 'edit', '', '', '', Self);
   RegisterCommand('git.status', function: string begin Result := 'The project''s git branch and changed files'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -6347,6 +6367,78 @@ begin
   end;
 end;
 
+function TIdeShell.SurroundWith(AEditor: TSCCodeEditor; const AKind: string): Boolean;
+begin
+  Result := False;
+  if AEditor = nil then
+    Exit;
+  var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  var First := AEditor.TextPosition.Line;
+  var Last := First;
+  if AEditor.SelectionAvailable then
+  begin
+    First := AEditor.SelectionStartPosition.Line;
+    Last := AEditor.SelectionEndPosition.Line;
+    if (Last > First) and (AEditor.SelectionEndPosition.Char <= 1) then
+      Dec(Last);
+  end;
+  if (First < 0) or (Last > High(Lines)) then
+    Exit;
+  var Indent := Copy(Lines[First], 1, Length(Lines[First]) - Length(TrimLeft(Lines[First])));
+  var Inner: TArray<string> := nil;
+  for var Index := First to Last do
+    Inner := Inner + [if Trim(Lines[Index]) = '' then '' else '  ' + Lines[Index]];
+  var Head, Tail: TArray<string>;
+  { where the caret goes: a line of the result (relative to First) and its column }
+  var CaretLine, CaretChar: Integer;
+  if AKind = 'begin' then
+  begin
+    Head := [Indent + 'begin'];
+    Tail := [Indent + 'end;'];
+    CaretLine := 1;
+    CaretChar := Length(Indent) + 3;
+  end
+  else if AKind = 'finally' then
+  begin
+    Head := [Indent + 'try'];
+    Tail := [Indent + 'finally', Indent + '  ', Indent + 'end;'];
+    CaretLine := 1 + Length(Inner) + 1;
+    CaretChar := Length(Indent) + 3;
+  end
+  else if AKind = 'except' then
+  begin
+    Head := [Indent + 'try'];
+    Tail := [Indent + 'except', Indent + '  on E: Exception do', Indent + '    ', Indent + 'end;'];
+    CaretLine := 1 + Length(Inner) + 2;
+    CaretChar := Length(Indent) + 5;
+  end
+  else if (AKind = 'if') or (AKind = 'for') or (AKind = 'while') then
+  begin
+    var Opening := if AKind = 'if' then 'if  then' else if AKind = 'for' then 'for var I := 0 to  do' else 'while  do';
+    Head := [Indent + Opening, Indent + 'begin'];
+    Tail := [Indent + 'end;'];
+    CaretLine := 0;
+    CaretChar := Length(Indent) + (if AKind = 'if' then 4 else if AKind = 'for' then 19 else 7);
+  end
+  else
+    Exit;
+  var Output: TArray<string> := Copy(Lines, 0, First) + Head + Inner + Tail + Copy(Lines, Last + 1, MaxInt);
+  ReplaceEditorText(AEditor, string.Join(sLineBreak, Output));
+  AEditor.TextPosition := GetPosition(CaretChar, First + CaretLine);
+  Result := True;
+end;
+
+function TIdeShell.DuplicateLine(AEditor: TSCCodeEditor): Boolean;
+begin
+  Result := False;
+  if (AEditor = nil) or (AEditor.TextPosition.Line >= AEditor.Lines.Count) then
+    Exit;
+  var Line := AEditor.TextPosition.Line;
+  InsertLines(AEditor, Line + 1, [AEditor.Lines[Line]]);
+  AEditor.TextPosition := GetPosition(AEditor.TextPosition.Char, Line + 1);
+  Result := True;
+end;
+
 function TIdeShell.ExtractMethod(AEditor: TSCCodeEditor; const AName: string): Boolean;
 begin
   Result := False;
@@ -10091,11 +10183,26 @@ begin
       var Emptied := Trim(ShapesEditor.Text) = '';
       ExecuteCommand('edit.undo');
       Check('edit commands', AllSelected and Emptied and (Pos('TShape', ShapesEditor.Text) > 0), Format('selected=%s emptied=%s', [BoolToStr(AllSelected, True), BoolToStr(Emptied, True)]));
+      { surround: Shapes' first two lines in try..finally (one undo step back), a line duplicated }
+      var SurroundBefore := ShapesEditor.Text;
+      ShapesEditor.SelectionStartPosition := GetPosition(1, 0);
+      ShapesEditor.SelectionEndPosition := GetPosition(1, 2);
+      var Surrounded := Shell.SurroundWith(ShapesEditor, 'finally');
+      var SurroundText := ShapesEditor.Lines[0] + '|' + ShapesEditor.Lines[1] + '|' + ShapesEditor.Lines[3] + '|' + ShapesEditor.Lines[5];
+      ShapesEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);
+      var SurroundUndone := ShapesEditor.Text = SurroundBefore;
+      ShapesEditor.TextPosition := GetPosition(1, 0);
+      var Duplicated := Shell.DuplicateLine(ShapesEditor) and (ShapesEditor.Lines[1] = ShapesEditor.Lines[0]);
+      ShapesEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);
+      Check('surround and duplicate', Surrounded and SurroundText.StartsWith('try|  ') and (Pos('|finally|end;', SurroundText) > 0) and
+        SurroundUndone and Duplicated and (ShapesEditor.Text = SurroundBefore), SurroundText);
       { Ctrl+/: the line commented, again: as it was (the editor's own command) }
       ShapesEditor.TextPosition := GetPosition(1, 0);
       var LineBeforeComment := ShapesEditor.Lines[0];
       ShapesEditor.ExecuteCommand(TKeyCommands.LineComment, #0, nil);
       var Commented := ShapesEditor.Lines[0];
+      { (the caret goes on to the next line, as editors do) }
+      ShapesEditor.TextPosition := GetPosition(1, 0);
       ShapesEditor.ExecuteCommand(TKeyCommands.LineComment, #0, nil);
       Check('toggle comment', Commented.TrimLeft.StartsWith('//') and (ShapesEditor.Lines[0] = LineBeforeComment),
         Commented + ' / ' + ShapesEditor.Lines[0]);

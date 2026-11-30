@@ -327,6 +327,16 @@ type
     { the spots renamed (open units in their editors, the others on disk) and the forms' handlers; how many }
     function ApplyRename(const ASpots: TArray<TRenameSpot>; const AOldName, ANewName: string; AFormHandler: Boolean): Integer;
     procedure RenameCommand;
+    { the type an undeclared name gets: from "Name := expression" in the routine around ALine (a string, a
+      whole or real number, True/False, T.Create, a chain's type); '' when it cannot tell }
+    function GuessType(AEditor: TSCCodeEditor; const AName: string; ALine: Integer): string;
+    { Delphi's Declare Variable (Shift+Ctrl+V), in the dialect's way: "Name := ..." on the caret's line becomes
+      an inline "var Name := ..." (its type inferred); otherwise "var Name: AType;" above the line. True when done }
+    function DeclareVariable(AEditor: TSCCodeEditor; const AName, AType: string): Boolean;
+    { Delphi's Declare Field (Shift+Ctrl+D): "Name: AType;" in the private part of the class whose method the
+      caret is in (a private part made when there is none). True when done }
+    function DeclareField(AEditor: TSCCodeEditor; const AName, AType: string): Boolean;
+    procedure DeclareCommand(AField: Boolean);
     { a name chosen from the completion list that one other unit declares: that unit into uses (Delphi);
       not a member after a dot, nor a name this unit declares; the unit added, or '' }
     function CompletionUsesUnit(AEditor: TSCCodeEditor; const AKeyword: string): string;
@@ -1150,6 +1160,8 @@ begin
   { Search: the editor's find window }
   else if AId = 'search.find' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdFind); end
   else if AId = 'search.replace' then Result := procedure begin if Assigned(ActiveEditor) then ActiveEditor.ExecuteFind(fdReplace); end
+  else if AId = 'refactor.declareVariable' then Result := procedure begin DeclareCommand(False); end
+  else if AId = 'refactor.declareField' then Result := procedure begin DeclareCommand(True); end
   else if AId = 'refactor.rename' then Result := procedure begin RenameCommand; end
   else if AId = 'refactor.findUnit' then Result := procedure begin FindUnitCommand; end
   else if AId = 'search.findOriginalSymbol' then Result := procedure begin GoToDeclaration; end
@@ -5124,6 +5136,179 @@ begin
   end;
 end;
 
+function TIdeShell.GuessType(AEditor: TSCCodeEditor; const AName: string; ALine: Integer): string;
+begin
+  Result := '';
+  { the first "Name :=" from the routine's start (or 200 lines up) to the caret's line and a little after }
+  var First := Max(0, ALine - 200);
+  for var LineIndex := First to Min(AEditor.Lines.Count - 1, ALine + 20) do
+  begin
+    var Code := Trim(AEditor.Lines[LineIndex]);
+    if SameText(Copy(Code, 1, 4), 'var ') then
+      Code := Trim(Copy(Code, 5, MaxInt));
+    if not SameText(Copy(Code, 1, Length(AName)), AName) then
+      Continue;
+    var Rest := Trim(Copy(Code, Length(AName) + 1, MaxInt));
+    if not Rest.StartsWith(':=') then
+      Continue;
+    var Value := Trim(Copy(Rest, 3, MaxInt)).TrimRight([';', ' ']);
+    if Value = '' then
+      Continue;
+    if Value.StartsWith('''') or Value.StartsWith('$''') then
+      Exit('string');
+    if SameText(Value, 'True') or SameText(Value, 'False') then
+      Exit('Boolean');
+    var Number: Int64;
+    if TryStrToInt64(Value, Number) then
+      Exit('Integer');
+    var Real: Double;
+    if TryStrToFloat(Value, Real, TFormatSettings.Invariant) then
+      Exit('Double');
+    { T.Create(...) }
+    var Dot := Pos('.', Value);
+    if (Dot > 1) and SameText(Copy(Value, Dot + 1, 6), 'Create') then
+      Exit(Copy(Value, 1, Dot - 1));
+    { a name or a chain: its type }
+    var Chain := Value;
+    var Stop := 1;
+    while (Stop <= Length(Chain)) and CharInSet(Chain[Stop], ['A'..'Z', 'a'..'z', '0'..'9', '_', '.', '(', ')', '[', ']']) do
+      Inc(Stop);
+    Chain := Copy(Chain, 1, Stop - 1);
+    if Chain <> '' then
+      Exit(ChainTypeOf(AEditor, Chain, LineIndex + 1));
+  end;
+end;
+
+{ the editor's lines as an array to change, then back into the editor (the caret put at ACaret) }
+function EditorLines(AEditor: TSCCodeEditor): TArray<string>;
+begin
+  Result := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+end;
+
+procedure SetEditorLines(AEditor: TSCCodeEditor; const ALines: TArray<string>; const ACaret: TTextEditorTextPosition);
+begin
+  AEditor.Text := string.Join(sLineBreak, ALines);
+  if ACaret.Line < AEditor.Lines.Count then
+    AEditor.TextPosition := ACaret;
+end;
+
+function TIdeShell.DeclareVariable(AEditor: TSCCodeEditor; const AName, AType: string): Boolean;
+begin
+  Result := False;
+  var Caret := AEditor.TextPosition;
+  var Lines := EditorLines(AEditor);
+  if (Caret.Line > High(Lines)) or not IsValidIdent(AName) then
+    Exit;
+  var LineText := Lines[Caret.Line];
+  var Code := TrimLeft(LineText);
+  var Indent := Copy(LineText, 1, Length(LineText) - Length(Code));
+  if SameText(Copy(Code, 1, Length(AName)), AName) and Trim(Copy(Code, Length(AName) + 1, MaxInt)).StartsWith(':=') then
+  begin
+    { an inline var where it is first set }
+    Lines[Caret.Line] := Indent + 'var ' + Code;
+    SetEditorLines(AEditor, Lines, GetPosition(Caret.Char + 4, Caret.Line));
+    Exit(True);
+  end;
+  if AType = '' then
+    Exit;
+  Insert(Indent + 'var ' + AName + ': ' + AType + ';', Lines, Caret.Line);
+  SetEditorLines(AEditor, Lines, GetPosition(Caret.Char, Caret.Line + 1));
+  Result := True;
+end;
+
+function TIdeShell.DeclareField(AEditor: TSCCodeEditor; const AName, AType: string): Boolean;
+begin
+  Result := False;
+  if not IsValidIdent(AName) or (AType = '') then
+    Exit;
+  var Caret := AEditor.TextPosition;
+  var Lines := EditorLines(AEditor);
+  var Outline := ParseOutline(string.Join(#10, Lines));
+  try
+    { the class of the method around the caret }
+    var ClassName := '';
+    for var Index := 0 to Outline.Root.Count - 1 do
+    begin
+      var Body := Outline.Root[Index];
+      if (Body.Kind = okRoutine) and (Body.Line <= Caret.Line + 1) and (Body.EndLine >= Caret.Line + 1) and (Pos('.', Body.Name) > 0) then
+        ClassName := Copy(Body.Name, 1, LastDelimiter('.', Body.Name) - 1);
+    end;
+    var ClassNode := if ClassName <> '' then Outline.FindType(ClassName) else nil;
+    if (ClassNode = nil) or (ClassNode.Kind <> okClass) or Assigned(ClassNode.Find(AName, okField)) then
+      Exit;
+    var ClassLine := ClassNode.Line - 1;
+    var ClassIndent := Copy(Lines[ClassLine], 1, Length(Lines[ClassLine]) - Length(TrimLeft(Lines[ClassLine])));
+    var Field := ClassIndent + '  ' + AName + ': ' + AType + ';';
+    { after the class's private line, else a private part right after the class's line }
+    var PrivateLine := -1;
+    for var LineIndex := ClassLine + 1 to Min(ClassNode.EndLine - 1, High(Lines)) do
+      if SameText(Trim(Lines[LineIndex]), 'private') then
+      begin
+        PrivateLine := LineIndex;
+        Break;
+      end;
+    var Inserted := 1;
+    if PrivateLine >= 0 then
+      Insert(Field, Lines, PrivateLine + 1)
+    else
+    begin
+      Insert([ClassIndent + 'private', Field], Lines, ClassLine + 1);
+      Inserted := 2;
+    end;
+    SetEditorLines(AEditor, Lines, GetPosition(Caret.Char, Caret.Line + Inserted));
+    Result := True;
+  finally
+    Outline.Free;
+  end;
+end;
+
+procedure TIdeShell.DeclareCommand(AField: Boolean);
+begin
+  var Editor := ActiveEditor;
+  if Editor = nil then
+    Exit;
+  var Caret := Editor.TextPosition;
+  var LineText := if Caret.Line < Editor.Lines.Count then Editor.Lines[Caret.Line] else '';
+  var WordStart := Min(Caret.Char, Length(LineText) + 1);
+  while (WordStart > 1) and CharInSet(LineText[WordStart - 1], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+    Dec(WordStart);
+  var WordStop := WordStart;
+  while (WordStop <= Length(LineText)) and CharInSet(LineText[WordStop], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+    Inc(WordStop);
+  var Name := Copy(LineText, WordStart, WordStop - WordStart);
+  if Name = '' then
+    Exit;
+  var TypeName := GuessType(Editor, Name, Caret.Line);
+  { the type, guessed, to change (an inline var from "Name :=" asks nothing) }
+  var IsAssignment := not AField and Trim(Copy(TrimLeft(LineText), Length(Name) + 1, MaxInt)).StartsWith(':=') and
+    SameText(Copy(TrimLeft(LineText), 1, Length(Name)), Name);
+  if not IsAssignment and not UI.Forms.Application.Unattended then
+  begin
+    var Dialog := ModalDialog(PlainCaption(SRes(if AField then @SCmdRefactorDeclareField else @SCmdRefactorDeclareVariable)), 420, 170);
+    try
+      var TypeLabel := TSCLabel.Create(Dialog);
+      TypeLabel.Parent := Dialog;
+      TypeLabel.Caption := Name + ': ';
+      TypeLabel.SetBounds(12, 16, 390, 20);
+      var TypeEdit := TSCEdit.Create(Dialog);
+      TypeEdit.Parent := Dialog;
+      TypeEdit.Text := TypeName;
+      TypeEdit.SetBounds(12, 40, 390, 28);
+      Dialog.ActiveControl := TypeEdit;
+      DialogButtons(Dialog);
+      if Dialog.ShowModal <> mrOk then
+        Exit;
+      TypeName := Trim(TypeEdit.Text);
+    finally
+      Dialog.Free;
+    end;
+  end;
+  if AField then
+    DeclareField(Editor, Name, TypeName)
+  else
+    DeclareVariable(Editor, Name, TypeName);
+end;
+
 procedure TIdeShell.FindUnitCommand;
 begin
   var Editor := ActiveEditor;
@@ -6568,6 +6753,25 @@ begin
           OtherText.Contains('Main.Render;') and OtherText.Contains('procedure Draw;') and OtherText.Contains('  Draw;'),
           Format('%s %d / %s', [OldName, Changed, OtherText.Replace(sLineBreak, ' | ')]));
         TFile.Delete(OtherFile);
+        { declare: Count := 0 becomes an inline var; Total (an Integer from Total := 5 below) a var line;
+          Cache (TList.Create) a private field of TCircle }
+        RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+          '  TCircle = class' + sLineBreak + '  public' + sLineBreak + '    procedure Fill;' + sLineBreak + '  end;' + sLineBreak +
+          'implementation' + sLineBreak + 'procedure TCircle.Fill;' + sLineBreak + 'begin' + sLineBreak + '  Count := 0;' + sLineBreak +
+          '  Show(Total);' + sLineBreak + '  Total := 5;' + sLineBreak + '  Cache := TList.Create;' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        RenameEditor.TextPosition := GetPosition(4, 10);
+        var DeclaredInline := Shell.DeclareVariable(RenameEditor, 'Count', '');
+        var TotalType := Shell.GuessType(RenameEditor, 'Total', 11);
+        RenameEditor.TextPosition := GetPosition(9, 11);
+        var DeclaredLine := Shell.DeclareVariable(RenameEditor, 'Total', TotalType);
+        { (one line more above it now) }
+        var CacheType := Shell.GuessType(RenameEditor, 'Cache', 14);
+        RenameEditor.TextPosition := GetPosition(4, 14);
+        var DeclaredField := Shell.DeclareField(RenameEditor, 'Cache', CacheType);
+        Check('declare variable, field', DeclaredInline and DeclaredLine and DeclaredField and (TotalType = 'Integer') and
+          (CacheType = 'TList') and RenameEditor.Text.Contains('  var Count := 0;') and RenameEditor.Text.Contains('  var Total: Integer;' +
+          sLineBreak + '  Show(Total);') and RenameEditor.Text.Contains('  TCircle = class' + sLineBreak + '  private' + sLineBreak +
+          '    Cache: TList;'), RenameEditor.Text.Replace(sLineBreak, ' | '));
         RenameEditor.Text := SavedRename;
       end;
       { Error Insight: a diagnostic in the open unit is a wavy underline there (and counted) }

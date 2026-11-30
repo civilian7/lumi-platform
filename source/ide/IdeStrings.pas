@@ -79,6 +79,8 @@ resourcestring
   SMoveMemberOverride = '%s 은(는) override 라 상위 클래스로 올릴 수 없습니다';
   SMoveMemberNoTarget = '%s 을(를) 옮길 클래스가 이 유닛에 없습니다';
   SPromptClassName = '클래스 이름';
+  SPromptParameters = '매개변수';
+  SChangeParamsNoDefault = '새 매개변수 %s 에 기본값이 없어 호출을 고칠 수 없습니다';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -205,7 +207,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..170] of TSCResStringItem = (
+  IdeStringItems: array[0..172] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -269,6 +271,8 @@ const
     (Res: @SMoveMemberOverride; Name: 'SMoveMemberOverride'),
     (Res: @SMoveMemberNoTarget; Name: 'SMoveMemberNoTarget'),
     (Res: @SPromptClassName; Name: 'SPromptClassName'),
+    (Res: @SPromptParameters; Name: 'SPromptParameters'),
+    (Res: @SChangeParamsNoDefault; Name: 'SChangeParamsNoDefault'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

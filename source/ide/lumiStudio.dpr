@@ -492,6 +492,11 @@ type
     { Extract Superclass: a new class between the class and its ancestor; the class's public methods (not the
       overrides) go up into it }
     function ExtractSuperclass(AEditor: TSCCodeEditor; const AName: string): Boolean;
+    { Change Parameters: the routine at the caret gets ANewParams ("A: Integer; B: string = ''"; empty: none) in
+      its declaration and body; each call's arguments follow the parameters by name, a new one takes its default }
+    function ChangeParams(AEditor: TSCCodeEditor; const ANewParams: string): Boolean;
+    function RoutineParamsAt(AEditor: TSCCodeEditor): string;
+    procedure ChangeParamsCommand;
     procedure DeclareCommand(AField: Boolean);
     { a name chosen from the completion list that one other unit declares: that unit into uses (Delphi);
       not a member after a dot, nor a name this unit declares; the unit added, or '' }
@@ -1474,6 +1479,7 @@ begin
       if Assigned(ActiveEditor) and SCInputQuery(PlainCaption(SRes(@SCmdRefactorExtractInterface)), SRes(@SPromptInterfaceName), Name) then
         ExtractInterface(ActiveEditor, Trim(Name));
     end
+  else if AId = 'refactor.changeParams' then Result := procedure begin ChangeParamsCommand; end
   else if AId = 'refactor.extractSuperclass' then
     Result := procedure
     begin
@@ -6569,6 +6575,203 @@ begin
   Result := True;
 end;
 
+{ "(...)" from AStart (the "(") to its matching ")" in AText: the inside, the position after; '' none }
+function BracketedFrom(const AText: string; AStart: Integer; out AAfter: Integer): string;
+begin
+  Result := '';
+  AAfter := AStart;
+  if (AStart > Length(AText)) or (AText[AStart] <> '(') then
+    Exit;
+  var Depth := 0;
+  var Quoted := False;
+  for var Index := AStart to Length(AText) do
+  begin
+    var Ch := AText[Index];
+    if Ch = '''' then
+      Quoted := not Quoted
+    else if not Quoted and ((Ch = '(') or (Ch = '[')) then
+      Inc(Depth)
+    else if not Quoted and ((Ch = ')') or (Ch = ']')) then
+    begin
+      Dec(Depth);
+      if Depth = 0 then
+      begin
+        AAfter := Index + 1;
+        Exit(Copy(AText, AStart + 1, Index - AStart - 1));
+      end;
+    end;
+  end;
+end;
+
+{ text split at the commas (or semicolons) outside brackets and quotes }
+function SplitTop(const AText: string; ASeparator: Char): TArray<string>;
+begin
+  Result := nil;
+  var Depth := 0;
+  var Quoted := False;
+  var Part := '';
+  for var Ch in AText do
+  begin
+    if Ch = '''' then
+      Quoted := not Quoted
+    else if not Quoted and ((Ch = '(') or (Ch = '[')) then
+      Inc(Depth)
+    else if not Quoted and ((Ch = ')') or (Ch = ']')) then
+      Dec(Depth);
+    if (Ch = ASeparator) and (Depth = 0) and not Quoted then
+    begin
+      Result := Result + [Trim(Part)];
+      Part := '';
+    end
+    else
+      Part := Part + Ch;
+  end;
+  if Trim(Part) <> '' then
+    Result := Result + [Trim(Part)];
+end;
+
+{ parameters' names in order, and their defaults ('' none): "const A, B: Integer; C: string = 'x'" }
+procedure ParamNames(const AParams: string; out ANames, ADefaults: TArray<string>);
+begin
+  ANames := nil;
+  ADefaults := nil;
+  for var Group in SplitTop(AParams, ';') do
+  begin
+    var Colon := Pos(':', Group);
+    var Head := if Colon > 0 then Copy(Group, 1, Colon - 1) else Group;
+    var Default := '';
+    var Equals := Pos('=', Group);
+    if Equals > 0 then
+      Default := Trim(Copy(Group, Equals + 1, MaxInt));
+    for var Word in ['const ', 'var ', 'out ', 'constref '] do
+      if LowerCase(Head).StartsWith(Word) then
+        Head := Copy(Head, Length(Word) + 1, MaxInt);
+    for var Name in Head.Split([',']) do
+      if Trim(Name) <> '' then
+      begin
+        ANames := ANames + [Trim(Name)];
+        ADefaults := ADefaults + [Default];
+      end;
+  end;
+end;
+
+function TIdeShell.RoutineParamsAt(AEditor: TSCCodeEditor): string;
+begin
+  Result := '';
+  var OldName: string;
+  var FormHandler: Boolean;
+  var Spots := RenameSpots(AEditor, AEditor.TextPosition, OldName, FormHandler);
+  for var Spot in Spots do
+  begin
+    var Line := Spot.Text;
+    if not (LowerCase(Line).StartsWith('procedure ') or LowerCase(Line).StartsWith('function ')) then
+      Continue;
+    var Open := Pos('(', Line);
+    if Open = 0 then
+      Exit('');
+    var After: Integer;
+    Exit(BracketedFrom(Line, Open, After));
+  end;
+end;
+
+function TIdeShell.ChangeParams(AEditor: TSCCodeEditor; const ANewParams: string): Boolean;
+begin
+  Result := False;
+  if AEditor = nil then
+    Exit;
+  var OldName: string;
+  var FormHandler: Boolean;
+  var Spots := RenameSpots(AEditor, AEditor.TextPosition, OldName, FormHandler);
+  if (OldName = '') or FormHandler or (Spots = nil) then
+    Exit;
+  var OldNames, OldDefaults, NewNames, NewDefaults: TArray<string>;
+  ParamNames(RoutineParamsAt(AEditor), OldNames, OldDefaults);
+  ParamNames(ANewParams, NewNames, NewDefaults);
+  { a new parameter without a default: the calls could not be completed }
+  for var Index := 0 to High(NewNames) do
+  begin
+    var Known := False;
+    for var Old in OldNames do
+      if SameText(Old, NewNames[Index]) then
+        Known := True;
+    if not Known and (NewDefaults[Index] = '') then
+    begin
+      Log(SRes(@SChangeParamsNoDefault, [NewNames[Index]]));
+      Exit;
+    end;
+  end;
+  { file by file, the spots from the last back (the earlier columns hold) }
+  var Files := TStringList.Create;
+  try
+    Files.CaseSensitive := False;
+    for var Spot in Spots do
+      if Files.IndexOf(Spot.FileName) < 0 then
+        Files.Add(Spot.FileName);
+    for var FileName in Files do
+    begin
+      var Lines := UnitText(FileName).Replace(#13#10, #10).Split([#10]);
+      for var Index := High(Spots) downto 0 do
+      begin
+        var Spot := Spots[Index];
+        if not SameText(Spot.FileName, FileName) then
+          Continue;
+        var Line := Lines[Spot.Line - 1];
+        var NameEnd := Spot.Column + Length(OldName);
+        var Trimmed := LowerCase(TrimLeft(Line));
+        var IsHeading := Trimmed.StartsWith('procedure ') or Trimmed.StartsWith('function ') or Trimmed.StartsWith('class procedure ') or
+          Trimmed.StartsWith('class function ') or Trimmed.StartsWith('constructor ');
+        var After: Integer;
+        var Inside := BracketedFrom(Line, NameEnd, After);
+        var HasBrackets := (NameEnd <= Length(Line)) and (Line[NameEnd] = '(');
+        if not HasBrackets then
+          After := NameEnd;
+        var Replacement: string;
+        if IsHeading then
+          Replacement := if Trim(ANewParams) = '' then '' else '(' + Trim(ANewParams) + ')'
+        else
+        begin
+          { a call: its arguments by the old names, then in the new order }
+          var Arguments := SplitTop(Inside, ',');
+          var NewArguments: TArray<string> := nil;
+          for var NewIndex := 0 to High(NewNames) do
+          begin
+            var Value := NewDefaults[NewIndex];
+            for var OldIndex := 0 to High(OldNames) do
+              if SameText(OldNames[OldIndex], NewNames[NewIndex]) then
+                Value := if OldIndex <= High(Arguments) then Arguments[OldIndex] else OldDefaults[OldIndex];
+            NewArguments := NewArguments + [Value];
+          end;
+          { trailing defaults are left off }
+          while (Length(NewArguments) > 0) and (NewDefaults[High(NewArguments)] <> '') and
+            (NewArguments[High(NewArguments)] = NewDefaults[High(NewArguments)]) do
+            SetLength(NewArguments, Length(NewArguments) - 1);
+          Replacement := if NewArguments = nil then '' else '(' + string.Join(', ', NewArguments) + ')';
+        end;
+        Lines[Spot.Line - 1] := Copy(Line, 1, NameEnd - 1) + Replacement + Copy(Line, After, MaxInt);
+      end;
+      var NewText := string.Join(sLineBreak, Lines);
+      var Open := EditorForFile(FileName);
+      if Assigned(Open) then
+        ReplaceEditorText(Open, NewText)
+      else
+        TFile.WriteAllText(FileName, NewText, TEncoding.UTF8);
+    end;
+  finally
+    Files.Free;
+  end;
+  Result := True;
+end;
+
+procedure TIdeShell.ChangeParamsCommand;
+begin
+  var Editor := ActiveEditor;
+  if Editor = nil then
+    Exit;
+  var Params := RoutineParamsAt(Editor);
+  if SCInputQuery(PlainCaption(SRes(@SCmdRefactorChangeParams)), SRes(@SPromptParameters), Params) then
+    ChangeParams(Editor, Params);
+end;
+
 function TIdeShell.IntroduceField(AEditor: TSCCodeEditor; const AName: string): Boolean;
 begin
   Result := False;
@@ -9652,6 +9855,17 @@ begin
         Check('extract interface', InterfaceMade and InterfaceText.Contains('  IShape = interface') and
           InterfaceText.Contains('    procedure Draw;' + sLineBreak + '  end;' + sLineBreak + sLineBreak + '  TShape = class(TInterfacedObject, IShape)'),
           InterfaceText.Replace(sLineBreak, ' | '));
+        { change parameters: (A: Integer; B: string) to (B: string; A: Integer; C: Boolean = False) - the call follows by name }
+        RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'procedure Draw(A: Integer; B: string);' + sLineBreak +
+          'implementation' + sLineBreak + 'procedure Draw(A: Integer; B: string);' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+          'procedure Use;' + sLineBreak + 'begin' + sLineBreak + '  Draw(1, ''x'');' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        RenameEditor.TextPosition := GetPosition(12, 2);
+        var ParamsChanged := Shell.ChangeParams(RenameEditor, 'B: string; A: Integer; C: Boolean = False');
+        var ParamsText := RenameEditor.Text;
+        Check('change parameters', ParamsChanged and
+          ParamsText.Contains('interface' + sLineBreak + 'procedure Draw(B: string; A: Integer; C: Boolean = False);') and
+          ParamsText.Contains('implementation' + sLineBreak + 'procedure Draw(B: string; A: Integer; C: Boolean = False);') and
+          ParamsText.Contains('  Draw(''x'', 1);'), ParamsText.Replace(sLineBreak, ' | '));
         { safe delete: Used is called by Unused - it stays; Unused goes with its declaration }
         RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'procedure Used;' + sLineBreak +
           'procedure Unused;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Used;' + sLineBreak + 'begin' + sLineBreak +

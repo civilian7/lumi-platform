@@ -685,6 +685,8 @@ type
     procedure PalettePick(ASender: TObject; AClass: TClass);
     procedure PaletteMenu(ASender: TObject; AX, AY: Integer);
     procedure KeepPaletteUsage;
+    { the error list's title with its counts (errors, warnings) when there are any }
+    function ErrorsTitle: string;
     procedure ToggleHiddenTool(const AId: string);
     { Delphi's Surround: the selected lines (the caret's) inside begin/end, try/finally, try/except, if, for or
       while ('begin', 'finally', 'except', 'if', 'for', 'while'), the caret where the code goes; one undo step }
@@ -1537,7 +1539,7 @@ begin
     if Panel.PanelId = 'project' then Panel.Title := SRes(@SPanelProject)
     else if Panel.PanelId = 'inspector' then Panel.Title := SRes(@SPanelInspector)
     else if Panel.PanelId = 'output' then Panel.Title := SRes(@SPanelOutput)
-    else if Panel.PanelId = 'errors' then Panel.Title := SRes(@SPanelErrors)
+    else if Panel.PanelId = 'errors' then Panel.Title := ErrorsTitle
     else if Panel.PanelId = 'search' then Panel.Title := SRes(@SPanelSearchResults)
     else if Panel.PanelId = 'bookmarks' then Panel.Title := PlainCaption(SRes(@SCmdViewBookmarks))
     else if Panel.PanelId = 'callstack' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugCallStack))
@@ -1888,7 +1890,9 @@ begin
     end
   else if AId = 'view.bookmarks' then Result := procedure begin ShowBookmarks; end
   else if AId = 'view.findResults' then Result := procedure begin ShowBottomPanel('search'); end
-  else if AId = 'view.messages' then Result := procedure begin ShowBottomPanel('output'); end
+  else if AId = 'view.messages' then
+    { Delphi's Messages: the build's messages when there are some, else the output }
+    Result := procedure begin if Length(FDiagnostics) > 0 then ShowBottomPanel('errors') else ShowBottomPanel('output'); end
   else if AId = 'view.terminal' then Result := procedure begin ShowTerminal; end
   else if AId = 'view.toggleFormUnit' then Result := procedure begin ToggleFormUnit; end
   else if AId = 'project.options' then Result := procedure begin ProjectOptionsDialog; end
@@ -2338,6 +2342,20 @@ procedure TIdeShell.ToDoDblClick(ASender: TObject; AIndex: Integer);
 begin
   if (AIndex >= 0) and (AIndex <= High(ToDoPlaces)) then
     GoToPlace(ToDoPlaces[AIndex]);
+end;
+
+function TIdeShell.ErrorsTitle: string;
+begin
+  Result := SRes(@SPanelErrors);
+  var ErrorCount := 0;
+  var WarningCount := 0;
+  for var Diagnostic in FDiagnostics do
+    if SameText(Diagnostic.Severity, 'error') then
+      Inc(ErrorCount)
+    else
+      Inc(WarningCount);
+  if ErrorCount + WarningCount > 0 then
+    Result := Result + Format(SRes(@SPanelErrorCounts), [ErrorCount, WarningCount]);
 end;
 
 { what the palette learned (its counts, the recent ones), for the next start }
@@ -5326,6 +5344,12 @@ begin
   end;
   Log(if LastBuildOk then SRes(@SLogBuildOk) else SRes(@SLogBuildFailed, [Length(FDiagnostics)]));
   MarkDiagnostics(FDiagnostics);
+  { the error list's tab: its counts }
+  var ErrorsHost := HostOfPanel('errors');
+  if Assigned(ErrorsHost) then
+    for var Index := 0 to ErrorsHost.Docking.PanelCount - 1 do
+      if ErrorsHost.Docking.Panels[Index].PanelId = 'errors' then
+        ErrorsHost.Docking.Panels[Index].Title := ErrorsTitle;
   { a failed build brings the error list forward (Delphi's Messages slide out) }
   if not LastBuildOk then
     ShowBottomPanel('errors');
@@ -10189,6 +10213,7 @@ begin
       Shell.ErrorDblClick(Shell.Errors, 0);
       Pump;
       Check('go to error', Editor.TextPosition.Line = 3, 'caret line ' + IntToStr(Editor.TextPosition.Line + 1));
+      Check('error list counts', (Shell.ErrorsTitle <> SRes(@SPanelErrors)) and (Pos(SRes(@SPanelErrors), Shell.ErrorsTitle) = 1), Shell.ErrorsTitle);
 
       { the fix, saved, and the build passes }
       Editor.Text := 'program Hello;' + sLineBreak + sLineBreak + 'const' + sLineBreak +

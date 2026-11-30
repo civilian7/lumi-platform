@@ -225,6 +225,8 @@ type
     ToDoPlaces: TArray<TCodePlace>;
     { Delphi's Class Explorer: the project's classes by unit, their members; double click: the declaration }
     ClassTree: TSCTreeView;
+    { the project folder as it is on disk (every file but .git and the build output), double click: open }
+    FileTree: TSCTreeView;
     { Delphi's Event Log: what the debugger told (start, stops, exceptions, output, the end), timed }
     EventLog: TSCListBox;
     { the debugged program's threads (ids) and modules (paths, load addresses) }
@@ -684,6 +686,8 @@ type
     procedure ToolBarContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
     procedure RefreshToDo;
     procedure RefreshClassExplorer;
+    procedure RefreshFileExplorer;
+    procedure FileTreeDblClick(ANode: TSCTreeNode);
     { a dock panel shown wherever it is (closed or hidden: back), and in front }
     procedure ShowDockPanel(const AId: string);
     { the kind of a name in this editor's unit and the units it knows: 't', 'r', 'f' or #0 }
@@ -1023,6 +1027,9 @@ begin
   ClassTree := TSCTreeView.Create(Self);
   ClassTree.OnNodeDblClick := ClassTreeDblClick;
   NewPanel('classes', ClassTree, LeftDock);
+  FileTree := TSCTreeView.Create(Self);
+  FileTree.OnNodeDblClick := FileTreeDblClick;
+  NewPanel('files', FileTree, RightDock);
   NewPanel('palette', Palette, RightDock);
   Palette.OnPlace := PalettePlace;
   Palette.OnPick := PalettePick;
@@ -1040,6 +1047,8 @@ begin
   LeftDock.Docking.Layout.FindLeafOf('structure').Size := TSCDockSize.Pixel(200);
   RightDock.Docking.AddFirstPanel('project');
   RightDock.Docking.DockPanel('project', daBottom, 'palette');
+  { the file explorer: a tab beside the project manager (Delphi keeps such views together) }
+  RightDock.Docking.DockPanel('project', daCenter, 'files');
   RightDock.Docking.Layout.FindLeafOf('palette').Size := TSCDockSize.Pixel(300);
   BottomDock.Docking.AddFirstPanel('output');
   BottomDock.Docking.DockPanel('output', daCenter, 'errors');
@@ -1519,6 +1528,7 @@ begin
     else if Panel.PanelId = 'threads' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugThreads))
     else if Panel.PanelId = 'modules' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugModules))
     else if Panel.PanelId = 'classes' then Panel.Title := PlainCaption(SRes(@SCmdViewClassExplorer))
+    else if Panel.PanelId = 'files' then Panel.Title := PlainCaption(SRes(@SCmdViewFileExplorer))
     else if Panel.PanelId = 'terminal' then Panel.Title := SRes(@SPanelTerminal)
     else if Panel.PanelId = 'structure' then Panel.Title := SRes(@SPanelStructure)
     else if Panel.PanelId = 'palette' then Panel.Title := SRes(@SPanelPalette);
@@ -1719,6 +1729,7 @@ begin
   else if AId = 'view.toolbars.debug' then Result := procedure begin ToggleHiddenTool('bar:debug'); end
   else if AId = 'view.toolbars.customize' then Result := procedure begin CustomizeToolBar; end
   else if AId = 'view.projects' then Result := procedure begin ShowDockPanel('project'); end
+  else if AId = 'view.fileExplorer' then Result := procedure begin RefreshFileExplorer; ShowDockPanel('files'); end
   else if AId = 'view.objectInspector' then Result := procedure begin ShowDockPanel('inspector'); end
   else if AId = 'view.structure' then Result := procedure begin ShowDockPanel('structure'); end
   else if AId = 'view.toolPalette' then Result := procedure begin ShowDockPanel('palette'); end
@@ -2084,6 +2095,53 @@ begin
     Host.Docking.SetCollapsed(AId, False);
     Host.Docking.ShowPanel(AId);
   end;
+end;
+
+procedure TIdeShell.RefreshFileExplorer;
+
+  procedure AddFolder(AParent: TSCTreeNode; const AFolder: string; ADepth: Integer; var ACount: Integer);
+  begin
+    if (ADepth > 8) or (ACount > 3000) then
+      Exit;
+    for var Folder in TDirectory.GetDirectories(AFolder) do
+    begin
+      var Name := ExtractFileName(Folder);
+      if SameText(Name, '.git') or SameText(Name, 'out') then
+        Continue;
+      var Node := AParent.AddChild(Name);
+      Node.Hint := '';
+      AddFolder(Node, Folder, ADepth + 1, ACount);
+    end;
+    for var FileName in TDirectory.GetFiles(AFolder) do
+    begin
+      Inc(ACount);
+      var Node := AParent.AddChild(ExtractFileName(FileName));
+      Node.Hint := FileName;
+    end;
+  end;
+
+begin
+  FileTree.RootNodes.Clear;
+  if (FFolder = '') or not DirectoryExists(FFolder) then
+    Exit;
+  var Root := TSCTreeNode(FileTree.RootNodes.Add);
+  Root.Text := ExtractFileName(FFolder);
+  var Count := 0;
+  AddFolder(Root, FFolder, 0, Count);
+  Root.Expanded := True;
+end;
+
+procedure TIdeShell.FileTreeDblClick(ANode: TSCTreeNode);
+begin
+  if (ANode = nil) or (ANode.Hint = '') or not FileExists(ANode.Hint) then
+    Exit;
+  { the IDE's own kinds in the IDE; anything else in its own program }
+  var Extension := LowerCase(ExtractFileExt(ANode.Hint));
+  if (Extension = '.pas') or (Extension = '.dpr') or (Extension = '.dpk') or (Extension = '.inc') or (Extension = '.form') or
+    (Extension = '.json') or (Extension = '.css') or (Extension = '.md') or (Extension = '.txt') or (Extension = '.diff') then
+    OpenFile(ANode.Hint)
+  else
+    ShellExecuteW(0, 'open', PWideChar(UnicodeString(ANode.Hint)), nil, nil, SW_SHOWNORMAL);
 end;
 
 procedure TIdeShell.RefreshClassExplorer;
@@ -4168,7 +4226,8 @@ procedure TIdeShell.FillPalette;
 begin
   var Classes: TArray<TClass>;
   for var ComponentClass in RegisteredFormClasses do
-    if ComponentClass.InheritsFrom(UI.Controls.TControl) and not ComponentClass.InheritsFrom(UI.Forms.TForm) then
+    { controls and the non-visual components (TTimer: a tile on the form), not forms }
+    if ComponentClass.InheritsFrom(TComponent) and not ComponentClass.InheritsFrom(UI.Forms.TForm) then
       Classes := Classes + [TClass(ComponentClass)];
   Palette.SetClasses(Classes, function(AClass: TClass): string begin Result := FormClassCategory(AClass); end,
     function(AClass: TClass): string begin Result := FormClassIcon(AClass); end);
@@ -4176,10 +4235,13 @@ end;
 
 procedure TIdeShell.PalettePlace(ASender: TObject; AClass: TClass);
 begin
-  if (LastDesign = nil) or not Assigned(AClass) or not AClass.InheritsFrom(UI.Controls.TControl) then
+  if (LastDesign = nil) or not Assigned(AClass) or not AClass.InheritsFrom(TComponent) then
     Exit;
   LastDesign.Designer.PlaceClass := nil;
-  LastDesign.Designer.AddControl(UI.Controls.TControlClass(AClass), nil, 16, 16);
+  if AClass.InheritsFrom(UI.Controls.TControl) then
+    LastDesign.Designer.AddControl(UI.Controls.TControlClass(AClass), nil, 16, 16)
+  else
+    LastDesign.Designer.AddComponent(TComponentClass(AClass), 16, 16);
 end;
 
 procedure TIdeShell.RefreshStructure;
@@ -9288,7 +9350,8 @@ begin
   end;
   { the palette's components }
   for var ComponentClass in RegisteredFormClasses do
-    if ComponentClass.InheritsFrom(UI.Controls.TControl) and not ComponentClass.InheritsFrom(UI.Forms.TForm) then
+    { controls and the non-visual components (TTimer: a tile on the form), not forms }
+    if ComponentClass.InheritsFrom(TComponent) and not ComponentClass.InheritsFrom(UI.Forms.TForm) then
     begin
       Entry.Text := ComponentClass.ClassName + '  - ' + SRes(@SInsightComponent);
       Entry.Kind := ikComponent;
@@ -10141,6 +10204,9 @@ begin
       ExecuteCommand('view.toolbars.debug');
       Check('tool bars', (ButtonsHidden < ButtonsBefore) and (Shell.Tools.Items.Count = ButtonsBefore) and (Shell.Options.HiddenTools = ''),
         Format('%d -> %d -> %d', [ButtonsBefore, ButtonsHidden, Shell.Tools.Items.Count]));
+      { the palette has the non-visual ones too: TTimer on the System page }
+      Check('palette: non-visual components', Pos('TTimer', string.Join(',', Shell.Palette.VisibleNames)) > 0,
+        string.Join(',', Shell.Palette.VisibleNames));
       { the palette by use: TButton used twice, TLabel once - TButton first; back to palette order }
       Shell.Palette.Used(UI.StdCtrls.TLabel);
       Shell.Palette.Used(UI.StdCtrls.TButton);
@@ -10169,6 +10235,16 @@ begin
         Shell.EditorChanged(KindEditor);
         Check('locals by kind', LocalsOk, '');
       end;
+      { the file explorer: the project folder's files (Hello.pas among them) }
+      ExecuteCommand('view.fileExplorer');
+      var FilesShown := '';
+      if Shell.FileTree.RootNodes.Count > 0 then
+      begin
+        var FilesRoot := TSCTreeNode(Shell.FileTree.RootNodes.Items[0]);
+        for var Index := 0 to FilesRoot.Children.Count - 1 do
+          FilesShown := FilesShown + TSCTreeNode(FilesRoot.Children.Items[Index]).Text + ' ';
+      end;
+      Check('file explorer', (Pos('Hello.pas', FilesShown) > 0) and (Pos('.git', FilesShown) = 0), FilesShown);
       { the view menu's panels: the project manager closed, then back }
       Shell.RightDock.Docking.SetCollapsed('project', True);
       ExecuteCommand('view.projects');

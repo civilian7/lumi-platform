@@ -250,6 +250,7 @@ IdeMenus.SCmdViewToolPalette=&Tool Palette
 IdeMenus.SCmdViewMessages=&Messages
 IdeMenus.SCmdViewToDoList=To-&Do List
 IdeMenus.SCmdViewClassExplorer=&Class Explorer
+IdeMenus.SCmdViewFileExplorer=F&ile Explorer
 IdeMenus.SCmdViewDataExplorer=D&ata Explorer
 IdeMenus.SCmdViewFindResults=Find &Results
 IdeMenus.SCmdViewBookmarks=Boo&kmarks

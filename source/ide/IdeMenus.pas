@@ -80,6 +80,7 @@ resourcestring
   SCmdViewMessages = '메시지(&M)';
   SCmdViewToDoList = '할 일 목록(&D)';
   SCmdViewClassExplorer = '클래스 탐색기(&C)';
+  SCmdViewFileExplorer = '파일 탐색기(&I)';
   SCmdViewDataExplorer = '데이터 탐색기(&A)';
   SCmdViewFindResults = '찾기 결과(&R)';
   SCmdViewBookmarks = '책갈피(&K)';
@@ -207,7 +208,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..196] of TMenuEntry = (
+  MenuEntries: array[0..197] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -282,6 +283,7 @@ const
     (Level: 1; Id: 'view.messages'; Title: @SCmdViewMessages; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.toDoList'; Title: @SCmdViewToDoList; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.classExplorer'; Title: @SCmdViewClassExplorer; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'view.fileExplorer'; Title: @SCmdViewFileExplorer; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.dataExplorer'; Title: @SCmdViewDataExplorer; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.findResults'; Title: @SCmdViewFindResults; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.bookmarks'; Title: @SCmdViewBookmarks; Shortcut: ''; IsMenu: False),
@@ -559,7 +561,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..175] of TSCResStringItem = (
+  IdeMenuItems: array[0..176] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -626,6 +628,7 @@ const
     (Res: @SCmdViewMessages; Name: 'SCmdViewMessages'),
     (Res: @SCmdViewToDoList; Name: 'SCmdViewToDoList'),
     (Res: @SCmdViewClassExplorer; Name: 'SCmdViewClassExplorer'),
+    (Res: @SCmdViewFileExplorer; Name: 'SCmdViewFileExplorer'),
     (Res: @SCmdViewDataExplorer; Name: 'SCmdViewDataExplorer'),
     (Res: @SCmdViewFindResults; Name: 'SCmdViewFindResults'),
     (Res: @SCmdViewBookmarks; Name: 'SCmdViewBookmarks'),

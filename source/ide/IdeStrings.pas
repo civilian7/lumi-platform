@@ -83,6 +83,7 @@ resourcestring
   SChangeParamsNoDefault = '새 매개변수 %s 에 기본값이 없어 호출을 고칠 수 없습니다';
   SPromptTargetUnit = '옮길 유닛';
   SMoveRoutineElsewhere = '%s 을(를) 쓰는 유닛(%s)의 uses 에 %s 을(를) 더하세요';
+  SPromptDesktopName = '데스크톱 이름';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -209,7 +210,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..174] of TSCResStringItem = (
+  IdeStringItems: array[0..175] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -277,6 +278,7 @@ const
     (Res: @SChangeParamsNoDefault; Name: 'SChangeParamsNoDefault'),
     (Res: @SPromptTargetUnit; Name: 'SPromptTargetUnit'),
     (Res: @SMoveRoutineElsewhere; Name: 'SMoveRoutineElsewhere'),
+    (Res: @SPromptDesktopName; Name: 'SPromptDesktopName'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

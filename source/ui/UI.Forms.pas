@@ -270,7 +270,9 @@ type
     function PumpUntil(const AUntil: TFunc<Boolean>; ATimeoutMs: Cardinal): Boolean;
     procedure ProcessMessages;
     procedure HandleException(E: Exception);
+    { the form whose closing ends Run: CreateForm's first, or one set with SetMainForm (a form made with CreateNew) }
     property MainForm: TForm read FMainForm;
+    procedure SetMainForm(AForm: TForm);
     property Terminated: Boolean read FTerminated;
     property LastError: string read FLastError;
     { see TMessageEvent, TIdleEvent }
@@ -1433,6 +1435,11 @@ begin
   TForm(AReference) := F;
   if FMainForm = nil then
     FMainForm := F;
+end;
+
+procedure TApplication.SetMainForm(AForm: TForm);
+begin
+  FMainForm := AForm;
 end;
 
 procedure TApplication.Run;

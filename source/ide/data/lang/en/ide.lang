@@ -66,6 +66,7 @@ IdeStrings.SPromptParameters=Parameters
 IdeStrings.SChangeParamsNoDefault=The new parameter %s has no default value: the calls cannot be completed
 IdeStrings.SPromptTargetUnit=Target unit
 IdeStrings.SMoveRoutineElsewhere=The units that call %s (%s) need %s in their uses
+IdeStrings.SPromptDesktopName=Desktop name
 IdeStrings.SViewCode=Code
 IdeStrings.SViewDesign=Design
 IdeStrings.SDockLeft=Dock &Left

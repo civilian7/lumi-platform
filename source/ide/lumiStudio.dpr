@@ -24,7 +24,7 @@ program lumiStudio;
   LUMI names lumi.exe (default: E:\ide\platform\bin\lumi.exe). }
 
 uses
-  SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
+  SCDock.Manager, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, Insight.Lexer, Insight.Outline, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
@@ -212,6 +212,9 @@ type
       the editor window itself is not a dock panel - the client area, its file tabs on top and
       its own line below (position, insert, modified | Code, Design, History) }
     LeftDock, RightDock, BottomDock: TSCDockHost;
+    { Delphi's desktops: the docks' layout (SC's layout JSON) - the one the IDE starts with, saved ones by
+      name in %LOCALAPPDATA%\Lumi\lumiStudio\desktops, the last one put back at the next start }
+    DefaultDesktop: string;
     EditorArea, EditorBar: TSCPanel;
     EditorStatus: TSCStatusBar;
     ViewTabs: TSCTabSet;
@@ -497,6 +500,11 @@ type
     function ChangeParams(AEditor: TSCCodeEditor; const ANewParams: string): Boolean;
     function RoutineParamsAt(AEditor: TSCCodeEditor): string;
     procedure ChangeParamsCommand;
+    function DesktopText: string;
+    procedure ApplyDesktop(const AText: string);
+    function DesktopFolder: string;
+    procedure SaveDesktop(const AName: string);
+    function LoadDesktop(const AName: string): Boolean;
     { Move: the global routine at the caret into ATargetFile (declared in its interface, its body before the
       unit's end); this unit uses the target when it still calls it; other units that call it are told }
     function MoveRoutine(AEditor: TSCCodeEditor; const ATargetFile: string): Boolean;
@@ -818,11 +826,13 @@ begin
   StatusTimer.OnTimer := UpdateStatus;
 
   LeftDock := TSCDockHost.Create(Self);
+  LeftDock.Name := 'LeftDock';
   LeftDock.Parent := Self;
   LeftDock.DockEdge := deLeft;
   LeftDock.Align := alLeft;
   LeftDock.Width := 260;
   RightDock := TSCDockHost.Create(Self);
+  RightDock.Name := 'RightDock';
   RightDock.Parent := Self;
   RightDock.DockEdge := deRight;
   RightDock.Align := alRight;
@@ -831,6 +841,7 @@ begin
   EditorArea.Parent := Self;
   EditorArea.Align := alClient;
   BottomDock := TSCDockHost.Create(Self);
+  BottomDock.Name := 'BottomDock';
   BottomDock.Parent := EditorArea;
   BottomDock.DockEdge := deBottom;
   BottomDock.Align := alBottom;
@@ -1108,6 +1119,13 @@ begin
     begin
       ACall.ResultDoc := JsonObjectOf(['value', DebugEvaluate(ACall.ArgText('expr', ''))]);
     end, 'debug', '', '', '{"type":"object","properties":{"expr":{"type":"string"}},"required":["expr"]}', Self);
+  RegisterCommand('ide.desktop', function: string begin Result := 'The docks'' layout (SC layout JSON), or set it'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      if ACall.ArgText('layout', '') <> '' then
+        ApplyDesktop(ACall.ArgText('layout', ''));
+      ACall.Result := DesktopText;
+    end, 'ide', '', '', '{"type":"object","properties":{"layout":{"type":"string"}}}', Self);
   RegisterCommand('git.status', function: string begin Result := 'The project''s git branch and changed files'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -1485,6 +1503,25 @@ begin
     end
   else if AId = 'refactor.changeParams' then Result := procedure begin ChangeParamsCommand; end
   else if AId = 'refactor.move' then Result := procedure begin MoveRoutineCommand; end
+  else if AId = 'view.desktops.default' then Result := procedure begin ApplyDesktop(DefaultDesktop); end
+  else if AId = 'view.desktops.debug' then
+    Result := procedure
+    begin
+      { the saved Debug desktop, else the debugger's panels shown }
+      if not LoadDesktop('Debug') then
+      begin
+        ShowBottomPanel('watches');
+        ShowBottomPanel('locals');
+        ShowBottomPanel('callstack');
+      end;
+    end
+  else if AId = 'view.desktops.save' then
+    Result := procedure
+    begin
+      var Name := 'Debug';
+      if SCInputQuery(PlainCaption(SRes(@SCmdViewDesktopsSave)), SRes(@SPromptDesktopName), Name) then
+        SaveDesktop(Name);
+    end
   else if AId = 'refactor.extractSuperclass' then
     Result := procedure
     begin
@@ -6884,6 +6921,43 @@ begin
   end;
 end;
 
+function TIdeShell.DesktopText: string;
+begin
+  Result := SCDock.Manager.TSCDockManager.SaveLayouts([LeftDock.Docking, RightDock.Docking, BottomDock.Docking]);
+end;
+
+procedure TIdeShell.ApplyDesktop(const AText: string);
+begin
+  if AText = '' then
+    Exit;
+  try
+    SCDock.Manager.TSCDockManager.LoadLayouts([LeftDock.Docking, RightDock.Docking, BottomDock.Docking], AText);
+  except
+    { a desktop from another version: the one there is stays }
+  end;
+end;
+
+function TIdeShell.DesktopFolder: string;
+begin
+  Result := ExtractFilePath(RecentFile) + 'desktops\';
+end;
+
+procedure TIdeShell.SaveDesktop(const AName: string);
+begin
+  if UI.Forms.Application.Unattended or (Trim(AName) = '') then
+    Exit;
+  ForceDirectories(DesktopFolder);
+  TFile.WriteAllText(DesktopFolder + Trim(AName) + '.json', DesktopText, TEncoding.UTF8);
+end;
+
+function TIdeShell.LoadDesktop(const AName: string): Boolean;
+begin
+  var FileName := DesktopFolder + Trim(AName) + '.json';
+  Result := FileExists(FileName);
+  if Result then
+    ApplyDesktop(TFile.ReadAllText(FileName, TEncoding.UTF8));
+end;
+
 procedure TIdeShell.ChangeParamsCommand;
 begin
   var Editor := ActiveEditor;
@@ -9083,6 +9157,8 @@ begin
   InstallPilotTrace;
   Application.Initialize;
   Shell := TIdeShell.CreateNew(Application);
+  { closing the IDE ends the program (CreateNew does not make it the main form) }
+  UI.Forms.Application.SetMainForm(Shell);
   { the language: PILOT_LANG, else the system's UI language }
   var Language := GetEnvironmentVariable('PILOT_LANG');
   ChangeLanguage(if Language <> '' then Language else SystemLanguageCode);
@@ -9408,6 +9484,12 @@ begin
         Check('structure goes to the line', ShapesEditor.TextPosition.Line = ShapeNode.Children[0].Tag - 1,
           Format('line %d, node %d', [ShapesEditor.TextPosition.Line + 1, ShapeNode.Children[0].Tag]));
       end;
+      { desktops: a closed panel comes back with the layout saved before }
+      var DesktopBefore := Shell.DesktopText;
+      Shell.RightDock.Docking.SetCollapsed('project', True);
+      var Closed := Shell.RightDock.Docking.IsCollapsed('project');
+      Shell.ApplyDesktop(DesktopBefore);
+      Check('desktops', (DesktopBefore <> '') and Closed and not Shell.RightDock.Docking.IsCollapsed('project'), Copy(DesktopBefore, 1, 120));
       { git: the test project made a repository - its files new, then committed (a local identity, nothing of the user's) }
       var GitOutput: string;
       RunCommand('git', ['-C', Project, 'init', '-q'], GitOutput, [poNoConsole]);
@@ -10176,6 +10258,8 @@ begin
   SplashStep(Splash, SRes(@SSplashOptions));
   Shell.Show;
   Shell.LoadOptions;
+  Shell.DefaultDesktop := Shell.DesktopText;
+  Shell.LoadDesktop('Last');
   { a folder named on the command line; else the last session (Delphi reopens its last project) }
   SplashStep(Splash, Format(SRes(@SSplashProject), [if ParamCount >= 1 then ExtractFileName(ExcludeTrailingPathDelimiter(ParamStr(1)))
     else '']));
@@ -10206,7 +10290,8 @@ begin
       TDirectory.Delete(Shell.InsightShadow, True);
     except
     end;
-  { the folder and the open files, for the next start }
+  { the folder and the open files, the docks' layout, for the next start }
   Shell.SaveSession;
+  Shell.SaveDesktop('Last');
   StopCommandServers;
 end.

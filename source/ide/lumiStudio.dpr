@@ -418,6 +418,7 @@ type
       color, the call stack in its panel, the program's output in the messages }
     procedure DebugRun;
     procedure DebugSend(const AJson: string);
+    procedure DebugWatch(const AExpression: string);
     procedure DebugStep(AInto: Boolean);
     procedure DebugStop;
     procedure ToggleBreakpoint;
@@ -1665,6 +1666,15 @@ begin
     Result := procedure begin SaveAll; BuildProject; if LastBuildOk then RunProgram; end
   else if AId = 'run.stepOver' then Result := procedure begin DebugStep(False); end
   else if AId = 'run.traceInto' then Result := procedure begin DebugStep(True); end
+  else if AId = 'run.addBreakpoint.data' then
+    Result := procedure
+    begin
+      { Delphi's data breakpoint: a variable's writes stop the program (paused: its address is known) }
+      var Expression := ExpressionAtCaret;
+      if DebugPaused and SCInputQuery(PlainCaption(SRes(@SCmdRunAddBreakpointData)), SRes(@SPromptExpression), Expression) and
+        (Trim(Expression) <> '') then
+        DebugWatch(Trim(Expression));
+    end
   else if AId = 'run.pause' then Result := procedure begin if DebugRunning and not DebugPaused then DebugSend('{"cmd":"pause"}'); end
   else if AId = 'run.toggleBreakpoint' then Result := procedure begin ToggleBreakpoint; end
   else if AId = 'run.reset' then Result := procedure begin if DebugRunning then DebugStop else ResetProgram; end
@@ -8179,6 +8189,11 @@ begin
   Result := '"' + AText.Replace('\', '\\').Replace('"', '\"') + '"';
 end;
 
+procedure TIdeShell.DebugWatch(const AExpression: string);
+begin
+  DebugSend('{"cmd":"watch","expr":' + JsonQuote(AExpression) + '}');
+end;
+
 procedure TIdeShell.ToggleBreakpoint;
 begin
   var Editor := ActiveEditor;
@@ -8456,6 +8471,11 @@ begin
       end
       else if At < 0 then
         ThreadList.Items.Add(Line);
+    end
+    else if Kind = 'watch' then
+    begin
+      if Event.Contains('error') then
+        Log(Event.S['expr'] + ': ' + Event.S['error']);
     end
     else if Kind = 'module' then
       ModuleList.Items.Add(Event.S['base'] + '   ' + Event.S['path'])

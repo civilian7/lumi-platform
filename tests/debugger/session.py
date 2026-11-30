@@ -143,6 +143,15 @@ for expr, value in (('Count', '9'), ('Kind', 'ckBlue'), ('Flag', 'False'), ('Rat
     changed[expr] = answer and (answer.get('value') if answer.get('ok') else 'error')
 check(changed == {'Count': '9', 'Kind': 'ckBlue', 'Flag': 'False', 'Ratio': '2.25', 'Name': 'error'},
       'debugger: changes values (not a string)', changed)
+# a data breakpoint on Counter: Inc(Counter) (the line it stopped on) writes it - it stops there
+send({'cmd': 'watch', 'expr': 'Counter'})
+armed = wait('watch')
+send({'cmd': 'continue'})
+watched = wait('stopped')
+check(armed and armed.get('ok') and armed.get('size') == 4 and watched and watched.get('reason') == 'watch' and
+      watched.get('line') in (types_line, types_line + 1), 'debugger: a data breakpoint', (armed, watched))
+send({'cmd': 'watch', 'expr': 'Counter', 'clear': True})
+wait('watch')
 send({'cmd': 'out'})
 returned = wait('stopped')
 check(returned and returned.get('file', '').endswith('Debuggee.pas') and returned.get('line') in (27, 28), 'debugger: runs until the routine returns',

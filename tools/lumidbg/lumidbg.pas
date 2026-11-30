@@ -10,6 +10,7 @@ program lumidbg;
             {"cmd":"next"} (step over)  {"cmd":"step"} (step into)  {"cmd":"stack"}  {"cmd":"locals","frame":0}
             {"cmd":"eval","expr":"Box.Title","frame":0,"id":..}  {"cmd":"runto","file":..,"line":..}
             {"cmd":"set","expr":"Count","value":"5","id":..}  {"cmd":"out"}
+            {"cmd":"watch","expr":"Counter"} (a data breakpoint: stops after a write)
             {"cmd":"break","file":..,"line":..,"condition":"Count > 2"}  {"cmd":"pause"}  {"cmd":"stop"}
   Events:   {"event":"breakpoint","file":..,"line":..,"verified":true}  {"event":"stopped","reason":..,"file":..,
             "line":..}  {"event":"stack","frames":[{"file":..,"line":..,"address":..}]}  {"event":"exception",
@@ -229,7 +230,8 @@ function ThreadContext(AThread: THandle): PContext;
 begin
   Result := PContext((PtrUInt(@ContextBuffer[0]) + 15) and not PtrUInt(15));
   FillChar(Result^, SizeOf(TContext), 0);
-  Result^.ContextFlags := CONTEXT_FULL;
+  { the debug registers too: the data breakpoints live there }
+  Result^.ContextFlags := CONTEXT_FULL or CONTEXT_DEBUG_REGISTERS;
   GetThreadContext(AThread, Result^);
 end;
 
@@ -510,6 +512,45 @@ end;
 
 var
   Variables: TDebugInfo;
+  { data breakpoints (Delphi's): up to four addresses whose writes stop the program, in DR0..DR3 of every thread }
+  WatchAddresses: array[0..3] of UInt64;
+  WatchSizes: array[0..3] of Integer;
+  WatchNames: array[0..3] of string;
+
+{ the debug registers of a thread as the watches say: DR0..3 the addresses, DR7 on for writes of their size }
+procedure ApplyWatches(AThread: THandle);
+begin
+  var Context := ThreadContext(AThread);
+  var Control: UInt64 := 0;
+  for var Slot := 0 to 3 do
+  begin
+    case Slot of
+      0: Context^.Dr0 := WatchAddresses[0];
+      1: Context^.Dr1 := WatchAddresses[1];
+      2: Context^.Dr2 := WatchAddresses[2];
+      3: Context^.Dr3 := WatchAddresses[3];
+    end;
+    if WatchAddresses[Slot] = 0 then
+      Continue;
+    { local enable, R/W = 01 (writes), LEN: 1 -> 00, 2 -> 01, 8 -> 10, 4 -> 11 }
+    var Length_: UInt64 := 3;
+    case WatchSizes[Slot] of
+      1: Length_ := 0;
+      2: Length_ := 1;
+      8: Length_ := 2;
+    end;
+    Control := Control or (UInt64(1) shl (Slot * 2)) or (UInt64(1) shl (16 + Slot * 4)) or (Length_ shl (18 + Slot * 4));
+  end;
+  Context^.Dr7 := Control;
+  SetContext(AThread, Context);
+end;
+
+procedure ApplyWatchesEverywhere;
+begin
+  for var Thread in Threads.Values do
+    ApplyWatches(Thread);
+  ApplyWatches(MainThread);
+end;
 
 { a frame's registers (0 the stopped one): frame pointers up the chain. Stopped on a routine's first
   instructions (push rbp; mov rbp, rsp not done yet) its frame is the one being made }
@@ -689,6 +730,48 @@ begin
             'error', Error]));
       end;
     end
+    else if Name = 'watch' then
+    begin
+      { a data breakpoint on an expression's address (its type's size: 1, 2, 4 or 8); "clear": true takes it off }
+      if Stopped then
+      begin
+        EnsureVariables;
+        var Registers: TRegisters;
+        var Expression := Command.Get('expr', '');
+        var Error := 'no frame';
+        var At: UInt64;
+        var Kind: Integer;
+        var Located := FrameRegisters(Command.Get('frame', 0), Registers) and
+          Variables.Locate(Expression, Registers[16], Registers, At, Kind, Error);
+        var Slot := -1;
+        if Located then
+          for var Index := 3 downto 0 do
+            if (WatchAddresses[Index] = 0) or (WatchAddresses[Index] = At) then
+              Slot := Index;
+        if Command.Get('clear', False) then
+        begin
+          for var Index := 0 to 3 do
+            if SameText(WatchNames[Index], Expression) then
+            begin
+              WatchAddresses[Index] := 0;
+              WatchNames[Index] := '';
+            end;
+          ApplyWatchesEverywhere;
+          Emit(TJSONObject.Create(['event', 'watch', 'expr', Expression, 'cleared', True]));
+        end
+        else if Slot < 0 then
+          Emit(TJSONObject.Create(['event', 'watch', 'expr', Expression, 'ok', False, 'error', if Located then 'four already' else Error]))
+        else
+        begin
+          WatchAddresses[Slot] := At;
+          WatchSizes[Slot] := Variables.SizeOf_(Kind);
+          WatchNames[Slot] := Expression;
+          ApplyWatchesEverywhere;
+          Emit(TJSONObject.Create(['event', 'watch', 'expr', Expression, 'ok', True, 'address', '$' + IntToHex(At, 16),
+            'size', WatchSizes[Slot]]));
+        end;
+      end;
+    end
     else if Name = 'out' then
     begin
       { until the routine returns: a stopping temporary breakpoint on its return address }
@@ -825,6 +908,7 @@ begin
       CREATE_THREAD_DEBUG_EVENT:
         begin
           Threads.AddOrSetValue(Event.dwThreadId, Event.CreateThread.hThread);
+          ApplyWatches(Event.CreateThread.hThread);
           Emit(TJSONObject.Create(['event', 'thread', 'id', Event.dwThreadId, 'state', 'created']));
         end;
       EXIT_THREAD_DEBUG_EVENT:
@@ -942,6 +1026,21 @@ begin
           end
           else if Code = EXCEPTION_SINGLE_STEP then
           begin
+            { a data breakpoint: DR6 says which (the write is done, the program after it) }
+            var Hit := -1;
+            var WatchContext := ThreadContext(ThreadOf(Event.dwThreadId));
+            for var Slot := 0 to 3 do
+              if (WatchAddresses[Slot] <> 0) and ((WatchContext^.Dr6 and (UInt64(1) shl Slot)) <> 0) then
+                Hit := Slot;
+            if Hit >= 0 then
+            begin
+              WatchContext^.Dr6 := 0;
+              SetContext(ThreadOf(Event.dwThreadId), WatchContext);
+              StopThread := Event.dwThreadId;
+              Emit(TJSONObject.Create(['event', 'watch', 'expr', WatchNames[Hit], 'hit', True]));
+              EmitStopped('watch', Address);
+              Continue;
+            end;
             var Rearmed := False;
             if RearmAddress <> 0 then
             begin

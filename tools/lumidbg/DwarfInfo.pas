@@ -67,8 +67,7 @@ type
     function ElementsText(AElement: Integer; AStride: Int64; AAddress: UInt64; ACount: Int64; ADepth: Integer): string;
     function DisplayName(AVariable, ARoutine: Integer): string;
     function Member(AType: Integer; const AName: string; out AMember: Integer): Boolean;
-    function Locate(const AExpression: string; AAddress: UInt64; const ARegisters: TRegisters; out AAt: UInt64; out AType: Integer;
-      out AError: string): Boolean;
+
   public
     constructor Create(ALines: TLineTable; ARead: TReadMemory);
     destructor Destroy; override;
@@ -85,6 +84,11 @@ type
     function TypeName(AType: Integer): string;
     { a new value for a variable of a simple type: integers, Boolean, reals, characters, enumerations }
     function Assign(const AExpression, AValue: string; AAddress: UInt64; const ARegisters: TRegisters; out AError: string): Boolean;
+    { an expression's address and type (Evaluate's first half) }
+    function Locate(const AExpression: string; AAddress: UInt64; const ARegisters: TRegisters; out AAt: UInt64; out AType: Integer;
+      out AError: string): Boolean;
+    { a type's size in bytes (pointers and strings 8; 4 when it is not known) }
+    function SizeOf_(AType: Integer): Integer;
     property Write: TWriteMemory read FWrite write FWrite;
     property LoadOffset: Int64 read FLoadOffset write FLoadOffset;
     property Entries: TList<TEntry> read FEntries;
@@ -1157,6 +1161,18 @@ begin
     AVariable.TypeName := TypeName(Kind);
     AVariable.Value := ValueText(Kind, At, 0);
   end;
+end;
+
+function TDebugInfo.SizeOf_(AType: Integer): Integer;
+begin
+  Result := 4;
+  var Kind := Resolved(AType);
+  if Kind < 0 then
+    Exit;
+  if FEntries[Kind].Tag in [TagPointer, TagReference, TagClass, TagSubroutineType] then
+    Exit(8);
+  if FEntries[Kind].ByteSize in [1, 2, 4, 8] then
+    Result := FEntries[Kind].ByteSize;
 end;
 
 function TDebugInfo.Assign(const AExpression, AValue: string; AAddress: UInt64; const ARegisters: TRegisters; out AError: string): Boolean;

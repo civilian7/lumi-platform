@@ -48,6 +48,8 @@ type
     SnapLines: Boolean;
     { the Compiling window closes by itself when the build succeeded (Delphi's option) }
     CloseOnSuccess: Boolean;
+    { the designer shows the non-visual components (Delphi's option) }
+    ShowNonVisual: Boolean;
     class function Defaults: TIdeOptions; static;
     function ToJson: string;
     class function FromJson(const AJson: string): TIdeOptions; static;
@@ -1193,6 +1195,13 @@ begin
     procedure(ACall: TCommandCall) begin FillWelcome; end, 'view', '', '', '', Self);
   RegisterCommand('designer.revertToInherited', function: string begin Result := SRes(@SRevertToInherited); end,
     procedure(ACall: TCommandCall) begin RevertToInherited; end, 'designer', '', '', '', Self);
+  RegisterCommand('designer.hideNonVisual', function: string begin Result := SRes(@SHideNonVisual); end,
+    procedure(ACall: TCommandCall)
+    begin
+      Options.ShowNonVisual := not Options.ShowNonVisual;
+      SaveOptions;
+      ApplyOptions;
+    end, 'designer', '', '', '', Self);
   RegisterCommand('designer.viewAsText', function: string begin Result := SRes(@SViewAsText); end,
     procedure(ACall: TCommandCall) begin ToggleFormText; end, 'designer', 'Alt+F12', '', '', Self);
   { Delphi's Align tool bar: the selection's edges, centers, spacing, centered in the form }
@@ -1892,12 +1901,14 @@ begin
   Result.GridSize := 4;
   Result.ShowGrid := True;
   Result.SnapLines := True;
+  Result.ShowNonVisual := True;
   Result.CloseOnSuccess := True;
 end;
 
 function TIdeOptions.ToJson: string;
 begin
-  var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess]);
+  var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
+    'showNonVisual', ShowNonVisual]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -1920,6 +1931,8 @@ begin
       Result.SnapLines := Doc.B['snapLines'];
     if Doc.Contains('closeOnSuccess') then
       Result.CloseOnSuccess := Doc.B['closeOnSuccess'];
+    if Doc.Contains('showNonVisual') then
+      Result.ShowNonVisual := Doc.B['showNonVisual'];
   finally
     Doc.Free;
   end;
@@ -2383,7 +2396,7 @@ begin
     'edit.selectAll', '<', '>' + SRes(@SMenuControl), 'edit.bringToFront', 'edit.sendToBack', '<',
     '>' + SRes(@SMenuPosition), 'edit.alignToGrid', 'edit.align', 'edit.size', 'edit.scale', '<',
     '>' + SRes(@SCmdEditFlipChildren), 'edit.flipChildren.all', 'edit.flipChildren.selected', '<',
-    'edit.tabOrder', 'edit.creationOrder', 'edit.lockControls', 'designer.revertToInherited', '-', 'designer.viewAsText'];
+    'edit.tabOrder', 'edit.creationOrder', 'edit.lockControls', 'designer.hideNonVisual', 'designer.revertToInherited', '-', 'designer.viewAsText'];
 end;
 
 function TIdeShell.DesignVerbs(ADesign: TDesign): TArray<string>;
@@ -2756,6 +2769,7 @@ begin
     Open.Designer.Grid := Options.GridSize;
     Open.Designer.GridVisible := Options.ShowGrid;
     Open.Designer.SnapLines := Options.SnapLines;
+    Open.Designer.ShowNonVisual := Options.ShowNonVisual;
     Open.Surface.Invalidate;
   end;
 end;
@@ -2819,6 +2833,11 @@ begin
     Snap.Caption := SRes(@SOptionsSnapLines);
     Snap.Checked := Options.SnapLines;
     Snap.SetBounds(16, 106, 300, 24);
+    var NonVisualBox := TSCCheckBox.Create(Dialog);
+    NonVisualBox.Parent := Holder.Pages[0];
+    NonVisualBox.Caption := SRes(@SOptionsShowNonVisual);
+    NonVisualBox.Checked := Options.ShowNonVisual;
+    NonVisualBox.SetBounds(16, 134, 300, 24);
     { Language }
     var Language := RadioGroupOf(Dialog, SRes(@SOptionsLanguage), ['한국어', 'English'], 16, 220);
     Language.Parent := Holder.Pages[1];
@@ -2829,6 +2848,7 @@ begin
     Options.GridSize := Round(Grid.Value);
     Options.ShowGrid := ShowGrid.Checked;
     Options.SnapLines := Snap.Checked;
+    Options.ShowNonVisual := NonVisualBox.Checked;
     SaveOptions;
     ApplyOptions;
     if (Language.ItemIndex = 1) <> (CurrentLangCode = 'en') then
@@ -3428,6 +3448,7 @@ begin
   Result.Designer.Grid := Options.GridSize;
   Result.Designer.GridVisible := Options.ShowGrid;
   Result.Designer.SnapLines := Options.SnapLines;
+  Result.Designer.ShowNonVisual := Options.ShowNonVisual;
   Result.Surface.Designer := Result.Designer;
   Result.Surface.Show;
   Tabs.ActivePage := Page;
@@ -7309,7 +7330,7 @@ begin
     end;
   { the settings (Tools | Options): each by its name, choosing it opens the options }
   for var Setting in [SRes(@SOptionsGridSize), SRes(@SOptionsShowGrid), SRes(@SOptionsSnapLines), SRes(@SOptionsLanguage),
-    SRes(@SBuildCloseOnSuccess)] do
+    SRes(@SBuildCloseOnSuccess), SRes(@SOptionsShowNonVisual)] do
   begin
     Entry.Text := PlainCaption(Setting) + '  - ' + SRes(@SInsightSetting);
     Entry.Kind := ikSetting;
@@ -8055,6 +8076,13 @@ begin
         var TimerText := ExecuteCommand('designer.formText');
         var TimerInspected := Assigned(Shell.Inspector.Component) and (Shell.Inspector.Component.ClassName = 'TTimer');
         var TileShown := Shell.LastDesign.Designer.Selected is TComponentTile;
+        { hidden (the form's menu) and shown again }
+        var TimerTile := Shell.LastDesign.Designer.Selected;
+        ExecuteCommand('designer.hideNonVisual');
+        var HiddenOk := not TimerTile.Visible and (Shell.LastDesign.Designer.Selected <> TimerTile);
+        ExecuteCommand('designer.hideNonVisual');
+        Check('hide non-visual components', HiddenOk and TimerTile.Visible and Shell.Options.ShowNonVisual, '');
+        Shell.LastDesign.Designer.Select(TimerTile);
         { the creation order: a second one put first - the form text has it first }
         ExecuteCommand('designer.add', '{"class":"TTimer","x":260,"y":120}');
         var NonVisual := Shell.LastDesign.Designer.NonVisualComponents;

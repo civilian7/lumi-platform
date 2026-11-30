@@ -98,9 +98,11 @@ type
     FOnDefaultAction: TNotifyEvent;
     FPlaceClass: TComponentClass;
     FTiles: TList;
+    FShowNonVisual: Boolean;
     { the selection beyond FSelected (Shift+click, a band): moved and deleted with it }
     FExtra: TList;
     FExtraStarts: TArray<Single>;
+    procedure SetShowNonVisual(AValue: Boolean);
     function GetSelectionCount: Integer;
     function GetSelection(AIndex: Integer): TControl;
     { a drag given up (Esc): everything where it started }
@@ -198,6 +200,8 @@ type
     property SnapLines: Boolean read FSnapLines write FSnapLines;
     { Delphi's Lock Controls: nothing moves or changes size by the mouse or the keys }
     property Locked: Boolean read FLocked write FLocked;
+    { the non-visual components' tiles shown (Delphi's Hide Non-Visual Components when off) }
+    property ShowNonVisual: Boolean read FShowNonVisual write SetShowNonVisual;
     property OnWheel: TDesignWheelEvent read FOnWheel write FOnWheel;
     { Delphi's designer menu: the right button picks what is under it (keeping a selection it is in) }
     property OnContextMenu: TDesignContextEvent read FOnContextMenu write FOnContextMenu;
@@ -248,6 +252,7 @@ begin
   for var Name in BaseFormComponentNames(AForm.ClassType) do
     FInherited.Add(Name);
   FTiles := TList.Create;
+  FShowNonVisual := True;
   RefreshTiles;
 end;
 
@@ -266,6 +271,7 @@ begin
   for var Name in ADesigned.InheritedNames do
     FInherited.Add(Name);
   FTiles := TList.Create;
+  FShowNonVisual := True;
   RefreshTiles;
 end;
 
@@ -316,6 +322,20 @@ begin
   ACanvas.DrawText(Short, 0, 0, Width, Height, Style);
 end;
 
+procedure TFormDesigner.SetShowNonVisual(AValue: Boolean);
+begin
+  FShowNonVisual := AValue;
+  for var Index := 0 to FTiles.Count - 1 do
+  begin
+    var Tile := TComponentTile(FTiles[Index]);
+    Tile.Visible := AValue;
+    { a hidden one is not left selected }
+    if not AValue and IsSelected(Tile) then
+      Select(nil);
+  end;
+  FForm.RequestPaint;
+end;
+
 function TFormDesigner.TileOf(AComponent: TComponent): TComponentTile;
 begin
   for var Index := 0 to FTiles.Count - 1 do
@@ -335,6 +355,7 @@ begin
     if (Component is TControl) or (Component.Name = '') then
       Continue;
     var Tile := TComponentTile.CreateFor(Component);
+    Tile.Visible := FShowNonVisual;
     Tile.Parent := FForm;
     FTiles.Add(Tile);
   end;
@@ -1647,6 +1668,8 @@ begin
   for var Index := 0 to FTiles.Count - 1 do
   begin
     var Tile := TComponentTile(FTiles[Index]);
+    if not Tile.Visible then
+      Continue;
     var NameStyle := Default(TStyle);
     NameStyle.Color := TileText;
     NameStyle.FontFamily := 'Segoe UI';

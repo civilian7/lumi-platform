@@ -66,6 +66,8 @@ resourcestring
   SGitRefresh = '새로 고침';
   SGitMessage = '커밋 메시지';
   SGitCommitted = '커밋함: %s';
+  SOptionsShowNonVisual = '비시각 컴포넌트 표시(&N)';
+  SHideNonVisual = '비시각 컴포넌트 숨기기';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -192,7 +194,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..157] of TSCResStringItem = (
+  IdeStringItems: array[0..159] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -243,6 +245,8 @@ const
     (Res: @SGitRefresh; Name: 'SGitRefresh'),
     (Res: @SGitMessage; Name: 'SGitMessage'),
     (Res: @SGitCommitted; Name: 'SGitCommitted'),
+    (Res: @SOptionsShowNonVisual; Name: 'SOptionsShowNonVisual'),
+    (Res: @SHideNonVisual; Name: 'SHideNonVisual'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

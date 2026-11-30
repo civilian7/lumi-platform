@@ -17,6 +17,7 @@ type
     procedure SetCaption(const AValue: string);
   protected
     procedure Paint(ACanvas: TCanvas); override;
+    function TextBaseline: Single; override;
   public
     constructor Create(AOwner: TComponent); override;
     function AutomationKind: TAutomationKind; override;
@@ -56,6 +57,7 @@ type
     procedure SetCaption(const AValue: string);
   protected
     procedure Paint(ACanvas: TCanvas); override;
+    function TextBaseline: Single; override;
     procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
     procedure MouseUp(X, Y: Single; AShift: TShiftState); override;
     procedure MouseMove(X, Y: Single; AShift: TShiftState); override;
@@ -91,6 +93,7 @@ type
     procedure Edited(const ANewText: string; ANewCaret: Integer);
   protected
     procedure Paint(ACanvas: TCanvas); override;
+    function TextBaseline: Single; override;
     procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     procedure KeyChar(AChar: WideChar); override;
@@ -121,6 +124,7 @@ type
   protected
     procedure SetChecked(AValue: Boolean); virtual;
     procedure Paint(ACanvas: TCanvas); override;
+    function TextBaseline: Single; override;
     procedure MouseUp(X, Y: Single; AShift: TShiftState); override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     procedure FocusChanged(AFocused: Boolean); override;
@@ -168,6 +172,27 @@ implementation
 
 uses
   UI.FormFile;
+
+{ the controls whose one text line sits centred in their height }
+function TLabel.TextBaseline: Single;
+begin
+  Result := TextBaselineIn(ComputedStyle, Height);
+end;
+
+function TButton.TextBaseline: Single;
+begin
+  Result := TextBaselineIn(ComputedStyle, Height);
+end;
+
+function TEdit.TextBaseline: Single;
+begin
+  Result := TextBaselineIn(ComputedStyle, Height);
+end;
+
+function TCheckBox.TextBaseline: Single;
+begin
+  Result := TextBaselineIn(ComputedStyle, Height);
+end;
 
 { TLabel }
 

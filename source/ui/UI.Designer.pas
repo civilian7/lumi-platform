@@ -74,6 +74,8 @@ type
     FLocked: Boolean;
     { the guides to draw while moving or sizing: x1, y1, x2, y2 in the form's units }
     FGuides: TArray<Single>;
+    { the text baseline line that holds now (x1, y, x2, y): Delphi's other colour }
+    FBaselineGuide: TArray<Single>;
     FOnWheel: TDesignWheelEvent;
     FOnContextMenu: TDesignContextEvent;
     FStartLeft, FStartTop, FStartWidth, FStartHeight: Single;
@@ -201,6 +203,7 @@ const
   GridColor: TStyleColor = (Rgb: $000000; A: 0.45);
   TipBack: TStyleColor = (Rgb: $202020; A: 0.9);
   GuideColor: TStyleColor = (Rgb: $0067C0; A: 1);
+  BaselineColor: TStyleColor = (Rgb: $C000C0; A: 1);
   TipText: TStyleColor = (Rgb: $FFFFFF; A: 1);
   HandleSize = 6;
   { MK_SHIFT in a mouse message's wParam }
@@ -420,9 +423,17 @@ procedure TFormDesigner.SnapToSiblings(AControl: TControl; var ALeft, ATop, AWid
   AMoveTop, AMoveRight, AMoveBottom: Boolean);
 begin
   FGuides := nil;
+  FBaselineGuide := nil;
   var Parent := AControl.Parent;
   if not FSnapLines or (Parent = nil) then
     Exit;
+  { a move lines its text up on a sibling's (Delphi's baseline snap) }
+  var OwnBaseline := if AMoveTop and AMoveBottom then AControl.TextBaseline else -1;
+  var OnBaseline := False;
+  { the nearest sibling's text line: it wins over the edges when it is within reach }
+  var BaselineDelta: Single := SnapDistance + 1;
+  var BaselineGuideY: Single := 0;
+  var BaselineSibling: TControl := nil;
   var BestX: Single := SnapDistance + 1;
   var BestY: Single := SnapDistance + 1;
   var GuideX: Single := 0;
@@ -464,6 +475,16 @@ begin
         BestY := Theirs - (ATop + AHeight);
         GuideY := Theirs;
         SiblingY := Sibling;
+      end;
+    end;
+    if OwnBaseline >= 0 then
+    begin
+      var Theirs := Sibling.TextBaseline;
+      if (Theirs >= 0) and (Abs(Sibling.Top + Theirs - (ATop + OwnBaseline)) < Abs(BaselineDelta)) then
+      begin
+        BaselineDelta := Sibling.Top + Theirs - (ATop + OwnBaseline);
+        BaselineGuideY := Sibling.Top + Theirs;
+        BaselineSibling := Sibling;
       end;
     end;
     { Delphi's spacing lines: SnapSpacing apart from a sibling, beside it or under it }
@@ -521,6 +542,13 @@ begin
     GuideY := Margins[1];
     SiblingY := nil;
   end;
+  if Abs(BaselineDelta) <= SnapDistance then
+  begin
+    BestY := BaselineDelta;
+    GuideY := BaselineGuideY;
+    SiblingY := BaselineSibling;
+    OnBaseline := True;
+  end;
   var OriginX: Single := 0;
   var OriginY: Single := 0;
   if Parent <> FForm then
@@ -554,7 +582,10 @@ begin
       AHeight := AHeight + BestY;
     var Left := if Assigned(SiblingY) then Min(ALeft, SiblingY.Left) else ALeft;
     var Right := if Assigned(SiblingY) then Max(ALeft + AWidth, SiblingY.Left + SiblingY.Width) else ALeft + AWidth;
-    FGuides := FGuides + [OriginX + Left, OriginY + GuideY, OriginX + Right, OriginY + GuideY];
+    if OnBaseline then
+      FBaselineGuide := [OriginX + Left, OriginY + GuideY, OriginX + Right, OriginY + GuideY]
+    else
+      FGuides := FGuides + [OriginX + Left, OriginY + GuideY, OriginX + Right, OriginY + GuideY];
   end;
 end;
 
@@ -575,6 +606,7 @@ begin
   FDrag := ddNone;
   FDragMoved := False;
   FGuides := nil;
+  FBaselineGuide := nil;
   ReleaseCapture;
   FForm.RequestPaint;
 end;
@@ -893,6 +925,7 @@ begin
         var WasMove := FDrag = ddMove;
         FDrag := ddNone;
         FGuides := nil;
+        FBaselineGuide := nil;
         AForm.RequestPaint;
         ReleaseCapture;
         { dropped over another container (Delphi): the selection goes into it }
@@ -1431,6 +1464,9 @@ begin
     ACanvas.FillRect(Min(X1, X2), Min(Y1, Y2), Max(Abs(X2 - X1), 1), Max(Abs(Y2 - Y1), 1), GuideColor);
     Inc(GuideIndex, 4);
   end;
+  if Length(FBaselineGuide) = 4 then
+    ACanvas.FillRect(Min(FBaselineGuide[0], FBaselineGuide[2]), FBaselineGuide[1], Max(Abs(FBaselineGuide[2] - FBaselineGuide[0]), 1), 1,
+      BaselineColor);
   { while moving or sizing: the new bounds beside the selection (Delphi's hint) }
   if (FDrag in [ddMove, ddResize]) and FDragMoved and Assigned(FSelected) then
   begin

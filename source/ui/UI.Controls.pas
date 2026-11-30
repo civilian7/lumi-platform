@@ -169,6 +169,8 @@ type
     { Tell automation clients that the value (AutomationValue) changed. }
     procedure AutomationValueChanged;
   public
+    { where its text's baseline is, from its top (the designer lines texts up on it); -1: it shows no text line }
+    function TextBaseline: Single; virtual;
     { ---- CSS (UI.Styles) ---- }
     { The state pseudo-classes that apply now (:hover :active :focus :disabled). }
     function StyleStates: TStyleStates; virtual;
@@ -743,6 +745,11 @@ begin
     W.FCapture := nil;
     ReleaseCapture;
   end;
+end;
+
+function TControl.TextBaseline: Single;
+begin
+  Result := -1;
 end;
 
 procedure TControl.Paint(ACanvas: TCanvas);

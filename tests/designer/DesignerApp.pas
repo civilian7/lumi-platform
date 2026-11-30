@@ -149,6 +149,19 @@ begin
   Designer.Select(Form.NameEdit);
   Form.NameEdit.SetBounds(EditLeftNow, EditTopNow, Form.NameEdit.Width, Form.NameEdit.Height);
   Check(SpacedTop = Wanted, 'snap lines: spacing under a sibling', Format('%g (wanted %g)', [SpacedTop, Wanted]));
+  { baselines: beside the label, the edit's text line 2 above the label's (its top edge further off) - it moves onto it (Delphi's text snap line) }
+  var LabelBaseline := Form.NameLabel.Top + Form.NameLabel.TextBaseline;
+  var EditOwn := Form.NameEdit.TextBaseline;
+  var BesideLeft := Form.NameLabel.Left + Form.NameLabel.Width + 40;
+  var BesideTop := LabelBaseline - EditOwn - 2;
+  Drag(EditLeftNow + 40, EditTopNow + 12, BesideLeft + 40, BesideTop + 12);
+  var BaselineGap := Form.NameEdit.Top + EditOwn - LabelBaseline;
+  var DroppedTop := Form.NameEdit.Top;
+  Designer.Select(Form.NameEdit);
+  Form.NameEdit.SetBounds(EditLeftNow, EditTopNow, Form.NameEdit.Width, Form.NameEdit.Height);
+  Check((EditOwn > 0) and (Abs(BaselineGap) < 0.5), 'snap lines: text baselines meet',
+    Format('gap %g (label baseline %g, edit %g; label %g+%g, edit top %g h %g, dropped at %g)', [BaselineGap, LabelBaseline, EditOwn,
+    Form.NameLabel.Top, Form.NameLabel.Height, DroppedTop, Form.NameEdit.Height, BesideTop]));
   { Delphi's keys: Ctrl+arrow moves one pixel, an arrow selects the neighbour, Esc the parent }
   Designer.KeyDown(VK_RIGHT, False, True, False);
   var MovedByKey := Form.NameEdit.Left = 41;

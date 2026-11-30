@@ -90,6 +90,9 @@ type
     property Target: ID2D1RenderTarget read FTarget;
   end;
 
+{ where one line of text in this style, centred in AHeight as DrawText puts it, has its baseline (from the top) }
+function TextBaselineIn(const S: TStyle; AHeight: Single): Single;
+
 { Release the WIC factory: before COM is shut down (UI.Forms' finalization). }
 procedure ReleaseImaging;
 
@@ -472,6 +475,28 @@ begin
   Result := Format(S);
   Result.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING);
   Result.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+end;
+
+function TextBaselineIn(const S: TStyle; AHeight: Single): Single;
+var
+  L: IDWriteTextLayout;
+  Line: DWRITE_LINE_METRICS;
+  Count: UINT32;
+  U: UnicodeString;
+begin
+  Result := AHeight / 2;
+  U := 'Ag';
+  var Measure := TCanvas.Create;
+  try
+    if Failed(DWriteFactory.CreateTextLayout(PWideChar(U), Length(U), Measure.MeasureFormat(S), 100000, 1000, L)) then
+      Exit;
+  finally
+    Measure.Free;
+  end;
+  Count := 0;
+  if Failed(L.GetLineMetrics(@Line, 1, Count)) or (Count < 1) then
+    Exit;
+  Result := (AHeight - Line.height) / 2 + Line.baseline;
 end;
 
 function TCanvas.TextWidth(const AText: string; const S: TStyle): Single;

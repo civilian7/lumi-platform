@@ -53,6 +53,7 @@ resourcestring
   SCompleteClass = '클래스 완성';
   SNavigateBack = '뒤로';
   SNavigateForward = '앞으로';
+  SRevertToInherited = '상속으로 되돌리기(&I)';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -179,7 +180,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..144] of TSCResStringItem = (
+  IdeStringItems: array[0..145] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -217,6 +218,7 @@ const
     (Res: @SCompleteClass; Name: 'SCompleteClass'),
     (Res: @SNavigateBack; Name: 'SNavigateBack'),
     (Res: @SNavigateForward; Name: 'SNavigateForward'),
+    (Res: @SRevertToInherited; Name: 'SRevertToInherited'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

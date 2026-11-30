@@ -486,6 +486,9 @@ type
     { the designer menu's items, for the menu and for tests: command ids, '-' a separator, '>Name' a
       submenu begins, '<' it ends }
     function DesignMenuLayout: TArray<string>;
+    { Delphi's Revert to Inherited: the selected component of an inherited form gets its base form's values
+      back (its "inherited" block's properties go; components put in it stay) - one undo step }
+    procedure RevertToInherited;
     { the verbs of the design's selected component (its editor's), for the menu and tests }
     function DesignVerbs(ADesign: TDesign): TArray<string>;
     { Delphi's Edit menu dialogs on the design in front: Align (across and down), Size (width and height),
@@ -996,6 +999,8 @@ begin
     procedure(ACall: TCommandCall) begin CustomizeWelcome; end, 'view', '', '', '', Self);
   RegisterCommand('welcome.reload', function: string begin Result := 'Reload Welcome Page'; end,
     procedure(ACall: TCommandCall) begin FillWelcome; end, 'view', '', '', '', Self);
+  RegisterCommand('designer.revertToInherited', function: string begin Result := SRes(@SRevertToInherited); end,
+    procedure(ACall: TCommandCall) begin RevertToInherited; end, 'designer', '', '', '', Self);
   RegisterCommand('designer.viewAsText', function: string begin Result := SRes(@SViewAsText); end,
     procedure(ACall: TCommandCall) begin ToggleFormText; end, 'designer', 'Alt+F12', '', '', Self);
   { Delphi's Align tool bar: the selection's edges, centers, spacing, centered in the form }
@@ -2076,7 +2081,7 @@ begin
     'edit.selectAll', '<', '>' + SRes(@SMenuControl), 'edit.bringToFront', 'edit.sendToBack', '<',
     '>' + SRes(@SMenuPosition), 'edit.alignToGrid', 'edit.align', 'edit.size', 'edit.scale', '<',
     '>' + SRes(@SCmdEditFlipChildren), 'edit.flipChildren.all', 'edit.flipChildren.selected', '<',
-    'edit.tabOrder', 'edit.lockControls', '-', 'designer.viewAsText'];
+    'edit.tabOrder', 'edit.lockControls', 'designer.revertToInherited', '-', 'designer.viewAsText'];
 end;
 
 function TIdeShell.DesignVerbs(ADesign: TDesign): TArray<string>;
@@ -2111,6 +2116,66 @@ begin
   finally
     Editor.Free;
   end;
+end;
+
+{ a form text without AName's own values: in "inherited AName {", the property lines at its first level go
+  (a value spanning lines with it), the components in it stay; an emptied block goes too }
+function WithoutOverrides(const AText, AName: string): string;
+begin
+  var Lines := AText.Replace(#13#10, #10).Split([#10]);
+  var Kept: TArray<string> := nil;
+  var Index := 0;
+  while Index <= High(Lines) do
+  begin
+    var Line := Lines[Index];
+    if not SameText(Trim(Line), 'inherited ' + AName + ' {') then
+    begin
+      Kept := Kept + [Line];
+      Inc(Index);
+      Continue;
+    end;
+    var Indent := Length(Line) - Length(TrimLeft(Line));
+    var Inner := Indent + 2;
+    var Block: TArray<string> := [Line];
+    Inc(Index);
+    var Skipping := False;
+    while Index <= High(Lines) do
+    begin
+      var Current := Lines[Index];
+      var CurrentIndent := Length(Current) - Length(TrimLeft(Current));
+      if (Trim(Current) = '}') and (CurrentIndent = Indent) then
+        Break;
+      if CurrentIndent = Inner then
+      begin
+        { a component block keeps itself and what is in it; a property line goes }
+        Skipping := not Trim(Current).EndsWith('{');
+        if not Skipping then
+          Block := Block + [Current];
+      end
+      else if not Skipping then
+        Block := Block + [Current];
+      Inc(Index);
+    end;
+    { the closing brace }
+    if Length(Block) > 1 then
+      Kept := Kept + Block + [Lines[Index]];
+    Inc(Index);
+  end;
+  Result := string.Join(sLineBreak, Kept);
+end;
+
+procedure TIdeShell.RevertToInherited;
+begin
+  var Design := ActiveDesign;
+  if (Design = nil) or (Design.Designer.Selected = nil) or not Design.Designer.IsInherited(Design.Designer.Selected) then
+    Exit;
+  var Before := Design.Designer.Save;
+  var After := WithoutOverrides(Before, Design.Designer.Selected.Name);
+  if After = Before then
+    Exit;
+  Design.UndoTexts.Add(Design.SavedText);
+  Design.RedoTexts.Clear;
+  RemakeDesign(Design, After);
 end;
 
 procedure TIdeShell.DesignContextMenu(AScreenX, AScreenY: Integer);
@@ -7453,6 +7518,15 @@ begin
         (KeyShortcutText($BE, False, True, False) = 'Ctrl+.') and (KeyShortcutText($26, True, True, False) = 'Shift+Ctrl+Up') and
         (KeyShortcutText($20, True, True, False) = 'Shift+Ctrl+Space') and (KeyShortcutText($09, False, True, False) = 'Ctrl+Tab'),
         Format('%d entries', [Length(Insight)]));
+      { revert to inherited: the block's values go, a component put in it stays }
+      var FormText := 'form Form2: TForm2 {' + sLineBreak + '  inherited Panel1 {' + sLineBreak + '    Caption = "x"' + sLineBreak +
+        '    Bounds = (1, 2, 3, 4)' + sLineBreak + '    Extra: TButton {' + sLineBreak + '      Caption = "e"' + sLineBreak + '    }' + sLineBreak +
+        '  }' + sLineBreak + '  inherited Label1 {' + sLineBreak + '    Caption = "y"' + sLineBreak + '  }' + sLineBreak + '}';
+      var Reverted := WithoutOverrides(FormText, 'Panel1');
+      var RevertedAll := WithoutOverrides(FormText, 'Label1');
+      Check('revert to inherited', not Reverted.Contains('Caption = "x"') and not Reverted.Contains('Bounds') and
+        Reverted.Contains('Extra: TButton {') and Reverted.Contains('Caption = "e"') and Reverted.Contains('Caption = "y"') and
+        not RevertedAll.Contains('inherited Label1') and RevertedAll.Contains('Caption = "x"'), Reverted.Replace(sLineBreak, ' | '));
       { the designer menu: every item is a command the IDE has }
       var MissingCommands := '';
       for var Entry in Shell.DesignMenuLayout do

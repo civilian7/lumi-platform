@@ -36,6 +36,7 @@ IdeStrings.SToggleDeclaration=Toggle Declaration and Implementation
 IdeStrings.SCompleteClass=Complete Class
 IdeStrings.SNavigateBack=Back
 IdeStrings.SNavigateForward=Forward
+IdeStrings.SRevertToInherited=Revert to &Inherited
 IdeStrings.SViewCode=Code
 IdeStrings.SViewDesign=Design
 IdeStrings.SDockLeft=Dock &Left

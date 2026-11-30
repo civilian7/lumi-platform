@@ -221,6 +221,8 @@ type
     { Delphi's To-Do List: the project's "TODO" / "DONE" comments, double click: there }
     ToDoList: TSCListBox;
     ToDoPlaces: TArray<TCodePlace>;
+    { Delphi's Class Explorer: the project's classes by unit, their members; double click: the declaration }
+    ClassTree: TSCTreeView;
     EditorArea, EditorBar: TSCPanel;
     EditorStatus: TSCStatusBar;
     ViewTabs: TSCTabSet;
@@ -659,6 +661,8 @@ type
     procedure PaletteMenu(ASender: TObject; AX, AY: Integer);
     procedure KeepPaletteUsage;
     procedure RefreshToDo;
+    procedure RefreshClassExplorer;
+    procedure ClassTreeDblClick(ANode: TSCTreeNode);
     procedure ToDoDblClick(ASender: TObject; AIndex: Integer);
     { the form class's fields follow the form (Delphi adds one per component it places), the
       components' units in uses }
@@ -978,6 +982,9 @@ begin
   Structure := TSCTreeView.Create(Self);
   Palette := TIdeToolPalette.Create(Self);
   NewPanel('structure', Structure, LeftDock);
+  ClassTree := TSCTreeView.Create(Self);
+  ClassTree.OnNodeDblClick := ClassTreeDblClick;
+  NewPanel('classes', ClassTree, LeftDock);
   NewPanel('palette', Palette, RightDock);
   Palette.OnPlace := PalettePlace;
   Palette.OnPick := PalettePick;
@@ -991,6 +998,7 @@ begin
     in the middle, right the projects over the tool palette, the messages below }
   LeftDock.Docking.AddFirstPanel('inspector');
   LeftDock.Docking.DockPanel('inspector', daTop, 'structure');
+  LeftDock.Docking.DockPanel('structure', daCenter, 'classes');
   LeftDock.Docking.Layout.FindLeafOf('structure').Size := TSCDockSize.Pixel(200);
   RightDock.Docking.AddFirstPanel('project');
   RightDock.Docking.DockPanel('project', daBottom, 'palette');
@@ -1438,6 +1446,7 @@ begin
     else if Panel.PanelId = 'breakpoints' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugBreakpoints))
     else if Panel.PanelId = 'changes' then Panel.Title := SRes(@SGitChanges)
     else if Panel.PanelId = 'todo' then Panel.Title := PlainCaption(SRes(@SCmdViewToDoList))
+    else if Panel.PanelId = 'classes' then Panel.Title := PlainCaption(SRes(@SCmdViewClassExplorer))
     else if Panel.PanelId = 'terminal' then Panel.Title := SRes(@SPanelTerminal)
     else if Panel.PanelId = 'structure' then Panel.Title := SRes(@SPanelStructure)
     else if Panel.PanelId = 'palette' then Panel.Title := SRes(@SPanelPalette);
@@ -1519,6 +1528,13 @@ begin
     end
   else if AId = 'refactor.changeParams' then Result := procedure begin ChangeParamsCommand; end
   else if AId = 'refactor.move' then Result := procedure begin MoveRoutineCommand; end
+  else if AId = 'view.classExplorer' then
+    Result := procedure
+    begin
+      RefreshClassExplorer;
+      if Assigned(HostOfPanel('classes')) then
+        HostOfPanel('classes').Docking.ShowPanel('classes');
+    end
   else if AId = 'view.toDoList' then Result := procedure begin RefreshToDo; ShowBottomPanel('todo'); end
   else if AId = 'view.desktops.default' then Result := procedure begin ApplyDesktop(DefaultDesktop); end
   else if AId = 'view.desktops.debug' then
@@ -1730,6 +1746,53 @@ begin
   finally
     ToDoList.Items.EndUpdate;
   end;
+end;
+
+procedure TIdeShell.RefreshClassExplorer;
+begin
+  ClassTree.RootNodes.Clear;
+  if FFolder = '' then
+    Exit;
+  for var FileName in SearchFiles('*.pas;*.dpr', FFolder) do
+  begin
+    var Outline := Outlines.Outline(FileName, UnitText(FileName));
+    var UnitNode: TSCTreeNode := nil;
+    for var TypeNode in Outline.Types do
+    begin
+      if not (TypeNode.Kind in [okClass, okInterface, okRecord]) then
+        Continue;
+      if UnitNode = nil then
+      begin
+        UnitNode := TSCTreeNode(ClassTree.RootNodes.Add);
+        UnitNode.Text := ExtractFileName(FileName);
+        UnitNode.Hint := FileName;
+      end;
+      var ClassNode := UnitNode.AddChild(TypeNode.Name + TypeNode.Detail.Replace(' ', ''));
+      ClassNode.Hint := FileName;
+      ClassNode.Tag := TypeNode.Line;
+      for var Index := 0 to TypeNode.Count - 1 do
+      begin
+        var Member := TypeNode[Index];
+        if not (Member.Kind in [okField, okMethod, okProperty]) then
+          Continue;
+        var MemberNode := ClassNode.AddChild(Member.Name + (if Member.Detail <> '' then
+          (if Member.Kind = okMethod then Member.Detail else ': ' + Member.Detail) else ''));
+        MemberNode.Hint := FileName;
+        MemberNode.Tag := Member.Line;
+      end;
+    end;
+  end;
+end;
+
+procedure TIdeShell.ClassTreeDblClick(ANode: TSCTreeNode);
+begin
+  if (ANode = nil) or (ANode.Hint = '') or not FileExists(ANode.Hint) then
+    Exit;
+  var Place: TCodePlace;
+  Place.FileName := ANode.Hint;
+  Place.Line := Max(1, ANode.Tag);
+  Place.Column := 1;
+  GoToPlace(Place);
 end;
 
 procedure TIdeShell.ToDoDblClick(ASender: TObject; AIndex: Integer);
@@ -9616,6 +9679,18 @@ begin
       Shell.Palette.Sort := psPalette;
       Check('palette by use', (Pos('TButton', ByUse) > 0) and (Pos('TButton', ByUse) < Pos('TLabel', ByUse)) and
         (Pos('TButton=2', Shell.Palette.UsageText) > 0), ByUse + ' / ' + Shell.Palette.UsageText);
+      { the class explorer: Shapes' TShape with its method }
+      ExecuteCommand('view.classExplorer');
+      var ExplorerText := '';
+      for var Index := 0 to Shell.ClassTree.RootNodes.Count - 1 do
+      begin
+        var UnitNode := TSCTreeNode(Shell.ClassTree.RootNodes.Items[Index]);
+        ExplorerText := ExplorerText + UnitNode.Text + '[';
+        for var ClassIndex := 0 to UnitNode.Children.Count - 1 do
+          ExplorerText := ExplorerText + TSCTreeNode(UnitNode.Children.Items[ClassIndex]).Text + ';';
+        ExplorerText := ExplorerText + ']';
+      end;
+      Check('class explorer', Pos('TShape', ExplorerText) > 0, ExplorerText);
       { the to-do list: a TODO comment in the open unit (not saved) is listed with its place }
       var ToDoEditor := Shell.EditorForFile(MainFile);
       var ToDoFound := False;

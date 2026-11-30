@@ -223,6 +223,10 @@ type
     ToDoPlaces: TArray<TCodePlace>;
     { Delphi's Class Explorer: the project's classes by unit, their members; double click: the declaration }
     ClassTree: TSCTreeView;
+    { names by kind for the editor's colours (upper case name=t type, r routine, f field or property): the
+      editor and the text they were made for }
+    NameKinds: TStringList;
+    NameKindsEditor: TObject;
     EditorArea, EditorBar: TSCPanel;
     EditorStatus: TSCStatusBar;
     ViewTabs: TSCTabSet;
@@ -662,6 +666,11 @@ type
     procedure KeepPaletteUsage;
     procedure RefreshToDo;
     procedure RefreshClassExplorer;
+    { the kind of a name in this editor's unit and the units it knows: 't', 'r', 'f' or #0 }
+    function NameKind(AEditor: TSCCodeEditor; const AName: string): Char;
+    procedure EditorTokenColor(const ASender: TObject; const AText: string; const ALine: Integer; const AChar: Integer;
+      var AForegroundColor: System.UITypes.TColor; var ABackgroundColor: System.UITypes.TColor; var AStyles: TFontStyles;
+      var AUnderline: TTextEditorUnderline; var AUnderlineColor: System.UITypes.TColor);
     procedure ClassTreeDblClick(ANode: TSCTreeNode);
     procedure ToDoDblClick(ASender: TObject; AIndex: Integer);
     { the form class's fields follow the form (Delphi adds one per component it places), the
@@ -1745,6 +1754,66 @@ begin
     end;
   finally
     ToDoList.Items.EndUpdate;
+  end;
+end;
+
+function TIdeShell.NameKind(AEditor: TSCCodeEditor; const AName: string): Char;
+begin
+  Result := #0;
+  if AEditor = nil then
+    Exit;
+  { made again for another editor, or after a change (EditorChanged lets it go) }
+  if (NameKindsEditor <> AEditor) or (NameKinds = nil) then
+  begin
+    if NameKinds = nil then
+    begin
+      NameKinds := TStringList.Create;
+      NameKinds.Sorted := True;
+      NameKinds.Duplicates := dupIgnore;
+    end;
+    NameKinds.Clear;
+    for var Outline in KnownOutlines(AEditor) do
+    begin
+      for var TypeNode in Outline.Types do
+      begin
+        NameKinds.Add(UpperCase(TypeNode.Name) + '=t');
+        for var Index := 0 to TypeNode.Count - 1 do
+        begin
+          var Member := TypeNode[Index];
+          if Member.Kind = okMethod then
+            NameKinds.Add(UpperCase(Member.Name) + '=r')
+          else if Member.Kind in [okField, okProperty] then
+            NameKinds.Add(UpperCase(Member.Name) + '=f');
+        end;
+      end;
+      for var Index := 0 to Outline.Root.Count - 1 do
+      begin
+        var Node := Outline.Root[Index];
+        if Node.Kind = okRoutine then
+          NameKinds.Add(UpperCase(Copy(Node.Name, LastDelimiter('.', Node.Name) + 1, MaxInt)) + '=r');
+      end;
+    end;
+    NameKindsEditor := AEditor;
+  end;
+  var At := NameKinds.IndexOfName(UpperCase(AName));
+  if At >= 0 then
+    Result := NameKinds.ValueFromIndex[At][1];
+end;
+
+procedure TIdeShell.EditorTokenColor(const ASender: TObject; const AText: string; const ALine: Integer; const AChar: Integer;
+  var AForegroundColor: System.UITypes.TColor; var ABackgroundColor: System.UITypes.TColor; var AStyles: TFontStyles;
+  var AUnderline: TTextEditorUnderline; var AUnderlineColor: System.UITypes.TColor);
+begin
+  { names only (a word of letters, digits and _), by what they are: types teal, routines brown, fields blue }
+  if (AText = '') or not CharInSet(AText[1], ['A'..'Z', 'a'..'z', '_']) or not (ASender is TSCCodeEditor) then
+    Exit;
+  for var Ch in AText do
+    if not CharInSet(Ch, ['A'..'Z', 'a'..'z', '0'..'9', '_']) then
+      Exit;
+  case NameKind(TSCCodeEditor(ASender), AText) of
+    't': AForegroundColor := System.UITypes.TColor($807F00);
+    'r': AForegroundColor := System.UITypes.TColor($265E79);
+    'f': AForegroundColor := System.UITypes.TColor($801000);
   end;
 end;
 
@@ -4357,6 +4426,8 @@ begin
   Result.OnHoverInfo := EditorHoverInfo;
   Result.OnCompletionProposalInserted := CompletionInserted;
   Result.OnCustomLineColors := EditorLineColors;
+  if SameText(ExtractFileExt(AFileName), '.pas') or SameText(ExtractFileExt(AFileName), '.dpr') then
+    Result.OnCustomTokenAttribute := EditorTokenColor;
   if SameText(ExtractFileExt(AFileName), '.pas') or SameText(ExtractFileExt(AFileName), '.dpr') then
   begin
     var Bar := TNavBar.Create(Self);
@@ -9069,6 +9140,8 @@ end;
 
 procedure TIdeShell.EditorChanged(Sender: TObject);
 begin
+  { the names' kinds are made again at the next paint }
+  NameKindsEditor := nil;
   { typing: the check waits until it stops }
   if Assigned(InsightTimer) and HasProject and (Sender is TSCCodeEditor) then
   begin
@@ -9679,6 +9752,10 @@ begin
       Shell.Palette.Sort := psPalette;
       Check('palette by use', (Pos('TButton', ByUse) > 0) and (Pos('TButton', ByUse) < Pos('TLabel', ByUse)) and
         (Pos('TButton=2', Shell.Palette.UsageText) > 0), ByUse + ' / ' + Shell.Palette.UsageText);
+      { names by kind: TShape a type there (its unit open) }
+      var KindEditor := Shell.EditorForFile(TPath.Combine(Project, 'Shapes.pas'));
+      Check('names by kind', Assigned(KindEditor) and (Shell.NameKind(KindEditor, 'TShape') = 't') and
+        (Shell.NameKind(KindEditor, 'begin') = #0), '');
       { the class explorer: Shapes' TShape with its method }
       ExecuteCommand('view.classExplorer');
       var ExplorerText := '';

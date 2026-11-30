@@ -277,6 +277,13 @@ type
       (line, column from 1), False when not found }
     function FindDeclaration(AEditor: TSCCodeEditor; const AFileName: string; out ATargetFile: string;
       out ALine, AColumn: Integer): Boolean;
+    { the same for the name at APosition (the mouse's, a test's), the declaration's outline node too }
+    function DeclarationAt(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition; out ATargetFile: string;
+      out ALine, AColumn: Integer; out ANode: TOutlineNode): Boolean;
+    { Delphi's declaration tip: over a name, what it is (type, routine with its parameters, property, variable
+      with its type) and where (unit, line) }
+    function DeclarationTip(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition): string;
+    procedure EditorHoverInfo(ASender: TObject; const APosition: TTextEditorTextPosition; AProbe: Boolean; var AInfo: string);
     procedure GoToDeclaration;
     { Delphi's parameter hint (Ctrl+Shift+Space, and after typing ( or ,): the routine or method the caret's
       call names, its parameters with the one the caret is in marked (in AMarked between ** **); False when
@@ -3536,6 +3543,7 @@ begin
   Result.MatchingPairs.AutoComplete := True;
   Result.OnKeyUp := EditorKeyUp;
   Result.OnChange := EditorChanged;
+  Result.OnHoverInfo := EditorHoverInfo;
   Tabs.ActivePage := Page;
   PlaceDesigns;
   Inspector.Component := Result;
@@ -4366,6 +4374,53 @@ end;
 
 function TIdeShell.FindDeclaration(AEditor: TSCCodeEditor; const AFileName: string; out ATargetFile: string;
   out ALine, AColumn: Integer): Boolean;
+begin
+  var Node: TOutlineNode;
+  Result := DeclarationAt(AEditor, AEditor.TextPosition, ATargetFile, ALine, AColumn, Node);
+end;
+
+function TIdeShell.DeclarationTip(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition): string;
+begin
+  Result := '';
+  var Target: string;
+  var Line, Column: Integer;
+  var Node: TOutlineNode;
+  if not DeclarationAt(AEditor, APosition, Target, Line, Column, Node) or (Node = nil) then
+    Exit;
+  var Detail := Node.Detail;
+  var Head := '';
+  case Node.Kind of
+    okClass, okRecord, okInterface, okEnum, okTypeAlias, okRoutineType:
+      Head := 'type ' + Node.Name + ' = ' + (if Node.Kind = okEnum then '(...)' else Detail);
+    okMethod, okRoutine:
+      Head := (if Detail.Contains('):') or Detail.StartsWith(':') then 'function ' else 'procedure ') + Node.Name + Detail;
+    okProperty:
+      Head := 'property ' + Node.Name + ': ' + Detail;
+    okField, okVar:
+      Head := 'var ' + Node.Name + ': ' + Detail;
+    okConst:
+      Head := 'const ' + Node.Name + (if Detail <> '' then ': ' + Detail else '');
+    okResourceString:
+      Head := 'resourcestring ' + Node.Name;
+    okEnumValue:
+      Head := Node.Name + ' (' + (if Assigned(Node.Parent) then Node.Parent.Name else '') + ')';
+  else
+    Head := Node.Name;
+  end;
+  { a member: its type's name in front }
+  if (Node.Kind in [okMethod, okProperty, okField]) and Assigned(Node.Parent) and (Node.Parent.Kind in [okClass, okRecord, okInterface]) then
+    Head := Head.Replace(' ' + Node.Name, ' ' + Node.Parent.Name + '.' + Node.Name);
+  Result := Head + sLineBreak + ExtractFileName(Target) + ' (' + IntToStr(Line) + ')';
+end;
+
+procedure TIdeShell.EditorHoverInfo(ASender: TObject; const APosition: TTextEditorTextPosition; AProbe: Boolean; var AInfo: string);
+begin
+  if ASender is TSCCodeEditor then
+    AInfo := DeclarationTip(TSCCodeEditor(ASender), APosition);
+end;
+
+function TIdeShell.DeclarationAt(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition; out ATargetFile: string;
+  out ALine, AColumn: Integer; out ANode: TOutlineNode): Boolean;
 
   function FileOf(AOutline: TOutline): string;
   begin
@@ -4380,11 +4435,12 @@ function TIdeShell.FindDeclaration(AEditor: TSCCodeEditor; const AFileName: stri
           Exit(FileName);
   end;
 
-  function Found(AOutline: TOutline; ANode: TOutlineNode; out ATarget: string; out ALineOut, AColumnOut: Integer): Boolean;
+  function Found(AOutline: TOutline; AFound: TOutlineNode; out ATarget: string; out ALineOut, AColumnOut: Integer): Boolean;
   begin
     ATarget := FileOf(AOutline);
-    ALineOut := ANode.Line;
-    AColumnOut := ANode.Column;
+    ALineOut := AFound.Line;
+    AColumnOut := AFound.Column;
+    ANode := AFound;
     Result := ATarget <> '';
   end;
 
@@ -4393,7 +4449,8 @@ begin
   ATargetFile := '';
   ALine := 0;
   AColumn := 0;
-  var Caret := AEditor.TextPosition;
+  ANode := nil;
+  var Caret := APosition;
   if Caret.Line >= AEditor.Lines.Count then
     Exit;
   var LineText := AEditor.Lines[Caret.Line];
@@ -6150,6 +6207,13 @@ begin
         Check('find unit', JsonUnits.Contains('SCJson') and AddedOnce and not AddedTwice and
           (CompletionEditor.Lines[6] = '  Classes, SCJson;') and (CompletionEditor.Lines[3] = '  SysUtils;'),
           JsonUnits + ' / ' + CompletionEditor.Lines[6]);
+        { declaration tip over Radius (the find-declaration text again) }
+        CompletionEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+          '  TCircle = class' + sLineBreak + '    property Radius: Integer read FRadius;' + sLineBreak + '  end;' + sLineBreak +
+          'var' + sLineBreak + '  Main: TCircle;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Use;' + sLineBreak +
+          'begin' + sLineBreak + '  Main.Radius;' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        var Tip := Shell.DeclarationTip(CompletionEditor, GetPosition(9, 11));
+        Check('declaration tip', Tip.StartsWith('property TCircle.Radius: Integer') and Tip.Contains('Shapes.pas (5)'), Tip);
         CompletionEditor.Text := SavedShapes;
       end;
       { Error Insight: a diagnostic in the open unit is a wavy underline there (and counted) }

@@ -1729,6 +1729,27 @@ begin
     var Kind := if E is Exception then string(E.ClassName) + ': ' + Exception(E).Message else string(E.ClassName);
     GErrorReportText := Cause + sLineBreak + Where + sLineBreak + sLineBreak + Kind + sLineBreak +
       Frames.Text + sLineBreak + ParamStr(0) + sLineBreak + DateTimeToStr(Now);
+    { kept too: %LOCALAPPDATA%\Lumi\<program>\errors.log, the newest at the end (the last 200 KB) - what a
+      user can send, what the window showed }
+    try
+      var LogFolder := IncludeTrailingPathDelimiter(GetEnvironmentVariable('LOCALAPPDATA')) + 'Lumi' + PathDelim +
+        ChangeFileExt(ExtractFileName(ParamStr(0)), '') + PathDelim;
+      ForceDirectories(LogFolder);
+      var Log := TStringList.Create;
+      try
+        if FileExists(LogFolder + 'errors.log') then
+          Log.LoadFromFile(LogFolder + 'errors.log', TEncoding.UTF8);
+        while (Log.Count > 0) and (Length(Log.Text) > 200000) do
+          Log.Delete(0);
+        Log.Add('---- ' + DateTimeToStr(Now));
+        Log.Add(GErrorReportText);
+        Log.SaveToFile(LogFolder + 'errors.log', TEncoding.UTF8);
+      finally
+        Log.Free;
+      end;
+    except
+      { the log is a help, never a second error }
+    end;
     var ActCtx := CommonControls6Context;
     var Cookie: NativeUInt := 0;
     var Activated := (ActCtx <> THandle(-1)) and ActivateActCtx(ActCtx, Cookie);

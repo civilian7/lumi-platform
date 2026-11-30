@@ -41,6 +41,20 @@ type
   /// <summary>동기화 자료형의 잘못된 사용(락 복사 등)에 발생합니다.</summary>
   ESCLockError = class(Exception);
 
+  { [platform] Windows' slim reader/writer lock itself - what the RTL's TLightweightMREW is on Win64. A
+    lock in a run-time package must not need TLightweightMREW's Initialize operator: the compiler does
+    not import a management operator it calls implicitly from another package (docs\compiler-backlog.md).
+    Zero is the unlocked state (SRWLOCK_INIT): a class field or a zeroed record is ready. }
+  TSCSlimLock = record
+    Value: Pointer;
+    procedure BeginRead; inline;
+    procedure EndRead; inline;
+    function TryBeginRead: Boolean; inline;
+    procedure BeginWrite; inline;
+    procedure EndWrite; inline;
+    function TryBeginWrite: Boolean; inline;
+  end;
+
   /// <summary>배타 락의 획득과 해제를 제공하는 인터페이스다.</summary>
   ISCLockable = interface
     ['{51A17E76-B81B-4BB6-B13E-E76625FD1956}']
@@ -119,7 +133,7 @@ type
   TSCLock = record
   strict private
     { the RTL's slim reader/writer lock (an SRWLOCK on Windows, a pthread rwlock elsewhere) }
-    FLock: TLightweightMREW;
+    FLock: TSCSlimLock;
   {$IFDEF DEBUG}
     FOwner: TThreadID;
   {$ENDIF}
@@ -183,7 +197,7 @@ type
   /// </remarks>
   TSCReadWriteLock = class(TInterfacedObject, ISCReadWriteLock)
   protected
-    FLock: TLightweightMREW;
+    FLock: TSCSlimLock;
   public
     /// <summary>공유 읽기 락을 획득할 때까지 대기한다. 여러 스레드가 동시에 보유할 수 있다.</summary>
     procedure BeginRead;
@@ -212,6 +226,43 @@ implementation
 {$REGION 'uses'}
 uses
   SCLang;
+
+procedure AcquireSRWLockShared(var ALock: Pointer); stdcall; external 'kernel32.dll';
+procedure ReleaseSRWLockShared(var ALock: Pointer); stdcall; external 'kernel32.dll';
+function TryAcquireSRWLockShared(var ALock: Pointer): ByteBool; stdcall; external 'kernel32.dll';
+procedure AcquireSRWLockExclusive(var ALock: Pointer); stdcall; external 'kernel32.dll';
+procedure ReleaseSRWLockExclusive(var ALock: Pointer); stdcall; external 'kernel32.dll';
+function TryAcquireSRWLockExclusive(var ALock: Pointer): ByteBool; stdcall; external 'kernel32.dll';
+
+procedure TSCSlimLock.BeginRead;
+begin
+  AcquireSRWLockShared(Value);
+end;
+
+procedure TSCSlimLock.EndRead;
+begin
+  ReleaseSRWLockShared(Value);
+end;
+
+function TSCSlimLock.TryBeginRead: Boolean;
+begin
+  Result := TryAcquireSRWLockShared(Value);
+end;
+
+procedure TSCSlimLock.BeginWrite;
+begin
+  AcquireSRWLockExclusive(Value);
+end;
+
+procedure TSCSlimLock.EndWrite;
+begin
+  ReleaseSRWLockExclusive(Value);
+end;
+
+function TSCSlimLock.TryBeginWrite: Boolean;
+begin
+  Result := TryAcquireSRWLockExclusive(Value);
+end;
 {$ENDREGION}
 
 {$IFDEF FPC}
@@ -253,7 +304,8 @@ end;
 {$REGION 'TSCLock'}
 class operator TSCLock.Initialize(out ADest: TSCLock);
 begin
-  { FLock initializes itself (its own Initialize operator) }
+  { the lock starts unlocked (SRWLOCK_INIT) }
+  ADest.FLock.Value := nil;
   {$IFDEF DEBUG}
   ADest.FOwner := 0;
   {$ENDIF}

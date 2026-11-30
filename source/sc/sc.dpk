@@ -1,0 +1,54 @@
+package sc;
+
+{ The SC components and their VCL compatibility layer (source\vclcompat) as one run-time package, for
+  lumiStudio on packages. Built like ui/data: the contained units in one compiler run, then the package
+  (docs\compiler-backlog.md: separate runs leave stale ppus). Not yet in lumi lib: a program using it
+  crashes the compiler (backlog). }
+
+{$I package.inc}
+
+requires
+  rtl,
+  winapi,
+  ui;
+
+contains
+  SCPackageLink,
+  SCPlatformControls,
+  SCPlatformForms,
+  SCPlatformStdCtrls,
+  SCPlatformExtCtrls,
+  SCTabStyleRenderer,
+  SCBase,
+  SCTreeView,
+  SCMemo,
+  SCListBox,
+  SCPageControl,
+  SCDock.Types,
+  SCDock.Layout,
+  SCDock.Panel,
+  SCDock.Host,
+  SCDock.Splitter,
+  SCPanel,
+  SCComboBox,
+  SCEdit,
+  SCRadioGroup,
+  SCButtons,
+  SCSpinEdit,
+  SCLabels,
+  SCCheckControls,
+  SCRangeControls,
+  SCTabSet,
+  SCInspector,
+  SCInspector.Editors,
+  SCInspector.Types,
+  SCBar,
+  SCTerminal,
+  TextEditor.SCCodeEditor,
+  TextEditor.Types,
+  TextEditor.Utils,
+  SCActionTargets,
+  SCInputDialog,
+  SCStatusBar;
+
+end.

@@ -8,7 +8,9 @@ package idectrls;
 
 requires
   rtl,
-  ui;
+  winapi,
+  ui,
+  sc;
 
 contains
   IdeToolPalette,

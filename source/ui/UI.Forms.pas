@@ -1828,6 +1828,8 @@ end;
 procedure TApplication.SetUnattended(AValue: Boolean);
 begin
   FUnattended := AValue;
+  { a test reads colours right after a change: no transitions }
+  UI.Controls.ReduceMotion := AValue;
   if AValue then
     ExceptProc := UnattendedUnhandled;
 end;

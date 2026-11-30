@@ -308,6 +308,11 @@ const
 procedure UILock;
 procedure UIUnlock;
 
+var
+  { CSS transitions end at once (a test run, which reads colours right after a change: Application.Unattended
+    sets it; the system's reduced motion could too) }
+  ReduceMotion: Boolean = False;
+
 implementation
 
 const
@@ -863,7 +868,8 @@ end;
 
 function TControl.BlendTransition(var AStyle: TStyle; ANow: QWord): Boolean;
 begin
-  var Elapsed := (ANow - FTransitionStart) / 1000;
+  { no motion wanted: the end at once }
+  var Elapsed := if ReduceMotion then 1E9 else (ANow - FTransitionStart) / 1000;
   var ColorProgress := if FTransitionTo.TransitionColor > 0 then Elapsed / FTransitionTo.TransitionColor else 1.0;
   var BackgroundProgress := if FTransitionTo.TransitionBackground > 0 then Elapsed / FTransitionTo.TransitionBackground else 1.0;
   var BorderProgress := if FTransitionTo.TransitionBorder > 0 then Elapsed / FTransitionTo.TransitionBorder else 1.0;

@@ -347,6 +347,14 @@ type
     { the spots renamed (open units in their editors, the others on disk) and the forms' handlers; how many }
     function ApplyRename(const ASpots: TArray<TRenameSpot>; const AOldName, ANewName: string; AFormHandler: Boolean): Integer;
     procedure RenameCommand;
+    { Delphi's Shift+Ctrl+Up/Down: from a method's (unit routine's) declaration to its body and back; the
+      line (1-based) to go to, 0 when there is no other side }
+    function OtherSideLine(AEditor: TSCCodeEditor): Integer;
+    procedure ToggleDeclarationCommand;
+    { Delphi's class completion (Shift+Ctrl+C) for the class at the caret (or whose method it is in): empty
+      bodies for its methods without one; for properties, the F fields and Get/Set methods their read and
+      write name and the class lacks. How many things were added }
+    function CompleteClass(AEditor: TSCCodeEditor): Integer;
     { the navigation bars of the open units }
     function NavBarOf(AEditor: TSCCodeEditor): TNavBar;
     { the bar's lists from the unit's outline, and the caret's type and member chosen (only when the text or
@@ -1007,6 +1015,12 @@ begin
   RegisterCommand('editor.parameterHint', function: string begin Result := SRes(@SParameterHint); end,
     procedure(ACall: TCommandCall) begin if Assigned(ActiveEditor) then ShowParameterHint(ActiveEditor); end, 'editor',
     'Shift+Ctrl+Space', '', '', Self);
+  RegisterCommand('editor.toggleDeclaration', function: string begin Result := SRes(@SToggleDeclaration); end,
+    procedure(ACall: TCommandCall) begin ToggleDeclarationCommand; end, 'editor', 'Shift+Ctrl+Up', '', '', Self);
+  RegisterCommand('editor.toggleDeclarationDown', function: string begin Result := SRes(@SToggleDeclaration); end,
+    procedure(ACall: TCommandCall) begin ToggleDeclarationCommand; end, 'editor', 'Shift+Ctrl+Down', '', '', Self);
+  RegisterCommand('editor.completeClass', function: string begin Result := SRes(@SCompleteClass); end,
+    procedure(ACall: TCommandCall) begin if Assigned(ActiveEditor) then CompleteClass(ActiveEditor); end, 'editor', 'Shift+Ctrl+C', '', '', Self);
   RegisterCommand('editor.findDeclaration', function: string begin Result := SRes(@SFindDeclaration); end,
     procedure(ACall: TCommandCall) begin GoToDeclaration; end, 'editor', 'Alt+Up', '', '', Self);
   RegisterCommand('editor.codeTemplate', function: string begin Result := SRes(@SCodeTemplates); end,
@@ -5515,6 +5529,202 @@ begin
   end;
 end;
 
+function TIdeShell.OtherSideLine(AEditor: TSCCodeEditor): Integer;
+begin
+  Result := 0;
+  var Outline := ParseOutline(AEditor.Text);
+  try
+    var CaretLine := AEditor.TextPosition.Line + 1;
+    { in a body: its declaration (in its class, or the unit routine's in the interface) }
+    for var Index := 0 to Outline.Root.Count - 1 do
+    begin
+      var Body := Outline.Root[Index];
+      if (Body.Kind <> okRoutine) or not Body.InImplementation or (Body.Line > CaretLine) or (Body.EndLine < CaretLine) then
+        Continue;
+      var Dot := LastDelimiter('.', Body.Name);
+      if Dot > 0 then
+      begin
+        var Owner := Outline.FindType(Copy(Body.Name, 1, Dot - 1));
+        if Assigned(Owner) then
+          for var Member := 0 to Owner.Count - 1 do
+            if (Owner[Member].Kind = okMethod) and SameText(Owner[Member].Name, Copy(Body.Name, Dot + 1, MaxInt)) then
+              Exit(Owner[Member].Line);
+      end
+      else
+        for var Other := 0 to Outline.Root.Count - 1 do
+          if (Outline.Root[Other].Kind = okRoutine) and not Outline.Root[Other].InImplementation and
+            SameText(Outline.Root[Other].Name, Body.Name) then
+            Exit(Outline.Root[Other].Line);
+      Exit;
+    end;
+    { on a declaration: its body }
+    for var TypeNode in Outline.Types do
+      for var Member := 0 to TypeNode.Count - 1 do
+        if (TypeNode[Member].Kind = okMethod) and (TypeNode[Member].Line = CaretLine) then
+          for var Index := 0 to Outline.Root.Count - 1 do
+            if (Outline.Root[Index].Kind = okRoutine) and SameText(Outline.Root[Index].Name, TypeNode.Name + '.' + TypeNode[Member].Name) then
+              Exit(Outline.Root[Index].Line);
+    for var Index := 0 to Outline.Root.Count - 1 do
+    begin
+      var Declared := Outline.Root[Index];
+      if (Declared.Kind = okRoutine) and not Declared.InImplementation and (Declared.Line = CaretLine) then
+        for var Other := 0 to Outline.Root.Count - 1 do
+          if (Outline.Root[Other].Kind = okRoutine) and Outline.Root[Other].InImplementation and
+            SameText(Outline.Root[Other].Name, Declared.Name) then
+            Exit(Outline.Root[Other].Line);
+    end;
+  finally
+    Outline.Free;
+  end;
+end;
+
+procedure TIdeShell.ToggleDeclarationCommand;
+begin
+  var Editor := ActiveEditor;
+  if Editor = nil then
+    Exit;
+  var Line := OtherSideLine(Editor);
+  if Line > 0 then
+  begin
+    Editor.TextPosition := GetPosition(1, Line - 1);
+    Editor.SetFocus;
+  end;
+end;
+
+function TIdeShell.CompleteClass(AEditor: TSCCodeEditor): Integer;
+begin
+  Result := 0;
+  var Outline := ParseOutline(AEditor.Text);
+  try
+    var CaretLine := AEditor.TextPosition.Line + 1;
+    { the class: the one the caret is in, or whose method body it is in }
+    var ClassNode: TOutlineNode := nil;
+    for var TypeNode in Outline.Types do
+      if (TypeNode.Kind = okClass) and (TypeNode.Line <= CaretLine) and (TypeNode.EndLine >= CaretLine) then
+        ClassNode := TypeNode;
+    if ClassNode = nil then
+      for var Index := 0 to Outline.Root.Count - 1 do
+      begin
+        var Body := Outline.Root[Index];
+        if (Body.Kind = okRoutine) and (Body.Line <= CaretLine) and (Body.EndLine >= CaretLine) and (Pos('.', Body.Name) > 0) then
+          ClassNode := Outline.FindType(Copy(Body.Name, 1, LastDelimiter('.', Body.Name) - 1));
+      end;
+    if (ClassNode = nil) or (ClassNode.Kind <> okClass) then
+      Exit;
+    var ClassName := ClassNode.Name;
+    var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+    var ClassIndent := Copy(Lines[ClassNode.Line - 1], 1, Length(Lines[ClassNode.Line - 1]) - Length(TrimLeft(Lines[ClassNode.Line - 1])));
+    { the declarations to add to the class (private part) and the bodies to add (implementation) }
+    var NewFields: TArray<string> := nil;
+    var NewMethods: TArray<string> := nil;
+    var NewBodies: TArray<string> := nil;
+    var Has := function(const AName: string): Boolean
+      begin
+        Result := False;
+        for var Member := 0 to ClassNode.Count - 1 do
+          if SameText(ClassNode[Member].Name, AName) then
+            Exit(True);
+        for var Field in NewFields do
+          if SameText(Field.Split([':'])[0].Trim, AName) then
+            Exit(True);
+      end;
+    { properties' read / write names that are not there: F fields, Get/Set methods }
+    for var Member := 0 to ClassNode.Count - 1 do
+    begin
+      var Prop := ClassNode[Member];
+      if Prop.Kind <> okProperty then
+        Continue;
+      var Code := Trim(Lines[Prop.Line - 1]);
+      var Words := Code.Replace(';', ' ').Split([' '], TStringSplitOptions.ExcludeEmpty);
+      for var Word := 0 to High(Words) - 1 do
+      begin
+        var Accessor := Words[Word + 1];
+        if not (SameText(Words[Word], 'read') or SameText(Words[Word], 'write')) or Has(Accessor) then
+          Continue;
+        if Accessor.StartsWith('F') or Accessor.StartsWith('f') then
+          NewFields := NewFields + [Accessor + ': ' + Prop.Detail + ';']
+        else if SameText(Words[Word], 'read') then
+        begin
+          NewMethods := NewMethods + ['function ' + Accessor + ': ' + Prop.Detail + ';'];
+          NewBodies := NewBodies + ['function ' + ClassName + '.' + Accessor + ': ' + Prop.Detail + ';', 'begin', '', 'end;', ''];
+          NewFields := NewFields + [Accessor + ':-'];
+        end
+        else
+        begin
+          NewMethods := NewMethods + ['procedure ' + Accessor + '(const AValue: ' + Prop.Detail + ');'];
+          NewBodies := NewBodies + ['procedure ' + ClassName + '.' + Accessor + '(const AValue: ' + Prop.Detail + ');', 'begin', '', 'end;', ''];
+          NewFields := NewFields + [Accessor + ':-'];
+        end;
+        Inc(Result);
+      end;
+    end;
+    { declared methods without a body: an empty one }
+    for var Member := 0 to ClassNode.Count - 1 do
+    begin
+      var Method := ClassNode[Member];
+      if Method.Kind <> okMethod then
+        Continue;
+      var HasBody := False;
+      for var Index := 0 to Outline.Root.Count - 1 do
+        if (Outline.Root[Index].Kind = okRoutine) and SameText(Outline.Root[Index].Name, ClassName + '.' + Method.Name) then
+          HasBody := True;
+      if HasBody then
+        Continue;
+      var Code := LowerCase(Trim(Lines[Method.Line - 1]));
+      if Code.Contains('abstract;') then
+        Continue;
+      var Kind := 'procedure';
+      for var Word in ['class function', 'class procedure', 'constructor', 'destructor', 'function', 'procedure'] do
+        if Code.StartsWith(Word + ' ') then
+        begin
+          Kind := Word;
+          Break;
+        end;
+      { the parameters' default values are not repeated in a body }
+      var Detail := Method.Detail;
+      NewBodies := NewBodies + [Kind + ' ' + ClassName + '.' + Method.Name + Detail + ';', 'begin', '', 'end;', ''];
+      Inc(Result);
+    end;
+    if Result = 0 then
+      Exit;
+    { the bodies first (lower in the text): before initialization / finalization / the final end. }
+    var InsertAt := Length(Lines) - 1;
+    for var Index := High(Lines) downto 0 do
+    begin
+      var Code := LowerCase(Trim(Lines[Index]));
+      if (Code = 'end.') or (Code = 'initialization') or (Code = 'finalization') then
+        InsertAt := Index;
+      if Code = 'initialization' then
+        Break;
+    end;
+    if Length(NewBodies) > 0 then
+      InsertLines(AEditor, InsertAt, NewBodies);
+    { then the class's new members: private, after its line }
+    var Declarations: TArray<string> := nil;
+    for var Field in NewFields do
+      if not Field.EndsWith(':-') then
+        Declarations := Declarations + [ClassIndent + '    ' + Field];
+    for var Method in NewMethods do
+      Declarations := Declarations + [ClassIndent + '    ' + Method];
+    if Length(Declarations) > 0 then
+    begin
+      var PrivateLine := -1;
+      for var Index := ClassNode.Line to Min(ClassNode.EndLine - 1, High(Lines)) do
+        if SameText(Trim(Lines[Index]), 'private') then
+        begin
+          PrivateLine := Index;
+          Break;
+        end;
+      if PrivateLine >= 0 then
+        InsertLines(AEditor, PrivateLine + 1, Declarations)
+      else
+        InsertLines(AEditor, ClassNode.Line, [ClassIndent + '  private'] + Declarations);
+    end;
+  finally
+    Outline.Free;
+  end;
+end;
+
 procedure TIdeShell.FindUnitCommand;
 begin
   var Editor := ActiveEditor;
@@ -6945,6 +7155,30 @@ begin
           (Bar.Members.ItemIndex = 1) and Bar.Members.Items[1].StartsWith('Fill'),
           Format('%d %d %d %d', [Bar.Types.Items.Count, Bar.Types.ItemIndex, Bar.Members.Items.Count, Bar.Members.ItemIndex]));
         NavEditor.Text := SavedNav;
+      end;
+      { class completion: Paint (no body) gets one, Size's FSize a field and SetSize a method; then the toggle
+        goes between Paint's declaration and its body }
+      if Assigned(NavEditor) then
+      begin
+        var SavedComplete := NavEditor.Text;
+        NavEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+          '  TShape = class' + sLineBreak + '    procedure Paint(const AColor: Integer);' + sLineBreak +
+          '    property Size: Integer read FSize write SetSize;' + sLineBreak + '  end;' + sLineBreak +
+          'implementation' + sLineBreak + 'end.';
+        NavEditor.TextPosition := GetPosition(5, 4);
+        var Added := Shell.CompleteClass(NavEditor);
+        var Completed := NavEditor.Text;
+        { Paint's declaration, three lines down now (private, FSize, SetSize above it) }
+        NavEditor.TextPosition := GetPosition(5, 7);
+        var BodyLine := Shell.OtherSideLine(NavEditor);
+        NavEditor.TextPosition := GetPosition(3, BodyLine);
+        var BackLine := Shell.OtherSideLine(NavEditor);
+        Check('class completion', (Added = 3) and Completed.Contains('procedure TShape.Paint(const AColor: Integer);') and
+          Completed.Contains('procedure TShape.SetSize(const AValue: Integer);') and Completed.Contains('      FSize: Integer;') and
+          Completed.Contains('      procedure SetSize(const AValue: Integer);') and (BodyLine > 10) and
+          NavEditor.Lines[BodyLine - 1].StartsWith('procedure TShape.Paint') and (BackLine = 8),
+          Format('%d %d / %s', [Added, BodyLine, Completed.Replace(sLineBreak, ' | ')]));
+        NavEditor.Text := SavedComplete;
       end;
       { rename: TShape.Draw -> Render in its class, its body, a descendant's bare call, Main.Draw here and in another
         unit; another unit's own global Draw stays }

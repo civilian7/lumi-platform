@@ -268,6 +268,13 @@ type
     BuildForDebugging: Boolean;
     CallStack: TSCListBox;
     CallStackPlaces: TArray<TCodePlace>;
+    { Local Variables and Watches ("name = value" lines), the answers to evaluations by their ids }
+    LocalVariables: TSCListBox;
+    Watches: TSCListBox;
+    WatchExpressions: TStringList;
+    DebugValues: TStringList;
+    DebugSerial: Integer;
+    LastDebugError: string;
     History: TArray<TCodePlace>;
     HistoryIndex: Integer;
     LastBuildOk: Boolean;
@@ -382,6 +389,13 @@ type
       var ABackground: System.UITypes.TColor);
     procedure CallStackDblClick(ASender: TObject; AIndex: Integer);
     function DebugRunning: Boolean;
+    { an expression's value in the paused program ("" running; the error's text when it has none), waiting
+      for the debugger's answer up to a second }
+    function DebugEvaluate(const AExpression: string): string;
+    procedure RefreshWatches;
+    procedure AddWatch(const AExpression: string);
+    procedure WatchDblClick(ASender: TObject; AIndex: Integer);
+    function ExpressionAtCaret: string;
     { Delphi's Find Symbol (Ctrl+T): the project's types, routines and members in one list ("TX.Member",
       "Routine", with the unit), filtered as typed; the chosen one's place }
     function ProjectSymbols(out APlaces: TArray<TCodePlace>): TArray<string>;
@@ -823,6 +837,13 @@ begin
   CallStack := TSCListBox.Create(Self);
   CallStack.OnDblClickItem := CallStackDblClick;
   NewPanel('callstack', CallStack, BottomDock);
+  LocalVariables := TSCListBox.Create(Self);
+  NewPanel('locals', LocalVariables, BottomDock);
+  Watches := TSCListBox.Create(Self);
+  Watches.OnDblClickItem := WatchDblClick;
+  NewPanel('watches', Watches, BottomDock);
+  WatchExpressions := TStringList.Create;
+  DebugValues := TStringList.Create;
   DebugBreakpoints := TStringList.Create;
   DebugBreakpoints.CaseSensitive := False;
   DebugEvents := TThreadList.Create;
@@ -855,6 +876,8 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'search');
   BottomDock.Docking.DockPanel('output', daCenter, 'bookmarks');
   BottomDock.Docking.DockPanel('output', daCenter, 'callstack');
+  BottomDock.Docking.DockPanel('output', daCenter, 'locals');
+  BottomDock.Docking.DockPanel('output', daCenter, 'watches');
   LeftDock.Docking.Relayout;
   RightDock.Docking.Relayout;
   BottomDock.Docking.Relayout;
@@ -967,14 +990,30 @@ begin
       Editor.TextPosition := GetPosition(1, ACall.ArgInt('line', 1) - 1);
       ToggleBreakpoint;
     end, 'debug', '', '', '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"}},"required":["path","line"]}', Self);
+  RegisterCommand('debug.evaluate', function: string begin Result := 'Evaluate an expression in the paused program'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      ACall.ResultDoc := JsonObjectOf(['value', DebugEvaluate(ACall.ArgText('expr', ''))]);
+    end, 'debug', '', '', '{"type":"object","properties":{"expr":{"type":"string"}},"required":["expr"]}', Self);
+  RegisterCommand('debug.addWatch', function: string begin Result := 'Add a watch'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      AddWatch(ACall.ArgText('expr', ''));
+    end, 'debug', '', '', '{"type":"object","properties":{"expr":{"type":"string"}},"required":["expr"]}', Self);
   RegisterCommand('debug.state', function: string begin Result := 'Debugger state'; end,
     procedure(ACall: TCommandCall)
     begin
       var Points := TJsonArray.Create;
       for var Key in DebugBreakpoints do
         Points.Add(Key);
+      var LocalLines := TJsonArray.Create;
+      for var Index := 0 to LocalVariables.Items.Count - 1 do
+        LocalLines.Add(LocalVariables.Items[Index].Caption);
+      var WatchLines := TJsonArray.Create;
+      for var Index := 0 to Watches.Items.Count - 1 do
+        WatchLines.Add(Watches.Items[Index].Caption);
       ACall.ResultDoc := JsonObjectOf(['running', DebugRunning, 'paused', DebugPaused, 'file', ExecutionFile, 'line', ExecutionLine,
-        'breakpoints', Points]);
+        'breakpoints', Points, 'locals', LocalLines, 'watches', WatchLines]);
     end, 'debug', '', '', '', Self);
   RegisterCommand('ide.build', function: string begin Result := 'Build and report'; end,
     procedure(ACall: TCommandCall)
@@ -1216,6 +1255,8 @@ begin
     else if Panel.PanelId = 'search' then Panel.Title := SRes(@SPanelSearchResults)
     else if Panel.PanelId = 'bookmarks' then Panel.Title := PlainCaption(SRes(@SCmdViewBookmarks))
     else if Panel.PanelId = 'callstack' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugCallStack))
+    else if Panel.PanelId = 'locals' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugLocalVariables))
+    else if Panel.PanelId = 'watches' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugWatches))
     else if Panel.PanelId = 'terminal' then Panel.Title := SRes(@SPanelTerminal)
     else if Panel.PanelId = 'structure' then Panel.Title := SRes(@SPanelStructure)
     else if Panel.PanelId = 'palette' then Panel.Title := SRes(@SPanelPalette);
@@ -1314,6 +1355,23 @@ begin
   else if AId = 'file.new.unit' then Result := procedure begin NewUnit; end
   else if (AId = 'file.new.form') or (AId = 'file.new.vclApp') then Result := procedure begin NewForm; end
   else if AId = 'view.debug.callStack' then Result := procedure begin ShowBottomPanel('callstack'); end
+  else if AId = 'view.debug.localVariables' then Result := procedure begin ShowBottomPanel('locals'); end
+  else if AId = 'view.debug.watches' then Result := procedure begin ShowBottomPanel('watches'); end
+  else if AId = 'run.addWatch' then
+    Result := procedure
+    begin
+      var Expression := ExpressionAtCaret;
+      if SCInputQuery(PlainCaption(SRes(@SCmdRunAddWatch)), SRes(@SPromptExpression), Expression) then
+        AddWatch(Expression);
+    end
+  else if AId = 'run.evaluate' then
+    Result := procedure
+    begin
+      { Delphi's Evaluate: the answer in the messages }
+      var Expression := ExpressionAtCaret;
+      if SCInputQuery(PlainCaption(SRes(@SCmdRunEvaluate)), SRes(@SPromptExpression), Expression) and DebugPaused then
+        Log(Expression + ' = ' + DebugEvaluate(Expression));
+    end
   else if AId = 'view.bookmarks' then Result := procedure begin ShowBookmarks; end
   else if AId = 'view.findResults' then Result := procedure begin ShowBottomPanel('search'); end
   else if AId = 'view.messages' then Result := procedure begin ShowBottomPanel('output'); end
@@ -4723,8 +4781,23 @@ end;
 
 procedure TIdeShell.EditorHoverInfo(ASender: TObject; const APosition: TTextEditorTextPosition; AProbe: Boolean; var AInfo: string);
 begin
-  if ASender is TSCCodeEditor then
-    AInfo := DeclarationTip(TSCCodeEditor(ASender), APosition);
+  if not (ASender is TSCCodeEditor) then
+    Exit;
+  { paused: the value of the name (with its .fields) under the mouse }
+  if DebugPaused and not AProbe then
+  begin
+    var Expression := TSCCodeEditor(ASender).WordAtTextPosition(APosition, False, ['.']);
+    if Expression <> '' then
+    begin
+      var Value := DebugEvaluate(Expression);
+      if (Value <> '') and not Value.StartsWith('unknown name') then
+      begin
+        AInfo := Expression + ' = ' + Value;
+        Exit;
+      end;
+    end;
+  end;
+  AInfo := DeclarationTip(TSCCodeEditor(ASender), APosition);
 end;
 
 function TIdeShell.DeclarationAt(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition; out ATargetFile: string;
@@ -6130,7 +6203,15 @@ begin
     DebugEvents.UnlockList;
   end;
   for var Line in Lines do
-    DebugEvent(Line);
+    try
+      DebugEvent(Line);
+    except
+      on E: Exception do
+      begin
+        LastDebugError := E.ClassName + ': ' + E.Message + ' (' + Copy(Line, 1, 80) + ')';
+        Log(LastDebugError);
+      end;
+    end;
 end;
 
 procedure TIdeShell.DebugEvent(const ALine: string);
@@ -6176,6 +6257,8 @@ begin
         end;
       end;
       DebugSend('{"cmd":"stack"}');
+      DebugSend('{"cmd":"locals"}');
+      RefreshWatches;
       Log(SRes(@SDebugStopped, [ExtractFileName(Found), ExecutionLine]));
     end
     else if Kind = 'stack' then
@@ -6213,6 +6296,31 @@ begin
           end;
       ShowBottomPanel('callstack');
     end
+    else if Kind = 'locals' then
+    begin
+      LocalVariables.Items.BeginUpdate;
+      try
+        LocalVariables.Items.Clear;
+        var Variables := Event.A['variables'];
+        for var Index := 0 to Variables.Count - 1 do
+          LocalVariables.Items.Add(Variables.O[Index].S['name'] + ' = ' + Variables.O[Index].S['value']);
+      finally
+        LocalVariables.Items.EndUpdate;
+      end;
+    end
+    else if Kind = 'value' then
+    begin
+      var Id := Event.S['id'];
+      var Text := if Event.B['ok'] then Event.S['value'] else Event.S['error'];
+      if Id.StartsWith('watch:') then
+      begin
+        var Index := StrToIntDef(Copy(Id, 7, MaxInt), -1);
+        if (Index >= 0) and (Index < WatchExpressions.Count) and (Index < Watches.Items.Count) then
+          Watches.Items[Index].Caption := WatchExpressions[Index] + ' = ' + Text;
+      end
+      else
+        DebugValues.Add(Id + '=' + Text);
+    end
     else if Kind = 'output' then
       Log(TrimRight(Event.S['text']))
     else if Kind = 'exception' then
@@ -6224,6 +6332,8 @@ begin
       DebugPaused := False;
       ExecutionFile := '';
       CallStack.Items.Clear;
+      LocalVariables.Items.Clear;
+      RefreshWatches;
       Log(SRes(@SLogRunEnded, [ExtractFileName(LastOutput), Event.I['code']]));
       for var Index := 0 to Tabs.PageCount - 1 do
         Tabs.Pages[Index].Invalidate;
@@ -6256,6 +6366,80 @@ begin
     AForeground := System.UITypes.TColor($FFFFFF);
     ABackground := System.UITypes.TColor($3030C8);
   end;
+end;
+
+function TIdeShell.DebugEvaluate(const AExpression: string): string;
+begin
+  Result := '';
+  if not DebugRunning or not DebugPaused or (Trim(AExpression) = '') then
+    Exit;
+  Inc(DebugSerial);
+  var Id := 'eval:' + IntToStr(DebugSerial);
+  DebugSend('{"cmd":"eval","expr":' + JsonQuote(AExpression) + ',"id":"' + Id + '"}');
+  var Until_ := GetTickCount64 + 1000;
+  while (DebugValues.IndexOfName(Id) < 0) and DebugRunning and (GetTickCount64 < Until_) do
+  begin
+    Sleep(5);
+    DebugTick(nil);
+  end;
+  var Answer := DebugValues.IndexOfName(Id);
+  if Answer >= 0 then
+  begin
+    Result := DebugValues.ValueFromIndex[Answer];
+    DebugValues.Delete(Answer);
+  end;
+end;
+
+procedure TIdeShell.RefreshWatches;
+begin
+  for var Index := 0 to WatchExpressions.Count - 1 do
+  begin
+    if Index < Watches.Items.Count then
+      Watches.Items[Index].Caption := WatchExpressions[Index]
+    else
+      Watches.Items.Add(WatchExpressions[Index]);
+    if DebugPaused then
+      DebugSend('{"cmd":"eval","expr":' + JsonQuote(WatchExpressions[Index]) + ',"id":"watch:' + IntToStr(Index) + '"}');
+  end;
+  while Watches.Items.Count > WatchExpressions.Count do
+    Watches.Items.Delete(Watches.Items.Count - 1);
+end;
+
+procedure TIdeShell.AddWatch(const AExpression: string);
+begin
+  if Trim(AExpression) = '' then
+    Exit;
+  WatchExpressions.Add(Trim(AExpression));
+  RefreshWatches;
+  ShowBottomPanel('watches');
+end;
+
+{ a watch's expression changed (empty: the watch removed) }
+procedure TIdeShell.WatchDblClick(ASender: TObject; AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex >= WatchExpressions.Count) then
+    Exit;
+  var Expression := WatchExpressions[AIndex];
+  if not SCInputQuery(PlainCaption(SRes(@SCmdRunAddWatch)), SRes(@SPromptExpression), Expression) then
+    Exit;
+  if Trim(Expression) = '' then
+    WatchExpressions.Delete(AIndex)
+  else
+    WatchExpressions[AIndex] := Trim(Expression);
+  RefreshWatches;
+end;
+
+{ the selection, else the name (with its .fields) at the caret }
+function TIdeShell.ExpressionAtCaret: string;
+begin
+  Result := '';
+  var Editor := ActiveEditor;
+  if Editor = nil then
+    Exit;
+  if Editor.SelectionAvailable then
+    Result := Editor.SelectedText
+  else
+    Result := Editor.WordAtTextPosition(Editor.TextPosition, False, ['.']);
 end;
 
 procedure TIdeShell.CallStackDblClick(ASender: TObject; AIndex: Integer);
@@ -7411,6 +7595,8 @@ begin
           Sleep(20);
         end;
         StackShown := Shell.CallStack.Items.Count > 0;
+        var Answer := Shell.DebugEvaluate('Greeting');
+        Check('debugger evaluates', Answer <> '', 'no answer');
         ExecuteCommand('run.run');
         while Shell.DebugRunning and (GetTickCount64 < DebugUntil + 10000) do
         begin
@@ -7418,6 +7604,7 @@ begin
           Sleep(20);
         end;
         Shell.DebugTick(nil);
+        Check('debugger events', Shell.LastDebugError = '', Shell.LastDebugError);
         Check('debugger in the IDE', (WriteLine >= 0) and (StoppedAt = WriteLine + 1) and StackShown and not Shell.DebugRunning,
           Format('line %d, stopped %d, stack %s, running %s', [WriteLine + 1, StoppedAt, BoolToStr(StackShown, True), BoolToStr(Shell.DebugRunning, True)]));
         Shell.ToggleBreakpoint;

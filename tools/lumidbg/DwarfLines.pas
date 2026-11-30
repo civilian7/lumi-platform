@@ -10,6 +10,20 @@ uses
   SysUtils, Classes, Math, Generics.Collections;
 
 type
+  { little-endian reading of a DWARF section }
+  TReader = record
+    Data: TBytes;
+    Position: Integer;
+    function U8: Byte;
+    function U16: Word;
+    function U32: Cardinal;
+    function U64: UInt64;
+    function ULEB: UInt64;
+    function SLEB: Int64;
+    function CString: string;
+    function AtEnd: Boolean;
+  end;
+
   TLineRow = record
     Address: UInt64;
     FileIndex: Integer;
@@ -23,6 +37,7 @@ type
     FRows: TList<TLineRow>;
     FFiles: TStringList;
     FImageBase: UInt64;
+    FSections: TDictionary<string, TBytes>;
     procedure ParseLines(const AData: TBytes; const ALineStrings: TBytes);
   public
     constructor Create;
@@ -34,26 +49,14 @@ type
     function AddressesOf(const AFile: string; ALine: Integer; out AActualLine: Integer): TArray<UInt64>;
     { the line an address is in; False when outside every sequence }
     function LineOf(AAddress: UInt64; out AFile: string; out ALine: Integer): Boolean;
+    { a DWARF section's bytes (.debug_info, .debug_abbrev, .debug_str, ...); empty when the file has none }
+    function Section(const AName: string): TBytes;
     property ImageBase: UInt64 read FImageBase;
     property Files: TStringList read FFiles;
     property Rows: TList<TLineRow> read FRows;
   end;
 
 implementation
-
-type
-  TReader = record
-    Data: TBytes;
-    Position: Integer;
-    function U8: Byte;
-    function U16: Word;
-    function U32: Cardinal;
-    function U64: UInt64;
-    function ULEB: UInt64;
-    function SLEB: Int64;
-    function CString: string;
-    function AtEnd: Boolean;
-  end;
 
 function TReader.U8: Byte;
 begin
@@ -130,10 +133,18 @@ begin
   inherited Create;
   FRows := TList<TLineRow>.Create;
   FFiles := TStringList.Create;
+  FSections := TDictionary<string, TBytes>.Create;
+end;
+
+function TLineTable.Section(const AName: string): TBytes;
+begin
+  if not FSections.TryGetValue(AName, Result) then
+    Result := nil;
 end;
 
 destructor TLineTable.Destroy;
 begin
+  FSections.Free;
   FFiles.Free;
   FRows.Free;
   inherited Destroy;
@@ -144,6 +155,7 @@ begin
   Result := False;
   FRows.Clear;
   FFiles.Clear;
+  FSections.Clear;
   var Image: TBytes;
   var Stream := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyNone);
   try
@@ -196,14 +208,15 @@ begin
     var Size := Min(VirtualSize, RawSize);
     if Size = 0 then
       Size := RawSize;
-    if (Name = '.debug_line') or (Name = '.debug_line_str') then
+    if Name.StartsWith('.debug_') and (Size > 0) then
     begin
       var Bytes: TBytes;
       SetLength(Bytes, Size);
       Move(Image[RawOffset], Bytes[0], Size);
+      FSections.AddOrSetValue(Name, Bytes);
       if Name = '.debug_line' then
         LineData := Bytes
-      else
+      else if Name = '.debug_line_str' then
         LineStrings := Bytes;
     end;
   end;

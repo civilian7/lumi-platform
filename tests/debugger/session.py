@@ -70,13 +70,24 @@ stack = wait('stack')
 lines = [f.get('line') for f in (stack or {}).get('frames', []) if f.get('known')]
 check(stack and len(lines) >= 2 and lines[0] in (9, 10, 11) and 18 in lines, 'debugger: the call stack', lines)
 steps = []
+twice_locals = None
 for _ in range(6):
     send({'cmd': 'next'})
     landed = wait('stopped')
     steps.append(landed and landed.get('line'))
+    if landed and landed.get('line') == 11 and twice_locals is None:
+        send({'cmd': 'locals'})
+        twice_locals = wait('locals')
+        send({'cmd': 'locals', 'frame': 1})
+        caller_locals = wait('locals')
     if not landed or landed.get('line') in (18, 19):
         break
 check(steps and steps[-1] in (18, 19), 'debugger: steps over, back into the caller', steps)
+values = {v['name']: v['value'] for v in (twice_locals or {}).get('variables', [])}
+check(values.get('AValue') == '1' and values.get('Result') == '2' and len(values) == 2, "debugger: a routine's parameter and Result",
+      twice_locals)
+check(caller_locals and caller_locals.get('frame') == 1 and str(caller_locals.get('routine')).lower() == 'main', "debugger: the caller's frame",
+      caller_locals)
 send({'cmd': 'next'})
 over_call = wait('stopped')
 check(over_call and over_call.get('line') in (19, 20), 'debugger: a step over a line', over_call and over_call.get('line'))
@@ -87,6 +98,27 @@ send({'cmd': 'stack'})
 raised_stack = wait('stack')
 raised_lines = [f.get('line') for f in (raised_stack or {}).get('frames', []) if f.get('known') and f.get('file', '').endswith('Debuggee.pas')]
 check(raised_lines and raised_lines[0] == 22, 'debugger: the exception is raised on its line', raised_lines)
+types_line = next(i + 1 for i, s in enumerate(open(ROOT / 'tests' / 'debugger' / 'DebugTypes.pas', encoding='utf-8'))
+                  if 'Inc(Counter)' in s)
+send({'cmd': 'break', 'file': 'DebugTypes.pas', 'line': types_line})
+wait('breakpoint')
+send({'cmd': 'continue'})
+at_types = wait('stopped')
+check(at_types and at_types.get('line') == types_line, 'debugger: stops in another unit', at_types)
+send({'cmd': 'locals'})
+shown = {v['name']: v['value'] for v in (wait('locals') or {}).get('variables', [])}
+expected = {'Count': '3', 'Ratio': '1.5', 'Flag': 'True', 'Name': "'Seoul'", 'Kind': 'ckGreen', 'Point': '(X: 10; Y: 20)',
+            'Box': "TBox(Width: 7; Title: 'box')", 'Numbers': '(1, 2, 3)', 'Letter': "'L'"}
+wrong = {k: shown.get(k) for k, v in expected.items() if shown.get(k) != v}
+check(not wrong, 'debugger: locals of each kind', (wrong, shown))
+results = {}
+for expr in ('Counter', 'Box.Title', 'Point.Y', 'Numbers[2]', 'Total', 'Nothing'):
+    send({'cmd': 'eval', 'expr': expr, 'id': expr})
+    answer = wait('value')
+    results[expr] = answer and (answer.get('value') if answer.get('ok') else 'error:' + answer.get('error', ''))
+check(results.get('Counter') == '41' and results.get('Box.Title') == "'box'" and results.get('Point.Y') == '20' and
+      results.get('Numbers[2]') == '3' and results.get('Total') == '7' and str(results.get('Nothing')).startswith('error:'),
+      'debugger: evaluates names, fields, elements, globals of other units', results)
 send({'cmd': 'continue'})
 end = wait('exited')
 check(end and end.get('code') == 7, 'debugger: the program runs to its end', end)

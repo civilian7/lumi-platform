@@ -3,7 +3,7 @@ program Debuggee;
 {$APPTYPE CONSOLE}
 
 uses
-  SysUtils;
+  SysUtils, DebugTypes;
 
 function Twice(AValue: Integer): Integer;
 begin
@@ -24,7 +24,7 @@ begin
     on E: Exception do
       WriteLn(E.Message);
   end;
-  { --wait: long enough for a pause }
+  ShowTypes; { then, with --wait, long enough for a pause }
   if ParamStr(1) = '--wait' then
     Sleep(3000);
   ExitCode := Total;

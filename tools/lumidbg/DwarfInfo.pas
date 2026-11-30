@@ -1,0 +1,1084 @@
+unit DwarfInfo;
+
+{ The debugger's variables: a PE file's DWARF .debug_info (versions 2 to 5) read into its entries - the
+  routines with their address ranges, their parameters and locals, the units' globals, the types - and the
+  value of a variable in a stopped program as text (Delphi's Local Variables and Evaluate). Names come back in
+  the sources' spelling (DWARF from FPC has them in upper case). Addresses are the image's preferred ones;
+  LoadOffset is added for the running module. }
+
+interface
+
+uses
+  SysUtils, Classes, Math, Generics.Collections, DwarfLines;
+
+type
+  TReadMemory = function(AAddress: UInt64; ABuffer: Pointer; ASize: Integer): Boolean;
+
+  { the registers a location reads, in DWARF's numbering: 0 rax, 1 rdx, 2 rcx, 3 rbx, 4 rsi, 5 rdi, 6 rbp,
+    7 rsp, 8..15 r8..r15, 16 rip }
+  TRegisters = array[0..16] of UInt64;
+
+  TEntry = record
+    Tag: Word;
+    Parent, FirstChild, LastChild, NextSibling: Integer;
+    Name: string;
+    LowPc, HighPc: UInt64;
+    HasRange: Boolean;
+    Location: TBytes;
+    TypeOffset: Cardinal;
+    ByteSize: Int64;
+    Encoding: Integer;
+    ConstValue: Int64;
+    MemberOffset: Int64;
+    LowerBound, UpperBound: Int64;
+    HasUpper: Boolean;
+    Stride: Int64;
+    Artificial: Boolean;
+  end;
+
+  TVariable = record
+    Name, TypeName, Value: string;
+  end;
+
+  TDebugInfo = class
+  private
+    FEntries: TList<TEntry>;
+    FByOffset: TDictionary<Cardinal, Integer>;
+    FSpelling: TDictionary<string, string>;
+    FSources: TStringList;
+    FLoadOffset: Int64;
+    FRead: TReadMemory;
+    procedure Parse(const AInfo, AAbbrev, AStrings, ALineStrings: TBytes);
+    procedure LoadSpelling;
+    function Spelled(const AName: string): string;
+    function TypeIndex(AEntry: Integer): Integer;
+    function Resolved(AType: Integer): Integer;
+    function LocationOf(const ALocation: TBytes; const ARegisters: TRegisters; out AAddress: UInt64): Boolean;
+    function ReadUnsigned(AAddress: UInt64; ASize: Integer; out AValue: UInt64): Boolean;
+    function ReadText(AAddress: UInt64; ACharSize: Integer; ALength: Int64): string;
+    function FieldsText(AType: Integer; AAddress: UInt64; ADepth: Integer): string;
+    function ValueText(AType: Integer; AAddress: UInt64; ADepth: Integer): string;
+    function VariablesOf(ARoutine: Integer): TArray<Integer>;
+    function DisplayName(AVariable, ARoutine: Integer): string;
+    function Member(AType: Integer; const AName: string; out AMember: Integer): Boolean;
+  public
+    constructor Create(ALines: TLineTable; ARead: TReadMemory);
+    destructor Destroy; override;
+    { the innermost routine whose code holds this (running) address; -1 none }
+    function RoutineAt(AAddress: UInt64): Integer;
+    function RoutineStart(ARoutine: Integer): UInt64;
+    function RoutineName(ARoutine: Integer): string;
+    { the parameters and locals of the routine at this address, Result and Self once each }
+    function Locals(AAddress: UInt64; const ARegisters: TRegisters): TArray<TVariable>;
+    { a name, then ".Field" and "[Index]" parts: the routine's own variables first, then the globals (this
+      routine's unit first) }
+    function Evaluate(const AExpression: string; AAddress: UInt64; const ARegisters: TRegisters; out AVariable: TVariable;
+      out AError: string): Boolean;
+    function TypeName(AType: Integer): string;
+    property LoadOffset: Int64 read FLoadOffset write FLoadOffset;
+    property Entries: TList<TEntry> read FEntries;
+  end;
+
+implementation
+
+const
+  TagArray = $01;
+  TagClass = $02;
+  TagEnumeration = $04;
+  TagParameter = $05;
+  TagLexicalBlock = $0B;
+  TagMember = $0D;
+  TagPointer = $0F;
+  TagReference = $10;
+  TagCompileUnit = $11;
+  TagStructure = $13;
+  TagSubroutineType = $15;
+  TagTypedef = $16;
+  TagInheritance = $1C;
+  TagSubrange = $21;
+  TagBase = $24;
+  TagConst = $26;
+  TagEnumerator = $28;
+  TagSet = $2A;
+  TagSubprogram = $2E;
+  TagVariable = $34;
+  TagVolatile = $35;
+
+type
+  TAbbrevAttribute = record
+    Attribute, Form: Cardinal;
+    Implicit: Int64;
+  end;
+  TAbbrev = record
+    Tag: Word;
+    HasChildren: Boolean;
+    Attributes: TArray<TAbbrevAttribute>;
+  end;
+
+constructor TDebugInfo.Create(ALines: TLineTable; ARead: TReadMemory);
+begin
+  inherited Create;
+  FEntries := TList<TEntry>.Create;
+  FByOffset := TDictionary<Cardinal, Integer>.Create;
+  FSpelling := TDictionary<string, string>.Create;
+  FSources := TStringList.Create;
+  FRead := ARead;
+  Parse(ALines.Section('.debug_info'), ALines.Section('.debug_abbrev'), ALines.Section('.debug_str'),
+    ALines.Section('.debug_line_str'));
+  LoadSpelling;
+end;
+
+destructor TDebugInfo.Destroy;
+begin
+  FSources.Free;
+  FSpelling.Free;
+  FByOffset.Free;
+  FEntries.Free;
+  inherited Destroy;
+end;
+
+function StringAt(const AData: TBytes; AOffset: Int64): string;
+begin
+  Result := '';
+  if (AOffset < 0) or (AOffset >= Length(AData)) then
+    Exit;
+  var Stop := AOffset;
+  while (Stop < Length(AData)) and (AData[Stop] <> 0) do
+    Inc(Stop);
+  Result := TEncoding.UTF8.GetString(AData, AOffset, Stop - AOffset);
+end;
+
+procedure TDebugInfo.Parse(const AInfo, AAbbrev, AStrings, ALineStrings: TBytes);
+begin
+  var Tables := TDictionary<Cardinal, TDictionary<Cardinal, TAbbrev>>.Create;
+  try
+    var Reader: TReader;
+    Reader.Data := AInfo;
+    Reader.Position := 0;
+    while Reader.Position + 11 <= Length(AInfo) do
+    begin
+      var UnitStart := Reader.Position;
+      var UnitLength := Reader.U32;
+      if UnitLength >= $FFFFFFF0 then
+        Break;
+      var UnitEnd := Reader.Position + Integer(UnitLength);
+      var Version := Reader.U16;
+      var AbbrevOffset: Cardinal;
+      var AddressSize: Integer;
+      if Version >= 5 then
+      begin
+        var UnitType := Reader.U8;
+        AddressSize := Reader.U8;
+        AbbrevOffset := Reader.U32;
+        if (UnitType <> 1) and (UnitType <> 3) then
+        begin
+          Reader.Position := UnitEnd;
+          Continue;
+        end;
+      end
+      else
+      begin
+        AbbrevOffset := Reader.U32;
+        AddressSize := Reader.U8;
+      end;
+      { the unit's abbreviations }
+      var Table: TDictionary<Cardinal, TAbbrev>;
+      if not Tables.TryGetValue(AbbrevOffset, Table) then
+      begin
+        Table := TDictionary<Cardinal, TAbbrev>.Create;
+        Tables.Add(AbbrevOffset, Table);
+        var Abbrevs: TReader;
+        Abbrevs.Data := AAbbrev;
+        Abbrevs.Position := AbbrevOffset;
+        while not Abbrevs.AtEnd do
+        begin
+          var Code := Abbrevs.ULEB;
+          if Code = 0 then
+            Break;
+          var Abbrev: TAbbrev;
+          Abbrev.Tag := Abbrevs.ULEB;
+          Abbrev.HasChildren := Abbrevs.U8 <> 0;
+          Abbrev.Attributes := nil;
+          while True do
+          begin
+            var Item: TAbbrevAttribute;
+            Item.Attribute := Abbrevs.ULEB;
+            Item.Form := Abbrevs.ULEB;
+            Item.Implicit := 0;
+            if (Item.Attribute = 0) and (Item.Form = 0) then
+              Break;
+            if Item.Form = $21 then
+              Item.Implicit := Abbrevs.SLEB;
+            Abbrev.Attributes := Abbrev.Attributes + [Item];
+          end;
+          Table.AddOrSetValue(Code, Abbrev);
+        end;
+      end;
+      { the entries, as a tree }
+      var Parents: TArray<Integer> := [-1];
+      var Broken := False;
+      while (Reader.Position < UnitEnd) and not Broken do
+      begin
+        var EntryOffset := Cardinal(Reader.Position);
+        var Code := Reader.ULEB;
+        if Code = 0 then
+        begin
+          if Length(Parents) > 1 then
+            SetLength(Parents, Length(Parents) - 1);
+          Continue;
+        end;
+        var Abbrev: TAbbrev;
+        if not Table.TryGetValue(Code, Abbrev) then
+          Break;
+        var Entry: TEntry := Default(TEntry);
+        Entry.Tag := Abbrev.Tag;
+        Entry.Parent := Parents[High(Parents)];
+        Entry.FirstChild := -1;
+        Entry.LastChild := -1;
+        Entry.NextSibling := -1;
+        var HighIsOffset := False;
+        var CompileDirectory := '';
+        var HasLow := False;
+        var HasHigh := False;
+        for var Item in Abbrev.Attributes do
+        begin
+          var Form := Item.Form;
+          if Form = $16 then
+            Form := Reader.ULEB;
+          var Number: Int64 := 0;
+          var Block: TBytes := nil;
+          var Text := '';
+          var IsBlock := False;
+          var IsReference := False;
+          case Form of
+            $01: if AddressSize = 8 then Number := Int64(Reader.U64) else Number := Reader.U32;
+            $03:
+              begin
+                SetLength(Block, Reader.U16);
+                IsBlock := True;
+              end;
+            $04:
+              begin
+                SetLength(Block, Reader.U32);
+                IsBlock := True;
+              end;
+            $09, $18:
+              begin
+                SetLength(Block, Reader.ULEB);
+                IsBlock := True;
+              end;
+            $0A:
+              begin
+                SetLength(Block, Reader.U8);
+                IsBlock := True;
+              end;
+            $05: Number := Reader.U16;
+            $06, $17, $1C, $1D: Number := Reader.U32;
+            $07, $20, $24: Number := Int64(Reader.U64);
+            $0B, $0C: Number := Reader.U8;
+            $0D: Number := Reader.SLEB;
+            $0F, $1A, $1B, $22, $23: Number := Reader.ULEB;
+            $08: Text := Reader.CString;
+            $0E: Text := StringAt(AStrings, Reader.U32);
+            $1F: Text := StringAt(ALineStrings, Reader.U32);
+            $10:
+              begin
+                Number := if (Version <= 2) and (AddressSize = 8) then Int64(Reader.U64) else Reader.U32;
+                IsReference := True;
+              end;
+            $11:
+              begin
+                Number := UnitStart + Reader.U8;
+                IsReference := True;
+              end;
+            $12:
+              begin
+                Number := UnitStart + Reader.U16;
+                IsReference := True;
+              end;
+            $13:
+              begin
+                Number := UnitStart + Int64(Reader.U32);
+                IsReference := True;
+              end;
+            $14:
+              begin
+                Number := UnitStart + Int64(Reader.U64);
+                IsReference := True;
+              end;
+            $15:
+              begin
+                Number := UnitStart + Int64(Reader.ULEB);
+                IsReference := True;
+              end;
+            $19: Number := 1;
+            $21: Number := Item.Implicit;
+            $25, $29: Number := Reader.U8;
+            $26, $2A: Number := Reader.U16;
+            $27, $2B:
+              begin
+                Number := Reader.U16;
+                Inc(Reader.Position);
+              end;
+            $28, $2C: Number := Reader.U32;
+            $1E: Inc(Reader.Position, 16);
+          else
+            Broken := True;
+          end;
+          if Broken then
+            Break;
+          if IsBlock then
+          begin
+            if Length(Block) > 0 then
+              Move(AInfo[Reader.Position], Block[0], Length(Block));
+            Inc(Reader.Position, Length(Block));
+          end;
+          case Item.Attribute of
+            $03: Entry.Name := Text;
+            $02: if IsBlock then Entry.Location := Block;
+            $11:
+              begin
+                Entry.LowPc := UInt64(Number);
+                HasLow := True;
+              end;
+            $12:
+              begin
+                Entry.HighPc := UInt64(Number);
+                HasHigh := True;
+                HighIsOffset := Form <> $01;
+              end;
+            $49: if IsReference then Entry.TypeOffset := Cardinal(Number);
+            $0B: Entry.ByteSize := Number;
+            $3E: Entry.Encoding := Number;
+            $1C: Entry.ConstValue := Number;
+            $38:
+              if IsBlock then
+              begin
+                { DW_OP_plus_uconst n (FPC's), else a constant }
+                if (Length(Block) > 1) and (Block[0] = $23) then
+                begin
+                  var Inner: TReader;
+                  Inner.Data := Block;
+                  Inner.Position := 1;
+                  Entry.MemberOffset := Inner.ULEB;
+                end;
+              end
+              else
+                Entry.MemberOffset := Number;
+            $22: Entry.LowerBound := Number;
+            $2F:
+              begin
+                Entry.UpperBound := Number;
+                Entry.HasUpper := True;
+              end;
+            $51: Entry.Stride := Number;
+            $34: Entry.Artificial := Number <> 0;
+            $1B: CompileDirectory := Text;
+          end;
+        end;
+        if Broken then
+          Break;
+        if HasLow and HasHigh then
+        begin
+          if HighIsOffset then
+            Entry.HighPc := Entry.LowPc + Entry.HighPc;
+          Entry.HasRange := Entry.HighPc > Entry.LowPc;
+        end;
+        if Entry.Tag = TagCompileUnit then
+        begin
+          { its source, "directory|name" (for the names' spelling) }
+          FSources.Add(CompileDirectory + '|' + Entry.Name);
+        end;
+        var Index := FEntries.Count;
+        FEntries.Add(Entry);
+        FByOffset.AddOrSetValue(EntryOffset, Index);
+        var Parent := Entry.Parent;
+        if Parent >= 0 then
+        begin
+          var ParentEntry := FEntries[Parent];
+          if ParentEntry.LastChild >= 0 then
+          begin
+            var Previous := FEntries[ParentEntry.LastChild];
+            Previous.NextSibling := Index;
+            FEntries[ParentEntry.LastChild] := Previous;
+          end
+          else
+            ParentEntry.FirstChild := Index;
+          ParentEntry.LastChild := Index;
+          FEntries[Parent] := ParentEntry;
+        end;
+        if Abbrev.HasChildren then
+          Parents := Parents + [Index];
+      end;
+      Reader.Position := UnitEnd;
+    end;
+  finally
+    for var Table in Tables.Values do
+      Table.Free;
+    Tables.Free;
+  end;
+end;
+
+{ the names as the sources spell them: every word of the units' own sources that exist (upper case -> as written) }
+procedure TDebugInfo.LoadSpelling;
+begin
+  var Loaded := 0;
+  for var Source in FSources do
+  begin
+    var Bar := Pos('|', Source);
+    var Directory := Copy(Source, 1, Bar - 1);
+    var Name := Copy(Source, Bar + 1, MaxInt);
+    var Path := Name;
+    if (Directory <> '') and not ((Length(Name) > 1) and (Name[2] = ':')) then
+      Path := IncludeTrailingPathDelimiter(Directory.Replace('/', '\')) + Name.Replace('/', '\');
+    Path := ExpandFileName(Path.Replace('/', '\'));
+    if not FileExists(Path) or (Loaded >= 64) then
+      Continue;
+    Inc(Loaded);
+    var Text := '';
+    var Lines := TStringList.Create;
+    try
+      try
+        Lines.LoadFromFile(Path);
+        Text := Lines.Text;
+      except
+        Text := '';
+      end;
+    finally
+      Lines.Free;
+    end;
+    var Index := 1;
+    while Index <= Length(Text) do
+    begin
+      if CharInSet(Text[Index], ['A'..'Z', 'a'..'z', '_']) then
+      begin
+        var Start := Index;
+        while (Index <= Length(Text)) and CharInSet(Text[Index], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+          Inc(Index);
+        var Word := Copy(Text, Start, Index - Start);
+        var Key := UpperCase(Word);
+        { the first spelling, but a capitalized one over all lower case (a word in a comment, a keyword-like use) }
+        var Known: string;
+        if not FSpelling.TryGetValue(Key, Known) then
+          FSpelling.Add(Key, Word)
+        else if (Known = LowerCase(Known)) and (Word <> LowerCase(Word)) then
+          FSpelling[Key] := Word;
+      end
+      else
+        Inc(Index);
+    end;
+  end;
+end;
+
+function TDebugInfo.Spelled(const AName: string): string;
+begin
+  if not FSpelling.TryGetValue(UpperCase(AName), Result) then
+    Result := AName;
+end;
+
+function TDebugInfo.TypeIndex(AEntry: Integer): Integer;
+begin
+  Result := -1;
+  if (AEntry < 0) or (FEntries[AEntry].TypeOffset = 0) then
+    Exit;
+  if not FByOffset.TryGetValue(FEntries[AEntry].TypeOffset, Result) then
+    Result := -1;
+end;
+
+{ past typedefs, const and volatile }
+function TDebugInfo.Resolved(AType: Integer): Integer;
+begin
+  Result := AType;
+  var Guard := 0;
+  while (Result >= 0) and (FEntries[Result].Tag in [TagTypedef, TagConst, TagVolatile]) and (Guard < 32) do
+  begin
+    Result := TypeIndex(Result);
+    Inc(Guard);
+  end;
+end;
+
+function TDebugInfo.TypeName(AType: Integer): string;
+begin
+  Result := '';
+  if AType < 0 then
+    Exit;
+  var Entry := FEntries[AType];
+  if Entry.Name <> '' then
+    Exit(Spelled(Entry.Name));
+  if Entry.Tag in [TagPointer, TagReference] then
+  begin
+    var Target := TypeIndex(AType);
+    Result := if Target < 0 then 'Pointer' else '^' + TypeName(Target);
+  end
+  else if Entry.Tag = TagArray then
+    Result := 'array of ' + TypeName(TypeIndex(AType));
+end;
+
+function TDebugInfo.ReadUnsigned(AAddress: UInt64; ASize: Integer; out AValue: UInt64): Boolean;
+begin
+  AValue := 0;
+  Result := (ASize > 0) and (ASize <= 8) and FRead(AAddress, @AValue, ASize);
+end;
+
+function TDebugInfo.LocationOf(const ALocation: TBytes; const ARegisters: TRegisters; out AAddress: UInt64): Boolean;
+begin
+  AAddress := 0;
+  Result := False;
+  if Length(ALocation) = 0 then
+    Exit;
+  var Stack: TArray<UInt64> := nil;
+  var Reader: TReader;
+  Reader.Data := ALocation;
+  Reader.Position := 0;
+  while not Reader.AtEnd do
+  begin
+    var Op := Reader.U8;
+    case Op of
+      $03: Stack := Stack + [Reader.U64 + UInt64(FLoadOffset)];
+      $06:
+        begin
+          if Length(Stack) = 0 then
+            Exit;
+          var Value: UInt64;
+          if not ReadUnsigned(Stack[High(Stack)], 8, Value) then
+            Exit;
+          Stack[High(Stack)] := Value;
+        end;
+      $08: Stack := Stack + [UInt64(Reader.U8)];
+      $0A: Stack := Stack + [UInt64(Reader.U16)];
+      $0C: Stack := Stack + [UInt64(Reader.U32)];
+      $0E: Stack := Stack + [Reader.U64];
+      $10: Stack := Stack + [Reader.ULEB];
+      $11: Stack := Stack + [UInt64(Reader.SLEB)];
+      $22:
+        begin
+          if Length(Stack) < 2 then
+            Exit;
+          Stack[High(Stack) - 1] := Stack[High(Stack) - 1] + Stack[High(Stack)];
+          SetLength(Stack, Length(Stack) - 1);
+        end;
+      $23:
+        begin
+          if Length(Stack) = 0 then
+            Exit;
+          Stack[High(Stack)] := Stack[High(Stack)] + Reader.ULEB;
+        end;
+      $70..$7F: Stack := Stack + [UInt64(Int64(ARegisters[Op - $70]) + Reader.SLEB)];
+      $91: Stack := Stack + [UInt64(Int64(ARegisters[6]) + Reader.SLEB)];
+    else
+      { in a register, a computed value, a piece: not an address }
+      Exit;
+    end;
+  end;
+  if Length(Stack) = 0 then
+    Exit;
+  AAddress := Stack[High(Stack)];
+  Result := True;
+end;
+
+function Quoted(const AText: string): string;
+begin
+  Result := '''' + AText.Replace('''', '''''') + '''';
+end;
+
+function TDebugInfo.ReadText(AAddress: UInt64; ACharSize: Integer; ALength: Int64): string;
+begin
+  var Count := Min(ALength, 512);
+  if Count <= 0 then
+    Exit('');
+  var Bytes: TBytes;
+  SetLength(Bytes, Count * ACharSize);
+  if not FRead(AAddress, @Bytes[0], Length(Bytes)) then
+    Exit('?');
+  if ACharSize = 2 then
+  begin
+    var Wide: UnicodeString;
+    SetLength(Wide, Count);
+    Move(Bytes[0], Wide[1], Length(Bytes));
+    Result := string(Wide);
+  end
+  else
+    Result := TEncoding.UTF8.GetString(Bytes);
+  if ALength > Count then
+    Result := Result + '...';
+end;
+
+{ a record's or an object's fields: (Name: value; ...) - the inherited ones first, TObject's own left out }
+function TDebugInfo.FieldsText(AType: Integer; AAddress: UInt64; ADepth: Integer): string;
+begin
+  if ADepth > 1 then
+    Exit('(...)');
+  var Parts: TArray<string> := nil;
+  var Child := FEntries[AType].FirstChild;
+  while (Child >= 0) and (Length(Parts) < 24) do
+  begin
+    var Entry := FEntries[Child];
+    if Entry.Tag = TagInheritance then
+    begin
+      var Base := Resolved(TypeIndex(Child));
+      if (Base >= 0) and not SameText(FEntries[Base].Name, 'TObject') then
+      begin
+        var Inherited_ := FieldsText(Base, AAddress + UInt64(Entry.MemberOffset), ADepth);
+        if (Inherited_ <> '()') and (Inherited_ <> '(...)') then
+          Parts := Parts + [Copy(Inherited_, 2, Length(Inherited_) - 2)];
+      end;
+    end
+    else if (Entry.Tag = TagMember) and (Entry.Name <> '') and not Entry.Name.StartsWith('_') then
+      Parts := Parts + [Spelled(Entry.Name) + ': ' + ValueText(TypeIndex(Child), AAddress + UInt64(Entry.MemberOffset), ADepth + 1)];
+    Child := Entry.NextSibling;
+  end;
+  Result := '(' + string.Join('; ', Parts) + ')';
+end;
+
+function TDebugInfo.ValueText(AType: Integer; AAddress: UInt64; ADepth: Integer): string;
+begin
+  if AType < 0 then
+    Exit('?');
+  { a string type by its name (typedef UnicodeString -> pointer -> WideChar): its characters }
+  var Named := AType;
+  while (Named >= 0) and (FEntries[Named].Tag in [TagTypedef, TagConst, TagVolatile]) do
+  begin
+    var Upper := UpperCase(FEntries[Named].Name);
+    if (Upper = 'ANSISTRING') or (Upper = 'UNICODESTRING') or (Upper = 'WIDESTRING') or (Upper = 'RAWBYTESTRING') or
+      (Upper = 'UTF8STRING') or (Upper = 'STRING') then
+    begin
+      var Data: UInt64;
+      if not ReadUnsigned(AAddress, 8, Data) then
+        Exit('?');
+      if Data = 0 then
+        Exit('''''');
+      var Size: UInt64;
+      if not ReadUnsigned(Data - 8, 8, Size) then
+        Exit('?');
+      Exit(Quoted(ReadText(Data, if (Upper = 'ANSISTRING') or (Upper = 'RAWBYTESTRING') or (Upper = 'UTF8STRING') then 1 else 2,
+        Int64(Size))));
+    end;
+    Named := TypeIndex(Named);
+  end;
+  var Kind := Resolved(AType);
+  if Kind < 0 then
+    Exit('?');
+  var Entry := FEntries[Kind];
+  case Entry.Tag of
+    TagBase:
+      begin
+        var Size := Integer(Entry.ByteSize);
+        var Raw: UInt64;
+        if not ReadUnsigned(AAddress, Min(Size, 8), Raw) then
+          Exit('?');
+        case Entry.Encoding of
+          2: Result := if Raw = 0 then 'False' else if Raw = 1 then 'True' else 'True (' + IntToStr(Raw) + ')';
+          4:
+            if Size = 4 then
+            begin
+              var Single_: Single;
+              Move(Raw, Single_, 4);
+              Result := FloatToStr(Single_);
+            end
+            else if Size = 8 then
+            begin
+              var Double_: Double;
+              Move(Raw, Double_, 8);
+              Result := FloatToStr(Double_);
+            end
+            else
+              Result := '?';
+          5, 13:
+            begin
+              var Value := Int64(Raw);
+              if Size < 8 then
+              begin
+                var Shift := 64 - Size * 8;
+                Value := SarInt64(Value shl Shift, Shift);
+              end;
+              Result := IntToStr(Value);
+            end;
+          6, 8, 16:
+            if (Raw >= 32) and (Raw < $D800) then
+              Result := Quoted(string(WideChar(Raw)))
+            else
+              Result := '#' + IntToStr(Raw);
+        else
+          Result := UIntToStr(Raw);
+        end;
+      end;
+    TagEnumeration:
+      begin
+        var Raw: UInt64;
+        if not ReadUnsigned(AAddress, Max(1, Integer(Entry.ByteSize)), Raw) then
+          Exit('?');
+        Result := IntToStr(Raw);
+        var Child := Entry.FirstChild;
+        while Child >= 0 do
+        begin
+          if (FEntries[Child].Tag = TagEnumerator) and (UInt64(FEntries[Child].ConstValue) = Raw) then
+            Exit(Spelled(FEntries[Child].Name));
+          Child := FEntries[Child].NextSibling;
+        end;
+      end;
+    TagPointer, TagReference:
+      begin
+        var Target: UInt64;
+        if not ReadUnsigned(AAddress, 8, Target) then
+          Exit('?');
+        var Pointee := Resolved(TypeIndex(Kind));
+        if Entry.Tag = TagReference then
+          Exit(if Target = 0 then 'nil' else ValueText(TypeIndex(Kind), Target, ADepth));
+        if Target = 0 then
+          Exit('nil');
+        if (Pointee >= 0) and (FEntries[Pointee].Tag = TagClass) then
+        begin
+          { an object: its class (from its VMT: the name at vmtClassName, 3 pointers in) and its fields }
+          var ClassName_ := Spelled(FEntries[Pointee].Name);
+          var Vmt, NameAt: UInt64;
+          var Length_: Byte := 0;
+          if ReadUnsigned(Target, 8, Vmt) and ReadUnsigned(Vmt + 24, 8, NameAt) and (NameAt <> 0) and FRead(NameAt, @Length_, 1) and
+            (Length_ > 0) then
+            ClassName_ := ReadText(NameAt + 1, 1, Length_);
+          if ADepth > 0 then
+            Exit(ClassName_ + '($' + IntToHex(Target, 8) + ')');
+          Exit(ClassName_ + FieldsText(Pointee, Target, ADepth));
+        end;
+        if (Pointee >= 0) and (FEntries[Pointee].Tag = TagBase) and (FEntries[Pointee].Encoding in [6, 8, 16]) then
+        begin
+          { PChar: up to its #0 }
+          var CharSize := Max(1, Integer(FEntries[Pointee].ByteSize));
+          var Count := 0;
+          var Code: UInt64 := 1;
+          while (Count < 256) and ReadUnsigned(Target + UInt64(Count * CharSize), CharSize, Code) and (Code <> 0) do
+            Inc(Count);
+          Exit(Quoted(ReadText(Target, CharSize, Count)));
+        end;
+        Result := '$' + IntToHex(Target, 16);
+      end;
+    TagStructure, TagClass:
+      Result := FieldsText(Kind, AAddress, ADepth);
+    TagArray:
+      begin
+        var Element := TypeIndex(Kind);
+        var Lower: Int64 := 0;
+        var Upper: Int64 := -1;
+        var Child := Entry.FirstChild;
+        while Child >= 0 do
+        begin
+          if FEntries[Child].Tag = TagSubrange then
+          begin
+            Lower := FEntries[Child].LowerBound;
+            Upper := if FEntries[Child].HasUpper then FEntries[Child].UpperBound else Lower - 1;
+            Break;
+          end;
+          Child := FEntries[Child].NextSibling;
+        end;
+        var Stride := Entry.Stride;
+        if Stride <= 0 then
+        begin
+          var ElementKind := Resolved(Element);
+          Stride := if ElementKind >= 0 then FEntries[ElementKind].ByteSize else 0;
+        end;
+        if (Stride <= 0) or (Upper < Lower) then
+          Exit('()');
+        var Parts: TArray<string> := nil;
+        var Index := Lower;
+        while (Index <= Upper) and (Length(Parts) < 32) do
+        begin
+          Parts := Parts + [ValueText(Element, AAddress + UInt64((Index - Lower) * Stride), ADepth + 1)];
+          Inc(Index);
+        end;
+        Result := '(' + string.Join(', ', Parts) + if Upper - Lower + 1 > 32 then ', ...)' else ')';
+      end;
+    TagSet:
+      begin
+        var Size := Max(1, Integer(Entry.ByteSize));
+        var Bytes: TBytes;
+        SetLength(Bytes, Size);
+        if not FRead(AAddress, @Bytes[0], Size) then
+          Exit('?');
+        Result := '[';
+        for var Bit := 0 to Size * 8 - 1 do
+          if Bytes[Bit div 8] and (1 shl (Bit mod 8)) <> 0 then
+            Result := Result + (if Result = '[' then '' else ', ') + IntToStr(Bit);
+        Result := Result + ']';
+      end;
+    TagSubroutineType:
+      begin
+        var Target: UInt64;
+        if not ReadUnsigned(AAddress, 8, Target) then
+          Exit('?');
+        Result := if Target = 0 then 'nil' else '$' + IntToHex(Target, 16);
+      end;
+  else
+    Result := '?';
+  end;
+end;
+
+function TDebugInfo.RoutineAt(AAddress: UInt64): Integer;
+begin
+  Result := -1;
+  var Address := AAddress - UInt64(FLoadOffset);
+  var Best: UInt64 := High(UInt64);
+  for var Index := 0 to FEntries.Count - 1 do
+  begin
+    var Entry := FEntries[Index];
+    if (Entry.Tag = TagSubprogram) and Entry.HasRange and (Address >= Entry.LowPc) and (Address < Entry.HighPc) and
+      (Entry.HighPc - Entry.LowPc < Best) then
+    begin
+      Best := Entry.HighPc - Entry.LowPc;
+      Result := Index;
+    end;
+  end;
+end;
+
+function TDebugInfo.RoutineStart(ARoutine: Integer): UInt64;
+begin
+  Result := if ARoutine < 0 then 0 else FEntries[ARoutine].LowPc + UInt64(FLoadOffset);
+end;
+
+function TDebugInfo.RoutineName(ARoutine: Integer): string;
+begin
+  Result := if ARoutine < 0 then '' else Spelled(FEntries[ARoutine].Name);
+end;
+
+{ its parameters and variables (those of its blocks too), one per location: FPC gives Result three names }
+function TDebugInfo.VariablesOf(ARoutine: Integer): TArray<Integer>;
+begin
+  Result := nil;
+  if ARoutine < 0 then
+    Exit;
+  var Seen := TStringList.Create;
+  try
+    var Pending: TArray<Integer> := [ARoutine];
+    while Length(Pending) > 0 do
+    begin
+      var Parent := Pending[High(Pending)];
+      SetLength(Pending, Length(Pending) - 1);
+      var Child := FEntries[Parent].FirstChild;
+      while Child >= 0 do
+      begin
+        var Entry := FEntries[Child];
+        if Entry.Tag = TagLexicalBlock then
+          Pending := Pending + [Child]
+        else if (Entry.Tag in [TagParameter, TagVariable]) and (Length(Entry.Location) > 0) and (Entry.Name <> 'parentfp') then
+        begin
+          var Key := '';
+          for var Byte_ in Entry.Location do
+            Key := Key + IntToHex(Byte_, 2);
+          if Seen.IndexOf(Key) < 0 then
+          begin
+            Seen.Add(Key);
+            Result := Result + [Child];
+          end;
+        end;
+        Child := Entry.NextSibling;
+      end;
+    end;
+  finally
+    Seen.Free;
+  end;
+end;
+
+function TDebugInfo.DisplayName(AVariable, ARoutine: Integer): string;
+begin
+  var Name := FEntries[AVariable].Name;
+  if SameText(Name, 'result') or ((ARoutine >= 0) and SameText(Name, FEntries[ARoutine].Name)) then
+    Result := 'Result'
+  else if SameText(Name, 'this') or SameText(Name, 'self') then
+    Result := 'Self'
+  else
+    Result := Spelled(Name);
+end;
+
+function TDebugInfo.Locals(AAddress: UInt64; const ARegisters: TRegisters): TArray<TVariable>;
+begin
+  Result := nil;
+  var Routine := RoutineAt(AAddress);
+  for var Variable in VariablesOf(Routine) do
+  begin
+    var Item: TVariable;
+    Item.Name := DisplayName(Variable, Routine);
+    Item.TypeName := TypeName(TypeIndex(Variable));
+    var At: UInt64;
+    Item.Value := if LocationOf(FEntries[Variable].Location, ARegisters, At) then ValueText(TypeIndex(Variable), At, 0) else '?';
+    Result := Result + [Item];
+  end;
+end;
+
+function TDebugInfo.Member(AType: Integer; const AName: string; out AMember: Integer): Boolean;
+begin
+  Result := False;
+  AMember := -1;
+  if AType < 0 then
+    Exit;
+  var Child := FEntries[AType].FirstChild;
+  while Child >= 0 do
+  begin
+    var Entry := FEntries[Child];
+    if (Entry.Tag = TagMember) and SameText(Entry.Name, AName) then
+    begin
+      AMember := Child;
+      Exit(True);
+    end;
+    Child := Entry.NextSibling;
+  end;
+end;
+
+function TDebugInfo.Evaluate(const AExpression: string; AAddress: UInt64; const ARegisters: TRegisters; out AVariable: TVariable;
+  out AError: string): Boolean;
+begin
+  Result := False;
+  AError := '';
+  AVariable := Default(TVariable);
+  AVariable.Name := Trim(AExpression);
+  { the parts: Name, then .Field / [Index] }
+  var Text := Trim(AExpression);
+  var Position := 1;
+  var Head := '';
+  while (Position <= Length(Text)) and CharInSet(Text[Position], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+  begin
+    Head := Head + Text[Position];
+    Inc(Position);
+  end;
+  if Head = '' then
+  begin
+    AError := 'not a name';
+    Exit;
+  end;
+  { the variable: the routine's (Result and Self too), then the globals, this unit's first }
+  var Routine := RoutineAt(AAddress);
+  var Found := -1;
+  for var Variable in VariablesOf(Routine) do
+    if SameText(DisplayName(Variable, Routine), Head) or SameText(FEntries[Variable].Name, Head) then
+    begin
+      Found := Variable;
+      Break;
+    end;
+  if Found < 0 then
+  begin
+    var UnitOf := Routine;
+    while (UnitOf >= 0) and (FEntries[UnitOf].Tag <> TagCompileUnit) do
+      UnitOf := FEntries[UnitOf].Parent;
+    for var Pass := 0 to 1 do
+    begin
+      for var Index := 0 to FEntries.Count - 1 do
+      begin
+        var Entry := FEntries[Index];
+        if (Entry.Tag = TagVariable) and (Length(Entry.Location) > 0) and (Entry.Location[0] = $03) and SameText(Entry.Name, Head) and
+          (Entry.Parent >= 0) and (FEntries[Entry.Parent].Tag = TagCompileUnit) and ((Pass = 1) or (Entry.Parent = UnitOf)) then
+        begin
+          Found := Index;
+          Break;
+        end;
+      end;
+      if Found >= 0 then
+        Break;
+    end;
+  end;
+  if Found < 0 then
+  begin
+    AError := 'unknown name ' + Head;
+    Exit;
+  end;
+  var At: UInt64;
+  if not LocationOf(FEntries[Found].Location, ARegisters, At) then
+  begin
+    AError := 'no address for ' + Head;
+    Exit;
+  end;
+  var Current := TypeIndex(Found);
+  { the fields and the elements }
+  while Position <= Length(Text) do
+  begin
+    var Ch := Text[Position];
+    if Ch = '.' then
+    begin
+      Inc(Position);
+      var Field := '';
+      while (Position <= Length(Text)) and CharInSet(Text[Position], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+      begin
+        Field := Field + Text[Position];
+        Inc(Position);
+      end;
+      var Kind := Resolved(Current);
+      { an object: through its pointer }
+      if (Kind >= 0) and (FEntries[Kind].Tag in [TagPointer, TagReference]) then
+      begin
+        var Target: UInt64;
+        if not ReadUnsigned(At, 8, Target) or (Target = 0) then
+        begin
+          AError := 'nil';
+          Exit;
+        end;
+        At := Target;
+        Kind := Resolved(TypeIndex(Kind));
+      end;
+      { the field, in the type or its ancestors }
+      var MemberIndex := -1;
+      var Base := 0;
+      while (Kind >= 0) and not Member(Kind, Field, MemberIndex) do
+      begin
+        var Child := FEntries[Kind].FirstChild;
+        var Next := -1;
+        while Child >= 0 do
+        begin
+          if FEntries[Child].Tag = TagInheritance then
+          begin
+            Next := Resolved(TypeIndex(Child));
+            Base := FEntries[Child].MemberOffset;
+          end;
+          Child := FEntries[Child].NextSibling;
+        end;
+        At := At + UInt64(Base);
+        Kind := Next;
+      end;
+      if MemberIndex < 0 then
+      begin
+        AError := 'no field ' + Field;
+        Exit;
+      end;
+      At := At + UInt64(FEntries[MemberIndex].MemberOffset);
+      Current := TypeIndex(MemberIndex);
+    end
+    else if Ch = '[' then
+    begin
+      var Close := Pos(']', Text, Position);
+      if Close = 0 then
+      begin
+        AError := 'no ]';
+        Exit;
+      end;
+      var Wanted := StrToInt64Def(Trim(Copy(Text, Position + 1, Close - Position - 1)), Low(Int64));
+      Position := Close + 1;
+      var Kind := Resolved(Current);
+      if (Wanted = Low(Int64)) or (Kind < 0) or (FEntries[Kind].Tag <> TagArray) then
+      begin
+        AError := 'not an array index';
+        Exit;
+      end;
+      var Lower: Int64 := 0;
+      var Child := FEntries[Kind].FirstChild;
+      while Child >= 0 do
+      begin
+        if FEntries[Child].Tag = TagSubrange then
+          Lower := FEntries[Child].LowerBound;
+        Child := FEntries[Child].NextSibling;
+      end;
+      var Element := TypeIndex(Kind);
+      var Stride := FEntries[Kind].Stride;
+      if (Stride <= 0) and (Resolved(Element) >= 0) then
+        Stride := FEntries[Resolved(Element)].ByteSize;
+      At := At + UInt64((Wanted - Lower) * Stride);
+      Current := Element;
+    end
+    else if Ch = ' ' then
+      Inc(Position)
+    else
+    begin
+      AError := 'unexpected ' + Ch;
+      Exit;
+    end;
+  end;
+  AVariable.TypeName := TypeName(Current);
+  AVariable.Value := ValueText(Current, At, 0);
+  Result := True;
+end;
+
+end.

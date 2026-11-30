@@ -59,6 +59,7 @@ resourcestring
   SDebugException = '예외 %s, 주소 %s';
   SDebugStoppedException = '프로그램에서 예외가 났습니다';
   SDebugPaused = '일시 정지';
+  SPromptExpression = '식';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -185,7 +186,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..150] of TSCResStringItem = (
+  IdeStringItems: array[0..151] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -229,6 +230,7 @@ const
     (Res: @SDebugException; Name: 'SDebugException'),
     (Res: @SDebugStoppedException; Name: 'SDebugStoppedException'),
     (Res: @SDebugPaused; Name: 'SDebugPaused'),
+    (Res: @SPromptExpression; Name: 'SPromptExpression'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

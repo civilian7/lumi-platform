@@ -7,7 +7,8 @@ program lumidbg;
                                       one JSON object a line
 
   Commands: {"cmd":"break","file":"X.pas","line":12}  {"cmd":"clear","file":..,"line":..}  {"cmd":"continue"}
-            {"cmd":"next"} (step over)  {"cmd":"step"} (step into)  {"cmd":"stack"}  {"cmd":"pause"}  {"cmd":"stop"}
+            {"cmd":"next"} (step over)  {"cmd":"step"} (step into)  {"cmd":"stack"}  {"cmd":"locals","frame":0}
+            {"cmd":"eval","expr":"Box.Title","frame":0,"id":..}  {"cmd":"pause"}  {"cmd":"stop"}
   Events:   {"event":"breakpoint","file":..,"line":..,"verified":true}  {"event":"stopped","reason":..,"file":..,
             "line":..}  {"event":"stack","frames":[{"file":..,"line":..,"address":..}]}  {"event":"exception",
             "code":..,"address":..}  {"event":"output","text":..}  {"event":"exited","code":..}  {"event":"error",..}
@@ -18,7 +19,7 @@ program lumidbg;
 {$APPTYPE CONSOLE}
 
 uses
-  Windows, SysUtils, Classes, Math, SyncObjs, Generics.Collections, fpjson, jsonparser, DwarfLines;
+  Windows, SysUtils, Classes, Math, SyncObjs, Generics.Collections, fpjson, jsonparser, DwarfLines, DwarfInfo;
 
 type
   TBreakpoint = record
@@ -188,6 +189,12 @@ begin
   Result := 0;
   var Done: PtrUInt := 0;
   ReadProcessMemory(Process, Pointer(AAddress), @Result, 8, Done);
+end;
+
+function ReadMemory(AAddress: UInt64; ABuffer: Pointer; ASize: Integer): Boolean;
+begin
+  var Done: PtrUInt := 0;
+  Result := ReadProcessMemory(Process, Pointer(AAddress), ABuffer, ASize, Done) and (Done = PtrUInt(ASize));
 end;
 
 procedure WriteByte(AAddress: UInt64; AValue: Byte);
@@ -459,6 +466,110 @@ begin
     ContinueDebugEvent(ProcessId, AThreadId, AStatus);
 end;
 
+var
+  Variables: TDebugInfo;
+
+{ a frame's registers (0 the stopped one): frame pointers up the chain. Stopped on a routine's first
+  instructions (push rbp; mov rbp, rsp not done yet) its frame is the one being made }
+function FrameRegisters(AFrame: Integer; out ARegisters: TRegisters): Boolean;
+begin
+  Result := False;
+  FillChar(ARegisters, SizeOf(ARegisters), 0);
+  var Context := ThreadContext(ThreadOf(StopThread));
+  var Rip := Context^.Rip;
+  var Rsp := Context^.Rsp;
+  var Rbp := Context^.Rbp;
+  ARegisters[0] := Context^.Rax;
+  ARegisters[1] := Context^.Rdx;
+  ARegisters[2] := Context^.Rcx;
+  ARegisters[3] := Context^.Rbx;
+  ARegisters[4] := Context^.Rsi;
+  ARegisters[5] := Context^.Rdi;
+  ARegisters[8] := Context^.R8;
+  ARegisters[9] := Context^.R9;
+  { where the caller's frame comes from }
+  var Start := Variables.RoutineStart(Variables.RoutineAt(Rip));
+  var CallerRbp, CallerRip, CallerRsp: UInt64;
+  if (Start <> 0) and (Rip = Start) and (ReadByte(Start) = $55) then
+  begin
+    CallerRbp := Rbp;
+    CallerRip := ReadQWord(Rsp);
+    CallerRsp := Rsp + 8;
+    Rbp := Rsp - 8;
+  end
+  else if (Start <> 0) and (Rip = Start + 1) and (ReadByte(Start) = $55) then
+  begin
+    CallerRbp := ReadQWord(Rsp);
+    CallerRip := ReadQWord(Rsp + 8);
+    CallerRsp := Rsp + 16;
+    Rbp := Rsp;
+  end
+  else
+  begin
+    CallerRbp := ReadQWord(Rbp);
+    CallerRip := ReadQWord(Rbp + 8);
+    CallerRsp := Rbp + 16;
+  end;
+  for var Depth := 1 to AFrame do
+  begin
+    if (CallerRip = 0) or (CallerRbp = 0) then
+      Exit;
+    Rip := CallerRip;
+    Rsp := CallerRsp;
+    Rbp := CallerRbp;
+    CallerRbp := ReadQWord(Rbp);
+    CallerRip := ReadQWord(Rbp + 8);
+    CallerRsp := Rbp + 16;
+  end;
+  ARegisters[6] := Rbp;
+  ARegisters[7] := Rsp;
+  { a return address is after its call: one byte back is in the calling line }
+  ARegisters[16] := if AFrame = 0 then Rip else Rip - 1;
+  Result := True;
+end;
+
+procedure EnsureVariables;
+begin
+  if Variables = nil then
+    Variables := TDebugInfo.Create(Lines, @ReadMemory);
+  Variables.LoadOffset := LoadOffset;
+end;
+
+procedure EmitLocals(AFrame: Integer);
+begin
+  EnsureVariables;
+  var Registers: TRegisters;
+  var List := TJSONArray.Create;
+  var Routine := '';
+  if FrameRegisters(AFrame, Registers) then
+  begin
+    Routine := Variables.RoutineName(Variables.RoutineAt(Registers[16]));
+    for var Item in Variables.Locals(Registers[16], Registers) do
+      List.Add(TJSONObject.Create(['name', Item.Name, 'type', Item.TypeName, 'value', Item.Value]));
+  end;
+  var Event := TJSONObject.Create(['event', 'locals', 'frame', AFrame, 'routine', Routine]);
+  Event.Add('variables', List);
+  Emit(Event);
+end;
+
+procedure EmitValue(const AExpression: string; AFrame: Integer; const AId: string);
+begin
+  EnsureVariables;
+  var Registers: TRegisters;
+  var Item: TVariable;
+  var Error := 'no frame';
+  var Ok := FrameRegisters(AFrame, Registers) and Variables.Evaluate(AExpression, Registers[16], Registers, Item, Error);
+  var Event := TJSONObject.Create(['event', 'value', 'expr', AExpression, 'id', AId, 'ok', Ok]);
+  if Ok then
+  begin
+    Event.Add('value', Item.Value);
+    Event.Add('type', Item.TypeName);
+  end
+  else
+    Event.Add('error', Error);
+  Emit(Event);
+end;
+
 procedure HandleCommands;
 begin
   var Command := NextCommand;
@@ -491,6 +602,18 @@ begin
         Resume(StopThread, ResumeStatus);
         ResumeStatus := DBG_CONTINUE;
       end;
+    end
+    else if Name = 'locals' then
+    begin
+      if Stopped then EmitLocals(Command.Get('frame', 0));
+    end
+    else if Name = 'eval' then
+    begin
+      if Stopped then
+        EmitValue(Command.Get('expr', ''), Command.Get('frame', 0), Command.Get('id', ''))
+      else
+        Emit(TJSONObject.Create(['event', 'value', 'expr', Command.Get('expr', ''), 'id', Command.Get('id', ''), 'ok', False,
+          'error', 'running']));
     end
     else if Name = 'pause' then
     begin

@@ -26,7 +26,7 @@ program lumiStudio;
 uses
   SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, Insight.Lexer, Insight.Outline, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, Insight.Lexer, Insight.Outline, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
   UI.CommandServer, UI.IdeServices, Net.Json, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -4810,17 +4810,28 @@ begin
     ParameterHintWindow.ReleaseHandle;
 end;
 
-{ the editor's lines as an array to change, then back into the editor (the caret put at ACaret) }
-function EditorLines(AEditor: TSCCodeEditor): TArray<string>;
+{ text into the editor at APosition as one undoable step (the editor's own selection set for it - a selection
+  left from before is not replaced) }
+procedure InsertText(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition; const AText: string);
 begin
-  Result := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  { the editor puts an empty range's text at the caret: the caret there first }
+  AEditor.TextPosition := APosition;
+  AEditor.TextBetween[APosition, APosition] := AText;
 end;
 
-procedure SetEditorLines(AEditor: TSCCodeEditor; const ALines: TArray<string>; const ACaret: TTextEditorTextPosition);
+{ whole lines in before line ALine (0-based; at the end when past it), undoable }
+procedure InsertLines(AEditor: TSCCodeEditor; ALine: Integer; const ALines: array of string);
 begin
-  AEditor.Text := string.Join(sLineBreak, ALines);
-  if ACaret.Line < AEditor.Lines.Count then
-    AEditor.TextPosition := ACaret;
+  var Text := '';
+  for var Line in ALines do
+    Text := Text + Line + sLineBreak;
+  if ALine < AEditor.Lines.Count then
+    InsertText(AEditor, GetPosition(1, ALine), Text)
+  else
+  begin
+    var Last := AEditor.Lines.Count - 1;
+    InsertText(AEditor, GetPosition(Length(AEditor.Lines[Last]) + 1, Last), sLineBreak + Text.TrimRight([#13, #10]));
+  end;
 end;
 
 function TIdeShell.UnitsDeclaring(AEditor: TSCCodeEditor; const AName: string): TArray<string>;
@@ -4902,22 +4913,20 @@ begin
         if InAt > 0 then
           After := InAt + Length(Last.Detail);
       end;
-      var Lines := EditorLines(AEditor);
-      Lines[Last.Line - 1] := Copy(LineText, 1, After - 1) + ', ' + AUnit + Copy(LineText, After, MaxInt);
-      SetEditorLines(AEditor, Lines, Caret);
+      InsertText(AEditor, GetPosition(After, Last.Line - 1), ', ' + AUnit);
+      AEditor.TextPosition := Caret;
     end
     else
     begin
       { no clause: one after "implementation" (a unit) or after the program's first line }
-      var Lines := EditorLines(AEditor);
       var InsertAfter := 0;
-      for var Index := 0 to High(Lines) do
-        if SameText(Trim(Lines[Index]), 'implementation') then
+      for var Index := 0 to AEditor.Lines.Count - 1 do
+        if SameText(Trim(AEditor.Lines[Index]), 'implementation') then
           InsertAfter := Index;
       if (InsertAfter = 0) and (Outline.UnitKind <> 'unit') then
         InsertAfter := Outline.Root.Line - 1;
-      Insert(['', 'uses', '  ' + AUnit + ';'], Lines, InsertAfter + 1);
-      SetEditorLines(AEditor, Lines, if Caret.Line > InsertAfter then GetPosition(Caret.Char, Caret.Line + 3) else Caret);
+      InsertLines(AEditor, InsertAfter + 1, ['', 'uses', '  ' + AUnit + ';']);
+      AEditor.TextPosition := if Caret.Line > InsertAfter then GetPosition(Caret.Char, Caret.Line + 3) else Caret;
     end;
     Result := True;
   finally
@@ -5197,23 +5206,22 @@ function TIdeShell.DeclareVariable(AEditor: TSCCodeEditor; const AName, AType: s
 begin
   Result := False;
   var Caret := AEditor.TextPosition;
-  var Lines := EditorLines(AEditor);
-  if (Caret.Line > High(Lines)) or not IsValidIdent(AName) then
+  if (Caret.Line >= AEditor.Lines.Count) or not IsValidIdent(AName) then
     Exit;
-  var LineText := Lines[Caret.Line];
+  var LineText := AEditor.Lines[Caret.Line];
   var Code := TrimLeft(LineText);
   var Indent := Copy(LineText, 1, Length(LineText) - Length(Code));
   if SameText(Copy(Code, 1, Length(AName)), AName) and Trim(Copy(Code, Length(AName) + 1, MaxInt)).StartsWith(':=') then
   begin
     { an inline var where it is first set }
-    Lines[Caret.Line] := Indent + 'var ' + Code;
-    SetEditorLines(AEditor, Lines, GetPosition(Caret.Char + 4, Caret.Line));
+    InsertText(AEditor, GetPosition(Length(Indent) + 1, Caret.Line), 'var ');
+    AEditor.TextPosition := GetPosition(Caret.Char + 4, Caret.Line);
     Exit(True);
   end;
   if AType = '' then
     Exit;
-  Insert(Indent + 'var ' + AName + ': ' + AType + ';', Lines, Caret.Line);
-  SetEditorLines(AEditor, Lines, GetPosition(Caret.Char, Caret.Line + 1));
+  InsertLines(AEditor, Caret.Line, [Indent + 'var ' + AName + ': ' + AType + ';']);
+  AEditor.TextPosition := GetPosition(Caret.Char, Caret.Line + 1);
   Result := True;
 end;
 
@@ -5223,7 +5231,7 @@ begin
   if not IsValidIdent(AName) or (AType = '') then
     Exit;
   var Caret := AEditor.TextPosition;
-  var Lines := EditorLines(AEditor);
+  var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
   var Outline := ParseOutline(string.Join(#10, Lines));
   try
     { the class of the method around the caret }
@@ -5250,13 +5258,13 @@ begin
       end;
     var Inserted := 1;
     if PrivateLine >= 0 then
-      Insert(Field, Lines, PrivateLine + 1)
+      InsertLines(AEditor, PrivateLine + 1, [Field])
     else
     begin
-      Insert([ClassIndent + 'private', Field], Lines, ClassLine + 1);
+      InsertLines(AEditor, ClassLine + 1, [ClassIndent + 'private', Field]);
       Inserted := 2;
     end;
-    SetEditorLines(AEditor, Lines, GetPosition(Caret.Char, Caret.Line + Inserted));
+    AEditor.TextPosition := GetPosition(Caret.Char, Caret.Line + Inserted);
     Result := True;
   finally
     Outline.Free;
@@ -5823,9 +5831,8 @@ begin
     end;
   end;
   { the end, under the caret's line; the caret stays where it is }
-  var Lines := EditorLines(AEditor);
-  Insert(Indent + 'end;', Lines, Caret.Line + 1);
-  SetEditorLines(AEditor, Lines, Caret);
+  InsertLines(AEditor, Caret.Line + 1, [Indent + 'end;']);
+  AEditor.TextPosition := Caret;
   Result := True;
 end;
 
@@ -6803,9 +6810,15 @@ begin
         TemplateEditor.TextPosition := GetPosition(3, 2);
         var Completed := Shell.CompleteBlockEnd(TemplateEditor);
         var Again := Shell.CompleteBlockEnd(TemplateEditor);
-        Check('block completion', Completed and not Again and (TemplateEditor.Lines[3] = 'end;') and
-          (TemplateEditor.TextPosition.Line = 2) and TemplateEditor.MatchingPairs.AutoComplete,
-          Format('[%s] [%s] [%s]', [TemplateEditor.Lines[1], TemplateEditor.Lines[2], TemplateEditor.Lines[3]]));
+        var CaretLineAfter := TemplateEditor.TextPosition.Line;
+        var LinesWithEnd := TemplateEditor.Lines.Count;
+        TemplateEditor.ExecuteCommand(TKeyCommands.Undo, #0, nil);
+        var AfterUndo := TemplateEditor.Lines.Count;
+        var UndoneEnd := AfterUndo = LinesWithEnd - 1;
+        TemplateEditor.ExecuteCommand(TKeyCommands.Redo, #0, nil);
+        Check('block completion', Completed and not Again and UndoneEnd and (TemplateEditor.Lines[3] = 'end;') and
+          (CaretLineAfter = 2) and TemplateEditor.MatchingPairs.AutoComplete,
+          Format('[%s] [%s] [%s] %d->%d', [TemplateEditor.Lines[1], TemplateEditor.Lines[2], TemplateEditor.Lines[3], LinesWithEnd, AfterUndo]));
         { a caret on a later line: begin ... end, the caret indented in the middle }
         TemplateEditor.Text := 'begin' + sLineBreak + TextBefore;
         TemplateEditor.TextPosition := GetPosition(6, 0);

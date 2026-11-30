@@ -105,7 +105,7 @@ type
   end;
 
   { IDE Insight's entries: what is shown, and what choosing it does }
-  TInsightKind = (ikCommand, ikFile, ikComponent);
+  TInsightKind = (ikCommand, ikFile, ikComponent, ikSetting);
   TInsightEntry = record
     Text: string;
     Kind: TInsightKind;
@@ -597,6 +597,10 @@ begin
   ModifiedPanel.MinWidth := 70;
   var ErrorsPanel := EditorStatus.Panels.Add('errors');
   ErrorsPanel.MinWidth := 70;
+  var EncodingPanel := EditorStatus.Panels.Add('encoding');
+  EncodingPanel.MinWidth := 80;
+  var ZoomPanel := EditorStatus.Panels.Add('zoom');
+  ZoomPanel.MinWidth := 50;
   ViewTabs.Position := tbpBottom;
   ViewTabs.Items.Add(SRes(@SViewCode));
   ViewTabs.Items.Add(SRes(@SViewDesign));
@@ -908,6 +912,22 @@ begin
   end;
 end;
 
+{ a file's encoding as editors name it: UTF-8 (with BOM when it writes one), UTF-16 LE/BE, ANSI }
+function EncodingName(AEncoding: TEncoding): string;
+begin
+  if AEncoding = nil then
+    Exit('');
+  var Preamble := Length(AEncoding.GetPreamble);
+  if AEncoding.CodePage = 65001 then
+    Result := if Preamble > 0 then 'UTF-8 BOM' else 'UTF-8'
+  else if AEncoding.CodePage = 1200 then
+    Result := 'UTF-16 LE'
+  else if AEncoding.CodePage = 1201 then
+    Result := 'UTF-16 BE'
+  else
+    Result := 'ANSI ' + IntToStr(AEncoding.CodePage);
+end;
+
 procedure TIdeShell.UpdateStatus(Sender: TObject);
 begin
   WatchProgram;
@@ -924,6 +944,8 @@ begin
     EditorStatus.Panels[1].Text := if Editor.OvertypeMode = omOverwrite then SRes(@SStatusOverwrite) else SRes(@SStatusInsert);
     EditorStatus.Panels[2].Text := if Editor.Modified then SRes(@SStatusModified) else '';
     EditorStatus.Panels[3].Text := if InsightErrors > 0 then Format(SRes(@SStatusErrors), [InsightErrors]) else '';
+    EditorStatus.Panels[4].Text := EncodingName(Editor.Lines.Encoding);
+    EditorStatus.Panels[5].Text := IntToStr(Editor.ZoomPercentage) + '%';
   end
   else
   begin
@@ -4334,6 +4356,15 @@ begin
       Entry.Value := FileName;
       Result := Result + [Entry];
     end;
+  { the settings (Tools | Options): each by its name, choosing it opens the options }
+  for var Setting in [SRes(@SOptionsGridSize), SRes(@SOptionsShowGrid), SRes(@SOptionsSnapLines), SRes(@SOptionsLanguage),
+    SRes(@SBuildCloseOnSuccess)] do
+  begin
+    Entry.Text := PlainCaption(Setting) + '  - ' + SRes(@SInsightSetting);
+    Entry.Kind := ikSetting;
+    Entry.Value := 'tools.options';
+    Result := Result + [Entry];
+  end;
   { the palette's components }
   for var ComponentClass in RegisteredFormClasses do
     if ComponentClass.InheritsFrom(UI.Controls.TControl) and not ComponentClass.InheritsFrom(UI.Forms.TForm) then
@@ -4348,7 +4379,7 @@ end;
 procedure TIdeShell.RunInsight(const AEntry: TInsightEntry);
 begin
   case AEntry.Kind of
-    ikCommand: ExecuteCommand(AEntry.Value);
+    ikCommand, ikSetting: ExecuteCommand(AEntry.Value);
     ikFile: OpenFile(AEntry.Value);
     ikComponent:
       for var ComponentClass in RegisteredFormClasses do
@@ -5336,6 +5367,10 @@ begin
       Shell.EditorTabChanged(Shell.Tabs, 0);
       Check('welcome page chrome', not BarOnWelcome and Shell.EditorBar.Visible and Shell.BottomDock.Visible and Assigned(Shell.ActiveDesign),
         BoolToStr(BarOnWelcome, True));
+      { the status bar: the unit's encoding and zoom }
+      Check('status: encoding, zoom', EncodingName(TEncoding.UTF8).StartsWith('UTF-8') and (EncodingName(TEncoding.Unicode) = 'UTF-16 LE') and
+        Assigned(Shell.EditorForFile(MainFile)) and (Shell.EditorForFile(MainFile).ZoomPercentage = 100) and
+        (Shell.EditorStatus.Panels.Count >= 6), EncodingName(TEncoding.UTF8));
       { Error Insight: a diagnostic in the open unit is a wavy underline there (and counted) }
       var Synthetic: TDiagnostic;
       Synthetic.FileName := MainFile;
@@ -5383,13 +5418,15 @@ begin
       var HasSave := False;
       var HasUnit := False;
       var HasEdit := False;
+      var HasSetting := False;
       for var Entry in Insight do
       begin
         HasSave := HasSave or ((Entry.Kind = ikCommand) and (Entry.Value = 'file.save') and Entry.Text.Contains('(Ctrl+S)'));
         HasUnit := HasUnit or ((Entry.Kind = ikFile) and SameText(ExtractFileName(Entry.Value), 'Hello.pas'));
         HasEdit := HasEdit or ((Entry.Kind = ikComponent) and (Entry.Value = 'TEdit'));
+        HasSetting := HasSetting or ((Entry.Kind = ikSetting) and Entry.Text.StartsWith(PlainCaption(SRes(@SOptionsSnapLines))));
       end;
-      Check('ide insight', HasSave and HasUnit and HasEdit and (FindCommand('ide.insight').Shortcut = 'Ctrl+.') and
+      Check('ide insight', HasSave and HasUnit and HasEdit and HasSetting and (FindCommand('ide.insight').Shortcut = 'Ctrl+.') and
         (KeyShortcutText($BE, False, True, False) = 'Ctrl+.'), Format('%d entries', [Length(Insight)]));
       { the designer menu: every item is a command the IDE has }
       var MissingCommands := '';

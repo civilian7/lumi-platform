@@ -275,6 +275,10 @@ type
     DebugValues: TStringList;
     DebugSerial: Integer;
     LastDebugError: string;
+    { the breakpoints' conditions ("file|line=condition"), the Breakpoints panel; F4 before the program runs }
+    BreakpointConditions: TStringList;
+    BreakpointList: TSCListBox;
+    PendingRunTo: string;
     History: TArray<TCodePlace>;
     HistoryIndex: Integer;
     LastBuildOk: Boolean;
@@ -396,6 +400,10 @@ type
     procedure AddWatch(const AExpression: string);
     procedure WatchDblClick(ASender: TObject; AIndex: Integer);
     function ExpressionAtCaret: string;
+    function BreakpointCommand(const AKey: string): string;
+    procedure RefreshBreakpointList;
+    procedure BreakpointDblClick(ASender: TObject; AIndex: Integer);
+    procedure RunToCursor;
     { Delphi's Find Symbol (Ctrl+T): the project's types, routines and members in one list ("TX.Member",
       "Routine", with the unit), filtered as typed; the chosen one's place }
     function ProjectSymbols(out APlaces: TArray<TCodePlace>): TArray<string>;
@@ -843,6 +851,10 @@ begin
   Watches.OnDblClickItem := WatchDblClick;
   NewPanel('watches', Watches, BottomDock);
   WatchExpressions := TStringList.Create;
+  BreakpointConditions := TStringList.Create;
+  BreakpointList := TSCListBox.Create(Self);
+  BreakpointList.OnDblClickItem := BreakpointDblClick;
+  NewPanel('breakpoints', BreakpointList, BottomDock);
   DebugValues := TStringList.Create;
   DebugBreakpoints := TStringList.Create;
   DebugBreakpoints.CaseSensitive := False;
@@ -878,6 +890,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'callstack');
   BottomDock.Docking.DockPanel('output', daCenter, 'locals');
   BottomDock.Docking.DockPanel('output', daCenter, 'watches');
+  BottomDock.Docking.DockPanel('output', daCenter, 'breakpoints');
   LeftDock.Docking.Relayout;
   RightDock.Docking.Relayout;
   BottomDock.Docking.Relayout;
@@ -989,7 +1002,18 @@ begin
         raise Exception.Create('no such file');
       Editor.TextPosition := GetPosition(1, ACall.ArgInt('line', 1) - 1);
       ToggleBreakpoint;
-    end, 'debug', '', '', '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"}},"required":["path","line"]}', Self);
+      var Condition := ACall.ArgText('condition', '');
+      if Condition <> '' then
+      begin
+        var Key := LowerCase(Tabs.ActivePage.Hint) + '|' + IntToStr(ACall.ArgInt('line', 1));
+        if DebugBreakpoints.IndexOf(Key) >= 0 then
+        begin
+          BreakpointConditions.Values[Key] := Condition;
+          DebugSend(BreakpointCommand(Key));
+          RefreshBreakpointList;
+        end;
+      end;
+    end, 'debug', '', '', '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"},"condition":{"type":"string"}},"required":["path","line"]}', Self);
   RegisterCommand('debug.evaluate', function: string begin Result := 'Evaluate an expression in the paused program'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -1257,6 +1281,7 @@ begin
     else if Panel.PanelId = 'callstack' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugCallStack))
     else if Panel.PanelId = 'locals' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugLocalVariables))
     else if Panel.PanelId = 'watches' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugWatches))
+    else if Panel.PanelId = 'breakpoints' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugBreakpoints))
     else if Panel.PanelId = 'terminal' then Panel.Title := SRes(@SPanelTerminal)
     else if Panel.PanelId = 'structure' then Panel.Title := SRes(@SPanelStructure)
     else if Panel.PanelId = 'palette' then Panel.Title := SRes(@SPanelPalette);
@@ -1357,6 +1382,30 @@ begin
   else if AId = 'view.debug.callStack' then Result := procedure begin ShowBottomPanel('callstack'); end
   else if AId = 'view.debug.localVariables' then Result := procedure begin ShowBottomPanel('locals'); end
   else if AId = 'view.debug.watches' then Result := procedure begin ShowBottomPanel('watches'); end
+  else if AId = 'view.debug.breakpoints' then Result := procedure begin ShowBottomPanel('breakpoints'); end
+  else if AId = 'run.toCursor' then Result := procedure begin RunToCursor; end
+  else if AId = 'run.untilReturn' then
+    Result := procedure
+    begin
+      if DebugRunning and DebugPaused then
+      begin
+        DebugPaused := False;
+        ExecutionFile := '';
+        DebugSend('{"cmd":"out"}');
+      end;
+    end
+  else if AId = 'run.showExecutionPoint' then
+    Result := procedure
+    begin
+      if DebugPaused and FileExists(ExecutionFile) then
+      begin
+        var Place: TCodePlace;
+        Place.FileName := ExecutionFile;
+        Place.Line := ExecutionLine;
+        Place.Column := 1;
+        GoToPlace(Place);
+      end;
+    end
   else if AId = 'run.addWatch' then
     Result := procedure
     begin
@@ -6092,13 +6141,15 @@ begin
   if Index >= 0 then
   begin
     DebugBreakpoints.Delete(Index);
+    BreakpointConditions.Values[Key] := '';
     DebugSend('{"cmd":"clear","file":' + JsonQuote(ExtractFileName(FileName)) + ',"line":' + IntToStr(Line) + '}');
   end
   else
   begin
     DebugBreakpoints.Add(Key);
-    DebugSend('{"cmd":"break","file":' + JsonQuote(ExtractFileName(FileName)) + ',"line":' + IntToStr(Line) + '}');
+    DebugSend(BreakpointCommand(Key));
   end;
+  RefreshBreakpointList;
   Editor.Invalidate;
 end;
 
@@ -6225,12 +6276,12 @@ begin
     begin
       { the breakpoints, then on }
       for var Key in DebugBreakpoints do
-      begin
-        var Bar := Pos('|', Key);
-        DebugSend('{"cmd":"break","file":' + JsonQuote(ExtractFileName(Copy(Key, 1, Bar - 1))) + ',"line":' +
-          Copy(Key, Bar + 1, MaxInt) + '}');
-      end;
-      DebugSend('{"cmd":"continue"}');
+        DebugSend(BreakpointCommand(Key));
+      if PendingRunTo <> '' then
+        DebugSend(PendingRunTo)
+      else
+        DebugSend('{"cmd":"continue"}');
+      PendingRunTo := '';
     end
     else if Kind = 'stopped' then
     begin
@@ -6427,6 +6478,77 @@ begin
   else
     WatchExpressions[AIndex] := Trim(Expression);
   RefreshWatches;
+end;
+
+{ the debugger's break command for "file|line" (with its condition) }
+function TIdeShell.BreakpointCommand(const AKey: string): string;
+begin
+  var Bar := Pos('|', AKey);
+  Result := '{"cmd":"break","file":' + JsonQuote(ExtractFileName(Copy(AKey, 1, Bar - 1))) + ',"line":' + Copy(AKey, Bar + 1, MaxInt);
+  var Condition := BreakpointConditions.Values[AKey];
+  if Condition <> '' then
+    Result := Result + ',"condition":' + JsonQuote(Condition);
+  Result := Result + '}';
+end;
+
+procedure TIdeShell.RefreshBreakpointList;
+begin
+  BreakpointList.Items.BeginUpdate;
+  try
+    BreakpointList.Items.Clear;
+    for var Key in DebugBreakpoints do
+    begin
+      var Bar := Pos('|', Key);
+      var Text := Format('%s(%s)', [ExtractFileName(Copy(Key, 1, Bar - 1)), Copy(Key, Bar + 1, MaxInt)]);
+      var Condition := BreakpointConditions.Values[Key];
+      if Condition <> '' then
+        Text := Text + '   ' + Condition;
+      BreakpointList.Items.Add(Text);
+    end;
+  finally
+    BreakpointList.Items.EndUpdate;
+  end;
+end;
+
+{ a breakpoint's condition (empty: none), sent again when the program runs }
+procedure TIdeShell.BreakpointDblClick(ASender: TObject; AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex >= DebugBreakpoints.Count) then
+    Exit;
+  var Key := DebugBreakpoints[AIndex];
+  var Condition := BreakpointConditions.Values[Key];
+  if not SCInputQuery(PlainCaption(SRes(@SCmdViewDebugBreakpoints)), SRes(@SPromptCondition), Condition) then
+    Exit;
+  BreakpointConditions.Values[Key] := Trim(Condition);
+  if DebugRunning then
+  begin
+    var Bar := Pos('|', Key);
+    DebugSend('{"cmd":"clear","file":' + JsonQuote(ExtractFileName(Copy(Key, 1, Bar - 1))) + ',"line":' + Copy(Key, Bar + 1, MaxInt) + '}');
+    DebugSend(BreakpointCommand(Key));
+  end;
+  RefreshBreakpointList;
+end;
+
+{ F4: on to the caret's line (not running: started, then there) }
+procedure TIdeShell.RunToCursor;
+begin
+  var Editor := ActiveEditor;
+  if (Editor = nil) or (Tabs.ActivePage = nil) then
+    Exit;
+  var FileName := ExtractFileName(Tabs.ActivePage.Hint);
+  var Line := Editor.TextPosition.Line + 1;
+  var Command := '{"cmd":"runto","file":' + JsonQuote(FileName) + ',"line":' + IntToStr(Line) + '}';
+  if not DebugRunning then
+  begin
+    PendingRunTo := Command;
+    DebugRun;
+  end
+  else if DebugPaused then
+  begin
+    DebugPaused := False;
+    ExecutionFile := '';
+    DebugSend(Command);
+  end;
 end;
 
 { the selection, else the name (with its .fields) at the caret }

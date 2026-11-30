@@ -8,7 +8,8 @@ program lumidbg;
 
   Commands: {"cmd":"break","file":"X.pas","line":12}  {"cmd":"clear","file":..,"line":..}  {"cmd":"continue"}
             {"cmd":"next"} (step over)  {"cmd":"step"} (step into)  {"cmd":"stack"}  {"cmd":"locals","frame":0}
-            {"cmd":"eval","expr":"Box.Title","frame":0,"id":..}  {"cmd":"pause"}  {"cmd":"stop"}
+            {"cmd":"eval","expr":"Box.Title","frame":0,"id":..}  {"cmd":"runto","file":..,"line":..}
+            {"cmd":"break","file":..,"line":..,"condition":"Count > 2"}  {"cmd":"pause"}  {"cmd":"stop"}
   Events:   {"event":"breakpoint","file":..,"line":..,"verified":true}  {"event":"stopped","reason":..,"file":..,
             "line":..}  {"event":"stack","frames":[{"file":..,"line":..,"address":..}]}  {"event":"exception",
             "code":..,"address":..}  {"event":"output","text":..}  {"event":"exited","code":..}  {"event":"error",..}
@@ -28,6 +29,10 @@ type
     File_: string;
     Line: Integer;
     Temporary: Boolean;
+    { run to cursor: a temporary one that stops }
+    RunTo: Boolean;
+    { stop only when it holds ("Count > 2", "Name = 'x'", "Flag") }
+    Condition: string;
   end;
 
   TStepMode = (smNone, smOver, smInto);
@@ -268,14 +273,42 @@ begin
 end;
 
 { the file:line's statement addresses, loaded; the line they are on }
-procedure SetBreakpoint(const AFile: string; ALine: Integer);
+procedure SetBreakpoint(const AFile: string; ALine: Integer; const ACondition: string = '');
 begin
   var Actual: Integer;
   var Addresses := Lines.AddressesOf(AFile, ALine, Actual);
   var Result_ := TJSONObject.Create(['event', 'breakpoint', 'file', AFile, 'line', Actual, 'verified', Length(Addresses) > 0]);
   for var Address in Addresses do
-    Arm(UInt64(Int64(Address) + LoadOffset), AFile, Actual, False);
+  begin
+    var At := UInt64(Int64(Address) + LoadOffset);
+    Arm(At, AFile, Actual, False);
+    var Index := BreakpointAt(At);
+    if Index >= 0 then
+    begin
+      var Breakpoint := Breakpoints[Index];
+      Breakpoint.Condition := ACondition;
+      Breakpoints[Index] := Breakpoint;
+    end;
+  end;
   Emit(Result_);
+end;
+
+{ run to cursor: a temporary breakpoint that stops (the first address of the line) }
+function RunTo(const AFile: string; ALine: Integer): Boolean;
+begin
+  var Actual: Integer;
+  var Addresses := Lines.AddressesOf(AFile, ALine, Actual);
+  Result := Length(Addresses) > 0;
+  if not Result then
+    Exit;
+  var At := UInt64(Int64(Addresses[0]) + LoadOffset);
+  if BreakpointAt(At) >= 0 then
+    Exit;
+  Arm(At, AFile, Actual, True);
+  var Index := BreakpointAt(At);
+  var Breakpoint := Breakpoints[Index];
+  Breakpoint.RunTo := True;
+  Breakpoints[Index] := Breakpoint;
 end;
 
 procedure ClearBreakpoint(const AFile: string; ALine: Integer);
@@ -570,6 +603,55 @@ begin
   Emit(Event);
 end;
 
+{ a breakpoint's condition: "<expression> <op> <value>" (=, <>, <, <=, >, >=; numbers compared as numbers, text
+  without its quotes), or an expression alone that is True. An expression that cannot be evaluated: it stops }
+function ConditionHolds(const ACondition: string): Boolean;
+begin
+  Result := True;
+  EnsureVariables;
+  var Registers: TRegisters;
+  if not FrameRegisters(0, Registers) then
+    Exit;
+  var Text := Trim(ACondition);
+  var Op := '';
+  var Left := Text;
+  var Right := '';
+  for var Candidate in ['<>', '<=', '>=', '=', '<', '>'] do
+  begin
+    var At := Pos(Candidate, Text);
+    if At > 0 then
+    begin
+      Op := Candidate;
+      Left := Trim(Copy(Text, 1, At - 1));
+      Right := Trim(Copy(Text, At + Length(Candidate), MaxInt));
+      Break;
+    end;
+  end;
+  var Item: TVariable;
+  var Error: string;
+  if not Variables.Evaluate(Left, Registers[16], Registers, Item, Error) then
+    Exit;
+  if Op = '' then
+    Exit(SameText(Item.Value, 'True'));
+  var Value := Item.Value;
+  if (Length(Value) >= 2) and (Value[1] = '''') then
+    Value := Copy(Value, 2, Length(Value) - 2).Replace('''''', '''');
+  if (Length(Right) >= 2) and (Right[1] = '''') then
+    Right := Copy(Right, 2, Length(Right) - 2).Replace('''''', '''');
+  var Compared: Integer;
+  var LeftNumber, RightNumber: Double;
+  if TryStrToFloat(Value, LeftNumber) and TryStrToFloat(Right, RightNumber) then
+    Compared := CompareValue(LeftNumber, RightNumber)
+  else
+    Compared := CompareText(Value, Right);
+  if Op = '=' then Result := Compared = 0
+  else if Op = '<>' then Result := Compared <> 0
+  else if Op = '<' then Result := Compared < 0
+  else if Op = '<=' then Result := Compared <= 0
+  else if Op = '>' then Result := Compared > 0
+  else Result := Compared >= 0;
+end;
+
 procedure HandleCommands;
 begin
   var Command := NextCommand;
@@ -577,7 +659,49 @@ begin
   try
     var Name := Command.Get('cmd', '');
     if Name = 'break' then
-      SetBreakpoint(Command.Get('file', ''), Command.Get('line', 0))
+      SetBreakpoint(Command.Get('file', ''), Command.Get('line', 0), Command.Get('condition', ''))
+    else if Name = 'out' then
+    begin
+      { until the routine returns: a stopping temporary breakpoint on its return address }
+      if Stopped then
+      begin
+        EnsureVariables;
+        var Registers: TRegisters;
+        if FrameRegisters(1, Registers) and (Registers[16] <> 0) then
+        begin
+          var At := Registers[16] + 1;
+          if BreakpointAt(At) < 0 then
+          begin
+            Arm(At, '', 0, True);
+            var Index := BreakpointAt(At);
+            var Breakpoint := Breakpoints[Index];
+            Breakpoint.RunTo := True;
+            Breakpoints[Index] := Breakpoint;
+          end;
+          Stopped := False;
+          StepMode := smNone;
+          Resume(StopThread, ResumeStatus);
+          ResumeStatus := DBG_CONTINUE;
+        end
+        else
+          EmitError('no caller');
+      end;
+    end
+    else if Name = 'runto' then
+    begin
+      if Stopped then
+      begin
+        if RunTo(Command.Get('file', ''), Command.Get('line', 0)) then
+        begin
+          Stopped := False;
+          StepMode := smNone;
+          Resume(StopThread, ResumeStatus);
+          ResumeStatus := DBG_CONTINUE;
+        end
+        else
+          EmitError('no code on that line');
+      end;
+    end
     else if Name = 'clear' then
       ClearBreakpoint(Command.Get('file', ''), Command.Get('line', 0))
     else if Name = 'stack' then
@@ -748,10 +872,20 @@ begin
                 if Stopped then
                   Continue;
               end
+              else if Breakpoint.RunTo then
+              begin
+                DropTemporaries;
+                EmitStopped('cursor', Address);
+                Continue;
+              end
               else if not Breakpoint.Temporary then
               begin
-                EmitStopped('breakpoint', Address);
-                Continue;
+                StopThread := Event.dwThreadId;
+                if (Breakpoint.Condition = '') or ConditionHolds(Breakpoint.Condition) then
+                begin
+                  EmitStopped('breakpoint', Address);
+                  Continue;
+                end;
               end;
             end;
           end

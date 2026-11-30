@@ -43,6 +43,7 @@ IdeStrings.SDebugException=Exception %s at %s
 IdeStrings.SDebugStoppedException=The program raised an exception
 IdeStrings.SDebugPaused=Paused
 IdeStrings.SPromptExpression=Expression
+IdeStrings.SPromptCondition=Condition
 IdeStrings.SViewCode=Code
 IdeStrings.SViewDesign=Design
 IdeStrings.SDockLeft=Dock &Left

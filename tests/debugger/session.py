@@ -100,8 +100,24 @@ raised_lines = [f.get('line') for f in (raised_stack or {}).get('frames', []) if
 check(raised_lines and raised_lines[0] == 22, 'debugger: the exception is raised on its line', raised_lines)
 types_line = next(i + 1 for i, s in enumerate(open(ROOT / 'tests' / 'debugger' / 'DebugTypes.pas', encoding='utf-8'))
                   if 'Inc(Counter)' in s)
+# a condition that does not hold on Debuggee's raise line (Total is 7): it runs past it
 send({'cmd': 'break', 'file': 'DebugTypes.pas', 'line': types_line})
 wait('breakpoint')
+count_line = next(i + 1 for i, line in enumerate(open(ROOT / 'tests' / 'debugger' / 'DebugTypes.pas', encoding='utf-8'))
+                  if 'Ratio := 1.5' in line)
+send({'cmd': 'runto', 'file': 'DebugTypes.pas', 'line': count_line})
+at_cursor = wait('stopped')
+check(at_cursor and at_cursor.get('reason') == 'cursor' and at_cursor.get('line') == count_line, 'debugger: runs to the cursor',
+      at_cursor)
+flag_line = count_line + 1
+send({'cmd': 'break', 'file': 'DebugTypes.pas', 'line': flag_line, 'condition': 'Count > 5'})
+wait('breakpoint')
+name_line = count_line + 2
+send({'cmd': 'break', 'file': 'DebugTypes.pas', 'line': name_line, 'condition': 'Count = 3'})
+wait('breakpoint')
+send({'cmd': 'continue'})
+conditional = wait('stopped')
+check(conditional and conditional.get('line') == name_line, 'debugger: a condition (one false, one true)', conditional)
 send({'cmd': 'continue'})
 at_types = wait('stopped')
 check(at_types and at_types.get('line') == types_line, 'debugger: stops in another unit', at_types)
@@ -119,6 +135,10 @@ for expr in ('Counter', 'Box.Title', 'Point.Y', 'Numbers[2]', 'Total', 'Nothing'
 check(results.get('Counter') == '41' and results.get('Box.Title') == "'box'" and results.get('Point.Y') == '20' and
       results.get('Numbers[2]') == '3' and results.get('Total') == '7' and str(results.get('Nothing')).startswith('error:'),
       'debugger: evaluates names, fields, elements, globals of other units', results)
+send({'cmd': 'out'})
+returned = wait('stopped')
+check(returned and returned.get('file', '').endswith('Debuggee.pas') and returned.get('line') in (27, 28), 'debugger: runs until the routine returns',
+      returned)
 send({'cmd': 'continue'})
 end = wait('exited')
 check(end and end.get('code') == 7, 'debugger: the program runs to its end', end)

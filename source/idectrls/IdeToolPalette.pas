@@ -20,9 +20,10 @@ uses
   System.Generics.Collections, Vcl.Controls, SCBase, SCDirect2D, SCScrollControl, SCTheme, SCSvg;
 
 type
-  TIdePaletteSort = (psPalette, psName, psRecent);
+  TIdePaletteSort = (psPalette, psName, psRecent, psMostUsed);
 
   TIdePaletteClassEvent = procedure(ASender: TObject; AClass: TClass) of object;
+  TIdePaletteMenuEvent = procedure(ASender: TObject; AX, AY: Integer) of object;
 
   TIdeToolPalette = class(TSCScrollControl)
   private type
@@ -36,6 +37,8 @@ type
     FPages: TStringList;          // page names in palette order
     FFolded: TStringList;         // pages folded by the user
     FRecent: TStringList;         // class names, the last used first
+    FCounts: TStringList;         // class name=times used
+    FOnMenu: TIdePaletteMenuEvent;
     FRows: TArray<TRow>;
     FSelected: Integer;
     FFilter: string;
@@ -45,6 +48,10 @@ type
     FIconOf: TFunc<TClass, string>;
     { the components' icons, made once from their SVG (nil: none - a letter tile) }
     FIcons: TObjectDictionary<TClass, TSCSvgIcon>;
+    function GetUsageText: string;
+    procedure SetUsageText(const AValue: string);
+    function GetRecentText: string;
+    procedure SetRecentText(const AValue: string);
     function IconFor(AClass: TClass): TSCSvgIcon;
     procedure SetFilter(const AValue: string);
     procedure SetSort(AValue: TIdePaletteSort);
@@ -81,6 +88,11 @@ type
     property SelectedClass: TClass read GetSelectedClass;
     property OnPick: TIdePaletteClassEvent read FOnPick write FOnPick;
     property OnPlace: TIdePaletteClassEvent read FOnPlace write FOnPlace;
+    { a right click: the palette's own menu (its sort), at the click in screen coordinates }
+    property OnMenu: TIdePaletteMenuEvent read FOnMenu write FOnMenu;
+    { what was used, for the next start: "TButton=12,TLabel=3" and the recent ones "TButton,TLabel" }
+    property UsageText: string read GetUsageText write SetUsageText;
+    property RecentText: string read GetRecentText write SetRecentText;
   end;
 
 implementation
@@ -126,6 +138,7 @@ begin
   FPages := TStringList.Create;
   FFolded := TStringList.Create;
   FRecent := TStringList.Create;
+  FCounts := TStringList.Create;
   FIcons := TObjectDictionary<TClass, TSCSvgIcon>.Create([doOwnsValues]);
   FSelected := -1;
 end;
@@ -134,6 +147,7 @@ destructor TIdeToolPalette.Destroy;
 begin
   FPages.Free;
   FFolded.Free;
+  FCounts.Free;
   FRecent.Free;
   FIcons.Free;
   inherited Destroy;
@@ -286,6 +300,9 @@ procedure TIdeToolPalette.Rebuild;
         var Swap := False;
         if FSort = psName then
           Swap := CompareText(Left.ClassName, Right.ClassName) > 0
+        else if FSort = psMostUsed then
+          { the most used first; equal ones keep palette order }
+          Swap := StrToIntDef(FCounts.Values[Right.ClassName], 0) > StrToIntDef(FCounts.Values[Left.ClassName], 0)
         else
         begin
           { recent first, in the order they were used; the rest by palette order }
@@ -393,10 +410,33 @@ begin
   if At >= 0 then
     FRecent.Delete(At);
   FRecent.Insert(0, AClass.ClassName);
-  if FSort = psRecent then
+  FCounts.Values[AClass.ClassName] := IntToStr(StrToIntDef(FCounts.Values[AClass.ClassName], 0) + 1);
+  if FSort in [psRecent, psMostUsed] then
     Rebuild
   else
     Invalidate;
+end;
+
+function TIdeToolPalette.GetUsageText: string;
+begin
+  Result := FCounts.CommaText;
+end;
+
+procedure TIdeToolPalette.SetUsageText(const AValue: string);
+begin
+  FCounts.CommaText := AValue;
+  Rebuild;
+end;
+
+function TIdeToolPalette.GetRecentText: string;
+begin
+  Result := FRecent.CommaText;
+end;
+
+procedure TIdeToolPalette.SetRecentText(const AValue: string);
+begin
+  FRecent.CommaText := AValue;
+  Rebuild;
 end;
 
 function TIdeToolPalette.GetSelectedClass: TClass;
@@ -445,6 +485,12 @@ begin
   inherited;
   if IsScrollBarHit(AX, AY) then
     Exit;
+  if (AButton = mbRight) and Assigned(FOnMenu) then
+  begin
+    var At := ClientToScreen(Point(AX, AY));
+    FOnMenu(Self, At.X, At.Y);
+    Exit;
+  end;
   if CanFocus and not Focused then
     SetFocus;
   var Index := RowAt(AY);

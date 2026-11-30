@@ -50,6 +50,9 @@ type
     CloseOnSuccess: Boolean;
     { the designer shows the non-visual components (Delphi's option) }
     ShowNonVisual: Boolean;
+    { the palette's sort (TIdePaletteSort) and what was used: its counts and the recent ones }
+    PaletteSort: Integer;
+    PaletteUsage, PaletteRecent: string;
     class function Defaults: TIdeOptions; static;
     function ToJson: string;
     class function FromJson(const AJson: string): TIdeOptions; static;
@@ -650,6 +653,8 @@ type
     procedure InspectorEditorClass(ASender: TObject; AItem: TSCInspectorItem; var AClass: TSCInspectorEditorClass);
     { the palette: a class picked, the next click on the form places it (Delphi) }
     procedure PalettePick(ASender: TObject; AClass: TClass);
+    procedure PaletteMenu(ASender: TObject; AX, AY: Integer);
+    procedure KeepPaletteUsage;
     { the form class's fields follow the form (Delphi adds one per component it places), the
       components' units in uses }
     procedure SyncFormFields(ADesign: TDesign);
@@ -968,6 +973,7 @@ begin
   NewPanel('palette', Palette, RightDock);
   Palette.OnPlace := PalettePlace;
   Palette.OnPick := PalettePick;
+  Palette.OnMenu := PaletteMenu;
   Inspector.OnEventDblClick := InspectorEventDblClick;
   Inspector.OnGetEditorClass := InspectorEditorClass;
   Structure.OnSelectionChange := StructureSelected;
@@ -1663,6 +1669,14 @@ begin
       SaveDesign(Open);
   GitRefresh;
 end;
+
+{ what the palette learned (its counts, the recent ones), for the next start }
+procedure TIdeShell.KeepPaletteUsage;
+begin
+  Options.PaletteUsage := Palette.UsageText;
+  Options.PaletteRecent := Palette.RecentText;
+  SaveOptions;
+end;
 procedure TIdeShell.ChooseFolder;
 begin
   var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
@@ -2023,7 +2037,7 @@ end;
 function TIdeOptions.ToJson: string;
 begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
-    'showNonVisual', ShowNonVisual]);
+    'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -2048,6 +2062,12 @@ begin
       Result.CloseOnSuccess := Doc.B['closeOnSuccess'];
     if Doc.Contains('showNonVisual') then
       Result.ShowNonVisual := Doc.B['showNonVisual'];
+    if Doc.Contains('paletteSort') then
+      Result.PaletteSort := EnsureRange(Doc.I['paletteSort'], 0, Ord(High(TIdePaletteSort)));
+    if Doc.Contains('paletteUsage') then
+      Result.PaletteUsage := Doc.S['paletteUsage'];
+    if Doc.Contains('paletteRecent') then
+      Result.PaletteRecent := Doc.S['paletteRecent'];
   finally
     Doc.Free;
   end;
@@ -2867,6 +2887,10 @@ begin
   Options := TIdeOptions.Defaults;
   if not UI.Forms.Application.Unattended and FileExists(OptionsFile) then
     Options := TIdeOptions.FromJson(TFile.ReadAllText(OptionsFile, TEncoding.UTF8));
+  { what the palette learned before }
+  Palette.UsageText := Options.PaletteUsage;
+  Palette.RecentText := Options.PaletteRecent;
+  Palette.Sort := TIdePaletteSort(Options.PaletteSort);
 end;
 
 procedure TIdeShell.SaveOptions;
@@ -2887,6 +2911,7 @@ begin
     Open.Designer.ShowNonVisual := Options.ShowNonVisual;
     Open.Surface.Invalidate;
   end;
+  Palette.Sort := TIdePaletteSort(Options.PaletteSort);
 end;
 
 type
@@ -4029,6 +4054,36 @@ procedure TIdeShell.InspectorEditorClass(ASender: TObject; AItem: TSCInspectorIt
 begin
   if (AItem.Kind = iikEvent) and (AItem.Instance is TComponent) and Assigned(DesignOf(TComponent(AItem.Instance))) then
     AClass := TDesignEventEditor;
+end;
+
+type
+  { the palette's menu: a sort }
+  TPaletteSortHolder = class(TComponent)
+  public
+    Shell: TIdeShell;
+    Sort: TIdePaletteSort;
+    procedure Click(Sender: TObject);
+  end;
+
+procedure TPaletteSortHolder.Click(Sender: TObject);
+begin
+  Shell.Palette.Sort := Sort;
+  Shell.Options.PaletteSort := Ord(Sort);
+  Shell.SaveOptions;
+end;
+
+procedure TIdeShell.PaletteMenu(ASender: TObject; AX, AY: Integer);
+begin
+  var Popup := TSCPopupMenu.Create(Self);
+  var Titles := [SRes(@SPaletteSortPalette), SRes(@SPaletteSortName), SRes(@SPaletteSortRecent), SRes(@SPaletteSortMostUsed)];
+  for var Index := 0 to High(Titles) do
+  begin
+    var Holder := TPaletteSortHolder.Create(Popup);
+    Holder.Shell := Self;
+    Holder.Sort := TIdePaletteSort(Index);
+    Popup.AddItem((if Ord(Palette.Sort) = Index then #$2713 + ' ' else '    ') + Titles[Index], Holder.Click);
+  end;
+  Popup.Popup(AX, AY);
 end;
 
 procedure TIdeShell.PalettePick(ASender: TObject; AClass: TClass);
@@ -9484,6 +9539,15 @@ begin
         Check('structure goes to the line', ShapesEditor.TextPosition.Line = ShapeNode.Children[0].Tag - 1,
           Format('line %d, node %d', [ShapesEditor.TextPosition.Line + 1, ShapeNode.Children[0].Tag]));
       end;
+      { the palette by use: TButton used twice, TLabel once - TButton first; back to palette order }
+      Shell.Palette.Used(UI.StdCtrls.TLabel);
+      Shell.Palette.Used(UI.StdCtrls.TButton);
+      Shell.Palette.Used(UI.StdCtrls.TButton);
+      Shell.Palette.Sort := psMostUsed;
+      var ByUse := string.Join(',', Shell.Palette.VisibleNames);
+      Shell.Palette.Sort := psPalette;
+      Check('palette by use', (Pos('TButton', ByUse) > 0) and (Pos('TButton', ByUse) < Pos('TLabel', ByUse)) and
+        (Pos('TButton=2', Shell.Palette.UsageText) > 0), ByUse + ' / ' + Shell.Palette.UsageText);
       { desktops: a closed panel comes back with the layout saved before }
       var DesktopBefore := Shell.DesktopText;
       Shell.RightDock.Docking.SetCollapsed('project', True);
@@ -10293,5 +10357,6 @@ begin
   { the folder and the open files, the docks' layout, for the next start }
   Shell.SaveSession;
   Shell.SaveDesktop('Last');
+  Shell.KeepPaletteUsage;
   StopCommandServers;
 end.

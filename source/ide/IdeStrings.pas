@@ -84,6 +84,10 @@ resourcestring
   SPromptTargetUnit = '옮길 유닛';
   SMoveRoutineElsewhere = '%s 을(를) 쓰는 유닛(%s)의 uses 에 %s 을(를) 더하세요';
   SPromptDesktopName = '데스크톱 이름';
+  SPaletteSortPalette = '팔레트 순서';
+  SPaletteSortName = '이름순';
+  SPaletteSortRecent = '최근 쓴 순';
+  SPaletteSortMostUsed = '많이 쓴 순';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -210,7 +214,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..175] of TSCResStringItem = (
+  IdeStringItems: array[0..179] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -279,6 +283,10 @@ const
     (Res: @SPromptTargetUnit; Name: 'SPromptTargetUnit'),
     (Res: @SMoveRoutineElsewhere; Name: 'SMoveRoutineElsewhere'),
     (Res: @SPromptDesktopName; Name: 'SPromptDesktopName'),
+    (Res: @SPaletteSortPalette; Name: 'SPaletteSortPalette'),
+    (Res: @SPaletteSortName; Name: 'SPaletteSortName'),
+    (Res: @SPaletteSortRecent; Name: 'SPaletteSortRecent'),
+    (Res: @SPaletteSortMostUsed; Name: 'SPaletteSortMostUsed'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

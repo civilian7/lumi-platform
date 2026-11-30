@@ -638,7 +638,6 @@ uses
   System.Math,
   SCBase64,
   SCJsonMapper,
-  SCLang,
   SCLog;
 {$ENDREGION}
 
@@ -1285,7 +1284,7 @@ var
   LState: IBatchIdxState;
 begin
   if not Assigned(ACallback) then
-    raise ESCHttpError.Create(SRes(@SWhenAllCallbackNil));
+    raise ESCHttpError.Create(SWhenAllCallbackNil);
 
   if Length(ARequests) = 0 then
   begin
@@ -1297,7 +1296,7 @@ begin
     카운트가 안 맞아 완료 콜백이 영영 발화하지 않는다(대기 상태 누수). }
   for var I := 0 to High(ARequests) do
     if ARequests[I] = nil then
-      raise ESCHttpError.Create(SRes(@SWhenAllRequestNil, [I]));
+      raise ESCHttpError.Create(Format(SWhenAllRequestNil, [I]));
 
   LState := TBatchIdxState.Create(Length(ARequests), ACallback);
   for var I := 0 to High(ARequests) do
@@ -1317,7 +1316,7 @@ var
   LState: IBatchNamedState;
 begin
   if not Assigned(ACallback) then
-    raise ESCHttpError.Create(SRes(@SWhenAllNamedCallbackNil));
+    raise ESCHttpError.Create(SWhenAllNamedCallbackNil);
 
   if Length(ARequests) = 0 then
   begin
@@ -1337,7 +1336,7 @@ begin
     var LName := ARequests[I].Name;
     var LReq := ARequests[I].Request;
     if LReq = nil then
-      raise ESCHttpError.Create(SRes(@SWhenAllNamedRequestNil, [LName]));
+      raise ESCHttpError.Create(Format(SWhenAllNamedRequestNil, [LName]));
 
     LReq.SendAsync(
       procedure(AResp: ISCHttpClientResponse)
@@ -1413,7 +1412,7 @@ end;
 procedure TSCHttpClientRequest.RequireUrl(const AOp: string);
 begin
   if FUrl = '' then
-    raise ESCHttpError.Create(SRes(@SUrlEmpty, [AOp]));
+    raise ESCHttpError.Create(Format(SUrlEmpty, [AOp]));
 end;
 
 function TSCHttpClientRequest.BuildHeaders: string;
@@ -1925,7 +1924,7 @@ procedure TSCHttpClientRequest.SendAsync(const ACallback: TProc<ISCHttpClientRes
 begin
   RequireUrl('SendAsync');
   if not Assigned(ACallback) then
-    raise ESCHttpError.Create(SRes(@SSendAsyncCallbackNil));
+    raise ESCHttpError.Create(SSendAsyncCallbackNil);
 
   var LCtx := TAsyncCtx.Create;
   LCtx.Callback := ACallback;
@@ -2054,7 +2053,7 @@ function TSCHttpClientRequest.SendStream(const ACallback: TSCHttpStreamProc): IS
 begin
   RequireUrl('SendStream');
   if not Assigned(ACallback) then
-    raise ESCHttpError.Create(SRes(@SSendStreamCallbackNil));
+    raise ESCHttpError.Create(SSendStreamCallbackNil);
 
   var LHandle := TSCHttpStreamHandle.Create(0);
   var LCtx := TStreamCtx.Create;
@@ -2878,7 +2877,7 @@ begin
         on E: Exception do
         begin
           // rename 실패 — 사이드카(.part/.meta)는 삭제하지 않고 보존해 다음 호출에서 재시도 가능하게 둔다.
-          TSCLog.Instance.Error(SRes(@SHttpClientDownloadRenameFailed, [ADestPath, E.ClassName, E.Message]), 'HTTP');
+          TSCLog.Instance.Error(Format(SHttpClientDownloadRenameFailed, [ADestPath, E.ClassName, E.Message]), 'HTTP');
           Result := False;
         end;
       end;
@@ -3037,7 +3036,7 @@ var
   LErrored: Boolean;
 begin
   if not Assigned(AOnMessage) then
-    raise ESCHttpError.Create(SRes(@SConnectWebSocketCallbackNil));
+    raise ESCHttpError.Create(SConnectWebSocketCallbackNil);
 
   LErrored := False;
 
@@ -3070,10 +3069,10 @@ var
   LFailEvent: TSCHttpWSEvent;
 begin
   if AUrl = '' then
-    raise ESCHttpError.Create(SRes(@SConnectWebSocketUrlEmpty));
+    raise ESCHttpError.Create(SConnectWebSocketUrlEmpty);
 
   if not Assigned(AOnEvent) then
-    raise ESCHttpError.Create(SRes(@SConnectWebSocketCallbackNil));
+    raise ESCHttpError.Create(SConnectWebSocketCallbackNil);
 
   var LWS := TSCHttpWebSocket.Create;
   var LCtx := TWSCtx.Create;

@@ -122,10 +122,6 @@ type
 
 implementation
 
-{$REGION 'uses'}
-uses
-  SCLang;
-{$ENDREGION}
 
 {$REGION 'attributes'}
 
@@ -262,7 +258,7 @@ begin
   Inc(GSerializeDepth);
   try
     if GSerializeDepth > MAX_SERIALIZE_DEPTH then
-      raise ESCJsonMap.Create(SRes(@SJsonSerializeRecursionDepthExceeded, [MAX_SERIALIZE_DEPTH]));
+      raise ESCJsonMap.Create(Format(SJsonSerializeRecursionDepthExceeded, [MAX_SERIALIZE_DEPTH]));
 
     var LType := FCtx.GetType(AValue.TypeInfo);
     if (AValue.Kind = tkClass) then
@@ -401,7 +397,7 @@ begin
       begin
         if IsRequired(LField) then
         begin
-          raise ESCJsonMap.Create(SRes(@SJsonRequiredFieldMissing, [LKey]));
+          raise ESCJsonMap.Create(Format(SJsonRequiredFieldMissing, [LKey]));
         end;
 
         Continue;
@@ -536,7 +532,7 @@ begin
   tkClass:
     LValue := DeserializeClass(TypeInfo(T), AJson);
   else
-    raise ESCJsonMap.Create(SRes(@SFromJsonTMustBeRecordOrClass));
+    raise ESCJsonMap.Create(SFromJsonTMustBeRecordOrClass);
   end;
 
   Result := LValue.AsType<T>;
@@ -547,7 +543,7 @@ begin
   var LBase := TJsonObject.Parse(AJsonStr);
   try
     if not (LBase is TJsonObject) then
-      raise ESCJsonMap.Create(SRes(@SFromJsonRootNotObject));
+      raise ESCJsonMap.Create(SFromJsonRootNotObject);
 
     Result := FromJson<T>(TJsonObject(LBase));
   finally

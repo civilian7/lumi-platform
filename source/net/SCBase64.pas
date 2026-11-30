@@ -119,8 +119,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Classes,
-  System.Threading,
-  SCLang;
+  System.Threading;
 {$ENDREGION}
 
 {$POINTERMATH ON}
@@ -1138,7 +1137,7 @@ begin
         버려 「QQ==!!garbage」 가 오류 없이 1바이트로 읽혔고, 엉뚱한 자리의 '=' 앞 글자가 사라졌다. }
       if (LBits <> 12) and (LBits <> 18) then
       begin
-        raise EBase64Error.Create(SRes(@SInvalidBase64Char, [LCh]));
+        raise EBase64Error.Create(Format(SInvalidBase64Char, [LCh]));
       end;
 
       var LPads := 1;
@@ -1153,7 +1152,7 @@ begin
         Inc(LPads);
         if (LTail <> RV_PAD) or (LPads > 2) or ((LBits = 18) and (LPads > 1)) then
         begin
-          raise EBase64Error.Create(SRes(@SInvalidBase64Char, [ASrc[LRest]]));
+          raise EBase64Error.Create(Format(SInvalidBase64Char, [ASrc[LRest]]));
         end;
       end;
 
@@ -1178,7 +1177,7 @@ begin
 
     if LVal = RV_INVALID then
     begin
-      raise EBase64Error.Create(SRes(@SInvalidBase64Char, [LCh]));
+      raise EBase64Error.Create(Format(SInvalidBase64Char, [LCh]));
     end;
 
     LAcc := (LAcc shl 6) or Cardinal(Byte(LVal));
@@ -1200,7 +1199,7 @@ begin
   { 주의: 6비트만 남은 글자 하나는 한 바이트도 못 만든다 — 조용히 버리면 잘린 입력이 성공으로 보였다. }
   if LBits = 6 then
   begin
-    raise EBase64Error.Create(SRes(@SInvalidBase64Char, [ASrc[LPos - 1]]));
+    raise EBase64Error.Create(Format(SInvalidBase64Char, [ASrc[LPos - 1]]));
   end;
 
   if LBits = 18 then

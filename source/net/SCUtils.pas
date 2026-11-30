@@ -425,7 +425,6 @@ uses
   System.Math,
   System.Character,
   Winapi.ShellAPI,
-  SCLang,
   SCLog;
 {$ENDREGION}
 
@@ -779,19 +778,19 @@ begin
   case Self of
     sesOK:
       begin
-        Result := SRes(@SShellExecOK);
+        Result := SShellExecOK;
       end;
     sesEmptyTarget:
       begin
-        Result := SRes(@SShellExecEmptyTarget);
+        Result := SShellExecEmptyTarget;
       end;
     sesVirtualFolder:
       begin
-        Result := SRes(@SShellExecVirtualFolder);
+        Result := SShellExecVirtualFolder;
       end;
   else
     begin
-      Result := SRes(@SShellExecFailed);
+      Result := SShellExecFailed;
     end;
   end;
 end;
@@ -806,7 +805,7 @@ begin
   Result := Status.ToString;
   if Status = sesFailed then
   begin
-    Result := SRes(@SUtilsShellExecuteCodeFormat, [Result, Code]);
+    Result := Format(SUtilsShellExecuteCodeFormat, [Result, Code]);
   end;
 end;
 
@@ -1160,7 +1159,7 @@ begin
     var LStatus := BCryptGenRandom(0, @Result[0], Cardinal(ALen), BCRYPT_USE_SYSTEM_PREFERRED_RNG);
     if LStatus <> 0 then
     begin
-      raise EOSError.Create(SRes(@SRandomStrRngFailed, [LStatus]));
+      raise EOSError.Create(Format(SRandomStrRngFailed, [LStatus]));
     end;
   end;
 end;
@@ -1175,7 +1174,7 @@ begin
   var LCount := Length(ABaseChars);
   if LCount = 0 then
   begin
-    raise EArgumentException.Create(SRes(@SRandomStrCharSetEmpty));
+    raise EArgumentException.Create(SRandomStrCharSetEmpty);
   end;
 
   // 편향 없는 거부 표본추출을 위한 임계값. [0, LLimit) 범위 밖의 바이트는 버린다.

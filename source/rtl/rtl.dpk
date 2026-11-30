@@ -44,7 +44,6 @@ contains
   { the platform's JSON and HTTP (source\net: SC's units, Net.Json, Net.Http.Client, Net.Http.Server) }
   SCEncoding,
   SCJson,
-  SCLang,
   SCJsonMapper,
   SCUtils,
   SCLog,

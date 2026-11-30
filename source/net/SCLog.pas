@@ -331,8 +331,7 @@ uses
   System.IOUtils,
   System.NetEncoding,
   System.Types,
-  SCUtils,
-  SCLang;
+  SCUtils;
 {$ENDREGION}
 
 {$REGION 'Standalone'}
@@ -918,7 +917,7 @@ begin
       except
         on E: Exception do
         begin
-          ODS(llError, SRes(@SLogHandlerException), [I, E.ClassName, E.Message]);
+          ODS(llError, SLogHandlerException, [I, E.ClassName, E.Message]);
         end;
       end;
     end;
@@ -930,7 +929,7 @@ begin
       except
         on E: Exception do
         begin
-          ODS(llError, SRes(@SLogSubscriberException),
+          ODS(llError, SLogSubscriberException,
             [I, E.ClassName, E.Message]);
         end;
       end;
@@ -967,7 +966,7 @@ begin
     except
       on E: Exception do
       begin
-        ODS(llError, SRes(@SLogHandlerException), [I, E.ClassName, E.Message]);
+        ODS(llError, SLogHandlerException, [I, E.ClassName, E.Message]);
       end;
     end;
   end;

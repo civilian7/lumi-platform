@@ -104,6 +104,13 @@ type
     Text: string;
   end;
 
+  { what the code insight resolves names in: a text's lines and the outlines it can see (its own first) - an
+    editor's, or a file's that is not open (rename looks through them all) }
+  TCodeContext = record
+    Lines: TArray<string>;
+    Known: TArray<TOutline>;
+  end;
+
   { IDE Insight's entries: what is shown, and what choosing it does }
   TInsightKind = (ikCommand, ikFile, ikComponent, ikSetting);
   TInsightEntry = record
@@ -270,6 +277,12 @@ type
     { the type a chain names: A.B.C (calls' and indexes' arguments ignored: A.Items[1].Name, A.Get(2).X) -
       A as TypeNameOf, then each member's type (a field's or property's, a function's result) }
     function ChainTypeOf(AEditor: TSCCodeEditor; const AChain: string; ALine: Integer): string;
+    { the resolver on a context: an editor's (its text and the outlines it sees), a file's (open or not) }
+    function ContextOf(AEditor: TSCCodeEditor): TCodeContext;
+    function ContextOfFile(const AFileName: string): TCodeContext;
+    function TypeNameIn(const AContext: TCodeContext; const AName: string; ALine: Integer): string;
+    function MemberOfIn(const AContext: TCodeContext; const ATypeName, AName: string): TOutlineNode;
+    function ChainTypeIn(const AContext: TCodeContext; const AChain: string; ALine: Integer): string;
     { a type's member named AName (its ancestors too), or nil }
     function MemberOf(AEditor: TSCCodeEditor; const ATypeName, AName: string): TOutlineNode;
     { Delphi's Find Declaration (Alt+Up): the declaration of the name at the caret - a type, routine,
@@ -4162,10 +4175,10 @@ begin
   end;
 end;
 
-function TIdeShell.TypeNameOf(AEditor: TSCCodeEditor; const AName: string; ALine: Integer): string;
+function TIdeShell.TypeNameIn(const AContext: TCodeContext; const AName: string; ALine: Integer): string;
 begin
   Result := '';
-  var Known := KnownOutlines(AEditor);
+  var Known := AContext.Known;
   if Length(Known) = 0 then
     Exit;
   { a type's own name (TShape.Create, a class's members) }
@@ -4194,9 +4207,9 @@ begin
           Exit(Trim(Copy(Part, Colon + 1, MaxInt).Split(['='])[0]));
     end;
     { var AName: T / var AName := T.Create / var AName := T(...) in the lines of the routine before ALine }
-    for var LineIndex := Around.Line to Min(ALine, AEditor.Lines.Count) - 1 do
+    for var LineIndex := Around.Line to Min(ALine, Length(AContext.Lines)) - 1 do
     begin
-      var Code := Trim(AEditor.Lines[LineIndex]);
+      var Code := Trim(AContext.Lines[LineIndex]);
       if not SameText(Copy(Code, 1, 4), 'var ') then
         Continue;
       var Rest := Trim(Copy(Code, 5, MaxInt));
@@ -4234,10 +4247,10 @@ begin
   end;
 end;
 
-function TIdeShell.MemberOf(AEditor: TSCCodeEditor; const ATypeName, AName: string): TOutlineNode;
+function TIdeShell.MemberOfIn(const AContext: TCodeContext; const ATypeName, AName: string): TOutlineNode;
 begin
   Result := nil;
-  var Known := KnownOutlines(AEditor);
+  var Known := AContext.Known;
   var TypeName := ATypeName;
   var Steps := 0;
   while (TypeName <> '') and (Steps < 20) do
@@ -4278,7 +4291,7 @@ begin
   end;
 end;
 
-function TIdeShell.ChainTypeOf(AEditor: TSCCodeEditor; const AChain: string; ALine: Integer): string;
+function TIdeShell.ChainTypeIn(const AContext: TCodeContext; const AChain: string; ALine: Integer): string;
 begin
   { the chain's names (what is in () and [] goes) }
   var Plain := '';
@@ -4293,12 +4306,12 @@ begin
   var Names := Plain.Split(['.'], TStringSplitOptions.ExcludeEmpty);
   if Length(Names) = 0 then
     Exit('');
-  Result := TypeNameOf(AEditor, Trim(Names[0]), ALine);
+  Result := TypeNameIn(AContext, Trim(Names[0]), ALine);
   for var Index := 1 to High(Names) do
   begin
     if Result = '' then
       Exit;
-    Result := MemberType(MemberOf(AEditor, Result, Trim(Names[Index])));
+    Result := MemberType(MemberOfIn(AContext, Result, Trim(Names[Index])));
   end;
 end;
 
@@ -4333,6 +4346,38 @@ begin
       Break;
   end;
   Result := Copy(ALine, At + 1, AStop - 1 - At);
+end;
+
+function TIdeShell.ContextOf(AEditor: TSCCodeEditor): TCodeContext;
+begin
+  Result.Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  Result.Known := KnownOutlines(AEditor);
+end;
+
+function TIdeShell.ContextOfFile(const AFileName: string): TCodeContext;
+begin
+  var Text := UnitText(AFileName);
+  Result.Lines := Text.Replace(#13#10, #10).Split([#10]);
+  var Own := Outlines.Outline(AFileName, Text);
+  Result.Known := [Own];
+  for var Outline in KnownOutlines(nil) do
+    if Outline <> Own then
+      Result.Known := Result.Known + [Outline];
+end;
+
+function TIdeShell.TypeNameOf(AEditor: TSCCodeEditor; const AName: string; ALine: Integer): string;
+begin
+  Result := TypeNameIn(ContextOf(AEditor), AName, ALine);
+end;
+
+function TIdeShell.MemberOf(AEditor: TSCCodeEditor; const ATypeName, AName: string): TOutlineNode;
+begin
+  Result := MemberOfIn(ContextOf(AEditor), ATypeName, AName);
+end;
+
+function TIdeShell.ChainTypeOf(AEditor: TSCCodeEditor; const AChain: string; ALine: Integer): string;
+begin
+  Result := ChainTypeIn(ContextOf(AEditor), AChain, ALine);
 end;
 
 function TIdeShell.MemberCompletions(AEditor: TSCCodeEditor; const AQualifier: string; ALine: Integer): TArray<string>;

@@ -337,11 +337,53 @@ begin
   Result := Lines.LineOf(UInt64(Int64(AAddress) - LoadOffset), AFile, ALine);
 end;
 
+var
+  { the loaded modules' line tables (a package's from its .dbg beside it, -Xg) and their load offsets: the
+    stack and a stop show the RTL's files and lines; stepping stays in the program's own }
+  ModuleLines: TList<TLineTable>;
+  ModuleOffsets: TList<Int64>;
+
+procedure LoadModuleLines(const APath: string; ABase: UInt64);
+begin
+  if APath = '' then
+    Exit;
+  var Source := ChangeFileExt(APath, '.dbg');
+  if not FileExists(Source) then
+  begin
+    { only the platform's packages carry line information (a system DLL has none) }
+    if not SameText(ExtractFileExt(APath), '.fpl') then
+      Exit;
+    Source := APath;
+  end;
+  var Table := TLineTable.Create;
+  try
+    if Table.LoadFromFile(Source) then
+    begin
+      ModuleLines.Add(Table);
+      ModuleOffsets.Add(Int64(ABase) - Int64(Table.ImageBase));
+      Table := nil;
+    end;
+  finally
+    Table.Free;
+  end;
+end;
+
+{ the line of any address: the program's, else a module's }
+function LineAtAny(AAddress: UInt64; out AFile: string; out ALine: Integer): Boolean;
+begin
+  Result := LineAt(AAddress, AFile, ALine);
+  if Result then
+    Exit;
+  for var Index := 0 to ModuleLines.Count - 1 do
+    if ModuleLines[Index].LineOf(UInt64(Int64(AAddress) - ModuleOffsets[Index]), AFile, ALine) then
+      Exit(True);
+end;
+
 procedure EmitStopped(const AReason: string; AAddress: UInt64);
 begin
   var FileName: string;
   var Line: Integer;
-  LineAt(AAddress, FileName, Line);
+  LineAtAny(AAddress, FileName, Line);
   Emit(TJSONObject.Create(['event', 'stopped', 'reason', AReason, 'file', FileName, 'line', Line, 'address',
     '$' + IntToHex(AAddress, 16), 'thread', StopThread]));
   Stopped := True;
@@ -377,7 +419,7 @@ begin
       var Address := if Depth = 0 then Frame.AddrPC.Offset else Frame.AddrPC.Offset - 1;
       var FileName: string;
       var Line: Integer;
-      var Known := LineAt(Address, FileName, Line);
+      var Known := LineAtAny(Address, FileName, Line);
       Frames.Add(TJSONObject.Create(['file', FileName, 'line', Line, 'address', '$' + IntToHex(Frame.AddrPC.Offset, 16), 'known', Known]));
     end;
     var Event := TJSONObject.Create(['event', 'stack']);
@@ -933,6 +975,7 @@ begin
             end;
             CloseHandle(Event.LoadDll.hFile);
           end;
+          LoadModuleLines(Path, UInt64(PtrUInt(Event.LoadDll.lpBaseOfDll)));
           Emit(TJSONObject.Create(['event', 'module', 'path', Path, 'base', '$' + IntToHex(PtrUInt(Event.LoadDll.lpBaseOfDll), 16)]));
         end;
       OUTPUT_DEBUG_STRING_EVENT:
@@ -1164,6 +1207,8 @@ end;
 
 begin
   Commands := TThreadList.Create;
+  ModuleLines := TList<TLineTable>.Create;
+  ModuleOffsets := TList<Int64>.Create;
   EmitLock := TCriticalSection.Create;
   var Help := LoadLibrary('dbghelp.dll');
   if Help <> 0 then

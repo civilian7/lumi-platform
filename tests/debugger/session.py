@@ -98,6 +98,8 @@ send({'cmd': 'stack'})
 raised_stack = wait('stack')
 raised_lines = [f.get('line') for f in (raised_stack or {}).get('frames', []) if f.get('known') and f.get('file', '').endswith('Debuggee.pas')]
 check(raised_lines and raised_lines[0] == 22, 'debugger: the exception is raised on its line', raised_lines)
+rtl_frames = [f.get('file') for f in (raised_stack or {}).get('frames', []) if f.get('known') and not f.get('file', '').endswith('Debuggee.pas')]
+check(any(name.endswith('.inc') or name.endswith('.pp') for name in rtl_frames), "debugger: the RTL package's frames with their lines", rtl_frames[:4])
 types_line = next(i + 1 for i, s in enumerate(open(ROOT / 'tests' / 'debugger' / 'DebugTypes.pas', encoding='utf-8'))
                   if 'Inc(Counter)' in s)
 # a condition that does not hold on Debuggee's raise line (Total is 7): it runs past it

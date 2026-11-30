@@ -449,7 +449,9 @@ procedure RegisterIdeCommands(const AActionFor: TActionFor; const ANotYet: TNotY
   shortcut always shown (built again on a language change). }
 procedure BuildIdeMenu(AMenu: TSCMenuBar);
 { The tool bars' buttons in one bar, a gap between the groups. }
-procedure BuildIdeToolBar(ABar: TSCToolBar);
+{ AHidden: the buttons left out, comma separated - a command's id, or "bar:<name>" for a whole bar
+  (standard, view, debug, ...) }
+procedure BuildIdeToolBar(ABar: TSCToolBar; const AHidden: string = '');
 { The command a key runs ('Ctrl+S'), or False. }
 function RunShortcut(const AShortcut: string): Boolean;
 { A menu caption without its access key: 'Open...' for '&Open...', '열기...' for '열기(&O)...' }
@@ -529,12 +531,15 @@ begin
   end;
 end;
 
-procedure BuildIdeToolBar(ABar: TSCToolBar);
+procedure BuildIdeToolBar(ABar: TSCToolBar; const AHidden: string);
 begin
   ABar.Items.Clear;
+  var Hidden := ',' + LowerCase(AHidden) + ',';
   var LastBar := '';
   for var Tool in ToolEntries do
   begin
+    if (Pos(',' + LowerCase(Tool.Id) + ',', Hidden) > 0) or (Pos(',bar:' + LowerCase(Tool.Bar) + ',', Hidden) > 0) then
+      Continue;
     if (LastBar <> '') and (Tool.Bar <> LastBar) then
       ABar.AddSeparator;
     LastBar := Tool.Bar;

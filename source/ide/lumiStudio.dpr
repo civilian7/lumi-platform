@@ -53,6 +53,8 @@ type
     { the palette's sort (TIdePaletteSort) and what was used: its counts and the recent ones }
     PaletteSort: Integer;
     PaletteUsage, PaletteRecent: string;
+    { the tool bar's buttons left out: ids, "bar:<name>" for a whole bar (comma separated) }
+    HiddenTools: string;
     class function Defaults: TIdeOptions; static;
     function ToJson: string;
     class function FromJson(const AJson: string): TIdeOptions; static;
@@ -667,6 +669,9 @@ type
     procedure PalettePick(ASender: TObject; AClass: TClass);
     procedure PaletteMenu(ASender: TObject; AX, AY: Integer);
     procedure KeepPaletteUsage;
+    procedure ToggleHiddenTool(const AId: string);
+    procedure CustomizeToolBar;
+    procedure ToolBarContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
     procedure RefreshToDo;
     procedure RefreshClassExplorer;
     { the kind of a name in this editor's unit and the units it knows: 't', 'r', 'f' or #0 }
@@ -829,6 +834,7 @@ begin
   Menu.Align := alTop;
 
   Tools := TSCToolBar.Create(Self);
+  Tools.OnContextPopup := ToolBarContextPopup;
   Tools.Parent := Self;
   Tools.Align := alTop;
   Tools.Top := Menu.Top + Menu.Height;
@@ -1488,7 +1494,105 @@ end;
 
 procedure TIdeShell.BuildToolBar;
 begin
-  BuildIdeToolBar(Tools);
+  BuildIdeToolBar(Tools, Options.HiddenTools);
+end;
+
+{ an id in or out of the hidden list, the bar built again, the choice kept }
+procedure TIdeShell.ToggleHiddenTool(const AId: string);
+begin
+  var Items := TStringList.Create;
+  try
+    Items.CommaText := Options.HiddenTools;
+    var At := Items.IndexOf(AId);
+    if At >= 0 then
+      Items.Delete(At)
+    else
+      Items.Add(AId);
+    Options.HiddenTools := Items.CommaText;
+  finally
+    Items.Free;
+  end;
+  SaveOptions;
+  BuildToolBar;
+end;
+
+{ Delphi's Customize: every button with a check box (checked: shown) }
+procedure TIdeShell.CustomizeToolBar;
+begin
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdViewToolbarsCustomize)), 360, 460);
+  try
+    var List := TSCListBox.Create(Dialog);
+    List.Parent := Dialog;
+    List.SetBounds(12, 12, 336, 380);
+    List.ShowCheckBoxes := True;
+    var Hidden := ',' + LowerCase(Options.HiddenTools) + ',';
+    for var Tool in ToolEntries do
+    begin
+      var Command := FindCommand(Tool.Id);
+      var Title := if Assigned(Command) then Command.TitleText else Tool.Id;
+      List.Items.Add(Title).Checked := Pos(',' + LowerCase(Tool.Id) + ',', Hidden) = 0;
+    end;
+    DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    { the whole bars stay as they were; the buttons as checked }
+    var Items := TStringList.Create;
+    try
+      Items.CommaText := Options.HiddenTools;
+      for var Index := Items.Count - 1 downto 0 do
+        if not Items[Index].StartsWith('bar:') then
+          Items.Delete(Index);
+      for var Index := 0 to High(ToolEntries) do
+        if (Index < List.Items.Count) and not List.Items[Index].Checked then
+          Items.Add(ToolEntries[Index].Id);
+      Options.HiddenTools := Items.CommaText;
+    finally
+      Items.Free;
+    end;
+    SaveOptions;
+    BuildToolBar;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+type
+  { the tool bar's menu: a bar shown or hidden, or Customize }
+  TToolBarMenuHolder = class(TComponent)
+  public
+    Shell: TIdeShell;
+    Id: string;
+    procedure Click(Sender: TObject);
+  end;
+
+procedure TToolBarMenuHolder.Click(Sender: TObject);
+begin
+  ExecuteCommand(Id);
+end;
+
+procedure TIdeShell.ToolBarContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
+begin
+  Handled := True;
+  var Popup := TSCPopupMenu.Create(Self);
+  var Hidden := ',' + LowerCase(Options.HiddenTools) + ',';
+  for var Bar in ['standard', 'view', 'debug'] do
+  begin
+    var Id := 'view.toolbars.' + Bar;
+    var Command := FindCommand(Id);
+    var Holder := TToolBarMenuHolder.Create(Popup);
+    Holder.Shell := Self;
+    Holder.Id := Id;
+    Popup.AddItem((if Pos(',bar:' + Bar + ',', Hidden) = 0 then #$2713 + ' ' else '    ') +
+      (if Assigned(Command) then Command.TitleText else Bar), Holder.Click);
+  end;
+  Popup.AddSeparator;
+  var Holder := TToolBarMenuHolder.Create(Popup);
+  Holder.Shell := Self;
+  Holder.Id := 'view.toolbars.customize';
+  var Customize := FindCommand(Holder.Id);
+  Popup.AddItem('    ' + (if Assigned(Customize) then Customize.TitleText else Holder.Id), Holder.Click);
+  var At := Tools.ClientToScreen(MousePos);
+  Popup.Popup(At.X, At.Y);
 end;
 
 function TIdeShell.ActionFor(const AId: string): TCommandAction;
@@ -1549,6 +1653,10 @@ begin
       if Assigned(HostOfPanel('classes')) then
         HostOfPanel('classes').Docking.ShowPanel('classes');
     end
+  else if AId = 'view.toolbars.standard' then Result := procedure begin ToggleHiddenTool('bar:standard'); end
+  else if AId = 'view.toolbars.view' then Result := procedure begin ToggleHiddenTool('bar:view'); end
+  else if AId = 'view.toolbars.debug' then Result := procedure begin ToggleHiddenTool('bar:debug'); end
+  else if AId = 'view.toolbars.customize' then Result := procedure begin CustomizeToolBar; end
   else if AId = 'view.toDoList' then Result := procedure begin RefreshToDo; ShowBottomPanel('todo'); end
   else if AId = 'view.desktops.default' then Result := procedure begin ApplyDesktop(DefaultDesktop); end
   else if AId = 'view.desktops.debug' then
@@ -2320,7 +2428,8 @@ end;
 function TIdeOptions.ToJson: string;
 begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
-    'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent]);
+    'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent,
+    'hiddenTools', HiddenTools]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -2351,6 +2460,8 @@ begin
       Result.PaletteUsage := Doc.S['paletteUsage'];
     if Doc.Contains('paletteRecent') then
       Result.PaletteRecent := Doc.S['paletteRecent'];
+    if Doc.Contains('hiddenTools') then
+      Result.HiddenTools := Doc.S['hiddenTools'];
   finally
     Doc.Free;
   end;
@@ -9826,6 +9937,13 @@ begin
         Check('structure goes to the line', ShapesEditor.TextPosition.Line = ShapeNode.Children[0].Tag - 1,
           Format('line %d, node %d', [ShapesEditor.TextPosition.Line + 1, ShapeNode.Children[0].Tag]));
       end;
+      { tool bars: the debug bar hidden - its buttons gone - and shown again }
+      var ButtonsBefore := Shell.Tools.Items.Count;
+      ExecuteCommand('view.toolbars.debug');
+      var ButtonsHidden := Shell.Tools.Items.Count;
+      ExecuteCommand('view.toolbars.debug');
+      Check('tool bars', (ButtonsHidden < ButtonsBefore) and (Shell.Tools.Items.Count = ButtonsBefore) and (Shell.Options.HiddenTools = ''),
+        Format('%d -> %d -> %d', [ButtonsBefore, ButtonsHidden, Shell.Tools.Items.Count]));
       { the palette by use: TButton used twice, TLabel once - TButton first; back to palette order }
       Shell.Palette.Used(UI.StdCtrls.TLabel);
       Shell.Palette.Used(UI.StdCtrls.TButton);

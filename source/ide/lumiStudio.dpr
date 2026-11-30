@@ -279,6 +279,15 @@ type
     BreakpointConditions: TStringList;
     BreakpointList: TSCListBox;
     PendingRunTo: string;
+    { git (status, diff, commit): the changes panel (checked files are committed), the repository's root, the
+      branch in the status bar; nothing when the project is not in a repository }
+    GitPanel: TSCPanel;
+    GitList: TSCListBox;
+    GitPaths: TArray<string>;
+    GitCodes: TArray<string>;
+    GitRoot: string;
+    GitBranch: string;
+    GitError: string;
     History: TArray<TCodePlace>;
     HistoryIndex: Integer;
     LastBuildOk: Boolean;
@@ -407,6 +416,14 @@ type
     procedure RefreshBreakpointList;
     procedure BreakpointDblClick(ASender: TObject; AIndex: Integer);
     procedure RunToCursor;
+    function GitRun(const AArguments: array of string; out AOutput: string): Boolean;
+    procedure GitRefresh;
+    function GitRelative(const APath: string): string;
+    procedure GitShowDiff(AIndex: Integer);
+    function GitCommit(const AMessage: string): Boolean;
+    procedure GitListDblClick(ASender: TObject; AIndex: Integer);
+    procedure GitCommitClick(ASender: TObject);
+    procedure GitRefreshClick(ASender: TObject);
     { Delphi's Find Symbol (Ctrl+T): the project's types, routines and members in one list ("TX.Member",
       "Routine", with the unit), filtered as typed; the chosen one's place }
     function ProjectSymbols(out APlaces: TArray<TCodePlace>): TArray<string>;
@@ -745,6 +762,8 @@ begin
   var MessagePanel := StatusBar.Panels.Add('message');
   MessagePanel.Kind := spkMessage;
   MessagePanel.AutoWidth := True;
+  var GitBranchPanel := StatusBar.Panels.Add('git');
+  GitBranchPanel.MinWidth := 120;
   Outlines := TOutlineCache.Create;
   InsightTimer := UI.Timers.TTimer.Create(Self);
   InsightTimer.Interval := 1500;
@@ -859,6 +878,27 @@ begin
   BreakpointList := TSCListBox.Create(Self);
   BreakpointList.OnDblClickItem := BreakpointDblClick;
   NewPanel('breakpoints', BreakpointList, BottomDock);
+  GitPanel := TSCPanel.Create(Self);
+  var GitBar := TSCPanel.Create(GitPanel);
+  GitBar.Parent := GitPanel;
+  GitBar.Align := alTop;
+  GitBar.Height := 32;
+  var CommitButton := TSCButton.Create(GitBar);
+  CommitButton.Parent := GitBar;
+  CommitButton.Caption := SRes(@SGitCommit);
+  CommitButton.SetBounds(4, 3, 96, 26);
+  CommitButton.OnClick := GitCommitClick;
+  var RefreshButton := TSCButton.Create(GitBar);
+  RefreshButton.Parent := GitBar;
+  RefreshButton.Caption := SRes(@SGitRefresh);
+  RefreshButton.SetBounds(104, 3, 96, 26);
+  RefreshButton.OnClick := GitRefreshClick;
+  GitList := TSCListBox.Create(GitPanel);
+  GitList.Parent := GitPanel;
+  GitList.Align := alClient;
+  GitList.ShowCheckBoxes := True;
+  GitList.OnDblClickItem := GitListDblClick;
+  NewPanel('changes', GitPanel, BottomDock);
   DebugValues := TStringList.Create;
   DebugBreakpoints := TStringList.Create;
   DebugBreakpoints.CaseSensitive := False;
@@ -895,6 +935,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'locals');
   BottomDock.Docking.DockPanel('output', daCenter, 'watches');
   BottomDock.Docking.DockPanel('output', daCenter, 'breakpoints');
+  BottomDock.Docking.DockPanel('output', daCenter, 'changes');
   LeftDock.Docking.Relayout;
   RightDock.Docking.Relayout;
   BottomDock.Docking.Relayout;
@@ -1023,6 +1064,22 @@ begin
     begin
       ACall.ResultDoc := JsonObjectOf(['value', DebugEvaluate(ACall.ArgText('expr', ''))]);
     end, 'debug', '', '', '{"type":"object","properties":{"expr":{"type":"string"}},"required":["expr"]}', Self);
+  RegisterCommand('git.status', function: string begin Result := 'The project''s git branch and changed files'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      GitRefresh;
+      var Files := TJsonArray.Create;
+      for var Index := 0 to High(GitPaths) do
+        Files.Add(JsonObjectOf(['path', GitPaths[Index], 'code', GitCodes[Index]]));
+      ACall.ResultDoc := JsonObjectOf(['branch', GitBranch, 'root', GitRoot, 'files', Files]);
+    end, 'git', '', '', '', Self);
+  RegisterCommand('git.commit', function: string begin Result := 'Commit the checked changed files'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      GitRefresh;
+      if not GitCommit(ACall.ArgText('message', '')) then
+        raise Exception.Create('nothing committed');
+    end, 'git', '', '', '{"type":"object","properties":{"message":{"type":"string"}},"required":["message"]}', Self);
   RegisterCommand('debug.setValue', function: string begin Result := 'Change a variable in the paused program'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -1295,6 +1352,7 @@ begin
     else if Panel.PanelId = 'locals' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugLocalVariables))
     else if Panel.PanelId = 'watches' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugWatches))
     else if Panel.PanelId = 'breakpoints' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugBreakpoints))
+    else if Panel.PanelId = 'changes' then Panel.Title := SRes(@SGitChanges)
     else if Panel.PanelId = 'terminal' then Panel.Title := SRes(@SPanelTerminal)
     else if Panel.PanelId = 'structure' then Panel.Title := SRes(@SPanelStructure)
     else if Panel.PanelId = 'palette' then Panel.Title := SRes(@SPanelPalette);
@@ -1803,6 +1861,7 @@ begin
     Node.Hint := FileName;
   end;
   Root.Expanded := True;
+  GitRefresh;
   Log(SRes(@SLogFolder, [FFolder]));
   UpdateChrome;
 end;
@@ -6481,6 +6540,30 @@ begin
       FileName := Tabs.Pages[Index].Hint;
   if FileName = '' then
     Exit;
+  { a diff: added lines green, removed red, hunk heads blue }
+  if SameText(ExtractFileExt(FileName), '.diff') and (ASender is TSCCodeEditor) and (ALine < TSCCodeEditor(ASender).Lines.Count) then
+  begin
+    var Text := TSCCodeEditor(ASender).Lines[ALine];
+    if Text.StartsWith('+') and not Text.StartsWith('+++') then
+    begin
+      AUseColors := True;
+      AForeground := System.UITypes.TColor($1E5E1E);
+      ABackground := System.UITypes.TColor($E6F6E6);
+    end
+    else if Text.StartsWith('-') and not Text.StartsWith('---') then
+    begin
+      AUseColors := True;
+      AForeground := System.UITypes.TColor($1E1E8C);
+      ABackground := System.UITypes.TColor($E6E6FA);
+    end
+    else if Text.StartsWith('@@') then
+    begin
+      AUseColors := True;
+      AForeground := System.UITypes.TColor($A05000);
+      ABackground := System.UITypes.TColor($FFFFFF);
+    end;
+    Exit;
+  end;
   { the line it stopped on: blue; a breakpoint's: red (Delphi's) }
   if DebugPaused and (ALine + 1 = ExecutionLine) and SameText(FileName, ExecutionFile) then
   begin
@@ -6624,6 +6707,184 @@ begin
     DebugSend(BreakpointCommand(Key));
   end;
   RefreshBreakpointList;
+end;
+
+function TIdeShell.GitRun(const AArguments: array of string; out AOutput: string): Boolean;
+begin
+  AOutput := '';
+  Result := False;
+  if FFolder = '' then
+    Exit;
+  { paths with / (the process layer drops a \ before git sees it) }
+  var Arguments: TArray<string> := ['-c', 'core.quotepath=off'];
+  for var Argument in AArguments do
+    Arguments := Arguments + [Argument];
+  { the exit code decides (git writes warnings on stderr, which RunCommand takes for a failure); stderr in the output }
+  var Raw: string := '';
+  var ExitStatus := -1;
+  try
+    Result := (RunCommandInDir(FFolder, 'git', Arguments, Raw, ExitStatus, [poNoConsole, poStderrToOutPut]) = 0) and (ExitStatus = 0);
+  except
+    Result := False;
+  end;
+  AOutput := Raw;
+end;
+
+{ "## main...origin/main [ahead 1, behind 2]" and "XY path" lines (git status --porcelain -b): the branch with
+  its counts in the status bar, the changed files in the panel and beside their names in the project tree }
+procedure TIdeShell.GitRefresh;
+begin
+  GitPaths := nil;
+  GitCodes := nil;
+  GitBranch := '';
+  GitRoot := '';
+  var Output: string;
+  if GitRun(['rev-parse', '--show-toplevel'], Output) then
+    GitRoot := IncludeTrailingPathDelimiter(Trim(Output).Replace('/', '\'));
+  if (GitRoot <> '') and GitRun(['status', '--porcelain', '-b', '-uall', '--', '.'], Output) then
+    for var Line in Output.Replace(#13, '').Split([#10]) do
+    begin
+      if Line.StartsWith('## ') then
+      begin
+        var Head := Copy(Line, 4, MaxInt);
+        var Counts := '';
+        var Bracket := Pos('[', Head);
+        if Bracket > 0 then
+        begin
+          var Inside := Copy(Head, Bracket + 1, Pos(']', Head) - Bracket - 1);
+          for var Part in Inside.Split([',']) do
+          begin
+            var Item := Trim(Part);
+            if Item.StartsWith('ahead ') then
+              Counts := Counts + ' ' + #$2191 + Copy(Item, 7, MaxInt)
+            else if Item.StartsWith('behind ') then
+              Counts := Counts + ' ' + #$2193 + Copy(Item, 8, MaxInt);
+          end;
+          Head := Trim(Copy(Head, 1, Bracket - 1));
+        end;
+        if Pos('...', Head) > 0 then
+          Head := Copy(Head, 1, Pos('...', Head) - 1);
+        if Head.StartsWith('No commits yet on ') then
+          Head := Copy(Head, 19, MaxInt);
+        GitBranch := Head + Counts;
+      end
+      else if Length(Line) > 3 then
+      begin
+        var Path := Copy(Line, 4, MaxInt);
+        if Pos(' -> ', Path) > 0 then
+          Path := Copy(Path, Pos(' -> ', Path) + 4, MaxInt);
+        Path := Path.Trim(['"']);
+        GitPaths := GitPaths + [GitRoot + Path.Replace('/', '\')];
+        GitCodes := GitCodes + [if Copy(Line, 1, 2) = '??' then 'U' else Trim(Copy(Line, 1, 2))];
+      end;
+    end;
+  { the panel: the files, checked }
+  GitList.Items.BeginUpdate;
+  try
+    GitList.Items.Clear;
+    for var Index := 0 to High(GitPaths) do
+    begin
+      var Shown := GitPaths[Index];
+      if SameText(Copy(Shown, 1, Length(FFolder) + 1), IncludeTrailingPathDelimiter(FFolder)) then
+        Shown := Copy(Shown, Length(FFolder) + 2, MaxInt);
+      GitList.Items.Add(GitCodes[Index] + '   ' + Shown).Checked := True;
+    end;
+  finally
+    GitList.Items.EndUpdate;
+  end;
+  { the project tree: the code as the file's badge }
+  if Tree.RootNodes.Count > 0 then
+  begin
+    var Root := TSCTreeNode(Tree.RootNodes.Items[0]);
+    for var Index := 0 to Root.Children.Count - 1 do
+    begin
+      var Node := TSCTreeNode(Root.Children.Items[Index]);
+      var Code := '';
+      for var Changed := 0 to High(GitPaths) do
+        if SameText(GitPaths[Changed], Node.Hint) then
+          Code := GitCodes[Changed];
+      Node.Badge := Code;
+    end;
+  end;
+  var Panel := StatusBar.Panels.Find('git');
+  if Assigned(Panel) then
+    Panel.Text := GitBranch;
+end;
+
+{ a path as git takes it from the project folder (where it runs): relative, with / }
+function TIdeShell.GitRelative(const APath: string): string;
+begin
+  Result := ExtractRelativePath(IncludeTrailingPathDelimiter(FFolder), APath).Replace('\', '/');
+end;
+
+{ the file's change against the last commit (a new file: all of it), in a .diff tab }
+procedure TIdeShell.GitShowDiff(AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex > High(GitPaths)) then
+    Exit;
+  var Output: string;
+  if GitCodes[AIndex] = 'U' then
+    GitRun(['diff', '--no-index', '--', 'NUL', GitRelative(GitPaths[AIndex])], Output)
+  else
+    GitRun(['diff', 'HEAD', '--', GitRelative(GitPaths[AIndex])], Output);
+  var Folder := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) + 'lumi-diff';
+  ForceDirectories(Folder);
+  var DiffFile := Folder + ExtractFileName(GitPaths[AIndex]) + '.diff';
+  TFile.WriteAllText(DiffFile, Output, TEncoding.UTF8);
+  var Editor := OpenFile(DiffFile);
+  if Assigned(Editor) then
+  begin
+    Editor.Text := Output;
+    Editor.ReadOnly := True;
+  end;
+end;
+
+{ the checked files added and committed (only they) }
+function TIdeShell.GitCommit(const AMessage: string): Boolean;
+begin
+  Result := False;
+  if Trim(AMessage) = '' then
+    Exit;
+  var Paths: TArray<string> := nil;
+  for var Index := 0 to Min(GitList.Items.Count, Length(GitPaths)) - 1 do
+    if GitList.Items[Index].Checked then
+      Paths := Paths + [GitRelative(GitPaths[Index])];
+  GitError := 'nothing checked';
+  if Paths = nil then
+    Exit;
+  var Output: string;
+  var Arguments: TArray<string> := ['add', '-A', '--'];
+  if not GitRun(Arguments + Paths, Output) then
+  begin
+    GitError := 'add: ' + Trim(Output);
+    Log(Trim(Output));
+    Exit;
+  end;
+  Arguments := ['commit', '-q', '-m', AMessage, '--'];
+  Result := GitRun(Arguments + Paths, Output);
+  GitError := if Result then '' else 'commit: ' + Trim(Output);
+  if Result then
+    Log(SRes(@SGitCommitted, [Trim(AMessage.Split([#10])[0])]))
+  else
+    Log(Trim(Output));
+  GitRefresh;
+end;
+
+procedure TIdeShell.GitListDblClick(ASender: TObject; AIndex: Integer);
+begin
+  GitShowDiff(AIndex);
+end;
+
+procedure TIdeShell.GitCommitClick(ASender: TObject);
+begin
+  var Message := '';
+  if SCInputQueryMulti(SRes(@SGitCommit), SRes(@SGitMessage), Message) then
+    GitCommit(Message);
+end;
+
+procedure TIdeShell.GitRefreshClick(ASender: TObject);
+begin
+  GitRefresh;
 end;
 
 { F4: on to the caret's line (not running: started, then there) }
@@ -7423,6 +7684,29 @@ begin
   GoToDiagnostic(AIndex);
 end;
 
+{ a folder and all in it, hidden and read-only ones too }
+procedure RemoveTree(const AFolder: string);
+begin
+  var Found: TSearchRec;
+  if FindFirst(IncludeTrailingPathDelimiter(AFolder) + '*', faAnyFile, Found) = 0 then
+  try
+    repeat
+      if (Found.Name = '.') or (Found.Name = '..') then
+        Continue;
+      var Path := IncludeTrailingPathDelimiter(AFolder) + Found.Name;
+      FileSetAttr(Path, 0);
+      if (Found.Attr and faDirectory) <> 0 then
+        RemoveTree(Path)
+      else
+        SysUtils.DeleteFile(Path);
+    until FindNext(Found) <> 0;
+  finally
+    SysUtils.FindClose(Found);
+  end;
+  FileSetAttr(AFolder, 0);
+  RemoveDir(AFolder);
+end;
+
 { a key as the menus write it: Shift+Ctrl+Alt+<key> }
 function ShortcutText(AKey: Word; AShift: TShiftState): string;
 begin
@@ -7812,6 +8096,16 @@ begin
         Check('structure goes to the line', ShapesEditor.TextPosition.Line = ShapeNode.Children[0].Tag - 1,
           Format('line %d, node %d', [ShapesEditor.TextPosition.Line + 1, ShapeNode.Children[0].Tag]));
       end;
+      { git: the test project made a repository - its files new, then committed (a local identity, nothing of the user's) }
+      var GitOutput: string;
+      RunCommand('git', ['-C', Project, 'init', '-q'], GitOutput, [poNoConsole]);
+      RunCommand('git', ['-C', Project, 'config', 'user.name', 'lumi'], GitOutput, [poNoConsole]);
+      RunCommand('git', ['-C', Project, 'config', 'user.email', 'lumi@localhost'], GitOutput, [poNoConsole]);
+      Shell.GitRefresh;
+      var NewFiles := Length(Shell.GitPaths);
+      var Committed := Shell.GitCommit('first');
+      Check('git: status and commit', (NewFiles > 0) and Committed and (Length(Shell.GitPaths) = 0) and (Shell.GitBranch <> ''),
+        Format('new %d, committed %s, left %d, branch "%s"', [NewFiles, BoolToStr(Committed, True), Length(Shell.GitPaths), Shell.GitBranch]) + ' ' + Copy(Shell.GitError, 1, 300));
       { F9 under the debugger: a breakpoint on Hello.pas's WriteLn line - it stops there, then runs on to its end }
       var HelloEditor := Shell.EditorForFile(MainFile);
       if Assigned(HelloEditor) then
@@ -8421,7 +8715,9 @@ begin
         Shell.Inspector.Component := Shell.Designs[0].Surface.FindComponent('NameEdit');
       Shell.SaveScreenshot(ParamStr(1));
     finally
-      TDirectory.Delete(Project, True);
+      { git's folder is hidden and its objects read-only (TDirectory.Delete leaves them): everything, by hand }
+      RemoveTree(Project);
+      Check('test project removed', not DirectoryExists(Project), Project);
     end;
     if Failures > 0 then
       Halt(1);

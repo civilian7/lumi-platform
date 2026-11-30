@@ -61,6 +61,11 @@ resourcestring
   SDebugPaused = '일시 정지';
   SPromptExpression = '식';
   SPromptCondition = '조건';
+  SGitChanges = '변경 사항';
+  SGitCommit = '커밋...';
+  SGitRefresh = '새로 고침';
+  SGitMessage = '커밋 메시지';
+  SGitCommitted = '커밋함: %s';
   SViewCode = '코드';
   SViewDesign = '디자인';
   SDockLeft = '왼쪽에 도킹(&L)';
@@ -187,7 +192,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..152] of TSCResStringItem = (
+  IdeStringItems: array[0..157] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -233,6 +238,11 @@ const
     (Res: @SDebugPaused; Name: 'SDebugPaused'),
     (Res: @SPromptExpression; Name: 'SPromptExpression'),
     (Res: @SPromptCondition; Name: 'SPromptCondition'),
+    (Res: @SGitChanges; Name: 'SGitChanges'),
+    (Res: @SGitCommit; Name: 'SGitCommit'),
+    (Res: @SGitRefresh; Name: 'SGitRefresh'),
+    (Res: @SGitMessage; Name: 'SGitMessage'),
+    (Res: @SGitCommitted; Name: 'SGitCommitted'),
     (Res: @SViewCode; Name: 'SViewCode'),
     (Res: @SViewDesign; Name: 'SViewDesign'),
     (Res: @SDockLeft; Name: 'SDockLeft'),

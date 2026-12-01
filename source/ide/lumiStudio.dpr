@@ -13557,6 +13557,18 @@ begin
       var SyncOn := MenuEditor.SyncEdit.Visible;
       ExecuteCommand('refactor.syncEdit');
       Check('sync edit command', SyncOn and not MenuEditor.SyncEdit.Visible, BoolToStr(SyncOn, True));
+      // an IFDEF .. ENDIF directive pair folds (as REGION does): one fold range more than the text with plain comments
+      var FoldText := 'unit Folds;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + '{$IFDEF DEBUG}' +
+        sLineBreak + 'procedure A;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak + '{$ENDIF}' + sLineBreak + 'end.';
+      var FoldsBefore := MenuEditor.Text;
+      MenuEditor.Text := FoldText.Replace('{$IFDEF DEBUG}', '{ DEBUG }').Replace('{$ENDIF}', '{ }');
+      Pump;
+      var PlainFolds := MenuEditor.AllCodeFoldingRanges.AllCount;
+      MenuEditor.Text := FoldText;
+      Pump;
+      var IfdefFolds := MenuEditor.AllCodeFoldingRanges.AllCount;
+      MenuEditor.Text := FoldsBefore;
+      Check('folding: {$IFDEF}', IfdefFolds = PlainFolds + 1, Format('%d, %d', [PlainFolds, IfdefFolds]));
       { View > Zoom In / Reset Zoom on the editor in front }
       ExecuteCommand('view.zoomIn');
       var ZoomedTo := MenuEditor.ZoomPercentage;

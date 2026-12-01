@@ -892,6 +892,24 @@
               "ShowGuideLine": false,
               "BeginWithBreakChar": true
             }
+          },
+          {
+            "OpenToken": "$IFDEF",
+            "CloseToken": "$ENDIF",
+            "Properties": {
+              "OpenTokenEnd": "}",
+              "ShowGuideLine": false,
+              "BeginWithBreakChar": true
+            }
+          },
+          {
+            "OpenToken": "$IFNDEF",
+            "CloseToken": "$ENDIF",
+            "Properties": {
+              "OpenTokenEnd": "}",
+              "ShowGuideLine": false,
+              "BeginWithBreakChar": true
+            }
           }
         ]
       }

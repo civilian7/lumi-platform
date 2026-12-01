@@ -24,6 +24,8 @@ type
 
   TIdePaletteClassEvent = procedure(ASender: TObject; AClass: TClass) of object;
   TIdePaletteMenuEvent = procedure(ASender: TObject; AX, AY: Integer) of object;
+  { a component dragged out of the palette and let go at a screen point }
+  TIdePaletteDropEvent = procedure(ASender: TObject; AClass: TClass; const AScreenPoint: TPoint) of object;
 
   TIdeToolPalette = class(TScrollControl)
   public const
@@ -44,6 +46,11 @@ type
     FFavorites: TStringList;      // class names the user marked (Delphi's Favorites page, first)
     FHidden: TStringList;         // class names taken off the palette (Configure Palette)
     FOnMenu: TIdePaletteMenuEvent;
+    { a drag out of the palette: the row pressed, where, and whether it moved far enough to be one }
+    FPressedRow: Integer;
+    FPressX, FPressY: Integer;
+    FDragging: Boolean;
+    FOnDrop: TIdePaletteDropEvent;
     FRows: TArray<TRow>;
     FSelected: Integer;
     FFilter: string;
@@ -75,6 +82,8 @@ type
   protected
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
+    procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
+    procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure DblClick; override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     procedure KeyPress(var AKey: Char); override;
@@ -109,6 +118,8 @@ type
     property OnPlace: TIdePaletteClassEvent read FOnPlace write FOnPlace;
     { a right click: the palette's own menu (its sort), at the click in screen coordinates }
     property OnMenu: TIdePaletteMenuEvent read FOnMenu write FOnMenu;
+    { Delphi's drag and drop onto the form: the component let go at a screen point }
+    property OnDrop: TIdePaletteDropEvent read FOnDrop write FOnDrop;
     { what was used, for the next start: "TButton=12,TLabel=3" and the recent ones "TButton,TLabel" }
     property UsageText: string read GetUsageText write SetUsageText;
     property RecentText: string read GetRecentText write SetRecentText;
@@ -635,6 +646,10 @@ begin
   if Index < 0 then
     Exit;
   FSelected := Index;
+  FPressedRow := if FRows[Index].IsPage then -1 else Index;
+  FPressX := AX;
+  FPressY := AY;
+  FDragging := False;
   if FRows[Index].IsPage then
     { a page row: fold or unfold it }
     FoldPage(FRows[Index].Page, FFolded.IndexOf(FRows[Index].Page) < 0)
@@ -643,6 +658,34 @@ begin
     Invalidate;
     if Assigned(FOnPick) then
       FOnPick(Self, FRows[Index].ItemClass);
+  end;
+end;
+
+procedure TIdeToolPalette.MouseMove(AShift: TShiftState; AX, AY: Integer);
+begin
+  inherited;
+  { a few pixels with the button down: a drag (the pointer says so) }
+  if (FPressedRow >= 0) and (ssLeft in AShift) and not FDragging and
+    ((Abs(AX - FPressX) > 4) or (Abs(AY - FPressY) > 4)) then
+  begin
+    FDragging := True;
+    Cursor := crDrag;
+  end;
+end;
+
+procedure TIdeToolPalette.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+begin
+  inherited;
+  var Dropped := FDragging and (FPressedRow >= 0) and (FPressedRow <= High(FRows));
+  var DroppedClass := if Dropped then FRows[FPressedRow].ItemClass else nil;
+  FDragging := False;
+  FPressedRow := -1;
+  Cursor := crDefault;
+  { let go outside the palette: the component goes there }
+  if Dropped and ((AX < 0) or (AY < 0) or (AX >= Width) or (AY >= Height)) and Assigned(FOnDrop) then
+  begin
+    Used(DroppedClass);
+    FOnDrop(Self, DroppedClass, ClientToScreen(Point(AX, AY)));
   end;
 end;
 

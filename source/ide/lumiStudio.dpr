@@ -787,6 +787,9 @@ type
     { the palette: a class picked, the next click on the form places it (Delphi) }
     procedure PalettePick(ASender: TObject; AClass: TClass);
     procedure PaletteMenu(ASender: TObject; AX, AY: Integer);
+    { a component dragged from the palette onto the form in front: placed where it was let go (in the control
+      there that takes others, else the form) }
+    procedure PaletteDrop(ASender: TObject; AClass: TClass; const AScreenPoint: TPoint);
     procedure BuildPaletteMenu(APopup: TSCPopupMenu);
     { Delphi's Configure Palette: every component with a box, the unchecked ones off the palette; AShow False
       (a test) returns the dialog without showing it }
@@ -1234,6 +1237,7 @@ begin
   Palette.OnPlace := PalettePlace;
   Palette.OnPick := PalettePick;
   Palette.OnMenu := PaletteMenu;
+  Palette.OnDrop := PaletteDrop;
   SetListPanelMenus;
   SetPanelMenu('palette', procedure(APopup: TSCPopupMenu)
     begin
@@ -6331,6 +6335,59 @@ begin
   end;
   APopup.AddSeparator;
   APopup.AddItem(SRes(@SMenuConfigurePalette), procedure(ASender: TObject) begin ConfigurePalette; end);
+end;
+
+procedure TIdeShell.PaletteDrop(ASender: TObject; AClass: TClass; const AScreenPoint: TPoint);
+begin
+  if not Assigned(AClass) or not AClass.InheritsFrom(TComponent) then
+    Exit;
+  { the shown design the point is on }
+  var Design: TDesign := nil;
+  var X, Y: Single;
+  for var Open in Designs do
+  begin
+    { the design in front: its page the shown one, its form (not its code) showing }
+    if not Open.Showing or (Open.Page <> Tabs.ActivePage) then
+      Continue;
+    var At := Open.Surface.ScreenToPixels(AScreenPoint);
+    X := At.X / Open.Surface.Scale / Open.Surface.Zoom;
+    Y := At.Y / Open.Surface.Scale / Open.Surface.Zoom;
+    if (X >= 0) and (Y >= 0) and (X < Open.Surface.Width) and (Y < Open.Surface.Height) then
+    begin
+      Design := Open;
+      Break;
+    end;
+  end;
+  if Design = nil then
+    Exit;
+  Design.Designer.PlaceClass := nil;
+  if AClass.InheritsFrom(UI.Controls.TControl) then
+  begin
+    { the innermost control there that takes children (a panel, a group box), else the form }
+    var Into: UI.Controls.TControl := nil;
+    var Under := Design.Surface.ControlAt(X, Y);
+    while Assigned(Under) and (Under <> Design.Surface) do
+    begin
+      if Under.AcceptsControls then
+      begin
+        Into := Under;
+        Break;
+      end;
+      Under := Under.Parent;
+    end;
+    var LeftAt := X;
+    var TopAt := Y;
+    var Walk := Into;
+    while Assigned(Walk) and (Walk <> Design.Surface) do
+    begin
+      LeftAt := LeftAt - Walk.Left;
+      TopAt := TopAt - Walk.Top;
+      Walk := Walk.Parent;
+    end;
+    Design.Designer.AddControl(UI.Controls.TControlClass(AClass), Into, LeftAt, TopAt);
+  end
+  else
+    Design.Designer.AddComponent(TComponentClass(AClass), X, Y);
 end;
 
 procedure TIdeShell.PaletteMenu(ASender: TObject; AX, AY: Integer);
@@ -13687,6 +13744,35 @@ begin
         (PanelMenuSeen[3] = 'changes|' + SRes(@SMenuShowDiff) + '|' + SRes(@SDockClose)) and
         (PanelMenuSeen[0] = 'palette|' + SRes(@SMenuAddToForm) + '|' + SRes(@SDockClose)) and
         (PanelMenuSeen[1] = 'errors|' + SRes(@SQuickFix) + '|' + SRes(@SDockClose)), string.Join('; ', PanelMenuSeen));
+      { dragged from the palette and let go on the form: placed there }
+      Shell.Tabs.ActivePage := NewDesign.Page;
+      NewDesign.Showing := True;
+      Shell.PlaceDesigns;
+      var DropButtonsBefore := 0;
+      for var Index := 0 to NewDesign.Surface.ComponentCount - 1 do
+        if NewDesign.Surface.Components[Index] is UI.StdCtrls.TButton then
+          Inc(DropButtonsBefore);
+      Shell.PaletteDrop(Shell.Palette, UI.StdCtrls.TButton, NewDesign.Surface.PixelsToScreen(
+        Point(Round(200 * NewDesign.Surface.Scale * NewDesign.Surface.Zoom), Round(300 * NewDesign.Surface.Scale * NewDesign.Surface.Zoom))));
+      var DropBack := NewDesign.Surface.ScreenToPixels(NewDesign.Surface.PixelsToScreen(Point(400, 600)));
+      var Dropped: UI.Controls.TControl := nil;
+      var DropButtonsAfter := 0;
+      for var Index := 0 to NewDesign.Surface.ComponentCount - 1 do
+        if NewDesign.Surface.Components[Index] is UI.StdCtrls.TButton then
+        begin
+          Inc(DropButtonsAfter);
+          Dropped := UI.Controls.TControl(NewDesign.Surface.Components[Index]);
+        end;
+      Check('palette: drag onto the form', (DropButtonsAfter = DropButtonsBefore + 1) and Assigned(Dropped) and
+        (Abs(Dropped.Left - 200) <= 4) and (Abs(Dropped.Top - 300) <= 4), Format('showing %s, back %d,%d, scale %g zoom %g; ',
+        [BoolToStr(NewDesign.Showing, True), DropBack.X, DropBack.Y, NewDesign.Surface.Scale, NewDesign.Surface.Zoom]) +
+        Format('%d -> %d at %g,%g', [DropButtonsBefore, DropButtonsAfter,
+        if Assigned(Dropped) then Dropped.Left else -1.0, if Assigned(Dropped) then Dropped.Top else -1.0]));
+      if Assigned(Dropped) then
+      begin
+        NewDesign.Designer.Select(Dropped);
+        ExecuteCommand('edit.delete');
+      end;
       Check('palette: click to place', Assigned(Placed) and (UI.Controls.TControl(Placed).Left = 120) and
         (UI.StdCtrls.TEdit(Placed).Text = 'Edit1') and (NewDesign.Designer.PlaceClass = nil), 'Edit1 at 120,200');
       { the events every control has (Delphi's), and each one's handler written with its own parameters }

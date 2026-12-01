@@ -255,6 +255,9 @@ type
     { The mouse is meant for it: False for a mark over others (a drag line, a progress spinner) - the press goes
       to what is under it, as a window that answers WM_NCHITTEST with HTTRANSPARENT had it. }
     function HitTestVisible: Boolean; virtual;
+    { How far around it the mouse still finds it (each side, in its units): a thin line (a splitter, 1 px) is
+      taken from a few pixels beside it, before what lies under that margin. 0 by default. }
+    function HitMargin: Single; virtual;
     { Runs OnClick (an enabled control): a left click inside it, or a control's own (a button's Space). }
     procedure Click; virtual;
     property Parent: TControl read FParent write SetParent;
@@ -778,6 +781,11 @@ begin
   Result := True;
 end;
 
+function TControl.HitMargin: Single;
+begin
+  Result := 0;
+end;
+
 function TControl.HitTestVisible: Boolean;
 begin
   Result := True;
@@ -797,6 +805,17 @@ var
   I: Integer;
   C: TControl;
 begin
+  { a child with a margin (a thin line) first: beside it, it wins over its neighbours }
+  for I := FChildren.Count - 1 downto 0 do
+  begin
+    C := TControl(FChildren[I]);
+    if not C.FVisible or not C.HitTestVisible then
+      Continue;
+    var Margin := C.HitMargin;
+    if (Margin > 0) and (X >= C.FLeft - Margin) and (Y >= C.FTop - Margin) and (X < C.FLeft + C.FWidth + Margin) and
+      (Y < C.FTop + C.FHeight + Margin) then
+      Exit(C);
+  end;
   for I := FChildren.Count - 1 downto 0 do
   begin
     C := TControl(FChildren[I]);

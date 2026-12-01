@@ -114,6 +114,9 @@ type
 
     /// <summary>드래그 중 축 방향 변위를 통지한다(증분 px).</summary>
     property OnSplitDrag: TDockSplitDragEvent read FOnSplitDrag write FOnSplitDrag;
+    /// <summary>창 없는 바닥에서 선 양옆으로 더 잡히는 폭 — 커서·누름·끌기가 모두 이 범위에서(1px 선을 정확히
+    ///   겨누지 않아도 된다).</summary>
+    function HitMargin: Single; override;
   end;
 
 const
@@ -262,6 +265,11 @@ begin
   end;
 
   StartDrag;
+end;
+
+function TDockSplitter.HitMargin: Single;
+begin
+  Result := SC_DOCK_SPLITTER_HIT;
 end;
 
 procedure TDockSplitter.StartDrag;

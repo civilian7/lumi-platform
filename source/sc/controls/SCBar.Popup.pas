@@ -2504,9 +2504,16 @@ end;
 
 {$ENDREGION}
 
+function MenuOrDropDownOpen: Boolean;
+begin
+  Result := HasActivePopup or HasActivePopupControl;
+end;
+
 initialization
   GActivePopups := nil;
   GSCPopupTrackFunc := nil;
+  { 플랫폼 폼(UI.Forms)도 메뉴·드롭다운이 열린 동안 활성 모양을 유지(TSCForm 의 WMNCActivate 와 같은 가드) }
+  RegisterPopupOpenQuery(MenuOrDropDownOpen);
 
 finalization
   FreeAndNil(GActivePopups);

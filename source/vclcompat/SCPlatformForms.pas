@@ -370,11 +370,19 @@ function ValidParentForm(AControl: UI.Controls.TControl; ATopForm: Boolean = Tru
 var
   Screen: TScreen;
 
+{ the platform's (UI.Forms): a form keeps its active look while a popup of the program's is open }
+procedure RegisterPopupOpenQuery(AQuery: UI.Forms.TPopupOpenQuery);
+
 implementation
 
 uses
   { SC's theme follows the platform's style sheets (linked with every SC form program) }
   SCPlatformTheme;
+
+procedure RegisterPopupOpenQuery(AQuery: UI.Forms.TPopupOpenQuery);
+begin
+  UI.Forms.RegisterPopupOpenQuery(AQuery);
+end;
 
 { ---- TCustomForm ---- }
 

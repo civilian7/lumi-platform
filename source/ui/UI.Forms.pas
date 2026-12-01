@@ -387,6 +387,14 @@ function ShowErrorReport(E: TObject; AAddress: CodePointer; AFrameCount: Integer
 { Unattended runs: what happened to the foreground (for self-test reports). }
 function UnattendedDiagnostics: string;
 
+type
+  { True while a window of the program's own (a menu or a drop-down) has the foreground for the moment }
+  TPopupOpenQuery = function: Boolean;
+
+{ A component library's popups: while one is open a form keeps its active look - the popup takes the
+  foreground, and the frame turning inactive and back on every menu was a flicker }
+procedure RegisterPopupOpenQuery(AQuery: TPopupOpenQuery);
+
 implementation
 
 uses
@@ -554,6 +562,22 @@ begin
   ShowWindow(Ours, SW_HIDE);
   ShowWindow(Ours, SW_SHOWNOACTIVATE);
   Result := GetForegroundWindow <> Ours;
+end;
+
+var
+  GPopupOpenQueries: array of TPopupOpenQuery;
+
+procedure RegisterPopupOpenQuery(AQuery: TPopupOpenQuery);
+begin
+  GPopupOpenQueries := GPopupOpenQueries + [AQuery];
+end;
+
+function PopupOpen: Boolean;
+begin
+  for var Query in GPopupOpenQueries do
+    if Query() then
+      Exit(True);
+  Result := False;
 end;
 
 function UnattendedDiagnostics: string;
@@ -1066,6 +1090,10 @@ begin
         SetNcHot(nil);
     end;
   case AMsg of
+    WM_NCACTIVATE:
+      { a popup of the program's taking the foreground: the frame stays as it is (drawn active) }
+      if (AWParam = 0) and PopupOpen then
+        Exit(DefWindowProcW(FHandle, WM_NCACTIVATE, 1, 0));
     WM_SETTINGCHANGE, WM_SYSCOLORCHANGE, WM_DWMCOLORIZATIONCOLORCHANGED:
       begin
         { the accent, a system color or the app theme may have changed }

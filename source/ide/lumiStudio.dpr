@@ -556,6 +556,8 @@ type
     { Delphi's Rename Unit: AUnitFile (and its .form) renamed on disk, its unit line, and the name in every
       project file's uses clauses and Name. qualifiers; an open page follows it. The new file, '' when not done }
     function RenameUnit(const AUnitFile, ANewName: string): string;
+    { Delphi's Convert to Format: the selected concatenation ('a' + X + 'b') as Format('a%sb', [X]) }
+    function ConvertToFormat(AEditor: TSCCodeEditor): Boolean;
     procedure ExtractResourceStringCommand;
     { Introduce Variable: the selected expression into "var Name := ..." on the line above, the name in its place }
     function IntroduceVariable(AEditor: TSCCodeEditor; const AName: string): Boolean;
@@ -1956,6 +1958,7 @@ begin
   else if AId = 'refactor.extractResourceString' then Result := procedure begin ExtractResourceStringCommand; end
   else if AId = 'refactor.extractConstant' then Result := procedure begin ExtractConstantCommand; end
   else if AId = 'refactor.encapsulateField' then Result := procedure begin EncapsulateField(ActiveEditor); end
+  else if AId = 'refactor.convertToFormat' then Result := procedure begin ConvertToFormat(ActiveEditor); end
   else if AId = 'refactor.renameUnit' then
     Result := procedure
       begin
@@ -3723,7 +3726,7 @@ begin
     '>' + SRes(@SCmdRefactor), 'refactor.rename', '-', 'refactor.declareVariable', 'refactor.declareField',
       'refactor.findUnit', 'refactor.renameUnit', '-', 'refactor.extractMethod', 'refactor.introduceVariable', 'refactor.inlineVariable',
       'refactor.introduceField', 'refactor.extractResourceString', 'refactor.extractConstant',
-      'refactor.encapsulateField', 'refactor.changeParams', '-', 'refactor.safeDelete',
+      'refactor.encapsulateField', 'refactor.convertToFormat', 'refactor.changeParams', '-', 'refactor.safeDelete',
       'refactor.move', 'refactor.pullMembersUp', 'refactor.pushMembersDown', '<',
     '>' + SRes(@SMenuSurround), 'edit.surround.begin', 'edit.surround.tryFinally', 'edit.surround.tryExcept',
       'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '<', '-',
@@ -8375,6 +8378,72 @@ begin
       InUses := False;
   end;
   Result := string.Join(sLineBreak, Lines);
+end;
+
+{ 'Hello ' + Name + '!' -> Format('Hello %s!', [Name]): the + at the top level (outside strings and brackets) split it,
+  string literals are the text (a % doubled), the rest the arguments; '' when it is not a concatenation with both }
+function FormatOfConcatenation(const AText: string): string;
+begin
+  Result := '';
+  var Parts: TArray<string> := nil;
+  var Depth := 0;
+  var InString := False;
+  var Start := 1;
+  for var At := 1 to Length(AText) do
+  begin
+    var Ch := AText[At];
+    if Ch = '''' then
+      InString := not InString
+    else if not InString then
+      if CharInSet(Ch, ['(', '[']) then
+        Inc(Depth)
+      else if CharInSet(Ch, [')', ']']) then
+        Dec(Depth)
+      else if (Ch = '+') and (Depth = 0) then
+      begin
+        Parts := Parts + [Trim(Copy(AText, Start, At - Start))];
+        Start := At + 1;
+      end;
+  end;
+  Parts := Parts + [Trim(Copy(AText, Start, MaxInt))];
+  if Length(Parts) < 2 then
+    Exit;
+  var Pattern := '';
+  var Arguments: TArray<string> := nil;
+  for var Part in Parts do
+    if (Length(Part) >= 2) and Part.StartsWith('''') and Part.EndsWith('''') and
+      not Copy(Part, 2, Length(Part) - 2).Replace('''''', '').Contains('''') then
+      Pattern := Pattern + Copy(Part, 2, Length(Part) - 2).Replace('%', '%%')
+    else if Part <> '' then
+    begin
+      Pattern := Pattern + '%s';
+      Arguments := Arguments + [Part];
+    end
+    else
+      Exit;
+  if Length(Arguments) = 0 then
+    Exit;
+  Result := 'Format(''' + Pattern + ''', [' + string.Join(', ', Arguments) + '])';
+end;
+
+function TIdeShell.ConvertToFormat(AEditor: TSCCodeEditor): Boolean;
+begin
+  Result := False;
+  if (AEditor = nil) or not AEditor.SelectionAvailable then
+    Exit;
+  var Start := AEditor.SelectionStartPosition;
+  var Stop := AEditor.SelectionEndPosition;
+  if Start.Line <> Stop.Line then
+    Exit;
+  var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  var Line := Lines[Start.Line];
+  var Converted := FormatOfConcatenation(Copy(Line, Start.Char, Stop.Char - Start.Char));
+  if Converted = '' then
+    Exit;
+  Lines[Start.Line] := Copy(Line, 1, Start.Char - 1) + Converted + Copy(Line, Stop.Char, MaxInt);
+  ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
+  AEditor.TextPosition := GetPosition(Start.Char, Start.Line);
+  Result := True;
 end;
 
 function TIdeShell.RenameUnit(const AUnitFile, ANewName: string): string;
@@ -13033,6 +13102,15 @@ begin
         Check('encapsulate field', Encapsulated and EncapsulatedText.Contains('    procedure Draw;' + sLineBreak +
           '    property Radius: Integer read FRadius write FRadius;' + sLineBreak + '  end;'),
           EncapsulatedText.Replace(sLineBreak, ' | '));
+        { convert to Format: the selected concatenation }
+        RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+          'procedure Greet(const Name: string; Count: Integer);' + sLineBreak + 'begin' + sLineBreak +
+          '  Show(''Hello '' + Name + '', 100% '' + IntToStr(Count));' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        RenameEditor.SelectionStartPosition := GetPosition(8, 5);
+        RenameEditor.SelectionEndPosition := GetPosition(53, 5);
+        var Formatted := Shell.ConvertToFormat(RenameEditor);
+        Check('convert to Format', Formatted and RenameEditor.Text.Contains(
+          '  Show(Format(''Hello %s, 100%% %s'', [Name, IntToStr(Count)]));'), RenameEditor.Text.Replace(sLineBreak, ' | '));
         { rename unit: the file, its unit line, another unit's uses and qualifier }
         var RenameFolder := TPath.Combine(ExtractFilePath(ParamStr(0)), 'rename-unit-test');
         ForceDirectories(RenameFolder);

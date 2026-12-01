@@ -143,6 +143,12 @@ type
     FHotTrans: TSCPartTransition;
     FOpeningSubmenu: Boolean;
     FSubWindow: TPopupWindow;
+    /// <summary>
+    ///   하위 메뉴를 열 때(GetTickCount64). 0 이면 없음. 주의: <b>WM_TIMER 에 기대지 않는다</b> — 다른 창의
+    ///   빠른 타이머(애니메이션 틱, 10~16ms)가 늘 먼저 만료돼 있으면 Windows 는 그것부터 WM_TIMER 로 만들고, 이
+    ///   400ms 타이머는 굶어서 끝내 오지 않았다(하위 메뉴가 저절로 펼쳐지지 않음). 메뉴 루프가 시각을 직접 본다.
+    /// </summary>
+    FSubmenuDue: UInt64;
     FSubMenuTimer: NativeUInt;
     FPendingSubmenuIndex: Integer;
     FClosing: Boolean;
@@ -208,6 +214,8 @@ type
     procedure WMTimer(var AMsg: TWMTimer); message WM_TIMER;
     /// <summary>연 폼 안에 오버레이로 띄운다(들어가면). 못 띄우면 False — 제 창으로 띄운다.</summary>
     function ShowInsideOpener(AX, AY: Integer): Boolean;
+    /// <summary>하위 메뉴를 열 때가 됐으면 연다(메뉴 루프가 돌 때마다).</summary>
+    procedure OpenSubmenuWhenDue;
     /// <summary>화면 좌표의 팝업 사각형 — 제 창이든 폼 안 오버레이든.</summary>
     function ScreenRect: TRect;
   public
@@ -1122,6 +1130,17 @@ begin
   Result := -1;
 end;
 
+{ 키보드가 이 프로그램의 것인가 — 포그라운드 창이 이 프로세스의 것 }
+function MenuKeysAreOurs: Boolean;
+begin
+  var LProcess: DWORD := 0;
+  var LForeground := GetForegroundWindow;
+  if LForeground = 0 then
+    Exit(False);
+  GetWindowThreadProcessId(LForeground, LProcess);
+  Result := LProcess = GetCurrentProcessId;
+end;
+
 procedure TPopupWindow.ShowAt(AX, AY: Integer);
 var
   LMonitor: TMonitor;
@@ -1139,6 +1158,10 @@ var
     CRepeatDelay = 400;   // 첫 자동반복까지 초기 지연(ms)
     CRepeatRate = 40;     // 이후 반복 간격(ms)
   begin
+    { 주의: GetAsyncKeyState 는 <b>전역</b> 키 상태다 — 다른 프로그램에 친 키도 보인다. 이 프로그램이 앞에 있을 때만
+      본다(메뉴가 열린 채 다른 창에 글을 치면 그 글자가 니모닉으로 항목을 실행했다: 「다른 이름으로 저장」). }
+    if not MenuKeysAreOurs then
+      Exit;
     if GetAsyncKeyState(AVK) < 0 then
     begin
       if not GMenuPolledKeyDown[AVK] then
@@ -1323,6 +1346,11 @@ begin
       if Application.Terminated then
         Break;
 
+      { 하위 메뉴 지연 — 위 FSubmenuDue 의 주의 }
+      OpenSubmenuWhenDue;
+      if not Visible or FClosing then
+        Break;
+
       if Assigned(GSCPopupTrackFunc) and GSCPopupTrackFunc then
       begin
         ClosePopup;
@@ -1332,7 +1360,7 @@ begin
       { ESC 는 <b>한 단계만</b> 닫는다(윈도우 표준) — 하위 메뉴면 그 창만, 맨 위 팝업이면 전부.
         주의: 같은 한 번의 누름을 상위 팝업의 루프가 다시 보지 않도록 전역 엣지(GMenuPolledKeyDown)에
         처리했다고 표시하고, 키를 뗄 때 푼다. }
-      if GetAsyncKeyState(VK_ESCAPE) < 0 then
+      if MenuKeysAreOurs and (GetAsyncKeyState(VK_ESCAPE) < 0) then
       begin
         if LEscWasUp and not GMenuPolledKeyDown[VK_ESCAPE] then
         begin
@@ -1412,6 +1440,7 @@ begin
   begin
     KillTimer(MessageHandle, FSubMenuTimer);
     FSubMenuTimer := 0;
+    FSubmenuDue := 0;
   end;
   if FScrollTimer <> 0 then
   begin
@@ -1778,6 +1807,7 @@ begin
     begin
       KillTimer(MessageHandle, FSubMenuTimer);
       FSubMenuTimer := 0;
+      FSubmenuDue := 0;
     end;
 
     { 새 항목으로 호버가 이동하면 기존 서브메뉴는 즉시 닫음.
@@ -1790,6 +1820,7 @@ begin
     begin
       FPendingSubmenuIndex := FHotIndex;
       FSubMenuTimer := SetTimer(MessageHandle, 1, 400, nil);
+      FSubmenuDue := GetTickCount64 + 400;
     end;
   end;
 
@@ -2279,12 +2310,29 @@ begin
     Winapi.Windows.GetWindowRect(Handle, Result);
 end;
 
+procedure TPopupWindow.OpenSubmenuWhenDue;
+begin
+  if (FSubmenuDue = 0) or (GetTickCount64 < FSubmenuDue) or FClosing then
+    Exit;
+  FSubmenuDue := 0;
+  if FSubMenuTimer <> 0 then
+  begin
+    KillTimer(MessageHandle, FSubMenuTimer);
+    FSubMenuTimer := 0;
+    FSubmenuDue := 0;
+  end;
+  if (FPendingSubmenuIndex >= 0) and (FPendingSubmenuIndex = FHotIndex) then
+    OpenSubmenu(FPendingSubmenuIndex);
+end;
+
 procedure TPopupWindow.WMTimer(var AMsg: TWMTimer);
 begin
   if AMsg.TimerID = 1 then
   begin
+    FSubmenuDue := 0;
     KillTimer(MessageHandle, FSubMenuTimer);
     FSubMenuTimer := 0;
+    FSubmenuDue := 0;
     if (FPendingSubmenuIndex >= 0) and (FPendingSubmenuIndex = FHotIndex) then
       OpenSubmenu(FPendingSubmenuIndex);
   end

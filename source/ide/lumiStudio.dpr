@@ -5098,6 +5098,9 @@ begin
   end;
   if not HasOld then
     Exit;
+  { one undo step with the form (as making a handler): the form and the unit before }
+  var FormBefore := ADesign.Designer.Save;
+  var UnitBefore := UnitText(ChangeFileExt(ADesign.FileName, '.pas'));
   var UnitFile := ChangeFileExt(ADesign.FileName, '.pas');
   var FormClass := ADesign.Designed.FormClassName;
   var Lines := TStringList.Create;
@@ -5128,6 +5131,7 @@ begin
   end;
   Events.Values[AKey] := ANewName;
   ADesign.Modified := True;
+  AddUnitUndoStep(ADesign, FormBefore, UnitBefore, UnitText(ChangeFileExt(ADesign.FileName, '.pas')));
   Result := True;
 end;
 
@@ -13939,7 +13943,14 @@ begin
       Check('event rename', Renamed and (NewDesign.Designed.Events.Values['Button1.OnClick'] = 'OkClick') and
         RenamedText.Contains('procedure OkClick(Sender: TObject);') and RenamedText.Contains('procedure TForm1.OkClick(Sender: TObject);') and
         not RenamedText.Contains('Button1Click'), RenamedText);
-      Shell.RenameEventHandler(NewDesign, 'Button1.OnClick', 'Button1Click');
+      { undo takes the rename back in the unit and the form at once }
+      var RenameFile_ := NewDesign.FileName;
+      Shell.UndoDesign(NewDesign);
+      for var Open in Shell.Designs do if SameText(Open.FileName, RenameFile_) then NewDesign := Open;
+      var UnrenamedText := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
+      Check('event rename: undone with the code', (NewDesign.Designed.Events.Values['Button1.OnClick'] = 'Button1Click') and
+        UnrenamedText.Contains('procedure TForm1.Button1Click(Sender: TObject);') and not UnrenamedText.Contains('OkClick'),
+        NewDesign.Designed.Events.Values['Button1.OnClick']);
       { an empty handler goes on save, a written one stays }
       var Gone: TArray<string>;
       var Stripped := WithoutEmptyHandlers('type'#10'  TForm1 = class(TForm)'#10'    procedure Button1Click(Sender: TObject);'#10 +

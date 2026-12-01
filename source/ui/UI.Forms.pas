@@ -1445,9 +1445,13 @@ begin
     end;
   case AMsg of
     WM_NCACTIVATE:
-      { a popup of the program's taking the foreground: the frame stays as it is (drawn active) }
+      { a popup of the program's taking the foreground: the frame stays as it is (drawn active). Otherwise the
+        default (the else below): a branch here that did nothing left the window's activation undone - every
+        click on it was taken by the activation (the IDE got no mouse press at all) }
       if (AWParam = 0) and PopupOpen then
-        Exit(DefWindowProcW(FHandle, WM_NCACTIVATE, 1, 0));
+        Exit(DefWindowProcW(FHandle, WM_NCACTIVATE, 1, 0))
+      else
+        Result := inherited WndProc(AMsg, AWParam, ALParam, AHandled);
     WM_SETTINGCHANGE, WM_SYSCOLORCHANGE, WM_DWMCOLORIZATIONCOLORCHANGED:
       begin
         { the accent, a system color or the app theme may have changed }

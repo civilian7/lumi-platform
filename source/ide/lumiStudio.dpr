@@ -2875,18 +2875,6 @@ begin
   BottomDock.Docking.ShowPanel(AId);
 end;
 
-type
-  { hides the splash when it is clicked }
-  TSplashCloser = class(TComponent)
-  public
-    procedure Tick(Sender: TObject);
-  end;
-
-procedure TSplashCloser.Tick(Sender: TObject);
-begin
-  Vcl.Forms.TForm(Owner).Hide;
-end;
-
 { the splash says the next step and is painted before the step runs }
 procedure SplashStep(ASplash: TIdeSplash; const AText: string);
 begin
@@ -11968,11 +11956,12 @@ begin
   StartCommandPipe(CommandPipeName('lumi-ide'));
   StartCommandHttp(0);
   RegisterCommandInstance('ide');
-  { the splash stays over the IDE until it is clicked (the IDE runs meanwhile) }
+  { the IDE is ready: the splash goes (the user: its look has been checked, it closes by itself now) and the
+    IDE's window gets the activation it held }
   if Assigned(SplashWindow) then
   begin
-    var Closer := TSplashCloser.Create(SplashWindow);
-    Splash.OnClick := Closer.Tick;
+    SplashWindow.Hide;
+    SetForegroundWindow(Shell.Handle);
   end;
   Application.Run;
   SplashWindow.Free;

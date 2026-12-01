@@ -676,6 +676,7 @@ type
       is debugged }
     function EditorMenuLayout: TArray<string>;
     procedure EditorContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
+    procedure TabMenuPopup(Sender: TObject);
     { the designer menu's items, for the menu and for tests: command ids, '-' a separator, '>Name' a
       submenu begins, '<' it ends }
     function DesignMenuLayout: TArray<string>;
@@ -778,6 +779,8 @@ type
     DesignPopupAt: TPoint;
     { the editor menu shown last (freed with the next) }
     EditorPopup: TSCPopupMenu;
+    { the tab menu's Pages >, filled as it opens }
+    TabPagesItem: TSCMenuItem;
     { the panels' own menu items, by panel id }
     PanelMenuIds: TArray<string>;
     PanelMenuBuilds: TArray<TPanelMenuBuild>;
@@ -1021,6 +1024,10 @@ begin
   Tabs.ShowTabListButton := True;
   Tabs.OnBeforeTabClose := TabBeforeClose;
   Tabs.OnTabChange := EditorTabChanged;
+  { the tab menu (d7studio's TabPopup): its own close items, then Pages > - the open files, the shown one checked }
+  Tabs.TabMenu.AddSeparator;
+  TabPagesItem := Tabs.TabMenu.AddSubmenu(SRes(@SMenuPages));
+  Tabs.TabMenu.OnPopup := TabMenuPopup;
   InspectorHost := TSCPanel.Create(Self);
   Instances := TComboBox.Create(Self);
   Instances.Parent := InspectorHost;
@@ -3562,6 +3569,20 @@ begin
   Result := Result + ['view.toggleFormUnit', '-', 'tools.options'];
 end;
 
+procedure TIdeShell.TabMenuPopup(Sender: TObject);
+begin
+  TabPagesItem.Items.Clear;
+  for var PageIndex := 0 to Tabs.PageCount - 1 do
+  begin
+    var Page := Tabs.Pages[PageIndex];
+    TabPagesItem.AddItem((if Page = Tabs.ActivePage then #$2713 + ' ' else '    ') + Page.Caption,
+      procedure(AItem: TObject)
+      begin
+        Tabs.ActivePage := Page;
+      end);
+  end;
+end;
+
 procedure TIdeShell.EditorContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
 begin
   Handled := True;
@@ -4774,6 +4795,7 @@ begin
   SetTreePanelMenu('files', FileTree, FileTreeDblClick, ['project.add']);
   SetTreePanelMenu('dependencies', DependencyTree, FileTreeDblClick);
   SetTreePanelMenu('classes', ClassTree, ClassTreeDblClick);
+  SetTreePanelMenu('structure', Structure, GoToStructureNode, ['editor.completeClass']);
   { the Object Inspector (d7studio's InspPopup): Arrange > by Category / by Name, Revert to Inherited, Expand,
     Collapse (the selected row), Options }
   SetPanelMenu('inspector', procedure(APopup: TSCPopupMenu)
@@ -11854,6 +11876,10 @@ begin
         PaletteMenuFor);
       Check('project manager menu on the right button', (TreeMenuFor = 'project') and
         (TreeMenuFirst = SRes(@SMenuOpenItem)), TreeMenuFor + ' ' + TreeMenuFirst);
+      { the tab menu's Pages >: one item per open file }
+      Shell.TabMenuPopup(nil);
+      Check('tab menu: pages', (Shell.Tabs.PageCount > 0) and (Shell.TabPagesItem.Items.Count = Shell.Tabs.PageCount),
+        Format('%d pages, %d items', [Shell.Tabs.PageCount, Shell.TabPagesItem.Items.Count]));
       { the breakpoints menu's Delete: off the list }
       var BreakpointsBefore := Shell.DebugBreakpoints.Count;
       Shell.DebugBreakpoints.Add('menu-test.pas|3');

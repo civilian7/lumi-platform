@@ -168,6 +168,7 @@ resourcestring
   SMenuDeleteAll = '모두 삭제(&L)';
   SMenuItemProperties = '속성(&R)...';
   SMenuAddToForm = '폼에 추가(&A)';
+  SMenuPages = '페이지(&P)';
   SDialogOk = '확인';
   SDialogCancel = '취소';
   SAlignAcross = '가로';
@@ -246,7 +247,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..211] of TSCResStringItem = (
+  IdeStringItems: array[0..212] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -399,6 +400,7 @@ const
     (Res: @SMenuDeleteAll; Name: 'SMenuDeleteAll'),
     (Res: @SMenuItemProperties; Name: 'SMenuItemProperties'),
     (Res: @SMenuAddToForm; Name: 'SMenuAddToForm'),
+    (Res: @SMenuPages; Name: 'SMenuPages'),
     (Res: @SDialogOk; Name: 'SDialogOk'),
     (Res: @SDialogCancel; Name: 'SDialogCancel'),
     (Res: @SAlignAcross; Name: 'SAlignAcross'),

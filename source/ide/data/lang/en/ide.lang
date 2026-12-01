@@ -151,6 +151,7 @@ IdeStrings.SMenuDeleteItem=&Delete
 IdeStrings.SMenuDeleteAll=De&lete All
 IdeStrings.SMenuItemProperties=P&roperties...
 IdeStrings.SMenuAddToForm=&Add to Form
+IdeStrings.SMenuPages=&Pages
 IdeStrings.SDialogOk=OK
 IdeStrings.SDialogCancel=Cancel
 IdeStrings.SAlignAcross=Horizontal

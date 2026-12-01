@@ -550,6 +550,9 @@ type
     { Delphi's Extract Constant: the selection (one line) or the string literal at the caret, as a constant in the
       implementation's const section }
     procedure ExtractConstantCommand;
+    { Delphi's Encapsulate Field: the field at the caret (FName: T) gets a property Name: T read FName write FName
+      in its class's public section (made at the class's end when it has none) }
+    function EncapsulateField(AEditor: TSCCodeEditor): Boolean;
     procedure ExtractResourceStringCommand;
     { Introduce Variable: the selected expression into "var Name := ..." on the line above, the name in its place }
     function IntroduceVariable(AEditor: TSCCodeEditor; const AName: string): Boolean;
@@ -1949,6 +1952,7 @@ begin
   else if AId = 'refactor.extractMethod' then Result := procedure begin ExtractMethodCommand; end
   else if AId = 'refactor.extractResourceString' then Result := procedure begin ExtractResourceStringCommand; end
   else if AId = 'refactor.extractConstant' then Result := procedure begin ExtractConstantCommand; end
+  else if AId = 'refactor.encapsulateField' then Result := procedure begin EncapsulateField(ActiveEditor); end
   else if AId = 'refactor.introduceVariable' then
     Result := procedure
     begin
@@ -3705,7 +3709,8 @@ begin
     'file.close', 'search.browseSymbol', 'editor.completeClass', 'editor.addToDo', 'edit.formatSource',
     '>' + SRes(@SCmdRefactor), 'refactor.rename', '-', 'refactor.declareVariable', 'refactor.declareField',
       'refactor.findUnit', '-', 'refactor.extractMethod', 'refactor.introduceVariable', 'refactor.inlineVariable',
-      'refactor.introduceField', 'refactor.extractResourceString', 'refactor.extractConstant', 'refactor.changeParams', '-', 'refactor.safeDelete',
+      'refactor.introduceField', 'refactor.extractResourceString', 'refactor.extractConstant',
+      'refactor.encapsulateField', 'refactor.changeParams', '-', 'refactor.safeDelete',
       'refactor.move', 'refactor.pullMembersUp', 'refactor.pushMembersDown', '<',
     '>' + SRes(@SMenuSurround), 'edit.surround.begin', 'edit.surround.tryFinally', 'edit.surround.tryExcept',
       'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '<', '-',
@@ -8308,6 +8313,68 @@ begin
   Result := True;
 end;
 
+function TIdeShell.EncapsulateField(AEditor: TSCCodeEditor): Boolean;
+begin
+  Result := False;
+  if AEditor = nil then
+    Exit;
+  var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  var FieldLine := AEditor.TextPosition.Line;
+  if (FieldLine < 0) or (FieldLine > High(Lines)) then
+    Exit;
+  { the field: Name: Type; (one name) }
+  var Code := Trim(Lines[FieldLine]);
+  var Colon := Pos(':', Code);
+  if (Colon < 2) or not Code.EndsWith(';') then
+    Exit;
+  var FieldName := Trim(Copy(Code, 1, Colon - 1));
+  var FieldType := Trim(Copy(Code, Colon + 1, Length(Code) - Colon - 1));
+  if not IsValidIdent(FieldName) or (FieldType = '') then
+    Exit;
+  var PropertyName := if (Length(FieldName) > 1) and CharInSet(FieldName[1], ['F', 'f']) then Copy(FieldName, 2, MaxInt)
+    else FieldName + 'Value';
+  { its class: the "= class" line above, the class's end below (the first "end;" at the class's indent) }
+  var ClassLine := -1;
+  for var Index := FieldLine downto 0 do
+    if LowerCase(Lines[Index]).Contains('= class') then
+    begin
+      ClassLine := Index;
+      Break;
+    end;
+  if ClassLine < 0 then
+    Exit;
+  var ClassIndent := Length(Lines[ClassLine]) - Length(TrimLeft(Lines[ClassLine]));
+  var EndLine := -1;
+  for var Index := FieldLine + 1 to High(Lines) do
+    if (Trim(Lines[Index]) = 'end;') and (Length(Lines[Index]) - Length(TrimLeft(Lines[Index])) = ClassIndent) then
+    begin
+      EndLine := Index;
+      Break;
+    end;
+  if EndLine < 0 then
+    Exit;
+  var Indent := StringOfChar(' ', ClassIndent + 2);
+  var Declaration := Indent + 'property ' + PropertyName + ': ' + FieldType + ' read ' + FieldName + ' write ' +
+    FieldName + ';';
+  { the end of the public section, else a new one before the class's end }
+  var PublicLine := -1;
+  for var Index := ClassLine + 1 to EndLine - 1 do
+    if SameText(Trim(Lines[Index]), 'public') then
+      PublicLine := Index;
+  if PublicLine >= 0 then
+  begin
+    var At := PublicLine + 1;
+    while (At < EndLine) and not (',private,protected,public,published,strict private,strict protected,'.Contains(
+      ',' + LowerCase(Trim(Lines[At])) + ',') and (Trim(Lines[At]) <> '')) do
+      Inc(At);
+    Insert([Declaration], Lines, At);
+  end
+  else
+    Insert([StringOfChar(' ', ClassIndent) + 'public', Declaration], Lines, EndLine);
+  ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
+  Result := True;
+end;
+
 procedure TIdeShell.ExtractConstantCommand;
 begin
   var Editor := ActiveEditor;
@@ -12852,6 +12919,16 @@ begin
         Check('extract constant', Constanted and ConstantedText.Contains('implementation' + sLineBreak + sLineBreak + 'const' +
           sLineBreak + '  PauseTime = 1500;') and ConstantedText.Contains('  Wait(PauseTime);'),
           ConstantedText.Replace(sLineBreak, ' | '));
+        { encapsulate field: FRadius gets "property Radius" in the public section }
+        RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+          '  TCircle = class' + sLineBreak + '  private' + sLineBreak + '    FRadius: Integer;' + sLineBreak + '  public' +
+          sLineBreak + '    procedure Draw;' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak + 'end.';
+        RenameEditor.TextPosition := GetPosition(6, 5);
+        var Encapsulated := Shell.EncapsulateField(RenameEditor);
+        var EncapsulatedText := RenameEditor.Text;
+        Check('encapsulate field', Encapsulated and EncapsulatedText.Contains('    procedure Draw;' + sLineBreak +
+          '    property Radius: Integer read FRadius write FRadius;' + sLineBreak + '  end;'),
+          EncapsulatedText.Replace(sLineBreak, ' | '));
         { introduce, then inline a variable: the expression out and back }
         RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
           'procedure Draw(Width: Integer);' + sLineBreak + 'begin' + sLineBreak + '  Show(Width * 2 + 1);' + sLineBreak +

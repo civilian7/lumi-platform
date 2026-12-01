@@ -663,6 +663,39 @@ begin
   Variables.LoadOffset := LoadOffset;
 end;
 
+{ the CPU view (Delphi's CPU window, without its disassembly yet): the stopped thread's registers, the code
+  bytes at RIP and the stack's top quadwords - event cpu with registers, code (hex bytes) and stack }
+procedure EmitCpu;
+begin
+  var Context := ThreadContext(ThreadOf(StopThread));
+  var Registers := TJSONObject.Create;
+  Registers.Add('rax', IntToHex(Context^.Rax, 16));
+  Registers.Add('rbx', IntToHex(Context^.Rbx, 16));
+  Registers.Add('rcx', IntToHex(Context^.Rcx, 16));
+  Registers.Add('rdx', IntToHex(Context^.Rdx, 16));
+  Registers.Add('rsi', IntToHex(Context^.Rsi, 16));
+  Registers.Add('rdi', IntToHex(Context^.Rdi, 16));
+  Registers.Add('rbp', IntToHex(Context^.Rbp, 16));
+  Registers.Add('rsp', IntToHex(Context^.Rsp, 16));
+  Registers.Add('r8', IntToHex(Context^.R8, 16));
+  Registers.Add('r9', IntToHex(Context^.R9, 16));
+  Registers.Add('r10', IntToHex(Context^.R10, 16));
+  Registers.Add('r11', IntToHex(Context^.R11, 16));
+  Registers.Add('r12', IntToHex(Context^.R12, 16));
+  Registers.Add('r13', IntToHex(Context^.R13, 16));
+  Registers.Add('r14', IntToHex(Context^.R14, 16));
+  Registers.Add('r15', IntToHex(Context^.R15, 16));
+  Registers.Add('rip', IntToHex(Context^.Rip, 16));
+  Registers.Add('eflags', IntToHex(Context^.EFlags, 8));
+  var Code := '';
+  for var Index := 0 to 31 do
+    Code := Code + IntToHex(ReadByte(Context^.Rip + UInt64(Index)), 2) + ' ';
+  var Stack := TJSONArray.Create;
+  for var Index := 0 to 15 do
+    Stack.Add(IntToHex(Context^.Rsp + UInt64(Index * 8), 16) + ': ' + IntToHex(ReadQWord(Context^.Rsp + UInt64(Index * 8)), 16));
+  Emit(TJSONObject.Create(['event', 'cpu', 'registers', Registers, 'code', Trim(Code), 'stack', Stack]));
+end;
+
 procedure EmitLocals(AFrame: Integer);
 begin
   EnsureVariables;
@@ -861,6 +894,10 @@ begin
     else if Name = 'stack' then
     begin
       if Stopped then EmitStack;
+    end
+    else if Name = 'cpu' then
+    begin
+      if Stopped then EmitCpu;
     end
     else if Name = 'continue' then
     begin

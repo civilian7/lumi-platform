@@ -294,6 +294,8 @@ type
     EventLog: TListBox;
     { the debugged program's threads (ids) and modules (paths, load addresses) }
     ThreadList, ModuleList: TListBox;
+    { Delphi's CPU window (its registers, the code bytes at RIP, the stack - no disassembly yet) }
+    CpuList: TListBox;
     { names by kind for the editor's colours (upper case name=t type, r routine, f field or property): the
       editor and the text they were made for }
     NameKinds: TStringList;
@@ -769,6 +771,8 @@ type
     procedure TabMenuPopup(Sender: TObject);
     { the open editors get the View menu's minimap and word wrap }
     procedure ApplyEditorView;
+    { the CPU window from the debugger's cpu event: registers two a line, the code bytes at RIP, the stack }
+    procedure FillCpu(AEvent: TJsonObject);
     { Code Lens over each routine of AEditor's unit: "N references" (whole-word uses of its name in the project's
       sources, its headers not counted), a click finds them; cleared when the view is off }
     procedure RefreshCodeLens(AEditor: TSCCodeEditor; const AFileName: string);
@@ -1247,6 +1251,9 @@ begin
   NewPanel('threads', ThreadList, BottomDock);
   ModuleList := TListBox.Create(Self);
   NewPanel('modules', ModuleList, BottomDock);
+  CpuList := TListBox.Create(Self);
+  CpuList.Font.Name := 'Consolas';
+  NewPanel('cpu', CpuList, BottomDock);
   DebugValues := TStringList.Create;
   DebugBreakpoints := TStringList.Create;
   DebugBreakpoints.CaseSensitive := False;
@@ -1329,6 +1336,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'modules');
   BottomDock.Docking.DockPanel('output', daCenter, 'metrics');
   BottomDock.Docking.DockPanel('output', daCenter, 'hierarchy');
+  BottomDock.Docking.DockPanel('output', daCenter, 'cpu');
   LeftDock.Docking.Relayout;
   RightDock.Docking.Relayout;
   BottomDock.Docking.Relayout;
@@ -1950,6 +1958,7 @@ begin
     else if Panel.PanelId = 'events' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugEventLog))
     else if Panel.PanelId = 'threads' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugThreads))
     else if Panel.PanelId = 'modules' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugModules))
+    else if Panel.PanelId = 'cpu' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugCpu))
     else if Panel.PanelId = 'classes' then Panel.Title := PlainCaption(SRes(@SCmdViewClassExplorer))
     else if Panel.PanelId = 'positioner' then Panel.Title := SRes(@SPanelPositioner)
     else if Panel.PanelId = 'hierarchy' then Panel.Title := PlainCaption(SRes(@SCmdSearchCallHierarchy)).Replace('(&H)', '')
@@ -2131,6 +2140,13 @@ begin
   { the project's program file (lumi.json's main) }
   { Delphi's New Items (File > New > Other): the kinds of new item the IDE makes, to pick from }
   { Print: the text in front through Windows' own (Notepad prints a text file to the default printer: /p) }
+  else if AId = 'view.debug.cpu' then
+    Result := procedure
+      begin
+        ShowBottomPanel('cpu');
+        if DebugPaused then
+          DebugSend('{"cmd":"cpu"}');
+      end
   else if AId = 'file.print' then
     Result := procedure
       begin
@@ -4621,6 +4637,34 @@ begin
     var Column := Routine.Column;
     AEditor.AddD2DCodeLensAction(Line, Format(SRes(@SCodeLensReferences), [ReferenceCount(Sources, Name)]),
       CodeLensClick(Self, AEditor, Line, Column));
+  end;
+end;
+
+procedure TIdeShell.FillCpu(AEvent: TJsonObject);
+begin
+  CpuList.Items.BeginUpdate;
+  try
+    CpuList.Items.Clear;
+    var Registers := AEvent.O['registers'];
+    var Names: TArray<string> := ['rax', 'rbx', 'rcx', 'rdx', 'rsi', 'rdi', 'rbp', 'rsp', 'r8', 'r9', 'r10', 'r11', 'r12',
+      'r13', 'r14', 'r15', 'rip', 'eflags'];
+    var Index := 0;
+    while Index <= High(Names) do
+    begin
+      var Line := Format('%-6s %s', [UpperCase(Names[Index]), Registers.S[Names[Index]]]);
+      if Index + 1 <= High(Names) then
+        Line := Line + Format('    %-6s %s', [UpperCase(Names[Index + 1]), Registers.S[Names[Index + 1]]]);
+      CpuList.Items.Add(Line);
+      Inc(Index, 2);
+    end;
+    CpuList.Items.Add('');
+    CpuList.Items.Add(Registers.S['rip'] + ': ' + AEvent.S['code']);
+    CpuList.Items.Add('');
+    var Stack := AEvent.A['stack'];
+    for var Slot := 0 to Stack.Count - 1 do
+      CpuList.Items.Add(Stack.S[Slot]);
+  finally
+    CpuList.Items.EndUpdate;
   end;
 end;
 
@@ -11829,9 +11873,12 @@ begin
       end;
       DebugSend('{"cmd":"stack"}');
       DebugSend('{"cmd":"locals"}');
+      DebugSend('{"cmd":"cpu"}');
       RefreshWatches;
       Log(SRes(@SDebugStopped, [ExtractFileName(Found), ExecutionLine]));
     end
+    else if Kind = 'cpu' then
+      FillCpu(Event)
     else if Kind = 'stack' then
     begin
       CallStack.Items.Clear;
@@ -14112,6 +14159,18 @@ begin
           Sleep(20);
         end;
         StackShown := Shell.CallStack.Items.Count > 0;
+        { the CPU window: registers (RIP among them), the code bytes, the stack }
+        var CpuUntil := GetTickCount64 + 5000;
+        while (Shell.CpuList.Items.Count = 0) and (GetTickCount64 < CpuUntil) do
+        begin
+          Application.ProcessMessages;
+          Sleep(20);
+        end;
+        var CpuText := '';
+        for var CpuIndex := 0 to Shell.CpuList.Items.Count - 1 do
+          CpuText := CpuText + Shell.CpuList.Items[CpuIndex].Caption + '|';
+        Check('debugger: CPU window', CpuText.Contains('RIP') and CpuText.Contains('RSP') and (Shell.CpuList.Items.Count > 10),
+          Copy(CpuText, 1, 200));
         var Answer := Shell.DebugEvaluate('Greeting');
         Check('debugger evaluates', Answer <> '', 'no answer');
         ExecuteCommand('run.run');

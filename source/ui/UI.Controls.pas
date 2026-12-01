@@ -334,6 +334,8 @@ var
 implementation
 
 const
+  { the shadow under a menu or drop-down on the overlay layer, in the window's units }
+  OverlayShadowSize = 8;
   { in Win32.UI.Controls (commctrl.h), which this unit does not otherwise need }
   WM_MOUSELEAVE = $02A3;
 
@@ -1247,8 +1249,21 @@ begin
       PaintTree(Self, 0, 0);
       if Assigned(FOverlays) then
         for var Index := 0 to FOverlays.Count - 1 do
-          if TControl(FOverlays[Index]).FVisible then
-            PaintTree(TControl(FOverlays[Index]), TControl(FOverlays[Index]).FLeft, TControl(FOverlays[Index]).FTop);
+        begin
+          var Overlay := TControl(FOverlays[Index]);
+          if not Overlay.FVisible then
+            Continue;
+          { a menu or a drop-down floats: a soft shadow under it (layers of a faint fill, wider and fainter
+            outwards, a little lower than it), as its window had from the system. A hint draws its own. }
+          if Overlay.FOverlayHitTest then
+          begin
+            FCanvas.SetOrigin(0, 0);
+            for var Layer := OverlayShadowSize downto 1 do
+              FCanvas.FillRect(Overlay.FLeft - Layer, Overlay.FTop - Layer + OverlayShadowSize / 3,
+                Overlay.FWidth + 2 * Layer, Overlay.FHeight + 2 * Layer, StyleColorOf(0, 0.028), Layer + 2);
+          end;
+          PaintTree(Overlay, Overlay.FLeft, Overlay.FTop);
+        end;
       if Assigned(FDesigner) then
       begin
         FCanvas.SetOrigin(0, 0);

@@ -1963,6 +1963,13 @@ begin
   else if AId = 'refactor.encapsulateField' then Result := procedure begin EncapsulateField(ActiveEditor); end
   else if AId = 'refactor.convertToFormat' then Result := procedure begin ConvertToFormat(ActiveEditor); end
   else if AId = 'refactor.constParameters' then Result := procedure begin ConstParameters(ActiveEditor); end
+  { Sync Edit: the editor's own (the same names in the selection edited together); the menu turns it on and off }
+  else if AId = 'refactor.syncEdit' then
+    Result := procedure
+      begin
+        if Assigned(ActiveEditor) then
+          ActiveEditor.SyncEdit.Visible := not ActiveEditor.SyncEdit.Visible;
+      end
   else if AId = 'refactor.renameUnit' then
     Result := procedure
       begin
@@ -3730,7 +3737,8 @@ begin
     '>' + SRes(@SCmdRefactor), 'refactor.rename', '-', 'refactor.declareVariable', 'refactor.declareField',
       'refactor.findUnit', 'refactor.renameUnit', '-', 'refactor.extractMethod', 'refactor.introduceVariable', 'refactor.inlineVariable',
       'refactor.introduceField', 'refactor.extractResourceString', 'refactor.extractConstant',
-      'refactor.encapsulateField', 'refactor.convertToFormat', 'refactor.constParameters', 'refactor.changeParams', '-', 'refactor.safeDelete',
+      'refactor.encapsulateField', 'refactor.convertToFormat', 'refactor.constParameters',
+      'refactor.syncEdit', 'refactor.changeParams', '-', 'refactor.safeDelete',
       'refactor.move', 'refactor.pullMembersUp', 'refactor.pushMembersDown', '<',
     '>' + SRes(@SMenuSurround), 'edit.surround.begin', 'edit.surround.tryFinally', 'edit.surround.tryExcept',
       'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '<', '-',
@@ -12652,6 +12660,14 @@ begin
         BoolToStr(ToDoAdded, True), BoolToStr(ToDoChanged, True), Length(Shell.ToDoPlaces)]));
       Check('editor menu: bookmark 3 toggled', (MarksSet = MarksBefore + 1) and (Length(Shell.BookmarkAt) = MarksBefore),
         Format('%d, %d, %d', [MarksBefore, MarksSet, Length(Shell.BookmarkAt)]));
+      { Sync Edit on and off from the command (the editor's own feature): a word selected (a block only marks the
+        range it works in) }
+      MenuEditor.SelectionStartPosition := GetPosition(1, 0);
+      MenuEditor.SelectionEndPosition := GetPosition(5, 0);
+      ExecuteCommand('refactor.syncEdit');
+      var SyncOn := MenuEditor.SyncEdit.Visible;
+      ExecuteCommand('refactor.syncEdit');
+      Check('sync edit command', SyncOn and not MenuEditor.SyncEdit.Visible, BoolToStr(SyncOn, True));
       { View > Zoom In / Reset Zoom on the editor in front }
       ExecuteCommand('view.zoomIn');
       var ZoomedTo := MenuEditor.ZoomPercentage;

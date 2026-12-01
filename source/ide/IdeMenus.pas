@@ -125,6 +125,7 @@ resourcestring
   SCmdRefactorEncapsulateField = '필드 캡슐화(&E)';
   SCmdRefactorRenameUnit = '유닛 이름 바꾸기(&T)...';
   SCmdRefactorConvertToFormat = 'Format 으로 바꾸기(&M)';
+  SCmdRefactorConstParameters = 'const 매개변수(&A)';
   SCmdRefactorChangeParams = '매개변수 변경(&P)...';
   SCmdRefactorSafeDelete = '안전 삭제(&D)...';
   SCmdRefactorInlineVariable = '변수 인라인(&I)...';
@@ -217,7 +218,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..206] of TMenuEntry = (
+  MenuEntries: array[0..207] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -341,6 +342,7 @@ const
     (Level: 1; Id: 'refactor.extractConstant'; Title: @SCmdRefactorExtractConstant; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'refactor.encapsulateField'; Title: @SCmdRefactorEncapsulateField; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'refactor.convertToFormat'; Title: @SCmdRefactorConvertToFormat; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'refactor.constParameters'; Title: @SCmdRefactorConstParameters; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'refactor.changeParams'; Title: @SCmdRefactorChangeParams; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'refactor.safeDelete'; Title: @SCmdRefactorSafeDelete; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'refactor.inlineVariable'; Title: @SCmdRefactorInlineVariable; Shortcut: ''; IsMenu: False),
@@ -579,7 +581,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..185] of TSCResStringItem = (
+  IdeMenuItems: array[0..186] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -691,6 +693,7 @@ const
     (Res: @SCmdRefactorEncapsulateField; Name: 'SCmdRefactorEncapsulateField'),
     (Res: @SCmdRefactorRenameUnit; Name: 'SCmdRefactorRenameUnit'),
     (Res: @SCmdRefactorConvertToFormat; Name: 'SCmdRefactorConvertToFormat'),
+    (Res: @SCmdRefactorConstParameters; Name: 'SCmdRefactorConstParameters'),
     (Res: @SCmdRefactorChangeParams; Name: 'SCmdRefactorChangeParams'),
     (Res: @SCmdRefactorSafeDelete; Name: 'SCmdRefactorSafeDelete'),
     (Res: @SCmdRefactorInlineVariable; Name: 'SCmdRefactorInlineVariable'),

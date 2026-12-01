@@ -558,6 +558,9 @@ type
     function RenameUnit(const AUnitFile, ANewName: string): string;
     { Delphi's Convert to Format: the selected concatenation ('a' + X + 'b') as Format('a%sb', [X]) }
     function ConvertToFormat(AEditor: TSCCodeEditor): Boolean;
+    { Delphi's Const Parameters: the routine at the caret, its declaration and body header both, gets const on its
+      value parameters of a managed type (string, Variant, a dynamic array, an interface I...) }
+    function ConstParameters(AEditor: TSCCodeEditor): Boolean;
     procedure ExtractResourceStringCommand;
     { Introduce Variable: the selected expression into "var Name := ..." on the line above, the name in its place }
     function IntroduceVariable(AEditor: TSCCodeEditor; const AName: string): Boolean;
@@ -1959,6 +1962,7 @@ begin
   else if AId = 'refactor.extractConstant' then Result := procedure begin ExtractConstantCommand; end
   else if AId = 'refactor.encapsulateField' then Result := procedure begin EncapsulateField(ActiveEditor); end
   else if AId = 'refactor.convertToFormat' then Result := procedure begin ConvertToFormat(ActiveEditor); end
+  else if AId = 'refactor.constParameters' then Result := procedure begin ConstParameters(ActiveEditor); end
   else if AId = 'refactor.renameUnit' then
     Result := procedure
       begin
@@ -3726,7 +3730,7 @@ begin
     '>' + SRes(@SCmdRefactor), 'refactor.rename', '-', 'refactor.declareVariable', 'refactor.declareField',
       'refactor.findUnit', 'refactor.renameUnit', '-', 'refactor.extractMethod', 'refactor.introduceVariable', 'refactor.inlineVariable',
       'refactor.introduceField', 'refactor.extractResourceString', 'refactor.extractConstant',
-      'refactor.encapsulateField', 'refactor.convertToFormat', 'refactor.changeParams', '-', 'refactor.safeDelete',
+      'refactor.encapsulateField', 'refactor.convertToFormat', 'refactor.constParameters', 'refactor.changeParams', '-', 'refactor.safeDelete',
       'refactor.move', 'refactor.pullMembersUp', 'refactor.pushMembersDown', '<',
     '>' + SRes(@SMenuSurround), 'edit.surround.begin', 'edit.surround.tryFinally', 'edit.surround.tryExcept',
       'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '<', '-',
@@ -8426,6 +8430,90 @@ begin
   Result := 'Format(''' + Pattern + ''', [' + string.Join(', ', Arguments) + '])';
 end;
 
+{ a routine header's parameter list with const before its managed value parameters ('' when none changed) }
+function ConstParameterList(const AHeader: string): string;
+begin
+  Result := '';
+  var Open := Pos('(', AHeader);
+  var Close := AHeader.LastIndexOf(')') + 1;
+  if (Open = 0) or (Close <= Open) then
+    Exit;
+  var Groups := Copy(AHeader, Open + 1, Close - Open - 1).Split([';']);
+  var Changed := False;
+  for var Index := 0 to High(Groups) do
+  begin
+    var Group := Trim(Groups[Index]);
+    var Lower := LowerCase(Group);
+    if Lower.StartsWith('var ') or Lower.StartsWith('const ') or Lower.StartsWith('out ') or (Pos(':', Group) = 0) then
+      Continue;
+    var TypeName := Trim(Copy(Group, Pos(':', Group) + 1, MaxInt));
+    if Pos('=', TypeName) > 0 then
+      TypeName := Trim(Copy(TypeName, 1, Pos('=', TypeName) - 1));
+    var LowerType := LowerCase(TypeName);
+    var Managed := (LowerType = 'string') or (LowerType = 'ansistring') or (LowerType = 'unicodestring') or
+      (LowerType = 'widestring') or (LowerType = 'variant') or (LowerType = 'olevariant') or
+      LowerType.StartsWith('tarray<') or LowerType.StartsWith('array of') or
+      ((Length(TypeName) > 1) and (TypeName[1] = 'I') and CharInSet(TypeName[2], ['A'..'Z']));
+    if not Managed then
+      Continue;
+    Groups[Index] := (if Index > 0 then ' ' else '') + 'const ' + Group;
+    Changed := True;
+  end;
+  if not Changed then
+    Exit;
+  for var Index := 1 to High(Groups) do
+    if not Groups[Index].StartsWith(' ') then
+      Groups[Index] := ' ' + TrimLeft(Groups[Index]);
+  Result := Copy(AHeader, 1, Open) + TrimLeft(string.Join(';', Groups)) + Copy(AHeader, Close, MaxInt);
+end;
+
+function TIdeShell.ConstParameters(AEditor: TSCCodeEditor): Boolean;
+begin
+  Result := False;
+  if AEditor = nil then
+    Exit;
+  var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  { the routine's name: on the caret's line, or the nearest header above it }
+  var Name := '';
+  for var Index := AEditor.TextPosition.Line downto 0 do
+  begin
+    var Code := LowerCase(Trim(Lines[Index]));
+    if Code.StartsWith('procedure ') or Code.StartsWith('function ') or Code.StartsWith('constructor ') or
+      Code.StartsWith('class procedure ') or Code.StartsWith('class function ') then
+    begin
+      { the word before the parameter list: Name, or TClass.Name }
+      var Head := Trim(Lines[Index]);
+      if Pos('(', Head) > 0 then
+        Head := Copy(Head, 1, Pos('(', Head) - 1);
+      Head := Trim(Head.TrimRight([';', ':']));
+      Name := Copy(Head, Head.LastIndexOfAny([' ', '.']) + 2, MaxInt);
+      Break;
+    end;
+  end;
+  if Name = '' then
+    Exit;
+  { every one-line header of that name: the declaration and the body }
+  for var Index := 0 to High(Lines) do
+  begin
+    var Code := Trim(Lines[Index]);
+    var Lower := LowerCase(Code);
+    if not (Lower.StartsWith('procedure ') or Lower.StartsWith('function ') or Lower.StartsWith('constructor ') or
+      Lower.StartsWith('class ')) then
+      Continue;
+    var Named := Lower.Contains(' ' + LowerCase(Name) + '(') or Lower.Contains('.' + LowerCase(Name) + '(');
+    if not Named then
+      Continue;
+    var Changed := ConstParameterList(Lines[Index]);
+    if Changed <> '' then
+    begin
+      Lines[Index] := Changed;
+      Result := True;
+    end;
+  end;
+  if Result then
+    ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
+end;
+
 function TIdeShell.ConvertToFormat(AEditor: TSCCodeEditor): Boolean;
 begin
   Result := False;
@@ -13102,6 +13190,17 @@ begin
         Check('encapsulate field', Encapsulated and EncapsulatedText.Contains('    procedure Draw;' + sLineBreak +
           '    property Radius: Integer read FRadius write FRadius;' + sLineBreak + '  end;'),
           EncapsulatedText.Replace(sLineBreak, ' | '));
+        { const parameters: the managed value parameters of the routine at the caret, in both headers }
+        RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+          '  TLog = class' + sLineBreak + '    procedure Add(AText: string; ACount: Integer; var AOut: string; AItems: TArray<Integer>);' +
+          sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak +
+          'procedure TLog.Add(AText: string; ACount: Integer; var AOut: string; AItems: TArray<Integer>);' + sLineBreak +
+          'begin' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        RenameEditor.TextPosition := GetPosition(1, 9);
+        var Constified := Shell.ConstParameters(RenameEditor);
+        var Wanted := '(const AText: string; ACount: Integer; var AOut: string; const AItems: TArray<Integer>);';
+        Check('const parameters', Constified and RenameEditor.Text.Contains('    procedure Add' + Wanted) and
+          RenameEditor.Text.Contains('procedure TLog.Add' + Wanted), RenameEditor.Text.Replace(sLineBreak, ' | '));
         { convert to Format: the selected concatenation }
         RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
           'procedure Greet(const Name: string; Count: Integer);' + sLineBreak + 'begin' + sLineBreak +

@@ -34,7 +34,9 @@ $suffix = (Get-Content (Join-Path $Root 'lib\win64\package.suffix') -Raw).Trim()
 $Lib = Join-Path $Root 'lib\win64'
 $DesignOut = Join-Path $Out 'lumidesign'
 New-Item -ItemType Directory -Force -Path $DesignOut | Out-Null
-$designArgs = @('-n', "@$(Join-Path $Bin 'moon-base.cfg')", "@$(Join-Path $Root 'platform.cfg')",
+# on the platform's packages: the platform's compiler configuration (lumi lib's base.cfg: System from the
+# toolchain, the RTL above it the platform's own)
+$designArgs = @('-n', "@$(Join-Path $Lib 'base.cfg')", "@$(Join-Path $Root 'platform.cfg')",
   "@$(Join-Path $Lib 'packages.cfg')", "-Fi$(Join-Path $Root 'source')", "-Fu$Lib",
   '-FPrtl', '-FPwinapi', '-FPui', '-FPdata', "-FU$DesignOut", "-FE$(Join-Path $Root 'bin')",
   (Join-Path $Root 'tools\lumidesign\lumidesign.pas'))

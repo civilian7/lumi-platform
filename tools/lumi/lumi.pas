@@ -215,9 +215,123 @@ begin
   Result := False;
 end;
 
+function ToolchainUnits: string;
+begin
+  Result := IncludeTrailingPathDelimiter(ToolchainDir) + 'units\x86_64-win64\';
+end;
+
+{ The toolchain gives the platform System and what the compiler adds to every module by itself; the RTL
+  units above it are the platform's (source\rtl\fpc, tools\rtlimport), built by lumi lib into lib\win64. }
+const
+  SystemLevelUnits: array[0..4] of string = ('system', 'objpas', 'sysinit', 'sysdelay', 'fpintres');
+
+{ The compiler configuration of every platform build: the toolchain's moon-base.cfg (defines, the pinned
+  memory manager) without its unit paths - they would put the toolchain's own sysutils, classes, ... beside
+  the platform's - and with the System-level units (lib\win64\base) and the native objects some RTL units
+  link (zlib, PCRE). Written by lumi lib; the toolchain's file until then. }
 function BaseCfg: string;
 begin
-  Result := IncludeTrailingPathDelimiter(ToolchainDir) + 'bin\x86_64-win64\moon-base.cfg';
+  Result := LibDir + 'base.cfg';
+  if not FileExists(Result) then
+    Result := IncludeTrailingPathDelimiter(ToolchainDir) + 'bin\x86_64-win64\moon-base.cfg';
+end;
+
+procedure WriteBaseCfg;
+begin
+  var Lines := TStringList.Create;
+  var Cfg := TStringList.Create;
+  try
+    Lines.LoadFromFile(IncludeTrailingPathDelimiter(ToolchainDir) + 'bin\x86_64-win64\moon-base.cfg');
+    Cfg.Add('# lumi lib: the toolchain''s moon-base.cfg without its unit paths (the platform''s RTL is lib\win64)');
+    for var Line in Lines do
+      if not Line.Trim.StartsWith('-Fu') then
+        Cfg.Add(Line);
+    Cfg.Add('-Fu' + LibDir + 'base');
+    Cfg.Add('-Fl' + LibDir + 'base');
+    Cfg.Add('-Fu' + LibDir + 'fpc');
+    Cfg.Add('-Fo' + ToolchainUnits + 'rtl');
+    Cfg.Add('-Fl' + ToolchainUnits + 'libpcre');
+    Cfg.SaveToFile(LibDir + 'base.cfg');
+    { a program built from sources without packages (build-studio's pilots): the toolchain's product
+      configuration (fpc.cfg: Delphi mode, unit aliases, ...) on the platform's base instead of moon-base,
+      without the toolchain's unit paths }
+    Lines.LoadFromFile(IncludeTrailingPathDelimiter(ToolchainDir) + 'bin\x86_64-win64\fpc.cfg');
+    Cfg.Clear;
+    Cfg.Add('# lumi lib: the toolchain''s fpc.cfg on the platform''s base (lib\win64\base.cfg)');
+    for var Line in Lines do
+      if Line.Trim.StartsWith('#INCLUDE') and (Pos('moon-', Line) > 0) then
+        Cfg.Add('#INCLUDE ' + LibDir + 'base.cfg')
+      else if not Line.Trim.StartsWith('-Fu') and not Line.Trim.StartsWith('-Fl') then
+        Cfg.Add(Line);
+    Cfg.SaveToFile(LibDir + 'static.cfg');
+  finally
+    Lines.Free;
+    Cfg.Free;
+  end;
+end;
+
+{ System-level units from the toolchain into lib\win64\base, then the platform's FPC units (source\rtl\fpc)
+  in one compiler run, with the options the toolchain builds its RTL with (source\rtl\fpc\fpc.cfg) }
+function BuildFpcRtl: Boolean;
+begin
+  var BaseDir := LibDir + 'base\';
+  ForceDirectories(BaseDir);
+  for var U in SystemLevelUnits do
+  begin
+    CopyFile(PChar(ToolchainUnits + 'rtl\' + U + '.ppu'), PChar(BaseDir + U + '.ppu'), False);
+    CopyFile(PChar(ToolchainUnits + 'rtl\' + U + '.o'), PChar(BaseDir + U + '.o'), False);
+    { the unit's import library (its DLL functions: sysinit's kernel32 calls) }
+    if FileExists(ToolchainUnits + 'rtl\libimp' + U + '.a') then
+      CopyFile(PChar(ToolchainUnits + 'rtl\libimp' + U + '.a'), PChar(BaseDir + 'libimp' + U + '.a'), False);
+  end;
+  WriteBaseCfg;
+  var FpcDir := PlatformDir + 'source\rtl\fpc\';
+  var Units := TStringList.Create;
+  var Paths := TStringList.Create;
+  var Driver := TStringList.Create;
+  try
+    Units.LoadFromFile(PlatformDir + 'tools\rtlimport\units.txt');
+    Paths.LoadFromFile(FpcDir + 'paths.txt');
+    Driver.Add('unit fpcrtl_all;');
+    Driver.Add('');
+    Driver.Add('{ lumi lib: every FPC unit of source\rtl\fpc, compiled in one run }');
+    Driver.Add('');
+    Driver.Add('interface');
+    Driver.Add('');
+    Driver.Add('uses');
+    var Names: TArray<string> := nil;
+    for var Line in Units do
+      if (Trim(Line) <> '') and not Line.StartsWith('#') then
+        Names := Names + ['  ' + Line.Split([#9])[0]];
+    Driver.Add(string.Join(','#10, Names) + ';');
+    Driver.Add('');
+    Driver.Add('implementation');
+    Driver.Add('');
+    Driver.Add('end.');
+    ForceDirectories(LibDir + 'fpc\');
+    Driver.SaveToFile(LibDir + 'fpc\fpcrtl_all.pas');
+    { their units in a folder of their own (base.cfg names it): a program that builds the platform's sources
+      itself (build-studio's static pilots) takes the RTL from there, not the platform's other ppus }
+    var OutDir := LibDir + 'fpc\';
+    ForceDirectories(OutDir);
+    var Args: TArray<string> := ['-n', '@' + FpcDir + 'fpc.cfg', '-Fu' + BaseDir, '-Fo' + ToolchainUnits + 'rtl',
+      '-Fl' + ToolchainUnits + 'libpcre', '-FU' + OutDir, '-FE' + OutDir, '-vq'];
+    for var P in Paths do
+      if Trim(P) <> '' then
+        Args := Args + ['-Fu' + FpcDir + Trim(P), '-Fi' + FpcDir + Trim(P)];
+    Args := Args + [LibDir + 'fpc\fpcrtl_all.pas'];
+    var Output: string;
+    var Code := RunTool(Compiler, Args, LibDir, Output);
+    Result := Code = 0;
+    if not Result then
+      for var Line in Output.Split([#10]) do
+        if (Pos('Error:', Line) > 0) or (Pos('Fatal:', Line) > 0) then
+          AddDiag(LibDir + 'fpc\fpcrtl_all.pas', 0, 0, 'error', 'LUMI0002', Trim(Line));
+  finally
+    Units.Free;
+    Paths.Free;
+    Driver.Free;
+  end;
 end;
 
 { file(line,col) Error: message  /  file(line) Fatal: message }
@@ -695,8 +809,11 @@ begin
   ClearDir(LibDir);
   ClearDir(RedistDir);
   Say('  lib: rtl, winapi, ui, data -> ' + LibDir);
+  { first the RTL above System: the FPC units the platform builds itself (source\rtl\fpc) }
+  Result := BuildFpcRtl;
+  if not Result then
+    Exit;
   { order: contained units without -FP, then the package, then the next one }
-  Result := True;
   { the platform's JSON and HTTP (source\net, rtl.dpk's units after the RTL's) and the Delphi-named
     Windows units they use (source\rtl\win); SC's sources name the RTL as Delphi does: net.cfg }
   for U in PackageUnits(RtlDir + '\rtl.dpk') do

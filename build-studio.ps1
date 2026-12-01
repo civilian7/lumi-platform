@@ -15,7 +15,6 @@ param(
 $ErrorActionPreference = 'Stop'
 $Root = $PSScriptRoot
 $Toolchain = if ($env:LUMI_TOOLCHAIN) { $env:LUMI_TOOLCHAIN } else { 'E:\ide\MoonCompiler\toolchain' }
-$Fpc = Join-Path $Toolchain 'bin\x86_64-win64\fpc.exe'
 $Studio = -not $Program
 if ($Studio) { $Program = Join-Path $Root 'source\ide\lumiStudio.dpr' }
 if (-not $Out) { $Out = if ($Studio) { Join-Path $Root 'lib\win64\studio' } else { Join-Path $Root ('out\studio-' + [IO.Path]::GetFileNameWithoutExtension($Program)) } }
@@ -24,7 +23,9 @@ $roots = @('vclcompat', 'net', 'ui', 'data', 'rtl', 'ToolsAPI', 'design', 'idect
 $roots += Get-ChildItem (Join-Path $Root 'source\sc') -Directory | Where-Object { $_.Name -notin 'lang' } | ForEach-Object FullName
 $dirs = foreach ($r in $roots) {
   $r
-  Get-ChildItem $r -Recurse -Directory | Where-Object { $_.FullName -notmatch '\\(Highlighters|res|lang|data|tools)(\\|$)' } | ForEach-Object FullName
+  # source\rtl\fpc: the FPC units are built by lumi lib with their own options (lib\win64\fpc, static.cfg);
+  # their sources on this path would be recompiled here with the SC profile's
+  Get-ChildItem $r -Recurse -Directory | Where-Object { $_.FullName -notmatch '\\(Highlighters|res|lang|data|tools)(\\|$)' -and $_.FullName -notmatch '\\rtl\\fpc(\\|$)' } | ForEach-Object FullName
 }
 # a fresh folder each time: an old ppu of the pinned memory manager crashes the compiler
 if (Test-Path $Out) { Remove-Item $Out -Recurse -Force }
@@ -42,7 +43,7 @@ if ($Packages) {
     Get-ChildItem $r -Recurse -Directory | Where-Object { $_.FullName -notmatch '\\(Highlighters|res|lang|data|tools)(\\|$)' } | ForEach-Object FullName
   }
   $lib = Join-Path $Root 'lib\win64'
-  $common = @('-n', "@$(Join-Path $Toolchain 'bin\x86_64-win64\moon-base.cfg')", "@$(Join-Path $Root 'platform.cfg')",
+  $common = @('-n', "@$(Join-Path $lib 'base.cfg')", "@$(Join-Path $Root 'platform.cfg')",
     "@$(Join-Path $lib 'packages.cfg')", "@$(Join-Path $Root 'source\net\net.cfg')") + $profile +
     ($pkgPaths | ForEach-Object { "-Fu$_"; "-Fi$_" }) + @("-Fi$(Join-Path $Root 'source')", "-Fu$lib", "-Fp$Out", "-FU$Out", "-FE$Out", '-vq')
   $studioPackages = @(
@@ -67,7 +68,10 @@ if ($Packages) {
     if ($log | Select-String -Pattern '(Error|Fatal):') { $log = @("[$($step.What)] did not build") + $log; break }
   }
 } else {
-  $log = & $Fpc @profile @paths "-Fi$(Join-Path $Root 'source')" "-FU$Out" "-FE$Out" $Program 2>&1 | ForEach-Object { "$_" }
+  # statically, on the platform's RTL (lumi lib's static.cfg: the toolchain's product configuration without
+  # its own RTL above System)
+  $Ppc = Join-Path $Toolchain 'bin\x86_64-win64\ppcx64.exe'
+  $log = & $Ppc -n "@$(Join-Path $Root 'lib\win64\static.cfg')" @profile @paths "-Fi$(Join-Path $Root 'source')" "-FU$Out" "-FE$Out" $Program 2>&1 | ForEach-Object { "$_" }
 }
 $errors = $log | Select-String -Pattern '(Error|Fatal):|did not build' | Select-Object -First 30 | ForEach-Object { $_.Line }
 $exe = Join-Path $Out ([IO.Path]::GetFileNameWithoutExtension($Program) + '.exe')

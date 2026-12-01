@@ -96,6 +96,20 @@ type
 
   { the inspector's event column for a designed form: the handler's name from the form file's
     event table (the designed form has no code to point at), typing a name makes that handler }
+  { StyleClass: the classes the project's style sheet (app.css) has, to pick from or type }
+  TStyleClassEditor = class(TSCInspectorEditor)
+  public
+    function GetEditKind: TSCInspectorEditKind; override;
+    procedure GetValues(AList: TStrings); override;
+  end;
+
+  { Style: its CSS declarations edited one a line (the ... button), kept as "a: b; c: d" }
+  TStyleTextEditor = class(TSCInspectorEditor)
+  public
+    function GetAttributes: TSCInspectorEditorAttributes; override;
+    function Edit: Boolean; override;
+  end;
+
   TDesignEventEditor = class(TSCMethodInspectorEditor)
   public
     function GetValueText: string; override;
@@ -6313,8 +6327,15 @@ end;
 
 procedure TIdeShell.InspectorEditorClass(ASender: TObject; AItem: TSCInspectorItem; var AClass: TSCInspectorEditorClass);
 begin
-  if (AItem.Kind = iikEvent) and (AItem.Instance is TComponent) and Assigned(DesignOf(TComponent(AItem.Instance))) then
-    AClass := TDesignEventEditor;
+  if not (AItem.Instance is TComponent) or (DesignOf(TComponent(AItem.Instance)) = nil) then
+    Exit;
+  if AItem.Kind = iikEvent then
+    AClass := TDesignEventEditor
+  { the platform's CSS: a class from the project's sheet, the control's own declarations }
+  else if (AItem.Instance is UI.Controls.TControl) and SameText(AItem.Name, 'StyleClass') then
+    AClass := TStyleClassEditor
+  else if (AItem.Instance is UI.Controls.TControl) and SameText(AItem.Name, 'Style') then
+    AClass := TStyleTextEditor;
 end;
 
 type
@@ -12073,6 +12094,101 @@ begin
   end;
 end;
 
+{ the class selectors (.name) a style sheet has, each once, in order }
+function StyleSheetClasses(const ACss: string): TArray<string>;
+begin
+  Result := nil;
+  var At := 1;
+  var InComment := False;
+  while At <= Length(ACss) do
+  begin
+    if InComment then
+    begin
+      if Copy(ACss, At, 2) = '*/' then
+      begin
+        InComment := False;
+        Inc(At);
+      end;
+      Inc(At);
+      Continue;
+    end;
+    if Copy(ACss, At, 2) = '/*' then
+    begin
+      InComment := True;
+      Inc(At, 2);
+      Continue;
+    end;
+    { a declaration block: its values (1.5em, url(a.b)) are not selectors }
+    if ACss[At] = '{' then
+    begin
+      var Close := Pos('}', ACss, At);
+      At := if Close = 0 then Length(ACss) + 1 else Close + 1;
+      Continue;
+    end;
+    if (ACss[At] = '.') and (At < Length(ACss)) and CharInSet(ACss[At + 1], ['A'..'Z', 'a'..'z', '_', '-']) then
+    begin
+      var Start := At + 1;
+      Inc(At);
+      while (At <= Length(ACss)) and CharInSet(ACss[At], ['A'..'Z', 'a'..'z', '0'..'9', '_', '-']) do
+        Inc(At);
+      var Name := Copy(ACss, Start, At - Start);
+      var Known := False;
+      for var Seen in Result do
+        Known := Known or (Seen = Name);
+      if not Known then
+        Result := Result + [Name];
+      Continue;
+    end;
+    Inc(At);
+  end;
+end;
+
+{ "a: b; c: d" to one declaration a line, and back }
+function StyleToLines(const AStyle: string): string;
+begin
+  var Lines: TArray<string> := nil;
+  for var Part in AStyle.Split([';']) do
+    if Trim(Part) <> '' then
+      Lines := Lines + [Trim(Part)];
+  Result := string.Join(sLineBreak, Lines);
+end;
+
+function LinesToStyle(const ALines: string): string;
+begin
+  var Parts: TArray<string> := nil;
+  for var Line in ALines.Replace(#13, '').Split([#10, ';']) do
+    if Trim(Line) <> '' then
+      Parts := Parts + [Trim(Line)];
+  Result := string.Join('; ', Parts);
+end;
+
+function TStyleClassEditor.GetEditKind: TSCInspectorEditKind;
+begin
+  Result := iekComboText;
+end;
+
+procedure TStyleClassEditor.GetValues(AList: TStrings);
+begin
+  var Shell := TIdeShell(Inspector.Owner);
+  if Shell.FFolder = '' then
+    Exit;
+  var Sheet := TPath.Combine(Shell.FFolder, 'app.css');
+  if FileExists(Sheet) then
+    for var Name in StyleSheetClasses(Shell.UnitText(Sheet)) do
+      AList.Add(Name);
+end;
+
+function TStyleTextEditor.GetAttributes: TSCInspectorEditorAttributes;
+begin
+  Result := inherited GetAttributes + [ieaDialog];
+end;
+
+function TStyleTextEditor.Edit: Boolean;
+begin
+  var Text := StyleToLines(GetValueText);
+  Result := SCInputQueryMulti(Item.Name, SRes(@SPromptStyle), Text) and SetValueText(LinesToStyle(Text));
+end;
+
 function TDesignEventEditor.GetEditKind: TSCInspectorEditKind;
 begin
   Result := iekComboText;
@@ -14361,6 +14477,13 @@ begin
         var Previewed := string.Join('|', Shell.ChangedLines('a' + sLineBreak + 'b' + sLineBreak + 'c', 'a' + sLineBreak + 'B' +
           sLineBreak + 'x' + sLineBreak + 'c'));
         Check('refactoring preview lines', Previewed = '    2 - b|    2 + B|    3 + x', Previewed);
+        { the style editors: the sheet's class names (not values, not comments), declarations a line each and back }
+        var SheetClasses := string.Join(',', StyleSheetClasses('/* .old */ .primary { color: red; width: 1.5em }' +
+          sLineBreak + 'Button.primary:hover, .danger-text { }'));
+        var StyleLines := StyleToLines('color: red; border-radius: 0;');
+        Check('style editors', (SheetClasses = 'primary,danger-text') and
+          (StyleLines = 'color: red' + sLineBreak + 'border-radius: 0') and (LinesToStyle(StyleLines) = 'color: red; border-radius: 0'),
+          SheetClasses + ' / ' + StyleLines.Replace(sLineBreak, '|'));
         { const parameters: the managed value parameters of the routine at the caret, in both headers }
         RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
           '  TLog = class' + sLineBreak + '    procedure Add(AText: string; ACount: Integer; var AOut: string; AItems: TArray<Integer>);' +

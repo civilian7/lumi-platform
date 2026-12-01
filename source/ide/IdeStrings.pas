@@ -75,6 +75,7 @@ resourcestring
   SPanelPositioner = '폼 위치 지정기';
   SRefactorPreview = '리팩터링 미리 보기';
   SMenuEncoding = '인코딩(&N)';
+  SPromptStyle = '선언(한 줄에 하나)';
   SGitMessage = '커밋 메시지';
   SGitCommitted = '커밋함: %s';
   SOptionsShowNonVisual = '비시각 컴포넌트 표시(&N)';
@@ -282,7 +283,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..247] of TSCResStringItem = (
+  IdeStringItems: array[0..248] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -342,6 +343,7 @@ const
     (Res: @SPanelPositioner; Name: 'SPanelPositioner'),
     (Res: @SRefactorPreview; Name: 'SRefactorPreview'),
     (Res: @SMenuEncoding; Name: 'SMenuEncoding'),
+    (Res: @SPromptStyle; Name: 'SPromptStyle'),
     (Res: @SGitMessage; Name: 'SGitMessage'),
     (Res: @SGitCommitted; Name: 'SGitCommitted'),
     (Res: @SOptionsShowNonVisual; Name: 'SOptionsShowNonVisual'),

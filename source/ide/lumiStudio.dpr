@@ -212,6 +212,10 @@ type
     procedure SetListPanelMenus;
     { breakpoints ("file|line") removed: from the debugger too while a program runs }
     procedure DeleteBreakpoints(const AKeys: TArray<string>);
+    function BreakpointEnabled(const AKey: string): Boolean;
+    { a breakpoint switched on or off (Delphi's Enabled): the debugger told while a program runs }
+    procedure SetBreakpointEnabled(const AKey: string; AEnabled: Boolean);
+    procedure BreakpointCheckClick(ASender: TObject; AIndex: Integer);
     { a tree panel's menu: Open (AOpen with the selected node) and Copy Path when its nodes are files, then the
       commands ACommands (the project manager's: d7studio's ProjPopup) }
     procedure SetTreePanelMenu(const AId: string; ATree: TTreeView; AOpen: TTreeNodeEvent;
@@ -343,6 +347,8 @@ type
     LastDebugError: string;
     { the breakpoints' conditions ("file|line=condition"), the Breakpoints panel; F4 before the program runs }
     BreakpointConditions: TStringList;
+    { the breakpoints switched off ("file|line"): kept in the list, not given to the debugger }
+    DisabledBreakpoints: TStringList;
     BreakpointList: TListBox;
     PendingRunTo: string;
     { git (status, diff, commit): the changes panel (checked files are committed), the repository's root, the
@@ -1076,8 +1082,12 @@ begin
   NewPanel('watches', Watches, BottomDock);
   WatchExpressions := TStringList.Create;
   BreakpointConditions := TStringList.Create;
+  DisabledBreakpoints := TStringList.Create;
   BreakpointList := TListBox.Create(Self);
   BreakpointList.OnDblClickItem := BreakpointDblClick;
+  { a box per breakpoint: on or off (Delphi's breakpoint list) }
+  BreakpointList.ShowCheckBoxes := True;
+  BreakpointList.OnCheckClick := BreakpointCheckClick;
   NewPanel('breakpoints', BreakpointList, BottomDock);
   GitPanel := TSCPanel.Create(Self);
   var GitBar := TSCPanel.Create(GitPanel);
@@ -5111,9 +5121,26 @@ begin
         begin
           BreakpointDblClick(BreakpointList, BreakpointList.SelectedIndex);
         end).Enabled := At >= 0;
+      var IsOn := (At >= 0) and (At < DebugBreakpoints.Count) and BreakpointEnabled(DebugBreakpoints[At]);
+      APopup.AddItem((if IsOn then #$2713 + ' ' else '    ') + SRes(@SMenuBreakEnabled), procedure(ASender: TObject)
+        begin
+          var Index := BreakpointList.SelectedIndex;
+          if (Index >= 0) and (Index < DebugBreakpoints.Count) then
+            SetBreakpointEnabled(DebugBreakpoints[Index], not BreakpointEnabled(DebugBreakpoints[Index]));
+        end).Enabled := At >= 0;
       APopup.AddSeparator;
       AddCommandItems(APopup, ['>' + PlainCaption(SRes(@SCmdRunAddBreakpoint)), 'run.addBreakpoint.source',
         'run.addBreakpoint.address', 'run.addBreakpoint.data', '<']);
+      APopup.AddItem(SRes(@SMenuEnableAll), procedure(ASender: TObject)
+        begin
+          for var Index := 0 to DebugBreakpoints.Count - 1 do
+            SetBreakpointEnabled(DebugBreakpoints[Index], True);
+        end).Enabled := DisabledBreakpoints.Count > 0;
+      APopup.AddItem(SRes(@SMenuDisableAll), procedure(ASender: TObject)
+        begin
+          for var Index := 0 to DebugBreakpoints.Count - 1 do
+            SetBreakpointEnabled(DebugBreakpoints[Index], False);
+        end).Enabled := DisabledBreakpoints.Count < DebugBreakpoints.Count;
       APopup.AddItem(SRes(@SMenuDeleteAll), procedure(ASender: TObject)
         begin
           var All: TArray<string> := nil;
@@ -9727,7 +9754,8 @@ begin
     begin
       { the breakpoints, then on }
       for var Key in DebugBreakpoints do
-        DebugSend(BreakpointCommand(Key));
+        if BreakpointEnabled(Key) then
+          DebugSend(BreakpointCommand(Key));
       if PendingRunTo <> '' then
         DebugSend(PendingRunTo)
       else
@@ -9916,7 +9944,11 @@ begin
   begin
     AUseColors := True;
     AForeground := System.UITypes.TColor($FFFFFF);
-    ABackground := System.UITypes.TColor($3030C8);
+    { switched off: grey }
+    if BreakpointEnabled(LowerCase(FileName) + '|' + IntToStr(ALine + 1)) then
+      ABackground := System.UITypes.TColor($3030C8)
+    else
+      ABackground := System.UITypes.TColor($909090);
   end;
 end;
 
@@ -10012,6 +10044,40 @@ begin
   Result := Result + '}';
 end;
 
+function TIdeShell.BreakpointEnabled(const AKey: string): Boolean;
+begin
+  Result := DisabledBreakpoints.IndexOf(AKey) < 0;
+end;
+
+procedure TIdeShell.SetBreakpointEnabled(const AKey: string; AEnabled: Boolean);
+begin
+  if (DebugBreakpoints.IndexOf(AKey) < 0) or (BreakpointEnabled(AKey) = AEnabled) then
+    Exit;
+  if AEnabled then
+    DisabledBreakpoints.Delete(DisabledBreakpoints.IndexOf(AKey))
+  else
+    DisabledBreakpoints.Add(AKey);
+  if DebugRunning then
+  begin
+    var Bar := Pos('|', AKey);
+    if AEnabled then
+      DebugSend(BreakpointCommand(AKey))
+    else
+      DebugSend('{"cmd":"clear","file":' + JsonQuote(ExtractFileName(Copy(AKey, 1, Bar - 1))) + ',"line":' +
+        Copy(AKey, Bar + 1, MaxInt) + '}');
+  end;
+  RefreshBreakpointList;
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+      Tabs.Pages[Index].Controls[0].Invalidate;
+end;
+
+procedure TIdeShell.BreakpointCheckClick(ASender: TObject; AIndex: Integer);
+begin
+  if (AIndex >= 0) and (AIndex < DebugBreakpoints.Count) then
+    SetBreakpointEnabled(DebugBreakpoints[AIndex], BreakpointList.Items[AIndex].Checked);
+end;
+
 procedure TIdeShell.DeleteBreakpoints(const AKeys: TArray<string>);
 begin
   for var Key in AKeys do
@@ -10020,6 +10086,8 @@ begin
     if Index < 0 then
       Continue;
     DebugBreakpoints.Delete(Index);
+    if DisabledBreakpoints.IndexOf(Key) >= 0 then
+      DisabledBreakpoints.Delete(DisabledBreakpoints.IndexOf(Key));
     BreakpointConditions.Values[Key] := '';
     if DebugRunning then
     begin
@@ -10047,7 +10115,7 @@ begin
       var Condition := BreakpointConditions.Values[Key];
       if Condition <> '' then
         Text := Text + '   ' + Condition;
-      BreakpointList.Items.Add(Text);
+      BreakpointList.Items.Add(Text).Checked := BreakpointEnabled(Key);
     end;
   finally
     BreakpointList.Items.EndUpdate;
@@ -12138,6 +12206,11 @@ begin
       Shell.DebugBreakpoints.Add('menu-test.pas|3');
       Shell.RefreshBreakpointList;
       var ListedWithIt := Shell.BreakpointList.Items.Count;
+      Shell.SetBreakpointEnabled('menu-test.pas|3', False);
+      var SwitchedOff := not Shell.BreakpointEnabled('menu-test.pas|3') and not Shell.BreakpointList.Items[ListedWithIt - 1].Checked;
+      Shell.SetBreakpointEnabled('menu-test.pas|3', True);
+      Check('breakpoints menu: switched off and on', SwitchedOff and Shell.BreakpointEnabled('menu-test.pas|3') and
+        Shell.BreakpointList.Items[ListedWithIt - 1].Checked, BoolToStr(SwitchedOff, True));
       Shell.DeleteBreakpoints(['menu-test.pas|3']);
       Check('breakpoints menu: delete', (ListedWithIt = BreakpointsBefore + 1) and
         (Shell.DebugBreakpoints.Count = BreakpointsBefore) and (Shell.BreakpointList.Items.Count = BreakpointsBefore),

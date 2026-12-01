@@ -655,6 +655,8 @@ type
     function FreeName(const APrefix, AExtension: string): string;
     { Delphi adds a new form to the project: the program's uses (and its form check) }
     procedure AddToProgram(const AUnitName: string);
+    { lumi.json's main: the program file ('' without a project) }
+    function ProjectMainFile: string;
     procedure ResetProgram;
     procedure WatchProgram;
     procedure UpdateStatus(Sender: TObject);
@@ -2091,8 +2093,100 @@ begin
   else if AId = 'file.exit' then Result := procedure begin Close; end
   else if AId = 'project.information' then Result := procedure begin ProjectInformationDialog; end
   else if AId = 'project.syntaxCheck' then Result := procedure begin SaveAll; BuildProject('check'); end
-  else if (AId = 'project.compile') or (AId = 'project.build') then
+  else if (AId = 'project.compile') or (AId = 'project.build') or (AId = 'project.compileAll') or
+    (AId = 'project.buildAll') then
+    { one project (no project groups yet): all of them is this one }
     Result := procedure begin SaveAll; BuildProject; end
+  { Delphi's Find References (Shift+Ctrl+Enter): the name at the caret as a whole word in the project's sources and
+    forms, into Search Results; Find Local References: the same in the file in front }
+  else if (AId = 'search.findReferences') or (AId = 'search.findLocalReferences') then
+    Result := procedure
+      begin
+        var Editor := ActiveEditor;
+        if (Editor = nil) or (Tabs.ActivePage = nil) then
+          Exit;
+        var Name := Editor.WordAtTextPosition(Editor.TextPosition);
+        if not IsValidIdent(Name) then
+          Exit;
+        if AId = 'search.findLocalReferences' then
+          FindInFiles('\b' + Name + '\b', ExtractFileName(Tabs.ActivePage.Hint), ExtractFilePath(Tabs.ActivePage.Hint),
+            False, True)
+        else if FFolder <> '' then
+          FindInFiles('\b' + Name + '\b', '*.pas;*.dpr;*.inc;*.form', FFolder, False, True);
+      end
+  { the project's program file (lumi.json's main) }
+  else if AId = 'project.viewSource' then
+    Result := procedure
+      begin
+        var Main := ProjectMainFile;
+        if FileExists(Main) then
+          OpenFile(Main);
+      end
+  { Delphi's Find Class (Ctrl+Alt+A): the project's types to pick from, then to the declaration }
+  else if AId = 'search.findClass' then
+    Result := procedure
+      begin
+        var Names: TArray<string> := nil;
+        var Places: TArray<TCodePlace> := nil;
+        for var Source in ProjectSources do
+          for var TypeNode in Outlines.Outline(Source.FileName, Source.Text).Types do
+            if TypeNode.Kind in [okClass, okRecord, okInterface] then
+            begin
+              var Place: TCodePlace;
+              Place.FileName := Source.FileName;
+              Place.Line := TypeNode.Line;
+              Place.Column := TypeNode.Column;
+              Names := Names + [TypeNode.Name + '  - ' + ExtractFileName(Source.FileName)];
+              Places := Places + [Place];
+            end;
+        var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdSearchFindClass)), Names);
+        if (Chosen >= 0) and (Chosen <= High(Places)) then
+          GoToPlace(Places[Chosen]);
+      end
+  { Delphi's Use Unit (Alt+F11): a project unit to pick, into the unit in front's uses }
+  else if AId = 'file.useUnit' then
+    Result := procedure
+      begin
+        var Editor := ActiveEditor;
+        if (Editor = nil) or (Tabs.ActivePage = nil) then
+          Exit;
+        var Units: TArray<string> := nil;
+        for var UnitFile in ProjectUnits do
+          if not SameText(UnitFile, Tabs.ActivePage.Hint) then
+            Units := Units + [ChangeFileExt(ExtractFileName(UnitFile), '')];
+        var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdFileUseUnit)), Units);
+        if (Chosen >= 0) and (Chosen <= High(Units)) then
+          AddUsesUnit(Editor, Units[Chosen]);
+      end
+  { the next editor tab (Delphi's Next Window), and the list of them (Window List, Alt+0) }
+  else if AId = 'window.next' then
+    Result := procedure
+      begin
+        if Tabs.PageCount < 2 then
+          Exit;
+        var Current := 0;
+        for var Index := 0 to Tabs.PageCount - 1 do
+          if Tabs.Pages[Index] = Tabs.ActivePage then
+            Current := Index;
+        Tabs.ActivePage := Tabs.Pages[(Current + 1) mod Tabs.PageCount];
+      end
+  else if (AId = 'window.list') or (AId = 'view.windowList') then
+    Result := procedure
+      begin
+        var Captions: TArray<string> := nil;
+        for var Index := 0 to Tabs.PageCount - 1 do
+          Captions := Captions + [Tabs.Pages[Index].Caption];
+        var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdWindowList)), Captions);
+        if (Chosen >= 0) and (Chosen < Tabs.PageCount) then
+          Tabs.ActivePage := Tabs.Pages[Chosen];
+      end
+  { About: the program, its file and when it was built (no version scheme yet) }
+  else if AId = 'help.about' then
+    Result := procedure
+      begin
+        var Built := FormatDateTime('yyyy-mm-dd hh:nn', TFile.GetLastWriteTime(ParamStr(0)));
+        UI.Dialogs.ShowMessageBox('lumiStudio' + sLineBreak + sLineBreak + ParamStr(0) + sLineBreak + Built);
+      end
   else if AId = 'run.run' then
     { Delphi's F9: under the debugger (paused: on) }
     Result := procedure begin DebugRun; end
@@ -7458,6 +7552,20 @@ end;
 { the project's program (lumi.json "main"): AUnitName in its uses, UI.FormFile too,
   and the form check at the start of its block (the build runs the program with
   --formcheck: it checks its forms and does nothing else) }
+function TIdeShell.ProjectMainFile: string;
+begin
+  Result := '';
+  var ProjectFile := IncludeTrailingPathDelimiter(FFolder) + 'lumi.json';
+  if (FFolder = '') or not FileExists(ProjectFile) then
+    Exit;
+  var Project := TJsonObject.Parse(TFile.ReadAllText(ProjectFile, TEncoding.UTF8)) as TJsonObject;
+  try
+    Result := IncludeTrailingPathDelimiter(FFolder) + Project.S['main'];
+  finally
+    Project.Free;
+  end;
+end;
+
 procedure TIdeShell.AddToProgram(const AUnitName: string);
 begin
   var ProjectFile := IncludeTrailingPathDelimiter(FFolder) + 'lumi.json';
@@ -14068,6 +14176,13 @@ begin
       MenuEditor.Lines.Encoding := EncodingBefore;
       MenuEditor.Modified := False;
       Check('editor: encoding', (EncodedAs = 'UTF-16 LE') and EncodingTitle.StartsWith(#$2713), EncodedAs + ' / ' + EncodingTitle);
+      { Find References: the name at the caret, whole words, into Search Results }
+      MenuEditor.TextPosition := GetPosition(1, 0);
+      var ReferenceName := MenuEditor.WordAtTextPosition(MenuEditor.TextPosition);
+      ExecuteCommand('search.findLocalReferences');
+      var LocalFound := Length(Shell.FoundAt);
+      Check('find references', IsValidIdent(ReferenceName) and (LocalFound >= 1),
+        Format('%s: %d', [ReferenceName, LocalFound]));
       { View > Sticky Scroll: the editor gets one, then not }
       ExecuteCommand('view.stickyScroll');
       var StickyMade := MenuEditor.FindComponent('StickyScroll') is TSCStickyScroll;

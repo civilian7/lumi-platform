@@ -742,6 +742,11 @@ type
   public
     { the design the palette adds to and the structure shows: the last one used }
     LastDesign: TDesign;
+    { the designer menu shown last: freed when the next one is made (it was made at every right click and only
+      went with the IDE) }
+    DesignPopup: TSCPopupMenu;
+    { where it was asked for (screen pixels): a test checks the designer's point against the press }
+    DesignPopupAt: TPoint;
     { the component classes a form file can use (UI.FormFile's registry) }
     procedure FillPalette;
     { the palette: Enter or a double click adds the class to the form (Delphi) }
@@ -3573,7 +3578,10 @@ end;
 
 procedure TIdeShell.DesignContextMenu(AScreenX, AScreenY: Integer);
 begin
+  FreeAndNil(DesignPopup);
+  DesignPopupAt := Point(AScreenX, AScreenY);
   var Popup := TSCPopupMenu.Create(Self);
+  DesignPopup := Popup;
   { the selected component's verbs first, as Delphi's }
   if Assigned(ActiveDesign) then
   begin
@@ -11318,6 +11326,29 @@ begin
       SendMessage(Shell.Handle, WM_LBUTTONDOWN, MK_LBUTTON, ClickAt);
       SendMessage(Shell.Handle, WM_LBUTTONUP, 0, ClickAt);
       var Placed := NewDesign.Surface.FindComponent('Edit1');
+      { the right button on the form: the designer menu opens where it was pressed (the form has no window: the
+        IDE's window gets the press, the designer the point) }
+      var MenuOpenedAt := Default(TRect);
+      var DesignMenuOpened := False;
+      UI.Forms.Queue(procedure
+        begin
+          DesignMenuOpened := HasActivePopup;
+          MenuOpenedAt := ActivePopupScreenRect;
+          CloseAllBarPopups;
+        end);
+      var RightAt := NewDesign.Surface.PixelsToScreen(Point(300, 250));
+      var RightClient := RightAt;
+      Winapi.Windows.ScreenToClient(Shell.Handle, RightClient);
+      var RightParam := LPARAM(Word(RightClient.X) or (Cardinal(Word(RightClient.Y)) shl 16));
+      SendMessage(Shell.Handle, WM_RBUTTONDOWN, MK_RBUTTON, RightParam);
+      SendMessage(Shell.Handle, WM_RBUTTONUP, 0, RightParam);
+      Pump;
+      { asked for where it was pressed (the menu itself is then kept on the monitor: an unattended run's window is
+        off it, so the menu's own place is not the point here) }
+      Check('designer menu on the right button', DesignMenuOpened and (Abs(Shell.DesignPopupAt.X - RightAt.X) <= 2) and
+        (Abs(Shell.DesignPopupAt.Y - RightAt.Y) <= 2) and Assigned(Shell.DesignPopup) and not HasActivePopup,
+        Format('opened=%s asked at %d,%d (pressed %d,%d), shown at %d,%d', [BoolToStr(DesignMenuOpened, True),
+          Shell.DesignPopupAt.X, Shell.DesignPopupAt.Y, RightAt.X, RightAt.Y, MenuOpenedAt.Left, MenuOpenedAt.Top]));
       Check('palette: click to place', Assigned(Placed) and (UI.Controls.TControl(Placed).Left = 120) and
         (UI.StdCtrls.TEdit(Placed).Text = 'Edit1') and (NewDesign.Designer.PlaceClass = nil), 'Edit1 at 120,200');
       { the inspector's instance list: the form and its components; choosing one selects it }

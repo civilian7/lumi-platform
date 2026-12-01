@@ -69,6 +69,9 @@ var
 /// </summary>
 function ActivePopupsShownInside: Boolean;
 
+/// <summary>맨 위(처음 연) 팝업의 화면 사각형. 열린 것이 없으면 빈 사각형(시험·진단용).</summary>
+function ActivePopupScreenRect: TRect;
+
 var
   /// <summary>
   ///   메뉴바 추적 콜백. True를 반환하면 팝업을 닫습니다.
@@ -327,6 +330,13 @@ begin
   finally
     LWnd.Free;
   end;
+end;
+
+function ActivePopupScreenRect: TRect;
+begin
+  Result := Default(TRect);
+  if (GActivePopups <> nil) and (GActivePopups.Count > 0) then
+    Result := GActivePopups[0].ScreenRect;
 end;
 
 function ActivePopupsShownInside: Boolean;

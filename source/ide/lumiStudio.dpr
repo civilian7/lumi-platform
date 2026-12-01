@@ -657,6 +657,9 @@ type
     procedure AddToProgram(const AUnitName: string);
     { lumi.json's main: the program file ('' without a project) }
     function ProjectMainFile: string;
+    { Run > Parameters: the program's command line, kept in lumi.json ("runParameters") }
+    function RunParameters: string;
+    procedure SetRunParameters(const AText: string);
     procedure ResetProgram;
     procedure WatchProgram;
     procedure UpdateStatus(Sender: TObject);
@@ -2115,6 +2118,13 @@ begin
           FindInFiles('\b' + Name + '\b', '*.pas;*.dpr;*.inc;*.form', FFolder, False, True);
       end
   { the project's program file (lumi.json's main) }
+  else if AId = 'run.parameters' then
+    Result := procedure
+      begin
+        var Text := RunParameters;
+        if SCInputQuery(PlainCaption(SRes(@SCmdRunParameters)), SRes(@SPromptRunParameters), Text) then
+          SetRunParameters(Text);
+      end
   else if AId = 'project.viewSource' then
     Result := procedure
       begin
@@ -7566,6 +7576,74 @@ begin
   end;
 end;
 
+function TIdeShell.RunParameters: string;
+begin
+  Result := '';
+  var ProjectFile := IncludeTrailingPathDelimiter(FFolder) + 'lumi.json';
+  if (FFolder = '') or not FileExists(ProjectFile) then
+    Exit;
+  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Exit;
+  try
+    if Doc.Contains('runParameters') then
+      Result := Doc.S['runParameters'];
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeShell.SetRunParameters(const AText: string);
+begin
+  var ProjectFile := IncludeTrailingPathDelimiter(FFolder) + 'lumi.json';
+  if (FFolder = '') or not FileExists(ProjectFile) then
+    Exit;
+  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Exit;
+  try
+    if Trim(AText) = '' then
+    begin
+      if Doc.Contains('runParameters') then
+        Doc.Remove('runParameters');
+    end
+    else
+      Doc.S['runParameters'] := Trim(AText);
+    TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
+end;
+
+{ a command line's arguments: split at spaces, "a b" one argument }
+function SplitArguments(const AText: string): TArray<string>;
+begin
+  Result := nil;
+  var Current := '';
+  var Quoted := False;
+  var Started := False;
+  for var Ch in AText do
+    if Ch = '"' then
+    begin
+      Quoted := not Quoted;
+      Started := True;
+    end
+    else if (Ch = ' ') and not Quoted then
+    begin
+      if Started then
+        Result := Result + [Current];
+      Current := '';
+      Started := False;
+    end
+    else
+    begin
+      Current := Current + Ch;
+      Started := True;
+    end;
+  if Started then
+    Result := Result + [Current];
+end;
+
 procedure TIdeShell.AddToProgram(const AUnitName: string);
 begin
   var ProjectFile := IncludeTrailingPathDelimiter(FFolder) + 'lumi.json';
@@ -11482,6 +11560,9 @@ begin
   ModuleList.Items.Clear;
   Debugger.Parameters.Add('run');
   Debugger.Parameters.Add(LastOutput);
+  { the program's own arguments after it (lumidbg run <program> <arguments>) }
+  for var Argument in SplitArguments(RunParameters) do
+    Debugger.Parameters.Add(Argument);
   Debugger.Options := [poUsePipes, poNoConsole];
   Debugger.Execute;
   { its events, line by line, to the timer }
@@ -13122,6 +13203,8 @@ begin
     Exit;
   Running := TProcess.Create(nil);
   Running.Executable := LastOutput;
+  for var Argument in SplitArguments(RunParameters) do
+    Running.Parameters.Add(Argument);
   Running.CurrentDirectory := ExtractFilePath(LastOutput);
   Running.Options := [];
   Running.Execute;
@@ -14176,6 +14259,14 @@ begin
       MenuEditor.Lines.Encoding := EncodingBefore;
       MenuEditor.Modified := False;
       Check('editor: encoding', (EncodedAs = 'UTF-16 LE') and EncodingTitle.StartsWith(#$2713), EncodedAs + ' / ' + EncodingTitle);
+      { Run > Parameters: kept in lumi.json, split as a command line }
+      var ParametersBefore := Shell.RunParameters;
+      Shell.SetRunParameters('-v "a b" c');
+      var ParametersKept := Shell.RunParameters;
+      var Split := string.Join('|', SplitArguments(ParametersKept));
+      Shell.SetRunParameters(ParametersBefore);
+      Check('run parameters', (ParametersKept = '-v "a b" c') and (Split = '-v|a b|c') and (Shell.RunParameters = ParametersBefore),
+        ParametersKept + ' / ' + Split);
       { Find References: the name at the caret, whole words, into Search Results }
       MenuEditor.TextPosition := GetPosition(1, 0);
       var ReferenceName := MenuEditor.WordAtTextPosition(MenuEditor.TextPosition);

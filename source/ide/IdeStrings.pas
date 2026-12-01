@@ -77,6 +77,7 @@ resourcestring
   SMenuEncoding = '인코딩(&N)';
   SPromptStyle = '선언(한 줄에 하나)';
   SCodeLensReferences = '참조 %d개';
+  SPromptRunParameters = '명령줄 인자';
   SGitMessage = '커밋 메시지';
   SGitCommitted = '커밋함: %s';
   SOptionsShowNonVisual = '비시각 컴포넌트 표시(&N)';
@@ -284,7 +285,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..249] of TSCResStringItem = (
+  IdeStringItems: array[0..250] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -346,6 +347,7 @@ const
     (Res: @SMenuEncoding; Name: 'SMenuEncoding'),
     (Res: @SPromptStyle; Name: 'SPromptStyle'),
     (Res: @SCodeLensReferences; Name: 'SCodeLensReferences'),
+    (Res: @SPromptRunParameters; Name: 'SPromptRunParameters'),
     (Res: @SGitMessage; Name: 'SGitMessage'),
     (Res: @SGitCommitted; Name: 'SGitCommitted'),
     (Res: @SOptionsShowNonVisual; Name: 'SOptionsShowNonVisual'),

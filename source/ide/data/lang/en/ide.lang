@@ -60,6 +60,7 @@ IdeStrings.SRefactorPreview=Refactoring Preview
 IdeStrings.SMenuEncoding=E&ncoding
 IdeStrings.SPromptStyle=Declarations (one a line)
 IdeStrings.SCodeLensReferences=%d references
+IdeStrings.SPromptRunParameters=Command line arguments
 IdeStrings.SGitMessage=Commit message
 IdeStrings.SGitCommitted=Committed: %s
 IdeStrings.SOptionsShowNonVisual=Show &non-visual components

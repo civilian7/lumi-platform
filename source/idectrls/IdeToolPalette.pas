@@ -26,6 +26,9 @@ type
   TIdePaletteMenuEvent = procedure(ASender: TObject; AX, AY: Integer) of object;
 
   TIdeToolPalette = class(TScrollControl)
+  public const
+    { Delphi's name for it }
+    FavoritesPage = 'Favorites';
   private type
     TRow = record
       IsPage: Boolean;
@@ -38,6 +41,7 @@ type
     FFolded: TStringList;         // pages folded by the user
     FRecent: TStringList;         // class names, the last used first
     FCounts: TStringList;         // class name=times used
+    FFavorites: TStringList;      // class names the user marked (Delphi's Favorites page, first)
     FOnMenu: TIdePaletteMenuEvent;
     FRows: TArray<TRow>;
     FSelected: Integer;
@@ -52,6 +56,8 @@ type
     procedure SetUsageText(const AValue: string);
     function GetRecentText: string;
     procedure SetRecentText(const AValue: string);
+    function GetFavoritesText: string;
+    procedure SetFavoritesText(const AValue: string);
     function IconFor(AClass: TClass): TSvgIcon;
     procedure SetFilter(const AValue: string);
     procedure SetSort(AValue: TIdePaletteSort);
@@ -83,6 +89,12 @@ type
       open API }
     function VisibleNames: TArray<string>;
     procedure FoldPage(const APage: string; AFolded: Boolean);
+    { the pages (categories) in palette order, Favorites first when it has any }
+    function PageNames: TArray<string>;
+    { Delphi's Jump to Category: the page unfolded, its row chosen and shown }
+    procedure JumpToPage(const APage: string);
+    function IsFavorite(AClass: TClass): Boolean;
+    procedure SetFavorite(AClass: TClass; AFavorite: Boolean);
     property Filter: string read FFilter write SetFilter;
     property Sort: TIdePaletteSort read FSort write SetSort;
     property SelectedClass: TClass read GetSelectedClass;
@@ -93,6 +105,8 @@ type
     { what was used, for the next start: "TButton=12,TLabel=3" and the recent ones "TButton,TLabel" }
     property UsageText: string read GetUsageText write SetUsageText;
     property RecentText: string read GetRecentText write SetRecentText;
+    { the favorites, kept with the IDE's settings }
+    property FavoritesText: string read GetFavoritesText write SetFavoritesText;
   end;
 
 implementation
@@ -139,6 +153,7 @@ begin
   FFolded := TStringList.Create;
   FRecent := TStringList.Create;
   FCounts := TStringList.Create;
+  FFavorites := TStringList.Create;
   FIcons := TObjectDictionary<TClass, TSvgIcon>.Create([doOwnsValues]);
   FSelected := -1;
 end;
@@ -149,6 +164,7 @@ begin
   FFolded.Free;
   FCounts.Free;
   FRecent.Free;
+  FFavorites.Free;
   FIcons.Free;
   inherited Destroy;
 end;
@@ -339,6 +355,24 @@ begin
       AddClass(ItemClass);
   end
   else
+  begin
+    { Favorites first (Delphi's), the components in the order they were marked }
+    if FFavorites.Count > 0 then
+    begin
+      var Row := Default(TRow);
+      Row.IsPage := True;
+      Row.Page := FavoritesPage;
+      FRows := FRows + [Row];
+      if FFolded.IndexOf(FavoritesPage) < 0 then
+        for var ItemClass in FClasses do
+          if FFavorites.IndexOf(ItemClass.ClassName) >= 0 then
+          begin
+            var Favorite := Default(TRow);
+            Favorite.ItemClass := ItemClass;
+            Favorite.Page := FavoritesPage;
+            FRows := FRows + [Favorite];
+          end;
+    end;
     for var Page in FPages do
     begin
       if Page.StartsWith(#1) then
@@ -356,6 +390,7 @@ begin
       for var ItemClass in Ordered(OnPage) do
         AddClass(ItemClass);
     end;
+  end;
   { the same component stays selected; else the first component }
   FSelected := -1;
   for var Index := 0 to High(FRows) do
@@ -368,6 +403,58 @@ begin
     FSelected := 0;
   SetContentSize(ClientWidth, FilterHeight + Length(FRows) * RowHeight);
   Invalidate;
+end;
+
+function TIdeToolPalette.PageNames: TArray<string>;
+begin
+  Result := nil;
+  if FFavorites.Count > 0 then
+    Result := [FavoritesPage];
+  for var Page in FPages do
+    if not Page.StartsWith(#1) then
+      Result := Result + [Page];
+end;
+
+procedure TIdeToolPalette.JumpToPage(const APage: string);
+begin
+  if FFilter <> '' then
+    SetFilter('');
+  if FFolded.IndexOf(APage) >= 0 then
+    FoldPage(APage, False);
+  for var Index := 0 to High(FRows) do
+    if FRows[Index].IsPage and (FRows[Index].Page = APage) then
+    begin
+      SelectRow(Index);
+      RevealRow(Index);
+      Exit;
+    end;
+end;
+
+function TIdeToolPalette.IsFavorite(AClass: TClass): Boolean;
+begin
+  Result := Assigned(AClass) and (FFavorites.IndexOf(AClass.ClassName) >= 0);
+end;
+
+procedure TIdeToolPalette.SetFavorite(AClass: TClass; AFavorite: Boolean);
+begin
+  if (AClass = nil) or (IsFavorite(AClass) = AFavorite) then
+    Exit;
+  if AFavorite then
+    FFavorites.Add(AClass.ClassName)
+  else
+    FFavorites.Delete(FFavorites.IndexOf(AClass.ClassName));
+  Rebuild;
+end;
+
+function TIdeToolPalette.GetFavoritesText: string;
+begin
+  Result := FFavorites.CommaText;
+end;
+
+procedure TIdeToolPalette.SetFavoritesText(const AValue: string);
+begin
+  FFavorites.CommaText := AValue;
+  Rebuild;
 end;
 
 function TIdeToolPalette.VisibleNames: TArray<string>;
@@ -488,7 +575,15 @@ begin
   { the right button: the row is chosen (the list's own MouseDown); the menu opens on its release (the context
     menu path, as Windows does): the palette's dock panel shows its menu }
   if AButton = mbRight then
+  begin
+    var RightRow := RowAt(AY);
+    if (RightRow >= 0) and not FRows[RightRow].IsPage then
+    begin
+      FSelected := RightRow;
+      Invalidate;
+    end;
     Exit;
+  end;
   if CanFocus and not Focused then
     SetFocus;
   var Index := RowAt(AY);

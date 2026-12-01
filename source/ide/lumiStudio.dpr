@@ -62,7 +62,7 @@ type
     ShowNonVisual: Boolean;
     { the palette's sort (TIdePaletteSort) and what was used: its counts and the recent ones }
     PaletteSort: Integer;
-    PaletteUsage, PaletteRecent: string;
+    PaletteUsage, PaletteRecent, PaletteFavorites: string;
     { the tool bar's buttons left out: ids, "bar:<name>" for a whole bar (comma separated) }
     HiddenTools: string;
     class function Defaults: TIdeOptions; static;
@@ -2805,6 +2805,7 @@ procedure TIdeShell.KeepPaletteUsage;
 begin
   Options.PaletteUsage := Palette.UsageText;
   Options.PaletteRecent := Palette.RecentText;
+  Options.PaletteFavorites := Palette.FavoritesText;
   SaveOptions;
 end;
 procedure TIdeShell.ChooseFolder;
@@ -3155,7 +3156,7 @@ end;
 function TIdeOptions.ToJson: string;
 begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
-    'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent,
+    'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites,
     'hiddenTools', HiddenTools]);
   try
     Result := Doc.ToJSON(False);
@@ -3187,6 +3188,7 @@ begin
       Result.PaletteUsage := Doc.S['paletteUsage'];
     if Doc.Contains('paletteRecent') then
       Result.PaletteRecent := Doc.S['paletteRecent'];
+      Result.PaletteFavorites := Doc.S['paletteFavorites'];
     if Doc.Contains('hiddenTools') then
       Result.HiddenTools := Doc.S['hiddenTools'];
   finally
@@ -4112,6 +4114,7 @@ begin
   { what the palette learned before }
   Palette.UsageText := Options.PaletteUsage;
   Palette.RecentText := Options.PaletteRecent;
+  Palette.FavoritesText := Options.PaletteFavorites;
   Palette.Sort := TIdePaletteSort(Options.PaletteSort);
 end;
 
@@ -5826,6 +5829,21 @@ begin
     begin
       PalettePlace(Palette, Palette.SelectedClass);
     end).Enabled := Assigned(Palette.SelectedClass) and Assigned(LastDesign);
+  { Jump to Category >: the pages }
+  var Jump := APopup.AddSubmenu(SRes(@SMenuJumpToCategory));
+  for var PageName in Palette.PageNames do
+  begin
+    var Page := PageName;
+    Jump.AddItem(Page, procedure(ASender: TObject) begin Palette.JumpToPage(Page); end);
+  end;
+  { Add to Favorites (or Remove, on one that is) }
+  var Chosen := Palette.SelectedClass;
+  APopup.AddItem(SRes(if Palette.IsFavorite(Chosen) then @SMenuRemoveFavorite else @SMenuAddFavorite),
+    procedure(ASender: TObject)
+    begin
+      Palette.SetFavorite(Chosen, not Palette.IsFavorite(Chosen));
+    end).Enabled := Assigned(Chosen);
+  APopup.AddSeparator;
   var Sorting := APopup.AddSubmenu(SRes(@SPaletteSort));
   var Titles := [SRes(@SPaletteSortPalette), SRes(@SPaletteSortName), SRes(@SPaletteSortRecent),
     SRes(@SPaletteSortMostUsed)];
@@ -12243,6 +12261,15 @@ begin
       SendMessage(Shell.Handle, WM_RBUTTONDOWN, MK_RBUTTON, PaletteParam);
       SendMessage(Shell.Handle, WM_RBUTTONUP, 0, PaletteParam);
       Pump;
+      { Favorites: a page of its own, first; Jump to Category }
+      Shell.Palette.SetFavorite(UI.StdCtrls.TButton, True);
+      var FavoritePages := Shell.Palette.PageNames;
+      var FavoriteRows := string.Join(' ', Shell.Palette.VisibleNames);
+      Shell.Palette.SetFavorite(UI.StdCtrls.TButton, False);
+      Shell.Palette.JumpToPage('Additional');
+      Check('palette: favorites and jump to category', (Length(FavoritePages) > 1) and
+        (FavoritePages[0] = TIdeToolPalette.FavoritesPage) and FavoriteRows.StartsWith('[Favorites] TButton') and
+        not Shell.Palette.IsFavorite(UI.StdCtrls.TButton), FavoriteRows);
       Check('palette menu on the right button (on its release)', PaletteMenuFor = 'palette|' + SRes(@SMenuAddToForm),
         PaletteMenuFor);
       Check('project manager menu on the right button', (TreeMenuFor = 'project') and

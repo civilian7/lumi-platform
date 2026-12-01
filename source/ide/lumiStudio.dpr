@@ -210,6 +210,8 @@ type
     procedure SetListPanelMenu(const AId: string; AList: TListBox; AOpen: TListBoxItemEvent; AClear: Boolean;
       const ACommands: TArray<string> = nil);
     procedure SetListPanelMenus;
+    { breakpoints ("file|line") removed: from the debugger too while a program runs }
+    procedure DeleteBreakpoints(const AKeys: TArray<string>);
     { a tree panel's menu: Open (AOpen with the selected node) and Copy Path when its nodes are files, then the
       commands ACommands (the project manager's: d7studio's ProjPopup) }
     procedure SetTreePanelMenu(const AId: string; ATree: TTreeView; AOpen: TTreeNodeEvent;
@@ -4799,9 +4801,74 @@ begin
   SetListPanelMenu('events', EventLog, nil, True);
   SetListPanelMenu('callstack', CallStack, CallStackDblClick, False, ['run.inspect']);
   SetListPanelMenu('locals', LocalVariables, nil, False, ['run.inspect', 'run.evaluate']);
-  SetListPanelMenu('watches', Watches, WatchDblClick, False, ['run.addWatch']);
-  SetListPanelMenu('breakpoints', BreakpointList, BreakpointDblClick, False,
-    ['run.addBreakpoint.source', 'run.addBreakpoint.address', 'run.addBreakpoint.data']);
+  { Watches (d7studio's WatchPopup): Edit Watch, Add Watch, Delete, Delete All, Copy }
+  SetPanelMenu('watches', procedure(APopup: TSCPopupMenu)
+    begin
+      var At := Watches.SelectedIndex;
+      APopup.AddItem(SRes(@SMenuEditWatch), procedure(ASender: TObject)
+        begin
+          WatchDblClick(Watches, Watches.SelectedIndex);
+        end).Enabled := At >= 0;
+      AddCommandItems(APopup, ['run.addWatch']);
+      APopup.AddSeparator;
+      APopup.AddItem(SRes(@SMenuDeleteItem), procedure(ASender: TObject)
+        begin
+          if (Watches.SelectedIndex >= 0) and (Watches.SelectedIndex < WatchExpressions.Count) then
+          begin
+            WatchExpressions.Delete(Watches.SelectedIndex);
+            RefreshWatches;
+          end;
+        end).Enabled := At >= 0;
+      APopup.AddItem(SRes(@SMenuDeleteAll), procedure(ASender: TObject)
+        begin
+          WatchExpressions.Clear;
+          RefreshWatches;
+        end).Enabled := WatchExpressions.Count > 0;
+      APopup.AddSeparator;
+      APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
+        begin
+          if Watches.SelectedIndex >= 0 then
+            UI.Clipboard.Clipboard.AsText := Watches.Items[Watches.SelectedIndex].Caption;
+        end).Enabled := At >= 0;
+    end);
+  { Breakpoints (d7studio's BreakItemPopup and BreakPopup): View Source, Delete, Properties (the condition), Add >,
+    Delete All }
+  SetPanelMenu('breakpoints', procedure(APopup: TSCPopupMenu)
+    begin
+      var At := BreakpointList.SelectedIndex;
+      APopup.AddItem(SRes(@SMenuViewSource), procedure(ASender: TObject)
+        begin
+          var Index := BreakpointList.SelectedIndex;
+          if (Index < 0) or (Index >= DebugBreakpoints.Count) then
+            Exit;
+          var Key := DebugBreakpoints[Index];
+          var Place := Default(TCodePlace);
+          Place.FileName := Copy(Key, 1, Pos('|', Key) - 1);
+          Place.Line := StrToIntDef(Copy(Key, Pos('|', Key) + 1, MaxInt), 1);
+          Place.Column := 1;
+          GoToPlace(Place);
+        end).Enabled := At >= 0;
+      APopup.AddItem(SRes(@SMenuDeleteItem), procedure(ASender: TObject)
+        begin
+          var Index := BreakpointList.SelectedIndex;
+          if (Index >= 0) and (Index < DebugBreakpoints.Count) then
+            DeleteBreakpoints([DebugBreakpoints[Index]]);
+        end).Enabled := At >= 0;
+      APopup.AddItem(SRes(@SMenuItemProperties), procedure(ASender: TObject)
+        begin
+          BreakpointDblClick(BreakpointList, BreakpointList.SelectedIndex);
+        end).Enabled := At >= 0;
+      APopup.AddSeparator;
+      AddCommandItems(APopup, ['>' + PlainCaption(SRes(@SCmdRunAddBreakpoint)), 'run.addBreakpoint.source',
+        'run.addBreakpoint.address', 'run.addBreakpoint.data', '<']);
+      APopup.AddItem(SRes(@SMenuDeleteAll), procedure(ASender: TObject)
+        begin
+          var All: TArray<string> := nil;
+          for var Key in DebugBreakpoints do
+            All := All + [Key];
+          DeleteBreakpoints(All);
+        end).Enabled := DebugBreakpoints.Count > 0;
+    end);
 end;
 
 function TIdeShell.PanelById(const AId: string): TDockPanel;
@@ -9687,6 +9754,29 @@ begin
   Result := Result + '}';
 end;
 
+procedure TIdeShell.DeleteBreakpoints(const AKeys: TArray<string>);
+begin
+  for var Key in AKeys do
+  begin
+    var Index := DebugBreakpoints.IndexOf(Key);
+    if Index < 0 then
+      Continue;
+    DebugBreakpoints.Delete(Index);
+    BreakpointConditions.Values[Key] := '';
+    if DebugRunning then
+    begin
+      var Bar := Pos('|', Key);
+      DebugSend('{"cmd":"clear","file":' + JsonQuote(ExtractFileName(Copy(Key, 1, Bar - 1))) + ',"line":' +
+        Copy(Key, Bar + 1, MaxInt) + '}');
+    end;
+  end;
+  RefreshBreakpointList;
+  { the gutter marks }
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+      Tabs.Pages[Index].Controls[0].Invalidate;
+end;
+
 procedure TIdeShell.RefreshBreakpointList;
 begin
   BreakpointList.Items.BeginUpdate;
@@ -11738,6 +11828,15 @@ begin
       Check('inspector menu on the right button', InspectorMenuFor = 'inspector|' + SRes(@SMenuArrange), InspectorMenuFor);
       Check('project manager menu on the right button', (TreeMenuFor = 'project') and
         (TreeMenuFirst = SRes(@SMenuOpenItem)), TreeMenuFor + ' ' + TreeMenuFirst);
+      { the breakpoints menu's Delete: off the list }
+      var BreakpointsBefore := Shell.DebugBreakpoints.Count;
+      Shell.DebugBreakpoints.Add('menu-test.pas|3');
+      Shell.RefreshBreakpointList;
+      var ListedWithIt := Shell.BreakpointList.Items.Count;
+      Shell.DeleteBreakpoints(['menu-test.pas|3']);
+      Check('breakpoints menu: delete', (ListedWithIt = BreakpointsBefore + 1) and
+        (Shell.DebugBreakpoints.Count = BreakpointsBefore) and (Shell.BreakpointList.Items.Count = BreakpointsBefore),
+        Format('%d, listed %d, then %d', [BreakpointsBefore, ListedWithIt, Shell.BreakpointList.Items.Count]));
       Check('panel menus: own items, then docking', (Length(PanelMenuSeen) = 2) and
         (PanelMenuSeen[0] = 'palette|' + SRes(@SPaletteSort) + '|' + SRes(@SDockClose)) and
         (PanelMenuSeen[1] = 'errors|' + SRes(@SMenuViewSource) + '|' + SRes(@SDockClose)), string.Join('; ', PanelMenuSeen));

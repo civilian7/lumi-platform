@@ -163,6 +163,10 @@ resourcestring
   SMenuByName = '이름순(&N)';
   SMenuExpand = '펼치기(&X)';
   SMenuCollapse = '접기(&O)';
+  SMenuEditWatch = '조사식 편집(&E)...';
+  SMenuDeleteItem = '삭제(&D)';
+  SMenuDeleteAll = '모두 삭제(&L)';
+  SMenuItemProperties = '속성(&R)...';
   SDialogOk = '확인';
   SDialogCancel = '취소';
   SAlignAcross = '가로';
@@ -241,7 +245,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..206] of TSCResStringItem = (
+  IdeStringItems: array[0..210] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -389,6 +393,10 @@ const
     (Res: @SMenuByName; Name: 'SMenuByName'),
     (Res: @SMenuExpand; Name: 'SMenuExpand'),
     (Res: @SMenuCollapse; Name: 'SMenuCollapse'),
+    (Res: @SMenuEditWatch; Name: 'SMenuEditWatch'),
+    (Res: @SMenuDeleteItem; Name: 'SMenuDeleteItem'),
+    (Res: @SMenuDeleteAll; Name: 'SMenuDeleteAll'),
+    (Res: @SMenuItemProperties; Name: 'SMenuItemProperties'),
     (Res: @SDialogOk; Name: 'SDialogOk'),
     (Res: @SDialogCancel; Name: 'SDialogCancel'),
     (Res: @SAlignAcross; Name: 'SAlignAcross'),

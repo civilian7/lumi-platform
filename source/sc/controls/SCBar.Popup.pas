@@ -2242,6 +2242,9 @@ begin
     AX := LClient.Left;
   if AY < LClient.Top then
     AY := LClient.Top;
+  { 그 자리에 자식 창(IDE 의 디자이너)이 있으면 그 아래에 가린다 — 제 창으로 }
+  if UI.Forms.ChildWindowOver(LHost, Rect(AX, AY, AX + Width, AY + Height)) then
+    Exit;
   var LScale := LHost.Scale;
   Result := ShowInside(LHost, (AX - LOrigin.X) / LScale, (AY - LOrigin.Y) / LScale);
   if Result then

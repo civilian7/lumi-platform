@@ -1039,6 +1039,7 @@ begin
     try
       var LPt := ClientToScreen(Point(0, Height));
       LPopup.AnchorHeight := Height;
+      LPopup.Opener := Self;   { 이 컨트롤의 창 안에 띄운다 }
       LPopup.ShowAt(LPt.X, LPt.Y);   // ESC/외부클릭/날짜선택 때까지 블록
     finally
       // 팝업 해제 전 콘텐츠를 분리 — D2D 핸들 해제 순서 안전 보장(SCColorButton 패턴)

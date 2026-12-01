@@ -1749,6 +1749,13 @@ begin
       ReleaseHandle;
     Exit;
   end;
+  { a child window there (the IDE's designer) would cover it }
+  if UI.Forms.ChildWindowOver(Form, ARect) then
+  begin
+    if Assigned(FOverlayHost) then
+      ReleaseHandle;
+    Exit;
+  end;
   if FOverlayHost <> Form then
   begin
     if Assigned(FOverlayHost) then

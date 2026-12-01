@@ -384,6 +384,10 @@ function GetParentForm(AControl: TControl): TForm;
 { The platform form whose window AWnd is (this program's, this thread's), or nil. }
 function FormOfWindow(AWnd: HWND): TForm;
 
+{ A visible child window of AHost's window (an embedded form: the IDE's designer) over AScreenRect (screen
+  pixels): something drawn on AHost's overlay layer there would be under it - show it in a window instead. }
+function ChildWindowOver(AHost: TWinControl; const AScreenRect: TRect): Boolean;
+
 { Run AProc on the UI thread of the main form; returns immediately. }
 procedure Queue(const AProc: TProc);
 
@@ -595,6 +599,35 @@ end;
 function UnattendedDiagnostics: string;
 begin
   Result := Format('foreground given back %d times (refused %d)', [GGiveBacks, GGiveBackFailures]);
+end;
+
+type
+  TChildWindowSearch = record
+    Rect: TRect;
+    Found: Boolean;
+  end;
+  PChildWindowSearch = ^TChildWindowSearch;
+
+function FindChildWindowOver(AWindow: HWND; AParam: LPARAM): BOOL; stdcall;
+begin
+  var Search := PChildWindowSearch(AParam);
+  var WindowRect, Common: TRect;
+  if IsWindowVisible(AWindow) and GetWindowRect(AWindow, WindowRect) and
+    IntersectRect(Common, WindowRect, Search^.Rect) then
+    Search^.Found := True;
+  Result := not Search^.Found;
+end;
+
+function ChildWindowOver(AHost: TWinControl; const AScreenRect: TRect): Boolean;
+begin
+  Result := False;
+  if not Assigned(AHost) or (AHost.Handle = 0) then
+    Exit;
+  var Search: TChildWindowSearch;
+  Search.Rect := AScreenRect;
+  Search.Found := False;
+  EnumChildWindows(AHost.Handle, @FindChildWindowOver, LPARAM(@Search));
+  Result := Search.Found;
 end;
 
 function FormOfWindow(AWnd: HWND): TForm;

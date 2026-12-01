@@ -1580,6 +1580,8 @@ begin
     FDropdownControl.Align := alClient;
 
     LPopup.AnchorHeight := Height;
+
+    LPopup.Opener := Self;   { 이 컨트롤의 창 안에 띄운다 }
     LPopup.ShowAt(LPt.X, LPt.Y);
   finally
     if EndAliveGuard(LNode) then

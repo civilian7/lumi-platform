@@ -216,6 +216,9 @@ type
     { position of this control relative to its window's client area }
     procedure FormOrigin(out X, Y: Single);
     function ControlAt(X, Y: Single): TControl;
+    { On a window's overlay layer: the mouse was pressed outside it. True: it closes (a drop-down) and the press
+      ends there; False (the default): the press goes on to what is under it. }
+    function OverlayOutsidePress: Boolean; virtual;
     property Parent: TControl read FParent write SetParent;
     property ChildCount: Integer read GetChildCount;
     property Children[AIndex: Integer]: TControl read GetChild;
@@ -256,6 +259,7 @@ type
     FOverlays: TList;
     procedure SetDesigner(AValue: TDesigner);
     function OverlayAt(X, Y: Single): TControl;
+    function OverlayPressedOutside(X, Y: Single): Boolean;
     function ShiftState: TShiftState;
     procedure CollectTabStops(AControl: TControl; AList: TList);
   protected
@@ -642,6 +646,11 @@ begin
     Y := Y + C.FTop;
     C := C.FParent;
   end;
+end;
+
+function TControl.OverlayOutsidePress: Boolean;
+begin
+  Result := False;
 end;
 
 function TControl.ControlAt(X, Y: Single): TControl;
@@ -1082,6 +1091,25 @@ begin
   end;
 end;
 
+function TWinControl.OverlayPressedOutside(X, Y: Single): Boolean;
+begin
+  Result := False;
+  if not Assigned(FOverlays) then
+    Exit;
+  for var Index := FOverlays.Count - 1 downto 0 do
+  begin
+    var Overlay := TControl(FOverlays[Index]);
+    if not Overlay.FVisible or not Overlay.FOverlayHitTest then
+      Continue;
+    { on the top one that takes the mouse: not outside }
+    if (X >= Overlay.FLeft) and (Y >= Overlay.FTop) and (X < Overlay.FLeft + Overlay.FWidth) and
+      (Y < Overlay.FTop + Overlay.FHeight) then
+      Exit;
+    if Overlay.OverlayOutsidePress then
+      Exit(True);
+  end;
+end;
+
 function TWinControl.Scale: Single;
 begin
   { inside another window: drawn at its scale }
@@ -1404,6 +1432,10 @@ begin
     WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN:
       begin
         var Button := case AMsg of WM_RBUTTONDOWN: mbRight; WM_MBUTTONDOWN: mbMiddle; else mbLeft;
+        { a press outside an overlay that closes then (a drop-down) only closes it: the control under it does
+          not get it - pressing the combo box's button again closes the list, it does not open it anew }
+        if not Assigned(FCapture) and OverlayPressedOutside(MouseX, MouseY) then
+          Exit;
         C := Target(MouseX, MouseY, LX, LY);
         if C.FEnabled then
         begin

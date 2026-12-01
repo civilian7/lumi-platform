@@ -27,7 +27,7 @@ uses
   SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, Insight.Lexer, Insight.Outline, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
-  IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup,
+  IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
   UI.CommandServer, UI.IdeServices, Net.Json, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -11459,6 +11459,29 @@ begin
         Check('navigation bar', (Bar.Types.Items.Count = 2) and (Bar.Types.ItemIndex = 1) and (Bar.Members.Items.Count = 2) and
           (Bar.Members.ItemIndex = 1) and Bar.Members.Items[1].StartsWith('Fill'),
           Format('%d %d %d %d', [Bar.Types.Items.Count, Bar.Types.ItemIndex, Bar.Members.Items.Count, Bar.Members.ItemIndex]));
+        { its list drops down inside the IDE window (an overlay, as GPUI): no window, the activation stays.
+          Its page in front first: the designer's window (a child window) would cover the list }
+        var NavPageBefore := Shell.Tabs.ActivePage;
+        Shell.OpenFile(ExtractFilePath(MainFile) + 'Shapes.pas');
+        Pump;
+        var ListOpened := False;
+        var ListInside := False;
+        var ListPlace := '';
+        UI.Forms.Queue(procedure
+          begin
+            ListOpened := HasActivePopupControl;
+            ListPlace := PopupControlsPlaces;
+            ListInside := PopupControlsShownInside;
+            Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'dropdown.bmp');
+            SCCloseUnrelatedPopups(nil);
+          end);
+        Bar.Types.ShowDropdown;
+        Pump;
+        Check('drop-down inside the window', ListOpened and ListInside and not HasActivePopupControl,
+          'opened=' + BoolToStr(ListOpened, True) + ' inside=' + BoolToStr(ListInside, True) + ' at ' + ListPlace);
+        { the page that was in front, for the checks after this one }
+        Shell.Tabs.ActivePage := NavPageBefore;
+        Pump;
         NavEditor.Text := SavedNav;
       end;
       { class completion: Paint (no body) gets one, Size's FSize a field and SetSize a method; then the toggle

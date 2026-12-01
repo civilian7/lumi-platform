@@ -963,6 +963,7 @@ begin
 
     var LPt := ClientToScreen(Point(0, Height + 2));
     LPopup.AnchorHeight := Height + 4;
+    LPopup.Opener := Self;   { 이 컨트롤의 창 안에 띄운다 }
     LPopup.ShowAt(LPt.X, LPt.Y);
   finally
     // AV 회피: 팝업 Free 전 콘텐츠 분리 (Self 생존 여부와 무관하게 지역 객체 정리)

@@ -1290,6 +1290,7 @@ begin
 
       var LPt := ClientToScreen(Point(0, Height + Sc(2)));
       LPopup.AnchorHeight := Height + 2 * Sc(2);
+      LPopup.Opener := Self;   { 이 컨트롤의 창 안에 띄운다 }
       LPopup.ShowAt(LPt.X, LPt.Y);
     finally
       { 팝업 해제 전에 콘텐츠를 분리한다. 분리하지 않고 LPopup.Free 를 호출하면

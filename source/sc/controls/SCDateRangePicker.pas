@@ -152,6 +152,7 @@ begin
     try
       var LPt := ClientToScreen(Point(0, Height));
       LPopup.AnchorHeight := Height;
+      LPopup.Opener := Self;   { 이 컨트롤의 창 안에 띄운다 }
       LPopup.ShowAt(LPt.X, LPt.Y);   // 바깥 클릭/ESC 까지 블록
 
       { 팝업이 닫힌 뒤에 고른 것을 회수한다. }

@@ -37,6 +37,11 @@ type
     FClosing: Boolean;
     FAnchorHeight: Integer;
     FContent: TWinControl;
+    FOpener: TControl;
+    /// <summary>연 컨트롤의 창 안에 오버레이로 띄운다(들어가면). 못 띄우면 False — 제 창으로 띄운다.</summary>
+    function ShowInsideOpener(AX, AY: Integer): Boolean;
+    /// <summary>오버레이로 뜬 동안의 루프 — 닫힐 때까지. 포커스는 연 창의 것을 쓰고 닫힐 때 돌려준다.</summary>
+    procedure RunInside;
 
     procedure CMDialogKey(var AMsg: TCMDialogKey); message CM_DIALOGKEY;
     procedure WMActivate(var AMsg: TWMActivate); message WM_ACTIVATE;
@@ -91,6 +96,13 @@ type
     procedure ShowAt(AX, AY: Integer);
     /// <summary>팝업을 붙이는 기준 컨트롤의 높이(픽셀, 사이 간격 포함). 위로 뒤집을 때 그만큼 더 올려 컨트롤을 가리지 않는다.</summary>
     property AnchorHeight: Integer read FAnchorHeight write FAnchorHeight;
+    /// <summary>
+    ///   연 컨트롤(콤보·날짜 칸·색 단추). 있으면 그 컨트롤의 창 안에 오버레이로 띄운다(GPUI 처럼 창 없이) —
+    ///   활성화가 옮겨 가지 않는다. 없으면 포그라운드 폼 안에. 창에 들어가지 않으면 전처럼 제 창으로.
+    /// </summary>
+    property Opener: TControl read FOpener write FOpener;
+    /// <summary>오버레이로 떠 있을 때 바깥을 누르면 닫는다(그 누름은 아래 컨트롤로 가지 않는다).</summary>
+    function OverlayOutsidePress: Boolean; override;
 
     /// <summary>포커스를 줄 수 있을 때만 준다 — 받을 수 없는 상태면 조용히 넘어갑니다.</summary>
     /// <remarks>
@@ -104,6 +116,11 @@ type
 ///   TSCPopupControl이 활성 상태인지 반환합니다.
 /// </summary>
 function HasActivePopupControl: Boolean;
+
+/// <summary>열린 드롭다운이 모두 연 창 안의 오버레이로 떠 있는가. 열린 것이 없으면 False.</summary>
+function PopupControlsShownInside: Boolean;
+/// <summary>열린 드롭다운들의 자리와 크기(시험·진단용 글).</summary>
+function PopupControlsPlaces: string;
 
 /// <summary>
 ///   열려 있는 팝업 가운데 <paramref name="AFrom"/> 을 <b>담고 있지 않은</b> 것을 모두 곧바로 닫습니다.
@@ -137,6 +154,21 @@ var
   { 지금 ShowAt 루프를 돌고 있는 팝업들 — 연 차례대로. }
   GOpenPopups: TArray<TPopupControl>;
 
+function PopupControlsPlaces: string;
+begin
+  Result := '';
+  for var LPopup in GOpenPopups do
+    Result := Result + Format('%d,%d %dx%d ', [LPopup.Left, LPopup.Top, LPopup.Width, LPopup.Height]);
+end;
+
+function PopupControlsShownInside: Boolean;
+begin
+  Result := Length(GOpenPopups) > 0;
+  for var LPopup in GOpenPopups do
+    if not LPopup.ShownInside then
+      Exit(False);
+end;
+
 function HasActivePopupControl: Boolean;
 begin
   Result := GPopupControlCount > 0;
@@ -155,7 +187,11 @@ begin
 
     { 주의: 곧바로 숨긴다 — FClosing 만 세우면 루프가 끝날 때까지(= 새 팝업이 닫힐 때까지) 화면에 남는다.
       VCL 의 Visible 은 건드리지 않는다: 루프는 FClosing 을 보고 나가고, 정리는 ShowAt 의 finally 가 한다. }
-    if LPopup.HandleAllocated then
+    if LPopup.ShownInside then
+    begin
+      LPopup.Hide;
+    end
+    else if LPopup.HandleAllocated then
     begin
       ShowWindow(LPopup.Handle, SW_HIDE);
     end;
@@ -266,6 +302,14 @@ begin
     ScaleForPPI(LMonitor.PixelsPerInch);
   end;
 
+  { 연 창 안에 들어가면 그 창의 오버레이로(모니터 보정 전의 자리로 판단한다 — 창 안에선 창에 맞춘다).
+    주의: 자동화 드라이버(SCPopupDriver)가 있으면 그것이 창을 다루므로 전처럼 제 창으로. }
+  if not Assigned(SCPopupDriver) and ShowInsideOpener(AX, AY) then
+  begin
+    RunInside;
+    Exit;
+  end;
+
   if LMonitor <> nil then
   begin
     if AX + Width > LMonitor.WorkareaRect.Right then
@@ -345,6 +389,77 @@ begin
 
     RestoreForeground(LPrevForeground);
   end;
+end;
+
+function TPopupControl.ShowInsideOpener(AX, AY: Integer): Boolean;
+begin
+  Result := False;
+  if HandleAllocated then
+    Exit;
+  var LHost: UI.Controls.TWinControl := nil;
+  if Assigned(FOpener) then
+    LHost := FOpener.WindowControl
+  else
+    LHost := UI.Forms.FormOfWindow(GetForegroundWindow);
+  if (LHost = nil) or (LHost = Self) or (LHost.Handle = 0) then
+    Exit;
+  var LClient: TRect;
+  if not Winapi.Windows.GetClientRect(LHost.Handle, LClient) then
+    Exit;
+  var LOrigin := Point(0, 0);
+  Winapi.Windows.ClientToScreen(LHost.Handle, LOrigin);
+  LClient.Offset(LOrigin.X, LOrigin.Y);
+  if (Width > LClient.Width) or (Height > LClient.Height) then
+    Exit;
+  { 아래에 자리가 없으면 연 컨트롤 위로(모니터 보정과 같은 규칙), 옆은 창 안으로 민다 }
+  if AY + Height > LClient.Bottom then
+    AY := AY - Height - FAnchorHeight;
+  if AX + Width > LClient.Right then
+    AX := LClient.Right - Width;
+  if AX < LClient.Left then
+    AX := LClient.Left;
+  if AY < LClient.Top then
+    AY := LClient.Top;
+  { 그 자리에 자식 창(IDE 의 디자이너)이 있으면 그 아래에 가린다 — 제 창으로 }
+  if UI.Forms.ChildWindowOver(LHost, Rect(AX, AY, AX + Width, AY + Height)) then
+    Exit;
+  var LScale := LHost.Scale;
+  Result := ShowInside(LHost, (AX - LOrigin.X) / LScale, (AY - LOrigin.Y) / LScale);
+  if Result then
+    Visible := True;
+end;
+
+procedure TPopupControl.RunInside;
+begin
+  var LHost := WindowControl;
+  var LFocusBefore := if Assigned(LHost) then LHost.FocusedControl else nil;
+  Inc(GPopupControlCount);
+  RegisterOpenPopup(Self);
+  try
+    { 콘텐츠 컨트롤에 키보드 포커스 — 연 창의 포커스 체계 안에서 }
+    if (FContent <> nil) and FContent.CanFocus then
+      FContent.SetFocus;
+    while ShownInside and not FClosing do
+    begin
+      Application.HandleMessage;
+      if Application.Terminated then
+        Break;
+    end;
+  finally
+    Dec(GPopupControlCount);
+    UnregisterOpenPopup(Self);
+    if not (csDestroying in ComponentState) then
+      Hide;
+    { 포커스를 연 컨트롤에 돌려준다 }
+    if Assigned(LFocusBefore) and not (csDestroying in LFocusBefore.ComponentState) and LFocusBefore.CanFocus then
+      LFocusBefore.SetFocus;
+  end;
+end;
+
+function TPopupControl.OverlayOutsidePress: Boolean;
+begin
+  ClosePopup;
+  Result := True;
 end;
 
 procedure TPopupControl.SetFocus;

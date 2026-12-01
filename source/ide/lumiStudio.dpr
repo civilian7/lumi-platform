@@ -2130,6 +2130,26 @@ begin
       end
   { the project's program file (lumi.json's main) }
   { Delphi's New Items (File > New > Other): the kinds of new item the IDE makes, to pick from }
+  { Print: the text in front through Windows' own (Notepad prints a text file to the default printer: /p) }
+  else if AId = 'file.print' then
+    Result := procedure
+      begin
+        var Editor := ActiveEditor;
+        if (Editor = nil) or (Tabs.ActivePage = nil) then
+          Exit;
+        var PrintFile := TPath.Combine(TPath.GetTempPath, ExtractFileName(Tabs.ActivePage.Hint) + '.txt');
+        TFile.WriteAllText(PrintFile, Editor.Text, TEncoding.UTF8);
+        var Printing := TProcess.Create(nil);
+        try
+          Printing.Executable := 'notepad.exe';
+          Printing.Parameters.Add('/p');
+          Printing.Parameters.Add(PrintFile);
+          Printing.Options := [];
+          Printing.Execute;
+        finally
+          Printing.Free;
+        end;
+      end
   else if AId = 'file.new.other' then
     Result := procedure
       begin

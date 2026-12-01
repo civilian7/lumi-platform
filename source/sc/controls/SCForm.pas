@@ -2411,8 +2411,11 @@ end;
 procedure TSCCustomForm.DoShow;
 begin
   inherited;
+  { 창 안에 뜬 작은 대화상자(제 창 없음)는 메시지 전용 창으로 받는다 — 첫 포커스(DoStartUp)가 거기서 정해진다 }
   if HandleAllocated then
-    PostMessage(Handle, SC_WM_STARTUP, 0, 0);
+    PostMessage(Handle, SC_WM_STARTUP, 0, 0)
+  else
+    PostMessage(MessageHandle, SC_WM_STARTUP, 0, 0);
 end;
 
 procedure TSCCustomForm.DoStartUp;
@@ -3460,6 +3463,23 @@ end;
 
 function TDialog.ShowModal: Integer;
 begin
+  { 작은 대화상자는 지금 활성 창 <b>안에</b> 띄운다(플랫폼 규칙: UI.Forms.TForm.ModalHost — 대화상자이고
+    SmallDialogWidth×SmallDialogHeight 이하). 그때는 제 창이 없으니 주인 창·배율·가운데 맞추기(아래)를 하지
+    않는다 — 그것들은 창을 먼저 만들어 버린다. 이 클래스는 언제나 대화상자라 테두리 값과 상관없이 대화상자로 본다. }
+  if ModalInside = miAuto then
+    BorderStyle := bsDialog;
+  if Assigned(ModalHost) then
+  begin
+    ReleaseCapture;
+    Inc(GModalDialogCount);
+    try
+      Result := inherited ShowModal;
+    finally
+      Dec(GModalDialogCount);
+    end;
+    Exit;
+  end;
+
   { 주의: <b>PopupParent 를 메인 폼으로 <u>덮어쓰지</u> 않는다.</b> 창을 여럿 띄우고
     각 창을 바탕화면 소속으로 두는 앱(MainFormOnTaskBar=False)에서는, 소유된 창이
     <b>주인 위에만</b> 있으면 되므로 대화상자가 <b>부른 창 뒤로 숨는다</b> — 모달이라

@@ -13,7 +13,13 @@ uses
   SysUtils, Classes, Types, Generics.Collections, Win32.Foundation, Win32.UI.WindowsAndMessaging, UI.Styles, UI.Graphics, UI.Controls,
   UI.Settings;
 
+const
+  { the largest dialog ShowModal shows inside the window by itself (ModalInside = miAuto), in the form's units }
+  SmallDialogWidth = 480;
+  SmallDialogHeight = 320;
+
 type
+  TModalInside = (miAuto, miInside, miWindow);
   TTitleBar = class;
   TCaptionButton = class;
 
@@ -48,7 +54,9 @@ type
     FClosed: Boolean;
     { shown inside another window (ShowInside): on its overlay layer, no window of its own }
     FInsideHost: TWinControl;
+    FModalInside: TModalInside;
     FRememberState, FStateTried, FRestoreMaximized: Boolean;
+    function ShowModalInside(AHost: TWinControl): Integer;
     procedure SetNcHot(AButton: TCaptionButton);
     procedure SetNcPressed(AButton: TCaptionButton);
     function NcButton(AHit: WPARAM): TCaptionButton;
@@ -94,6 +102,15 @@ type
       (or Close) takes it off. }
     function ShowInside(AHost: TWinControl; ALeft, ATop: Single): Boolean;
     function ShownInside: Boolean;
+    { Where ShowModal shows it: miAuto - a small dialog (BorderStyle bsDialog, at most SmallDialogWidth x
+      SmallDialogHeight) inside the active window, as a web app's or GPUI's (no window of its own: nothing to lose
+      behind other windows, no activation moving), a larger one or another form in a window of its own (a settings
+      dialog the user moves beside the IDE); miInside, miWindow - always that. }
+    property ModalInside: TModalInside read FModalInside write FModalInside;
+    { the window ShowModal would show it inside (ModalInside, its size, the active window's room), or nil }
+    function ModalHost: TWinControl;
+    { Esc on a modal form: mrCancel (after its controls: a cancel button takes it first) }
+    function DialogKey(AKey: Word): Boolean; override;
     { show it and wait - the application's other windows disabled - until
       ModalResult is set or the form closes (then mrCancel); the form is hidden
       again, not freed }
@@ -1021,6 +1038,8 @@ begin
     AHost.FreeNotification(Self);
   end;
   SetBounds(ALeft, ATop, Width, Height);
+  { shown (a window's Show sets it; drawing skips a hidden control) }
+  Visible := True;
   AHost.AddOverlay(Self, True);
   LayoutChildren;
   DoShow;
@@ -1073,12 +1092,194 @@ begin
   Result := True;
 end;
 
+{ ---- a dialog inside the window ---- }
+
+const
+  ModalCaptionHeight = 32;
+
+type
+  { the window behind a dialog shown inside it: dimmed, and the mouse stops here }
+  TModalScrim = class(TControl)
+  protected
+    procedure Paint(ACanvas: TCanvas); override;
+  end;
+
+  { the dialog's frame inside the window: its caption (dragged to move it, x to cancel) and border; the form is
+    its child under the caption }
+  TModalFrame = class(TControl)
+  private
+    FForm: TForm;
+    FDragging: Boolean;
+    FDragX, FDragY: Single;
+    function OnClose(X, Y: Single): Boolean;
+  protected
+    procedure Paint(ACanvas: TCanvas); override;
+    procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
+    procedure MouseMove(X, Y: Single; AShift: TShiftState); override;
+    procedure MouseUp(X, Y: Single; AShift: TShiftState); override;
+  end;
+
+procedure TModalScrim.Paint(ACanvas: TCanvas);
+begin
+  ACanvas.FillRect(0, 0, Width, Height, StyleColorOf(0, if DarkScheme then 0.35 else 0.18));
+end;
+
+function TModalFrame.OnClose(X, Y: Single): Boolean;
+begin
+  Result := (Y < ModalCaptionHeight) and (X >= Width - 44);
+end;
+
+procedure TModalFrame.Paint(ACanvas: TCanvas);
+begin
+  var Style := FForm.ComputedStyle;
+  { a solid caption (the form's own background may be see-through: the dimmed window would show) }
+  ACanvas.FillRect(0, 0, Width, Height, StyleColorOf(if DarkScheme then $2B2B2B else $FFFFFF));
+  ACanvas.FillRect(0, ModalCaptionHeight, Width, 1, StyleColorOf(Style.Color.Rgb, 0.12));
+  ACanvas.FrameRect(0, 0, Width, Height, StyleColorOf(Style.Color.Rgb, 0.3));
+  var Text := Style;
+  Text.TextAlign := txStart;
+  Text.FontSize := 12;
+  ACanvas.DrawText(FForm.Caption, 12, 0, Width - 60, ModalCaptionHeight, Text);
+  var Glyph := Text;
+  Glyph.FontFamily := 'Segoe Fluent Icons, Segoe MDL2 Assets';
+  Glyph.FontSize := 10;
+  Glyph.TextAlign := txCenter;
+  ACanvas.DrawText(#$E8BB, Width - 44, 0, 44, ModalCaptionHeight, Glyph);
+end;
+
+procedure TModalFrame.MouseDown(X, Y: Single; AShift: TShiftState);
+begin
+  if Y >= ModalCaptionHeight then
+    Exit;
+  if OnClose(X, Y) then
+  begin
+    FForm.ModalResult := IDCANCEL;
+    Exit;
+  end;
+  FDragging := True;
+  FDragX := X;
+  FDragY := Y;
+end;
+
+procedure TModalFrame.MouseMove(X, Y: Single; AShift: TShiftState);
+begin
+  if not FDragging or not Assigned(Parent) then
+    Exit;
+  { inside the window: the caption stays where it can be taken again }
+  var NewLeft := Left + X - FDragX;
+  var NewTop := Top + Y - FDragY;
+  if NewLeft > Parent.Width - Width then
+    NewLeft := Parent.Width - Width;
+  if NewTop > Parent.Height - ModalCaptionHeight then
+    NewTop := Parent.Height - ModalCaptionHeight;
+  if NewLeft < 0 then
+    NewLeft := 0;
+  if NewTop < 0 then
+    NewTop := 0;
+  SetBounds(NewLeft, NewTop, Width, Height);
+end;
+
+procedure TModalFrame.MouseUp(X, Y: Single; AShift: TShiftState);
+begin
+  FDragging := False;
+end;
+
+function TForm.ModalHost: TWinControl;
+begin
+  Result := nil;
+  if (FHandle <> 0) or (FModalInside = miWindow) then
+    Exit;
+  if (FModalInside = miAuto) and ((FBorderStyle <> bsDialog) or (Width > SmallDialogWidth) or
+    (Height > SmallDialogHeight)) then
+    Exit;
+  var Host: TWinControl := FormOfWindow(GetActiveWindow);
+  if not Assigned(Host) and Assigned(Application) then
+    Host := Application.MainForm;
+  if not Assigned(Host) or (Host = Self) or (Host.Handle = 0) or not IsWindowVisible(Host.Handle) or
+    IsIconic(Host.Handle) then
+    Exit;
+  { room for it, its caption and a margin }
+  var Client: TRect;
+  if not GetClientRect(Host.Handle, Client) then
+    Exit;
+  var Scale := Host.Scale;
+  if (Client.Width / Scale < Width + 40) or (Client.Height / Scale < Height + ModalCaptionHeight + 40) then
+    Exit;
+  Result := Host;
+end;
+
+function TForm.DialogKey(AKey: Word): Boolean;
+begin
+  Result := False;
+  if FModal and (AKey = VK_ESCAPE) then
+  begin
+    FModalResult := IDCANCEL;
+    Result := True;
+  end;
+end;
+
+function TForm.ShowModalInside(AHost: TWinControl): Integer;
+begin
+  var Client: TRect;
+  GetClientRect(AHost.Handle, Client);
+  var HostWidth := Client.Width / AHost.Scale;
+  var HostHeight := Client.Height / AHost.Scale;
+  var Scrim := TModalScrim.Create(nil);
+  var Frame := TModalFrame.Create(nil);
+  Frame.FForm := Self;
+  Scrim.SetBounds(0, 0, HostWidth, HostHeight);
+  Frame.SetBounds(Round((HostWidth - Width - 2) / 2), Round((HostHeight - Height - ModalCaptionHeight - 2) / 2),
+    Width + 2, Height + ModalCaptionHeight + 2);
+  var FocusBefore := AHost.FocusedControl;
+  var ScopeBefore := AHost.ModalScope;
+  AHost.AddOverlay(Scrim, True);
+  AHost.AddOverlay(Frame, True);
+  { the form inside its frame: no window of its own (drawn, its input and focus through AHost) }
+  Parent := Frame;
+  SetBounds(1, ModalCaptionHeight + 1, Width, Height);
+  { shown (a window's Show sets it; drawing skips a hidden control) }
+  var WasVisible := Visible;
+  Visible := True;
+  AHost.ModalScope := Frame;
+  FModal := True;
+  FModalResult := 0;
+  FClosed := False;
+  try
+    LayoutChildren;
+    DoShow;
+    AHost.FocusNext(False);
+    while (FModalResult = 0) and not FClosed and Assigned(Application) and not Application.Terminated do
+      Application.HandleMessage;
+  finally
+    FModal := False;
+    AHost.ModalScope := ScopeBefore;
+    AHost.RemoveOverlay(Frame);
+    AHost.RemoveOverlay(Scrim);
+    Visible := WasVisible;
+    Parent := nil;
+    Frame.Free;
+    Scrim.Free;
+    DoHide;
+    if Assigned(FocusBefore) and not (csDestroying in FocusBefore.ComponentState) and FocusBefore.CanFocus then
+      FocusBefore.SetFocus;
+  end;
+  if Assigned(Application) and Application.Terminated then
+    PostQuitMessage(0);
+  if FModalResult = 0 then
+    FModalResult := IDCANCEL;
+  Result := FModalResult;
+end;
+
 function TForm.ShowModal: Integer;
 var
   Windows: TModalWindows;
 begin
   if FModal then
     raise EInvalidOperation.Create('The form is already modal');
+  { a small dialog: inside the active window }
+  var Host := ModalHost;
+  if Assigned(Host) then
+    Exit(ShowModalInside(Host));
   HandleNeeded;
   var ActiveBefore := GetActiveWindow;
   Windows.Form := FHandle;
@@ -1115,6 +1316,12 @@ end;
 
 procedure TForm.Close;
 begin
+  { modal inside a window: its loop ends }
+  if FModal and (FHandle = 0) then
+  begin
+    FClosed := True;
+    Exit;
+  end;
   { inside another window: no WM_CLOSE to go through }
   if Assigned(FInsideHost) then
   begin

@@ -261,10 +261,13 @@ type
     FDesigner: TDesigner;
     { the overlay layer: controls drawn over the tree, outside it (see AddOverlay) }
     FOverlays: TList;
+    FModalScope: TControl;
     procedure SetDesigner(AValue: TDesigner);
     function OverlayAt(X, Y: Single): TControl;
     function OverlayPressedOutside(X, Y: Single): Boolean;
     { the windowless designed form (its designer set) C is in, or nil }
+    { AKey offered to the windows AFrom is in, the innermost first (DialogKey); True: one took it }
+    function DialogKeyFrom(AFrom: TControl; AKey: Word): Boolean;
     function DesignSurfaceOf(C: TControl): TWinControl;
     function DesignSurfaceMessage(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; var AResult: LRESULT): Boolean;
     function ShiftState: TShiftState;
@@ -274,8 +277,6 @@ type
     FDpi: Cardinal;
     { a magnification of its own over the DPI (a designer's zoom); 1 normally }
     FZoom: Single;
-    { Move the focus to the next (previous) tab stop. }
-    procedure FocusNext(ABackwards: Boolean);
     procedure Render;
     procedure DiscardTarget;
     { Window messages; AHandled = False passes the message to DefWindowProc. }
@@ -304,6 +305,13 @@ type
     function IsOverlay(AControl: TControl): Boolean;
     { draws into a window of its own: it has one, or it is not inside another (not yet made) }
     function OwnsWindow: Boolean;
+    { Move the focus to the next (previous) tab stop - inside ModalScope while that is set. }
+    procedure FocusNext(ABackwards: Boolean);
+    { A dialog shown inside this window (its overlay): Tab goes round inside it only. }
+    property ModalScope: TControl read FModalScope write FModalScope;
+    { Enter or Esc the focused control left (its KeyDown kept the key): offered to the windows it is in, the
+      innermost first - a dialog's default or cancel button takes it (VCL's CM_DIALOGKEY). True: taken. }
+    function DialogKey(AKey: Word): Boolean; virtual;
   end;
 
 const
@@ -1118,6 +1126,23 @@ begin
   RequestPaint;
 end;
 
+function TWinControl.DialogKey(AKey: Word): Boolean;
+begin
+  Result := False;
+end;
+
+function TWinControl.DialogKeyFrom(AFrom: TControl; AKey: Word): Boolean;
+begin
+  { only the innermost window AFrom is in (a dialog shown inside this one: the dialog, not this window's other
+    buttons) - VCL sends CM_DIALOGKEY to the control's own form }
+  Result := False;
+  var Around := AFrom;
+  while Assigned(Around) and not (Around is TWinControl) do
+    Around := Around.FParent;
+  if Assigned(Around) then
+    Result := TWinControl(Around).DialogKey(AKey);
+end;
+
 function TWinControl.OwnsWindow: Boolean;
 begin
   Result := (FHandle <> 0) or not Assigned(FParent);
@@ -1520,7 +1545,7 @@ var
 begin
   L := TList.Create;
   try
-    CollectTabStops(Self, L);
+    CollectTabStops(if Assigned(FModalScope) then FModalScope else Self, L);
     if L.Count = 0 then
       Exit;
     I := L.IndexOf(FFocused);
@@ -1775,6 +1800,11 @@ begin
     WM_KEYDOWN:
       if (AWParam = VK_TAB) and not (Assigned(FFocused) and (wkTab in FFocused.WantKeys)) then
         FocusNext(GetKeyState(VK_SHIFT) < 0)
+      { Enter or Esc the focused control does not want itself: a dialog's default or cancel button first (VCL's
+        CM_DIALOGKEY), from the innermost window out }
+      else if (((AWParam = VK_RETURN) and not (Assigned(FFocused) and (wkEnter in FFocused.WantKeys))) or
+        ((AWParam = VK_ESCAPE) and not (Assigned(FFocused) and (wkEscape in FFocused.WantKeys)))) and
+        DialogKeyFrom(if Assigned(FFocused) then FFocused else FModalScope, Word(AWParam)) then
       else if Assigned(FFocused) and not FFocused.KeyMessage(AMsg, AWParam, ALParam) then
       begin
         { a control that handles the key sets it to 0 }

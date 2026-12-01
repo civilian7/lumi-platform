@@ -136,6 +136,7 @@ type
     constructor CreateNew(AOwner: TComponent; Dummy: Integer = 0); virtual;
     destructor Destroy; override;
     function ShowModal: Integer; override;
+    function DialogKey(AKey: Word): Boolean; override;
     procedure Release;
     property Position: TPosition read FPosition write FPosition default poDefaultPosOnly;
     property KeyPreview: Boolean read FKeyPreview write FKeyPreview default False;
@@ -695,9 +696,41 @@ end;
 
 function TCustomForm.ShowModal: Integer;
 begin
+  { a small dialog inside the active window: no window of its own to make or place }
+  if Assigned(ModalHost) then
+    Exit(inherited ShowModal);
   HandleNeeded;
   PlaceOnShow;
   Result := inherited ShowModal;
+end;
+
+function TCustomForm.DialogKey(AKey: Word): Boolean;
+
+  { VCL's CM_DIALOGKEY to every visible control under AControl: the default button takes Enter, the cancel
+    button Esc (SC's buttons answer it) }
+  function Broadcast(AControl: UI.Controls.TControl): Boolean;
+  begin
+    Result := False;
+    for var Index := 0 to AControl.ChildCount - 1 do
+    begin
+      var Child := AControl.Children[Index];
+      if not Child.Visible then
+        Continue;
+      if (Child.Perform(CM_DIALOGKEY, AKey, 0) <> 0) or Broadcast(Child) then
+        Exit(True);
+    end;
+  end;
+
+begin
+  { the form first (SC's dialogs answer Esc themselves), then the focused control (a focused button takes Enter
+    before the default one - VCL makes only the focused button active), then every control under it, then the
+    platform's (Esc ends a modal form) }
+  var Window := WindowControl;
+  var Focused := if Assigned(Window) then Window.FocusedControl else nil;
+  if Assigned(Focused) and (GetParentForm(Focused) <> Self) then
+    Focused := nil;
+  Result := (Perform(CM_DIALOGKEY, AKey, 0) <> 0) or (Assigned(Focused) and (Focused.Perform(CM_DIALOGKEY, AKey, 0) <> 0)) or
+    Broadcast(Self) or inherited DialogKey(AKey);
 end;
 
 { free after the messages being handled now (Delphi's Release) }
@@ -748,7 +781,9 @@ begin
         end;
       end;
     WM_KEYDOWN, WM_SYSKEYDOWN:
-      if Assigned(FOnShortCut) then
+      { not while a dialog is shown inside this window: its keys are the dialog's (a dialog in a window of its own
+        disabled this one) }
+      if Assigned(FOnShortCut) and not Assigned(ModalScope) then
       begin
         var Key := Default(TWMKey);
         Key.Msg := AMsg;

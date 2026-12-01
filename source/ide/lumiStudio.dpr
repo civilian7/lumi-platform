@@ -10735,6 +10735,37 @@ begin
       Pump;
       Check('menu inside the window', MenuOpened and MenuInside and not HasActivePopup,
         'opened=' + BoolToStr(MenuOpened, True) + ' inside=' + BoolToStr(MenuInside, True));
+      { a small dialog inside the IDE window (a dimmed window behind it, no window of its own), Esc cancels it and
+        Enter takes its default button; a large one gets a window of its own (out: dialog.bmp) }
+      var DialogInside := False;
+      UI.Forms.Queue(procedure
+        begin
+          DialogInside := Assigned(UI.Controls.TWinControl(Shell).ModalScope);
+          Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'dialog.bmp');
+          SendMessage(Shell.Handle, WM_KEYDOWN, VK_ESCAPE, 0);
+        end);
+      var DialogAnswer := 'typed';
+      var Cancelled := not SCInputQuery('Dialog inside', 'A name:', DialogAnswer);
+      var EnterFocus := '';
+      UI.Forms.Queue(procedure
+        begin
+          var FocusedNow := UI.Controls.TWinControl(Shell).FocusedControl;
+          if Assigned(FocusedNow) then
+            EnterFocus := FocusedNow.ClassName + ' ' + FocusedNow.Name;
+          SendMessage(Shell.Handle, WM_KEYDOWN, VK_RETURN, 0);
+        end);
+      var Accepted := SCInputQuery('Dialog inside', 'A name:', DialogAnswer);
+      var LargeDialog := Shell.ModalDialog('Large', 620, 420);
+      var SmallDialog := Shell.ModalDialog('Small', 260, 150);
+      var LargeInWindow := not Assigned(LargeDialog.ModalHost);
+      var SmallInside := Assigned(SmallDialog.ModalHost);
+      LargeDialog.Free;
+      SmallDialog.Free;
+      Check('small dialog inside the window', DialogInside and Cancelled and Accepted and LargeInWindow and SmallInside and
+        not Assigned(UI.Controls.TWinControl(Shell).ModalScope),
+        Format('inside=%s esc=%s enter=%s large in a window=%s small inside=%s', [BoolToStr(DialogInside, True),
+          BoolToStr(Cancelled, True), BoolToStr(Accepted, True), BoolToStr(LargeInWindow, True), BoolToStr(SmallInside, True)]) +
+          ' focus at enter: ' + EnterFocus);
       { a hint inside the IDE window: on its overlay layer, no window of its own (out: hint.bmp) }
       var HintWindow := TSCHintWindow.Create(nil);
       try

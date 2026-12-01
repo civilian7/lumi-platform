@@ -27,7 +27,7 @@ uses
   SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, Insight.Lexer, Insight.Outline, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
-  IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar,
+  IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup,
   UI.CommandServer, UI.IdeServices, Net.Json, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
@@ -10723,6 +10723,22 @@ begin
       Check('menu', (Shell.Menu.Items.Count = 11) and (Shell.Menu.Items[0].Caption = '&File') and
         (Shell.Menu.Items[10].Caption = '&Help') and (FindCommand('file.save').Shortcut = 'Ctrl+S'),
         'menus=' + IntToStr(Shell.Menu.Items.Count) + ' first="' + Shell.Menu.Items[0].Caption + '"');
+      { a menu opens inside the IDE window (its overlay layer, as GPUI): no window of its own, the activation
+        does not move (the frame flickered between menus) }
+      var MenuInside := False;
+      var MenuOpened := False;
+      UI.Forms.Queue(procedure
+        begin
+          MenuOpened := HasActivePopup;
+          MenuInside := ActivePopupsShownInside;
+          { the picture of it, beside the result (menu.bmp) }
+          Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'menu.bmp');
+          CloseAllBarPopups;
+        end);
+      Shell.Menu.DropDown(0);
+      Pump;
+      Check('menu inside the window', MenuOpened and MenuInside and not HasActivePopup,
+        'opened=' + BoolToStr(MenuOpened, True) + ' inside=' + BoolToStr(MenuInside, True));
       Check('tool bar', Shell.Tools.Items.Count >= 18, 'buttons=' + IntToStr(Shell.Tools.Items.Count));
       Check('commands', (Length(CommandIds) > 150) and (ExecuteCommand('refactor.rename') = 'null'),
         IntToStr(Length(CommandIds)) + ' commands');

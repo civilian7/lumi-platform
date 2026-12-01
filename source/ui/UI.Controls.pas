@@ -291,6 +291,8 @@ type
     procedure AddOverlay(AControl: TControl; AHitTest: Boolean);
     procedure RemoveOverlay(AControl: TControl);
     function IsOverlay(AControl: TControl): Boolean;
+    { draws into a window of its own: it has one, or it is not inside another (not yet made) }
+    function OwnsWindow: Boolean;
   end;
 
 const
@@ -573,7 +575,9 @@ var
   C: TControl;
 begin
   C := Self;
-  while Assigned(C) and not (C is TWinControl) do
+  { the window that draws it and gets its input: a form shown inside another (no handle, on its overlay
+    layer) is drawn by that one }
+  while Assigned(C) and not ((C is TWinControl) and TWinControl(C).OwnsWindow) do
     C := C.FParent;
   Result := TWinControl(C);
 end;
@@ -631,7 +635,8 @@ begin
   X := 0;
   Y := 0;
   C := Self;
-  while Assigned(C) and not (C is TWinControl) do
+  { through a window without a handle of its own on another's overlay layer (TForm.ShowInside) }
+  while Assigned(C) and not ((C is TWinControl) and TWinControl(C).OwnsWindow) do
   begin
     X := X + C.FLeft;
     Y := Y + C.FTop;
@@ -1053,6 +1058,11 @@ begin
   RequestPaint;
 end;
 
+function TWinControl.OwnsWindow: Boolean;
+begin
+  Result := (FHandle <> 0) or not Assigned(FParent);
+end;
+
 function TWinControl.IsOverlay(AControl: TControl): Boolean;
 begin
   Result := Assigned(FOverlays) and (FOverlays.IndexOf(AControl) >= 0);
@@ -1074,6 +1084,9 @@ end;
 
 function TWinControl.Scale: Single;
 begin
+  { inside another window: drawn at its scale }
+  if not OwnsWindow then
+    Exit(FParent.WindowControl.Scale);
   Result := FDpi / 96 * FZoom;
 end;
 
@@ -1093,6 +1106,12 @@ end;
 
 procedure TWinControl.RequestPaint;
 begin
+  { inside another window: that one paints it }
+  if not OwnsWindow then
+  begin
+    FParent.Changed;
+    Exit;
+  end;
   UILock;
   try
     if FPaintPosted or (FHandle = 0) then

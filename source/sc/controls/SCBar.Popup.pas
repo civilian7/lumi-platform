@@ -60,6 +60,11 @@ procedure CloseAllBarPopups;
 /// </summary>
 function HasActivePopup: Boolean;
 
+/// <summary>
+///   열린 팝업이 모두 연 창 안의 오버레이로 떠 있는가(제 창 없이). 열린 것이 없으면 False.
+/// </summary>
+function ActivePopupsShownInside: Boolean;
+
 var
   /// <summary>
   ///   메뉴바 추적 콜백. True를 반환하면 팝업을 닫습니다.
@@ -197,6 +202,10 @@ type
     procedure CloseSubmenu;
     procedure WMMouseLeave(var AMsg: TMessage); message WM_MOUSELEAVE;
     procedure WMTimer(var AMsg: TWMTimer); message WM_TIMER;
+    /// <summary>연 폼 안에 오버레이로 띄운다(들어가면). 못 띄우면 False — 제 창으로 띄운다.</summary>
+    function ShowInsideOpener(AX, AY: Integer): Boolean;
+    /// <summary>화면 좌표의 팝업 사각형 — 제 창이든 폼 안 오버레이든.</summary>
+    function ScreenRect: TRect;
     procedure WMActivate(var AMsg: TWMActivate); message WM_ACTIVATE;
     procedure WMDpiChanged(var AMsg: TWMDpi); message WM_DPICHANGED;
     procedure CMSCUIAExpand(var AMsg: TMessage); message CM_SCUIA_EXPAND;
@@ -302,6 +311,15 @@ begin
   finally
     LWnd.Free;
   end;
+end;
+
+function ActivePopupsShownInside: Boolean;
+begin
+  Result := (GActivePopups <> nil) and (GActivePopups.Count > 0);
+  if Result then
+    for var LPopup in GActivePopups do
+      if not LPopup.ShownInside then
+        Exit(False);
 end;
 
 function HasActivePopup: Boolean;
@@ -1139,6 +1157,9 @@ var
   end;
 
 begin
+  { 폼 안에 띄울 때는 모니터가 아니라 그 폼에 맞춘다 — 아래 모니터 보정 전의 자리를 둔다 }
+  var LRequestedX := AX;
+  var LRequestedY := AY;
   { 주의: <b>뜰 모니터의 DPI 로 먼저 맞춘다.</b> 배율이 다른 모니터가 섞인 환경에서는
     창을 만든 시점의 DPI 와 실제로 뜨는 자리의 DPI 가 <b>다를 수 있다</b> — 그때
     치수를 다시 재지 않으면 항목이 잘리거나 빈 띠가 남는다.
@@ -1201,8 +1222,8 @@ begin
     SW_SHOW(활성) 로 표시 — NOACTIVATE 면 키보드 포커스가 없어 ←/→/↑/↓/Enter 의
     WM_KEYDOWN 이 생성되지 않는다(특히 마우스로 연 경우 메인폼이 foreground 를 잃어
     키 입력이 갈 곳이 없음; ESC 만 GetAsyncKeyState 폴링으로 동작). 활성 표시 +
-    SetForegroundWindow + SetFocus 로 팝업이 키보드 포커스를 확실히 갖게 한다. }
-  HandleNeeded;
+    SetForegroundWindow + SetFocus 로 팝업이 키보드 포커스를 확실히 갖게 한다.
+    주의: 창은 제 창으로 띄울 때만 만든다(아래) — 먼저 만들면 폼 안 오버레이로 띄울 수 없다. }
   { 마우스로 메뉴바를 클릭해 연 경우 VCL 이 메뉴바에 마우스 캡처(SetCapture)를
     걸어둔 상태다. 캡처가 살아있으면 아래 SetForegroundWindow/SetFocus 가 무효가
     되어 팝업이 키보드 포커스를 받지 못한다(→ ←/→/↑/↓ 가 안 먹고 ESC 하드웨어
@@ -1210,17 +1231,24 @@ begin
     캡처가 없으므로 무해. }
   ReleaseCapture;
 
-  // 소유자를 연 창으로 — 메인 폼 소유로 두면 독립 창에서 연 메뉴가 메인 폼을 끌어올린다(SCAttachPopupOwner).
-  SCAttachPopupOwner(Self, GetForegroundWindow);
+  { 연 창(포그라운드 폼) 안에 들어가면 그 폼의 오버레이로 띄운다 — GPUI 처럼 창 없이. 활성화가 옮겨 가지
+    않으므로 메뉴 사이를 오갈 때 메인 폼이 깜빡이지 않고, 키는 아래 폴링이 받는다. 넘치면(폼 가장자리·
+    작은 창) 전처럼 제 창으로 띄운다. }
+  if not ShowInsideOpener(LRequestedX, LRequestedY) then
+  begin
+    HandleNeeded;
+    // 소유자를 연 창으로 — 메인 폼 소유로 두면 독립 창에서 연 메뉴가 메인 폼을 끌어올린다(SCAttachPopupOwner).
+    SCAttachPopupOwner(Self, GetForegroundWindow);
 
-  { 등장 페이드 — 보이기 전에 투명하게 만들어 두어야 첫 프레임이 번쩍이지 않는다. }
-  SCFadeInPopupPrepare(Self);
-  ShowWindow(Handle, SW_SHOW);
-  Visible := True;
-  SCFadeInPopupRun(Self);
+    { 등장 페이드 — 보이기 전에 투명하게 만들어 두어야 첫 프레임이 번쩍이지 않는다. }
+    SCFadeInPopupPrepare(Self);
+    ShowWindow(Handle, SW_SHOW);
+    Visible := True;
+    SCFadeInPopupRun(Self);
 
-  SetForegroundWindow(Handle);
-  Winapi.Windows.SetFocus(Handle);
+    SetForegroundWindow(Handle);
+    Winapi.Windows.SetFocus(Handle);
+  end;
 
   var LMouseReleased := False;
   var LEscWasUp := True;
@@ -1330,8 +1358,7 @@ begin
         if GActivePopups <> nil then
           for var I := 0 to GActivePopups.Count - 1 do
           begin
-            var LR: TRect;
-            GetWindowRect(GActivePopups[I].Handle, LR);
+            var LR := GActivePopups[I].ScreenRect;
             if PtInRect(LR, LPt) then
             begin
               LOutside := False;
@@ -1376,12 +1403,12 @@ begin
 
   if FSubMenuTimer <> 0 then
   begin
-    KillTimer(Handle, FSubMenuTimer);
+    KillTimer(MessageHandle, FSubMenuTimer);
     FSubMenuTimer := 0;
   end;
   if FScrollTimer <> 0 then
   begin
-    KillTimer(Handle, FScrollTimer);
+    KillTimer(MessageHandle, FScrollTimer);
     FScrollTimer := 0;
   end;
 
@@ -1390,8 +1417,10 @@ begin
   if GActivePopups <> nil then
     GActivePopups.Remove(Self);
 
-  { VCL Hide 대신 Win32 직접 숨김 — "Cannot change Visible" 재진입 방지 }
-  if HandleAllocated then
+  { VCL Hide 대신 Win32 직접 숨김 — "Cannot change Visible" 재진입 방지. 폼 안 오버레이면 거기서 내린다. }
+  if ShownInside then
+    Hide
+  else if HandleAllocated then
     ShowWindow(Handle, SW_HIDE);
 
   Visible := False;
@@ -1691,9 +1720,9 @@ begin
       if FScrollTimer <> 2 then
       begin
         if FScrollTimer <> 0 then
-          KillTimer(Handle, FScrollTimer);
+          KillTimer(MessageHandle, FScrollTimer);
 
-        FScrollTimer := SetTimer(Handle, 2, 50, nil);
+        FScrollTimer := SetTimer(MessageHandle, 2, 50, nil);
       end;
       Exit;
     end
@@ -1703,16 +1732,16 @@ begin
       if FScrollTimer <> 3 then
       begin
         if FScrollTimer <> 0 then
-          KillTimer(Handle, FScrollTimer);
+          KillTimer(MessageHandle, FScrollTimer);
 
-        FScrollTimer := SetTimer(Handle, 3, 50, nil);
+        FScrollTimer := SetTimer(MessageHandle, 3, 50, nil);
       end;
       Exit;
     end
     else
     if FScrollTimer <> 0 then
     begin
-      KillTimer(Handle, FScrollTimer);
+      KillTimer(MessageHandle, FScrollTimer);
       FScrollTimer := 0;
     end;
   end;
@@ -1740,7 +1769,7 @@ begin
     { 서브메뉴 타이머 취소 }
     if FSubMenuTimer <> 0 then
     begin
-      KillTimer(Handle, FSubMenuTimer);
+      KillTimer(MessageHandle, FSubMenuTimer);
       FSubMenuTimer := 0;
     end;
 
@@ -1753,7 +1782,7 @@ begin
     if (FHotIndex >= 0) and FItems[FHotIndex].HasChildren and FItems[FHotIndex].Enabled then
     begin
       FPendingSubmenuIndex := FHotIndex;
-      FSubMenuTimer := SetTimer(Handle, 1, 400, nil);
+      FSubMenuTimer := SetTimer(MessageHandle, 1, 400, nil);
     end;
   end;
 
@@ -2176,11 +2205,65 @@ begin
   end;
 end;
 
+function TPopupWindow.ShowInsideOpener(AX, AY: Integer): Boolean;
+begin
+  Result := False;
+  if HandleAllocated then
+    Exit;
+  { 연 쪽의 창: 하위 메뉴면 부모 팝업이 그려지는 창, 메뉴 막대에서 열었으면 그 막대의 창, 그 밖(문맥 메뉴)엔
+    포그라운드 폼. 주의: 포그라운드로만 고르면 무인 실행(창이 포그라운드를 돌려준다)에서 늘 제 창으로 뜬다. }
+  var LOpener: UI.Controls.TWinControl := nil;
+  var LIndex := if GActivePopups <> nil then GActivePopups.IndexOf(Self) else -1;
+  if LIndex > 0 then
+    LOpener := GActivePopups[LIndex - 1].WindowControl
+  else if GActiveMenuBar <> nil then
+    LOpener := GActiveMenuBar.WindowControl
+  else
+    LOpener := UI.Forms.FormOfWindow(GetForegroundWindow);
+  if (LOpener = nil) or (LOpener = Self) or (LOpener.Handle = 0) then
+    Exit;
+  var LHost := LOpener;
+  { 폼의 클라이언트 영역(화면 px) 안에 통째로 들어가야 한다 }
+  var LClient: TRect;
+  if not Winapi.Windows.GetClientRect(LHost.Handle, LClient) then
+    Exit;
+  var LOrigin := Point(0, 0);
+  Winapi.Windows.ClientToScreen(LHost.Handle, LOrigin);
+  LClient.Offset(LOrigin.X, LOrigin.Y);
+  { 주의: 자리는 받은 값으로 본다 — 창이 없을 때 Left/Top 은 아직 그 값이 아니다.
+    폼 가장자리에서 넘치면 폼 안으로 민다(모니터 보정과 같은 방식). 폼보다 크면 제 창으로. }
+  if (Width > LClient.Width) or (Height > LClient.Height) then
+    Exit;
+  if AX + Width > LClient.Right then
+    AX := LClient.Right - Width;
+  if AY + Height > LClient.Bottom then
+    AY := LClient.Bottom - Height;
+  if AX < LClient.Left then
+    AX := LClient.Left;
+  if AY < LClient.Top then
+    AY := LClient.Top;
+  var LScale := LHost.Scale;
+  Result := ShowInside(LHost, (AX - LOrigin.X) / LScale, (AY - LOrigin.Y) / LScale);
+  if Result then
+    Visible := True;
+end;
+
+function TPopupWindow.ScreenRect: TRect;
+begin
+  if ShownInside then
+  begin
+    Result.TopLeft := ClientToScreen(Point(0, 0));
+    Result.BottomRight := ClientToScreen(Point(Width, Height));
+  end
+  else
+    Winapi.Windows.GetWindowRect(Handle, Result);
+end;
+
 procedure TPopupWindow.WMTimer(var AMsg: TWMTimer);
 begin
   if AMsg.TimerID = 1 then
   begin
-    KillTimer(Handle, FSubMenuTimer);
+    KillTimer(MessageHandle, FSubMenuTimer);
     FSubMenuTimer := 0;
     if (FPendingSubmenuIndex >= 0) and (FPendingSubmenuIndex = FHotIndex) then
       OpenSubmenu(FPendingSubmenuIndex);
@@ -2192,7 +2275,7 @@ begin
     DoScroll(-Sc(CBarMenuItemHeight));
     if FScrollOffset = 0 then
     begin
-      KillTimer(Handle, FScrollTimer);
+      KillTimer(MessageHandle, FScrollTimer);
       FScrollTimer := 0;
     end;
   end
@@ -2203,7 +2286,7 @@ begin
     DoScroll(Sc(CBarMenuItemHeight));
     if FScrollOffset >= FTotalHeight - Height then
     begin
-      KillTimer(Handle, FScrollTimer);
+      KillTimer(MessageHandle, FScrollTimer);
       FScrollTimer := 0;
     end;
   end;

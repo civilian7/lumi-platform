@@ -76,6 +76,8 @@ type
     {$I SCVclSurface.inc}
     {$UNDEF SC_SURFACE_DECL}
   private
+    { a message-only window for a form shown inside another (no Handle): SetTimer, PostMessage }
+    FMessageWindow: HWND;
     FPosition: TPosition;
     FKeyPreview: Boolean;
     FWindowState: TWindowState;
@@ -126,6 +128,9 @@ type
     { VCL: the form is closing - OnClose decides what happens (Action) }
     procedure DoClose(var Action: TCloseAction); virtual;
   public
+    { the window SetTimer and PostMessage take: Handle, or for a form shown inside another (ShowInside, no window
+      of its own) a message-only one, its messages to this form's WndProc }
+    function MessageHandle: HWND;
     constructor Create(AOwner: TComponent); override;
     { a form without a form file (Delphi: without a .dfm) }
     constructor CreateNew(AOwner: TComponent; Dummy: Integer = 0); virtual;
@@ -409,8 +414,60 @@ begin
   Create(AOwner);
 end;
 
+const
+  FormMessageWindowClass = 'SC.FormMessageWindow';
+
+var
+  FormMessageClassRegistered: Boolean;
+
+function FormMessageWindowProc(AWindow: HWND; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): LRESULT; stdcall;
+var
+  Message: TMessage;
+begin
+  var Form := TCustomForm(GetWindowLongPtrW(AWindow, GWLP_USERDATA));
+  if Assigned(Form) then
+  begin
+    Message := Default(TMessage);
+    Message.Msg := AMsg;
+    Message.WParam := AWParam;
+    Message.LParam := ALParam;
+    Form.WndProc(Message);
+    Result := Message.Result;
+  end
+  else
+    Result := DefWindowProcW(AWindow, AMsg, AWParam, ALParam);
+end;
+
+function TCustomForm.MessageHandle: HWND;
+begin
+  if Handle <> 0 then
+    Exit(Handle);
+  if FMessageWindow = 0 then
+  begin
+    if not FormMessageClassRegistered then
+    begin
+      var WindowClass := Default(TWndClassExW);
+      WindowClass.cbSize := SizeOf(WindowClass);
+      WindowClass.lpfnWndProc := @FormMessageWindowProc;
+      WindowClass.hInstance := HInstance;
+      WindowClass.lpszClassName := FormMessageWindowClass;
+      RegisterClassExW(WindowClass);
+      FormMessageClassRegistered := True;
+    end;
+    FMessageWindow := CreateWindowExW(0, FormMessageWindowClass, nil, 0, 0, 0, 0, 0, HWND_MESSAGE, 0, HInstance, nil);
+    SetWindowLongPtrW(FMessageWindow, GWLP_USERDATA, LONG_PTR(Self));
+  end;
+  Result := FMessageWindow;
+end;
+
 destructor TCustomForm.Destroy;
 begin
+  if FMessageWindow <> 0 then
+  begin
+    SetWindowLongPtrW(FMessageWindow, GWLP_USERDATA, 0);
+    DestroyWindow(FMessageWindow);
+    FMessageWindow := 0;
+  end;
   if Assigned(FOnDestroy) then
     FOnDestroy(Self);
   if Handle <> 0 then

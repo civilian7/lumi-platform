@@ -1616,6 +1616,9 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
+    /// <summary>AIndex 번째 메뉴를 펼친다(눌렀을 때와 같다). 닫힐 때까지 돌아오지 않는다 — 메뉴의 메시지 루프가 돈다.</summary>
+    procedure DropDown(AIndex: Integer);
+
 
     /// <summary>
     ///   메뉴 항목을 추가합니다. 반환된 TSCMenuItem에 자식을 추가하세요.
@@ -6885,6 +6888,12 @@ begin
     SCBarLongHintNotify(SCLongHintText(FItems[FHotIndex].Hint))
   else
     SCBarLongHintNotify('');
+end;
+
+procedure TMenuBar.DropDown(AIndex: Integer);
+begin
+  if (AIndex >= 0) and (AIndex < FItems.Count) then
+    OpenMenu(AIndex);
 end;
 
 procedure TMenuBar.OpenMenu(AIndex: Integer);

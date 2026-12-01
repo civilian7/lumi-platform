@@ -46,6 +46,8 @@ type
     FOnShow: TNotifyEvent;
     FOnClose: TNotifyEvent;
     FClosed: Boolean;
+    { shown inside another window (ShowInside): on its overlay layer, no window of its own }
+    FInsideHost: TWinControl;
     FRememberState, FStateTried, FRestoreMaximized: Boolean;
     procedure SetNcHot(AButton: TCaptionButton);
     procedure SetNcPressed(AButton: TCaptionButton);
@@ -70,6 +72,7 @@ type
     { the form was shown (OnShow) / hidden }
     procedure DoShow; virtual;
     procedure DoHide; virtual;
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
 
   public
     { a window to live in (VCL's ParentWindow; a state, not published): called
@@ -85,6 +88,12 @@ type
     procedure Show;
     procedure Hide;
     procedure Close;
+    { Shown inside AHost - drawn on its overlay layer at ALeft, ATop (AHost's units), the mouse and keys through
+      AHost - instead of in a window of its own: a menu, a drop-down, a dialog as GPUI shows them, so the
+      activation stays where it is (no flicker, no focus taken). False when it already has a window. Hide
+      (or Close) takes it off. }
+    function ShowInside(AHost: TWinControl; ALeft, ATop: Single): Boolean;
+    function ShownInside: Boolean;
     { show it and wait - the application's other windows disabled - until
       ModalResult is set or the form closes (then mrCancel); the form is hidden
       again, not freed }
@@ -922,8 +931,49 @@ begin
       SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
 end;
 
+function TForm.ShowInside(AHost: TWinControl; ALeft, ATop: Single): Boolean;
+begin
+  Result := False;
+  if (FHandle <> 0) or not Assigned(AHost) or (AHost = Self) then
+    Exit;
+  FClosed := False;
+  if FInsideHost <> AHost then
+  begin
+    if Assigned(FInsideHost) then
+      FInsideHost.RemoveOverlay(Self);
+    FInsideHost := AHost;
+    AHost.FreeNotification(Self);
+  end;
+  SetBounds(ALeft, ATop, Width, Height);
+  AHost.AddOverlay(Self, True);
+  LayoutChildren;
+  DoShow;
+  Result := True;
+end;
+
+procedure TForm.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FInsideHost) then
+    FInsideHost := nil;
+end;
+
+function TForm.ShownInside: Boolean;
+begin
+  Result := Assigned(FInsideHost) and FInsideHost.IsOverlay(Self);
+end;
+
 procedure TForm.Hide;
 begin
+  if Assigned(FInsideHost) then
+  begin
+    var WasShown := FInsideHost.IsOverlay(Self);
+    FInsideHost.RemoveOverlay(Self);
+    FInsideHost := nil;
+    if WasShown then
+      DoHide;
+    Exit;
+  end;
   if (FHandle <> 0) and IsWindowVisible(FHandle) then
   begin
     ShowWindow(FHandle, SW_HIDE);
@@ -989,6 +1039,13 @@ end;
 
 procedure TForm.Close;
 begin
+  { inside another window: no WM_CLOSE to go through }
+  if Assigned(FInsideHost) then
+  begin
+    FClosed := True;
+    Hide;
+    Exit;
+  end;
   if FHandle <> 0 then
     PostMessageW(FHandle, WM_CLOSE, 0, 0);
 end;

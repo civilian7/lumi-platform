@@ -1702,6 +1702,9 @@ end;
 procedure THintWindow.ActivateHint(ARect: TRect; const AHint: string);
 begin
   Caption := AHint;
+  { inside a form first, at the place asked for (the monitor's edges are for a window of its own) }
+  if ShowAsOverlay(ARect) then
+    Exit;
   { on the monitor it starts on }
   var Monitor := MonitorFromPoint(ARect.TopLeft, MONITOR_DEFAULTTONEAREST);
   var Info := Default(TMonitorInfo);
@@ -1717,8 +1720,6 @@ begin
     if ARect.Top < Info.rcWork.Top then
       ARect.Offset(0, Info.rcWork.Top - ARect.Top);
   end;
-  if ShowAsOverlay(ARect) then
-    Exit;
   SetBounds(ARect.Left, ARect.Top, ARect.Width, ARect.Height);
   SetWindowPos(Handle, HWND_TOPMOST, ARect.Left, ARect.Top, ARect.Width, ARect.Height,
     SWP_NOACTIVATE or SWP_SHOWWINDOW);
@@ -1731,9 +1732,10 @@ begin
   { its own window out of the way first: the form is looked for under the hint's place }
   if FUtilityWindow <> 0 then
     ShowWindow(FUtilityWindow, SW_HIDE);
-  var Form := UI.Forms.FormOfWindow(GetAncestor(WindowFromPoint(ARect.TopLeft), GA_ROOT));
-  var Client: TRect;
-  if not Assigned(Form) or not Winapi.Windows.GetClientRect(Form.Handle, Client) then
+  { the topmost platform form that holds it whole (not one under the mouse: an unattended run keeps its windows
+    out of the mouse's reach) }
+  var Form := UI.Forms.FormAtRect(ARect);
+  if not Assigned(Form) then
   begin
     if Assigned(FOverlayHost) then
       ReleaseHandle;
@@ -1741,14 +1743,6 @@ begin
   end;
   var Origin := Point(0, 0);
   Winapi.Windows.ClientToScreen(Form.Handle, Origin);
-  Client.Offset(Origin.X, Origin.Y);
-  if (ARect.Left < Client.Left) or (ARect.Top < Client.Top) or (ARect.Right > Client.Right) or
-    (ARect.Bottom > Client.Bottom) then
-  begin
-    if Assigned(FOverlayHost) then
-      ReleaseHandle;
-    Exit;
-  end;
   { a child window there (the IDE's designer) would cover it }
   if UI.Forms.ChildWindowOver(Form, ARect) then
   begin

@@ -768,6 +768,15 @@ begin
   ShadowInsets(LLeftTop, LRightBottom);
   OffsetRect(ARect, -LLeftTop, -LLeftTop);
 
+  { 폼 안에 들어가면 그 폼의 오버레이로 띄운다(GPUI 처럼 창 없이) — 창이 활성화를 가져가거나 z-순서에
+    밀리는 일이 없다. 주의: 모니터 보정 <b>전</b>의 자리로 본다 — 창이 화면 밖이면(무인 실행) 보정이 폼 밖으로
+    옮긴다. 폼 가장자리라 넘치면 아래처럼 제 창으로. }
+  if ShowAsOverlay(ARect) then
+  begin
+    InstallHintMouseHook;
+    Exit;
+  end;
+
   { 힌트가 모니터 밖으로 나가지 않도록 경계 안으로 보정 }
   LMonitor := Screen.MonitorFromPoint(ARect.TopLeft);
   if LMonitor <> nil then
@@ -781,14 +790,6 @@ begin
       OffsetRect(ARect, LBounds.Left - ARect.Left, 0);
     if ARect.Top < LBounds.Top then
       OffsetRect(ARect, 0, LBounds.Top - ARect.Top);
-  end;
-
-  { 폼 안에 들어가면 그 폼의 오버레이로 띄운다(GPUI 처럼 창 없이) — 창이 활성화를 가져가거나 z-순서에
-    밀리는 일이 없다. 폼 가장자리라 넘치면 아래처럼 제 창으로. }
-  if ShowAsOverlay(ARect) then
-  begin
-    InstallHintMouseHook;
-    Exit;
   end;
 
   BoundsRect := ARect;

@@ -10735,6 +10735,23 @@ begin
       Pump;
       Check('menu inside the window', MenuOpened and MenuInside and not HasActivePopup,
         'opened=' + BoolToStr(MenuOpened, True) + ' inside=' + BoolToStr(MenuInside, True));
+      { a hint inside the IDE window: on its overlay layer, no window of its own (out: hint.bmp) }
+      var HintWindow := TSCHintWindow.Create(nil);
+      try
+        var HintArea := HintWindow.CalcHintRect(300, 'Hint inside the window', nil);
+        var HintAt := UI.Controls.TControl(Shell).PixelsToScreen(Point(400, 300));
+        HintArea.Offset(HintAt.X, HintAt.Y);
+        HintWindow.ActivateHint(HintArea, 'Hint inside the window');
+        Pump;
+        var HintInside := UI.Controls.TWinControl(Shell).IsOverlay(HintWindow);
+        Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'hint.bmp');
+        HintWindow.ReleaseHandle;
+        Pump;
+        Check('hint inside the window', HintInside and not UI.Controls.TWinControl(Shell).IsOverlay(HintWindow),
+          'inside=' + BoolToStr(HintInside, True));
+      finally
+        HintWindow.Free;
+      end;
       Check('tool bar', Shell.Tools.Items.Count >= 18, 'buttons=' + IntToStr(Shell.Tools.Items.Count));
       Check('commands', (Length(CommandIds) > 150) and (ExecuteCommand('refactor.rename') = 'null'),
         IntToStr(Length(CommandIds)) + ' commands');

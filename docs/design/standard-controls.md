@@ -127,3 +127,17 @@ SC 클래스는 847개이고, 그중 84개가 델파이 VCL 에 같은 이름이
    PrintWindow 대신 표면을 직접 읽어 캡처하므로 합성 경합도 없다.
 5. **유지할 것:** retained 컴포넌트 트리. 수천 화면 업무 앱, RAD 디자이너, .form 직렬화에는 즉시 모드보다 맞다.
    GPUI 에서 가져올 것은 위 2~4와 배치(flex)·키 바인딩 문맥이다.
+
+### 진행 (2026-12-01)
+
+| 항목 | 상태 |
+|---|---|
+| 오버레이 층(UI.Controls.TWinControl.AddOverlay, 바깥 누름 OverlayOutsidePress, 그림자) | 됨 |
+| 힌트(THintWindow·TSCHintWindow) | 됨 — 폼 안에 들어가면 그 폼에 그림 |
+| 창 없는 폼 TForm.ShowInside(바깥 창이 그림·입력·배율·포커스를 맡음, MessageHandle 로 타이머) | 됨 |
+| 메뉴(TPopupWindow) | 됨 — 연 쪽 창 안, 폼에 맞춤, 자체 검사 'menu inside the window' |
+| 드롭다운(TPopupControl: 콤보·날짜·색) | 됨 — Opener 의 창 안, 자체 검사 'drop-down inside the window' |
+| 폼 디자이너(자식 창 두 겹 → 탭 페이지의 컨트롤 + 창 없는 폼, 디자이너 메시지 전달, 확대 변환) | 됨 — IDE 에 자식 창 없음 |
+| 대화상자(창 안 모달) | 사용자 결정 대기: 작은 확인·입력은 창 안, 큰 설정은 별도 창(권고) |
+| 메시지 전용 창 걷기(SetTimer(Handle)·PostMessage(Handle) → UI.Timers·Queue) | 남음 |
+| 고DPI(125%·150%)에서 오버레이 자리·크기 | 확인 못 함(이 기계 96 DPI) |

@@ -384,6 +384,11 @@ function GetParentForm(AControl: TControl): TForm;
 { The platform form whose window AWnd is (this program's, this thread's), or nil. }
 function FormOfWindow(AWnd: HWND): TForm;
 
+{ The topmost of this thread's visible platform forms whose client area holds AScreenRect (screen pixels)
+  whole, or nil: where something can be shown inside (an overlay). Not by the mouse's place: a window out of
+  the mouse's reach (an unattended run) counts too. }
+function FormAtRect(const AScreenRect: TRect): TForm;
+
 { A visible child window of AHost's window (an embedded form: the IDE's designer) over AScreenRect (screen
   pixels): something drawn on AHost's overlay layer there would be under it - show it in a window instead. }
 function ChildWindowOver(AHost: TWinControl; const AScreenRect: TRect): Boolean;
@@ -627,6 +632,44 @@ begin
   Search.Rect := AScreenRect;
   Search.Found := False;
   EnumChildWindows(AHost.Handle, @FindChildWindowOver, LPARAM(@Search));
+  Result := Search.Found;
+end;
+
+type
+  TFormAtRectSearch = record
+    Rect: TRect;
+    Found: TForm;
+  end;
+  PFormAtRectSearch = ^TFormAtRectSearch;
+
+{ EnumThreadWindows goes from the top of the z-order down: the first that holds the rectangle }
+function FindFormAtRect(AWindow: HWND; AParam: LPARAM): BOOL; stdcall;
+begin
+  var Search := PFormAtRectSearch(AParam);
+  Result := True;
+  if not IsWindowVisible(AWindow) then
+    Exit;
+  var Form := FormOfWindow(AWindow);
+  var Client: TRect;
+  if not Assigned(Form) or not GetClientRect(AWindow, Client) then
+    Exit;
+  var Origin := Default(TPoint);
+  ClientToScreen(AWindow, Origin);
+  Client.Offset(Origin.X, Origin.Y);
+  if (Search^.Rect.Left >= Client.Left) and (Search^.Rect.Top >= Client.Top) and
+    (Search^.Rect.Right <= Client.Right) and (Search^.Rect.Bottom <= Client.Bottom) then
+  begin
+    Search^.Found := Form;
+    Result := False;
+  end;
+end;
+
+function FormAtRect(const AScreenRect: TRect): TForm;
+begin
+  var Search: TFormAtRectSearch;
+  Search.Rect := AScreenRect;
+  Search.Found := nil;
+  EnumThreadWindows(GetCurrentThreadId, @FindFormAtRect, LPARAM(@Search));
   Result := Search.Found;
 end;
 

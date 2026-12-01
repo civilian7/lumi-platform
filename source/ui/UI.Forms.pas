@@ -35,6 +35,9 @@ type
     Owner: HWND;
   end;
 
+  { closing it may go on (CanClose, True when called) }
+  TCloseQueryEvent = procedure(Sender: TObject; var CanClose: Boolean) of object;
+
   TForm = class(TWinControl)
   private
     FBorderStyle: TFormBorderStyle;
@@ -51,12 +54,16 @@ type
     FOnCreate: TNotifyEvent;
     FOnShow: TNotifyEvent;
     FOnClose: TNotifyEvent;
+    FOnCloseQuery: TCloseQueryEvent;
+    FOnDestroy, FOnHide, FOnActivate, FOnDeactivate: TNotifyEvent;
     FClosed: Boolean;
     { shown inside another window (ShowInside): on its overlay layer, no window of its own }
     FInsideHost: TWinControl;
     FModalInside: TModalInside;
     FRememberState, FStateTried, FRestoreMaximized: Boolean;
     function ShowModalInside(AHost: TWinControl): Integer;
+    { OnCloseQuery's answer (True without a handler) }
+    function CloseAllowed: Boolean;
     procedure SetNcHot(AButton: TCaptionButton);
     procedure SetNcPressed(AButton: TCaptionButton);
     function NcButton(AHit: WPARAM): TCaptionButton;
@@ -139,6 +146,12 @@ type
     property OnCreate: TNotifyEvent read FOnCreate write FOnCreate;
     property OnShow: TNotifyEvent read FOnShow write FOnShow;
     property OnClose: TNotifyEvent read FOnClose write FOnClose;
+    property OnCloseQuery: TCloseQueryEvent read FOnCloseQuery write FOnCloseQuery;
+    property OnDestroy: TNotifyEvent read FOnDestroy write FOnDestroy;
+    property OnHide: TNotifyEvent read FOnHide write FOnHide;
+    { the window became the active one (OnDeactivate: another window did) }
+    property OnActivate: TNotifyEvent read FOnActivate write FOnActivate;
+    property OnDeactivate: TNotifyEvent read FOnDeactivate write FOnDeactivate;
   end;
   TFormClass = class of TForm;
 
@@ -781,6 +794,8 @@ end;
 
 destructor TForm.Destroy;
 begin
+  if Assigned(FOnDestroy) then
+    FOnDestroy(Self);
   if FHandle <> 0 then
   begin
     SetWindowLongPtrW(FHandle, GWLP_USERDATA, 0);
@@ -927,6 +942,15 @@ end;
 
 procedure TForm.DoHide;
 begin
+  if Assigned(FOnHide) then
+    FOnHide(Self);
+end;
+
+function TForm.CloseAllowed: Boolean;
+begin
+  Result := True;
+  if Assigned(FOnCloseQuery) then
+    FOnCloseQuery(Self, Result);
 end;
 
 procedure TForm.Show;
@@ -1317,6 +1341,9 @@ end;
 procedure TForm.Close;
 begin
   { modal inside a window: its loop ends }
+  if (FModal and (FHandle = 0)) or Assigned(FInsideHost) then
+    if not CloseAllowed then
+      Exit;
   if FModal and (FHandle = 0) then
   begin
     FClosed := True;
@@ -1482,8 +1509,19 @@ begin
           Application.ActiveChanged(AWParam <> 0);
         Result := inherited WndProc(AMsg, AWParam, ALParam, AHandled);
       end;
+    WM_ACTIVATE:
+      begin
+        if (LoWord(AWParam) <> WA_INACTIVE) and Assigned(FOnActivate) then
+          FOnActivate(Self)
+        else if (LoWord(AWParam) = WA_INACTIVE) and Assigned(FOnDeactivate) then
+          FOnDeactivate(Self);
+        Result := inherited WndProc(AMsg, AWParam, ALParam, AHandled);
+      end;
     WM_CLOSE:
       begin
+        { OnCloseQuery may keep it open }
+        if not CloseAllowed then
+          Exit(0);
         if FRememberState and not (Assigned(Application) and Application.Unattended) then
           SaveState;
         FClosed := True;

@@ -4767,6 +4767,31 @@ begin
   SetTreePanelMenu('files', FileTree, FileTreeDblClick, ['project.add']);
   SetTreePanelMenu('dependencies', DependencyTree, FileTreeDblClick);
   SetTreePanelMenu('classes', ClassTree, ClassTreeDblClick);
+  { the Object Inspector (d7studio's InspPopup): Arrange > by Category / by Name, Revert to Inherited, Expand,
+    Collapse (the selected row), Options }
+  SetPanelMenu('inspector', procedure(APopup: TSCPopupMenu)
+    begin
+      var Arrange := APopup.AddSubmenu(SRes(@SMenuArrange));
+      Arrange.AddItem((if Inspector.SortByCategory then #$2713 + ' ' else '    ') + SRes(@SMenuByCategory),
+        procedure(ASender: TObject) begin Inspector.SortByCategory := True; end);
+      Arrange.AddItem((if Inspector.SortByCategory then '    ' else #$2713 + ' ') + SRes(@SMenuByName),
+        procedure(ASender: TObject) begin Inspector.SortByCategory := False; end);
+      APopup.AddSeparator;
+      AddCommandItems(APopup, ['designer.revertToInherited']);
+      var Row := Inspector.SelectedItem;
+      APopup.AddItem(SRes(@SMenuExpand), procedure(ASender: TObject)
+        begin
+          if Assigned(Inspector.SelectedItem) then
+            Inspector.ExpandItem(Inspector.SelectedItem);
+        end).Enabled := Assigned(Row);
+      APopup.AddItem(SRes(@SMenuCollapse), procedure(ASender: TObject)
+        begin
+          if Assigned(Inspector.SelectedItem) then
+            Inspector.CollapseItem(Inspector.SelectedItem);
+        end).Enabled := Assigned(Row);
+      APopup.AddSeparator;
+      AddCommandItems(APopup, ['tools.options']);
+    end);
   SetListPanelMenu('errors', Errors, ErrorDblClick, True);
   SetListPanelMenu('search', SearchResults, SearchResultDblClick, True);
   SetListPanelMenu('bookmarks', Bookmarks, BookmarkDblClick, False);
@@ -11696,6 +11721,21 @@ begin
       SendMessage(Shell.Handle, WM_RBUTTONDOWN, MK_RBUTTON, TreeParam);
       SendMessage(Shell.Handle, WM_RBUTTONUP, 0, TreeParam);
       Pump;
+      var InspectorMenuFor := '';
+      UI.Forms.Queue(procedure
+        begin
+          if HasActivePopup and Assigned(Shell.PanelPopup) then
+            InspectorMenuFor := Shell.PanelPopupFor + '|' + Shell.PanelPopup.Items[0].Caption;
+          CloseAllBarPopups;
+        end);
+      var InspectorAt := Shell.Inspector.PixelsToScreen(Point(40, 80));
+      var InspectorClient := InspectorAt;
+      Winapi.Windows.ScreenToClient(Shell.Handle, InspectorClient);
+      var InspectorParam := LPARAM(Word(InspectorClient.X) or (Cardinal(Word(InspectorClient.Y)) shl 16));
+      SendMessage(Shell.Handle, WM_RBUTTONDOWN, MK_RBUTTON, InspectorParam);
+      SendMessage(Shell.Handle, WM_RBUTTONUP, 0, InspectorParam);
+      Pump;
+      Check('inspector menu on the right button', InspectorMenuFor = 'inspector|' + SRes(@SMenuArrange), InspectorMenuFor);
       Check('project manager menu on the right button', (TreeMenuFor = 'project') and
         (TreeMenuFirst = SRes(@SMenuOpenItem)), TreeMenuFor + ' ' + TreeMenuFirst);
       Check('panel menus: own items, then docking', (Length(PanelMenuSeen) = 2) and
@@ -11716,7 +11756,9 @@ begin
       Check('events: a control has Delphi''s', (EventCount >= 15) and
         (EventParamText(Placed, 'OnKeyDown') = '(Sender: TObject; var Key: Word; Shift: TShiftState)') and
         (EventParamText(Placed, 'OnMouseDown') = '(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single)') and
-        (EventParamText(Placed, 'OnChange') = '(Sender: TObject)'),
+        (EventParamText(Placed, 'OnChange') = '(Sender: TObject)') and
+        (EventParamText(NewDesign.Surface, 'OnCloseQuery') = '(Sender: TObject; var CanClose: Boolean)') and
+        (EventParamText(NewDesign.Surface, 'OnActivate') = '(Sender: TObject)'),
         Format('%d events; OnKeyDown%s; OnMouseDown%s', [EventCount, EventParamText(Placed, 'OnKeyDown'),
           EventParamText(Placed, 'OnMouseDown')]));
       { the inspector's instance list: the form and its components; choosing one selects it }

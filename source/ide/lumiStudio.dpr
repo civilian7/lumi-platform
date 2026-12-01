@@ -4901,6 +4901,23 @@ begin
         end).Enabled := List.Items.Count > 0;
       if CanClear then
       begin
+        { Save Messages (d7studio's): the lines into a text file }
+        APopup.AddItem(SRes(@SMenuSaveList), procedure(ASender: TObject)
+          begin
+            var SaveDialog := UI.Dialogs.TFileSaveDialog.Create(nil);
+            try
+              SaveDialog.DefaultExt := 'txt';
+              SaveDialog.Filter := 'Text (*.txt)|*.txt';
+              if not SaveDialog.Execute(Handle) then
+                Exit;
+              var Lines: TArray<string> := nil;
+              for var Index := 0 to List.Items.Count - 1 do
+                Lines := Lines + [List.Items[Index].Caption];
+              TFile.WriteAllText(SaveDialog.FileName, string.Join(sLineBreak, Lines) + sLineBreak, TEncoding.UTF8);
+            finally
+              SaveDialog.Free;
+            end;
+          end).Enabled := List.Items.Count > 0;
         APopup.AddSeparator;
         APopup.AddItem(SRes(@SMenuClearList), procedure(ASender: TObject)
           begin
@@ -4945,7 +4962,8 @@ begin
   SetTreePanelMenu('files', FileTree, FileTreeDblClick, ['project.add']);
   SetTreePanelMenu('dependencies', DependencyTree, FileTreeDblClick);
   SetTreePanelMenu('classes', ClassTree, ClassTreeDblClick);
-  SetTreePanelMenu('structure', Structure, GoToStructureNode, ['editor.completeClass']);
+  SetTreePanelMenu('structure', Structure, GoToStructureNode, ['refactor.rename', 'editor.findDeclaration',
+    'editor.completeClass']);
   { the Object Inspector (d7studio's InspPopup): Arrange > by Category / by Name, Revert to Inherited, Expand,
     Collapse (the selected row), Options }
   SetPanelMenu('inspector', procedure(APopup: TSCPopupMenu)
@@ -4996,6 +5014,19 @@ begin
       AddCommandItems(APopup, ['tools.options']);
     end);
   SetListPanelMenu('errors', Errors, ErrorDblClick, True);
+  { the error list's Quick Fix (d7studio's): to the error, then the fixes the caret has there }
+  var ErrorsMenu := PanelMenuBuilds[High(PanelMenuBuilds)];
+  SetPanelMenu('errors', procedure(APopup: TSCPopupMenu)
+    begin
+      APopup.AddItem(SRes(@SQuickFix), procedure(ASender: TObject)
+        begin
+          if Errors.SelectedIndex < 0 then
+            Exit;
+          GoToDiagnostic(Errors.SelectedIndex);
+          ExecuteCommand('edit.quickFix');
+        end).Enabled := Errors.SelectedIndex >= 0;
+      ErrorsMenu(APopup);
+    end);
   SetListPanelMenu('search', SearchResults, SearchResultDblClick, True);
   { Bookmarks (d7studio's BookmarkPopup): Go To, Delete, Delete All, Copy }
   SetPanelMenu('bookmarks', procedure(APopup: TSCPopupMenu)
@@ -12296,7 +12327,7 @@ begin
         (PanelMenuSeen[2] = 'terminal|' + SRes(@SMenuCopyItem) + '|' + SRes(@SDockClose)) and
         (PanelMenuSeen[3] = 'changes|' + SRes(@SMenuShowDiff) + '|' + SRes(@SDockClose)) and
         (PanelMenuSeen[0] = 'palette|' + SRes(@SMenuAddToForm) + '|' + SRes(@SDockClose)) and
-        (PanelMenuSeen[1] = 'errors|' + SRes(@SMenuViewSource) + '|' + SRes(@SDockClose)), string.Join('; ', PanelMenuSeen));
+        (PanelMenuSeen[1] = 'errors|' + SRes(@SQuickFix) + '|' + SRes(@SDockClose)), string.Join('; ', PanelMenuSeen));
       Check('palette: click to place', Assigned(Placed) and (UI.Controls.TControl(Placed).Left = 120) and
         (UI.StdCtrls.TEdit(Placed).Text = 'Edit1') and (NewDesign.Designer.PlaceClass = nil), 'Edit1 at 120,200');
       { the events every control has (Delphi's), and each one's handler written with its own parameters }

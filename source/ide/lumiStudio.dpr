@@ -26,7 +26,7 @@
 uses
   SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, Insight.Lexer, Insight.Outline, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, Insight.Lexer, Insight.Outline, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
   UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -1048,6 +1048,19 @@ begin
   Instances.Parent := InspectorHost;
   Instances.Align := alTop;
   Instances.OnChange := InstancesChange;
+  { the property categories Delphi's inspector has (its View > and arranged by category), the rest Miscellaneous }
+  for var Entry in ['Action=OnClick,OnDblClick,Action,ModalResult,Default,Cancel',
+    'Layout=Left,Top,Width,Height,Align,Anchors,Constraints,AutoSize,Margins,Padding,AlignWithMargins,ClientSize,ClientWidth,ClientHeight,Bounds,OnResize',
+    'Visual=Visible,Caption,Color,Font,Cursor,BorderStyle,FormStyle,Style,StyleClass,Picture,Checked,Text,WindowState,Position',
+    'Input=Enabled,TabStop,TabOrder,ReadOnly,OnKeyDown,OnKeyUp,OnKeyPress,OnMouseDown,OnMouseUp,OnMouseMove,OnMouseEnter,OnMouseLeave,OnMouseWheel,OnEnter,OnExit,OnChange,OnContextPopup',
+    'Help and Hints=Hint,ShowHint,HelpContext,HelpKeyword',
+    'Linkage=PopupMenu,DataSource,Images,ContextMenu'] do
+  begin
+    var Category := Copy(Entry, 1, Pos('=', Entry) - 1);
+    for var PropertyName in Copy(Entry, Pos('=', Entry) + 1, MaxInt).Split([',']) do
+      SCRegisterPropertyCategory(Category, PropertyName);
+  end;
+  SCSetDefaultPropertyCategory('Miscellaneous');
   Inspector := TSCObjectInspector.Create(Self);
   Inspector.Parent := InspectorHost;
   Inspector.Align := alClient;
@@ -4934,6 +4947,30 @@ begin
     Collapse (the selected row), Options }
   SetPanelMenu('inspector', procedure(APopup: TSCPopupMenu)
     begin
+      { View > (d7studio's): a check per category (the inspector arranged by category has them), All, None }
+      var Viewing := APopup.AddSubmenu(SRes(@SMenuViewCategories));
+      var Categories := Inspector.CategoryNames;
+      for var CategoryName in Categories do
+      begin
+        var Name := CategoryName;
+        Viewing.AddItem((if Inspector.CategoryVisible(Name) then #$2713 + ' ' else '    ') + Name,
+          procedure(ASender: TObject)
+          begin
+            Inspector.SetCategoryVisible(Name, not Inspector.CategoryVisible(Name));
+          end);
+      end;
+      if Length(Categories) > 0 then
+        Viewing.AddSeparator;
+      Viewing.AddItem(SRes(@SMenuShowAll), procedure(ASender: TObject)
+        begin
+          for var Each in Inspector.CategoryNames do
+            Inspector.SetCategoryVisible(Each, True);
+        end).Enabled := Length(Categories) > 0;
+      Viewing.AddItem(SRes(@SMenuShowNone), procedure(ASender: TObject)
+        begin
+          for var Each in Inspector.CategoryNames do
+            Inspector.SetCategoryVisible(Each, False);
+        end).Enabled := Length(Categories) > 0;
       var Arrange := APopup.AddSubmenu(SRes(@SMenuArrange));
       Arrange.AddItem((if Inspector.SortByCategory then #$2713 + ' ' else '    ') + SRes(@SMenuByCategory),
         procedure(ASender: TObject) begin Inspector.SortByCategory := True; end);
@@ -12178,7 +12215,20 @@ begin
       SendMessage(Shell.Handle, WM_RBUTTONDOWN, MK_RBUTTON, InspectorParam);
       SendMessage(Shell.Handle, WM_RBUTTONUP, 0, InspectorParam);
       Pump;
-      Check('inspector menu on the right button', InspectorMenuFor = 'inspector|' + SRes(@SMenuArrange), InspectorMenuFor);
+      Check('inspector menu on the right button', InspectorMenuFor = 'inspector|' + SRes(@SMenuViewCategories), InspectorMenuFor);
+      { View >: a category hidden and shown again (arranged by category) }
+      Shell.Inspector.SortByCategory := True;
+      var InspectorCategories := Shell.Inspector.CategoryNames;
+      var CategoryHidden := False;
+      if Length(InspectorCategories) > 0 then
+      begin
+        Shell.Inspector.SetCategoryVisible(InspectorCategories[0], False);
+        CategoryHidden := not Shell.Inspector.CategoryVisible(InspectorCategories[0]);
+        Shell.Inspector.SetCategoryVisible(InspectorCategories[0], True);
+      end;
+      Shell.Inspector.SortByCategory := False;
+      Check('inspector View: categories', (Length(InspectorCategories) > 0) and CategoryHidden,
+        string.Join(', ', InspectorCategories));
       var PaletteMenuFor := '';
       UI.Forms.Queue(procedure
         begin

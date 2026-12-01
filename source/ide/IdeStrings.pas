@@ -183,6 +183,9 @@ resourcestring
   SMenuBreakEnabled = '사용(&N)';
   SMenuEnableAll = '모두 켜기(&E)';
   SMenuDisableAll = '모두 끄기(&I)';
+  SMenuViewCategories = '보기(&V)';
+  SMenuShowAll = '모두(&A)';
+  SMenuShowNone = '없음(&N)';
   SDialogOk = '확인';
   SDialogCancel = '취소';
   SAlignAcross = '가로';
@@ -261,7 +264,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..226] of TSCResStringItem = (
+  IdeStringItems: array[0..229] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -429,6 +432,9 @@ const
     (Res: @SMenuBreakEnabled; Name: 'SMenuBreakEnabled'),
     (Res: @SMenuEnableAll; Name: 'SMenuEnableAll'),
     (Res: @SMenuDisableAll; Name: 'SMenuDisableAll'),
+    (Res: @SMenuViewCategories; Name: 'SMenuViewCategories'),
+    (Res: @SMenuShowAll; Name: 'SMenuShowAll'),
+    (Res: @SMenuShowNone; Name: 'SMenuShowNone'),
     (Res: @SDialogOk; Name: 'SDialogOk'),
     (Res: @SDialogCancel; Name: 'SDialogCancel'),
     (Res: @SAlignAcross; Name: 'SAlignAcross'),

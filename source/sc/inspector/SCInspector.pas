@@ -169,6 +169,8 @@ type
     FTrackChange: Boolean;
     FUpdating: Integer;
     FVisible: TList<TSCInspectorItem>;
+    { 숨긴 분류(델파이 인스펙터의 보기 ▸): 분류 행과 그 아래가 보이지 않는다 }
+    FHiddenCategories: TStringList;
     FVisibleDirty: Boolean;
 
     FOnBeforeAddItem: TSCInspectorItemEvent;
@@ -429,6 +431,11 @@ type
     ///   <c>ClearTargets</c> 가 <c>LObj is TComponent</c> 로 그 실수를 하고 있었다.
     /// </remarks>
     function  IsShowing(AObject: TObject): Boolean;
+    /// <summary>지금 보이는 대상의 분류 이름들(SortByCategory 일 때 생긴 분류 행, 위에서부터).</summary>
+    function  CategoryNames: TArray<string>;
+    /// <summary>분류를 보이거나 숨긴다(델파이 인스펙터의 보기 ▸).</summary>
+    procedure SetCategoryVisible(const AName: string; AVisible: Boolean);
+    function  CategoryVisible(const AName: string): Boolean;
     /// <summary>
     ///   검사할 대상을 <b>여러 개</b> 한꺼번에 지정합니다. 여러 개를 넘기면 공통 프로퍼티만
     ///   보이고, 값이 서로 다른 항목은 비워서 표시합니다.
@@ -742,6 +749,8 @@ begin
   FNotified := TList<TComponent>.Create;
   FRoots := TSCInspectorItemList.Create(True);
   FVisible := TList<TSCInspectorItem>.Create;
+  FHiddenCategories := TStringList.Create;
+  FHiddenCategories.CaseSensitive := False;
 
   FGutterWidth := GUTTER_WIDTH_96;
   FItemHeight := ITEM_HEIGHT_96;
@@ -787,6 +796,7 @@ begin
   FreeAndNil(FEditors);
   FVisible.Clear;
   FreeAndNil(FVisible);
+  FreeAndNil(FHiddenCategories);
   FreeAndNil(FRoots);
   FreeAndNil(FExpandState);
   FreeAndNil(FMultiObjects);
@@ -2880,6 +2890,43 @@ begin
   Invalidate;
 end;
 
+function TSCCustomObjectInspector.CategoryNames: TArray<string>;
+begin
+  Result := nil;
+  for var LRoot in FRoots do
+  begin
+    if LRoot.Kind = iikCategory then
+    begin
+      Result := Result + [LRoot.Caption];
+    end;
+  end;
+end;
+
+function TSCCustomObjectInspector.CategoryVisible(const AName: string): Boolean;
+begin
+  Result := FHiddenCategories.IndexOf(AName) < 0;
+end;
+
+procedure TSCCustomObjectInspector.SetCategoryVisible(const AName: string; AVisible: Boolean);
+begin
+  if CategoryVisible(AName) = AVisible then
+  begin
+    Exit;
+  end;
+
+  if AVisible then
+  begin
+    FHiddenCategories.Delete(FHiddenCategories.IndexOf(AName));
+  end
+  else
+  begin
+    FHiddenCategories.Add(AName);
+  end;
+
+  RebuildVisible;
+  Invalidate;
+end;
+
 procedure TSCCustomObjectInspector.RebuildVisible;
 
   // 카테고리 행은 자식(재귀 포함) 중 현재 탭에 속하는 항목이 하나라도 있어야 보인다.
@@ -2908,6 +2955,11 @@ procedure TSCCustomObjectInspector.RebuildVisible;
   procedure AddNode(AItem: TSCInspectorItem);
   begin
     if not AItem.MatchesFilter then
+    begin
+      Exit;
+    end;
+
+    if (AItem.Kind = iikCategory) and (FHiddenCategories.IndexOf(AItem.Caption) >= 0) then
     begin
       Exit;
     end;

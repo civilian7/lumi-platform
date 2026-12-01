@@ -119,6 +119,12 @@ type
     property SortByCategory: Boolean read FSortByCategory write FSortByCategory;
   end;
 
+/// <summary>모든 인스펙터에 걸리는 분류(델파이의 RegisterPropertyInCategory 와 같은 전역 등록) — 어트리뷰트와 소스별
+///   등록 다음에 본다. 같은 이름은 나중 것이 이긴다.</summary>
+procedure SCRegisterPropertyCategory(const ACategory, APropertyName: string);
+/// <summary>어느 분류에도 없는 속성이 들어갈 분류('' 면 분류 없이 맨 위 — 지금까지와 같음). 델파이는 Miscellaneous.</summary>
+procedure SCSetDefaultPropertyCategory(const ACategory: string);
+
 implementation
 
 {$REGION 'uses'}
@@ -129,6 +135,25 @@ uses
   SCLog,
   SCInspector.Attributes;
 {$ENDREGION}
+
+var
+  GPropertyCategories: TDictionary<string, string>;
+  GDefaultPropertyCategory: string;
+
+procedure SCRegisterPropertyCategory(const ACategory, APropertyName: string);
+begin
+  if GPropertyCategories = nil then
+  begin
+    GPropertyCategories := TDictionary<string, string>.Create;
+  end;
+
+  GPropertyCategories.AddOrSetValue(LowerCase(APropertyName), ACategory);
+end;
+
+procedure SCSetDefaultPropertyCategory(const ACategory: string);
+begin
+  GDefaultPropertyCategory := ACategory;
+end;
 
 {$REGION 'TSCRttiInspectorSource'}
 constructor TSCRttiInspectorSource.Create(AObject: TObject);
@@ -195,6 +220,17 @@ begin
         if not LHasCat then
         begin
           LHasCat := FPropCategories.TryGetValue(LowerCase(LProp.Name), LCatName);
+        end;
+
+        if not LHasCat and (GPropertyCategories <> nil) then
+        begin
+          LHasCat := GPropertyCategories.TryGetValue(LowerCase(LProp.Name), LCatName);
+        end;
+
+        if not LHasCat and (GDefaultPropertyCategory <> '') then
+        begin
+          LCatName := GDefaultPropertyCategory;
+          LHasCat := True;
         end;
 
         if LHasCat then
@@ -906,5 +942,8 @@ begin
   PropMapFor(AInstance).TryGetValue(LowerCase(AItem.Name), Result);
 end;
 {$ENDREGION}
+
+finalization
+  GPropertyCategories.Free;
 
 end.

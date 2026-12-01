@@ -152,6 +152,12 @@ resourcestring
   SMenuPosition = '위치(&P)';
   SMenuGoTo = '이동(&T)';
   SMenuSurround = '둘러싸기(&W)';
+  SMenuViewSource = '소스 보기(&V)';
+  SMenuCopyItem = '복사(&C)';
+  SMenuCopyAll = '모두 복사(&A)';
+  SMenuClearList = '지우기(&L)';
+  SMenuOpenItem = '열기(&O)';
+  SMenuCopyPath = '경로 복사(&P)';
   SDialogOk = '확인';
   SDialogCancel = '취소';
   SAlignAcross = '가로';
@@ -230,7 +236,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..195] of TSCResStringItem = (
+  IdeStringItems: array[0..201] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -367,6 +373,12 @@ const
     (Res: @SMenuPosition; Name: 'SMenuPosition'),
     (Res: @SMenuGoTo; Name: 'SMenuGoTo'),
     (Res: @SMenuSurround; Name: 'SMenuSurround'),
+    (Res: @SMenuViewSource; Name: 'SMenuViewSource'),
+    (Res: @SMenuCopyItem; Name: 'SMenuCopyItem'),
+    (Res: @SMenuCopyAll; Name: 'SMenuCopyAll'),
+    (Res: @SMenuClearList; Name: 'SMenuClearList'),
+    (Res: @SMenuOpenItem; Name: 'SMenuOpenItem'),
+    (Res: @SMenuCopyPath; Name: 'SMenuCopyPath'),
     (Res: @SDialogOk; Name: 'SDialogOk'),
     (Res: @SDialogCancel; Name: 'SDialogCancel'),
     (Res: @SAlignAcross; Name: 'SAlignAcross'),

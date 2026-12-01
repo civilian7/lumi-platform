@@ -28,7 +28,7 @@ uses
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, Insight.Lexer, Insight.Outline, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  UI.CommandServer, UI.IdeServices, Net.Json, TypInfo,
+  UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
@@ -205,6 +205,15 @@ type
     { the right button in a panel's body that no control there took }
     procedure PanelContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
     procedure SetPanelMenu(const AId: string; const ABuild: TPanelMenuBuild);
+    { a list panel's menu (d7studio's MsgPopup and the debugger views'): the commands ACommands first, View Source
+      (AOpen with the selected line) when it has one, Copy, Copy All, and Clear when AClear }
+    procedure SetListPanelMenu(const AId: string; AList: TListBox; AOpen: TListBoxItemEvent; AClear: Boolean;
+      const ACommands: TArray<string> = nil);
+    procedure SetListPanelMenus;
+    { a tree panel's menu: Open (AOpen with the selected node) and Copy Path when its nodes are files, then the
+      commands ACommands (the project manager's: d7studio's ProjPopup) }
+    procedure SetTreePanelMenu(const AId: string; ATree: TTreeView; AOpen: TTreeNodeEvent;
+      const ACommands: TArray<string> = nil);
     function PanelById(const AId: string): TDockPanel;
     procedure ViewTabChange(Sender: TObject; ANewIndex: Integer; var AAllow: Boolean);
     { Delphi's Welcome Page: a tab of links - new, open, the recent projects }
@@ -1109,6 +1118,7 @@ begin
   Palette.OnPlace := PalettePlace;
   Palette.OnPick := PalettePick;
   Palette.OnMenu := PaletteMenu;
+  SetListPanelMenus;
   SetPanelMenu('palette', procedure(APopup: TSCPopupMenu)
     begin
       BuildPaletteMenu(APopup);
@@ -4674,6 +4684,99 @@ begin
     end;
   PanelMenuIds := PanelMenuIds + [AId];
   PanelMenuBuilds := PanelMenuBuilds + [ABuild];
+end;
+
+procedure TIdeShell.SetListPanelMenu(const AId: string; AList: TListBox; AOpen: TListBoxItemEvent; AClear: Boolean;
+  const ACommands: TArray<string>);
+begin
+  var List := AList;
+  var Open := AOpen;
+  var CanClear := AClear;
+  var Commands := ACommands;
+  SetPanelMenu(AId, procedure(APopup: TSCPopupMenu)
+    begin
+      if Length(Commands) > 0 then
+      begin
+        AddCommandItems(APopup, Commands);
+        APopup.AddSeparator;
+      end;
+      if Assigned(Open) then
+      begin
+        APopup.AddItem(SRes(@SMenuViewSource), procedure(ASender: TObject)
+          begin
+            if List.SelectedIndex >= 0 then
+              Open(List, List.SelectedIndex);
+          end).Enabled := List.SelectedIndex >= 0;
+        APopup.AddSeparator;
+      end;
+      APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
+        begin
+          if List.SelectedIndex >= 0 then
+            UI.Clipboard.Clipboard.AsText := List.Items[List.SelectedIndex].Caption;
+        end).Enabled := List.SelectedIndex >= 0;
+      APopup.AddItem(SRes(@SMenuCopyAll), procedure(ASender: TObject)
+        begin
+          var Lines: TArray<string> := nil;
+          for var Index := 0 to List.Items.Count - 1 do
+            Lines := Lines + [List.Items[Index].Caption];
+          UI.Clipboard.Clipboard.AsText := string.Join(sLineBreak, Lines);
+        end).Enabled := List.Items.Count > 0;
+      if CanClear then
+      begin
+        APopup.AddSeparator;
+        APopup.AddItem(SRes(@SMenuClearList), procedure(ASender: TObject)
+          begin
+            List.Items.Clear;
+          end).Enabled := List.Items.Count > 0;
+      end;
+    end);
+end;
+
+procedure TIdeShell.SetTreePanelMenu(const AId: string; ATree: TTreeView; AOpen: TTreeNodeEvent;
+  const ACommands: TArray<string>);
+begin
+  var Tree := ATree;
+  var Open := AOpen;
+  var Commands := ACommands;
+  SetPanelMenu(AId, procedure(APopup: TSCPopupMenu)
+    begin
+      var Node := Tree.SelectedNode;
+      if Assigned(Open) then
+        APopup.AddItem(SRes(@SMenuOpenItem), procedure(ASender: TObject)
+          begin
+            if Assigned(Tree.SelectedNode) then
+              Open(Tree.SelectedNode);
+          end).Enabled := Assigned(Node);
+      APopup.AddItem(SRes(@SMenuCopyPath), procedure(ASender: TObject)
+        begin
+          if Assigned(Tree.SelectedNode) then
+            UI.Clipboard.Clipboard.AsText := Tree.SelectedNode.Hint;
+        end).Enabled := Assigned(Node) and (Node.Hint <> '');
+      if Length(Commands) > 0 then
+      begin
+        APopup.AddSeparator;
+        AddCommandItems(APopup, Commands);
+      end;
+    end);
+end;
+
+procedure TIdeShell.SetListPanelMenus;
+begin
+  SetTreePanelMenu('project', Tree, TreeNodeDblClick, ['project.add', 'project.remove', '-', 'project.compile',
+    'project.build', 'project.syntaxCheck', '-', 'project.viewSource', 'project.options', '-', 'file.saveAll']);
+  SetTreePanelMenu('files', FileTree, FileTreeDblClick, ['project.add']);
+  SetTreePanelMenu('dependencies', DependencyTree, FileTreeDblClick);
+  SetTreePanelMenu('classes', ClassTree, ClassTreeDblClick);
+  SetListPanelMenu('errors', Errors, ErrorDblClick, True);
+  SetListPanelMenu('search', SearchResults, SearchResultDblClick, True);
+  SetListPanelMenu('bookmarks', Bookmarks, BookmarkDblClick, False);
+  SetListPanelMenu('todo', ToDoList, ToDoDblClick, False);
+  SetListPanelMenu('events', EventLog, nil, True);
+  SetListPanelMenu('callstack', CallStack, CallStackDblClick, False, ['run.inspect']);
+  SetListPanelMenu('locals', LocalVariables, nil, False, ['run.inspect', 'run.evaluate']);
+  SetListPanelMenu('watches', Watches, WatchDblClick, False, ['run.addWatch']);
+  SetListPanelMenu('breakpoints', BreakpointList, BreakpointDblClick, False,
+    ['run.addBreakpoint.source', 'run.addBreakpoint.address', 'run.addBreakpoint.data']);
 end;
 
 function TIdeShell.PanelById(const AId: string): TDockPanel;
@@ -11574,9 +11677,30 @@ begin
       Pump;
       Check('editor menu', EditorMenuHandled and (EditorMenuItems >= 15) and EditorMenuHasCut,
         Format('%d items, Cut %s %s', [EditorMenuItems, BoolToStr(EditorMenuHasCut, True), EditorMenuCaptions]));
+      { the right button on the project tree (a message to the IDE's window): the project manager's menu }
+      var TreeMenuFor := '';
+      var TreeMenuFirst := '';
+      UI.Forms.Queue(procedure
+        begin
+          if HasActivePopup and Assigned(Shell.PanelPopup) then
+          begin
+            TreeMenuFor := Shell.PanelPopupFor;
+            TreeMenuFirst := Shell.PanelPopup.Items[0].Caption;
+          end;
+          CloseAllBarPopups;
+        end);
+      var TreeAt := Shell.Tree.PixelsToScreen(Point(40, 30));
+      var TreeClient := TreeAt;
+      Winapi.Windows.ScreenToClient(Shell.Handle, TreeClient);
+      var TreeParam := LPARAM(Word(TreeClient.X) or (Cardinal(Word(TreeClient.Y)) shl 16));
+      SendMessage(Shell.Handle, WM_RBUTTONDOWN, MK_RBUTTON, TreeParam);
+      SendMessage(Shell.Handle, WM_RBUTTONUP, 0, TreeParam);
+      Pump;
+      Check('project manager menu on the right button', (TreeMenuFor = 'project') and
+        (TreeMenuFirst = SRes(@SMenuOpenItem)), TreeMenuFor + ' ' + TreeMenuFirst);
       Check('panel menus: own items, then docking', (Length(PanelMenuSeen) = 2) and
         (PanelMenuSeen[0] = 'palette|' + SRes(@SPaletteSort) + '|' + SRes(@SDockClose)) and
-        (PanelMenuSeen[1] = 'errors|' + SRes(@SDocking) + '|' + SRes(@SDockClose)), string.Join('; ', PanelMenuSeen));
+        (PanelMenuSeen[1] = 'errors|' + SRes(@SMenuViewSource) + '|' + SRes(@SDockClose)), string.Join('; ', PanelMenuSeen));
       Check('palette: click to place', Assigned(Placed) and (UI.Controls.TControl(Placed).Left = 120) and
         (UI.StdCtrls.TEdit(Placed).Text = 'Edit1') and (NewDesign.Designer.PlaceClass = nil), 'Edit1 at 120,200');
       { the events every control has (Delphi's), and each one's handler written with its own parameters }

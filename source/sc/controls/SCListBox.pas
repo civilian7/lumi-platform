@@ -2853,6 +2853,21 @@ begin
     Exit;
   end;
 
+  { 오른쪽 단추: 그 줄을 고른다(윈도우 목록의 표준 — 문맥 메뉴가 그 줄을 대상으로). 고르기만 하고 끌기·확인란은 없음. }
+  if (AButton = mbRight) and not (FShowHeader and (AY < EffectiveHeaderHeight)) then
+  begin
+    var LRight := ItemAtY(AY);
+    if (LRight >= 0) and (LRight < ItemCount) and not ItemAt(LRight).IsSeparator and
+      not ItemAt(LRight).IsGroupHeader and ItemAt(LRight).Enabled and (LRight <> FSelectedIndex) then
+    begin
+      FSelectedIndex := LRight;
+      Invalidate;
+      ItemAt(LRight).DoSelect;
+      DoSelect(FSelectedIndex);
+    end;
+    Exit;
+  end;
+
   if AButton <> mbLeft then
   begin
     Exit;

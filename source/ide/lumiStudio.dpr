@@ -293,6 +293,8 @@ type
     { the bookmarks of the open files (Ctrl+Shift+digit), a panel beside Search Results }
     Bookmarks: TListBox;
     BookmarkAt: TArray<TDiagnostic>;
+    { each listed bookmark's number (0-9) }
+    BookmarkNumbers: TArray<Integer>;
     Options: TIdeOptions;
     RemakingDesign: Boolean;
     WelcomeTab: TPageTabSheet;
@@ -628,6 +630,13 @@ type
     function SearchFiles(const AMasks, AFolder: string): TArray<string>;
     { the bookmarks panel filled again and brought forward; the count }
     function ShowBookmarks: Integer;
+    { the bookmarks list filled again (the panel left where it is); the count }
+    function RefreshBookmarks: Integer;
+    { a to-do comment at the caret's line (a brace comment TODO : text, Delphi's Add To-Do Item), above it }
+    procedure AddToDo(const AText: string);
+    { the listed to-do's comment written again as a brace comment TODO : AText ('' takes the comment away, its line
+      too when it held nothing else) }
+    procedure ChangeToDo(AIndex: Integer; const AText: string);
     procedure BookmarkDblClick(ASender: TObject; AIndex: Integer);
     procedure FindInFilesDialog;
     { the options: read at start, written when the dialog changes them (not in a test run), put on every
@@ -1338,6 +1347,47 @@ begin
         end;
       end;
     end, 'debug', '', '', '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"},"condition":{"type":"string"}},"required":["path","line"]}', Self);
+  for var Slot := 0 to 9 do
+  begin
+    var Number := Slot;
+    RegisterCommand('editor.bookmark.toggle.' + IntToStr(Number),
+      function: string begin Result := Format(SRes(@SMenuBookmarkN), [Number]); end,
+      procedure(ACall: TCommandCall)
+      begin
+        if Assigned(ActiveEditor) then
+        begin
+          ActiveEditor.ToggleBookmarkSlot(Number);
+          RefreshBookmarks;
+        end;
+      end, 'editor', '', '', '', Self);
+    RegisterCommand('editor.bookmark.goto.' + IntToStr(Number),
+      function: string begin Result := Format(SRes(@SMenuBookmarkN), [Number]); end,
+      procedure(ACall: TCommandCall)
+      begin
+        if Assigned(ActiveEditor) then
+          ActiveEditor.GoToBookmarkSlot(Number);
+      end, 'editor', '', '', '', Self);
+  end;
+  RegisterCommand('editor.addToDo', function: string begin Result := SRes(@SMenuAddToDo); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Text := ACall.ArgText('text', '');
+      if (Text = '') and not SCInputQuery(PlainCaption(SRes(@SMenuAddToDo)), SRes(@SPromptToDo), Text) then
+        Exit;
+      AddToDo(Text);
+    end, 'editor', '', '', '{"type":"object","properties":{"text":{"type":"string"}}}', Self);
+  RegisterCommand('editor.foldAll', function: string begin Result := SRes(@SMenuFoldAll); end,
+    procedure(ACall: TCommandCall)
+    begin
+      if Assigned(ActiveEditor) then
+        ActiveEditor.FoldAll;
+    end, 'editor', '', '', '', Self);
+  RegisterCommand('editor.unfoldAll', function: string begin Result := SRes(@SMenuUnfoldAll); end,
+    procedure(ACall: TCommandCall)
+    begin
+      if Assigned(ActiveEditor) then
+        ActiveEditor.UnfoldAll;
+    end, 'editor', '', '', '', Self);
   RegisterCommand('debug.evaluate', function: string begin Result := 'Evaluate an expression in the paused program'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -2650,6 +2700,63 @@ begin
   GoToPlace(Place);
 end;
 
+{ the editor's whole text replaced as one undo step (below) }
+procedure ReplaceEditorText(AEditor: TSCCodeEditor; const AText: string); forward;
+
+procedure TIdeShell.AddToDo(const AText: string);
+begin
+  var Editor := ActiveEditor;
+  if (Editor = nil) or (Trim(AText) = '') then
+    Exit;
+  var Lines := Editor.Text.Replace(#13#10, #10).Split([#10]);
+  var Line := Editor.TextPosition.Line;
+  if Line > Length(Lines) then
+    Line := Length(Lines);
+  var Indent := '';
+  if Line < Length(Lines) then
+    Indent := Copy(Lines[Line], 1, Length(Lines[Line]) - Length(TrimLeft(Lines[Line])));
+  Insert(Indent + '{ TODO : ' + Trim(AText) + ' }', Lines, Line);
+  ReplaceEditorText(Editor, string.Join(sLineBreak, Lines));
+  Editor.TextPosition := GetPosition(Length(Indent), Line);
+  RefreshToDo;
+end;
+
+procedure TIdeShell.ChangeToDo(AIndex: Integer; const AText: string);
+begin
+  if (AIndex < 0) or (AIndex > High(ToDoPlaces)) then
+    Exit;
+  var Place := ToDoPlaces[AIndex];
+  var Editor := OpenFile(Place.FileName);
+  if Editor = nil then
+    Exit;
+  var Lines := Editor.Text.Replace(#13#10, #10).Split([#10]);
+  var Line := Place.Line - 1;
+  if (Line < 0) or (Line > High(Lines)) then
+    Exit;
+  { where the comment starts: the opener ToDoText found }
+  var At := 0;
+  for var Opener in ['//', '{', '(*'] do
+  begin
+    var Found := Pos(Opener, Lines[Line]);
+    if (Found > 0) and (ToDoText(Copy(Lines[Line], Found, MaxInt)) <> '') then
+    begin
+      At := Found;
+      Break;
+    end;
+  end;
+  if At = 0 then
+    Exit;
+  var Before := Copy(Lines[Line], 1, At - 1);
+  if Trim(AText) <> '' then
+    Lines[Line] := Before + '{ TODO : ' + Trim(AText) + ' }'
+  else if Trim(Before) = '' then
+    Delete(Lines, Line, 1)
+  else
+    Lines[Line] := Before.TrimRight;
+  ReplaceEditorText(Editor, string.Join(sLineBreak, Lines));
+  RefreshToDo;
+end;
+
 procedure TIdeShell.ToDoDblClick(ASender: TObject; AIndex: Integer);
 begin
   if (AIndex >= 0) and (AIndex <= High(ToDoPlaces)) then
@@ -3554,15 +3661,25 @@ begin
   Result := Result + ['edit.quickFix',
     '>' + SRes(@SMenuGoTo), 'editor.findDeclaration', 'search.findReferences', 'search.findLocalReferences',
       'editor.back', 'editor.forward', '<', '-',
-    'file.close', 'search.browseSymbol', 'editor.completeClass', 'edit.formatSource',
+    'file.close', 'search.browseSymbol', 'editor.completeClass', 'editor.addToDo', 'edit.formatSource',
     '>' + SRes(@SCmdRefactor), 'refactor.rename', '-', 'refactor.declareVariable', 'refactor.declareField',
       'refactor.findUnit', '-', 'refactor.extractMethod', 'refactor.introduceVariable', 'refactor.inlineVariable',
       'refactor.introduceField', 'refactor.extractResourceString', 'refactor.changeParams', '-', 'refactor.safeDelete',
       'refactor.move', 'refactor.pullMembersUp', 'refactor.pushMembersDown', '<',
     '>' + SRes(@SMenuSurround), 'edit.surround.begin', 'edit.surround.tryFinally', 'edit.surround.tryExcept',
       'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '<', '-',
+    '>' + SRes(@SMenuFolding), 'editor.foldAll', 'editor.unfoldAll', '<', '-',
     'edit.cut', 'edit.copy', 'edit.paste', '-',
     'edit.duplicateLine', '-'];
+  { Toggle Bookmarks > and Goto Bookmarks >: 0 to 9 (Ctrl+Shift+digit, Ctrl+digit in the editor) }
+  for var Kind in ['toggle', 'goto'] do
+  begin
+    Result := Result + ['>' + SRes(if Kind = 'toggle' then @SMenuToggleBookmarks else @SMenuGotoBookmarks)];
+    for var Slot := 0 to 9 do
+      Result := Result + ['editor.bookmark.' + Kind + '.' + IntToStr(Slot)];
+    Result := Result + ['<'];
+  end;
+  Result := Result + ['-'];
   if not DebugRunning then
     Result := Result + ['>' + SRes(@SCmdRun), 'run.toggleBreakpoint', 'run.toCursor', 'run.inspect',
       'run.evaluate', 'run.addWatch', '<', '-'];
@@ -4548,7 +4665,14 @@ end;
 
 function TIdeShell.ShowBookmarks: Integer;
 begin
+  Result := RefreshBookmarks;
+  ShowBottomPanel('bookmarks');
+end;
+
+function TIdeShell.RefreshBookmarks: Integer;
+begin
   BookmarkAt := nil;
+  BookmarkNumbers := nil;
   Bookmarks.Items.Clear;
   for var PageIndex := 0 to Tabs.PageCount - 1 do
   begin
@@ -4566,12 +4690,12 @@ begin
       Mark.Line := Position.Line + 1;
       Mark.Column := Position.Char + 1;
       BookmarkAt := BookmarkAt + [Mark];
+      BookmarkNumbers := BookmarkNumbers + [Number];
       var LineText := if Position.Line < Editor.Lines.Count then Trim(Editor.Lines[Position.Line]) else '';
       Bookmarks.Items.Add(Format('%d  %s(%d): %s', [Number, ExtractFileName(Page.Hint), Position.Line + 1, LineText]));
     end;
   end;
   Result := Length(BookmarkAt);
-  ShowBottomPanel('bookmarks');
 end;
 
 procedure TIdeShell.BookmarkDblClick(ASender: TObject; AIndex: Integer);
@@ -4823,8 +4947,110 @@ begin
     end);
   SetListPanelMenu('errors', Errors, ErrorDblClick, True);
   SetListPanelMenu('search', SearchResults, SearchResultDblClick, True);
-  SetListPanelMenu('bookmarks', Bookmarks, BookmarkDblClick, False);
-  SetListPanelMenu('todo', ToDoList, ToDoDblClick, False);
+  { Bookmarks (d7studio's BookmarkPopup): Go To, Delete, Delete All, Copy }
+  SetPanelMenu('bookmarks', procedure(APopup: TSCPopupMenu)
+    begin
+      var At := Bookmarks.SelectedIndex;
+      APopup.AddItem(SRes(@SMenuViewSource), procedure(ASender: TObject)
+        begin
+          BookmarkDblClick(Bookmarks, Bookmarks.SelectedIndex);
+        end).Enabled := At >= 0;
+      APopup.AddSeparator;
+      APopup.AddItem(SRes(@SMenuDeleteItem), procedure(ASender: TObject)
+        begin
+          var Index := Bookmarks.SelectedIndex;
+          if (Index >= 0) and (Index <= High(BookmarkAt)) then
+          begin
+            var Editor := EditorForFile(BookmarkAt[Index].FileName);
+            if Assigned(Editor) then
+              Editor.DeleteBookmark(BookmarkAt[Index].Line - 1, BookmarkNumbers[Index]);
+            RefreshBookmarks;
+          end;
+        end).Enabled := At >= 0;
+      APopup.AddItem(SRes(@SMenuDeleteAll), procedure(ASender: TObject)
+        begin
+          for var Index := 0 to High(BookmarkAt) do
+          begin
+            var Editor := EditorForFile(BookmarkAt[Index].FileName);
+            if Assigned(Editor) then
+              Editor.DeleteBookmark(BookmarkAt[Index].Line - 1, BookmarkNumbers[Index]);
+          end;
+          RefreshBookmarks;
+        end).Enabled := Length(BookmarkAt) > 0;
+      APopup.AddSeparator;
+      APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
+        begin
+          if Bookmarks.SelectedIndex >= 0 then
+            UI.Clipboard.Clipboard.AsText := Bookmarks.Items[Bookmarks.SelectedIndex].Caption;
+        end).Enabled := At >= 0;
+    end);
+  { Git changes (d7studio's GitChanges): Show Differences, Open, Copy Path, Commit, Refresh }
+  SetPanelMenu('changes', procedure(APopup: TSCPopupMenu)
+    begin
+      var At := GitList.SelectedIndex;
+      var Known := (At >= 0) and (At <= High(GitPaths));
+      APopup.AddItem(SRes(@SMenuShowDiff), procedure(ASender: TObject)
+        begin
+          GitShowDiff(GitList.SelectedIndex);
+        end).Enabled := Known;
+      APopup.AddItem(SRes(@SMenuOpenItem), procedure(ASender: TObject)
+        begin
+          if (GitList.SelectedIndex >= 0) and (GitList.SelectedIndex <= High(GitPaths)) and
+            FileExists(GitPaths[GitList.SelectedIndex]) then
+            OpenFile(GitPaths[GitList.SelectedIndex]);
+        end).Enabled := Known and FileExists(GitPaths[At]);
+      APopup.AddItem(SRes(@SMenuCopyPath), procedure(ASender: TObject)
+        begin
+          if (GitList.SelectedIndex >= 0) and (GitList.SelectedIndex <= High(GitPaths)) then
+            UI.Clipboard.Clipboard.AsText := GitPaths[GitList.SelectedIndex];
+        end).Enabled := Known;
+      APopup.AddSeparator;
+      APopup.AddItem(SRes(@SGitCommit), GitCommitClick).Enabled := Length(GitPaths) > 0;
+      APopup.AddItem(SRes(@SGitRefresh), GitRefreshClick);
+    end);
+  { the terminal: Copy (the selection), Paste, Clear }
+  SetPanelMenu('terminal', procedure(APopup: TSCPopupMenu)
+    begin
+      APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject) begin Terminal.EditCopy; end);
+      APopup.AddItem(SRes(@SMenuPaste), procedure(ASender: TObject) begin Terminal.EditPaste; end);
+      APopup.AddSeparator;
+      APopup.AddItem(SRes(@SMenuClearList), procedure(ASender: TObject) begin Terminal.ClearHistory; end);
+    end);
+  { To-Do List (d7studio's TodoPopup): Open, Add, Edit, Delete, Copy }
+  SetPanelMenu('todo', procedure(APopup: TSCPopupMenu)
+    begin
+      var At := ToDoList.SelectedIndex;
+      APopup.AddItem(SRes(@SMenuOpenItem), procedure(ASender: TObject)
+        begin
+          ToDoDblClick(ToDoList, ToDoList.SelectedIndex);
+        end).Enabled := At >= 0;
+      AddCommandItems(APopup, ['editor.addToDo']);
+      APopup.AddItem(SRes(@SMenuEditItem), procedure(ASender: TObject)
+        begin
+          var Index := ToDoList.SelectedIndex;
+          if (Index < 0) or (Index > High(ToDoPlaces)) then
+            Exit;
+          var Text := ToDoList.Items[Index].Caption;
+          { the text after TODO (and its colon), without the place at the end }
+          Text := Copy(Text, 1, Text.LastIndexOf('   '));
+          if Text.StartsWith('TODO', True) then
+            Text := Trim(Copy(Text, 5, MaxInt));
+          if Text.StartsWith(':') then
+            Text := Trim(Copy(Text, 2, MaxInt));
+          if SCInputQuery(PlainCaption(SRes(@SMenuEditItem)), SRes(@SPromptToDo), Text) and (Trim(Text) <> '') then
+            ChangeToDo(Index, Text);
+        end).Enabled := At >= 0;
+      APopup.AddItem(SRes(@SMenuDeleteItem), procedure(ASender: TObject)
+        begin
+          ChangeToDo(ToDoList.SelectedIndex, '');
+        end).Enabled := At >= 0;
+      APopup.AddSeparator;
+      APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
+        begin
+          if ToDoList.SelectedIndex >= 0 then
+            UI.Clipboard.Clipboard.AsText := ToDoList.Items[ToDoList.SelectedIndex].Caption;
+        end).Enabled := At >= 0;
+    end);
   SetListPanelMenu('events', EventLog, nil, True);
   SetListPanelMenu('callstack', CallStack, CallStackDblClick, False, ['run.inspect']);
   SetListPanelMenu('locals', LocalVariables, nil, False, ['run.inspect', 'run.evaluate']);
@@ -11788,7 +12014,7 @@ begin
           Shell.DesignPopupAt.X, Shell.DesignPopupAt.Y, RightAt.X, RightAt.Y, MenuOpenedAt.Left, MenuOpenedAt.Top]));
       { every panel's menu: its own items, then Docking >, Auto Hide, Close (the palette's own: Sort >) }
       var PanelMenuSeen: TArray<string> := nil;
-      for var MenuPanelId in ['palette', 'errors'] do
+      for var MenuPanelId in ['palette', 'errors', 'terminal', 'changes'] do
       begin
         UI.Forms.Queue(procedure
           begin
@@ -11822,6 +12048,33 @@ begin
       var EditorMenuHandled := False;
       Shell.EditorContextPopup(MenuEditor, Point(-1, -1), EditorMenuHandled);
       Pump;
+      { Toggle Bookmarks > 3: set, then cleared again }
+      MenuEditor.SetFocus;
+      var MarksBefore := Shell.RefreshBookmarks;
+      ExecuteCommand('editor.bookmark.toggle.3');
+      var MarksSet := Length(Shell.BookmarkAt);
+      ExecuteCommand('editor.bookmark.toggle.3');
+      { To-Do: added at the caret, changed, taken away }
+      Shell.RefreshToDo;
+      var ToDosBefore := Length(Shell.ToDoPlaces);
+      MenuEditor.TextPosition := GetPosition(0, 1);
+      ExecuteCommand('editor.addToDo', '{"text":"menu test"}');
+      var ToDoAdded := (Length(Shell.ToDoPlaces) = ToDosBefore + 1) and MenuEditor.Text.Contains('{ TODO : menu test }');
+      var ToDoIndex := -1;
+      for var Index := 0 to Shell.ToDoList.Items.Count - 1 do
+        if Shell.ToDoList.Items[Index].Caption.Contains('menu test') then
+          ToDoIndex := Index;
+      Shell.ChangeToDo(ToDoIndex, 'menu changed');
+      var ToDoChanged := MenuEditor.Text.Contains('{ TODO : menu changed }') and not MenuEditor.Text.Contains('menu test');
+      for var Index := 0 to Shell.ToDoList.Items.Count - 1 do
+        if Shell.ToDoList.Items[Index].Caption.Contains('menu changed') then
+          ToDoIndex := Index;
+      Shell.ChangeToDo(ToDoIndex, '');
+      Check('to-do: add, edit, delete', ToDoAdded and ToDoChanged and not MenuEditor.Text.Contains('TODO : menu') and
+        (Length(Shell.ToDoPlaces) = ToDosBefore), Format('%d, added %s, changed %s, then %d', [ToDosBefore,
+        BoolToStr(ToDoAdded, True), BoolToStr(ToDoChanged, True), Length(Shell.ToDoPlaces)]));
+      Check('editor menu: bookmark 3 toggled', (MarksSet = MarksBefore + 1) and (Length(Shell.BookmarkAt) = MarksBefore),
+        Format('%d, %d, %d', [MarksBefore, MarksSet, Length(Shell.BookmarkAt)]));
       Check('editor menu', EditorMenuHandled and (EditorMenuItems >= 15) and EditorMenuHasCut,
         Format('%d items, Cut %s %s', [EditorMenuItems, BoolToStr(EditorMenuHasCut, True), EditorMenuCaptions]));
       { the right button on the project tree (a message to the IDE's window): the project manager's menu }
@@ -11889,7 +12142,9 @@ begin
       Check('breakpoints menu: delete', (ListedWithIt = BreakpointsBefore + 1) and
         (Shell.DebugBreakpoints.Count = BreakpointsBefore) and (Shell.BreakpointList.Items.Count = BreakpointsBefore),
         Format('%d, listed %d, then %d', [BreakpointsBefore, ListedWithIt, Shell.BreakpointList.Items.Count]));
-      Check('panel menus: own items, then docking', (Length(PanelMenuSeen) = 2) and
+      Check('panel menus: own items, then docking', (Length(PanelMenuSeen) = 4) and
+        (PanelMenuSeen[2] = 'terminal|' + SRes(@SMenuCopyItem) + '|' + SRes(@SDockClose)) and
+        (PanelMenuSeen[3] = 'changes|' + SRes(@SMenuShowDiff) + '|' + SRes(@SDockClose)) and
         (PanelMenuSeen[0] = 'palette|' + SRes(@SMenuAddToForm) + '|' + SRes(@SDockClose)) and
         (PanelMenuSeen[1] = 'errors|' + SRes(@SMenuViewSource) + '|' + SRes(@SDockClose)), string.Join('; ', PanelMenuSeen));
       Check('palette: click to place', Assigned(Placed) and (UI.Controls.TControl(Placed).Left = 120) and

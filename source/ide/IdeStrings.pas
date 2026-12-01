@@ -169,6 +169,17 @@ resourcestring
   SMenuItemProperties = '속성(&R)...';
   SMenuAddToForm = '폼에 추가(&A)';
   SMenuPages = '페이지(&P)';
+  SMenuToggleBookmarks = '책갈피 설정(&T)';
+  SMenuGotoBookmarks = '책갈피로 이동(&G)';
+  SMenuBookmarkN = '책갈피 &%d';
+  SMenuFolding = '코드 접기(&F)';
+  SMenuFoldAll = '모두 접기(&A)';
+  SMenuUnfoldAll = '모두 펼치기(&N)';
+  SMenuAddToDo = '할 일 추가(&T)...';
+  SMenuEditItem = '편집(&E)...';
+  SPromptToDo = '할 일:';
+  SMenuShowDiff = '차이 보기(&D)';
+  SMenuPaste = '붙여넣기(&P)';
   SDialogOk = '확인';
   SDialogCancel = '취소';
   SAlignAcross = '가로';
@@ -247,7 +258,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..212] of TSCResStringItem = (
+  IdeStringItems: array[0..223] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -401,6 +412,17 @@ const
     (Res: @SMenuItemProperties; Name: 'SMenuItemProperties'),
     (Res: @SMenuAddToForm; Name: 'SMenuAddToForm'),
     (Res: @SMenuPages; Name: 'SMenuPages'),
+    (Res: @SMenuToggleBookmarks; Name: 'SMenuToggleBookmarks'),
+    (Res: @SMenuGotoBookmarks; Name: 'SMenuGotoBookmarks'),
+    (Res: @SMenuBookmarkN; Name: 'SMenuBookmarkN'),
+    (Res: @SMenuFolding; Name: 'SMenuFolding'),
+    (Res: @SMenuFoldAll; Name: 'SMenuFoldAll'),
+    (Res: @SMenuUnfoldAll; Name: 'SMenuUnfoldAll'),
+    (Res: @SMenuAddToDo; Name: 'SMenuAddToDo'),
+    (Res: @SMenuEditItem; Name: 'SMenuEditItem'),
+    (Res: @SPromptToDo; Name: 'SPromptToDo'),
+    (Res: @SMenuShowDiff; Name: 'SMenuShowDiff'),
+    (Res: @SMenuPaste; Name: 'SMenuPaste'),
     (Res: @SDialogOk; Name: 'SDialogOk'),
     (Res: @SDialogCancel; Name: 'SDialogCancel'),
     (Res: @SAlignAcross; Name: 'SAlignAcross'),

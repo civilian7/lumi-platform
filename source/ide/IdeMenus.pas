@@ -95,6 +95,7 @@ resourcestring
   SCmdViewZoomReset = '원래 크기(&Z)';
   SCmdViewMinimap = '미니맵(&M)';
   SCmdViewWordWrap = '자동 줄 바꿈(&W)';
+  SCmdViewCodeLens = '코드 렌즈(&L)';
   SCmdViewToggleFormUnit = '폼/유닛 전환(&G)';
   SCmdViewUnits = '유닛(&U)...';
   SCmdViewForms = '폼(&F)...';
@@ -226,7 +227,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..215] of TMenuEntry = (
+  MenuEntries: array[0..216] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -321,6 +322,7 @@ const
     (Level: 1; Id: 'view.zoomReset'; Title: @SCmdViewZoomReset; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.minimap'; Title: @SCmdViewMinimap; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.wordWrap'; Title: @SCmdViewWordWrap; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'view.codeLens'; Title: @SCmdViewCodeLens; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.debugWindows'; Title: @SCmdViewDebugWindows; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'view.debug.breakpoints'; Title: @SCmdViewDebugBreakpoints; Shortcut: 'Ctrl+Alt+B'; IsMenu: False),
@@ -607,7 +609,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..194] of TSCResStringItem = (
+  IdeMenuItems: array[0..195] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -689,6 +691,7 @@ const
     (Res: @SCmdViewZoomReset; Name: 'SCmdViewZoomReset'),
     (Res: @SCmdViewMinimap; Name: 'SCmdViewMinimap'),
     (Res: @SCmdViewWordWrap; Name: 'SCmdViewWordWrap'),
+    (Res: @SCmdViewCodeLens; Name: 'SCmdViewCodeLens'),
     (Res: @SCmdViewToggleFormUnit; Name: 'SCmdViewToggleFormUnit'),
     (Res: @SCmdViewUnits; Name: 'SCmdViewUnits'),
     (Res: @SCmdViewForms; Name: 'SCmdViewForms'),

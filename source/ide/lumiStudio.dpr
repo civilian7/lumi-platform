@@ -756,6 +756,11 @@ type
     procedure TabMenuPopup(Sender: TObject);
     { the open editors get the View menu's minimap and word wrap }
     procedure ApplyEditorView;
+    { Code Lens over each routine of AEditor's unit: "N references" (whole-word uses of its name in the project's
+      sources, its headers not counted), a click finds them; cleared when the view is off }
+    procedure RefreshCodeLens(AEditor: TSCCodeEditor; const AFileName: string);
+    { how often AName is used as a whole word in ASources (routine header lines not counted) }
+    function ReferenceCount(const ASources: TArray<TSourceText>; const AName: string): Integer;
     { the page in front zoomed (as Ctrl+wheel): its design when it shows one, else its editor; 1 in, -1 out,
       0 back to 100% }
     procedure ZoomActive(AStep: Integer);
@@ -877,6 +882,8 @@ type
     TabPagesItem: TSCMenuItem;
     { View > Minimap / Word Wrap: every editor's }
     EditorsMinimap, EditorsWordWrap: Boolean;
+    { View > Code Lens: the reference counts over the routines }
+    EditorsCodeLens: Boolean;
     { the panels' own menu items, by panel id }
     PanelMenuIds: TArray<string>;
     PanelMenuBuilds: TArray<TPanelMenuBuild>;
@@ -2338,6 +2345,12 @@ begin
         EditorsMinimap := not EditorsMinimap;
         ApplyEditorView;
       end
+  else if AId = 'view.codeLens' then
+    Result := procedure
+      begin
+        EditorsCodeLens := not EditorsCodeLens;
+        ApplyEditorView;
+      end
   else if AId = 'view.wordWrap' then
     Result := procedure
       begin
@@ -3006,6 +3019,17 @@ begin
       end;
     end;
   end;
+end;
+
+{ a lens's click: the caret on the routine's name, then Find References (made in a call of its own: one closure
+  per lens) }
+function CodeLensClick(AShell: TIdeShell; AEditor: TSCCodeEditor; ALine, AColumn: Integer): TProc;
+begin
+  Result := procedure
+    begin
+      AEditor.TextPosition := GetPosition(AColumn, ALine);
+      ExecuteCommand('search.findReferences');
+    end;
 end;
 
 function TIdeShell.ProjectSources: TArray<TSourceText>;
@@ -4202,6 +4226,58 @@ begin
     else ActiveEditor.ZoomOut;
 end;
 
+function TIdeShell.ReferenceCount(const ASources: TArray<TSourceText>; const AName: string): Integer;
+begin
+  Result := 0;
+  if AName = '' then
+    Exit;
+  var Lower := LowerCase(AName);
+  for var Source in ASources do
+    for var Line in Source.Text.Replace(#13, '').Split([#10]) do
+    begin
+      var Code := LowerCase(Line);
+      var Head := TrimLeft(Code);
+      if Head.StartsWith('procedure ') or Head.StartsWith('function ') or Head.StartsWith('constructor ') or
+        Head.StartsWith('destructor ') or Head.StartsWith('class procedure ') or Head.StartsWith('class function ') then
+        Continue;
+      { not in a // comment or a string (enough for a count) }
+      if Pos('//', Code) > 0 then
+        Code := Copy(Code, 1, Pos('//', Code) - 1);
+      var At := Pos(Lower, Code);
+      while At > 0 do
+      begin
+        var Before := if At > 1 then Code[At - 1] else ' ';
+        var After := if At + Length(Lower) <= Length(Code) then Code[At + Length(Lower)] else ' ';
+        if not CharInSet(Before, ['a'..'z', '0'..'9', '_']) and not CharInSet(After, ['a'..'z', '0'..'9', '_']) and
+          (Copy(Code, 1, At).CountChar('''') mod 2 = 0) then
+          Inc(Result);
+        At := Pos(Lower, Code, At + 1);
+      end;
+    end;
+end;
+
+procedure TIdeShell.RefreshCodeLens(AEditor: TSCCodeEditor; const AFileName: string);
+begin
+  if AEditor = nil then
+    Exit;
+  AEditor.ClearD2DViewZones;
+  if not EditorsCodeLens or not ',.pas,.dpr,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
+    Exit;
+  var Sources := ProjectSources;
+  var Outline := Outlines.Outline(AFileName, AEditor.Text);
+  for var Index := 0 to Outline.Root.Count - 1 do
+  begin
+    var Routine := Outline.Root[Index];
+    if Routine.Kind <> okRoutine then
+      Continue;
+    var Name := LastNamePart(Routine.Name);
+    var Line := Routine.Line - 1;
+    var Column := Routine.Column;
+    AEditor.AddD2DCodeLensAction(Line, Format(SRes(@SCodeLensReferences), [ReferenceCount(Sources, Name)]),
+      CodeLensClick(Self, AEditor, Line, Column));
+  end;
+end;
+
 procedure TIdeShell.ApplyEditorView;
 begin
   for var Index := 0 to Tabs.PageCount - 1 do
@@ -4210,6 +4286,7 @@ begin
       var Editor := TSCCodeEditor(Tabs.Pages[Index].Controls[0]);
       Editor.MinimapVisible := EditorsMinimap;
       Editor.WordWrapActive := EditorsWordWrap;
+      RefreshCodeLens(Editor, Tabs.Pages[Index].Hint);
     end;
 end;
 
@@ -6712,6 +6789,7 @@ begin
   Result.OnContextPopup := EditorContextPopup;
   Result.MinimapVisible := EditorsMinimap;
   Result.WordWrapActive := EditorsWordWrap;
+  RefreshCodeLens(Result, AFileName);
   { a Markdown file: its preview beside it, following the text }
   if SameText(ExtractFileExt(AFileName), '.md') then
   begin
@@ -6771,6 +6849,8 @@ begin
   if not Assigned(Editor) then
     Exit;
   Editor.SaveToFile(Tabs.ActivePage.Hint);
+  { the counts again (the saved code is what they count) }
+  RefreshCodeLens(Editor, Tabs.ActivePage.Hint);
   Log(SRes(@SLogSave, [ExtractFileName(Tabs.ActivePage.Hint)]));
   GitRefresh;
   if SameText(Tabs.ActivePage.Hint, WelcomeUserFile) then
@@ -13877,6 +13957,13 @@ begin
       var PlaceInUi := ErrorSymbol(UiCode);
       Check('error report: lines in the call stack', PlaceInProgram.StartsWith('lumiStudio.dpr') and
         PlaceInUi.StartsWith('ui100.fpl: ') and PlaceInUi.ToUpper.Contains('GETLEFT'), PlaceInProgram + ' | ' + PlaceInUi + ' | ' + Trim(string(BackTraceStrFunc(UiCode))));
+      { Code Lens: a routine's whole-word uses, its headers not counted }
+      var LensSource: TSourceText;
+      LensSource.FileName := 'lens.pas';
+      LensSource.Text := 'procedure Bark;' + #10 + 'begin end;' + #10 + 'procedure TDog.Run;' + #10 + 'begin' + #10 +
+        '  Bark; Bark;  // Bark' + #10 + '  Log(''Bark''); Barking;' + #10 + 'end;';
+      Check('code lens: references', Shell.ReferenceCount([LensSource], 'Bark') = 2,
+        IntToStr(Shell.ReferenceCount([LensSource], 'Bark')));
       { View > Zoom In / Reset Zoom on the editor in front }
       ExecuteCommand('view.zoomIn');
       var ZoomedTo := MenuEditor.ZoomPercentage;

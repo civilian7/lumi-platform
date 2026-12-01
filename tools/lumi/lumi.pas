@@ -400,6 +400,9 @@ begin
       else if Msg.StartsWith('Fatal: ') then Kind := 'error'
       else if Msg.StartsWith('Warning: ') then Kind := 'warning'
       else if Msg.StartsWith('Hint: (5023)') then Kind := 'unused'
+      { a local variable declared and not used, or set and never read: the editor greys it (Delphi's) }
+      else if Msg.StartsWith('Hint: (5025)') or Msg.StartsWith('Note: (5025)') or Msg.StartsWith('Note: (5027)') or Msg.StartsWith('Hint: (5027)') then
+        Kind := 'hint'
       else Continue;
       Msg := Copy(Msg, Pos(': ', Msg) + 2, MaxInt);
       I := P1 + 1;
@@ -430,6 +433,11 @@ begin
           AddDiag(F, Line, Col, 'warning', 'LUMI0010', Format('unit %s is not used here: remove it from uses', [U]));
           Diags[High(Diags)].FixRemoveUses := U;
         end;
+        Continue;
+      end;
+      if Kind = 'hint' then
+      begin
+        AddDiag(F, Line, Col, 'hint', 'LUMI0011', Msg);
         Continue;
       end;
       AddDiag(F, Line, Col, Kind, 'FPC', Msg);
@@ -503,8 +511,10 @@ begin
     end;
     if AUsePackages then
     begin
-      { hints: only "unit not used" (5023) is reported, see ParseCompilerOutput }
+      { hints: "unit not used" (5023) and unused local variables (5025, 5027) are reported, see ParseCompilerOutput }
       Args.Add('-vh');
+      { notes too: FPC says an unused local variable as a note (5025) }
+      Args.Add('-vn');
       for P in UnitScopes do
         Args.Add('-FN' + P);
       if Length(ProjectUses) > 0 then

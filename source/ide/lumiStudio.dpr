@@ -12638,7 +12638,9 @@ begin
       if Diagnostic.Message.StartsWith('(10026)') then
         Continue;
       var IsError := SameText(Diagnostic.Severity, 'error') or SameText(Diagnostic.Severity, 'fatal');
-      if not IsError and not SameText(Diagnostic.Severity, 'warning') then
+      { a hint (an unused local variable): grey, the code it marks not needed }
+      var IsHint := SameText(Diagnostic.Severity, 'hint');
+      if not IsError and not IsHint and not SameText(Diagnostic.Severity, 'warning') then
         Continue;
       if IsError then
         Inc(InsightErrors);
@@ -12653,7 +12655,8 @@ begin
         Inc(EndCol);
       if EndCol = StartCol then
         EndCol := Min(StartCol + 1, Max(Length(LineText), StartCol + 1));
-      Editor.AddDiagnostic(Line0, StartCol, EndCol, if IsError then TColor($2020E0) else TColor($00A5FF));
+      Editor.AddDiagnostic(Line0, StartCol, EndCol, if IsError then TColor($2020E0) else if IsHint then TColor($A0A0A0)
+        else TColor($00A5FF));
     end;
   end;
 end;
@@ -14711,8 +14714,13 @@ begin
       Shell.MarkDiagnostics([Synthetic]);
       var Underlined := Assigned(Shell.EditorForFile(MainFile)) and (Shell.EditorForFile(MainFile).DiagnosticCount = 1) and
         (Shell.InsightErrors = 1);
+      { a hint (lumi's unused local variable, LUMI0011): marked too (grey), not counted as an error }
+      Synthetic.Severity := 'hint';
+      Shell.MarkDiagnostics([Synthetic]);
+      var HintMarked := (Shell.EditorForFile(MainFile).DiagnosticCount = 1) and (Shell.InsightErrors = 0);
       Shell.MarkDiagnostics([]);
-      Check('error insight', Underlined and (Shell.EditorForFile(MainFile).DiagnosticCount = 0), '');
+      Check('error insight', Underlined and HintMarked and (Shell.EditorForFile(MainFile).DiagnosticCount = 0),
+        BoolToStr(HintMarked, True));
       { code templates: forb typed, Ctrl+J - the loop with the caret after "to " }
       var TemplateEditor := Shell.EditorForFile(MainFile);
       if Assigned(TemplateEditor) then

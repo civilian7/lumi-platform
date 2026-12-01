@@ -553,6 +553,9 @@ type
     { Delphi's Encapsulate Field: the field at the caret (FName: T) gets a property Name: T read FName write FName
       in its class's public section (made at the class's end when it has none) }
     function EncapsulateField(AEditor: TSCCodeEditor): Boolean;
+    { Delphi's Rename Unit: AUnitFile (and its .form) renamed on disk, its unit line, and the name in every
+      project file's uses clauses and Name. qualifiers; an open page follows it. The new file, '' when not done }
+    function RenameUnit(const AUnitFile, ANewName: string): string;
     procedure ExtractResourceStringCommand;
     { Introduce Variable: the selected expression into "var Name := ..." on the line above, the name in its place }
     function IntroduceVariable(AEditor: TSCCodeEditor; const AName: string): Boolean;
@@ -1953,6 +1956,16 @@ begin
   else if AId = 'refactor.extractResourceString' then Result := procedure begin ExtractResourceStringCommand; end
   else if AId = 'refactor.extractConstant' then Result := procedure begin ExtractConstantCommand; end
   else if AId = 'refactor.encapsulateField' then Result := procedure begin EncapsulateField(ActiveEditor); end
+  else if AId = 'refactor.renameUnit' then
+    Result := procedure
+      begin
+        if (Tabs.ActivePage = nil) or not SameText(ExtractFileExt(Tabs.ActivePage.Hint), '.pas') then
+          Exit;
+        var UnitFile := Tabs.ActivePage.Hint;
+        var NewName := ChangeFileExt(ExtractFileName(UnitFile), '');
+        if SCInputQuery(PlainCaption(SRes(@SCmdRefactorRenameUnit)), SRes(@SPromptUnitName), NewName) then
+          RenameUnit(UnitFile, Trim(NewName));
+      end
   else if AId = 'refactor.introduceVariable' then
     Result := procedure
     begin
@@ -3708,7 +3721,7 @@ begin
       'editor.back', 'editor.forward', '<', '-',
     'file.close', 'search.browseSymbol', 'editor.completeClass', 'editor.addToDo', 'edit.formatSource',
     '>' + SRes(@SCmdRefactor), 'refactor.rename', '-', 'refactor.declareVariable', 'refactor.declareField',
-      'refactor.findUnit', '-', 'refactor.extractMethod', 'refactor.introduceVariable', 'refactor.inlineVariable',
+      'refactor.findUnit', 'refactor.renameUnit', '-', 'refactor.extractMethod', 'refactor.introduceVariable', 'refactor.inlineVariable',
       'refactor.introduceField', 'refactor.extractResourceString', 'refactor.extractConstant',
       'refactor.encapsulateField', 'refactor.changeParams', '-', 'refactor.safeDelete',
       'refactor.move', 'refactor.pullMembersUp', 'refactor.pushMembersDown', '<',
@@ -8311,6 +8324,97 @@ begin
   end;
   ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
   Result := True;
+end;
+
+{ AText with the unit name AOld written ANew: in the unit line, the uses clauses (to their ';') and as a
+  qualifier (AOld.) - whole words, any case, outside strings and comments only as far as these simple rules go }
+function RenameUnitInText(const AText, AOld, ANew: string): string;
+begin
+  var Lines := AText.Replace(#13#10, #10).Split([#10]);
+  var InUses := False;
+  for var Index := 0 to High(Lines) do
+  begin
+    var Code := Lines[Index];
+    var Lower := LowerCase(Trim(Code));
+    if Lower.StartsWith('uses') and ((Length(Lower) = 4) or not CharInSet(Lower[5], ['a'..'z', '0'..'9', '_'])) then
+      InUses := True;
+    var IsUnitLine := Lower.StartsWith('unit ') or Lower.StartsWith('program ') or Lower.StartsWith('library ');
+    { each whole word AOld: in a uses clause or the unit line, or followed by a dot }
+    var Rebuilt := '';
+    var At := 1;
+    while At <= Length(Code) do
+    begin
+      if (Code[At] = '''') then
+      begin
+        var Close := Pos('''', Code, At + 1);
+        if Close = 0 then
+          Close := Length(Code);
+        Rebuilt := Rebuilt + Copy(Code, At, Close - At + 1);
+        At := Close + 1;
+        Continue;
+      end;
+      if Copy(Code, At, 2) = '//' then
+      begin
+        Rebuilt := Rebuilt + Copy(Code, At, MaxInt);
+        Break;
+      end;
+      var Before := if At > 1 then Code[At - 1] else ' ';
+      var After := if At + Length(AOld) <= Length(Code) then Code[At + Length(AOld)] else ' ';
+      if SameText(Copy(Code, At, Length(AOld)), AOld) and not CharInSet(Before, ['A'..'Z', 'a'..'z', '0'..'9', '_', '.']) and
+        not CharInSet(After, ['A'..'Z', 'a'..'z', '0'..'9', '_']) and (InUses or IsUnitLine or (After = '.')) then
+      begin
+        Rebuilt := Rebuilt + ANew;
+        Inc(At, Length(AOld));
+        Continue;
+      end;
+      Rebuilt := Rebuilt + Code[At];
+      Inc(At);
+    end;
+    Lines[Index] := Rebuilt;
+    if InUses and Code.Contains(';') then
+      InUses := False;
+  end;
+  Result := string.Join(sLineBreak, Lines);
+end;
+
+function TIdeShell.RenameUnit(const AUnitFile, ANewName: string): string;
+begin
+  Result := '';
+  var OldName := ChangeFileExt(ExtractFileName(AUnitFile), '');
+  var NewFile := ExtractFilePath(AUnitFile) + ANewName + ExtractFileExt(AUnitFile);
+  if not IsValidIdent(ANewName, True) or SameText(OldName, ANewName) or FileExists(NewFile) or
+    not FileExists(AUnitFile) then
+    Exit;
+  { every project source with the name (an open one through its editor) }
+  var Sources := SearchFiles('*.pas;*.dpr;*.dpk', ExtractFilePath(AUnitFile));
+  for var Source in Sources do
+  begin
+    var Before := UnitText(Source);
+    var After := RenameUnitInText(Before, OldName, ANewName);
+    if After <> Before then
+      SetUnitText(Source, After, True);
+  end;
+  { the files themselves: the unit, its form }
+  RenameFile(AUnitFile, NewFile);
+  var OldForm := ChangeFileExt(AUnitFile, '.form');
+  var NewForm := ChangeFileExt(NewFile, '.form');
+  if FileExists(OldForm) then
+    RenameFile(OldForm, NewForm);
+  for var Open in Designs do
+    if SameText(Open.FileName, OldForm) then
+      Open.FileName := NewForm;
+  { its page follows it }
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if SameText(Tabs.Pages[Index].Hint, AUnitFile) then
+    begin
+      Tabs.Pages[Index].Hint := NewFile;
+      Tabs.Pages[Index].Caption := ExtractFileName(NewFile);
+      if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+        TSCCodeEditor(Tabs.Pages[Index].Controls[0]).Modified := False;
+    end;
+  if FFolder <> '' then
+    OpenFolder(FFolder);
+  Result := NewFile;
 end;
 
 function TIdeShell.EncapsulateField(AEditor: TSCCodeEditor): Boolean;
@@ -12929,6 +13033,21 @@ begin
         Check('encapsulate field', Encapsulated and EncapsulatedText.Contains('    procedure Draw;' + sLineBreak +
           '    property Radius: Integer read FRadius write FRadius;' + sLineBreak + '  end;'),
           EncapsulatedText.Replace(sLineBreak, ' | '));
+        { rename unit: the file, its unit line, another unit's uses and qualifier }
+        var RenameFolder := TPath.Combine(ExtractFilePath(ParamStr(0)), 'rename-unit-test');
+        ForceDirectories(RenameFolder);
+        TFile.WriteAllText(TPath.Combine(RenameFolder, 'Alpha.pas'), 'unit Alpha;' + sLineBreak + 'interface' + sLineBreak +
+          'procedure Go;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Go; begin end;' + sLineBreak + 'end.');
+        TFile.WriteAllText(TPath.Combine(RenameFolder, 'Beta.pas'), 'unit Beta;' + sLineBreak + 'interface' + sLineBreak +
+          'uses' + sLineBreak + '  SysUtils, Alpha;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Run;' +
+          sLineBreak + 'begin' + sLineBreak + '  Alpha.Go; // Alpha stays in a comment' + sLineBreak + 'end;' + sLineBreak + 'end.');
+        var RenamedTo := Shell.RenameUnit(TPath.Combine(RenameFolder, 'Alpha.pas'), 'Gamma');
+        var GammaText := if FileExists(RenamedTo) then TFile.ReadAllText(RenamedTo) else '';
+        var BetaText := TFile.ReadAllText(TPath.Combine(RenameFolder, 'Beta.pas'));
+        Check('rename unit', SameText(ExtractFileName(RenamedTo), 'Gamma.pas') and GammaText.StartsWith('unit Gamma;') and
+          not FileExists(TPath.Combine(RenameFolder, 'Alpha.pas')) and BetaText.Contains('  SysUtils, Gamma;') and
+          BetaText.Contains('  Gamma.Go; // Alpha stays in a comment'), BetaText.Replace(sLineBreak, ' | '));
+        TDirectory.Delete(RenameFolder, True);
         { introduce, then inline a variable: the expression out and back }
         RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
           'procedure Draw(Width: Integer);' + sLineBreak + 'begin' + sLineBreak + '  Show(Width * 2 + 1);' + sLineBreak +

@@ -123,6 +123,7 @@ resourcestring
   SCmdRefactorExtractResourceString = '리소스 문자열 추출(&S)...';
   SCmdRefactorExtractConstant = '상수 추출(&O)...';
   SCmdRefactorEncapsulateField = '필드 캡슐화(&E)';
+  SCmdRefactorRenameUnit = '유닛 이름 바꾸기(&T)...';
   SCmdRefactorChangeParams = '매개변수 변경(&P)...';
   SCmdRefactorSafeDelete = '안전 삭제(&D)...';
   SCmdRefactorInlineVariable = '변수 인라인(&I)...';
@@ -215,7 +216,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..204] of TMenuEntry = (
+  MenuEntries: array[0..205] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -331,6 +332,7 @@ const
     (Level: 1; Id: 'view.newEditWindow'; Title: @SCmdViewNewEditWindow; Shortcut: ''; IsMenu: False),
     (Level: 0; Id: 'refactor'; Title: @SCmdRefactor; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'refactor.rename'; Title: @SCmdRefactorRename; Shortcut: 'Shift+Ctrl+E'; IsMenu: False),
+    (Level: 1; Id: 'refactor.renameUnit'; Title: @SCmdRefactorRenameUnit; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'refactor.declareVariable'; Title: @SCmdRefactorDeclareVariable; Shortcut: 'Shift+Ctrl+V'; IsMenu: False),
     (Level: 1; Id: 'refactor.declareField'; Title: @SCmdRefactorDeclareField; Shortcut: 'Shift+Ctrl+D'; IsMenu: False),
     (Level: 1; Id: 'refactor.extractMethod'; Title: @SCmdRefactorExtractMethod; Shortcut: 'Shift+Ctrl+M'; IsMenu: False),
@@ -575,7 +577,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..183] of TSCResStringItem = (
+  IdeMenuItems: array[0..184] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -685,6 +687,7 @@ const
     (Res: @SCmdRefactorExtractResourceString; Name: 'SCmdRefactorExtractResourceString'),
     (Res: @SCmdRefactorExtractConstant; Name: 'SCmdRefactorExtractConstant'),
     (Res: @SCmdRefactorEncapsulateField; Name: 'SCmdRefactorEncapsulateField'),
+    (Res: @SCmdRefactorRenameUnit; Name: 'SCmdRefactorRenameUnit'),
     (Res: @SCmdRefactorChangeParams; Name: 'SCmdRefactorChangeParams'),
     (Res: @SCmdRefactorSafeDelete; Name: 'SCmdRefactorSafeDelete'),
     (Res: @SCmdRefactorInlineVariable; Name: 'SCmdRefactorInlineVariable'),

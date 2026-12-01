@@ -5352,8 +5352,10 @@ begin
   SetTreePanelMenu('files', FileTree, FileTreeDblClick, ['project.add']);
   SetTreePanelMenu('dependencies', DependencyTree, FileTreeDblClick);
   SetTreePanelMenu('classes', ClassTree, ClassTreeDblClick);
+  { the structure view (Delphi's Object TreeView on a form: the selection is the designer's) - its edit commands too }
   SetTreePanelMenu('structure', Structure, GoToStructureNode, ['refactor.rename', 'editor.findDeclaration',
-    'editor.completeClass']);
+    'editor.completeClass', '-', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.delete', '-', 'edit.bringToFront',
+    'edit.sendToBack']);
   { the Object Inspector (d7studio's InspPopup): Arrange > by Category / by Name, Revert to Inherited, Expand,
     Collapse (the selected row), Options }
   SetPanelMenu('inspector', procedure(APopup: TSCPopupMenu)
@@ -13744,6 +13746,17 @@ begin
         (PanelMenuSeen[3] = 'changes|' + SRes(@SMenuShowDiff) + '|' + SRes(@SDockClose)) and
         (PanelMenuSeen[0] = 'palette|' + SRes(@SMenuAddToForm) + '|' + SRes(@SDockClose)) and
         (PanelMenuSeen[1] = 'errors|' + SRes(@SQuickFix) + '|' + SRes(@SDockClose)), string.Join('; ', PanelMenuSeen));
+      { the inspector's double click on a listed value: the next one (Align: alNone -> alTop) }
+      Shell.Inspector.Component := Placed;
+      var PlacedBounds := RectF(UI.Controls.TControl(Placed).Left, UI.Controls.TControl(Placed).Top,
+        UI.Controls.TControl(Placed).Width, UI.Controls.TControl(Placed).Height);
+      var AlignRow := Shell.Inspector.VisibleItem('Align');
+      var Cycled := Assigned(AlignRow) and Shell.Inspector.CycleValue(AlignRow);
+      var CycledTo := UI.Controls.TControl(Placed).Align;
+      UI.Controls.TControl(Placed).Align := alNone;
+      UI.Controls.TControl(Placed).SetBounds(PlacedBounds.Left, PlacedBounds.Top, PlacedBounds.Right, PlacedBounds.Bottom);
+      Check('inspector: double click cycles a value', Cycled and (CycledTo = alTop),
+        Format('row %s, cycled %s, to %d', [BoolToStr(Assigned(AlignRow), True), BoolToStr(Cycled, True), Ord(CycledTo)]));
       { dragged from the palette and let go on the form: placed there }
       Shell.Tabs.ActivePage := NewDesign.Page;
       NewDesign.Showing := True;

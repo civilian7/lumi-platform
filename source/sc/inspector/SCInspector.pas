@@ -433,6 +433,10 @@ type
     function  IsShowing(AObject: TObject): Boolean;
     /// <summary>지금 보이는 대상의 분류 이름들(SortByCategory 일 때 생긴 분류 행, 위에서부터).</summary>
     function  CategoryNames: TArray<string>;
+    /// <summary>델파이처럼 목록에서 고르는 값(열거·Boolean)을 다음 값으로 — 두 번 누름. 바꿨으면 True.</summary>
+    function  CycleValue(AItem: TSCInspectorItem): Boolean;
+    /// <summary>보이는 행 가운데 이름이 AName 인 것(없으면 nil).</summary>
+    function  VisibleItem(const AName: string): TSCInspectorItem;
     /// <summary>분류를 보이거나 숨긴다(델파이 인스펙터의 보기 ▸).</summary>
     procedure SetCategoryVisible(const AName: string; AVisible: Boolean);
     function  CategoryVisible(const AName: string): Boolean;
@@ -1459,6 +1463,8 @@ begin
 
   if not (ieaDialog in LEditor.GetAttributes) then
   begin
+    // 목록에서 고르는 값: 다음 값으로(델파이 오브젝트 인스펙터의 두 번 누름).
+    CycleValue(FSelected);
     Exit;
   end;
 
@@ -2888,6 +2894,53 @@ begin
 
   RebuildVisible;
   Invalidate;
+end;
+
+function TSCCustomObjectInspector.VisibleItem(const AName: string): TSCInspectorItem;
+begin
+  for var LItem in FVisible do
+  begin
+    if SameText(LItem.Name, AName) then
+    begin
+      Exit(LItem);
+    end;
+  end;
+
+  Result := nil;
+end;
+
+function TSCCustomObjectInspector.CycleValue(AItem: TSCInspectorItem): Boolean;
+begin
+  Result := False;
+  if not Assigned(AItem) or IsItemReadOnly(AItem) then
+  begin
+    Exit;
+  end;
+
+  var LEditor := EditorFor(AItem);
+  if not Assigned(LEditor) or (LEditor.GetEditKind <> iekDropDown) then
+  begin
+    Exit;
+  end;
+
+  var LValues := TStringList.Create;
+  try
+    LEditor.GetValues(LValues);
+    if LValues.Count < 2 then
+    begin
+      Exit;
+    end;
+
+    var LAt := LValues.IndexOf(LEditor.GetValueText);
+    CancelEdit;
+    Result := LEditor.SetValueText(LValues[(LAt + 1) mod LValues.Count]);
+    if Result then
+    begin
+      AfterValueChanged(AItem);
+    end;
+  finally
+    LValues.Free;
+  end;
 end;
 
 function TSCCustomObjectInspector.CategoryNames: TArray<string>;

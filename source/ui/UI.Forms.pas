@@ -26,6 +26,9 @@ type
   { the window frame: none (a popup), fixed, sizeable, a dialog's, a tool window's }
   TFormBorderStyle = (bsNone, bsSingle, bsSizeable, bsDialog, bsToolWindow, bsSizeToolWin);
   TFormStyle = (fsNormal, fsStayOnTop);
+  { where the window first appears (Delphi's Position): where Windows puts it, the designed place (DesignedLeft,
+    DesignedTop - the IDE's form positioner), the middle of the screen }
+  TFormStartPosition = (spDefault, spDesigned, spScreenCenter);
 
   { the window a form is about to create: its styles (WS_, WS_EX_) and its
     owner (a top-level window's owner keeps it above that one, out of the taskbar) }
@@ -60,6 +63,8 @@ type
     { shown inside another window (ShowInside): on its overlay layer, no window of its own }
     FInsideHost: TWinControl;
     FModalInside: TModalInside;
+    FStartPosition: TFormStartPosition;
+    FDesignedLeft, FDesignedTop: Integer;
     FRememberState, FStateTried, FRestoreMaximized: Boolean;
     function ShowModalInside(AHost: TWinControl): Integer;
     { OnCloseQuery's answer (True without a handler) }
@@ -143,6 +148,10 @@ type
     property RememberState: Boolean read FRememberState write FRememberState default False;
     property BorderStyle: TFormBorderStyle read FBorderStyle write SetBorderStyle default bsSizeable;
     property FormStyle: TFormStyle read FFormStyle write SetFormStyle default fsNormal;
+    property StartPosition: TFormStartPosition read FStartPosition write FStartPosition default spDefault;
+    { the screen place (pixels) for spDesigned }
+    property DesignedLeft: Integer read FDesignedLeft write FDesignedLeft default 0;
+    property DesignedTop: Integer read FDesignedTop write FDesignedTop default 0;
     property OnCreate: TNotifyEvent read FOnCreate write FOnCreate;
     property OnShow: TNotifyEvent read FOnShow write FOnShow;
     property OnClose: TNotifyEvent read FOnClose write FOnClose;
@@ -879,7 +888,17 @@ begin
   { a place set before the window existed (a popup at the item it opens from):
     Left and Top are screen pixels, as a VCL form's; 0, 0 leaves it to Windows }
   if (Left <> 0) or (Top <> 0) then
-    SetWindowPos(FHandle, 0, Round(Left), Round(Top), 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+    SetWindowPos(FHandle, 0, Round(Left), Round(Top), 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE)
+  { the start position the form asks for (a top-level window) }
+  else if (FParentWindow = 0) and (FStartPosition = spDesigned) then
+    SetWindowPos(FHandle, 0, FDesignedLeft, FDesignedTop, 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE)
+  else if (FParentWindow = 0) and (FStartPosition = spScreenCenter) then
+  begin
+    var Area: TRect;
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, @Area, 0);
+    SetWindowPos(FHandle, 0, Area.Left + (Area.Width - (R.Right - R.Left)) div 2,
+      Area.Top + (Area.Height - (R.Bottom - R.Top)) div 2, 0, 0, SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+  end;
   { unattended: left of the whole virtual desktop, out of the mouse's reach }
   if Assigned(Application) and Application.Unattended and (FParentWindow = 0) then
     SetWindowPos(FHandle, 0, GetSystemMetrics(SM_XVIRTUALSCREEN) - (R.Right - R.Left) - 200,

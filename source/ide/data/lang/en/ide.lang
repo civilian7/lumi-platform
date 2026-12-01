@@ -55,6 +55,7 @@ IdeStrings.SGitPush=P&ush
 IdeStrings.SGitCheckAll=Check &All
 IdeStrings.SGitUncheckAll=Uncheck A&ll
 IdeStrings.SGitBlame=Line &History (blame)
+IdeStrings.SPanelPositioner=Form Positioner
 IdeStrings.SGitMessage=Commit message
 IdeStrings.SGitCommitted=Committed: %s
 IdeStrings.SOptionsShowNonVisual=Show &non-visual components

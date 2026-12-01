@@ -72,6 +72,7 @@ resourcestring
   SGitCheckAll = '모두 고르기(&A)';
   SGitUncheckAll = '모두 해제(&E)';
   SGitBlame = '이 줄의 변경 기록(&H)';
+  SPanelPositioner = '폼 위치 지정기';
   SGitMessage = '커밋 메시지';
   SGitCommitted = '커밋함: %s';
   SOptionsShowNonVisual = '비시각 컴포넌트 표시(&N)';
@@ -279,7 +280,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..244] of TSCResStringItem = (
+  IdeStringItems: array[0..245] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -336,6 +337,7 @@ const
     (Res: @SGitCheckAll; Name: 'SGitCheckAll'),
     (Res: @SGitUncheckAll; Name: 'SGitUncheckAll'),
     (Res: @SGitBlame; Name: 'SGitBlame'),
+    (Res: @SPanelPositioner; Name: 'SPanelPositioner'),
     (Res: @SGitMessage; Name: 'SGitMessage'),
     (Res: @SGitCommitted; Name: 'SGitCommitted'),
     (Res: @SOptionsShowNonVisual; Name: 'SOptionsShowNonVisual'),

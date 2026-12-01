@@ -26,7 +26,7 @@
 uses
   SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, Insight.Lexer, Insight.Outline, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
   UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -266,6 +266,8 @@ type
     ClassTree: TTreeView;
     { Call Hierarchy / Type Hierarchy (d7studio's views): one tree, filled by the last of the two asked }
     HierarchyTree: TTreeView;
+    { Delphi's Form Positioner: where the form in front will appear on the screen }
+    Positioner: TFormPositioner;
     { the project folder as it is on disk (every file but .git and the build output), double click: open }
     FileTree: TTreeView;
     { the Tools menu's programs (%LOCALAPPDATA%\Lumi\lumiStudio\tools.json) }
@@ -1204,6 +1206,16 @@ begin
   HierarchyTree := TTreeView.Create(Self);
   HierarchyTree.OnNodeDblClick := ClassTreeDblClick;
   NewPanel('hierarchy', HierarchyTree, BottomDock);
+  Positioner := TFormPositioner.Create(Self);
+  Positioner.OnChanged := procedure(ASender: TObject)
+    begin
+      if Assigned(ActiveDesign) then
+      begin
+        ActiveDesign.Designer.Modified;
+        Inspector.UpdateProperties;
+      end;
+    end;
+  NewPanel('positioner', Positioner, RightDock);
   FileTree := TTreeView.Create(Self);
   FileTree.OnNodeDblClick := FileTreeDblClick;
   NewPanel('files', FileTree, RightDock);
@@ -1238,6 +1250,9 @@ begin
   { the file explorer: a tab beside the project manager (Delphi keeps such views together) }
   RightDock.Docking.DockPanel('project', daCenter, 'files');
   RightDock.Docking.DockPanel('project', daCenter, 'dependencies');
+  RightDock.Docking.DockPanel('palette', daCenter, 'positioner');
+  { the palette stays in front (the positioner is a tab behind it) }
+  RightDock.Docking.ShowPanel('palette');
   RightDock.Docking.Layout.FindLeafOf('palette').Size := TDockSize.Pixel(300);
   BottomDock.Docking.AddFirstPanel('output');
   BottomDock.Docking.DockPanel('output', daCenter, 'errors');
@@ -1827,6 +1842,7 @@ begin
     else if Panel.PanelId = 'threads' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugThreads))
     else if Panel.PanelId = 'modules' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugModules))
     else if Panel.PanelId = 'classes' then Panel.Title := PlainCaption(SRes(@SCmdViewClassExplorer))
+    else if Panel.PanelId = 'positioner' then Panel.Title := SRes(@SPanelPositioner)
     else if Panel.PanelId = 'hierarchy' then Panel.Title := PlainCaption(SRes(@SCmdSearchCallHierarchy)).Replace('(&H)', '')
     else if Panel.PanelId = 'files' then Panel.Title := PlainCaption(SRes(@SCmdViewFileExplorer))
     else if Panel.PanelId = 'metrics' then Panel.Title := PlainCaption(SRes(@SCmdViewCodeMetrics))
@@ -5717,6 +5733,9 @@ end;
 { each design's window over its tab's area when that tab shows, hidden otherwise }
 procedure TIdeShell.PlaceDesigns;
 begin
+  { the positioner shows the form in front }
+  if Assigned(Positioner) then
+    Positioner.Form := if Assigned(ActiveDesign) then ActiveDesign.Surface else nil;
   for var Open in Designs do
   begin
     if (Open.Page <> Tabs.ActivePage) or not Open.Page.Visible or not Open.Showing then
@@ -13612,6 +13631,20 @@ begin
         (EventParamText(NewDesign.Surface, 'OnActivate') = '(Sender: TObject)'),
         Format('%d events; OnKeyDown%s; OnMouseDown%s', [EventCount, EventParamText(Placed, 'OnKeyDown'),
           EventParamText(Placed, 'OnMouseDown')]));
+      { the form positioner: the form in front, moved to a screen place (its designed position), saved in the form }
+      NewDesign.Showing := True;
+      Shell.PlaceDesigns;
+      var PositionedForm := Assigned(Shell.Positioner.Form);
+      Shell.Positioner.Form := NewDesign.Surface;
+      Shell.Positioner.MoveFormTo(200, 120);
+      var PositionedText := NewDesign.Designer.Save;
+      Check('form positioner', PositionedForm and (NewDesign.Surface.StartPosition = spDesigned) and
+        PositionedText.Contains('StartPosition = spDesigned') and PositionedText.Contains('DesignedLeft = 200') and
+        PositionedText.Contains('DesignedTop = 120'), Format('had form %s; position %d at %d; root is surface %s: ',
+        [BoolToStr(PositionedForm, True), Ord(NewDesign.Surface.StartPosition), NewDesign.Surface.DesignedLeft,
+        BoolToStr(NewDesign.Designed.Root = NewDesign.Surface, True)]) + PositionedText.Replace(#10, ' | '));
+      Shell.Positioner.MoveFormTo(0, 0);
+      NewDesign.Surface.StartPosition := spDefault;
       { the inspector's instance list: the form and its components; choosing one selects it }
       NewDesign.Showing := True;
       Shell.PlaceDesigns;

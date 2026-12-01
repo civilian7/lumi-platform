@@ -16,6 +16,7 @@ contains
   IdeToolPalette,
   IdeDesignArea,
   IdeWelcomePage,
-  IdeSplash;
+  IdeSplash,
+  IdeFormPositioner;
 
 end.

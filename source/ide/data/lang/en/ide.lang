@@ -57,6 +57,7 @@ IdeStrings.SGitUncheckAll=Uncheck A&ll
 IdeStrings.SGitBlame=Line &History (blame)
 IdeStrings.SPanelPositioner=Form Positioner
 IdeStrings.SRefactorPreview=Refactoring Preview
+IdeStrings.SMenuEncoding=E&ncoding
 IdeStrings.SGitMessage=Commit message
 IdeStrings.SGitCommitted=Committed: %s
 IdeStrings.SOptionsShowNonVisual=Show &non-visual components

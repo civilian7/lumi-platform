@@ -648,6 +648,9 @@ type
     procedure ApplyTabLook(AParent: TWinControl);
     { the IDE's open API: commands with arguments, for other programs (UI.CommandServer) }
     procedure RegisterApiCommands;
+    { editor.bookmark.toggle.N / goto.N, and editor.encoding.* - one call each, so each closure has its own value }
+    procedure RegisterBookmarkCommands(ANumber: Integer);
+    procedure RegisterEncodingCommand(AIndex: Integer);
     { plugins: <exe>\plugins\*.dll (Ide.ToolsApi), and their menu items in the menus }
     procedure LoadPlugins;
     procedure AddPluginMenuItems;
@@ -1295,6 +1298,18 @@ begin
       'severity', Diagnostic.Severity, 'message', Diagnostic.Message]));
 end;
 
+{ a menu item's click that hands AValue to AAction: made in a call of its own, so items made in a loop each keep
+  their own value (a closure in the loop body would share the loop's variable - every item the last one) }
+function ClickWith(const AValue: string; const AAction: TProc<string>): TMenuClickEvent;
+begin
+  Result := procedure(ASender: TObject) begin AAction(AValue); end;
+end;
+
+function ClickWithObject(AValue: TObject; const AAction: TProc<TObject>): TMenuClickEvent;
+begin
+  Result := procedure(ASender: TObject) begin AAction(AValue); end;
+end;
+
 function MenuClickOf(const AId: string): TMenuClickEvent;
 begin
   Result := procedure(ASender: TObject) begin ExecuteCommand(AId); end;
@@ -1384,6 +1399,59 @@ begin
   Result := Holder.Changed;
 end;
 
+{ a file's encoding as editors name it (below) }
+function EncodingName(AEncoding: TEncoding): string; forward;
+
+procedure TIdeShell.RegisterBookmarkCommands(ANumber: Integer);
+begin
+  var Number := ANumber;
+  RegisterCommand('editor.bookmark.toggle.' + IntToStr(Number),
+    function: string begin Result := Format(SRes(@SMenuBookmarkN), [Number]); end,
+    procedure(ACall: TCommandCall)
+    begin
+      if Assigned(ActiveEditor) then
+      begin
+        ActiveEditor.ToggleBookmarkSlot(Number);
+        RefreshBookmarks;
+      end;
+    end, 'editor', '', '', '', Self);
+  RegisterCommand('editor.bookmark.goto.' + IntToStr(Number),
+    function: string begin Result := Format(SRes(@SMenuBookmarkN), [Number]); end,
+    procedure(ACall: TCommandCall)
+    begin
+      if Assigned(ActiveEditor) then
+        ActiveEditor.GoToBookmarkSlot(Number);
+    end, 'editor', '', '', '', Self);
+end;
+
+procedure TIdeShell.RegisterEncodingCommand(AIndex: Integer);
+begin
+  var Which := AIndex;
+  var Key: string := case Which of 0: 'utf8'; 1: 'utf8bom'; 2: 'utf16le'; 3: 'utf16be'; else 'ansi';
+  var Shown: string := case Which of 0: 'UTF-8'; 1: 'UTF-8 BOM'; 2: 'UTF-16 LE'; 3: 'UTF-16 BE'; else 'ANSI';
+  RegisterCommand('editor.encoding.' + Key,
+    function: string
+    begin
+      var Wanted := Shown;
+      var Current := if Assigned(ActiveEditor) then EncodingName(ActiveEditor.Lines.Encoding) else '';
+      Result := (if (Current = Wanted) or ((Which = 4) and Current.StartsWith('ANSI')) then #$2713 + ' ' else '') + Wanted;
+    end,
+    procedure(ACall: TCommandCall)
+    begin
+      if ActiveEditor = nil then
+        Exit;
+      var Chosen: TEncoding := case Which of
+        0: TEncoding.GetEncoding(65001);
+        1: TEncoding.UTF8;
+        2: TEncoding.Unicode;
+        3: TEncoding.BigEndianUnicode;
+        else TEncoding.ANSI;
+      ActiveEditor.Lines.Encoding := Chosen;
+      ActiveEditor.Modified := True;
+      UpdateStatus(nil);
+    end, 'editor', '', '', '', Self);
+end;
+
 procedure TIdeShell.RegisterApiCommands;
 begin
   RegisterCommand('ide.state', function: string begin Result := 'IDE state'; end,
@@ -1453,27 +1521,9 @@ begin
         end;
       end;
     end, 'debug', '', '', '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"},"condition":{"type":"string"}},"required":["path","line"]}', Self);
+  { one registration per slot (a closure in the loop would share one variable: every command the last slot) }
   for var Slot := 0 to 9 do
-  begin
-    var Number := Slot;
-    RegisterCommand('editor.bookmark.toggle.' + IntToStr(Number),
-      function: string begin Result := Format(SRes(@SMenuBookmarkN), [Number]); end,
-      procedure(ACall: TCommandCall)
-      begin
-        if Assigned(ActiveEditor) then
-        begin
-          ActiveEditor.ToggleBookmarkSlot(Number);
-          RefreshBookmarks;
-        end;
-      end, 'editor', '', '', '', Self);
-    RegisterCommand('editor.bookmark.goto.' + IntToStr(Number),
-      function: string begin Result := Format(SRes(@SMenuBookmarkN), [Number]); end,
-      procedure(ACall: TCommandCall)
-      begin
-        if Assigned(ActiveEditor) then
-          ActiveEditor.GoToBookmarkSlot(Number);
-      end, 'editor', '', '', '', Self);
-  end;
+    RegisterBookmarkCommands(Slot);
   RegisterCommand('editor.addToDo', function: string begin Result := SRes(@SMenuAddToDo); end,
     procedure(ACall: TCommandCall)
     begin
@@ -1492,6 +1542,9 @@ begin
       if Said <> '' then
         Log(Said);
     end, 'git', '', '', '', Self);
+  { the file's encoding (the editor writes it so when saved): UTF-8, UTF-8 with BOM, UTF-16 LE/BE, ANSI }
+  for var EncodingIndex := 0 to 4 do
+    RegisterEncodingCommand(EncodingIndex);
   RegisterCommand('editor.foldAll', function: string begin Result := SRes(@SMenuFoldAll); end,
     procedure(ACall: TCommandCall)
     begin
@@ -4069,7 +4122,9 @@ begin
       'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '<', '-',
     '>' + SRes(@SMenuFolding), 'editor.foldAll', 'editor.unfoldAll', '<', '-',
     'edit.cut', 'edit.copy', 'edit.paste', '-',
-    'edit.duplicateLine', 'git.blameLine', '-'];
+    'edit.duplicateLine', 'git.blameLine', '-',
+    '>' + SRes(@SMenuEncoding), 'editor.encoding.utf8', 'editor.encoding.utf8bom', 'editor.encoding.utf16le',
+      'editor.encoding.utf16be', 'editor.encoding.ansi', '<', '-'];
   { Toggle Bookmarks > and Goto Bookmarks >: 0 to 9 (Ctrl+Shift+digit, Ctrl+digit in the editor) }
   for var Kind in ['toggle', 'goto'] do
   begin
@@ -4107,10 +4162,7 @@ begin
   begin
     var Page := Tabs.Pages[PageIndex];
     TabPagesItem.AddItem((if Page = Tabs.ActivePage then #$2713 + ' ' else '    ') + Page.Caption,
-      procedure(AItem: TObject)
-      begin
-        Tabs.ActivePage := Page;
-      end);
+      ClickWithObject(Page, procedure(AChosen: TObject) begin Tabs.ActivePage := TPageTabSheet(AChosen); end));
   end;
 end;
 
@@ -5365,12 +5417,11 @@ begin
       var Categories := Inspector.CategoryNames;
       for var CategoryName in Categories do
       begin
-        var Name := CategoryName;
-        Viewing.AddItem((if Inspector.CategoryVisible(Name) then #$2713 + ' ' else '    ') + Name,
-          procedure(ASender: TObject)
-          begin
-            Inspector.SetCategoryVisible(Name, not Inspector.CategoryVisible(Name));
-          end);
+        Viewing.AddItem((if Inspector.CategoryVisible(CategoryName) then #$2713 + ' ' else '    ') + CategoryName,
+          ClickWith(CategoryName, procedure(AName: string)
+            begin
+              Inspector.SetCategoryVisible(AName, not Inspector.CategoryVisible(AName));
+            end));
       end;
       if Length(Categories) > 0 then
         Viewing.AddSeparator;
@@ -5496,9 +5547,8 @@ begin
       var Current := Trim(GitBranch.Split([' ', '['])[0]);
       for var BranchName in GitBranches do
       begin
-        var Name := BranchName;
-        Branching.AddItem((if SameText(Name, Current) then #$2713 + ' ' else '    ') + Name,
-          procedure(ASender: TObject) begin GitSwitch(Name); end);
+        Branching.AddItem((if SameText(BranchName, Current) then #$2713 + ' ' else '    ') + BranchName,
+          ClickWith(BranchName, procedure(AName: string) begin GitSwitch(AName); end));
       end;
       Branching.AddSeparator;
       Branching.AddItem(SRes(@SGitNewBranch), procedure(ASender: TObject)
@@ -6314,8 +6364,7 @@ begin
   var Jump := APopup.AddSubmenu(SRes(@SMenuJumpToCategory));
   for var PageName in Palette.PageNames do
   begin
-    var Page := PageName;
-    Jump.AddItem(Page, procedure(ASender: TObject) begin Palette.JumpToPage(Page); end);
+    Jump.AddItem(PageName, ClickWith(PageName, procedure(AName: string) begin Palette.JumpToPage(AName); end));
   end;
   { Add to Favorites (or Remove, on one that is) }
   var Chosen := Palette.SelectedClass;
@@ -13586,6 +13635,8 @@ begin
       var MarksBefore := Shell.RefreshBookmarks;
       ExecuteCommand('editor.bookmark.toggle.3');
       var MarksSet := Length(Shell.BookmarkAt);
+      var SlotPlace: TTextEditorTextPosition;
+      var SlotThree := MenuEditor.GetBookmark(3, SlotPlace);
       ExecuteCommand('editor.bookmark.toggle.3');
       { To-Do: added at the caret, changed, taken away }
       Shell.RefreshToDo;
@@ -13606,7 +13657,7 @@ begin
       Check('to-do: add, edit, delete', ToDoAdded and ToDoChanged and not MenuEditor.Text.Contains('TODO : menu') and
         (Length(Shell.ToDoPlaces) = ToDosBefore), Format('%d, added %s, changed %s, then %d', [ToDosBefore,
         BoolToStr(ToDoAdded, True), BoolToStr(ToDoChanged, True), Length(Shell.ToDoPlaces)]));
-      Check('editor menu: bookmark 3 toggled', (MarksSet = MarksBefore + 1) and (Length(Shell.BookmarkAt) = MarksBefore),
+      Check('editor menu: bookmark 3 toggled', SlotThree and (MarksSet = MarksBefore + 1) and (Length(Shell.BookmarkAt) = MarksBefore),
         Format('%d, %d, %d', [MarksBefore, MarksSet, Length(Shell.BookmarkAt)]));
       { Sync Edit on and off from the command (the editor's own feature): a word selected (a block only marks the
         range it works in) }
@@ -13628,6 +13679,14 @@ begin
       var IfdefFolds := MenuEditor.AllCodeFoldingRanges.AllCount;
       MenuEditor.Text := FoldsBefore;
       Check('folding: {$IFDEF}', IfdefFolds = PlainFolds + 1, Format('%d, %d', [PlainFolds, IfdefFolds]));
+      { Encoding >: UTF-16 LE chosen, then UTF-8 again }
+      var EncodingBefore := MenuEditor.Lines.Encoding;
+      ExecuteCommand('editor.encoding.utf16le');
+      var EncodedAs := EncodingName(MenuEditor.Lines.Encoding);
+      var EncodingTitle := FindCommand('editor.encoding.utf16le').TitleText;
+      MenuEditor.Lines.Encoding := EncodingBefore;
+      MenuEditor.Modified := False;
+      Check('editor: encoding', (EncodedAs = 'UTF-16 LE') and EncodingTitle.StartsWith(#$2713), EncodedAs + ' / ' + EncodingTitle);
       { View > Zoom In / Reset Zoom on the editor in front }
       ExecuteCommand('view.zoomIn');
       var ZoomedTo := MenuEditor.ZoomPercentage;
@@ -13725,7 +13784,12 @@ begin
         (TreeMenuFirst = SRes(@SMenuOpenItem)), TreeMenuFor + ' ' + TreeMenuFirst);
       { the tab menu's Pages >: one item per open file }
       Shell.TabMenuPopup(nil);
-      Check('tab menu: pages', (Shell.Tabs.PageCount > 0) and (Shell.TabPagesItem.Items.Count = Shell.Tabs.PageCount),
+      { each item its own page (not all the last one) }
+      var PageBeforeMenu := Shell.Tabs.ActivePage;
+      Shell.TabPagesItem.Items[0].DoClick(nil);
+      var FirstChosen := Shell.Tabs.ActivePage = Shell.Tabs.Pages[0];
+      Shell.Tabs.ActivePage := PageBeforeMenu;
+      Check('tab menu: pages', FirstChosen and (Shell.Tabs.PageCount > 0) and (Shell.TabPagesItem.Items.Count = Shell.Tabs.PageCount),
         Format('%d pages, %d items', [Shell.Tabs.PageCount, Shell.TabPagesItem.Items.Count]));
       { the breakpoints menu's Delete: off the list }
       var BreakpointsBefore := Shell.DebugBreakpoints.Count;

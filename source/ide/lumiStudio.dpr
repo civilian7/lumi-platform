@@ -453,6 +453,9 @@ type
     { those units taken out of the uses clauses (a clause left empty goes) }
     function RemoveUsesUnits(AEditor: TSCCodeEditor; const AUnits: TArray<string>): Boolean;
     procedure CleanUsesCommand;
+    { Delphi's Complete Case: the case statement at the caret over an enumerated value gets a branch for each value
+      it does not have yet (before its else, or its end) }
+    function CompleteCase(AEditor: TSCCodeEditor): Boolean;
     { AUnit into the editor's uses: the implementation's when there is one, else the interface's (a
       program's); a clause made when there is none; False when it was there already }
     function AddUsesUnit(AEditor: TSCCodeEditor; const AUnit: string): Boolean;
@@ -1971,6 +1974,7 @@ begin
   else if AId = 'refactor.convertToFormat' then Result := procedure begin ConvertToFormat(ActiveEditor); end
   else if AId = 'refactor.constParameters' then Result := procedure begin ConstParameters(ActiveEditor); end
   else if AId = 'refactor.cleanUses' then Result := procedure begin CleanUsesCommand; end
+  else if AId = 'refactor.completeCase' then Result := procedure begin CompleteCase(ActiveEditor); end
   { Sync Edit: the editor's own (the same names in the selection edited together); the menu turns it on and off }
   else if AId = 'refactor.syncEdit' then
     Result := procedure
@@ -3745,7 +3749,7 @@ begin
     '>' + SRes(@SCmdRefactor), 'refactor.rename', '-', 'refactor.declareVariable', 'refactor.declareField',
       'refactor.findUnit', 'refactor.renameUnit', 'refactor.cleanUses', '-', 'refactor.extractMethod', 'refactor.introduceVariable', 'refactor.inlineVariable',
       'refactor.introduceField', 'refactor.extractResourceString', 'refactor.extractConstant',
-      'refactor.encapsulateField', 'refactor.convertToFormat', 'refactor.constParameters',
+      'refactor.encapsulateField', 'refactor.convertToFormat', 'refactor.constParameters', 'refactor.completeCase',
       'refactor.syncEdit', 'refactor.changeParams', '-', 'refactor.safeDelete',
       'refactor.move', 'refactor.pullMembersUp', 'refactor.pushMembersDown', '<',
     '>' + SRes(@SMenuSurround), 'edit.surround.begin', 'edit.surround.tryFinally', 'edit.surround.tryExcept',
@@ -7728,6 +7732,116 @@ begin
   finally
     Outline.Free;
   end;
+end;
+
+function TIdeShell.CompleteCase(AEditor: TSCCodeEditor): Boolean;
+begin
+  Result := False;
+  if AEditor = nil then
+    Exit;
+  var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  { the case line: the caret's, or the nearest above it }
+  var CaseLine := -1;
+  var Selector := '';
+  for var Index := Min(AEditor.TextPosition.Line, High(Lines)) downto 0 do
+  begin
+    var Code := Trim(Lines[Index]);
+    if LowerCase(Code).StartsWith('case ') and LowerCase(Code).EndsWith(' of') then
+    begin
+      CaseLine := Index;
+      Selector := Trim(Copy(Code, 6, Length(Code) - 8));
+      Break;
+    end;
+  end;
+  if (CaseLine < 0) or not IsValidIdent(Selector) then
+    Exit;
+  { the selector's type: its declaration (Name: Type) in the text, the nearest above the case first }
+  var TypeName := '';
+  for var Index := CaseLine downto 0 do
+  begin
+    var Code := Lines[Index];
+    var At := Pos(LowerCase(Selector), LowerCase(Code));
+    while At > 0 do
+    begin
+      var Before := if At > 1 then Code[At - 1] else ' ';
+      var Rest := TrimLeft(Copy(Code, At + Length(Selector), MaxInt));
+      if not CharInSet(Before, ['A'..'Z', 'a'..'z', '0'..'9', '_']) and Rest.StartsWith(':') and not Rest.StartsWith(':=') then
+      begin
+        Rest := TrimLeft(Copy(Rest, 2, MaxInt));
+        var Stop := 1;
+        while (Stop <= Length(Rest)) and CharInSet(Rest[Stop], ['A'..'Z', 'a'..'z', '0'..'9', '_', '.']) do
+          Inc(Stop);
+        TypeName := Copy(Rest, 1, Stop - 1);
+        Break;
+      end;
+      At := Pos(LowerCase(Selector), LowerCase(Code), At + 1);
+    end;
+    if TypeName <> '' then
+      Break;
+  end;
+  if TypeName = '' then
+    Exit;
+  { the enumeration: this unit's or a project unit's }
+  var Values: TArray<string> := nil;
+  for var Known in KnownOutlines(AEditor) do
+  begin
+    var Found := Known.FindType(TypeName);
+    if Assigned(Found) and (Found.Kind = okEnum) then
+    begin
+      for var Child := 0 to Found.Count - 1 do
+        Values := Values + [Found[Child].Name];
+      Break;
+    end;
+  end;
+  if Length(Values) = 0 then
+    Exit;
+  { the case's own end (nested begin/case/try/record ends counted), its else, the values it has }
+  var Depth := 0;
+  var EndLine := -1;
+  var ElseLine := -1;
+  var Present := TStringList.Create;
+  try
+    Present.CaseSensitive := False;
+    var BranchIndent := '';
+    for var Index := CaseLine + 1 to High(Lines) do
+    begin
+      var Code := LowerCase(Trim(Lines[Index]));
+      if (Depth = 0) and ((Code = 'end;') or (Code = 'end')) then
+      begin
+        EndLine := Index;
+        Break;
+      end;
+      if (Depth = 0) and (Code = 'else') then
+        ElseLine := Index;
+      if (Depth = 0) and (ElseLine < 0) and (Pos(':', Code) > 0) and not Code.StartsWith('begin') then
+      begin
+        if BranchIndent = '' then
+          BranchIndent := Copy(Lines[Index], 1, Length(Lines[Index]) - Length(TrimLeft(Lines[Index])));
+        for var Label_ in Copy(Trim(Lines[Index]), 1, Pos(':', Trim(Lines[Index])) - 1).Split([',']) do
+          Present.Add(Trim(Label_));
+      end;
+      for var Word in Code.Split([' ', ';', '(', ')']) do
+        if (Word = 'begin') or (Word = 'case') or (Word = 'try') or (Word = 'record') then
+          Inc(Depth)
+        else if Word = 'end' then
+          Dec(Depth);
+    end;
+    if EndLine < 0 then
+      Exit;
+    if BranchIndent = '' then
+      BranchIndent := Copy(Lines[CaseLine], 1, Length(Lines[CaseLine]) - Length(TrimLeft(Lines[CaseLine]))) + '  ';
+    var Missing: TArray<string> := nil;
+    for var Value in Values do
+      if Present.IndexOf(Value) < 0 then
+        Missing := Missing + [BranchIndent + Value + ': ;'];
+    if Length(Missing) = 0 then
+      Exit;
+    Insert(Missing, Lines, if ElseLine >= 0 then ElseLine else EndLine);
+  finally
+    Present.Free;
+  end;
+  ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
+  Result := True;
 end;
 
 procedure TIdeShell.CleanUsesCommand;
@@ -13434,6 +13548,16 @@ begin
         Check('encapsulate field', Encapsulated and EncapsulatedText.Contains('    procedure Draw;' + sLineBreak +
           '    property Radius: Integer read FRadius write FRadius;' + sLineBreak + '  end;'),
           EncapsulatedText.Replace(sLineBreak, ' | '));
+        { complete case: the values of the enumeration the case does not have, before its else }
+        RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+          '  TShape = (shCircle, shSquare, shTriangle);' + sLineBreak + 'implementation' + sLineBreak +
+          'procedure Draw(AShape: TShape);' + sLineBreak + 'begin' + sLineBreak + '  case AShape of' + sLineBreak +
+          '    shCircle: Circle;' + sLineBreak + '  else' + sLineBreak + '    Nothing;' + sLineBreak + '  end;' + sLineBreak +
+          'end;' + sLineBreak + 'end.';
+        RenameEditor.TextPosition := GetPosition(3, 7);
+        var Cased := Shell.CompleteCase(RenameEditor);
+        Check('complete case', Cased and RenameEditor.Text.Contains('    shCircle: Circle;' + sLineBreak + '    shSquare: ;' +
+          sLineBreak + '    shTriangle: ;' + sLineBreak + '  else'), RenameEditor.Text.Replace(sLineBreak, ' | '));
         { clean uses: Math has nothing the unit uses (SysUtils has IntToStr) }
         RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'uses' + sLineBreak +
           '  SysUtils, Math;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Show(const AText: string);' +

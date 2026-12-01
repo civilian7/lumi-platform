@@ -128,6 +128,7 @@ resourcestring
   SCmdRefactorConstParameters = 'const 매개변수(&A)';
   SCmdRefactorSyncEdit = '동기 편집(&Y)';
   SCmdRefactorCleanUses = 'uses 정리(&U)...';
+  SCmdRefactorCompleteCase = 'Case 완성(&C)';
   SCmdRefactorChangeParams = '매개변수 변경(&P)...';
   SCmdRefactorSafeDelete = '안전 삭제(&D)...';
   SCmdRefactorInlineVariable = '변수 인라인(&I)...';
@@ -220,7 +221,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..209] of TMenuEntry = (
+  MenuEntries: array[0..210] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -347,6 +348,7 @@ const
     (Level: 1; Id: 'refactor.constParameters'; Title: @SCmdRefactorConstParameters; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'refactor.syncEdit'; Title: @SCmdRefactorSyncEdit; Shortcut: 'Shift+Ctrl+J'; IsMenu: False),
     (Level: 1; Id: 'refactor.cleanUses'; Title: @SCmdRefactorCleanUses; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'refactor.completeCase'; Title: @SCmdRefactorCompleteCase; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'refactor.changeParams'; Title: @SCmdRefactorChangeParams; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'refactor.safeDelete'; Title: @SCmdRefactorSafeDelete; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'refactor.inlineVariable'; Title: @SCmdRefactorInlineVariable; Shortcut: ''; IsMenu: False),
@@ -585,7 +587,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..188] of TSCResStringItem = (
+  IdeMenuItems: array[0..189] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -700,6 +702,7 @@ const
     (Res: @SCmdRefactorConstParameters; Name: 'SCmdRefactorConstParameters'),
     (Res: @SCmdRefactorSyncEdit; Name: 'SCmdRefactorSyncEdit'),
     (Res: @SCmdRefactorCleanUses; Name: 'SCmdRefactorCleanUses'),
+    (Res: @SCmdRefactorCompleteCase; Name: 'SCmdRefactorCompleteCase'),
     (Res: @SCmdRefactorChangeParams; Name: 'SCmdRefactorChangeParams'),
     (Res: @SCmdRefactorSafeDelete; Name: 'SCmdRefactorSafeDelete'),
     (Res: @SCmdRefactorInlineVariable; Name: 'SCmdRefactorInlineVariable'),

@@ -486,6 +486,8 @@ procedure RegisterIdeCommands(const AActionFor: TActionFor; const ANotYet: TNotY
 { The main menu from the table: each item runs its command by id, its
   shortcut always shown (built again on a language change). }
 procedure BuildIdeMenu(AMenu: TMenuBar);
+{ the icon a command has on the tool bars ('' none): the menus show it in their icon column, as Delphi's }
+function IconOfCommand(const AId: string): string;
 { The tool bars' buttons in one bar, a gap between the groups. }
 { AHidden: the buttons left out, comma separated - a command's id, or "bar:<name>" for a whole bar
   (standard, view, debug, ...) }
@@ -543,6 +545,14 @@ begin
   end;
 end;
 
+function IconOfCommand(const AId: string): string;
+begin
+  Result := '';
+  for var Tool in ToolEntries do
+    if Tool.Id = AId then
+      Exit(Tool.Icon);
+end;
+
 procedure BuildIdeMenu(AMenu: TMenuBar);
 begin
   AMenu.Items.Clear;
@@ -565,7 +575,7 @@ begin
     if Entry.IsMenu then
       Open[Entry.Level] := Parent.AddItem(SRes(Entry.Title), nil)
     else
-      Parent.AddItem(SRes(Entry.Title), ClickOf(Entry.Id), Entry.Shortcut);
+      Parent.AddItem(SRes(Entry.Title), ClickOf(Entry.Id), Entry.Shortcut, IconOfCommand(Entry.Id));
   end;
 end;
 

@@ -4141,8 +4141,9 @@ begin
       var Command := FindCommand(Entry);
       if Command = nil then
         Continue;
-      var Item := if Assigned(Parent) then Parent.AddItem(Command.TitleText, MenuClickOf(Command.Id), Command.Shortcut)
-        else APopup.AddItem(Command.TitleText, MenuClickOf(Command.Id), Command.Shortcut);
+      var Item := if Assigned(Parent) then Parent.AddItem(Command.TitleText, MenuClickOf(Command.Id), Command.Shortcut,
+        IconOfCommand(Command.Id))
+        else APopup.AddItem(Command.TitleText, MenuClickOf(Command.Id), Command.Shortcut, IconOfCommand(Command.Id));
       Item.Enabled := Command.IsEnabled;
     end;
 end;
@@ -13879,6 +13880,13 @@ begin
       ExecuteCommand('view.zoomReset');
       Check('view zoom: the editor', (ZoomedTo > 100) and (MenuEditor.ZoomPercentage = 100),
         Format('%d, then %d', [ZoomedTo, MenuEditor.ZoomPercentage]));
+      { the menus' icon column: a command on a tool bar has its icon in the menus too (Cut) }
+      var CutIcon := '';
+      for var MenuIndex := 0 to Shell.EditorPopup.Items.Count - 1 do
+        if PlainCaption(Shell.EditorPopup.Items[MenuIndex].Caption) = PlainCaption(FindCommand('edit.cut').TitleText) then
+          CutIcon := Shell.EditorPopup.Items[MenuIndex].IconName;
+      Check('menus: icons beside commands', (IconOfCommand('file.open') = 'file-open') and
+        ((CutIcon <> '') = (IconOfCommand('edit.cut') <> '')), IconOfCommand('edit.cut') + ' / ' + CutIcon);
       Check('editor menu', EditorMenuHandled and (EditorMenuItems >= 15) and EditorMenuHasCut,
         Format('%d items, Cut %s %s', [EditorMenuItems, BoolToStr(EditorMenuHasCut, True), EditorMenuCaptions]));
       { the right button on the project tree (a message to the IDE's window): the project manager's menu }

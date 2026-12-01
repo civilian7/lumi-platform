@@ -64,6 +64,13 @@ resourcestring
   SGitChanges = '변경 사항';
   SGitCommit = '커밋...';
   SGitRefresh = '새로 고침';
+  SGitBranches = '브랜치(&B)';
+  SGitNewBranch = '새 브랜치(&N)...';
+  SGitBranchName = '브랜치 이름';
+  SGitPull = '가져오기(pull)(&L)';
+  SGitPush = '올리기(push)(&U)';
+  SGitCheckAll = '모두 고르기(&A)';
+  SGitUncheckAll = '모두 해제(&E)';
   SGitMessage = '커밋 메시지';
   SGitCommitted = '커밋함: %s';
   SOptionsShowNonVisual = '비시각 컴포넌트 표시(&N)';
@@ -271,7 +278,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..236] of TSCResStringItem = (
+  IdeStringItems: array[0..243] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -320,6 +327,13 @@ const
     (Res: @SGitChanges; Name: 'SGitChanges'),
     (Res: @SGitCommit; Name: 'SGitCommit'),
     (Res: @SGitRefresh; Name: 'SGitRefresh'),
+    (Res: @SGitBranches; Name: 'SGitBranches'),
+    (Res: @SGitNewBranch; Name: 'SGitNewBranch'),
+    (Res: @SGitBranchName; Name: 'SGitBranchName'),
+    (Res: @SGitPull; Name: 'SGitPull'),
+    (Res: @SGitPush; Name: 'SGitPush'),
+    (Res: @SGitCheckAll; Name: 'SGitCheckAll'),
+    (Res: @SGitUncheckAll; Name: 'SGitUncheckAll'),
     (Res: @SGitMessage; Name: 'SGitMessage'),
     (Res: @SGitCommitted; Name: 'SGitCommitted'),
     (Res: @SOptionsShowNonVisual; Name: 'SOptionsShowNonVisual'),

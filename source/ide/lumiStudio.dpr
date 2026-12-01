@@ -516,6 +516,12 @@ type
     procedure GitMarkLines(AEditor: TSCCodeEditor; const AFileName: string);
     procedure GitShowDiff(AIndex: Integer);
     function GitCommit(const AMessage: string): Boolean;
+    { the local branches (the current one marked by GitBranch's start) }
+    function GitBranches: TArray<string>;
+    { on to a branch (ANew: made first, from where it is) - git switch; the status again }
+    function GitSwitch(const ABranch: string; ANew: Boolean = False): Boolean;
+    { git pull / git push of the current branch (the user's remote, as configured); the output into the log }
+    procedure GitPullPush(APush: Boolean);
     procedure GitListDblClick(ASender: TObject; AIndex: Integer);
     procedure GitCommitClick(ASender: TObject);
     procedure GitRefreshClick(ASender: TObject);
@@ -5374,7 +5380,38 @@ begin
             UI.Clipboard.Clipboard.AsText := GitPaths[GitList.SelectedIndex];
         end).Enabled := Known;
       APopup.AddSeparator;
+      { the boxes: what the commit takes (Git's stage) }
+      APopup.AddItem(SRes(@SGitCheckAll), procedure(ASender: TObject)
+        begin
+          for var Index := 0 to GitList.Items.Count - 1 do
+            GitList.Items[Index].Checked := True;
+        end).Enabled := GitList.Items.Count > 0;
+      APopup.AddItem(SRes(@SGitUncheckAll), procedure(ASender: TObject)
+        begin
+          for var Index := 0 to GitList.Items.Count - 1 do
+            GitList.Items[Index].Checked := False;
+        end).Enabled := GitList.Items.Count > 0;
       APopup.AddItem(SRes(@SGitCommit), GitCommitClick).Enabled := Length(GitPaths) > 0;
+      APopup.AddSeparator;
+      { Branches >: the local ones (the current checked), New Branch }
+      var Branching := APopup.AddSubmenu(SRes(@SGitBranches));
+      var Current := Trim(GitBranch.Split([' ', '['])[0]);
+      for var BranchName in GitBranches do
+      begin
+        var Name := BranchName;
+        Branching.AddItem((if SameText(Name, Current) then #$2713 + ' ' else '    ') + Name,
+          procedure(ASender: TObject) begin GitSwitch(Name); end);
+      end;
+      Branching.AddSeparator;
+      Branching.AddItem(SRes(@SGitNewBranch), procedure(ASender: TObject)
+        begin
+          var Name := '';
+          if SCInputQuery(PlainCaption(SRes(@SGitNewBranch)), SRes(@SGitBranchName), Name) then
+            GitSwitch(Name, True);
+        end);
+      APopup.AddItem(SRes(@SGitPull), procedure(ASender: TObject) begin GitPullPush(False); end);
+      APopup.AddItem(SRes(@SGitPush), procedure(ASender: TObject) begin GitPullPush(True); end);
+      APopup.AddSeparator;
       APopup.AddItem(SRes(@SGitRefresh), GitRefreshClick);
     end);
   { the terminal: Copy (the selection), Paste, Clear }
@@ -11560,6 +11597,38 @@ begin
   GitRefresh;
 end;
 
+function TIdeShell.GitBranches: TArray<string>;
+begin
+  Result := nil;
+  var Output: string;
+  if not GitRun(['branch', '--format=%(refname:short)'], Output) then
+    Exit;
+  for var Line in Output.Replace(#13, '').Split([#10]) do
+    if Trim(Line) <> '' then
+      Result := Result + [Trim(Line)];
+end;
+
+function TIdeShell.GitSwitch(const ABranch: string; ANew: Boolean): Boolean;
+begin
+  Result := False;
+  if Trim(ABranch) = '' then
+    Exit;
+  var Output: string;
+  Result := if ANew then GitRun(['switch', '-c', Trim(ABranch)], Output) else GitRun(['switch', Trim(ABranch)], Output);
+  GitError := if Result then '' else 'switch: ' + Trim(Output);
+  Log(Trim(Output));
+  GitRefresh;
+end;
+
+procedure TIdeShell.GitPullPush(APush: Boolean);
+begin
+  var Output: string;
+  var Done := if APush then GitRun(['push'], Output) else GitRun(['pull', '--ff-only'], Output);
+  GitError := if Done then '' else Trim(Output);
+  Log(Trim(Output));
+  GitRefresh;
+end;
+
 procedure TIdeShell.GitListDblClick(ASender: TObject; AIndex: Integer);
 begin
   GitShowDiff(AIndex);
@@ -13081,6 +13150,15 @@ begin
         Shell.GitRefresh;
       end;
       Check('git: changed lines in the margin', MarkedRight, 'editor ' + BoolToStr(Assigned(MarginEditor), True));
+      { branches: a new one made and switched to, then back }
+      var BranchBefore := Trim(Shell.GitBranch.Split([' ', '['])[0]);
+      var MadeBranch := Shell.GitSwitch('menu-test', True);
+      var OnNew := Shell.GitBranch.StartsWith('menu-test');
+      var Listed := string.Join(',', Shell.GitBranches);
+      var SwitchedBack := Shell.GitSwitch(BranchBefore);
+      Check('git: branches', MadeBranch and OnNew and Listed.Contains('menu-test') and SwitchedBack and
+        Shell.GitBranch.StartsWith(BranchBefore), Format('%s -> %s (%s) %s', [BranchBefore, Shell.GitBranch, Listed,
+        Shell.GitError]));
       { F9 under the debugger: a breakpoint on Hello.pas's WriteLn line - it stops there, then runs on to its end }
       var HelloEditor := Shell.EditorForFile(MainFile);
       if Assigned(HelloEditor) then

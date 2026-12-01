@@ -754,6 +754,8 @@ type
     function EditorMenuLayout: TArray<string>;
     procedure EditorContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
     procedure TabMenuPopup(Sender: TObject);
+    { the open editors get the View menu's minimap and word wrap }
+    procedure ApplyEditorView;
     { the page in front zoomed (as Ctrl+wheel): its design when it shows one, else its editor; 1 in, -1 out,
       0 back to 100% }
     procedure ZoomActive(AStep: Integer);
@@ -873,6 +875,8 @@ type
     EditorPopup: TSCPopupMenu;
     { the tab menu's Pages >, filled as it opens }
     TabPagesItem: TSCMenuItem;
+    { View > Minimap / Word Wrap: every editor's }
+    EditorsMinimap, EditorsWordWrap: Boolean;
     { the panels' own menu items, by panel id }
     PanelMenuIds: TArray<string>;
     PanelMenuBuilds: TArray<TPanelMenuBuild>;
@@ -2312,6 +2316,19 @@ begin
   else if AId = 'view.zoomIn' then Result := procedure begin ZoomActive(1); end
   else if AId = 'view.zoomOut' then Result := procedure begin ZoomActive(-1); end
   else if AId = 'view.zoomReset' then Result := procedure begin ZoomActive(0); end
+  { the editors' minimap and word wrap: on or off for every open editor and the ones opened after }
+  else if AId = 'view.minimap' then
+    Result := procedure
+      begin
+        EditorsMinimap := not EditorsMinimap;
+        ApplyEditorView;
+      end
+  else if AId = 'view.wordWrap' then
+    Result := procedure
+      begin
+        EditorsWordWrap := not EditorsWordWrap;
+        ApplyEditorView;
+      end
   else if AId = 'view.toggleFormUnit' then Result := procedure begin ToggleFormUnit; end
   else if AId = 'project.options' then Result := procedure begin ProjectOptionsDialog; end
   else if AId = 'tools.options' then Result := procedure begin OptionsDialog; end
@@ -4167,6 +4184,17 @@ begin
     if AStep = 0 then ActiveEditor.ZoomReset
     else if AStep > 0 then ActiveEditor.ZoomIn
     else ActiveEditor.ZoomOut;
+end;
+
+procedure TIdeShell.ApplyEditorView;
+begin
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+    begin
+      var Editor := TSCCodeEditor(Tabs.Pages[Index].Controls[0]);
+      Editor.MinimapVisible := EditorsMinimap;
+      Editor.WordWrapActive := EditorsWordWrap;
+    end;
 end;
 
 procedure TIdeShell.TabMenuPopup(Sender: TObject);
@@ -6666,6 +6694,8 @@ begin
   Result.OnCompletionProposalInserted := CompletionInserted;
   Result.OnCustomLineColors := EditorLineColors;
   Result.OnContextPopup := EditorContextPopup;
+  Result.MinimapVisible := EditorsMinimap;
+  Result.WordWrapActive := EditorsWordWrap;
   { a Markdown file: its preview beside it, following the text }
   if SameText(ExtractFileExt(AFileName), '.md') then
   begin
@@ -13807,6 +13837,14 @@ begin
       MenuEditor.Lines.Encoding := EncodingBefore;
       MenuEditor.Modified := False;
       Check('editor: encoding', (EncodedAs = 'UTF-16 LE') and EncodingTitle.StartsWith(#$2713), EncodedAs + ' / ' + EncodingTitle);
+      { View > Minimap and Word Wrap: on for the open editors, then off again }
+      ExecuteCommand('view.minimap');
+      ExecuteCommand('view.wordWrap');
+      var ViewOn := MenuEditor.MinimapVisible and MenuEditor.WordWrapActive;
+      ExecuteCommand('view.minimap');
+      ExecuteCommand('view.wordWrap');
+      Check('view: minimap and word wrap', ViewOn and not MenuEditor.MinimapVisible and not MenuEditor.WordWrapActive,
+        BoolToStr(ViewOn, True));
       { View > Zoom In / Reset Zoom on the editor in front }
       ExecuteCommand('view.zoomIn');
       var ZoomedTo := MenuEditor.ZoomPercentage;

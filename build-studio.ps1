@@ -2,7 +2,10 @@ param(
   # the program to build: lumiStudio by default, or an SC pilot (tests\sc\PilotDemo*.dpr)
   [string]$Program,
   # where the units and the program go (lumiStudio: lib\win64\studio, then bin\lumiStudio.exe)
-  [string]$Out
+  [string]$Out,
+  # lumiStudio on run-time packages: the SC packages (source\sc\sc, sceditor, scextra) and idectrls built
+  # first, the program on them and the platform's (lumi lib: rtl, winapi, ui, data); bin gets the .fpl files
+  [switch]$Packages
 )
 # Build lumiStudio (codename seoul) - or another program on the SC components - statically:
 # the compiler profile source\vclcompat\vclcompat.cfg (the Vcl.* aliases), the platform's sources
@@ -15,7 +18,7 @@ $Toolchain = if ($env:LUMI_TOOLCHAIN) { $env:LUMI_TOOLCHAIN } else { 'E:\ide\Moo
 $Fpc = Join-Path $Toolchain 'bin\x86_64-win64\fpc.exe'
 $Studio = -not $Program
 if ($Studio) { $Program = Join-Path $Root 'source\ide\lumiStudio.dpr' }
-if (-not $Out) { $Out = if ($Studio) { Join-Path $Root 'lib\win64\studio' } else { Join-Path $env:TEMP ('studio-' + [IO.Path]::GetFileNameWithoutExtension($Program)) } }
+if (-not $Out) { $Out = if ($Studio) { Join-Path $Root 'lib\win64\studio' } else { Join-Path $Root ('out\studio-' + [IO.Path]::GetFileNameWithoutExtension($Program)) } }
 
 $roots = @('vclcompat', 'net', 'ui', 'data', 'rtl', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
 $roots += Get-ChildItem (Join-Path $Root 'source\sc') -Directory | Where-Object { $_.Name -notin 'lang' } | ForEach-Object FullName
@@ -28,8 +31,45 @@ if (Test-Path $Out) { Remove-Item $Out -Recurse -Force }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $paths = $dirs | ForEach-Object { "-Fu$_"; "-Fi$_" }
 $profile = Get-Content (Join-Path $Root 'source\vclcompat\vclcompat.cfg') | Where-Object { $_ -and -not $_.StartsWith('#') }
-$log = & $Fpc @profile @paths "-Fi$(Join-Path $Root 'source')" "-FU$Out" "-FE$Out" $Program 2>&1 | ForEach-Object { "$_" }
-$errors = $log | Select-String -Pattern '(Error|Fatal):' | Select-Object -First 30 | ForEach-Object { $_.Line }
+if ($Packages) {
+  # The platform's packages come from their ppus in lib\win64 (lumi lib): their sources stay off the path,
+  # or the SC profile's options would recompile them here and the packages would not match.
+  $Ppc = Join-Path $Toolchain 'bin\x86_64-win64\ppcx64.exe'
+  $pkgRoots = @('vclcompat', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
+  $pkgRoots += Get-ChildItem (Join-Path $Root 'source\sc') -Directory | Where-Object { $_.Name -notin 'lang' } | ForEach-Object FullName
+  $pkgPaths = foreach ($r in $pkgRoots) {
+    $r
+    Get-ChildItem $r -Recurse -Directory | Where-Object { $_.FullName -notmatch '\\(Highlighters|res|lang|data|tools)(\\|$)' } | ForEach-Object FullName
+  }
+  $lib = Join-Path $Root 'lib\win64'
+  $common = @('-n', "@$(Join-Path $Toolchain 'bin\x86_64-win64\moon-base.cfg')", "@$(Join-Path $Root 'platform.cfg')",
+    "@$(Join-Path $lib 'packages.cfg')", "@$(Join-Path $Root 'source\net\net.cfg')") + $profile +
+    ($pkgPaths | ForEach-Object { "-Fu$_"; "-Fi$_" }) + @("-Fi$(Join-Path $Root 'source')", "-Fu$lib", "-Fp$Out", "-FU$Out", "-FE$Out", '-vq')
+  $studioPackages = @(
+    @{ Name = 'sc'; File = 'source\sc\sc.dpk'; Base = '140000000' },
+    @{ Name = 'sceditor'; File = 'source\sc\sceditor.dpk'; Base = '150000000' },
+    @{ Name = 'scextra'; File = 'source\sc\scextra.dpk'; Base = '158000000' },
+    @{ Name = 'idectrls'; File = 'source\idectrls\idectrls.dpk'; Base = '160000000' })
+  # the contained units in one compiler run, then each package: separate runs rebuild a shared unit
+  # after another was compiled against it (docs\compiler-backlog.md)
+  $contained = foreach ($p in $studioPackages) {
+    $text = Get-Content (Join-Path $Root $p.File) -Raw
+    [regex]::Matches([regex]::Match($text, 'contains([\s\S]*?);').Groups[1].Value, '([\w.]+)') | ForEach-Object { $_.Groups[1].Value }
+  }
+  $driver = Join-Path $Out 'studio_all.pas'
+  Set-Content $driver "unit studio_all;`n`ninterface`n`nuses`n$(($contained | ForEach-Object { "  $_" }) -join ",`n");`n`nimplementation`n`nend." -Encoding utf8
+  $steps = @(, @{ What = 'units'; Args = @($driver) })
+  $steps += $studioPackages | ForEach-Object { @{ What = $_.Name; Args = @("-WB$($_.Base)", (Join-Path $Root $_.File)) } }
+  $steps += @{ What = 'program'; Args = @('-FPrtl', '-FPwinapi', '-FPui', '-FPdata') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
+  $log = @()
+  foreach ($step in $steps) {
+    $log = & $Ppc @common @($step.Args) 2>&1 | ForEach-Object { "$_" }
+    if ($log | Select-String -Pattern '(Error|Fatal):') { $log = @("[$($step.What)] did not build") + $log; break }
+  }
+} else {
+  $log = & $Fpc @profile @paths "-Fi$(Join-Path $Root 'source')" "-FU$Out" "-FE$Out" $Program 2>&1 | ForEach-Object { "$_" }
+}
+$errors = $log | Select-String -Pattern '(Error|Fatal):|did not build' | Select-Object -First 30 | ForEach-Object { $_.Line }
 $exe = Join-Path $Out ([IO.Path]::GetFileNameWithoutExtension($Program) + '.exe')
 if (-not (Test-Path $exe) -or $errors) {
   $errors
@@ -50,8 +90,6 @@ function Install-RuntimeData([string]$Dir) {
   Copy-Item (Join-Path $Root 'source\ide\data\lang\*') $langOut -Recurse -Force
   Copy-Item (Join-Path $Root 'source\ide\data\welcome.json') (Join-Path $Dir 'data\welcome.json') -Force
   Copy-Item (Join-Path $Root 'source\ide\data\templates.json') (Join-Path $Dir 'data\templates.json') -Force
-  # the native libraries the SC packages load
-  Copy-Item (Join-Path $Root 'third_party\win64\*.dll') $Dir -Force
   $highlighters = Join-Path $Dir 'Highlighters'
   if (-not (Test-Path $highlighters)) { Copy-Item (Join-Path $Root 'source\sc\TextEditor\Highlighters') $highlighters -Recurse }
 }
@@ -60,9 +98,15 @@ if ($Studio) {
   $Bin = Join-Path $Root 'bin'
   New-Item -ItemType Directory -Force $Bin | Out-Null
   Copy-Item $exe (Join-Path $Bin 'lumiStudio.exe') -Force
+  # bin is the IDE's home: its own packages go there (the platform's and the native libraries the SC
+  # packages load are put there by lumi lib)
+  if ($Packages) { Copy-Item (Join-Path $Out '*.fpl') $Bin -Force }
+  Copy-Item (Join-Path $Root 'third_party\win64\*.dll') $Bin -Force
   Install-RuntimeData $Bin
   "built: $(Join-Path $Bin 'lumiStudio.exe')"
 } else {
+  # a sample runs on bin's packages and native libraries (bin first on its path): none are copied beside it,
+  # that is for a distribution
   Install-RuntimeData $Out
   "built: $exe"
 }

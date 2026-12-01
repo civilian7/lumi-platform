@@ -3624,9 +3624,31 @@ begin
     Exit;
   for var Mask in AMasks.Split([';'], TStringSplitOptions.ExcludeEmpty) do
     for var FileName in TDirectory.GetFiles(AFolder, Trim(Mask), TSearchOption.soAllDirectories) do
-      { compiler output is not searched }
-      if (Pos('\out\', FileName) = 0) and (Pos('\lib\', FileName) = 0) then
+    begin
+      { compiler output is not searched: an out or lib folder below AFolder (the path above it does not
+        count - a project may itself sit in some out folder) }
+      var Below := '\' + ExtractRelativePath(IncludeTrailingPathDelimiter(AFolder), FileName);
+      if (Pos('\out\', Below) = 0) and (Pos('\lib\', Below) = 0) then
         Result := Result + [FileName];
+    end;
+end;
+
+{ the editor's syntax highlighter for a file (a name in Highlighters, without .json), '' for plain text }
+function HighlighterFor(const AFileName: string): string;
+const
+  Kinds: array[0..23] of array[0..1] of string = (
+    ('.pas', 'Object Pascal'), ('.dpr', 'Object Pascal'), ('.dpk', 'Object Pascal'), ('.inc', 'Object Pascal'),
+    ('.lpr', 'Object Pascal'), ('.pp', 'Object Pascal'), ('.dfm', 'Delphi Form Module'), ('.css', 'CSS'),
+    ('.json', 'JSON'), ('.md', 'Markdown'), ('.diff', 'Diff'), ('.patch', 'Diff'), ('.xml', 'XML'),
+    ('.dproj', 'XML'), ('.html', 'HTML with Scripts'), ('.htm', 'HTML with Scripts'), ('.ini', 'INI'),
+    ('.bat', 'Batch'), ('.cmd', 'Batch'), ('.ps1', 'PowerShell'), ('.py', 'Python'), ('.js', 'JavaScript'),
+    ('.sql', 'SQL - Standard'), ('.yaml', 'YAML'));
+begin
+  Result := '';
+  var Extension := LowerCase(ExtractFileExt(AFileName));
+  for var Kind in Kinds do
+    if Kind[0] = Extension then
+      Exit(Kind[1]);
 end;
 
 { where AText (a pattern when ARegex) is in ALine: 1-based, 0 when it is not }
@@ -5290,8 +5312,9 @@ begin
   Result := TSCCodeEditor.Create(Self);
   Result.Parent := Page;
   Result.Align := alClient;
-  if SameText(ExtractFileExt(AFileName), '.pas') or SameText(ExtractFileExt(AFileName), '.dpr') then
-    Result.SetLanguage('Object Pascal');
+  var Language := HighlighterFor(AFileName);
+  if Language <> '' then
+    Result.SetLanguage(Language);
   Result.LoadFromFile(AFileName);
   GitMarkLines(Result, AFileName);
   Result.OnCompletionProposalExecute := CompletionExecute;
@@ -10506,6 +10529,10 @@ begin
 end;
 
 begin
+  { the programs the IDE runs and debugs use the packages and native libraries of its own folder (bin):
+    nothing is copied beside a program while it is developed }
+  SetEnvironmentVariableW('PATH',
+    PWideChar(UnicodeString(ExtractFilePath(ParamStr(0)) + ';' + GetEnvironmentVariable('PATH'))));
   InstallPilotTrace;
   Application.Initialize;
   Shell := TIdeShell.CreateNew(Application);
@@ -10542,7 +10569,10 @@ begin
       waits for them, the mouse and keys stay theirs }
     UI.Forms.Application.Unattended := True;
     Shell.Options := TIdeOptions.Defaults;
-    var Project := TPath.Combine(TPath.GetTempPath, 'sc-ide-' + IntToStr(GetTickCount64));
+    { what the run makes (a project it builds, scratch folders) goes beside its result file: the test
+      runner's folder in the project's out, not the system's temporary folder }
+    var RunDir := ExtractFilePath(ExpandFileName(ParamStr(1)));
+    var Project := TPath.Combine(RunDir, 'sc-ide-' + IntToStr(GetTickCount64));
     ForceDirectories(Project);
     var MainFile := TPath.Combine(Project, 'Hello.pas');
     TFile.WriteAllText(TPath.Combine(Project, 'lumi.json'), '{ "main": "Hello.pas", "paths": ["."] }');
@@ -10785,8 +10815,9 @@ begin
         Design.Designer.DeleteSelected;
       end;
 
-      { the terminal panel: a shell in the project folder (when sc_shell.dll is there) }
-      if FileExists(ExtractFilePath(ParamStr(0)) + 'sc_shell.dll') then
+      { the terminal panel: a shell in the project folder (when sc_shell.dll is found: beside the IDE or on
+        the path - bin, for a test build in out) }
+      if FileSearch('sc_shell.dll', ExtractFilePath(ParamStr(0)) + ';' + GetEnvironmentVariable('PATH')) <> '' then
       begin
         Shell.ShowTerminal;
         var Ready := GetTickCount64 + 3000;
@@ -10907,6 +10938,16 @@ begin
       TFile.Delete(LogoFile);
       Check('project resources', (Length(ResourcesBack) = 1) and (ResourcesBack[0].Name = 'LOGO') and (ResourcesBack[0].Kind = 'ICON') and
         (ResourcesBack[0].FileName = 'logo.ico') and (Length(Shell.ReadResources(Project)) = 0), '');
+      { highlighting by kind: a style sheet opened in the editor is colored, its highlighter is there }
+      var SheetFile := TPath.Combine(Project, 'app.css');
+      TFile.WriteAllText(SheetFile, ':root { --accent: rgb(0 103 192); }'#10, TEncoding.UTF8);
+      Shell.OpenFile(SheetFile);
+      var Sheet := Shell.ActiveEditor;
+      var SheetColored := Assigned(Sheet) and Assigned(Sheet.Highlighter) and Sheet.Highlighter.Loaded;
+      Check('style sheet highlighting', (HighlighterFor(SheetFile) = 'CSS') and SheetColored and
+        FileExists(ExtractFilePath(ParamStr(0)) + 'Highlighters\CSS.json'),
+        if SheetColored then 'loaded' else 'not loaded');
+      ExecuteCommand('file.close');
       { external tools: the macros filled in, the Tools menu's item there }
       var ToolsMenuBefore := Shell.Menu.Items[8].Items.Count;
       var Tool: TExternalTool;
@@ -11275,7 +11316,7 @@ begin
       MarkEditor.DeleteBookmark(1, 3);
       { Find in Files with a pattern; Replace in Files in a scratch folder }
       var PatternCount := Shell.FindInFiles('T[A-Z]\w+1\b', '*.pas', ExtractFilePath(MainFile), True, True);
-      var Scratch := TPath.Combine(TPath.GetTempPath, 'lumi-replace-' + IntToStr(GetCurrentProcessId));
+      var Scratch := TPath.Combine(RunDir, 'lumi-replace-' + IntToStr(GetCurrentProcessId));
       ForceDirectories(Scratch);
       TFile.WriteAllText(TPath.Combine(Scratch, 'A.pas'), 'Old1 := Old2;'#10'keep'#10, TEncoding.UTF8);
       var ReplacedCount := Shell.ReplaceInFiles('Old(\d)', 'New$1', '*.pas', Scratch, True, True);

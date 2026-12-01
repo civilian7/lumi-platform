@@ -18,13 +18,19 @@ uses
   SCExcelTemplate;
 {$ENDREGION}
 
-const
-  CSCExcelTemplateItems: array[0..0] of TSCResStringItem = (
-    (Res: @SExcelTemplateFileNotFound; Name: 'SExcelTemplateFileNotFound')
-  );
+{ filled by FillTables: a resourcestring of a unit in another package is in another module, whose
+  address a typed constant cannot hold }
+var
+  CSCExcelTemplateItems: array[0..0] of TSCResStringItem;
+
+procedure FillTables;
+begin
+  CSCExcelTemplateItems[0].Res := @SExcelTemplateFileNotFound; CSCExcelTemplateItems[0].Name := 'SExcelTemplateFileNotFound';
+end;
 
 procedure Register;
 begin
+  FillTables;
   SCRegisterResStrings('SCExcelTemplate', CSCExcelTemplateItems);
 end;
 

@@ -1206,6 +1206,8 @@ begin
 end;
 
 begin
+  { the debugged program uses the packages and native libraries of bin (this tool's folder) }
+  SetEnvironmentVariableW('PATH', PWideChar(UnicodeString(ExtractFilePath(ParamStr(0)) + ';' + GetEnvironmentVariable('PATH'))));
   Commands := TThreadList.Create;
   ModuleLines := TList<TLineTable>.Create;
   ModuleOffsets := TList<Int64>.Create;

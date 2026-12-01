@@ -18,14 +18,20 @@ uses
   SCDeploy.Store;
 {$ENDREGION}
 
-const
-  CSCDeployStoreItems: array[0..1] of TSCResStringItem = (
-    (Res: @SDeployStoreText1; Name: 'SDeployStoreText1'),
-    (Res: @SDeployStoreText2; Name: 'SDeployStoreText2')
-  );
+{ filled by FillTables: a resourcestring of a unit in another package is in another module, whose
+  address a typed constant cannot hold }
+var
+  CSCDeployStoreItems: array[0..1] of TSCResStringItem;
+
+procedure FillTables;
+begin
+  CSCDeployStoreItems[0].Res := @SDeployStoreText1; CSCDeployStoreItems[0].Name := 'SDeployStoreText1';
+  CSCDeployStoreItems[1].Res := @SDeployStoreText2; CSCDeployStoreItems[1].Name := 'SDeployStoreText2';
+end;
 
 procedure Register;
 begin
+  FillTables;
   SCRegisterResStrings('SCDeploy.Store', CSCDeployStoreItems);
 end;
 

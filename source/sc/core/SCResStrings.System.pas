@@ -20,23 +20,27 @@ uses
   SCRegistry;
 {$ENDREGION}
 
-const
-  CSCFileAssocItems: array[0..4] of TSCResStringItem = (
-    (Res: @SFileAssocExtProgIdEmpty; Name: 'SFileAssocExtProgIdEmpty'),
-    (Res: @SFileAssocRegistryWriteFailedOpenCommand; Name: 'SFileAssocRegistryWriteFailedOpenCommand'),
-    (Res: @SFileAssocChangeFailed; Name: 'SFileAssocChangeFailed'),
-    (Res: @SFileAssocRegistryWriteFailedFormat; Name: 'SFileAssocRegistryWriteFailedFormat'),
-    (Res: @SFileAssocUrlProtocolChangeFailed; Name: 'SFileAssocUrlProtocolChangeFailed')
-  );
-  CSCManifestItems: array[0..0] of TSCResStringItem = (
-    (Res: @SManifestJsonArrayFieldMismatch; Name: 'SManifestJsonArrayFieldMismatch')
-  );
-  CSCRegistryItems: array[0..0] of TSCResStringItem = (
-    (Res: @SRegistryLastErrorFormat; Name: 'SRegistryLastErrorFormat')
-  );
+{ filled by FillTables: a resourcestring of a unit in another package is in another module, whose
+  address a typed constant cannot hold }
+var
+  CSCFileAssocItems: array[0..4] of TSCResStringItem;
+  CSCManifestItems: array[0..0] of TSCResStringItem;
+  CSCRegistryItems: array[0..0] of TSCResStringItem;
+
+procedure FillTables;
+begin
+  CSCFileAssocItems[0].Res := @SFileAssocExtProgIdEmpty; CSCFileAssocItems[0].Name := 'SFileAssocExtProgIdEmpty';
+  CSCFileAssocItems[1].Res := @SFileAssocRegistryWriteFailedOpenCommand; CSCFileAssocItems[1].Name := 'SFileAssocRegistryWriteFailedOpenCommand';
+  CSCFileAssocItems[2].Res := @SFileAssocChangeFailed; CSCFileAssocItems[2].Name := 'SFileAssocChangeFailed';
+  CSCFileAssocItems[3].Res := @SFileAssocRegistryWriteFailedFormat; CSCFileAssocItems[3].Name := 'SFileAssocRegistryWriteFailedFormat';
+  CSCFileAssocItems[4].Res := @SFileAssocUrlProtocolChangeFailed; CSCFileAssocItems[4].Name := 'SFileAssocUrlProtocolChangeFailed';
+  CSCManifestItems[0].Res := @SManifestJsonArrayFieldMismatch; CSCManifestItems[0].Name := 'SManifestJsonArrayFieldMismatch';
+  CSCRegistryItems[0].Res := @SRegistryLastErrorFormat; CSCRegistryItems[0].Name := 'SRegistryLastErrorFormat';
+end;
 
 procedure Register;
 begin
+  FillTables;
   SCRegisterResStrings('SCFileAssoc', CSCFileAssocItems);
   SCRegisterResStrings('SCManifest', CSCManifestItems);
   SCRegisterResStrings('SCRegistry', CSCRegistryItems);

@@ -18,18 +18,24 @@ uses
   SCImport.Xlsx;
 {$ENDREGION}
 
-const
-  CSCImportXlsxItems: array[0..5] of TSCResStringItem = (
-    (Res: @SXlsxReadEngineLoadFailed; Name: 'SXlsxReadEngineLoadFailed'),
-    (Res: @SXlsxOpenFailed; Name: 'SXlsxOpenFailed'),
-    (Res: @SXlsxOpenFailedReason; Name: 'SXlsxOpenFailedReason'),
-    (Res: @SXlsxFileNotFound; Name: 'SXlsxFileNotFound'),
-    (Res: @SXlsxSheetNotFound; Name: 'SXlsxSheetNotFound'),
-    (Res: @SXlsxTooManyCells; Name: 'SXlsxTooManyCells')
-  );
+{ filled by FillTables: a resourcestring of a unit in another package is in another module, whose
+  address a typed constant cannot hold }
+var
+  CSCImportXlsxItems: array[0..5] of TSCResStringItem;
+
+procedure FillTables;
+begin
+  CSCImportXlsxItems[0].Res := @SXlsxReadEngineLoadFailed; CSCImportXlsxItems[0].Name := 'SXlsxReadEngineLoadFailed';
+  CSCImportXlsxItems[1].Res := @SXlsxOpenFailed; CSCImportXlsxItems[1].Name := 'SXlsxOpenFailed';
+  CSCImportXlsxItems[2].Res := @SXlsxOpenFailedReason; CSCImportXlsxItems[2].Name := 'SXlsxOpenFailedReason';
+  CSCImportXlsxItems[3].Res := @SXlsxFileNotFound; CSCImportXlsxItems[3].Name := 'SXlsxFileNotFound';
+  CSCImportXlsxItems[4].Res := @SXlsxSheetNotFound; CSCImportXlsxItems[4].Name := 'SXlsxSheetNotFound';
+  CSCImportXlsxItems[5].Res := @SXlsxTooManyCells; CSCImportXlsxItems[5].Name := 'SXlsxTooManyCells';
+end;
 
 procedure Register;
 begin
+  FillTables;
   SCRegisterResStrings('SCImport.Xlsx', CSCImportXlsxItems);
 end;
 

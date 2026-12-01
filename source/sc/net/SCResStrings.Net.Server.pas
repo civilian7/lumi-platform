@@ -23,40 +23,41 @@ uses
   SCMcpAppServerHost;
 {$ENDREGION}
 
-const
-  CSCMcpAutoToolsItems: array[0..2] of TSCResStringItem = (
-    (Res: @SScriptHostGetterNotSet; Name: 'SScriptHostGetterNotSet'),
-    (Res: @SToolParamTypeUnknown; Name: 'SToolParamTypeUnknown'),
-    (Res: @SToolParamMissing; Name: 'SToolParamMissing')
-  );
-  CSCMcpRegistrationItems: array[0..0] of TSCResStringItem = (
-    (Res: @SMcpRegCodexNote; Name: 'SMcpRegCodexNote')
-  );
-  CSCMcpServerItems: array[0..2] of TSCResStringItem = (
-    (Res: @SServerCannotRegisterToolAfterStart; Name: 'SServerCannotRegisterToolAfterStart'),
-    (Res: @SMcpServerAlreadyStarted; Name: 'SMcpServerAlreadyStarted'),
-    (Res: @SMcpServerStartFailed; Name: 'SMcpServerStartFailed')
-  );
-  CSCMcpToolCatalogItems: array[0..1] of TSCResStringItem = (
-    (Res: @SToolCatalogAddNameEmpty; Name: 'SToolCatalogAddNameEmpty'),
-    (Res: @SToolCatalogAddDuplicateName; Name: 'SToolCatalogAddDuplicateName')
-  );
-  CSCMcpToolRegistryItems: array[0..2] of TSCResStringItem = (
-    (Res: @SToolRegistryParamTypeUnknown; Name: 'SToolRegistryParamTypeUnknown'),
-    (Res: @SUnknownTool; Name: 'SUnknownTool'),
-    (Res: @SRegisterInstanceNil; Name: 'SRegisterInstanceNil')
-  );
-  CSCMcpAppServerHostItems: array[0..5] of TSCResStringItem = (
-    (Res: @SMcpHostTokenFailed; Name: 'SMcpHostTokenFailed'),
-    (Res: @SMcpHostTokenFailedLog; Name: 'SMcpHostTokenFailedLog'),
-    (Res: @SMcpHostTokenOff; Name: 'SMcpHostTokenOff'),
-    (Res: @SMcpHostTokenEmpty; Name: 'SMcpHostTokenEmpty'),
-    (Res: @SMcpHostBadClientId; Name: 'SMcpHostBadClientId'),
-    (Res: @SMcpHostLegacyToken; Name: 'SMcpHostLegacyToken')
-  );
+{ filled by FillTables: a resourcestring of a unit in another package is in another module, whose
+  address a typed constant cannot hold }
+var
+  CSCMcpAutoToolsItems: array[0..2] of TSCResStringItem;
+  CSCMcpRegistrationItems: array[0..0] of TSCResStringItem;
+  CSCMcpServerItems: array[0..2] of TSCResStringItem;
+  CSCMcpToolCatalogItems: array[0..1] of TSCResStringItem;
+  CSCMcpToolRegistryItems: array[0..2] of TSCResStringItem;
+  CSCMcpAppServerHostItems: array[0..5] of TSCResStringItem;
+
+procedure FillTables;
+begin
+  CSCMcpAutoToolsItems[0].Res := @SScriptHostGetterNotSet; CSCMcpAutoToolsItems[0].Name := 'SScriptHostGetterNotSet';
+  CSCMcpAutoToolsItems[1].Res := @SToolParamTypeUnknown; CSCMcpAutoToolsItems[1].Name := 'SToolParamTypeUnknown';
+  CSCMcpAutoToolsItems[2].Res := @SToolParamMissing; CSCMcpAutoToolsItems[2].Name := 'SToolParamMissing';
+  CSCMcpRegistrationItems[0].Res := @SMcpRegCodexNote; CSCMcpRegistrationItems[0].Name := 'SMcpRegCodexNote';
+  CSCMcpServerItems[0].Res := @SServerCannotRegisterToolAfterStart; CSCMcpServerItems[0].Name := 'SServerCannotRegisterToolAfterStart';
+  CSCMcpServerItems[1].Res := @SMcpServerAlreadyStarted; CSCMcpServerItems[1].Name := 'SMcpServerAlreadyStarted';
+  CSCMcpServerItems[2].Res := @SMcpServerStartFailed; CSCMcpServerItems[2].Name := 'SMcpServerStartFailed';
+  CSCMcpToolCatalogItems[0].Res := @SToolCatalogAddNameEmpty; CSCMcpToolCatalogItems[0].Name := 'SToolCatalogAddNameEmpty';
+  CSCMcpToolCatalogItems[1].Res := @SToolCatalogAddDuplicateName; CSCMcpToolCatalogItems[1].Name := 'SToolCatalogAddDuplicateName';
+  CSCMcpToolRegistryItems[0].Res := @SToolRegistryParamTypeUnknown; CSCMcpToolRegistryItems[0].Name := 'SToolRegistryParamTypeUnknown';
+  CSCMcpToolRegistryItems[1].Res := @SUnknownTool; CSCMcpToolRegistryItems[1].Name := 'SUnknownTool';
+  CSCMcpToolRegistryItems[2].Res := @SRegisterInstanceNil; CSCMcpToolRegistryItems[2].Name := 'SRegisterInstanceNil';
+  CSCMcpAppServerHostItems[0].Res := @SMcpHostTokenFailed; CSCMcpAppServerHostItems[0].Name := 'SMcpHostTokenFailed';
+  CSCMcpAppServerHostItems[1].Res := @SMcpHostTokenFailedLog; CSCMcpAppServerHostItems[1].Name := 'SMcpHostTokenFailedLog';
+  CSCMcpAppServerHostItems[2].Res := @SMcpHostTokenOff; CSCMcpAppServerHostItems[2].Name := 'SMcpHostTokenOff';
+  CSCMcpAppServerHostItems[3].Res := @SMcpHostTokenEmpty; CSCMcpAppServerHostItems[3].Name := 'SMcpHostTokenEmpty';
+  CSCMcpAppServerHostItems[4].Res := @SMcpHostBadClientId; CSCMcpAppServerHostItems[4].Name := 'SMcpHostBadClientId';
+  CSCMcpAppServerHostItems[5].Res := @SMcpHostLegacyToken; CSCMcpAppServerHostItems[5].Name := 'SMcpHostLegacyToken';
+end;
 
 procedure Register;
 begin
+  FillTables;
   SCRegisterResStrings('SCMcp.AutoTools', CSCMcpAutoToolsItems);
   SCRegisterResStrings('SCMcp.Registration', CSCMcpRegistrationItems);
   SCRegisterResStrings('SCMcp.Server', CSCMcpServerItems);

@@ -18,17 +18,23 @@ uses
   SCMcp.Token;
 {$ENDREGION}
 
-const
-  CSCMcpTokenItems: array[0..4] of TSCResStringItem = (
-    (Res: @SMcpTokenBadSection; Name: 'SMcpTokenBadSection'),
-    (Res: @SMcpTokenEmpty; Name: 'SMcpTokenEmpty'),
-    (Res: @SMcpTokenUnreadable; Name: 'SMcpTokenUnreadable'),
-    (Res: @SMcpTokenIoFailed; Name: 'SMcpTokenIoFailed'),
-    (Res: @SMcpTokenBusy; Name: 'SMcpTokenBusy')
-  );
+{ filled by FillTables: a resourcestring of a unit in another package is in another module, whose
+  address a typed constant cannot hold }
+var
+  CSCMcpTokenItems: array[0..4] of TSCResStringItem;
+
+procedure FillTables;
+begin
+  CSCMcpTokenItems[0].Res := @SMcpTokenBadSection; CSCMcpTokenItems[0].Name := 'SMcpTokenBadSection';
+  CSCMcpTokenItems[1].Res := @SMcpTokenEmpty; CSCMcpTokenItems[1].Name := 'SMcpTokenEmpty';
+  CSCMcpTokenItems[2].Res := @SMcpTokenUnreadable; CSCMcpTokenItems[2].Name := 'SMcpTokenUnreadable';
+  CSCMcpTokenItems[3].Res := @SMcpTokenIoFailed; CSCMcpTokenItems[3].Name := 'SMcpTokenIoFailed';
+  CSCMcpTokenItems[4].Res := @SMcpTokenBusy; CSCMcpTokenItems[4].Name := 'SMcpTokenBusy';
+end;
 
 procedure Register;
 begin
+  FillTables;
   SCRegisterResStrings('SCMcp.Token', CSCMcpTokenItems);
 end;
 

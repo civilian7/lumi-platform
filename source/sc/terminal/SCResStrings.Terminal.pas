@@ -18,15 +18,21 @@ uses
   SCTerminal;
 {$ENDREGION}
 
-const
-  CSCTerminalItems: array[0..2] of TSCResStringItem = (
-    (Res: @STerminalShellDllLoadFailed; Name: 'STerminalShellDllLoadFailed'),
-    (Res: @STerminalSessionCreateFailed; Name: 'STerminalSessionCreateFailed'),
-    (Res: @STerminalSessionStartFailed; Name: 'STerminalSessionStartFailed')
-  );
+{ filled by FillTables: a resourcestring of a unit in another package is in another module, whose
+  address a typed constant cannot hold }
+var
+  CSCTerminalItems: array[0..2] of TSCResStringItem;
+
+procedure FillTables;
+begin
+  CSCTerminalItems[0].Res := @STerminalShellDllLoadFailed; CSCTerminalItems[0].Name := 'STerminalShellDllLoadFailed';
+  CSCTerminalItems[1].Res := @STerminalSessionCreateFailed; CSCTerminalItems[1].Name := 'STerminalSessionCreateFailed';
+  CSCTerminalItems[2].Res := @STerminalSessionStartFailed; CSCTerminalItems[2].Name := 'STerminalSessionStartFailed';
+end;
 
 procedure Register;
 begin
+  FillTables;
   SCRegisterResStrings('SCTerminal', CSCTerminalItems);
 end;
 

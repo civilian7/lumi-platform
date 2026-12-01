@@ -59,7 +59,7 @@ const
 
 var
   PackageSuffix: string;
-  PlatformDir, ToolchainDir, ProjectDir, OutDir, DcuDir, LibDir, RedistDir: string;
+  PlatformDir, ToolchainDir, ProjectDir, OutDir, DcuDir, LibDir, RedistDir, RuntimeDir: string;
   Diags: array of TDiag;
   Checks: TJSONArray;
   JsonOut, FixMode: Boolean;
@@ -476,7 +476,7 @@ end;
 { The packages' file names carry the platform version (source\package.inc,
   LIBSUFFIX '100' -> rtl100.fpl); the symbol files (.fcp) do not. }
 { the native libraries the platform's packages load (Net.Http.*: sc_http.dll, sc_httpserver.dll)
-  next to a program: third_party\win64 }
+  (third_party\win64) into bin, where programs run from while they are developed }
 procedure CopyNativeLibraries(const ADir: string);
 begin
   var Found: TSearchRec;
@@ -787,6 +787,16 @@ begin
   for P in All do
     if not CheckPackageImports(RedistDir + FplName(P), RedistDir) then
       Result := False;
+  { bin is what programs run on while they are developed (lumi, lumiStudio and lumidbg put it first on the
+    path of what they start): the packages with their debug information, and the native libraries }
+  ForceDirectories(RuntimeDir);
+  for P in All do
+  begin
+    CopyFile(PChar(RedistDir + FplName(P)), PChar(RuntimeDir + FplName(P)), False);
+    if FileExists(RedistDir + ChangeFileExt(FplName(P), '.dbg')) then
+      CopyFile(PChar(RedistDir + ChangeFileExt(FplName(P), '.dbg')), PChar(RuntimeDir + ChangeFileExt(FplName(P), '.dbg')), False);
+  end;
+  CopyNativeLibraries(RuntimeDir);
 end;
 
 function LibReady: Boolean;
@@ -1380,15 +1390,8 @@ begin
     Exit(False);
   if SyntaxOnly then
     Exit(ErrorCount = 0);
-  { packages next to the executable }
-  for P in PlatformPackages do
-  begin
-    CopyFile(PChar(RedistDir + FplName(P)), PChar(OutDir + FplName(P)), False);
-    if FileExists(RedistDir + ChangeFileExt(FplName(P), '.dbg')) then
-      CopyFile(PChar(RedistDir + ChangeFileExt(FplName(P), '.dbg')), PChar(OutDir + ChangeFileExt(FplName(P), '.dbg')), False);
-  end;
-  CopyNativeLibraries(OutDir);
-  if not CheckPackageImports(OutputExe, OutDir) then
+  { the program runs on bin's packages (lumi lib puts them there), nothing beside it }
+  if not CheckPackageImports(OutputExe, RuntimeDir) then
     Exit(False);
   CopyFormFiles;
   if ProjectHasForms then
@@ -1451,9 +1454,6 @@ begin
     { built against the platform library like the application (Net.* is in rtl.fpl) }
     if not Compile(ServerSrc, [], OutDir + 'server\', OutDir + 'server\dcu\', [ExtractFileDir(ServerSrc)], True) then
       Exit(False);
-    for P in PlatformPackages do
-      CopyFile(PChar(RedistDir + FplName(P)), PChar(OutDir + 'server\' + FplName(P)), False);
-    CopyNativeLibraries(OutDir + 'server\');
     ServerExe := OutDir + 'server\' + ChangeFileExt(ExtractFileName(ServerSrc), '.exe');
   end;
   Randomize;
@@ -1780,6 +1780,10 @@ begin
   if ToolchainDir = '' then ToolchainDir := 'E:\ide\MoonCompiler\toolchain';
   LibDir := PlatformDir + 'lib\win64\';
   RedistDir := PlatformDir + 'redist\win64\';
+  RuntimeDir := PlatformDir + 'bin\';
+  { a program built here runs on bin's packages and native libraries: nothing is copied beside it (that is
+    for a distribution). bin first on the path of every program lumi starts }
+  SetEnvironmentVariable('PATH', PChar(RuntimeDir + ';' + GetEnvironmentVariable('PATH')));
   OutDir := ProjectDir + 'out\';
   DcuDir := OutDir + 'dcu\';
   if Command = 'import' then

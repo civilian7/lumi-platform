@@ -16,6 +16,11 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent.parent
+# programs run on bin's packages and native libraries, as lumi runs them: nothing is copied beside them
+os.environ['PATH'] = str(ROOT / 'bin') + os.pathsep + os.environ.get('PATH', '')
+# what the tests make (projects, reports) goes in the project's out	ests, not the system's temporary folder
+TEST_OUT = ROOT / 'out' / 'tests'
+TEST_OUT.mkdir(parents=True, exist_ok=True)
 LUMI = ROOT / 'bin' / 'lumi.exe'
 LSP = ROOT / 'bin' / 'lumilsp.exe'
 FLAGS = 0x08000000 if os.name == 'nt' else 0
@@ -86,7 +91,7 @@ fixes = {(d['line'], d.get('fix', {}).get('addUses')) for d in result.get('diagn
 check(code == 1 and (18, 'UI.StdCtrls') in fixes and (20, 'UI.StdCtrls') in fixes,
       'uses: a missing unit is named, with a fix', str(sorted(fixes, key=str)))
 import shutil, tempfile
-work = Path(tempfile.mkdtemp(prefix='lumi-uses-'))
+work = Path(tempfile.mkdtemp(prefix='lumi-uses-', dir=TEST_OUT))
 for name in ('lumi.json', 'UsesApp.pas', 'UsesUnit.pas'):
     shutil.copy(ROOT / 'tests' / 'negative' / 'uses' / name, work / name)
 run = subprocess.run([str(LUMI), 'build', str(work), '--fix', '--json'], capture_output=True, timeout=900,
@@ -198,7 +203,7 @@ check(code == 0 and run.returncode == 0 and len(style_lines) == 20 and all(line.
 # 2e'''''''. the form designer: select, drag on the grid, resize, keys, add, delete, inherited kept; one move, one line
 code, result = lumi('build', ROOT / 'tests' / 'designer')
 check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'designer: builds', str([d['message'] for d in result.get('diagnostics', [])]))
-designer_report = Path(tempfile.mkdtemp(prefix='designer-')) / 'report.txt'
+designer_report = Path(tempfile.mkdtemp(prefix='designer-', dir=TEST_OUT)) / 'report.txt'
 run = subprocess.run([str(ROOT / 'tests' / 'designer' / 'out' / 'DesignerApp.exe'), str(designer_report)], timeout=120, creationflags=FLAGS)
 designer_lines = designer_report.read_text(encoding='utf-8-sig').splitlines() if designer_report.exists() else []
 check(run.returncode == 0 and len(designer_lines) == 26 and all(line.startswith('ok') for line in designer_lines),
@@ -206,7 +211,7 @@ check(run.returncode == 0 and len(designer_lines) == 26 and all(line.startswith(
 # 2e''''''''. a component the designer added: the build reports the missing field with its fix, --fix adds
 #   the field to the form class and the type's unit to uses
 import shutil
-field_work = Path(tempfile.mkdtemp(prefix='field-fix-')) / 'designer'
+field_work = Path(tempfile.mkdtemp(prefix='field-fix-', dir=TEST_OUT)) / 'designer'
 shutil.copytree(ROOT / 'tests' / 'designer', field_work, ignore=shutil.ignore_patterns('out'))
 design_form = field_work / 'DesignForm.form'
 design_text = design_form.read_text(encoding='utf-8').rstrip()
@@ -265,8 +270,8 @@ server.stdout.readline()
 check(server.wait(timeout=20) == 0 and not instance_file.exists(), 'command server: quits, its instance file gone', '')
 # plugins (Ide.ToolsApi): a library gets IIdeServices and adds commands, a menu item, a message; unloaded, they go
 import tempfile
-plugin_out = Path(tempfile.mkdtemp(prefix='plugin-'))
-plugin_flags = [line.strip() for line in (Path(r'E:\ide\sc-probe\lang.txt').read_text(encoding='utf-8').splitlines()) if line.startswith(('-M', '-Fc'))]
+plugin_out = Path(tempfile.mkdtemp(prefix='plugin-', dir=TEST_OUT))
+plugin_flags = ['@' + str(ROOT / 'platform.cfg')]
 build = subprocess.run([r'E:\ide\MoonCompiler\toolchain\bin\x86_64-win64\fpc.exe', *plugin_flags, '-Fu' + str(ROOT / 'source' / 'ui'), '-Fu' + str(ROOT / 'source' / 'ToolsAPI'),
                         f'-FE{plugin_out}', f'-FU{plugin_out}', str(ROOT / 'tests' / 'toolsapi' / 'plugin' / 'HelloPlugin.pas')],
                        capture_output=True, timeout=600, creationflags=FLAGS)
@@ -281,14 +286,14 @@ code, result = lumi('build', ROOT / 'tests' / 'image')
 check(code == 0 and result.get('ok') and not result.get('diagnostics'), 'image: builds with its picture file',
       str([d['message'] for d in result.get('diagnostics', [])]))
 import tempfile
-image_report = Path(tempfile.mkdtemp(prefix='image-')) / 'report.txt'
+image_report = Path(tempfile.mkdtemp(prefix='image-', dir=TEST_OUT)) / 'report.txt'
 run = subprocess.run([str(ROOT / 'tests' / 'image' / 'out' / 'ImageApp.exe'), str(image_report)], timeout=120, creationflags=FLAGS)
 image_lines = image_report.read_text(encoding='utf-8-sig').splitlines() if image_report.exists() else []
 check(run.returncode == 0 and len(image_lines) == 6 and all(line.startswith('ok') for line in image_lines),
       'image: the picture is painted fitted and stretched', '; '.join(image_lines) or 'exit %d' % run.returncode)
 # 2e'''. dfm2form: a Delphi .dfm to the form syntax - the expected text, and the parser takes it
 import tempfile
-convert_out = Path(tempfile.mkdtemp(prefix='dfm2form-'))
+convert_out = Path(tempfile.mkdtemp(prefix='dfm2form-', dir=TEST_OUT))
 run = subprocess.run([sys.executable, '-I', str(ROOT / 'tools' / 'dfm2form' / 'dfm2form.py'),
                       str(ROOT / 'tests' / 'dfm2form' / 'Sample.dfm'), '--out', str(convert_out)],
                      capture_output=True, timeout=120, creationflags=FLAGS)
@@ -466,7 +471,7 @@ if code == 0:
 # a Delphi project's .dproj into lumi.json: main source, the shared configuration's defines, search paths
 # (without $(BDS) and the like), unit scopes, the referenced units' folders; never over a lumi.json there
 import shutil as _shutil
-dproj_work = Path(tempfile.mkdtemp(prefix='dproj-'))
+dproj_work = Path(tempfile.mkdtemp(prefix='dproj-', dir=TEST_OUT))
 _shutil.copy(ROOT / 'tests' / 'dproj' / 'Sample.dproj', dproj_work)
 imported = subprocess.run([str(ROOT / 'bin' / 'lumi.exe'), 'import', str(dproj_work / 'Sample.dproj'), '--json'],
                           capture_output=True, text=True, encoding='utf-8', timeout=60, creationflags=FLAGS)

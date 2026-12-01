@@ -19,20 +19,25 @@ uses
   SCInspector.Rtti;
 {$ENDREGION}
 
-const
-  CSCInspectorItems: array[0..3] of TSCResStringItem = (
-    (Res: @SInspectorTabProperties; Name: 'SInspectorTabProperties'),
-    (Res: @SInspectorTabEvents; Name: 'SInspectorTabEvents'),
-    (Res: @SInspectorHeaderPropText; Name: 'SInspectorHeaderPropText'),
-    (Res: @SInspectorHeaderValueText; Name: 'SInspectorHeaderValueText')
-  );
-  CSCInspectorRttiItems: array[0..1] of TSCResStringItem = (
-    (Res: @SInspectorValueUnreadable; Name: 'SInspectorValueUnreadable'),
-    (Res: @SInspectorValueNone; Name: 'SInspectorValueNone')
-  );
+{ filled by FillTables: a resourcestring of a unit in another package is in another module, whose
+  address a typed constant cannot hold }
+var
+  CSCInspectorItems: array[0..3] of TSCResStringItem;
+  CSCInspectorRttiItems: array[0..1] of TSCResStringItem;
+
+procedure FillTables;
+begin
+  CSCInspectorItems[0].Res := @SInspectorTabProperties; CSCInspectorItems[0].Name := 'SInspectorTabProperties';
+  CSCInspectorItems[1].Res := @SInspectorTabEvents; CSCInspectorItems[1].Name := 'SInspectorTabEvents';
+  CSCInspectorItems[2].Res := @SInspectorHeaderPropText; CSCInspectorItems[2].Name := 'SInspectorHeaderPropText';
+  CSCInspectorItems[3].Res := @SInspectorHeaderValueText; CSCInspectorItems[3].Name := 'SInspectorHeaderValueText';
+  CSCInspectorRttiItems[0].Res := @SInspectorValueUnreadable; CSCInspectorRttiItems[0].Name := 'SInspectorValueUnreadable';
+  CSCInspectorRttiItems[1].Res := @SInspectorValueNone; CSCInspectorRttiItems[1].Name := 'SInspectorValueNone';
+end;
 
 procedure Register;
 begin
+  FillTables;
   SCRegisterResStrings('SCInspector', CSCInspectorItems);
   SCRegisterResStrings('SCInspector.Rtti', CSCInspectorRttiItems);
 end;

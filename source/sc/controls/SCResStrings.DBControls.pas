@@ -18,14 +18,20 @@ uses
   SCPivotDataSetSource;
 {$ENDREGION}
 
-const
-  CSCPivotDataSetSourceItems: array[0..1] of TSCResStringItem = (
-    (Res: @SPivotSourceNoDataSet; Name: 'SPivotSourceNoDataSet'),
-    (Res: @SPivotSourceClosed; Name: 'SPivotSourceClosed')
-  );
+{ filled by FillTables: a resourcestring of a unit in another package is in another module, whose
+  address a typed constant cannot hold }
+var
+  CSCPivotDataSetSourceItems: array[0..1] of TSCResStringItem;
+
+procedure FillTables;
+begin
+  CSCPivotDataSetSourceItems[0].Res := @SPivotSourceNoDataSet; CSCPivotDataSetSourceItems[0].Name := 'SPivotSourceNoDataSet';
+  CSCPivotDataSetSourceItems[1].Res := @SPivotSourceClosed; CSCPivotDataSetSourceItems[1].Name := 'SPivotSourceClosed';
+end;
 
 procedure Register;
 begin
+  FillTables;
   SCRegisterResStrings('SCPivotDataSetSource', CSCPivotDataSetSourceItems);
 end;
 

@@ -18,22 +18,28 @@ uses
   SCUpdate.Manifest;
 {$ENDREGION}
 
-const
-  CSCUpdateManifestItems: array[0..9] of TSCResStringItem = (
-    (Res: @SUpdateManifestText1; Name: 'SUpdateManifestText1'),
-    (Res: @SUpdateManifestText2; Name: 'SUpdateManifestText2'),
-    (Res: @SUpdateManifestText3; Name: 'SUpdateManifestText3'),
-    (Res: @SUpdateManifestText4; Name: 'SUpdateManifestText4'),
-    (Res: @SUpdateManifestText5; Name: 'SUpdateManifestText5'),
-    (Res: @SUpdateManifestText6; Name: 'SUpdateManifestText6'),
-    (Res: @SUpdateManifestText7; Name: 'SUpdateManifestText7'),
-    (Res: @SUpdateManifestText8; Name: 'SUpdateManifestText8'),
-    (Res: @SUpdateManifestText9; Name: 'SUpdateManifestText9'),
-    (Res: @SUpdateManifestError; Name: 'SUpdateManifestError')
-  );
+{ filled by FillTables: a resourcestring of a unit in another package is in another module, whose
+  address a typed constant cannot hold }
+var
+  CSCUpdateManifestItems: array[0..9] of TSCResStringItem;
+
+procedure FillTables;
+begin
+  CSCUpdateManifestItems[0].Res := @SUpdateManifestText1; CSCUpdateManifestItems[0].Name := 'SUpdateManifestText1';
+  CSCUpdateManifestItems[1].Res := @SUpdateManifestText2; CSCUpdateManifestItems[1].Name := 'SUpdateManifestText2';
+  CSCUpdateManifestItems[2].Res := @SUpdateManifestText3; CSCUpdateManifestItems[2].Name := 'SUpdateManifestText3';
+  CSCUpdateManifestItems[3].Res := @SUpdateManifestText4; CSCUpdateManifestItems[3].Name := 'SUpdateManifestText4';
+  CSCUpdateManifestItems[4].Res := @SUpdateManifestText5; CSCUpdateManifestItems[4].Name := 'SUpdateManifestText5';
+  CSCUpdateManifestItems[5].Res := @SUpdateManifestText6; CSCUpdateManifestItems[5].Name := 'SUpdateManifestText6';
+  CSCUpdateManifestItems[6].Res := @SUpdateManifestText7; CSCUpdateManifestItems[6].Name := 'SUpdateManifestText7';
+  CSCUpdateManifestItems[7].Res := @SUpdateManifestText8; CSCUpdateManifestItems[7].Name := 'SUpdateManifestText8';
+  CSCUpdateManifestItems[8].Res := @SUpdateManifestText9; CSCUpdateManifestItems[8].Name := 'SUpdateManifestText9';
+  CSCUpdateManifestItems[9].Res := @SUpdateManifestError; CSCUpdateManifestItems[9].Name := 'SUpdateManifestError';
+end;
 
 procedure Register;
 begin
+  FillTables;
   SCRegisterResStrings('SCUpdate.Manifest', CSCUpdateManifestItems);
 end;
 

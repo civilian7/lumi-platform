@@ -19,20 +19,25 @@ uses
   SCExport.Xlsx;
 {$ENDREGION}
 
-const
-  CSCExportManagerItems: array[0..0] of TSCResStringItem = (
-    (Res: @SExportUnsupportedFormat; Name: 'SExportUnsupportedFormat')
-  );
-  CSCExportXlsxItems: array[0..4] of TSCResStringItem = (
-    (Res: @SXlsxEngineLoadFailed; Name: 'SXlsxEngineLoadFailed'),
-    (Res: @SXlsxWorkbookCreateFailed; Name: 'SXlsxWorkbookCreateFailed'),
-    (Res: @SXlsxSheetOpenFailed; Name: 'SXlsxSheetOpenFailed'),
-    (Res: @SXlsxSaveFailed; Name: 'SXlsxSaveFailed'),
-    (Res: @SXlsxCellWriteFailed; Name: 'SXlsxCellWriteFailed')
-  );
+{ filled by FillTables: a resourcestring of a unit in another package is in another module, whose
+  address a typed constant cannot hold }
+var
+  CSCExportManagerItems: array[0..0] of TSCResStringItem;
+  CSCExportXlsxItems: array[0..4] of TSCResStringItem;
+
+procedure FillTables;
+begin
+  CSCExportManagerItems[0].Res := @SExportUnsupportedFormat; CSCExportManagerItems[0].Name := 'SExportUnsupportedFormat';
+  CSCExportXlsxItems[0].Res := @SXlsxEngineLoadFailed; CSCExportXlsxItems[0].Name := 'SXlsxEngineLoadFailed';
+  CSCExportXlsxItems[1].Res := @SXlsxWorkbookCreateFailed; CSCExportXlsxItems[1].Name := 'SXlsxWorkbookCreateFailed';
+  CSCExportXlsxItems[2].Res := @SXlsxSheetOpenFailed; CSCExportXlsxItems[2].Name := 'SXlsxSheetOpenFailed';
+  CSCExportXlsxItems[3].Res := @SXlsxSaveFailed; CSCExportXlsxItems[3].Name := 'SXlsxSaveFailed';
+  CSCExportXlsxItems[4].Res := @SXlsxCellWriteFailed; CSCExportXlsxItems[4].Name := 'SXlsxCellWriteFailed';
+end;
 
 procedure Register;
 begin
+  FillTables;
   SCRegisterResStrings('SCExport.Manager', CSCExportManagerItems);
   SCRegisterResStrings('SCExport.Xlsx', CSCExportXlsxItems);
 end;

@@ -43,10 +43,5 @@ if ($LASTEXITCODE -ne 0) {
   $log | Select-String 'Error|Fatal' | ForEach-Object { "  $_" }
   throw 'lumidesign did not compile'
 }
-foreach ($p in 'rtl', 'winapi', 'ui', 'data') {
-  Copy-Item (Join-Path $Root "redist\win64\$p$suffix.fpl") (Join-Path $Root 'bin') -Force
-  # its debug information (-Xg) beside it: the error window's file and line in lumidesign
-  $dbg = Join-Path $Root "redist\win64\$p$suffix.dbg"
-  if (Test-Path $dbg) { Copy-Item $dbg (Join-Path $Root 'bin') -Force }
-}
+# the packages it runs on (with their debug information) are in bin already: lumi lib puts them there
 Write-Host '  [OK] bin\lumidesign.exe'

@@ -7,32 +7,47 @@ $Root = Split-Path (Split-Path $PSScriptRoot)
 $shellDll = 'E:\SmartWorks\LIB\dll\sc_shell.dll'
 Add-Type -AssemblyName System.Drawing
 Add-Type -Namespace PilotImports -Name Native -MemberDefinition @"
-[DllImport("kernel32", CharSet=CharSet.Unicode)] public static extern IntPtr LoadLibraryW(string name);
+[DllImport("kernel32", CharSet=CharSet.Unicode)] public static extern IntPtr LoadLibraryExW(string name, IntPtr file, uint flags);
 [DllImport("kernel32", CharSet=CharSet.Ansi)] public static extern IntPtr GetProcAddress(IntPtr module, string name);
+[DllImport("kernel32", CharSet=CharSet.Unicode)] public static extern bool SetDllDirectoryW(string path);
 "@
 $toolchain = if ($env:LUMI_TOOLCHAIN) { $env:LUMI_TOOLCHAIN } else { 'E:\ide\MoonCompiler\toolchain' }
 $objdump = (Get-ChildItem (Join-Path $toolchain 'bin') -Recurse -Filter '*objdump*.exe' | Select-Object -First 1).FullName
 # the imports of an executable that do not resolve on this machine (DLL!function)
+# a module the program loads: beside it, else in bin (this process searches neither: .NET sets the default
+# DLL directories), else the system's
+function Find-Module([string]$Name, [string]$Dir) {
+  foreach ($d in $Dir, (Join-Path $Root 'bin')) { $f = Join-Path $d $Name; if (Test-Path $f) { return $f } }
+  $Name
+}
 function Test-Imports([string]$Exe) {
   $dll = $null; $module = [IntPtr]::Zero
+  # a program's own packages sit beside it, the platform's in bin (on the path); loaded only for their
+  # export tables (DONT_RESOLVE_DLL_REFERENCES): a package's initialization does not run in this process
+  [void][PilotImports.Native]::SetDllDirectoryW((Split-Path $Exe))
   foreach ($line in (& $objdump -p $Exe 2>$null)) {
-    if ($line -match 'DLL Name:\s*(\S+)') { $dll = $Matches[1]; $module = [PilotImports.Native]::LoadLibraryW($dll); continue }
-    if ($dll -and $line -match '^\s+[0-9a-f]+\s+[0-9a-f]+\s+(\w+)\s*$') {
+    if ($line -match 'DLL Name:\s*(\S+)') { $dll = $Matches[1]; $module = [PilotImports.Native]::LoadLibraryExW((Find-Module $dll (Split-Path $Exe)), [IntPtr]::Zero, 1); continue }
+    if ($dll -and $line -match '^\s+[0-9a-f]+\s+[0-9a-f]+\s+(\S+)\s*$') {
       if ($module -eq [IntPtr]::Zero -or [PilotImports.Native]::GetProcAddress($module, $Matches[1]) -eq [IntPtr]::Zero) { "$dll!$($Matches[1])" }
     }
   }
 }
 $pilots = @(Get-ChildItem $PSScriptRoot -Filter '*.dpr' | Sort-Object Name) + @(Get-Item (Join-Path $Root 'source\ide\lumiStudio.dpr'))
 if ($Only) { $pilots = $pilots | Where-Object { $Only -contains $_.BaseName } }
-# the IDE's self-check makes projects in %TEMP%\sc-ide-*: the last run's go
-Get-ChildItem $env:TEMP -Directory -Filter 'sc-ide-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+# every run's output (builds, the IDE self-check's projects) in the project's out\pilots, not %TEMP%
+$PilotsOut = Join-Path $Root 'out\pilots'
+New-Item -ItemType Directory -Force $PilotsOut | Out-Null
+# the programs run on bin's packages and native libraries (as lumi runs them): nothing is copied beside them
+$env:PATH = (Join-Path $Root 'bin') + ';' + $env:PATH
 $failed = 0
 foreach ($pilot in $pilots) {
   # only the latest run's output stays (a kept or failed one): the older ones go first
-  Get-ChildItem $env:TEMP -Directory -Filter "pilots-$($pilot.BaseName)-*" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+  Get-ChildItem $PilotsOut -Directory -Filter "$($pilot.BaseName)-*" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
   # a fresh folder each time: an old ppu of the pinned memory manager crashes the compiler
-  $out = Join-Path $env:TEMP "pilots-$($pilot.BaseName)-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
-  $build = try { & (Join-Path $Root 'build-studio.ps1') -Program $pilot.FullName -Out $out 2>&1 } catch { "$_" }
+  $out = Join-Path $PilotsOut "$($pilot.BaseName)-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
+  # lumiStudio on its run-time packages, as it ships; the pilots statically
+  $onPackages = $pilot.BaseName -eq 'lumiStudio'
+  $build = try { & (Join-Path $Root 'build-studio.ps1') -Program $pilot.FullName -Out $out -Packages:$onPackages 2>&1 } catch { "$_" }
   $exe = Join-Path $out "$($pilot.BaseName).exe"
   if (-not (Test-Path $exe)) {
     "FAIL $($pilot.BaseName): build - $(($build | Select-Object -First 2) -join ' | ')"
@@ -46,7 +61,8 @@ foreach ($pilot in $pilots) {
     $failed++
     continue
   }
-  if (Test-Path $shellDll) { Copy-Item $shellDll $out }
+  # SC's shell library (not in third_party): into bin with the others, once
+  if ((Test-Path $shellDll) -and -not (Test-Path (Join-Path $Root 'bin\sc_shell.dll'))) { Copy-Item $shellDll (Join-Path $Root 'bin') }
   $bitmap = Join-Path $out 'screen.bmp'
   $gui = (Get-Content $pilot.FullName -Raw) -match '\{\$APPTYPE GUI\}'
   if ($gui) {

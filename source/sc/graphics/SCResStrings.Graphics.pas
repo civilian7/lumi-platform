@@ -19,18 +19,23 @@ uses
   SCImage;
 {$ENDREGION}
 
-const
-  CSCImageBitmap32Items: array[0..1] of TSCResStringItem = (
-    (Res: @SBitmap32LoadFromFileFailed; Name: 'SBitmap32LoadFromFileFailed'),
-    (Res: @SBitmap32SaveToFileFailed; Name: 'SBitmap32SaveToFileFailed')
-  );
-  CSCImageItems: array[0..1] of TSCResStringItem = (
-    (Res: @SImageCreateBlankUnknownFormat; Name: 'SImageCreateBlankUnknownFormat'),
-    (Res: @SImageFromPixelsUnknownFormat; Name: 'SImageFromPixelsUnknownFormat')
-  );
+{ filled by FillTables: a resourcestring of a unit in another package is in another module, whose
+  address a typed constant cannot hold }
+var
+  CSCImageBitmap32Items: array[0..1] of TSCResStringItem;
+  CSCImageItems: array[0..1] of TSCResStringItem;
+
+procedure FillTables;
+begin
+  CSCImageBitmap32Items[0].Res := @SBitmap32LoadFromFileFailed; CSCImageBitmap32Items[0].Name := 'SBitmap32LoadFromFileFailed';
+  CSCImageBitmap32Items[1].Res := @SBitmap32SaveToFileFailed; CSCImageBitmap32Items[1].Name := 'SBitmap32SaveToFileFailed';
+  CSCImageItems[0].Res := @SImageCreateBlankUnknownFormat; CSCImageItems[0].Name := 'SImageCreateBlankUnknownFormat';
+  CSCImageItems[1].Res := @SImageFromPixelsUnknownFormat; CSCImageItems[1].Name := 'SImageFromPixelsUnknownFormat';
+end;
 
 procedure Register;
 begin
+  FillTables;
   SCRegisterResStrings('SCImage.Bitmap32', CSCImageBitmap32Items);
   SCRegisterResStrings('SCImage', CSCImageItems);
 end;

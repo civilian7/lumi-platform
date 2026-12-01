@@ -21,73 +21,76 @@ uses
   SCTreeList;
 {$ENDREGION}
 
-const
-  CSCGridItems: array[0..12] of TSCResStringItem = (
-    (Res: @SGridImageFilter; Name: 'SGridImageFilter'),
-    (Res: @SGridFilterRebuildFormat; Name: 'SGridFilterRebuildFormat'),
-    (Res: @SGridFilterTreeRootNotGroup; Name: 'SGridFilterTreeRootNotGroup'),
-    (Res: @SGridLookupKeyFieldNotFoundFormat; Name: 'SGridLookupKeyFieldNotFoundFormat'),
-    (Res: @SGridLookupDisplayFieldFallbackFormat; Name: 'SGridLookupDisplayFieldFallbackFormat'),
-    (Res: @SGridLookupListTruncatedFormat; Name: 'SGridLookupListTruncatedFormat'),
-    (Res: @SGridLookupListEmptyFormat; Name: 'SGridLookupListEmptyFormat'),
-    (Res: @SGridLookupListStoppedFormat; Name: 'SGridLookupListStoppedFormat'),
-    (Res: @SGridPasteCellsChangedFormat; Name: 'SGridPasteCellsChangedFormat'),
-    (Res: @SGridFilterCommitFormat; Name: 'SGridFilterCommitFormat'),
-    (Res: @SGridFilterInputFormat; Name: 'SGridFilterInputFormat'),
-    (Res: @SGridColorCountMismatch; Name: 'SGridColorCountMismatch'),
-    (Res: @SGridPasteOverflowDroppedFormat; Name: 'SGridPasteOverflowDroppedFormat')
-  );
-  CSCGridCommandsItems: array[0..33] of TSCResStringItem = (
-    (Res: @SGridCmdFind; Name: 'SGridCmdFind'),
-    (Res: @SGridCmdFilterRow; Name: 'SGridCmdFilterRow'),
-    (Res: @SGridCmdFilterPanel; Name: 'SGridCmdFilterPanel'),
-    (Res: @SGridCmdFooter; Name: 'SGridCmdFooter'),
-    (Res: @SGridCmdClearFilter; Name: 'SGridCmdClearFilter'),
-    (Res: @SGridCmdCopy; Name: 'SGridCmdCopy'),
-    (Res: @SGridCmdPaste; Name: 'SGridCmdPaste'),
-    (Res: @SGridCmdUndo; Name: 'SGridCmdUndo'),
-    (Res: @SGridCmdRedo; Name: 'SGridCmdRedo'),
-    (Res: @SGridCmdAddRow; Name: 'SGridCmdAddRow'),
-    (Res: @SGridCmdDeleteRow; Name: 'SGridCmdDeleteRow'),
-    (Res: @SGridCmdSelectAll; Name: 'SGridCmdSelectAll'),
-    (Res: @SGridCmdRefresh; Name: 'SGridCmdRefresh'),
-    (Res: @SGridCmdExpandAll; Name: 'SGridCmdExpandAll'),
-    (Res: @SGridCmdCollapseAll; Name: 'SGridCmdCollapseAll'),
-    (Res: @SGridCmdClearGroup; Name: 'SGridCmdClearGroup'),
-    (Res: @SGridCmdSaveLayout; Name: 'SGridCmdSaveLayout'),
-    (Res: @SGridCmdLoadLayout; Name: 'SGridCmdLoadLayout'),
-    (Res: @SGridCmdAutoFit; Name: 'SGridCmdAutoFit'),
-    (Res: @SGridCmdExportCsv; Name: 'SGridCmdExportCsv'),
-    (Res: @SGridCmdExportHtml; Name: 'SGridCmdExportHtml'),
-    (Res: @SGridCmdExportXlsx; Name: 'SGridCmdExportXlsx'),
-    (Res: @SGridCmdPrint; Name: 'SGridCmdPrint'),
-    (Res: @SGridCmdImportXlsx; Name: 'SGridCmdImportXlsx'),
-    (Res: @SGridCmdMoveRowUp; Name: 'SGridCmdMoveRowUp'),
-    (Res: @SGridCmdMoveRowDown; Name: 'SGridCmdMoveRowDown'),
-    (Res: @SGridCmdMoveRowFirst; Name: 'SGridCmdMoveRowFirst'),
-    (Res: @SGridCmdMoveRowLast; Name: 'SGridCmdMoveRowLast'),
-    (Res: @SGridCmdExportGroup; Name: 'SGridCmdExportGroup'),
-    (Res: @SGridExportFilterCsv; Name: 'SGridExportFilterCsv'),
-    (Res: @SGridExportFilterHtml; Name: 'SGridExportFilterHtml'),
-    (Res: @SGridExportFilterXlsx; Name: 'SGridExportFilterXlsx'),
-    (Res: @SGridImportConfirm; Name: 'SGridImportConfirm'),
-    (Res: @SGridLayoutFilter; Name: 'SGridLayoutFilter')
-  );
-  CSCGridFilterBuilderItems: array[0..2] of TSCResStringItem = (
-    (Res: @SGridFilterBuilderTreeNotObject; Name: 'SGridFilterBuilderTreeNotObject'),
-    (Res: @SGridFilterBuilderTreeNoKind; Name: 'SGridFilterBuilderTreeNoKind'),
-    (Res: @SGridFilterBuilderTreeParseFailedFormat; Name: 'SGridFilterBuilderTreeParseFailedFormat')
-  );
-  CSCTreeListItems: array[0..4] of TSCResStringItem = (
-    (Res: @STreeListJsonNodeEmpty; Name: 'STreeListJsonNodeEmpty'),
-    (Res: @STreeListJsonParseFailed; Name: 'STreeListJsonParseFailed'),
-    (Res: @STreeListJsonParseFailedGeneric; Name: 'STreeListJsonParseFailedGeneric'),
-    (Res: @STreeListJsonRootNotArray; Name: 'STreeListJsonRootNotArray'),
-    (Res: @STreeListJsonFileNotFound; Name: 'STreeListJsonFileNotFound')
-  );
+{ filled by FillTables: a resourcestring of a unit in another package is in another module, whose
+  address a typed constant cannot hold }
+var
+  CSCGridItems: array[0..12] of TSCResStringItem;
+  CSCGridCommandsItems: array[0..33] of TSCResStringItem;
+  CSCGridFilterBuilderItems: array[0..2] of TSCResStringItem;
+  CSCTreeListItems: array[0..4] of TSCResStringItem;
+
+procedure FillTables;
+begin
+  CSCGridItems[0].Res := @SGridImageFilter; CSCGridItems[0].Name := 'SGridImageFilter';
+  CSCGridItems[1].Res := @SGridFilterRebuildFormat; CSCGridItems[1].Name := 'SGridFilterRebuildFormat';
+  CSCGridItems[2].Res := @SGridFilterTreeRootNotGroup; CSCGridItems[2].Name := 'SGridFilterTreeRootNotGroup';
+  CSCGridItems[3].Res := @SGridLookupKeyFieldNotFoundFormat; CSCGridItems[3].Name := 'SGridLookupKeyFieldNotFoundFormat';
+  CSCGridItems[4].Res := @SGridLookupDisplayFieldFallbackFormat; CSCGridItems[4].Name := 'SGridLookupDisplayFieldFallbackFormat';
+  CSCGridItems[5].Res := @SGridLookupListTruncatedFormat; CSCGridItems[5].Name := 'SGridLookupListTruncatedFormat';
+  CSCGridItems[6].Res := @SGridLookupListEmptyFormat; CSCGridItems[6].Name := 'SGridLookupListEmptyFormat';
+  CSCGridItems[7].Res := @SGridLookupListStoppedFormat; CSCGridItems[7].Name := 'SGridLookupListStoppedFormat';
+  CSCGridItems[8].Res := @SGridPasteCellsChangedFormat; CSCGridItems[8].Name := 'SGridPasteCellsChangedFormat';
+  CSCGridItems[9].Res := @SGridFilterCommitFormat; CSCGridItems[9].Name := 'SGridFilterCommitFormat';
+  CSCGridItems[10].Res := @SGridFilterInputFormat; CSCGridItems[10].Name := 'SGridFilterInputFormat';
+  CSCGridItems[11].Res := @SGridColorCountMismatch; CSCGridItems[11].Name := 'SGridColorCountMismatch';
+  CSCGridItems[12].Res := @SGridPasteOverflowDroppedFormat; CSCGridItems[12].Name := 'SGridPasteOverflowDroppedFormat';
+  CSCGridCommandsItems[0].Res := @SGridCmdFind; CSCGridCommandsItems[0].Name := 'SGridCmdFind';
+  CSCGridCommandsItems[1].Res := @SGridCmdFilterRow; CSCGridCommandsItems[1].Name := 'SGridCmdFilterRow';
+  CSCGridCommandsItems[2].Res := @SGridCmdFilterPanel; CSCGridCommandsItems[2].Name := 'SGridCmdFilterPanel';
+  CSCGridCommandsItems[3].Res := @SGridCmdFooter; CSCGridCommandsItems[3].Name := 'SGridCmdFooter';
+  CSCGridCommandsItems[4].Res := @SGridCmdClearFilter; CSCGridCommandsItems[4].Name := 'SGridCmdClearFilter';
+  CSCGridCommandsItems[5].Res := @SGridCmdCopy; CSCGridCommandsItems[5].Name := 'SGridCmdCopy';
+  CSCGridCommandsItems[6].Res := @SGridCmdPaste; CSCGridCommandsItems[6].Name := 'SGridCmdPaste';
+  CSCGridCommandsItems[7].Res := @SGridCmdUndo; CSCGridCommandsItems[7].Name := 'SGridCmdUndo';
+  CSCGridCommandsItems[8].Res := @SGridCmdRedo; CSCGridCommandsItems[8].Name := 'SGridCmdRedo';
+  CSCGridCommandsItems[9].Res := @SGridCmdAddRow; CSCGridCommandsItems[9].Name := 'SGridCmdAddRow';
+  CSCGridCommandsItems[10].Res := @SGridCmdDeleteRow; CSCGridCommandsItems[10].Name := 'SGridCmdDeleteRow';
+  CSCGridCommandsItems[11].Res := @SGridCmdSelectAll; CSCGridCommandsItems[11].Name := 'SGridCmdSelectAll';
+  CSCGridCommandsItems[12].Res := @SGridCmdRefresh; CSCGridCommandsItems[12].Name := 'SGridCmdRefresh';
+  CSCGridCommandsItems[13].Res := @SGridCmdExpandAll; CSCGridCommandsItems[13].Name := 'SGridCmdExpandAll';
+  CSCGridCommandsItems[14].Res := @SGridCmdCollapseAll; CSCGridCommandsItems[14].Name := 'SGridCmdCollapseAll';
+  CSCGridCommandsItems[15].Res := @SGridCmdClearGroup; CSCGridCommandsItems[15].Name := 'SGridCmdClearGroup';
+  CSCGridCommandsItems[16].Res := @SGridCmdSaveLayout; CSCGridCommandsItems[16].Name := 'SGridCmdSaveLayout';
+  CSCGridCommandsItems[17].Res := @SGridCmdLoadLayout; CSCGridCommandsItems[17].Name := 'SGridCmdLoadLayout';
+  CSCGridCommandsItems[18].Res := @SGridCmdAutoFit; CSCGridCommandsItems[18].Name := 'SGridCmdAutoFit';
+  CSCGridCommandsItems[19].Res := @SGridCmdExportCsv; CSCGridCommandsItems[19].Name := 'SGridCmdExportCsv';
+  CSCGridCommandsItems[20].Res := @SGridCmdExportHtml; CSCGridCommandsItems[20].Name := 'SGridCmdExportHtml';
+  CSCGridCommandsItems[21].Res := @SGridCmdExportXlsx; CSCGridCommandsItems[21].Name := 'SGridCmdExportXlsx';
+  CSCGridCommandsItems[22].Res := @SGridCmdPrint; CSCGridCommandsItems[22].Name := 'SGridCmdPrint';
+  CSCGridCommandsItems[23].Res := @SGridCmdImportXlsx; CSCGridCommandsItems[23].Name := 'SGridCmdImportXlsx';
+  CSCGridCommandsItems[24].Res := @SGridCmdMoveRowUp; CSCGridCommandsItems[24].Name := 'SGridCmdMoveRowUp';
+  CSCGridCommandsItems[25].Res := @SGridCmdMoveRowDown; CSCGridCommandsItems[25].Name := 'SGridCmdMoveRowDown';
+  CSCGridCommandsItems[26].Res := @SGridCmdMoveRowFirst; CSCGridCommandsItems[26].Name := 'SGridCmdMoveRowFirst';
+  CSCGridCommandsItems[27].Res := @SGridCmdMoveRowLast; CSCGridCommandsItems[27].Name := 'SGridCmdMoveRowLast';
+  CSCGridCommandsItems[28].Res := @SGridCmdExportGroup; CSCGridCommandsItems[28].Name := 'SGridCmdExportGroup';
+  CSCGridCommandsItems[29].Res := @SGridExportFilterCsv; CSCGridCommandsItems[29].Name := 'SGridExportFilterCsv';
+  CSCGridCommandsItems[30].Res := @SGridExportFilterHtml; CSCGridCommandsItems[30].Name := 'SGridExportFilterHtml';
+  CSCGridCommandsItems[31].Res := @SGridExportFilterXlsx; CSCGridCommandsItems[31].Name := 'SGridExportFilterXlsx';
+  CSCGridCommandsItems[32].Res := @SGridImportConfirm; CSCGridCommandsItems[32].Name := 'SGridImportConfirm';
+  CSCGridCommandsItems[33].Res := @SGridLayoutFilter; CSCGridCommandsItems[33].Name := 'SGridLayoutFilter';
+  CSCGridFilterBuilderItems[0].Res := @SGridFilterBuilderTreeNotObject; CSCGridFilterBuilderItems[0].Name := 'SGridFilterBuilderTreeNotObject';
+  CSCGridFilterBuilderItems[1].Res := @SGridFilterBuilderTreeNoKind; CSCGridFilterBuilderItems[1].Name := 'SGridFilterBuilderTreeNoKind';
+  CSCGridFilterBuilderItems[2].Res := @SGridFilterBuilderTreeParseFailedFormat; CSCGridFilterBuilderItems[2].Name := 'SGridFilterBuilderTreeParseFailedFormat';
+  CSCTreeListItems[0].Res := @STreeListJsonNodeEmpty; CSCTreeListItems[0].Name := 'STreeListJsonNodeEmpty';
+  CSCTreeListItems[1].Res := @STreeListJsonParseFailed; CSCTreeListItems[1].Name := 'STreeListJsonParseFailed';
+  CSCTreeListItems[2].Res := @STreeListJsonParseFailedGeneric; CSCTreeListItems[2].Name := 'STreeListJsonParseFailedGeneric';
+  CSCTreeListItems[3].Res := @STreeListJsonRootNotArray; CSCTreeListItems[3].Name := 'STreeListJsonRootNotArray';
+  CSCTreeListItems[4].Res := @STreeListJsonFileNotFound; CSCTreeListItems[4].Name := 'STreeListJsonFileNotFound';
+end;
 
 procedure Register;
 begin
+  FillTables;
   SCRegisterResStrings('SCGrid', CSCGridItems);
   SCRegisterResStrings('SCGridCommands', CSCGridCommandsItems);
   SCRegisterResStrings('SCGridFilterBuilder', CSCGridFilterBuilderItems);

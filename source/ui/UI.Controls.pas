@@ -694,6 +694,15 @@ begin
   Result := False;
 end;
 
+{ the magnification a control's content is drawn at on its parent: a window inside another (a designed form)
+  has its own zoom, anything else 1 }
+function ContentZoom(C: TControl): Single;
+begin
+  Result := 1;
+  if (C is TWinControl) and not TWinControl(C).OwnsWindow then
+    Result := TWinControl(C).FZoom;
+end;
+
 function TControl.ControlAt(X, Y: Single): TControl;
 var
   I: Integer;
@@ -702,9 +711,10 @@ begin
   for I := FChildren.Count - 1 downto 0 do
   begin
     C := TControl(FChildren[I]);
+    var Zoom := ContentZoom(C);
     if C.FVisible and (X >= C.FLeft) and (Y >= C.FTop) and
-      (X < C.FLeft + C.FWidth) and (Y < C.FTop + C.FHeight) then
-      Exit(C.ControlAt(X - C.FLeft, Y - C.FTop));
+      (X < C.FLeft + C.FWidth * Zoom) and (Y < C.FTop + C.FHeight * Zoom) then
+      Exit(C.ControlAt((X - C.FLeft) / Zoom, (Y - C.FTop) / Zoom));
   end;
   Result := Self;
 end;
@@ -1260,9 +1270,9 @@ end;
 
 function TWinControl.Scale: Single;
 begin
-  { inside another window: drawn at its scale }
+  { inside another window: drawn at its scale, magnified by its own zoom }
   if not OwnsWindow then
-    Exit(FParent.WindowControl.Scale);
+    Exit(FParent.WindowControl.Scale * FZoom);
   Result := FDpi / 96 * FZoom;
 end;
 
@@ -1338,6 +1348,30 @@ procedure TWinControl.Render;
       Assigned(TWinControl(C).FDesigner);
     if Surface then
       ADesigner := TWinControl(C).FDesigner;
+    { a windowless window zoomed (the designer's Ctrl+wheel): its subtree drawn magnified about its corner -
+      a transform under the canvas's origins, so its controls (SC's too, on the shared frame) follow }
+    var Zoom := ContentZoom(C);
+    var Before: D2D_MATRIX_3X2_F;
+    if Zoom <> 1 then
+    begin
+      FTarget.GetTransform(Before);
+      var Magnify: D2D_MATRIX_3X2_F;
+      Magnify._11 := Zoom;
+      Magnify._12 := 0;
+      Magnify._21 := 0;
+      Magnify._22 := Zoom;
+      Magnify._31 := X * (1 - Zoom);
+      Magnify._32 := Y * (1 - Zoom);
+      { Magnify first, then what was there }
+      var Combined: D2D_MATRIX_3X2_F;
+      Combined._11 := Magnify._11 * Before._11 + Magnify._12 * Before._21;
+      Combined._12 := Magnify._11 * Before._12 + Magnify._12 * Before._22;
+      Combined._21 := Magnify._21 * Before._11 + Magnify._22 * Before._21;
+      Combined._22 := Magnify._21 * Before._12 + Magnify._22 * Before._22;
+      Combined._31 := Magnify._31 * Before._11 + Magnify._32 * Before._21 + Before._31;
+      Combined._32 := Magnify._31 * Before._12 + Magnify._32 * Before._22 + Before._32;
+      FTarget.SetTransform(Combined);
+    end;
     FCanvas.SetOrigin(X, Y);
     FCanvas.PushClip(0, 0, C.FWidth, C.FHeight);
     try
@@ -1359,6 +1393,8 @@ procedure TWinControl.Render;
     finally
       FCanvas.SetOrigin(X, Y);
       FCanvas.PopClip;
+      if Zoom <> 1 then
+        FTarget.SetTransform(Before);
     end;
   end;
 

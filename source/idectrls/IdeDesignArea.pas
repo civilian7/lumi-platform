@@ -38,6 +38,9 @@ type
     procedure Redraw;
     { the designer's wheel (on the form): the area scrolls; Shift: across }
     procedure DesignerWheel(ADelta: Integer; AShift: Boolean);
+    { the form's size as shown: its size at its zoom (the designer's Ctrl+wheel) }
+    function ShownWidth: Single;
+    function ShownHeight: Single;
   protected
     procedure Paint(ACanvas: UI.Graphics.TCanvas); override;
     procedure MouseDown(X, Y: Single; AShift: TShiftState); override;
@@ -63,6 +66,16 @@ begin
   Result := DesignMargin - ScrollY;
 end;
 
+function TDesignBackdrop.ShownWidth: Single;
+begin
+  Result := Surface.Width * Surface.Zoom;
+end;
+
+function TDesignBackdrop.ShownHeight: Single;
+begin
+  Result := Surface.Height * Surface.Zoom;
+end;
+
 procedure TDesignBackdrop.Redraw;
 begin
   Changed;
@@ -79,8 +92,8 @@ begin
   if Surface = nil then
     Exit;
   { the area: the frame and a margin on every side }
-  var MaxX := Max(0, 2 * DesignMargin + Surface.Width + 2 - Width);
-  var MaxY := Max(0, 2 * DesignMargin + DesignCaption + Surface.Height + 2 - Height);
+  var MaxX := Max(0, 2 * DesignMargin + ShownWidth + 2 - Width);
+  var MaxY := Max(0, 2 * DesignMargin + DesignCaption + ShownHeight + 2 - Height);
   var NewX := EnsureRange(ScrollX + ADeltaX, 0, MaxX);
   var NewY := EnsureRange(ScrollY + ADeltaY, 0, MaxY);
   if (NewX = ScrollX) and (NewY = ScrollY) then
@@ -111,8 +124,8 @@ begin
   if Surface = nil then
     Exit;
   { the form's right edge, bottom edge and corner, as Delphi's handles on a designed form }
-  var Right := FrameLeft + 1 + Surface.Width;
-  var Bottom := FrameTop + DesignCaption + 1 + Surface.Height;
+  var Right := FrameLeft + 1 + ShownWidth;
+  var Bottom := FrameTop + DesignCaption + 1 + ShownHeight;
   var NearRight := Abs(X - Right) <= FormGripSize;
   var NearBottom := Abs(Y - Bottom) <= FormGripSize;
   if NearRight and NearBottom then
@@ -143,10 +156,11 @@ begin
     Exit;
   var NewWidth := Surface.Width;
   var NewHeight := Surface.Height;
+  { the mouse is on the shown (zoomed) form; the form's own size is that over its zoom }
   if Sizing in [1, 3] then
-    NewWidth := Round(X - FrameLeft - 1);
+    NewWidth := Round((X - FrameLeft - 1) / Surface.Zoom);
   if Sizing in [2, 3] then
-    NewHeight := Round(Y - FrameTop - DesignCaption - 1);
+    NewHeight := Round((Y - FrameTop - DesignCaption - 1) / Surface.Zoom);
   { on the designer's grid, never smaller than a little form }
   if Assigned(Designer) and (Designer.Grid > 0) then
   begin
@@ -187,8 +201,8 @@ begin
   ACanvas.FillRect(0, 0, Width, Height, Workspace);
   if Surface = nil then
     Exit;
-  var FormWidth := Surface.Width;
-  var FormHeight := Surface.Height;
+  var FormWidth := ShownWidth;
+  var FormHeight := ShownHeight;
   var Left := FrameLeft;
   var Top := FrameTop;
   { the frame, the title bar with the form's caption and its buttons }

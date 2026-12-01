@@ -10758,6 +10758,25 @@ begin
       var Design := if Length(Shell.Designs) = 1 then Shell.Designs[0] else nil;
       { the picture of the design (out: design.bmp) }
       Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'design.bmp');
+      { the designer zoomed (Ctrl+wheel) on a form without a window: drawn magnified, and a control is found where
+        it is shown (out: design-zoom.bmp) }
+      if Assigned(Design) and (Design.Surface.ChildCount > 0) then
+      begin
+        var Zoomed := Design.Surface.Children[Design.Surface.ChildCount - 1];
+        Design.Surface.Zoom := 2;
+        Shell.PlaceDesigns;
+        Pump;
+        Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'design-zoom.bmp');
+        var OX, OY: Single;
+        UI.Controls.TControl(Design.Surface).FormOrigin(OX, OY);
+        var Found := UI.Controls.TControl(Shell).ControlAt(OX + (Zoomed.Left + Zoomed.Width / 2) * 2,
+          OY + (Zoomed.Top + Zoomed.Height / 2) * 2);
+        Check('designer zoom', (Found = Zoomed) and (Design.Backdrop.ShownWidth = Design.Surface.Width * 2),
+          'found ' + (if Assigned(Found) then Found.ClassName + ' ' + Found.Name else 'nothing') + ', wanted ' + Zoomed.Name);
+        Design.Surface.Zoom := 1;
+        Shell.PlaceDesigns;
+        Pump;
+      end;
       { the form has no window of its own: the IDE's window draws it (Handle here is the helper's: the window
         that draws it) }
       Check('design in a tab', Assigned(Design) and (Shell.Tabs.ActivePage = Design.Page) and Design.Backdrop.Visible and

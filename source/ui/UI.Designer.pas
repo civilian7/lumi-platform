@@ -960,7 +960,8 @@ begin
         { placing: a cross; over the selection's size handle: the size arrows }
         var Point: TPoint;
         GetCursorPos(Point);
-        ScreenToClient(AForm.Handle, Point);
+        { the form's own pixels: through it, for a form drawn inside another window too }
+        Point := AForm.ScreenToPixels(Point);
         if Assigned(FPlaceClass) or (FDrag = ddPlace) then
           SetCursor(LoadCursorW(0, PWideChar(IDC_CROSS)))
         else if (FDrag = ddResize) or OnHandle(Point.X / AForm.Scale, Point.Y / AForm.Scale) then
@@ -1114,12 +1115,12 @@ begin
           Select(Hit);
       end;
     WM_RBUTTONUP:
-      if Assigned(FOnContextMenu) and (AForm.Handle <> 0) then
+      if Assigned(FOnContextMenu) then
       begin
         var Point: TPoint;
         Point.X := GET_X_LPARAM(ALParam);
         Point.Y := GET_Y_LPARAM(ALParam);
-        ClientToScreen(AForm.Handle, Point);
+        Point := AForm.PixelsToScreen(Point);
         FOnContextMenu(Point.X, Point.Y);
       end;
     WM_MOUSEWHEEL:

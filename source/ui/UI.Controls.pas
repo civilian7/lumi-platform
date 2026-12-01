@@ -216,6 +216,10 @@ type
     { position of this control relative to its window's client area }
     procedure FormOrigin(out X, Y: Single);
     function ControlAt(X, Y: Single): TControl;
+    { a point on the screen in pixels from this control's corner (at its window's scale), and back - as
+      ScreenToClient / ClientToScreen with the window of a form that has one }
+    function ScreenToPixels(const APoint: TPoint): TPoint;
+    function PixelsToScreen(const APoint: TPoint): TPoint;
     { On a window's overlay layer: the mouse was pressed outside it. True: it closes (a drop-down) and the press
       ends there; False (the default): the press goes on to what is under it. }
     function OverlayOutsidePress: Boolean; virtual;
@@ -260,6 +264,9 @@ type
     procedure SetDesigner(AValue: TDesigner);
     function OverlayAt(X, Y: Single): TControl;
     function OverlayPressedOutside(X, Y: Single): Boolean;
+    { the windowless designed form (its designer set) C is in, or nil }
+    function DesignSurfaceOf(C: TControl): TWinControl;
+    function DesignSurfaceMessage(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; var AResult: LRESULT): Boolean;
     function ShiftState: TShiftState;
     procedure CollectTabStops(AControl: TControl; AList: TList);
   protected
@@ -648,6 +655,38 @@ begin
     Y := Y + C.FTop;
     C := C.FParent;
   end;
+end;
+
+function TControl.ScreenToPixels(const APoint: TPoint): TPoint;
+begin
+  Result := APoint;
+  var Window := WindowControl;
+  if not Assigned(Window) or (Window.FHandle = 0) then
+    Exit;
+  ScreenToClient(Window.FHandle, Result);
+  { a window's own corner is its client area's }
+  if Self = Window then
+    Exit;
+  var OX, OY: Single;
+  FormOrigin(OX, OY);
+  Result.X := Result.X - Round(OX * Window.Scale);
+  Result.Y := Result.Y - Round(OY * Window.Scale);
+end;
+
+function TControl.PixelsToScreen(const APoint: TPoint): TPoint;
+begin
+  Result := APoint;
+  var Window := WindowControl;
+  if not Assigned(Window) or (Window.FHandle = 0) then
+    Exit;
+  if Self <> Window then
+  begin
+    var OX, OY: Single;
+    FormOrigin(OX, OY);
+    Result.X := Result.X + Round(OX * Window.Scale);
+    Result.Y := Result.Y + Round(OY * Window.Scale);
+  end;
+  ClientToScreen(Window.FHandle, Result);
 end;
 
 function TControl.OverlayOutsidePress: Boolean;
@@ -1112,6 +1151,113 @@ begin
   end;
 end;
 
+function TWinControl.DesignSurfaceOf(C: TControl): TWinControl;
+begin
+  Result := nil;
+  while Assigned(C) and (C <> Self) do
+  begin
+    if (C is TWinControl) and not TWinControl(C).OwnsWindow and Assigned(TWinControl(C).FDesigner) then
+      Exit(TWinControl(C));
+    C := C.FParent;
+  end;
+end;
+
+function TWinControl.DesignSurfaceMessage(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM;
+  var AResult: LRESULT): Boolean;
+
+  { the mouse's place in this window's units: from the message, or (no place in it) the cursor's }
+  procedure MousePlace(AFromMessage: Boolean; out X, Y: Single);
+  begin
+    var Point: TPoint;
+    if AFromMessage then
+    begin
+      Point.X := SmallInt(LoWord(ALParam));
+      Point.Y := SmallInt(HiWord(ALParam));
+    end
+    else
+    begin
+      GetCursorPos(Point);
+      ScreenToClient(FHandle, Point);
+    end;
+    X := Point.X / Scale;
+    Y := Point.Y / Scale;
+  end;
+
+  { the surface under X, Y - not under an overlay (a menu over it gets the mouse) }
+  function SurfaceAt(X, Y: Single): TWinControl;
+  begin
+    Result := nil;
+    if Assigned(OverlayAt(X, Y)) then
+      Exit;
+    Result := DesignSurfaceOf(ControlAt(X, Y));
+  end;
+
+  { X, Y as the surface's own window would have them: pixels from its corner }
+  function SurfaceParam(ASurface: TWinControl; X, Y: Single): LPARAM;
+  begin
+    var OX, OY: Single;
+    ASurface.FormOrigin(OX, OY);
+    var S := Scale;
+    Result := LPARAM(Cardinal(Word(SmallInt(Round((X - OX) * S)))) or (Cardinal(Word(SmallInt(Round((Y - OY) * S)))) shl 16));
+  end;
+
+var
+  X, Y: Single;
+  Surface: TWinControl;
+begin
+  Result := False;
+  case AMsg of
+    WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_LBUTTONDBLCLK, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_MBUTTONDOWN,
+    WM_MBUTTONUP:
+      begin
+        MousePlace(True, X, Y);
+        Surface := if Assigned(FCapture) then DesignSurfaceOf(FCapture) else SurfaceAt(X, Y);
+        if not Assigned(Surface) then
+          Exit;
+        Result := Surface.FDesigner.IsDesignMsg(Surface, AMsg, AWParam, SurfaceParam(Surface, X, Y));
+        if not Result then
+          Exit;
+        case AMsg of
+          WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN:
+            begin
+              { the drag goes on outside it; the keys go to it now }
+              FCapture := Surface;
+              SetCapture(FHandle);
+              FFocused := Surface;
+            end;
+          WM_LBUTTONUP, WM_RBUTTONUP, WM_MBUTTONUP:
+            if GetKeyState(VK_LBUTTON) or GetKeyState(VK_RBUTTON) or GetKeyState(VK_MBUTTON) >= 0 then
+            begin
+              FCapture := nil;
+              ReleaseCapture;
+            end;
+        end;
+      end;
+    WM_SETCURSOR:
+      if LoWord(ALParam) = HTCLIENT then
+      begin
+        MousePlace(False, X, Y);
+        Surface := if Assigned(FCapture) then DesignSurfaceOf(FCapture) else SurfaceAt(X, Y);
+        if Assigned(Surface) and Surface.FDesigner.IsDesignMsg(Surface, AMsg, AWParam, ALParam) then
+        begin
+          AResult := 1;
+          Result := True;
+        end;
+      end;
+    WM_MOUSEWHEEL:
+      begin
+        MousePlace(False, X, Y);
+        Surface := SurfaceAt(X, Y);
+        Result := Assigned(Surface) and Surface.FDesigner.IsDesignMsg(Surface, AMsg, AWParam, ALParam);
+      end;
+    WM_KEYDOWN, WM_SYSKEYDOWN, WM_KEYUP, WM_CHAR:
+      begin
+        Surface := DesignSurfaceOf(FFocused);
+        Result := Assigned(Surface) and Surface.FDesigner.IsDesignMsg(Surface, AMsg, AWParam, ALParam);
+      end;
+  end;
+end;
+
 function TWinControl.Scale: Single;
 begin
   { inside another window: drawn at its scale }
@@ -1182,22 +1328,33 @@ end;
 
 procedure TWinControl.Render;
 
-  procedure PaintTree(C: TControl; X, Y: Single);
+  procedure PaintTree(C: TControl; X, Y: Single; ADesigner: TDesigner);
   var
     I: Integer;
     K: TControl;
   begin
+    { a form designed inside this window (no window of its own): its designer for its controls }
+    var Surface := (C is TWinControl) and (C <> Self) and not TWinControl(C).OwnsWindow and
+      Assigned(TWinControl(C).FDesigner);
+    if Surface then
+      ADesigner := TWinControl(C).FDesigner;
     FCanvas.SetOrigin(X, Y);
     FCanvas.PushClip(0, 0, C.FWidth, C.FHeight);
     try
       C.Paint(FCanvas);
-      if Assigned(FDesigner) and C.AcceptsControls then
-        FDesigner.PaintBackground(C, FCanvas);
+      if Assigned(ADesigner) and C.AcceptsControls then
+        ADesigner.PaintBackground(C, FCanvas);
       for I := 0 to C.FChildren.Count - 1 do
       begin
         K := TControl(C.FChildren[I]);
         if K.FVisible then
-          PaintTree(K, X + K.FLeft, Y + K.FTop);
+          PaintTree(K, X + K.FLeft, Y + K.FTop, ADesigner);
+      end;
+      { its selection, handles and guides over it }
+      if Surface then
+      begin
+        FCanvas.SetOrigin(X, Y);
+        ADesigner.PaintOverlay(TWinControl(C), FCanvas);
       end;
     finally
       FCanvas.SetOrigin(X, Y);
@@ -1246,7 +1403,7 @@ begin
     FPaintPosted := False;
     FTarget.BeginDraw;
     try
-      PaintTree(Self, 0, 0);
+      PaintTree(Self, 0, 0, FDesigner);
       if Assigned(FOverlays) then
         for var Index := 0 to FOverlays.Count - 1 do
         begin
@@ -1262,7 +1419,7 @@ begin
               FCanvas.FillRect(Overlay.FLeft - Layer, Overlay.FTop - Layer + OverlayShadowSize / 3,
                 Overlay.FWidth + 2 * Layer, Overlay.FHeight + 2 * Layer, StyleColorOf(0, 0.028), Layer + 2);
           end;
-          PaintTree(Overlay, Overlay.FLeft, Overlay.FTop);
+          PaintTree(Overlay, Overlay.FLeft, Overlay.FTop, nil);
         end;
       if Assigned(FDesigner) then
       begin
@@ -1391,6 +1548,10 @@ begin
       Result := 1;
     Exit;
   end;
+  { a form designed inside this window (no window of its own): its designer gets the mouse over it, the cursor,
+    the wheel and the keys while it has the focus - as the form's own window had them, at its place }
+  if DesignSurfaceMessage(AMsg, AWParam, ALParam, Result) then
+    Exit;
   if (AMsg = WM_GETOBJECT) and Assigned(AutomationGetObject) and AutomationGetObject(Self, AWParam, ALParam, Result) then
     Exit;
   case AMsg of

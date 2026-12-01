@@ -87,10 +87,9 @@ type
       remade from it; SavedText is the text now }
     UndoTexts, RedoTexts: TStringList;
     SavedText: string;
-    Host: HWND;
-    { the window over the tab: Delphi's design area - its background, the form's frame and title bar
-      around the surface (the form at its own size) }
-    HostForm: UI.Forms.TForm;
+    { Delphi's design area on the unit's tab, over its code: its background, the form's frame and title bar
+      around the surface (the form at its own size). A control, not a window: the form is drawn by the IDE's
+      window, so menus, lists and hints drop over it (GPUI's way) }
     Backdrop: TDesignBackdrop;
     destructor Destroy; override;
   end;
@@ -3030,7 +3029,7 @@ begin
   Designer.Free;
   Designed.Free;
   Surface.Free;
-  HostForm.Free;
+  Backdrop.Free;
   TextEditor.Free;
   UndoTexts.Free;
   RedoTexts.Free;
@@ -3072,7 +3071,7 @@ begin
     begin
       Open.Showing := True;
       Tabs.ActivePage := Open.Page;
-      Open.Surface.Show;
+      Open.Surface.Visible := True;
       LastDesign := Open;
       PlaceDesigns;
       RefreshStructure;
@@ -4655,16 +4654,13 @@ begin
   end;
   Result.Page := Page;
   Result.Showing := True;
-  Result.HostForm := UI.Forms.TForm.Create(Self);
-  Result.HostForm.EmbedIn(Handle);
-  Result.HostForm.HandleNeeded;
-  var Backdrop := TDesignBackdrop.Create(Result.HostForm);
+  { the design area on the tab (placed over its whole area by PlaceDesigns), the form inside it: no windows }
+  var Backdrop := TDesignBackdrop.Create(nil);
   Backdrop.Surface := Result.Surface;
   Result.Backdrop := Backdrop;
-  Backdrop.Parent := Result.HostForm;
-  Backdrop.Align := alClient;
-  Result.Host := Result.HostForm.Handle;
-  Result.Surface.EmbedIn(Result.Host);
+  Backdrop.Visible := False;
+  Backdrop.Parent := Page;
+  Result.Surface.Parent := Backdrop;
   Result.Designed := TDesignedForm.Create(Result.Surface, Text, ExtractFileName(AFileName), BaseTexts);
   { in from the tab's corner, under the title bar the backdrop draws (pixels of the host window) }
   Result.Backdrop.PlaceSurface;
@@ -4685,7 +4681,7 @@ begin
   Result.Designer.SnapLines := Options.SnapLines;
   Result.Designer.ShowNonVisual := Options.ShowNonVisual;
   Result.Surface.Designer := Result.Designer;
-  Result.Surface.Show;
+  Result.Surface.Visible := True;
   Tabs.ActivePage := Page;
   Designs := Designs + [Result];
   LastDesign := Result;
@@ -4718,14 +4714,14 @@ begin
   begin
     if (Open.Page <> Tabs.ActivePage) or not Open.Page.Visible or not Open.Showing then
     begin
-      ShowWindow(Open.Host, SW_HIDE);
+      Open.Backdrop.Visible := False;
       Continue;
     end;
-    var X, Y: Single;
-    UI.Controls.TControl(Open.Page).FormOrigin(X, Y);
-    var S := Scale;
-    SetWindowPos(Open.Host, HWND_TOP, Round(X * S), Round(Y * S), Round(Open.Page.Width * S), Round(Open.Page.Height * S),
-      SWP_SHOWWINDOW or SWP_NOACTIVATE);
+    { over the whole tab, in front of its code }
+    Open.Backdrop.SetBounds(0, 0, Open.Page.Width, Open.Page.Height);
+    Open.Backdrop.BringToFront;
+    Open.Backdrop.Visible := True;
+    Open.Backdrop.PlaceSurface;
   end;
 end;
 
@@ -10760,8 +10756,16 @@ begin
       Shell.OpenFile(FormFolder + 'Main.form');
       Pump;
       var Design := if Length(Shell.Designs) = 1 then Shell.Designs[0] else nil;
-      Check('design in a tab', Assigned(Design) and (Shell.Tabs.ActivePage = Design.Page) and IsWindowVisible(Design.Host) and
-        (Shell.ActiveDesign = Design), 'its window over the tab: ' + BoolToStr(Assigned(Design) and IsWindowVisible(Design.Host), True));
+      { the picture of the design (out: design.bmp) }
+      Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'design.bmp');
+      { the form has no window of its own: the IDE's window draws it (Handle here is the helper's: the window
+        that draws it) }
+      Check('design in a tab', Assigned(Design) and (Shell.Tabs.ActivePage = Design.Page) and Design.Backdrop.Visible and
+        not UI.Controls.TWinControl(Design.Surface).OwnsWindow and (Shell.ActiveDesign = Design),
+        if Assigned(Design) then Format('backdrop visible=%s own window=%s page active=%s',
+          [BoolToStr(Design.Backdrop.Visible, True), BoolToStr(UI.Controls.TWinControl(Design.Surface).OwnsWindow, True),
+          BoolToStr(Shell.Tabs.ActivePage = Design.Page, True)])
+        else 'no design');
       Check('design open', Assigned(Design) and (Design.Surface.FindComponent('NameEdit') <> nil) and
         Design.Designer.IsInherited(Design.Surface.FindComponent('OkButton')),
         'designs=' + IntToStr(Length(Shell.Designs)));
@@ -10814,7 +10818,7 @@ begin
         Design.Designer.DeleteSelected;
         Design.Designer.Select(NameEdit);
         Shell.OpenFile(MainFile);
-        Check('back to the code: the design hides', not IsWindowVisible(Design.Host) and (Shell.ActiveDesign = nil), '');
+        Check('back to the code: the design hides', not Design.Backdrop.Visible and (Shell.ActiveDesign = nil), '');
         Shell.Tabs.ActivePage := Design.Page;
         Shell.PlaceDesigns;
         Design.Designer.MoveSelected(4, 0);
@@ -11227,9 +11231,12 @@ begin
       Shell.Tabs.ActivePage := NewDesign.Page;
       Shell.PlaceDesigns;
       Shell.PalettePick(Shell.Palette, UI.StdCtrls.TEdit);
-      var ClickAt := 120 or (200 shl 16);
-      SendMessage(NewDesign.Surface.Handle, WM_LBUTTONDOWN, MK_LBUTTON, ClickAt);
-      SendMessage(NewDesign.Surface.Handle, WM_LBUTTONUP, 0, ClickAt);
+      { at 120, 200 on the form: the IDE's window gets the click (the form has no window) }
+      var ClickPoint := NewDesign.Surface.PixelsToScreen(Point(120, 200));
+      Winapi.Windows.ScreenToClient(Shell.Handle, ClickPoint);
+      var ClickAt := LPARAM(Word(ClickPoint.X) or (Cardinal(Word(ClickPoint.Y)) shl 16));
+      SendMessage(Shell.Handle, WM_LBUTTONDOWN, MK_LBUTTON, ClickAt);
+      SendMessage(Shell.Handle, WM_LBUTTONUP, 0, ClickAt);
       var Placed := NewDesign.Surface.FindComponent('Edit1');
       Check('palette: click to place', Assigned(Placed) and (UI.Controls.TControl(Placed).Left = 120) and
         (UI.StdCtrls.TEdit(Placed).Text = 'Edit1') and (NewDesign.Designer.PlaceClass = nil), 'Edit1 at 120,200');

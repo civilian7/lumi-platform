@@ -759,6 +759,9 @@ type
     { Code Lens over each routine of AEditor's unit: "N references" (whole-word uses of its name in the project's
       sources, its headers not counted), a click finds them; cleared when the view is off }
     procedure RefreshCodeLens(AEditor: TSCCodeEditor; const AFileName: string);
+    { the hints at the end of each line that calls one of the project's routines: "Name(A, B)" - its parameters'
+      names; cleared when the view is off }
+    procedure RefreshParameterHints(AEditor: TSCCodeEditor; const AFileName: string);
     { how often AName is used as a whole word in ASources (routine header lines not counted) }
     function ReferenceCount(const ASources: TArray<TSourceText>; const AName: string): Integer;
     { the page in front zoomed (as Ctrl+wheel): its design when it shows one, else its editor; 1 in, -1 out,
@@ -884,6 +887,8 @@ type
     EditorsMinimap, EditorsWordWrap: Boolean;
     { View > Code Lens: the reference counts over the routines }
     EditorsCodeLens: Boolean;
+    { View > Parameter Name Hints: a call's parameter names at its line's end }
+    EditorsParameterNames: Boolean;
     { the panels' own menu items, by panel id }
     PanelMenuIds: TArray<string>;
     PanelMenuBuilds: TArray<TPanelMenuBuild>;
@@ -2343,6 +2348,12 @@ begin
     Result := procedure
       begin
         EditorsMinimap := not EditorsMinimap;
+        ApplyEditorView;
+      end
+  else if AId = 'view.parameterNames' then
+    Result := procedure
+      begin
+        EditorsParameterNames := not EditorsParameterNames;
         ApplyEditorView;
       end
   else if AId = 'view.codeLens' then
@@ -4256,6 +4267,97 @@ begin
     end;
 end;
 
+{ a routine's parameter names from its outline detail: "(const A, B: string; var C: Integer): Boolean" -> A, B, C }
+function ParameterNamesOf(const ADetail: string): TArray<string>;
+begin
+  Result := nil;
+  var Open := Pos('(', ADetail);
+  var Close := Pos(')', ADetail);
+  if (Open = 0) or (Close <= Open) then
+    Exit;
+  for var Group in Copy(ADetail, Open + 1, Close - Open - 1).Split([';']) do
+  begin
+    var Names := Group;
+    if Pos(':', Names) > 0 then
+      Names := Copy(Names, 1, Pos(':', Names) - 1);
+    for var Name in Names.Split([',']) do
+    begin
+      var Bare := Trim(Name);
+      for var Modifier in ['const ', 'var ', 'out ', 'constref '] do
+        if LowerCase(Bare).StartsWith(Modifier) then
+          Bare := Trim(Copy(Bare, Length(Modifier) + 1, MaxInt));
+      if Bare <> '' then
+        Result := Result + [Bare];
+    end;
+  end;
+end;
+
+{ ALine's hint: the first call "Name(" of a routine in ARoutines (name=parameters), outside strings and // comments;
+  '' when it calls none }
+function ParameterHintOf(const ALine: string; ARoutines: TStrings): string;
+begin
+  Result := '';
+  var Code := ALine;
+  if Pos('//', Code) > 0 then
+    Code := Copy(Code, 1, Pos('//', Code) - 1);
+  var Head := LowerCase(TrimLeft(Code));
+  if Head.StartsWith('procedure ') or Head.StartsWith('function ') then
+    Exit;
+  var At := 1;
+  while At <= Length(Code) do
+  begin
+    if Code[At] = '''' then
+    begin
+      var Close := Pos('''', Code, At + 1);
+      At := if Close = 0 then Length(Code) + 1 else Close + 1;
+      Continue;
+    end;
+    if CharInSet(Code[At], ['A'..'Z', 'a'..'z', '_']) and ((At = 1) or not CharInSet(Code[At - 1], ['A'..'Z', 'a'..'z', '0'..'9', '_', '.'])) then
+    begin
+      var Start := At;
+      while (At <= Length(Code)) and CharInSet(Code[At], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+        Inc(At);
+      var Name := Copy(Code, Start, At - Start);
+      var Rest := TrimLeft(Copy(Code, At, MaxInt));
+      var Index := ARoutines.IndexOfName(Name);
+      if Rest.StartsWith('(') and (Index >= 0) and (ARoutines.ValueFromIndex[Index] <> '') then
+        Exit(Name + '(' + ARoutines.ValueFromIndex[Index] + ')');
+      Continue;
+    end;
+    Inc(At);
+  end;
+end;
+
+procedure TIdeShell.RefreshParameterHints(AEditor: TSCCodeEditor; const AFileName: string);
+begin
+  if AEditor = nil then
+    Exit;
+  AEditor.ClearD2DInlineHints;
+  if not EditorsParameterNames or not ',.pas,.dpr,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
+    Exit;
+  { the project's routines with parameters: name=A, B, C }
+  var Routines := TStringList.Create;
+  try
+    Routines.CaseSensitive := False;
+    for var Source in ProjectSources do
+    begin
+      var Outline := Outlines.Outline(Source.FileName, Source.Text);
+      for var Index := 0 to Outline.Root.Count - 1 do
+        if (Outline.Root[Index].Kind = okRoutine) and (Pos('(', Outline.Root[Index].Detail) > 0) then
+          Routines.Values[LastNamePart(Outline.Root[Index].Name)] :=
+            string.Join(', ', ParameterNamesOf(Outline.Root[Index].Detail));
+    end;
+    for var LineIndex := 0 to AEditor.Lines.Count - 1 do
+    begin
+      var Hint := ParameterHintOf(AEditor.Lines[LineIndex], Routines);
+      if Hint <> '' then
+        AEditor.AddD2DInlineHint(LineIndex, Hint);
+    end;
+  finally
+    Routines.Free;
+  end;
+end;
+
 procedure TIdeShell.RefreshCodeLens(AEditor: TSCCodeEditor; const AFileName: string);
 begin
   if AEditor = nil then
@@ -4287,6 +4389,7 @@ begin
       Editor.MinimapVisible := EditorsMinimap;
       Editor.WordWrapActive := EditorsWordWrap;
       RefreshCodeLens(Editor, Tabs.Pages[Index].Hint);
+      RefreshParameterHints(Editor, Tabs.Pages[Index].Hint);
     end;
 end;
 
@@ -6790,6 +6893,7 @@ begin
   Result.MinimapVisible := EditorsMinimap;
   Result.WordWrapActive := EditorsWordWrap;
   RefreshCodeLens(Result, AFileName);
+  RefreshParameterHints(Result, AFileName);
   { a Markdown file: its preview beside it, following the text }
   if SameText(ExtractFileExt(AFileName), '.md') then
   begin
@@ -6851,6 +6955,7 @@ begin
   Editor.SaveToFile(Tabs.ActivePage.Hint);
   { the counts again (the saved code is what they count) }
   RefreshCodeLens(Editor, Tabs.ActivePage.Hint);
+  RefreshParameterHints(Editor, Tabs.ActivePage.Hint);
   Log(SRes(@SLogSave, [ExtractFileName(Tabs.ActivePage.Hint)]));
   GitRefresh;
   if SameText(Tabs.ActivePage.Hint, WelcomeUserFile) then
@@ -13957,6 +14062,15 @@ begin
       var PlaceInUi := ErrorSymbol(UiCode);
       Check('error report: lines in the call stack', PlaceInProgram.StartsWith('lumiStudio.dpr') and
         PlaceInUi.StartsWith('ui100.fpl: ') and PlaceInUi.ToUpper.Contains('GETLEFT'), PlaceInProgram + ' | ' + PlaceInUi + ' | ' + Trim(string(BackTraceStrFunc(UiCode))));
+      { parameter name hints: a call's parameters by name (not a header, not a string) }
+      var HintRoutines := TStringList.Create;
+      HintRoutines.Values['Bark'] := string.Join(', ', ParameterNamesOf('(const AText: string; var ACount, AMax: Integer): Boolean'));
+      var CallHint := ParameterHintOf('  if Bark(''x'', N, 3) then', HintRoutines);
+      var HeaderHint := ParameterHintOf('function Bark(const AText: string): Boolean;', HintRoutines);
+      var StringHint := ParameterHintOf('  Log(''Bark(1)'');', HintRoutines);
+      HintRoutines.Free;
+      Check('parameter name hints', (CallHint = 'Bark(AText, ACount, AMax)') and (HeaderHint = '') and (StringHint = ''),
+        CallHint + ' / ' + HeaderHint + ' / ' + StringHint);
       { Code Lens: a routine's whole-word uses, its headers not counted }
       var LensSource: TSourceText;
       LensSource.FileName := 'lens.pas';

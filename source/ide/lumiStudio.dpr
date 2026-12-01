@@ -877,6 +877,11 @@ type
     procedure SaveAll;
     { what the IDE does for a menu command (nil: not yet) }
     function ActionFor(const AId: string): TCommandAction;
+    { the lines a change makes: the ones it takes away (-) and puts (+), with their line numbers (a refactoring's
+      preview) }
+    function ChangedLines(const ABefore, AAfter: string): TArray<string>;
+    { Delphi's refactoring preview: the changed lines shown, OK keeps the change, Cancel takes it back }
+    function ConfirmRefactoring(AEditor: TSCCodeEditor; const ABefore: string): Boolean;
     procedure ShowTerminal;
     procedure Build;
     procedure OpenFolder(const AFolder: string);
@@ -1982,6 +1987,9 @@ begin
   Popup.Popup(At.X, At.Y);
 end;
 
+{ the editor's whole text replaced as one undo step (below) }
+procedure ReplaceEditorText(AEditor: TSCCodeEditor; const AText: string); forward;
+
 function TIdeShell.ActionFor(const AId: string): TCommandAction;
 begin
   Result := nil;
@@ -2240,6 +2248,65 @@ begin
   else if AId = 'project.resources' then Result := procedure begin ResourcesDialog; end
   else if AId = 'tools.language.korean' then Result := procedure begin SetLanguage('ko'); end
   else if AId = 'tools.language.english' then Result := procedure begin SetLanguage('en'); end;
+  { a refactoring that changes the editor's text: its preview first (not rename - it has its own -, nor the ones
+    that touch files or only switch a mode) }
+  if Assigned(Result) and AId.StartsWith('refactor.') and not ((AId = 'refactor.rename') or (AId = 'refactor.renameUnit') or
+    (AId = 'refactor.syncEdit') or (AId = 'refactor.move')) then
+  begin
+    var Inner := Result;
+    Result := procedure
+      begin
+        var Editor := ActiveEditor;
+        var Before := if Assigned(Editor) then Editor.Text else '';
+        Inner();
+        if Assigned(Editor) and (Editor = ActiveEditor) and (Editor.Text <> Before) then
+          ConfirmRefactoring(Editor, Before);
+      end;
+  end;
+end;
+
+function TIdeShell.ChangedLines(const ABefore, AAfter: string): TArray<string>;
+begin
+  Result := nil;
+  var Old := ABefore.Replace(#13#10, #10).Split([#10]);
+  var New := AAfter.Replace(#13#10, #10).Split([#10]);
+  var Head := 0;
+  while (Head < Length(Old)) and (Head < Length(New)) and (Old[Head] = New[Head]) do
+    Inc(Head);
+  var OldTail := High(Old);
+  var NewTail := High(New);
+  while (OldTail >= Head) and (NewTail >= Head) and (Old[OldTail] = New[NewTail]) do
+  begin
+    Dec(OldTail);
+    Dec(NewTail);
+  end;
+  for var Index := Head to OldTail do
+    Result := Result + [Format('%5d - %s', [Index + 1, Old[Index]])];
+  for var Index := Head to NewTail do
+    Result := Result + [Format('%5d + %s', [Index + 1, New[Index]])];
+end;
+
+function TIdeShell.ConfirmRefactoring(AEditor: TSCCodeEditor; const ABefore: string): Boolean;
+begin
+  Result := True;
+  { unattended (a test, a script through the open API): no dialog }
+  if Assigned(UI.Forms.Application) and UI.Forms.Application.Unattended then
+    Exit;
+  var Dialog := ModalDialog(SRes(@SRefactorPreview), 640, 400);
+  try
+    var Changes := TListBox.Create(Dialog);
+    Changes.Parent := Dialog;
+    Changes.Align := alClient;
+    Changes.Font.Name := 'Consolas';
+    for var Line in ChangedLines(ABefore, AEditor.Text) do
+      Changes.Items.Add(Line);
+    DialogButtons(Dialog);
+    Result := Dialog.ShowModal = mrOk;
+  finally
+    Dialog.Free;
+  end;
+  if not Result then
+    ReplaceEditorText(AEditor, ABefore);
 end;
 
 procedure TIdeShell.ChooseFile;
@@ -3022,9 +3089,6 @@ begin
   Place.Column := 1;
   GoToPlace(Place);
 end;
-
-{ the editor's whole text replaced as one undo step (below) }
-procedure ReplaceEditorText(AEditor: TSCCodeEditor; const AText: string); forward;
 
 procedure TIdeShell.AddToDo(const AText: string);
 begin
@@ -14107,6 +14171,10 @@ begin
         Check('clean uses', Cleaned and (Length(Unused) = 1) and SameText(Unused[0], 'Math') and
           RenameEditor.Text.Contains('uses' + sLineBreak + '  SysUtils;' + sLineBreak + 'implementation'),
           string.Join(',', Unused) + ' / ' + RenameEditor.Text.Replace(sLineBreak, ' | '));
+        { the refactoring preview's lines: what goes (-) and what comes (+) }
+        var Previewed := string.Join('|', Shell.ChangedLines('a' + sLineBreak + 'b' + sLineBreak + 'c', 'a' + sLineBreak + 'B' +
+          sLineBreak + 'x' + sLineBreak + 'c'));
+        Check('refactoring preview lines', Previewed = '    2 - b|    2 + B|    3 + x', Previewed);
         { const parameters: the managed value parameters of the routine at the caret, in both headers }
         RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
           '  TLog = class' + sLineBreak + '    procedure Add(AText: string; ACount: Integer; var AOut: string; AItems: TArray<Integer>);' +

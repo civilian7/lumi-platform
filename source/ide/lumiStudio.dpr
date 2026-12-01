@@ -26,7 +26,7 @@
 uses
   SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
   UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -762,6 +762,8 @@ type
     { the hints at the end of each line that calls one of the project's routines: "Name(A, B)" - its parameters'
       names; cleared when the view is off }
     procedure RefreshParameterHints(AEditor: TSCCodeEditor; const AFileName: string);
+    { the editor's sticky scroll made or taken away (View > Sticky Scroll) }
+    procedure ApplyStickyScroll(AEditor: TSCCodeEditor);
     { how often AName is used as a whole word in ASources (routine header lines not counted) }
     function ReferenceCount(const ASources: TArray<TSourceText>; const AName: string): Integer;
     { the page in front zoomed (as Ctrl+wheel): its design when it shows one, else its editor; 1 in, -1 out,
@@ -889,6 +891,8 @@ type
     EditorsCodeLens: Boolean;
     { View > Parameter Name Hints: a call's parameter names at its line's end }
     EditorsParameterNames: Boolean;
+    { View > Sticky Scroll: the headers of the scopes the top line is in, kept over the editor }
+    EditorsStickyScroll: Boolean;
     { the panels' own menu items, by panel id }
     PanelMenuIds: TArray<string>;
     PanelMenuBuilds: TArray<TPanelMenuBuild>;
@@ -2348,6 +2352,12 @@ begin
     Result := procedure
       begin
         EditorsMinimap := not EditorsMinimap;
+        ApplyEditorView;
+      end
+  else if AId = 'view.stickyScroll' then
+    Result := procedure
+      begin
+        EditorsStickyScroll := not EditorsStickyScroll;
         ApplyEditorView;
       end
   else if AId = 'view.parameterNames' then
@@ -4358,6 +4368,21 @@ begin
   end;
 end;
 
+procedure TIdeShell.ApplyStickyScroll(AEditor: TSCCodeEditor);
+begin
+  if AEditor = nil then
+    Exit;
+  var Sticky := AEditor.FindComponent('StickyScroll') as TSCStickyScroll;
+  if EditorsStickyScroll and (Sticky = nil) then
+  begin
+    Sticky := TSCStickyScroll.Create(AEditor);
+    Sticky.Name := 'StickyScroll';
+    Sticky.Editor := AEditor;
+  end
+  else if not EditorsStickyScroll and Assigned(Sticky) then
+    Sticky.Free;
+end;
+
 procedure TIdeShell.RefreshCodeLens(AEditor: TSCCodeEditor; const AFileName: string);
 begin
   if AEditor = nil then
@@ -4390,6 +4415,7 @@ begin
       Editor.WordWrapActive := EditorsWordWrap;
       RefreshCodeLens(Editor, Tabs.Pages[Index].Hint);
       RefreshParameterHints(Editor, Tabs.Pages[Index].Hint);
+      ApplyStickyScroll(Editor);
     end;
 end;
 
@@ -6894,6 +6920,7 @@ begin
   Result.WordWrapActive := EditorsWordWrap;
   RefreshCodeLens(Result, AFileName);
   RefreshParameterHints(Result, AFileName);
+  ApplyStickyScroll(Result);
   { a Markdown file: its preview beside it, following the text }
   if SameText(ExtractFileExt(AFileName), '.md') then
   begin
@@ -14041,6 +14068,11 @@ begin
       MenuEditor.Lines.Encoding := EncodingBefore;
       MenuEditor.Modified := False;
       Check('editor: encoding', (EncodedAs = 'UTF-16 LE') and EncodingTitle.StartsWith(#$2713), EncodedAs + ' / ' + EncodingTitle);
+      { View > Sticky Scroll: the editor gets one, then not }
+      ExecuteCommand('view.stickyScroll');
+      var StickyMade := MenuEditor.FindComponent('StickyScroll') is TSCStickyScroll;
+      ExecuteCommand('view.stickyScroll');
+      Check('view: sticky scroll', StickyMade and (MenuEditor.FindComponent('StickyScroll') = nil), BoolToStr(StickyMade, True));
       { View > Minimap and Word Wrap: on for the open editors, then off again }
       ExecuteCommand('view.minimap');
       ExecuteCommand('view.wordWrap');

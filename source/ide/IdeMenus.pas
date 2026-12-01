@@ -97,6 +97,7 @@ resourcestring
   SCmdViewWordWrap = '자동 줄 바꿈(&W)';
   SCmdViewCodeLens = '코드 렌즈(&L)';
   SCmdViewParameterNames = '매개변수 이름 힌트(&P)';
+  SCmdViewStickyScroll = '고정 스크롤(&S)';
   SCmdViewToggleFormUnit = '폼/유닛 전환(&G)';
   SCmdViewUnits = '유닛(&U)...';
   SCmdViewForms = '폼(&F)...';
@@ -228,7 +229,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..217] of TMenuEntry = (
+  MenuEntries: array[0..218] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -325,6 +326,7 @@ const
     (Level: 1; Id: 'view.wordWrap'; Title: @SCmdViewWordWrap; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.codeLens'; Title: @SCmdViewCodeLens; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.parameterNames'; Title: @SCmdViewParameterNames; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'view.stickyScroll'; Title: @SCmdViewStickyScroll; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.debugWindows'; Title: @SCmdViewDebugWindows; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'view.debug.breakpoints'; Title: @SCmdViewDebugBreakpoints; Shortcut: 'Ctrl+Alt+B'; IsMenu: False),
@@ -611,7 +613,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..196] of TSCResStringItem = (
+  IdeMenuItems: array[0..197] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -695,6 +697,7 @@ const
     (Res: @SCmdViewWordWrap; Name: 'SCmdViewWordWrap'),
     (Res: @SCmdViewCodeLens; Name: 'SCmdViewCodeLens'),
     (Res: @SCmdViewParameterNames; Name: 'SCmdViewParameterNames'),
+    (Res: @SCmdViewStickyScroll; Name: 'SCmdViewStickyScroll'),
     (Res: @SCmdViewToggleFormUnit; Name: 'SCmdViewToggleFormUnit'),
     (Res: @SCmdViewUnits; Name: 'SCmdViewUnits'),
     (Res: @SCmdViewForms; Name: 'SCmdViewForms'),

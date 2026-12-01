@@ -333,6 +333,7 @@ IdeMenus.SCmdViewMinimap=&Minimap
 IdeMenus.SCmdViewWordWrap=&Word Wrap
 IdeMenus.SCmdViewCodeLens=Code &Lens
 IdeMenus.SCmdViewParameterNames=&Parameter Name Hints
+IdeMenus.SCmdViewStickyScroll=&Sticky Scroll
 IdeMenus.SCmdViewToggleFormUnit=Toggle Form/&Unit
 IdeMenus.SCmdViewUnits=&Units...
 IdeMenus.SCmdViewForms=&Forms...

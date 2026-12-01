@@ -113,6 +113,7 @@ contains
   TextEditor.SCCodeEditor,
   TextEditor.SCFind,
   TextEditor.SCFindDialog,
+  TextEditor.SCStickyScroll,
   TextEditor.Scroll,
   TextEditor.Scroll.Hint,
   TextEditor.Search,

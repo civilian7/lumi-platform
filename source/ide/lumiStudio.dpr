@@ -692,6 +692,9 @@ type
     function EditorMenuLayout: TArray<string>;
     procedure EditorContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
     procedure TabMenuPopup(Sender: TObject);
+    { the page in front zoomed (as Ctrl+wheel): its design when it shows one, else its editor; 1 in, -1 out,
+      0 back to 100% }
+    procedure ZoomActive(AStep: Integer);
     { the designer menu's items, for the menu and for tests: command ids, '-' a separator, '>Name' a
       submenu begins, '<' it ends }
     function DesignMenuLayout: TArray<string>;
@@ -2107,6 +2110,9 @@ begin
     { Delphi's Messages: the build's messages when there are some, else the output }
     Result := procedure begin if Length(FDiagnostics) > 0 then ShowBottomPanel('errors') else ShowBottomPanel('output'); end
   else if AId = 'view.terminal' then Result := procedure begin ShowTerminal; end
+  else if AId = 'view.zoomIn' then Result := procedure begin ZoomActive(1); end
+  else if AId = 'view.zoomOut' then Result := procedure begin ZoomActive(-1); end
+  else if AId = 'view.zoomReset' then Result := procedure begin ZoomActive(0); end
   else if AId = 'view.toggleFormUnit' then Result := procedure begin ToggleFormUnit; end
   else if AId = 'project.options' then Result := procedure begin ProjectOptionsDialog; end
   else if AId = 'tools.options' then Result := procedure begin OptionsDialog; end
@@ -3709,6 +3715,21 @@ begin
     Result := Result + ['>' + SRes(@SCmdRun), 'run.toggleBreakpoint', 'run.toCursor', 'run.inspect',
       'run.evaluate', 'run.addWatch', '<', '-'];
   Result := Result + ['view.toggleFormUnit', '-', 'tools.options'];
+end;
+
+procedure TIdeShell.ZoomActive(AStep: Integer);
+begin
+  var Design := if Assigned(Tabs.ActivePage) then DesignOnPage(Tabs.ActivePage) else nil;
+  if Assigned(Design) and Design.Showing then
+  begin
+    Design.Surface.Zoom := if AStep = 0 then 1 else if AStep > 0 then Design.Surface.Zoom * 1.1
+      else Design.Surface.Zoom / 1.1;
+    PlaceDesigns;
+  end
+  else if Assigned(ActiveEditor) then
+    if AStep = 0 then ActiveEditor.ZoomReset
+    else if AStep > 0 then ActiveEditor.ZoomIn
+    else ActiveEditor.ZoomOut;
 end;
 
 procedure TIdeShell.TabMenuPopup(Sender: TObject);
@@ -12229,6 +12250,12 @@ begin
         BoolToStr(ToDoAdded, True), BoolToStr(ToDoChanged, True), Length(Shell.ToDoPlaces)]));
       Check('editor menu: bookmark 3 toggled', (MarksSet = MarksBefore + 1) and (Length(Shell.BookmarkAt) = MarksBefore),
         Format('%d, %d, %d', [MarksBefore, MarksSet, Length(Shell.BookmarkAt)]));
+      { View > Zoom In / Reset Zoom on the editor in front }
+      ExecuteCommand('view.zoomIn');
+      var ZoomedTo := MenuEditor.ZoomPercentage;
+      ExecuteCommand('view.zoomReset');
+      Check('view zoom: the editor', (ZoomedTo > 100) and (MenuEditor.ZoomPercentage = 100),
+        Format('%d, then %d', [ZoomedTo, MenuEditor.ZoomPercentage]));
       Check('editor menu', EditorMenuHandled and (EditorMenuItems >= 15) and EditorMenuHasCut,
         Format('%d items, Cut %s %s', [EditorMenuItems, BoolToStr(EditorMenuHasCut, True), EditorMenuCaptions]));
       { the right button on the project tree (a message to the IDE's window): the project manager's menu }

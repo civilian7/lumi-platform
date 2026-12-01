@@ -88,6 +88,9 @@ resourcestring
   SCmdViewBookmarks = '책갈피(&K)';
   SCmdViewWelcomePage = '시작 페이지(&W)';
   SCmdViewTerminal = '터미널(&L)';
+  SCmdViewZoomIn = '확대(&I)';
+  SCmdViewZoomOut = '축소(&O)';
+  SCmdViewZoomReset = '원래 크기(&Z)';
   SCmdViewToggleFormUnit = '폼/유닛 전환(&G)';
   SCmdViewUnits = '유닛(&U)...';
   SCmdViewForms = '폼(&F)...';
@@ -210,7 +213,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..198] of TMenuEntry = (
+  MenuEntries: array[0..202] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -297,6 +300,10 @@ const
     (Level: 1; Id: 'view.toggleFormUnit'; Title: @SCmdViewToggleFormUnit; Shortcut: 'F12'; IsMenu: False),
     (Level: 1; Id: 'view.units'; Title: @SCmdViewUnits; Shortcut: 'Ctrl+F12'; IsMenu: False),
     (Level: 1; Id: 'view.forms'; Title: @SCmdViewForms; Shortcut: 'Shift+F12'; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'view.zoomIn'; Title: @SCmdViewZoomIn; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'view.zoomOut'; Title: @SCmdViewZoomOut; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'view.zoomReset'; Title: @SCmdViewZoomReset; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.debugWindows'; Title: @SCmdViewDebugWindows; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'view.debug.breakpoints'; Title: @SCmdViewDebugBreakpoints; Shortcut: 'Ctrl+Alt+B'; IsMenu: False),
@@ -564,7 +571,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..178] of TSCResStringItem = (
+  IdeMenuItems: array[0..181] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -639,6 +646,9 @@ const
     (Res: @SCmdViewBookmarks; Name: 'SCmdViewBookmarks'),
     (Res: @SCmdViewWelcomePage; Name: 'SCmdViewWelcomePage'),
     (Res: @SCmdViewTerminal; Name: 'SCmdViewTerminal'),
+    (Res: @SCmdViewZoomIn; Name: 'SCmdViewZoomIn'),
+    (Res: @SCmdViewZoomOut; Name: 'SCmdViewZoomOut'),
+    (Res: @SCmdViewZoomReset; Name: 'SCmdViewZoomReset'),
     (Res: @SCmdViewToggleFormUnit; Name: 'SCmdViewToggleFormUnit'),
     (Res: @SCmdViewUnits; Name: 'SCmdViewUnits'),
     (Res: @SCmdViewForms; Name: 'SCmdViewForms'),

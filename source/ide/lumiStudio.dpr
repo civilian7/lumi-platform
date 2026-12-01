@@ -11819,6 +11819,10 @@ begin
       { git's folder is hidden and its objects read-only (TDirectory.Delete leaves them): everything, by hand }
       RemoveTree(Project);
       Check('test project removed', not DirectoryExists(Project), Project);
+      { Error Insight's copy of the project too: the run ends here, before the IDE's own cleanup }
+      if DirectoryExists(Shell.InsightShadow) then
+        RemoveTree(Shell.InsightShadow);
+      Check('insight copy removed', not DirectoryExists(Shell.InsightShadow), Shell.InsightShadow);
     end;
     if Failures > 0 then
       Halt(1);
@@ -11855,12 +11859,10 @@ begin
   end;
   Application.Run;
   SplashWindow.Free;
-  { Error Insight's copy of the project goes with the IDE }
+  { Error Insight's copy of the project goes with the IDE (by hand: TDirectory.Delete leaves hidden and
+    read-only files, and the folders piled up in the temporary folder) }
   if DirectoryExists(Shell.InsightShadow) then
-    try
-      TDirectory.Delete(Shell.InsightShadow, True);
-    except
-    end;
+    RemoveTree(Shell.InsightShadow);
   { the folder and the open files, the docks' layout, for the next start }
   Shell.SaveSession;
   Shell.SaveDesktop('Last');

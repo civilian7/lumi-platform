@@ -14498,6 +14498,9 @@ begin
       MenuEditor.Lines.Encoding := EncodingBefore;
       MenuEditor.Modified := False;
       Check('editor: encoding', (EncodedAs = 'UTF-16 LE') and EncodingTitle.StartsWith(#$2713), EncodedAs + ' / ' + EncodingTitle);
+      { the main menu greys a command the IDE does not do yet (CPU window: done; Attach: not yet) }
+      Check('menus: not yet done is grey', FindCommand('view.debug.cpu').IsEnabled and not FindCommand('run.attach').IsEnabled,
+        BoolToStr(FindCommand('run.attach').IsEnabled, True));
       { Tools > Keymap: Visual Studio's keys (F5 runs, F9 a breakpoint), then Delphi's back }
       ExecuteCommand('tools.keymap.visualStudio');
       var VsRun := FindCommand('run.run').Shortcut;

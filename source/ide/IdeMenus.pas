@@ -536,6 +536,11 @@ begin
     Result := procedure(ACall: TCommandCall) begin ANotYet(PlainCaption(SRes(ATitle))); end;
 end;
 
+function NotDoneYet: TCommandEnabled;
+begin
+  Result := function: Boolean begin Result := False; end;
+end;
+
 function ClickOf(const AId: string): TMenuClickEvent;
 begin
   Result := procedure(ASender: TObject) begin ExecuteCommand(AId); end;
@@ -552,8 +557,12 @@ begin
   begin
     if (Entry.Id = '-') or Entry.IsMenu then
       Continue;
-    RegisterCommand(Entry.Id, TitleOf(Entry.Title), HandlerOf(AActionFor(Entry.Id), ANotYet, Entry.Title),
+    var Action := AActionFor(Entry.Id);
+    var Command := RegisterCommand(Entry.Id, TitleOf(Entry.Title), HandlerOf(Action, ANotYet, Entry.Title),
       Copy(Entry.Id, 1, Pos('.', Entry.Id) - 1), Entry.Shortcut, '', '', AOwner);
+    { a command the IDE does not do yet: grey in the menus (Delphi greys what cannot run) }
+    if not Assigned(Action) then
+      Command.Enabled := NotDoneYet;
   end;
 end;
 
@@ -588,8 +597,11 @@ begin
       Open[Entry.Level] := Parent.AddItem(SRes(Entry.Title), nil)
     else
       { the command's key now (a keymap may have changed it), else the table's }
-      Parent.AddItem(SRes(Entry.Title), ClickOf(Entry.Id), if Assigned(FindCommand(Entry.Id)) then
+    begin
+      var Item := Parent.AddItem(SRes(Entry.Title), ClickOf(Entry.Id), if Assigned(FindCommand(Entry.Id)) then
         FindCommand(Entry.Id).Shortcut else Entry.Shortcut, IconOfCommand(Entry.Id));
+      Item.Enabled := not Assigned(FindCommand(Entry.Id)) or FindCommand(Entry.Id).IsEnabled;
+    end;
   end;
 end;
 

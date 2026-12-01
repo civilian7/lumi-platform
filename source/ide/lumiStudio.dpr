@@ -3577,7 +3577,12 @@ end;
 function TIdeShell.DesignMenuLayout: TArray<string>;
 begin
   Result := ['>' + SRes(@SCmdEdit), 'edit.undo', 'edit.redo', '-', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.delete',
-    'edit.selectAll', '<', '>' + SRes(@SMenuControl), 'edit.bringToFront', 'edit.sendToBack', '<',
+    'edit.selectAll', '<'];
+  { Control > only with a control selected (the form itself is not one), as d7studio's }
+  var Design := ActiveDesign;
+  if Assigned(Design) and Assigned(Design.Designer.Selected) and (Design.Designer.Selected <> Design.Surface) then
+    Result := Result + ['>' + SRes(@SMenuControl), 'edit.bringToFront', 'edit.sendToBack', '<'];
+  Result := Result + ['-',
     '>' + SRes(@SMenuPosition), 'edit.alignToGrid', 'edit.align', 'edit.size', 'edit.scale', '<',
     '>' + SRes(@SCmdEditFlipChildren), 'edit.flipChildren.all', 'edit.flipChildren.selected', '<',
     'edit.tabOrder', 'edit.creationOrder', 'edit.lockControls', 'designer.hideNonVisual', 'designer.revertToInherited', '-', 'designer.viewAsText'];
@@ -5504,6 +5509,11 @@ end;
 
 procedure TIdeShell.BuildPaletteMenu(APopup: TSCPopupMenu);
 begin
+  { d7studio's CompPopup: Add to Form (the chosen component, as a double click), Sort > }
+  APopup.AddItem(SRes(@SMenuAddToForm), procedure(ASender: TObject)
+    begin
+      PalettePlace(Palette, Palette.SelectedClass);
+    end).Enabled := Assigned(Palette.SelectedClass) and Assigned(LastDesign);
   var Sorting := APopup.AddSubmenu(SRes(@SPaletteSort));
   var Titles := [SRes(@SPaletteSortPalette), SRes(@SPaletteSortName), SRes(@SPaletteSortRecent),
     SRes(@SPaletteSortMostUsed)];
@@ -11826,6 +11836,22 @@ begin
       SendMessage(Shell.Handle, WM_RBUTTONUP, 0, InspectorParam);
       Pump;
       Check('inspector menu on the right button', InspectorMenuFor = 'inspector|' + SRes(@SMenuArrange), InspectorMenuFor);
+      var PaletteMenuFor := '';
+      UI.Forms.Queue(procedure
+        begin
+          if HasActivePopup and Assigned(Shell.PanelPopup) then
+            PaletteMenuFor := Shell.PanelPopupFor + '|' + Shell.PanelPopup.Items[0].Caption;
+          CloseAllBarPopups;
+        end);
+      var PaletteAt := Shell.Palette.PixelsToScreen(Point(60, 70));
+      var PaletteClient := PaletteAt;
+      Winapi.Windows.ScreenToClient(Shell.Handle, PaletteClient);
+      var PaletteParam := LPARAM(Word(PaletteClient.X) or (Cardinal(Word(PaletteClient.Y)) shl 16));
+      SendMessage(Shell.Handle, WM_RBUTTONDOWN, MK_RBUTTON, PaletteParam);
+      SendMessage(Shell.Handle, WM_RBUTTONUP, 0, PaletteParam);
+      Pump;
+      Check('palette menu on the right button (on its release)', PaletteMenuFor = 'palette|' + SRes(@SMenuAddToForm),
+        PaletteMenuFor);
       Check('project manager menu on the right button', (TreeMenuFor = 'project') and
         (TreeMenuFirst = SRes(@SMenuOpenItem)), TreeMenuFor + ' ' + TreeMenuFirst);
       { the breakpoints menu's Delete: off the list }
@@ -11838,7 +11864,7 @@ begin
         (Shell.DebugBreakpoints.Count = BreakpointsBefore) and (Shell.BreakpointList.Items.Count = BreakpointsBefore),
         Format('%d, listed %d, then %d', [BreakpointsBefore, ListedWithIt, Shell.BreakpointList.Items.Count]));
       Check('panel menus: own items, then docking', (Length(PanelMenuSeen) = 2) and
-        (PanelMenuSeen[0] = 'palette|' + SRes(@SPaletteSort) + '|' + SRes(@SDockClose)) and
+        (PanelMenuSeen[0] = 'palette|' + SRes(@SMenuAddToForm) + '|' + SRes(@SDockClose)) and
         (PanelMenuSeen[1] = 'errors|' + SRes(@SMenuViewSource) + '|' + SRes(@SDockClose)), string.Join('; ', PanelMenuSeen));
       Check('palette: click to place', Assigned(Placed) and (UI.Controls.TControl(Placed).Left = 120) and
         (UI.StdCtrls.TEdit(Placed).Text = 'Edit1') and (NewDesign.Designer.PlaceClass = nil), 'Edit1 at 120,200');

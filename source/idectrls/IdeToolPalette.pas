@@ -485,12 +485,10 @@ begin
   inherited;
   if IsScrollBarHit(AX, AY) then
     Exit;
-  if (AButton = mbRight) and Assigned(FOnMenu) then
-  begin
-    var At := ClientToScreen(Point(AX, AY));
-    FOnMenu(Self, At.X, At.Y);
+  { the right button: the row is chosen (the list's own MouseDown); the menu opens on its release (the context
+    menu path, as Windows does): the palette's dock panel shows its menu }
+  if AButton = mbRight then
     Exit;
-  end;
   if CanFocus and not Focused then
     SetFocus;
   var Index := RowAt(AY);

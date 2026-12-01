@@ -150,6 +150,7 @@ IdeStrings.SMenuEditWatch=&Edit Watch...
 IdeStrings.SMenuDeleteItem=&Delete
 IdeStrings.SMenuDeleteAll=De&lete All
 IdeStrings.SMenuItemProperties=P&roperties...
+IdeStrings.SMenuAddToForm=&Add to Form
 IdeStrings.SDialogOk=OK
 IdeStrings.SDialogCancel=Cancel
 IdeStrings.SAlignAcross=Horizontal

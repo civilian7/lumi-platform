@@ -814,7 +814,8 @@ begin
   DesignDir := PlatformDir + 'source\design';
   ToolsApiDir := PlatformDir + 'source\ToolsAPI';
   NetDir := PlatformDir + 'source\net';
-  WinDir := PlatformDir + 'source\rtl\win';
+  { the Delphi-named Windows units (Winapi.*), all in one folder }
+  WinDir := PlatformDir + 'source\rtl\winapi';
   ForceDirectories(LibDir);
   ForceDirectories(RedistDir);
   ClearDir(LibDir);

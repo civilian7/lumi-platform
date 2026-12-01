@@ -37,7 +37,7 @@ if ($Packages) {
   # The platform's packages come from their ppus in lib\win64 (lumi lib): their sources stay off the path,
   # or the SC profile's options would recompile them here and the packages would not match.
   $Ppc = Join-Path $Toolchain 'bin\x86_64-win64\ppcx64.exe'
-  $pkgRoots = @('vclcompat', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
+  $pkgRoots = @('vclcompat', 'rtl\winapi', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
   $pkgRoots += Get-ChildItem (Join-Path $Root 'source\sc') -Directory | Where-Object { $_.Name -notin 'lang' } | ForEach-Object FullName
   $pkgPaths = foreach ($r in $pkgRoots) {
     $r

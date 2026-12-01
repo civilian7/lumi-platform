@@ -1,4 +1,4 @@
-win32gen: 63 units, 7622 types, 5238 functions, 45602 constants, metadata 71.0.45-preview
+win32gen: 65 units, 7625 types, 5272 functions, 45615 constants, metadata 71.0.45-preview
 renamed type INITCOMMONCONTROLSEX -> INITCOMMONCONTROLSEX_ (a constant or function has the same name)
 renamed type VARCMP -> VARCMP_ (a constant or function has the same name)
 renamed type OLECREATE -> OLECREATE_ (a constant or function has the same name)
@@ -57,4 +57,4 @@ varargs skipped: AuthzInitializeObjectAccessAuditEvent
 varargs skipped: AuthzInitializeObjectAccessAuditEvent2
 varargs skipped: AuthzReportSecurityEvent
 varargs skipped: wsprintfW
-shared types (Win32.Core.Shell): Win32.Data.Xml.MsXml, Win32.Graphics.DirectComposition, Win32.Storage.FileSystem, Win32.System.Com, Win32.System.Com.StructuredStorage, Win32.System.Console, Win32.System.Ole, Win32.System.Search, Win32.System.SystemInformation, Win32.System.SystemServices, Win32.System.Threading, Win32.System.Variant, Win32.UI.Controls, Win32.UI.Controls.Dialogs, Win32.UI.Shell, Win32.UI.Shell.Common, Win32.UI.Shell.PropertiesSystem, Win32.UI.WindowsAndMessaging
+shared types (Win32.Core.Shell): Win32.Data.Xml.MsXml, Win32.Graphics.DirectComposition, Win32.Storage.FileSystem, Win32.System.Com, Win32.System.Com.StructuredStorage, Win32.System.Console, Win32.System.Diagnostics.Debug, Win32.System.Kernel, Win32.System.Ole, Win32.System.Search, Win32.System.SystemInformation, Win32.System.SystemServices, Win32.System.Threading, Win32.System.Variant, Win32.UI.Controls, Win32.UI.Controls.Dialogs, Win32.UI.Shell, Win32.UI.Shell.Common, Win32.UI.Shell.PropertiesSystem, Win32.UI.WindowsAndMessaging

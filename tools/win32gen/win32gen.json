@@ -49,7 +49,20 @@
     "Windows.Win32.System.Environment",
     "Windows.Win32.System.Console",
     "PrintWindow",
-    "MODIFIERKEYS_FLAGS"
+    "MODIFIERKEYS_FLAGS",
+    // what the RTL (source\rtl\fpc, through winrtl) calls; its ANSI routines call the A functions
+    "THREAD_ERROR_MODE",
+    "GetFileVersionInfoSizeA", "GetFileVersionInfoA", "GetFileVersionInfoSizeW", "GetFileVersionInfoW",
+    "VerQueryValueW", "VS_FIXEDFILEINFO", "FINDEX_INFO_LEVELS",
+    "CharLowerA", "CharLowerBuffA", "CharUpperA", "CharUpperBuffA", "CompareStringA", "CreateFileA",
+    "GetFileAttributesA", "GetTempFileNameA", "GetWindowsDirectoryA", "GetEnvironmentStrings",
+    "FreeEnvironmentStringsA", "GetDateFormatA", "EnumCalendarInfoA", "CreateMutexA", "CreateSemaphoreA",
+    "OpenMutexA", "OpenSemaphoreA", "MessageBeep", "WNetGetUniversalNameW", "FormatMessageW",
+    "PeekMessageW", "FlushInstructionCache",
+    "FileTimeToSystemTime", "SystemTimeToFileTime", "SystemTimeToTzSpecificLocalTime", "FileTimeToLocalFileTime",
+    "LocalFileTimeToFileTime", "SetErrorMode", "DosDateTimeToFileTime", "FileTimeToDosDateTime", "REMOTE_NAME_INFOW",
+    "UNIVERSAL_NAME_INFOW", "GetTimeZoneInformation", "GetDynamicTimeZoneInformation", "GetVersionExW",
+    "OSVERSIONINFOW", "GetModuleFileNameW", "GetModuleHandleW", "DeviceIoControl", "GetDiskFreeSpaceW", "GetLocaleInfoA", "GetLocaleInfoW", "CPINFO", "GetCPInfo", "STARTUPINFOW", "PROCESS_INFORMATION", "OutputDebugStringW"
   ],
   "exclude": [],
   // SDK macros (FAILED, LOWORD, MAKELPARAM, ...): written by hand, shipped with the generated units

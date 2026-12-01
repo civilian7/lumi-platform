@@ -7,7 +7,7 @@ package sceditor;
 
 requires
   rtl,
-  winapi,
+  rtlwin,
   ui,
   sc;
 

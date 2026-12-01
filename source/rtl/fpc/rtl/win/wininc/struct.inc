@@ -50,7 +50,17 @@ Const
   IMAGE_SIZEOF_SHORT_NAME = 8;
 
   type
-  {$I typshrdh.inc}
+  { the platform: sharedtypes declares these (Types and Win32.* alias them too): one type everywhere }
+  TArray4IntegerType = sharedtypes.TArray4IntegerType;
+  TSmallPoint = sharedtypes.TSmallPoint;
+  PSmallPoint = sharedtypes.PSmallPoint;
+  TSize = sharedtypes.TSize;
+  PSize = sharedtypes.PSize;
+  TPoint = sharedtypes.TPoint;
+  PPoint = sharedtypes.PPoint;
+  TSplitRectType = sharedtypes.TSplitRectType;
+  TRect = sharedtypes.TRect;
+  PRect = sharedtypes.PRect;
 
     { WARNING
       the variable argument list
@@ -435,10 +445,7 @@ Const
      Tbrowseinfo = BROWSEINFO deprecated;
      PBROWSEINFO = ^BROWSEINFO deprecated;
 
-     FILETIME = record
-          dwLowDateTime : DWORD;
-          dwHighDateTime : DWORD;
-       end;
+     FILETIME = sharedtypes.FILETIME;
      LPFILETIME = ^FILETIME;
      _FILETIME = FILETIME;
      TFILETIME = FILETIME;
@@ -4343,30 +4350,8 @@ Const
      TINPUTRECORD = INPUT_RECORD;
      PINPUTRECORD = ^INPUT_RECORD;
 
-     SYSTEMTIME = record
-          case integer of
-           1 : (
-             wYear : WORD;
-             wMonth : WORD;
-             wDayOfWeek : WORD;
-             wDay : WORD;
-             wHour : WORD;
-             wMinute : WORD;
-             wSecond : WORD;
-             wMilliseconds : WORD;
-               );
-           { Compatibility for FPC }
-           2 : (
-             Year : WORD;
-             Month : WORD;
-             DayOfWeek : WORD;
-             Day : WORD;
-             Hour : WORD;
-             Minute : WORD;
-             Second : WORD;
-             Millisecond : WORD;
-               );
-       end;
+     { the platform: sharedtypes declares it (the SDK's and FPC's field names), with Types and Win32.* }
+     SYSTEMTIME = sharedtypes.SYSTEMTIME;
      LPSYSTEMTIME = ^SYSTEMTIME;
      _SYSTEMTIME = SYSTEMTIME;
      TSYSTEMTIME = SYSTEMTIME;
@@ -10102,6 +10087,5 @@ type
        a.flag0:=(a.flag0 and not bm_DDEUP_fAckReq) or ((__fAckReq shl bp_DDEUP_fAckReq) and bm_DDEUP_fAckReq);
     end;
 
-  {$i typshrd.inc}
 {$endif read_implementation}
 

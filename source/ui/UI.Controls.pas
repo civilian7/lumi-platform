@@ -17,7 +17,7 @@ interface
 uses
   { first: the names of the units after it win (TColor is UI.Graphics') }
   System.UITypes, SysUtils, Classes, Types, Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.UI.Input.KeyboardAndMouse,
-  Win32.Graphics.Gdi, Win32.Graphics.Direct2D.Common, Win32.Graphics.Direct2D, Win32.System.Threading,
+  Win32.Graphics.Gdi, Win32.Graphics.Direct2D.Common, Win32.Graphics.Direct2D, Win32.System.Threading, Win32.System.Diagnostics.Debug,
   Win32.Macros, UI.Styles, UI.Graphics;
 
 
@@ -1078,6 +1078,9 @@ var
   HR: HRESULT;
 begin
   GetClientRect(FHandle, R);
+  { a target made for another window (the handle was made again): drawing there would leave this one blank }
+  if (FTarget <> nil) and (FTarget.GetHwnd <> FHandle) then
+    DiscardTarget;
   if FTarget = nil then
   begin
     FillChar(Props, SizeOf(Props), 0);
@@ -1087,8 +1090,14 @@ begin
     HProps.pixelSize.width := R.Right - R.Left;
     HProps.pixelSize.height := R.Bottom - R.Top;
     HProps.presentOptions := D2D1_PRESENT_OPTIONS_NONE;
-    if Failed(D2DFactory.CreateHwndRenderTarget(Props, HProps, FTarget)) then
+    HR := D2DFactory.CreateHwndRenderTarget(Props, HProps, FTarget);
+    if Failed(HR) then
+    begin
+      { nothing is drawn - say why where a debugger sees it (lumidbg's output events) }
+      OutputDebugStringW(PWideChar(UnicodeString(Format('UI.Controls: CreateHwndRenderTarget failed %.8x (%s %dx%d dpi %g)',
+        [Cardinal(HR), ClassName, HProps.pixelSize.width, HProps.pixelSize.height, Props.dpiX]))));
       Exit;
+    end;
     FCanvas.Attach(FTarget);
   end
   else
@@ -1114,6 +1123,8 @@ begin
   finally
     UIUnlock;
   end;
+  if Failed(HR) then
+    OutputDebugStringW(PWideChar(UnicodeString(Format('UI.Controls: EndDraw failed %.8x (%s)', [Cardinal(HR), ClassName]))));
   if HR = D2DERR_RECREATE_TARGET then
     DiscardTarget;
 end;

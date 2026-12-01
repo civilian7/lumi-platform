@@ -200,7 +200,7 @@ begin
   inherited Create(False);
 {$ifdef MSWINDOWS}
   { A pseudo handle would refer to the caller when this wrapper is used by another thread. }
-  If not DuplicateHandle(GetCurrentProcess, {$ifdef FPC_DOTTEDUNITS}WinApi.{$endif}Windows.GetCurrentThread, GetCurrentProcess,
+  If not DuplicateHandle(GetCurrentProcess, {$ifdef FPC_DOTTEDUNITS}WinApi.{$endif}winrtl.GetCurrentThread, GetCurrentProcess,
     @FHandle, 0, False, DUPLICATE_SAME_ACCESS) then
     raise EThread.CreateFmt(SThreadCreateError, [SysErrorMessage(GetLastError)]);
 {$endif}

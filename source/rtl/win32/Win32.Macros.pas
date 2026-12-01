@@ -5,10 +5,17 @@ unit Win32.Macros;
   file next to the generated units and puts it in the win32 package. Names and
   results follow the SDK headers (minwindef.h, winerror.h, windowsx.h). }
 
+{ part of the windows package, below the RTL: compiled with the RTL's options, so it says its mode }
+{$mode objfpc}{$H+}
+
 interface
 
 uses
   Win32.Foundation;
+
+const
+  { timezoneapi.h: GetTimeZoneInformation's failure }
+  TIME_ZONE_ID_INVALID = Cardinal($FFFFFFFF);
 
 function SUCCEEDED(hr: HRESULT): Boolean; inline;
 function FAILED(hr: HRESULT): Boolean; inline;

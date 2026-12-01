@@ -1326,29 +1326,9 @@
                     end;
 
 
-     PMessage = ^TMessage;
-     TMessage = record
-        msg      : UINT;
-        // Delphi docs say no filler here. Because next field is
-        // already 8 byte aligned in 64-bit?
-        case longint of
-          0: (
-              wParam : WPARAM;
-              lParam : LPARAM;
-              Result : LRESULT;
-             );
-          1: (
-              wParamlo,
-              wParamhi : HALFPARAM;  // Is there Windows type for half an w/lparam?
-              wParamFiller : TDwordFiller;
-              lParamlo,
-              lParamhi : HALFPARAM;
-              lParamFiller : TDwordFiller;
-              Resultlo,
-              Resulthi : HALFLRESULT;
-              ResultFiller : TDwordFiller;
-             );
-       end;
+     { the platform: sharedtypes declares it (classes takes it, Winapi.Messages passes it): one type }
+     PMessage = sharedtypes.PMessage;
+     TMessage = sharedtypes.TMessage;
 
     TWMSize = record
       Msg: UINT;

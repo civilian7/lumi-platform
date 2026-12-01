@@ -35,6 +35,10 @@ unit windows;
 
 interface
 
+{ the platform: the shared types (TPoint, TRect, ...) and FILETIME are sharedtypes' }
+uses
+  sharedtypes;
+
 {$define read_interface}
 {$undef read_implementation}
 

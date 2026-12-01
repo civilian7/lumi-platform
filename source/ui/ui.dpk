@@ -6,7 +6,7 @@ package ui;
 
 requires
   rtl,
-  winapi;
+  rtlwin;
 
 contains
   UI.Styles,

@@ -115,9 +115,11 @@ def roots(package):
 def import_units():
     tc = toolchain_ppus()
     units = [l.split('\t') for l in open(LIST, encoding='utf-8').read().splitlines() if l and not l.startswith('#')]
-    if os.path.isdir(TARGET):
+    # a file already here is the platform's (it may have been changed since: git has its history) and stays;
+    # import only adds what is missing. --fresh starts over from the toolchain's sources.
+    if '--fresh' in sys.argv and os.path.isdir(TARGET):
         shutil.rmtree(TARGET)
-    head = subprocess.run(['git', '-C', MOON, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+    head =subprocess.run(['git', '-C', MOON, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
     manifest = ['# FPC units brought into the platform by tools\\rtlimport (do not edit this list by hand)',
                 '# from MoonCompiler %s' % head]
     problems = []
@@ -135,8 +137,9 @@ def import_units():
         for rel in files:
             if rel not in copied:
                 dst = os.path.join(TARGET, rel)
-                os.makedirs(os.path.dirname(dst), exist_ok=True)
-                shutil.copy2(os.path.join(MOON, rel), dst)
+                if not os.path.exists(dst):
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    shutil.copy2(os.path.join(MOON, rel), dst)
                 copied.add(rel)
         manifest.append('%s\t%s\t%s' % (unit, package, ' '.join(files)))
     with open(os.path.join(TARGET, 'manifest.txt'), 'w', encoding='utf-8', newline='\n') as f:

@@ -68,7 +68,7 @@ uses
 {$ifdef FPC_USE_INTRINSICS}
   intrinsics,
 {$endif}
-  windows;
+  winrtl;
 {$ENDIF FPC_DOTTEDUNITS}
 
 { Also set FPC_USE_INTRINSICS for i386 and x86_64,

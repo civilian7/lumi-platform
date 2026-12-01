@@ -8,7 +8,7 @@ package idectrls;
 
 requires
   rtl,
-  winapi,
+  rtlwin,
   ui,
   sc;
 

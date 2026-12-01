@@ -7,7 +7,7 @@ package scextra;
 
 requires
   rtl,
-  winapi,
+  rtlwin,
   ui,
   sc,
   sceditor;

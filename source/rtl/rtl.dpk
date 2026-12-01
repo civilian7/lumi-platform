@@ -1,12 +1,15 @@
 package rtl;
 
-{ The RTL shared by every module of a platform application: one System, one
-  heap, one class registry. Run-only: linked with -FP, never installed.
+{ The RTL shared by every module of a platform application: one heap, one
+  class registry. Run-only: linked with -FP, never installed. What does not
+  depend on the system: the system's part (System itself, the Windows API) is
+  the rtlwin package below it (rtlwin.dpk; another system: its own package).
 
   Two layers:
-    FPC        System/ObjPas (always in), SysUtils, Classes, ... the language
-               runtime; Rtti and the generic collections, which reach into
-               System's internals and so must not be linked into another package.
+    FPC        SysUtils, Classes, ... the language runtime (FPC's sources,
+               source\rtl\fpc, calling Windows through rtlwin); Rtti and the
+               generic collections, which reach into System's internals and so
+               must not be linked into another package.
     Net        the platform's JSON and HTTP (source\net: Net.Json,
                Net.Http.Client, Net.Http.Server - SC's units). In this package for
                the same reason: they reach System's internals (thread variables).
@@ -17,8 +20,9 @@ package rtl;
 {$RUNONLY}
 {$I package.inc}
 
-{ system and objpas are part of every package already (the compiler loads
-  them first); naming them again is a duplicate. }
+requires
+  rtlwin;
+
 contains
   sysutils,
   { line information (-gl): a stack's addresses as file and line for the error window }
@@ -35,8 +39,6 @@ contains
   generics.defaults,
   generics.collections,
   math,
-  windows,
-  messages,
   syncobjs,
   system.threading,
   contnrs,

@@ -9,8 +9,10 @@ unit Winapi.Windows;
 
 interface
 
+{ sharedtypes, not Types: this unit is in the windows package, below the rtl (TRect and TPoint are
+  sharedtypes' there, the same types as Types') }
 uses
-  Types, export Windows;
+  sharedtypes, export Windows;
 
 { FPC's Windows declares the types RECT and POINT; Delphi's does not, so
   Delphi code that lists Winapi.Windows after System.Types still calls the
@@ -339,17 +341,24 @@ implementation
 
 function Rect(Left, Top, Right, Bottom: Integer): TRect;
 begin
-  Result := Types.Rect(Left, Top, Right, Bottom);
+  Result.Left := Left;
+  Result.Top := Top;
+  Result.Right := Right;
+  Result.Bottom := Bottom;
 end;
 
 function Rect(const TopLeft, BottomRight: TPoint): TRect;
 begin
-  Result := Types.Rect(TopLeft.X, TopLeft.Y, BottomRight.X, BottomRight.Y);
+  Result.Left := TopLeft.X;
+  Result.Top := TopLeft.Y;
+  Result.Right := BottomRight.X;
+  Result.Bottom := BottomRight.Y;
 end;
 
 function Point(X, Y: Integer): TPoint;
 begin
-  Result := Types.Point(X, Y);
+  Result.X := X;
+  Result.Y := Y;
 end;
 function InterlockedExchangePointer(var Target: Pointer; Value: Pointer): Pointer;
 begin

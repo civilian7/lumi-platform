@@ -393,7 +393,7 @@ uses
   Win32.UI.Shell, Win32.Security, Win32.System.DataExchange, Win32.Graphics.Dwm, Win32.System.Console, Win32.Storage.FileSystem, UI.CommandLine,
   Win32.UI.HiDpi, Win32.UI.Input, Win32.UI.Input.KeyboardAndMouse, Win32.UI.Accessibility, Win32.System.Com, Win32.System.Threading, Win32.Graphics.Gdi, Win32.Storage.Xps, Win32.System.LibraryLoader, Win32.System.Registry, Win32.Macros, UI.FormFile,
   UI.Automation,  { linked with every form: answers UI Automation clients }
-  Win32.UI.Controls, UI.Clipboard;
+  Win32.UI.Controls, Win32.System.Diagnostics.Debug, UI.Clipboard;
 
 resourcestring
   SErrorTitle = '오류';
@@ -1345,6 +1345,18 @@ begin
   if Assigned(F) then Result := F.Caption else Result := '';
 end;
 
+{ every pixel of a 32-bit picture the same colour (a capture that caught nothing) }
+function BitmapIsOneColour(APixels: PCardinal; ACount: Integer): Boolean;
+begin
+  Result := True;
+  if (APixels = nil) or (ACount <= 1) then
+    Exit;
+  var First := APixels^;
+  for var Index := 1 to ACount - 1 do
+    if PCardinal(PByte(APixels) + Index * SizeOf(Cardinal))^ <> First then
+      Exit(False);
+end;
+
 procedure TForm.SaveScreenshot(const AFileName: string);
 var
   Stage: string;
@@ -1380,7 +1392,31 @@ begin
   try
     { PW_CLIENTONLY or PW_RENDERFULLCONTENT: captures Direct2D content }
     Stage := 'print';
-    PrintWindow(FHandle, MemDC, PW_CLIENTONLY or PW_RENDERFULLCONTENT);
+    { Child windows (controls with a window of their own: the SC controls) present their drawing a little later
+      (posted paints, timers), and PrintWindow reads the composed surface: taken too early it showed the form's
+      own background only - one colour (the IDE on packages, never under a debugger: a race). So: everything
+      redrawn now, composed, captured; and while the picture is still a single colour, what is pending is
+      handled and it is taken again, for up to about two seconds. }
+    var Printed := False;
+    for var Attempt := 1 to 40 do
+    begin
+      RedrawWindow(FHandle, nil, 0, RDW_INVALIDATE or RDW_UPDATENOW or RDW_ALLCHILDREN);
+      DwmFlush;
+      Printed := PrintWindow(FHandle, MemDC, PW_CLIENTONLY or PW_RENDERFULLCONTENT);
+      if not Printed or (W * H = 0) or not BitmapIsOneColour(PCardinal(Bits), W * H) then
+        Break;
+      var Pending: MSG;
+      while PeekMessageW(Pending, 0, 0, 0, PM_REMOVE) do
+      begin
+        TranslateMessage(Pending);
+        DispatchMessageW(Pending);
+      end;
+      Sleep(50);
+    end;
+    { what a debugger sees when the picture stays blank (lumidbg's output events) }
+    if BitmapIsOneColour(PCardinal(Bits), W * H) then
+      OutputDebugStringW(PWideChar(UnicodeString(Format('UI.Forms: screenshot of %s is one colour (%dx%d printed=%s)',
+        [ClassName, W, H, BoolToStr(Printed, True)]))));
     Stage := 'write';
     Size := W * H * 4;
     FillChar(FH, SizeOf(FH), 0);

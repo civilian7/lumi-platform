@@ -86,7 +86,7 @@ uses
 {$ifdef darwin}
   ctypes, baseunix, dl,
 {$endif}
-  strings{$ifdef windows},windows{$endif windows};
+  strings{$ifdef windows},winrtl{$endif windows}; { the platform: winrtl, not FPC's windows unit }
 {$ENDIF FPC_DOTTEDUNITS}
 
 function ReadDebugLink(var e:TExeFile;var dbgfn:shortstring):boolean;

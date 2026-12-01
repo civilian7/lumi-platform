@@ -1130,7 +1130,7 @@ uses
 {$ELSE FPC_DOTTEDUNITS}
   Variants,
 {$ifdef USE_WINDOWS_UNIT}
-  Windows,
+  winrtl,
 {$endif}
 {$ifdef unix}
   BaseUnix,

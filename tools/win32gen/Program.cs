@@ -13,7 +13,8 @@
 //   match Microsoft's documentation; pointers are P<name>;
 // - handle and scalar typedefs are aliases of the same Pascal types FPC's
 //   Windows unit uses (HWND = NativeUInt, BOOL = LongBool, ...) and RECT/POINT/
-//   SIZE are Types.TRect/TPoint/TSize, so values pass between the two freely;
+//   SIZE are sharedtypes' TRect/TPoint/TSize (the windows package's unit that Types aliases), so values
+//   pass between them freely;
 // - pointer parameters become var/out/constref when the metadata says the
 //   pointer is a single, non-optional value; arrays and optional pointers
 //   stay pointers; [out] void** becomes an untyped out;
@@ -260,14 +261,14 @@ sealed class Gen
     // structures that are the RTL's own types
     static readonly Dictionary<string, string> StructMap = new(StringComparer.Ordinal)
     {
-        ["RECT"] = "TRect", ["POINT"] = "TPoint", ["SIZE"] = "TSize",
+        ["RECT"] = "TRect", ["POINT"] = "TPoint", ["SIZE"] = "TSize", ["FILETIME"] = "TFileTime", ["SYSTEMTIME"] = "TSystemTime", ["CRITICAL_SECTION"] = "TRTLCriticalSection", ["RTL_CRITICAL_SECTION"] = "TRTLCriticalSection",
     };
     // the RTL's interfaces
     static readonly Dictionary<string, string> InterfaceMap = new(StringComparer.Ordinal)
     {
         ["IUnknown"] = "IUnknown", ["IDispatch"] = "IDispatch",
         // one COM stream type: the RTL's (TStreamAdapter implements it), as in Delphi
-        ["IStream"] = "Types.IStream", ["ISequentialStream"] = "Types.ISequentialStream",
+        ["IStream"] = "sharedtypes.IStream", ["ISequentialStream"] = "sharedtypes.ISequentialStream",
     };
     // names the RTL already declares that must not be shadowed
     static readonly HashSet<string> SkipNames = new(StringComparer.OrdinalIgnoreCase) { "TRUE", "FALSE", "NULL", "HRESULT" };
@@ -295,7 +296,10 @@ sealed class Gen
         return n;
     }
 
-    static string Ident(string n) => Reserved.Contains(n) ? "&" + n : n;
+    // an SDK name that would hide a System routine in a unit that uses the bindings (the access right DELETE
+    // and Delete(S, I, N)): renamed with an underscore, as FPC's windows unit has it (_DELETE)
+    static readonly HashSet<string> RoutineClashes = new(StringComparer.OrdinalIgnoreCase) { "DELETE" };
+    static string Ident(string n) => RoutineClashes.Contains(n) ? "_" + n : Reserved.Contains(n) ? "&" + n : n;
 
     string UnitOf(string ns) => C.UnitPrefix + "." + (ns.StartsWith("Windows.Win32.") ? ns.Substring(14) : ns);
     string UnitOfType(TypeDefinitionHandle h) => UnitOf(M.Namespace(h));
@@ -474,13 +478,14 @@ sealed class Gen
     // pointer names the RTL already has, by base type
     static readonly Dictionary<string, string> RtlPointer = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Byte"] = "PByte", ["ShortInt"] = "PShortInt", ["Word"] = "PWord", ["SmallInt"] = "PSmallInt",
+        // a signed char pointer is text in the Windows API (the A functions' PCNZCH): PAnsiChar
+        ["Byte"] = "PByte", ["ShortInt"] = "PAnsiChar", ["Word"] = "PWord", ["SmallInt"] = "PSmallInt",
         ["Cardinal"] = "PCardinal", ["Integer"] = "PInteger", ["Int64"] = "PInt64", ["UInt64"] = "PUInt64",
         ["Single"] = "PSingle", ["Double"] = "PDouble", ["NativeInt"] = "PNativeInt", ["NativeUInt"] = "PNativeUInt",
         ["Pointer"] = "PPointer", ["WideChar"] = "PWideChar", ["AnsiChar"] = "PAnsiChar", ["Boolean"] = "PBoolean",
         ["PWideChar"] = "PPWideChar", ["PAnsiChar"] = "PPAnsiChar", ["PPointer"] = "PPPointer", ["TGUID"] = "PGUID",
         ["LongBool"] = "PLongBool", ["ByteBool"] = "PByteBool", ["LongInt"] = "PLongint",
-        ["TRect"] = "PRect", ["TPoint"] = "PPoint", ["TSize"] = "PSize", ["PByte"] = "PPByte", ["PDouble"] = "PPDouble",
+        ["TRect"] = "PRect", ["TPoint"] = "PPoint", ["TSize"] = "PSize", ["TFileTime"] = "PFileTime", ["TSystemTime"] = "PSystemTime", ["TRTLCriticalSection"] = "PRTLCriticalSection", ["PByte"] = "PPByte", ["PDouble"] = "PPDouble",
         ["IUnknown"] = "PUnknown",
     };
 
@@ -877,7 +882,7 @@ sealed class Gen
                     var ft = f.DecodeSignature(M.P, null);
                     string target;
                     // handles: the same type as FPC's THandle, whatever the metadata says underneath
-                    if (name.StartsWith("H") && ((ft is PrimTy pt && pt.Code is PrimitiveTypeCode.IntPtr or PrimitiveTypeCode.UIntPtr) || ft is PtrTy)) target = "NativeUInt";
+                    if (name.StartsWith("H") && ((ft is PrimTy pt && pt.Code is PrimitiveTypeCode.IntPtr or PrimitiveTypeCode.UIntPtr) || ft is PtrTy)) target = name is "HANDLE" or "HMODULE" or "HINSTANCE" ? "THandle" : "NativeUInt"; // THandle: System's (QWord), as FPC's windows unit has it - one type with the RTL's HMODULE
                     else target = Pas(ft, unit);
                     var deps = new HashSet<string>(); Deps(ft, u.TypeUses);
                     u.Aliases.Add((name, $"  {Ident(name)} = {target};", deps));
@@ -905,7 +910,16 @@ sealed class Gen
             case Kind.Struct:
             case Kind.Union:
                 {
-                    if (StructMap.ContainsKey(name)) { u.TypeUses.Add("Types"); return; }
+                    if (StructMap.TryGetValue(name, out var mapped))
+                    {
+                        // the RTL's own type, under the SDK's name too (CRITICAL_SECTION = TRTLCriticalSection) - but not
+                        // RECT, POINT, SIZE: those would hide Types' Rect(), Point(), Size() functions (Delphi's
+                        // Winapi.Windows has no such types either)
+                        u.TypeUses.Add("sharedtypes");
+                        if (name is not ("RECT" or "POINT" or "SIZE") && Claim(u, name, "struct"))
+                            u.Aliases.Add((name, $"  {Ident(name)} = {mapped};", new()));
+                        return;
+                    }
                     if (!Claim(u, name, "struct")) return;
                     var sb = new StringBuilder();
                     var valueDeps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1188,7 +1202,7 @@ sealed class Gen
                 var s = M.AttrArgs(ca)[0].Value as string;
                 if (s != null && !IsRecord(ft) && long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var iv))
                 {
-                    bool unsignedTarget = pasType is "NativeUInt" or "Cardinal" or "UInt64" or "Word" or "Byte" or "PWideChar" or "PAnsiChar" or "Pointer"
+                    bool unsignedTarget = pasType is "NativeUInt" or "THandle" or "Cardinal" or "UInt64" or "Word" or "Byte" or "PWideChar" or "PAnsiChar" or "Pointer"
                         || (ft is NamedTy nt2 && !nt2.Def.IsNil && M.KindOf(nt2.Def) == Kind.Typedef && UnsignedTypedef(nt2.Def));
                     var lit = iv < 0 && unsignedTarget ? "$" + unchecked((ulong)iv).ToString("X16") : iv.ToString(CultureInfo.InvariantCulture);
                     text = $"{pasType}({lit})";
@@ -1207,7 +1221,7 @@ sealed class Gen
     bool UnsignedTypedef(TypeDefinitionHandle h)
     {
         var name = NameOf(h);
-        if (TypedefMap.TryGetValue(name, out var m)) return m is "NativeUInt" or "PWideChar" or "PAnsiChar";
+        if (TypedefMap.TryGetValue(name, out var m)) return m is "NativeUInt" or "THandle" or "PWideChar" or "PAnsiChar";
         var f = R.GetTypeDefinition(h).GetFields().Select(fh => R.GetFieldDefinition(fh)).First(x => (x.Attributes & FieldAttributes.Static) == 0);
         var ft = f.DecodeSignature(M.P, null);
         if (ft is PrimTy p) return p.Code is PrimitiveTypeCode.UIntPtr or PrimitiveTypeCode.UInt32 or PrimitiveTypeCode.UInt64 or PrimitiveTypeCode.UInt16 or PrimitiveTypeCode.Byte
@@ -1300,8 +1314,8 @@ sealed class Gen
         // keeps its constants and functions and re-exports its types as aliases of the
         // shared ones, so `uses Win32.UI.WindowsAndMessaging` still gives MSG and HWND.
         foreach (var u in units.Values)
-            foreach (var s in new[] { u.Uses, u.TypeUses }) { s.Remove(u.Name); s.Add(TypesUnit); s.Add("Types"); s.Remove(""); }
-        foreach (var u in units.Values) { u.TypeUses.Remove(TypesUnit); u.TypeUses.Remove("Types"); }
+            foreach (var s in new[] { u.Uses, u.TypeUses }) { s.Remove(u.Name); s.Add(TypesUnit); s.Add("sharedtypes"); s.Remove(""); }
+        foreach (var u in units.Values) { u.TypeUses.Remove(TypesUnit); u.TypeUses.Remove("sharedtypes"); }
         var sccs = Tarjan(units.Keys.ToList(), n => units[n].Uses.Concat(units[n].TypeUses).Where(units.ContainsKey));
         var merged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // member -> shared unit
         var final = new Dictionary<string, UnitText>(StringComparer.OrdinalIgnoreCase);
@@ -1311,7 +1325,7 @@ sealed class Gen
         {
             var head = scc.OrderBy(n => n.Length).ThenBy(n => n, StringComparer.Ordinal).First();
             var core = new UnitText { Name = C.UnitPrefix + ".Core." + head.Substring(head.LastIndexOf('.') + 1) };
-            core.Uses.Add(TypesUnit); core.Uses.Add("Types");
+            core.Uses.Add(TypesUnit); core.Uses.Add("sharedtypes");
             final[core.Name] = core;
             report.AppendLine($"shared types ({core.Name}): " + string.Join(", ", scc.OrderBy(n => n, StringComparer.Ordinal)));
             foreach (var n in scc)
@@ -1346,12 +1360,17 @@ sealed class Gen
         foreach (var u in final.Values)
         {
             var uses = u.Uses.Where(x => !x.Equals(u.Name, StringComparison.OrdinalIgnoreCase))
-                .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x == "Types" ? "" : x, StringComparer.Ordinal).ToList();
+                .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x == "sharedtypes" ? "" : x, StringComparer.Ordinal).ToList();
             var sb = new StringBuilder();
             sb.AppendLine($"unit {u.Name};");
             sb.AppendLine();
             sb.AppendLine($"{{ Generated by win32gen from Microsoft.Windows.SDK.Win32Metadata {Version}.");
             sb.AppendLine($"  Do not edit: change tools\\win32gen\\win32gen.json and run tools\\win32gen. }}");
+            sb.AppendLine();
+            // the bindings are part of the RTL (the rtl package): compiled with the RTL's options, not the
+            // platform's unleashed profile, so they say their own mode
+            sb.AppendLine("{$mode objfpc}{$H+}");
+            sb.AppendLine("{$modeswitch advancedrecords}");
             sb.AppendLine();
             sb.AppendLine("interface");
             sb.AppendLine();
@@ -1392,23 +1411,12 @@ sealed class Gen
             order.Add(Path.GetFileNameWithoutExtension(src));
         }
         File.WriteAllLines(Path.Combine(outDir, "units.txt"), order);
-        // the package: declarations only, so modules import from Windows only what they call
-        var dpk = new StringBuilder();
-        // the package is winapi (Delphi's namespace for the Windows API): winapi100.fpl
-        dpk.AppendLine("package winapi;");
-        dpk.AppendLine();
-        dpk.AppendLine($"{{ Generated by win32gen: Windows API bindings ({Version}). }}");
-        dpk.AppendLine("{$RUNONLY}");
-        dpk.AppendLine("{$I package.inc}");
-        dpk.AppendLine();
-        dpk.AppendLine("requires");
-        dpk.AppendLine("  rtl;");
-        dpk.AppendLine();
-        dpk.AppendLine("contains");
-        dpk.AppendLine("  " + string.Join(",\n  ", order) + ";");
-        dpk.AppendLine();
-        dpk.AppendLine("end.");
-        File.WriteAllText(Path.Combine(outDir, "winapi.dpk"), dpk.ToString().Replace("\r\n", "\n").Replace("\n", "\r\n"), new UTF8Encoding(false));
+        // the units are part of the rtl package (as Delphi's rtl holds Winapi.*): its contains list includes
+        // this fragment, in dependency order
+        File.WriteAllText(Path.Combine(outDir, "win32.inc"), "{ Generated by win32gen: the Windows API bindings rtl.dpk contains }\r\n  " +
+            string.Join(",\r\n  ", order) + "\r\n");
+        var oldDpk = Path.Combine(outDir, "winapi.dpk");
+        if (File.Exists(oldDpk)) File.Delete(oldDpk);
         nTypes -= reexports;
         var head2 = $"win32gen: {final.Count} units, {nTypes} types, {nFuncs} functions, {nConsts} constants, metadata {Version}";
         File.WriteAllText(Path.Combine(outDir, "win32gen.report.txt"), head2 + "\r\n" + report.ToString().Replace("\r\n", "\n").Replace("\n", "\r\n"));

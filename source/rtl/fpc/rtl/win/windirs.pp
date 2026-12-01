@@ -240,7 +240,7 @@ uses
   WinApi.Windows;
 {$ELSE FPC_DOTTEDUNITS}
 uses
-  Windows;
+  winrtl;
 {$ENDIF FPC_DOTTEDUNITS}
 
 type

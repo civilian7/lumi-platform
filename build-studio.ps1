@@ -23,9 +23,10 @@ $roots = @('vclcompat', 'net', 'ui', 'data', 'rtl', 'ToolsAPI', 'design', 'idect
 $roots += Get-ChildItem (Join-Path $Root 'source\sc') -Directory | Where-Object { $_.Name -notin 'lang' } | ForEach-Object FullName
 $dirs = foreach ($r in $roots) {
   $r
-  # source\rtl\fpc: the FPC units are built by lumi lib with their own options (lib\win64\fpc, static.cfg);
-  # their sources on this path would be recompiled here with the SC profile's
-  Get-ChildItem $r -Recurse -Directory | Where-Object { $_.FullName -notmatch '\\(Highlighters|res|lang|data|tools)(\\|$)' -and $_.FullName -notmatch '\\rtl\\fpc(\\|$)' } | ForEach-Object FullName
+  # source\rtl\fpc and source\rtl\win32: the FPC units and the Windows API bindings are built by lumi lib
+  # with their own options (lib\win64\fpc, static.cfg); their sources on this path would be recompiled here
+  # with the SC profile's
+  Get-ChildItem $r -Recurse -Directory | Where-Object { $_.FullName -notmatch '\\(Highlighters|res|lang|data|tools)(\\|$)' -and $_.FullName -notmatch '\\rtl\\(fpc|win32)(\\|$)' } | ForEach-Object FullName
 }
 # a fresh folder each time: an old ppu of the pinned memory manager crashes the compiler
 if (Test-Path $Out) { Remove-Item $Out -Recurse -Force }
@@ -61,7 +62,7 @@ if ($Packages) {
   Set-Content $driver "unit studio_all;`n`ninterface`n`nuses`n$(($contained | ForEach-Object { "  $_" }) -join ",`n");`n`nimplementation`n`nend." -Encoding utf8
   $steps = @(, @{ What = 'units'; Args = @($driver) })
   $steps += $studioPackages | ForEach-Object { @{ What = $_.Name; Args = @("-WB$($_.Base)", (Join-Path $Root $_.File)) } }
-  $steps += @{ What = 'program'; Args = @('-FPrtl', '-FPwinapi', '-FPui', '-FPdata') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
+  $steps += @{ What = 'program'; Args = @('-FPrtlwin', '-FPrtl', '-FPui', '-FPdata') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
   $log = @()
   foreach ($step in $steps) {
     $log = & $Ppc @common @($step.Args) 2>&1 | ForEach-Object { "$_" }
@@ -95,7 +96,9 @@ function Install-RuntimeData([string]$Dir) {
   Copy-Item (Join-Path $Root 'source\ide\data\welcome.json') (Join-Path $Dir 'data\welcome.json') -Force
   Copy-Item (Join-Path $Root 'source\ide\data\templates.json') (Join-Path $Dir 'data\templates.json') -Force
   $highlighters = Join-Path $Dir 'Highlighters'
-  if (-not (Test-Path $highlighters)) { Copy-Item (Join-Path $Root 'source\sc\TextEditor\Highlighters') $highlighters -Recurse }
+  # kept up to date (a new syntax definition, Lumi Form.json, has to reach a folder made before it)
+  New-Item -ItemType Directory -Force $highlighters | Out-Null
+  Copy-Item (Join-Path $Root 'source\sc\TextEditor\Highlighters\*') $highlighters -Recurse -Force
 }
 
 if ($Studio) {

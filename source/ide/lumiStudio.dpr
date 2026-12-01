@@ -3636,13 +3636,14 @@ end;
 { the editor's syntax highlighter for a file (a name in Highlighters, without .json), '' for plain text }
 function HighlighterFor(const AFileName: string): string;
 const
-  Kinds: array[0..23] of array[0..1] of string = (
+  Kinds: array[0..24] of array[0..1] of string = (
     ('.pas', 'Object Pascal'), ('.dpr', 'Object Pascal'), ('.dpk', 'Object Pascal'), ('.inc', 'Object Pascal'),
     ('.lpr', 'Object Pascal'), ('.pp', 'Object Pascal'), ('.dfm', 'Delphi Form Module'), ('.css', 'CSS'),
     ('.json', 'JSON'), ('.md', 'Markdown'), ('.diff', 'Diff'), ('.patch', 'Diff'), ('.xml', 'XML'),
     ('.dproj', 'XML'), ('.html', 'HTML with Scripts'), ('.htm', 'HTML with Scripts'), ('.ini', 'INI'),
     ('.bat', 'Batch'), ('.cmd', 'Batch'), ('.ps1', 'PowerShell'), ('.py', 'Python'), ('.js', 'JavaScript'),
-    ('.sql', 'SQL - Standard'), ('.yaml', 'YAML'));
+    ('.sql', 'SQL - Standard'), ('.yaml', 'YAML'),
+    ('.form', 'Lumi Form'));
 begin
   Result := '';
   var Extension := LowerCase(ExtractFileExt(AFileName));
@@ -10944,6 +10945,9 @@ begin
       Shell.OpenFile(SheetFile);
       var Sheet := Shell.ActiveEditor;
       var SheetColored := Assigned(Sheet) and Assigned(Sheet.Highlighter) and Sheet.Highlighter.Loaded;
+      { and the platform's form text (.form: its own highlighter, Highlighters\Lumi Form.json) }
+      Check('form text highlighting', (HighlighterFor('Main.form') = 'Lumi Form') and
+        FileExists(ExtractFilePath(ParamStr(0)) + 'Highlighters\Lumi Form.json'), HighlighterFor('Main.form'));
       Check('style sheet highlighting', (HighlighterFor(SheetFile) = 'CSS') and SheetColored and
         FileExists(ExtractFilePath(ParamStr(0)) + 'Highlighters\CSS.json'),
         if SheetColored then 'loaded' else 'not loaded');

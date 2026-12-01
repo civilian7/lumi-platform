@@ -11,7 +11,7 @@ package sc;
 
 requires
   rtl,
-  winapi,
+  rtlwin,
   ui;
 
 contains

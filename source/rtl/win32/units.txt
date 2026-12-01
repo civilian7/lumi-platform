@@ -2,8 +2,6 @@ Win32.Types
 Win32.Foundation
 Win32.Graphics.Gdi
 Win32.System.Search.Common
-Win32.System.Diagnostics.Debug
-Win32.System.Kernel
 Win32.Security
 Win32.Security.Cryptography
 Win32.UI.Input.Pointer
@@ -47,11 +45,15 @@ Win32.Storage.FileSystem
 Win32.System.Com.Urlmon
 Win32.System.Console
 Win32.System.DataExchange
+Win32.System.Diagnostics.Debug
 Win32.System.Environment
+Win32.System.Kernel
 Win32.System.LibraryLoader
 Win32.System.Search
 Win32.System.SystemInformation
 Win32.System.SystemServices
+Win32.System.Time
+Win32.System.WindowsProgramming
 Win32.UI.Accessibility
 Win32.UI.Controls.Dialogs
 Win32.UI.HiDpi

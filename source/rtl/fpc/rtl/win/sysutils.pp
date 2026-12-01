@@ -41,7 +41,7 @@ uses
   WinApi.Windows;
 {$ELSE FPC_DOTTEDUNITS}
 uses
-  windows;
+  winrtl; { the platform: the Windows API from its Win32.* bindings, not FPCs windows unit }
 {$ENDIF FPC_DOTTEDUNITS}
 
 {$DEFINE HAS_SLEEP}
@@ -58,7 +58,7 @@ uses
 
 {$DEFINE HAS_INVALIDHANDLE}
 const
-  INVALID_HANDLE_VALUE = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.INVALID_HANDLE_VALUE;
+  INVALID_HANDLE_VALUE = winrtl.INVALID_HANDLE_VALUE;
 
 // this target has an fileflush implementation, don't include dummy
 {$DEFINE SYSUTILS_HAS_FILEFLUSH_IMPL}
@@ -74,7 +74,7 @@ const
 {$i sysutilh.inc}
 
 type
-  TSystemTime = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.TSystemTime;
+  TSystemTime = winrtl.TSystemTime;
 
   EWin32Error = class(Exception)
   public
@@ -99,7 +99,7 @@ var
 {$ifdef UNICODERTL}
 var
   GetDiskFreeSpaceEx: function(Directory: PWideChar; var FreeAvailable, TotalSpace: TLargeInteger;
-    TotalFree: PLargeInteger): BOOL; stdcall = @{$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.GetDiskFreeSpaceExW;
+    TotalFree: PLargeInteger): BOOL; stdcall = @winrtl.GetDiskFreeSpaceExW;
 {$endif}
 { Compatibility with Delphi }
 function Win32Check(res:boolean):boolean;inline;
@@ -413,7 +413,7 @@ function ConvertEraString(Count ,Year,Month,Day : integer) : string; forward;
 function GetTempFileName(Dir,Prefix: PAnsiChar; uUnique: DWORD; TempFileName: PAnsiChar):DWORD;
 
 begin
-  Result:= {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.GetTempFileNameA(Dir,Prefix,uUnique,TempFileName);
+  Result:= winrtl.GetTempFileNameA(Dir,Prefix,uUnique,TempFileName);
 end;
 
 
@@ -603,7 +603,7 @@ begin
   Handle := FindFirstFileW(Pwidechar(FileName), FindData);
   if Handle <> INVALID_HANDLE_VALUE then
     begin
-      {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.FindClose(Handle);
+      winrtl.FindClose(Handle);
       if (FindData.dwFileAttributes and FILE_ATTRIBUTE_DIRECTORY) = 0 then
         If WinToDosTime(FindData.ftLastWriteTime,tmpdtime) then
           begin
@@ -739,7 +739,7 @@ const
                 FindExSearchNameMatch, Nil, 0);
     Result := Handle <> INVALID_HANDLE_VALUE;
     if Result then begin
-      {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.FindClose(Handle);
+      winrtl.FindClose(Handle);
       Result := (FindData.dwFileAttributes and FILE_ATTRIBUTE_DIRECTORY) = CDirAttributes[CheckDir];
     end;
   end;
@@ -818,7 +818,7 @@ Procedure InternalFindClose (var Handle: THandle; var FindData: TFindData);
 begin
    if Handle <> INVALID_HANDLE_VALUE then
     begin
-    {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.FindClose(Handle);
+    winrtl.FindClose(Handle);
     Handle:=INVALID_HANDLE_VALUE;
     end;
 end;
@@ -1082,7 +1082,7 @@ end;
 
 Function DeleteFile (Const FileName : UnicodeString) : Boolean;
 begin
-  Result:={$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.DeleteFileW(PWidechar(FileName));
+  Result:=winrtl.DeleteFileW(PWidechar(FileName));
 end;
 
 
@@ -1181,12 +1181,12 @@ end;
 
 Procedure GetLocalTime(var SystemTime: TSystemTime);
 begin
-  {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}windows.Getlocaltime(SystemTime);
+  winrtl.Getlocaltime(SystemTime);
 end;
 
 function GetUniversalTime(var SystemTime: TSystemTime): Boolean;
 begin
-  {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}windows.GetSystemTime(SystemTime);
+  winrtl.GetSystemTime(SystemTime);
   Result:=True;
 end;
 
@@ -1214,7 +1214,7 @@ end;
 
 function GetTickCount: LongWord;
 begin
-  Result := {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.GetTickCount;
+  Result := winrtl.GetTickCount;
 end;
 
 
@@ -1232,7 +1232,7 @@ begin
   if Assigned(WinGetTickCount64) then
     Exit(WinGetTickCount64());
 {$ENDIF}
-    Result := {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.GetTickCount;
+    Result := winrtl.GetTickCount;
 end;
 
 
@@ -1422,7 +1422,7 @@ procedure GetLocaleFormatSettings(LCID: Integer; var FormatSettings: TFormatSett
   end;
 var
   HF  : Shortstring;
-  LID : {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.LCID;
+  LID : winrtl.LCID;
   I,Day : longint;
 begin
   LID := LCID;
@@ -1806,7 +1806,7 @@ end;
 Procedure Sleep(Milliseconds : Cardinal);
 
 begin
-  {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.Sleep(MilliSeconds)
+  winrtl.Sleep(MilliSeconds)
 end;
 
 Function GetLastOSError : Integer;

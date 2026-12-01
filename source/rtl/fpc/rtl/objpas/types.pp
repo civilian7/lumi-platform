@@ -19,7 +19,13 @@ unit Types;
   interface
 {$modeswitch advancedrecords}
 {$modeswitch class}
-{$if defined(win32) or defined(win64) or defined(wince)}
+{ The platform: on Windows the shared types (TPoint, TRect, TSize, TSmallPoint, FILETIME, the COM stream
+  interfaces) are sharedtypes' - the windows package's, below this rtl - not the windows unit's, so the RTL needs
+  no Windows binding of FPC's and the types are one type everywhere (Types, windows, Win32.*). }
+{$if defined(win32) or defined(win64)}
+    uses
+       sharedtypes;
+{$elseif defined(wince)}
     uses
        {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows;
 {$elseif defined(win16)}
@@ -29,7 +35,8 @@ unit Types;
 
 {$if defined(win32) or defined(win64)}
 const
-  RT_RCDATA =  {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.RT_RCDATA deprecated 'Use Windows.RT_RCDATA instead';
+  { MAKEINTRESOURCE(10), as Delphi's System.Types declares it }
+  RT_RCDATA = PChar(10) deprecated 'Use Windows.RT_RCDATA instead';
 {$elseif defined(win16)}
 const
   RT_RCDATA =  {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}WinTypes.RT_RCDATA deprecated 'Use WinTypes.RT_RCDATA instead';
@@ -166,21 +173,21 @@ type
 {$endif}
 
 {$if defined(win32) or defined(win64) or defined(wince)}
-  TArray4IntegerType = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.TArray4IntegerType;
-  TSmallPoint = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.TSmallPoint;
-  PSmallPoint = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.PSmallPoint;
+  TArray4IntegerType = sharedtypes.TArray4IntegerType;
+  TSmallPoint = sharedtypes.TSmallPoint;
+  PSmallPoint = sharedtypes.PSmallPoint;
 
-  TSize  = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.TSize;
-  TagSize  = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.tagSize deprecated;
-  PSize  = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.PSize;
+  TSize  = sharedtypes.TSize;
+  TagSize  = sharedtypes.TSize deprecated;
+  PSize  = sharedtypes.PSize;
 
-  TPoint = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.TPoint;
-  TagPoint = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.TagPoint deprecated;
-  PPoint = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.PPoint;
+  TPoint = sharedtypes.TPoint;
+  TagPoint = sharedtypes.TPoint deprecated;
+  PPoint = sharedtypes.PPoint;
 
-  TRect  = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.TRect;
-  PRect  = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.PRect;
-  TSplitRectType = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.TSplitRectType;
+  TRect  = sharedtypes.TRect;
+  PRect  = sharedtypes.PRect;
+  TSplitRectType = sharedtypes.TSplitRectType;
 const
   srLeft = TSplitRectType.srLeft;
   srRight = TSplitRectType.srRight;
@@ -505,13 +512,20 @@ type
   PFileTime = ^TFileTime;
 {$else}
 type
-  PCLSID    = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.PCLSID;
-  TCLSID    = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.CLSID;
-  TFiletime = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.TFileTime;
-  Filetime  = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.FileTime;
-  PFiletime = {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.PFileTime;
+  PCLSID    = sharedtypes.PCLSID;
+  TCLSID    = sharedtypes.TCLSID;
+  TFiletime = sharedtypes.TFileTime;
+  Filetime  = sharedtypes.FILETIME;
+  PFiletime = sharedtypes.PFileTime;
 {$endif Windows}
 
+{$if defined(win32) or defined(win64)}
+type
+  tagSTATSTG = sharedtypes.tagSTATSTG;
+  TStatStg = sharedtypes.TStatStg;
+  STATSTG = sharedtypes.STATSTG;
+  PStatStg = sharedtypes.PStatStg;
+{$else}
 type
   tagSTATSTG = record
      pwcsName      : POleStr;
@@ -530,12 +544,19 @@ type
   STATSTG = TStatStg;
   PStatStg = ^TStatStg;
 
+{$endif}
+
+type
   { classes depends on these interfaces, we can't use the activex unit in classes though }
   IClassFactory = Interface(IUnknown) ['{00000001-0000-0000-C000-000000000046}']
      Function CreateInstance(Const unkOuter : IUnknown;Const riid : TGUID;Out vObject) : HResult;StdCall;
      Function LockServer(fLock : LongBool) : HResult;StdCall;
   End;
 
+{$if defined(win32) or defined(win64)}
+  ISequentialStream = sharedtypes.ISequentialStream;
+  IStream = sharedtypes.IStream;
+{$else}
   ISequentialStream = interface(IUnknown)
      ['{0c733a30-2a1c-11ce-ade5-00aa0044773d}']
      function Read(pv : Pointer;cb : DWORD;pcbRead : PDWORD) : HRESULT;stdcall;
@@ -553,6 +574,8 @@ type
      Function Stat(out statstg : TStatStg;grfStatFlag : DWORD) : HRESULT;stdcall;
      function Clone(out stm : IStream) : HRESULT;stdcall;
   end;
+
+{$endif}
 
   { TScoped }
   generic TScoped<T:class> = record

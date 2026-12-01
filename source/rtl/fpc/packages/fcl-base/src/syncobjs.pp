@@ -431,7 +431,7 @@ implementation
 {$IFDEF FPC_DOTTEDUNITS}
 uses WinApi.Windows;
 {$ELSE}
-uses Windows;
+uses winrtl; { the platform: winrtl, not FPC's windows unit }
 {$ENDIF}
 {$endif}
 
@@ -601,7 +601,7 @@ begin
     raise ESyncObjectException.CreateFmt(SErrEventMaxObjects, [MAXIMUM_WAIT_OBJECTS]);
 
   for HandleIndex := 0 to Len - 1 do
-    WOHandles[HandleIndex] := {$IFDEF FPC_DOTTEDUNITS}WinApi.{$ENDIF}Windows.HANDLE(HandleObjs[HandleIndex].Handle);
+    WOHandles[HandleIndex] := winrtl.HANDLE(HandleObjs[HandleIndex].Handle);
 
   // what about UseCOMWait?
   if UseCOMWait Then

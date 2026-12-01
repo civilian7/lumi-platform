@@ -92,7 +92,7 @@ resourcestring
   SSurroundWith = '둘러싸기:';
   SMacroRecord = '매크로 기록 시작/끝 (Shift+Ctrl+R)';
   SMacroPlay = '매크로 재생 (Shift+Ctrl+P)';
-  SQuickFix = '빠른 수정 (Alt+Enter)';
+  SQuickFix = '빠른 수정(&Q)';
   SQuickFixUses = 'uses 에 %s 넣기';
   SPanelErrorCounts = ' (오류 %d, 경고 %d)';
   SToolTitle = '제목';
@@ -150,6 +150,8 @@ resourcestring
   SViewAsText = '텍스트로 보기(&X)';
   SMenuControl = '컨트롤(&C)';
   SMenuPosition = '위치(&P)';
+  SMenuGoTo = '이동(&T)';
+  SMenuSurround = '둘러싸기(&W)';
   SDialogOk = '확인';
   SDialogCancel = '취소';
   SAlignAcross = '가로';
@@ -228,7 +230,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..193] of TSCResStringItem = (
+  IdeStringItems: array[0..195] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -363,6 +365,8 @@ const
     (Res: @SViewAsText; Name: 'SViewAsText'),
     (Res: @SMenuControl; Name: 'SMenuControl'),
     (Res: @SMenuPosition; Name: 'SMenuPosition'),
+    (Res: @SMenuGoTo; Name: 'SMenuGoTo'),
+    (Res: @SMenuSurround; Name: 'SMenuSurround'),
     (Res: @SDialogOk; Name: 'SDialogOk'),
     (Res: @SDialogCancel; Name: 'SDialogCancel'),
     (Res: @SAlignAcross; Name: 'SAlignAcross'),

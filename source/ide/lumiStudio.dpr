@@ -658,6 +658,13 @@ type
     { Delphi's designer menu (right button): Edit, Control, Position, Flip Children, Tab Order, Lock
       Controls, View as Text - the same commands as the Edit menu }
     procedure DesignContextMenu(AScreenX, AScreenY: Integer);
+    { a menu's items from a layout (DesignMenuLayout's form): command ids (a command it does not have is left
+      out; one that cannot run now is grey), '-' a separator, '>Name' a submenu until '<' }
+    procedure AddCommandItems(APopup: TSCPopupMenu; const ALayout: TArray<string>);
+    { the code editor's menu (Delphi's, d7studio's EditorLocalMenu): the debugger's items first while a program
+      is debugged }
+    function EditorMenuLayout: TArray<string>;
+    procedure EditorContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
     { the designer menu's items, for the menu and for tests: command ids, '-' a separator, '>Name' a
       submenu begins, '<' it ends }
     function DesignMenuLayout: TArray<string>;
@@ -758,6 +765,8 @@ type
     DesignPopup: TSCPopupMenu;
     { where it was asked for (screen pixels): a test checks the designer's point against the press }
     DesignPopupAt: TPoint;
+    { the editor menu shown last (freed with the next) }
+    EditorPopup: TSCPopupMenu;
     { the panels' own menu items, by panel id }
     PanelMenuIds: TArray<string>;
     PanelMenuBuilds: TArray<TPanelMenuBuild>;
@@ -3495,6 +3504,64 @@ begin
   end;
 end;
 
+procedure TIdeShell.AddCommandItems(APopup: TSCPopupMenu; const ALayout: TArray<string>);
+begin
+  var Parent: TSCMenuItem := nil;
+  for var Entry in ALayout do
+    if Entry = '-' then
+    begin
+      if Assigned(Parent) then Parent.AddSeparator else APopup.AddSeparator;
+    end
+    else if Entry.StartsWith('>') then
+      Parent := APopup.AddSubmenu(Copy(Entry, 2, MaxInt))
+    else if Entry = '<' then
+      Parent := nil
+    else
+    begin
+      var Command := FindCommand(Entry);
+      if Command = nil then
+        Continue;
+      var Item := if Assigned(Parent) then Parent.AddItem(Command.TitleText, MenuClickOf(Command.Id), Command.Shortcut)
+        else APopup.AddItem(Command.TitleText, MenuClickOf(Command.Id), Command.Shortcut);
+      Item.Enabled := Command.IsEnabled;
+    end;
+end;
+
+function TIdeShell.EditorMenuLayout: TArray<string>;
+begin
+  Result := nil;
+  if DebugRunning then
+    Result := ['run.toggleBreakpoint', 'run.toCursor', 'run.inspect', 'run.evaluate', 'run.addWatch', '-'];
+  Result := Result + ['edit.quickFix',
+    '>' + SRes(@SMenuGoTo), 'editor.findDeclaration', 'search.findReferences', 'search.findLocalReferences',
+      'editor.back', 'editor.forward', '<', '-',
+    'file.close', 'search.browseSymbol', 'editor.completeClass', 'edit.formatSource',
+    '>' + SRes(@SCmdRefactor), 'refactor.rename', '-', 'refactor.declareVariable', 'refactor.declareField',
+      'refactor.findUnit', '-', 'refactor.extractMethod', 'refactor.introduceVariable', 'refactor.inlineVariable',
+      'refactor.introduceField', 'refactor.extractResourceString', 'refactor.changeParams', '-', 'refactor.safeDelete',
+      'refactor.move', 'refactor.pullMembersUp', 'refactor.pushMembersDown', '<',
+    '>' + SRes(@SMenuSurround), 'edit.surround.begin', 'edit.surround.tryFinally', 'edit.surround.tryExcept',
+      'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '<', '-',
+    'edit.cut', 'edit.copy', 'edit.paste', '-',
+    'edit.duplicateLine', '-'];
+  if not DebugRunning then
+    Result := Result + ['>' + SRes(@SCmdRun), 'run.toggleBreakpoint', 'run.toCursor', 'run.inspect',
+      'run.evaluate', 'run.addWatch', '<', '-'];
+  Result := Result + ['view.toggleFormUnit', '-', 'tools.options'];
+end;
+
+procedure TIdeShell.EditorContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
+begin
+  Handled := True;
+  var At := Mouse.CursorPos;
+  if (MousePos.X = -1) and (MousePos.Y = -1) and (Sender is TControl) then
+    At := TControl(Sender).ClientToScreen(Point(8, 8));
+  FreeAndNil(EditorPopup);
+  EditorPopup := TSCPopupMenu.Create(Self);
+  AddCommandItems(EditorPopup, EditorMenuLayout);
+  EditorPopup.Popup(At.X, At.Y);
+end;
+
 function TIdeShell.DesignMenuLayout: TArray<string>;
 begin
   Result := ['>' + SRes(@SCmdEdit), 'edit.undo', 'edit.redo', '-', 'edit.cut', 'edit.copy', 'edit.paste', 'edit.delete',
@@ -3618,26 +3685,7 @@ begin
     if Length(Verbs) > 0 then
       Popup.AddSeparator;
   end;
-  var Parent: TSCMenuItem := nil;
-  for var Entry in DesignMenuLayout do
-    if Entry = '-' then
-    begin
-      if Assigned(Parent) then Parent.AddSeparator else Popup.AddSeparator;
-    end
-    else if Entry.StartsWith('>') then
-      Parent := Popup.AddSubmenu(Copy(Entry, 2, MaxInt))
-    else if Entry = '<' then
-      Parent := nil
-    else
-    begin
-      var Command := FindCommand(Entry);
-      if Command = nil then
-        Continue;
-      if Assigned(Parent) then
-        Parent.AddItem(Command.TitleText, MenuClickOf(Command.Id), Command.Shortcut)
-      else
-        Popup.AddItem(Command.TitleText, MenuClickOf(Command.Id), Command.Shortcut);
-    end;
+  AddCommandItems(Popup, DesignMenuLayout);
   Popup.Popup(AScreenX, AScreenY);
 end;
 
@@ -5472,6 +5520,7 @@ begin
   Result.OnHoverInfo := EditorHoverInfo;
   Result.OnCompletionProposalInserted := CompletionInserted;
   Result.OnCustomLineColors := EditorLineColors;
+  Result.OnContextPopup := EditorContextPopup;
   { a Markdown file: its preview beside it, following the text }
   if SameText(ExtractFileExt(AFileName), '.md') then
   begin
@@ -11502,6 +11551,29 @@ begin
         Shell.PanelContextPopup(Shell.PanelById(MenuPanelId), Point(-1, -1), MenuHandled);
         Pump;
       end;
+      { the code editor's menu on the right button: its items are the IDE's commands (Cut is one) }
+      var EditorMenuItems := 0;
+      var EditorMenuHasCut := False;
+      var EditorMenuCaptions := '';
+      var MenuEditor := Shell.OpenFile(ChangeFileExt(NewDesign.FileName, '.pas'));
+      UI.Forms.Queue(procedure
+        begin
+          if HasActivePopup and Assigned(Shell.EditorPopup) then
+          begin
+            EditorMenuItems := Shell.EditorPopup.Items.Count;
+            for var MenuIndex := 0 to Shell.EditorPopup.Items.Count - 1 do
+              EditorMenuHasCut := EditorMenuHasCut or (PlainCaption(Shell.EditorPopup.Items[MenuIndex].Caption) = PlainCaption(FindCommand('edit.cut').TitleText));
+            if not EditorMenuHasCut then
+              for var MenuIndex := 0 to Shell.EditorPopup.Items.Count - 1 do
+                EditorMenuCaptions := EditorMenuCaptions + Shell.EditorPopup.Items[MenuIndex].Caption + '|';
+          end;
+          CloseAllBarPopups;
+        end);
+      var EditorMenuHandled := False;
+      Shell.EditorContextPopup(MenuEditor, Point(-1, -1), EditorMenuHandled);
+      Pump;
+      Check('editor menu', EditorMenuHandled and (EditorMenuItems >= 15) and EditorMenuHasCut,
+        Format('%d items, Cut %s %s', [EditorMenuItems, BoolToStr(EditorMenuHasCut, True), EditorMenuCaptions]));
       Check('panel menus: own items, then docking', (Length(PanelMenuSeen) = 2) and
         (PanelMenuSeen[0] = 'palette|' + SRes(@SPaletteSort) + '|' + SRes(@SDockClose)) and
         (PanelMenuSeen[1] = 'errors|' + SRes(@SDocking) + '|' + SRes(@SDockClose)), string.Join('; ', PanelMenuSeen));

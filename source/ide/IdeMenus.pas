@@ -72,6 +72,8 @@ resourcestring
   SCmdSearchFindLocalReferences = '지역 참조 찾기(&L)';
   SCmdSearchFindSymbol = '기호 찾기(&Y)...';
   SCmdSearchBrowseSymbol = '기호 탐색(&B)...';
+  SCmdSearchCallHierarchy = '호출 계층(&H)';
+  SCmdSearchTypeHierarchy = '형 계층(&Y)';
   SCmdView = '보기(&V)';
   SCmdViewProjects = '프로젝트(&P)';
   SCmdViewObjectInspector = '객체 인스펙터(&O)';
@@ -222,7 +224,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..211] of TMenuEntry = (
+  MenuEntries: array[0..213] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -289,6 +291,8 @@ const
     (Level: 1; Id: 'search.findLocalReferences'; Title: @SCmdSearchFindLocalReferences; Shortcut: 'Shift+Ctrl+Alt+Enter'; IsMenu: False),
     (Level: 1; Id: 'search.findSymbol'; Title: @SCmdSearchFindSymbol; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.browseSymbol'; Title: @SCmdSearchBrowseSymbol; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'search.callHierarchy'; Title: @SCmdSearchCallHierarchy; Shortcut: 'Shift+Ctrl+Alt+H'; IsMenu: False),
+    (Level: 1; Id: 'search.typeHierarchy'; Title: @SCmdSearchTypeHierarchy; Shortcut: ''; IsMenu: False),
     (Level: 0; Id: 'view'; Title: @SCmdView; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'view.projects'; Title: @SCmdViewProjects; Shortcut: 'Ctrl+Alt+F11'; IsMenu: False),
     (Level: 1; Id: 'view.objectInspector'; Title: @SCmdViewObjectInspector; Shortcut: 'F11'; IsMenu: False),
@@ -589,7 +593,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..190] of TSCResStringItem = (
+  IdeMenuItems: array[0..192] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -648,6 +652,8 @@ const
     (Res: @SCmdSearchFindLocalReferences; Name: 'SCmdSearchFindLocalReferences'),
     (Res: @SCmdSearchFindSymbol; Name: 'SCmdSearchFindSymbol'),
     (Res: @SCmdSearchBrowseSymbol; Name: 'SCmdSearchBrowseSymbol'),
+    (Res: @SCmdSearchCallHierarchy; Name: 'SCmdSearchCallHierarchy'),
+    (Res: @SCmdSearchTypeHierarchy; Name: 'SCmdSearchTypeHierarchy'),
     (Res: @SCmdView; Name: 'SCmdView'),
     (Res: @SCmdViewProjects; Name: 'SCmdViewProjects'),
     (Res: @SCmdViewObjectInspector; Name: 'SCmdViewObjectInspector'),

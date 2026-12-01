@@ -147,6 +147,11 @@ type
   end;
 
   { a place in the code: back / forward, the symbols' list }
+  { a source file and its text }
+  TSourceText = record
+    FileName, Text: string;
+  end;
+
   TCodePlace = record
     FileName: string;
     Line, Column: Integer;
@@ -259,6 +264,8 @@ type
     ToDoPlaces: TArray<TCodePlace>;
     { Delphi's Class Explorer: the project's classes by unit, their members; double click: the declaration }
     ClassTree: TTreeView;
+    { Call Hierarchy / Type Hierarchy (d7studio's views): one tree, filled by the last of the two asked }
+    HierarchyTree: TTreeView;
     { the project folder as it is on disk (every file but .git and the build output), double click: open }
     FileTree: TTreeView;
     { the Tools menu's programs (%LOCALAPPDATA%\Lumi\lumiStudio\tools.json) }
@@ -814,6 +821,12 @@ type
       var AForegroundColor: System.UITypes.TColor; var ABackgroundColor: System.UITypes.TColor; var AStyles: TFontStyles;
       var AUnderline: TTextEditorUnderline; var AUnderlineColor: System.UITypes.TColor);
     procedure ClassTreeDblClick(ANode: TTreeNode);
+    { the project's sources: (file, text), an open one's text as typed }
+    function ProjectSources: TArray<TSourceText>;
+    { the routines that call AName (the last part of a qualified one), and theirs, three deep: the hierarchy tree }
+    procedure ShowCallHierarchy(const AName: string);
+    { AName's ancestors down to it, then the types derived from it (the project's classes and interfaces) }
+    procedure ShowTypeHierarchy(const AName: string);
     procedure ToDoDblClick(ASender: TObject; AIndex: Integer);
     { the form class's fields follow the form (Delphi adds one per component it places), the
       components' units in uses }
@@ -1180,6 +1193,9 @@ begin
   ClassTree := TTreeView.Create(Self);
   ClassTree.OnNodeDblClick := ClassTreeDblClick;
   NewPanel('classes', ClassTree, LeftDock);
+  HierarchyTree := TTreeView.Create(Self);
+  HierarchyTree.OnNodeDblClick := ClassTreeDblClick;
+  NewPanel('hierarchy', HierarchyTree, BottomDock);
   FileTree := TTreeView.Create(Self);
   FileTree.OnNodeDblClick := FileTreeDblClick;
   NewPanel('files', FileTree, RightDock);
@@ -1230,6 +1246,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'threads');
   BottomDock.Docking.DockPanel('output', daCenter, 'modules');
   BottomDock.Docking.DockPanel('output', daCenter, 'metrics');
+  BottomDock.Docking.DockPanel('output', daCenter, 'hierarchy');
   LeftDock.Docking.Relayout;
   RightDock.Docking.Relayout;
   BottomDock.Docking.Relayout;
@@ -1792,6 +1809,7 @@ begin
     else if Panel.PanelId = 'threads' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugThreads))
     else if Panel.PanelId = 'modules' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugModules))
     else if Panel.PanelId = 'classes' then Panel.Title := PlainCaption(SRes(@SCmdViewClassExplorer))
+    else if Panel.PanelId = 'hierarchy' then Panel.Title := PlainCaption(SRes(@SCmdSearchCallHierarchy)).Replace('(&H)', '')
     else if Panel.PanelId = 'files' then Panel.Title := PlainCaption(SRes(@SCmdViewFileExplorer))
     else if Panel.PanelId = 'metrics' then Panel.Title := PlainCaption(SRes(@SCmdViewCodeMetrics))
     else if Panel.PanelId = 'dependencies' then Panel.Title := PlainCaption(SRes(@SCmdViewUnitDependencies))
@@ -2014,6 +2032,19 @@ begin
     end
   else if AId = 'refactor.changeParams' then Result := procedure begin ChangeParamsCommand; end
   else if AId = 'refactor.move' then Result := procedure begin MoveRoutineCommand; end
+  else if (AId = 'search.callHierarchy') or (AId = 'search.typeHierarchy') then
+    Result := procedure
+      begin
+        var Editor := ActiveEditor;
+        if Editor = nil then
+          Exit;
+        var Name := Editor.WordAtTextPosition(Editor.TextPosition);
+        if AId = 'search.callHierarchy' then
+          ShowCallHierarchy(Name)
+        else
+          ShowTypeHierarchy(Name);
+        ShowBottomPanel('hierarchy');
+      end
   else if AId = 'view.classExplorer' then
     Result := procedure
     begin
@@ -2771,6 +2802,180 @@ begin
       end;
     end;
   end;
+end;
+
+function TIdeShell.ProjectSources: TArray<TSourceText>;
+begin
+  Result := nil;
+  if FFolder = '' then
+    Exit;
+  for var FileName in SearchFiles('*.pas;*.dpr', FFolder) do
+  begin
+    var Source: TSourceText;
+    Source.FileName := FileName;
+    Source.Text := UnitText(FileName);
+    Result := Result + [Source];
+  end;
+end;
+
+{ the word of a qualified name after its last dot }
+function LastNamePart(const AName: string): string;
+begin
+  Result := Copy(AName, AName.LastIndexOf('.') + 2, MaxInt);
+end;
+
+{ does a body line (from ALine to AEndLine, 1-based, header excluded) of ALines call ACallee: a whole word, not on a
+  routine header }
+function BodyCalls(const ALines: TArray<string>; ALine, AEndLine: Integer; const ACallee: string): Boolean;
+begin
+  Result := False;
+  for var LineIndex := ALine to Min(AEndLine - 1, High(ALines)) do
+  begin
+    var Code := ALines[LineIndex];
+    if Code.Contains('procedure ') or Code.Contains('function ') then
+      Continue;
+    var At := Pos(LowerCase(ACallee), LowerCase(Code));
+    while At > 0 do
+    begin
+      var Before := if At > 1 then Code[At - 1] else ' ';
+      var After := if At + Length(ACallee) <= Length(Code) then Code[At + Length(ACallee)] else ' ';
+      if not CharInSet(Before, ['A'..'Z', 'a'..'z', '0'..'9', '_']) and
+        not CharInSet(After, ['A'..'Z', 'a'..'z', '0'..'9', '_']) then
+        Exit(True);
+      At := Pos(LowerCase(ACallee), LowerCase(Code), At + 1);
+    end;
+  end;
+end;
+
+procedure TIdeShell.ShowCallHierarchy(const AName: string);
+var
+  Sources: TArray<TSourceText>;
+  Visited: TStringList;
+
+  procedure AddCallers(AParent: TTreeNode; const ACallee: string; ADepth: Integer);
+  begin
+    if ADepth > 3 then
+      Exit;
+    var Callee := LastNamePart(ACallee);
+    for var Source in Sources do
+    begin
+      var Lines := Source.Text.Replace(#13#10, #10).Split([#10]);
+      var Outline := Outlines.Outline(Source.FileName, Source.Text);
+      for var Index := 0 to Outline.Root.Count - 1 do
+      begin
+        var Routine := Outline.Root[Index];
+        if (Routine.Kind <> okRoutine) or (Routine.EndLine <= Routine.Line) or
+          SameText(LastNamePart(Routine.Name), Callee) or not BodyCalls(Lines, Routine.Line, Routine.EndLine, Callee) then
+          Continue;
+        var Node := AParent.AddChild(Routine.Name + '   ' + ExtractFileName(Source.FileName) + '(' +
+          IntToStr(Routine.Line) + ')');
+        Node.Hint := Source.FileName;
+        Node.Tag := Routine.Line;
+        Node.Expanded := True;
+        if Visited.IndexOf(Routine.Name) < 0 then
+        begin
+          Visited.Add(Routine.Name);
+          AddCallers(Node, Routine.Name, ADepth + 1);
+        end;
+      end;
+    end;
+  end;
+
+begin
+  HierarchyTree.RootNodes.Clear;
+  if AName = '' then
+    Exit;
+  Sources := ProjectSources;
+  Visited := TStringList.Create;
+  try
+    Visited.CaseSensitive := False;
+    var Root := TTreeNode(HierarchyTree.RootNodes.Add);
+    Root.Text := AName;
+    Visited.Add(AName);
+    AddCallers(Root, AName, 1);
+    Root.Expanded := True;
+  finally
+    Visited.Free;
+  end;
+end;
+
+procedure TIdeShell.ShowTypeHierarchy(const AName: string);
+var
+  Names, Files: TArray<string>;
+  TypeLines: TArray<Integer>;
+  Bases: TArray<TArray<string>>;
+
+  function IndexOfType(const AType: string): Integer;
+  begin
+    for var Index := 0 to High(Names) do
+      if SameText(Names[Index], AType) then
+        Exit(Index);
+    Result := -1;
+  end;
+
+  function NodeFor(AParent: TTreeNode; const AType: string): TTreeNode;
+  begin
+    if AParent = nil then
+    begin
+      Result := TTreeNode(HierarchyTree.RootNodes.Add);
+      Result.Text := AType;
+    end
+    else
+      Result := AParent.AddChild(AType);
+    var At := IndexOfType(AType);
+    if At >= 0 then
+    begin
+      Result.Text := AType + '   ' + ExtractFileName(Files[At]) + '(' + IntToStr(TypeLines[At]) + ')';
+      Result.Hint := Files[At];
+      Result.Tag := TypeLines[At];
+    end;
+    Result.Expanded := True;
+  end;
+
+  procedure AddDerived(AParent: TTreeNode; const AType: string; ADepth: Integer);
+  begin
+    if ADepth > 12 then
+      Exit;
+    for var Index := 0 to High(Names) do
+      for var Base in Bases[Index] do
+        if SameText(Base, AType) then
+          AddDerived(NodeFor(AParent, Names[Index]), Names[Index], ADepth + 1);
+  end;
+
+begin
+  HierarchyTree.RootNodes.Clear;
+  if AName = '' then
+    Exit;
+  { every project type: its file, line, its bases (class(TBase, IX)) }
+  for var Source in ProjectSources do
+    for var TypeNode in Outlines.Outline(Source.FileName, Source.Text).Types do
+      if TypeNode.Kind in [okClass, okInterface] then
+      begin
+        var Detail := TypeNode.Detail;
+        var Inside: TArray<string> := nil;
+        if (Pos('(', Detail) > 0) and (Pos(')', Detail) > Pos('(', Detail)) then
+          for var Base in Copy(Detail, Pos('(', Detail) + 1, Pos(')', Detail) - Pos('(', Detail) - 1).Split([',']) do
+            Inside := Inside + [Trim(Base)];
+        Names := Names + [TypeNode.Name];
+        Files := Files + [Source.FileName];
+        TypeLines := TypeLines + [TypeNode.Line];
+        Bases := Bases + [Inside];
+      end;
+  { the ancestors, the farthest first (the first base of each) }
+  var Chain: TArray<string> := [AName];
+  var Current := AName;
+  for var Depth := 1 to 12 do
+  begin
+    var At := IndexOfType(Current);
+    if (At < 0) or (Length(Bases[At]) = 0) then
+      Break;
+    Current := Bases[At][0];
+    Chain := [Current] + Chain;
+  end;
+  var Parent: TTreeNode := nil;
+  for var TypeName in Chain do
+    Parent := NodeFor(Parent, TypeName);
+  AddDerived(Parent, AName, 1);
 end;
 
 procedure TIdeShell.ClassTreeDblClick(ANode: TTreeNode);
@@ -3748,6 +3953,7 @@ begin
     Result := ['run.toggleBreakpoint', 'run.toCursor', 'run.inspect', 'run.evaluate', 'run.addWatch', '-'];
   Result := Result + ['edit.quickFix',
     '>' + SRes(@SMenuGoTo), 'editor.findDeclaration', 'search.findReferences', 'search.findLocalReferences',
+      'search.callHierarchy', 'search.typeHierarchy',
       'editor.back', 'editor.forward', '<', '-',
     'file.close', 'search.browseSymbol', 'editor.completeClass', 'editor.addToDo', 'edit.formatSource',
     '>' + SRes(@SCmdRefactor), 'refactor.rename', '-', 'refactor.declareVariable', 'refactor.declareField',
@@ -13689,6 +13895,38 @@ begin
         Check('encapsulate field', Encapsulated and EncapsulatedText.Contains('    procedure Draw;' + sLineBreak +
           '    property Radius: Integer read FRadius write FRadius;' + sLineBreak + '  end;'),
           EncapsulatedText.Replace(sLineBreak, ' | '));
+        { call and type hierarchy: a unit in the project folder }
+        var HierarchyFile := TPath.Combine(Shell.FFolder, 'HierarchyTest.pas');
+        TFile.WriteAllText(HierarchyFile, 'unit HierarchyTest;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+          '  TAnimal = class' + sLineBreak + '  end;' + sLineBreak + '  TDog = class(TAnimal)' + sLineBreak + '  end;' + sLineBreak +
+          '  TPuppy = class(TDog)' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Bark;' + sLineBreak +
+          'begin' + sLineBreak + 'end;' + sLineBreak + 'procedure Walk;' + sLineBreak + 'begin' + sLineBreak + '  Bark;' + sLineBreak +
+          'end;' + sLineBreak + 'procedure Park;' + sLineBreak + 'begin' + sLineBreak + '  Walk;' + sLineBreak + 'end;' + sLineBreak + 'end.');
+        Shell.ShowTypeHierarchy('TDog');
+        var TypeLines := '';
+        if Shell.HierarchyTree.RootNodes.Count > 0 then
+        begin
+          var TypeNode := TTreeNode(Shell.HierarchyTree.RootNodes.Items[0]);
+          while Assigned(TypeNode) do
+          begin
+            TypeLines := TypeLines + Copy(TypeNode.Text, 1, Pos(' ', TypeNode.Text + ' ') - 1) + '>';
+            TypeNode := if TypeNode.Children.Count > 0 then TTreeNode(TypeNode.Children.Items[0]) else nil;
+          end;
+        end;
+        Shell.ShowCallHierarchy('Bark');
+        var CallLines := '';
+        if Shell.HierarchyTree.RootNodes.Count > 0 then
+        begin
+          var CallNode := TTreeNode(Shell.HierarchyTree.RootNodes.Items[0]);
+          while Assigned(CallNode) do
+          begin
+            CallLines := CallLines + Copy(CallNode.Text, 1, Pos(' ', CallNode.Text + ' ') - 1) + '<';
+            CallNode := if CallNode.Children.Count > 0 then TTreeNode(CallNode.Children.Items[0]) else nil;
+          end;
+        end;
+        System.SysUtils.DeleteFile(HierarchyFile);
+        Check('type and call hierarchy', (TypeLines = 'TAnimal>TDog>TPuppy>') and (CallLines = 'Bark<Walk<Park<'),
+          TypeLines + ' / ' + CallLines);
         { remove with: the members of the subject's type get "Box." before them }
         RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
           '  TBox = class' + sLineBreak + '    Width: Integer;' + sLineBreak + '    procedure Draw;' + sLineBreak + '  end;' +

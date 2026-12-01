@@ -13977,6 +13977,14 @@ begin
       Shell.Tabs.ActivePage := PageBeforeMenu;
       Check('tab menu: pages', FirstChosen and (Shell.Tabs.PageCount > 0) and (Shell.TabPagesItem.Items.Count = Shell.Tabs.PageCount),
         Format('%d pages, %d items', [Shell.Tabs.PageCount, Shell.TabPagesItem.Items.Count]));
+      { dock guides across the IDE's docks: the To-Do panel dragged from the bottom dock onto the left one moves
+        there (and back by its menu) }
+      var LeftMiddle := Shell.LeftDock.ClientToScreen(Point(Shell.LeftDock.Width div 2, Shell.LeftDock.Height div 2));
+      Shell.BottomDock.Docking.SimulateDragForTest(Shell.PanelById('todo'), LeftMiddle);
+      var MovedLeft := Shell.HostOfPanel('todo') = Shell.LeftDock;
+      Shell.MoveDockPanel('todo', Shell.BottomDock);
+      Check('dock: drag a panel to another dock', MovedLeft and (Shell.HostOfPanel('todo') = Shell.BottomDock),
+        BoolToStr(MovedLeft, True));
       { the breakpoints menu's Delete: off the list }
       var BreakpointsBefore := Shell.DebugBreakpoints.Count;
       Shell.DebugBreakpoints.Add('menu-test.pas|3');

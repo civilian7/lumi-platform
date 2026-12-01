@@ -108,6 +108,8 @@ resourcestring
   SDockFloat = '떠 있게(&F)';
   SDockAutoHide = '자동 숨김(&H)';
   SDockClose = '닫기(&C)';
+  SDocking = '도킹(&K)';
+  SPaletteSort = '정렬(&S)';
   SVerbLoadPicture = '그림 불러오기...';
   SAlignBarLefts = '왼쪽 가장자리 맞춤';
   SAlignBarCenters = '가로 가운데 맞춤';
@@ -226,7 +228,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..191] of TSCResStringItem = (
+  IdeStringItems: array[0..193] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -319,6 +321,8 @@ const
     (Res: @SDockFloat; Name: 'SDockFloat'),
     (Res: @SDockAutoHide; Name: 'SDockAutoHide'),
     (Res: @SDockClose; Name: 'SDockClose'),
+    (Res: @SDocking; Name: 'SDocking'),
+    (Res: @SPaletteSort; Name: 'SPaletteSort'),
     (Res: @SVerbLoadPicture; Name: 'SVerbLoadPicture'),
     (Res: @SAlignBarLefts; Name: 'SAlignBarLefts'),
     (Res: @SAlignBarCenters; Name: 'SAlignBarCenters'),

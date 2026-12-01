@@ -77,9 +77,26 @@ type
     procedure Modified; virtual;
   end;
 
+  { the application's events (Delphi's shapes; places in the control's units) }
+  TMouseEvent = procedure(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single) of object;
+  TMouseMoveEvent = procedure(Sender: TObject; Shift: TShiftState; X, Y: Single) of object;
+  TMouseWheelEvent = procedure(Sender: TObject; WheelDelta: Integer; var Handled: Boolean) of object;
+  TKeyEvent = procedure(Sender: TObject; var Key: Word; Shift: TShiftState) of object;
+  TKeyPressEvent = procedure(Sender: TObject; var Key: Char) of object;
+  TContextPopupEvent = procedure(Sender: TObject; MousePos: TPoint; var Handled: Boolean) of object;
+
   TControl = class(TComponent)
   private
     FParent: TControl;
+    { the application's events: run by the window's input dispatch before the control's own handling (a key
+      set to 0, a wheel or menu marked handled, goes no further), Click and Resize after it }
+    FOnClick, FOnDblClick, FOnMouseEnter, FOnMouseLeave, FOnEnter, FOnExit, FOnResize: TNotifyEvent;
+    FOnMouseDown, FOnMouseUp: TMouseEvent;
+    FOnMouseMove: TMouseMoveEvent;
+    FOnMouseWheel: TMouseWheelEvent;
+    FOnKeyDown, FOnKeyUp: TKeyEvent;
+    FOnKeyPress: TKeyPressEvent;
+    FOnContextPopup: TContextPopupEvent;
     FChildren: TList;
     { on a window's overlay layer: the mouse goes to it (TWinControl.AddOverlay) }
     FOverlayHitTest: Boolean;
@@ -156,6 +173,10 @@ type
     { The context menu key or a right click (X, Y in the control; -1, -1 from
       the keyboard). AHandled := True stops it; else the parent is asked. }
     procedure ContextPopup(X, Y: Single; var AHandled: Boolean); virtual;
+    { the size changed: Resize, then OnResize }
+    procedure SizeChanged;
+    { focus came (True) or went: FocusChanged, then OnEnter / OnExit }
+    procedure FocusMoved(AFocused: Boolean);
     { The pointer shape over (X, Y); the default is Cursor. }
     function CursorAt(X, Y: Single): TCursor; virtual;
     procedure FocusChanged(AFocused: Boolean); virtual;
@@ -234,6 +255,8 @@ type
     { The mouse is meant for it: False for a mark over others (a drag line, a progress spinner) - the press goes
       to what is under it, as a window that answers WM_NCHITTEST with HTTRANSPARENT had it. }
     function HitTestVisible: Boolean; virtual;
+    { Runs OnClick (an enabled control): a left click inside it, or a control's own (a button's Space). }
+    procedure Click; virtual;
     property Parent: TControl read FParent write SetParent;
     property ChildCount: Integer read GetChildCount;
     property Children[AIndex: Integer]: TControl read GetChild;
@@ -254,6 +277,21 @@ type
     property StyleClass: string read FStyleClass write SetStyleClass;
     { the control's own declarations, last in the cascade: 'color: red; border-radius: 0' }
     property Style: string read FStyle write SetStyle;
+    property OnClick: TNotifyEvent read FOnClick write FOnClick;
+    property OnDblClick: TNotifyEvent read FOnDblClick write FOnDblClick;
+    property OnMouseDown: TMouseEvent read FOnMouseDown write FOnMouseDown;
+    property OnMouseUp: TMouseEvent read FOnMouseUp write FOnMouseUp;
+    property OnMouseMove: TMouseMoveEvent read FOnMouseMove write FOnMouseMove;
+    property OnMouseEnter: TNotifyEvent read FOnMouseEnter write FOnMouseEnter;
+    property OnMouseLeave: TNotifyEvent read FOnMouseLeave write FOnMouseLeave;
+    property OnMouseWheel: TMouseWheelEvent read FOnMouseWheel write FOnMouseWheel;
+    property OnKeyDown: TKeyEvent read FOnKeyDown write FOnKeyDown;
+    property OnKeyUp: TKeyEvent read FOnKeyUp write FOnKeyUp;
+    property OnKeyPress: TKeyPressEvent read FOnKeyPress write FOnKeyPress;
+    property OnEnter: TNotifyEvent read FOnEnter write FOnEnter;
+    property OnExit: TNotifyEvent read FOnExit write FOnExit;
+    property OnResize: TNotifyEvent read FOnResize write FOnResize;
+    property OnContextPopup: TContextPopupEvent read FOnContextPopup write FOnContextPopup;
   end;
   TControlClass = class of TControl;
 
@@ -473,7 +511,7 @@ begin
   end;
   { first placed in a tree: the size it was given before (see SetBounds) }
   if Placed and ((FWidth > 0) or (FHeight > 0)) then
-    Resize;
+    SizeChanged;
   Changed;
 end;
 
@@ -536,7 +574,7 @@ begin
   { a control outside a tree is told nothing (a constructor that sets its own
     size would hear it before its fields exist); it hears its size when placed }
   if Resized and Assigned(FParent) then
-    Resize;
+    SizeChanged;
   if WasMoved or Resized then
     BoundsChanged(WasMoved, Resized);
   Changed;
@@ -653,8 +691,8 @@ begin
     Exit;
   W.FFocused := Self;
   if Assigned(Old) then
-    Old.FocusChanged(False);
-  FocusChanged(True);
+    Old.FocusMoved(False);
+  FocusMoved(True);
   Changed;
   if Assigned(AutomationNotify) then
     AutomationNotify(Self, anFocus);
@@ -855,11 +893,33 @@ begin
     C := TControl(FChildren[I]);
     C.LayoutChildren;
     if (I < Length(OldSizes)) and ((OldSizes[I].X <> C.FWidth) or (OldSizes[I].Y <> C.FHeight)) then
-      C.Resize;
+      C.SizeChanged;
   end;
 end;
 
 procedure TControl.Resize; begin end;
+
+procedure TControl.SizeChanged;
+begin
+  Resize;
+  if Assigned(FOnResize) then
+    FOnResize(Self);
+end;
+
+procedure TControl.FocusMoved(AFocused: Boolean);
+begin
+  FocusChanged(AFocused);
+  if AFocused and Assigned(FOnEnter) then
+    FOnEnter(Self)
+  else if not AFocused and Assigned(FOnExit) then
+    FOnExit(Self);
+end;
+
+procedure TControl.Click;
+begin
+  if Assigned(FOnClick) and FEnabled then
+    FOnClick(Self);
+end;
 
 function TControl.AlignRect: TRectF;
 begin
@@ -926,7 +986,12 @@ begin
 end;
 
 procedure TControl.MouseDown(X, Y: Single; AShift: TShiftState); begin end;
-procedure TControl.MouseUp(X, Y: Single; AShift: TShiftState); begin end;
+{ a left click let go inside it: OnClick (a control with its own MouseUp clicks its own way) }
+procedure TControl.MouseUp(X, Y: Single; AShift: TShiftState);
+begin
+  if (X >= 0) and (Y >= 0) and (X < FWidth) and (Y < FHeight) then
+    Click;
+end;
 procedure TControl.MouseMove(X, Y: Single; AShift: TShiftState); begin end;
 procedure TControl.MouseLeave; begin end;
 procedure TControl.MouseWheel(ADelta: Integer); begin end;
@@ -1747,6 +1812,8 @@ begin
           if (Button = mbLeft) and C.CanFocus then C.SetFocus;
           FCapture := C;
           SetCapture(FHandle);
+          if Assigned(C.FOnMouseDown) then
+            C.FOnMouseDown(C, Button, ShiftState, LX, LY);
           C.MouseButtonDown(Button, LX, LY, ShiftState);
         end;
       end;
@@ -1761,7 +1828,11 @@ begin
           ReleaseCapture;
         end;
         if C.FEnabled then
+        begin
+          if Assigned(C.FOnMouseUp) then
+            C.FOnMouseUp(C, Button, ShiftState, LX, LY);
           C.MouseButtonUp(Button, LX, LY, ShiftState);
+        end;
         { WM_CONTEXTMENU follows a right button up from DefWindowProc }
         if Button = mbRight then
           AHandled := False;
@@ -1773,6 +1844,8 @@ begin
         begin
           if C.CanFocus then C.SetFocus;
           C.DoubleClick(LX, LY);
+          if Assigned(C.FOnDblClick) then
+            C.FOnDblClick(C);
         end;
       end;
     WM_MOUSEMOVE:
@@ -1796,11 +1869,17 @@ begin
           begin
             FHover.MouseLeave;
             FHover.Changed;   { :hover }
+            if Assigned(FHover.FOnMouseLeave) then
+              FHover.FOnMouseLeave(FHover);
           end;
           FHover := C;
           C.MouseEnter;
           C.Changed;
+          if Assigned(C.FOnMouseEnter) then
+            C.FOnMouseEnter(C);
         end;
+        if Assigned(C.FOnMouseMove) then
+          C.FOnMouseMove(C, ShiftState, LX, LY);
         C.MouseMove(LX, LY, ShiftState);
       end;
     WM_MOUSELEAVE:
@@ -1808,9 +1887,12 @@ begin
         FTrackingLeave := False;
         if Assigned(FHover) and not Assigned(FCapture) then
         begin
-          FHover.MouseLeave;
-          FHover.Changed;
+          var LeftOne := FHover;
           FHover := nil;
+          LeftOne.MouseLeave;
+          LeftOne.Changed;
+          if Assigned(LeftOne.FOnMouseLeave) then
+            LeftOne.FOnMouseLeave(LeftOne);
         end;
       end;
     WM_SETCURSOR:
@@ -1851,7 +1933,10 @@ begin
         var Done := False;
         while Assigned(C) and not Done do
         begin
-          C.ContextPopup(LX, LY, Done);
+          if Assigned(C.FOnContextPopup) then
+            C.FOnContextPopup(C, if FromKeyboard then Point(-1, -1) else Point(Round(LX), Round(LY)), Done);
+          if not Done then
+            C.ContextPopup(LX, LY, Done);
           if not Done and not FromKeyboard and Assigned(C.Parent) then
           begin
             LX += C.Left;
@@ -1861,10 +1946,17 @@ begin
         end;
         AHandled := Done;
       end;    WM_MOUSEWHEEL:
-      if Assigned(FHover) then
-        FHover.MouseWheel(SmallInt(HiWord(AWParam)))
-      else if Assigned(FFocused) then
-        FFocused.MouseWheel(SmallInt(HiWord(AWParam)));
+      begin
+        var Wheeled := if Assigned(FHover) then FHover else FFocused;
+        if Assigned(Wheeled) then
+        begin
+          var WheelDone := False;
+          if Assigned(Wheeled.FOnMouseWheel) then
+            Wheeled.FOnMouseWheel(Wheeled, SmallInt(HiWord(AWParam)), WheelDone);
+          if not WheelDone then
+            Wheeled.MouseWheel(SmallInt(HiWord(AWParam)));
+        end;
+      end;
     WM_KEYDOWN:
       if (AWParam = VK_TAB) and not (Assigned(FFocused) and (wkTab in FFocused.WantKeys)) then
         FocusNext(GetKeyState(VK_SHIFT) < 0)
@@ -1877,7 +1969,10 @@ begin
       begin
         { a control that handles the key sets it to 0 }
         var Key := Word(AWParam);
-        FFocused.KeyDown(Key, ShiftState);
+        if Assigned(FFocused.FOnKeyDown) then
+          FFocused.FOnKeyDown(FFocused, Key, ShiftState);
+        if Key <> 0 then
+          FFocused.KeyDown(Key, ShiftState);
       end;
     WM_SYSKEYDOWN:
       { Alt+key: only a control that takes raw key messages sees it; else
@@ -1887,11 +1982,20 @@ begin
       if Assigned(FFocused) and not FFocused.KeyMessage(AMsg, AWParam, ALParam) then
       begin
         var Key := Word(AWParam);
-        FFocused.KeyUp(Key, ShiftState);
+        if Assigned(FFocused.FOnKeyUp) then
+          FFocused.FOnKeyUp(FFocused, Key, ShiftState);
+        if Key <> 0 then
+          FFocused.KeyUp(Key, ShiftState);
       end;
     WM_CHAR:
       if Assigned(FFocused) and (AWParam >= 32) then
-        FFocused.KeyChar(WideChar(AWParam));
+      begin
+        var Pressed := Char(WideChar(AWParam));
+        if Assigned(FFocused.FOnKeyPress) then
+          FFocused.FOnKeyPress(FFocused, Pressed);
+        if Pressed <> #0 then
+          FFocused.KeyChar(WideChar(Pressed));
+      end;
     WM_TIMER:
       if Assigned(FFocused) then
         FFocused.Tick;

@@ -101,7 +101,7 @@ type
     function GetValueText: string; override;
     function SetValueText(const AText: string): Boolean; override;
     function GetEditKind: TSCInspectorEditKind; override;
-    { Delphi's event dropdown: the form's methods that fit (Sender: TObject) }
+    { Delphi's event dropdown: the form's methods whose parameters are the event's }
     procedure GetValues(AList: TStrings); override;
   end;
 
@@ -182,6 +182,9 @@ type
     procedure DialogKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
   end;
 
+  { a dock panel's own items in its menu (the docking items come after them) }
+  TPanelMenuBuild = reference to procedure(APopup: TSCPopupMenu);
+
   TIdeShell = class(Vcl.Forms.TForm)
   private
     FFolder: string;
@@ -196,6 +199,13 @@ type
     procedure MoveDockPanel(const AId: string; ATarget: TDockHost);
     { the caption's menu: dock left, right, bottom; float; auto hide; close }
     procedure PanelCaptionMenu(ASender: TDockPanel; const AScreenPos: TPoint);
+    { a panel's menu, the same on its caption and its body (as d7studio's): the panel's own items (SetPanelMenu),
+      then the docking ones }
+    procedure ShowPanelMenu(APanel: TDockPanel; const AScreenPos: TPoint);
+    { the right button in a panel's body that no control there took }
+    procedure PanelContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
+    procedure SetPanelMenu(const AId: string; const ABuild: TPanelMenuBuild);
+    function PanelById(const AId: string): TDockPanel;
     procedure ViewTabChange(Sender: TObject; ANewIndex: Integer; var AAllow: Boolean);
     { Delphi's Welcome Page: a tab of links - new, open, the recent projects }
     procedure ShowWelcome;
@@ -640,7 +650,7 @@ type
       after (Delphi undoes the code the designer wrote with the form) }
     procedure AddUnitUndoStep(ADesign: TDesign; const AFormBefore, AUnitBefore, AUnitAfter: string);
     { the methods of a design's form class that take (Sender: TObject), as its unit declares them }
-    function HandlerMethods(ADesign: TDesign): TArray<string>;
+    function HandlerMethods(ADesign: TDesign; const AParams: string = ''): TArray<string>;
     { Delphi: typing a new name over a handler only this event uses renames the method (declaration and
       body) instead of making another; True when it did }
     function RenameEventHandler(ADesign: TDesign; const AKey, ANewName: string): Boolean;
@@ -695,6 +705,7 @@ type
     { the palette: a class picked, the next click on the form places it (Delphi) }
     procedure PalettePick(ASender: TObject; AClass: TClass);
     procedure PaletteMenu(ASender: TObject; AX, AY: Integer);
+    procedure BuildPaletteMenu(APopup: TSCPopupMenu);
     procedure KeepPaletteUsage;
     { the error list's title with its counts (errors, warnings) when there are any }
     function ErrorsTitle: string;
@@ -747,6 +758,12 @@ type
     DesignPopup: TSCPopupMenu;
     { where it was asked for (screen pixels): a test checks the designer's point against the press }
     DesignPopupAt: TPoint;
+    { the panels' own menu items, by panel id }
+    PanelMenuIds: TArray<string>;
+    PanelMenuBuilds: TArray<TPanelMenuBuild>;
+    { the panel menu shown last (freed with the next) and the panel it was for: tests read them }
+    PanelPopup: TSCPopupMenu;
+    PanelPopupFor: string;
     { the component classes a form file can use (UI.FormFile's registry) }
     procedure FillPalette;
     { the palette: Enter or a double click adds the class to the form (Delphi) }
@@ -798,6 +815,7 @@ begin
   Panels := Panels + [Result];
   Result.Content := AContent;
   Result.OnCaptionMenu := PanelCaptionMenu;
+  Result.OnContextPopup := PanelContextPopup;
   AHost.Docking.RegisterPanel(Result);
 end;
 
@@ -1082,6 +1100,10 @@ begin
   Palette.OnPlace := PalettePlace;
   Palette.OnPick := PalettePick;
   Palette.OnMenu := PaletteMenu;
+  SetPanelMenu('palette', procedure(APopup: TSCPopupMenu)
+    begin
+      BuildPaletteMenu(APopup);
+    end);
   Inspector.OnEventDblClick := InspectorEventDblClick;
   Inspector.OnGetEditorClass := InspectorEditorClass;
   Structure.OnSelectionChange := StructureSelected;
@@ -4366,9 +4388,11 @@ begin
     Result := '';
 end;
 
-function TIdeShell.HandlerMethods(ADesign: TDesign): TArray<string>;
+function TIdeShell.HandlerMethods(ADesign: TDesign; const AParams: string): TArray<string>;
 begin
   Result := nil;
+  { the parameters compared without spaces or case: '(Sender:TObject)' }
+  var Wanted := LowerCase(AParams.Replace(' ', '') + ';');
   var Head := LowerCase('procedure ' + ADesign.Designed.FormClassName + '.');
   for var Line in UnitText(ChangeFileExt(ADesign.FileName, '.pas')).Split([#10]) do
   begin
@@ -4377,7 +4401,7 @@ begin
       Continue;
     var Rest := Copy(Trimmed, Length(Head) + 1, MaxInt);
     var Open := Pos('(', Rest);
-    if (Open > 1) and SameText(Copy(Rest, Open, MaxInt).Replace(' ', ''), '(Sender:TObject);') then
+    if (Open > 1) and ((AParams = '') or (LowerCase(Copy(Rest, Open, MaxInt).Replace(' ', '')) = Wanted)) then
       Result := Result + [Copy(Rest, 1, Open - 1)];
   end;
 end;
@@ -4577,10 +4601,58 @@ end;
 
 procedure TIdeShell.PanelCaptionMenu(ASender: TDockPanel; const AScreenPos: TPoint);
 begin
-  var Host := HostOfPanel(ASender.PanelId);
+  ShowPanelMenu(ASender, AScreenPos);
+end;
+
+procedure TIdeShell.PanelContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
+begin
+  if not (Sender is TDockPanel) then
+    Exit;
+  var At := Mouse.CursorPos;
+  { from the keyboard (menu key, Shift+F10): at the panel's corner }
+  if (MousePos.X = -1) and (MousePos.Y = -1) then
+    At := TDockPanel(Sender).ClientToScreen(Point(8, 8));
+  ShowPanelMenu(TDockPanel(Sender), At);
+  Handled := True;
+end;
+
+procedure TIdeShell.SetPanelMenu(const AId: string; const ABuild: TPanelMenuBuild);
+begin
+  for var Index := 0 to High(PanelMenuIds) do
+    if PanelMenuIds[Index] = AId then
+    begin
+      PanelMenuBuilds[Index] := ABuild;
+      Exit;
+    end;
+  PanelMenuIds := PanelMenuIds + [AId];
+  PanelMenuBuilds := PanelMenuBuilds + [ABuild];
+end;
+
+function TIdeShell.PanelById(const AId: string): TDockPanel;
+begin
+  for var Panel in Panels do
+    if Panel.PanelId = AId then
+      Exit(Panel);
+  Result := nil;
+end;
+
+procedure TIdeShell.ShowPanelMenu(APanel: TDockPanel; const AScreenPos: TPoint);
+begin
+  var Host := HostOfPanel(APanel.PanelId);
   if Host = nil then
     Exit;
+  FreeAndNil(PanelPopup);
   var Popup := TSCPopupMenu.Create(Self);
+  PanelPopup := Popup;
+  PanelPopupFor := APanel.PanelId;
+  { the panel's own items first }
+  for var Index := 0 to High(PanelMenuIds) do
+    if PanelMenuIds[Index] = APanel.PanelId then
+      PanelMenuBuilds[Index](Popup);
+  if Popup.Items.Count > 0 then
+    Popup.AddSeparator;
+  { then the docking items, the same on every panel: Docking > (the other sides, Float), Auto Hide, Close }
+  var Docking := Popup.AddSubmenu(SRes(@SDocking));
   var Targets: TArray<TDockHost> := [LeftDock, RightDock, BottomDock];
   var Titles := [SRes(@SDockLeft), SRes(@SDockRight), SRes(@SDockBottom), SRes(@SDockFloat), SRes(@SDockAutoHide),
     SRes(@SDockClose)];
@@ -4588,16 +4660,17 @@ begin
   begin
     if (Index < 3) and (Targets[Index] = Host) then
       Continue;
-    if Index = 3 then
-      Popup.AddSeparator;
     var Holder := TCaptionMenuHolder.Create(Popup);
     Holder.Shell := Self;
-    Holder.PanelId := ASender.PanelId;
+    Holder.PanelId := APanel.PanelId;
     Holder.Kind := if Index < 3 then 0 else Index - 2;
     if Index < 3 then
       Holder.Target := Targets[Index];
     Holder.At := AScreenPos;
-    Popup.AddItem(Titles[Index], Holder.Click);
+    if Index <= 3 then
+      Docking.AddItem(Titles[Index], Holder.Click)
+    else
+      Popup.AddItem(Titles[Index], Holder.Click);
   end;
   Popup.Popup(AScreenPos.X, AScreenPos.Y);
 end;
@@ -5186,18 +5259,25 @@ begin
   Shell.SaveOptions;
 end;
 
-procedure TIdeShell.PaletteMenu(ASender: TObject; AX, AY: Integer);
+procedure TIdeShell.BuildPaletteMenu(APopup: TSCPopupMenu);
 begin
-  var Popup := TSCPopupMenu.Create(Self);
-  var Titles := [SRes(@SPaletteSortPalette), SRes(@SPaletteSortName), SRes(@SPaletteSortRecent), SRes(@SPaletteSortMostUsed)];
+  var Sorting := APopup.AddSubmenu(SRes(@SPaletteSort));
+  var Titles := [SRes(@SPaletteSortPalette), SRes(@SPaletteSortName), SRes(@SPaletteSortRecent),
+    SRes(@SPaletteSortMostUsed)];
   for var Index := 0 to High(Titles) do
   begin
-    var Holder := TPaletteSortHolder.Create(Popup);
+    var Holder := TPaletteSortHolder.Create(APopup);
     Holder.Shell := Self;
     Holder.Sort := TIdePaletteSort(Index);
-    Popup.AddItem((if Ord(Palette.Sort) = Index then #$2713 + ' ' else '    ') + Titles[Index], Holder.Click);
+    Sorting.AddItem((if Ord(Palette.Sort) = Index then #$2713 + ' ' else '    ') + Titles[Index], Holder.Click);
   end;
-  Popup.Popup(AX, AY);
+end;
+
+procedure TIdeShell.PaletteMenu(ASender: TObject; AX, AY: Integer);
+begin
+  var Panel := PanelById('palette');
+  if Assigned(Panel) then
+    ShowPanelMenu(Panel, Point(AX, AY));
 end;
 
 procedure TIdeShell.PalettePick(ASender: TObject; AClass: TClass);
@@ -5207,6 +5287,53 @@ begin
   { a control, or a non-visual component (a tile on the form) }
   LastDesign.Designer.PlaceClass := TComponentClass(AClass);
   Palette.Used(AClass);
+end;
+
+{ an event's parameters as its declaration has them - '(Sender: TObject; var Key: Word; Shift: TShiftState)' -
+  read from the event property's RTTI ('' when AInstance has no such event); X, Y: Single as one group }
+function EventParamText(AInstance: TObject; const AEventName: string): string;
+begin
+  Result := '';
+  if AInstance = nil then
+    Exit;
+  var Info := GetPropInfo(AInstance, AEventName);
+  if (Info = nil) or (Info^.PropType^.Kind <> tkMethod) then
+    Exit;
+  var Data := GetTypeData(Info^.PropType);
+  var At := PByte(@Data^.ParamList[0]);
+  var Groups: TArray<string> := nil;
+  var GroupHead := '';
+  var GroupNames := '';
+  for var Index := 1 to Data^.ParamCount do
+  begin
+    var Flags := TParamFlags(Pointer(At)^);
+    Inc(At, SizeOf(TParamFlags));
+    var ParamName := string(PShortString(At)^);
+    Inc(At, Length(PShortString(At)^) + 1);
+    var TypeName := string(PShortString(At)^);
+    Inc(At, Length(PShortString(At)^) + 1);
+    if (Flags * [pfHidden, pfSelf, pfVmt, pfHigh, pfResult] <> []) or ParamName.StartsWith('$') then
+      Continue;
+    var Modifier := if pfVar in Flags then 'var ' else if pfOut in Flags then 'out ' else
+      if (pfConst in Flags) or (pfConstRef in Flags) then 'const ' else '';
+    if pfArray in Flags then
+      TypeName := 'array of ' + TypeName;
+    var Head := Modifier + '|' + TypeName;
+    if (GroupNames <> '') and (Head = GroupHead) then
+      GroupNames := GroupNames + ', ' + ParamName
+    else
+    begin
+      if GroupNames <> '' then
+        Groups := Groups + [Copy(GroupHead, 1, Pos('|', GroupHead) - 1) + GroupNames + ': ' +
+          Copy(GroupHead, Pos('|', GroupHead) + 1, MaxInt)];
+      GroupHead := Head;
+      GroupNames := ParamName;
+    end;
+  end;
+  if GroupNames <> '' then
+    Groups := Groups + [Copy(GroupHead, 1, Pos('|', GroupHead) - 1) + GroupNames + ': ' +
+      Copy(GroupHead, Pos('|', GroupHead) + 1, MaxInt)];
+  Result := '(' + string.Join('; ', Groups) + ')';
 end;
 
 procedure TIdeShell.CreateEventHandler(ADesign: TDesign; AComponent: TComponent; const AEventName: string;
@@ -5225,6 +5352,10 @@ begin
   var UnitFile := ChangeFileExt(Design.FileName, '.pas');
   if not FileExists(UnitFile) then
     Exit;
+  { the event's own parameters (OnKeyDown: var Key: Word; Shift: TShiftState), as Delphi writes them }
+  var Params := EventParamText(Component, EventName);
+  if Params = '' then
+    Params := '(Sender: TObject)';
   var Lines := TStringList.Create;
   var BodyLine := -1;
   var UnitBefore := UnitText(UnitFile);
@@ -5235,7 +5366,7 @@ begin
     { the declaration, under published in the form class }
     var FieldAt, MethodAt: Integer;
     if not Text.Contains(LowerCase('procedure ' + MethodName + '(')) and FormClassSlots(Lines, FormClass, FieldAt, MethodAt) then
-      Lines.Insert(MethodAt, '    procedure ' + MethodName + '(Sender: TObject);');
+      Lines.Insert(MethodAt, '    procedure ' + MethodName + Params + ';');
     { the body: there already, or new before initialization (or the unit's end) }
     for var Index := 0 to Lines.Count - 1 do
       if LowerCase(Trim(Lines[Index])).StartsWith(LowerCase('procedure ' + FormClass + '.' + MethodName + '(')) then
@@ -5251,7 +5382,7 @@ begin
         if Trimmed = 'initialization' then
           Break;
       end;
-      Lines.Insert(InsertAt, 'procedure ' + FormClass + '.' + MethodName + '(Sender: TObject);');
+      Lines.Insert(InsertAt, 'procedure ' + FormClass + '.' + MethodName + Params + ';');
       Lines.Insert(InsertAt + 1, 'begin');
       Lines.Insert(InsertAt + 2, '');
       Lines.Insert(InsertAt + 3, 'end;');
@@ -9855,8 +9986,11 @@ begin
   var Shell := TIdeShell(Inspector.Owner);
   var Design := Shell.DesignOf(TComponent(Item.Instance));
   if Assigned(Design) then
-    for var Name in Shell.HandlerMethods(Design) do
+  begin
+    var Params := EventParamText(Item.Instance, Item.Name);
+    for var Name in Shell.HandlerMethods(Design, if Params = '' then '(Sender: TObject)' else Params) do
       AList.Add(Name);
+  end;
 end;
 
 { Delphi's list dialogs filter as you type: part of the name, or a mask with * and ? }
@@ -11353,8 +11487,42 @@ begin
         (Abs(Shell.DesignPopupAt.Y - RightAt.Y) <= 2) and Assigned(Shell.DesignPopup) and not HasActivePopup,
         Format('opened=%s asked at %d,%d (pressed %d,%d), shown at %d,%d', [BoolToStr(DesignMenuOpened, True),
           Shell.DesignPopupAt.X, Shell.DesignPopupAt.Y, RightAt.X, RightAt.Y, MenuOpenedAt.Left, MenuOpenedAt.Top]));
+      { every panel's menu: its own items, then Docking >, Auto Hide, Close (the palette's own: Sort >) }
+      var PanelMenuSeen: TArray<string> := nil;
+      for var MenuPanelId in ['palette', 'errors'] do
+      begin
+        UI.Forms.Queue(procedure
+          begin
+            if HasActivePopup and Assigned(Shell.PanelPopup) then
+              PanelMenuSeen := PanelMenuSeen + [Shell.PanelPopupFor + '|' + Shell.PanelPopup.Items[0].Caption + '|' +
+                Shell.PanelPopup.Items[Shell.PanelPopup.Items.Count - 1].Caption];
+            CloseAllBarPopups;
+          end);
+        var MenuHandled := False;
+        Shell.PanelContextPopup(Shell.PanelById(MenuPanelId), Point(-1, -1), MenuHandled);
+        Pump;
+      end;
+      Check('panel menus: own items, then docking', (Length(PanelMenuSeen) = 2) and
+        (PanelMenuSeen[0] = 'palette|' + SRes(@SPaletteSort) + '|' + SRes(@SDockClose)) and
+        (PanelMenuSeen[1] = 'errors|' + SRes(@SDocking) + '|' + SRes(@SDockClose)), string.Join('; ', PanelMenuSeen));
       Check('palette: click to place', Assigned(Placed) and (UI.Controls.TControl(Placed).Left = 120) and
         (UI.StdCtrls.TEdit(Placed).Text = 'Edit1') and (NewDesign.Designer.PlaceClass = nil), 'Edit1 at 120,200');
+      { the events every control has (Delphi's), and each one's handler written with its own parameters }
+      var EventCount := 0;
+      var EventList: PPropList := nil;
+      var PropCount := GetPropList(Placed.ClassInfo, [tkMethod], nil);
+      GetMem(EventList, PropCount * SizeOf(PPropInfo));
+      try
+        EventCount := GetPropList(Placed.ClassInfo, [tkMethod], EventList);
+      finally
+        FreeMem(EventList);
+      end;
+      Check('events: a control has Delphi''s', (EventCount >= 15) and
+        (EventParamText(Placed, 'OnKeyDown') = '(Sender: TObject; var Key: Word; Shift: TShiftState)') and
+        (EventParamText(Placed, 'OnMouseDown') = '(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Single)') and
+        (EventParamText(Placed, 'OnChange') = '(Sender: TObject)'),
+        Format('%d events; OnKeyDown%s; OnMouseDown%s', [EventCount, EventParamText(Placed, 'OnKeyDown'),
+          EventParamText(Placed, 'OnMouseDown')]));
       { the inspector's instance list: the form and its components; choosing one selects it }
       NewDesign.Showing := True;
       Shell.PlaceDesigns;

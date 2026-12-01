@@ -51,7 +51,6 @@ type
     FCaption: string;
     FHot, FPressed: Boolean;
     FElevationRequired: Boolean;
-    FOnClick: TNotifyEvent;
     procedure SetElevationRequired(AValue: Boolean);
     function GetCaption: string;
     procedure SetCaption(const AValue: string);
@@ -67,8 +66,6 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     function StyleStates: TStyleStates; override;
-    { Same as a user click: runs OnClick on the calling thread. }
-    procedure Click;
     function AutomationKind: TAutomationKind; override;
     function AutomationName: string; override;
     function AutomationCanInvoke: Boolean; override;
@@ -78,7 +75,6 @@ type
       button shows the shield, as Windows' own buttons do (CSS Button::icon) }
     property ElevationRequired: Boolean read FElevationRequired write SetElevationRequired default False;
     property Caption: string read GetCaption write SetCaption;
-    property OnClick: TNotifyEvent read FOnClick write FOnClick;
   end;
 
   TEdit = class(TControl)
@@ -118,7 +114,6 @@ type
   private
     FCaption: string;
     FChecked: Boolean;
-    FOnClick: TNotifyEvent;
     function GetCaption: string;
     procedure SetCaption(const AValue: string);
   protected
@@ -140,7 +135,6 @@ type
   published
     property Caption: string read GetCaption write SetCaption;
     property Checked: Boolean read FChecked write SetChecked default False;
-    property OnClick: TNotifyEvent read FOnClick write FOnClick;
   end;
 
   { one of a group: checking it unchecks the other radio buttons on the same parent (CSS: RadioButton) }
@@ -297,12 +291,6 @@ procedure TButton.SetCaption(const AValue: string);
 begin
   UILock; try FCaption := AValue; finally UIUnlock; end;
   Changed;
-end;
-
-procedure TButton.Click;
-begin
-  if Assigned(FOnClick) and Enabled then
-    FOnClick(Self);
 end;
 
 function TButton.StyleStates: TStyleStates;
@@ -604,8 +592,7 @@ begin
   if (X >= 0) and (Y >= 0) and (X < Width) and (Y < Height) and Enabled then
   begin
     Toggle;
-    if Assigned(FOnClick) then
-      FOnClick(Self);
+    Click;
   end;
 end;
 
@@ -614,8 +601,7 @@ begin
   if AKey = VK_SPACE then
   begin
     Toggle;
-    if Assigned(FOnClick) then
-      FOnClick(Self);
+    Click;
   end;
 end;
 
@@ -637,8 +623,7 @@ function TCheckBox.AutomationCanInvoke: Boolean; begin Result := Enabled; end;
 procedure TCheckBox.AutomationInvoke;
 begin
   Toggle;
-  if Assigned(FOnClick) then
-    FOnClick(Self);
+  Click;
 end;
 
 { TRadioButton }

@@ -215,6 +215,8 @@ type
     function AcceptsControls: Boolean; virtual;
     { position of this control relative to its window's client area }
     procedure FormOrigin(out X, Y: Single);
+    { its place in the window that draws it (a form without a window of its own counted in) }
+    procedure WindowOrigin(out X, Y: Single);
     function ControlAt(X, Y: Single): TControl;
     { a point on the screen in pixels from this control's corner (at its window's scale), and back - as
       ScreenToClient / ClientToScreen with the window of a form that has one }
@@ -223,6 +225,12 @@ type
     { On a window's overlay layer: the mouse was pressed outside it. True: it closes (a drop-down) and the press
       ends there; False (the default): the press goes on to what is under it. }
     function OverlayOutsidePress: Boolean; virtual;
+    { The space kept around it when its parent aligns it (Align not alNone): Left, Top, Right, Bottom. None by
+      default; VCL's Margins with AlignWithMargins (the compatibility layer) give theirs. }
+    function AlignMargins: TRectF; virtual;
+    { On a window's overlay layer with the mouse (a drop-down): a soft shadow under it. True by default; a menu
+      says False (the user: no shadow under menus). }
+    function OverlayShadow: Boolean; virtual;
     property Parent: TControl read FParent write SetParent;
     property ChildCount: Integer read GetChildCount;
     property Children[AIndex: Integer]: TControl read GetChild;
@@ -656,7 +664,24 @@ begin
   X := 0;
   Y := 0;
   C := Self;
-  { through a window without a handle of its own on another's overlay layer (TForm.ShowInside) }
+  { the form it is on - a designed form shown inside the IDE's window too (its designer works in its units) }
+  while Assigned(C) and not (C is TWinControl) do
+  begin
+    X := X + C.FLeft;
+    Y := Y + C.FTop;
+    C := C.FParent;
+  end;
+end;
+
+procedure TControl.WindowOrigin(out X, Y: Single);
+var
+  C: TControl;
+begin
+  X := 0;
+  Y := 0;
+  C := Self;
+  { through a window without a handle of its own (a form shown inside another, on its overlay layer or in its
+    tree) to the window that draws it and gets its input }
   while Assigned(C) and not ((C is TWinControl) and TWinControl(C).OwnsWindow) do
   begin
     X := X + C.FLeft;
@@ -676,7 +701,7 @@ begin
   if Self = Window then
     Exit;
   var OX, OY: Single;
-  FormOrigin(OX, OY);
+  WindowOrigin(OX, OY);
   Result.X := Result.X - Round(OX * Window.Scale);
   Result.Y := Result.Y - Round(OY * Window.Scale);
 end;
@@ -690,7 +715,7 @@ begin
   if Self <> Window then
   begin
     var OX, OY: Single;
-    FormOrigin(OX, OY);
+    WindowOrigin(OX, OY);
     Result.X := Result.X + Round(OX * Window.Scale);
     Result.Y := Result.Y + Round(OY * Window.Scale);
   end;
@@ -700,6 +725,16 @@ end;
 function TControl.OverlayOutsidePress: Boolean;
 begin
   Result := False;
+end;
+
+function TControl.AlignMargins: TRectF;
+begin
+  Result := Default(TRectF);
+end;
+
+function TControl.OverlayShadow: Boolean;
+begin
+  Result := True;
 end;
 
 { the magnification a control's content is drawn at on its parent: a window inside another (a designed form)
@@ -725,6 +760,11 @@ begin
       Exit(C.ControlAt((X - C.FLeft) / Zoom, (Y - C.FTop) / Zoom));
   end;
   Result := Self;
+end;
+
+function NonNegative(AValue: Single): Single;
+begin
+  Result := if AValue < 0 then 0 else AValue;
 end;
 
 procedure TControl.LayoutChildren;
@@ -762,15 +802,33 @@ begin
   T := Area.Top;
   R := Area.Right;
   B := Area.Bottom;
+  { each aligned child keeps its margins (AlignMargins) around it, inside the space it takes }
   for I := 0 to FChildren.Count - 1 do
   begin
     C := TControl(FChildren[I]);
-    if not C.FVisible then Continue;
+    if not C.FVisible or (C.FAlign in [alNone, alClient]) then Continue;
+    var M := C.AlignMargins;
     case C.FAlign of
-      alTop:    begin C.FLeft := L; C.FTop := T; C.FWidth := R - L; T := T + C.FHeight; end;
-      alBottom: begin C.FLeft := L; C.FTop := B - C.FHeight; C.FWidth := R - L; B := B - C.FHeight; end;
-      alLeft:   begin C.FLeft := L; C.FTop := T; C.FHeight := B - T; L := L + C.FWidth; end;
-      alRight:  begin C.FLeft := R - C.FWidth; C.FTop := T; C.FHeight := B - T; R := R - C.FWidth; end;
+      alTop:
+        begin
+          C.FLeft := L + M.Left; C.FTop := T + M.Top; C.FWidth := NonNegative(R - L - M.Left - M.Right);
+          T := T + M.Top + C.FHeight + M.Bottom;
+        end;
+      alBottom:
+        begin
+          C.FLeft := L + M.Left; C.FTop := B - M.Bottom - C.FHeight; C.FWidth := NonNegative(R - L - M.Left - M.Right);
+          B := B - M.Top - C.FHeight - M.Bottom;
+        end;
+      alLeft:
+        begin
+          C.FLeft := L + M.Left; C.FTop := T + M.Top; C.FHeight := NonNegative(B - T - M.Top - M.Bottom);
+          L := L + M.Left + C.FWidth + M.Right;
+        end;
+      alRight:
+        begin
+          C.FLeft := R - M.Right - C.FWidth; C.FTop := T + M.Top; C.FHeight := NonNegative(B - T - M.Top - M.Bottom);
+          R := R - M.Left - C.FWidth - M.Right;
+        end;
     else
     end;
   end;
@@ -779,7 +837,9 @@ begin
     C := TControl(FChildren[I]);
     if C.FVisible and (C.FAlign = alClient) then
     begin
-      C.FLeft := L; C.FTop := T; C.FWidth := R - L; C.FHeight := B - T;
+      var M := C.AlignMargins;
+      C.FLeft := L + M.Left; C.FTop := T + M.Top;
+      C.FWidth := NonNegative(R - L - M.Left - M.Right); C.FHeight := NonNegative(B - T - M.Top - M.Bottom);
     end;
   end;
   for I := 0 to FChildren.Count - 1 do
@@ -1231,7 +1291,7 @@ function TWinControl.DesignSurfaceMessage(AMsg: Cardinal; AWParam: WPARAM; ALPar
   function SurfaceParam(ASurface: TWinControl; X, Y: Single): LPARAM;
   begin
     var OX, OY: Single;
-    ASurface.FormOrigin(OX, OY);
+    ASurface.WindowOrigin(OX, OY);
     var S := Scale;
     Result := LPARAM(Cardinal(Word(SmallInt(Round((X - OX) * S)))) or (Cardinal(Word(SmallInt(Round((Y - OY) * S)))) shl 16));
   end;
@@ -1473,7 +1533,7 @@ begin
             Continue;
           { a menu or a drop-down floats: a soft shadow under it (layers of a faint fill, wider and fainter
             outwards, a little lower than it), as its window had from the system. A hint draws its own. }
-          if Overlay.FOverlayHitTest then
+          if Overlay.FOverlayHitTest and Overlay.OverlayShadow then
           begin
             FCanvas.SetOrigin(0, 0);
             for var Layer := OverlayShadowSize downto 1 do
@@ -1587,7 +1647,7 @@ function TWinControl.WndProc(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; o
       if not Assigned(Result) then
         Result := ControlAt(X, Y);
     end;
-    Result.FormOrigin(OX, OY);
+    Result.WindowOrigin(OX, OY);
     LX := X - OX;
     LY := Y - OY;
   end;

@@ -849,7 +849,7 @@ function TSCControlHelper.ClientToScreen(const APoint: TPoint): TPoint;
 var
   X, Y: Single;
 begin
-  FormOrigin(X, Y);
+  WindowOrigin(X, Y);
   var Window := WindowControl;
   if not Assigned(Window) then
     Exit(APoint);
@@ -878,7 +878,7 @@ function TSCControlHelper.ScreenToClient(const APoint: TPoint): TPoint;
 var
   X, Y: Single;
 begin
-  FormOrigin(X, Y);
+  WindowOrigin(X, Y);
   var Window := WindowControl;
   if not Assigned(Window) then
     Exit(APoint);

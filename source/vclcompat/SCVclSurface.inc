@@ -178,6 +178,8 @@
     { the platform's layout, through VCL's AdjustClientRect / AlignControls }
     function AlignRect: TRectF; override;
     procedure LayoutChildren; override;
+    { VCL: Margins keep their space when AlignWithMargins }
+    function AlignMargins: TRectF; override;
 
     { VCL: the client area the children are aligned in (shrink it for a border) }
     procedure AdjustClientRect(var Rect: TRect); virtual;
@@ -783,6 +785,18 @@ begin
   { Padding: the space kept free inside, around the aligned children }
   Result := Types.RectF(R.Left + FPadding.Left, R.Top + FPadding.Top, R.Right - FPadding.Right,
     R.Bottom - FPadding.Bottom);
+end;
+
+function SC_SURFACE_CLASS.AlignMargins: TRectF;
+begin
+  Result := Default(TRectF);
+  if FAlignWithMargins and Assigned(FMargins) then
+  begin
+    Result.Left := FMargins.Left;
+    Result.Top := FMargins.Top;
+    Result.Right := FMargins.Right;
+    Result.Bottom := FMargins.Bottom;
+  end;
 end;
 
 procedure SC_SURFACE_CLASS.LayoutChildren;

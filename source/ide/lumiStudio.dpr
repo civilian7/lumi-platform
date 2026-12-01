@@ -3068,6 +3068,9 @@ begin
   Result := OpenDesignText(AFileName, TFile.ReadAllText(AFileName, TEncoding.UTF8));
 end;
 
+{ the editor's language for a file (its highlighter, by the extension) - defined further down }
+function HighlighterFor(const AFileName: string): string; forward;
+
 procedure TIdeShell.ToggleFormText;
 begin
   var Design := DesignOnPage(Tabs.ActivePage);
@@ -3081,6 +3084,10 @@ begin
     Design.TextEditor := TSCCodeEditor.Create(Self);
     Design.TextEditor.Parent := Design.Page;
     Design.TextEditor.Align := alClient;
+    { coloured as a .form file opened as text is (Highlighters\Lumi Form.json) }
+    var FormLanguage := HighlighterFor(Design.FileName);
+    if FormLanguage <> '' then
+      Design.TextEditor.SetLanguage(FormLanguage);
     Design.TextEditor.Text := Design.Designer.Save;
     Design.TextEditor.BringToFront;
     Design.Showing := False;
@@ -10633,7 +10640,7 @@ begin
       if Assigned(Splitter) then
       begin
         var SplitX, SplitY: Single;
-        UI.Controls.TControl(Splitter).FormOrigin(SplitX, SplitY);
+        UI.Controls.TControl(Splitter).WindowOrigin(SplitX, SplitY);
         var Hit := UI.Controls.TControl(Shell).ControlAt(SplitX + Splitter.Width / 2, SplitY + Splitter.Height / 2);
         SplitHit := if Assigned(Hit) then Hit.ClassName else 'nil';
         TSplitterAccess(Splitter).DoSplitDrag(-40);
@@ -10804,7 +10811,7 @@ begin
         Pump;
         Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'design-zoom.bmp');
         var OX, OY: Single;
-        UI.Controls.TControl(Design.Surface).FormOrigin(OX, OY);
+        UI.Controls.TControl(Design.Surface).WindowOrigin(OX, OY);
         var Found := UI.Controls.TControl(Shell).ControlAt(OX + (Zoomed.Left + Zoomed.Width / 2) * 2,
           OY + (Zoomed.Top + Zoomed.Height / 2) * 2);
         Check('designer zoom', (Found = Zoomed) and (Design.Backdrop.ShownWidth = Design.Surface.Width * 2),
@@ -11893,6 +11900,8 @@ begin
       ExecuteCommand('designer.viewAsText');
       var AsText := NewDesign.TextEditor;
       var TextShown := Assigned(AsText) and (Pos('form Form1', AsText.Text) > 0) and (Shell.ActiveDesign = nil);
+      { coloured: the form text's own highlighter (user: the .form highlighter was not applied there) }
+      var TextColoured := Assigned(AsText) and Assigned(AsText.Highlighter) and AsText.Highlighter.Loaded;
       if Assigned(AsText) then
         AsText.Text := AsText.Text.Replace('Caption = "Form1"', 'Caption = "Edited"');
       var BackResult := '';
@@ -11902,8 +11911,9 @@ begin
         on E: Exception do BackResult := E.Message;
       end;
       NewDesign := Shell.ActiveDesign;
-      Check('view as text', TextShown and Assigned(NewDesign) and (NewDesign.Surface.Caption = 'Edited') and NewDesign.Modified,
-        if Assigned(NewDesign) then NewDesign.Surface.Caption else 'no design: ' + BackResult + ' shown=' + BoolToStr(TextShown, True));
+      Check('view as text', TextShown and TextColoured and Assigned(NewDesign) and (NewDesign.Surface.Caption = 'Edited') and NewDesign.Modified,
+        (if Assigned(NewDesign) then NewDesign.Surface.Caption else 'no design: ' + BackResult + ' shown=' + BoolToStr(TextShown, True)) +
+        ' coloured=' + BoolToStr(TextColoured, True));
       Shell.SaveAll;
       ExecuteCommand('file.close');
       var BuiltWithForm := ExecuteCommand('ide.build');

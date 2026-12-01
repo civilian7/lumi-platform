@@ -343,7 +343,7 @@ begin
     W := TopWindow(C);
     if not Assigned(W) or (W.Handle = 0) then
       Exit(S_OK);
-    C.FormOrigin(X, Y);
+    C.WindowOrigin(X, Y);
     S := W.Scale;
     H := W.Handle;
     pRetVal.width := C.Width * S;

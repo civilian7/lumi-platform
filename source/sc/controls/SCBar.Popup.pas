@@ -206,6 +206,10 @@ type
     function ShowInsideOpener(AX, AY: Integer): Boolean;
     /// <summary>화면 좌표의 팝업 사각형 — 제 창이든 폼 안 오버레이든.</summary>
     function ScreenRect: TRect;
+  public
+    /// <summary>폼 안 오버레이로 뜰 때 그림자를 그리지 않는다(사용자: 메뉴는 그림자 없이).</summary>
+    function OverlayShadow: Boolean; override;
+  private
     procedure WMActivate(var AMsg: TWMActivate); message WM_ACTIVATE;
     procedure WMDpiChanged(var AMsg: TWMDpi); message WM_DPICHANGED;
     procedure CMSCUIAExpand(var AMsg: TMessage); message CM_SCUIA_EXPAND;
@@ -2249,6 +2253,11 @@ begin
   Result := ShowInside(LHost, (AX - LOrigin.X) / LScale, (AY - LOrigin.Y) / LScale);
   if Result then
     Visible := True;
+end;
+
+function TPopupWindow.OverlayShadow: Boolean;
+begin
+  Result := False;
 end;
 
 function TPopupWindow.ScreenRect: TRect;

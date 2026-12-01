@@ -95,6 +95,7 @@ function Install-RuntimeData([string]$Dir) {
   Copy-Item (Join-Path $Root 'source\ide\data\lang\*') $langOut -Recurse -Force
   Copy-Item (Join-Path $Root 'source\ide\data\welcome.json') (Join-Path $Dir 'data\welcome.json') -Force
   Copy-Item (Join-Path $Root 'source\ide\data\templates.json') (Join-Path $Dir 'data\templates.json') -Force
+  Copy-Item (Join-Path $Root 'source\ide\data\ide.css') (Join-Path $Dir 'data\ide.css') -Force
   $highlighters = Join-Path $Dir 'Highlighters'
   # kept up to date (a new syntax definition, Lumi Form.json, has to reach a folder made before it)
   New-Item -ItemType Directory -Force $highlighters | Out-Null

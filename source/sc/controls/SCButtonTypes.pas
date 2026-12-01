@@ -188,7 +188,7 @@ begin
       Result.Gap := 4;
       Result.FontSize := 9;
       Result.IconSize := 14;
-      Result.Radius := 4;
+      Result.Radius := ThemeMetric('radius.md', 4); // 테마 수치를 따름(flat 이면 0)
     end;
     bsLarge:
     begin
@@ -198,7 +198,7 @@ begin
       Result.Gap := 8;
       Result.FontSize := 11;
       Result.IconSize := 18;
-      Result.Radius := 8;
+      Result.Radius := ThemeMetric('radius.lg', 8); // 테마 수치를 따름(flat 이면 0)
     end;
   else
   begin
@@ -209,7 +209,7 @@ begin
     Result.Gap := 6;
     Result.FontSize := 10;
     Result.IconSize := 16;
-    Result.Radius := 6;
+    Result.Radius := if ThemeMetric('radius.md', 4) = 0 then 0 else 6; // 테마가 flat(반경 0)이면 0
   end;
   end;
 end;

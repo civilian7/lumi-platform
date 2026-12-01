@@ -10557,6 +10557,10 @@ begin
   { the language: PILOT_LANG, else the system's UI language }
   var Language := GetEnvironmentVariable('PILOT_LANG');
   ChangeLanguage(if Language <> '' then Language else SystemLanguageCode);
+  { the IDE's own style sheet (data\ide.css): its look - flat, one way for every part }
+  var IdeSheet := ExtractFilePath(ParamStr(0)) + 'data\ide.css';
+  if FileExists(IdeSheet) then
+    SetAppStyleText(TFile.ReadAllText(IdeSheet, TEncoding.UTF8), IdeSheet);
   { Delphi's splash: up while the IDE builds itself and opens the project (not in a test run) }
   var Splash: TIdeSplash := nil;
   var SplashWindow: Vcl.Forms.TForm := nil;

@@ -34,7 +34,7 @@ procedure ApplyPlatformTheme;
 implementation
 
 uses
-  SysUtils, Classes, System.UITypes, UI.Styles, SCTheme, SCStyle;
+  SysUtils, Classes, System.UITypes, UI.Styles, SCTheme, SCStyle, SCDirect2D;
 
 { SCStyleTypeNames: generated from SC's sources (tools\screname\styletypes.py) }
 {$I SCStyleTypes.inc}
@@ -121,20 +121,43 @@ begin
     for var Key in Manager.ColorKeys do
       if TryStyleVariableColor('--sc-' + Key.Replace('.', '-'), Color) then
         Values.Values[Key] := IntToStr(ToTColor(Color));
+    { the application's metrics: --sc-radius-sm|md|lg (a flat look: 0) - the corners SC's controls round }
+    var Metrics := TStringList.Create;
+    for var MetricKey in ['radius.sm', 'radius.md', 'radius.lg'] do
+    begin
+      var MetricText := Trim(StyleVariable('--sc-' + MetricKey.Replace('.', '-')));
+      if MetricText.EndsWith('px') then
+        MetricText := Trim(Copy(MetricText, 1, Length(MetricText) - 2));
+      var MetricValue: Integer;
+      if (MetricText <> '') and TryStrToInt(MetricText, MetricValue) then
+        Metrics.Values[MetricKey] := IntToStr(MetricValue);
+    end;
     { the application's rules for SC types }
     var Rules := ForeignStyleText('SC');
     { nothing to do when the values are what was set last }
-    var Signature := Manager.GetCurrentName + '|' + Values.CommaText + '|' + Rules;
+    var Signature := Manager.GetCurrentName + '|' + Values.CommaText + '|' + Metrics.CommaText + '|' + Rules;
     if Signature = GLastApplied then
+    begin
+      Metrics.Free;
       Exit;
+    end;
     GLastApplied := Signature;
     { into the theme's colors, then one notification: SetColor would notify
       (and repaint) once per token }
     var Current := Manager.GetCurrent;
     if Current = nil then
+    begin
+      Metrics.Free;
       Exit;
+    end;
     for var Index := 0 to Values.Count - 1 do
       Current.Colors.AddOrSetValue(Values.Names[Index], TColor(StrToInt(Values.ValueFromIndex[Index])));
+    for var Index := 0 to Metrics.Count - 1 do
+      Current.Metrics.AddOrSetValue(Metrics.Names[Index], Metrics.ValueFromIndex[Index]);
+    { a flat look (the controls' radius 0): every rounded rectangle SC draws gets square corners, also the ones
+      with their own numbers }
+    GD2DSquareCorners := Metrics.Values['radius.md'] = '0';
+    Metrics.Free;
     if Rules <> GLastRules then
     begin
       GLastRules := Rules;

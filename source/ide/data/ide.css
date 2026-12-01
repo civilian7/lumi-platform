@@ -1,0 +1,11 @@
+/* lumiStudio's own look (read at start from data\ide.css).
+   Flat: no rounded corners anywhere - the SC controls' corner radii (--sc-radius-*) are 0
+   (the user: one look for the whole IDE, not some flat and some rounded). */
+:root {
+  --sc-radius-sm: 0;
+  --sc-radius-md: 0;
+  --sc-radius-lg: 0;
+}
+
+/* the platform's own controls (UI.*): square too */
+Button, Edit, GroupBox, CheckBox::box { border-radius: 0; }

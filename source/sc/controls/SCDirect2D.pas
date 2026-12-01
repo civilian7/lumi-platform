@@ -1924,6 +1924,11 @@ resourcestring
   SDirect2DTextLayoutCreateFormatFailedFormat = 'TSCTextLayout: 텍스트 포맷 생성 실패(%s %.1fpt)';
   SDirect2DTextLayoutCreateLayoutFailed = 'TSCTextLayout: 레이아웃 생성 실패';
 
+var
+  /// <summary>각진 모서리(flat). True 면 둥근 사각형을 그냥 사각형으로 그린다 — 반경이 짧은 변의 절반에 이르는
+  ///   원·알약 모양(라디오, 스위치, 배지)은 그대로. 앱의 스타일(--sc-radius-md: 0)이 켠다.</summary>
+  GD2DSquareCorners: Boolean = False;
+
 implementation
 
 {$REGION 'uses'}
@@ -3222,6 +3227,8 @@ procedure TD2DCanvas.FillRoundRect(const ARect: TRectF; ARadius: Single; const A
 var
   LRR: TD2D1RoundedRect;
 begin
+  if GD2DSquareCorners and (ARadius * 2 < Min(ARect.Width, ARect.Height) - 1) then
+    ARadius := 0; // flat: 모서리만 각지게(원·알약 모양은 그대로)
   var LBrush := GetBrushArgb(AColor);
   if (FTarget = nil) or (LBrush = nil) then
   begin
@@ -3239,6 +3246,8 @@ procedure TD2DCanvas.DrawRoundRectOutline(const ARect: TRectF; ARadius: Single;
 var
   LRR: TD2D1RoundedRect;
 begin
+  if GD2DSquareCorners and (ARadius * 2 < Min(ARect.Width, ARect.Height) - 1) then
+    ARadius := 0; // flat: 모서리만 각지게(원·알약 모양은 그대로)
   var LBrush := GetBrushArgb(AColor);
   if (FTarget = nil) or (LBrush = nil) then
   begin
@@ -4011,6 +4020,8 @@ var
   LBrush: ID2D1SolidColorBrush;
   LRR: TD2D1RoundedRect;
 begin
+  if GD2DSquareCorners and (ARadius * 2 < Min(ARect.Width, ARect.Height) - 1) then
+    ARadius := 0; // flat: 모서리만 각지게(원·알약 모양은 그대로)
   LBrush := GetBrush(AColor, AAlpha);
   { FillRect 와 동일한 device-loss nil 가드 }
   if (FTarget = nil) or (LBrush = nil) then
@@ -4298,6 +4309,8 @@ var
   LEnd: TD2D1Point2F;
   LRR: TD2D1RoundedRect;
 begin
+  if GD2DSquareCorners and (ARadius * 2 < Min(ARect.Width, ARect.Height) - 1) then
+    ARadius := 0; // flat: 모서리만 각지게(원·알약 모양은 그대로)
   { M-2: FillGradientRect 와 동일 — 스크래치 재사용, 할당 없음. }
   FGradient2Stops[0].Color := AFrom;
   FGradient2Stops[0].Alpha := AAlpha;
@@ -4639,6 +4652,8 @@ var
   LBrush: ID2D1SolidColorBrush;
   LRR: TD2D1RoundedRect;
 begin
+  if GD2DSquareCorners and (ARadius * 2 < Min(ARect.Width, ARect.Height) - 1) then
+    ARadius := 0; // flat: 모서리만 각지게(원·알약 모양은 그대로)
   LBrush := GetBrush(AColor, AAlpha);
   { FillRect 와 동일한 device-loss nil 가드 }
   if (FTarget = nil) or (LBrush = nil) then
@@ -4669,6 +4684,8 @@ var
   LBrush: ID2D1SolidColorBrush;
   LRR: TD2D1RoundedRect;
 begin
+  if GD2DSquareCorners and (ARadius * 2 < Min(ARect.Width, ARect.Height) - 1) then
+    ARadius := 0; // flat: 모서리만 각지게(원·알약 모양은 그대로)
   LBrush := GetBrush(AColor, AAlpha);
   { FillRect 와 동일한 device-loss nil 가드 }
   if (FTarget = nil) or (LBrush = nil) then
@@ -5335,6 +5352,8 @@ end;
 procedure TD2DCanvas.FillRoundRectCorners(const ARect: TRect; ARadius: Integer;
   ACorners: TCornerFlags; AColor: TColor; AAlpha: Single);
 begin
+  if GD2DSquareCorners and (ARadius * 2 < Min(ARect.Width, ARect.Height) - 1) then
+    ARadius := 0; // flat: 모서리만 각지게(원·알약 모양은 그대로)
   if ARect.IsEmpty then
   begin
     Exit;
@@ -6831,6 +6850,8 @@ end;
 
 procedure TD2DCanvas.PushClipRoundRect(const ARect: TRectF; ARadius: Single);
 begin
+  if GD2DSquareCorners and (ARadius * 2 < Min(ARect.Width, ARect.Height) - 1) then
+    ARadius := 0; // flat: 모서리만 각지게(원·알약 모양은 그대로)
   PushLayer(ARect.Round, Round(ARadius));
 end;
 

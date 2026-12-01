@@ -446,6 +446,13 @@ type
     { Delphi's Find Unit (Shift+Ctrl+A): the units that declare AName - the project's (their outlines) and
       the platform library's (lumi's symbol index, lib\win64\symbols.txt) }
     function UnitsDeclaring(AEditor: TSCCodeEditor; const AName: string): TArray<string>;
+    { Delphi's Clean Uses: the units in the editor's uses clauses that nothing in it uses - a unit the index knows
+      (a project unit, a library unit in symbols.txt) none of whose names the text has; a unit it does not know
+      stays (it cannot tell) }
+    function UnusedUnits(AEditor: TSCCodeEditor): TArray<string>;
+    { those units taken out of the uses clauses (a clause left empty goes) }
+    function RemoveUsesUnits(AEditor: TSCCodeEditor; const AUnits: TArray<string>): Boolean;
+    procedure CleanUsesCommand;
     { AUnit into the editor's uses: the implementation's when there is one, else the interface's (a
       program's); a clause made when there is none; False when it was there already }
     function AddUsesUnit(AEditor: TSCCodeEditor; const AUnit: string): Boolean;
@@ -1963,6 +1970,7 @@ begin
   else if AId = 'refactor.encapsulateField' then Result := procedure begin EncapsulateField(ActiveEditor); end
   else if AId = 'refactor.convertToFormat' then Result := procedure begin ConvertToFormat(ActiveEditor); end
   else if AId = 'refactor.constParameters' then Result := procedure begin ConstParameters(ActiveEditor); end
+  else if AId = 'refactor.cleanUses' then Result := procedure begin CleanUsesCommand; end
   { Sync Edit: the editor's own (the same names in the selection edited together); the menu turns it on and off }
   else if AId = 'refactor.syncEdit' then
     Result := procedure
@@ -3735,7 +3743,7 @@ begin
       'editor.back', 'editor.forward', '<', '-',
     'file.close', 'search.browseSymbol', 'editor.completeClass', 'editor.addToDo', 'edit.formatSource',
     '>' + SRes(@SCmdRefactor), 'refactor.rename', '-', 'refactor.declareVariable', 'refactor.declareField',
-      'refactor.findUnit', 'refactor.renameUnit', '-', 'refactor.extractMethod', 'refactor.introduceVariable', 'refactor.inlineVariable',
+      'refactor.findUnit', 'refactor.renameUnit', 'refactor.cleanUses', '-', 'refactor.extractMethod', 'refactor.introduceVariable', 'refactor.inlineVariable',
       'refactor.introduceField', 'refactor.extractResourceString', 'refactor.extractConstant',
       'refactor.encapsulateField', 'refactor.convertToFormat', 'refactor.constParameters',
       'refactor.syncEdit', 'refactor.changeParams', '-', 'refactor.safeDelete',
@@ -7532,6 +7540,226 @@ begin
   begin
     Add(Copy(LibrarySymbols[At], Length(Key) + 1, MaxInt));
     Inc(At);
+  end;
+end;
+
+function TIdeShell.UnusedUnits(AEditor: TSCCodeEditor): TArray<string>;
+begin
+  Result := nil;
+  if AEditor = nil then
+    Exit;
+  UnitsDeclaring(AEditor, 'Load');   { the library's symbols loaded }
+  var Outline := ParseOutline(AEditor.Text);
+  try
+    var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+    { the uses clauses' lines: not part of what the text uses }
+    var InClause: TArray<Boolean>;
+    SetLength(InClause, Length(Lines));
+    var Listed: TArray<string> := nil;
+    for var Index := 0 to Outline.Root.Count - 1 do
+      if Outline.Root[Index].Kind = okUses then
+      begin
+        var Clause := Outline.Root[Index];
+        var Last := Clause.Line - 1;
+        if Clause.Count > 0 then
+          Last := Clause[Clause.Count - 1].Line - 1;
+        while (Last < High(Lines)) and not Lines[Last].Contains(';') do
+          Inc(Last);
+        for var LineIndex := Clause.Line - 1 to Min(Last, High(Lines)) do
+          InClause[LineIndex] := True;
+        for var Child := 0 to Clause.Count - 1 do
+          Listed := Listed + [Clause[Child].Name];
+      end;
+    { the words the rest has (outside strings and comments) }
+    var Words := TStringList.Create;
+    try
+      Words.Sorted := True;
+      Words.Duplicates := dupIgnore;
+      Words.CaseSensitive := False;
+      var InBrace := False;
+      var InParen := False;
+      for var LineIndex := 0 to High(Lines) do
+      begin
+        if InClause[LineIndex] then
+          Continue;
+        var Code := Lines[LineIndex];
+        var At := 1;
+        while At <= Length(Code) do
+        begin
+          if InBrace then
+          begin
+            if Code[At] = '}' then InBrace := False;
+            Inc(At);
+          end
+          else if InParen then
+          begin
+            if Copy(Code, At, 2) = '*)' then begin InParen := False; Inc(At); end;
+            Inc(At);
+          end
+          else if Code[At] = '{' then
+          begin
+            InBrace := True;
+            Inc(At);
+          end
+          else if Copy(Code, At, 2) = '(*' then
+          begin
+            InParen := True;
+            Inc(At, 2);
+          end
+          else if Copy(Code, At, 2) = '//' then
+            Break
+          else if Code[At] = '''' then
+          begin
+            var Close := Pos('''', Code, At + 1);
+            At := if Close = 0 then Length(Code) + 1 else Close + 1;
+          end
+          else if CharInSet(Code[At], ['A'..'Z', 'a'..'z', '_']) then
+          begin
+            var Start := At;
+            while (At <= Length(Code)) and CharInSet(Code[At], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+              Inc(At);
+            Words.Add(Copy(Code, Start, At - Start));
+          end
+          else
+            Inc(At);
+        end;
+      end;
+      { what each known unit declares that the text has }
+      var Known := KnownOutlines(AEditor);
+      for var UnitName in Listed do
+      begin
+        var KnowsIt := False;
+        var Used := Words.IndexOf(UnitName) >= 0;
+        { a project unit }
+        for var Index := 1 to High(Known) do
+          if SameText(Known[Index].UnitName, UnitName) then
+          begin
+            KnowsIt := True;
+            for var Node := 0 to Known[Index].Root.Count - 1 do
+              if not Used and not Known[Index].Root[Node].InImplementation and
+                (Known[Index].Root[Node].Kind in [okRoutine, okVar, okConst, okResourceString, okClass, okRecord, okInterface, okEnum, okTypeAlias, okRoutineType]) and
+                (Words.IndexOf(Known[Index].Root[Node].Name) >= 0) then
+                Used := True;
+          end;
+        { a library unit: NAME<tab>Unit lines }
+        if not KnowsIt and Assigned(LibrarySymbols) then
+          for var Line in LibrarySymbols do
+            if Line.EndsWith(#9 + UnitName, True) then
+            begin
+              KnowsIt := True;
+              if not Used and (Words.IndexOf(Copy(Line, 1, Pos(#9, Line) - 1)) >= 0) then
+              begin
+                Used := True;
+                Break;
+              end;
+            end;
+        if KnowsIt and not Used then
+          Result := Result + [UnitName];
+      end;
+    finally
+      Words.Free;
+    end;
+  finally
+    Outline.Free;
+  end;
+end;
+
+function TIdeShell.RemoveUsesUnits(AEditor: TSCCodeEditor; const AUnits: TArray<string>): Boolean;
+begin
+  Result := False;
+  if (AEditor = nil) or (Length(AUnits) = 0) then
+    Exit;
+  var Outline := ParseOutline(AEditor.Text);
+  try
+    var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+    { from the last clause up: the lines above stay where they are }
+    for var Index := Outline.Root.Count - 1 downto 0 do
+    begin
+      if Outline.Root[Index].Kind <> okUses then
+        Continue;
+      var Clause := Outline.Root[Index];
+      var First := Clause.Line - 1;
+      var Last := First;
+      if Clause.Count > 0 then
+        Last := Clause[Clause.Count - 1].Line - 1;
+      while (Last < High(Lines)) and not Lines[Last].Contains(';') do
+        Inc(Last);
+      var Kept: TArray<string> := nil;
+      var Dropped := False;
+      for var Child := 0 to Clause.Count - 1 do
+      begin
+        var Gone := False;
+        for var Name in AUnits do
+          Gone := Gone or SameText(Name, Clause[Child].Name);
+        if Gone then
+          Dropped := True
+        else
+          Kept := Kept + [Clause[Child].Name + (if Clause[Child].Detail <> '' then ' in ' + Clause[Child].Detail else '')];
+      end;
+      if not Dropped then
+        Continue;
+      Result := True;
+      Delete(Lines, First, Last - First + 1);
+      if Length(Kept) = 0 then
+      begin
+        { an empty line left above it goes too }
+        if (First > 0) and (Trim(Lines[First - 1]) = '') then
+          Delete(Lines, First - 1, 1);
+        Continue;
+      end;
+      { the kept units, wrapped at about 100 columns }
+      var Rewritten: TArray<string> := ['uses'];
+      var Current := ' ';
+      for var KeptIndex := 0 to High(Kept) do
+      begin
+        var Piece := ' ' + Kept[KeptIndex] + (if KeptIndex < High(Kept) then ',' else ';');
+        if (Length(Current) + Length(Piece) > 100) and (Trim(Current) <> '') then
+        begin
+          Rewritten := Rewritten + [Current];
+          Current := ' ';
+        end;
+        Current := Current + Piece;
+      end;
+      Rewritten := Rewritten + [Current];
+      Insert(Rewritten, Lines, First);
+    end;
+    if Result then
+      ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
+  finally
+    Outline.Free;
+  end;
+end;
+
+procedure TIdeShell.CleanUsesCommand;
+begin
+  var Editor := ActiveEditor;
+  if Editor = nil then
+    Exit;
+  var Unused := UnusedUnits(Editor);
+  if Length(Unused) = 0 then
+  begin
+    Log(PlainCaption(SRes(@SCmdRefactorCleanUses)) + ': 0');
+    Exit;
+  end;
+  { Delphi's: the ones to take out, each with a box (all checked) }
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdRefactorCleanUses)), 320, 360);
+  try
+    var Boxes := TListBox.Create(Dialog);
+    Boxes.Parent := Dialog;
+    Boxes.Align := alClient;
+    Boxes.ShowCheckBoxes := True;
+    for var Name in Unused do
+      Boxes.Items.Add(Name).Checked := True;
+    DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    var Chosen: TArray<string> := nil;
+    for var Index := 0 to High(Unused) do
+      if Boxes.Items[Index].Checked then
+        Chosen := Chosen + [Unused[Index]];
+    RemoveUsesUnits(Editor, Chosen);
+  finally
+    Dialog.Free;
   end;
 end;
 
@@ -13206,6 +13434,15 @@ begin
         Check('encapsulate field', Encapsulated and EncapsulatedText.Contains('    procedure Draw;' + sLineBreak +
           '    property Radius: Integer read FRadius write FRadius;' + sLineBreak + '  end;'),
           EncapsulatedText.Replace(sLineBreak, ' | '));
+        { clean uses: Math has nothing the unit uses (SysUtils has IntToStr) }
+        RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'uses' + sLineBreak +
+          '  SysUtils, Math;' + sLineBreak + 'implementation' + sLineBreak + 'procedure Show(const AText: string);' +
+          sLineBreak + 'begin' + sLineBreak + '  Writeln(IntToStr(Length(AText)));' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        var Unused := Shell.UnusedUnits(RenameEditor);
+        var Cleaned := Shell.RemoveUsesUnits(RenameEditor, Unused);
+        Check('clean uses', Cleaned and (Length(Unused) = 1) and SameText(Unused[0], 'Math') and
+          RenameEditor.Text.Contains('uses' + sLineBreak + '  SysUtils;' + sLineBreak + 'implementation'),
+          string.Join(',', Unused) + ' / ' + RenameEditor.Text.Replace(sLineBreak, ' | '));
         { const parameters: the managed value parameters of the routine at the caret, in both headers }
         RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
           '  TLog = class' + sLineBreak + '    procedure Add(AText: string; ACount: Integer; var AOut: string; AItems: TArray<Integer>);' +

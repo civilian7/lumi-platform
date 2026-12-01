@@ -678,6 +678,12 @@ type
     procedure BuildToolBar;
     procedure ChooseFolder;
     procedure ChooseFile;
+    { File > Reopen: filled with the recent projects as it opens (Delphi's) }
+    procedure ReopenMenuPopup(Sender: TObject);
+    { the File > Reopen item of the main menu (nil before the menu is made) }
+    function ReopenMenuItem: TSCMenuItem;
+    { Project > Add to Project (Shift+F11): files copied into the project's folder (a lumi project is its folder) }
+    function AddFilesToProject(const AFiles: TArray<string>): Integer;
   public
     { the designs open now }
     Designs: TArray<TDesign>;
@@ -1960,6 +1966,9 @@ end;
 procedure TIdeShell.BuildMenu;
 begin
   BuildIdeMenu(Menu);
+  { File > Reopen: the recent projects, made as the menu opens }
+  if Assigned(ReopenMenuItem) then
+    ReopenMenuItem.OnPopup := ReopenMenuPopup;
   AddPluginMenuItems;
   { the configured tools at the Tools menu's end (Delphi's), commands tools.external.1 .. 20 }
   if (Length(ExternalTools) > 0) and (Menu.Items.Count > 8) then
@@ -2118,6 +2127,25 @@ begin
           FindInFiles('\b' + Name + '\b', '*.pas;*.dpr;*.inc;*.form', FFolder, False, True);
       end
   { the project's program file (lumi.json's main) }
+  else if AId = 'project.add' then
+    Result := procedure
+      begin
+        var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+        try
+          FileDialog.Options := FileDialog.Options + [fdoAllowMultiSelect];
+          if FileDialog.Execute(Handle) then
+          begin
+            var Chosen: TArray<string> := nil;
+            for var Index := 0 to FileDialog.Files.Count - 1 do
+              Chosen := Chosen + [FileDialog.Files[Index]];
+            if Chosen = nil then
+              Chosen := [FileDialog.FileName];
+            AddFilesToProject(Chosen);
+          end;
+        finally
+          FileDialog.Free;
+        end;
+      end
   else if AId = 'run.parameters' then
     Result := procedure
       begin
@@ -2548,6 +2576,59 @@ begin
   end;
   if not Result then
     ReplaceEditorText(AEditor, ABefore);
+end;
+
+function TIdeShell.ReopenMenuItem: TSCMenuItem;
+begin
+  Result := nil;
+  if (Menu = nil) or (Menu.Items.Count = 0) then
+    Exit;
+  var FileMenu := Menu.Items[0];
+  for var Index := 0 to FileMenu.Items.Count - 1 do
+    if PlainCaption(FileMenu.Items[Index].Caption) = PlainCaption(SRes(@SCmdFileReopen)) then
+      Exit(FileMenu.Items[Index]);
+end;
+
+procedure TIdeShell.ReopenMenuPopup(Sender: TObject);
+begin
+  var Item := ReopenMenuItem;
+  if Item = nil then
+    Exit;
+  Item.Items.Clear;
+  var Recent := RecentProjects;
+  if Length(Recent) = 0 then
+  begin
+    Item.AddItem(SRes(@SCmdFileReopenEmpty), nil).Enabled := False;
+    Exit;
+  end;
+  for var Folder in Recent do
+    Item.AddItem(Folder, ClickWith(Folder, procedure(AFolder: string)
+      begin
+        if DirectoryExists(AFolder) then
+          OpenFolder(AFolder);
+      end));
+end;
+
+function TIdeShell.AddFilesToProject(const AFiles: TArray<string>): Integer;
+begin
+  Result := 0;
+  if FFolder = '' then
+    Exit;
+  for var Source in AFiles do
+  begin
+    var Target := TPath.Combine(FFolder, ExtractFileName(Source));
+    if not FileExists(Source) or SameText(ExpandFileName(Source), ExpandFileName(Target)) or FileExists(Target) then
+      Continue;
+    TFile.Copy(Source, Target);
+    { a unit's form comes with it }
+    var SourceForm := ChangeFileExt(Source, '.form');
+    if SameText(ExtractFileExt(Source), '.pas') and FileExists(SourceForm) and
+      not FileExists(ChangeFileExt(Target, '.form')) then
+      TFile.Copy(SourceForm, ChangeFileExt(Target, '.form'));
+    Inc(Result);
+  end;
+  if Result > 0 then
+    OpenFolder(FFolder);
 end;
 
 procedure TIdeShell.ChooseFile;
@@ -14259,6 +14340,20 @@ begin
       MenuEditor.Lines.Encoding := EncodingBefore;
       MenuEditor.Modified := False;
       Check('editor: encoding', (EncodedAs = 'UTF-16 LE') and EncodingTitle.StartsWith(#$2713), EncodedAs + ' / ' + EncodingTitle);
+      { File > Reopen: the recent projects (a test run keeps none: the empty item) }
+      Shell.ReopenMenuPopup(nil);
+      var ReopenItems := if Assigned(Shell.ReopenMenuItem) then Shell.ReopenMenuItem.Items.Count else -1;
+      { Project > Add to Project: a file copied into the project's folder (a second time: not again) }
+      var AddSource := TPath.Combine(ExtractFilePath(ParamStr(0)), 'AddedUnit.pas');
+      TFile.WriteAllText(AddSource, 'unit AddedUnit;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + 'end.');
+      var AddedFirst := Shell.AddFilesToProject([AddSource]);
+      var AddedAgain := Shell.AddFilesToProject([AddSource]);
+      var AddedThere := FileExists(TPath.Combine(Shell.FFolder, 'AddedUnit.pas'));
+      System.SysUtils.DeleteFile(TPath.Combine(Shell.FFolder, 'AddedUnit.pas'));
+      System.SysUtils.DeleteFile(AddSource);
+      Shell.OpenFolder(Shell.FFolder);
+      Check('file reopen, add to project', (ReopenItems >= 1) and (AddedFirst = 1) and (AddedAgain = 0) and AddedThere,
+        Format('reopen %d, added %d then %d', [ReopenItems, AddedFirst, AddedAgain]));
       { Run > Parameters: kept in lumi.json, split as a command line }
       var ParametersBefore := Shell.RunParameters;
       Shell.SetRunParameters('-v "a b" c');

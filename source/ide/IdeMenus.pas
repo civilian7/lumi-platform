@@ -98,6 +98,9 @@ resourcestring
   SCmdViewCodeLens = '코드 렌즈(&L)';
   SCmdViewParameterNames = '매개변수 이름 힌트(&P)';
   SCmdViewStickyScroll = '고정 스크롤(&S)';
+  SCmdToolsKeymap = '키맵(&K)';
+  SCmdToolsKeymapDefault = '기본(델파이)(&D)';
+  SCmdToolsKeymapVisualStudio = 'Visual Studio(&V)';
   SCmdViewToggleFormUnit = '폼/유닛 전환(&G)';
   SCmdViewUnits = '유닛(&U)...';
   SCmdViewForms = '폼(&F)...';
@@ -229,7 +232,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..218] of TMenuEntry = (
+  MenuEntries: array[0..221] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -433,6 +436,9 @@ const
     (Level: 1; Id: 'tools.language'; Title: @SCmdToolsLanguage; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'tools.language.korean'; Title: @SCmdToolsLanguageKorean; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'tools.language.english'; Title: @SCmdToolsLanguageEnglish; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'tools.keymap'; Title: @SCmdToolsKeymap; Shortcut: ''; IsMenu: True),
+    (Level: 2; Id: 'tools.keymap.default'; Title: @SCmdToolsKeymapDefault; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'tools.keymap.visualStudio'; Title: @SCmdToolsKeymapVisualStudio; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'tools.packageManager'; Title: @SCmdToolsPackageManager; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'tools.managePlatforms'; Title: @SCmdToolsManagePlatforms; Shortcut: ''; IsMenu: False),
@@ -581,7 +587,9 @@ begin
     if Entry.IsMenu then
       Open[Entry.Level] := Parent.AddItem(SRes(Entry.Title), nil)
     else
-      Parent.AddItem(SRes(Entry.Title), ClickOf(Entry.Id), Entry.Shortcut, IconOfCommand(Entry.Id));
+      { the command's key now (a keymap may have changed it), else the table's }
+      Parent.AddItem(SRes(Entry.Title), ClickOf(Entry.Id), if Assigned(FindCommand(Entry.Id)) then
+        FindCommand(Entry.Id).Shortcut else Entry.Shortcut, IconOfCommand(Entry.Id));
   end;
 end;
 
@@ -613,7 +621,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..197] of TSCResStringItem = (
+  IdeMenuItems: array[0..200] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -698,6 +706,9 @@ const
     (Res: @SCmdViewCodeLens; Name: 'SCmdViewCodeLens'),
     (Res: @SCmdViewParameterNames; Name: 'SCmdViewParameterNames'),
     (Res: @SCmdViewStickyScroll; Name: 'SCmdViewStickyScroll'),
+    (Res: @SCmdToolsKeymap; Name: 'SCmdToolsKeymap'),
+    (Res: @SCmdToolsKeymapDefault; Name: 'SCmdToolsKeymapDefault'),
+    (Res: @SCmdToolsKeymapVisualStudio; Name: 'SCmdToolsKeymapVisualStudio'),
     (Res: @SCmdViewToggleFormUnit; Name: 'SCmdViewToggleFormUnit'),
     (Res: @SCmdViewUnits; Name: 'SCmdViewUnits'),
     (Res: @SCmdViewForms; Name: 'SCmdViewForms'),

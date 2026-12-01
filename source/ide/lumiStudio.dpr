@@ -63,6 +63,8 @@ type
     { the palette's sort (TIdePaletteSort) and what was used: its counts and the recent ones }
     PaletteSort: Integer;
     PaletteUsage, PaletteRecent, PaletteFavorites, PaletteHidden: string;
+    { the keymap: '' Delphi's (the default), 'visualStudio' }
+    Keymap: string;
     { the tool bar's buttons left out: ids, "bar:<name>" for a whole bar (comma separated) }
     HiddenTools: string;
     class function Defaults: TIdeOptions; static;
@@ -727,6 +729,8 @@ type
     function OptionsFile: string;
     procedure LoadOptions;
     procedure SaveOptions;
+    { the commands' shortcuts as the keymap has them (Tools > Keymap): Delphi's are kept to go back to }
+    procedure ApplyKeymap(const AKeymap: string);
     procedure ApplyOptions;
     procedure OptionsDialog;
     { Project | Options: lumi.json's program, unit paths and unit scopes (other keys kept) }
@@ -2566,6 +2570,14 @@ begin
   else if AId = 'tools.configureTools' then Result := procedure begin ConfigureToolsDialog; end
   else if AId = 'project.resources' then Result := procedure begin ResourcesDialog; end
   else if AId = 'tools.language.korean' then Result := procedure begin SetLanguage('ko'); end
+  else if (AId = 'tools.keymap.default') or (AId = 'tools.keymap.visualStudio') then
+    Result := procedure
+      begin
+        var Wanted := if AId = 'tools.keymap.visualStudio' then 'visualStudio' else '';
+        ApplyKeymap(Wanted);
+        Options.Keymap := Wanted;
+        SaveOptions;
+      end
   else if AId = 'tools.language.english' then Result := procedure begin SetLanguage('en'); end;
   { a refactoring that changes the editor's text: its preview first (not rename - it has its own -, nor the ones
     that touch files or only switch a mode) }
@@ -3904,7 +3916,7 @@ end;
 function TIdeOptions.ToJson: string;
 begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
-    'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden,
+    'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap,
     'hiddenTools', HiddenTools]);
   try
     Result := Doc.ToJSON(False);
@@ -3938,6 +3950,7 @@ begin
       Result.PaletteRecent := Doc.S['paletteRecent'];
       Result.PaletteFavorites := Doc.S['paletteFavorites'];
       Result.PaletteHidden := Doc.S['paletteHidden'];
+      Result.Keymap := Doc.S['keymap'];
     if Doc.Contains('hiddenTools') then
       Result.HiddenTools := Doc.S['hiddenTools'];
   finally
@@ -5084,6 +5097,8 @@ begin
   Palette.RecentText := Options.PaletteRecent;
   Palette.FavoritesText := Options.PaletteFavorites;
   Palette.HiddenText := Options.PaletteHidden;
+  if Options.Keymap <> '' then
+    ApplyKeymap(Options.Keymap);
   Palette.Sort := TIdePaletteSort(Options.PaletteSort);
 end;
 
@@ -7741,6 +7756,48 @@ begin
   for var Id in ['file.new.vclApp', 'file.new.form', 'file.new.unit', 'file.new.frame', 'file.new.package'] do
     if Assigned(FindCommand(Id)) and Assigned(ActionFor(Id)) then
       Result := Result + [Id];
+end;
+
+var
+  { Delphi's shortcuts of the commands a keymap changes, kept the first time one does }
+  GDelphiShortcuts: TStringList;
+
+procedure TIdeShell.ApplyKeymap(const AKeymap: string);
+const
+  { Visual Studio's keys for the commands (id=shortcut; empty: no key - a Delphi key Visual Studio gives to another) }
+  VisualStudio: array[0..17] of string = ('run.run=F5', 'run.withoutDebugging=Ctrl+F5', 'run.reset=Shift+F5',
+    'run.stepOver=F10', 'run.traceInto=F11', 'run.untilReturn=Shift+F11', 'run.toggleBreakpoint=F9',
+    'run.toCursor=Ctrl+F10', 'project.build=Shift+Ctrl+B', 'editor.findDeclaration=F12',
+    'search.findReferences=Shift+F12', 'view.toggleFormUnit=Shift+F7', 'project.add=Shift+Alt+A', 'run.addWatch=',
+    'view.objectInspector=F4', 'view.forms=', 'run.traceToNextLine=', 'run.addBreakpoint.source=');
+begin
+  if GDelphiShortcuts = nil then
+  begin
+    GDelphiShortcuts := TStringList.Create;
+    for var Entry in VisualStudio do
+    begin
+      var Id := Copy(Entry, 1, Pos('=', Entry) - 1);
+      var Command := FindCommand(Id);
+      if Assigned(Command) then
+        GDelphiShortcuts.Values[Id] := Command.Shortcut;
+    end;
+  end;
+  { Delphi's first, then the keymap's over them }
+  for var Index := 0 to GDelphiShortcuts.Count - 1 do
+  begin
+    var Command := FindCommand(GDelphiShortcuts.Names[Index]);
+    if Assigned(Command) then
+      Command.Shortcut := GDelphiShortcuts.ValueFromIndex[Index];
+  end;
+  if AKeymap = 'visualStudio' then
+    for var Entry in VisualStudio do
+    begin
+      var Command := FindCommand(Copy(Entry, 1, Pos('=', Entry) - 1));
+      if Assigned(Command) then
+        Command.Shortcut := Copy(Entry, Pos('=', Entry) + 1, MaxInt);
+    end;
+  { the menus show the keys }
+  BuildMenu;
 end;
 
 function TIdeShell.RunParameters: string;
@@ -14441,6 +14498,14 @@ begin
       MenuEditor.Lines.Encoding := EncodingBefore;
       MenuEditor.Modified := False;
       Check('editor: encoding', (EncodedAs = 'UTF-16 LE') and EncodingTitle.StartsWith(#$2713), EncodedAs + ' / ' + EncodingTitle);
+      { Tools > Keymap: Visual Studio's keys (F5 runs, F9 a breakpoint), then Delphi's back }
+      ExecuteCommand('tools.keymap.visualStudio');
+      var VsRun := FindCommand('run.run').Shortcut;
+      var VsByF9 := CommandForShortcut('F9');
+      ExecuteCommand('tools.keymap.default');
+      Check('keymap', (VsRun = 'F5') and Assigned(VsByF9) and (VsByF9.Id = 'run.toggleBreakpoint') and
+        (FindCommand('run.run').Shortcut = 'F9') and (CommandForShortcut('F9').Id = 'run.run'),
+        VsRun + ' / ' + FindCommand('run.run').Shortcut);
       { New Items: the new kinds the IDE makes }
       var NewIds := string.Join(',', Shell.NewItemIds);
       Check('new items', NewIds.Contains('file.new.form') and NewIds.Contains('file.new.unit') and NewIds.Contains('file.new.vclApp'),

@@ -26,7 +26,7 @@
 uses
   SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
   UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, TypInfo,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -2316,6 +2316,21 @@ begin
   else if AId = 'view.zoomIn' then Result := procedure begin ZoomActive(1); end
   else if AId = 'view.zoomOut' then Result := procedure begin ZoomActive(-1); end
   else if AId = 'view.zoomReset' then Result := procedure begin ZoomActive(0); end
+  { Delphi's Format Source (Ctrl+D): the Pascal file in front, white space only (Insight.Format), one undo step }
+  else if AId = 'edit.formatSource' then
+    Result := procedure
+      begin
+        var Editor := ActiveEditor;
+        if (Editor = nil) or (Tabs.ActivePage = nil) or not ',.pas,.dpr,.dpk,.inc,.lpr,.pp,'.Contains(
+          ',' + LowerCase(ExtractFileExt(Tabs.ActivePage.Hint)) + ',') then
+          Exit;
+        var Formatted := FormatPascal(Editor.Text);
+        if Formatted.Replace(#13#10, #10).TrimRight = Editor.Text.Replace(#13#10, #10).TrimRight then
+          Exit;
+        var Caret := Editor.TextPosition;
+        ReplaceEditorText(Editor, Formatted.TrimRight([#13, #10]));
+        Editor.TextPosition := Caret;
+      end
   { the editors' minimap and word wrap: on or off for every open editor and the ones opened after }
   else if AId = 'view.minimap' then
     Result := procedure
@@ -13845,6 +13860,19 @@ begin
       ExecuteCommand('view.wordWrap');
       Check('view: minimap and word wrap', ViewOn and not MenuEditor.MinimapVisible and not MenuEditor.WordWrapActive,
         BoolToStr(ViewOn, True));
+      { Format Source: white space only (strings and comments as they were) }
+      var FormattedSample := FormatPascal('begin' + #10 + #9 + 'A:=B ,C;' + #10#10#10 + '  X(''a,b'',C);  ' + #10 + 'end.');
+      Check('format source', FormattedSample = 'begin' + #13#10 + '  A := B, C;' + #13#10 + #13#10 + '  X(''a,b'', C);' + #13#10 +
+        'end.' + #13#10, FormattedSample.Replace(#13#10, '|'));
+      { the error window's call stack: file, line and routine from the debug information - the program's, a
+        package's by the routine it exports there (packages do not link with -gw yet - compiler backlog) }
+      var PlaceInProgram := ErrorPlace(@TIdeShell.ZoomActive);
+      { an address inside the ui package: its RTTI's property reader (a routine's address taken here would be the
+        program's import stub) }
+      var UiCode := CodePointer(GetPropInfo(UI.Controls.TControl, 'Left')^.GetProc);
+      var PlaceInUi := ErrorSymbol(UiCode);
+      Check('error report: lines in the call stack', PlaceInProgram.StartsWith('lumiStudio.dpr') and
+        PlaceInUi.StartsWith('ui100.fpl: ') and PlaceInUi.ToUpper.Contains('GETLEFT'), PlaceInProgram + ' | ' + PlaceInUi + ' | ' + Trim(string(BackTraceStrFunc(UiCode))));
       { View > Zoom In / Reset Zoom on the editor in front }
       ExecuteCommand('view.zoomIn');
       var ZoomedTo := MenuEditor.ZoomPercentage;

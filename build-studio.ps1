@@ -62,7 +62,10 @@ if ($Packages) {
   Set-Content $driver "unit studio_all;`n`ninterface`n`nuses`n$(($contained | ForEach-Object { "  $_" }) -join ",`n");`n`nimplementation`n`nend." -Encoding utf8
   $steps = @(, @{ What = 'units'; Args = @($driver) })
   $steps += $studioPackages | ForEach-Object { @{ What = $_.Name; Args = @("-WB$($_.Base)", (Join-Path $Root $_.File)) } }
-  $steps += @{ What = 'program'; Args = @('-FPrtlwin', '-FPrtl', '-FPui', '-FPdata') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
+  # the program: DWARF line information in lumiStudio.dbg (linked by .gnu_debuglink) and the line-info reader (-gl),
+  # so the error window's call stack is file, line and routine. Not the SC packages: with -gw they do not link
+  # (FPC_THREADVAR_RELOCATE undefined - docs\compiler-backlog.md)
+  $steps += @{ What = 'program'; Args = @('-gw', '-Xg', '-gl', '-FPrtlwin', '-FPrtl', '-FPui', '-FPdata') + ($studioPackages | ForEach-Object { "-FP$($_.Name)" }) + @($Program) }
   $log = @()
   foreach ($step in $steps) {
     $log = & $Ppc @common @($step.Args) 2>&1 | ForEach-Object { "$_" }

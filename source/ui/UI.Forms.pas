@@ -439,6 +439,10 @@ procedure Queue(const AProc: TProc);
 function ErrorCause(E: TObject; AAddress: Pointer = nil): string;
 { A code address as "File.pas line N (Routine)", from the program's line information; '' without it }
 function ErrorPlace(AAddress: CodePointer): string;
+{ A code address without line information: its module and the nearest routine the module exports below it -
+  "ui100.fpl: UI.CONTROLS$_$TCONTROL_$__$$_GETLEFT$$SINGLE + $12" (a package exports all of them); '' when
+  that is not found }
+function ErrorSymbol(AAddress: CodePointer): string;
 { The error window (not Delphi's bare address box): the cause, where it happened, the call stack under
   Details, a Copy button. AFatal: only Close (the program ends); else Continue or Quit. True: continue }
 function ShowErrorReport(E: TObject; AAddress: CodePointer; AFrameCount: Integer; AFrames: PCodePointer;
@@ -2092,6 +2096,59 @@ begin
 end;
 
 { FPC's back trace line: "  $0000... Routine,  line 12 of source/x/File.pas" }
+function ErrorSymbol(AAddress: CodePointer): string;
+begin
+  Result := '';
+  var Module: HMODULE := 0;
+  if (AAddress = nil) or not GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS or
+    GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, PWSTR(AAddress), Module) or (Module = 0) then
+    Exit;
+  var Base := PByte(Module);
+  var Wanted := NativeUInt(AAddress) - NativeUInt(Module);
+  var NameBuffer: array[0..MAX_PATH] of WideChar;
+  NameBuffer[0] := #0;
+  GetModuleFileNameW(Module, @NameBuffer[0], MAX_PATH);
+  var ModuleName := ExtractFileName(string(PWideChar(@NameBuffer[0])));
+  Result := ModuleName + Format(' +$%x', [Wanted]);
+  try
+    { the PE export table (a 64-bit image: its data directories 112 bytes into the optional header) }
+    var NtHeaders := Base + PInteger(Base + $3C)^;
+    if PCardinal(NtHeaders)^ <> $00004550 then
+      Exit;
+    var Optional := NtHeaders + 24;
+    if PWord(Optional)^ <> $20B then
+      Exit;
+    var ExportRva := PCardinal(Optional + 112)^;
+    var ExportSize := PCardinal(Optional + 116)^;
+    if (ExportRva = 0) or (ExportSize = 0) then
+      Exit;
+    var Directory := Base + ExportRva;
+    var NameCount := PCardinal(Directory + 24)^;
+    var Functions := Base + PCardinal(Directory + 28)^;
+    var Names := Base + PCardinal(Directory + 32)^;
+    var Ordinals := Base + PCardinal(Directory + 36)^;
+    var BestRva: Cardinal := 0;
+    var BestName := '';
+    for var Index := 0 to Integer(NameCount) - 1 do
+    begin
+      var Ordinal := PWord(Ordinals + 2 * Index)^;
+      var FunctionRva := PCardinal(Functions + 4 * Ordinal)^;
+      { a forwarded export points into the export table: no code }
+      if (FunctionRva >= ExportRva) and (FunctionRva < ExportRva + ExportSize) then
+        Continue;
+      if (FunctionRva <= Wanted) and (FunctionRva > BestRva) then
+      begin
+        BestRva := FunctionRva;
+        BestName := string(PAnsiChar(Base + PCardinal(Names + 4 * Index)^));
+      end;
+    end;
+    if BestName <> '' then
+      Result := Format('%s: %s + $%x', [ModuleName, BestName, Wanted - BestRva]);
+  except
+    { a module read wrongly: its name and offset are still something }
+  end;
+end;
+
 function ErrorPlace(AAddress: CodePointer): string;
 begin
   Result := '';
@@ -2195,14 +2252,25 @@ begin
   var Place := ErrorPlace(AAddress);
   var Frames := TStringList.Create;
   try
-    Frames.Add(Trim(string(BackTraceStrFunc(AAddress))));
+    { each frame: its file and line when the module has them, else the routine its module exports there }
+    var FrameText := function(AFrame: CodePointer): string
+      begin
+        Result := ErrorPlace(AFrame);
+        if Result = '' then
+          Result := ErrorSymbol(AFrame);
+        if Result = '' then
+          Result := Trim(string(BackTraceStrFunc(AFrame)));
+      end;
+    Frames.Add(FrameText(AAddress));
     for var Index := 0 to AFrameCount - 1 do
     begin
       var Frame := AFrames[Index];
-      Frames.Add(Trim(string(BackTraceStrFunc(Frame))));
+      Frames.Add(FrameText(Frame));
       if Place = '' then
         Place := ErrorPlace(Frame);
     end;
+    if Place = '' then
+      Place := ErrorSymbol(AAddress);
     var Where := if Place <> '' then Format(SErrorWhere, [Place]) else
       Format(SErrorNoPlace, [ExtractFileName(ParamStr(0)) + ' $' + HexStr(AAddress)]);
     var Kind := if E is Exception then string(E.ClassName) + ': ' + Exception(E).Message else string(E.ClassName);
@@ -2269,7 +2337,9 @@ begin
     var Config := Default(TASKDIALOGCONFIG);
     Config.cbSize := SizeOf(Config);
     Config.hwndParent := GetActiveWindow;
-    Config.dwFlags := TDF_ALLOW_DIALOG_CANCELLATION or TDF_EXPAND_FOOTER_AREA or TDF_SIZE_TO_CONTENT;
+    { the call stack shown at once (the user: when such an error comes, the call stack has to be seen) }
+    Config.dwFlags := TDF_ALLOW_DIALOG_CANCELLATION or TDF_EXPAND_FOOTER_AREA or TDF_SIZE_TO_CONTENT or
+      TDF_EXPANDED_BY_DEFAULT;
     Config.pszWindowTitle := PWideChar(WideTitle);
     Config.Anonymous1.pszMainIcon := TD_ERROR_ICON;
     Config.pszMainInstruction := PWideChar(WideCause);

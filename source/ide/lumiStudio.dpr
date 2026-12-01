@@ -62,7 +62,7 @@ type
     ShowNonVisual: Boolean;
     { the palette's sort (TIdePaletteSort) and what was used: its counts and the recent ones }
     PaletteSort: Integer;
-    PaletteUsage, PaletteRecent, PaletteFavorites: string;
+    PaletteUsage, PaletteRecent, PaletteFavorites, PaletteHidden: string;
     { the tool bar's buttons left out: ids, "bar:<name>" for a whole bar (comma separated) }
     HiddenTools: string;
     class function Defaults: TIdeOptions; static;
@@ -743,6 +743,9 @@ type
     procedure PalettePick(ASender: TObject; AClass: TClass);
     procedure PaletteMenu(ASender: TObject; AX, AY: Integer);
     procedure BuildPaletteMenu(APopup: TSCPopupMenu);
+    { Delphi's Configure Palette: every component with a box, the unchecked ones off the palette; AShow False
+      (a test) returns the dialog without showing it }
+    function ConfigurePalette(AShow: Boolean = True): Vcl.Forms.TForm;
     procedure KeepPaletteUsage;
     { the error list's title with its counts (errors, warnings) when there are any }
     function ErrorsTitle: string;
@@ -2812,6 +2815,7 @@ begin
   Options.PaletteUsage := Palette.UsageText;
   Options.PaletteRecent := Palette.RecentText;
   Options.PaletteFavorites := Palette.FavoritesText;
+  Options.PaletteHidden := Palette.HiddenText;
   SaveOptions;
 end;
 procedure TIdeShell.ChooseFolder;
@@ -3162,7 +3166,7 @@ end;
 function TIdeOptions.ToJson: string;
 begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
-    'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites,
+    'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden,
     'hiddenTools', HiddenTools]);
   try
     Result := Doc.ToJSON(False);
@@ -3195,6 +3199,7 @@ begin
     if Doc.Contains('paletteRecent') then
       Result.PaletteRecent := Doc.S['paletteRecent'];
       Result.PaletteFavorites := Doc.S['paletteFavorites'];
+      Result.PaletteHidden := Doc.S['paletteHidden'];
     if Doc.Contains('hiddenTools') then
       Result.HiddenTools := Doc.S['hiddenTools'];
   finally
@@ -4136,6 +4141,7 @@ begin
   Palette.UsageText := Options.PaletteUsage;
   Palette.RecentText := Options.PaletteRecent;
   Palette.FavoritesText := Options.PaletteFavorites;
+  Palette.HiddenText := Options.PaletteHidden;
   Palette.Sort := TIdePaletteSort(Options.PaletteSort);
 end;
 
@@ -5874,6 +5880,30 @@ begin
   Shell.SaveOptions;
 end;
 
+function TIdeShell.ConfigurePalette(AShow: Boolean): Vcl.Forms.TForm;
+begin
+  var Dialog := ModalDialog(PlainCaption(SRes(@SMenuConfigurePalette)), 320, 440);
+  var Classes := Palette.AllClasses;
+  var Boxes := TListBox.Create(Dialog);
+  Boxes.Parent := Dialog;
+  Boxes.Align := alClient;
+  Boxes.ShowCheckBoxes := True;
+  for var ItemClass in Classes do
+    Boxes.Items.Add(ItemClass.ClassName).Checked := not Palette.IsHidden(ItemClass);
+  DialogButtons(Dialog);
+  Result := Dialog;
+  if not AShow then
+    Exit;
+  try
+    if Dialog.ShowModal = mrOk then
+      for var Index := 0 to High(Classes) do
+        Palette.SetHidden(Classes[Index], not Boxes.Items[Index].Checked);
+  finally
+    Dialog.Free;
+  end;
+  Result := nil;
+end;
+
 procedure TIdeShell.BuildPaletteMenu(APopup: TSCPopupMenu);
 begin
   { d7studio's CompPopup: Add to Form (the chosen component, as a double click), Sort > }
@@ -5906,6 +5936,8 @@ begin
     Holder.Sort := TIdePaletteSort(Index);
     Sorting.AddItem((if Ord(Palette.Sort) = Index then #$2713 + ' ' else '    ') + Titles[Index], Holder.Click);
   end;
+  APopup.AddSeparator;
+  APopup.AddItem(SRes(@SMenuConfigurePalette), procedure(ASender: TObject) begin ConfigurePalette; end);
 end;
 
 procedure TIdeShell.PaletteMenu(ASender: TObject; AX, AY: Integer);
@@ -12328,6 +12360,19 @@ begin
       Check('palette: favorites and jump to category', (Length(FavoritePages) > 1) and
         (FavoritePages[0] = TIdeToolPalette.FavoritesPage) and FavoriteRows.StartsWith('[Favorites] TButton') and
         not Shell.Palette.IsFavorite(UI.StdCtrls.TButton), FavoriteRows);
+      { Configure Palette: a box per component; a component hidden goes off the palette }
+      var PaletteDialog := Shell.ConfigurePalette(False);
+      var ConfigureRows := 0;
+      for var Index := 0 to PaletteDialog.ComponentCount - 1 do
+        if PaletteDialog.Components[Index] is TListBox then
+          ConfigureRows := TListBox(PaletteDialog.Components[Index]).Items.Count;
+      PaletteDialog.Free;
+      Shell.Palette.SetHidden(UI.StdCtrls.TButton, True);
+      var HiddenRows := string.Join(' ', Shell.Palette.VisibleNames);
+      Shell.Palette.SetHidden(UI.StdCtrls.TButton, False);
+      Check('palette: configure (hide a component)', (ConfigureRows = Length(Shell.Palette.AllClasses)) and
+        not HiddenRows.Contains('TButton') and string.Join(' ', Shell.Palette.VisibleNames).Contains('TButton'),
+        Format('%d rows; %s', [ConfigureRows, HiddenRows]));
       Check('palette menu on the right button (on its release)', PaletteMenuFor = 'palette|' + SRes(@SMenuAddToForm),
         PaletteMenuFor);
       Check('project manager menu on the right button', (TreeMenuFor = 'project') and

@@ -42,6 +42,7 @@ type
     FRecent: TStringList;         // class names, the last used first
     FCounts: TStringList;         // class name=times used
     FFavorites: TStringList;      // class names the user marked (Delphi's Favorites page, first)
+    FHidden: TStringList;         // class names taken off the palette (Configure Palette)
     FOnMenu: TIdePaletteMenuEvent;
     FRows: TArray<TRow>;
     FSelected: Integer;
@@ -58,6 +59,8 @@ type
     procedure SetRecentText(const AValue: string);
     function GetFavoritesText: string;
     procedure SetFavoritesText(const AValue: string);
+    function GetHiddenText: string;
+    procedure SetHiddenText(const AValue: string);
     function IconFor(AClass: TClass): TSvgIcon;
     procedure SetFilter(const AValue: string);
     procedure SetSort(AValue: TIdePaletteSort);
@@ -94,6 +97,10 @@ type
     { Delphi's Jump to Category: the page unfolded, its row chosen and shown }
     procedure JumpToPage(const APage: string);
     function IsFavorite(AClass: TClass): Boolean;
+    { every component the palette was given, shown or not (Configure Palette lists them) }
+    function AllClasses: TArray<TClass>;
+    function IsHidden(AClass: TClass): Boolean;
+    procedure SetHidden(AClass: TClass; AHidden: Boolean);
     procedure SetFavorite(AClass: TClass; AFavorite: Boolean);
     property Filter: string read FFilter write SetFilter;
     property Sort: TIdePaletteSort read FSort write SetSort;
@@ -107,6 +114,8 @@ type
     property RecentText: string read GetRecentText write SetRecentText;
     { the favorites, kept with the IDE's settings }
     property FavoritesText: string read GetFavoritesText write SetFavoritesText;
+    { the hidden ones, kept with the IDE's settings }
+    property HiddenText: string read GetHiddenText write SetHiddenText;
   end;
 
 implementation
@@ -154,6 +163,7 @@ begin
   FRecent := TStringList.Create;
   FCounts := TStringList.Create;
   FFavorites := TStringList.Create;
+  FHidden := TStringList.Create;
   FIcons := TObjectDictionary<TClass, TSvgIcon>.Create([doOwnsValues]);
   FSelected := -1;
 end;
@@ -165,6 +175,7 @@ begin
   FCounts.Free;
   FRecent.Free;
   FFavorites.Free;
+  FHidden.Free;
   FIcons.Free;
   inherited Destroy;
 end;
@@ -297,6 +308,8 @@ procedure TIdeToolPalette.Rebuild;
 
   procedure AddClass(AClass: TClass);
   begin
+    if FHidden.IndexOf(AClass.ClassName) >= 0 then
+      Exit;
     var Row := Default(TRow);
     Row.ItemClass := AClass;
     Row.Page := PageOfIn(FPages, AClass);
@@ -443,6 +456,38 @@ begin
     FFavorites.Add(AClass.ClassName)
   else
     FFavorites.Delete(FFavorites.IndexOf(AClass.ClassName));
+  Rebuild;
+end;
+
+function TIdeToolPalette.AllClasses: TArray<TClass>;
+begin
+  Result := Copy(FClasses);
+end;
+
+function TIdeToolPalette.IsHidden(AClass: TClass): Boolean;
+begin
+  Result := Assigned(AClass) and (FHidden.IndexOf(AClass.ClassName) >= 0);
+end;
+
+procedure TIdeToolPalette.SetHidden(AClass: TClass; AHidden: Boolean);
+begin
+  if (AClass = nil) or (IsHidden(AClass) = AHidden) then
+    Exit;
+  if AHidden then
+    FHidden.Add(AClass.ClassName)
+  else
+    FHidden.Delete(FHidden.IndexOf(AClass.ClassName));
+  Rebuild;
+end;
+
+function TIdeToolPalette.GetHiddenText: string;
+begin
+  Result := FHidden.CommaText;
+end;
+
+procedure TIdeToolPalette.SetHiddenText(const AValue: string);
+begin
+  FHidden.CommaText := AValue;
   Rebuild;
 end;
 

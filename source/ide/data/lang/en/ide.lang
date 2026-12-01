@@ -173,6 +173,7 @@ IdeStrings.SMenuJumpToCategory=&Jump to Category
 IdeStrings.SMenuAddFavorite=Add to &Favorites
 IdeStrings.SMenuRemoveFavorite=Remove from &Favorites
 IdeStrings.SMenuSaveList=&Save...
+IdeStrings.SMenuConfigurePalette=&Configure Palette...
 IdeStrings.SDialogOk=OK
 IdeStrings.SDialogCancel=Cancel
 IdeStrings.SAlignAcross=Horizontal

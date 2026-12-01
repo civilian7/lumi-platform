@@ -190,6 +190,7 @@ resourcestring
   SMenuAddFavorite = '즐겨찾기에 추가(&F)';
   SMenuRemoveFavorite = '즐겨찾기에서 빼기(&F)';
   SMenuSaveList = '저장(&S)...';
+  SMenuConfigurePalette = '팔레트 구성(&C)...';
   SDialogOk = '확인';
   SDialogCancel = '취소';
   SAlignAcross = '가로';
@@ -268,7 +269,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..233] of TSCResStringItem = (
+  IdeStringItems: array[0..234] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -443,6 +444,7 @@ const
     (Res: @SMenuAddFavorite; Name: 'SMenuAddFavorite'),
     (Res: @SMenuRemoveFavorite; Name: 'SMenuRemoveFavorite'),
     (Res: @SMenuSaveList; Name: 'SMenuSaveList'),
+    (Res: @SMenuConfigurePalette; Name: 'SMenuConfigurePalette'),
     (Res: @SDialogOk; Name: 'SDialogOk'),
     (Res: @SDialogCancel; Name: 'SDialogCancel'),
     (Res: @SAlignAcross; Name: 'SAlignAcross'),

@@ -88,6 +88,9 @@ type
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
+    /// <summary>창 없는 바닥에서도 마우스를 받지 않는다(WM_NCHITTEST 의 HTTRANSPARENT 와 같은 뜻) — 받으면 밑의
+    ///   분할선을 누를 수 없어 도킹 패널 크기를 바꿀 수 없었다.</summary>
+    function HitTestVisible: Boolean; override;
 
     /// <summary>기준 컨트롤 자리의 가운데에 선을 띄웁니다(같은 부모의 맨 위로 올립니다).</summary>
     /// <param name="AControl">분할선 컨트롤. 부모가 없으면 아무 일도 하지 않습니다.</param>
@@ -459,6 +462,11 @@ begin
 
   Visible := True;
   BringToFront;
+end;
+
+function TEdgeLine.HitTestVisible: Boolean;
+begin
+  Result := False;
 end;
 
 procedure TEdgeLine.WMNCHitTest(var AMsg: TWMNCHitTest);

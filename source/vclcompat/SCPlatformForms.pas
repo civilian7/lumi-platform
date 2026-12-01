@@ -752,7 +752,6 @@ var
 begin
   { while CreateWindowEx runs the form has no Handle yet: the platform's form
     (and DefWindowProc with the real window) takes those messages }
-  {TEMP-DEBUG}if AMsg = WM_TIMER then OutputDebugStringW(PWideChar(UnicodeString(Format('vclcompat: %s WM_TIMER %d', [ClassName, AWParam]))));
   if Handle = 0 then
     Exit(inherited WndProc(AMsg, AWParam, ALParam, AHandled));
   case AMsg of

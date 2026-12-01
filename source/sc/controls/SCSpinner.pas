@@ -115,6 +115,8 @@ type
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
   public
+    /// <summary>마우스는 아래 컨트롤로(WM_NCHITTEST 의 HTTRANSPARENT 와 같은 뜻, 창 없는 바닥에서도).</summary>
+    function HitTestVisible: Boolean; override;
     constructor Create(AOwner: TComponent); override;
 
     /// <summary>
@@ -671,6 +673,11 @@ begin
   begin
     KillTimer(Handle, TIMER_ID);
   end;
+end;
+
+function TSpinner.HitTestVisible: Boolean;
+begin
+  Result := False;
 end;
 
 procedure TSpinner.WMNCHitTest(var AMsg: TWMNCHitTest);

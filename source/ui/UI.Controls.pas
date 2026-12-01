@@ -231,6 +231,9 @@ type
     { On a window's overlay layer with the mouse (a drop-down): a soft shadow under it. True by default; a menu
       says False (the user: no shadow under menus). }
     function OverlayShadow: Boolean; virtual;
+    { The mouse is meant for it: False for a mark over others (a drag line, a progress spinner) - the press goes
+      to what is under it, as a window that answers WM_NCHITTEST with HTTRANSPARENT had it. }
+    function HitTestVisible: Boolean; virtual;
     property Parent: TControl read FParent write SetParent;
     property ChildCount: Integer read GetChildCount;
     property Children[AIndex: Integer]: TControl read GetChild;
@@ -737,6 +740,11 @@ begin
   Result := True;
 end;
 
+function TControl.HitTestVisible: Boolean;
+begin
+  Result := True;
+end;
+
 { the magnification a control's content is drawn at on its parent: a window inside another (a designed form)
   has its own zoom, anything else 1 }
 function ContentZoom(C: TControl): Single;
@@ -755,7 +763,7 @@ begin
   begin
     C := TControl(FChildren[I]);
     var Zoom := ContentZoom(C);
-    if C.FVisible and (X >= C.FLeft) and (Y >= C.FTop) and
+    if C.FVisible and C.HitTestVisible and (X >= C.FLeft) and (Y >= C.FTop) and
       (X < C.FLeft + C.FWidth * Zoom) and (Y < C.FTop + C.FHeight * Zoom) then
       Exit(C.ControlAt((X - C.FLeft) / Zoom, (Y - C.FTop) / Zoom));
   end;

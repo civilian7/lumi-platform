@@ -13,6 +13,24 @@ program lumidesign;
                                  kinds, registration, design mode (a form with
                                  a designer gets the input, its controls run no
                                  event handler), unload and reload
+  Form files (.form), for people and AI tools - no program built or run
+  (lumi form ... calls these):
+    lumidesign schema [Class ...]   the form files' schema as JSON: every class
+                                 a form file can name (the design packages'
+                                 components), its published properties - type,
+                                 enumeration values - and events; with classes
+                                 named, only those
+    lumidesign formcheck File.form ... [--json]   each file loaded as the
+                                 designer loads it (its base forms from the same
+                                 folder): syntax, classes, properties, values,
+                                 component references - file, line, column and a
+                                 stable code. Event handlers and fields are the
+                                 program's: lumi check sees those.
+    lumidesign fmt File.form ... [--write | --check]   the file in the one way
+                                 the designer writes it (only what differs from
+                                 the base forms, Bounds as one bundle, comments
+                                 kept): printed, written back, or (--check) exit
+                                 1 when it is not in that form already
 
   With --json the result is one JSON object on stdout.
   Exit code: 0 success, 1 failed check, 2 usage. *)
@@ -23,7 +41,7 @@ uses
   Net.Json,
   Windows, SysUtils, Classes, TypInfo,
   Win32.Foundation, Win32.UI.WindowsAndMessaging, Win32.Macros,
-  UI.Styles, UI.Graphics, UI.Controls, UI.Forms, UI.StdCtrls;
+  UI.Styles, UI.Graphics, UI.Controls, UI.Forms, UI.StdCtrls, UI.FormFile;
 
 type
   { the REGPROCS export of a package (doc\DYNAMIC_PACKAGES.md) }
@@ -87,6 +105,8 @@ begin
     Registered[High(Registered)].Page := Copy(Page, 1, MaxInt);
     Registered[High(Registered)].ComponentClass := C;
     Registered[High(Registered)].Package := Loading;
+    { a form file can name it (the IDE's palette does the same: what is on it can be placed) }
+    RegisterFormClasses([TPersistentClass(C)], Copy(Page, 1, MaxInt));
   end;
 end;
 
@@ -145,14 +165,20 @@ var
   SR: TSearchRec;
 begin
   Result := nil;
-  if FindFirst(RedistDir + 'dcl*.fpl', faAnyFile, SR) = 0 then
-  try
-    repeat
-      SetLength(Result, Length(Result) + 1);
-      Result[High(Result)] := RedistDir + SR.Name;
-    until FindNext(SR) <> 0;
-  finally
-    FindClose(SR);
+  { beside this program first (bin: where lumi lib puts the packages), else a distribution's redist }
+  for var Folder in [ExtractFilePath(ParamStr(0)), RedistDir] do
+  begin
+    if FindFirst(Folder + 'dcl*.fpl', faAnyFile, SR) = 0 then
+    try
+      repeat
+        SetLength(Result, Length(Result) + 1);
+        Result[High(Result)] := Folder + SR.Name;
+      until FindNext(SR) <> 0;
+    finally
+      FindClose(SR);
+    end;
+    if Length(Result) > 0 then
+      Exit;
   end;
 end;
 
@@ -272,6 +298,236 @@ begin
   Result := Length(Files) > 0;
 end;
 
+{ ---- form files ---- }
+
+{ every design package installed (their components registered for form files) }
+function InstallAll: TArray<TLoaded>;
+begin
+  Result := nil;
+  for var F in DesignPackageFiles do
+    Result := Result + [InstallPackage(F)];
+end;
+
+procedure UninstallAll(var ALoaded: TArray<TLoaded>);
+begin
+  for var I := High(ALoaded) downto 0 do
+    UninstallPackage(ALoaded[I]);
+  ALoaded := nil;
+end;
+
+function ReadUtf8(const AFileName: string): string;
+begin
+  var Lines := TStringList.Create;
+  try
+    Lines.LoadFromFile(AFileName, TEncoding.UTF8);
+    Result := Lines.Text;
+  finally
+    Lines.Free;
+  end;
+end;
+
+procedure WriteUtf8(const AFileName, AText: string);
+begin
+  var Stream := TFileStream.Create(AFileName, fmCreate);
+  try
+    var Bytes := TEncoding.UTF8.GetBytes(AText);
+    if Length(Bytes) > 0 then
+      Stream.WriteBuffer(Bytes[0], Length(Bytes));
+  finally
+    Stream.Free;
+  end;
+end;
+
+function FormFilesIn(const AFolder: string): TStringArray;
+var
+  SR: TSearchRec;
+begin
+  Result := nil;
+  if FindFirst(IncludeTrailingPathDelimiter(AFolder) + '*.form', faAnyFile, SR) = 0 then
+  try
+    repeat
+      Result := Result + [IncludeTrailingPathDelimiter(AFolder) + SR.Name];
+    until FindNext(SR) <> 0;
+  finally
+    FindClose(SR);
+  end;
+end;
+
+{ the form files in AFolder: which one declares AClass (form X: AClass ...) }
+function FormFileOfClass(const AFolder, AClass: string): string;
+begin
+  Result := '';
+  for var Candidate in FormFilesIn(AFolder) do
+  begin
+    var Text := ReadUtf8(Candidate);
+    var Header := Copy(Text, Pos('form ', Text), 200);
+    Header := Copy(Header, 1, Pos('{', Header));
+    var Colon := Pos(':', Header);
+    if (Colon > 0) and SameText(Trim(Copy(Header, Colon + 1, MaxInt)).Split([' ', '{'])[0], AClass) then
+      Exit(Candidate);
+  end;
+end;
+
+{ AText's base forms (extends), the farthest first, from AFileName's folder - as the IDE's designer reads them }
+function BaseFormTexts(const AFileName, AText: string): TArray<string>;
+begin
+  Result := nil;
+  var Current := AText;
+  for var Depth := 1 to 8 do
+  begin
+    var At := Pos(' extends ', Copy(Current, 1, Pos('{', Current)));
+    if At = 0 then
+      Break;
+    var BaseClass := Trim(Copy(Current, At + 9, Pos('{', Current) - At - 9));
+    var BaseFile := FormFileOfClass(ExtractFilePath(ExpandFileName(AFileName)), BaseClass);
+    if BaseFile = '' then
+      Break;
+    Current := ReadUtf8(BaseFile);
+    Result := [Current] + Result;
+  end;
+end;
+
+{ the files named after the command (not --options) }
+function FileArguments: TStringArray;
+begin
+  Result := nil;
+  for var I := 2 to ParamCount do
+    if not ParamStr(I).StartsWith('--') then
+      Result := Result + [ParamStr(I)];
+end;
+
+function HasOption(const AName: string): Boolean;
+begin
+  Result := False;
+  for var I := 2 to ParamCount do
+    if SameText(ParamStr(I), AName) then
+      Exit(True);
+end;
+
+function Schema: Boolean;
+begin
+  var Loaded := InstallAll;
+  try
+    var Whole := FormSchemaJson;
+    var Wanted := FileArguments;
+    if Length(Wanted) = 0 then
+    begin
+      WriteLn(Whole);
+      Exit(True);
+    end;
+    { only the classes named (properties include the inherited ones) }
+    var Document := ParseJsonObject(Whole);
+    try
+      var All := Document.O['classes'];
+      var Picked := TJsonObject.Create;
+      try
+        Result := True;
+        for var Name in Wanted do
+          if All.Contains(Name) then
+            Picked.O[Name] := TJsonObject(All.O[Name].Clone)
+          else
+          begin
+            Picked.S[Name] := 'no such class in the form files'' schema';
+            Result := False;
+          end;
+        WriteLn(JsonText(JsonObjectOf(['format', 1, 'classes', Picked.Clone])));
+      finally
+        Picked.Free;
+      end;
+    finally
+      Document.Free;
+    end;
+  finally
+    UninstallAll(Loaded);
+  end;
+end;
+
+function FormCheck: Boolean;
+begin
+  Result := True;
+  var Loaded := InstallAll;
+  try
+    var Items := TJsonArray.Create;
+    try
+      for var FileName in FileArguments do
+      begin
+        var Text := ReadUtf8(FileName);
+        var Surface := UI.Forms.TForm.Create(nil);
+        try
+          var Designed := TDesignedForm.Create(Surface, Text, FileName, BaseFormTexts(FileName, Text));
+          try
+            for var Diagnostic in Designed.Diagnostics do
+            begin
+              Result := False;
+              if JsonOut then
+                Items.Add(ParseJsonObject(Diagnostic.ToJson))
+              else
+                WriteLn(Diagnostic.ToText);
+            end;
+          finally
+            Designed.Free;
+          end;
+        finally
+          Surface.Free;
+        end;
+      end;
+      if JsonOut then
+        WriteLn(JsonText(JsonObjectOf(['ok', Result, 'command', 'formcheck', 'diagnostics', Items.Clone])))
+      else if Result then
+        WriteLn('FORMCHECK OK files=', Length(FileArguments));
+    finally
+      Items.Free;
+    end;
+  finally
+    UninstallAll(Loaded);
+  end;
+end;
+
+function Fmt: Boolean;
+begin
+  Result := True;
+  var Loaded := InstallAll;
+  try
+    for var FileName in FileArguments do
+    begin
+      var Text := ReadUtf8(FileName);
+      var Surface := UI.Forms.TForm.Create(nil);
+      try
+        var Designed := TDesignedForm.Create(Surface, Text, FileName, BaseFormTexts(FileName, Text));
+        try
+          if Length(Designed.Diagnostics) > 0 then
+          begin
+            { a file with errors is not rewritten: what the writer would drop is what is wrong }
+            for var Diagnostic in Designed.Diagnostics do
+              WriteLn(ErrOutput, Diagnostic.ToText);
+            Result := False;
+            Continue;
+          end;
+          var Written := Designed.Save;
+          if HasOption('--check') then
+          begin
+            if Written.Replace(#13#10, #10) <> Text.Replace(#13#10, #10) then
+            begin
+              WriteLn(FileName, ': not in the one way the designer writes it (lumi form fmt --write)');
+              Result := False;
+            end;
+          end
+          else if HasOption('--write') then
+            WriteUtf8(FileName, Written)
+          else
+            Write(Written);
+        finally
+          Designed.Free;
+        end;
+      finally
+        Surface.Free;
+      end;
+    end;
+  finally
+    UninstallAll(Loaded);
+  end;
+end;
+
 function FindRegistered(const AClass: string): TComponentClass;
 var
   R: TRegistered;
@@ -378,6 +634,12 @@ begin
   try
     if Command = 'palette' then
       Ok := Palette
+    else if Command = 'schema' then
+      Ok := Schema
+    else if Command = 'formcheck' then
+      Ok := FormCheck
+    else if Command = 'fmt' then
+      Ok := Fmt
     else if Command = 'check' then
     begin
       Ok := CheckContract;
@@ -388,7 +650,8 @@ begin
     end
     else
     begin
-      WriteLn('usage: lumidesign palette|check [--json]');
+      WriteLn('usage: lumidesign palette|check [--json] | schema [Class ...] | formcheck File.form ... [--json] | ' +
+        'fmt File.form ... [--write | --check]');
       Halt(2);
     end;
   except

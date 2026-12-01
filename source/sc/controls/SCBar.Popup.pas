@@ -60,6 +60,10 @@ procedure CloseAllBarPopups;
 /// </summary>
 function HasActivePopup: Boolean;
 
+var
+  /// <summary>메뉴를 연 창 안 오버레이로 띄울지(기본 False — 제 창). 오버레이 경로는 남겨 두었다.</summary>
+  GMenusInsideWindow: Boolean = False;
+
 /// <summary>
 ///   열린 팝업이 모두 연 창 안의 오버레이로 떠 있는가(제 창 없이). 열린 것이 없으면 False.
 /// </summary>
@@ -1256,7 +1260,6 @@ begin
 
   var LMouseReleased := False;
   var LEscWasUp := True;
-
   try
     while Visible and not FClosing do
     begin
@@ -2212,6 +2215,11 @@ end;
 function TPopupWindow.ShowInsideOpener(AX, AY: Integer): Boolean;
 begin
   Result := False;
+  { 메뉴는 제 창으로 뜬다(GMenusInsideWindow = False) — Windows 메뉴와 같은 동작(호버·하위 메뉴 지연 펼침·
+    키보드·화면 가장자리)을 SC 가 창으로 맞춰 왔고, 오버레이로는 그것을 다시 만들어야 했다(사용자 보고:
+    하위 메뉴가 저절로 안 펼쳐짐). 깜빡임은 폼의 WM_NCACTIVATE 가드가 막는다. }
+  if not GMenusInsideWindow then
+    Exit;
   if HandleAllocated then
     Exit;
   { 연 쪽의 창: 하위 메뉴면 부모 팝업이 그려지는 창, 메뉴 막대에서 열었으면 그 막대의 창, 그 밖(문맥 메뉴)엔

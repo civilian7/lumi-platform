@@ -14,7 +14,9 @@ type
   published
     TitleBar: TTitleBar;
     Title: TLabel;
-    RetrieveButton, AddButton, SaveButton: TButton;
+    RetrieveButton: TButton;
+    AddButton: TButton;
+    SaveButton: TButton;
     SearchLabel: TLabel;
     SearchEdit: TEdit;
     ThemeButton: TButton;

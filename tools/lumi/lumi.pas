@@ -1807,6 +1807,29 @@ begin
   end;
 end;
 
+{ lumi form schema [Class ...] | check File.form ... [--json] | fmt File.form ... [--write | --check]:
+  the form files without a program built or run - the design host (bin\lumidesign) loads the design packages
+  and answers (docs/form-syntax.md) }
+procedure FormCommand;
+var
+  Output: string;
+begin
+  var Sub := LowerCase(ParamStr(2));
+  var HostCommand := if Sub = 'check' then 'formcheck' else Sub;
+  if (HostCommand <> 'schema') and (HostCommand <> 'formcheck') and (HostCommand <> 'fmt') then
+  begin
+    WriteLn('usage: lumi form schema [Class ...] | lumi form check File.form ... [--json] | ' +
+      'lumi form fmt File.form ... [--write | --check]');
+    Halt(2);
+  end;
+  var Args: array of string := [HostCommand];
+  for var I := 3 to ParamCount do
+    Args := Args + [ParamStr(I)];
+  var Code := RunTool(ExtractFilePath(ParamStr(0)) + 'lumidesign.exe', Args, GetCurrentDir, Output);
+  Write(Output);
+  Halt(Code);
+end;
+
 procedure IdeCommand;
 var
   Kind, Action, Target, Args, Pipe: string;
@@ -1888,6 +1911,8 @@ begin
   SyntaxOnly := Command = 'check';
   if Command = 'ide' then
     IdeCommand;
+  if Command = 'form' then
+    FormCommand;
   ProjectDir := '';
   for I := 2 to ParamCount do
   begin
@@ -1964,7 +1989,8 @@ begin
   end;
   if (Command = '') or not ((Command = 'build') or (Command = 'check') or (Command = 'run') or (Command = 'test')) then
   begin
-    WriteLn('usage: lumi lib | lumi build|check|run|test [project dir] [--json] [--fix] | lumi ide commands|call ...');
+    WriteLn('usage: lumi lib | lumi build|check|run|test [project dir] [--json] [--fix] | lumi ide commands|call ... | ' +
+      'lumi form schema|check|fmt ...');
     Halt(2);
   end;
   try

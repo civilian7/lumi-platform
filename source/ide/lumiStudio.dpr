@@ -5042,9 +5042,23 @@ begin
         Break;
       end;
     var ClassEnd := if MethodAt < Lines.Count then MethodAt else Lines.Count - 1;
-    var ClassText := '';
+    { the fields the class declares - every name of a list too (A, B, C: TButton; one written by hand: it was
+      not seen, and the same fields were added again) }
+    var DeclaredFields := TStringList.Create;
+    DeclaredFields.CaseSensitive := False;
     for var Index := ClassLine to ClassEnd do
-      ClassText := ClassText + LowerCase(StringReplace(Lines[Index], ' ', '', [rfReplaceAll])) + #10;
+    begin
+      var Declaration := LowerCase(StringReplace(Lines[Index], ' ', '', [rfReplaceAll]));
+      if Pos('//', Declaration) > 0 then
+        Declaration := Copy(Declaration, 1, Pos('//', Declaration) - 1);
+      var Colon := Pos(':', Declaration);
+      if (Colon = 0) or Declaration.StartsWith('procedure') or Declaration.StartsWith('function') or
+        Declaration.StartsWith('property') or Declaration.StartsWith('constructor') or Declaration.StartsWith('destructor') then
+        Continue;
+      for var FieldName in Copy(Declaration, 1, Colon - 1).Split([',']) do
+        if FieldName <> '' then
+          DeclaredFields.Add(FieldName);
+    end;
     var UsesNeeded := TStringList.Create;
     try
       for var Index := 0 to ADesign.Surface.ComponentCount - 1 do
@@ -5052,8 +5066,9 @@ begin
         var Component := ADesign.Surface.Components[Index];
         if (Component.Name = '') or ADesign.Designer.IsInherited(Component) then
           Continue;
-        if not ClassText.Contains(#10 + LowerCase(Component.Name) + ':') then
+        if DeclaredFields.IndexOf(Component.Name) < 0 then
         begin
+          { one field a line (the designer's way) }
           Lines.Insert(InsertAt, '    ' + Component.Name + ': ' + Component.ClassName + ';');
           Inc(InsertAt);
           Changed := True;
@@ -5079,6 +5094,7 @@ begin
           end;
     finally
       UsesNeeded.Free;
+      DeclaredFields.Free;
     end;
     if Changed then
       SetUnitText(UnitFile, Lines.Text, True);
@@ -10728,7 +10744,9 @@ begin
         end);
       Shell.Menu.DropDown(0);
       Pump;
-      Check('menu inside the window', MenuOpened and MenuInside and not HasActivePopup,
+      { a menu has a window of its own (Windows' menus' behaviour, SC's; GMenusInsideWindow keeps the overlay
+        way off) - the frame's flicker is the WM_NCACTIVATE guard's }
+      Check('menu opens', MenuOpened and not MenuInside and not HasActivePopup,
         'opened=' + BoolToStr(MenuOpened, True) + ' inside=' + BoolToStr(MenuInside, True));
       { a small dialog inside the IDE window (a dimmed window behind it, no window of its own), Esc cancels it and
         Enter takes its default button; a large one gets a window of its own (out: dialog.bmp) }

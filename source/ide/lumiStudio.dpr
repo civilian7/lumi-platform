@@ -456,6 +456,9 @@ type
     { Delphi's Complete Case: the case statement at the caret over an enumerated value gets a branch for each value
       it does not have yet (before its else, or its end) }
     function CompleteCase(AEditor: TSCCodeEditor): Boolean;
+    { Delphi's Remove With: the "with X do" at the caret goes, X. written before each of its type's members in the
+      statement it covered (a class or record of this unit or the project; one subject) }
+    function RemoveWith(AEditor: TSCCodeEditor): Boolean;
     { AUnit into the editor's uses: the implementation's when there is one, else the interface's (a
       program's); a clause made when there is none; False when it was there already }
     function AddUsesUnit(AEditor: TSCCodeEditor; const AUnit: string): Boolean;
@@ -1975,6 +1978,7 @@ begin
   else if AId = 'refactor.constParameters' then Result := procedure begin ConstParameters(ActiveEditor); end
   else if AId = 'refactor.cleanUses' then Result := procedure begin CleanUsesCommand; end
   else if AId = 'refactor.completeCase' then Result := procedure begin CompleteCase(ActiveEditor); end
+  else if AId = 'refactor.removeWith' then Result := procedure begin RemoveWith(ActiveEditor); end
   { Sync Edit: the editor's own (the same names in the selection edited together); the menu turns it on and off }
   else if AId = 'refactor.syncEdit' then
     Result := procedure
@@ -3750,6 +3754,7 @@ begin
       'refactor.findUnit', 'refactor.renameUnit', 'refactor.cleanUses', '-', 'refactor.extractMethod', 'refactor.introduceVariable', 'refactor.inlineVariable',
       'refactor.introduceField', 'refactor.extractResourceString', 'refactor.extractConstant',
       'refactor.encapsulateField', 'refactor.convertToFormat', 'refactor.constParameters', 'refactor.completeCase',
+      'refactor.removeWith',
       'refactor.syncEdit', 'refactor.changeParams', '-', 'refactor.safeDelete',
       'refactor.move', 'refactor.pullMembersUp', 'refactor.pushMembersDown', '<',
     '>' + SRes(@SMenuSurround), 'edit.surround.begin', 'edit.surround.tryFinally', 'edit.surround.tryExcept',
@@ -7732,6 +7737,142 @@ begin
   finally
     Outline.Free;
   end;
+end;
+
+function TIdeShell.RemoveWith(AEditor: TSCCodeEditor): Boolean;
+begin
+  Result := False;
+  if AEditor = nil then
+    Exit;
+  var Lines := AEditor.Text.Replace(#13#10, #10).Split([#10]);
+  { the with line (the caret's or the nearest above): with Subject do }
+  var WithLine := -1;
+  var Subject := '';
+  for var Index := Min(AEditor.TextPosition.Line, High(Lines)) downto 0 do
+  begin
+    var Code := Trim(Lines[Index]);
+    if LowerCase(Code).StartsWith('with ') and (Pos(' do', LowerCase(Code)) > 0) then
+    begin
+      WithLine := Index;
+      Subject := Trim(Copy(Code, 6, Pos(' do', LowerCase(Code)) - 6));
+      Break;
+    end;
+  end;
+  if (WithLine < 0) or not IsValidIdent(Subject) then
+    Exit;
+  { its type, from its declaration above }
+  var TypeName := '';
+  for var Index := WithLine downto 0 do
+  begin
+    var Code := Lines[Index];
+    var At := Pos(LowerCase(Subject) + ':', LowerCase(Code.Replace(' :', ':')));
+    if At > 0 then
+    begin
+      var Rest := TrimLeft(Copy(Code.Replace(' :', ':'), At + Length(Subject) + 1, MaxInt));
+      var Stop := 1;
+      while (Stop <= Length(Rest)) and CharInSet(Rest[Stop], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+        Inc(Stop);
+      TypeName := Copy(Rest, 1, Stop - 1);
+      Break;
+    end;
+  end;
+  if TypeName = '' then
+    Exit;
+  var Members := TStringList.Create;
+  try
+    Members.CaseSensitive := False;
+    for var Known in KnownOutlines(AEditor) do
+    begin
+      var Found := Known.FindType(TypeName);
+      if Assigned(Found) and (Found.Kind in [okClass, okRecord]) then
+      begin
+        for var Child := 0 to Found.Count - 1 do
+          if Found[Child].Kind in [okField, okMethod, okProperty] then
+            Members.Add(Found[Child].Name);
+        Break;
+      end;
+    end;
+    if Members.Count = 0 then
+      Exit;
+    { the statement it covers: the rest of its line, or a begin..end block that follows }
+    var Indent := Copy(Lines[WithLine], 1, Length(Lines[WithLine]) - Length(TrimLeft(Lines[WithLine])));
+    var Tail := Trim(Copy(Trim(Lines[WithLine]), Pos(' do', LowerCase(Trim(Lines[WithLine]))) + 3, MaxInt));
+    var First := WithLine + 1;
+    var Last := WithLine + 1;
+    if Tail <> '' then
+    begin
+      Lines[WithLine] := Indent + Tail;
+      First := WithLine;
+      Last := WithLine;
+    end
+    else
+    begin
+      Delete(Lines, WithLine, 1);
+      First := WithLine;
+      Last := WithLine;
+      if (Last <= High(Lines)) and SameText(Trim(Lines[Last]), 'begin') then
+      begin
+        var Depth := 0;
+        for var Index := Last to High(Lines) do
+        begin
+          for var Word in LowerCase(Trim(Lines[Index])).Split([' ', ';', '(', ')']) do
+            if (Word = 'begin') or (Word = 'case') or (Word = 'try') then
+              Inc(Depth)
+            else if Word = 'end' then
+              Dec(Depth);
+          if Depth = 0 then
+          begin
+            Last := Index;
+            Break;
+          end;
+        end;
+      end;
+    end;
+    { each member name (whole word, not after a dot, outside strings) gets the subject before it }
+    for var Index := First to Min(Last, High(Lines)) do
+    begin
+      var Code := Lines[Index];
+      var Rebuilt := '';
+      var At := 1;
+      while At <= Length(Code) do
+      begin
+        if Copy(Code, At, 2) = '//' then
+        begin
+          Rebuilt := Rebuilt + Copy(Code, At, MaxInt);
+          Break;
+        end
+        else if Code[At] = '''' then
+        begin
+          var Close := Pos('''', Code, At + 1);
+          if Close = 0 then Close := Length(Code);
+          Rebuilt := Rebuilt + Copy(Code, At, Close - At + 1);
+          At := Close + 1;
+        end
+        else if CharInSet(Code[At], ['A'..'Z', 'a'..'z', '_']) then
+        begin
+          var Start := At;
+          while (At <= Length(Code)) and CharInSet(Code[At], ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
+            Inc(At);
+          var Word := Copy(Code, Start, At - Start);
+          var AfterDot := (Start > 1) and (Code[Start - 1] = '.');
+          if not AfterDot and (Members.IndexOf(Word) >= 0) then
+            Rebuilt := Rebuilt + Subject + '.' + Word
+          else
+            Rebuilt := Rebuilt + Word;
+        end
+        else
+        begin
+          Rebuilt := Rebuilt + Code[At];
+          Inc(At);
+        end;
+      end;
+      Lines[Index] := Rebuilt;
+    end;
+  finally
+    Members.Free;
+  end;
+  ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
+  Result := True;
 end;
 
 function TIdeShell.CompleteCase(AEditor: TSCCodeEditor): Boolean;
@@ -13548,6 +13689,17 @@ begin
         Check('encapsulate field', Encapsulated and EncapsulatedText.Contains('    procedure Draw;' + sLineBreak +
           '    property Radius: Integer read FRadius write FRadius;' + sLineBreak + '  end;'),
           EncapsulatedText.Replace(sLineBreak, ' | '));
+        { remove with: the members of the subject's type get "Box." before them }
+        RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
+          '  TBox = class' + sLineBreak + '    Width: Integer;' + sLineBreak + '    procedure Draw;' + sLineBreak + '  end;' +
+          sLineBreak + 'implementation' + sLineBreak + 'procedure Show(Box: TBox; Width: Integer);' + sLineBreak + 'begin' +
+          sLineBreak + '  with Box do' + sLineBreak + '  begin' + sLineBreak + '    Width := 3;' + sLineBreak +
+          '    Draw; Log(''Draw'');' + sLineBreak + '  end;' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        RenameEditor.TextPosition := GetPosition(3, 10);
+        var Unwithed := Shell.RemoveWith(RenameEditor);
+        Check('remove with', Unwithed and not RenameEditor.Text.Contains('with Box') and RenameEditor.Text.Contains(
+          '  begin' + sLineBreak + '    Box.Width := 3;' + sLineBreak + '    Box.Draw; Log(''Draw'');' + sLineBreak + '  end;'),
+          RenameEditor.Text.Replace(sLineBreak, ' | '));
         { complete case: the values of the enumeration the case does not have, before its else }
         RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
           '  TShape = (shCircle, shSquare, shTriangle);' + sLineBreak + 'implementation' + sLineBreak +

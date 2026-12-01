@@ -545,7 +545,11 @@ type
     { Delphi's Extract Resource String: the quoted text at the caret becomes a resourcestring of the unit's
       implementation (its section when it has one), the text replaced by the name }
     function StringLiteralAt(AEditor: TSCCodeEditor; out AStart, AStop: Integer): string;
-    function ExtractResourceString(AEditor: TSCCodeEditor; const AName: string): Boolean;
+    function ExtractResourceString(AEditor: TSCCodeEditor; const AName: string;
+      const ASection: string = 'resourcestring'): Boolean;
+    { Delphi's Extract Constant: the selection (one line) or the string literal at the caret, as a constant in the
+      implementation's const section }
+    procedure ExtractConstantCommand;
     procedure ExtractResourceStringCommand;
     { Introduce Variable: the selected expression into "var Name := ..." on the line above, the name in its place }
     function IntroduceVariable(AEditor: TSCCodeEditor; const AName: string): Boolean;
@@ -1944,6 +1948,7 @@ begin
   else if AId = 'edit.creationOrder' then Result := procedure begin CreationOrderDialog; end
   else if AId = 'refactor.extractMethod' then Result := procedure begin ExtractMethodCommand; end
   else if AId = 'refactor.extractResourceString' then Result := procedure begin ExtractResourceStringCommand; end
+  else if AId = 'refactor.extractConstant' then Result := procedure begin ExtractConstantCommand; end
   else if AId = 'refactor.introduceVariable' then
     Result := procedure
     begin
@@ -3700,7 +3705,7 @@ begin
     'file.close', 'search.browseSymbol', 'editor.completeClass', 'editor.addToDo', 'edit.formatSource',
     '>' + SRes(@SCmdRefactor), 'refactor.rename', '-', 'refactor.declareVariable', 'refactor.declareField',
       'refactor.findUnit', '-', 'refactor.extractMethod', 'refactor.introduceVariable', 'refactor.inlineVariable',
-      'refactor.introduceField', 'refactor.extractResourceString', 'refactor.changeParams', '-', 'refactor.safeDelete',
+      'refactor.introduceField', 'refactor.extractResourceString', 'refactor.extractConstant', 'refactor.changeParams', '-', 'refactor.safeDelete',
       'refactor.move', 'refactor.pullMembersUp', 'refactor.pushMembersDown', '<',
     '>' + SRes(@SMenuSurround), 'edit.surround.begin', 'edit.surround.tryFinally', 'edit.surround.tryExcept',
       'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '<', '-',
@@ -8232,11 +8237,23 @@ begin
   end;
 end;
 
-function TIdeShell.ExtractResourceString(AEditor: TSCCodeEditor; const AName: string): Boolean;
+function TIdeShell.ExtractResourceString(AEditor: TSCCodeEditor; const AName: string; const ASection: string): Boolean;
 begin
   Result := False;
   var Start, Stop: Integer;
-  var Literal := StringLiteralAt(AEditor, Start, Stop);
+  var Literal := '';
+  { a constant: the selection on one line first (a number, an expression) }
+  if (ASection = 'const') and AEditor.SelectionAvailable and
+    (AEditor.SelectionStartPosition.Line = AEditor.SelectionEndPosition.Line) then
+  begin
+    var Selected := AEditor.Text.Replace(#13#10, #10).Split([#10])[AEditor.SelectionStartPosition.Line];
+    Start := AEditor.SelectionStartPosition.Char;
+    Stop := AEditor.SelectionEndPosition.Char - 1;
+    Literal := Trim(Copy(Selected, Start, Stop - Start + 1));
+    AEditor.TextPosition := AEditor.SelectionStartPosition;
+  end
+  else
+    Literal := StringLiteralAt(AEditor, Start, Stop);
   if (Literal = '') or not IsValidIdent(AName) then
     Exit;
   var CaretLine := AEditor.TextPosition.Line;
@@ -8255,7 +8272,7 @@ begin
   Lines[CaretLine] := Copy(Line, 1, Start - 1) + AName + Copy(Line, Stop + 1, MaxInt);
   var Section := -1;
   for var Index := Implementation_ + 1 to CaretLine - 1 do
-    if SameText(Trim(Lines[Index]), 'resourcestring') then
+    if SameText(Trim(Lines[Index]), ASection) then
     begin
       Section := Index;
       Break;
@@ -8285,10 +8302,35 @@ begin
     end
     else
       At := Implementation_ + 1;
-    Insert(['', 'resourcestring', Declaration], Lines, At);
+    Insert(['', ASection, Declaration], Lines, At);
   end;
   ReplaceEditorText(AEditor, string.Join(sLineBreak, Lines));
   Result := True;
+end;
+
+procedure TIdeShell.ExtractConstantCommand;
+begin
+  var Editor := ActiveEditor;
+  if Editor = nil then
+    Exit;
+  var Start, Stop: Integer;
+  var Text := if Editor.SelectionAvailable then Editor.SelectedText else StringLiteralAt(Editor, Start, Stop);
+  { the text's words as the name (a number: Value) }
+  var Name := '';
+  for var Word in Text.Trim(['''']).Split([' ', '.', ',', ':', '!', '?', '-', '''']) do
+    if (Word <> '') and CharInSet(Word[1], ['A'..'Z', 'a'..'z']) and (Length(Name) < 32) then
+    begin
+      var Clean := '';
+      for var Ch in Word do
+        if CharInSet(Ch, ['A'..'Z', 'a'..'z', '0'..'9', '_']) then
+          Clean := Clean + Ch;
+      if Clean <> '' then
+        Name := Name + UpperCase(Clean[1]) + Copy(Clean, 2, MaxInt);
+    end;
+  if Name = '' then
+    Name := 'Value';
+  if SCInputQuery(PlainCaption(SRes(@SCmdRefactorExtractConstant)), SRes(@SPromptConstantName), Name) then
+    ExtractResourceString(Editor, Trim(Name), 'const');
 end;
 
 procedure TIdeShell.ExtractResourceStringCommand;
@@ -12800,6 +12842,16 @@ begin
         Check('extract resource string', Resourced and ResourcedText.Contains('  SysUtils;' + sLineBreak + sLineBreak + 'resourcestring' +
           sLineBreak + '  StrHelloThere = ''Hello there'';') and ResourcedText.Contains('  Show(StrHelloThere);'),
           ResourcedText.Replace(sLineBreak, ' | '));
+        { extract constant: the selected number into an implementation const }
+        RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+          'procedure Pause;' + sLineBreak + 'begin' + sLineBreak + '  Wait(1500);' + sLineBreak + 'end;' + sLineBreak + 'end.';
+        RenameEditor.SelectionStartPosition := GetPosition(8, 5);
+        RenameEditor.SelectionEndPosition := GetPosition(12, 5);
+        var Constanted := Shell.ExtractResourceString(RenameEditor, 'PauseTime', 'const');
+        var ConstantedText := RenameEditor.Text;
+        Check('extract constant', Constanted and ConstantedText.Contains('implementation' + sLineBreak + sLineBreak + 'const' +
+          sLineBreak + '  PauseTime = 1500;') and ConstantedText.Contains('  Wait(PauseTime);'),
+          ConstantedText.Replace(sLineBreak, ' | '));
         { introduce, then inline a variable: the expression out and back }
         RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
           'procedure Draw(Width: Integer);' + sLineBreak + 'begin' + sLineBreak + '  Show(Width * 2 + 1);' + sLineBreak +

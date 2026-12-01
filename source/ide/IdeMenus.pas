@@ -121,6 +121,7 @@ resourcestring
   SCmdRefactorDeclareField = '필드 선언(&F)...';
   SCmdRefactorExtractMethod = '메서드 추출(&M)...';
   SCmdRefactorExtractResourceString = '리소스 문자열 추출(&S)...';
+  SCmdRefactorExtractConstant = '상수 추출(&O)...';
   SCmdRefactorChangeParams = '매개변수 변경(&P)...';
   SCmdRefactorSafeDelete = '안전 삭제(&D)...';
   SCmdRefactorInlineVariable = '변수 인라인(&I)...';
@@ -213,7 +214,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..202] of TMenuEntry = (
+  MenuEntries: array[0..203] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -333,6 +334,7 @@ const
     (Level: 1; Id: 'refactor.declareField'; Title: @SCmdRefactorDeclareField; Shortcut: 'Shift+Ctrl+D'; IsMenu: False),
     (Level: 1; Id: 'refactor.extractMethod'; Title: @SCmdRefactorExtractMethod; Shortcut: 'Shift+Ctrl+M'; IsMenu: False),
     (Level: 1; Id: 'refactor.extractResourceString'; Title: @SCmdRefactorExtractResourceString; Shortcut: 'Shift+Ctrl+L'; IsMenu: False),
+    (Level: 1; Id: 'refactor.extractConstant'; Title: @SCmdRefactorExtractConstant; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'refactor.changeParams'; Title: @SCmdRefactorChangeParams; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'refactor.safeDelete'; Title: @SCmdRefactorSafeDelete; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'refactor.inlineVariable'; Title: @SCmdRefactorInlineVariable; Shortcut: ''; IsMenu: False),
@@ -571,7 +573,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..181] of TSCResStringItem = (
+  IdeMenuItems: array[0..182] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -679,6 +681,7 @@ const
     (Res: @SCmdRefactorDeclareField; Name: 'SCmdRefactorDeclareField'),
     (Res: @SCmdRefactorExtractMethod; Name: 'SCmdRefactorExtractMethod'),
     (Res: @SCmdRefactorExtractResourceString; Name: 'SCmdRefactorExtractResourceString'),
+    (Res: @SCmdRefactorExtractConstant; Name: 'SCmdRefactorExtractConstant'),
     (Res: @SCmdRefactorChangeParams; Name: 'SCmdRefactorChangeParams'),
     (Res: @SCmdRefactorSafeDelete; Name: 'SCmdRefactorSafeDelete'),
     (Res: @SCmdRefactorInlineVariable; Name: 'SCmdRefactorInlineVariable'),

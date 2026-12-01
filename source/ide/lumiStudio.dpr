@@ -657,6 +657,8 @@ type
     procedure AddToProgram(const AUnitName: string);
     { lumi.json's main: the program file ('' without a project) }
     function ProjectMainFile: string;
+    { the File > New commands the IDE does (New Items lists them) }
+    function NewItemIds: TArray<string>;
     { Run > Parameters: the program's command line, kept in lumi.json ("runParameters") }
     function RunParameters: string;
     procedure SetRunParameters(const AText: string);
@@ -2127,6 +2129,18 @@ begin
           FindInFiles('\b' + Name + '\b', '*.pas;*.dpr;*.inc;*.form', FFolder, False, True);
       end
   { the project's program file (lumi.json's main) }
+  { Delphi's New Items (File > New > Other): the kinds of new item the IDE makes, to pick from }
+  else if AId = 'file.new.other' then
+    Result := procedure
+      begin
+        var Ids := NewItemIds;
+        var Titles: TArray<string> := nil;
+        for var Id in Ids do
+          Titles := Titles + [PlainCaption(FindCommand(Id).TitleText)];
+        var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdFileNewOther)), Titles);
+        if (Chosen >= 0) and (Chosen <= High(Ids)) then
+          ExecuteCommand(Ids[Chosen]);
+      end
   else if AId = 'project.add' then
     Result := procedure
       begin
@@ -7655,6 +7669,14 @@ begin
   finally
     Project.Free;
   end;
+end;
+
+function TIdeShell.NewItemIds: TArray<string>;
+begin
+  Result := nil;
+  for var Id in ['file.new.vclApp', 'file.new.form', 'file.new.unit', 'file.new.frame', 'file.new.package'] do
+    if Assigned(FindCommand(Id)) and Assigned(ActionFor(Id)) then
+      Result := Result + [Id];
 end;
 
 function TIdeShell.RunParameters: string;
@@ -14340,6 +14362,10 @@ begin
       MenuEditor.Lines.Encoding := EncodingBefore;
       MenuEditor.Modified := False;
       Check('editor: encoding', (EncodedAs = 'UTF-16 LE') and EncodingTitle.StartsWith(#$2713), EncodedAs + ' / ' + EncodingTitle);
+      { New Items: the new kinds the IDE makes }
+      var NewIds := string.Join(',', Shell.NewItemIds);
+      Check('new items', NewIds.Contains('file.new.form') and NewIds.Contains('file.new.unit') and NewIds.Contains('file.new.vclApp'),
+        NewIds);
       { File > Reopen: the recent projects (a test run keeps none: the empty item) }
       Shell.ReopenMenuPopup(nil);
       var ReopenItems := if Assigned(Shell.ReopenMenuItem) then Shell.ReopenMenuItem.Items.Count else -1;

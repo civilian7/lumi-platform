@@ -21,7 +21,7 @@
   주의: <b>쓰는 것은 앱이 고른다.</b> <c>IdleSeconds</c> 가 0 이면 유휴를 보지 않는다 —
     그래도 <c>Lock</c> 은 된다(이석 단추만 쓰는 앱).
 
-  주의: 이 유닛의 폼(<c>TSCIdleLockCover</c>)은 <c>CreateNew</c> 로 만드는 코드 폼이라
+  주의: 이 유닛의 폼(<c>TIdleLockCover</c>)은 <c>CreateNew</c> 로 만드는 코드 폼이라
     <c>.dfm</c> 이 없다. 인코딩 훅이 경고해도 맞는 상태다. }
 
 interface
@@ -44,15 +44,15 @@ uses
 {$ENDREGION}
 
 const
-  { 덮개가 보인 뒤 OS 확인 창을 띄우라는 자기 메시지(TSCIdleLockCover.DoShow). }
+  { 덮개가 보인 뒤 OS 확인 창을 띄우라는 자기 메시지(TIdleLockCover.DoShow). }
   CM_SCLOCK_DEFERRED = WM_APP + $5C1;
 
 type
   /// <summary>잠금 설정이 잘못됐을 때.</summary>
-  ESCIdleLock = class(Exception);
+  EIdleLock = class(Exception);
 
   /// <summary>잠금을 풀 때 쓸 수 있는 수단.</summary>
-  TSCUnlockMethod = (
+  TUnlockMethod = (
     /// <summary>미리 정해 둔 비밀번호.</summary>
     umPassword,
     /// <summary>미리 정해 둔 숫자 PIN. 자릿수는 <c>PinDigits</c>.</summary>
@@ -77,45 +77,45 @@ type
     umHello
   );
   /// <summary>잠금 화면에 제공할 해제 수단을 담는 집합.</summary>
-  TSCUnlockMethods = set of TSCUnlockMethod;
+  TUnlockMethods = set of TUnlockMethod;
 
   /// <summary>잠그기 직전. <c>AAllow</c> 를 <c>False</c> 로 두면 잠그지 않는다.</summary>
   /// <remarks>
   ///   주의: <b>막을 기회를 준다</b> — 저장 중이거나 대화상자가 떠 있으면 그 위에 덮개를
   ///   씌우는 것이 사용자를 가둔다.
   /// </remarks>
-  TSCIdleLockQueryEvent = procedure(ASender: TObject; var AAllow: Boolean) of object;
+  TIdleLockQueryEvent = procedure(ASender: TObject; var AAllow: Boolean) of object;
 
   /// <summary>덮개를 앱이 직접 그릴 때.</summary>
-  TSCIdleLockPaintEvent = procedure(ASender: TObject; ACanvas: TCanvas;
+  TIdleLockPaintEvent = procedure(ASender: TObject; ACanvas: TCanvas;
     const ARect: TRect) of object;
 
   /// <summary>잠금이 풀린 뒤 — 무엇으로 풀었는지 알린다.</summary>
-  TSCIdleLockUnlockEvent = procedure(ASender: TObject;
-    AMethod: TSCUnlockMethod) of object;
+  TIdleLockUnlockEvent = procedure(ASender: TObject;
+    AMethod: TUnlockMethod) of object;
 
-  TSCIdleLock = class;
+  TIdleLock = class;
 
-  /// <summary>앱 창을 덮는 창. <c>TSCIdleLock</c> 이 만든다 — 직접 만들지 않는다.</summary>
-  TSCIdleLockCover = class(TForm)
+  /// <summary>앱 창을 덮는 창. <c>TIdleLock</c> 이 만든다 — 직접 만들지 않는다.</summary>
+  TIdleLockCover = class(TForm)
   private
     { 덮개가 보이기 전에 고른 OS 확인 수단 — DoShow 가 띄운다. umPin 이면 없음. }
-    FDeferredMethod: TSCUnlockMethod;
-    FAvailable: TSCUnlockMethods;
-    FCurrent: TSCUnlockMethod;
-    FD2D: TSCD2DCanvas;
-    FEdit: TSCButtonEdit;
+    FDeferredMethod: TUnlockMethod;
+    FAvailable: TUnlockMethods;
+    FCurrent: TUnlockMethod;
+    FD2D: TD2DCanvas;
+    FEdit: TButtonEdit;
     FMsg: TSCLabel;
-    FOptionBtns: array[TSCUnlockMethod] of TSCImageButton;
-    FOptionsLink: TSCLinkLabel;
-    FPin: TSCOtpInput;
+    FOptionBtns: array[TUnlockMethod] of TImageButton;
+    FOptionsLink: TLinkLabel;
+    FPin: TOtpInput;
     FOptionsShown: Boolean;
-    FOwnerLock: TSCIdleLock;
+    FOwnerLock: TIdleLock;
     FUserName: string;
 
     procedure AccountClick(ASender: TObject);
     /// <summary>지금 보여 줄 수단을 바꾼다 — 「로그인 옵션」 아이콘을 누르면.</summary>
-    procedure ChooseMethod(AMethod: TSCUnlockMethod);
+    procedure ChooseMethod(AMethod: TUnlockMethod);
     /// <summary>지금 수단의 입력칸에 포커스. 창이 보일 때만 둔다.</summary>
     procedure FocusInput;
     procedure HelloClick(ASender: TObject);
@@ -143,7 +143,7 @@ type
     procedure Resize; override;
   public
     /// <summary>보이는 앱 창을 모두 가릴 덮개를 만들고, 쓸 수 있는 해제 수단을 준비한다.</summary>
-    constructor CreateCover(AOwnerLock: TSCIdleLock); reintroduce;
+    constructor CreateCover(AOwnerLock: TIdleLock); reintroduce;
     destructor Destroy; override;
 
     /// <summary>포커스를 줄 수 있을 때만 준다 — 받을 수 없는 상태면 조용히 넘어갑니다.</summary>
@@ -158,19 +158,19 @@ type
   ///   자리를 비운 사이 앱을 잠근다. 미리 정해 둔 비밀번호나 Windows Hello 로 풀린다.
   /// </summary>
   /// <remarks>
-  ///   주의: <b>폼에 얹는 컴포넌트다</b> — 폼 클래스에 넣지 않았다. <c>TSCMainForm</c> 을
+  ///   주의: <b>폼에 얹는 컴포넌트다</b> — 폼 클래스에 넣지 않았다. <c>TMainForm</c> 을
   ///   안 쓰는 앱(대화상자 도구·트레이 앱)도 써야 하고, 상속 계층에 박히면
   ///   끄고 켜는 것이 프로퍼티 하나로 안 끝난다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCIdleLock = class(TComponent)
+  TIdleLock = class(TComponent)
   private
-    FCover: TSCIdleLockCover;
+    FCover: TIdleLockCover;
     FIdleSeconds: Integer;
     { 마지막으로 풀린 시각(GetTickCount) — 유휴는 이것과 시스템의 마지막 입력 중 나중 것부터 잰다. }
     FUnlockedTick: Cardinal;
     { 주의: 덮개가 무엇으로 풀었는지 넣어 둔다 — <c>OnUnlocked</c> 가 그것을 알린다. }
-    FLastMethod: TSCUnlockMethod;
+    FLastMethod: TUnlockMethod;
     FLocked: Boolean;
     FMessage: string;
     FPasswordHash: string;
@@ -181,10 +181,10 @@ type
     FUseAccount: Boolean;
     FUseHello: Boolean;
 
-    FOnBeforeLock: TSCIdleLockQueryEvent;
+    FOnBeforeLock: TIdleLockQueryEvent;
     FOnLocked: TNotifyEvent;
-    FOnPaintCover: TSCIdleLockPaintEvent;
-    FOnUnlocked: TSCIdleLockUnlockEvent;
+    FOnPaintCover: TIdleLockPaintEvent;
+    FOnUnlocked: TIdleLockUnlockEvent;
 
     /// <summary>마지막 입력 이후 흐른 초. 못 재면 <c>0</c>.</summary>
     function  IdleElapsed: Integer;
@@ -202,7 +202,7 @@ type
     ///   주의: 비어 있으면 <see cref="Lock"/> 이 <b>잠그지 않는다</b> — 못 여는 자물쇠는
     ///     채우지 않는다.
     /// </remarks>
-    function  AvailableMethods: TSCUnlockMethods;
+    function  AvailableMethods: TUnlockMethods;
 
     /// <summary>비밀번호가 맞는지.</summary>
     /// <remarks>주의: 해시 비교다 — 평문을 갖고 있지 않다.</remarks>
@@ -281,13 +281,13 @@ type
     property UseHello: Boolean read FUseHello write FUseHello default True;
 
     /// <summary>잠그기 직전 — 막을 기회.</summary>
-    property OnBeforeLock: TSCIdleLockQueryEvent read FOnBeforeLock write FOnBeforeLock;
+    property OnBeforeLock: TIdleLockQueryEvent read FOnBeforeLock write FOnBeforeLock;
     /// <summary>잠긴 뒤.</summary>
     property OnLocked: TNotifyEvent read FOnLocked write FOnLocked;
     /// <summary>덮개를 직접 그릴 때. 걸지 않으면 기본 모양.</summary>
-    property OnPaintCover: TSCIdleLockPaintEvent read FOnPaintCover write FOnPaintCover;
+    property OnPaintCover: TIdleLockPaintEvent read FOnPaintCover write FOnPaintCover;
     /// <summary>풀린 뒤 — 무엇으로 풀었는지 함께 온다.</summary>
-    property OnUnlocked: TSCIdleLockUnlockEvent read FOnUnlocked write FOnUnlocked;
+    property OnUnlocked: TIdleLockUnlockEvent read FOnUnlocked write FOnUnlocked;
   end;
 
 implementation
@@ -300,17 +300,17 @@ uses
   SCWinCred;
 {$ENDREGION}
 
-{$REGION 'TSCIdleLockCover'}
+{$REGION 'TIdleLockCover'}
 
 const
   { 「로그인 옵션」 아이콘 줄. SvgIcons 에 실재하는 이름만 쓴다. }
-  METHOD_ICON: array[TSCUnlockMethod] of string =
+  METHOD_ICON: array[TUnlockMethod] of string =
     ('field-password', 'key', 'users', 'shield');
-  METHOD_HINT: array[TSCUnlockMethod] of string =
+  METHOD_HINT: array[TUnlockMethod] of string =
     ('비밀번호', 'PIN', 'Windows 계정', 'Windows Hello');
 
   { 입력칸 안내 글 — OS 도 「PIN」·「암호」라고만 적는다. }
-  METHOD_PLACEHOLDER: array[TSCUnlockMethod] of string =
+  METHOD_PLACEHOLDER: array[TUnlockMethod] of string =
     ('비밀번호', 'PIN', '', '');
 
   AVATAR_R = 44;      { 아바타 반지름 }
@@ -319,7 +319,7 @@ const
   EDIT_W = 280;
   EDIT_H = 34;
 
-constructor TSCIdleLockCover.CreateCover(AOwnerLock: TSCIdleLock);
+constructor TIdleLockCover.CreateCover(AOwnerLock: TIdleLock);
 begin
   inherited CreateNew(nil);
 
@@ -401,13 +401,13 @@ begin
     FUserName := LBuf;
   end;
 
-  { 주의: <b>PIN 은 전용 컨트롤이다</b>(<c>TSCOtpInput</c>) — 자릿수가 정해져 있어
+  { 주의: <b>PIN 은 전용 컨트롤이다</b>(<c>TOtpInput</c>) — 자릿수가 정해져 있어
     칸을 나누면 <b>몇 자리를 쳐야 하는지</b>가 그대로 보이고, 다 채우면 스스로
     제출된다. 비밀번호는 길이를 모르니 한 칸이 맞다 — <b>수단마다 맞는 컨트롤</b>이
     따로 있다. }
   if umPin in FAvailable then
   begin
-    FPin := TSCOtpInput.Create(Self);
+    FPin := TOtpInput.Create(Self);
     FPin.Parent := Self;
     FPin.Digits := FOwnerLock.PinDigits;
     FPin.PasswordChar := '●';
@@ -416,13 +416,13 @@ begin
 
   if umPassword in FAvailable then
   begin
-    { 주의: <b><c>TSCPasswordEdit</c> 을 안 쓴다.</b> 그것은 버튼이 <b>하나뿐이라고
+    { 주의: <b><c>TPasswordEdit</c> 을 안 쓴다.</b> 그것은 버튼이 <b>하나뿐이라고
       가정</b>해 <c>DrawButton</c> 이 <b>모든 버튼을 눈으로</b> 그린다 — 화살표를 더하면
       그것까지 눈이 된다.
       주의: 그리고 <b>「보기」 단추는 잠금 화면에 있으면 안 된다</b> — 어깨너머로 보는
       것을 막자는 화면인데 단추 하나로 평문을 보여 준다. OS 잠금 화면에도 없다.
-      → <c>TSCButtonEdit</c> 에 <c>PasswordChar</c> 를 직접 준다(그 속성은 <c>TSCEdit</c> 에 있다). }
-    FEdit := TSCButtonEdit.Create(Self);
+      → <c>TButtonEdit</c> 에 <c>PasswordChar</c> 를 직접 준다(그 속성은 <c>TSCEdit</c> 에 있다). }
+    FEdit := TButtonEdit.Create(Self);
     FEdit.Parent := Self;
     FEdit.PasswordChar := '●';
     FEdit.ShowClearButton := False;   { OS 는 화살표 하나만 둔다 }
@@ -440,21 +440,21 @@ begin
 
   { 주의: 「로그인 옵션」은 <b>글자 링크</b>다(OS 와 같다) — 누르면 아래에 아이콘 줄이
     편다. 처음부터 아이콘을 다 보이면 「무엇을 치라는 것인지」가 흐려진다. }
-  FOptionsLink := TSCLinkLabel.Create(Self);
+  FOptionsLink := TLinkLabel.Create(Self);
   FOptionsLink.Parent := Self;
   FOptionsLink.Caption := '로그인 옵션';
   FOptionsLink.OnClick := OptionsLinkClick;
 
-  for var LM := Low(TSCUnlockMethod) to High(TSCUnlockMethod) do
+  for var LM := Low(TUnlockMethod) to High(TUnlockMethod) do
   begin
     if not (LM in FAvailable) then
     begin
       Continue;
     end;
 
-    { 주의: <c>TSCImageButton</c> 이다 — <c>TSCButton</c> 에는 <c>IconSize</c> 가 없어
+    { 주의: <c>TImageButton</c> 이다 — <c>TSCButton</c> 에는 <c>IconSize</c> 가 없어
       44px 칸에 16px 아이콘이 넘치게 작게 들어앉는다. }
-    var LBtn := TSCImageButton.Create(Self);
+    var LBtn := TImageButton.Create(Self);
     LBtn.Parent := Self;
     LBtn.Tag := Ord(LM);
     LBtn.OnClick := OptionClick;
@@ -489,14 +489,14 @@ begin
   end;
 end;
 
-destructor TSCIdleLockCover.Destroy;
+destructor TIdleLockCover.Destroy;
 begin
   FreeAndNil(FD2D);
 
   inherited Destroy;
 end;
 
-procedure TSCIdleLockCover.SetFocus;
+procedure TIdleLockCover.SetFocus;
 begin
   if not SCCanTakeFocus(Self) then
   begin
@@ -506,7 +506,7 @@ begin
   inherited SetFocus;
 end;
 
-procedure TSCIdleLockCover.CreateParams(var AParams: TCreateParams);
+procedure TIdleLockCover.CreateParams(var AParams: TCreateParams);
 begin
   inherited CreateParams(AParams);
 
@@ -514,7 +514,7 @@ begin
   AParams.ExStyle := AParams.ExStyle or WS_EX_TOPMOST;
 end;
 
-procedure TSCIdleLockCover.DoShow;
+procedure TIdleLockCover.DoShow;
 begin
   inherited DoShow;
 
@@ -528,7 +528,7 @@ begin
   end;
 end;
 
-procedure TSCIdleLockCover.CMDeferredMethod(var AMsg: TMessage);
+procedure TIdleLockCover.CMDeferredMethod(var AMsg: TMessage);
 begin
   var LMethod := FDeferredMethod;
   FDeferredMethod := umPin;
@@ -543,7 +543,7 @@ end;
   주의: <b>창이 보이기 전에는 주지 않는다</b> — 생성자에서 부르면 「Cannot focus a
     disabled or invisible window」로 그 자리에서 죽는다.
     <c>CanFocus</c> 검사로도 못 막는다. }
-procedure TSCIdleLockCover.FocusInput;
+procedure TIdleLockCover.FocusInput;
 begin
   if not Showing then
   begin
@@ -568,7 +568,7 @@ end;
   주의: <b>PIN 과 비밀번호는 같은 칸을 쓴다</b> — 바뀌는 것은 안내 글과 <b>무엇으로
     검사하느냐</b>뿐이다(OS 와 같다).
   주의: <b>계정·Hello 는 칸이 없다</b> — 아이콘을 누르면 그 자리에서 OS 창이 뜬다. }
-procedure TSCIdleLockCover.ChooseMethod(AMethod: TSCUnlockMethod);
+procedure TIdleLockCover.ChooseMethod(AMethod: TUnlockMethod);
 begin
   FCurrent := AMethod;
   FMsg.Caption := '';
@@ -620,19 +620,19 @@ begin
   end;
 end;
 
-procedure TSCIdleLockCover.OptionClick(ASender: TObject);
+procedure TIdleLockCover.OptionClick(ASender: TObject);
 begin
-  ChooseMethod(TSCUnlockMethod((ASender as TSCImageButton).Tag));
+  ChooseMethod(TUnlockMethod((ASender as TImageButton).Tag));
 end;
 
 { 「로그인 옵션」 — 아이콘 줄을 폈다 접는다. }
-procedure TSCIdleLockCover.OptionsLinkClick(ASender: TObject);
+procedure TIdleLockCover.OptionsLinkClick(ASender: TObject);
 begin
   FOptionsShown := not FOptionsShown;
   Layout;
 end;
 
-procedure TSCIdleLockCover.Resize;
+procedure TIdleLockCover.Resize;
 begin
   inherited Resize;
 
@@ -642,12 +642,12 @@ end;
 { 가운데 세로로 쌓는다 — 아바타 · 이름 · 입력칸 · 오류 · 「로그인 옵션」.
 
   주의: 자리 값은 <c>Paint</c> 와 <b>같은 상수</b>를 봐야 글자와 칸이 어긋나지 않는다. }
-function TSCIdleLockCover.Px(AValue: Integer): Integer;
+function TIdleLockCover.Px(AValue: Integer): Integer;
 begin
   Result := MulDiv(AValue, CurrentPPI, 96);
 end;
 
-procedure TSCIdleLockCover.Layout;
+procedure TIdleLockCover.Layout;
 begin
   var LCx := ClientWidth div 2;
   var LCy := ClientHeight div 2;
@@ -680,7 +680,7 @@ begin
   { 주의: 「로그인 옵션」은 <b>맨 아래에 고정</b>한다 — 수단을 바꿔 위쪽 높이가 달라져도
     이 줄이 따라 움직이면 누르려던 것이 손 밑에서 옮겨 간다. }
   var LCount := 0;
-  for var LM := Low(TSCUnlockMethod) to High(TSCUnlockMethod) do
+  for var LM := Low(TUnlockMethod) to High(TUnlockMethod) do
   begin
     if Assigned(FOptionBtns[LM]) then
     begin
@@ -703,7 +703,7 @@ begin
   var LRowW := LCount * Px(OPT_W) + (LCount - 1) * Px(OPT_GAP);
   var LOptX := LCx - LRowW div 2;
 
-  for var LM := Low(TSCUnlockMethod) to High(TSCUnlockMethod) do
+  for var LM := Low(TUnlockMethod) to High(TUnlockMethod) do
   begin
     if not Assigned(FOptionBtns[LM]) then
     begin
@@ -720,7 +720,7 @@ end;
 
   주의: <b>D2D 로 그린다</b> — GDI 로는 원이 계단지고 그라데이션이 거칠다. 잠금 화면은
     사용자가 <b>가만히 보는</b> 화면이라 그 차이가 그대로 보인다. }
-procedure TSCIdleLockCover.Paint;
+procedure TIdleLockCover.Paint;
 begin
   if Assigned(FOwnerLock) and Assigned(FOwnerLock.OnPaintCover) then
   begin
@@ -731,7 +731,7 @@ begin
 
   if not Assigned(FD2D) then
   begin
-    FD2D := TSCD2DCanvas.Create;
+    FD2D := TD2DCanvas.Create;
   end;
 
   // 주의: 매번 맞춘다 — 덮개가 다른 배율의 모니터로 옮겨 가면 처음 값이 틀린다.
@@ -804,7 +804,7 @@ begin
   end;
 end;
 
-procedure TSCIdleLockCover.Reject(const AText: string);
+procedure TIdleLockCover.Reject(const AText: string);
 begin
   if Assigned(FMsg) then
   begin
@@ -832,12 +832,12 @@ end;
 
   주의: <b>비밀번호는 그러지 않는다</b> — 길이가 정해져 있지 않아 언제 다 쳤는지 알 수 없다.
     그래서 그쪽은 Enter 나 화살표로 낸다. }
-procedure TSCIdleLockCover.PinComplete(ASender: TObject);
+procedure TIdleLockCover.PinComplete(ASender: TObject);
 begin
   Submit;
 end;
 
-procedure TSCIdleLockCover.PasswordKeyPress(ASender: TObject; var AKey: Char);
+procedure TIdleLockCover.PasswordKeyPress(ASender: TObject; var AKey: Char);
 begin
   { 주의: <b>Enter 로도 푼다</b> — 비밀번호를 치고 나면 손이 그리로 간다. }
   if AKey = #13 then
@@ -848,16 +848,16 @@ begin
     Exit;
   end;
 
-  { 주의: PIN 의 숫자 제한은 <c>TSCOtpInput</c> 이 스스로 한다 — 여기서 또 막지 않는다. }
+  { 주의: PIN 의 숫자 제한은 <c>TOtpInput</c> 이 스스로 한다 — 여기서 또 막지 않는다. }
 end;
 
-procedure TSCIdleLockCover.UnlockClick(ASender: TObject);
+procedure TIdleLockCover.UnlockClick(ASender: TObject);
 begin
   Submit;
 end;
 
 { 지금 수단으로 풀어 본다. }
-procedure TSCIdleLockCover.Submit;
+procedure TIdleLockCover.Submit;
 begin
   if not Assigned(FOwnerLock) then
   begin
@@ -904,14 +904,14 @@ end;
 
 { 주의: <b>창은 OS 가 띄운다</b> — 우리는 결과만 받는다. 그 창이 PIN·지문도 함께
   받으므로, Hello 를 따로 안 켜도 이 길로 그것들을 쓸 수 있다. }
-function TSCIdleLockCover.CloseQuery: Boolean;
+function TIdleLockCover.CloseQuery: Boolean;
 begin
   { 주의: 인증에 성공한 길만 mrOk 로 닫는다. 그 밖의 닫기(Alt+F4·SC_CLOSE·작업 관리자의 창 닫기)는 거부한다 — 막지 않으면
     모달이 mrCancel 로 끝나 Lock 이 그대로 풀려, 아무 인증 없이 잠금이 해제됐다. }
   Result := (ModalResult = mrOk) and inherited CloseQuery;
 end;
 
-procedure TSCIdleLockCover.AccountClick(ASender: TObject);
+procedure TIdleLockCover.AccountClick(ASender: TObject);
 begin
   if not Assigned(FOwnerLock) then
   begin
@@ -932,7 +932,7 @@ begin
   Reject('계정 확인에 실패했습니다.');
 end;
 
-procedure TSCIdleLockCover.HelloClick(ASender: TObject);
+procedure TIdleLockCover.HelloClick(ASender: TObject);
 begin
   if not Assigned(FOwnerLock) then
   begin
@@ -958,9 +958,9 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCIdleLock'}
+{$REGION 'TIdleLock'}
 
-constructor TSCIdleLock.Create(AOwner: TComponent);
+constructor TIdleLock.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -976,7 +976,7 @@ begin
   FTimer.Enabled := False;
 end;
 
-destructor TSCIdleLock.Destroy;
+destructor TIdleLock.Destroy;
 begin
   if Assigned(FTimer) then
   begin
@@ -991,7 +991,7 @@ end;
   주의: <c>GetLastInputInfo</c> 는 <b>시스템 전역</b> 값이다 — 사용자가 딴 앱을 쓰고
     있으면 유휴가 아니다. 이게 맞는 동작이다: 우리 창에만 후크를 걸면 사용자가
     다른 창에서 일하는 중에 우리만 잠긴다. }
-function TSCIdleLock.IdleElapsed: Integer;
+function TIdleLock.IdleElapsed: Integer;
 begin
   Result := 0;
 
@@ -1015,7 +1015,7 @@ begin
   Result := LElapsed div 1000;
 end;
 
-procedure TSCIdleLock.SetIdleSeconds(const AValue: Integer);
+procedure TIdleLock.SetIdleSeconds(const AValue: Integer);
 begin
   if FIdleSeconds = AValue then
   begin
@@ -1030,7 +1030,7 @@ begin
   end;
 end;
 
-procedure TSCIdleLock.TimerTick(ASender: TObject);
+procedure TIdleLock.TimerTick(ASender: TObject);
 begin
   if FLocked or (FIdleSeconds <= 0) then
   begin
@@ -1043,7 +1043,7 @@ begin
   end;
 end;
 
-function TSCIdleLock.AvailableMethods: TSCUnlockMethods;
+function TIdleLock.AvailableMethods: TUnlockMethods;
 begin
   Result := [];
 
@@ -1068,7 +1068,7 @@ begin
   end;
 end;
 
-procedure TSCIdleLock.SetPassword(const APlain: string);
+procedure TIdleLock.SetPassword(const APlain: string);
 begin
   if APlain = '' then
   begin
@@ -1080,7 +1080,7 @@ begin
   FPasswordHash := TSCCrypt.PasswordHash(APlain);
 end;
 
-procedure TSCIdleLock.SetPin(const APlain: string);
+procedure TIdleLock.SetPin(const APlain: string);
 begin
   if APlain = '' then
   begin
@@ -1096,7 +1096,7 @@ begin
   begin
     if not CharInSet(APlain[I], ['0'..'9']) then
     begin
-      raise ESCIdleLock.Create('PIN 은 숫자만 쓸 수 있습니다.');
+      raise EIdleLock.Create('PIN 은 숫자만 쓸 수 있습니다.');
     end;
   end;
 
@@ -1109,7 +1109,7 @@ begin
   FPinHash := IntToStr(FPinDigits) + '|' + TSCCrypt.PasswordHash(APlain);
 end;
 
-procedure TSCIdleLock.SetPinHash(const AValue: string);
+procedure TIdleLock.SetPinHash(const AValue: string);
 begin
   FPinHash := AValue;
 
@@ -1122,7 +1122,7 @@ begin
   end;
 end;
 
-function TSCIdleLock.CheckPin(const APlain: string): Boolean;
+function TIdleLock.CheckPin(const APlain: string): Boolean;
 begin
   if FPinHash = '' then
   begin
@@ -1140,13 +1140,13 @@ begin
   Result := TSCCrypt.PasswordVerify(LHash, APlain);
 end;
 
-function TSCIdleLock.CheckPassword(const APlain: string): Boolean;
+function TIdleLock.CheckPassword(const APlain: string): Boolean;
 begin
   Result := (FPasswordHash <> '') and
     TSCCrypt.PasswordVerify(FPasswordHash, APlain);
 end;
 
-function TSCIdleLock.&Lock: Boolean;
+function TIdleLock.&Lock: Boolean;
 begin
   Result := False;
 
@@ -1180,7 +1180,7 @@ begin
       FOnLocked(Self);
     end;
 
-    FCover := TSCIdleLockCover.CreateCover(Self);
+    FCover := TIdleLockCover.CreateCover(Self);
     try
       { 주의: <b>모달이다</b> — 앱의 다른 창이 통째로 비활성화된다. 메시지를 걸러 내는
         방식은 빠뜨린 경로가 반드시 생긴다. }

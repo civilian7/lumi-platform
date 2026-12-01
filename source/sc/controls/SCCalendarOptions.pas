@@ -20,7 +20,7 @@ type
   /// <summary>
   ///   주의 시작 요일. <c>dowLocale</c> 은 윈도우 지역 설정을 따릅니다.
   /// </summary>
-  TSCFirstDayOfWeek = (
+  TFirstDayOfWeek = (
     dowLocale,
     dowSunday,
     dowMonday,
@@ -38,9 +38,9 @@ type
   ///   주의: 색은 모두 <c>clNone</c> 이 기본입니다. <c>clNone</c> 이면 컨트롤이 <b>테마 색</b>을
   ///   씁니다 — 여기에 색을 박아 두면 테마를 바꿔도 달력만 이전 테마의 색으로 남습니다.
   /// </remarks>
-  TSCCalendarWeekOptions = class(TSCProperty)
+  TCalendarWeekOptions = class(TSCProperty)
   private
-    FFirstDay: TSCFirstDayOfWeek;
+    FFirstDay: TFirstDayOfWeek;
     FHolidayColor: TColor;
     FHolidays: TStringList;
     FSaturdayColor: TColor;
@@ -61,7 +61,7 @@ type
     function  GetHolidays: TStrings;
     procedure HolidaysChanged(ASender: TObject);
     procedure RebuildHolidayCache;
-    procedure SetFirstDay(AValue: TSCFirstDayOfWeek);
+    procedure SetFirstDay(AValue: TFirstDayOfWeek);
     procedure SetHolidayColor(AValue: TColor);
     procedure SetHolidays(AValue: TStrings);
     procedure SetSaturdayColor(AValue: TColor);
@@ -118,7 +118,7 @@ type
     function  TextColorFor(ADate: TDate; ADefault: TColor): TColor;
   published
     /// <summary>주의 시작 요일. 기본 <c>dowLocale</c>(윈도우 지역 설정).</summary>
-    property FirstDay: TSCFirstDayOfWeek read FFirstDay write SetFirstDay default dowLocale;
+    property FirstDay: TFirstDayOfWeek read FFirstDay write SetFirstDay default dowLocale;
 
     /// <summary>공휴일 글자색. <c>clNone</c> 이면 테마 색을 씁니다.</summary>
     property HolidayColor: TColor read FHolidayColor write SetHolidayColor default clNone;
@@ -183,9 +183,9 @@ uses
   SCHoliday;
 {$ENDREGION}
 
-{$REGION 'TSCCalendarWeekOptions'}
+{$REGION 'TCalendarWeekOptions'}
 
-constructor TSCCalendarWeekOptions.Create(AOwner: TPersistent);
+constructor TCalendarWeekOptions.Create(AOwner: TPersistent);
 begin
   inherited Create(AOwner);
 
@@ -205,7 +205,7 @@ begin
   FKoreanCachedYears := TList<Integer>.Create;
 end;
 
-destructor TSCCalendarWeekOptions.Destroy;
+destructor TCalendarWeekOptions.Destroy;
 begin
   { 주의: 알림을 먼저 끊는다 — 해제 중 OnChange 가 돌면 이미 사라진 필드를 만진다. }
   FHolidays.OnChange := nil;
@@ -217,15 +217,15 @@ begin
   inherited;
 end;
 
-procedure TSCCalendarWeekOptions.Assign(ASource: TPersistent);
+procedure TCalendarWeekOptions.Assign(ASource: TPersistent);
 begin
-  if not (ASource is TSCCalendarWeekOptions) then
+  if not (ASource is TCalendarWeekOptions) then
   begin
     inherited;
     Exit;
   end;
 
-  var LSrc := TSCCalendarWeekOptions(ASource);
+  var LSrc := TCalendarWeekOptions(ASource);
 
   FFirstDay := LSrc.FFirstDay;
   FHolidayColor := LSrc.FHolidayColor;
@@ -241,18 +241,18 @@ begin
   Change(pcRelayout);
 end;
 
-function TSCCalendarWeekOptions.GetHolidays: TStrings;
+function TCalendarWeekOptions.GetHolidays: TStrings;
 begin
   Result := FHolidays;
 end;
 
-procedure TSCCalendarWeekOptions.SetHolidays(AValue: TStrings);
+procedure TCalendarWeekOptions.SetHolidays(AValue: TStrings);
 begin
   { 주의: 참조를 갈아끼우지 않고 Assign — 대입하면 소유자가 둘이 되어 이중 해제가 난다. }
   FHolidays.Assign(AValue);
 end;
 
-procedure TSCCalendarWeekOptions.HolidaysChanged(ASender: TObject);
+procedure TCalendarWeekOptions.HolidaysChanged(ASender: TObject);
 begin
   FHolidayCacheValid := False;
   Change(pcRepaint);
@@ -262,7 +262,7 @@ end;
 
   주의: 달력은 한 화면에 42칸을 그리므로, 칸마다 목록을 훑으면 O(칸 × 공휴일) 이 된다.
     목록이 바뀔 때만 한 번 만들어 두고 조회는 사전으로 한다. }
-procedure TSCCalendarWeekOptions.RebuildHolidayCache;
+procedure TCalendarWeekOptions.RebuildHolidayCache;
 begin
   FHolidayCache.Clear;
   FHolidayCacheValid := True;
@@ -312,7 +312,7 @@ begin
 end;
 
 { 그 해의 내장 공휴일을 캐시에 채운다. 이미 있으면 아무 것도 하지 않는다. }
-procedure TSCCalendarWeekOptions.EnsureKoreanYear(AYear: Integer);
+procedure TCalendarWeekOptions.EnsureKoreanYear(AYear: Integer);
 begin
   if FKoreanCachedYears.Contains(AYear) then
   begin
@@ -346,7 +346,7 @@ begin
   end;
 end;
 
-procedure TSCCalendarWeekOptions.InvalidateKoreanCache;
+procedure TCalendarWeekOptions.InvalidateKoreanCache;
 begin
   if Assigned(FKoreanCache) then
   begin
@@ -355,7 +355,7 @@ begin
   end;
 end;
 
-procedure TSCCalendarWeekOptions.LoadKoreanHolidays(AFromYear, AToYear: Integer);
+procedure TCalendarWeekOptions.LoadKoreanHolidays(AFromYear, AToYear: Integer);
 begin
   { 목록에 글로 적어 넣는다 — 넣고 나면 사용자 정의 공휴일과 구분되지 않는다.
     주의: FillStrings 는 대상을 먼저 비운다 — 목록에 바로 채우면 앱이 넣어 둔 창립기념일 같은 줄이 지워졌다. 따로 채워
@@ -380,7 +380,7 @@ begin
   end;
 end;
 
-function TSCCalendarWeekOptions.IsHoliday(ADate: TDate; out AName: string): Boolean;
+function TCalendarWeekOptions.IsHoliday(ADate: TDate; out AName: string): Boolean;
 begin
   AName := '';
 
@@ -418,13 +418,13 @@ begin
   Result := FKoreanCache.TryGetValue(Trunc(ADate), AName);
 end;
 
-function TSCCalendarWeekOptions.IsWeekend(ADate: TDate): Boolean;
+function TCalendarWeekOptions.IsWeekend(ADate: TDate): Boolean;
 begin
   var LDow := DayOfWeek(ADate);
   Result := (LDow = 1) or (LDow = 7);
 end;
 
-function TSCCalendarWeekOptions.EffectiveFirstDay: Integer;
+function TCalendarWeekOptions.EffectiveFirstDay: Integer;
 var
   LBuf: array[0..7] of Char;
 begin
@@ -447,7 +447,7 @@ begin
   Result := 1;   // 조회 실패 시 일요일
 end;
 
-function TSCCalendarWeekOptions.TextColorFor(ADate: TDate; ADefault: TColor): TColor;
+function TCalendarWeekOptions.TextColorFor(ADate: TDate; ADefault: TColor): TColor;
 begin
   Result := ADefault;
 
@@ -477,7 +477,7 @@ begin
   end;
 end;
 
-procedure TSCCalendarWeekOptions.SetFirstDay(AValue: TSCFirstDayOfWeek);
+procedure TCalendarWeekOptions.SetFirstDay(AValue: TFirstDayOfWeek);
 begin
   if FFirstDay <> AValue then
   begin
@@ -487,7 +487,7 @@ begin
   end;
 end;
 
-procedure TSCCalendarWeekOptions.SetHolidayColor(AValue: TColor);
+procedure TCalendarWeekOptions.SetHolidayColor(AValue: TColor);
 begin
   if FHolidayColor <> AValue then
   begin
@@ -496,7 +496,7 @@ begin
   end;
 end;
 
-procedure TSCCalendarWeekOptions.SetSaturdayColor(AValue: TColor);
+procedure TCalendarWeekOptions.SetSaturdayColor(AValue: TColor);
 begin
   if FSaturdayColor <> AValue then
   begin
@@ -505,7 +505,7 @@ begin
   end;
 end;
 
-procedure TSCCalendarWeekOptions.SetSundayColor(AValue: TColor);
+procedure TCalendarWeekOptions.SetSundayColor(AValue: TColor);
 begin
   if FSundayColor <> AValue then
   begin
@@ -514,7 +514,7 @@ begin
   end;
 end;
 
-procedure TSCCalendarWeekOptions.SetWeekendBackColor(AValue: TColor);
+procedure TCalendarWeekOptions.SetWeekendBackColor(AValue: TColor);
 begin
   if FWeekendBackColor <> AValue then
   begin
@@ -523,7 +523,7 @@ begin
   end;
 end;
 
-procedure TSCCalendarWeekOptions.SetUseKoreanHolidays(AValue: Boolean);
+procedure TCalendarWeekOptions.SetUseKoreanHolidays(AValue: Boolean);
 begin
   if FUseKoreanHolidays <> AValue then
   begin
@@ -533,7 +533,7 @@ begin
   end;
 end;
 
-procedure TSCCalendarWeekOptions.SetSubstituteHolidays(AValue: Boolean);
+procedure TCalendarWeekOptions.SetSubstituteHolidays(AValue: Boolean);
 begin
   if FSubstituteHolidays <> AValue then
   begin
@@ -544,7 +544,7 @@ begin
   end;
 end;
 
-procedure TSCCalendarWeekOptions.SetShowWeekNumbers(AValue: Boolean);
+procedure TCalendarWeekOptions.SetShowWeekNumbers(AValue: Boolean);
 begin
   if FShowWeekNumbers <> AValue then
   begin

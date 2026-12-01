@@ -2,7 +2,7 @@
 ///   탭 <b>모양의 단일 출처(SSOT)</b>. 스타일 열거형과 배경 렌더를 여기서만 정의한다.
 /// </summary>
 /// <remarks>
-///   탭 스타일은 <c>TSCPageControl</c> 안에만 있었고 <c>TSCTabSet</c>·<c>TSCTabControl</c> 은
+///   탭 스타일은 <c>TPageControl</c> 안에만 있었고 <c>TTabSet</c>·<c>TTabControl</c> 은
 ///   스타일 개념 없이 각자 단색으로 그렸다. 같은 "탭"인데 컨트롤마다 모양이 달라지는 구조였다
 ///   (리뷰 225: "탭스타일은 하위 컴포넌트다 — 타 컴포넌트에서도 쓸 수 있도록 공통화").
 ///
@@ -26,7 +26,7 @@ uses
 
 type
   /// <summary>탭 모양.</summary>
-  TSCTabStyle = (
+  TTabStyle = (
     tsFlat,            /// 직사각형 + 하단 액센트 바
     tsUnderline,       /// 텍스트 아래 밑줄만
     tsRounded,         /// 둥근 상단 모서리 (Chrome 스타일)
@@ -41,21 +41,21 @@ type
   );
 
   /// <summary>탭 바가 놓인 위치. 모양의 상하 반전을 결정한다.</summary>
-  TSCTabBarPosition = (
+  TTabBarPosition = (
     tbpTop,
     tbpBottom
   );
 
-  /// <summary>탭 줄을 컨트롤의 어느 변에 둘지. <c>TSCPageControl</c>·<c>TSCTabControl</c> 이 함께 쓴다.</summary>
+  /// <summary>탭 줄을 컨트롤의 어느 변에 둘지. <c>TPageControl</c>·<c>TTabControl</c> 이 함께 쓴다.</summary>
   /// <remarks>
   ///   주의: <b>순서를 바꾸지 않는다</b> — 왼쪽·오른쪽은 끝에 붙였다. 서수로 저장된 설정이 다른 변으로
   ///   읽히지 않게 한다.
   ///   <para>왼쪽·오른쪽은 위쪽 탭 줄을 <b>돌려 얹은</b> 모양이다 — 왼쪽은 −90도(글자는 아래→위),
   ///   오른쪽은 +90도(글자는 위→아래). 탭의 열린 쪽이 늘 내용을 향한다.</para>
-  ///   <para>모양의 상하 반전(<see cref="TSCTabBarPosition"/>)과는 다른 축이다 — 세로 띠는 위쪽 모양을
+  ///   <para>모양의 상하 반전(<see cref="TTabBarPosition"/>)과는 다른 축이다 — 세로 띠는 위쪽 모양을
   ///   돌린 것이므로 렌더러에는 <c>tbpTop</c> 으로 넘긴다.</para>
   /// </remarks>
-  TSCTabPosition = (
+  TTabPosition = (
     /// <summary>위쪽(기본).</summary>
     tpTop,
     /// <summary>아래쪽.</summary>
@@ -73,10 +73,10 @@ type
   ///   주의: 길이 필드는 전부 <b>96DPI 논리값</b>이고, 렌더러가 <see cref="Scale"/> 로 올린다.
   ///   호출부마다 스스로 스케일하게 두었더니 한 곳(PageControl)만 하고 나머지는 안 해서
   ///   같은 탭 모양이 컨트롤마다 다른 크기로 그려졌다.
-  ///   주의: 레코드는 <see cref="TSCTabStyleRenderer.DefaultParams"/> 로 만든다 — 지역 레코드를
+  ///   주의: 레코드는 <see cref="TTabStyleRenderer.DefaultParams"/> 로 만든다 — 지역 레코드를
   ///   그냥 선언하면 <c>Scale</c> 이 쓰레기 값이다.
   /// </remarks>
-  TSCTabShapeParams = record
+  TTabShapeParams = record
     /// <summary>둥근 모서리 반경(크롬형 탭, 96DPI).</summary>
     CornerRadius: Integer;
     /// <summary>탭 본체 좌우 인셋 — 인접 탭 본체 사이 간격(96DPI).</summary>
@@ -84,7 +84,7 @@ type
     /// <summary>어깨 곡선 폭(크롬형) / 베벨 폭(사다리꼴)(96DPI).</summary>
     ShoulderWidth: Integer;
     /// <summary>탭 바 위치.</summary>
-    Position: TSCTabBarPosition;
+    Position: TTabBarPosition;
     /// <summary>96DPI 값을 화면 px 로 올리는 배율(현재 PPI/96 × 앱 줌). 컨트롤의 <c>Sc(1.0)</c>.</summary>
     Scale: Single;
     /// <summary>96DPI 논리값을 <see cref="Scale"/> 로 올린 화면 px.</summary>
@@ -92,7 +92,7 @@ type
   end;
 
   /// <summary>탭 배경 렌더러. 인스턴스를 만들지 않는다.</summary>
-  TSCTabStyleRenderer = class
+  TTabStyleRenderer = class
   public
     /// <summary>
     ///   지정 스타일·상태로 탭 <b>배경</b>을 그린다. 텍스트·아이콘은 호출자가 그린다.
@@ -107,9 +107,9 @@ type
     ///   스타일. 스타일시트가 <c>::tab</c> 부분을 지정하지 않으면 이 레코드는 미설정 상태이고,
     ///   그 경우 아래 각 분기의 <c>Theme(...)</c> 리터럴이 그대로 쓰여 오늘과 동일하게 렌더된다
     ///   (오버레이 관용구 — SCResolveColor 참조).</param>
-    class procedure PaintBackground(AD2D: TSCD2DCanvas; const ARect: TRect;
-      AStyle: TSCTabStyle; AActive, AHover: Boolean;
-      const AParams: TSCTabShapeParams; const AOverlay: TSCStyle); static;
+    class procedure PaintBackground(AD2D: TD2DCanvas; const ARect: TRect;
+      AStyle: TTabStyle; AActive, AHover: Boolean;
+      const AParams: TTabShapeParams; const AOverlay: TSCStyle); static;
 
     /// <summary>
     ///   기본 모양 수치를 만든다. 스타일별로 어울리는 값이 달라 여기서 한 번만 정한다.
@@ -118,8 +118,8 @@ type
     /// <param name="APosition">탭 바 위치.</param>
     /// <param name="AScale">96DPI → 화면 px 배율. 컨트롤에서는 <c>Sc(1.0)</c> 을 넘긴다.</param>
     /// <returns>기본 수치(길이는 96DPI 논리값).</returns>
-    class function DefaultParams(AStyle: TSCTabStyle;
-      APosition: TSCTabBarPosition = tbpTop; AScale: Single = 1.0): TSCTabShapeParams; static;
+    class function DefaultParams(AStyle: TTabStyle;
+      APosition: TTabBarPosition = tbpTop; AScale: Single = 1.0): TTabShapeParams; static;
 
     /// <summary>
     ///   활성 탭의 <b>액센트 표시</b>(플랫/도크의 바, 밑줄형의 밑줄)를 그린다.
@@ -137,14 +137,14 @@ type
     /// <param name="AParams">모양 수치(위치 포함).</param>
     /// <param name="AColor">액센트 색.</param>
     /// <param name="APadding">밑줄형에서 좌우로 줄일 여백(화면 px — 호출측이 이미 스케일한 값).</param>
-    class procedure PaintAccent(AD2D: TSCD2DCanvas; const ARect: TRect;
-      AStyle: TSCTabStyle; const AParams: TSCTabShapeParams; AColor: TColor;
+    class procedure PaintAccent(AD2D: TD2DCanvas; const ARect: TRect;
+      AStyle: TTabStyle; const AParams: TTabShapeParams; AColor: TColor;
       APadding: Integer = 0); static;
 
     /// <summary>스타일에 어울리는 탭 바 높이(96DPI 논리값).</summary>
     /// <param name="AStyle">탭 모양.</param>
     /// <returns>권장 높이.</returns>
-    class function DefaultBarHeight(AStyle: TSCTabStyle): Integer; static;
+    class function DefaultBarHeight(AStyle: TTabStyle): Integer; static;
 
     /// <summary>
     ///   <b>탭 줄 좌표</b>를 표면에 얹는 변환. 위·아래면 항등.
@@ -159,32 +159,32 @@ type
     /// </remarks>
     /// <param name="APosition">탭 줄 위치.</param>
     /// <param name="AAcross">표면의 가로 폭(px) — 오른쪽 띠가 오른쪽 변에서 안쪽으로 자란다.</param>
-    class function BarMatrix(APosition: TSCTabPosition; AAcross: Integer): TD2D1Matrix3x2F; static;
+    class function BarMatrix(APosition: TTabPosition; AAcross: Integer): TD2D1Matrix3x2F; static;
     /// <summary>탭 줄 x 구간 <paramref name="ALeft"/>~<paramref name="ARight"/> 를 제자리에서 뒤집는 변환(왼쪽 띠용).</summary>
     class function UnmirrorMatrix(ALeft, ARight: Integer): TD2D1Matrix3x2F; static;
     /// <summary>클라이언트 <b>픽셀</b>을 탭 줄 좌표로. 오른쪽 띠의 픽셀 열 x 는 v = AWidth−1−x 칸이다.</summary>
-    class function ClientToBar(APosition: TSCTabPosition; AWidth: Integer; const APoint: TPoint): TPoint; static;
+    class function ClientToBar(APosition: TTabPosition; AWidth: Integer; const APoint: TPoint): TPoint; static;
     /// <summary>탭 줄 좌표의 점(연속 좌표)을 클라이언트로 — 팝업 기준점용.</summary>
-    class function BarToClient(APosition: TSCTabPosition; AWidth: Integer; const APoint: TPoint): TPoint; static;
+    class function BarToClient(APosition: TTabPosition; AWidth: Integer; const APoint: TPoint): TPoint; static;
     /// <summary>탭 줄 좌표의 사각형을 클라이언트 사각형으로.</summary>
-    class function BarRectToClient(APosition: TSCTabPosition; AWidth: Integer; const ARect: TRect): TRect; static;
+    class function BarRectToClient(APosition: TTabPosition; AWidth: Integer; const ARect: TRect): TRect; static;
   end;
 
 implementation
 
-{$REGION 'TSCTabShapeParams'}
+{$REGION 'TTabShapeParams'}
 
-function TSCTabShapeParams.Px(AValue: Integer): Integer;
+function TTabShapeParams.Px(AValue: Integer): Integer;
 begin
   Result := Round(AValue * Scale);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCTabStyleRenderer'}
+{$REGION 'TTabStyleRenderer'}
 
-class function TSCTabStyleRenderer.DefaultParams(AStyle: TSCTabStyle;
-  APosition: TSCTabBarPosition; AScale: Single): TSCTabShapeParams;
+class function TTabStyleRenderer.DefaultParams(AStyle: TTabStyle;
+  APosition: TTabBarPosition; AScale: Single): TTabShapeParams;
 begin
   Result.Position := APosition;
   Result.Scale := AScale;
@@ -226,8 +226,8 @@ begin
   end;
 end;
 
-class procedure TSCTabStyleRenderer.PaintAccent(AD2D: TSCD2DCanvas; const ARect: TRect;
-  AStyle: TSCTabStyle; const AParams: TSCTabShapeParams; AColor: TColor;
+class procedure TTabStyleRenderer.PaintAccent(AD2D: TD2DCanvas; const ARect: TRect;
+  AStyle: TTabStyle; const AParams: TTabShapeParams; AColor: TColor;
   APadding: Integer);
 begin
   if AD2D = nil then
@@ -277,7 +277,7 @@ begin
     표시라 액센트 바가 없다(있으면 이중 강조가 된다). }
 end;
 
-class function TSCTabStyleRenderer.BarMatrix(APosition: TSCTabPosition; AAcross: Integer): TD2D1Matrix3x2F;
+class function TTabStyleRenderer.BarMatrix(APosition: TTabPosition; AAcross: Integer): TD2D1Matrix3x2F;
 begin
   { D2D 행벡터: x' = u·_11 + v·_21 + _31, y' = u·_12 + v·_22 + _32 }
   Result := TD2D1Matrix3x2F.Identity;
@@ -301,7 +301,7 @@ begin
   end;
 end;
 
-class function TSCTabStyleRenderer.UnmirrorMatrix(ALeft, ARight: Integer): TD2D1Matrix3x2F;
+class function TTabStyleRenderer.UnmirrorMatrix(ALeft, ARight: Integer): TD2D1Matrix3x2F;
 begin
   { u → (ALeft+ARight)−u. 구간은 제자리에 남고 그 안만 뒤집힌다. }
   Result := TD2D1Matrix3x2F.Identity;
@@ -309,7 +309,7 @@ begin
   Result._31 := ALeft + ARight;
 end;
 
-class function TSCTabStyleRenderer.ClientToBar(APosition: TSCTabPosition; AWidth: Integer;
+class function TTabStyleRenderer.ClientToBar(APosition: TTabPosition; AWidth: Integer;
   const APoint: TPoint): TPoint;
 begin
   case APosition of
@@ -329,7 +329,7 @@ begin
   end;
 end;
 
-class function TSCTabStyleRenderer.BarToClient(APosition: TSCTabPosition; AWidth: Integer;
+class function TTabStyleRenderer.BarToClient(APosition: TTabPosition; AWidth: Integer;
   const APoint: TPoint): TPoint;
 begin
   case APosition of
@@ -349,7 +349,7 @@ begin
   end;
 end;
 
-class function TSCTabStyleRenderer.BarRectToClient(APosition: TSCTabPosition; AWidth: Integer;
+class function TTabStyleRenderer.BarRectToClient(APosition: TTabPosition; AWidth: Integer;
   const ARect: TRect): TRect;
 begin
   case APosition of
@@ -369,7 +369,7 @@ begin
   end;
 end;
 
-class function TSCTabStyleRenderer.DefaultBarHeight(AStyle: TSCTabStyle): Integer;
+class function TTabStyleRenderer.DefaultBarHeight(AStyle: TTabStyle): Integer;
 begin
   case AStyle of
     tsNone:
@@ -393,8 +393,8 @@ begin
   end;
 end;
 
-class procedure TSCTabStyleRenderer.PaintBackground(AD2D: TSCD2DCanvas; const ARect: TRect;
-  AStyle: TSCTabStyle; AActive, AHover: Boolean; const AParams: TSCTabShapeParams;
+class procedure TTabStyleRenderer.PaintBackground(AD2D: TD2DCanvas; const ARect: TRect;
+  AStyle: TTabStyle; AActive, AHover: Boolean; const AParams: TTabShapeParams;
   const AOverlay: TSCStyle);
 begin
   case AStyle of

@@ -372,6 +372,9 @@ var
 { The form AControl is drawn into, or nil. }
 function GetParentForm(AControl: TControl): TForm;
 
+{ The platform form whose window AWnd is (this program's, this thread's), or nil. }
+function FormOfWindow(AWnd: HWND): TForm;
+
 { Run AProc on the UI thread of the main form; returns immediately. }
 procedure Queue(const AProc: TProc);
 
@@ -583,6 +586,17 @@ end;
 function UnattendedDiagnostics: string;
 begin
   Result := Format('foreground given back %d times (refused %d)', [GGiveBacks, GGiveBackFailures]);
+end;
+
+function FormOfWindow(AWnd: HWND): TForm;
+begin
+  Result := nil;
+  if (AWnd = 0) or (GetWindowThreadProcessId(AWnd, nil) <> GetCurrentThreadId) then
+    Exit;
+  var ClassName: array[0..63] of WideChar;
+  if (GetClassNameW(AWnd, @ClassName[0], Length(ClassName)) = 0) or (UnicodeString(PWideChar(@ClassName[0])) <> FormWindowClass) then
+    Exit;
+  Result := TForm(GetWindowLongPtrW(AWnd, GWLP_USERDATA));
 end;
 
 function GetParentForm(AControl: TControl): TForm;

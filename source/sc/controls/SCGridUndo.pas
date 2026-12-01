@@ -19,7 +19,7 @@ uses
 
 type
   /// <summary>셀 하나의 값 변경. 되돌리기와 다시하기 양쪽에 쓰려고 앞뒤 값을 모두 담는다.</summary>
-  TSCGridCellEdit = record
+  TGridCellEdit = record
     Col: Integer;
     Row: Integer;
     OldValue: string;
@@ -31,7 +31,7 @@ type
   end;
 
   /// <summary>한 번의 조작으로 묶이는 셀 변경들.</summary>
-  TSCGridUndoBatch = TArray<TSCGridCellEdit>;
+  TGridUndoBatch = TArray<TGridCellEdit>;
 
   /// <summary>되돌릴 조작의 종류.</summary>
   /// <remarks>
@@ -39,7 +39,7 @@ type
   ///   <b>그 이전의 엉뚱한 셀 편집</b>이 되돌아간다 — 되돌리기가 있는 그리드에서 그 동작은
   ///   사용자 기대를 정면으로 깬다. 그래서 행 조작도 쌓는다.
   /// </remarks>
-  TSCGridUndoKind = (
+  TGridUndoKind = (
     gukCells,
     gukRowsDeleted,
     gukRowsInserted,
@@ -49,7 +49,7 @@ type
   );
 
   /// <summary>행 하나를 통째로 담은 스냅샷. 지운 행을 되살리는 데 쓴다.</summary>
-  TSCGridRowSnapshot = record
+  TGridRowSnapshot = record
     /// <summary>데이터 행 위치(뷰 좌표가 아니다).</summary>
     Index: Integer;
     /// <summary>셀 값 전부.</summary>
@@ -79,13 +79,13 @@ type
   ///   행 이동은 <c>FromIndex</c>/<c>ToIndex</c>, 여러 조작을 한 걸음으로 묶은
   ///   <c>gukCompound</c> 는 <c>Steps</c> 를 쓴다(일어난 순서대로 담긴다).
   /// </remarks>
-  TSCGridUndoEntry = record
-    Kind: TSCGridUndoKind;
-    Cells: TSCGridUndoBatch;
-    Rows: TArray<TSCGridRowSnapshot>;
+  TGridUndoEntry = record
+    Kind: TGridUndoKind;
+    Cells: TGridUndoBatch;
+    Rows: TArray<TGridRowSnapshot>;
     FromIndex: Integer;
     ToIndex: Integer;
-    Steps: TArray<TSCGridUndoEntry>;
+    Steps: TArray<TGridUndoEntry>;
   end;
 
   /// <summary>
@@ -95,10 +95,10 @@ type
   ///   주의: 새 묶음을 쌓으면 다시하기 스택을 비운다. 되돌린 뒤 다른 편집을 하면 원래 있던
   ///   다시하기 경로는 더 이상 유효하지 않다.
   /// </remarks>
-  TSCGridUndoStack = class
+  TGridUndoStack = class
   private
-    FUndo: TList<TSCGridUndoEntry>;
-    FRedo: TList<TSCGridUndoEntry>;
+    FUndo: TList<TGridUndoEntry>;
+    FRedo: TList<TGridUndoEntry>;
     FLimit: Integer;
     function  GetCanRedo: Boolean;
     function  GetCanUndo: Boolean;
@@ -120,21 +120,21 @@ type
 
     /// <summary>셀 변경 묶음 하나를 쌓는다. 빈 묶음은 무시한다.</summary>
     /// <param name="ABatch">쌓을 셀 변경들.</param>
-    procedure Push(const ABatch: TSCGridUndoBatch); overload;
+    procedure Push(const ABatch: TGridUndoBatch); overload;
 
     /// <summary>조작 하나를 쌓는다. 내용이 없는 것은 무시한다.</summary>
     /// <param name="AEntry">쌓을 조작.</param>
-    procedure Push(const AEntry: TSCGridUndoEntry); overload;
+    procedure Push(const AEntry: TGridUndoEntry); overload;
 
     /// <summary>가장 최근 조작을 꺼내 다시하기 쪽으로 옮긴다.</summary>
     /// <param name="AEntry">꺼낸 조작.</param>
     /// <returns>꺼낼 것이 있었으면 True.</returns>
-    function PopUndo(out AEntry: TSCGridUndoEntry): Boolean;
+    function PopUndo(out AEntry: TGridUndoEntry): Boolean;
 
     /// <summary>가장 최근에 되돌린 조작을 꺼내 실행취소 쪽으로 되돌린다.</summary>
     /// <param name="AEntry">꺼낸 조작.</param>
     /// <returns>꺼낼 것이 있었으면 True.</returns>
-    function PopRedo(out AEntry: TSCGridUndoEntry): Boolean;
+    function PopRedo(out AEntry: TGridUndoEntry): Boolean;
 
     /// <summary>되돌릴 것이 남아 있는지.</summary>
     property CanUndo: Boolean read GetCanUndo;
@@ -167,7 +167,7 @@ begin
   end;
 end;
 
-procedure MoveEntryColumn(var AEntry: TSCGridUndoEntry; AFromIndex, AToIndex: Integer);
+procedure MoveEntryColumn(var AEntry: TGridUndoEntry; AFromIndex, AToIndex: Integer);
 begin
   for var I := 0 to High(AEntry.Cells) do
   begin
@@ -234,18 +234,18 @@ begin
   end;
 end;
 
-{$REGION 'TSCGridUndoStack'}
+{$REGION 'TGridUndoStack'}
 
-constructor TSCGridUndoStack.Create;
+constructor TGridUndoStack.Create;
 begin
   inherited Create;
 
-  FUndo := TList<TSCGridUndoEntry>.Create;
-  FRedo := TList<TSCGridUndoEntry>.Create;
+  FUndo := TList<TGridUndoEntry>.Create;
+  FRedo := TList<TGridUndoEntry>.Create;
   FLimit := 100;
 end;
 
-destructor TSCGridUndoStack.Destroy;
+destructor TGridUndoStack.Destroy;
 begin
   FRedo.Free;
   FUndo.Free;
@@ -253,15 +253,15 @@ begin
   inherited Destroy;
 end;
 
-procedure TSCGridUndoStack.Clear;
+procedure TGridUndoStack.Clear;
 begin
   FUndo.Clear;
   FRedo.Clear;
 end;
 
-procedure TSCGridUndoStack.MoveColumn(AFromIndex, AToIndex: Integer);
+procedure TGridUndoStack.MoveColumn(AFromIndex, AToIndex: Integer);
 
-  procedure MoveAll(AList: TList<TSCGridUndoEntry>);
+  procedure MoveAll(AList: TList<TGridUndoEntry>);
   begin
     for var I := 0 to AList.Count - 1 do
     begin
@@ -291,26 +291,26 @@ begin
   MoveAll(FRedo);
 end;
 
-function TSCGridUndoStack.GetCanRedo: Boolean;
+function TGridUndoStack.GetCanRedo: Boolean;
 begin
   Result := FRedo.Count > 0;
 end;
 
-function TSCGridUndoStack.GetCanUndo: Boolean;
+function TGridUndoStack.GetCanUndo: Boolean;
 begin
   Result := FUndo.Count > 0;
 end;
 
-function TSCGridUndoStack.GetUndoCount: Integer;
+function TGridUndoStack.GetUndoCount: Integer;
 begin
   Result := FUndo.Count;
 end;
 
-function TSCGridUndoStack.PopRedo(out AEntry: TSCGridUndoEntry): Boolean;
+function TGridUndoStack.PopRedo(out AEntry: TGridUndoEntry): Boolean;
 begin
   if FRedo.Count = 0 then
   begin
-    AEntry := Default(TSCGridUndoEntry);
+    AEntry := Default(TGridUndoEntry);
 
     Exit(False);
   end;
@@ -322,11 +322,11 @@ begin
   Result := True;
 end;
 
-function TSCGridUndoStack.PopUndo(out AEntry: TSCGridUndoEntry): Boolean;
+function TGridUndoStack.PopUndo(out AEntry: TGridUndoEntry): Boolean;
 begin
   if FUndo.Count = 0 then
   begin
-    AEntry := Default(TSCGridUndoEntry);
+    AEntry := Default(TGridUndoEntry);
 
     Exit(False);
   end;
@@ -338,15 +338,15 @@ begin
   Result := True;
 end;
 
-procedure TSCGridUndoStack.Push(const ABatch: TSCGridUndoBatch);
+procedure TGridUndoStack.Push(const ABatch: TGridUndoBatch);
 begin
-  var LEntry := Default(TSCGridUndoEntry);
+  var LEntry := Default(TGridUndoEntry);
   LEntry.Kind := gukCells;
   LEntry.Cells := ABatch;
   Push(LEntry);
 end;
 
-procedure TSCGridUndoStack.Push(const AEntry: TSCGridUndoEntry);
+procedure TGridUndoStack.Push(const AEntry: TGridUndoEntry);
 begin
   { 내용이 없는 것은 쌓지 않는다 — 그것까지 쌓으면 Ctrl+Z 가 아무 일도 하지 않는
     빈 걸음을 만든다. }
@@ -389,7 +389,7 @@ begin
   TrimToLimit;
 end;
 
-procedure TSCGridUndoStack.SetLimit(AValue: Integer);
+procedure TGridUndoStack.SetLimit(AValue: Integer);
 begin
   if FLimit <> AValue then
   begin
@@ -398,7 +398,7 @@ begin
   end;
 end;
 
-procedure TSCGridUndoStack.TrimToLimit;
+procedure TGridUndoStack.TrimToLimit;
 begin
   if FLimit <= 0 then
   begin

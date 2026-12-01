@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   TSCScriptPaintBox — 자바스크립트로 그리는 페인트 서피스.
+///   TScriptPaintBox — 자바스크립트로 그리는 페인트 서피스.
 ///   스크립트가 <b>도형 목록</b>을 만들어 돌려주면 델파이가 D2D 로 그립니다.
 /// </summary>
 unit SCPaintBox.Script;
@@ -25,7 +25,7 @@ resourcestring
 
 type
   /// <summary>스크립트 실행에 실패했을 때 발생하는 예외.</summary>
-  ESCScriptPaintError = class(Exception);
+  EScriptPaintError = class(Exception);
 
   /// <summary>
   ///   스크립트로 그리는 페인트 서피스.
@@ -49,13 +49,13 @@ type
   ///     실행에는 <c>sc_quickjs.dll</c> 이 필요합니다.
   ///   </para>
   /// </remarks>
-  TSCScriptPaintBox = class(TSCPaintBox)
+  TScriptPaintBox = class(TPaintBox)
   private
     FLastError: string;
     FScript: TStrings;
     FShowErrors: Boolean;
 
-    procedure DrawShapes(AD2D: TSCD2DCanvas; const AJson: string);
+    procedure DrawShapes(AD2D: TD2DCanvas; const AJson: string);
     procedure ScriptChanged(ASender: TObject);
     procedure SetScript(AValue: TStrings);
   protected
@@ -67,7 +67,7 @@ type
     /// <param name="AHeight">그리기 높이(px).</param>
     function  RunScript(AWidth, AHeight: Integer): string; virtual;
 
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -191,9 +191,9 @@ begin
   end;
 end;
 
-{$REGION 'TSCScriptPaintBox'}
+{$REGION 'TScriptPaintBox'}
 
-constructor TSCScriptPaintBox.Create(AOwner: TComponent);
+constructor TScriptPaintBox.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -202,7 +202,7 @@ begin
   FShowErrors := True;
 end;
 
-destructor TSCScriptPaintBox.Destroy;
+destructor TScriptPaintBox.Destroy;
 begin
   { 주의: 알림을 먼저 끊는다 — 해제 중 OnChange 가 돌면 이미 사라진 필드를 만진다. }
   TStringList(FScript).OnChange := nil;
@@ -211,18 +211,18 @@ begin
   inherited;
 end;
 
-procedure TSCScriptPaintBox.SetScript(AValue: TStrings);
+procedure TScriptPaintBox.SetScript(AValue: TStrings);
 begin
   { 주의: 참조를 갈아끼우지 않고 Assign — 대입하면 소유자가 둘이 되어 이중 해제가 난다. }
   FScript.Assign(AValue);
 end;
 
-procedure TSCScriptPaintBox.ScriptChanged(ASender: TObject);
+procedure TScriptPaintBox.ScriptChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-function TSCScriptPaintBox.RunScript(AWidth, AHeight: Integer): string;
+function TScriptPaintBox.RunScript(AWidth, AHeight: Integer): string;
 begin
   Result := '';
   FLastError := '';
@@ -311,7 +311,7 @@ begin
   end;
 end;
 
-procedure TSCScriptPaintBox.DrawShapes(AD2D: TSCD2DCanvas; const AJson: string);
+procedure TScriptPaintBox.DrawShapes(AD2D: TD2DCanvas; const AJson: string);
 begin
   if AJson = '' then
   begin
@@ -398,7 +398,7 @@ begin
   end;
 end;
 
-procedure TSCScriptPaintBox.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TScriptPaintBox.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 시트가 값을 주면 그것을, 없으면 기존 테마 토큰 그대로(무회귀). }
   var LBg: TColor;

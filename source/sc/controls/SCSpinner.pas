@@ -26,7 +26,7 @@ uses
 
 type
   /// <summary>스피너 모양. 모두 동일한 회전 위상(FAngle)으로 애니메이션된다.</summary>
-  TSCSpinnerKind = (
+  TSpinnerKind = (
     sskArc,
     sskRing,
     sskDots,
@@ -41,8 +41,8 @@ type
     sskRipple
   );
 
-  /// <summary>TSCSpinnerKind 를 소문자 문자열로 변환한다(데모/진단용).</summary>
-  TSCSpinnerKindHelper = record helper for TSCSpinnerKind
+  /// <summary>TSpinnerKind 를 소문자 문자열로 변환한다(데모/진단용).</summary>
+  TSpinnerKindHelper = record helper for TSpinnerKind
     /// <summary>사람이 읽을 표시 문자열로 바꿉니다.</summary>
     function ToString: string;
   end;
@@ -52,7 +52,7 @@ type
   ///   지원한다(회전 아크·트랙 링·페이드 점·스포크 막대·확산 펄스).
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCSpinner = class(TSCCustomControl, ISCAccessible)
+  TSpinner = class(TSCCustomControl, ISCAccessible)
   private
     const TIMER_ID = 1;
     const FRAME_INTERVAL = 16;
@@ -63,7 +63,7 @@ type
   private
     FAngle: Single;
     FCycleMs: Integer;
-    FKind: TSCSpinnerKind;
+    FKind: TSpinnerKind;
     FColor: TColor;         // clNone = Theme('accent')
     FOpacity: Single;       // 0.0~1.0
     FStrokeWidth: Single;
@@ -79,7 +79,7 @@ type
     procedure DrawPulse(ACX, ACY, AR: Single; AColor: TColor);
     procedure DrawRipple(ACX, ACY, AR: Single; AColor: TColor; AAlpha: Single);
     procedure DrawWifi(ACX, ACY, AR: Single; AColor: TColor; AAlpha: Single);
-    procedure SetKind(const AValue: TSCSpinnerKind);
+    procedure SetKind(const AValue: TSpinnerKind);
     procedure SetOpacity(const AValue: Single);
     procedure SetSpinnerColor(const AValue: TColor);
     /// <summary>Visible 상태에 맞춰 프레임 타이머를 켜고 끈다.</summary>
@@ -90,7 +90,7 @@ type
   protected
     procedure CreateWnd; override;
     procedure DestroyWnd; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     // ISCAccessible — 미확정(indeterminate) 진행 표시 스피너를 UIA ProgressBar 로 노출(값/패턴 없음).
     function  UIARole: TSCUIARole;
@@ -126,7 +126,7 @@ type
     /// <param name="ASize">
     ///   스피너 크기 (기본 40)
     /// </param>
-    class function Show(AParent: TWinControl; ASize: Integer = 40): TSCSpinner;
+    class function Show(AParent: TWinControl; ASize: Integer = 40): TSpinner;
   published
     /// <summary>애니메이션 한 주기(360도 회전)에 걸리는 시간(밀리초). 기본 1400.</summary>
     /// <remarks>
@@ -135,7 +135,7 @@ type
     /// </remarks>
     property CycleMs: Integer read FCycleMs write FCycleMs default DEFAULT_CYCLE_MS;
     /// <summary>스피너 모양. 기본 sskArc(회전 아크). 변경 시 다시 그린다.</summary>
-    property Kind: TSCSpinnerKind read FKind write SetKind default sskArc;
+    property Kind: TSpinnerKind read FKind write SetKind default sskArc;
     /// <summary>
     ///   스피너 색. <c>clNone</c>(기본)이면 <c>Theme('accent')</c> 를 쓴다.
     /// </summary>
@@ -156,8 +156,8 @@ implementation
 uses
   SCStyle;
 
-{$REGION 'TSCSpinnerKindHelper'}
-function TSCSpinnerKindHelper.ToString: string;
+{$REGION 'TSpinnerKindHelper'}
+function TSpinnerKindHelper.ToString: string;
 begin
   case Self of
     sskArc:
@@ -190,18 +190,18 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSpinner'}
-function TSCSpinner.IsStrokeWidthStored: Boolean;
+{$REGION 'TSpinner'}
+function TSpinner.IsStrokeWidthStored: Boolean;
 begin
   Result := Abs(FStrokeWidth - 3) > 1E-6;
 end;
 
-function TSCSpinner.IsOpacityStored: Boolean;
+function TSpinner.IsOpacityStored: Boolean;
 begin
   Result := Abs(FOpacity - 1) > 1E-6;
 end;
 
-procedure TSCSpinner.SetStrokeWidth(AValue: Single);
+procedure TSpinner.SetStrokeWidth(AValue: Single);
 begin
   if FStrokeWidth <> AValue then
   begin
@@ -210,7 +210,7 @@ begin
   end;
 end;
 
-constructor TSCSpinner.Create(AOwner: TComponent);
+constructor TSpinner.Create(AOwner: TComponent);
 begin
   inherited;
   FAngle := 0;
@@ -224,7 +224,7 @@ begin
   Visible := False;
 end;
 
-procedure TSCSpinner.SetOpacity(const AValue: Single);
+procedure TSpinner.SetOpacity(const AValue: Single);
 begin
   var LNew := AValue;
   if LNew < 0 then
@@ -244,7 +244,7 @@ begin
   end;
 end;
 
-procedure TSCSpinner.SetSpinnerColor(const AValue: TColor);
+procedure TSpinner.SetSpinnerColor(const AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -253,7 +253,7 @@ begin
   end;
 end;
 
-procedure TSCSpinner.SetKind(const AValue: TSCSpinnerKind);
+procedure TSpinner.SetKind(const AValue: TSpinnerKind);
 begin
   if FKind <> AValue then
   begin
@@ -262,7 +262,7 @@ begin
   end;
 end;
 
-procedure TSCSpinner.CMVisibleChanged(var AMsg: TMessage);
+procedure TSpinner.CMVisibleChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -271,21 +271,21 @@ begin
   UpdateFrameTimer;
 end;
 
-procedure TSCSpinner.CreateWnd;
+procedure TSpinner.CreateWnd;
 begin
   inherited;
   UpdateFrameTimer;
 end;
 
-procedure TSCSpinner.DestroyWnd;
+procedure TSpinner.DestroyWnd;
 begin
   KillTimer(Handle, TIMER_ID);
   inherited;
 end;
 
-class function TSCSpinner.Show(AParent: TWinControl; ASize: Integer): TSCSpinner;
+class function TSpinner.Show(AParent: TWinControl; ASize: Integer): TSpinner;
 begin
-  Result := TSCSpinner.Create(AParent);
+  Result := TSpinner.Create(AParent);
   Result.Parent := AParent;
   Result.Width := ASize;
   Result.Height := ASize;
@@ -295,7 +295,7 @@ begin
   Result.BringToFront;
 end;
 
-procedure TSCSpinner.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSpinner.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 상태 산정 — 스피너는 단순 박스(비활성/일반) }
   var LState := ssNormal;
@@ -406,7 +406,7 @@ end;
 
 /// <summary>호의 길이가 늘었다 줄었다 하면서 도는 스피너(머티리얼 계열). 회전과 길이 변화의
 ///   주기가 달라 같은 그림이 반복되지 않는다.</summary>
-procedure TSCSpinner.DrawArcGrow(ACX, ACY, AR: Single; AColor: TColor; AAlpha: Single);
+procedure TSpinner.DrawArcGrow(ACX, ACY, AR: Single; AColor: TColor; AAlpha: Single);
 const
   MIN_SWEEP = 25;
   MAX_SWEEP = 290;
@@ -423,15 +423,15 @@ end;
 
 /// <summary>중심(ACX,ACY)·반지름 AR 의 원 위에 AStartDeg 부터 ASweepDeg 만큼의 호를 그린다.
 ///   FStrokeWidth 두께, AColor·AAlpha 로 스트로크한다. sskArc/sskRing 이 공유한다.</summary>
-procedure TSCSpinner.DrawArcSegment(ACX, ACY, AR, AStartDeg, ASweepDeg: Single; AColor: TColor; AAlpha: Single);
+procedure TSpinner.DrawArcSegment(ACX, ACY, AR, AStartDeg, ASweepDeg: Single; AColor: TColor; AAlpha: Single);
 begin
-  { 주의: 원호 생성은 TSCD2DCanvas.DrawArc 가 단일 출처다 — 여기 있던 path geometry 사본은
+  { 주의: 원호 생성은 TD2DCanvas.DrawArc 가 단일 출처다 — 여기 있던 path geometry 사본은
     진행바 링이 같은 코드를 또 쓰게 되면서 캔버스로 올렸다. }
   D2D.DrawArc(ACX, ACY, AR, AStartDeg, ASweepDeg, AColor, AAlpha, FStrokeWidth);
 end;
 
 /// <summary>공 하나가 위아래로 튀는 스피너. 바닥에 닿을 때 살짝 눌린다(스쿼시).</summary>
-procedure TSCSpinner.DrawBounce(ACX, ACY, AR: Single; AColor: TColor; AAlpha: Single);
+procedure TSpinner.DrawBounce(ACX, ACY, AR: Single; AColor: TColor; AAlpha: Single);
 begin
   var LBallR := Max(1.5, AR * 0.28);
   var LTravel := AR - LBallR;
@@ -460,7 +460,7 @@ begin
 end;
 
 /// <summary>시계 스피너. 테두리 원 위에서 분침이 빠르게, 시침이 그 1/12 속도로 돈다.</summary>
-procedure TSCSpinner.DrawClock(ACX, ACY, AR: Single; AColor: TColor; AAlpha: Single);
+procedure TSpinner.DrawClock(ACX, ACY, AR: Single; AColor: TColor; AAlpha: Single);
 
   procedure LHand(ADeg, ALenRatio, AWidth: Single);
   begin
@@ -486,7 +486,7 @@ end;
 
 /// <summary>원 둘레에 균등 배치한 점들을 그린다. 회전 위상(FAngle)에서 멀어질수록(뒤로 갈수록)
 ///   투명해져 '혜성 꼬리'처럼 도는 점 스피너.</summary>
-procedure TSCSpinner.DrawDots(ACX, ACY, AR: Single; AColor: TColor);
+procedure TSpinner.DrawDots(ACX, ACY, AR: Single; AColor: TColor);
 const
   DOT_COUNT = 8;
 begin
@@ -513,7 +513,7 @@ end;
 
 /// <summary>가로로 늘어선 점 3 개를 순차 애니메이션한다 — 흔히 쓰는 "…" 로딩 표시.</summary>
 /// <param name="ABounce">True 면 점이 위아래로 튀고, False 면 제자리에서 밝기만 오르내린다.</param>
-procedure TSCSpinner.DrawDotsRow(ACX, ACY, AR: Single; AColor: TColor; AAlpha: Single; ABounce: Boolean);
+procedure TSpinner.DrawDotsRow(ACX, ACY, AR: Single; AColor: TColor; AAlpha: Single; ABounce: Boolean);
 const
   DOT_COUNT = 3;
   PHASE_GAP = 0.7;   // 점 사이 위상차(라디안) — 물결처럼 차례로 움직인다
@@ -548,7 +548,7 @@ end;
 
 /// <summary>원 둘레에 방사형 스포크(막대)를 그린다. 점 스피너와 같은 페이드 규칙으로 도는
 ///   막대 스피너(둥근 캡).</summary>
-procedure TSCSpinner.DrawBars(ACX, ACY, AR: Single; AColor: TColor);
+procedure TSpinner.DrawBars(ACX, ACY, AR: Single; AColor: TColor);
 const
   BAR_COUNT = 12;
 begin
@@ -574,7 +574,7 @@ end;
 
 /// <summary>확산 펄스 스피너. 두 개의 링이 위상 반 바퀴 차이로 중심에서 바깥으로 커지며
 ///   투명해진다(끊김 없이 이어지는 물결).</summary>
-procedure TSCSpinner.DrawPulse(ACX, ACY, AR: Single; AColor: TColor);
+procedure TSpinner.DrawPulse(ACX, ACY, AR: Single; AColor: TColor);
 
   procedure LRing(APhase: Single);
   begin
@@ -598,7 +598,7 @@ end;
 
 /// <summary>중심에서 채워진 원이 퍼져 나가며 옅어지는 스피너(물결). 두 겹이 반 주기 차이로
 ///   이어져 끊기지 않는다. <see cref="DrawPulse"/> 가 테두리 링인 것과 달리 여기는 <b>채운</b> 원이다.</summary>
-procedure TSCSpinner.DrawRipple(ACX, ACY, AR: Single; AColor: TColor; AAlpha: Single);
+procedure TSpinner.DrawRipple(ACX, ACY, AR: Single; AColor: TColor; AAlpha: Single);
 
   procedure LWave(APhase: Single);
   begin
@@ -619,7 +619,7 @@ begin
 end;
 
 /// <summary>와이파이 신호 스피너. 아래 점에서 시작해 호가 바깥으로 차례차례 켜진다.</summary>
-procedure TSCSpinner.DrawWifi(ACX, ACY, AR: Single; AColor: TColor; AAlpha: Single);
+procedure TSpinner.DrawWifi(ACX, ACY, AR: Single; AColor: TColor; AAlpha: Single);
 const
   ARC_COUNT = 3;
   STEP_COUNT = ARC_COUNT + 1;   // 점 + 호 3 개
@@ -656,7 +656,7 @@ begin
   end;
 end;
 
-procedure TSCSpinner.UpdateFrameTimer;
+procedure TSpinner.UpdateFrameTimer;
 begin
   if not HandleAllocated then
   begin
@@ -673,7 +673,7 @@ begin
   end;
 end;
 
-procedure TSCSpinner.WMNCHitTest(var AMsg: TWMNCHitTest);
+procedure TSpinner.WMNCHitTest(var AMsg: TWMNCHitTest);
 begin
   { 마우스는 그대로 통과시킨다 — 스피너는 진행 표시일 뿐 조작 대상이 아니라서
     아래 컨트롤이 계속 마우스를 받아야 한다.
@@ -683,7 +683,7 @@ begin
   AMsg.Result := HTTRANSPARENT;
 end;
 
-procedure TSCSpinner.WMTimer(var AMsg: TWMTimer);
+procedure TSpinner.WMTimer(var AMsg: TWMTimer);
 begin
   if AMsg.TimerID = TIMER_ID then
   begin
@@ -699,13 +699,13 @@ begin
   end;
 end;
 
-function TSCSpinner.UIARole: TSCUIARole;
+function TSpinner.UIARole: TSCUIARole;
 begin
   // 미확정 진행 표시 → ProgressBar(값 없음, indeterminate).
   Result := urProgressBar;
 end;
 
-function TSCSpinner.UIAName: string;
+function TSpinner.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -714,98 +714,98 @@ begin
   end;
 end;
 
-function TSCSpinner.UIAValue: string;
+function TSpinner.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCSpinner.UIAPatterns: TSCUIAPatterns;
+function TSpinner.UIAPatterns: TSCUIAPatterns;
 begin
   // 미확정 스피너 — RangeValue 등 값 패턴 없음.
   Result := [];
 end;
 
-function TSCSpinner.UIAEnabled: Boolean;
+function TSpinner.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCSpinner.UIAInvoke;
+procedure TSpinner.UIAInvoke;
 begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCSpinner.UIAToggleState: TSCUIAToggle;
+function TSpinner.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCSpinner.UIAToggle;
+procedure TSpinner.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCSpinner.UIAReadOnly: Boolean;
+function TSpinner.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCSpinner.UIASetValue(const AValue: string);
+procedure TSpinner.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TSCSpinner.UIAElements: TSCUIAElements;
+function TSpinner.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCSpinner.UIAElementInvoke(const AId: Integer);
+procedure TSpinner.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCSpinner.UIAElementSelect(const AId: Integer);
+procedure TSpinner.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCSpinner.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TSpinner.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCSpinner.UIASelected: Boolean;
+function TSpinner.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSpinner.UIASelectSelf;
+procedure TSpinner.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCSpinner.UIAElementToggle(const AId: Integer);
+procedure TSpinner.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCSpinner.UIARange: TSCUIARange;
+function TSpinner.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCSpinner.UIARangeSetValue(const AValue: Double);
+procedure TSpinner.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCSpinner.UIAExpanded: Boolean;
+function TSpinner.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSpinner.UIAExpandSelf(const AExpand: Boolean);
+procedure TSpinner.UIAExpandSelf(const AExpand: Boolean);
 begin
   // ExpandCollapse 패턴 미지원 — 무동작.
 end;

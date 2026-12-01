@@ -43,7 +43,7 @@ type
   );
 
   /// <summary>입력기 모드의 열거형 이름을 문자열로 읽을 수 있게 한다.</summary>
-  TSCImeModeHelper = record helper for TSCImeMode
+  TImeModeHelper = record helper for TSCImeMode
     /// <summary>입력기 모드의 열거형 이름을 반환한다. 정의되지 않은 값은 <c>imeDefault</c>로 반환한다.</summary>
     function ToString: string;
   end;
@@ -151,9 +151,9 @@ uses
   System.SysUtils;
 {$ENDREGION}
 
-{$REGION 'TSCImeModeHelper'}
+{$REGION 'TImeModeHelper'}
 
-function TSCImeModeHelper.ToString: string;
+function TImeModeHelper.ToString: string;
 begin
   case Self of
     imeDisabled:

@@ -51,7 +51,7 @@ type
   TSCEditorFindDialogClass = class of TSCEditorFindDialog;
 
   /// <summary>찾기·바꾸기 대화상자.</summary>
-  TSCEditorFindDialog = class(TSCDialog)
+  TSCEditorFindDialog = class(TDialog)
   private
     FBtnCount: TSCButton;
     FBtnNext: TSCButton;
@@ -62,7 +62,7 @@ type
     FChkSelection: TSCCheckBox;
     FChkWholeWords: TSCCheckBox;
     FChkWrap: TSCCheckBox;
-    FCmbEngine: TSCComboBox;
+    FCmbEngine: TComboBox;
     FController: TSCEditorFindController;
     FEditFind: TSCEdit;
     FEditReplace: TSCEdit;
@@ -269,7 +269,7 @@ begin
   LLabel2.SetBounds(0, LY + ScaleValue(4), LLabelW, LRow);
   LLabel2.Caption := SRes(@STextEditorFindDialogLabel2Caption);
 
-  FCmbEngine := TSCComboBox.Create(Self);
+  FCmbEngine := TComboBox.Create(Self);
   FCmbEngine.Parent := ContentPanel;
   FCmbEngine.SetBounds(LLabelW, LY, LHalf, LRow);
   FCmbEngine.Style := cbsDropDownList;
@@ -295,7 +295,7 @@ begin
   { ── 단추 ──
     주의: <b>푸터를 쓰되 기본 단추는 「닫기」 하나다.</b> 찾기 창의 단추는 <b>창을 닫지 않는</b>
       것들이라(다음·바꾸기) <c>dbOK</c> 의 자리가 아니다 — 그것들은 왼쪽 보조 단추로 간다. }
-  var LFooter := TSCDialogFooter.Create(Self, [dbClose]);
+  var LFooter := TDialogFooter.Create(Self, [dbClose]);
 
   FBtnNext := LFooter.AddLeftButton(SRes(@STextEditorFindDialogBtnNext), NextClick);
   FBtnPrevious := LFooter.AddLeftButton(SRes(@STextEditorFindDialogBtnPrevious), PreviousClick);

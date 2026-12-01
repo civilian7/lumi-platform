@@ -36,7 +36,7 @@ type
   /// <summary>
   ///   단일 SVG 아이콘. 경로 데이터를 ThorVG 로 렌더링합니다.
   /// </summary>
-  TSCSvgIcon = class
+  TSvgIcon = class
   private
     FBufferCache: TDictionary<UInt64, TArray<Cardinal>>;
     { 경로 아이콘의 지오메트리. 장치에 묶이지 않아 한 번 만들면 어느 캔버스에나 쓴다.
@@ -70,12 +70,12 @@ type
     /// <param name="AY">위쪽 좌표 (픽셀)</param>
     /// <param name="ASize">아이콘 크기 (픽셀, 정사각형)</param>
     /// <param name="AColor">채우기 색상</param>
-    procedure Draw(AD2D: TSCCanvasBase; AX, AY, ASize: Integer; AColor: TColor; AAlpha: Single = 1.0); overload;
+    procedure Draw(AD2D: TCanvasBase; AX, AY, ASize: Integer; AColor: TColor; AAlpha: Single = 1.0); overload;
 
     /// <summary>
     ///   사각 영역에 맞춰 아이콘을 그립니다.
     /// </summary>
-    procedure Draw(AD2D: TSCCanvasBase; const ARect: TRect; AColor: TColor; AAlpha: Single = 1.0); overload;
+    procedure Draw(AD2D: TCanvasBase; const ARect: TRect; AColor: TColor; AAlpha: Single = 1.0); overload;
 
     /// <summary>
     ///   ASize×ASize ARGB8888(premul, BGRA) 버퍼로 렌더한다. D2D 캔버스 없이 썸네일/디자인타임
@@ -97,19 +97,19 @@ type
 
   /// <summary>
   ///   이름으로 관리되는 SVG 아이콘 레지스트리. 전역 static — Instance 없이 클래스명으로 직접 호출.
-  ///   (예: TSCSvgIconRegistry.Draw('add', ...) 또는 SvgIcons.Draw('add', ...))
+  ///   (예: TSvgIconRegistry.Draw('add', ...) 또는 SvgIcons.Draw('add', ...))
   /// </summary>
-  TSCSvgIconRegistry = class
+  TSvgIconRegistry = class
   strict private
-    class var FIcons: TObjectDictionary<string, TSCSvgIcon>;
+    class var FIcons: TObjectDictionary<string, TSvgIcon>;
     class constructor Create;
     class destructor Destroy;
   public
     /// <summary>path 데이터(단색·재색상)로 아이콘을 등록합니다.</summary>
     class procedure Add(const AName, APathData: string; AViewBoxW: Single = 24; AViewBoxH: Single = 24; AStrokeWidth: Single = 0); overload; static;
 
-    /// <summary>Fluent 빌더(TSCSvgPath)로 만든 경로로 아이콘을 등록합니다(단색·재색상).</summary>
-    class procedure Add(const AName: string; const APath: TSCSvgPath; AViewBoxW: Single = 24; AViewBoxH: Single = 24; AStrokeWidth: Single = 0); overload; static;
+    /// <summary>Fluent 빌더(TSvgPath)로 만든 경로로 아이콘을 등록합니다(단색·재색상).</summary>
+    class procedure Add(const AName: string; const APath: TSvgPath; AViewBoxW: Single = 24; AViewBoxH: Single = 24; AStrokeWidth: Single = 0); overload; static;
 
     /// <summary>풀 SVG 문자열을 AName 으로 등록합니다 — 색을 바꾸지 않고 원본 그대로 그립니다.</summary>
     /// <param name="AName">레지스트리 이름. 이미 있으면 덮어씁니다.</param>
@@ -125,10 +125,10 @@ type
     class procedure RegisterFromFolder(const AFolder: string; ARecursive: Boolean = False); static;
 
     /// <summary>아이콘을 반환합니다. 없으면 nil.</summary>
-    class function Get(const AName: string): TSCSvgIcon; static;
+    class function Get(const AName: string): TSvgIcon; static;
 
     /// <summary>아이콘을 D2D 캔버스에 그립니다.</summary>
-    class procedure Draw(const AName: string; AD2D: TSCCanvasBase; AX, AY, ASize: Integer; AColor: TColor; AAlpha: Single = 1.0); static;
+    class procedure Draw(const AName: string; AD2D: TCanvasBase; AX, AY, ASize: Integer; AColor: TColor; AAlpha: Single = 1.0); static;
 
     /// <summary>아이콘 존재 여부.</summary>
     class function Contains(const AName: string): Boolean; static;
@@ -137,13 +137,13 @@ type
     class function Names: TArray<string>; static;
   end;
 
-  /// <summary>TSCSvgIconRegistry 메타클래스 — SvgIcons 접근자가 static 메서드 호출용으로 반환.</summary>
-  TSCSvgIconRegistryClass = class of TSCSvgIconRegistry;
+  /// <summary>TSvgIconRegistry 메타클래스 — SvgIcons 접근자가 static 메서드 호출용으로 반환.</summary>
+  TSvgIconRegistryClass = class of TSvgIconRegistry;
 
 /// <summary>
 ///   전역 SVG 아이콘 레지스트리(클래스)를 반환합니다. SvgIcons.Draw('add', ...) 형태로 사용.
 /// </summary>
-function SvgIcons: TSCSvgIconRegistryClass;
+function SvgIcons: TSvgIconRegistryClass;
 
 implementation
 
@@ -154,9 +154,9 @@ uses
   SCThorVG;
 {$ENDREGION}
 
-function SvgIcons: TSCSvgIconRegistryClass;
+function SvgIcons: TSvgIconRegistryClass;
 begin
-  Result := TSCSvgIconRegistry;
+  Result := TSvgIconRegistry;
 end;
 
 { ================================================================ }
@@ -181,7 +181,7 @@ begin
 end;
 
 { ================================================================ }
-{ TSCSvgIcon                                                        }
+{ TSvgIcon                                                        }
 { ================================================================ }
 
 const
@@ -238,7 +238,7 @@ begin
   end;
 end;
 
-constructor TSCSvgIcon.Create(const APathData: string;
+constructor TSvgIcon.Create(const APathData: string;
   AViewBoxW, AViewBoxH, AStrokeWidth: Single);
 begin
   inherited Create;
@@ -249,20 +249,20 @@ begin
   FBufferCache := TDictionary<UInt64, TArray<Cardinal>>.Create;
 end;
 
-constructor TSCSvgIcon.CreateFromSvg(const ASvgXml: string);
+constructor TSvgIcon.CreateFromSvg(const ASvgXml: string);
 begin
   inherited Create;
   FSvgXml := ASvgXml;
   FBufferCache := TDictionary<UInt64, TArray<Cardinal>>.Create;
 end;
 
-destructor TSCSvgIcon.Destroy;
+destructor TSvgIcon.Destroy;
 begin
   FBufferCache.Free;
   inherited;
 end;
 
-function TSCSvgIcon.RenderBuffer(ASize: Integer; AColor: TColor; out ABuffer: TArray<Cardinal>): Boolean;
+function TSvgIcon.RenderBuffer(ASize: Integer; AColor: TColor; out ABuffer: TArray<Cardinal>): Boolean;
 begin
   Result := False;
   if ASize <= 0 then
@@ -336,7 +336,7 @@ begin
   Result := True;
 end;
 
-procedure TSCSvgIcon.TrimBufferCache;
+procedure TSvgIcon.TrimBufferCache;
 const
   MAX_BUFFERS = 24;
 begin
@@ -348,18 +348,18 @@ begin
   end;
 end;
 
-function TSCSvgIcon.PathGeometry: ID2D1PathGeometry;
+function TSvgIcon.PathGeometry: ID2D1PathGeometry;
 begin
   if not FGeometryTried then
   begin
     FGeometryTried := True;
-    FGeometry := TSCD2DCanvas.CreateSvgPathGeometry(FPathData);
+    FGeometry := TD2DCanvas.CreateSvgPathGeometry(FPathData);
   end;
 
   Result := FGeometry;
 end;
 
-function TSCSvgIcon.RenderPathBuffer(ASize: Integer; AColor: TColor; out ABuffer: TArray<Cardinal>): Boolean;
+function TSvgIcon.RenderPathBuffer(ASize: Integer; AColor: TColor; out ABuffer: TArray<Cardinal>): Boolean;
 begin
   Result := False;
   ABuffer := nil;
@@ -371,7 +371,7 @@ begin
   end;
 
   // 화면 밖 비트맵에 벡터로 그린 뒤 화소를 꺼낸다(알파를 곱해 둔 BGRA — 엔진이 내던 버퍼와 같은 형식).
-  var LCanvas := TSCD2DBitmapCanvas.Create(ASize, ASize);
+  var LCanvas := TD2DBitmapCanvas.Create(ASize, ASize);
   try
     if not LCanvas.BeginDraw then
     begin
@@ -397,7 +397,7 @@ begin
   end;
 end;
 
-procedure TSCSvgIcon.Draw(AD2D: TSCCanvasBase; AX, AY, ASize: Integer;
+procedure TSvgIcon.Draw(AD2D: TCanvasBase; AX, AY, ASize: Integer;
   AColor: TColor; AAlpha: Single);
 var
   LBuf: TArray<Cardinal>;
@@ -412,12 +412,12 @@ begin
   { 주의: 경로 아이콘은 <b>굽지 않고</b> D2D 지오메트리로 바로 그린다 — 외부 DLL 이 필요 없고, 어느 크기·배율에서나
     선명하다. 기본 컨트롤의 아이콘(닫기·화살표·펼치기 표시)이 전부 이 길이라, 여기가 DLL 에 기대면 DLL 을 싣지 않은
     앱은 아이콘이 전부 빈다. D2D 가 아닌 캔버스(PDF·SVG 내보내기)는 아래의 버퍼 경로로 간다. }
-  if (FSvgXml = '') and (AD2D is TSCD2DCanvas) then
+  if (FSvgXml = '') and (AD2D is TD2DCanvas) then
   begin
     var LGeometry := PathGeometry;
     if LGeometry <> nil then
     begin
-      TSCD2DCanvas(AD2D).DrawSvgPathGeometry(LGeometry, TRectF.Create(AX, AY, AX + ASize, AY + ASize),
+      TD2DCanvas(AD2D).DrawSvgPathGeometry(LGeometry, TRectF.Create(AX, AY, AX + ASize, AY + ASize),
         FViewBoxW, FViewBoxH, FStrokeWidth, AColor, AAlpha);
 
       Exit;
@@ -445,13 +445,13 @@ begin
   end;
 end;
 
-procedure TSCSvgIcon.Draw(AD2D: TSCCanvasBase; const ARect: TRect;
+procedure TSvgIcon.Draw(AD2D: TCanvasBase; const ARect: TRect;
   AColor: TColor; AAlpha: Single);
 begin
   Draw(AD2D, ARect.Left, ARect.Top, Min(ARect.Width, ARect.Height), AColor, AAlpha);
 end;
 
-procedure TSCSvgIcon.SetPathData(const AValue: string);
+procedure TSvgIcon.SetPathData(const AValue: string);
 begin
   if FPathData = AValue then
   begin
@@ -464,7 +464,7 @@ begin
   FGeometryTried := False;
 end;
 
-procedure TSCSvgIcon.SetStrokeWidth(const AValue: Single);
+procedure TSvgIcon.SetStrokeWidth(const AValue: Single);
 begin
   if SameValue(FStrokeWidth, AValue) then
   begin
@@ -475,7 +475,7 @@ begin
   FBufferCache.Clear;   // 렌더 입력 변경 — 비트맵 캐시 무효화
 end;
 
-procedure TSCSvgIcon.SetViewBoxH(const AValue: Single);
+procedure TSvgIcon.SetViewBoxH(const AValue: Single);
 begin
   if SameValue(FViewBoxH, AValue) then
   begin
@@ -486,7 +486,7 @@ begin
   FBufferCache.Clear;   // 렌더 입력 변경 — 비트맵 캐시 무효화
 end;
 
-procedure TSCSvgIcon.SetViewBoxW(const AValue: Single);
+procedure TSvgIcon.SetViewBoxW(const AValue: Single);
 begin
   if SameValue(FViewBoxW, AValue) then
   begin
@@ -498,32 +498,32 @@ begin
 end;
 
 { ================================================================ }
-{ TSCSvgIconRegistry                                                }
+{ TSvgIconRegistry                                                }
 { ================================================================ }
 
-class procedure TSCSvgIconRegistry.Add(const AName, APathData: string;
+class procedure TSvgIconRegistry.Add(const AName, APathData: string;
   AViewBoxW, AViewBoxH, AStrokeWidth: Single);
 begin
-  FIcons.AddOrSetValue(AName, TSCSvgIcon.Create(APathData, AViewBoxW, AViewBoxH, AStrokeWidth));
+  FIcons.AddOrSetValue(AName, TSvgIcon.Create(APathData, AViewBoxW, AViewBoxH, AStrokeWidth));
 end;
 
-class procedure TSCSvgIconRegistry.Add(const AName: string; const APath: TSCSvgPath;
+class procedure TSvgIconRegistry.Add(const AName: string; const APath: TSvgPath;
   AViewBoxW, AViewBoxH, AStrokeWidth: Single);
 begin
   Add(AName, APath.ToString, AViewBoxW, AViewBoxH, AStrokeWidth);
 end;
 
-class procedure TSCSvgIconRegistry.AddSvg(const AName, ASvgXml: string);
+class procedure TSvgIconRegistry.AddSvg(const AName, ASvgXml: string);
 begin
   if ASvgXml = '' then
   begin
     Exit;
   end;
 
-  FIcons.AddOrSetValue(AName, TSCSvgIcon.CreateFromSvg(ASvgXml));
+  FIcons.AddOrSetValue(AName, TSvgIcon.CreateFromSvg(ASvgXml));
 end;
 
-class procedure TSCSvgIconRegistry.RegisterFromFile(const AName, AFileName: string);
+class procedure TSvgIconRegistry.RegisterFromFile(const AName, AFileName: string);
 begin
   if not TFile.Exists(AFileName) then
   begin
@@ -536,10 +536,10 @@ begin
     Exit;
   end;
 
-  FIcons.AddOrSetValue(AName, TSCSvgIcon.CreateFromSvg(LSvg));
+  FIcons.AddOrSetValue(AName, TSvgIcon.CreateFromSvg(LSvg));
 end;
 
-class procedure TSCSvgIconRegistry.RegisterFromFolder(const AFolder: string; ARecursive: Boolean);
+class procedure TSvgIconRegistry.RegisterFromFolder(const AFolder: string; ARecursive: Boolean);
 var
   LOption: TSearchOption;
 begin
@@ -563,7 +563,7 @@ begin
   end;
 end;
 
-class function TSCSvgIconRegistry.Get(const AName: string): TSCSvgIcon;
+class function TSvgIconRegistry.Get(const AName: string): TSvgIcon;
 begin
   if not FIcons.TryGetValue(AName, Result) then
   begin
@@ -571,21 +571,21 @@ begin
   end;
 end;
 
-class function TSCSvgIconRegistry.Contains(const AName: string): Boolean;
+class function TSvgIconRegistry.Contains(const AName: string): Boolean;
 begin
   Result := FIcons.ContainsKey(AName);
 end;
 
-class function TSCSvgIconRegistry.Names: TArray<string>;
+class function TSvgIconRegistry.Names: TArray<string>;
 begin
   Result := FIcons.Keys.ToArray;
   TArray.Sort<string>(Result);
 end;
 
-class procedure TSCSvgIconRegistry.Draw(const AName: string; AD2D: TSCCanvasBase;
+class procedure TSvgIconRegistry.Draw(const AName: string; AD2D: TCanvasBase;
   AX, AY, ASize: Integer; AColor: TColor; AAlpha: Single);
 var
-  LIcon: TSCSvgIcon;
+  LIcon: TSvgIcon;
 begin
   LIcon := Get(AName);
   if LIcon <> nil then
@@ -691,14 +691,14 @@ begin
   { 파일 }
   { SQL 문서 — 파일 + 'S' 글자 }
   { JS 스크립트 문서 — 파일 + 중괄호 }
-  TSCSvgIconRegistry.Add('file-script',
+  TSvgIconRegistry.Add('file-script',
     'M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6z' +
     'M6 4h7v5h5v11H6V4zM13 4l5 5h-5V4z' +
     'M10 12.5c0-.3-.1-.5-.4-.6l-.6-.2v-.4l.6-.2c.3-.1.4-.3.4-.6v-.7c0-.5.3-.8.8-.8h.2v.6h-.1c-.2 0-.3.1-.3.3v.7c0 .4-.2.6-.5.7v.1c.3.1.5.4.5.7v.7c0 .2.1.3.3.3h.1v.6h-.2c-.5 0-.8-.3-.8-.8v-.7z' +
     'M14 12.5c0 .5.3.8.8.8h.2v-.6h-.1c-.2 0-.3-.1-.3-.3v-.7c0-.4-.2-.6-.5-.7v-.1c.3-.1.5-.4.5-.7v-.7c0-.2-.1-.3-.3-.3h-.1v-.6h.2c.5 0 .8.3.8.8v.7c0 .3.1.5.4.6l.6.2v.4l-.6.2c-.3.1-.4.3-.4.6v.7z');
-  TSCSvgIconRegistry.Add('file-open',
+  TSvgIconRegistry.Add('file-open',
     'M3 19V5h6l2 2h10v12z', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('file-save',
+  TSvgIconRegistry.Add('file-save',
     'M4 4h13l3 3v13H4z M8 4v5h7V4 M7 13h10v7H7z', 24, 24, SC_SVG_ICON_STROKE);
 
   { 모두 저장 — 앞 플로피(file-save 를 +2,+2 이동) + 뒤 시트의 상단/좌측 모서리(L).
@@ -706,23 +706,23 @@ begin
     겹치지 않게 배치(even-odd 상쇄 회피). }
 
   { 편집 }
-  TSCSvgIconRegistry.Add('edit-undo',
+  TSvgIconRegistry.Add('edit-undo',
     'M12.5 8c-2.65 0-5.05 1-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88' +
     'c3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z');
-  TSCSvgIconRegistry.Add('edit-redo',
+  TSvgIconRegistry.Add('edit-redo',
     'M18.4 10.6C16.55 9 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22L3.9 16c1.05-3.19' +
     ' 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z');
-  TSCSvgIconRegistry.Add('edit-cut',
+  TSvgIconRegistry.Add('edit-cut',
     'M9.64 7.64c.23-.5.36-1.05.36-1.64 0-2.21-1.79-4-4-4S2 3.79 2 6s1.79 4 4 4c.59 0' +
     ' 1.14-.13 1.64-.36L10 12l-2.36 2.36C7.14 14.13 6.59 14 6 14c-2.21 0-4 1.79-4 4s1.79' +
     ' 4 4 4 4-1.79 4-4c0-.59-.13-1.14-.36-1.64L12 14l7 7h3v-1L9.64 7.64z' +
     'M6 8c-1.1 0-2-.89-2-2s.9-2 2-2 2 .89 2 2-.9 2-2 2zm0 12c-1.1 0-2-.89-2-2s.9-2 2-2' +
     ' 2 .89 2 2-.9 2-2 2z' +
     'M19 3l-6 6 2 2 7-7V3z');
-  TSCSvgIconRegistry.Add('edit-copy',
+  TSvgIconRegistry.Add('edit-copy',
     'M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1z' +
     'M19 5H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z');
-  TSCSvgIconRegistry.Add('edit-paste',
+  TSvgIconRegistry.Add('edit-paste',
     'M19 2h-4.18C14.4.84 13.3 0 12 0c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v16c0 1.1.9' +
     ' 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1' +
     ' .45-1 1-1zm7 18H5V4h2v3h10V4h2v16z');
@@ -732,16 +732,16 @@ begin
     주의: <b>손잡이는 원에 <u>닿아야</u> 한다</b>. 사이가 조금이라도 뜨면 16px 로 줄었을 때
     「동그라미 하나와 따로 떨어진 짧은 선」으로 보여 돋보기로 읽히지 않는다.
     주의: 비율은 VS Code·Lucide·Fluent 와 같게 — 반지름 8, 손잡이는 21,21 에서 원에 닿는 16.65 까지. }
-  TSCSvgIconRegistry.Add('search',
+  TSvgIconRegistry.Add('search',
     'M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16 M21 21L16.65 16.65', 24, 24, SC_SVG_ICON_STROKE);
 
   { 확대 — 돋보기 + 가운데 십자. 문서·이미지 뷰어에서 쓴다.
     주의: 돋보기는 <c>search</c> 와 <b>같은 모양</b>이어야 한다 — 한 화면에 나란히 서는 일이 잦다. }
-  TSCSvgIconRegistry.Add('zoom-in',
+  TSvgIconRegistry.Add('zoom-in',
     'M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16 M21 21L16.65 16.65 M11 7v8 M7 11h8', 24, 24, SC_SVG_ICON_STROKE);
 
   { 축소 — 돋보기 + 가운데 빼기 }
-  TSCSvgIconRegistry.Add('zoom-out',
+  TSvgIconRegistry.Add('zoom-out',
     'M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16 M21 21L16.65 16.65 M7 11h8', 24, 24, SC_SVG_ICON_STROKE);
 
   { 실제 크기(100%) — 돋보기 + 가운데 「1」. zoom-in/zoom-out 과 같은 돋보기·같은 획 두께로
@@ -749,24 +749,24 @@ begin
     (미리보기 툴바의 그 단추는 글자 「100%」만 있어 아이콘 자리가 비어 보였다). }
 
   { 실행 }
-  TSCSvgIconRegistry.Add('stop',
+  TSvgIconRegistry.Add('stop',
     'M6 6h12v12H6zM8 8v8h8V8H8z');
   { 녹화 — 빨간 원이 컨셉이지만 단색 PathGeometry 라 단순 솔리드 원 }
-  TSCSvgIconRegistry.Add('record',
+  TSvgIconRegistry.Add('record',
     'M12 6c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6 2.69-6 6-6z');
 
   { 보기 }
-  TSCSvgIconRegistry.Add('sidebar',
+  TSvgIconRegistry.Add('sidebar',
     'M3 5v14h18V5H3zm16 12H9V7h10v10zM5 7h2v10H5V7z');
-  TSCSvgIconRegistry.Add('minimap',
+  TSvgIconRegistry.Add('minimap',
     'M3 3h18v18H3V3zm16 16V5H5v14h14z' +
     'M7 7h4v4H7V7zm0 6h4v4H7v-4zm6-6h4v10h-4V7z');
-  TSCSvgIconRegistry.Add('wrap',
+  TSvgIconRegistry.Add('wrap',
     'M4 19h6v-2H4v2zM20 5H4v2h16V5zm-3 6H4v2h13.25c1.1 0 2 .9 2 2s-.9 2-2 2H15v-2l-3 3' +
     ' 3 3v-2h2c2.21 0 4-1.79 4-4s-1.79-4-4-4z');
 
   { 테마 }
-  TSCSvgIconRegistry.Add('theme-light',
+  TSvgIconRegistry.Add('theme-light',
     'M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5z' +
     'M2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1z' +
     'M20 13h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1z' +
@@ -780,38 +780,38 @@ begin
     'c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z' +
     'M7.05 18.36c.39-.39.39-1.03 0-1.41-.39-.39-1.03-.39-1.41 0l-1.06 1.06' +
     'c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06z');
-  TSCSvgIconRegistry.Add('theme-dark',
+  TSvgIconRegistry.Add('theme-dark',
     'M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36' +
     '-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42' +
     ' 2.26-4.4C12.92 3.04 12.46 3 12 3z');
 
   { 윈도우 컨트롤 }
-  TSCSvgIconRegistry.Add('window-close',
+  TSvgIconRegistry.Add('window-close',
     'M6 6l12 12 M18 6L6 18', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('window-minimize',
+  TSvgIconRegistry.Add('window-minimize',
     'M6 19h12v2H6z');
   // 주의: 창 단추 넷은 <같은 12단위 폭>을 쓴다 — 하나만 크게 그리면 캡션바에서
   //   그 단추만 떠 보이고, 최대화↔복원으로 바뀔 때 크기가 출렁인다.
-  TSCSvgIconRegistry.Add('window-maximize',
+  TSvgIconRegistry.Add('window-maximize',
     'M6 6h12v12H6z', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('window-restore',
+  TSvgIconRegistry.Add('window-restore',
     'M9 6h9v9 M6 9h9v9H6z', 24, 24, SC_SVG_ICON_STROKE);
   // 지도·좌표
-  TSCSvgIconRegistry.Add('crosshair',
+  TSvgIconRegistry.Add('crosshair',
     'M12 3v4 M12 17v4 M3 12h4 M17 12h4 M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z', 24, 24, SC_SVG_ICON_STROKE);
   { 주의: <b>압정</b>이지 지도 표식이 아니다 — 「고정」의 아이콘으로 map-pin 을 쓰면 위치를 뜻하는
-    물방울이 나온다. 머리·목·챙·바늘의 옆모습이고, <c>TSCD2DCanvas.DrawPin</c> 이 그리는
+    물방울이 나온다. 머리·목·챙·바늘의 옆모습이고, <c>TD2DCanvas.DrawPin</c> 이 그리는
     실루엣과 <b>같은 비율</b>이다(탭에 그린 것과 메뉴에 뜨는 것이 달라 보이면 안 된다). }
-  TSCSvgIconRegistry.Add('pin',
+  TSvgIconRegistry.Add('pin',
     'M5 2 h14 v3 h-3 v8 h5 v3 h-8 l-1 6 l-1 -6 h-8 v-3 h5 v-8 h-3 z', 24, 24, SC_SVG_ICON_STROKE);
   { 「다른 탭 닫기」 — 남는 탭 하나를 <b>가운데</b>에 두고 양옆을 ×로 지운다.
     주의: 가운데에 두는 것이 핵심이다. 한쪽에 몰면 아래의 tab-close-right 와 구분되지 않는다. }
   { 「오른쪽 탭 닫기」 — 남는 탭은 <b>왼쪽 끝</b>, 그 오른쪽을 큰 ×로 지운다. }
 
   // 모서리 화살표는 <전체화면·맞춤>의 모티프다. 창 최대화와 뜻이 달라 따로 둔다.
-  TSCSvgIconRegistry.Add('expand',
+  TSvgIconRegistry.Add('expand',
     'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('collapse',
+  TSvgIconRegistry.Add('collapse',
     'M9 4v5H4 M15 4v5h5 M9 20v-5H4 M15 20v-5h5', 24, 24, SC_SVG_ICON_STROKE);
 
   { 추가 }
@@ -822,16 +822,16 @@ begin
     겹꺾쇠는 탐색기·파일 목록이 오래 써 온 모양이다. }
   { 주의: <b>박스 한가운데에 놓는다</b>. 24 박스의 가운데는 12 이므로 꺾쇠 둘을
     5~19 로 잡아 위아래 여백을 같게 한다(가로는 6~18 로 이미 가운데다). 2px 만 치우쳐도 보인다. }
-  TSCSvgIconRegistry.Add('collapse-all',
+  TSvgIconRegistry.Add('collapse-all',
     'M6 11l6-6 6 6 M6 19l6-6 6 6', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('expand-all',
+  TSvgIconRegistry.Add('expand-all',
     'M6 5l6 6 6-6 M6 13l6 6 6-6', 24, 24, SC_SVG_ICON_STROKE);
 
-  TSCSvgIconRegistry.Add('add',
+  TSvgIconRegistry.Add('add',
     'M12 5v14 M5 12h14', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('trash',
+  TSvgIconRegistry.Add('trash',
     'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('eraser',
+  TSvgIconRegistry.Add('eraser',
     'M12.41 2.58l9.01 9.01c.78.78.78 2.05 0 2.83l-7 7c-.78.78-2.05.78-2.83 0L2.58 12.41' +
     'c-.78-.78-.78-2.05 0-2.83l7-7c.78-.78 2.05-.78 2.83 0zM6 11l5 5h4l5-5-7-7-7 7z');
   { 주의: <b>채움이 아니라 선으로 그린다</b>. <b>채운 덩어리와 가는 윤곽선이 한 줄에 섞이면</b>
@@ -839,52 +839,52 @@ begin
     주의: 목록 위·아래 이동 단추라는 뜻은 <b>자루가 있는 화살표</b>가 삼각형보다 잘 전한다. }
   { 다른 이름으로 저장 — 플로피 + 오른쪽 아래 별표(새 이름). 별표는 <b>선</b>이라
     같은 굵기로 그려진다(채움으로 그리면 별이 덩어리로 뭉친다). }
-  TSCSvgIconRegistry.Add('file-saveas',
+  TSvgIconRegistry.Add('file-saveas',
     'M4 4h11l3 3v7 M4 4v16h8 M8 4v4h6V4 M17 15v6 M14 18h6', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('comment',
+  TSvgIconRegistry.Add('comment',
     'M20 2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4V4c0-1.1-.9-2-2-2zM4 4h16v12.17L18.83 14H4V4z' +
     'M6 8h12v2H6V8z');
-  TSCSvgIconRegistry.Add('columns',
+  TSvgIconRegistry.Add('columns',
     'M3 3h8v18H3V3zm2 2v14h4V5H5zM13 3h8v18h-8V3zm2 2v14h4V5h-4z');
-  TSCSvgIconRegistry.Add('book',
+  TSvgIconRegistry.Add('book',
     'M5 4a1 1 0 0 1 1-1h13v18H6a1 1 0 0 1-1-1z M9 3v7l2.5-1.5L14 10V3', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('globe',
+  TSvgIconRegistry.Add('globe',
     'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z' +
     'M4 12c0-1.95.7-3.74 1.87-5.18C7.1 8.58 9.36 10 12 10s4.9-1.42 6.13-3.18' +
     'A7.96 7.96 0 0120 12c0 4.42-3.58 8-8 8s-8-3.58-8-8z');
-  TSCSvgIconRegistry.Add('markdown',
+  TSvgIconRegistry.Add('markdown',
     'M2 4h20v16H2V4zm2 2v12h16V6H4z' +
     'M7 15V9h2l2 2.5L13 9h2v6h-2v-3.5l-2 2.5-2-2.5V15H7z');
-  TSCSvgIconRegistry.Add('diff',
+  TSvgIconRegistry.Add('diff',
     'M9 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h4V3zM5 5h2v14H5V5z' +
     'M15 3h4c1.1 0 2 .9 2 2v14c0 1.1-.9 2-2 2h-4V3zm2 2v14h2V5h-2z' +
     'M11 8h2v2h-2V8zm0 4h2v2h-2v-2zm0 4h2v2h-2v-2z');
-  TSCSvgIconRegistry.Add('chart',
+  TSvgIconRegistry.Add('chart',
     'M5 20h14v2H5v-2zM5 9h3v9H5V9zm5-5h3v14h-3V4zm5 7h3v7h-3v-7z');
-  TSCSvgIconRegistry.Add('chart-plotly',
+  TSvgIconRegistry.Add('chart-plotly',
     'M3 3h2v18H3V3zm16 16H5v2h16v-2h-2zM8 17l4-4 3 3 5-6 1.5 1.5L15 18l-3-3-4 4z' +
     'M9 8a2 2 0 110 4 2 2 0 010-4zm6-3a2 2 0 110 4 2 2 0 010-4z');
   { 보고서 — 파일 + 가로 선 + 작은 차트 막대 }
-  TSCSvgIconRegistry.Add('report',
+  TSvgIconRegistry.Add('report',
     'M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6z' +
     'M6 4h7v5h5v11H6V4z' +
     'M8 11h8v1H8v-1z' +
     'M8 14h2v4H8v-4z' +
     'M11 13h2v5h-2v-5z' +
     'M14 12h2v6h-2v-6z');
-  TSCSvgIconRegistry.Add('about',
+  TSvgIconRegistry.Add('about',
     'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 8h.01 M11 12h1v5h1', 24, 24, SC_SVG_ICON_STROKE);
   { 주의: <b>물음표는 <c>about</c>(ⓘ)와 다른 뜻</b>이다 — 「이게 무엇인가」가 아니라
     「어떻게 하는가」다. 도움말 링크 앞에 ⓘ 를 두면 <b>정보 탭</b>으로 가는 것처럼 읽힌다.
     주의: 같은 원 안에 그려 <c>about</c> 와 <b>한 벌</b>로 보이게 한다(지름·선 굵기 동일). }
-  TSCSvgIconRegistry.Add('help',
+  TSvgIconRegistry.Add('help',
     'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18' +
     ' M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5' +
     ' M12 17h.01', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('close',
+  TSvgIconRegistry.Add('close',
     'M6 6l12 12 M18 6L6 18', 24, 24, SC_SVG_ICON_STROKE);
   // 주의: 선으로 그린다. 위 arrow-up/down 과 같은 이유다.
-  TSCSvgIconRegistry.Add('refresh',
+  TSvgIconRegistry.Add('refresh',
     'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5' +
     ' M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M3 21v-5h5',
     24, 24, SC_SVG_ICON_STROKE);
@@ -894,71 +894,71 @@ begin
     주의: <b>둘레를 잇지 않고 톱니 8개를 따로 긋는다</b> — 조각 사이가 2.4단위 이상 떨어져
     24px 에서도 갈라져 보인다. 톱니바퀴는 「둥근 몸통 + 방사형 돌기」로 읽히므로 둘레선이
     없어도 뜻이 살아 있다. }
-  TSCSvgIconRegistry.Add('settings',
+  TSvgIconRegistry.Add('settings',
     'M12 9.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6 '
     + 'M12 4v2.4 M12 17.6V20 M20 12h-2.4 M6.4 12H4 '
     + 'M17.7 6.3l-1.7 1.7 M8 16l-1.7 1.7 M17.7 17.7L16 16 M8 8L6.3 6.3',
     24, 24, SC_SVG_ICON_STROKE);
 
   { 결과 패널 }
-  TSCSvgIconRegistry.Add('select-all',
+  TSvgIconRegistry.Add('select-all',
     'M3 5h2V3c-1.1 0-2 .9-2 2zm0 8h2v-2H3v2zm4 8h2v-2H7v2zM3 9h2V7H3v2zm10-6h-2v2h2V3zm6 0v2h2c0-1.1-.9-2-2-2z' +
     'M5 21v-2H3c0 1.1.9 2 2 2zm-2-4h2v-2H3v2zM9 3H7v2h2V3zm2 18h2v-2h-2v2zm8-8h2v-2h-2v2zm0 8c1.1 0 2-.9 2-2h-2v2z' +
     'M19 9h2V7h-2v2zm0 8h2v-2h-2v2zm-4 4h2v-2h-2v2zM13 3h-2v2h2V3zm-2 8h10V3H11v8zm2-6h6v4h-6V5z');
-  TSCSvgIconRegistry.Add('export',
+  TSvgIconRegistry.Add('export',
     'M12 3v12 M8 7l4-4 4 4 M4 15v6h16v-6', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('erd',
+  TSvgIconRegistry.Add('erd',
     'M4 4h6v4H4V4zm10 0h6v4h-6V4zM4 16h6v4H4v-4zm10 0h6v4h-6v-4zM10 6h4v2h-4V6zm0 12h4v2h-4v-2zM7 8v8H5V8h2zm12 0v8h-2V8h2z');
   { 트리 — 뿌리 하나에서 가지 둘이 갈라져 자식 둘에 닿는다.
     주의: <c>list-bullet</c> 과 짝을 이룬다(트리로 보기 / 목록으로 보기) — 그래서 <b>들여쓴 줄</b>이
     아니라 <b>갈라짐</b>을 그린다. 계단만 그리면 작은 크기에서 목록 아이콘과 구별되지 않는다.
     주의: <b>선으로 그린다</b>(<c>SC_SVG_ICON_STROKE</c>) — 채우면 16px 에서 <b>까만 덩어리</b>가
     되어 옆의 가는 선 아이콘들(폴더·목록·새로 고침) 사이에서 혼자 튄다. }
-  TSCSvgIconRegistry.Add('tree',
+  TSvgIconRegistry.Add('tree',
     'M4 4h6v4H4z M7 8v11 M7 12h4 M7 18h4 M11 10h9v4h-9z M11 16h9v4h-9z',
     24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('header-toggle',
+  TSvgIconRegistry.Add('header-toggle',
     'M3 3h18v18H3V3zm2 2v4h14V5H5zm0 6v8h14v-8H5z');
-  TSCSvgIconRegistry.Add('footer-toggle',
+  TSvgIconRegistry.Add('footer-toggle',
     'M3 3h18v18H3V3zm2 2v8h14V5H5zm0 10v4h14v-4H5z');
-  TSCSvgIconRegistry.Add('chevron-up',
+  TSvgIconRegistry.Add('chevron-up',
     'M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z');
-  TSCSvgIconRegistry.Add('chevron-down',
+  TSvgIconRegistry.Add('chevron-down',
     'M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z');
   { 툴바가 넘칠 때 나머지를 펼치는 단추(⋯) — Material 의 more_horiz. }
-  TSCSvgIconRegistry.Add('more-horizontal',
+  TSvgIconRegistry.Add('more-horizontal',
     'M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 ' +
     '2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z');
-  TSCSvgIconRegistry.Add('chevron-left',
+  TSvgIconRegistry.Add('chevron-left',
     'M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z');
-  TSCSvgIconRegistry.Add('chevron-right',
+  TSvgIconRegistry.Add('chevron-right',
     'M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z');
 
   { DB/쿼리 관련 }
-  TSCSvgIconRegistry.Add('database',
+  TSvgIconRegistry.Add('database',
     'M12 4c4 0 8 1.2 8 3s-4 3-8 3-8-1.2-8-3 4-3 8-3z M4 7v10c0 1.8 4 3 8 3s8-1.2 8-3V7 M4 12c0 1.8 4 3 8 3s8-1.2 8-3', 24, 24, SC_SVG_ICON_STROKE);
   { SQLite 로고 — 새의 깃털 심볼 (간략화) }
-  TSCSvgIconRegistry.Add('sqlite',
+  TSvgIconRegistry.Add('sqlite',
     'M19.2 3.6c-1.2-.8-2.8-.4-4.2.8-1.8 1.6-3.6 4.4-4.8 7.2' +
     'C9 14.4 8.2 17 8 18.8c-.2 1.6.2 2.6.8 3 .4.2.8.2 1.2.2' +
     ' 1.2 0 2.8-1 4.2-2.8 1.6-2 3-5 3.8-8.2.8-2.8.8-5.2.2-6.6' +
     '-.2-.4-.4-.6-.6-.8z' +
     'M6 16c-.4-1.2-1.6-2-3-2-.4 0-.6 0-1 .2.4 1.4 1.2 2.6 2.4 3.4.4-.4.8-1 1.2-1.6z', 24);
   { MySQL 돌고래 심볼 (간략화) }
-  TSCSvgIconRegistry.Add('mysql',
+  TSvgIconRegistry.Add('mysql',
     'M16.5 2.5c-1.5 0-2.8.6-3.8 1.8C11.8 5.5 11 7.2 11 9c0 .6.1 1.2.2 1.8' +
     'L5.5 16.5c-.3.3-.5.7-.5 1.1 0 .8.7 1.5 1.5 1.5.4 0 .8-.2 1.1-.5' +
     'l5.7-5.7c.6.2 1.2.2 1.8.2 1.8 0 3.5-.8 4.6-1.9 1.2-1.1 1.8-2.4 1.8-3.8' +
     ' 0-1-.3-1.8-.8-2.5l-2 2c-.3.3-.7.5-1.1.5-.8 0-1.5-.7-1.5-1.5 0-.4.2-.8.5-1.1' +
     'l2-2c-.7-.5-1.5-.8-2.5-.8z', 24);
   { MariaDB 심볼 (간략화) }
-  TSCSvgIconRegistry.Add('mariadb',
+  TSvgIconRegistry.Add('mariadb',
     'M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2z' +
     'M12 4c2.2 0 4.2.9 5.7 2.3-1 .7-2.2 1.2-3.5 1.5-.8-1-2-1.5-3.2-1.5' +
     '-1.5 0-2.8.8-3.5 2C6 8 5 7.2 4.3 6.3 5.8 4.9 7.8 4 10 4h2z' +
     'M8 12c0-2.2 1.8-4 4-4s4 1.8 4 4-1.8 4-4 4-4-1.8-4-4z', 24);
   { PostgreSQL 코끼리 심볼 (간략화) }
-  TSCSvgIconRegistry.Add('postgresql',
+  TSvgIconRegistry.Add('postgresql',
     'M17.2 3.2C15.8 2.4 14.2 2 12.5 2 9.5 2 7 3.5 5.5 5.8c-1 1.5-1.5 3.2-1.5 5' +
     ' 0 2.5.8 4.8 2 6.5l-.8 3.7h2.5l.5-2.5c.8.2 1.5.3 2.3.3.5 0 1-.1 1.5-.1' +
     'l.5 2.3h2.5l-.8-3.5c1.8-1.5 3-3.8 3-6.5 0-1-.2-2-.5-2.8' +
@@ -968,13 +968,13 @@ begin
     '-.8.3-1.5.5-2.5.5z' +
     'M10 9.5c-.5 0-1 .5-1 1s.5 1 1 1 1-.5 1-1-.5-1-1-1z', 24);
   { MSSQL / SQL Server 심볼 (간략화) }
-  TSCSvgIconRegistry.Add('mssql',
+  TSvgIconRegistry.Add('mssql',
     'M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2z' +
     'M17 14.5c0 1.4-2.2 2.5-5 2.5s-5-1.1-5-2.5V9.5c0-1.4 2.2-2.5 5-2.5s5 1.1 5 2.5v5z' +
     'M12 8c-2.2 0-4 .7-4 1.5S9.8 11 12 11s4-.7 4-1.5S14.2 8 12 8z' +
     'M8 12c0 .8 1.8 1.5 4 1.5s4-.7 4-1.5' +
     'M8 14.5c0 .8 1.8 1.5 4 1.5s4-.7 4-1.5', 24);
-  TSCSvgIconRegistry.Add('table',
+  TSvgIconRegistry.Add('table',
     'M3 3h18v18H3V3zm2 2v4h6V5H5zm8 0v4h6V5h-6zM5 11v4h6v-4H5zm8 0v4h6v-4h-4zm-8 6v4h6v-4H5zm8 0v4h6v-4h-6z');
 
   { 표 행·열 조작 — 왼쪽에 표, 오른쪽에 무엇을 하는지(↑↓←→✕).
@@ -986,16 +986,16 @@ begin
     'field-checkbox' 처럼 안쪽 사각이 구멍이 되지 않아 까만 네모가 된다 — 같은 방향으로
     그린 부경로는 nonzero 규칙에서 구멍을 뚫지 않는다. }
 
-  TSCSvgIconRegistry.Add('format',
+  TSvgIconRegistry.Add('format',
     'M3 21h18v-2H3v2zm0-4h18v-2H3v2zm0-4h18v-2H3v2zm0-4h18V7H3v2zm0-6v2h18V3H3z');
 
   { 메뉴 }
-  TSCSvgIconRegistry.Add('menu',
+  TSvgIconRegistry.Add('menu',
     'M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z');
 
   { 북마크 (깃발) }
   { 태그(라벨) — 모서리가 잘린 사각 + 구멍 }
-  TSCSvgIconRegistry.Add('tag',
+  TSvgIconRegistry.Add('tag',
     'M3 3h8l10 10-8 8L3 11z M7.5 7.5h.01', 24, 24, SC_SVG_ICON_STROKE);
 
 
@@ -1006,67 +1006,67 @@ begin
     북마크 슬롯이고, 앱의 슬롯 라벨(1…9, 0)과 글자가 같아야 어긋날 자리가 없다. }
 
   { 메시지 다이얼로그 아이콘 }
-  TSCSvgIconRegistry.Add('msg-info',
+  TSvgIconRegistry.Add('msg-info',
     'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z' +
     'M13 17h-2v-6h2v6zm0-8h-2V7h2v2z');
-  TSCSvgIconRegistry.Add('msg-warning',
+  TSvgIconRegistry.Add('msg-warning',
     'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z');
-  TSCSvgIconRegistry.Add('msg-error',
+  TSvgIconRegistry.Add('msg-error',
     'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z' +
     'M13 17h-2v-2h2v2zm0-4h-2V7h2v6z');
-  TSCSvgIconRegistry.Add('msg-confirm',
+  TSvgIconRegistry.Add('msg-confirm',
     'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z' +
     'M13 19h-2v-2h2v2zm0-4h-2c0-3.25 3-3 3-5 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 2.5-3 2.75-3 5z');
 
   { 방패 — TaskDialog 의 보안/권한 상승 아이콘(TD_SHIELD_ICON) 대응 }
-  TSCSvgIconRegistry.Add('shield',
+  TSvgIconRegistry.Add('shield',
     'M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z' +
     'M12 11.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z');
 
   { 추가 아이콘 }
-  TSCSvgIconRegistry.Add('replace',
+  TSvgIconRegistry.Add('replace',
     'M11 6c1.38 0 2.63.56 3.54 1.46L12 10h6V4l-2.05 2.05A6.976 6.976 0 0012 4c-3.53 0-6.43 2.61-6.92 6H7.1A5.002 5.002 0 0112 6z' +
     'M12 18c-1.38 0-2.63-.56-3.54-1.46L11 14H5v6l2.05-2.05A6.976 6.976 0 0012 20c3.53 0 6.43-2.61 6.92-6H16.9A5.002 5.002 0 0112 18z');
   { 모두 바꾸기 — 바꾸기 글리프에 줄 셋을 겹쳐 「여러 군데」를 말한다.
     주의: <c>replace</c> 와 <b>같은 아이콘을 쓰면 안 된다</b>: 찾기 도구모음에서 두 단추가 나란히
     서므로, 같은 그림이면 캡션을 읽기 전에는 갈라지지 않는다. }
-  TSCSvgIconRegistry.Add('replace-all',
+  TSvgIconRegistry.Add('replace-all',
     'M11 4c1.38 0 2.63.56 3.54 1.46L12 8h6V2l-2.05 2.05A6.976 6.976 0 0012 2c-3.53 0-6.43 2.61-6.92 6H7.1A5.002 5.002 0 0112 4z' +
     'M12 14c-1.38 0-2.63-.56-3.54-1.46L11 10H5v6l2.05-2.05A6.976 6.976 0 0012 16c3.53 0 6.43-2.61 6.92-6H16.9A5.002 5.002 0 0112 14z' +
     'M4 19h16v2H4z');
-  TSCSvgIconRegistry.Add('terminal',
+  TSvgIconRegistry.Add('terminal',
     'M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2z' +
     'M7.5 16.5L6 15l3-3-3-3 1.5-1.5L12 12z' +
     'M13 16h5v-2h-5z');
-  TSCSvgIconRegistry.Add('history',
+  TSvgIconRegistry.Add('history',
     'M13 3a9 9 0 00-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0013 21a9 9 0 000-18z' +
     'M12 8v5l4.28 2.54.72-1.21-3.5-2.08V8H12z');
-  TSCSvgIconRegistry.Add('view',
+  TSvgIconRegistry.Add('view',
     'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5z' +
     'M12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z' +
     'M12 9c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z');
-  TSCSvgIconRegistry.Add('trigger',
+  TSvgIconRegistry.Add('trigger',
     'M7 2v11h3v9l7-12h-4l4-8z');
-  TSCSvgIconRegistry.Add('index',
+  TSvgIconRegistry.Add('index',
     'M4 7h1.5 M4 12h1.5 M4 17h1.5 M9 7h11 M9 12h11 M9 17h11', 24, 24, SC_SVG_ICON_STROKE);
   { 함수 — Material 'functions' (Σ 합산 기호 형상). 컴퓨팅된 값을 반환하는 호출 단위. }
-  TSCSvgIconRegistry.Add('function',
+  TSvgIconRegistry.Add('function',
     'M18 4H6v2l6.5 6L6 18v2h12v-3h-7l5-5-5-5h7V4z');
   { 프로시저 — Material 'code' ( </> 형상). 실행 가능한 저장 명령. }
   { 시퀀스 — Material 'format_list_numbered' (1. 2. 3. 형상). 자동 증가 카운터. }
-  TSCSvgIconRegistry.Add('key',
+  TSvgIconRegistry.Add('key',
     'M9 15a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M13 11h8 M18 11v3 M21 11v3', 24, 24, SC_SVG_ICON_STROKE);
   { 자판 — 글쇠 배치(키맵)를 가리킨다. 주의: <c>key</c>(열쇠)와 <b>뜻이 다르다</b>: 그쪽은
     잠금·비밀번호 자리라, 단축키 표시에 쓰면 보안 설정으로 읽힌다. }
-  TSCSvgIconRegistry.Add('keyboard',
+  TSvgIconRegistry.Add('keyboard',
     'M2 6h20v12H2z M6 10h.01 M10 10h.01 M14 10h.01 M18 10h.01 M7 14h10', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('info',
+  TSvgIconRegistry.Add('info',
     'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M12 8h.01 M11 12h1v5h1', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('message',
+  TSvgIconRegistry.Add('message',
     'M4 5h16v11H8l-4 4V5z M8 9h8 M8 12h5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('update',
+  TSvgIconRegistry.Add('update',
     'M21 10.12h-6.78l2.74-2.82c-2.73-2.7-7.15-2.8-9.88-.1-2.73 2.71-2.73 7.08 0 9.79s7.15 2.71 9.88 0A6.884 6.884 0 0019 12.53h2c0 2.59-1.08 5.17-3.07 7.11-3.98 3.88-10.43 3.88-14.42 0-3.98-3.88-3.98-10.34 0-14.22 3.98-3.87 10.43-3.87 14.42 0l2.85-2.92V10.12z');
-  TSCSvgIconRegistry.Add('check',
+  TSvgIconRegistry.Add('check',
     'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z');
   { 사람 여럿 — "주인별로 나눠 본다"는 뜻(스케줄러 리소스 뷰). 기존 'group' 은 도형
     그룹 아이콘이라 사람과는 무관하다. }
@@ -1074,19 +1074,19 @@ begin
     눈에 띄지 않는다. 갤러리의 빵부스러기·내비게이션·탭·마법사가 <c>'home'</c>·<c>'user'</c>
     를 적는다. <c>users</c>(여럿)와 <c>user</c>(한 사람)는 따로다. 빠진 이름은
     <c>tools/icon-scan.py</c> 가 찾는다. }
-  { 탭 컨텍스트 메뉴 — <c>TSCPageControl</c> 이 <b>직접 그린다</b>. 카탈로그로
+  { 탭 컨텍스트 메뉴 — <c>TPageControl</c> 이 <b>직접 그린다</b>. 카탈로그로
     내리지 않는다: 라이브러리가 그리는 것은 앱이 고를 수 없다. }
-  TSCSvgIconRegistry.Add('close-all',
+  TSvgIconRegistry.Add('close-all',
     'M8 8l8 8 M16 8l-8 8 M3 4v16 M21 4v16', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('tab-close-others',
+  TSvgIconRegistry.Add('tab-close-others',
     'M9 7h6v10H9z M2 9.5l5 5 M7 9.5l-5 5 M17 9.5l5 5 M22 9.5l-5 5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('tab-close-right',
+  TSvgIconRegistry.Add('tab-close-right',
     'M3 7h6v10H3z M13 8.5l7 7 M20 8.5l-7 7', 24, 24, SC_SVG_ICON_STROKE);
   { 주의: <b>앱이 쓰는 그림들</b>. 저장소 안에서는 아무도 안 쓰는 것처럼 보이지만
     <c>PROJECTS</c> 의 앱들이 쓴다 — 옵트인 카탈로그로 내리지 않는다.
     주의: <b>라이브러리의 아이콘은 라이브러리 밖에서 쓰인다</b> — 사용을 재려면 앱까지
       봐야 한다. <c>tools/icon-scan.py</c> 가 그렇게 한다. }
-  TSCSvgIconRegistry.Add('align-justify',
+  TSvgIconRegistry.Add('align-justify',
     'M3 21h18v-2H3v2zm0-4h18v-2H3v2zm0-4h18v-2H3v2zm0-4h18V7H3v2zm0-6v2h18V3H3z');
   { 주의: <b>글 정렬은 다섯이 한 식구다</b> — <c>text-align-left</c>/<c>-center</c>/<c>-right</c>
     (아래쪽에 이미 있다) + <c>align-justify</c> + 이 <c>align-distribute</c>. 같은
@@ -1094,193 +1094,193 @@ begin
     주의: <c>align-left</c>/<c>-right</c>/<c>-center-h</c> 와 <b>섞어 쓰지 말 것</b> — 그쪽은
       <b>개체</b> 정렬(레일+막대)이라 결이 다르다. 툴바에 섞이면 다섯 단추가 두 집안으로
       보인다. 글 정렬에는 text-align-* 를 쓴다. }
-  TSCSvgIconRegistry.Add('align-distribute',
+  TSvgIconRegistry.Add('align-distribute',
     'M3 3h1v18H3z M20 3h1v18h-1z M6 5h12v2H6z M6 9h12v2H6z M6 13h12v2H6z M6 17h12v2H6z');
-  TSCSvgIconRegistry.Add('indent-increase',
+  TSvgIconRegistry.Add('indent-increase',
     'M3 3h18v2H3z M11 7h10v2H11z M11 11h10v2H11z M11 15h10v2H11z M3 19h18v2H3z M3 8l5 4-5 4V8z');
-  TSCSvgIconRegistry.Add('indent-decrease',
+  TSvgIconRegistry.Add('indent-decrease',
     'M3 3h18v2H3z M11 7h10v2H11z M11 11h10v2H11z M11 15h10v2H11z M3 19h18v2H3z M8 8l-5 4 5 4V8z');
   { 맞쪽(대칭) 여백 — 펼침면 두 장의 <b>안쪽</b> 여백이 서로 마주보며 넓다.
     주의: 속을 비우는 조각은 바깥과 <b>반대 방향</b>으로 돈다(border-outer 와 같은 방식).
     주의: <b>페이지를 넓게 잡았다</b> — 좁게 그리면 16px 툴바에서 속이 1px 도 안 남아
       <b>검은 막대 두 개</b>로 보인다. 구멍이 있는 글리프는 <b>가장 작은 크기에서</b>
       재야 한다(96px 로는 멀쩡해 보인다). }
-  TSCSvgIconRegistry.Add('page-margins-mirror',
+  TSvgIconRegistry.Add('page-margins-mirror',
     'M1 3h10v18H1V3zm1 2v14h5V5z M13 3h10v18H13V3zm4 2v14h5V5z');
-  TSCSvgIconRegistry.Add('border-outer',
+  TSvgIconRegistry.Add('border-outer',
     'M4 4h16v16H4V4zm3 3v10h10V7H7z');
-  TSCSvgIconRegistry.Add('border-style',
+  TSvgIconRegistry.Add('border-style',
     'M3 5h18v2H3V5z M3 11h4v2H3v-2z M9 11h4v2H9v-2z M15 11h4v2h-4v-2z'
     + 'M3 17h2v2H3v-2z M8 17h2v2H8v-2z M13 17h2v2h-2v-2z M18 17h2v2h-2v-2z');
-  TSCSvgIconRegistry.Add('center-horizontal',
+  TSvgIconRegistry.Add('center-horizontal',
     'M11.25 2h1.5v20h-1.5z M7 9h10v6H7z');
-  TSCSvgIconRegistry.Add('center-vertical',
+  TSvgIconRegistry.Add('center-vertical',
     'M2 11.25h20v1.5H2z M9 7h6v10H9z');
-  TSCSvgIconRegistry.Add('chart-outline',
+  TSvgIconRegistry.Add('chart-outline',
     'M4 20h16 M7 20v-7 M12 20V6 M17 20v-10', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('check-outline',
+  TSvgIconRegistry.Add('check-outline',
     'M4 12.5l5 5L20 6.5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('code-block-outline',
+  TSvgIconRegistry.Add('code-block-outline',
     'M4 5h16v14H4z M10.5 10l-2 2 2 2 M13.5 10l2 2-2 2', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('code-outline',
+  TSvgIconRegistry.Add('code-outline',
     'M9 7l-5 5 5 5 M15 7l5 5-5 5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('field-label',
+  TSvgIconRegistry.Add('field-label',
     'M3 6h14l4 6-4 6H3V6z M6 9l3 3-3 3 M11 9l3 3-3 3');
-  TSCSvgIconRegistry.Add('field-memo',
+  TSvgIconRegistry.Add('field-memo',
     'M3 5h18v2H3V5z M3 9h18v2H3V9z M3 13h18v2H3v-2z M3 17h12v2H3v-2z');
-  TSCSvgIconRegistry.Add('field-radio',
+  TSvgIconRegistry.Add('field-radio',
     'M7 5c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6z '
     + 'M7 8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z '
     + 'M19 9c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z');
-  TSCSvgIconRegistry.Add('field-section',
+  TSvgIconRegistry.Add('field-section',
     'M3 11h18v2H3v-2z M3 7h6v2H3V7z');
-  TSCSvgIconRegistry.Add('field-select',
+  TSvgIconRegistry.Add('field-select',
     'M3 7h18v3H3V7z M17 8.5l-2-2h4l-2 2z');
-  TSCSvgIconRegistry.Add('fill-color-pick',
+  TSvgIconRegistry.Add('fill-color-pick',
     'M16.56 8.94L7.62 0 6.21 1.41l2.38 2.38-5.15 5.15c-.59.59-.59 1.54 0 2.12l5.5 5.5'
     + 'c.29.29.68.44 1.06.44s.77-.15 1.06-.44l5.5-5.5c.59-.58.59-1.53 0-2.12z'
     + 'M5.21 10L10 5.21 14.79 10H5.21z M18.4 17h1.4v5.6h-1.4z M16.6 18.4h5.6v1.4h-5.6z');
-  TSCSvgIconRegistry.Add('gender-female',
+  TSvgIconRegistry.Add('gender-female',
     'M12 3a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11 M12 14v7 M9 18h6', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('gender-male',
+  TSvgIconRegistry.Add('gender-male',
     'M10 14a5 5 0 1 0 0-10 5 5 0 0 0 0 10 M14 10l6-6 M15 4h5v5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('globe-outline',
+  TSvgIconRegistry.Add('globe-outline',
     'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18 M3 12h18' +
     ' M12 3c2.5 2.4 3.8 5.4 3.8 9s-1.3 6.6-3.8 9c-2.5-2.4-3.8-5.4-3.8-9s1.3-6.6 3.8-9',
     24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('goto-line',
+  TSvgIconRegistry.Add('goto-line',
     'M5 4v2h14V4H5zm0 14h14v2H5v-2zM11 11H5v2h6v3l4-4-4-4v3z');
-  TSCSvgIconRegistry.Add('hand',
+  TSvgIconRegistry.Add('hand',
     'M9 11V5.5a1.5 1.5 0 0 1 3 0V11 M12 11V4.5a1.5 1.5 0 0 1 3 0V11 '
     + 'M15 11V6.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5.2-3L4 14.5'
     + 'a1.5 1.5 0 0 1 2.4-1.8L9 15V11z', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('heading-1',
+  TSvgIconRegistry.Add('heading-1',
     'M3 5h2v5h5V5h2v12h-2v-5H5v5H3V5z'
     + 'M17 9h2v8h-2v-6h-2V9.6L17 9z');
-  TSCSvgIconRegistry.Add('heading-2',
+  TSvgIconRegistry.Add('heading-2',
     'M3 5h2v5h5V5h2v12h-2v-5H5v5H3V5z'
     + 'M15 11c0-1.1.9-2 2-2h1c1.1 0 2 .9 2 2 0 .6-.3 1.1-.7 1.5L16.8 15H20v2h-5v-1.6l3-2.9'
     + 'c.2-.2.3-.4.3-.6 0-.3-.2-.5-.5-.5h-.6c-.3 0-.5.2-.5.5H15z');
-  TSCSvgIconRegistry.Add('heading-3',
+  TSvgIconRegistry.Add('heading-3',
     'M3 5h2v5h5V5h2v12h-2v-5H5v5H3V5z'
     + 'M15 10.5c0-.8.7-1.5 1.5-1.5h2c.8 0 1.5.7 1.5 1.5 0 .6-.3 1.1-.8 1.4.5.3.8.8.8 1.4v.7'
     + 'c0 .8-.7 1.5-1.5 1.5h-2c-.8 0-1.5-.7-1.5-1.5h1.7c0 .2.1.3.3.3h1.4c.2 0 .3-.1.3-.3v-.5'
     + 'c0-.2-.1-.3-.3-.3H16v-1.4h1.4c.2 0 .3-.1.3-.3v-.4c0-.2-.1-.3-.3-.3H16c-.2 0-.3.1-.3.3H15z');
-  TSCSvgIconRegistry.Add('heading-4',
+  TSvgIconRegistry.Add('heading-4',
     'M3 5h2v5h5V5h2v12h-2v-5H5v5H3V5z'
     + 'M18.4 9h1.6v5H21v1.6h-1v1.4h-1.6v-1.4H15v-1.5L18.4 9z'
     + 'M18.4 11.6L16.8 14h1.6v-2.4z');
-  TSCSvgIconRegistry.Add('heading-5',
+  TSvgIconRegistry.Add('heading-5',
     'M3 5h2v5h5V5h2v12h-2v-5H5v5H3V5z'
     + 'M15.2 9H20v1.6h-3.3v1.3h1.6c1.1 0 2 .9 2 2v.6c0 1.1-.9 2-2 2h-1.5c-1 0-1.8-.7-2-1.6'
     + 'h1.7c.1.1.2.2.3.2h1.5c.2 0 .4-.2.4-.4v-.6c0-.2-.2-.4-.4-.4h-3.1V9z');
-  TSCSvgIconRegistry.Add('heading-6',
+  TSvgIconRegistry.Add('heading-6',
     'M3 5h2v5h5V5h2v12h-2v-5H5v5H3V5z'
     + 'M17.3 9h1.9l-1.4 2.2h.5c1.1 0 2 .9 2 2v1.3c0 1.1-.9 2-2 2h-1.5c-1.1 0-2-.9-2-2v-2.1'
     + 'c0-.4.1-.8.3-1.1L17.3 9z'
     + 'M16.4 13.2v1.3c0 .2.2.4.4.4h1.5c.2 0 .4-.2.4-.4v-1.3c0-.2-.2-.4-.4-.4h-1.5'
     + 'c-.2 0-.4.2-.4.4z');
-  TSCSvgIconRegistry.Add('horizontal-rule-outline',
+  TSvgIconRegistry.Add('horizontal-rule-outline',
     'M4 6h14 M3 12h18 M4 18h11', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('intersect',
+  TSvgIconRegistry.Add('intersect',
     'M3 3h12v12H3V3zm2 2v8h8V5H5z M9 9h12v12H9V9zm2 2v8h8v-8h-8z M9 9h6v6H9z');
-  TSCSvgIconRegistry.Add('link-outline',
+  TSvgIconRegistry.Add('link-outline',
     'M10 13a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.5 1.5' +
     ' M14 11a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.5-1.5',
     24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('list-bullet-outline',
+  TSvgIconRegistry.Add('list-bullet-outline',
     'M9 6h11 M9 12h11 M9 18h11 M3.6 6h1.4 M3.6 12h1.4 M3.6 18h1.4',
     24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('list-ordered',
+  TSvgIconRegistry.Add('list-ordered',
     'M3 6h1V3H2v1h1v2zM2 9h2v.5H3v1h1v.5H2v1h3V8H2v1z'
     + 'M2 14h2v.6l-1.4 1.6V17h3v-1H3.6L5 14.4V13H2v1z'
     + 'M9 4h11v2H9V4zm0 6h11v2H9v-2zm0 6h11v2H9v-2z');
-  TSCSvgIconRegistry.Add('list-ordered-outline',
+  TSvgIconRegistry.Add('list-ordered-outline',
     'M9 6h11 M9 12h11 M9 18h11' +
     ' M3.5 4.6l1-.8v4' +
     ' M3.4 10.8a1 1 0 0 1 1.9.3c0 .9-1.9 1.7-1.9 2.9h2' +
     ' M3.4 16.4h2l-1.2 1.4a1.1 1.1 0 1 1-.8 1.9',
     24, 24, SC_SVG_ICON_STROKE);
   { 연산자 — 「±」 형상. SQL 레퍼런스 목록의 연산자 항목(+ · -> · || …). }
-  TSCSvgIconRegistry.Add('operator',
+  TSvgIconRegistry.Add('operator',
     'M11 3h2v5h5v2h-5v5h-2v-5H6V8h5V3z M6 18h12v2H6z');
-  TSCSvgIconRegistry.Add('play-all',
+  TSvgIconRegistry.Add('play-all',
     'M4 18l8.5-6L4 6v12zM6 9l4.5 3L6 15V9zm7-3v12l8.5-6L13 6zm2 3l4.5 3-4.5 3V9z');
-  TSCSvgIconRegistry.Add('plugin',
+  TSvgIconRegistry.Add('plugin',
     'M20.5 11H19V7c0-1.1-.9-2-2-2h-4V3.5C13 2.12 11.88 1 10.5 1S8 2.12 8 3.5V5H4c-1.1 0-2 .9-2 2v3.8h1.5c1.52 0 2.75 1.23 2.75 2.75S5.02 16.3 3.5 16.3H2V20c0 1.1.9 2 2 2h3.8v-1.5c0-1.52 1.23-2.75 2.75-2.75s2.75 1.23 2.75 2.75V22H17c1.1 0 2-.9 2-2v-4h1.5c1.38 0 2.5-1.12 2.5-2.5S21.88 11 20.5 11z');
-  TSCSvgIconRegistry.Add('procedure',
+  TSvgIconRegistry.Add('procedure',
     'M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4z' +
     'M14.6 16.6l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z');
-  TSCSvgIconRegistry.Add('python',
+  TSvgIconRegistry.Add('python',
     'M4 4h6v2H4V4zm0 4h10v2H4V8zm0 4h8v2H4v-2zm0 4h10v2H4v-2z' +
     'M16 10l4 4-4 4v-3h-4v-2h4v-3z');
-  TSCSvgIconRegistry.Add('quote-outline',
+  TSvgIconRegistry.Add('quote-outline',
     'M4 5v14 M9 7h11 M9 12h11 M9 17h7', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('replace-outline',
+  TSvgIconRegistry.Add('replace-outline',
     'M4 7h11 M12 4l3 3-3 3 M20 17H9 M12 14l-3 3 3 3', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('select-all-outline',
+  TSvgIconRegistry.Add('select-all-outline',
     'M4 4h3 M10.5 4h3 M17 4h3 M20 7v3 M20 13.5v3 M20 20h-3 M13.5 20h-3 M7 20H4 M4 17v-3 M4 10.5v-3' +
     ' M8 8h8v8H8z', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('sequence',
+  TSvgIconRegistry.Add('sequence',
     'M7 13h14v-2H7v2zm0 6h14v-2H7v2zM7 5v2h14V5H7zM3 8h1.5V4H2v1h1v3zm-1 9h2.5v-1H3v-1h1.5v-1H2v3zm0-5h1.65L2 14.65V15h2.5v-1h-1l1.5-1.85V11H2v1z');
-  TSCSvgIconRegistry.Add('sidebar-outline',
+  TSvgIconRegistry.Add('sidebar-outline',
     'M3 5h18v14H3z M9 5v14', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('sidebar-right-outline',
+  TSvgIconRegistry.Add('sidebar-right-outline',
     'M3 5h18v14H3z M15 5v14', 24, 24, SC_SVG_ICON_STROKE);  { 표 — 바깥 틀 + 가로 두 줄 + 세로 두 줄 }
-  TSCSvgIconRegistry.Add('space-vertical',
+  TSvgIconRegistry.Add('space-vertical',
     'M3 2h18v3H3V2z M3 10.5h18v3H3v-3z M3 19h18v3H3v-3z');
-  TSCSvgIconRegistry.Add('tab-next',
+  TSvgIconRegistry.Add('tab-next',
     'M4 12h14 M13 7l5 5-5 5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('tab-prev',
+  TSvgIconRegistry.Add('tab-prev',
     'M20 12H6 M11 7l-5 5 5 5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('table-column-delete',
+  TSvgIconRegistry.Add('table-column-delete',
     'M2 5h13v14H2z M6.3 5v14 M10.7 5v14 M17.5 10l4.5 5 M22 10l-4.5 5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('table-column-left',
+  TSvgIconRegistry.Add('table-column-left',
     'M2 5h13v14H2z M6.3 5v14 M10.7 5v14 M22 12.5h-5 M19.5 10L17 12.5l2.5 2.5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('table-column-right',
+  TSvgIconRegistry.Add('table-column-right',
     'M2 5h13v14H2z M6.3 5v14 M10.7 5v14 M17 12.5h5 M19.5 10l2.5 2.5-2.5 2.5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('table-outline',
+  TSvgIconRegistry.Add('table-outline',
     'M3 5h18v14H3z M3 9.7h18 M3 14.3h18 M9 5v14 M15 5v14', 24, 24, SC_SVG_ICON_STROKE);
 
   { 칸 병합 — 표 테두리 + 가운데 세로줄이 <b>끊긴</b> 자리에 좌우로 모으는 화살표.
     주의: 「합친다」는 <b>가운데 선이 사라지는</b> 것이라 그 선을 점선처럼 끊어 그린다. }
-  TSCSvgIconRegistry.Add('table-merge',
+  TSvgIconRegistry.Add('table-merge',
     'M3 5h18v14H3z M3 10h18 M12 5v2 M12 17v2 M8 13.5l2-1.5-2-1.5 M16 13.5l-2-1.5 2-1.5',
     24, 24, SC_SVG_ICON_STROKE);
 
   { 병합 해제 — 같은 표에 가운데 세로줄이 <b>이어져</b> 있고 화살표가 밖으로 갈라진다. }
-  TSCSvgIconRegistry.Add('table-unmerge',
+  TSvgIconRegistry.Add('table-unmerge',
     'M3 5h18v14H3z M3 10h18 M12 5v14 M7 13.5l-2-1.5 2-1.5 M17 13.5l2-1.5-2-1.5',
     24, 24, SC_SVG_ICON_STROKE);
 
   { 순서도 — 상자 둘과 그 둘을 잇는 꺾인 선(노드·연결). 표와 나란히 서는 자리라 같은 획 두께다. }
-  TSCSvgIconRegistry.Add('flowchart',
+  TSvgIconRegistry.Add('flowchart',
     'M4 3h7v5H4z M13 16h7v5h-7z M7.5 8v4h9v4', 24, 24, SC_SVG_ICON_STROKE);
 
   { 조각글 — 대괄호 사이의 글 두 줄. <b>저장해 둔 글 토막</b>을 끼운다는 뜻이다. }
-  TSCSvgIconRegistry.Add('snippet',
+  TSvgIconRegistry.Add('snippet',
     'M9 4H5v16h4 M15 4h4v16h-4 M9 10h6 M9 14h4', 24, 24, SC_SVG_ICON_STROKE);
 
   { 조각그림 — 도형 셋(네모·동그라미·세모). 사진(<c>image</c>)과 <b>다른 것</b>임을 그림으로 가른다. }
-  TSCSvgIconRegistry.Add('clipart',
+  TSvgIconRegistry.Add('clipart',
     'M4 4h6v6H4z M17.5 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M8 20l4-7 4 7z', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('table-row-above',
+  TSvgIconRegistry.Add('table-row-above',
     'M2 5h13v14H2z M2 9.7h13 M2 14.3h13 M19.5 17V8 M17 10.5L19.5 8l2.5 2.5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('table-row-below',
+  TSvgIconRegistry.Add('table-row-below',
     'M2 5h13v14H2z M2 9.7h13 M2 14.3h13 M19.5 8v9 M17 14.5l2.5 2.5 2.5-2.5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('table-row-delete',
+  TSvgIconRegistry.Add('table-row-delete',
     'M2 5h13v14H2z M2 9.7h13 M2 14.3h13 M17.5 10l4.5 5 M22 10l-4.5 5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('text-align-center',
+  TSvgIconRegistry.Add('text-align-center',
     'M3 3h18v2H3V3zm3 4h12v2H6V7zm-3 4h18v2H3v-2zm3 4h12v2H6v-2zm-3 4h18v2H3v-2z');
-  TSCSvgIconRegistry.Add('text-align-left',
+  TSvgIconRegistry.Add('text-align-left',
     'M3 3h18v2H3V3zm0 4h12v2H3V7zm0 4h18v2H3v-2zm0 4h12v2H3v-2zm0 4h18v2H3v-2z');
-  TSCSvgIconRegistry.Add('text-align-right',
+  TSvgIconRegistry.Add('text-align-right',
     'M3 3h18v2H3V3zm6 4h12v2H9V7zm-6 4h18v2H3v-2zm6 4h12v2H9v-2zm-6 4h18v2H3v-2z');
-  TSCSvgIconRegistry.Add('toggle-off',
+  TSvgIconRegistry.Add('toggle-off',
     'M17 7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h10c2.76 0 5-2.24 5-5s-2.24-5-5-5z' +
     'M17 15H7c-1.66 0-3-1.34-3-3s1.34-3 3-3h10c1.66 0 3 1.34 3 3s-1.34 3-3 3z' +
     'M7 10a2 2 0 100 4 2 2 0 000-4z');
-  TSCSvgIconRegistry.Add('toggle-on',
+  TSvgIconRegistry.Add('toggle-on',
     'M17 7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h10c2.76 0 5-2.24 5-5s-2.24-5-5-5z' +
     'M17 15H7c-1.66 0-3-1.34-3-3s1.34-3 3-3h10c1.66 0 3 1.34 3 3s-1.34 3-3 3z' +
     'M17 10a2 2 0 100 4 2 2 0 000-4z');
@@ -1289,26 +1289,26 @@ begin
     <c>PROJECTS</c> 의 앱들이 쓴다(새 문서 <c>file-new</c> 는 넷이 쓴다).
     주의: <b>라이브러리의 아이콘은 라이브러리 밖에서 쓰인다.</b> 쪼개려면 그 밖을 먼저
       센다 — <c>python tools/icon-scan.py --unused</c> 가 앱까지 본다. }
-  TSCSvgIconRegistry.Add('arrow-down',
+  TSvgIconRegistry.Add('arrow-down',
     'M12 5v14 M19 12l-7 7-7-7', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('arrow-up',
+  TSvgIconRegistry.Add('arrow-up',
     'M12 19V5 M5 12l7-7 7 7', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('bookmark',
+  TSvgIconRegistry.Add('bookmark',
     'M6 2h12v16l-6-3-6 3V2z');
-  TSCSvgIconRegistry.Add('border-all',
+  TSvgIconRegistry.Add('border-all',
     'M4 4h16v16H4V4zm1.5 1.5v13h13V5.5H5.5z M11.25 4h1.5v16h-1.5z M4 11.25h16v1.5H4z');
-  TSCSvgIconRegistry.Add('border-bottom',
+  TSvgIconRegistry.Add('border-bottom',
     'M4 4h16v16H4V4zm1.5 1.5v13h13V5.5H5.5z M4 17h16v3H4z');
-  TSCSvgIconRegistry.Add('border-left',
+  TSvgIconRegistry.Add('border-left',
     'M4 4h16v16H4V4zm1.5 1.5v13h13V5.5H5.5z M4 4h3v16H4z');
-  TSCSvgIconRegistry.Add('border-none',
+  TSvgIconRegistry.Add('border-none',
     'M4 4h5v1.5H4z M15 4h5v1.5h-5z M4 18.5h5v1.5H4z M15 18.5h5v1.5h-5z'
     + 'M4 4h1.5v5H4z M4 15h1.5v5H4z M18.5 4h1.5v5h-1.5z M18.5 15h1.5v5h-1.5z');
-  TSCSvgIconRegistry.Add('border-right',
+  TSvgIconRegistry.Add('border-right',
     'M4 4h16v16H4V4zm1.5 1.5v13h13V5.5H5.5z M17 4h3v16h-3z');
-  TSCSvgIconRegistry.Add('border-top',
+  TSvgIconRegistry.Add('border-top',
     'M4 4h16v16H4V4zm1.5 1.5v13h13V5.5H5.5z M4 4h16v3H4z');
-  TSCSvgIconRegistry.Add('bug',
+  TSvgIconRegistry.Add('bug',
     'M20 8h-2.81a5.985 5.985 0 00-1.82-1.96L17 4.41 15.59 3l-2.17 2.17C12.96 5.06 12.49 5 12 5s-.96.06-1.41.17L8.41 3 7 4.41l1.62 1.63C7.88 6.55 7.26 7.22 6.81 8H4v2h2.09c-.05.33-.09.66-.09 1v1H4v2h2v1c0 .34.04.67.09 1H4v2h2.81c1.04 1.79 2.97 3 5.19 3s4.15-1.21 5.19-3H20v-2h-2.09c.05-.33.09-.66.09-1v-1h2v-2h-2v-1c0-.34-.04-.67-.09-1H20V8z' +
     'M14 16h-4v-2h4v2zm0-4h-4v-2h4v2z');
   { 새 파일 — 쪽 + 더하기 배지.
@@ -1317,24 +1317,24 @@ begin
     탐색기·Office 가 모두 <b>더하기 배지</b>로 「새로 만든다」를 말한다 — 배지가 없으면 옆의
     「열기」·「문서」 단추와 그림이 같아 무엇이 만드는 것인지 알 수 없다.
     주의: 배지는 쪽 <b>바깥</b>(오른쪽 아래)에 둔다 — 겹치면 16px 에서 선이 뭉친다. }
-  TSCSvgIconRegistry.Add('file-new',
+  TSvgIconRegistry.Add('file-new',
     'M5 3h8l4 4v8H5z M13 3v4h4 M19 16v6 M16 19h6', 24, 24, SC_SVG_ICON_STROKE);
 
   { 새 폴더 — 폴더 + 더하기 배지. <c>file-new</c> 와 같은 자리·같은 크기의 배지라 나란히 섰을
     때 한 식구로 읽힌다(탐색기 머리줄이 그렇게 쓴다). }
-  TSCSvgIconRegistry.Add('folder-new',
+  TSvgIconRegistry.Add('folder-new',
     'M3 6h6l2 2h4v8H3z M19 16v6 M16 19h6', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('font-color',
+  TSvgIconRegistry.Add('font-color',
     'M11 3L5.5 17h2.25l1.12-3h6.25l1.12 3h2.25L13 3h-2zm-1.38 8L12 5.67 14.38 11H9.62z'
     + 'M4 20.5h16v2.5H4z');
   { 일시정지 — 다른 툴바 아이콘(외곽선, 24 격자에서 높이 14)과 같은 크기로 보이게 막대 둘. }
-  TSCSvgIconRegistry.Add('pause',
+  TSvgIconRegistry.Add('pause',
     'M8 5h3v14H8z M13 5h3v14h-3z', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('play',
+  TSvgIconRegistry.Add('play',
     'M8 5v14l11-7zM10 8.5l6 3.5-6 3.5v-7z');
-  TSCSvgIconRegistry.Add('save-all',
+  TSvgIconRegistry.Add('save-all',
     'M4 4h10l2 2v10 M8 8h9l3 3v9H8z M12 8v4h5 M11 17h6', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('zoom-actual',
+  TSvgIconRegistry.Add('zoom-actual',
     'M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16 M21 21L16.65 16.65 M9.4 8.6L11 7.4v7.2', 24, 24, SC_SVG_ICON_STROKE);
   { 문서에서 찾기 — 쪽 + 돋보기.
 
@@ -1342,37 +1342,37 @@ begin
     「문서에서 찾기」가 나란히 서는 자리에서는 <b>무엇을 뒤지는지</b>가 그림에 있어야 한다 —
     문서 쪽을 <c>file</c> 로 두면 「새 파일」로 읽힌다.
     주의: 돋보기는 쪽의 <b>바깥</b>에 둔다 — 겹치면 선이 엉켜 작은 크기에서 뭉친다. }
-  TSCSvgIconRegistry.Add('file-search',
+  TSvgIconRegistry.Add('file-search',
     'M4 3h8l4 4v6H4z M12 3v4h4 M17 13.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7 M22 22L19.5 19.5',
     24, 24, SC_SVG_ICON_STROKE);
 
-  TSCSvgIconRegistry.Add('file-template',
+  TSvgIconRegistry.Add('file-template',
     'M5 3h9l5 5v13H5z M14 3v5h5 M8 13h8 M8 17h5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('flip-horizontal',
+  TSvgIconRegistry.Add('flip-horizontal',
     'M11.25 3h1.5v18h-1.5z M9 6v12H3l6-12z M15 6l6 12h-6V6z');
-  TSCSvgIconRegistry.Add('board',
+  TSvgIconRegistry.Add('board',
     'M3 3h18v13H3z M5 5v9h14V5H5z M11 16h2v3h4v2H7v-2h4z');
-  TSCSvgIconRegistry.Add('sparkles',
+  TSvgIconRegistry.Add('sparkles',
     'M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z');
   { Lucide 「bot」 — AI 도우미 머리 줄의 공급자·모델 선택기 아이콘. }
-  TSCSvgIconRegistry.Add('bot',
+  TSvgIconRegistry.Add('bot',
     'M12 8V4H8 M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z ' +
     'M2 14h2 M20 14h2 M15 13v2 M9 13v2',
     24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('map-pin',
+  TSvgIconRegistry.Add('map-pin',
     'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z M12 8a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z',
     24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('bookmark-0', BookmarkDigitPath('ABCDEF'));
-  TSCSvgIconRegistry.Add('bookmark-1', BookmarkDigitPath('BC'));
-  TSCSvgIconRegistry.Add('bookmark-2', BookmarkDigitPath('ABGED'));
-  TSCSvgIconRegistry.Add('bookmark-3', BookmarkDigitPath('ABGCD'));
-  TSCSvgIconRegistry.Add('bookmark-4', BookmarkDigitPath('FGBC'));
-  TSCSvgIconRegistry.Add('bookmark-5', BookmarkDigitPath('AFGCD'));
-  TSCSvgIconRegistry.Add('bookmark-6', BookmarkDigitPath('AFGECD'));
-  TSCSvgIconRegistry.Add('bookmark-7', BookmarkDigitPath('ABC'));
-  TSCSvgIconRegistry.Add('bookmark-8', BookmarkDigitPath('ABCDEFG'));
-  TSCSvgIconRegistry.Add('bookmark-9', BookmarkDigitPath('ABCDFG'));
-  TSCSvgIconRegistry.Add('database-add',
+  TSvgIconRegistry.Add('bookmark-0', BookmarkDigitPath('ABCDEF'));
+  TSvgIconRegistry.Add('bookmark-1', BookmarkDigitPath('BC'));
+  TSvgIconRegistry.Add('bookmark-2', BookmarkDigitPath('ABGED'));
+  TSvgIconRegistry.Add('bookmark-3', BookmarkDigitPath('ABGCD'));
+  TSvgIconRegistry.Add('bookmark-4', BookmarkDigitPath('FGBC'));
+  TSvgIconRegistry.Add('bookmark-5', BookmarkDigitPath('AFGCD'));
+  TSvgIconRegistry.Add('bookmark-6', BookmarkDigitPath('AFGECD'));
+  TSvgIconRegistry.Add('bookmark-7', BookmarkDigitPath('ABC'));
+  TSvgIconRegistry.Add('bookmark-8', BookmarkDigitPath('ABCDEFG'));
+  TSvgIconRegistry.Add('bookmark-9', BookmarkDigitPath('ABCDFG'));
+  TSvgIconRegistry.Add('database-add',
     { 실린더 (오른쪽 하단 여유 확보) }
     'M12 3C7.6 3 4 4.3 4 6s3.6 3 8 3 8-1.3 8-3-3.6-3-8-3z' +
     'M4 6v12c0 1.7 3.6 3 8 3' +
@@ -1382,41 +1382,41 @@ begin
     { + 기호 (크게) }
     'M19 13v8M15 17h8',
     24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('explain',
+  TSvgIconRegistry.Add('explain',
     'M4 4h16v2H4V4zm0 6h10v2H4v-2zm0 6h16v2H4v-2z' +
     'M18 9l4 3-4 3V9z');
-  TSCSvgIconRegistry.Add('field-email',
+  TSvgIconRegistry.Add('field-email',
     'M3 6h18v12H3V6z M3 6l9 7 9-7 M3 6l9 7 M21 6l-9 7');
-  TSCSvgIconRegistry.Add('file-sql',
+  TSvgIconRegistry.Add('file-sql',
     'M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6z' +
     'M6 4h7v5h5v11H6V4zM13 4l5 5h-5V4z' +
     'M9.2 17.2c-.4 0-.7-.1-1-.2l.3-.8c.3.1.5.2.7.2.3 0 .5-.1.5-.3 0-.3-.2-.3-.5-.4-.6-.2-.9-.5-.9-1 0-.6.5-1 1.2-1 .3 0 .6.1.8.2l-.3.7c-.2-.1-.4-.1-.5-.1-.3 0-.4.1-.4.3 0 .2.2.3.5.4.6.2.9.5.9 1 0 .6-.5 1.1-1.3 1z');
-  TSCSvgIconRegistry.Add('flip-vertical',
+  TSvgIconRegistry.Add('flip-vertical',
     'M3 11.25h18v1.5H3z M6 9h12L12 3 6 9z M6 15h12l-6 6-6-6z');
-  TSCSvgIconRegistry.Add('lightbulb',
+  TSvgIconRegistry.Add('lightbulb',
     'M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z');
-  TSCSvgIconRegistry.Add('lock-outline',
+  TSvgIconRegistry.Add('lock-outline',
     'M5 11h14v10H5z M8 11V7.5a4 4 0 0 1 8 0V11', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('rotate-left',
+  TSvgIconRegistry.Add('rotate-left',
     'M8.45 5.55L13 1v3.07c3.94.49 7 3.85 7 7.93s-3.05 7.44-7 7.93v-2.02'
     + 'c2.84-.48 5-2.94 5-5.91s-2.16-5.43-5-5.91V10L8.45 5.55z'
     + 'M4.07 11c.17-1.39.72-2.73 1.62-3.89l1.42 1.42c-.54.75-.88 1.6-1.02 2.47H4.07z'
     + 'M11 17.9v2.02c-1.39-.17-2.74-.71-3.9-1.61l1.44-1.44c.75.54 1.59.89 2.46 1.03z'
     + 'M7.11 15.48l-1.42 1.41c-.9-1.16-1.45-2.5-1.62-3.89h2.02c.14.87.48 1.72 1.02 2.48z');
-  TSCSvgIconRegistry.Add('stop-circle',
+  TSvgIconRegistry.Add('stop-circle',
     'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z' +
     'M12 4c4.41 0 8 3.59 8 8s-3.59 8-8 8-8-3.59-8-8 3.59-8 8-8z' +
     'M8 8h8v8H8z');
-  TSCSvgIconRegistry.Add('home',
+  TSvgIconRegistry.Add('home',
     'M4 11.5L12 5l8 6.5 M6.5 10.5V19h11v-8.5 M10 19v-5h4v5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('user',
+  TSvgIconRegistry.Add('user',
     'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4.5 20v-1.5a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5V20',
     24, 24, SC_SVG_ICON_STROKE);
   { 정렬 — 줄이 짧아지는 세 줄. 오름/내림은 호출부가 뜻을 정한다. }
-  TSCSvgIconRegistry.Add('sort',
+  TSvgIconRegistry.Add('sort',
     'M4 6.5h14 M4 12h9 M4 17.5h5', 24, 24, SC_SVG_ICON_STROKE);
 
-  TSCSvgIconRegistry.Add('users',
+  TSvgIconRegistry.Add('users',
     'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M3 21v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2 M17 4a3.5 3.5 0 0 1 0 7 M21 21v-2a4 4 0 0 0-3-3.8', 24, 24, SC_SVG_ICON_STROKE);
 
   { 성별 — 금성·화성 기호다. <b>사람 모양으로는 남녀를 가릴 수 없어</b>(옷·머리로
@@ -1425,43 +1425,43 @@ begin
 
 
   { 시계 — 좁은 칸에서 글자 대신 "여기 일정이 있다"만 알릴 때 쓴다(스케줄러). }
-  TSCSvgIconRegistry.Add('clock',
+  TSvgIconRegistry.Add('clock',
     'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z' +
     'M12 20c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z' +
     'M12.5 7H11v6l5.25 3.15.75-1.23-4.5-2.67z');
-  TSCSvgIconRegistry.Add('filter',
+  TSvgIconRegistry.Add('filter',
     'M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z');
-  TSCSvgIconRegistry.Add('folder',
+  TSvgIconRegistry.Add('folder',
     'M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z');
-  TSCSvgIconRegistry.Add('star',
+  TSvgIconRegistry.Add('star',
     'M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z');
-  TSCSvgIconRegistry.Add('database',
+  TSvgIconRegistry.Add('database',
     'M12 3C7.58 3 4 4.79 4 7s3.58 4 8 4 8-1.79 8-4-3.58-4-8-4zM4 9v3c0 2.21 3.58 4 8 4s8-1.79 8-4V9c0 2.21-3.58 4-8 4S4 11.21 4 9zm0 5v3c0 2.21 3.58 4 8 4s8-1.79 8-4v-3c0 2.21-3.58 4-8 4s-8-1.79-8-4z');
   { DataChat 앱 아이콘 — DB 실린더 + 말풍선 꼬리 (.ico 와 동일 모티프, 좌하단 꼬리) }
-  TSCSvgIconRegistry.Add('datachat',
+  TSvgIconRegistry.Add('datachat',
     'M12 3C7.58 3 4 4.79 4 7s3.58 4 8 4 8-1.79 8-4-3.58-4-8-4zM4 9v3c0 2.21 3.58 4 8 4s8-1.79 8-4V9c0 2.21-3.58 4-8 4S4 11.21 4 9zm0 5v3c0 2.21 3.58 4 8 4s8-1.79 8-4v-3c0 2.21-3.58 4-8 4s-8-1.79-8-4zM4.5 18L3.5 24L13 20Z');
   { 주의: 선으로 그리고 <b>실제로 열린 폴더</b> 모양이다 — 'folder' 와 같은 그림이면
     「가져오기」와 「폴더」가 구별되지 않는다. }
-  TSCSvgIconRegistry.Add('folder-open',
+  TSvgIconRegistry.Add('folder-open',
     'M6 14l1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6' +
     'a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2' +
     'a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('file',
+  TSvgIconRegistry.Add('file',
     'M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zM6 20V4h7v5h5v11H6z');
-  TSCSvgIconRegistry.Add('file-xlsx',
+  TSvgIconRegistry.Add('file-xlsx',
     'M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6z' +
     'M13 3.5L18.5 9H13V3.5z' +
     'M8 12l1.5 2.5L8 17h2l1-1.7 1 1.7h2l-1.5-2.5L14 12h-2l-1 1.7-1-1.7H8z');
-  TSCSvgIconRegistry.Add('eye',
+  TSvgIconRegistry.Add('eye',
     'M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('layout',
+  TSvgIconRegistry.Add('layout',
     'M3 3h18v18H3V3zm2 2v14h4V5H5zm6 0v14h8V5h-8z' +
     'M5 7h2v2H5V7zm0 4h2v2H5v-2zm0 4h2v2H5v-2z');
-  TSCSvgIconRegistry.Add('commit',
+  TSvgIconRegistry.Add('commit',
     'M17 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4z' +
     'M5 5h10v4H5V5zM5 19V11h14v8H5z' +
     'M12 13a2 2 0 100 4 2 2 0 000-4z');
-  TSCSvgIconRegistry.Add('eye-off',
+  TSvgIconRegistry.Add('eye-off',
     'M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75'
     + ' -1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7z '
     + 'M2 4.27l2.28 2.28.46.46A11.8 11.8 0 001 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84'
@@ -1470,88 +1470,88 @@ begin
     + 'l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2z '
     + 'M11.84 9.02l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z');
   { 탐색 — 처음/이전/다음/마지막 }
-  TSCSvgIconRegistry.Add('first',
+  TSvgIconRegistry.Add('first',
     'M17 5l-7 7 7 7 M7 5v14', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('prev',
+  TSvgIconRegistry.Add('prev',
     'M15 5l-7 7 7 7', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('next',
+  TSvgIconRegistry.Add('next',
     'M9 5l7 7-7 7', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('last',
+  TSvgIconRegistry.Add('last',
     'M7 5l7 7-7 7 M17 5v14', 24, 24, SC_SVG_ICON_STROKE);
   { 복사 (행 복사) }
   { 주의: 선 전용 경로다. 채움판처럼 서브패스로 <b>속을 파내는</b> 경로를 선으로 그으면
     앞장의 테두리가 두 겹으로 그려진다. }
-  TSCSvgIconRegistry.Add('copy',
+  TSvgIconRegistry.Add('copy',
     'M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z' +
     ' M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2',
     24, 24, SC_SVG_ICON_STROKE);
-  { 낮/밤·표정·경고 — 토글 스위치가 상태를 글자 없이 알릴 때 쓴다(TSCSwitch 아이콘). }
-  TSCSvgIconRegistry.Add('moon',
+  { 낮/밤·표정·경고 — 토글 스위치가 상태를 글자 없이 알릴 때 쓴다(TSwitch 아이콘). }
+  TSvgIconRegistry.Add('moon',
     'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
     24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('sun',
+  TSvgIconRegistry.Add('sun',
     'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10 M12 1v3 M12 20v3 M1 12h3 M20 12h3'
     + ' M4.2 4.2l2.1 2.1 M17.7 17.7l2.1 2.1 M4.2 19.8l2.1-2.1 M17.7 6.3l2.1-2.1',
     24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('smile',
+  TSvgIconRegistry.Add('smile',
     'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M8 14c1 1.6 2.3 2.4 4 2.4s3-.8 4-2.4'
     + ' M9 9.5v.01 M15 9.5v.01',
     24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('frown',
+  TSvgIconRegistry.Add('frown',
     'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M8 16.4c1-1.6 2.3-2.4 4-2.4s3 .8 4 2.4'
     + ' M9 9.5v.01 M15 9.5v.01',
     24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('alert',
+  TSvgIconRegistry.Add('alert',
     'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20 M12 7v6 M12 16.5v.01',
     24, 24, SC_SVG_ICON_STROKE);
   { 잠금 (Material Design lock outlined) }
-  TSCSvgIconRegistry.Add('lock',
+  TSvgIconRegistry.Add('lock',
     'M12 2C9.24 2 7 4.24 7 7v3H6c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-8'
     + 'c0-1.1-.9-2-2-2h-1V7c0-2.76-2.24-5-5-5z '
     + 'M9 7c0-1.66 1.34-3 3-3s3 1.34 3 3v3H9V7z '
     + 'M6 12h12v8H6v-8z '
     + 'M12 14c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z');
   { 잠금 해제 — 편집 가능 상태 }
-  TSCSvgIconRegistry.Add('unlock',
+  TSvgIconRegistry.Add('unlock',
     'M12 2C9.24 2 7 4.24 7 7h2c0-1.66 1.34-3 3-3s3 1.34 3 3v3H6c-1.1 0-2 .9-2 2v8'
     + 'c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-8c0-1.1-.9-2-2-2h-2V7c0-2.76-2.24-5-5-5z '
     + 'M6 12h12v8H6v-8z '
     + 'M12 14c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z');
 
   { 폼 디자이너 — 정렬 아이콘 (왼쪽/오른쪽/위/아래/가로중앙/세로중앙 정렬, 같은 너비/높이) }
-  TSCSvgIconRegistry.Add('align-left',
+  TSvgIconRegistry.Add('align-left',
     'M3 3v18h2V3H3z M7 6h10v3H7V6z M7 14h14v3H7v-3z');
-  TSCSvgIconRegistry.Add('align-right',
+  TSvgIconRegistry.Add('align-right',
     'M19 3v18h2V3h-2z M7 6h10v3H7V6z M3 14h14v3H3v-3z');
-  TSCSvgIconRegistry.Add('align-top',
+  TSvgIconRegistry.Add('align-top',
     'M3 3h18v2H3V3z M6 7h3v10H6V7z M14 7h3v14h-3V7z');
-  TSCSvgIconRegistry.Add('align-bottom',
+  TSvgIconRegistry.Add('align-bottom',
     'M3 19h18v2H3v-2z M6 7h3v10H6V7z M14 3h3v14h-3V3z');
-  TSCSvgIconRegistry.Add('align-center-h',
+  TSvgIconRegistry.Add('align-center-h',
     'M11 2h2v20h-2V2z M5 6h6v3H5V6z M13 6h6v3h-6V6z M3 14h8v3H3v-3z M13 14h8v3h-8v-3z');
-  TSCSvgIconRegistry.Add('align-center-v',
+  TSvgIconRegistry.Add('align-center-v',
     'M2 11h20v2H2v-2z M6 5h3v6H6V5z M6 13h3v6H6v-6z M14 3h3v8h-3V3z M14 13h3v8h-3v-8z');
-  TSCSvgIconRegistry.Add('same-width',
+  TSvgIconRegistry.Add('same-width',
     'M4 5v14 M20 5v14 M7 12h10 M10 9l-3 3 3 3 M14 9l3 3-3 3', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('same-height',
+  TSvgIconRegistry.Add('same-height',
     'M5 3h14v2H5V3z M5 19h14v2H5v-2z M8 7v10h3V7H8z M13 7v10h3V7h-3z');
 
   { z-order — 단일/이중 화살표 }
-  TSCSvgIconRegistry.Add('arrow-double-up',
+  TSvgIconRegistry.Add('arrow-double-up',
     'M12 2l-6 6h4v6h4V8h4l-6-6z M12 12l-6 6h4v4h4v-4h4l-6-6z');
-  TSCSvgIconRegistry.Add('arrow-double-down',
+  TSvgIconRegistry.Add('arrow-double-down',
     'M12 22l6-6h-4v-6h-4v6H6l6 6z M12 12l6-6h-4V2h-4v4H6l6 6z');
 
   { 격자 토글 }
-  TSCSvgIconRegistry.Add('grid',
+  TSvgIconRegistry.Add('grid',
     'M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z', 24, 24, SC_SVG_ICON_STROKE);
 
   { 사각형 — 폼 자체 선택 }
-  TSCSvgIconRegistry.Add('rect',
+  TSvgIconRegistry.Add('rect',
     'M3 5v14h18V5H3z M5 7h14v10H5V7z');
 
   { 인쇄 }
-  TSCSvgIconRegistry.Add('printer',
+  TSvgIconRegistry.Add('printer',
     'M7 8V4h10v4 M4 8h16v8h-3 M7 16H4 M7 14h10v6H7z', 24, 24, SC_SVG_ICON_STROKE);
 
   { 판서 도구 — 전자칠판/주석 툴바용. 형광펜은 'highlight', 사각형은 'rect' 를 그대로 쓴다.
@@ -1559,42 +1559,42 @@ begin
       nonzero 규칙에서 구멍이 뚫리게 한다 — 'rect' 가 쓰는 방식과 같다. }
   { 주의: 선 전용 경로다. 채움판 경로를 그대로 선으로 그으면 몸통과 촉의 <b>맞닿은 변이
     두 겹</b>으로 그려져 연필 한가운데 줄이 생긴다. }
-  TSCSvgIconRegistry.Add('pen',
+  TSvgIconRegistry.Add('pen',
     'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83' +
     'l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z' +
     ' M15 5l4 4', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('line',
+  TSvgIconRegistry.Add('line',
     'M20.7 4.7l-1.4-1.4L3.3 19.3l1.4 1.4z M2 18h4v4H2z M18 2h4v4h-4z');
-  TSCSvgIconRegistry.Add('ellipse',
+  TSvgIconRegistry.Add('ellipse',
     'M12 5c4.97 0 9 3.13 9 7s-4.03 7-9 7-9-3.13-9-7 4.03-7 9-7z'
     + 'M12 7c-3.87 0-7 2.24-7 5s3.13 5 7 5 7-2.24 7-5-3.13-5-7-5z');
   { 주의: 선으로 그린다. 닫힌 윤곽 하나라 <b>긋기만 해도</b> 화살촉이 나온다
     (위 pen·copy 는 서브패스가 겹쳐 선 전용 경로를 따로 둔다). }
-  TSCSvgIconRegistry.Add('cursor',
+  TSvgIconRegistry.Add('cursor',
     'M7 2l12 11.2-5.8.5 3.3 7.3-2.2 1-3.2-7.4-4.1 4.1z', 24, 24, SC_SVG_ICON_STROKE);
   { 화면을 끌어 옮기는 「손」 도구. 손바닥 + 손가락 넷을 선으로만 긋는다 —
     주의: 위 cursor 와 짝이라 같은 선 두께로 맞춘다(둘이 나란히 놓이는 자리가 있다). }
 
   { 폼 디자이너 — 컴포넌트 팔레트 아이콘 }
-  TSCSvgIconRegistry.Add('field-text',
+  TSvgIconRegistry.Add('field-text',
     'M4 9h16 M4 15h11', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('field-password',
+  TSvgIconRegistry.Add('field-password',
     'M6 8c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-8c0-1.1-.9-2-2-2H6z '
     + 'M9 8V6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9z '
     + 'M10 14c0-1.1.9-2 2-2s2 .9 2 2-.9 2-2 2-2-.9-2-2z');
-  TSCSvgIconRegistry.Add('field-number',
+  TSvgIconRegistry.Add('field-number',
     'M5 4l-1 6h4l-1 6 M11 4l-1 6h4l-1 6 M2 9h11 M3 15h11');
-  TSCSvgIconRegistry.Add('field-date',
+  TSvgIconRegistry.Add('field-date',
     'M5 4h14v16H5V4z M5 8h14 M8 2v4 M16 2v4 M8 12h2v2H8v-2z M14 12h2v2h-2v-2z M8 16h2v2H8v-2z M14 16h2v2h-2v-2z');
-  TSCSvgIconRegistry.Add('field-checkbox',
+  TSvgIconRegistry.Add('field-checkbox',
     'M3 5h18v14H3V5z M5 7h14v10H5V7z M8 11l3 3 5-5');
 
   { undo / redo (alias) — toolbar 에서 단축 명칭 사용 시 대비.
     주의: <b>거울상이다</b> — 두 아이콘이 나란히 서므로 굽은 정도·화살촉 크기가 같아야 한다.
     곡선 반경이 미세하게만 달라도 한쪽이 더 둥글어 보인다. }
-  TSCSvgIconRegistry.Add('undo',
+  TSvgIconRegistry.Add('undo',
     'M4 9h11a5 5 0 0 1 0 10H8 M8 5L4 9l4 4', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('redo',
+  TSvgIconRegistry.Add('redo',
     'M20 9H9a5 5 0 0 0 0 10h7 M16 5l4 4-4 4', 24, 24, SC_SVG_ICON_STROKE);
 
   { 주의: <b>면 계열의 선 짝.</b> 레지스트리에는 같은 뜻의 아이콘이 <b>채움</b>(Material 글리프)과
@@ -1602,10 +1602,10 @@ begin
     선 짝이다 — <b>기존 이름은 그대로 두므로</b> 지금 그것을 쓰는 앱은 달라지지 않는다.
     주의: 이름 규칙: <c>edit-</c> 접두어가 붙은 채움판의 짝은 <b>접두어 없는 이름</b>
     (<c>edit-copy</c>→<c>copy</c> 와 같은 기존 관례), 그 밖에는 <c>-outline</c> 을 붙인다. }
-  TSCSvgIconRegistry.Add('cut',
+  TSvgIconRegistry.Add('cut',
     'M6 4l12 12 M18 4L6 16 M7.5 18.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5' +
     ' M16.5 18.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('paste',
+  TSvgIconRegistry.Add('paste',
     'M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3' +
     ' M9 2.5h6v3H9z', 24, 24, SC_SVG_ICON_STROKE);
   { 지구 — 바깥 원 + 세로 타원 + 가로 지름. 채움판은 원이 통째로 칠해져 검은 점으로 보였다. }
@@ -1632,25 +1632,25 @@ begin
   { 바꾸기 — 아래위 화살표 두 줄 }
   { 체크 — 획 하나 }
   { 텍스트 서식 — 굵게/기울임/밑줄/양쪽정렬 (Material 서식 글리프 형상) }
-  TSCSvgIconRegistry.Add('format-bold',
+  TSvgIconRegistry.Add('format-bold',
     'M15.6 10.79c.97-.67 1.65-1.77 1.65-2.79 0-2.26-1.75-4-4-4H7v14h7.04'
     + 'c2.09 0 3.71-1.7 3.71-3.79 0-1.52-.86-2.82-2.15-3.42z'
     + 'M10 6.5h3c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5h-3v-3z'
     + 'M10 15v-3h3.5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5H10z');
-  TSCSvgIconRegistry.Add('format-italic',
+  TSvgIconRegistry.Add('format-italic',
     'M10 4v3h2.21l-3.42 8H6v3h8v-3h-2.21l3.42-8H18V4z');
-  TSCSvgIconRegistry.Add('format-underline',
+  TSvgIconRegistry.Add('format-underline',
     'M12 17c3.31 0 6-2.69 6-6V3h-2.5v8c0 1.93-1.57 3.5-3.5 3.5S8.5 12.93 8.5 11V3H6v8'
     + 'c0 3.31 2.69 6 6 6z M5 19h14v2H5z');
-  { 취소선/위첨자/아래첨자 — TSCFontStyleGroup 이 6종을 모두 요구하는데 앞의 셋만 있었다.
+  { 취소선/위첨자/아래첨자 — TFontStyleGroup 이 6종을 모두 요구하는데 앞의 셋만 있었다.
     셋이 빠져 있으면 그 버튼들이 캡션도 아이콘도 없어 <b>빈칸</b>으로 그려진다. }
-  TSCSvgIconRegistry.Add('format-strikethrough',
+  TSvgIconRegistry.Add('format-strikethrough',
     'M10 19h4v-3h-4v3zM5 4v3h5v3h4V7h5V4H5zM3 14h18v-2H3v2z');
-  TSCSvgIconRegistry.Add('format-superscript',
+  TSvgIconRegistry.Add('format-superscript',
     'M22 7h-2v1h3v1h-4V7c0-.55.45-1 1-1h2V5h-3V4h3c.55 0 1 .45 1 1v1c0 .55-.45 1-1 1z'
     + 'M5.88 20h2.66l3.4-5.42h.12l3.4 5.42h2.66l-4.65-7.27L17.81 6h-2.68l-3.07 4.99h-.12'
     + 'L8.85 6H6.19l4.32 6.73L5.88 20z');
-  TSCSvgIconRegistry.Add('format-subscript',
+  TSvgIconRegistry.Add('format-subscript',
     'M22 18h-2v1h3v1h-4v-2c0-.55.45-1 1-1h2v-1h-3v-1h3c.55 0 1 .45 1 1v1c0 .55-.45 1-1 1z'
     + 'M5.88 18h2.66l3.4-5.42h.12l3.4 5.42h2.66l-4.65-7.27L17.81 4h-2.68l-3.07 4.99h-.12'
     + 'L8.85 4H6.19l4.32 6.73L5.88 18z');
@@ -1669,34 +1669,34 @@ begin
       숫자라 어느 말로도 같지만 「본문」은 <b>낱말</b>이다 — 영문판을 내면 툴바에서 <b>그 한
       칸만</b> 한글로 남는다. 그림에는 말이 없다.
     주의: 필크로를 고른 까닭: 워드·구글 문서가 같은 뜻(단락)에 쓰는 기호라 새로 배울 것이 없다. }
-  TSCSvgIconRegistry.Add('paragraph',
+  TSvgIconRegistry.Add('paragraph',
     'M11.5 4v9a4.5 4.5 0 0 0 0-9z'
     + 'M11 4h7v2h-7z'
     + 'M11.5 4h2v16h-2z'
     + 'M15 4h2v16h-2z');
 
   { 목록 — 표식(점/숫자)과 줄을 함께 그린다. 주의: 줄만 그리면 align-* 아이콘과 구별되지 않는다. }
-  TSCSvgIconRegistry.Add('list-bullet',
+  TSvgIconRegistry.Add('list-bullet',
     'M4 5.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z'
     + 'M4 10.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z'
     + 'M4 15.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z'
     + 'M9 6h11v2H9V6zm0 5h11v2H9v-2zm0 5h11v2H9v-2z');
 
   { 링크 — 사슬 두 고리. 주의: 가로로 눕혀야 작은 크기에서 「연결」로 읽힌다. }
-  TSCSvgIconRegistry.Add('link',
+  TSvgIconRegistry.Add('link',
     'M9 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L10.2 4.73l1.42 1.42 1.63-1.63'
     + 'a3 3 0 0 1 4.24 4.24l-2.83 2.83a3 3 0 0 1-4.24 0L9 13z'
     + 'M15 11a5 5 0 0 0-7.07 0L5.1 13.83a5 5 0 0 0 7.07 7.07l1.63-1.63-1.42-1.42-1.63 1.63'
     + 'a3 3 0 0 1-4.24-4.24l2.83-2.83a3 3 0 0 1 4.24 0L15 11z');
 
   { 인라인 코드 — 꺾쇠 한 쌍. 주의: file-script·terminal 과 뜻이 다르다(그 둘은 파일·셸이다). }
-  TSCSvgIconRegistry.Add('code',
+  TSvgIconRegistry.Add('code',
     'M8.7 16.3L4.4 12l4.3-4.3-1.4-1.4L1.6 12l5.7 5.7 1.4-1.4z'
     + 'M15.3 7.7l4.3 4.3-4.3 4.3 1.4 1.4L22.4 12l-5.7-5.7-1.4 1.4z');
 
   { 인용 블록 — 왼쪽 세로 막대 + 줄. 주의: 따옴표 글리프로 그리면 「인용 부호 넣기」로 읽혀
     블록 인용과 뜻이 어긋난다. }
-  TSCSvgIconRegistry.Add('quote',
+  TSvgIconRegistry.Add('quote',
     'M4 5h2.5v14H4V5z'
     + 'M9 6h11v2H9V6zm0 5h11v2H9v-2zm0 5h8v2H9v-2z');
 
@@ -1706,17 +1706,17 @@ begin
     이름을 섞으면 표 정렬 메뉴에 개체 정렬 그림이 붙는다. }
 
   { 색상 서식 — 글자색(A+색바)/형광펜/채움버킷/채움편집/선색. 색 바는 정적(현재 색 미표시). }
-  TSCSvgIconRegistry.Add('highlight',
+  TSvgIconRegistry.Add('highlight',
     'M15 4l5 5-9 9H6v-5z M4 21h16', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('fill-color',
+  TSvgIconRegistry.Add('fill-color',
     'M16.56 8.94L7.62 0 6.21 1.41l2.38 2.38-5.15 5.15c-.59.59-.59 1.54 0 2.12l5.5 5.5'
     + 'c.29.29.68.44 1.06.44s.77-.15 1.06-.44l5.5-5.5c.59-.58.59-1.53 0-2.12z'
     + 'M5.21 10L10 5.21 14.79 10H5.21z M4 21h16v2.5H4z');
-  TSCSvgIconRegistry.Add('border-color',
+  TSvgIconRegistry.Add('border-color',
     'M4 4h16v13H4V4zm2 2v9h12V6H6z M4 20h16v2.5H4z');
 
   { 회전 (Material rotate_right — 시계방향 화살표) }
-  TSCSvgIconRegistry.Add('rotate',
+  TSvgIconRegistry.Add('rotate',
     'M15.55 5.55L11 1v3.07C7.06 4.56 4 7.92 4 12s3.05 7.44 7 7.93v-2.02'
     + 'c-2.84-.48-5-2.94-5-5.91s2.16-5.43 5-5.91V10l4.55-4.45z'
     + 'M19.93 11c-.17-1.39-.72-2.73-1.62-3.89l-1.42 1.42c.54.75.88 1.6 1.02 2.47h2.02z'
@@ -1732,54 +1732,54 @@ begin
   { 자르기 — 겹친 두 개의 ㄱ 자 프레임 }
   { 사진·이미지를 뜻하는 아이콘. 규격대로 선(24 격자 · 광학 상자
     20x20 · 굵기 2)으로 그린다 — 액자 + 해 + 산. }
-  TSCSvgIconRegistry.Add('image',
+  TSvgIconRegistry.Add('image',
     'M4 5h16v14H4z M4 16l4-4 3 3 4-5 5 6 M8.5 9.5a1.5 1.5 0 1 0 0.01 0z',
     24, 24, 2);
 
-  TSCSvgIconRegistry.Add('crop',
+  TSvgIconRegistry.Add('crop',
     'M7 2v15h15 M2 7h15v15', 24, 24, SC_SVG_ICON_STROKE);
 
   { 테두리 — 방향(상/하/좌/우)은 얇은 사각 프레임 + 굵은 활성 모서리. 전체=격자, 외곽=굵은
     둘레, 없음=점선 프레임, 선종=실선/파선/점선 3줄. }
 
   { 그룹/그룹해제/교차 — 선택 핸들 코너 + 오브젝트. 교차는 두 사각 겹침부 채움. }
-  TSCSvgIconRegistry.Add('group',
+  TSvgIconRegistry.Add('group',
     'M4 7V4h3 M17 4h3v3 M7 20H4v-3 M20 17v3h-3 M9 9h6v6H9z', 24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('ungroup',
+  TSvgIconRegistry.Add('ungroup',
     'M2 3h3v3H2z M13 3h3v3h-3z M2 14h3v3H2z M13 14h3v3h-3z'
     + 'M7 8h4v4H7z M18 12h4v4h-4z');
 
   { 슬라이더 — 트랙 위의 노브. 주의: 'space-horizontal'(세로 3바)을 쓰고 있었는데 그것은
     「간격 균등」 정렬 도구 아이콘이라 슬라이더로 읽히지 않았다. }
-  TSCSvgIconRegistry.Add('slider',
+  TSvgIconRegistry.Add('slider',
     'M3 8h18 M3 16h18 M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M15 13a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
     24, 24, SC_SVG_ICON_STROKE);
   { 물결 — 사인파 두 겹. 진행률이 아니라 <b>출렁임</b>을 뜻하는 자리에 쓴다
-    (TSCWaveProgressBar). 'space-horizontal' 을 돌려쓰면 진행바와 구별되지 않는다. }
-  TSCSvgIconRegistry.Add('wave',
+    (TWaveProgressBar). 'space-horizontal' 을 돌려쓰면 진행바와 구별되지 않는다. }
+  TSvgIconRegistry.Add('wave',
     'M2 9c2.5-3 5-3 7.5 0s5 3 7.5 0 5-3 5 0 M2 16c2.5-3 5-3 7.5 0s5 3 7.5 0 5-3 5 0',
     24, 24, SC_SVG_ICON_STROKE);
   { 노브 — 원 + 왼쪽 위를 가리키는 바늘 + 위아래 눈금. 'slider' 를 돌려쓰면 갤러리
     목록에서 슬라이더와 구별되지 않는다. }
-  TSCSvgIconRegistry.Add('knob',
+  TSvgIconRegistry.Add('knob',
     'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14 M12 12l-3.5-3.5 M12 2v2 M12 20v2 M4 12H2 M22 12h-2',
     24, 24, SC_SVG_ICON_STROKE);
-  TSCSvgIconRegistry.Add('slider-range',
+  TSvgIconRegistry.Add('slider-range',
     'M3 12h18 M8 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6 M16 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6',
     24, 24, SC_SVG_ICON_STROKE);
 
   { 정렬/배치 — 균등 간격(가로/세로 3바) + 페이지 중앙(단일 박스 + 중심축). }
-  TSCSvgIconRegistry.Add('space-horizontal',
+  TSvgIconRegistry.Add('space-horizontal',
     'M2 3h3v18H2V3z M10.5 3h3v18h-3V3z M19 3h3v18h-3V3z');
 end;
 
-class constructor TSCSvgIconRegistry.Create;
+class constructor TSvgIconRegistry.Create;
 begin
-  FIcons := TObjectDictionary<string, TSCSvgIcon>.Create([doOwnsValues]);
+  FIcons := TObjectDictionary<string, TSvgIcon>.Create([doOwnsValues]);
   RegisterDefaultIcons;
 end;
 
-class destructor TSCSvgIconRegistry.Destroy;
+class destructor TSvgIconRegistry.Destroy;
 begin
   FreeAndNil(FIcons);
 end;

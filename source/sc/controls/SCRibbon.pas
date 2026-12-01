@@ -5,7 +5,7 @@
   (큰 버튼 -> 작은 버튼 3행 -> 그룹 전체가 드롭다운 하나). 이 적응 축소가 이 유닛의
   핵심이고, 나머지(QAT·파일 버튼·컨텍스트 탭·키팁)는 그 위에 얹힌 것이다.
 
-  기존 자산을 그대로 쓴다 — 명령 모델은 TSCCommand, 아이콘은 SCItemIcon/TSCSvgIcon,
+  기존 자산을 그대로 쓴다 — 명령 모델은 TSCCommand, 아이콘은 SCItemIcon/TSvgIcon,
   드롭다운은 TSCPopupMenu. 키팁 배지는 이미 있는 액셀러레이터 표시 상태
   (SCDirect2D.SCShowAccelerators — Alt 를 누르면 Windows 가 WM_UPDATEUISTATE 로
   알려 주고 TSCCustomForm 이 그 전역을 갱신한다)를 그대로 따라간다. }
@@ -26,16 +26,16 @@ uses
   SCBar,           { TSCPopupMenu — 드롭다운·split 이 여는 메뉴 }
   SCBase,
   SCDirect2D,
-  SCForm,          { TSCRibbonForm 의 조상 }
+  SCForm,          { TRibbonForm 의 조상 }
   SCImageList,
   SCUIAProvider,
-  SCTheme,         { TSCDensity — 리본의 기본 밀도 }
+  SCTheme,         { TDensity — 리본의 기본 밀도 }
   SCColor;   { ISCAccessible — 화면 리더·UI 자동화 }
 {$ENDREGION}
 
 type
   /// <summary>리본 아이템의 종류.</summary>
-  TSCRibbonItemKind = (
+  TRibbonItemKind = (
     /// <summary>보통 단추.</summary>
     rikButton,
     /// <summary>눌린 상태를 유지하는 단추.</summary>
@@ -55,7 +55,7 @@ type
   );
 
   /// <summary>아이템이 <b>원하는</b> 크기. 폭이 모자라면 리본이 더 줄일 수 있다.</summary>
-  TSCRibbonItemSize = (
+  TRibbonItemSize = (
     /// <summary>큰 단추 — 아이콘 위, 글자 아래. 그룹 높이를 다 쓴다.</summary>
     risLarge,
     /// <summary>보통 — 아이콘과 글자를 가로로. 3행 중 한 행.</summary>
@@ -65,7 +65,7 @@ type
   );
 
   /// <summary>그룹이 몸을 줄인 단계.</summary>
-  TSCRibbonGroupState = (
+  TRibbonGroupState = (
     /// <summary>지정한 크기 그대로.</summary>
     rgsNormal,
     /// <summary>큰 아이템도 보통 크기로 낮춰 3행에 채운다.</summary>
@@ -78,7 +78,7 @@ type
   ///   키팁(Alt 배지)의 단계. Office 는 Alt 를 누르면 <b>탭 글자만</b> 보여 주고,
   ///   탭을 고른 뒤에야 그 탭의 <b>아이템 글자</b>를 보여 준다.
   /// </summary>
-  TSCRibbonKeyTipStage = (
+  TRibbonKeyTipStage = (
     /// <summary>키팁을 쓰지 않는 상태(호스트가 단계를 몰면 Alt 눌림으로 폴백).</summary>
     ktsNone,
     /// <summary>1단계 — 탭 글자만 보인다.</summary>
@@ -87,25 +87,25 @@ type
     ktsItems
   );
 
-  TSCRibbon = class;
-  TSCRibbonTab = class;
-  TSCRibbonGroup = class;
-  TSCRibbonItem = class;
+  TRibbon = class;
+  TRibbonTab = class;
+  TRibbonGroup = class;
+  TRibbonItem = class;
 
   /// <summary>아이템을 눌렀을 때.</summary>
   /// <param name="ASender">리본.</param>
   /// <param name="AItem">눌린 아이템.</param>
-  TSCRibbonItemEvent = procedure(ASender: TObject; AItem: TSCRibbonItem) of object;
+  TRibbonItemEvent = procedure(ASender: TObject; AItem: TRibbonItem) of object;
 
   /// <summary>그룹의 다이얼로그 런처를 눌렀을 때.</summary>
   /// <param name="ASender">리본.</param>
   /// <param name="AGroup">해당 그룹.</param>
-  TSCRibbonGroupEvent = procedure(ASender: TObject; AGroup: TSCRibbonGroup) of object;
+  TRibbonGroupEvent = procedure(ASender: TObject; AGroup: TRibbonGroup) of object;
 
   /// <summary>리본 그룹 안의 명령 하나.</summary>
-  TSCRibbonItem = class(TCollectionItem)
+  TRibbonItem = class(TCollectionItem)
   private
-    FActionLink: TSCItemActionLink;
+    FActionLink: TItemActionLink;
     FCaption: string;
     FChecked: Boolean;
     FChoiceIndex: Integer;
@@ -120,16 +120,16 @@ type
     FIconName: string;
     FImageIndex: Integer;
     FKeyTip: string;
-    FKind: TSCRibbonItemKind;
+    FKind: TRibbonItemKind;
     FShortcutText: string;
-    FSize: TSCRibbonItemSize;
+    FSize: TRibbonItemSize;
     FVisible: Boolean;
 
     FOnClick: TNotifyEvent;
 
     { 배치 결과 — 그리기와 히트 테스트가 공유한다. }
     FBounds: TRect;
-    FEffSize: TSCRibbonItemSize;
+    FEffSize: TRibbonItemSize;
     { 갤러리에서 맨 왼쪽에 보이는 선택지의 인덱스(▲▼ 로 움직인다). }
     FGalleryTop: Integer;
     procedure SetShortcutText(const AValue: string);
@@ -141,8 +141,8 @@ type
     procedure SetChoices(AValue: TStrings);
     procedure SetDescription(const AValue: string);
 
-    function  GetGroup: TSCRibbonGroup;
-    function  GetRibbon: TSCRibbon;
+    function  GetGroup: TRibbonGroup;
+    function  GetRibbon: TRibbon;
     procedure SetCaption(const AValue: string);
     procedure SetChecked(AValue: Boolean);
     procedure SetCommandName(const AValue: string);
@@ -152,8 +152,8 @@ type
     procedure SetEnabled(AValue: Boolean);
     procedure SetIconName(const AValue: string);
     procedure SetImageIndex(AValue: Integer);
-    procedure SetKind(AValue: TSCRibbonItemKind);
-    procedure SetSize(AValue: TSCRibbonItemSize);
+    procedure SetKind(AValue: TRibbonItemKind);
+    procedure SetSize(AValue: TRibbonItemSize);
     procedure SetVisible(AValue: Boolean);
     function  GetAction: TBasicAction;
     procedure SetAction(AValue: TBasicAction);
@@ -182,13 +182,13 @@ type
     function DisplayChecked: Boolean;
 
     /// <summary>이 아이템을 담은 그룹.</summary>
-    property Group: TSCRibbonGroup read GetGroup;
+    property Group: TRibbonGroup read GetGroup;
     /// <summary>이 아이템이 속한 리본.</summary>
-    property Ribbon: TSCRibbon read GetRibbon;
+    property Ribbon: TRibbon read GetRibbon;
     /// <summary>마지막 배치에서 이 아이템이 차지한 사각형(클라이언트 좌표).</summary>
     property Bounds: TRect read FBounds;
     /// <summary>축소를 거쳐 실제로 그려진 크기.</summary>
-    property EffectiveSize: TSCRibbonItemSize read FEffSize;
+    property EffectiveSize: TRibbonItemSize read FEffSize;
   published
     /// <summary>연결할 액션. 캡션·활성·표시·힌트·아이콘·체크가 액션을 따라가고, 누르면 실행된다.</summary>
     property Action: TBasicAction read GetAction write SetAction;
@@ -201,13 +201,13 @@ type
     /// <summary><c>rikGallery</c> 가 늘어놓을 선택지들.</summary>
     property Choices: TStrings read FChoices write SetChoices;
     /// <summary>
-    ///   연결할 명령 이름(<c>TSCCommandManager</c> 기준). 캡션·아이콘·활성·체크를 위임한다.
+    ///   연결할 명령 이름(<c>TCommandManager</c> 기준). 캡션·아이콘·활성·체크를 위임한다.
     /// </summary>
     /// <remarks>
     ///   주의: 명령을 연결해도 <see cref="OnClick"/> 은 <b>그대로 발생한다</b> — 명령은
     ///   <c>OnClick</c> 을 대신하는 것이 아니라 그 앞에 하나 더 놓이는 것이다.
     ///   같은 일을 두 번 시키지 않으려면 한쪽만 채운다
-    ///   (자세한 계약은 <see cref="TSCRibbon.ExecuteItem"/> 참조).
+    ///   (자세한 계약은 <see cref="TRibbon.ExecuteItem"/> 참조).
     /// </remarks>
     property CommandName: string read FCommandName write SetCommandName;
     /// <summary><c>rikControl</c> 일 때 얹을 컨트롤.</summary>
@@ -241,11 +241,11 @@ type
     /// <summary>Alt 로 탐색할 때 이 아이템에 배지로 뜨는 글자.</summary>
     property KeyTip: string read FKeyTip write SetKeyTip;
     /// <summary>아이템 종류.</summary>
-    property Kind: TSCRibbonItemKind read FKind write SetKind default rikButton;
+    property Kind: TRibbonItemKind read FKind write SetKind default rikButton;
     /// <summary>큰 툴팁 오른쪽에 적을 단축키 표기(예: <c>'Ctrl+V'</c>).</summary>
     property ShortcutText: string read FShortcutText write SetShortcutText;
     /// <summary>원하는 크기. 폭이 모자라면 리본이 더 낮출 수 있다.</summary>
-    property Size: TSCRibbonItemSize read FSize write SetSize default risMedium;
+    property Size: TRibbonItemSize read FSize write SetSize default risMedium;
     /// <summary>보이기 여부.</summary>
     property Visible: Boolean read FVisible write SetVisible default True;
 
@@ -253,16 +253,16 @@ type
     /// <remarks>
     ///   주의: <see cref="CommandName"/> 이 있어도 <b>건너뛰지 않는다</b> — "공통 동작 +
     ///   이 자리에서만 더 하는 일" 을 함께 쓸 수 있다
-    ///   (자세한 계약은 <see cref="TSCRibbon.ExecuteItem"/> 참조).
+    ///   (자세한 계약은 <see cref="TRibbon.ExecuteItem"/> 참조).
     /// </remarks>
     property OnClick: TNotifyEvent read FOnClick write FOnClick;
   end;
 
   /// <summary>그룹 안의 아이템 목록.</summary>
-  TSCRibbonItems = class(TSCOwnedCollection)
+  TRibbonItems = class(TSCOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCRibbonItem;
-    procedure SetItem(AIndex: Integer; AValue: TSCRibbonItem);
+    function  GetItem(AIndex: Integer): TRibbonItem;
+    procedure SetItem(AIndex: Integer; AValue: TRibbonItem);
   protected
     /// <summary>이 컬렉션을 품은 리본. 없으면 <c>nil</c>.</summary>
     /// <remarks>
@@ -272,7 +272,7 @@ type
     ///   알고 있으므로 항목 개수와 무관하게 리본을 찾을 수 있다.
     /// </remarks>
     /// <returns>소유 리본. 아직 붙지 않았으면 <c>nil</c>.</returns>
-    function  OwnerRibbon: TSCRibbon;
+    function  OwnerRibbon: TRibbon;
     procedure Notify(AItem: TCollectionItem; AAction: TCollectionNotification); override;
     procedure Update(AItem: TCollectionItem); override;
   public
@@ -280,28 +280,28 @@ type
 
     /// <summary>아이템을 하나 추가한다.</summary>
     /// <returns>추가된 아이템.</returns>
-    function Add: TSCRibbonItem;
+    function Add: TRibbonItem;
     /// <summary>캡션·아이콘·크기를 지정해 단추를 추가한다.</summary>
     /// <param name="ACaption">캡션.</param>
     /// <param name="AIconName">SVG 아이콘 이름.</param>
     /// <param name="ASize">원하는 크기.</param>
     /// <returns>추가된 아이템.</returns>
     function AddButton(const ACaption, AIconName: string;
-      ASize: TSCRibbonItemSize = risMedium): TSCRibbonItem;
+      ASize: TRibbonItemSize = risMedium): TRibbonItem;
     /// <summary>구분선을 추가한다.</summary>
     /// <returns>추가된 아이템.</returns>
-    function AddSeparator: TSCRibbonItem;
+    function AddSeparator: TRibbonItem;
 
     /// <summary>인덱스로 항목에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCRibbonItem read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TRibbonItem read GetItem write SetItem; default;
   end;
 
   /// <summary>탭 안의 명령 묶음. 캡션이 아래에 붙고, 폭이 모자라면 단계적으로 줄어든다.</summary>
-  TSCRibbonGroup = class(TCollectionItem)
+  TRibbonGroup = class(TCollectionItem)
   private
     FCaption: string;
     FIconName: string;
-    FItems: TSCRibbonItems;
+    FItems: TRibbonItems;
     FKeyTip: string;
     FShowLauncher: Boolean;
     FVisible: Boolean;
@@ -311,14 +311,14 @@ type
     { 배치 결과. }
     FBounds: TRect;
     FLauncherRect: TRect;
-    FState: TSCRibbonGroupState;
+    FState: TRibbonGroupState;
     procedure SetKeyTip(const AValue: string);
 
-    function  GetRibbon: TSCRibbon;
-    function  GetTab: TSCRibbonTab;
+    function  GetRibbon: TRibbon;
+    function  GetTab: TRibbonTab;
     procedure SetCaption(const AValue: string);
     procedure SetIconName(const AValue: string);
-    procedure SetItems(AValue: TSCRibbonItems);
+    procedure SetItems(AValue: TRibbonItems);
     procedure SetShowLauncher(AValue: Boolean);
     procedure SetVisible(AValue: Boolean);
   protected
@@ -330,20 +330,20 @@ type
     procedure Assign(ASource: TPersistent); override;
 
     /// <summary>이 그룹을 담은 탭.</summary>
-    property Tab: TSCRibbonTab read GetTab;
+    property Tab: TRibbonTab read GetTab;
     /// <summary>이 그룹이 속한 리본.</summary>
-    property Ribbon: TSCRibbon read GetRibbon;
+    property Ribbon: TRibbon read GetRibbon;
     /// <summary>마지막 배치에서 그룹이 차지한 사각형.</summary>
     property Bounds: TRect read FBounds;
     /// <summary>마지막 배치에서 정해진 축소 단계.</summary>
-    property State: TSCRibbonGroupState read FState;
+    property State: TRibbonGroupState read FState;
   published
     /// <summary>그룹 아래에 적히는 이름.</summary>
     property Caption: string read FCaption write SetCaption;
     /// <summary>접혔을 때(<c>rgsCollapsed</c>) 대표로 보여 줄 아이콘.</summary>
     property IconName: string read FIconName write SetIconName;
     /// <summary>하위 항목. 폼 디자이너의 컬렉션 편집기에서 편집합니다.</summary>
-    property Items: TSCRibbonItems read FItems write SetItems;
+    property Items: TRibbonItems read FItems write SetItems;
     /// <summary>Alt 탐색용 배지 글자.</summary>
     property KeyTip: string read FKeyTip write SetKeyTip;
     /// <summary>True 면 그룹 오른쪽 아래에 대화상자 런처(작은 화살표)를 그린다.</summary>
@@ -356,14 +356,14 @@ type
   end;
 
   /// <summary>탭 안의 그룹 목록.</summary>
-  TSCRibbonGroups = class(TSCOwnedCollection)
+  TRibbonGroups = class(TSCOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCRibbonGroup;
-    procedure SetItem(AIndex: Integer; AValue: TSCRibbonGroup);
+    function  GetItem(AIndex: Integer): TRibbonGroup;
+    procedure SetItem(AIndex: Integer; AValue: TRibbonGroup);
   protected
     /// <summary>이 컬렉션을 품은 리본. 없으면 <c>nil</c>.</summary>
     /// <returns>소유 리본. 아직 붙지 않았으면 <c>nil</c>.</returns>
-    function  OwnerRibbon: TSCRibbon;
+    function  OwnerRibbon: TRibbon;
     procedure Notify(AItem: TCollectionItem; AAction: TCollectionNotification); override;
     procedure Update(AItem: TCollectionItem); override;
   public
@@ -372,19 +372,19 @@ type
     /// <summary>그룹을 하나 추가한다.</summary>
     /// <param name="ACaption">그룹 이름.</param>
     /// <returns>추가된 그룹.</returns>
-    function Add(const ACaption: string = ''): TSCRibbonGroup;
+    function Add(const ACaption: string = ''): TRibbonGroup;
 
     /// <summary>인덱스로 항목에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCRibbonGroup read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TRibbonGroup read GetItem write SetItem; default;
   end;
 
   /// <summary>리본의 탭 하나.</summary>
-  TSCRibbonTab = class(TCollectionItem)
+  TRibbonTab = class(TCollectionItem)
   private
     FCaption: string;
     FContextColor: TColor;
     FContextName: string;
-    FGroups: TSCRibbonGroups;
+    FGroups: TRibbonGroups;
     FKeyTip: string;
     FVisible: Boolean;
 
@@ -392,11 +392,11 @@ type
     FTabRect: TRect;
     procedure SetKeyTip(const AValue: string);
 
-    function  GetRibbon: TSCRibbon;
+    function  GetRibbon: TRibbon;
     procedure SetCaption(const AValue: string);
     procedure SetContextColor(AValue: TColor);
     procedure SetContextName(const AValue: string);
-    procedure SetGroups(AValue: TSCRibbonGroups);
+    procedure SetGroups(AValue: TRibbonGroups);
     procedure SetVisible(AValue: Boolean);
   protected
     function GetDisplayName: string; override;
@@ -407,7 +407,7 @@ type
     procedure Assign(ASource: TPersistent); override;
 
     /// <summary>이 탭이 속한 리본.</summary>
-    property Ribbon: TSCRibbon read GetRibbon;
+    property Ribbon: TRibbon read GetRibbon;
     /// <summary>마지막 배치에서 탭 머리가 차지한 사각형.</summary>
     property TabRect: TRect read FTabRect;
   published
@@ -425,7 +425,7 @@ type
     /// <summary>컨텍스트 띠의 색. <c>clNone</c> 이면 테마 강조색.</summary>
     property ContextColor: TColor read FContextColor write SetContextColor default clNone;
     /// <summary>이 탭의 그룹들.</summary>
-    property Groups: TSCRibbonGroups read FGroups write SetGroups;
+    property Groups: TRibbonGroups read FGroups write SetGroups;
     /// <summary>Alt 탐색용 배지 글자.</summary>
     property KeyTip: string read FKeyTip write SetKeyTip;
     /// <summary>보이기 여부. 컨텍스트 탭은 이 값으로 나타났다 사라진다.</summary>
@@ -433,14 +433,14 @@ type
   end;
 
   /// <summary>리본의 탭 목록.</summary>
-  TSCRibbonTabs = class(TSCOwnedCollection)
+  TRibbonTabs = class(TSCOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCRibbonTab;
-    procedure SetItem(AIndex: Integer; AValue: TSCRibbonTab);
+    function  GetItem(AIndex: Integer): TRibbonTab;
+    procedure SetItem(AIndex: Integer; AValue: TRibbonTab);
   protected
     /// <summary>이 컬렉션을 품은 리본. 없으면 <c>nil</c>.</summary>
     /// <returns>소유 리본. 아직 붙지 않았으면 <c>nil</c>.</returns>
-    function  OwnerRibbon: TSCRibbon;
+    function  OwnerRibbon: TRibbon;
     procedure Notify(AItem: TCollectionItem; AAction: TCollectionNotification); override;
     procedure Update(AItem: TCollectionItem); override;
   public
@@ -449,10 +449,10 @@ type
     /// <summary>탭을 하나 추가한다.</summary>
     /// <param name="ACaption">탭 이름.</param>
     /// <returns>추가된 탭.</returns>
-    function Add(const ACaption: string = ''): TSCRibbonTab;
+    function Add(const ACaption: string = ''): TRibbonTab;
 
     /// <summary>인덱스로 항목에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCRibbonTab read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TRibbonTab read GetItem write SetItem; default;
   end;
 
   /// <summary>
@@ -470,23 +470,23 @@ type
   ///   탭 줄·그룹 영역·컨텍스트 띠가 켜지고 꺼짐에 따라 필요한 높이가 달라진다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCRibbon = class(TSCCustomControl, ISCAccessible)
+  TRibbon = class(TSCCustomControl, ISCAccessible)
   private
     FActiveTabIndex: Integer;
     FApplicationCaption: string;
-    FBackstage: TSCBackstage;
+    FBackstage: TBackstage;
     FGroupHeight: Integer;
     FImages: TSCImageList;
     FMinimized: Boolean;
-    FQuickAccess: TSCRibbonItems;
+    FQuickAccess: TRibbonItems;
     FShowApplicationButton: Boolean;
     FShowQuickAccess: Boolean;
-    FTabs: TSCRibbonTabs;
+    FTabs: TRibbonTabs;
 
     FOnApplicationClick: TNotifyEvent;
-    FOnGroupLauncherClick: TSCRibbonGroupEvent;
-    FOnItemClick: TSCRibbonItemEvent;
-    FOnItemDropdown: TSCRibbonItemEvent;
+    FOnGroupLauncherClick: TRibbonGroupEvent;
+    FOnItemClick: TRibbonItemEvent;
+    FOnItemDropdown: TRibbonItemEvent;
     FOnTabChange: TNotifyEvent;
 
     { 배치 결과 — 그리기·히트 테스트가 공유한다. }
@@ -500,15 +500,15 @@ type
     FTabStripRect: TRect;
 
     { 상호작용 상태. }
-    FHotGroup: TSCRibbonGroup;
-    FHotItem: TSCRibbonItem;
+    FHotGroup: TRibbonGroup;
+    FHotItem: TRibbonItem;
     FHotTab: Integer;
-    FPressedItem: TSCRibbonItem;
+    FPressedItem: TRibbonItem;
     { 주의: 키보드 포커스가 앉은 아이템. nil 이면 <b>탭 줄</b>에 있다(리본에 포커스가 있는 동안).
       hot(마우스)과 <b>따로</b> 둔다 — 마우스가 지나가도 키보드 자리는 움직이지 않아야 한다. }
-    FKeyItem: TSCRibbonItem;
+    FKeyItem: TRibbonItem;
     { ExecuteItem 이 지금 돌리고 있는 항목. 콜백이 그 항목을 지우면 ItemRemoved 가 nil 로 내린다. }
-    FExecutingItem: TSCRibbonItem;
+    FExecutingItem: TRibbonItem;
     { 마지막 마우스 자리 — 갤러리 단추처럼 '아이템 안의 어느 조각'을 강조할 때 쓴다. }
     FMouseX: Integer;
     FMouseY: Integer;
@@ -519,7 +519,7 @@ type
     { 주의: 키팁 2단계 — Alt→탭 글자를 받으면 그 탭으로 '들어가서' 다음 글자를
       아이템 키팁으로 해석한다. -1 이면 1단계(탭 선택 단계). }
     FKeyTipTab: Integer;
-    FKeyTipStage: TSCRibbonKeyTipStage;
+    FKeyTipStage: TRibbonKeyTipStage;
     { 접힌 리본에서 탭을 눌러 잠시만 펼친 상태. 실행하거나 밖을 누르면 도로 접힌다. }
     FTempExpanded: Boolean;
     { 잠시 펼치느라 Align 을 alNone 으로 바꿔 두었는지(되돌릴 때 필요). }
@@ -530,18 +530,18 @@ type
     procedure CMMouseLeave(var AMessage: TMessage); message CM_MOUSELEAVE;
     procedure CMDialogChar(var AMsg: TCMDialogChar); message CM_DIALOGCHAR;
 
-    function  GetActiveTab: TSCRibbonTab;
+    function  GetActiveTab: TRibbonTab;
     procedure SetActiveTabIndex(AValue: Integer);
     procedure SetApplicationCaption(const AValue: string);
     function  DisplayApplicationCaption: string;
-    procedure SetBackstage(AValue: TSCBackstage);
+    procedure SetBackstage(AValue: TBackstage);
     procedure SetGroupHeight(AValue: Integer);
     procedure SetImages(AValue: TSCImageList);
     procedure SetMinimized(AValue: Boolean);
-    procedure SetQuickAccess(AValue: TSCRibbonItems);
+    procedure SetQuickAccess(AValue: TRibbonItems);
     procedure SetShowApplicationButton(AValue: Boolean);
     procedure SetShowQuickAccess(AValue: Boolean);
-    procedure SetTabs(AValue: TSCRibbonTabs);
+    procedure SetTabs(AValue: TRibbonTabs);
 
     function  ScF(AValue: Single): Single;
 
@@ -555,14 +555,14 @@ type
     ///   <c>FHotItem.Kind</c> 를 읽었다. <c>Assigned</c> 는 해제된 포인터를 걸러내지 못한다.
     /// </remarks>
     /// <param name="AItem">해제되는 아이템.</param>
-    procedure ItemRemoved(AItem: TSCRibbonItem); virtual;
+    procedure ItemRemoved(AItem: TRibbonItem); virtual;
     /// <summary>그룹이 해제되기 직전에 컬렉션이 부른다 — 그것을 가리키던 상태를 끊는다.</summary>
     /// <param name="AGroup">해제되는 그룹.</param>
-    procedure GroupRemoved(AGroup: TSCRibbonGroup); virtual;
+    procedure GroupRemoved(AGroup: TRibbonGroup); virtual;
     /// <summary>탭 목록이 바뀐 뒤 활성 탭 번호를 범위 안으로 되돌린다.</summary>
     /// <remarks>
     ///   주의: 탭을 지우면 <c>FActiveTabIndex</c> 가 범위를 벗어난 채 남아
-    ///   <see cref="TSCRibbon.ActiveTab"/> 이 <c>nil</c> 이 됐다 — AV 는 나지 않지만
+    ///   <see cref="TRibbon.ActiveTab"/> 이 <c>nil</c> 이 됐다 — AV 는 나지 않지만
     ///   <b>리본 본문이 통째로 비었다</b>. 세터는 clamp 하는데 삭제 경로가 세터를
     ///   거치지 않는 것이 원인이었다.
     /// </remarks>
@@ -577,9 +577,9 @@ type
     ///   얹은 컨트롤을 숨긴다.
     /// </summary>
     procedure HideInactiveItems;
-    function  MeasureGroup(AGroup: TSCRibbonGroup; AState: TSCRibbonGroupState): Integer;
-    procedure PlaceGroupItems(AGroup: TSCRibbonGroup; const ARect: TRect);
-    function  MeasureItem(AItem: TSCRibbonItem; ASize: TSCRibbonItemSize): Integer;
+    function  MeasureGroup(AGroup: TRibbonGroup; AState: TRibbonGroupState): Integer;
+    procedure PlaceGroupItems(AGroup: TRibbonGroup; const ARect: TRect);
+    function  MeasureItem(AItem: TRibbonItem; ASize: TRibbonItemSize): Integer;
     function  HasContextTabs: Boolean;
 
     { --- 렌더 --- }
@@ -587,13 +587,13 @@ type
     procedure PaintContextBand;
     procedure PaintQuickAccess;
     procedure PaintGroupArea;
-    procedure PaintGroup(AGroup: TSCRibbonGroup);
-    procedure PaintItem(AItem: TSCRibbonItem; AGroup: TSCRibbonGroup);
+    procedure PaintGroup(AGroup: TRibbonGroup);
+    procedure PaintItem(AItem: TRibbonItem; AGroup: TRibbonGroup);
     procedure PaintKeyTip(const ARect: TRect; const AText: string;
-      AStage: TSCRibbonKeyTipStage);
+      AStage: TRibbonKeyTipStage);
 
     { --- 동작 --- }
-    function  BuildItemHint(AItem: TSCRibbonItem): string;
+    function  BuildItemHint(AItem: TRibbonItem): string;
     /// <summary>
     ///   접힌 리본을 <b>본문 위에 떠 있는 판으로</b> 잠시 펼친다(Office 관례).
     /// </summary>
@@ -610,7 +610,7 @@ type
     ///   그 중간 상태를 이미 화면에 올린다. DWM 합성 타이밍에 따라 올라가기도 하고 아니기도
     ///   해서 <b>어떤 때는 깜빡이고 어떤 때는 안 깜빡였다</b>.
     ///   그래서 중간 프레임이 <b>생기지 않게</b> 막고, 끝난 뒤 한 번만 그린다
-    ///   (<c>TSCErdViewer</c>·<c>TSCPageControl</c> 이 쓰는 것과 같은 관용구).
+    ///   (<c>TSCErdViewer</c>·<c>TPageControl</c> 이 쓰는 것과 같은 관용구).
     /// </remarks>
     procedure BeginLayoutFreeze;
     /// <summary>재도색을 다시 켜고 부모·형제를 한 번에 동기 재도색한다.</summary>
@@ -623,10 +623,10 @@ type
     /// <summary>아이템 하나를 실행한다 — 명령·아이템 이벤트·리본 이벤트를 <b>모두</b> 부른다.</summary>
     /// <remarks>
     ///   <para>주의: <b>실행 통로는 셋이고 서로를 막지 않는다.</b> 순서는 아래와 같다.</para>
-    ///   <para>1. <see cref="TSCRibbonItem.CommandName"/> 이 가리키는 명령 —
+    ///   <para>1. <see cref="TRibbonItem.CommandName"/> 이 가리키는 명령 —
     ///   앱 전역에서 뜻이 같은 동작.<br/>
-    ///   2. <see cref="TSCRibbonItem.OnClick"/> — <b>이 아이템에만</b> 있는 처리.<br/>
-    ///   3. <see cref="TSCRibbon.OnItemClick"/> — 어느 아이템이 눌렸든 지나가는 자리
+    ///   2. <see cref="TRibbonItem.OnClick"/> — <b>이 아이템에만</b> 있는 처리.<br/>
+    ///   3. <see cref="TRibbon.OnItemClick"/> — 어느 아이템이 눌렸든 지나가는 자리
     ///   (로깅·통계 등).</para>
     ///   <para>주의: <b>명령이 붙어 있어도 <c>OnClick</c> 을 건너뛰지 않는다.</b> 건너뛰면
     ///   <c>CommandName</c> 을 채우는 순간 <c>OnClick</c> 이 <b>조용히 죽은 코드</b>가 된다 —
@@ -646,13 +646,13 @@ type
     ///   화면에 없는 것에 포커스가 가면 <b>어디에 있는지 알 수 없게 된다.</b>
     /// </remarks>
     /// <returns>화면 순서(그룹 → 아이템)대로 늘어놓은 배열. 없으면 빈 배열.</returns>
-    function  KeyItems: TArray<TSCRibbonItem>;
+    function  KeyItems: TArray<TRibbonItem>;
     /// <summary>키보드 자리를 <paramref name="ADelta"/> 만큼 옮긴다.</summary>
     /// <param name="ADelta">+1 다음, -1 이전.</param>
     procedure MoveKeyItem(ADelta: Integer);
     /// <summary>키보드 자리를 지정 아이템으로 옮기고 다시 그린다.</summary>
     /// <param name="AItem">앉힐 아이템. <c>nil</c> 이면 탭 줄로 올라간다.</param>
-    procedure SetKeyItem(AItem: TSCRibbonItem);
+    procedure SetKeyItem(AItem: TRibbonItem);
     /// <summary>좌표 없이 아이템을 활성화한다 — 키보드·접근성이 쓰는 기본 동작.</summary>
     /// <remarks>
     ///   주의: 마우스는 <b>아이템 안 어디를</b> 눌렀는지까지 보고 갈라지지만(갤러리 칸,
@@ -661,23 +661,23 @@ type
     ///   펼침을 명시적으로 원하면 Alt+↓ 또는 F4 를 쓴다.
     /// </remarks>
     /// <param name="AItem">활성화할 아이템. <c>nil</c> 이거나 비활성이면 아무 일도 없다.</param>
-    procedure ActivateItem(AItem: TSCRibbonItem);
-    procedure ExecuteItem(AItem: TSCRibbonItem);
-    function  GalleryCellAt(AItem: TSCRibbonItem; AX: Integer): Integer;
+    procedure ActivateItem(AItem: TRibbonItem);
+    procedure ExecuteItem(AItem: TRibbonItem);
+    function  GalleryCellAt(AItem: TRibbonItem; AX: Integer): Integer;
     /// <summary>
     ///   갤러리 오른쪽 단추 띠(▲▼⌄)가 차지하는 영역. 갤러리가 아니면 빈 사각형.
     /// </summary>
-    function  GalleryButtonStrip(AItem: TSCRibbonItem): TRect;
+    function  GalleryButtonStrip(AItem: TRibbonItem): TRect;
     /// <summary>
     ///   좌표가 갤러리의 어느 단추 위인지. 0=위로, 1=아래로, 2=펼침, -1=아님.
     /// </summary>
-    function  GalleryButtonAt(AItem: TSCRibbonItem; AX, AY: Integer): Integer;
+    function  GalleryButtonAt(AItem: TRibbonItem; AX, AY: Integer): Integer;
     /// <summary>갤러리를 좌우로 굴린다(칸 하나씩).</summary>
     /// <param name="AItem">대상 갤러리 아이템.</param>
     /// <param name="ADelta">-1=왼쪽, +1=오른쪽.</param>
-    procedure ScrollGallery(AItem: TSCRibbonItem; ADelta: Integer);
-    procedure ShowGalleryDropdown(AItem: TSCRibbonItem);
-    procedure ShowGroupDropdown(AGroup: TSCRibbonGroup);
+    procedure ScrollGallery(AItem: TRibbonItem; ADelta: Integer);
+    procedure ShowGalleryDropdown(AItem: TRibbonItem);
+    procedure ShowGroupDropdown(AGroup: TRibbonGroup);
     /// <summary>QAT 오른쪽 끝 '사용자 지정' 메뉴를 펼친다.</summary>
     procedure ShowQuickAccessMenu;
     /// <summary>
@@ -692,7 +692,7 @@ type
     ///   아이템의 드롭다운을 펼친다. <c>DropdownMenu</c> → <c>Choices</c> →
     ///   <c>OnItemDropdown</c> 순으로 찾아 첫 번째로 있는 것을 쓴다.
     /// </summary>
-    procedure ShowItemDropdown(AItem: TSCRibbonItem);
+    procedure ShowItemDropdown(AItem: TRibbonItem);
     /// <summary>
     ///   split 단추에서 <b>화살표 쪽</b>이 차지하는 영역. split 이 아니면 빈 사각형.
     /// </summary>
@@ -700,13 +700,13 @@ type
     ///   주의: 큰 단추는 아래 띠, 작은/보통 단추는 오른쪽 띠다 — Office 와 같다.
     ///   본문과 화살표가 서로 다른 동작을 하므로 두 영역은 반드시 나뉘어야 한다.
     /// </remarks>
-    function  SplitArrowRect(AItem: TSCRibbonItem): TRect;
+    function  SplitArrowRect(AItem: TRibbonItem): TRect;
 
     { --- UIA(접근성) 보조 --- }
     /// <summary>UIA 요소 Id 로 아이템을 되찾는다. 못 찾으면 nil.</summary>
-    function  UIAItemById(AId: Integer): TSCRibbonItem;
+    function  UIAItemById(AId: Integer): TRibbonItem;
     /// <summary>UIA 요소 Id 로 (접힌) 그룹을 되찾는다. 못 찾으면 nil.</summary>
-    function  UIAGroupById(AId: Integer): TSCRibbonGroup;
+    function  UIAGroupById(AId: Integer): TRibbonGroup;
     /// <summary>클라이언트 사각형을 화면 좌표로 옮긴다(UIA 는 화면 좌표를 쓴다).</summary>
     function  UIAScreenRect(const ARect: TRect): TRect;
     function  IsQuickAccessStored: Boolean;
@@ -734,7 +734,7 @@ type
     ///   주의: <c>ChangeScale</c> 도 이 훅을 거치므로 DPI 변경까지 함께 덮인다.
     /// </remarks>
     procedure MetricsChanged; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>
     ///   키보드로 리본을 훑고 실행한다 — ←/→ 이동, ↓ 진입, ↑·Esc 복귀, Enter/Space 실행.
     /// </summary>
@@ -764,7 +764,7 @@ type
     ///   <b>어떤 글자인지 이미 아는 사람만</b> 쓸 수 있고, 배울 방법이 없다.
     ///   <para>리본이 포커스를 가지므로(<see cref="KeyDown"/>) 자기 포커스일 때는
     ///   스스로 받는다. <b>포커스가 다른 컨트롤에 있을 때까지</b> 잡으려면
-    ///   여전히 <see cref="TSCRibbonForm"/> 이 필요하다 — Alt 는 포커스를 가진 창에만 간다.</para>
+    ///   여전히 <see cref="TRibbonForm"/> 이 필요하다 — Alt 는 포커스를 가진 창에만 간다.</para>
     /// </remarks>
     /// <param name="AKey">떼어진 가상 키 코드.</param>
     /// <param name="AShift">보조 키 상태.</param>
@@ -795,7 +795,7 @@ type
     /// <param name="AX">클라이언트 X.</param>
     /// <param name="AY">클라이언트 Y.</param>
     /// <returns>찾은 아이템. 없으면 nil.</returns>
-    function ItemAt(AX, AY: Integer): TSCRibbonItem;
+    function ItemAt(AX, AY: Integer): TRibbonItem;
     /// <summary>좌표 위의 탭 인덱스를 찾는다.</summary>
     /// <param name="AX">클라이언트 X.</param>
     /// <param name="AY">클라이언트 Y.</param>
@@ -804,7 +804,7 @@ type
 
     /// <summary>
     ///   키팁 1단계를 시작한다 — 탭 글자 배지만 보인다. 보통 호스트 폼이
-    ///   Alt 키를 뗀 순간 호출한다(<see cref="TSCRibbonForm"/> 이 이미 한다).
+    ///   Alt 키를 뗀 순간 호출한다(<see cref="TRibbonForm"/> 이 이미 한다).
     /// </summary>
     procedure BeginKeyTips;
     /// <summary>키팁을 끝낸다(배지를 거둔다).</summary>
@@ -816,14 +816,14 @@ type
     /// </summary>
     /// <param name="AItem">원본 아이템. 속성만 복사되며 원본은 그대로 둔다.</param>
     /// <returns>새로 만든 QAT 아이템. 이미 있었으면 그 아이템.</returns>
-    function AddToQuickAccess(AItem: TSCRibbonItem): TSCRibbonItem;
+    function AddToQuickAccess(AItem: TRibbonItem): TRibbonItem;
     /// <summary>빠른 실행 도구 모음에서 아이템을 뺀다.</summary>
     /// <param name="AItem">QAT 안의 아이템. 다른 곳의 아이템이면 무시한다.</param>
-    procedure RemoveFromQuickAccess(AItem: TSCRibbonItem);
+    procedure RemoveFromQuickAccess(AItem: TRibbonItem);
     /// <summary>이 아이템과 같은 것이 이미 QAT 에 있는지.</summary>
     /// <param name="AItem">확인할 아이템.</param>
     /// <returns>있으면 그 QAT 아이템, 없으면 nil.</returns>
-    function FindInQuickAccess(AItem: TSCRibbonItem): TSCRibbonItem;
+    function FindInQuickAccess(AItem: TRibbonItem): TRibbonItem;
 
     { ISCAccessible — 화면 리더·UI 자동화에 탭>그룹>아이템 3계층을 그대로 노출한다. }
     function  UIARole: TSCUIARole;
@@ -858,9 +858,9 @@ type
     function ProcessKeyTip(AChar: Char): Boolean;
 
     /// <summary>지금 보이는 탭.</summary>
-    property ActiveTab: TSCRibbonTab read GetActiveTab;
+    property ActiveTab: TRibbonTab read GetActiveTab;
     /// <summary>지금 키팁 단계.</summary>
-    property KeyTipStage: TSCRibbonKeyTipStage read FKeyTipStage;
+    property KeyTipStage: TRibbonKeyTipStage read FKeyTipStage;
   published
     /// <summary>보이는 탭의 인덱스.</summary>
     property ActiveTabIndex: Integer read FActiveTabIndex write SetActiveTabIndex default 0;
@@ -874,7 +874,7 @@ type
     ///   파일 단추를 눌렀을 때 펼칠 백스테이지. 지정하지 않으면
     ///   <see cref="OnApplicationClick"/> 만 발생한다.
     /// </summary>
-    property Backstage: TSCBackstage read FBackstage write SetBackstage;
+    property Backstage: TBackstage read FBackstage write SetBackstage;
     /// <summary>그룹 영역의 높이(96DPI 논리값). 기본 92.</summary>
     property GroupHeight: Integer read FGroupHeight write SetGroupHeight default 92;
     /// <summary>아이템이 <c>ImageIndex</c> 로 참조할 이미지 목록.</summary>
@@ -882,31 +882,31 @@ type
     /// <summary>True 면 탭 줄만 남기고 그룹 영역을 접는다.</summary>
     property Minimized: Boolean read FMinimized write SetMinimized default False;
     /// <summary>빠른 실행 도구 모음에 놓을 아이템들.</summary>
-    property QuickAccess: TSCRibbonItems read FQuickAccess write SetQuickAccess stored IsQuickAccessStored;
+    property QuickAccess: TRibbonItems read FQuickAccess write SetQuickAccess stored IsQuickAccessStored;
     /// <summary>True(기본)면 왼쪽 위에 애플리케이션 단추를 그린다.</summary>
     property ShowApplicationButton: Boolean read FShowApplicationButton
       write SetShowApplicationButton default True;
     /// <summary>True(기본)면 빠른 실행 도구 모음을 그린다.</summary>
     property ShowQuickAccess: Boolean read FShowQuickAccess write SetShowQuickAccess default True;
     /// <summary>탭 목록.</summary>
-    property Tabs: TSCRibbonTabs read FTabs write SetTabs stored IsTabsStored;
+    property Tabs: TRibbonTabs read FTabs write SetTabs stored IsTabsStored;
 
     /// <summary>애플리케이션 단추를 눌렀을 때(백스테이지를 여는 자리).</summary>
     property OnApplicationClick: TNotifyEvent read FOnApplicationClick write FOnApplicationClick;
     /// <summary>어느 그룹이든 대화상자 런처를 눌렀을 때.</summary>
-    property OnGroupLauncherClick: TSCRibbonGroupEvent read FOnGroupLauncherClick
+    property OnGroupLauncherClick: TRibbonGroupEvent read FOnGroupLauncherClick
       write FOnGroupLauncherClick;
     /// <summary>어느 아이템이든 눌렸을 때 — 아이템의 명령·<c>OnClick</c> 이 <b>모두 끝난 뒤</b>.</summary>
     /// <remarks>
     ///   주의: 아이템별 처리가 아니라 <b>지나가는 자리</b>다(로깅·통계·상태표시줄 갱신).
-    ///   아이템 하나에만 있는 동작은 <see cref="TSCRibbonItem.OnClick"/> 에 둔다.
+    ///   아이템 하나에만 있는 동작은 <see cref="TRibbonItem.OnClick"/> 에 둔다.
     /// </remarks>
-    property OnItemClick: TSCRibbonItemEvent read FOnItemClick write FOnItemClick;
+    property OnItemClick: TRibbonItemEvent read FOnItemClick write FOnItemClick;
     /// <summary>
     ///   드롭다운/split 아이템의 화살표를 눌렀을 때. <c>DropdownMenu</c> 도
     ///   <c>Choices</c> 도 없을 때만 발생하므로, 메뉴를 그때그때 만들어 띄우는 자리다.
     /// </summary>
-    property OnItemDropdown: TSCRibbonItemEvent read FOnItemDropdown write FOnItemDropdown;
+    property OnItemDropdown: TRibbonItemEvent read FOnItemDropdown write FOnItemDropdown;
     /// <summary>보이는 탭이 바뀌었을 때.</summary>
     property OnTabChange: TNotifyEvent read FOnTabChange write FOnTabChange;
 
@@ -929,15 +929,15 @@ type
   /// </summary>
   /// <remarks>
   ///   <para>OS 캡션을 지우고 클라이언트 영역에 캡션을 그리는 일은 이미
-  ///   <see cref="TSCFramelessForm"/> 이 하고 있다 — 여기서 다시 만들지 않는다.
+  ///   <see cref="TFramelessForm"/> 이 하고 있다 — 여기서 다시 만들지 않는다.
   ///   QAT 는 캡션바가 이미 제공하는 <b>호스트 버튼</b>(<c>CaptionButtons</c>)으로
   ///   옮겨 그린다. 리본 자신의 QAT 줄은 꺼서 한 줄(약 26px)을 돌려받는다.</para>
   ///   <para>주의: NC 영역에 D2D 캡션을 그리는 <see cref="TSCForm"/> 방식으로는 이 모양을
   ///   낼 수 없다 — Win11 DWM 이 그 위를 덮는다. 그래서 조상을 프레임리스로 잡는다.</para>
   /// </remarks>
-  TSCRibbonCaptionForm = class(TSCFramelessForm)
+  TRibbonCaptionForm = class(TFramelessForm)
   private
-    FRibbon: TSCRibbon;
+    FRibbon: TRibbon;
 
     /// <summary>QAT 아이템을 캡션 호스트 버튼으로 옮겨 담는다.</summary>
     procedure SyncQuickAccessToCaption;
@@ -954,15 +954,15 @@ type
     procedure RefreshMergedCaption;
 
     /// <summary>이 폼이 소유한 리본.</summary>
-    property Ribbon: TSCRibbon read FRibbon;
+    property Ribbon: TRibbon read FRibbon;
   end;
 
   /// <summary>
   ///   리본을 캡션 자리까지 끌어올린 폼. 리본 탭이 제목 표시줄과 한 줄로 합쳐집니다.
   /// </summary>
-  TSCRibbonForm = class(TSCForm)
+  TRibbonForm = class(TSCForm)
   private
-    FRibbon: TSCRibbon;
+    FRibbon: TRibbon;
     { 주의: Alt 를 '단독으로' 눌렀다 떼었는지. Alt+H 처럼 조합이면 False 가 되어
       Alt 를 떼는 순간 키팁이 꺼지는 일이 없다. }
     FAltAlone: Boolean;
@@ -977,7 +977,7 @@ type
     constructor CreateNew(AOwner: TComponent; ADummy: Integer = 0); override;
 
     /// <summary>이 폼이 소유한 리본.</summary>
-    property Ribbon: TSCRibbon read FRibbon;
+    property Ribbon: TRibbon read FRibbon;
   end;
 
 implementation
@@ -1000,7 +1000,7 @@ uses
 var
   { 주의: 잠시 펼쳐 떠 있는 리본. 마우스 훅이 '어느 리본을 접어야 하는지' 알려면 필요하다.
     떠 있을 수 있는 리본은 한 번에 하나뿐이라 단일 변수로 충분하다. }
-  GFloatingRibbon: TSCRibbon = nil;
+  GFloatingRibbon: TRibbon = nil;
   { 훅은 떠 있는 동안에만 건다 — 상시 훅은 비용이 크다(SCHintWindow 와 같은 판단). }
   GRibbonMouseHook: HHOOK = 0;
 
@@ -1044,8 +1044,8 @@ const
 
 { 마우스 훅 헬퍼 — 구현은 BeginTempExpand 곁에 두었으나 Destroy·SetMinimized 가
   그보다 먼저 나오므로 여기서 미리 알린다. }
-procedure InstallRibbonMouseHook(ARibbon: TSCRibbon); forward;
-procedure RemoveRibbonMouseHook(ARibbon: TSCRibbon); forward;
+procedure InstallRibbonMouseHook(ARibbon: TRibbon); forward;
+procedure RemoveRibbonMouseHook(ARibbon: TRibbon); forward;
 
 /// <summary>
 ///   큰 단추의 캡션을 두 줄로 나눈다. 나눌 자리가 없으면 한 줄로 둔다.
@@ -1098,11 +1098,11 @@ begin
     Exit;
   end;
 
-  Result := TSCCommandManager.Instance.Get(AName);
+  Result := TCommandManager.Instance.Get(AName);
 end;
 
-{$REGION 'TSCRibbonItem'}
-procedure TSCRibbonItem.SetShortcutText(const AValue: string);
+{$REGION 'TRibbonItem'}
+procedure TRibbonItem.SetShortcutText(const AValue: string);
 begin
   if FShortcutText <> AValue then
   begin
@@ -1113,7 +1113,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonItem.SetKeyTip(const AValue: string);
+procedure TRibbonItem.SetKeyTip(const AValue: string);
 begin
   if FKeyTip <> AValue then
   begin
@@ -1124,7 +1124,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonItem.SetHint(const AValue: string);
+procedure TRibbonItem.SetHint(const AValue: string);
 begin
   if FHint <> AValue then
   begin
@@ -1135,7 +1135,7 @@ begin
   end;
 end;
 
-constructor TSCRibbonItem.Create(ACollection: TCollection);
+constructor TRibbonItem.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
 
@@ -1152,7 +1152,7 @@ begin
   FChoices := LChoices;
 end;
 
-destructor TSCRibbonItem.Destroy;
+destructor TRibbonItem.Destroy;
 begin
   FreeAndNil(FActionLink);
   FreeAndNil(FChoices);
@@ -1160,12 +1160,12 @@ begin
   inherited Destroy;
 end;
 
-procedure TSCRibbonItem.ChoicesChanged(ASender: TObject);
+procedure TRibbonItem.ChoicesChanged(ASender: TObject);
 begin
   Changed(False);
 end;
 
-procedure TSCRibbonItem.SetChoiceIndex(AValue: Integer);
+procedure TRibbonItem.SetChoiceIndex(AValue: Integer);
 begin
   var LClamped := AValue;
 
@@ -1181,12 +1181,12 @@ begin
   end;
 end;
 
-procedure TSCRibbonItem.SetChoices(AValue: TStrings);
+procedure TRibbonItem.SetChoices(AValue: TStrings);
 begin
   FChoices.Assign(AValue);
 end;
 
-procedure TSCRibbonItem.SetDescription(const AValue: string);
+procedure TRibbonItem.SetDescription(const AValue: string);
 begin
   if FDescription <> AValue then
   begin
@@ -1195,15 +1195,15 @@ begin
   end;
 end;
 
-procedure TSCRibbonItem.Assign(ASource: TPersistent);
+procedure TRibbonItem.Assign(ASource: TPersistent);
 begin
-  if not (ASource is TSCRibbonItem) then
+  if not (ASource is TRibbonItem) then
   begin
     inherited Assign(ASource);
     Exit;
   end;
 
-  var LSrc := TSCRibbonItem(ASource);
+  var LSrc := TRibbonItem(ASource);
 
   FCaption := LSrc.FCaption;
   FChecked := LSrc.FChecked;
@@ -1225,7 +1225,7 @@ begin
   Changed(False);
 end;
 
-function TSCRibbonItem.GetDisplayName: string;
+function TRibbonItem.GetDisplayName: string;
 begin
   Result := DisplayCaption;
 
@@ -1235,22 +1235,22 @@ begin
   end;
 end;
 
-function TSCRibbonItem.GetGroup: TSCRibbonGroup;
+function TRibbonItem.GetGroup: TRibbonGroup;
 begin
   Result := nil;
 
-  if (Collection <> nil) and (Collection.Owner is TSCRibbonGroup) then
+  if (Collection <> nil) and (Collection.Owner is TRibbonGroup) then
   begin
-    Result := TSCRibbonGroup(Collection.Owner);
+    Result := TRibbonGroup(Collection.Owner);
   end;
 end;
 
-function TSCRibbonItem.GetRibbon: TSCRibbon;
+function TRibbonItem.GetRibbon: TRibbon;
 begin
   { QAT 아이템은 리본이 직접 소유하고, 그룹 아이템은 그룹을 거쳐 올라간다. }
-  if (Collection <> nil) and (Collection.Owner is TSCRibbon) then
+  if (Collection <> nil) and (Collection.Owner is TRibbon) then
   begin
-    Result := TSCRibbon(Collection.Owner);
+    Result := TRibbon(Collection.Owner);
     Exit;
   end;
 
@@ -1265,7 +1265,7 @@ begin
   end;
 end;
 
-function TSCRibbonItem.DisplayCaption: string;
+function TRibbonItem.DisplayCaption: string;
 begin
   if FCaption <> '' then
   begin
@@ -1284,7 +1284,7 @@ begin
   end;
 end;
 
-function TSCRibbonItem.DisplayIcon: string;
+function TRibbonItem.DisplayIcon: string;
 begin
   if FIconName <> '' then
   begin
@@ -1303,7 +1303,7 @@ begin
   end;
 end;
 
-function TSCRibbonItem.DisplayEnabled: Boolean;
+function TRibbonItem.DisplayEnabled: Boolean;
 begin
   Result := FEnabled;
 
@@ -1319,7 +1319,7 @@ begin
   end;
 end;
 
-function TSCRibbonItem.DisplayChecked: Boolean;
+function TRibbonItem.DisplayChecked: Boolean;
 begin
   var LCmd := FindCommand(FCommandName);
 
@@ -1333,7 +1333,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonItem.SetCaption(const AValue: string);
+procedure TRibbonItem.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -1342,7 +1342,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonItem.SetChecked(AValue: Boolean);
+procedure TRibbonItem.SetChecked(AValue: Boolean);
 begin
   if FChecked <> AValue then
   begin
@@ -1351,7 +1351,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonItem.SetCommandName(const AValue: string);
+procedure TRibbonItem.SetCommandName(const AValue: string);
 begin
   if FCommandName <> AValue then
   begin
@@ -1360,7 +1360,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonItem.SetControl(AValue: TControl);
+procedure TRibbonItem.SetControl(AValue: TControl);
 begin
   if FControl = AValue then
   begin
@@ -1384,7 +1384,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCRibbonItem.SetDropdownMenu(AValue: TSCPopupMenu);
+procedure TRibbonItem.SetDropdownMenu(AValue: TSCPopupMenu);
 begin
   if FDropdownMenu = AValue then
   begin
@@ -1402,7 +1402,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonItem.SetControlWidth(AValue: Integer);
+procedure TRibbonItem.SetControlWidth(AValue: Integer);
 begin
   var LClamped := Max(0, AValue);
 
@@ -1413,7 +1413,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonItem.SetEnabled(AValue: Boolean);
+procedure TRibbonItem.SetEnabled(AValue: Boolean);
 begin
   if FEnabled <> AValue then
   begin
@@ -1422,7 +1422,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonItem.SetIconName(const AValue: string);
+procedure TRibbonItem.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -1431,7 +1431,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonItem.SetImageIndex(AValue: Integer);
+procedure TRibbonItem.SetImageIndex(AValue: Integer);
 begin
   if FImageIndex <> AValue then
   begin
@@ -1440,7 +1440,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonItem.SetKind(AValue: TSCRibbonItemKind);
+procedure TRibbonItem.SetKind(AValue: TRibbonItemKind);
 begin
   if FKind <> AValue then
   begin
@@ -1449,7 +1449,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonItem.SetSize(AValue: TSCRibbonItemSize);
+procedure TRibbonItem.SetSize(AValue: TRibbonItemSize);
 begin
   if FSize <> AValue then
   begin
@@ -1458,7 +1458,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonItem.SetVisible(AValue: Boolean);
+procedure TRibbonItem.SetVisible(AValue: Boolean);
 begin
   if FVisible <> AValue then
   begin
@@ -1468,19 +1468,19 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCRibbonItems'}
-constructor TSCRibbonItems.Create(AOwner: TPersistent);
+{$REGION 'TRibbonItems'}
+constructor TRibbonItems.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCRibbonItem);
+  inherited Create(AOwner, TRibbonItem);
 end;
 
-function TSCRibbonItems.Add: TSCRibbonItem;
+function TRibbonItems.Add: TRibbonItem;
 begin
-  Result := TSCRibbonItem(inherited Add);
+  Result := TRibbonItem(inherited Add);
 end;
 
-function TSCRibbonItems.AddButton(const ACaption, AIconName: string;
-  ASize: TSCRibbonItemSize): TSCRibbonItem;
+function TRibbonItems.AddButton(const ACaption, AIconName: string;
+  ASize: TRibbonItemSize): TRibbonItem;
 begin
   Result := Add;
 
@@ -1494,39 +1494,39 @@ begin
   end;
 end;
 
-function TSCRibbonItems.AddSeparator: TSCRibbonItem;
+function TRibbonItems.AddSeparator: TRibbonItem;
 begin
   Result := Add;
   Result.Kind := rikSeparator;
 end;
 
-function TSCRibbonItems.GetItem(AIndex: Integer): TSCRibbonItem;
+function TRibbonItems.GetItem(AIndex: Integer): TRibbonItem;
 begin
-  Result := TSCRibbonItem(inherited Items[AIndex]);
+  Result := TRibbonItem(inherited Items[AIndex]);
 end;
 
-procedure TSCRibbonItems.SetItem(AIndex: Integer; AValue: TSCRibbonItem);
+procedure TRibbonItems.SetItem(AIndex: Integer; AValue: TRibbonItem);
 begin
   inherited Items[AIndex] := AValue;
 end;
 
-function TSCRibbonItems.OwnerRibbon: TSCRibbon;
+function TRibbonItems.OwnerRibbon: TRibbon;
 begin
   Result := nil;
 
   { 빠른 실행 도구 모음은 리본이 직접 소유하고, 그룹 아이템은 그룹을 거쳐 올라간다. }
-  if Owner is TSCRibbon then
+  if Owner is TRibbon then
   begin
-    Result := TSCRibbon(Owner);
+    Result := TRibbon(Owner);
   end
   else
-  if Owner is TSCRibbonGroup then
+  if Owner is TRibbonGroup then
   begin
-    Result := TSCRibbonGroup(Owner).Ribbon;
+    Result := TRibbonGroup(Owner).Ribbon;
   end;
 end;
 
-procedure TSCRibbonItems.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
+procedure TRibbonItems.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
 begin
   { 주의: 해제되기 <b>전에</b> 알린다 — 그 뒤에는 AItem 이 이미 못 쓸 포인터다.
     RTL 은 삭제 경로에서 cnExtracting 을, 소유 해제에서 cnDeleting 을 보내므로 둘 다 본다. }
@@ -1535,14 +1535,14 @@ begin
     var LRibbon := OwnerRibbon;
     if Assigned(LRibbon) then
     begin
-      LRibbon.ItemRemoved(TSCRibbonItem(AItem));
+      LRibbon.ItemRemoved(TRibbonItem(AItem));
     end;
   end;
 
   inherited Notify(AItem, AAction);
 end;
 
-procedure TSCRibbonItems.Update(AItem: TCollectionItem);
+procedure TRibbonItems.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
@@ -1556,8 +1556,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCRibbonGroup'}
-procedure TSCRibbonGroup.SetKeyTip(const AValue: string);
+{$REGION 'TRibbonGroup'}
+procedure TRibbonGroup.SetKeyTip(const AValue: string);
 begin
   if FKeyTip <> AValue then
   begin
@@ -1568,31 +1568,31 @@ begin
   end;
 end;
 
-constructor TSCRibbonGroup.Create(ACollection: TCollection);
+constructor TRibbonGroup.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
 
-  FItems := TSCRibbonItems.Create(Self);
+  FItems := TRibbonItems.Create(Self);
   FVisible := True;
   FState := rgsNormal;
 end;
 
-destructor TSCRibbonGroup.Destroy;
+destructor TRibbonGroup.Destroy;
 begin
   FreeAndNil(FItems);
 
   inherited Destroy;
 end;
 
-procedure TSCRibbonGroup.Assign(ASource: TPersistent);
+procedure TRibbonGroup.Assign(ASource: TPersistent);
 begin
-  if not (ASource is TSCRibbonGroup) then
+  if not (ASource is TRibbonGroup) then
   begin
     inherited Assign(ASource);
     Exit;
   end;
 
-  var LSrc := TSCRibbonGroup(ASource);
+  var LSrc := TRibbonGroup(ASource);
 
   FCaption := LSrc.FCaption;
   FIconName := LSrc.FIconName;
@@ -1604,7 +1604,7 @@ begin
   Changed(False);
 end;
 
-function TSCRibbonGroup.GetDisplayName: string;
+function TRibbonGroup.GetDisplayName: string;
 begin
   if FCaption <> '' then
   begin
@@ -1616,17 +1616,17 @@ begin
   end;
 end;
 
-function TSCRibbonGroup.GetTab: TSCRibbonTab;
+function TRibbonGroup.GetTab: TRibbonTab;
 begin
   Result := nil;
 
-  if (Collection <> nil) and (Collection.Owner is TSCRibbonTab) then
+  if (Collection <> nil) and (Collection.Owner is TRibbonTab) then
   begin
-    Result := TSCRibbonTab(Collection.Owner);
+    Result := TRibbonTab(Collection.Owner);
   end;
 end;
 
-function TSCRibbonGroup.GetRibbon: TSCRibbon;
+function TRibbonGroup.GetRibbon: TRibbon;
 begin
   var LTab := GetTab;
 
@@ -1640,7 +1640,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonGroup.SetCaption(const AValue: string);
+procedure TRibbonGroup.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -1649,7 +1649,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonGroup.SetIconName(const AValue: string);
+procedure TRibbonGroup.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -1658,12 +1658,12 @@ begin
   end;
 end;
 
-procedure TSCRibbonGroup.SetItems(AValue: TSCRibbonItems);
+procedure TRibbonGroup.SetItems(AValue: TRibbonItems);
 begin
   FItems.Assign(AValue);
 end;
 
-procedure TSCRibbonGroup.SetShowLauncher(AValue: Boolean);
+procedure TRibbonGroup.SetShowLauncher(AValue: Boolean);
 begin
   if FShowLauncher <> AValue then
   begin
@@ -1672,7 +1672,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonGroup.SetVisible(AValue: Boolean);
+procedure TRibbonGroup.SetVisible(AValue: Boolean);
 begin
   if FVisible <> AValue then
   begin
@@ -1682,53 +1682,53 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCRibbonGroups'}
-constructor TSCRibbonGroups.Create(AOwner: TPersistent);
+{$REGION 'TRibbonGroups'}
+constructor TRibbonGroups.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCRibbonGroup);
+  inherited Create(AOwner, TRibbonGroup);
 end;
 
-function TSCRibbonGroups.Add(const ACaption: string): TSCRibbonGroup;
+function TRibbonGroups.Add(const ACaption: string): TRibbonGroup;
 begin
-  Result := TSCRibbonGroup(inherited Add);
+  Result := TRibbonGroup(inherited Add);
   Result.Caption := ACaption;
 end;
 
-function TSCRibbonGroups.GetItem(AIndex: Integer): TSCRibbonGroup;
+function TRibbonGroups.GetItem(AIndex: Integer): TRibbonGroup;
 begin
-  Result := TSCRibbonGroup(inherited Items[AIndex]);
+  Result := TRibbonGroup(inherited Items[AIndex]);
 end;
 
-procedure TSCRibbonGroups.SetItem(AIndex: Integer; AValue: TSCRibbonGroup);
+procedure TRibbonGroups.SetItem(AIndex: Integer; AValue: TRibbonGroup);
 begin
   inherited Items[AIndex] := AValue;
 end;
 
-function TSCRibbonGroups.OwnerRibbon: TSCRibbon;
+function TRibbonGroups.OwnerRibbon: TRibbon;
 begin
   Result := nil;
 
-  if Owner is TSCRibbonTab then
+  if Owner is TRibbonTab then
   begin
-    Result := TSCRibbonTab(Owner).Ribbon;
+    Result := TRibbonTab(Owner).Ribbon;
   end;
 end;
 
-procedure TSCRibbonGroups.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
+procedure TRibbonGroups.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
 begin
   if AAction in [cnDeleting, cnExtracting] then
   begin
     var LRibbon := OwnerRibbon;
     if Assigned(LRibbon) then
     begin
-      LRibbon.GroupRemoved(TSCRibbonGroup(AItem));
+      LRibbon.GroupRemoved(TRibbonGroup(AItem));
     end;
   end;
 
   inherited Notify(AItem, AAction);
 end;
 
-procedure TSCRibbonGroups.Update(AItem: TCollectionItem);
+procedure TRibbonGroups.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
@@ -1740,8 +1740,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCRibbonTab'}
-procedure TSCRibbonTab.SetKeyTip(const AValue: string);
+{$REGION 'TRibbonTab'}
+procedure TRibbonTab.SetKeyTip(const AValue: string);
 begin
   if FKeyTip <> AValue then
   begin
@@ -1752,31 +1752,31 @@ begin
   end;
 end;
 
-constructor TSCRibbonTab.Create(ACollection: TCollection);
+constructor TRibbonTab.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
 
   FContextColor := clNone;
-  FGroups := TSCRibbonGroups.Create(Self);
+  FGroups := TRibbonGroups.Create(Self);
   FVisible := True;
 end;
 
-destructor TSCRibbonTab.Destroy;
+destructor TRibbonTab.Destroy;
 begin
   FreeAndNil(FGroups);
 
   inherited Destroy;
 end;
 
-procedure TSCRibbonTab.Assign(ASource: TPersistent);
+procedure TRibbonTab.Assign(ASource: TPersistent);
 begin
-  if not (ASource is TSCRibbonTab) then
+  if not (ASource is TRibbonTab) then
   begin
     inherited Assign(ASource);
     Exit;
   end;
 
-  var LSrc := TSCRibbonTab(ASource);
+  var LSrc := TRibbonTab(ASource);
 
   FCaption := LSrc.FCaption;
   FContextColor := LSrc.FContextColor;
@@ -1788,7 +1788,7 @@ begin
   Changed(False);
 end;
 
-function TSCRibbonTab.GetDisplayName: string;
+function TRibbonTab.GetDisplayName: string;
 begin
   if FCaption <> '' then
   begin
@@ -1800,17 +1800,17 @@ begin
   end;
 end;
 
-function TSCRibbonTab.GetRibbon: TSCRibbon;
+function TRibbonTab.GetRibbon: TRibbon;
 begin
   Result := nil;
 
-  if (Collection <> nil) and (Collection.Owner is TSCRibbon) then
+  if (Collection <> nil) and (Collection.Owner is TRibbon) then
   begin
-    Result := TSCRibbon(Collection.Owner);
+    Result := TRibbon(Collection.Owner);
   end;
 end;
 
-procedure TSCRibbonTab.SetCaption(const AValue: string);
+procedure TRibbonTab.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -1819,7 +1819,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonTab.SetContextColor(AValue: TColor);
+procedure TRibbonTab.SetContextColor(AValue: TColor);
 begin
   if FContextColor <> AValue then
   begin
@@ -1828,7 +1828,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonTab.SetContextName(const AValue: string);
+procedure TRibbonTab.SetContextName(const AValue: string);
 begin
   if FContextName <> AValue then
   begin
@@ -1837,12 +1837,12 @@ begin
   end;
 end;
 
-procedure TSCRibbonTab.SetGroups(AValue: TSCRibbonGroups);
+procedure TRibbonTab.SetGroups(AValue: TRibbonGroups);
 begin
   FGroups.Assign(AValue);
 end;
 
-procedure TSCRibbonTab.SetVisible(AValue: Boolean);
+procedure TRibbonTab.SetVisible(AValue: Boolean);
 begin
   if FVisible <> AValue then
   begin
@@ -1852,50 +1852,50 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCRibbonTabs'}
-constructor TSCRibbonTabs.Create(AOwner: TPersistent);
+{$REGION 'TRibbonTabs'}
+constructor TRibbonTabs.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCRibbonTab);
+  inherited Create(AOwner, TRibbonTab);
 end;
 
-function TSCRibbonTabs.Add(const ACaption: string): TSCRibbonTab;
+function TRibbonTabs.Add(const ACaption: string): TRibbonTab;
 begin
-  Result := TSCRibbonTab(inherited Add);
+  Result := TRibbonTab(inherited Add);
   Result.Caption := ACaption;
 end;
 
-function TSCRibbonTabs.GetItem(AIndex: Integer): TSCRibbonTab;
+function TRibbonTabs.GetItem(AIndex: Integer): TRibbonTab;
 begin
-  Result := TSCRibbonTab(inherited Items[AIndex]);
+  Result := TRibbonTab(inherited Items[AIndex]);
 end;
 
-procedure TSCRibbonTabs.SetItem(AIndex: Integer; AValue: TSCRibbonTab);
+procedure TRibbonTabs.SetItem(AIndex: Integer; AValue: TRibbonTab);
 begin
   inherited Items[AIndex] := AValue;
 end;
 
-function TSCRibbonTabs.OwnerRibbon: TSCRibbon;
+function TRibbonTabs.OwnerRibbon: TRibbon;
 begin
   Result := nil;
 
-  if Owner is TSCRibbon then
+  if Owner is TRibbon then
   begin
-    Result := TSCRibbon(Owner);
+    Result := TRibbon(Owner);
   end;
 end;
 
-procedure TSCRibbonTabs.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
+procedure TRibbonTabs.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
 begin
   if AAction in [cnDeleting, cnExtracting] then
   begin
     var LRibbon := OwnerRibbon;
-    var LTab := TSCRibbonTab(AItem);
+    var LTab := TRibbonTab(AItem);
 
     { 탭이 품은 그룹·아이템이 hot 이었을 수 있다 — 하위 컬렉션의 Notify 는 탭 소멸자가
       FGroups 를 해제할 때 따로 오지만, 그때 이 탭이 이미 컬렉션에서 빠져 있으면
       소유 리본을 찾지 못한다. 여기서 미리 끊어 둔다.
 
-      주의: <b>단, 탭이 이미 자기 것을 놓은 뒤일 수 있다.</b> <c>TSCRibbonTab.Destroy</c> 는
+      주의: <b>단, 탭이 이미 자기 것을 놓은 뒤일 수 있다.</b> <c>TRibbonTab.Destroy</c> 는
       <c>FreeAndNil(FGroups)</c> 를 하고 <b>그 다음</b> <c>inherited</c> 로 컬렉션에서
       빠지는데, 그 빠짐이 바로 이 <c>Notify</c> 를 부른다 — 즉 여기 올 때 <c>Groups</c> 가
       <b>이미 nil</b> 이다. 가드가 없으면 리본 폼을 해제할 때 여기서 AV(read of 0x10)가
@@ -1924,7 +1924,7 @@ begin
   inherited Notify(AItem, AAction);
 end;
 
-procedure TSCRibbonTabs.Update(AItem: TCollectionItem);
+procedure TRibbonTabs.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
@@ -1939,18 +1939,18 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCRibbon'}
-function TSCRibbon.IsTabsStored: Boolean;
+{$REGION 'TRibbon'}
+function TRibbon.IsTabsStored: Boolean;
 begin
   Result := Tabs.Count > 0;
 end;
 
-function TSCRibbon.IsQuickAccessStored: Boolean;
+function TRibbon.IsQuickAccessStored: Boolean;
 begin
   Result := QuickAccess.Count > 0;
 end;
 
-constructor TSCRibbon.Create(AOwner: TComponent);
+constructor TRibbon.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -1961,8 +1961,8 @@ begin
   FShowApplicationButton := True;
   FShowQuickAccess := True;
 
-  FQuickAccess := TSCRibbonItems.Create(Self);
-  FTabs := TSCRibbonTabs.Create(Self);
+  FQuickAccess := TRibbonItems.Create(Self);
+  FTabs := TRibbonTabs.Create(Self);
 
   { 큰 툴팁은 Hint 를 갈아 끼우며 낸다 — 힌트 표시를 켜 둔다. }
   ShowHint := True;
@@ -1979,7 +1979,7 @@ begin
   Height := CalcHeight;
 end;
 
-destructor TSCRibbon.Destroy;
+destructor TRibbon.Destroy;
 begin
   { 주의: 훅을 먼저 거둔다 — 안 거두면 이미 해제된 리본을 훅이 계속 가리켜
     다음 클릭에서 죽는다(전역 변수라 소유자가 사라져도 남는다). }
@@ -2005,12 +2005,12 @@ begin
   inherited Destroy;
 end;
 
-function TSCRibbon.ScF(AValue: Single): Single;
+function TRibbon.ScF(AValue: Single): Single;
 begin
   Result := AValue * CurrentPPI / 96;
 end;
 
-procedure TSCRibbon.MetricsChanged;
+procedure TRibbon.MetricsChanged;
 begin
   // 주의: 항목·그룹 폭이 글자 폭에서 나오므로 글꼴이 바뀌면 통째로 옛 값이다.
   InvalidateLayout;
@@ -2018,7 +2018,7 @@ begin
   inherited;
 end;
 
-procedure TSCRibbon.InvalidateLayout;
+procedure TRibbon.InvalidateLayout;
 begin
   FLayoutValid := False;
 
@@ -2032,21 +2032,21 @@ begin
   Invalidate;
 end;
 
-procedure TSCRibbon.ApplyTheme;
+procedure TRibbon.ApplyTheme;
 begin
   inherited ApplyTheme;
 
   InvalidateLayout;
 end;
 
-procedure TSCRibbon.Resize;
+procedure TRibbon.Resize;
 begin
   inherited Resize;
 
   InvalidateLayout;
 end;
 
-procedure TSCRibbon.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TRibbon.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited Notification(AComponent, AOperation);
 
@@ -2101,7 +2101,7 @@ begin
   end;
 end;
 
-function TSCRibbon.HasContextTabs: Boolean;
+function TRibbon.HasContextTabs: Boolean;
 begin
   Result := False;
 
@@ -2115,7 +2115,7 @@ begin
   end;
 end;
 
-function TSCRibbon.CalcHeight: Integer;
+function TRibbon.CalcHeight: Integer;
 begin
   Result := Sc(CTAB_H);
 
@@ -2135,7 +2135,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.GroupRemoved(AGroup: TSCRibbonGroup);
+procedure TRibbon.GroupRemoved(AGroup: TRibbonGroup);
 begin
   if FHotGroup = AGroup then
   begin
@@ -2143,7 +2143,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.ItemRemoved(AItem: TSCRibbonItem);
+procedure TRibbon.ItemRemoved(AItem: TRibbonItem);
 begin
   if FHotItem = AItem then
   begin
@@ -2166,7 +2166,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.ValidateActiveTab;
+procedure TRibbon.ValidateActiveTab;
 begin
   var LClamped := 0;
 
@@ -2190,7 +2190,7 @@ begin
   end;
 end;
 
-function TSCRibbon.GetActiveTab: TSCRibbonTab;
+function TRibbon.GetActiveTab: TRibbonTab;
 begin
   Result := nil;
 
@@ -2200,7 +2200,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.SetActiveTabIndex(AValue: Integer);
+procedure TRibbon.SetActiveTabIndex(AValue: Integer);
 begin
   var LClamped := 0;
 
@@ -2223,7 +2223,7 @@ begin
   end;
 end;
 
-function TSCRibbon.DisplayApplicationCaption: string;
+function TRibbon.DisplayApplicationCaption: string;
 begin
   Result := FApplicationCaption;
 
@@ -2236,7 +2236,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.SetApplicationCaption(const AValue: string);
+procedure TRibbon.SetApplicationCaption(const AValue: string);
 begin
   if FApplicationCaption <> AValue then
   begin
@@ -2245,7 +2245,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.SetBackstage(AValue: TSCBackstage);
+procedure TRibbon.SetBackstage(AValue: TBackstage);
 begin
   if FBackstage = AValue then
   begin
@@ -2265,7 +2265,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.SetGroupHeight(AValue: Integer);
+procedure TRibbon.SetGroupHeight(AValue: Integer);
 begin
   var LClamped := EnsureRange(AValue, 48, 200);
 
@@ -2277,7 +2277,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.SetImages(AValue: TSCImageList);
+procedure TRibbon.SetImages(AValue: TSCImageList);
 begin
   if FImages = AValue then
   begin
@@ -2299,7 +2299,7 @@ begin
   InvalidateLayout;
 end;
 
-procedure TSCRibbon.SetMinimized(AValue: Boolean);
+procedure TRibbon.SetMinimized(AValue: Boolean);
 begin
   { 주의: 배치를 한 번만 돌린다. Align 복귀와 Height 를 따로 건드리면 부모가 두 번
     재정렬되고, 그 사이 비워진 띠를 아무도 칠하지 않아 검게 번쩍인다.
@@ -2343,12 +2343,12 @@ begin
   end;
 end;
 
-procedure TSCRibbon.SetQuickAccess(AValue: TSCRibbonItems);
+procedure TRibbon.SetQuickAccess(AValue: TRibbonItems);
 begin
   FQuickAccess.Assign(AValue);
 end;
 
-procedure TSCRibbon.SetShowApplicationButton(AValue: Boolean);
+procedure TRibbon.SetShowApplicationButton(AValue: Boolean);
 begin
   if FShowApplicationButton <> AValue then
   begin
@@ -2357,7 +2357,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.SetShowQuickAccess(AValue: Boolean);
+procedure TRibbon.SetShowQuickAccess(AValue: Boolean);
 begin
   if FShowQuickAccess <> AValue then
   begin
@@ -2367,12 +2367,12 @@ begin
   end;
 end;
 
-procedure TSCRibbon.SetTabs(AValue: TSCRibbonTabs);
+procedure TRibbon.SetTabs(AValue: TRibbonTabs);
 begin
   FTabs.Assign(AValue);
 end;
 
-function TSCRibbon.MeasureItem(AItem: TSCRibbonItem; ASize: TSCRibbonItemSize): Integer;
+function TRibbon.MeasureItem(AItem: TRibbonItem; ASize: TRibbonItemSize): Integer;
 begin
   if AItem.Kind = rikSeparator then
   begin
@@ -2466,7 +2466,7 @@ begin
   end;
 end;
 
-function TSCRibbon.MeasureGroup(AGroup: TSCRibbonGroup; AState: TSCRibbonGroupState): Integer;
+function TRibbon.MeasureGroup(AGroup: TRibbonGroup; AState: TRibbonGroupState): Integer;
 begin
   if AState = rgsCollapsed then
   begin
@@ -2560,7 +2560,7 @@ begin
   Result := LWidth + Sc(CGROUP_PAD) * 2;
 end;
 
-procedure TSCRibbon.PlaceGroupItems(AGroup: TSCRibbonGroup; const ARect: TRect);
+procedure TRibbon.PlaceGroupItems(AGroup: TRibbonGroup; const ARect: TRect);
 begin
   var LRowH := Sc(CROW_H);
   var LTop := ARect.Top + Sc(CGROUP_PAD);
@@ -2700,7 +2700,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.LayoutTabStrip;
+procedure TRibbon.LayoutTabStrip;
 begin
   var LTop := 0;
 
@@ -2764,7 +2764,7 @@ begin
     Width - Sc(6), FTabStripRect.Top + (Sc(CTAB_H) - LBtn) div 2 + LBtn);
 end;
 
-procedure TSCRibbon.HideInactiveItems;
+procedure TRibbon.HideInactiveItems;
 begin
   { 주의: 얹은 컨트롤(rikControl)은 진짜 자식 윈도우라, 자리를 안 잡아 준다고 사라지지
     않는다 — 직접 숨겨야 한다. 배치는 '지금 보이는 탭'만 훑으므로 다른 탭의 컨트롤은
@@ -2802,7 +2802,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.LayoutGroups;
+procedure TRibbon.LayoutGroups;
 begin
   FGroupAreaRect := Rect(0, FTabStripRect.Bottom, Width,
     FTabStripRect.Bottom + Sc(FGroupHeight));
@@ -2816,7 +2816,7 @@ begin
   end;
 
   { 1) 모두 보통 상태로 재 본다. }
-  var LStates: TArray<TSCRibbonGroupState>;
+  var LStates: TArray<TRibbonGroupState>;
   SetLength(LStates, LTab.Groups.Count);
 
   var LTotal := Sc(CGROUP_PAD);
@@ -2939,7 +2939,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.Relayout;
+procedure TRibbon.Relayout;
 begin
   { QAT 아이템 자리 — 왼쪽부터 한 칸씩. }
   var LQx := Sc(6);
@@ -2977,7 +2977,7 @@ begin
   FLayoutValid := True;
 end;
 
-function TSCRibbon.TabAt(AX, AY: Integer): Integer;
+function TRibbon.TabAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -2991,7 +2991,7 @@ begin
   end;
 end;
 
-function TSCRibbon.DesignItemAt(AX, AY: Integer): TPersistent;
+function TRibbon.DesignItemAt(AX, AY: Integer): TPersistent;
 begin
   var LTab := TabAt(AX, AY);
   if (LTab >= 0) and (LTab < FTabs.Count) then
@@ -3002,16 +3002,16 @@ begin
   Result := ItemAt(AX, AY);
 end;
 
-procedure TSCRibbon.DesignItemClick(AItem: TPersistent);
+procedure TRibbon.DesignItemClick(AItem: TPersistent);
 begin
-  if (AItem is TSCRibbonTab) and (TSCRibbonTab(AItem).Index <> FActiveTabIndex) then
+  if (AItem is TRibbonTab) and (TRibbonTab(AItem).Index <> FActiveTabIndex) then
   begin
-    ActiveTabIndex := TSCRibbonTab(AItem).Index;
+    ActiveTabIndex := TRibbonTab(AItem).Index;
     SCDesignModified(Self);
   end;
 end;
 
-function TSCRibbon.ItemAt(AX, AY: Integer): TSCRibbonItem;
+function TRibbon.ItemAt(AX, AY: Integer): TRibbonItem;
 begin
   Result := nil;
   var LPt := Point(AX, AY);
@@ -3049,7 +3049,7 @@ begin
   end;
 end;
 
-function TSCRibbon.BuildItemHint(AItem: TSCRibbonItem): string;
+function TRibbon.BuildItemHint(AItem: TRibbonItem): string;
 begin
   { 주의: Office 식 '큰 툴팁' — 제목(굵게) + 단축키 + 설명.
     새 팝업을 만들지 않고 이미 있는 TSCHintWindow 의 HTML 힌트를 쓴다. }
@@ -3111,7 +3111,7 @@ begin
   Result := CallNextHookEx(GRibbonMouseHook, ACode, AWParam, ALParam);
 end;
 
-procedure InstallRibbonMouseHook(ARibbon: TSCRibbon);
+procedure InstallRibbonMouseHook(ARibbon: TRibbon);
 begin
   GFloatingRibbon := ARibbon;
 
@@ -3122,7 +3122,7 @@ begin
   end;
 end;
 
-procedure RemoveRibbonMouseHook(ARibbon: TSCRibbon);
+procedure RemoveRibbonMouseHook(ARibbon: TRibbon);
 begin
   { 내가 건 훅일 때만 거둔다 — 남의 것을 끊으면 그쪽이 영영 안 닫힌다. }
   if GFloatingRibbon <> ARibbon then
@@ -3139,7 +3139,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.PopupMenuAt(AMenu: TSCPopupMenu; AX, AY: Integer);
+procedure TRibbon.PopupMenuAt(AMenu: TSCPopupMenu; AX, AY: Integer);
 begin
   if not Assigned(AMenu) then
   begin
@@ -3154,7 +3154,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.CollapseIfOutside(const AScreenPt: TPoint);
+procedure TRibbon.CollapseIfOutside(const AScreenPt: TPoint);
 begin
   if not FTempExpanded then
   begin
@@ -3183,7 +3183,7 @@ begin
   CollapseTemporary;
 end;
 
-procedure TSCRibbon.BeginLayoutFreeze;
+procedure TRibbon.BeginLayoutFreeze;
 begin
   if not Assigned(Parent) or not Parent.HandleAllocated then
   begin
@@ -3195,7 +3195,7 @@ begin
   SendMessage(Parent.Handle, WM_SETREDRAW, 0, 0);
 end;
 
-procedure TSCRibbon.EndLayoutFreeze;
+procedure TRibbon.EndLayoutFreeze;
 begin
   if not Assigned(Parent) or not Parent.HandleAllocated then
   begin
@@ -3210,7 +3210,7 @@ begin
     RDW_INVALIDATE or RDW_ALLCHILDREN or RDW_UPDATENOW or RDW_ERASE);
 end;
 
-procedure TSCRibbon.BeginTempExpand;
+procedure TRibbon.BeginTempExpand;
 begin
   if FTempExpanded or not FMinimized then
   begin
@@ -3261,7 +3261,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.CollapseTemporary;
+procedure TRibbon.CollapseTemporary;
 begin
   { 잠시 펼친 상태였다면 도로 접는다. }
   if not FTempExpanded then
@@ -3310,7 +3310,7 @@ begin
   end;
 end;
 
-function TSCRibbon.GalleryButtonStrip(AItem: TSCRibbonItem): TRect;
+function TRibbon.GalleryButtonStrip(AItem: TRibbonItem): TRect;
 begin
   Result := TRect.Empty;
 
@@ -3330,7 +3330,7 @@ begin
     AItem.FBounds.Right, AItem.FBounds.Bottom);
 end;
 
-function TSCRibbon.GalleryButtonAt(AItem: TSCRibbonItem; AX, AY: Integer): Integer;
+function TRibbon.GalleryButtonAt(AItem: TRibbonItem; AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -3352,7 +3352,7 @@ begin
   Result := Min(2, (AY - LStrip.Top) div LThird);
 end;
 
-procedure TSCRibbon.ScrollGallery(AItem: TSCRibbonItem; ADelta: Integer);
+procedure TRibbon.ScrollGallery(AItem: TRibbonItem; ADelta: Integer);
 begin
   if not Assigned(AItem) or (AItem.Kind <> rikGallery) then
   begin
@@ -3372,7 +3372,7 @@ begin
   Invalidate;
 end;
 
-function TSCRibbon.GalleryCellAt(AItem: TSCRibbonItem; AX: Integer): Integer;
+function TRibbon.GalleryCellAt(AItem: TRibbonItem; AX: Integer): Integer;
 begin
   Result := -1;
 
@@ -3413,7 +3413,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.ShowGalleryDropdown(AItem: TSCRibbonItem);
+procedure TRibbon.ShowGalleryDropdown(AItem: TRibbonItem);
 begin
   { 갤러리 펼침 — 선택지 전부를 메뉴로 낸다. }
   if not Assigned(AItem) or (AItem.Choices.Count = 0) then
@@ -3427,7 +3427,7 @@ begin
     begin
       { 주의: 클로저가 캡처할 값은 var 블록 지역 변수로 — 반복 변수를 그대로 캡처하면
         모든 항목이 마지막 값을 가리킨다. }
-      var LCapturedItem: TSCRibbonItem := AItem;
+      var LCapturedItem: TRibbonItem := AItem;
       var LCapturedIdx: Integer := I;
 
       var LMi := LMenu.AddItem(AItem.Choices[I],
@@ -3452,7 +3452,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.ActivateItem(AItem: TSCRibbonItem);
+procedure TRibbon.ActivateItem(AItem: TRibbonItem);
 begin
   if not Assigned(AItem) or not AItem.DisplayEnabled then
   begin
@@ -3476,7 +3476,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.DoEnter;
+procedure TRibbon.DoEnter;
 begin
   inherited DoEnter;
 
@@ -3484,7 +3484,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCRibbon.DoExit;
+procedure TRibbon.DoExit;
 begin
   { 나갈 때 키보드 자리를 지운다 — 포커스가 없는데 포커스 사각이 남아 있으면
     지금 어디에 입력이 가는지 잘못 알려 준다. }
@@ -3492,7 +3492,7 @@ begin
   FAltAlone := False;
 
   { 배지도 걷는다 — 다음 글자를 받을 곳이 없는데 배지만 떠 있으면 안내가 거짓이 된다.
-    (호스트가 TSCRibbonForm 이면 그쪽이 계속 받으므로 그때는 폼이 다시 켠다.) }
+    (호스트가 TRibbonForm 이면 그쪽이 계속 받으므로 그때는 폼이 다시 켠다.) }
   EndKeyTips;
 
   Invalidate;
@@ -3500,7 +3500,7 @@ begin
   inherited DoExit;
 end;
 
-function TSCRibbon.KeyItems: TArray<TSCRibbonItem>;
+function TRibbon.KeyItems: TArray<TRibbonItem>;
 begin
   Result := nil;
 
@@ -3510,7 +3510,7 @@ begin
     Exit;
   end;
 
-  var LList := TList<TSCRibbonItem>.Create;
+  var LList := TList<TRibbonItem>.Create;
   try
     for var G := 0 to LTab.Groups.Count - 1 do
     begin
@@ -3547,7 +3547,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.MoveKeyItem(ADelta: Integer);
+procedure TRibbon.MoveKeyItem(ADelta: Integer);
 begin
   var LItems := KeyItems;
   if Length(LItems) = 0 then
@@ -3585,7 +3585,7 @@ begin
   SetKeyItem(LItems[LIndex]);
 end;
 
-procedure TSCRibbon.SetKeyItem(AItem: TSCRibbonItem);
+procedure TRibbon.SetKeyItem(AItem: TRibbonItem);
 begin
   if FKeyItem = AItem then
   begin
@@ -3596,7 +3596,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCRibbon.KeyPress(var AKey: Char);
+procedure TRibbon.KeyPress(var AKey: Char);
 begin
   { 주의: 키팁 2단계 — Alt 를 뗀 뒤에는 '맨 글자'를 키팁으로 받는다.
     (Alt 를 누른 채 친 글자는 CM_DIALOGCHAR 로 리본이 직접 받는다.) }
@@ -3609,7 +3609,7 @@ begin
   inherited KeyPress(AKey);
 end;
 
-procedure TSCRibbon.KeyUp(var AKey: Word; AShift: TShiftState);
+procedure TRibbon.KeyUp(var AKey: Word; AShift: TShiftState);
 begin
   if (AKey = VK_MENU) and FAltAlone then
   begin
@@ -3632,10 +3632,10 @@ begin
   inherited KeyUp(AKey, AShift);
 end;
 
-procedure TSCRibbon.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TRibbon.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   { Alt 단독 여부 판정 — Alt 가 눌리면 후보로 두고, 다른 키가 오면 취소한다.
-    (TSCRibbonForm 과 같은 규칙. 폼이 있으면 폼이 먼저 소비하므로 겹치지 않는다.) }
+    (TRibbonForm 과 같은 규칙. 폼이 있으면 폼이 먼저 소비하므로 겹치지 않는다.) }
   FAltAlone := AKey = VK_MENU;
 
   { Office 관례 — Ctrl+F1 로 리본을 접었다 편다. }
@@ -3784,7 +3784,7 @@ begin
   inherited KeyDown(AKey, AShift);
 end;
 
-procedure TSCRibbon.WMGetDlgCode(var AMessage: TWMGetDlgCode);
+procedure TRibbon.WMGetDlgCode(var AMessage: TWMGetDlgCode);
 begin
   inherited;
 
@@ -3793,7 +3793,7 @@ begin
   AMessage.Result := AMessage.Result or DLGC_WANTARROWS;
 end;
 
-procedure TSCRibbon.ExecuteItem(AItem: TSCRibbonItem);
+procedure TRibbon.ExecuteItem(AItem: TRibbonItem);
 begin
   if not Assigned(AItem) or not AItem.DisplayEnabled then
   begin
@@ -3842,7 +3842,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCRibbon.ShowQuickAccessMenu;
+procedure TRibbon.ShowQuickAccessMenu;
 begin
   { Office 의 '빠른 실행 도구 모음 사용자 지정' — 올려 둔 명령을 켜고 끄고,
     도구 모음·리본 자체를 감추거나 되살린다. }
@@ -3853,7 +3853,7 @@ begin
       var LQ := FQuickAccess[I];
 
       { 주의: 클로저가 캡처할 참조는 var 블록 지역 변수로. }
-      var LCaptured: TSCRibbonItem := LQ;
+      var LCaptured: TRibbonItem := LQ;
 
       var LName := LQ.DisplayCaption;
 
@@ -3911,7 +3911,7 @@ begin
   end;
 end;
 
-function TSCRibbon.SplitArrowRect(AItem: TSCRibbonItem): TRect;
+function TRibbon.SplitArrowRect(AItem: TRibbonItem): TRect;
 begin
   Result := TRect.Empty;
 
@@ -3948,7 +3948,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.ShowItemDropdown(AItem: TSCRibbonItem);
+procedure TRibbon.ShowItemDropdown(AItem: TRibbonItem);
 begin
   if not Assigned(AItem) or not AItem.DisplayEnabled then
   begin
@@ -3978,7 +3978,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.ShowGroupDropdown(AGroup: TSCRibbonGroup);
+procedure TRibbon.ShowGroupDropdown(AGroup: TRibbonGroup);
 begin
   { 접힌 그룹을 누르면 그 안의 아이템을 팝업 메뉴로 보여 준다.
     주의: 팝업은 이미 있는 TSCPopupMenu 를 쓴다 — 새로 만들 이유가 없다. }
@@ -4001,7 +4001,7 @@ begin
 
       { 주의: 클로저가 캡처할 참조는 var 블록 지역 변수로 — 반복 변수를 그대로 캡처하면
         모든 항목이 마지막 아이템을 가리킨다. }
-      var LCaptured: TSCRibbonItem := LItem;
+      var LCaptured: TRibbonItem := LItem;
 
       var LMi := LMenu.AddItem(LItem.DisplayCaption,
         procedure(Sender: TObject)
@@ -4024,7 +4024,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.DblClick;
+procedure TRibbon.DblClick;
 begin
   inherited DblClick;
 
@@ -4035,7 +4035,7 @@ begin
   end;
 end;
 
-function TSCRibbon.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
+function TRibbon.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
   AMousePos: TPoint): Boolean;
 begin
   Result := inherited DoMouseWheel(AShift, AWheelDelta, AMousePos);
@@ -4102,7 +4102,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TRibbon.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited MouseDown(AButton, AShift, AX, AY);
 
@@ -4259,7 +4259,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TRibbon.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited MouseUp(AButton, AShift, AX, AY);
 
@@ -4281,7 +4281,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TRibbon.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited MouseMove(AShift, AX, AY);
 
@@ -4294,7 +4294,7 @@ begin
 
   var LItem := ItemAt(AX, AY);
   var LTab := TabAt(AX, AY);
-  var LGroup: TSCRibbonGroup := nil;
+  var LGroup: TRibbonGroup := nil;
 
   var LActive := GetActiveTab;
   if Assigned(LActive) and not FMinimized then
@@ -4337,7 +4337,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCRibbon.CMMouseLeave(var AMessage: TMessage);
+procedure TRibbon.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
 
@@ -4352,7 +4352,7 @@ begin
   Invalidate;
 end;
 
-function TSCRibbon.FindInQuickAccess(AItem: TSCRibbonItem): TSCRibbonItem;
+function TRibbon.FindInQuickAccess(AItem: TRibbonItem): TRibbonItem;
 begin
   Result := nil;
 
@@ -4381,7 +4381,7 @@ begin
   end;
 end;
 
-function TSCRibbon.AddToQuickAccess(AItem: TSCRibbonItem): TSCRibbonItem;
+function TRibbon.AddToQuickAccess(AItem: TRibbonItem): TRibbonItem;
 begin
   Result := FindInQuickAccess(AItem);
 
@@ -4401,7 +4401,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCRibbon.RemoveFromQuickAccess(AItem: TSCRibbonItem);
+procedure TRibbon.RemoveFromQuickAccess(AItem: TRibbonItem);
 begin
   if not Assigned(AItem) or (AItem.Collection <> FQuickAccess) then
   begin
@@ -4424,14 +4424,14 @@ end;
   주의: 탭·QAT 만 ParentId=-1(루트)이고, 그룹은 활성 탭의 자식, 아이템은 그룹의 자식이다.
   화면에 없는 것(다른 탭의 그룹·접혀서 자리를 못 받은 아이템)은 트리에도 내지 않는다. }
 
-function TSCRibbon.UIAScreenRect(const ARect: TRect): TRect;
+function TRibbon.UIAScreenRect(const ARect: TRect): TRect;
 begin
   var LTopLeft := ClientToScreen(ARect.TopLeft);
   var LBotRight := ClientToScreen(ARect.BottomRight);
   Result := TRect.Create(LTopLeft.X, LTopLeft.Y, LBotRight.X, LBotRight.Y);
 end;
 
-function TSCRibbon.UIAItemById(AId: Integer): TSCRibbonItem;
+function TRibbon.UIAItemById(AId: Integer): TRibbonItem;
 begin
   Result := nil;
 
@@ -4476,7 +4476,7 @@ begin
   end;
 end;
 
-function TSCRibbon.UIAGroupById(AId: Integer): TSCRibbonGroup;
+function TRibbon.UIAGroupById(AId: Integer): TRibbonGroup;
 begin
   Result := nil;
 
@@ -4500,13 +4500,13 @@ begin
   end;
 end;
 
-function TSCRibbon.UIARole: TSCUIARole;
+function TRibbon.UIARole: TSCUIARole;
 begin
   { 리본 자체는 명령 표면 — 툴바로 보고한다(Office 도 UIA 에서 ToolBar 로 나온다). }
   Result := urToolBar;
 end;
 
-function TSCRibbon.UIAName: string;
+function TRibbon.UIAName: string;
 begin
   Result := Hint;
 
@@ -4516,7 +4516,7 @@ begin
   end;
 end;
 
-function TSCRibbon.UIAValue: string;
+function TRibbon.UIAValue: string;
 begin
   { 리본은 단일 값을 갖지 않는다 — 지금 탭 이름을 값처럼 알려 준다. }
   var LTab := GetActiveTab;
@@ -4531,85 +4531,85 @@ begin
   end;
 end;
 
-function TSCRibbon.UIASelectionKey: NativeInt;
+function TRibbon.UIASelectionKey: NativeInt;
 begin
   Result := FActiveTabIndex;
 end;
 
-function TSCRibbon.UIAPatterns: TSCUIAPatterns;
+function TRibbon.UIAPatterns: TSCUIAPatterns;
 begin
   { 루트는 컨테이너 — 탭 하나를 고르는 Selection 만 광고한다. }
   Result := [upSelection];
 end;
 
-function TSCRibbon.UIAEnabled: Boolean;
+function TRibbon.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCRibbon.UIAInvoke;
+procedure TRibbon.UIAInvoke;
 begin
   { 루트는 Invoke 대상이 아니다. }
 end;
 
-function TSCRibbon.UIAToggleState: TSCUIAToggle;
+function TRibbon.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCRibbon.UIAToggle;
+procedure TRibbon.UIAToggle;
 begin
   { 루트는 토글 대상이 아니다. }
 end;
 
-function TSCRibbon.UIAReadOnly: Boolean;
+function TRibbon.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCRibbon.UIASetValue(const AValue: string);
+procedure TRibbon.UIASetValue(const AValue: string);
 begin
   { 값 쓰기 미지원. }
 end;
 
-function TSCRibbon.UIASelected: Boolean;
+function TRibbon.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCRibbon.UIASelectSelf;
+procedure TRibbon.UIASelectSelf;
 begin
   { 리본 자체는 선택 항목이 아니다. }
 end;
 
-function TSCRibbon.UIARange: TSCUIARange;
+function TRibbon.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCRibbon.UIARangeSetValue(const AValue: Double);
+procedure TRibbon.UIARangeSetValue(const AValue: Double);
 begin
   { RangeValue 미지원. }
 end;
 
-function TSCRibbon.UIAExpanded: Boolean;
+function TRibbon.UIAExpanded: Boolean;
 begin
   { 접힌 리본 = 축소 상태. }
   Result := not FMinimized;
 end;
 
-procedure TSCRibbon.UIAExpandSelf(const AExpand: Boolean);
+procedure TRibbon.UIAExpandSelf(const AExpand: Boolean);
 begin
   Minimized := not AExpand;
 end;
 
-function TSCRibbon.UIACanSelectMultiple: Boolean;
+function TRibbon.UIACanSelectMultiple: Boolean;
 begin
   { 탭은 하나만 고를 수 있다. }
   Result := False;
 end;
 
-function TSCRibbon.UIAElements: TSCUIAElements;
+function TRibbon.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
 begin
@@ -4793,7 +4793,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.UIAElementInvoke(const AId: Integer);
+procedure TRibbon.UIAElementInvoke(const AId: Integer);
 begin
   var LGrp := UIAGroupById(AId);
 
@@ -4806,7 +4806,7 @@ begin
   ExecuteItem(UIAItemById(AId));
 end;
 
-procedure TSCRibbon.UIAElementSelect(const AId: Integer);
+procedure TRibbon.UIAElementSelect(const AId: Integer);
 begin
   if (AId >= CUIA_TAB) and (AId < CUIA_GROUP) then
   begin
@@ -4820,7 +4820,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.UIAElementToggle(const AId: Integer);
+procedure TRibbon.UIAElementToggle(const AId: Integer);
 begin
   var LItem := UIAItemById(AId);
 
@@ -4831,7 +4831,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TRibbon.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   if not AExpand then
   begin
@@ -4866,7 +4866,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.DoContextPopup(AMousePos: TPoint; var AHandled: Boolean);
+procedure TRibbon.DoContextPopup(AMousePos: TPoint; var AHandled: Boolean);
 begin
   inherited DoContextPopup(AMousePos, AHandled);
 
@@ -4883,7 +4883,7 @@ begin
     if Assigned(LItem) and (LItem.Kind <> rikSeparator) and (LItem.Kind <> rikControl) then
     begin
       { 주의: 클로저가 캡처할 참조는 var 블록 지역 변수로. }
-      var LCaptured: TSCRibbonItem := LItem;
+      var LCaptured: TRibbonItem := LItem;
 
       if LItem.Collection = FQuickAccess then
       begin
@@ -4932,7 +4932,7 @@ begin
   AHandled := True;
 end;
 
-procedure TSCRibbon.BeginKeyTips;
+procedure TRibbon.BeginKeyTips;
 begin
   if FKeyTipStage = ktsTabs then
   begin
@@ -4944,7 +4944,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCRibbon.EndKeyTips;
+procedure TRibbon.EndKeyTips;
 begin
   if FKeyTipStage = ktsNone then
   begin
@@ -4956,7 +4956,7 @@ begin
   Invalidate;
 end;
 
-function TSCRibbon.ProcessKeyTip(AChar: Char): Boolean;
+function TRibbon.ProcessKeyTip(AChar: Char): Boolean;
 begin
   Result := False;
 
@@ -5056,7 +5056,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.CMDialogChar(var AMsg: TCMDialogChar);
+procedure TRibbon.CMDialogChar(var AMsg: TCMDialogChar);
 begin
   { 주의: 키팁 — Alt+글자. VCL 이 Alt 조합을 CM_DIALOGCHAR 로 뿌려 주므로 후킹이 필요 없다.
     Alt 를 누른 채 글자를 치면 단계와 무관하게 바로 먹는다(Office 도 Alt+H+B 로 이어친다).
@@ -5098,8 +5098,8 @@ begin
   inherited;
 end;
 
-procedure TSCRibbon.PaintKeyTip(const ARect: TRect; const AText: string;
-  AStage: TSCRibbonKeyTipStage);
+procedure TRibbon.PaintKeyTip(const ARect: TRect; const AText: string;
+  AStage: TRibbonKeyTipStage);
 begin
   if AText = '' then
   begin
@@ -5147,7 +5147,7 @@ begin
   D2D.DrawText(AText, LR.Left + LPad, LR.Top + LPad div 2, Theme('tooltip.fg'));
 end;
 
-procedure TSCRibbon.PaintQuickAccess;
+procedure TRibbon.PaintQuickAccess;
 begin
   if FQatRect.IsEmpty then
   begin
@@ -5203,7 +5203,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.PaintContextBand;
+procedure TRibbon.PaintContextBand;
 begin
   if FContextBandRect.IsEmpty then
   begin
@@ -5255,7 +5255,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.PaintTabStrip;
+procedure TRibbon.PaintTabStrip;
 begin
   D2D.FillRect(FTabStripRect, Theme('bg.secondary'));
 
@@ -5349,7 +5349,7 @@ begin
     LArrowDir, Theme('text.secondary'), Sc(4));
 end;
 
-procedure TSCRibbon.PaintItem(AItem: TSCRibbonItem; AGroup: TSCRibbonGroup);
+procedure TRibbon.PaintItem(AItem: TRibbonItem; AGroup: TRibbonGroup);
 begin
   if AItem.FBounds.IsEmpty then
   begin
@@ -5641,7 +5641,7 @@ begin
   PaintKeyTip(LR, AItem.KeyTip, ktsItems);
 end;
 
-procedure TSCRibbon.PaintGroup(AGroup: TSCRibbonGroup);
+procedure TRibbon.PaintGroup(AGroup: TRibbonGroup);
 begin
   if AGroup.FBounds.IsEmpty then
   begin
@@ -5723,7 +5723,7 @@ begin
   end;
 end;
 
-function TSCRibbon.PaintedBgColor: TColor;
+function TRibbon.PaintedBgColor: TColor;
 begin
   { 주의: 리본은 Color 를 놔둔 채 테마색을 칠한다. 이걸 알려 주지 않으면 얹은 컨트롤
     (rikControl 의 콤보 등)이 둥근 모서리 <b>바깥 삼각형</b>을 엉뚱한 색으로 메워
@@ -5732,7 +5732,7 @@ begin
   Result := Theme('bg');
 end;
 
-procedure TSCRibbon.PaintGroupArea;
+procedure TRibbon.PaintGroupArea;
 begin
   if FMinimized then
   begin
@@ -5753,7 +5753,7 @@ begin
   end;
 end;
 
-procedure TSCRibbon.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TRibbon.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   if not FLayoutValid then
   begin
@@ -5771,8 +5771,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCRibbonForm'}
-constructor TSCRibbonForm.CreateNew(AOwner: TComponent; ADummy: Integer);
+{$REGION 'TRibbonForm'}
+constructor TRibbonForm.CreateNew(AOwner: TComponent; ADummy: Integer);
 begin
   inherited CreateNew(AOwner, ADummy);
 
@@ -5783,7 +5783,7 @@ begin
     확실히 생기도록 아래에서 한 번 더 확인한다. }
   if not Assigned(FRibbon) then
   begin
-    FRibbon := TSCRibbon.Create(Self);
+    FRibbon := TRibbon.Create(Self);
     FRibbon.Parent := Self;      { 주의: Parent 를 먼저 — 이후 크기 관련 호출이 안전해진다 }
     FRibbon.Align := alTop;
   end;
@@ -5791,7 +5791,7 @@ begin
   KeyPreview := True;   { Ctrl+F1 을 폼이 먼저 받는다 }
 end;
 
-procedure TSCRibbonForm.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TRibbonForm.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   { Alt 단독 여부 판정 — Alt 가 눌리면 후보로 두고, 다른 키가 오면 취소한다. }
   if AKey = VK_MENU then
@@ -5830,7 +5830,7 @@ begin
   inherited KeyDown(AKey, AShift);
 end;
 
-procedure TSCRibbonForm.KeyPress(var AKey: Char);
+procedure TRibbonForm.KeyPress(var AKey: Char);
 begin
   { 주의: 키팁 2단계 — Alt 를 뗀 뒤에는 '맨 글자'를 키팁으로 받는다.
     (Alt 를 누른 채 친 글자는 CM_DIALOGCHAR 로 리본이 직접 받는다.) }
@@ -5844,7 +5844,7 @@ begin
   inherited KeyPress(AKey);
 end;
 
-procedure TSCRibbonForm.KeyUp(var AKey: Word; AShift: TShiftState);
+procedure TRibbonForm.KeyUp(var AKey: Word; AShift: TShiftState);
 begin
   { 주의: Alt 를 단독으로 눌렀다 떼면 키팁 1단계를 시작한다(Office 와 같다).
     Alt+글자 조합이었다면 그 글자에서 이미 CM_DIALOGCHAR 가 처리했으므로
@@ -5870,14 +5870,14 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCRibbonCaptionForm'}
-procedure TSCRibbonCaptionForm.InitializeNewForm;
+{$REGION 'TRibbonCaptionForm'}
+procedure TRibbonCaptionForm.InitializeNewForm;
 begin
   inherited InitializeNewForm;
 
   if not Assigned(FRibbon) then
   begin
-    FRibbon := TSCRibbon.Create(Self);
+    FRibbon := TRibbon.Create(Self);
     FRibbon.Parent := Self;      { 주의: Parent 를 먼저 }
     FRibbon.Align := alTop;
 
@@ -5896,15 +5896,15 @@ begin
   KeyPreview := True;   { Ctrl+F1 을 폼이 먼저 받는다 }
 end;
 
-procedure TSCRibbonCaptionForm.CaptionQatClick(ASender: TObject);
+procedure TRibbonCaptionForm.CaptionQatClick(ASender: TObject);
 begin
-  { 호스트 버튼의 Sender 는 TSCCaptionButtonItem 이다. 같은 자리의 QAT 아이템을 실행한다. }
-  if not Assigned(FRibbon) or not (ASender is TSCCaptionButtonItem) then
+  { 호스트 버튼의 Sender 는 TCaptionButtonItem 이다. 같은 자리의 QAT 아이템을 실행한다. }
+  if not Assigned(FRibbon) or not (ASender is TCaptionButtonItem) then
   begin
     Exit;
   end;
 
-  var LItem := TSCCaptionButtonItem(ASender);
+  var LItem := TCaptionButtonItem(ASender);
   var LIdx := LItem.Index;
 
   if (LIdx >= 0) and (LIdx < FRibbon.QuickAccess.Count) then
@@ -5913,7 +5913,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonCaptionForm.SyncQuickAccessToCaption;
+procedure TRibbonCaptionForm.SyncQuickAccessToCaption;
 begin
   if not Assigned(FRibbon) then
   begin
@@ -5967,7 +5967,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonCaptionForm.RefreshMergedCaption;
+procedure TRibbonCaptionForm.RefreshMergedCaption;
 begin
   SyncQuickAccessToCaption;
 
@@ -5977,7 +5977,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonCaptionForm.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TRibbonCaptionForm.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   { Office 관례 — Ctrl+F1 로 리본을 접었다 편다. }
   if (AKey = VK_F1) and (ssCtrl in AShift) and Assigned(FRibbon) then
@@ -5991,18 +5991,18 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCRibbonItem (Action)'}
-function TSCRibbonItem.GetAction: TBasicAction;
+{$REGION 'TRibbonItem (Action)'}
+function TRibbonItem.GetAction: TBasicAction;
 begin
   Result := SCItemGetAction(FActionLink);
 end;
 
-procedure TSCRibbonItem.SetAction(AValue: TBasicAction);
+procedure TRibbonItem.SetAction(AValue: TBasicAction);
 begin
   SCSetItemAction(FActionLink, Self, AValue, ActionChanged);
 end;
 
-procedure TSCRibbonItem.ActionChanged;
+procedure TRibbonItem.ActionChanged;
 begin
   if FActionLink = nil then
   begin
@@ -6022,7 +6022,7 @@ begin
   end;
 end;
 
-procedure TSCRibbonItem.InvokeClick;
+procedure TRibbonItem.InvokeClick;
 begin
   SCItemClick(FActionLink, Self, FOnClick);
 end;

@@ -843,14 +843,14 @@ type
     procedure ShowFindDialog(AMode: TSCFindDialogMode = sfmReplace;
       const AInitialText: string = '');
     /// <summary>보기 명령을 할 수 있는가(ISCViewTarget).</summary>
-    function  CanView(ACommand: TSCViewCommand): Boolean;
+    function  CanView(ACommand: TViewCommand): Boolean;
     /// <summary>보기 명령을 수행한다(ISCViewTarget).</summary>
-    procedure ExecuteView(ACommand: TSCViewCommand);
+    procedure ExecuteView(ACommand: TViewCommand);
     /// <summary>찾기 명령을 할 수 있는가(ISCFindTarget).</summary>
-    function  CanFind(ACommand: TSCFindCommand): Boolean;
+    function  CanFind(ACommand: TFindCommand): Boolean;
     /// <summary>찾기 명령을 수행한다(ISCFindTarget).</summary>
-    procedure ExecuteFind(ACommand: TSCFindCommand);
-    // ISCEditTarget·ISCUndoTarget — 표준 편집 액션(TSCEditAction)이 이 편집기에도 닿게 한다.
+    procedure ExecuteFind(ACommand: TFindCommand);
+    // ISCEditTarget·ISCUndoTarget — 표준 편집 액션(TEditAction)이 이 편집기에도 닿게 한다.
     //   주의: CanUndo·CanRedo·CanPaste 는 조상의 프로퍼티라 계약 메서드를 다른 이름으로 잇는다.
     function  ISCEditTarget.CanPaste = EditCanPaste;
     function  ISCUndoTarget.CanUndo = EditCanUndo;
@@ -2198,7 +2198,7 @@ begin
   Colors.CodeFoldingHintBorder := SCTheme.Theme('border');
   Colors.CodeFoldingHintIndicatorBorder := SCTheme.Theme('border');
 
-  // --- 스크롤바 --- (SC 컨트롤 TSCScrollController.Paint 와 동일한 색 배정)
+  // --- 스크롤바 --- (SC 컨트롤 TScrollController.Paint 와 동일한 색 배정)
   // hover 는 scrollbar.thumb.hover, accent 는 드래그 중에만 쓴다.
   Colors.ScrollBarThumb := SCTheme.Theme('scrollbar.thumb');
   Colors.ScrollBarTrack := SCTheme.Theme('scrollbar.track');
@@ -4080,12 +4080,12 @@ end;
 
 
 {$REGION 'TSCCodeEditor (보기·찾기·편집 계약)'}
-function TSCCodeEditor.CanView(ACommand: TSCViewCommand): Boolean;
+function TSCCodeEditor.CanView(ACommand: TViewCommand): Boolean;
 begin
   Result := ACommand in [vwZoomIn, vwZoomOut, vwZoomReset, vwExpandAll, vwCollapseAll];
 end;
 
-procedure TSCCodeEditor.ExecuteView(ACommand: TSCViewCommand);
+procedure TSCCodeEditor.ExecuteView(ACommand: TViewCommand);
 begin
   case ACommand of
     vwZoomIn:
@@ -4101,7 +4101,7 @@ begin
   end;
 end;
 
-function TSCCodeEditor.CanFind(ACommand: TSCFindCommand): Boolean;
+function TSCCodeEditor.CanFind(ACommand: TFindCommand): Boolean;
 begin
   case ACommand of
     fdFind, fdFindNext, fdFindPrev:
@@ -4113,7 +4113,7 @@ begin
   end;
 end;
 
-procedure TSCCodeEditor.ExecuteFind(ACommand: TSCFindCommand);
+procedure TSCCodeEditor.ExecuteFind(ACommand: TFindCommand);
 begin
   case ACommand of
     fdFind:

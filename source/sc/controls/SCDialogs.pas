@@ -2,12 +2,12 @@
 ///   OS 파일 대화상자를 현재 SC 테마의 밝기에 맞춰 띄운다.
 /// </summary>
 /// <remarks>
-///   <para>주의: 호출은 <c>TSCDialogService</c>(SCDialogService)를 거친다 — 여기 클래스들은 그
+///   <para>주의: 호출은 <c>TDialogService</c>(SCDialogService)를 거친다 — 여기 클래스들은 그
 ///   구현 중 하나다. 파일 대화상자는 OS 창(IFileDialog)이 테마를 제대로 따르므로 그대로 쓴다.</para>
 ///
 ///   <para>주의: <b>이 유닛에는 파일 대화상자만 남는다.</b> 색·글꼴·인쇄·프린터설정은
 ///   <b>자체 구현</b>이 있다(<c>SCColorDialog</c>·<c>SCFontDialog</c>·<c>SCPrintDialog</c>·
-///   <c>SCPrinterSetupDialog</c> — 모두 <c>TSCDialog</c> 파생). 그것들이 테마와 완전히 맞는데
+///   <c>SCPrinterSetupDialog</c> — 모두 <c>TDialog</c> 파생). 그것들이 테마와 완전히 맞는데
 ///   <b>밝기만 맞추는 OS 창을 나란히 둘 이유가 없다</b> — 같은 일을 하는 물건이 두 벌이면
 ///   쓰는 쪽이 어느 것이 정답인지 알 수 없다.</para>
 ///
@@ -366,7 +366,7 @@ type
   ///   <c>SetPreferredAppMode</c> 는 <b>프로세스 전역</b>이라, 여기 한 번 걸어 두면 호출부를
   ///   고치지 않아도 VCL 의 <c>TOpenDialog</c> 까지 전부 현재 테마의 밝기를 따른다.
   /// </remarks>
-  TSCDialogThemeObserver = class(TInterfacedObject, IThemeObserver)
+  TDialogThemeObserver = class(TInterfacedObject, IThemeObserver)
   public
     procedure ThemeChanged;
   end;
@@ -374,7 +374,7 @@ type
 var
   GThemeObserver: IThemeObserver = nil;
 
-procedure TSCDialogThemeObserver.ThemeChanged;
+procedure TDialogThemeObserver.ThemeChanged;
 begin
   // 한 번도 정한 적 없으면 건드리지 않는다 — 대화상자를 쓰지 않는 앱의 앱 모드는 앱의 것이다.
   if GAppModeApplied then
@@ -386,12 +386,12 @@ end;
 { ---- Hook: 다이얼로그 핸들 획득 후 다크 모드 적용 ---- }
 
 type
-  TSCDialogHook = class
+  TDialogHook = class
     class function HookProc(Wnd: HWND; Msg: UINT; wParam: WPARAM; lParam: LPARAM): UINT_PTR; stdcall; static;
   end;
 
-{$REGION 'TSCDialogHook'}
-class function TSCDialogHook.HookProc(Wnd: HWND; Msg: UINT; wParam: WPARAM; lParam: LPARAM): UINT_PTR;
+{$REGION 'TDialogHook'}
+class function TDialogHook.HookProc(Wnd: HWND; Msg: UINT; wParam: WPARAM; lParam: LPARAM): UINT_PTR;
 begin
   Result := 0;
   if Msg = WM_INITDIALOG then
@@ -414,7 +414,7 @@ end;
   이 중 IsNewCommonCtrl·IsAppThemed 는 <b>앱 매니페스트</b>에 달려 있다. 매니페스트가
   없는 실행 파일에서는 최신 대화상자를 요청해도 옛 창이 뜬다 — 실제로 그렇게 떴다.
   IFileDialog 는 셸 COM 객체라 매니페스트와 무관하게 최신 창을 준다.
-  (같은 이유로 TSCFileEdit·SCSelectDirectory 도 이미 이 방식을 쓴다.) }
+  (같은 이유로 TFileEdit·SCSelectDirectory 도 이미 이 방식을 쓴다.) }
 { VCL 형식 필터('설명|마스크|...')를 IFileDialog 의 FileTypes 로 옮긴다.
   주의: SCButtonEdit 에 같은 함수가 있지만 그 유닛은 interface 에서 이 유닛을 쓰므로
   여기서 불러 쓰면 순환이 된다(E2003). 짧은 함수라 이쪽에 따로 둔다. }
@@ -608,13 +608,13 @@ end;
 
 initialization
   { 주의: 클래스 등록은 없다 — 이 래퍼들은 더 이상 폼에 얹히지 않는다. 호출부는 전부
-    TSCDialogService 를 거치고, 여기 있는 클래스는 그 서비스가 만들어 쓰고 버린다. }
+    TDialogService 를 거치고, 여기 있는 클래스는 그 서비스가 만들어 쓰고 버린다. }
 
   { 주의: 여기서 앱 모드를 정하지 않는다 — SetPreferredAppMode 는 프로세스 전역(메뉴·스크롤바까지)인데
     이 유닛은 SCGrid 를 비롯해 40여 유닛이 물고 있어, 링크만 해도 모든 SC 앱과 디자인 패키지를
     올린 IDE 의 앱 모드가 바뀌었다. 게다가 이 시점엔 InitTheme 전이라 늘 Light 로 정해졌다.
     대화상자를 열기 직전(SCBeginNativeDialogTheming)에 정하고, 그 뒤로는 관찰자가 따라간다. }
-  GThemeObserver := TSCDialogThemeObserver.Create;
+  GThemeObserver := TDialogThemeObserver.Create;
   RegisterThemeObserver(GThemeObserver);
 
 finalization

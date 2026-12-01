@@ -1,6 +1,6 @@
 ﻿unit SCTextBlock;
 
-{ TSCTextBlock — TSCTextLayout(DirectWrite) 위에 얹는 범용 리치 텍스트 블록.
+{ TTextBlock — TSCTextLayout(DirectWrite) 위에 얹는 범용 리치 텍스트 블록.
   경량 마크업 태그(<b> <i> <u> <strike> <sub> <sup> <font color size>)를 평문+서식 런으로
   파싱하고, 폰트·자간·행간·워드랩·정렬·RTL·회전과 높이 기준 줄 분할 질의(몇 줄이 들어가는지,
   앞부분/넘친 부분 문자열, 각 줄 top, 남는 높이)를 제공한다.
@@ -20,7 +20,7 @@ uses
 
 type
   /// <summary>태그 파싱 결과의 서식 런 — 평문 기준 [Start, Start+Length) 구간에 적용할 서식.</summary>
-  TSCTextBlockRun = record
+  TTextBlockRun = record
     /// <summary>평문 기준 시작 위치(0-based).</summary>
     Start: Integer;
     /// <summary>구간 길이(UTF-16 코드유닛).</summary>
@@ -61,9 +61,9 @@ type
   ///   ②문단마다 레이아웃을 따로 만드는 방법 — 측정·그리기·히트테스트가 모두 여러 레이아웃을
   ///   합쳐야 합니다. 어느 쪽이든 <b>요구가 실제로 생겼을 때</b> 값을 치르는 편이 낫습니다.</para>
   /// </remarks>
-  TSCTextBlock = class
+  TTextBlock = class
   private
-    FAlignment: TSCLayoutAlign;
+    FAlignment: TLayoutAlign;
     FCharSpacing: Single;
     FDefaultBaseline: Single;
     FDefaultLineHeight: Single;
@@ -76,12 +76,12 @@ type
     FFontStrikeout: Boolean;
     FFontUnderline: Boolean;
     FLayout: TSCTextLayout;
-    FLineMetricsCache: TArray<TSCTextLineMetrics>;
+    FLineMetricsCache: TArray<TTextLineMetrics>;
     FLineSpacing: Single;
     FMaxWidth: Single;
     FPlainText: string;
     FRTL: Boolean;
-    FRuns: TArray<TSCTextBlockRun>;
+    FRuns: TArray<TTextBlockRun>;
     FSourceText: string;
     FTagsEnabled: Boolean;
     FWordWrap: Boolean;
@@ -90,7 +90,7 @@ type
     function  GetPlainText: string;
     function  IsLayoutValid: Boolean;
     procedure MarkDirty;
-    procedure SetAlignment(AValue: TSCLayoutAlign);
+    procedure SetAlignment(AValue: TLayoutAlign);
     procedure SetCharSpacing(AValue: Single);
     procedure SetLineSpacing(AValue: Single);
     procedure SetMaxWidth(AValue: Single);
@@ -117,8 +117,8 @@ type
     /// <param name="AVAlign">세로 정렬.</param>
     /// <param name="ARotation">회전 각도(0..359, 시계방향). 사각형 중심 기준으로 회전하며
     ///   90/270 은 레이아웃 박스의 가로·세로를 스왑합니다.</param>
-    procedure DrawTo(ACanvas: TSCCanvasBase; const ARect: TRectF;
-      AVAlign: TSCParaAlign = tpaNear; ARotation: Integer = 0);
+    procedure DrawTo(ACanvas: TCanvasBase; const ARect: TRectF;
+      AVAlign: TParaAlign = tpaNear; ARotation: Integer = 0);
     /// <summary>
     ///   <b>논리 좌표로 배치하고 그릴 때만 확대합니다.</b> 레이아웃은 <c>AOriginalRect</c>
     ///   크기(논리 px)로 만들고, 캔버스 변환(평행이동+스케일)으로 <c>AScaledRect</c> 에
@@ -138,8 +138,8 @@ type
     ///   어긋난다</b>. 논리 좌표로 한 번 배치해 두면 몇 배로 그리든 같은 곳에서
     ///   끊긴다. 페이지 분할(<see cref="SplitOverflow"/>)이 성립하는 근거이기도 하다.
     /// </remarks>
-    procedure DrawScaled(ACanvas: TSCCanvasBase; const AOriginalRect, AScaledRect: TRect;
-      AScaleX, AScaleY: Single; AVAlign: TSCParaAlign = tpaNear; ARotation: Integer = 0;
+    procedure DrawScaled(ACanvas: TCanvasBase; const AOriginalRect, AScaledRect: TRect;
+      AScaleX, AScaleY: Single; AVAlign: TParaAlign = tpaNear; ARotation: Integer = 0;
       AClipped: Boolean = False);
     /// <summary>
     ///   <b>낱말 안에서 끊긴 줄이 하나라도 있는지.</b> 폭이 모자라 낱말을 통째로
@@ -160,7 +160,7 @@ type
     /// <summary>한 줄 높이(px) = DefaultLineHeight + LineSpacing.</summary>
     function  LineHeight: Single;
     /// <summary>줄 단위 메트릭(TSCTextLayout.LineMetrics 그대로).</summary>
-    function  LineMetrics: TArray<TSCTextLineMetrics>;
+    function  LineMetrics: TArray<TTextLineMetrics>;
     /// <summary>각 줄의 top(px) 배열 + 마지막 원소는 "마지막 줄 다음" 의 top.</summary>
     function  LineTops: TArray<Single>;
     /// <summary>
@@ -172,7 +172,7 @@ type
     /// <param name="ATagged">태그 포함 원문.</param>
     /// <param name="APlain">태그를 제거한 평문.</param>
     /// <returns>기본 서식과 다른 구간의 서식 런 목록.</returns>
-    class function ParseTags(const ATagged: string; out APlain: string): TArray<TSCTextBlockRun>; static;
+    class function ParseTags(const ATagged: string; out APlain: string): TArray<TTextBlockRun>; static;
     /// <summary>폰트를 반영합니다 — Name·Size(pt)·Style(fsBold→weight 700)·Color.</summary>
     procedure SetFont(AFont: TFont);
     /// <summary>
@@ -208,7 +208,7 @@ type
     function  WrappedText: string;
 
     /// <summary>가로 정렬. tlaJustify 는 양끝 정렬.</summary>
-    property Alignment: TSCLayoutAlign read FAlignment write SetAlignment;
+    property Alignment: TLayoutAlign read FAlignment write SetAlignment;
     /// <summary>자간(px). 각 문자 뒤에 더해집니다.</summary>
     property CharSpacing: Single read FCharSpacing write SetCharSpacing;
     /// <summary>행간 가산값(px). 줄 높이 = 폰트 기본 줄높이 + 이 값.</summary>
@@ -244,8 +244,8 @@ const
   // sub/sup 크기 근사 배율
   SC_TB_SUBSUP_SCALE = 0.7;
 
-{$REGION 'TSCTextBlock'}
-constructor TSCTextBlock.Create;
+{$REGION 'TTextBlock'}
+constructor TTextBlock.Create;
 begin
   inherited Create;
   FFontName := 'Segoe UI';
@@ -254,13 +254,13 @@ begin
   FDirty := True;
 end;
 
-destructor TSCTextBlock.Destroy;
+destructor TTextBlock.Destroy;
 begin
   FreeAndNil(FLayout);
   inherited;
 end;
 
-function TSCTextBlock.CalcHeight: Single;
+function TTextBlock.CalcHeight: Single;
 begin
   EnsureLayout;
   Result := 0;
@@ -273,7 +273,7 @@ begin
   Result := ContentHeight;
 end;
 
-function TSCTextBlock.ContentHeight: Single;
+function TTextBlock.ContentHeight: Single;
 begin
   Result := 0;
   if Length(FLineMetricsCache) = 0 then
@@ -285,7 +285,7 @@ begin
   Result := LLast.Top + LLast.Height;
 end;
 
-function TSCTextBlock.CalcWidth: Single;
+function TTextBlock.CalcWidth: Single;
 begin
   EnsureLayout;
   Result := 0;
@@ -297,15 +297,15 @@ begin
   Result := FLayout.Size.cx;
 end;
 
-function TSCTextBlock.DefaultLineHeight: Single;
+function TTextBlock.DefaultLineHeight: Single;
 begin
   EnsureLayout;
   Result := FDefaultLineHeight;
 end;
 
-procedure TSCTextBlock.DrawScaled(ACanvas: TSCCanvasBase;
+procedure TTextBlock.DrawScaled(ACanvas: TCanvasBase;
   const AOriginalRect, AScaledRect: TRect; AScaleX, AScaleY: Single;
-  AVAlign: TSCParaAlign; ARotation: Integer; AClipped: Boolean);
+  AVAlign: TParaAlign; ARotation: Integer; AClipped: Boolean);
 begin
   if ACanvas = nil then
   begin
@@ -351,8 +351,8 @@ begin
   end;
 end;
 
-procedure TSCTextBlock.DrawTo(ACanvas: TSCCanvasBase; const ARect: TRectF;
-  AVAlign: TSCParaAlign; ARotation: Integer);
+procedure TTextBlock.DrawTo(ACanvas: TCanvasBase; const ARect: TRectF;
+  AVAlign: TParaAlign; ARotation: Integer);
 begin
   EnsureLayout;
   if (ACanvas = nil) or (FPlainText = '') or not IsLayoutValid then
@@ -420,7 +420,7 @@ begin
   end;
 end;
 
-procedure TSCTextBlock.EnsureLayout;
+procedure TTextBlock.EnsureLayout;
 begin
   if not FDirty then
   begin
@@ -452,7 +452,7 @@ begin
   begin
     if FPlainText <> '' then
     begin
-      TSCLog.Instance.Warn(Format('TSCTextBlock: 레이아웃 생성 실패(%s %.1fpt, %d자)',
+      TSCLog.Instance.Warn(Format('TTextBlock: 레이아웃 생성 실패(%s %.1fpt, %d자)',
         [FFontName, FFontSizePt, Length(FPlainText)]), 'D2D');
     end;
 
@@ -567,7 +567,7 @@ begin
   end;
 end;
 
-function TSCTextBlock.ForcedWordBreak: Boolean;
+function TTextBlock.ForcedWordBreak: Boolean;
 begin
   Result := False;
   EnsureLayout;
@@ -601,7 +601,7 @@ begin
   end;
 end;
 
-function TSCTextBlock.FitLineCount(AHeight: Single): Integer;
+function TTextBlock.FitLineCount(AHeight: Single): Integer;
 begin
   EnsureLayout;
   Result := 0;
@@ -623,18 +623,18 @@ begin
   end;
 end;
 
-function TSCTextBlock.GetPlainText: string;
+function TTextBlock.GetPlainText: string;
 begin
   EnsureLayout;
   Result := FPlainText;
 end;
 
-function TSCTextBlock.IsLayoutValid: Boolean;
+function TTextBlock.IsLayoutValid: Boolean;
 begin
   Result := Assigned(FLayout) and FLayout.IsValid;
 end;
 
-function TSCTextBlock.LineCount: Integer;
+function TTextBlock.LineCount: Integer;
 begin
   EnsureLayout;
   Result := 0;
@@ -646,19 +646,19 @@ begin
   Result := Length(FLineMetricsCache);
 end;
 
-function TSCTextBlock.LineHeight: Single;
+function TTextBlock.LineHeight: Single;
 begin
   EnsureLayout;
   Result := FDefaultLineHeight + FLineSpacing;
 end;
 
-function TSCTextBlock.LineMetrics: TArray<TSCTextLineMetrics>;
+function TTextBlock.LineMetrics: TArray<TTextLineMetrics>;
 begin
   EnsureLayout;
   Result := FLineMetricsCache;
 end;
 
-function TSCTextBlock.LineTops: TArray<Single>;
+function TTextBlock.LineTops: TArray<Single>;
 begin
   EnsureLayout;
   if (FPlainText = '') or (Length(FLineMetricsCache) = 0) then
@@ -678,12 +678,12 @@ begin
   Result[LCount] := FLineMetricsCache[LCount - 1].Top + FLineMetricsCache[LCount - 1].Height;
 end;
 
-procedure TSCTextBlock.MarkDirty;
+procedure TTextBlock.MarkDirty;
 begin
   FDirty := True;
 end;
 
-class function TSCTextBlock.ParseTags(const ATagged: string; out APlain: string): TArray<TSCTextBlockRun>;
+class function TTextBlock.ParseTags(const ATagged: string; out APlain: string): TArray<TTextBlockRun>;
 type
   TTagState = record
     Bold: Boolean;
@@ -704,7 +704,7 @@ type
 var
   // 중첩 루틴이 공유하는 상태 — 클로저가 아니라 중첩 스코프 접근이므로 var 블록으로 둔다
   LState: TTagState;
-  LRuns: TArray<TSCTextBlockRun>;
+  LRuns: TArray<TTextBlockRun>;
   LPlain: TStringBuilder;
   LSegStart: Integer;
   LFontStack: TArray<TFontFrame>;
@@ -720,7 +720,7 @@ var
   begin
     if (LPlain.Length > LSegStart) and not IsDefaultState then
     begin
-      var LRun: TSCTextBlockRun;
+      var LRun: TTextBlockRun;
       LRun.Start := LSegStart;
       LRun.Length := LPlain.Length - LSegStart;
       LRun.Bold := LState.Bold;
@@ -983,7 +983,7 @@ begin
   Result := LRuns;
 end;
 
-procedure TSCTextBlock.SetAlignment(AValue: TSCLayoutAlign);
+procedure TTextBlock.SetAlignment(AValue: TLayoutAlign);
 begin
   if FAlignment <> AValue then
   begin
@@ -992,7 +992,7 @@ begin
   end;
 end;
 
-procedure TSCTextBlock.SetCharSpacing(AValue: Single);
+procedure TTextBlock.SetCharSpacing(AValue: Single);
 begin
   if FCharSpacing <> AValue then
   begin
@@ -1001,7 +1001,7 @@ begin
   end;
 end;
 
-procedure TSCTextBlock.SetFont(AFont: TFont);
+procedure TTextBlock.SetFont(AFont: TFont);
 begin
   if AFont = nil then
   begin
@@ -1018,7 +1018,7 @@ begin
   MarkDirty;
 end;
 
-procedure TSCTextBlock.SetLineSpacing(AValue: Single);
+procedure TTextBlock.SetLineSpacing(AValue: Single);
 begin
   if FLineSpacing <> AValue then
   begin
@@ -1027,7 +1027,7 @@ begin
   end;
 end;
 
-procedure TSCTextBlock.SetMaxWidth(AValue: Single);
+procedure TTextBlock.SetMaxWidth(AValue: Single);
 begin
   if FMaxWidth <> AValue then
   begin
@@ -1036,7 +1036,7 @@ begin
   end;
 end;
 
-procedure TSCTextBlock.SetRTL(AValue: Boolean);
+procedure TTextBlock.SetRTL(AValue: Boolean);
 begin
   if FRTL <> AValue then
   begin
@@ -1045,7 +1045,7 @@ begin
   end;
 end;
 
-procedure TSCTextBlock.SetTagsEnabled(AValue: Boolean);
+procedure TTextBlock.SetTagsEnabled(AValue: Boolean);
 begin
   if FTagsEnabled <> AValue then
   begin
@@ -1054,7 +1054,7 @@ begin
   end;
 end;
 
-procedure TSCTextBlock.SetText(const AValue: string);
+procedure TTextBlock.SetText(const AValue: string);
 begin
   if FSourceText <> AValue then
   begin
@@ -1063,7 +1063,7 @@ begin
   end;
 end;
 
-procedure TSCTextBlock.SetWordWrap(AValue: Boolean);
+procedure TTextBlock.SetWordWrap(AValue: Boolean);
 begin
   if FWordWrap <> AValue then
   begin
@@ -1072,7 +1072,7 @@ begin
   end;
 end;
 
-function TSCTextBlock.SplitAtHeight(AHeight: Single; out AHeadText, ATailText: string;
+function TTextBlock.SplitAtHeight(AHeight: Single; out AHeadText, ATailText: string;
   out ASplitInsideParagraph: Boolean): Integer;
 begin
   EnsureLayout;
@@ -1104,7 +1104,7 @@ begin
   ATailText := Copy(FPlainText, FLineMetricsCache[Result].TextStart + 1, MaxInt);
 end;
 
-function TSCTextBlock.SplitOverflow(AHeight: Single; out AParaBreak: Boolean): string;
+function TTextBlock.SplitOverflow(AHeight: Single; out AParaBreak: Boolean): string;
 begin
   AParaBreak := False;
   Result := '';
@@ -1129,12 +1129,12 @@ begin
   Text := LHead;
 end;
 
-class function TSCTextBlock.StripTags(const ATagged: string): string;
+class function TTextBlock.StripTags(const ATagged: string): string;
 begin
   ParseTags(ATagged, Result);
 end;
 
-function TSCTextBlock.UnusedSpace(AHeight: Single): Single;
+function TTextBlock.UnusedSpace(AHeight: Single): Single;
 begin
   EnsureLayout;
   Result := 0;
@@ -1152,7 +1152,7 @@ begin
   end;
 end;
 
-function TSCTextBlock.WrappedText: string;
+function TTextBlock.WrappedText: string;
 begin
   EnsureLayout;
   Result := '';

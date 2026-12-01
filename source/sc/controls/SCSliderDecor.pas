@@ -1,12 +1,12 @@
 ﻿/// <summary>
 ///   슬라이더 장식(제목·현재값·스핀 버튼·눈금) 공용 레이아웃·렌더러.
-///   <c>TSCSlider</c> 와 <c>TSCRangeSlider</c> 가 <b>같은 코드</b>를 거쳐 같은 어휘를 쓴다.
+///   <c>TSlider</c> 와 <c>TRangeSlider</c> 가 <b>같은 코드</b>를 거쳐 같은 어휘를 쓴다.
 /// </summary>
 /// <remarks>
 ///   주의: 두 컨트롤이 각자 구현하면 프로퍼티 이름과 여백이 갈라진다 — 실제로 눈금은
-///   <c>TSCRangeSlider</c> 에만 있었고 <c>TSCSlider</c> 에는 없었다. 레이아웃 계산을 한 곳에
+///   <c>TRangeSlider</c> 에만 있었고 <c>TSlider</c> 에는 없었다. 레이아웃 계산을 한 곳에
 ///   모아 두면 렌더와 히트테스트가 같은 사각형을 보게 되는 이점도 같이 따라온다
-///   (<see cref="TSCGroupTitleRenderer"/> 와 같은 판단).
+///   (<see cref="TGroupTitleRenderer"/> 와 같은 판단).
 /// </remarks>
 unit SCSliderDecor;
 
@@ -24,7 +24,7 @@ uses
 
 type
   /// <summary>제목을 어디에 둘지.</summary>
-  TSCSliderCaptionPos = (
+  TSliderCaptionPos = (
     /// 제목 없음.
     scpNone,
     /// 트랙 위쪽 줄.
@@ -34,10 +34,10 @@ type
   );
 
   /// <summary>
-  ///   슬라이더 배치 방향. <c>TSCSlider</c>·<c>TSCRangeSlider</c> 가 공유하는 어휘다
+  ///   슬라이더 배치 방향. <c>TSlider</c>·<c>TRangeSlider</c> 가 공유하는 어휘다
   ///   (두 컨트롤이 같은 이름으로 같은 타입을 쓰게 하려면 공용 유닛에 하나만 있어야 한다).
   /// </summary>
-  TSCSliderOrientation = (
+  TSliderOrientation = (
     sldHorizontal,
     sldVertical
   );
@@ -45,7 +45,7 @@ type
   /// <summary>
   ///   트랙 양 끝(가로면 좌/우, 세로면 상/하)에 표시할 라벨 종류.
   /// </summary>
-  TSCSliderLabelMode = (
+  TSliderLabelMode = (
     /// 라벨 없음(기본) — 기존 화면과 동일하다.
     slmNone,
     /// 양 끝에 최소·최대값을 고정 표시한다(가로: 왼쪽=최소·오른쪽=최대, 세로: 위=최대·아래=최소).
@@ -60,7 +60,7 @@ type
   ///   시선을 옮겨야 하고, 슬라이더가 여럿이면 어느 값이 어느 것인지 한 번 더 짚어야 한다.
   ///   <c>svpThumb</c> 는 값을 <b>썸 아래에 붙여</b> 함께 움직이므로 그 이동이 없다.
   /// </remarks>
-  TSCSliderValuePos = (
+  TSliderValuePos = (
     /// <summary>트랙 오른쪽(세로면 아래) 고정 칸 — 기존 모습.</summary>
     svpRight,
     /// <summary>썸 아래 말풍선. 꼬리가 썸을 가리키고 값과 함께 움직인다.</summary>
@@ -83,7 +83,7 @@ type
   ///   주의: <c>vtdAuto</c> 는 화면 아래쪽 여유를 보고 고른다. 화면 맨 아래 줄의 슬라이더는
   ///     아래에 상자를 둘 자리가 없으므로 위로 뒤집힌다.
   /// </remarks>
-  TSCValueTipDir = (
+  TValueTipDir = (
     /// <summary>꼭지점이 <b>위</b>를 가리키고 상자는 아래에 뜬다(기본).</summary>
     vtdUp,
     /// <summary>꼭지점이 <b>아래</b>를 가리키고 상자는 위에 뜬다.</summary>
@@ -93,15 +93,15 @@ type
   );
 
   /// <summary>장식 렌더에 필요한 입력값 묶음.</summary>
-  TSCSliderDecorParams = record
+  TSliderDecorParams = record
     /// <summary>제목 텍스트.</summary>
     Caption: string;
     /// <summary>제목 위치.</summary>
-    CaptionPos: TSCSliderCaptionPos;
+    CaptionPos: TSliderCaptionPos;
     /// <summary>현재값을 표시할지.</summary>
     ShowValue: Boolean;
     /// <summary>현재값을 어디에 둘지(기본 <c>svpRight</c> = 기존 모습).</summary>
-    ValuePos: TSCSliderValuePos;
+    ValuePos: TSliderValuePos;
     /// <summary>말풍선 배경색(<c>svpThumb</c> 전용).</summary>
     ValueBg: TColor;
     /// <summary>말풍선 테두리색(<c>svpThumb</c> 전용).</summary>
@@ -111,7 +111,7 @@ type
     /// <summary>표시할 현재값 문자열(호출측이 서식을 적용해 넘긴다).</summary>
     ValueText: string;
     /// <summary>트랙 양 끝에 표시할 라벨 종류(없음/최소·최대/현재값).</summary>
-    LabelMode: TSCSliderLabelMode;
+    LabelMode: TSliderLabelMode;
     /// <summary>−/+ 버튼을 트랙 양옆에 둘지.</summary>
     ShowSpinButtons: Boolean;
     /// <summary>−/+ 버튼 가운데 <b>마우스가 올라간</b> 것: -1 없음 · 0 = −(내림) · 1 = +(올림).</summary>
@@ -170,11 +170,11 @@ type
     /// <summary>가로 방향인지. 세로면 제목은 위, 값은 아래에 둔다.</summary>
     Horizontal: Boolean;
     /// <summary>끌기 말풍선의 꼭지점 방향(<c>ValuePos = svpDrag</c> 에서만 쓴다).</summary>
-    ValueTipDir: TSCValueTipDir;
+    ValueTipDir: TValueTipDir;
   end;
 
   /// <summary>레이아웃 결과. 빈 사각형(<c>IsEmpty</c>)이면 그 요소가 없다는 뜻.</summary>
-  TSCSliderDecorLayout = record
+  TSliderDecorLayout = record
     /// <summary>장식을 뺀 나머지 — 트랙·썸이 쓸 영역.</summary>
     Track: TRect;
     /// <summary>제목 영역.</summary>
@@ -194,13 +194,13 @@ type
     /// <summary>썸 아래 말풍선 자리(<c>svpThumb</c> 에서만 채워진다). 꼬리를 포함한 높이다.</summary>
     /// <remarks>
     ///   주의: 가로 위치는 여기 담기지 않는다 — 썸이 어디 있는지는 <b>컨트롤만 안다</b>.
-    ///   <see cref="TSCSliderDecor.PaintValueBubble"/> 에 썸 중심 x 를 따로 넘긴다.
+    ///   <see cref="TSliderDecor.PaintValueBubble"/> 에 썸 중심 x 를 따로 넘긴다.
     /// </remarks>
     ValueBubble: TRect;
   end;
 
   /// <summary>슬라이더 장식 레이아웃·렌더. 무상태 클래스 메서드 모음.</summary>
-  TSCSliderDecor = class
+  TSliderDecor = class
   public
     /// <summary>
     ///   장식 요소들의 자리를 잡고 남은 트랙 영역을 돌려줍니다.
@@ -209,8 +209,8 @@ type
     /// <param name="ABounds">컨트롤 클라이언트 영역.</param>
     /// <param name="AParams">장식 입력값.</param>
     /// <returns>각 요소의 사각형과 남은 트랙 영역.</returns>
-    class function  Layout(AD2D: TSCD2DCanvas; const ABounds: TRect;
-      const AParams: TSCSliderDecorParams): TSCSliderDecorLayout; static;
+    class function  Layout(AD2D: TD2DCanvas; const ABounds: TRect;
+      const AParams: TSliderDecorParams): TSliderDecorLayout; static;
     /// <summary>
     ///   <see cref="Layout"/> 결과에 맞춰 제목·현재값·버튼·눈금을 그립니다.
     ///   트랙과 썸은 <b>그리지 않습니다</b> — 그건 각 컨트롤의 몫입니다.
@@ -220,8 +220,8 @@ type
     /// <param name="AParams">장식 입력값.</param>
     /// <param name="AMin">값 하한(눈금 라벨 계산용).</param>
     /// <param name="AMax">값 상한(눈금 라벨 계산용).</param>
-    class procedure Paint(AD2D: TSCD2DCanvas; const ALayout: TSCSliderDecorLayout;
-      const AParams: TSCSliderDecorParams; AMin, AMax: Integer); static;
+    class procedure Paint(AD2D: TD2DCanvas; const ALayout: TSliderDecorLayout;
+      const AParams: TSliderDecorParams; AMin, AMax: Integer); static;
     /// <summary>썸 아래 값 말풍선을 그립니다(<c>ValuePos = svpThumb</c>).</summary>
     /// <param name="ABubble"><see cref="Layout"/> 이 잡아 둔 자리. 비어 있으면 아무것도 안 한다.</param>
     /// <param name="ACenterX">썸 중심의 가로 좌표. 말풍선은 이 값을 따라 움직인다.</param>
@@ -236,8 +236,8 @@ type
     ///   두 번째 꼬리 자리. 값 두 개를 <b>한 상자에 합쳐</b> 보일 때 쓴다
     ///   (범위 슬라이더의 두 핸들이 붙었을 때). <c>-1</c> 이면 그리지 않는다.
     /// </param>
-    class procedure PaintValueBubble(AD2D: TSCD2DCanvas; const ABubble: TRect;
-      ACenterX: Integer; const AText: string; const AParams: TSCSliderDecorParams;
+    class procedure PaintValueBubble(AD2D: TD2DCanvas; const ABubble: TRect;
+      ACenterX: Integer; const AText: string; const AParams: TSliderDecorParams;
       ATailA: Integer = -1; ATailB: Integer = -1); static;
     /// <summary>
     ///   끄는 동안 컨트롤 <b>밖</b>에 뜨는 값 말풍선을 보입니다(<c>ValuePos = svpDrag</c>).
@@ -254,17 +254,17 @@ type
     ///     팝업은 최상위 창이라 부모가 없어져도 화면에 남는다.
     ///   주의: <b>포커스를 뺏지 않는다</b>(<c>WS_EX_NOACTIVATE</c>) — 끌던 손이 풀리면 안 된다.
     /// </remarks>
-    class procedure ShowDragValue(var ATip: TSCBalloonTip; const AAnchorScreen: TRect;
-      const AText: string; const AParams: TSCSliderDecorParams); static;
+    class procedure ShowDragValue(var ATip: TBalloonTip; const AAnchorScreen: TRect;
+      const AText: string; const AParams: TSliderDecorParams); static;
     /// <summary>끌기 말풍선을 숨깁니다. 팝업 객체는 살려 둔다(다음 끌기에 다시 쓴다).</summary>
-    class procedure HideDragValue(var ATip: TSCBalloonTip); static;
+    class procedure HideDragValue(var ATip: TBalloonTip); static;
     /// <summary>그 문자열을 담을 말풍선 상자의 폭(px). 겹침 판정에 쓴다.</summary>
     /// <remarks>
     ///   주의: <b>그리는 쪽과 재는 쪽이 같은 식을 써야 한다</b> — 여기서 잰 폭으로 "겹친다"고
     ///   판정했는데 실제로 그린 상자가 그보다 넓으면, 합치지 않기로 한 두 상자가 겹쳐 그려진다.
     /// </remarks>
-    class function  ValueBubbleWidth(AD2D: TSCD2DCanvas; const AText: string;
-      const AParams: TSCSliderDecorParams): Integer; static;
+    class function  ValueBubbleWidth(AD2D: TD2DCanvas; const AText: string;
+      const AParams: TSliderDecorParams): Integer; static;
   end;
 
 implementation
@@ -310,7 +310,7 @@ const
 
 { 눈금선 길이(96DPI 논리 px). 주의: 배치와 그리기가 <b>같은 값</b>을 보게 하려고 함수로 뺐다 —
   한쪽에만 상수를 적어 두었더니 Compact 에서 둘이 어긋났다. }
-function SDTickLen(const AParams: TSCSliderDecorParams): Integer;
+function SDTickLen(const AParams: TSliderDecorParams): Integer;
 begin
   if AParams.Compact then
   begin
@@ -322,7 +322,7 @@ begin
   end;
 end;
 
-function SDTickLabelColor(const AParams: TSCSliderDecorParams): TColor;
+function SDTickLabelColor(const AParams: TSliderDecorParams): TColor;
 begin
   Result := AParams.TickLabelColor;
   if Result = clNone then
@@ -331,12 +331,12 @@ begin
   end;
 end;
 
-{$REGION 'TSCSliderDecor'}
+{$REGION 'TSliderDecor'}
 
-class function TSCSliderDecor.Layout(AD2D: TSCD2DCanvas; const ABounds: TRect;
-  const AParams: TSCSliderDecorParams): TSCSliderDecorLayout;
+class function TSliderDecor.Layout(AD2D: TD2DCanvas; const ABounds: TRect;
+  const AParams: TSliderDecorParams): TSliderDecorLayout;
 begin
-  Result := Default(TSCSliderDecorLayout);
+  Result := Default(TSliderDecorLayout);
   Result.Track := ABounds;
 
   var LGap := MulDiv(SD_GAP, AParams.PPI, 96);
@@ -575,8 +575,8 @@ begin
   end;
 end;
 
-class procedure TSCSliderDecor.Paint(AD2D: TSCD2DCanvas; const ALayout: TSCSliderDecorLayout;
-  const AParams: TSCSliderDecorParams; AMin, AMax: Integer);
+class procedure TSliderDecor.Paint(AD2D: TD2DCanvas; const ALayout: TSliderDecorLayout;
+  const AParams: TSliderDecorParams; AMin, AMax: Integer);
 begin
   if not Assigned(AD2D) then
   begin
@@ -586,7 +586,7 @@ begin
   AD2D.SetFont(AParams.FontName, AParams.FontSize, False);
 
   { 주의: Caption/Value 는 여기 APadding 을 0 으로 명시한다 — Layout 이 이미 각 사각형을
-    "실측 글자폭 + SD_GAP" 으로 <b>정확히</b> 맞춰 놨는데(TSCSliderDecor.Layout 의
+    "실측 글자폭 + SD_GAP" 으로 <b>정확히</b> 맞춰 놨는데(TSliderDecor.Layout 의
     LCapW/LValW 계산), DrawTextRect 의 기본 APadding=4 는 그 사각형 좌우에서 다시
     4px 씩(총 8px) 깎아 먹는다. SD_GAP(6)이 그 손실을 못 메워 순폭이 실측폭보다
     작아지고, DirectWrite 가 트리밍(ATrimming 기본 True)으로 말줄임을 넣는다 —
@@ -647,7 +647,7 @@ begin
     end
     else
     begin
-      { slmValue — 현재값. 서식은 호출측(TSCSlider.ValueText)이 이미 적용해 넘긴 문자열. }
+      { slmValue — 현재값. 서식은 호출측(TSlider.ValueText)이 이미 적용해 넘긴 문자열. }
       LTrailText := AParams.ValueText;
       if not AParams.Horizontal then
       begin
@@ -833,8 +833,8 @@ begin
   end;
 end;
 
-class procedure TSCSliderDecor.ShowDragValue(var ATip: TSCBalloonTip;
-  const AAnchorScreen: TRect; const AText: string; const AParams: TSCSliderDecorParams);
+class procedure TSliderDecor.ShowDragValue(var ATip: TBalloonTip;
+  const AAnchorScreen: TRect; const AText: string; const AParams: TSliderDecorParams);
 begin
   if AText = '' then
   begin
@@ -845,7 +845,7 @@ begin
 
   if not Assigned(ATip) then
   begin
-    ATip := TSCBalloonTip.Create;
+    ATip := TBalloonTip.Create;
   end;
 
   { 주의: <b>모양·색을 컨트롤 안 말풍선과 맞춘다</b> — 같은 값을 말하는 물건이 자리에 따라
@@ -886,7 +886,7 @@ begin
   ATip.Show(AAnchorScreen, AText, 0);
 end;
 
-class procedure TSCSliderDecor.HideDragValue(var ATip: TSCBalloonTip);
+class procedure TSliderDecor.HideDragValue(var ATip: TBalloonTip);
 begin
   if Assigned(ATip) then
   begin
@@ -894,8 +894,8 @@ begin
   end;
 end;
 
-class function TSCSliderDecor.ValueBubbleWidth(AD2D: TSCD2DCanvas; const AText: string;
-  const AParams: TSCSliderDecorParams): Integer;
+class function TSliderDecor.ValueBubbleWidth(AD2D: TD2DCanvas; const AText: string;
+  const AParams: TSliderDecorParams): Integer;
 begin
   if not Assigned(AD2D) then
   begin
@@ -905,8 +905,8 @@ begin
   Result := AD2D.TextWidth(AText) + MulDiv(SD_BUBBLE_PAD_X, AParams.PPI, 96) * 2;
 end;
 
-class procedure TSCSliderDecor.PaintValueBubble(AD2D: TSCD2DCanvas; const ABubble: TRect;
-  ACenterX: Integer; const AText: string; const AParams: TSCSliderDecorParams;
+class procedure TSliderDecor.PaintValueBubble(AD2D: TD2DCanvas; const ABubble: TRect;
+  ACenterX: Integer; const AText: string; const AParams: TSliderDecorParams;
   ATailA: Integer = -1; ATailB: Integer = -1);
 begin
   if not Assigned(AD2D) or ABubble.IsEmpty or (AText = '') then

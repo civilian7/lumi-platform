@@ -24,7 +24,7 @@ uses
   System.SysUtils,
   System.Generics.Collections,
   Vcl.Controls,
-  SCDirect2D,   { TSCD2DCanvas — 화면 그리기는 D2D 로 통일한다(GDI 걷어내기) }
+  SCDirect2D,   { TD2DCanvas — 화면 그리기는 D2D 로 통일한다(GDI 걷어내기) }
   Vcl.Graphics,
   Vcl.ExtCtrls,
   SCUIAProvider,
@@ -43,7 +43,7 @@ type
     { 주의: <b>GDI 를 걷어낸 자리.</b> 예전에는 <c>Canvas.FillRect</c>·<c>DrawText</c>·<c>LineTo</c> 로
       그렸다 — 같은 앱 안에서 이 띠만 글자 모양·굵기가 달라 보였고, 컬러 이모지가 든 줄은
       고정 머리글에서 두부(□)로 나왔다. }
-    FD2D: TSCD2DCanvas;
+    FD2D: TD2DCanvas;
     FStickyLines: TArray<Integer>;
     FTimer: TTimer;
     FUIAHost: TSCUIAHost;   { TSCCustomControl 이 아니라 UIA 루트 호스팅을 직접 한다 }
@@ -146,7 +146,7 @@ begin
   FTimer.Interval := 120;
   FTimer.OnTimer := HandleTimer;
 
-  FD2D := TSCD2DCanvas.Create;
+  FD2D := TD2DCanvas.Create;
 end;
 
 function TSCStickyScroll.ComputeSticky: TArray<Integer>;

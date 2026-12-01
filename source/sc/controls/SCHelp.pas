@@ -34,20 +34,20 @@ type
   /// <returns>보여줄 본문. 빈 문자열이면 「이 컨트롤에는 도움말이 없다」는 뜻이며
   ///   호출측이 부모로 한 단계 올라갑니다.</returns>
   /// <remarks>
-  ///   본문은 마크다운입니다 — 기본 표시기(<c>TSCHtmlViewer</c>)가 목록·표·코드블록·인용까지
+  ///   본문은 마크다운입니다 — 기본 표시기(<c>THtmlViewer</c>)가 목록·표·코드블록·인용까지
   ///   그려 줍니다.
   /// </remarks>
-  TSCHelpResolveProc = reference to function(AControl: TControl;
+  THelpResolveProc = reference to function(AControl: TControl;
     const AKeyword: string; AContext: Integer): string;
 
   /// <summary>
   ///   도움말 본문을 화면에 표시하는 표시기입니다. 등록하지 않으면 기본 표시
-  ///   (<c>TSCHtmlViewer</c> 를 올린 팝업)를 씁니다.
+  ///   (<c>THtmlViewer</c> 를 올린 팝업)를 씁니다.
   /// </summary>
   /// <param name="AControl">대상 컨트롤.</param>
   /// <param name="AText">보여줄 본문.</param>
   /// <param name="AScreenPos">사용자가 클릭한 화면 좌표.</param>
-  TSCHelpShowProc = reference to procedure(AControl: TControl;
+  THelpShowProc = reference to procedure(AControl: TControl;
     const AText: string; const AScreenPos: TPoint);
 
   /// <summary>
@@ -57,11 +57,11 @@ type
   /// <remarks>
   ///   <para>가장 짧은 사용법 — 앱 시작에서 한 줄, 본문은 각 컨트롤의 <c>Hint</c> 를 씁니다.
   ///   <code>
-  ///   TSCHelpMode.Install;
+  ///   THelpMode.Install;
   ///   </code></para>
   ///   <para>도움말을 따로 관리한다면 조회기를 꽂습니다.
   ///   <code>
-  ///   TSCHelpMode.OnResolve :=
+  ///   THelpMode.OnResolve :=
   ///     function(AControl: TControl; const AKeyword: string; AContext: Integer): string
   ///     begin
   ///       Result := MyHelpDb.Lookup(AKeyword);
@@ -71,7 +71,7 @@ type
   ///   (칸 → 그룹 → 페이지 → 폼). 그래서 폼에만 도움말을 달아 두어도 그 폼 어디를
   ///   클릭하든 무언가는 나옵니다.</para>
   /// </remarks>
-  TSCHelpMode = class
+  THelpMode = class
   strict private
     class var FActive: Boolean;
     class var FEvents: TApplicationEvents;
@@ -83,8 +83,8 @@ type
     class var FShortCut: TShortCut;
     class var FSwallowUntilUp: Boolean;
 
-    class var FOnResolve: TSCHelpResolveProc;
-    class var FOnShow: TSCHelpShowProc;
+    class var FOnResolve: THelpResolveProc;
+    class var FOnShow: THelpShowProc;
 
     class constructor Create;
     class destructor Destroy;
@@ -94,7 +94,7 @@ type
     class procedure UpdateCursor(const AScreenPos: TPoint);
     class procedure Pick(const AScreenPos: TPoint);
   private
-    { 내부 어댑터(TSCHelpHook)가 부른다 — Application 이벤트를 이리로 넘긴다. }
+    { 내부 어댑터(THelpHook)가 부른다 — Application 이벤트를 이리로 넘긴다. }
     class function  HandleShortCut(const AKey: Word): Boolean;
     class function  HandleMessage(var AMsg: TMsg): Boolean;
     class procedure HandleDeactivate;
@@ -157,7 +157,7 @@ type
     /// <param name="AControl">대상. <c>nil</c> 이면 아무 일도 하지 않습니다.</param>
     /// <remarks>
     ///   마우스를 쓰지 않는 경로를 위한 것입니다 — 폼의 F1 키나 「이 항목 도움말」 메뉴를
-    ///   <c>TSCHelpMode.ShowFor(Screen.ActiveControl)</c> 로 이으면 됩니다.
+    ///   <c>THelpMode.ShowFor(Screen.ActiveControl)</c> 로 이으면 됩니다.
     ///   도움말 모드 중 Enter·Space 도 이것을 부릅니다.
     ///   <para>주의: 풍선은 마우스 자리가 아니라 <b>대상 컨트롤의 왼쪽 아래</b>에 답니다 —
     ///   키보드로 불렀을 때 커서가 화면 반대편에 있으면 엉뚱한 곳에 뜨기 때문입니다.</para>
@@ -170,9 +170,9 @@ type
     /// <remarks><c>Vcl.Menus.ShortCut(VK_F1, [ssCtrl])</c> 같은 값을 넣습니다.</remarks>
     class property ShortCut: TShortCut read FShortCut write FShortCut;
     /// <summary>도움말 본문 조회기. 등록하지 않으면 컨트롤의 <c>Hint</c> 를 씁니다.</summary>
-    class property OnResolve: TSCHelpResolveProc read FOnResolve write FOnResolve;
+    class property OnResolve: THelpResolveProc read FOnResolve write FOnResolve;
     /// <summary>도움말 표시기. 등록하지 않으면 기본 풍선으로 보여 줍니다.</summary>
-    class property OnShow: TSCHelpShowProc read FOnShow write FOnShow;
+    class property OnShow: THelpShowProc read FOnShow write FOnShow;
   end;
 
 implementation
@@ -201,11 +201,11 @@ const
   HELP_MEASURE_Y  = -32000;
 
 type
-  { 도움말 본문 팝업 — 목록·표·코드블록·인용까지 나오도록 TSCHtmlViewer(블록 파서)를
+  { 도움말 본문 팝업 — 목록·표·코드블록·인용까지 나오도록 THtmlViewer(블록 파서)를
     올린다. 주의: 디자이너가 편집할 물건이 아니므로 .dfm 없이 코드로 만든다. }
-  TSCHelpPopup = class(TForm)
+  THelpPopup = class(TForm)
   private
-    FViewer: TSCHtmlViewer;
+    FViewer: THtmlViewer;
     procedure WMWindowPosChanging(var AMsg: TWMWindowPosChanging); message WM_WINDOWPOSCHANGING;
   protected
     procedure CreateParams(var AParams: TCreateParams); override;
@@ -216,7 +216,7 @@ type
 
   { Application 이벤트를 받는 내부 어댑터. TApplicationEvents 는 여러 인스턴스가
     겹쳐도 서로를 죽이지 않으므로(프레임워크가 체인한다) 앱이 이미 쓰고 있어도 안전하다. }
-  TSCHelpHook = class(TComponent)
+  THelpHook = class(TComponent)
   private
     procedure DoShortCut(var AMsg: TWMKey; var AHandled: Boolean);
     procedure DoMessage(var AMsg: TMsg; var AHandled: Boolean);
@@ -224,11 +224,11 @@ type
   end;
 
 var
-  GHook: TSCHelpHook = nil;
+  GHook: THelpHook = nil;
 
-{$REGION 'TSCHelpPopup'}
+{$REGION 'THelpPopup'}
 
-constructor TSCHelpPopup.CreatePopup;
+constructor THelpPopup.CreatePopup;
 begin
   inherited CreateNew(nil);
 
@@ -252,13 +252,13 @@ begin
     대상 DPI 를 안 뒤에 재는 것). }
   Color := Theme('border');
 
-  FViewer := TSCHtmlViewer.Create(Self);
+  FViewer := THtmlViewer.Create(Self);
   FViewer.Parent := Self;   // 주의: Parent 를 가장 먼저 — 그 전에 SetBounds 등을 건드리면 EInvalidOperation
   FViewer.Align := alClient;
   FViewer.AlignWithMargins := True;
 end;
 
-procedure TSCHelpPopup.CreateParams(var AParams: TCreateParams);
+procedure THelpPopup.CreateParams(var AParams: TCreateParams);
 begin
   inherited;
 
@@ -268,7 +268,7 @@ begin
   AParams.ExStyle := AParams.ExStyle or WS_EX_TOOLWINDOW or WS_EX_NOACTIVATE;
 end;
 
-procedure TSCHelpPopup.WMWindowPosChanging(var AMsg: TWMWindowPosChanging);
+procedure THelpPopup.WMWindowPosChanging(var AMsg: TWMWindowPosChanging);
 begin
   { 주의: WS_EX_NOACTIVATE 는 <b>클릭</b>으로 활성화되는 것만 막는다 — Show 는 ShowWindow(SW_SHOWNORMAL)·BringToFront 를
     거쳐 창을 활성화해, 편집칸이 포커스를 잃고(OnExit) 키가 풍선으로 갔다. 창 위치 바꾸기마다 활성화를 뺀다. }
@@ -277,7 +277,7 @@ begin
   inherited;
 end;
 
-procedure TSCHelpPopup.ShowAt(const AText: string; const AScreenPos: TPoint);
+procedure THelpPopup.ShowAt(const AText: string; const AScreenPos: TPoint);
 begin
   var LMon := Screen.MonitorFromPoint(AScreenPos);
 
@@ -363,51 +363,51 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCHelpHook'}
+{$REGION 'THelpHook'}
 
-procedure TSCHelpHook.DoShortCut(var AMsg: TWMKey; var AHandled: Boolean);
+procedure THelpHook.DoShortCut(var AMsg: TWMKey; var AHandled: Boolean);
 begin
-  if TSCHelpMode.HandleShortCut(AMsg.CharCode) then
+  if THelpMode.HandleShortCut(AMsg.CharCode) then
   begin
     AHandled := True;
   end;
 end;
 
-procedure TSCHelpHook.DoMessage(var AMsg: TMsg; var AHandled: Boolean);
+procedure THelpHook.DoMessage(var AMsg: TMsg; var AHandled: Boolean);
 begin
-  if TSCHelpMode.HandleMessage(AMsg) then
+  if THelpMode.HandleMessage(AMsg) then
   begin
     AHandled := True;
   end;
 end;
 
-procedure TSCHelpHook.DoDeactivate(ASender: TObject);
+procedure THelpHook.DoDeactivate(ASender: TObject);
 begin
-  TSCHelpMode.HandleDeactivate;
+  THelpMode.HandleDeactivate;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCHelpMode'}
+{$REGION 'THelpMode'}
 
-class constructor TSCHelpMode.Create;
+class constructor THelpMode.Create;
 begin
   FShortCut := Vcl.Menus.ShortCut(VK_F1, [ssCtrl]);
 end;
 
-class destructor TSCHelpMode.Destroy;
+class destructor THelpMode.Destroy;
 begin
   Uninstall;
 end;
 
-class procedure TSCHelpMode.Install;
+class procedure THelpMode.Install;
 begin
   if Assigned(FEvents) then
   begin
     Exit;
   end;
 
-  GHook := TSCHelpHook.Create(nil);
+  GHook := THelpHook.Create(nil);
 
   FEvents := TApplicationEvents.Create(nil);
   FEvents.OnShortCut := GHook.DoShortCut;
@@ -415,7 +415,7 @@ begin
   FEvents.OnDeactivate := GHook.DoDeactivate;
 end;
 
-class procedure TSCHelpMode.Uninstall;
+class procedure THelpMode.Uninstall;
 begin
   Leave;
   CloseWindow;
@@ -424,7 +424,7 @@ begin
   FreeAndNil(GHook);
 end;
 
-class procedure TSCHelpMode.Enter;
+class procedure THelpMode.Enter;
 begin
   if FActive then
   begin
@@ -439,7 +439,7 @@ begin
   Screen.Cursor := crHelp;
 end;
 
-class procedure TSCHelpMode.Leave;
+class procedure THelpMode.Leave;
 begin
   if not FActive then
   begin
@@ -451,7 +451,7 @@ begin
   Screen.Cursor := FSavedCursor;
 end;
 
-class procedure TSCHelpMode.CloseWindow;
+class procedure THelpMode.CloseWindow;
 begin
   if not Assigned(FHintWnd) then
   begin
@@ -470,7 +470,7 @@ begin
   LWnd.Hide;
 end;
 
-class procedure TSCHelpMode.AttachWindow(AWindow: TCustomForm; AOwned: Boolean);
+class procedure THelpMode.AttachWindow(AWindow: TCustomForm; AOwned: Boolean);
 begin
   if FHintWnd = AWindow then
   begin
@@ -484,7 +484,7 @@ begin
   FHintWndOwned := AOwned;
 end;
 
-class procedure TSCHelpMode.HandleDeactivate;
+class procedure THelpMode.HandleDeactivate;
 begin
   { 다른 앱으로 넘어가면 모드를 물고 있지 않는다 — 돌아왔을 때 커서가 물음표로 남아
     있으면 앱이 멈춘 것처럼 보인다. }
@@ -492,7 +492,7 @@ begin
   CloseWindow;
 end;
 
-class function TSCHelpMode.HandleShortCut(const AKey: Word): Boolean;
+class function THelpMode.HandleShortCut(const AKey: Word): Boolean;
 begin
   Result := False;
 
@@ -510,7 +510,7 @@ begin
   Result := True;
 end;
 
-class function TSCHelpMode.HandleMessage(var AMsg: TMsg): Boolean;
+class function THelpMode.HandleMessage(var AMsg: TMsg): Boolean;
 begin
   Result := False;
 
@@ -621,7 +621,7 @@ begin
   end;
 end;
 
-class function TSCHelpMode.ResolveControl(const AScreenPos: TPoint): TControl;
+class function THelpMode.ResolveControl(const AScreenPos: TPoint): TControl;
 begin
   Result := FindVCLWindow(AScreenPos);
   if not Assigned(Result) then
@@ -637,7 +637,7 @@ begin
   end;
 end;
 
-class function TSCHelpMode.ResolveOne(AControl: TControl): string;
+class function THelpMode.ResolveOne(AControl: TControl): string;
 begin
   Result := '';
 
@@ -654,7 +654,7 @@ begin
   end;
 end;
 
-class function TSCHelpMode.HelpTextFor(AControl: TControl): string;
+class function THelpMode.HelpTextFor(AControl: TControl): string;
 begin
   Result := '';
 
@@ -671,7 +671,7 @@ begin
   end;
 end;
 
-class procedure TSCHelpMode.UpdateCursor(const AScreenPos: TPoint);
+class procedure THelpMode.UpdateCursor(const AScreenPos: TPoint);
 begin
   var LCtrl := ResolveControl(AScreenPos);
   if LCtrl = FLastTarget then
@@ -693,7 +693,7 @@ begin
   end;
 end;
 
-class procedure TSCHelpMode.Pick(const AScreenPos: TPoint);
+class procedure THelpMode.Pick(const AScreenPos: TPoint);
 begin
   var LCtrl := ResolveControl(AScreenPos);
 
@@ -712,7 +712,7 @@ begin
   end;
 end;
 
-class procedure TSCHelpMode.ShowFor(AControl: TControl);
+class procedure THelpMode.ShowFor(AControl: TControl);
 begin
   if not Assigned(AControl) then
   begin
@@ -743,7 +743,7 @@ begin
   ShowHelp(AControl, LText, LPos);
 end;
 
-class procedure TSCHelpMode.ShowHelp(AControl: TControl; const AText: string; const AScreenPos: TPoint);
+class procedure THelpMode.ShowHelp(AControl: TControl; const AText: string; const AScreenPos: TPoint);
 begin
   if Assigned(FOnShow) then
   begin
@@ -753,7 +753,7 @@ begin
 
   CloseWindow;
 
-  var LPopup := TSCHelpPopup.CreatePopup;
+  var LPopup := THelpPopup.CreatePopup;
   { 주의: ShowAt 앞에 대입한다 — ShowAt 은 첫 페인트(마크다운 파싱·D2D 렌더)를 유발해
     예외 가능성이 0 이 아니다. 뒤에 대입하면 예외 시 LPopup 을 아무도 참조하지
     않는 채 그대로 버려져 CloseWindow 가 회수하지 못한다. }

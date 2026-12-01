@@ -5,18 +5,18 @@
   풀리고(캐럿을 잃는다) 그러면 <b>띄운 까닭 자체가 사라진다</b>. 그래서 세 겹으로 막는다 —
   <c>WS_EX_NOACTIVATE</c>(생성), <c>CM_SHOWINGCHANGED</c> 재정의(띄울 때 VCL 기본
   <c>SW_SHOWNORMAL</c> 대신 <c>SW_SHOWNOACTIVATE</c>), <c>WM_MOUSEACTIVATE</c>(누를 때).
-  <c>TSCPopupControl</c> 을 쓰지 않은 까닭도 같다 — 그쪽 <c>ShowAt</c> 은 <b>모달 루프</b>다.
+  <c>TPopupControl</c> 을 쓰지 않은 까닭도 같다 — 그쪽 <c>ShowAt</c> 은 <b>모달 루프</b>다.
 
   주의: <b>도구상자 창</b>(<c>WS_EX_TOOLWINDOW</c>) — 작업 표시줄에 뜨지 않고 Alt+Tab 에도
   끼지 않는다. 떠 있는 보조물이지 창이 아니다.
 
   주의: <b>무엇을 담을지는 밖에서 정한다.</b> 이 유닛은 명령을 모른다 — <c>Bar</c> 로
-  <c>TSCToolBar</c> 를 그대로 내주므로 <c>AddButton</c>·<c>AddDropdown</c>·
+  <c>TToolBar</c> 를 그대로 내주므로 <c>AddButton</c>·<c>AddDropdown</c>·
   <c>AddSeparator</c> 등 툴바의 모든 API 를 쓸 수 있다.
 
   쓰는 모양:
   <code>
-    FBar := TSCFloatingBar.CreateNew(Self);
+    FBar := TFloatingBar.CreateNew(Self);
     FBar.Bar.AddButton('format-bold', DoBold).Hint := '굵게';
     FBar.Bar.AddButton('format-italic', DoItalic).Hint := '기울임';
     FBar.Opacity := 235;          // 밑의 글이 살짝 비친다
@@ -39,7 +39,7 @@ uses
 
 type
   /// <summary>기준 사각형의 어느 쪽에 뜨는 것을 선호하는가.</summary>
-  TSCFloatingBarSide = (
+  TFloatingBarSide = (
     fbsAbove,
     fbsBelow
   );
@@ -48,15 +48,15 @@ type
   ///   기준 사각형(고른 글·선택 영역·도형) 곁에 떠오르는 툴바 창.
   ///   포커스를 가져가지 않으므로 띄운 뒤에도 원래 컨트롤의 선택·캐럿이 그대로 남는다.
   /// </summary>
-  TSCFloatingBar = class(TCustomForm)
+  TFloatingBar = class(TCustomForm)
   private
     { 띄울 모니터의 배율(ShowAt 이 정한다). 0 이면 아직 모른다 — CurrentPPI 를 쓴다. }
     FTargetPPI: Integer;
-    FBar: TSCToolBar;
+    FBar: TToolBar;
     FBarHeight: Integer;
     FGap: Integer;
     FOpacity: Byte;
-    FPreferredSide: TSCFloatingBarSide;
+    FPreferredSide: TFloatingBarSide;
     function  Sc(AValue: Integer): Integer;
     procedure SetOpacity(const AValue: Byte);
     procedure CMShowingChanged(var AMessage: TMessage); message CM_SHOWINGCHANGED;
@@ -87,7 +87,7 @@ type
     procedure HideBar;
 
     /// <summary>담긴 툴바. 항목을 넣고 빼는 창구다.</summary>
-    property Bar: TSCToolBar read FBar;
+    property Bar: TToolBar read FBar;
     /// <summary>창 높이(96DPI 기준 논리값). 기본 30.</summary>
     property BarHeight: Integer read FBarHeight write FBarHeight;
     /// <summary>기준 사각형과 창 사이 틈(96DPI 기준 논리값). 기본 8.</summary>
@@ -101,7 +101,7 @@ type
     /// </remarks>
     property Opacity: Byte read FOpacity write SetOpacity;
     /// <summary>기준 사각형의 어느 쪽을 선호하는가. 기본 <c>fbsAbove</c>(위).</summary>
-    property PreferredSide: TSCFloatingBarSide read FPreferredSide write FPreferredSide;
+    property PreferredSide: TFloatingBarSide read FPreferredSide write FPreferredSide;
   end;
 
 implementation
@@ -119,9 +119,9 @@ const
 function DwmSetWindowAttribute(AWnd: HWND; AAttribute: DWORD; APValue: Pointer;
   ASize: DWORD): HRESULT; stdcall; external 'dwmapi.dll';
 
-{$REGION 'TSCFloatingBar'}
+{$REGION 'TFloatingBar'}
 
-constructor TSCFloatingBar.CreateNew(AOwner: TComponent; ADummy: Integer);
+constructor TFloatingBar.CreateNew(AOwner: TComponent; ADummy: Integer);
 begin
   inherited;
 
@@ -136,14 +136,14 @@ begin
   Width := Sc(FBarHeight);
   Height := Sc(FBarHeight);
 
-  FBar := TSCToolBar.Create(Self);
+  FBar := TToolBar.Create(Self);
   FBar.Parent := Self;   // 주의: Parent 가 먼저다 — 핸들 없이는 이후가 성립하지 않는다.
   FBar.Align := alClient;
   FBar.TopLine := False;
   FBar.BottomLine := False;
 end;
 
-procedure TSCFloatingBar.CMShowingChanged(var AMessage: TMessage);
+procedure TFloatingBar.CMShowingChanged(var AMessage: TMessage);
 begin
   { 주의: <b><c>inherited</c> 를 부르지 않는다.</b> <c>TCustomForm</c> 의 기본은
     <c>ShowWindow(SW_SHOWNORMAL)</c> — 그것은 <b>창을 활성화</b>해 편집기의 선택을 푼다.
@@ -161,7 +161,7 @@ begin
   end;
 end;
 
-procedure TSCFloatingBar.CreateParams(var AParams: TCreateParams);
+procedure TFloatingBar.CreateParams(var AParams: TCreateParams);
 begin
   inherited;
 
@@ -180,7 +180,7 @@ begin
   end;
 end;
 
-procedure TSCFloatingBar.CreateWnd;
+procedure TFloatingBar.CreateWnd;
 begin
   inherited;
 
@@ -197,7 +197,7 @@ begin
   end;
 end;
 
-procedure TSCFloatingBar.FitToContent;
+procedure TFloatingBar.FitToContent;
 begin
   var LW := FBar.ContentWidth;
 
@@ -209,7 +209,7 @@ begin
   SetBounds(Left, Top, LW, Sc(FBarHeight));
 end;
 
-procedure TSCFloatingBar.HideBar;
+procedure TFloatingBar.HideBar;
 begin
   if Visible then
   begin
@@ -217,7 +217,7 @@ begin
   end;
 end;
 
-function TSCFloatingBar.Sc(AValue: Integer): Integer;
+function TFloatingBar.Sc(AValue: Integer): Integer;
 begin
   { 주의: 뜰 모니터의 배율로 잰다 — 핸들이 있으면 CurrentPPI 는 창이 <b>아직 있는</b> 모니터의 DPI 라, 배율이 다른 모니터로
     옮겨 띄울 때 높이·틈이 옛 배율로 정해졌다(창이 옮겨진 뒤의 WM_DPICHANGED 는 VCL 이 이미 같은 배율로 알아 무시한다). }
@@ -230,7 +230,7 @@ begin
   Result := MulDiv(AValue, LPPI, 96);
 end;
 
-procedure TSCFloatingBar.SetOpacity(const AValue: Byte);
+procedure TFloatingBar.SetOpacity(const AValue: Byte);
 begin
   if FOpacity = AValue then
   begin
@@ -245,7 +245,7 @@ begin
   AlphaBlendValue := FOpacity;
 end;
 
-procedure TSCFloatingBar.ShowAt(const AAnchor: TRect);
+procedure TFloatingBar.ShowAt(const AAnchor: TRect);
 begin
   var LMon := Screen.MonitorFromPoint(AAnchor.TopLeft);
 
@@ -319,7 +319,7 @@ begin
     SWP_NOACTIVATE or SWP_SHOWWINDOW);
 end;
 
-procedure TSCFloatingBar.WMMouseActivate(var AMessage: TWMMouseActivate);
+procedure TFloatingBar.WMMouseActivate(var AMessage: TWMMouseActivate);
 begin
   { 주의: 누를 때도 활성화하지 않는다 — 단추를 누른 순간 원래 컨트롤의 선택이 풀리면
     그 단추가 무엇에 걸릴지가 사라진다. }

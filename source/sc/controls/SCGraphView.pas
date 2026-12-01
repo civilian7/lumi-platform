@@ -1,7 +1,7 @@
 ﻿{ 노드-링크 그래프 보기 — 점과 선을 받아 스스로 배치하고, 확대·이동·끌기·강조를 한다.
 
   주의: <b>무엇의 그래프인지 모른다.</b> 점은 열쇠(<c>Id</c>)와 이름뿐이고, 누르면 열쇠를 알려 줄 뿐이다 — 문서
-  그래프·의존 관계·가계 어느 것이든 부르는 쪽이 뜻을 붙인다. 배치는 <see cref="TSCGraphLayout"/> 가 맡고, 이
+  그래프·의존 관계·가계 어느 것이든 부르는 쪽이 뜻을 붙인다. 배치는 <see cref="TGraphLayout"/> 가 맡고, 이
   컨트롤은 화면 좌표와 손놀림만 다룬다.
 
   주의: <b>좌표는 둘이다.</b> 배치는 <b>논리 좌표</b>(96DPI 픽셀, DPI 와 무관)에서 풀고, 그릴 때
@@ -30,7 +30,7 @@ uses
 
 type
   /// <summary>점 이름을 언제 보일지.</summary>
-  TSCGraphLabels = (
+  TGraphLabels = (
     glAuto,
     glAlways,
     glNever
@@ -39,10 +39,10 @@ type
   /// <summary>점 하나에 대한 알림.</summary>
   /// <param name="ASender">그래프 보기.</param>
   /// <param name="AId">그 점의 열쇠. 점에서 벗어났으면(호버) 빈 문자열.</param>
-  TSCGraphNodeEvent = procedure(ASender: TObject; const AId: string) of object;
+  TGraphNodeEvent = procedure(ASender: TObject; const AId: string) of object;
 
   /// <summary>떠 있는 확대 막대에서 맞힌 자리.</summary>
-  TSCZoomBarHit = (
+  TZoomBarHit = (
     zbhNone,
     zbhIn,
     zbhOut,
@@ -54,8 +54,8 @@ type
   /// <summary>논리 좌표(96DPI) ↔ 화면 좌표 변환과 확대·이동 값.</summary>
   /// <remarks>주의: 원점은 <b>클라이언트 가운데</b>다 — <c>화면 = 가운데 + 이동 + 논리 × (확대 × 배율)</c>.
   ///   이동값은 장치 px 라 DPI 가 바뀌면 <see cref="Rescale"/> 로 같은 비율만큼 옮겨야 보던 자리가 남는다.
-  ///   <para>그래프 보기(<see cref="TSCGraphView"/>)와 다른 확대·이동 화면(예: 앱의 캔버스)이 함께 쓴다.</para></remarks>
-  TSCZoomViewport = record
+  ///   <para>그래프 보기(<see cref="TGraphView"/>)와 다른 확대·이동 화면(예: 앱의 캔버스)이 함께 쓴다.</para></remarks>
+  TZoomViewport = record
     /// <summary>확대(1 = 실제 크기).</summary>
     Zoom: Single;
     /// <summary>가로 이동(장치 px).</summary>
@@ -64,7 +64,7 @@ type
     PanY: Single;
 
     /// <summary>확대 1, 이동 0.</summary>
-    class function Create: TSCZoomViewport; static;
+    class function Create: TZoomViewport; static;
     /// <summary>화면 점을 논리 점으로.</summary>
     /// <param name="AX">화면(클라이언트) 가로 자리.</param>
     /// <param name="AY">화면(클라이언트) 세로 자리.</param>
@@ -91,9 +91,9 @@ type
     procedure Rescale(M, D: Integer);
   end;
 
-  /// <summary>설계 화면에서 넣는 점 하나 — <see cref="TSCGraphView.Nodes"/> 의 항목.</summary>
+  /// <summary>설계 화면에서 넣는 점 하나 — <see cref="TGraphView.Nodes"/> 의 항목.</summary>
   /// <remarks>값을 바꾸면 곧바로 그래프에 들어간다. 자리는 배치가 정하므로 담지 않는다.</remarks>
-  TSCGraphNodeItem = class(TCollectionItem)
+  TGraphNodeItem = class(TCollectionItem)
   private
     FCaption: string;
     FColor: TColor;
@@ -111,7 +111,7 @@ type
     constructor Create(ACollection: TCollection); override;
     procedure Assign(ASource: TPersistent); override;
     /// <summary>그래프에 넣을 점 자료.</summary>
-    function  ToNode: TSCGraphNode;
+    function  ToNode: TGraphNode;
   published
     /// <summary>점의 열쇠 — 선이 이 값으로 점을 가리킨다. 비어 있으면 그래프에 넣지 않는다.</summary>
     property Id: string read FId write SetId;
@@ -125,8 +125,8 @@ type
     property Color: TColor read FColor write SetColor default clNone;
   end;
 
-  /// <summary>설계 화면에서 넣는 선 하나 — <see cref="TSCGraphView.Edges"/> 의 항목.</summary>
-  TSCGraphEdgeItem = class(TCollectionItem)
+  /// <summary>설계 화면에서 넣는 선 하나 — <see cref="TGraphView.Edges"/> 의 항목.</summary>
+  TGraphEdgeItem = class(TCollectionItem)
   private
     FFromId: string;
     FToId: string;
@@ -143,39 +143,39 @@ type
     property ToId: string read FToId write SetToId;
   end;
 
-  /// <summary>점 목록 — <see cref="TSCGraphView.Nodes"/>.</summary>
-  TSCGraphNodes = class(TOwnedCollection)
+  /// <summary>점 목록 — <see cref="TGraphView.Nodes"/>.</summary>
+  TGraphNodes = class(TOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCGraphNodeItem;
+    function  GetItem(AIndex: Integer): TGraphNodeItem;
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
     /// <summary>항목을 하나 더한다.</summary>
-    function  Add: TSCGraphNodeItem;
+    function  Add: TGraphNodeItem;
     /// <summary>번호로 항목을 얻는다.</summary>
-    property Items[AIndex: Integer]: TSCGraphNodeItem read GetItem; default;
+    property Items[AIndex: Integer]: TGraphNodeItem read GetItem; default;
   end;
 
-  /// <summary>선 목록 — <see cref="TSCGraphView.Edges"/>.</summary>
-  TSCGraphEdges = class(TOwnedCollection)
+  /// <summary>선 목록 — <see cref="TGraphView.Edges"/>.</summary>
+  TGraphEdges = class(TOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCGraphEdgeItem;
+    function  GetItem(AIndex: Integer): TGraphEdgeItem;
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
     /// <summary>항목을 하나 더한다.</summary>
-    function  Add: TSCGraphEdgeItem;
+    function  Add: TGraphEdgeItem;
     /// <summary>번호로 항목을 얻는다.</summary>
-    property Items[AIndex: Integer]: TSCGraphEdgeItem read GetItem; default;
+    property Items[AIndex: Integer]: TGraphEdgeItem read GetItem; default;
   end;
 
   /// <summary>오른쪽 가장자리에 떠 있는 확대 막대(확대·로그 눈금 슬라이더·축소·창에 맞춤·실제 크기) — 그리기와 맞히기.</summary>
   /// <remarks>주의: 컨트롤이 아니다 — 쓰는 컨트롤이 제 <c>DoPaintD2D</c> 맨 끝에서 <see cref="Paint"/> 를, 마우스 처리 맨 앞에서
   ///   <see cref="HitTest"/> 를 부른다. 그리기와 맞히기가 <b>같은 식</b>을 쓰므로 둘이 어긋나지 않는다.
   ///   <para>주의: <c>APPI</c> 는 치수를 키우는 배율이다 — 앱 줌을 쓰는 컨트롤은 <c>CurrentPPI × ZoomFactor</c> 를 넘긴다.</para></remarks>
-  TSCZoomBar = class
+  TZoomBar = class
   private
-    FHover: TSCZoomBarHit;
+    FHover: TZoomBarHit;
     FMaxZoom: Single;
     FMinZoom: Single;
     FSliderDrag: Boolean;
@@ -194,17 +194,17 @@ type
     /// <param name="AClient">막대를 띄울 클라이언트 사각형.</param>
     /// <param name="APPI">치수 배율(96 = 100%).</param>
     /// <returns>맞힌 자리. 막대 밖이면 <c>zbhNone</c>.</returns>
-    function  HitTest(AX, AY: Integer; const AClient: TRect; APPI: Integer): TSCZoomBarHit;
+    function  HitTest(AX, AY: Integer; const AClient: TRect; APPI: Integer): TZoomBarHit;
     /// <summary>막대를 그린다 — 호버한 단추의 설명은 막대 왼쪽에 직접 그린다.</summary>
     /// <param name="ACanvas">열린 D2D 프레임.</param>
     /// <param name="AFontName">글꼴 이름(보통 컨트롤의 <c>Font.Name</c>).</param>
     /// <param name="AZoom">지금 확대 — 손잡이 자리와 퍼센트 글에 쓴다.</param>
-    procedure Paint(ACanvas: TSCD2DCanvas; const AFontName: string; AZoom: Single; const AClient: TRect; APPI: Integer);
+    procedure Paint(ACanvas: TD2DCanvas; const AFontName: string; AZoom: Single; const AClient: TRect; APPI: Integer);
     /// <summary>슬라이더의 세로 자리를 확대로(로그 눈금) — 확대를 바꾸지는 않는다. 부르는 쪽이 제 뷰포트에 넣는다.</summary>
     function  ZoomFromSlider(AY: Integer; const AClient: TRect; APPI: Integer): Single;
 
     /// <summary>마우스가 올라간 자리 — 그리기가 강조에 쓴다. 바뀌면 부르는 쪽이 다시 그린다.</summary>
-    property Hover: TSCZoomBarHit read FHover write FHover;
+    property Hover: TZoomBarHit read FHover write FHover;
     /// <summary>슬라이더 맨 위 확대.</summary>
     property MaxZoom: Single read FMaxZoom;
     /// <summary>슬라이더 맨 아래 확대.</summary>
@@ -215,34 +215,34 @@ type
 
   /// <summary>노드-링크 그래프 보기.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCGraphView = class(TSCCustomControl, ISCAccessible, ISCViewTarget)
+  TGraphView = class(TSCCustomControl, ISCAccessible, ISCViewTarget)
   private
     FDownAt: TPoint;
     FDragNode: Integer;
     FDragging: Boolean;
-    FEdges: TSCGraphEdges;
+    FEdges: TGraphEdges;
     FFocusId: string;
     FHot: Integer;
     FLastAt: TPoint;
-    FLayout: TSCGraphLayout;
+    FLayout: TGraphLayout;
     { 코드(AddNode 따위)가 그래프를 바꾼 횟수와, Nodes·Edges 가 마지막으로 그래프와 맞춘 판.
       주의: 둘이 다르면 Nodes·Edges 를 읽는 순간 그래프에서 다시 뜬다 — 그래서 .dfm 에 쓰는 것은 늘 지금 그래프다. }
     FModelVersion: Integer;
-    FNodes: TSCGraphNodes;
+    FNodes: TGraphNodes;
     FPanning: Boolean;
     FSelected: Integer;
-    FShowLabels: TSCGraphLabels;
+    FShowLabels: TGraphLabels;
     FShowZoomBar: Boolean;
     FSnapVersion: Integer;
     FSyncing: Boolean;
     FTimer: TTimer;
     FUpdateCount: Integer;
     FUserMoved: Boolean;
-    FViewport: TSCZoomViewport;
-    FZoomBar: TSCZoomBar;
+    FViewport: TZoomViewport;
+    FZoomBar: TZoomBar;
 
-    FOnNodeClick: TSCGraphNodeEvent;
-    FOnNodeHover: TSCGraphNodeEvent;
+    FOnNodeClick: TGraphNodeEvent;
+    FOnNodeHover: TGraphNodeEvent;
     procedure CancelDrag;
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
     procedure WMCancelMode(var AMsg: TMessage); message WM_CANCELMODE;
@@ -250,23 +250,23 @@ type
     procedure FitView;
     procedure ApplyModel;
     function  GetEdgeCount: Integer;
-    function  GetEdges: TSCGraphEdges;
+    function  GetEdges: TGraphEdges;
     function  GetNodeCount: Integer;
-    function  GetNodes: TSCGraphNodes;
+    function  GetNodes: TGraphNodes;
     function  IsEdgesStored: Boolean;
     function  IsNodesStored: Boolean;
     procedure ModelChanged;
-    procedure SetEdges(AValue: TSCGraphEdges);
-    procedure SetNodes(AValue: TSCGraphNodes);
+    procedure SetEdges(AValue: TGraphEdges);
+    procedure SetNodes(AValue: TGraphNodes);
     procedure SnapshotModel;
     function  NodeAt(AX, AY: Integer): Integer;
-    function  NodeColor(const ANode: TSCGraphPlaced): TColor;
-    function  NodeRadius(const ANode: TSCGraphPlaced): Single;
+    function  NodeColor(const ANode: TGraphPlaced): TColor;
+    function  NodeRadius(const ANode: TGraphPlaced): Single;
     function  OrderedIndexes: TArray<Integer>;
-    procedure PaintGraph(ACanvas: TSCD2DCanvas);
+    procedure PaintGraph(ACanvas: TD2DCanvas);
     procedure SetFocusId(const AValue: string);
     procedure SetHot(AValue: Integer);
-    procedure SetShowLabels(AValue: TSCGraphLabels);
+    procedure SetShowLabels(AValue: TGraphLabels);
     procedure SetShowZoomBar(AValue: Boolean);
     procedure SetZoomAt(AZoom, AX, AY: Single);
     procedure StartLayout;
@@ -283,7 +283,7 @@ type
     procedure DoNodeClick(const AId: string); virtual;
     /// <summary>호버한 점이 바뀌었다 — <see cref="OnNodeHover"/> 를 낸다.</summary>
     procedure DoNodeHover(const AId: string); virtual;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure Loaded; override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -329,7 +329,7 @@ type
     procedure ClearEdges;
     /// <summary>점을 더한다. 같은 <c>Id</c> 가 있으면 이름·무리·흐림만 바꾸고 자리는 그대로 둔다.</summary>
     /// <param name="ANode">점. <c>Id</c> 는 비울 수 없다(비면 무시).</param>
-    procedure AddNode(const ANode: TSCGraphNode);
+    procedure AddNode(const ANode: TGraphNode);
     /// <summary>선을 더한다. 모르는 점·자기 자신·같은 방향의 거듭은 무시한다.</summary>
     procedure AddEdge(const AFrom, ATo: string);
     /// <summary>점과 그 점에 닿은 선을 지운다.</summary>
@@ -339,9 +339,9 @@ type
     /// <summary>모든 점이 화면에 들어오게 확대·이동한다. 이후 배치가 움직여도 계속 따라간다.</summary>
     procedure FitAll;
     /// <summary>보기 명령을 할 수 있는가(ISCViewTarget).</summary>
-    function  CanView(ACommand: TSCViewCommand): Boolean;
+    function  CanView(ACommand: TViewCommand): Boolean;
     /// <summary>보기 명령을 수행한다(ISCViewTarget).</summary>
-    procedure ExecuteView(ACommand: TSCViewCommand);
+    procedure ExecuteView(ACommand: TViewCommand);
     /// <summary>그 점을 화면 가운데로 옮긴다(확대는 그대로).</summary>
     procedure CenterOn(const AId: string);
     /// <summary>그 열쇠의 점이 있는가.</summary>
@@ -358,13 +358,13 @@ type
     property Anchors;
     /// <summary>선 목록 — 설계 화면에서 넣는 선. 읽으면 지금 그래프의 선이다(<see cref="AddEdge"/> 로 넣은 것도).</summary>
     /// <remarks>주의: 점보다 먼저 넣어도 된다 — 바뀔 때마다 선을 모두 다시 넣는다.</remarks>
-    property Edges: TSCGraphEdges read GetEdges write SetEdges stored IsEdgesStored;
+    property Edges: TGraphEdges read GetEdges write SetEdges stored IsEdgesStored;
     property Enabled;
     property Font;
     property Hint;
     /// <summary>점 목록 — 설계 화면에서 넣는 점. 읽으면 지금 그래프의 점이다(<see cref="AddNode"/> 로 넣은 것도).</summary>
     /// <remarks>주의: 코드로 그래프를 바꾼 뒤 이 목록을 읽으면 항목을 새로 만든다 — 그 전에 쥐고 있던 항목은 사라진다.</remarks>
-    property Nodes: TSCGraphNodes read GetNodes write SetNodes stored IsNodesStored;
+    property Nodes: TGraphNodes read GetNodes write SetNodes stored IsNodesStored;
     property ParentFont;
     property PopupMenu;
     property ShowHint;
@@ -372,14 +372,14 @@ type
     property TabStop default True;
     property Visible;
     /// <summary>점 이름을 언제 보일지 — <c>glAuto</c> 는 충분히 확대했거나 강조 중인 점만.</summary>
-    property ShowLabels: TSCGraphLabels read FShowLabels write SetShowLabels default glAuto;
+    property ShowLabels: TGraphLabels read FShowLabels write SetShowLabels default glAuto;
     /// <summary>오른쪽 가장자리에 떠 있는 확대 막대(확대·슬라이더·축소·창에 맞춤·실제 크기)를 보일지.</summary>
     /// <remarks>ERD 뷰어(<c>TSCErdViewer</c>)와 같은 모양·같은 자리다 — 두 화면을 오가도 손이 같은 곳으로 간다.</remarks>
     property ShowZoomBar: Boolean read FShowZoomBar write SetShowZoomBar default True;
     /// <summary>점을 눌렀다(끌지 않고 뗐다). 키보드 Enter 도 같다.</summary>
-    property OnNodeClick: TSCGraphNodeEvent read FOnNodeClick write FOnNodeClick;
+    property OnNodeClick: TGraphNodeEvent read FOnNodeClick write FOnNodeClick;
     /// <summary>마우스가 올라간 점이 바뀌었다. 점을 벗어나면 빈 열쇠로 온다.</summary>
-    property OnNodeHover: TSCGraphNodeEvent read FOnNodeHover write FOnNodeHover;
+    property OnNodeHover: TGraphNodeEvent read FOnNodeHover write FOnNodeHover;
   end;
 
 implementation
@@ -442,16 +442,16 @@ const
     $007A40EC
   );
 
-{$REGION 'TSCZoomViewport'}
+{$REGION 'TZoomViewport'}
 
-class function TSCZoomViewport.Create: TSCZoomViewport;
+class function TZoomViewport.Create: TZoomViewport;
 begin
   Result.Zoom := 1.0;
   Result.PanX := 0;
   Result.PanY := 0;
 end;
 
-procedure TSCZoomViewport.FitBox(const ABox: TRectF; AClientW, AClientH: Integer; ADeviceScale, AMargin, AMinZoom,
+procedure TZoomViewport.FitBox(const ABox: TRectF; AClientW, AClientH: Integer; ADeviceScale, AMargin, AMinZoom,
   AMaxZoom, AMaxFitZoom: Single);
 begin
   var LMargin := AMargin * ADeviceScale;
@@ -467,33 +467,33 @@ begin
   PanY := -(ABox.Top + ABox.Height / 2) * LScale;
 end;
 
-procedure TSCZoomViewport.PanBy(ADX, ADY: Single);
+procedure TZoomViewport.PanBy(ADX, ADY: Single);
 begin
   PanX := PanX + ADX;
   PanY := PanY + ADY;
 end;
 
-procedure TSCZoomViewport.Rescale(M, D: Integer);
+procedure TZoomViewport.Rescale(M, D: Integer);
 begin
   PanX := PanX * M / D;
   PanY := PanY * M / D;
 end;
 
-function TSCZoomViewport.ToLogical(AX, AY: Single; AClientW, AClientH: Integer; ADeviceScale: Single): TPointF;
+function TZoomViewport.ToLogical(AX, AY: Single; AClientW, AClientH: Integer; ADeviceScale: Single): TPointF;
 begin
   var LScale := Zoom * ADeviceScale;
   Result.X := (AX - AClientW / 2 - PanX) / LScale;
   Result.Y := (AY - AClientH / 2 - PanY) / LScale;
 end;
 
-function TSCZoomViewport.ToScreen(AX, AY: Single; AClientW, AClientH: Integer; ADeviceScale: Single): TPointF;
+function TZoomViewport.ToScreen(AX, AY: Single; AClientW, AClientH: Integer; ADeviceScale: Single): TPointF;
 begin
   var LScale := Zoom * ADeviceScale;
   Result.X := AClientW / 2 + PanX + AX * LScale;
   Result.Y := AClientH / 2 + PanY + AY * LScale;
 end;
 
-procedure TSCZoomViewport.ZoomAt(AZoom, AX, AY: Single; AClientW, AClientH: Integer; ADeviceScale, AMinZoom,
+procedure TZoomViewport.ZoomAt(AZoom, AX, AY: Single; AClientW, AClientH: Integer; ADeviceScale, AMinZoom,
   AMaxZoom: Single);
 begin
   var LBefore := ToLogical(AX, AY, AClientW, AClientH, ADeviceScale);
@@ -506,9 +506,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCZoomBar'}
+{$REGION 'TZoomBar'}
 
-constructor TSCZoomBar.Create(AMinZoom, AMaxZoom: Single);
+constructor TZoomBar.Create(AMinZoom, AMaxZoom: Single);
 begin
   inherited Create;
 
@@ -518,7 +518,7 @@ begin
 end;
 
 { 오른쪽 가장자리, 세로 가운데 — ERD 뷰어와 같은 자리. }
-function TSCZoomBar.BarRect(const AClient: TRect; APPI: Integer): TRect;
+function TZoomBar.BarRect(const AClient: TRect; APPI: Integer): TRect;
 begin
   var LRight := AClient.Right - MulDiv(ZB_MARGIN, APPI, 96);
   var LHeight := MulDiv(ZB_BTN, APPI, 96) * 4 + MulDiv(ZB_TRACK, APPI, 96) + MulDiv(ZB_GAP, APPI, 96) * 4;
@@ -528,7 +528,7 @@ begin
   Result.Bottom := Result.Top + LHeight;
 end;
 
-function TSCZoomBar.HitTest(AX, AY: Integer; const AClient: TRect; APPI: Integer): TSCZoomBarHit;
+function TZoomBar.HitTest(AX, AY: Integer; const AClient: TRect; APPI: Integer): TZoomBarHit;
 begin
   Result := zbhNone;
 
@@ -575,10 +575,10 @@ begin
   end;
 end;
 
-procedure TSCZoomBar.Paint(ACanvas: TSCD2DCanvas; const AFontName: string; AZoom: Single; const AClient: TRect;
+procedure TZoomBar.Paint(ACanvas: TD2DCanvas; const AFontName: string; AZoom: Single; const AClient: TRect;
   APPI: Integer);
 
-  procedure DrawButton(ACX, ACY, ARadius: Integer; const ALabel: string; AFontSize: Integer; AHit: TSCZoomBarHit);
+  procedure DrawButton(ACX, ACY, ARadius: Integer; const ALabel: string; AFontSize: Integer; AHit: TZoomBarHit);
   begin
     var LHot := FHover = AHit;
     var LBg := Theme('button.bg');
@@ -673,14 +673,14 @@ begin
   end;
 end;
 
-function TSCZoomBar.ThumbY(AZoom: Single; const AClient: TRect; APPI: Integer): Integer;
+function TZoomBar.ThumbY(AZoom: Single; const AClient: TRect; APPI: Integer): Integer;
 begin
   var LTrack := TrackRect(AClient, APPI);
   var LRatio := (Ln(EnsureRange(AZoom, FMinZoom, FMaxZoom)) - Ln(FMinZoom)) / (Ln(FMaxZoom) - Ln(FMinZoom));
   Result := LTrack.Bottom - Round(LRatio * (LTrack.Bottom - LTrack.Top));
 end;
 
-function TSCZoomBar.TrackRect(const AClient: TRect; APPI: Integer): TRect;
+function TZoomBar.TrackRect(const AClient: TRect; APPI: Integer): TRect;
 begin
   var LBar := BarRect(AClient, APPI);
   var LTop := LBar.Top + MulDiv(ZB_BTN, APPI, 96) + MulDiv(ZB_GAP, APPI, 96);
@@ -688,7 +688,7 @@ begin
 end;
 
 { 슬라이더는 <b>로그 눈금</b>이다 — 0.1~4 배를 고르게 펴야 1 배 둘레를 손으로 고를 수 있다. }
-function TSCZoomBar.ZoomFromSlider(AY: Integer; const AClient: TRect; APPI: Integer): Single;
+function TZoomBar.ZoomFromSlider(AY: Integer; const AClient: TRect; APPI: Integer): Single;
 begin
   var LTrack := TrackRect(AClient, APPI);
   var LRatio := 1.0 - EnsureRange((AY - LTrack.Top) / Max(LTrack.Bottom - LTrack.Top, 1), 0.0, 1.0);
@@ -697,22 +697,22 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCGraphView'}
+{$REGION 'TGraphView'}
 
-{ TSCGraphNodeItem }
+{ TGraphNodeItem }
 
-constructor TSCGraphNodeItem.Create(ACollection: TCollection);
+constructor TGraphNodeItem.Create(ACollection: TCollection);
 begin
   inherited;
 
   FColor := clNone;
 end;
 
-procedure TSCGraphNodeItem.Assign(ASource: TPersistent);
+procedure TGraphNodeItem.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCGraphNodeItem then
+  if ASource is TGraphNodeItem then
   begin
-    var LSource := TSCGraphNodeItem(ASource);
+    var LSource := TGraphNodeItem(ASource);
     FId := LSource.FId;
     FCaption := LSource.FCaption;
     FGroup := LSource.FGroup;
@@ -726,7 +726,7 @@ begin
   inherited;
 end;
 
-function TSCGraphNodeItem.GetDisplayName: string;
+function TGraphNodeItem.GetDisplayName: string;
 begin
   Result := FCaption;
   if Result = '' then
@@ -740,7 +740,7 @@ begin
   end;
 end;
 
-procedure TSCGraphNodeItem.SetCaption(const AValue: string);
+procedure TGraphNodeItem.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -749,7 +749,7 @@ begin
   end;
 end;
 
-procedure TSCGraphNodeItem.SetColor(AValue: TColor);
+procedure TGraphNodeItem.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -758,7 +758,7 @@ begin
   end;
 end;
 
-procedure TSCGraphNodeItem.SetDim(AValue: Boolean);
+procedure TGraphNodeItem.SetDim(AValue: Boolean);
 begin
   if FDim <> AValue then
   begin
@@ -767,7 +767,7 @@ begin
   end;
 end;
 
-procedure TSCGraphNodeItem.SetGroup(AValue: Integer);
+procedure TGraphNodeItem.SetGroup(AValue: Integer);
 begin
   if FGroup <> AValue then
   begin
@@ -776,7 +776,7 @@ begin
   end;
 end;
 
-procedure TSCGraphNodeItem.SetId(const AValue: string);
+procedure TGraphNodeItem.SetId(const AValue: string);
 begin
   if FId <> AValue then
   begin
@@ -785,9 +785,9 @@ begin
   end;
 end;
 
-function TSCGraphNodeItem.ToNode: TSCGraphNode;
+function TGraphNodeItem.ToNode: TGraphNode;
 begin
-  Result := Default(TSCGraphNode);
+  Result := Default(TGraphNode);
   Result.Id := FId;
   Result.Caption := FCaption;
   Result.Group := FGroup;
@@ -796,14 +796,14 @@ begin
   Result.Color := FColor;
 end;
 
-{ TSCGraphEdgeItem }
+{ TGraphEdgeItem }
 
-procedure TSCGraphEdgeItem.Assign(ASource: TPersistent);
+procedure TGraphEdgeItem.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCGraphEdgeItem then
+  if ASource is TGraphEdgeItem then
   begin
-    FFromId := TSCGraphEdgeItem(ASource).FFromId;
-    FToId := TSCGraphEdgeItem(ASource).FToId;
+    FFromId := TGraphEdgeItem(ASource).FFromId;
+    FToId := TGraphEdgeItem(ASource).FToId;
     Changed(False);
 
     Exit;
@@ -812,7 +812,7 @@ begin
   inherited;
 end;
 
-function TSCGraphEdgeItem.GetDisplayName: string;
+function TGraphEdgeItem.GetDisplayName: string;
 begin
   if (FFromId = '') and (FToId = '') then
   begin
@@ -822,7 +822,7 @@ begin
   Result := FFromId + ' -> ' + FToId;
 end;
 
-procedure TSCGraphEdgeItem.SetFromId(const AValue: string);
+procedure TGraphEdgeItem.SetFromId(const AValue: string);
 begin
   if FFromId <> AValue then
   begin
@@ -831,7 +831,7 @@ begin
   end;
 end;
 
-procedure TSCGraphEdgeItem.SetToId(const AValue: string);
+procedure TGraphEdgeItem.SetToId(const AValue: string);
 begin
   if FToId <> AValue then
   begin
@@ -840,53 +840,53 @@ begin
   end;
 end;
 
-{ TSCGraphNodes }
+{ TGraphNodes }
 
-function TSCGraphNodes.Add: TSCGraphNodeItem;
+function TGraphNodes.Add: TGraphNodeItem;
 begin
-  Result := TSCGraphNodeItem(inherited Add);
+  Result := TGraphNodeItem(inherited Add);
 end;
 
-function TSCGraphNodes.GetItem(AIndex: Integer): TSCGraphNodeItem;
+function TGraphNodes.GetItem(AIndex: Integer): TGraphNodeItem;
 begin
-  Result := TSCGraphNodeItem(inherited Items[AIndex]);
+  Result := TGraphNodeItem(inherited Items[AIndex]);
 end;
 
-procedure TSCGraphNodes.Update(AItem: TCollectionItem);
-begin
-  inherited;
-
-  if GetOwner is TSCGraphView then
-  begin
-    TSCGraphView(GetOwner).ModelChanged;
-  end;
-end;
-
-{ TSCGraphEdges }
-
-function TSCGraphEdges.Add: TSCGraphEdgeItem;
-begin
-  Result := TSCGraphEdgeItem(inherited Add);
-end;
-
-function TSCGraphEdges.GetItem(AIndex: Integer): TSCGraphEdgeItem;
-begin
-  Result := TSCGraphEdgeItem(inherited Items[AIndex]);
-end;
-
-procedure TSCGraphEdges.Update(AItem: TCollectionItem);
+procedure TGraphNodes.Update(AItem: TCollectionItem);
 begin
   inherited;
 
-  if GetOwner is TSCGraphView then
+  if GetOwner is TGraphView then
   begin
-    TSCGraphView(GetOwner).ModelChanged;
+    TGraphView(GetOwner).ModelChanged;
   end;
 end;
 
-{ TSCGraphView }
+{ TGraphEdges }
 
-constructor TSCGraphView.Create(AOwner: TComponent);
+function TGraphEdges.Add: TGraphEdgeItem;
+begin
+  Result := TGraphEdgeItem(inherited Add);
+end;
+
+function TGraphEdges.GetItem(AIndex: Integer): TGraphEdgeItem;
+begin
+  Result := TGraphEdgeItem(inherited Items[AIndex]);
+end;
+
+procedure TGraphEdges.Update(AItem: TCollectionItem);
+begin
+  inherited;
+
+  if GetOwner is TGraphView then
+  begin
+    TGraphView(GetOwner).ModelChanged;
+  end;
+end;
+
+{ TGraphView }
+
+constructor TGraphView.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -895,11 +895,11 @@ begin
   Width := 320;
   Height := 240;
 
-  FLayout := TSCGraphLayout.Create;
-  FNodes := TSCGraphNodes.Create(Self, TSCGraphNodeItem);
-  FEdges := TSCGraphEdges.Create(Self, TSCGraphEdgeItem);
-  FViewport := TSCZoomViewport.Create;
-  FZoomBar := TSCZoomBar.Create(ZOOM_MIN, ZOOM_MAX);
+  FLayout := TGraphLayout.Create;
+  FNodes := TGraphNodes.Create(Self, TGraphNodeItem);
+  FEdges := TGraphEdges.Create(Self, TGraphEdgeItem);
+  FViewport := TZoomViewport.Create;
+  FZoomBar := TZoomBar.Create(ZOOM_MIN, ZOOM_MAX);
   FHot := -1;
   FSelected := -1;
   FDragNode := -1;
@@ -912,7 +912,7 @@ begin
   FTimer.OnTimer := Tick;
 end;
 
-destructor TSCGraphView.Destroy;
+destructor TGraphView.Destroy;
 begin
   // 주의: 타이머부터 — 해제 중에 틱이 와서 이미 내린 배치를 읽지 않게.
   FTimer.Enabled := False;
@@ -927,7 +927,7 @@ begin
   inherited;
 end;
 
-procedure TSCGraphView.AddEdge(const AFrom, ATo: string);
+procedure TGraphView.AddEdge(const AFrom, ATo: string);
 begin
   FLayout.AddEdge(AFrom, ATo);
   Inc(FModelVersion);
@@ -938,7 +938,7 @@ begin
   end;
 end;
 
-procedure TSCGraphView.AddNode(const ANode: TSCGraphNode);
+procedure TGraphView.AddNode(const ANode: TGraphNode);
 begin
   if ANode.Id = '' then
   begin
@@ -956,7 +956,7 @@ begin
 end;
 
 { Nodes·Edges 를 그래프에 넣는다 — 목록에 없는 점은 빼고, 있는 점은 자리를 지킨 채 값만 바꾸고, 선은 모두 다시 넣는다. }
-procedure TSCGraphView.ApplyModel;
+procedure TGraphView.ApplyModel;
 begin
   if not Assigned(FLayout) or not Assigned(FNodes) or not Assigned(FEdges) then
   begin
@@ -1014,7 +1014,7 @@ begin
   end;
 end;
 
-procedure TSCGraphView.BeginUpdate;
+procedure TGraphView.BeginUpdate;
 begin
   Inc(FUpdateCount);
   FLayout.BeginBatch;
@@ -1023,7 +1023,7 @@ end;
 { 끌기·화면 이동을 접는다 — 마우스를 뗀 소식이 오지 않는 길(모달·Alt+Tab·점이 지워짐)에서 부른다.
   주의: <b>고정을 먼저 푼다</b> — 번호를 버린 뒤에는 어느 점을 고정해 두었는지 알 길이 없어, 그 점이 영영
   움직이지 않는다. }
-procedure TSCGraphView.CancelDrag;
+procedure TGraphView.CancelDrag;
 begin
   if (FDragNode >= 0) and Assigned(FLayout) and (FDragNode < FLayout.Count) then
   begin
@@ -1041,7 +1041,7 @@ begin
   end;
 end;
 
-procedure TSCGraphView.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TGraphView.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
 
@@ -1049,7 +1049,7 @@ begin
   FViewport.Rescale(M, D);
 end;
 
-procedure TSCGraphView.CenterOn(const AId: string);
+procedure TGraphView.CenterOn(const AId: string);
 begin
   var LIndex := FLayout.IndexOf(AId);
   if LIndex < 0 then
@@ -1065,7 +1065,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCGraphView.Clear;
+procedure TGraphView.Clear;
 begin
   CancelDrag;
   FLayout.Clear;
@@ -1078,7 +1078,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCGraphView.ClearEdges;
+procedure TGraphView.ClearEdges;
 begin
   FLayout.ClearEdges;
   Inc(FModelVersion);
@@ -1089,7 +1089,7 @@ begin
   end;
 end;
 
-procedure TSCGraphView.CMMouseLeave(var AMsg: TMessage);
+procedure TGraphView.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1102,19 +1102,19 @@ begin
   SetHot(-1);
 end;
 
-function TSCGraphView.DeviceScale: Single;
+function TGraphView.DeviceScale: Single;
 begin
   Result := CurrentPPI / 96;
 end;
 
-procedure TSCGraphView.DoEnter;
+procedure TGraphView.DoEnter;
 begin
   inherited;
 
   Invalidate;
 end;
 
-procedure TSCGraphView.DoExit;
+procedure TGraphView.DoExit;
 begin
   inherited;
 
@@ -1122,7 +1122,7 @@ begin
   Invalidate;
 end;
 
-function TSCGraphView.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
+function TGraphView.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
 begin
   Result := True;
 
@@ -1130,7 +1130,7 @@ begin
   SetZoomAt(FViewport.Zoom * Power(1.15, AWheelDelta / WHEEL_DELTA), LAt.X, LAt.Y);
 end;
 
-procedure TSCGraphView.DoNodeClick(const AId: string);
+procedure TGraphView.DoNodeClick(const AId: string);
 begin
   if Assigned(FOnNodeClick) then
   begin
@@ -1138,7 +1138,7 @@ begin
   end;
 end;
 
-procedure TSCGraphView.DoNodeHover(const AId: string);
+procedure TGraphView.DoNodeHover(const AId: string);
 begin
   if Assigned(FOnNodeHover) then
   begin
@@ -1146,7 +1146,7 @@ begin
   end;
 end;
 
-procedure TSCGraphView.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TGraphView.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   ACanvas.Clear(Theme('bg'));
   PaintGraph(ACanvas);
@@ -1158,7 +1158,7 @@ begin
   end;
 end;
 
-procedure TSCGraphView.PaintGraph(ACanvas: TSCD2DCanvas);
+procedure TGraphView.PaintGraph(ACanvas: TD2DCanvas);
 begin
 
   var LCount := FLayout.Count;
@@ -1319,7 +1319,7 @@ begin
   end;
 end;
 
-procedure TSCGraphView.EndUpdate;
+procedure TGraphView.EndUpdate;
 begin
   if FUpdateCount = 0 then
   begin
@@ -1350,18 +1350,18 @@ begin
   Invalidate;
 end;
 
-procedure TSCGraphView.FitAll;
+procedure TGraphView.FitAll;
 begin
   FUserMoved := False;
   FitView;
   Invalidate;
 end;
 
-procedure TSCGraphView.FitView;
+procedure TGraphView.FitView;
 begin
   if FLayout.Count = 0 then
   begin
-    FViewport := TSCZoomViewport.Create;
+    FViewport := TZoomViewport.Create;
 
     Exit;
   end;
@@ -1378,12 +1378,12 @@ begin
   FViewport.FitBox(FLayout.Bounds, ClientWidth, ClientHeight, DeviceScale, FIT_MARGIN, ZOOM_MIN, ZOOM_MAX, 1.0);
 end;
 
-function TSCGraphView.GetEdgeCount: Integer;
+function TGraphView.GetEdgeCount: Integer;
 begin
   Result := FLayout.EdgeCount;
 end;
 
-function TSCGraphView.GetEdges: TSCGraphEdges;
+function TGraphView.GetEdges: TGraphEdges;
 begin
   if FSnapVersion <> FModelVersion then
   begin
@@ -1393,12 +1393,12 @@ begin
   Result := FEdges;
 end;
 
-function TSCGraphView.GetNodeCount: Integer;
+function TGraphView.GetNodeCount: Integer;
 begin
   Result := FLayout.Count;
 end;
 
-function TSCGraphView.GetNodes: TSCGraphNodes;
+function TGraphView.GetNodes: TGraphNodes;
 begin
   if FSnapVersion <> FModelVersion then
   begin
@@ -1408,17 +1408,17 @@ begin
   Result := FNodes;
 end;
 
-function TSCGraphView.IsEdgesStored: Boolean;
+function TGraphView.IsEdgesStored: Boolean;
 begin
   Result := GetEdges.Count > 0;
 end;
 
-function TSCGraphView.IsNodesStored: Boolean;
+function TGraphView.IsNodesStored: Boolean;
 begin
   Result := GetNodes.Count > 0;
 end;
 
-procedure TSCGraphView.Loaded;
+procedure TGraphView.Loaded;
 begin
   inherited;
 
@@ -1429,7 +1429,7 @@ begin
 end;
 
 { 목록 항목이 바뀌었다 — 그래프에 들인다. 읽는 중이면 Loaded 에서 한 번에. }
-procedure TSCGraphView.ModelChanged;
+procedure TGraphView.ModelChanged;
 begin
   if FSyncing or (csLoading in ComponentState) or (csDestroying in ComponentState) then
   begin
@@ -1439,18 +1439,18 @@ begin
   ApplyModel;
 end;
 
-procedure TSCGraphView.SetEdges(AValue: TSCGraphEdges);
+procedure TGraphView.SetEdges(AValue: TGraphEdges);
 begin
   FEdges.Assign(AValue);
 end;
 
-procedure TSCGraphView.SetNodes(AValue: TSCGraphNodes);
+procedure TGraphView.SetNodes(AValue: TGraphNodes);
 begin
   FNodes.Assign(AValue);
 end;
 
 { 지금 그래프를 Nodes·Edges 로 뜬다 — 코드가 그래프를 바꾼 뒤 처음 읽을 때. }
-procedure TSCGraphView.SnapshotModel;
+procedure TGraphView.SnapshotModel;
 begin
   FSyncing := True;
   FNodes.BeginUpdate;
@@ -1488,12 +1488,12 @@ begin
   end;
 end;
 
-function TSCGraphView.HasNode(const AId: string): Boolean;
+function TGraphView.HasNode(const AId: string): Boolean;
 begin
   Result := FLayout.IndexOf(AId) >= 0;
 end;
 
-procedure TSCGraphView.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TGraphView.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
 
@@ -1568,7 +1568,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCGraphView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TGraphView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1632,7 +1632,7 @@ begin
   end;
 end;
 
-procedure TSCGraphView.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TGraphView.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1698,7 +1698,7 @@ begin
   SetHot(NodeAt(AX, AY));
 end;
 
-procedure TSCGraphView.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TGraphView.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1735,7 +1735,7 @@ begin
   end;
 end;
 
-function TSCGraphView.NodeAt(AX, AY: Integer): Integer;
+function TGraphView.NodeAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -1758,7 +1758,7 @@ begin
   end;
 end;
 
-function TSCGraphView.NodeColor(const ANode: TSCGraphPlaced): TColor;
+function TGraphView.NodeColor(const ANode: TGraphPlaced): TColor;
 begin
   if ANode.Node.UseColor then
   begin
@@ -1781,14 +1781,14 @@ begin
   end;
 end;
 
-function TSCGraphView.NodeRadius(const ANode: TSCGraphPlaced): Single;
+function TGraphView.NodeRadius(const ANode: TGraphPlaced): Single;
 begin
   // 주의: 연결이 많을수록 크게 — 다만 제곱근으로 눌러 허브 하나가 화면을 덮지 않게.
   Result := NODE_R_MIN + Min(NODE_R_GROW, 2 * Sqrt(ANode.Degree));
 end;
 
 { 키보드로 돌 차례 — 이름순. 자리 순서로 돌면 배치가 움직일 때마다 차례가 바뀐다. }
-function TSCGraphView.OrderedIndexes: TArray<Integer>;
+function TGraphView.OrderedIndexes: TArray<Integer>;
 begin
   SetLength(Result, FLayout.Count);
   for var I := 0 to High(Result) do
@@ -1804,7 +1804,7 @@ begin
     end));
 end;
 
-procedure TSCGraphView.RemoveEdgesFrom(const AId: string);
+procedure TGraphView.RemoveEdgesFrom(const AId: string);
 begin
   FLayout.RemoveEdgesFrom(AId);
   Inc(FModelVersion);
@@ -1815,7 +1815,7 @@ begin
   end;
 end;
 
-procedure TSCGraphView.RemoveNode(const AId: string);
+procedure TGraphView.RemoveNode(const AId: string);
 begin
   CancelDrag;
   FLayout.RemoveNode(AId);
@@ -1831,7 +1831,7 @@ begin
   end;
 end;
 
-procedure TSCGraphView.Resize;
+procedure TGraphView.Resize;
 begin
   inherited;
 
@@ -1841,7 +1841,7 @@ begin
   end;
 end;
 
-procedure TSCGraphView.SetFocusId(const AValue: string);
+procedure TGraphView.SetFocusId(const AValue: string);
 begin
   if FFocusId = AValue then
   begin
@@ -1852,7 +1852,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCGraphView.SetHot(AValue: Integer);
+procedure TGraphView.SetHot(AValue: Integer);
 begin
   if FHot = AValue then
   begin
@@ -1872,7 +1872,7 @@ begin
   end;
 end;
 
-procedure TSCGraphView.SetShowLabels(AValue: TSCGraphLabels);
+procedure TGraphView.SetShowLabels(AValue: TGraphLabels);
 begin
   if FShowLabels = AValue then
   begin
@@ -1883,7 +1883,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCGraphView.SetShowZoomBar(AValue: Boolean);
+procedure TGraphView.SetShowZoomBar(AValue: Boolean);
 begin
   if FShowZoomBar = AValue then
   begin
@@ -1896,14 +1896,14 @@ begin
 end;
 
 { 확대를 바꾸되 그 화면 자리(AX, AY)의 논리 점이 제자리에 남게 한다. }
-procedure TSCGraphView.SetZoomAt(AZoom, AX, AY: Single);
+procedure TGraphView.SetZoomAt(AZoom, AX, AY: Single);
 begin
   FViewport.ZoomAt(AZoom, AX, AY, ClientWidth, ClientHeight, DeviceScale, ZOOM_MIN, ZOOM_MAX);
   FUserMoved := True;
   Invalidate;
 end;
 
-procedure TSCGraphView.StartLayout;
+procedure TGraphView.StartLayout;
 begin
   if not FLayout.Settled and not (csDesigning in ComponentState) then
   begin
@@ -1934,14 +1934,14 @@ begin
   Invalidate;
 end;
 
-procedure TSCGraphView.ThemeChanged;
+procedure TGraphView.ThemeChanged;
 begin
   inherited;
 
   Invalidate;
 end;
 
-procedure TSCGraphView.Tick(ASender: TObject);
+procedure TGraphView.Tick(ASender: TObject);
 begin
   // 주의: 단추가 이미 떨어졌는데 끌기가 남아 있으면 접는다 — 뗀 소식을 놓친 길이 WM_CANCELMODE 말고도 있다.
   // 왼손잡이 설정이면 주 단추가 오른쪽이다.
@@ -1973,17 +1973,17 @@ begin
   Invalidate;
 end;
 
-function TSCGraphView.ToLogical(AX, AY: Single): TPointF;
+function TGraphView.ToLogical(AX, AY: Single): TPointF;
 begin
   Result := FViewport.ToLogical(AX, AY, ClientWidth, ClientHeight, DeviceScale);
 end;
 
-function TSCGraphView.ToScreen(AX, AY: Single): TPointF;
+function TGraphView.ToScreen(AX, AY: Single): TPointF;
 begin
   Result := FViewport.ToScreen(AX, AY, ClientWidth, ClientHeight, DeviceScale);
 end;
 
-procedure TSCGraphView.WMCancelMode(var AMsg: TMessage);
+procedure TGraphView.WMCancelMode(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1991,12 +1991,12 @@ begin
 end;
 
 { 막대 치수의 배율 — <c>Sc()</c> 처럼 앱 줌까지 반영한다(그래야 모양이 그대로다). }
-function TSCGraphView.ZoomBarPPI: Integer;
+function TGraphView.ZoomBarPPI: Integer;
 begin
   Result := Round(CurrentPPI * ZoomFactor);
 end;
 
-function TSCGraphView.WantKeyDlgCode: Word;
+function TGraphView.WantKeyDlgCode: Word;
 begin
   // 주의: Tab 은 가로채지 않는다 — 가로채면 키보드 사용자가 이 컨트롤에서 빠져나갈 길이 없다. 점은 화살표로 돈다.
   Result := DLGC_WANTARROWS;
@@ -2004,12 +2004,12 @@ end;
 
 { ISCAccessible }
 
-function TSCGraphView.UIARole: TSCUIARole;
+function TGraphView.UIARole: TSCUIARole;
 begin
   Result := urList;
 end;
 
-function TSCGraphView.UIAName: string;
+function TGraphView.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -2018,47 +2018,47 @@ begin
   end;
 end;
 
-function TSCGraphView.UIAValue: string;
+function TGraphView.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCGraphView.UIAPatterns: TSCUIAPatterns;
+function TGraphView.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCGraphView.UIAEnabled: Boolean;
+function TGraphView.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCGraphView.UIAInvoke;
+procedure TGraphView.UIAInvoke;
 begin
   // 그래프 전체는 누를 대상이 아니다 — 점(요소)을 누른다.
 end;
 
-function TSCGraphView.UIAToggleState: TSCUIAToggle;
+function TGraphView.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCGraphView.UIAToggle;
+procedure TGraphView.UIAToggle;
 begin
   // Toggle 패턴 미지원.
 end;
 
-function TSCGraphView.UIAReadOnly: Boolean;
+function TGraphView.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCGraphView.UIASetValue(const AValue: string);
+procedure TGraphView.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원.
 end;
 
-function TSCGraphView.UIAElements: TSCUIAElements;
+function TGraphView.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 
@@ -2090,7 +2090,7 @@ begin
   end;
 end;
 
-procedure TSCGraphView.UIAElementInvoke(const AId: Integer);
+procedure TGraphView.UIAElementInvoke(const AId: Integer);
 begin
   var LIndex := AId - 1;
   if (LIndex >= 0) and (LIndex < FLayout.Count) then
@@ -2099,7 +2099,7 @@ begin
   end;
 end;
 
-procedure TSCGraphView.UIAElementSelect(const AId: Integer);
+procedure TGraphView.UIAElementSelect(const AId: Integer);
 begin
   var LIndex := AId - 1;
   if (LIndex >= 0) and (LIndex < FLayout.Count) then
@@ -2109,55 +2109,55 @@ begin
   end;
 end;
 
-procedure TSCGraphView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TGraphView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 펼칠 것이 없다.
 end;
 
-function TSCGraphView.UIASelected: Boolean;
+function TGraphView.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCGraphView.UIASelectSelf;
+procedure TGraphView.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤이 아니다.
 end;
 
-procedure TSCGraphView.UIAElementToggle(const AId: Integer);
+procedure TGraphView.UIAElementToggle(const AId: Integer);
 begin
   // 토글할 요소가 없다.
 end;
 
-function TSCGraphView.UIARange: TSCUIARange;
+function TGraphView.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCGraphView.UIARangeSetValue(const AValue: Double);
+procedure TGraphView.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원.
 end;
 
-function TSCGraphView.UIAExpanded: Boolean;
+function TGraphView.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCGraphView.UIAExpandSelf(const AExpand: Boolean);
+procedure TGraphView.UIAExpandSelf(const AExpand: Boolean);
 begin
   // 펼칠 것이 없다.
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCGraphView (ISCViewTarget)'}
-function TSCGraphView.CanView(ACommand: TSCViewCommand): Boolean;
+{$REGION 'TGraphView (ISCViewTarget)'}
+function TGraphView.CanView(ACommand: TViewCommand): Boolean;
 begin
   Result := ACommand = vwZoomFit;
 end;
 
-procedure TSCGraphView.ExecuteView(ACommand: TSCViewCommand);
+procedure TGraphView.ExecuteView(ACommand: TViewCommand);
 begin
   if ACommand = vwZoomFit then
   begin

@@ -11,11 +11,11 @@
   [레이어드 톱레벨 창]
   형제 컨트롤(도크 사이트)은 서로 비치지 않으므로, 자식 오버레이로는 아래 존 위에 반투명
   프리뷰를 얹을 수 없다. 그래서 톱레벨 레이어드 창에 합성한다 — 창·표면·블렌드는
-  TSCGhostWindow 가 전담하고, 그리기는 D2D 다. 색은 테마 토큰 accent 를 그대로 쓴다.
+  TGhostWindow 가 전담하고, 그리기는 D2D 다. 색은 테마 토큰 accent 를 그대로 쓴다.
 
   주의: 32bpp DIB 를 손으로 채우지 않는다 — 그러면 <b>사각형 말고는 그릴 수 없다</b>
     (1px 테두리 하나에 사각형 넷을 겹쳐야 하고, 둥근 모서리나 글자는 선택지에도 없다).
-    표면은 TSCGhostWindow 가 premultiplied 로 보장한다.
+    표면은 TGhostWindow 가 premultiplied 로 보장한다.
 
   설계: LumiReport/docs/design/25-sc-docking-component.md §2·§3
 }
@@ -40,24 +40,24 @@ type
   /// <summary>
   ///   드래그 도킹 중 프리뷰 + 다이아몬드를 그리는 레이어드 오버레이 창.
   /// </summary>
-  TSCDockGuides = class(TComponent)
+  TDockGuides = class(TComponent)
   private
-    FGhost: TSCGhostWindow;
+    FGhost: TGhostWindow;
 
     FHostRect: TRect;      // 오버레이가 덮는 스크린 사각형
     FPreview: TRect;       // 프리뷰(스크린 좌표, 빈 사각형이면 미표시)
-    FAllowed: TSCDockAreas;   // 그릴 방향 집합(허용되지 않은 칸은 그리지 않는다)
-    FArea: TSCDockArea;    // 현재 판정 방향(다이아몬드 강조용)
+    FAllowed: TDockAreas;   // 그릴 방향 집합(허용되지 않은 칸은 그리지 않는다)
+    FArea: TDockArea;    // 현재 판정 방향(다이아몬드 강조용)
     FZoneRect: TRect;      // 다이아몬드를 놓을 기준 존(스크린 좌표)
     FVisible: Boolean;
     FPPI: Integer;         // 오버레이가 뜬 모니터의 배율
     /// <summary>고스트 표면을 현재 상태(프리뷰+다이아몬드)로 다시 그린다.</summary>
     procedure Redraw;
     /// <summary>다이아몬드 표적 한 칸을 그린다. AActive 면 강조.</summary>
-    procedure DrawDiamondCell(AD2D: TSCD2DCanvas; const ARect: TRect;
+    procedure DrawDiamondCell(AD2D: TD2DCanvas; const ARect: TRect;
       AAccent: TColor; AActive: Boolean);
     /// <summary>다이아몬드 한 칸의 화면 좌표 — <b>그리기와 맞히기가 같이 쓴다</b>.</summary>
-    function  CellRect(AArea: TSCDockArea): TRect;
+    function  CellRect(AArea: TDockArea): TRect;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -75,8 +75,8 @@ type
     ///   <b>그릴 방향 집합</b>. 여기 없는 방향은 다이아몬드에 아예 나오지 않는다 —
     ///   "보이는데 안 붙는" 상태를 만들지 않기 위해서다.
     /// </param>
-    procedure Update(const AZoneScreenRect, APreviewScreenRect: TRect; AArea: TSCDockArea;
-      AAllowed: TSCDockAreas);
+    procedure Update(const AZoneScreenRect, APreviewScreenRect: TRect; AArea: TDockArea;
+      AAllowed: TDockAreas);
     /// <summary>드래그 세션을 끝낸다 — 오버레이를 숨긴다.</summary>
     procedure EndSession;
     /// <summary>오버레이를 z-order 최상단으로 올린다(플로팅 창이 가리지 않게).</summary>
@@ -89,7 +89,7 @@ type
     ///   가까운지로만 정해지는데, 다이아몬드는 존 한가운데 있으므로 <b>칸을 눌러도
     ///   가운데만 잡힌다</b>. 허용되지 않아 그리지 않은 칸은 맞히지 않는다.
     /// </remarks>
-    function  AreaAt(const AScreenPos: TPoint): TSCDockArea;
+    function  AreaAt(const AScreenPos: TPoint): TDockArea;
 
     /// <summary>세션 진행 중인지.</summary>
     property Active: Boolean read FVisible;
@@ -116,23 +116,23 @@ uses
   Vcl.Forms;
 {$ENDREGION}
 
-{$REGION 'TSCDockGuides'}
+{$REGION 'TDockGuides'}
 
-constructor TSCDockGuides.Create(AOwner: TComponent);
+constructor TDockGuides.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FArea := daNone;
   FPPI := 96;
 end;
 
-destructor TSCDockGuides.Destroy;
+destructor TDockGuides.Destroy;
 begin
   EndSession;
   FreeAndNil(FGhost);
   inherited;
 end;
 
-procedure TSCDockGuides.BeginSession(const AHostScreenRect: TRect);
+procedure TDockGuides.BeginSession(const AHostScreenRect: TRect);
 begin
   FHostRect := AHostScreenRect;
 
@@ -154,7 +154,7 @@ begin
   if not Assigned(FGhost) then
   begin
     { 소유 창이 없다 — 호스트 위에 겹쳐 뜨는 화면 좌표 오버레이다. }
-    FGhost := TSCGhostWindow.Create(0);
+    FGhost := TGhostWindow.Create(0);
   end;
 
   Redraw;
@@ -162,8 +162,8 @@ begin
   FGhost.Show;
 end;
 
-procedure TSCDockGuides.Update(const AZoneScreenRect, APreviewScreenRect: TRect;
-  AArea: TSCDockArea; AAllowed: TSCDockAreas);
+procedure TDockGuides.Update(const AZoneScreenRect, APreviewScreenRect: TRect;
+  AArea: TDockArea; AAllowed: TDockAreas);
 begin
   if not FVisible then
   begin
@@ -177,7 +177,7 @@ begin
   Redraw;
 end;
 
-procedure TSCDockGuides.EndSession;
+procedure TDockGuides.EndSession;
 begin
   if not FVisible then
   begin
@@ -191,7 +191,7 @@ begin
   end;
 end;
 
-procedure TSCDockGuides.BringToFront;
+procedure TDockGuides.BringToFront;
 begin
   if FVisible and Assigned(FGhost) then
   begin
@@ -200,7 +200,7 @@ begin
   end;
 end;
 
-procedure TSCDockGuides.DrawDiamondCell(AD2D: TSCD2DCanvas; const ARect: TRect;
+procedure TDockGuides.DrawDiamondCell(AD2D: TD2DCanvas; const ARect: TRect;
   AAccent: TColor; AActive: Boolean);
 begin
   // 배경(옅게) + 활성 시 채움 강조 + 테두리.
@@ -223,7 +223,7 @@ end;
   가까운지</b>로만 정하면, 다이아몬드는 존 <b>한가운데</b>에 그려지므로 그 칸에 커서를
   올려도 어느 변에도 가깝지 않아 <b>언제나 가운데</b>가 된다 — 「상하좌우 칸은 보이는데
   고를 수가 없다」. }
-function TSCDockGuides.CellRect(AArea: TSCDockArea): TRect;
+function TDockGuides.CellRect(AArea: TDockArea): TRect;
 begin
   Result := TRect.Empty;
   if FZoneRect.IsEmpty then
@@ -255,7 +255,7 @@ begin
   end;
 end;
 
-function TSCDockGuides.AreaAt(const AScreenPos: TPoint): TSCDockArea;
+function TDockGuides.AreaAt(const AScreenPos: TPoint): TDockArea;
 begin
   Result := daNone;
   if not FVisible then
@@ -278,7 +278,7 @@ begin
   end;
 end;
 
-procedure TSCDockGuides.Redraw;
+procedure TDockGuides.Redraw;
 var
   { 주의: Render 의 익명 메서드가 캡처한다 — 인라인 변수를 캡처하면 컴파일되지 않는다. }
   LAccent: TColor;
@@ -297,7 +297,7 @@ begin
   LOfsY := FHostRect.Top;
 
   FGhost.Render(FHostRect.Width, FHostRect.Height,
-    procedure(AD2D: TSCD2DCanvas)
+    procedure(AD2D: TD2DCanvas)
     begin
       // ① 프리뷰 — 반투명 채움 + 테두리.
       if not FPreview.IsEmpty then

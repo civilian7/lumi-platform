@@ -8,8 +8,8 @@
 ///     - ISCTabPrintable   : 인쇄/PDF 내보내기 가능 탭
 ///     - ISCTabSearchable  : 에디터 Ctrl+F 검색 지원 탭
 ///     - ISCTabCancelable  : 실행 중단 가능 탭 (ESC 로 워커 kill)
-///   구현은 각 탭 클래스에서 직접 (`TSCXxxTab = class(TSCPageTabSheet, ISCTabDocument)`).
-///   기본 구현이 필요하면 TSCPageTabSheet 에 implements 지시어 사용.
+///   구현은 각 탭 클래스에서 직접 (`TSCXxxTab = class(TPageTabSheet, ISCTabDocument)`).
+///   기본 구현이 필요하면 TPageTabSheet 에 implements 지시어 사용.
 /// </summary>
 unit SCTabDocument;
 

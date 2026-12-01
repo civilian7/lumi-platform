@@ -24,12 +24,12 @@ uses
 
 type
   /// <summary>편집기 단축키를 명령별로 고치는 대화상자.</summary>
-  TSCEditorKeymapDialog = class(TSCDialog)
+  TSCEditorKeymapDialog = class(TDialog)
   private
     FEditor: TSCEditorKeymapEditor;
-    FFooter: TSCDialogFooter;
+    FFooter: TDialogFooter;
 
-    procedure DoFooterClick(AButton: TSCDialogButton);
+    procedure DoFooterClick(AButton: TDialogButton);
   protected
     procedure InitializeNewForm; override;
     procedure CreateControls; override;
@@ -37,7 +37,7 @@ type
     /// <summary>안에 든 단축키 표.</summary>
     property Editor: TSCEditorKeymapEditor read FEditor;
     /// <summary>아래 단추 줄 — 부르는 쪽이 캡션을 바꾸거나 단추를 덧붙일 때.</summary>
-    property Footer: TSCDialogFooter read FFooter;
+    property Footer: TDialogFooter read FFooter;
 
     /// <summary>받은 배치를 기준으로 명령별 단축키를 고치게 합니다.</summary>
     /// <param name="AKeymapName">기준 배치 이름. 이 창은 배치를 고르지 않으므로 그대로 돌아온다.</param>
@@ -75,7 +75,7 @@ begin
 
   Caption := SRes(@SKmTitle);
 
-  { 주의: <b>뜰 자리.</b> TSCDialog 는 <c>-10000, -10000</c> 에 두었다가 <c>ShowModal</c> 에서
+  { 주의: <b>뜰 자리.</b> TDialog 는 <c>-10000, -10000</c> 에 두었다가 <c>ShowModal</c> 에서
     <b>부른 창 가운데</b>로 옮긴다(<c>CenterOnHostForm</c>). 여기서 <c>poMainFormCenter</c> 를
     주면 띄울 때 VCL 이 메인 폼 가운데로 되옮겨 그것을 덮는다.
     주의: 주 창이 없으면 옮길 기준이 없을 수 있다 — 그대로 두면 <c>-10000</c> 에 떠 화면에 안 보인다
@@ -93,14 +93,14 @@ begin
   FEditor := AddControl<TSCEditorKeymapEditor>('kmEditor', '', CPad, CPad, CBodyW, CBodyH);
 
   { 단추 줄. 본문 아래에서 그만큼을 더해 창 높이를 잡는다. }
-  FFooter := TSCDialogFooter.Create(Self, [dbOK, dbCancel]);
+  FFooter := TDialogFooter.Create(Self, [dbOK, dbCancel]);
   FFooter.OnClick := DoFooterClick;
 
   ClientWidth := Sc(CBodyW + CPad * 2);
   ClientHeight := Sc(CBodyH + CPad * 2) + FFooter.Height;
 end;
 
-procedure TSCEditorKeymapDialog.DoFooterClick(AButton: TSCDialogButton);
+procedure TSCEditorKeymapDialog.DoFooterClick(AButton: TDialogButton);
 begin
   if AButton = dbOK then
   begin

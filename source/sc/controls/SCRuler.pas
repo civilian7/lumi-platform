@@ -34,7 +34,7 @@ type
   /// <summary>
   ///   눈금자 방향.
   /// </summary>
-  TSCRulerOrientation = (
+  TRulerOrientation = (
     roHorizontal,
     roVertical
   );
@@ -46,7 +46,7 @@ type
   ///   주의: 새 단위는 반드시 <b>끝에</b> 추가한다 — <c>Units</c> 는 published 라 DFM 에
   ///   서수로 저장되고, 중간에 끼우면 기존 폼이 다른 단위로 열린다.
   /// </remarks>
-  TSCRulerUnits = (
+  TRulerUnits = (
     ruPixel,
     ruCm,
     ruInch,
@@ -55,9 +55,9 @@ type
   );
 
   /// <summary>
-  ///   <see cref="TSCRulerUnits"/> 를 표시 문자열로 변환합니다.
+  ///   <see cref="TRulerUnits"/> 를 표시 문자열로 변환합니다.
   /// </summary>
-  TSCRulerUnitsHelper = record helper for TSCRulerUnits
+  TRulerUnitsHelper = record helper for TRulerUnits
     /// <summary>단위 약어('px'/'cm'/'in'/'mm')를 반환합니다.</summary>
     function ToString: string;
     /// <summary>이 단위 1 이 몇 논리 픽셀(96DPI, Scale 미적용)인지 반환합니다.</summary>
@@ -74,12 +74,12 @@ type
   ///   마커 이동 이벤트. 포인터가 눈금자 위에서 움직일 때 발생하며, 위치는
   ///   논리 픽셀(96DPI 기준, <see cref="Scale"/> 미적용) 좌표로 전달됩니다.
   /// </summary>
-  TSCRulerMarkerEvent = procedure(Sender: TObject; APosition: Double) of object;
+  TRulerMarkerEvent = procedure(Sender: TObject; APosition: Double) of object;
 
   /// <summary>
   ///   가이드 추가/삭제 이벤트. 위치는 논리 픽셀 좌표입니다.
   /// </summary>
-  TSCRulerGuideEvent = procedure(Sender: TObject; APosition: Double) of object;
+  TRulerGuideEvent = procedure(Sender: TObject; APosition: Double) of object;
 
   /// <summary>
   ///   눈금자의 눈금 속성(색·주/중간/보조 길이)을 묶는 그룹 프로퍼티.
@@ -88,7 +88,7 @@ type
   ///   길이는 전부 <b>96DPI 논리 px</b> 다 — 렌더가 그릴 때 현재 DPI 로 스케일한다.
   ///   음수는 0 으로 클램프하며(눈금 숨김), 상한은 두지 않는다(두께보다 길면 렌더가 자른다).
   /// </remarks>
-  TSCRulerTick = class(TSCProperty)
+  TRulerTick = class(TSCProperty)
   strict private
     FColor: TColor;
     FMajorEvery: Integer;
@@ -173,7 +173,7 @@ type
   ///   (<c>TSCUIAProvider.AppendGraphicChildren</c>) — 부모가 SC 컨트롤일 때만 나타난다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCRuler = class(TSCGraphicControl, ISCAccessible)
+  TRuler = class(TSCGraphicControl, ISCAccessible)
   private
     FGuides: TStringList;
     FMarkerPosition: Double;
@@ -181,18 +181,18 @@ type
     FTrackOldProc: TWndMethod;
     FOffset: Integer;
     FOrigin: Integer;
-    FOrientation: TSCRulerOrientation;
+    FOrientation: TRulerOrientation;
     FScale: Double;
     FShowGuides: Boolean;
     FShowMarker: Boolean;
-    FTick: TSCRulerTick;
-    FUnits: TSCRulerUnits;
+    FTick: TRulerTick;
+    FUnits: TRulerUnits;
     FLabelsAbsolute: Boolean;
     FZeroPosition: Double;
 
-    FOnGuideAdded: TSCRulerGuideEvent;
-    FOnGuideRemoved: TSCRulerGuideEvent;
-    FOnMarkerMove: TSCRulerMarkerEvent;
+    FOnGuideAdded: TRulerGuideEvent;
+    FOnGuideRemoved: TRulerGuideEvent;
+    FOnMarkerMove: TRulerMarkerEvent;
 
     procedure SetMarkerPosition(const AValue: Double);
     procedure SetTrackControl(AValue: TControl);
@@ -203,13 +203,13 @@ type
     procedure TrackControlProc(var AMessage: TMessage);
     procedure SetOffset(const AValue: Integer);
     procedure SetOrigin(const AValue: Integer);
-    procedure SetTick(const AValue: TSCRulerTick);
+    procedure SetTick(const AValue: TRulerTick);
     procedure TickChanged(ASender: TObject);
-    procedure SetOrientation(const AValue: TSCRulerOrientation);
+    procedure SetOrientation(const AValue: TRulerOrientation);
     procedure SetScale(const AValue: Double);
     procedure SetShowGuides(const AValue: Boolean);
     procedure SetShowMarker(const AValue: Boolean);
-    procedure SetUnits(const AValue: TSCRulerUnits);
+    procedure SetUnits(const AValue: TRulerUnits);
     procedure SetLabelsAbsolute(const AValue: Boolean);
     procedure SetZeroPosition(const AValue: Double);
     function  IsFontStored: Boolean;
@@ -306,11 +306,11 @@ type
     property Guides: TStringList read FGuides;
   published
     /// <summary>눈금자 방향. 변경 시 교차축 크기(가로=Height, 세로=Width)를 기본 두께로 맞춥니다.</summary>
-    property Orientation: TSCRulerOrientation read FOrientation write SetOrientation default roHorizontal;
+    property Orientation: TRulerOrientation read FOrientation write SetOrientation default roHorizontal;
     /// <summary>눈금의 색과 주/중간/보조 길이 그룹.</summary>
-    property Tick: TSCRulerTick read FTick write SetTick;
+    property Tick: TRulerTick read FTick write SetTick;
     /// <summary>눈금 단위(픽셀/cm/inch/mm).</summary>
-    property Units: TSCRulerUnits read FUnits write SetUnits default ruCm;
+    property Units: TRulerUnits read FUnits write SetUnits default ruCm;
     /// <summary>
     ///   눈금 <b>0 이 놓이는</b> 논리 픽셀 위치. 기본 0(콘텐츠 원점과 일치).
     /// </summary>
@@ -360,11 +360,11 @@ type
     property TrackControl: TControl read FTrackControl write SetTrackControl;
 
     /// <summary>가이드가 추가될 때 발생합니다.</summary>
-    property OnGuideAdded: TSCRulerGuideEvent read FOnGuideAdded write FOnGuideAdded;
+    property OnGuideAdded: TRulerGuideEvent read FOnGuideAdded write FOnGuideAdded;
     /// <summary>가이드가 제거될 때 발생합니다.</summary>
-    property OnGuideRemoved: TSCRulerGuideEvent read FOnGuideRemoved write FOnGuideRemoved;
+    property OnGuideRemoved: TRulerGuideEvent read FOnGuideRemoved write FOnGuideRemoved;
     /// <summary>포인터가 눈금자 위에서 움직일 때 발생합니다(위치=논리 픽셀).</summary>
-    property OnMarkerMove: TSCRulerMarkerEvent read FOnMarkerMove write FOnMarkerMove;
+    property OnMarkerMove: TRulerMarkerEvent read FOnMarkerMove write FOnMarkerMove;
   end;
 
   /// <summary>
@@ -376,7 +376,7 @@ type
   ///   눈금자와 <b>같은 배경·테두리 토큰</b>을 쓰므로 별도로 색을 맞출 필요가 없다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCRulerCorner = class(TSCGraphicControl, ISCAccessible)
+  TRulerCorner = class(TSCGraphicControl, ISCAccessible)
   private
     { ISCAccessible — 눈금자 꼭지점 — 장식이라 이름만 알린다.
       HWND 가 없어 자기 창으로는 노출될 수 없다. 부모 컨트롤의 프로바이더가
@@ -451,9 +451,9 @@ const
   CMmPx = 96.0 / 25.4;                // 1 mm ≈ 3.7795 논리 px
   CGuideTolerancePx = 5.0;            // 가이드 제거 히트 허용(논리 px)
 
-{$REGION 'TSCRulerUnitsHelper'}
+{$REGION 'TRulerUnitsHelper'}
 
-function TSCRulerUnitsHelper.ToString: string;
+function TRulerUnitsHelper.ToString: string;
 begin
   case Self of
     ruPixel:
@@ -469,7 +469,7 @@ begin
   end;
 end;
 
-function TSCRulerUnitsHelper.ToPixels: Double;
+function TRulerUnitsHelper.ToPixels: Double;
 begin
   case Self of
     ruInch:
@@ -484,7 +484,7 @@ begin
   end;
 end;
 
-function TSCRulerUnitsHelper.DefaultMinorStep: Double;
+function TRulerUnitsHelper.DefaultMinorStep: Double;
 begin
   case Self of
     ruCm, ruInch:
@@ -495,7 +495,7 @@ begin
   end;
 end;
 
-function TSCRulerUnitsHelper.DefaultMidEvery: Integer;
+function TRulerUnitsHelper.DefaultMidEvery: Integer;
 begin
   if Self = ruPixel then
   begin
@@ -505,7 +505,7 @@ begin
   Result := 5;
 end;
 
-function TSCRulerUnitsHelper.DefaultMajorEvery: Integer;
+function TRulerUnitsHelper.DefaultMajorEvery: Integer;
 begin
   if Self = ruPixel then
   begin
@@ -517,9 +517,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCRulerTick'}
+{$REGION 'TRulerTick'}
 
-constructor TSCRulerTick.Create(AOwner: TPersistent);
+constructor TRulerTick.Create(AOwner: TPersistent);
 begin
   inherited Create(AOwner);
 
@@ -529,11 +529,11 @@ begin
   FMinorLen := CTickMinor;
 end;
 
-procedure TSCRulerTick.Assign(ASource: TPersistent);
+procedure TRulerTick.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCRulerTick then
+  if ASource is TRulerTick then
   begin
-    var LSrc := TSCRulerTick(ASource);
+    var LSrc := TRulerTick(ASource);
     FColor := LSrc.FColor;
     FMajorEvery := LSrc.FMajorEvery;
     FMajorLen := LSrc.FMajorLen;
@@ -549,7 +549,7 @@ begin
   inherited;
 end;
 
-procedure TSCRulerTick.SetColor(const AValue: TColor);
+procedure TRulerTick.SetColor(const AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -558,7 +558,7 @@ begin
   end;
 end;
 
-procedure TSCRulerTick.SetEvery(var AField: Integer; AValue: Integer);
+procedure TRulerTick.SetEvery(var AField: Integer; AValue: Integer);
 begin
   { 주기 공통 세터 — 음수는 0(=단위 기본값 사용)으로 접는다. }
   if AValue < 0 then
@@ -573,17 +573,17 @@ begin
   end;
 end;
 
-procedure TSCRulerTick.SetMajorEvery(const AValue: Integer);
+procedure TRulerTick.SetMajorEvery(const AValue: Integer);
 begin
   SetEvery(FMajorEvery, AValue);
 end;
 
-procedure TSCRulerTick.SetMidEvery(const AValue: Integer);
+procedure TRulerTick.SetMidEvery(const AValue: Integer);
 begin
   SetEvery(FMidEvery, AValue);
 end;
 
-procedure TSCRulerTick.SetBaseline(const AMinorStep: Double; AMidEvery, AMajorEvery: Integer);
+procedure TRulerTick.SetBaseline(const AMinorStep: Double; AMidEvery, AMajorEvery: Integer);
 begin
   FBaseMinorStep := AMinorStep;
   FBaseMidEvery := AMidEvery;
@@ -593,22 +593,22 @@ begin
   MajorEvery := AMajorEvery;
 end;
 
-function TSCRulerTick.IsMajorEveryStored: Boolean;
+function TRulerTick.IsMajorEveryStored: Boolean;
 begin
   Result := FMajorEvery <> FBaseMajorEvery;
 end;
 
-function TSCRulerTick.IsMidEveryStored: Boolean;
+function TRulerTick.IsMidEveryStored: Boolean;
 begin
   Result := FMidEvery <> FBaseMidEvery;
 end;
 
-function TSCRulerTick.IsMinorStepStored: Boolean;
+function TRulerTick.IsMinorStepStored: Boolean;
 begin
   Result := not SameValue(FMinorStep, FBaseMinorStep);
 end;
 
-procedure TSCRulerTick.SetMinorStep(const AValue: Double);
+procedure TRulerTick.SetMinorStep(const AValue: Double);
 begin
   { 음수는 0(=단위 기본값)으로. 0 보다 크지만 지나치게 작으면 눈금이 무한히 촘촘해져
     렌더 루프가 길어지므로 렌더 쪽에서 픽셀 간격으로 한 번 더 거른다. }
@@ -625,7 +625,7 @@ begin
   end;
 end;
 
-procedure TSCRulerTick.SetLen(var AField: Integer; AValue: Integer);
+procedure TRulerTick.SetLen(var AField: Integer; AValue: Integer);
 begin
   { 눈금 길이 공통 세터 — 0 미만은 0 으로(눈금 숨김), 상한은 두지 않는다
     (두께보다 길면 렌더가 알아서 잘린다). }
@@ -641,26 +641,26 @@ begin
   end;
 end;
 
-procedure TSCRulerTick.SetMajorLen(const AValue: Integer);
+procedure TRulerTick.SetMajorLen(const AValue: Integer);
 begin
   SetLen(FMajorLen, AValue);
 end;
 
-procedure TSCRulerTick.SetMidLen(const AValue: Integer);
+procedure TRulerTick.SetMidLen(const AValue: Integer);
 begin
   SetLen(FMidLen, AValue);
 end;
 
-procedure TSCRulerTick.SetMinorLen(const AValue: Integer);
+procedure TRulerTick.SetMinorLen(const AValue: Integer);
 begin
   SetLen(FMinorLen, AValue);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCRuler'}
+{$REGION 'TRuler'}
 
-constructor TSCRuler.Create(AOwner: TComponent);
+constructor TRuler.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -673,7 +673,7 @@ begin
   FMarkerPosition := -1;
 
   { 눈금 기본값은 기존 상수와 같게 둔다(회귀 0). }
-  FTick := TSCRulerTick.Create(Self);
+  FTick := TRulerTick.Create(Self);
   FTick.OnChanged := TickChanged;
 
   { 작은 눈금 글꼴 — 상속 Font 를 룰러용으로 조정 }
@@ -687,7 +687,7 @@ begin
   Height := CDefaultThickness;
 end;
 
-destructor TSCRuler.Destroy;
+destructor TRuler.Destroy;
 begin
   { 주의: 훅을 먼저 걷어낸다 — 남겨 두면 대상이 해제된 우리 메서드를 계속 부른다. }
   SetTrackControl(nil);
@@ -698,7 +698,7 @@ begin
   inherited;
 end;
 
-procedure TSCRuler.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TRuler.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -710,7 +710,7 @@ begin
   end;
 end;
 
-procedure TSCRuler.AddGuide(const APosition: Double);
+procedure TRuler.AddGuide(const APosition: Double);
 begin
   FGuides.Add(FloatToStr(APosition));
   Invalidate;
@@ -720,7 +720,7 @@ begin
   end;
 end;
 
-procedure TSCRuler.ClearGuides;
+procedure TRuler.ClearGuides;
 begin
   if FGuides.Count = 0 then
   begin
@@ -731,7 +731,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCRuler.CMMouseLeave(var AMessage: TMessage);
+procedure TRuler.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
   { 포인터가 벗어나면 마커를 숨긴다(음수 = 비표시). }
@@ -742,7 +742,7 @@ begin
   end;
 end;
 
-procedure TSCRuler.DblClick;
+procedure TRuler.DblClick;
 begin
   inherited;
   { 가이드 모드에서 더블클릭 → 현재 마커 위치에 가이드 추가 }
@@ -752,7 +752,7 @@ begin
   end;
 end;
 
-procedure TSCRuler.DoPaint;
+procedure TRuler.DoPaint;
 begin
   if not BeginD2DPaint then
   begin
@@ -1032,7 +1032,7 @@ begin
   { 현재 위치 마커.
     주의: LOfs(눈금 원점)가 아니라 LogicalToScreen 으로 되돌린다 — 마커 값은 마우스 좌표를
     ScreenToLogical 로 바꾼 것이고, 그 기준은 눈금 0 이 아니라 눈금자 시작점이다.
-    ZeroPosition 을 쓰는 눈금자(TSCDocumentRuler 는 왼쪽 여백을 0 으로 잡는다)에서
+    ZeroPosition 을 쓰는 눈금자(TDocumentRuler 는 왼쪽 여백을 0 으로 잡는다)에서
     LOfs 로 그리면 마커가 딱 ZeroPosition 만큼 어긋나 커서를 따라오지 않는다. }
   if FShowMarker and (FMarkerPosition >= 0) then
   begin
@@ -1056,17 +1056,17 @@ begin
   D2D.EndDraw;
 end;
 
-procedure TSCRuler.DrawUnderlay;
+procedure TRuler.DrawUnderlay;
 begin
-  { 베이스는 비워 둔다 — TSCDocumentRuler 가 용지·여백을 그린다. }
+  { 베이스는 비워 둔다 — TDocumentRuler 가 용지·여백을 그린다. }
 end;
 
-procedure TSCRuler.DrawOverlay;
+procedure TRuler.DrawOverlay;
 begin
-  { 베이스는 비워 둔다 — TSCDocumentRuler 가 들여쓰기 마커를 그린다. }
+  { 베이스는 비워 둔다 — TDocumentRuler 가 들여쓰기 마커를 그린다. }
 end;
 
-function TSCRuler.EffectiveScale: Double;
+function TRuler.EffectiveScale: Double;
 begin
   Result := FScale;
   if Result <= 0 then
@@ -1075,12 +1075,12 @@ begin
   end;
 end;
 
-function TSCRuler.LogicalToScreen(const ALogical: Double): Integer;
+function TRuler.LogicalToScreen(const ALogical: Double): Integer;
 begin
   Result := FOffset - FOrigin + Round(ALogical * EffectiveScale);
 end;
 
-function TSCRuler.GetRulerPPI: Integer;
+function TRuler.GetRulerPPI: Integer;
 begin
   if (Parent <> nil) and (Parent is TWinControl) then
   begin
@@ -1093,7 +1093,7 @@ begin
   end;
 end;
 
-procedure TSCRuler.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TRuler.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   { 가이드 모드 + 우클릭 → 근처 가이드 제거 }
@@ -1113,7 +1113,7 @@ begin
   end;
 end;
 
-procedure TSCRuler.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TRuler.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1140,7 +1140,7 @@ begin
   end;
 end;
 
-procedure TSCRuler.TrackPoint(const APoint: TPoint);
+procedure TRuler.TrackPoint(const APoint: TPoint);
 begin
   var LMain: Integer;
   if FOrientation = roHorizontal then
@@ -1165,7 +1165,7 @@ begin
   end;
 end;
 
-procedure TSCRuler.TrackControlProc(var AMessage: TMessage);
+procedure TRuler.TrackControlProc(var AMessage: TMessage);
 begin
   { 주의: 원래 처리기를 먼저 부른다 — 대상의 정상 동작(그리기·이벤트)이 우선이고,
     우리는 그 뒤에 위치만 엿본다. }
@@ -1199,7 +1199,7 @@ begin
   end;
 end;
 
-procedure TSCRuler.SetTrackControl(AValue: TControl);
+procedure TRuler.SetTrackControl(AValue: TControl);
 begin
   if FTrackControl = AValue then
   begin
@@ -1224,7 +1224,7 @@ begin
   end;
 end;
 
-function TSCRuler.PositionToText(const APosition: Double): string;
+function TRuler.PositionToText(const APosition: Double): string;
 begin
   if FUnits = ruPixel then
   begin
@@ -1240,7 +1240,7 @@ begin
   Result := Format('%.2f %s', [APosition / FUnits.ToPixels, FUnits.ToString]);
 end;
 
-function TSCRuler.RemoveGuideNear(const APosition: Double): Boolean;
+function TRuler.RemoveGuideNear(const APosition: Double): Boolean;
 begin
   Result := False;
   for var I := FGuides.Count - 1 downto 0 do
@@ -1265,13 +1265,13 @@ begin
   end;
 end;
 
-function TSCRuler.ScreenToLogical(AScreen: Integer): Double;
+function TRuler.ScreenToLogical(AScreen: Integer): Double;
 begin
   { LogicalToScreen 의 정확한 역 — 배율 폴백까지 EffectiveScale 한 곳에서 온다. }
   Result := (AScreen - (FOffset - FOrigin)) / EffectiveScale;
 end;
 
-procedure TSCRuler.SetMarkerPosition(const AValue: Double);
+procedure TRuler.SetMarkerPosition(const AValue: Double);
 begin
   if FMarkerPosition <> AValue then
   begin
@@ -1280,7 +1280,7 @@ begin
   end;
 end;
 
-procedure TSCRuler.SetOffset(const AValue: Integer);
+procedure TRuler.SetOffset(const AValue: Integer);
 begin
   if FOffset <> AValue then
   begin
@@ -1289,7 +1289,7 @@ begin
   end;
 end;
 
-procedure TSCRuler.SetOrigin(const AValue: Integer);
+procedure TRuler.SetOrigin(const AValue: Integer);
 begin
   if FOrigin <> AValue then
   begin
@@ -1298,17 +1298,17 @@ begin
   end;
 end;
 
-procedure TSCRuler.SetTick(const AValue: TSCRulerTick);
+procedure TRuler.SetTick(const AValue: TRulerTick);
 begin
   FTick.Assign(AValue);
 end;
 
-procedure TSCRuler.TickChanged(ASender: TObject);
+procedure TRuler.TickChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCRuler.SetOrientation(const AValue: TSCRulerOrientation);
+procedure TRuler.SetOrientation(const AValue: TRulerOrientation);
 begin
   if FOrientation = AValue then
   begin
@@ -1330,28 +1330,28 @@ begin
   Invalidate;
 end;
 
-function TSCRuler.IsFontStored: Boolean;
+function TRuler.IsFontStored: Boolean;
 begin
   Result := not (SameText(Font.Name, 'Segoe UI') and (Font.Size = 7) and (Font.Style = [])
     and (Font.Color = clWindowText) and (Font.Charset = DEFAULT_CHARSET) and (Font.Pitch = TFontPitch.fpDefault));
 end;
 
-function TSCRuler.IsMarkerPositionStored: Boolean;
+function TRuler.IsMarkerPositionStored: Boolean;
 begin
   Result := not SameValue(FMarkerPosition, -1);
 end;
 
-function TSCRuler.IsScaleStored: Boolean;
+function TRuler.IsScaleStored: Boolean;
 begin
   Result := not SameValue(FScale, 1.0);
 end;
 
-function TSCRuler.IsZeroPositionStored: Boolean;
+function TRuler.IsZeroPositionStored: Boolean;
 begin
   Result := FZeroPosition <> 0;
 end;
 
-procedure TSCRuler.SetScale(const AValue: Double);
+procedure TRuler.SetScale(const AValue: Double);
 begin
   if FScale <> AValue then
   begin
@@ -1360,7 +1360,7 @@ begin
   end;
 end;
 
-procedure TSCRuler.SetShowGuides(const AValue: Boolean);
+procedure TRuler.SetShowGuides(const AValue: Boolean);
 begin
   if FShowGuides <> AValue then
   begin
@@ -1369,7 +1369,7 @@ begin
   end;
 end;
 
-procedure TSCRuler.SetShowMarker(const AValue: Boolean);
+procedure TRuler.SetShowMarker(const AValue: Boolean);
 begin
   if FShowMarker <> AValue then
   begin
@@ -1378,7 +1378,7 @@ begin
   end;
 end;
 
-procedure TSCRuler.SetUnits(const AValue: TSCRulerUnits);
+procedure TRuler.SetUnits(const AValue: TRulerUnits);
 begin
   if FUnits <> AValue then
   begin
@@ -1387,7 +1387,7 @@ begin
   end;
 end;
 
-procedure TSCRuler.SetZeroPosition(const AValue: Double);
+procedure TRuler.SetZeroPosition(const AValue: Double);
 begin
   if not SameValue(FZeroPosition, AValue) then
   begin
@@ -1396,7 +1396,7 @@ begin
   end;
 end;
 
-procedure TSCRuler.SetLabelsAbsolute(const AValue: Boolean);
+procedure TRuler.SetLabelsAbsolute(const AValue: Boolean);
 begin
   if FLabelsAbsolute <> AValue then
   begin
@@ -1405,12 +1405,12 @@ begin
   end;
 end;
 
-function TSCRuler.UIARole: TSCUIARole;
+function TRuler.UIARole: TSCUIARole;
 begin
   Result := urCustom;
 end;
 
-function TSCRuler.UIAName: string;
+function TRuler.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -1419,7 +1419,7 @@ begin
   end;
 end;
 
-function TSCRuler.UIAValue: string;
+function TRuler.UIAValue: string;
 begin
   if not FShowMarker then
   begin
@@ -1430,102 +1430,102 @@ begin
   Result := PositionToText(FMarkerPosition);
 end;
 
-function TSCRuler.UIAPatterns: TSCUIAPatterns;
+function TRuler.UIAPatterns: TSCUIAPatterns;
 begin
   // 패턴 없음 — 그래픽 자식은 Id 위임 경로가 없다.
   Result := [];
 end;
 
-function TSCRuler.UIAEnabled: Boolean;
+function TRuler.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCRuler.UIAInvoke;
+procedure TRuler.UIAInvoke;
 begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCRuler.UIAToggleState: TSCUIAToggle;
+function TRuler.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCRuler.UIAToggle;
+procedure TRuler.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCRuler.UIAReadOnly: Boolean;
+function TRuler.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCRuler.UIASetValue(const AValue: string);
+procedure TRuler.UIASetValue(const AValue: string);
 begin
   // 읽기 전용 — 무동작.
 end;
 
-function TSCRuler.UIAElements: TSCUIAElements;
+function TRuler.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCRuler.UIAElementInvoke(const AId: Integer);
+procedure TRuler.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음.
 end;
 
-procedure TSCRuler.UIAElementSelect(const AId: Integer);
+procedure TRuler.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음.
 end;
 
-procedure TSCRuler.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TRuler.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 내부 요소 없음.
 end;
 
-function TSCRuler.UIASelected: Boolean;
+function TRuler.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCRuler.UIASelectSelf;
+procedure TRuler.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님.
 end;
 
-procedure TSCRuler.UIAElementToggle(const AId: Integer);
+procedure TRuler.UIAElementToggle(const AId: Integer);
 begin
   // 내부 요소 없음.
 end;
 
-function TSCRuler.UIARange: TSCUIARange;
+function TRuler.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCRuler.UIARangeSetValue(const AValue: Double);
+procedure TRuler.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCRuler.UIAExpanded: Boolean;
+function TRuler.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCRuler.UIAExpandSelf(const AExpand: Boolean);
+procedure TRuler.UIAExpandSelf(const AExpand: Boolean);
 begin
   // ExpandCollapse 패턴 미지원 — 무동작.
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCRulerCorner'}
+{$REGION 'TRulerCorner'}
 
-constructor TSCRulerCorner.Create(AOwner: TComponent);
+constructor TRulerCorner.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1538,11 +1538,11 @@ begin
   Height := CDefaultThickness;
 end;
 
-procedure TSCRulerCorner.DoPaint;
+procedure TRulerCorner.DoPaint;
 begin
   { 주의: D2D 렌더타깃은 BeginD2DPaint 가 첫 호출에서 지연 생성한다 — 이 호출이 빠지면
     FD2DCanvas(D2D 프로퍼티)가 nil 인 채로 D2D.FillRect 등을 불러 AV 가 난다.
-    다른 모든 SC 컨트롤(TSCRuler.DoPaint 포함)과 동일하게 Paint 진입 즉시 호출한다. }
+    다른 모든 SC 컨트롤(TRuler.DoPaint 포함)과 동일하게 Paint 진입 즉시 호출한다. }
   if not BeginD2DPaint then
   begin
     Exit;
@@ -1575,7 +1575,7 @@ begin
   D2D.EndDraw;
 end;
 
-procedure TSCRulerCorner.SetBorderColor(AValue: TColor);
+procedure TRulerCorner.SetBorderColor(AValue: TColor);
 begin
   if FBorderColor <> AValue then
   begin
@@ -1584,7 +1584,7 @@ begin
   end;
 end;
 
-procedure TSCRulerCorner.SetColor(AValue: TColor);
+procedure TRulerCorner.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -1593,7 +1593,7 @@ begin
   end;
 end;
 
-procedure TSCRulerCorner.SetShowBorder(AValue: Boolean);
+procedure TRulerCorner.SetShowBorder(AValue: Boolean);
 begin
   if FShowBorder <> AValue then
   begin
@@ -1605,12 +1605,12 @@ end;
 {$ENDREGION}
 
 
-function TSCRulerCorner.UIARole: TSCUIARole;
+function TRulerCorner.UIARole: TSCUIARole;
 begin
   Result := urPane;
 end;
 
-function TSCRulerCorner.UIAName: string;
+function TRulerCorner.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -1619,101 +1619,101 @@ begin
   end;
 end;
 
-function TSCRulerCorner.UIAValue: string;
+function TRulerCorner.UIAValue: string;
 begin
   // 값 없음 — 장식 영역이다.
   Result := '';
 end;
 
-function TSCRulerCorner.UIAPatterns: TSCUIAPatterns;
+function TRulerCorner.UIAPatterns: TSCUIAPatterns;
 begin
   { 그래픽 자식 프래그먼트는 위임 경로가 없어 프로바이더가 패턴을 광고하지 않는다
     (AppendGraphicChildren 참조) — 여기서 무엇을 돌려주든 조회되지 않는다. }
   Result := [];
 end;
 
-function TSCRulerCorner.UIAEnabled: Boolean;
+function TRulerCorner.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCRulerCorner.UIAInvoke;
+procedure TRulerCorner.UIAInvoke;
 begin
   // Invoke 패턴 미광고 — 무동작.
 end;
 
-function TSCRulerCorner.UIAToggleState: TSCUIAToggle;
+function TRulerCorner.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCRulerCorner.UIAToggle;
+procedure TRulerCorner.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCRulerCorner.UIAReadOnly: Boolean;
+function TRulerCorner.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCRulerCorner.UIASetValue(const AValue: string);
+procedure TRulerCorner.UIASetValue(const AValue: string);
 begin
   // 읽기 전용 — 무동작.
 end;
 
-function TSCRulerCorner.UIAElements: TSCUIAElements;
+function TRulerCorner.UIAElements: TSCUIAElements;
 begin
   // 그래픽 자식은 자기 하위 요소를 낼 수 없다(프래그먼트 한 겹).
   Result := nil;
 end;
 
-procedure TSCRulerCorner.UIAElementInvoke(const AId: Integer);
+procedure TRulerCorner.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCRulerCorner.UIAElementSelect(const AId: Integer);
+procedure TRulerCorner.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCRulerCorner.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TRulerCorner.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCRulerCorner.UIASelected: Boolean;
+function TRulerCorner.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCRulerCorner.UIASelectSelf;
+procedure TRulerCorner.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCRulerCorner.UIAElementToggle(const AId: Integer);
+procedure TRulerCorner.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 요소 없음(no-op).
 end;
 
-function TSCRulerCorner.UIARange: TSCUIARange;
+function TRulerCorner.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCRulerCorner.UIARangeSetValue(const AValue: Double);
+procedure TRulerCorner.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 미지원(no-op).
 end;
 
-function TSCRulerCorner.UIAExpanded: Boolean;
+function TRulerCorner.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCRulerCorner.UIAExpandSelf(const AExpand: Boolean);
+procedure TRulerCorner.UIAExpandSelf(const AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;

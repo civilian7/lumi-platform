@@ -3,8 +3,8 @@
 {
   SC 도킹 컴포넌트 — 도크 존 사이 분할 손잡이.
 
-  [왜 TSCSplitter 를 쓰지 않는가]
-  `TSCSplitter` 의 드래그는 **Align 기반**이다 — `Align in [alLeft, alRight]` 로 드래그 축을
+  [왜 TSplitter 를 쓰지 않는가]
+  `TSplitter` 의 드래그는 **Align 기반**이다 — `Align in [alLeft, alRight]` 로 드래그 축을
   정하고 `LinkedControl.Width/Height` 를 직접 바꾼다. 즉 VCL 정렬로 배치되는 레이아웃 전용이다.
   반면 도크 매니저는 **레이아웃 트리(SCDock.Layout)를 단일 권위**로 삼아 모든 존을 절대 좌표로
   배치한다(그래야 T1 에서 단위테스트한 배분·히트테스트 계산이 화면과 어긋나지 않는다).
@@ -39,13 +39,13 @@ uses
 {$ENDREGION}
 
 type
-  TSCDockSplitter = class;
+  TDockSplitter = class;
 
   /// <summary>드래그 변위 통지. ADelta 는 분할 축 방향의 픽셀 변위(누적 아님, 이전 통지 이후 증분).</summary>
-  TSCDockSplitDragEvent = procedure(ASender: TSCDockSplitter; ADelta: Integer) of object;
+  TDockSplitDragEvent = procedure(ASender: TDockSplitter; ADelta: Integer) of object;
 
   /// <summary>스플리터 드래그 중 재배치 방식.</summary>
-  TSCDockResizeStyle = (
+  TDockResizeStyle = (
     /// <summary>드래그하는 동안 즉시 재배치한다(기존 동작). 반응은 즉각적이지만
     ///   패널이 많으면 매 픽셀마다 전체 레이아웃이 다시 그려져 깜빡인다.</summary>
     drsLive,
@@ -56,31 +56,31 @@ type
   /// <summary>
   ///   도크 존 사이의 분할 손잡이. 스스로 리사이즈하지 않고 드래그 변위만 통지한다.
   /// </summary>
-  TSCDockSplitter = class(TSCCustomControl)
+  TDockSplitter = class(TSCCustomControl)
   strict private
-    class var FDefaultResizeStyle: TSCDockResizeStyle;
+    class var FDefaultResizeStyle: TDockResizeStyle;
   private
     FDragging: Boolean;
-    FEdgeHit: TSCEdgeHit;
+    FEdgeHit: TEdgeHit;
     FEdgeHot: Boolean;
-    FEdgeLine: TSCEdgeLine;
+    FEdgeLine: TEdgeLine;
     FHover: Boolean;
     FLastPos: Integer;
-    FOrientation: TSCDockOrientation;
+    FOrientation: TDockOrientation;
     FPendingDelta: Integer;
-    FResizeStyle: TSCDockResizeStyle;
-    FOnSplitDrag: TSCDockSplitDragEvent;
-    procedure SetOrientation(AValue: TSCDockOrientation);
+    FResizeStyle: TDockResizeStyle;
+    FOnSplitDrag: TDockSplitDragEvent;
+    procedure SetOrientation(AValue: TDockOrientation);
     /// <summary>잡을 수 있는 동안(호버·끌기) 경계 자리에 회색 선을 띄우고, 아니면 거둔다.</summary>
     procedure UpdateEdgeLine;
-    /// <summary>끌기를 시작한다 — 몸통을 눌렀을 때와 넓힌 범위(<c>TSCEdgeHit</c>)를 눌렀을 때 공통.</summary>
+    /// <summary>끌기를 시작한다 — 몸통을 눌렀을 때와 넓힌 범위(<c>TEdgeHit</c>)를 눌렀을 때 공통.</summary>
     procedure StartDrag;
-    class function  GetDefaultResizeStyle: TSCDockResizeStyle; static;
-    class procedure SetDefaultResizeStyle(AValue: TSCDockResizeStyle); static;
+    class function  GetDefaultResizeStyle: TDockResizeStyle; static;
+    class procedure SetDefaultResizeStyle(AValue: TDockResizeStyle); static;
     /// <summary>현재 축의 마우스 스크린 좌표.</summary>
     function  AxisPos: Integer;
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -98,22 +98,22 @@ type
     destructor Destroy; override;
 
     /// <summary>분할 축. doHorizontal = 좌우 이웃을 나누는 세로 손잡이(가로 드래그).</summary>
-    property Orientation: TSCDockOrientation read FOrientation write SetOrientation;
+    property Orientation: TDockOrientation read FOrientation write SetOrientation;
 
     /// <summary>
     ///   드래그 중 재배치 방식. 기본값은 <see cref="DefaultResizeStyle"/> 를 따른다.
     /// </summary>
-    property ResizeStyle: TSCDockResizeStyle read FResizeStyle write FResizeStyle;
+    property ResizeStyle: TDockResizeStyle read FResizeStyle write FResizeStyle;
 
     /// <summary>
     ///   새로 만들어지는 스플리터의 기본 재배치 방식. 매니저가 자동 생성하는 스플리터까지
     ///   한 번에 바꾸려면 이 값을 쓴다. 기본 <c>drsLive</c>(기존 동작 유지).
     /// </summary>
-    class property DefaultResizeStyle: TSCDockResizeStyle
+    class property DefaultResizeStyle: TDockResizeStyle
       read GetDefaultResizeStyle write SetDefaultResizeStyle;
 
     /// <summary>드래그 중 축 방향 변위를 통지한다(증분 px).</summary>
-    property OnSplitDrag: TSCDockSplitDragEvent read FOnSplitDrag write FOnSplitDrag;
+    property OnSplitDrag: TDockSplitDragEvent read FOnSplitDrag write FOnSplitDrag;
   end;
 
 const
@@ -135,9 +135,9 @@ uses
   SCStyle;
 {$ENDREGION}
 
-{$REGION 'TSCDockSplitter'}
+{$REGION 'TDockSplitter'}
 
-constructor TSCDockSplitter.Create(AOwner: TComponent);
+constructor TDockSplitter.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   ControlStyle := ControlStyle + [csCaptureMouse, csOpaque];
@@ -147,8 +147,8 @@ begin
   Width := SC_DOCK_SPLITTER_SIZE;
   Height := SC_DOCK_SPLITTER_SIZE;
 
-  // 선 하나짜리라 몸통만으로는 잡기 어렵다 — 이웃 위 양옆까지 마우스 훅으로 넓힌다(TSCSplitter 와 같다).
-  FEdgeHit := TSCEdgeHit.Create(Self,
+  // 선 하나짜리라 몸통만으로는 잡기 어렵다 — 이웃 위 양옆까지 마우스 훅으로 넓힌다(TSplitter 와 같다).
+  FEdgeHit := TEdgeHit.Create(Self,
     function: Boolean
     begin
       Result := FOrientation = doHorizontal;
@@ -172,14 +172,14 @@ begin
     end);
 end;
 
-destructor TSCDockSplitter.Destroy;
+destructor TDockSplitter.Destroy;
 begin
   // 주의: 훅이 파괴 중인 스플리터를 부르지 않게 먼저 내린다.
   FreeAndNil(FEdgeHit);
   inherited;
 end;
 
-procedure TSCDockSplitter.SetOrientation(AValue: TSCDockOrientation);
+procedure TDockSplitter.SetOrientation(AValue: TDockOrientation);
 begin
   if FOrientation = AValue then
   begin
@@ -200,7 +200,7 @@ begin
   Invalidate;
 end;
 
-function TSCDockSplitter.AxisPos: Integer;
+function TDockSplitter.AxisPos: Integer;
 begin
   // 스크린 좌표를 쓴다 — 드래그 중 이 컨트롤 자신이 재배치되어도 기준이 흔들리지 않는다.
   if FOrientation = doHorizontal then
@@ -213,24 +213,24 @@ begin
   end;
 end;
 
-class function TSCDockSplitter.GetDefaultResizeStyle: TSCDockResizeStyle;
+class function TDockSplitter.GetDefaultResizeStyle: TDockResizeStyle;
 begin
   Result := FDefaultResizeStyle;
 end;
 
-class procedure TSCDockSplitter.SetDefaultResizeStyle(AValue: TSCDockResizeStyle);
+class procedure TDockSplitter.SetDefaultResizeStyle(AValue: TDockResizeStyle);
 begin
   FDefaultResizeStyle := AValue;
 end;
 
-procedure TSCDockSplitter.UpdateEdgeLine;
+procedure TDockSplitter.UpdateEdgeLine;
 begin
   // 주의: 지연 모드의 「놓일 자리」도 이 선 하나가 맡는다 — 강조색 바를 따로 띄우면 선이 둘 선다.
   if Visible and Assigned(Parent) and (FDragging or FHover or FEdgeHot) then
   begin
     if not Assigned(FEdgeLine) then
     begin
-      FEdgeLine := TSCEdgeLine.Create(Self);
+      FEdgeLine := TEdgeLine.Create(Self);
     end;
 
     FEdgeLine.ShowOver(Self, FOrientation = doHorizontal, FPendingDelta);
@@ -242,7 +242,7 @@ begin
   end;
 end;
 
-procedure TSCDockSplitter.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDockSplitter.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -253,7 +253,7 @@ begin
   end;
 end;
 
-procedure TSCDockSplitter.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDockSplitter.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   if AButton <> mbLeft then
@@ -264,7 +264,7 @@ begin
   StartDrag;
 end;
 
-procedure TSCDockSplitter.StartDrag;
+procedure TDockSplitter.StartDrag;
 begin
   FDragging := True;
   FLastPos := AxisPos;
@@ -276,7 +276,7 @@ begin
   UpdateEdgeLine;
 end;
 
-procedure TSCDockSplitter.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TDockSplitter.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   if not FDragging then
@@ -309,7 +309,7 @@ begin
   UpdateEdgeLine;
 end;
 
-procedure TSCDockSplitter.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDockSplitter.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   if AButton = mbLeft then
@@ -331,7 +331,7 @@ begin
   end;
 end;
 
-procedure TSCDockSplitter.CancelPointerTracking;
+procedure TDockSplitter.CancelPointerTracking;
 begin
   inherited;
 
@@ -349,7 +349,7 @@ begin
   UpdateEdgeLine;
 end;
 
-procedure TSCDockSplitter.CMVisibleChanged(var AMessage: TMessage);
+procedure TDockSplitter.CMVisibleChanged(var AMessage: TMessage);
 begin
   inherited;
 
@@ -369,7 +369,7 @@ begin
   UpdateEdgeLine;
 end;
 
-procedure TSCDockSplitter.CMMouseEnter(var AMessage: TMessage);
+procedure TDockSplitter.CMMouseEnter(var AMessage: TMessage);
 begin
   inherited;
   FHover := True;
@@ -377,7 +377,7 @@ begin
   UpdateEdgeLine;
 end;
 
-procedure TSCDockSplitter.CMMouseLeave(var AMessage: TMessage);
+procedure TDockSplitter.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
   FHover := False;
@@ -385,7 +385,7 @@ begin
   UpdateEdgeLine;
 end;
 
-procedure TSCDockSplitter.DoSplitDrag(ADelta: Integer);
+procedure TDockSplitter.DoSplitDrag(ADelta: Integer);
 begin
   if Assigned(FOnSplitDrag) then
   begin
@@ -393,7 +393,7 @@ begin
   end;
 end;
 
-procedure TSCDockSplitter.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TDockSplitter.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   // 주의: 몸통은 호버·끌기에도 그대로다(강조색으로 물들이지 않는다) — 잡을 수 있다는 표시는 겹쳐 띄우는
   //   회색 2px 선(UpdateEdgeLine)이 맡는다.

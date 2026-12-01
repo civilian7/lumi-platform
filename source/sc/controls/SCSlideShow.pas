@@ -38,7 +38,7 @@ type
   /// <summary>
   ///   페이지 전환 이징 함수 종류.
   /// </summary>
-  TSCSlideEasing = (
+  TSlideEasing = (
     seLinear,
     seInQuad,
     seOutQuad,
@@ -52,7 +52,7 @@ type
   /// <summary>
   ///   디코드된 슬라이드 페이지의 top-down 32bpp BGRA 픽셀 버퍼.
   /// </summary>
-  TSCSlidePageBgra = record
+  TSlidePageBgra = record
     Data: TBytes;
     W: Integer;
     H: Integer;
@@ -64,10 +64,10 @@ type
   ///   페이지를 이동하면 Effect/Easing/DurationMs 로 설정된 전환 애니메이션을 재생합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCSlideShow = class(TSCCustomControl, ISCAccessible)
+  TSlideShow = class(TSCCustomControl, ISCAccessible)
   private
     FActiveIndex: Integer;
-    FCurrentBgra: TSCSlidePageBgra;
+    FCurrentBgra: TSlidePageBgra;
     FCurrentBitmap: ID2D1Bitmap;
     /// <summary>열린 덱의 원본 바이트 — <c>.dfm</c> 에 그대로 실린다.</summary>
     FDeckData: TBytes;
@@ -75,14 +75,14 @@ type
     FDeckStream: TBytesStream;
     FDeviceGen: Cardinal;
     FDurationMs: Integer;
-    FEasing: TSCSlideEasing;
+    FEasing: TSlideEasing;
     FEffect: Integer;
     FPages: TArray<string>;
     FTitle: string;
     FTransBitmap: ID2D1Bitmap;
     FTransBuf: TBytes;
-    FTransNew: TSCSlidePageBgra;
-    FTransOld: TSCSlidePageBgra;
+    FTransNew: TSlidePageBgra;
+    FTransOld: TSlidePageBgra;
     FZip: TZipFile;
 
     /// <summary>폼을 읽는 동안 받은 <see cref="ActiveIndex"/> — 덱이 다 읽힌 뒤(Loaded)에 적용한다.</summary>
@@ -98,7 +98,7 @@ type
     /// <summary>전환 없이 그 페이지를 곧바로 보인다.</summary>
     procedure ShowPageNow(AIndex: Integer);
     procedure CancelTransition;
-    function  DecodePage(const AIndex: Integer): TSCSlidePageBgra;
+    function  DecodePage(const AIndex: Integer): TSlidePageBgra;
     procedure DrawFit(const ABitmap: ID2D1Bitmap; AW, AH: Integer);
     procedure EnsureCurrentBitmap;
     procedure EnsureTransBitmap;
@@ -108,7 +108,7 @@ type
     procedure RenderTransitionFrame(const AProgress: Single);
     procedure SetActiveIndex(const AValue: Integer);
     procedure SetDurationMs(const AValue: Integer);
-    procedure SetEasing(const AValue: TSCSlideEasing);
+    procedure SetEasing(const AValue: TSlideEasing);
     procedure SetEffect(const AValue: Integer);
     procedure StartTransition(const ATargetIndex: Integer);
   protected
@@ -120,7 +120,7 @@ type
     /// </remarks>
     procedure DefineProperties(AFiler: TFiler); override;
     procedure Loaded; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     function  WantKeyDlgCode: Word; override;
@@ -183,7 +183,7 @@ type
     /// <summary>sc_slidefx 전환 효과 인덱스(0..sc_slidefx_count-1). 기본값 0(fade).</summary>
     property Effect: Integer read FEffect write SetEffect default 0;
     /// <summary>전환 애니메이션 이징 함수. 기본값 seInOutCubic.</summary>
-    property Easing: TSCSlideEasing read FEasing write SetEasing default seInOutCubic;
+    property Easing: TSlideEasing read FEasing write SetEasing default seInOutCubic;
     /// <summary>전환 애니메이션 지속 시간(밀리초). 기본값 800.</summary>
     property DurationMs: Integer read FDurationMs write SetDurationMs default 800;
     /// <summary>화살표로 페이지를 넘기므로 기본으로 탭 정지점이다.</summary>
@@ -206,7 +206,7 @@ uses
 // 이 컨트롤의 공개 이징 종류를 전역 애니메이션 엔진의 이징으로 옮긴다.
 //   주의: published 프로퍼티라 enum 자체는 바꾸지 않는다 — 기존 .dfm 이 값 이름으로 스트리밍되기 때문.
 //     계산만 SCAnimTypes.SCApplyEase 에 위임한다(공식은 동일).
-function EaseKindOf(const AEasing: TSCSlideEasing): TSCEaseKind;
+function EaseKindOf(const AEasing: TSlideEasing): TSCEaseKind;
 begin
   case AEasing of
     seInQuad:
@@ -228,9 +228,9 @@ begin
   end;
 end;
 
-{$REGION 'TSCSlideShow'}
+{$REGION 'TSlideShow'}
 
-constructor TSCSlideShow.Create(AOwner: TComponent);
+constructor TSlideShow.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -244,10 +244,10 @@ begin
   Height := 240;
 end;
 
-destructor TSCSlideShow.Destroy;
+destructor TSlideShow.Destroy;
 begin
   { 진행 중인 전환을 끊는다 — 엔진이 대상 파괴도 감시하지만 명시적으로. }
-  TSCAnimate.Stop(Self);
+  TAnimate.Stop(Self);
   FCurrentBitmap := nil;
   FTransBitmap := nil;
 
@@ -262,19 +262,19 @@ begin
   inherited;
 end;
 
-procedure TSCSlideShow.Clear;
+procedure TSlideShow.Clear;
 begin
   OpenDeck(nil, '');
 end;
 
-procedure TSCSlideShow.DefineProperties(AFiler: TFiler);
+procedure TSlideShow.DefineProperties(AFiler: TFiler);
 begin
   inherited;
 
   AFiler.DefineBinaryProperty('Deck', ReadDeck, WriteDeck, Length(FDeckData) > 0);
 end;
 
-procedure TSCSlideShow.ReadDeck(AStream: TStream);
+procedure TSlideShow.ReadDeck(AStream: TStream);
 begin
   var LBytes: TBytes;
   SetLength(LBytes, AStream.Size - AStream.Position);
@@ -286,7 +286,7 @@ begin
   OpenDeck(LBytes, '');
 end;
 
-procedure TSCSlideShow.WriteDeck(AStream: TStream);
+procedure TSlideShow.WriteDeck(AStream: TStream);
 begin
   if Length(FDeckData) > 0 then
   begin
@@ -294,7 +294,7 @@ begin
   end;
 end;
 
-procedure TSCSlideShow.Loaded;
+procedure TSlideShow.Loaded;
 begin
   inherited;
 
@@ -306,7 +306,7 @@ begin
   FPendingIndex := 0;
 end;
 
-procedure TSCSlideShow.ShowPageNow(AIndex: Integer);
+procedure TSlideShow.ShowPageNow(AIndex: Integer);
 begin
   CancelTransition;
   FActiveIndex := AIndex;
@@ -315,7 +315,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSlideShow.OpenDeck(const ABytes: TBytes; const ATitle: string);
+procedure TSlideShow.OpenDeck(const ABytes: TBytes; const ATitle: string);
 begin
   CancelTransition;
 
@@ -330,7 +330,7 @@ begin
   FPages := [];
   FTitle := ATitle;
   FActiveIndex := 0;
-  FCurrentBgra := Default(TSCSlidePageBgra);
+  FCurrentBgra := Default(TSlidePageBgra);
   FCurrentBitmap := nil;
 
   if Length(ABytes) > 0 then
@@ -353,7 +353,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSlideShow.BuildPageList;
+procedure TSlideShow.BuildPageList;
 begin
   FPages := [];
   var LManifestIdx := FZip.IndexOf('deck.json');
@@ -409,16 +409,16 @@ begin
   end;
 end;
 
-procedure TSCSlideShow.CancelTransition;
+procedure TSlideShow.CancelTransition;
 begin
-  TSCAnimate.Stop(Self);
+  TAnimate.Stop(Self);
   FTransOld.Data := nil;
   FTransNew.Data := nil;
   FTransBuf := nil;
   FTransBitmap := nil;
 end;
 
-function TSCSlideShow.DecodePage(const AIndex: Integer): TSCSlidePageBgra;
+function TSlideShow.DecodePage(const AIndex: Integer): TSlidePageBgra;
 begin
   Result.Data := nil;
   Result.W := 0;
@@ -461,7 +461,7 @@ begin
   OleCheck(LConv.CopyPixels(nil, Result.Stride, Length(Result.Data), @Result.Data[0]));
 end;
 
-procedure TSCSlideShow.DrawFit(const ABitmap: ID2D1Bitmap; AW, AH: Integer);
+procedure TSlideShow.DrawFit(const ABitmap: ID2D1Bitmap; AW, AH: Integer);
 begin
   if (ABitmap = nil) or (AW <= 0) or (AH <= 0) then
   begin
@@ -484,7 +484,7 @@ begin
   D2D.DrawBitmap(ABitmap, Rect(LX, LY, LX + LDW, LY + LDH));
 end;
 
-procedure TSCSlideShow.EnsureCurrentBitmap;
+procedure TSlideShow.EnsureCurrentBitmap;
 begin
   if (FCurrentBitmap = nil) and (FCurrentBgra.W > 0) and (FCurrentBgra.H > 0) and (Length(FCurrentBgra.Data) > 0) then
   begin
@@ -492,7 +492,7 @@ begin
   end;
 end;
 
-procedure TSCSlideShow.EnsureTransBitmap;
+procedure TSlideShow.EnsureTransBitmap;
 begin
   if (FTransBitmap = nil) and (FTransNew.W > 0) and (FTransNew.H > 0) and (Length(FTransBuf) > 0) then
   begin
@@ -500,7 +500,7 @@ begin
   end;
 end;
 
-procedure TSCSlideShow.FinishTransition;
+procedure TSlideShow.FinishTransition;
 begin
   FCurrentBgra := FTransNew;
   FCurrentBitmap := nil;
@@ -516,12 +516,12 @@ begin
   end;
 end;
 
-function TSCSlideShow.GetPageCount: Integer;
+function TSlideShow.GetPageCount: Integer;
 begin
   Result := Length(FPages);
 end;
 
-procedure TSCSlideShow.GoToPage(const AIndex: Integer);
+procedure TSlideShow.GoToPage(const AIndex: Integer);
 begin
   if PageCount = 0 then
   begin
@@ -547,12 +547,12 @@ begin
   StartTransition(LIndex);
 end;
 
-function TSCSlideShow.IsTransitioning: Boolean;
+function TSlideShow.IsTransitioning: Boolean;
 begin
-  Result := (Length(FTransBuf) > 0) and TSCAnimate.IsAnimating(Self);
+  Result := (Length(FTransBuf) > 0) and TAnimate.IsAnimating(Self);
 end;
 
-procedure TSCSlideShow.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TSlideShow.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -580,12 +580,12 @@ begin
   end;
 end;
 
-procedure TSCSlideShow.LoadFromFile(const APath: string);
+procedure TSlideShow.LoadFromFile(const APath: string);
 begin
   OpenDeck(TFile.ReadAllBytes(APath), TPath.GetFileNameWithoutExtension(APath));
 end;
 
-procedure TSCSlideShow.LoadFromStream(AStream: TStream);
+procedure TSlideShow.LoadFromStream(AStream: TStream);
 begin
   var LBytes: TBytes;
   SetLength(LBytes, AStream.Size - AStream.Position);
@@ -597,7 +597,7 @@ begin
   OpenDeck(LBytes, '');
 end;
 
-procedure TSCSlideShow.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TSlideShow.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -621,12 +621,12 @@ begin
   end;
 end;
 
-procedure TSCSlideShow.Next;
+procedure TSlideShow.Next;
 begin
   GoToPage(FActiveIndex + 1);
 end;
 
-procedure TSCSlideShow.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSlideShow.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   // 렌더타깃 재생성(디바이스 로스) 감지 → 캐시된 ID2D1Bitmap 무효화(재생성은 Ensure*Bitmap 지연 처리).
   if D2D.DeviceGeneration <> FDeviceGen then
@@ -660,12 +660,12 @@ begin
   end;
 end;
 
-procedure TSCSlideShow.Prev;
+procedure TSlideShow.Prev;
 begin
   GoToPage(FActiveIndex - 1);
 end;
 
-procedure TSCSlideShow.RenderTransitionFrame(const AProgress: Single);
+procedure TSlideShow.RenderTransitionFrame(const AProgress: Single);
 begin
   if Length(FTransBuf) = 0 then
   begin
@@ -681,7 +681,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSlideShow.SetActiveIndex(const AValue: Integer);
+procedure TSlideShow.SetActiveIndex(const AValue: Integer);
 begin
   { 주의: 폼을 읽는 동안에는 덱(Deck 블록)이 published 값보다 <b>뒤에</b> 읽힌다 — 지금 옮기면
     페이지가 0개라 무시된다. 값만 받아 두고 Loaded 에서 적용한다. }
@@ -694,7 +694,7 @@ begin
   GoToPage(AValue);
 end;
 
-procedure TSCSlideShow.SetDurationMs(const AValue: Integer);
+procedure TSlideShow.SetDurationMs(const AValue: Integer);
 begin
   if FDurationMs <> AValue then
   begin
@@ -702,7 +702,7 @@ begin
   end;
 end;
 
-procedure TSCSlideShow.SetEasing(const AValue: TSCSlideEasing);
+procedure TSlideShow.SetEasing(const AValue: TSlideEasing);
 begin
   if FEasing <> AValue then
   begin
@@ -710,7 +710,7 @@ begin
   end;
 end;
 
-procedure TSCSlideShow.SetEffect(const AValue: Integer);
+procedure TSlideShow.SetEffect(const AValue: Integer);
 begin
   if FEffect <> AValue then
   begin
@@ -718,9 +718,9 @@ begin
   end;
 end;
 
-procedure TSCSlideShow.StartTransition(const ATargetIndex: Integer);
+procedure TSlideShow.StartTransition(const ATargetIndex: Integer);
 begin
-  TSCAnimate.Stop(Self);   // 재진입 방어: 진행 중이던 전환을 즉시 중단하고 새 전환으로 대체
+  TAnimate.Stop(Self);   // 재진입 방어: 진행 중이던 전환을 즉시 중단하고 새 전환으로 대체
 
   var LNew := DecodePage(ATargetIndex);
 
@@ -749,7 +749,7 @@ begin
 
   RenderTransitionFrame(0);   // 첫 프레임 즉시 반영 — 엔진의 첫 틱을 기다리지 않는다
 
-  TSCAnimate.Run(Self, FDurationMs, EaseKindOf(FEasing),
+  TAnimate.Run(Self, FDurationMs, EaseKindOf(FEasing),
     procedure(AProgress: Single)
     begin
       RenderTransitionFrame(AProgress);
@@ -760,17 +760,17 @@ begin
     end);
 end;
 
-function TSCSlideShow.WantKeyDlgCode: Word;
+function TSlideShow.WantKeyDlgCode: Word;
 begin
   Result := DLGC_WANTARROWS;
 end;
 
-function TSCSlideShow.UIARole: TSCUIARole;
+function TSlideShow.UIARole: TSCUIARole;
 begin
   Result := urPane;
 end;
 
-function TSCSlideShow.UIAName: string;
+function TSlideShow.UIAName: string;
 begin
   Result := FTitle;
   if Result = '' then
@@ -783,97 +783,97 @@ begin
   end;
 end;
 
-function TSCSlideShow.UIAValue: string;
+function TSlideShow.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCSlideShow.UIAPatterns: TSCUIAPatterns;
+function TSlideShow.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCSlideShow.UIAEnabled: Boolean;
+function TSlideShow.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCSlideShow.UIAInvoke;
+procedure TSlideShow.UIAInvoke;
 begin
   // Invoke 패턴 미지원(no-op).
 end;
 
-function TSCSlideShow.UIAToggleState: TSCUIAToggle;
+function TSlideShow.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCSlideShow.UIAToggle;
+procedure TSlideShow.UIAToggle;
 begin
   // Toggle 패턴 미지원(no-op).
 end;
 
-function TSCSlideShow.UIAReadOnly: Boolean;
+function TSlideShow.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCSlideShow.UIASetValue(const AValue: string);
+procedure TSlideShow.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원(no-op).
 end;
 
-function TSCSlideShow.UIAElements: TSCUIAElements;
+function TSlideShow.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCSlideShow.UIAElementInvoke(const AId: Integer);
+procedure TSlideShow.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCSlideShow.UIAElementSelect(const AId: Integer);
+procedure TSlideShow.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCSlideShow.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TSlideShow.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCSlideShow.UIASelected: Boolean;
+function TSlideShow.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSlideShow.UIASelectSelf;
+procedure TSlideShow.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCSlideShow.UIAElementToggle(const AId: Integer);
+procedure TSlideShow.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCSlideShow.UIARange: TSCUIARange;
+function TSlideShow.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCSlideShow.UIARangeSetValue(const AValue: Double);
+procedure TSlideShow.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCSlideShow.UIAExpanded: Boolean;
+function TSlideShow.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSlideShow.UIAExpandSelf(const AExpand: Boolean);
+procedure TSlideShow.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

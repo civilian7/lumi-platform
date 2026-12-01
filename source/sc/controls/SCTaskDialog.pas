@@ -38,7 +38,7 @@ uses
 
 type
   /// <summary>다이얼로그 아이콘 종류. 색은 테마 토큰에서 정해진다.</summary>
-  TSCTaskDialogIcon = (
+  TTaskDialogIcon = (
     tdiNone,
     tdiInfo,
     tdiWarning,
@@ -54,7 +54,7 @@ type
   );
 
   /// <summary>공용 버튼 종류.</summary>
-  TSCTaskDialogButton = (
+  TTaskDialogButton = (
     tdbOK,
     tdbYes,
     tdbNo,
@@ -64,16 +64,16 @@ type
   );
 
   /// <summary>다이얼로그에 표시할 공용 버튼이나 기본 버튼 후보를 지정하는 집합.</summary>
-  TSCTaskDialogButtons = set of TSCTaskDialogButton;
+  TTaskDialogButtons = set of TTaskDialogButton;
 
   /// <summary>
   ///   커맨드 링크 — 큰 제목 한 줄 + 작은 설명 여러 줄을 가진 선택 버튼.
   /// </summary>
   /// <remarks>
-  ///   TaskDialog 의 command link 대응. 눌리면 <see cref="TSCTaskDialog"/> 가 곧바로 닫히고
+  ///   TaskDialog 의 command link 대응. 눌리면 <see cref="TTaskDialog"/> 가 곧바로 닫히고
   ///   해당 링크 인덱스를 결과로 돌려준다.
   /// </remarks>
-  TSCCommandLink = class(TSCButtonControl, ISCAccessible)
+  TCommandLink = class(TButtonControl, ISCAccessible)
   private
     FNote: string;
     FTitle: string;
@@ -81,7 +81,7 @@ type
     procedure SetNote(const AValue: string);
     procedure SetTitle(const AValue: string);
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     { ISCAccessible — 이름은 <b>제목</b>, 값은 <b>설명</b>이다. }
     /// <remarks>
@@ -134,20 +134,20 @@ type
   ///   커맨드 링크는 <c>SC_TD_LINK_BASE + 인덱스</c> 다.</para>
   ///   <para><c>TSCGlobal.AutoMode</c> 에서는 화면을 띄우지 않고 기본 버튼 값을 즉시 돌려준다.</para>
   /// </remarks>
-  TSCTaskDialog = class(TSCDialog)
+  TTaskDialog = class(TDialog)
   private
-    FButtons: TSCTaskDialogButtons;
+    FButtons: TTaskDialogButtons;
     FCommandLinkNotes: TStringList;
     FCommandLinks: TStringList;
     FContent: string;
     FCustomButtons: TStringList;
-    FDefaultButton: TSCTaskDialogButton;
+    FDefaultButton: TTaskDialogButton;
     FExpandControlText: string;
     FExpanded: Boolean;
     FExpandedText: string;
-    FFooterIcon: TSCTaskDialogIcon;
+    FFooterIcon: TTaskDialogIcon;
     FFooterText: string;
-    FIcon: TSCTaskDialogIcon;
+    FIcon: TTaskDialogIcon;
     FInstruction: string;
     FRadioButtons: TStringList;
     FRadioIndex: Integer;
@@ -169,7 +169,7 @@ type
     FLblExpanded: TSCLabel;
     FLblFooter: TSCLabel;
     FLblInstruction: TSCLabel;
-    FLinks: TArray<TSCCommandLink>;
+    FLinks: TArray<TCommandLink>;
     FPanelBand: TSCPanel;
     FPanelBody: TSCPanel;
     FPanelNote: TSCPanel;
@@ -275,19 +275,19 @@ type
     ///     그 자리를 대신한다. 둘 이상 주면 첫 번째만 쓴다.
     /// </remarks>
     class function Show(const AInstruction, AContent: string;
-      AIcon: TSCTaskDialogIcon = tdiInfo;
-      AButtons: TSCTaskDialogButtons = [tdbOK];
+      AIcon: TTaskDialogIcon = tdiInfo;
+      AButtons: TTaskDialogButtons = [tdbOK];
       ATimeout: Integer = 0;
       const ACaption: string = '';
       AHost: TControl = nil;
-      ADefaultButtons: TSCTaskDialogButtons = []): Integer;
+      ADefaultButtons: TTaskDialogButtons = []): Integer;
 
     /// <summary>표시할 공용 버튼 집합. 기본 <c>[tdbOK]</c>.</summary>
-    property Buttons: TSCTaskDialogButtons read FButtons write FButtons;
+    property Buttons: TTaskDialogButtons read FButtons write FButtons;
     /// <summary>본문 텍스트(주 지시문 아래 작은 글씨). 비워도 됩니다.</summary>
     property Content: string read FContent write FContent;
     /// <summary>Enter 로 눌리는 기본 버튼. <c>Buttons</c> 에 없으면 무시됩니다.</summary>
-    property DefaultButton: TSCTaskDialogButton read FDefaultButton write FDefaultButton;
+    property DefaultButton: TTaskDialogButton read FDefaultButton write FDefaultButton;
     /// <summary>확장 영역 토글 버튼의 캡션. 비우면 '자세히'.</summary>
     property ExpandControlText: string read FExpandControlText write FExpandControlText;
     /// <summary>확장 영역이 처음부터 펼쳐져 있는지.</summary>
@@ -295,11 +295,11 @@ type
     /// <summary>확장 영역 텍스트. 비어 있으면 토글 자체가 나오지 않습니다.</summary>
     property ExpandedText: string read FExpandedText write FExpandedText;
     /// <summary>푸터 노트 아이콘.</summary>
-    property FooterIcon: TSCTaskDialogIcon read FFooterIcon write FFooterIcon;
+    property FooterIcon: TTaskDialogIcon read FFooterIcon write FFooterIcon;
     /// <summary>맨 아래 푸터 노트. 비어 있으면 그 띠가 통째로 빠집니다.</summary>
     property FooterText: string read FFooterText write FFooterText;
     /// <summary>주 아이콘 종류.</summary>
-    property Icon: TSCTaskDialogIcon read FIcon write FIcon;
+    property Icon: TTaskDialogIcon read FIcon write FIcon;
 
     /// <summary>
     ///   주 아이콘의 SVG 이름. <c>Icon = tdiCustom</c> 일 때만 쓰입니다.
@@ -361,7 +361,7 @@ const
   /// <summary>커맨드 링크 결과의 시작값 — 결과 = 이 값 + 링크 인덱스.</summary>
   SC_TD_LINK_BASE = 200;
   /// <summary>
-  ///   <see cref="TSCTaskDialog.Timeout"/> 이 다 되어 저절로 닫혔을 때의 결과값.
+  ///   <see cref="TTaskDialog.Timeout"/> 이 다 되어 저절로 닫혔을 때의 결과값.
   /// </summary>
   /// <remarks>
   ///   주의: 공용 버튼(<c>mrOk</c>=1..<c>mrYesToAll</c>=13)보다 크고 커스텀/링크 시작값(100/200)보다
@@ -382,7 +382,7 @@ procedure SCShowMessage(const AText: string; const AArgs: array of const; AHost:
 /// <param name="AText">메시지 본문.</param>
 /// <param name="ACaption">
 ///   창 제목. 비우면 <c>Application.Title</c>. 자세한 것은
-///   <see cref="TSCTaskDialog.Show"/> 의 같은 이름 인자를 참고합니다.
+///   <see cref="TTaskDialog.Show"/> 의 같은 이름 인자를 참고합니다.
 /// </param>
 /// <remarks>
 ///   주의: 서식 오버로드와 헷갈리지 않습니다 — <c>array of const</c> 는 대괄호가 필수라
@@ -429,7 +429,7 @@ procedure SCShowError(const AText: string; const ACaption: string = ''; AHost: T
 ///   <b>일부만</b> 바꾸고 나머지는 기본에 맡길 수 있습니다.
 /// </returns>
 type
-  TSCTaskDialogIconResolver = reference to function(AIcon: TSCTaskDialogIcon;
+  TTaskDialogIconResolver = reference to function(AIcon: TTaskDialogIcon;
     var AName: string; var AColor: TColor): Boolean;
 
 /// <summary>
@@ -443,7 +443,7 @@ type
 ///   주의: <c>.dpr</c> 의 <c>InitTheme</c> 옆에서 한 번 걸어 두면 된다.
 ///   주의: 해석기 안에서 대화상자를 띄우지 말 것 — 그리는 도중에 불린다.
 /// </remarks>
-procedure SCSetTaskDialogIconResolver(const AResolver: TSCTaskDialogIconResolver);
+procedure SCSetTaskDialogIconResolver(const AResolver: TTaskDialogIconResolver);
 
 /// <summary>예/아니오를 묻는다. 기본 버튼은 「아니오」이다.</summary>
 /// <param name="AText">본문에 표시할 질문.</param>
@@ -509,7 +509,7 @@ const
   CICON_GAP     = 16;
   CGAP          = 8;
   { 버튼 밴드 높이 — 버튼(CBTN_H=30) 위아래로 CGAP(8) 만큼만 남긴다(30 + 8*2).
-    그보다 크면 버튼 아래와 테두리 사이 여백이 너무 커 보인다. 주의: 이 파일은 TSCDialogFooter(공용
+    그보다 크면 버튼 아래와 테두리 사이 여백이 너무 커 보인다. 주의: 이 파일은 TDialogFooter(공용
     버튼 패널, SCDialogFooter.pas)를 쓰지 않고 자체 밴드를 그리므로 이 상수는
     SCTaskDialog 에만 영향을 주고 다른 다이얼로그(SCInputBox 등)에는 번지지 않는다.
     FPanelNote(푸터 텍스트 밴드, 617행)는 이 값을 초기 배치용으로만 쓰고 실제 높이는
@@ -555,7 +555,7 @@ begin
     Exit(0);
   end;
 
-  var LD2D := TSCD2DCanvas.Create;
+  var LD2D := TD2DCanvas.Create;
   try
     { 주의: <b>그리는 라벨과 같은 배율로 잰다</b>(TSCLabel.AdjustBounds 도 CurrentPPI 를 준다).
       캔버스 기본값(주 모니터 배율)으로 재면 창이 더 높은 배율의 모니터에 뜰 때 적게
@@ -586,7 +586,7 @@ begin
     Exit(0);
   end;
 
-  var LD2D := TSCD2DCanvas.Create;
+  var LD2D := TD2DCanvas.Create;
   try
     // MeasureText 와 같은 까닭으로 창의 배율을 받는다.
     if APPI > 0 then
@@ -603,15 +603,15 @@ end;
 
 var
   { 앱이 걸어 둔 아이콘 해석기. nil 이면 라이브러리 기본. }
-  GIconResolver: TSCTaskDialogIconResolver = nil;
+  GIconResolver: TTaskDialogIconResolver = nil;
 
-procedure SCSetTaskDialogIconResolver(const AResolver: TSCTaskDialogIconResolver);
+procedure SCSetTaskDialogIconResolver(const AResolver: TTaskDialogIconResolver);
 begin
   GIconResolver := AResolver;
 end;
 
 /// <summary>아이콘 종류를 SVG 이름과 테마 토큰 색으로 옮긴다.</summary>
-procedure IconToNameAndColor(AIcon: TSCTaskDialogIcon; out AName: string; out AColor: TColor);
+procedure IconToNameAndColor(AIcon: TTaskDialogIcon; out AName: string; out AColor: TColor);
 begin
   AName := '';
   AColor := Theme('accent');
@@ -667,13 +667,13 @@ end;
   실패 이유 같은 <b>임의의 문장</b>이라, 그것을 지시문 자리에 넣으면 여러 줄이 통째로 큰
   글씨가 되어 대화상자가 소리치는 것처럼 보인다("글꼴이 큼. 일반 크기여야
   하지 않나?").
-  주의: 큰 글씨를 원하는 호출부는 <c>TSCTaskDialog.Show(지시문, 본문, …)</c> 를 직접 부르면
+  주의: 큰 글씨를 원하는 호출부는 <c>TTaskDialog.Show(지시문, 본문, …)</c> 를 직접 부르면
   된다 — 지시문 자리를 없앤 것이 아니라, <b>아무 문장이나 그 자리에 넣지 않는</b> 것이다.
   주의: 질문(SCConfirm·SCConfirmCancel)은 그대로 둔다. 그쪽은 질문 <b>자체가</b> 결정 사항이라
   주 지시문이 맞고, 대개 한 줄로 짧다(SCConfirmTexts 의 설명 참고). }
 procedure SCShowMessage(const AText: string; AHost: TControl);
 begin
-  TSCTaskDialog.Show('', AText, tdiInfo, [tdbOK], 0, '', AHost);
+  TTaskDialog.Show('', AText, tdiInfo, [tdbOK], 0, '', AHost);
 end;
 
 procedure SCShowMessage(const AText: string; const AArgs: array of const; AHost: TControl);
@@ -683,17 +683,17 @@ end;
 
 procedure SCShowMessage(const AText, ACaption: string; AHost: TControl);
 begin
-  TSCTaskDialog.Show('', AText, tdiInfo, [tdbOK], 0, ACaption, AHost);
+  TTaskDialog.Show('', AText, tdiInfo, [tdbOK], 0, ACaption, AHost);
 end;
 
 procedure SCShowWarning(const AText: string; const ACaption: string; AHost: TControl);
 begin
-  TSCTaskDialog.Show('', AText, tdiWarning, [tdbOK], 0, ACaption, AHost);
+  TTaskDialog.Show('', AText, tdiWarning, [tdbOK], 0, ACaption, AHost);
 end;
 
 procedure SCShowError(const AText: string; const ACaption: string; AHost: TControl);
 begin
-  TSCTaskDialog.Show('', AText, tdiError, [tdbOK], 0, ACaption, AHost);
+  TTaskDialog.Show('', AText, tdiError, [tdbOK], 0, ACaption, AHost);
 end;
 
 { 주 지시문과 본문을 정한다.
@@ -732,7 +732,7 @@ begin
   var LBody := '';
   SCConfirmTexts(AText, AInstruction, LMain, LBody);
 
-  Result := TSCTaskDialog.Show(LMain, LBody, tdiQuestion, [tdbYes, tdbNo],
+  Result := TTaskDialog.Show(LMain, LBody, tdiQuestion, [tdbYes, tdbNo],
     0, ACaption, AHost) = mrYes;
 end;
 
@@ -747,7 +747,7 @@ begin
     <c>1</c> 을 넘기면 대화상자가 <b>1밀리초 만에 스스로 닫힌다</b> — 사용자에게는
     「눌러 보기도 전에 사라진다」로 보인다. 자동 닫힘 없음은 <b>0</b> 이다.
     주의: 기본 단추는 마지막 인자로 준다 — <b>「아니오」</b>. }
-  Result := TSCTaskDialog.Show(LMain, LBody, tdiWarning, [tdbYes, tdbNo],
+  Result := TTaskDialog.Show(LMain, LBody, tdiWarning, [tdbYes, tdbNo],
     0, ACaption, AHost, [tdbNo]) = mrYes;
 end;
 
@@ -758,15 +758,15 @@ begin
   var LBody := '';
   SCConfirmTexts(AText, AInstruction, LMain, LBody);
 
-  Result := TSCTaskDialog.Show(LMain, LBody, tdiQuestion, [tdbYes, tdbNo, tdbCancel],
+  Result := TTaskDialog.Show(LMain, LBody, tdiQuestion, [tdbYes, tdbNo, tdbCancel],
     0, ACaption, AHost);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCommandLink'}
+{$REGION 'TCommandLink'}
 
-class function TSCCommandLink.MeasureHeight(const ATitle, ANote: string; AWidth, APPI: Integer): Integer;
+class function TCommandLink.MeasureHeight(const ATitle, ANote: string; AWidth, APPI: Integer): Integer;
 begin
   var LPad := MulDiv(CLINK_PAD, APPI, 96);
   var LTextLeft := MulDiv(CLINK_ICON + CGAP, APPI, 96) + LPad;
@@ -779,7 +779,7 @@ begin
   end;
 end;
 
-procedure TSCCommandLink.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TCommandLink.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 둥근 모서리 바깥을 부모색으로 먼저 덮는다 — 안 덮으면 네 귀퉁이에 직전 내용이 남는다. }
   D2D.Clear(ParentBgColor);
@@ -858,7 +858,7 @@ begin
     화면에 나오지 않는다(커맨드 링크가 통째로 빈 자리로 보였던 원인). }
 end;
 
-procedure TSCCommandLink.SetNote(const AValue: string);
+procedure TCommandLink.SetNote(const AValue: string);
 begin
   if FNote <> AValue then
   begin
@@ -867,7 +867,7 @@ begin
   end;
 end;
 
-procedure TSCCommandLink.SetTitle(const AValue: string);
+procedure TCommandLink.SetTitle(const AValue: string);
 begin
   if FTitle <> AValue then
   begin
@@ -879,35 +879,35 @@ end;
 
 { ISCAccessible — 이름은 제목, 값은 설명. }
 
-function TSCCommandLink.UIARole: TSCUIARole;
+function TCommandLink.UIARole: TSCUIARole;
 begin
   Result := urButton;
 end;
 
-function TSCCommandLink.UIAName: string;
+function TCommandLink.UIAName: string;
 begin
   { 주의: Caption 이 아니라 Title 이다 — 이 컨트롤은 제목·설명을 직접 그리므로 Caption 이
     비어 있고, 베이스 구현을 물려받으면 낭독기가 <b>이름 없는 버튼</b>을 읽는다. }
   Result := FTitle;
 end;
 
-function TSCCommandLink.UIAValue: string;
+function TCommandLink.UIAValue: string;
 begin
   { 설명 줄 — 화면에서 제목 아래 작게 보이는 것과 같다. }
   Result := FNote;
 end;
 
-function TSCCommandLink.UIAPatterns: TSCUIAPatterns;
+function TCommandLink.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upInvoke];
 end;
 
-function TSCCommandLink.UIAEnabled: Boolean;
+function TCommandLink.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCCommandLink.UIAInvoke;
+procedure TCommandLink.UIAInvoke;
 begin
   if Enabled then
   begin
@@ -915,87 +915,87 @@ begin
   end;
 end;
 
-function TSCCommandLink.UIAToggleState: TSCUIAToggle;
+function TCommandLink.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCCommandLink.UIAToggle;
+procedure TCommandLink.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCCommandLink.UIAReadOnly: Boolean;
+function TCommandLink.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCCommandLink.UIASetValue(const AValue: string);
+procedure TCommandLink.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCCommandLink.UIAElements: TSCUIAElements;
+function TCommandLink.UIAElements: TSCUIAElements;
 begin
   // 버튼은 내부 요소가 없다.
   Result := nil;
 end;
 
-procedure TSCCommandLink.UIAElementInvoke(const AId: Integer);
+procedure TCommandLink.UIAElementInvoke(const AId: Integer);
 begin
   // no-op.
 end;
 
-procedure TSCCommandLink.UIAElementSelect(const AId: Integer);
+procedure TCommandLink.UIAElementSelect(const AId: Integer);
 begin
   // no-op.
 end;
 
-procedure TSCCommandLink.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCommandLink.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // no-op.
 end;
 
-function TSCCommandLink.UIASelected: Boolean;
+function TCommandLink.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCCommandLink.UIASelectSelf;
+procedure TCommandLink.UIASelectSelf;
 begin
   // no-op.
 end;
 
-procedure TSCCommandLink.UIAElementToggle(const AId: Integer);
+procedure TCommandLink.UIAElementToggle(const AId: Integer);
 begin
   // no-op.
 end;
 
-function TSCCommandLink.UIARange: TSCUIARange;
+function TCommandLink.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCCommandLink.UIARangeSetValue(const AValue: Double);
+procedure TCommandLink.UIARangeSetValue(const AValue: Double);
 begin
   // no-op.
 end;
 
-function TSCCommandLink.UIAExpanded: Boolean;
+function TCommandLink.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCCommandLink.UIAExpandSelf(const AExpand: Boolean);
+procedure TCommandLink.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCTaskDialog'}
+{$REGION 'TTaskDialog'}
 
-constructor TSCTaskDialog.CreateNew(AOwner: TComponent; Dummy: Integer);
+constructor TTaskDialog.CreateNew(AOwner: TComponent; Dummy: Integer);
 begin
   inherited;
 
@@ -1013,7 +1013,7 @@ begin
   FTimeoutResult := SC_TD_TIMEOUT;
 end;
 
-destructor TSCTaskDialog.Destroy;
+destructor TTaskDialog.Destroy;
 begin
   FCommandLinkNotes.Free;
   FCommandLinks.Free;
@@ -1023,23 +1023,23 @@ begin
   inherited;
 end;
 
-procedure TSCTaskDialog.AddCommandLink(const ATitle, ANote: string);
+procedure TTaskDialog.AddCommandLink(const ATitle, ANote: string);
 begin
   FCommandLinks.Add(ATitle);
   FCommandLinkNotes.Add(ANote);
 end;
 
-procedure TSCTaskDialog.AddCustomButton(const ACaption: string);
+procedure TTaskDialog.AddCustomButton(const ACaption: string);
 begin
   FCustomButtons.Add(ACaption);
 end;
 
-procedure TSCTaskDialog.AddRadioButton(const ACaption: string);
+procedure TTaskDialog.AddRadioButton(const ACaption: string);
 begin
   FRadioButtons.Add(ACaption);
 end;
 
-function TSCTaskDialog.BodyTextLeft: Integer;
+function TTaskDialog.BodyTextLeft: Integer;
 begin
   Result := Sc(CPAD);
   if FIconName <> '' then
@@ -1048,7 +1048,7 @@ begin
   end;
 end;
 
-function TSCTaskDialog.BodyOuterPad: Integer;
+function TTaskDialog.BodyOuterPad: Integer;
 begin
   Result := 0;
   if Assigned(ContentPanel) then
@@ -1057,7 +1057,7 @@ begin
   end;
 end;
 
-function TSCTaskDialog.BodyTextWidth: Integer;
+function TTaskDialog.BodyTextWidth: Integer;
 begin
   { 본문 패널의 실제 폭에서 잰다 — 폼 ClientWidth 는 콘텐츠 패딩만큼 넓어 글자가 잘린다. }
   var LAvail := ClientWidth;
@@ -1073,7 +1073,7 @@ begin
   end;
 end;
 
-procedure TSCTaskDialog.Build;
+procedure TTaskDialog.Build;
 begin
   ResolveIcon;
 
@@ -1090,7 +1090,7 @@ begin
     FPanelNote.Height := BandH;
     FPanelNote.BorderEdges := [beTop];
     FPanelNote.OnPaint := SCEvent(FPanelNote,
-      procedure(ASender: TObject; AD2D: TSCD2DCanvas)
+      procedure(ASender: TObject; AD2D: TD2DCanvas)
       begin
         if AD2D = nil then
         begin
@@ -1141,7 +1141,7 @@ begin
   FPanelBody.Parent := LContent;
   FPanelBody.Align := alClient;
   FPanelBody.OnPaint := SCEvent(FPanelBody,
-    procedure(ASender: TObject; AD2D: TSCD2DCanvas)
+    procedure(ASender: TObject; AD2D: TD2DCanvas)
     begin
       if (FIconName = '') or (AD2D = nil) then
       begin
@@ -1187,7 +1187,7 @@ begin
   SetLength(FLinks, FCommandLinks.Count);
   for var I := 0 to FCommandLinks.Count - 1 do
   begin
-    var LLink := TSCCommandLink.Create(Self);
+    var LLink := TCommandLink.Create(Self);
     LLink.Parent := FPanelBody;
     LLink.Title := FCommandLinks[I];
     LLink.Note := FCommandLinkNotes[I];
@@ -1237,7 +1237,7 @@ begin
   BuildButtons;
 end;
 
-procedure TSCTaskDialog.BuildButtons;
+procedure TTaskDialog.BuildButtons;
 
   function MakeButton(const ACaption: string; AResult: Integer; ADefault: Boolean): TSCButton;
   begin
@@ -1252,7 +1252,7 @@ procedure TSCTaskDialog.BuildButtons;
 
 begin
   { 오른쪽부터 놓는다 — 취소·닫기가 가장 오른쪽에 오도록 역순으로 만든다. }
-  var LOrder: TArray<TSCTaskDialogButton> :=
+  var LOrder: TArray<TTaskDialogButton> :=
     [tdbClose, tdbCancel, tdbNo, tdbRetry, tdbYes, tdbOK];
 
   { 주의: 기본 캡션에 액셀러레이터(&O 등)를 넣지 않는다 — 라이브러리의 다른 버튼
@@ -1330,7 +1330,7 @@ begin
   end;
 end;
 
-procedure TSCTaskDialog.EnsureWidth;
+procedure TTaskDialog.EnsureWidth;
 begin
   if not Assigned(FPanelBand) then
   begin
@@ -1376,7 +1376,7 @@ begin
   end;
 end;
 
-procedure TSCTaskDialog.LayoutButtons;
+procedure TTaskDialog.LayoutButtons;
 begin
   if not Assigned(FPanelBand) then
   begin
@@ -1424,12 +1424,12 @@ begin
   end;
 end;
 
-procedure TSCTaskDialog.DoButtonClick(ASender: TObject);
+procedure TTaskDialog.DoButtonClick(ASender: TObject);
 begin
   ModalResult := TSCButton(ASender).Tag;
 end;
 
-procedure TSCTaskDialog.DoExpanderClick(ASender: TObject);
+procedure TTaskDialog.DoExpanderClick(ASender: TObject);
 begin
   FExpanded := not FExpanded;
   FLblExpanded.Visible := FExpanded;
@@ -1437,22 +1437,22 @@ begin
   Relayout;
 end;
 
-procedure TSCTaskDialog.DoLinkClick(ASender: TObject);
+procedure TTaskDialog.DoLinkClick(ASender: TObject);
 begin
-  ModalResult := TSCCommandLink(ASender).Tag;
+  ModalResult := TCommandLink(ASender).Tag;
 end;
 
-procedure TSCTaskDialog.DoRadioClick(ASender: TObject);
+procedure TTaskDialog.DoRadioClick(ASender: TObject);
 begin
   FRadioIndex := TSCRadioButton(ASender).Tag;
 end;
 
-procedure TSCTaskDialog.DoVerifyClick(ASender: TObject);
+procedure TTaskDialog.DoVerifyClick(ASender: TObject);
 begin
   FVerificationChecked := FChkVerify.Checked;
 end;
 
-function TSCTaskDialog.Execute: Integer;
+function TTaskDialog.Execute: Integer;
 begin
   { 자동화 모드 — 화면 없이 기본 버튼 값을 돌려준다(무인 실행에서 멈추지 않게). }
   if TSCGlobal.AutoMode then
@@ -1513,7 +1513,7 @@ begin
   Result := ModalResult;
 end;
 
-function TSCTaskDialog.CountdownText: string;
+function TTaskDialog.CountdownText: string;
 begin
   { 올림 — 900ms 남았는데 '0초 후'라고 적어 두면 이미 지난 것처럼 읽힌다. }
   var LSec := (FRemainMs + 999) div 1000;
@@ -1525,7 +1525,7 @@ begin
   Result := Format(SLangDef('taskdialog.timeout', '%d초 후 닫힘'), [LSec]);
 end;
 
-procedure TSCTaskDialog.DoTimerTick(ASender: TObject);
+procedure TTaskDialog.DoTimerTick(ASender: TObject);
 begin
   { 이미 닫히기로 정해졌으면(사용자가 눌렀다) 더 손대지 않는다 — 결과를 덮어쓰면
     사용자가 고른 값이 타임아웃 값으로 바뀐다. }
@@ -1555,7 +1555,7 @@ begin
   end;
 end;
 
-procedure TSCTaskDialog.Relayout;
+procedure TTaskDialog.Relayout;
 begin
   if not Assigned(FPanelBody) then
   begin
@@ -1644,7 +1644,7 @@ begin
 
   for var LLink in FLinks do
   begin
-    var LH := TSCCommandLink.MeasureHeight(LLink.Title, LLink.Note, LWidth, FCurrentPPI);
+    var LH := TCommandLink.MeasureHeight(LLink.Title, LLink.Note, LWidth, FCurrentPPI);
     LLink.SetBounds(LLeft, LY, LWidth, LH);
     LY := LY + LH + Sc(4);
     LBottom := LY - Sc(4);
@@ -1771,7 +1771,7 @@ begin
   end;
 end;
 
-procedure TSCTaskDialog.Resize;
+procedure TTaskDialog.Resize;
 begin
   inherited;
 
@@ -1779,7 +1779,7 @@ begin
   LayoutButtons;
 end;
 
-procedure TSCTaskDialog.ResolveIcon;
+procedure TTaskDialog.ResolveIcon;
 begin
   {
     주의: <b>앱이 채운 것을 덮지 않는다.</b> <c>tdiCustom</c> 은 호출부가 <c>IconName</c> 을
@@ -1825,40 +1825,40 @@ end;
   주의: <b>단추 줄은 늘 고밀도다</b>. <c>Density</c> 는 <b>부르는 창</b>에서 내려오므로, 그것을
    따르면 밀도를 지정하지 않은 폼에서 띄운 확인 창만 단추가 커져 <b>같은 앱 안에서 창마다
    다르게</b> 보인다.
-  주의: <c>TSCDialogFooter</c> 도 같다(생성자에서 <c>cdCompact</c> 고정).
+  주의: <c>TDialogFooter</c> 도 같다(생성자에서 <c>cdCompact</c> 고정).
    단추 줄은 내용이 아니라 <b>테두리</b>이므로 어느 창에서든 같은 두께여야 한다.
   주의: <c>Density</c> 는 <b>본문</b>(여백·글자)에 쓰인다 — 여기서만 보지 않는 것이다.
 }
-function TSCTaskDialog.BtnW: Integer;
+function TTaskDialog.BtnW: Integer;
 begin
   Result := Sc(78);
 end;
 
-function TSCTaskDialog.BtnH: Integer;
+function TTaskDialog.BtnH: Integer;
 begin
   Result := Sc(24);
 end;
 
-function TSCTaskDialog.BandH: Integer;
+function TTaskDialog.BandH: Integer;
 begin
   { 주의: 밴드는 <b>단추 + 위아래 여백</b>이다 — 단추가 줄면 밴드도 같이 줄어야 아래 여백이
     남지 않는다(<c>CBAND_H</c> 주석 참조: 30 + 8*2 = 46). }
   Result := BtnH + Sc(CGAP) * 2;
 end;
 
-function TSCTaskDialog.Sc(AValue: Integer): Integer;
+function TTaskDialog.Sc(AValue: Integer): Integer;
 begin
   Result := MulDiv(AValue, FCurrentPPI, 96);
 end;
 
-class function TSCTaskDialog.Show(const AInstruction, AContent: string;
-  AIcon: TSCTaskDialogIcon; AButtons: TSCTaskDialogButtons; ATimeout: Integer;
-  const ACaption: string; AHost: TControl; ADefaultButtons: TSCTaskDialogButtons): Integer;
+class function TTaskDialog.Show(const AInstruction, AContent: string;
+  AIcon: TTaskDialogIcon; AButtons: TTaskDialogButtons; ATimeout: Integer;
+  const ACaption: string; AHost: TControl; ADefaultButtons: TTaskDialogButtons): Integer;
 begin
-  var LDlg := TSCTaskDialog.CreateNew(Application);
+  var LDlg := TTaskDialog.CreateNew(Application);
   try
     { 주의: 주인 창을 넘겨받았으면 그것을 세운다. 프레임·패널을 줘도 되도록 폼을 찾아 올린다.
-      비워 두면 TSCDialog 가 활성 폼 → 메인 폼 순으로 고른다. }
+      비워 두면 TDialog 가 활성 폼 → 메인 폼 순으로 고른다. }
     if Assigned(AHost) then
     begin
       LDlg.HostForm := GetParentForm(AHost);
@@ -1897,7 +1897,7 @@ begin
     { 주의: <b>부르는 쪽이 정한 기본 단추가 이긴다.</b> 되돌릴 수 없는 동작에서 「아니오」를
       기본으로 두려는 뜻이 여기서 덮이면 안 된다. }
     var LSet := False;
-    for var LBtn := Low(TSCTaskDialogButton) to High(TSCTaskDialogButton) do
+    for var LBtn := Low(TTaskDialogButton) to High(TTaskDialogButton) do
     begin
       if (LBtn in ADefaultButtons) and (LBtn in AButtons) then
       begin

@@ -58,22 +58,22 @@ type
   end;
 
   /// <summary>예외 화면 부품을 만드는 팩토리. <c>AOwner</c> 가 수명을 갖는다.</summary>
-  TSCExceptionViewFactory = function(AOwner: TComponent): ISCExceptionView;
+  TExceptionViewFactory = function(AOwner: TComponent): ISCExceptionView;
 
   /// <summary>
   ///   예외 정보 표시 다이얼로그
   /// </summary>
-  TSCExceptionDialog = class(TSCDialog)
+  TExceptionDialog = class(TDialog)
   strict private
     class var FUseVEHStackFallback: Boolean;
   private
     FBtnSend: TSCButton;
     FExceptionClass: string;
     FExceptionMessage: string;
-    FFooter: TSCDialogFooter;
+    FFooter: TDialogFooter;
     FFullStackTrace: string;
     FLblMessage: TSCLabel;
-    FMemoStack: TSCMemo;
+    FMemoStack: TMemo;
     FStackTrace: string;
 
     FView: ISCExceptionView;
@@ -177,7 +177,7 @@ var
   ///   네이티브 DLL(<c>sc_html.dll</c>)이 반드시 있어야 한다면 정작 필요한 순간에 실패할
   ///   수 있다. 그래서 HTML 은 <b>더 나은 표시</b>일 뿐 필수가 아니다.
   /// </remarks>
-  SCExceptionViewFactory: TSCExceptionViewFactory = nil;
+  SCExceptionViewFactory: TExceptionViewFactory = nil;
 
 implementation
 
@@ -198,7 +198,7 @@ const
     창을 키우는 것보다, 창은 단정하고 스크롤을 두는 편이 낫다).
     주의: <b>더 좁힐 수 없는 바닥은 푸터가 정한다</b>. 단추 넷이 한 폭
     (가장 넓은 「프로그램 종료」 = 113)으로 서므로 <c>4×113 + 3×12(간격) + 2×14(여백) = 516</c>
-    이 필요하다. 이보다 좁히면 <c>TSCDialogFooter</c> 의 넘침 방어가 걸려 <b>단추 글자가
+    이 필요하다. 이보다 좁히면 <c>TDialogFooter</c> 의 넘침 방어가 걸려 <b>단추 글자가
     줄어든다</b> — 본문이 아니라 단추가 먼저 무너지는 것이라 눈에 잘 띄지 않는다. }
   DLG_WIDTH = 540;
   { 본문 뷰의 높이 한계. 내용이 짧으면 줄이고 길면 스크롤한다. }
@@ -234,8 +234,8 @@ begin
   end;
 end;
 
-{$REGION 'TSCExceptionDialog'}
-function TSCExceptionDialog.AlignInfo(const AText: string; const AStartOf: TFunc<string, Double>;
+{$REGION 'TExceptionDialog'}
+function TExceptionDialog.AlignInfo(const AText: string; const AStartOf: TFunc<string, Double>;
   AFiller: Char; AMinFill: Integer): string;
 begin
   var LLines := AText.Split([sLineBreak]);
@@ -304,7 +304,7 @@ begin
   end;
 end;
 
-function TSCExceptionDialog.BuildCopyText: string;
+function TExceptionDialog.BuildCopyText: string;
 begin
   Result := BuildReportText;
 
@@ -330,7 +330,7 @@ begin
       ' ', 2);
 end;
 
-function TSCExceptionDialog.BuildReportText: string;
+function TExceptionDialog.BuildReportText: string;
 begin
   Result := FExceptionClass + ': ' + FExceptionMessage;
 
@@ -346,7 +346,7 @@ begin
   end;
 end;
 
-function TSCExceptionDialog.FilterAppFrames(const AStack: string): string;
+function TExceptionDialog.FilterAppFrames(const AStack: string): string;
 const
   { 프레임워크·RTL 유닛의 이름 앞머리. 주의: <c>SC</c> 는 이 저장소의 컴포넌트 규약이다
     (SCButtons·SCForm·SCGrid …). 앱 유닛이 우연히 이 앞머리를 쓰면 접히지만,
@@ -439,7 +439,7 @@ begin
   end;
 end;
 
-function TSCExceptionDialog.HtmlEscape(const AText: string): string;
+function TExceptionDialog.HtmlEscape(const AText: string): string;
 begin
   { 주의: 순서가 중요하다 — & 를 먼저 바꾸지 않으면 뒤에 넣은 &lt; 의 & 까지 다시 치환된다. }
   Result := AText.Replace('&', '&amp;', [rfReplaceAll])
@@ -447,7 +447,7 @@ begin
                  .Replace('>', '&gt;', [rfReplaceAll]);
 end;
 
-function TSCExceptionDialog.BuildCss: string;
+function TExceptionDialog.BuildCss: string;
 begin
   { 주의: 색을 박지 않고 <b>테마에서</b> 끌어온다 — 다크 테마에서 글자가 배경에 묻히지 않게.
     뷰어가 이미 body 색·배경과 <c>pre</c> 배경을 넣어 두므로 여기서는 <b>겹치는 것만</b>
@@ -475,7 +475,7 @@ begin
     '.info .h td { padding-top: 10px; font-weight: bold; }';
 end;
 
-function TSCExceptionDialog.FrameHtml(const ALine: string): string;
+function TExceptionDialog.FrameHtml(const ALine: string): string;
 begin
   var LText := ALine.TrimRight;
   if LText.Trim = '' then
@@ -520,7 +520,7 @@ begin
   Result := Result + '</div>';
 end;
 
-function TSCExceptionDialog.BuildHtml: string;
+function TExceptionDialog.BuildHtml: string;
 
   function Pre(const AText: string): string;
   begin
@@ -630,9 +630,9 @@ begin
   end;
 end;
 
-function TSCExceptionDialog.BuildDocument: string;
+function TExceptionDialog.BuildDocument: string;
 var
-  LD2D: TSCD2DCanvas;
+  LD2D: TD2DCanvas;
 begin
   var LStack := FStackTrace;
   if LStack = '' then
@@ -653,7 +653,7 @@ begin
     if LInfo <> '' then
     begin
       { 주의: 메모가 실제로 그릴 글꼴·배율로 잰다 — 그래야 대체 글꼴이 그리는 한글 폭까지 맞는다. }
-      LD2D := TSCD2DCanvas.Create;
+      LD2D := TD2DCanvas.Create;
       try
         LD2D.PPI := CurrentPPI;
         LD2D.SetFont(SLang('system.font.mono'), MEMO_FONT_SIZE);
@@ -679,7 +679,7 @@ begin
   end;
 end;
 
-procedure TSCExceptionDialog.SendClick(ASender: TObject);
+procedure TExceptionDialog.SendClick(ASender: TObject);
 begin
   if not Assigned(GCrashUploadNowProc) then
   begin
@@ -699,7 +699,7 @@ begin
   end;
 end;
 
-constructor TSCExceptionDialog.CreateFor(const AExClass, AExMessage, AStackTrace,
+constructor TExceptionDialog.CreateFor(const AExClass, AExMessage, AStackTrace,
   AFullStackTrace: string);
 begin
   inherited CreateNew(Application);
@@ -713,7 +713,7 @@ begin
   FFullStackTrace := AFullStackTrace;
 end;
 
-procedure TSCExceptionDialog.CreateControls;
+procedure TExceptionDialog.CreateControls;
 begin
   ClientWidth := Sc(DLG_WIDTH);
   SetTitle(SLangDef('exception.title', '오류가 발생했습니다'));
@@ -785,7 +785,7 @@ begin
   { 메시지 높이 동적 계산 }
   { 렌더(TSCLabel, D2D DirectWrite)와 동일 엔진으로 높이 측정. TSCLabel 좌측 4px 패딩 반영. }
   var LMsgHeight: Integer;
-  var LD2D := TSCD2DCanvas.Create;
+  var LD2D := TD2DCanvas.Create;
   LD2D.PPI := CurrentPPI;   { 주의: 재는 배율과 그리는 배율을 맞춘다 — 갈리면 상자가 글자보다 작게 잡힌다 }
   try
     LD2D.SetFont(FLblMessage.Font.Name, FLblMessage.Font.Size);
@@ -826,7 +826,7 @@ begin
     LViewHeight := Sc(VIEW_MAX_HEIGHT);
   end;
 
-  FMemoStack := TSCMemo.Create(Self);
+  FMemoStack := TMemo.Create(Self);
   FMemoStack.Parent := LContent;
   FMemoStack.SetBounds(Sc(MARGIN), LY, LInnerWidth, LViewHeight);
   FMemoStack.ReadOnly := True;
@@ -841,16 +841,16 @@ begin
   BuildFooter(LY);
 end;
 
-procedure TSCExceptionDialog.BuildFooter(AContentBottom: Integer);
+procedure TExceptionDialog.BuildFooter(AContentBottom: Integer);
 begin
   var LContent := ContentPanel;
 
   { 하단 버튼 }
-  FFooter := TSCDialogFooter.Create(LContent, [dbSave, dbOK, dbClose]);
+  FFooter := TDialogFooter.Create(LContent, [dbSave, dbOK, dbClose]);
   { 주의: 이 창은 ContentPadding 을 0 으로 두고 본문 안쪽에서 제 여백을 넣는다 — 푸터가 본문 여백을 잴 수 없어
     그대로 두면 단추가 본문과 어긋난다. 본문 여백(16)에 맞춰 명시한다. }
   FFooter.SideMargin := 16;
-  FFooter.OnClick := SCEvent(FFooter, procedure(ABtn: TSCDialogButton)
+  FFooter.OnClick := SCEvent(FFooter, procedure(ABtn: TDialogButton)
     begin
       case ABtn of
         dbSave:
@@ -926,9 +926,9 @@ begin
   end;
 end;
 
-class function TSCExceptionDialog.ShowException(const AExClass, AExMessage, AStackTrace: string; const AFullStackTrace: string): TModalResult;
+class function TExceptionDialog.ShowException(const AExClass, AExMessage, AStackTrace: string; const AFullStackTrace: string): TModalResult;
 begin
-  var LForm := TSCExceptionDialog.CreateFor(AExClass, AExMessage, AStackTrace,
+  var LForm := TExceptionDialog.CreateFor(AExClass, AExMessage, AStackTrace,
     AFullStackTrace);
   try
     Result := LForm.ShowModal;
@@ -947,7 +947,7 @@ begin
   var LStack := AStackTrace;
   var LFullStack := '';
 
-  if (LStack = '') and TSCExceptionDialog.UseVEHStackFallback then
+  if (LStack = '') and TExceptionDialog.UseVEHStackFallback then
   begin
     LStack := TSCCrashReport.GetLastVEHStackTrace(True);
     LFullStack := TSCCrashReport.GetLastVEHStackTrace(False);
@@ -959,7 +959,7 @@ begin
     end;
   end;
 
-  Result := TSCExceptionDialog.ShowException(AExClass, AExMessage, LStack, LFullStack);
+  Result := TExceptionDialog.ShowException(AExClass, AExMessage, LStack, LFullStack);
 end;
 
 {$ENDREGION}

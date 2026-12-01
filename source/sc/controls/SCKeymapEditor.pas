@@ -3,9 +3,9 @@
 ///   실행에도 살아 있게 한다.
 /// </summary>
 /// <remarks>
-///   <para>주의: <b>재료는 전부 이미 있었다.</b> 명령 사전(<c>TSCCommandManager</c>)·키맵 전환
+///   <para>주의: <b>재료는 전부 이미 있었다.</b> 명령 사전(<c>TCommandManager</c>)·키맵 전환
 ///   (<c>ApplyKeymap</c>)·설정 저장(<c>keybindings</c> 섹션)·단축키 입력 컨트롤
-///   (<c>TSCKeyCaptureEdit</c>)이 각각 따로 있었고, 그것을 한 화면으로 잇는 자리만
+///   (<c>TKeyCaptureEdit</c>)이 각각 따로 있었고, 그것을 한 화면으로 잇는 자리만
 ///   비어 있었다.</para>
 ///
 ///   <para>주의: <b>충돌을 막지 않고 보여 준다.</b> 같은 키를 둘이 물면 조용히 하나만 먹는데,
@@ -40,16 +40,16 @@ uses
 
 type
   /// <summary>단축키 편집 대화상자.</summary>
-  TSCKeymapEditorDialog = class(TSCDialog)
+  TKeymapEditorDialog = class(TDialog)
   private
-    FList: TSCListView;
+    FList: TListView;
     FSearch: TSCEdit;
-    FCapture: TSCKeyCaptureEdit;
+    FCapture: TKeyCaptureEdit;
     FLblConflict: TSCLabel;
     FBtnClear: TSCButton;
     FBtnResetAll: TSCButton;
     FBtnClose: TSCButton;
-    FManager: TSCCommandManager;
+    FManager: TCommandManager;
 
     { 목록 줄 → 명령 이름. 표시 순서와 1:1 이라 인덱스로 되짚는다. }
     FRowNames: TStringList;
@@ -67,7 +67,7 @@ type
     procedure CreateControls; override;
   public
     /// <summary>단축키 편집 창을 만들고, 명령 매니저가 주어지지 않으면 전역 인스턴스를 사용한다.</summary>
-    constructor CreateEditor(AOwner: TComponent; AManager: TSCCommandManager); reintroduce;
+    constructor CreateEditor(AOwner: TComponent; AManager: TCommandManager); reintroduce;
     destructor Destroy; override;
 
     /// <summary>단축키 편집 창을 띄운다.</summary>
@@ -77,7 +77,7 @@ type
     /// </remarks>
     /// <param name="AOwner">소유 폼. <c>nil</c> 이면 <c>Application</c>.</param>
     /// <param name="AManager">편집할 명령 매니저. <c>nil</c> 이면 전역 인스턴스.</param>
-    class procedure Execute(AOwner: TComponent; AManager: TSCCommandManager = nil); static;
+    class procedure Execute(AOwner: TComponent; AManager: TCommandManager = nil); static;
   end;
 
 implementation
@@ -107,9 +107,9 @@ resourcestring
   SKeymapClose       = '닫기';
   SKeymapConflictFmt = '이 키는 이미 "%s" 에 걸려 있습니다';
 
-{$REGION 'TSCKeymapEditorDialog'}
+{$REGION 'TKeymapEditorDialog'}
 
-constructor TSCKeymapEditorDialog.CreateEditor(AOwner: TComponent; AManager: TSCCommandManager);
+constructor TKeymapEditorDialog.CreateEditor(AOwner: TComponent; AManager: TCommandManager);
 begin
   // 주의: .dfm 이 없는 폼이다 — Create 는 폼 리소스를 찾다 EResNotFound 로 죽는다.
   inherited CreateNew(AOwner);
@@ -117,7 +117,7 @@ begin
   FManager := AManager;
   if not Assigned(FManager) then
   begin
-    FManager := TSCCommandManager.Instance;
+    FManager := TCommandManager.Instance;
   end;
 
   FRowNames := TStringList.Create;
@@ -127,7 +127,7 @@ begin
   ClientHeight := Sc(DLG_H);
 end;
 
-destructor TSCKeymapEditorDialog.Destroy;
+destructor TKeymapEditorDialog.Destroy;
 begin
   FRowNames.Free;
 
@@ -147,7 +147,7 @@ begin
   end;
 end;
 
-procedure TSCKeymapEditorDialog.CreateControls;
+procedure TKeymapEditorDialog.CreateControls;
 begin
   FSearch := TSCEdit.Create(Self);
   FSearch.Parent := Self;          // Parent 먼저 — 핸들이 필요한 설정이 뒤따른다
@@ -156,7 +156,7 @@ begin
   FSearch.TextHint := SRes(@SKeymapSearchHint);
   FSearch.OnChange := DoSearchChange;
 
-  FList := TSCListView.Create(Self);
+  FList := TListView.Create(Self);
   FList.Parent := Self;
   FList.SetBounds(Sc(MARGIN), Sc(MARGIN) + Sc(34), Sc(DLG_W) - Sc(MARGIN) * 2, Sc(DLG_H) - Sc(MARGIN) * 2 - Sc(34) - Sc(80));
   FList.Anchors := [akLeft, akTop, akRight, akBottom];
@@ -174,7 +174,7 @@ begin
 
   var LBottom := Sc(DLG_H) - Sc(MARGIN) - Sc(62);
 
-  FCapture := TSCKeyCaptureEdit.Create(Self);
+  FCapture := TKeyCaptureEdit.Create(Self);
   FCapture.Parent := Self;
   FCapture.SetBounds(Sc(MARGIN), LBottom, Sc(200), Sc(26));
   FCapture.Anchors := [akLeft, akBottom];
@@ -213,7 +213,7 @@ begin
   ReloadList;
 end;
 
-procedure TSCKeymapEditorDialog.ReloadList;
+procedure TKeymapEditorDialog.ReloadList;
 begin
   var LFilter := Trim(FSearch.Text);
 
@@ -278,7 +278,7 @@ begin
   UpdateConflict;
 end;
 
-function TSCKeymapEditorDialog.SelectedCommand: TSCCommand;
+function TKeymapEditorDialog.SelectedCommand: TSCCommand;
 begin
   Result := nil;
 
@@ -291,7 +291,7 @@ begin
   Result := FManager.Get(FRowNames[LIndex]);
 end;
 
-procedure TSCKeymapEditorDialog.UpdateConflict;
+procedure TKeymapEditorDialog.UpdateConflict;
 begin
   FLblConflict.Caption := '';
 
@@ -325,12 +325,12 @@ begin
   end;
 end;
 
-procedure TSCKeymapEditorDialog.DoSearchChange(ASender: TObject);
+procedure TKeymapEditorDialog.DoSearchChange(ASender: TObject);
 begin
   ReloadList;
 end;
 
-procedure TSCKeymapEditorDialog.DoListSelect(ASender: TObject);
+procedure TKeymapEditorDialog.DoListSelect(ASender: TObject);
 begin
   var LCmd := SelectedCommand;
   if Assigned(LCmd) then
@@ -345,7 +345,7 @@ begin
   UpdateConflict;
 end;
 
-procedure TSCKeymapEditorDialog.DoCaptureChange(ASender: TObject);
+procedure TKeymapEditorDialog.DoCaptureChange(ASender: TObject);
 begin
   var LCmd := SelectedCommand;
   if not Assigned(LCmd) or SameText(FCapture.Shortcut, ShownKey(LCmd.Shortcut)) then
@@ -380,7 +380,7 @@ begin
   UpdateConflict;
 end;
 
-procedure TSCKeymapEditorDialog.DoClear(ASender: TObject);
+procedure TKeymapEditorDialog.DoClear(ASender: TObject);
 begin
   var LCmd := SelectedCommand;
   if not Assigned(LCmd) then
@@ -395,7 +395,7 @@ begin
   ReloadList;
 end;
 
-procedure TSCKeymapEditorDialog.DoResetAll(ASender: TObject);
+procedure TKeymapEditorDialog.DoResetAll(ASender: TObject);
 begin
   FManager.ResetUserShortcuts;
   FCapture.Shortcut := '';
@@ -403,12 +403,12 @@ begin
   ReloadList;
 end;
 
-procedure TSCKeymapEditorDialog.CloseClick(ASender: TObject);
+procedure TKeymapEditorDialog.CloseClick(ASender: TObject);
 begin
   ModalResult := mrOk;
 end;
 
-class procedure TSCKeymapEditorDialog.Execute(AOwner: TComponent; AManager: TSCCommandManager);
+class procedure TKeymapEditorDialog.Execute(AOwner: TComponent; AManager: TCommandManager);
 begin
   var LOwner := AOwner;
   if not Assigned(LOwner) then
@@ -416,7 +416,7 @@ begin
     LOwner := Application;
   end;
 
-  var LDlg := TSCKeymapEditorDialog.CreateEditor(LOwner, AManager);
+  var LDlg := TKeymapEditorDialog.CreateEditor(LOwner, AManager);
   try
     LDlg.ShowModal;
   finally

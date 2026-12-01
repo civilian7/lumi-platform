@@ -30,13 +30,13 @@ uses
 const
   /// <summary>
   ///   하단 "오늘" 스트립 높이(96DPI 논리 px). 달력을 드롭다운으로 띄우는 쪽에서
-  ///   팝업 높이를 잡을 때 더해 준다(<see cref="TSCMonthCalendar.ShowToday"/> 참조).
+  ///   팝업 높이를 잡을 때 더해 준다(<see cref="TMonthCalendar.ShowToday"/> 참조).
   /// </summary>
   CAL_TODAY_H_96 = 26;
 
 type
   /// <summary>음력 표기를 날짜 칸의 어디에 둘지.</summary>
-  TSCLunarPosition = (
+  TLunarPosition = (
     /// 양력 아래(기본).
     lpBottom,
     /// 양력 위.
@@ -48,7 +48,7 @@ type
   /// <summary>
   ///   달력 뷰 종류.
   /// </summary>
-  TSCCalendarView = (
+  TCalendarView = (
     cvMonth,
     cvYear,
     cvDecade
@@ -61,7 +61,7 @@ type
   ///   달력은 표식이 <b>무엇인지</b> 알지 못한다 — 색과 힌트만 받아 그린다.
   ///   일정 내용·건수 해석은 앱의 몫이다(컴포넌트는 범용 API 만 제공).
   /// </remarks>
-  TSCCalendarMark = class(TCollectionItem)
+  TCalendarMark = class(TCollectionItem)
   private
     FColor: TColor;
     FDate: TDate;
@@ -81,27 +81,27 @@ type
   end;
 
   /// <summary>날짜 표식 모음. 같은 날에 여러 개면 점이 나란히 찍힌다.</summary>
-  TSCCalendarMarks = class(TSCOwnedCollection)
+  TCalendarMarks = class(TSCOwnedCollection)
   private
     FOnChange: TNotifyEvent;
-    function  GetItem(AIndex: Integer): TSCCalendarMark;
-    procedure SetItem(AIndex: Integer; AValue: TSCCalendarMark);
+    function  GetItem(AIndex: Integer): TCalendarMark;
+    procedure SetItem(AIndex: Integer; AValue: TCalendarMark);
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
     /// <summary>표식을 하나 추가합니다.</summary>
-    function  Add: TSCCalendarMark; overload;
+    function  Add: TCalendarMark; overload;
     /// <summary>날짜·색·힌트를 지정해 표식을 추가합니다(코드 조립용).</summary>
     /// <param name="ADate">표식을 붙일 날짜.</param>
     /// <param name="AColor">표식 색. <c>clNone</c>(기본)이면 테마를 따른다.</param>
     /// <param name="AHint">그 날짜의 툴팁 문구.</param>
     /// <returns>추가된 표식.</returns>
     function  Add(const ADate: TDate; AColor: TColor = clNone;
-      const AHint: string = ''): TSCCalendarMark; overload;
+      const AHint: string = ''): TCalendarMark; overload;
     /// <summary>그 날짜의 점 색 목록(없으면 빈 배열).</summary>
     function  ColorsOn(const ADate: TDate): TArray<TColor>;
     /// <summary>인덱스로 날짜 표시에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCCalendarMark read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TCalendarMark read GetItem write SetItem; default;
     /// <summary>표시 목록이 바뀔 때 발생합니다. 달력이 다시 그리는 통로입니다.</summary>
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
   end;
@@ -113,13 +113,13 @@ type
   /// <param name="AText">기본값은 음력 표기. 바꾸면 그 문자열이 그려진다(빈 문자열이면 안 그린다)</param>
   /// <param name="AColor">글자색. 그대로 두면 음력 색을 쓴다</param>
   /// <remarks>절기(소서·초복)·기념일·공휴일명처럼 <b>날짜별로 다른 설명</b>을 넣는 자리다.</remarks>
-  TSCCalendarSubTextEvent = procedure(ASender: TObject; const ADate: TDate;
+  TCalendarSubTextEvent = procedure(ASender: TObject; const ADate: TDate;
     var AText: string; var AColor: TColor) of object;
 
   /// <summary>정보 패널·상태줄에 붙일 문자열을 앱이 공급하는 이벤트.</summary>
   /// <param name="ADate">현재 선택된 날짜</param>
   /// <param name="AText">기본 문자열. 바꾸거나 덧붙일 수 있다</param>
-  TSCCalendarInfoEvent = procedure(ASender: TObject; const ADate: TDate;
+  TCalendarInfoEvent = procedure(ASender: TObject; const ADate: TDate;
     var AText: string) of object;
 
   /// <summary>
@@ -129,17 +129,17 @@ type
   ///   주의: <b>표시 여부는 여기 없다</b> — <c>ShowLunar</c>/<c>ShowLunarMonthOnFirst</c> 는
   ///   <c>Show*</c> 계열에 둔다(서로 무관한 on/off 를 접두어만 보고 묶지 않는다). 이 그룹은 <b>어떻게 그릴지</b>만 담는다.
   /// </remarks>
-  TSCCalendarLunar = class(TSCProperty)
+  TCalendarLunar = class(TSCProperty)
   strict private
     FAccentColor: TColor;
     FColor: TColor;
     FFontDelta: Integer;
-    FPosition: TSCLunarPosition;
+    FPosition: TLunarPosition;
     FSplitPercent: Integer;
     procedure SetAccentColor(const AValue: TColor);
     procedure SetColor(const AValue: TColor);
     procedure SetFontDelta(const AValue: Integer);
-    procedure SetPosition(const AValue: TSCLunarPosition);
+    procedure SetPosition(const AValue: TLunarPosition);
     procedure SetSplitPercent(const AValue: Integer);
   public
     constructor Create(AOwner: TPersistent = nil); reintroduce;
@@ -156,7 +156,7 @@ type
     /// </summary>
     property FontDelta: Integer read FFontDelta write SetFontDelta default -2;
     /// <summary>음력을 칸의 어디에 적을지. 기본 <c>lpBottom</c>(양력 아래).</summary>
-    property Position: TSCLunarPosition read FPosition write SetPosition default lpBottom;
+    property Position: TLunarPosition read FPosition write SetPosition default lpBottom;
     /// <summary>
     ///   위/아래로 나눌 때 양력이 차지할 비율(%). 기본 60. 10~90 으로 클램프한다.
     ///   <c>Position = lpRight</c> 면 좌우 비율로 쓰입니다.
@@ -167,11 +167,11 @@ type
   /// <summary>날짜를 몇 개까지 고를 수 있는지.</summary>
   /// <remarks>
   ///   주의: <c>Date</c> 는 어느 모드에서나 <b>마지막으로 만진 날</b>이다(키보드 이동의 기준점).
-  ///   여러 개를 고르는 모드에서 "무엇이 골라졌는가"는 <see cref="TSCMonthCalendar.SelectedDates"/>
+  ///   여러 개를 고르는 모드에서 "무엇이 골라졌는가"는 <see cref="TMonthCalendar.SelectedDates"/>
   ///   로 읽는다 — 둘을 같은 것으로 보면 범위를 고른 뒤 <c>Date</c> 하나만 읽고 끝나는
   ///   실수가 난다.
   /// </remarks>
-  TSCCalendarSelectMode = (
+  TCalendarSelectMode = (
     /// <summary>하나만 고른다(기본, 기존 동작).</summary>
     csmSingle,
     /// <summary>여러 개를 고른다. Ctrl+클릭으로 하나씩 더하고 빼며, Shift+클릭은 구간이다.</summary>
@@ -184,7 +184,7 @@ type
   ///   달력. 한 달을 격자로 보여 주고 날짜를 고르게 합니다. 특정 날짜에 표시를 붙일 수 있습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCMonthCalendar = class(TSCCustomControl, ISCAccessible, ISCNavigateTarget)
+  TMonthCalendar = class(TSCCustomControl, ISCAccessible, ISCNavigateTarget)
   private
     FDate: TDate;
     { 날짜를 누가 대입했는가 — 아니면 생성자가 넣은 「오늘」이라 .dfm 에 쓰지 않는다. }
@@ -194,7 +194,7 @@ type
     FSelected: TList<TDate>;
     /// <summary>구간 선택의 기준일 — Shift+클릭·Shift+방향키가 여기서부터 잰다.</summary>
     FSelAnchor: TDate;
-    FSelectMode: TSCCalendarSelectMode;
+    FSelectMode: TCalendarSelectMode;
     /// <summary>마우스를 누른 채 구간을 끄는 중인지.</summary>
     FRangeDragging: Boolean;
     FOnSelectionChange: TNotifyEvent;
@@ -202,11 +202,11 @@ type
     FMinDate: TDate;
     FPageDate: TDate;
     FShowLunar: Boolean;
-    FLunar: TSCCalendarLunar;
+    FLunar: TCalendarLunar;
     FShowLunarMonthOnFirst: Boolean;
     FHolidayBackColor: TColor;
     FHolidayBadge: string;
-    FMarks: TSCCalendarMarks;
+    FMarks: TCalendarMarks;
     FMarkSize: Integer;
     FShowHolidayNames: Boolean;
     FShowInfoPanel: Boolean;
@@ -218,17 +218,17 @@ type
     FHotDay: TDate;        // 마우스가 얹힌 날짜 칸(0=없음, 월뷰)
     FHotCell12: Integer;   // 마우스가 얹힌 12칸 셀(-1=없음, 년/년대뷰)
     FHotHeader: Integer;   // 마우스가 얹힌 헤더 자리(-1=없음, 0=◀ 1=제목 2=▶)
-    FWeekOptions: TSCCalendarWeekOptions;
+    FWeekOptions: TCalendarWeekOptions;
     FToday: TDate;
-    FView: TSCCalendarView;
+    FView: TCalendarView;
     { UIA 값 변경 통지의 직전 값 — 같은 값을 되풀이해 보내지 않기 위한 기준선. }
     FUIAValueLast: string;
 
     FOnDateChange: TNotifyEvent;
     FOnDateSelect: TNotifyEvent;
-    FOnGetDaySubText: TSCCalendarSubTextEvent;
-    FOnGetInfoText: TSCCalendarInfoEvent;
-    FOnGetStatusText: TSCCalendarInfoEvent;
+    FOnGetDaySubText: TCalendarSubTextEvent;
+    FOnGetInfoText: TCalendarInfoEvent;
+    FOnGetStatusText: TCalendarInfoEvent;
 
     function  GetHasDate: Boolean;
     function  GridStartDate: TDate;
@@ -236,7 +236,7 @@ type
     procedure SetDate(AValue: TDate);
     function  IsDateStored: Boolean;
     function  IsMarksStored: Boolean;
-    procedure SetSelectMode(AValue: TSCCalendarSelectMode);
+    procedure SetSelectMode(AValue: TCalendarSelectMode);
     function  GetSelectedCount: Integer;
     /// <summary>선택이 바뀌었음을 알린다(정렬 후 통지).</summary>
     procedure DoSelectionChange;
@@ -244,12 +244,12 @@ type
     procedure NavSelect(AShift: TShiftState);
     procedure SetShowLunar(AValue: Boolean);
     procedure LunarChanged(ASender: TObject);
-    procedure SetLunar(const AValue: TSCCalendarLunar);
+    procedure SetLunar(const AValue: TCalendarLunar);
     procedure SetShowLunarMonthOnFirst(AValue: Boolean);
     procedure SetShowToday(AValue: Boolean);
     procedure SetHolidayBackColor(AValue: TColor);
     procedure SetHolidayBadge(const AValue: string);
-    procedure SetMarks(AValue: TSCCalendarMarks);
+    procedure SetMarks(AValue: TCalendarMarks);
     procedure SetMarkSize(AValue: Integer);
     procedure SetShowHolidayNames(AValue: Boolean);
     procedure SetShowInfoPanel(AValue: Boolean);
@@ -261,7 +261,7 @@ type
     procedure UpdateHotSpots(AX, AY: Integer);
     /// <summary>모든 호버 표시를 끈다.</summary>
     procedure ClearHotSpots;
-    procedure SetWeekOptions(AValue: TSCCalendarWeekOptions);
+    procedure SetWeekOptions(AValue: TCalendarWeekOptions);
     procedure WeekOptionsChanged(ASender: TObject);
     procedure SetMaxDate(AValue: TDate);
     procedure SetMinDate(AValue: TDate);
@@ -285,16 +285,16 @@ type
     /// <summary>그 칸의 부제(기본 = 음력 표기)를 구한다. 이벤트가 최종 결정권을 갖는다.</summary>
     function  DaySubText(const ADate: TDate; var AColor: TColor): string;
     /// <summary>상단 정보 패널을 렌더링합니다.</summary>
-    procedure PaintInfoPanel(AD2D: TSCD2DCanvas);
+    procedure PaintInfoPanel(AD2D: TD2DCanvas);
     /// <summary>하단 상태줄을 렌더링합니다.</summary>
-    procedure PaintStatusBar(AD2D: TSCD2DCanvas);
+    procedure PaintStatusBar(AD2D: TD2DCanvas);
     /// <summary>날짜 칸 오른쪽 위에 점 표식을 찍습니다.</summary>
-    procedure PaintDayMarks(AD2D: TSCD2DCanvas; const ACell: TRect; const ADate: TDate);
+    procedure PaintDayMarks(AD2D: TD2DCanvas; const ACell: TRect; const ADate: TDate);
     /// <summary>"오늘" 스트립에 그릴 문구(<c>'오늘: yyyy-mm-dd'</c> 꼴).</summary>
     function  TodayCaption: string;
     /// <summary>"오늘" 스트립을 렌더링합니다(구분선 + 문구, 호버 시 배경 강조).</summary>
     /// <param name="AD2D">렌더링 대상 D2D 캔버스.</param>
-    procedure PaintToday(AD2D: TSCD2DCanvas);
+    procedure PaintToday(AD2D: TD2DCanvas);
     /// <summary>
     ///   월뷰 일 셀(요일 헤더 행 아래) 사각형을 반환합니다.
     /// </summary>
@@ -326,16 +326,16 @@ type
     procedure DoDateSelect; virtual;
     /// <summary>헤더에서 마우스가 얹힌 자리(◀·제목·▶)의 바탕을 그립니다. 세 뷰가 함께 씁니다.</summary>
     /// <param name="AD2D">렌더링 대상 D2D 캔버스.</param>
-    procedure PaintHeaderHot(AD2D: TSCD2DCanvas);
+    procedure PaintHeaderHot(AD2D: TD2DCanvas);
     /// <summary>월뷰(헤더·요일 헤더·6주 일 셀)를 렌더링합니다.</summary>
     /// <param name="AD2D">렌더링 대상 D2D 캔버스.</param>
-    procedure PaintMonth(AD2D: TSCD2DCanvas);
+    procedure PaintMonth(AD2D: TD2DCanvas);
     /// <summary>년뷰(헤더·12개월 4×3 셀)를 렌더링합니다.</summary>
     /// <param name="AD2D">렌더링 대상 D2D 캔버스.</param>
-    procedure PaintYear(AD2D: TSCD2DCanvas);
+    procedure PaintYear(AD2D: TD2DCanvas);
     /// <summary>년대뷰(헤더·12개 연도 4×3 셀)를 렌더링합니다.</summary>
     /// <param name="AD2D">렌더링 대상 D2D 캔버스.</param>
-    procedure PaintDecade(AD2D: TSCD2DCanvas);
+    procedure PaintDecade(AD2D: TD2DCanvas);
     // ISCAccessible — UIA 달력(역할 + 선택 날짜 값) 노출. 일자 셀 Grid 는 후속 태스크로 보류.
     function  UIARole: TSCUIARole;
     function  UIAName: string;
@@ -358,7 +358,7 @@ type
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -375,9 +375,9 @@ type
     /// <summary>오늘 날짜로 이동하고 선택합니다.</summary>
     procedure GotoToday;
     /// <summary>이동 명령을 할 수 있는가(ISCNavigateTarget).</summary>
-    function  CanNavigate(ACommand: TSCNavigateCommand): Boolean;
+    function  CanNavigate(ACommand: TNavigateCommand): Boolean;
     /// <summary>이동 명령을 수행한다(ISCNavigateTarget).</summary>
-    procedure ExecuteNavigate(ACommand: TSCNavigateCommand);
+    procedure ExecuteNavigate(ACommand: TNavigateCommand);
 
     /// <summary>그 날짜가 골라져 있는지.</summary>
     /// <remarks>단일 모드에서는 <c>Date</c> 와 같은 날일 때만 True 입니다.</remarks>
@@ -425,7 +425,7 @@ type
     ///   주의: 단일로 되돌리면 골라 둔 것이 <b>지워집니다</b> — 화면에 보이지 않는 선택이 남아
     ///     있다가 나중에 <c>SelectedDates</c> 로 튀어나오면 안 됩니다.
     /// </remarks>
-    property SelectMode: TSCCalendarSelectMode read FSelectMode write SetSelectMode default csmSingle;
+    property SelectMode: TCalendarSelectMode read FSelectMode write SetSelectMode default csmSingle;
     /// <summary>고른 날짜 수. 단일 모드에서는 1(날짜가 없으면 0)입니다.</summary>
     property SelectedCount: Integer read GetSelectedCount;
     /// <summary>고른 날짜 집합이 바뀔 때 발생합니다.</summary>
@@ -449,7 +449,7 @@ type
     /// </remarks>
     property ShowLunar: Boolean read FShowLunar write SetShowLunar default False;
     /// <summary>음력 표기의 배치·글꼴·색 그룹(표시 여부는 <see cref="ShowLunar"/>).</summary>
-    property Lunar: TSCCalendarLunar read FLunar write SetLunar;
+    property Lunar: TCalendarLunar read FLunar write SetLunar;
     /// <summary>
     ///   음력 초하루에 <c>'8월'</c> 처럼 달을 적을지. 기본 True.
     ///   False 면 다른 날과 같이 일만 적습니다.
@@ -466,7 +466,7 @@ type
 
     /// <summary>날짜 점 표식 모음(일정이 있는 날 표시).</summary>
     /// <remarks>같은 날에 여러 개면 나란히 찍히며 최대 3개까지 보입니다.</remarks>
-    property Marks: TSCCalendarMarks read FMarks write SetMarks stored IsMarksStored;
+    property Marks: TCalendarMarks read FMarks write SetMarks stored IsMarksStored;
 
     /// <summary>점 표식의 지름(96DPI 논리 px). 기본 6.</summary>
     property MarkSize: Integer read FMarkSize write SetMarkSize default 6;
@@ -485,13 +485,13 @@ type
     property ShowStatusBar: Boolean read FShowStatusBar write SetShowStatusBar default False;
 
     /// <summary>날짜 칸의 부제를 앱이 정하게 하는 이벤트(절기·기념일 등).</summary>
-    property OnGetDaySubText: TSCCalendarSubTextEvent read FOnGetDaySubText write FOnGetDaySubText;
+    property OnGetDaySubText: TCalendarSubTextEvent read FOnGetDaySubText write FOnGetDaySubText;
 
     /// <summary>정보 패널 문구를 바꾸거나 덧붙이는 이벤트.</summary>
-    property OnGetInfoText: TSCCalendarInfoEvent read FOnGetInfoText write FOnGetInfoText;
+    property OnGetInfoText: TCalendarInfoEvent read FOnGetInfoText write FOnGetInfoText;
 
     /// <summary>상태줄 문구를 공급하는 이벤트.</summary>
-    property OnGetStatusText: TSCCalendarInfoEvent read FOnGetStatusText write FOnGetStatusText;
+    property OnGetStatusText: TCalendarInfoEvent read FOnGetStatusText write FOnGetStatusText;
     /// <summary>
     ///   하단에 <b>"오늘: yyyy-mm-dd"</b> 스트립을 표시할지 여부(기본 True).
     ///   누르면 오늘 날짜로 이동·선택하고 <see cref="OnDateSelect"/> 를 발생시킵니다
@@ -510,7 +510,7 @@ type
     ///   주의: <c>TSCProperty</c> 하위 그룹 프로퍼티다. 세터가 <c>Assign</c> 을 하므로
     ///   <c>.dfm</c> 에 <c>WeekOptions.FirstDay = dowMonday</c> 처럼 중첩 표기로 적힌다.
     /// </remarks>
-    property WeekOptions: TSCCalendarWeekOptions read FWeekOptions write SetWeekOptions;
+    property WeekOptions: TCalendarWeekOptions read FWeekOptions write SetWeekOptions;
     property Align;
     property Anchors;
     property Font;
@@ -563,9 +563,9 @@ const
   CAL_WEEKDAY_H_96 = 20;
 
 
-{$REGION 'TSCCalendarMark'}
+{$REGION 'TCalendarMark'}
 
-constructor TSCCalendarMark.Create(ACollection: TCollection);
+constructor TCalendarMark.Create(ACollection: TCollection);
 begin
   inherited;
 
@@ -573,13 +573,13 @@ begin
   FDate := 0;
 end;
 
-procedure TSCCalendarMark.Assign(ASource: TPersistent);
+procedure TCalendarMark.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCCalendarMark then
+  if ASource is TCalendarMark then
   begin
-    FColor := TSCCalendarMark(ASource).Color;
-    FDate := TSCCalendarMark(ASource).Date;
-    FHint := TSCCalendarMark(ASource).Hint;
+    FColor := TCalendarMark(ASource).Color;
+    FDate := TCalendarMark(ASource).Date;
+    FHint := TCalendarMark(ASource).Hint;
     Changed(False);
 
     Exit;
@@ -588,7 +588,7 @@ begin
   inherited;
 end;
 
-procedure TSCCalendarMark.SetColor(AValue: TColor);
+procedure TCalendarMark.SetColor(AValue: TColor);
 begin
   if FColor = AValue then
   begin
@@ -599,7 +599,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCCalendarMark.SetDate(AValue: TDate);
+procedure TCalendarMark.SetDate(AValue: TDate);
 begin
   if SameValue(FDate, AValue) then
   begin
@@ -612,15 +612,15 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCalendarMarks'}
+{$REGION 'TCalendarMarks'}
 
-function TSCCalendarMarks.Add: TSCCalendarMark;
+function TCalendarMarks.Add: TCalendarMark;
 begin
-  Result := TSCCalendarMark(inherited Add);
+  Result := TCalendarMark(inherited Add);
 end;
 
-function TSCCalendarMarks.Add(const ADate: TDate; AColor: TColor;
-  const AHint: string): TSCCalendarMark;
+function TCalendarMarks.Add(const ADate: TDate; AColor: TColor;
+  const AHint: string): TCalendarMark;
 begin
   Result := Add;
   Result.Date := ADate;
@@ -628,7 +628,7 @@ begin
   Result.Hint := AHint;
 end;
 
-function TSCCalendarMarks.ColorsOn(const ADate: TDate): TArray<TColor>;
+function TCalendarMarks.ColorsOn(const ADate: TDate): TArray<TColor>;
 begin
   Result := nil;
   for var I := 0 to Count - 1 do
@@ -640,17 +640,17 @@ begin
   end;
 end;
 
-function TSCCalendarMarks.GetItem(AIndex: Integer): TSCCalendarMark;
+function TCalendarMarks.GetItem(AIndex: Integer): TCalendarMark;
 begin
-  Result := TSCCalendarMark(inherited Items[AIndex]);
+  Result := TCalendarMark(inherited Items[AIndex]);
 end;
 
-procedure TSCCalendarMarks.SetItem(AIndex: Integer; AValue: TSCCalendarMark);
+procedure TCalendarMarks.SetItem(AIndex: Integer; AValue: TCalendarMark);
 begin
   inherited Items[AIndex] := AValue;
 end;
 
-procedure TSCCalendarMarks.Update(AItem: TCollectionItem);
+procedure TCalendarMarks.Update(AItem: TCollectionItem);
 begin
   inherited;
 
@@ -662,9 +662,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCalendarLunar'}
+{$REGION 'TCalendarLunar'}
 
-constructor TSCCalendarLunar.Create(AOwner: TPersistent);
+constructor TCalendarLunar.Create(AOwner: TPersistent);
 begin
   inherited Create(AOwner);
 
@@ -675,11 +675,11 @@ begin
   FSplitPercent := 60;   { 3/5 }
 end;
 
-procedure TSCCalendarLunar.Assign(ASource: TPersistent);
+procedure TCalendarLunar.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCCalendarLunar then
+  if ASource is TCalendarLunar then
   begin
-    var LSrc := TSCCalendarLunar(ASource);
+    var LSrc := TCalendarLunar(ASource);
     FAccentColor := LSrc.FAccentColor;
     FColor := LSrc.FColor;
     FFontDelta := LSrc.FFontDelta;
@@ -693,7 +693,7 @@ begin
   inherited;
 end;
 
-procedure TSCCalendarLunar.SetAccentColor(const AValue: TColor);
+procedure TCalendarLunar.SetAccentColor(const AValue: TColor);
 begin
   if FAccentColor <> AValue then
   begin
@@ -702,7 +702,7 @@ begin
   end;
 end;
 
-procedure TSCCalendarLunar.SetColor(const AValue: TColor);
+procedure TCalendarLunar.SetColor(const AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -711,7 +711,7 @@ begin
   end;
 end;
 
-procedure TSCCalendarLunar.SetFontDelta(const AValue: Integer);
+procedure TCalendarLunar.SetFontDelta(const AValue: Integer);
 begin
   if FFontDelta <> AValue then
   begin
@@ -720,7 +720,7 @@ begin
   end;
 end;
 
-procedure TSCCalendarLunar.SetPosition(const AValue: TSCLunarPosition);
+procedure TCalendarLunar.SetPosition(const AValue: TLunarPosition);
 begin
   if FPosition <> AValue then
   begin
@@ -729,7 +729,7 @@ begin
   end;
 end;
 
-procedure TSCCalendarLunar.SetSplitPercent(const AValue: Integer);
+procedure TCalendarLunar.SetSplitPercent(const AValue: Integer);
 begin
   var LNew := EnsureRange(AValue, 10, 90);
   if FSplitPercent <> LNew then
@@ -741,9 +741,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCMonthCalendar'}
+{$REGION 'TMonthCalendar'}
 
-constructor TSCMonthCalendar.Create(AOwner: TComponent);
+constructor TMonthCalendar.Create(AOwner: TComponent);
 begin
   inherited;
   FToday    := System.SysUtils.Date;
@@ -765,7 +765,7 @@ begin
   Height    := 220 + CAL_TODAY_H_96;
 
   { 음력 표기 기본값. }
-  FLunar := TSCCalendarLunar.Create(Self);
+  FLunar := TCalendarLunar.Create(Self);
   FLunar.OnChanged := LunarChanged;
   FShowLunarMonthOnFirst := True;
 
@@ -773,14 +773,14 @@ begin
   FMarkSize := 6;
   FShowMarks := True;
 
-  FMarks := TSCCalendarMarks.Create(Self, TSCCalendarMark);
+  FMarks := TCalendarMarks.Create(Self, TCalendarMark);
   FMarks.OnChange := MarksChanged;
 
-  FWeekOptions := TSCCalendarWeekOptions.Create(Self);
+  FWeekOptions := TCalendarWeekOptions.Create(Self);
   FWeekOptions.OnChanged := WeekOptionsChanged;
 end;
 
-destructor TSCMonthCalendar.Destroy;
+destructor TMonthCalendar.Destroy;
 begin
   { 주의: 알림을 먼저 끊는다 — 해제 중 Changed 가 돌면 이미 사라진 컨트롤을 다시 그리려 한다. }
   FWeekOptions.OnChanged := nil;
@@ -797,7 +797,7 @@ begin
   inherited;
 end;
 
-function TSCMonthCalendar.IsInRange(ADate: TDate): Boolean;
+function TMonthCalendar.IsInRange(ADate: TDate): Boolean;
 begin
   Result :=
     ((FMinDate = 0) or (ADate >= FMinDate)) and
@@ -808,7 +808,7 @@ end;
 
   주의: PaintMonth 와 HitTestDay 가 모두 이 함수를 쓴다. 시작 요일이 프로퍼티라 각자 계산하면
     두 곳이 어긋난다. }
-function TSCMonthCalendar.GridStartDate: TDate;
+function TMonthCalendar.GridStartDate: TDate;
 begin
   var LFirst := StartOfTheMonth(FPageDate);
   var LBack := DayOfWeek(LFirst) - FWeekOptions.EffectiveFirstDay;
@@ -821,28 +821,28 @@ begin
   Result := IncDay(LFirst, -LBack);
 end;
 
-procedure TSCMonthCalendar.SetWeekOptions(AValue: TSCCalendarWeekOptions);
+procedure TMonthCalendar.SetWeekOptions(AValue: TCalendarWeekOptions);
 begin
   { 주의: 참조를 갈아끼우지 않고 Assign — 세터 없는 서브객체는 DFM 스트리밍에서 실패한다. }
   FWeekOptions.Assign(AValue);
 end;
 
-procedure TSCMonthCalendar.WeekOptionsChanged(ASender: TObject);
+procedure TMonthCalendar.WeekOptionsChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCMonthCalendar.LunarChanged(ASender: TObject);
+procedure TMonthCalendar.LunarChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCMonthCalendar.SetLunar(const AValue: TSCCalendarLunar);
+procedure TMonthCalendar.SetLunar(const AValue: TCalendarLunar);
 begin
   FLunar.Assign(AValue);
 end;
 
-procedure TSCMonthCalendar.SetShowLunarMonthOnFirst(AValue: Boolean);
+procedure TMonthCalendar.SetShowLunarMonthOnFirst(AValue: Boolean);
 begin
   if FShowLunarMonthOnFirst <> AValue then
   begin
@@ -851,7 +851,7 @@ begin
   end;
 end;
 
-procedure TSCMonthCalendar.SetShowLunar(AValue: Boolean);
+procedure TMonthCalendar.SetShowLunar(AValue: Boolean);
 begin
   if FShowLunar = AValue then
   begin
@@ -862,7 +862,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCMonthCalendar.SetShowToday(AValue: Boolean);
+procedure TMonthCalendar.SetShowToday(AValue: Boolean);
 begin
   if FShowToday = AValue then
   begin
@@ -874,7 +874,7 @@ begin
   Invalidate;   // 그리드 높이(GridRect)가 달라지므로 전체 재렌더
 end;
 
-procedure TSCMonthCalendar.SetHolidayBackColor(AValue: TColor);
+procedure TMonthCalendar.SetHolidayBackColor(AValue: TColor);
 begin
   if FHolidayBackColor = AValue then
   begin
@@ -885,7 +885,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCMonthCalendar.SetHolidayBadge(const AValue: string);
+procedure TMonthCalendar.SetHolidayBadge(const AValue: string);
 begin
   if FHolidayBadge = AValue then
   begin
@@ -896,22 +896,22 @@ begin
   Invalidate;
 end;
 
-procedure TSCMonthCalendar.SetMarks(AValue: TSCCalendarMarks);
+procedure TMonthCalendar.SetMarks(AValue: TCalendarMarks);
 begin
   FMarks.Assign(AValue);
 end;
 
-function TSCMonthCalendar.IsMarksStored: Boolean;
+function TMonthCalendar.IsMarksStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FMarks.Count = 0);
 end;
 
-function TSCMonthCalendar.IsDateStored: Boolean;
+function TMonthCalendar.IsDateStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, not FDateAssigned);
 end;
 
-procedure TSCMonthCalendar.SetMarkSize(AValue: Integer);
+procedure TMonthCalendar.SetMarkSize(AValue: Integer);
 begin
   if AValue < 2 then
   begin
@@ -927,7 +927,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCMonthCalendar.SetShowHolidayNames(AValue: Boolean);
+procedure TMonthCalendar.SetShowHolidayNames(AValue: Boolean);
 begin
   if FShowHolidayNames = AValue then
   begin
@@ -938,7 +938,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCMonthCalendar.SetShowInfoPanel(AValue: Boolean);
+procedure TMonthCalendar.SetShowInfoPanel(AValue: Boolean);
 begin
   if FShowInfoPanel = AValue then
   begin
@@ -949,7 +949,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCMonthCalendar.SetShowMarks(AValue: Boolean);
+procedure TMonthCalendar.SetShowMarks(AValue: Boolean);
 begin
   if FShowMarks = AValue then
   begin
@@ -960,7 +960,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCMonthCalendar.SetShowStatusBar(AValue: Boolean);
+procedure TMonthCalendar.SetShowStatusBar(AValue: Boolean);
 begin
   if FShowStatusBar = AValue then
   begin
@@ -971,12 +971,12 @@ begin
   Invalidate;
 end;
 
-procedure TSCMonthCalendar.MarksChanged(ASender: TObject);
+procedure TMonthCalendar.MarksChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCMonthCalendar.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TMonthCalendar.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1004,7 +1004,7 @@ begin
   UpdateHotSpots(AX, AY);
 end;
 
-procedure TSCMonthCalendar.UpdateHotSpots(AX, AY: Integer);
+procedure TMonthCalendar.UpdateHotSpots(AX, AY: Integer);
 begin
   { 판정은 MouseDown 과 <b>같은 히트테스트</b>를 쓴다 — 강조된 자리를 눌렀는데 아무 일도
     일어나지 않으면 호버가 거짓말이 된다. 그래서 눌러도 소용없는 자리는 강조하지 않는다:
@@ -1043,7 +1043,7 @@ begin
   end;
 end;
 
-procedure TSCMonthCalendar.ClearHotSpots;
+procedure TMonthCalendar.ClearHotSpots;
 begin
   if (FHotHeader >= 0) or (FHotDay > 0) or (FHotCell12 >= 0) then
   begin
@@ -1054,7 +1054,7 @@ begin
   end;
 end;
 
-procedure TSCMonthCalendar.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TMonthCalendar.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if FRangeDragging then
   begin
@@ -1069,7 +1069,7 @@ begin
   inherited;
 end;
 
-procedure TSCMonthCalendar.CMMouseLeave(var AMessage: TMessage);
+procedure TMonthCalendar.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
 
@@ -1082,7 +1082,7 @@ begin
   ClearHotSpots;
 end;
 
-procedure TSCMonthCalendar.SetDate(AValue: TDate);
+procedure TMonthCalendar.SetDate(AValue: TDate);
 begin
   FDateAssigned := True;
 
@@ -1113,7 +1113,7 @@ begin
   DoDateChange;
 end;
 
-procedure TSCMonthCalendar.ClearDate;
+procedure TMonthCalendar.ClearDate;
 begin
   if not FNoDate then
   begin
@@ -1122,7 +1122,7 @@ begin
   end;
 end;
 
-procedure TSCMonthCalendar.SetSelectMode(AValue: TSCCalendarSelectMode);
+procedure TMonthCalendar.SetSelectMode(AValue: TCalendarSelectMode);
 begin
   if FSelectMode = AValue then
   begin
@@ -1142,12 +1142,12 @@ begin
   Invalidate;
 end;
 
-function TSCMonthCalendar.GetHasDate: Boolean;
+function TMonthCalendar.GetHasDate: Boolean;
 begin
   Result := not FNoDate;
 end;
 
-function TSCMonthCalendar.IsDateSelected(ADate: TDate): Boolean;
+function TMonthCalendar.IsDateSelected(ADate: TDate): Boolean;
 begin
   if FSelectMode = csmSingle then
   begin
@@ -1159,7 +1159,7 @@ begin
   Result := FSelected.IndexOf(Trunc(ADate)) >= 0;
 end;
 
-procedure TSCMonthCalendar.SelectDate(ADate: TDate; ASelected: Boolean);
+procedure TMonthCalendar.SelectDate(ADate: TDate; ASelected: Boolean);
 begin
   if FSelectMode = csmSingle then
   begin
@@ -1187,7 +1187,7 @@ begin
   end;
 end;
 
-procedure TSCMonthCalendar.SelectRange(AFrom, ATo: TDate);
+procedure TMonthCalendar.SelectRange(AFrom, ATo: TDate);
 begin
   if FSelectMode = csmSingle then
   begin
@@ -1216,7 +1216,7 @@ begin
   DoSelectionChange;
 end;
 
-procedure TSCMonthCalendar.ClearSelection;
+procedure TMonthCalendar.ClearSelection;
 begin
   if FSelected.Count = 0 then
   begin
@@ -1227,7 +1227,7 @@ begin
   DoSelectionChange;
 end;
 
-function TSCMonthCalendar.SelectedDates: TArray<TDate>;
+function TMonthCalendar.SelectedDates: TArray<TDate>;
 begin
   { 주의: 단일 모드에서도 <b>같은 모양</b>으로 돌려준다 — 모드를 바꿔도 읽는 코드가 그대로다. }
   if FSelectMode = csmSingle then
@@ -1248,7 +1248,7 @@ begin
   Result := FSelected.ToArray;
 end;
 
-function TSCMonthCalendar.GetSelectedCount: Integer;
+function TMonthCalendar.GetSelectedCount: Integer;
 begin
   if FSelectMode = csmSingle then
   begin
@@ -1260,7 +1260,7 @@ begin
   Result := FSelected.Count;
 end;
 
-procedure TSCMonthCalendar.NavSelect(AShift: TShiftState);
+procedure TMonthCalendar.NavSelect(AShift: TShiftState);
 begin
   if FSelectMode = csmSingle then
   begin
@@ -1280,7 +1280,7 @@ begin
   SelectRange(FDate, FDate);
 end;
 
-procedure TSCMonthCalendar.DoSelectionChange;
+procedure TMonthCalendar.DoSelectionChange;
 begin
   Invalidate;
 
@@ -1290,7 +1290,7 @@ begin
   end;
 end;
 
-procedure TSCMonthCalendar.SetMaxDate(AValue: TDate);
+procedure TMonthCalendar.SetMaxDate(AValue: TDate);
 begin
   if FMaxDate = AValue then
   begin
@@ -1308,7 +1308,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCMonthCalendar.SetMinDate(AValue: TDate);
+procedure TMonthCalendar.SetMinDate(AValue: TDate);
 begin
   if FMinDate = AValue then
   begin
@@ -1326,7 +1326,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCMonthCalendar.GotoToday;
+procedure TMonthCalendar.GotoToday;
 begin
   FPageDate := FToday;
   FView     := cvMonth;
@@ -1335,7 +1335,7 @@ begin
   DoDateSelect;
 end;
 
-procedure TSCMonthCalendar.DoDateChange;
+procedure TMonthCalendar.DoDateChange;
 begin
   if Assigned(FOnDateChange) then
   begin
@@ -1343,7 +1343,7 @@ begin
   end;
 end;
 
-procedure TSCMonthCalendar.DoDateSelect;
+procedure TMonthCalendar.DoDateSelect;
 begin
   if Assigned(FOnDateSelect) then
   begin
@@ -1351,19 +1351,19 @@ begin
   end;
 end;
 
-procedure TSCMonthCalendar.WMGetDlgCode(var AMessage: TMessage);
+procedure TMonthCalendar.WMGetDlgCode(var AMessage: TMessage);
 begin
   inherited;
   // 화살표·문자 키 입력을 직접 수신하도록 등록
   AMessage.Result := AMessage.Result or DLGC_WANTARROWS or DLGC_WANTCHARS;
 end;
 
-procedure TSCMonthCalendar.CMDialogKey(var AMessage: TCMDialogKey);
+procedure TMonthCalendar.CMDialogKey(var AMessage: TCMDialogKey);
 begin
   // ESC 는 다이얼로그 키라 WMGetDlgCode(DLGC_WANTCHARS) 만으론 KeyDown 까지 오지 않는다.
   // 드릴업(년/년대) 상태에서 ESC → 한 단계 드릴다운으로 되돌리고 키를 소비한다.
   // 월뷰에선 소비하지 않고 inherited 로 넘겨, 단독 사용 시엔 폼 기본동작, picker 드롭다운
-  // 안에선 호스트 TSCPopupControl 의 CMDialogKey 가 팝업을 닫도록 한다(ESC 계층 백아웃).
+  // 안에선 호스트 TPopupControl 의 CMDialogKey 가 팝업을 닫도록 한다(ESC 계층 백아웃).
   if (AMessage.CharCode = VK_ESCAPE) and (FView <> cvMonth) then
   begin
     if FView = cvDecade then
@@ -1383,7 +1383,7 @@ begin
   inherited;
 end;
 
-function TSCMonthCalendar.InfoPanelRect: TRect;
+function TMonthCalendar.InfoPanelRect: TRect;
 begin
   if not FShowInfoPanel then
   begin
@@ -1397,7 +1397,7 @@ begin
   Result := Rect(LPad, LPad, ClientWidth - LPad, LPad + LH);
 end;
 
-function TSCMonthCalendar.StatusBarRect: TRect;
+function TMonthCalendar.StatusBarRect: TRect;
 begin
   if not FShowStatusBar then
   begin
@@ -1411,7 +1411,7 @@ begin
   Result := Rect(LPad, ClientHeight - LPad - LH, ClientWidth - LPad, ClientHeight - LPad);
 end;
 
-function TSCMonthCalendar.HeaderRect: TRect;
+function TMonthCalendar.HeaderRect: TRect;
 begin
   var LPad := MulDiv(CAL_PAD_96, CurrentPPI, 96);
   var LH   := MulDiv(CAL_HEADER_H_96, CurrentPPI, 96);
@@ -1426,7 +1426,7 @@ begin
   Result := Rect(LPad, LTop, ClientWidth - LPad, LTop + LH);
 end;
 
-function TSCMonthCalendar.GridRect: TRect;
+function TMonthCalendar.GridRect: TRect;
 begin
   var LPad := MulDiv(CAL_PAD_96, CurrentPPI, 96);
   var LHdr := HeaderRect;
@@ -1446,7 +1446,7 @@ begin
   Result := Rect(LPad, LHdr.Bottom, ClientWidth - LPad, LBottom);
 end;
 
-function TSCMonthCalendar.TodayRect: TRect;
+function TMonthCalendar.TodayRect: TRect;
 begin
   if not FShowToday then
   begin
@@ -1468,7 +1468,7 @@ begin
   Result := Rect(LPad, LBottom - LH, ClientWidth - LPad, LBottom);
 end;
 
-function TSCMonthCalendar.DaySubText(const ADate: TDate; var AColor: TColor): string;
+function TMonthCalendar.DaySubText(const ADate: TDate; var AColor: TColor): string;
 begin
   Result := '';
 
@@ -1510,7 +1510,7 @@ begin
   end;
 end;
 
-function TSCMonthCalendar.InfoCaption: string;
+function TMonthCalendar.InfoCaption: string;
 begin
   { 달력이 스스로 아는 것만 만든다 — 연중 며칠째·몇 주째는 날짜만으로 계산된다. }
   Result := SRes(@SMonthCalendarInfoCaptionFormat, [FormatSettings.LongDayNames[DayOfWeek(FDate)], DayOf(FDate),
@@ -1527,7 +1527,7 @@ begin
   end;
 end;
 
-function TSCMonthCalendar.StatusCaption: string;
+function TMonthCalendar.StatusCaption: string;
 begin
   { 상태줄은 전적으로 앱의 것이다 — 간지·별자리 같은 것을 달력이 알 리 없다. }
   Result := '';
@@ -1537,7 +1537,7 @@ begin
   end;
 end;
 
-procedure TSCMonthCalendar.PaintInfoPanel(AD2D: TSCD2DCanvas);
+procedure TMonthCalendar.PaintInfoPanel(AD2D: TD2DCanvas);
 begin
   var LRect := InfoPanelRect;
   if LRect.IsEmpty then
@@ -1575,7 +1575,7 @@ begin
   AD2D.DrawTextRect(LText, InfoCaption, taLeftJustify, LBigFg, 1.0, 0);
 end;
 
-procedure TSCMonthCalendar.PaintStatusBar(AD2D: TSCD2DCanvas);
+procedure TMonthCalendar.PaintStatusBar(AD2D: TD2DCanvas);
 begin
   var LRect := StatusBarRect;
   if LRect.IsEmpty then
@@ -1600,7 +1600,7 @@ begin
   AD2D.DrawTextRect(LRect, LText, taLeftJustify, LFg, 1.0, 0);
 end;
 
-procedure TSCMonthCalendar.PaintDayMarks(AD2D: TSCD2DCanvas; const ACell: TRect; const ADate: TDate);
+procedure TMonthCalendar.PaintDayMarks(AD2D: TD2DCanvas; const ACell: TRect; const ADate: TDate);
 begin
   if not FShowMarks or (FMarks = nil) or (FMarks.Count = 0) then
   begin
@@ -1635,13 +1635,13 @@ begin
   end;
 end;
 
-function TSCMonthCalendar.TodayCaption: string;
+function TMonthCalendar.TodayCaption: string;
 begin
   Result := Format('%s: %s', [SLangDef('calendar.today', '오늘'),
     FormatDateTime('yyyy-mm-dd', FToday)]);
 end;
 
-procedure TSCMonthCalendar.PaintToday(AD2D: TSCD2DCanvas);
+procedure TMonthCalendar.PaintToday(AD2D: TD2DCanvas);
 begin
   var LR := TodayRect;
   if LR.IsEmpty then
@@ -1672,7 +1672,7 @@ begin
   AD2D.DrawTextRect(LR, TodayCaption, taCenter, LColor);
 end;
 
-function TSCMonthCalendar.CellRectAt(ARow, ACol: Integer): TRect;
+function TMonthCalendar.CellRectAt(ARow, ACol: Integer): TRect;
 begin
   var LGrid    := GridRect;
   var LWeekH   := MulDiv(CAL_WEEKDAY_H_96, CurrentPPI, 96);
@@ -1689,7 +1689,7 @@ begin
   );
 end;
 
-function TSCMonthCalendar.Cell12RectAt(AIdx: Integer): TRect;
+function TMonthCalendar.Cell12RectAt(AIdx: Integer): TRect;
 begin
   var LGrid  := GridRect;
   var LRow   := AIdx div 3;
@@ -1705,7 +1705,7 @@ begin
   );
 end;
 
-function TSCMonthCalendar.HitTestHeader(AX, AY: Integer): Integer;
+function TMonthCalendar.HitTestHeader(AX, AY: Integer): Integer;
 begin
   Result := -1;
   var LHdr  := HeaderRect;
@@ -1734,7 +1734,7 @@ begin
   end;
 end;
 
-function TSCMonthCalendar.HitTestCell12(AX, AY: Integer): Integer;
+function TMonthCalendar.HitTestCell12(AX, AY: Integer): Integer;
 begin
   Result := -1;
   var LGrid := GridRect;
@@ -1770,7 +1770,7 @@ begin
   Result := LRow * 3 + LCol;
 end;
 
-function TSCMonthCalendar.HitTestDay(AX, AY: Integer): TDate;
+function TMonthCalendar.HitTestDay(AX, AY: Integer): TDate;
 begin
   Result := 0;
 
@@ -1816,7 +1816,7 @@ begin
   Result := IncDay(GridStartDate, LRow * 7 + LCol);
 end;
 
-procedure TSCMonthCalendar.PaintHeaderHot(AD2D: TSCD2DCanvas);
+procedure TMonthCalendar.PaintHeaderHot(AD2D: TD2DCanvas);
 begin
   if FHotHeader < 0 then
   begin
@@ -1845,7 +1845,7 @@ begin
   AD2D.FillRoundRect(LRect, SCControlRadius(-1, CurrentPPI), LHotBg);
 end;
 
-procedure TSCMonthCalendar.PaintMonth(AD2D: TSCD2DCanvas);
+procedure TMonthCalendar.PaintMonth(AD2D: TD2DCanvas);
 var
   LWeekDay: string;
 begin
@@ -2108,7 +2108,7 @@ begin
   end;
 end;
 
-procedure TSCMonthCalendar.PaintYear(AD2D: TSCD2DCanvas);
+procedure TMonthCalendar.PaintYear(AD2D: TD2DCanvas);
 begin
   AD2D.SetFont(Font.Name, Font.Size, False, False);
 
@@ -2185,7 +2185,7 @@ begin
   end;
 end;
 
-procedure TSCMonthCalendar.PaintDecade(AD2D: TSCD2DCanvas);
+procedure TMonthCalendar.PaintDecade(AD2D: TD2DCanvas);
 begin
   AD2D.SetFont(Font.Name, Font.Size, False, False);
 
@@ -2272,7 +2272,7 @@ begin
   end;
 end;
 
-procedure TSCMonthCalendar.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TMonthCalendar.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var LRadius := SCControlRadius(-1, CurrentPPI);
 
@@ -2303,7 +2303,7 @@ begin
   PaintToday(D2D);
 end;
 
-procedure TSCMonthCalendar.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TMonthCalendar.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2467,7 +2467,7 @@ begin
   end;
 end;
 
-procedure TSCMonthCalendar.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TMonthCalendar.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
 
@@ -2625,7 +2625,7 @@ begin
   end;
 end;
 
-procedure TSCMonthCalendar.DoExit;
+procedure TMonthCalendar.DoExit;
 begin
   inherited;
   // 포커스를 잃으면(다른 곳 클릭 등) 드릴업(년/년대) 상태를 월뷰로 되돌린다.
@@ -2636,7 +2636,7 @@ begin
   end;
 end;
 
-procedure TSCMonthCalendar.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TMonthCalendar.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
   Invalidate;
@@ -2644,13 +2644,13 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCMonthCalendar UIA'}
-function TSCMonthCalendar.UIARole: TSCUIARole;
+{$REGION 'TMonthCalendar UIA'}
+function TMonthCalendar.UIARole: TSCUIARole;
 begin
   Result := urCalendar;
 end;
 
-function TSCMonthCalendar.UIAName: string;
+function TMonthCalendar.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -2659,49 +2659,49 @@ begin
   end;
 end;
 
-function TSCMonthCalendar.UIAValue: string;
+function TMonthCalendar.UIAValue: string;
 begin
   // 현재 선택된 날짜의 표시 텍스트.
   Result := DateToStr(FDate);
 end;
 
-function TSCMonthCalendar.UIAPatterns: TSCUIAPatterns;
+function TMonthCalendar.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upValue];
 end;
 
-function TSCMonthCalendar.UIAEnabled: Boolean;
+function TMonthCalendar.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCMonthCalendar.UIAInvoke;
+procedure TMonthCalendar.UIAInvoke;
 begin
   // 달력 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TSCMonthCalendar.UIAToggleState: TSCUIAToggle;
+function TMonthCalendar.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCMonthCalendar.UIAToggle;
+procedure TMonthCalendar.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCMonthCalendar.UIAReadOnly: Boolean;
+function TMonthCalendar.UIAReadOnly: Boolean;
 begin
   // Value 는 선택 날짜 표시용(읽기 전용). 날짜 변경은 셀 클릭/키보드로 수행.
   Result := True;
 end;
 
-procedure TSCMonthCalendar.UIASetValue(const AValue: string);
+procedure TMonthCalendar.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCMonthCalendar.UIAElements: TSCUIAElements;
+function TMonthCalendar.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 
@@ -2745,7 +2745,7 @@ begin
   end;
 end;
 
-procedure TSCMonthCalendar.UIAElementInvoke(const AId: Integer);
+procedure TMonthCalendar.UIAElementInvoke(const AId: Integer);
 begin
   { 주의: 클릭(MouseUp)과 같은 경로 — SetDate 후 DoDateSelect. 따로 흉내 내면 갈라진다.
     범위 밖 날짜를 걸러 내는 IsInRange 검사까지 그대로 가져온다. }
@@ -2769,62 +2769,62 @@ begin
   DoDateSelect;
 end;
 
-procedure TSCMonthCalendar.UIAElementSelect(const AId: Integer);
+procedure TMonthCalendar.UIAElementSelect(const AId: Integer);
 begin
   // 날짜 선택 = 날짜 활성화와 같다(클릭 경로 재사용).
   UIAElementInvoke(AId);
 end;
 
-procedure TSCMonthCalendar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TMonthCalendar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // no-op.
 end;
 
-function TSCMonthCalendar.UIASelected: Boolean;
+function TMonthCalendar.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCMonthCalendar.UIASelectSelf;
+procedure TMonthCalendar.UIASelectSelf;
 begin
   // no-op.
 end;
 
-procedure TSCMonthCalendar.UIAElementToggle(const AId: Integer);
+procedure TMonthCalendar.UIAElementToggle(const AId: Integer);
 begin
   // no-op.
 end;
 
-function TSCMonthCalendar.UIARange: TSCUIARange;
+function TMonthCalendar.UIARange: TSCUIARange;
 begin
   // RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCMonthCalendar.UIARangeSetValue(const AValue: Double);
+procedure TMonthCalendar.UIARangeSetValue(const AValue: Double);
 begin
   // no-op.
 end;
 
-function TSCMonthCalendar.UIAExpanded: Boolean;
+function TMonthCalendar.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원.
   Result := False;
 end;
 
-procedure TSCMonthCalendar.UIAExpandSelf(const AExpand: Boolean);
+procedure TMonthCalendar.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 {$ENDREGION}
 
-{$REGION 'TSCMonthCalendar (ISCNavigateTarget)'}
-function TSCMonthCalendar.CanNavigate(ACommand: TSCNavigateCommand): Boolean;
+{$REGION 'TMonthCalendar (ISCNavigateTarget)'}
+function TMonthCalendar.CanNavigate(ACommand: TNavigateCommand): Boolean;
 begin
   Result := ACommand in [nvPrior, nvNext, nvToday];
 end;
 
-procedure TSCMonthCalendar.ExecuteNavigate(ACommand: TSCNavigateCommand);
+procedure TMonthCalendar.ExecuteNavigate(ACommand: TNavigateCommand);
 begin
   { 이전·다음은 한 달씩 — 달력이 한 화면에 보여 주는 단위다. }
   case ACommand of

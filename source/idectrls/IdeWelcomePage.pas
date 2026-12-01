@@ -1,4 +1,4 @@
-unit IdeWelcomePage;
+﻿unit IdeWelcomePage;
 
 { lumiStudio's welcome page (Delphi's Welcome Page): the product's name, then sections of links -
   create something new, open something, the recent projects - in a column in the middle. A link is a
@@ -26,7 +26,7 @@ type
 
   TIdeWelcomeItemEvent = procedure(ASender: TObject; const AItem: TIdeWelcomeItem) of object;
 
-  TIdeWelcomePage = class(TSCScrollControl)
+  TIdeWelcomePage = class(TScrollControl)
   private
     FTitle: string;
     FItems: TArray<TIdeWelcomeItem>;
@@ -39,7 +39,7 @@ type
     function ItemTop(AIndex: Integer): Integer;
     procedure SetTitle(const AValue: string);
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure CMMouseLeave(var AMessage: TMessage); message CM_MOUSELEAVE;
@@ -155,7 +155,7 @@ begin
     FOnItem(Self, FItems[AIndex]);
 end;
 
-procedure TIdeWelcomePage.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TIdeWelcomePage.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var Total := TitleHeight + MulDiv(64, CurrentPPI, 96);
   for var Item in FItems do

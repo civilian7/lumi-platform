@@ -22,7 +22,7 @@ type
   ///   드롭 대상 영역. 드래그 중인 패널을 기준 리프의 어느 쪽에 붙일지 나타낸다.
   ///   daCenter 는 분할이 아니라 <b>탭으로 합류</b>를 뜻한다(탭 도킹).
   /// </summary>
-  TSCDockArea = (
+  TDockArea = (
     daNone,
     daLeft,
     daRight,
@@ -34,16 +34,16 @@ type
   /// <summary>
   ///   드롭 대상 영역의 집합. 패널이 <b>어디에 붙을 수 있는지</b>를 제한하는 데 쓴다.
   /// </summary>
-  TSCDockAreas = set of TSCDockArea;
+  TDockAreas = set of TDockArea;
 
   /// <summary>분할 방향. doHorizontal = 자식이 좌→우로 배열(수직 분할선).</summary>
-  TSCDockOrientation = (
+  TDockOrientation = (
     doHorizontal,
     doVertical
   );
 
   /// <summary>크기 표기 종류. CSS grid 관례를 따른다('200px' / '30%' / '1fr').</summary>
-  TSCDockSizeKind = (
+  TDockSizeKind = (
     dskPixel,
     dskPercent,
     dskFraction
@@ -52,45 +52,45 @@ type
   /// <summary>
   ///   분할 축 방향의 크기 지정. 고정(px) → 비율(%) → 나머지 가중분배(fr) 순으로 배분된다.
   /// </summary>
-  TSCDockSize = record
-    Kind: TSCDockSizeKind;
+  TDockSize = record
+    Kind: TDockSizeKind;
     Value: Double;
 
     /// <summary>'200px' / '30%' / '1fr' 표기를 파싱한다. 실패하면 False.</summary>
-    class function TryParse(const AText: string; out ASize: TSCDockSize): Boolean; static;
+    class function TryParse(const AText: string; out ASize: TDockSize): Boolean; static;
     /// <summary>파싱 가능한 표기로 되돌린다(직렬화용).</summary>
     function  ToString: string;
     /// <summary>px 고정 크기를 만든다.</summary>
-    class function Pixel(AValue: Double): TSCDockSize; static;
+    class function Pixel(AValue: Double): TDockSize; static;
     /// <summary>백분율 크기를 만든다(0~100).</summary>
-    class function Percent(AValue: Double): TSCDockSize; static;
+    class function Percent(AValue: Double): TDockSize; static;
     /// <summary>나머지 공간 가중치를 만든다.</summary>
-    class function Fraction(AValue: Double): TSCDockSize; static;
+    class function Fraction(AValue: Double): TDockSize; static;
   end;
 
   /// <summary>도킹 레이아웃 관련 오류의 공통 베이스.</summary>
-  ESCDockError = class(Exception);
+  EDockError = class(Exception);
 
 const
   /// <summary>
   ///   실제로 도킹 가능한 네 방향 + 탭 합류. <c>daNone</c> 은 "대상 없음" 신호라 제외한다.
   /// </summary>
-  SC_DOCK_ALL_AREAS: TSCDockAreas = [daLeft, daRight, daTop, daBottom, daCenter];
+  SC_DOCK_ALL_AREAS: TDockAreas = [daLeft, daRight, daTop, daBottom, daCenter];
 
 /// <summary>분할 방향에 대한 표시 문자열(직렬화용).</summary>
-function SCDockOrientationToStr(AValue: TSCDockOrientation): string;
+function SCDockOrientationToStr(AValue: TDockOrientation): string;
 /// <summary>표시 문자열 → 분할 방향. 미인식이면 doHorizontal.</summary>
-function SCDockStrToOrientation(const AText: string): TSCDockOrientation;
+function SCDockStrToOrientation(const AText: string): TDockOrientation;
 /// <summary>도킹 영역에 대한 표시 문자열(직렬화용): none/left/right/top/bottom/center.</summary>
-function SCDockAreaToStr(AValue: TSCDockArea): string;
+function SCDockAreaToStr(AValue: TDockArea): string;
 /// <summary>표시 문자열 → 도킹 영역. 미인식이면 daNone.</summary>
-function SCDockStrToArea(const AText: string): TSCDockArea;
+function SCDockStrToArea(const AText: string): TDockArea;
 
 implementation
 
 const
-  // TSCDockArea 의 선언 순서와 같아야 한다.
-  SC_DOCK_AREA_NAMES: array[TSCDockArea] of string = (
+  // TDockArea 의 선언 순서와 같아야 한다.
+  SC_DOCK_AREA_NAMES: array[TDockArea] of string = (
     'none',
     'left',
     'right',
@@ -99,12 +99,12 @@ const
     'center'
   );
 
-{$REGION 'TSCDockSize'}
+{$REGION 'TDockSize'}
 
-class function TSCDockSize.TryParse(const AText: string; out ASize: TSCDockSize): Boolean;
+class function TDockSize.TryParse(const AText: string; out ASize: TDockSize): Boolean;
 begin
   Result := False;
-  ASize := Default(TSCDockSize);
+  ASize := Default(TDockSize);
 
   var LText := Trim(AText).ToLower;
   if LText = '' then
@@ -153,7 +153,7 @@ begin
   Result := True;
 end;
 
-function TSCDockSize.ToString: string;
+function TDockSize.ToString: string;
 begin
   case Kind of
     dskPixel:
@@ -169,19 +169,19 @@ begin
   end;
 end;
 
-class function TSCDockSize.Pixel(AValue: Double): TSCDockSize;
+class function TDockSize.Pixel(AValue: Double): TDockSize;
 begin
   Result.Kind := dskPixel;
   Result.Value := AValue;
 end;
 
-class function TSCDockSize.Percent(AValue: Double): TSCDockSize;
+class function TDockSize.Percent(AValue: Double): TDockSize;
 begin
   Result.Kind := dskPercent;
   Result.Value := AValue;
 end;
 
-class function TSCDockSize.Fraction(AValue: Double): TSCDockSize;
+class function TDockSize.Fraction(AValue: Double): TDockSize;
 begin
   Result.Kind := dskFraction;
   Result.Value := AValue;
@@ -189,7 +189,7 @@ end;
 
 {$ENDREGION}
 
-function SCDockOrientationToStr(AValue: TSCDockOrientation): string;
+function SCDockOrientationToStr(AValue: TDockOrientation): string;
 begin
   if AValue = doVertical then
   begin
@@ -201,7 +201,7 @@ begin
   end;
 end;
 
-function SCDockStrToOrientation(const AText: string): TSCDockOrientation;
+function SCDockStrToOrientation(const AText: string): TDockOrientation;
 begin
   if SameText(Trim(AText), 'vertical') then
   begin
@@ -213,16 +213,16 @@ begin
   end;
 end;
 
-function SCDockAreaToStr(AValue: TSCDockArea): string;
+function SCDockAreaToStr(AValue: TDockArea): string;
 begin
   Result := SC_DOCK_AREA_NAMES[AValue];
 end;
 
-function SCDockStrToArea(const AText: string): TSCDockArea;
+function SCDockStrToArea(const AText: string): TDockArea;
 begin
   Result := daNone;
   var LText := Trim(AText);
-  for var LArea := Low(TSCDockArea) to High(TSCDockArea) do
+  for var LArea := Low(TDockArea) to High(TDockArea) do
   begin
     if SameText(LText, SC_DOCK_AREA_NAMES[LArea]) then
     begin

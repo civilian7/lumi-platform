@@ -26,7 +26,7 @@ type
   ///   테마 적용 칩/태그. 닫기 버튼 클릭 시 OnClose, 본체 클릭 시 OnClick 을 발생합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCChip = class(TSCCustomControl, ISCAccessible)
+  TChip = class(TSCCustomControl, ISCAccessible)
   private
     FAutoSize: Boolean;
     { UpdateWidth 가 폭을 넣는 중 — 그 SetBounds 가 다시 UpdateWidth 로 돌아오지 않게. }
@@ -63,7 +63,7 @@ type
     procedure ApplyLanguage; override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
@@ -72,7 +72,7 @@ type
     /// <returns>항상 True.</returns>
     /// <remarks>
     ///   주의: 조상 <c>TSCCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
-    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>ESCControlError</c> 를 낸다.
+    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
     // ISCAccessible — UIA 버튼(본체 클릭 시 Invoke → Click/OnClick 발생).
@@ -157,9 +157,9 @@ const
   CPartClose = 0;
   CPartBody = 1;
 
-{$REGION 'TSCChip'}
+{$REGION 'TChip'}
 
-constructor TSCChip.Create(AOwner: TComponent);
+constructor TChip.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -175,7 +175,7 @@ begin
   MinWidth := 24;
 end;
 
-procedure TSCChip.ActionChange(Sender: TObject; CheckDefaults: Boolean);
+procedure TChip.ActionChange(Sender: TObject; CheckDefaults: Boolean);
 begin
   inherited;
 
@@ -191,7 +191,7 @@ begin
   end;
 end;
 
-procedure TSCChip.ApplyLanguage;
+procedure TChip.ApplyLanguage;
 begin
   if FLangKey <> '' then
   begin
@@ -199,7 +199,7 @@ begin
   end;
 end;
 
-function TSCChip.CloseRect: TRect;
+function TChip.CloseRect: TRect;
 begin
   if not FClosable then
   begin
@@ -210,7 +210,7 @@ begin
   Result := Rect(Width - Sc(CPadH) - Sc(CCloseSize), LY, Width - Sc(CPadH), LY + Sc(CCloseSize));
 end;
 
-procedure TSCChip.CMMouseLeave(var AMsg: TMessage);
+procedure TChip.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -220,7 +220,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCChip.SetAutoSize(AValue: Boolean);
+procedure TChip.SetAutoSize(AValue: Boolean);
 begin
   if FAutoSize <> AValue then
   begin
@@ -229,13 +229,13 @@ begin
   end;
 end;
 
-function TSCChip.SetDisplayText(const AValue: string): Boolean;
+function TChip.SetDisplayText(const AValue: string): Boolean;
 begin
   Caption := AValue;
   Result := True;
 end;
 
-procedure TSCChip.CMTextChanged(var AMsg: TMessage);
+procedure TChip.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -244,7 +244,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCChip.SetChipColor(AValue: TColor);
+procedure TChip.SetChipColor(AValue: TColor);
 begin
   if FChipColor <> AValue then
   begin
@@ -253,7 +253,7 @@ begin
   end;
 end;
 
-procedure TSCChip.SetClosable(AValue: Boolean);
+procedure TChip.SetClosable(AValue: Boolean);
 begin
   if FClosable <> AValue then
   begin
@@ -263,7 +263,7 @@ begin
   end;
 end;
 
-procedure TSCChip.SetIconName(const AValue: string);
+procedure TChip.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -273,7 +273,7 @@ begin
   end;
 end;
 
-procedure TSCChip.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
+procedure TChip.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
 begin
   inherited;
 
@@ -284,7 +284,7 @@ begin
   end;
 end;
 
-procedure TSCChip.UpdateWidth;
+procedure TChip.UpdateWidth;
 begin
   if not FAutoSize or FUpdatingWidth then
   begin
@@ -306,7 +306,7 @@ begin
   end;
 end;
 
-procedure TSCChip.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TChip.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if (AButton = mbLeft) and FClosable and CloseRect.Contains(Point(AX, AY)) then
   begin
@@ -319,7 +319,7 @@ begin
   inherited;
 end;
 
-procedure TSCChip.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TChip.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   var LHot := FClosable and CloseRect.Contains(Point(AX, AY));
   if LHot <> FHotClose then
@@ -342,7 +342,7 @@ begin
   inherited;
 end;
 
-procedure TSCChip.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TChip.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 둥근 모서리 바깥을 부모색으로 먼저 덮는다 — 안 덮으면 네 귀퉁이에 직전 내용이 남는다. }
   D2D.Clear(ParentBgColor);
@@ -427,12 +427,12 @@ begin
   end;
 end;
 
-function TSCChip.UIARole: TSCUIARole;
+function TChip.UIARole: TSCUIARole;
 begin
   Result := urButton;
 end;
 
-function TSCChip.UIAName: string;
+function TChip.UIAName: string;
 begin
   Result := SCUIACaptionName(Caption);
   if Result = '' then
@@ -445,98 +445,98 @@ begin
   end;
 end;
 
-function TSCChip.UIAValue: string;
+function TChip.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCChip.UIAPatterns: TSCUIAPatterns;
+function TChip.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upInvoke];
 end;
 
-function TSCChip.UIAEnabled: Boolean;
+function TChip.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCChip.UIAInvoke;
+procedure TChip.UIAInvoke;
 begin
   // 본체 클릭 시 OnClick 발생 — Click 은 TControl 이 OnClick 을 디스패치.
   Click;
 end;
 
-function TSCChip.UIAToggleState: TSCUIAToggle;
+function TChip.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCChip.UIAToggle;
+procedure TChip.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCChip.UIAReadOnly: Boolean;
+function TChip.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCChip.UIASetValue(const AValue: string);
+procedure TChip.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TSCChip.UIAElements: TSCUIAElements;
+function TChip.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCChip.UIAElementInvoke(const AId: Integer);
+procedure TChip.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCChip.UIAElementSelect(const AId: Integer);
+procedure TChip.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCChip.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TChip.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCChip.UIASelected: Boolean;
+function TChip.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCChip.UIASelectSelf;
+procedure TChip.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCChip.UIAElementToggle(const AId: Integer);
+procedure TChip.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCChip.UIARange: TSCUIARange;
+function TChip.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCChip.UIARangeSetValue(const AValue: Double);
+procedure TChip.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCChip.UIAExpanded: Boolean;
+function TChip.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCChip.UIAExpandSelf(const AExpand: Boolean);
+procedure TChip.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

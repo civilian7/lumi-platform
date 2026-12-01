@@ -1,4 +1,4 @@
-program PilotDemo8;
+﻿program PilotDemo8;
 
 { Port pilot P8: the everyday widgets of an IDE screen on one form - a tree
   (project), a list, a combo box, check and radio buttons in a group, tabs, a
@@ -17,18 +17,18 @@ uses
 type
   TPilot = class(TForm)
   public
-    Tree: TSCTreeView;
-    List: TSCListBox;
-    Combo: TSCComboBox;
+    Tree: TTreeView;
+    List: TListBox;
+    Combo: TComboBox;
     Group: TSCGroupBox;
     Check: TSCCheckBox;
     Radio: TSCRadioButton;
-    Pages: TSCPageControl;
+    Pages: TPageControl;
     Grid: TSCGrid;
-    Progress: TSCProgressBar;
-    Memo: TSCMemo;
-    Spin: TSCSpinEdit;
-    Status: TSCStatusBar;
+    Progress: TProgressBar;
+    Memo: TMemo;
+    Spin: TSpinEdit;
+    Status: TStatusBar;
     procedure Build;
   end;
 
@@ -37,24 +37,24 @@ begin
   Caption := 'SC port pilot 8';
   SetBounds(40, 40, 960, 600);
 
-  Status := TSCStatusBar.Create(Self);
+  Status := TStatusBar.Create(Self);
   Status.Parent := Self;
   Status.Align := alBottom;
   Status.Panels.Add('state').Text := '준비';
   Status.Panels.Add('position').Text := '1:1';
 
-  Tree := TSCTreeView.Create(Self);
+  Tree := TTreeView.Create(Self);
   Tree.Parent := Self;
   Tree.Align := alLeft;
   Tree.Width := 220;
-  var Project := TSCTreeNode(Tree.RootNodes.Add);
+  var Project := TTreeNode(Tree.RootNodes.Add);
   Project.Text := '주문 관리';
   Project.AddChild('Main.pas');
   Project.AddChild('Main.form');
   Project.AddChild('Orders.pas');
   Project.Expanded := True;
 
-  Pages := TSCPageControl.Create(Self);
+  Pages := TPageControl.Create(Self);
   Pages.Parent := Self;
   Pages.SetBounds(240, 10, 700, 300);
   var DataPage := Pages.AddTab('데이터');
@@ -75,7 +75,7 @@ begin
   Grid.Cells[1, 2] := '김철수';
   Grid.Cells[2, 2] := '8,500';
 
-  List := TSCListBox.Create(Self);
+  List := TListBox.Create(Self);
   List.Parent := Self;
   List.SetBounds(240, 320, 220, 150);
   List.Items.Add('Error: 식별자 없음');
@@ -99,24 +99,24 @@ begin
   Radio.Caption := 'Win64';
   Radio.Checked := True;
 
-  Combo := TSCComboBox.Create(Self);
+  Combo := TComboBox.Create(Self);
   Combo.Parent := Group;
   Combo.SetBounds(12, 96, 180, 28);
   Combo.Items.Add('Debug');
   Combo.Items.Add('Release');
   Combo.ItemIndex := 1;
 
-  Progress := TSCProgressBar.Create(Self);
+  Progress := TProgressBar.Create(Self);
   Progress.Parent := Self;
   Progress.SetBounds(720, 330, 220, 20);
   Progress.Max := 100;
   Progress.Position := 65;
 
-  Spin := TSCSpinEdit.Create(Self);
+  Spin := TSpinEdit.Create(Self);
   Spin.Parent := Self;
   Spin.SetBounds(720, 370, 120, 28);
 
-  Memo := TSCMemo.Create(Self);
+  Memo := TMemo.Create(Self);
   Memo.Parent := Self;
   Memo.SetBounds(720, 410, 220, 60);
   Memo.Text := '빌드 성공' + sLineBreak + '오류 0, 경고 1';

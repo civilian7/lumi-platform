@@ -4,7 +4,7 @@
 ///   양방향으로 가상화 스크롤한다.
 /// </summary>
 /// <remarks>
-///   입력(마우스·키보드)·열 폭 조절·UIA 시맨틱·내보내기까지 포함한다. <see cref="TSCPivotGrid.Refresh"/>
+///   입력(마우스·키보드)·열 폭 조절·UIA 시맨틱·내보내기까지 포함한다. <see cref="TPivotGrid.Refresh"/>
 ///   를 호출해야 엔진 재계산과 화면 갱신이 함께 일어난다(Source 세터는 자동 재계산하지 않는다).
 /// </remarks>
 unit SCPivotGrid;
@@ -104,7 +104,7 @@ const
 
 type
   /// <summary>열 폭 조절 드래그 상태.</summary>
-  TSCPivotResizeKind = (
+  TPivotResizeKind = (
     prkNone,
     prkRowHeader,
     prkColWidth
@@ -114,7 +114,7 @@ type
   ///   드릴스루 이벤트. 본문 셀을 더블클릭(또는 UIA Invoke)하면 그 셀에 기여한 원본 행
   ///   인덱스와 함께 발생한다.
   /// </summary>
-  TSCPivotDrillEvent = procedure(ASender: TObject; const ACell: TSCPivotCellRef;
+  TPivotDrillEvent = procedure(ASender: TObject; const ACell: TSCPivotCellRef;
     const ARowIndexes: TArray<Integer>) of object;
 
   /// <summary>
@@ -124,7 +124,7 @@ type
   ///   따라가고, 본문만 양방향으로 가상화 렌더링한다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCPivotGrid = class(TSCScrollControl, ISCAccessible, ISCViewTarget, ISCExportTarget)
+  TPivotGrid = class(TScrollControl, ISCAccessible, ISCViewTarget, ISCExportTarget)
   private
     FChangeListeners: TList<TNotifyEvent>;
     FColWidth: Integer;            // 기본 폭(사용자가 따로 정하지 않은 열)
@@ -142,7 +142,7 @@ type
     FDefaultPopupMenu: Boolean;
     FEngine: TSCPivotEngine;
     FHeaderHeight: Integer;
-    FResizeKind: TSCPivotResizeKind;
+    FResizeKind: TPivotResizeKind;
     FResizeStartWidth: Integer;
     FResizeStartX: Integer;
     FRowHeaderWidth: Integer;
@@ -151,7 +151,7 @@ type
     FSelRow: Integer;
     FUiaCellLimitLogged: Boolean;
 
-    FOnDrillThrough: TSCPivotDrillEvent;
+    FOnDrillThrough: TPivotDrillEvent;
     function  GetFields: TSCPivotFields;
     procedure SetFields(AValue: TSCPivotFields);
     function  AncestorAtLevel(ANode: TSCPivotAxisNode; ALevel: Integer): TSCPivotAxisNode;
@@ -233,7 +233,7 @@ type
     /// <param name="AY">클라이언트 Y 좌표.</param>
     /// <param name="AScreenPt">메뉴를 띄울 화면 좌표.</param>
     procedure ShowPivotContextMenu(AX, AY: Integer; const AScreenPt: TPoint); virtual;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure PaintBody(const AClip: TRect);
     procedure PaintCell(ARowLine, AColLine: Integer; const ARect: TRect; const AMeasureFields: TArray<TSCPivotField>);
     procedure PaintColHeader(const AClip: TRect);
@@ -278,7 +278,7 @@ type
     ///   엔진 재계산(<see cref="TSCPivotEngine.OnChanged"/>)이 실제로 일어난 뒤 이 그리드의
     ///   자체 처리(<c>UpdateScrollRange</c>/<c>Invalidate</c>)에 <b>이어서</b> 호출될 리스너를
     ///   등록한다. <c>Engine.OnChanged</c> 는 단일 핸들러 프로퍼티라 외부에서 직접 대입하면
-    ///   이 그리드의 갱신이 죽는다 — 여러 구독자(예: <c>TSCPivotFieldList</c>)가 안전하게
+    ///   이 그리드의 갱신이 죽는다 — 여러 구독자(예: <c>TPivotFieldList</c>)가 안전하게
     ///   나눠 쓰려면 이 메서드로 등록해야 한다. 같은 핸들러를 중복 등록하지 않는다.
     /// </summary>
     /// <param name="AHandler">호출될 핸들러.</param>
@@ -322,13 +322,13 @@ type
     /// </summary>
     procedure Refresh;
     /// <summary>보기 명령을 할 수 있는가(ISCViewTarget).</summary>
-    function  CanView(ACommand: TSCViewCommand): Boolean;
+    function  CanView(ACommand: TViewCommand): Boolean;
     /// <summary>보기 명령을 수행한다(ISCViewTarget).</summary>
-    procedure ExecuteView(ACommand: TSCViewCommand);
+    procedure ExecuteView(ACommand: TViewCommand);
     /// <summary>이 형식으로 내보낼 수 있는가(ISCExportTarget).</summary>
-    function  CanExport(AFormat: TSCExportFormat): Boolean;
+    function  CanExport(AFormat: TExportFormat): Boolean;
     /// <summary>파일로 내보낸다(ISCExportTarget).</summary>
-    procedure ExportFile(AFormat: TSCExportFormat; const AFileName: string);
+    procedure ExportFile(AFormat: TExportFormat; const AFileName: string);
     /// <summary>
     ///   <see cref="AddChangeListener"/> 로 등록한 핸들러를 해제한다. 등록돼 있지 않으면
     ///   아무 일도 하지 않는다.
@@ -347,7 +347,7 @@ type
     ///   본문 셀을 더블클릭(또는 UIA Invoke)했을 때 발생한다. 창을 띄우지 않는다 —
     ///   화면 구성(팝업·별도 그리드 등)은 이 이벤트 핸들러를 둔 앱의 몫이다.
     /// </summary>
-    property OnDrillThrough: TSCPivotDrillEvent read FOnDrillThrough write FOnDrillThrough;
+    property OnDrillThrough: TPivotDrillEvent read FOnDrillThrough write FOnDrillThrough;
   published
     /// <summary>
     ///   필드 구성 — 필드마다 영역(행·열·값·필터)·집계·서식. 폼 디자이너에서 짜면 DFM 에 남고, 원본(Source)을 넣으면 이름으로 찾아
@@ -396,13 +396,13 @@ type
   ///   전부 복사해 둔다 — 엔진을 붙들지 않으므로 내보내는 도중 사용자가 피벗을 바꿔도
   ///   (Refresh 로 재계산해도) 이미 만든 소스는 영향받지 않는다.
   /// </summary>
-  TSCPivotExportSource = class(TInterfacedObject, ISCExportSource)
+  TPivotExportSource = class(TInterfacedObject, ISCExportSource)
   private
     FColumnNames: TArray<string>;
     FCursor: Integer;
     FRows: TArray<TArray<string>>;
   public
-    constructor Create(AGrid: TSCPivotGrid);
+    constructor Create(AGrid: TPivotGrid);
     function  ColumnCount: Integer;
     function  ColumnName(AIndex: Integer): string;
     function  ColumnType(AIndex: Integer): TSCExportColType;
@@ -412,23 +412,23 @@ type
     function  Value(AIndex: Integer): string;
   end;
 
-{$REGION 'TSCPivotGrid'}
-function TSCPivotGrid.IsFieldsStored: Boolean;
+{$REGION 'TPivotGrid'}
+function TPivotGrid.IsFieldsStored: Boolean;
 begin
   Result := Fields.Count > 0;
 end;
 
-function TSCPivotGrid.GetFields: TSCPivotFields;
+function TPivotGrid.GetFields: TSCPivotFields;
 begin
   Result := FEngine.Fields;
 end;
 
-procedure TSCPivotGrid.SetFields(AValue: TSCPivotFields);
+procedure TPivotGrid.SetFields(AValue: TSCPivotFields);
 begin
   FEngine.Fields.Assign(AValue);
 end;
 
-constructor TSCPivotGrid.Create(AOwner: TComponent);
+constructor TPivotGrid.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -459,7 +459,7 @@ begin
   Height := 300;
 end;
 
-destructor TSCPivotGrid.Destroy;
+destructor TPivotGrid.Destroy;
 begin
   FreeAndNil(FEngine);
   FreeAndNil(FColWidths);
@@ -468,7 +468,7 @@ begin
   inherited;
 end;
 
-procedure TSCPivotGrid.AddChangeListener(AHandler: TNotifyEvent);
+procedure TPivotGrid.AddChangeListener(AHandler: TNotifyEvent);
 begin
   if not Assigned(FChangeListeners) then
   begin
@@ -486,7 +486,7 @@ begin
   FChangeListeners.Add(AHandler);
 end;
 
-function TSCPivotGrid.AncestorAtLevel(ANode: TSCPivotAxisNode; ALevel: Integer): TSCPivotAxisNode;
+function TPivotGrid.AncestorAtLevel(ANode: TSCPivotAxisNode; ALevel: Integer): TSCPivotAxisNode;
 begin
   Result := ANode;
 
@@ -503,7 +503,7 @@ begin
   end;
 end;
 
-procedure TSCPivotGrid.AutoFitColWidth;
+procedure TPivotGrid.AutoFitColWidth;
 begin
   if (FEngine.ColLineCount = 0) or (FEngine.RowLineCount = 0) then
   begin
@@ -569,7 +569,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCPivotGrid.AutoFitRowHeaderWidth;
+procedure TPivotGrid.AutoFitRowHeaderWidth;
 begin
   if FEngine.RowLineCount = 0 then
   begin
@@ -612,7 +612,7 @@ begin
   Invalidate;
 end;
 
-function TSCPivotGrid.BodyCellAt(AX, AY: Integer; out ARow, ACol: Integer): Boolean;
+function TPivotGrid.BodyCellAt(AX, AY: Integer; out ARow, ACol: Integer): Boolean;
 begin
   ARow := -1;
   ACol := -1;
@@ -635,7 +635,7 @@ begin
   end;
 end;
 
-function TSCPivotGrid.CellRectOf(ARow, ACol: Integer): TRect;
+function TPivotGrid.CellRectOf(ARow, ACol: Integer): TRect;
 begin
   var LBody := GetBodyRect;
   Result.Left := LBody.Left + ColContentLeft(ACol) - ScrollLeft;
@@ -644,7 +644,7 @@ begin
   Result.Bottom := Result.Top + FRowHeight;
 end;
 
-procedure TSCPivotGrid.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TPivotGrid.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   FColWidth := MulDiv(FColWidth, M, D);
 
@@ -663,12 +663,12 @@ begin
   inherited;
 end;
 
-procedure TSCPivotGrid.CMHintShow(var AMsg: TCMHintShow);
+procedure TPivotGrid.CMHintShow(var AMsg: TCMHintShow);
 begin
   { 주의: 머리글 영역이 행 필드 수까지 감안해 커지므로 코너의 필드 이름은 잘리지 않는다 —
     툴팁은 <b>무엇을 할 수 있는지</b>를 알린다. 코너의 필드 이름은 눌러서 정렬하고
     끌어서 축을 옮기는 자리인데, 화면에는 그것을 알리는 단서가 없다.
-    (TSCToolBar.CMHintShow 와 같은 관례: 처리하지 않으면 inherited 를 타지 않고
+    (TToolBar.CMHintShow 와 같은 관례: 처리하지 않으면 inherited 를 타지 않고
     직접 '힌트 없음'으로 응답한다.) }
   var LRowFields := FEngine.Fields.FieldsInArea(pvaRow);
   var LPt := AMsg.HintInfo.CursorPos;
@@ -694,12 +694,12 @@ begin
   AMsg.Result := 1;
 end;
 
-function TSCPivotGrid.RowFieldCount: Integer;
+function TPivotGrid.RowFieldCount: Integer;
 begin
   Result := Length(FEngine.Fields.FieldsInArea(pvaRow));
 end;
 
-function TSCPivotGrid.HeaderAreaHeight: Integer;
+function TPivotGrid.HeaderAreaHeight: Integer;
 begin
   { 주의: 머리글 영역 높이는 <b>열 레벨 수와 행 필드 수 중 큰 쪽</b>이다.
     열 레벨 수만 보면 열 축이 1단일 때 코너가 한 줄뿐이라 <b>행 필드가 3개여도 첫 1개만
@@ -714,7 +714,7 @@ begin
   Result := LLevels * FHeaderHeight;
 end;
 
-function TSCPivotGrid.ColKeyOf(ALine: Integer): string;
+function TPivotGrid.ColKeyOf(ALine: Integer): string;
 begin
   Result := '';
 
@@ -749,7 +749,7 @@ begin
   end;
 end;
 
-function TSCPivotGrid.ColWidthOf(ALine: Integer): Integer;
+function TPivotGrid.ColWidthOf(ALine: Integer): Integer;
 begin
   if not FColWidths.TryGetValue(ColKeyOf(ALine), Result) then
   begin
@@ -757,7 +757,7 @@ begin
   end;
 end;
 
-procedure TSCPivotGrid.RebuildColOffsets;
+procedure TPivotGrid.RebuildColOffsets;
 begin
   { 누적 X 를 한 번 만들어 두고 그리기·맞히기가 그것만 읽는다 — 매번 더하면
     가로 스크롤 한 번에 열 수만큼 곱셈이 반복된다. }
@@ -770,7 +770,7 @@ begin
   end;
 end;
 
-function TSCPivotGrid.ColContentLeft(ALine: Integer): Integer;
+function TPivotGrid.ColContentLeft(ALine: Integer): Integer;
 begin
   if Length(FColOffsets) = 0 then
   begin
@@ -794,7 +794,7 @@ begin
   Result := FColOffsets[ALine];
 end;
 
-function TSCPivotGrid.TotalColsWidth: Integer;
+function TPivotGrid.TotalColsWidth: Integer;
 begin
   if Length(FColOffsets) = 0 then
   begin
@@ -804,7 +804,7 @@ begin
   Result := FColOffsets[High(FColOffsets)];
 end;
 
-function TSCPivotGrid.ColLineAtContentX(AX: Integer): Integer;
+function TPivotGrid.ColLineAtContentX(AX: Integer): Integer;
 begin
   { 콘텐츠 X -> 열. 누적 배열을 이분 탐색한다(열이 많아도 로그 시간). }
   if Length(FColOffsets) = 0 then
@@ -845,7 +845,7 @@ begin
   Result := LLo;
 end;
 
-function TSCPivotGrid.ColHeaderLevels: Integer;
+function TPivotGrid.ColHeaderLevels: Integer;
 begin
   Result := 1;
 
@@ -859,7 +859,7 @@ begin
   end;
 end;
 
-function TSCPivotGrid.CornerFieldRectOf(AIndex: Integer): TRect;
+function TPivotGrid.CornerFieldRectOf(AIndex: Integer): TRect;
 begin
   { 코너 영역에서 AIndex 번째(0-based) 행 축 필드 캡션이 차지하는 사각. PaintCorner(그리기)와
     MouseDownCorner(히트테스트)가 반드시 이 함수 하나만 공유해야 판정이 어긋나지 않는다. }
@@ -868,17 +868,17 @@ begin
   Result := Rect(LClip.Left, LTop, LClip.Right, LTop + FHeaderHeight);
 end;
 
-function TSCPivotGrid.CreateExportSource: ISCExportSource;
+function TPivotGrid.CreateExportSource: ISCExportSource;
 begin
-  Result := TSCPivotExportSource.Create(Self);
+  Result := TPivotExportSource.Create(Self);
 end;
 
-procedure TSCPivotGrid.ExportTo(const AFormat, AFileName: string);
+procedure TPivotGrid.ExportTo(const AFormat, AFileName: string);
 begin
   TSCDataExport.ExportFile(CreateExportSource, AFormat, AFileName, TSCExportOptions.Default);
 end;
 
-procedure TSCPivotGrid.ExportToCSV(const AFileName: string; ADelimiter: Char = ',');
+procedure TPivotGrid.ExportToCSV(const AFileName: string; ADelimiter: Char = ',');
 begin
   { 인용·이스케이프·BOM 은 CSV 라이터가 처리한다 — 여기서 다시 하지 않는다. }
   var LOpts := TSCExportOptions.Default;
@@ -886,19 +886,19 @@ begin
   TSCDataExport.ExportFile(CreateExportSource, 'csv', AFileName, LOpts);
 end;
 
-procedure TSCPivotGrid.ExportToHtml(const AFileName: string);
+procedure TPivotGrid.ExportToHtml(const AFileName: string);
 begin
   TSCDataExport.ExportFile(CreateExportSource, 'html', AFileName, TSCExportOptions.Default);
 end;
 
-procedure TSCPivotGrid.ExportToXlsx(const AFileName: string; const ASheetName: string = 'Sheet1');
+procedure TPivotGrid.ExportToXlsx(const AFileName: string; const ASheetName: string = 'Sheet1');
 begin
   var LOpts := TSCExportOptions.Default;
   LOpts.Xlsx.SheetName := ASheetName;
   TSCDataExport.ExportFile(CreateExportSource, 'xlsx', AFileName, LOpts);
 end;
 
-procedure TSCPivotGrid.CycleLabelSort(AField: TSCPivotField);
+procedure TPivotGrid.CycleLabelSort(AField: TSCPivotField);
 begin
   { 열 헤더 캡션 클릭(MouseDownColHeader)과 코너 캡션 클릭(MouseDownCorner)이 완전히
     같은 순환·같은 갱신 경로를 쓰도록 이 메서드 하나로 묶는다 — 값 정렬(pskValueAsc/
@@ -921,7 +921,7 @@ begin
   FEngine.RebuildLayout;
 end;
 
-procedure TSCPivotGrid.DblClick;
+procedure TPivotGrid.DblClick;
 begin
   var LPt := ScreenToClient(Mouse.CursorPos);
 
@@ -949,7 +949,7 @@ begin
   inherited;
 end;
 
-procedure TSCPivotGrid.DoDrillThrough(const ACell: TSCPivotCellRef; const ARowIndexes: TArray<Integer>);
+procedure TPivotGrid.DoDrillThrough(const ACell: TSCPivotCellRef; const ARowIndexes: TArray<Integer>);
 begin
   if Assigned(FOnDrillThrough) then
   begin
@@ -957,7 +957,7 @@ begin
   end;
 end;
 
-procedure TSCPivotGrid.DrillThroughAt(ARow, ACol: Integer);
+procedure TPivotGrid.DrillThroughAt(ARow, ACol: Integer);
 begin
   var LRowIndexes := FEngine.DrillThrough(ARow, ACol);
   var LCell: TSCPivotCellRef;
@@ -969,7 +969,7 @@ begin
   DoDrillThrough(LCell, LRowIndexes);
 end;
 
-procedure TSCPivotGrid.EngineChanged(ASender: TObject);
+procedure TPivotGrid.EngineChanged(ASender: TObject);
 begin
   { 축이 달라지면 열 구성도 달라진다 — 누적 배열을 버려 다음 접근에 다시 만든다. }
   SetLength(FColOffsets, 0);
@@ -988,7 +988,7 @@ begin
   UpdateScrollRange;
   Invalidate;
 
-  { 그리드 자신의 처리(위)를 먼저 끝낸 뒤 외부 리스너(TSCPivotFieldList 등)에게 이어서
+  { 그리드 자신의 처리(위)를 먼저 끝낸 뒤 외부 리스너(TPivotFieldList 등)에게 이어서
     알린다 — Engine.OnChanged 자체는 이 메서드 하나만 구독하므로 여러 구독자가 단일
     핸들러 프로퍼티를 놓고 다투지 않는다. 목록 복사본을 순회한다 — 핸들러가 그 자리에서
     AddChangeListener/RemoveChangeListener 를 다시 부를 수 있어(재진입) 원본 리스트를
@@ -1003,7 +1003,7 @@ begin
   end;
 end;
 
-function TSCPivotGrid.FormatCellValue(ARowLine, AColLine: Integer;
+function TPivotGrid.FormatCellValue(ARowLine, AColLine: Integer;
   const AMeasureFields: TArray<TSCPivotField>): string;
 begin
   var LValue := FEngine.GetDisplayValue(ARowLine, AColLine);
@@ -1039,32 +1039,32 @@ begin
   end;
 end;
 
-function TSCPivotGrid.GetBodyRect: TRect;
+function TPivotGrid.GetBodyRect: TRect;
 begin
   Result := Rect(FRowHeaderWidth, HeaderAreaHeight, ClientWidth, ClientHeight);
 end;
 
-function TSCPivotGrid.GetColHeaderRect: TRect;
+function TPivotGrid.GetColHeaderRect: TRect;
 begin
   Result := Rect(FRowHeaderWidth, 0, ClientWidth, HeaderAreaHeight);
 end;
 
-function TSCPivotGrid.GetCornerRect: TRect;
+function TPivotGrid.GetCornerRect: TRect;
 begin
   Result := Rect(0, 0, FRowHeaderWidth, HeaderAreaHeight);
 end;
 
-function TSCPivotGrid.GetRowHeaderRect: TRect;
+function TPivotGrid.GetRowHeaderRect: TRect;
 begin
   Result := Rect(0, HeaderAreaHeight, FRowHeaderWidth, ClientHeight);
 end;
 
-function TSCPivotGrid.GetSource: ISCPivotDataSource;
+function TPivotGrid.GetSource: ISCPivotDataSource;
 begin
   Result := FEngine.Source;
 end;
 
-function TSCPivotGrid.HitTestColBoundary(AX, AY: Integer): Boolean;
+function TPivotGrid.HitTestColBoundary(AX, AY: Integer): Boolean;
 begin
   { 주의: 어느 열의 경계인지 함께 기록한다 — 열마다 폭이 따로라 <b>그 열만</b> 넓혀야 한다. }
   FResizeCol := -1;
@@ -1102,16 +1102,16 @@ begin
   end;
 end;
 
-function TSCPivotGrid.HitTestRowHeaderBoundary(AX, AY: Integer): Boolean;
+function TPivotGrid.HitTestRowHeaderBoundary(AX, AY: Integer): Boolean;
 begin
   var LTolerance := MulDiv(3, CurrentPPI, 96);
   Result := (AY >= 0) and (AY < ClientHeight) and (Abs(AX - FRowHeaderWidth) <= LTolerance);
 end;
 
-procedure TSCPivotGrid.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TPivotGrid.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   { 화살표·PageUp/Down·Home/End·Enter 는 여기서 전부 소비한다(Key := 0) — 그렇지 않으면
-    TSCScrollControl.KeyDown(베이스)이 같은 키를 뷰포트 스크롤로 먼저 가로챈다. 우리가
+    TScrollControl.KeyDown(베이스)이 같은 키를 뷰포트 스크롤로 먼저 가로챈다. 우리가
     다루지 않는 키(Tab 등)만 else 절에서 inherited 로 넘긴다. }
   case Key of
     VK_UP:
@@ -1166,14 +1166,14 @@ begin
   end;
 end;
 
-function TSCPivotGrid.LevelColumnOf(ALevel: Integer): Integer;
+function TPivotGrid.LevelColumnOf(ALevel: Integer): Integer;
 begin
   { 압축(Compact) 형식 — 모든 레벨이 한 열을 공유하고 들여쓰기로만 깊이를 구분한다.
     개요·테이블 형식을 추가할 때는 이 함수만 재정의하면 된다. }
   Result := 0;
 end;
 
-procedure TSCPivotGrid.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TPivotGrid.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if IsScrollBarHit(AX, AY) then
   begin
@@ -1234,7 +1234,7 @@ begin
   inherited;
 end;
 
-procedure TSCPivotGrid.MouseDownBody(AX, AY: Integer);
+procedure TPivotGrid.MouseDownBody(AX, AY: Integer);
 begin
   var LRow := 0;
   var LCol := 0;
@@ -1244,7 +1244,7 @@ begin
   end;
 end;
 
-procedure TSCPivotGrid.MouseDownColHeader(AX, AY: Integer);
+procedure TPivotGrid.MouseDownColHeader(AX, AY: Integer);
 begin
   var LClip := GetColHeaderRect;
   { 그리기와 같은 기준(아래 정렬)으로 되짚는다 — 어긋나면 엉뚱한 레벨이 정렬된다. }
@@ -1298,7 +1298,7 @@ begin
   CycleLabelSort(LColFields[LNode.Level]);
 end;
 
-function TSCPivotGrid.CornerFieldAt(AX, AY: Integer): Integer;
+function TPivotGrid.CornerFieldAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -1320,7 +1320,7 @@ begin
   end;
 end;
 
-procedure TSCPivotGrid.MouseDownCorner(AX, AY: Integer);
+procedure TPivotGrid.MouseDownCorner(AX, AY: Integer);
 begin
   { 히트테스트는 CornerFieldAt 하나로 모았다 — 커서·힌트·클릭이 같은 답을 쓴다. }
   var LIndex := CornerFieldAt(AX, AY);
@@ -1345,7 +1345,7 @@ begin
   FDropToColumn := False;
 end;
 
-procedure TSCPivotGrid.MouseDownRowHeader(AX, AY: Integer);
+procedure TPivotGrid.MouseDownRowHeader(AX, AY: Integer);
 begin
   var LClip := GetRowHeaderRect;
   var LLine := (AY - LClip.Top + ScrollTop) div FRowHeight;
@@ -1396,7 +1396,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCPivotGrid.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TPivotGrid.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   if FResizeKind = prkRowHeader then
   begin
@@ -1477,7 +1477,7 @@ begin
   inherited;
 end;
 
-procedure TSCPivotGrid.CancelPointerTracking;
+procedure TPivotGrid.CancelPointerTracking;
 begin
   inherited;
 
@@ -1489,7 +1489,7 @@ begin
   end;
 end;
 
-procedure TSCPivotGrid.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TPivotGrid.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if FResizeKind <> prkNone then
   begin
@@ -1521,7 +1521,7 @@ begin
   inherited;
 end;
 
-procedure TSCPivotGrid.ApplyFieldDrop;
+procedure TPivotGrid.ApplyFieldDrop;
 begin
   if not Assigned(FDragField) then
   begin
@@ -1577,7 +1577,7 @@ begin
   Refresh;
 end;
 
-procedure TSCPivotGrid.MoveSelection(ADeltaRow, ADeltaCol: Integer);
+procedure TPivotGrid.MoveSelection(ADeltaRow, ADeltaCol: Integer);
 begin
   if (FEngine.RowLineCount = 0) or (FEngine.ColLineCount = 0) then
   begin
@@ -1601,7 +1601,7 @@ begin
   SetSelectedCell(LRow, LCol);
 end;
 
-procedure TSCPivotGrid.MoveSelectionPage(ADir: Integer);
+procedure TPivotGrid.MoveSelectionPage(ADir: Integer);
 begin
   if FEngine.RowLineCount = 0 then
   begin
@@ -1617,7 +1617,7 @@ begin
   MoveSelection(ADir * LPageRows, 0);
 end;
 
-procedure TSCPivotGrid.MoveSelectionToColumn(ACol: Integer);
+procedure TPivotGrid.MoveSelectionToColumn(ACol: Integer);
 begin
   if (FEngine.RowLineCount = 0) or (FEngine.ColLineCount = 0) then
   begin
@@ -1633,7 +1633,7 @@ begin
   SetSelectedCell(LRow, EnsureRange(ACol, 0, FEngine.ColLineCount - 1));
 end;
 
-procedure TSCPivotGrid.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TPivotGrid.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   D2D.FillRect(ClientRect, Theme('bg'));
 
@@ -1653,7 +1653,7 @@ begin
   PaintScrollBars(D2D);
 end;
 
-procedure TSCPivotGrid.PaintBody(const AClip: TRect);
+procedure TPivotGrid.PaintBody(const AClip: TRect);
 begin
   D2D.PushClip(AClip);
   try
@@ -1690,7 +1690,7 @@ begin
   end;
 end;
 
-procedure TSCPivotGrid.PaintCell(ARowLine, AColLine: Integer; const ARect: TRect;
+procedure TPivotGrid.PaintCell(ARowLine, AColLine: Integer; const ARect: TRect;
   const AMeasureFields: TArray<TSCPivotField>);
 begin
   var LRowNode := FEngine.RowLine(ARowLine).Node;
@@ -1733,7 +1733,7 @@ begin
   D2D.DrawHLine(ARect.Left, ARect.Right, ARect.Bottom - 1, Theme('grid.line'));
 end;
 
-procedure TSCPivotGrid.PaintColHeader(const AClip: TRect);
+procedure TPivotGrid.PaintColHeader(const AClip: TRect);
 begin
   D2D.PushClip(AClip);
   try
@@ -1777,7 +1777,7 @@ begin
   end;
 end;
 
-procedure TSCPivotGrid.PaintColHeaderCell(ANode: TSCPivotAxisNode; AStartCol, ASpanCols, ALevel: Integer;
+procedure TPivotGrid.PaintColHeaderCell(ANode: TSCPivotAxisNode; AStartCol, ASpanCols, ALevel: Integer;
   const AClip: TRect);
 begin
   var LLeft := AClip.Left + ColContentLeft(AStartCol) - ScrollLeft;
@@ -1835,7 +1835,7 @@ begin
   D2D.DrawHLine(LRect.Left, LRect.Right, LRect.Bottom - 1, Theme('grid.line'));
 end;
 
-procedure TSCPivotGrid.PaintDropIndicator;
+procedure TPivotGrid.PaintDropIndicator;
 begin
   if not (Assigned(FDragField) and FDragIsMoving) then
   begin
@@ -1868,7 +1868,7 @@ begin
   end;
 end;
 
-procedure TSCPivotGrid.PaintCorner(const AClip: TRect);
+procedure TPivotGrid.PaintCorner(const AClip: TRect);
 begin
   D2D.PushClip(AClip);
   try
@@ -1891,7 +1891,7 @@ begin
       var LTextRight := LRect.Right - LPad;
 
       { 정렬 상태 글리프 — 열 헤더 정렬과 같은 수단(D2D.DrawArrow + adUp/adDown)을
-        재사용한다(TSCCustomGrid.PaintSortIndicator 와 같은 관례). }
+        재사용한다(TCustomGrid.PaintSortIndicator 와 같은 관례). }
       if LField.SortKind in [pskLabelAsc, pskLabelDesc] then
       begin
         var LGlyphCX := LTextRight - LGlyphSize div 2;
@@ -1922,13 +1922,13 @@ begin
   end;
 end;
 
-procedure TSCPivotGrid.PaintDesignHint;
+procedure TPivotGrid.PaintDesignHint;
 begin
-  var LText := Name + ' (TSCPivotGrid) — Source 가 설정되지 않았습니다';
+  var LText := Name + ' (TPivotGrid) — Source 가 설정되지 않았습니다';
   D2D.DrawTextRect(ClientRect, LText, taCenter, Theme('text.secondary'), 1.0, 0);
 end;
 
-procedure TSCPivotGrid.PaintRowHeader(const AClip: TRect);
+procedure TPivotGrid.PaintRowHeader(const AClip: TRect);
 begin
   D2D.PushClip(AClip);
   try
@@ -2021,7 +2021,7 @@ begin
   end;
 end;
 
-function TSCPivotGrid.FieldOfRowLine(ALine: Integer): TSCPivotField;
+function TPivotGrid.FieldOfRowLine(ALine: Integer): TSCPivotField;
 begin
   Result := nil;
 
@@ -2040,7 +2040,7 @@ begin
   end;
 end;
 
-function TSCPivotGrid.FieldOfColLine(ALine: Integer): TSCPivotField;
+function TPivotGrid.FieldOfColLine(ALine: Integer): TSCPivotField;
 begin
   Result := nil;
 
@@ -2057,7 +2057,7 @@ begin
   end;
 end;
 
-procedure TSCPivotGrid.ShowPivotContextMenu(AX, AY: Integer; const AScreenPt: TPoint);
+procedure TPivotGrid.ShowPivotContextMenu(AX, AY: Integer; const AScreenPt: TPoint);
 var
   LMenu: TSCPopupMenu;
 
@@ -2246,7 +2246,7 @@ begin
   end;
 end;
 
-procedure TSCPivotGrid.Refresh;
+procedure TPivotGrid.Refresh;
 begin
   { 큐브·레이아웃 재계산을 하나의 갱신 구간으로 묶는다 — 그렇지 않으면 RebuildCube 와
     RebuildLayout 이 각각 OnChanged 를 발생시켜 EngineChanged(UpdateScrollRange+Invalidate)
@@ -2267,7 +2267,7 @@ begin
   end;
 end;
 
-procedure TSCPivotGrid.RemoveChangeListener(AHandler: TNotifyEvent);
+procedure TPivotGrid.RemoveChangeListener(AHandler: TNotifyEvent);
 begin
   if not Assigned(FChangeListeners) then
   begin
@@ -2283,20 +2283,20 @@ begin
   end;
 end;
 
-function TSCPivotGrid.ScreenRectOf(const AClientRect: TRect): TRect;
+function TPivotGrid.ScreenRectOf(const AClientRect: TRect): TRect;
 begin
   var LTopLeft := ClientToScreen(AClientRect.TopLeft);
   var LBottomRight := ClientToScreen(AClientRect.BottomRight);
   Result := TRect.Create(LTopLeft, LBottomRight);
 end;
 
-function TSCPivotGrid.ScrollViewportRect: TRect;
+function TPivotGrid.ScrollViewportRect: TRect;
 begin
   { 헤더가 차지하는 영역을 뺀 본문만 뷰포트로 삼는다 — 오버레이 스크롤바도 본문 가장자리에 붙는다. }
   Result := GetBodyRect;
 end;
 
-procedure TSCPivotGrid.SetSelectedCell(ARow, ACol: Integer);
+procedure TPivotGrid.SetSelectedCell(ARow, ACol: Integer);
 begin
   FSelRow := ARow;
   FSelCol := ACol;
@@ -2310,12 +2310,12 @@ begin
   Invalidate;
 end;
 
-procedure TSCPivotGrid.SetSource(const AValue: ISCPivotDataSource);
+procedure TPivotGrid.SetSource(const AValue: ISCPivotDataSource);
 begin
   FEngine.Source := AValue;
 end;
 
-procedure TSCPivotGrid.ToggleSelectedRow;
+procedure TPivotGrid.ToggleSelectedRow;
 begin
   if (FSelRow < 0) or (FSelRow >= FEngine.RowLineCount) then
   begin
@@ -2344,7 +2344,7 @@ begin
   end;
 end;
 
-procedure TSCPivotGrid.UpdateColWidthResize(AX: Integer);
+procedure TPivotGrid.UpdateColWidthResize(AX: Integer);
 begin
   var LMinWidth := MulDiv(CPIVOT_MIN_COL_W, CurrentPPI, 96);
   var LNewWidth := FResizeStartWidth + (AX - FResizeStartX);
@@ -2367,7 +2367,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCPivotGrid.UpdateRowHeaderResize(AX: Integer);
+procedure TPivotGrid.UpdateRowHeaderResize(AX: Integer);
 begin
   var LMinWidth := MulDiv(CPIVOT_MIN_COL_W, CurrentPPI, 96);
   var LNewWidth := FResizeStartWidth + (AX - FResizeStartX);
@@ -2380,76 +2380,76 @@ begin
   Invalidate;
 end;
 
-procedure TSCPivotGrid.UpdateScrollRange;
+procedure TPivotGrid.UpdateScrollRange;
 begin
   { 열마다 폭이 다를 수 있으므로 누적 합을 쓴다. }
   RebuildColOffsets;
   SetContentSize(TotalColsWidth, FEngine.RowLineCount * FRowHeight);
 end;
 
-function TSCPivotGrid.UIARole: TSCUIARole;
+function TPivotGrid.UIARole: TSCUIARole;
 begin
   Result := urDataGrid;
 end;
 
-function TSCPivotGrid.UIAName: string;
+function TPivotGrid.UIAName: string;
 begin
   { 접근성 이름은 Hint(HTML 툴팁 → HelpText 로 별도 보고됨)가 아니라 평문 이름을 쓴다. }
   Result := Name;
 end;
 
-function TSCPivotGrid.UIAValue: string;
+function TPivotGrid.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCPivotGrid.UIASelectionKey: NativeInt;
+function TPivotGrid.UIASelectionKey: NativeInt;
 begin
   { 주의: 셀 선택이라 값이 <b>둘</b>이다 — 한쪽만 보면 같은 행에서 열만 옮길 때 조용해진다. }
   Result := (NativeInt(FSelRow) shl 32) or Cardinal(FSelCol);
 end;
 
-function TSCPivotGrid.UIAPatterns: TSCUIAPatterns;
+function TPivotGrid.UIAPatterns: TSCUIAPatterns;
 begin
   { upGrid: IGridProvider 로 (행,열) 좌표 탐색을 지원한다.
-    upScroll: TSCScrollControl 이 이미 ISCAccessibleScroll 을 구현하므로(상속) 프로바이더가
+    upScroll: TScrollControl 이 이미 ISCAccessibleScroll 을 구현하므로(상속) 프로바이더가
     Scroll 패턴을 부착할 수 있다.
     upSelection: 셀 요소가 upSelectionItem 을 광고하므로 컨테이너도 Selection 을 광고해야
     "선택된 셀 열거" 가 가능하다. }
   Result := [upGrid, upScroll, upSelection];
 end;
 
-function TSCPivotGrid.UIAEnabled: Boolean;
+function TPivotGrid.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCPivotGrid.UIAInvoke;
+procedure TPivotGrid.UIAInvoke;
 begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCPivotGrid.UIAToggleState: TSCUIAToggle;
+function TPivotGrid.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCPivotGrid.UIAToggle;
+procedure TPivotGrid.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCPivotGrid.UIAReadOnly: Boolean;
+function TPivotGrid.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCPivotGrid.UIASetValue(const AValue: string);
+procedure TPivotGrid.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TSCPivotGrid.UIAElements: TSCUIAElements;
+function TPivotGrid.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 
@@ -2589,7 +2589,7 @@ begin
   end;
 end;
 
-procedure TSCPivotGrid.UIAElementInvoke(const AId: Integer);
+procedure TPivotGrid.UIAElementInvoke(const AId: Integer);
 begin
   if AId < CUIA_PIVOT_CELL then
   begin
@@ -2608,7 +2608,7 @@ begin
   DrillThroughAt(LRow, LCol);
 end;
 
-procedure TSCPivotGrid.UIAElementSelect(const AId: Integer);
+procedure TPivotGrid.UIAElementSelect(const AId: Integer);
 begin
   if AId < CUIA_PIVOT_CELL then
   begin
@@ -2627,7 +2627,7 @@ begin
   SetSelectedCell(LRow, LCol);
 end;
 
-procedure TSCPivotGrid.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TPivotGrid.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   { 대역 하한만 보고 큰 값부터 캐스케이드로 내려가면, 대역이 겹치는 상황(상수를 잘못
     바꾸는 등)에서 행 헤더 Id 가 열 헤더로 오판되는 사고가 조용히 재발할 수 있다
@@ -2663,44 +2663,44 @@ begin
   end;
 end;
 
-function TSCPivotGrid.UIASelected: Boolean;
+function TPivotGrid.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCPivotGrid.UIASelectSelf;
+procedure TPivotGrid.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님.
 end;
 
-procedure TSCPivotGrid.UIAElementToggle(const AId: Integer);
+procedure TPivotGrid.UIAElementToggle(const AId: Integer);
 begin
   // 체크박스형 요소 없음 — 무동작.
 end;
 
-function TSCPivotGrid.UIARange: TSCUIARange;
+function TPivotGrid.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCPivotGrid.UIARangeSetValue(const AValue: Double);
+procedure TPivotGrid.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCPivotGrid.UIAExpanded: Boolean;
+function TPivotGrid.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCPivotGrid.UIAExpandSelf(const AExpand: Boolean);
+procedure TPivotGrid.UIAExpandSelf(const AExpand: Boolean);
 begin
   // ExpandCollapse 패턴 미지원 — 무동작.
 end;
 {$ENDREGION}
 
-{$REGION 'TSCPivotExportSource'}
-constructor TSCPivotExportSource.Create(AGrid: TSCPivotGrid);
+{$REGION 'TPivotExportSource'}
+constructor TPivotExportSource.Create(AGrid: TPivotGrid);
 begin
   inherited Create;
 
@@ -2739,52 +2739,52 @@ begin
   end;
 end;
 
-function TSCPivotExportSource.ColumnCount: Integer;
+function TPivotExportSource.ColumnCount: Integer;
 begin
   Result := Length(FColumnNames);
 end;
 
-function TSCPivotExportSource.ColumnName(AIndex: Integer): string;
+function TPivotExportSource.ColumnName(AIndex: Integer): string;
 begin
   Result := FColumnNames[AIndex];
 end;
 
-function TSCPivotExportSource.ColumnType(AIndex: Integer): TSCExportColType;
+function TPivotExportSource.ColumnType(AIndex: Integer): TSCExportColType;
 begin
   { 값은 이미 서식화된 문자열(천단위 구분·통화 기호 등을 포함할 수 있다)이라 숫자로
-    재해석하면 안 된다 — 전부 텍스트로 내보낸다(TSCGridExportSource 와 동일한 관례). }
+    재해석하면 안 된다 — 전부 텍스트로 내보낸다(TGridExportSource 와 동일한 관례). }
   Result := ectText;
 end;
 
-function TSCPivotExportSource.IsNull(AIndex: Integer): Boolean;
+function TPivotExportSource.IsNull(AIndex: Integer): Boolean;
 begin
   Result := FRows[FCursor][AIndex] = '';
 end;
 
-function TSCPivotExportSource.MoveNext: Boolean;
+function TPivotExportSource.MoveNext: Boolean;
 begin
   Inc(FCursor);
   Result := FCursor < Length(FRows);
 end;
 
-procedure TSCPivotExportSource.Reset;
+procedure TPivotExportSource.Reset;
 begin
   FCursor := -1;
 end;
 
-function TSCPivotExportSource.Value(AIndex: Integer): string;
+function TPivotExportSource.Value(AIndex: Integer): string;
 begin
   Result := FRows[FCursor][AIndex];
 end;
 {$ENDREGION}
 
-{$REGION 'TSCPivotGrid (새로 고침·내보내기)'}
-function TSCPivotGrid.CanView(ACommand: TSCViewCommand): Boolean;
+{$REGION 'TPivotGrid (새로 고침·내보내기)'}
+function TPivotGrid.CanView(ACommand: TViewCommand): Boolean;
 begin
   Result := ACommand = vwRefresh;
 end;
 
-procedure TSCPivotGrid.ExecuteView(ACommand: TSCViewCommand);
+procedure TPivotGrid.ExecuteView(ACommand: TViewCommand);
 begin
   if ACommand = vwRefresh then
   begin
@@ -2792,12 +2792,12 @@ begin
   end;
 end;
 
-function TSCPivotGrid.CanExport(AFormat: TSCExportFormat): Boolean;
+function TPivotGrid.CanExport(AFormat: TExportFormat): Boolean;
 begin
   Result := AFormat in [exCsv, exHtml, exXlsx];
 end;
 
-procedure TSCPivotGrid.ExportFile(AFormat: TSCExportFormat; const AFileName: string);
+procedure TPivotGrid.ExportFile(AFormat: TExportFormat; const AFileName: string);
 begin
   case AFormat of
     exCsv:

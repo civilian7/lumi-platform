@@ -1,10 +1,10 @@
 ﻿/// <summary>
 ///   폼 클래스 계층.
 ///   TSCCustomForm: 테마/DWM 공통 베이스 (캡션바 없음, 중립).
-///   TSCFramelessForm: frameless 캡션바(TSCCaptionBar) + DWM frameless 확장.
+///   TFramelessForm: frameless 캡션바(TCaptionBar) + DWM frameless 확장.
 ///   TSCForm: OS 표준 캡션/테두리 메인 윈도우 (TSCCustomForm 직접 파생,
 ///            WMNCCalcSize 로 클라이언트 분리, 디자이너 친화).
-///   TSCDialog: 모달 다이얼로그용 (리사이즈 없음, 모달 z-order).
+///   TDialog: 모달 다이얼로그용 (리사이즈 없음, 모달 z-order).
 /// </summary>
 unit SCForm;
 
@@ -52,17 +52,17 @@ const
 
 type
   /// <summary>설정 팝업에 포함할 섹션 종류.</summary>
-  TSCCaptionSettingsSection = (
+  TCaptionSettingsSection = (
     cssThemes,
     cssLanguages,
     cssSettings
   );
   /// <summary>설정 팝업 섹션 집합.</summary>
-  TSCCaptionSettingsSections = set of TSCCaptionSettingsSection;
+  TCaptionSettingsSections = set of TCaptionSettingsSection;
 
   /// <summary>
   ///   프레임리스 커스텀 폼 베이스. DWM 통합, 테마를 제공합니다.
-  ///   캡션바/frameless 인프라는 TSCFramelessForm 이 담당합니다.
+  ///   캡션바/frameless 인프라는 TFramelessForm 이 담당합니다.
   ///   직접 인스턴스화하지 말고 TSCForm 또는 TSCDialog를 사용하세요.
   /// </summary>
   TSCCustomForm = class(TForm, ILanguage, IThemeObserver, ISCLinkable, ISCStyleScope,
@@ -86,11 +86,11 @@ type
     FBorderBrushColor: COLORREF;
     FCaptionBarHeight: Integer;
     FCaptionLanguage: string;
-    FCaptionSettingsSections: TSCCaptionSettingsSections;
+    FCaptionSettingsSections: TCaptionSettingsSections;
     FCaptionThemeNames: TArray<string>;
-    FCommands: TSCCommandManager;
+    FCommands: TCommandManager;
     FZoomPercent: Integer;   { 앱 레벨 확대/축소(100=기본) }
-    FDensity: TSCDensity;
+    FDensity: TDensity;
     FDispatcher: TSCLinkDispatcher;
     FEnterMovesFocus: Boolean;
     FErrorCode: Integer;
@@ -102,27 +102,27 @@ type
     FPositionKey: string;
     FRequest: SCValue.ISCValue;
     FResponse: SCValue.ISCValue;
-    FScopeSheet: TSCStyleSheet;
+    FScopeSheet: TStyleSheet;
     FScopeStyleGen: Integer;
     FStyleClass: string;
     FStyleSheetText: string;
     FUpdateCount: Integer;
-    FValidator: TSCValidator;
+    FValidator: TValidator;
 
-    FCaptionButtons: TSCCaptionButtonItems;
+    FCaptionButtons: TCaptionButtonItems;
 
     FOnCaptionLanguage: TProc<string>;
     FOnCaptionSettings: TNotifyEvent;
 
     function  GetActiveSCControl: TSCCustomControl;
-    procedure HostButtonClick(Sender: TObject; AItem: TSCCaptionButtonItem);
+    procedure HostButtonClick(Sender: TObject; AItem: TCaptionButtonItem);
     procedure SetActiveSCControl(AValue: TSCCustomControl);
-    procedure SetCaptionButtons(AValue: TSCCaptionButtonItems);
-    procedure SetDensity(const AValue: TSCDensity);
-    function  GetValidator: TSCValidator;
+    procedure SetCaptionButtons(AValue: TCaptionButtonItems);
+    procedure SetDensity(const AValue: TDensity);
+    function  GetValidator: TValidator;
     procedure SetStyleClass(const AValue: string);
     procedure SetStyleSheet(const AValue: string);
-    function  ScopeStyleSheet: TSCStyleSheet;
+    function  ScopeStyleSheet: TStyleSheet;
     function  ScopeStyleGen: Integer;
     function  GetGroupName: string;
     function  GetLinkName: string;
@@ -197,7 +197,7 @@ type
     function  ResolvedStyle(AState: TSCStyleState = ssNormal): TSCStyle;
     /// <summary>
     ///   폼 프레임 자체가 아니라 그 안의 하위 요소(부분)를 대상으로 캐스케이드를 해석합니다
-    ///   (예: <c>TSCDialog::caption</c> — OS 네이티브 캡션바 색). 컨트롤 쪽
+    ///   (예: <c>TDialog::caption</c> — OS 네이티브 캡션바 색). 컨트롤 쪽
     ///   <c>TSCCustomControl.ResolvedPartStyle</c> 과 같은 개념이며, 폼은 인스턴스 수가
     ///   적어(Paint 핫패스가 아니다) 별도 캐시 없이 매 호출 해석한다.
     /// </summary>
@@ -249,7 +249,7 @@ type
     ///   (예: <c>SCShellLogin.Caption</c> 의 아바타 카드 팝업)도 폼이 메뉴를 띄우는 <b>바로 그
     ///   자리</b>를 써야 둘이 어긋나지 않는다.
     /// </remarks>
-    function  TryCaptionButtonScreenPos(AItem: TSCCaptionButtonItem; out APos: TPoint): Boolean; virtual;
+    function  TryCaptionButtonScreenPos(AItem: TCaptionButtonItem; out APos: TPoint): Boolean; virtual;
 
     /// <summary>자식 컨트롤을 만들어 이 폼에 얹는다.</summary>
     /// <param name="AName">
@@ -262,7 +262,7 @@ type
     /// <param name="AW">폭. 96DPI 기준 논리값.</param>
     /// <param name="AH">높이. 96DPI 기준 논리값.</param>
     /// <returns>만들어진 컨트롤.</returns>
-    /// <exception cref="SCBase.ESCControlError">
+    /// <exception cref="SCBase.EControlError">
     ///   <c>AText</c> 를 넘겼는데 그 컨트롤이 글자를 받지 않는 경우.
     /// </exception>
     /// <remarks>
@@ -306,7 +306,7 @@ type
     /// <returns>현재 DPI 의 픽셀 값.</returns>
     function  Sc(AValue: Single): Single; overload;
     /// <summary>ISCDensityScope — 이 폼이 지정한 밀도.</summary>
-    function  ScopeDensity: TSCDensity;
+    function  ScopeDensity: TDensity;
 
     /// <summary>
     ///   폼에 포커스를 준다. <b>포커스를 받을 수 없는 상태(숨김·비활성)면 조용히 넘어간다</b> —
@@ -452,7 +452,7 @@ type
     /// <summary>
     ///   폼 캡션바 커스텀 버튼 컬렉션. BuildFramelessUI 이후 캡션바에 자동 주입됩니다.
     /// </summary>
-    property CaptionButtons: TSCCaptionButtonItems read FCaptionButtons write SetCaptionButtons;
+    property CaptionButtons: TCaptionButtonItems read FCaptionButtons write SetCaptionButtons;
     /// <summary>
     ///   caSettings 팝업의 테마 목록에 낼 이름. 비워 두면(기본) 등록된 테마를 전부 냅니다.
     /// </summary>
@@ -472,12 +472,12 @@ type
     ///   두 생성 경로(<c>Create</c>·<c>CreateNew</c>) 모두 만든다. 주의: 한쪽에서만 만들면 코드로 지은
     ///   (<c>CreateNew</c>) 폼에서는 <b>nil</b> 이 되어, 그 폼에 명령을 붙이는 쪽이 AV 로 죽는다.
     /// </remarks>
-    property Commands: TSCCommandManager read FCommands;
+    property Commands: TCommandManager read FCommands;
 
-    { ISCCommandScope — 이 폼의 명령 스코프를 노출한다. TSCCommandAction 이 Owner 사슬을
+    { ISCCommandScope — 이 폼의 명령 스코프를 노출한다. TCommandAction 이 Owner 사슬을
       거슬러 올라가며 이것을 찾아 <b>폼별 명령을 전역보다 먼저</b> 해석한다. }
     /// <summary>명령 액션이 전역 명령보다 이 폼의 명령을 먼저 찾도록 폼 전용 명령 매니저를 반환한다.</summary>
-    function CommandScope: TSCCommandManager;
+    function CommandScope: TCommandManager;
     /// <summary>커스텀 캡션바의 초기 높이와 창을 끌 수 있는 영역을 정하는 데 쓰는 높이 값.</summary>
     /// <remarks>주의: 캡션바가 만들어진 뒤 이 값을 바꾸면 표시 높이가 그대로여서 드래그 영역과 어긋날 수 있다.</remarks>
     property CaptionBarHeight: Integer read FCaptionBarHeight write FCaptionBarHeight;
@@ -507,14 +507,14 @@ type
     /// <summary>이 폼의 응답 파라미터 백.</summary>
     property Response: SCValue.ISCValue read FResponse;
     /// <summary>폼 입력 검증기. 최초 접근 시 생성되며 폼과 함께 해제됩니다.</summary>
-    property Validator: TSCValidator read GetValidator;
+    property Validator: TValidator read GetValidator;
 
     /// <summary>
     ///   캡션 커스텀 버튼 클릭 동작을 처리합니다. Action 값에 따라
     ///   caCustom(OnClick)/caDropdown(팝업)/caSettings(OnCaptionSettings)/caStayOnTop(토글)을 분기합니다.
     /// </summary>
     /// <param name="AItem">클릭된 버튼 항목. nil 이면 아무 동작도 하지 않습니다.</param>
-    procedure DispatchCaptionButton(AItem: TSCCaptionButtonItem);
+    procedure DispatchCaptionButton(AItem: TCaptionButtonItem);
 
     /// <summary>키보드 포커스를 받을 SC 컨트롤. 창이 뜨기 전에 지정해도 된다.</summary>
     /// <remarks>
@@ -559,14 +559,14 @@ type
     /// <summary>
     ///   캡션바 설정 단추 팝업에 낼 절 — 테마·언어·환경설정. 기본은 셋 다. 빼면 그 절이 팝업에 나오지 않는다.
     /// </summary>
-    property CaptionSettingsSections: TSCCaptionSettingsSections read FCaptionSettingsSections write FCaptionSettingsSections
+    property CaptionSettingsSections: TCaptionSettingsSections read FCaptionSettingsSections write FCaptionSettingsSections
       default [cssThemes, cssLanguages, cssSettings];
 
     /// <summary>
     ///   이 폼(과 자식)의 밀도. <c>cdDefault</c> 면 부모 스코프나 전역을 따른다.
     ///   폼에 지정하면 그 안의 입력 컨트롤이 전부 따라온다.
     /// </summary>
-    property Density: TSCDensity read FDensity write SetDensity default cdDefault;
+    property Density: TDensity read FDensity write SetDensity default cdDefault;
 
     /// <summary>
     ///   True 면 Enter 가 Tab 처럼 다음 칸으로 포커스를 옮기고, Shift+Enter 는 이전 칸으로 간다.
@@ -585,7 +585,7 @@ type
     property GroupName: string read GetGroupName write SetGroupName;
     /// <summary>
     ///   CSS-like 스타일 클래스명. 폼 box(배경/테두리/모서리) 와 캐션바에 적용됩니다.
-    ///   캐션바로 전파되어 TSCCaptionBar.&lt;class&gt; 셀렉터로 캐션을 제어합니다.
+    ///   캐션바로 전파되어 TCaptionBar.&lt;class&gt; 셀렉터로 캐션을 제어합니다.
     ///   빈 문자열이면 기존 Theme 기반 렌더와 동일합니다.
     /// </summary>
     property StyleClass: string read FStyleClass write SetStyleClass;
@@ -596,11 +596,11 @@ type
     property StyleSheet: string read FStyleSheetText write SetStyleSheet;
   end;
 
-  /// <summary>frameless 메인 윈도우 베이스 — 가짜 캡션바(TSCCaptionBar) + 콘텐츠 패널 +
-  ///   DWM frameless 확장을 제공합니다. TSCForm 및 그 파생(TSCMainForm 포함)의 공통 베이스.</summary>
-  TSCFramelessForm = class(TSCCustomForm)
+  /// <summary>frameless 메인 윈도우 베이스 — 가짜 캡션바(TCaptionBar) + 콘텐츠 패널 +
+  ///   DWM frameless 확장을 제공합니다. TSCForm 및 그 파생(TMainForm 포함)의 공통 베이스.</summary>
+  TFramelessForm = class(TSCCustomForm)
   private
-    FCaptionBar: TSCCaptionBar;
+    FCaptionBar: TCaptionBar;
     FResizeBorder: Integer;
 
     /// <summary>크기를 바꿀 수 있는 창인가 — 그런 창만 좌·우·아래에 보이지 않는 크기 조절 테두리를 둔다(WMNCCalcSize).</summary>
@@ -625,9 +625,9 @@ type
     /// <param name="AItem">팝업을 띄울 캡션 단추.</param>
     /// <param name="APos">구한 화면 좌표. 캡션바가 없으면 <c>(0, 0)</c>.</param>
     /// <returns>캡션바가 있으면 <c>True</c>, 없으면 <c>False</c>.</returns>
-    function  TryCaptionButtonScreenPos(AItem: TSCCaptionButtonItem; out APos: TPoint): Boolean; override;
+    function  TryCaptionButtonScreenPos(AItem: TCaptionButtonItem; out APos: TPoint): Boolean; override;
     /// <summary>폼 위쪽에 제목과 창 제어 단추, 커스텀 단추를 표시하는 컨트롤.</summary>
-    property CaptionBar: TSCCaptionBar read FCaptionBar;
+    property CaptionBar: TCaptionBar read FCaptionBar;
   end;
 
   /// <summary>
@@ -639,9 +639,9 @@ type
   ///   주의: 커스텀 캡션 버튼(CaptionButtons)은 <b>표시할 수 없다</b>. NC 영역에 D2D 로
   ///   캡션을 그려도 Win11 DWM immersive 캡션이 그 위를 불투명하게 덮어 아무것도 보이지
   ///   않고, DWMNCRP_DISABLED 로 보이게 하면 그 대가로 모던 프레임(그림자·둥근모서리·
-  ///   시스템버튼) 전체가 클래식으로 깨진다. 캡션 버튼·캡션 병합이 필요한 폼은 <see cref="TSCFramelessForm"/>
-  ///   (클라이언트 영역 캡션바) 또는 TSCMainForm 을 조상으로 잡는다 —
-  ///   TSCRibbonCaptionForm 이 같은 이유로 그렇게 한다.
+  ///   시스템버튼) 전체가 클래식으로 깨진다. 캡션 버튼·캡션 병합이 필요한 폼은 <see cref="TFramelessForm"/>
+  ///   (클라이언트 영역 캡션바) 또는 TMainForm 을 조상으로 잡는다 —
+  ///   TRibbonCaptionForm 이 같은 이유로 그렇게 한다.
   /// </remarks>
   TSCForm = class(TSCCustomForm, ISCEmbeddable)
   private
@@ -690,7 +690,7 @@ type
   ///   통과하고 아무 일도 일어나지 않으므로, 적어 두면 <b>읽는 사람만 속인다</b>.
   ///   <para>크기가 바뀌어야 하는 창이면 <see cref="TSCForm"/> 를 쓴다.</para>
   /// </remarks>
-  TSCDialog = class(TSCCustomForm)
+  TDialog = class(TSCCustomForm)
   private
     /// <summary>
     ///   <c>CreateParams</c> 가 스스로 고른 <c>PopupParent</c>. 부른 쪽이 지정한 값과 가르는 데만 쓴다
@@ -824,13 +824,13 @@ procedure SCApplyVisualTabOrder(AParent: TWinControl; ARecursive: Boolean = True
 /// </remarks>
 function SCWorkspaceToScreen(const ARect, AWork, AMonitor: TRect): TRect;
 
-/// <summary>위에 모달 다이얼로그(TSCDialog)가 떠 있는 동안 True 를 반환합니다.
+/// <summary>위에 모달 다이얼로그(TDialog)가 떠 있는 동안 True 를 반환합니다.
 ///   메인 폼의 NC(테두리/캡션) 활성화 깜빡임 가드에서 사용합니다.</summary>
 function HasActiveModalDialog: Boolean;
 
 type
   /// <summary>대화상자의 주인으로 삼을 「사용자가 지금 일하는 창」을 고르는 손. 고를 것이 없으면 <c>nil</c>.</summary>
-  TSCActiveHostWindowFunc = function: TCustomForm;
+  TActiveHostWindowFunc = function: TCustomForm;
 
 /// <summary>
 ///   기본 호스트 창 — 활성 폼을 품은 <b>최상위</b> 폼. 모달 창·팝업·감춰진 창이거나 활성 폼이 없으면 <c>Application.MainForm</c>.
@@ -859,7 +859,7 @@ var
   ///   호스트 창을 고르는 손. 기본은 <see cref="SCDefaultActiveHostWindow"/>. 창을 여럿 거느리는 셸은 제 「지금 창」을 돌려주는
   ///   함수로 갈아 끼운다. <c>nil</c> 이면 메인 폼이다.
   /// </summary>
-  SCActiveHostWindow: TSCActiveHostWindowFunc = SCDefaultActiveHostWindow;
+  SCActiveHostWindow: TActiveHostWindowFunc = SCDefaultActiveHostWindow;
   /// <summary>
   ///   True(기본)면 주인 없는 대화상자가 <see cref="SCDialogOwner"/> 의 호스트 창을 따른다. False 면 종전대로
   ///   <c>Screen.ActiveForm</c> → <c>Application.MainForm</c> 이다.
@@ -871,7 +871,7 @@ resourcestring
   SFormAccMoreItemsFormat = ' 외 %d개';
   SFormAccValueNo = '아니오';
   SFormAccValueEmpty = '비어 있음';
-  SFormCaptionButtonsUnsupportedFormat = 'TSCForm(%s) 은 OS 캡션이라 CaptionButtons 를 표시할 수 없습니다 — TSCFramelessForm/TSCMainForm 을 조상으로 쓰십시오.';
+  SFormCaptionButtonsUnsupportedFormat = 'TSCForm(%s) 은 OS 캡션이라 CaptionButtons 를 표시할 수 없습니다 — TFramelessForm/TMainForm 을 조상으로 쓰십시오.';
 
 implementation
 
@@ -1098,7 +1098,7 @@ begin
   end;
 
   // 팝업(드롭다운·테마 고르기)은 일하는 창이 아니다 — 그 위에 대화상자를 세우면 팝업이 닫히며 주인을 잃는다.
-  if Assigned(LForm) and LForm.Visible and not (fsModal in LForm.FormState) and not (LForm is TSCPopupControl) then
+  if Assigned(LForm) and LForm.Visible and not (fsModal in LForm.FormState) and not (LForm is TPopupControl) then
   begin
     Exit(LForm);
   end;
@@ -1231,17 +1231,17 @@ end;
 constructor TSCCustomForm.Create(AOwner: TComponent);
 begin
   inherited;
-  FCommands := TSCCommandManager.Create(Self);
+  FCommands := TCommandManager.Create(Self);
   // .dfm 을 읽은 뒤라 재정의가 컴포넌트를 만져도 된다. CreateNew 경로는 AfterConstruction 에서 부른다.
   FCommandsCreated := True;
   CreateCommands;
 end;
 
-function TSCCustomForm.GetValidator: TSCValidator;
+function TSCCustomForm.GetValidator: TValidator;
 begin
   if FValidator = nil then
   begin
-    FValidator := TSCValidator.Create;
+    FValidator := TValidator.Create;
   end;
 
   Result := FValidator;
@@ -1287,7 +1287,7 @@ begin
     CreateCommands(가상)는 여기서 부르지 않는다 — 파생 생성자가 필드를 채우기 <앞>이다. AfterConstruction 이 부른다. }
   if not Assigned(FCommands) then
   begin
-    FCommands := TSCCommandManager.Create(Self);
+    FCommands := TCommandManager.Create(Self);
   end;
 end;
 
@@ -1399,7 +1399,7 @@ begin
   Result := SCScale(AValue, FCurrentPPI);
 end;
 
-function TSCCustomForm.ScopeDensity: TSCDensity;
+function TSCCustomForm.ScopeDensity: TDensity;
 begin
   Result := FDensity;
 end;
@@ -1418,7 +1418,7 @@ begin
   inherited SetFocus;
 end;
 
-procedure TSCCustomForm.SetDensity(const AValue: TSCDensity);
+procedure TSCCustomForm.SetDensity(const AValue: TDensity);
 begin
   if FDensity = AValue then
   begin
@@ -1623,7 +1623,7 @@ begin
   KeyPreview := True;
   Position := poDesigned;
   { 폼 자체 스크롤 안 함 — 시스템 스크롤바 번쩍임 차단(CreateParams WS_SCROLL 제거와 함께).
-    스크롤이 필요한 콘텐츠는 자식 TSCScrollBox 가 담당. }
+    스크롤이 필요한 콘텐츠는 자식 TScrollBox 가 담당. }
   AutoScroll := False;
   FCaptionBarHeight := CAPTION_BAR_H_DEFAULT;
   FZoomPercent := 100;
@@ -1640,7 +1640,7 @@ begin
   { 커스텀 버튼 컬렉션 — frameless BuildFramelessUI 또는 OS NC 렌더가 주입/렌더 }
   if FCaptionButtons = nil then
   begin
-    FCaptionButtons := TSCCaptionButtonItems.Create(Self);
+    FCaptionButtons := TCaptionButtonItems.Create(Self);
   end;
 
   { 링크 통신 초기화 — 명령 디스패처/요청·응답 백 + 전역 레지스트리 등록 }
@@ -1658,7 +1658,7 @@ begin
   FDispatcher.Add(ACommand, AProc);
 end;
 
-procedure TSCCustomForm.DispatchCaptionButton(AItem: TSCCaptionButtonItem);
+procedure TSCCustomForm.DispatchCaptionButton(AItem: TCaptionButtonItem);
 begin
   if AItem = nil then
   begin
@@ -1710,7 +1710,7 @@ begin
         end;
 
         var LActionClicked: Boolean;
-        TSCThemeSelector.Execute(LPt.X, LPt.Y, LActionClicked, LActionCaption, FCaptionThemeNames,
+        TThemeSelector.Execute(LPt.X, LPt.Y, LActionClicked, LActionCaption, FCaptionThemeNames,
           cssLanguages in FCaptionSettingsSections, FOnCaptionLanguage, FCaptionLanguage,
           cssThemes in FCaptionSettingsSections);
 
@@ -1737,7 +1737,7 @@ begin
   end;
 end;
 
-function TSCCustomForm.TryCaptionButtonScreenPos(AItem: TSCCaptionButtonItem; out APos: TPoint): Boolean;
+function TSCCustomForm.TryCaptionButtonScreenPos(AItem: TCaptionButtonItem; out APos: TPoint): Boolean;
 begin
   { 기본: 캡션 버튼 미지원(파생이 override). }
   APos := Point(0, 0);
@@ -2043,11 +2043,11 @@ begin
   // 런타임에는 호출되지 않아 회귀가 없다.
   if csDesigning in ComponentState then
   begin
-    TSCStyleManager.Instance.EnsureDesignLoaded;
+    TStyleManager.Instance.EnsureDesignLoaded;
   end;
 
   // 폼 자신의 box 도 폼-로컬 시트를 전역 위에 캐스케이드(is-a — 서브 다이얼로그에도 적용)
-  Result := TSCStyleManager.Instance.Resolve(ClassType, FStyleClass, AState,
+  Result := TStyleManager.Instance.Resolve(ClassType, FStyleClass, AState,
     FScopeSheet, FScopeStyleGen);
 end;
 
@@ -2056,10 +2056,10 @@ begin
   // 디자인 시점 1회 로드 — ResolvedStyle 과 동일 이유(위 참조).
   if csDesigning in ComponentState then
   begin
-    TSCStyleManager.Instance.EnsureDesignLoaded;
+    TStyleManager.Instance.EnsureDesignLoaded;
   end;
 
-  Result := TSCStyleManager.Instance.Resolve(ClassType, FStyleClass, AState,
+  Result := TStyleManager.Instance.Resolve(ClassType, FStyleClass, AState,
     FScopeSheet, FScopeStyleGen, APart);
 end;
 
@@ -2068,7 +2068,7 @@ begin
   Result := FScopeStyleGen;
 end;
 
-function TSCCustomForm.ScopeStyleSheet: TSCStyleSheet;
+function TSCCustomForm.ScopeStyleSheet: TStyleSheet;
 begin
   Result := FScopeSheet;
 end;
@@ -2101,7 +2101,7 @@ begin
   begin
     if FScopeSheet = nil then
     begin
-      FScopeSheet := TSCStyleSheet.Create;
+      FScopeSheet := TStyleSheet.Create;
     end;
 
     FScopeSheet.Parse(AValue);
@@ -2137,7 +2137,7 @@ begin
 
   FStyleClass := AValue;
 
-  { 캐션바로 전파 → TSCCaptionBar.<class> 셀렉터로 캐션 제어 }
+  { 캐션바로 전파 → TCaptionBar.<class> 셀렉터로 캐션 제어 }
   SetCaptionStyleClass(AValue);
 
   { 콘텐츠 패널이 준비된 뒤에만 테마 재적용 — 빌드 전이면 ApplyFormTheme 에서 스킵 }
@@ -2160,7 +2160,7 @@ begin
   inherited;
   { 리사이즈 시 자식 영역을 부모가 다시 칠하지 않도록 — 흰색 깜빡임 방지.
     자식 컨트롤이 자기 영역을 책임지고 그리므로 부모(폼)는 가려진 영역 스킵. }
-  { 시스템 스크롤바 차단 — 폼은 자체 스크롤하지 않는다(콘텐츠 스크롤은 자식 TSCScrollBox 담당).
+  { 시스템 스크롤바 차단 — 폼은 자체 스크롤하지 않는다(콘텐츠 스크롤은 자식 TScrollBox 담당).
     AutoScroll:=False(InitializeNewForm) 와 함께 WS_HSCROLL/WS_VSCROLL 을 제거해
     리사이즈 중 Realign 이 토글하는 두꺼운 시스템 스크롤바 번쩍임을 원천 제거한다. }
   Params.Style := (Params.Style or WS_CLIPCHILDREN) and not (WS_HSCROLL or WS_VSCROLL);
@@ -2305,7 +2305,7 @@ begin
   ApplyFormTheme;
 end;
 
-function TSCCustomForm.CommandScope: TSCCommandManager;
+function TSCCustomForm.CommandScope: TCommandManager;
 begin
   Result := FCommands;
 end;
@@ -2634,7 +2634,7 @@ begin
   TSCSettings.Instance.SetStr('app', 'theme', System.StrUtils.IfThen(IsDarkTheme, 'dark', 'light'));
 end;
 
-procedure TSCCustomForm.HostButtonClick(Sender: TObject; AItem: TSCCaptionButtonItem);
+procedure TSCCustomForm.HostButtonClick(Sender: TObject; AItem: TCaptionButtonItem);
 begin
   DispatchCaptionButton(AItem);
 end;
@@ -2644,7 +2644,7 @@ begin
   { 서브클래스에서 override }
 end;
 
-procedure TSCCustomForm.SetCaptionButtons(AValue: TSCCaptionButtonItems);
+procedure TSCCustomForm.SetCaptionButtons(AValue: TCaptionButtonItems);
 begin
   // Assign 은 기존 아이템을 해제·재생성한다. 그 아이템을 가리키던 파생 클래스의 NC 캐시를
   // 먼저 무효화하도록 훅을 호출한다(안 하면 다음 NC 마우스 이벤트가 freed 아이템 역참조 → UAF).
@@ -2659,8 +2659,8 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCFramelessForm'}
-procedure TSCFramelessForm.InitializeNewForm;
+{$REGION 'TFramelessForm'}
+procedure TFramelessForm.InitializeNewForm;
 begin
   inherited;
   Position := poScreenCenter;
@@ -2684,7 +2684,7 @@ begin
     end;
 end;
 
-procedure TSCFramelessForm.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TFramelessForm.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   { frameless 자체 메트릭(리사이즈 밴드·캡션바 높이 논리값)을 DPI 배율로 재계산한 뒤
     inherited 가 자식 컨트롤(캡션바 Height 포함)을 스케일한다. WMNCHitTest 의 리사이즈/
@@ -2696,13 +2696,13 @@ begin
   inherited;
 end;
 
-procedure TSCFramelessForm.CreateWnd;
+procedure TFramelessForm.CreateWnd;
 begin
   inherited;
   SetupFrameless;
 end;
 
-procedure TSCFramelessForm.SetupFrameless;
+procedure TFramelessForm.SetupFrameless;
 var
   LMargins: TDwmMargins;
 begin
@@ -2733,13 +2733,13 @@ begin
   ApplyDwmTheme;
 end;
 
-procedure TSCFramelessForm.BuildFramelessUI(AResizeBorder: Integer);
+procedure TFramelessForm.BuildFramelessUI(AResizeBorder: Integer);
 begin
   if FPanelMain <> nil then
     Exit;
 
   { 캡션바 — 1px 마진으로 폼 배경(=테두리색) 노출 }
-  FCaptionBar := TSCCaptionBar.Create(Self);
+  FCaptionBar := TCaptionBar.Create(Self);
   FCaptionBar.Parent := Self;
   FCaptionBar.Align := alTop;
   FCaptionBar.AlignWithMargins := True;
@@ -2767,7 +2767,7 @@ begin
   FPanelMain.Margins.SetBounds(1, 0, 1, 1);
 end;
 
-procedure TSCFramelessForm.UpdateFrameMargins;
+procedure TFramelessForm.UpdateFrameMargins;
 begin
   if ContentPanel = nil then
     Exit;
@@ -2809,7 +2809,7 @@ begin
   ContentPanel.Margins.SetBounds(1, 0, 1, 1);
 end;
 
-function TSCFramelessForm.TryCaptionButtonScreenPos(AItem: TSCCaptionButtonItem; out APos: TPoint): Boolean;
+function TFramelessForm.TryCaptionButtonScreenPos(AItem: TCaptionButtonItem; out APos: TPoint): Boolean;
 begin
   APos := Point(0, 0);
   Result := FCaptionBar <> nil;
@@ -2820,7 +2820,7 @@ begin
   end;
 end;
 
-procedure TSCFramelessForm.InvalidateCaptionBar;
+procedure TFramelessForm.InvalidateCaptionBar;
 begin
   if FCaptionBar <> nil then
   begin
@@ -2828,7 +2828,7 @@ begin
   end;
 end;
 
-procedure TSCFramelessForm.SetCaptionStyleClass(const AValue: string);
+procedure TFramelessForm.SetCaptionStyleClass(const AValue: string);
 begin
   if FCaptionBar <> nil then
   begin
@@ -2836,7 +2836,7 @@ begin
   end;
 end;
 
-procedure TSCFramelessForm.WMNCCalcSize(var AMessage: TWMNCCalcSize);
+procedure TFramelessForm.WMNCCalcSize(var AMessage: TWMNCCalcSize);
 var
   LBorder: Integer;
 begin
@@ -2873,14 +2873,14 @@ begin
     inherited;
 end;
 
-function TSCFramelessForm.IsSizableFrame: Boolean;
+function TFramelessForm.IsSizableFrame: Boolean;
 begin
   { 고정 크기 창(bsSingle·bsDialog 따위)은 운영체제가 <b>보이는</b> 얇은 테두리를 그릴 수 있어
     클라이언트가 창 전체다 — 보이지 않는 크기 조절 테두리는 크기를 바꿀 수 있는 창에만 뜻이 있다. }
   Result := BorderStyle in [bsSizeable, bsSizeToolWin];
 end;
 
-procedure TSCFramelessForm.CMTextChanged(var AMessage: TMessage);
+procedure TFramelessForm.CMTextChanged(var AMessage: TMessage);
 begin
   inherited;
   if FCaptionBar <> nil then
@@ -2889,7 +2889,7 @@ begin
   end;
 end;
 
-procedure TSCFramelessForm.WMActivate(var AMessage: TWMActivate);
+procedure TFramelessForm.WMActivate(var AMessage: TWMActivate);
 begin
   inherited;
   if FCaptionBar <> nil then
@@ -2900,7 +2900,7 @@ begin
   end;
 end;
 
-procedure TSCFramelessForm.WMNCActivate(var AMessage: TWMNCActivate);
+procedure TFramelessForm.WMNCActivate(var AMessage: TWMNCActivate);
 begin
   { 메뉴/팝업이 열린 동안 DWM 이 메인 폼을 inactive 로 다시 그리는 것을 차단.
     팝업이 SetForegroundWindow 로 포커스를 가져갈 때 메인 폼은 WM_NCACTIVATE(FALSE)
@@ -2915,7 +2915,7 @@ begin
   inherited;
 end;
 
-procedure TSCFramelessForm.WMNCHitTest(var AMessage: TWMNCHitTest);
+procedure TFramelessForm.WMNCHitTest(var AMessage: TWMNCHitTest);
 var
   LDefResult: LRESULT;
   LWinRect: TRect;
@@ -2980,7 +2980,7 @@ begin
   AMessage.Result := HTCLIENT;
 end;
 
-procedure TSCFramelessForm.WMSize(var AMessage: TWMSize);
+procedure TFramelessForm.WMSize(var AMessage: TWMSize);
 begin
   inherited;
   UpdateFrameMargins;
@@ -3098,10 +3098,10 @@ end;
 
 procedure TSCForm.WMNCActivate(var AMessage: TWMNCActivate);
 begin
-  { 소유 팝업/메뉴(TSCMenuBar 드롭다운·TSCPopupControl·모달)가 열려 포그라운드를 가져가면
+  { 소유 팝업/메뉴(TMenuBar 드롭다운·TPopupControl·모달)가 열려 포그라운드를 가져가면
     Windows 가 메인 폼에 WM_NCACTIVATE(FALSE) 를 보내고, 기본 처리는 DWM 프레임·캡션을
     inactive(dim) 로 렌더한다. 그 결과 메뉴 여닫이마다 캡션이 밝게/흐리게 깜빡인다.
-    팝업이 살아 있는 동안에는 강제로 active 상태를 유지한다(형제 TSCFramelessForm 과 동일 가드). }
+    팝업이 살아 있는 동안에는 강제로 active 상태를 유지한다(형제 TFramelessForm 과 동일 가드). }
   if (not AMessage.Active) and (HasActivePopup or HasActivePopupControl or HasActiveModalDialog) then
   begin
     AMessage.Active := True;
@@ -3168,8 +3168,8 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDialog'}
-constructor TSCDialog.Create(AOwner: TComponent);
+{$REGION 'TDialog'}
+constructor TDialog.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -3183,7 +3183,7 @@ begin
     남는다 — 그래픽 라벨이 통째로 안 보일 수 있다). }
 end;
 
-constructor TSCDialog.CreateNew(AOwner: TComponent; Dummy: Integer);
+constructor TDialog.CreateNew(AOwner: TComponent; Dummy: Integer);
 begin
   inherited;
 
@@ -3193,7 +3193,7 @@ begin
   ApplyFormTheme;
 end;
 
-procedure TSCDialog.InitializeNewForm;
+procedure TDialog.InitializeNewForm;
 begin
   inherited;
   Visible := False;
@@ -3211,7 +3211,7 @@ begin
   SetContentPadding(FContentPadding);
 end;
 
-procedure TSCDialog.SetContentPadding(AValue: Integer);
+procedure TDialog.SetContentPadding(AValue: Integer);
 begin
   FContentPadding := AValue;
   if ContentPanel <> nil then
@@ -3226,26 +3226,26 @@ begin
   end;
 
   { 주의: <b>푸터에게 알려 준다.</b> 단추 줄은 이 값에 맞춰 좌우 여백을 잡는데
-    (<c>TSCDialogFooter.SideMargin</c>), 푸터는 <c>ContentPanel</c> 의 형제라
+    (<c>TDialogFooter.SideMargin</c>), 푸터는 <c>ContentPanel</c> 의 형제라
     <b>패딩이 바뀐 것을 알 길이 없다</b>. 안 알리면 나중에 값을 바꾼 대화상자에서만
     <b>단추가 본문과 어긋난 채로 남는다</b> — 만들 때 정한 것은 맞는데 바꾼 것만
     안 맞으니 원인을 찾기 어렵다. }
   for var I := 0 to ControlCount - 1 do
   begin
-    if Controls[I] is TSCDialogFooter then
+    if Controls[I] is TDialogFooter then
     begin
-      TSCDialogFooter(Controls[I]).Relayout;
+      TDialogFooter(Controls[I]).Relayout;
     end;
   end;
 end;
 
-procedure TSCDialog.SetTitle(const ATitle: string);
+procedure TDialog.SetTitle(const ATitle: string);
 begin
-  { TSCDialog 는 OS 표준 캡션바를 사용 — Caption 에 반영. }
+  { TDialog 는 OS 표준 캡션바를 사용 — Caption 에 반영. }
   Caption := ATitle;
 end;
 
-procedure TSCDialog.CreateParams(var Params: TCreateParams);
+procedure TDialog.CreateParams(var Params: TCreateParams);
 begin
   { 주의: <c>PopupParent</c> 는 <b>핸들이 없을 때</b>, 여기서 세운다. 대개 핸들은 생성 중(
     <c>CreateControls</c> 의 자식 배치)에 이미 만들어지므로, <c>ShowModal</c> 에서 처음 대입하면
@@ -3301,7 +3301,7 @@ begin
   end;
 end;
 
-procedure TSCDialog.CreateWnd;
+procedure TDialog.CreateWnd;
 begin
   inherited;
   { HWND_TOP으로 z-order 보정 (SWP_SHOWWINDOW 사용하지 않음 — 위치 설정 전 표시 방지) }
@@ -3312,8 +3312,8 @@ begin
   end;
 end;
 
-{ 포커스 가능한 직계 자식을 가진 컨테이너 여부. 복합 컨트롤(TSCButtonEdit/
-  TSCFileEdit 처럼 내부 FEdit 를 자식으로 두는 컨테이너)은 컨테이너 자신이
+{ 포커스 가능한 직계 자식을 가진 컨테이너 여부. 복합 컨트롤(TButtonEdit/
+  TFileEdit 처럼 내부 FEdit 를 자식으로 두는 컨테이너)은 컨테이너 자신이
   TabStop 이어도 실제 입력은 내부 자식이 받는다. TAB 순회에서 컨테이너 자체에
   멈추면 "보이지 않는 정류장"이 생기므로, 자식이 순회되는 컨테이너는 제외한다. }
 function ScHasFocusableChild(const AParent: TWinControl): Boolean;
@@ -3404,7 +3404,7 @@ begin
   inherited;
 end;
 
-procedure TSCDialog.CMDialogKey(var AMsg: TCMDialogKey);
+procedure TDialog.CMDialogKey(var AMsg: TCMDialogKey);
 begin
   if AMsg.CharCode = VK_ESCAPE then
   begin
@@ -3421,7 +3421,7 @@ begin
     inherited;
 end;
 
-procedure TSCDialog.WMStartUp(var AMessage: TMessage);
+procedure TDialog.WMStartUp(var AMessage: TMessage);
 begin
   inherited;  { DoStartUp 실행 }
 
@@ -3440,7 +3440,7 @@ begin
   end;
 end;
 
-function TSCDialog.ResolveHostForm: TCustomForm;
+function TDialog.ResolveHostForm: TCustomForm;
 begin
   { 주의: 고르는 차례: 명시된 HostForm → 이미 지정된 PopupParent → SCDialogOwner(활성 모달 → 호스트 창 → 메인 폼).
     창이 하나뿐인 앱에서는 호스트 창 = 메인 폼이라 메인 폼 가운데에 뜬다. }
@@ -3458,7 +3458,7 @@ begin
   Result := SCDialogOwner(Self);
 end;
 
-function TSCDialog.ShowModal: Integer;
+function TDialog.ShowModal: Integer;
 begin
   { 주의: <b>PopupParent 를 메인 폼으로 <u>덮어쓰지</u> 않는다.</b> 창을 여럿 띄우고
     각 창을 바탕화면 소속으로 두는 앱(MainFormOnTaskBar=False)에서는, 소유된 창이
@@ -3495,7 +3495,7 @@ begin
   end;
 end;
 
-procedure TSCDialog.CenterOnMainForm;
+procedure TDialog.CenterOnMainForm;
 begin
   // 이름만 남긴다 — 부르는 곳이 깨지지 않도록. 동작은 CenterOnHostForm 하나다.
   CenterOnHostForm;
@@ -3526,7 +3526,7 @@ begin
   SendInput(2, LInputs[0], SizeOf(TInput));
 end;
 
-procedure TSCDialog.WMSetCursor(var AMessage: TWMSetCursor);
+procedure TDialog.WMSetCursor(var AMessage: TWMSetCursor);
 begin
   inherited;
 
@@ -3536,7 +3536,7 @@ begin
   end;
 end;
 
-procedure TSCDialog.DoShow;
+procedure TDialog.DoShow;
 begin
   inherited;
 
@@ -3553,7 +3553,7 @@ begin
     SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
 end;
 
-procedure TSCDialog.AlignToHostDpi;
+procedure TDialog.AlignToHostDpi;
 begin
   var LHost := ResolveHostForm;
   if not Assigned(LHost) then
@@ -3594,7 +3594,7 @@ begin
     ClientHeight := MulDiv(LClientH, LTargetPPI, LOldPPI);
   end;
 end;
-procedure TSCDialog.CenterOnHostForm;
+procedure TDialog.CenterOnHostForm;
 begin
   var LHost := ResolveHostForm;
   if (not Assigned(LHost)) or (not LHost.HandleAllocated) then
@@ -3635,7 +3635,7 @@ begin
   Top := LTop;
 end;
 
-procedure TSCDialog.ApplyDwmTheme;
+procedure TDialog.ApplyDwmTheme;
 var
   LDarkMode: BOOL;
   LBorderColor: COLORREF;
@@ -3693,7 +3693,7 @@ function FramelessResizeBand(AForm: TCustomForm): Integer;
 begin
   Result := 0;
 
-  if not (AForm is TSCFramelessForm) then
+  if not (AForm is TFramelessForm) then
   begin
     Exit;
   end;
@@ -3703,12 +3703,12 @@ begin
     Exit;
   end;
 
-  if TSCFramelessForm(AForm).BorderStyle in [bsNone, bsSingle, bsDialog, bsToolWindow] then
+  if TFramelessForm(AForm).BorderStyle in [bsNone, bsSingle, bsDialog, bsToolWindow] then
   begin
     Exit;   // 크기를 바꿀 수 없는 창이면 밴드도 없다
   end;
 
-  Result := TSCFramelessForm(AForm).FResizeBorder;
+  Result := TFramelessForm(AForm).FResizeBorder;
 end;
 
 initialization

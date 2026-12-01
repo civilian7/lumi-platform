@@ -29,11 +29,11 @@ type
   ///   <c>TFieldDataLink</c> 하나를 <see cref="ISCFieldBinding"/> 으로 노출하는 어댑터.
   /// </summary>
   /// <remarks>
-  ///   링크의 <b>수명은 소유자(<c>TSCDbFieldLink</c>)가 관리</b>한다 — 이 어댑터는 참조만
+  ///   링크의 <b>수명은 소유자(<c>TDbFieldLink</c>)가 관리</b>한다 — 이 어댑터는 참조만
   ///   들고 있고 해제하지 않는다. 인터페이스라 참조 카운팅이 도는데, 링크까지 소유하면
   ///   해제 순서가 두 곳에서 정해져 이중 해제가 난다.
   /// </remarks>
-  TSCDataSetFieldBinding = class(TInterfacedObject, ISCFieldBinding)
+  TDataSetFieldBinding = class(TInterfacedObject, ISCFieldBinding)
   private
     FDataLink: TFieldDataLink;
     /// <summary>바인딩된 필드. 미바인딩이면 nil.</summary>
@@ -107,7 +107,7 @@ type
   ///   행이 이미 현재 위치면 움직이지 않는다. 데이터셋의 <c>RecNo</c> 는 1-based 이고
   ///   계약은 0-based 라 여기서 변환한다.
   ///
-  ///   <para>주의: <b>이 어댑터만으로 <c>TSCDbGrid</c> 를 대체할 수 없다.</b> 그리드가 셀을
+  ///   <para>주의: <b>이 어댑터만으로 <c>TDbGrid</c> 를 대체할 수 없다.</b> 그리드가 셀을
   ///   훑으려면 여기 없는 세 가지가 더 필요하다 — (1) 훑는 동안 <c>DisableControls</c>
   ///   (안 걸면 같은 <c>DataSource</c> 에 붙은 편집 컨트롤이 스캔 커서를 따라다닌다),
   ///   (2) 훑은 뒤 <c>RecNo</c> <b>복원</b>(안 하면 마지막으로 그린 행이 "현재 레코드"가
@@ -121,7 +121,7 @@ type
   ///   이, "편집 중에는 다른 행으로 옮기지 않는다"는 <c>EnsureRow</c> 가 맡는다. 셋 다 실제
   ///   버그를 고친 흔적이라 어느 하나라도 빠지면 회귀한다.</para>
   /// </remarks>
-  TSCDataSetCursor = class(TInterfacedObject, ISCDataCursor)
+  TDataSetCursor = class(TInterfacedObject, ISCDataCursor)
   private
     FDataSet: TDataSet;
     /// <summary>스캔 중첩 깊이. 안쪽 <c>EndScan</c> 이 바깥 스캔을 끝내지 않게 한다.</summary>
@@ -192,16 +192,16 @@ type
   ///   <c>TDataSet</c> 의 <b>특정 행·특정 필드</b>에 고정된 쓰기용 바인딩(그리드 셀용).
   /// </summary>
   /// <remarks>
-  ///   주의: <c>TFieldDataLink</c> 를 쓰는 <see cref="TSCDataSetFieldBinding"/> 과 다른 물건이다.
+  ///   주의: <c>TFieldDataLink</c> 를 쓰는 <see cref="TDataSetFieldBinding"/> 과 다른 물건이다.
   ///   그쪽은 <b>현재 레코드를 따라다니는</b> 단일 값 컨트롤용이고, 이쪽은 <b>지정한 행에
   ///   고정</b>된다 — 그리드는 커서가 어디 있든 사용자가 고른 셀을 고쳐야 한다.
   ///
-  ///   <para>값 쓰기는 <b>즉시</b> 필드에 반영한다(<c>TSCDataSetFieldBinding</c> 과 같다).
+  ///   <para>값 쓰기는 <b>즉시</b> 필드에 반영한다(<c>TDataSetFieldBinding</c> 과 같다).
   ///   되돌리기는 데이터셋의 <c>Cancel</c> 이 맡으므로 JSON 소스처럼 보류 값을 둘 이유가 없다.
   ///   <see cref="CommitRecord"/> 는 <b><c>Post</c> 하지 않는다</b> — 셀 하나를 확정하는 것이
   ///   레코드를 확정하는 것은 아니고, 행 이탈 시점을 정하는 것은 그리드의 몫이다.</para>
   /// </remarks>
-  TSCDataSetRowBinding = class(TInterfacedObject, ISCFieldBinding)
+  TDataSetRowBinding = class(TInterfacedObject, ISCFieldBinding)
   private
     FDataSet: TDataSet;
     /// <summary>고정된 0-based 행 번호.</summary>
@@ -275,7 +275,7 @@ type
     /// <summary>이동·편집·삽입·삭제·정렬·필터 기능을 고정 집합으로 돌려준다. 실제 수정 가능 여부는 <see cref="CanModify"/> 로 확인한다.</summary>
     function  Capabilities: TSCDataCapabilities;
     { 데이터셋 경로의 통지는 그리드가 자기 TDataLink 로 받는다 — 여기서 또 보내면
-      한 번의 변화에 두 번 갱신된다(TSCDataSetFieldBinding 과 같은 사정). }
+      한 번의 변화에 두 번 갱신된다(TDataSetFieldBinding 과 같은 사정). }
     /// <summary>관찰자 등록 요청을 무시한다. 그리드는 자체 데이터 링크에서 통지를 받는다.</summary>
     procedure AddObserver(const AObserver: ISCDataObserver);
     /// <summary>관찰자 해제 요청을 무시한다.</summary>
@@ -635,9 +635,9 @@ begin
   end;
 end;
 
-{$REGION 'TSCDataSetCursor'}
+{$REGION 'TDataSetCursor'}
 
-constructor TSCDataSetCursor.Create(ADataSet: TDataSet);
+constructor TDataSetCursor.Create(ADataSet: TDataSet);
 begin
   inherited Create;
 
@@ -645,7 +645,7 @@ begin
   FScanSavedRecNo := -1;
 end;
 
-destructor TSCDataSetCursor.Destroy;
+destructor TDataSetCursor.Destroy;
 begin
   { 주의: 스캔이 열린 채로 해제되면 데이터셋이 영원히 DisableControls 상태로 남는다 —
     화면이 통째로 갱신을 멈추고, 원인이 여기라는 것을 알아내기 어렵다. }
@@ -658,7 +658,7 @@ begin
   inherited;
 end;
 
-function TSCDataSetCursor.FieldAt(AIndex: Integer): TField;
+function TDataSetCursor.FieldAt(AIndex: Integer): TField;
 begin
   if (FDataSet = nil) or (AIndex < 0) or (AIndex >= FDataSet.FieldCount) then
   begin
@@ -668,7 +668,7 @@ begin
   Result := FDataSet.Fields[AIndex];
 end;
 
-function TSCDataSetCursor.EnsureRow(ARecNo: Integer): Boolean;
+function TDataSetCursor.EnsureRow(ARecNo: Integer): Boolean;
 begin
   Result := SCSeekRow(FDataSet, ARecNo);
 
@@ -679,7 +679,7 @@ begin
   end;
 end;
 
-function TSCDataSetCursor.FieldCount: Integer;
+function TDataSetCursor.FieldCount: Integer;
 begin
   if FDataSet = nil then
   begin
@@ -689,7 +689,7 @@ begin
   Result := FDataSet.FieldCount;
 end;
 
-function TSCDataSetCursor.FieldInfo(AIndex: Integer): TSCFieldInfo;
+function TDataSetCursor.FieldInfo(AIndex: Integer): TSCFieldInfo;
 begin
   Result := Default(TSCFieldInfo);
 
@@ -706,7 +706,7 @@ begin
   Result.DisplayLabel := LField.DisplayLabel;
 end;
 
-function TSCDataSetCursor.IndexOfField(const AName: string): Integer;
+function TDataSetCursor.IndexOfField(const AName: string): Integer;
 begin
   Result := -1;
   if FDataSet = nil then
@@ -723,7 +723,7 @@ begin
   end;
 end;
 
-function TSCDataSetCursor.RecordCount: Integer;
+function TDataSetCursor.RecordCount: Integer;
 begin
   if (FDataSet = nil) or not FDataSet.Active then
   begin
@@ -733,7 +733,7 @@ begin
   Result := FDataSet.RecordCount;
 end;
 
-function TSCDataSetCursor.RecNo: Integer;
+function TDataSetCursor.RecNo: Integer;
 begin
   if (FDataSet = nil) or not FDataSet.Active then
   begin
@@ -744,18 +744,18 @@ begin
   Result := SCCurrentRow(FDataSet);
 end;
 
-procedure TSCDataSetCursor.MoveTo(ARecNo: Integer);
+procedure TDataSetCursor.MoveTo(ARecNo: Integer);
 begin
   EnsureRow(ARecNo);
 end;
 
-function TSCDataSetCursor.IsNull(AField: Integer): Boolean;
+function TDataSetCursor.IsNull(AField: Integer): Boolean;
 begin
   var LField := FieldAt(AField);
   Result := (LField = nil) or LField.IsNull;
 end;
 
-function TSCDataSetCursor.GetAsString(AField: Integer): string;
+function TDataSetCursor.GetAsString(AField: Integer): string;
 begin
   var LField := FieldAt(AField);
   if LField = nil then
@@ -774,7 +774,7 @@ begin
   Result := LField.DisplayText;
 end;
 
-function TSCDataSetCursor.GetAsInteger(AField: Integer): Int64;
+function TDataSetCursor.GetAsInteger(AField: Integer): Int64;
 begin
   var LField := FieldAt(AField);
   if (LField = nil) or LField.IsNull then
@@ -785,7 +785,7 @@ begin
   Result := LField.AsLargeInt;
 end;
 
-function TSCDataSetCursor.GetAsFloat(AField: Integer): Double;
+function TDataSetCursor.GetAsFloat(AField: Integer): Double;
 begin
   var LField := FieldAt(AField);
   if (LField = nil) or LField.IsNull then
@@ -796,7 +796,7 @@ begin
   Result := LField.AsFloat;
 end;
 
-function TSCDataSetCursor.GetValue(AField: Integer): Variant;
+function TDataSetCursor.GetValue(AField: Integer): Variant;
 begin
   var LField := FieldAt(AField);
   if LField = nil then
@@ -807,7 +807,7 @@ begin
   Result := LField.Value;
 end;
 
-function TSCDataSetCursor.GetAsStringAt(ARecNo, AField: Integer): string;
+function TDataSetCursor.GetAsStringAt(ARecNo, AField: Integer): string;
 begin
   if not EnsureRow(ARecNo) then
   begin
@@ -817,7 +817,7 @@ begin
   Result := GetAsString(AField);
 end;
 
-function TSCDataSetCursor.IsNullAt(ARecNo, AField: Integer): Boolean;
+function TDataSetCursor.IsNullAt(ARecNo, AField: Integer): Boolean;
 begin
   if not EnsureRow(ARecNo) then
   begin
@@ -827,12 +827,12 @@ begin
   Result := IsNull(AField);
 end;
 
-function TSCDataSetCursor.State: TSCDataState;
+function TDataSetCursor.State: TSCDataState;
 begin
   Result := SCDataSetStateOf(FDataSet);
 end;
 
-procedure TSCDataSetCursor.BeginScan;
+procedure TDataSetCursor.BeginScan;
 begin
   Inc(FScanDepth);
 
@@ -874,7 +874,7 @@ begin
   FDataSet.AfterScroll := nil;
 end;
 
-procedure TSCDataSetCursor.EndScan;
+procedure TDataSetCursor.EndScan;
 begin
   { 짝이 맞지 않는 호출은 무시한다 — 페인트 경로에서 예외를 던질 이유가 없다. }
   if FScanDepth = 0 then
@@ -933,30 +933,30 @@ begin
   FScanSavedRecNo := -1;
 end;
 
-function TSCDataSetCursor.BindFieldAt(ARecNo, AField: Integer): ISCFieldBinding;
+function TDataSetCursor.BindFieldAt(ARecNo, AField: Integer): ISCFieldBinding;
 begin
   { 주의: 매번 새로 만든다 — 하나를 캐시해 대상만 갈아 끼우면 호출자가 들고 있던 참조가
     조용히 다른 셀을 가리킨다. 쓰기는 뜨거운 경로가 아니라 이 할당이 문제되지 않는다. }
-  Result := TSCDataSetRowBinding.Create(FDataSet, ARecNo, AField);
+  Result := TDataSetRowBinding.Create(FDataSet, ARecNo, AField);
 end;
 
-function TSCDataSetCursor.Capabilities: TSCDataCapabilities;
+function TDataSetCursor.Capabilities: TSCDataCapabilities;
 begin
   Result := [dcNavigate, dcEdit, dcInsert, dcDelete, dcSort, dcFilter];
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDataSetFieldBinding'}
+{$REGION 'TDataSetFieldBinding'}
 
-constructor TSCDataSetFieldBinding.Create(ADataLink: TFieldDataLink);
+constructor TDataSetFieldBinding.Create(ADataLink: TFieldDataLink);
 begin
   inherited Create;
 
   FDataLink := ADataLink;
 end;
 
-function TSCDataSetFieldBinding.Field: TField;
+function TDataSetFieldBinding.Field: TField;
 begin
   if FDataLink = nil then
   begin
@@ -966,12 +966,12 @@ begin
   Result := FDataLink.Field;
 end;
 
-function TSCDataSetFieldBinding.IsBound: Boolean;
+function TDataSetFieldBinding.IsBound: Boolean;
 begin
   Result := Field <> nil;
 end;
 
-function TSCDataSetFieldBinding.FieldName: string;
+function TDataSetFieldBinding.FieldName: string;
 begin
   if FDataLink = nil then
   begin
@@ -981,7 +981,7 @@ begin
   Result := FDataLink.FieldName;
 end;
 
-function TSCDataSetFieldBinding.FieldInfo: TSCFieldInfo;
+function TDataSetFieldBinding.FieldInfo: TSCFieldInfo;
 begin
   Result := Default(TSCFieldInfo);
 
@@ -998,7 +998,7 @@ begin
   Result.DisplayLabel := LField.DisplayLabel;
 end;
 
-function TSCDataSetFieldBinding.GetText: string;
+function TDataSetFieldBinding.GetText: string;
 begin
   var LField := Field;
   if LField = nil then
@@ -1017,7 +1017,7 @@ begin
   Result := LField.Text;
 end;
 
-procedure TSCDataSetFieldBinding.SetText(const AValue: string);
+procedure TDataSetFieldBinding.SetText(const AValue: string);
 begin
   var LField := Field;
   if (LField = nil) or not CanModify then
@@ -1034,7 +1034,7 @@ begin
   LField.Text := AValue;
 end;
 
-function TSCDataSetFieldBinding.IsNull: Boolean;
+function TDataSetFieldBinding.IsNull: Boolean;
 begin
   var LField := Field;
   Result := (LField = nil) or LField.IsNull;
@@ -1042,7 +1042,7 @@ end;
 
 { 타입별 접근자 — TField 로 그대로 위임한다. 미바인딩·읽기전용이면 무해한 기본값. }
 
-procedure TSCDataSetFieldBinding.Clear;
+procedure TDataSetFieldBinding.Clear;
 begin
   var LField := Field;
   if (LField <> nil) and CanModify then
@@ -1051,7 +1051,7 @@ begin
   end;
 end;
 
-function TSCDataSetFieldBinding.GetAsInteger: Int64;
+function TDataSetFieldBinding.GetAsInteger: Int64;
 begin
   var LField := Field;
   if (LField = nil) or LField.IsNull then
@@ -1062,7 +1062,7 @@ begin
   Result := LField.AsLargeInt;
 end;
 
-procedure TSCDataSetFieldBinding.SetAsInteger(const AValue: Int64);
+procedure TDataSetFieldBinding.SetAsInteger(const AValue: Int64);
 begin
   var LField := Field;
   if (LField <> nil) and CanModify then
@@ -1071,7 +1071,7 @@ begin
   end;
 end;
 
-function TSCDataSetFieldBinding.GetAsFloat: Double;
+function TDataSetFieldBinding.GetAsFloat: Double;
 begin
   var LField := Field;
   if (LField = nil) or LField.IsNull then
@@ -1082,7 +1082,7 @@ begin
   Result := LField.AsFloat;
 end;
 
-procedure TSCDataSetFieldBinding.SetAsFloat(const AValue: Double);
+procedure TDataSetFieldBinding.SetAsFloat(const AValue: Double);
 begin
   var LField := Field;
   if (LField <> nil) and CanModify then
@@ -1091,7 +1091,7 @@ begin
   end;
 end;
 
-function TSCDataSetFieldBinding.GetAsBoolean: Boolean;
+function TDataSetFieldBinding.GetAsBoolean: Boolean;
 begin
   var LField := Field;
   if (LField = nil) or LField.IsNull then
@@ -1102,7 +1102,7 @@ begin
   Result := SCFieldAsBoolean(LField);
 end;
 
-procedure TSCDataSetFieldBinding.SetAsBoolean(const AValue: Boolean);
+procedure TDataSetFieldBinding.SetAsBoolean(const AValue: Boolean);
 begin
   var LField := Field;
   if (LField <> nil) and CanModify then
@@ -1111,7 +1111,7 @@ begin
   end;
 end;
 
-function TSCDataSetFieldBinding.GetAsDateTime: TDateTime;
+function TDataSetFieldBinding.GetAsDateTime: TDateTime;
 begin
   var LField := Field;
   if (LField = nil) or LField.IsNull then
@@ -1122,7 +1122,7 @@ begin
   Result := SCFieldAsDateTime(LField);
 end;
 
-procedure TSCDataSetFieldBinding.SetAsDateTime(const AValue: TDateTime);
+procedure TDataSetFieldBinding.SetAsDateTime(const AValue: TDateTime);
 begin
   var LField := Field;
   if (LField <> nil) and CanModify then
@@ -1131,7 +1131,7 @@ begin
   end;
 end;
 
-function TSCDataSetFieldBinding.GetAsBytes: TBytes;
+function TDataSetFieldBinding.GetAsBytes: TBytes;
 begin
   var LField := Field;
   if (LField = nil) or LField.IsNull then
@@ -1142,7 +1142,7 @@ begin
   Result := LField.AsBytes;
 end;
 
-procedure TSCDataSetFieldBinding.SetAsBytes(const AValue: TBytes);
+procedure TDataSetFieldBinding.SetAsBytes(const AValue: TBytes);
 begin
   var LField := Field;
   if (LField <> nil) and CanModify then
@@ -1151,12 +1151,12 @@ begin
   end;
 end;
 
-function TSCDataSetFieldBinding.CanModify: Boolean;
+function TDataSetFieldBinding.CanModify: Boolean;
 begin
   Result := (FDataLink <> nil) and FDataLink.CanModify;
 end;
 
-function TSCDataSetFieldBinding.BeginEdit: Boolean;
+function TDataSetFieldBinding.BeginEdit: Boolean;
 begin
   if FDataLink = nil then
   begin
@@ -1181,7 +1181,7 @@ begin
   end;
 end;
 
-procedure TSCDataSetFieldBinding.MarkModified;
+procedure TDataSetFieldBinding.MarkModified;
 begin
   if FDataLink <> nil then
   begin
@@ -1189,12 +1189,12 @@ begin
   end;
 end;
 
-function TSCDataSetFieldBinding.IsEditing: Boolean;
+function TDataSetFieldBinding.IsEditing: Boolean;
 begin
   Result := (FDataLink <> nil) and FDataLink.Editing;
 end;
 
-procedure TSCDataSetFieldBinding.CommitRecord;
+procedure TDataSetFieldBinding.CommitRecord;
 begin
   if FDataLink <> nil then
   begin
@@ -1203,16 +1203,16 @@ begin
   end;
 end;
 
-procedure TSCDataSetFieldBinding.AddObserver(const AObserver: ISCDataObserver);
+procedure TDataSetFieldBinding.AddObserver(const AObserver: ISCDataObserver);
 begin
   { TFieldDataLink 가 이미 통지한다 — 위 선언부 주석 참조. }
 end;
 
-procedure TSCDataSetFieldBinding.RemoveObserver(const AObserver: ISCDataObserver);
+procedure TDataSetFieldBinding.RemoveObserver(const AObserver: ISCDataObserver);
 begin
 end;
 
-function TSCDataSetFieldBinding.Capabilities: TSCDataCapabilities;
+function TDataSetFieldBinding.Capabilities: TSCDataCapabilities;
 begin
   { TDataSet 은 전부 할 수 있다고 본다 — 개별 데이터셋의 제약(읽기전용 쿼리 등)은
     CanModify 가 런타임에 답한다. }
@@ -1221,9 +1221,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDataSetRowBinding'}
+{$REGION 'TDataSetRowBinding'}
 
-constructor TSCDataSetRowBinding.Create(ADataSet: TDataSet; ARecNo, AFieldIndex: Integer);
+constructor TDataSetRowBinding.Create(ADataSet: TDataSet; ARecNo, AFieldIndex: Integer);
 begin
   inherited Create;
 
@@ -1232,7 +1232,7 @@ begin
   FFieldIndex := AFieldIndex;
 end;
 
-function TSCDataSetRowBinding.FieldObject: TField;
+function TDataSetRowBinding.FieldObject: TField;
 begin
   if (FDataSet = nil) or not FDataSet.Active or
      (FFieldIndex < 0) or (FFieldIndex >= FDataSet.FieldCount) then
@@ -1243,7 +1243,7 @@ begin
   Result := FDataSet.Fields[FFieldIndex];
 end;
 
-function TSCDataSetRowBinding.Field: TField;
+function TDataSetRowBinding.Field: TField;
 begin
   Result := nil;
   if not SCSeekRow(FDataSet, FRecNo) then
@@ -1254,7 +1254,7 @@ begin
   Result := FieldObject;
 end;
 
-function TSCDataSetRowBinding.EnsureEditing: Boolean;
+function TDataSetRowBinding.EnsureEditing: Boolean;
 begin
   Result := False;
   if not CanModify then
@@ -1279,7 +1279,7 @@ begin
   Result := FDataSet.State in [dsEdit, dsInsert];
 end;
 
-function TSCDataSetRowBinding.IsBound: Boolean;
+function TDataSetRowBinding.IsBound: Boolean;
 begin
   Result := False;
   if (FieldObject = nil) or (FRecNo < 0) then
@@ -1298,7 +1298,7 @@ begin
   Result := (FDataSet.State in [dsEdit, dsInsert]) and (SCCurrentRow(FDataSet) = FRecNo);
 end;
 
-function TSCDataSetRowBinding.FieldName: string;
+function TDataSetRowBinding.FieldName: string;
 begin
   var LField := FieldObject;
   if LField = nil then
@@ -1309,7 +1309,7 @@ begin
   Result := LField.FieldName;
 end;
 
-function TSCDataSetRowBinding.FieldInfo: TSCFieldInfo;
+function TDataSetRowBinding.FieldInfo: TSCFieldInfo;
 begin
   Result := Default(TSCFieldInfo);
 
@@ -1326,7 +1326,7 @@ begin
   Result.DisplayLabel := LField.DisplayLabel;
 end;
 
-function TSCDataSetRowBinding.GetText: string;
+function TDataSetRowBinding.GetText: string;
 begin
   var LField := Field;
   if LField = nil then
@@ -1334,7 +1334,7 @@ begin
     Exit('');
   end;
 
-  // 메모·BLOB 은 내용을 읽는다(TSCDataSetFieldBinding.GetText 의 주의 참조).
+  // 메모·BLOB 은 내용을 읽는다(TDataSetFieldBinding.GetText 의 주의 참조).
   if LField is TBlobField then
   begin
     Exit(LField.AsString);
@@ -1344,7 +1344,7 @@ begin
   Result := LField.Text;
 end;
 
-procedure TSCDataSetRowBinding.SetText(const AValue: string);
+procedure TDataSetRowBinding.SetText(const AValue: string);
 begin
   if not EnsureEditing then
   begin
@@ -1360,13 +1360,13 @@ begin
   FieldObject.Text := AValue;
 end;
 
-function TSCDataSetRowBinding.IsNull: Boolean;
+function TDataSetRowBinding.IsNull: Boolean;
 begin
   var LField := Field;
   Result := (LField = nil) or LField.IsNull;
 end;
 
-procedure TSCDataSetRowBinding.Clear;
+procedure TDataSetRowBinding.Clear;
 begin
   if not EnsureEditing then
   begin
@@ -1376,7 +1376,7 @@ begin
   FieldObject.Clear;
 end;
 
-function TSCDataSetRowBinding.GetAsInteger: Int64;
+function TDataSetRowBinding.GetAsInteger: Int64;
 begin
   var LField := Field;
   if (LField = nil) or LField.IsNull then
@@ -1387,7 +1387,7 @@ begin
   Result := LField.AsLargeInt;
 end;
 
-procedure TSCDataSetRowBinding.SetAsInteger(const AValue: Int64);
+procedure TDataSetRowBinding.SetAsInteger(const AValue: Int64);
 begin
   if not EnsureEditing then
   begin
@@ -1397,7 +1397,7 @@ begin
   FieldObject.AsLargeInt := AValue;
 end;
 
-function TSCDataSetRowBinding.GetAsFloat: Double;
+function TDataSetRowBinding.GetAsFloat: Double;
 begin
   var LField := Field;
   if (LField = nil) or LField.IsNull then
@@ -1408,7 +1408,7 @@ begin
   Result := LField.AsFloat;
 end;
 
-procedure TSCDataSetRowBinding.SetAsFloat(const AValue: Double);
+procedure TDataSetRowBinding.SetAsFloat(const AValue: Double);
 begin
   if not EnsureEditing then
   begin
@@ -1418,7 +1418,7 @@ begin
   FieldObject.AsFloat := AValue;
 end;
 
-function TSCDataSetRowBinding.GetAsBoolean: Boolean;
+function TDataSetRowBinding.GetAsBoolean: Boolean;
 begin
   var LField := Field;
   if (LField = nil) or LField.IsNull then
@@ -1429,7 +1429,7 @@ begin
   Result := SCFieldAsBoolean(LField);
 end;
 
-procedure TSCDataSetRowBinding.SetAsBoolean(const AValue: Boolean);
+procedure TDataSetRowBinding.SetAsBoolean(const AValue: Boolean);
 begin
   if not EnsureEditing then
   begin
@@ -1439,7 +1439,7 @@ begin
   SCFieldSetBoolean(FieldObject, AValue);
 end;
 
-function TSCDataSetRowBinding.GetAsDateTime: TDateTime;
+function TDataSetRowBinding.GetAsDateTime: TDateTime;
 begin
   var LField := Field;
   if (LField = nil) or LField.IsNull then
@@ -1450,7 +1450,7 @@ begin
   Result := SCFieldAsDateTime(LField);
 end;
 
-procedure TSCDataSetRowBinding.SetAsDateTime(const AValue: TDateTime);
+procedure TDataSetRowBinding.SetAsDateTime(const AValue: TDateTime);
 begin
   if not EnsureEditing then
   begin
@@ -1460,7 +1460,7 @@ begin
   SCFieldSetDateTime(FieldObject, AValue);
 end;
 
-function TSCDataSetRowBinding.GetAsBytes: TBytes;
+function TDataSetRowBinding.GetAsBytes: TBytes;
 begin
   var LField := Field;
   if (LField = nil) or LField.IsNull then
@@ -1471,7 +1471,7 @@ begin
   Result := LField.AsBytes;
 end;
 
-procedure TSCDataSetRowBinding.SetAsBytes(const AValue: TBytes);
+procedure TDataSetRowBinding.SetAsBytes(const AValue: TBytes);
 begin
   if not EnsureEditing then
   begin
@@ -1481,7 +1481,7 @@ begin
   FieldObject.AsBytes := AValue;
 end;
 
-function TSCDataSetRowBinding.CanModify: Boolean;
+function TDataSetRowBinding.CanModify: Boolean;
 begin
   var LField := FieldObject;
   if (LField = nil) or not IsBound then
@@ -1494,23 +1494,23 @@ begin
   Result := FDataSet.CanModify and not LField.ReadOnly and (LField.FieldKind = fkData);
 end;
 
-function TSCDataSetRowBinding.BeginEdit: Boolean;
+function TDataSetRowBinding.BeginEdit: Boolean;
 begin
   Result := EnsureEditing;
 end;
 
-procedure TSCDataSetRowBinding.MarkModified;
+procedure TDataSetRowBinding.MarkModified;
 begin
   { 값을 TField 에 직접 쓰므로 데이터셋이 이미 수정됨으로 표시한다 — 따로 알릴 것이 없다. }
 end;
 
-function TSCDataSetRowBinding.IsEditing: Boolean;
+function TDataSetRowBinding.IsEditing: Boolean;
 begin
   Result := (FDataSet <> nil) and FDataSet.Active and
     (FDataSet.State in [dsEdit, dsInsert]) and (FDataSet.RecNo = FRecNo + 1);
 end;
 
-procedure TSCDataSetRowBinding.CommitRecord;
+procedure TDataSetRowBinding.CommitRecord;
 begin
   { 주의: 값은 SetXxx 시점에 이미 필드에 들어갔으므로 반영할 것이 없고, Post 는 하지 않는다 —
     셀 하나의 확정이 레코드의 확정은 아니다(행을 벗어날 때 확정하는 것은 그리드의 몫).
@@ -1518,17 +1518,17 @@ begin
     첫 컬럼 입력만으로 서버에 나간다. }
 end;
 
-function TSCDataSetRowBinding.Capabilities: TSCDataCapabilities;
+function TDataSetRowBinding.Capabilities: TSCDataCapabilities;
 begin
   Result := [dcNavigate, dcEdit, dcInsert, dcDelete, dcSort, dcFilter];
 end;
 
-procedure TSCDataSetRowBinding.AddObserver(const AObserver: ISCDataObserver);
+procedure TDataSetRowBinding.AddObserver(const AObserver: ISCDataObserver);
 begin
   { 그리드가 자기 TDataLink 로 통지를 받는다 — 위 선언부 주석 참조. }
 end;
 
-procedure TSCDataSetRowBinding.RemoveObserver(const AObserver: ISCDataObserver);
+procedure TDataSetRowBinding.RemoveObserver(const AObserver: ISCDataObserver);
 begin
 end;
 

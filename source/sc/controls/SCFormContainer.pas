@@ -1,6 +1,6 @@
 ﻿/// <summary>
 ///   각 페이지(탭)에 TSCForm 을 임베드하는 페이지 컨트롤.
-///   TSCPageControl 을 확장하여, AddForm 으로 넘긴 폼 클래스를 인스턴스화하고
+///   TPageControl 을 확장하여, AddForm 으로 넘긴 폼 클래스를 인스턴스화하고
 ///   해당 페이지에 캡션·테두리 없이 alClient 로 임베드합니다.
 /// </summary>
 unit SCFormContainer;
@@ -28,13 +28,13 @@ resourcestring
 
 type
   /// <summary>폼/프레임 컨테이너 오류(미등록 클래스 등).</summary>
-  ESCFormContainerError = class(Exception);
+  EFormContainerError = class(Exception);
 
   /// <summary>임베드할 폼 클래스 참조(메타클래스). AddForm 의 인자 타입.</summary>
   TSCFormClass = class of TSCForm;
 
   /// <summary>임베드할 프레임 클래스 참조(메타클래스). AddFrame 의 인자 타입.</summary>
-  TSCFrameClass = class of TFrame;
+  TFrameClass = class of TFrame;
 
   /// <summary>
   ///   페이지마다 TSCForm 을 임베드하는 페이지 컨트롤. 각 탭이 하나의 폼을 순수
@@ -42,12 +42,12 @@ type
   ///   탭을 닫으면 임베드된 폼도 함께 해제됩니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCFormPageControl = class(TSCPageControl)
+  TFormPageControl = class(TPageControl)
   private
-    function  EmbedContent(APage: TSCPageTabSheet; AControl: TWinControl): TWinControl;
-    function  FindEmbeddedForm(APage: TSCPageTabSheet): TSCForm;
+    function  EmbedContent(APage: TPageTabSheet; AControl: TWinControl): TWinControl;
+    function  FindEmbeddedForm(APage: TPageTabSheet): TSCForm;
     function  GetForm(AIndex: Integer): TSCForm;
-    function  NewPage(const ACaption: string): TSCPageTabSheet;
+    function  NewPage(const ACaption: string): TPageTabSheet;
     function  ResolveClass(const AClassName: string; AExpected: TClass): TPersistentClass;
   public
     /// <summary>
@@ -72,7 +72,7 @@ type
     /// <param name="AClassName">등록된 폼 클래스 이름(예: <c>'TfrmCustomer'</c>).</param>
     /// <param name="ACaption">탭 제목. 빈 문자열이면 폼 Caption → ClassName 순으로 정합니다.</param>
     /// <returns>임베드된 폼 인스턴스.</returns>
-    /// <exception cref="ESCFormContainerError">
+    /// <exception cref="EFormContainerError">
     ///   이름이 등록돼 있지 않거나, 등록된 클래스가 <c>TSCForm</c> 파생이 아닐 때.
     /// </exception>
     /// <remarks>
@@ -89,13 +89,13 @@ type
     /// <param name="AFrameClass">임베드할 <c>TFrame</c> 파생 클래스. nil 이면 nil 반환.</param>
     /// <param name="ACaption">탭 제목. 빈 문자열이면 클래스 이름을 씁니다.</param>
     /// <returns>임베드된 프레임 인스턴스.</returns>
-    function AddFrame(AFrameClass: TSCFrameClass; const ACaption: string = ''): TFrame; overload;
+    function AddFrame(AFrameClass: TFrameClass; const ACaption: string = ''): TFrame; overload;
 
     /// <summary><b>클래스 이름만으로</b> 프레임을 만들어 새 탭에 임베드합니다.</summary>
     /// <param name="AClassName">등록된 프레임 클래스 이름(예: <c>'TframeOrders'</c>).</param>
     /// <param name="ACaption">탭 제목. 빈 문자열이면 클래스 이름을 씁니다.</param>
     /// <returns>임베드된 프레임 인스턴스.</returns>
-    /// <exception cref="ESCFormContainerError">
+    /// <exception cref="EFormContainerError">
     ///   이름이 등록돼 있지 않거나, 등록된 클래스가 <c>TFrame</c> 파생이 아닐 때.
     /// </exception>
     function AddFrame(const AClassName: string; const ACaption: string = ''): TFrame; overload;
@@ -107,7 +107,7 @@ type
     /// <param name="AClassName">등록된 폼 또는 프레임 클래스 이름.</param>
     /// <param name="ACaption">탭 제목(신규 생성 시에만 사용).</param>
     /// <returns>임베드된 폼 또는 프레임.</returns>
-    /// <exception cref="ESCFormContainerError">이름이 등록돼 있지 않을 때.</exception>
+    /// <exception cref="EFormContainerError">이름이 등록돼 있지 않을 때.</exception>
     /// <remarks>
     ///   주의: 같은 화면을 두 번 여는 것을 막는 것이 목적입니다. 메뉴에서 같은 항목을 반복
     ///   클릭했을 때 탭이 계속 늘어나는 것이 흔한 불편입니다.
@@ -139,8 +139,8 @@ uses
   SCLang;
 {$ENDREGION}
 
-{$REGION 'TSCFormPageControl'}
-function TSCFormPageControl.AddForm(AFormClass: TSCFormClass; const ACaption: string): TSCForm;
+{$REGION 'TFormPageControl'}
+function TFormPageControl.AddForm(AFormClass: TSCFormClass; const ACaption: string): TSCForm;
 begin
   if AFormClass = nil then
   begin
@@ -189,11 +189,11 @@ begin
   Result.Visible := True;
 end;
 
-function TSCFormPageControl.ResolveClass(const AClassName: string; AExpected: TClass): TPersistentClass;
+function TFormPageControl.ResolveClass(const AClassName: string; AExpected: TClass): TPersistentClass;
 begin
   if AClassName = '' then
   begin
-    raise ESCFormContainerError.Create(SRes(@SClassNameEmpty));
+    raise EFormContainerError.Create(SRes(@SClassNameEmpty));
   end;
 
   Result := GetClass(AClassName);
@@ -203,28 +203,28 @@ begin
     컴파일러가 오타·미등록을 잡아 주지 못한다. 런타임 메시지가 유일한 안내판이다. }
   if Result = nil then
   begin
-    raise ESCFormContainerError.Create(SRes(@SClassNotRegistered, [AClassName, AClassName]));
+    raise EFormContainerError.Create(SRes(@SClassNotRegistered, [AClassName, AClassName]));
   end;
 
   if (AExpected <> nil) and not Result.InheritsFrom(AExpected) then
   begin
-    raise ESCFormContainerError.Create(SRes(@SNotDescendantOf,
+    raise EFormContainerError.Create(SRes(@SNotDescendantOf,
       [AClassName, AExpected.ClassName]));
   end;
 end;
 
-function TSCFormPageControl.AddForm(const AClassName, ACaption: string): TSCForm;
+function TFormPageControl.AddForm(const AClassName, ACaption: string): TSCForm;
 begin
   var LClass := ResolveClass(AClassName, TSCForm);
   Result := AddForm(TSCFormClass(LClass), ACaption);
 end;
 
-function TSCFormPageControl.NewPage(const ACaption: string): TSCPageTabSheet;
+function TFormPageControl.NewPage(const ACaption: string): TPageTabSheet;
 begin
   Result := AddTab(ACaption);
 end;
 
-function TSCFormPageControl.EmbedContent(APage: TSCPageTabSheet; AControl: TWinControl): TWinControl;
+function TFormPageControl.EmbedContent(APage: TPageTabSheet; AControl: TWinControl): TWinControl;
 begin
   Result := AControl;
   if (APage = nil) or (AControl = nil) then
@@ -240,7 +240,7 @@ begin
   AControl.Visible := True;
 end;
 
-function TSCFormPageControl.AddFrame(AFrameClass: TSCFrameClass; const ACaption: string): TFrame;
+function TFormPageControl.AddFrame(AFrameClass: TFrameClass; const ACaption: string): TFrame;
 begin
   if AFrameClass = nil then
   begin
@@ -266,13 +266,13 @@ begin
   EmbedContent(LPage, Result);
 end;
 
-function TSCFormPageControl.AddFrame(const AClassName, ACaption: string): TFrame;
+function TFormPageControl.AddFrame(const AClassName, ACaption: string): TFrame;
 begin
   var LClass := ResolveClass(AClassName, TFrame);
-  Result := AddFrame(TSCFrameClass(LClass), ACaption);
+  Result := AddFrame(TFrameClass(LClass), ACaption);
 end;
 
-function TSCFormPageControl.IndexOfClass(const AClassName: string): Integer;
+function TFormPageControl.IndexOfClass(const AClassName: string): Integer;
 begin
   Result := -1;
   if AClassName = '' then
@@ -298,7 +298,7 @@ begin
   end;
 end;
 
-function TSCFormPageControl.OpenByName(const AClassName, ACaption: string): TWinControl;
+function TFormPageControl.OpenByName(const AClassName, ACaption: string): TWinControl;
 begin
   { 이미 열려 있으면 새로 만들지 않고 그 탭으로 간다 — 메뉴를 반복 클릭했을 때
     같은 화면 탭이 계속 늘어나는 것을 막는다. }
@@ -329,18 +329,18 @@ begin
 
   if LClass.InheritsFrom(TFrame) then
   begin
-    Exit(AddFrame(TSCFrameClass(LClass), ACaption));
+    Exit(AddFrame(TFrameClass(LClass), ACaption));
   end;
 
-  raise ESCFormContainerError.Create(SRes(@SNotFormOrFrame, [AClassName]));
+  raise EFormContainerError.Create(SRes(@SNotFormOrFrame, [AClassName]));
 end;
 
-function TSCFormPageControl.ActiveForm: TSCForm;
+function TFormPageControl.ActiveForm: TSCForm;
 begin
   Result := GetForm(ActiveTabIndex);
 end;
 
-function TSCFormPageControl.FindEmbeddedForm(APage: TSCPageTabSheet): TSCForm;
+function TFormPageControl.FindEmbeddedForm(APage: TPageTabSheet): TSCForm;
 begin
   Result := nil;
   if APage = nil then
@@ -358,7 +358,7 @@ begin
   end;
 end;
 
-function TSCFormPageControl.GetForm(AIndex: Integer): TSCForm;
+function TFormPageControl.GetForm(AIndex: Integer): TSCForm;
 begin
   Result := nil;
   if (AIndex < 0) or (AIndex >= TabCount) then

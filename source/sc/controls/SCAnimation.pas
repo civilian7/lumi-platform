@@ -7,7 +7,7 @@
 ///
 ///   <para>주의: <b>FMX 처럼 컨트롤의 자식으로 붙이지 않는다.</b> VCL 의 컴포넌트 소유 관계는
 ///   폼 단위라, 컨트롤 아래에 컴포넌트를 매다는 것이 자연스럽지 않다. 대신 폼에 놓고
-///   <see cref="TSCCustomAnimation.Target"/> 으로 대상을 가리킨다 — <c>TActionList</c>·
+///   <see cref="TCustomAnimation.Target"/> 으로 대상을 가리킨다 — <c>TActionList</c>·
 ///   <c>TImageList</c> 와 같은 VCL 관용구다.</para>
 ///
 ///   <code>
@@ -33,7 +33,7 @@ uses
 
 type
   /// <summary>애니메이션 컴포넌트 공통 베이스.</summary>
-  TSCCustomAnimation = class(TComponent)
+  TCustomAnimation = class(TComponent)
   private
     FAutoReverse: Boolean;
     FDelay: Integer;
@@ -107,7 +107,7 @@ type
 
   /// <summary>정수 프로퍼티 애니메이션(Left·Top·Width·Height 등).</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCIntAnimation = class(TSCCustomAnimation)
+  TIntAnimation = class(TCustomAnimation)
   private
     FStopValue: Integer;
   protected
@@ -119,7 +119,7 @@ type
 
   /// <summary>바이트 프로퍼티 애니메이션(<c>Opacity</c> 등).</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCByteAnimation = class(TSCCustomAnimation)
+  TByteAnimation = class(TCustomAnimation)
   private
     FStopValue: Byte;
   protected
@@ -131,7 +131,7 @@ type
 
   /// <summary>색 프로퍼티 애니메이션.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCColorAnimation = class(TSCCustomAnimation)
+  TColorAnimation = class(TCustomAnimation)
   private
     FStopValue: TColor;
   protected
@@ -151,7 +151,7 @@ type
 
   /// <summary>실수 프로퍼티 애니메이션.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCFloatAnimation = class(TSCCustomAnimation)
+  TFloatAnimation = class(TCustomAnimation)
   private
     FStopValue: Single;
   protected
@@ -168,9 +168,9 @@ uses
   SCAnimate;
 {$ENDREGION}
 
-{$REGION 'TSCCustomAnimation'}
+{$REGION 'TCustomAnimation'}
 
-constructor TSCCustomAnimation.Create(AOwner: TComponent);
+constructor TCustomAnimation.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -179,14 +179,14 @@ begin
   FEnabled := True;
 end;
 
-destructor TSCCustomAnimation.Destroy;
+destructor TCustomAnimation.Destroy;
 begin
   Stop;
 
   inherited;
 end;
 
-procedure TSCCustomAnimation.SetTarget(AValue: TComponent);
+procedure TCustomAnimation.SetTarget(AValue: TComponent);
 begin
   if FTarget = AValue then
   begin
@@ -207,7 +207,7 @@ begin
   end;
 end;
 
-procedure TSCCustomAnimation.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TCustomAnimation.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
 
@@ -219,7 +219,7 @@ begin
   end;
 end;
 
-procedure TSCCustomAnimation.Start;
+procedure TCustomAnimation.Start;
 begin
   if not FEnabled or (FTarget = nil) or (FPropertyName = '') then
   begin
@@ -244,7 +244,7 @@ begin
   end;
 end;
 
-procedure TSCCustomAnimation.Stop;
+procedure TCustomAnimation.Stop;
 begin
   if FHandle = 0 then
   begin
@@ -255,14 +255,14 @@ begin
   FHandle := 0;
 end;
 
-function TSCCustomAnimation.IsRunning: Boolean;
+function TCustomAnimation.IsRunning: Boolean;
 begin
   { 주의: 대상 단위로 묻지 않는다 — 같은 대상·프로퍼티의 다른 애니메이션이 시작하며 이 트랙을 취소해도(콜백 없음)
     그쪽이 도는 동안 True 였다. }
   Result := TSCAnimEngine.IsActive(FHandle);
 end;
 
-function TSCCustomAnimation.BuildOptions: TSCAnimOptions;
+function TCustomAnimation.BuildOptions: TSCAnimOptions;
 begin
   Result := TSCAnimOptions.Default;
   Result.DelayMs := FDelay;
@@ -274,10 +274,10 @@ end;
 
 {$REGION '값 종류별'}
 
-function TSCIntAnimation.DoStart: TSCAnimHandle;
+function TIntAnimation.DoStart: TSCAnimHandle;
 begin
   var LSelf := Self;
-  Result := TSCAnimate.Int(Target, PropertyName, FStopValue, Duration, Ease,
+  Result := TAnimate.Int(Target, PropertyName, FStopValue, Duration, Ease,
     procedure
     begin
       LSelf.FHandle := 0;
@@ -289,10 +289,10 @@ begin
     BuildOptions);
 end;
 
-function TSCByteAnimation.DoStart: TSCAnimHandle;
+function TByteAnimation.DoStart: TSCAnimHandle;
 begin
   var LSelf := Self;
-  Result := TSCAnimate.Byte_(Target, PropertyName, FStopValue, Duration, Ease,
+  Result := TAnimate.Byte_(Target, PropertyName, FStopValue, Duration, Ease,
     procedure
     begin
       LSelf.FHandle := 0;
@@ -304,17 +304,17 @@ begin
     BuildOptions);
 end;
 
-constructor TSCColorAnimation.Create(AOwner: TComponent);
+constructor TColorAnimation.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
   FStopValue := clNone;
 end;
 
-function TSCColorAnimation.DoStart: TSCAnimHandle;
+function TColorAnimation.DoStart: TSCAnimHandle;
 begin
   var LSelf := Self;
-  Result := TSCAnimate.Color(Target, PropertyName, FStopValue, Duration, Ease,
+  Result := TAnimate.Color(Target, PropertyName, FStopValue, Duration, Ease,
     procedure
     begin
       LSelf.FHandle := 0;
@@ -326,10 +326,10 @@ begin
     BuildOptions);
 end;
 
-function TSCFloatAnimation.DoStart: TSCAnimHandle;
+function TFloatAnimation.DoStart: TSCAnimHandle;
 begin
   var LSelf := Self;
-  Result := TSCAnimate.Float(Target, PropertyName, FStopValue, Duration, Ease,
+  Result := TAnimate.Float(Target, PropertyName, FStopValue, Duration, Ease,
     procedure
     begin
       LSelf.FHandle := 0;

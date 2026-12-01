@@ -14,7 +14,7 @@
 ///   <para>ⓑ 픽셀을 손으로 쓰는 쪽(<c>SCDock.DragGhost</c>·<c>SCDock.Guides</c> 등) —
 ///   per-pixel alpha 는 되지만 <b>사각형 채우기 말고는 그릴 수가 없다</b>.</para>
 ///
-///   <para>주의: <b>답은 표면을 바꾸는 것이다.</b> <c>TSCD2DBitmapCanvas</c> 는 WIC
+///   <para>주의: <b>답은 표면을 바꾸는 것이다.</b> <c>TD2DBitmapCanvas</c> 는 WIC
 ///   <c>32bppPBGRA</c> 렌더타깃이라 알파가 <b>premultiplied 로 보존</b>되고, 그 형식이
 ///   마침 <c>UpdateLayeredWindow(AC_SRC_ALPHA)</c> 가 요구하는 바로 그것이다.
 ///   그래서 D2D 로 그리면서 per-pixel alpha 를 함께 얻는다 — 변환 없이 한 번 복사한다.</para>
@@ -38,13 +38,13 @@ uses
 
 type
   /// <summary>고스트에 그릴 내용. 캔버스는 <b>투명으로 비워진 뒤</b> 넘어온다.</summary>
-  TSCGhostPaintProc = reference to procedure(AD2D: TSCD2DCanvas);
+  TGhostPaintProc = reference to procedure(AD2D: TD2DCanvas);
 
   /// <summary>레이어드 고스트 창.</summary>
-  TSCGhostWindow = class
+  TGhostWindow = class
   private
     FBits: PByte;
-    FCanvas: TSCD2DBitmapCanvas;
+    FCanvas: TD2DBitmapCanvas;
     FDib: HBITMAP;
     FDibDC: HDC;
     FHeight: Integer;
@@ -75,14 +75,14 @@ type
     /// <param name="AWnd">얹을 창. <c>WS_EX_LAYERED</c> 여야 합니다.</param>
     /// <returns>호출자가 소유하는 고스트. 해제해도 <b>창은 살아 있습니다</b>.</returns>
     /// <remarks>
-    ///   <para>주의: 자기 <c>WndProc</c> 가 필요한 소유자(<c>TSCBalloonTip</c> 은 <c>WM_TIMER</c> 로
+    ///   <para>주의: 자기 <c>WndProc</c> 가 필요한 소유자(<c>TBalloonTip</c> 은 <c>WM_TIMER</c> 로
     ///   스스로 닫힌다)는 창을 계속 들고 있어야 하므로, 그때는 이쪽으로 <b>그리기만</b> 넘긴다.</para>
     ///
     ///   <para>주의: <b>생성자가 아니라 클래스 함수인 까닭</b> — 인자가 <c>HWND</c> 하나뿐이라
     ///   <see cref="Create"/> 와 서명이 같아지고, 그러면 C++ 에서 둘을 구분할 수 없다
     ///   (<c>W1029</c>). 이름으로 가른다.</para>
     /// </remarks>
-    class function AttachTo(AWnd: HWND): TSCGhostWindow; static;
+    class function AttachTo(AWnd: HWND): TGhostWindow; static;
 
     /// <summary>표면을 지정 크기로 잡고 <c>ADrawProc</c> 이 그린 내용으로 갱신합니다.</summary>
     /// <param name="AWidth">표면 폭(px). 1 미만이면 아무 일도 하지 않습니다.</param>
@@ -93,7 +93,7 @@ type
     ///   주의: <b>매 마우스 이동마다 부르지 마십시오</b> — 표면을 새로 굽습니다.
     ///   내용이 그대로면 <see cref="MoveTo"/> 를 쓰십시오.
     /// </remarks>
-    function  Render(AWidth, AHeight: Integer; const ADrawProc: TSCGhostPaintProc): Boolean;
+    function  Render(AWidth, AHeight: Integer; const ADrawProc: TGhostPaintProc): Boolean;
 
     /// <summary>표면을 다시 굽지 않고 화면 위치만 옮깁니다.</summary>
     /// <param name="AScreenPt">고스트 왼쪽 위 모서리의 화면 좌표.</param>
@@ -133,8 +133,8 @@ uses
   SCLang;
 {$ENDREGION}
 
-{$REGION 'TSCGhostWindow'}
-constructor TSCGhostWindow.Create(AOwnerHandle: HWND);
+{$REGION 'TGhostWindow'}
+constructor TGhostWindow.Create(AOwnerHandle: HWND);
 begin
   inherited Create;
   FOwnerHandle := AOwnerHandle;
@@ -142,14 +142,14 @@ begin
   FOpacity := 255;
 end;
 
-class function TSCGhostWindow.AttachTo(AWnd: HWND): TSCGhostWindow;
+class function TGhostWindow.AttachTo(AWnd: HWND): TGhostWindow;
 begin
-  Result := TSCGhostWindow.Create(0);
+  Result := TGhostWindow.Create(0);
   Result.FWnd := AWnd;
   Result.FOwnsWnd := False;
 end;
 
-destructor TSCGhostWindow.Destroy;
+destructor TGhostWindow.Destroy;
 begin
   DestroySurface;
 
@@ -164,7 +164,7 @@ begin
   inherited Destroy;
 end;
 
-procedure TSCGhostWindow.DestroySurface;
+procedure TGhostWindow.DestroySurface;
 begin
   FreeAndNil(FCanvas);
 
@@ -191,7 +191,7 @@ begin
   FHeight := 0;
 end;
 
-function TSCGhostWindow.EnsureSurface(AWidth, AHeight: Integer): Boolean;
+function TGhostWindow.EnsureSurface(AWidth, AHeight: Integer): Boolean;
 begin
   if (FDib <> 0) and (FWidth = AWidth) and (FHeight = AHeight) then
   begin
@@ -239,7 +239,7 @@ begin
   Result := True;
 end;
 
-function TSCGhostWindow.EnsureWindow: Boolean;
+function TGhostWindow.EnsureWindow: Boolean;
 begin
   { 주의: 핸들이 아직 살아 있는지 본다 — 소유 창이 다시 만들어지면(RecreateWnd: 테두리·스타일 전환) 소유된 이 창도 Windows 가
     함께 없애는데 FWnd 는 남아, 뒤의 그리기·표시가 죽은 핸들에 조용히 실패해 끌기 고스트가 영영 뜨지 않았다. }
@@ -280,7 +280,7 @@ begin
   end;
 end;
 
-procedure TSCGhostWindow.Present(AMoveOnly: Boolean);
+procedure TGhostWindow.Present(AMoveOnly: Boolean);
 begin
   if (FWnd = 0) or (FDibDC = 0) then
   begin
@@ -314,8 +314,8 @@ begin
   end;
 end;
 
-function TSCGhostWindow.Render(AWidth, AHeight: Integer;
-  const ADrawProc: TSCGhostPaintProc): Boolean;
+function TGhostWindow.Render(AWidth, AHeight: Integer;
+  const ADrawProc: TGhostPaintProc): Boolean;
 begin
   Result := False;
   if (AWidth < 1) or (AHeight < 1) or not Assigned(ADrawProc) then
@@ -333,7 +333,7 @@ begin
     만들면 60fps 에서 초당 60번 만드는 꼴이 된다. }
   if not Assigned(FCanvas) then
   begin
-    FCanvas := TSCD2DBitmapCanvas.Create(AWidth, AHeight);
+    FCanvas := TD2DBitmapCanvas.Create(AWidth, AHeight);
   end;
 
   if not FCanvas.BeginDraw then
@@ -356,7 +356,7 @@ begin
   end;
 end;
 
-procedure TSCGhostWindow.MoveTo(const AScreenPt: TPoint);
+procedure TGhostWindow.MoveTo(const AScreenPt: TPoint);
 begin
   if (FScreenPos.X = AScreenPt.X) and (FScreenPos.Y = AScreenPt.Y) then
   begin
@@ -367,7 +367,7 @@ begin
   Present(True);
 end;
 
-procedure TSCGhostWindow.SetOpacity(AValue: Byte);
+procedure TGhostWindow.SetOpacity(AValue: Byte);
 begin
   if FOpacity = AValue then
   begin
@@ -378,7 +378,7 @@ begin
   Present(False);
 end;
 
-procedure TSCGhostWindow.BringToFront;
+procedure TGhostWindow.BringToFront;
 begin
   if FWnd = 0 then
   begin
@@ -389,7 +389,7 @@ begin
     SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
 end;
 
-procedure TSCGhostWindow.Show;
+procedure TGhostWindow.Show;
 begin
   if (FWnd = 0) or FVisible then
   begin
@@ -400,7 +400,7 @@ begin
   FVisible := True;
 end;
 
-procedure TSCGhostWindow.Hide;
+procedure TGhostWindow.Hide;
 begin
   if (FWnd = 0) or not FVisible then
   begin

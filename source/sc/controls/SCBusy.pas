@@ -14,7 +14,7 @@
 /// <para>사용 예 — 가장 단순한 형태:</para>
 /// <example>
 /// <code>
-/// TSCBusy.Run('불러오는 중...',
+/// TBusy.Run('불러오는 중...',
 ///   procedure
 ///   begin
 ///     LData := HeavyLoad;   // 워커 스레드 — UI 직접 접근 금지
@@ -25,10 +25,10 @@
 /// <para>진행률과 취소가 필요하면:</para>
 /// <example>
 /// <code>
-/// var LOptions := TSCBusyOptions.Create('처리 중...');
+/// var LOptions := TBusyOptions.Create('처리 중...');
 /// LOptions.Cancelable := True;
 ///
-/// if TSCBusy.Run(LOptions,
+/// if TBusy.Run(LOptions,
 ///      procedure(const ACtx: ISCBusyContext)
 ///      begin
 ///        for var I := 0 to 99 do
@@ -88,13 +88,13 @@ type
   end;
 
   /// <summary>인자 없는 워커 작업.</summary>
-  TSCBusyProc = reference to procedure;
+  TBusyProc = reference to procedure;
 
   /// <summary>컨텍스트(진행률·취소)를 받는 워커 작업.</summary>
-  TSCBusyCtxProc = reference to procedure(const ACtx: ISCBusyContext);
+  TBusyCtxProc = reference to procedure(const ACtx: ISCBusyContext);
 
   /// <summary>작업이 어떻게 끝났는지.</summary>
-  TSCBusyResult = (
+  TBusyResult = (
     /// <summary>작업이 끝까지 실행됐습니다.</summary>
     brDone,
     /// <summary>사용자가 취소를 눌렀고 작업이 그에 응해 빠져나왔습니다.</summary>
@@ -104,11 +104,11 @@ type
   /// <summary>
   ///   오버레이 표시 방식. <see cref="Create"/> 로 기본값을 얻은 뒤 필요한 것만 바꿉니다.
   /// </summary>
-  TSCBusyOptions = record
+  TBusyOptions = record
     /// <summary>오버레이에 표시할 메시지.</summary>
     Message: string;
     /// <summary>스피너 모양. 기본 sskArc.</summary>
-    Kind: TSCSpinnerKind;
+    Kind: TSpinnerKind;
     /// <summary>True 면 취소 버튼을 표시합니다. 기본 False.</summary>
     Cancelable: Boolean;
     /// <summary>
@@ -123,13 +123,13 @@ type
 
     /// <summary>기본값이 채워진 옵션을 만듭니다.</summary>
     /// <param name="AMessage">오버레이에 표시할 메시지.</param>
-    class function Create(const AMessage: string): TSCBusyOptions; static;
+    class function Create(const AMessage: string): TBusyOptions; static;
   end;
 
   /// <summary>
   ///   오래 걸리는 작업 실행 헬퍼. 작업은 워커 스레드에서, 스피너는 메인 스레드에서 돕니다.
   /// </summary>
-  TSCBusy = class
+  TBusy = class
   public
     /// <summary>
     ///   AWork 를 워커 스레드에서 실행하고, 끝날 때까지 스피너 오버레이를 표시합니다.
@@ -142,8 +142,8 @@ type
     /// <exception cref="Exception">
     ///   AWork 에서 발생한 예외는 오버레이가 닫힌 뒤 <b>호출한 스레드에서 그대로 다시 발생</b>합니다.
     /// </exception>
-    class function Run(const AMessage: string; const AWork: TSCBusyProc;
-      AOwner: TForm = nil): TSCBusyResult; overload; static;
+    class function Run(const AMessage: string; const AWork: TBusyProc;
+      AOwner: TForm = nil): TBusyResult; overload; static;
 
     /// <summary>
     ///   진행률·취소를 지원하는 오버로드. ACtx 로 SetProgress/SetMessage/Cancelled 를 씁니다.
@@ -154,8 +154,8 @@ type
     /// <exception cref="Exception">
     ///   AWork 에서 발생한 예외는 오버레이가 닫힌 뒤 <b>호출한 스레드에서 그대로 다시 발생</b>합니다.
     /// </exception>
-    class function Run(const AOptions: TSCBusyOptions;
-      const AWork: TSCBusyCtxProc): TSCBusyResult; overload; static;
+    class function Run(const AOptions: TBusyOptions;
+      const AWork: TBusyCtxProc): TBusyResult; overload; static;
   end;
 
 implementation
@@ -198,7 +198,7 @@ type
     procedure Signal;
   end;
 
-  TSCBusyDoneSignal = class(TInterfacedObject, ISCBusyDoneSignal)
+  TBusyDoneSignal = class(TInterfacedObject, ISCBusyDoneSignal)
   private
     FEvent: TEvent;
   public
@@ -214,17 +214,17 @@ type
   ///   주의: 디자이너 폼이 아니라 <c>CreateNew</c> 로 코드에서 구성한다 — 크기가 취소 버튼
   ///   유무와 DPI 에 따라 달라져 .dfm 으로 고정할 수 없다. 그래서 이 유닛에는 .dfm 이 없다.
   /// </remarks>
-  TSCBusyOverlay = class(TForm)
+  TBusyOverlay = class(TForm)
   private
     FCancelable: Boolean;
     FCancelBtn: TSCButton;
     FDelayTimer: TTimer;
     FLabel: TSCLabel;
     FPPI: Integer;
-    FProgress: TSCProgressBar;
+    FProgress: TProgressBar;
     FShowLeft: Integer;
     FShowTop: Integer;
-    FSpinner: TSCSpinner;
+    FSpinner: TSpinner;
 
     FOnCancel: TProc;
 
@@ -239,7 +239,7 @@ type
     ///   <c>TApplication.Idle</c> 에서 부른다. 그런데 <c>ShowModal</c> 의 모달 루프는
     ///   <b>처리할 메시지가 끊이지 않으면 <c>Idle</c> 에 도달하지 못한다</b> — 그러면
     ///   <c>CloseOverlay</c> 가 <b>영원히 실행되지 않고</b> 모달 루프가 100% CPU 로 돈다.
-    ///   <para>실측: 워커는 644ms 에 정상으로 끝났는데 <c>TSCBusy.Run</c> 이 돌아오지 않았고,
+    ///   <para>실측: 워커는 644ms 에 정상으로 끝났는데 <c>TBusy.Run</c> 이 돌아오지 않았고,
     ///   메인 스레드가 52초를 태우고 있었다. 메인 창은 그 뒤에 보여질 예정이라 <b>앱이 아예
     ///   뜨지 않았다</b>.</para>
     ///   <para>주의: <b>보낸 메시지는 그 루프가 반드시 처리한다</b> — 루프가 하는 일이 그것이다.
@@ -250,7 +250,7 @@ type
     procedure CreateParams(var AParams: TCreateParams); override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
   public
-    constructor CreateOverlay(AOwner: TForm; const AOptions: TSCBusyOptions);
+    constructor CreateOverlay(AOwner: TForm; const AOptions: TBusyOptions);
 
     procedure CloseOverlay;
 
@@ -269,12 +269,12 @@ type
   end;
 
   /// <summary>ISCBusyContext 구현. 워커 스레드의 갱신을 Queue 로 메인에 위임한다.</summary>
-  TSCBusyContext = class(TInterfacedObject, ISCBusyContext)
+  TBusyContext = class(TInterfacedObject, ISCBusyContext)
   private
     FCancelFlag: Integer;
-    FOverlay: TSCBusyOverlay;
+    FOverlay: TBusyOverlay;
   public
-    constructor Create(AOverlay: TSCBusyOverlay);
+    constructor Create(AOverlay: TBusyOverlay);
 
     procedure Cancel;
     function  Cancelled: Boolean;
@@ -298,28 +298,28 @@ const
   { 오버레이가 나타나기 전에 숨어 있을 화면 밖 좌표. }
   COFFSCREEN_X = -32000;
 
-{$REGION 'TSCBusyDoneSignal'}
+{$REGION 'TBusyDoneSignal'}
 
-constructor TSCBusyDoneSignal.Create;
+constructor TBusyDoneSignal.Create;
 begin
   inherited Create;
 
   FEvent := TEvent.Create(nil, True, False, '');
 end;
 
-destructor TSCBusyDoneSignal.Destroy;
+destructor TBusyDoneSignal.Destroy;
 begin
   FreeAndNil(FEvent);
 
   inherited;
 end;
 
-function TSCBusyDoneSignal.Handle: THandle;
+function TBusyDoneSignal.Handle: THandle;
 begin
   Result := FEvent.Handle;
 end;
 
-procedure TSCBusyDoneSignal.Signal;
+procedure TBusyDoneSignal.Signal;
 begin
   FEvent.SetEvent;
 end;
@@ -406,9 +406,9 @@ begin
   end;
 end;
 
-{$REGION 'TSCBusyOptions'}
+{$REGION 'TBusyOptions'}
 
-class function TSCBusyOptions.Create(const AMessage: string): TSCBusyOptions;
+class function TBusyOptions.Create(const AMessage: string): TBusyOptions;
 begin
   Result.Message := AMessage;
   Result.Kind := sskArc;
@@ -419,9 +419,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCBusyOverlay'}
+{$REGION 'TBusyOverlay'}
 
-constructor TSCBusyOverlay.CreateOverlay(AOwner: TForm; const AOptions: TSCBusyOptions);
+constructor TBusyOverlay.CreateOverlay(AOwner: TForm; const AOptions: TBusyOptions);
 begin
   inherited CreateNew(AOwner);
 
@@ -455,7 +455,7 @@ begin
 
   ClientWidth := Sc(COVERLAY_W);
 
-  FSpinner := TSCSpinner.Create(Self);
+  FSpinner := TSpinner.Create(Self);
   FSpinner.Parent := Self;                       // Parent 를 가장 먼저(핸들 확보)
   FSpinner.Kind := AOptions.Kind;
   FSpinner.StrokeWidth := 3;
@@ -475,7 +475,7 @@ begin
   Inc(LY, CLABEL_H + CGAP);
 
   { 진행바 — 기본 숨김. SetProgressValue 로 0 이상을 주면 나타난다. }
-  FProgress := TSCProgressBar.Create(Self);
+  FProgress := TProgressBar.Create(Self);
   FProgress.Parent := Self;
   FProgress.SetBounds(Sc(COVERLAY_PAD), Sc(LY), Sc(LContentW), Sc(CPROGRESS_H));
   FProgress.Max := 100;
@@ -515,17 +515,17 @@ begin
   end;
 end;
 
-procedure TSCBusyOverlay.CloseOverlay;
+procedure TBusyOverlay.CloseOverlay;
 begin
   ModalResult := mrOk;
 end;
 
-procedure TSCBusyOverlay.WmBusyDone(var AMessage: TMessage);
+procedure TBusyOverlay.WmBusyDone(var AMessage: TMessage);
 begin
   CloseOverlay;
 end;
 
-procedure TSCBusyOverlay.SetFocus;
+procedure TBusyOverlay.SetFocus;
 begin
   if not SCCanTakeFocus(Self) then
   begin
@@ -535,7 +535,7 @@ begin
   inherited SetFocus;
 end;
 
-procedure TSCBusyOverlay.CreateParams(var AParams: TCreateParams);
+procedure TBusyOverlay.CreateParams(var AParams: TCreateParams);
 begin
   inherited;
 
@@ -551,7 +551,7 @@ begin
   end;
 end;
 
-procedure TSCBusyOverlay.DoCancelClick(ASender: TObject);
+procedure TBusyOverlay.DoCancelClick(ASender: TObject);
 begin
   { 두 번 눌러도 의미가 없다 — 깃발은 이미 섰고 이제 작업이 응하기를 기다릴 뿐이다. }
   if Assigned(FCancelBtn) then
@@ -567,14 +567,14 @@ begin
   end;
 end;
 
-procedure TSCBusyOverlay.DoDelayElapsed(ASender: TObject);
+procedure TBusyOverlay.DoDelayElapsed(ASender: TObject);
 begin
   FDelayTimer.Enabled := False;
 
   SetBounds(FShowLeft, FShowTop, Width, Height);
 end;
 
-procedure TSCBusyOverlay.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TBusyOverlay.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   { ESC 로도 취소한다 — 취소를 지원하는 작업일 때만. 지원하지 않으면 ESC 를 무시한다:
     창만 닫히고 작업은 계속 도는데 사용자는 끝난 줄로 안다. }
@@ -589,12 +589,12 @@ begin
   inherited;
 end;
 
-function TSCBusyOverlay.Sc(AValue: Integer): Integer;
+function TBusyOverlay.Sc(AValue: Integer): Integer;
 begin
   Result := MulDiv(AValue, FPPI, 96);
 end;
 
-procedure TSCBusyOverlay.ScheduleReveal(ADelayMs: Integer);
+procedure TBusyOverlay.ScheduleReveal(ADelayMs: Integer);
 begin
   if ADelayMs <= 0 then
   begin
@@ -613,7 +613,7 @@ begin
   FDelayTimer.Enabled := True;
 end;
 
-procedure TSCBusyOverlay.SetMessageText(const AText: string);
+procedure TBusyOverlay.SetMessageText(const AText: string);
 begin
   { 주의: 같은 값이면 손대지 않는다 — 워커가 빠른 주기로 같은 문자열을 밀어 넣는 일이 흔한데,
     그때마다 다시 그리면 깜빡임만 생긴다. }
@@ -623,7 +623,7 @@ begin
   end;
 end;
 
-procedure TSCBusyOverlay.SetProgressValue(APercent: Integer);
+procedure TBusyOverlay.SetProgressValue(APercent: Integer);
 begin
   if not Assigned(FProgress) then
   begin
@@ -651,9 +651,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCBusyContext'}
+{$REGION 'TBusyContext'}
 
-constructor TSCBusyContext.Create(AOverlay: TSCBusyOverlay);
+constructor TBusyContext.Create(AOverlay: TBusyOverlay);
 begin
   inherited Create;
 
@@ -661,22 +661,22 @@ begin
   FCancelFlag := 0;
 end;
 
-procedure TSCBusyContext.Cancel;
+procedure TBusyContext.Cancel;
 begin
   TInterlocked.Exchange(FCancelFlag, 1);
 end;
 
-function TSCBusyContext.Cancelled: Boolean;
+function TBusyContext.Cancelled: Boolean;
 begin
   Result := TInterlocked.CompareExchange(FCancelFlag, 0, 0) <> 0;
 end;
 
-procedure TSCBusyContext.Detach;
+procedure TBusyContext.Detach;
 begin
   FOverlay := nil;
 end;
 
-procedure TSCBusyContext.SetMessage(const AText: string);
+procedure TBusyContext.SetMessage(const AText: string);
 var
   LText: string;
   LKeepAlive: ISCBusyContext;
@@ -700,7 +700,7 @@ begin
     end);
 end;
 
-procedure TSCBusyContext.SetProgress(APercent: Integer);
+procedure TBusyContext.SetProgress(APercent: Integer);
 var
   LPercent: Integer;
   LKeepAlive: ISCBusyContext;
@@ -720,16 +720,16 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCBusy'}
+{$REGION 'TBusy'}
 
-class function TSCBusy.Run(const AMessage: string; const AWork: TSCBusyProc;
-  AOwner: TForm): TSCBusyResult;
+class function TBusy.Run(const AMessage: string; const AWork: TBusyProc;
+  AOwner: TForm): TBusyResult;
 var
-  LWork: TSCBusyProc;
+  LWork: TBusyProc;
 begin
   LWork := AWork;
 
-  var LOptions := TSCBusyOptions.Create(AMessage);
+  var LOptions := TBusyOptions.Create(AMessage);
   LOptions.Owner := AOwner;
 
   Result := Run(LOptions,
@@ -739,16 +739,16 @@ begin
     end);
 end;
 
-class function TSCBusy.Run(const AOptions: TSCBusyOptions;
-  const AWork: TSCBusyCtxProc): TSCBusyResult;
+class function TBusy.Run(const AOptions: TBusyOptions;
+  const AWork: TBusyCtxProc): TBusyResult;
 var
   LCtx: ISCBusyContext;
-  LCtxObj: TSCBusyContext;
+  LCtxObj: TBusyContext;
   LDone: ISCBusyDoneSignal;
   LError: TObject;
-  LOverlay: TSCBusyOverlay;
+  LOverlay: TBusyOverlay;
   LOverlayAlive: ISCAliveToken;
-  LWork: TSCBusyCtxProc;
+  LWork: TBusyCtxProc;
 begin
   var LOwner := AOptions.Owner;
   if LOwner = nil then
@@ -780,17 +780,17 @@ begin
       <b>걸리지 않는다</b>. }
   if (LOwner = nil) or not LOwner.HandleAllocated or not IsWindowVisible(LOwner.Handle) then
   begin
-    AWork(TSCBusyContext.Create(nil));
+    AWork(TBusyContext.Create(nil));
 
     Exit(brDone);
   end;
 
   LError := nil;
-  LDone := TSCBusyDoneSignal.Create;
+  LDone := TBusyDoneSignal.Create;
   LWork := AWork;
-  LOverlay := TSCBusyOverlay.CreateOverlay(LOwner, AOptions);
+  LOverlay := TBusyOverlay.CreateOverlay(LOwner, AOptions);
   LOverlayAlive := TSCAsync.NewAliveToken;
-  LCtxObj := TSCBusyContext.Create(LOverlay);
+  LCtxObj := TBusyContext.Create(LOverlay);
   LCtx := LCtxObj;   { 인터페이스 참조 — 작업이 끝날 때까지 생존 }
   try
     LOverlay.OnCancel :=

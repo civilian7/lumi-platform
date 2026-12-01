@@ -4,7 +4,7 @@
 /// </summary>
 /// <remarks>
 ///   주의: 폼에 심는 서명패드는 자리를 많이 줄 수 없어 글씨가 뭉개지기 쉽습니다. 이 창은
-///   같은 <see cref="SCSignaturePad.TSCSignaturePad"/> 를 크게 띄워 같은 방식으로 받고,
+///   같은 <see cref="SCSignaturePad.TSignaturePad"/> 를 크게 띄워 같은 방식으로 받고,
 ///   결과를 벡터로 돌려주므로 작은 패드에 옮겨 담아도 모양이 그대로입니다.
 /// </remarks>
 unit SCSignatureDialog;
@@ -17,20 +17,20 @@ uses
   Vcl.Controls,
   SCButtons,
   SCDialogFooter,
-  SCForm,            // TSCDialog — 자체 대화상자의 바탕
+  SCForm,            // TDialog — 자체 대화상자의 바탕
   SCSignaturePad,
   SCTheme;           // cdCompact — 대화상자 밀도
 {$ENDREGION}
 
 type
   /// <summary>서명을 넓게 받는 대화상자.</summary>
-  TSCSignatureDialog = class(TSCDialog)
+  TSignatureDialog = class(TDialog)
   private
-    FPad: TSCSignaturePad;
-    FFooter: TSCDialogFooter;
+    FPad: TSignaturePad;
+    FFooter: TDialogFooter;
 
     procedure BuildContent;
-    procedure DoFooterClick(AButton: TSCDialogButton);
+    procedure DoFooterClick(AButton: TDialogButton);
     procedure ClearClick(ASender: TObject);
     procedure UndoClick(ASender: TObject);
     procedure PadChanged(ASender: TObject);
@@ -47,7 +47,7 @@ type
     ///   주의: 취소하면 <b>아무것도 바꾸지 않습니다</b> — 창에서 지웠더라도 원래 서명이
     ///   남습니다. 지우려면 패드에서 직접 지워야 합니다.
     /// </remarks>
-    class function Execute(APad: TSCSignaturePad): Boolean; static;
+    class function Execute(APad: TSignaturePad): Boolean; static;
   end;
 
 implementation
@@ -64,9 +64,9 @@ const
   CPAD     = 12;
   CPAD_H   = 260;   // 서명 칸 높이 — 손으로 쓰기에 넉넉한 정도
 
-{$REGION 'TSCSignatureDialog'}
+{$REGION 'TSignatureDialog'}
 
-procedure TSCSignatureDialog.InitializeNewForm;
+procedure TSignatureDialog.InitializeNewForm;
 begin
   inherited;
 
@@ -78,7 +78,7 @@ begin
   SetTitle(SLangDef('signature.dialog.title', '서명'));
 end;
 
-procedure TSCSignatureDialog.CreateControls;
+procedure TSignatureDialog.CreateControls;
 begin
   inherited;
 
@@ -88,9 +88,9 @@ begin
   ClientHeight := FPad.Top + FPad.Height + Sc(CPAD) + FFooter.Height;
 end;
 
-procedure TSCSignatureDialog.BuildContent;
+procedure TSignatureDialog.BuildContent;
 begin
-  FPad := TSCSignaturePad.Create(Self);
+  FPad := TSignaturePad.Create(Self);
   FPad.Parent := Self;   { Parent 를 가장 먼저 — 핸들이 필요한 호출이 그 뒤에 온다 }
   FPad.SetBounds(Sc(CPAD), Sc(CPAD), Sc(CDLG_W - CPAD * 2), Sc(CPAD_H));
   FPad.GuideText := SLangDef('signature.dialog.guide', '여기에 마우스나 펜으로 서명하세요');
@@ -100,7 +100,7 @@ begin
   FPad.ShowExpandButton := False;
 
   { 소유자가 TWinControl 이면 생성자가 Parent 까지 잡는다(SCDialogFooter 규약). }
-  FFooter := TSCDialogFooter.Create(Self, [dbOK, dbCancel]);
+  FFooter := TDialogFooter.Create(Self, [dbOK, dbCancel]);
   FFooter.OnClick := DoFooterClick;
 
   { 주의: 지우기·되돌리기는 푸터 <b>왼쪽</b>에 얹는다 — 폼에 직접 만들면 크기·테두리가 푸터
@@ -111,17 +111,17 @@ begin
   PadChanged(nil);
 end;
 
-procedure TSCSignatureDialog.ClearClick(ASender: TObject);
+procedure TSignatureDialog.ClearClick(ASender: TObject);
 begin
   FPad.Clear;
 end;
 
-procedure TSCSignatureDialog.UndoClick(ASender: TObject);
+procedure TSignatureDialog.UndoClick(ASender: TObject);
 begin
   FPad.Undo;
 end;
 
-procedure TSCSignatureDialog.PadChanged(ASender: TObject);
+procedure TSignatureDialog.PadChanged(ASender: TObject);
 begin
   { 비어 있으면 확인을 막는다 — 빈 서명을 받아 두면 나중에 "서명했다"고 잘못 읽힌다.
     주의: 안내 문구를 따로 두지 않는다 — 빈 칸에는 패드 자신의 GuideText 가 있고, 확인이
@@ -129,7 +129,7 @@ begin
   FFooter.BtnOK.Enabled := not FPad.IsEmpty;
 end;
 
-procedure TSCSignatureDialog.DoFooterClick(AButton: TSCDialogButton);
+procedure TSignatureDialog.DoFooterClick(AButton: TDialogButton);
 begin
   if AButton = dbOK then
   begin
@@ -140,7 +140,7 @@ begin
   ModalResult := mrCancel;
 end;
 
-class function TSCSignatureDialog.Execute(APad: TSCSignaturePad): Boolean;
+class function TSignatureDialog.Execute(APad: TSignaturePad): Boolean;
 begin
   Result := False;
   if not Assigned(APad) then
@@ -148,7 +148,7 @@ begin
     Exit;
   end;
 
-  var LDlg := TSCSignatureDialog.CreateNew(Application);
+  var LDlg := TSignatureDialog.CreateNew(Application);
   try
     { 지금 서명을 창으로 옮겨 이어 그릴 수 있게 한다 — 벡터라 크기가 달라도 그대로 옮는다. }
     var LStream := TMemoryStream.Create;

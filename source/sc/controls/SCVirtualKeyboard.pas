@@ -1,9 +1,9 @@
 ﻿// 가상 키보드 컴포넌트 (SC 인프라 이식본)
 // OS IME에 의존하지 않고 SCHangul 의 두벌식 조합 오토마타로 한글을 직접 조합한다.
-// 렌더링은 D2D(TSCD2DCanvas), 색은 테마 토큰, 모달 호스트는 TSCFramelessForm 을 사용한다.
-// 키보드는 유닛 그리드 키 테이블(TSCVKeyDef)로 정의하고, 렌더러가 컨트롤 크기/DPI 에서
+// 렌더링은 D2D(TD2DCanvas), 색은 테마 토큰, 모달 호스트는 TFramelessForm 을 사용한다.
+// 키보드는 유닛 그리드 키 테이블(TVKeyDef)로 정의하고, 렌더러가 컨트롤 크기/DPI 에서
 // 키 유닛 픽셀을 산출해 device px 로 변환한다(이미지 리소스 불필요, 스케일 가능).
-// 레이아웃(klCompact/kl87), 버튼 스타일(TSCKeyStyle), 실제식 각인(한글 듀얼), 외국향 옵션 지원.
+// 레이아웃(klCompact/kl87), 버튼 스타일(TKeyStyle), 실제식 각인(한글 듀얼), 외국향 옵션 지원.
 unit SCVirtualKeyboard;
 
 interface
@@ -27,7 +27,7 @@ uses
 
 type
   /// <summary>가상 키보드의 입력 언어.</summary>
-  TSCKeyboardLanguage = (
+  TKeyboardLanguage = (
     klEnglish,
     klKorean
   );
@@ -40,14 +40,14 @@ type
   ///   주의: <c>klNumpad</c> 는 문자키가 없으므로 한/영·Shift 각인 옵션이 의미를 갖지 않습니다.
   ///   <c>Language</c> 를 바꿔도 표시가 달라지지 않습니다.
   /// </remarks>
-  TSCKeyboardLayout = (
+  TKeyboardLayout = (
     klCompact,
     kl87,
     klNumpad
   );
 
   /// <summary>키캡(버튼) 렌더 스타일. 기본 ksRealforce(리얼포스풍 투톤 무광).</summary>
-  TSCKeyStyle = (
+  TKeyStyle = (
     ksFlat,
     ksSoft,
     ksRealforce,
@@ -58,7 +58,7 @@ type
   /// <summary>키캡 아래 LED 글로우(발광) 효과. RGB 키보드풍 시각 효과이며 하드웨어와 무관합니다.
   /// leReactive 는 클릭한 키가 밝아졌다 서서히 꺼지고, leStatic 은 상시 은은한 백라이트,
   /// leRainbow 는 키 위치에 따라 무지개색이 흐르는 앰비언트 애니메이션입니다.</summary>
-  TSCKeyLedEffect = (
+  TKeyLedEffect = (
     leNone,      // 끔(기본)
     leReactive,  // 클릭한 키가 켜졌다 서서히 fade out
     leStatic,    // 상시 은은한 백라이트
@@ -66,7 +66,7 @@ type
   );
 
   /// <summary>키의 종류(입력·동작·표시 분기용).</summary>
-  TSCVKeyKind = (
+  TVKeyKind = (
     vkkChar,
     vkkEsc,
     vkkFunction,
@@ -97,7 +97,7 @@ type
   );
 
   /// <summary>키의 논리 그룹(옵션 필터링용).</summary>
-  TSCVKeyGroup = (
+  TVKeyGroup = (
     kgAlpha,
     kgFunction,
     kgNav,
@@ -109,12 +109,12 @@ type
 
   /// <summary>유닛 그리드 키 정의. X/W 는 1u(키 피치) 단위, Row 는 논리 행(0=function/최상단).
   /// 렌더러가 컨트롤 크기/DPI 에서 키 유닛 픽셀을 산출해 device px 로 변환합니다.</summary>
-  TSCVKeyDef = record
+  TVKeyDef = record
     Row: Integer;        // 논리 행(0 = 최상단)
     X: Single;           // 유닛 좌표(u)
     W: Single;           // 유닛 폭(u)
-    Kind: TSCVKeyKind;
-    Group: TSCVKeyGroup;
+    Kind: TVKeyKind;
+    Group: TVKeyGroup;
     Cap: string;         // 주 각인(비Shift 라벨)
     ShiftCap: string;    // 부 각인(Shift 라벨) — 없으면 ''
     Kor: string;         // 한글 자모(비Shift) — 알파키만
@@ -125,17 +125,17 @@ type
   /// <summary>확정 문자 1개가 입력될 때 발생하는 이벤트.</summary>
   /// <param name="ASender">이벤트를 발생시킨 키보드 컨트롤.</param>
   /// <param name="AChar">확정 입력된 문자 1개.</param>
-  TSCKeyboardKeyEvent = procedure(ASender: TObject; AChar: Char) of object;
+  TKeyboardKeyEvent = procedure(ASender: TObject; AChar: Char) of object;
 
   // 전방 선언 — 아래 그룹 서브객체가 소유 컨트롤을 역참조한다.
-  TSCVirtualKeyboard = class;
+  TVirtualKeyboard = class;
 
   /// <summary>가상 키보드의 색상 프로퍼티를 Object Inspector 에서 그룹핑하는 서브객체.
   /// 자체 상태를 보관하지 않고 소유 키보드의 색 필드/세터로 위임하므로, 무효화·재도색 로직이
   /// 기존 세터에 그대로 보존됩니다. 모든 색은 clNone 이면 해당 테마 토큰을 따릅니다.</summary>
-  TSCVKColors = class(TSCProperty)
+  TVKColors = class(TSCProperty)
   private
-    FKb: TSCVirtualKeyboard;
+    FKb: TVirtualKeyboard;
     function  GetBackgroundColor: TColor;
     function  GetBorderColor: TColor;
     function  GetHotColor: TColor;
@@ -159,7 +159,7 @@ type
   public
     /// <summary>소유 키보드를 받아 생성합니다. 색 위임 대상이 됩니다.</summary>
     /// <param name="AKb">이 서브객체를 소유한 가상 키보드 컨트롤.</param>
-    constructor Create(AKb: TSCVirtualKeyboard); reintroduce;
+    constructor Create(AKb: TVirtualKeyboard); reintroduce;
   published
     /// <summary>키보드 배경 색상. clNone 이면 테마('panel.bg')를 따릅니다.</summary>
     property BackgroundColor: TColor read GetBackgroundColor write SetBackgroundColor default clNone;
@@ -186,9 +186,9 @@ type
   /// <summary>가상 키보드의 표시(가시성) 프로퍼티를 Object Inspector 에서 그룹핑하는 서브객체.
   /// 자체 상태를 보관하지 않고 소유 키보드의 표시 필드/세터로 위임하므로, 레이아웃 재구성 로직이
   /// 기존 세터에 그대로 보존됩니다.</summary>
-  TSCVKVisibility = class(TSCProperty)
+  TVKVisibility = class(TSCProperty)
   private
-    FKb: TSCVirtualKeyboard;
+    FKb: TVirtualKeyboard;
     function  GetShowArrows: Boolean;
     function  GetShowFunctionKeys: Boolean;
     function  GetShowHangulKey: Boolean;
@@ -204,7 +204,7 @@ type
   public
     /// <summary>소유 키보드를 받아 생성합니다. 표시 위임 대상이 됩니다.</summary>
     /// <param name="AKb">이 서브객체를 소유한 가상 키보드 컨트롤.</param>
-    constructor Create(AKb: TSCVirtualKeyboard); reintroduce;
+    constructor Create(AKb: TVirtualKeyboard); reintroduce;
   published
     /// <summary>방향키(↑↓←→)를 표시할지 여부(기본 True).</summary>
     property ShowArrows: Boolean read GetShowArrows write SetShowArrows default True;
@@ -227,7 +227,7 @@ type
   /// 실제식 각인(한글 듀얼)과 외국향 옵션을 지원합니다. 렌더링은 D2D, 색은 테마 토큰(오버라이드
   /// 가능)을 사용합니다. 모달 입력이 필요하면 <c>Execute</c> 클래스 함수를 사용하세요.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCVirtualKeyboard = class(TSCCustomControl, ISCAccessible)
+  TVirtualKeyboard = class(TSCCustomControl, ISCAccessible)
   private
     FBackgroundColor: TColor;
     FBorderColor: TColor;
@@ -236,7 +236,7 @@ type
     FClearHot: Boolean;
     FClearRect: TRect;
     FClickSound: Boolean;
-    FColors: TSCVKColors;
+    FColors: TVKColors;
     FComposer: THangulComposer;
     FComposing: string;
     FHotColor: TColor;
@@ -244,12 +244,12 @@ type
     FInputRect: TRect;
     FKeyColor: TColor;
     FKeyGlow: TArray<Single>;
-    FKeyLedEffect: TSCKeyLedEffect;
-    FKeyStyle: TSCKeyStyle;
+    FKeyLedEffect: TKeyLedEffect;
+    FKeyStyle: TKeyStyle;
     FKeyTextColor: TColor;
     FKorean: Boolean;
     FKeysTop: Single;
-    FLayout: TSCKeyboardLayout;
+    FLayout: TKeyboardLayout;
     FLedColor: TColor;
     FLedFadeMs: Integer;
     FLedPhase: Single;
@@ -271,10 +271,10 @@ type
     FText: string;
     FToggledColor: TColor;
     FUnitPx: Single;
-    FVisibility: TSCVKVisibility;
+    FVisibility: TVKVisibility;
 
     // 현재 옵션/레이아웃으로 필터링한 가시 키 목록(EnsureLayout 에서 재구성)
-    FVisible: TArray<TSCVKeyDef>;
+    FVisible: TArray<TVKeyDef>;
 
     // 매 페인트마다 테마 토큰으로 해석한 실제 색(성능·중복 방지용 캐시)
     FrBg: TColor;
@@ -291,7 +291,7 @@ type
 
     FOnCancel: TNotifyEvent;
     FOnEnter: TNotifyEvent;
-    FOnKey: TSCKeyboardKeyEvent;
+    FOnKey: TKeyboardKeyEvent;
     FOnLanguageChange: TNotifyEvent;
     FOnTextChange: TNotifyEvent;
     function  CaretFromX(AX: Integer): Integer;
@@ -302,19 +302,19 @@ type
     procedure DrawInput;
     procedure DrawKey(AIndex: Integer);
     procedure DrawKeyGlow(AIndex: Integer; const ARect: TRect);
-    procedure DrawKeyLegend(const ARect: TRect; const ADef: TSCVKeyDef);
+    procedure DrawKeyLegend(const ARect: TRect; const ADef: TVKeyDef);
     procedure EnsureLayout;
     procedure FireKeys(const AText: string);
-    function  GetLanguage: TSCKeyboardLanguage;
+    function  GetLanguage: TKeyboardLanguage;
     function  GetText: string;
     procedure HandleBackspace;
     procedure HandleNavKey(const AVk: Word);
-    procedure InputChar(const ADef: TSCVKeyDef);
+    procedure InputChar(const ADef: TVKeyDef);
     procedure InputJamo(const AJamo: Char);
     procedure InsertText(const AText: string);
-    function  IsKeyVisible(const ADef: TSCVKeyDef): Boolean;
+    function  IsKeyVisible(const ADef: TVKeyDef): Boolean;
     function  KeyAtPos(AX, AY: Integer): Integer;
-    function  KeyFace(const ADef: TSCVKeyDef): TColor;
+    function  KeyFace(const ADef: TVKeyDef): TColor;
     function  KeyLabel(AIndex: Integer): string;
     function  KeyRowsUnits: Single;
     function  KeyClientRect(AIndex: Integer): TRect;
@@ -331,11 +331,11 @@ type
     procedure SetColorProp(var AField: TColor; const AValue: TColor);
     procedure SetHotColor(const AValue: TColor);
     procedure SetKeyColor(const AValue: TColor);
-    procedure SetKeyLedEffect(const AValue: TSCKeyLedEffect);
-    procedure SetKeyStyle(const AValue: TSCKeyStyle);
+    procedure SetKeyLedEffect(const AValue: TKeyLedEffect);
+    procedure SetKeyStyle(const AValue: TKeyStyle);
     procedure SetKeyTextColor(const AValue: TColor);
-    procedure SetLanguage(const AValue: TSCKeyboardLanguage);
-    procedure SetLayout(const AValue: TSCKeyboardLayout);
+    procedure SetLanguage(const AValue: TKeyboardLanguage);
+    procedure SetLayout(const AValue: TKeyboardLayout);
     procedure SetLedColor(const AValue: TColor);
     procedure SetPressedColor(const AValue: TColor);
     procedure SetShowArrows(const AValue: Boolean);
@@ -362,7 +362,7 @@ type
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     function  WantKeyDlgCode: Word; override;
 
     // ISCAccessible — 온스크린 키보드 접근성(루트=urGroup, 각 키=urButton)
@@ -391,8 +391,8 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
-    /// <summary>가상 키보드를 모달 창(TSCFramelessForm 호스트)으로 띄워 입력을 받습니다.
-    /// 라운드코너·테마·DPI 는 TSCFramelessForm 이 자동 처리합니다.</summary>
+    /// <summary>가상 키보드를 모달 창(TFramelessForm 호스트)으로 띄워 입력을 받습니다.
+    /// 라운드코너·테마·DPI 는 TFramelessForm 이 자동 처리합니다.</summary>
     /// <param name="AText">초기 표시 텍스트. Enter 로 확정하면 입력 결과로 갱신됩니다.</param>
     /// <param name="AWidth">키보드 폭(논리값). 0 이하면 기본값 800 을 사용합니다.</param>
     /// <param name="AHeight">키보드 높이(논리값). 0 이하면 기본값 376 을 사용합니다.</param>
@@ -410,7 +410,7 @@ type
     ///   호출자가 자기 상태(숫자 전용·최대 길이·암호 문자 등)를 키보드에 그대로 옮길 수 있게
     ///   하려는 것이다. 프로퍼티마다 인자를 늘리면 호출부가 늘어날 때마다 시그니처가 자란다.
     /// </remarks>
-    class function Execute(var AText: string; const AConfig: TProc<TSCVirtualKeyboard>;
+    class function Execute(var AText: string; const AConfig: TProc<TVirtualKeyboard>;
       AWidth: Integer = 0; AHeight: Integer = 0): Boolean; overload;
 
     /// <summary>현재 입력된 텍스트(조합 중인 글자 포함).</summary>
@@ -422,16 +422,16 @@ type
     property ClickSound: Boolean read FClickSound write FClickSound default False;
     /// <summary>키보드 색상(배경·테두리·키 면·글자 등)을 묶은 그룹 프로퍼티. 각 색은 clNone 이면
     /// 해당 테마 토큰을 따릅니다.</summary>
-    property Colors: TSCVKColors read FColors;
+    property Colors: TVKColors read FColors;
     /// <summary>키캡 아래 LED 글로우 효과(기본 leNone=끄기). leReactive/leStatic 은 LedColor,
     /// leRainbow 는 키 위치별 HSV 무지개색을 사용합니다.</summary>
-    property KeyLedEffect: TSCKeyLedEffect read FKeyLedEffect write SetKeyLedEffect default leNone;
+    property KeyLedEffect: TKeyLedEffect read FKeyLedEffect write SetKeyLedEffect default leNone;
     /// <summary>키캡(버튼) 렌더 스타일. 기본 ksRealforce.</summary>
-    property KeyStyle: TSCKeyStyle read FKeyStyle write SetKeyStyle default ksRealforce;
+    property KeyStyle: TKeyStyle read FKeyStyle write SetKeyStyle default ksRealforce;
     /// <summary>키보드가 처음 열릴 때의 입력 언어(기본 klKorean).</summary>
-    property Language: TSCKeyboardLanguage read GetLanguage write SetLanguage default klKorean;
+    property Language: TKeyboardLanguage read GetLanguage write SetLanguage default klKorean;
     /// <summary>키 배열 레이아웃(기본 kl87=ANSI TKL 87키).</summary>
-    property Layout: TSCKeyboardLayout read FLayout write SetLayout default kl87;
+    property Layout: TKeyboardLayout read FLayout write SetLayout default kl87;
     /// <summary>leReactive 글로우가 클릭 후 완전히 꺼지기까지의 시간(밀리초, 기본 350).</summary>
     property LedFadeMs: Integer read FLedFadeMs write FLedFadeMs default 350;
     /// <summary>입력 가능한 최대 문자 수(조합 중인 글자 포함). 0 이면 무제한(기본).</summary>
@@ -440,14 +440,14 @@ type
     property PasswordChar: Char read FPasswordChar write FPasswordChar default #0;
     /// <summary>키/영역의 표시 여부(방향키·함수행·한영키·입력상자·한글각인·내비 클러스터)를 묶은
     /// 그룹 프로퍼티.</summary>
-    property Visibility: TSCVKVisibility read FVisibility;
+    property Visibility: TVKVisibility read FVisibility;
 
     /// <summary>ESC 로 입력을 취소할 때 발생합니다.</summary>
     property OnCancel: TNotifyEvent read FOnCancel write FOnCancel;
     /// <summary>Enter 로 입력을 확정할 때 발생합니다.</summary>
     property OnEnter: TNotifyEvent read FOnEnter write FOnEnter;
     /// <summary>확정 문자 1개가 입력될 때 발생합니다.</summary>
-    property OnKey: TSCKeyboardKeyEvent read FOnKey write FOnKey;
+    property OnKey: TKeyboardKeyEvent read FOnKey write FOnKey;
     /// <summary>한/영 키로 입력 언어가 바뀔 때 발생합니다.</summary>
     property OnLanguageChange: TNotifyEvent read FOnLanguageChange write FOnLanguageChange;
     /// <summary>내부 텍스트가 바뀔 때 발생합니다.</summary>
@@ -508,9 +508,9 @@ const
 
 // 프로세스 수명 동안 유지되는 두 레이아웃 키 테이블(initialization 에서 1회 구성)
 var
-  GKl87: TArray<TSCVKeyDef>;
-  GCompact: TArray<TSCVKeyDef>;
-  GNumpad: TArray<TSCVKeyDef>;
+  GKl87: TArray<TVKeyDef>;
+  GCompact: TArray<TVKeyDef>;
+  GNumpad: TArray<TVKeyDef>;
 
 var
   // 합성된 클릭음 PCM 샘플 (프로세스 수명 동안 유지 — 재생 중 해제 방지)
@@ -524,10 +524,10 @@ var
   GWaveBusySkips: Integer;
 
 // 하나의 키 정의를 목록에 추가한다(유닛 좌표계)
-procedure AddKey(AList: TList<TSCVKeyDef>; ARow: Integer; AX, AW: Single;
-  AKind: TSCVKeyKind; AGroup: TSCVKeyGroup; const ACap, AShiftCap, AKor, AKorShift: string);
+procedure AddKey(AList: TList<TVKeyDef>; ARow: Integer; AX, AW: Single;
+  AKind: TVKeyKind; AGroup: TVKeyGroup; const ACap, AShiftCap, AKor, AKorShift: string);
 begin
-  var LDef := Default(TSCVKeyDef);
+  var LDef := Default(TVKeyDef);
   LDef.Row := ARow;
   LDef.X := AX;
   LDef.W := AW;
@@ -550,9 +550,9 @@ begin
 end;
 
 // kl87(ANSI TKL 87키)를 유닛 그리드로 구성한다
-function BuildKl87: TArray<TSCVKeyDef>;
+function BuildKl87: TArray<TVKeyDef>;
 begin
-  var LList := TList<TSCVKeyDef>.Create;
+  var LList := TList<TVKeyDef>.Create;
   try
     // 행0 — 함수행: Esc + F1~F12(그룹 갭) + PrtSc/ScrLk/Pause(내비 열)
     AddKey(LList, 0, 0, 1, vkkEsc, kgFunction, 'Esc', '', '', '');
@@ -636,9 +636,9 @@ end;
 // 컴팩트 레이아웃(기존 66키 상당)을 유닛 그리드로 재표현한다(동작 보존)
 { 숫자패드 — 4열 x 5행. 실제 키패드와 같은 배열(위쪽 NumLock 행, 오른쪽 세로 + 와 Enter).
   주의: 키 정의는 표가 단일 출처다. 렌더·히트테스트·크기 계산이 모두 이 표에서 나온다. }
-function BuildNumpad: TArray<TSCVKeyDef>;
+function BuildNumpad: TArray<TVKeyDef>;
 begin
-  var LList := TList<TSCVKeyDef>.Create;
+  var LList := TList<TVKeyDef>.Create;
   try
     // 행0 — Esc · Back · / · *  (숫자패드 단독으로 쓰일 때 지우기 수단이 필요하다)
     AddKey(LList, 0, 0, 1, vkkEsc, kgModifier, 'Esc', '', '', '');
@@ -675,9 +675,9 @@ begin
   end;
 end;
 
-function BuildCompact: TArray<TSCVKeyDef>;
+function BuildCompact: TArray<TVKeyDef>;
 begin
-  var LList := TList<TSCVKeyDef>.Create;
+  var LList := TList<TVKeyDef>.Create;
   try
     // 행0 — 내비 스트립(좌측): Home End Ins Del (ESC 는 숫자행으로 내려보냄)
     AddKey(LList, 0, 0, 1, vkkHome, kgNav, 'Home', '', '', '');
@@ -874,26 +874,26 @@ begin
 end;
 
 type
-  // Execute 가 사용하는 모달 호스트 폼. 라운드코너·테마·DPI 는 TSCFramelessForm 이 담당한다.
-  TSCVKHostForm = class(TSCFramelessForm)
+  // Execute 가 사용하는 모달 호스트 폼. 라운드코너·테마·DPI 는 TFramelessForm 이 담당한다.
+  TVKHostForm = class(TFramelessForm)
   strict private
-    FKeyboard: TSCVirtualKeyboard;
+    FKeyboard: TVirtualKeyboard;
     procedure KeyboardCancel(ASender: TObject);
     procedure KeyboardEnter(ASender: TObject);
   public
     constructor CreateNew(AOwner: TComponent; Dummy: Integer = 0); override;
-    property Keyboard: TSCVirtualKeyboard read FKeyboard;
+    property Keyboard: TVirtualKeyboard read FKeyboard;
   end;
 
-{$REGION 'TSCVKHostForm'}
+{$REGION 'TVKHostForm'}
 
-constructor TSCVKHostForm.CreateNew(AOwner: TComponent; Dummy: Integer);
+constructor TVKHostForm.CreateNew(AOwner: TComponent; Dummy: Integer);
 begin
   inherited CreateNew(AOwner, Dummy);
 
   Caption := SLang('virtualkeyboard.title');
 
-  FKeyboard := TSCVirtualKeyboard.Create(Self);
+  FKeyboard := TVirtualKeyboard.Create(Self);
   FKeyboard.Parent := ContentPanel;
   FKeyboard.Align := alClient;
   FKeyboard.Visibility.ShowInputBox := True;
@@ -901,203 +901,203 @@ begin
   FKeyboard.OnCancel := KeyboardCancel;
 end;
 
-procedure TSCVKHostForm.KeyboardCancel(ASender: TObject);
+procedure TVKHostForm.KeyboardCancel(ASender: TObject);
 begin
   ModalResult := mrCancel;
 end;
 
-procedure TSCVKHostForm.KeyboardEnter(ASender: TObject);
+procedure TVKHostForm.KeyboardEnter(ASender: TObject);
 begin
   ModalResult := mrOk;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCVKColors'}
+{$REGION 'TVKColors'}
 
-constructor TSCVKColors.Create(AKb: TSCVirtualKeyboard);
+constructor TVKColors.Create(AKb: TVirtualKeyboard);
 begin
   inherited Create(AKb);
 
   FKb := AKb;
 end;
 
-function TSCVKColors.GetBackgroundColor: TColor;
+function TVKColors.GetBackgroundColor: TColor;
 begin
   Result := FKb.FBackgroundColor;
 end;
 
-function TSCVKColors.GetBorderColor: TColor;
+function TVKColors.GetBorderColor: TColor;
 begin
   Result := FKb.FBorderColor;
 end;
 
-function TSCVKColors.GetHotColor: TColor;
+function TVKColors.GetHotColor: TColor;
 begin
   Result := FKb.FHotColor;
 end;
 
-function TSCVKColors.GetKeyColor: TColor;
+function TVKColors.GetKeyColor: TColor;
 begin
   Result := FKb.FKeyColor;
 end;
 
-function TSCVKColors.GetKeyTextColor: TColor;
+function TVKColors.GetKeyTextColor: TColor;
 begin
   Result := FKb.FKeyTextColor;
 end;
 
-function TSCVKColors.GetLedColor: TColor;
+function TVKColors.GetLedColor: TColor;
 begin
   Result := FKb.FLedColor;
 end;
 
-function TSCVKColors.GetPressedColor: TColor;
+function TVKColors.GetPressedColor: TColor;
 begin
   Result := FKb.FPressedColor;
 end;
 
-function TSCVKColors.GetSpecialKeyColor: TColor;
+function TVKColors.GetSpecialKeyColor: TColor;
 begin
   Result := FKb.FSpecialKeyColor;
 end;
 
-function TSCVKColors.GetSubTextColor: TColor;
+function TVKColors.GetSubTextColor: TColor;
 begin
   Result := FKb.FSubTextColor;
 end;
 
-function TSCVKColors.GetToggledColor: TColor;
+function TVKColors.GetToggledColor: TColor;
 begin
   Result := FKb.FToggledColor;
 end;
 
-procedure TSCVKColors.SetBackgroundColor(const AValue: TColor);
+procedure TVKColors.SetBackgroundColor(const AValue: TColor);
 begin
   FKb.SetBackgroundColor(AValue);
 end;
 
-procedure TSCVKColors.SetBorderColor(const AValue: TColor);
+procedure TVKColors.SetBorderColor(const AValue: TColor);
 begin
   FKb.SetBorderColor(AValue);
 end;
 
-procedure TSCVKColors.SetHotColor(const AValue: TColor);
+procedure TVKColors.SetHotColor(const AValue: TColor);
 begin
   FKb.SetHotColor(AValue);
 end;
 
-procedure TSCVKColors.SetKeyColor(const AValue: TColor);
+procedure TVKColors.SetKeyColor(const AValue: TColor);
 begin
   FKb.SetKeyColor(AValue);
 end;
 
-procedure TSCVKColors.SetKeyTextColor(const AValue: TColor);
+procedure TVKColors.SetKeyTextColor(const AValue: TColor);
 begin
   FKb.SetKeyTextColor(AValue);
 end;
 
-procedure TSCVKColors.SetLedColor(const AValue: TColor);
+procedure TVKColors.SetLedColor(const AValue: TColor);
 begin
   FKb.SetLedColor(AValue);
 end;
 
-procedure TSCVKColors.SetPressedColor(const AValue: TColor);
+procedure TVKColors.SetPressedColor(const AValue: TColor);
 begin
   FKb.SetPressedColor(AValue);
 end;
 
-procedure TSCVKColors.SetSpecialKeyColor(const AValue: TColor);
+procedure TVKColors.SetSpecialKeyColor(const AValue: TColor);
 begin
   FKb.SetSpecialKeyColor(AValue);
 end;
 
-procedure TSCVKColors.SetSubTextColor(const AValue: TColor);
+procedure TVKColors.SetSubTextColor(const AValue: TColor);
 begin
   FKb.SetSubTextColor(AValue);
 end;
 
-procedure TSCVKColors.SetToggledColor(const AValue: TColor);
+procedure TVKColors.SetToggledColor(const AValue: TColor);
 begin
   FKb.SetToggledColor(AValue);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCVKVisibility'}
+{$REGION 'TVKVisibility'}
 
-constructor TSCVKVisibility.Create(AKb: TSCVirtualKeyboard);
+constructor TVKVisibility.Create(AKb: TVirtualKeyboard);
 begin
   inherited Create(AKb);
 
   FKb := AKb;
 end;
 
-function TSCVKVisibility.GetShowArrows: Boolean;
+function TVKVisibility.GetShowArrows: Boolean;
 begin
   Result := FKb.FShowArrows;
 end;
 
-function TSCVKVisibility.GetShowFunctionKeys: Boolean;
+function TVKVisibility.GetShowFunctionKeys: Boolean;
 begin
   Result := FKb.FShowFunctionKeys;
 end;
 
-function TSCVKVisibility.GetShowHangulKey: Boolean;
+function TVKVisibility.GetShowHangulKey: Boolean;
 begin
   Result := FKb.FShowHangulKey;
 end;
 
-function TSCVKVisibility.GetShowInputBox: Boolean;
+function TVKVisibility.GetShowInputBox: Boolean;
 begin
   Result := FKb.FShowInputBox;
 end;
 
-function TSCVKVisibility.GetShowKoreanLegend: Boolean;
+function TVKVisibility.GetShowKoreanLegend: Boolean;
 begin
   Result := FKb.FShowKoreanLegend;
 end;
 
-function TSCVKVisibility.GetShowNavCluster: Boolean;
+function TVKVisibility.GetShowNavCluster: Boolean;
 begin
   Result := FKb.FShowNavCluster;
 end;
 
-procedure TSCVKVisibility.SetShowArrows(const AValue: Boolean);
+procedure TVKVisibility.SetShowArrows(const AValue: Boolean);
 begin
   FKb.SetShowArrows(AValue);
 end;
 
-procedure TSCVKVisibility.SetShowFunctionKeys(const AValue: Boolean);
+procedure TVKVisibility.SetShowFunctionKeys(const AValue: Boolean);
 begin
   FKb.SetShowFunctionKeys(AValue);
 end;
 
-procedure TSCVKVisibility.SetShowHangulKey(const AValue: Boolean);
+procedure TVKVisibility.SetShowHangulKey(const AValue: Boolean);
 begin
   FKb.SetShowHangulKey(AValue);
 end;
 
-procedure TSCVKVisibility.SetShowInputBox(const AValue: Boolean);
+procedure TVKVisibility.SetShowInputBox(const AValue: Boolean);
 begin
   FKb.SetShowInputBox(AValue);
 end;
 
-procedure TSCVKVisibility.SetShowKoreanLegend(const AValue: Boolean);
+procedure TVKVisibility.SetShowKoreanLegend(const AValue: Boolean);
 begin
   FKb.SetShowKoreanLegend(AValue);
 end;
 
-procedure TSCVKVisibility.SetShowNavCluster(const AValue: Boolean);
+procedure TVKVisibility.SetShowNavCluster(const AValue: Boolean);
 begin
   FKb.SetShowNavCluster(AValue);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCVirtualKeyboard'}
+{$REGION 'TVirtualKeyboard'}
 
-constructor TSCVirtualKeyboard.Create(AOwner: TComponent);
+constructor TVirtualKeyboard.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -1144,11 +1144,11 @@ begin
   FToggledColor := clNone;
 
   // 색·표시 그룹 서브객체 — 위 F 필드/세터로 위임한다(자체 상태 없음).
-  FColors := TSCVKColors.Create(Self);
-  FVisibility := TSCVKVisibility.Create(Self);
+  FColors := TVKColors.Create(Self);
+  FVisibility := TVKVisibility.Create(Self);
 end;
 
-destructor TSCVirtualKeyboard.Destroy;
+destructor TVirtualKeyboard.Destroy;
 begin
   // 타이머를 먼저 멈추고 해제해 소멸 중 틱(Invalidate/글로우 접근)을 차단한다
   if Assigned(FLedTimer) then
@@ -1165,7 +1165,7 @@ begin
 end;
 
 // 입력 상자 안의 클릭 X 좌표에서 가장 가까운 캐럿 위치를 구한다 (렌더 엔진과 같은 측정 사용)
-function TSCVirtualKeyboard.CaretFromX(AX: Integer): Integer;
+function TVirtualKeyboard.CaretFromX(AX: Integer): Integer;
 begin
   var LDisplay := MaskText(FText);
   Result := Length(LDisplay);
@@ -1187,7 +1187,7 @@ begin
 end;
 
 // 입력된 텍스트와 조합 상태를 모두 지운다 (✕ 버튼)
-procedure TSCVirtualKeyboard.ClearAll;
+procedure TVirtualKeyboard.ClearAll;
 begin
   FComposer.Reset;
   FComposing := '';
@@ -1196,7 +1196,7 @@ begin
   TextChanged;
 end;
 
-procedure TSCVirtualKeyboard.CMMouseLeave(var AMsg: TMessage);
+procedure TVirtualKeyboard.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1211,7 +1211,7 @@ begin
 end;
 
 // 표시/숨김이 바뀌면 LED 애니 타이머 상태를 재평가한다(숨김 시 유휴 CPU 0)
-procedure TSCVirtualKeyboard.CMVisibleChanged(var AMsg: TMessage);
+procedure TVirtualKeyboard.CMVisibleChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1219,7 +1219,7 @@ begin
 end;
 
 // 조합 중이던 글자를 확정 텍스트로 옮기고 조합 상태를 초기화한다
-procedure TSCVirtualKeyboard.CommitComposition;
+procedure TVirtualKeyboard.CommitComposition;
 begin
   if FComposing <> '' then
   begin
@@ -1233,7 +1233,7 @@ begin
   FComposer.Reset;
 end;
 
-procedure TSCVirtualKeyboard.DoCancel;
+procedure TVirtualKeyboard.DoCancel;
 begin
   if Assigned(FOnCancel) then
   begin
@@ -1241,7 +1241,7 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.DoConfirm;
+procedure TVirtualKeyboard.DoConfirm;
 begin
   if Assigned(FOnEnter) then
   begin
@@ -1249,7 +1249,7 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.DoKey(const AChar: Char);
+procedure TVirtualKeyboard.DoKey(const AChar: Char);
 begin
   if Assigned(FOnKey) then
   begin
@@ -1257,7 +1257,7 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.DoLanguageChange;
+procedure TVirtualKeyboard.DoLanguageChange;
 begin
   if Assigned(FOnLanguageChange) then
   begin
@@ -1265,7 +1265,7 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.DoTextChange;
+procedure TVirtualKeyboard.DoTextChange;
 begin
   if Assigned(FOnTextChange) then
   begin
@@ -1274,7 +1274,7 @@ begin
 end;
 
 // 입력 표시 상자: 확정 텍스트 + 조합 중 글자(반전) + 캐럿 + 전체 지움(✕) 버튼
-procedure TSCVirtualKeyboard.DrawInput;
+procedure TVirtualKeyboard.DrawInput;
 begin
   // 상자 배경·테두리
   D2D.FillRect(FInputRect, FrInputBg);
@@ -1348,7 +1348,7 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.DrawKey(AIndex: Integer);
+procedure TVirtualKeyboard.DrawKey(AIndex: Integer);
 begin
   var LDef := FVisible[AIndex];
   var LRect := KeyClientRect(AIndex);
@@ -1370,7 +1370,7 @@ end;
 
 // 키캡 아래 LED 글로우(중심 진하게 → 가장자리 투명). 효과별로 강도·색을 산출한다.
 // 키 페이스를 그리기 전에 호출해야 페이스에 덮이지 않고 가장자리로 빛이 번진다.
-procedure TSCVirtualKeyboard.DrawKeyGlow(AIndex: Integer; const ARect: TRect);
+procedure TVirtualKeyboard.DrawKeyGlow(AIndex: Integer; const ARect: TRect);
 begin
   if FKeyLedEffect = leNone then
   begin
@@ -1418,7 +1418,7 @@ begin
 
   var LRadius := Min(ARect.Width, ARect.Height) * 0.7 + LInflate;
 
-  var LStops: TArray<TSCGradientStop>;
+  var LStops: TArray<TGradientStop>;
   SetLength(LStops, 2);
   LStops[0].Color := LColor;
   LStops[0].Alpha := LIntensity;
@@ -1432,7 +1432,7 @@ end;
 
 // 실제식 각인: 문자키는 4분면(부-Shift 좌상, 주 좌하, 한글주 우하, 한글부 우상),
 // 특수/모디파이어는 중앙 라벨.
-procedure TSCVirtualKeyboard.DrawKeyLegend(const ARect: TRect; const ADef: TSCVKeyDef);
+procedure TVirtualKeyboard.DrawKeyLegend(const ARect: TRect; const ADef: TVKeyDef);
 begin
   var LPad := Max(2, Round(FUnitPx * 0.09));
   var LMainPx := FUnitPx * 0.28;   // 영문(주) — 좌상단, 한글보다 조금 큼
@@ -1509,7 +1509,7 @@ begin
 end;
 
 // 현재 옵션/레이아웃에서 가시 키를 필터링하고 유닛→px 스케일 메트릭을 산출한다
-procedure TSCVirtualKeyboard.EnsureLayout;
+procedure TVirtualKeyboard.EnsureLayout;
 begin
   var LSrc := GCompact;
 
@@ -1525,7 +1525,7 @@ begin
       end;
   end;
 
-  var LList := TList<TSCVKeyDef>.Create;
+  var LList := TList<TVKeyDef>.Create;
   try
     var LMaxX: Single := 0;
     for var LDef in LSrc do
@@ -1597,7 +1597,7 @@ begin
 end;
 
 // 확정된 문자들을 하나씩 OnKey 로 알린다
-procedure TSCVirtualKeyboard.FireKeys(const AText: string);
+procedure TVirtualKeyboard.FireKeys(const AText: string);
 begin
   for var I := Low(AText) to High(AText) do
   begin
@@ -1605,7 +1605,7 @@ begin
   end;
 end;
 
-function TSCVirtualKeyboard.GetLanguage: TSCKeyboardLanguage;
+function TVirtualKeyboard.GetLanguage: TKeyboardLanguage;
 begin
   if FKorean then
   begin
@@ -1617,14 +1617,14 @@ begin
   end;
 end;
 
-function TSCVirtualKeyboard.GetText: string;
+function TVirtualKeyboard.GetText: string;
 begin
   // 조합 중인 글자도 입력된 것으로 취급한다
   Result := FText;
   Insert(FComposing, Result, FCaret + 1);
 end;
 
-procedure TSCVirtualKeyboard.HandleBackspace;
+procedure TVirtualKeyboard.HandleBackspace;
 begin
   if FComposer.IsComposing then
   begin
@@ -1643,7 +1643,7 @@ begin
 end;
 
 // 탐색·삭제 키 처리 (가상 키와 물리 키 공용). 조합 중이던 글자는 먼저 확정된다
-procedure TSCVirtualKeyboard.HandleNavKey(const AVk: Word);
+procedure TVirtualKeyboard.HandleNavKey(const AVk: Word);
 begin
   CommitComposition;
 
@@ -1681,7 +1681,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCVirtualKeyboard.InputChar(const ADef: TSCVKeyDef);
+procedure TVirtualKeyboard.InputChar(const ADef: TVKeyDef);
 begin
   // 한글 모드 + 한글 자모가 있는 키
   if FKorean and (ADef.Kor <> '') then
@@ -1745,7 +1745,7 @@ begin
   InsertText(LOut);
 end;
 
-procedure TSCVirtualKeyboard.InputJamo(const AJamo: Char);
+procedure TVirtualKeyboard.InputJamo(const AJamo: Char);
 begin
   // 새 글자를 시작할 자리가 없으면 입력을 무시한다
   if (FMaxLength > 0) and not FComposer.IsComposing and (TotalLength >= FMaxLength) then
@@ -1772,7 +1772,7 @@ begin
 end;
 
 // 캐럿 위치에 텍스트를 삽입한다 (호출 전 조합 확정 필요). MaxLength 초과분은 잘린다
-procedure TSCVirtualKeyboard.InsertText(const AText: string);
+procedure TVirtualKeyboard.InsertText(const AText: string);
 begin
   var LText := AText;
   if FMaxLength > 0 then
@@ -1796,7 +1796,7 @@ begin
 end;
 
 // 그룹 플래그(옵션)로 키 가시성을 판정. kl87 의 행0(함수행)은 ShowFunctionKeys 에 종속.
-function TSCVirtualKeyboard.IsKeyVisible(const ADef: TSCVKeyDef): Boolean;
+function TVirtualKeyboard.IsKeyVisible(const ADef: TVKeyDef): Boolean;
 begin
   Result := True;
 
@@ -1829,7 +1829,7 @@ begin
   end;
 end;
 
-function TSCVirtualKeyboard.KeyAtPos(AX, AY: Integer): Integer;
+function TVirtualKeyboard.KeyAtPos(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -1844,7 +1844,7 @@ begin
 end;
 
 // 물리 키보드 탐색·삭제 키 (마우스 전용 도구지만 물리 입력도 보조 지원)
-procedure TSCVirtualKeyboard.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TVirtualKeyboard.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited KeyDown(Key, Shift);
 
@@ -1857,7 +1857,7 @@ begin
 end;
 
 // 키의 현재 면 색상: 문자키=밝은 그레이, 특수/모디파이어=짙은 그레이(투톤), 토글=강조색
-function TSCVirtualKeyboard.KeyFace(const ADef: TSCVKeyDef): TColor;
+function TVirtualKeyboard.KeyFace(const ADef: TVKeyDef): TColor;
 begin
   if ADef.Kind = vkkChar then
   begin
@@ -1877,7 +1877,7 @@ begin
 end;
 
 // 물리 키보드 문자 입력 (조합 오토마타를 거치지 않고 문자 그대로 삽입)
-procedure TSCVirtualKeyboard.KeyPress(var Key: Char);
+procedure TVirtualKeyboard.KeyPress(var Key: Char);
 begin
   inherited KeyPress(Key);
 
@@ -1907,13 +1907,13 @@ begin
 end;
 
 // UIA 접근성 이름용 라벨
-function TSCVirtualKeyboard.KeyLabel(AIndex: Integer): string;
+function TVirtualKeyboard.KeyLabel(AIndex: Integer): string;
 begin
   Result := FVisible[AIndex].Cap;
 end;
 
 // 현재 옵션에서 키 영역 세로 크기(행-피치 단위)
-function TSCVirtualKeyboard.KeyRowsUnits: Single;
+function TVirtualKeyboard.KeyRowsUnits: Single;
 begin
   { 숫자패드는 5행 고정 — 함수행·갭 개념이 없다. }
   if FLayout = klNumpad then
@@ -1939,7 +1939,7 @@ begin
 end;
 
 // 가시 키 AIndex 의 현재 화면 사각형(컨트롤 클라이언트 좌표계, px). 유닛→px + 키 간 갭 반영.
-function TSCVirtualKeyboard.KeyClientRect(AIndex: Integer): TRect;
+function TVirtualKeyboard.KeyClientRect(AIndex: Integer): TRect;
 begin
   var LDef := FVisible[AIndex];
   var LGap := Max(1, Round(FUnitPx * 0.09));
@@ -1954,7 +1954,7 @@ begin
 end;
 
 // LED 애니메이션 1틱: reactive 는 각 글로우를 감쇠(모두 0 이면 타이머 정지), rainbow 는 위상 전진
-procedure TSCVirtualKeyboard.LedTimerTick(ASender: TObject);
+procedure TVirtualKeyboard.LedTimerTick(ASender: TObject);
 begin
   case FKeyLedEffect of
     leReactive:
@@ -1996,7 +1996,7 @@ begin
 end;
 
 // 암호 모드(PasswordChar 지정)면 문자를 마스킹해서 표시한다
-function TSCVirtualKeyboard.MaskText(const AText: string): string;
+function TVirtualKeyboard.MaskText(const AText: string): string;
 begin
   if FPasswordChar = #0 then
   begin
@@ -2008,7 +2008,7 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TVirtualKeyboard.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited MouseDown(AButton, AShift, AX, AY);
 
@@ -2054,7 +2054,7 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TVirtualKeyboard.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited MouseMove(AShift, AX, AY);
 
@@ -2080,7 +2080,7 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TVirtualKeyboard.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited MouseUp(AButton, AShift, AX, AY);
 
@@ -2091,7 +2091,7 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TVirtualKeyboard.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   ResolveColors;
   EnsureLayout;
@@ -2108,7 +2108,7 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.PressKey(AIndex: Integer);
+procedure TVirtualKeyboard.PressKey(AIndex: Integer);
 begin
   if FClickSound then
   begin
@@ -2204,7 +2204,7 @@ begin
 end;
 
 // 스타일별 키캡 채움·하이라이트·테두리. AFace 는 이미 상태(hot/pressed/toggled)가 반영된 면 색.
-procedure TSCVirtualKeyboard.RenderKeyShape(const ARect: TRect; AFace: TColor);
+procedure TVirtualKeyboard.RenderKeyShape(const ARect: TRect; AFace: TColor);
 begin
   var LR := Max(2, Round(FUnitPx * 0.11));
 
@@ -2251,7 +2251,7 @@ begin
 end;
 
 // published 색을 테마 토큰으로 해석해 페인트용 캐시 필드에 저장한다
-procedure TSCVirtualKeyboard.ResolveColors;
+procedure TVirtualKeyboard.ResolveColors;
 begin
   { 캐스케이드(본체/::key/::chip/::accessory/::box) > 프로퍼티(기존 escape hatch) > 테마
     리터럴 순. 캐스케이드·프로퍼티 둘 다 미지정이면 기존 렌더와 완전히 동일(회귀 0).
@@ -2284,7 +2284,7 @@ begin
 end;
 
 // 행 인덱스 → 키 영역 상단 오프셋(행-피치 단위). kl87 함수행 갭·함수행 숨김을 반영.
-function TSCVirtualKeyboard.RowTopUnits(ARow: Integer): Single;
+function TVirtualKeyboard.RowTopUnits(ARow: Integer): Single;
 begin
   if FLayout = klNumpad then
   begin
@@ -2315,12 +2315,12 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.SetBackgroundColor(const AValue: TColor);
+procedure TVirtualKeyboard.SetBackgroundColor(const AValue: TColor);
 begin
   SetColorProp(FBackgroundColor, AValue);
 end;
 
-procedure TSCVirtualKeyboard.SetBoolProp(var AField: Boolean; const AValue: Boolean);
+procedure TVirtualKeyboard.SetBoolProp(var AField: Boolean; const AValue: Boolean);
 begin
   if AField <> AValue then
   begin
@@ -2329,17 +2329,17 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.SetBorderColor(const AValue: TColor);
+procedure TVirtualKeyboard.SetBorderColor(const AValue: TColor);
 begin
   SetColorProp(FBorderColor, AValue);
 end;
 
-procedure TSCVirtualKeyboard.SetCaps(const AValue: Boolean);
+procedure TVirtualKeyboard.SetCaps(const AValue: Boolean);
 begin
   SetBoolProp(FCapsLock, AValue);
 end;
 
-procedure TSCVirtualKeyboard.SetColorProp(var AField: TColor; const AValue: TColor);
+procedure TVirtualKeyboard.SetColorProp(var AField: TColor; const AValue: TColor);
 begin
   if AField <> AValue then
   begin
@@ -2348,17 +2348,17 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.SetHotColor(const AValue: TColor);
+procedure TVirtualKeyboard.SetHotColor(const AValue: TColor);
 begin
   SetColorProp(FHotColor, AValue);
 end;
 
-procedure TSCVirtualKeyboard.SetKeyColor(const AValue: TColor);
+procedure TVirtualKeyboard.SetKeyColor(const AValue: TColor);
 begin
   SetColorProp(FKeyColor, AValue);
 end;
 
-procedure TSCVirtualKeyboard.SetKeyLedEffect(const AValue: TSCKeyLedEffect);
+procedure TVirtualKeyboard.SetKeyLedEffect(const AValue: TKeyLedEffect);
 begin
   if FKeyLedEffect <> AValue then
   begin
@@ -2375,7 +2375,7 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.SetKeyStyle(const AValue: TSCKeyStyle);
+procedure TVirtualKeyboard.SetKeyStyle(const AValue: TKeyStyle);
 begin
   if FKeyStyle <> AValue then
   begin
@@ -2384,12 +2384,12 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.SetKeyTextColor(const AValue: TColor);
+procedure TVirtualKeyboard.SetKeyTextColor(const AValue: TColor);
 begin
   SetColorProp(FKeyTextColor, AValue);
 end;
 
-procedure TSCVirtualKeyboard.SetLanguage(const AValue: TSCKeyboardLanguage);
+procedure TVirtualKeyboard.SetLanguage(const AValue: TKeyboardLanguage);
 begin
   var LKorean := AValue = klKorean;
   if FKorean <> LKorean then
@@ -2401,7 +2401,7 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.SetLayout(const AValue: TSCKeyboardLayout);
+procedure TVirtualKeyboard.SetLayout(const AValue: TKeyboardLayout);
 begin
   if FLayout <> AValue then
   begin
@@ -2413,57 +2413,57 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.SetLedColor(const AValue: TColor);
+procedure TVirtualKeyboard.SetLedColor(const AValue: TColor);
 begin
   SetColorProp(FLedColor, AValue);
 end;
 
-procedure TSCVirtualKeyboard.SetPressedColor(const AValue: TColor);
+procedure TVirtualKeyboard.SetPressedColor(const AValue: TColor);
 begin
   SetColorProp(FPressedColor, AValue);
 end;
 
-procedure TSCVirtualKeyboard.SetShowArrows(const AValue: Boolean);
+procedure TVirtualKeyboard.SetShowArrows(const AValue: Boolean);
 begin
   SetBoolProp(FShowArrows, AValue);
 end;
 
-procedure TSCVirtualKeyboard.SetShowFunctionKeys(const AValue: Boolean);
+procedure TVirtualKeyboard.SetShowFunctionKeys(const AValue: Boolean);
 begin
   SetBoolProp(FShowFunctionKeys, AValue);
 end;
 
-procedure TSCVirtualKeyboard.SetShowHangulKey(const AValue: Boolean);
+procedure TVirtualKeyboard.SetShowHangulKey(const AValue: Boolean);
 begin
   SetBoolProp(FShowHangulKey, AValue);
 end;
 
-procedure TSCVirtualKeyboard.SetShowInputBox(const AValue: Boolean);
+procedure TVirtualKeyboard.SetShowInputBox(const AValue: Boolean);
 begin
   SetBoolProp(FShowInputBox, AValue);
 end;
 
-procedure TSCVirtualKeyboard.SetShowKoreanLegend(const AValue: Boolean);
+procedure TVirtualKeyboard.SetShowKoreanLegend(const AValue: Boolean);
 begin
   SetBoolProp(FShowKoreanLegend, AValue);
 end;
 
-procedure TSCVirtualKeyboard.SetShowNavCluster(const AValue: Boolean);
+procedure TVirtualKeyboard.SetShowNavCluster(const AValue: Boolean);
 begin
   SetBoolProp(FShowNavCluster, AValue);
 end;
 
-procedure TSCVirtualKeyboard.SetSpecialKeyColor(const AValue: TColor);
+procedure TVirtualKeyboard.SetSpecialKeyColor(const AValue: TColor);
 begin
   SetColorProp(FSpecialKeyColor, AValue);
 end;
 
-procedure TSCVirtualKeyboard.SetSubTextColor(const AValue: TColor);
+procedure TVirtualKeyboard.SetSubTextColor(const AValue: TColor);
 begin
   SetColorProp(FSubTextColor, AValue);
 end;
 
-procedure TSCVirtualKeyboard.SetText(const AValue: string);
+procedure TVirtualKeyboard.SetText(const AValue: string);
 begin
   FComposer.Reset;
   FComposing := '';
@@ -2477,27 +2477,27 @@ begin
   TextChanged;
 end;
 
-procedure TSCVirtualKeyboard.SetToggledColor(const AValue: TColor);
+procedure TVirtualKeyboard.SetToggledColor(const AValue: TColor);
 begin
   SetColorProp(FToggledColor, AValue);
 end;
 
 // 텍스트 변경 공통 처리 — 재도색 + OnTextChange
-procedure TSCVirtualKeyboard.TextChanged;
+procedure TVirtualKeyboard.TextChanged;
 begin
   Invalidate;
   DoTextChange;
 end;
 
 // 현재 입력된 총 글자 수 (조합 중인 글자 포함)
-function TSCVirtualKeyboard.TotalLength: Integer;
+function TVirtualKeyboard.TotalLength: Integer;
 begin
   Result := Length(FText) + Length(FComposing);
 end;
 
 // 현재 효과·상태에 맞춰 LED 애니 타이머를 켜거나 끈다(유휴 시 CPU 0 보장).
 // reactive 는 켜진 글로우가 하나라도 있을 때만, rainbow 는 컨트롤이 보일 때만 가동한다.
-procedure TSCVirtualKeyboard.UpdateLedTimer;
+procedure TVirtualKeyboard.UpdateLedTimer;
 begin
   if not Assigned(FLedTimer) then
   begin
@@ -2528,7 +2528,7 @@ begin
   FLedTimer.Enabled := LWant;
 end;
 
-function TSCVirtualKeyboard.WantKeyDlgCode: Word;
+function TVirtualKeyboard.WantKeyDlgCode: Word;
 begin
   // 화살표/문자/Enter/ESC 를 폼 네비게이션에 빼앗기지 않고 직접 처리한다
   Result := DLGC_WANTARROWS or DLGC_WANTCHARS or DLGC_WANTALLKEYS;
@@ -2536,57 +2536,57 @@ end;
 
 {$REGION 'ISCAccessible'}
 
-function TSCVirtualKeyboard.UIARole: TSCUIARole;
+function TVirtualKeyboard.UIARole: TSCUIARole;
 begin
   Result := urGroup;
 end;
 
-function TSCVirtualKeyboard.UIAName: string;
+function TVirtualKeyboard.UIAName: string;
 begin
   Result := 'Virtual Keyboard';
 end;
 
-function TSCVirtualKeyboard.UIAValue: string;
+function TVirtualKeyboard.UIAValue: string;
 begin
   Result := GetText;
 end;
 
-function TSCVirtualKeyboard.UIAPatterns: TSCUIAPatterns;
+function TVirtualKeyboard.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCVirtualKeyboard.UIAEnabled: Boolean;
+function TVirtualKeyboard.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCVirtualKeyboard.UIAInvoke;
+procedure TVirtualKeyboard.UIAInvoke;
 begin
   // 루트 자체는 호출 동작이 없다
 end;
 
-function TSCVirtualKeyboard.UIAToggleState: TSCUIAToggle;
+function TVirtualKeyboard.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCVirtualKeyboard.UIAToggle;
+procedure TVirtualKeyboard.UIAToggle;
 begin
   // 루트는 토글 동작이 없다
 end;
 
-function TSCVirtualKeyboard.UIAReadOnly: Boolean;
+function TVirtualKeyboard.UIAReadOnly: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCVirtualKeyboard.UIASetValue(const AValue: string);
+procedure TVirtualKeyboard.UIASetValue(const AValue: string);
 begin
   Text := AValue;
 end;
 
-function TSCVirtualKeyboard.UIAElements: TSCUIAElements;
+function TVirtualKeyboard.UIAElements: TSCUIAElements;
 begin
   EnsureLayout;
 
@@ -2611,7 +2611,7 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.UIAElementInvoke(const AId: Integer);
+procedure TVirtualKeyboard.UIAElementInvoke(const AId: Integer);
 begin
   if (AId >= 0) and (AId < Length(FVisible)) then
   begin
@@ -2622,59 +2622,59 @@ begin
   end;
 end;
 
-procedure TSCVirtualKeyboard.UIAElementSelect(const AId: Integer);
+procedure TVirtualKeyboard.UIAElementSelect(const AId: Integer);
 begin
   // 키는 선택 개념이 없다
 end;
 
-procedure TSCVirtualKeyboard.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TVirtualKeyboard.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 키는 확장 개념이 없다
 end;
 
-function TSCVirtualKeyboard.UIASelected: Boolean;
+function TVirtualKeyboard.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCVirtualKeyboard.UIASelectSelf;
+procedure TVirtualKeyboard.UIASelectSelf;
 begin
   // 선택 개념 없음
 end;
 
-procedure TSCVirtualKeyboard.UIAElementToggle(const AId: Integer);
+procedure TVirtualKeyboard.UIAElementToggle(const AId: Integer);
 begin
   // 키는 토글 개념이 없다
 end;
 
-function TSCVirtualKeyboard.UIARange: TSCUIARange;
+function TVirtualKeyboard.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCVirtualKeyboard.UIARangeSetValue(const AValue: Double);
+procedure TVirtualKeyboard.UIARangeSetValue(const AValue: Double);
 begin
   // 범위 개념 없음
 end;
 
-function TSCVirtualKeyboard.UIAExpanded: Boolean;
+function TVirtualKeyboard.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCVirtualKeyboard.UIAExpandSelf(const AExpand: Boolean);
+procedure TVirtualKeyboard.UIAExpandSelf(const AExpand: Boolean);
 begin
   // 확장 개념 없음
 end;
 
 {$ENDREGION}
 
-class function TSCVirtualKeyboard.Execute(var AText: string; AWidth, AHeight: Integer): Boolean;
+class function TVirtualKeyboard.Execute(var AText: string; AWidth, AHeight: Integer): Boolean;
 begin
   Result := Execute(AText, nil, AWidth, AHeight);
 end;
 
-class function TSCVirtualKeyboard.Execute(var AText: string; const AConfig: TProc<TSCVirtualKeyboard>;
+class function TVirtualKeyboard.Execute(var AText: string; const AConfig: TProc<TVirtualKeyboard>;
   AWidth, AHeight: Integer): Boolean;
 begin
   Result := False;
@@ -2694,7 +2694,7 @@ begin
   LWidth := Max(MIN_FORM_W, LWidth);
   LHeight := Max(MIN_FORM_H, LHeight);
 
-  var LForm := TSCVKHostForm.CreateNew(nil);
+  var LForm := TVKHostForm.CreateNew(nil);
   try
     // 주의: 폭·높이는 논리값인데 CreateNew 가 이미 폼을 현재 DPI 로 올렸다 — 여기서 올리지 않으면 고배율에서 키보드가 작게 뜬다.
     // CaptionBarHeight 는 폼과 함께 스케일된 화면 px 라 더하기만 한다.
@@ -2727,10 +2727,10 @@ end;
   주의: 에디트는 하위 패키지라 이 유닛의 열거형을 볼 수 없다. 그래서 "숫자만 받는 칸"이라는
   <b>의도</b>만 넘겨받고, 그것을 klNumpad 로 옮기는 판단은 여기서 한다. }
 function ShowVirtualKeyboardForEdit(var AText: string;
-  const AOptions: TSCVirtualKeyboardOptions): Boolean;
+  const AOptions: TVirtualKeyboardOptions): Boolean;
 begin
-  Result := TSCVirtualKeyboard.Execute(AText,
-    procedure(AKb: TSCVirtualKeyboard)
+  Result := TVirtualKeyboard.Execute(AText,
+    procedure(AKb: TVirtualKeyboard)
     begin
       AKb.MaxLength := AOptions.MaxLength;
       AKb.PasswordChar := AOptions.PasswordChar;

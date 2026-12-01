@@ -21,7 +21,7 @@ uses
   Vcl.Forms,
   Winapi.Windows,
   Winapi.Messages,
-  SCDirect2D,        { TSCD2DCanvas — DrawContent 훅의 인자 타입이라 인터페이스부에 있어야 한다 }
+  SCDirect2D,        { TD2DCanvas — DrawContent 훅의 인자 타입이라 인터페이스부에 있어야 한다 }
   SCGhostWindow,     { 레이어드 표면 — per-pixel alpha 로 매끈한 모서리와 그림자 }
   SCHtmlText,        { HtmlTextHasMarkup — 「진짜 태그가 있나」 관문 }
   SCLang,
@@ -35,10 +35,10 @@ type
   /// <remarks>
   ///   주의: 한 앱 안에서 「단추마다 다르게」가 아니라 <b>정책으로 한 번에</b> 정하는 값이다 —
   ///   같은 도구 막대에서 어떤 단추는 설명이 나오고 어떤 것은 안 나오면 그 자체가 결함으로
-  ///   읽힌다. 앱은 <see cref="TSCHintPolicy.Detail"/> 을 한 번 세우고, 개별 호출은
+  ///   읽힌다. 앱은 <see cref="THintPolicy.Detail"/> 을 한 번 세우고, 개별 호출은
   ///   <see cref="SCHintText"/> 에 값을 넘기지 않는 것이 기본이다.
   /// </remarks>
-  TSCHintDetail = (
+  THintDetail = (
     /// <summary>툴팁을 내지 않는다 — <see cref="SCHintText"/> 가 빈 문자열을 돌려준다.</summary>
     hdNone,
     /// <summary>제목만.</summary>
@@ -54,7 +54,7 @@ type
   ///   주의: <b>창 크기가 달라진다</b> — 그림자가 먹을 자리만큼 창이 커지고, 본문은 그 안쪽에
   ///   그려진다. 값을 바꾸면 이미 떠 있는 툴팁이 아니라 <b>다음에 뜨는 것</b>부터 적용된다.
   /// </remarks>
-  TSCHintShadow = (
+  THintShadow = (
     /// <summary>그림자 없음. 창이 본문 크기 그대로다.</summary>
     hsNone,
     /// <summary>오른쪽 아래에만. OS 툴팁(<c>CS_DROPSHADOW</c>)과 같은 모양이다.</summary>
@@ -70,9 +70,13 @@ type
 
     class constructor Create;
   private
-    FGhost: TSCGhostWindow;
+    FGhost: TGhostWindow;
+    /// <summary>폼 안 오버레이로 뜰 때 폼 프레임에 얹어 그리는 캔버스.</summary>
+    FOverlayCanvas: TD2DCanvas;
     /// <summary>현재 캡션을 레이어드 표면에 그리고 화면에 올린다.</summary>
     procedure RenderSurface;
+    /// <summary>그림자·본문·내용을 그린다 — 레이어드 표면(창)과 폼 프레임(오버레이)이 함께 쓴다.</summary>
+    procedure DrawHint(AD2D: TD2DCanvas);
     procedure WMEraseBkgnd(var Msg: TWMEraseBkgnd); message WM_ERASEBKGND;
   protected
     procedure CreateParams(var Params: TCreateParams); override;
@@ -80,6 +84,7 @@ type
     procedure DestroyWnd; override;
     procedure WMShowWindow(var AMessage: TWMShowWindow); message WM_SHOWWINDOW;
     procedure Paint; override;
+    procedure OverlayHidden; override;
 
     /// <summary>힌트 <b>내용</b>의 크기(안쪽 여백·그림자 제외). 파생이 재정의한다.</summary>
     /// <param name="AHint">잴 글.</param>
@@ -95,7 +100,7 @@ type
     /// <param name="ABody">둥근 상자의 사각형(그림자 여백 안쪽). 파생이 <b>제 배경</b>을
     ///   덧칠해도 된다 — 리포트 힌트가 머리글 띠를 그렇게 얹는다.</param>
     /// <param name="AFg">해석된 글자색.</param>
-    procedure DrawContent(AD2D: TSCD2DCanvas; const ABody: TRect; AFg: TColor); virtual;
+    procedure DrawContent(AD2D: TD2DCanvas; const ABody: TRect; AFg: TColor); virtual;
 
     /// <summary>그림자가 먹는 바깥 여백(현재 배율 px). 창이 이만큼 커진다.</summary>
     /// <param name="ALeftTop">왼쪽·위 여백. <c>hsBottomRight</c> 면 0 이다.</param>
@@ -156,12 +161,12 @@ type
   ///   값을 바꾼 뒤 <see cref="Apply"/> 를 호출하면 VCL 의 <c>Application.Hint*</c> 에 반영된다.
   ///   프로퍼티 세터가 자동으로 <c>Apply</c> 를 부르므로 보통은 직접 부를 일이 없다.
   /// </remarks>
-  TSCHintPolicy = class
+  THintPolicy = class
   strict private
-    class var FDetail: TSCHintDetail;
+    class var FDetail: THintDetail;
     class var FHidePause: Integer;
     class var FHideOnClick: Boolean;
-    class var FShadow: TSCHintShadow;
+    class var FShadow: THintShadow;
     class var FShadowSize: Single;
     class var FShowPause: Integer;
 
@@ -189,7 +194,7 @@ type
     ///   주의: <c>Apply</c> 가 필요 없다 — 이 값은 힌트가 <b>뜰 때</b> 읽히므로 바꾸면
     ///   다음 툴팁부터 바로 적용된다(<c>Application.Hint*</c> 로 나가는 값이 아니다).
     /// </remarks>
-    class property Shadow: TSCHintShadow read FShadow write FShadow;
+    class property Shadow: THintShadow read FShadow write FShadow;
     /// <summary>
     ///   그림자 굵기(96DPI 논리 px). 기본 <c>0.75</c>. 0 이하면 그림자를 그리지 않는다.
     /// </summary>
@@ -210,7 +215,7 @@ type
     ///   글을 <b>지을 때</b> 읽힌다. 앱을 띄운 뒤 바꾸려면 힌트를 다시 지어 넣어야 한다.
     ///   보통은 시작할 때 한 번 세운다.
     /// </remarks>
-    class property Detail: TSCHintDetail read FDetail write FDetail;
+    class property Detail: THintDetail read FDetail write FDetail;
   end;
 
 /// <summary>
@@ -261,7 +266,7 @@ function SCHintText(const ATitle, ABody: string; AWrapWidth: Integer = 60): stri
 ///   이름의 일부처럼 읽혀 제목이 길어지고, 여러 항목을 훑을 때 키가 어디부터인지 눈으로
 ///   가려내야 한다. 자판 모양은 그 자체로 「이건 키다」를 말하므로 읽지 않아도 구별된다.
 ///   주의: <c>&lt;kbd&gt;</c> 렌더링은 <c>'+'</c> 로 나눠 조각마다 캡을 그린다
-///   (<c>SCHtmlText</c> 의 <c>TSCHtmlSpan.Kbd</c>) — 그래서 <c>'Ctrl+Alt+1'</c> 은 캡 셋이 된다.
+///   (<c>SCHtmlText</c> 의 <c>THtmlSpan.Kbd</c>) — 그래서 <c>'Ctrl+Alt+1'</c> 은 캡 셋이 된다.
 /// </remarks>
 function SCHintText(const ATitle, ABody, AShortcut: string; AWrapWidth: Integer = 60): string; overload;
 
@@ -274,6 +279,7 @@ implementation
 {$REGION 'uses'}
 uses
   System.Math,   { Ceil — 그림자 여백은 올려서 잡는다(내리면 끝자락이 잘린다) }
+  {$IFDEF FPC}Winapi.D2D1,{$ENDIF}   { TD2D1Matrix3x2F — 오버레이로 뜰 때 폼 프레임의 원점 변환 }
   SCStyle;
 {$ENDREGION}
 
@@ -448,7 +454,7 @@ function SCHintText(const ATitle, ABody, AShortcut: string; AWrapWidth: Integer)
 begin
   Result := '';
 
-  if TSCHintPolicy.Detail = hdNone then
+  if THintPolicy.Detail = hdNone then
   begin
     Exit;
   end;
@@ -456,7 +462,7 @@ begin
   Result := '<b>' + EscapeHintText(TrimHintEllipsis(ATitle)) + '</b>';
 
   var LKey := '';
-  if TSCHintPolicy.Detail >= hdShortcut then
+  if THintPolicy.Detail >= hdShortcut then
   begin
     LKey := AShortcut.Trim;
   end;
@@ -468,7 +474,7 @@ begin
     Result := Result + '  <right><kbd>' + EscapeHintText(LKey) + '</kbd></right>';
   end;
 
-  if TSCHintPolicy.Detail < hdFull then
+  if THintPolicy.Detail < hdFull then
   begin
     Exit;
   end;
@@ -530,7 +536,7 @@ var
   WH_MOUSE 는 <b>스레드 로컬</b> 훅이라 이 앱의 UI 스레드에만 걸린다. }
 function HintMouseHookProc(ACode: Integer; AWParam: WPARAM; ALParam: LPARAM): LRESULT; stdcall;
 begin
-  if (ACode >= 0) and TSCHintPolicy.HideOnClick then
+  if (ACode >= 0) and THintPolicy.HideOnClick then
   begin
     case AWParam of
       WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN,
@@ -551,7 +557,7 @@ end;
 
 procedure InstallHintMouseHook;
 begin
-  if (GMouseHook = 0) and TSCHintPolicy.HideOnClick then
+  if (GMouseHook = 0) and THintPolicy.HideOnClick then
   begin
     GMouseHook := SetWindowsHookEx(WH_MOUSE, @HintMouseHookProc, 0, GetCurrentThreadId);
   end;
@@ -590,9 +596,9 @@ const
   { hsSoft 는 밀지 않고 번지기만 하므로 같은 굵기로도 옅어 보인다 — 조금 넓게 편다. }
   HINT_SOFT_FACTOR = 1.5;
 
-{$REGION 'TSCHintPolicy'}
+{$REGION 'THintPolicy'}
 
-class procedure TSCHintPolicy.Apply;
+class procedure THintPolicy.Apply;
 begin
   if Application = nil then
   begin
@@ -613,13 +619,13 @@ begin
   end;
 end;
 
-class procedure TSCHintPolicy.SetHidePause(AValue: Integer);
+class procedure THintPolicy.SetHidePause(AValue: Integer);
 begin
   FHidePause := AValue;
   Apply;
 end;
 
-class procedure TSCHintPolicy.SetHideOnClick(AValue: Boolean);
+class procedure THintPolicy.SetHideOnClick(AValue: Boolean);
 begin
   FHideOnClick := AValue;
 
@@ -629,7 +635,7 @@ begin
   end;
 end;
 
-class procedure TSCHintPolicy.SetShowPause(AValue: Integer);
+class procedure THintPolicy.SetShowPause(AValue: Integer);
 begin
   FShowPause := AValue;
   Apply;
@@ -654,7 +660,7 @@ end;
 
 class procedure TSCHintWindow.ResolveHintFont(out AName: string; out ASize: Integer);
 begin
-  var LStyle := TSCStyleManager.Instance.Resolve(TSCHintWindow, '', ssNormal, nil, 0, '');
+  var LStyle := TStyleManager.Instance.Resolve(TSCHintWindow, '', ssNormal, nil, 0, '');
   AName := SCPickStr(LStyle.FontName, SLang('system.font'));
   ASize := SCPickInt(LStyle.FontSize, HINT_FONT_SIZE);
 end;
@@ -663,6 +669,7 @@ destructor TSCHintWindow.Destroy;
 begin
   { 주의: 핸들보다 먼저 놓는다 — 고스트가 이 창을 빌려 쓰고 있다(AttachTo). }
   FreeAndNil(FGhost);
+  FreeAndNil(FOverlayCanvas);
   inherited;
 end;
 
@@ -746,7 +753,7 @@ begin
     윈도우 z-순서가 메인 창 아래로 밀려, ShowWindow 만으로는 가려져 안 보인다. }
   { SCGlyphs 와 같은 타입 단위 캐스케이드 조회(§7.2) — 인스턴스 캐시가 없지만 힌트가
     뜰 때마다 1회만 호출되므로(항목 루프 아님) 부담이 없다. 부분(part) 없이 타입 자체가 대상. }
-  var LActivateStyle := TSCStyleManager.Instance.Resolve(TSCHintWindow, '', ssNormal, nil, 0, '');
+  var LActivateStyle := TStyleManager.Instance.Resolve(TSCHintWindow, '', ssNormal, nil, 0, '');
   var LActivateBg: TColor;
   SCResolveColor(LActivateStyle.Bg, Theme('bg'), LActivateBg);
   Color := LActivateBg;
@@ -774,6 +781,14 @@ begin
       OffsetRect(ARect, LBounds.Left - ARect.Left, 0);
     if ARect.Top < LBounds.Top then
       OffsetRect(ARect, 0, LBounds.Top - ARect.Top);
+  end;
+
+  { 폼 안에 들어가면 그 폼의 오버레이로 띄운다(GPUI 처럼 창 없이) — 창이 활성화를 가져가거나 z-순서에
+    밀리는 일이 없다. 폼 가장자리라 넘치면 아래처럼 제 창으로. }
+  if ShowAsOverlay(ARect) then
+  begin
+    InstallHintMouseHook;
+    Exit;
   end;
 
   BoundsRect := ARect;
@@ -814,13 +829,13 @@ begin
   ALeftTop := 0;
   ARightBottom := 0;
 
-  var LSize := TSCHintPolicy.ShadowSize;
+  var LSize := THintPolicy.ShadowSize;
   if LSize <= 0 then
   begin
     Exit;
   end;
 
-  case TSCHintPolicy.Shadow of
+  case THintPolicy.Shadow of
     hsBottomRight:
       { 밀기 = 번짐이라 위·왼쪽 몫이 본문 밑에 완전히 가려진다.
         주의: 올림이다 — 내리면 번짐의 끝자락이 창 밖으로 잘려 그림자가 <b>모서리에서</b>
@@ -863,7 +878,7 @@ begin
       (과거 1×1 DIBSection 측정이 HRule 을 놓쳐 1행으로 잘리던 회귀 b14f8a5 는
       해당 없음). }
     var LMeasureFg: TColor;
-    SCResolveColor(TSCStyleManager.Instance.Resolve(TSCHintWindow, '', ssNormal, nil, 0, '').Fg,
+    SCResolveColor(TStyleManager.Instance.Resolve(TSCHintWindow, '', ssNormal, nil, 0, '').Fg,
       Theme('text'), LMeasureFg);
 
     var LFontName: string;
@@ -880,7 +895,7 @@ begin
       DirectWrite 보다 한글 폭을 좁게 재어 박스가 작아지고 오른쪽이 잘렸다.
       주의: AMaxWidth 는 쓰지 않는다 — 자동 줄바꿈을 하지 않으므로 폭은 가장 긴 줄이 정한다. }
     var LLines := SplitHintLines(AHint);
-    var LD2D := TSCD2DCanvas.Create;
+    var LD2D := TD2DCanvas.Create;
     LD2D.PPI := CurrentPPI;   { 주의: 재는 배율과 그리는 배율을 맞춘다 — 갈리면 상자가 글자보다 작게 잡힌다 }
     try
       var LFontName: string;
@@ -921,20 +936,34 @@ end;
   UpdateLayeredWindow 로 올린다. 비워 두는 것이 맞다(지우면 VCL 기본 Paint 가 돈다). }
 procedure TSCHintWindow.Paint;
 begin
+  { 창으로 뜰 때는 비워 둔다(위 주의). 오버레이로 뜰 때만 폼이 연 프레임에 얹어 그린다
+    (TSCCustomControl.BeginD2DPaint 와 같은 방식). }
+  if not InOverlay then
+    Exit;
+  var LTarget := PaintTarget;
+  if (LTarget = nil) or (Width <= 0) or (Height <= 0) then
+    Exit;
+  if FOverlayCanvas = nil then
+    FOverlayCanvas := TD2DCanvas.Create;
+  var LBase: TD2D1Matrix3x2F;
+  LTarget.GetTransform(LBase);
+  FOverlayCanvas.AttachSharedFrame(LTarget, LBase);
+  if not FOverlayCanvas.BeginDraw then
+    Exit;
+  try
+    DrawHint(FOverlayCanvas);
+  finally
+    FOverlayCanvas.EndDraw;
+  end;
+end;
+
+procedure TSCHintWindow.OverlayHidden;
+begin
+  // 창이 숨을 때와 같다(WMShowWindow 의 주의 참조).
+  RemoveHintMouseHook;
 end;
 
 procedure TSCHintWindow.RenderSurface;
-var
-  { 주의: Render 의 익명 메서드가 캡처한다 — 인라인 변수를 캡처하면 컴파일되지 않는다. }
-  LBg: TColor;
-  LBody: TRect;
-  LBorder: TColor;
-  LFg: TColor;
-  LFontName: string;
-  LFontSize: Integer;
-  LPad: Integer;
-  LShadow: TSCHintShadow;
-  LShadowSize: Single;
 begin
   { 주의: <b>핸들이 없으면 <u>되살린다</u> — 그냥 물러나지 않는다.</b> 부르는 쪽
     (<c>ActivateHint</c>)이 곧이어 <c>ShowWindow(Handle)</c> 로 창을 <b>새로 만들어 띄우므로</b>,
@@ -952,11 +981,31 @@ begin
   begin
     { 창은 VCL 이 만들고 띄운다 — 표면과 합성만 넘긴다.
       주의: 핸들이 다시 만들어지면 <c>DestroyWnd</c> 가 고스트를 놓으므로 여기서 새로 붙는다. }
-    FGhost := TSCGhostWindow.AttachTo(Handle);
+    FGhost := TGhostWindow.AttachTo(Handle);
   end;
 
+  FGhost.MoveTo(BoundsRect.TopLeft);
+  FGhost.Render(Width, Height,
+    procedure(AD2D: TD2DCanvas)
+    begin
+      DrawHint(AD2D);
+    end);
+end;
+
+procedure TSCHintWindow.DrawHint(AD2D: TD2DCanvas);
+var
+  LBg: TColor;
+  LBody: TRect;
+  LBorder: TColor;
+  LFg: TColor;
+  LFontName: string;
+  LFontSize: Integer;
+  LPad: Integer;
+  LShadow: THintShadow;
+  LShadowSize: Single;
+begin
   { 타입 단위 캐스케이드 조회(§7.2, SCGlyphs 와 동일 관용구) — 뜰 때마다 1회. }
-  var LStyle := TSCStyleManager.Instance.Resolve(TSCHintWindow, '', ssNormal, nil, 0, '');
+  var LStyle := TStyleManager.Instance.Resolve(TSCHintWindow, '', ssNormal, nil, 0, '');
   SCResolveColor(LStyle.Bg, Theme('bg'), LBg);
   SCResolveColor(LStyle.BorderColor, Theme('border'), LBorder);
   SCResolveColor(LStyle.Fg, Theme('text'), LFg);
@@ -966,39 +1015,34 @@ begin
   ShadowInsets(LPad, LRightBottom);
   LBody := Rect(LPad, LPad, Width - LRightBottom, Height - LRightBottom);
 
-  LShadow := TSCHintPolicy.Shadow;
-  LShadowSize := TSCHintPolicy.ShadowSize;
+  LShadow := THintPolicy.Shadow;
+  LShadowSize := THintPolicy.ShadowSize;
 
-  FGhost.MoveTo(BoundsRect.TopLeft);
-  FGhost.Render(Width, Height,
-    procedure(AD2D: TSCD2DCanvas)
-    begin
-      AD2D.PPI := CurrentPPI;   { 주의: 재는 배율과 그리는 배율을 맞춘다 }
+  AD2D.PPI := CurrentPPI;   { 주의: 재는 배율과 그리는 배율을 맞춘다 }
 
-      { 그림자 — 표면이 투명이라 바깥이 비친다. }
-      if LShadowSize > 0 then
-      begin
-        case LShadow of
-          hsBottomRight:
-            AD2D.DrawShadow(LBody, Round(ScaleF(HINT_RADIUS)), ScaleF(LShadowSize),
-              Round(ScaleF(LShadowSize)), Round(ScaleF(LShadowSize)),
-              TColor($00202020), 0.30);
-          hsSoft:
-            AD2D.DrawShadow(LBody, Round(ScaleF(HINT_RADIUS)), ScaleF(LShadowSize * HINT_SOFT_FACTOR),
-              0, 0, TColor($00202020), 0.22);
-        end;
-      end;
+  { 그림자 — 표면이 투명이라 바깥이 비친다. }
+  if LShadowSize > 0 then
+  begin
+    case LShadow of
+      hsBottomRight:
+        AD2D.DrawShadow(LBody, Round(ScaleF(HINT_RADIUS)), ScaleF(LShadowSize),
+          Round(ScaleF(LShadowSize)), Round(ScaleF(LShadowSize)),
+          TColor($00202020), 0.30);
+      hsSoft:
+        AD2D.DrawShadow(LBody, Round(ScaleF(HINT_RADIUS)), ScaleF(LShadowSize * HINT_SOFT_FACTOR),
+          0, 0, TColor($00202020), 0.22);
+    end;
+  end;
 
-      { 본문 — 라운드로 <채운다>(사각으로 채우고 리전으로 자르지 않는다). }
-      AD2D.FillRoundRect(LBody, Round(ScaleF(HINT_RADIUS)), LBg);
-      AD2D.DrawRoundRectOutline(LBody, Round(ScaleF(HINT_RADIUS)), LBorder);
+  { 본문 — 라운드로 <채운다>(사각으로 채우고 리전으로 자르지 않는다). }
+  AD2D.FillRoundRect(LBody, Round(ScaleF(HINT_RADIUS)), LBg);
+  AD2D.DrawRoundRectOutline(LBody, Round(ScaleF(HINT_RADIUS)), LBorder);
 
-      AD2D.SetFont(LFontName, LFontSize);
-      DrawContent(AD2D, LBody, LFg);
-    end);
+  AD2D.SetFont(LFontName, LFontSize);
+  DrawContent(AD2D, LBody, LFg);
 end;
 
-procedure TSCHintWindow.DrawContent(AD2D: TSCD2DCanvas; const ABody: TRect; AFg: TColor);
+procedure TSCHintWindow.DrawContent(AD2D: TD2DCanvas; const ABody: TRect; AFg: TColor);
 begin
   var LFontName: string;
   var LFontSize: Integer;
@@ -1044,19 +1088,19 @@ end;
 initialization
   { 힌트 전역 정책 기본값 — VCL 기본(HintPause 500 / HintHidePause 2500)보다 조금 길게 잡아
     HTML 힌트처럼 내용이 있는 힌트를 읽을 시간을 준다. }
-  TSCHintPolicy.ShowPause := 500;
-  TSCHintPolicy.HideOnClick := True;
-  TSCHintPolicy.HidePause := 5000;
+  THintPolicy.ShowPause := 500;
+  THintPolicy.HideOnClick := True;
+  THintPolicy.HidePause := 5000;
 
   { 주의: <b>여기서 반드시 세운다.</b> class var 의 초기값은 0 이고 그것은 <c>hdNone</c> 이라,
     적지 않으면 <c>SCHintText</c> 가 <b>빈 문자열</b>을 돌려주어 앱 전체의 툴팁이 조용히
     사라진다 — 어디를 봐도 오류가 없어 원인을 찾기 어렵다. }
-  TSCHintPolicy.Detail := hdFull;
+  THintPolicy.Detail := hdFull;
 
   { 주의: 같은 이유로 여기서 세운다 — class var 의 초기값 0 은 <c>hsNone</c> 이라, 적지 않으면
     그림자가 <b>기본으로 꺼진다</b>. 기본은 OS 툴팁과 같은 모양이어야 한다. }
-  TSCHintPolicy.Shadow := hsBottomRight;
-  TSCHintPolicy.ShadowSize := HINT_SHADOW_SIZE;
+  THintPolicy.Shadow := hsBottomRight;
+  THintPolicy.ShadowSize := HINT_SHADOW_SIZE;
 
   { 전역 힌트 윈도우 등록 — 이 유닛이 링크된 모든 앱(및 report 디자이너)의
     프레임워크 힌트가 테마·HTML 렌더 힌트로 표시된다. VCL 표준 THintWindow 인

@@ -4,7 +4,7 @@
 /// <remarks>
 ///   선을 고르는 칸에 '파선'이라고 써 두면 고르는 사람이 글자를 읽고 머릿속에서 선을 그려야
 ///   한다. 이 둘은 항목 자리에 <b>그 선을 실제로 그린다</b>.
-///   <para>바탕은 <see cref="SCComboBox.TSCComboBox"/> 의 <c>OwnerDraw</c> + <c>DrawComboItem</c>
+///   <para>바탕은 <see cref="SCComboBox.TComboBox"/> 의 <c>OwnerDraw</c> + <c>DrawComboItem</c>
 ///   훅이다. 닫힌 칸과 드롭다운 목록에 같은 그리기 코드가 쓰이므로, 펼쳤을 때와 닫았을 때가
 ///   달라 보이지 않는다.</para>
 ///   <para>주의: 값과 <c>ItemIndex</c> 를 <b>따로 들지 않는다</b>. 값은 언제나 현재 인덱스에서
@@ -35,7 +35,7 @@ type
   ///   주의: <b>순서를 바꾸거나 중간에 끼워 넣지 말 것</b> — 서수가 <c>.dfm</c> 과 문서에
   ///   저장된다. 새 값은 <b>끝에만</b> 덧붙인다.
   /// </remarks>
-  TSCLineStyleKind = (
+  TLineStyleKind = (
     /// <summary>실선.</summary>
     lskSolid,
     /// <summary>파선.</summary>
@@ -56,14 +56,14 @@ type
   ///   선모양 콤보 — 실선 / 파선 / 점선 / 일점쇄선 / 이점쇄선 / 이중선 / 성긴점선.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCLineStyleComboBox = class(TSCComboBox)
+  TLineStyleComboBox = class(TComboBox)
   strict private
-    function  GetKind: TSCLineStyleKind;
-    procedure SetKind(AValue: TSCLineStyleKind);
+    function  GetKind: TLineStyleKind;
+    procedure SetKind(AValue: TLineStyleKind);
     function  GetLineStyle: TPenStyle;
     procedure SetLineStyle(AValue: TPenStyle);
   protected
-    procedure DrawComboItem(AD2D: TSCD2DCanvas; AIndex: Integer; const ARect: TRect;
+    procedure DrawComboItem(AD2D: TD2DCanvas; AIndex: Integer; const ARect: TRect;
       ASelected, AHover: Boolean; var AHandled: Boolean); override;
     /// <summary>언제나 False — 목록은 생성자가 채우는 고정 목록이다(화면 문구라 <c>.dfm</c> 에 두지 않는다).</summary>
     /// <returns>False.</returns>
@@ -78,7 +78,7 @@ type
     constructor Create(AOwner: TComponent); override;
   published
     /// <summary>고른 선모양.</summary>
-    property Kind: TSCLineStyleKind read GetKind write SetKind default lskSolid;
+    property Kind: TLineStyleKind read GetKind write SetKind default lskSolid;
     /// <summary>
     ///   고른 선모양을 GDI <c>TPenStyle</c> 로. 목록에 없는 값을 넣으면 실선으로 떨어집니다.
     /// </summary>
@@ -96,13 +96,13 @@ type
   ///   선굵기 콤보 — 1 / 1.5 / 2 / 3 pt.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCLineWidthComboBox = class(TSCComboBox)
+  TLineWidthComboBox = class(TComboBox)
   strict private
     function  GetLineWidth: Single;
     procedure SetLineWidth(AValue: Single);
     function  IsLineWidthStored: Boolean;
   protected
-    procedure DrawComboItem(AD2D: TSCD2DCanvas; AIndex: Integer; const ARect: TRect;
+    procedure DrawComboItem(AD2D: TD2DCanvas; AIndex: Integer; const ARect: TRect;
       ASelected, AHover: Boolean; var AHandled: Boolean); override;
     /// <summary>언제나 False — 목록은 생성자가 채우는 고정 목록이다(화면 문구라 <c>.dfm</c> 에 두지 않는다).</summary>
     /// <returns>False.</returns>
@@ -125,7 +125,7 @@ type
   end;
 
 /// <summary>선모양의 표시 이름.</summary>
-function SCLineStyleName(AKind: TSCLineStyleKind): string;
+function SCLineStyleName(AKind: TLineStyleKind): string;
 
 /// <summary>
 ///   선모양 미리보기를 그린다 — 콤보 항목과 <b>똑같은 모습</b>이 필요한 곳에서 쓴다.
@@ -141,8 +141,8 @@ function SCLineStyleName(AKind: TSCLineStyleKind): string;
 ///   주의: <b>대시 규칙을 호출부가 다시 적지 않게</b> 내보낸다. 같은 모양을 두 곳에서
 ///   따로 그리면 한쪽만 고쳐져 목록과 미리보기가 달라진다.
 /// </remarks>
-procedure SCDrawLineStylePreview(AD2D: TSCD2DCanvas; const ARect: TRect; APPI: Integer;
-  AKind: TSCLineStyleKind; AWidth: Single; const ALabel: string; AColor: TColor);
+procedure SCDrawLineStylePreview(AD2D: TD2DCanvas; const ARect: TRect; APPI: Integer;
+  AKind: TLineStyleKind; AWidth: Single; const ALabel: string; AColor: TColor);
 
 implementation
 
@@ -159,11 +159,11 @@ const
   CPREV_W     = 56;   // 미리보기 선 길이
   CLABEL_GAP  = 10;   // 미리보기와 라벨 사이
 
-  CStyleNames: array[TSCLineStyleKind] of string =
+  CStyleNames: array[TLineStyleKind] of string =
     ('실선', '파선', '점선', '일점쇄선', '이점쇄선', '이중선', '성긴점선');
 
   { GDI 로 넘길 때의 근사값. lskDouble 은 대응이 없어 실선으로 떨어진다. }
-  CStyleVals: array[TSCLineStyleKind] of TPenStyle =
+  CStyleVals: array[TLineStyleKind] of TPenStyle =
     (psSolid, psDash, psDot, psDashDot, psDashDotDot, psSolid, psDot);
 
   CWidthNames: array[0..3] of string = ('1 pt', '1.5 pt', '2 pt', '3 pt');
@@ -175,7 +175,7 @@ const
 ///   선택·호버 배경을 칠한다. 닫힌 칸(둘 다 False)에서는 아무 것도 하지 않는다 —
 ///   그 배경은 에디트가 이미 칠한 뒤다.
 /// </summary>
-procedure DrawItemBackground(AD2D: TSCD2DCanvas; const ARect: TRect;
+procedure DrawItemBackground(AD2D: TD2DCanvas; const ARect: TRect;
   ASelected, AHover: Boolean);
 begin
   if ASelected then
@@ -191,21 +191,21 @@ begin
   end;
 end;
 
-function SCLineStyleName(AKind: TSCLineStyleKind): string;
+function SCLineStyleName(AKind: TLineStyleKind): string;
 begin
   Result := CStyleNames[AKind];
 end;
 
 /// <summary>미리보기 선과 라벨을 그린다. 항목 세로 중앙에 맞춘다.</summary>
-procedure SCDrawLineStylePreview(AD2D: TSCD2DCanvas; const ARect: TRect; APPI: Integer;
-  AKind: TSCLineStyleKind; AWidth: Single; const ALabel: string; AColor: TColor);
+procedure SCDrawLineStylePreview(AD2D: TD2DCanvas; const ARect: TRect; APPI: Integer;
+  AKind: TLineStyleKind; AWidth: Single; const ALabel: string; AColor: TColor);
 begin
   var LLeft := ARect.Left + MulDiv(CPREV_LEFT, APPI, 96);
   var LRight := LLeft + MulDiv(CPREV_W, APPI, 96);
   var LY := (ARect.Top + ARect.Bottom) div 2;
   var LW := Max(1.0, AWidth * APPI / 96);
 
-  { 대시 길이는 <b>선 굵기의 배수</b>다(TSCStrokeStyle 규약) — 굵은 선일수록 간격도
+  { 대시 길이는 <b>선 굵기의 배수</b>다(TStrokeStyle 규약) — 굵은 선일수록 간격도
     함께 벌어져야 점선이 뭉치지 않는다. }
   var LStroke := SCSolidStroke;
   case AKind of
@@ -238,40 +238,40 @@ begin
   AD2D.DrawText(ALabel, LTextX, LY - AD2D.TextHeight(ALabel) div 2, AColor);
 end;
 
-{$REGION 'TSCLineStyleComboBox'}
-constructor TSCLineStyleComboBox.Create(AOwner: TComponent);
+{$REGION 'TLineStyleComboBox'}
+constructor TLineStyleComboBox.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
   { 주의: 항목은 <b>생성자에서</b> 채운다. VCL 콤보와 달리 Items 는 컨트롤이 가진 문자열
     목록이라 윈도우 핸들이 필요 없다 — 'has no parent window' 를 피하려고 CreateWnd 로
     미루던 옛 구현의 이유가 여기서는 성립하지 않는다. }
-  for var LKind := Low(TSCLineStyleKind) to High(TSCLineStyleKind) do
+  for var LKind := Low(TLineStyleKind) to High(TLineStyleKind) do
     Items.Add(CStyleNames[LKind]);
 
   OwnerDraw := True;
   ItemIndex := 0;
 end;
 
-function TSCLineStyleComboBox.IsItemsStored: Boolean;
+function TLineStyleComboBox.IsItemsStored: Boolean;
 begin
   Result := False;
 end;
 
-function TSCLineStyleComboBox.IsItemIndexStored: Boolean;
+function TLineStyleComboBox.IsItemIndexStored: Boolean;
 begin
   Result := False;
 end;
 
-function TSCLineStyleComboBox.IsTextStored: Boolean;
+function TLineStyleComboBox.IsTextStored: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCLineStyleComboBox.DrawComboItem(AD2D: TSCD2DCanvas; AIndex: Integer;
+procedure TLineStyleComboBox.DrawComboItem(AD2D: TD2DCanvas; AIndex: Integer;
   const ARect: TRect; ASelected, AHover: Boolean; var AHandled: Boolean);
 begin
-  if (AIndex < 0) or (AIndex > Ord(High(TSCLineStyleKind))) then
+  if (AIndex < 0) or (AIndex > Ord(High(TLineStyleKind))) then
   begin
     { 우리가 모르는 인덱스 — 앱 핸들러에 기회를 준다(기본 렌더로 떨어질 수도 있다). }
     inherited DrawComboItem(AD2D, AIndex, ARect, ASelected, AHover, AHandled);
@@ -280,37 +280,37 @@ begin
   end;
 
   DrawItemBackground(AD2D, ARect, ASelected, AHover);
-  SCDrawLineStylePreview(AD2D, ARect, CurrentPPI, TSCLineStyleKind(AIndex), 1.0,
-    CStyleNames[TSCLineStyleKind(AIndex)], Theme('text'));
+  SCDrawLineStylePreview(AD2D, ARect, CurrentPPI, TLineStyleKind(AIndex), 1.0,
+    CStyleNames[TLineStyleKind(AIndex)], Theme('text'));
 
   AHandled := True;
 end;
 
-function TSCLineStyleComboBox.GetKind: TSCLineStyleKind;
+function TLineStyleComboBox.GetKind: TLineStyleKind;
 begin
-  if (ItemIndex < 0) or (ItemIndex > Ord(High(TSCLineStyleKind))) then
+  if (ItemIndex < 0) or (ItemIndex > Ord(High(TLineStyleKind))) then
   begin
     Exit(lskSolid);
   end;
 
-  Result := TSCLineStyleKind(ItemIndex);
+  Result := TLineStyleKind(ItemIndex);
 end;
 
-procedure TSCLineStyleComboBox.SetKind(AValue: TSCLineStyleKind);
+procedure TLineStyleComboBox.SetKind(AValue: TLineStyleKind);
 begin
   ItemIndex := Ord(AValue);
 end;
 
-function TSCLineStyleComboBox.GetLineStyle: TPenStyle;
+function TLineStyleComboBox.GetLineStyle: TPenStyle;
 begin
   Result := CStyleVals[GetKind];
 end;
 
-procedure TSCLineStyleComboBox.SetLineStyle(AValue: TPenStyle);
+procedure TLineStyleComboBox.SetLineStyle(AValue: TPenStyle);
 begin
   { 주의: 앞에서부터 찾는다 — psSolid 는 lskSolid 와 lskDouble 둘 다에 대응하므로
     먼저 나오는 lskSolid 가 잡혀야 왕복이 안정된다. }
-  for var LKind := Low(TSCLineStyleKind) to High(TSCLineStyleKind) do
+  for var LKind := Low(TLineStyleKind) to High(TLineStyleKind) do
   begin
     if CStyleVals[LKind] = AValue then
     begin
@@ -325,8 +325,8 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCLineWidthComboBox'}
-constructor TSCLineWidthComboBox.Create(AOwner: TComponent);
+{$REGION 'TLineWidthComboBox'}
+constructor TLineWidthComboBox.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -337,28 +337,28 @@ begin
   ItemIndex := 0;
 end;
 
-function TSCLineWidthComboBox.IsItemsStored: Boolean;
+function TLineWidthComboBox.IsItemsStored: Boolean;
 begin
   Result := False;
 end;
 
-function TSCLineWidthComboBox.IsItemIndexStored: Boolean;
+function TLineWidthComboBox.IsItemIndexStored: Boolean;
 begin
   Result := False;
 end;
 
-function TSCLineWidthComboBox.IsTextStored: Boolean;
+function TLineWidthComboBox.IsTextStored: Boolean;
 begin
   Result := False;
 end;
 
-function TSCLineWidthComboBox.IsLineWidthStored: Boolean;
+function TLineWidthComboBox.IsLineWidthStored: Boolean;
 begin
   { 기본은 첫 항목(1 pt) — 생성자가 ItemIndex := 0 으로 고른다. }
   Result := (csAncestor in ComponentState) or (ItemIndex <> 0);
 end;
 
-procedure TSCLineWidthComboBox.DrawComboItem(AD2D: TSCD2DCanvas; AIndex: Integer;
+procedure TLineWidthComboBox.DrawComboItem(AD2D: TD2DCanvas; AIndex: Integer;
   const ARect: TRect; ASelected, AHover: Boolean; var AHandled: Boolean);
 begin
   if (AIndex < 0) or (AIndex > High(CWidthVals)) then
@@ -375,7 +375,7 @@ begin
   AHandled := True;
 end;
 
-function TSCLineWidthComboBox.GetLineWidth: Single;
+function TLineWidthComboBox.GetLineWidth: Single;
 begin
   if (ItemIndex < 0) or (ItemIndex > High(CWidthVals)) then
   begin
@@ -385,7 +385,7 @@ begin
   Result := CWidthVals[ItemIndex];
 end;
 
-procedure TSCLineWidthComboBox.SetLineWidth(AValue: Single);
+procedure TLineWidthComboBox.SetLineWidth(AValue: Single);
 begin
   // 가장 가까운 굵기 항목 — 목록에 없는 값(1.2 등)도 자연스럽게 받아 준다
   var LBest := 0;

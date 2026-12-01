@@ -23,7 +23,7 @@ type
   /// <summary>
   ///   베벨 도형 종류.
   /// </summary>
-  TSCBevelKind = (
+  TBevelKind = (
     bkBox,
     bkFrame,
     bkTopLine,
@@ -45,19 +45,19 @@ type
   ///   테마 지원 음각/양각 구분선 컨트롤. VCL TBevel 대응.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCBevel = class(TSCCustomControl, ISCAccessible)
+  TBevel = class(TSCCustomControl, ISCAccessible)
   private
     FLineStyle: TSCBorderStyle;
     FLineWidth: Integer;
-    FShape: TSCBevelKind;
+    FShape: TBevelKind;
     FStyle: TSCBevelStyle;
 
     procedure SetLineStyle(AValue: TSCBorderStyle);
     procedure SetLineWidth(AValue: Integer);
-    procedure SetShape(AValue: TSCBevelKind);
+    procedure SetShape(AValue: TBevelKind);
     procedure SetStyle(AValue: TSCBevelStyle);
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
@@ -123,7 +123,7 @@ type
     property OnMouseMove;
     property OnMouseUp;
     /// <summary>베벨 형태 (기본 bkBox).</summary>
-    property Shape: TSCBevelKind read FShape write SetShape default bkBox;
+    property Shape: TBevelKind read FShape write SetShape default bkBox;
     /// <summary>베벨 스타일 — bvsLowered: 음각, bvsRaised: 양각.</summary>
     property Style: TSCBevelStyle read FStyle write SetStyle default bvsLowered;
   end;
@@ -137,9 +137,9 @@ uses
   SCTheme;
 {$ENDREGION}
 
-{$REGION 'TSCBevel'}
+{$REGION 'TBevel'}
 
-procedure TSCBevel.SetLineStyle(AValue: TSCBorderStyle);
+procedure TBevel.SetLineStyle(AValue: TSCBorderStyle);
 begin
   if FLineStyle <> AValue then
   begin
@@ -148,7 +148,7 @@ begin
   end;
 end;
 
-procedure TSCBevel.SetLineWidth(AValue: Integer);
+procedure TBevel.SetLineWidth(AValue: Integer);
 begin
   if AValue < 1 then
   begin
@@ -162,7 +162,7 @@ begin
   end;
 end;
 
-constructor TSCBevel.Create(AOwner: TComponent);
+constructor TBevel.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -175,7 +175,7 @@ begin
   Height := 50;
 end;
 
-procedure TSCBevel.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TBevel.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 시트가 값을 주면 그것을, 없으면 기존 테마 토큰 그대로(무회귀). }
   var LBg: TColor;
@@ -260,7 +260,7 @@ begin
   end;
 end;
 
-procedure TSCBevel.SetShape(AValue: TSCBevelKind);
+procedure TBevel.SetShape(AValue: TBevelKind);
 begin
   if FShape <> AValue then
   begin
@@ -269,7 +269,7 @@ begin
   end;
 end;
 
-procedure TSCBevel.SetStyle(AValue: TSCBevelStyle);
+procedure TBevel.SetStyle(AValue: TSCBevelStyle);
 begin
   if FStyle <> AValue then
   begin
@@ -278,14 +278,14 @@ begin
   end;
 end;
 
-function TSCBevel.UIARole: TSCUIARole;
+function TBevel.UIARole: TSCUIARole;
 begin
   { 주의: 테두리는 순수 장식이다 — urSeparator 를 주면 프로바이더가 IsControlElement 를
     False 로 답해 훑기에서 빠진다. urPane 이면 <b>의미 없는 칸</b>으로 트리에 남는다. }
   Result := urSeparator;
 end;
 
-function TSCBevel.UIAName: string;
+function TBevel.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -294,97 +294,97 @@ begin
   end;
 end;
 
-function TSCBevel.UIAValue: string;
+function TBevel.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCBevel.UIAPatterns: TSCUIAPatterns;
+function TBevel.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCBevel.UIAEnabled: Boolean;
+function TBevel.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCBevel.UIAInvoke;
+procedure TBevel.UIAInvoke;
 begin
   // 장식용 구분선 — Invoke 패턴 미지원(무동작).
 end;
 
-function TSCBevel.UIAToggleState: TSCUIAToggle;
+function TBevel.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCBevel.UIAToggle;
+procedure TBevel.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCBevel.UIAReadOnly: Boolean;
+function TBevel.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCBevel.UIASetValue(const AValue: string);
+procedure TBevel.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TSCBevel.UIAElements: TSCUIAElements;
+function TBevel.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCBevel.UIAElementInvoke(const AId: Integer);
+procedure TBevel.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCBevel.UIAElementSelect(const AId: Integer);
+procedure TBevel.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCBevel.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TBevel.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCBevel.UIASelected: Boolean;
+function TBevel.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCBevel.UIASelectSelf;
+procedure TBevel.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCBevel.UIAElementToggle(const AId: Integer);
+procedure TBevel.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCBevel.UIARange: TSCUIARange;
+function TBevel.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCBevel.UIARangeSetValue(const AValue: Double);
+procedure TBevel.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCBevel.UIAExpanded: Boolean;
+function TBevel.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCBevel.UIAExpandSelf(const AExpand: Boolean);
+procedure TBevel.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

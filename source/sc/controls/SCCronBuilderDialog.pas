@@ -22,13 +22,13 @@ uses
 
 type
   /// <summary>분·시·일·월·요일을 개별 선택하거나 프리셋을 적용해 5필드 cron 표현식을 만들고 미리 보는 다이얼로그.</summary>
-  TSCCronBuilderDialog = class(TSCDialog)
+  TCronBuilderDialog = class(TDialog)
   private
-    FCboMinute: TSCComboBox;
-    FCboHour: TSCComboBox;
-    FCboDay: TSCComboBox;
-    FCboMonth: TSCComboBox;
-    FCboWeekday: TSCComboBox;
+    FCboMinute: TComboBox;
+    FCboHour: TComboBox;
+    FCboDay: TComboBox;
+    FCboMonth: TComboBox;
+    FCboWeekday: TComboBox;
     FLblPreview: TSCLabel;
     FBtnOk, FBtnCancel: TSCButton;
     FFooter: TSCPanel;
@@ -67,13 +67,13 @@ const
   BTN_H = 28;
   FOOTER_H = 48;
 
-class function TSCCronBuilderDialog.Execute(const AInitial: string; out ACron: string): Boolean;
+class function TCronBuilderDialog.Execute(const AInitial: string; out ACron: string): Boolean;
 var
-  LDlg: TSCCronBuilderDialog;
+  LDlg: TCronBuilderDialog;
 begin
   Result := False;
   ACron := AInitial;
-  LDlg := TSCCronBuilderDialog.CreateNew(Application);
+  LDlg := TCronBuilderDialog.CreateNew(Application);
   try
     LDlg.FillCombos;
     if AInitial <> '' then LDlg.ApplyExpression(AInitial)
@@ -93,9 +93,9 @@ begin
   end;
 end;
 
-procedure TSCCronBuilderDialog.CreateControls;
+procedure TCronBuilderDialog.CreateControls;
 
-  function AddRow(ATop: Integer; const ALabel: string; out ACombo: TSCComboBox): Integer;
+  function AddRow(ATop: Integer; const ALabel: string; out ACombo: TComboBox): Integer;
   var
     LLab: TSCLabel;
   begin
@@ -103,7 +103,7 @@ procedure TSCCronBuilderDialog.CreateControls;
     LLab.Parent := ContentPanel;
     LLab.SetBounds(Sc(MARGIN), ATop + Sc(6), Sc(LABEL_W), Sc(20));
     LLab.Caption := ALabel;
-    ACombo := TSCComboBox.Create(Self);
+    ACombo := TComboBox.Create(Self);
     ACombo.Parent := ContentPanel;
     ACombo.SetBounds(Sc(MARGIN) + Sc(LABEL_W), ATop, Sc(COMBO_W), Sc(26));
     ACombo.OnChange := DoChange;
@@ -174,9 +174,9 @@ begin
   FLblPreview.Font.Style := [fsBold];
 end;
 
-procedure TSCCronBuilderDialog.FillCombos;
+procedure TCronBuilderDialog.FillCombos;
 
-  procedure FillRange(ACombo: TSCComboBox; AMin, AMax: Integer; const AExtras: array of string);
+  procedure FillRange(ACombo: TComboBox; AMin, AMax: Integer; const AExtras: array of string);
   begin
     ACombo.ClearItems;
     ACombo.AddItem('*', '');
@@ -206,9 +206,9 @@ begin
   FCboWeekday.AddItem('6,0', '');
 end;
 
-procedure TSCCronBuilderDialog.ApplyExpression(const ACron: string);
+procedure TCronBuilderDialog.ApplyExpression(const ACron: string);
 
-  procedure SetByText(ACombo: TSCComboBox; const AText: string);
+  procedure SetByText(ACombo: TComboBox; const AText: string);
   begin
     for var I := 0 to ACombo.Count - 1 do
       if ACombo.Item[I].Name = AText then
@@ -236,9 +236,9 @@ begin
   SetByText(FCboWeekday, LParts[4]);
 end;
 
-function TSCCronBuilderDialog.CollectExpression: string;
+function TCronBuilderDialog.CollectExpression: string;
 
-  function Pick(ACombo: TSCComboBox): string;
+  function Pick(ACombo: TComboBox): string;
   begin
     if ACombo.ItemIndex < 0 then
       Result := '*'
@@ -252,55 +252,55 @@ begin
     Pick(FCboMonth), Pick(FCboWeekday)]);
 end;
 
-procedure TSCCronBuilderDialog.UpdatePreview;
+procedure TCronBuilderDialog.UpdatePreview;
 begin
   FResult := CollectExpression;
   FLblPreview.Caption := SLangDef('cron.preview', '결과:') + ' ' + FResult;
 end;
 
-procedure TSCCronBuilderDialog.DoChange(Sender: TObject);
+procedure TCronBuilderDialog.DoChange(Sender: TObject);
 begin
   UpdatePreview;
 end;
 
-procedure TSCCronBuilderDialog.DoPreset(const ACron: string);
+procedure TCronBuilderDialog.DoPreset(const ACron: string);
 begin
   ApplyExpression(ACron);
   UpdatePreview;
 end;
 
-procedure TSCCronBuilderDialog.DoPresetMinutely(Sender: TObject);
+procedure TCronBuilderDialog.DoPresetMinutely(Sender: TObject);
 begin
   DoPreset('* * * * *');
 end;
 
-procedure TSCCronBuilderDialog.DoPresetHourly(Sender: TObject);
+procedure TCronBuilderDialog.DoPresetHourly(Sender: TObject);
 begin
   DoPreset('0 * * * *');
 end;
 
-procedure TSCCronBuilderDialog.DoPresetDaily9(Sender: TObject);
+procedure TCronBuilderDialog.DoPresetDaily9(Sender: TObject);
 begin
   DoPreset('0 9 * * *');
 end;
 
-procedure TSCCronBuilderDialog.DoPresetWeekly(Sender: TObject);
+procedure TCronBuilderDialog.DoPresetWeekly(Sender: TObject);
 begin
   DoPreset('0 9 * * 1');
 end;
 
-procedure TSCCronBuilderDialog.DoPresetMonthly(Sender: TObject);
+procedure TCronBuilderDialog.DoPresetMonthly(Sender: TObject);
 begin
   DoPreset('0 9 1 * *');
 end;
 
-procedure TSCCronBuilderDialog.DoOk(Sender: TObject);
+procedure TCronBuilderDialog.DoOk(Sender: TObject);
 begin
   FResult := CollectExpression;
   ModalResult := mrOk;
 end;
 
-procedure TSCCronBuilderDialog.DoCancel(Sender: TObject);
+procedure TCronBuilderDialog.DoCancel(Sender: TObject);
 begin
   ModalResult := mrCancel;
 end;

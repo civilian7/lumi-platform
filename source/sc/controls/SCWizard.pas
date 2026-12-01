@@ -1,10 +1,10 @@
 ﻿/// <summary>
-///   여러 단계를 거쳐 입력을 받는 <b>마법사</b> 컨트롤 <c>TSCWizard</c> 와 그 페이지
-///   <c>TSCWizardPage</c>.
+///   여러 단계를 거쳐 입력을 받는 <b>마법사</b> 컨트롤 <c>TWizard</c> 와 그 페이지
+///   <c>TWizardPage</c>.
 /// </summary>
 /// <remarks>
 ///   <para>페이지를 마법사 위에 올려 두면 자동으로 등록된다 — 디자이너에서 끌어다 놓거나
-///   코드에서 <see cref="TSCWizard.AddPage"/> 를 부른다. 활성 페이지 하나만 보이고,
+///   코드에서 <see cref="TWizard.AddPage"/> 를 부른다. 활성 페이지 하나만 보이고,
 ///   나머지는 숨은 채 대기한다.</para>
 ///
 ///   <code>
@@ -14,12 +14,12 @@
 ///   </code>
 ///
 ///   <para>주의: <b>단계 이동은 컨트롤이 판단하지 않는다</b> — 다음으로 갈 수 있는지는 앱이
-///   안다(입력이 유효한가, 서버 확인이 끝났는가). <see cref="TSCWizard.OnPageChanging"/>
+///   안다(입력이 유효한가, 서버 확인이 끝났는가). <see cref="TWizard.OnPageChanging"/>
 ///   에서 <c>AAllow := False</c> 로 막는다.</para>
 ///
 ///   <para>주의: <b>탭이 없는 것이 마법사의 요점이다.</b> 사용자가 임의의 단계로 뛰지 못하고
-///   정해진 순서를 따라가게 한다 — 그래서 <c>TSCPageControl</c> 을 상속하지 않고 따로 만들었다.
-///   단계 표시(<see cref="TSCWizard.ShowSteps"/>)는 위치를 알려줄 뿐 클릭 대상이 아니다.</para>
+///   정해진 순서를 따라가게 한다 — 그래서 <c>TPageControl</c> 을 상속하지 않고 따로 만들었다.
+///   단계 표시(<see cref="TWizard.ShowSteps"/>)는 위치를 알려줄 뿐 클릭 대상이 아니다.</para>
 /// </remarks>
 unit SCWizard;
 
@@ -46,10 +46,10 @@ uses
 {$ENDREGION}
 
 type
-  TSCWizard = class;
+  TWizard = class;
 
   /// <summary>마법사의 한 단계. 자식 컨트롤을 올려 화면을 구성합니다.</summary>
-  TSCWizardPage = class(TSCCustomControl)
+  TWizardPage = class(TSCCustomControl)
   private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <c>CMTextChanged</c> 뿐. }
     FCaption: string;
@@ -57,7 +57,7 @@ type
     FIconName: string;
     FPageVisible: Boolean;
     FTitle: string;
-    FWizard: TSCWizard;
+    FWizard: TWizard;
     procedure SetIconName(const AValue: string);
 
     procedure CMTextChanged(var AMsg: TMessage); message CM_TEXTCHANGED;
@@ -65,14 +65,14 @@ type
     procedure SetPageVisible(AValue: Boolean);
     procedure SetTitle(const AValue: string);
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure SetParent(AParent: TWinControl); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
     /// <summary>이 페이지를 담고 있는 마법사. 아직 붙지 않았으면 nil.</summary>
-    property Wizard: TSCWizard read FWizard;
+    property Wizard: TWizard read FWizard;
   published
     /// <summary>단계 표시에 쓸 짧은 이름. 비우면 <see cref="Title"/> 을 씁니다.</summary>
     property Caption;
@@ -94,18 +94,18 @@ type
   end;
 
   /// <summary>마법사가 표시할 버튼.</summary>
-  TSCWizardButton = (
+  TWizardButton = (
     wbBack,
     wbNext,
     wbFinish,
     wbCancel,
     wbHelp
   );
-  /// <summary><see cref="TSCWizardButton"/> 의 집합. 아래쪽에 표시할 버튼을 고릅니다.</summary>
-  TSCWizardButtons = set of TSCWizardButton;
+  /// <summary><see cref="TWizardButton"/> 의 집합. 아래쪽에 표시할 버튼을 고릅니다.</summary>
+  TWizardButtons = set of TWizardButton;
 
   /// <summary>단계 표시 위치.</summary>
-  TSCWizardSteps = (
+  TWizardSteps = (
     /// <summary>표시하지 않음.</summary>
     wsNone,
     /// <summary>머리말 아래 가로 점·번호.</summary>
@@ -115,7 +115,7 @@ type
   );
 
   /// <summary>페이지가 바뀔 때의 움직임.</summary>
-  TSCWizardTransition = (
+  TWizardTransition = (
     /// <summary>즉시 교체.</summary>
     wtNone,
     /// <summary>진행 방향으로 밀어 넣기.</summary>
@@ -123,14 +123,14 @@ type
   );
 
   /// <summary>페이지가 바뀌려 할 때. <paramref name="AAllow"/> 를 False 로 두면 막힙니다.</summary>
-  TSCWizardChangingEvent = procedure(ASender: TObject; AFromIndex, AToIndex: Integer;
+  TWizardChangingEvent = procedure(ASender: TObject; AFromIndex, AToIndex: Integer;
     var AAllow: Boolean) of object;
 
   /// <summary>
   ///   여러 단계를 차례로 거치는 마법사 컨트롤.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCWizard = class(TSCCustomControl, ISCAccessible, ISCNavigateTarget)
+  TWizard = class(TSCCustomControl, ISCAccessible, ISCNavigateTarget)
   private
     { 96DPI 기준 논리값 — 쓰는 자리에서 Sc() 로 스케일한다. }
     const CHEADER_H = 64;
@@ -149,32 +149,32 @@ type
     FBtnFinish: TSCButton;
     FBtnHelp: TSCButton;
     FBtnNext: TSCButton;
-    FButtons: TSCWizardButtons;
-    FPages: TList<TSCWizardPage>;
+    FButtons: TWizardButtons;
+    FPages: TList<TWizardPage>;
     FShowHeader: Boolean;
-    FShowSteps: TSCWizardSteps;
+    FShowSteps: TWizardSteps;
     FSliding: Boolean;
-    FTransition: TSCWizardTransition;
+    FTransition: TWizardTransition;
     FTransitionMs: Integer;
 
     FOnCancel: TNotifyEvent;
     FOnFinish: TNotifyEvent;
     FOnHelp: TNotifyEvent;
     FOnPageChanged: TNotifyEvent;
-    FOnPageChanging: TSCWizardChangingEvent;
+    FOnPageChanging: TWizardChangingEvent;
 
     procedure DoButtonClick(ASender: TObject);
-    function  GetActivePage: TSCWizardPage;
-    function  GetPage(AIndex: Integer): TSCWizardPage;
+    function  GetActivePage: TWizardPage;
+    function  GetPage(AIndex: Integer): TWizardPage;
     function  GetPageCount: Integer;
     /// <summary>버튼 4종을 만든다(캡션은 언어 자원에서).</summary>
     procedure CreateButtons;
     procedure SetActiveIndex(AValue: Integer);
-    procedure SetButtons(AValue: TSCWizardButtons);
+    procedure SetButtons(AValue: TWizardButtons);
     procedure SetShowHeader(AValue: Boolean);
-    procedure SetShowSteps(AValue: TSCWizardSteps);
+    procedure SetShowSteps(AValue: TWizardSteps);
     /// <summary>새 페이지를 보이고 이전 페이지를 감춘다(전환 포함).</summary>
-    procedure SwitchPage(AFrom, ATo: TSCWizardPage; AForward: Boolean);
+    procedure SwitchPage(AFrom, ATo: TWizardPage; AForward: Boolean);
     /// <summary>버튼 표시·활성 상태를 지금 단계에 맞춘다.</summary>
     procedure UpdateButtons;
     /// <summary>버튼·페이지 영역을 다시 배치한다.</summary>
@@ -185,7 +185,7 @@ type
     /// <summary>단계 표시를 그린다.</summary>
     procedure DrawSteps(const ARect: TRect); virtual;
     procedure CreateWnd; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
 
     // ISCAccessible — 마법사 자체는 컨테이너(역할만). 안의 컨트롤이 각자 노출된다.
@@ -216,23 +216,23 @@ type
 
     /// <summary>페이지를 만들어 끝에 붙입니다.</summary>
     /// <param name="ATitle">머리말 제목. 단계 이름으로도 쓰입니다.</param>
-    function  AddPage(const ATitle: string = ''): TSCWizardPage;
+    function  AddPage(const ATitle: string = ''): TWizardPage;
 
     /// <summary>
     ///   <b>다음</b> 단계로 갑니다. 마지막이면 완료로 처리합니다.
     /// </summary>
     /// <remarks>
     ///   <see cref="OnPageChanging"/> 이 막으면 이동하지 않는다.
-    ///   <see cref="TSCWizardPage.PageVisible"/> 이 False 인 단계는 건너뛴다.
+    ///   <see cref="TWizardPage.PageVisible"/> 이 False 인 단계는 건너뛴다.
     /// </remarks>
     procedure GoNext;
 
     /// <summary>이전 단계로 돌아갑니다. 첫 단계면 아무 일도 하지 않습니다.</summary>
     procedure GoBack;
     /// <summary>이동 명령을 할 수 있는가(ISCNavigateTarget).</summary>
-    function  CanNavigate(ACommand: TSCNavigateCommand): Boolean;
+    function  CanNavigate(ACommand: TNavigateCommand): Boolean;
     /// <summary>이동 명령을 수행한다(ISCNavigateTarget).</summary>
-    procedure ExecuteNavigate(ACommand: TSCNavigateCommand);
+    procedure ExecuteNavigate(ACommand: TNavigateCommand);
 
     /// <summary>지정한 단계로 바로 갑니다(검증 이벤트는 그대로 발생합니다).</summary>
     /// <param name="AIndex">갈 단계 인덱스.</param>
@@ -245,9 +245,9 @@ type
     function  PrevPageIndex: Integer;
 
     /// <summary>지금 보이는 페이지. 없으면 nil.</summary>
-    property ActivePage: TSCWizardPage read GetActivePage;
+    property ActivePage: TWizardPage read GetActivePage;
     /// <summary>인덱스로 페이지를 얻습니다.</summary>
-    property Pages[AIndex: Integer]: TSCWizardPage read GetPage;
+    property Pages[AIndex: Integer]: TWizardPage read GetPage;
     /// <summary>페이지 수.</summary>
     property PageCount: Integer read GetPageCount;
 
@@ -259,14 +259,14 @@ type
     /// <summary>지금 단계 인덱스. 설정하면 <see cref="GoToPage"/> 와 같습니다.</summary>
     property ActiveIndex: Integer read FActiveIndex write SetActiveIndex default -1;
     /// <summary>표시할 버튼들.</summary>
-    property Buttons: TSCWizardButtons read FButtons write SetButtons
+    property Buttons: TWizardButtons read FButtons write SetButtons
       default [wbBack, wbNext, wbFinish, wbCancel];
     /// <summary>머리말(제목·설명)을 표시할지.</summary>
     property ShowHeader: Boolean read FShowHeader write SetShowHeader default True;
     /// <summary>단계 표시 위치.</summary>
-    property ShowSteps: TSCWizardSteps read FShowSteps write SetShowSteps default wsTop;
+    property ShowSteps: TWizardSteps read FShowSteps write SetShowSteps default wsTop;
     /// <summary>페이지가 바뀔 때의 움직임.</summary>
-    property Transition: TSCWizardTransition read FTransition write FTransition default wtSlide;
+    property Transition: TWizardTransition read FTransition write FTransition default wtSlide;
     /// <summary>전환 시간(밀리초).</summary>
     property TransitionMs: Integer read FTransitionMs write FTransitionMs default 220;
 
@@ -281,7 +281,7 @@ type
     /// <summary>
     ///   단계가 바뀌려 할 때 — 여기서 입력을 검증하고 <c>AAllow := False</c> 로 막습니다.
     /// </summary>
-    property OnPageChanging: TSCWizardChangingEvent read FOnPageChanging write FOnPageChanging;
+    property OnPageChanging: TWizardChangingEvent read FOnPageChanging write FOnPageChanging;
   end;
 
 implementation
@@ -295,9 +295,9 @@ uses
   SCSvg;
 {$ENDREGION}
 
-{$REGION 'TSCWizardPage'}
+{$REGION 'TWizardPage'}
 
-procedure TSCWizardPage.SetIconName(const AValue: string);
+procedure TWizardPage.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -306,7 +306,7 @@ begin
   end;
 end;
 
-constructor TSCWizardPage.Create(AOwner: TComponent);
+constructor TWizardPage.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -319,7 +319,7 @@ begin
   Visible := False;
 end;
 
-destructor TSCWizardPage.Destroy;
+destructor TWizardPage.Destroy;
 begin
   if Assigned(FWizard) then
   begin
@@ -331,14 +331,14 @@ begin
   inherited;
 end;
 
-procedure TSCWizardPage.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TWizardPage.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var LBg: TColor;
   SCResolveColor(ResolvedStyle(ssNormal).Bg, Theme('bg'), LBg);
   D2D.Clear(LBg);
 end;
 
-procedure TSCWizardPage.SetParent(AParent: TWinControl);
+procedure TWizardPage.SetParent(AParent: TWinControl);
 begin
   { 마법사에서 떠나면 등록을 지운다. }
   if Assigned(FWizard) and (AParent <> FWizard) then
@@ -351,9 +351,9 @@ begin
   inherited;
 
   { 마법사 위에 놓이면 스스로 등록한다 — 디자이너에서 끌어다 놓아도 목록에 들어온다. }
-  if (AParent is TSCWizard) and (FWizard = nil) then
+  if (AParent is TWizard) and (FWizard = nil) then
   begin
-    FWizard := TSCWizard(AParent);
+    FWizard := TWizard(AParent);
     if FWizard.FPages.IndexOf(Self) < 0 then
     begin
       FWizard.FPages.Add(Self);
@@ -372,7 +372,7 @@ begin
   end;
 end;
 
-procedure TSCWizardPage.CMTextChanged(var AMsg: TMessage);
+procedure TWizardPage.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -384,7 +384,7 @@ begin
   end;
 end;
 
-procedure TSCWizardPage.SetDescription(const AValue: string);
+procedure TWizardPage.SetDescription(const AValue: string);
 begin
   if FDescription = AValue then
   begin
@@ -399,7 +399,7 @@ begin
   end;
 end;
 
-procedure TSCWizardPage.SetTitle(const AValue: string);
+procedure TWizardPage.SetTitle(const AValue: string);
 begin
   if FTitle = AValue then
   begin
@@ -414,7 +414,7 @@ begin
   end;
 end;
 
-procedure TSCWizardPage.SetPageVisible(AValue: Boolean);
+procedure TWizardPage.SetPageVisible(AValue: Boolean);
 begin
   if FPageVisible = AValue then
   begin
@@ -432,15 +432,15 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCWizard'}
+{$REGION 'TWizard'}
 
-constructor TSCWizard.Create(AOwner: TComponent);
+constructor TWizard.Create(AOwner: TComponent);
 begin
   inherited;
 
   ControlStyle := ControlStyle + [csAcceptsControls, csOpaque];
 
-  FPages := TList<TSCWizardPage>.Create;
+  FPages := TList<TWizardPage>.Create;
   FActiveIndex := -1;
   FButtons := [wbBack, wbNext, wbFinish, wbCancel];
   FShowHeader := True;
@@ -455,7 +455,7 @@ begin
   UpdateButtons;
 end;
 
-destructor TSCWizard.Destroy;
+destructor TWizard.Destroy;
 begin
   { 페이지가 소멸자에서 우리를 건드리지 않도록 먼저 끊는다. }
   for var LPage in FPages do
@@ -468,7 +468,7 @@ begin
   inherited;
 end;
 
-procedure TSCWizard.CreateButtons;
+procedure TWizard.CreateButtons;
 
   function MakeButton(const ACaption: string): TSCButton;
   begin
@@ -487,7 +487,7 @@ begin
   FBtnCancel := MakeButton(SLangDef('wizard.cancel', '취소(&C)'));
 end;
 
-procedure TSCWizard.CreateWnd;
+procedure TWizard.CreateWnd;
 begin
   inherited;
 
@@ -496,12 +496,12 @@ begin
   UpdateLayout;
 end;
 
-function TSCWizard.GetPageCount: Integer;
+function TWizard.GetPageCount: Integer;
 begin
   Result := FPages.Count;
 end;
 
-function TSCWizard.GetPage(AIndex: Integer): TSCWizardPage;
+function TWizard.GetPage(AIndex: Integer): TWizardPage;
 begin
   Result := nil;
   if (AIndex >= 0) and (AIndex < FPages.Count) then
@@ -510,20 +510,20 @@ begin
   end;
 end;
 
-function TSCWizard.GetActivePage: TSCWizardPage;
+function TWizard.GetActivePage: TWizardPage;
 begin
   Result := GetPage(FActiveIndex);
 end;
 
-function TSCWizard.AddPage(const ATitle: string): TSCWizardPage;
+function TWizard.AddPage(const ATitle: string): TWizardPage;
 begin
-  Result := TSCWizardPage.Create(Owner);
+  Result := TWizardPage.Create(Owner);
   Result.Parent := Self;    // SetParent 가 목록에 등록한다
   Result.Title := ATitle;
   Result.Caption := ATitle;
 end;
 
-function TSCWizard.NextPageIndex: Integer;
+function TWizard.NextPageIndex: Integer;
 begin
   for var I := FActiveIndex + 1 to FPages.Count - 1 do
   begin
@@ -536,7 +536,7 @@ begin
   Result := -1;
 end;
 
-function TSCWizard.PrevPageIndex: Integer;
+function TWizard.PrevPageIndex: Integer;
 begin
   for var I := FActiveIndex - 1 downto 0 do
   begin
@@ -549,7 +549,7 @@ begin
   Result := -1;
 end;
 
-function TSCWizard.GoToPage(AIndex: Integer): Boolean;
+function TWizard.GoToPage(AIndex: Integer): Boolean;
 begin
   Result := False;
 
@@ -586,7 +586,7 @@ begin
   Result := True;
 end;
 
-procedure TSCWizard.GoNext;
+procedure TWizard.GoNext;
 begin
   var LNext := NextPageIndex;
 
@@ -604,7 +604,7 @@ begin
   GoToPage(LNext);
 end;
 
-procedure TSCWizard.GoBack;
+procedure TWizard.GoBack;
 begin
   var LPrev := PrevPageIndex;
   if LPrev < 0 then
@@ -615,7 +615,7 @@ begin
   GoToPage(LPrev);
 end;
 
-procedure TSCWizard.SetActiveIndex(AValue: Integer);
+procedure TWizard.SetActiveIndex(AValue: Integer);
 begin
   { 처음 붙는 페이지는 검증 없이 그대로 활성이 된다(아직 이동이 아니다). }
   if FActiveIndex < 0 then
@@ -638,9 +638,9 @@ begin
   GoToPage(AValue);
 end;
 
-procedure TSCWizard.SwitchPage(AFrom, ATo: TSCWizardPage; AForward: Boolean);
+procedure TWizard.SwitchPage(AFrom, ATo: TWizardPage; AForward: Boolean);
 var
-  LFrom: TSCWizardPage;
+  LFrom: TWizardPage;
 begin
   if not Assigned(ATo) then
   begin
@@ -678,7 +678,7 @@ begin
   LFrom := AFrom;
   FSliding := True;
 
-  TSCAnimate.Int(ATo, 'Left', LArea.Left, FTransitionMs, ekOutCubic,
+  TAnimate.Int(ATo, 'Left', LArea.Left, FTransitionMs, ekOutCubic,
     procedure
     begin
       LFrom.Visible := False;
@@ -686,7 +686,7 @@ begin
     end);
 end;
 
-procedure TSCWizard.UpdateButtons;
+procedure TWizard.UpdateButtons;
 begin
   if not Assigned(FBtnNext) then
   begin
@@ -708,7 +708,7 @@ begin
   UpdateLayout;
 end;
 
-procedure TSCWizard.UpdateLayout;
+procedure TWizard.UpdateLayout;
 begin
   if not Assigned(FBtnNext) or (csDestroying in ComponentState) then
   begin
@@ -799,14 +799,14 @@ begin
   end;
 end;
 
-procedure TSCWizard.Resize;
+procedure TWizard.Resize;
 begin
   inherited;
 
   UpdateLayout;
 end;
 
-procedure TSCWizard.DoButtonClick(ASender: TObject);
+procedure TWizard.DoButtonClick(ASender: TObject);
 begin
   if ASender = FBtnNext then
   begin
@@ -843,7 +843,7 @@ begin
   end;
 end;
 
-procedure TSCWizard.DrawHeader(const ARect: TRect);
+procedure TWizard.DrawHeader(const ARect: TRect);
 begin
   var LPage := GetActivePage;
   if not Assigned(LPage) then
@@ -899,7 +899,7 @@ begin
   D2D.DrawHLine(ARect.Left, ARect.Right, ARect.Bottom - 1, Theme('border'), 0.6);
 end;
 
-procedure TSCWizard.DrawSteps(const ARect: TRect);
+procedure TWizard.DrawSteps(const ARect: TRect);
 begin
   if FPages.Count = 0 then
   begin
@@ -973,7 +973,7 @@ begin
   end;
 end;
 
-procedure TSCWizard.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TWizard.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var LBg: TColor;
   SCResolveColor(ResolvedStyle(ssNormal).Bg, Theme('bg'), LBg);
@@ -1012,7 +1012,7 @@ begin
   D2D.DrawHLine(0, ClientWidth, LFooterTop, Theme('border'), 0.6);
 end;
 
-procedure TSCWizard.SetButtons(AValue: TSCWizardButtons);
+procedure TWizard.SetButtons(AValue: TWizardButtons);
 begin
   if FButtons = AValue then
   begin
@@ -1024,7 +1024,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCWizard.SetShowHeader(AValue: Boolean);
+procedure TWizard.SetShowHeader(AValue: Boolean);
 begin
   if FShowHeader = AValue then
   begin
@@ -1036,7 +1036,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCWizard.SetShowSteps(AValue: TSCWizardSteps);
+procedure TWizard.SetShowSteps(AValue: TWizardSteps);
 begin
   if FShowSteps = AValue then
   begin
@@ -1050,12 +1050,12 @@ end;
 
 {$REGION 'ISCAccessible'}
 
-function TSCWizard.UIARole: TSCUIARole;
+function TWizard.UIARole: TSCUIARole;
 begin
   Result := urPane;
 end;
 
-function TSCWizard.UIAName: string;
+function TWizard.UIAName: string;
 begin
   var LPage := GetActivePage;
   if Assigned(LPage) then
@@ -1068,93 +1068,93 @@ begin
   end;
 end;
 
-function TSCWizard.UIAValue: string;
+function TWizard.UIAValue: string;
 begin
   { 지금 몇 번째 단계인지 읽어 준다 — 화면만 보고는 알 수 없는 정보다. }
   Result := Format('%d / %d', [FActiveIndex + 1, FPages.Count]);
 end;
 
-function TSCWizard.UIAPatterns: TSCUIAPatterns;
+function TWizard.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCWizard.UIAEnabled: Boolean;
+function TWizard.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCWizard.UIAInvoke;
+procedure TWizard.UIAInvoke;
 begin
   { 컨테이너라 실행할 것이 없다. }
 end;
 
-function TSCWizard.UIAToggleState: TSCUIAToggle;
+function TWizard.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCWizard.UIAToggle;
+procedure TWizard.UIAToggle;
 begin
   { 토글 대상이 아니다. }
 end;
 
-function TSCWizard.UIAReadOnly: Boolean;
+function TWizard.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCWizard.UIASetValue(const AValue: string);
+procedure TWizard.UIASetValue(const AValue: string);
 begin
   { 읽기 전용이다. }
 end;
 
-function TSCWizard.UIAElements: TSCUIAElements;
+function TWizard.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCWizard.UIAElementInvoke(const AId: Integer);
+procedure TWizard.UIAElementInvoke(const AId: Integer);
 begin
   { 하위 요소를 따로 노출하지 않는다 — 버튼·페이지 내용이 각자 컨트롤이라 스스로 나온다. }
 end;
 
-procedure TSCWizard.UIAElementSelect(const AId: Integer);
+procedure TWizard.UIAElementSelect(const AId: Integer);
 begin
 end;
 
-procedure TSCWizard.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TWizard.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
 end;
 
-function TSCWizard.UIASelected: Boolean;
+function TWizard.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCWizard.UIASelectSelf;
+procedure TWizard.UIASelectSelf;
 begin
 end;
 
-procedure TSCWizard.UIAElementToggle(const AId: Integer);
+procedure TWizard.UIAElementToggle(const AId: Integer);
 begin
 end;
 
-function TSCWizard.UIARange: TSCUIARange;
+function TWizard.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCWizard.UIARangeSetValue(const AValue: Double);
+procedure TWizard.UIARangeSetValue(const AValue: Double);
 begin
 end;
 
-function TSCWizard.UIAExpanded: Boolean;
+function TWizard.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCWizard.UIAExpandSelf(const AExpand: Boolean);
+procedure TWizard.UIAExpandSelf(const AExpand: Boolean);
 begin
 end;
 
@@ -1162,8 +1162,8 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCWizard (ISCNavigateTarget)'}
-function TSCWizard.CanNavigate(ACommand: TSCNavigateCommand): Boolean;
+{$REGION 'TWizard (ISCNavigateTarget)'}
+function TWizard.CanNavigate(ACommand: TNavigateCommand): Boolean;
 begin
   case ACommand of
     nvPrior:
@@ -1176,7 +1176,7 @@ begin
   end;
 end;
 
-procedure TSCWizard.ExecuteNavigate(ACommand: TSCNavigateCommand);
+procedure TWizard.ExecuteNavigate(ACommand: TNavigateCommand);
 begin
   case ACommand of
     nvPrior:

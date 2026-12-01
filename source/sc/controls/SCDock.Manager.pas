@@ -4,9 +4,9 @@
   SC 도킹 컴포넌트 — 오케스트레이터.
 
   레이아웃 트리(SCDock.Layout)를 **단일 권위**로 삼아 화면을 구성한다.
-    트리(리프)  ⟷  TSCDockSite   (존 컨테이너, 패널 2개↑면 탭)
-    트리(분할)  ⟷  TSCDockSplitter (자식 사이 손잡이)
-    패널 ID     ⟷  TSCDockPanel  (매니저가 레지스트리로 보유·소유)
+    트리(리프)  ⟷  TDockSite   (존 컨테이너, 패널 2개↑면 탭)
+    트리(분할)  ⟷  TDockSplitter (자식 사이 손잡이)
+    패널 ID     ⟷  TDockPanel  (매니저가 레지스트리로 보유·소유)
 
   [배치 모델 — 절대 좌표]
   VCL Align 으로 배치하지 않는다. `Layout.Compute` 가 낸 사각형을 그대로 `SetBounds` 한다.
@@ -58,10 +58,10 @@ resourcestring
   SDockLayoutsParseFailed = '도킹 배치 저장값을 읽을 수 없습니다(올바른 JSON 객체가 아닙니다).';
 
 type
-  TSCDockManager = class;
+  TDockManager = class;
 
   /// <summary>레이아웃이 바뀌었을 때(도킹/제거/접기/드래그 종료).</summary>
-  TSCDockManagerEvent = procedure(ASender: TSCDockManager) of object;
+  TDockManagerEvent = procedure(ASender: TDockManager) of object;
 
   /// <summary>
   ///   드롭 허용 여부를 앱이 최종 결정한다. 패널·호스트 규칙을 모두 통과한 뒤에만 불린다.
@@ -71,13 +71,13 @@ type
   /// <param name="ATargetPanelId">붙일 기준 패널 ID(빈 도크면 빈 문자열).</param>
   /// <param name="AArea">붙일 방향.</param>
   /// <param name="AAllow">기본 True. False 로 두면 그 방향은 가이드에도 나오지 않는다.</param>
-  TSCDockCanDockEvent = procedure(ASender: TSCDockManager; APanel: TSCDockPanel;
-    const ATargetPanelId: string; AArea: TSCDockArea; var AAllow: Boolean) of object;
+  TDockCanDockEvent = procedure(ASender: TDockManager; APanel: TDockPanel;
+    const ATargetPanelId: string; AArea: TDockArea; var AAllow: Boolean) of object;
 
   /// <summary>
   ///   도크 매니저. 트리 · 패널 레지스트리 · 사이트/손잡이 컨트롤을 총괄한다.
   /// </summary>
-  TSCDockManager = class(TComponent)
+  TDockManager = class(TComponent)
   strict private
     /// <summary>
     ///   살아 있는 모든 매니저. <b>매니저 사이로 패널을 옮기기 위해</b> 필요하다.
@@ -87,7 +87,7 @@ type
     ///   그쪽 레이아웃을 물어볼 방법이 없어, 다른 호스트에 떨군 패널이 "대상 없음" 으로 판정돼
     ///   플로팅으로 떨어지거나 트리 밖에 남는다(사라진다).
     /// </remarks>
-    class var FManagers: TList<TSCDockManager>;
+    class var FManagers: TList<TDockManager>;
     /// <summary>지금 열려 있는 끌기 세션 수(모든 매니저 합계).</summary>
     /// <remarks>
     ///   주의: 클래스 변수인 까닭 — 끄는 판은 한 매니저 것이지만 띠를 펼쳐야 하는 것은
@@ -100,39 +100,39 @@ type
     type
       /// <summary>손잡이 ↔ 그것이 나누는 분할 노드와 왼쪽(위쪽) 자식 인덱스.</summary>
       TSplitterLink = record
-        Node: TSCDockNode;
+        Node: TDockNode;
         ChildIndex: Integer;
       end;
   private
-    FDragArea: TSCDockArea;
+    FDragArea: TDockArea;
     FDragFloating: Boolean;      // 현재 드래그가 플로팅 창 이동인지
     FDragOffset: TPoint;         // 플로팅 창 좌상단 − 커서(창 이동 오프셋)
     FDragPanelId: string;
     FDragTargetId: string;
-    FFloatOfPanel: TDictionary<string, TSCDockFloatForm>;
-    FFloats: TObjectList<TSCDockFloatForm>;   // 비소유(창 Owner 는 매니저)
-    FGuides: TSCDockGuides;
-    FGhost: TSCDockDragGhost;    // 떼어내기 드래그 시 커서를 따라다니는 반투명 고스트
-    FHiddenEdge: TDictionary<string, TSCDockArea>;   // 자동숨김 패널 → 접힌 에지
-    FLastDock: TDictionary<string, TPair<string, TSCDockArea>>;   // 패널 → 마지막 도크 위치 힌트(기준 패널, 방향)
+    FFloatOfPanel: TDictionary<string, TDockFloatForm>;
+    FFloats: TObjectList<TDockFloatForm>;   // 비소유(창 Owner 는 매니저)
+    FGuides: TDockGuides;
+    FGhost: TDockDragGhost;    // 떼어내기 드래그 시 커서를 따라다니는 반투명 고스트
+    FHiddenEdge: TDictionary<string, TDockArea>;   // 자동숨김 패널 → 접힌 에지
+    FLastDock: TDictionary<string, TPair<string, TDockArea>>;   // 패널 → 마지막 도크 위치 힌트(기준 패널, 방향)
     FHost: TWinControl;
     FPoppedId: string;                        // 현재 팝아웃된 자동숨김 패널(없으면 '')
     FPopTimer: TTimer;                        // 팝아웃 중 커서 이탈 감시
     FShowAutoHideStrips: Boolean;
     FPopArmed: Boolean;
     FAppliedMinLeaf: Integer;                 // 배율에 맞춰 마지막으로 넣은 최소 영역 크기(처음은 기본값)                       // 펼친 판에 커서나 포커스가 한 번이라도 들어왔는지 — 그 전에는 접지 않는다
-    FPreferredHideEdge: TSCDockArea;          // 호스트의 바깥 변 — 접을 변을 정할 때 이긴다(daNone 이면 가까운 변)
-    FStrips: TDictionary<TSCDockArea, TSCAutoHideStrip>;
+    FPreferredHideEdge: TDockArea;          // 호스트의 바깥 변 — 접을 변을 정할 때 이긴다(daNone 이면 가까운 변)
+    FStrips: TDictionary<TDockArea, TAutoHideStrip>;
     FHostOldResize: TNotifyEvent;
-    FLayout: TSCDockLayout;
+    FLayout: TDockLayout;
     FLayoutLocked: Boolean;
-    FPanels: TObjectList<TSCDockPanel>;          // 소유
-    FSiteOfNode: TDictionary<TSCDockNode, TSCDockSite>;
-    FSites: TObjectList<TSCDockSite>;            // 소유
-    FSplitterLinks: TDictionary<TSCDockSplitter, TSplitterLink>;
-    FSplitters: TObjectList<TSCDockSplitter>;    // 소유
+    FPanels: TObjectList<TDockPanel>;          // 소유
+    FSiteOfNode: TDictionary<TDockNode, TDockSite>;
+    FSites: TObjectList<TDockSite>;            // 소유
+    FSplitterLinks: TDictionary<TDockSplitter, TSplitterLink>;
+    FSplitters: TObjectList<TDockSplitter>;    // 소유
     FSplitterSize: Integer;
-    FTabPosition: TSCTabPosition;
+    FTabPosition: TTabPosition;
     FUpdating: Boolean;
 
     FDockGroup: string;
@@ -168,9 +168,9 @@ type
     /// </remarks>
     FEverPlaced: TDictionary<string, Boolean>;
 
-    FOnCanDock: TSCDockCanDockEvent;
-    FOnHostSync: TSCDockManagerEvent;
-    FOnLayoutChanged: TSCDockManagerEvent;
+    FOnCanDock: TDockCanDockEvent;
+    FOnHostSync: TDockManagerEvent;
+    FOnLayoutChanged: TDockManagerEvent;
     /// <summary>끌기 세션을 연다 — 세션 수를 올리고 모든 매니저에 OnHostSync 를 보낸다. 두 번 불러도 한 번이다.</summary>
     procedure BeginDragSession;
     /// <summary>끌기 세션을 닫는다(취소 포함) — 세션 수를 내리고 모든 매니저에 OnHostSync 를 보낸다.</summary>
@@ -182,28 +182,28 @@ type
     /// <summary>살아 있는 모든 매니저에 OnHostSync 를 낸다.</summary>
     class procedure HostSyncAll;
     /// <summary>사람이 탭을 눌러 사이트의 활성 판이 바뀌었을 때 — 트리를 맞추고 보임을 다시 잰다.</summary>
-    procedure HandleSiteActivePanelChanged(ASender: TSCDockSite);
-    function  GetPanel(AIndex: Integer): TSCDockPanel;
+    procedure HandleSiteActivePanelChanged(ASender: TDockSite);
+    function  GetPanel(AIndex: Integer): TDockPanel;
     function  GetPanelCount: Integer;
     procedure HandleHostResize(ASender: TObject);
     /// <summary>패널 캡션의 닫기 — 도크 안이든 플로팅이든 같은 길로 보낸다.</summary>
-    procedure HandlePanelCloseRequest(ASender: TSCDockPanel);
-    procedure HandleSiteDragStart(ASender: TSCDockSite; APanel: TSCDockPanel; const AScreenPos: TPoint);
-    procedure HandleSiteDragMove(ASender: TSCDockSite; APanel: TSCDockPanel; const AScreenPos: TPoint);
-    procedure HandleSiteDragEnd(ASender: TSCDockSite; APanel: TSCDockPanel; const AScreenPos: TPoint);
+    procedure HandlePanelCloseRequest(ASender: TDockPanel);
+    procedure HandleSiteDragStart(ASender: TDockSite; APanel: TDockPanel; const AScreenPos: TPoint);
+    procedure HandleSiteDragMove(ASender: TDockSite; APanel: TDockPanel; const AScreenPos: TPoint);
+    procedure HandleSiteDragEnd(ASender: TDockSite; APanel: TDockPanel; const AScreenPos: TPoint);
     /// <summary>같은 탭 그룹 안 순서 변경을 트리에 반영한다.</summary>
-    procedure HandleSiteReorder(ASender: TSCDockSite; APanel: TSCDockPanel; ANewIndex: Integer);
-    procedure HandleSplitDrag(ASender: TSCDockSplitter; ADelta: Integer);
-    procedure HandlePanelDragStart(ASender: TSCDockPanel; const AScreenPos: TPoint);
-    procedure HandlePanelDragMove(ASender: TSCDockPanel; const AScreenPos: TPoint);
-    procedure HandlePanelDragEnd(ASender: TSCDockPanel; const AScreenPos: TPoint);
+    procedure HandleSiteReorder(ASender: TDockSite; APanel: TDockPanel; ANewIndex: Integer);
+    procedure HandleSplitDrag(ASender: TDockSplitter; ADelta: Integer);
+    procedure HandlePanelDragStart(ASender: TDockPanel; const AScreenPos: TPoint);
+    procedure HandlePanelDragMove(ASender: TDockPanel; const AScreenPos: TPoint);
+    procedure HandlePanelDragEnd(ASender: TDockPanel; const AScreenPos: TPoint);
     /// <summary>놓기 처리 본체 — 재도킹·이관·띄우기를 정한다. 끌기 세션은 부르는 쪽이 닫는다.</summary>
     procedure DropDraggedPanel(const AScreenPos: TPoint);
-    procedure HandlePanelPin(ASender: TSCDockPanel);
+    procedure HandlePanelPin(ASender: TDockPanel);
     /// <summary>플로팅 창 캡션 더블클릭 — 마지막 도크 위치로 복귀시킨다.</summary>
-    procedure HandlePanelCaptionDblClick(ASender: TSCDockPanel);
+    procedure HandlePanelCaptionDblClick(ASender: TDockPanel);
     /// <summary>캡션의 도크 복귀 버튼 — 마지막 도크 위치로 복귀시킨다.</summary>
-    procedure HandlePanelRedock(ASender: TSCDockPanel);
+    procedure HandlePanelRedock(ASender: TDockPanel);
     /// <summary>패널이 레이아웃을 떠나기 직전, 복귀용 위치 힌트(기준 패널·방향)를 기억한다.</summary>
     procedure RememberLocation(const APanelId: string);
     /// <summary>
@@ -227,7 +227,7 @@ type
     ///   <c>FDragPanelId</c> 를 비우므로, 필드에서 읽으면 언제나 nil 이 되어 어떤 호스트도
     ///   대상이 되지 못한다(자동화 테스트가 잡았다. 같은 실수를 <c>DropInfoAt</c> 에서도 했다).
     /// </remarks>
-    function  ManagerAt(APanel: TSCDockPanel; const AScreenPos: TPoint): TSCDockManager;
+    function  ManagerAt(APanel: TDockPanel; const AScreenPos: TPoint): TDockManager;
     /// <summary>
     ///   그 지점이 <b>어떤 도크 호스트 위</b>이기라도 한지(받아 줄 수 있는지와 무관하게).
     /// </summary>
@@ -242,12 +242,12 @@ type
     /// <param name="APanelId">옮길 패널 ID.</param>
     /// <param name="ATarget">받을 매니저.</param>
     /// <param name="AScreenPos">드롭 지점(대상 존 판정에 쓴다).</param>
-    procedure TransferPanelTo(const APanelId: string; ATarget: TSCDockManager;
+    procedure TransferPanelTo(const APanelId: string; ATarget: TDockManager;
       const AScreenPos: TPoint);
     /// <summary>
     ///   이 호스트가 그 패널을 <b>받을 수 있는지</b>(패널의 AllowedGroups ↔ 호스트 DockGroup).
     /// </summary>
-    function  AcceptsPanel(APanel: TSCDockPanel): Boolean;
+    function  AcceptsPanel(APanel: TDockPanel): Boolean;
     /// <summary>
     ///   이 호스트에서 그 패널에 실제로 허용되는 방향 집합. 받을 수 없으면 빈 집합.
     /// </summary>
@@ -258,25 +258,25 @@ type
     /// <param name="APanel">끌고 있는 패널.</param>
     /// <param name="ATargetPanelId">기준 패널 ID.</param>
     /// <returns>허용 방향 집합.</returns>
-    function  AllowedAreasFor(APanel: TSCDockPanel; const ATargetPanelId: string): TSCDockAreas;
+    function  AllowedAreasFor(APanel: TDockPanel; const ATargetPanelId: string): TDockAreas;
     /// <summary>노드 아래 첫 패널 ID(재귀). 없으면 ''.</summary>
-    function  FirstPanelOf(ANode: TSCDockNode): string;
+    function  FirstPanelOf(ANode: TDockNode): string;
     /// <summary>패널이 속한 존에서 그 패널을 활성 탭으로 만든다.</summary>
     procedure ActivatePanel(const APanelId: string);
-    procedure HandleStripTabClick(ASender: TSCAutoHideStrip; const APanelId: string);
+    procedure HandleStripTabClick(ASender: TAutoHideStrip; const APanelId: string);
     procedure HandlePopTimer(ASender: TObject);
     /// <summary>레이아웃 노드가 해제되기 직전 — 그 노드로 만든 매핑(사이트·손잡이 링크)을
     ///   dangling 이 되기 전에 정리한다.</summary>
-    procedure HandleNodeDestroying(ANode: TSCDockNode);
+    procedure HandleNodeDestroying(ANode: TDockNode);
     /// <summary>패널을 자동숨김한다 — 도크에서 빼서 에지 스트립으로 접는다.</summary>
     /// <param name="APanelId">접을 판 ID. 트리에 있어야 한다.</param>
     /// <param name="AEdge">접을 에지. daNone 이면 존에서 가장 가까운 에지.</param>
-    procedure HidePanelToEdge(const APanelId: string; AEdge: TSCDockArea = daNone);
+    procedure HidePanelToEdge(const APanelId: string; AEdge: TDockArea = daNone);
     /// <summary>
     ///   접을 에지를 판의 허용 방향에 맞춘다. 원하는 에지가 막혔으면 허용된 에지 중 첫째,
     ///   하나도 없으면 daNone.
     /// </summary>
-    function  ResolveHideEdge(APanel: TSCDockPanel; AEdge: TSCDockArea): TSCDockArea;
+    function  ResolveHideEdge(APanel: TDockPanel; AEdge: TDockArea): TDockArea;
     /// <summary>
     ///   복원 전에 띄운 창·자동 숨김을 모두 거둔다. 거둔 판은 「닫힘」으로 표시해 안전망이
     ///   복원 도중에 끌어올리지 않게 한다. 배치는 다시 하지 않는다.
@@ -309,9 +309,9 @@ type
     /// <summary>에지별 스트립 탭을 현재 숨김 목록으로 다시 채운다.</summary>
     procedure RebuildStrips;
     /// <summary>에지 스트립을 얻는다(없으면 만든다).</summary>
-    function  StripFor(AEdge: TSCDockArea): TSCAutoHideStrip;
+    function  StripFor(AEdge: TDockArea): TAutoHideStrip;
     /// <summary>존 사각형이 호스트 안에서 가장 가까운 에지.</summary>
-    function  NearestEdge(const AZone: TRect): TSCDockArea;
+    function  NearestEdge(const AZone: TRect): TDockArea;
     /// <summary>드래그 중 커서(스크린) 아래의 드롭 판정 — 기준 존·프리뷰·방향을 낸다.
     ///   드래그 중인 패널 자신이 유일한 존은 대상에서 제외한다(자기 위로 못 놓음).</summary>
     /// <returns>유효한 드롭 대상을 찾았으면 True.</returns>
@@ -319,20 +319,20 @@ type
     ///   주의: 끌고 있는 패널을 <b>인자로</b> 받는다 — 다른 매니저에게 물을 때(호스트 간 이동)
     ///   그쪽 <c>FDragPanelId</c> 는 비어 있어서, 필드에서 읽으면 언제나 "대상 없음" 이 된다.
     /// </remarks>
-    function  DropInfoAt(APanel: TSCDockPanel; const AScreenPos: TPoint;
-      out AZoneScreen, APreviewScreen: TRect; out AArea: TSCDockArea; out ATargetId: string;
-      out AAllowed: TSCDockAreas): Boolean;
+    function  DropInfoAt(APanel: TDockPanel; const AScreenPos: TPoint;
+      out AZoneScreen, APreviewScreen: TRect; out AArea: TDockArea; out ATargetId: string;
+      out AAllowed: TDockAreas): Boolean;
     /// <summary>존 사각형 + 방향 → 프리뷰 사각형(클라이언트 좌표).</summary>
-    function  PreviewRectFor(const AZone: TRect; AArea: TSCDockArea): TRect;
+    function  PreviewRectFor(const AZone: TRect; AArea: TDockArea): TRect;
     /// <summary>방향에 따라 프리뷰를 잴 <b>기준 사각형</b>을 고른다(클라이언트 좌표).</summary>
     /// <remarks>
     ///   주의: 바깥 네 방향은 <b>도크 사이트 전체</b>가 기준이다 — <c>DockPanel</c> 이 그렇게
     ///   붙이기 때문이다. 여기서 잎을 기준으로 재면 <b>보여 준 자리와 붙는 자리가 갈린다</b>.
     ///   가운데(탭 합류)만 커서가 얹힌 잎이 기준이다.
     /// </remarks>
-    function  PreviewBaseClient(const AZoneClient: TRect; AArea: TSCDockArea): TRect;
+    function  PreviewBaseClient(const AZoneClient: TRect; AArea: TDockArea): TRect;
     /// <summary>방향이 바뀌었을 때 프리뷰만 다시 잡는다(화면 좌표 입출력).</summary>
-    procedure RecomputePreview(const AZoneScreen: TRect; AArea: TSCDockArea;
+    procedure RecomputePreview(const AZoneScreen: TRect; AArea: TDockArea;
       var APreviewScreen: TRect);
     /// <summary>커서가 다이아몬드 칸 위면 그 칸이 방향을 정한다(가장자리 근접 판정보다 우선).</summary>
     /// <param name="AScreenPos">판정 기준점 — <b>커서</b>다. 끌리는 창의 모서리가 아니다.</param>
@@ -341,31 +341,31 @@ type
     ///   주의: <b>이 판정을 두 갈래가 함께 쓴다</b> — 같은 호스트 위(HandlePanelDragMove 끝부분)와
     ///   다른 호스트 위(중간 분기·TransferPanelTo). 한쪽에만 두면
     ///   <b>다른 도크로 옮기는 드래그는 칸을 눌러도 방향이 안 먹는다</b>. 그리는 자리와 맞히는
-    ///   자리를 <c>TSCDockGuides.CellRect</c> 한 곳에서 내는 것과 같은 이유다 —
+    ///   자리를 <c>TDockGuides.CellRect</c> 한 곳에서 내는 것과 같은 이유다 —
     ///   같은 판단을 두 곳에 두면 갈라진다.
     /// </remarks>
-    procedure ApplyGuideCell(const AScreenPos: TPoint; AZoneOwner: TSCDockManager;
-      const AZoneScreen: TRect; var AArea: TSCDockArea; var APreviewScreen: TRect;
-      const AAllowed: TSCDockAreas);
+    procedure ApplyGuideCell(const AScreenPos: TPoint; AZoneOwner: TDockManager;
+      const AZoneScreen: TRect; var AArea: TDockArea; var APreviewScreen: TRect;
+      const AAllowed: TDockAreas);
     /// <summary>커서(스크린)가 도크 호스트 영역 안인지.</summary>
     function  PointOverHost(const AScreenPos: TPoint): Boolean;
     /// <summary>패널을 떼어내 커서 근처에 플로팅 창으로 띄운다.</summary>
     procedure FloatPanelAt(const APanelId: string; const AScreenPos: TPoint);
     /// <summary>플로팅 창의 패널을 도크로 되돌리고 창을 해제한다.</summary>
-    procedure RedockFloating(const APanelId, ATargetId: string; AArea: TSCDockArea);
+    procedure RedockFloating(const APanelId, ATargetId: string; AArea: TDockArea);
     /// <summary>사용하지 않게 된 사이트/손잡이를 해제한다(트리에 대응 노드가 없는 것들).</summary>
-    procedure PruneControls(AUsedSites: TList<TSCDockSite>; AUsedSplitters: TList<TSCDockSplitter>);
+    procedure PruneControls(AUsedSites: TList<TDockSite>; AUsedSplitters: TList<TDockSplitter>);
     /// <summary>노드에 대응하는 사이트를 얻는다(없으면 만든다).</summary>
-    function  SiteFor(ANode: TSCDockNode): TSCDockSite;
+    function  SiteFor(ANode: TDockNode): TDockSite;
     /// <summary>손잡이 하나를 얻는다(풀에서 재사용하거나 새로 만든다).</summary>
-    function  TakeSplitter(AIndex: Integer): TSCDockSplitter;
+    function  TakeSplitter(AIndex: Integer): TDockSplitter;
     /// <summary>노드를 재귀 배치한다. AUsed* 에 이번에 쓴 컨트롤을 기록한다.</summary>
-    procedure PlaceNode(ANode: TSCDockNode; AUsedSites: TList<TSCDockSite>;
-      AUsedSplitters: TList<TSCDockSplitter>; var ASplitterIndex: Integer);
+    procedure PlaceNode(ANode: TDockNode; AUsedSites: TList<TDockSite>;
+      AUsedSplitters: TList<TDockSplitter>; var ASplitterIndex: Integer);
     /// <summary>분할 축 방향 길이.</summary>
-    function  AxisExtent(const ARect: TRect; AOrientation: TSCDockOrientation): Integer;
+    function  AxisExtent(const ARect: TRect; AOrientation: TDockOrientation): Integer;
     procedure SetLayoutLocked(AValue: Boolean);
-    procedure SetTabPosition(AValue: TSCTabPosition);
+    procedure SetTabPosition(AValue: TTabPosition);
     procedure SetShowAutoHideStrips(AValue: Boolean);
     /// <summary>등록된 모든 판의 핀 단추를 지금의 움직임 허용 상태에 맞춘다.</summary>
     /// <remarks>
@@ -409,9 +409,9 @@ type
 
     /// <summary>패널을 매니저에 등록한다. **소유권은 옮겨지지 않는다** — 패널 수명은
     ///   호출자가 지정한 Owner 가 관리한다. 아직 화면에 배치되지는 않는다.</summary>
-    procedure RegisterPanel(APanel: TSCDockPanel);
+    procedure RegisterPanel(APanel: TDockPanel);
     /// <summary>등록된 패널을 ID 로 찾는다(없으면 nil).</summary>
-    function  FindPanel(const APanelId: string): TSCDockPanel;
+    function  FindPanel(const APanelId: string): TDockPanel;
 
     /// <summary>첫 패널을 빈 레이아웃에 넣는다.</summary>
     procedure AddFirstPanel(const APanelId: string);
@@ -419,15 +419,15 @@ type
     /// <param name="ATargetPanelId">기준 패널 ID(그 패널이 속한 존이 분할/합류 대상).</param>
     /// <param name="AArea">붙일 방향. daCenter 면 탭으로 합류.</param>
     /// <param name="APanelId">도킹할 패널 ID.</param>
-    /// <exception cref="ESCDockError">기준 패널을 찾을 수 없을 때.</exception>
-    procedure DockPanel(const ATargetPanelId: string; AArea: TSCDockArea; const APanelId: string);
+    /// <exception cref="EDockError">기준 패널을 찾을 수 없을 때.</exception>
+    procedure DockPanel(const ATargetPanelId: string; AArea: TDockArea; const APanelId: string);
     /// <summary>사람이 <b>끌어다 놓은</b> 결과로 도킹한다 — 바깥 방향은 사이트 가장자리.</summary>
     /// <remarks>
     ///   주의: <c>DockPanel</c> 과 <b>일부러 다른</b> 규칙이다. 그쪽은 앱이 초기 배치를 짤 때 쓰는
     ///   <b>잎 기준</b>이고, 이쪽은 다이아몬드가 가리키는 <b>사이트 기준</b>이다.
     ///   한 메서드로 합치면 셸의 초기 도구창 배치가 통째로 달라진다.
     /// </remarks>
-    procedure DockPanelDropped(const ATargetPanelId: string; AArea: TSCDockArea;
+    procedure DockPanelDropped(const ATargetPanelId: string; AArea: TDockArea;
       const APanelId: string);
     /// <summary>
     ///   <b>모든 도크 호스트</b>의 레이아웃과 패널 소속을 한 문자열(JSON)로 저장한다.
@@ -445,7 +445,7 @@ type
     ///   <b>그 호스트로 옮긴 뒤</b> 각자의 레이아웃을 복원한다.
     /// </summary>
     /// <param name="AText">SaveAllLayouts 가 만든 JSON.</param>
-    /// <exception cref="ESCDockError">AText 가 JSON 객체가 아닐 때.</exception>
+    /// <exception cref="EDockError">AText 가 JSON 객체가 아닐 때.</exception>
     class procedure LoadAllLayouts(const AText: string);
     /// <summary>
     ///   넘긴 매니저들의 배치를 한 문자열(JSON)로 저장한다 — 트리, 소속 판 목록, 띄운 창의
@@ -460,7 +460,7 @@ type
     /// </remarks>
     /// <param name="AManagers">저장할 매니저들. nil 항목은 건너뛴다.</param>
     /// <returns>JSON 문자열(<c>{"hosts":[…]}</c>).</returns>
-    class function  SaveLayouts(const AManagers: TArray<TSCDockManager>): string;
+    class function  SaveLayouts(const AManagers: TArray<TDockManager>): string;
     /// <summary>
     ///   <see cref="SaveLayouts"/> 로 저장한 배치를 넘긴 매니저들에 되돌린다.
     /// </summary>
@@ -475,8 +475,8 @@ type
     /// </remarks>
     /// <param name="AManagers">되돌릴 매니저들. 키(<see cref="LayoutKey"/>)로 저장본과 짝짓는다.</param>
     /// <param name="AText">SaveLayouts 가 만든 JSON. 빈 문자열이면 아무 일도 하지 않는다.</param>
-    /// <exception cref="ESCDockError">AText 가 JSON 객체가 아니거나 트리가 깨졌을 때.</exception>
-    class procedure LoadLayouts(const AManagers: TArray<TSCDockManager>; const AText: string);
+    /// <exception cref="EDockError">AText 가 JSON 객체가 아니거나 트리가 깨졌을 때.</exception>
+    class procedure LoadLayouts(const AManagers: TArray<TDockManager>; const AText: string);
     /// <summary>이 매니저를 식별하는 키(DockGroup → 호스트 Name → 빈 문자열).</summary>
     function  LayoutKey: string;
     /// <summary>
@@ -499,7 +499,7 @@ type
     /// </remarks>
     /// <param name="APanelId">옮길 판 ID.</param>
     /// <param name="ATarget">새 소속 매니저.</param>
-    procedure MovePanelTo(const APanelId: string; ATarget: TSCDockManager);
+    procedure MovePanelTo(const APanelId: string; ATarget: TDockManager);
     /// <summary>
     ///   판을 이 매니저에서 <b>완전히</b>뺀다 — 모든 자리(트리·띄운 창·자동 숨김)·복귀 기억·등록·사건 배선을 걷는다.
     ///   판을 풀기 직전에 쓴다.
@@ -556,7 +556,7 @@ type
     function  SaveLayout: string;
     /// <summary>레이아웃을 복원하고 등록된 패널을 다시 붙인다.
     ///   JSON 에 있으나 등록되지 않은 패널 ID 는 조용히 버린다(구버전 설정 방어).</summary>
-    /// <exception cref="ESCDockError">JSON 이 올바르지 않을 때.</exception>
+    /// <exception cref="EDockError">JSON 이 올바르지 않을 때.</exception>
     procedure LoadLayout(const AText: string);
 
     /// <summary>패널을 자동숨김한다(핀 해제와 동일 경로) — 가까운 에지 스트립으로 접는다.
@@ -576,13 +576,13 @@ type
     /// </remarks>
     /// <param name="APanelId">접을 판 ID. 등록되지 않았으면 아무 일도 하지 않는다.</param>
     /// <param name="AEdge">접을 에지(daLeft/daRight/daTop/daBottom).</param>
-    procedure AutoHideTo(const APanelId: string; AEdge: TSCDockArea);
+    procedure AutoHideTo(const APanelId: string; AEdge: TDockArea);
     /// <summary>판이 떠 있는 창에 들어 있으면 True.</summary>
     /// <param name="APanelId">물어볼 판 ID.</param>
     function  IsFloating(const APanelId: string): Boolean;
     /// <summary>[검증용] 판을 담은 떠 있는 창. 떠 있지 않으면 nil.</summary>
     /// <param name="APanelId">판 ID.</param>
-    function  FloatFormForTest(const APanelId: string): TSCDockFloatForm;
+    function  FloatFormForTest(const APanelId: string): TDockFloatForm;
     /// <summary>자동숨김 패널을 에지에서 팝아웃한다(스트립 탭 클릭과 동일 경로).</summary>
     procedure PopOut(const APanelId: string);
     /// <summary>자동숨김 패널을 도크로 복귀시킨다(팝아웃 상태에서 핀과 동일 경로).</summary>
@@ -611,11 +611,11 @@ type
     /// </remarks>
     /// <param name="APanel">물어볼 판. nil 이면 False.</param>
     /// <returns>옮길 수 있으면 True.</returns>
-    function  IsMovable(APanel: TSCDockPanel): Boolean;
+    function  IsMovable(APanel: TDockPanel): Boolean;
 
     /// <summary>[검증용] 지금 화면에 있는 도크 사이트 전부.</summary>
     /// <returns>사이트 배열(복사본). 사이트 자체는 매니저가 소유한다.</returns>
-    function  SitesForTest: TArray<TSCDockSite>;
+    function  SitesForTest: TArray<TDockSite>;
     /// <summary>
     ///   [검증용] 판 캡션 끌기를 그대로 흉내 낸다 — 판 가운데에서 시작해 <c>AScreenDrop</c> 로
     ///   옮긴 뒤 놓는다.
@@ -626,19 +626,19 @@ type
     /// </remarks>
     /// <param name="APanel">끌 판. 이 매니저에 등록돼 있어야 한다.</param>
     /// <param name="AScreenDrop">놓을 화면 좌표.</param>
-    procedure SimulateDragForTest(APanel: TSCDockPanel; const AScreenDrop: TPoint);
+    procedure SimulateDragForTest(APanel: TDockPanel; const AScreenDrop: TPoint);
     /// <summary>[검증용] 끌기 세션의 시작 통지만 낸다(세션 수 올림 + 모든 매니저 OnHostSync).</summary>
     /// <param name="APanel">끄는 판. 실제 끌기와 같은 모양으로 부르려고 받는다 — 통지에는 쓰지 않는다.</param>
-    procedure BeginDragForTest(APanel: TSCDockPanel);
+    procedure BeginDragForTest(APanel: TDockPanel);
     /// <summary>[검증용] 끌기 세션의 끝 통지만 낸다(세션 수 내림 + 모든 매니저 OnHostSync).</summary>
     procedure EndDragForTest;
 
     /// <summary>레이아웃 트리(고급 사용·검증용).</summary>
-    property Layout: TSCDockLayout read FLayout;
+    property Layout: TDockLayout read FLayout;
     /// <summary>이 매니저에 등록된 패널 수를 돌려준다. 숨겨져 있거나 떠 있는 패널도 포함한다.</summary>
     property PanelCount: Integer read GetPanelCount;
     /// <summary>이 매니저의 패널 등록 목록에서 0부터 시작하는 인덱스로 패널을 가져온다.</summary>
-    property Panels[AIndex: Integer]: TSCDockPanel read GetPanel;
+    property Panels[AIndex: Integer]: TDockPanel read GetPanel;
     /// <summary>분할 손잡이 두께(96DPI 기준 논리값). 기본 SC_DOCK_SPLITTER_SIZE. 화면에서는 호스트 배율만큼 커집니다.</summary>
     property SplitterSize: Integer read FSplitterSize write FSplitterSize;
 
@@ -659,19 +659,19 @@ type
     ///   탭으로 합쳐진 사이트의 탭 줄 자리. 기본 <c>tpTop</c>.
     /// </summary>
     /// <remarks>바꾸면 지금 있는 모든 사이트에 즉시 내려 주고, 나중에 생기는 사이트도 이 값으로 만든다.</remarks>
-    property TabPosition: TSCTabPosition read FTabPosition write SetTabPosition default tpTop;
+    property TabPosition: TTabPosition read FTabPosition write SetTabPosition default tpTop;
 
     /// <summary>드롭 허용 여부를 앱이 최종 결정한다(패널·호스트 규칙 통과 후).</summary>
-    property OnCanDock: TSCDockCanDockEvent read FOnCanDock write FOnCanDock;
+    property OnCanDock: TDockCanDockEvent read FOnCanDock write FOnCanDock;
     /// <summary>도킹이나 활성 탭 전환 등으로 레이아웃이 바뀌면 이 매니저를 인자로 전달해 호출한다.</summary>
     /// <remarks>주의: 분할 손잡이로 크기만 바꾸면 이 이벤트를 호출하지 않는다.</remarks>
-    property OnLayoutChanged: TSCDockManagerEvent read FOnLayoutChanged write FOnLayoutChanged;
+    property OnLayoutChanged: TDockManagerEvent read FOnLayoutChanged write FOnLayoutChanged;
     /// <summary>
-    ///   <b><c>TSCDockHost</c> 전용</b> 통지 — 배치(<see cref="Relayout"/>)가 끝날 때와 어느
+    ///   <b><c>TDockHost</c> 전용</b> 통지 — 배치(<see cref="Relayout"/>)가 끝날 때와 어느
     ///   매니저에서든 끌기 세션이 열리고 닫힐 때 부른다. 호스트가 빈 영역을 접고 펼치는 데 쓴다.
     /// </summary>
     /// <remarks>앱은 <see cref="OnLayoutChanged"/> 를 쓴다. 호스트가 이 자리를 차지하므로 덮어쓰지 않는다.</remarks>
-    property OnHostSync: TSCDockManagerEvent read FOnHostSync write FOnHostSync;
+    property OnHostSync: TDockManagerEvent read FOnHostSync write FOnHostSync;
     /// <summary>
     ///   판을 가장자리로 접을 때 쓸 변. <c>daNone</c> 이면 판이 가장 가까운 변으로 접힌다.
     ///   도크 호스트가 자기 바깥 변(<c>DockEdge</c>)으로 채운다.
@@ -680,7 +680,7 @@ type
     ///   주의: 판 하나가 호스트를 꽉 채우면 좌우 거리가 같아 「가까운 변」이 늘 왼쪽이다 — 이 값이 없으면
     ///   오른쪽 사이드바의 판이 <b>안쪽(왼쪽)</b> 띠로 접힌다.
     /// </remarks>
-    property PreferredHideEdge: TSCDockArea read FPreferredHideEdge write FPreferredHideEdge;
+    property PreferredHideEdge: TDockArea read FPreferredHideEdge write FPreferredHideEdge;
   end;
 
 implementation
@@ -717,19 +717,19 @@ begin
   end;
 end;
 
-{$REGION 'TSCDockManager'}
+{$REGION 'TDockManager'}
 
-class constructor TSCDockManager.CreateClass;
+class constructor TDockManager.CreateClass;
 begin
-  FManagers := TList<TSCDockManager>.Create;
+  FManagers := TList<TDockManager>.Create;
 end;
 
-class destructor TSCDockManager.DestroyClass;
+class destructor TDockManager.DestroyClass;
 begin
   FreeAndNil(FManagers);
 end;
 
-function TSCDockManager.AcceptsPanel(APanel: TSCDockPanel): Boolean;
+function TDockManager.AcceptsPanel(APanel: TDockPanel): Boolean;
 begin
   Result := True;
   if not Assigned(APanel) then
@@ -763,8 +763,8 @@ begin
   Result := False;
 end;
 
-function TSCDockManager.AllowedAreasFor(APanel: TSCDockPanel;
-  const ATargetPanelId: string): TSCDockAreas;
+function TDockManager.AllowedAreasFor(APanel: TDockPanel;
+  const ATargetPanelId: string): TDockAreas;
 begin
   Result := [];
   if not AcceptsPanel(APanel) then
@@ -784,7 +784,7 @@ begin
     Exit;
   end;
 
-  var LFiltered: TSCDockAreas := [];
+  var LFiltered: TDockAreas := [];
   for var LArea := daLeft to daCenter do
   begin
     if not (LArea in Result) then
@@ -803,7 +803,7 @@ begin
   Result := LFiltered;
 end;
 
-function TSCDockManager.HostOfAnyManagerAt(const AScreenPos: TPoint): Boolean;
+function TDockManager.HostOfAnyManagerAt(const AScreenPos: TPoint): Boolean;
 begin
   Result := False;
   if FManagers = nil then
@@ -825,7 +825,7 @@ begin
   end;
 end;
 
-function TSCDockManager.ManagerAt(APanel: TSCDockPanel; const AScreenPos: TPoint): TSCDockManager;
+function TDockManager.ManagerAt(APanel: TDockPanel; const AScreenPos: TPoint): TDockManager;
 begin
   Result := nil;
   if FManagers = nil then
@@ -862,11 +862,11 @@ begin
   end;
 end;
 
-constructor TSCDockManager.Create(AHost: TWinControl);
+constructor TDockManager.Create(AHost: TWinControl);
 begin
   if not Assigned(AHost) then
   begin
-    raise ESCDockError.Create(SRes(@SDockHostNil));
+    raise EDockError.Create(SRes(@SDockHostNil));
   end;
 
   inherited Create(AHost);
@@ -875,23 +875,23 @@ begin
   FSplitterSize := SC_DOCK_SPLITTER_SIZE;
   FTabPosition := tpTop;
 
-  FLayout := TSCDockLayout.Create;
+  FLayout := TDockLayout.Create;
   FAppliedMinLeaf := FLayout.MinLeafSize;
   // 주의: 목록은 전부 **비소유 인덱스**다(OwnsObjects=False). 수명은 VCL Owner 가 관리한다 —
   // 패널은 호출자가 지정한 Owner(보통 폼), 사이트·손잡이는 매니저(Create(Self)).
   // 목록도 소유하게 두면 Owner 와 이중 해제되어 종료 시 EInvalidPointer 가 난다.
-  FPanels := TObjectList<TSCDockPanel>.Create(False);
-  FSites := TObjectList<TSCDockSite>.Create(False);
-  FSplitters := TObjectList<TSCDockSplitter>.Create(False);
-  FSiteOfNode := TDictionary<TSCDockNode, TSCDockSite>.Create;
-  FSplitterLinks := TDictionary<TSCDockSplitter, TSplitterLink>.Create;
-  FFloatOfPanel := TDictionary<string, TSCDockFloatForm>.Create;
-  FFloats := TObjectList<TSCDockFloatForm>.Create(False);   // 창 Owner 는 매니저
-  FHiddenEdge := TDictionary<string, TSCDockArea>.Create;
+  FPanels := TObjectList<TDockPanel>.Create(False);
+  FSites := TObjectList<TDockSite>.Create(False);
+  FSplitters := TObjectList<TDockSplitter>.Create(False);
+  FSiteOfNode := TDictionary<TDockNode, TDockSite>.Create;
+  FSplitterLinks := TDictionary<TDockSplitter, TSplitterLink>.Create;
+  FFloatOfPanel := TDictionary<string, TDockFloatForm>.Create;
+  FFloats := TObjectList<TDockFloatForm>.Create(False);   // 창 Owner 는 매니저
+  FHiddenEdge := TDictionary<string, TDockArea>.Create;
   FUndocked := TDictionary<string, Boolean>.Create;
   FEverPlaced := TDictionary<string, Boolean>.Create;
-  FLastDock := TDictionary<string, TPair<string, TSCDockArea>>.Create;
-  FStrips := TDictionary<TSCDockArea, TSCAutoHideStrip>.Create;
+  FLastDock := TDictionary<string, TPair<string, TDockArea>>.Create;
+  FStrips := TDictionary<TDockArea, TAutoHideStrip>.Create;
 
   // 팝아웃 중 커서 이탈 감시 타이머(팝아웃 중에만 활성).
   FShowAutoHideStrips := True;
@@ -901,9 +901,9 @@ begin
   FPopTimer.OnTimer := HandlePopTimer;
 
   // 드래그 도킹 가이드 오버레이(레이어드 창) — 매니저 소유.
-  FGuides := TSCDockGuides.Create(Self);
+  FGuides := TDockGuides.Create(Self);
   // 떼어내기 드래그 고스트(레이어드 창) — 매니저 소유.
-  FGhost := TSCDockDragGhost.Create(Self);
+  FGhost := TDockDragGhost.Create(Self);
   FDragArea := daNone;
 
   // 호스트 크기가 바뀌면 재배치한다. 기존 핸들러가 있으면 이어서 호출한다(가로채지 않음).
@@ -911,7 +911,7 @@ begin
   THackControl(FHost).OnResize := HandleHostResize;
 end;
 
-destructor TSCDockManager.Destroy;
+destructor TDockManager.Destroy;
 begin
 
   if FManagers <> nil then
@@ -976,17 +976,17 @@ begin
   inherited;
 end;
 
-function TSCDockManager.GetPanel(AIndex: Integer): TSCDockPanel;
+function TDockManager.GetPanel(AIndex: Integer): TDockPanel;
 begin
   Result := FPanels[AIndex];
 end;
 
-function TSCDockManager.GetPanelCount: Integer;
+function TDockManager.GetPanelCount: Integer;
 begin
   Result := FPanels.Count;
 end;
 
-procedure TSCDockManager.HandleHostResize(ASender: TObject);
+procedure TDockManager.HandleHostResize(ASender: TObject);
 begin
   Relayout;
 
@@ -996,7 +996,7 @@ begin
   end;
 end;
 
-procedure TSCDockManager.RegisterPanel(APanel: TSCDockPanel);
+procedure TDockManager.RegisterPanel(APanel: TDockPanel);
 begin
   if not Assigned(APanel) then
   begin
@@ -1005,7 +1005,7 @@ begin
 
   if APanel.PanelId = '' then
   begin
-    raise ESCDockError.Create(SRes(@SDockPanelIdEmpty));
+    raise EDockError.Create(SRes(@SDockPanelIdEmpty));
   end;
 
   if FPanels.IndexOf(APanel) < 0 then
@@ -1034,7 +1034,7 @@ begin
   end;
 end;
 
-procedure TSCDockManager.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TDockManager.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
 
@@ -1044,11 +1044,11 @@ begin
   end;
 
   // 죽어가는 컴포넌트는 절대 건드리지 않고 목록/사전에서 빼기만 한다.
-  if (AComponent is TSCDockPanel) and Assigned(FPanels) then
+  if (AComponent is TDockPanel) and Assigned(FPanels) then
   begin
     // 레이아웃 트리의 ID 항목은 그대로 두어도 무해하다(다음 Relayout 에서 대응 패널을
     // 못 찾으면 그냥 비워진다).
-    var LIndex := FPanels.IndexOf(TSCDockPanel(AComponent));
+    var LIndex := FPanels.IndexOf(TDockPanel(AComponent));
     if LIndex >= 0 then
     begin
       FPanels.Delete(LIndex);
@@ -1056,21 +1056,21 @@ begin
       { 주의: 자동 숨김 목록·펼친 판도 거둔다 — 남기면 가장자리 탭이 눌러도 아무 일 없는 채 영영 남고, 펼친 채
         사라졌으면 호스트가 펼친 폭으로 넓혀진 채 감시 타이머가 끝없이 돈다. PanelId 는 문자열 필드라 죽어
         가는 판에서도 읽을 수 있다. }
-      ForgetHiddenPanel(TSCDockPanel(AComponent).PanelId);
+      ForgetHiddenPanel(TDockPanel(AComponent).PanelId);
     end;
   end
   else
   // 주의: 사이트/손잡이는 호스트(부모 컨트롤)가 자식으로서 먼저 파괴할 수 있다. 매니저는 이들의
   // Owner 라 통지를 받으므로, 여기서 목록을 정리하지 않으면 소멸자가 죽은 사이트를 순회해
   // AV 가 난다.
-  if (AComponent is TSCDockSite) and Assigned(FSites) then
+  if (AComponent is TDockSite) and Assigned(FSites) then
   begin
-    var LSite := TSCDockSite(AComponent);
+    var LSite := TDockSite(AComponent);
     FSites.Remove(LSite);
 
     if Assigned(FSiteOfNode) then
     begin
-      var LDeadKeys := TList<TSCDockNode>.Create;
+      var LDeadKeys := TList<TDockNode>.Create;
       try
         for var LPair in FSiteOfNode do
         begin
@@ -1090,9 +1090,9 @@ begin
     end;
   end
   else
-  if (AComponent is TSCDockSplitter) and Assigned(FSplitters) then
+  if (AComponent is TDockSplitter) and Assigned(FSplitters) then
   begin
-    var LSplitter := TSCDockSplitter(AComponent);
+    var LSplitter := TDockSplitter(AComponent);
     FSplitters.Remove(LSplitter);
     if Assigned(FSplitterLinks) then
     begin
@@ -1100,10 +1100,10 @@ begin
     end;
   end
   else
-  if (AComponent is TSCAutoHideStrip) and Assigned(FStrips) then
+  if (AComponent is TAutoHideStrip) and Assigned(FStrips) then
   begin
-    var LStrip := TSCAutoHideStrip(AComponent);
-    var LDeadEdges := TList<TSCDockArea>.Create;
+    var LStrip := TAutoHideStrip(AComponent);
+    var LDeadEdges := TList<TDockArea>.Create;
     try
       for var LPair in FStrips do
       begin
@@ -1122,9 +1122,9 @@ begin
     end;
   end
   else
-  if (AComponent is TSCDockFloatForm) and Assigned(FFloats) then
+  if (AComponent is TDockFloatForm) and Assigned(FFloats) then
   begin
-    var LFloat := TSCDockFloatForm(AComponent);
+    var LFloat := TDockFloatForm(AComponent);
     FFloats.Remove(LFloat);
 
     if Assigned(FFloatOfPanel) then
@@ -1150,7 +1150,7 @@ begin
   end;
 end;
 
-function TSCDockManager.FindPanel(const APanelId: string): TSCDockPanel;
+function TDockManager.FindPanel(const APanelId: string): TDockPanel;
 begin
   for var LPanel in FPanels do
   begin
@@ -1163,14 +1163,14 @@ begin
   Result := nil;
 end;
 
-procedure TSCDockManager.AddFirstPanel(const APanelId: string);
+procedure TDockManager.AddFirstPanel(const APanelId: string);
 begin
   FLayout.AddFirstPanel(APanelId);
   Relayout;
   DoLayoutChanged;
 end;
 
-procedure TSCDockManager.DockPanel(const ATargetPanelId: string; AArea: TSCDockArea;
+procedure TDockManager.DockPanel(const ATargetPanelId: string; AArea: TDockArea;
   const APanelId: string);
 begin
   { 주의: 이미 트리에 있는 판은 먼저 뺀다 — 그대로 두면 같은 ID 가 두 잎에 들어가 한쪽은 빈 칸으로 보이고, 닫기는
@@ -1188,7 +1188,7 @@ begin
   var LTarget := FLayout.FindLeafOf(ATargetPanelId);
   if not Assigned(LTarget) then
   begin
-    raise ESCDockError.Create(SRes(@SDockAnchorPanelNotFound, [ATargetPanelId]));
+    raise EDockError.Create(SRes(@SDockAnchorPanelNotFound, [ATargetPanelId]));
   end;
 
   FLayout.DockPanel(LTarget, AArea, APanelId);
@@ -1196,7 +1196,7 @@ begin
   DoLayoutChanged;
 end;
 
-procedure TSCDockManager.DockPanelDropped(const ATargetPanelId: string; AArea: TSCDockArea;
+procedure TDockManager.DockPanelDropped(const ATargetPanelId: string; AArea: TDockArea;
   const APanelId: string);
 begin
   { 주의: <b>다이아몬드의 바깥 네 칸은 도크 사이트 전체가 기준이다.</b> 「이 <b>사이트</b>의 그 쪽
@@ -1219,7 +1219,7 @@ begin
   DoLayoutChanged;
 end;
 
-function TSCDockManager.UndockPanel(const APanelId: string): Boolean;
+function TDockManager.UndockPanel(const APanelId: string): Boolean;
 begin
   // 빼기 전에 복귀용 위치를 기억한다(닫기/토글 후 다시 열 때 원래 자리로).
   RememberLocation(APanelId);
@@ -1284,7 +1284,7 @@ begin
   end;
 end;
 
-function TSCDockManager.UnregisterPanel(const APanelId: string): Boolean;
+function TDockManager.UnregisterPanel(const APanelId: string): Boolean;
 begin
   var LPanel := FindPanel(APanelId);
   Result := Assigned(LPanel);
@@ -1310,7 +1310,7 @@ begin
   end;
 end;
 
-procedure TSCDockManager.MovePanelTo(const APanelId: string; ATarget: TSCDockManager);
+procedure TDockManager.MovePanelTo(const APanelId: string; ATarget: TDockManager);
 begin
   if not Assigned(ATarget) or (ATarget = Self) then
   begin
@@ -1329,7 +1329,7 @@ begin
   ATarget.DoLayoutChanged;
 end;
 
-procedure TSCDockManager.SetCollapsed(const APanelId: string; AValue: Boolean);
+procedure TDockManager.SetCollapsed(const APanelId: string; AValue: Boolean);
 begin
   var LLeaf := FLayout.FindLeafOf(APanelId);
   if not Assigned(LLeaf) then
@@ -1342,20 +1342,20 @@ begin
   DoLayoutChanged;
 end;
 
-function TSCDockManager.IsCollapsed(const APanelId: string): Boolean;
+function TDockManager.IsCollapsed(const APanelId: string): Boolean;
 begin
   var LLeaf := FLayout.FindLeafOf(APanelId);
   Result := Assigned(LLeaf) and LLeaf.Collapsed;
 end;
 
-function TSCDockManager.SiteFor(ANode: TSCDockNode): TSCDockSite;
+function TDockManager.SiteFor(ANode: TDockNode): TDockSite;
 begin
   if FSiteOfNode.TryGetValue(ANode, Result) then
   begin
     Exit;
   end;
 
-  Result := TSCDockSite.Create(Self);
+  Result := TDockSite.Create(Self);
   // Parent 를 가장 먼저 지정한다(윈도우 핸들 확보).
   Result.Parent := FHost;
   Result.Align := alNone;   // 배치 권위는 레이아웃 트리다
@@ -1370,21 +1370,21 @@ begin
   FSiteOfNode.Add(ANode, Result);
 end;
 
-function TSCDockManager.TakeSplitter(AIndex: Integer): TSCDockSplitter;
+function TDockManager.TakeSplitter(AIndex: Integer): TDockSplitter;
 begin
   if AIndex < FSplitters.Count then
   begin
     Exit(FSplitters[AIndex]);
   end;
 
-  Result := TSCDockSplitter.Create(Self);
+  Result := TDockSplitter.Create(Self);
   Result.Parent := FHost;
   Result.Align := alNone;
   Result.OnSplitDrag := HandleSplitDrag;
   FSplitters.Add(Result);
 end;
 
-function TSCDockManager.AxisExtent(const ARect: TRect; AOrientation: TSCDockOrientation): Integer;
+function TDockManager.AxisExtent(const ARect: TRect; AOrientation: TDockOrientation): Integer;
 begin
   if AOrientation = doHorizontal then
   begin
@@ -1396,8 +1396,8 @@ begin
   end;
 end;
 
-procedure TSCDockManager.PlaceNode(ANode: TSCDockNode; AUsedSites: TList<TSCDockSite>;
-  AUsedSplitters: TList<TSCDockSplitter>; var ASplitterIndex: Integer);
+procedure TDockManager.PlaceNode(ANode: TDockNode; AUsedSites: TList<TDockSite>;
+  AUsedSplitters: TList<TDockSplitter>; var ASplitterIndex: Integer);
 begin
   // 배치되는 모든 노드(리프·분할)에 소멸 통지를 건다 — 트리 재구성으로 이 노드가 해제될 때
   // 매니저의 노드→사이트/손잡이 매핑을 dangling 이 되기 전에 정리한다(AV 근본 원인 차단).
@@ -1497,8 +1497,8 @@ begin
   end;
 end;
 
-procedure TSCDockManager.PruneControls(AUsedSites: TList<TSCDockSite>;
-  AUsedSplitters: TList<TSCDockSplitter>);
+procedure TDockManager.PruneControls(AUsedSites: TList<TDockSite>;
+  AUsedSplitters: TList<TDockSplitter>);
 begin
   // 이번 배치에 쓰이지 않은 사이트 — 트리에서 사라진 존이다. 패널을 먼저 떼고 해제한다.
   for var I := FSites.Count - 1 downto 0 do
@@ -1515,7 +1515,7 @@ begin
     end;
 
     // 매핑에서 이 사이트를 가리키는 노드 항목을 지운다.
-    var LDeadKeys := TList<TSCDockNode>.Create;
+    var LDeadKeys := TList<TDockNode>.Create;
     try
       for var LPair in FSiteOfNode do
       begin
@@ -1550,7 +1550,7 @@ begin
   end;
 end;
 
-procedure TSCDockManager.Relayout;
+procedure TDockManager.Relayout;
 begin
   if FUpdating or not Assigned(FHost) then
   begin
@@ -1612,8 +1612,8 @@ begin
 
     FLayout.Compute(LDock);
 
-    var LUsedSites := TList<TSCDockSite>.Create;
-    var LUsedSplitters := TList<TSCDockSplitter>.Create;
+    var LUsedSites := TList<TDockSite>.Create;
+    var LUsedSplitters := TList<TDockSplitter>.Create;
     try
       var LSplitterIndex := 0;
       PlaceNode(FLayout.Root, LUsedSites, LUsedSplitters, LSplitterIndex);
@@ -1646,7 +1646,7 @@ begin
   CheckShownAll;
 end;
 
-procedure TSCDockManager.CheckShownAll;
+procedure TDockManager.CheckShownAll;
 begin
   if (FPanels = nil) or (csDestroying in ComponentState) then
   begin
@@ -1659,7 +1659,7 @@ begin
   end;
 end;
 
-procedure TSCDockManager.DoHostSync;
+procedure TDockManager.DoHostSync;
 begin
   if csDestroying in ComponentState then
   begin
@@ -1672,7 +1672,7 @@ begin
   end;
 end;
 
-class procedure TSCDockManager.HostSyncAll;
+class procedure TDockManager.HostSyncAll;
 begin
   if FManagers = nil then
   begin
@@ -1685,7 +1685,7 @@ begin
   end;
 end;
 
-procedure TSCDockManager.BeginDragSession;
+procedure TDockManager.BeginDragSession;
 begin
   if FInDragSession then
   begin
@@ -1697,7 +1697,7 @@ begin
   HostSyncAll;
 end;
 
-procedure TSCDockManager.EndDragSession;
+procedure TDockManager.EndDragSession;
 begin
   if not FInDragSession then
   begin
@@ -1709,17 +1709,17 @@ begin
   HostSyncAll;
 end;
 
-class function TSCDockManager.DragSessionActive: Boolean;
+class function TDockManager.DragSessionActive: Boolean;
 begin
   Result := FDragSessions > 0;
 end;
 
-function TSCDockManager.IsEmpty: Boolean;
+function TDockManager.IsEmpty: Boolean;
 begin
   Result := Length(FLayout.AllPanels) = 0;
 end;
 
-procedure TSCDockManager.HandleSiteActivePanelChanged(ASender: TSCDockSite);
+procedure TDockManager.HandleSiteActivePanelChanged(ASender: TDockSite);
 begin
   { 배치 중에는 매니저가 트리 값을 사이트에 내려 주는 중이라 되받을 것이 없다. }
   if FUpdating then
@@ -1753,7 +1753,7 @@ begin
   CheckShownAll;
 end;
 
-procedure TSCDockManager.EnsureNoOrphanPanels;
+procedure TDockManager.EnsureNoOrphanPanels;
 begin
   if FUpdating or FRescuing or (csDestroying in ComponentState) or (FPanels = nil) then
   begin
@@ -1770,7 +1770,7 @@ begin
   end;
 end;
 
-procedure TSCDockManager.DoRescueOrphans;
+procedure TDockManager.DoRescueOrphans;
 begin
   { 주의: 호스트가 아직 화면에 없으면 손대지 않는다 — 구성 중에는 패널이 트리에 들어갔어도
     부모가 아직 없을 수 있다. 그 상태를 "사라짐" 으로 보고 다시 넣으면 <b>앱이 짜 둔 배치가
@@ -1855,7 +1855,7 @@ begin
   DoLayoutChanged;
 end;
 
-procedure TSCDockManager.HandleSplitDrag(ASender: TSCDockSplitter; ADelta: Integer);
+procedure TDockManager.HandleSplitDrag(ASender: TDockSplitter; ADelta: Integer);
 begin
   var LLink: TSplitterLink;
   if not FSplitterLinks.TryGetValue(ASender, LLink) then
@@ -1906,7 +1906,7 @@ begin
   var LNewB := LExtentB - LDelta;
 
   // 끌린 쪽은 고정 픽셀로 못박는다(IDE 도크 관례 — 드래그로 정한 폭은 리사이즈에도 유지).
-  LA.Size := TSCDockSize.Pixel(LNewA);
+  LA.Size := TDockSize.Pixel(LNewA);
 
   // 반대쪽이 나머지를 흡수하는 fr 이면 건드리지 않는다. 고정/비율이면 함께 갱신해야
   // 합이 어긋나지 않는다.
@@ -1925,13 +1925,13 @@ begin
 
   if (LB.Size.Kind <> dskFraction) or LOtherFr then
   begin
-    LB.Size := TSCDockSize.Pixel(LNewB);
+    LB.Size := TDockSize.Pixel(LNewB);
   end;
 
   Relayout;
 end;
 
-procedure TSCDockManager.HandlePanelCloseRequest(ASender: TSCDockPanel);
+procedure TDockManager.HandlePanelCloseRequest(ASender: TDockPanel);
 begin
   { 주의: 사이트 경로(HandlePanelClose)와 <b>같은 곳</b>으로 보낸다 — 닫는다는 뜻이 두
     갈래로 갈리면 한쪽만 고쳐지는 날이 온다.
@@ -1942,7 +1942,7 @@ begin
   end;
 end;
 
-procedure TSCDockManager.HandleSiteDragStart(ASender: TSCDockSite; APanel: TSCDockPanel;
+procedure TDockManager.HandleSiteDragStart(ASender: TDockSite; APanel: TDockPanel;
   const AScreenPos: TPoint);
 begin
   // 탭 드래그를 캡션 드래그(T4)와 동일한 세션으로 태운다 — 가이드 오버레이(존 크기 프리뷰 +
@@ -1950,19 +1950,19 @@ begin
   HandlePanelDragStart(APanel, AScreenPos);
 end;
 
-procedure TSCDockManager.HandleSiteDragMove(ASender: TSCDockSite; APanel: TSCDockPanel;
+procedure TDockManager.HandleSiteDragMove(ASender: TDockSite; APanel: TDockPanel;
   const AScreenPos: TPoint);
 begin
   HandlePanelDragMove(APanel, AScreenPos);
 end;
 
-procedure TSCDockManager.HandleSiteDragEnd(ASender: TSCDockSite; APanel: TSCDockPanel;
+procedure TDockManager.HandleSiteDragEnd(ASender: TDockSite; APanel: TDockPanel;
   const AScreenPos: TPoint);
 begin
   HandlePanelDragEnd(APanel, AScreenPos);
 end;
 
-procedure TSCDockManager.HandleSiteReorder(ASender: TSCDockSite; APanel: TSCDockPanel;
+procedure TDockManager.HandleSiteReorder(ASender: TDockSite; APanel: TDockPanel;
   ANewIndex: Integer);
 begin
   { 드래그 세션을 정리한다 — 재정렬로 끝났으므로 도킹 판정은 쓰지 않는다. }
@@ -1992,7 +1992,7 @@ begin
   DoLayoutChanged;
 end;
 
-function TSCDockManager.NearestEdge(const AZone: TRect): TSCDockArea;
+function TDockManager.NearestEdge(const AZone: TRect): TDockArea;
 begin
   // 호스트가 바깥 변을 알려 줬으면 그쪽이다(PreferredHideEdge 설명).
   if FPreferredHideEdge <> daNone then
@@ -2030,14 +2030,14 @@ begin
   end;
 end;
 
-function TSCDockManager.StripFor(AEdge: TSCDockArea): TSCAutoHideStrip;
+function TDockManager.StripFor(AEdge: TDockArea): TAutoHideStrip;
 begin
   if FStrips.TryGetValue(AEdge, Result) then
   begin
     Exit;
   end;
 
-  Result := TSCAutoHideStrip.Create(Self);
+  Result := TAutoHideStrip.Create(Self);
   // Parent 를 가장 먼저 지정한다(윈도우 핸들 확보).
   Result.Parent := FHost;
   Result.Align := alNone;
@@ -2046,7 +2046,7 @@ begin
   FStrips.Add(AEdge, Result);
 end;
 
-procedure TSCDockManager.SetShowAutoHideStrips(AValue: Boolean);
+procedure TDockManager.SetShowAutoHideStrips(AValue: Boolean);
 begin
   if FShowAutoHideStrips = AValue then
   begin
@@ -2058,7 +2058,7 @@ begin
   Relayout;
 end;
 
-procedure TSCDockManager.RebuildStrips;
+procedure TDockManager.RebuildStrips;
 begin
   // 모든 스트립을 비운다.
   for var LPair in FStrips do
@@ -2087,7 +2087,7 @@ begin
   end;
 end;
 
-function TSCDockManager.ResolveHideEdge(APanel: TSCDockPanel; AEdge: TSCDockArea): TSCDockArea;
+function TDockManager.ResolveHideEdge(APanel: TDockPanel; AEdge: TDockArea): TDockArea;
 begin
   { 주의: 접히는 에지도 허용 방향을 따른다 — [daBottom] 만 허용한 패널이 왼쪽 에지로 접히면
     다시 펼 때 그쪽에 붙게 되어 제약이 무너진다. }
@@ -2107,7 +2107,7 @@ begin
   end;
 end;
 
-procedure TSCDockManager.HidePanelToEdge(const APanelId: string; AEdge: TSCDockArea);
+procedure TDockManager.HidePanelToEdge(const APanelId: string; AEdge: TDockArea);
 begin
   var LPanel := FindPanel(APanelId);
   if not Assigned(LPanel) then
@@ -2158,9 +2158,9 @@ begin
   DoLayoutChanged;
 end;
 
-procedure TSCDockManager.PopOutPanel(const APanelId: string);
+procedure TDockManager.PopOutPanel(const APanelId: string);
 begin
-  var LEdge: TSCDockArea;
+  var LEdge: TDockArea;
   if not FHiddenEdge.TryGetValue(APanelId, LEdge) then
   begin
     Exit;
@@ -2201,9 +2201,9 @@ begin
   var LPopSize := MulDiv(SC_DOCK_POPOUT_EXTENT, FHost.CurrentPPI, 96);
 
   { 주의: <b>호스트 안에 펼치고, 호스트가 띠 두께로 접혀 있으면 펼치는 동안만 넓혀 달라고 한다</b>(OnHostSync →
-    TSCDockHost.HandleHostSync 가 PoppedPanelId 를 본다). 판을 폼 위로 옮겨 겹쳐 띄우지 않는다.
+    TDockHost.HandleHostSync 가 PoppedPanelId 를 본다). 판을 폼 위로 옮겨 겹쳐 띄우지 않는다.
     주의: 펼친 판이 안 그려지면 배치 방식이 아니라 D2D 렌더타깃 세대를 의심한다
-    (SCDirect2D TSCD2DCanvas.AttachTarget).
+    (SCDirect2D TD2DCanvas.AttachTarget).
     넓히기를 위치 계산보다 먼저 해야 LDock 이 넓어진 폭을 본다. }
   DoHostSync;
   var LDock := FHost.ClientRect;
@@ -2241,7 +2241,7 @@ begin
   CheckShownAll;
 end;
 
-procedure TSCDockManager.CollapsePopout;
+procedure TDockManager.CollapsePopout;
 begin
   if FPoppedId = '' then
   begin
@@ -2270,7 +2270,7 @@ begin
   CheckShownAll;
 end;
 
-procedure TSCDockManager.ForgetHiddenPanel(const APanelId: string);
+procedure TDockManager.ForgetHiddenPanel(const APanelId: string);
 begin
   if (APanelId = '') or not Assigned(FHiddenEdge) or not FHiddenEdge.ContainsKey(APanelId) then
   begin
@@ -2291,9 +2291,9 @@ begin
   end;
 end;
 
-procedure TSCDockManager.RestoreHidden(const APanelId: string);
+procedure TDockManager.RestoreHidden(const APanelId: string);
 begin
-  var LEdge: TSCDockArea;
+  var LEdge: TDockArea;
   if not FHiddenEdge.TryGetValue(APanelId, LEdge) then
   begin
     Exit;
@@ -2318,7 +2318,7 @@ begin
     ② 「나와 같은 탭이었다」고 기억하는 판이 도크에 있으면 그 탭에 — 둘 다 접은 뒤 하나씩 고정하면, 나중에
        접힌 판은 그때 혼자라 「이웃 옆」을 기억하므로 ①만으로는 다시 묶이지 않는다,
     ③ 내 기억이 분할이면 그 자리에, ④ 그것도 없으면 접혔던 에지 방향으로. 도크가 비었으면 첫 패널. }
-  var LHint: TPair<string, TSCDockArea>;
+  var LHint: TPair<string, TDockArea>;
   var LHasHint := FLastDock.TryGetValue(APanelId, LHint) and (LHint.Key <> '') and
     Assigned(FLayout.FindLeafOf(LHint.Key));
 
@@ -2356,7 +2356,7 @@ begin
   else
   begin
     // 그 에지 방향으로 대표 패널(첫 리프)을 기준 분할.
-    var LLeaves := TList<TSCDockNode>.Create;
+    var LLeaves := TList<TDockNode>.Create;
     try
       FLayout.Root.CollectLeaves(LLeaves);
       var LTargetId := '';
@@ -2384,7 +2384,7 @@ begin
   DoLayoutChanged;
 end;
 
-procedure TSCDockManager.HandlePanelPin(ASender: TSCDockPanel);
+procedure TDockManager.HandlePanelPin(ASender: TDockPanel);
 begin
   // Pinned 는 이미 토글된 뒤다(패널 DoPinToggle 이 반전 후 통지).
   if ASender.Pinned then
@@ -2413,12 +2413,12 @@ begin
   end;
 end;
 
-procedure TSCDockManager.HandleStripTabClick(ASender: TSCAutoHideStrip; const APanelId: string);
+procedure TDockManager.HandleStripTabClick(ASender: TAutoHideStrip; const APanelId: string);
 begin
   PopOutPanel(APanelId);
 end;
 
-procedure TSCDockManager.AutoHide(const APanelId: string);
+procedure TDockManager.AutoHide(const APanelId: string);
 begin
   if not IsMovable(FindPanel(APanelId)) then
   begin
@@ -2428,7 +2428,7 @@ begin
   HidePanelToEdge(APanelId);
 end;
 
-procedure TSCDockManager.AutoHideTo(const APanelId: string; AEdge: TSCDockArea);
+procedure TDockManager.AutoHideTo(const APanelId: string; AEdge: TDockArea);
 begin
   var LPanel := FindPanel(APanelId);
   if not Assigned(LPanel) then
@@ -2462,12 +2462,12 @@ begin
   DoLayoutChanged;
 end;
 
-function TSCDockManager.IsFloating(const APanelId: string): Boolean;
+function TDockManager.IsFloating(const APanelId: string): Boolean;
 begin
   Result := FFloatOfPanel.ContainsKey(APanelId);
 end;
 
-function TSCDockManager.FloatFormForTest(const APanelId: string): TSCDockFloatForm;
+function TDockManager.FloatFormForTest(const APanelId: string): TDockFloatForm;
 begin
   if not FFloatOfPanel.TryGetValue(APanelId, Result) then
   begin
@@ -2475,12 +2475,12 @@ begin
   end;
 end;
 
-procedure TSCDockManager.PopOut(const APanelId: string);
+procedure TDockManager.PopOut(const APanelId: string);
 begin
   PopOutPanel(APanelId);
 end;
 
-procedure TSCDockManager.Pin(const APanelId: string);
+procedure TDockManager.Pin(const APanelId: string);
 begin
   if FHiddenEdge.ContainsKey(APanelId) then
   begin
@@ -2488,7 +2488,7 @@ begin
   end;
 end;
 
-procedure TSCDockManager.HandleNodeDestroying(ANode: TSCDockNode);
+procedure TDockManager.HandleNodeDestroying(ANode: TDockNode);
 begin
   // 노드는 아직 살아 있다(Destroy 진입 직후) — 포인터 해시가 유효하므로 Remove 가 안전하다.
   if Assigned(FSiteOfNode) then
@@ -2499,7 +2499,7 @@ begin
   // 이 노드를 참조하는 손잡이 링크도 정리한다(분할 노드 해제 시).
   if Assigned(FSplitterLinks) then
   begin
-    var LDead := TList<TSCDockSplitter>.Create;
+    var LDead := TList<TDockSplitter>.Create;
     try
       for var LPair in FSplitterLinks do
       begin
@@ -2519,32 +2519,32 @@ begin
   end;
 end;
 
-function TSCDockManager.HiddenCount: Integer;
+function TDockManager.HiddenCount: Integer;
 begin
   Result := FHiddenEdge.Count;
 end;
 
-function TSCDockManager.IsHidden(const APanelId: string): Boolean;
+function TDockManager.IsHidden(const APanelId: string): Boolean;
 begin
   Result := FHiddenEdge.ContainsKey(APanelId);
 end;
 
-function TSCDockManager.PoppedPanelId: string;
+function TDockManager.PoppedPanelId: string;
 begin
   Result := FPoppedId;
 end;
 
-function TSCDockManager.IsMovable(APanel: TSCDockPanel): Boolean;
+function TDockManager.IsMovable(APanel: TDockPanel): Boolean;
 begin
   Result := Assigned(APanel) and APanel.Movable and not FLayoutLocked;
 end;
 
-function TSCDockManager.SitesForTest: TArray<TSCDockSite>;
+function TDockManager.SitesForTest: TArray<TDockSite>;
 begin
   Result := FSites.ToArray;
 end;
 
-procedure TSCDockManager.SimulateDragForTest(APanel: TSCDockPanel; const AScreenDrop: TPoint);
+procedure TDockManager.SimulateDragForTest(APanel: TDockPanel; const AScreenDrop: TPoint);
 begin
   var LStart := APanel.ClientToScreen(TPoint.Create(APanel.Width div 2, APanel.Height div 2));
   HandlePanelDragStart(APanel, LStart);
@@ -2552,23 +2552,23 @@ begin
   HandlePanelDragEnd(APanel, AScreenDrop);
 end;
 
-procedure TSCDockManager.BeginDragForTest(APanel: TSCDockPanel);
+procedure TDockManager.BeginDragForTest(APanel: TDockPanel);
 begin
   BeginDragSession;
 end;
 
-procedure TSCDockManager.EndDragForTest;
+procedure TDockManager.EndDragForTest;
 begin
   EndDragSession;
 end;
 
-procedure TSCDockManager.SetLayoutLocked(AValue: Boolean);
+procedure TDockManager.SetLayoutLocked(AValue: Boolean);
 begin
   FLayoutLocked := AValue;
   SyncPinButtons;
 end;
 
-procedure TSCDockManager.SetTabPosition(AValue: TSCTabPosition);
+procedure TDockManager.SetTabPosition(AValue: TTabPosition);
 begin
   FTabPosition := AValue;
   for var LSite in FSites do
@@ -2577,7 +2577,7 @@ begin
   end;
 end;
 
-procedure TSCDockManager.SyncPinButtons;
+procedure TDockManager.SyncPinButtons;
 begin
   for var LPanel in FPanels do
   begin
@@ -2592,7 +2592,7 @@ begin
   end;
 end;
 
-procedure TSCDockManager.HandlePopTimer(ASender: TObject);
+procedure TDockManager.HandlePopTimer(ASender: TObject);
 begin
   // 종료 중이면 아무 것도 참조하지 않는다.
   if csDestroying in ComponentState then
@@ -2626,7 +2626,7 @@ begin
   end;
 end;
 
-function TSCDockManager.ShouldCollapsePopout(const ACursor: TPoint): Boolean;
+function TDockManager.ShouldCollapsePopout(const ACursor: TPoint): Boolean;
 begin
   Result := False;
   var LPanel := FindPanel(FPoppedId);
@@ -2645,10 +2645,10 @@ begin
     Exit;
   end;
 
-  var LEdge: TSCDockArea;
+  var LEdge: TDockArea;
   if FHiddenEdge.TryGetValue(FPoppedId, LEdge) then
   begin
-    var LStrip: TSCAutoHideStrip;
+    var LStrip: TAutoHideStrip;
     if FStrips.TryGetValue(LEdge, LStrip) and LStrip.Visible then
     begin
       var LStripScreen := TRect.Create(
@@ -2679,7 +2679,7 @@ begin
   Result := FPopArmed;
 end;
 
-function TSCDockManager.PreviewRectFor(const AZone: TRect; AArea: TSCDockArea): TRect;
+function TDockManager.PreviewRectFor(const AZone: TRect; AArea: TDockArea): TRect;
 begin
   // 방향에 따라 존의 절반을 프리뷰로 삼는다. daCenter(탭 합류)는 존 전체.
   Result := AZone;
@@ -2703,9 +2703,9 @@ begin
   end;
 end;
 
-function TSCDockManager.DropInfoAt(APanel: TSCDockPanel; const AScreenPos: TPoint;
-  out AZoneScreen, APreviewScreen: TRect; out AArea: TSCDockArea; out ATargetId: string;
-  out AAllowed: TSCDockAreas): Boolean;
+function TDockManager.DropInfoAt(APanel: TDockPanel; const AScreenPos: TPoint;
+  out AZoneScreen, APreviewScreen: TRect; out AArea: TDockArea; out ATargetId: string;
+  out AAllowed: TDockAreas): Boolean;
 begin
   Result := False;
   AZoneScreen := TRect.Empty;
@@ -2722,8 +2722,8 @@ begin
 
   var LClient := FHost.ScreenToClient(AScreenPos);
 
-  var LLeaf: TSCDockNode;
-  var LArea: TSCDockArea;
+  var LLeaf: TDockNode;
+  var LArea: TDockArea;
   if not FLayout.DropTargetAt(LClient, LLeaf, LArea) then
   begin
     Exit;
@@ -2812,7 +2812,7 @@ end;
 
   주의: <c>PreviewRectFor</c> 를 <b>같이 쓴다</b> — 다이아몬드로 고른 방향과 커서 위치로 고른
   방향이 서로 다른 식으로 프리뷰를 그리면, 사용자가 보는 자리와 실제 붙는 자리가 갈린다. }
-function TSCDockManager.PreviewBaseClient(const AZoneClient: TRect; AArea: TSCDockArea): TRect;
+function TDockManager.PreviewBaseClient(const AZoneClient: TRect; AArea: TDockArea): TRect;
 begin
   if AArea = daCenter then
   begin
@@ -2824,8 +2824,8 @@ begin
   end;
 end;
 
-procedure TSCDockManager.RecomputePreview(const AZoneScreen: TRect;
-  AArea: TSCDockArea; var APreviewScreen: TRect);
+procedure TDockManager.RecomputePreview(const AZoneScreen: TRect;
+  AArea: TDockArea; var APreviewScreen: TRect);
 begin
   APreviewScreen := TRect.Empty;
   if (AArea = daNone) or AZoneScreen.IsEmpty then
@@ -2848,9 +2848,9 @@ begin
     FHost.ClientToScreen(LPreviewClient.BottomRight));
 end;
 
-procedure TSCDockManager.ApplyGuideCell(const AScreenPos: TPoint; AZoneOwner: TSCDockManager;
-  const AZoneScreen: TRect; var AArea: TSCDockArea; var APreviewScreen: TRect;
-  const AAllowed: TSCDockAreas);
+procedure TDockManager.ApplyGuideCell(const AScreenPos: TPoint; AZoneOwner: TDockManager;
+  const AZoneScreen: TRect; var AArea: TDockArea; var APreviewScreen: TRect;
+  const AAllowed: TDockAreas);
 begin
   if not Assigned(FGuides) then
   begin
@@ -2877,7 +2877,7 @@ begin
   end;
 end;
 
-function TSCDockManager.PointOverHost(const AScreenPos: TPoint): Boolean;
+function TDockManager.PointOverHost(const AScreenPos: TPoint): Boolean;
 begin
   var LHostScreen := TRect.Create(
     FHost.ClientToScreen(FHost.ClientRect.TopLeft),
@@ -2885,7 +2885,7 @@ begin
   Result := LHostScreen.Contains(AScreenPos);
 end;
 
-procedure TSCDockManager.TransferPanelTo(const APanelId: string; ATarget: TSCDockManager;
+procedure TDockManager.TransferPanelTo(const APanelId: string; ATarget: TDockManager;
   const AScreenPos: TPoint);
 begin
   if (ATarget = nil) or (ATarget = Self) then
@@ -2908,9 +2908,9 @@ begin
   { 대상 존을 <b>옮기기 전에</b> 물어본다 — 옮긴 뒤에는 대상 매니저의 트리가 이미 바뀐다. }
   var LZone: TRect;
   var LPreview: TRect;
-  var LArea: TSCDockArea;
+  var LArea: TDockArea;
   var LTargetId: string;
-  var LAllowed: TSCDockAreas;
+  var LAllowed: TDockAreas;
   var LHasZone := ATarget.DropInfoAt(LPanel, AScreenPos, LZone, LPreview, LArea, LTargetId, LAllowed);
 
   { 주의: <b>끌 때 보여 준 것과 같은 판정으로 붙인다.</b> 드래그 중에는 다이아몬드 칸이 방향을
@@ -2984,7 +2984,7 @@ begin
   ATarget.DockPanel(LAnchor, LFallback, APanelId);
 end;
 
-procedure TSCDockManager.FloatPanelAt(const APanelId: string; const AScreenPos: TPoint);
+procedure TDockManager.FloatPanelAt(const APanelId: string; const AScreenPos: TPoint);
 begin
   { 커서가 캡션 안쪽에 오도록 살짝 왼쪽/위로 둔다. 치수는 논리값이라 호스트의 배율로 올린다 —
     px 로 두면 150% 화면에서 띄운 창이 기본 크기의 2/3 로 줄어든다. }
@@ -2995,7 +2995,7 @@ begin
     MulDiv(SC_DOCK_FLOAT_DEFAULT_H, LPPI, 96)));
 end;
 
-procedure TSCDockManager.FloatPanel(const APanelId: string; const AScreenBounds: TRect);
+procedure TDockManager.FloatPanel(const APanelId: string; const AScreenBounds: TRect);
 begin
   var LPanel := FindPanel(APanelId);
   if not Assigned(LPanel) then
@@ -3037,7 +3037,7 @@ begin
     FLayout.RemovePanel(APanelId);
   end;
 
-  var LFloat := TSCDockFloatForm.Create(Self);
+  var LFloat := TDockFloatForm.Create(Self);
   FFloats.Add(LFloat);
   FFloatOfPanel.Add(APanelId, LFloat);
 
@@ -3049,7 +3049,7 @@ begin
   DoLayoutChanged;
 end;
 
-procedure TSCDockManager.RedockFloating(const APanelId, ATargetId: string; AArea: TSCDockArea);
+procedure TDockManager.RedockFloating(const APanelId, ATargetId: string; AArea: TDockArea);
 begin
   if not DiscardFloat(APanelId) then
   begin
@@ -3087,7 +3087,7 @@ begin
   DoLayoutChanged;
 end;
 
-function TSCDockManager.FirstPanelOf(ANode: TSCDockNode): string;
+function TDockManager.FirstPanelOf(ANode: TDockNode): string;
 begin
   Result := '';
   if not Assigned(ANode) then
@@ -3115,7 +3115,7 @@ begin
   end;
 end;
 
-procedure TSCDockManager.RememberLocation(const APanelId: string);
+procedure TDockManager.RememberLocation(const APanelId: string);
 begin
   var LLeaf := FLayout.FindLeafOf(APanelId);
   if not Assigned(LLeaf) then
@@ -3154,7 +3154,7 @@ begin
       end;
 
       // 바로 뒤(오른쪽/아래) 이웃을 우선, 없으면 바로 앞을 쓴다.
-      var LNeighbor: TSCDockNode := nil;
+      var LNeighbor: TDockNode := nil;
       var LNeighborAfter := True;
       if (LOurIndex >= 0) and (LOurIndex + 1 < LParent.ChildCount) then
       begin
@@ -3201,10 +3201,10 @@ begin
     end;
   end;
 
-  FLastDock.AddOrSetValue(APanelId, TPair<string, TSCDockArea>.Create(LRefId, LArea));
+  FLastDock.AddOrSetValue(APanelId, TPair<string, TDockArea>.Create(LRefId, LArea));
 end;
 
-procedure TSCDockManager.ActivatePanel(const APanelId: string);
+procedure TDockManager.ActivatePanel(const APanelId: string);
 begin
   var LLeaf := FLayout.FindLeafOf(APanelId);
   if not Assigned(LLeaf) then
@@ -3221,12 +3221,12 @@ begin
   end;
 end;
 
-function TSCDockManager.IsPanelVisible(const APanelId: string): Boolean;
+function TDockManager.IsPanelVisible(const APanelId: string): Boolean;
 begin
   Result := Assigned(FLayout.FindLeafOf(APanelId)) or FFloatOfPanel.ContainsKey(APanelId);
 end;
 
-procedure TSCDockManager.RedockToLast(const APanelId: string);
+procedure TDockManager.RedockToLast(const APanelId: string);
 begin
   var LPanel := FindPanel(APanelId);
   if not Assigned(LPanel) then
@@ -3245,7 +3245,7 @@ begin
   end;
 
   // 기억된 위치가 있고 그 기준 패널이 아직 살아 있으면 그 옆에 복귀한다.
-  var LHint: TPair<string, TSCDockArea>;
+  var LHint: TPair<string, TDockArea>;
   if FLastDock.TryGetValue(APanelId, LHint) and (LHint.Key <> '')
     and Assigned(FLayout.FindLeafOf(LHint.Key)) then
   begin
@@ -3276,7 +3276,7 @@ begin
   ActivatePanel(APanelId);
 end;
 
-procedure TSCDockManager.ShowPanel(const APanelId: string);
+procedure TDockManager.ShowPanel(const APanelId: string);
 begin
   var LPanel := FindPanel(APanelId);
   if not Assigned(LPanel) then
@@ -3304,7 +3304,7 @@ begin
   end;
 
   // 플로팅 중이면 창을 앞으로 올린다.
-  var LFloat: TSCDockFloatForm;
+  var LFloat: TDockFloatForm;
   if FFloatOfPanel.TryGetValue(APanelId, LFloat) then
   begin
     LFloat.Show;
@@ -3317,7 +3317,7 @@ begin
   RedockToLast(APanelId);
 end;
 
-procedure TSCDockManager.HandlePanelCaptionDblClick(ASender: TSCDockPanel);
+procedure TDockManager.HandlePanelCaptionDblClick(ASender: TDockPanel);
 begin
   // 플로팅 창 캡션 더블클릭 = 마지막 도크 위치로 복귀(표준 IDE 관례).
   if FFloatOfPanel.ContainsKey(ASender.PanelId) then
@@ -3326,13 +3326,13 @@ begin
   end;
 end;
 
-procedure TSCDockManager.HandlePanelRedock(ASender: TSCDockPanel);
+procedure TDockManager.HandlePanelRedock(ASender: TDockPanel);
 begin
   // 캡션의 도크 복귀 버튼 = 마지막 도크 위치로 복귀.
   RedockToLast(ASender.PanelId);
 end;
 
-procedure TSCDockManager.HandlePanelDragStart(ASender: TSCDockPanel; const AScreenPos: TPoint);
+procedure TDockManager.HandlePanelDragStart(ASender: TDockPanel; const AScreenPos: TPoint);
 begin
   { 주의: 움직일 수 없는 판은 고스트·가이드를 아예 띄우지 않는다 — 다이아몬드가 보이면
     「붙일 수 있다」로 읽힌다. 같은 탭 줄 안의 순서 바꾸기는 사이트가 놓는 자리를 보고
@@ -3340,7 +3340,7 @@ begin
   { 주의: 단, <b>이미 띄운 판</b>의 창 이동은 막지 않는다 — 잠금은 「배치를 바꾸지 마라」이지
     「창을 화면에서 옮기지 마라」가 아니다. 막으면 잠그기 전에 띄운 창이 그 자리에 박힌다.
     그때는 가이드만 안 띄우고, 놓을 때 도킹·다른 호스트 판정을 건너뛴다(DragEnd). }
-  var LFloat: TSCDockFloatForm;
+  var LFloat: TDockFloatForm;
   var LIsFloating := FFloatOfPanel.TryGetValue(ASender.PanelId, LFloat);
   FDragBlocked := not IsMovable(ASender);
   if FDragBlocked and not LIsFloating then
@@ -3407,7 +3407,7 @@ begin
   FGuides.BeginSession(LHostScreen);
 end;
 
-procedure TSCDockManager.HandlePanelDragMove(ASender: TSCDockPanel; const AScreenPos: TPoint);
+procedure TDockManager.HandlePanelDragMove(ASender: TDockPanel; const AScreenPos: TPoint);
 begin
   // 막힌 끌기라도 띄운 창이면 아래 창 이동만 한다(가이드 세션을 열지 않았으므로 판정은 건너뛴다).
   if FDragBlocked and not FDragFloating then
@@ -3418,7 +3418,7 @@ begin
   // 플로팅 창 이동 — 커서를 따라 창을 옮긴다.
   if FDragFloating then
   begin
-    var LFloat: TSCDockFloatForm;
+    var LFloat: TDockFloatForm;
     if FFloatOfPanel.TryGetValue(FDragPanelId, LFloat) then
     begin
       LFloat.SetBounds(AScreenPos.X + FDragOffset.X, AScreenPos.Y + FDragOffset.Y,
@@ -3439,9 +3439,9 @@ begin
 
   var LZone: TRect;
   var LPreview: TRect;
-  var LArea: TSCDockArea;
+  var LArea: TDockArea;
   var LTargetId: string;
-  var LAllowed: TSCDockAreas;
+  var LAllowed: TDockAreas;
 
   var LDragPanel := FindPanel(FDragPanelId);
   if not Assigned(LDragPanel) then
@@ -3522,7 +3522,7 @@ begin
   end;
 end;
 
-procedure TSCDockManager.HandlePanelDragEnd(ASender: TSCDockPanel; const AScreenPos: TPoint);
+procedure TDockManager.HandlePanelDragEnd(ASender: TDockPanel; const AScreenPos: TPoint);
 begin
   { 막힌 끌기는 아무 데도 붙이지 않는다. 띄운 창이었다면 이동 중에 이미 옮겨 두었으므로
     놓인 자리에 그대로 둔다. }
@@ -3543,7 +3543,7 @@ begin
   end;
 end;
 
-procedure TSCDockManager.DropDraggedPanel(const AScreenPos: TPoint);
+procedure TDockManager.DropDraggedPanel(const AScreenPos: TPoint);
 begin
   FGuides.EndSession;
   FGhost.Hide;
@@ -3670,12 +3670,12 @@ begin
   DockPanelDropped(LTargetId, LArea, LDraggedId);
 end;
 
-function TSCDockManager.SaveLayout: string;
+function TDockManager.SaveLayout: string;
 begin
   Result := FLayout.SaveToString(FHost.CurrentPPI);
 end;
 
-function TSCDockManager.LayoutKey: string;
+function TDockManager.LayoutKey: string;
 begin
   Result := FDockGroup;
   if (Result = '') and Assigned(FHost) then
@@ -3689,7 +3689,7 @@ begin
   end;
 end;
 
-class function TSCDockManager.SaveAllLayouts: string;
+class function TDockManager.SaveAllLayouts: string;
 begin
   if not Assigned(FManagers) then
   begin
@@ -3699,7 +3699,7 @@ begin
   Result := SaveLayouts(FManagers.ToArray);
 end;
 
-class procedure TSCDockManager.LoadAllLayouts(const AText: string);
+class procedure TDockManager.LoadAllLayouts(const AText: string);
 begin
   if not Assigned(FManagers) then
   begin
@@ -3709,7 +3709,7 @@ begin
   LoadLayouts(FManagers.ToArray, AText);
 end;
 
-class function TSCDockManager.SaveLayouts(const AManagers: TArray<TSCDockManager>): string;
+class function TDockManager.SaveLayouts(const AManagers: TArray<TDockManager>): string;
 begin
   var LRoot := TJsonObject.Create;
   try
@@ -3760,7 +3760,7 @@ begin
   end;
 end;
 
-class procedure TSCDockManager.LoadLayouts(const AManagers: TArray<TSCDockManager>; const AText: string);
+class procedure TDockManager.LoadLayouts(const AManagers: TArray<TDockManager>; const AText: string);
 begin
   if AText = '' then
   begin
@@ -3770,13 +3770,13 @@ begin
   var LRoot := TSCJsonHelper.TryParseObj(AText);
   if not Assigned(LRoot) then
   begin
-    raise ESCDockError.Create(SRes(@SDockLayoutsParseFailed));
+    raise EDockError.Create(SRes(@SDockLayoutsParseFailed));
   end;
 
   try
     { 저장본의 각 호스트를 넘겨받은 매니저와 키로 짝짓는다. 짝이 없는 항목은 건너뛴다. }
     var LItems := DockJsonObjects(LRoot.PathArr('hosts'));
-    var LMatched: TArray<TSCDockManager>;
+    var LMatched: TArray<TDockManager>;
     SetLength(LMatched, Length(LItems));
     for var I := 0 to High(LItems) do
     begin
@@ -3921,7 +3921,7 @@ begin
   end;
 end;
 
-class function TSCDockManager.OnScreenBounds(const ABounds: TRect): TRect;
+class function TDockManager.OnScreenBounds(const ABounds: TRect): TRect;
 begin
   Result := ABounds;
 
@@ -3960,7 +3960,7 @@ begin
   Result := TRect.Create(TPoint.Create(LLeft, LTop), LWidth, LHeight);
 end;
 
-procedure TSCDockManager.ClearDetachedForLoad;
+procedure TDockManager.ClearDetachedForLoad;
 begin
   CollapsePopout;
 
@@ -3985,9 +3985,9 @@ begin
   RebuildStrips;
 end;
 
-function TSCDockManager.DiscardFloat(const APanelId: string): Boolean;
+function TDockManager.DiscardFloat(const APanelId: string): Boolean;
 begin
-  var LFloat: TSCDockFloatForm;
+  var LFloat: TDockFloatForm;
   Result := FFloatOfPanel.TryGetValue(APanelId, LFloat);
   if not Result then
   begin
@@ -4004,7 +4004,7 @@ begin
   LFloat.Release;
 end;
 
-procedure TSCDockManager.ForgetPanel(const APanelId: string);
+procedure TDockManager.ForgetPanel(const APanelId: string);
 begin
   if SameText(FPoppedId, APanelId) then
   begin
@@ -4035,7 +4035,7 @@ begin
   DoLayoutChanged;
 end;
 
-procedure TSCDockManager.RecomputeUndocked;
+procedure TDockManager.RecomputeUndocked;
 begin
   FUndocked.Clear;
   for var LPanel in FPanels do
@@ -4049,7 +4049,7 @@ begin
   end;
 end;
 
-procedure TSCDockManager.LoadLayout(const AText: string);
+procedure TDockManager.LoadLayout(const AText: string);
 begin
   FLayout.LoadFromString(AText, FHost.CurrentPPI);
 
@@ -4069,7 +4069,7 @@ begin
   DoLayoutChanged;
 end;
 
-procedure TSCDockManager.DoLayoutChanged;
+procedure TDockManager.DoLayoutChanged;
 begin
   if Assigned(FOnLayoutChanged) then
   begin

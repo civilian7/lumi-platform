@@ -1,7 +1,7 @@
 ﻿/// <summary>
 ///   항목 그룹의 <b>공통 베이스</b>. 캡션 띠·항목 배치·히트테스트·호버·키보드 탐색·UIA
 ///   노출을 담당하고, "항목 하나를 어떻게 그리고 어떻게 켜는가"만 파생에게 맡깁니다.
-///   TSCRadioGroup(단일 선택)과 TSCCheckGroup(다중 선택)이 이 베이스를 공유합니다.
+///   TRadioGroup(단일 선택)과 TCheckGroup(다중 선택)이 이 베이스를 공유합니다.
 ///   주의: 두 컨트롤이 다른 것은 글리프·상태·활성화 규칙 셋뿐이고 나머지는 전부 같다 —
 ///   따로 두면 한쪽만 고쳐지는 날이 온다(캡션 띠 높이 계산이 특히 그렇다: Paint·IndexAt·
 ///   UIAElements 셋이 <b>같은 값</b>을 봐야 클릭 위치와 읽어 주는 위치가 어긋나지 않는다).
@@ -35,19 +35,19 @@ type
   ///   TSCRadioButton 자식 없이 D2D로 직접 렌더링합니다.
   ///   테두리(ShowBorder/BorderColor/CornerRadius)는 base 에서 관리합니다.
   /// </summary>
-  TSCCustomItemGroup = class(TSCCustomContainer, ISCAccessible, ISCErrorState, ISCValidatable)
+  TCustomItemGroup = class(TCustomContainer, ISCAccessible, ISCErrorState, ISCValidatable)
   private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <c>CMTextChanged</c> 뿐. }
     FCaption: string;
     FCaptionAlignment: TAlignment;
-    FItems: TSCItems;
+    FItems: TItems;
     FItemIndex: Integer;
     FColumns: Integer;
     { 검증 — Required 면 아무것도 고르지 않은 상태가 실패다. }
     FErrorText: string;
-    FSavedHint: TSCSavedHint;
+    FSavedHint: TSavedHint;
     FRequired: Boolean;
-    FOnValidate: TSCValidateInputEvent;
+    FOnValidate: TValidateInputEvent;
   private
     { ISCErrorState · ISCValidatable 구현 — 인터페이스로만 불리므로 private 이면 된다. }
     procedure SetErrorText(const AValue: string);
@@ -60,7 +60,7 @@ type
     FHeaderFont: TFont;
     FHeaderHeight: Integer;
     FHoverIndex: Integer;
-    FTitleStyle: TSCGroupTitleStyle;
+    FTitleStyle: TGroupTitleStyle;
 
     FOnClick: TNotifyEvent;
 
@@ -81,17 +81,17 @@ type
     procedure SetItemIndex(AValue: Integer);
     function  GetItemEnabled(AIndex: Integer): Boolean;
     procedure SetItemEnabled(AIndex: Integer; AValue: Boolean);
-    procedure SetItems(AValue: TSCItems);
-    procedure SetTitleStyle(AValue: TSCGroupTitleStyle);
+    procedure SetItems(AValue: TItems);
+    procedure SetTitleStyle(AValue: TGroupTitleStyle);
     /// <summary>현재 상태를 공통 렌더러 파라미터로 옮긴다.</summary>
-    function  TitleParams: TSCGroupTitleParams;
+    function  TitleParams: TGroupTitleParams;
     procedure CMMouseLeave(var AMessage: TMessage); message CM_MOUSELEAVE;
   protected
     { ActivateItem 직전의 포커스 항목 — 파생이 「바뀌었는가」를 가린다(라디오의 같은 항목 재클릭). }
     FPrevIndex: Integer;
     { ISCAccessible — 라디오 그룹은 <b>자식 컨트롤 없이</b> 항목을 직접 그리므로, 각 항목을
       UIA 요소(urRadioButton + SelectionItem)로 노출해야 스크린 리더가 선택지를 읽을 수 있다.
-      주의: 이것이 없으면 TSCCustomContainer 의 기본 urGroup 으로만 보이고
+      주의: 이것이 없으면 TCustomContainer 의 기본 urGroup 으로만 보이고
         <b>항목이 하나도 노출되지 않는다</b>. }
     function  UIARole: TSCUIARole; override;
     function  UIAName: string; override;
@@ -102,7 +102,7 @@ type
     procedure UIAElementInvoke(const AId: Integer); override;
     procedure UIAElementSelect(const AId: Integer); override;
 
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
@@ -143,7 +143,7 @@ type
     /// <summary>마우스가 올라와 있는 항목 인덱스(-1=없음). 글리프의 호버 표현에 쓴다.</summary>
     property HoverIndex: Integer read FHoverIndex;
     /// <summary>항목 목록(파생이 내부에서 쓰는 통로).</summary>
-    property ItemList: TSCItems read FItems;
+    property ItemList: TItems read FItems;
     /// <summary>컬렉션에 담을 항목 클래스. 파생이 자기 항목형을 쓰려면 재정의한다.</summary>
     /// <remarks>주의: 생성자에서 불린다 — 파생 필드에 기대지 말 것(아직 초기화 전이다).</remarks>
     function  GetItemClass: TCollectionItemClass; virtual;
@@ -157,9 +157,9 @@ type
     /// <returns>항상 True.</returns>
     /// <remarks>
     ///   주의: 조상 <c>TSCCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
-    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>ESCControlError</c> 를 낸다
+    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다
     ///   (<c>TSCGroupBox</c> 가 같은 까닭으로 같은 재정의를 가지고 있다).
-    ///   파생 <c>TSCRadioGroup</c>·<c>TSCCheckGroup</c> 이 이것을 상속한다.
+    ///   파생 <c>TRadioGroup</c>·<c>TCheckGroup</c> 이 이것을 상속한다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
     /// <summary>
@@ -201,10 +201,10 @@ type
     property CaptionAlignment: TAlignment read FCaptionAlignment write SetCaptionAlignment default taLeftJustify;
     /// <summary>
     ///   제목 표시 방식. 기본 <c>gtsEmbedded</c>(캡션이 상단 테두리를 끊는 전통 그룹 상자)라
-    ///   <b>기존 외형과 동일</b>하다. 렌더는 <see cref="TSCGroupTitleRenderer"/> 가 담당하므로
+    ///   <b>기존 외형과 동일</b>하다. 렌더는 <see cref="TGroupTitleRenderer"/> 가 담당하므로
     ///   <c>TSCGroupBox</c> 와 모양이 어긋나지 않는다(A3 공통 규격).
     /// </summary>
-    property TitleStyle: TSCGroupTitleStyle read FTitleStyle write SetTitleStyle default gtsEmbedded;
+    property TitleStyle: TGroupTitleStyle read FTitleStyle write SetTitleStyle default gtsEmbedded;
     /// <summary>
     ///   항목 영역의 <b>좌측</b> 여백(96DPI 논리 px, 기본 8). 라디오 글리프가 테두리에
     ///   너무 붙어 보일 때 키운다.
@@ -234,7 +234,7 @@ type
     ///   주의: 항목마다 캡션·아이콘·활성 여부를 따로 줍니다 — 상태가 항목에 붙어 있으므로
     ///   항목을 더해도 비활성이 풀리지 않습니다.
     /// </remarks>
-    property Items: TSCItems read FItems write SetItems stored IsItemsStored;
+    property Items: TItems read FItems write SetItems stored IsItemsStored;
     /// <summary>선택된 항목 인덱스 (기본 -1 = 없음).</summary>
     property ItemIndex: Integer read FItemIndex write SetItemIndex default -1;
     /// <summary>검증 실패 사유(<c>ISCErrorState</c>). 비어 있지 않으면 테두리가 오류색이 되고 힌트로 사유가 뜹니다.</summary>
@@ -243,7 +243,7 @@ type
     /// <remarks>문구의 항목 이름은 <c>Caption</c>, 없으면 이 컨트롤을 가리키는 <c>TSCLabel</c> 캡션입니다.</remarks>
     property Required: Boolean read FRequired write FRequired default False;
     /// <summary>앱 규칙(<c>ISCValidatable</c>). <c>Required</c> 를 통과한 뒤 불리며 <c>AError</c> 를 채우면 실패입니다.</summary>
-    property OnValidate: TSCValidateInputEvent read FOnValidate write FOnValidate;
+    property OnValidate: TValidateInputEvent read FOnValidate write FOnValidate;
     /// <summary>항목 배치 열 수 (기본 1, 최소 1).</summary>
     property Columns: Integer read FColumns write SetColumns default 1;
     /// <summary>항목 선택 시 발생하는 이벤트.</summary>
@@ -281,17 +281,17 @@ const
   C_CAP_H    = 18;  // 캡션 텍스트 행 높이
   C_ITEM_H   = 22;  // 항목 행 높이
   C_RADIO_R  = 6;   // 라디오 글리프 반경
-  { C_DOT_R 는 공용 글리프(TSCGlyphs.DrawRadio)가 내부 점 크기를 자체 계산하면서 불필요해졌다. }
+  { C_DOT_R 는 공용 글리프(TGlyphs.DrawRadio)가 내부 점 크기를 자체 계산하면서 불필요해졌다. }
   C_ITEM_PAD = 4;   // 글리프 → 텍스트 패딩
   C_LEFT_PAD = 8;   // 행 좌측 패딩 기본값(ContentMarginLeft 의 초기값)
 
-{$REGION 'TSCCustomItemGroup'}
+{$REGION 'TCustomItemGroup'}
 
-constructor TSCCustomItemGroup.Create(AOwner: TComponent);
+constructor TCustomItemGroup.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FItems := TSCItems.Create(Self, GetItemClass);
+  FItems := TItems.Create(Self, GetItemClass);
   FItems.OnChange := ItemsChanged;
   FItemIndex  := -1;
   FColumns    := 1;
@@ -313,7 +313,7 @@ begin
   Height := 105;
 end;
 
-destructor TSCCustomItemGroup.Destroy;
+destructor TCustomItemGroup.Destroy;
 begin
   FreeAndNil(FHeaderFont);
   FreeAndNil(FItems);
@@ -321,17 +321,17 @@ begin
   inherited;
 end;
 
-function TSCCustomItemGroup.GetItemClass: TCollectionItemClass;
+function TCustomItemGroup.GetItemClass: TCollectionItemClass;
 begin
   Result := TSCItem;
 end;
 
-function TSCCustomItemGroup.GetItemEnabled(AIndex: Integer): Boolean;
+function TCustomItemGroup.GetItemEnabled(AIndex: Integer): Boolean;
 begin
   Result := (AIndex >= 0) and (AIndex < FItems.Count) and FItems[AIndex].Enabled;
 end;
 
-procedure TSCCustomItemGroup.SetItemEnabled(AIndex: Integer; AValue: Boolean);
+procedure TCustomItemGroup.SetItemEnabled(AIndex: Integer; AValue: Boolean);
 begin
   if (AIndex < 0) or (AIndex >= FItems.Count) then
   begin
@@ -342,7 +342,7 @@ begin
   FItems[AIndex].Enabled := AValue;
 end;
 
-procedure TSCCustomItemGroup.ItemsChanged(ASender: TObject; AItem: TCollectionItem);
+procedure TCustomItemGroup.ItemsChanged(ASender: TObject; AItem: TCollectionItem);
 begin
   { 주의: 항목별 활성 상태를 되돌리지 않는다 — 상태가 항목에 붙어 다니므로 되돌릴 것이 없다. }
 
@@ -358,12 +358,12 @@ end;
 
 // 캡션 밴드(항목이 시작되는 상단 오프셋) 높이.
 // 캡션이 있으면 캡션 행 높이, 없으면 작은 상단 여백. Paint·IndexAt 공유.
-function TSCCustomItemGroup.CaptionBandHeight: Integer;
+function TCustomItemGroup.CaptionBandHeight: Integer;
 begin
   { 주의: 띠 높이는 공통 렌더러가 정한다 — 렌더와 히트테스트(IndexAt)·항목 배치가 반드시 같은
     값을 써야 하므로 여기서 따로 계산하지 않는다. 캡션이 없거나 gtsNone 이면 0 이 오므로
     그때는 최소 상단 여백만 남긴다(기존 동작과 동일). }
-  Result := TSCGroupTitleRenderer.BandHeight(D2D, TitleParams);
+  Result := TGroupTitleRenderer.BandHeight(D2D, TitleParams);
   if Result = 0 then
   begin
     Result := MulDiv(C_CAP_PAD, CurrentPPI, 96);
@@ -374,9 +374,9 @@ begin
   Inc(Result, MulDiv(FContentMarginTop, CurrentPPI, 96));
 end;
 
-function TSCCustomItemGroup.TitleParams: TSCGroupTitleParams;
+function TCustomItemGroup.TitleParams: TGroupTitleParams;
 begin
-  Result := Default(TSCGroupTitleParams);
+  Result := Default(TGroupTitleParams);
   Result.Text := FCaption;
   Result.Style := FTitleStyle;
   Result.Alignment := FCaptionAlignment;
@@ -402,12 +402,12 @@ begin
   end;
 end;
 
-procedure TSCCustomItemGroup.HeaderFontChanged(ASender: TObject);
+procedure TCustomItemGroup.HeaderFontChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCCustomItemGroup.SetContentMarginLeft(AValue: Integer);
+procedure TCustomItemGroup.SetContentMarginLeft(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -421,7 +421,7 @@ begin
   end;
 end;
 
-procedure TSCCustomItemGroup.SetContentMarginTop(AValue: Integer);
+procedure TCustomItemGroup.SetContentMarginTop(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -435,7 +435,7 @@ begin
   end;
 end;
 
-procedure TSCCustomItemGroup.SetHeaderColor(AValue: TColor);
+procedure TCustomItemGroup.SetHeaderColor(AValue: TColor);
 begin
   if FHeaderColor <> AValue then
   begin
@@ -444,22 +444,22 @@ begin
   end;
 end;
 
-function TSCCustomItemGroup.IsHeaderFontStored: Boolean;
+function TCustomItemGroup.IsHeaderFontStored: Boolean;
 begin
   Result := not FontIsFresh(FHeaderFont);
 end;
 
-function TSCCustomItemGroup.IsItemsStored: Boolean;
+function TCustomItemGroup.IsItemsStored: Boolean;
 begin
   Result := FItems.Count > 0;
 end;
 
-procedure TSCCustomItemGroup.SetHeaderFont(AValue: TFont);
+procedure TCustomItemGroup.SetHeaderFont(AValue: TFont);
 begin
   FHeaderFont.Assign(AValue);
 end;
 
-procedure TSCCustomItemGroup.SetHeaderHeight(AValue: Integer);
+procedure TCustomItemGroup.SetHeaderHeight(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -473,7 +473,7 @@ begin
   end;
 end;
 
-procedure TSCCustomItemGroup.SetCaptionAlignment(AValue: TAlignment);
+procedure TCustomItemGroup.SetCaptionAlignment(AValue: TAlignment);
 begin
   if FCaptionAlignment <> AValue then
   begin
@@ -482,7 +482,7 @@ begin
   end;
 end;
 
-procedure TSCCustomItemGroup.SetTitleStyle(AValue: TSCGroupTitleStyle);
+procedure TCustomItemGroup.SetTitleStyle(AValue: TGroupTitleStyle);
 begin
   if FTitleStyle <> AValue then
   begin
@@ -491,19 +491,19 @@ begin
   end;
 end;
 
-{$REGION 'TSCCustomItemGroup UIA'}
-function TSCCustomItemGroup.UIARole: TSCUIARole;
+{$REGION 'TCustomItemGroup UIA'}
+function TCustomItemGroup.UIARole: TSCUIARole;
 begin
   { 컨테이너 자체는 그룹 — 선택지는 UIAElements 가 개별 라디오로 노출한다. }
   Result := urGroup;
 end;
 
-function TSCCustomItemGroup.UIAName: string;
+function TCustomItemGroup.UIAName: string;
 begin
   Result := SCUIACaptionName(FCaption);
 end;
 
-function TSCCustomItemGroup.UIAValue: string;
+function TCustomItemGroup.UIAValue: string;
 begin
   { 현재 선택된 항목 텍스트 — 스크린 리더가 그룹만 읽어도 상태를 알 수 있게 한다. }
   if (FItemIndex >= 0) and (FItemIndex < FItems.Count) then
@@ -516,17 +516,17 @@ begin
   end;
 end;
 
-function TSCCustomItemGroup.UIASelectionKey: NativeInt;
+function TCustomItemGroup.UIASelectionKey: NativeInt;
 begin
   Result := FItemIndex;
 end;
 
-function TSCCustomItemGroup.UIAPatterns: TSCUIAPatterns;
+function TCustomItemGroup.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upSelection];
 end;
 
-function TSCCustomItemGroup.UIAElements: TSCUIAElements;
+function TCustomItemGroup.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
 begin
@@ -584,12 +584,12 @@ begin
   end;
 end;
 
-procedure TSCCustomItemGroup.UIAElementInvoke(const AId: Integer);
+procedure TCustomItemGroup.UIAElementInvoke(const AId: Integer);
 begin
   UIAElementSelect(AId);
 end;
 
-procedure TSCCustomItemGroup.UIAElementSelect(const AId: Integer);
+procedure TCustomItemGroup.UIAElementSelect(const AId: Integer);
 begin
   if (AId < 0) or (AId >= FItems.Count) then
   begin
@@ -610,7 +610,7 @@ begin
 end;
 {$ENDREGION}
 
-function TSCCustomItemGroup.IndexAt(AX, AY: Integer): Integer;
+function TCustomItemGroup.IndexAt(AX, AY: Integer): Integer;
 var
   LCapH: Integer;
   LItemH: Integer;
@@ -657,7 +657,7 @@ begin
   end;
 end;
 
-procedure TSCCustomItemGroup.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TCustomItemGroup.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LCapH: Integer;
   LItemH: Integer;
@@ -677,7 +677,7 @@ begin
 
   LCapH := CaptionBandHeight;
 
-  { 테두리 + 제목 — 공통 렌더러(TSCGroupTitleRenderer)에 위임한다. TSCGroupBox 와 같은 코드를
+  { 테두리 + 제목 — 공통 렌더러(TGroupTitleRenderer)에 위임한다. TSCGroupBox 와 같은 코드를
     쓰므로 두 컨트롤의 제목 모양이 어긋나지 않는다(A3 공통 규격). }
   var LParams := TitleParams;
   LParams.BgColor := LBg;
@@ -695,11 +695,11 @@ begin
 
   if Border.Visible then
   begin
-    TSCGroupTitleRenderer.PaintFrame(D2D, ClientRect, LParams,
+    TGroupTitleRenderer.PaintFrame(D2D, ClientRect, LParams,
       MulDiv(Border.Width, CurrentPPI, 96));
   end;
 
-  TSCGroupTitleRenderer.PaintTitle(D2D, ClientRect, LParams);
+  TGroupTitleRenderer.PaintTitle(D2D, ClientRect, LParams);
 
   if FItems.Count = 0 then
   begin
@@ -732,7 +732,7 @@ begin
       D2D.FillRect(LHovRect, Theme('border'), 0.3 * LHoverT);
     end;
 
-    { 라디오 글리프 — 공용 렌더러(TSCGlyphs)에 위임한다.
+    { 라디오 글리프 — 공용 렌더러(TGlyphs)에 위임한다.
       주의: 여기서 직접 그리면 <b>TSCRadioButton 과 모양이 달라지고</b>(공용은 accent 로 채운 도넛),
         선 굵기 DPI 스케일과 호버·비활성 상태 표현을 따로 챙겨야 한다. }
     var LCX := LItemX + LLeftPad + LRadioR;
@@ -771,7 +771,7 @@ begin
   end;
 end;
 
-procedure TSCCustomItemGroup.SetErrorText(const AValue: string);
+procedure TCustomItemGroup.SetErrorText(const AValue: string);
 begin
   if FErrorText = AValue then
   begin
@@ -783,12 +783,12 @@ begin
   Invalidate;
 end;
 
-function TSCCustomItemGroup.GetErrorText: string;
+function TCustomItemGroup.GetErrorText: string;
 begin
   Result := FErrorText;
 end;
 
-function TSCCustomItemGroup.ValidateInput(out AError: string): Boolean;
+function TCustomItemGroup.ValidateInput(out AError: string): Boolean;
 begin
   AError := '';
 
@@ -816,7 +816,7 @@ begin
   Result := AError = '';
 end;
 
-procedure TSCCustomItemGroup.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TCustomItemGroup.KeyDown(var Key: Word; Shift: TShiftState);
 var
   LNew: Integer;
 begin
@@ -897,7 +897,7 @@ begin
   Key := 0;
 end;
 
-procedure TSCCustomItemGroup.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCustomItemGroup.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 var
   LIdx: Integer;
 begin
@@ -926,7 +926,7 @@ begin
   end;
 end;
 
-procedure TSCCustomItemGroup.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TCustomItemGroup.MouseMove(AShift: TShiftState; AX, AY: Integer);
 var
   LIdx: Integer;
 begin
@@ -947,7 +947,7 @@ begin
   end;
 end;
 
-procedure TSCCustomItemGroup.CMMouseLeave(var AMessage: TMessage);
+procedure TCustomItemGroup.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
 
@@ -959,24 +959,24 @@ begin
   end;
 end;
 
-function TSCCustomItemGroup.WantKeyDlgCode: Word;
+function TCustomItemGroup.WantKeyDlgCode: Word;
 begin
   { 항목 사이를 화살표로 옮기므로 방향키를 폼 탐색에 빼앗기지 않는다. Space 는 항목을
     켜는 데 쓰므로 함께 받는다. }
   Result := DLGC_WANTARROWS or DLGC_WANTCHARS;
 end;
 
-function TSCCustomItemGroup.ItemGlyphRadius: Integer;
+function TCustomItemGroup.ItemGlyphRadius: Integer;
 begin
   Result := MulDiv(C_RADIO_R, CurrentPPI, 96);
 end;
 
-procedure TSCCustomItemGroup.FocusItemChanged;
+procedure TCustomItemGroup.FocusItemChanged;
 begin
   { 기본은 무동작 — 포커스만 옮긴다. }
 end;
 
-procedure TSCCustomItemGroup.DoItemClick;
+procedure TCustomItemGroup.DoItemClick;
 begin
   if Assigned(FOnClick) then
   begin
@@ -984,18 +984,18 @@ begin
   end;
 end;
 
-procedure TSCCustomItemGroup.ItemsCountChanged;
+procedure TCustomItemGroup.ItemsCountChanged;
 begin
   { 기본은 무동작. }
 end;
 
-function TSCCustomItemGroup.SetDisplayText(const AValue: string): Boolean;
+function TCustomItemGroup.SetDisplayText(const AValue: string): Boolean;
 begin
   Caption := AValue;
   Result := True;
 end;
 
-procedure TSCCustomItemGroup.CMTextChanged(var AMsg: TMessage);
+procedure TCustomItemGroup.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1003,12 +1003,12 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomItemGroup.SetItems(AValue: TSCItems);
+procedure TCustomItemGroup.SetItems(AValue: TItems);
 begin
   FItems.Assign(AValue);
 end;
 
-procedure TSCCustomItemGroup.SetItemIndex(AValue: Integer);
+procedure TCustomItemGroup.SetItemIndex(AValue: Integer);
 begin
   if AValue < -1 then
   begin
@@ -1027,7 +1027,7 @@ begin
   end;
 end;
 
-procedure TSCCustomItemGroup.SetColumns(AValue: Integer);
+procedure TCustomItemGroup.SetColumns(AValue: Integer);
 begin
   if AValue < 1 then
   begin

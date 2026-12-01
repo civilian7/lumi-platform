@@ -22,7 +22,7 @@ uses
 
 type
   /// <summary>항목 하나의 액션 링크. 액션의 표시 값을 들고 있다가 바뀌면 콜백을 부른다.</summary>
-  TSCItemActionLink = class(TContainedActionLink)
+  TItemActionLink = class(TContainedActionLink)
   private
     FOnChange: TProc;
     FCaption: string;
@@ -64,17 +64,17 @@ type
 /// <param name="AClient">항목.</param>
 /// <param name="AValue">새 액션. nil 이면 연결을 끊는다.</param>
 /// <param name="AOnChange">링크의 값을 항목으로 옮기는 콜백.</param>
-procedure SCSetItemAction(var ALink: TSCItemActionLink; AClient: TObject; AValue: TBasicAction;
+procedure SCSetItemAction(var ALink: TItemActionLink; AClient: TObject; AValue: TBasicAction;
   const AOnChange: TProc);
 
 /// <summary>항목의 액션. 링크가 없거나 액션이 이미 풀렸으면 nil.</summary>
-function SCItemGetAction(ALink: TSCItemActionLink): TBasicAction;
+function SCItemGetAction(ALink: TItemActionLink): TBasicAction;
 
 /// <summary>항목 클릭을 나눠 보낸다 — 처리기가 따로 있으면 그것, 아니면 액션을 실행한다(TControl.Click 과 같은 규칙).</summary>
 /// <param name="ALink">항목의 링크. nil 이어도 된다.</param>
 /// <param name="ASender">처리기에 넘길 보낸 쪽(항목).</param>
 /// <param name="AHandler">항목의 OnClick. 비어 있어도 된다.</param>
-procedure SCItemClick(ALink: TSCItemActionLink; ASender: TObject; const AHandler: TNotifyEvent);
+procedure SCItemClick(ALink: TItemActionLink; ASender: TObject; const AHandler: TNotifyEvent);
 
 implementation
 
@@ -83,8 +83,8 @@ uses
   Vcl.ActnList;
 {$ENDREGION}
 
-{$REGION 'TSCItemActionLink'}
-constructor TSCItemActionLink.Create(AClient: TObject; const AOnChange: TProc);
+{$REGION 'TItemActionLink'}
+constructor TItemActionLink.Create(AClient: TObject; const AOnChange: TProc);
 begin
   inherited Create(AClient);
 
@@ -93,7 +93,7 @@ begin
   FVisible := True;
 end;
 
-procedure TSCItemActionLink.Notify;
+procedure TItemActionLink.Notify;
 begin
   if Assigned(FOnChange) then
   begin
@@ -101,7 +101,7 @@ begin
   end;
 end;
 
-procedure TSCItemActionLink.Snapshot;
+procedure TItemActionLink.Snapshot;
 begin
   if Action is TContainedAction then
   begin
@@ -120,38 +120,38 @@ begin
   end;
 end;
 
-procedure TSCItemActionLink.SetCaption(const Value: string);
+procedure TItemActionLink.SetCaption(const Value: string);
 begin
   FCaption := Value;
   Notify;
 end;
 
-procedure TSCItemActionLink.SetEnabled(Value: Boolean);
+procedure TItemActionLink.SetEnabled(Value: Boolean);
 begin
   FEnabled := Value;
   Notify;
 end;
 
-procedure TSCItemActionLink.SetVisible(Value: Boolean);
+procedure TItemActionLink.SetVisible(Value: Boolean);
 begin
   FVisible := Value;
   Notify;
 end;
 
-procedure TSCItemActionLink.SetHint(const Value: string);
+procedure TItemActionLink.SetHint(const Value: string);
 begin
   FHint := Value;
   Notify;
 end;
 
-procedure TSCItemActionLink.SetChecked(Value: Boolean);
+procedure TItemActionLink.SetChecked(Value: Boolean);
 begin
   FChecked := Value;
   Notify;
 end;
 {$ENDREGION}
 
-procedure SCSetItemAction(var ALink: TSCItemActionLink; AClient: TObject; AValue: TBasicAction;
+procedure SCSetItemAction(var ALink: TItemActionLink; AClient: TObject; AValue: TBasicAction;
   const AOnChange: TProc);
 begin
   if AValue = nil then
@@ -162,7 +162,7 @@ begin
 
   if ALink = nil then
   begin
-    ALink := TSCItemActionLink.Create(AClient, AOnChange);
+    ALink := TItemActionLink.Create(AClient, AOnChange);
   end;
 
   ALink.Action := AValue;
@@ -173,7 +173,7 @@ begin
   end;
 end;
 
-function SCItemGetAction(ALink: TSCItemActionLink): TBasicAction;
+function SCItemGetAction(ALink: TItemActionLink): TBasicAction;
 begin
   Result := nil;
   if Assigned(ALink) then
@@ -182,7 +182,7 @@ begin
   end;
 end;
 
-procedure SCItemClick(ALink: TSCItemActionLink; ASender: TObject; const AHandler: TNotifyEvent);
+procedure SCItemClick(ALink: TItemActionLink; ASender: TObject; const AHandler: TNotifyEvent);
 begin
   var LAction := SCItemGetAction(ALink);
 

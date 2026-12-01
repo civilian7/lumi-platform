@@ -610,7 +610,7 @@ end;
 
 { 주의: <b>GDI 글자 재기(<c>TextWidth</c>·<c>TextHeight</c>)와 <c>ResizeBitmap</c> 을 지웠다</b>
   (2026-09-15). 앞의 둘은 <c>TCanvas</c> 의 <c>GetTextExtentPoint32</c> 였는데 재는 일은
-  <c>TSCD2DCanvas</c>(DirectWrite)로 옮겼고, <c>ResizeBitmap</c> 은 글리프 비트맵을 DPI 로
+  <c>TD2DCanvas</c>(DirectWrite)로 옮겼고, <c>ResizeBitmap</c> 은 글리프 비트맵을 DPI 로
   늘리던 것인데 그 비트맵이 사라졌다(<c>TextEditor.Glyph</c> 머리말). 셋 다 부르는 곳이
   하나도 남지 않았다. }
 

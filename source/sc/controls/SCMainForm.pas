@@ -1,6 +1,6 @@
 ﻿unit SCMainForm;
 
-/// <summary>새 SC 앱의 메인 폼 셸 — 프레임리스 캡션바(TSCFramelessForm 상속으로 자동
+/// <summary>새 SC 앱의 메인 폼 셸 — 프레임리스 캡션바(TFramelessForm 상속으로 자동
 /// 제공) + 캡션바 내장 메뉴바 + 툴바 + 상태바 + 좌측 사이드바(리사이즈 그립 포함)를
 /// 조립한다. 중앙 콘텐츠는 베이스가 자동 생성하는 ContentPanel 을 재사용한다.
 /// DataChat 도메인 요소(DB/커밋 패널 등)는 포함하지 않는다.</summary>
@@ -14,7 +14,7 @@
 ///     BuildFrame;
 ///   end;
 ///   </code>
-///   TSCMainForm.Create 자체는 BuildFrame 을 호출하지 않는다(가상 메서드 조기 디스패치 방지).
+///   TMainForm.Create 자체는 BuildFrame 을 호출하지 않는다(가상 메서드 조기 디스패치 방지).
 ///   창 위치는 PositionKey='main' 으로, 사이드바 폭/표시는 DoClose 에서 SCSettings[layout]에
 ///   저장된다.
 /// </remarks>
@@ -38,16 +38,16 @@ uses
 {$ENDREGION}
 
 type
-  /// <summary>셸의 판 자리 빌더 — <see cref="TSCWorkbench.AddPanel"/> 을 얇게 감싼 문법이다.</summary>
+  /// <summary>셸의 판 자리 빌더 — <see cref="TWorkbench.AddPanel"/> 을 얇게 감싼 문법이다.</summary>
   ISCShellPanels = interface
     ['{6D90F046-4551-4161-82B4-E16B8D1B66FF}']
-    /// <summary>판 하나를 만든다. 처음 불릴 때 워크벤치가 서고, 이후는 <c>TSCWorkbench.AddPanel</c> 을 부를 뿐이다.</summary>
-    /// <param name="AId">판 식별자(저장·명령 이름의 근거). 겹치면 <c>ESCWorkbenchError</c>.</param>
+    /// <summary>판 하나를 만든다. 처음 불릴 때 워크벤치가 서고, 이후는 <c>TWorkbench.AddPanel</c> 을 부를 뿐이다.</summary>
+    /// <param name="AId">판 식별자(저장·명령 이름의 근거). 겹치면 <c>EWorkbenchError</c>.</param>
     /// <param name="ACaption">판 제목.</param>
     /// <param name="AIcon">아이콘 이름(<c>SvgIcons</c>). 비워도 된다.</param>
     /// <param name="AArea">기본으로 놓일 영역.</param>
     /// <returns>만든 판. 앱은 여기에 제 컨트롤을 붙인다.</returns>
-    function  Add(const AId, ACaption, AIcon: string; AArea: TSCWorkbenchArea): TSCWorkbenchPanel;
+    function  Add(const AId, ACaption, AIcon: string; AArea: TWorkbenchArea): TWorkbenchPanel;
     /// <summary>배치를 적어 둘 설정 절을 정한다. 기본은 <c>layout</c>, 비우면 저장하지 않는다.</summary>
     /// <param name="AValue">설정 절 이름.</param>
     /// <returns>메서드 체인용으로 자기 자신.</returns>
@@ -55,25 +55,25 @@ type
   end;
 
   /// <summary>캡션바 오른쪽 단추 자리 빌더 — 켜기만 하면 셸이 단추를 만들고 동작까지 잇는다.</summary>
-  /// <remarks>주의: 설정(톱니) 단추는 켜지 않아도 늘 선다(<see cref="TSCMainForm.BuildSettingsButton"/>).</remarks>
+  /// <remarks>주의: 설정(톱니) 단추는 켜지 않아도 늘 선다(<see cref="TMainForm.BuildSettingsButton"/>).</remarks>
   ISCShellCaption = interface
     ['{0C1E5B7A-6F43-4D2B-9E58-3A7C2D41B9E6}']
-    /// <summary>도움말 단추(「?」)를 켭니다 — 설정 단추 왼쪽에 서고, 누르면 <c>TSCHelpMode.Enter</c>(Ctrl+F1 과 같은 도움말 모드)에 들어갑니다.</summary>
+    /// <summary>도움말 단추(「?」)를 켭니다 — 설정 단추 왼쪽에 서고, 누르면 <c>THelpMode.Enter</c>(Ctrl+F1 과 같은 도움말 모드)에 들어갑니다.</summary>
     /// <returns>메서드 체인용으로 자기 자신.</returns>
-    /// <remarks>동작을 바꾸려면 <see cref="TSCMainForm.OnCaptionHelp"/> 를 겁니다.</remarks>
+    /// <remarks>동작을 바꾸려면 <see cref="TMainForm.OnCaptionHelp"/> 를 겁니다.</remarks>
     function  Help: ISCShellCaption;
     /// <summary>「로그인」 단추를 켭니다 — <b>기본 로그인 창</b>(아이디·비밀번호)을 쓰고, 확인은 <paramref name="AAuthenticate"/> 에 맡깁니다.</summary>
     /// <param name="AAuthenticate">아이디·비밀번호를 확인할 손. 주의: 필수 — 기본 창은 확인 없이 아무 이름이나 통과시키지 않는다.</param>
     /// <returns>메서드 체인용으로 자기 자신.</returns>
-    /// <remarks>단추는 「?」·톱니 왼쪽에 섭니다. 로그인 상태는 <see cref="TSCMainForm.Login"/> 으로 읽고 알립니다.</remarks>
-    function  Login(const AAuthenticate: TSCLoginAuthenticateFunc): ISCShellCaption; overload;
+    /// <remarks>단추는 「?」·톱니 왼쪽에 섭니다. 로그인 상태는 <see cref="TMainForm.Login"/> 으로 읽고 알립니다.</remarks>
+    function  Login(const AAuthenticate: TLoginAuthenticateFunc): ISCShellCaption; overload;
     /// <summary>「로그인」 단추를 켭니다 — 누르면 등록한 로그인 창 클래스를 띄웁니다.</summary>
     /// <param name="ADialogClass">띄울 창. 로그인 방식(계정 서버·SSO 등)은 그 창이 정한다.</param>
     /// <returns>메서드 체인용으로 자기 자신.</returns>
-    function  Login(ADialogClass: TSCLoginDialogClass): ISCShellCaption; overload;
+    function  Login(ADialogClass: TLoginDialogClass): ISCShellCaption; overload;
   end;
 
-  /// <summary><see cref="TSCMainForm.ConfigureShell"/> 이 받는 빌더 — 캡션바 단추 자리와 판 자리.</summary>
+  /// <summary><see cref="TMainForm.ConfigureShell"/> 이 받는 빌더 — 캡션바 단추 자리와 판 자리.</summary>
   ISCShellBuilder = interface
     ['{622647D4-CC95-4F3B-A77A-BDAA8B449DE2}']
     /// <summary>캡션바 오른쪽 단추 자리.</summary>
@@ -85,7 +85,7 @@ type
   end;
 
   /// <summary>메뉴바를 어디에 둘지.</summary>
-  TSCMenuBarPlacement = (
+  TMenuBarPlacement = (
     /// <summary>캡션바 안(기본) — 제목 줄 한 줄에 메뉴를 올려 세로 자리를 아낀다.</summary>
     mbpCaption,
     /// <summary>캡션바 아래 한 줄 — 일반 윈도우 앱처럼 제목 줄과 메뉴 줄을 나눈다.</summary>
@@ -93,19 +93,19 @@ type
   );
 
   /// <summary>프레임리스 메인 폼의 셸이다. 파생 폼이 <see cref="BuildFrame"/> 을 호출해 메뉴·툴바·상태바와 본문 주변의 판을 조립한다.</summary>
-  TSCMainForm = class(TSCFramelessForm)
+  TMainForm = class(TFramelessForm)
   private
-    FHelpButton: TSCCaptionButtonItem;
+    FHelpButton: TCaptionButtonItem;
     FKeyMenuActivatesMenuBar: Boolean;
-    FLogin: TSCLoginCaption;
-    FLoginAuthenticate: TSCLoginAuthenticateFunc;
-    FLoginDialogClass: TSCLoginDialogClass;
-    FMenuBarPlacement: TSCMenuBarPlacement;
+    FLogin: TLoginCaption;
+    FLoginAuthenticate: TLoginAuthenticateFunc;
+    FLoginDialogClass: TLoginDialogClass;
+    FMenuBarPlacement: TMenuBarPlacement;
     FShowHelpButton: Boolean;
     FShowLogin: Boolean;
     // 주의: 거꾸로 둔다(기본 False = 저장함) — CreateNew 로 만들어 이 클래스의 Create 를 타지 않는 앱도 종전 동작을 얻는다.
     FSkipSidebarLayout: Boolean;
-    FWorkbench: TSCWorkbench;
+    FWorkbench: TWorkbench;
 
     FOnCaptionHelp: TNotifyEvent;
     procedure CMShowingChanged(var AMessage: TMessage); message CM_SHOWINGCHANGED;
@@ -116,12 +116,12 @@ type
     procedure SetKeyMenuActivatesMenuBar(AValue: Boolean);
     procedure PlaceMenuBarBelowCaption;
   protected
-    FMenuBar: TSCMenuBar;
+    FMenuBar: TMenuBar;
     FRightSidebarContainer: TSCPanel;
-    FSettingsButton: TSCCaptionButtonItem;
+    FSettingsButton: TCaptionButtonItem;
     FSidebarContainer: TSCPanel;
-    FStatusBar: TSCStatusBar;
-    FToolBar: TSCToolBar;
+    FStatusBar: TStatusBar;
+    FToolBar: TToolBar;
 
     /// <summary>레이아웃 크기 설정값(<b>96dpi 논리값</b>)을 현재 배율의 물리 px 로 읽는다.</summary>
     /// <param name="AKey"><c>layout</c> 절의 키.</param>
@@ -147,7 +147,7 @@ type
     /// <remarks>
     ///   주의: <b>좌우가 이 한 곳을 함께 쓴다</b> — DPI 셈과 설정 영속화가 두 벌이 되면 한쪽만
     ///   고쳐져 배율이 다른 화면에서 한쪽 사이드바만 폭이 어긋난다.
-    ///   주의: 그립의 <b>끄는 방향</b>은 <see cref="TSCResizeGrip"/> 이 부모의 <c>Align</c> 을 보고
+    ///   주의: 그립의 <b>끄는 방향</b>은 <see cref="TResizeGrip"/> 이 부모의 <c>Align</c> 을 보고
     ///   스스로 정한다 — 여기서 부호를 다루지 않는다.
     /// </remarks>
     function CreateSidebarContainer(AAlign: TAlign; const AWidthKey, AVisibleKey: string;
@@ -157,7 +157,7 @@ type
 
     /// <summary>메뉴바를 캡션바 높이의 <b>세로 가운데</b>에 놓는다.</summary>
     /// <remarks>
-    ///   주의: <b>메뉴바는 자기 높이를 스스로 정한다</b> — <c>TSCMenuBar.DoItemLayout</c> 이
+    ///   주의: <b>메뉴바는 자기 높이를 스스로 정한다</b> — <c>TMenuBar.DoItemLayout</c> 이
     ///   글꼴에서 높이를 끌어내 매 배치마다 다시 넣는다(앱 줌을 따라가야 해서 그렇다).
     ///   그래서 <c>SetBounds</c> 로 캡션바 높이를 주거나 <c>akBottom</c> 으로 늘려 두어도
     ///   곧바로 되돌려지고, <c>Top</c> 만 0 으로 남아 <b>메뉴가 캡션바 위쪽에 달라붙는다</b>
@@ -175,7 +175,7 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: <c>caSettings</c> 는 <c>TSCCustomForm.DispatchCaptionButton</c> 이 이미 아는
-    ///   동작이다 — 누르면 <c>TSCThemeSelector</c> 가 열려 테마·언어를 그 자리에서 갈아
+    ///   동작이다 — 누르면 <c>TThemeSelector</c> 가 열려 테마·언어를 그 자리에서 갈아
     ///   끼우고, 맨 아래 「환경설정...」 을 고르면 <c>OnCaptionSettings</c> 가 발화한다.
     ///   무엇을 보일지는 <c>CaptionSettingsSections</c>, 테마 목록은
     ///   <c>CaptionThemeNames</c> 로 앱이 좁힐 수 있다.
@@ -187,13 +187,13 @@ type
     /// <remarks>
     ///   주의: 설정 단추 <b>뒤에</b> 불린다 — <c>cbaRight</c> 는 올린 차례의 반대로 쌓이므로 「?」 가 톱니 왼쪽에 선다.
     ///   앱이 뒤에 올리는 항목(계정 등)은 다시 그 왼쪽이라 아이콘 단추끼리 붙어 선다.
-    ///   주의: 툴팁의 단축키 글자는 <c>TSCHelpMode.ShortCut</c> 에서 읽는다 — 진입 키를 바꾸면 툴팁이 따라온다.
+    ///   주의: 툴팁의 단축키 글자는 <c>THelpMode.ShortCut</c> 에서 읽는다 — 진입 키를 바꾸면 툴팁이 따라온다.
     /// </remarks>
     procedure BuildHelpButton; virtual;
     /// <summary>캡션바의 <b>「로그인」 단추</b>를 만든다 — 빌더의 <c>Caption.Login</c> 으로 켰을 때만 불린다.</summary>
     /// <remarks>주의: 「?」 뒤에 불린다 — 그래서 [로그인] [?] [톱니] 차례로 선다.</remarks>
     procedure BuildLoginButton; virtual;
-    /// <summary>도움말 단추가 눌렸다. <see cref="OnCaptionHelp"/> 가 걸려 있으면 그것을, 아니면 <c>TSCHelpMode.Enter</c> 를 부른다.</summary>
+    /// <summary>도움말 단추가 눌렸다. <see cref="OnCaptionHelp"/> 가 걸려 있으면 그것을, 아니면 <c>THelpMode.Enter</c> 를 부른다.</summary>
     procedure DoCaptionHelp; virtual;
     /// <summary>좌측 사이드바 내용 구성. 하위 클래스가 오버라이드해 SidebarContainer 에
     /// 컨트롤을 부착한다. 기본 구현은 컨테이너(+리사이즈 그립)만 만들고 내용은 비워둔다.</summary>
@@ -225,31 +225,31 @@ type
     /// <returns>폼이 소유하고 <c>Parent = Self</c> 인 상태바. 여백·패널 구성은 <see cref="BuildFrame"/> 이 이어서 한다.</returns>
     /// <remarks>
     ///   주의: 앱 고유 패널(연결 상태 등)을 상속으로 더한 상태바를 쓰는 앱을 위한 자리다 — 재정의하지
-    ///   않으면 <c>TSCStatusBar</c> 를 만든다. 파생 타입으로 다루려면 재정의 안에서 받은 결과를
+    ///   않으면 <c>TStatusBar</c> 를 만든다. 파생 타입으로 다루려면 재정의 안에서 받은 결과를
     ///   제 필드에 따로 보관한다.
     /// </remarks>
-    function  CreateStatusBar: TSCStatusBar; virtual;
+    function  CreateStatusBar: TStatusBar; virtual;
     /// <summary>메뉴바를 <b>만든다</b>. 파생 메뉴바를 쓰려면 재정의한다.</summary>
     /// <returns>폼이 소유하고 <c>Parent = CaptionBar</c> 인 메뉴바.</returns>
     /// <remarks>
     ///   키보드 활성화·자리·크기 따라가기와 <see cref="BuildMenus"/> 는 <see cref="BuildFrame"/> 이 이어서 한다 —
     ///   재정의는 만들기만 한다.
     /// </remarks>
-    function  CreateMenuBar: TSCMenuBar; virtual;
+    function  CreateMenuBar: TMenuBar; virtual;
     /// <summary>캡션바 아래 툴바 줄을 <b>만든다</b>. 기본은 <c>alTop</c> 툴바 하나다.</summary>
     /// <returns>주 툴바(<see cref="ToolBar"/>, <see cref="BuildToolButtons"/> 가 채운다). <c>nil</c> 이면 툴바 없는 셸이다.</returns>
     /// <remarks>
     ///   여러 줄(밴드 컨테이너 등)을 쓰는 앱이 재정의한다 — 그 안에서 줄을 다 만들고 주 툴바 하나를 돌려준다.
     ///   주의: <c>nil</c> 을 돌려주면 <see cref="BuildToolButtons"/> 를 부르지 않는다.
     /// </remarks>
-    function  CreateToolBars: TSCToolBar; virtual;
+    function  CreateToolBars: TToolBar; virtual;
     /// <summary>판 자리 워크벤치를 <b>만든다</b> — <see cref="ConfigureShell"/> 에서 판을 처음 더할 때 한 번 불린다.</summary>
     /// <returns>폼이 소유하고 <c>ContentPanel</c> 에 <c>alClient</c> 로 얹힌 워크벤치.</returns>
     /// <remarks>
     ///   주의: <c>Parent</c> 를 걸어 돌려준다 — 판의 명령이 폼 명령 스코프에 들어가려면 판을 더하기 전에 폼에 닿아 있어야 한다.
     ///   <c>SettingsSection</c> 은 부른 쪽(빌더)이 정한다.
     /// </remarks>
-    function  CreateWorkbench: TSCWorkbench; virtual;
+    function  CreateWorkbench: TWorkbench; virtual;
     /// <summary>판을 하나도 더하지 않아도 워크벤치를 세울 것인가. 기본은 <c>False</c>.</summary>
     /// <returns><c>True</c> 면 <see cref="BuildFrame"/> 이 <see cref="ConfigureShell"/> 뒤에 <see cref="CreateWorkbench"/> 를 부른다.</returns>
     /// <remarks>
@@ -296,16 +296,16 @@ type
     /// </remarks>
     property KeyMenuActivatesMenuBar: Boolean read FKeyMenuActivatesMenuBar write SetKeyMenuActivatesMenuBar;
     /// <summary>캡션바의 도움말 단추 항목. 빌더의 <c>Caption.Help</c> 로 켰을 때만 <c>Assigned</c>.</summary>
-    property HelpButton: TSCCaptionButtonItem read FHelpButton;
+    property HelpButton: TCaptionButtonItem read FHelpButton;
     /// <summary>캡션바의 로그인 항목. 빌더의 <c>Caption.Login</c> 으로 켰을 때만 <c>Assigned</c>.</summary>
     /// <remarks>창 밖에서 상태가 바뀌면(저장된 로그인 갱신·만료) <c>Login.SignedIn</c>/<c>SignedOut</c> 으로 알리고,
     ///   바뀐 것은 <c>Login.OnSignedIn</c>/<c>OnSignedOut</c> 으로 받는다. 카드는 <c>Login.PopupFactory</c> 로 갈아 끼운다.</remarks>
-    property Login: TSCLoginCaption read FLogin;
+    property Login: TLoginCaption read FLogin;
     /// <summary>캡션바 안에 표시할 메뉴를 담는다. <see cref="BuildMenus"/> 에서 항목을 채운다.</summary>
-    property MenuBar: TSCMenuBar read FMenuBar;
+    property MenuBar: TMenuBar read FMenuBar;
     /// <summary>메뉴바 자리 — 캡션바 안(기본) 또는 캡션바 아래 한 줄.</summary>
     /// <remarks>주의: <see cref="BuildFrame"/> 전에 정한다 — 지은 뒤에 바꾸면 반영되지 않는다.</remarks>
-    property MenuBarPlacement: TSCMenuBarPlacement read FMenuBarPlacement write FMenuBarPlacement;
+    property MenuBarPlacement: TMenuBarPlacement read FMenuBarPlacement write FMenuBarPlacement;
     /// <summary>
     ///   사이드바(워크벤치를 쓰면 도킹 배치 전체)의 폭·보임을 설정에서 되살리고 닫을 때 적을 것인가. 기본은 <c>True</c>.
     /// </summary>
@@ -316,19 +316,19 @@ type
     /// </remarks>
     property PersistSidebarLayout: Boolean read GetPersistSidebarLayout write SetPersistSidebarLayout;
     /// <summary>캡션바의 설정 버튼 항목. <see cref="BuildSettingsButton"/> 이 만든다.</summary>
-    property SettingsButton: TSCCaptionButtonItem read FSettingsButton;
+    property SettingsButton: TCaptionButtonItem read FSettingsButton;
     /// <summary>우측 사이드바 컨테이너. <b>기본은 <c>Visible = False</c></b>(<see cref="BuildRightSidebar"/>).</summary>
     property RightSidebarContainer: TSCPanel read FRightSidebarContainer;
     /// <summary>본문 왼쪽에 앱 컨트롤을 붙이는 패널이다. 워크벤치를 쓰면 <c>nil</c> 이다.</summary>
     property SidebarContainer: TSCPanel read FSidebarContainer;
     /// <summary>폼 아래쪽에 상태 패널을 표시한다. <see cref="BuildStatusBar"/> 에서 패널을 채운다.</summary>
-    property StatusBar: TSCStatusBar read FStatusBar;
+    property StatusBar: TStatusBar read FStatusBar;
     /// <summary>캡션바 아래에 도구 버튼을 표시한다. <see cref="BuildToolButtons"/> 에서 버튼을 채운다.</summary>
-    property ToolBar: TSCToolBar read FToolBar;
+    property ToolBar: TToolBar read FToolBar;
     /// <summary>판 자리 워크벤치. <see cref="ConfigureShell"/> 에서 판을 하나라도 만들었을 때만 <c>Assigned</c>.</summary>
-    property Workbench: TSCWorkbench read FWorkbench;
+    property Workbench: TWorkbench read FWorkbench;
 
-    /// <summary>캡션바 도움말 단추를 눌렀을 때 기본 동작(<c>TSCHelpMode.Enter</c>) 대신 부를 처리기.</summary>
+    /// <summary>캡션바 도움말 단추를 눌렀을 때 기본 동작(<c>THelpMode.Enter</c>) 대신 부를 처리기.</summary>
     /// <remarks>주의: 걸지 않으면 Ctrl+F1 과 <b>같은 진입점</b>으로 들어간다 — 두 길이 갈리면 한쪽만 고쳐진다.</remarks>
     property OnCaptionHelp: TNotifyEvent read FOnCaptionHelp write FOnCaptionHelp;
   end;
@@ -356,47 +356,47 @@ uses
 {$ENDREGION}
 
 type
-  TSCShellPanels = class(TInterfacedObject, ISCShellPanels)
+  TShellPanels = class(TInterfacedObject, ISCShellPanels)
   private
     // 원시 포인터 — 빌더는 BuildFrame 안에서만 살고 폼이 더 오래 산다. [weak] 은 쓰지 않는다.
-    FForm: TSCMainForm;
+    FForm: TMainForm;
     FSection: string;
   public
-    constructor Create(AForm: TSCMainForm);
-    function  Add(const AId, ACaption, AIcon: string; AArea: TSCWorkbenchArea): TSCWorkbenchPanel;
+    constructor Create(AForm: TMainForm);
+    function  Add(const AId, ACaption, AIcon: string; AArea: TWorkbenchArea): TWorkbenchPanel;
     function  SettingsSection(const AValue: string): ISCShellPanels;
   end;
 
-  TSCShellCaption = class(TInterfacedObject, ISCShellCaption)
+  TShellCaption = class(TInterfacedObject, ISCShellCaption)
   private
-    // 원시 포인터 — TSCShellPanels 와 같은 까닭.
-    FForm: TSCMainForm;
+    // 원시 포인터 — TShellPanels 와 같은 까닭.
+    FForm: TMainForm;
   public
-    constructor Create(AForm: TSCMainForm);
+    constructor Create(AForm: TMainForm);
     function  Help: ISCShellCaption;
-    function  Login(const AAuthenticate: TSCLoginAuthenticateFunc): ISCShellCaption; overload;
-    function  Login(ADialogClass: TSCLoginDialogClass): ISCShellCaption; overload;
+    function  Login(const AAuthenticate: TLoginAuthenticateFunc): ISCShellCaption; overload;
+    function  Login(ADialogClass: TLoginDialogClass): ISCShellCaption; overload;
   end;
 
-  TSCShellBuilder = class(TInterfacedObject, ISCShellBuilder)
+  TShellBuilder = class(TInterfacedObject, ISCShellBuilder)
   private
     FCaption: ISCShellCaption;
     FPanels: ISCShellPanels;
   public
-    constructor Create(AForm: TSCMainForm);
+    constructor Create(AForm: TMainForm);
     function  Caption: ISCShellCaption;
     function  Panels: ISCShellPanels;
   end;
 
-{$REGION 'TSCShellPanels'}
-constructor TSCShellPanels.Create(AForm: TSCMainForm);
+{$REGION 'TShellPanels'}
+constructor TShellPanels.Create(AForm: TMainForm);
 begin
   inherited Create;
   FForm := AForm;
   FSection := 'layout';
 end;
 
-function TSCShellPanels.Add(const AId, ACaption, AIcon: string; AArea: TSCWorkbenchArea): TSCWorkbenchPanel;
+function TShellPanels.Add(const AId, ACaption, AIcon: string; AArea: TWorkbenchArea): TWorkbenchPanel;
 begin
   if not Assigned(FForm.FWorkbench) then
   begin
@@ -407,7 +407,7 @@ begin
   Result := FForm.FWorkbench.AddPanel(AId, ACaption, AIcon, AArea);
 end;
 
-function TSCShellPanels.SettingsSection(const AValue: string): ISCShellPanels;
+function TShellPanels.SettingsSection(const AValue: string): ISCShellPanels;
 begin
   FSection := AValue;
   if Assigned(FForm.FWorkbench) then
@@ -419,14 +419,14 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCShellCaption'}
-constructor TSCShellCaption.Create(AForm: TSCMainForm);
+{$REGION 'TShellCaption'}
+constructor TShellCaption.Create(AForm: TMainForm);
 begin
   inherited Create;
   FForm := AForm;
 end;
 
-function TSCShellCaption.Help: ISCShellCaption;
+function TShellCaption.Help: ISCShellCaption;
 begin
   // 주의: 여기서 단추를 만들지 않는다 — 빌더는 BuildFrame 맨 앞이라 설정 단추가 아직 없고,
   //   먼저 올리면 「?」 가 톱니 오른쪽에 선다. 표시만 해 두고 BuildFrame 이 차례대로 짓는다.
@@ -434,7 +434,7 @@ begin
   Result := Self;
 end;
 
-function TSCShellCaption.Login(const AAuthenticate: TSCLoginAuthenticateFunc): ISCShellCaption;
+function TShellCaption.Login(const AAuthenticate: TLoginAuthenticateFunc): ISCShellCaption;
 begin
   // 주의: 확인 손이 없는 기본 창은 여기서 막는다 — 단추를 만드는 BuildFrame 까지 가면 원인 자리가 흐려진다.
   if not Assigned(AAuthenticate) then
@@ -443,12 +443,12 @@ begin
   end;
 
   FForm.FShowLogin := True;
-  FForm.FLoginDialogClass := TSCPasswordLoginDialog;
+  FForm.FLoginDialogClass := TPasswordLoginDialog;
   FForm.FLoginAuthenticate := AAuthenticate;
   Result := Self;
 end;
 
-function TSCShellCaption.Login(ADialogClass: TSCLoginDialogClass): ISCShellCaption;
+function TShellCaption.Login(ADialogClass: TLoginDialogClass): ISCShellCaption;
 begin
   if not Assigned(ADialogClass) then
   begin
@@ -462,34 +462,34 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCShellBuilder'}
-constructor TSCShellBuilder.Create(AForm: TSCMainForm);
+{$REGION 'TShellBuilder'}
+constructor TShellBuilder.Create(AForm: TMainForm);
 begin
   inherited Create;
-  FCaption := TSCShellCaption.Create(AForm);
-  FPanels := TSCShellPanels.Create(AForm);
+  FCaption := TShellCaption.Create(AForm);
+  FPanels := TShellPanels.Create(AForm);
 end;
 
-function TSCShellBuilder.Caption: ISCShellCaption;
+function TShellBuilder.Caption: ISCShellCaption;
 begin
   Result := FCaption;
 end;
 
-function TSCShellBuilder.Panels: ISCShellPanels;
+function TShellBuilder.Panels: ISCShellPanels;
 begin
   Result := FPanels;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCMainForm'}
-constructor TSCMainForm.Create(AOwner: TComponent);
+{$REGION 'TMainForm'}
+constructor TMainForm.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  // 창 위치 영속화 opt-in — TSCFramelessForm 의 Load/SaveWindowPosition 기구가 켜진다(리뷰 I4).
+  // 창 위치 영속화 opt-in — TFramelessForm 의 Load/SaveWindowPosition 기구가 켜진다(리뷰 I4).
   PositionKey := 'main';
 end;
 
-procedure TSCMainForm.CMShowingChanged(var AMessage: TMessage);
+procedure TMainForm.CMShowingChanged(var AMessage: TMessage);
 begin
   inherited;
 
@@ -502,22 +502,22 @@ begin
   end;
 end;
 
-function TSCMainForm.GetPersistSidebarLayout: Boolean;
+function TMainForm.GetPersistSidebarLayout: Boolean;
 begin
   Result := not FSkipSidebarLayout;
 end;
 
-procedure TSCMainForm.HelpButtonClick(ASender: TObject);
+procedure TMainForm.HelpButtonClick(ASender: TObject);
 begin
   DoCaptionHelp;
 end;
 
-procedure TSCMainForm.SetPersistSidebarLayout(AValue: Boolean);
+procedure TMainForm.SetPersistSidebarLayout(AValue: Boolean);
 begin
   FSkipSidebarLayout := not AValue;
 end;
 
-procedure TSCMainForm.UpdateFrameMargins;
+procedure TMainForm.UpdateFrameMargins;
 begin
   inherited;
 
@@ -539,7 +539,7 @@ begin
   end;
 end;
 
-procedure TSCMainForm.SetKeyMenuActivatesMenuBar(AValue: Boolean);
+procedure TMainForm.SetKeyMenuActivatesMenuBar(AValue: Boolean);
 begin
   FKeyMenuActivatesMenuBar := AValue;
 
@@ -549,7 +549,7 @@ begin
   end;
 end;
 
-procedure TSCMainForm.WMSysCommand(var AMsg: TWMSysCommand);
+procedure TMainForm.WMSysCommand(var AMsg: TWMSysCommand);
 begin
   { 주의: 하위 4비트는 시스템 내부 플래그라 $FFF0 으로 가린 뒤 비교한다. }
   if FKeyMenuActivatesMenuBar and Assigned(FMenuBar) and ((AMsg.CmdType and $FFF0) = SC_KEYMENU) then
@@ -563,25 +563,25 @@ begin
   inherited;
 end;
 
-function TSCMainForm.ReadLayoutSize(const AKey: string; ADefault96: Integer): Integer;
+function TMainForm.ReadLayoutSize(const AKey: string; ADefault96: Integer): Integer;
 begin
   Result := Sc(TSCSettings.Instance.GetInt('layout', AKey, ADefault96));
 end;
 
-procedure TSCMainForm.WriteLayoutSize(const AKey: string; APhysical: Integer);
+procedure TMainForm.WriteLayoutSize(const AKey: string; APhysical: Integer);
 begin
   TSCSettings.Instance.SetInt('layout', AKey, MulDiv(APhysical, 96, CurrentPPI));
 end;
 
-function TSCMainForm.CreateStatusBar: TSCStatusBar;
+function TMainForm.CreateStatusBar: TStatusBar;
 begin
-  Result := TSCStatusBar.Create(Self);
+  Result := TStatusBar.Create(Self);
   Result.Parent := Self;
 end;
 
-function TSCMainForm.CreateMenuBar: TSCMenuBar;
+function TMainForm.CreateMenuBar: TMenuBar;
 begin
-  Result := TSCMenuBar.Create(Self);
+  Result := TMenuBar.Create(Self);
   if FMenuBarPlacement = mbpBelowCaption then
   begin
     Result.Parent := Self;
@@ -592,10 +592,10 @@ begin
   end;
 end;
 
-function TSCMainForm.CreateToolBars: TSCToolBar;
+function TMainForm.CreateToolBars: TToolBar;
 begin
   // 폼 직계 자식, 캡션바 아래(alTop). alTop 이므로 Top 은 VCL 이 자동 배치.
-  Result := TSCToolBar.Create(Self);
+  Result := TToolBar.Create(Self);
   Result.Parent := Self;
   Result.Align := alTop;
   Result.AlignWithMargins := True;
@@ -603,31 +603,31 @@ begin
   Result.TopLine := True;
 end;
 
-function TSCMainForm.CreateWorkbench: TSCWorkbench;
+function TMainForm.CreateWorkbench: TWorkbench;
 begin
   // 주의: Parent 가 걸린 뒤에 AddPanel 을 불러야 명령이 폼에 등록된다(전역 관리자로 새지 않는다).
-  Result := ContentPanel.AddControl<TSCWorkbench>('wbMain', '', alClient);
+  Result := ContentPanel.AddControl<TWorkbench>('wbMain', '', alClient);
 end;
 
-function TSCMainForm.UsesWorkbench: Boolean;
+function TMainForm.UsesWorkbench: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCMainForm.BuildBottomPanel;
+procedure TMainForm.BuildBottomPanel;
 begin
   // 기본 빈 구현 — 하위 클래스가 오버라이드
 end;
 
-procedure TSCMainForm.ConfigureShell(const AShell: ISCShellBuilder);
+procedure TMainForm.ConfigureShell(const AShell: ISCShellBuilder);
 begin
   // 기본 빈 구현 — 하위 클래스가 오버라이드
 end;
 
-procedure TSCMainForm.BuildFrame;
+procedure TMainForm.BuildFrame;
 begin
   // 맨 앞이다 — 판이 있는지에 따라 아래의 옛 사이드바 경로를 건너뛴다.
-  ConfigureShell(TSCShellBuilder.Create(Self));
+  ConfigureShell(TShellBuilder.Create(Self));
   if not Assigned(FWorkbench) and UsesWorkbench then
   begin
     FWorkbench := CreateWorkbench;
@@ -695,7 +695,7 @@ begin
       // 3-2) 아래쪽 판 — 사이드바보다 먼저라야 창 폭 전체를 차지한다
       BuildBottomPanel;
 
-      // 4) 사이드바 — ContentPanel(TSCFramelessForm 이 자동 생성) 의 좌·우측 자식
+      // 4) 사이드바 — ContentPanel(TFramelessForm 이 자동 생성) 의 좌·우측 자식
       //* 주의: 둘 다 <b>본문(alClient)보다 먼저</b>다 — VCL 은 Align 형제를 선언 순서로 세우므로,
       //   본문이 먼저 서면 남은 자리가 없어 사이드바가 그 위를 덮는다.
       BuildSidebar;
@@ -725,27 +725,27 @@ begin
   end;
 end;
 
-procedure TSCMainForm.BuildHelpButton;
+procedure TMainForm.BuildHelpButton;
 begin
   FHelpButton := CaptionButtons.Add('', 'help');
   FHelpButton.Align := cbaRight;
   FHelpButton.Hint := SCHintText(SRes(@SMainFormHelpButton), SRes(@SMainFormHelpButtonDesc),
-    ShortCutToText(TSCHelpMode.ShortCut));
+    ShortCutToText(THelpMode.ShortCut));
   FHelpButton.AccessibleName := SRes(@SMainFormHelpButton);
   FHelpButton.OnClick := HelpButtonClick;
 end;
 
-procedure TSCMainForm.BuildLoginButton;
+procedure TMainForm.BuildLoginButton;
 begin
-  FLogin := TSCLoginCaption.Create(Self, FLoginDialogClass, FLoginAuthenticate);
+  FLogin := TLoginCaption.Create(Self, FLoginDialogClass, FLoginAuthenticate);
 end;
 
-procedure TSCMainForm.BuildMenus;
+procedure TMainForm.BuildMenus;
 begin
   // 기본 빈 구현 — 하위 클래스가 오버라이드
 end;
 
-procedure TSCMainForm.DoCaptionHelp;
+procedure TMainForm.DoCaptionHelp;
 begin
   if Assigned(FOnCaptionHelp) then
   begin
@@ -754,10 +754,10 @@ begin
     Exit;
   end;
 
-  TSCHelpMode.Enter;
+  THelpMode.Enter;
 end;
 
-procedure TSCMainForm.BuildSettingsButton;
+procedure TMainForm.BuildSettingsButton;
 begin
   FSettingsButton := CaptionButtons.Add('', 'settings', caSettings);
   FSettingsButton.Align := cbaRight;
@@ -770,7 +770,7 @@ end;
 { 캡션바 바로 아래에 메뉴바를, 그 아래에 다른 위쪽 줄(툴바 밴드 등)을 원래 차례대로 둔다.
   주의: VCL 은 alTop 형제를 Top 순서로 쌓는다 — .dfm 에 놓인 툴바가 메뉴바보다 작은 Top 을 가지면 메뉴바
   위로 올라간다. 그래서 메뉴바 아래로 하나씩 밀어 순서를 못 박는다. }
-procedure TSCMainForm.PlaceMenuBarBelowCaption;
+procedure TMainForm.PlaceMenuBarBelowCaption;
 begin
   var LTop := CaptionBar.BoundsRect.Bottom;
   FMenuBar.Top := LTop;
@@ -802,7 +802,7 @@ begin
   end;
 end;
 
-procedure TSCMainForm.CenterMenuBar;
+procedure TMainForm.CenterMenuBar;
 begin
   if not Assigned(FMenuBar) or not Assigned(CaptionBar) or (FMenuBarPlacement = mbpBelowCaption) then
   begin
@@ -820,7 +820,7 @@ begin
     FMenuBar.Top := LTop;
   end;
   { 주의: <b>메뉴바가 오른쪽 단추 밑으로 들어가지 않게 폭 한도를 준다</b> — 창이 좁으면 메뉴바가
-    뒤쪽 메뉴를 「»」 뒤로 숨긴다(TSCMenuBar.MaxWidth). 왼쪽 자리(Left)를 바꾸는 앱은 그 뒤에 이것을 불러야 맞는 폭이 나온다.
+    뒤쪽 메뉴를 「»」 뒤로 숨긴다(TMenuBar.MaxWidth). 왼쪽 자리(Left)를 바꾸는 앱은 그 뒤에 이것을 불러야 맞는 폭이 나온다.
     주의: 0 이 되면 「제한 없음」이 되므로 1 이상으로 둔다. }
   var LMaxW := CaptionBar.ContentRight - FMenuBar.Left - Sc(8);
   if LMaxW < 1 then
@@ -831,12 +831,12 @@ begin
   FMenuBar.MaxWidth := LMaxW;
 end;
 
-procedure TSCMainForm.MenuBarResized(ASender: TObject);
+procedure TMainForm.MenuBarResized(ASender: TObject);
 begin
   CenterMenuBar;
 end;
 
-function TSCMainForm.CreateSidebarContainer(AAlign: TAlign;
+function TMainForm.CreateSidebarContainer(AAlign: TAlign;
   const AWidthKey, AVisibleKey: string; ADefaultWidth: Integer;
   ADefaultVisible: Boolean): TSCPanel;
 begin
@@ -859,7 +859,7 @@ begin
     Result.Visible := ADefaultVisible;
   end;
 
-  var LGrip := TSCResizeGrip.Create(Self);
+  var LGrip := TResizeGrip.Create(Self);
   LGrip.Parent := Result;
 
   { 주의: 그립은 <b>바깥쪽 가장자리</b>에 선다 — 왼쪽 판이면 오른쪽 변, 오른쪽 판이면 왼쪽 변.
@@ -879,14 +879,14 @@ begin
   LGrip.Width := 1;
 
   { 주의: 한계는 <b>96DPI 논리값 그대로</b> 준다 — 손잡이가 쓰는 자리에서 스스로 <c>Sc()</c> 를
-    입힌다(<c>TSCResizeGrip.MinSize</c> 설명). 여기서 또 <c>Sc()</c> 를 씌우면 배율을 <b>두 번</b>
+    입힌다(<c>TResizeGrip.MinSize</c> 설명). 여기서 또 <c>Sc()</c> 를 씌우면 배율을 <b>두 번</b>
     입어 200% 에서 최소 폭이 논리 300 이 된다.
-    주의: <c>TSCSplitter.MinSize</c> 는 반대로 <b>물리 픽셀</b>이다 — 두 컨트롤을 헷갈리지 말 것. }
+    주의: <c>TSplitter.MinSize</c> 는 반대로 <b>물리 픽셀</b>이다 — 두 컨트롤을 헷갈리지 말 것. }
   LGrip.MinSize := 150;
   LGrip.MaxSize := 500;
 end;
 
-procedure TSCMainForm.SaveSidebarState(APanel: TSCPanel;
+procedure TMainForm.SaveSidebarState(APanel: TSCPanel;
   const AWidthKey, AVisibleKey: string);
 begin
   if not Assigned(APanel) or FSkipSidebarLayout then
@@ -900,29 +900,29 @@ begin
   TSCSettings.Instance.SetBool('layout', AVisibleKey, APanel.Visible);
 end;
 
-procedure TSCMainForm.BuildSidebar;
+procedure TMainForm.BuildSidebar;
 begin
   FSidebarContainer := CreateSidebarContainer(alLeft,
     'sidebarWidth', 'sidebarVisible', 220, True);
 end;
 
-procedure TSCMainForm.BuildRightSidebar;
+procedure TMainForm.BuildRightSidebar;
 begin
   FRightSidebarContainer := CreateSidebarContainer(alRight,
     'rightSidebarWidth', 'rightSidebarVisible', 260, False);
 end;
 
-procedure TSCMainForm.BuildStatusBar;
+procedure TMainForm.BuildStatusBar;
 begin
   // 기본 빈 구현 — 하위 클래스가 오버라이드
 end;
 
-procedure TSCMainForm.BuildToolButtons;
+procedure TMainForm.BuildToolButtons;
 begin
   // 기본 빈 구현 — 하위 클래스가 오버라이드
 end;
 
-procedure TSCMainForm.DoClose(var Action: TCloseAction);
+procedure TMainForm.DoClose(var Action: TCloseAction);
 begin
   // 사이드바 폭/표시 영속화(리뷰 I4 — 읽기만 하고 안 쓰면 매 실행 리셋되던 문제 해소).
   if Assigned(FWorkbench) then

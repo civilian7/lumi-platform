@@ -32,7 +32,7 @@ type
   ///   반환값을 저장했더니 콜백의 ID 비교가 영원히 불일치해 반복이 한 번도 돌지 않았고,
   ///   KillTimer 도 엉뚱한 ID 라 타이머가 죽지 않았다.
   /// </remarks>
-  TSCScrollRepeater = class
+  TScrollRepeater = class
   private
     FOwner: TWinControl;
     FTimerId: UINT_PTR;
@@ -61,7 +61,7 @@ type
   end;
 
   /// <summary>스크롤을 <b>무엇이 일으켰는지</b>. 이벤트 수신자가 원인별로 다르게 반응할 수 있게 한다.</summary>
-  TSCScrollCause = (
+  TScrollCause = (
     /// <summary>코드에서 오프셋을 직접 바꿈(ScrollTo* 포함).</summary>
     sccProgram,
     /// <summary>마우스 휠.</summary>
@@ -79,7 +79,7 @@ type
     /// <summary>세로 축이면 True.</summary>
     Vertical: Boolean;
     /// <summary>원인.</summary>
-    Cause: TSCScrollCause;
+    Cause: TScrollCause;
     /// <summary>변경 후 오프셋.</summary>
     Offset: Integer;
     /// <summary>가능한 최대 오프셋(= ContentSize - ViewSize, 최소 0).</summary>
@@ -91,7 +91,7 @@ type
   end;
 
   /// <summary>스크롤 발생 알림. 원인·위치를 함께 받는다.</summary>
-  TSCScrollInfoEvent = procedure(ASender: TObject; const AInfo: TSCScrollInfo) of object;
+  TScrollInfoEvent = procedure(ASender: TObject; const AInfo: TSCScrollInfo) of object;
 
   /// <summary>
   ///   스크롤 위치에 대한 <b>힌트 텍스트</b>를 묻는다. 빈 문자열을 남기면 힌트를 띄우지 않는다.
@@ -99,10 +99,10 @@ type
   /// <param name="ASender">이벤트를 노출한 컨트롤.</param>
   /// <param name="AInfo">현재 스크롤 상태.</param>
   /// <param name="AText">표시할 텍스트(입력값은 빈 문자열).</param>
-  TSCScrollHintEvent = procedure(ASender: TObject; const AInfo: TSCScrollInfo;
+  TScrollHintEvent = procedure(ASender: TObject; const AInfo: TSCScrollInfo;
     var AText: string) of object;
   /// <summary>스크롤바 표시 옵션</summary>
-  TSCScrollBarVisible = (
+  TScrollBarVisible = (
     sbvNone,
     sbvVertical,
     sbvHorizontal,
@@ -111,14 +111,14 @@ type
 
   /// <summary>스크롤바 렌더 메트릭 — 실제 정의는 <see cref="SCScrollBarRenderer"/> 로 이동했다.
   ///   기존 참조(TextEditor 등 외부 컨트롤 포함)가 깨지지 않도록 별칭으로 남긴다.
-  ///   새 코드는 <c>SCScrollBarRenderer.TSCScrollBarMetrics</c> 를 직접 쓰는 편이 낫다.</summary>
-  TSCScrollBarMetrics = SCScrollBarRenderer.TSCScrollBarMetrics;
+  ///   새 코드는 <c>SCScrollBarRenderer.TScrollBarMetrics</c> 를 직접 쓰는 편이 낫다.</summary>
+  TScrollBarMetrics = SCScrollBarRenderer.TScrollBarMetrics;
 
   /// <summary>윈도우 없는 스크롤 컨트롤러. owner 로부터 뷰포트 크기를 주입받고, 마우스/휠/페인트를
   ///   위임받아 처리한다. 자체 핸들이 없으며 owner.Invalidate/MouseCapture 만 사용한다.</summary>
-  TSCScrollController = class
+  TScrollController = class
   strict private
-    /// 모양·기하는 전부 TSCScrollBarRenderer(단일 출처)가 담당한다 — 여기서 상수를 복사하지 않는다.
+    /// 모양·기하는 전부 TScrollBarRenderer(단일 출처)가 담당한다 — 여기서 상수를 복사하지 않는다.
     /// 휠/화살표 스텝은 모양이 아니라 동작이므로 컨트롤러 고유값으로 유지(96DPI 논리값).
     const WHEEL_STEP = 40;
   strict private
@@ -151,15 +151,15 @@ type
     FVDragStart: Integer;
     FVDragging: Boolean;
     FVHover: Boolean;
-    FVisible: TSCScrollBarVisible;
+    FVisible: TScrollBarVisible;
 
     FOnScroll: TNotifyEvent;
-    FOnScrollInfo: TSCScrollInfoEvent;
-    FOnMarkDraw: TSCScrollMarkDrawEvent;
+    FOnScrollInfo: TScrollInfoEvent;
+    FOnMarkDraw: TScrollMarkDrawEvent;
     FMarkSender: TObject;
-    FVMarks: TSCScrollMarks;
-    FHMarks: TSCScrollMarks;
-    FCause: TSCScrollCause;
+    FVMarks: TScrollMarks;
+    FHMarks: TScrollMarks;
+    FCause: TScrollCause;
     FCauseVertical: Boolean;
 
     procedure ClampOffsets;
@@ -169,10 +169,10 @@ type
     function  GetVScrollBarRect: TRect;
     function  GetVThumbRect: TRect;
     /// <summary>수직/수평 스크롤바의 현재 상태 스냅샷을 만든다(렌더러에 넘길 값).</summary>
-    function  VState: TSCScrollBarState;
-    function  HState: TSCScrollBarState;
+    function  VState: TScrollBarState;
+    function  HState: TScrollBarState;
     procedure SetHasFocus(AValue: Boolean);
-    procedure SetCause(ACause: TSCScrollCause; AVertical: Boolean);
+    procedure SetCause(ACause: TScrollCause; AVertical: Boolean);
     procedure SetOffsetX(AValue: Integer);
     procedure SetOffsetY(AValue: Integer);
   private
@@ -181,13 +181,13 @@ type
       아니라 소유자가 없어 TTimer 를 안전하게 해제할 지점이 애매하기 때문이다.
       주의: strict private 가 아니라 private 여야 한다 — 유닛 레벨 타이머 콜백(전역 함수)이
         이 멤버들을 읽는다(strict 는 같은 유닛에서도 막는다). }
-    FRepeatPart: TSCScrollBarPart;   // 반복 중인 화살표(sbpNone=반복 없음)
+    FRepeatPart: TScrollBarPart;   // 반복 중인 화살표(sbpNone=반복 없음)
     FRepeatVertical: Boolean;        // 눌린 화살표가 세로바의 것인지(축 판정)
-    FRepeater: TSCScrollRepeater;
+    FRepeater: TScrollRepeater;
 
-    procedure ArrowStep(APart: TSCScrollBarPart);
+    procedure ArrowStep(APart: TScrollBarPart);
     procedure RepeatStep(ASender: TObject);
-    procedure StartRepeat(APart: TSCScrollBarPart; AVertical: Boolean);
+    procedure StartRepeat(APart: TScrollBarPart; AVertical: Boolean);
     procedure StopRepeat;
   public
     constructor Create(AOwner: TControl);
@@ -228,7 +228,7 @@ type
     /// <returns>선택된 축에 스크롤바가 있으면 True. 델타가 한 칸을 채우기 전에도 입력을 소비한다.</returns>
     function  MouseWheel(AShift: TShiftState; AWheelDelta: Integer): Boolean;
     /// <summary>자동 숨김 조건에 따라 스크롤바를 그린다. 호버 또는 드래그 중인 바는 확장해 그린다.</summary>
-    procedure Paint(AD2D: TSCD2DCanvas);
+    procedure Paint(AD2D: TD2DCanvas);
     /// <summary>현재 오프셋에 축별 이동량을 더해 범위 안으로 제한하고, 위치가 바뀌면 한 번 알린다.</summary>
     procedure ScrollBy(ADX, ADY: Integer);
     /// <summary>세로 바를 오른쪽에, 가로 바를 아래쪽에 배치할 기준 영역을 지정한다.</summary>
@@ -249,7 +249,7 @@ type
     /// 스크롤바가 필요한 경우).</summary>
     property AutoHide: Boolean read FAutoHide write FAutoHide;
     /// <summary>owner 컨트롤이 포커스를 보유하고 있는지. True 면 AutoHide 여도 스크롤바를
-    /// 표시한다(포커스 보유 || 스크롤바 영역 호버). owner(TSCScrollControl)가 DoEnter/DoExit 에서
+    /// 표시한다(포커스 보유 || 스크롤바 영역 호버). owner(TScrollControl)가 DoEnter/DoExit 에서
     /// 갱신한다.</summary>
     property HasFocus: Boolean read FHasFocus write SetHasFocus;
     /// <summary>마우스가 호스트 컨트롤에 들어온 상태인지. <c>MouseEnter</c> 와 <c>MouseLeave</c> 에서 갱신한다.</summary>
@@ -261,26 +261,26 @@ type
     /// <summary>현재 DPI(픽셀/인치). owner 가 paint/layout 진입 시 CurrentPPI 로 설정한다. 기본 96.</summary>
     property PPI: Integer read FPPI write FPPI;
     /// <summary>스크롤바를 허용할 축을 지정한다. 해당 축의 콘텐츠가 뷰포트를 넘칠 때 바가 표시 대상이 된다.</summary>
-    property ScrollBarVisible: TSCScrollBarVisible read FVisible write FVisible;
+    property ScrollBarVisible: TScrollBarVisible read FVisible write FVisible;
 
     /// <summary>스크롤 이동으로 오프셋이 바뀌면 호스트 컨트롤을 Sender 로 넘겨 호출한다.</summary>
     property OnScroll: TNotifyEvent read FOnScroll write FOnScroll;
     /// <summary>스크롤 발생 알림(원인·위치 포함). <c>OnScroll</c> 직후에 호출된다.</summary>
-    property OnScrollInfo: TSCScrollInfoEvent read FOnScrollInfo write FOnScrollInfo;
+    property OnScrollInfo: TScrollInfoEvent read FOnScrollInfo write FOnScrollInfo;
     /// <summary>스크롤바 커스텀 드로잉 콜백. 렌더러에 그대로 전달된다.</summary>
-    property OnMarkDraw: TSCScrollMarkDrawEvent read FOnMarkDraw write FOnMarkDraw;
+    property OnMarkDraw: TScrollMarkDrawEvent read FOnMarkDraw write FOnMarkDraw;
     /// <summary>커스텀 드로잉·정보 이벤트의 Sender 로 넘길 객체(보통 호스트 컨트롤).</summary>
     property MarkSender: TObject read FMarkSender write FMarkSender;
     /// <summary>세로 스크롤바에 표시할 위치 마커.</summary>
-    property VMarks: TSCScrollMarks read FVMarks write FVMarks;
+    property VMarks: TScrollMarks read FVMarks write FVMarks;
     /// <summary>가로 스크롤바에 표시할 위치 마커.</summary>
-    property HMarks: TSCScrollMarks read FHMarks write FHMarks;
+    property HMarks: TScrollMarks read FHMarks write FHMarks;
     /// <summary>현재 스크롤 상태 묶음을 만든다.</summary>
     /// <param name="AVertical">세로 축이면 True.</param>
     function  ScrollInfo(AVertical: Boolean): TSCScrollInfo;
     /// <summary>렌더러에 넘기는 것과 동일한 스크롤바 상태. 호스트가 좌표 계산에 쓴다.</summary>
     /// <param name="AVertical">세로 축이면 True.</param>
-    function  BarState(AVertical: Boolean): TSCScrollBarState;
+    function  BarState(AVertical: Boolean): TScrollBarState;
       /// <summary>스크롤바 <b>트랙</b>(썸도 화살표도 아닌 빈 자리)을 눌렀을 때.</summary>
     /// <param name="AVertical">세로 스크롤바면 True.</param>
     /// <param name="APos">누른 지점(세로면 Y, 가로면 X). 컨트롤 좌표.</param>
@@ -327,7 +327,7 @@ const
     겹치면 화살표를 누르는 순간 캐럿 타이머가 덮이고, 손을 떼면 죽는다(캐럿이 멈춘다). }
   REPEAT_TIMER_ID = $53435201;
 
-{$REGION 'TSCScrollRepeater'}
+{$REGION 'TScrollRepeater'}
 { Win32 타이머 콜백은 전역 함수라 인스턴스를 알 수 없다. 살아 있는 repeater 목록을
   전역으로 두고 (HWND, TimerId) 로 대상을 찾는다. 동시에 반복되는 것은 보통 1개
   (마우스 버튼 1개)지만 여러 폼이 떠 있을 수 있어 리스트로 관리한다. }
@@ -343,7 +343,7 @@ begin
 
   for var LObj in GRepeaters do
   begin
-    var LRep := TSCScrollRepeater(LObj);
+    var LRep := TScrollRepeater(LObj);
     { 타이머 ID 는 모두 같은 상수를 쓰므로 <b>창 핸들</b>로 대상을 가린다. }
     if (LRep.FTimerId = AId) and (LRep.FWnd = AWnd) then
     begin
@@ -360,13 +360,13 @@ begin
   end;
 end;
 
-constructor TSCScrollRepeater.Create(AOwner: TWinControl);
+constructor TScrollRepeater.Create(AOwner: TWinControl);
 begin
   inherited Create;
   FOwner := AOwner;
 end;
 
-destructor TSCScrollRepeater.Destroy;
+destructor TScrollRepeater.Destroy;
 begin
   { 타이머가 살아 있으면 해제된 인스턴스를 콜백이 참조한다 — 반드시 정리. }
   Stop;
@@ -374,12 +374,12 @@ begin
   inherited;
 end;
 
-function TSCScrollRepeater.Active: Boolean;
+function TScrollRepeater.Active: Boolean;
 begin
   Result := FTimerId <> 0;
 end;
 
-function TSCScrollRepeater.Start: Boolean;
+function TScrollRepeater.Start: Boolean;
 begin
   Stop;
 
@@ -411,7 +411,7 @@ begin
   Result := True;
 end;
 
-procedure TSCScrollRepeater.Stop;
+procedure TScrollRepeater.Stop;
 begin
   if (FTimerId <> 0) and (FWnd <> 0) then
   begin
@@ -428,8 +428,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCScrollController'}
-constructor TSCScrollController.Create(AOwner: TControl);
+{$REGION 'TScrollController'}
+constructor TScrollController.Create(AOwner: TControl);
 begin
   inherited Create;
   FOwner := AOwner;
@@ -441,7 +441,7 @@ begin
   FCauseVertical := True;
 end;
 
-destructor TSCScrollController.Destroy;
+destructor TScrollController.Destroy;
 begin
   { 반복 타이머가 살아 있으면 해제된 인스턴스를 콜백이 참조한다 — 반드시 정리. }
   StopRepeat;
@@ -450,7 +450,7 @@ begin
   inherited;
 end;
 
-procedure TSCScrollController.ArrowStep(APart: TSCScrollBarPart);
+procedure TScrollController.ArrowStep(APart: TScrollBarPart);
 begin
   var LStep := MulDiv(WHEEL_STEP, FPPI, 96);
 
@@ -487,12 +487,12 @@ begin
 end;
 
 { 반복 타이머가 발화할 때마다 호출된다. }
-procedure TSCScrollController.RepeatStep(ASender: TObject);
+procedure TScrollController.RepeatStep(ASender: TObject);
 begin
   ArrowStep(FRepeatPart);
 end;
 
-procedure TSCScrollController.StartRepeat(APart: TSCScrollBarPart; AVertical: Boolean);
+procedure TScrollController.StartRepeat(APart: TScrollBarPart; AVertical: Boolean);
 begin
   StopRepeat;
 
@@ -517,7 +517,7 @@ begin
 
   if not Assigned(FRepeater) then
   begin
-    FRepeater := TSCScrollRepeater.Create(TWinControl(FOwner));
+    FRepeater := TScrollRepeater.Create(TWinControl(FOwner));
     FRepeater.OnRepeat := RepeatStep;
   end;
 
@@ -525,7 +525,7 @@ begin
   FRepeater.Start;
 end;
 
-procedure TSCScrollController.StopRepeat;
+procedure TScrollController.StopRepeat;
 begin
   if Assigned(FRepeater) then
   begin
@@ -535,7 +535,7 @@ begin
   FRepeatPart := sbpNone;
 end;
 
-procedure TSCScrollController.ClampOffsets;
+procedure TScrollController.ClampOffsets;
 begin
   if FOffsetY > MaxOffsetY then
   begin
@@ -558,26 +558,26 @@ begin
   end;
 end;
 
-function TSCScrollController.ContentHeight: Integer;
+function TScrollController.ContentHeight: Integer;
 begin
   Result := FContentHeight;
 end;
 
-function TSCScrollController.ContentWidth: Integer;
+function TScrollController.ContentWidth: Integer;
 begin
   Result := FContentWidth;
 end;
 
-function TSCScrollController.EffectiveScrollBarWidth: Integer;
+function TScrollController.EffectiveScrollBarWidth: Integer;
 begin
   // 자리 차지 폭(얇은 띠)이다. 확장되면 렌더러가 안쪽으로 넓혀 내용 위에 겹쳐 그리므로
   // 이 값을 예약하는 owner 에서 호버 시 리플로우가 생기지 않는다.
-  Result := TSCScrollBarRenderer.BarThickness(FPPI);
+  Result := TScrollBarRenderer.BarThickness(FPPI);
 end;
 
-function TSCScrollController.VState: TSCScrollBarState;
+function TScrollController.VState: TScrollBarState;
 begin
-  Result := Default(TSCScrollBarState);
+  Result := Default(TScrollBarState);
   Result.Orientation := sboVertical;
   Result.Bounds      := GetVScrollBarRect;
   Result.ContentSize := FContentHeight;
@@ -592,9 +592,9 @@ begin
   Result.Marks       := FVMarks;
 end;
 
-function TSCScrollController.HState: TSCScrollBarState;
+function TScrollController.HState: TScrollBarState;
 begin
-  Result := Default(TSCScrollBarState);
+  Result := Default(TScrollBarState);
   Result.Orientation := sboHorizontal;
   Result.Bounds      := GetHScrollBarRect;
   Result.ContentSize := FContentWidth;
@@ -608,7 +608,7 @@ begin
   Result.ShowArrows  := True;
 end;
 
-function TSCScrollController.BarState(AVertical: Boolean): TSCScrollBarState;
+function TScrollController.BarState(AVertical: Boolean): TScrollBarState;
 begin
   if AVertical then
   begin
@@ -620,7 +620,7 @@ begin
   end;
 end;
 
-procedure TSCScrollController.TrackClick(AVertical: Boolean; APos: Integer;
+procedure TScrollController.TrackClick(AVertical: Boolean; APos: Integer;
   APage: Boolean);
 begin
   SetCause(sccTrackPage, AVertical);
@@ -630,7 +630,7 @@ begin
     { 옛 동작 — 한 화면씩. Shift 를 누른 채 누른 경우다. }
     if AVertical then
     begin
-      if APos < TSCScrollBarRenderer.ThumbRect(VState).Top then
+      if APos < TScrollBarRenderer.ThumbRect(VState).Top then
       begin
         SetOffsetY(FOffsetY - FViewHeight);
       end
@@ -641,7 +641,7 @@ begin
     end
     else
     begin
-      if APos < TSCScrollBarRenderer.ThumbRect(HState).Left then
+      if APos < TScrollBarRenderer.ThumbRect(HState).Left then
       begin
         SetOffsetX(FOffsetX - FViewWidth);
       end
@@ -662,8 +662,8 @@ begin
     LState := HState;
   end;
 
-  var LTrack := TSCScrollBarRenderer.TrackRect(LState);
-  var LThumb := TSCScrollBarRenderer.ThumbRect(LState);
+  var LTrack := TScrollBarRenderer.TrackRect(LState);
+  var LThumb := TScrollBarRenderer.ThumbRect(LState);
 
   { 누른 곳이 썸의 <b>가운데</b>가 되게 한다 — 썸의 끝을 맞추면 누른 자리보다 한쪽으로
     치우쳐 보인다. 움직일 수 있는 폭은 트랙에서 썸 길이를 뺀 만큼뿐이다. }
@@ -702,12 +702,12 @@ begin
   end;
 end;
 
-function TSCScrollController.ThumbRect(AVertical: Boolean): TRect;
+function TScrollController.ThumbRect(AVertical: Boolean): TRect;
 begin
-  Result := TSCScrollBarRenderer.ThumbRect(BarState(AVertical));
+  Result := TScrollBarRenderer.ThumbRect(BarState(AVertical));
 end;
 
-function TSCScrollController.ScrollInfo(AVertical: Boolean): TSCScrollInfo;
+function TScrollController.ScrollInfo(AVertical: Boolean): TSCScrollInfo;
 begin
   Result.Vertical := AVertical;
   Result.Cause := FCause;
@@ -728,7 +728,7 @@ begin
   end;
 end;
 
-procedure TSCScrollController.DoScroll;
+procedure TScrollController.DoScroll;
 begin
   if Assigned(FOwner) then
   begin
@@ -756,7 +756,7 @@ begin
   FCause := sccProgram;
 end;
 
-function TSCScrollController.GetHScrollBarRect: TRect;
+function TScrollController.GetHScrollBarRect: TRect;
 begin
   var LSBWidth := EffectiveScrollBarWidth;
   Result := Rect(FBarBounds.Left, FBarBounds.Bottom - LSBWidth,
@@ -767,7 +767,7 @@ begin
   end;
 end;
 
-function TSCScrollController.GetHThumbRect: TRect;
+function TScrollController.GetHThumbRect: TRect;
 begin
   Result := Rect(0, 0, 0, 0);
   if not HasH then
@@ -775,11 +775,11 @@ begin
     Exit;
   end;
 
-  // 기하는 TSCScrollBarRenderer 가 단일 출처 — 여기서 다시 계산하지 않는다.
-  Result := TSCScrollBarRenderer.ThumbRect(HState);
+  // 기하는 TScrollBarRenderer 가 단일 출처 — 여기서 다시 계산하지 않는다.
+  Result := TScrollBarRenderer.ThumbRect(HState);
 end;
 
-function TSCScrollController.GetVScrollBarRect: TRect;
+function TScrollController.GetVScrollBarRect: TRect;
 begin
   // 바는 FBarBounds(컨트롤 안쪽 가장자리) 우측에 배치하고, 트랙 높이는 그 영역 전체.
   // FBarBounds 기본값은 뷰포트와 동일(SetViewport) → 기존 컨트롤 동작 불변.
@@ -792,7 +792,7 @@ begin
   end;
 end;
 
-function TSCScrollController.GetVThumbRect: TRect;
+function TScrollController.GetVThumbRect: TRect;
 begin
   Result := Rect(0, 0, 0, 0);
   if not HasV then
@@ -800,32 +800,32 @@ begin
     Exit;
   end;
 
-  // 기하는 TSCScrollBarRenderer 가 단일 출처 — 여기서 다시 계산하지 않는다.
-  Result := TSCScrollBarRenderer.ThumbRect(VState);
+  // 기하는 TScrollBarRenderer 가 단일 출처 — 여기서 다시 계산하지 않는다.
+  Result := TScrollBarRenderer.ThumbRect(VState);
 end;
 
-function TSCScrollController.HasH: Boolean;
+function TScrollController.HasH: Boolean;
 begin
   Result := (FVisible in [sbvHorizontal, sbvBoth]) and (FContentWidth > FViewWidth);
 end;
 
-function TSCScrollController.HasV: Boolean;
+function TScrollController.HasV: Boolean;
 begin
   Result := (FVisible in [sbvVertical, sbvBoth]) and (FContentHeight > FViewHeight);
 end;
 
-function TSCScrollController.IsDragging: Boolean;
+function TScrollController.IsDragging: Boolean;
 begin
   Result := FVDragging or FHDragging;
 end;
 
-function TSCScrollController.IsScrollBarHit(AX, AY: Integer): Boolean;
+function TScrollController.IsScrollBarHit(AX, AY: Integer): Boolean;
 begin
-  Result := (HasV and TSCScrollBarRenderer.ActiveBounds(VState).Contains(Point(AX, AY))) or
-    (HasH and TSCScrollBarRenderer.ActiveBounds(HState).Contains(Point(AX, AY)));
+  Result := (HasV and TScrollBarRenderer.ActiveBounds(VState).Contains(Point(AX, AY))) or
+    (HasH and TScrollBarRenderer.ActiveBounds(HState).Contains(Point(AX, AY)));
 end;
 
-function TSCScrollController.MaxOffsetX: Integer;
+function TScrollController.MaxOffsetX: Integer;
 begin
   Result := FContentWidth - FViewWidth;
   if Result < 0 then
@@ -834,7 +834,7 @@ begin
   end;
 end;
 
-function TSCScrollController.MaxOffsetY: Integer;
+function TScrollController.MaxOffsetY: Integer;
 begin
   Result := FContentHeight - FViewHeight;
   if Result < 0 then
@@ -843,7 +843,7 @@ begin
   end;
 end;
 
-function TSCScrollController.MouseDown(AButton: TMouseButton; AShift: TShiftState;
+function TScrollController.MouseDown(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer): Boolean;
 begin
   Result := False;
@@ -852,16 +852,16 @@ begin
     Exit;
   end;
 
-  if HasV and TSCScrollBarRenderer.ActiveBounds(VState).Contains(Point(AX, AY)) then
+  if HasV and TScrollBarRenderer.ActiveBounds(VState).Contains(Point(AX, AY)) then
   begin
     { 구성 요소 판정은 렌더러와 동일한 기하를 쓴다 — 화살표가 생기면 트랙이 짧아지므로
       여기서 별도로 계산하면 클릭 지점과 그림이 어긋난다. }
-    case TSCScrollBarRenderer.HitTest(VState, AX, AY) of
+    case TScrollBarRenderer.HitTest(VState, AX, AY) of
       sbpThumb:
         begin
           FVDragging := True;
           // 썸 안쪽 어디를 잡았는지(grab offset)를 고정 보관 — 이동 중 재계산하면 어긋난다.
-          FVDragStart := AY - TSCScrollBarRenderer.ThumbRect(VState).Top;
+          FVDragStart := AY - TScrollBarRenderer.ThumbRect(VState).Top;
           FVDragOffStart := FOffsetY;
           if Assigned(FOwner) then
           begin
@@ -898,14 +898,14 @@ begin
     Exit;
   end;
 
-  if HasH and TSCScrollBarRenderer.ActiveBounds(HState).Contains(Point(AX, AY)) then
+  if HasH and TScrollBarRenderer.ActiveBounds(HState).Contains(Point(AX, AY)) then
   begin
-    case TSCScrollBarRenderer.HitTest(HState, AX, AY) of
+    case TScrollBarRenderer.HitTest(HState, AX, AY) of
       sbpThumb:
         begin
           FHDragging := True;
           // 썸 안쪽 grab offset 고정(위 수직과 동일 이유)
-          FHDragStart := AX - TSCScrollBarRenderer.ThumbRect(HState).Left;
+          FHDragStart := AX - TScrollBarRenderer.ThumbRect(HState).Left;
           FHDragOffStart := FOffsetX;
           if Assigned(FOwner) then
           begin
@@ -942,7 +942,7 @@ begin
   end;
 end;
 
-procedure TSCScrollController.MouseEnter;
+procedure TScrollController.MouseEnter;
 begin
   if not FHovered then
   begin
@@ -954,7 +954,7 @@ begin
   end;
 end;
 
-procedure TSCScrollController.MouseLeave;
+procedure TScrollController.MouseLeave;
 begin
   if FHovered or FVHover or FHHover or FVAreaHover or FHAreaHover then
   begin
@@ -970,7 +970,7 @@ begin
   end;
 end;
 
-function TSCScrollController.MouseMove(AShift: TShiftState; AX, AY: Integer): Boolean;
+function TScrollController.MouseMove(AShift: TShiftState; AX, AY: Integer): Boolean;
 begin
   Result := False;
 
@@ -980,7 +980,7 @@ begin
   begin
     // FVDragStart 는 MouseDown 에서 고정한 썸 안쪽 grab offset 이다.
     SetCause(sccThumbDrag, True);
-    SetOffsetY(TSCScrollBarRenderer.OffsetFromThumbPos(VState, AY - FVDragStart));
+    SetOffsetY(TScrollBarRenderer.OffsetFromThumbPos(VState, AY - FVDragStart));
 
     Result := True;
     Exit;
@@ -989,7 +989,7 @@ begin
   if FHDragging then
   begin
     SetCause(sccThumbDrag, False);
-    SetOffsetX(TSCScrollBarRenderer.OffsetFromThumbPos(HState, AX - FHDragStart));
+    SetOffsetX(TScrollBarRenderer.OffsetFromThumbPos(HState, AX - FHDragStart));
 
     Result := True;
     Exit;
@@ -1001,8 +1001,8 @@ begin
   // "포커스 없어도 스크롤바 영역에 마우스가 있으면 표시"를 판정하기 위한 상태.
   // 주의: 확장된 동안은 넓어진 띠로 판정한다 — 얇은 띠로 재면 넓어진 부분으로 옮기는 순간 다시
   //   접혀 화살표·굵은 썸을 누를 수 없다.
-  var LNewVArea := HasV and TSCScrollBarRenderer.ActiveBounds(VState).Contains(Point(AX, AY));
-  var LNewHArea := HasH and TSCScrollBarRenderer.ActiveBounds(HState).Contains(Point(AX, AY));
+  var LNewVArea := HasV and TScrollBarRenderer.ActiveBounds(VState).Contains(Point(AX, AY));
+  var LNewHArea := HasH and TScrollBarRenderer.ActiveBounds(HState).Contains(Point(AX, AY));
   if (LNewV <> FVHover) or (LNewH <> FHHover) or (LNewVArea <> FVAreaHover) or (LNewHArea <> FHAreaHover) then
   begin
     FVHover := LNewV;
@@ -1016,7 +1016,7 @@ begin
   end;
 end;
 
-function TSCScrollController.MouseUp(AButton: TMouseButton; AShift: TShiftState;
+function TScrollController.MouseUp(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer): Boolean;
 begin
   { 버튼을 떼면 화살표 자동 반복을 멈춘다. 반복 중이었다면 이 MouseUp 은 처리된 것으로 본다. }
@@ -1042,7 +1042,7 @@ end;
     작은 델타도 결국 스크롤되고, 큰 델타(120)는 그대로 한 칸이다.
   주의: <b>방향이 바뀌면 모아 둔 것을 버린다</b> — 위로 굴리다 아래로 꺾을 때 남은 조각이
     반대로 더해지면 첫 칸이 굼떠진다. }
-function TSCScrollController.MouseWheel(AShift: TShiftState; AWheelDelta: Integer): Boolean;
+function TScrollController.MouseWheel(AShift: TShiftState; AWheelDelta: Integer): Boolean;
 begin
   var LStep := MulDiv(WHEEL_STEP, FPPI, 96);
 
@@ -1096,7 +1096,7 @@ begin
   Result := False;
 end;
 
-procedure TSCScrollController.Paint(AD2D: TSCD2DCanvas);
+procedure TScrollController.Paint(AD2D: TD2DCanvas);
 begin
   { Windows 11 표준 2단계 — 모든 SC 컨트롤이 이 규칙 하나를 공유한다(SCGrid 포함).
       0) 숨김  : 마우스가 컨트롤 밖 + 포커스 없음
@@ -1110,16 +1110,16 @@ begin
 
   if HasV then
   begin
-    TSCScrollBarRenderer.Paint(AD2D, VState, FMarkSender, FOnMarkDraw);
+    TScrollBarRenderer.Paint(AD2D, VState, FMarkSender, FOnMarkDraw);
   end;
 
   if HasH then
   begin
-    TSCScrollBarRenderer.Paint(AD2D, HState, FMarkSender, FOnMarkDraw);
+    TScrollBarRenderer.Paint(AD2D, HState, FMarkSender, FOnMarkDraw);
   end;
 end;
 
-procedure TSCScrollController.ScrollBy(ADX, ADY: Integer);
+procedure TScrollController.ScrollBy(ADX, ADY: Integer);
 begin
   var LOldX := FOffsetX;
   var LOldY := FOffsetY;
@@ -1132,14 +1132,14 @@ begin
   end;
 end;
 
-procedure TSCScrollController.SetContentSize(AWidth, AHeight: Integer);
+procedure TScrollController.SetContentSize(AWidth, AHeight: Integer);
 begin
   FContentWidth := AWidth;
   FContentHeight := AHeight;
   ClampOffsets;
 end;
 
-procedure TSCScrollController.SetHasFocus(AValue: Boolean);
+procedure TScrollController.SetHasFocus(AValue: Boolean);
 begin
   if AValue <> FHasFocus then
   begin
@@ -1154,13 +1154,13 @@ end;
 { 다음 DoScroll 이 보고할 원인을 기록한다. 오프셋을 바꾸기 <b>직전</b>에 호출한다.
   기본값은 sccProgram 이므로, 원인을 지정하지 않은 경로(외부 코드의 OffsetX/Y 대입 등)는
   자동으로 "코드에 의한 스크롤"로 보고된다. }
-procedure TSCScrollController.SetCause(ACause: TSCScrollCause; AVertical: Boolean);
+procedure TScrollController.SetCause(ACause: TScrollCause; AVertical: Boolean);
 begin
   FCause := ACause;
   FCauseVertical := AVertical;
 end;
 
-procedure TSCScrollController.SetOffsetX(AValue: Integer);
+procedure TScrollController.SetOffsetX(AValue: Integer);
 begin
   { 원인이 지정되지 않은(=코드에 의한) 변경이면 축은 여기서 확정한다. }
   if FCause = sccProgram then
@@ -1185,7 +1185,7 @@ begin
   end;
 end;
 
-procedure TSCScrollController.SetOffsetY(AValue: Integer);
+procedure TScrollController.SetOffsetY(AValue: Integer);
 begin
   if FCause = sccProgram then
   begin
@@ -1209,7 +1209,7 @@ begin
   end;
 end;
 
-procedure TSCScrollController.SetViewport(const ARect: TRect);
+procedure TScrollController.SetViewport(const ARect: TRect);
 begin
   FViewLeft := ARect.Left;
   FViewTop := ARect.Top;
@@ -1219,19 +1219,19 @@ begin
   ClampOffsets;
 end;
 
-procedure TSCScrollController.SetBarBounds(const ARect: TRect);
+procedure TScrollController.SetBarBounds(const ARect: TRect);
 begin
   // 스크롤바를 그릴 영역(컨트롤 안쪽 가장자리). 텍스트 패딩과 무관하게 가장자리에 붙이려는
   // 컨트롤(예: 메모)이 뷰포트와 다른 영역을 지정한다. SetViewport 이후에 호출해야 한다.
   FBarBounds := ARect;
 end;
 
-procedure TSCScrollController.SetViewportSize(AWidth, AHeight: Integer);
+procedure TScrollController.SetViewportSize(AWidth, AHeight: Integer);
 begin
   SetViewport(Rect(0, 0, AWidth, AHeight));
 end;
 
-function TSCScrollController.ViewportRect: TRect;
+function TScrollController.ViewportRect: TRect;
 begin
   Result := Rect(FViewLeft, FViewTop, FViewLeft + FViewWidth, FViewTop + FViewHeight);
 end;

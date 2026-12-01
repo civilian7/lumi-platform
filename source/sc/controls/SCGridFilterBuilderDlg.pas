@@ -4,7 +4,7 @@
 /// <remarks>
 ///   주의: 모델(<see cref="SCGridFilterBuilder"/>)과 별도 유닛이다 — <c>SCGrid.pas</c> 가
 ///   <c>FilterTree</c> 프로퍼티 때문에 <c>SCGridFilterBuilder</c> 를 interface 에서 참조하는데,
-///   이 다이얼로그는 트리 표시에 <c>TSCTreeList</c>(<c>SCTreeList</c> 유닛, 내부적으로
+///   이 다이얼로그는 트리 표시에 <c>TTreeList</c>(<c>SCTreeList</c> 유닛, 내부적으로
 ///   <c>SCGrid</c> 를 참조)가 필요하다. 두 다이얼로그 유닛을 하나로 합치면
 ///   <c>SCGrid → SCGridFilterBuilder → SCTreeList → SCGrid</c> 순환 참조(F2047)가 난다.
 /// </remarks>
@@ -31,11 +31,11 @@ uses
 
 type
   /// <summary>필터 트리 편집 다이얼로그. <see cref="SCEditFilterTree"/> 로만 쓴다.</summary>
-  TSCFilterBuilderForm = class(TSCDialog)
-    tree: TSCTreeList;
+  TFilterBuilderForm = class(TDialog)
+    tree: TTreeList;
     pnlEdit: TSCPanel;
-    cmbColumn: TSCComboBox;
-    cmbOp: TSCComboBox;
+    cmbColumn: TComboBox;
+    cmbOp: TComboBox;
     edtValue1: TSCEdit;
     edtValue2: TSCEdit;
     lblTilde: TSCLabel;
@@ -51,9 +51,9 @@ type
     FColumnNames: TStringList;
     { 고를 수 있는 첫 열 — 새 조건이 처음 가리키는 열이다. 없으면 -1. }
     FFirstSelectableCol: Integer;
-    FEditNode: TSCFilterNode;
-    FGetColumnKind: TSCFilterColumnKindProc;
-    FRoot: TSCFilterNode;
+    FEditNode: TFilterNode;
+    FGetColumnKind: TFilterColumnKindProc;
+    FRoot: TFilterNode;
     FUpdating: Boolean;
 
     procedure AddConditionClick(ASender: TObject);
@@ -62,32 +62,32 @@ type
     function  ColumnName(AColIndex: Integer): string;
     procedure DeleteClick(ASender: TObject);
     /// <summary>트리에 보일 한 줄 요약 — 요약 문구는 SCGridFilterBuilder 에 한 벌로 둔다.</summary>
-    function  DescribeNode(ANode: TSCFilterNode): string;
+    function  DescribeNode(ANode: TFilterNode): string;
     procedure EditChanged(ASender: TObject);
     /// <summary>루트부터 재귀로 훑어 <paramref name="ATarget"/> 의 부모 그룹을 찾는다.</summary>
-    function  FindParent(AGroup, ATarget: TSCFilterNode): TSCFilterNode;
+    function  FindParent(AGroup, ATarget: TFilterNode): TFilterNode;
     /// <summary>모델(FRoot)로 tree 를 다시 그린다. <paramref name="ASelectNode"/> 가 새로
     ///   생기거나 남아 있는 노드면 그 노드를 선택 상태로 남긴다.</summary>
-    procedure RebuildTree(ASelectNode: TSCFilterNode);
-    function  SelectedNode: TSCFilterNode;
+    procedure RebuildTree(ASelectNode: TFilterNode);
+    function  SelectedNode: TFilterNode;
     /// <summary>조건/그룹 추가 버튼이 붙일 대상 그룹. 그룹이 선택돼 있으면 그 그룹,
     ///   조건이 선택돼 있으면 그 조건의 부모 그룹, 선택이 없으면 루트.</summary>
-    function  TargetGroupForAdd: TSCFilterNode;
+    function  TargetGroupForAdd: TFilterNode;
     procedure ToggleGroupClick(ASender: TObject);
     /// <summary>키보드로 트리 선택이 바뀌었을 때만 편집 패널을 다시 채운다.</summary>
     procedure TreeKeyUp(ASender: TObject; var AKey: Word; AShift: TShiftState);
-    procedure TreeSelected(ASender: TObject; ANode: TSCTreeListNode);
+    procedure TreeSelected(ASender: TObject; ANode: TTreeListNode);
     procedure UpdateEditPanel;
     procedure UpdateOpList;
     /// <summary>연산자에 따라 edtValue1/edtValue2/lblTilde 의 표시·값을 맞춘다.</summary>
-    procedure UpdateValueEditors(ANode: TSCFilterNode);
+    procedure UpdateValueEditors(ANode: TFilterNode);
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
     /// <summary>편집 결과를 대상 트리에 옮긴다. 확인을 눌렀을 때만 호출한다.</summary>
     /// <param name="ATree">기록할 대상 트리(루트 그룹).</param>
-    procedure ApplyTo(ATree: TSCFilterNode);
+    procedure ApplyTo(ATree: TFilterNode);
     /// <summary>편집할 트리와 컬럼 정보를 준다(복사본을 만든다).</summary>
     /// <param name="ATree">편집할 트리(루트 그룹). 이 인스턴스는 건드리지 않는다 — 내부에서 Clone.</param>
     /// <param name="AColumnNames">
@@ -98,9 +98,9 @@ type
     ///   드롭다운에 넣을 컬럼인지. nil 이면 전부 넣는다. 여기서 걸러도 <b>이름은 남으므로</b>
     ///   이미 그 컬럼을 보고 있던 조건은 제 이름 그대로 보인다.
     /// </param>
-    procedure Setup(ATree: TSCFilterNode; AColumnNames: TStrings;
-      const AGetColumnKind: TSCFilterColumnKindProc;
-      const AIsSelectable: TSCFilterColumnFlagProc = nil);
+    procedure Setup(ATree: TFilterNode; AColumnNames: TStrings;
+      const AGetColumnKind: TFilterColumnKindProc;
+      const AIsSelectable: TFilterColumnFlagProc = nil);
   end;
 
 /// <summary>
@@ -115,25 +115,25 @@ type
 /// <param name="AGetColumnKind">그 컬럼의 종류 — 연산자 목록을 가른다.</param>
 /// <param name="AIsSelectable">드롭다운에 넣을 컬럼인지. nil 이면 전부 넣는다.</param>
 /// <returns>확인을 눌렀으면 True.</returns>
-function SCEditFilterTree(ATree: TSCFilterNode; AColumnNames: TStrings;
-  const AGetColumnKind: TSCFilterColumnKindProc;
-  const AIsSelectable: TSCFilterColumnFlagProc = nil): Boolean;
+function SCEditFilterTree(ATree: TFilterNode; AColumnNames: TStrings;
+  const AGetColumnKind: TFilterColumnKindProc;
+  const AIsSelectable: TFilterColumnFlagProc = nil): Boolean;
 
 implementation
 
 {$REGION 'uses'}
 uses
   Winapi.Windows,
-  SCGrid,      // goSorting — TSCTreeList 이 재공개한 Options 의 원 타입
+  SCGrid,      // goSorting — TTreeList 이 재공개한 Options 의 원 타입
   SCLang,
   SCEvents;
 {$ENDREGION}
 
 {$R *.dfm}
 
-function SCEditFilterTree(ATree: TSCFilterNode; AColumnNames: TStrings;
-  const AGetColumnKind: TSCFilterColumnKindProc;
-  const AIsSelectable: TSCFilterColumnFlagProc): Boolean;
+function SCEditFilterTree(ATree: TFilterNode; AColumnNames: TStrings;
+  const AGetColumnKind: TFilterColumnKindProc;
+  const AIsSelectable: TFilterColumnFlagProc): Boolean;
 begin
   Result := False;
 
@@ -142,7 +142,7 @@ begin
     Exit;
   end;
 
-  var LForm := TSCFilterBuilderForm.Create(nil);
+  var LForm := TFilterBuilderForm.Create(nil);
   try
     LForm.Setup(ATree, AColumnNames, AGetColumnKind, AIsSelectable);
     Result := LForm.ShowModal = mrOk;
@@ -156,9 +156,9 @@ begin
   end;
 end;
 
-{$REGION 'TSCFilterBuilderForm'}
+{$REGION 'TFilterBuilderForm'}
 
-constructor TSCFilterBuilderForm.Create(AOwner: TComponent);
+constructor TFilterBuilderForm.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -179,7 +179,7 @@ begin
     화면 순서와 모델 순서가 어긋나 다음 RebuildTree 에서 소리 없이 되돌아온다. }
   tree.Options := tree.Options - [goSorting];
   tree.OnNodeSelected := TreeSelected;
-  { 주의: TSCTreeList.OnNodeSelected 는 MouseDown 에서만 난다(SCTreeList.pas) — 방향키로
+  { 주의: TTreeList.OnNodeSelected 는 MouseDown 에서만 난다(SCTreeList.pas) — 방향키로
     선택을 옮겨도 이 이벤트가 안 나서 편집 패널이 옛 노드를 가리킨 채 남는다. KeyUp 에서
     선택이 실제로 바뀌었는지 직접 확인해 보정한다. }
   tree.OnKeyUp := TreeKeyUp;
@@ -200,14 +200,14 @@ begin
   edtValue1.OnChange := EditChanged;
   edtValue2.OnChange := EditChanged;
 
-  { 주의: TSCDialogFooter 는 Create(AOwner, AButtons) 로 재도입한 생성자를 쓴다 — .dfm 은
+  { 주의: TDialogFooter 는 Create(AOwner, AButtons) 로 재도입한 생성자를 쓴다 — .dfm 은
     표준 TComponent.Create(Owner) 만 호출하므로 여기서 코드로 만든다. footer 는 published
     필드로 두지 않는다 — SCPivotValueDlg.pas(FFooter 지역 변수)와 같은 관례로 지역
     변수로만 쓴다(재사용할 일이 없다). }
-  var LFooter := TSCDialogFooter.Create(Self, [dbOK, dbCancel]);
+  var LFooter := TDialogFooter.Create(Self, [dbOK, dbCancel]);
   LFooter.Parent := ContentPanel;
   LFooter.OnClick := SCEvent(LFooter,
-    procedure(AButton: TSCDialogButton)
+    procedure(AButton: TDialogButton)
     begin
       case AButton of
         dbOK:
@@ -222,7 +222,7 @@ begin
     end);
 end;
 
-destructor TSCFilterBuilderForm.Destroy;
+destructor TFilterBuilderForm.Destroy;
 begin
   { 주의: FRoot 을 지우기 전에 편집 대상을 끊는다 — inherited 가 컨트롤을 파괴하는 도중
     편집기 이벤트가 한 번이라도 나면 해제된 노드에 값을 쓰게 된다. }
@@ -233,7 +233,7 @@ begin
   inherited;
 end;
 
-procedure TSCFilterBuilderForm.AddConditionClick(ASender: TObject);
+procedure TFilterBuilderForm.AddConditionClick(ASender: TObject);
 begin
   { 주의: 새 조건은 <b>고를 수 있는</b> 첫 열을 가리킨다. 0번 열로 고정하면, 그 열이 숨김이거나 제목이 없을 때
     열 칸은 빈 채로 조건이 보이지 않는 열에 걸려 행이 사라진다. 고를 열이 하나도 없으면 조건을 만들지 않는다. }
@@ -247,14 +247,14 @@ begin
   RebuildTree(LNew);
 end;
 
-procedure TSCFilterBuilderForm.AddGroupClick(ASender: TObject);
+procedure TFilterBuilderForm.AddGroupClick(ASender: TObject);
 begin
   var LGroup := TargetGroupForAdd;
   var LNew := LGroup.AddGroup;
   RebuildTree(LNew);
 end;
 
-procedure TSCFilterBuilderForm.ApplyTo(ATree: TSCFilterNode);
+procedure TFilterBuilderForm.ApplyTo(ATree: TFilterNode);
 begin
   if not Assigned(ATree) or not Assigned(FRoot) then
   begin
@@ -264,7 +264,7 @@ begin
   ATree.Assign(FRoot);
 end;
 
-function TSCFilterBuilderForm.ColumnName(AColIndex: Integer): string;
+function TFilterBuilderForm.ColumnName(AColIndex: Integer): string;
 begin
   { 못 찾으면 빈 문자열 — "(컬럼 미선택)" 표기는 SCDescribeFilterNode 가 한 곳에서 붙인다.
     주의: 콤보가 아니라 전체 이름 목록을 본다 — 콤보에는 고를 수 있는 컬럼만 들어 있어서,
@@ -277,7 +277,7 @@ begin
   end;
 end;
 
-procedure TSCFilterBuilderForm.DeleteClick(ASender: TObject);
+procedure TFilterBuilderForm.DeleteClick(ASender: TObject);
 begin
   var LNode := SelectedNode;
 
@@ -303,7 +303,7 @@ begin
   RebuildTree(LParent);
 end;
 
-function TSCFilterBuilderForm.DescribeNode(ANode: TSCFilterNode): string;
+function TFilterBuilderForm.DescribeNode(ANode: TFilterNode): string;
 begin
   { 주의: 요약 문구는 모델 유닛에 한 벌만 둔다 — 그리드의 필터 요약 패널도 같은 함수를 쓴다.
     여기서 따로 만들면 같은 조건이 두 화면에서 다르게 보인다. }
@@ -314,7 +314,7 @@ begin
     end);
 end;
 
-procedure TSCFilterBuilderForm.EditChanged(ASender: TObject);
+procedure TFilterBuilderForm.EditChanged(ASender: TObject);
 begin
   { 주의: RebuildTree/UpdateEditPanel 이 컨트롤을 채우는 동안은 이 핸들러가 되돌아 모델을
     덮어쓰면 안 된다 — 이 가드가 없으면 선택만 바꿔도 값이 지워진다. }
@@ -362,7 +362,7 @@ begin
   begin
     if cmbOp.ItemIndex >= 0 then
     begin
-      LNode.Op := TSCFilterOp(StrToIntDef(cmbOp.Item[cmbOp.ItemIndex].Value, Ord(LNode.Op)));
+      LNode.Op := TFilterOp(StrToIntDef(cmbOp.Item[cmbOp.ItemIndex].Value, Ord(LNode.Op)));
     end;
 
     var LPrevUpdating := FUpdating;
@@ -389,13 +389,13 @@ begin
     선택 행이 그 노드가 아니면(선택과 패널이 어긋난 순간) 아무것도 건드리지 않는다. }
   var LTreeNode := tree.Selected;
 
-  if Assigned(LTreeNode) and (TSCFilterNode(LTreeNode.Tag) = LNode) then
+  if Assigned(LTreeNode) and (TFilterNode(LTreeNode.Tag) = LNode) then
   begin
     LTreeNode.Cells[0] := DescribeNode(LNode);
   end;
 end;
 
-function TSCFilterBuilderForm.FindParent(AGroup, ATarget: TSCFilterNode): TSCFilterNode;
+function TFilterBuilderForm.FindParent(AGroup, ATarget: TFilterNode): TFilterNode;
 begin
   Result := nil;
 
@@ -422,17 +422,17 @@ begin
   end;
 end;
 
-procedure TSCFilterBuilderForm.RebuildTree(ASelectNode: TSCFilterNode);
+procedure TFilterBuilderForm.RebuildTree(ASelectNode: TFilterNode);
 var
   LSelectRow: Integer;
   LRowCounter: Integer;
 
   { 주의: 노드와 트리 노드를 잇는 데는 Data 가 아니라 Tag(NativeInt)를 쓴다 —
-    TSCTreeListNode.Data 는 소유권을 가져(SCTreeList.pas 의 destructor 가 FData.Free 를
+    TTreeListNode.Data 는 소유권을 가져(SCTreeList.pas 의 destructor 가 FData.Free 를
     호출) 모델 노드를 거기 넣으면 트리가 그것까지 해제해 이중 해제가 난다. }
-  procedure BuildNode(AModel: TSCFilterNode; AParentTreeNode: TSCTreeListNode);
+  procedure BuildNode(AModel: TFilterNode; AParentTreeNode: TTreeListNode);
   begin
-    var LTreeNode: TSCTreeListNode;
+    var LTreeNode: TTreeListNode;
 
     if Assigned(AParentTreeNode) then
     begin
@@ -496,13 +496,13 @@ begin
   UpdateEditPanel;
 end;
 
-function TSCFilterBuilderForm.SelectedNode: TSCFilterNode;
+function TFilterBuilderForm.SelectedNode: TFilterNode;
 begin
   var LTreeNode := tree.Selected;
 
   if Assigned(LTreeNode) then
   begin
-    Result := TSCFilterNode(LTreeNode.Tag);
+    Result := TFilterNode(LTreeNode.Tag);
   end
   else
   begin
@@ -510,9 +510,9 @@ begin
   end;
 end;
 
-procedure TSCFilterBuilderForm.Setup(ATree: TSCFilterNode; AColumnNames: TStrings;
-  const AGetColumnKind: TSCFilterColumnKindProc;
-  const AIsSelectable: TSCFilterColumnFlagProc);
+procedure TFilterBuilderForm.Setup(ATree: TFilterNode; AColumnNames: TStrings;
+  const AGetColumnKind: TFilterColumnKindProc;
+  const AIsSelectable: TFilterColumnFlagProc);
 begin
   FGetColumnKind := AGetColumnKind;
 
@@ -553,7 +553,7 @@ begin
   RebuildTree(FRoot);
 end;
 
-function TSCFilterBuilderForm.TargetGroupForAdd: TSCFilterNode;
+function TFilterBuilderForm.TargetGroupForAdd: TFilterNode;
 begin
   var LSelected := SelectedNode;
 
@@ -579,7 +579,7 @@ begin
   end;
 end;
 
-procedure TSCFilterBuilderForm.ToggleGroupClick(ASender: TObject);
+procedure TFilterBuilderForm.ToggleGroupClick(ASender: TObject);
 begin
   var LNode := SelectedNode;
 
@@ -605,9 +605,9 @@ begin
   end;
 end;
 
-procedure TSCFilterBuilderForm.TreeKeyUp(ASender: TObject; var AKey: Word; AShift: TShiftState);
+procedure TFilterBuilderForm.TreeKeyUp(ASender: TObject; var AKey: Word; AShift: TShiftState);
 begin
-  { 주의: TSCTreeList 의 OnNodeSelected 는 MouseDown 에서만 난다 — 키보드로 옮기면 편집 패널이
+  { 주의: TTreeList 의 OnNodeSelected 는 MouseDown 에서만 난다 — 키보드로 옮기면 편집 패널이
     옛 노드를 가리킨 채 남아 화면의 선택과 어긋난다. 매 키마다 무조건 다시 채우면 편집
     중인 값이 되돌아가므로, 선택 노드가 실제로 바뀐 경우에만 반응한다(행 번호가 아니라
     노드로 비교한다 — 접기/펴기로 같은 행 번호가 다른 노드가 될 수 있다). }
@@ -619,12 +619,12 @@ begin
   TreeSelected(tree, nil);
 end;
 
-procedure TSCFilterBuilderForm.TreeSelected(ASender: TObject; ANode: TSCTreeListNode);
+procedure TFilterBuilderForm.TreeSelected(ASender: TObject; ANode: TTreeListNode);
 begin
   UpdateEditPanel;
 end;
 
-procedure TSCFilterBuilderForm.UpdateEditPanel;
+procedure TFilterBuilderForm.UpdateEditPanel;
 begin
   { 주의: 패널이 싣는 노드를 여기서 확정한다 — EditChanged 는 tree.Row 를 다시 조회하지 않고
     이 값에 쓴다(접기/펴기로 행이 밀려도 편집이 다른 조건에 기록되지 않는다). }
@@ -679,7 +679,7 @@ begin
   end;
 end;
 
-procedure TSCFilterBuilderForm.UpdateOpList;
+procedure TFilterBuilderForm.UpdateOpList;
 begin
   { 패널이 싣고 있는 노드 기준이다 — 선택 조회(SelectedNode)와 어긋날 수 있는 순간이 있다. }
   var LNode := FEditNode;
@@ -716,7 +716,7 @@ begin
   end;
 end;
 
-procedure TSCFilterBuilderForm.UpdateValueEditors(ANode: TSCFilterNode);
+procedure TFilterBuilderForm.UpdateValueEditors(ANode: TFilterNode);
 begin
   case ANode.Op of
     foBetween:

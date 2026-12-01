@@ -38,11 +38,11 @@ type
   ///   선이 보이지 않거나 비활성일 때. 다른 프로세스의 창(WebView2) 위에서는 훅이 보지 못해 넓어지지 않는다.</para>
   ///   <para>소유 컨트롤이 하나씩 만들어 들고, 소멸자에서 <b>먼저</b> 해제한다.</para>
   /// </remarks>
-  TSCEdgeHit = class sealed
+  TEdgeHit = class sealed
   strict private
     class var FHook: HHOOK;
-    class var FHot: TSCEdgeHit;
-    class var FItems: TList<TSCEdgeHit>;
+    class var FHot: TEdgeHit;
+    class var FItems: TList<TEdgeHit>;
     class var FPollTimer: UIntPtr;
     class destructor Destroy;
   private
@@ -53,9 +53,9 @@ type
     FOnStart: TProc<TPoint>;
     FVertical: TFunc<Boolean>;
     class function  HookProc(ACode: Integer; AWParam: WPARAM; ALParam: LPARAM): LRESULT; stdcall; static;
-    class function  ItemAt(const AScreenPt: TPoint; AWnd: HWND): TSCEdgeHit; static;
+    class function  ItemAt(const AScreenPt: TPoint; AWnd: HWND): TEdgeHit; static;
     class procedure PollProc(AWnd: HWND; AMsg: UINT; AIdEvent: UIntPtr; ATime: DWORD); stdcall; static;
-    class procedure SetHot(AItem: TSCEdgeHit); static;
+    class procedure SetHot(AItem: TEdgeHit); static;
     function  HitRect: TRect;
     function  HotCursor: TCursor;
   public
@@ -81,11 +81,11 @@ type
   ///   주의: 마우스는 받지 않는다(<c>HTTRANSPARENT</c>) — 받으면 밑의 분할선이 마우스 이탈로 읽어 선이 깜빡인다.
   ///   소유자는 이 선이 부모와 함께 먼저 해제될 수 있으므로 <c>Notification</c> 으로 참조를 지운다.
   /// </remarks>
-  TSCEdgeLine = class(TSCCustomControl)
+  TEdgeLine = class(TSCCustomControl)
   private
     procedure WMNCHitTest(var AMsg: TWMNCHitTest); message WM_NCHITTEST;
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
@@ -100,14 +100,14 @@ type
   ///   부모 컨트롤의 크기를 드래그로 조절하는 리사이즈 그립 바.
   ///   alTop/alBottom에 배치하면 부모의 Height를, alLeft/alRight에 배치하면 Width를 조절합니다.
   /// </summary>
-  TSCResizeGrip = class(TSCCustomControl)
+  TResizeGrip = class(TSCCustomControl)
   private
     FDragging: Boolean;
     FDragLineWnd: HWND;
     FDragPending: Integer;
     FDragStart: Integer;
     FDragOriginal: Integer;
-    FEdgeHit: TSCEdgeHit;
+    FEdgeHit: TEdgeHit;
     FHitExtent: Integer;
     FMaxSize: Integer;
     FMinSize: Integer;
@@ -128,7 +128,7 @@ type
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -161,9 +161,9 @@ implementation
 uses
   SCStyle;
 
-{$REGION 'TSCEdgeHit'}
+{$REGION 'TEdgeHit'}
 
-constructor TSCEdgeHit.Create(AControl: TWinControl; const AVertical: TFunc<Boolean>;
+constructor TEdgeHit.Create(AControl: TWinControl; const AVertical: TFunc<Boolean>;
   const AExtent: TFunc<Integer>; const AIsDragging: TFunc<Boolean>; const AOnStart: TProc<TPoint>;
   const AOnHot: TProc<Boolean>);
 begin
@@ -178,7 +178,7 @@ begin
 
   if not Assigned(FItems) then
   begin
-    FItems := TList<TSCEdgeHit>.Create;
+    FItems := TList<TEdgeHit>.Create;
   end;
 
   FItems.Add(Self);
@@ -186,11 +186,11 @@ begin
   // 주의: 훅은 등록이 하나라도 있는 동안만 건다 — 스레드 훅이라 이 스레드(메인)의 마우스 메시지만 본다.
   if FHook = 0 then
   begin
-    FHook := SetWindowsHookEx(WH_MOUSE, @TSCEdgeHit.HookProc, 0, GetCurrentThreadId);
+    FHook := SetWindowsHookEx(WH_MOUSE, @TEdgeHit.HookProc, 0, GetCurrentThreadId);
   end;
 end;
 
-destructor TSCEdgeHit.Destroy;
+destructor TEdgeHit.Destroy;
 begin
   if FHot = Self then
   begin
@@ -213,7 +213,7 @@ begin
   inherited;
 end;
 
-class destructor TSCEdgeHit.Destroy;
+class destructor TEdgeHit.Destroy;
 begin
   if FPollTimer <> 0 then
   begin
@@ -230,7 +230,7 @@ begin
   FreeAndNil(FItems);
 end;
 
-function TSCEdgeHit.HitRect: TRect;
+function TEdgeHit.HitRect: TRect;
 begin
   Result := Rect(0, 0, 0, 0);
 
@@ -255,7 +255,7 @@ begin
   end;
 end;
 
-function TSCEdgeHit.HotCursor: TCursor;
+function TEdgeHit.HotCursor: TCursor;
 begin
   if FVertical() then
   begin
@@ -267,7 +267,7 @@ begin
   end;
 end;
 
-class function TSCEdgeHit.ItemAt(const AScreenPt: TPoint; AWnd: HWND): TSCEdgeHit;
+class function TEdgeHit.ItemAt(const AScreenPt: TPoint; AWnd: HWND): TEdgeHit;
 begin
   Result := nil;
 
@@ -307,7 +307,7 @@ begin
   Result := (LPt.X >= 0) and (LPt.Y >= 0) and (LPt.X < AControl.Width) and (LPt.Y < AControl.Height);
 end;
 
-class function TSCEdgeHit.HookProc(ACode: Integer; AWParam: WPARAM; ALParam: LPARAM): LRESULT;
+class function TEdgeHit.HookProc(ACode: Integer; AWParam: WPARAM; ALParam: LPARAM): LRESULT;
 begin
   if ACode = HC_ACTION then
   begin
@@ -344,7 +344,7 @@ begin
   Result := CallNextHookEx(FHook, ACode, AWParam, ALParam);
 end;
 
-class procedure TSCEdgeHit.PollProc(AWnd: HWND; AMsg: UINT; AIdEvent: UIntPtr; ATime: DWORD);
+class procedure TEdgeHit.PollProc(AWnd: HWND; AMsg: UINT; AIdEvent: UIntPtr; ATime: DWORD);
 begin
   if not Assigned(FHot) or FHot.FIsDragging() then
   begin
@@ -370,7 +370,7 @@ begin
   end;
 end;
 
-class procedure TSCEdgeHit.SetHot(AItem: TSCEdgeHit);
+class procedure TEdgeHit.SetHot(AItem: TEdgeHit);
 begin
   if AItem = FHot then
   begin
@@ -397,7 +397,7 @@ begin
 
   if Assigned(FHot) and (FPollTimer = 0) then
   begin
-    FPollTimer := SetTimer(0, 0, 100, @TSCEdgeHit.PollProc);
+    FPollTimer := SetTimer(0, 0, 100, @TEdgeHit.PollProc);
   end
   else
   if not Assigned(FHot) and (FPollTimer <> 0) then
@@ -419,9 +419,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCEdgeLine'}
+{$REGION 'TEdgeLine'}
 
-constructor TSCEdgeLine.Create(AOwner: TComponent);
+constructor TEdgeLine.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -429,12 +429,12 @@ begin
   Visible := False;
 end;
 
-procedure TSCEdgeLine.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TEdgeLine.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   ACanvas.Clear(Theme('splitter.hover'));
 end;
 
-procedure TSCEdgeLine.ShowOver(AControl: TControl; AVertical: Boolean; AOffset: Integer);
+procedure TEdgeLine.ShowOver(AControl: TControl; AVertical: Boolean; AOffset: Integer);
 begin
   if not Assigned(AControl.Parent) then
   begin
@@ -461,16 +461,16 @@ begin
   BringToFront;
 end;
 
-procedure TSCEdgeLine.WMNCHitTest(var AMsg: TWMNCHitTest);
+procedure TEdgeLine.WMNCHitTest(var AMsg: TWMNCHitTest);
 begin
   AMsg.Result := HTTRANSPARENT;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCResizeGrip'}
+{$REGION 'TResizeGrip'}
 
-constructor TSCResizeGrip.Create(AOwner: TComponent);
+constructor TResizeGrip.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -485,7 +485,7 @@ begin
   Cursor := crSizeNS;
   Align := alTop;
 
-  FEdgeHit := TSCEdgeHit.Create(Self,
+  FEdgeHit := TEdgeHit.Create(Self,
     function: Boolean
     begin
       Result := Align in [alLeft, alRight];
@@ -504,7 +504,7 @@ begin
     end);
 end;
 
-destructor TSCResizeGrip.Destroy;
+destructor TResizeGrip.Destroy;
 begin
   // 주의: 훅이 파괴 중인 그립을 부르지 않게 먼저 내린다.
   FreeAndNil(FEdgeHit);
@@ -516,7 +516,7 @@ begin
   inherited;
 end;
 
-procedure TSCResizeGrip.StartDrag(const AScreenPt: TPoint);
+procedure TResizeGrip.StartDrag(const AScreenPt: TPoint);
 begin
   if Parent = nil then
   begin
@@ -542,7 +542,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCResizeGrip.CancelDrag;
+procedure TResizeGrip.CancelDrag;
 begin
   if not FDragging then
   begin
@@ -550,7 +550,7 @@ begin
   end;
 
   // 왼쪽 버튼이 아직 눌려 있으면 진짜 취소가 아니다 — 드래그 라인 창 생성 등으로 캡처만
-  // 가짜로 바뀐 것이므로 캡처를 되찾고 계속 끈다. (TSCSplitter 와 같은 판정)
+  // 가짜로 바뀐 것이므로 캡처를 되찾고 계속 끈다. (TSplitter 와 같은 판정)
   if (GetAsyncKeyState(VK_LBUTTON) and $8000) <> 0 then
   begin
     MouseCapture := True;
@@ -561,11 +561,11 @@ begin
   //   버튼을 떼면 VCL 이 MouseUp 을 부르기 <b>전에</b> 캡처를 놓아 WM_CAPTURECHANGED 가
   //   먼저 온다. 그것을 취소로 읽고 FDragging 을 내리면, 뒤이은 MouseUp 이 FDragging=False
   //   를 보고 <b>아무것도 적용하지 않는다</b> — 안내선은 따라오는데 크기는 끝내 그대로다.
-  //   커서·안내선이 모두 정상이라 원인이 드러나지 않는다. TSCSplitter 도 같은 방식이다.
+  //   커서·안내선이 모두 정상이라 원인이 드러나지 않는다. TSplitter 도 같은 방식이다.
   FinishDrag(True);
 end;
 
-procedure TSCResizeGrip.FinishDrag(AApply: Boolean);
+procedure TResizeGrip.FinishDrag(AApply: Boolean);
 begin
   if not FDragging then
   begin
@@ -595,21 +595,21 @@ begin
   FDragPending := 0;
 end;
 
-procedure TSCResizeGrip.WMCaptureChanged(var AMsg: TMessage);
+procedure TResizeGrip.WMCaptureChanged(var AMsg: TMessage);
 begin
   inherited;
 
   CancelDrag;
 end;
 
-procedure TSCResizeGrip.CMCancelMode(var AMsg: TCMCancelMode);
+procedure TResizeGrip.CMCancelMode(var AMsg: TCMCancelMode);
 begin
   inherited;
 
   CancelDrag;
 end;
 
-procedure TSCResizeGrip.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TResizeGrip.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   var LThin := Height;
   if Align in [alLeft, alRight] then
@@ -634,7 +634,7 @@ begin
   end;
 end;
 
-procedure TSCResizeGrip.SetAlign(AValue: TAlign);
+procedure TResizeGrip.SetAlign(AValue: TAlign);
 begin
   inherited Align := AValue;
 
@@ -644,7 +644,7 @@ begin
     Cursor := crSizeNS;
 end;
 
-procedure TSCResizeGrip.ShowDragLine(AScreenPos: Integer);
+procedure TResizeGrip.ShowDragLine(AScreenPos: Integer);
 var
   LForm: TCustomForm;
   LRect: TRect;
@@ -727,7 +727,7 @@ begin
   end;
 end;
 
-procedure TSCResizeGrip.HideDragLine;
+procedure TResizeGrip.HideDragLine;
 begin
   if FDragLineWnd <> 0 then
   begin
@@ -736,7 +736,7 @@ begin
   end;
 end;
 
-procedure TSCResizeGrip.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TResizeGrip.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 상태 산정 — 드래그 > 일반 }
   var LState := ssNormal;
@@ -760,7 +760,7 @@ begin
   D2D.Clear(LBgCol);
 
   // 주의: 끄는 동안에도 색을 바꾸지 않는다 —끄는 자리는 드래그 선이 보여 준다.
-  //   TSCSplitter 의 선 하나짜리 경계와 같은 규칙이다.
+  //   TSplitter 의 선 하나짜리 경계와 같은 규칙이다.
   var LLineCol := Theme('splitter.line');
 
   // 선 굵기만큼 얇은 그립은 통째로 선이다 — 잡는 범위는 HitExtent 가 넓힌다.
@@ -794,7 +794,7 @@ begin
   end;
 end;
 
-procedure TSCResizeGrip.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TResizeGrip.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if (AButton = mbLeft) and (Parent <> nil) then
   begin
@@ -805,7 +805,7 @@ begin
   inherited;
 end;
 
-procedure TSCResizeGrip.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TResizeGrip.MouseMove(AShift: TShiftState; AX, AY: Integer);
 var
   LScreenPos, LDelta: Integer;
 begin
@@ -846,7 +846,7 @@ begin
   inherited;
 end;
 
-procedure TSCResizeGrip.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TResizeGrip.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if (AButton = mbLeft) and FDragging then
   begin

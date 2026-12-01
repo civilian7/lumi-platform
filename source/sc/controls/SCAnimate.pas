@@ -6,10 +6,10 @@
 ///   대상 프로퍼티는 이름으로 지정하며 <c>published</c> 여야 한다(RTTI 로 찾는다).</para>
 ///
 ///   <code>
-///   TSCAnimate.Byte_(Panel1, 'Opacity', 0, 200, ekOutCubic);      // 서서히 사라짐
-///   TSCAnimate.Color(Btn1, 'Color', clRed, 150);                  // 색 전환
-///   TSCAnimate.Int(Panel1, 'Height', 0, 250, ekInOutCubic);       // 접기
-///   TSCAnimate.Run(Self, 300, ekOutBack,                          // 직접 계산
+///   TAnimate.Byte_(Panel1, 'Opacity', 0, 200, ekOutCubic);      // 서서히 사라짐
+///   TAnimate.Color(Btn1, 'Color', clRed, 150);                  // 색 전환
+///   TAnimate.Int(Panel1, 'Height', 0, 250, ekInOutCubic);       // 접기
+///   TAnimate.Run(Self, 300, ekOutBack,                          // 직접 계산
 ///     procedure(AProgress: Single)
 ///     begin
 ///       FScale := SCLerpSingle(1.0, 1.2, AProgress);
@@ -44,8 +44,8 @@ resourcestring
   SAnimPropFloatNotFound = 'published 실수 프로퍼티를 찾지 못했습니다: %s.%s';
 
 type
-  /// <summary>순차 묶음의 한 단계. <see cref="TSCAnimate.Sequence"/> 참조.</summary>
-  TSCAnimSeqStep = record
+  /// <summary>순차 묶음의 한 단계. <see cref="TAnimate.Sequence"/> 참조.</summary>
+  TAnimSeqStep = record
     /// <summary>이 단계에 쓸 시간(밀리초).</summary>
     DurationMs: Integer;
     /// <summary>이 단계의 이징.</summary>
@@ -55,7 +55,7 @@ type
   end;
 
   /// <summary>프로퍼티 애니메이션 진입점(전부 클래스 메서드).</summary>
-  TSCAnimate = class
+  TAnimate = class
   private
     /// <summary>대상·프로퍼티가 쓸 만한지 확인한다. 아니면 False.</summary>
     class function  CheckProp(ATarget: TComponent; const APropName: string): Boolean; static;
@@ -155,7 +155,7 @@ type
     ///   <para>동시에 굴리려면(병렬) 그냥 <see cref="Run"/> 을 여러 번 부르면 된다 —
     ///   따로 묶는 함수를 두지 않았다.</para>
     /// </remarks>
-    class function Sequence(ATarget: TComponent; const ASteps: TArray<TSCAnimSeqStep>;
+    class function Sequence(ATarget: TComponent; const ASteps: TArray<TAnimSeqStep>;
       const AOnDone: TSCAnimDoneProc = nil): TArray<TSCAnimHandle>; static;
 
     /// <summary>대상에 걸린 애니메이션을 모두 취소합니다(현재 모습 유지).</summary>
@@ -182,7 +182,7 @@ uses
 
 type
   /// <summary>"어느 대상의 어느 프로퍼티"를 가리키는 열쇠.</summary>
-  TSCAnimPropKey = record
+  TAnimPropKey = record
     Target: TComponent;
     Prop: string;
   end;
@@ -198,9 +198,9 @@ begin
   Result := Format('%p|%s', [Pointer(ATarget), LowerCase(APropName)]);
 end;
 
-{$REGION 'TSCAnimate'}
+{$REGION 'TAnimate'}
 
-class function TSCAnimate.CheckProp(ATarget: TComponent; const APropName: string): Boolean;
+class function TAnimate.CheckProp(ATarget: TComponent; const APropName: string): Boolean;
 begin
   Result := False;
 
@@ -212,7 +212,7 @@ begin
   Result := IsPublishedProp(ATarget, APropName);
 end;
 
-class procedure TSCAnimate.CancelSame(ATarget: TComponent; const APropName: string);
+class procedure TAnimate.CancelSame(ATarget: TComponent; const APropName: string);
 begin
   if GActive = nil then
   begin
@@ -229,7 +229,7 @@ begin
   end;
 end;
 
-class procedure TSCAnimate.Register(ATarget: TComponent; const APropName: string;
+class procedure TAnimate.Register(ATarget: TComponent; const APropName: string;
   AHandle: TSCAnimHandle);
 begin
   if AHandle = 0 then
@@ -252,13 +252,13 @@ begin
   GActive.AddOrSetValue(MakeKey(ATarget, APropName), AHandle);
 end;
 
-class function TSCAnimate.Int(ATarget: TComponent; const APropName: string; ATo: Integer;
+class function TAnimate.Int(ATarget: TComponent; const APropName: string; ATo: Integer;
   ADurationMs: Integer; AEase: TSCEaseKind; const AOnDone: TSCAnimDoneProc): TSCAnimHandle;
 begin
   Result := Int(ATarget, APropName, ATo, ADurationMs, AEase, AOnDone, TSCAnimOptions.Default);
 end;
 
-class function TSCAnimate.Int(ATarget: TComponent; const APropName: string; ATo: Integer;
+class function TAnimate.Int(ATarget: TComponent; const APropName: string; ATo: Integer;
   ADurationMs: Integer; AEase: TSCEaseKind; const AOnDone: TSCAnimDoneProc;
   const AOptions: TSCAnimOptions): TSCAnimHandle;
 begin
@@ -285,14 +285,14 @@ begin
   Register(ATarget, APropName, Result);
 end;
 
-class function TSCAnimate.Byte_(ATarget: TComponent; const APropName: string;
+class function TAnimate.Byte_(ATarget: TComponent; const APropName: string;
   ATo: System.Byte; ADurationMs: Integer; AEase: TSCEaseKind;
   const AOnDone: TSCAnimDoneProc): TSCAnimHandle;
 begin
   Result := Byte_(ATarget, APropName, ATo, ADurationMs, AEase, AOnDone, TSCAnimOptions.Default);
 end;
 
-class function TSCAnimate.Byte_(ATarget: TComponent; const APropName: string;
+class function TAnimate.Byte_(ATarget: TComponent; const APropName: string;
   ATo: System.Byte; ADurationMs: Integer; AEase: TSCEaseKind;
   const AOnDone: TSCAnimDoneProc; const AOptions: TSCAnimOptions): TSCAnimHandle;
 begin
@@ -318,13 +318,13 @@ begin
   Register(ATarget, APropName, Result);
 end;
 
-class function TSCAnimate.Color(ATarget: TComponent; const APropName: string; ATo: TColor;
+class function TAnimate.Color(ATarget: TComponent; const APropName: string; ATo: TColor;
   ADurationMs: Integer; AEase: TSCEaseKind; const AOnDone: TSCAnimDoneProc): TSCAnimHandle;
 begin
   Result := Color(ATarget, APropName, ATo, ADurationMs, AEase, AOnDone, TSCAnimOptions.Default);
 end;
 
-class function TSCAnimate.Color(ATarget: TComponent; const APropName: string; ATo: TColor;
+class function TAnimate.Color(ATarget: TComponent; const APropName: string; ATo: TColor;
   ADurationMs: Integer; AEase: TSCEaseKind; const AOnDone: TSCAnimDoneProc;
   const AOptions: TSCAnimOptions): TSCAnimHandle;
 begin
@@ -350,13 +350,13 @@ begin
   Register(ATarget, APropName, Result);
 end;
 
-class function TSCAnimate.Float(ATarget: TComponent; const APropName: string; ATo: Single;
+class function TAnimate.Float(ATarget: TComponent; const APropName: string; ATo: Single;
   ADurationMs: Integer; AEase: TSCEaseKind; const AOnDone: TSCAnimDoneProc): TSCAnimHandle;
 begin
   Result := Float(ATarget, APropName, ATo, ADurationMs, AEase, AOnDone, TSCAnimOptions.Default);
 end;
 
-class function TSCAnimate.Float(ATarget: TComponent; const APropName: string; ATo: Single;
+class function TAnimate.Float(ATarget: TComponent; const APropName: string; ATo: Single;
   ADurationMs: Integer; AEase: TSCEaseKind; const AOnDone: TSCAnimDoneProc;
   const AOptions: TSCAnimOptions): TSCAnimHandle;
 begin
@@ -382,21 +382,21 @@ begin
   Register(ATarget, APropName, Result);
 end;
 
-class function TSCAnimate.Run(ATarget: TComponent; ADurationMs: Integer; AEase: TSCEaseKind;
+class function TAnimate.Run(ATarget: TComponent; ADurationMs: Integer; AEase: TSCEaseKind;
   const AOnStep: TSCAnimStepProc; const AOnDone: TSCAnimDoneProc;
   ADelayMs: Integer): TSCAnimHandle;
 begin
   Result := TSCAnimEngine.Start(ATarget, ADurationMs, AEase, AOnStep, AOnDone, ADelayMs);
 end;
 
-class function TSCAnimate.Run(ATarget: TComponent; ADurationMs: Integer; AEase: TSCEaseKind;
+class function TAnimate.Run(ATarget: TComponent; ADurationMs: Integer; AEase: TSCEaseKind;
   const AOnStep: TSCAnimStepProc; const AOnDone: TSCAnimDoneProc;
   const AOptions: TSCAnimOptions): TSCAnimHandle;
 begin
   Result := TSCAnimEngine.Start(ATarget, ADurationMs, AEase, AOnStep, AOnDone, AOptions);
 end;
 
-class function TSCAnimate.Sequence(ATarget: TComponent; const ASteps: TArray<TSCAnimSeqStep>;
+class function TAnimate.Sequence(ATarget: TComponent; const ASteps: TArray<TAnimSeqStep>;
   const AOnDone: TSCAnimDoneProc): TArray<TSCAnimHandle>;
 var
   LDone: TSCAnimDoneProc;
@@ -432,17 +432,17 @@ begin
   end;
 end;
 
-class procedure TSCAnimate.Stop(ATarget: TComponent);
+class procedure TAnimate.Stop(ATarget: TComponent);
 begin
   TSCAnimEngine.CancelFor(ATarget);
 end;
 
-class procedure TSCAnimate.Finish(ATarget: TComponent);
+class procedure TAnimate.Finish(ATarget: TComponent);
 begin
   TSCAnimEngine.FinishFor(ATarget);
 end;
 
-class function TSCAnimate.IsAnimating(ATarget: TComponent): Boolean;
+class function TAnimate.IsAnimating(ATarget: TComponent): Boolean;
 begin
   Result := TSCAnimEngine.IsAnimating(ATarget);
 end;

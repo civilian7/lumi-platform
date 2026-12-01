@@ -2,7 +2,7 @@
 ///   D2D 물결 진행바 — 채워진 부분의 경계가 사인파로 출렁이는 진행 표시 컨트롤.
 /// </summary>
 /// <remarks>
-///   막대·캡슐·분절·링은 <c>TSCProgressBar</c>(<c>SCRangeControls</c>)에 있다. 파형 전용
+///   막대·캡슐·분절·링은 <c>TProgressBar</c>(<c>SCRangeControls</c>)에 있다. 파형 전용
 ///   프로퍼티가 10여 개라 그쪽 <c>Kind</c> 에 얹으면 다른 모양에서 전부 죽은 프로퍼티가
 ///   되므로 별도 컨트롤로 둔다.
 /// </remarks>
@@ -27,7 +27,7 @@ uses
 
 type
   /// <summary>물결이 차오르는 방향.</summary>
-  TSCWaveDirection = (
+  TWaveDirection = (
     /// <summary>아래에서 위로(기본). 물이 차오르는 모양.</summary>
     wdBottomToTop,
     /// <summary>위에서 아래로. 빠져나가는 모양.</summary>
@@ -47,7 +47,7 @@ type
   ///   필요하면 <see cref="Stop"/> 을 부르세요 — 파형은 그대로 남고 타이머만 멈춥니다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCWaveProgressBar = class(TSCCustomControl, ISCAccessible)
+  TWaveProgressBar = class(TSCCustomControl, ISCAccessible)
   private
     FAmplitude: Integer;
     FAnimated: Boolean;
@@ -55,7 +55,7 @@ type
     FBorderColor: TColor;
     FBorderWidth: Integer;
     FCornerRadius: Integer;
-    FDirection: TSCWaveDirection;
+    FDirection: TWaveDirection;
     FFrequency: Single;
     FMax: Integer;
     FMin: Integer;
@@ -89,7 +89,7 @@ type
     procedure SetBorderColor(AValue: TColor);
     procedure SetBorderWidth(AValue: Integer);
     procedure SetCornerRadius(AValue: Integer);
-    procedure SetDirection(AValue: TSCWaveDirection);
+    procedure SetDirection(AValue: TWaveDirection);
     procedure SetFrequency(AValue: Single);
     procedure SetMax(AValue: Integer);
     procedure SetMin(AValue: Integer);
@@ -119,7 +119,7 @@ type
     ///   컴파일러도 디자이너도 잡지 못하고, 폼을 열어 보면 <b>값이 저장한 것과 다르다</b>.
     /// </remarks>
     procedure Loaded; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure ThemeChanged; override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -179,7 +179,7 @@ type
     { ---- 방향·파형 ---- }
 
     /// <summary>물결이 차오르는 방향.</summary>
-    property Direction: TSCWaveDirection read FDirection write SetDirection default wdBottomToTop;
+    property Direction: TWaveDirection read FDirection write SetDirection default wdBottomToTop;
     /// <summary>
     ///   파고(96DPI 기준 px). 경계가 이 값만큼 위아래로 출렁입니다.
     /// </summary>
@@ -262,19 +262,19 @@ uses
   SCTheme;
 {$ENDREGION}
 
-{$REGION 'TSCWaveProgressBar'}
+{$REGION 'TWaveProgressBar'}
 
-function TSCWaveProgressBar.IsWavePhase2Stored: Boolean;
+function TWaveProgressBar.IsWavePhase2Stored: Boolean;
 begin
   Result := Abs(FWavePhase2 - 0.55) > 1E-6;
 end;
 
-function TSCWaveProgressBar.IsFrequencyStored: Boolean;
+function TWaveProgressBar.IsFrequencyStored: Boolean;
 begin
   Result := Abs(FFrequency - 1.5) > 1E-6;
 end;
 
-constructor TSCWaveProgressBar.Create(AOwner: TComponent);
+constructor TWaveProgressBar.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -307,19 +307,19 @@ begin
   FTextColor := clNone;
 end;
 
-procedure TSCWaveProgressBar.CreateWnd;
+procedure TWaveProgressBar.CreateWnd;
 begin
   inherited;
   UpdateWaveTimer;
 end;
 
-procedure TSCWaveProgressBar.DestroyWnd;
+procedure TWaveProgressBar.DestroyWnd;
 begin
   KillTimer(Handle, TIMER_ID);
   inherited;
 end;
 
-procedure TSCWaveProgressBar.DrawWave(const ARect: TRect; AFraction, APhase: Single;
+procedure TWaveProgressBar.DrawWave(const ARect: TRect; AFraction, APhase: Single;
   const AColor: TSCColor);
 begin
   if (ARect.Width <= 0) or (ARect.Height <= 0) then
@@ -442,7 +442,7 @@ begin
   D2D.FillPath(AColor);
 end;
 
-procedure TSCWaveProgressBar.Loaded;
+procedure TWaveProgressBar.Loaded;
 begin
   inherited;
 
@@ -455,7 +455,7 @@ begin
   Invalidate;
 end;
 
-function TSCWaveProgressBar.Fraction: Single;
+function TWaveProgressBar.Fraction: Single;
 begin
   var LRange := FMax - FMin;
   if LRange <= 0 then
@@ -466,7 +466,7 @@ begin
   Result := EnsureRange((FPosition - FMin) / LRange, 0.0, 1.0);
 end;
 
-procedure TSCWaveProgressBar.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TWaveProgressBar.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 둥근 모서리 바깥을 부모색으로 먼저 덮는다 — 안 덮으면 네 귀퉁이에 직전 내용이 남는다. }
   D2D.Clear(ParentBgColor);
@@ -536,19 +536,19 @@ begin
   end;
 end;
 
-function TSCWaveProgressBar.PercentText: string;
+function TWaveProgressBar.PercentText: string;
 begin
   Result := Format('%d%%', [Round(Fraction * 100)]);
 end;
 
-procedure TSCWaveProgressBar.Reset;
+procedure TWaveProgressBar.Reset;
 begin
   FPhase := 0;
   Position := FMin;
   Invalidate;
 end;
 
-procedure TSCWaveProgressBar.ResolveColors(out ABack, ABorder, AWave, AWave2, AText: TColor);
+procedure TWaveProgressBar.ResolveColors(out ABack, ABorder, AWave, AWave2, AText: TColor);
 begin
   var LState := ssNormal;
   if not Enabled then
@@ -576,7 +576,7 @@ begin
     SCResolveColor(LStyle.BorderColor, Theme('border'), ABorder);
   end;
 
-  { 진행분은 "달성됨" 의미라 TSCProgressBar 와 같은 ssChecked 부분 스타일에 매핑한다. }
+  { 진행분은 "달성됨" 의미라 TProgressBar 와 같은 ssChecked 부분 스타일에 매핑한다. }
   if FWaveColor <> clNone then
   begin
     AWave := FWaveColor;
@@ -605,7 +605,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetAmplitude(AValue: Integer);
+procedure TWaveProgressBar.SetAmplitude(AValue: Integer);
 begin
   AValue := System.Math.Max(0, AValue);
   if FAmplitude <> AValue then
@@ -615,7 +615,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetAnimated(AValue: Boolean);
+procedure TWaveProgressBar.SetAnimated(AValue: Boolean);
 begin
   if FAnimated <> AValue then
   begin
@@ -625,7 +625,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetBackColor(AValue: TColor);
+procedure TWaveProgressBar.SetBackColor(AValue: TColor);
 begin
   if FBackColor <> AValue then
   begin
@@ -634,7 +634,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetBorderColor(AValue: TColor);
+procedure TWaveProgressBar.SetBorderColor(AValue: TColor);
 begin
   if FBorderColor <> AValue then
   begin
@@ -643,7 +643,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetBorderWidth(AValue: Integer);
+procedure TWaveProgressBar.SetBorderWidth(AValue: Integer);
 begin
   AValue := System.Math.Max(0, AValue);
   if FBorderWidth <> AValue then
@@ -653,7 +653,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetCornerRadius(AValue: Integer);
+procedure TWaveProgressBar.SetCornerRadius(AValue: Integer);
 begin
   AValue := System.Math.Max(0, AValue);
   if FCornerRadius <> AValue then
@@ -663,7 +663,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetDirection(AValue: TSCWaveDirection);
+procedure TWaveProgressBar.SetDirection(AValue: TWaveDirection);
 begin
   if FDirection <> AValue then
   begin
@@ -672,7 +672,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetFrequency(AValue: Single);
+procedure TWaveProgressBar.SetFrequency(AValue: Single);
 begin
   AValue := EnsureRange(AValue, 0.1, 20.0);
   if not SameValue(FFrequency, AValue) then
@@ -682,7 +682,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetMax(AValue: Integer);
+procedure TWaveProgressBar.SetMax(AValue: Integer);
 begin
   { 로드 중에는 자르지 않는다 — Loaded 가 마지막에 한 번에 맞춘다. }
   if not (csLoading in ComponentState) and (AValue < FMin) then
@@ -702,7 +702,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetMin(AValue: Integer);
+procedure TWaveProgressBar.SetMin(AValue: Integer);
 begin
   if not (csLoading in ComponentState) and (AValue > FMax) then
   begin
@@ -721,7 +721,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetPosition(AValue: Integer);
+procedure TWaveProgressBar.SetPosition(AValue: Integer);
 begin
   if not (csLoading in ComponentState) then
   begin
@@ -742,7 +742,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCWaveProgressBar.SetSampleStep(AValue: Integer);
+procedure TWaveProgressBar.SetSampleStep(AValue: Integer);
 begin
   AValue := EnsureRange(AValue, 1, 64);
   if FSampleStep <> AValue then
@@ -752,7 +752,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetShowText(AValue: Boolean);
+procedure TWaveProgressBar.SetShowText(AValue: Boolean);
 begin
   if FShowText <> AValue then
   begin
@@ -761,7 +761,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetSpeed(AValue: Integer);
+procedure TWaveProgressBar.SetSpeed(AValue: Integer);
 begin
   AValue := System.Math.Max(1, AValue);
   if FSpeed <> AValue then
@@ -771,7 +771,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetTextColor(AValue: TColor);
+procedure TWaveProgressBar.SetTextColor(AValue: TColor);
 begin
   if FTextColor <> AValue then
   begin
@@ -780,7 +780,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetWaveAlpha(AValue: Byte);
+procedure TWaveProgressBar.SetWaveAlpha(AValue: Byte);
 begin
   if FWaveAlpha <> AValue then
   begin
@@ -789,7 +789,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetWaveAlpha2(AValue: Byte);
+procedure TWaveProgressBar.SetWaveAlpha2(AValue: Byte);
 begin
   if FWaveAlpha2 <> AValue then
   begin
@@ -798,7 +798,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetWaveColor(AValue: TColor);
+procedure TWaveProgressBar.SetWaveColor(AValue: TColor);
 begin
   if FWaveColor <> AValue then
   begin
@@ -807,7 +807,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetWaveColor2(AValue: TColor);
+procedure TWaveProgressBar.SetWaveColor2(AValue: TColor);
 begin
   if FWaveColor2 <> AValue then
   begin
@@ -816,7 +816,7 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.SetWavePhase2(AValue: Single);
+procedure TWaveProgressBar.SetWavePhase2(AValue: Single);
 begin
   if not SameValue(FWavePhase2, AValue) then
   begin
@@ -825,29 +825,29 @@ begin
   end;
 end;
 
-procedure TSCWaveProgressBar.Start;
+procedure TWaveProgressBar.Start;
 begin
   Animated := True;
 end;
 
-procedure TSCWaveProgressBar.Stop;
+procedure TWaveProgressBar.Stop;
 begin
   Animated := False;
 end;
 
-procedure TSCWaveProgressBar.ThemeChanged;
+procedure TWaveProgressBar.ThemeChanged;
 begin
   Invalidate;
 end;
 
-procedure TSCWaveProgressBar.CMShowingChanged(var AMsg: TMessage);
+procedure TWaveProgressBar.CMShowingChanged(var AMsg: TMessage);
 begin
   inherited;
 
   UpdateWaveTimer;
 end;
 
-procedure TSCWaveProgressBar.UpdateWaveTimer;
+procedure TWaveProgressBar.UpdateWaveTimer;
 begin
   if not HandleAllocated then
   begin
@@ -866,7 +866,7 @@ begin
   end;
 end;
 
-function TSCWaveProgressBar.WaveOffset(AT, ALength, AAmplitude, APhase: Single): Single;
+function TWaveProgressBar.WaveOffset(AT, ALength, AAmplitude, APhase: Single): Single;
 begin
   if (ALength <= 0) or (AAmplitude <= 0) then
   begin
@@ -876,7 +876,7 @@ begin
   Result := AAmplitude * Sin(2 * Pi * (FFrequency * AT / ALength + APhase));
 end;
 
-procedure TSCWaveProgressBar.WMTimer(var AMsg: TWMTimer);
+procedure TWaveProgressBar.WMTimer(var AMsg: TWMTimer);
 begin
   if AMsg.TimerID <> TIMER_ID then
   begin
@@ -893,12 +893,12 @@ begin
   Invalidate;
 end;
 
-function TSCWaveProgressBar.UIARole: TSCUIARole;
+function TWaveProgressBar.UIARole: TSCUIARole;
 begin
   Result := urProgressBar;
 end;
 
-function TSCWaveProgressBar.UIAName: string;
+function TWaveProgressBar.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -907,83 +907,83 @@ begin
   end;
 end;
 
-function TSCWaveProgressBar.UIAValue: string;
+function TWaveProgressBar.UIAValue: string;
 begin
   // Value 패턴 미지원(RangeValue 만 지원) — 무해.
   Result := '';
 end;
 
-function TSCWaveProgressBar.UIAPatterns: TSCUIAPatterns;
+function TWaveProgressBar.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upRangeValue];
 end;
 
-function TSCWaveProgressBar.UIAEnabled: Boolean;
+function TWaveProgressBar.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCWaveProgressBar.UIAInvoke;
+procedure TWaveProgressBar.UIAInvoke;
 begin
   // 진행바는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCWaveProgressBar.UIAToggleState: TSCUIAToggle;
+function TWaveProgressBar.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCWaveProgressBar.UIAToggle;
+procedure TWaveProgressBar.UIAToggle;
 begin
   // 진행바는 Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCWaveProgressBar.UIAReadOnly: Boolean;
+function TWaveProgressBar.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCWaveProgressBar.UIASetValue(const AValue: string);
+procedure TWaveProgressBar.UIASetValue(const AValue: string);
 begin
   // 진행바는 Value 패턴 미지원 — 무동작.
 end;
 
-function TSCWaveProgressBar.UIAElements: TSCUIAElements;
+function TWaveProgressBar.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCWaveProgressBar.UIAElementInvoke(const AId: Integer);
+procedure TWaveProgressBar.UIAElementInvoke(const AId: Integer);
 begin
   // 단일요소 — 내부 요소 없음.
 end;
 
-procedure TSCWaveProgressBar.UIAElementSelect(const AId: Integer);
+procedure TWaveProgressBar.UIAElementSelect(const AId: Integer);
 begin
   // 단일요소 — 내부 요소 없음.
 end;
 
-procedure TSCWaveProgressBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TWaveProgressBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCWaveProgressBar.UIASelected: Boolean;
+function TWaveProgressBar.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCWaveProgressBar.UIASelectSelf;
+procedure TWaveProgressBar.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCWaveProgressBar.UIAElementToggle(const AId: Integer);
+procedure TWaveProgressBar.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCWaveProgressBar.UIARange: TSCUIARange;
+function TWaveProgressBar.UIARange: TSCUIARange;
 begin
   // 진행바는 사용자가 값을 바꿀 수 없는 읽기 전용 RangeValue.
   Result.Value := FPosition;
@@ -1001,17 +1001,17 @@ begin
   Result.ReadOnly := True;
 end;
 
-procedure TSCWaveProgressBar.UIARangeSetValue(const AValue: Double);
+procedure TWaveProgressBar.UIARangeSetValue(const AValue: Double);
 begin
   // 진행바는 읽기 전용 — 값 변경 무동작.
 end;
 
-function TSCWaveProgressBar.UIAExpanded: Boolean;
+function TWaveProgressBar.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCWaveProgressBar.UIAExpandSelf(const AExpand: Boolean);
+procedure TWaveProgressBar.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

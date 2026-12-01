@@ -33,14 +33,14 @@ type
   /// <summary>
   ///   암호 입력 다이얼로그
   /// </summary>
-  TSCPasswordDialog = class(TSCDialog)
+  TPasswordDialog = class(TDialog)
   private
     FBtnCancel: TSCButton;
     FBtnOK: TSCButton;
-    FEdtConfirm: TSCPasswordEdit;
-    FEdtNewConfirm: TSCPasswordEdit;
-    FEdtNewPassword: TSCPasswordEdit;
-    FEdtPassword: TSCPasswordEdit;
+    FEdtConfirm: TPasswordEdit;
+    FEdtNewConfirm: TPasswordEdit;
+    FEdtNewPassword: TPasswordEdit;
+    FEdtPassword: TPasswordEdit;
     FLblDesc: TSCLabel;
     FMode: TPasswordMode;
     FPassword: string;
@@ -87,16 +87,16 @@ const
   ROW_GAP = 8;
   LABEL_HEIGHT = 18;
 
-{$REGION 'TSCPasswordDialog'}
+{$REGION 'TPasswordDialog'}
 
-class function TSCPasswordDialog.Execute(AMode: TPasswordMode; out APassword: string; out ANewPassword: string): Boolean;
+class function TPasswordDialog.Execute(AMode: TPasswordMode; out APassword: string; out ANewPassword: string): Boolean;
 var
-  LForm: TSCPasswordDialog;
+  LForm: TPasswordDialog;
 begin
   APassword := '';
   ANewPassword := '';
 
-  LForm := TSCPasswordDialog.CreateFor(AMode);
+  LForm := TPasswordDialog.CreateFor(AMode);
   try
     Result := LForm.ShowModal = mrOk;
 
@@ -110,7 +110,7 @@ begin
   end;
 end;
 
-constructor TSCPasswordDialog.CreateFor(AMode: TPasswordMode);
+constructor TPasswordDialog.CreateFor(AMode: TPasswordMode);
 begin
   inherited CreateNew(Application);
 
@@ -118,7 +118,7 @@ begin
   FMode := AMode;
 end;
 
-procedure TSCPasswordDialog.CreateControls;
+procedure TPasswordDialog.CreateControls;
 var
   LY: Integer;
   LLabel: TSCLabel;
@@ -160,7 +160,7 @@ begin
 
   Inc(LY, Sc(LABEL_HEIGHT));
 
-  FEdtPassword := TSCPasswordEdit.Create(Self);
+  FEdtPassword := TPasswordEdit.Create(Self);
   FEdtPassword.Parent := Self;
   FEdtPassword.Left := Sc(MARGIN);
   FEdtPassword.Top := LY;
@@ -183,7 +183,7 @@ begin
 
     Inc(LY, Sc(LABEL_HEIGHT));
 
-    FEdtConfirm := TSCPasswordEdit.Create(Self);
+    FEdtConfirm := TPasswordEdit.Create(Self);
     FEdtConfirm.Parent := Self;
     FEdtConfirm.Left := Sc(MARGIN);
     FEdtConfirm.Top := LY;
@@ -207,7 +207,7 @@ begin
 
     Inc(LY, Sc(LABEL_HEIGHT));
 
-    FEdtNewPassword := TSCPasswordEdit.Create(Self);
+    FEdtNewPassword := TPasswordEdit.Create(Self);
     FEdtNewPassword.Parent := Self;
     FEdtNewPassword.Left := Sc(MARGIN);
     FEdtNewPassword.Top := LY;
@@ -227,7 +227,7 @@ begin
 
     Inc(LY, Sc(LABEL_HEIGHT));
 
-    FEdtNewConfirm := TSCPasswordEdit.Create(Self);
+    FEdtNewConfirm := TPasswordEdit.Create(Self);
     FEdtNewConfirm.Parent := Self;
     FEdtNewConfirm.Left := Sc(MARGIN);
     FEdtNewConfirm.Top := LY;
@@ -282,12 +282,12 @@ begin
     ActiveControl := FEdtPassword;
 end;
 
-procedure TSCPasswordDialog.DoOK(Sender: TObject);
+procedure TPasswordDialog.DoOK(Sender: TObject);
 begin
   // Validate
   if FEdtPassword.Text = '' then
   begin
-    TSCMessageDialog.Warning(SLangDef('encrypt.empty', '암호를 입력하세요.'));
+    TMessageDialog.Warning(SLangDef('encrypt.empty', '암호를 입력하세요.'));
     FEdtPassword.SetFocus;
     Exit;
   end;
@@ -302,7 +302,7 @@ begin
     begin
       if FEdtPassword.Text <> FEdtConfirm.Text then
       begin
-        TSCMessageDialog.Warning(SLangDef('encrypt.mismatch', '암호가 일치하지 않습니다.'));
+        TMessageDialog.Warning(SLangDef('encrypt.mismatch', '암호가 일치하지 않습니다.'));
         FEdtConfirm.SetFocus;
         Exit;
       end;
@@ -314,14 +314,14 @@ begin
     begin
       if FEdtNewPassword.Text = '' then
       begin
-        TSCMessageDialog.Warning(SLangDef('encrypt.empty', '암호를 입력하세요.'));
+        TMessageDialog.Warning(SLangDef('encrypt.empty', '암호를 입력하세요.'));
         FEdtNewPassword.SetFocus;
         Exit;
       end;
 
       if FEdtNewPassword.Text <> FEdtNewConfirm.Text then
       begin
-        TSCMessageDialog.Warning(SLangDef('encrypt.mismatch', '암호가 일치하지 않습니다.'));
+        TMessageDialog.Warning(SLangDef('encrypt.mismatch', '암호가 일치하지 않습니다.'));
         FEdtNewConfirm.SetFocus;
         Exit;
       end;
@@ -334,7 +334,7 @@ begin
   ModalResult := mrOk;
 end;
 
-procedure TSCPasswordDialog.DoCancel(Sender: TObject);
+procedure TPasswordDialog.DoCancel(Sender: TObject);
 begin
   ModalResult := mrCancel;
 end;

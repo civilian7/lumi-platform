@@ -8,7 +8,7 @@
 ///
 ///   주의: <b>0 으로 나누면 오류 상태로 들어간다.</b> 예외를 던지지 않는다 — 계산기는 사용자가
 ///   실수하는 것이 정상인 물건이라, 오류마다 예외가 올라오면 앱이 그것을 삼키느라 바빠진다.
-///   <see cref="TSCCalcEngine.HasError"/> 로 묻고, 아무 숫자나 누르면 풀린다.
+///   <see cref="TCalcEngine.HasError"/> 로 묻고, 아무 숫자나 누르면 풀린다.
 /// </remarks>
 unit SCCalcEngine;
 
@@ -22,7 +22,7 @@ uses
 
 type
   /// <summary>계산기가 받는 입력.</summary>
-  TSCCalcKey = (
+  TCalcKey = (
     ckNone,
     ck0,
     ck1,
@@ -54,7 +54,7 @@ type
   );
 
   /// <summary>값을 어떤 수로 다룰지.</summary>
-  TSCCalcValueKind = (
+  TCalcValueKind = (
     /// <summary>부동소수(<c>Double</c>). 일반 수치 계산.</summary>
     cvkFloat,
     /// <summary>
@@ -64,7 +64,7 @@ type
   );
 
   /// <summary>계산에 쓰는 수의 종류를 화면에 표시할 때 쓰는 도우미.</summary>
-  TSCCalcValueKindHelper = record helper for TSCCalcValueKind
+  TCalcValueKindHelper = record helper for TCalcValueKind
     /// <summary><c>cvkCurrency</c>면 「통화」, 그 밖에는 「부동소수」를 돌려준다.</summary>
     function ToString: string;
   end;
@@ -72,28 +72,28 @@ type
   /// <summary>
   ///   계산기 상태 기계. <see cref="Press"/> 로 키를 넣고 <see cref="Display"/> 를 읽는다.
   /// </summary>
-  TSCCalcEngine = class
+  TCalcEngine = class
   private
     FEntry: string;
     FHasError: Boolean;
     FLastOperand: Double;
-    FLastOp: TSCCalcKey;
-    FPendingOp: TSCCalcKey;
+    FLastOp: TCalcKey;
+    FPendingOp: TCalcKey;
     FRepeatOperand: Double;
     FTyping: Boolean;
     FValue: Double;
-    FValueKind: TSCCalcValueKind;
+    FValueKind: TCalcValueKind;
 
     function  EntryValue: Double;
     /// <summary>지금 값을 화면 문자열로.</summary>
     function  Format(const AValue: Double): string;
     /// <summary>대기 중인 연산을 적용한다. 0 나눗셈이면 오류 상태로 들어간다.</summary>
     procedure ApplyPending(const AOperand: Double);
-    procedure PressDigit(AKey: TSCCalcKey);
-    procedure PressOperator(AKey: TSCCalcKey);
+    procedure PressDigit(AKey: TCalcKey);
+    procedure PressOperator(AKey: TCalcKey);
     procedure PressEquals;
     procedure SetValue(const AValue: Double);
-    procedure SetValueKind(const AValue: TSCCalcValueKind);
+    procedure SetValueKind(const AValue: TCalcValueKind);
     /// <summary>
     ///   통화 모드면 소수 넷째 자리로 맞춘다.
     /// </summary>
@@ -107,7 +107,7 @@ type
 
     /// <summary>키 하나를 넣습니다.</summary>
     /// <param name="AKey">누른 키.</param>
-    procedure Press(AKey: TSCCalcKey);
+    procedure Press(AKey: TCalcKey);
 
     /// <summary>
     ///   글자 하나를 키로 바꿔 넣습니다(키보드 입력용).
@@ -137,7 +137,7 @@ type
     /// <summary>
     ///   값을 어떤 수로 다룰지. 바꾸면 지금 값도 그 규칙으로 다시 맞춥니다.
     /// </summary>
-    property ValueKind: TSCCalcValueKind read FValueKind write SetValueKind;
+    property ValueKind: TCalcValueKind read FValueKind write SetValueKind;
   end;
 
 implementation
@@ -149,8 +149,8 @@ const
   /// <summary><c>Currency</c> 의 소수 자릿수 — 이 타입의 정의값이라 상수로 둔다.</summary>
   CURRENCY_DECIMALS = 4;
 
-{$REGION 'TSCCalcValueKindHelper'}
-function TSCCalcValueKindHelper.ToString: string;
+{$REGION 'TCalcValueKindHelper'}
+function TCalcValueKindHelper.ToString: string;
 begin
   case Self of
     cvkCurrency:
@@ -161,14 +161,14 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCCalcEngine'}
-constructor TSCCalcEngine.Create;
+{$REGION 'TCalcEngine'}
+constructor TCalcEngine.Create;
 begin
   inherited;
   Reset;
 end;
 
-procedure TSCCalcEngine.ApplyPending(const AOperand: Double);
+procedure TCalcEngine.ApplyPending(const AOperand: Double);
 begin
   case FPendingOp of
     ckAdd:
@@ -204,12 +204,12 @@ begin
   FPendingOp := ckNone;
 end;
 
-function TSCCalcEngine.EntryValue: Double;
+function TCalcEngine.EntryValue: Double;
 begin
   Result := StrToFloatDef(FEntry, 0, System.SysUtils.FormatSettings);
 end;
 
-function TSCCalcEngine.Format(const AValue: Double): string;
+function TCalcEngine.Format(const AValue: Double): string;
 begin
   if FValueKind = cvkCurrency then
   begin
@@ -220,7 +220,7 @@ begin
   Result := FloatToStrF(AValue, ffGeneral, DISPLAY_DIGITS, 0);
 end;
 
-function TSCCalcEngine.Snap(const AValue: Double): Double;
+function TCalcEngine.Snap(const AValue: Double): Double;
 begin
   if FValueKind <> cvkCurrency then
   begin
@@ -236,7 +236,7 @@ begin
   end;
 end;
 
-procedure TSCCalcEngine.Press(AKey: TSCCalcKey);
+procedure TCalcEngine.Press(AKey: TCalcKey);
 begin
   case AKey of
     ck0..ck9, ckDot:
@@ -317,13 +317,13 @@ begin
   end;
 end;
 
-function TSCCalcEngine.PressChar(ACh: Char): Boolean;
+function TCalcEngine.PressChar(ACh: Char): Boolean;
 begin
   Result := True;
 
   case ACh of
     '0'..'9':
-      Press(TSCCalcKey(Ord(ck0) + Ord(ACh) - Ord('0')));
+      Press(TCalcKey(Ord(ck0) + Ord(ACh) - Ord('0')));
 
     { 주의: 소수점은 '.' 와 ',' 를 모두 받는다 — 숫자 키패드가 지역 설정에 따라 ',' 를 낸다. }
     '.', ',':
@@ -357,7 +357,7 @@ begin
   end;
 end;
 
-procedure TSCCalcEngine.PressDigit(AKey: TSCCalcKey);
+procedure TCalcEngine.PressDigit(AKey: TCalcKey);
 begin
   { 오류 상태에서 숫자를 누르면 풀린다 — 다시 C 를 누르게 하지 않는다. }
   if FHasError then
@@ -402,7 +402,7 @@ begin
   FEntry := FEntry + LDigit;
 end;
 
-procedure TSCCalcEngine.PressEquals;
+procedure TCalcEngine.PressEquals;
 begin
   if FHasError then
   begin
@@ -438,7 +438,7 @@ begin
   FTyping := False;
 end;
 
-procedure TSCCalcEngine.PressOperator(AKey: TSCCalcKey);
+procedure TCalcEngine.PressOperator(AKey: TCalcKey);
 begin
   if FHasError then
   begin
@@ -476,7 +476,7 @@ begin
   FTyping := False;
 end;
 
-procedure TSCCalcEngine.Reset;
+procedure TCalcEngine.Reset;
 begin
   FEntry := '0';
   FHasError := False;
@@ -488,7 +488,7 @@ begin
   FValue := 0;
 end;
 
-procedure TSCCalcEngine.SetValue(const AValue: Double);
+procedure TCalcEngine.SetValue(const AValue: Double);
 begin
   FValue := Snap(AValue);
   FEntry := Format(FValue);
@@ -498,7 +498,7 @@ begin
   FLastOp := ckNone;
 end;
 
-procedure TSCCalcEngine.SetValueKind(const AValue: TSCCalcValueKind);
+procedure TCalcEngine.SetValueKind(const AValue: TCalcValueKind);
 begin
   if FValueKind = AValue then
   begin

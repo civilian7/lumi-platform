@@ -11,7 +11,7 @@
 ///   버튼 + 상태·종류·위치·설명 + 파일로 인쇄), 아래 왼쪽에 '인쇄 범위', 오른쪽에 '인쇄 매수'.
 ///   쓰던 사람이 다시 배우지 않아도 되게.</para>
 ///
-///   <para>주의: '속성' 은 프린터 드라이버 창이 아니라 <c>TSCPrinterSetupDialog</c>(자체 구현)를
+///   <para>주의: '속성' 은 프린터 드라이버 창이 아니라 <c>TPrinterSetupDialog</c>(자체 구현)를
 ///   엽니다. 드라이버 창은 우리가 칠할 수 없고, 용지·방향·양면·색상은 이미 그쪽이 다룹니다.</para>
 /// </remarks>
 unit SCPrintDialog;
@@ -28,7 +28,7 @@ uses
   SCComboBox,
   SCDialogFooter,
   SCEdit,
-  SCForm,       // TSCDialog — 자체 대화상자의 바탕
+  SCForm,       // TDialog — 자체 대화상자의 바탕
   SCLabels,
   SCPanel,
   SCTheme;      // cdCompact — 대화상자 밀도
@@ -46,7 +46,7 @@ type
   );
 
   /// <summary>인쇄 대화상자가 돌려주는 값.</summary>
-  TSCPrintResult = record
+  TPrintResult = record
     /// <summary>인쇄를 눌렀으면 True. 취소면 나머지 필드는 의미가 없습니다.</summary>
     Confirmed: Boolean;
     /// <summary><c>Printer.Printers</c> 안의 인덱스. -1 이면 고르지 못했습니다.</summary>
@@ -68,16 +68,16 @@ type
   end;
 
   /// <summary>테마를 따르는 인쇄 대화상자.</summary>
-  TSCPrintDialog = class(TSCDialog)
+  TPrintDialog = class(TDialog)
   private
     FBtnProps: TSCButton;
     FChkCollate: TSCCheckBox;
     FChkToFile: TSCCheckBox;
-    FCmbPrinter: TSCComboBox;
+    FCmbPrinter: TComboBox;
     FEdtCopies: TSCEdit;
     FEdtFrom: TSCEdit;
     FEdtTo: TSCEdit;
-    FFooter: TSCDialogFooter;
+    FFooter: TDialogFooter;
     FGrpCopies: TSCGroupBox;
     FGrpPrinter: TSCGroupBox;
     FGrpRange: TSCGroupBox;
@@ -91,13 +91,13 @@ type
 
     FHasSelection: Boolean;
     FMaxPage: Integer;
-    FResult: TSCPrintResult;
+    FResult: TPrintResult;
 
     procedure BuildContent;
     /// <summary>고른 프린터의 상태·종류·위치·설명을 스풀러에서 읽어 채운다.</summary>
     procedure UpdatePrinterInfo;
     procedure CollectResult;
-    procedure DoFooterClick(AButton: TSCDialogButton);
+    procedure DoFooterClick(AButton: TDialogButton);
     procedure DoPrinterChange(ASender: TObject);
     procedure DoPropsClick(ASender: TObject);
     /// <summary>페이지 칸을 만지면 '페이지 지정' 이 저절로 켜진다(윈도우와 같은 동작).</summary>
@@ -115,7 +115,7 @@ type
     /// </param>
     /// <returns>사용자가 고른 값. 취소하면 <c>Confirmed = False</c>.</returns>
     class function Execute(AMaxPage: Integer = 0;
-      AHasSelection: Boolean = False): TSCPrintResult; static;
+      AHasSelection: Boolean = False): TPrintResult; static;
   end;
 
 /// <summary>인쇄 대화상자를 띄워 어느 프린터로, 어떤 범위·매수로 보낼지 확인합니다.</summary>
@@ -124,9 +124,9 @@ type
 /// <returns>인쇄를 누르면 <c>True</c>, 취소하면 <c>False</c>.</returns>
 /// <remarks>
 ///   고른 프린터를 <c>Vcl.Printers.Printer</c> 에 반영한 뒤 돌아온다 —
-///   <c>TSCPrintJob.Print</c> 가 인쇄를 시작하기 전에 부른다.
+///   <c>TPrintJob.Print</c> 가 인쇄를 시작하기 전에 부른다.
 /// </remarks>
-function SCPrintConfirmPrinter(AMaxPage: Integer; out AResult: TSCPrintResult): Boolean;
+function SCPrintConfirmPrinter(AMaxPage: Integer; out AResult: TPrintResult): Boolean;
 
 implementation
 
@@ -161,14 +161,14 @@ const
   CGRP_BOT_H    = 118;   // 아래 두 그룹의 높이(3줄 + 여백)
   CGRP_PRN_H    = 160;   // 프린터 묶음 높이(콤보 + 정보 4줄)
 
-{$REGION 'TSCPrintDialog'}
+{$REGION 'TPrintDialog'}
 
-procedure TSCPrintDialog.InitializeNewForm;
+procedure TPrintDialog.InitializeNewForm;
 begin
   inherited;
 
   { 주의: 프린터 설정 대화상자와 같은 이유로 compact — cdNormal 은 콤보·에디트 글자를
-    라벨보다 크게 만든다(TSCPrinterSetupDialog.InitializeNewForm 주석 참조). }
+    라벨보다 크게 만든다(TPrinterSetupDialog.InitializeNewForm 주석 참조). }
   Density := cdCompact;
 
   ClientWidth := CDLG_W;
@@ -177,7 +177,7 @@ end;
 
 { 주의: 화면은 여기서 짓는다 — <c>InitializeNewForm</c> 은 배율이 확정되기 전이다(그때 핸들이
   생기면 <c>CurrentPPI</c> 와 실제 스케일이 어긋난다). 여기서는 <c>Sc()</c> 가 정확하다. }
-procedure TSCPrintDialog.CreateControls;
+procedure TPrintDialog.CreateControls;
 begin
   inherited;
 
@@ -189,7 +189,7 @@ begin
   UpdatePrinterInfo;
 end;
 
-procedure TSCPrintDialog.BuildContent;
+procedure TPrintDialog.BuildContent;
 var
   LBody: TSCPanel;
 
@@ -237,7 +237,7 @@ begin
   FBtnProps.SetBounds(Sc(CGRP_PAD + LInnerW - LPropsW), Sc(LY), Sc(LPropsW), Sc(CCTRL_H));
   FBtnProps.OnClick := DoPropsClick;
 
-  FCmbPrinter := TSCComboBox.Create(FGrpPrinter);
+  FCmbPrinter := TComboBox.Create(FGrpPrinter);
   FCmbPrinter.Parent := FGrpPrinter;
   FCmbPrinter.SetBounds(Sc(CGRP_PAD + CLBL_W), Sc(LY), Sc(LInnerW - CLBL_W - LPropsW - 8), Sc(CCTRL_H));
   FCmbPrinter.OnChange := DoPrinterChange;
@@ -348,11 +348,11 @@ begin
   FChkCollate.SetBounds(Sc(CGRP_PAD), Sc(CGRP_TOP + CGRP_ROW * 2), Sc(CGRP_COPIES_W - CGRP_PAD * 2), Sc(22));
   FChkCollate.Checked := True;
 
-  FFooter := TSCDialogFooter.Create(Self, [dbOK, dbCancel]);
+  FFooter := TDialogFooter.Create(Self, [dbOK, dbCancel]);
   FFooter.OnClick := DoFooterClick;
 end;
 
-procedure TSCPrintDialog.LoadPrinters;
+procedure TPrintDialog.LoadPrinters;
 begin
   FCmbPrinter.ClearItems;
 
@@ -377,7 +377,7 @@ begin
   end;
 end;
 
-procedure TSCPrintDialog.UpdatePrinterInfo;
+procedure TPrintDialog.UpdatePrinterInfo;
 begin
   FLblStatus.Caption := '';
   FLblType.Caption := '';
@@ -499,7 +499,7 @@ begin
   end;
 end;
 
-procedure SCApplyPrinterSetup(const ASetup: TSCPrinterSetupResult);
+procedure SCApplyPrinterSetup(const ASetup: TPrinterSetupResult);
 begin
   if Printer.Printers.Count = 0 then
   begin
@@ -539,17 +539,17 @@ begin
   Printer.SetPrinter(LDevice, LDriver, LPort, LMode);
 end;
 
-procedure TSCPrintDialog.DoPrinterChange(ASender: TObject);
+procedure TPrintDialog.DoPrinterChange(ASender: TObject);
 begin
   UpdatePrinterInfo;
 end;
 
-procedure TSCPrintDialog.DoPropsClick(ASender: TObject);
+procedure TPrintDialog.DoPropsClick(ASender: TObject);
 begin
   { 주의: 드라이버 창이 아니라 자체 프린터 설정을 연다 — 용지·방향·양면·색상은 그쪽이 다루고,
     드라이버 창은 우리가 칠할 수 없다. }
   { 주의: 고른 용지·방향을 프린터에 반영한다 — 설정 창은 고른 값을 저장만 해서, 「가로」 를 골라도 세로로 나갔다. }
-  var LSetup := TSCPrinterSetupDialog.Execute;
+  var LSetup := TPrinterSetupDialog.Execute;
   if LSetup.Confirmed then
   begin
     SCApplyPrinterSetup(LSetup);
@@ -557,7 +557,7 @@ begin
   end;
 end;
 
-procedure TSCPrintDialog.DoPageEditChange(ASender: TObject);
+procedure TPrintDialog.DoPageEditChange(ASender: TObject);
 begin
   { 페이지 칸에 손을 대면 '페이지 지정' 을 켜 준다 — 숫자를 고쳐 놓고 왜 전부 나오냐고
     묻게 되는 자리다(윈도우 인쇄 창도 같게 동작한다). }
@@ -567,9 +567,9 @@ begin
   end;
 end;
 
-procedure TSCPrintDialog.CollectResult;
+procedure TPrintDialog.CollectResult;
 begin
-  FResult := Default(TSCPrintResult);
+  FResult := Default(TPrintResult);
   FResult.Confirmed := True;
   FResult.PrinterIndex := FCmbPrinter.ItemIndex;
   if FResult.PrinterIndex >= 0 then
@@ -619,7 +619,7 @@ begin
   end;
 end;
 
-procedure TSCPrintDialog.DoFooterClick(AButton: TSCDialogButton);
+procedure TPrintDialog.DoFooterClick(AButton: TDialogButton);
 begin
   case AButton of
     dbOK:
@@ -635,13 +635,13 @@ begin
   end;
 end;
 
-class function TSCPrintDialog.Execute(AMaxPage: Integer;
-  AHasSelection: Boolean): TSCPrintResult;
+class function TPrintDialog.Execute(AMaxPage: Integer;
+  AHasSelection: Boolean): TPrintResult;
 begin
-  Result := Default(TSCPrintResult);
+  Result := Default(TPrintResult);
   Result.PrinterIndex := -1;
 
-  var LDlg := TSCPrintDialog.CreateNew(Application);
+  var LDlg := TPrintDialog.CreateNew(Application);
   try
     LDlg.FMaxPage := AMaxPage;
     LDlg.FHasSelection := AHasSelection;
@@ -666,11 +666,11 @@ end;
 
 {$ENDREGION}
 
-{ 주의: 인쇄 잡(TSCPrintJob.Print)이 인쇄 직전에 부른다. 고른 프린터를 여기서 Printer 에
+{ 주의: 인쇄 잡(TPrintJob.Print)이 인쇄 직전에 부른다. 고른 프린터를 여기서 Printer 에
   반영한다 — 대화상자는 고른 값을 돌려줄 뿐 프린터를 바꾸지 않는다. }
-function SCPrintConfirmPrinter(AMaxPage: Integer; out AResult: TSCPrintResult): Boolean;
+function SCPrintConfirmPrinter(AMaxPage: Integer; out AResult: TPrintResult): Boolean;
 begin
-  var LResult := TSCPrintDialog.Execute(AMaxPage);
+  var LResult := TPrintDialog.Execute(AMaxPage);
   AResult := LResult;
   Result := LResult.Confirmed;
 

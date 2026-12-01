@@ -33,24 +33,24 @@ uses
 
 type
   /// <summary>검색어 하나를 전달하는 이벤트.</summary>
-  TSCSearchTextEvent = procedure(ASender: TObject; const AText: string) of object;
+  TSearchTextEvent = procedure(ASender: TObject; const AText: string) of object;
 
   /// <summary>입력한 접두어에 맞는 후보를 <paramref name="AItems"/> 에 채워 넣는 이벤트.</summary>
-  TSCSearchSuggestEvent = procedure(ASender: TObject; const APrefix: string;
+  TSearchSuggestEvent = procedure(ASender: TObject; const APrefix: string;
     AItems: TStrings) of object;
 
-  /// <summary><see cref="TSCSearchTextEvent"/> 와 같은 인자의 익명 메서드 — <see cref="SCEvent"/> 로 건다.</summary>
-  TSCSearchTextProc = reference to procedure(ASender: TObject; const AText: string);
+  /// <summary><see cref="TSearchTextEvent"/> 와 같은 인자의 익명 메서드 — <see cref="SCEvent"/> 로 건다.</summary>
+  TSearchTextProc = reference to procedure(ASender: TObject; const AText: string);
 
-  /// <summary><see cref="TSCSearchSuggestEvent"/> 와 같은 인자의 익명 메서드 — <see cref="SCEvent"/> 로 건다.</summary>
-  TSCSearchSuggestProc = reference to procedure(ASender: TObject; const APrefix: string;
+  /// <summary><see cref="TSearchSuggestEvent"/> 와 같은 인자의 익명 메서드 — <see cref="SCEvent"/> 로 건다.</summary>
+  TSearchSuggestProc = reference to procedure(ASender: TObject; const APrefix: string;
     AItems: TStrings);
 
   /// <summary>
   ///   검색 입력 상자. 자동완성·히스토리·확장 애니메이션을 갖춘 한 줄 편집기입니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCSearchBox = class(TSCCustomControl, ISCAccessible)
+  TSearchBox = class(TSCCustomControl, ISCAccessible)
   private
     FBorderStyle: TSCBorderStyle;  // 외곽선 스타일(기본 sbsSolid)
     { UIA 값 변경 통지의 직전 값 — 같은 값을 되풀이해 보내지 않기 위한 기준선. }
@@ -81,13 +81,13 @@ type
     FHistoryId: string;
     FMaxSuggestions: Integer;
     FSuggestions: TStringList;
-    FSuggestView: TSCSuggestView;   // lazy — 자동완성을 실제로 쓸 때만 만든다
+    FSuggestView: TSuggestView;   // lazy — 자동완성을 실제로 쓸 때만 만든다
     FOnActivate: TNotifyEvent;
     FOnDeactivate: TNotifyEvent;
-    FOnGetSuggestions: TSCSearchSuggestEvent;
+    FOnGetSuggestions: TSearchSuggestEvent;
     FOnKeyDown: TKeyEvent;
-    FOnSearch: TSCSearchTextEvent;
-    FOnTextChanged: TSCSearchTextEvent;
+    FOnSearch: TSearchTextEvent;
+    FOnTextChanged: TSearchTextEvent;
 
     function  ClearBtnRect: TRect;
     /// <summary>히스토리 펼침 단추(▾)의 자리 — 오른쪽 끝. 단추가 없으면 빈 사각형.</summary>
@@ -109,7 +109,7 @@ type
     procedure HideSuggest;
     function  HistoryFooterText: string;
     procedure LayoutEdit;
-    function  SuggestView: TSCSuggestView;
+    function  SuggestView: TSuggestView;
     procedure SetBorderStyle(const AValue: TSCBorderStyle);
     procedure SetFillOnFocusOnly(const AValue: Boolean);
     procedure SetBackColor(const AValue: TColor);
@@ -131,13 +131,13 @@ type
     procedure DoGetSuggestions(const APrefix: string; AItems: TStrings); virtual;
     procedure DoSearch(const AText: string); virtual;
     procedure DoTextChanged(const AText: string); virtual;
-    procedure ApplyDensity(ADensity: TSCDensity); override;
+    procedure ApplyDensity(ADensity: TDensity); override;
     procedure Click; override;
     procedure CMMouseEnter(var AMsg: TMessage); message CM_MOUSEENTER;
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
     procedure ThemeChanged; override;
   public
@@ -219,7 +219,7 @@ type
     property AutoComplete: Boolean read FAutoComplete write FAutoComplete default False;
     /// <summary>
     ///   히스토리 그룹 Id. <b>같은 Id 를 쓰는 검색 상자끼리 히스토리를 공유</b>합니다
-    ///   (<see cref="TSCSearchHistory"/>). 비우면(기본) 히스토리를 쓰지 않습니다.
+    ///   (<see cref="TSearchHistory"/>). 비우면(기본) 히스토리를 쓰지 않습니다.
     /// </summary>
     property HistoryId: string read FHistoryId write FHistoryId;
     /// <summary>드롭다운에 표시할 최대 후보 수(기본 10).</summary>
@@ -263,7 +263,7 @@ type
     ///   주의: UI 스레드에서 호출되므로 <b>빠르게</b> 반환해야 합니다. DB 조회처럼 느린 작업은
     ///   미리 캐시해 두고 여기서는 메모리만 훑으십시오.
     /// </remarks>
-    property OnGetSuggestions: TSCSearchSuggestEvent read FOnGetSuggestions write FOnGetSuggestions;
+    property OnGetSuggestions: TSearchSuggestEvent read FOnGetSuggestions write FOnGetSuggestions;
     /// <summary>
     ///   키 입력 콜백
     /// </summary>
@@ -271,7 +271,7 @@ type
     /// <summary>
     ///   검색 확정 콜백(Enter). <see cref="CommitSearch"/> 가 발생시킵니다.
     /// </summary>
-    property OnSearch: TSCSearchTextEvent read FOnSearch write FOnSearch;
+    property OnSearch: TSearchTextEvent read FOnSearch write FOnSearch;
     /// <summary>
     ///   IME <b>조합 중인 글자</b>로도 검색합니다. 기본 True.
     /// </summary>
@@ -287,7 +287,7 @@ type
     /// </remarks>
     property SearchWhileComposing: Boolean read FSearchWhileComposing write FSearchWhileComposing default True;
     /// <summary>검색어가 바뀔 때마다 발생합니다.</summary>
-    property OnTextChanged: TSCSearchTextEvent read FOnTextChanged write FOnTextChanged;
+    property OnTextChanged: TSearchTextEvent read FOnTextChanged write FOnTextChanged;
     /// <summary>
     ///   외곽선 스타일(기본 sbsSolid). 비편집·검색어 없음 상태에서만 그려집니다.
     ///   sbsSolid 에서는 기존 실선 외곽선(alpha 0.25)과 픽셀 동일하게 렌더링됩니다.
@@ -311,16 +311,16 @@ type
     property IconAtRight: Boolean read FIconAtRight write SetIconAtRight default False;
   end;
 
-/// <summary>람다를 <see cref="TSCSearchTextEvent"/>(<c>OnSearch</c>·<c>OnTextChanged</c>) 로 바꾼다.</summary>
+/// <summary>람다를 <see cref="TSearchTextEvent"/>(<c>OnSearch</c>·<c>OnTextChanged</c>) 로 바꾼다.</summary>
 /// <param name="AOwner">람다를 쥔 어댑터의 주인 — 보통 검색 상자 자신. 주인이 해제될 때 람다도 풀린다.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
-function SCEvent(AOwner: TComponent; const AProc: TSCSearchTextProc): TSCSearchTextEvent; overload;
-/// <summary>람다를 <see cref="TSCSearchSuggestEvent"/>(<c>OnGetSuggestions</c>) 로 바꾼다.</summary>
+function SCEvent(AOwner: TComponent; const AProc: TSearchTextProc): TSearchTextEvent; overload;
+/// <summary>람다를 <see cref="TSearchSuggestEvent"/>(<c>OnGetSuggestions</c>) 로 바꾼다.</summary>
 /// <param name="AOwner">어댑터의 주인.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
-function SCEvent(AOwner: TComponent; const AProc: TSCSearchSuggestProc): TSCSearchSuggestEvent; overload;
+function SCEvent(AOwner: TComponent; const AProc: TSearchSuggestProc): TSearchSuggestEvent; overload;
 
 resourcestring
   SSearchBoxAutoCompleteDebugFormat = '자동완성: 입력=''%s'' 후보=%d 정적=%d 히스토리Id=''%s''';
@@ -339,47 +339,47 @@ type
   TControlAccess = class(TControl);
 
   { 람다 하나를 쥐고 검색 상자의 이벤트로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
-  TSCSearchEventAdapter = class(TComponent)
+  TSearchEventAdapter = class(TComponent)
   public
-    TextProc: TSCSearchTextProc;
-    SuggestProc: TSCSearchSuggestProc;
+    TextProc: TSearchTextProc;
+    SuggestProc: TSearchSuggestProc;
     procedure Text(ASender: TObject; const AText: string);
     procedure Suggest(ASender: TObject; const APrefix: string; AItems: TStrings);
   end;
 
 { 주의: 부르는 동안 지역 변수로 붙잡는다 — 람다가 주인을 해제해 어댑터가 함께 사라져도 도는 클로저는 산다. }
 
-procedure TSCSearchEventAdapter.Text(ASender: TObject; const AText: string);
+procedure TSearchEventAdapter.Text(ASender: TObject; const AText: string);
 begin
   var LProc := TextProc;
   LProc(ASender, AText);
 end;
 
-procedure TSCSearchEventAdapter.Suggest(ASender: TObject; const APrefix: string; AItems: TStrings);
+procedure TSearchEventAdapter.Suggest(ASender: TObject; const APrefix: string; AItems: TStrings);
 begin
   var LProc := SuggestProc;
   LProc(ASender, APrefix, AItems);
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCSearchTextProc): TSCSearchTextEvent;
+function SCEvent(AOwner: TComponent; const AProc: TSearchTextProc): TSearchTextEvent;
 begin
   Result := nil;
   if Assigned(AProc) then
   begin
     SCEventCheckOwner(AOwner);
-    var LAdapter := TSCSearchEventAdapter.Create(AOwner);
+    var LAdapter := TSearchEventAdapter.Create(AOwner);
     LAdapter.TextProc := AProc;
     Result := LAdapter.Text;
   end;
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCSearchSuggestProc): TSCSearchSuggestEvent;
+function SCEvent(AOwner: TComponent; const AProc: TSearchSuggestProc): TSearchSuggestEvent;
 begin
   Result := nil;
   if Assigned(AProc) then
   begin
     SCEventCheckOwner(AOwner);
-    var LAdapter := TSCSearchEventAdapter.Create(AOwner);
+    var LAdapter := TSearchEventAdapter.Create(AOwner);
     LAdapter.SuggestProc := AProc;
     Result := LAdapter.Suggest;
   end;
@@ -400,8 +400,8 @@ const
   CPartClear = 0;
   CPartDrop = 1;
 
-{$REGION 'TSCSearchBox'}
-procedure TSCSearchBox.DoActivate;
+{$REGION 'TSearchBox'}
+procedure TSearchBox.DoActivate;
 begin
   if Assigned(FOnActivate) then
   begin
@@ -409,7 +409,7 @@ begin
   end;
 end;
 
-procedure TSCSearchBox.DoDeactivate;
+procedure TSearchBox.DoDeactivate;
 begin
   if Assigned(FOnDeactivate) then
   begin
@@ -417,7 +417,7 @@ begin
   end;
 end;
 
-procedure TSCSearchBox.DoGetSuggestions(const APrefix: string; AItems: TStrings);
+procedure TSearchBox.DoGetSuggestions(const APrefix: string; AItems: TStrings);
 begin
   if Assigned(FOnGetSuggestions) then
   begin
@@ -425,7 +425,7 @@ begin
   end;
 end;
 
-procedure TSCSearchBox.DoSearch(const AText: string);
+procedure TSearchBox.DoSearch(const AText: string);
 begin
   if Assigned(FOnSearch) then
   begin
@@ -433,7 +433,7 @@ begin
   end;
 end;
 
-procedure TSCSearchBox.DoTextChanged(const AText: string);
+procedure TSearchBox.DoTextChanged(const AText: string);
 begin
   { 주의: 내부 TSCEdit 가 아니라 <b>이 컨트롤</b>이 UIA 값을 보고하므로 여기서 알린다.
     SetText 는 프로그램 설정 경로라 타이핑을 놓친다.
@@ -447,17 +447,17 @@ begin
   end;
 end;
 
-function TSCSearchBox.IsPlaceholderKeyStored: Boolean;
+function TSearchBox.IsPlaceholderKeyStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FPlaceholderKey = CDefaultPlaceholderKey);
 end;
 
-function TSCSearchBox.IsPlaceholderStored: Boolean;
+function TSearchBox.IsPlaceholderStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FPlaceholderKey <> '');
 end;
 
-constructor TSCSearchBox.Create(AOwner: TComponent);
+constructor TSearchBox.Create(AOwner: TComponent);
 begin
   inherited;
   { 내부 FEdit 이 TAB 순회에 포함되도록(WS_EX_CONTROLPARENT) }
@@ -515,7 +515,7 @@ begin
   ThemeChanged;
 end;
 
-destructor TSCSearchBox.Destroy;
+destructor TSearchBox.Destroy;
 begin
   { 두 타이머 모두 비활성화 — 소멸 직전 큐에 들어간 debounce 콜백이
     teardown 이후 부모를 캡처한 FOnTextChanged 를 호출하는 것을 방지. }
@@ -530,7 +530,7 @@ begin
   inherited;
 end;
 
-procedure TSCSearchBox.Activate;
+procedure TSearchBox.Activate;
 begin
   if not FEditing then
     SetEditing(True)
@@ -539,7 +539,7 @@ begin
     FEdit.SetFocus;
 end;
 
-procedure TSCSearchBox.ApplyDensity(ADensity: TSCDensity);
+procedure TSearchBox.ApplyDensity(ADensity: TDensity);
 begin
   inherited;
 
@@ -571,7 +571,7 @@ begin
   end;
 end;
 
-procedure TSCSearchBox.ApplyLanguage;
+procedure TSearchBox.ApplyLanguage;
 begin
   inherited;
   if FPlaceholderKey <> '' then
@@ -581,14 +581,14 @@ begin
   end;
 end;
 
-procedure TSCSearchBox.Clear;
+procedure TSearchBox.Clear;
 begin
   HideSuggest;
   FEdit.Text := '';
   SetEditing(False);
 end;
 
-function TSCSearchBox.CollectSuggestions(const APrefix: string): TArray<string>;
+function TSearchBox.CollectSuggestions(const APrefix: string): TArray<string>;
 var
   LSeen: TStringList;
   LDynamic: TStringList;
@@ -608,7 +608,7 @@ begin
     { 1) 히스토리 — 최근 사용 순이라 가장 먼저 보여 준다. }
     if FHistoryId <> '' then
     begin
-      for var LText in TSCSearchHistory.Instance.&Match(FHistoryId, LPrefix, FMaxSuggestions) do
+      for var LText in TSearchHistory.Instance.&Match(FHistoryId, LPrefix, FMaxSuggestions) do
       begin
         if LSeen.IndexOf(LText) < 0 then
         begin
@@ -670,7 +670,7 @@ begin
   end;
 end;
 
-procedure TSCSearchBox.CommitSearch;
+procedure TSearchBox.CommitSearch;
 begin
   var LText := FEdit.Text.Trim;
   if LText = '' then
@@ -682,13 +682,13 @@ begin
 
   if FHistoryId <> '' then
   begin
-    TSCSearchHistory.Instance.Add(FHistoryId, LText);
+    TSearchHistory.Instance.Add(FHistoryId, LText);
   end;
 
   DoSearch(LText);
 end;
 
-function TSCSearchBox.ClearBtnRect: TRect;
+function TSearchBox.ClearBtnRect: TRect;
 begin
   { DPI 스케일 — 96DPI 논리값을 현재 DPI 로 변환 }
   var LClearSize := MulDiv(CCLEAR_SIZE, CurrentPPI, 96);
@@ -703,7 +703,7 @@ begin
   Result := Rect(LRight - LClearSize, LY, LRight, LY + LClearSize);
 end;
 
-function TSCSearchBox.DropBtnRect: TRect;
+function TSearchBox.DropBtnRect: TRect;
 begin
   Result := TRect.Empty;
   if not HasDropButton then
@@ -717,17 +717,17 @@ begin
   Result := Rect(Width - LPadRight - LSize, LY, Width - LPadRight, LY + LSize);
 end;
 
-function TSCSearchBox.HasDropButton: Boolean;
+function TSearchBox.HasDropButton: Boolean;
 begin
   Result := FAutoComplete and (FHistoryId <> '');
 end;
 
-procedure TSCSearchBox.Click;
+procedure TSearchBox.Click;
 begin
   inherited;
 end;
 
-procedure TSCSearchBox.CMMouseEnter(var AMsg: TMessage);
+procedure TSearchBox.CMMouseEnter(var AMsg: TMessage);
 begin
   inherited;
 
@@ -738,7 +738,7 @@ begin
   end;
 end;
 
-procedure TSCSearchBox.CMMouseLeave(var AMsg: TMessage);
+procedure TSearchBox.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
   if FHoverClear or FHoverDrop then
@@ -756,7 +756,7 @@ begin
   end;
 end;
 
-procedure TSCSearchBox.DoDebounceTimer(Sender: TObject);
+procedure TSearchBox.DoDebounceTimer(Sender: TObject);
 begin
   FDebounceTimer.Enabled := False;
 
@@ -771,7 +771,7 @@ begin
   DoTextChanged(FEdit.Text);
 end;
 
-procedure TSCSearchBox.DoEditChange(Sender: TObject);
+procedure TSearchBox.DoEditChange(Sender: TObject);
 begin
   { (x) 버튼 공간 확보/해제 }
   LayoutEdit;
@@ -791,7 +791,7 @@ begin
   FDebounceTimer.Enabled := True;
 end;
 
-procedure TSCSearchBox.DoEditCompositionChange(Sender: TObject);
+procedure TSearchBox.DoEditCompositionChange(Sender: TObject);
 begin
   if FSuppressChange then
   begin
@@ -813,11 +813,11 @@ begin
   FDebounceTimer.Enabled := True;
 end;
 
-function TSCSearchBox.SuggestView: TSCSuggestView;
+function TSearchBox.SuggestView: TSuggestView;
 begin
   if not Assigned(FSuggestView) then
   begin
-    FSuggestView := TSCSuggestView.Create(Self);
+    FSuggestView := TSuggestView.Create(Self);
     FSuggestView.OnPick := DoSuggestPick;
     FSuggestView.OnFooter := DoSuggestFooter;
   end;
@@ -825,7 +825,7 @@ begin
   Result := FSuggestView;
 end;
 
-procedure TSCSearchBox.UpdateSuggest;
+procedure TSearchBox.UpdateSuggest;
 begin
   if not FAutoComplete then
   begin
@@ -872,23 +872,23 @@ begin
 end;
 
 // 히스토리를 쓰고 기록이 있으면 「검색 기록 지우기」 줄의 글, 아니면 빈 값(줄 없음).
-function TSCSearchBox.HistoryFooterText: string;
+function TSearchBox.HistoryFooterText: string;
 begin
   Result := '';
-  if (FHistoryId <> '') and (Length(TSCSearchHistory.Instance.Items(FHistoryId)) > 0) then
+  if (FHistoryId <> '') and (Length(TSearchHistory.Instance.Items(FHistoryId)) > 0) then
   begin
     Result := SLangDef('searchbox.history.clear', '검색 기록 지우기');
   end;
 end;
 
-procedure TSCSearchBox.ShowHistory;
+procedure TSearchBox.ShowHistory;
 begin
   if not FAutoComplete or (FHistoryId = '') then
   begin
     Exit;
   end;
 
-  var LItems := TSCSearchHistory.Instance.&Match(FHistoryId, '', FMaxSuggestions);
+  var LItems := TSearchHistory.Instance.&Match(FHistoryId, '', FMaxSuggestions);
   if Length(LItems) = 0 then
   begin
     HideSuggest;
@@ -902,19 +902,19 @@ begin
   LView.ShowBelow(Self);
 end;
 
-procedure TSCSearchBox.DoSuggestFooter(ASender: TObject);
+procedure TSearchBox.DoSuggestFooter(ASender: TObject);
 begin
-  TSCSearchHistory.Instance.Clear(FHistoryId);
+  TSearchHistory.Instance.Clear(FHistoryId);
   HideSuggest;
 end;
 
-procedure TSCSearchBox.DoEditExit(Sender: TObject);
+procedure TSearchBox.DoEditExit(Sender: TObject);
 begin
   HideSuggest;
   SetEditing(False);
 end;
 
-procedure TSCSearchBox.DoSuggestPick(ASender: TObject; const AText: string);
+procedure TSearchBox.DoSuggestPick(ASender: TObject; const AText: string);
 begin
   // 제안을 고르면 그 값으로 채우고 곧바로 확정한다 — 한 번 더 Enter 를 치게 하지 않는다.
   SetText(AText);
@@ -925,7 +925,7 @@ begin
   DoTextChanged(AText);
 end;
 
-procedure TSCSearchBox.HideSuggest;
+procedure TSearchBox.HideSuggest;
 begin
   if Assigned(FSuggestView) then
   begin
@@ -933,7 +933,7 @@ begin
   end;
 end;
 
-procedure TSCSearchBox.DoEditKeyDown(Sender: TObject; var AKey: Word; AShift: TShiftState);
+procedure TSearchBox.DoEditKeyDown(Sender: TObject; var AKey: Word; AShift: TShiftState);
 begin
   // 주의: 제안 팝업이 먼저 키를 본다. 팝업은 포커스가 없어 키를 직접 받지 못하므로
   //   여기서 위임한다. 위/아래·Enter(선택 있을 때)·ESC 만 소비하고 나머지는 흘려보낸다.
@@ -948,7 +948,7 @@ begin
   // ↓ — 빈 칸이면 히스토리를 펼친다(치기 전에도 지난 검색어를 고를 수 있게). 칸에 글이 있으면 흘려보낸다.
   if (AKey = VK_DOWN) and FAutoComplete and (FHistoryId <> '') and (FEdit.TextWithComposition.Trim = '') and
     not (Assigned(FSuggestView) and FSuggestView.Visible) and
-    (Length(TSCSearchHistory.Instance.Items(FHistoryId)) > 0) then
+    (Length(TSearchHistory.Instance.Items(FHistoryId)) > 0) then
   begin
     ShowHistory;
     AKey := 0;
@@ -978,30 +978,30 @@ begin
     FOnKeyDown(Sender, AKey, AShift);
 end;
 
-procedure TSCSearchBox.DoEditKeyPress(Sender: TObject; var AKey: Char);
+procedure TSearchBox.DoEditKeyPress(Sender: TObject; var AKey: Char);
 begin
   { ESC/Enter Beep 방지 }
   if CharInSet(AKey, [#13, #27]) then
     AKey := #0;
 end;
 
-procedure TSCSearchBox.SetSuggestions(const AValue: TStringList);
+procedure TSearchBox.SetSuggestions(const AValue: TStringList);
 begin
   FSuggestions.Assign(AValue);
 end;
 
-procedure TSCSearchBox.DoFocusCheck(Sender: TObject);
+procedure TSearchBox.DoFocusCheck(Sender: TObject);
 begin
   if FEditing and FEdit.HandleAllocated and (GetFocus <> FEdit.Handle) then
     SetEditing(False);
 end;
 
-function TSCSearchBox.HasText: Boolean;
+function TSearchBox.HasText: Boolean;
 begin
   Result := FEdit.Text <> '';
 end;
 
-procedure TSCSearchBox.LayoutEdit;
+procedure TSearchBox.LayoutEdit;
 begin
   { DPI 스케일 — 96DPI 논리값을 현재 DPI 로 변환. 좌측 여백은 밀도를 따른다
     (SCControlPadding 은 이미 device px 를 반환하므로 다시 스케일하지 않는다). }
@@ -1038,7 +1038,7 @@ begin
   FEdit.UpdateEditRect;
 end;
 
-procedure TSCSearchBox.MouseDown(AButton: TMouseButton; AShift: TShiftState;
+procedure TSearchBox.MouseDown(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   inherited;
@@ -1079,7 +1079,7 @@ begin
     ShowHistory;
 end;
 
-procedure TSCSearchBox.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TSearchBox.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   var LNewHover := HasText and PtInRect(ClearBtnRect, Point(AX, AY));
@@ -1110,7 +1110,7 @@ begin
   end;
 end;
 
-procedure TSCSearchBox.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSearchBox.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 상태 산정 — 비활성 > 편집(포커스) > 호버 > 일반.
     주의: <b>호버 상태를 내야 시트의 <c>:hover</c> 규칙이 걸린다</b>(콤보·날짜칸과 같다).
@@ -1303,14 +1303,14 @@ begin
   end;
 end;
 
-procedure TSCSearchBox.Resize;
+procedure TSearchBox.Resize;
 begin
   inherited;
   if FEditing then
     LayoutEdit;
 end;
 
-procedure TSCSearchBox.SetBorderStyle(const AValue: TSCBorderStyle);
+procedure TSearchBox.SetBorderStyle(const AValue: TSCBorderStyle);
 begin
   if FBorderStyle <> AValue then
   begin
@@ -1319,7 +1319,7 @@ begin
   end;
 end;
 
-procedure TSCSearchBox.SetIconAtRight(const AValue: Boolean);
+procedure TSearchBox.SetIconAtRight(const AValue: Boolean);
 begin
   if FIconAtRight = AValue then
   begin
@@ -1331,7 +1331,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSearchBox.SetBackColor(const AValue: TColor);
+procedure TSearchBox.SetBackColor(const AValue: TColor);
 begin
   if FBackColor = AValue then
   begin
@@ -1343,7 +1343,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSearchBox.SetFillOnFocusOnly(const AValue: Boolean);
+procedure TSearchBox.SetFillOnFocusOnly(const AValue: Boolean);
 begin
   if FFillOnFocusOnly <> AValue then
   begin
@@ -1352,7 +1352,7 @@ begin
   end;
 end;
 
-procedure TSCSearchBox.DoEnter;
+procedure TSearchBox.DoEnter;
 begin
   inherited;
 
@@ -1364,7 +1364,7 @@ begin
   end;
 end;
 
-procedure TSCSearchBox.SetEditing(AValue: Boolean);
+procedure TSearchBox.SetEditing(AValue: Boolean);
 begin
   if FEditing = AValue then
     Exit;
@@ -1389,7 +1389,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSearchBox.SetText(const AValue: string);
+procedure TSearchBox.SetText(const AValue: string);
 begin
   // 프로그램적 설정은 OnTextChanged 를 발생시키지 않는다(공개 계약). FEdit.Text 대입이 유발하는
   // DoEditChange 의 디바운스 재무장을 억제하고, 대기 중이던 디바운스도 취소한다.
@@ -1404,12 +1404,12 @@ begin
   Invalidate;
 end;
 
-function TSCSearchBox.Text: string;
+function TSearchBox.Text: string;
 begin
   Result := FEdit.Text;
 end;
 
-procedure TSCSearchBox.ThemeChanged;
+procedure TSearchBox.ThemeChanged;
 begin
   Color := Theme('bg.secondary');
   FEdit.Color := Theme('bg.secondary');
@@ -1426,12 +1426,12 @@ begin
   Invalidate;
 end;
 
-function TSCSearchBox.UIARole: TSCUIARole;
+function TSearchBox.UIARole: TSCUIARole;
 begin
   Result := urEdit;
 end;
 
-function TSCSearchBox.UIAName: string;
+function TSearchBox.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -1440,12 +1440,12 @@ begin
   end;
 end;
 
-function TSCSearchBox.UIAValue: string;
+function TSearchBox.UIAValue: string;
 begin
   Result := Text;
 end;
 
-function TSCSearchBox.UIAPatterns: TSCUIAPatterns;
+function TSearchBox.UIAPatterns: TSCUIAPatterns;
 begin
   // Invoke = "지금 입력된 말로 검색을 실행" — Enter 와 같은 동작.
   // 보조 기술이 값을 채운 뒤 검색을 <b>실행할 방법</b>이 있어야 한다. Value 만 노출하면
@@ -1453,33 +1453,33 @@ begin
   Result := [upValue, upInvoke];
 end;
 
-function TSCSearchBox.UIAEnabled: Boolean;
+function TSearchBox.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCSearchBox.UIAInvoke;
+procedure TSearchBox.UIAInvoke;
 begin
   // Enter 와 동일 — 현재 입력값을 확정한다(히스토리 기록 + OnSearch).
   CommitSearch;
 end;
 
-function TSCSearchBox.UIAToggleState: TSCUIAToggle;
+function TSearchBox.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCSearchBox.UIAToggle;
+procedure TSearchBox.UIAToggle;
 begin
   // Toggle 패턴 미지원(no-op).
 end;
 
-function TSCSearchBox.UIAReadOnly: Boolean;
+function TSearchBox.UIAReadOnly: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSearchBox.UIASetValue(const AValue: string);
+procedure TSearchBox.UIASetValue(const AValue: string);
 begin
   // SetText(프로그램적 설정, OnTextChanged 억제)가 아니라 실제 타이핑과 동일한 경로를 태운다.
   // FEdit.Text 대입 → DoEditChange → 디바운스 타이머 → OnTextChanged(디바운스 검색 트리거).
@@ -1490,64 +1490,64 @@ begin
 
   FEdit.Text := AValue;
 
-  // 주의: 대입만으로는 부족하다. TSCCustomEdit.SetText 는 VCL 관례와 달리 OnChange 를 발생시키지
+  // 주의: 대입만으로는 부족하다. TCustomEdit.SetText 는 VCL 관례와 달리 OnChange 를 발생시키지
   //   않으므로(조용한 세터), 여기서 변경 경로를 직접 태워야 실제 타이핑과 같아진다.
   //   이걸 빼면 보조 기술로 채운 검색어에 대해 디바운스 검색도, 자동완성도 돌지 않는다
   //   — 위 주석이 말하는 계약이 실제로는 지켜지지 않고 있었다.
   DoEditChange(FEdit);
 end;
 
-function TSCSearchBox.UIAElements: TSCUIAElements;
+function TSearchBox.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCSearchBox.UIAElementInvoke(const AId: Integer);
+procedure TSearchBox.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCSearchBox.UIAElementSelect(const AId: Integer);
+procedure TSearchBox.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCSearchBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TSearchBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCSearchBox.UIASelected: Boolean;
+function TSearchBox.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSearchBox.UIASelectSelf;
+procedure TSearchBox.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCSearchBox.UIAElementToggle(const AId: Integer);
+procedure TSearchBox.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCSearchBox.UIARange: TSCUIARange;
+function TSearchBox.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCSearchBox.UIARangeSetValue(const AValue: Double);
+procedure TSearchBox.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCSearchBox.UIAExpanded: Boolean;
+function TSearchBox.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSearchBox.UIAExpandSelf(const AExpand: Boolean);
+procedure TSearchBox.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

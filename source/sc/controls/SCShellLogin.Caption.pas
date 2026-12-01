@@ -2,14 +2,14 @@
 ///   캡션바의 로그인 항목 — 로그아웃 상태면 「로그인」 단추, 로그인하면 아바타(원 하나).
 /// </summary>
 /// <remarks>
-///   <para>주의: <b>로그인 방식은 모른다.</b> 단추를 누르면 등록된 로그인 창 클래스(<see cref="TSCLoginDialogClass"/>)를
-///   띄우고, 그 결과와 창 밖의 변화(<see cref="TSCLoginCaption.SignedIn"/>·<see cref="TSCLoginCaption.SignedOut"/>)를
+///   <para>주의: <b>로그인 방식은 모른다.</b> 단추를 누르면 등록된 로그인 창 클래스(<see cref="TLoginDialogClass"/>)를
+///   띄우고, 그 결과와 창 밖의 변화(<see cref="TLoginCaption.SignedIn"/>·<see cref="TLoginCaption.SignedOut"/>)를
 ///   단추에 옮긴다. 계정 서버 로그인 같은 방식은 그 창과 짝 객체가 이 두 메서드를 부른다.</para>
 ///   <para>주의: <b>아바타를 누르면 메뉴가 아니라 카드형 팝업이 뜬다</b>. 등록하지 않으면
-///   기본 카드(큰 아바타 · 이름 · 이메일 · 동작 단추 · 로그아웃)를, 앱이 <see cref="TSCLoginCaption.PopupFactory"/> 를
-///   등록하면 그 팝업을 띄운다. 한두 줄만 더하려면 <see cref="TSCLoginCaption.AddPopupAction"/>.</para>
+///   기본 카드(큰 아바타 · 이름 · 이메일 · 동작 단추 · 로그아웃)를, 앱이 <see cref="TLoginCaption.PopupFactory"/> 를
+///   등록하면 그 팝업을 띄운다. 한두 줄만 더하려면 <see cref="TLoginCaption.AddPopupAction"/>.</para>
 ///   <para>주의: 팝업은 <b>열 때마다 새로 짓는다</b> — 이름이 바뀐 뒤에도 옛 글이 남지 않게.</para>
-///   <para>주의: 어느 SC 폼에나 놓인다(<c>TSCCustomForm</c>) — <c>TSCMainForm</c> 은 빌더의 <c>Caption.Login</c> 으로 이것을 만들 뿐이다.</para>
+///   <para>주의: 어느 SC 폼에나 놓인다(<c>TSCCustomForm</c>) — <c>TMainForm</c> 은 빌더의 <c>Caption.Login</c> 으로 이것을 만들 뿐이다.</para>
 /// </remarks>
 unit SCShellLogin.Caption;
 
@@ -32,10 +32,10 @@ type
   /// <param name="AClose">팝업을 닫는 손 — 내용 안의 단추가 부른다.</param>
   /// <returns>팝업에 담을 컨트롤. <b>부모 없이</b> 만들어 넘긴다 — 팝업이 소유하고 닫을 때 푼다.
   ///   크기는 96DPI 기준으로 잡는다(팝업이 뜰 모니터의 배율로 맞춘다).</returns>
-  TSCLoginPopupFactory = reference to function(const AClose: TProc): TWinControl;
+  TLoginPopupFactory = reference to function(const AClose: TProc): TWinControl;
 
   /// <summary>캡션바 로그인 항목을 소유한다. Owner 는 폼이다.</summary>
-  TSCLoginCaption = class(TComponent)
+  TLoginCaption = class(TComponent)
   private type
     TPopupAction = record
       Caption: string;
@@ -43,19 +43,19 @@ type
     end;
   private
     FActions: TArray<TPopupAction>;
-    FAuthenticate: TSCLoginAuthenticateFunc;
-    FDialogClass: TSCLoginDialogClass;
+    FAuthenticate: TLoginAuthenticateFunc;
+    FDialogClass: TLoginDialogClass;
     FEnabled: Boolean;
     FForm: TSCCustomForm;
-    FItem: TSCCaptionButtonItem;
+    FItem: TCaptionButtonItem;
     FLive: ISCAliveToken;
     FManageUrl: string;
-    FPopupFactory: TSCLoginPopupFactory;
+    FPopupFactory: TLoginPopupFactory;
     FSignedIn: Boolean;
     FSignInHint: string;
     FShowName: Boolean;
     FOnSignInRequest: TNotifyEvent;
-    FUser: TSCLoginUser;
+    FUser: TLoginUser;
     FVisible: Boolean;
 
     FOnLogout: TNotifyEvent;
@@ -70,12 +70,12 @@ type
   public
     /// <summary>캡션바에 항목을 건다.</summary>
     /// <param name="AForm">항목을 걸 폼(Owner 가 된다).</param>
-    /// <param name="ADialogClass">「로그인」을 눌렀을 때 띄울 창. nil 이면 기본 창(<see cref="TSCPasswordLoginDialog"/>).</param>
+    /// <param name="ADialogClass">「로그인」을 눌렀을 때 띄울 창. nil 이면 기본 창(<see cref="TPasswordLoginDialog"/>).</param>
     /// <param name="AAuthenticate">기본 창의 확인 손. 다른 창을 등록했으면 비워도 된다.</param>
     /// <exception cref="EArgumentNilException">기본 창인데 확인 손이 없을 때 — 아무 이름이나 통과시키는 단추를 만들지 않는다.</exception>
     /// <remarks>주의: <c>cbaRight</c> 는 올린 차례의 반대로 쌓인다 — 폼에 이미 있는 항목(톱니·「?」)의 왼쪽에 선다.</remarks>
-    constructor Create(AForm: TSCCustomForm; ADialogClass: TSCLoginDialogClass;
-      const AAuthenticate: TSCLoginAuthenticateFunc); reintroduce;
+    constructor Create(AForm: TSCCustomForm; ADialogClass: TLoginDialogClass;
+      const AAuthenticate: TLoginAuthenticateFunc); reintroduce;
     /// <summary>항목을 걷는다.</summary>
     destructor Destroy; override;
 
@@ -106,7 +106,7 @@ type
     procedure SignedOut;
 
     /// <summary>「로그인」을 눌렀을 때 띄울 창 클래스.</summary>
-    property DialogClass: TSCLoginDialogClass read FDialogClass;
+    property DialogClass: TLoginDialogClass read FDialogClass;
     /// <summary>캡션바 항목을 누를 수 있는가. 기본 True.</summary>
     /// <remarks>끄면 항목은 보이되 흐리게 그려지고 눌러도 창·팝업이 뜨지 않는다 — 기능이 있다는 것은 보여 주되
     ///   쓰지 못하게 할 때 쓴다. 로그인 상태가 바뀌어도 이 값은 그대로다.</remarks>
@@ -114,15 +114,15 @@ type
     /// <summary>로그인 상태인가.</summary>
     property IsSignedIn: Boolean read FSignedIn;
     /// <summary>캡션바 항목. 위치·모양을 더 바꿀 때만 쓴다.</summary>
-    property Item: TSCCaptionButtonItem read FItem;
+    property Item: TCaptionButtonItem read FItem;
     /// <summary>계정 관리 웹 주소. 비면 기본 카드에서 「계정 관리」 단추가 빠진다.</summary>
     property ManageUrl: string read FManageUrl write FManageUrl;
     /// <summary>주의: 등록하면 아바타를 눌렀을 때 기본 카드 대신 이것이 지은 팝업이 뜬다.</summary>
-    property PopupFactory: TSCLoginPopupFactory read FPopupFactory write FPopupFactory;
+    property PopupFactory: TLoginPopupFactory read FPopupFactory write FPopupFactory;
     /// <summary>로그아웃 상태 「로그인」 단추의 툴팁 설명 줄. 비면 제목만.</summary>
     property SignInHint: string read FSignInHint write SetSignInHint;
     /// <summary>로그인한 사용자. 로그아웃 상태면 빈 값.</summary>
-    property User: TSCLoginUser read FUser;
+    property User: TLoginUser read FUser;
     /// <summary>캡션바 항목을 보이는가. 기본 True.</summary>
     property Visible: Boolean read FVisible write SetVisible;
 
@@ -204,19 +204,19 @@ const
 
 type
   { 기본 카드의 큰 아바타 — 캡션바와 같은 색·같은 머리글자. }
-  TSCLoginAvatar = class(TSCCustomControl)
+  TLoginAvatar = class(TSCCustomControl)
   private
     FKey: string;
     FText: string;
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     procedure Setup(const AText, AKey: string);
   end;
 
-{$REGION 'TSCLoginAvatar'}
+{$REGION 'TLoginAvatar'}
 
-procedure TSCLoginAvatar.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TLoginAvatar.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 원 바깥을 부모색으로 먼저 덮는다 — 안 덮으면 귀퉁이에 직전 내용이 남는다. }
   ACanvas.Clear(ParentBgColor);
@@ -230,7 +230,7 @@ begin
   end;
 end;
 
-procedure TSCLoginAvatar.Setup(const AText, AKey: string);
+procedure TLoginAvatar.Setup(const AText, AKey: string);
 begin
   FText := AText;
   FKey := AKey;
@@ -239,20 +239,20 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCLoginCaption'}
+{$REGION 'TLoginCaption'}
 
-constructor TSCLoginCaption.Create(AForm: TSCCustomForm; ADialogClass: TSCLoginDialogClass;
-  const AAuthenticate: TSCLoginAuthenticateFunc);
+constructor TLoginCaption.Create(AForm: TSCCustomForm; ADialogClass: TLoginDialogClass;
+  const AAuthenticate: TLoginAuthenticateFunc);
 begin
   if not Assigned(ADialogClass) then
   begin
-    ADialogClass := TSCPasswordLoginDialog;
+    ADialogClass := TPasswordLoginDialog;
   end;
 
   { 주의: 기본 창에 확인 손이 없으면 단추를 만들지 않고 <b>멈춘다</b> — 비활성 단추로 두면 「왜 안 눌리지」를
     배포 뒤에야 알게 되고, 확인 없이 통과시키면 아무 이름이나 로그인된다. 빌더가 이 조합을 막지만
     컴포넌트를 직접 만드는 길도 같은 규칙이어야 한다. }
-  if (ADialogClass = TSCPasswordLoginDialog) and not Assigned(AAuthenticate) then
+  if (ADialogClass = TPasswordLoginDialog) and not Assigned(AAuthenticate) then
   begin
     raise EArgumentNilException.Create(SRes(@SLoginAuthenticateMissing));
   end;
@@ -273,7 +273,7 @@ begin
   SyncItem;
 end;
 
-destructor TSCLoginCaption.Destroy;
+destructor TLoginCaption.Destroy;
 begin
   FLive.Alive := False;
 
@@ -291,7 +291,7 @@ begin
   inherited;
 end;
 
-procedure TSCLoginCaption.AddPopupAction(const ACaption: string; const AProc: TProc);
+procedure TLoginCaption.AddPopupAction(const ACaption: string; const AProc: TProc);
 begin
   var LAction: TPopupAction;
   LAction.Caption := ACaption;
@@ -299,19 +299,19 @@ begin
   FActions := FActions + [LAction];
 end;
 
-function TSCLoginCaption.CreateDefaultPopup(const AClose: TProc): TWinControl;
+function TLoginCaption.CreateDefaultPopup(const AClose: TProc): TWinControl;
 { 주의: 클로저가 캡처하므로 var 블록이다. }
 var
   LClose: TProc;
   LLive: ISCAliveToken;
   LManageUrl: string;
-  LSelf: TSCLoginCaption;
+  LSelf: TLoginCaption;
 
   { 단추 하나 — 누르면 팝업을 닫고, 닫힌 <b>뒤</b>에 할 일을 한다(팝업의 모달 고리가 풀린 다음).
     주의: 닫는 손·표식을 인자로 받는다 — 중첩 루틴 안의 익명 메서드는 바깥 루틴의 지역변수를 캡처하지
       못한다(E2555). 인자를 이 루틴의 지역변수로 옮겨 캡처한다. }
   function AddAction(AParent: TSCPanel; var AY: Integer; const AName, ACaption: string;
-    AVariant: TSCButtonVariant; const AProc, ACloseProc: TProc; const AAlive: ISCAliveToken): TSCButton;
+    AVariant: TButtonVariant; const AProc, ACloseProc: TProc; const AAlive: ISCAliveToken): TSCButton;
   var
     LCloseProc: TProc;
     LAlive: ISCAliveToken;
@@ -348,7 +348,7 @@ begin
   var LY := CARD_PAD;
   var LName := FUser.DisplayName;
 
-  var LAvatar := LCard.AddControl<TSCLoginAvatar>('avAccount', '', (CARD_W - AVATAR_SIZE) div 2, LY,
+  var LAvatar := LCard.AddControl<TLoginAvatar>('avAccount', '', (CARD_W - AVATAR_SIZE) div 2, LY,
     AVATAR_SIZE, AVATAR_SIZE);
   LAvatar.Font.Size := AVATAR_FONT_SIZE;
   LAvatar.Setup(AvatarInitial(LName), SRes(@SLoginCaptionAccountKeyFormat, [LName]));
@@ -401,7 +401,7 @@ begin
   Result := LCard;
 end;
 
-procedure TSCLoginCaption.ItemClick(ASender: TObject);
+procedure TLoginCaption.ItemClick(ASender: TObject);
 begin
   if not FSignedIn then
   begin
@@ -413,7 +413,7 @@ begin
   ShowPopup;
 end;
 
-procedure TSCLoginCaption.Logout;
+procedure TLoginCaption.Logout;
 begin
   if Assigned(FOnLogout) then
   begin
@@ -425,7 +425,7 @@ begin
   SignedOut;
 end;
 
-procedure TSCLoginCaption.SetEnabled(const AValue: Boolean);
+procedure TLoginCaption.SetEnabled(const AValue: Boolean);
 begin
   FEnabled := AValue;
 
@@ -435,13 +435,13 @@ begin
   end;
 end;
 
-procedure TSCLoginCaption.SetSignInHint(const AValue: string);
+procedure TLoginCaption.SetSignInHint(const AValue: string);
 begin
   FSignInHint := AValue;
   SyncItem;
 end;
 
-procedure TSCLoginCaption.SetVisible(const AValue: Boolean);
+procedure TLoginCaption.SetVisible(const AValue: Boolean);
 begin
   FVisible := AValue;
 
@@ -451,10 +451,10 @@ begin
   end;
 end;
 
-procedure TSCLoginCaption.ShowPopup;
+procedure TLoginCaption.ShowPopup;
 { 주의: 클로저가 캡처하므로 var 블록이다 — 닫는 손이 팝업을 가리킨다. }
 var
-  LPopup: TSCPopupControl;
+  LPopup: TPopupControl;
 begin
   { 주의: 폼이 메뉴를 띄울 때 쓰는 바로 그 좌표 — 아바타 바로 아래 왼쪽 모서리다. }
   var LPt: TPoint;
@@ -492,7 +492,7 @@ begin
   end;
 
   { 팝업이 내용을 부모로 품고, 풀릴 때 함께 푼다. ShowAt 은 닫힐 때까지 돈다(모달 고리). }
-  LPopup := TSCPopupControl.CreatePopup(LContent);
+  LPopup := TPopupControl.CreatePopup(LContent);
   try
     LPopup.ShowAt(LPt.X, LPt.Y);
   finally
@@ -500,7 +500,7 @@ begin
   end;
 end;
 
-procedure TSCLoginCaption.SignedIn(const ADisplayName, AEmail: string);
+procedure TLoginCaption.SignedIn(const ADisplayName, AEmail: string);
 begin
   var LWas := FSignedIn;
 
@@ -515,12 +515,12 @@ begin
   end;
 end;
 
-procedure TSCLoginCaption.SignedOut;
+procedure TLoginCaption.SignedOut;
 begin
   var LWas := FSignedIn;
 
   FSignedIn := False;
-  FUser := Default(TSCLoginUser);
+  FUser := Default(TLoginUser);
   SyncItem;
 
   if LWas and Assigned(FOnSignedOut) then
@@ -529,7 +529,7 @@ begin
   end;
 end;
 
-procedure TSCLoginCaption.SignIn;
+procedure TLoginCaption.SignIn;
 begin
   if Assigned(FOnSignInRequest) then
   begin
@@ -537,11 +537,11 @@ begin
     Exit;
   end;
 
-  var LRequest: TSCLoginRequest;
+  var LRequest: TLoginRequest;
   LRequest.Form := FForm;
   LRequest.Authenticate := FAuthenticate;
 
-  var LUser: TSCLoginUser;
+  var LUser: TLoginUser;
 
   if FDialogClass.Execute(LRequest, LUser) then
   begin
@@ -549,13 +549,13 @@ begin
   end;
 end;
 
-procedure TSCLoginCaption.SetShowName(const AValue: Boolean);
+procedure TLoginCaption.SetShowName(const AValue: Boolean);
 begin
   FShowName := AValue;
   SyncItem;
 end;
 
-procedure TSCLoginCaption.SyncItem;
+procedure TLoginCaption.SyncItem;
 begin
   if not Assigned(FItem) then
   begin

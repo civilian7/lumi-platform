@@ -29,7 +29,7 @@ uses
 
 type
   /// <summary>백스테이지 왼쪽 열의 항목 종류.</summary>
-  TSCBackstageItemKind = (
+  TBackstageItemKind = (
     /// <summary>오른쪽 내용 판을 바꾼다. <c>Content</c> 를 지정한다.</summary>
     bikPage,
     /// <summary>누르면 바로 실행하고 백스테이지를 닫는다.</summary>
@@ -38,19 +38,19 @@ type
     bikSeparator
   );
 
-  TSCBackstage = class;
+  TBackstage = class;
 
   /// <summary>백스테이지 왼쪽 열의 항목 하나.</summary>
-  TSCBackstageItem = class(TCollectionItem)
+  TBackstageItem = class(TCollectionItem)
   private
-    FActionLink: TSCItemActionLink;
+    FActionLink: TItemActionLink;
     FCaption: string;
     FCommandName: string;
     FContent: TControl;
     FEnabled: Boolean;
     FIconName: string;
     FImageIndex: Integer;
-    FKind: TSCBackstageItemKind;
+    FKind: TBackstageItemKind;
     FVisible: Boolean;
 
     FOnClick: TNotifyEvent;
@@ -58,13 +58,13 @@ type
     { 배치 결과 — 그리기와 히트 테스트가 공유한다. }
     FBounds: TRect;
 
-    function  GetBackstage: TSCBackstage;
+    function  GetBackstage: TBackstage;
     procedure SetCaption(const AValue: string);
     procedure SetContent(AValue: TControl);
     procedure SetEnabled(AValue: Boolean);
     procedure SetIconName(const AValue: string);
     procedure SetImageIndex(AValue: Integer);
-    procedure SetKind(AValue: TSCBackstageItemKind);
+    procedure SetKind(AValue: TBackstageItemKind);
     procedure SetVisible(AValue: Boolean);
     function  GetAction: TBasicAction;
     procedure SetAction(AValue: TBasicAction);
@@ -80,7 +80,7 @@ type
     procedure Assign(ASource: TPersistent); override;
 
     /// <summary>이 항목이 속한 백스테이지.</summary>
-    property Backstage: TSCBackstage read GetBackstage;
+    property Backstage: TBackstage read GetBackstage;
     /// <summary>마지막 배치에서 차지한 사각형.</summary>
     property Bounds: TRect read FBounds;
   published
@@ -106,7 +106,7 @@ type
     /// <summary>백스테이지의 <c>Images</c> 안 인덱스. 지정하면 <see cref="IconName"/> 보다 우선.</summary>
     property ImageIndex: Integer read FImageIndex write SetImageIndex default -1;
     /// <summary>항목 종류.</summary>
-    property Kind: TSCBackstageItemKind read FKind write SetKind default bikPage;
+    property Kind: TBackstageItemKind read FKind write SetKind default bikPage;
     /// <summary>보이기 여부.</summary>
     property Visible: Boolean read FVisible write SetVisible default True;
 
@@ -115,10 +115,10 @@ type
   end;
 
   /// <summary>백스테이지 항목 목록.</summary>
-  TSCBackstageItems = class(TSCOwnedCollection)
+  TBackstageItems = class(TSCOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCBackstageItem;
-    procedure SetItem(AIndex: Integer; AValue: TSCBackstageItem);
+    function  GetItem(AIndex: Integer): TBackstageItem;
+    procedure SetItem(AIndex: Integer; AValue: TBackstageItem);
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
@@ -126,33 +126,33 @@ type
 
     /// <summary>항목을 하나 추가한다.</summary>
     /// <returns>추가된 항목.</returns>
-    function Add: TSCBackstageItem;
+    function Add: TBackstageItem;
     /// <summary>내용 판을 가진 페이지 항목을 추가한다.</summary>
     /// <param name="ACaption">이름.</param>
     /// <param name="AIconName">SVG 아이콘 이름.</param>
     /// <param name="AContent">오른쪽에 보여 줄 컨트롤(없으면 자리표시자를 그린다).</param>
     /// <returns>추가된 항목.</returns>
     function AddPage(const ACaption, AIconName: string;
-      AContent: TControl = nil): TSCBackstageItem;
+      AContent: TControl = nil): TBackstageItem;
     /// <summary>누르면 바로 실행되는 항목을 추가한다.</summary>
     /// <param name="ACaption">이름.</param>
     /// <param name="AIconName">SVG 아이콘 이름.</param>
     /// <param name="AOnClick">실행할 처리기.</param>
     /// <returns>추가된 항목.</returns>
     function AddAction(const ACaption, AIconName: string;
-      AOnClick: TNotifyEvent = nil): TSCBackstageItem;
+      AOnClick: TNotifyEvent = nil): TBackstageItem;
     /// <summary>구분선을 추가한다.</summary>
     /// <returns>추가된 항목.</returns>
-    function AddSeparator: TSCBackstageItem;
+    function AddSeparator: TBackstageItem;
 
     /// <summary>인덱스로 항목에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCBackstageItem read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TBackstageItem read GetItem write SetItem; default;
   end;
 
   /// <summary>백스테이지 항목을 눌렀을 때.</summary>
   /// <param name="ASender">백스테이지.</param>
   /// <param name="AItem">눌린 항목.</param>
-  TSCBackstageItemEvent = procedure(ASender: TObject; AItem: TSCBackstageItem) of object;
+  TBackstageItemEvent = procedure(ASender: TObject; AItem: TBackstageItem) of object;
 
   /// <summary>
   ///   창 전체를 덮는 백스테이지 화면. 리본의 '파일' 단추가 연다.
@@ -169,17 +169,17 @@ type
   ///   </code>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCBackstage = class(TSCCustomControl, ISCAccessible)
+  TBackstage = class(TSCCustomControl, ISCAccessible)
   private
     FActiveIndex: Integer;
     FBackCaption: string;
     FImages: TSCImageList;
-    FItems: TSCBackstageItems;
+    FItems: TBackstageItems;
     FMenuColor: TColor;
     FMenuWidth: Integer;
 
     FOnClose: TNotifyEvent;
-    FOnItemClick: TSCBackstageItemEvent;
+    FOnItemClick: TBackstageItemEvent;
 
     { 배치·상호작용 상태. }
     FBackRect: TRect;
@@ -191,25 +191,25 @@ type
     procedure CMDialogKey(var AMessage: TCMDialogKey); message CM_DIALOGKEY;
     procedure CMMouseLeave(var AMessage: TMessage); message CM_MOUSELEAVE;
 
-    function  GetActiveItem: TSCBackstageItem;
+    function  GetActiveItem: TBackstageItem;
     procedure SetActiveIndex(AValue: Integer);
     procedure SetBackCaption(const AValue: string);
     procedure SetImages(AValue: TSCImageList);
-    procedure SetItems(AValue: TSCBackstageItems);
+    procedure SetItems(AValue: TBackstageItems);
     procedure SetMenuColor(AValue: TColor);
     procedure SetMenuWidth(AValue: Integer);
 
 
     procedure Relayout;
     procedure UpdateContentVisibility;
-    procedure ExecuteItem(AItem: TSCBackstageItem);
+    procedure ExecuteItem(AItem: TBackstageItem);
     function  IsItemsStored: Boolean;
   protected
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
     procedure Resize; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>
     ///   내용 판에 얹힌 컨트롤이 둥근 모서리 바깥을 메울 때 물어보는 '실제로 칠하는 색'.
     /// </summary>
@@ -261,7 +261,7 @@ type
     function ItemAt(AX, AY: Integer): Integer;
 
     /// <summary>지금 고른 항목.</summary>
-    property ActiveItem: TSCBackstageItem read GetActiveItem;
+    property ActiveItem: TBackstageItem read GetActiveItem;
   published
     /// <summary>고른 페이지 항목의 인덱스.</summary>
     property ActiveIndex: Integer read FActiveIndex write SetActiveIndex default -1;
@@ -270,7 +270,7 @@ type
     /// <summary>항목이 <c>ImageIndex</c> 로 참조할 이미지 목록.</summary>
     property Images: TSCImageList read FImages write SetImages;
     /// <summary>왼쪽 열의 항목들.</summary>
-    property Items: TSCBackstageItems read FItems write SetItems stored IsItemsStored;
+    property Items: TBackstageItems read FItems write SetItems stored IsItemsStored;
     /// <summary>왼쪽 열의 배경색. <c>clNone</c>(기본)이면 테마 강조색.</summary>
     property MenuColor: TColor read FMenuColor write SetMenuColor default clNone;
     /// <summary>왼쪽 열의 폭(96DPI 논리값). 기본 200.</summary>
@@ -279,7 +279,7 @@ type
     /// <summary>백스테이지가 닫힐 때.</summary>
     property OnClose: TNotifyEvent read FOnClose write FOnClose;
     /// <summary>항목을 눌렀을 때.</summary>
-    property OnItemClick: TSCBackstageItemEvent read FOnItemClick write FOnItemClick;
+    property OnItemClick: TBackstageItemEvent read FOnItemClick write FOnItemClick;
 
     property Align;
     property Anchors;
@@ -321,8 +321,8 @@ const
   CUIA_BACK = 0;
   CUIA_ITEM = 100;
 
-{$REGION 'TSCBackstageItem'}
-constructor TSCBackstageItem.Create(ACollection: TCollection);
+{$REGION 'TBackstageItem'}
+constructor TBackstageItem.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
 
@@ -332,15 +332,15 @@ begin
   FVisible := True;
 end;
 
-procedure TSCBackstageItem.Assign(ASource: TPersistent);
+procedure TBackstageItem.Assign(ASource: TPersistent);
 begin
-  if not (ASource is TSCBackstageItem) then
+  if not (ASource is TBackstageItem) then
   begin
     inherited Assign(ASource);
     Exit;
   end;
 
-  var LSrc := TSCBackstageItem(ASource);
+  var LSrc := TBackstageItem(ASource);
 
   FCaption := LSrc.FCaption;
   FCommandName := LSrc.FCommandName;
@@ -353,7 +353,7 @@ begin
   Changed(False);
 end;
 
-function TSCBackstageItem.GetDisplayName: string;
+function TBackstageItem.GetDisplayName: string;
 begin
   if FCaption <> '' then
   begin
@@ -365,17 +365,17 @@ begin
   end;
 end;
 
-function TSCBackstageItem.GetBackstage: TSCBackstage;
+function TBackstageItem.GetBackstage: TBackstage;
 begin
   Result := nil;
 
-  if (Collection <> nil) and (Collection.Owner is TSCBackstage) then
+  if (Collection <> nil) and (Collection.Owner is TBackstage) then
   begin
-    Result := TSCBackstage(Collection.Owner);
+    Result := TBackstage(Collection.Owner);
   end;
 end;
 
-procedure TSCBackstageItem.SetCaption(const AValue: string);
+procedure TBackstageItem.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -384,7 +384,7 @@ begin
   end;
 end;
 
-procedure TSCBackstageItem.SetContent(AValue: TControl);
+procedure TBackstageItem.SetContent(AValue: TControl);
 begin
   if FContent = AValue then
   begin
@@ -408,7 +408,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCBackstageItem.SetEnabled(AValue: Boolean);
+procedure TBackstageItem.SetEnabled(AValue: Boolean);
 begin
   if FEnabled <> AValue then
   begin
@@ -417,7 +417,7 @@ begin
   end;
 end;
 
-procedure TSCBackstageItem.SetIconName(const AValue: string);
+procedure TBackstageItem.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -426,7 +426,7 @@ begin
   end;
 end;
 
-procedure TSCBackstageItem.SetImageIndex(AValue: Integer);
+procedure TBackstageItem.SetImageIndex(AValue: Integer);
 begin
   if FImageIndex <> AValue then
   begin
@@ -435,7 +435,7 @@ begin
   end;
 end;
 
-procedure TSCBackstageItem.SetKind(AValue: TSCBackstageItemKind);
+procedure TBackstageItem.SetKind(AValue: TBackstageItemKind);
 begin
   if FKind <> AValue then
   begin
@@ -444,7 +444,7 @@ begin
   end;
 end;
 
-procedure TSCBackstageItem.SetVisible(AValue: Boolean);
+procedure TBackstageItem.SetVisible(AValue: Boolean);
 begin
   if FVisible <> AValue then
   begin
@@ -454,19 +454,19 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCBackstageItems'}
-constructor TSCBackstageItems.Create(AOwner: TPersistent);
+{$REGION 'TBackstageItems'}
+constructor TBackstageItems.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCBackstageItem);
+  inherited Create(AOwner, TBackstageItem);
 end;
 
-function TSCBackstageItems.Add: TSCBackstageItem;
+function TBackstageItems.Add: TBackstageItem;
 begin
-  Result := TSCBackstageItem(inherited Add);
+  Result := TBackstageItem(inherited Add);
 end;
 
-function TSCBackstageItems.AddPage(const ACaption, AIconName: string;
-  AContent: TControl): TSCBackstageItem;
+function TBackstageItems.AddPage(const ACaption, AIconName: string;
+  AContent: TControl): TBackstageItem;
 begin
   Result := Add;
 
@@ -481,8 +481,8 @@ begin
   end;
 end;
 
-function TSCBackstageItems.AddAction(const ACaption, AIconName: string;
-  AOnClick: TNotifyEvent): TSCBackstageItem;
+function TBackstageItems.AddAction(const ACaption, AIconName: string;
+  AOnClick: TNotifyEvent): TBackstageItem;
 begin
   Result := Add;
 
@@ -497,40 +497,40 @@ begin
   end;
 end;
 
-function TSCBackstageItems.AddSeparator: TSCBackstageItem;
+function TBackstageItems.AddSeparator: TBackstageItem;
 begin
   Result := Add;
   Result.Kind := bikSeparator;
 end;
 
-function TSCBackstageItems.GetItem(AIndex: Integer): TSCBackstageItem;
+function TBackstageItems.GetItem(AIndex: Integer): TBackstageItem;
 begin
-  Result := TSCBackstageItem(inherited Items[AIndex]);
+  Result := TBackstageItem(inherited Items[AIndex]);
 end;
 
-procedure TSCBackstageItems.SetItem(AIndex: Integer; AValue: TSCBackstageItem);
+procedure TBackstageItems.SetItem(AIndex: Integer; AValue: TBackstageItem);
 begin
   inherited Items[AIndex] := AValue;
 end;
 
-procedure TSCBackstageItems.Update(AItem: TCollectionItem);
+procedure TBackstageItems.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
-  if Owner is TSCBackstage then
+  if Owner is TBackstage then
   begin
-    TSCBackstage(Owner).InvalidateLayout;
+    TBackstage(Owner).InvalidateLayout;
   end;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCBackstage'}
-function TSCBackstage.IsItemsStored: Boolean;
+{$REGION 'TBackstage'}
+function TBackstage.IsItemsStored: Boolean;
 begin
   Result := Items.Count > 0;
 end;
 
-constructor TSCBackstage.Create(AOwner: TComponent);
+constructor TBackstage.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -540,7 +540,7 @@ begin
   FMenuColor := clNone;
   FMenuWidth := 200;
 
-  FItems := TSCBackstageItems.Create(Self);
+  FItems := TBackstageItems.Create(Self);
 
   { 주의: 디자이너 초기 크기 — 실행 중에는 Open 이 부모를 꽉 채우므로 이 값이 쓰이지 않지만,
     폼에 떨어뜨린 직후에는 이 크기로 보인다. 0x0 이면 잡을 수도 없어 항목을 편집할 수
@@ -553,7 +553,7 @@ begin
   TabStop := True;
 end;
 
-destructor TSCBackstage.Destroy;
+destructor TBackstage.Destroy;
 begin
   { 이미지 목록에 걸어 둔 통보를 먼저 끊는다 — 안 끊으면 나중에 해제된 자신에게 통보가 온다. }
   if Assigned(FImages) then
@@ -567,7 +567,7 @@ begin
   inherited Destroy;
 end;
 
-procedure TSCBackstage.InvalidateLayout;
+procedure TBackstage.InvalidateLayout;
 begin
   FLayoutValid := False;
 
@@ -580,21 +580,21 @@ begin
   Invalidate;
 end;
 
-procedure TSCBackstage.ApplyTheme;
+procedure TBackstage.ApplyTheme;
 begin
   inherited ApplyTheme;
 
   InvalidateLayout;
 end;
 
-procedure TSCBackstage.Resize;
+procedure TBackstage.Resize;
 begin
   inherited Resize;
 
   InvalidateLayout;
 end;
 
-procedure TSCBackstage.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TBackstage.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited Notification(AComponent, AOperation);
 
@@ -630,7 +630,7 @@ begin
   end;
 end;
 
-procedure TSCBackstage.Open;
+procedure TBackstage.Open;
 begin
   { 주의: 백스테이지는 창을 <b>통째로</b> 덮는다 — 리본까지 가린다.
     alClient 는 이미 정렬된 형제(리본은 alTop)가 가져간 자리를 뺀 <b>나머지</b>만 채운다.
@@ -666,7 +666,7 @@ begin
   SetFocus;
 end;
 
-procedure TSCBackstage.Close;
+procedure TBackstage.Close;
 begin
   if not Visible then
   begin
@@ -681,7 +681,7 @@ begin
   end;
 end;
 
-procedure TSCBackstage.CMDialogKey(var AMessage: TCMDialogKey);
+procedure TBackstage.CMDialogKey(var AMessage: TCMDialogKey);
 begin
   { Esc 로 닫는다 — 창을 덮는 화면에서 빠져나갈 길은 항상 있어야 한다. }
   if Visible and (AMessage.CharCode = VK_ESCAPE) then
@@ -694,7 +694,7 @@ begin
   inherited;
 end;
 
-function TSCBackstage.GetActiveItem: TSCBackstageItem;
+function TBackstage.GetActiveItem: TBackstageItem;
 begin
   Result := nil;
 
@@ -704,7 +704,7 @@ begin
   end;
 end;
 
-procedure TSCBackstage.SetActiveIndex(AValue: Integer);
+procedure TBackstage.SetActiveIndex(AValue: Integer);
 begin
   var LClamped := AValue;
 
@@ -723,7 +723,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCBackstage.SetBackCaption(const AValue: string);
+procedure TBackstage.SetBackCaption(const AValue: string);
 begin
   if FBackCaption <> AValue then
   begin
@@ -732,7 +732,7 @@ begin
   end;
 end;
 
-procedure TSCBackstage.SetImages(AValue: TSCImageList);
+procedure TBackstage.SetImages(AValue: TSCImageList);
 begin
   if FImages = AValue then
   begin
@@ -754,12 +754,12 @@ begin
   Invalidate;
 end;
 
-procedure TSCBackstage.SetItems(AValue: TSCBackstageItems);
+procedure TBackstage.SetItems(AValue: TBackstageItems);
 begin
   FItems.Assign(AValue);
 end;
 
-procedure TSCBackstage.SetMenuColor(AValue: TColor);
+procedure TBackstage.SetMenuColor(AValue: TColor);
 begin
   if FMenuColor <> AValue then
   begin
@@ -768,7 +768,7 @@ begin
   end;
 end;
 
-procedure TSCBackstage.SetMenuWidth(AValue: Integer);
+procedure TBackstage.SetMenuWidth(AValue: Integer);
 begin
   var LClamped := EnsureRange(AValue, 100, 400);
 
@@ -779,7 +779,7 @@ begin
   end;
 end;
 
-procedure TSCBackstage.Relayout;
+procedure TBackstage.Relayout;
 begin
   var LW := Sc(FMenuWidth);
 
@@ -832,7 +832,7 @@ begin
   FLayoutValid := True;
 end;
 
-procedure TSCBackstage.UpdateContentVisibility;
+procedure TBackstage.UpdateContentVisibility;
 begin
   for var I := 0 to FItems.Count - 1 do
   begin
@@ -845,7 +845,7 @@ begin
   end;
 end;
 
-function TSCBackstage.ItemAt(AX, AY: Integer): Integer;
+function TBackstage.ItemAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -868,13 +868,13 @@ end;
   구분선과 자리를 못 받은 항목은 트리에 내지 않는다. 오른쪽 내용 판의 컨트롤은
   자기 프로바이더로 따로 나오므로 여기서 다루지 않는다. }
 
-function TSCBackstage.UIARole: TSCUIARole;
+function TBackstage.UIARole: TSCUIARole;
 begin
   { 창을 덮는 명령 화면 — 목록형 메뉴로 보고한다. }
   Result := urMenu;
 end;
 
-function TSCBackstage.UIAName: string;
+function TBackstage.UIAName: string;
 begin
   Result := Hint;
 
@@ -884,7 +884,7 @@ begin
   end;
 end;
 
-function TSCBackstage.UIAValue: string;
+function TBackstage.UIAValue: string;
 begin
   var LItem := GetActiveItem;
 
@@ -898,72 +898,72 @@ begin
   end;
 end;
 
-function TSCBackstage.UIASelectionKey: NativeInt;
+function TBackstage.UIASelectionKey: NativeInt;
 begin
   Result := FActiveIndex;
 end;
 
-function TSCBackstage.UIAPatterns: TSCUIAPatterns;
+function TBackstage.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upSelection];
 end;
 
-function TSCBackstage.UIAEnabled: Boolean;
+function TBackstage.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCBackstage.UIAInvoke;
+procedure TBackstage.UIAInvoke;
 begin
   { 루트는 Invoke 대상이 아니다. }
 end;
 
-function TSCBackstage.UIAToggleState: TSCUIAToggle;
+function TBackstage.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCBackstage.UIAToggle;
+procedure TBackstage.UIAToggle;
 begin
   { 루트는 토글 대상이 아니다. }
 end;
 
-function TSCBackstage.UIAReadOnly: Boolean;
+function TBackstage.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCBackstage.UIASetValue(const AValue: string);
+procedure TBackstage.UIASetValue(const AValue: string);
 begin
   { 값 쓰기 미지원. }
 end;
 
-function TSCBackstage.UIASelected: Boolean;
+function TBackstage.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCBackstage.UIASelectSelf;
+procedure TBackstage.UIASelectSelf;
 begin
   { 백스테이지 자체는 선택 항목이 아니다. }
 end;
 
-function TSCBackstage.UIARange: TSCUIARange;
+function TBackstage.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCBackstage.UIARangeSetValue(const AValue: Double);
+procedure TBackstage.UIARangeSetValue(const AValue: Double);
 begin
   { RangeValue 미지원. }
 end;
 
-function TSCBackstage.UIAExpanded: Boolean;
+function TBackstage.UIAExpanded: Boolean;
 begin
   Result := Visible;
 end;
 
-procedure TSCBackstage.UIAExpandSelf(const AExpand: Boolean);
+procedure TBackstage.UIAExpandSelf(const AExpand: Boolean);
 begin
   if AExpand then
   begin
@@ -975,12 +975,12 @@ begin
   end;
 end;
 
-function TSCBackstage.UIACanSelectMultiple: Boolean;
+function TBackstage.UIACanSelectMultiple: Boolean;
 begin
   Result := False;
 end;
 
-function TSCBackstage.UIAElements: TSCUIAElements;
+function TBackstage.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
 begin
@@ -1053,7 +1053,7 @@ begin
   end;
 end;
 
-procedure TSCBackstage.UIAElementInvoke(const AId: Integer);
+procedure TBackstage.UIAElementInvoke(const AId: Integer);
 begin
   if AId = CUIA_BACK then
   begin
@@ -1069,7 +1069,7 @@ begin
   end;
 end;
 
-procedure TSCBackstage.UIAElementSelect(const AId: Integer);
+procedure TBackstage.UIAElementSelect(const AId: Integer);
 begin
   var LIdx := AId - CUIA_ITEM;
 
@@ -1079,17 +1079,17 @@ begin
   end;
 end;
 
-procedure TSCBackstage.UIAElementToggle(const AId: Integer);
+procedure TBackstage.UIAElementToggle(const AId: Integer);
 begin
   { 백스테이지 항목에는 토글이 없다. }
 end;
 
-procedure TSCBackstage.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TBackstage.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   { 백스테이지 항목에는 확장/축소가 없다. }
 end;
 
-procedure TSCBackstage.ExecuteItem(AItem: TSCBackstageItem);
+procedure TBackstage.ExecuteItem(AItem: TBackstageItem);
 begin
   if not Assigned(AItem) or not AItem.Enabled then
   begin
@@ -1117,7 +1117,7 @@ begin
 
   if LCommandName <> '' then
   begin
-    var LCmd := TSCCommandManager.Instance.Get(LCommandName);
+    var LCmd := TCommandManager.Instance.Get(LCommandName);
     if Assigned(LCmd) then
     begin
       LCmd.Execute;
@@ -1142,7 +1142,7 @@ begin
   end;
 end;
 
-procedure TSCBackstage.MouseDown(AButton: TMouseButton; AShift: TShiftState;
+procedure TBackstage.MouseDown(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   inherited MouseDown(AButton, AShift, AX, AY);
@@ -1174,7 +1174,7 @@ begin
   ExecuteItem(LItem);
 end;
 
-procedure TSCBackstage.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TBackstage.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited MouseMove(AShift, AX, AY);
 
@@ -1191,7 +1191,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCBackstage.CMMouseLeave(var AMessage: TMessage);
+procedure TBackstage.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
 
@@ -1205,14 +1205,14 @@ begin
   Invalidate;
 end;
 
-function TSCBackstage.PaintedBgColor: TColor;
+function TBackstage.PaintedBgColor: TColor;
 begin
   { 리본과 같은 이유 — Color 를 놔둔 채 테마색을 칠하므로 알려 주어야 한다.
     페이지의 Content 컨트롤은 내용 판(FContentRect) 위에 놓인다. }
   Result := Theme('bg');
 end;
 
-procedure TSCBackstage.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TBackstage.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   if not FLayoutValid then
   begin
@@ -1356,18 +1356,18 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCBackstageItem (Action)'}
-function TSCBackstageItem.GetAction: TBasicAction;
+{$REGION 'TBackstageItem (Action)'}
+function TBackstageItem.GetAction: TBasicAction;
 begin
   Result := SCItemGetAction(FActionLink);
 end;
 
-procedure TSCBackstageItem.SetAction(AValue: TBasicAction);
+procedure TBackstageItem.SetAction(AValue: TBasicAction);
 begin
   SCSetItemAction(FActionLink, Self, AValue, ActionChanged);
 end;
 
-procedure TSCBackstageItem.ActionChanged;
+procedure TBackstageItem.ActionChanged;
 begin
   if FActionLink = nil then
   begin
@@ -1385,12 +1385,12 @@ begin
   end;
 end;
 
-procedure TSCBackstageItem.InvokeClick;
+procedure TBackstageItem.InvokeClick;
 begin
   SCItemClick(FActionLink, Self, FOnClick);
 end;
 
-destructor TSCBackstageItem.Destroy;
+destructor TBackstageItem.Destroy;
 begin
   FreeAndNil(FActionLink);
 

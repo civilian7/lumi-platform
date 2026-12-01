@@ -1,8 +1,8 @@
 ﻿/// <summary>
 ///   명령 뷰 — 검색 에디트에 붙어 입력에 따라 명령을 퍼지 검색해 스크롤 목록으로 보여주고,
 ///   선택한 명령을 실행한다. VS Code 등의 <b>커맨드 팔레트</b> UX 를 구현한 것이며,
-///   이름은 라이브러리의 뷰 계열(<c>TSCNavView</c> · <c>TSCTextViewer</c> 등)에 맞춰
-///   <c>TSCCommandView</c> 로 둔다.
+///   이름은 라이브러리의 뷰 계열(<c>TNavView</c> · <c>TTextViewer</c> 등)에 맞춰
+///   <c>TCommandView</c> 로 둔다.
 /// </summary>
 unit SCCommandView;
 
@@ -31,7 +31,7 @@ uses
 
 type
   /// <summary>명령 팔레트에 한 줄로 표시되는 항목.</summary>
-  TSCCommandViewItem = record
+  TCommandViewItem = record
     Command: TSCCommand;
     Category: string;
     Score: Integer;
@@ -42,16 +42,16 @@ type
   ///   명령 검색 결과 뷰. 검색 에디트 아래에 드롭다운 팝업으로 결과를 표시한다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCCommandView = class(TSCScrollControl, ISCAccessible)
+  TCommandView = class(TScrollControl, ISCAccessible)
   private
     FAllCommands: TList<TSCCommand>;
     { 명령의 원본 — 목록을 고를 때마다 여기서 다시 뜬다(RefreshCommands 참조). }
-    FManager: TSCCommandManager;
+    FManager: TCommandManager;
     // 명령 → FAllCommands 상 고정 인덱스(Attach 시 1회 구축, 재필터링에 불변). UIA 요소 Id 로 사용.
     FCommandIndex: TDictionary<TSCCommand, Integer>;
     FHoverIndex: Integer;
-    FItems: TList<TSCCommandViewItem>;
-    FSearchBox: TSCSearchBox;
+    FItems: TList<TCommandViewItem>;
+    FSearchBox: TSearchBox;
     FSelectedIndex: Integer;
 
     procedure DoActivated;
@@ -71,7 +71,7 @@ type
     /// <param name="AY">시작 Y.</param>
     /// <param name="ANormalColor">일반 글자색.</param>
     /// <param name="AMatchColor">매칭 글자색.</param>
-    procedure DrawCaptionWithMatches(const AItem: TSCCommandViewItem;
+    procedure DrawCaptionWithMatches(const AItem: TCommandViewItem;
       AX, AY: Integer; ANormalColor, AMatchColor: TColor);
     function  FindItemIndexById(const AId: Integer): Integer;
     function  FuzzyMatch(const APattern, AText: string; out AScore: Integer; out APositions: TArray<Integer>): Boolean;
@@ -114,7 +114,7 @@ type
     procedure CreateParams(var Params: TCreateParams); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -122,12 +122,12 @@ type
     /// <summary>
     ///   검색 박스를 연결하고 명령 목록을 로드합니다.
     /// </summary>
-    procedure Attach(ASearchBox: TSCSearchBox; ACommands: TSCCommandManager);
+    procedure Attach(ASearchBox: TSearchBox; ACommands: TCommandManager);
 
     /// <summary>
     ///   팝업을 표시합니다.
     /// </summary>
-    procedure ShowBelow(ASearchBox: TSCSearchBox);
+    procedure ShowBelow(ASearchBox: TSearchBox);
 
     /// <summary>
     ///   팝업을 숨깁니다.
@@ -175,13 +175,13 @@ begin
     Result := '';
 end;
 
-{$REGION 'TSCCommandView'}
+{$REGION 'TCommandView'}
 
-constructor TSCCommandView.Create(AOwner: TComponent);
+constructor TCommandView.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FItems := TList<TSCCommandViewItem>.Create;
+  FItems := TList<TCommandViewItem>.Create;
   FAllCommands := TList<TSCCommand>.Create;
   FCommandIndex := TDictionary<TSCCommand, Integer>.Create;
   FSelectedIndex := 0;
@@ -194,7 +194,7 @@ begin
   Height := Sc(POPUP_HEIGHT_96);
 end;
 
-destructor TSCCommandView.Destroy;
+destructor TCommandView.Destroy;
 begin
   { 셧다운 시 FSearchBox 가 우리보다 먼저 free 될 수 있음 (CaptionBar.Destroy 시점).
     FSearchBox 는 즉시 nil 로 무효화만 — stale pointer 접근 차단.
@@ -208,7 +208,7 @@ begin
   inherited;
 end;
 
-procedure TSCCommandView.CreateParams(var Params: TCreateParams);
+procedure TCommandView.CreateParams(var Params: TCreateParams);
 begin
   inherited;
 
@@ -217,7 +217,7 @@ begin
   Params.WndParent := 0;
 end;
 
-procedure TSCCommandView.Attach(ASearchBox: TSCSearchBox; ACommands: TSCCommandManager);
+procedure TCommandView.Attach(ASearchBox: TSearchBox; ACommands: TCommandManager);
 begin
   FSearchBox := ASearchBox;
   FSearchBox.OnTextChanged := SearchTextChanged;
@@ -229,7 +229,7 @@ begin
   RefreshCommands;
 end;
 
-procedure TSCCommandView.RefreshCommands;
+procedure TCommandView.RefreshCommands;
 begin
   { 주의: 명령 목록을 붙일 때 한 번 떠 두면, 그 뒤 지워진 명령(목록 항목 삭제, 자식 프레임의 명령 목록 소멸)을 날 포인터로
     들고 있다가 검색에서 읽어 AV 가 난다. 고를 때마다 매니저에서 다시 뜬다 — 명령 수는 많아야 수백이다. }
@@ -273,7 +273,7 @@ begin
   end;
 end;
 
-procedure TSCCommandView.ShowBelow(ASearchBox: TSCSearchBox);
+procedure TCommandView.ShowBelow(ASearchBox: TSearchBox);
 begin
   if FItems.Count = 0 then
   begin
@@ -302,7 +302,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCommandView.Hide;
+procedure TCommandView.Hide;
 begin
   if Visible then
   begin
@@ -311,28 +311,28 @@ begin
   end;
 end;
 
-procedure TSCCommandView.SearchTextChanged(ASender: TObject; const AText: string);
+procedure TCommandView.SearchTextChanged(ASender: TObject; const AText: string);
 begin
   DoTextChanged(AText);
 end;
 
-procedure TSCCommandView.SearchActivate(ASender: TObject);
+procedure TCommandView.SearchActivate(ASender: TObject);
 begin
   DoActivated;
 end;
 
-procedure TSCCommandView.SearchDeactivate(ASender: TObject);
+procedure TCommandView.SearchDeactivate(ASender: TObject);
 begin
   Hide;
 end;
 
-procedure TSCCommandView.DoActivated;
+procedure TCommandView.DoActivated;
 begin
   { MRU 제거 — 검색어 입력 시 fuzzy 매칭으로만 노출. 빈 입력 시 숨김. }
   Hide;
 end;
 
-procedure TSCCommandView.DoTextChanged(const AText: string);
+procedure TCommandView.DoTextChanged(const AText: string);
 begin
   { 주의: 비울 때 지난 결과도 버린다 — 남겨 두면 빈 칸에서 Enter 가 숨은 지난 결과의 첫 명령을 실행했다. }
   if AText = '' then
@@ -351,7 +351,7 @@ begin
     Hide;
 end;
 
-procedure TSCCommandView.DoSearchKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+procedure TCommandView.DoSearchKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   // 목록이 보일 때만 고르고 실행한다 — 숨은 목록의 선택을 옮기거나 실행하지 않는다.
   if (Key in [VK_DOWN, VK_UP, VK_RETURN]) and not (HandleAllocated and IsWindowVisible(Handle)) then
@@ -396,7 +396,7 @@ begin
   end;
 end;
 
-procedure TSCCommandView.DrawCaptionWithMatches(const AItem: TSCCommandViewItem;
+procedure TCommandView.DrawCaptionWithMatches(const AItem: TCommandViewItem;
   AX, AY: Integer; ANormalColor, AMatchColor: TColor);
 begin
   var LText := AItem.Command.Caption;
@@ -439,9 +439,9 @@ begin
   end;
 end;
 
-procedure TSCCommandView.FilterCommands(const AText: string);
+procedure TCommandView.FilterCommands(const AText: string);
 var
-  LItem: TSCCommandViewItem;
+  LItem: TCommandViewItem;
   LScore: Integer;
   LPositions: TArray<Integer>;
 begin
@@ -478,15 +478,15 @@ begin
   end;
 
   { 점수 내림차순 정렬 }
-  FItems.Sort(TComparer<TSCCommandViewItem>.Construct(
-    function(const A, B: TSCCommandViewItem): Integer
+  FItems.Sort(TComparer<TCommandViewItem>.Construct(
+    function(const A, B: TCommandViewItem): Integer
     begin
       Result := B.Score - A.Score;
     end)
   );
 end;
 
-function TSCCommandView.FuzzyMatch(const APattern, AText: string; out AScore: Integer; out APositions: TArray<Integer>): Boolean;
+function TCommandView.FuzzyMatch(const APattern, AText: string; out AScore: Integer; out APositions: TArray<Integer>): Boolean;
 var
   LPattern, LText: string;
   LPIdx, LTIdx: Integer;
@@ -525,12 +525,12 @@ begin
   end;
 end;
 
-function TSCCommandView.ItemHeight: Integer;
+function TCommandView.ItemHeight: Integer;
 begin
   Result := Sc(ITEM_HEIGHT_96);
 end;
 
-procedure TSCCommandView.ExecuteSelected;
+procedure TCommandView.ExecuteSelected;
 begin
   ODS('[Palette] ExecuteSelected: idx=%d, count=%d', [FSelectedIndex, FItems.Count]);
 
@@ -548,7 +548,7 @@ begin
   end;
 end;
 
-function TSCCommandView.FindItemIndexById(const AId: Integer): Integer;
+function TCommandView.FindItemIndexById(const AId: Integer): Integer;
 begin
   // AId 는 FAllCommands 상의 고정 인덱스(안정 Id). 현재 필터링된 FItems 내에서
   // 동일 Command 를 가진 항목의 (레이스에 노출되는) 인덱스로 역해석한다.
@@ -568,7 +568,7 @@ begin
   end;
 end;
 
-procedure TSCCommandView.EnsureItemVisible(AIndex: Integer);
+procedure TCommandView.EnsureItemVisible(AIndex: Integer);
 begin
   var LItemTop := AIndex * ItemHeight;
   var LItemBottom := LItemTop + ItemHeight;
@@ -580,12 +580,12 @@ begin
     ScrollTop := LItemBottom - ClientHeight;
 end;
 
-procedure TSCCommandView.UpdateContentSize;
+procedure TCommandView.UpdateContentSize;
 begin
   SetContentSize(0, FItems.Count * ItemHeight);
 end;
 
-procedure TSCCommandView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCommandView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -597,7 +597,7 @@ begin
   end;
 end;
 
-procedure TSCCommandView.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TCommandView.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -610,7 +610,7 @@ begin
   end;
 end;
 
-procedure TSCCommandView.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TCommandView.DoPaintD2D(ACanvas: TD2DCanvas);
 const
   { 96DPI 기준 논리값 — Sc 로 올려 쓴다. }
   ICON_LEFT_96 = 8;
@@ -619,7 +619,7 @@ const
   SHORTCUT_RIGHT_96 = 12;
 var
   LY, LH, LTextH: Integer;
-  LItem: TSCCommandViewItem;
+  LItem: TCommandViewItem;
   LR: TRect;
 begin
   { 콘텐츠 배경 box — 미지정 시 기존 Theme('bg') = 회귀 0. ResolvedStyle 은 아이템
@@ -739,13 +739,13 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCommandView UIA'}
-function TSCCommandView.UIARole: TSCUIARole;
+{$REGION 'TCommandView UIA'}
+function TCommandView.UIARole: TSCUIARole;
 begin
   Result := urList;
 end;
 
-function TSCCommandView.UIAName: string;
+function TCommandView.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -754,53 +754,53 @@ begin
   end;
 end;
 
-function TSCCommandView.UIAValue: string;
+function TCommandView.UIAValue: string;
 begin
   // 팔레트 자체는 단일 Value 를 갖지 않는다.
   Result := '';
 end;
 
-function TSCCommandView.UIASelectionKey: NativeInt;
+function TCommandView.UIASelectionKey: NativeInt;
 begin
   Result := FSelectedIndex;
 end;
 
-function TSCCommandView.UIAPatterns: TSCUIAPatterns;
+function TCommandView.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upSelection, upScroll];
 end;
 
-function TSCCommandView.UIAEnabled: Boolean;
+function TCommandView.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCCommandView.UIAInvoke;
+procedure TCommandView.UIAInvoke;
 begin
   // 팔레트 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TSCCommandView.UIAToggleState: TSCUIAToggle;
+function TCommandView.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCCommandView.UIAToggle;
+procedure TCommandView.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCCommandView.UIAReadOnly: Boolean;
+function TCommandView.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCCommandView.UIASetValue(const AValue: string);
+procedure TCommandView.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCCommandView.UIAElements: TSCUIAElements;
+function TCommandView.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
 begin
@@ -848,7 +848,7 @@ begin
   end;
 end;
 
-procedure TSCCommandView.UIAElementInvoke(const AId: Integer);
+procedure TCommandView.UIAElementInvoke(const AId: Integer);
 begin
   // AId 는 고정 인덱스(안정 Id) — 스냅샷~마샬링 사이 재필터링되어도 현재 FItems 내
   // 동일 명령의 인덱스로 역해석한 뒤 실행한다(필터로 사라졌으면 no-op, 엉뚱한 명령 실행 방지).
@@ -862,7 +862,7 @@ begin
   ExecuteSelected;
 end;
 
-procedure TSCCommandView.UIAElementSelect(const AId: Integer);
+procedure TCommandView.UIAElementSelect(const AId: Integer);
 begin
   var LIdx := FindItemIndexById(AId);
   if LIdx < 0 then
@@ -875,45 +875,45 @@ begin
   Invalidate;
 end;
 
-procedure TSCCommandView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCommandView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 명령 항목은 확장/축소 개념 없음(no-op).
 end;
 
-function TSCCommandView.UIASelected: Boolean;
+function TCommandView.UIASelected: Boolean;
 begin
   // 팔레트 루트는 선택 항목형 컨트롤 아님(Selection 컨테이너).
   Result := False;
 end;
 
-procedure TSCCommandView.UIASelectSelf;
+procedure TCommandView.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCCommandView.UIAElementToggle(const AId: Integer);
+procedure TCommandView.UIAElementToggle(const AId: Integer);
 begin
   // 명령 항목은 체크 토글 개념 없음(no-op).
 end;
 
-function TSCCommandView.UIARange: TSCUIARange;
+function TCommandView.UIARange: TSCUIARange;
 begin
   // RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCCommandView.UIARangeSetValue(const AValue: Double);
+procedure TCommandView.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCCommandView.UIAExpanded: Boolean;
+function TCommandView.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원(no-op).
   Result := False;
 end;
 
-procedure TSCCommandView.UIAExpandSelf(const AExpand: Boolean);
+procedure TCommandView.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

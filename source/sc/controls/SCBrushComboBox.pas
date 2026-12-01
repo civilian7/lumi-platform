@@ -4,7 +4,7 @@
 /// <remarks>
 ///   칠을 고르는 칸에 '가로줄 무늬'라고 써 두면 고르는 사람이 글자를 읽고 머릿속에서
 ///   무늬를 그려야 한다. 이 콤보는 항목 자리에 <b>그 무늬를 실제로 칠한 견본</b>을 그린다.
-///   <para>바탕은 <see cref="SCComboBox.TSCComboBox"/> 의 <c>OwnerDraw</c> +
+///   <para>바탕은 <see cref="SCComboBox.TComboBox"/> 의 <c>OwnerDraw</c> +
 ///   <c>DrawComboItem</c> 훅이다. 닫힌 칸과 드롭다운 목록에 같은 그리기 코드가 쓰이므로,
 ///   펼쳤을 때와 닫았을 때가 달라 보이지 않는다 — <see cref="SCLineCombos"/> 의 두 콤보와
 ///   같은 짜임이다.</para>
@@ -36,12 +36,12 @@ type
   ///   다른 무늬로 열린다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCBrushComboBox = class(TSCComboBox)
+  TBrushComboBox = class(TComboBox)
   strict private
     function  GetBrushStyle: TBrushStyle;
     procedure SetBrushStyle(AValue: TBrushStyle);
   protected
-    procedure DrawComboItem(AD2D: TSCD2DCanvas; AIndex: Integer; const ARect: TRect;
+    procedure DrawComboItem(AD2D: TD2DCanvas; AIndex: Integer; const ARect: TRect;
       ASelected, AHover: Boolean; var AHandled: Boolean); override;
     /// <summary>언제나 False — 목록은 생성자가 채우는 고정 목록이다(화면 문구라 <c>.dfm</c> 에 두지 않는다).</summary>
     /// <returns>False.</returns>
@@ -79,7 +79,7 @@ type
 ///   <para>안티에일리어싱을 쓰지 않는다. 무늬는 1px 선이 촘촘히 놓인 그림이라 부드럽게
 ///   그리면 회색 덩어리로 뭉개져 무늬끼리 구분이 안 된다.</para>
 /// </remarks>
-procedure SCFillBrushPattern(AD2D: TSCD2DCanvas; const ARect: TRect; APPI: Integer;
+procedure SCFillBrushPattern(AD2D: TD2DCanvas; const ARect: TRect; APPI: Integer;
   AStyle: TBrushStyle; AInk: TColor);
 
 implementation
@@ -110,7 +110,7 @@ const
 ///   선택·호버 배경을 칠한다. 닫힌 칸(둘 다 False)에서는 아무 것도 하지 않는다 —
 ///   그 배경은 에디트가 이미 칠한 뒤다.
 /// </summary>
-procedure DrawItemBackground(AD2D: TSCD2DCanvas; const ARect: TRect;
+procedure DrawItemBackground(AD2D: TD2DCanvas; const ARect: TRect;
   ASelected, AHover: Boolean);
 begin
   if ASelected then
@@ -133,7 +133,7 @@ end;
 ///   주의: <b>안티에일리어싱을 쓰지 않는다.</b> 무늬는 1px 선이 촘촘히 놓인 그림이라
 ///   부드럽게 그리면 회색 덩어리로 뭉개져 무늬끼리 구분이 안 된다(인쇄 판독성과 같은 이유).
 /// </remarks>
-procedure SCFillBrushPattern(AD2D: TSCD2DCanvas; const ARect: TRect; APPI: Integer;
+procedure SCFillBrushPattern(AD2D: TD2DCanvas; const ARect: TRect; APPI: Integer;
   AStyle: TBrushStyle; AInk: TColor);
 begin
   if AStyle = bsClear then
@@ -203,7 +203,7 @@ begin
   end;
 end;
 
-procedure DrawBrushSwatch(AD2D: TSCD2DCanvas; const ARect: TRect; APPI: Integer;
+procedure DrawBrushSwatch(AD2D: TD2DCanvas; const ARect: TRect; APPI: Integer;
   AStyle: TBrushStyle; ABorder, AInk: TColor);
 begin
   var LPad := MulDiv(CSWATCH_PAD, APPI, 96);
@@ -222,8 +222,8 @@ begin
   AD2D.DrawRect(LRect, ABorder, 1);
 end;
 
-{$REGION 'TSCBrushComboBox'}
-constructor TSCBrushComboBox.Create(AOwner: TComponent);
+{$REGION 'TBrushComboBox'}
+constructor TBrushComboBox.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -238,22 +238,22 @@ begin
   ItemIndex := 0;   // bsSolid
 end;
 
-function TSCBrushComboBox.IsItemsStored: Boolean;
+function TBrushComboBox.IsItemsStored: Boolean;
 begin
   Result := False;
 end;
 
-function TSCBrushComboBox.IsItemIndexStored: Boolean;
+function TBrushComboBox.IsItemIndexStored: Boolean;
 begin
   Result := False;
 end;
 
-function TSCBrushComboBox.IsTextStored: Boolean;
+function TBrushComboBox.IsTextStored: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCBrushComboBox.DrawComboItem(AD2D: TSCD2DCanvas; AIndex: Integer;
+procedure TBrushComboBox.DrawComboItem(AD2D: TD2DCanvas; AIndex: Integer;
   const ARect: TRect; ASelected, AHover: Boolean; var AHandled: Boolean);
 begin
   AHandled := True;
@@ -273,7 +273,7 @@ begin
     CBrushNames[AIndex], taLeftJustify, LInk);
 end;
 
-function TSCBrushComboBox.GetBrushStyle: TBrushStyle;
+function TBrushComboBox.GetBrushStyle: TBrushStyle;
 begin
   { 주의: 값은 언제나 인덱스에서 읽는다 — 별도 필드를 두면 둘이 어긋난다. }
   if (ItemIndex < Low(CBrushVals)) or (ItemIndex > High(CBrushVals)) then
@@ -284,7 +284,7 @@ begin
   Result := CBrushVals[ItemIndex];
 end;
 
-procedure TSCBrushComboBox.SetBrushStyle(AValue: TBrushStyle);
+procedure TBrushComboBox.SetBrushStyle(AValue: TBrushStyle);
 begin
   for var I := Low(CBrushVals) to High(CBrushVals) do
   begin

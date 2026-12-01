@@ -5,8 +5,8 @@
 ///   주의: <b>텍스트 에디터 엔진을 들이지 않으려고 둔 것</b>입니다. 가사의 시각 표시,
 ///   <c>키=값</c> 설정, 로그 수준처럼 <b>규칙이 한두 개뿐인</b> 강조에 편집기 하나를
 ///   통째로 링크하고 하이라이터 정의 파일까지 배포하는 것은 값이 맞지 않습니다.
-///   <para>여기서는 <see cref="TSCSyntaxMemo.LineRuns"/> 하나만 재정의하면 되고,
-///   편집·선택·캐럿·IME·되돌리기는 <c>TSCMemo</c> 것을 그대로 씁니다.</para>
+///   <para>여기서는 <see cref="TSyntaxMemo.LineRuns"/> 하나만 재정의하면 되고,
+///   편집·선택·캐럿·IME·되돌리기는 <c>TMemo</c> 것을 그대로 씁니다.</para>
 ///
 ///   주의: <b>토큰을 나누는 일은 파생이 합니다.</b> 이 유닛은 문법을 하나도 모릅니다 —
 ///   알기 시작하면 결국 하이라이터 정의 형식을 만들게 되고, 그러면 처음에 피하려던
@@ -25,7 +25,7 @@ uses
 
 type
   /// <summary>한 줄 안에서 <b>색이 다른 토막</b> 하나.</summary>
-  TSCSyntaxRun = record
+  TSyntaxRun = record
     /// <summary>줄 안에서의 시작 열. <b>0 기준</b>입니다.</summary>
     Start: Integer;
     /// <summary>글자 수.</summary>
@@ -34,15 +34,15 @@ type
     Color: TColor;
   end;
 
-  TSCSyntaxRuns = TArray<TSCSyntaxRun>;
+  TSyntaxRuns = TArray<TSyntaxRun>;
 
   /// <summary>
   ///   줄마다 색 토막을 물어보고 그대로 칠하는 메모.
   /// </summary>
   /// <remarks>
-  ///   주의: <see cref="LineRuns"/> 를 재정의하지 않으면 <c>TSCMemo</c> 와 똑같이 동작합니다.
+  ///   주의: <see cref="LineRuns"/> 를 재정의하지 않으면 <c>TMemo</c> 와 똑같이 동작합니다.
   /// </remarks>
-  TSCSyntaxMemo = class(TSCMemo)
+  TSyntaxMemo = class(TMemo)
   protected
     /// <summary>
     ///   이 줄을 어떻게 칠할지 돌려줍니다. <b>빈 배열이면 평소대로 한 색</b>입니다.
@@ -56,7 +56,7 @@ type
     ///   주의: 칠하지 않은 자리는 본문 색으로 남습니다 — 전부를 덮을 필요가 없습니다.
     ///   주의: <b>그리는 동안</b> 불립니다. 여기서 파일을 읽거나 망을 타지 마십시오.
     /// </remarks>
-    function  LineRuns(ALine: Integer; const AText: string): TSCSyntaxRuns; virtual;
+    function  LineRuns(ALine: Integer; const AText: string): TSyntaxRuns; virtual;
 
     procedure DrawRowText(const AText: string; AX, AY: Integer; AColor: TColor;
       ALine, AStartCol: Integer); override;
@@ -70,14 +70,14 @@ uses
   SCDirect2D;
 {$ENDREGION}
 
-{$REGION 'TSCSyntaxMemo'}
+{$REGION 'TSyntaxMemo'}
 
-function TSCSyntaxMemo.LineRuns(ALine: Integer; const AText: string): TSCSyntaxRuns;
+function TSyntaxMemo.LineRuns(ALine: Integer; const AText: string): TSyntaxRuns;
 begin
   Result := nil;
 end;
 
-procedure TSCSyntaxMemo.DrawRowText(const AText: string; AX, AY: Integer;
+procedure TSyntaxMemo.DrawRowText(const AText: string; AX, AY: Integer;
   AColor: TColor; ALine, AStartCol: Integer);
 begin
   var LRuns := LineRuns(ALine, Lines[ALine]);

@@ -1,7 +1,7 @@
 ﻿/// <summary>
 ///   테마 색상 관리 컨트롤. 현재 테마의 색 토큰을 목록+스와치로 표시하고,
 ///   클릭 시 색상 선택 → 즉시 반영(라이브 프리뷰) + JSON 저장을 제공합니다.
-///   색 선택은 TSCDialogService.SelectColor(자체 구현 — 테마와 맞는다)를 쓴다.
+///   색 선택은 TDialogService.SelectColor(자체 구현 — 테마와 맞는다)를 쓴다.
 /// </summary>
 unit SCThemeViewer;
 
@@ -24,10 +24,10 @@ uses
 
 type
   /// <summary>
-  ///   D2D 테마 색 관리 컨트롤. TSCScrollControl 기반.
+  ///   D2D 테마 색 관리 컨트롤. TScrollControl 기반.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCThemeViewer = class(TSCScrollControl, ISCAccessible)
+  TThemeViewer = class(TScrollControl, ISCAccessible)
   private
     const ROW_H = 30;
     const PAD = 8;
@@ -42,7 +42,7 @@ type
   protected
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     procedure DoAfterCreateWnd; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure ThemeChanged; override;
@@ -103,8 +103,8 @@ uses
   SCStyle;
 {$ENDREGION}
 
-{$REGION 'TSCThemeViewer'}
-constructor TSCThemeViewer.Create(AOwner: TComponent);
+{$REGION 'TThemeViewer'}
+constructor TThemeViewer.Create(AOwner: TComponent);
 begin
   inherited;
   ControlStyle := ControlStyle + [csOpaque];
@@ -120,7 +120,7 @@ begin
   Height := 300;
 end;
 
-procedure TSCThemeViewer.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TThemeViewer.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
 
@@ -128,7 +128,7 @@ begin
   Reload;
 end;
 
-procedure TSCThemeViewer.DoAfterCreateWnd;
+procedure TThemeViewer.DoAfterCreateWnd;
 begin
   inherited;
 
@@ -136,7 +136,7 @@ begin
   Reload;
 end;
 
-procedure TSCThemeViewer.Reload;
+procedure TThemeViewer.Reload;
 begin
   FKeys := ThemeColorKeys;
 
@@ -153,7 +153,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCThemeViewer.SaveToFile(const AFileName: string);
+procedure TThemeViewer.SaveToFile(const AFileName: string);
 begin
   var LStream := TFileStream.Create(AFileName, fmCreate);
   try
@@ -163,19 +163,19 @@ begin
   end;
 end;
 
-procedure TSCThemeViewer.SaveToStream(AStream: TStream);
+procedure TThemeViewer.SaveToStream(AStream: TStream);
 begin
   SaveThemeToStream(AStream);
 end;
 
-function TSCThemeViewer.RowAt(AY: Integer): Integer;
+function TThemeViewer.RowAt(AY: Integer): Integer;
 begin
   Result := (AY + ScrollTop - Sc(PAD)) div Sc(ROW_H);
   if (Result < 0) or (Result >= Length(FKeys)) then
     Result := -1;
 end;
 
-procedure TSCThemeViewer.MouseDown(AButton: TMouseButton; AShift: TShiftState;
+procedure TThemeViewer.MouseDown(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   inherited;
@@ -192,14 +192,14 @@ begin
 
   var LKey := FKeys[LRow];
   var LColor := Theme(LKey);
-  if TSCDialogService.SelectColor(LColor) then
+  if TDialogService.SelectColor(LColor) then
   begin
     SetThemeColor(LKey, LColor);   { 즉시 반영 — 모든 컨트롤 라이브 갱신 }
     Invalidate;
   end;
 end;
 
-procedure TSCThemeViewer.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TThemeViewer.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   var LRow := RowAt(AY);
@@ -211,7 +211,7 @@ begin
   end;
 end;
 
-procedure TSCThemeViewer.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TThemeViewer.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LBg, LText, LSecondary, LBorder, LHotBg: TColor;
   LFirst, LLast, I: Integer;
@@ -289,19 +289,19 @@ begin
   end;
 end;
 
-procedure TSCThemeViewer.ThemeChanged;
+procedure TThemeViewer.ThemeChanged;
 begin
   inherited;
   Reload;   { 외부 테마 전환 시 키/색 재반영 }
 end;
 
-function TSCThemeViewer.UIARole: TSCUIARole;
+function TThemeViewer.UIARole: TSCUIARole;
 begin
   // 색 토큰 목록을 담는 편집 패널 → Group(컨테이너).
   Result := urGroup;
 end;
 
-function TSCThemeViewer.UIAName: string;
+function TThemeViewer.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -310,98 +310,98 @@ begin
   end;
 end;
 
-function TSCThemeViewer.UIAValue: string;
+function TThemeViewer.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCThemeViewer.UIAPatterns: TSCUIAPatterns;
+function TThemeViewer.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upScroll];
 end;
 
-function TSCThemeViewer.UIAEnabled: Boolean;
+function TThemeViewer.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCThemeViewer.UIAInvoke;
+procedure TThemeViewer.UIAInvoke;
 begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCThemeViewer.UIAToggleState: TSCUIAToggle;
+function TThemeViewer.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCThemeViewer.UIAToggle;
+procedure TThemeViewer.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCThemeViewer.UIAReadOnly: Boolean;
+function TThemeViewer.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCThemeViewer.UIASetValue(const AValue: string);
+procedure TThemeViewer.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TSCThemeViewer.UIAElements: TSCUIAElements;
+function TThemeViewer.UIAElements: TSCUIAElements;
 begin
   // 색 행 항목의 UIA 노출은 백로그(컨테이너 역할만 제공).
   Result := nil;
 end;
 
-procedure TSCThemeViewer.UIAElementInvoke(const AId: Integer);
+procedure TThemeViewer.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 미노출(no-op).
 end;
 
-procedure TSCThemeViewer.UIAElementSelect(const AId: Integer);
+procedure TThemeViewer.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 미노출(no-op).
 end;
 
-procedure TSCThemeViewer.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TThemeViewer.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCThemeViewer.UIASelected: Boolean;
+function TThemeViewer.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCThemeViewer.UIASelectSelf;
+procedure TThemeViewer.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCThemeViewer.UIAElementToggle(const AId: Integer);
+procedure TThemeViewer.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCThemeViewer.UIARange: TSCUIARange;
+function TThemeViewer.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCThemeViewer.UIARangeSetValue(const AValue: Double);
+procedure TThemeViewer.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCThemeViewer.UIAExpanded: Boolean;
+function TThemeViewer.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCThemeViewer.UIAExpandSelf(const AExpand: Boolean);
+procedure TThemeViewer.UIAExpandSelf(const AExpand: Boolean);
 begin
   // ExpandCollapse 패턴 미지원 — 무동작.
 end;

@@ -5,7 +5,7 @@
 (*
   TextEditor.D2DRenderer — 에디터 전용 DirectWrite 텍스트 렌더러
   ============================================================
-  렌더타깃을 스스로 만들지 않는다. SC 캔버스(TSCD2DCanvas)가 소유한 DC 렌더타깃을
+  렌더타깃을 스스로 만들지 않는다. SC 캔버스(TD2DCanvas)가 소유한 DC 렌더타깃을
   페인트마다 SetTarget 으로 주입받아 그 위에 그린다.
 
   도형·클립(FillRect/DrawLine/FillRoundRect/PushClip)은 SC 캔버스로 이관했고, 이 유닛에는
@@ -379,7 +379,7 @@ end;
 
 function TTextEditorD2DRenderer.EndDraw: Boolean;
 begin
-  // 클립 스택은 SC 캔버스(TSCD2DCanvas.PushClip/PopClip)가 소유·드레인한다.
+  // 클립 스택은 SC 캔버스(TD2DCanvas.PushClip/PopClip)가 소유·드레인한다.
   Result := FRT <> nil;
 end;
 

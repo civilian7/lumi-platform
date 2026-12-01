@@ -6,7 +6,7 @@ interface
 
 uses
   Winapi.Windows, System.Classes, System.Generics.Collections, System.SysUtils, Vcl.Controls, Vcl.ExtCtrls, Vcl.Forms, Vcl.Graphics,
-  SCDirect2D,   { TSCD2DCanvas — 오버레이 훅이 받는 캔버스(TTextEditorPaintEvent) }
+  SCDirect2D,   { TD2DCanvas — 오버레이 훅이 받는 캔버스(TTextEditorPaintEvent) }
   TextEditor.Consts, TextEditor.Marks;
 
 type
@@ -222,7 +222,7 @@ type
   end;
 
   /// <summary>호출자가 뷰 존 칸을 직접 그리는 콜백.</summary>
-  TTextEditorViewZonePaintProc = reference to procedure(ACanvas: TSCD2DCanvas; const ARect: TRect);
+  TTextEditorViewZonePaintProc = reference to procedure(ACanvas: TD2DCanvas; const ARect: TRect);
 
   /// <summary>D2D view zone(가상 라인) — 지정 줄 위에 가상 높이+텍스트/액션 삽입(codelens/inlay/sticky 기반).</summary>
   // SC: 픽셀 스크롤 — 높이를 px 로 저장하지 않고 줄 수 + 96DPI 논리 px 로 둔다. 줌·DPI 가 바뀌어도 쓸 때 계산해 따라간다.
@@ -525,7 +525,7 @@ type
     /// <summary>차지할 폭(96DPI 논리 px).</summary>
     function  Width96: Integer;
     /// <summary>그린다. <c>ARect</c> 는 물체가 차지한 폭 × 행 높이다.</summary>
-    procedure Paint(ACanvas: TSCD2DCanvas; const ARect: TRect);
+    procedure Paint(ACanvas: TD2DCanvas; const ARect: TRect);
   end;
 
   { [SC] conceal 확장 — 감추기에 더해 <b>대체 글자</b>를 그린다(목록 기호 → •, 할 일 상자 → ☐).
@@ -614,7 +614,7 @@ type
   ///   주의: <c>AConcealed</c> 는 이 줄에 conceal 이 걸렸는가 — 펼친 줄(캐럿·선택)에서는 거짓이다.
   ///   주의: 접힌 머리 줄(요약 글)에는 불리지 않는다. <c>ALine</c> 은 0-based.
   /// </remarks>
-  TTextEditorLineOverlayEvent = procedure(const ASender: TObject; const ACanvas: TSCD2DCanvas; const ALine: Integer;
+  TTextEditorLineOverlayEvent = procedure(const ASender: TObject; const ACanvas: TD2DCanvas; const ALine: Integer;
     const ALayer: TTextEditorLinePaintLayer; const ARowRect: TRect; const AOffsets: TArray<Integer>;
     const AConcealed: Boolean; const AIsFirstRow: Boolean; const AIsLastRow: Boolean) of object;
   /// <summary>[SC] 줄 하나의 글자를 오른쪽으로 들여 그릴 폭(픽셀)을 묻는다 — 코드 블록 상자의 안쪽 여백.</summary>
@@ -641,13 +641,13 @@ type
       <c>TCustomTextEditor.DoPaintLineGutter</c>(protected virtual). }  TTextEditorMouseCursorEvent = procedure(const ASender: TObject; const ALineCharPos: TTextEditorTextPosition; var ACursor: TCursor) of object;
   /// <summary>본문을 다 그린 <b>뒤</b> 그 위에 덧그릴 기회(오버레이 훅).</summary>
   /// <remarks>
-  ///   주의: <b>캔버스가 <c>TSCD2DCanvas</c> 다</b> — 예전에는 GDI <c>TCanvas</c> 였다. 본문은 D2D 로
+  ///   주의: <b>캔버스가 <c>TD2DCanvas</c> 다</b> — 예전에는 GDI <c>TCanvas</c> 였다. 본문은 D2D 로
   ///   그리는데 훅만 GDI 를 받으면 <b>서로 다른 표면</b>에 그리게 되어, 덧그린 것이 다음 프레임에
   ///   지워지거나 글꼴·안티에일리어싱이 본문과 달라 보인다.
   ///   <para>주의: 좌표는 클라이언트 기준이고, 프레임은 편집기가 열고 닫는다 — 훅에서
   ///   <c>BeginDraw</c>/<c>EndDraw</c> 를 부르지 않는다.</para>
   /// </remarks>
-  TTextEditorPaintEvent = procedure(const ASender: TObject; const AD2D: TSCD2DCanvas) of object;
+  TTextEditorPaintEvent = procedure(const ASender: TObject; const AD2D: TD2DCanvas) of object;
   TTextEditorReplaceChangeEvent = procedure(const AEvent: TTextEditorReplaceChanges) of object;
   TTextEditorReplaceSearchCountEvent = procedure(const ASender: TObject; const ACount: Integer; const APageIndex: Integer) of object;
   TTextEditorReplaceTextEvent = procedure(const ASender: TObject; const AParams: TTextEditorReplaceTextParams; var AAction: TTextEditorReplaceAction) of object;

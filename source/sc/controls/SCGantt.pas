@@ -3,7 +3,7 @@
 /// </summary>
 /// <remarks>
 ///   프로젝트·생산 일정에서 "무엇이 언제부터 언제까지"를 한 화면에 보이는 자리다.
-///   <para>주의: <see cref="TSCScheduler"/> 와 무엇이 다른가 — 스케줄러는 <b>달력</b>(하루가 한 칸)이고
+///   <para>주의: <see cref="TScheduler"/> 와 무엇이 다른가 — 스케줄러는 <b>달력</b>(하루가 한 칸)이고
 ///   간트는 <b>작업이 행</b>이다. 같은 데이터라도 보는 축이 다르므로 컨트롤을 나눈다.</para>
 ///   <para>주의: 막대는 <b>선후 관계(의존)</b>를 화살표로 잇는다. 의존이 없으면 그냥 막대만 나온다.</para>
 /// </remarks>
@@ -19,7 +19,7 @@ uses
   System.Types,
   System.UITypes,
   Vcl.Controls,
-  SCCanvas,        { TSCCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
+  SCCanvas,        { TCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
   SCDirect2D,
   SCPrint,         { ISCPrintable — 인쇄 계약 }
   SCBase,
@@ -29,10 +29,10 @@ uses
 {$ENDREGION}
 
 type
-  TSCGantt = class;
+  TGantt = class;
 
   /// <summary>간트의 작업 하나.</summary>
-  TSCGanttTask = class(TCollectionItem)
+  TGanttTask = class(TCollectionItem)
   private
     FCaption: string;
     FColor: TColor;
@@ -73,10 +73,10 @@ type
   end;
 
   /// <summary>작업 목록.</summary>
-  TSCGanttTasks = class(TSCOwnedCollection)
+  TGanttTasks = class(TSCOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCGanttTask;
-    procedure SetItem(AIndex: Integer; AValue: TSCGanttTask);
+    function  GetItem(AIndex: Integer): TGanttTask;
+    procedure SetItem(AIndex: Integer; AValue: TGanttTask);
   protected
     { 주의: <c>TCollection</c> 에는 밖에서 걸 수 있는 변경 이벤트가 없다 — <c>Update</c> 재정의가
       유일한 경로다. 이것이 없으면 <c>TasksChanged</c> 가 <b>한 번도 불리지 않아</b>,
@@ -90,14 +90,14 @@ type
     /// <param name="AStart">시작.</param>
     /// <param name="AFinish">끝.</param>
     /// <returns>더해진 작업.</returns>
-    function  Add(const ACaption: string; AStart, AFinish: TDateTime): TSCGanttTask; overload;
+    function  Add(const ACaption: string; AStart, AFinish: TDateTime): TGanttTask; overload;
 
     /// <summary>인덱스로 작업에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCGanttTask read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TGanttTask read GetItem write SetItem; default;
   end;
 
   /// <summary>작업 관련 이벤트.</summary>
-  TSCGanttTaskEvent = procedure(ASender: TObject; ATask: TSCGanttTask) of object;
+  TGanttTaskEvent = procedure(ASender: TObject; ATask: TGanttTask) of object;
 
   /// <summary>간트 차트 컨트롤.</summary>
   /// <remarks>
@@ -106,7 +106,7 @@ type
   ///   말로 옮긴 것이라, 이것이 없으면 낭독기에는 이름만 남고 <b>간트가 아니게 된다</b>.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCGantt = class(TSCScrollControl, ISCPrintable, ISCAccessible)
+  TGantt = class(TScrollControl, ISCPrintable, ISCAccessible)
   private
     FDayWidth: Integer;
     FRowHeight: Integer;
@@ -115,7 +115,7 @@ type
     FTaskListWidth: Integer;
     FPrintRowsPerPage: Integer;   // PreparePrint 가 잰 값 — PrintPage 가 그대로 쓴다
     FPrintDaysPerPage: Integer;
-    FTasks: TSCGanttTasks;
+    FTasks: TGanttTasks;
     { 한 프레임 동안 붙들어 둔 날짜 범위(DoPaintD2D 참조). }
     FRangeHeld: Boolean;
     FHeldStart: TDateTime;
@@ -131,9 +131,9 @@ type
     FDragRangeFinish: TDateTime;
     FDragMoved: Boolean;
 
-    FOnTaskClick: TSCGanttTaskEvent;
-    FOnTaskChanged: TSCGanttTaskEvent;
-    function  GetSelectedTask: TSCGanttTask;
+    FOnTaskClick: TGanttTaskEvent;
+    FOnTaskChanged: TGanttTaskEvent;
+    function  GetSelectedTask: TGanttTask;
     procedure SetDayWidth(AValue: Integer);
     procedure SetRowHeight(AValue: Integer);
     procedure SetShowDependencies(AValue: Boolean);
@@ -141,7 +141,7 @@ type
     procedure TasksChanged(ASender: TObject);
   protected
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>모든 작업을 통틀어 가장 이른 시작(작업이 없으면 오늘).</summary>
     function  RangeStart: TDateTime;
     /// <summary>가장 늦은 끝(작업이 없으면 오늘).</summary>
@@ -162,7 +162,7 @@ type
     ///   주의: <b><c>TabStop</c> 을 켰으면 키를 처리해야 한다</b> — 그러지 않으면
     ///   Tab 으로 들어와 포커스만 잡히고 아무것도 할 수 없다.
     ///   <para>고르는 것과 <see cref="OnTaskClick"/> 을 쏘는 것은 <b>가른다</b> —
-    ///   화살표는 옮기기만 하고 실행은 Enter/Space 다(<c>TSCTimeLine</c> 과 같은 규칙).</para>
+    ///   화살표는 옮기기만 하고 실행은 Enter/Space 다(<c>TTimeLine</c> 과 같은 규칙).</para>
     /// </remarks>
     /// <param name="AKey">눌린 가상 키 코드. 처리했으면 0 으로 지운다.</param>
     /// <param name="AShift">보조 키 상태.</param>
@@ -174,7 +174,7 @@ type
     procedure CancelPointerTracking; override;
     /// <summary>막대 끌기로 작업의 기간이 바뀐 직후에 불린다 — <c>OnTaskChanged</c> 를 낸다.</summary>
     /// <param name="ATask">옮겨진 작업(시작·끝은 이미 새 값이다).</param>
-    procedure DoTaskChanged(ATask: TSCGanttTask); virtual;
+    procedure DoTaskChanged(ATask: TGanttTask); virtual;
     procedure Resize; override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -191,11 +191,11 @@ type
     ///   두 번째 장부터 어느 막대가 무슨 작업인지 알 수 없으면 표가 아닙니다.
     ///   페이지 순서는 "같은 작업 묶음의 기간을 먼저" 입니다(왼쪽에서 오른쪽으로 이어 붙이면 한 줄이 됩니다).
     /// </remarks>
-    function  PreparePrint(const APage: TSCPrintPageInfo): Integer;
+    function  PreparePrint(const APage: TPrintPageInfo): Integer;
     /// <summary>계산된 배치로 한 페이지를 캔버스에 그립니다(<c>ISCPrintable</c>).</summary>
     /// <param name="ACanvas">그릴 캔버스.</param>
     /// <param name="APage">그릴 페이지 정보.</param>
-    procedure PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+    procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 
     { ISCAccessible — 작업 목록(Selection FragmentRoot + 작업 프래그먼트). }
     function  UIARole: TSCUIARole;
@@ -223,7 +223,7 @@ type
     /// <summary>지금 고른 작업(없으면 nil).</summary>
     /// <remarks>막대나 작업 이름을 누르면 바뀝니다. 코드로 고르려면
     ///   <see cref="Tasks"/> 를 직접 다루십시오 — 선택은 표시 상태일 뿐입니다.</remarks>
-    property SelectedTask: TSCGanttTask read GetSelectedTask;
+    property SelectedTask: TGanttTask read GetSelectedTask;
   published
     /// <summary>하루가 차지하는 가로 픽셀(96DPI 논리값). 기본 24.</summary>
     property DayWidth: Integer read FDayWidth write SetDayWidth default 24;
@@ -234,15 +234,15 @@ type
     /// <summary>왼쪽 작업 목록의 폭(96DPI 논리값). 기본 160.</summary>
     property TaskListWidth: Integer read FTaskListWidth write SetTaskListWidth default 160;
     /// <summary>작업 목록.</summary>
-    property Tasks: TSCGanttTasks read FTasks;
+    property Tasks: TGanttTasks read FTasks;
 
     /// <summary>막대를 좌우로 끌어 작업의 기간을 하루 단위로 옮길 수 있는지(기본 False).</summary>
     /// <remarks>기간의 길이는 그대로 두고 시작과 끝을 함께 옮긴다. 끄는 도중 캡처를 잃으면 원래대로 돌아간다.</remarks>
     property AllowTaskDrag: Boolean read FAllowTaskDrag write FAllowTaskDrag default False;
     /// <summary>작업(이름 또는 막대)을 눌렀을 때 발생합니다.</summary>
-    property OnTaskClick: TSCGanttTaskEvent read FOnTaskClick write FOnTaskClick;
+    property OnTaskClick: TGanttTaskEvent read FOnTaskClick write FOnTaskClick;
     /// <summary>사용자가 막대를 끌어 기간을 옮긴 뒤 발생합니다(코드로 바꾼 것은 내지 않는다).</summary>
-    property OnTaskChanged: TSCGanttTaskEvent read FOnTaskChanged write FOnTaskChanged;
+    property OnTaskChanged: TGanttTaskEvent read FOnTaskChanged write FOnTaskChanged;
 
     property Align;
     property Anchors;
@@ -270,9 +270,9 @@ const
   GANTT_HEADER_H_96 = 22;   // 날짜 눈금 줄 높이
   GANTT_PAD_96 = 4;
 
-{$REGION 'TSCGanttTask'}
+{$REGION 'TGanttTask'}
 
-constructor TSCGanttTask.Create(ACollection: TCollection);
+constructor TGanttTask.Create(ACollection: TCollection);
 begin
   inherited;
 
@@ -282,7 +282,7 @@ begin
   FFinish := Date + 1;
 end;
 
-function TSCGanttTask.GetDisplayName: string;
+function TGanttTask.GetDisplayName: string;
 begin
   if FCaption <> '' then
   begin
@@ -294,7 +294,7 @@ begin
   end;
 end;
 
-procedure TSCGanttTask.SetCaption(const AValue: string);
+procedure TGanttTask.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -303,7 +303,7 @@ begin
   end;
 end;
 
-procedure TSCGanttTask.SetColor(AValue: TColor);
+procedure TGanttTask.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -312,7 +312,7 @@ begin
   end;
 end;
 
-procedure TSCGanttTask.SetFinish(AValue: TDateTime);
+procedure TGanttTask.SetFinish(AValue: TDateTime);
 begin
   { 뒤집힌 기간은 어디에도 그릴 수 없다 — 시작으로 맞춘다(스케줄러와 같은 규칙). }
   if AValue < FStart then
@@ -327,7 +327,7 @@ begin
   end;
 end;
 
-procedure TSCGanttTask.SetProgress(AValue: Double);
+procedure TGanttTask.SetProgress(AValue: Double);
 begin
   AValue := EnsureRange(AValue, 0, 1);
 
@@ -338,7 +338,7 @@ begin
   end;
 end;
 
-procedure TSCGanttTask.SetStart(AValue: TDateTime);
+procedure TGanttTask.SetStart(AValue: TDateTime);
 begin
   if FStart <> AValue then
   begin
@@ -355,47 +355,47 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCGanttTasks'}
+{$REGION 'TGanttTasks'}
 
-constructor TSCGanttTasks.Create(AOwner: TPersistent);
+constructor TGanttTasks.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCGanttTask);
+  inherited Create(AOwner, TGanttTask);
 end;
 
-function TSCGanttTasks.Add(const ACaption: string; AStart, AFinish: TDateTime): TSCGanttTask;
+function TGanttTasks.Add(const ACaption: string; AStart, AFinish: TDateTime): TGanttTask;
 begin
-  Result := TSCGanttTask(inherited Add);
+  Result := TGanttTask(inherited Add);
   Result.Caption := ACaption;
   Result.Start := AStart;
   Result.Finish := AFinish;
 end;
 
-procedure TSCGanttTasks.Update(AItem: TCollectionItem);
+procedure TGanttTasks.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
   var LOwner := GetOwner;
-  if LOwner is TSCGantt then
+  if LOwner is TGantt then
   begin
-    TSCGantt(LOwner).TasksChanged(Self);
+    TGantt(LOwner).TasksChanged(Self);
   end;
 end;
 
-function TSCGanttTasks.GetItem(AIndex: Integer): TSCGanttTask;
+function TGanttTasks.GetItem(AIndex: Integer): TGanttTask;
 begin
-  Result := TSCGanttTask(inherited Items[AIndex]);
+  Result := TGanttTask(inherited Items[AIndex]);
 end;
 
-procedure TSCGanttTasks.SetItem(AIndex: Integer; AValue: TSCGanttTask);
+procedure TGanttTasks.SetItem(AIndex: Integer; AValue: TGanttTask);
 begin
   inherited SetItem(AIndex, AValue);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCGantt'}
+{$REGION 'TGantt'}
 
-procedure TSCGantt.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TGantt.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   // 주의: FRowHeight·FDayWidth 는 96DPI 논리값이고 쓰는 자리에서 Sc() 로 올린다. 여기서
   //   M/D 로 또 곱하면 150% 에서 행 높이가 2.25배가 된다.
@@ -405,14 +405,14 @@ begin
   UpdateContentSize;
 end;
 
-constructor TSCGantt.Create(AOwner: TComponent);
+constructor TGantt.Create(AOwner: TComponent);
 begin
   inherited;
   FDragIndex := -1;
 
   ControlStyle := ControlStyle + [csOpaque];
 
-  FTasks := TSCGanttTasks.Create(Self);
+  FTasks := TGanttTasks.Create(Self);
   FDayWidth := 24;
   FRowHeight := 24;
   FTaskListWidth := 160;
@@ -427,7 +427,7 @@ begin
   Height := 240;
 end;
 
-destructor TSCGantt.Destroy;
+destructor TGantt.Destroy;
 begin
   inherited;
 
@@ -435,7 +435,7 @@ begin
   FreeAndNil(FTasks);
 end;
 
-function TSCGantt.GetSelectedTask: TSCGanttTask;
+function TGantt.GetSelectedTask: TGanttTask;
 begin
   if (FSelectedIndex >= 0) and (FSelectedIndex < FTasks.Count) then
   begin
@@ -447,7 +447,7 @@ begin
   end;
 end;
 
-function TSCGantt.RangeStart: TDateTime;
+function TGantt.RangeStart: TDateTime;
 begin
   if FRangeHeld then
   begin
@@ -479,7 +479,7 @@ begin
   Result := DateOf(Result);
 end;
 
-function TSCGantt.RangeFinish: TDateTime;
+function TGantt.RangeFinish: TDateTime;
 begin
   if FRangeHeld then
   begin
@@ -510,12 +510,12 @@ begin
   Result := DateOf(Result) + 1;
 end;
 
-function TSCGantt.SplitX: Integer;
+function TGantt.SplitX: Integer;
 begin
   Result := Sc(FTaskListWidth);
 end;
 
-function TSCGantt.BarRect(AIndex: Integer): TRect;
+function TGantt.BarRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
   if (AIndex < 0) or (AIndex >= FTasks.Count) then
@@ -546,7 +546,7 @@ begin
   Result := Rect(LX0, LY + LPad, LX1, LY + LRowH - LPad);
 end;
 
-procedure TSCGantt.UpdateContentSize;
+procedure TGantt.UpdateContentSize;
 begin
   var LDayW := Sc(FDayWidth);
   var LRowH := Sc(FRowHeight);
@@ -560,7 +560,7 @@ begin
   SetContentSize(SplitX + LDays * LDayW, FTasks.Count * LRowH);
 end;
 
-procedure TSCGantt.TasksChanged(ASender: TObject);
+procedure TGantt.TasksChanged(ASender: TObject);
 begin
   { 해제 중에는 손대지 않는다 — 컬렉션이 비워지며 알림이 한 번 더 온다. }
   if csDestroying in ComponentState then
@@ -572,7 +572,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCGantt.SetDayWidth(AValue: Integer);
+procedure TGantt.SetDayWidth(AValue: Integer);
 begin
   if AValue < 4 then
   begin
@@ -589,7 +589,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCGantt.SetRowHeight(AValue: Integer);
+procedure TGantt.SetRowHeight(AValue: Integer);
 begin
   if AValue < 8 then
   begin
@@ -606,7 +606,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCGantt.SetShowDependencies(AValue: Boolean);
+procedure TGantt.SetShowDependencies(AValue: Boolean);
 begin
   if FShowDependencies = AValue then
   begin
@@ -617,7 +617,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCGantt.SetTaskListWidth(AValue: Integer);
+procedure TGantt.SetTaskListWidth(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -634,7 +634,7 @@ begin
   Invalidate;
 end;
 
-function TSCGantt.PreparePrint(const APage: TSCPrintPageInfo): Integer;
+function TGantt.PreparePrint(const APage: TPrintPageInfo): Integer;
 const
   PRINT_ROW_H = 18;
   PRINT_NAME_W = 140;   { 작업 이름 칸 폭(논리 단위) — 페이지마다 반복한다 }
@@ -675,7 +675,7 @@ begin
   Result := LRowPages * LColPages;
 end;
 
-procedure TSCGantt.PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+procedure TGantt.PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 const
   PRINT_ROW_H = 18;
   PRINT_NAME_W = 140;
@@ -784,14 +784,14 @@ begin
   end;
 end;
 
-procedure TSCGantt.Resize;
+procedure TGantt.Resize;
 begin
   inherited;
 
   UpdateContentSize;
 end;
 
-procedure TSCGantt.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TGantt.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   if FTasks.Count > 0 then
   begin
@@ -839,7 +839,7 @@ begin
   inherited KeyDown(AKey, AShift);
 end;
 
-procedure TSCGantt.EnsureTaskVisible(AIndex: Integer);
+procedure TGantt.EnsureTaskVisible(AIndex: Integer);
 begin
   { 주의: 핸들이 없으면 굴리지 않는다 — ClientHeight 가 핸들을 강제로 만들어, 부모가 아직 없으면
     「has no parent window」 로 터진다. 코드로 만든 간트에 부모를 붙이기 전에 데이터 소스를 이으면
@@ -873,14 +873,14 @@ begin
   end;
 end;
 
-procedure TSCGantt.WMGetDlgCode(var AMessage: TWMGetDlgCode);
+procedure TGantt.WMGetDlgCode(var AMessage: TWMGetDlgCode);
 begin
   inherited;
 
   AMessage.Result := AMessage.Result or DLGC_WANTARROWS;
 end;
 
-procedure TSCGantt.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TGantt.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -929,7 +929,7 @@ begin
   end;
 end;
 
-procedure TSCGantt.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TGantt.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -955,7 +955,7 @@ begin
   end;
 end;
 
-procedure TSCGantt.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TGantt.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -979,7 +979,7 @@ begin
   end;
 end;
 
-procedure TSCGantt.CancelPointerTracking;
+procedure TGantt.CancelPointerTracking;
 begin
   inherited;
 
@@ -1001,7 +1001,7 @@ begin
   end;
 end;
 
-procedure TSCGantt.DoTaskChanged(ATask: TSCGanttTask);
+procedure TGantt.DoTaskChanged(ATask: TGanttTask);
 begin
   if Assigned(FOnTaskChanged) then
   begin
@@ -1009,7 +1009,7 @@ begin
   end;
 end;
 
-procedure TSCGantt.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TGantt.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 주의: 날짜 범위는 작업을 전부 훑어 구한다. 막대마다 다시 구하면 그리기가 작업 수의 제곱이 된다 —
     한 프레임 동안은 처음 구한 값을 붙들어 쓴다. 앞 프레임이 예외로 끝났어도 여기서 다시 구한다. }
@@ -1024,7 +1024,7 @@ begin
   end;
 end;
 
-procedure TSCGantt.PaintGantt;
+procedure TGantt.PaintGantt;
 begin
   D2D.SetFont(Font.Name, Font.Size);
 
@@ -1192,14 +1192,14 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCGantt — ISCAccessible'}
+{$REGION 'TGantt — ISCAccessible'}
 
-function TSCGantt.UIARole: TSCUIARole;
+function TGantt.UIARole: TSCUIARole;
 begin
   Result := urList;
 end;
 
-function TSCGantt.UIAName: string;
+function TGantt.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -1208,47 +1208,47 @@ begin
   end;
 end;
 
-function TSCGantt.UIAValue: string;
+function TGantt.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCGantt.UIAPatterns: TSCUIAPatterns;
+function TGantt.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upSelection, upScroll];
 end;
 
-function TSCGantt.UIAEnabled: Boolean;
+function TGantt.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCGantt.UIAInvoke;
+procedure TGantt.UIAInvoke;
 begin
   // 목록 루트는 Invoke 대상이 아니다.
 end;
 
-function TSCGantt.UIAToggleState: TSCUIAToggle;
+function TGantt.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCGantt.UIAToggle;
+procedure TGantt.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCGantt.UIAReadOnly: Boolean;
+function TGantt.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCGantt.UIASetValue(const AValue: string);
+procedure TGantt.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCGantt.UIAElements: TSCUIAElements;
+function TGantt.UIAElements: TSCUIAElements;
 begin
   Result := nil;
   if FTasks.Count = 0 then
@@ -1316,7 +1316,7 @@ begin
   end;
 end;
 
-procedure TSCGantt.UIAElementInvoke(const AId: Integer);
+procedure TGantt.UIAElementInvoke(const AId: Integer);
 begin
   if (AId < 0) or (AId >= FTasks.Count) then
   begin
@@ -1333,7 +1333,7 @@ begin
   end;
 end;
 
-procedure TSCGantt.UIAElementSelect(const AId: Integer);
+procedure TGantt.UIAElementSelect(const AId: Integer);
 begin
   if (AId < 0) or (AId >= FTasks.Count) then
   begin
@@ -1347,42 +1347,42 @@ begin
   Invalidate;
 end;
 
-procedure TSCGantt.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TGantt.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 작업은 펼침이 없다.
 end;
 
-function TSCGantt.UIASelected: Boolean;
+function TGantt.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCGantt.UIASelectSelf;
+procedure TGantt.UIASelectSelf;
 begin
   // no-op.
 end;
 
-procedure TSCGantt.UIAElementToggle(const AId: Integer);
+procedure TGantt.UIAElementToggle(const AId: Integer);
 begin
   // 작업은 체크 상태가 없다.
 end;
 
-function TSCGantt.UIARange: TSCUIARange;
+function TGantt.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCGantt.UIARangeSetValue(const AValue: Double);
+procedure TGantt.UIARangeSetValue(const AValue: Double);
 begin
   // no-op.
 end;
 
-function TSCGantt.UIAExpanded: Boolean;
+function TGantt.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCGantt.UIAExpandSelf(const AExpand: Boolean);
+procedure TGantt.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

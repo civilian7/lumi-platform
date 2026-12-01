@@ -1,4 +1,4 @@
-unit IdeToolPalette;
+﻿unit IdeToolPalette;
 
 { The IDE's tool palette (Delphi's Tool Palette / d7studio's Components view): the components the
   form files can name, under their palette pages (categories) that fold, a filter line on top that
@@ -25,7 +25,7 @@ type
   TIdePaletteClassEvent = procedure(ASender: TObject; AClass: TClass) of object;
   TIdePaletteMenuEvent = procedure(ASender: TObject; AX, AY: Integer) of object;
 
-  TIdeToolPalette = class(TSCScrollControl)
+  TIdeToolPalette = class(TScrollControl)
   private type
     TRow = record
       IsPage: Boolean;
@@ -47,12 +47,12 @@ type
     FOnPlace: TIdePaletteClassEvent;
     FIconOf: TFunc<TClass, string>;
     { the components' icons, made once from their SVG (nil: none - a letter tile) }
-    FIcons: TObjectDictionary<TClass, TSCSvgIcon>;
+    FIcons: TObjectDictionary<TClass, TSvgIcon>;
     function GetUsageText: string;
     procedure SetUsageText(const AValue: string);
     function GetRecentText: string;
     procedure SetRecentText(const AValue: string);
-    function IconFor(AClass: TClass): TSCSvgIcon;
+    function IconFor(AClass: TClass): TSvgIcon;
     procedure SetFilter(const AValue: string);
     procedure SetSort(AValue: TIdePaletteSort);
     function RowHeight: Integer;
@@ -64,7 +64,7 @@ type
     procedure RevealRow(AIndex: Integer);
     function GetSelectedClass: TClass;
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure DblClick; override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
@@ -139,7 +139,7 @@ begin
   FFolded := TStringList.Create;
   FRecent := TStringList.Create;
   FCounts := TStringList.Create;
-  FIcons := TObjectDictionary<TClass, TSCSvgIcon>.Create([doOwnsValues]);
+  FIcons := TObjectDictionary<TClass, TSvgIcon>.Create([doOwnsValues]);
   FSelected := -1;
 end;
 
@@ -164,7 +164,7 @@ begin
 end;
 
 { an SVG's paths as one path (every d="..." joined), its viewBox and stroke width }
-function SvgIconOf(const ASvg: string): TSCSvgIcon;
+function SvgIconOf(const ASvg: string): TSvgIcon;
 
   function Attribute(const AName: string; AFrom: Integer; out AValue: string): Integer;
   begin
@@ -204,10 +204,10 @@ begin
   var Stroke: Single := 0;
   if Pos('fill="none"', ASvg) > 0 then
     Stroke := if Attribute('stroke-width', 1, Value) > 0 then StrToFloatDef(Value, 1.5, TFormatSettings.Invariant) else 1.5;
-  Result := TSCSvgIcon.Create(Trim(PathData), ViewW, ViewH, Stroke);
+  Result := TSvgIcon.Create(Trim(PathData), ViewW, ViewH, Stroke);
 end;
 
-function TIdeToolPalette.IconFor(AClass: TClass): TSCSvgIcon;
+function TIdeToolPalette.IconFor(AClass: TClass): TSvgIcon;
 begin
   if FIcons.TryGetValue(AClass, Result) then
     Exit;
@@ -567,7 +567,7 @@ begin
   end;
 end;
 
-procedure TIdeToolPalette.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TIdeToolPalette.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   SetContentSize(ClientWidth, FilterHeight + Length(FRows) * RowHeight);
   ACanvas.FillRect(ClientRect, Theme('bg'));

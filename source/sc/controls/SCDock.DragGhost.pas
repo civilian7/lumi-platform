@@ -9,7 +9,7 @@
   움직인다(호스트 밖으로 떼어낼 때도 보인다).
 
   [레이어드 톱레벨 창]
-  TSCGhostWindow 가 창·표면·합성을 전담한다. 그리기는 D2D 다.
+  TGhostWindow 가 창·표면·합성을 전담한다. 그리기는 D2D 다.
 
   주의: 32bpp DIB 를 손으로 채우지 않는다 — 그러면 사각형 말고는 <b>아무것도 그릴 수 없다</b>
     (둥근 모서리도 글자도 그림자도 들어갈 자리가 없다). 캔버스가 D2D 라 그 제약이 없다.
@@ -38,9 +38,9 @@ type
   /// <summary>
   ///   드래그 중 커서를 따라다니는 패널 크기의 반투명 고스트 오버레이 창.
   /// </summary>
-  TSCDockDragGhost = class(TComponent)
+  TDockDragGhost = class(TComponent)
   private
-    FGhost: TSCGhostWindow;
+    FGhost: TGhostWindow;
     FSize: TSize;         // 고스트 크기(= 패널 크기)
     FOffset: TPoint;      // 커서 − 고스트 좌상단(커서가 캡션 안쪽에 오도록)
     FPPI: Integer;        // 고스트가 뜬 모니터의 배율
@@ -92,15 +92,15 @@ uses
   Vcl.Forms;
 {$ENDREGION}
 
-{$REGION 'TSCDockDragGhost'}
+{$REGION 'TDockDragGhost'}
 
-constructor TSCDockDragGhost.Create(AOwner: TComponent);
+constructor TDockDragGhost.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FPPI := 96;
 end;
 
-destructor TSCDockDragGhost.Destroy;
+destructor TDockDragGhost.Destroy;
 begin
   Hide;
   FreeAndNil(FGhost);
@@ -108,7 +108,7 @@ begin
   inherited;
 end;
 
-procedure TSCDockDragGhost.SetThumbnail(AValue: TBitmap);
+procedure TDockDragGhost.SetThumbnail(AValue: TBitmap);
 begin
   FreeAndNil(FThumbnail);
   if Assigned(AValue) and (AValue.Width > 0) and (AValue.Height > 0) then
@@ -118,7 +118,7 @@ begin
   end;
 end;
 
-procedure TSCDockDragGhost.Redraw;
+procedure TDockDragGhost.Redraw;
 var
   { 주의: Render 의 익명 메서드가 캡처한다 — 인라인 변수를 캡처하면 컴파일되지 않는다. }
   LAccent: TColor;
@@ -139,7 +139,7 @@ begin
   LThumb := FThumbnail;
 
   FGhost.Render(LW, LH,
-    procedure(AD2D: TSCD2DCanvas)
+    procedure(AD2D: TD2DCanvas)
     begin
       { 인자 순서는 (사각, 색, 알파) — 알파는 0.0~1.0 이다. }
       AD2D.FillRect(Rect(0, 0, LW, LH), LAccent, SC_GHOST_FILL_ALPHA / 255);
@@ -163,7 +163,7 @@ begin
     end);
 end;
 
-procedure TSCDockDragGhost.Show(const ASize: TSize; const AScreenPos: TPoint);
+procedure TDockDragGhost.Show(const ASize: TSize; const AScreenPos: TPoint);
 begin
   { 주의: 고스트는 어느 창에도 매이지 않으므로 컨트롤의 CurrentPPI 가 없다 — 커서가 있는 모니터의
     배율로 캡션 띠·테두리·최소 크기(96DPI 논리값)를 올린다. }
@@ -192,7 +192,7 @@ begin
   if not Assigned(FGhost) then
   begin
     { 소유 창이 없다 — 호스트 밖으로 떼어낼 때도 보여야 한다. }
-    FGhost := TSCGhostWindow.Create(0);
+    FGhost := TGhostWindow.Create(0);
   end;
 
   Redraw;
@@ -201,7 +201,7 @@ begin
   BringToFront;
 end;
 
-procedure TSCDockDragGhost.MoveTo(const AScreenPos: TPoint);
+procedure TDockDragGhost.MoveTo(const AScreenPos: TPoint);
 begin
   if not FVisible or not Assigned(FGhost) then
   begin
@@ -212,7 +212,7 @@ begin
   FGhost.MoveTo(TPoint.Create(AScreenPos.X + FOffset.X, AScreenPos.Y + FOffset.Y));
 end;
 
-procedure TSCDockDragGhost.BringToFront;
+procedure TDockDragGhost.BringToFront;
 begin
   if FVisible and Assigned(FGhost) then
   begin
@@ -220,7 +220,7 @@ begin
   end;
 end;
 
-procedure TSCDockDragGhost.Hide;
+procedure TDockDragGhost.Hide;
 begin
   if not FVisible then
   begin

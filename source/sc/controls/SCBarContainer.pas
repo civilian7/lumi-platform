@@ -1,8 +1,8 @@
 ﻿/// <summary>
-///   멀티밴드 툴바 컨테이너. 여러 TSCToolBar(밴드)를 행 단위로 배치하고, 행 폭이 부족하면
+///   멀티밴드 툴바 컨테이너. 여러 TToolBar(밴드)를 행 단위로 배치하고, 행 폭이 부족하면
 ///   다음 행으로 랩합니다. 밴드별 표시/숨김 토글과 레이아웃(행/순서/가시성) 직렬화를 지원합니다.
 ///   SCBar 자체는 손대지 않고(전 앱 회귀 방지) 컨테이너가 자식 밴드의 폭 측정·행 배치·직렬화를
-///   소유합니다. 밴드 폭은 TSCToolBar.ContentWidth(콤보/색픽커 등 호스팅 컨트롤 폭 포함)로 측정합니다.
+///   소유합니다. 밴드 폭은 TToolBar.ContentWidth(콤보/색픽커 등 호스팅 컨트롤 폭 포함)로 측정합니다.
 ///   밴드 드래그 재배열·플로팅은 2단계(옵트인)로 남겨 둔 범위 밖 기능입니다.
 /// </summary>
 unit SCBarContainer;
@@ -39,23 +39,23 @@ const
   GHOST_OPACITY = 200;
 
 type
-  TSCBarContainer = class;
+  TBarContainer = class;
 
   /// <summary>
-  ///   툴바 밴드 항목. 컨테이너에 담긴 하나의 TSCToolBar 와 그 배치 정보(행/행내순서/가시성/캡션)를 묶습니다.
+  ///   툴바 밴드 항목. 컨테이너에 담긴 하나의 TToolBar 와 그 배치 정보(행/행내순서/가시성/캡션)를 묶습니다.
   ///   Bar 는 컨테이너의 자식(Parent=컨테이너)으로 호스팅되며, 직렬화 식별자(Key)는 Bar 의 컴포넌트
   ///   Name(없으면 Caption)을 사용합니다.
   /// </summary>
-  TSCBarBand = class(TCollectionItem)
+  TBarBand = class(TCollectionItem)
   private
-    FBar: TSCToolBar;
+    FBar: TToolBar;
     FCaption: string;
     FOrderInRow: Integer;
     FRow: Integer;
     FVisible: Boolean;
     procedure SetCaption(const AValue: string);
 
-    procedure SetBar(AValue: TSCToolBar);
+    procedure SetBar(AValue: TToolBar);
     procedure SetOrderInRow(AValue: Integer);
     procedure SetRow(AValue: Integer);
     procedure SetVisible(AValue: Boolean);
@@ -69,7 +69,7 @@ type
     function  Key: string;
   published
     /// <summary>이 밴드가 배치할 툴바. 설정하면 컨테이너의 자식으로 편입되어 재배치됩니다.</summary>
-    property Bar: TSCToolBar read FBar write SetBar;
+    property Bar: TToolBar read FBar write SetBar;
     /// <summary>밴드 표시용 캡션(직렬화 식별 폴백에도 사용).</summary>
     property Caption: string read FCaption write SetCaption;
     /// <summary>같은 행 안에서의 좌→우 배치 순서(작을수록 앞).</summary>
@@ -81,32 +81,32 @@ type
   end;
 
   /// <summary>
-  ///   TSCBarBand 컬렉션. 변경 시 소유 컨테이너를 재배치합니다.
+  ///   TBarBand 컬렉션. 변경 시 소유 컨테이너를 재배치합니다.
   /// </summary>
-  TSCBarBands = class(TSCOwnedCollection)
+  TBarBands = class(TSCOwnedCollection)
   private
-    FContainer: TSCBarContainer;
+    FContainer: TBarContainer;
 
-    function  GetItem(AIndex: Integer): TSCBarBand;
-    procedure SetItem(AIndex: Integer; AValue: TSCBarBand);
+    function  GetItem(AIndex: Integer): TBarBand;
+    procedure SetItem(AIndex: Integer; AValue: TBarBand);
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
-    constructor Create(AContainer: TSCBarContainer);
+    constructor Create(AContainer: TBarContainer);
 
     /// <summary>새 밴드를 추가합니다.</summary>
-    function Add: TSCBarBand;
+    function Add: TBarBand;
     /// <summary>지정 툴바를 참조하는 밴드를 찾습니다(없으면 nil).</summary>
-    function FindByBar(ABar: TSCToolBar): TSCBarBand;
+    function FindByBar(ABar: TToolBar): TBarBand;
     /// <summary>직렬화 식별자(Key)로 밴드를 찾습니다(없으면 nil).</summary>
-    function FindByKey(const AKey: string): TSCBarBand;
+    function FindByKey(const AKey: string): TBarBand;
 
     /// <summary>인덱스로 밴드에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCBarBand read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TBarBand read GetItem write SetItem; default;
   end;
 
   /// <summary>[내부] 드래그 드롭 대상 종류.</summary>
-  TSCBarDropMode = (
+  TBarDropMode = (
     dmNone,       // 드롭 대상 없음
     dmJoin,       // 기존 논리 행에 합류(FDropRow/FDropIndex)
     dmNewTop,     // 모든 행 위에 새 행 생성
@@ -123,23 +123,23 @@ type
   );
 
   /// <summary>[내부] Relayout 이 산출하는 밴드 배치 정보. 그립 히트테스트·드롭 계산에 사용합니다.</summary>
-  TSCBarPlacement = record
-    Band: TSCBarBand;
+  TBarPlacement = record
+    Band: TBarBand;
     Rect: TRect;        // 밴드 device px 사각(컨테이너 클라이언트 좌표)
     Grip: TRect;        // 밴드 좌측 그립 device px 사각(그립 비활성 시 Empty)
     VisualRow: Integer; // 시각 행 인덱스
   end;
 
   /// <summary>
-  ///   멀티밴드 툴바 컨테이너. 밴드(TSCToolBar)를 행 그리드에 배치하고, 폭 부족 시 다음 행으로 랩합니다.
+  ///   멀티밴드 툴바 컨테이너. 밴드(TToolBar)를 행 그리드에 배치하고, 폭 부족 시 다음 행으로 랩합니다.
   ///   DragReorder 가 True(기본)이면 각 밴드 좌측 그립(⋮⋮)을 끌어 행/순서를 재배치할 수 있습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCBarContainer = class(TSCCustomContainer)
+  TBarContainer = class(TCustomContainer)
   private
     FAutoSizeHeight: Boolean;
     FBandSpacing: Integer;      // 96DPI 논리 px — 같은 행 밴드 간 수평 간격
-    FBands: TSCBarBands;
+    FBands: TBarBands;
     FContentMargin: Integer;    // 96DPI 논리 px — 컨테이너 안쪽 여백
     FRowHeight: Integer;        // 96DPI 논리 px — 0=자동(가장 높은 밴드 높이)
     FRowSpacing: Integer;       // 96DPI 논리 px — 행 간 수직 간격
@@ -152,7 +152,7 @@ type
     // 드래그 재배치(그립) — DragReorder=True 일 때 활성.
     FDragReorder: Boolean;
     FGripWidth: Integer;             // 96DPI 논리 px — 밴드 좌측 그립 영역 폭
-    FPlacements: TArray<TSCBarPlacement>;  // Relayout 산출 — 그립 히트/드롭 계산
+    FPlacements: TArray<TBarPlacement>;  // Relayout 산출 — 그립 히트/드롭 계산
     FLayoutRowH: Integer;            // device px — 현재 행 콘텐츠 높이(드롭 Y 계산)
     FVisualRowLogical: TArray<Integer>;    // 시각 행 → 논리 Row(드롭 대상 행 매핑)
     /// <summary>그 시각 행이 <b>폭이 넘쳐 접혀서</b> 생긴 줄인가(첫 줄은 False).</summary>
@@ -162,20 +162,20 @@ type
     /// <summary>앱이 지은 <b>손대기 전</b> 배치(<see cref="CaptureDefaultLayout"/>).</summary>
     FDefaultLayout: string;
 
-    FHotGripBand: TSCBarBand;        // 마우스가 얹힌 그립의 밴드(없으면 nil) — 호버 표시 전용
+    FHotGripBand: TBarBand;        // 마우스가 얹힌 그립의 밴드(없으면 nil) — 호버 표시 전용
 
     // 드래그 진행 상태.
-    FDragBand: TSCBarBand;           // 드래그 중 밴드(없으면 nil)
+    FDragBand: TBarBand;           // 드래그 중 밴드(없으면 nil)
     FDragging: Boolean;              // 임계 이동을 넘어 실제 드래그 중
     FDragStart: TPoint;              // MouseDown 지점(임계 판정용)
-    FDropMode: TSCBarDropMode;       // 현재 드롭 대상 종류
+    FDropMode: TBarDropMode;       // 현재 드롭 대상 종류
     FDropRow: Integer;               // dmJoin: 합류할 논리 Row
     FDropIndex: Integer;             // dmJoin: 행 내 삽입 인덱스
     FDropIndicator: TRect;           // device px — 드롭 위치 표시 사각(Empty=미표시)
     FLastIndicator: TRect;           // 인디케이터 변화 감지(불필요 리페인트 회피)
 
     FGrabOffset: TPoint;             // 드래그 시작 시 커서-밴드원점 오프셋(고스트 배치용)
-    FGhost: TSCGhostWindow;          // 드래그 고스트(레이어드 팝업). nil=없음
+    FGhost: TGhostWindow;          // 드래그 고스트(레이어드 팝업). nil=없음
 
     FOnBandReordered: TNotifyEvent;
 
@@ -185,9 +185,9 @@ type
     /// <summary>드래그 상태를 초기화한다(적용 없이 종료).</summary>
     procedure ClearDrag;
     /// <summary>지정 좌표가 어느 밴드의 그립 위인지 반환한다(없으면 nil).</summary>
-    function  GripBandAt(AX, AY: Integer): TSCBarBand;
+    function  GripBandAt(AX, AY: Integer): TBarBand;
     /// <summary>밴드의 현재 배치 정보(그립·밴드 사각)를 찾는다(없으면 False).</summary>
-    function  FindPlacement(ABand: TSCBarBand; out APlace: TSCBarPlacement): Boolean;
+    function  FindPlacement(ABand: TBarBand; out APlace: TBarPlacement): Boolean;
     /// <summary>마우스 좌표로 드롭 대상(행/삽입위치)을 계산한다.</summary>
     procedure ComputeDrop(AX, AY: Integer);
     /// <summary>계산된 드롭 대상으로 밴드를 재배치한다(드래그 중 라이브 호출). 배치가 실제로
@@ -196,17 +196,17 @@ type
     function  RearrangeForDrop: Boolean;
     /// <summary>끌고 있는 툴바 스냅샷(그립·테두리 포함)을 반투명 레이어드 팝업(최상위 창)으로
     ///   띄운다(레이아웃과 분리 → 떨림 없음).</summary>
-    procedure ShowGhost(ABand: TSCBarBand; const AScreenTopLeft: TPoint);
+    procedure ShowGhost(ABand: TBarBand; const AScreenTopLeft: TPoint);
     /// <summary>드래그 고스트를 지정 화면 좌표로 이동한다.</summary>
     procedure MoveGhost(const AScreenTopLeft: TPoint);
     /// <summary>드래그 고스트를 파괴한다(핸들·비트맵 해제).</summary>
     procedure DestroyGhost;
     /// <summary>밴드 좌측 그립(⋮⋮)을 렌더한다(끌고 있는 밴드는 강조).</summary>
-    procedure DrawGrips(AD2D: TSCD2DCanvas);
+    procedure DrawGrips(AD2D: TD2DCanvas);
     function  Scale(AValue: Integer): Integer;
     procedure SetAutoSizeHeight(AValue: Boolean);
     procedure SetBandSpacing(AValue: Integer);
-    procedure SetBands(AValue: TSCBarBands);
+    procedure SetBands(AValue: TBarBands);
     procedure SetContentMargin(AValue: Integer);
     procedure SetRowHeight(AValue: Integer);
     procedure SetRowSpacing(AValue: Integer);
@@ -214,11 +214,11 @@ type
     procedure SetShowRowSeparators(AValue: Boolean);
     procedure SetBottomLine(AValue: Boolean);
     /// <summary>가시 밴드를 행/행내순서/컬렉션순으로 정렬해 반환합니다.</summary>
-    function  VisibleBandsSorted: TArray<TSCBarBand>;
+    function  VisibleBandsSorted: TArray<TBarBand>;
     function  IsBandsStored: Boolean;
   protected
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
-    procedure DrawContainerFrame(AD2D: TSCD2DCanvas); override;
+    procedure DrawContainerFrame(AD2D: TD2DCanvas); override;
     procedure Loaded; override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
@@ -234,7 +234,7 @@ type
     procedure CMBarRealign(var AMsg: TMessage); message CM_SCBAR_REALIGN;
     /// <summary>테마가 바뀌면 배경을 <c>tab.bar</c> 로 다시 맞춥니다.</summary>
     /// <remarks>
-    ///   주의: <b>이것이 없으면 밴드와 그 뒤 바탕의 색이 어긋난다.</b> 밴드(<c>TSCToolBar</c>)는
+    ///   주의: <b>이것이 없으면 밴드와 그 뒤 바탕의 색이 어긋난다.</b> 밴드(<c>TToolBar</c>)는
     ///   <c>Theme('tab.bar')</c> 로 칠하는데 컨테이너는 조상에서 VCL <c>Color</c> 폴백
     ///   (런타임 생성 시 <c>clBtnFace</c> 계열)로 칠한다 — 라이트 테마에서 <b>밴드는 밝고
     ///   그 사이는 짙은 회색</b>이 되어 툴바가 얼룩덜룩해 보인다. 툴바를 담는 통이 툴바와 다른 색인 것은 어느 테마에서도
@@ -253,7 +253,7 @@ type
     /// <param name="ABar">추가할 툴바(밴드). nil 이면 아무 동작도 하지 않고 nil 을 반환합니다.</param>
     /// <param name="ARow">배치할 논리 행(기본 0).</param>
     /// <returns>생성된 밴드(또는 이미 존재하면 기존 밴드).</returns>
-    function AddBand(ABar: TSCToolBar; ARow: Integer = 0): TSCBarBand;
+    function AddBand(ABar: TToolBar; ARow: Integer = 0): TBarBand;
     /// <summary>밴드를 행/랩 규칙으로 즉시 재배치하고, AutoSizeHeight 면 컨테이너 높이를 갱신합니다.</summary>
     procedure Relayout;
     /// <summary>현재 배치의 시각 행 수를 반환합니다(가시 밴드가 없으면 0).</summary>
@@ -267,9 +267,9 @@ type
     ///   툴바가 되살아나는데 메뉴 체크는 숨김 그대로).
     /// </remarks>
     /// <param name="ABar">조회할 툴바. nil 이면 False.</param>
-    function  GetBandVisible(ABar: TSCToolBar): Boolean;
+    function  GetBandVisible(ABar: TToolBar): Boolean;
     /// <summary>지정 툴바 밴드의 표시 여부를 설정하고 재배치합니다.</summary>
-    procedure SetBandVisible(ABar: TSCToolBar; AVisible: Boolean);
+    procedure SetBandVisible(ABar: TToolBar; AVisible: Boolean);
     /// <summary>
     ///   밴드 레이아웃(각 밴드의 Key/Row/OrderInRow/Visible)을 JSON 문자열로 직렬화합니다.
     ///   레지스트리/ini 등에 저장해 앱 재시작 시 LoadLayout 으로 복원할 수 있습니다.
@@ -302,7 +302,7 @@ type
     /// <summary>같은 행 밴드 간 수평 간격(96DPI 논리 px, 기본 6).</summary>
     property BandSpacing: Integer read FBandSpacing write SetBandSpacing default 6;
     /// <summary>밴드 컬렉션.</summary>
-    property Bands: TSCBarBands read FBands write SetBands stored IsBandsStored;
+    property Bands: TBarBands read FBands write SetBands stored IsBandsStored;
     /// <summary>컨테이너 안쪽 여백(96DPI 논리 px, 기본 4).</summary>
     property ContentMargin: Integer read FContentMargin write SetContentMargin default 4;
     /// <summary>행 높이(96DPI 논리 px). 0(기본)이면 가장 높은 밴드 높이를 자동 사용합니다.</summary>
@@ -324,13 +324,13 @@ type
     ///   여러 행일 때 그 사이를 가르고, 이 줄은 <b>툴바 전체와 작업 영역</b>을 가른다.
     ///   툴바가 두 줄이 되는 순간 행 사이 줄까지 그으면 가로줄이 두 개가 되어 어느 것이
     ///   경계인지 읽히지 않는다 — 보통은 이쪽만 켠다.
-    ///   주의: 단일 <c>TSCToolBar</c> 의 <c>BottomLine</c> 과 같은 뜻이다. 툴바를 컨테이너로
+    ///   주의: 단일 <c>TToolBar</c> 의 <c>BottomLine</c> 과 같은 뜻이다. 툴바를 컨테이너로
     ///   바꾸면 그 속성이 밴드마다 따로 놀아 쓸 수 없으므로 컨테이너가 대신 긋는다.
     /// </remarks>
     property BottomLine: Boolean read FBottomLine write SetBottomLine default False;
 
     { 배경·테두리·여백은 베이스가 이미 제공한다.
-      Border 는 TSCBorderedControl, Padding 은 TSCCustomContainer 가 published.
+      Border 는 TBorderedControl, Padding 은 TCustomContainer 가 published.
       여기서는 디자이너에서 함께 쓰이는 정렬·가시성만 마저 노출한다. }
     property Align;
     property AlignWithMargins;
@@ -368,9 +368,9 @@ uses
   SCLang;
 {$ENDREGION}
 
-{$REGION 'TSCBarBand'}
+{$REGION 'TBarBand'}
 
-procedure TSCBarBand.SetCaption(const AValue: string);
+procedure TBarBand.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -381,7 +381,7 @@ begin
   end;
 end;
 
-constructor TSCBarBand.Create(ACollection: TCollection);
+constructor TBarBand.Create(ACollection: TCollection);
 begin
   inherited;
 
@@ -390,11 +390,11 @@ begin
   FOrderInRow := 0;
 end;
 
-procedure TSCBarBand.Assign(ASource: TPersistent);
+procedure TBarBand.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCBarBand then
+  if ASource is TBarBand then
   begin
-    var LSrc := TSCBarBand(ASource);
+    var LSrc := TBarBand(ASource);
     FBar := LSrc.FBar;
     FCaption := LSrc.FCaption;
     FOrderInRow := LSrc.FOrderInRow;
@@ -407,7 +407,7 @@ begin
   inherited;
 end;
 
-function TSCBarBand.GetDisplayName: string;
+function TBarBand.GetDisplayName: string;
 begin
   Result := Key;
   if Result = '' then
@@ -416,13 +416,13 @@ begin
   end;
 end;
 
-function TSCBarBand.Key: string;
+function TBarBand.Key: string;
 begin
   { 주의: <b>캡션으로 식별하지 않는다.</b> 캡션은 번역 대상이라 언어를 바꾸는 순간
     저장해 둔 배치와 짝이 깨져 <b>밴드 배치가 조용히 사라진다</b>(한국어에서는 번역문이 원문과 같아 우연히
     통과하므로 빌드도 테스트도 잡지 못한다).
     주의: 식별자가 없으면 <b>빈 문자열</b>을 돌려준다 — SaveLayout·LoadLayout 이 빈 키를
-    건너뛰므로 "잘못 복원되는" 대신 "복원하지 않는" 쪽이 된다(TSCPageControl 의
+    건너뛰므로 "잘못 복원되는" 대신 "복원하지 않는" 쪽이 된다(TPageControl 의
     GetTabId 와 같은 규칙). }
   if Assigned(FBar) then
   begin
@@ -434,7 +434,7 @@ begin
   end;
 end;
 
-procedure TSCBarBand.SetBar(AValue: TSCToolBar);
+procedure TBarBand.SetBar(AValue: TToolBar);
 begin
   if FBar <> AValue then
   begin
@@ -443,7 +443,7 @@ begin
   end;
 end;
 
-procedure TSCBarBand.SetOrderInRow(AValue: Integer);
+procedure TBarBand.SetOrderInRow(AValue: Integer);
 begin
   if FOrderInRow <> AValue then
   begin
@@ -452,7 +452,7 @@ begin
   end;
 end;
 
-procedure TSCBarBand.SetRow(AValue: Integer);
+procedure TBarBand.SetRow(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -466,7 +466,7 @@ begin
   end;
 end;
 
-procedure TSCBarBand.SetVisible(AValue: Boolean);
+procedure TBarBand.SetVisible(AValue: Boolean);
 begin
   if FVisible <> AValue then
   begin
@@ -477,21 +477,21 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCBarBands'}
+{$REGION 'TBarBands'}
 
-constructor TSCBarBands.Create(AContainer: TSCBarContainer);
+constructor TBarBands.Create(AContainer: TBarContainer);
 begin
-  inherited Create(AContainer, TSCBarBand);
+  inherited Create(AContainer, TBarBand);
 
   FContainer := AContainer;
 end;
 
-function TSCBarBands.Add: TSCBarBand;
+function TBarBands.Add: TBarBand;
 begin
-  Result := TSCBarBand(inherited Add);
+  Result := TBarBand(inherited Add);
 end;
 
-function TSCBarBands.FindByBar(ABar: TSCToolBar): TSCBarBand;
+function TBarBands.FindByBar(ABar: TToolBar): TBarBand;
 begin
   Result := nil;
 
@@ -504,7 +504,7 @@ begin
   end;
 end;
 
-function TSCBarBands.FindByKey(const AKey: string): TSCBarBand;
+function TBarBands.FindByKey(const AKey: string): TBarBand;
 begin
   Result := nil;
 
@@ -517,17 +517,17 @@ begin
   end;
 end;
 
-function TSCBarBands.GetItem(AIndex: Integer): TSCBarBand;
+function TBarBands.GetItem(AIndex: Integer): TBarBand;
 begin
-  Result := TSCBarBand(inherited Items[AIndex]);
+  Result := TBarBand(inherited Items[AIndex]);
 end;
 
-procedure TSCBarBands.SetItem(AIndex: Integer; AValue: TSCBarBand);
+procedure TBarBands.SetItem(AIndex: Integer; AValue: TBarBand);
 begin
   inherited Items[AIndex] := AValue;
 end;
 
-procedure TSCBarBands.Update(AItem: TCollectionItem);
+procedure TBarBands.Update(AItem: TCollectionItem);
 begin
   inherited;
 
@@ -539,18 +539,18 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCBarContainer'}
+{$REGION 'TBarContainer'}
 
-function TSCBarContainer.IsBandsStored: Boolean;
+function TBarContainer.IsBandsStored: Boolean;
 begin
   Result := Bands.Count > 0;
 end;
 
-constructor TSCBarContainer.Create(AOwner: TComponent);
+constructor TBarContainer.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FBands := TSCBarBands.Create(Self);
+  FBands := TBarBands.Create(Self);
   FAutoSizeHeight := True;
   FBandSpacing := 6;
   FContentMargin := 4;
@@ -570,7 +570,7 @@ begin
   Height := 60;
 end;
 
-procedure TSCBarContainer.ThemeChanged;
+procedure TBarContainer.ThemeChanged;
 begin
   inherited;
 
@@ -578,7 +578,7 @@ begin
   Invalidate;
 end;
 
-destructor TSCBarContainer.Destroy;
+destructor TBarContainer.Destroy;
 begin
   DestroyGhost;
   FreeAndNil(FBands);
@@ -586,12 +586,12 @@ begin
   inherited;
 end;
 
-function TSCBarContainer.Scale(AValue: Integer): Integer;
+function TBarContainer.Scale(AValue: Integer): Integer;
 begin
   Result := MulDiv(AValue, CurrentPPI, 96);
 end;
 
-function TSCBarContainer.AddBand(ABar: TSCToolBar; ARow: Integer): TSCBarBand;
+function TBarContainer.AddBand(ABar: TToolBar; ARow: Integer): TBarBand;
 begin
   if not Assigned(ABar) then
   begin
@@ -615,9 +615,9 @@ begin
   Relayout;
 end;
 
-function TSCBarContainer.VisibleBandsSorted: TArray<TSCBarBand>;
+function TBarContainer.VisibleBandsSorted: TArray<TBarBand>;
 begin
-  var LList := TList<TSCBarBand>.Create;
+  var LList := TList<TBarBand>.Create;
   try
     for var I := 0 to FBands.Count - 1 do
     begin
@@ -631,8 +631,8 @@ begin
     end;
 
     { 행 → 행내순서 → 컬렉션 인덱스(안정 정렬) 순으로 정렬 }
-    LList.Sort(TComparer<TSCBarBand>.Construct(
-      function(const A, B: TSCBarBand): Integer
+    LList.Sort(TComparer<TBarBand>.Construct(
+      function(const A, B: TBarBand): Integer
       begin
         Result := A.Row - B.Row;
         if Result = 0 then
@@ -652,7 +652,7 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.Relayout;
+procedure TBarContainer.Relayout;
 begin
   if FUpdatingLayout or (not Assigned(FBands)) or (csDestroying in ComponentState) then
   begin
@@ -723,7 +723,7 @@ begin
     var LTops := TList<Integer>.Create;
     var LRowLogical := TList<Integer>.Create;
     var LRowWrapped := TList<Boolean>.Create;
-    var LPlace := TList<TSCBarPlacement>.Create;
+    var LPlace := TList<TBarPlacement>.Create;
     try
       for var LBand in LBands do
       begin
@@ -779,7 +779,7 @@ begin
         LBar.SetBounds(LBarX, LBarY, LBandW, LBar.Height);
         LBar.Visible := True;
 
-        var LPl: TSCBarPlacement;
+        var LPl: TBarPlacement;
         LPl.Band := LBand;
         LPl.Rect := Rect(LBarX, LRowTop, LBarX + LBandW, LRowTop + LRowH);
         LPl.Grip := LGripRect;
@@ -842,18 +842,18 @@ begin
   DoLayoutChanged;
 end;
 
-function TSCBarContainer.RowCount: Integer;
+function TBarContainer.RowCount: Integer;
 begin
   Result := Length(FRowTops);
 end;
 
-function TSCBarContainer.GetBandVisible(ABar: TSCToolBar): Boolean;
+function TBarContainer.GetBandVisible(ABar: TToolBar): Boolean;
 begin
   var LBand := FBands.FindByBar(ABar);
   Result := Assigned(LBand) and LBand.Visible;
 end;
 
-procedure TSCBarContainer.SetBandVisible(ABar: TSCToolBar; AVisible: Boolean);
+procedure TBarContainer.SetBandVisible(ABar: TToolBar; AVisible: Boolean);
 begin
   var LBand := FBands.FindByBar(ABar);
   if Assigned(LBand) then
@@ -862,7 +862,7 @@ begin
   end;
 end;
 
-function TSCBarContainer.SaveLayout: string;
+function TBarContainer.SaveLayout: string;
 begin
   var LRoot := TJsonObject.Create;
   try
@@ -919,12 +919,12 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.CaptureDefaultLayout;
+procedure TBarContainer.CaptureDefaultLayout;
 begin
   FDefaultLayout := SaveLayout;
 end;
 
-procedure TSCBarContainer.RestoreDefaultLayout;
+procedure TBarContainer.RestoreDefaultLayout;
 begin
   if FDefaultLayout = '' then
   begin
@@ -934,7 +934,7 @@ begin
   LoadLayout(FDefaultLayout);
 end;
 
-procedure TSCBarContainer.LoadLayout(const AJson: string);
+procedure TBarContainer.LoadLayout(const AJson: string);
 begin
   if Trim(AJson) = '' then
   begin
@@ -994,11 +994,11 @@ begin
           밀려, 저장→복원 한 번에 구분선이 툴바 끝에 몰렸다. 이름 없는 항목은 <b>바로 앞의 이름 있는 단추</b>에 붙여 함께
           옮긴다(맨 앞의 것은 맨 앞에 남는다). }
         var LBar := LBand.Bar;
-        var LHead: TArray<TSCToolItem> := nil;
-        var LGroups := TDictionary<TSCToolItem, TArray<TSCToolItem>>.Create;
+        var LHead: TArray<TToolItem> := nil;
+        var LGroups := TDictionary<TToolItem, TArray<TToolItem>>.Create;
         try
-          var LNamed: TArray<TSCToolItem> := nil;
-          var LCurrent: TSCToolItem := nil;
+          var LNamed: TArray<TToolItem> := nil;
+          var LCurrent: TToolItem := nil;
           for var K := 0 to LBar.Items.Count - 1 do
           begin
             var LItem := LBar.Items[K];
@@ -1022,7 +1022,7 @@ begin
           end;
 
           // 저장된 차례 — 찾은 단추는 표시 여부를 함께 읽는다.
-          var LOrder: TArray<TSCToolItem> := nil;
+          var LOrder: TArray<TToolItem> := nil;
           for var J := 0 to LItems.Count - 1 do
           begin
             if LItems.Types[J] <> jdtObject then
@@ -1039,7 +1039,7 @@ begin
 
             for var LItem in LNamed do
             begin
-              if SameText(LItem.Name, LIKey) and not TArray.Contains<TSCToolItem>(LOrder, LItem) then
+              if SameText(LItem.Name, LIKey) and not TArray.Contains<TToolItem>(LOrder, LItem) then
               begin
                 LItem.Visible := LIObj.Bool('visible', True);
                 LOrder := LOrder + [LItem];
@@ -1051,7 +1051,7 @@ begin
 
           for var LItem in LNamed do
           begin
-            if not TArray.Contains<TSCToolItem>(LOrder, LItem) then
+            if not TArray.Contains<TToolItem>(LOrder, LItem) then
             begin
               LOrder := LOrder + [LItem];
             end;
@@ -1090,7 +1090,7 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TBarContainer.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;   // base 는 Invalidate + VCL 자식 스케일 처리
 
@@ -1098,7 +1098,7 @@ begin
   Relayout;
 end;
 
-procedure TSCBarContainer.SetBottomLine(AValue: Boolean);
+procedure TBarContainer.SetBottomLine(AValue: Boolean);
 begin
   if FBottomLine <> AValue then
   begin
@@ -1107,7 +1107,7 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.SetRowSeparatorColor(AValue: TColor);
+procedure TBarContainer.SetRowSeparatorColor(AValue: TColor);
 begin
   if FRowSeparatorColor <> AValue then
   begin
@@ -1116,7 +1116,7 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.DrawContainerFrame(AD2D: TSCD2DCanvas);
+procedure TBarContainer.DrawContainerFrame(AD2D: TD2DCanvas);
 begin
   inherited;   // 배경 + 테두리
 
@@ -1151,7 +1151,7 @@ begin
   DrawGrips(AD2D);
 end;
 
-procedure TSCBarContainer.DrawGrips(AD2D: TSCD2DCanvas);
+procedure TBarContainer.DrawGrips(AD2D: TD2DCanvas);
 begin
   if not FDragReorder then
   begin
@@ -1215,12 +1215,12 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TBarContainer.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if FDragReorder and (AButton = mbLeft) then
   begin
     var LBand := GripBandAt(AX, AY);
-    var LPlace: TSCBarPlacement;
+    var LPlace: TBarPlacement;
     if Assigned(LBand) and Assigned(LBand.Bar) and FindPlacement(LBand, LPlace) then
     begin
       FDragBand := LBand;
@@ -1240,7 +1240,7 @@ begin
   inherited;
 end;
 
-procedure TSCBarContainer.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TBarContainer.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   if Assigned(FDragBand) then
   begin
@@ -1281,7 +1281,7 @@ begin
 
   { 평시 그립 호버 — 「여기를 잡으면 옮길 수 있다」는 사실은 마우스를 올려 봐야 알 수 있다.
     드래그 중에는 여기까지 오지 않는다(위에서 Exit). }
-  var LHotBand: TSCBarBand := nil;
+  var LHotBand: TBarBand := nil;
   if FDragReorder then
   begin
     LHotBand := GripBandAt(AX, AY);
@@ -1296,7 +1296,7 @@ begin
   inherited;
 end;
 
-procedure TSCBarContainer.CMMouseLeave(var AMsg: TMessage);
+procedure TBarContainer.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1307,7 +1307,7 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.AlignControls(AControl: TControl; var ARect: TRect);
+procedure TBarContainer.AlignControls(AControl: TControl; var ARect: TRect);
 begin
   inherited;
 
@@ -1331,7 +1331,7 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.CancelPointerTracking;
+procedure TBarContainer.CancelPointerTracking;
 begin
   inherited;
 
@@ -1343,7 +1343,7 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TBarContainer.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if Assigned(FDragBand) and (AButton = mbLeft) then
   begin
@@ -1375,7 +1375,7 @@ begin
   inherited;
 end;
 
-procedure TSCBarContainer.ClearDrag;
+procedure TBarContainer.ClearDrag;
 begin
   DestroyGhost;
   FDragBand := nil;
@@ -1383,7 +1383,7 @@ begin
   FDropMode := dmNone;
 end;
 
-procedure TSCBarContainer.ShowGhost(ABand: TSCBarBand; const AScreenTopLeft: TPoint);
+procedure TBarContainer.ShowGhost(ABand: TBarBand; const AScreenTopLeft: TPoint);
 var
   { 주의: 아래 Render 의 익명 메서드가 캡처한다 — 인라인 변수를 캡처하면 컴파일되지 않는다. }
   LBorderW: Integer;
@@ -1398,7 +1398,7 @@ begin
     Exit;
   end;
 
-  var LPlace: TSCBarPlacement;
+  var LPlace: TBarPlacement;
   if not FindPlacement(ABand, LPlace) then
   begin
     Exit;
@@ -1448,13 +1448,13 @@ begin
     end;
 
     { 2) 고스트 창에 스냅샷 + 테두리를 얹는다. 레이어드 창·블렌드·메모리 DC 는
-      TSCGhostWindow 가 전담한다. }
-    FGhost := TSCGhostWindow.Create(Handle);
+      TGhostWindow 가 전담한다. }
+    FGhost := TGhostWindow.Create(Handle);
     FGhost.Opacity := GHOST_OPACITY;
 
     LBorderW := Max(1, Scale(1));
     if not FGhost.Render(LW, LH,
-      procedure(AD2D: TSCD2DCanvas)
+      procedure(AD2D: TD2DCanvas)
       begin
         AD2D.DrawBitmap(LSnapshot, Rect(0, 0, LW, LH));
         { 주의: 인자 순서는 (사각, 색, 알파, 두께) — 알파와 두께를 바꿔 넣으면 조용히 잘못 그려진다. }
@@ -1472,7 +1472,7 @@ begin
   FGhost.Show;
 end;
 
-procedure TSCBarContainer.MoveGhost(const AScreenTopLeft: TPoint);
+procedure TBarContainer.MoveGhost(const AScreenTopLeft: TPoint);
 begin
   if Assigned(FGhost) then
   begin
@@ -1480,12 +1480,12 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.DestroyGhost;
+procedure TBarContainer.DestroyGhost;
 begin
   FreeAndNil(FGhost);
 end;
 
-function TSCBarContainer.GripBandAt(AX, AY: Integer): TSCBarBand;
+function TBarContainer.GripBandAt(AX, AY: Integer): TBarBand;
 begin
   Result := nil;
 
@@ -1498,7 +1498,7 @@ begin
   end;
 end;
 
-function TSCBarContainer.FindPlacement(ABand: TSCBarBand; out APlace: TSCBarPlacement): Boolean;
+function TBarContainer.FindPlacement(ABand: TBarBand; out APlace: TBarPlacement): Boolean;
 begin
   Result := False;
 
@@ -1512,7 +1512,7 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.ComputeDrop(AX, AY: Integer);
+procedure TBarContainer.ComputeDrop(AX, AY: Integer);
 begin
   FDropMode := dmNone;
   FDropIndicator := TRect.Empty;
@@ -1620,7 +1620,7 @@ begin
 
   { 대상 논리 행의 밴드(드래그 밴드 제외)를 논리 순서(시각행 → X)로 모은다. 폭 부족으로 행이
     여러 시각 줄로 랩된 경우에도 올바른 논리 순서를 유지하려면 X 만으로 정렬하면 안 된다. }
-  var LRowBands := TList<TSCBarPlacement>.Create;
+  var LRowBands := TList<TBarPlacement>.Create;
   try
     for var LPl in FPlacements do
     begin
@@ -1630,8 +1630,8 @@ begin
       end;
     end;
 
-    LRowBands.Sort(TComparer<TSCBarPlacement>.Construct(
-      function(const A, B: TSCBarPlacement): Integer
+    LRowBands.Sort(TComparer<TBarPlacement>.Construct(
+      function(const A, B: TBarPlacement): Integer
       begin
         Result := A.VisualRow - B.VisualRow;
         if Result = 0 then
@@ -1695,7 +1695,7 @@ begin
   end;
 end;
 
-function TSCBarContainer.RearrangeForDrop: Boolean;
+function TBarContainer.RearrangeForDrop: Boolean;
 begin
   Result := False;
 
@@ -1705,7 +1705,7 @@ begin
   end;
 
   { 논리 행별 밴드 목록(드래그 밴드 제외)을 현재 배치 순서(FPlacements = 좌→우·상→하)로 수집 }
-  var LRows := TList<TList<TSCBarBand>>.Create;
+  var LRows := TList<TList<TBarBand>>.Create;
   var LRowKeys := TList<Integer>.Create;
   try
     for var LPl in FPlacements do
@@ -1719,7 +1719,7 @@ begin
       if LKeyIdx < 0 then
       begin
         LRowKeys.Add(LPl.Band.Row);
-        LRows.Add(TList<TSCBarBand>.Create);
+        LRows.Add(TList<TBarBand>.Create);
         LKeyIdx := LRowKeys.Count - 1;
       end;
 
@@ -1729,7 +1729,7 @@ begin
     { 드래그 밴드 삽입 }
     if FDropMode = dmNewTop then
     begin
-      var LNew := TList<TSCBarBand>.Create;
+      var LNew := TList<TBarBand>.Create;
       LNew.Add(FDragBand);
       LRows.Insert(0, LNew);
       LRowKeys.Insert(0, -1);
@@ -1737,7 +1737,7 @@ begin
     else
     if FDropMode = dmNewBottom then
     begin
-      var LNew := TList<TSCBarBand>.Create;
+      var LNew := TList<TBarBand>.Create;
       LNew.Add(FDragBand);
       LRows.Add(LNew);
       LRowKeys.Add(MaxInt);
@@ -1747,7 +1747,7 @@ begin
     begin
       { 접힌 줄에 놓았다 — <c>FDropRow</c> <b>바로 뒤</b>에 줄을 하나 만들어 놓는다.
         주의: 행 번호는 아래에서 <b>차례대로 다시 매긴다</b>(0,1,2…)므로 여기서는 자리만 잡는다. }
-      var LNew := TList<TSCBarBand>.Create;
+      var LNew := TList<TBarBand>.Create;
       LNew.Add(FDragBand);
 
       var LAt := LRowKeys.IndexOf(FDropRow);
@@ -1770,7 +1770,7 @@ begin
       if LKeyIdx < 0 then
       begin
         // 대상 행이 드래그 밴드만 있던 행이라 비어 사라진 경우 — 새 행으로 취급.
-        var LNew := TList<TSCBarBand>.Create;
+        var LNew := TList<TBarBand>.Create;
         LNew.Add(FDragBand);
         LRows.Add(LNew);
         LRowKeys.Add(FDropRow);
@@ -1846,20 +1846,20 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.Loaded;
+procedure TBarContainer.Loaded;
 begin
   inherited;
 
   Relayout;
 end;
 
-procedure TSCBarContainer.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TBarContainer.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
-  if (AOperation = opRemove) and (AComponent is TSCToolBar) and Assigned(FBands) then
+  if (AOperation = opRemove) and (AComponent is TToolBar) and Assigned(FBands) then
   begin
-    var LBand := FBands.FindByBar(TSCToolBar(AComponent));
+    var LBand := FBands.FindByBar(TToolBar(AComponent));
     if Assigned(LBand) then
     begin
       LBand.Bar := nil;   // dangling 방지 — Update → Relayout
@@ -1867,7 +1867,7 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.CreateWnd;
+procedure TBarContainer.CreateWnd;
 begin
   inherited;
 
@@ -1875,7 +1875,7 @@ begin
   Relayout;
 end;
 
-procedure TSCBarContainer.Resize;
+procedure TBarContainer.Resize;
 begin
   inherited;
 
@@ -1883,7 +1883,7 @@ begin
   Relayout;
 end;
 
-procedure TSCBarContainer.CMBarRealign(var AMsg: TMessage);
+procedure TBarContainer.CMBarRealign(var AMsg: TMessage);
 begin
   if (csDestroying in ComponentState) or not Assigned(Parent) then
   begin
@@ -1893,7 +1893,7 @@ begin
   Parent.Realign;
 end;
 
-procedure TSCBarContainer.DoLayoutChanged;
+procedure TBarContainer.DoLayoutChanged;
 begin
   if Assigned(FOnLayoutChanged) then
   begin
@@ -1901,7 +1901,7 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.SetAutoSizeHeight(AValue: Boolean);
+procedure TBarContainer.SetAutoSizeHeight(AValue: Boolean);
 begin
   if FAutoSizeHeight <> AValue then
   begin
@@ -1910,7 +1910,7 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.SetBandSpacing(AValue: Integer);
+procedure TBarContainer.SetBandSpacing(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1924,12 +1924,12 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.SetBands(AValue: TSCBarBands);
+procedure TBarContainer.SetBands(AValue: TBarBands);
 begin
   FBands.Assign(AValue);
 end;
 
-procedure TSCBarContainer.SetContentMargin(AValue: Integer);
+procedure TBarContainer.SetContentMargin(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1943,7 +1943,7 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.SetRowHeight(AValue: Integer);
+procedure TBarContainer.SetRowHeight(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1957,7 +1957,7 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.SetRowSpacing(AValue: Integer);
+procedure TBarContainer.SetRowSpacing(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1971,7 +1971,7 @@ begin
   end;
 end;
 
-procedure TSCBarContainer.SetShowRowSeparators(AValue: Boolean);
+procedure TBarContainer.SetShowRowSeparators(AValue: Boolean);
 begin
   if FShowRowSeparators <> AValue then
   begin

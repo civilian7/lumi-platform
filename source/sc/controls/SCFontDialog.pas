@@ -22,7 +22,7 @@ uses
   Vcl.Controls,
   Vcl.Graphics,
   SCBase,
-  SCDirect2D,   // TSCD2DCanvas — 미리보기를 직접 그린다
+  SCDirect2D,   // TD2DCanvas — 미리보기를 직접 그린다
   SCForm,
   SCPanel,
   SCLabels,
@@ -35,19 +35,19 @@ uses
 
 type
   /// <summary>글꼴 선택 대화상자.</summary>
-  TSCFontDialog = class(TSCDialog)
+  TFontDialog = class(TDialog)
   private
     FEditName: TSCEdit;
     FEditStyle: TSCEdit;
     FEditSize: TSCEdit;
-    FListName: TSCListBox;
-    FListStyle: TSCListBox;
-    FListSize: TSCListBox;
+    FListName: TListBox;
+    FListStyle: TListBox;
+    FListSize: TListBox;
     FChkStrikeOut: TSCCheckBox;
     FChkUnderline: TSCCheckBox;
-    FColorButton: TSCColorButton;
+    FColorButton: TColorButton;
     FPreview: TSCPanel;
-    FFooter: TSCDialogFooter;
+    FFooter: TDialogFooter;
 
     FFont: TFont;
     /// <summary>목록을 코드로 고를 때 입력칸 갱신이 되돌아오는 것을 막는다.</summary>
@@ -60,16 +60,16 @@ type
     /// <summary>현재 상태를 <see cref="FFont"/> 와 미리보기에 반영한다.</summary>
     procedure ApplyToFont;
     /// <summary>입력칸 글자로 목록에서 가장 가까운 항목을 고른다.</summary>
-    procedure SelectByText(AList: TSCListBox; const AText: string);
+    procedure SelectByText(AList: TListBox; const AText: string);
 
     procedure DoNameEdit(ASender: TObject);
     procedure DoStyleEdit(ASender: TObject);
     procedure DoSizeEdit(ASender: TObject);
     procedure DoEffectClick(ASender: TObject);
     /// <summary>고른 글꼴 그대로 보기 글을 그린다 — 색·밑줄·취소선까지.</summary>
-    procedure DoPreviewPaint(ASender: TObject; AD2D: TSCD2DCanvas);
+    procedure DoPreviewPaint(ASender: TObject; AD2D: TD2DCanvas);
     procedure DoColorChange(ASender: TObject);
-    procedure DoFooterClick(AButton: TSCDialogButton);
+    procedure DoFooterClick(AButton: TDialogButton);
   protected
     procedure InitializeNewForm; override;
     procedure CreateControls; override;
@@ -115,9 +115,9 @@ const
     (8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72);
 
 
-{ TSCFontDialog }
+{ TFontDialog }
 
-procedure TSCFontDialog.InitializeNewForm;
+procedure TFontDialog.InitializeNewForm;
 begin
   inherited;
 
@@ -127,7 +127,7 @@ end;
 
 { 주의: 화면은 여기서 짓는다 — <c>InitializeNewForm</c> 은 배율이 확정되기 전이다(그때 핸들이
   생기면 <c>CurrentPPI</c> 와 실제 스케일이 어긋난다). 여기서는 <c>Sc()</c> 가 정확하다. }
-procedure TSCFontDialog.CreateControls;
+procedure TFontDialog.CreateControls;
 begin
   inherited;
 
@@ -135,14 +135,14 @@ begin
   LoadFontNames;
 end;
 
-destructor TSCFontDialog.Destroy;
+destructor TFontDialog.Destroy;
 begin
   FFont.Free;
 
   inherited;
 end;
 
-procedure TSCFontDialog.BuildContent;
+procedure TFontDialog.BuildContent;
 
   function Sc(AValue: Integer): Integer;
   begin
@@ -157,9 +157,9 @@ procedure TSCFontDialog.BuildContent;
     Result.Caption := ACaption;
   end;
 
-  function MakeList(AParent: TWinControl; AX, AY, AW: Integer): TSCListBox;
+  function MakeList(AParent: TWinControl; AX, AY, AW: Integer): TListBox;
   begin
-    Result := TSCListBox.Create(Self);
+    Result := TListBox.Create(Self);
     Result.Parent := AParent;
     Result.SetBounds(AX, AY, AW, Sc(CListH));
   end;
@@ -280,7 +280,7 @@ begin
 
   MakeLabel(LBody, SLangDef('font.color', '색(&C):'), LX, LEffectY + Sc(56), Sc(44));
 
-  FColorButton := TSCColorButton.Create(Self);
+  FColorButton := TColorButton.Create(Self);
   FColorButton.Parent := LBody;
   FColorButton.SetBounds(LX + Sc(48), LEffectY + Sc(52), Sc(CNameW - 48), Sc(26));
   FColorButton.OnChange := DoColorChange;
@@ -300,7 +300,7 @@ begin
   FPreview.OnPaint := DoPreviewPaint;
 
   { ── 푸터 ── }
-  FFooter := TSCDialogFooter.Create(Self, [dbOK, dbCancel]);
+  FFooter := TDialogFooter.Create(Self, [dbOK, dbCancel]);
   FFooter.Parent := Self;
   FFooter.OnClick := DoFooterClick;
 
@@ -308,7 +308,7 @@ begin
   ClientHeight := LEffectY + Sc(78 + CPad) + FFooter.Height;
 end;
 
-procedure TSCFontDialog.LoadFontNames;
+procedure TFontDialog.LoadFontNames;
 begin
   FListName.Items.Clear;
 
@@ -321,7 +321,7 @@ begin
   FListName.Invalidate;
 end;
 
-procedure TSCFontDialog.ReloadStyleAndSize;
+procedure TFontDialog.ReloadStyleAndSize;
 begin
   var LPrevStyle := FEditStyle.Text;
   var LPrevSize := FEditSize.Text;
@@ -352,7 +352,7 @@ begin
   SelectByText(FListSize, LPrevSize);
 end;
 
-procedure TSCFontDialog.SelectByText(AList: TSCListBox; const AText: string);
+procedure TFontDialog.SelectByText(AList: TListBox; const AText: string);
 begin
   if AText = '' then
   begin
@@ -398,11 +398,11 @@ begin
   end;
 end;
 
-procedure TSCFontDialog.ApplyToFont;
+procedure TFontDialog.ApplyToFont;
 
   { 칸의 글이 목록 항목과 정확히 같지 않으면 목록이 강조한 항목을 쓴다 — 칸에 「Mal」 만 치면 목록은 「Malgun Gothic」 을
     강조하는데, 친 글자를 그대로 쓰면 없는 글꼴 이름이 되어 GDI 대체 글꼴이 나왔다(스타일 「굵」 도 보통이 됐다). }
-  function Effective(AEdit: TSCEdit; AList: TSCListBox): string;
+  function Effective(AEdit: TSCEdit; AList: TListBox): string;
   begin
     Result := AEdit.Text;
     for var I := 0 to AList.Items.Count - 1 do
@@ -467,7 +467,7 @@ begin
   FPreview.Invalidate;
 end;
 
-procedure TSCFontDialog.DoNameEdit(ASender: TObject);
+procedure TFontDialog.DoNameEdit(ASender: TObject);
 begin
   if FUpdating then
   begin
@@ -478,7 +478,7 @@ begin
   ApplyToFont;
 end;
 
-procedure TSCFontDialog.DoStyleEdit(ASender: TObject);
+procedure TFontDialog.DoStyleEdit(ASender: TObject);
 begin
   if FUpdating then
   begin
@@ -489,7 +489,7 @@ begin
   ApplyToFont;
 end;
 
-procedure TSCFontDialog.DoSizeEdit(ASender: TObject);
+procedure TFontDialog.DoSizeEdit(ASender: TObject);
 begin
   if FUpdating then
   begin
@@ -500,7 +500,7 @@ begin
   ApplyToFont;
 end;
 
-procedure TSCFontDialog.DoPreviewPaint(ASender: TObject; AD2D: TSCD2DCanvas);
+procedure TFontDialog.DoPreviewPaint(ASender: TObject; AD2D: TD2DCanvas);
 begin
   if AD2D = nil then
   begin
@@ -527,17 +527,17 @@ begin
     fsUnderline in FFont.Style, fsStrikeOut in FFont.Style);
 end;
 
-procedure TSCFontDialog.DoEffectClick(ASender: TObject);
+procedure TFontDialog.DoEffectClick(ASender: TObject);
 begin
   ApplyToFont;
 end;
 
-procedure TSCFontDialog.DoColorChange(ASender: TObject);
+procedure TFontDialog.DoColorChange(ASender: TObject);
 begin
   ApplyToFont;
 end;
 
-procedure TSCFontDialog.DoFooterClick(AButton: TSCDialogButton);
+procedure TFontDialog.DoFooterClick(AButton: TDialogButton);
 begin
   if AButton = dbOK then
   begin
@@ -549,14 +549,14 @@ begin
   end;
 end;
 
-class function TSCFontDialog.Execute(AFont: TFont): Boolean;
+class function TFontDialog.Execute(AFont: TFont): Boolean;
 begin
   if AFont = nil then
   begin
     Exit(False);
   end;
 
-  var LDlg := TSCFontDialog.CreateNew(nil);
+  var LDlg := TFontDialog.CreateNew(nil);
   try
     LDlg.FFont.Assign(AFont);
 

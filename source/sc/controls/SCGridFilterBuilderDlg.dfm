@@ -1,4 +1,4 @@
-﻿object SCFilterBuilderForm: TSCFilterBuilderForm
+﻿object SCFilterBuilderForm: TFilterBuilderForm
   Caption = #54596#53552' '#51312#44148' '#54200#51665
   ClientHeight = 470
   ClientWidth = 520
@@ -9,7 +9,7 @@
   Font.Name = 'Segoe UI'
   Font.Style = []
   TextHeight = 15
-  object tree: TSCTreeList
+  object tree: TTreeList
     Left = 12
     Top = 12
     Width = 496
@@ -82,14 +82,14 @@
       Height = 18
       Caption = '~'
     end
-    object cmbColumn: TSCComboBox
+    object cmbColumn: TComboBox
       Left = 0
       Top = 22
       Width = 230
       Height = 26
       TabOrder = 0
     end
-    object cmbOp: TSCComboBox
+    object cmbOp: TComboBox
       Left = 246
       Top = 22
       Width = 200

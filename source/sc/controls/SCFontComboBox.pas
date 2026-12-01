@@ -18,13 +18,13 @@ uses
 {$ENDREGION}
 
 type
-  TSCFontSizeComboBox = class;
+  TFontSizeComboBox = class;
 
   /// <summary>
   ///   설치된 글꼴 목록을 편집형 콤보로 제공하며, 드롭다운 항목을 각자 글꼴로 미리보기 렌더합니다.
   /// </summary>
   /// <remarks>
-  ///   TSCComboBox 는 타이핑마다 DoChange 를 발생시키고(자동 필터용), 드롭다운 목록 선택은
+  ///   TComboBox 는 타이핑마다 DoChange 를 발생시키고(자동 필터용), 드롭다운 목록 선택은
   ///   Text 를 직접 대입(SetText)해 DoChange 를 우회한다. 따라서 "확정된" 값 변경만 typed
   ///   이벤트로 알리기 위해 세 지점을 사용한다: ① 드롭다운 선택 확정(DoConfirm override),
   ///   ② Enter 키(포커스 유지한 채 확정, KeyDown override), ③ 포커스 상실(WMKillFocus) —
@@ -36,22 +36,22 @@ type
   ///   발생시킨다(중복 발화 방지).
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCFontComboBox = class(TSCComboBox)
+  TFontComboBox = class(TComboBox)
   private
     FLastNotifiedFont: string;
-    FSizeComboBox: TSCFontSizeComboBox;
+    FSizeComboBox: TFontSizeComboBox;
 
-    FOnFontChange: TSCFontNameEvent;
+    FOnFontChange: TFontNameEvent;
 
     function  GetSelectedFont: string;
     procedure NotifyFontChanged;
     procedure SetSelectedFont(const AValue: string);
-    procedure SetSizeComboBox(AValue: TSCFontSizeComboBox);
+    procedure SetSizeComboBox(AValue: TFontSizeComboBox);
     procedure SyncSizeComboPreview;
     procedure WMKillFocus(var AMsg: TWMKillFocus); message WM_KILLFOCUS;
   protected
     procedure DoConfirm; override;
-    procedure InitDropItem(AItem: TSCListItem; AIndex: Integer); override;
+    procedure InitDropItem(AItem: TListItem; AIndex: Integer); override;
     /// <summary>언제나 False — 목록은 이 컴퓨터에 깔린 글꼴이라 <c>.dfm</c> 에 쓸 값이 아니다.</summary>
     /// <returns>False.</returns>
     function  IsItemsStored: Boolean; override;
@@ -92,7 +92,7 @@ type
     ///   <c>ApplyTo</c>/<c>LoadFrom</c> 이 이름과 크기를 함께 다룹니다.
     ///   주의: 대상이 파괴되면 <c>Notification</c> 이 참조를 끊습니다(허상 포인터 방지).
     /// </summary>
-    property SizeComboBox: TSCFontSizeComboBox read FSizeComboBox write SetSizeComboBox;
+    property SizeComboBox: TFontSizeComboBox read FSizeComboBox write SetSizeComboBox;
     /// <summary>
     ///   지우기(X) 버튼 표시 여부. 글꼴 콤보는 항상 유효한 글꼴 하나를 가지고 있어야 하므로
     ///   "지우기"가 의미 있는 동작이 아닙니다 — 기본을 끕니다.
@@ -102,23 +102,23 @@ type
     property Style default cbsDropDown;
 
     /// <summary>사용자가 글꼴을 확정(드롭다운 선택 또는 입력 후 포커스 이동)했을 때 발생합니다.</summary>
-    property OnFontChange: TSCFontNameEvent read FOnFontChange write FOnFontChange;
+    property OnFontChange: TFontNameEvent read FOnFontChange write FOnFontChange;
   end;
 
   /// <summary>
   ///   표준 글꼴 크기 목록을 편집형 콤보로 제공합니다. 임의 소수 크기 입력이 가능합니다.
   /// </summary>
   /// <remarks>
-  ///   확정 통지 경로는 TSCFontComboBox 와 동일(드롭다운 선택 DoConfirm + Enter 확정 +
+  ///   확정 통지 경로는 TFontComboBox 와 동일(드롭다운 선택 DoConfirm + Enter 확정 +
   ///   포커스 상실, WMKillFocus 는 IsDropdownOpen 으로 팝업-포커스-이전 오발화를 억제).
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCFontSizeComboBox = class(TSCComboBox)
+  TFontSizeComboBox = class(TComboBox)
   private
     FLastNotifiedSize: Double;
     FPreviewFontName: string;
 
-    FOnSizeChange: TSCFontSizeEvent;
+    FOnSizeChange: TFontSizeEvent;
 
     function  GetSelectedSize: Double;
     procedure NotifySizeChanged;
@@ -127,7 +127,7 @@ type
     procedure WMKillFocus(var AMsg: TWMKillFocus); message WM_KILLFOCUS;
   protected
     procedure DoConfirm; override;
-    procedure InitDropItem(AItem: TSCListItem; AIndex: Integer); override;
+    procedure InitDropItem(AItem: TListItem; AIndex: Integer); override;
     /// <summary>목록이 기본 크기 목록과 다를 때만 <c>.dfm</c> 에 쓴다.</summary>
     /// <returns>쓸 것이면 True.</returns>
     function  IsItemsStored: Boolean; override;
@@ -136,7 +136,7 @@ type
     constructor Create(AOwner: TComponent); override;
 
     /// <summary>
-    ///   크기 목록을 미리보기할 글꼴 이름. 보통 짝지어진 <see cref="TSCFontComboBox"/> 가
+    ///   크기 목록을 미리보기할 글꼴 이름. 보통 짝지어진 <see cref="TFontComboBox"/> 가
     ///   자동으로 채웁니다. 비우면 컨트롤 기본 글꼴로 그립니다.
     /// </summary>
     property PreviewFontName: string read FPreviewFontName write SetPreviewFontName;
@@ -155,7 +155,7 @@ type
     property AutoFilter default False;
 
     /// <summary>사용자가 크기를 확정(드롭다운 선택 또는 입력 후 포커스 이동)했을 때 발생합니다.</summary>
-    property OnSizeChange: TSCFontSizeEvent read FOnSizeChange write FOnSizeChange;
+    property OnSizeChange: TFontSizeEvent read FOnSizeChange write FOnSizeChange;
   end;
 
 implementation
@@ -171,12 +171,12 @@ const
     '20', '22', '24', '26', '28', '36', '48', '72'
   );
 
-{$REGION 'TSCFontComboBox'}
-constructor TSCFontComboBox.Create(AOwner: TComponent);
+{$REGION 'TFontComboBox'}
+constructor TFontComboBox.Create(AOwner: TComponent);
 begin
   inherited;
 
-  AutoFilter := True;   // 타이핑 시 필터(화살표 오픈은 전체표시 — TSCComboBox.FFilterOnShow)
+  AutoFilter := True;   // 타이핑 시 필터(화살표 오픈은 전체표시 — TComboBox.FFilterOnShow)
   { 주의: 합쳐진 콤보의 기본은 <b>고르기 전용</b>이다 — 여기는 직접 입력을 받아야 하므로 명시한다. }
   Style := cbsDropDown;
   ShowClearButton := False;   // published default 와 일치
@@ -184,22 +184,22 @@ begin
   FLastNotifiedFont := SelectedFont;
 end;
 
-procedure TSCFontComboBox.RefreshFonts;
+procedure TFontComboBox.RefreshFonts;
 begin
   Items.Assign(Screen.Fonts);
 end;
 
-function TSCFontComboBox.IsItemsStored: Boolean;
+function TFontComboBox.IsItemsStored: Boolean;
 begin
   Result := False;
 end;
 
-function TSCFontComboBox.IsItemIndexStored: Boolean;
+function TFontComboBox.IsItemIndexStored: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCFontComboBox.Loaded;
+procedure TFontComboBox.Loaded;
 begin
   inherited;
 
@@ -214,13 +214,13 @@ begin
   FLastNotifiedFont := SelectedFont;
 end;
 
-procedure TSCFontComboBox.InitDropItem(AItem: TSCListItem; AIndex: Integer);
+procedure TFontComboBox.InitDropItem(AItem: TListItem; AIndex: Integer);
 begin
   // 항목 텍스트를 그 글꼴 이름으로 미리보기.
   AItem.FontName := AItem.Caption;
 end;
 
-procedure TSCFontComboBox.SetSizeComboBox(AValue: TSCFontSizeComboBox);
+procedure TFontComboBox.SetSizeComboBox(AValue: TFontSizeComboBox);
 begin
   if FSizeComboBox = AValue then
   begin
@@ -239,7 +239,7 @@ begin
   SyncSizeComboPreview;
 end;
 
-procedure TSCFontComboBox.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TFontComboBox.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -250,7 +250,7 @@ begin
 end;
 
 { 고른 글꼴을 크기 콤보의 미리보기 글꼴로 넘긴다 — 크기 목록이 실제 글꼴 모양으로 보인다. }
-procedure TSCFontComboBox.SyncSizeComboPreview;
+procedure TFontComboBox.SyncSizeComboPreview;
 begin
   if Assigned(FSizeComboBox) then
   begin
@@ -258,7 +258,7 @@ begin
   end;
 end;
 
-procedure TSCFontComboBox.ApplyTo(AFont: TFont);
+procedure TFontComboBox.ApplyTo(AFont: TFont);
 begin
   if not Assigned(AFont) then
   begin
@@ -281,7 +281,7 @@ begin
   end;
 end;
 
-procedure TSCFontComboBox.LoadFrom(AFont: TFont);
+procedure TFontComboBox.LoadFrom(AFont: TFont);
 begin
   if not Assigned(AFont) then
   begin
@@ -296,18 +296,18 @@ begin
   end;
 end;
 
-function TSCFontComboBox.GetSelectedFont: string;
+function TFontComboBox.GetSelectedFont: string;
 begin
   Result := Text;
 end;
 
-procedure TSCFontComboBox.SetSelectedFont(const AValue: string);
+procedure TFontComboBox.SetSelectedFont(const AValue: string);
 begin
   Text := AValue;
   FLastNotifiedFont := AValue;   // 프로그램적 설정은 이벤트 미발생 + 기준값 갱신
 end;
 
-procedure TSCFontSizeComboBox.SetPreviewFontName(const AValue: string);
+procedure TFontSizeComboBox.SetPreviewFontName(const AValue: string);
 begin
   if FPreviewFontName = AValue then
   begin
@@ -318,14 +318,14 @@ begin
   Invalidate;
 end;
 
-procedure TSCFontSizeComboBox.InitDropItem(AItem: TSCListItem; AIndex: Integer);
+procedure TFontSizeComboBox.InitDropItem(AItem: TListItem; AIndex: Integer);
 begin
   { 짝지어진 글꼴 콤보가 채워 준 이름으로 크기 목록을 미리보기한다.
     비어 있으면 FontName 을 건드리지 않아 컨트롤 기본 글꼴로 그려진다. }
   AItem.FontName := FPreviewFontName;
 end;
 
-procedure TSCFontComboBox.NotifyFontChanged;
+procedure TFontComboBox.NotifyFontChanged;
 begin
   if SelectedFont <> FLastNotifiedFont then
   begin
@@ -342,14 +342,14 @@ begin
   end;
 end;
 
-procedure TSCFontComboBox.DoConfirm;
+procedure TFontComboBox.DoConfirm;
 begin
   inherited;
 
   NotifyFontChanged;
 end;
 
-procedure TSCFontComboBox.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TFontComboBox.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
 
@@ -360,7 +360,7 @@ begin
   end;
 end;
 
-procedure TSCFontComboBox.WMKillFocus(var AMsg: TWMKillFocus);
+procedure TFontComboBox.WMKillFocus(var AMsg: TWMKillFocus);
 begin
   inherited;
 
@@ -376,8 +376,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCFontSizeComboBox'}
-function TSCFontSizeComboBox.IsItemsStored: Boolean;
+{$REGION 'TFontSizeComboBox'}
+function TFontSizeComboBox.IsItemsStored: Boolean;
 begin
   if Items.Count <> Length(CStdSizes) then
   begin
@@ -395,7 +395,7 @@ begin
   Result := csAncestor in ComponentState;
 end;
 
-constructor TSCFontSizeComboBox.Create(AOwner: TComponent);
+constructor TFontSizeComboBox.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -411,7 +411,7 @@ begin
   FLastNotifiedSize := SelectedSize;
 end;
 
-function TSCFontSizeComboBox.GetSelectedSize: Double;
+function TFontSizeComboBox.GetSelectedSize: Double;
 begin
   // 로케일 무관 파싱(소수점 '.'), 실패 시 0.
   if not TryStrToFloat(Text, Result, TFormatSettings.Invariant) then
@@ -420,13 +420,13 @@ begin
   end;
 end;
 
-procedure TSCFontSizeComboBox.SetSelectedSize(AValue: Double);
+procedure TFontSizeComboBox.SetSelectedSize(AValue: Double);
 begin
   Text := Format('%g', [AValue], TFormatSettings.Invariant);
   FLastNotifiedSize := AValue;   // 프로그램적 설정은 이벤트 미발생 + 기준값 갱신
 end;
 
-procedure TSCFontSizeComboBox.NotifySizeChanged;
+procedure TFontSizeComboBox.NotifySizeChanged;
 begin
   var LSize := SelectedSize;
   if (LSize > 0) and not SameValue(LSize, FLastNotifiedSize) then
@@ -439,14 +439,14 @@ begin
   end;
 end;
 
-procedure TSCFontSizeComboBox.DoConfirm;
+procedure TFontSizeComboBox.DoConfirm;
 begin
   inherited;
 
   NotifySizeChanged;
 end;
 
-procedure TSCFontSizeComboBox.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TFontSizeComboBox.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
 
@@ -457,7 +457,7 @@ begin
   end;
 end;
 
-procedure TSCFontSizeComboBox.WMKillFocus(var AMsg: TWMKillFocus);
+procedure TFontSizeComboBox.WMKillFocus(var AMsg: TWMKillFocus);
 begin
   inherited;
 

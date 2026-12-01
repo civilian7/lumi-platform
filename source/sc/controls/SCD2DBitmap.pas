@@ -34,10 +34,10 @@ resourcestring
 
 type
   /// <summary>비트맵 캔버스 생성·저장 실패.</summary>
-  ESCD2DBitmapError = class(Exception);
+  ED2DBitmapError = class(Exception);
 
   /// <summary>
-  ///   WIC 비트맵 렌더타깃 위의 <c>TSCD2DCanvas</c>. <b>그리기 API 는 하나도 재정의하지 않는다</b> —
+  ///   WIC 비트맵 렌더타깃 위의 <c>TD2DCanvas</c>. <b>그리기 API 는 하나도 재정의하지 않는다</b> —
   ///   부모의 90여 개 메서드가 모두 <c>FTarget</c> 만 보므로, 표면을 바꾸는 것만으로 전부
   ///   그대로 동작한다(<c>CreateTargetResources</c> 재정의가 전부).
   ///
@@ -48,7 +48,7 @@ type
   ///   워커 스레드에서 만들거나 렌더하면 COM 미초기화·팩토리 레이스가 난다. 워커 렌더가
   ///   필요하면 스레드별 CoInitialize + 별도 팩토리 설계가 선행돼야 한다.</para>
   /// </summary>
-  TSCD2DBitmapCanvas = class(TSCD2DCanvas)
+  TD2DBitmapCanvas = class(TD2DCanvas)
   strict private
     class var GComInitialized: Boolean;
     class function WicFactory: IWICImagingFactory;
@@ -63,7 +63,7 @@ type
     ///   모두 이 경로를 쓴다. 두 벌로 나뉘면 한쪽만 고쳐져 "파일과 메모리 결과가 다르다"가 된다.
     /// </summary>
     /// <param name="AStream">인코딩 결과를 받을 COM 스트림.</param>
-    /// <exception cref="ESCD2DBitmapError">인코더·프레임 생성이나 쓰기에 실패한 경우.</exception>
+    /// <exception cref="ED2DBitmapError">인코더·프레임 생성이나 쓰기에 실패한 경우.</exception>
     procedure EncodePngTo(const AStream: IStream);
   protected
     /// <summary>DC 렌더타깃 대신 WIC 비트맵 렌더타깃을 만들어 연결한다.</summary>
@@ -75,7 +75,7 @@ type
     /// <param name="ADpi">렌더타깃 DPI(기본 96). 96 보다 크면 그리기 좌표가 DIP(96 기준 논리)로
     ///   해석되어 전체가 <c>ADpi/96</c> 배로 확대 렌더된다 — 파이프라인은 논리 좌표 그대로 두고
     ///   타깃만 키우는 High-DPI 방식이라 텍스트도 선명하다.</param>
-    /// <exception cref="ESCD2DBitmapError">크기가 잘못됐거나 WIC 비트맵을 만들지 못한 경우.</exception>
+    /// <exception cref="ED2DBitmapError">크기가 잘못됐거나 WIC 비트맵을 만들지 못한 경우.</exception>
     constructor Create(AWidth, AHeight: Integer; ADpi: Single = 96); reintroduce;
 
     /// <summary>표면이 이미 바인딩된 상태이므로 곧바로 프레임을 연다(DC 바인딩 불필요).</summary>
@@ -90,14 +90,14 @@ type
     ///   임시 파일에 인코딩한 뒤 교체하는 원자적 저장이라, 도중에 실패해도 기존 파일이
     ///   잘린 채 남지 않는다.</summary>
     /// <param name="APath">저장할 PNG 경로.</param>
-    /// <exception cref="ESCD2DBitmapError">인코더 생성·쓰기·교체 중 실패한 경우.</exception>
+    /// <exception cref="ED2DBitmapError">인코더 생성·쓰기·교체 중 실패한 경우.</exception>
     procedure SaveToPng(const APath: string);
     /// <summary>
     ///   <c>EndDraw</c> 이후 호출 — 현재 표면을 PNG 으로 인코딩해 스트림에 씁니다.
     ///   파일을 거치지 않는 경로(HTTP 응답·base64 직렬화·메모리 캐시)용입니다.
     /// </summary>
     /// <param name="AStream">결과를 받을 스트림. 현재 위치부터 씁니다.</param>
-    /// <exception cref="ESCD2DBitmapError">스트림이 nil 이거나 인코딩에 실패한 경우.</exception>
+    /// <exception cref="ED2DBitmapError">스트림이 nil 이거나 인코딩에 실패한 경우.</exception>
     procedure SaveToPngStream(AStream: TStream);
     /// <summary>
     ///   <c>EndDraw</c> 이후 호출 — 현재 표면을 PNG 바이트로 인코딩해 돌려줍니다.
@@ -105,7 +105,7 @@ type
     ///   <c>pf24bit</c> 로 내려 투명이 사라집니다.
     /// </summary>
     /// <returns>PNG 파일 바이트열.</returns>
-    /// <exception cref="ESCD2DBitmapError">인코딩에 실패한 경우.</exception>
+    /// <exception cref="ED2DBitmapError">인코딩에 실패한 경우.</exception>
     function  ToPngBytes: TBytes;
     /// <summary><c>EndDraw</c> 이후 호출 — 현재 표면 픽셀을 GDI DC 의 (0,0) 으로 blit 한다.</summary>
     /// <param name="ADC">대상 DC. 0 이면 아무 것도 하지 않는다.</param>
@@ -122,7 +122,7 @@ type
     /// <remarks>
     ///   <para>주의: <b>32bpp premultiplied BGRA</b>(<c>GUID_WICPixelFormat32bppPBGRA</c>) 그대로다 —
     ///   <c>UpdateLayeredWindow</c> 의 <c>AC_SRC_ALPHA</c> 가 요구하는 바로 그 형식이라
-    ///   중간 변환 없이 DIB 에 바로 받을 수 있다(<c>TSCGhostWindow</c> 가 그렇게 쓴다).</para>
+    ///   중간 변환 없이 DIB 에 바로 받을 수 있다(<c>TGhostWindow</c> 가 그렇게 쓴다).</para>
     ///
     ///   <para>주의: <see cref="BlitToDC"/> 와 달리 <b>알파를 버리지 않는다</b>. GDI DC 로 blit 하면
     ///   알파가 무시되므로, 반투명이 필요한 경로는 이쪽으로 받아 직접 다뤄야 한다.</para>
@@ -154,12 +154,12 @@ function SHCreateStreamOnFileEx(pszFile: PWideChar; grfMode: DWORD; dwAttributes
   fCreate: BOOL; pstmTemplate: IStream; out ppstm: IStream): HRESULT; stdcall;
   external 'shlwapi.dll' name 'SHCreateStreamOnFileEx';
 
-{$REGION 'TSCD2DBitmapCanvas'}
-constructor TSCD2DBitmapCanvas.Create(AWidth, AHeight: Integer; ADpi: Single);
+{$REGION 'TD2DBitmapCanvas'}
+constructor TD2DBitmapCanvas.Create(AWidth, AHeight: Integer; ADpi: Single);
 begin
   if (AWidth < 1) or (AHeight < 1) then
   begin
-    raise ESCD2DBitmapError.Create(SRes(@SBitmapCanvasSizeInvalid, [AWidth, AHeight]));
+    raise ED2DBitmapError.Create(SRes(@SBitmapCanvasSizeInvalid, [AWidth, AHeight]));
   end;
 
   inherited Create;
@@ -175,13 +175,13 @@ begin
   var LWic := WicFactory;
   if LWic = nil then
   begin
-    raise ESCD2DBitmapError.Create(SRes(@SWicFactoryCreateFailed));
+    raise ED2DBitmapError.Create(SRes(@SWicFactoryCreateFailed));
   end;
 
   if not Succeeded(LWic.CreateBitmap(AWidth, AHeight, @GUID_WICPixelFormat32bppPBGRA,
     WICBitmapCacheOnLoad, FWicBitmap)) then
   begin
-    raise ESCD2DBitmapError.Create(SRes(@SWicBitmapCreateFailed, [AWidth, AHeight]));
+    raise ED2DBitmapError.Create(SRes(@SWicBitmapCreateFailed, [AWidth, AHeight]));
   end;
 
   { 부모 생성자도 CreateTargetResources 를 부르지만, 그때는 FWicBitmap 이 아직 nil 이라
@@ -189,7 +189,7 @@ begin
   RecreateRenderTarget;
 end;
 
-class function TSCD2DBitmapCanvas.WicFactory: IWICImagingFactory;
+class function TD2DBitmapCanvas.WicFactory: IWICImagingFactory;
 begin
   if not GComInitialized then
   begin
@@ -208,7 +208,7 @@ begin
   end;
 end;
 
-procedure TSCD2DBitmapCanvas.CreateTargetResources;
+procedure TD2DBitmapCanvas.CreateTargetResources;
 begin
   if FWicBitmap = nil then
   begin
@@ -229,7 +229,7 @@ begin
   AttachTarget(LTarget);
 end;
 
-function TSCD2DBitmapCanvas.BeginDraw: Boolean;
+function TD2DBitmapCanvas.BeginDraw: Boolean;
 begin
   { DC 캔버스와 달리 표면을 스스로 소유하므로 BindDC 단계가 없다 — 타깃을 지연 생성하고
     바인딩 표시를 직접 세운 뒤 부모의 프레임 시작 로직을 그대로 탄다. }
@@ -242,7 +242,7 @@ begin
   Result := inherited BeginDraw;
 end;
 
-function TSCD2DBitmapCanvas.SnapshotPixel(AX, AY: Integer): Cardinal;
+function TD2DBitmapCanvas.SnapshotPixel(AX, AY: Integer): Cardinal;
 begin
   Result := 0;
   if (FWicBitmap = nil) or (AX < 0) or (AY < 0)
@@ -265,7 +265,7 @@ begin
   end;
 end;
 
-function TSCD2DBitmapCanvas.CopyPixelsTo(ADest: PByte; AStride: Integer): Boolean;
+function TD2DBitmapCanvas.CopyPixelsTo(ADest: PByte; AStride: Integer): Boolean;
 begin
   Result := False;
   if (FWicBitmap = nil) or (ADest = nil) or (AStride < FBitmapWidth * 4) then
@@ -283,12 +283,12 @@ begin
     AStride * FBitmapHeight, ADest));
 end;
 
-procedure TSCD2DBitmapCanvas.BlitToDC(ADC: HDC);
+procedure TD2DBitmapCanvas.BlitToDC(ADC: HDC);
 begin
   BlitToDC(ADC, 0, 0);
 end;
 
-procedure TSCD2DBitmapCanvas.BlitToDC(ADC: HDC; AX, AY: Integer);
+procedure TD2DBitmapCanvas.BlitToDC(ADC: HDC; AX, AY: Integer);
 begin
   if (FWicBitmap = nil) or (ADC = 0) then
   begin
@@ -324,19 +324,19 @@ begin
     @LBuf[0], LBmi, DIB_RGB_COLORS);
 end;
 
-procedure TSCD2DBitmapCanvas.EncodePngTo(const AStream: IStream);
+procedure TD2DBitmapCanvas.EncodePngTo(const AStream: IStream);
 begin
   var LWic := WicFactory;
   if (LWic = nil) or (FWicBitmap = nil) then
   begin
-    raise ESCD2DBitmapError.Create(SRes(@SPngSaveFailedNoWicBitmap));
+    raise ED2DBitmapError.Create(SRes(@SPngSaveFailedNoWicBitmap));
   end;
 
   var LEncoder: IWICBitmapEncoder := nil;
   if not Succeeded(LWic.CreateEncoder(GUID_ContainerFormatPng, GUID_NULL, LEncoder))
     or not Succeeded(LEncoder.Initialize(AStream, WICBitmapEncoderNoCache)) then
   begin
-    raise ESCD2DBitmapError.Create(SRes(@SPngEncoderCreateFailed));
+    raise ED2DBitmapError.Create(SRes(@SPngEncoderCreateFailed));
   end;
 
   var LFrame: IWICBitmapFrameEncode := nil;
@@ -344,7 +344,7 @@ begin
   if not Succeeded(LEncoder.CreateNewFrame(LFrame, LProps))
     or not Succeeded(LFrame.Initialize(LProps)) then
   begin
-    raise ESCD2DBitmapError.Create(SRes(@SPngFrameCreateFailed));
+    raise ED2DBitmapError.Create(SRes(@SPngFrameCreateFailed));
   end;
 
   LFrame.SetSize(FBitmapWidth, FBitmapHeight);
@@ -355,22 +355,22 @@ begin
     or not Succeeded(LFrame.Commit)
     or not Succeeded(LEncoder.Commit) then
   begin
-    raise ESCD2DBitmapError.Create(SRes(@SPngEncodeFailed, [FBitmapWidth, FBitmapHeight]));
+    raise ED2DBitmapError.Create(SRes(@SPngEncodeFailed, [FBitmapWidth, FBitmapHeight]));
   end;
 end;
 
-procedure TSCD2DBitmapCanvas.SaveToPngStream(AStream: TStream);
+procedure TD2DBitmapCanvas.SaveToPngStream(AStream: TStream);
 begin
   if AStream = nil then
   begin
-    raise ESCD2DBitmapError.Create(SRes(@SPngStreamNil));
+    raise ED2DBitmapError.Create(SRes(@SPngStreamNil));
   end;
 
   { soReference — 어댑터가 스트림 수명을 갖지 않는다(호출자 소유). }
   EncodePngTo(TStreamAdapter.Create(AStream, soReference));
 end;
 
-function TSCD2DBitmapCanvas.ToPngBytes: TBytes;
+function TD2DBitmapCanvas.ToPngBytes: TBytes;
 begin
   var LStream := TMemoryStream.Create;
   try
@@ -386,7 +386,7 @@ begin
   end;
 end;
 
-procedure TSCD2DBitmapCanvas.SaveToPng(const APath: string);
+procedure TD2DBitmapCanvas.SaveToPng(const APath: string);
 const
   STGM_READWRITE = $00000002;
   STGM_CREATE = $00001000;
@@ -400,7 +400,7 @@ begin
     STGM_READWRITE or STGM_CREATE or STGM_SHARE_EXCLUSIVE, FILE_ATTRIBUTE_NORMAL,
     True, nil, LStream)) then
   begin
-    raise ESCD2DBitmapError.Create(SRes(@SPngStreamCreateFailed, [LTempPath]));
+    raise ED2DBitmapError.Create(SRes(@SPngStreamCreateFailed, [LTempPath]));
   end;
 
   try
@@ -417,7 +417,7 @@ begin
   if not MoveFileEx(PWideChar(LTempPath), PWideChar(APath), MOVEFILE_REPLACE_EXISTING) then
   begin
     TFile.Delete(LTempPath);
-    raise ESCD2DBitmapError.Create(SRes(@SPngSaveFailedReplaceStep, [APath]));
+    raise ED2DBitmapError.Create(SRes(@SPngSaveFailedReplaceStep, [APath]));
   end;
 end;
 {$ENDREGION}

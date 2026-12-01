@@ -1,8 +1,8 @@
-unit SCMarkdownEditor;
+﻿unit SCMarkdownEditor;
 
 {******************************************************************************
-  TSCMarkdownEditor — 편집 중 마크업이 보이지 않는 마크다운 WYSIWYG 편집기.
-  내부에 TSCWebView 를 호스팅해 TipTap(ProseMirror) 기반 웹 번들(SCMarkdownEditor.res 의
+  TMarkdownEditor — 편집 중 마크업이 보이지 않는 마크다운 WYSIWYG 편집기.
+  내부에 TWebView 를 호스팅해 TipTap(ProseMirror) 기반 웹 번들(SCMarkdownEditor.res 의
   MDEDITOR_BUNDLE)을 띄운다. 델파이 ↔ JS 는 한 줄 JSON(design §8) — SCJson 으로 만들고 읽는다.
 ******************************************************************************}
 
@@ -12,7 +12,7 @@ interface
 uses
   SCEditTarget,
   SCActionTargets,
-  System.SysUtils,   { TBytes — TSCMarkdownImageEvent 의 PNG 바이트 }
+  System.SysUtils,   { TBytes — TMarkdownImageEvent 의 PNG 바이트 }
   System.Classes,
   System.UITypes,
   SCAsync,
@@ -34,30 +34,30 @@ type
   ///   버리기 때문이다. 그래서 살아남는 <c>style</c> 속성에 모양을 녹여 넣는다.
   ///   주의: <c>mefFile</c> 은 혼자 열리는 문서 하나(<c>&lt;style&gt;</c> 포함).
   /// </remarks>
-  TSCMarkdownExportFormat = (
+  TMarkdownExportFormat = (
     mefFile,
     mefNaver
   );
 
-  /// <summary><see cref="TSCMarkdownEditor.OnExportHtml"/> — 요청한 HTML 이 왔다.</summary>
+  /// <summary><see cref="TMarkdownEditor.OnExportHtml"/> — 요청한 HTML 이 왔다.</summary>
   /// <param name="ASender">이 컴포넌트 자신.</param>
   /// <param name="AFormat">요청했던 갈래.</param>
   /// <param name="AHtml">본문 HTML.</param>
   /// <param name="AImageCount"><c>mefNaver</c> 에서 <b>빼낸</b> 그림 수(파일 판은 0).</param>
-  TSCMarkdownExportEvent = procedure(ASender: TObject; AFormat: TSCMarkdownExportFormat;
+  TMarkdownExportEvent = procedure(ASender: TObject; AFormat: TMarkdownExportFormat;
     const AHtml: string; AImageCount: Integer) of object;
 
-  /// <summary>표 조작 명령(<see cref="TSCMarkdownEditor.TableCommand"/>).</summary>
+  /// <summary>표 조작 명령(<see cref="TMarkdownEditor.TableCommand"/>).</summary>
   /// <remarks>
   ///   주의: <b><c>mdtMakeEditable</c> 이 이 컴포넌트의 표 정책을 지탱한다.</b> 문서를 열면 표는
   ///   <b>원문을 그대로 붙잡은 읽기 전용 노드</b>로 들어온다 — 손대지 않은 표가 저장에서 한
   ///   글자도 달라지지 않게 하기 위해서다. 이 명령은 <b>지금 커서가 가리키는 표 하나만</b>
   ///   편집 가능한 구조로 바꾸고, 그때부터 그 표만 다시 적힌다. 나머지 표는 그대로 나간다.
   ///   <para>주의: <c>mdtInsert</c> 를 뺀 나머지는 커서가 <b>편집 가능한 표 안</b>에 있어야 뜻이
-  ///   있다(<see cref="TSCMarkdownEditor.IsInTable"/>). 그 밖에서 부르면 아무 일도 하지
+  ///   있다(<see cref="TMarkdownEditor.IsInTable"/>). 그 밖에서 부르면 아무 일도 하지
   ///   않는다.</para>
   /// </remarks>
-  TSCMarkdownTableCommand = (
+  TMarkdownTableCommand = (
     mdtInsert,
     mdtMakeEditable,
     mdtRowBefore,
@@ -93,8 +93,8 @@ type
     mdtAlignNone
   );
 
-  /// <summary><see cref="TSCMarkdownTableCommand"/> → 프로토콜의 <c>command</c> 문자열.</summary>
-  TSCMarkdownTableCommandHelper = record helper for TSCMarkdownTableCommand
+  /// <summary><see cref="TMarkdownTableCommand"/> → 프로토콜의 <c>command</c> 문자열.</summary>
+  TMarkdownTableCommandHelper = record helper for TMarkdownTableCommand
     /// <summary>페이지 프로토콜의 <c>command</c> 문자열(예: <c>addRowAfter</c>)을 돌려준다.</summary>
     function ToString: string;
   end;
@@ -103,15 +103,15 @@ type
   /// <remarks>주의: <b>이 갈림을 정하는 곳은 페이지 한 곳</b>이다(<c>web\mdeditor\src\main.ts</c> 의
   ///   <c>dropKindOf</c>). 이 컴포넌트도 호스트 앱도 확장자를 다시 판정하지 않는다 — 두 벌로
   ///   만들면 반드시 어긋난다.</remarks>
-  TSCMarkdownDropKind = (
+  TMarkdownDropKind = (
     mdkImage,
     mdkOther
   );
 
   /// <summary>끌어다 놓은 파일 하나.</summary>
-  TSCMarkdownDropItem = record
-    /// <summary>이 파일을 어떻게 다룰지(<see cref="TSCMarkdownDropKind"/>).</summary>
-    Kind: TSCMarkdownDropKind;
+  TMarkdownDropItem = record
+    /// <summary>이 파일을 어떻게 다룰지(<see cref="TMarkdownDropKind"/>).</summary>
+    Kind: TMarkdownDropKind;
     /// <summary>원본 파일 이름. <b>경로는 없다</b> — 브라우저가 주지 않는다.</summary>
     Name: string;
     /// <summary>원본 바이트 수. <see cref="Data"/> 가 비었을 때 그 이유를 설명하는 데 쓴다.</summary>
@@ -124,7 +124,7 @@ type
   /// <summary>편집 영역에 파일이 떨어졌다.</summary>
   /// <param name="ASender">신호를 낸 편집기.</param>
   /// <param name="AItems">떨어진 파일들. 순서는 사용자가 끈 순서다.</param>
-  TSCMarkdownDropEvent = procedure(ASender: TObject; const AItems: TArray<TSCMarkdownDropItem>) of object;
+  TMarkdownDropEvent = procedure(ASender: TObject; const AItems: TArray<TMarkdownDropItem>) of object;
 
   /// <summary>찾기 결과가 갱신됐다.</summary>
   /// <param name="ASender">신호를 낸 편집기.</param>
@@ -132,7 +132,7 @@ type
   /// <param name="ACurrentIndex">지금 강조된 것이 몇 번째인가 — <b>1부터</b>. 0 이면 없다.</param>
   /// <remarks>주의: 찾기·바꾸기를 부른 직후뿐 아니라 <b>사용자가 글자를 칠 때마다</b> 발생할 수
   ///   있다(타이핑으로 일치 개수가 달라지기 때문). 다만 <b>값이 바뀔 때만</b> 온다.</remarks>
-  TSCMarkdownFindResultEvent = procedure(ASender: TObject; AMatchCount, ACurrentIndex: Integer) of object;
+  TMarkdownFindResultEvent = procedure(ASender: TObject; AMatchCount, ACurrentIndex: Integer) of object;
 
   /// <summary>사용자에게 한 줄로 알려야 할 일이 생겼다.</summary>
   /// <param name="ASender">신호를 낸 편집기.</param>
@@ -142,7 +142,7 @@ type
   ///   되어 사용자가 고장으로 읽는다.
   ///   <para>주의: <b>같은 글은 되풀이해 오지 않는다</b> — 페이지가 글이 달라질 때만 보낸다.</para>
   ///   <para>주의: 처리하지 않아도 저장 자체는 정상이다.</para></remarks>
-  TSCMarkdownNoticeEvent = procedure(ASender: TObject; const AText: string) of object;
+  TMarkdownNoticeEvent = procedure(ASender: TObject; const AText: string) of object;
 
   /// <summary>페이지가 구운 <b>그림</b>을 클립보드에 넣어 달라 — 괘선 표의 「이미지로 복사」.</summary>
   /// <param name="ASender">신호를 낸 편집기.</param>
@@ -155,7 +155,7 @@ type
   ///   그림이어야 한다.</para>
   ///   <para>주의: 걸지 않으면 그 단추는 아무 일도 하지 않는다.</para>
   /// </remarks>
-  TSCMarkdownImageEvent = procedure(ASender: TObject; const APng: TBytes) of object;
+  TMarkdownImageEvent = procedure(ASender: TObject; const APng: TBytes) of object;
 
   /// <summary>사용자가 미리보기의 링크를 눌렀다 — 바깥 브라우저로 열기 직전.</summary>
   /// <param name="ASender">신호를 낸 편집기.</param>
@@ -165,12 +165,12 @@ type
   ///   직접 처리했다는 뜻이다. 기본 False 라 그대로 두면 시스템 기본 브라우저로 열린다.</param>
   /// <remarks>주의: <b>이 창은 그 주소로 가지 않는다</b> — 편집기가 웹 페이지로 바뀌는 것은
   ///   설계상 금지다. 여는 것은 언제나 <b>바깥</b> 브라우저다.</remarks>
-  TSCMarkdownOpenLinkEvent = procedure(ASender: TObject; var AUrl: string;
+  TMarkdownOpenLinkEvent = procedure(ASender: TObject; var AUrl: string;
     var AHandled: Boolean) of object;
 
   /// <summary>편집 중 마크업이 보이지 않는 마크다운 WYSIWYG 편집기.</summary>
   /// <remarks>
-  ///   내부에서 <see cref="TSCWebView"/> 로 TipTap(ProseMirror) 기반 페이지를 띄운다
+  ///   내부에서 <see cref="TWebView"/> 로 TipTap(ProseMirror) 기반 페이지를 띄운다
   ///   (<c>SCMarkdownEditor.res</c> 의 <c>MDEDITOR_BUNDLE</c>).
   ///   <para>주의: <b>왕복에서 표기가 정규화된다.</b> 내용은 같아도 파일이 달라질 수 있다 —
   ///   <c>_기울임_</c>→<c>*기울임*</c>, <c>+ 목록</c>→<c>- 목록</c>, setext 제목→<c>#</c>,
@@ -196,7 +196,7 @@ type
   ///   <para>주의: 링크 URL 입력은 페이지가 <c>window.prompt</c> 로 받는다 — 호스트가 스크립트
   ///   대화상자를 막아 두면 조용히 아무 일도 일어나지 않는다.</para>
   ///   <para>주의: <b>사용자가 F5·Ctrl+R 로 페이지를 새로고침할 수 있다</b> — WebView2 의
-  ///   가속키를 끄는 설정이 없다(<c>TSCWebView.SetSetting</c> 계열은 <c>contextMenus</c>·
+  ///   가속키를 끄는 설정이 없다(<c>TWebView.SetSetting</c> 계열은 <c>contextMenus</c>·
   ///   <c>devTools</c>·<c>scriptDialogs</c>·<c>zoomControl</c>·<c>statusBar</c>·
   ///   <c>defaultBackgroundColor</c> 여섯 개만 노출하고 가속키 항목이 없다). 새로고침으로
   ///   페이지가 다시 뜨면 <c>ready</c> 가 다시 오고 그 자리에서 <c>HandleWebMessage</c>
@@ -214,12 +214,12 @@ type
   ///   알려 오고, 앱이 파일을 떨군 뒤 <see cref="InsertImage"/> 로 본문에 넣는다.
   ///   <b>둘 다 앱이 처리하지 않으면 아무 일도 일어나지 않는다</b>(페이지는 브라우저 기본
   ///   동작을 이미 막았다 — 그러지 않으면 그림이 거대한 <c>data:</c> URL 로 파일에 박힌다).</para>
-  ///   <para>주의: <see cref="TSCWebView.IsRuntimeInstalled"/> 가 False 면(WebView2 런타임
+  ///   <para>주의: <see cref="TWebView.IsRuntimeInstalled"/> 가 False 면(WebView2 런타임
   ///   미설치) 편집할 수 없다 — 설치 안내만 D2D 로 그리고 <c>Enabled</c> 가 False 로
   ///   내려간다. 평문 편집기로 떨어지는 대체 경로는 없다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCMarkdownEditor = class(TSCCustomControl, ISCEditTarget, ISCUndoTarget, ISCFindTarget)
+  TMarkdownEditor = class(TSCCustomControl, ISCEditTarget, ISCUndoTarget, ISCFindTarget)
   private
     FAliveToken: ISCAliveToken;
     FBundleDir: string;
@@ -273,25 +273,25 @@ type
     FActiveHeadingOrdinal: Integer;
     FActivePlaceRatio: Double;
     FZoomPercent: Integer;
-    FWebView: TSCWebView;
+    FWebView: TWebView;
 
-    FOnAcceleratorKey: TSCWebViewAccelKeyEvent;
+    FOnAcceleratorKey: TWebViewAccelKeyEvent;
     FOnChange: TNotifyEvent;
     FOnContextMenu: TNotifyEvent;
-    FOnCopyImage: TSCMarkdownImageEvent;
-    FOnCopyText: TSCMarkdownNoticeEvent;
+    FOnCopyImage: TMarkdownImageEvent;
+    FOnCopyText: TMarkdownNoticeEvent;
     FOnDocumentLoaded: TNotifyEvent;
-    FOnDropFiles: TSCMarkdownDropEvent;
-    FOnExportHtml: TSCMarkdownExportEvent;
+    FOnDropFiles: TMarkdownDropEvent;
+    FOnExportHtml: TMarkdownExportEvent;
     FOnRequestPaste: TNotifyEvent;
-    FOnFindResult: TSCMarkdownFindResultEvent;
+    FOnFindResult: TMarkdownFindResultEvent;
     FOnImagePasteRequest: TNotifyEvent;
-    FOnNotice: TSCMarkdownNoticeEvent;
-    FOnOpenLink: TSCMarkdownOpenLinkEvent;
+    FOnNotice: TMarkdownNoticeEvent;
+    FOnOpenLink: TMarkdownOpenLinkEvent;
     FOnOutlineClosed: TNotifyEvent;
     FOnReady: TNotifyEvent;
 
-    /// <summary>내부 <see cref="TSCWebView.OnAcceleratorKey"/> 를 그대로 재공개한다 —
+    /// <summary>내부 <see cref="TWebView.OnAcceleratorKey"/> 를 그대로 재공개한다 —
     ///   <c>ASender</c> 만 내부 웹뷰가 아니라 <c>Self</c> 로 바꿔 준다(앱은 안쪽에 웹뷰가
     ///   있다는 사실을 몰라야 한다).</summary>
     procedure HandleAcceleratorKey(ASender: TObject; AKey: Word; AShift: TShiftState;
@@ -391,13 +391,13 @@ type
     procedure SetAllowExternalDrop(AValue: Boolean);
     function  GetAcceptHostFileDrop: Boolean;
     procedure SetAcceptHostFileDrop(AValue: Boolean);
-    function  GetOnExternalFileDrop: TSCWebViewFilesEvent;
-    procedure SetOnExternalFileDrop(AValue: TSCWebViewFilesEvent);
+    function  GetOnExternalFileDrop: TWebViewFilesEvent;
+    procedure SetOnExternalFileDrop(AValue: TWebViewFilesEvent);
   protected
     /// <summary>런타임 설치 여부를 한 번 점검하고, 있으면 번들을 띄운다.</summary>
     /// <remarks>
     ///   주의: 설치 확인은 <b>여기(핸들 생성 시점)에서 딱 한 번</b> 한다 — 디자인타임에는
-    ///   하지 않는다(<c>TSCWebView</c> 자신도 같은 이유로 <c>CreateWnd</c> 에서 가드한다).
+    ///   하지 않는다(<c>TWebView</c> 자신도 같은 이유로 <c>CreateWnd</c> 에서 가드한다).
     /// </remarks>
     procedure CreateWnd; override;
     /// <summary><see cref="OnAcceleratorKey"/> 이벤트 디스패처.</summary>
@@ -405,14 +405,14 @@ type
     /// <summary><see cref="OnChange"/> 이벤트 디스패처.</summary>
     procedure DoChange; virtual;
     /// <summary><see cref="OnDropFiles"/> 이벤트 디스패처.</summary>
-    procedure DoDropFiles(const AItems: TArray<TSCMarkdownDropItem>); virtual;
+    procedure DoDropFiles(const AItems: TArray<TMarkdownDropItem>); virtual;
     /// <summary>포커스를 받으면 곧바로 안쪽 웹뷰로 넘긴다.</summary>
     /// <remarks>
     ///   주의: <b>이것이 없으면 <c>SetFocus</c> 를 불러도 글자를 칠 수 없다.</b> 이 컨트롤은
     ///   웹뷰를 자식으로 안고 있는 껍데기라, 포커스가 껍데기에 머무르면 키 입력이 페이지에
     ///   닿지 않는다 — 증상은 「앱을 띄우고 바로 타이핑하면 아무것도 안 써진다」이고,
     ///   빌드로도 리뷰로도 드러나지 않는다(첫 키가 메뉴바로 간다).
-    ///   <para><see cref="TSCWebView.DoEnter"/> 가 그다음을 맡아 페이지 안쪽 요소까지
+    ///   <para><see cref="TWebView.DoEnter"/> 가 그다음을 맡아 페이지 안쪽 요소까지
     ///   넣어 준다. 아직 <c>ready</c> 전이면 그쪽이 조용히 물러나므로, 호스트는 보통
     ///   <see cref="OnReady"/> 에서 <c>SetFocus</c> 를 부른다.</para>
     /// </remarks>
@@ -420,7 +420,7 @@ type
     /// <summary><see cref="OnContextMenu"/> 이벤트 디스패처.</summary>
     procedure DoContextMenu; virtual;
     /// <summary><see cref="OnExportHtml"/> 이벤트 디스패처.</summary>
-    procedure DoExportHtml(AFormat: TSCMarkdownExportFormat; const AHtml: string;
+    procedure DoExportHtml(AFormat: TMarkdownExportFormat; const AHtml: string;
       AImageCount: Integer); virtual;
     /// <summary><see cref="OnCopyText"/> 이벤트 디스패처.</summary>
     procedure DoCopyText(const AText: string); virtual;
@@ -447,7 +447,7 @@ type
     ///   전체를 덮으므로 여기서 그릴 것이 없다.</summary>
     procedure Paint; override;
   public
-    /// <summary>내부 <see cref="TSCWebView"/> 를 만들어 자식으로 붙이고 콜백을 건다.</summary>
+    /// <summary>내부 <see cref="TWebView"/> 를 만들어 자식으로 붙이고 콜백을 건다.</summary>
     constructor Create(AOwner: TComponent); override;
     /// <summary>내부 웹뷰로 가는 콜백을 먼저 끊은 뒤 해제한다.</summary>
     destructor Destroy; override;
@@ -474,7 +474,7 @@ type
     /// <param name="AFormat">적용할 서식.</param>
     /// <remarks>준비 전이거나 <see cref="ReadOnly"/> 중이면 아무 일도 하지 않습니다 — 페이지도
     ///   같은 조건을 한 번 더 확인합니다(레이스에 대비한 이중 방어).</remarks>
-    procedure ApplyFormat(AFormat: TSCMarkdownFormat);
+    procedure ApplyFormat(AFormat: TMarkdownFormat);
     /// <summary>선택한 부분을 <b>마크다운 원문</b>으로 Windows 클립보드에 넣습니다.</summary>
     /// <returns>실제로 클립보드에 넣었으면 True. 선택이 비었거나, 준비 전이거나, 동기 왕복이
     ///   실패했거나(낡은 번들 등), 이미 다른 동기 왕복이 진행 중이면 False.</returns>
@@ -608,21 +608,21 @@ type
     ///   다시 부르는 경우 모두) 아무 일도 하지 않고 False 를 반환한다. 바깥 호출이 이미
     ///   최신 값을 손에 넣는 중이므로 안전하다.</para>
     ///   <para>주의: <b>구현</b>: 페이지의 <c>window.__mdEditorFlush()</c>(<c>web\mdeditor\src\
-    ///   main.ts</c>)를 <see cref="TSCWebView.ExecuteScriptSync"/> 로 직접 호출한다. 그
+    ///   main.ts</c>)를 <see cref="TWebView.ExecuteScriptSync"/> 로 직접 호출한다. 그
     ///   함수는 대기 중인 디바운스가 <b>실제로 걸려 있을 때만</b>(<c>pending()</c>) 그것을
     ///   취소하고 현재 마크다운을 <b>지금 이 자리에서</b> 보통의 <c>changed</c> 채널
-    ///   (<see cref="TSCWebView.OnWebMessage"/>)로 동기적으로 내보낸다 — 대기 중이 아니면
+    ///   (<see cref="TWebView.OnWebMessage"/>)로 동기적으로 내보낸다 — 대기 중이 아니면
     ///   아무것도 보내지 않는다. <b>이 조건이 없으면</b> 매번 문서를 왕복 재직렬화해
     ///   되쓰는 셈이 되어(강조 기호·목록 기호 등 표기가 바뀐다 — <c>web\mdeditor\
     ///   README.md</c> 의 「그 밖의 정규화」 표 참조) <b>사용자가 손도 안 댄 문서까지
-    ///   「수정됨」으로 만든다</b>(이 컴포넌트가 실제로 겪은 회귀). <see cref="TSCWebView"/>
+    ///   「수정됨」으로 만든다</b>(이 컴포넌트가 실제로 겪은 회귀). <see cref="TWebView"/>
     ///   는 이 동기 호출이 도는 동안 도착하는 메시지를 큐에 모아 뒀다가 호출이 끝나는
     ///   순간(가장 바깥 호출의 꼬리, <c>FSyncScriptDepth</c> 설명 참조) 정상 경로로
     ///   처리하므로, 대기 중이던 편집이 있었다면 이 메서드가 돌아올 때는
     ///   <see cref="Markdown"/> 과 <see cref="OnChange"/> 가 이미 최신이다. <b>타이머가
     ///   저절로 터지길 기다리지 않는다</b> — <c>Promise</c>+<c>setTimeout</c> 로 디바운스가
     ///   끝나길 잠들어 기다리면 대기 시간이 실제로 배리어가 된다는 보장이 없다. 응답 자체는 본문을 싣지 않는 작은 확인 문자열(<c>'true'</c>)이라
-    ///   <see cref="TSCWebView.ExecuteScriptSync"/> 의 4096자 버퍼 한계와 무관하다(본문은
+    ///   <see cref="TWebView.ExecuteScriptSync"/> 의 4096자 버퍼 한계와 무관하다(본문은
     ///   길이 제한 없는 <c>OnWebMessage</c> 채널을 그대로 탄다). 주의: 반환값을 정할 때
     ///   <c>ExecuteScriptSync</c> 자체의 <c>Boolean</c> 만 보면 안 된다 — 스크립트가
     ///   예외를 던지면 WebView2 가 문자열 <c>"null"</c>(4자)을 주는데 그것도 길이 &gt; 0
@@ -654,7 +654,7 @@ type
     ///   를 주고도 아무것도 거두지 못하고, 뒤늦게 온 <c>changed</c> 는 <c>docToken</c>
     ///   불일치로 버려진다 — 실측하지 못한 낮은 확률의 잔여 경합이다.</para>
     ///   <para>주의: <b>그래도 남는 위험</b> — 이것은 결국
-    ///   <see cref="TSCWebView.ExecuteScriptSync"/> 동기 대기라는 사실 자체가 주는 위험(위 펌프)이 남는다:
+    ///   <see cref="TWebView.ExecuteScriptSync"/> 동기 대기라는 사실 자체가 주는 위험(위 펌프)이 남는다:
     ///   대기 중 메시지 펌프가 폼 파괴 메시지(예: <c>TCustomForm.Release</c> 의
     ///   <c>CM_RELEASE</c>)를 디스패치하면 복귀 후 이미 해제된 컨트롤을 만질 수 있다.
     ///   <c>CloseQuery</c> 로 막는 방어는 <c>Application.Terminate</c>·
@@ -685,10 +685,10 @@ type
     function  InsertImage(const AMarkdown, ARelativePath, AAltText: string): Boolean;
     /// <summary>WebView2 런타임이 이 컴퓨터에 설치돼 있는지 확인합니다.</summary>
     /// <remarks>
-    ///   <c>class function</c> 이라 편집기 인스턴스 없이도 <c>TSCMarkdownEditor.
+    ///   <c>class function</c> 이라 편집기 인스턴스 없이도 <c>TMarkdownEditor.
     ///   IsRuntimeInstalled</c> 로 바로 물을 수 있다 — 편집기를 만들기(폼에 얹기) 전에
     ///   설치 안내부터 보여줄지 앱이 미리 정할 때 쓴다. 내부적으로
-    ///   <see cref="TSCWebView.IsRuntimeInstalled"/> 를 그대로 옮긴 것이다(그 문서의
+    ///   <see cref="TWebView.IsRuntimeInstalled"/> 를 그대로 옮긴 것이다(그 문서의
     ///   delayed 로드 예외 처리도 그대로 적용된다 — DLL 이 없어도 예외 없이 False).
     ///   <para>주의: <b>이것과 <see cref="Ready"/>·<see cref="RuntimeMissing"/> 은 서로 다른
     ///   질문에 답한다 — 바꿔 쓰지 말 것.</b> 이 메서드는 "이 컴퓨터에 런타임이 깔려
@@ -780,14 +780,14 @@ type
     function  ReplaceCurrent(const AText, AReplaceWith: string; AMatchCase: Boolean): Boolean;
     /// <summary>지금 본문을 HTML 로 바꿔 달라고 <b>부탁합니다</b> — 결과는
     ///   <see cref="OnExportHtml"/> 로 옵니다.</summary>
-    /// <param name="AFormat">갈래(<see cref="TSCMarkdownExportFormat"/>).</param>
+    /// <param name="AFormat">갈래(<see cref="TMarkdownExportFormat"/>).</param>
     /// <remarks>주의: 핸들러를 걸지 않으면 아무 일도 일어나지 않습니다. 읽기 전용에서도 됩니다 —
     ///   내보내기는 문서를 바꾸지 않습니다.</remarks>
-    procedure RequestExportHtml(AFormat: TSCMarkdownExportFormat);
+    procedure RequestExportHtml(AFormat: TMarkdownExportFormat);
     /// <summary>지금 보이는 대로 <b>PDF 파일</b>로 저장합니다.</summary>
     /// <param name="AFileName">쓸 파일 경로.</param>
     /// <returns>성공하면 True.</returns>
-    /// <remarks>주의: <b>동기이며 최대 30초 블록됩니다</b>(<see cref="TSCWebView.PrintToPdf"/>).
+    /// <remarks>주의: <b>동기이며 최대 30초 블록됩니다</b>(<see cref="TWebView.PrintToPdf"/>).
     ///   주의: 찾기 강조 같은 <b>편집 표시는 나오지 않습니다</b> — 페이지의 <c>@media print</c> 가
     ///   그것을 걷어내고, 어두운 테마여도 흰 바탕으로 나갑니다.</remarks>
     function  ExportToPdf(const AFileName: string): Boolean;
@@ -837,9 +837,9 @@ type
     /// <summary>되돌린 편집을 다시 실행한다.</summary>
     procedure EditRedo;
     /// <summary>찾기 명령을 할 수 있는가(ISCFindTarget).</summary>
-    function  CanFind(ACommand: TSCFindCommand): Boolean;
+    function  CanFind(ACommand: TFindCommand): Boolean;
     /// <summary>찾기 명령을 수행한다(ISCFindTarget).</summary>
-    procedure ExecuteFind(ACommand: TSCFindCommand);
+    procedure ExecuteFind(ACommand: TFindCommand);
     /// <summary>커서 자리에 <b>크기를 정해</b> 표를 넣습니다.</summary>
     /// <param name="ARows">머리글 줄을 <b>포함한</b> 줄 수(1~100. 벗어나면 잘립니다).</param>
     /// <param name="ACols">열 수(1~100. 벗어나면 잘립니다).</param>
@@ -893,7 +893,7 @@ type
     ///   <para>주의: <b>열 너비는 저장되지 않습니다.</b> 마크다운 문법에 폭을 적을 자리가 없어,
     ///   마우스로 끌어 맞춘 폭은 문서를 다시 열면 내용에 맞춰 다시 잡힙니다.</para>
     /// </remarks>
-    procedure TableCommand(ACommand: TSCMarkdownTableCommand);
+    procedure TableCommand(ACommand: TMarkdownTableCommand);
     /// <summary>마지막 편집을 되돌립니다.</summary>
     /// <remarks><see cref="ReadOnly"/> 중이면 아무 일도 하지 않습니다. 비동기입니다
     ///   (<see cref="PasteFromClipboard"/> 의 같은 항목 참조).</remarks>
@@ -1144,7 +1144,7 @@ type
 
     /// <summary>바깥(윈도우 탐색기·다른 앱)에서 끌어온 것을 <b>페이지가 받을지</b>. 기본 True.</summary>
     /// <remarks>
-    ///   주의: 내부 <see cref="TSCWebView.AllowExternalDrop"/> 를 그대로 재공개한다 — 앱은 안쪽에
+    ///   주의: 내부 <see cref="TWebView.AllowExternalDrop"/> 를 그대로 재공개한다 — 앱은 안쪽에
     ///   웹뷰가 있다는 것을 몰라도 된다.
     ///   주의: <b>끄면 드롭이 호스트 창으로 떨어진다.</b> 페이지가 주는 <see cref="OnDropFiles"/> 는
     ///   브라우저의 <c>File</c> 객체라 <b>이름만 있고 경로가 없는데</b>, 「이 파일을 열어라」에는
@@ -1154,14 +1154,14 @@ type
 
     /// <summary>바깥에서 끌어온 파일을 <b>호스트가 직접</b> 받는다(전체 경로). 기본 False.</summary>
     /// <remarks>
-    ///   주의: 내부 <see cref="TSCWebView.AcceptHostFileDrop"/> 를 그대로 재공개한다.
+    ///   주의: 내부 <see cref="TWebView.AcceptHostFileDrop"/> 를 그대로 재공개한다.
     ///   주의: <b>켜면 페이지의 파일 드롭이 죽는다</b> — <see cref="OnDropFiles"/> 로 오던 그림 삽입이
     ///   더는 오지 않고, 대신 <see cref="OnExternalFileDrop"/> 로 <b>경로</b>가 온다. 그림도 호스트가
     ///   경로로 읽어 처리해야 한다.
     /// </remarks>
     property AcceptHostFileDrop: Boolean read GetAcceptHostFileDrop write SetAcceptHostFileDrop default False;
     /// <summary>호스트가 받은 외부 파일 드롭 — <b>전체 경로</b>가 온다.</summary>
-    property OnExternalFileDrop: TSCWebViewFilesEvent read GetOnExternalFileDrop write SetOnExternalFileDrop;
+    property OnExternalFileDrop: TWebViewFilesEvent read GetOnExternalFileDrop write SetOnExternalFileDrop;
 
     /// <summary>편집기(내부 페이지)에 포커스가 있는 동안 눌린 키를 호스트가 가져갈지
     ///   결정합니다.</summary>
@@ -1172,9 +1172,9 @@ type
     /// <param name="AForwardToHost">True 로 바꾸면 페이지가 그 키를 받지 못하고 루트
     ///   폼의 창으로 <c>WM_KEYDOWN</c> 이 배달된다. 들어올 때는 항상 False.</param>
     /// <remarks>
-    ///   내부 <see cref="TSCWebView.OnAcceleratorKey"/> 를 그대로 재공개한 것이다 —
-    ///   시그니처·계약이 완전히 같다. <see cref="TSCWebView"/> 가 아직 없을 때(생성
-    ///   전이거나 <see cref="TSCWebView.IsRuntimeInstalled"/> 가 False 라 만들어지지
+    ///   내부 <see cref="TWebView.OnAcceleratorKey"/> 를 그대로 재공개한 것이다 —
+    ///   시그니처·계약이 완전히 같다. <see cref="TWebView"/> 가 아직 없을 때(생성
+    ///   전이거나 <see cref="TWebView.IsRuntimeInstalled"/> 가 False 라 만들어지지
     ///   않았을 때)는 이 이벤트 자체가 발생하지 않는다 — 그런 상황에는 애초에 페이지도,
     ///   키를 가로챌 대상도 없기 때문이다. 언제 대입하든(생성 전이든 실행 중이든)
     ///   안전하다 — 값을 저장만 해 두었다가 실제 키 이벤트가 올 때 그 시점의 값을 쓴다.
@@ -1188,7 +1188,7 @@ type
     ///   <c>TAction.ShortCut</c>, 또는 <c>KeyPreview</c> + <c>OnKeyDown</c>). 주의:
     ///   <c>TCustomForm.IsShortCut</c> 경로(메뉴·액션리스트의 단축키 처리)는 <b>막다른
     ///   길</b>이다 — 거기서 키가 소비되면 <c>OnKeyDown</c> 자체가 불리지 않는다. 배선
-    ///   방법은 <see cref="TSCWebView.OnAcceleratorKey"/> 의 XML doc 예제를 그대로 참고할 것.</para>
+    ///   방법은 <see cref="TWebView.OnAcceleratorKey"/> 의 XML doc 예제를 그대로 참고할 것.</para>
     ///   <para>주의: <b>핸들러는 WebView2 의 키 이벤트 스택 한복판에서 동기로 돈다.</b>
     ///   <c>AForwardToHost</c> 만 세우고 곧바로 나갈 것 — <b>그 안에서 폼·컨트롤을
     ///   해제하거나(<c>Free</c>·<c>Release</c>·<c>Close</c>) 모달 대화상자를 띄우거나
@@ -1200,7 +1200,7 @@ type
     ///   처럼 <b>집합 전체를 비교</b>할 것 — <c>in</c> 만 보면 <c>Ctrl+Shift+S</c> 같은
     ///   조합까지 함께 가로챈다.</para>
     /// </remarks>
-    property OnAcceleratorKey: TSCWebViewAccelKeyEvent read FOnAcceleratorKey write FOnAcceleratorKey;
+    property OnAcceleratorKey: TWebViewAccelKeyEvent read FOnAcceleratorKey write FOnAcceleratorKey;
     /// <summary>편집 페이지에서 본문이 바뀌었다고 알려 오면 불린다. <see cref="Markdown"/> 은 이미 새 값이다.</summary>
     /// <remarks>주의: 코드에서 <c>Markdown</c> 에 대입할 때는 불리지 않는다 — 페이지가 보낸 변경에만 반응한다.</remarks>
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
@@ -1221,7 +1221,7 @@ type
     ///   <see cref="OnAcceleratorKey"/> 같은 네이티브 콜백 스택이 아닙니다). 다만 그동안
     ///   메시지 펌프가 도니, 돌아왔을 때 이 편집기·폼이 아직 살아 있는지 확인하십시오.</para>
     /// </remarks>
-    property OnDropFiles: TSCMarkdownDropEvent read FOnDropFiles write FOnDropFiles;
+    property OnDropFiles: TMarkdownDropEvent read FOnDropFiles write FOnDropFiles;
     /// <summary>본문에서 <b>오른쪽 단추</b>를 눌렀습니다 — 앱이 자기 팝업 메뉴를 띄웁니다.</summary>
     /// <param name="ASender">이 컴포넌트 자신.</param>
     /// <remarks>
@@ -1235,10 +1235,10 @@ type
     /// <summary>페이지가 <b>이 글을 클립보드에 넣어 달라</b>고 부탁합니다(코드 블록의 「복사」).</summary>
     /// <remarks>주의: 클립보드에 손대는 것은 <b>호스트</b>입니다 — 브라우저의 클립보드 API 는
     ///   권한·포커스에 걸립니다. 걸지 않으면 그 단추는 아무 일도 하지 않습니다.</remarks>
-    property OnCopyText: TSCMarkdownNoticeEvent read FOnCopyText write FOnCopyText;
+    property OnCopyText: TMarkdownNoticeEvent read FOnCopyText write FOnCopyText;
     /// <summary>페이지가 <b>이 그림을 클립보드에 넣어 달라</b>고 부탁합니다(괘선 표의 「이미지로 복사」).</summary>
-    /// <remarks>주의: 자세한 것은 <see cref="TSCMarkdownImageEvent"/> 를 보십시오.</remarks>
-    property OnCopyImage: TSCMarkdownImageEvent read FOnCopyImage write FOnCopyImage;
+    /// <remarks>주의: 자세한 것은 <see cref="TMarkdownImageEvent"/> 를 보십시오.</remarks>
+    property OnCopyImage: TMarkdownImageEvent read FOnCopyImage write FOnCopyImage;
     /// <summary>밀어 넣은 문서를 페이지가 <b>다 세웠습니다</b>(<see cref="Loading"/> 이 False 로 내려감).</summary>
     /// <remarks>
     ///   <para>「도는 중」 표시를 <b>내리는 자리</b>입니다. 긴 문서에서는 <see cref="Markdown"/> 을
@@ -1261,7 +1261,7 @@ type
     ///   <c>ExecuteScriptSync</c> 는 결과 버퍼가 짧아 본문 길이의 글을 담지 못한다.
     ///   주의: <c>AImageCount</c> 가 0 이 아니면 <b>그림을 뺐다</b>는 뜻이다 — 사용자에게 알릴 것.
     /// </remarks>
-    property OnExportHtml: TSCMarkdownExportEvent read FOnExportHtml write FOnExportHtml;
+    property OnExportHtml: TMarkdownExportEvent read FOnExportHtml write FOnExportHtml;
     /// <summary>찾기 결과가 갱신됐습니다 — <see cref="FindMatchCount"/>·
     ///   <see cref="FindCurrentIndex"/> 가 이 시점에 새 값이 됩니다.</summary>
     /// <remarks>
@@ -1273,7 +1273,7 @@ type
     ///   <para>주의: 문서를 갈아 끼우면(<see cref="Markdown"/> 대입) 개수 0 으로 한 번 발생합니다 —
     ///   옛 문서의 개수를 호스트가 그대로 들고 있지 않게 하기 위해서입니다.</para>
     /// </remarks>
-    property OnFindResult: TSCMarkdownFindResultEvent read FOnFindResult write FOnFindResult;
+    property OnFindResult: TMarkdownFindResultEvent read FOnFindResult write FOnFindResult;
     /// <summary>사용자가 <b>그림이 든 클립보드</b>를 붙여넣었습니다 — 앱이 이어받아 처리합니다.</summary>
     /// <param name="ASender">이 컴포넌트 자신.</param>
     /// <remarks>
@@ -1290,10 +1290,10 @@ type
     property OnImagePasteRequest: TNotifyEvent read FOnImagePasteRequest write FOnImagePasteRequest;
     /// <summary>사용자에게 한 줄로 알려야 할 일이 생겼습니다(상태 표시줄 자리).</summary>
     /// <param name="ASender">이 컴포넌트 자신.</param>
-    /// <remarks>주의: <see cref="TSCMarkdownNoticeEvent"/> 설명 참조 — 지금은 <b>마크다운으로
+    /// <remarks>주의: <see cref="TMarkdownNoticeEvent"/> 설명 참조 — 지금은 <b>마크다운으로
     ///   적을 자리가 없어 접힌 편집</b>(표 칸 안의 여러 문단)을 알립니다. 처리하지 않아도
     ///   저장 자체는 정상입니다.</remarks>
-    property OnNotice: TSCMarkdownNoticeEvent read FOnNotice write FOnNotice;
+    property OnNotice: TMarkdownNoticeEvent read FOnNotice write FOnNotice;
     /// <summary>사용자가 미리보기의 <b>링크를 눌렀을 때</b> — 열기 직전에 옵니다.</summary>
     /// <remarks>
     ///   주의: <b>걸지 않아도 됩니다</b> — 그대로 두면 시스템 기본 브라우저의 새 탭에서 열립니다.
@@ -1305,7 +1305,7 @@ type
     ///    <c>javascript:</c>·<c>file:</c> 를 그대로 넘기면 문서가 이 프로그램에게 무엇이든
     ///    시킬 수 있는 통로가 됩니다).</para>
     /// </remarks>
-    property OnOpenLink: TSCMarkdownOpenLinkEvent read FOnOpenLink write FOnOpenLink;
+    property OnOpenLink: TMarkdownOpenLinkEvent read FOnOpenLink write FOnOpenLink;
     /// <summary>사용자가 <b>목차 판의 닫기 단추</b>로 목차를 닫았을 때.</summary>
     /// <remarks>
     ///   주의: <b>이것을 처리하지 않으면 메뉴가 고장 난 것처럼 보입니다.</b> 「목차 보기」의 체크는
@@ -1357,7 +1357,7 @@ const
   MDEDITOR_HOST = 'mdedit.localhost';
   MDEDITOR_ORIGIN = 'https://mdedit.localhost';
   MDEDITOR_URL = 'https://mdedit.localhost/index.html';
-  { 번들의 테마 변수를 웹뷰가 첫 칠 전에 심는 --sc-* 로 잇는다(TSCWebView.PageThemeCss). }
+  { 번들의 테마 변수를 웹뷰가 첫 칠 전에 심는 --sc-* 로 잇는다(TWebView.PageThemeCss). }
   MDEDITOR_PAGE_THEME_CSS = '''
     :root{--md-bg:var(--sc-bg);--md-text:var(--sc-text);--md-border:var(--sc-border);--md-accent:var(--sc-accent);}
     ''';
@@ -1408,7 +1408,7 @@ const
   //   ExecuteScriptSync 의 Boolean 만으로는 실패를 가릴 수 없다 — 이 값과 비교해야 한다.
   MDEDITOR_SCRIPT_OK = 'true';
 
-  { <see cref="TSCMarkdownEditor.InsertTable"/> 가 받는 한 변의 상한.
+  { <see cref="TMarkdownEditor.InsertTable"/> 가 받는 한 변의 상한.
     주의: 페이지도 같은 상한으로 한 번 더 자른다(<c>editableTable.ts</c> 의 <c>MAX_TABLE_SIDE</c>) —
     둘 다 <b>바깥에서 오는 값</b>을 다루므로 한쪽만 믿지 않는다. }
   MDEDITOR_TABLE_MAX_SIDE = 100;
@@ -1425,7 +1425,7 @@ end;
   주의: base64 를 여기서 바이트로 되돌린다 — 앱이 인코딩을 알 이유가 없다.
   주의: 알 수 없는 kind 는 mdkOther 로 떨어뜨린다: 페이지가 새 갈래를 먼저 알게 되는 조합(앱만
     낡은 경우)에서도 「모르는 것은 그림이 아니다」로 안전하게 끝난다. }
-function ParseDropItems(AArray: TJsonArray): TArray<TSCMarkdownDropItem>;
+function ParseDropItems(AArray: TJsonArray): TArray<TMarkdownDropItem>;
 begin
   Result := nil;
 
@@ -1489,9 +1489,9 @@ begin
   Result := Format('#%.2x%.2x%.2x', [GetRValue(LRGB), GetGValue(LRGB), GetBValue(LRGB)]);
 end;
 
-{$REGION 'TSCMarkdownTableCommandHelper'}
+{$REGION 'TMarkdownTableCommandHelper'}
 
-function TSCMarkdownTableCommandHelper.ToString: string;
+function TMarkdownTableCommandHelper.ToString: string;
 begin
   case Self of
     mdtInsert: Result := 'insert';
@@ -1515,9 +1515,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCMarkdownEditor'}
+{$REGION 'TMarkdownEditor'}
 
-constructor TSCMarkdownEditor.Create(AOwner: TComponent);
+constructor TMarkdownEditor.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1533,7 +1533,7 @@ begin
   FSyntaxStringColor := TColors.SysNone;
   FZoomPercent := 100;
 
-  FWebView := TSCWebView.Create(Self);
+  FWebView := TWebView.Create(Self);
   FWebView.Parent := Self;
   FWebView.Align := alClient;
 
@@ -1553,7 +1553,7 @@ begin
   Height := 320;
 end;
 
-destructor TSCMarkdownEditor.Destroy;
+destructor TMarkdownEditor.Destroy;
 begin
   // 주의: 가장 먼저 내린다 — RedirectToBundle 이 미뤄 둔 LoadBundle 호출이 이 시점 이후에
   //   돌면 이 값만 보고 물러난다(PostAlive 가 확인해 준다).
@@ -1572,7 +1572,7 @@ begin
   inherited;
 end;
 
-procedure TSCMarkdownEditor.ApplyFormat(AFormat: TSCMarkdownFormat);
+procedure TMarkdownEditor.ApplyFormat(AFormat: TMarkdownFormat);
 begin
   if not FReady or FReadOnly or not Assigned(FWebView) then
   begin
@@ -1589,12 +1589,12 @@ begin
   end;
 end;
 
-function TSCMarkdownEditor.CopyToClipboard: Boolean;
+function TMarkdownEditor.CopyToClipboard: Boolean;
 begin
   Result := RequestClipboardText(False);
 end;
 
-procedure TSCMarkdownEditor.CreateWnd;
+procedure TMarkdownEditor.CreateWnd;
 begin
   inherited;
 
@@ -1625,7 +1625,7 @@ begin
   LoadBundle;
 end;
 
-function TSCMarkdownEditor.CutToClipboard: Boolean;
+function TMarkdownEditor.CutToClipboard: Boolean;
 begin
   Result := False;
 
@@ -1637,7 +1637,7 @@ begin
   Result := RequestClipboardText(True);
 end;
 
-procedure TSCMarkdownEditor.DeleteSelection;
+procedure TMarkdownEditor.DeleteSelection;
 begin
   if FReadOnly then
   begin
@@ -1647,7 +1647,7 @@ begin
   PostEditCommand('delete');
 end;
 
-procedure TSCMarkdownEditor.DoAcceleratorKey(AKey: Word; AShift: TShiftState; var AForwardToHost: Boolean);
+procedure TMarkdownEditor.DoAcceleratorKey(AKey: Word; AShift: TShiftState; var AForwardToHost: Boolean);
 begin
   if Assigned(FOnAcceleratorKey) then
   begin
@@ -1655,7 +1655,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.DoChange;
+procedure TMarkdownEditor.DoChange;
 begin
   if csDestroying in ComponentState then
   begin
@@ -1668,7 +1668,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.DoDropFiles(const AItems: TArray<TSCMarkdownDropItem>);
+procedure TMarkdownEditor.DoDropFiles(const AItems: TArray<TMarkdownDropItem>);
 begin
   if csDestroying in ComponentState then
   begin
@@ -1681,7 +1681,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.DoEnter;
+procedure TMarkdownEditor.DoEnter;
 begin
   inherited;
 
@@ -1697,7 +1697,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.DoFindResult(AMatchCount, ACurrentIndex: Integer);
+procedure TMarkdownEditor.DoFindResult(AMatchCount, ACurrentIndex: Integer);
 begin
   if csDestroying in ComponentState then
   begin
@@ -1710,12 +1710,12 @@ begin
   end;
 end;
 
-function TSCMarkdownEditor.ExportToPdf(const AFileName: string): Boolean;
+function TMarkdownEditor.ExportToPdf(const AFileName: string): Boolean;
 begin
   Result := Assigned(FWebView) and FWebView.PrintToPdf(AFileName);
 end;
 
-procedure TSCMarkdownEditor.RequestExportHtml(AFormat: TSCMarkdownExportFormat);
+procedure TMarkdownEditor.RequestExportHtml(AFormat: TMarkdownExportFormat);
 begin
   { 주의: ReadOnly 를 보지 않는다 — 내보내기는 문서를 바꾸지 않는다(SelectAll·찾기와 같은 취급). }
   if not FReady or not Assigned(FWebView) then
@@ -1740,7 +1740,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.DoExportHtml(AFormat: TSCMarkdownExportFormat; const AHtml: string;
+procedure TMarkdownEditor.DoExportHtml(AFormat: TMarkdownExportFormat; const AHtml: string;
   AImageCount: Integer);
 begin
   if csDestroying in ComponentState then
@@ -1754,7 +1754,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.DoCopyText(const AText: string);
+procedure TMarkdownEditor.DoCopyText(const AText: string);
 begin
   if csDestroying in ComponentState then
   begin
@@ -1767,7 +1767,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.DoCopyImage(const APng: TBytes);
+procedure TMarkdownEditor.DoCopyImage(const APng: TBytes);
 begin
   if csDestroying in ComponentState then
   begin
@@ -1785,7 +1785,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.DoDocumentLoaded;
+procedure TMarkdownEditor.DoDocumentLoaded;
 begin
   if csDestroying in ComponentState then
   begin
@@ -1798,7 +1798,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.DoRequestPaste;
+procedure TMarkdownEditor.DoRequestPaste;
 begin
   if csDestroying in ComponentState then
   begin
@@ -1811,7 +1811,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.DoContextMenu;
+procedure TMarkdownEditor.DoContextMenu;
 begin
   if csDestroying in ComponentState then
   begin
@@ -1824,7 +1824,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.DoImagePasteRequest;
+procedure TMarkdownEditor.DoImagePasteRequest;
 begin
   if csDestroying in ComponentState then
   begin
@@ -1837,7 +1837,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.DoNotice(const AText: string);
+procedure TMarkdownEditor.DoNotice(const AText: string);
 begin
   if csDestroying in ComponentState then
   begin
@@ -1864,7 +1864,7 @@ begin
     LUrl.StartsWith('mailto:');
 end;
 
-procedure TSCMarkdownEditor.DoOpenLink(const AUrl: string);
+procedure TMarkdownEditor.DoOpenLink(const AUrl: string);
 begin
   if csDestroying in ComponentState then
   begin
@@ -1900,7 +1900,7 @@ begin
   SCUtils.SCShellExecute(LUrl);
 end;
 
-procedure TSCMarkdownEditor.DoOutlineClosed;
+procedure TMarkdownEditor.DoOutlineClosed;
 begin
   if csDestroying in ComponentState then
   begin
@@ -1913,7 +1913,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.DoReady;
+procedure TMarkdownEditor.DoReady;
 begin
   if csDestroying in ComponentState then
   begin
@@ -1926,12 +1926,12 @@ begin
   end;
 end;
 
-function TSCMarkdownEditor.Find(const AText: string; ABackward, AMatchCase: Boolean): Boolean;
+function TMarkdownEditor.Find(const AText: string; ABackward, AMatchCase: Boolean): Boolean;
 begin
   Result := PostFind(AText, ABackward, AMatchCase);
 end;
 
-function TSCMarkdownEditor.FindClear: Boolean;
+function TMarkdownEditor.FindClear: Boolean;
 begin
   Result := False;
 
@@ -1954,17 +1954,17 @@ begin
   Result := True;
 end;
 
-function TSCMarkdownEditor.FindNext: Boolean;
+function TMarkdownEditor.FindNext: Boolean;
 begin
   Result := PostFind(FFindText, False, FFindMatchCase);
 end;
 
-function TSCMarkdownEditor.FindPrev: Boolean;
+function TMarkdownEditor.FindPrev: Boolean;
 begin
   Result := PostFind(FFindText, True, FFindMatchCase);
 end;
 
-function TSCMarkdownEditor.FlushPendingChanges: Boolean;
+function TMarkdownEditor.FlushPendingChanges: Boolean;
 begin
   Result := False;
 
@@ -2005,7 +2005,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.HandleAcceleratorKey(ASender: TObject; AKey: Word; AShift: TShiftState;
+procedure TMarkdownEditor.HandleAcceleratorKey(ASender: TObject; AKey: Word; AShift: TShiftState;
   var AForwardToHost: Boolean);
 begin
   if csDestroying in ComponentState then
@@ -2018,7 +2018,7 @@ begin
   DoAcceleratorKey(AKey, AShift, AForwardToHost);
 end;
 
-procedure TSCMarkdownEditor.HandleNavigationCompleted(ASender: TObject; ASuccess: Boolean; AStatusCode: Integer);
+procedure TMarkdownEditor.HandleNavigationCompleted(ASender: TObject; ASuccess: Boolean; AStatusCode: Integer);
 begin
   if csDestroying in ComponentState then
   begin
@@ -2042,7 +2042,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.HandleSourceChanged(ASender: TObject; const AUri: string);
+procedure TMarkdownEditor.HandleSourceChanged(ASender: TObject; const AUri: string);
 begin
   if csDestroying in ComponentState then
   begin
@@ -2060,7 +2060,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.HandleWebMessage(ASender: TObject; const AJson: string);
+procedure TMarkdownEditor.HandleWebMessage(ASender: TObject; const AJson: string);
 begin
   if csDestroying in ComponentState then
   begin
@@ -2382,7 +2382,7 @@ begin
   end;
 end;
 
-function TSCMarkdownEditor.InsertImage(const AMarkdown, ARelativePath, AAltText: string): Boolean;
+function TMarkdownEditor.InsertImage(const AMarkdown, ARelativePath, AAltText: string): Boolean;
 begin
   Result := False;
 
@@ -2405,7 +2405,7 @@ begin
   Result := True;
 end;
 
-function TSCMarkdownEditor.IsAllowedUri(const AUri: string): Boolean;
+function TMarkdownEditor.IsAllowedUri(const AUri: string): Boolean;
 begin
   // 주의: 번들 출처가 둘이다(상수 주석 참조) — BundleDir 은 mdedit.local, 리소스 zip 은
   //   네이티브가 못박은 https://local. 둘 다 「우리 번들 안」으로 인정해야 한다.
@@ -2414,7 +2414,7 @@ begin
     or SameText(AUri, MDEDITOR_ARCHIVE_ORIGIN) or AUri.StartsWith(MDEDITOR_ARCHIVE_ORIGIN + '/', True);
 end;
 
-function TSCMarkdownEditor.IsCurrentDoc(AHasToken: Boolean; AToken: Integer; const AWhat: string): Boolean;
+function TMarkdownEditor.IsCurrentDoc(AHasToken: Boolean; AToken: Integer; const AWhat: string): Boolean;
 begin
   Result := True;
 
@@ -2455,12 +2455,12 @@ begin
   end;
 end;
 
-class function TSCMarkdownEditor.IsRuntimeInstalled: Boolean;
+class function TMarkdownEditor.IsRuntimeInstalled: Boolean;
 begin
-  Result := TSCWebView.IsRuntimeInstalled;
+  Result := TWebView.IsRuntimeInstalled;
 end;
 
-procedure TSCMarkdownEditor.LoadBundle;
+procedure TMarkdownEditor.LoadBundle;
 begin
   // 새 탐색이니 페이지의 ready 핸드셰이크를 다시 기다린다. FMarkdown 자체는 건드리지
   // 않는다 — ready 가 오면 HandleWebMessage 가 그 값을 무조건 다시 밀어 넣는다.
@@ -2539,7 +2539,7 @@ begin
   FWebView.Navigate(LUrl);
 end;
 
-procedure TSCMarkdownEditor.Paint;
+procedure TMarkdownEditor.Paint;
 begin
   if not FNoRuntime then
   begin
@@ -2576,7 +2576,7 @@ begin
   end;
 end;
 
-function TSCMarkdownEditor.InsertMarkdown(const AMarkdown: string): Boolean;
+function TMarkdownEditor.InsertMarkdown(const AMarkdown: string): Boolean;
 begin
   Result := False;
 
@@ -2598,7 +2598,7 @@ begin
   Result := True;
 end;
 
-function TSCMarkdownEditor.InsertCodeBlock(const AText, ALanguage: string): Boolean;
+function TMarkdownEditor.InsertCodeBlock(const AText, ALanguage: string): Boolean;
 begin
   Result := False;
 
@@ -2627,7 +2627,7 @@ begin
   Result := True;
 end;
 
-function TSCMarkdownEditor.PasteFromClipboard: Boolean;
+function TMarkdownEditor.PasteFromClipboard: Boolean;
 begin
   Result := False;
 
@@ -2673,7 +2673,7 @@ begin
   Result := True;
 end;
 
-procedure TSCMarkdownEditor.PostEditCommand(const ACommand: string);
+procedure TMarkdownEditor.PostEditCommand(const ACommand: string);
 begin
   if not FReady or not Assigned(FWebView) then
   begin
@@ -2690,7 +2690,7 @@ begin
   end;
 end;
 
-function TSCMarkdownEditor.PostFind(const AText: string; ABackward, AMatchCase: Boolean): Boolean;
+function TMarkdownEditor.PostFind(const AText: string; ABackward, AMatchCase: Boolean): Boolean;
 begin
   Result := False;
 
@@ -2727,7 +2727,7 @@ begin
   Result := True;
 end;
 
-function TSCMarkdownEditor.PostReplace(const AText, AReplaceWith: string; AAll, AMatchCase: Boolean): Boolean;
+function TMarkdownEditor.PostReplace(const AText, AReplaceWith: string; AAll, AMatchCase: Boolean): Boolean;
 begin
   Result := False;
 
@@ -2755,7 +2755,7 @@ begin
   Result := True;
 end;
 
-function TSCMarkdownEditor.Print: Boolean;
+function TMarkdownEditor.Print: Boolean;
 begin
   { 주의: PostEditCommand 는 준비 전이면 조용히 나간다 — 그러면 앱이 「눌렀는데 아무 일도 없다」를
     설명할 수 없다. 같은 조건을 여기서 한 번 보고 돌려준다(CopyToClipboard 와 같은 계약).
@@ -2770,7 +2770,7 @@ begin
   PostEditCommand('print');
 end;
 
-function TSCMarkdownEditor.EffectiveAssetsBase: string;
+function TMarkdownEditor.EffectiveAssetsBase: string;
 begin
   { 주의: <b>웹에서 온 문서가 우선</b>이다 — <see cref="DocumentBaseUrl"/> 이 서 있으면 문서 자체가
     원격에 있다는 뜻이고, 그때 상대 경로는 <b>그 서버</b>를 가리킨다. 로컬 폴더 매핑을
@@ -2788,7 +2788,7 @@ begin
   Result := '';
 end;
 
-procedure TSCMarkdownEditor.PushAssetsBase;
+procedure TMarkdownEditor.PushAssetsBase;
 begin
   if not Assigned(FWebView) then
   begin
@@ -2806,7 +2806,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.PushMarkdown(const AValue: string);
+procedure TMarkdownEditor.PushMarkdown(const AValue: string);
 begin
   if not Assigned(FWebView) then
   begin
@@ -2863,7 +2863,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.PushReadOnly;
+procedure TMarkdownEditor.PushReadOnly;
 begin
   if not Assigned(FWebView) then
   begin
@@ -2891,14 +2891,14 @@ begin
   ASyntax.S[AName] := ColorToHexColor(AColor);
 end;
 
-function TSCMarkdownEditor.HasSyntaxColors: Boolean;
+function TMarkdownEditor.HasSyntaxColors: Boolean;
 begin
   Result := (FSyntaxKeywordColor <> TColors.SysNone) or (FSyntaxStringColor <> TColors.SysNone) or
     (FSyntaxNumberColor <> TColors.SysNone) or (FSyntaxCommentColor <> TColors.SysNone) or
     (FSyntaxNameColor <> TColors.SysNone) or (FSyntaxAttributeColor <> TColors.SysNone);
 end;
 
-procedure TSCMarkdownEditor.SetSyntaxColor(var AField: TColor; AValue: TColor);
+procedure TMarkdownEditor.SetSyntaxColor(var AField: TColor; AValue: TColor);
 begin
   if AField = AValue then
   begin
@@ -2911,17 +2911,17 @@ begin
   PushTheme;
 end;
 
-procedure TSCMarkdownEditor.SetSyntaxAttributeColor(AValue: TColor);
+procedure TMarkdownEditor.SetSyntaxAttributeColor(AValue: TColor);
 begin
   SetSyntaxColor(FSyntaxAttributeColor, AValue);
 end;
 
-procedure TSCMarkdownEditor.SetSyntaxCommentColor(AValue: TColor);
+procedure TMarkdownEditor.SetSyntaxCommentColor(AValue: TColor);
 begin
   SetSyntaxColor(FSyntaxCommentColor, AValue);
 end;
 
-procedure TSCMarkdownEditor.SetBodyFontName(const AValue: string);
+procedure TMarkdownEditor.SetBodyFontName(const AValue: string);
 begin
   if FBodyFontName = AValue then
   begin
@@ -2936,7 +2936,7 @@ begin
   PushTheme;
 end;
 
-procedure TSCMarkdownEditor.SetBodyFontSize(AValue: Integer);
+procedure TMarkdownEditor.SetBodyFontSize(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -2953,27 +2953,27 @@ begin
   PushTheme;
 end;
 
-procedure TSCMarkdownEditor.SetSyntaxKeywordColor(AValue: TColor);
+procedure TMarkdownEditor.SetSyntaxKeywordColor(AValue: TColor);
 begin
   SetSyntaxColor(FSyntaxKeywordColor, AValue);
 end;
 
-procedure TSCMarkdownEditor.SetSyntaxNameColor(AValue: TColor);
+procedure TMarkdownEditor.SetSyntaxNameColor(AValue: TColor);
 begin
   SetSyntaxColor(FSyntaxNameColor, AValue);
 end;
 
-procedure TSCMarkdownEditor.SetSyntaxNumberColor(AValue: TColor);
+procedure TMarkdownEditor.SetSyntaxNumberColor(AValue: TColor);
 begin
   SetSyntaxColor(FSyntaxNumberColor, AValue);
 end;
 
-procedure TSCMarkdownEditor.SetSyntaxStringColor(AValue: TColor);
+procedure TMarkdownEditor.SetSyntaxStringColor(AValue: TColor);
 begin
   SetSyntaxColor(FSyntaxStringColor, AValue);
 end;
 
-procedure TSCMarkdownEditor.SetZoomPercent(AValue: Integer);
+procedure TMarkdownEditor.SetZoomPercent(AValue: Integer);
 begin
   { 주의: 0 이하를 그대로 넘기면 <b>화면이 사라진다</b> — 웹뷰의 배율은 0 을 거르지 않는다. }
   if AValue < 10 then
@@ -2991,12 +2991,12 @@ begin
   if Assigned(FWebView) then
   begin
     { 주의: <b>준비 전에 줘도 된다</b> — 웹뷰가 값을 들고 있다가 만들어질 때 스스로 먹인다
-      (TSCWebView.SetZoomFactor / ready 처리). }
+      (TWebView.SetZoomFactor / ready 처리). }
     FWebView.ZoomFactor := AValue / 100;
   end;
 end;
 
-procedure TSCMarkdownEditor.ScrollToPlace(const AHeadingText: string;
+procedure TMarkdownEditor.ScrollToPlace(const AHeadingText: string;
   AHeadingLevel, AHeadingOrdinal: Integer; ARatio: Double);
 begin
   if not FReady or not Assigned(FWebView) then
@@ -3027,7 +3027,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.PushTheme;
+procedure TMarkdownEditor.PushTheme;
 begin
   if not FReady or not Assigned(FWebView) then
   begin
@@ -3072,7 +3072,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.RedirectToBundle;
+procedure TMarkdownEditor.RedirectToBundle;
 begin
   { 주의: OnSourceChanged/OnNavigationCompleted 는 WebView2 콜백의 스택 위에서 불린다 —
     그 안에서 곧바로 네이티브를 되부르면 재진입이다(SCWebView.pas 의 WMWebViewReady
@@ -3085,7 +3085,7 @@ begin
   TSCAsync.PostAlive(FAliveToken, LoadBundle);
 end;
 
-procedure TSCMarkdownEditor.Redo;
+procedure TMarkdownEditor.Redo;
 begin
   if FReadOnly then
   begin
@@ -3095,17 +3095,17 @@ begin
   PostEditCommand('redo');
 end;
 
-function TSCMarkdownEditor.ReplaceAll(const AText, AReplaceWith: string; AMatchCase: Boolean): Boolean;
+function TMarkdownEditor.ReplaceAll(const AText, AReplaceWith: string; AMatchCase: Boolean): Boolean;
 begin
   Result := PostReplace(AText, AReplaceWith, True, AMatchCase);
 end;
 
-function TSCMarkdownEditor.ReplaceCurrent(const AText, AReplaceWith: string; AMatchCase: Boolean): Boolean;
+function TMarkdownEditor.ReplaceCurrent(const AText, AReplaceWith: string; AMatchCase: Boolean): Boolean;
 begin
   Result := PostReplace(AText, AReplaceWith, False, AMatchCase);
 end;
 
-function TSCMarkdownEditor.RequestClipboardText(ACut: Boolean): Boolean;
+function TMarkdownEditor.RequestClipboardText(ACut: Boolean): Boolean;
 begin
   Result := False;
 
@@ -3169,7 +3169,7 @@ begin
   Result := True;
 end;
 
-procedure TSCMarkdownEditor.SetOutlineVisible(AValue: Boolean);
+procedure TMarkdownEditor.SetOutlineVisible(AValue: Boolean);
 begin
   if FOutlineVisible = AValue then
   begin
@@ -3181,7 +3181,7 @@ begin
   PostOutlineVisible;
 end;
 
-procedure TSCMarkdownEditor.PostOutlineVisible;
+procedure TMarkdownEditor.PostOutlineVisible;
 begin
   { 주의: 준비 전이면 보내지 않는다 — 최초 로드 뒤 WMWebViewReady 가 지금 값으로 한 번 보낸다.
     그래야 탭을 여는 순간 설정을 넣어도 놓치지 않는다(ReadOnly 와 같은 규약). }
@@ -3200,12 +3200,12 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.SelectAll;
+procedure TMarkdownEditor.SelectAll;
 begin
   PostEditCommand('selectAll');
 end;
 
-procedure TSCMarkdownEditor.SetBundleDir(const AValue: string);
+procedure TMarkdownEditor.SetBundleDir(const AValue: string);
 begin
   if FBundleDir = AValue then
   begin
@@ -3221,7 +3221,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.SetDocumentBaseUrl(const AValue: string);
+procedure TMarkdownEditor.SetDocumentBaseUrl(const AValue: string);
 begin
   if FDocumentBaseUrl = AValue then
   begin
@@ -3236,7 +3236,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.SetDocumentFolder(const AValue: string);
+procedure TMarkdownEditor.SetDocumentFolder(const AValue: string);
 begin
   if FDocumentFolder = AValue then
   begin
@@ -3252,7 +3252,7 @@ begin
 
   { 주의: 같은 호스트 이름으로 다시 부르면 매핑이 «교체»된다(SetVirtualHostNameToFolderMapping
     규정) — 문서를 「다른 이름으로 저장」해 폴더가 바뀌어도 호스트 이름은 그대로 두면 된다.
-    주의: 웹뷰가 아직 준비 전이면 TSCWebView 가 보관해 두었다가 준비되는 순간 걸어 준다.
+    주의: 웹뷰가 아직 준비 전이면 TWebView 가 보관해 두었다가 준비되는 순간 걸어 준다.
     주의: 빈 값에는 매핑할 것이 없다(해제하는 export 는 없다 — 다음 매핑이 덮어쓴다). }
   if FDocumentFolder <> '' then
   begin
@@ -3269,7 +3269,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.SetMarkdown(const AValue: string);
+procedure TMarkdownEditor.SetMarkdown(const AValue: string);
 begin
   FMarkdown := AValue;
   FModified := False;
@@ -3282,17 +3282,17 @@ begin
   PushMarkdown(AValue);
 end;
 
-procedure TSCMarkdownEditor.SetModified(AValue: Boolean);
+procedure TMarkdownEditor.SetModified(AValue: Boolean);
 begin
   FModified := AValue;
 end;
 
-function TSCMarkdownEditor.GetAcceptHostFileDrop: Boolean;
+function TMarkdownEditor.GetAcceptHostFileDrop: Boolean;
 begin
   Result := Assigned(FWebView) and FWebView.AcceptHostFileDrop;
 end;
 
-procedure TSCMarkdownEditor.SetAcceptHostFileDrop(AValue: Boolean);
+procedure TMarkdownEditor.SetAcceptHostFileDrop(AValue: Boolean);
 begin
   if Assigned(FWebView) then
   begin
@@ -3300,7 +3300,7 @@ begin
   end;
 end;
 
-function TSCMarkdownEditor.GetOnExternalFileDrop: TSCWebViewFilesEvent;
+function TMarkdownEditor.GetOnExternalFileDrop: TWebViewFilesEvent;
 begin
   Result := nil;
 
@@ -3310,7 +3310,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.SetOnExternalFileDrop(AValue: TSCWebViewFilesEvent);
+procedure TMarkdownEditor.SetOnExternalFileDrop(AValue: TWebViewFilesEvent);
 begin
   if Assigned(FWebView) then
   begin
@@ -3318,12 +3318,12 @@ begin
   end;
 end;
 
-function TSCMarkdownEditor.GetAllowExternalDrop: Boolean;
+function TMarkdownEditor.GetAllowExternalDrop: Boolean;
 begin
   Result := FAllowExternalDrop;
 end;
 
-procedure TSCMarkdownEditor.SetAllowExternalDrop(AValue: Boolean);
+procedure TMarkdownEditor.SetAllowExternalDrop(AValue: Boolean);
 begin
   FAllowExternalDrop := AValue;
 
@@ -3334,7 +3334,7 @@ begin
     FWebView.AllowExternalDrop := AValue;
   end;
 end;
-procedure TSCMarkdownEditor.SetReadOnly(AValue: Boolean);
+procedure TMarkdownEditor.SetReadOnly(AValue: Boolean);
 begin
   if FReadOnly = AValue then
   begin
@@ -3351,7 +3351,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.InsertTable(ARows, ACols: Integer);
+procedure TMarkdownEditor.InsertTable(ARows, ACols: Integer);
 begin
   if not FReady or FReadOnly or not Assigned(FWebView) then
   begin
@@ -3375,7 +3375,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.TableCommand(ACommand: TSCMarkdownTableCommand);
+procedure TMarkdownEditor.TableCommand(ACommand: TMarkdownTableCommand);
 begin
   { ApplyFormat 과 같은 관문이다 — 준비 전이나 읽기 전용이면 보내지 않는다(페이지도 한 번
     더 확인한다). 주의: 커서가 표 안인지는 <b>여기서 보지 않는다</b>: 그 판단의 근거는 페이지가
@@ -3395,7 +3395,7 @@ begin
   end;
 end;
 
-procedure TSCMarkdownEditor.Undo;
+procedure TMarkdownEditor.Undo;
 begin
   if FReadOnly then
   begin
@@ -3407,84 +3407,84 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCMarkdownEditor (편집·실행 취소·찾기)'}
-function TSCMarkdownEditor.CanCut: Boolean;
+{$REGION 'TMarkdownEditor (편집·실행 취소·찾기)'}
+function TMarkdownEditor.CanCut: Boolean;
 begin
   Result := HasSelection and not ReadOnly;
 end;
 
-function TSCMarkdownEditor.CanCopy: Boolean;
+function TMarkdownEditor.CanCopy: Boolean;
 begin
   Result := HasSelection;
 end;
 
-function TSCMarkdownEditor.CanPaste: Boolean;
+function TMarkdownEditor.CanPaste: Boolean;
 begin
   Result := not ReadOnly;
 end;
 
-function TSCMarkdownEditor.CanDelete: Boolean;
+function TMarkdownEditor.CanDelete: Boolean;
 begin
   Result := HasSelection and not ReadOnly;
 end;
 
-function TSCMarkdownEditor.CanSelectAll: Boolean;
+function TMarkdownEditor.CanSelectAll: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCMarkdownEditor.EditCut;
+procedure TMarkdownEditor.EditCut;
 begin
   CutToClipboard;
 end;
 
-procedure TSCMarkdownEditor.EditCopy;
+procedure TMarkdownEditor.EditCopy;
 begin
   CopyToClipboard;
 end;
 
-procedure TSCMarkdownEditor.EditPaste;
+procedure TMarkdownEditor.EditPaste;
 begin
   PasteFromClipboard;
 end;
 
-procedure TSCMarkdownEditor.EditDelete;
+procedure TMarkdownEditor.EditDelete;
 begin
   DeleteSelection;
 end;
 
-procedure TSCMarkdownEditor.EditSelectAll;
+procedure TMarkdownEditor.EditSelectAll;
 begin
   SelectAll;
 end;
 
-function TSCMarkdownEditor.UndoTargetCanUndo: Boolean;
+function TMarkdownEditor.UndoTargetCanUndo: Boolean;
 begin
   Result := CanUndo and not ReadOnly;
 end;
 
-function TSCMarkdownEditor.UndoTargetCanRedo: Boolean;
+function TMarkdownEditor.UndoTargetCanRedo: Boolean;
 begin
   Result := CanRedo and not ReadOnly;
 end;
 
-procedure TSCMarkdownEditor.EditUndo;
+procedure TMarkdownEditor.EditUndo;
 begin
   Undo;
 end;
 
-procedure TSCMarkdownEditor.EditRedo;
+procedure TMarkdownEditor.EditRedo;
 begin
   Redo;
 end;
 
-function TSCMarkdownEditor.CanFind(ACommand: TSCFindCommand): Boolean;
+function TMarkdownEditor.CanFind(ACommand: TFindCommand): Boolean;
 begin
   { 찾기 입력은 앱이 붙이는 찾기 막대가 맡는다 — 여기서는 걸린 결과 사이를 오간다. }
   Result := (ACommand in [fdFindNext, fdFindPrev]) and (FindMatchCount > 0);
 end;
 
-procedure TSCMarkdownEditor.ExecuteFind(ACommand: TSCFindCommand);
+procedure TMarkdownEditor.ExecuteFind(ACommand: TFindCommand);
 begin
   case ACommand of
     fdFindNext:

@@ -3,11 +3,11 @@
 /// </summary>
 /// <remarks>
 ///   <para>주의: <b>로그인 방식은 앱마다 다르다</b>. 그래서 셸은 창을 직접 고르지 않고
-///   <b>등록된 클래스</b>(<see cref="TSCLoginDialogClass"/>)의 <see cref="TSCLoginDialog.Execute"/> 를 부를 뿐이다.
-///   등록하지 않으면 기본 창 <see cref="TSCPasswordLoginDialog"/> 가 뜨고, 확인은 앱이 준
-///   <see cref="TSCLoginAuthenticateFunc"/> 에 맡긴다.</para>
+///   <b>등록된 클래스</b>(<see cref="TLoginDialogClass"/>)의 <see cref="TLoginDialog.Execute"/> 를 부를 뿐이다.
+///   등록하지 않으면 기본 창 <see cref="TPasswordLoginDialog"/> 가 뜨고, 확인은 앱이 준
+///   <see cref="TLoginAuthenticateFunc"/> 에 맡긴다.</para>
 ///   <para>주의: 계약은 「띄우고 결과(표시 이름·이메일 또는 취소)를 돌려준다」 하나다. 창 밖에서 상태가 바뀌는 방식
-///   (저장된 로그인 갱신·만료·다른 곳의 로그아웃)은 <c>TSCLoginCaption.SignedIn</c>/<c>SignedOut</c> 으로 알린다.</para>
+///   (저장된 로그인 갱신·만료·다른 곳의 로그아웃)은 <c>TLoginCaption.SignedIn</c>/<c>SignedOut</c> 으로 알린다.</para>
 ///   <para>주의: <c>Execute</c> 가 <b>클래스 메서드</b>인 까닭: 다른 창을 감싸는 어댑터(예: 계정 서버 로그인)는
 ///   자기 인스턴스를 만들 필요가 없다 — 보이지 않는 폼을 하나 지었다 버리지 않는다.</para>
 ///   <para>주의: 유닛 이름이 <c>SCLoginDialog</c> 가 아닌 까닭: <c>SCRest.Connection</c> 에 같은 이름의 함수가 있다
@@ -30,7 +30,7 @@ uses
 
 type
   /// <summary>로그인한 사용자 — 셸이 캡션바·카드에 보이는 값.</summary>
-  TSCLoginUser = record
+  TLoginUser = record
     /// <summary>표시 이름. 아바타 머리글자와 툴팁에 쓴다.</summary>
     DisplayName: string;
     /// <summary>이메일. 비어도 된다.</summary>
@@ -43,41 +43,41 @@ type
   /// <param name="AUser">성공하면 채울 사용자.</param>
   /// <param name="AError">실패하면 창에 보일 문구. 비우면 기본 문구(「아이디 또는 비밀번호가 맞지 않습니다.」).</param>
   /// <returns>로그인이 되었으면 True.</returns>
-  TSCLoginAuthenticateFunc = reference to function(const AUserId, APassword: string; out AUser: TSCLoginUser;
+  TLoginAuthenticateFunc = reference to function(const AUserId, APassword: string; out AUser: TLoginUser;
     out AError: string): Boolean;
 
   /// <summary>셸이 로그인 창에 넘기는 것.</summary>
-  TSCLoginRequest = record
+  TLoginRequest = record
     /// <summary>「로그인」 단추가 있는 폼 — 창의 주인이자, 어댑터가 제 짝을 찾는 자리.</summary>
     Form: TSCCustomForm;
     /// <summary>기본 창의 확인 손. 어댑터는 쓰지 않는다.</summary>
-    Authenticate: TSCLoginAuthenticateFunc;
+    Authenticate: TLoginAuthenticateFunc;
   end;
 
   /// <summary>로그인 창의 추상 바탕 — 앱은 이것을 파생해 등록한다.</summary>
-  TSCLoginDialog = class(TSCDialog)
+  TLoginDialog = class(TDialog)
   public
     /// <summary>로그인 창을 띄우고 결과를 돌려준다.</summary>
     /// <param name="ARequest">주인 폼과 확인 손.</param>
     /// <param name="AUser">로그인이 되었으면 그 사용자.</param>
     /// <returns>로그인이 되었으면 True, 취소·실패면 False.</returns>
-    class function Execute(const ARequest: TSCLoginRequest; out AUser: TSCLoginUser): Boolean; virtual; abstract;
+    class function Execute(const ARequest: TLoginRequest; out AUser: TLoginUser): Boolean; virtual; abstract;
   end;
 
   /// <summary>등록할 로그인 창 클래스.</summary>
-  TSCLoginDialogClass = class of TSCLoginDialog;
+  TLoginDialogClass = class of TLoginDialog;
 
   /// <summary>기본 로그인 창 — 아이디·비밀번호 두 칸과 확인/취소.</summary>
   /// <remarks>주의: 확인을 눌렀을 때 확인 손이 거절하면 창을 닫지 않고 칸 아래에 까닭을 적는다.</remarks>
-  TSCPasswordLoginDialog = class(TSCLoginDialog)
+  TPasswordLoginDialog = class(TLoginDialog)
   private
-    FAuthenticate: TSCLoginAuthenticateFunc;
-    FEdtPassword: TSCPasswordEdit;
+    FAuthenticate: TLoginAuthenticateFunc;
+    FEdtPassword: TPasswordEdit;
     FEdtUserId: TSCEdit;
-    FFooter: TSCDialogFooter;
+    FFooter: TDialogFooter;
     FLblError: TSCLabel;
-    FUser: TSCLoginUser;
-    procedure FooterClick(AButton: TSCDialogButton);
+    FUser: TLoginUser;
+    procedure FooterClick(AButton: TDialogButton);
     procedure ShowError(const AText: string);
     function  TrySubmit: Boolean;
   protected
@@ -86,14 +86,14 @@ type
   public
     /// <summary>확인 손을 받아 창을 만든다.</summary>
     /// <param name="AAuthenticate">아이디·비밀번호를 확인할 손. 없으면 <c>EArgumentNilException</c>.</param>
-    constructor CreateFor(const AAuthenticate: TSCLoginAuthenticateFunc); reintroduce;
+    constructor CreateFor(const AAuthenticate: TLoginAuthenticateFunc); reintroduce;
 
     /// <summary>기본 창을 띄운다.</summary>
     /// <param name="ARequest">주인 폼과 확인 손 — <c>Authenticate</c> 가 없으면 <c>EArgumentNilException</c>.</param>
     /// <param name="AUser">로그인이 되었으면 확인 손이 채운 사용자.</param>
     /// <returns>로그인이 되었으면 True.</returns>
     /// <exception cref="EArgumentNilException">확인 손이 없을 때 — 아무 이름이나 통과시키지 않는다.</exception>
-    class function Execute(const ARequest: TSCLoginRequest; out AUser: TSCLoginUser): Boolean; override;
+    class function Execute(const ARequest: TLoginRequest; out AUser: TLoginUser): Boolean; override;
   end;
 
 resourcestring
@@ -128,9 +128,9 @@ const
   FIELD_GAP = 10;
   TOP_Y = 14;
 
-{$REGION 'TSCPasswordLoginDialog'}
+{$REGION 'TPasswordLoginDialog'}
 
-constructor TSCPasswordLoginDialog.CreateFor(const AAuthenticate: TSCLoginAuthenticateFunc);
+constructor TPasswordLoginDialog.CreateFor(const AAuthenticate: TLoginAuthenticateFunc);
 begin
   if not Assigned(AAuthenticate) then
   begin
@@ -145,12 +145,12 @@ begin
   SetTitle(SRes(@SLoginDialogTitle));
 end;
 
-procedure TSCPasswordLoginDialog.CreateControls;
+procedure TPasswordLoginDialog.CreateControls;
 begin
   inherited CreateControls;
 
   { 주의: 단추 줄을 <b>먼저</b> — alBottom 이 자리를 떼어 간 뒤에 본문 칸이 선다. }
-  FFooter := TSCDialogFooter.Create(Self, [dbOK, dbCancel]);
+  FFooter := TDialogFooter.Create(Self, [dbOK, dbCancel]);
   FFooter.OnClick := FooterClick;
   { 주의: 단추 줄의 기본 단추는 부정(취소)이다 — 그대로 두면 비밀번호를 치고 Enter 를 누를 때 취소가 눌려 창이 닫힌다
     (메인 폼 전 로그인이면 앱이 끝난다). 로그인 창은 Enter 가 「확인」이다. }
@@ -167,7 +167,7 @@ begin
 
   ContentPanel.AddControl<TSCLabel>('lblPassword', SRes(@SLoginDialogPassword), COL_X, LY, COL_W, LABEL_H);
   Inc(LY, LABEL_H);
-  FEdtPassword := ContentPanel.AddControl<TSCPasswordEdit>('edtPassword', '', COL_X, LY, COL_W, EDIT_H);
+  FEdtPassword := ContentPanel.AddControl<TPasswordEdit>('edtPassword', '', COL_X, LY, COL_W, EDIT_H);
   FEdtPassword.TabOrder := 1;
   Inc(LY, EDIT_H + 4);
 
@@ -177,7 +177,7 @@ begin
   FLblError.SetBounds(FLblError.Left, FLblError.Top, Sc(COL_W), Sc(ERROR_H));
 end;
 
-procedure TSCPasswordLoginDialog.DoStartUp;
+procedure TPasswordLoginDialog.DoStartUp;
 begin
   inherited;
 
@@ -188,11 +188,11 @@ begin
   end;
 end;
 
-class function TSCPasswordLoginDialog.Execute(const ARequest: TSCLoginRequest; out AUser: TSCLoginUser): Boolean;
+class function TPasswordLoginDialog.Execute(const ARequest: TLoginRequest; out AUser: TLoginUser): Boolean;
 begin
-  AUser := Default(TSCLoginUser);
+  AUser := Default(TLoginUser);
 
-  var LDlg := TSCPasswordLoginDialog.CreateFor(ARequest.Authenticate);
+  var LDlg := TPasswordLoginDialog.CreateFor(ARequest.Authenticate);
   try
     LDlg.HostForm := ARequest.Form;
     Result := LDlg.ShowModal = mrOk;
@@ -206,7 +206,7 @@ begin
   end;
 end;
 
-procedure TSCPasswordLoginDialog.FooterClick(AButton: TSCDialogButton);
+procedure TPasswordLoginDialog.FooterClick(AButton: TDialogButton);
 begin
   if AButton <> dbOK then
   begin
@@ -222,12 +222,12 @@ begin
   end;
 end;
 
-procedure TSCPasswordLoginDialog.ShowError(const AText: string);
+procedure TPasswordLoginDialog.ShowError(const AText: string);
 begin
   FLblError.Caption := AText;
 end;
 
-function TSCPasswordLoginDialog.TrySubmit: Boolean;
+function TPasswordLoginDialog.TrySubmit: Boolean;
 begin
   Result := False;
   var LUserId := FEdtUserId.Text.Trim;
@@ -249,7 +249,7 @@ begin
   end;
 
   var LError := '';
-  var LUser: TSCLoginUser;
+  var LUser: TLoginUser;
 
   if not FAuthenticate(LUserId, FEdtPassword.Text, LUser, LError) then
   begin

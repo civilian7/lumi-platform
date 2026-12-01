@@ -1,4 +1,4 @@
-﻿{ 노드-링크 그래프의 <b>자료와 배치</b> — 화면을 모른다. <see cref="TSCGraphView"/> 가 이것을 그린다.
+﻿{ 노드-링크 그래프의 <b>자료와 배치</b> — 화면을 모른다. <see cref="TGraphView"/> 가 이것을 그린다.
 
   주의: <b>배치는 힘 기반(Fruchterman–Reingold)이고, 한 번에 끝내지 않는다.</b> 몇 걸음씩 나눠 돌려 점이
   자리를 찾아가는 모습을 보인다 — 수백 개를 한 번에 풀면 화면이 그동안 멈춘다. 걸음의 크기(온도)는 걸을수록
@@ -20,7 +20,7 @@ uses
 
 type
   /// <summary>그래프의 점 하나.</summary>
-  TSCGraphNode = record
+  TGraphNode = record
     /// <summary>점을 가리키는 열쇠 — 대소문자를 가린다. 부르는 쪽이 정한다.</summary>
     Id: string;
     /// <summary>점 옆에 보일 이름.</summary>
@@ -37,8 +37,8 @@ type
   end;
 
   /// <summary>배치 중인 점 — 자료와 자리.</summary>
-  TSCGraphPlaced = record
-    Node: TSCGraphNode;
+  TGraphPlaced = record
+    Node: TGraphNode;
     X: Single;
     Y: Single;
     DX: Single;
@@ -52,21 +52,21 @@ type
   end;
 
   /// <summary>선 하나 — 점 번호 둘(방향 있음).</summary>
-  TSCGraphEdge = record
+  TGraphEdge = record
     A: Integer;
     B: Integer;
   end;
 
   /// <summary>그래프 자료와 배치.</summary>
-  TSCGraphLayout = class
+  TGraphLayout = class
   private
     FBatch: Integer;
     FDirty: Boolean;
     FEdgeKeys: TDictionary<string, Boolean>;
     FEdgeIds: TList<TPair<string, string>>;
-    FEdges: TArray<TSCGraphEdge>;
+    FEdges: TArray<TGraphEdge>;
     FIndex: TDictionary<string, Integer>;
-    FNodes: TArray<TSCGraphPlaced>;
+    FNodes: TArray<TGraphPlaced>;
     FRemoved: TDictionary<string, Boolean>;
     FSeed: Cardinal;
     FTemperature: Single;
@@ -90,7 +90,7 @@ type
     procedure ClearEdges;
 
     /// <summary>점을 더한다. 같은 <c>Id</c> 가 있으면 이름·무리·흐림만 바꾸고 자리는 그대로 둔다.</summary>
-    procedure AddNode(const ANode: TSCGraphNode);
+    procedure AddNode(const ANode: TGraphNode);
     /// <summary>선을 더한다. 모르는 점·자기 자신·이미 있는 같은 방향의 선은 무시한다.</summary>
     procedure AddEdge(const AFrom, ATo: string);
     /// <summary>모두 지운다.</summary>
@@ -122,9 +122,9 @@ type
     /// <summary>모든 점을 감싸는 사각형(논리 좌표). 점이 없으면 빈 사각형.</summary>
     function  Bounds: TRectF;
     /// <summary>점 번호로 읽는다.</summary>
-    function  Node(AIndex: Integer): TSCGraphPlaced;
+    function  Node(AIndex: Integer): TGraphPlaced;
     /// <summary>선 번호로 읽는다.</summary>
-    function  Edge(AIndex: Integer): TSCGraphEdge;
+    function  Edge(AIndex: Integer): TGraphEdge;
 
     /// <summary>점 수.</summary>
     property Count: Integer read GetCount;
@@ -159,7 +159,7 @@ begin
   Result := AFrom + #0 + ATo;
 end;
 
-constructor TSCGraphLayout.Create;
+constructor TGraphLayout.Create;
 begin
   inherited Create;
 
@@ -170,7 +170,7 @@ begin
   FSeed := 20261004;
 end;
 
-destructor TSCGraphLayout.Destroy;
+destructor TGraphLayout.Destroy;
 begin
   FreeAndNil(FRemoved);
   FreeAndNil(FIndex);
@@ -180,7 +180,7 @@ begin
   inherited;
 end;
 
-procedure TSCGraphLayout.AddEdge(const AFrom, ATo: string);
+procedure TGraphLayout.AddEdge(const AFrom, ATo: string);
 begin
   if (AFrom = ATo) or not FIndex.ContainsKey(AFrom) or not FIndex.ContainsKey(ATo) then
   begin
@@ -204,7 +204,7 @@ begin
     Exit;
   end;
 
-  var LEdge: TSCGraphEdge;
+  var LEdge: TGraphEdge;
   LEdge.A := FIndex[AFrom];
   LEdge.B := FIndex[ATo];
   FEdges := FEdges + [LEdge];
@@ -212,7 +212,7 @@ begin
   Inc(FNodes[LEdge.B].Degree);
 end;
 
-procedure TSCGraphLayout.AddNode(const ANode: TSCGraphNode);
+procedure TGraphLayout.AddNode(const ANode: TGraphNode);
 begin
   var LIndex: Integer;
   if FIndex.TryGetValue(ANode.Id, LIndex) then
@@ -224,7 +224,7 @@ begin
     Exit;
   end;
 
-  var LPlaced := Default(TSCGraphPlaced);
+  var LPlaced := Default(TGraphPlaced);
   LPlaced.Node := ANode;
   LPlaced.Fresh := True;
   FIndex.Add(ANode.Id, Length(FNodes));
@@ -233,7 +233,7 @@ begin
   Heat(HOT);
 end;
 
-function TSCGraphLayout.Bounds: TRectF;
+function TGraphLayout.Bounds: TRectF;
 begin
   if Length(FNodes) = 0 then
   begin
@@ -250,12 +250,12 @@ begin
   end;
 end;
 
-procedure TSCGraphLayout.BeginBatch;
+procedure TGraphLayout.BeginBatch;
 begin
   Inc(FBatch);
 end;
 
-procedure TSCGraphLayout.Clear;
+procedure TGraphLayout.Clear;
 begin
   FRemoved.Clear;
   FDirty := False;
@@ -267,7 +267,7 @@ begin
   FTemperature := 0;
 end;
 
-procedure TSCGraphLayout.ClearEdges;
+procedure TGraphLayout.ClearEdges;
 begin
   FEdgeIds.Clear;
   FEdgeKeys.Clear;
@@ -282,14 +282,14 @@ begin
 end;
 
 { 묶음 안에서 지운 점을 한 번에 걷어 낸다. }
-procedure TSCGraphLayout.Compact;
+procedure TGraphLayout.Compact;
 begin
   if FRemoved.Count = 0 then
   begin
     Exit;
   end;
 
-  var LKept: TArray<TSCGraphPlaced>;
+  var LKept: TArray<TGraphPlaced>;
   SetLength(LKept, Length(FNodes));
   var LCount := 0;
 
@@ -307,22 +307,22 @@ begin
   FRemoved.Clear;
 end;
 
-function TSCGraphLayout.Edge(AIndex: Integer): TSCGraphEdge;
+function TGraphLayout.Edge(AIndex: Integer): TGraphEdge;
 begin
   Result := FEdges[AIndex];
 end;
 
-function TSCGraphLayout.GetCount: Integer;
+function TGraphLayout.GetCount: Integer;
 begin
   Result := Length(FNodes);
 end;
 
-function TSCGraphLayout.GetEdgeCount: Integer;
+function TGraphLayout.GetEdgeCount: Integer;
 begin
   Result := Length(FEdges);
 end;
 
-procedure TSCGraphLayout.EndBatch;
+procedure TGraphLayout.EndBatch;
 begin
   if FBatch = 0 then
   begin
@@ -341,7 +341,7 @@ begin
   RebuildEdges;
 end;
 
-procedure TSCGraphLayout.Heat(ATemperature: Single);
+procedure TGraphLayout.Heat(ATemperature: Single);
 begin
   if ATemperature > FTemperature then
   begin
@@ -349,7 +349,7 @@ begin
   end;
 end;
 
-function TSCGraphLayout.IndexOf(const AId: string): Integer;
+function TGraphLayout.IndexOf(const AId: string): Integer;
 begin
   if not FIndex.TryGetValue(AId, Result) then
   begin
@@ -357,7 +357,7 @@ begin
   end;
 end;
 
-procedure TSCGraphLayout.MoveTo(AIndex: Integer; AX, AY: Single);
+procedure TGraphLayout.MoveTo(AIndex: Integer; AX, AY: Single);
 begin
   FNodes[AIndex].X := AX;
   FNodes[AIndex].Y := AY;
@@ -365,7 +365,7 @@ begin
 end;
 
 { 0 이상 1 미만 — 씨앗이 같으면 같은 수열(xorshift32). }
-function TSCGraphLayout.NextRandom: Single;
+function TGraphLayout.NextRandom: Single;
 begin
   FSeed := FSeed xor (FSeed shl 13);
   FSeed := FSeed xor (FSeed shr 17);
@@ -373,12 +373,12 @@ begin
   Result := (FSeed and $FFFFFF) / $1000000;
 end;
 
-function TSCGraphLayout.Node(AIndex: Integer): TSCGraphPlaced;
+function TGraphLayout.Node(AIndex: Integer): TGraphPlaced;
 begin
   Result := FNodes[AIndex];
 end;
 
-procedure TSCGraphLayout.PlaceFresh;
+procedure TGraphLayout.PlaceFresh;
 begin
   var LSpread := SC_GRAPH_IDEAL * Sqrt(Max(1, Length(FNodes))) * 0.5;
 
@@ -435,7 +435,7 @@ begin
 end;
 
 { 선과 열쇠 목록에서 점 번호를 다시 매긴다 — 점을 지우면 번호가 당겨지므로. }
-procedure TSCGraphLayout.RebuildEdges;
+procedure TGraphLayout.RebuildEdges;
 begin
   FIndex.Clear;
   for var I := 0 to High(FNodes) do
@@ -482,7 +482,7 @@ begin
   SetLength(FEdges, LCount);
 end;
 
-procedure TSCGraphLayout.RemoveEdgesFrom(const AId: string);
+procedure TGraphLayout.RemoveEdgesFrom(const AId: string);
 begin
   for var I := FEdgeIds.Count - 1 downto 0 do
   begin
@@ -505,7 +505,7 @@ begin
   RebuildEdges;
 end;
 
-procedure TSCGraphLayout.RemoveNode(const AId: string);
+procedure TGraphLayout.RemoveNode(const AId: string);
 begin
   var LIndex := IndexOf(AId);
   if LIndex < 0 then
@@ -527,17 +527,17 @@ begin
   Heat(HOT * 0.3);
 end;
 
-procedure TSCGraphLayout.SetPinned(AIndex: Integer; AValue: Boolean);
+procedure TGraphLayout.SetPinned(AIndex: Integer; AValue: Boolean);
 begin
   FNodes[AIndex].Pinned := AValue;
 end;
 
-function TSCGraphLayout.Settled: Boolean;
+function TGraphLayout.Settled: Boolean;
 begin
   Result := FTemperature < SETTLED_TEMPERATURE;
 end;
 
-function TSCGraphLayout.Step(AIterations: Integer): Single;
+function TGraphLayout.Step(AIterations: Integer): Single;
 begin
   Result := 0;
 

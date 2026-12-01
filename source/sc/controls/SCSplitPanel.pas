@@ -1,10 +1,10 @@
 ﻿/// <summary>
 ///   분할 패널 컨트롤. 선택적 헤더/푸터 스트립 사이 영역을 루트 방향으로 2분할하고,
-///   내장 TSCSplitter(HotZone 얇은 바)로 Percent 기반 분할 위치를 조정합니다.
+///   내장 TSplitter(HotZone 얇은 바)로 Percent 기반 분할 위치를 조정합니다.
 /// </summary>
 /// <remarks>
 /// 헤더/푸터는 windowed 자식 없이 부모 Paint 로 직접 렌더한다(WS_CLIPCHILDREN 자식 클리핑 회피,
-/// SCContentPanel 패턴). 분할 영역은 pane0(TSCPanel) | 바(TSCSplitter) | pane1(TSCPanel) 로 구성되며,
+/// SCContentPanel 패턴). 분할 영역은 pane0(TSCPanel) | 바(TSplitter) | pane1(TSCPanel) 로 구성되며,
 /// 바 드래그로 pane0 크기가 바뀌면 RootPercent 를 재계산하고 OnSplitChanged 를 발생시킨다.
 /// Task B 범위 — 루트 2분할 + 각 side 를 반대 방향으로 재분할(최대 2×2 = 4 pane). subdivide 시
 /// FPane0/FPane1 은 leaf 가 아니라 sub-splitter + 2 sub-pane 의 region 컨테이너가 된다.
@@ -33,29 +33,29 @@ uses
 
 type
   /// <summary>루트 분할 방향.</summary>
-  TSCSplitOrientation = (
+  TSplitOrientation = (
     spoHorizontal,  // 좌 | 우 (세로 바)
     spoVertical     // 상 / 하 (가로 바)
   );
 
-  /// <summary>TSCSplitOrientation 과 문자열 간 변환 헬퍼.</summary>
-  TSCSplitOrientationHelper = record helper for TSCSplitOrientation
+  /// <summary>TSplitOrientation 과 문자열 간 변환 헬퍼.</summary>
+  TSplitOrientationHelper = record helper for TSplitOrientation
     /// <summary>열거값을 소문자 식별자 문자열로 변환합니다('horizontal'/'vertical').</summary>
     /// <returns>방향 문자열.</returns>
     function ToString: string;
     /// <summary>문자열을 열거값으로 파싱합니다(대소문자 무시). 미인식 값은 spoHorizontal.</summary>
     /// <param name="AValue">파싱할 문자열('horizontal'/'vertical').</param>
-    /// <returns>대응하는 TSCSplitOrientation(기본 spoHorizontal).</returns>
-    class function FromString(const AValue: string): TSCSplitOrientation; static;
+    /// <returns>대응하는 TSplitOrientation(기본 spoHorizontal).</returns>
+    class function FromString(const AValue: string): TSplitOrientation; static;
   end;
 
   // 서브객체가 소유 패널을 역참조하기 위한 전방 선언
-  TSCSplitPanel = class;
+  TSplitPanel = class;
 
   /// <summary>헤더 스트립 그룹 프로퍼티. 값은 소유 패널의 F필드/사설 세터에 위임한다.</summary>
-  TSCSplitHeader = class(TSCProperty)
+  TSplitHeader = class(TSCProperty)
   private
-    FPanel: TSCSplitPanel;
+    FPanel: TSplitPanel;
     function  GetCaption: string;
     function  GetCaptionKey: string;
     function  GetHeight: Integer;
@@ -67,7 +67,7 @@ type
   public
     /// <summary>소유 패널을 받아 생성한다.</summary>
     /// <param name="APanel">이 헤더 그룹을 소유한 분할 패널.</param>
-    constructor Create(APanel: TSCSplitPanel); reintroduce;
+    constructor Create(APanel: TSplitPanel); reintroduce;
   published
     /// <summary>헤더 스트립 표시 여부(기본 False).</summary>
     property Show: Boolean read GetShow write SetShow default False;
@@ -80,9 +80,9 @@ type
   end;
 
   /// <summary>푸터 스트립 그룹 프로퍼티. 값은 소유 패널의 F필드/사설 세터에 위임한다.</summary>
-  TSCSplitFooter = class(TSCProperty)
+  TSplitFooter = class(TSCProperty)
   private
-    FPanel: TSCSplitPanel;
+    FPanel: TSplitPanel;
     function  GetCaption: string;
     function  GetCaptionKey: string;
     function  GetHeight: Integer;
@@ -94,7 +94,7 @@ type
   public
     /// <summary>소유 패널을 받아 생성한다.</summary>
     /// <param name="APanel">이 푸터 그룹을 소유한 분할 패널.</param>
-    constructor Create(APanel: TSCSplitPanel); reintroduce;
+    constructor Create(APanel: TSplitPanel); reintroduce;
   published
     /// <summary>푸터 스트립 표시 여부(기본 False).</summary>
     property Show: Boolean read GetShow write SetShow default False;
@@ -107,26 +107,26 @@ type
   end;
 
   /// <summary>
-  ///   선택적 헤더/푸터 + 루트 2분할(내장 TSCSplitter) 컨테이너. 테마/언어/UIA 를 지원합니다.
+  ///   선택적 헤더/푸터 + 루트 2분할(내장 TSplitter) 컨테이너. 테마/언어/UIA 를 지원합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCSplitPanel = class(TSCCustomContainer)
+  TSplitPanel = class(TCustomContainer)
   private
     { 마지막으로 본 첫 판의 분할 방향 크기 — 그것이 바뀌었을 때만 사용자의 끌기로 본다(Pane0Resized). }
     FLastPane0Size: Integer;
-    FBar: TSCSplitter;
+    FBar: TSplitter;
     FBarHotZone: Integer;
     FFirstPercent: Integer;
-    FFooter: TSCSplitFooter;
+    FFooter: TSplitFooter;
     FFooterCaption: string;
     FFooterCaptionKey: string;
     FFooterHeight: Integer;
-    FHeader: TSCSplitHeader;
+    FHeader: TSplitHeader;
     FHeaderCaption: string;
     FHeaderCaptionKey: string;
     FHeaderHeight: Integer;
     FMinPaneSize: Integer;
-    FOrientation: TSCSplitOrientation;
+    FOrientation: TSplitOrientation;
     FPane0: TSCPanel;
     FPane0a: TSCPanel;
     FPane0b: TSCPanel;
@@ -137,8 +137,8 @@ type
     FSecondPercent: Integer;
     FShowFooter: Boolean;
     FShowHeader: Boolean;
-    FSubBar0: TSCSplitter;
-    FSubBar1: TSCSplitter;
+    FSubBar0: TSplitter;
+    FSubBar1: TSplitter;
     FSubdivideFirst: Boolean;
     FSubdivideSecond: Boolean;
     FSyncingLayout: Boolean;
@@ -155,9 +155,9 @@ type
     /// <param name="APaneA">생성된 첫 sub-pane 을 받을 필드(sub-bar 의 LinkedControl).</param>
     /// <param name="APaneB">생성된 둘째 sub-pane 을 받을 필드(alClient).</param>
     /// <param name="AResize">첫 sub-pane 의 OnResize 핸들러(드래그→Percent 재계산).</param>
-    procedure EnsureSub(ARegion: TSCPanel; var ABar: TSCSplitter; var APaneA: TSCPanel; var APaneB: TSCPanel; AResize: TNotifyEvent);
+    procedure EnsureSub(ARegion: TSCPanel; var ABar: TSplitter; var APaneA: TSCPanel; var APaneB: TSCPanel; AResize: TNotifyEvent);
     /// <summary>side region 의 sub-splitter + 2 sub-pane 을 FreeAndNil 로 해제합니다(bar 먼저).</summary>
-    procedure FreeSub(var ABar: TSCSplitter; var APaneA: TSCPanel; var APaneB: TSCPanel);
+    procedure FreeSub(var ABar: TSplitter; var APaneA: TSCPanel; var APaneB: TSCPanel);
     function  GetPane(AIndex: Integer): TSCPanel;
     function  GetPaneCount: Integer;
     /// <summary>분할 축(수평=ClientWidth, 수직=헤더/푸터 제외 높이) 길이(px).</summary>
@@ -172,7 +172,7 @@ type
     /// <param name="APaneB">잔여 pane(alClient).</param>
     /// <param name="AKind">분할 방향(spoHorizontal=좌|우, spoVertical=상/하).</param>
     /// <param name="APercent">APaneA 가 컨테이너에서 차지하는 비율(%).</param>
-    procedure LaySplit(AContainer: TWinControl; ABar: TSCSplitter; APaneA: TControl; APaneB: TControl; AKind: TSCSplitOrientation; APercent: Integer);
+    procedure LaySplit(AContainer: TWinControl; ABar: TSplitter; APaneA: TControl; APaneB: TControl; AKind: TSplitOrientation; APercent: Integer);
     /// <summary>Orientation·RootPercent·MinPaneSize·BarHotZone 을 반영해 pane/바를 재배치합니다(subdivide 시 sub 도).</summary>
     procedure LayoutPanes;
     /// <summary>pane0 크기 변화(바 드래그)를 감지해 RootPercent 를 재계산하고 OnSplitChanged 를 발생시킵니다.</summary>
@@ -181,8 +181,8 @@ type
     procedure Pane0aResized(ASender: TObject);
     /// <summary>둘째 side sub-pane 크기 변화(sub-바 드래그)를 감지해 SecondPercent 를 재계산합니다.</summary>
     procedure Pane1aResized(ASender: TObject);
-    procedure PaintFooter(AD2D: TSCD2DCanvas);
-    procedure PaintHeader(AD2D: TSCD2DCanvas);
+    procedure PaintFooter(AD2D: TD2DCanvas);
+    procedure PaintHeader(AD2D: TD2DCanvas);
     /// <summary>sub-pane 크기 → 지정 side 의 sub 분할 비율(APercent, 5~95)로 재계산합니다(FSyncingLayout/파괴 가드).</summary>
     procedure RecalcSubPercent(AContainer: TSCPanel; APaneA: TSCPanel; var APercent: Integer);
     procedure SetBarHotZone(AValue: Integer);
@@ -194,7 +194,7 @@ type
     procedure SetHeaderCaptionKey(const AValue: string);
     procedure SetHeaderHeight(AValue: Integer);
     procedure SetMinPaneSize(AValue: Integer);
-    procedure SetOrientation(AValue: TSCSplitOrientation);
+    procedure SetOrientation(AValue: TSplitOrientation);
     procedure SetRootPercent(AValue: Integer);
     procedure SetSecondPercent(AValue: Integer);
     procedure SetShowFooter(AValue: Boolean);
@@ -202,7 +202,7 @@ type
     procedure SetSubdivideFirst(AValue: Boolean);
     procedure SetSubdivideSecond(AValue: Boolean);
     /// <summary>루트 방향의 반대 방향(sub 분할 방향)을 반환합니다.</summary>
-    function  SubKind: TSCSplitOrientation;
+    function  SubKind: TSplitOrientation;
     /// <summary>*CaptionKey 가 지정된 경우 SLangDef 로 캡션을 다시 적용합니다.</summary>
     procedure UpdateCaptionsFromKeys;
   protected
@@ -212,14 +212,14 @@ type
     /// <summary>바 드래그로 RootPercent 가 바뀌면 호출되는 가상 디스패처. OnSplitChanged 를 발생시킵니다.</summary>
     procedure DoSplitChanged; virtual;
     /// <summary>컨테이너 배경·테두리를 그린 뒤 헤더/푸터 스트립을 얹습니다.</summary>
-    procedure DrawContainerFrame(AD2D: TSCD2DCanvas); override;
+    procedure DrawContainerFrame(AD2D: TD2DCanvas); override;
     procedure CreateWnd; override;
     procedure Loaded; override;
     procedure Resize; override;
     procedure ThemeChanged; override;
 
     { ISCAccessible — 헤더/푸터 스트립만 자식 요소로 내보낸다. 역할(urGroup)·읽기전용 등 나머지는
-      TSCCustomContainer 기본 구현 그대로 쓴다. }
+      TCustomContainer 기본 구현 그대로 쓴다. }
     function  UIAName: string; override;
     function  UIAElements: TSCUIAElements; override;
   public
@@ -238,7 +238,7 @@ type
     property PaneCount: Integer read GetPaneCount;
   published
     /// <summary>루트 분할 방향(기본 spoHorizontal). 변경 시 pane/바를 재배치합니다.</summary>
-    property Orientation: TSCSplitOrientation read FOrientation write SetOrientation default spoHorizontal;
+    property Orientation: TSplitOrientation read FOrientation write SetOrientation default spoHorizontal;
     /// <summary>
     ///   루트 분할 비율(%). 첫 pane 이 분할 영역에서 차지하는 비율입니다. 5~95 로 클램프되며
     ///   기본 50. 컨테이너 리사이즈 시 px 가 아니라 이 비율을 유지해 비례 배치됩니다.
@@ -263,9 +263,9 @@ type
     /// <summary>분할 바의 HotZone(96DPI 논리 px, 기본 8). 얇은 시각 바 + 넓은 히트 영역을 만듭니다.</summary>
     property BarHotZone: Integer read FBarHotZone write SetBarHotZone default 8;
     /// <summary>헤더 스트립 그룹(표시 여부·높이·캡션·다국어 키). 값은 내부 필드/세터에 위임합니다.</summary>
-    property Header: TSCSplitHeader read FHeader;
+    property Header: TSplitHeader read FHeader;
     /// <summary>푸터 스트립 그룹(표시 여부·높이·캡션·다국어 키). 값은 내부 필드/세터에 위임합니다.</summary>
-    property Footer: TSCSplitFooter read FFooter;
+    property Footer: TSplitFooter read FFooter;
 
     /// <summary>바 드래그로 RootPercent 가 변경될 때 발생합니다.</summary>
     property OnSplitChanged: TNotifyEvent read FOnSplitChanged write FOnSplitChanged;
@@ -284,9 +284,9 @@ uses
 const
   CPadH = 12;  // 헤더/푸터 캡션 좌측 패딩(96DPI 논리)
 
-{$REGION 'TSCSplitOrientationHelper'}
+{$REGION 'TSplitOrientationHelper'}
 
-function TSCSplitOrientationHelper.ToString: string;
+function TSplitOrientationHelper.ToString: string;
 begin
   case Self of
     spoVertical:
@@ -296,7 +296,7 @@ begin
   end;
 end;
 
-class function TSCSplitOrientationHelper.FromString(const AValue: string): TSCSplitOrientation;
+class function TSplitOrientationHelper.FromString(const AValue: string): TSplitOrientation;
 begin
   if SameText(AValue, 'vertical') then
   begin
@@ -310,113 +310,113 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSplitHeader'}
+{$REGION 'TSplitHeader'}
 
-constructor TSCSplitHeader.Create(APanel: TSCSplitPanel);
+constructor TSplitHeader.Create(APanel: TSplitPanel);
 begin
   inherited Create(APanel);
   FPanel := APanel;
 end;
 
-function TSCSplitHeader.GetCaption: string;
+function TSplitHeader.GetCaption: string;
 begin
   Result := FPanel.FHeaderCaption;
 end;
 
-function TSCSplitHeader.GetCaptionKey: string;
+function TSplitHeader.GetCaptionKey: string;
 begin
   Result := FPanel.FHeaderCaptionKey;
 end;
 
-function TSCSplitHeader.GetHeight: Integer;
+function TSplitHeader.GetHeight: Integer;
 begin
   Result := FPanel.FHeaderHeight;
 end;
 
-function TSCSplitHeader.GetShow: Boolean;
+function TSplitHeader.GetShow: Boolean;
 begin
   Result := FPanel.FShowHeader;
 end;
 
-procedure TSCSplitHeader.SetCaption(const AValue: string);
+procedure TSplitHeader.SetCaption(const AValue: string);
 begin
   FPanel.SetHeaderCaption(AValue);
 end;
 
-procedure TSCSplitHeader.SetCaptionKey(const AValue: string);
+procedure TSplitHeader.SetCaptionKey(const AValue: string);
 begin
   FPanel.SetHeaderCaptionKey(AValue);
 end;
 
-procedure TSCSplitHeader.SetHeight(const AValue: Integer);
+procedure TSplitHeader.SetHeight(const AValue: Integer);
 begin
   FPanel.SetHeaderHeight(AValue);
 end;
 
-procedure TSCSplitHeader.SetShow(const AValue: Boolean);
+procedure TSplitHeader.SetShow(const AValue: Boolean);
 begin
   FPanel.SetShowHeader(AValue);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSplitFooter'}
+{$REGION 'TSplitFooter'}
 
-constructor TSCSplitFooter.Create(APanel: TSCSplitPanel);
+constructor TSplitFooter.Create(APanel: TSplitPanel);
 begin
   inherited Create(APanel);
   FPanel := APanel;
 end;
 
-function TSCSplitFooter.GetCaption: string;
+function TSplitFooter.GetCaption: string;
 begin
   Result := FPanel.FFooterCaption;
 end;
 
-function TSCSplitFooter.GetCaptionKey: string;
+function TSplitFooter.GetCaptionKey: string;
 begin
   Result := FPanel.FFooterCaptionKey;
 end;
 
-function TSCSplitFooter.GetHeight: Integer;
+function TSplitFooter.GetHeight: Integer;
 begin
   Result := FPanel.FFooterHeight;
 end;
 
-function TSCSplitFooter.GetShow: Boolean;
+function TSplitFooter.GetShow: Boolean;
 begin
   Result := FPanel.FShowFooter;
 end;
 
-procedure TSCSplitFooter.SetCaption(const AValue: string);
+procedure TSplitFooter.SetCaption(const AValue: string);
 begin
   FPanel.SetFooterCaption(AValue);
 end;
 
-procedure TSCSplitFooter.SetCaptionKey(const AValue: string);
+procedure TSplitFooter.SetCaptionKey(const AValue: string);
 begin
   FPanel.SetFooterCaptionKey(AValue);
 end;
 
-procedure TSCSplitFooter.SetHeight(const AValue: Integer);
+procedure TSplitFooter.SetHeight(const AValue: Integer);
 begin
   FPanel.SetFooterHeight(AValue);
 end;
 
-procedure TSCSplitFooter.SetShow(const AValue: Boolean);
+procedure TSplitFooter.SetShow(const AValue: Boolean);
 begin
   FPanel.SetShowFooter(AValue);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSplitPanel'}
+{$REGION 'TSplitPanel'}
 
-constructor TSCSplitPanel.Create(AOwner: TComponent);
+constructor TSplitPanel.Create(AOwner: TComponent);
 begin
   inherited;
 
-  { csAcceptsControls 는 TSCCustomContainer 가 이미 넣는다 — 여기서는 불투명 렌더만 추가 }
+  { csAcceptsControls 는 TCustomContainer 가 이미 넣는다 — 여기서는 불투명 렌더만 추가 }
   ControlStyle := ControlStyle + [csOpaque];
 
   FOrientation := spoHorizontal;
@@ -433,8 +433,8 @@ begin
   FSecondPercent := 50;
 
   { 평면 헤더/푸터 프로퍼티를 OI 에서 그룹핑하는 위임 서브객체. 값은 위 F필드/사설 세터에 위임한다. }
-  FHeader := TSCSplitHeader.Create(Self);
-  FFooter := TSCSplitFooter.Create(Self);
+  FHeader := TSplitHeader.Create(Self);
+  FFooter := TSplitFooter.Create(Self);
 
   Width := 320;
   Height := 240;
@@ -447,7 +447,7 @@ begin
   FPane0.OnResize := Pane0Resized;
 
   { 분할 바 — LinkedControl 은 컴파운드 내부라 sibling 자동감지 대신 명시 설정 }
-  FBar := TSCSplitter.Create(Self);
+  FBar := TSplitter.Create(Self);
   FBar.Parent := Self;
   FBar.Grip.Style := sgsLine;
   FBar.HotZone := FBarHotZone;
@@ -462,7 +462,7 @@ begin
   LayoutPanes;
 end;
 
-destructor TSCSplitPanel.Destroy;
+destructor TSplitPanel.Destroy;
 begin
   { 위임 서브객체는 컴포넌트 Owner 가 아니므로 수동 해제한다 }
   FreeAndNil(FHeader);
@@ -471,7 +471,7 @@ begin
   inherited;
 end;
 
-procedure TSCSplitPanel.AdjustClientRect(var Rect: TRect);
+procedure TSplitPanel.AdjustClientRect(var Rect: TRect);
 begin
   inherited AdjustClientRect(Rect);
 
@@ -480,7 +480,7 @@ begin
   Dec(Rect.Bottom, EffectiveFooterHeight);
 end;
 
-procedure TSCSplitPanel.ApplyLanguage;
+procedure TSplitPanel.ApplyLanguage;
 begin
   inherited;
 
@@ -488,7 +488,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSplitPanel.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TSplitPanel.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
 
@@ -497,7 +497,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSplitPanel.DoSplitChanged;
+procedure TSplitPanel.DoSplitChanged;
 begin
   if Assigned(FOnSplitChanged) then
   begin
@@ -505,7 +505,7 @@ begin
   end;
 end;
 
-function TSCSplitPanel.EffectiveFooterHeight: Integer;
+function TSplitPanel.EffectiveFooterHeight: Integer;
 begin
   if FShowFooter then
   begin
@@ -517,7 +517,7 @@ begin
   end;
 end;
 
-function TSCSplitPanel.EffectiveHeaderHeight: Integer;
+function TSplitPanel.EffectiveHeaderHeight: Integer;
 begin
   if FShowHeader then
   begin
@@ -529,7 +529,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.EnsureSub(ARegion: TSCPanel; var ABar: TSCSplitter; var APaneA: TSCPanel;
+procedure TSplitPanel.EnsureSub(ARegion: TSCPanel; var ABar: TSplitter; var APaneA: TSCPanel;
   var APaneB: TSCPanel; AResize: TNotifyEvent);
 begin
   { 이미 생성돼 있으면(중복 토글) 재생성하지 않는다 }
@@ -546,7 +546,7 @@ begin
   APaneA.OnResize := AResize;
 
   { sub-splitter — 컴파운드 내부라 LinkedControl 을 명시 설정, HotZone 은 루트 바와 동일 }
-  ABar := TSCSplitter.Create(Self);
+  ABar := TSplitter.Create(Self);
   ABar.Parent := ARegion;
   ABar.Grip.Style := sgsLine;
   ABar.HotZone := FBarHotZone;
@@ -559,7 +559,7 @@ begin
   APaneB.Color := Theme('splitpanel.pane.bg');
 end;
 
-procedure TSCSplitPanel.FreeSub(var ABar: TSCSplitter; var APaneA: TSCPanel; var APaneB: TSCPanel);
+procedure TSplitPanel.FreeSub(var ABar: TSplitter; var APaneA: TSCPanel; var APaneB: TSCPanel);
 
   { 주의: 하위 판에 넣은 컨트롤을 합쳐지는 판으로 옮긴 뒤 하위 판을 푼다 — 그대로 풀면 TWinControl.Destroy 가 자식까지
     해제해, 폼 필드로 쥐고 있던 컨트롤이 사라지고 그 필드를 읽으면 AV 가 난다. }
@@ -590,7 +590,7 @@ begin
   FreeAndNil(APaneB);
 end;
 
-function TSCSplitPanel.GetPane(AIndex: Integer): TSCPanel;
+function TSplitPanel.GetPane(AIndex: Integer): TSCPanel;
 begin
   Result := nil;
   if AIndex < 0 then
@@ -650,7 +650,7 @@ begin
   end;
 end;
 
-function TSCSplitPanel.GetPaneCount: Integer;
+function TSplitPanel.GetPaneCount: Integer;
 begin
   Result := 0;
 
@@ -673,7 +673,7 @@ begin
   end;
 end;
 
-function TSCSplitPanel.GetSplitAreaSize: Integer;
+function TSplitPanel.GetSplitAreaSize: Integer;
 begin
   if FOrientation = spoHorizontal then
   begin
@@ -685,8 +685,8 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.LaySplit(AContainer: TWinControl; ABar: TSCSplitter; APaneA: TControl;
-  APaneB: TControl; AKind: TSCSplitOrientation; APercent: Integer);
+procedure TSplitPanel.LaySplit(AContainer: TWinControl; ABar: TSplitter; APaneA: TControl;
+  APaneB: TControl; AKind: TSplitOrientation; APercent: Integer);
 begin
   if (AContainer = nil) or (ABar = nil) or (APaneA = nil) or (APaneB = nil) then
   begin
@@ -791,7 +791,7 @@ begin
   AContainer.Realign;
 end;
 
-procedure TSCSplitPanel.LayoutPanes;
+procedure TSplitPanel.LayoutPanes;
 begin
   if (FPane0 = nil) or (FBar = nil) or (FPane1 = nil) then
   begin
@@ -845,7 +845,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.Pane0Resized(ASender: TObject);
+procedure TSplitPanel.Pane0Resized(ASender: TObject);
 begin
   { 프로그램적 배치(LayoutPanes) 중이거나, 로딩/파괴 중이면 사용자 드래그가 아니므로 무시 }
   if FSyncingLayout then
@@ -911,7 +911,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.Pane0aResized(ASender: TObject);
+procedure TSplitPanel.Pane0aResized(ASender: TObject);
 begin
   { 안쪽 분할선을 끌어도 바깥과 같이 알린다 — 레이아웃을 저장하려고 OnSplitChanged 를 구독한 앱이 변경을 놓쳤다. }
   var LOld := FFirstPercent;
@@ -922,7 +922,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.Pane1aResized(ASender: TObject);
+procedure TSplitPanel.Pane1aResized(ASender: TObject);
 begin
   var LOld := FSecondPercent;
   RecalcSubPercent(FPane1, FPane1a, FSecondPercent);
@@ -932,7 +932,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.DrawContainerFrame(AD2D: TSCD2DCanvas);
+procedure TSplitPanel.DrawContainerFrame(AD2D: TD2DCanvas);
 begin
   { 베이스가 배경 + 테두리(Border/BorderEdges)를 그린다. }
   inherited DrawContainerFrame(AD2D);
@@ -950,7 +950,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.PaintFooter(AD2D: TSCD2DCanvas);
+procedure TSplitPanel.PaintFooter(AD2D: TD2DCanvas);
 begin
   var LH := EffectiveFooterHeight;
   if LH <= 0 then
@@ -983,7 +983,7 @@ begin
   AD2D.DrawHLine(0, ClientWidth, LTop, LFooterDivider);
 end;
 
-procedure TSCSplitPanel.PaintHeader(AD2D: TSCD2DCanvas);
+procedure TSplitPanel.PaintHeader(AD2D: TD2DCanvas);
 begin
   var LH := EffectiveHeaderHeight;
   if LH <= 0 then
@@ -1016,7 +1016,7 @@ begin
   AD2D.DrawHLine(0, ClientWidth, LH - 1, LHeaderDivider);
 end;
 
-procedure TSCSplitPanel.CreateWnd;
+procedure TSplitPanel.CreateWnd;
 begin
   inherited;
 
@@ -1024,7 +1024,7 @@ begin
   LayoutPanes;
 end;
 
-procedure TSCSplitPanel.Loaded;
+procedure TSplitPanel.Loaded;
 begin
   inherited;
 
@@ -1032,14 +1032,14 @@ begin
   LayoutPanes;
 end;
 
-procedure TSCSplitPanel.Resize;
+procedure TSplitPanel.Resize;
 begin
   inherited;
 
   LayoutPanes;
 end;
 
-procedure TSCSplitPanel.RecalcSubPercent(AContainer: TSCPanel; APaneA: TSCPanel; var APercent: Integer);
+procedure TSplitPanel.RecalcSubPercent(AContainer: TSCPanel; APaneA: TSCPanel; var APercent: Integer);
 begin
   { 프로그램적 배치(LayoutPanes) 중이거나 로딩/파괴 중이면 사용자 드래그가 아니므로 무시 }
   if FSyncingLayout then
@@ -1103,7 +1103,7 @@ begin
   APercent := LPercent;
 end;
 
-procedure TSCSplitPanel.SetBarHotZone(AValue: Integer);
+procedure TSplitPanel.SetBarHotZone(AValue: Integer);
 begin
   if AValue < 1 then
   begin
@@ -1122,7 +1122,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.SetFirstPercent(AValue: Integer);
+procedure TSplitPanel.SetFirstPercent(AValue: Integer);
 begin
   if AValue < 5 then
   begin
@@ -1141,7 +1141,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.SetFooterCaption(const AValue: string);
+procedure TSplitPanel.SetFooterCaption(const AValue: string);
 begin
   if FFooterCaption <> AValue then
   begin
@@ -1150,7 +1150,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.SetFooterCaptionKey(const AValue: string);
+procedure TSplitPanel.SetFooterCaptionKey(const AValue: string);
 begin
   if FFooterCaptionKey <> AValue then
   begin
@@ -1164,7 +1164,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.SetFooterHeight(AValue: Integer);
+procedure TSplitPanel.SetFooterHeight(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1179,7 +1179,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.SetHeaderCaption(const AValue: string);
+procedure TSplitPanel.SetHeaderCaption(const AValue: string);
 begin
   if FHeaderCaption <> AValue then
   begin
@@ -1188,7 +1188,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.SetHeaderCaptionKey(const AValue: string);
+procedure TSplitPanel.SetHeaderCaptionKey(const AValue: string);
 begin
   if FHeaderCaptionKey <> AValue then
   begin
@@ -1202,7 +1202,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.SetHeaderHeight(AValue: Integer);
+procedure TSplitPanel.SetHeaderHeight(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1217,7 +1217,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.SetMinPaneSize(AValue: Integer);
+procedure TSplitPanel.SetMinPaneSize(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1231,7 +1231,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.SetOrientation(AValue: TSCSplitOrientation);
+procedure TSplitPanel.SetOrientation(AValue: TSplitOrientation);
 begin
   if FOrientation <> AValue then
   begin
@@ -1241,7 +1241,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.SetRootPercent(AValue: Integer);
+procedure TSplitPanel.SetRootPercent(AValue: Integer);
 begin
   if AValue < 5 then
   begin
@@ -1260,7 +1260,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.SetSecondPercent(AValue: Integer);
+procedure TSplitPanel.SetSecondPercent(AValue: Integer);
 begin
   if AValue < 5 then
   begin
@@ -1279,7 +1279,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.SetShowFooter(AValue: Boolean);
+procedure TSplitPanel.SetShowFooter(AValue: Boolean);
 begin
   if FShowFooter <> AValue then
   begin
@@ -1289,7 +1289,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.SetShowHeader(AValue: Boolean);
+procedure TSplitPanel.SetShowHeader(AValue: Boolean);
 begin
   if FShowHeader <> AValue then
   begin
@@ -1299,7 +1299,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.SetSubdivideFirst(AValue: Boolean);
+procedure TSplitPanel.SetSubdivideFirst(AValue: Boolean);
 begin
   if FSubdivideFirst <> AValue then
   begin
@@ -1318,7 +1318,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.SetSubdivideSecond(AValue: Boolean);
+procedure TSplitPanel.SetSubdivideSecond(AValue: Boolean);
 begin
   if FSubdivideSecond <> AValue then
   begin
@@ -1337,7 +1337,7 @@ begin
   end;
 end;
 
-function TSCSplitPanel.SubKind: TSCSplitOrientation;
+function TSplitPanel.SubKind: TSplitOrientation;
 begin
   { 루트의 반대 방향 — 수평 분할이면 sub 는 수직, 수직이면 sub 는 수평 }
   if FOrientation = spoHorizontal then
@@ -1350,7 +1350,7 @@ begin
   end;
 end;
 
-procedure TSCSplitPanel.ThemeChanged;
+procedure TSplitPanel.ThemeChanged;
 begin
   { pane 배경은 splitpanel.pane.bg 토큰을 직접 추종(UseThemeColor=False 라 패널 자체는 갱신 안 함) }
   if Assigned(FPane0) then
@@ -1387,7 +1387,7 @@ begin
   inherited;
 end;
 
-procedure TSCSplitPanel.UpdateCaptionsFromKeys;
+procedure TSplitPanel.UpdateCaptionsFromKeys;
 begin
   if FHeaderCaptionKey <> '' then
   begin
@@ -1400,7 +1400,7 @@ begin
   end;
 end;
 
-function TSCSplitPanel.UIAElements: TSCUIAElements;
+function TSplitPanel.UIAElements: TSCUIAElements;
 begin
   { 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 헤더(있으면)·pane0·pane1 을
     값복사 스냅샷으로 노출한다 — 헤더는 HWND 없는 페인트 스트립이라 OS 가 스스로 발견하지
@@ -1466,7 +1466,7 @@ begin
   end;
 end;
 
-function TSCSplitPanel.UIAName: string;
+function TSplitPanel.UIAName: string;
 begin
   Result := FHeaderCaption;
   if Result = '' then

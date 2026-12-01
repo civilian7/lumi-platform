@@ -3,7 +3,7 @@
 /// </summary>
 /// <remarks>
 ///   조직·분류·구성 트리를 <b>위에서 아래로</b> 펼쳐 보이는 자리다. 같은 계층 데이터라도
-///   <see cref="TSCTreeView"/> 는 목록으로 접고 펴는 반면 이쪽은 <b>한눈에 관계를 보이는</b> 것이 목적이다.
+///   <see cref="TTreeView"/> 는 목록으로 접고 펴는 반면 이쪽은 <b>한눈에 관계를 보이는</b> 것이 목적이다.
 ///   <para>주의: 배치는 고전적인 <b>tidy tree</b> 방식이다 — 잎을 왼쪽부터 차례로 놓고, 부모는
 ///   자식들의 <b>가운데</b>에 둔다. 그래서 형제가 늘어도 선이 꼬이지 않는다.</para>
 ///   <para>주의: 플로차트(임의 연결)가 아니라 <b>트리</b>다. 한 노드에 부모는 하나뿐이다 —
@@ -22,7 +22,7 @@ uses
   System.UITypes,
   System.Generics.Collections,
   Vcl.Controls,
-  SCCanvas,        { TSCCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
+  SCCanvas,        { TCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
   SCDirect2D,
   SCPrint,         { ISCPrintable — 인쇄 계약 }
   SCBase,
@@ -32,14 +32,14 @@ uses
 {$ENDREGION}
 
 type
-  TSCOrgChart = class;
-  TSCOrgNodes = class;
+  TOrgChart = class;
+  TOrgNodes = class;
 
   /// <summary>조직도의 상자 하나.</summary>
-  TSCOrgNode = class(TCollectionItem)
+  TOrgNode = class(TCollectionItem)
   private
     FCaption: string;
-    FChildren: TSCOrgNodes;
+    FChildren: TOrgNodes;
     FColor: TColor;
     FSubText: string;
     FTag: NativeInt;
@@ -50,7 +50,7 @@ type
     procedure SetColor(AValue: TColor);
 
     procedure SetCaption(const AValue: string);
-    procedure SetChildren(AValue: TSCOrgNodes);
+    procedure SetChildren(AValue: TOrgNodes);
     procedure SetSubText(const AValue: string);
   protected
     function  GetDisplayName: string; override;
@@ -62,12 +62,12 @@ type
     /// <param name="ACaption">이름.</param>
     /// <param name="ASubText">아래 줄에 작게 붙는 글(직책 등).</param>
     /// <returns>더해진 상자.</returns>
-    function  AddChild(const ACaption: string; const ASubText: string = ''): TSCOrgNode;
+    function  AddChild(const ACaption: string; const ASubText: string = ''): TOrgNode;
   published
     /// <summary>상자에 크게 쓰는 이름.</summary>
     property Caption: string read FCaption write SetCaption;
     /// <summary>자식 상자들. 폼 디자이너에서 단계별로 편집할 수 있다.</summary>
-    property Children: TSCOrgNodes read FChildren write SetChildren;
+    property Children: TOrgNodes read FChildren write SetChildren;
     /// <summary>상자 색. <c>clNone</c>(기본)이면 테마 색을 쓴다.</summary>
     property Color: TColor read FColor write SetColor default clNone;
     /// <summary>이름 아래에 작게 붙는 글(직책·인원 등).</summary>
@@ -77,10 +77,10 @@ type
   end;
 
   /// <summary>상자 컬렉션.</summary>
-  TSCOrgNodes = class(TSCOwnedCollection)
+  TOrgNodes = class(TSCOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCOrgNode;
-    procedure SetItem(AIndex: Integer; AValue: TSCOrgNode);
+    function  GetItem(AIndex: Integer): TOrgNode;
+    procedure SetItem(AIndex: Integer; AValue: TOrgNode);
   protected
     { 주의: 항목이 부르는 <c>Changed</c> 를 <b>다시 그리기로 잇는다</b> — 이 재정의가 없으면
       항목 세터가 <c>Changed</c> 를 불러도 아무 일도 일어나지 않는다
@@ -91,14 +91,14 @@ type
     constructor Create(AOwner: TPersistent);
 
     /// <summary>상자를 더한다.</summary>
-    function  Add(const ACaption: string; const ASubText: string = ''): TSCOrgNode; overload;
+    function  Add(const ACaption: string; const ASubText: string = ''): TOrgNode; overload;
 
     /// <summary>인덱스로 상자에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCOrgNode read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TOrgNode read GetItem write SetItem; default;
   end;
 
   /// <summary>상자 관련 이벤트.</summary>
-  TSCOrgNodeEvent = procedure(ASender: TObject; ANode: TSCOrgNode) of object;
+  TOrgNodeEvent = procedure(ASender: TObject; ANode: TOrgNode) of object;
 
   /// <summary>조직도 컨트롤.</summary>
   /// <remarks>
@@ -107,22 +107,22 @@ type
   ///   평평한 목록으로 내면 조직도에서 <b>계층이라는 정보 자체가 사라진다</b>.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCOrgChart = class(TSCScrollControl, ISCPrintable, ISCAccessible)
+  TOrgChart = class(TScrollControl, ISCPrintable, ISCAccessible)
   private
     FBoxHeight: Integer;
     FBoxWidth: Integer;
     FHGap: Integer;
-    FRoots: TSCOrgNodes;
-    FSelected: TSCOrgNode;
+    FRoots: TOrgNodes;
+    FSelected: TOrgNode;
     FVGap: Integer;
     FPrintScale: Single;      // PreparePrint 가 잰 축소 배율 — PrintPage 가 그대로 쓴다
 
-    FOnNodeClick: TSCOrgNodeEvent;
+    FOnNodeClick: TOrgNodeEvent;
     procedure SetBoxHeight(AValue: Integer);
     procedure SetBoxWidth(AValue: Integer);
     procedure SetHGap(AValue: Integer);
     function  IsRootsStored: Boolean;
-    procedure SetRoots(AValue: TSCOrgNodes);
+    procedure SetRoots(AValue: TOrgNodes);
     procedure SetVGap(AValue: Integer);
   protected
     /// <summary>
@@ -133,30 +133,30 @@ type
     ///   같은 값을 본다 — 두 곳에서 따로 계산하면 클릭 자리와 그림이 어긋난다.</remarks>
     function  Layout: TSize;
     /// <summary>그 자리에 있는 상자(없으면 nil).</summary>
-    function  NodeAt(AX, AY: Integer): TSCOrgNode;
+    function  NodeAt(AX, AY: Integer): TOrgNode;
     /// <summary>DFS 차례로 센 <c>AId</c> 번째 상자(없으면 nil) — UIA 요소 Id 의 해석.</summary>
     /// <remarks>
     ///   주의: Id 를 <b>DFS 차례</b>로 두는 까닭: 트리는 인덱스가 하나로 떨어지지 않는데,
     ///   화면에 그려지는 차례와 같아야 낭독기가 「셋째 상자」를 사람이 보는 것과 같이
     ///   가리킨다. 상자가 더해지면 번호가 밀리지만 그때는 트리가 통째로 다시 읽힌다.
     /// </remarks>
-    function  NodeById(AId: Integer): TSCOrgNode;
+    function  NodeById(AId: Integer): TOrgNode;
 
     /// <summary>고른 노드의 부모를 찾는다(루트면 <c>nil</c>).</summary>
     /// <param name="ANode">찾을 노드.</param>
     /// <returns>부모 노드. 없으면 <c>nil</c>.</returns>
-    function  ParentOf(ANode: TSCOrgNode): TSCOrgNode;
+    function  ParentOf(ANode: TOrgNode): TOrgNode;
     /// <summary>상자가 지워지려 한다 — 선택이 그것이면 끊는다. 노드 컬렉션이 부른다.</summary>
     /// <param name="ANode">지워질 상자.</param>
-    procedure NodeRemoving(ANode: TSCOrgNode);
+    procedure NodeRemoving(ANode: TOrgNode);
     /// <summary>그 노드가 속한 형제 목록과 그 안 인덱스.</summary>
     /// <param name="ANode">찾을 노드.</param>
     /// <param name="AIndex">형제 목록 안의 인덱스.</param>
     /// <returns>형제 컬렉션. 못 찾으면 <c>nil</c>.</returns>
-    function  SiblingsOf(ANode: TSCOrgNode; out AIndex: Integer): TSCOrgNodes;
+    function  SiblingsOf(ANode: TOrgNode; out AIndex: Integer): TOrgNodes;
     /// <summary>노드를 고르고 화면 안으로 들인다.</summary>
     /// <param name="ANode">고를 노드. <c>nil</c> 이면 아무 일도 없다.</param>
-    procedure SelectNode(ANode: TSCOrgNode);
+    procedure SelectNode(ANode: TOrgNode);
     /// <summary>고른 노드가 보이도록 스크롤을 맞춘다.</summary>
     procedure EnsureNodeVisible;
     /// <summary>트리 구조를 따라 노드 사이를 옮기고 Enter/Space 로 고른다.</summary>
@@ -171,7 +171,7 @@ type
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     procedure WMGetDlgCode(var AMessage: TWMGetDlgCode); message WM_GETDLGCODE;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -191,11 +191,11 @@ type
     ///   누가 누구 밑인지 알 수 없게 됩니다. 사람이 많아 글자가 너무 작아지면 가지를 접어
     ///   범위를 줄여 인쇄하십시오. 확대는 하지 않습니다(작은 도표를 늘리면 흉합니다).
     /// </remarks>
-    function  PreparePrint(const APage: TSCPrintPageInfo): Integer;
+    function  PreparePrint(const APage: TPrintPageInfo): Integer;
     /// <summary>계산된 배치로 한 페이지를 캔버스에 그립니다(<c>ISCPrintable</c>).</summary>
     /// <param name="ACanvas">그릴 캔버스.</param>
     /// <param name="APage">그릴 페이지 정보.</param>
-    procedure PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+    procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 
     { ISCAccessible — 조직 트리(Selection FragmentRoot + 상자 프래그먼트). }
     function  UIARole: TSCUIARole;
@@ -221,7 +221,7 @@ type
     procedure UIAExpandSelf(const AExpand: Boolean);
 
     /// <summary>현재 고른 상자(없으면 nil).</summary>
-    property SelectedNode: TSCOrgNode read FSelected;
+    property SelectedNode: TOrgNode read FSelected;
   published
     /// <summary>상자 높이(96DPI 논리값). 기본 44.</summary>
     property BoxHeight: Integer read FBoxHeight write SetBoxHeight default 44;
@@ -232,10 +232,10 @@ type
     /// <summary>계층 사이 세로 간격(96DPI 논리값). 기본 32.</summary>
     property VGap: Integer read FVGap write SetVGap default 32;
     /// <summary>최상위 상자들. 여러 개면 나란히 놓인다.</summary>
-    property Roots: TSCOrgNodes read FRoots write SetRoots stored IsRootsStored;
+    property Roots: TOrgNodes read FRoots write SetRoots stored IsRootsStored;
 
     /// <summary>상자를 눌렀을 때 발생합니다.</summary>
-    property OnNodeClick: TSCOrgNodeEvent read FOnNodeClick write FOnNodeClick;
+    property OnNodeClick: TOrgNodeEvent read FOnNodeClick write FOnNodeClick;
 
     property Align;
     property Anchors;
@@ -256,33 +256,33 @@ uses
   SCTheme;
 {$ENDREGION}
 
-{$REGION 'TSCOrgNode'}
+{$REGION 'TOrgNode'}
 
-constructor TSCOrgNode.Create(ACollection: TCollection);
+constructor TOrgNode.Create(ACollection: TCollection);
 begin
   FColor := clNone;
 
   { 주의: 하위 컬렉션은 <c>inherited</c> 보다 먼저 만든다 — <c>inherited</c> 안에서 이 항목이
     컬렉션에 끼워지므로, 그 순간 배치를 다시 재는 통지가 걸려 있으면 <c>Children</c> 이
     nil 인 채로 읽힌다. 지금은 그 통지가 없지만, 생기면 접근 위반이 난다(같은 모양의 SCKanban 참고). }
-  FChildren := TSCOrgNodes.Create(Self);
+  FChildren := TOrgNodes.Create(Self);
 
   inherited;
 end;
 
-destructor TSCOrgNode.Destroy;
+destructor TOrgNode.Destroy;
 begin
   FreeAndNil(FChildren);
 
   inherited;
 end;
 
-function TSCOrgNode.AddChild(const ACaption, ASubText: string): TSCOrgNode;
+function TOrgNode.AddChild(const ACaption, ASubText: string): TOrgNode;
 begin
   Result := FChildren.Add(ACaption, ASubText);
 end;
 
-function TSCOrgNode.GetDisplayName: string;
+function TOrgNode.GetDisplayName: string;
 begin
   if FCaption <> '' then
   begin
@@ -294,7 +294,7 @@ begin
   end;
 end;
 
-procedure TSCOrgNode.SetCaption(const AValue: string);
+procedure TOrgNode.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -303,12 +303,12 @@ begin
   end;
 end;
 
-procedure TSCOrgNode.SetChildren(AValue: TSCOrgNodes);
+procedure TOrgNode.SetChildren(AValue: TOrgNodes);
 begin
   FChildren.Assign(AValue);
 end;
 
-procedure TSCOrgNode.SetSubText(const AValue: string);
+procedure TOrgNode.SetSubText(const AValue: string);
 begin
   if FSubText <> AValue then
   begin
@@ -319,9 +319,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCOrgNodes'}
+{$REGION 'TOrgNodes'}
 
-procedure TSCOrgNodes.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
+procedure TOrgNodes.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
 begin
   { 주의: 조직도는 선택한 상자를 포인터로 든다. 상자가 지워질 때 끊지 않으면 그 뒤의 화살표 키가 해제된
     상자를 읽는다. 자식 목록의 주인은 상자이므로, 주인을 거슬러 올라가 조직도를 찾는다.
@@ -329,21 +329,21 @@ begin
   if AAction in [cnDeleting, cnExtracting] then
   begin
     var LOwner := Owner;
-    while (LOwner is TSCOrgNode) and (TSCOrgNode(LOwner).Collection <> nil) do
+    while (LOwner is TOrgNode) and (TOrgNode(LOwner).Collection <> nil) do
     begin
-      LOwner := TSCOrgNode(LOwner).Collection.Owner;
+      LOwner := TOrgNode(LOwner).Collection.Owner;
     end;
 
-    if LOwner is TSCOrgChart then
+    if LOwner is TOrgChart then
     begin
-      TSCOrgChart(LOwner).NodeRemoving(TSCOrgNode(AItem));
+      TOrgChart(LOwner).NodeRemoving(TOrgNode(AItem));
     end;
   end;
 
   inherited;
 end;
 
-procedure TSCOrgNodes.Update(AItem: TCollectionItem);
+procedure TOrgNodes.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
@@ -354,7 +354,7 @@ begin
   end;
 end;
 
-procedure TSCOrgNode.SetColor(AValue: TColor);
+procedure TOrgNode.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -363,39 +363,39 @@ begin
   end;
 end;
 
-constructor TSCOrgNodes.Create(AOwner: TPersistent);
+constructor TOrgNodes.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCOrgNode);
+  inherited Create(AOwner, TOrgNode);
 end;
 
-function TSCOrgNodes.Add(const ACaption, ASubText: string): TSCOrgNode;
+function TOrgNodes.Add(const ACaption, ASubText: string): TOrgNode;
 begin
-  Result := TSCOrgNode(inherited Add);
+  Result := TOrgNode(inherited Add);
   Result.Caption := ACaption;
   Result.SubText := ASubText;
 end;
 
-function TSCOrgNodes.GetItem(AIndex: Integer): TSCOrgNode;
+function TOrgNodes.GetItem(AIndex: Integer): TOrgNode;
 begin
-  Result := TSCOrgNode(inherited Items[AIndex]);
+  Result := TOrgNode(inherited Items[AIndex]);
 end;
 
-procedure TSCOrgNodes.SetItem(AIndex: Integer; AValue: TSCOrgNode);
+procedure TOrgNodes.SetItem(AIndex: Integer; AValue: TOrgNode);
 begin
   inherited SetItem(AIndex, AValue);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCOrgChart'}
+{$REGION 'TOrgChart'}
 
-constructor TSCOrgChart.Create(AOwner: TComponent);
+constructor TOrgChart.Create(AOwner: TComponent);
 begin
   inherited;
 
   ControlStyle := ControlStyle + [csOpaque];
 
-  FRoots := TSCOrgNodes.Create(Self);
+  FRoots := TOrgNodes.Create(Self);
   FBoxWidth := 120;
   FBoxHeight := 44;
   FHGap := 16;
@@ -409,7 +409,7 @@ begin
   Height := 300;
 end;
 
-destructor TSCOrgChart.Destroy;
+destructor TOrgChart.Destroy;
 begin
   FSelected := nil;   { 컬렉션 원소 약참조 — dangling 방지 }
 
@@ -418,14 +418,14 @@ begin
   FreeAndNil(FRoots);
 end;
 
-procedure TSCOrgChart.Clear;
+procedure TOrgChart.Clear;
 begin
   FSelected := nil;
   FRoots.Clear;
   Invalidate;
 end;
 
-function TSCOrgChart.Layout: TSize;
+function TOrgChart.Layout: TSize;
 var
   LBoxW: Integer;
   LBoxH: Integer;
@@ -436,7 +436,7 @@ var
   LMaxBottom: Integer;
 
   { 한 노드를 배치하고 그 노드가 차지한 가로 구간의 <b>가운데</b> X 를 돌려준다. }
-  function Place(ANode: TSCOrgNode; ADepth: Integer): Integer;
+  function Place(ANode: TOrgNode; ADepth: Integer): Integer;
   begin
     var LY := ADepth * (LBoxH + LVGap);
 
@@ -503,12 +503,12 @@ begin
   Result.cy := LMaxBottom + LVGap;
 end;
 
-function TSCOrgChart.NodeAt(AX, AY: Integer): TSCOrgNode;
+function TOrgChart.NodeAt(AX, AY: Integer): TOrgNode;
 var
   LBoxW: Integer;
   LBoxH: Integer;
 
-  function Hit(ANodes: TSCOrgNodes): TSCOrgNode;
+  function Hit(ANodes: TOrgNodes): TOrgNode;
   begin
     Result := nil;
 
@@ -538,7 +538,7 @@ begin
   Result := Hit(FRoots);
 end;
 
-procedure TSCOrgChart.NodeRemoving(ANode: TSCOrgNode);
+procedure TOrgChart.NodeRemoving(ANode: TOrgNode);
 begin
   if FSelected = ANode then
   begin
@@ -547,9 +547,9 @@ begin
   end;
 end;
 
-function TSCOrgChart.ParentOf(ANode: TSCOrgNode): TSCOrgNode;
+function TOrgChart.ParentOf(ANode: TOrgNode): TOrgNode;
 
-  function Walk(ANodes: TSCOrgNodes; AParent: TSCOrgNode): TSCOrgNode;
+  function Walk(ANodes: TOrgNodes; AParent: TOrgNode): TOrgNode;
   begin
     Result := nil;
 
@@ -577,7 +577,7 @@ begin
   end;
 end;
 
-function TSCOrgChart.SiblingsOf(ANode: TSCOrgNode; out AIndex: Integer): TSCOrgNodes;
+function TOrgChart.SiblingsOf(ANode: TOrgNode; out AIndex: Integer): TOrgNodes;
 begin
   Result := nil;
   AIndex := -1;
@@ -610,7 +610,7 @@ begin
   Result := nil;
 end;
 
-procedure TSCOrgChart.EnsureNodeVisible;
+procedure TOrgChart.EnsureNodeVisible;
 begin
   { 주의: 핸들이 없으면 굴리지 않는다 — Client 크기를 읽으면 핸들이 강제로 생겨, 부모가 아직 없으면
     「has no parent window」 로 터진다. 코드로 만든 조직도에 부모를 붙이기 전에 데이터 소스를 이으면
@@ -644,7 +644,7 @@ begin
   end;
 end;
 
-procedure TSCOrgChart.SelectNode(ANode: TSCOrgNode);
+procedure TOrgChart.SelectNode(ANode: TOrgNode);
 begin
   if not Assigned(ANode) or (ANode = FSelected) then
   begin
@@ -656,7 +656,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCOrgChart.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TOrgChart.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   if FRoots.Count = 0 then
   begin
@@ -739,14 +739,14 @@ begin
   inherited KeyDown(AKey, AShift);
 end;
 
-procedure TSCOrgChart.WMGetDlgCode(var AMessage: TWMGetDlgCode);
+procedure TOrgChart.WMGetDlgCode(var AMessage: TWMGetDlgCode);
 begin
   inherited;
 
   AMessage.Result := AMessage.Result or DLGC_WANTARROWS;
 end;
 
-procedure TSCOrgChart.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TOrgChart.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -775,7 +775,7 @@ begin
   end;
 end;
 
-function TSCOrgChart.PreparePrint(const APage: TSCPrintPageInfo): Integer;
+function TOrgChart.PreparePrint(const APage: TPrintPageInfo): Integer;
 begin
   FPrintScale := 1.0;
 
@@ -808,10 +808,10 @@ begin
   Result := 1;
 end;
 
-procedure TSCOrgChart.PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+procedure TOrgChart.PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 
   { 한 노드와 그 자식들을 그린다. 화면 Paint 와 같은 배치 결과(FBoxX/FBoxY)를 축소해 쓴다. }
-  procedure DrawNode(ANode: TSCOrgNode);
+  procedure DrawNode(ANode: TOrgNode);
   begin
     var LX := APage.ContentRect.Left + ANode.FBoxX * FPrintScale;
     var LY := APage.ContentRect.Top + ANode.FBoxY * FPrintScale;
@@ -868,7 +868,7 @@ begin
   end;
 end;
 
-procedure TSCOrgChart.Resize;
+procedure TOrgChart.Resize;
 begin
   inherited;
 
@@ -876,7 +876,7 @@ begin
   SetContentSize(LSize.cx, LSize.cy);
 end;
 
-procedure TSCOrgChart.SetBoxHeight(AValue: Integer);
+procedure TOrgChart.SetBoxHeight(AValue: Integer);
 begin
   if AValue < 16 then
   begin
@@ -890,7 +890,7 @@ begin
   end;
 end;
 
-procedure TSCOrgChart.SetBoxWidth(AValue: Integer);
+procedure TOrgChart.SetBoxWidth(AValue: Integer);
 begin
   if AValue < 24 then
   begin
@@ -904,7 +904,7 @@ begin
   end;
 end;
 
-procedure TSCOrgChart.SetHGap(AValue: Integer);
+procedure TOrgChart.SetHGap(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -918,18 +918,18 @@ begin
   end;
 end;
 
-function TSCOrgChart.IsRootsStored: Boolean;
+function TOrgChart.IsRootsStored: Boolean;
 begin
   Result := FRoots.Count > 0;
 end;
 
-procedure TSCOrgChart.SetRoots(AValue: TSCOrgNodes);
+procedure TOrgChart.SetRoots(AValue: TOrgNodes);
 begin
   FRoots.Assign(AValue);
   Invalidate;
 end;
 
-procedure TSCOrgChart.SetVGap(AValue: Integer);
+procedure TOrgChart.SetVGap(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -943,13 +943,13 @@ begin
   end;
 end;
 
-procedure TSCOrgChart.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TOrgChart.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LBoxW: Integer;
   LBoxH: Integer;
   LLineColor: TColor;
 
-  procedure PaintNodes(ANodes: TSCOrgNodes);
+  procedure PaintNodes(ANodes: TOrgNodes);
   begin
     for var I := 0 to ANodes.Count - 1 do
     begin
@@ -1055,13 +1055,13 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCOrgChart — ISCAccessible'}
+{$REGION 'TOrgChart — ISCAccessible'}
 
-function TSCOrgChart.NodeById(AId: Integer): TSCOrgNode;
+function TOrgChart.NodeById(AId: Integer): TOrgNode;
 var
   LSeen: Integer;
 
-  function Walk(ANodes: TSCOrgNodes): TSCOrgNode;
+  function Walk(ANodes: TOrgNodes): TOrgNode;
   begin
     Result := nil;
 
@@ -1092,12 +1092,12 @@ begin
   Result := Walk(FRoots);
 end;
 
-function TSCOrgChart.UIARole: TSCUIARole;
+function TOrgChart.UIARole: TSCUIARole;
 begin
   Result := urTree;
 end;
 
-function TSCOrgChart.UIAName: string;
+function TOrgChart.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -1106,54 +1106,54 @@ begin
   end;
 end;
 
-function TSCOrgChart.UIAValue: string;
+function TOrgChart.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCOrgChart.UIAPatterns: TSCUIAPatterns;
+function TOrgChart.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upSelection, upScroll];
 end;
 
-function TSCOrgChart.UIAEnabled: Boolean;
+function TOrgChart.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCOrgChart.UIAInvoke;
+procedure TOrgChart.UIAInvoke;
 begin
   // 트리 루트는 Invoke 대상이 아니다.
 end;
 
-function TSCOrgChart.UIAToggleState: TSCUIAToggle;
+function TOrgChart.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCOrgChart.UIAToggle;
+procedure TOrgChart.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCOrgChart.UIAReadOnly: Boolean;
+function TOrgChart.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCOrgChart.UIASetValue(const AValue: string);
+procedure TOrgChart.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCOrgChart.UIAElements: TSCUIAElements;
+function TOrgChart.UIAElements: TSCUIAElements;
 var
   LBoxW: Integer;
   LBoxH: Integer;
   LNextId: Integer;
   LResult: TSCUIAElements;
 
-  procedure Walk(ANodes: TSCOrgNodes; AParentId, ALevel: Integer);
+  procedure Walk(ANodes: TOrgNodes; AParentId, ALevel: Integer);
   begin
     for var I := 0 to ANodes.Count - 1 do
     begin
@@ -1210,7 +1210,7 @@ begin
   Result := LResult;
 end;
 
-procedure TSCOrgChart.UIAElementInvoke(const AId: Integer);
+procedure TOrgChart.UIAElementInvoke(const AId: Integer);
 begin
   var LNode := NodeById(AId);
   if LNode = nil then
@@ -1227,7 +1227,7 @@ begin
   end;
 end;
 
-procedure TSCOrgChart.UIAElementSelect(const AId: Integer);
+procedure TOrgChart.UIAElementSelect(const AId: Integer);
 begin
   var LNode := NodeById(AId);
   if LNode = nil then
@@ -1239,42 +1239,42 @@ begin
   Invalidate;
 end;
 
-procedure TSCOrgChart.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TOrgChart.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 조직도는 접었다 펴는 기능이 없다(전부 펼친 채로 그린다).
 end;
 
-function TSCOrgChart.UIASelected: Boolean;
+function TOrgChart.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCOrgChart.UIASelectSelf;
+procedure TOrgChart.UIASelectSelf;
 begin
   // no-op.
 end;
 
-procedure TSCOrgChart.UIAElementToggle(const AId: Integer);
+procedure TOrgChart.UIAElementToggle(const AId: Integer);
 begin
   // 상자는 체크 상태가 없다.
 end;
 
-function TSCOrgChart.UIARange: TSCUIARange;
+function TOrgChart.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCOrgChart.UIARangeSetValue(const AValue: Double);
+procedure TOrgChart.UIARangeSetValue(const AValue: Double);
 begin
   // no-op.
 end;
 
-function TSCOrgChart.UIAExpanded: Boolean;
+function TOrgChart.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCOrgChart.UIAExpandSelf(const AExpand: Boolean);
+procedure TOrgChart.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

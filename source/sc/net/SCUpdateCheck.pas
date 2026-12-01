@@ -29,7 +29,7 @@ type
     Assets: TArray<TSCUpdateAsset>; { 다운로드 가능 자산 목록 (Phase 1) }
   end;
 
-  TSCDownloadProgress = reference to procedure(ABytesReceived, ATotalBytes: Int64);
+  TDownloadProgress = reference to procedure(ABytesReceived, ATotalBytes: Int64);
 
   /// <summary>GitHub 릴리스로 업데이트 여부를 확인하고 자산을 내려받는다.</summary>
   TSCUpdateCheck = class
@@ -112,7 +112,7 @@ type
     ///   AAsset.DownloadUrl 에서 받아 ADestPath 에 저장. AOnProgress 가 nil 이 아니면
     ///   진행률 콜백 호출. 완료 시 True, 실패 시 False + AErrorMsg.
     /// </summary>
-    class function DownloadAsset(const AAsset: TSCUpdateAsset; const ADestPath: string; AOnProgress: TSCDownloadProgress; out AErrorMsg: string): Boolean; static;
+    class function DownloadAsset(const AAsset: TSCUpdateAsset; const ADestPath: string; AOnProgress: TDownloadProgress; out AErrorMsg: string): Boolean; static;
 
     /// <summary>
     ///   다운로드 받은 파일의 SHA256 hex digest 를 계산.
@@ -129,7 +129,7 @@ type
     ///   다운로드 + SHA256 비교 + (성공 시) silent 설치. 한 번에 처리.
     ///   AExpectedSha256 가 빈 문자열이면 검증 skip.
     /// </summary>
-    class function DownloadVerifyAndLaunch(const AAsset: TSCUpdateAsset; const AExpectedSha256, ADestPath: string; AOnProgress: TSCDownloadProgress; out AErrorMsg: string): Boolean; static;
+    class function DownloadVerifyAndLaunch(const AAsset: TSCUpdateAsset; const AExpectedSha256, ADestPath: string; AOnProgress: TDownloadProgress; out AErrorMsg: string): Boolean; static;
 
     /// <summary>
     ///   다운로드 받은 인스톨러를 silent 모드로 실행 후 현재 프로세스 종료.
@@ -684,10 +684,10 @@ end;
 
 {$REGION 'TSCUpdateCheck'}
 class function TSCUpdateCheck.DownloadAsset(const AAsset: TSCUpdateAsset;
-  const ADestPath: string; AOnProgress: TSCDownloadProgress;
+  const ADestPath: string; AOnProgress: TDownloadProgress;
   out AErrorMsg: string): Boolean;
 var
-  LProgress: TSCDownloadProgress;   // 클로저가 캡처하므로 var 블록에 둔다
+  LProgress: TDownloadProgress;   // 클로저가 캡처하므로 var 블록에 둔다
 begin
   LProgress := AOnProgress;
   Result := False;
@@ -831,7 +831,7 @@ end;
 class function TSCUpdateCheck.DownloadVerifyAndLaunch(
   const AAsset: TSCUpdateAsset;
   const AExpectedSha256, ADestPath: string;
-  AOnProgress: TSCDownloadProgress;
+  AOnProgress: TDownloadProgress;
   out AErrorMsg: string): Boolean;
 var
   LActual: string;

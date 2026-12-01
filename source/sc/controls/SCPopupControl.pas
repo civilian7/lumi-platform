@@ -23,11 +23,11 @@ type
   /// <summary>
   ///   범용 팝업 윈도우. 자식 컨트롤을 호스팅하고, 외부 클릭 시 자동으로 닫힙니다.
   /// </summary>
-  TSCPopupControl = class(TCustomForm, ISCAccessible)
+  TPopupControl = class(TCustomForm, ISCAccessible)
   strict private
-    // UIA 루트 프로바이더 — TSCPopupControl 은 TSCCustomControl 이 아닌 TCustomForm 직접
+    // UIA 루트 프로바이더 — TPopupControl 은 TSCCustomControl 이 아닌 TCustomForm 직접
     // 상속이라 TSCCustomControl.WMGetObject 자동 인프라가 없다. SCBase.TSCCustomControl /
-    // SCBar.Popup(TSCPopupWindow) 와 동일한 WM_GETOBJECT 처리 + 수명관리 패턴을 복제한다.
+    // SCBar.Popup(TPopupWindow) 와 동일한 WM_GETOBJECT 처리 + 수명관리 패턴을 복제한다.
     // 호스팅하는 콘텐츠 컨트롤(자체 HWND)은 자식 윈도우로 UIA 트리에 자동 노출되므로,
     // 이 루트는 팝업 창 자체를 urPane 으로 최소 노출한다(자식 요소는 콘텐츠가 담당).
     // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TSCUIAHost 가 전담한다.
@@ -126,7 +126,7 @@ var
   ///   주의: 앱 코드에서 쓰지 않는다. 모달 루프·포그라운드 가져오기를 건너뛰므로 시험 프로세스가 사용자의 화면과
   ///   입력을 빼앗지 않고, 끝나지 않는 루프에 갇히지도 않는다.
   /// </remarks>
-  SCPopupDriver: TProc<TSCPopupControl>;
+  SCPopupDriver: TProc<TPopupControl>;
 
 implementation
 
@@ -135,7 +135,7 @@ implementation
 var
   GPopupControlCount: Integer = 0;
   { 지금 ShowAt 루프를 돌고 있는 팝업들 — 연 차례대로. }
-  GOpenPopups: TArray<TSCPopupControl>;
+  GOpenPopups: TArray<TPopupControl>;
 
 function HasActivePopupControl: Boolean;
 begin
@@ -162,12 +162,12 @@ begin
   end;
 end;
 
-procedure RegisterOpenPopup(APopup: TSCPopupControl);
+procedure RegisterOpenPopup(APopup: TPopupControl);
 begin
   GOpenPopups := GOpenPopups + [APopup];
 end;
 
-procedure UnregisterOpenPopup(APopup: TSCPopupControl);
+procedure UnregisterOpenPopup(APopup: TPopupControl);
 begin
   for var I := High(GOpenPopups) downto 0 do
   begin
@@ -180,9 +180,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCPopupControl'}
+{$REGION 'TPopupControl'}
 
-constructor TSCPopupControl.CreatePopup(AContent: TWinControl);
+constructor TPopupControl.CreatePopup(AContent: TWinControl);
 begin
   inherited CreateNew(nil);
 
@@ -217,7 +217,7 @@ begin
   end;
 end;
 
-destructor TSCPopupControl.Destroy;
+destructor TPopupControl.Destroy;
 begin
   { 주의: 루프 도중 파괴돼도 목록에 죽은 참조가 남지 않게. }
   UnregisterOpenPopup(Self);
@@ -229,7 +229,7 @@ begin
   inherited;
 end;
 
-procedure TSCPopupControl.WMGetObject(var AMessage: TMessage);
+procedure TPopupControl.WMGetObject(var AMessage: TMessage);
 begin
   // 소멸 중 가드·루트 판별·프로바이더 생성은 전부 TSCUIAHost 안에 있다.
   if not FUIAHost.HandleGetObject(Self, AMessage) then
@@ -238,19 +238,19 @@ begin
   end;
 end;
 
-procedure TSCPopupControl.ClosePopup;
+procedure TPopupControl.ClosePopup;
 begin
   FClosing := True;
 end;
 
-procedure TSCPopupControl.CreateParams(var AParams: TCreateParams);
+procedure TPopupControl.CreateParams(var AParams: TCreateParams);
 begin
   inherited;
   AParams.Style := WS_POPUP;
   AParams.ExStyle := WS_EX_TOOLWINDOW or WS_EX_TOPMOST;
 end;
 
-procedure TSCPopupControl.ShowAt(AX, AY: Integer);
+procedure TPopupControl.ShowAt(AX, AY: Integer);
 begin
   var LMonitor := Screen.MonitorFromPoint(Point(AX, AY));
 
@@ -347,7 +347,7 @@ begin
   end;
 end;
 
-procedure TSCPopupControl.SetFocus;
+procedure TPopupControl.SetFocus;
 begin
   if not SCCanTakeFocus(Self) then
   begin
@@ -362,7 +362,7 @@ end;
   주의: 단, 지금 포그라운드가 <b>다른 프로세스</b>면 돌려주지 않는다 — 사용자가 다른 앱을
   클릭해서 이 팝업이 닫힌 경우이고, 거기서 활성화를 빼앗아 오면 남의 창을 가로채는
   꼴이 된다. }
-procedure TSCPopupControl.RestoreForeground(APrevWnd: HWND);
+procedure TPopupControl.RestoreForeground(APrevWnd: HWND);
 begin
   if (APrevWnd = 0) or not IsWindow(APrevWnd) then
   begin
@@ -389,7 +389,7 @@ begin
   SetForegroundWindow(APrevWnd);
 end;
 
-procedure TSCPopupControl.CMDialogKey(var AMsg: TCMDialogKey);
+procedure TPopupControl.CMDialogKey(var AMsg: TCMDialogKey);
 begin
   // ESC 키 → 팝업 닫기. 모든 팝업 종류(달력·콤보 등)에 공통 적용
   if AMsg.CharCode = VK_ESCAPE then
@@ -402,7 +402,7 @@ begin
   inherited;
 end;
 
-procedure TSCPopupControl.WMActivate(var AMsg: TWMActivate);
+procedure TPopupControl.WMActivate(var AMsg: TWMActivate);
 begin
   inherited;
 
@@ -413,12 +413,12 @@ end;
 { ---- ISCAccessible — 팝업 호스트 루트(urPane). 호스팅하는 콘텐츠 컨트롤이 자체 HWND 로
   UIA 트리에 자식으로 자동 노출되므로, 루트는 팝업 창 자체만 최소 노출한다(내부 요소 없음). }
 
-function TSCPopupControl.UIARole: TSCUIARole;
+function TPopupControl.UIARole: TSCUIARole;
 begin
   Result := urPane;
 end;
 
-function TSCPopupControl.UIAName: string;
+function TPopupControl.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -427,99 +427,99 @@ begin
   end;
 end;
 
-function TSCPopupControl.UIAValue: string;
+function TPopupControl.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCPopupControl.UIAPatterns: TSCUIAPatterns;
+function TPopupControl.UIAPatterns: TSCUIAPatterns;
 begin
   // 팝업 호스트 루트는 패턴 없음(콘텐츠 컨트롤이 자체 패턴을 노출).
   Result := [];
 end;
 
-function TSCPopupControl.UIAEnabled: Boolean;
+function TPopupControl.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCPopupControl.UIAInvoke;
+procedure TPopupControl.UIAInvoke;
 begin
   // no-op.
 end;
 
-function TSCPopupControl.UIAToggleState: TSCUIAToggle;
+function TPopupControl.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCPopupControl.UIAToggle;
+procedure TPopupControl.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCPopupControl.UIAReadOnly: Boolean;
+function TPopupControl.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCPopupControl.UIASetValue(const AValue: string);
+procedure TPopupControl.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCPopupControl.UIAElements: TSCUIAElements;
+function TPopupControl.UIAElements: TSCUIAElements;
 begin
   // 콘텐츠는 자식 컨트롤(자체 HWND)이 노출 — 루트는 내부 요소 없음.
   Result := nil;
 end;
 
-procedure TSCPopupControl.UIAElementInvoke(const AId: Integer);
+procedure TPopupControl.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCPopupControl.UIAElementSelect(const AId: Integer);
+procedure TPopupControl.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCPopupControl.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TPopupControl.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // no-op.
 end;
 
-function TSCPopupControl.UIASelected: Boolean;
+function TPopupControl.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCPopupControl.UIASelectSelf;
+procedure TPopupControl.UIASelectSelf;
 begin
   // no-op.
 end;
 
-procedure TSCPopupControl.UIAElementToggle(const AId: Integer);
+procedure TPopupControl.UIAElementToggle(const AId: Integer);
 begin
   // no-op.
 end;
 
-function TSCPopupControl.UIARange: TSCUIARange;
+function TPopupControl.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCPopupControl.UIARangeSetValue(const AValue: Double);
+procedure TPopupControl.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원(no-op).
 end;
 
-function TSCPopupControl.UIAExpanded: Boolean;
+function TPopupControl.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCPopupControl.UIAExpandSelf(const AExpand: Boolean);
+procedure TPopupControl.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

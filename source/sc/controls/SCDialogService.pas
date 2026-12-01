@@ -24,7 +24,7 @@ uses
 
 type
   /// <summary>표준 대화상자 진입점(전부 class function).</summary>
-  TSCDialogService = class
+  TDialogService = class
   public
     /// <summary>파일 하나를 고릅니다.</summary>
     /// <param name="AFileName">들어올 때는 처음 보일 이름(빈 문자열 가능), 나갈 때는 고른 경로.</param>
@@ -84,11 +84,11 @@ type
     /// <param name="AHasSelection">선택 영역이 있는지. False 면 '선택 영역' 을 고를 수 없습니다.</param>
     /// <returns>사용자가 고른 값. 인쇄를 눌렀으면 <c>Confirmed = True</c>.</returns>
     class function Print(AMaxPage: Integer = 0;
-      AHasSelection: Boolean = False): TSCPrintResult; static;
+      AHasSelection: Boolean = False): TPrintResult; static;
 
     /// <summary>프린터 설정을 받습니다(자체 구현).</summary>
     /// <returns>사용자가 적용했으면 Confirmed=True 인 설정값.</returns>
-    class function PrinterSetup: TSCPrinterSetupResult; static;
+    class function PrinterSetup: TPrinterSetupResult; static;
   end;
 
 implementation
@@ -116,7 +116,7 @@ begin
   Result := SLangDef('dialog.filter.all', '모든 파일') + ' (*.*)|*.*';
 end;
 
-class function TSCDialogService.OpenFile(var AFileName: string; const AFilter: string;
+class function TDialogService.OpenFile(var AFileName: string; const AFilter: string;
   const ADefaultExt: string; const ATitle: string; const AInitialDir: string;
   const AFilterIndex: Integer): Boolean;
 begin
@@ -146,7 +146,7 @@ begin
   end;
 end;
 
-class function TSCDialogService.OpenFiles(out AFileNames: TArray<string>;
+class function TDialogService.OpenFiles(out AFileNames: TArray<string>;
   const AFilter: string; const ATitle: string; const AInitialDir: string): Boolean;
 begin
   AFileNames := nil;
@@ -175,7 +175,7 @@ begin
   end;
 end;
 
-class function TSCDialogService.SaveFile(var AFileName: string; const AFilter: string;
+class function TDialogService.SaveFile(var AFileName: string; const AFilter: string;
   const ADefaultExt: string; const ATitle: string; const AInitialDir: string;
   const AFilterIndex: Integer): Boolean;
 begin
@@ -206,35 +206,35 @@ begin
   end;
 end;
 
-class function TSCDialogService.SelectColor(var AColor: TColor): Boolean;
+class function TDialogService.SelectColor(var AColor: TColor): Boolean;
 begin
-  Result := TSCColorDialog.Execute(AColor);
+  Result := TColorDialog.Execute(AColor);
 end;
 
-class function TSCDialogService.SelectColor(var AColor: TColor;
+class function TDialogService.SelectColor(var AColor: TColor;
   var ACustom: TArray<TColor>): Boolean;
 begin
-  Result := TSCColorDialog.Execute(AColor, ACustom);
+  Result := TColorDialog.Execute(AColor, ACustom);
 end;
 
-class function TSCDialogService.SelectFont(AFont: TFont): Boolean;
+class function TDialogService.SelectFont(AFont: TFont): Boolean;
 begin
   if AFont = nil then
   begin
     Exit(False);
   end;
 
-  Result := SCFontDialog.TSCFontDialog.Execute(AFont);
+  Result := SCFontDialog.TFontDialog.Execute(AFont);
 end;
 
-class function TSCDialogService.Print(AMaxPage: Integer; AHasSelection: Boolean): TSCPrintResult;
+class function TDialogService.Print(AMaxPage: Integer; AHasSelection: Boolean): TPrintResult;
 begin
-  Result := TSCPrintDialog.Execute(AMaxPage, AHasSelection);
+  Result := TPrintDialog.Execute(AMaxPage, AHasSelection);
 end;
 
-class function TSCDialogService.PrinterSetup: TSCPrinterSetupResult;
+class function TDialogService.PrinterSetup: TPrinterSetupResult;
 begin
-  Result := TSCPrinterSetupDialog.Execute;
+  Result := TPrinterSetupDialog.Execute;
 end;
 
 end.

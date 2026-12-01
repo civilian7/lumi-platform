@@ -10,7 +10,7 @@
 ///   주의: 스레드 안전합니다. 저장소 자체는 UI 전용이지만, 백그라운드 작업이 검색을 기록하는
 ///   경우가 흔해 내부 락으로 보호합니다.
 ///
-///   주의: 영속화는 <b>선택</b>입니다. <see cref="TSCSearchHistory.FileName"/> 을 지정하면
+///   주의: 영속화는 <b>선택</b>입니다. <see cref="TSearchHistory.FileName"/> 을 지정하면
 ///   변경 시마다 저장하고, 지정하지 않으면 프로세스 수명 동안만 유지됩니다.
 /// </remarks>
 unit SCSearchHistory;
@@ -33,9 +33,9 @@ type
   /// <summary>
   ///   Id 별 검색어 히스토리를 보관하는 전역 저장소. <see cref="Instance"/> 로 접근합니다.
   /// </summary>
-  TSCSearchHistory = class
+  TSearchHistory = class
   strict private
-    class var FInstance: TSCSearchHistory;
+    class var FInstance: TSearchHistory;
     class constructor Create;
     class destructor Destroy;
   private
@@ -55,7 +55,7 @@ type
     destructor Destroy; override;
 
     /// <summary>전역 인스턴스. 최초 접근 시 생성되고 프로세스 종료 시 해제됩니다.</summary>
-    class property Instance: TSCSearchHistory read FInstance;
+    class property Instance: TSearchHistory read FInstance;
 
     /// <summary>
     ///   검색어를 기록합니다. 이미 있으면 <b>맨 앞으로 올립니다</b>(최근 사용 순).
@@ -121,18 +121,18 @@ uses
   SCAtomicFile;
 {$ENDREGION}
 
-{$REGION 'TSCSearchHistory'}
-class constructor TSCSearchHistory.Create;
+{$REGION 'TSearchHistory'}
+class constructor TSearchHistory.Create;
 begin
-  FInstance := TSCSearchHistory.Create;
+  FInstance := TSearchHistory.Create;
 end;
 
-class destructor TSCSearchHistory.Destroy;
+class destructor TSearchHistory.Destroy;
 begin
   FreeAndNil(FInstance);
 end;
 
-constructor TSCSearchHistory.Create;
+constructor TSearchHistory.Create;
 begin
   inherited Create;
 
@@ -142,7 +142,7 @@ begin
   FMaxItems := SC_SEARCH_HISTORY_MAX;
 end;
 
-destructor TSCSearchHistory.Destroy;
+destructor TSearchHistory.Destroy;
 begin
   FreeAndNil(FMap);
   FreeAndNil(FSaveLock);
@@ -151,7 +151,7 @@ begin
   inherited;
 end;
 
-procedure TSCSearchHistory.Add(const AId, AText: string);
+procedure TSearchHistory.Add(const AId, AText: string);
 begin
   { 주의: 줄바꿈·탭은 공백으로 바꾼다 — 파일이 「Id 탭 글」 한 줄씩이라, 여러 줄을 붙여 넣은 검색어는 다시 읽을 때
     첫 줄만 남고 나머지가 버려졌다. }
@@ -194,7 +194,7 @@ begin
   SaveIfNeeded;
 end;
 
-procedure TSCSearchHistory.Clear(const AId: string);
+procedure TSearchHistory.Clear(const AId: string);
 begin
   FLock.Enter;
   try
@@ -210,7 +210,7 @@ begin
   SaveIfNeeded;
 end;
 
-procedure TSCSearchHistory.ClearAll;
+procedure TSearchHistory.ClearAll;
 begin
   FLock.Enter;
   try
@@ -222,7 +222,7 @@ begin
   SaveIfNeeded;
 end;
 
-function TSCSearchHistory.EnsureList(const AId: string): TStringList;
+function TSearchHistory.EnsureList(const AId: string): TStringList;
 begin
   // 호출측이 락을 잡은 상태여야 한다.
   if not FMap.TryGetValue(AId, Result) then
@@ -233,7 +233,7 @@ begin
   end;
 end;
 
-function TSCSearchHistory.Items(const AId: string): TArray<string>;
+function TSearchHistory.Items(const AId: string): TArray<string>;
 begin
   FLock.Enter;
   try
@@ -253,7 +253,7 @@ begin
   end;
 end;
 
-procedure TSCSearchHistory.LoadFromFile(const AFileName: string);
+procedure TSearchHistory.LoadFromFile(const AFileName: string);
 begin
   if not TFile.Exists(AFileName) then
   begin
@@ -298,7 +298,7 @@ begin
   end;
 end;
 
-function TSCSearchHistory.&Match(const AId, APrefix: string; AMax: Integer): TArray<string>;
+function TSearchHistory.&Match(const AId, APrefix: string; AMax: Integer): TArray<string>;
 begin
   Result := nil;
 
@@ -325,7 +325,7 @@ begin
   end;
 end;
 
-function TSCSearchHistory.Remove(const AId, AText: string): Boolean;
+function TSearchHistory.Remove(const AId, AText: string): Boolean;
 begin
   Result := False;
 
@@ -355,7 +355,7 @@ begin
   end;
 end;
 
-procedure TSCSearchHistory.SaveIfNeeded;
+procedure TSearchHistory.SaveIfNeeded;
 begin
   { 주의: 쓰기는 FSaveLock 안에서 한다 — Add 는 작업 스레드에서도 불리는데, 둘이 같은 파일을 동시에 쓰면 하나가
     「파일 사용 중」으로 실패해 아래 처리로 저장이 세션 내내 꺼졌고, 늦게 끝난 옛 스냅숏이 새 항목을 덮었다. }
@@ -383,7 +383,7 @@ begin
   end;
 end;
 
-procedure TSCSearchHistory.SaveToFile(const AFileName: string);
+procedure TSearchHistory.SaveToFile(const AFileName: string);
 begin
   var LLines := TStringList.Create;
   try
@@ -407,7 +407,7 @@ begin
   end;
 end;
 
-procedure TSCSearchHistory.SetFileName(const AValue: string);
+procedure TSearchHistory.SetFileName(const AValue: string);
 begin
   if FFileName = AValue then
   begin
@@ -481,7 +481,7 @@ begin
   SaveIfNeeded;
 end;
 
-procedure TSCSearchHistory.SetMaxItems(const AValue: Integer);
+procedure TSearchHistory.SetMaxItems(const AValue: Integer);
 begin
   var LValue := AValue;
   if LValue < 1 then

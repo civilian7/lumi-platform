@@ -12,7 +12,7 @@
 ///   <para>주의: <b><c>TPenStyle</c>·<c>TBrushStyle</c>·<c>TPenMode</c> 는 RTL 에 없다</b> —
 ///   <c>Vcl.Graphics</c> 가 원본이다. 그래서 이 유닛은 그것을 물지만, <b>소비자는 풀어
 ///   준다</b>. 의존이 사라진 것이 아니라 한 곳으로 모인 것이다. 그 셋을 진짜로 걷어내려면
-///   <c>SCCanvas</c> 의 <c>TSCStrokeStyle</c> 로 갈아타야 하고, 그건 별건이다.</para>
+///   <c>SCCanvas</c> 의 <c>TStrokeStyle</c> 로 갈아타야 하고, 그건 별건이다.</para>
 ///
 ///   <para>여기에는 <b>별칭만</b> 둔다. 값도 동작도 원본 그대로이며, 새 타입을 만들지
 ///   않으므로 <c>.dfm</c> 스트리밍과 Object Inspector 가 그대로 산다.</para>

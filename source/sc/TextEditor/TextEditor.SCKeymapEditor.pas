@@ -38,12 +38,12 @@ type
   private
     FBtnClear: TSCButton;
     FBtnReset: TSCButton;
-    FCapture: TSCKeyCaptureEdit;
+    FCapture: TKeyCaptureEdit;
     FConflict: TSCLabel;
     { 목록을 다시 채우는 중 — 그때 온 선택 통지로 입력 칸을 건드리지 않는다. }
     FFilling: Boolean;
     FKeymapName: string;
-    FList: TSCListView;
+    FList: TListView;
     FLocal: TDictionary<Integer, string>;
     { 목록 항목 → 명령 값. 묶음 머리 줄은 항목이 아니므로 항목 인덱스와 1:1 이다. }
     FRowIds: TList<Integer>;
@@ -150,20 +150,20 @@ begin
   FScratch := TTextEditorKeyCommands.Create(nil);
 
   { 자리는 Relayout 이 정한다 — 이 컨트롤은 받은 크기를 채우므로 여기 좌표는 뜻이 없다. }
-  FList := AddControl<TSCListView>('lvKeymapCommands', '', 0, 0, 0, 0);
+  FList := AddControl<TListView>('lvKeymapCommands', '', 0, 0, 0, 0);
   FList.HeaderSort := False;
   // 표는 탭 바탕 위에 바로 놓인다 — 테두리가 없으면 어디까지가 표인지(스크롤되는 영역) 보이지 않는다.
   FList.Border.Visible := True;
   FList.OnSelect := DoListSelect;
-  { 주의: 열 폭은 96DPI 논리값이다 — TSCListView 가 그릴 때 스스로 올린다. 실제 폭은 Relayout. }
+  { 주의: 열 폭은 96DPI 논리값이다 — TListView 가 그릴 때 스스로 올린다. 실제 폭은 Relayout. }
   FList.Columns.Add(SRes(@SKmColCmd));
   FList.Columns.Add(SRes(@SKmColKeys));
   { 주의: 분류는 열이 아니라 <b>묶음 머리 줄</b>이다 — 좁은 탭에서 세 열이면 명령 이름이 잘린다.
-    TSCListView 는 묶을 값을 열에서 읽으므로 폭 0 의 열을 맨 끝에 둔다. }
+    TListView 는 묶을 값을 열에서 읽으므로 폭 0 의 열을 맨 끝에 둔다. }
   FList.Columns.Add('', 0);
   FList.GroupColumn := COL_GROUP;
 
-  FCapture := AddControl<TSCKeyCaptureEdit>('kceKeymapShortcut', '', 0, 0, 0, ROW_H);
+  FCapture := AddControl<TKeyCaptureEdit>('kceKeymapShortcut', '', 0, 0, 0, ROW_H);
   FCapture.PromptText := SRes(@SKmPrompt);
   FCapture.OnChange := DoCaptureChange;
 
@@ -374,7 +374,7 @@ end;
 
 procedure TSCEditorKeymapEditor.Relayout;
 begin
-  { 주의: 핸들이 생기기 전에는 배치하지 않는다 — <c>TSCListView</c> 는 크기를 받는 순간 핸들을
+  { 주의: 핸들이 생기기 전에는 배치하지 않는다 — <c>TListView</c> 는 크기를 받는 순간 핸들을
     요구해, 부모 창이 아직 없는 생성 직후에 부르면 「has no parent window」 로 죽는다(실측).
     핸들이 생길 때 <c>CreateWnd</c> 가 한 번 부르고, 그 뒤로는 <c>Resize</c> 가 부른다.
     조상 생성자가 크기를 정할 때도 불리므로 자식이 있는지부터 본다. }
@@ -403,7 +403,7 @@ begin
 
   { 주의: 두 열이 표 폭을 나눈다 — 고정폭이면 좁은 탭에서 단축키 열이 오른쪽 밖으로 밀려난다.
     세로 스크롤바 띠만큼은 비워 둔다(넘치면 가로 스크롤바가 생긴다). }
-  var LAvail := MulDiv(System.Math.Max(0, LW - TSCScrollBarRenderer.BarThickness(CurrentPPI)), 96, CurrentPPI);
+  var LAvail := MulDiv(System.Math.Max(0, LW - TScrollBarRenderer.BarThickness(CurrentPPI)), 96, CurrentPPI);
   var LKeys := EnsureRange(LAvail * KEYS_RATIO div 100, KEYS_MIN_W, KEYS_MAX_W);
 
   FList.Columns[0].Width := System.Math.Max(0, LAvail - LKeys);

@@ -19,19 +19,19 @@ uses
 
 type
   /// <summary>트리 노드 종류.</summary>
-  TSCFilterNodeKind = (
+  TFilterNodeKind = (
     fnkGroup,
     fnkCondition
   );
 
   /// <summary>그룹이 자식을 묶는 방식.</summary>
-  TSCFilterGroupKind = (
+  TFilterGroupKind = (
     fgkAnd,
     fgkOr
   );
 
   /// <summary>조건 연산자.</summary>
-  TSCFilterOp = (
+  TFilterOp = (
     foEqual,
     foNotEqual,
     foGreater,
@@ -55,7 +55,7 @@ type
   ///   날짜로 읽어 주면 품번 <c>3-5-2024</c> 같은 값이 날짜로 오인된다. 날짜 폴백은
   ///   <c>fckDate</c> 에서만 허용한다.
   /// </remarks>
-  TSCFilterColumnKind = (
+  TFilterColumnKind = (
     fckText,
     fckNumber,
     fckDate
@@ -63,49 +63,49 @@ type
 
   /// <summary>한 행의 지정 컬럼 값을 돌려준다(평가에 쓰는 콜백).</summary>
   /// <param name="ACol">컬럼 인덱스.</param>
-  TSCFilterValueProc = reference to function(ACol: Integer): string;
+  TFilterValueProc = reference to function(ACol: Integer): string;
   /// <summary>그 컬럼의 종류(비교 방식과 값 파싱 규칙을 가른다).</summary>
   /// <param name="ACol">컬럼 인덱스.</param>
-  TSCFilterColumnKindProc = reference to function(ACol: Integer): TSCFilterColumnKind;
+  TFilterColumnKindProc = reference to function(ACol: Integer): TFilterColumnKind;
   /// <summary>컬럼의 표시 이름(사람이 읽을 요약 문자열에 쓴다).</summary>
   /// <param name="ACol">컬럼 인덱스.</param>
-  TSCFilterColumnNameProc = reference to function(ACol: Integer): string;
+  TFilterColumnNameProc = reference to function(ACol: Integer): string;
   /// <summary>컬럼에 대한 예/아니오 판정(고를 수 있는 컬럼인지 등).</summary>
   /// <param name="ACol">컬럼 인덱스.</param>
-  TSCFilterColumnFlagProc = reference to function(ACol: Integer): Boolean;
+  TFilterColumnFlagProc = reference to function(ACol: Integer): Boolean;
 
   /// <summary>필터 조건 트리의 노드. 그룹이면 자식을 소유한다.</summary>
-  TSCFilterNode = class
+  TFilterNode = class
   private
-    FChildren: TObjectList<TSCFilterNode>;
+    FChildren: TObjectList<TFilterNode>;
     FColIndex: Integer;
-    FGroupKind: TSCFilterGroupKind;
-    FKind: TSCFilterNodeKind;
-    FOp: TSCFilterOp;
+    FGroupKind: TFilterGroupKind;
+    FKind: TFilterNodeKind;
+    FOp: TFilterOp;
     FValue1: string;
     FValue2: string;
   public
-    constructor Create(AKind: TSCFilterNodeKind);
+    constructor Create(AKind: TFilterNodeKind);
     destructor Destroy; override;
 
     /// <summary>자식 그룹을 하나 만들어 붙인다.</summary>
     /// <param name="AGroupKind">묶는 방식.</param>
     /// <returns>추가된 그룹 노드.</returns>
-    function  AddGroup(AGroupKind: TSCFilterGroupKind = fgkAnd): TSCFilterNode;
+    function  AddGroup(AGroupKind: TFilterGroupKind = fgkAnd): TFilterNode;
     /// <summary>자식 조건을 하나 만들어 붙인다.</summary>
     /// <param name="ACol">대상 컬럼.</param>
     /// <param name="AOp">연산자.</param>
     /// <returns>추가된 조건 노드.</returns>
-    function  AddCondition(ACol: Integer; AOp: TSCFilterOp = foEqual): TSCFilterNode;
+    function  AddCondition(ACol: Integer; AOp: TFilterOp = foEqual): TFilterNode;
     /// <summary>이 노드와 자식 전부를 깊은 복사한다.</summary>
-    function  Clone: TSCFilterNode;
+    function  Clone: TFilterNode;
     /// <summary>열이 옮겨졌을 때 조건들이 가리키는 열 번호를 따라 옮긴다(자식 포함).</summary>
     /// <param name="AFromIndex">옮긴 열의 원래 자리.</param>
     /// <param name="AToIndex">옮긴 열의 새 자리.</param>
     procedure MoveColumn(AFromIndex, AToIndex: Integer);
     /// <summary>다른 노드의 내용으로 덮어쓴다(자식 포함). 기존 자식은 해제된다.</summary>
     /// <param name="ASource">복사해 올 노드.</param>
-    procedure Assign(ASource: TSCFilterNode);
+    procedure Assign(ASource: TFilterNode);
     /// <summary>
     ///   이 조건이 판정에 쓸 수 있을 만큼 채워졌는지. 값이 필요한 연산자인데 값이 비어 있으면
     ///   <b>미완성</b>으로 보고 False 를 돌려줍니다. 그룹 노드는 항상 True 입니다.
@@ -139,7 +139,7 @@ type
     ///   자식 노드들. <b>그룹 노드에만 있습니다</b> — 조건 노드에서는 <c>nil</c> 이므로
     ///   <see cref="Kind"/> 를 먼저 확인해야 합니다. 소유하므로 여기서 뺀 노드는 해제됩니다.
     /// </summary>
-    property Children: TObjectList<TSCFilterNode> read FChildren;
+    property Children: TObjectList<TFilterNode> read FChildren;
     /// <summary>조건이 보는 컬럼 인덱스. 그룹 노드에서는 뜻이 없습니다.</summary>
     /// <remarks>
     ///   주의: 컬럼을 지우거나 순서를 바꿔도 이 값은 따라오지 않습니다(체크리스트·필터 행도
@@ -148,11 +148,11 @@ type
     /// </remarks>
     property ColIndex: Integer read FColIndex write FColIndex;
     /// <summary>그룹 노드가 자식을 묶는 방식(AND/OR). 조건 노드에서는 뜻이 없습니다.</summary>
-    property GroupKind: TSCFilterGroupKind read FGroupKind write FGroupKind;
+    property GroupKind: TFilterGroupKind read FGroupKind write FGroupKind;
     /// <summary>노드 종류. 생성 후에는 바뀌지 않습니다(그룹↔조건 전환은 새 노드로).</summary>
-    property Kind: TSCFilterNodeKind read FKind;
+    property Kind: TFilterNodeKind read FKind;
     /// <summary>조건의 연산자. 컬럼 종류에 맞지 않는 연산자는 평가에서 통과 처리됩니다.</summary>
-    property Op: TSCFilterOp read FOp write FOp;
+    property Op: TFilterOp read FOp write FOp;
     /// <summary>조건의 비교 값. 비어 있으면 미완성으로 보아 평가에서 빠집니다(<see cref="IsComplete"/>).</summary>
     property Value1: string read FValue1 write FValue1;
     /// <summary><c>foBetween</c> 의 두 번째 값. 그 외 연산자에서는 쓰지 않습니다.</summary>
@@ -170,18 +170,18 @@ type
 /// <param name="AGetValue">컬럼 값을 돌려주는 콜백.</param>
 /// <param name="AGetColumnKind">그 컬럼의 종류를 알려주는 콜백. nil 이면 모두 <c>fckText</c> 로 본다.</param>
 /// <returns>통과하면 True.</returns>
-function SCEvaluateFilterNode(ANode: TSCFilterNode; const AGetValue: TSCFilterValueProc;
-  const AGetColumnKind: TSCFilterColumnKindProc): Boolean;
+function SCEvaluateFilterNode(ANode: TFilterNode; const AGetValue: TFilterValueProc;
+  const AGetColumnKind: TFilterColumnKindProc): Boolean;
 
 /// <summary>트리를 JSON 문자열로 만든다.</summary>
 /// <param name="ANode">루트 노드.</param>
 /// <returns>JSON. ANode 가 nil 이면 빈 문자열.</returns>
-function SCFilterNodeToJson(ANode: TSCFilterNode): string;
+function SCFilterNodeToJson(ANode: TFilterNode): string;
 
 /// <summary>연산자를 화면에 보일 글자로 바꾼다(콤보 항목·트리 요약·필터 요약 패널이 함께 쓴다).</summary>
 /// <param name="AOp">연산자.</param>
 /// <returns>표시 문자열.</returns>
-function SCFilterOpCaption(AOp: TSCFilterOp): string;
+function SCFilterOpCaption(AOp: TFilterOp): string;
 
 /// <summary>
 ///   노드 한 줄 요약 — 그룹은 결합 방식, 조건은 "컬럼 연산자 값".
@@ -193,8 +193,8 @@ function SCFilterOpCaption(AOp: TSCFilterOp): string;
 /// <param name="ANode">요약할 노드. nil 이면 빈 문자열.</param>
 /// <param name="AGetColumnName">컬럼 이름을 돌려주는 콜백. nil 이거나 빈 문자열이면 "(컬럼 미선택)".</param>
 /// <returns>요약 문자열.</returns>
-function SCDescribeFilterNode(ANode: TSCFilterNode;
-  const AGetColumnName: TSCFilterColumnNameProc): string;
+function SCDescribeFilterNode(ANode: TFilterNode;
+  const AGetColumnName: TFilterColumnNameProc): string;
 
 /// <summary>
 ///   트리 전체를 한 줄 요약으로 만든다 — 중첩 그룹은 괄호로 묶는다.
@@ -202,8 +202,8 @@ function SCDescribeFilterNode(ANode: TSCFilterNode;
 /// <param name="ANode">루트 노드. nil 이면 빈 문자열.</param>
 /// <param name="AGetColumnName">컬럼 이름을 돌려주는 콜백.</param>
 /// <returns>요약 문자열. 조건이 하나도 없으면 빈 문자열.</returns>
-function SCDescribeFilterTree(ANode: TSCFilterNode;
-  const AGetColumnName: TSCFilterColumnNameProc): string;
+function SCDescribeFilterTree(ANode: TFilterNode;
+  const AGetColumnName: TFilterColumnNameProc): string;
 
 /// <summary>
 ///   필터 비교에 쓸 날짜를 읽는다. 날짜+시각 → 날짜 → ISO 순으로 세 번 본다.
@@ -235,7 +235,7 @@ function SCTryParseFilterNumber(const AText: string; out AValue: Double): Boolea
 /// </summary>
 /// <param name="AJson">읽을 JSON.</param>
 /// <returns>새 루트 노드(호출자가 소유). 실패하면 nil.</returns>
-function SCFilterNodeFromJson(const AJson: string): TSCFilterNode;
+function SCFilterNodeFromJson(const AJson: string): TFilterNode;
 
 resourcestring
   SGridFilterBuilderTreeNotObject = '필터 트리 JSON 최상위가 객체가 아닙니다';
@@ -254,9 +254,9 @@ uses
   SCLog;
 {$ENDREGION}
 
-{$REGION 'TSCFilterNode'}
+{$REGION 'TFilterNode'}
 
-constructor TSCFilterNode.Create(AKind: TSCFilterNodeKind);
+constructor TFilterNode.Create(AKind: TFilterNodeKind);
 begin
   inherited Create;
 
@@ -267,18 +267,18 @@ begin
 
   if AKind = fnkGroup then
   begin
-    FChildren := TObjectList<TSCFilterNode>.Create(True);
+    FChildren := TObjectList<TFilterNode>.Create(True);
   end;
 end;
 
-destructor TSCFilterNode.Destroy;
+destructor TFilterNode.Destroy;
 begin
   FreeAndNil(FChildren);
 
   inherited;
 end;
 
-function TSCFilterNode.AddGroup(AGroupKind: TSCFilterGroupKind): TSCFilterNode;
+function TFilterNode.AddGroup(AGroupKind: TFilterGroupKind): TFilterNode;
 begin
   Result := nil;
 
@@ -287,12 +287,12 @@ begin
     Exit;
   end;
 
-  Result := TSCFilterNode.Create(fnkGroup);
+  Result := TFilterNode.Create(fnkGroup);
   Result.GroupKind := AGroupKind;
   FChildren.Add(Result);
 end;
 
-function TSCFilterNode.AddCondition(ACol: Integer; AOp: TSCFilterOp): TSCFilterNode;
+function TFilterNode.AddCondition(ACol: Integer; AOp: TFilterOp): TFilterNode;
 begin
   Result := nil;
 
@@ -301,13 +301,13 @@ begin
     Exit;
   end;
 
-  Result := TSCFilterNode.Create(fnkCondition);
+  Result := TFilterNode.Create(fnkCondition);
   Result.ColIndex := ACol;
   Result.Op := AOp;
   FChildren.Add(Result);
 end;
 
-function TSCFilterNode.IsComplete: Boolean;
+function TFilterNode.IsComplete: Boolean;
 begin
   if FKind = fnkGroup then
   begin
@@ -334,7 +334,7 @@ begin
   Result := True;
 end;
 
-function TSCFilterNode.HasConditions: Boolean;
+function TFilterNode.HasConditions: Boolean;
 begin
   Result := False;
 
@@ -356,7 +356,7 @@ begin
   end;
 end;
 
-function TSCFilterNode.UsesColumn(ACol: Integer): Boolean;
+function TFilterNode.UsesColumn(ACol: Integer): Boolean;
 begin
   Result := False;
 
@@ -375,7 +375,7 @@ begin
   end;
 end;
 
-function TSCFilterNode.RemoveColumn(ACol: Integer): Boolean;
+function TFilterNode.RemoveColumn(ACol: Integer): Boolean;
 begin
   Result := False;
 
@@ -402,7 +402,7 @@ begin
   end;
 end;
 
-procedure TSCFilterNode.Assign(ASource: TSCFilterNode);
+procedure TFilterNode.Assign(ASource: TFilterNode);
 begin
   if not Assigned(ASource) then
   begin
@@ -426,7 +426,7 @@ begin
     (자기 자신이면 트리가 통째로 지워지고, 자손이면 해제된 것을 읽었다). }
   if FKind = fnkGroup then
   begin
-    var LCopies: TArray<TSCFilterNode> := nil;
+    var LCopies: TArray<TFilterNode> := nil;
     for var I := 0 to ASource.Children.Count - 1 do
     begin
       LCopies := LCopies + [ASource.Children[I].Clone];
@@ -440,7 +440,7 @@ begin
   end;
 end;
 
-procedure TSCFilterNode.MoveColumn(AFromIndex, AToIndex: Integer);
+procedure TFilterNode.MoveColumn(AFromIndex, AToIndex: Integer);
 begin
   if FKind = fnkCondition then
   begin
@@ -456,25 +456,25 @@ begin
   end;
 end;
 
-function TSCFilterNode.Clone: TSCFilterNode;
+function TFilterNode.Clone: TFilterNode;
 begin
-  Result := TSCFilterNode.Create(FKind);
+  Result := TFilterNode.Create(FKind);
   Result.Assign(Self);
 end;
 
 {$ENDREGION}
 
-function SCEvaluateFilterNode(ANode: TSCFilterNode; const AGetValue: TSCFilterValueProc;
-  const AGetColumnKind: TSCFilterColumnKindProc): Boolean;
+function SCEvaluateFilterNode(ANode: TFilterNode; const AGetValue: TFilterValueProc;
+  const AGetColumnKind: TFilterColumnKindProc): Boolean;
 
   { 주의: 중첩 파라미터 이름을 ACond 로 둔다 — ANode 로 두면 바깥 파라미터를 가려(shadow) 어느
     노드를 보고 있는지 읽는 사람이 헷갈린다. }
-  function CompareCell(ACond: TSCFilterNode): Boolean;
+  function CompareCell(ACond: TFilterNode): Boolean;
 
     { 숫자로 못 읽으면 날짜로 한 번 더 본다 — 그리드는 날짜 셀을 문자열로 들고 있다.
       셀·조건 값 양쪽이 이 함수 하나를 같이 쓰므로 규칙이 어긋날 일이 없다.
       주의: 날짜 폴백은 fckDate 에서만이다 — 숫자 컬럼까지 태우면 품번 '3-5-2024' 가 날짜로 읽힌다. }
-    function TryReadNumeric(const AInput: string; AKind: TSCFilterColumnKind;
+    function TryReadNumeric(const AInput: string; AKind: TFilterColumnKind;
       out AValue: Double): Boolean;
     begin
       { 주의: 날짜 열은 날짜로 먼저 읽는다 — 수로 먼저 읽으면 「> 2024」 가 날짜 일련번호 2024(1905년)로 읽혀 거의
@@ -747,9 +747,9 @@ begin
   Result := not LConsidered;
 end;
 
-function SCFilterNodeFromJson(const AJson: string): TSCFilterNode;
+function SCFilterNodeFromJson(const AJson: string): TFilterNode;
 
-  function ReadNode(ASource: TJsonObject): TSCFilterNode;
+  function ReadNode(ASource: TJsonObject): TFilterNode;
   begin
     Result := nil;
 
@@ -769,21 +769,21 @@ function SCFilterNodeFromJson(const AJson: string): TSCFilterNode;
 
     var LKindVal := ASource.I['kind'];
 
-    if (LKindVal < Ord(Low(TSCFilterNodeKind))) or (LKindVal > Ord(High(TSCFilterNodeKind))) then
+    if (LKindVal < Ord(Low(TFilterNodeKind))) or (LKindVal > Ord(High(TFilterNodeKind))) then
     begin
       Exit;
     end;
 
-    var LKind := TSCFilterNodeKind(LKindVal);
-    Result := TSCFilterNode.Create(LKind);
+    var LKind := TFilterNodeKind(LKindVal);
+    Result := TFilterNode.Create(LKind);
     try
       if LKind = fnkGroup then
       begin
         var LGroup := ASource.I['group'];
 
-        if (LGroup >= Ord(Low(TSCFilterGroupKind))) and (LGroup <= Ord(High(TSCFilterGroupKind))) then
+        if (LGroup >= Ord(Low(TFilterGroupKind))) and (LGroup <= Ord(High(TFilterGroupKind))) then
         begin
-          Result.GroupKind := TSCFilterGroupKind(LGroup);
+          Result.GroupKind := TFilterGroupKind(LGroup);
         end;
 
         if ASource.Contains('children') then
@@ -813,9 +813,9 @@ function SCFilterNodeFromJson(const AJson: string): TSCFilterNode;
 
       var LOp := ASource.I['op'];
 
-      if (LOp >= Ord(Low(TSCFilterOp))) and (LOp <= Ord(High(TSCFilterOp))) then
+      if (LOp >= Ord(Low(TFilterOp))) and (LOp <= Ord(High(TFilterOp))) then
       begin
-        Result.Op := TSCFilterOp(LOp);
+        Result.Op := TFilterOp(LOp);
       end;
 
       Result.Value1 := ASource.S['v1'];
@@ -920,7 +920,7 @@ begin
   Result := TryStrToDate(LText, AValue, LFmt);
 end;
 
-function SCFilterOpCaption(AOp: TSCFilterOp): string;
+function SCFilterOpCaption(AOp: TFilterOp): string;
 begin
   case AOp of
     foEqual:
@@ -982,8 +982,8 @@ begin
   end;
 end;
 
-function SCDescribeFilterNode(ANode: TSCFilterNode;
-  const AGetColumnName: TSCFilterColumnNameProc): string;
+function SCDescribeFilterNode(ANode: TFilterNode;
+  const AGetColumnName: TFilterColumnNameProc): string;
 begin
   Result := '';
 
@@ -1037,10 +1037,10 @@ begin
   end;
 end;
 
-function SCDescribeFilterTree(ANode: TSCFilterNode;
-  const AGetColumnName: TSCFilterColumnNameProc): string;
+function SCDescribeFilterTree(ANode: TFilterNode;
+  const AGetColumnName: TFilterColumnNameProc): string;
 
-  function Describe(ASource: TSCFilterNode; ATop: Boolean): string;
+  function Describe(ASource: TFilterNode; ATop: Boolean): string;
   begin
     Result := '';
 
@@ -1101,11 +1101,11 @@ begin
   Result := Describe(ANode, True);
 end;
 
-function SCFilterNodeToJson(ANode: TSCFilterNode): string;
+function SCFilterNodeToJson(ANode: TFilterNode): string;
 
   { 주의: 대상 객체를 받아 채운다 — AddObject 가 만든 객체는 배열이 소유하므로, 새로 만들어
     돌려주는 방식이면 소유권이 갈린다(SCDock.Layout.WriteNode 와 같은 모양). }
-  procedure WriteNode(ASource: TSCFilterNode; ATarget: TJsonObject);
+  procedure WriteNode(ASource: TFilterNode; ATarget: TJsonObject);
   begin
     ATarget.I['kind'] := Ord(ASource.Kind);
 

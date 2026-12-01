@@ -26,7 +26,7 @@ uses
 const
   /// <summary>
   ///   UIA Invoke 의 비동기 팔레트 오픈 트리거 메시지. ShowPalette 는 자체 모달 메시지
-  ///   루프(TSCPopupControl.ShowAt)로 팝업이 닫힐 때까지 반환하지 않으므로, UIA 패턴
+  ///   루프(TPopupControl.ShowAt)로 팝업이 닫힐 때까지 반환하지 않으므로, UIA 패턴
   ///   메서드(RunMain → TThread.Synchronize)에서 직접 호출하면 UIA 클라이언트 스레드가
   ///   hang 된다. PostMessage 로 메인 스레드에 위임하고 즉시 반환한다.
   ///   SCBar.pas 의 CM_SCUIA_EXPAND(WM_APP+219)와 동일 목적이나 다른 클래스 소속이라
@@ -36,14 +36,14 @@ const
 
 type
   /// <summary>팔레트에서 색을 골랐을 때(또는 미리 볼 때) 불리는 이벤트.</summary>
-  TSCColorSelectEvent = procedure(ASender: TObject; AColor: TColor) of object;
-  /// <summary><see cref="TSCColorSelectEvent"/> 와 같은 인자의 익명 메서드 — <see cref="SCEvent"/> 로 건다.</summary>
-  TSCColorSelectProc = reference to procedure(ASender: TObject; AColor: TColor);
+  TColorSelectEvent = procedure(ASender: TObject; AColor: TColor) of object;
+  /// <summary><see cref="TColorSelectEvent"/> 와 같은 인자의 익명 메서드 — <see cref="SCEvent"/> 로 건다.</summary>
+  TColorSelectProc = reference to procedure(ASender: TObject; AColor: TColor);
 
   /// <summary>
   ///   팝업의 색 스와치 모양.
   /// </summary>
-  TSCColorSwatchShape = (
+  TColorSwatchShape = (
     /// <summary>둥근 사각(기본, 기존 렌더).</summary>
     cssRounded,
     /// <summary>각진 사각.</summary>
@@ -56,7 +56,7 @@ type
   ///   색 견본을 격자로 늘어놓는 팔레트. 드롭다운 안에 얹거나 단독으로 씁니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCColorPalette = class(TSCCustomControl, ISCAccessible)
+  TColorPalette = class(TSCCustomControl, ISCAccessible)
   private
     FColors: TArray<TColor>;
     FCols: Integer;
@@ -65,7 +65,7 @@ type
       않아야 하고, 포커스를 잃으면 표시가 사라지는 것이 맞다. }
     FKeyIndex: Integer;
     FSelected: TColor;
-    FSwatchShape: TSCColorSwatchShape;
+    FSwatchShape: TColorSwatchShape;
     /// <summary>RGB 슬라이더가 나타내는 현재 색</summary>
     FCurrent: TColor;
     /// <summary>드래그 중인 채널 인덱스 (-1=없음, 0=R, 1=G, 2=B)</summary>
@@ -75,14 +75,14 @@ type
     /// <summary>방금 복사했음을 잠시 알리는 표시(체크 아이콘)</summary>
     FCopied: Boolean;
 
-    FOnPick: TSCColorSelectEvent;
-    FOnPreview: TSCColorSelectEvent;
+    FOnPick: TColorSelectEvent;
+    FOnPreview: TColorSelectEvent;
 
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
     procedure DrawSwatch(const ARect: TRect; AColor: TColor);
     procedure DrawSwatchOutline(const ARect: TRect; AColor: TColor; AAlpha, AWidth: Single);
     function  IndexAt(AX, AY: Integer): Integer;
-    procedure SetSwatchShape(AValue: TSCColorSwatchShape);
+    procedure SetSwatchShape(AValue: TColorSwatchShape);
     procedure RecalcSize;
     function  SwatchRect(AIndex: Integer): TRect;
     procedure WMGetDlgCode(var AMessage: TWMGetDlgCode); message WM_GETDLGCODE;
@@ -137,7 +137,7 @@ type
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
@@ -179,19 +179,19 @@ type
     /// </summary>
     property Selected: TColor read FSelected write SetSelected default clNone;
     /// <summary>스와치 모양(둥근 사각·사각·원).</summary>
-    property SwatchShape: TSCColorSwatchShape read FSwatchShape write SetSwatchShape default cssRounded;
+    property SwatchShape: TColorSwatchShape read FSwatchShape write SetSwatchShape default cssRounded;
     /// <summary>
     ///   색 선택(커밋) 시 발생합니다.
     /// </summary>
-    property OnPick: TSCColorSelectEvent read FOnPick write FOnPick;
+    property OnPick: TColorSelectEvent read FOnPick write FOnPick;
     /// <summary>
     ///   RGB 슬라이더 드래그 중 라이브 미리보기 이벤트. 팝업을 닫지 않습니다.
     /// </summary>
-    property OnPreview: TSCColorSelectEvent read FOnPreview write FOnPreview;
+    property OnPreview: TColorSelectEvent read FOnPreview write FOnPreview;
   end;
 
   /// <summary>스와치 옆에 표시할 텍스트 형식.</summary>
-  TSCColorTextMode = (
+  TColorTextMode = (
     /// <summary>알려진 색이면 이름, 아니면 헥스(기본).</summary>
     ctmAuto,
     /// <summary>항상 <c>#RRGGBB</c>.</summary>
@@ -201,7 +201,7 @@ type
   );
 
   /// <summary>클립보드에 복사할 색상 표기 형식.</summary>
-  TSCColorCopyFormat = (
+  TColorCopyFormat = (
     /// <summary>웹 표기 <c>#RRGGBB</c>.</summary>
     ccfWeb,
     /// <summary>Delphi 표기 — 알려진 색은 <c>clRed</c>, 그 외 <c>$00BBGGRR</c>.</summary>
@@ -212,13 +212,13 @@ type
   ///   현재 색을 보여 주고, 누르면 팔레트를 펼쳐 색을 고르게 하는 버튼.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCColorButton = class(TSCButtonControl, ISCAccessible)
+  TColorButton = class(TButtonControl, ISCAccessible)
   private
     FAliveFlag: PBoolean;   // ShowPalette 모달 루프 중 본체 파괴 감지용 스택 생존 플래그(nil=루프 밖)
     FColor: TColor;
     FShowText: Boolean;
-    FSwatchShape: TSCColorSwatchShape;
-    FTextMode: TSCColorTextMode;
+    FSwatchShape: TColorSwatchShape;
+    FTextMode: TColorTextMode;
     { UIA 값 변경 통지의 직전 값 — 같은 값을 되풀이해 보내지 않기 위한 기준선. }
     FUIAValueLast: string;
 
@@ -227,22 +227,22 @@ type
     function  GetColorText: string;
     procedure SetColor(AValue: TColor);
     procedure SetShowText(AValue: Boolean);
-    procedure SetSwatchShape(AValue: TSCColorSwatchShape);
-    procedure SetTextMode(AValue: TSCColorTextMode);
+    procedure SetSwatchShape(AValue: TColorSwatchShape);
+    procedure SetTextMode(AValue: TColorTextMode);
     procedure ShowPalette;
   protected
     procedure DoClick; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
     /// <summary>표시할 글자를 <b>받지 않습니다</b>.</summary>
     /// <param name="AValue">쓰이지 않습니다.</param>
-    /// <returns>항상 False — <c>AddControl</c> 이 <c>ESCControlError</c> 로 알립니다.</returns>
+    /// <returns>항상 False — <c>AddControl</c> 이 <c>EControlError</c> 로 알립니다.</returns>
     /// <remarks>
     ///   주의: 이 버튼이 그리는 글자는 <b>현재 색</b>에서 나온다(<see cref="TextMode"/>).
-    ///   그런데 조상 <c>TSCButtonControl.SetDisplayText</c> 는 가려진 <c>TControl.Caption</c> 에
+    ///   그런데 조상 <c>TButtonControl.SetDisplayText</c> 는 가려진 <c>TControl.Caption</c> 에
     ///   쓰고 <b>True 를 돌려주므로</b>, 재정의하지 않으면 <c>AddControl</c> 이 넘긴 글자가
     ///   <b>아무 데도 닿지 않은 채 성공으로</b> 보고된다.
     ///   색은 <c>Color</c> 로 준다 — <c>AddControl</c> 에는 <c>''</c> 를 넘긴다.
@@ -280,7 +280,7 @@ type
     ///   두 형식을 모두 제공하는 이유가 이것이다 — 한쪽만 주면 반대쪽에 붙여 넣을 때
     ///   빨강과 파랑이 뒤바뀐 색이 나온다.
     /// </remarks>
-    procedure CopyToClipboard(AFormat: TSCColorCopyFormat = ccfWeb);
+    procedure CopyToClipboard(AFormat: TColorCopyFormat = ccfWeb);
 
     /// <summary>현재 <see cref="TextMode"/> 에 따라 표시되는 텍스트.</summary>
     property ColorText: string read GetColorText;
@@ -303,7 +303,7 @@ type
     ///   버튼과 팝업 팔레트의 색 스와치 모양(둥근 사각·사각·원). 팝업을 열 때 그대로
     ///   전달되므로 버튼과 팔레트의 모양이 항상 같습니다.
     /// </summary>
-    property SwatchShape: TSCColorSwatchShape read FSwatchShape write SetSwatchShape default cssRounded;
+    property SwatchShape: TColorSwatchShape read FSwatchShape write SetSwatchShape default cssRounded;
     /// <summary>
     ///   텍스트 형식(기본 <c>ctmAuto</c> — 알려진 색은 이름, 그 외는 헥스).
     /// </summary>
@@ -311,7 +311,7 @@ type
     ///   주의: 기본값이 <c>ctmAuto</c> 라 <b>알려진 색은 이름으로 보인다</b>
     ///   (예: <c>#FF0000</c> → <c>Red</c>). 늘 헥스로 보이려면 <c>ctmHex</c> 로 두십시오.
     /// </remarks>
-    property TextMode: TSCColorTextMode read FTextMode write SetTextMode default ctmAuto;
+    property TextMode: TColorTextMode read FTextMode write SetTextMode default ctmAuto;
 
     /// <summary>
     ///   색상 변경 시 발생
@@ -319,11 +319,11 @@ type
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
   end;
 
-/// <summary>람다를 <see cref="TSCColorSelectEvent"/>(<c>OnPick</c>·<c>OnPreview</c>) 로 바꾼다.</summary>
+/// <summary>람다를 <see cref="TColorSelectEvent"/>(<c>OnPick</c>·<c>OnPreview</c>) 로 바꾼다.</summary>
 /// <param name="AOwner">람다를 쥔 어댑터의 주인 — 보통 팔레트 자신. 주인이 해제될 때 람다도 풀린다.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
-function SCEvent(AOwner: TComponent; const AProc: TSCColorSelectProc): TSCColorSelectEvent; overload;
+function SCEvent(AOwner: TComponent; const AProc: TColorSelectProc): TColorSelectEvent; overload;
 
 implementation
 
@@ -378,35 +378,35 @@ begin
 end;
 
 type
-  { 람다 하나를 쥐고 TSCColorSelectEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
-  TSCColorSelectAdapter = class(TComponent)
+  { 람다 하나를 쥐고 TColorSelectEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
+  TColorSelectAdapter = class(TComponent)
   public
-    Proc: TSCColorSelectProc;
+    Proc: TColorSelectProc;
     procedure Invoke(ASender: TObject; AColor: TColor);
   end;
 
-procedure TSCColorSelectAdapter.Invoke(ASender: TObject; AColor: TColor);
+procedure TColorSelectAdapter.Invoke(ASender: TObject; AColor: TColor);
 begin
   // 주의: 지역 변수로 붙잡고 부른다 — 람다가 주인을 해제해도 도는 클로저는 산다.
   var LProc := Proc;
   LProc(ASender, AColor);
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCColorSelectProc): TSCColorSelectEvent;
+function SCEvent(AOwner: TComponent; const AProc: TColorSelectProc): TColorSelectEvent;
 begin
   Result := nil;
   if Assigned(AProc) then
   begin
     SCEventCheckOwner(AOwner);
-    var LAdapter := TSCColorSelectAdapter.Create(AOwner);
+    var LAdapter := TColorSelectAdapter.Create(AOwner);
     LAdapter.Proc := AProc;
     Result := LAdapter.Invoke;
   end;
 end;
 
-{$REGION 'TSCColorPalette'}
+{$REGION 'TColorPalette'}
 
-procedure TSCColorPalette.DoPick(AColor: TColor);
+procedure TColorPalette.DoPick(AColor: TColor);
 begin
   if Assigned(FOnPick) then
   begin
@@ -414,7 +414,7 @@ begin
   end;
 end;
 
-procedure TSCColorPalette.DoPreview(AColor: TColor);
+procedure TColorPalette.DoPreview(AColor: TColor);
 begin
   if Assigned(FOnPreview) then
   begin
@@ -422,7 +422,7 @@ begin
   end;
 end;
 
-constructor TSCColorPalette.Create(AOwner: TComponent);
+constructor TColorPalette.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -439,7 +439,7 @@ begin
   RecalcSize;
 end;
 
-procedure TSCColorPalette.SetSelected(AValue: TColor);
+procedure TColorPalette.SetSelected(AValue: TColor);
 begin
   FSelected := AValue;
   if AValue <> clNone then
@@ -448,14 +448,14 @@ begin
   Invalidate;
 end;
 
-procedure TSCColorPalette.SetColors(const AColors: TArray<TColor>);
+procedure TColorPalette.SetColors(const AColors: TArray<TColor>);
 begin
   FColors := AColors;
   RecalcSize;
   Invalidate;
 end;
 
-function TSCColorPalette.SliderAreaTop: Integer;
+function TColorPalette.SliderAreaTop: Integer;
 begin
   var LRows := (Length(FColors) + FCols - 1) div FCols;
   if LRows < 1 then
@@ -464,7 +464,7 @@ begin
   Result := Sc(CPalettePad) + LRows * Sc(CSwatch) + (LRows - 1) * Sc(CSwatchGap) + Sc(CSliderGap);
 end;
 
-procedure TSCColorPalette.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TColorPalette.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
 
@@ -476,7 +476,7 @@ begin
   end;
 end;
 
-procedure TSCColorPalette.RecalcSize;
+procedure TColorPalette.RecalcSize;
 begin
   { 주의: 팔레트 치수 상수는 전부 96DPI 논리값이다 — 크기·그리기·히트 판정(SwatchRect·SliderTrackRect·
     ChannelAt)이 같은 Sc() 로 올려야 보이는 자리와 눌리는 자리가 맞는다. }
@@ -496,26 +496,26 @@ begin
   Height := LSwatchH + LSliderH;
 end;
 
-function TSCColorPalette.PreviewRowRect: TRect;
+function TColorPalette.PreviewRowRect: TRect;
 begin
   var LTop := SliderAreaTop + 3 * Sc(CSliderRowH) + 2 * Sc(CSliderRowGap) + Sc(CPreviewGap);
   Result := Rect(Sc(CPalettePad), LTop, Width - Sc(CPalettePad), LTop + Sc(CPreviewH));
 end;
 
-function TSCColorPalette.CopyButtonRect: TRect;
+function TColorPalette.CopyButtonRect: TRect;
 begin
   Result := PreviewRowRect;
   Result.Left := Result.Right - Sc(CCopyBtnW);
 end;
 
-function TSCColorPalette.CurrentHex: string;
+function TColorPalette.CurrentHex: string;
 begin
   var LRGB := ColorToRGB(FCurrent);
   Result := Format('#%.2X%.2X%.2X',
     [Integer(GetRValue(LRGB)), Integer(GetGValue(LRGB)), Integer(GetBValue(LRGB))]);
 end;
 
-procedure TSCColorPalette.CopyCurrentColor;
+procedure TColorPalette.CopyCurrentColor;
 begin
   Clipboard.AsText := CurrentHex;
 
@@ -530,7 +530,7 @@ begin
   end;
 end;
 
-procedure TSCColorPalette.WMTimer(var AMsg: TWMTimer);
+procedure TColorPalette.WMTimer(var AMsg: TWMTimer);
 begin
   if AMsg.TimerID <> CCopyTimerId then
   begin
@@ -544,7 +544,7 @@ begin
   Invalidate;
 end;
 
-function TSCColorPalette.SliderTrackRect(AChannel: Integer): TRect;
+function TColorPalette.SliderTrackRect(AChannel: Integer): TRect;
 begin
   var LTop := SliderAreaTop + AChannel * (Sc(CSliderRowH) + Sc(CSliderRowGap))
     + (Sc(CSliderRowH) - Sc(CSliderTrackH)) div 2;
@@ -553,7 +553,7 @@ begin
   Result := Rect(LLeft, LTop, LRight, LTop + Sc(CSliderTrackH));
 end;
 
-function TSCColorPalette.ChannelAt(AX, AY: Integer): Integer;
+function TColorPalette.ChannelAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
   for var C := 0 to 2 do
@@ -571,7 +571,7 @@ begin
   end;
 end;
 
-function TSCColorPalette.ChannelValueFromX(AX, ATrackLeft, ATrackRight: Integer): Integer;
+function TColorPalette.ChannelValueFromX(AX, ATrackLeft, ATrackRight: Integer): Integer;
 begin
   if ATrackRight <= ATrackLeft then
   begin
@@ -588,7 +588,7 @@ begin
   Result := LVal;
 end;
 
-function TSCColorPalette.SetChannel(AChannel, AValue: Integer): TColor;
+function TColorPalette.SetChannel(AChannel, AValue: Integer): TColor;
 var
   LRGB: COLORREF;
   LR: Byte;
@@ -607,7 +607,7 @@ begin
   Result := RGB(LR, LG, LB);
 end;
 
-procedure TSCColorPalette.SetSwatchShape(AValue: TSCColorSwatchShape);
+procedure TColorPalette.SetSwatchShape(AValue: TColorSwatchShape);
 begin
   if FSwatchShape = AValue then
   begin
@@ -620,7 +620,7 @@ end;
 
 { 주의: 스와치 채움·테두리는 여기 두 함수가 단일 출처다. 그리드·미리보기·버튼이 각자
   FillRoundRect(..., 3, ...) 를 부르고 있어 모양 프로퍼티를 넣으려면 다섯 군데를 고쳐야 했다. }
-procedure TSCColorPalette.DrawSwatch(const ARect: TRect; AColor: TColor);
+procedure TColorPalette.DrawSwatch(const ARect: TRect; AColor: TColor);
 begin
   case FSwatchShape of
     cssSquare:
@@ -640,7 +640,7 @@ begin
   end;
 end;
 
-procedure TSCColorPalette.DrawSwatchOutline(const ARect: TRect; AColor: TColor; AAlpha, AWidth: Single);
+procedure TColorPalette.DrawSwatchOutline(const ARect: TRect; AColor: TColor; AAlpha, AWidth: Single);
 begin
   case FSwatchShape of
     cssSquare:
@@ -660,7 +660,7 @@ begin
   end;
 end;
 
-function TSCColorPalette.SwatchRect(AIndex: Integer): TRect;
+function TColorPalette.SwatchRect(AIndex: Integer): TRect;
 begin
   var LCol := AIndex mod FCols;
   var LRow := AIndex div FCols;
@@ -669,7 +669,7 @@ begin
   Result := Rect(LX, LY, LX + Sc(CSwatch), LY + Sc(CSwatch));
 end;
 
-function TSCColorPalette.IndexAt(AX, AY: Integer): Integer;
+function TColorPalette.IndexAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -682,7 +682,7 @@ begin
   end;
 end;
 
-procedure TSCColorPalette.CMMouseLeave(var AMsg: TMessage);
+procedure TColorPalette.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -700,7 +700,7 @@ begin
   end;
 end;
 
-procedure TSCColorPalette.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TColorPalette.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   if AButton = mbLeft then
@@ -736,7 +736,7 @@ begin
   end;
 end;
 
-procedure TSCColorPalette.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TColorPalette.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -767,13 +767,13 @@ begin
   end;
 end;
 
-procedure TSCColorPalette.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TColorPalette.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   FDragChannel := -1;
 end;
 
-procedure TSCColorPalette.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TColorPalette.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 컨테이너 box — 스타일 Bg/BorderColor 지정 시 교체(미지정이면 기존 = 회귀 0).
     스와치/슬라이더 콘텐츠는 데이터이므로 스타일 미적용. }
@@ -943,12 +943,12 @@ begin
     LCopyIconSize, LCopyColor);
 end;
 
-function TSCColorPalette.UIARole: TSCUIARole;
+function TColorPalette.UIARole: TSCUIARole;
 begin
   Result := urList;
 end;
 
-function TSCColorPalette.UIAName: string;
+function TColorPalette.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -957,53 +957,53 @@ begin
   end;
 end;
 
-function TSCColorPalette.UIAValue: string;
+function TColorPalette.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCColorPalette.UIASelectionKey: NativeInt;
+function TColorPalette.UIASelectionKey: NativeInt;
 begin
   { 고른 색 자체가 키다(TColor 는 Integer). }
   Result := FSelected;
 end;
 
-function TSCColorPalette.UIAPatterns: TSCUIAPatterns;
+function TColorPalette.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upSelection];
 end;
 
-function TSCColorPalette.UIAEnabled: Boolean;
+function TColorPalette.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCColorPalette.UIAInvoke;
+procedure TColorPalette.UIAInvoke;
 begin
   // 팔레트 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TSCColorPalette.UIAToggleState: TSCUIAToggle;
+function TColorPalette.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCColorPalette.UIAToggle;
+procedure TColorPalette.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCColorPalette.UIAReadOnly: Boolean;
+function TColorPalette.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCColorPalette.UIASetValue(const AValue: string);
+procedure TColorPalette.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCColorPalette.UIAElements: TSCUIAElements;
+function TColorPalette.UIAElements: TSCUIAElements;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 색 스와치 그리드를 값복사 스냅샷으로 반환한다.
   SetLength(Result, Length(FColors));
@@ -1032,7 +1032,7 @@ begin
   end;
 end;
 
-procedure TSCColorPalette.UIAElementInvoke(const AId: Integer);
+procedure TColorPalette.UIAElementInvoke(const AId: Integer);
 begin
   // 항목 활성화 = 색 선택(스와치 클릭과 동일 경로).
   if (AId >= 0) and (AId < Length(FColors)) then
@@ -1041,55 +1041,55 @@ begin
   end;
 end;
 
-procedure TSCColorPalette.UIAElementSelect(const AId: Integer);
+procedure TColorPalette.UIAElementSelect(const AId: Integer);
 begin
   // 항목 선택 = 색 선택.
   UIAElementInvoke(AId);
 end;
 
-procedure TSCColorPalette.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TColorPalette.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 스와치 항목은 확장/축소 개념 없음(no-op).
 end;
 
-function TSCColorPalette.UIASelected: Boolean;
+function TColorPalette.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCColorPalette.UIASelectSelf;
+procedure TColorPalette.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCColorPalette.UIAElementToggle(const AId: Integer);
+procedure TColorPalette.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 항목 없음(no-op).
 end;
 
-function TSCColorPalette.UIARange: TSCUIARange;
+function TColorPalette.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCColorPalette.UIARangeSetValue(const AValue: Double);
+procedure TColorPalette.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원(no-op).
 end;
 
-function TSCColorPalette.UIAExpanded: Boolean;
+function TColorPalette.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCColorPalette.UIAExpandSelf(const AExpand: Boolean);
+procedure TColorPalette.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCColorButton'}
+{$REGION 'TColorButton'}
 
 { 알려진 VCL 색이면 'clRed' 같은 식별자를, 아니면 빈 문자열을 돌려준다. }
 function SCKnownColorIdent(AColor: TColor): string;
@@ -1120,7 +1120,7 @@ begin
   Result := Format('#%.2X%.2X%.2X', [GetRValue(LRGB), GetGValue(LRGB), GetBValue(LRGB)]);
 end;
 
-function TSCColorButton.GetColorText: string;
+function TColorButton.GetColorText: string;
 begin
   case FTextMode of
     ctmHex:
@@ -1146,7 +1146,7 @@ begin
   end;
 end;
 
-procedure TSCColorButton.SetTextMode(AValue: TSCColorTextMode);
+procedure TColorButton.SetTextMode(AValue: TColorTextMode);
 begin
   if FTextMode <> AValue then
   begin
@@ -1155,7 +1155,7 @@ begin
   end;
 end;
 
-procedure TSCColorButton.CopyToClipboard(AFormat: TSCColorCopyFormat);
+procedure TColorButton.CopyToClipboard(AFormat: TColorCopyFormat);
 begin
   var LText: string;
 
@@ -1172,7 +1172,7 @@ begin
   Clipboard.AsText := LText;
 end;
 
-constructor TSCColorButton.Create(AOwner: TComponent);
+constructor TColorButton.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1183,11 +1183,11 @@ begin
   Height := 28;
 end;
 
-destructor TSCColorButton.Destroy;
+destructor TColorButton.Destroy;
 begin
   { ShowPalette 모달 루프(ShowAt) 도중 소비자가 OnChange 에서 이 버튼을 담은 아이템을
     제거해 본체가 파괴되면, 스택의 생존 플래그를 꺼서 DoClick 복귀 후 freed Self
-    (FOnClick 등) 를 만지지 않도록 한다. SCButtonEdit 의 TSCDropdownEdit 패턴과 동일. }
+    (FOnClick 등) 를 만지지 않도록 한다. SCButtonEdit 의 TDropdownEdit 패턴과 동일. }
   if FAliveFlag <> nil then
   begin
     FAliveFlag^ := False;
@@ -1196,7 +1196,7 @@ begin
   inherited;
 end;
 
-procedure TSCColorButton.SetColor(AValue: TColor);
+procedure TColorButton.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -1211,7 +1211,7 @@ begin
   end;
 end;
 
-procedure TSCColorButton.SetSwatchShape(AValue: TSCColorSwatchShape);
+procedure TColorButton.SetSwatchShape(AValue: TColorSwatchShape);
 begin
   if FSwatchShape = AValue then
   begin
@@ -1222,7 +1222,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCColorButton.SetShowText(AValue: Boolean);
+procedure TColorButton.SetShowText(AValue: Boolean);
 begin
   if FShowText <> AValue then
   begin
@@ -1231,9 +1231,9 @@ begin
   end;
 end;
 
-procedure TSCColorButton.DoClick;
+procedure TColorButton.DoClick;
 begin
-  { 마우스 클릭 + Space/Enter 모두 베이스(TSCButtonControl)가 DoClick 으로 통일 디스패치.
+  { 마우스 클릭 + Space/Enter 모두 베이스(TButtonControl)가 DoClick 으로 통일 디스패치.
     ShowPalette 는 자체 모달 루프(ShowAt)를 돈다. 그 도중 OnPick → SetColor → OnChange 로
     소비자가 이 버튼을 담은 아이템을 제거하면 본체(Self)가 파괴될 수 있으므로, 복귀 후
     inherited(FOnClick 발화)가 freed Self 를 만지지 않도록 스택 생존 플래그로 보호한다.
@@ -1256,12 +1256,12 @@ begin
   end;
 end;
 
-procedure TSCColorButton.ShowPalette;
+procedure TColorButton.ShowPalette;
 var
-  LPalette: TSCColorPalette;
-  LPopup: TSCPopupControl;
+  LPalette: TColorPalette;
+  LPopup: TPopupControl;
 begin
-  LPalette := TSCColorPalette.Create(nil);
+  LPalette := TColorPalette.Create(nil);
   try
     LPalette.Selected := FColor;
     LPalette.SwatchShape := FSwatchShape;
@@ -1272,7 +1272,7 @@ begin
     //   팝업이 처음부터 그 배율·크기로 서고, 띄울 때의 맞추기는 같은 배율이라 아무것도 하지 않는다.
     LPalette.ScaleForPPI(CurrentPPI);
 
-    LPopup := TSCPopupControl.CreatePopup(LPalette);
+    LPopup := TPopupControl.CreatePopup(LPalette);
     try
       LPalette.OnPick := SCEvent(LPalette,
         procedure(ASender: TObject; AColor: TColor)
@@ -1305,13 +1305,13 @@ begin
   end;
 end;
 
-function TSCColorButton.SetDisplayText(const AValue: string): Boolean;
+function TColorButton.SetDisplayText(const AValue: string): Boolean;
 begin
   // 그리는 글자는 현재 색에서 나온다 — 조상처럼 받은 척하지 않는다.
   Result := False;
 end;
 
-procedure TSCColorButton.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TColorButton.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 둥근 모서리 바깥을 부모색으로 먼저 덮는다 — 안 덮으면 네 귀퉁이에 직전 내용이 남는다. }
   D2D.Clear(ParentBgColor);
@@ -1415,12 +1415,12 @@ begin
       SCControlRadius(-1, FCurrentPPI) + MulDiv(1, FCurrentPPI, 96), Theme('accent'), 1.5);
 end;
 
-function TSCColorButton.UIARole: TSCUIARole;
+function TColorButton.UIARole: TSCUIARole;
 begin
   Result := urButton;
 end;
 
-function TSCColorButton.UIAName: string;
+function TColorButton.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -1429,7 +1429,7 @@ begin
   end;
 end;
 
-function TSCColorButton.UIAValue: string;
+function TColorButton.UIAValue: string;
 begin
   { 주의: 화면에 보이는 텍스트와 <b>같은 값</b>을 준다(TextMode 반영).
     사용자가 'Red' 를 보고 있는데 스크린 리더가 '#FF0000' 을 읽으면 같은 화면을 다르게
@@ -1437,18 +1437,18 @@ begin
   Result := GetColorText;
 end;
 
-function TSCColorButton.UIAPatterns: TSCUIAPatterns;
+function TColorButton.UIAPatterns: TSCUIAPatterns;
 begin
   // UIAValue 가 현재 색상 hex 를 반환하므로 upValue 도 광고(읽기전용, UIAReadOnly=True).
   Result := [upInvoke, upValue];
 end;
 
-function TSCColorButton.UIAEnabled: Boolean;
+function TColorButton.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCColorButton.UIAInvoke;
+procedure TColorButton.UIAInvoke;
 begin
   // ShowPalette(DoClick 경유)는 자체 모달 루프(ShowAt)로 팝업이 닫힐 때까지 반환하지
   // 않는다. UIA 패턴 메서드는 RunMain(TThread.Synchronize) 컨텍스트에서 호출되므로
@@ -1460,7 +1460,7 @@ begin
   end;
 end;
 
-procedure TSCColorButton.CMSCUIAInvoke(var AMsg: TMessage);
+procedure TColorButton.CMSCUIAInvoke(var AMsg: TMessage);
 begin
   // UIAInvoke 가 PostMessage 로 위임한 지연 클릭(메인 스레드에서 실행).
   // ShowPalette 의 모달 루프는 메인 스레드 소유이므로 UIA 호출 스레드와 무관하다.
@@ -1470,85 +1470,85 @@ begin
   end;
 end;
 
-function TSCColorButton.UIAToggleState: TSCUIAToggle;
+function TColorButton.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCColorButton.UIAToggle;
+procedure TColorButton.UIAToggle;
 begin
   // Toggle 패턴 미지원(Invoke 로 노출) — 무동작.
 end;
 
-function TSCColorButton.UIAReadOnly: Boolean;
+function TColorButton.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCColorButton.UIASetValue(const AValue: string);
+procedure TColorButton.UIASetValue(const AValue: string);
 begin
   // upValue 는 읽기전용(UIAReadOnly=True)으로 광고 — 값 변경은 팔레트(Invoke)로만 가능, 무동작.
 end;
 
-function TSCColorButton.UIAElements: TSCUIAElements;
+function TColorButton.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCColorButton.UIAElementInvoke(const AId: Integer);
+procedure TColorButton.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCColorButton.UIAElementSelect(const AId: Integer);
+procedure TColorButton.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCColorButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TColorButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCColorButton.UIASelected: Boolean;
+function TColorButton.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCColorButton.UIASelectSelf;
+procedure TColorButton.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCColorButton.UIAElementToggle(const AId: Integer);
+procedure TColorButton.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCColorButton.UIARange: TSCUIARange;
+function TColorButton.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCColorButton.UIARangeSetValue(const AValue: Double);
+procedure TColorButton.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCColorButton.UIAExpanded: Boolean;
+function TColorButton.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCColorButton.UIAExpandSelf(const AExpand: Boolean);
+procedure TColorButton.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCColorPalette (키보드)'}
-procedure TSCColorPalette.SetKeyIndex(AIndex: Integer);
+{$REGION 'TColorPalette (키보드)'}
+procedure TColorPalette.SetKeyIndex(AIndex: Integer);
 begin
   if Length(FColors) = 0 then
   begin
@@ -1576,7 +1576,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCColorPalette.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TColorPalette.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   if Length(FColors) = 0 then
   begin
@@ -1643,14 +1643,14 @@ begin
   inherited KeyDown(AKey, AShift);
 end;
 
-procedure TSCColorPalette.DoEnter;
+procedure TColorPalette.DoEnter;
 begin
   inherited DoEnter;
 
   Invalidate;
 end;
 
-procedure TSCColorPalette.DoExit;
+procedure TColorPalette.DoExit;
 begin
   { 포커스가 없는데 표시가 남아 있으면 지금 어디에 입력이 가는지 잘못 알려 준다. }
   FKeyIndex := -1;
@@ -1659,7 +1659,7 @@ begin
   inherited DoExit;
 end;
 
-procedure TSCColorPalette.WMGetDlgCode(var AMessage: TWMGetDlgCode);
+procedure TColorPalette.WMGetDlgCode(var AMessage: TWMGetDlgCode);
 begin
   inherited;
 

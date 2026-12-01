@@ -27,10 +27,10 @@ uses
 
 type
   /// <summary>트랙(썸이 미끄러지는 홈) 모양.</summary>
-  TSCSwitchTrackShape = (
+  TSwitchTrackShape = (
     /// <summary>양 끝이 둥근 캡슐(기본).</summary>
     stsPill,
-    /// <summary>모서리를 <see cref="TSCSwitch.CornerRadius"/> 만큼 깎은 사각.</summary>
+    /// <summary>모서리를 <see cref="TSwitch.CornerRadius"/> 만큼 깎은 사각.</summary>
     stsRoundRect,
     /// <summary>각진 사각.</summary>
     stsSquare,
@@ -45,7 +45,7 @@ type
   );
 
   /// <summary>썸(손잡이) 모양.</summary>
-  TSCSwitchThumbShape = (
+  TSwitchThumbShape = (
     /// <summary>원(기본).</summary>
     sthCircle,
     /// <summary>모서리를 깎은 사각.</summary>
@@ -58,7 +58,7 @@ type
 
   /// <summary>on/off 토글 스위치. <see cref="Checked"/> 로 상태를 읽고/쓴다.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCSwitch = class(TSCCustomControl, ISCAccessible)
+  TSwitch = class(TSCCustomControl, ISCAccessible)
   strict private
     FAnim: TSCAnimHandle;
     FAnimateMs: Integer;
@@ -75,7 +75,7 @@ type
     FThumbGlyphOff: string;
     FThumbGlyphOn: string;
     FThumbMargin: Integer;
-    FThumbShape: TSCSwitchThumbShape;
+    FThumbShape: TSwitchThumbShape;
     FThumbSize: Integer;
     { 화면에 그릴 썸 위치(0=꺼짐, 1=켜짐). Checked 와 따로 두어 값이 튀지 않고 흘러간다 —
       주의: Checked 자체는 즉시 바뀌므로 읽는 쪽(UIA·앱 코드)은 영향이 없다. }
@@ -85,7 +85,7 @@ type
     FTrackGlyphOff: string;
     FTrackGlyphOn: string;
     FTrackHeight: Integer;
-    FTrackShape: TSCSwitchTrackShape;
+    FTrackShape: TSwitchTrackShape;
 
     FOnChange: TNotifyEvent;
 
@@ -94,7 +94,7 @@ type
     /// <summary>썸·트랙·아이콘 색을 프로퍼티 → 스타일 → 테마 순으로 정한다.</summary>
     procedure ResolveColors(AState: TSCStyleState; out ATrack, AThumb, AGlyph: TColor);
     /// <summary>모양에 맞는 모서리 반지름(device px). 캡슐은 높이의 절반.</summary>
-    function  ShapeRadius(AShape: TSCSwitchTrackShape; AHeight: Integer): Integer;
+    function  ShapeRadius(AShape: TSwitchTrackShape; AHeight: Integer): Integer;
     /// <summary>썸을 현재 <see cref="FThumbPos"/> 자리에 그린다.</summary>
     procedure DrawThumb(ACX, ACY, ASize: Integer; AThumb, ATrack: TColor);
     /// <summary>이름이 있으면 그 SVG 아이콘을 (ACX, ACY) 중심에 그린다.</summary>
@@ -113,14 +113,14 @@ type
     procedure SetThumbGlyphOff(const AValue: string);
     procedure SetThumbGlyphOn(const AValue: string);
     procedure SetThumbMargin(AValue: Integer);
-    procedure SetThumbShape(AValue: TSCSwitchThumbShape);
+    procedure SetThumbShape(AValue: TSwitchThumbShape);
     procedure SetThumbSize(AValue: Integer);
     procedure SetTrackColorOff(AValue: TColor);
     procedure SetTrackColorOn(AValue: TColor);
     procedure SetTrackGlyphOff(const AValue: string);
     procedure SetTrackGlyphOn(const AValue: string);
     procedure SetTrackHeight(AValue: Integer);
-    procedure SetTrackShape(AValue: TSCSwitchTrackShape);
+    procedure SetTrackShape(AValue: TSwitchTrackShape);
   protected
     /// <summary>
     ///   액션의 값을 이 컨트롤의 표시에 옮깁니다.
@@ -136,7 +136,7 @@ type
     procedure DoEnter; override;
     procedure DoExit; override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
@@ -188,9 +188,9 @@ type
     { ---- 모양 ---- }
 
     /// <summary>트랙 모양.</summary>
-    property TrackShape: TSCSwitchTrackShape read FTrackShape write SetTrackShape default stsPill;
+    property TrackShape: TSwitchTrackShape read FTrackShape write SetTrackShape default stsPill;
     /// <summary>썸 모양.</summary>
-    property ThumbShape: TSCSwitchThumbShape read FThumbShape write SetThumbShape default sthCircle;
+    property ThumbShape: TSwitchThumbShape read FThumbShape write SetThumbShape default sthCircle;
     /// <summary>
     ///   <c>stsRoundRect</c>·<c>sthRoundRect</c> 의 모서리 반지름(96DPI 논리 px). 기본 4.
     /// </summary>
@@ -278,9 +278,9 @@ const
   CKnobD      = 14;  { 노브 지름 기본값(ThumbSize 초기값) }
   CKnobMargin = 2;   { 노브와 트랙 가장자리 사이 여백 기본값(ThumbMargin 초기값) }
 
-{ TSCSwitch }
+{ TSwitch }
 
-constructor TSCSwitch.Create(AOwner: TComponent);
+constructor TSwitch.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -317,7 +317,7 @@ begin
   Cursor := crHandPoint;
 end;
 
-procedure TSCSwitch.CMMouseEnter(var AMsg: TMessage);
+procedure TSwitch.CMMouseEnter(var AMsg: TMessage);
 begin
   inherited;
 
@@ -330,7 +330,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.CMMouseLeave(var AMsg: TMessage);
+procedure TSwitch.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -341,14 +341,14 @@ begin
   end;
 end;
 
-procedure TSCSwitch.CMEnabledChanged(var AMsg: TMessage);
+procedure TSwitch.CMEnabledChanged(var AMsg: TMessage);
 begin
   inherited;
 
   Invalidate;
 end;
 
-procedure TSCSwitch.Click;
+procedure TSwitch.Click;
 begin
   if Enabled then
   begin
@@ -358,21 +358,21 @@ begin
   inherited;
 end;
 
-procedure TSCSwitch.DoEnter;
+procedure TSwitch.DoEnter;
 begin
   inherited;
 
   Invalidate;
 end;
 
-procedure TSCSwitch.DoExit;
+procedure TSwitch.DoExit;
 begin
   inherited;
 
   Invalidate;
 end;
 
-procedure TSCSwitch.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TSwitch.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -383,7 +383,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSwitch.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 상태 산정 — 비활성 > 체크 > 포커스 > 일반. }
   var LState := ssNormal;
@@ -510,7 +510,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.ResolveColors(AState: TSCStyleState; out ATrack, AThumb, AGlyph: TColor);
+procedure TSwitch.ResolveColors(AState: TSCStyleState; out ATrack, AThumb, AGlyph: TColor);
 begin
   { 트랙: OFF=border.strong(또렷한 회색), ON=accent, 비활성=border.
     주의: 프로퍼티로 지정한 색이 있으면 그쪽이 이긴다(프로퍼티 > 시트 > 테마). }
@@ -571,7 +571,7 @@ begin
   end;
 end;
 
-function TSCSwitch.ShapeRadius(AShape: TSCSwitchTrackShape; AHeight: Integer): Integer;
+function TSwitch.ShapeRadius(AShape: TSwitchTrackShape; AHeight: Integer): Integer;
 begin
   case AShape of
     stsRoundRect:
@@ -588,7 +588,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.DrawThumb(ACX, ACY, ASize: Integer; AThumb, ATrack: TColor);
+procedure TSwitch.DrawThumb(ACX, ACY, ASize: Integer; AThumb, ATrack: TColor);
 begin
   var LR := ASize div 2;
   var LBox := Rect(ACX - LR, ACY - LR, ACX - LR + ASize, ACY - LR + ASize);
@@ -629,7 +629,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.DrawGlyph(const AName: string; ACX, ACY, ASize: Integer; AColor: TColor);
+procedure TSwitch.DrawGlyph(const AName: string; ACX, ACY, ASize: Integer; AColor: TColor);
 begin
   if (AName = '') or (ASize <= 0) then
   begin
@@ -639,9 +639,9 @@ begin
   SvgIcons.Draw(AName, D2D, ACX - ASize div 2, ACY - ASize div 2, ASize, AColor);
 end;
 
-procedure TSCSwitch.StartThumbAnim;
+procedure TSwitch.StartThumbAnim;
 var
-  LSelf: TSCSwitch;
+  LSelf: TSwitch;
   LFrom: Single;
   LTo: Single;
 begin
@@ -674,7 +674,7 @@ begin
 end;
 
 
-function TSCSwitch.EffectiveTrackHeight: Integer;
+function TSwitch.EffectiveTrackHeight: Integer;
 begin
   if FTrackHeight > 0 then
   begin
@@ -692,7 +692,7 @@ begin
   Result := MulDiv(FThumbSize + FThumbMargin * 2, CurrentPPI, 96);
 end;
 
-procedure TSCSwitch.SetBorderColor(AValue: TColor);
+procedure TSwitch.SetBorderColor(AValue: TColor);
 begin
   if FBorderColor <> AValue then
   begin
@@ -701,7 +701,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.SetGlyphColor(AValue: TColor);
+procedure TSwitch.SetGlyphColor(AValue: TColor);
 begin
   if FGlyphColor <> AValue then
   begin
@@ -710,7 +710,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.SetThumbColor(AValue: TColor);
+procedure TSwitch.SetThumbColor(AValue: TColor);
 begin
   if FThumbColor <> AValue then
   begin
@@ -719,7 +719,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.SetTrackColorOff(AValue: TColor);
+procedure TSwitch.SetTrackColorOff(AValue: TColor);
 begin
   if FTrackColorOff <> AValue then
   begin
@@ -728,7 +728,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.SetTrackColorOn(AValue: TColor);
+procedure TSwitch.SetTrackColorOn(AValue: TColor);
 begin
   if FTrackColorOn <> AValue then
   begin
@@ -737,7 +737,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.SetThumbGlyphOff(const AValue: string);
+procedure TSwitch.SetThumbGlyphOff(const AValue: string);
 begin
   if FThumbGlyphOff <> AValue then
   begin
@@ -746,7 +746,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.SetThumbGlyphOn(const AValue: string);
+procedure TSwitch.SetThumbGlyphOn(const AValue: string);
 begin
   if FThumbGlyphOn <> AValue then
   begin
@@ -755,7 +755,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.SetTrackGlyphOff(const AValue: string);
+procedure TSwitch.SetTrackGlyphOff(const AValue: string);
 begin
   if FTrackGlyphOff <> AValue then
   begin
@@ -764,7 +764,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.SetTrackGlyphOn(const AValue: string);
+procedure TSwitch.SetTrackGlyphOn(const AValue: string);
 begin
   if FTrackGlyphOn <> AValue then
   begin
@@ -773,7 +773,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.SetBorderWidth(AValue: Integer);
+procedure TSwitch.SetBorderWidth(AValue: Integer);
 begin
   AValue := System.Math.Max(0, AValue);
   if FBorderWidth <> AValue then
@@ -783,7 +783,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.SetCornerRadius(AValue: Integer);
+procedure TSwitch.SetCornerRadius(AValue: Integer);
 begin
   AValue := System.Math.Max(0, AValue);
   if FCornerRadius <> AValue then
@@ -793,7 +793,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.SetThumbShape(AValue: TSCSwitchThumbShape);
+procedure TSwitch.SetThumbShape(AValue: TSwitchThumbShape);
 begin
   if FThumbShape <> AValue then
   begin
@@ -802,7 +802,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.SetTrackShape(AValue: TSCSwitchTrackShape);
+procedure TSwitch.SetTrackShape(AValue: TSwitchTrackShape);
 begin
   if FTrackShape <> AValue then
   begin
@@ -811,7 +811,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.SetThumbMargin(AValue: Integer);
+procedure TSwitch.SetThumbMargin(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -825,7 +825,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.SetThumbSize(AValue: Integer);
+procedure TSwitch.SetThumbSize(AValue: Integer);
 begin
   if AValue < 4 then
   begin
@@ -839,7 +839,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.SetTrackHeight(AValue: Integer);
+procedure TSwitch.SetTrackHeight(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -853,7 +853,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.ActionChange(Sender: TObject; CheckDefaults: Boolean);
+procedure TSwitch.ActionChange(Sender: TObject; CheckDefaults: Boolean);
 begin
   inherited;
 
@@ -864,7 +864,7 @@ begin
   end;
 end;
 
-procedure TSCSwitch.SetChecked(const AValue: Boolean);
+procedure TSwitch.SetChecked(const AValue: Boolean);
 begin
   if AValue = FChecked then
   begin
@@ -883,12 +883,12 @@ begin
   end;
 end;
 
-function TSCSwitch.UIARole: TSCUIARole;
+function TSwitch.UIARole: TSCUIARole;
 begin
   Result := urCheckBox;
 end;
 
-function TSCSwitch.UIAName: string;
+function TSwitch.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -897,27 +897,27 @@ begin
   end;
 end;
 
-function TSCSwitch.UIAValue: string;
+function TSwitch.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCSwitch.UIAPatterns: TSCUIAPatterns;
+function TSwitch.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upToggle];
 end;
 
-function TSCSwitch.UIAEnabled: Boolean;
+function TSwitch.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCSwitch.UIAInvoke;
+procedure TSwitch.UIAInvoke;
 begin
   // 스위치는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCSwitch.UIAToggleState: TSCUIAToggle;
+function TSwitch.UIAToggleState: TSCUIAToggle;
 begin
   if FChecked then
   begin
@@ -929,75 +929,75 @@ begin
   end;
 end;
 
-procedure TSCSwitch.UIAToggle;
+procedure TSwitch.UIAToggle;
 begin
   Click;
 end;
 
-function TSCSwitch.UIAReadOnly: Boolean;
+function TSwitch.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCSwitch.UIASetValue(const AValue: string);
+procedure TSwitch.UIASetValue(const AValue: string);
 begin
   // 스위치는 Value 패턴 미지원 — 무동작.
 end;
 
-function TSCSwitch.UIAElements: TSCUIAElements;
+function TSwitch.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCSwitch.UIAElementInvoke(const AId: Integer);
+procedure TSwitch.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCSwitch.UIAElementSelect(const AId: Integer);
+procedure TSwitch.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCSwitch.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TSwitch.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCSwitch.UIASelected: Boolean;
+function TSwitch.UIASelected: Boolean;
 begin
   // 선택 항목형 컨트롤 아님(토글은 Toggle 패턴으로 노출).
   Result := False;
 end;
 
-procedure TSCSwitch.UIASelectSelf;
+procedure TSwitch.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCSwitch.UIAElementToggle(const AId: Integer);
+procedure TSwitch.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCSwitch.UIARange: TSCUIARange;
+function TSwitch.UIARange: TSCUIARange;
 begin
   // 스위치는 RangeValue 패턴 미지원(Toggle 패턴만 사용) — 기본값(전부 0) 반환.
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCSwitch.UIARangeSetValue(const AValue: Double);
+procedure TSwitch.UIARangeSetValue(const AValue: Double);
 begin
   // 스위치는 RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCSwitch.UIAExpanded: Boolean;
+function TSwitch.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원(no-op).
   Result := False;
 end;
 
-procedure TSCSwitch.UIAExpandSelf(const AExpand: Boolean);
+procedure TSwitch.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

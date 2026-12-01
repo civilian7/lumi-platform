@@ -1,10 +1,10 @@
 ﻿{ 마크다운 <b>원문</b>을 다루는 코드 편집기.
 
-  주의: <b>위지윅 편집기(<c>TSCMarkdownEditor</c>)와 짝이지 그 일부가 아니다.</b> 저쪽은
+  주의: <b>위지윅 편집기(<c>TMarkdownEditor</c>)와 짝이지 그 일부가 아니다.</b> 저쪽은
   WebView2 가 그리는 페이지라 「줄과 칸」이 없고, 이쪽은 글자 격자다 — 접기·울타리 인식·
   줄 색·표 맞추기·화살표 선 그리기는 전부 격자가 있어야 뜻이 서는 일이라 이쪽에 있다.
 
-  주의: <b>서식 갈래(<c>TSCMarkdownFormat</c>)만 저쪽 것을 쓴다.</b> 같은 명령(굵게·제목·목록)이
+  주의: <b>서식 갈래(<c>TMarkdownFormat</c>)만 저쪽 것을 쓴다.</b> 같은 명령(굵게·제목·목록)이
   두 화면에서 같은 뜻이어야 하는데, 갈래를 두 벌로 두면 반드시 어긋난다.
 
   주의: <b>설정을 스스로 읽지 않는다.</b> 강조 여부와 제목 색은 <c>SyntaxHighlight</c>·
@@ -28,7 +28,7 @@ uses
     <c>SCMarkdownEditor</c> 를 들었는데, 그 유닛에는 웹 번들이 통째로 박혀 있어(2.1MB)
     <b>소스 편집기만 쓰는 프로그램까지</b> 그것을 지고 다녔다. 갈래는 여전히 위지윅과
     <b>같은 것</b>이다 — 이제 둘 다 이 유닛을 본다. }
-  SCMarkdownTypes;                { TSCMarkdownFormat — 위지윅과 <b>같은</b> 서식 갈래 }
+  SCMarkdownTypes;                { TMarkdownFormat — 위지윅과 <b>같은</b> 서식 갈래 }
 {$ENDREGION}
 
 const
@@ -144,7 +144,7 @@ type
     ///   주의: 인라인 표식(굵게·기울임·취소선·코드)은 <b>토글</b>이다 — 이미 감싸여 있으면 벗긴다.
     ///   주의: 제목은 같은 단계를 다시 주면 본문으로 돌아간다(위지윅 쪽 토글과 같은 규칙).
     /// </remarks>
-    function  ApplyFormat(AFormat: TSCMarkdownFormat): Boolean;
+    function  ApplyFormat(AFormat: TMarkdownFormat): Boolean;
     /// <summary>지금 자리에서 <see cref="AlignBoxTable"/> 가 할 일이 있는가.</summary>
     /// <remarks>주의: <b>명령이 쓰는 그 판정을 그대로 쓴다</b> — 잠금과 동작이 같은 것을 보아야
     ///   「켜져 있는데 아무 일도 없다」가 구조적으로 사라진다.</remarks>
@@ -172,7 +172,7 @@ type
     /// <returns>매길 수 있으면 True.</returns>
     /// <remarks>주의: <b>여기가 유일한 명단이다</b> — 잠금과 실행이 같은 것을 보아야 「눌리는데
     ///   아무 일도 안 하는」 항목이 생기지 않는다.</remarks>
-    class function FormatSupported(AFormat: TSCMarkdownFormat): Boolean;
+    class function FormatSupported(AFormat: TMarkdownFormat): Boolean;
     /// <summary>다음(또는 이전) 제목 줄로 간다.</summary>
     /// <param name="ANext">True 면 아래쪽, False 면 위쪽.</param>
     /// <returns>옮겼으면 True.</returns>
@@ -333,7 +333,7 @@ type
   );
 
 { 이 서식이 <b>제목</b>이면 그 수준(본문은 0), 제목이 아니면 -1. }
-function HeadingLevelOfFormat(AFormat: TSCMarkdownFormat): Integer;
+function HeadingLevelOfFormat(AFormat: TMarkdownFormat): Integer;
 begin
   case AFormat of
     mdfParagraph: Result := 0;
@@ -647,7 +647,7 @@ begin
   Result := True;
 end;
 
-function TSCMarkdownSourceEditor.ApplyFormat(AFormat: TSCMarkdownFormat): Boolean;
+function TSCMarkdownSourceEditor.ApplyFormat(AFormat: TMarkdownFormat): Boolean;
 begin
   Result := False;
 
@@ -1287,7 +1287,7 @@ begin
   end;
 end;
 
-class function TSCMarkdownSourceEditor.FormatSupported(AFormat: TSCMarkdownFormat): Boolean;
+class function TSCMarkdownSourceEditor.FormatSupported(AFormat: TMarkdownFormat): Boolean;
 begin
   Result := AFormat in [mdfBold, mdfItalic, mdfStrike, mdfCode, mdfLink,
     mdfParagraph, mdfH1, mdfH2, mdfH3, mdfH4, mdfH5, mdfH6,

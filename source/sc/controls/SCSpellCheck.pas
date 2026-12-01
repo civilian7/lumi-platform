@@ -2,12 +2,12 @@
 ///   맞춤법 검사기 — 낱말 목록에 없는 낱말을 찾아내고 <b>가까운 낱말</b>을 제안한다.
 /// </summary>
 /// <remarks>
-///   주의: <b>사전을 품고 있지 않다.</b> 낱말 목록은 앱이 넣는다(<see cref="TSCSpellChecker.LoadDictionary"/>
+///   주의: <b>사전을 품고 있지 않다.</b> 낱말 목록은 앱이 넣는다(<see cref="TSpellChecker.LoadDictionary"/>
 ///   또는 <c>Words</c>). 어느 언어든 목록만 주면 동작하고, 사전 데이터의 라이선스를 이 라이브러리가
 ///   떠안지 않는다 — 실제로 쓸 만한 사전은 대개 저작권·라이선스가 붙어 있어 함께 배포할 수 없다.
 ///   <para>주의: 형태소 분석을 하지 않는다 — 한국어처럼 조사·어미가 붙는 언어에서는 어간만 담은
 ///   목록으로는 <b>맞는 낱말도 틀렸다고 한다</b>. 그런 언어는 목록에 활용형을 함께 넣거나
-///   <see cref="TSCSpellChecker.OnCheckWord"/> 로 판정을 가로채는 것이 맞다.</para>
+///   <see cref="TSpellChecker.OnCheckWord"/> 로 판정을 가로채는 것이 맞다.</para>
 ///   <para>제안은 <b>편집 거리 1~2</b>(글자 바꿈·빠짐·더해짐·자리바꿈)로 찾는다.</para>
 /// </remarks>
 unit SCSpellCheck;
@@ -23,7 +23,7 @@ uses
 
 type
   /// <summary>틀린 낱말 하나의 자리.</summary>
-  TSCSpellError = record
+  TSpellError = record
     /// <summary>본문에서의 시작 위치(1 기준 — 델파이 문자열 인덱스와 같다).</summary>
     Start: Integer;
     /// <summary>낱말 길이.</summary>
@@ -37,12 +37,12 @@ type
   /// <param name="AWord">판정할 낱말.</param>
   /// <param name="AIsCorrect">맞는 낱말이면 True 로 둔다. 기본값은 사전 조회 결과다.</param>
   /// <param name="AHandled">True 로 두면 사전을 <b>더 보지 않는다</b>.</param>
-  TSCSpellCheckWordEvent = procedure(ASender: TObject; const AWord: string;
+  TSpellCheckWordEvent = procedure(ASender: TObject; const AWord: string;
     var AIsCorrect: Boolean; var AHandled: Boolean) of object;
 
   /// <summary>맞춤법 검사기(비주얼 아님).</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCSpellChecker = class(TComponent)
+  TSpellChecker = class(TComponent)
   private
     FCaseSensitive: Boolean;
     FIgnoreNumbers: Boolean;
@@ -51,7 +51,7 @@ type
     FWordSet: TDictionary<string, Byte>;
     FWords: TStringList;
 
-    FOnCheckWord: TSCSpellCheckWordEvent;
+    FOnCheckWord: TSpellCheckWordEvent;
     function  Normalize(const AWord: string): string;
     procedure RebuildSet;
     procedure SetWords(AValue: TStringList);
@@ -79,7 +79,7 @@ type
     /// <returns>틀린 낱말들의 자리. 사전이 비어 있으면 <b>빈 배열</b>(전부 틀렸다고 하지 않는다).</returns>
     /// <remarks>주의: 사전이 비었을 때 모든 낱말을 빨간 줄로 덮으면 화면이 못 쓰게 된다 —
     ///   그래서 그때는 아무것도 돌려주지 않는다.</remarks>
-    function  Check(const AText: string): TArray<TSCSpellError>;
+    function  Check(const AText: string): TArray<TSpellError>;
     /// <summary>
     ///   틀린 낱말에 가까운 후보를 찾는다(편집 거리 1~2).
     /// </summary>
@@ -100,7 +100,7 @@ type
     property Words: TStringList read FWords write SetWords;
 
     /// <summary>낱말 판정을 앱이 가로챕니다(형태소·도메인 용어 등).</summary>
-    property OnCheckWord: TSCSpellCheckWordEvent read FOnCheckWord write FOnCheckWord;
+    property OnCheckWord: TSpellCheckWordEvent read FOnCheckWord write FOnCheckWord;
   end;
 
 implementation
@@ -168,7 +168,7 @@ begin
   Result := LPrev[LLenB];
 end;
 
-constructor TSCSpellChecker.Create(AOwner: TComponent);
+constructor TSpellChecker.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -181,7 +181,7 @@ begin
   FMinWordLength := 2;
 end;
 
-destructor TSCSpellChecker.Destroy;
+destructor TSpellChecker.Destroy;
 begin
   FreeAndNil(FWordSet);
   FreeAndNil(FWords);
@@ -189,7 +189,7 @@ begin
   inherited;
 end;
 
-function TSCSpellChecker.Normalize(const AWord: string): string;
+function TSpellChecker.Normalize(const AWord: string): string;
 begin
   if FCaseSensitive then
   begin
@@ -201,7 +201,7 @@ begin
   end;
 end;
 
-procedure TSCSpellChecker.SetCaseSensitive(AValue: Boolean);
+procedure TSpellChecker.SetCaseSensitive(AValue: Boolean);
 begin
   { 주의: 조회 집합은 이 값으로 정규화해 두었다 — 바꾸면 다시 만든다. 그러지 않으면 실행 중에 바꾼 뒤 대문자가 섞인 사전
     낱말이 전부 틀렸다고 나왔다. }
@@ -220,7 +220,7 @@ begin
       TUnicodeCategory.ucEnclosingMark]);
 end;
 
-procedure TSCSpellChecker.RebuildSet;
+procedure TSpellChecker.RebuildSet;
 begin
   FWordSet.Clear;
 
@@ -234,19 +234,19 @@ begin
   end;
 end;
 
-procedure TSCSpellChecker.WordsChanged(ASender: TObject);
+procedure TSpellChecker.WordsChanged(ASender: TObject);
 begin
   { 주의: 목록이 바뀔 때마다 조회용 집합을 다시 만든다 — 목록을 그대로 훑으면 낱말 하나마다
     사전 전체를 도는 셈이라 본문이 길어지면 못 쓴다. }
   RebuildSet;
 end;
 
-procedure TSCSpellChecker.SetWords(AValue: TStringList);
+procedure TSpellChecker.SetWords(AValue: TStringList);
 begin
   FWords.Assign(AValue);
 end;
 
-procedure TSCSpellChecker.LoadDictionary(const AFileName: string);
+procedure TSpellChecker.LoadDictionary(const AFileName: string);
 begin
   if not FileExists(AFileName) then
   begin
@@ -262,7 +262,7 @@ begin
   end;
 end;
 
-function TSCSpellChecker.IsCorrect(const AWord: string): Boolean;
+function TSpellChecker.IsCorrect(const AWord: string): Boolean;
 begin
   Result := True;
 
@@ -300,7 +300,7 @@ begin
   end;
 end;
 
-function TSCSpellChecker.Check(const AText: string): TArray<TSCSpellError>;
+function TSpellChecker.Check(const AText: string): TArray<TSpellError>;
 begin
   Result := nil;
 
@@ -311,7 +311,7 @@ begin
     Exit;
   end;
 
-  var LList := TList<TSCSpellError>.Create;
+  var LList := TList<TSpellError>.Create;
   try
     var I := 1;
     while I <= Length(AText) do
@@ -336,7 +336,7 @@ begin
       var LWord := Copy(AText, LStart, I - LStart);
       if not IsCorrect(LWord) then
       begin
-        var LErr: TSCSpellError;
+        var LErr: TSpellError;
         LErr.Start := LStart;
         LErr.Length := Length(LWord);
         LErr.Word := LWord;
@@ -350,7 +350,7 @@ begin
   end;
 end;
 
-function TSCSpellChecker.Suggest(const AWord: string; AMax: Integer): TArray<string>;
+function TSpellChecker.Suggest(const AWord: string; AMax: Integer): TArray<string>;
 type
   TCand = record
     Word: string;

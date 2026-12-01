@@ -62,7 +62,7 @@ const
   /// <remarks>
   ///   주의: 높이를 재는 곳(<c>CalcMenuHeight</c>)과 배치하는 곳(<c>DoLayout</c>)이 <b>같은
   ///   계산</b>을 써야 한다 — 어긋나면 창 높이와 항목 자리가 맞지 않는다.
-  ///   그래서 둘 다 <c>TSCPopupWindow.MenuRowHeight</c> 를 거친다.
+  ///   그래서 둘 다 <c>TPopupWindow.MenuRowHeight</c> 를 거친다.
   /// </remarks>
   CBarMenuSubCaptionH = 16;
   CBarMenuGutterWidth = 28;
@@ -76,28 +76,28 @@ const
   CM_SCUIA_EXPAND = WM_APP + 219;
 
   /// <summary>
-  ///   Alt·F10 으로 메뉴바를 여는 메시지(<see cref="TSCMenuKeys"/> 가 보낸다). 메뉴는 모달 루프로 열리므로
+  ///   Alt·F10 으로 메뉴바를 여는 메시지(<see cref="TMenuKeys"/> 가 보낸다). 메뉴는 모달 루프로 열리므로
   ///   메시지 훅 안에서 열지 않고 이 메시지로 미룬다.
   /// </summary>
   CM_SCMENUBAR_KEYACTIVATE = WM_APP + 223;
 
 type
-  TSCToolBar = class;
+  TToolBar = class;
   TSCPopupMenu = class;
 
   /// <summary>
   ///   메뉴 아이템 클릭 이벤트. <c>ASender</c> 로 <b>눌린 아이템</b>(<see cref="TSCMenuItem"/>)이 넘어옵니다.
   /// </summary>
   /// <remarks>
-  ///   <c>SCEvents</c> 의 <see cref="TSCNotifyProc"/> 별칭이다 — <c>AddItem</c>·<c>AddToolItem</c> 이 받는
+  ///   <c>SCEvents</c> 의 <see cref="TNotifyProc"/> 별칭이다 — <c>AddItem</c>·<c>AddToolItem</c> 이 받는
   ///   람다이고, 같은 람다를 <c>SCEvent</c> 로 감싸 툴바 항목의 <c>OnClick</c> 에도 걸 수 있다.
   /// </remarks>
-  TSCMenuClickEvent = SCEvents.TSCNotifyProc;
+  TMenuClickEvent = SCEvents.TNotifyProc;
 
   /// <summary>
   ///   버튼 스타일
   /// </summary>
-  TSCToolButtonStyle = (
+  TToolButtonStyle = (
     bbsNormal,
     bbsCheck
   );
@@ -105,7 +105,7 @@ type
   /// <summary>
   ///   버튼 표시 스타일
   /// </summary>
-  TSCDisplayStyle = (
+  TDisplayStyle = (
     dsIconOnly,
     dsTextOnly,
     dsIconAndText
@@ -114,7 +114,7 @@ type
   /// <summary>
   ///   툴바 아이템 종류
   /// </summary>
-  TSCToolItemType = (
+  TToolItemType = (
     tisButton,
     tisDropdown,
     tisToggle,
@@ -124,22 +124,22 @@ type
     tisControlHost  // 자식 컨트롤 호스트(폰트명/크기 콤보·스타일 그룹·색버튼). 자식이 직접 그림.
   );
 
-  TSCToolItem = class;
+  TToolItem = class;
 
   /// <summary>
-  ///   툴바 항목의 상태를 갱신하는 람다 — <c>SCEvent</c> 로 감싸 <c>TSCToolItem.OnUpdate</c> 에 건다.
+  ///   툴바 항목의 상태를 갱신하는 람다 — <c>SCEvent</c> 로 감싸 <c>TToolItem.OnUpdate</c> 에 건다.
   /// </summary>
   /// <remarks>
   ///   보낸 이를 항목 타입으로 받는다 — <c>OnUpdate</c>(<c>TNotifyEvent</c>)는 항목 자신을 <c>Sender</c> 로 넘긴다.
   /// </remarks>
-  TSCToolUpdateEvent = reference to procedure(AItem: TSCToolItem);
+  TToolUpdateEvent = reference to procedure(AItem: TToolItem);
 
   /// <summary>
   ///   드롭다운 하위 아이템(데이터 모델). 드롭다운 표시 시 런타임 TSCListBox로 변환됩니다.
   /// </summary>
-  TSCToolSubItem = class(TCollectionItem)
+  TToolSubItem = class(TCollectionItem)
   private
-    FActionLink: TSCItemActionLink;
+    FActionLink: TItemActionLink;
     FCaption: string;
     FChecked: Boolean;
     FColor: TColor;
@@ -210,7 +210,7 @@ type
     /// <summary>툴팁·상태 표시줄에 낼 설명. <c>'짧은힌트|긴힌트'</c> 관례를 쓴다.</summary>
     /// <remarks>
     ///   주의: 툴바가 좁아 항목이 <b>드롭다운으로 접힐 때</b> 원래 항목의 힌트를 여기로 옮긴다
-    ///   (<c>TSCToolBar.AddOverflowEntry</c>). 접힌 자리는 아이콘도 캡션도 줄어들어
+    ///   (<c>TToolBar.AddOverflowEntry</c>). 접힌 자리는 아이콘도 캡션도 줄어들어
     ///   <b>설명이 더 필요한</b> 곳인데, 옮기지 않으면 거기서만 설명이 사라진다.
     /// </remarks>
     property Hint: string read FHint write FHint;
@@ -229,9 +229,9 @@ type
   /// <summary>
   ///   드롭다운 하위 아이템 컬렉션
   /// </summary>
-  TSCToolSubItems = class(TSCOwnedCollection)
+  TToolSubItems = class(TSCOwnedCollection)
   private
-    function GetItem(AIndex: Integer): TSCToolSubItem;
+    function GetItem(AIndex: Integer): TToolSubItem;
   protected
     { 주의: 항목이 부르는 <c>Changed</c> 를 <b>실제 다시 그리기로 잇는다</b>.
       이 재정의가 없으면 하위 항목의 값을 코드로 바꿔도 <b>화면은 그대로</b>다 —
@@ -239,39 +239,39 @@ type
     procedure Update(AItem: TCollectionItem); override;
   public
     /// <summary>하위 아이템을 추가합니다.</summary>
-    function Add: TSCToolSubItem; overload;
+    function Add: TToolSubItem; overload;
     /// <summary>캡션·실행 본문을 지정해 하위 항목을 추가합니다(코드 조립용).</summary>
     /// <param name="ACaption">표시 텍스트.</param>
     /// <param name="AOnSelect">선택 시 실행할 본문. nil 이면 나중에 붙인다.</param>
     /// <param name="AIconName">SVG 아이콘 이름.</param>
     /// <returns>추가된 하위 항목.</returns>
     function Add(const ACaption: string; AOnSelect: TProc = nil;
-      const AIconName: string = ''): TSCToolSubItem; overload;
+      const AIconName: string = ''): TToolSubItem; overload;
     /// <summary>구분선을 추가합니다.</summary>
     /// <returns>추가된 구분선 항목.</returns>
-    function AddSeparator: TSCToolSubItem;
+    function AddSeparator: TToolSubItem;
 
     /// <summary>인덱스로 하위 항목에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCToolSubItem read GetItem; default;
+    property Items[AIndex: Integer]: TToolSubItem read GetItem; default;
   end;
 
   /// <summary>
   ///   통합 툴바 아이템. ItemType으로 버튼/드롭다운/토글/구분선/텍스트를 모두 표현합니다.
-  ///   기존 5개 서브클래스(TSCToolButton/TSCBarDropdownItem/...)는 이 클래스의 별칭입니다.
+  ///   기존 5개 서브클래스(TToolButton/TBarDropdownItem/...)는 이 클래스의 별칭입니다.
   /// </summary>
-  TSCToolItem = class(TSCBarItem)
+  TToolItem = class(TBarItem)
   private
     FAction: TBasicAction;
-    FButtonStyle: TSCToolButtonStyle;
+    FButtonStyle: TToolButtonStyle;
     FChecked: Boolean;
     FColor: TColor;
-    FColorKind: TSCColorKind;   // tisControlHost 색버튼의 종류(전경/배경) — SetColor 매칭용
+    FColorKind: TColorKind;   // tisControlHost 색버튼의 종류(전경/배경) — SetColor 매칭용
     FControl: TControl;   // 호스팅 자식 컨트롤(nil=일반 D2D 아이템). 소유는 toolbar.
-    FDisplayStyle: TSCDisplayStyle;
+    FDisplayStyle: TDisplayStyle;
     FGroupIndex: Integer;
-    FItemType: TSCToolItemType;
+    FItemType: TToolItemType;
     FShowSubItemMarks: Boolean;
-    FSubItems: TSCToolSubItems;
+    FSubItems: TToolSubItems;
     FTextColor: TColor;
 
     FOnChanged: TProc<Boolean>;
@@ -281,25 +281,25 @@ type
     FOnUpdate: TNotifyEvent;
     procedure SetTextColor(AValue: TColor);
     procedure SetColor(AValue: TColor);
-    procedure SetButtonStyle(AValue: TSCToolButtonStyle);
-    procedure SetDisplayStyle(AValue: TSCDisplayStyle);
+    procedure SetButtonStyle(AValue: TToolButtonStyle);
+    procedure SetDisplayStyle(AValue: TDisplayStyle);
     procedure SetShowSubItemMarks(AValue: Boolean);
 
     procedure DoUpdate;
-    function  GetBar: TSCToolBar;
+    function  GetBar: TToolBar;
     function  GetCommand: TSCCommand;
     function  ItemPPI: Integer;
     procedure SetAction(AValue: TBasicAction);
     procedure SetChecked(AValue: Boolean);
     procedure SetCommand(AValue: TSCCommand);
     /// <summary>DFM 스트리밍용 SubItems 세터. Assign으로 컬렉션을 복사합니다.</summary>
-    procedure SetSubItems(const AValue: TSCToolSubItems);
+    procedure SetSubItems(const AValue: TToolSubItems);
     /// <summary>하위 항목이 있을 때만 <c>.dfm</c> 에 <c>SubItems</c> 를 쓴다.</summary>
     function IsSubItemsStored: Boolean;
   protected
     function  ActionIconName: string; override;
-    function  CalcWidth(AD2D: TSCD2DCanvas): Integer; override;
-    procedure PaintTo(AD2D: TSCD2DCanvas); override;
+    function  CalcWidth(AD2D: TD2DCanvas): Integer; override;
+    procedure PaintTo(AD2D: TD2DCanvas); override;
   public
     constructor Create(ACollection: TCollection); override;
     destructor Destroy; override;
@@ -346,7 +346,7 @@ type
     /// <param name="AOnSelect">선택 시 콜백</param>
     /// <returns>만들어진 하위 항목 — <c>Hint</c> 등을 이어서 세울 수 있다.</returns>
     function  AddItem(const ACaption: string; const AIconName: string = '';
-      AColor: TColor = clNone; AOnSelect: TProc = nil): TSCToolSubItem;
+      AColor: TColor = clNone; AOnSelect: TProc = nil): TToolSubItem;
     /// <summary>명령(Command) 기반 드롭다운 하위 아이템을 추가합니다. 표시 시 Enabled가 동기화됩니다.</summary>
     procedure AddCmdItem(ACommand: TSCCommand);
     /// <summary>드롭다운 하위에 구분선을 추가합니다.</summary>
@@ -380,7 +380,7 @@ type
     procedure InvokeClickHandlers;
 
     /// <summary>소유 툴바</summary>
-    property Bar: TSCToolBar read GetBar;
+    property Bar: TToolBar read GetBar;
     /// <summary>연결 커맨드. 설정 시 CommandName이 갱신되며, 읽으면 CommandName으로 해석된 커맨드(없으면 nil)를 반환합니다.</summary>
     property Command: TSCCommand read GetCommand write SetCommand;
     /// <summary>호스팅 자식 컨트롤(tisControlHost 전용, 내부용). nil이면 일반 D2D 아이템입니다.</summary>
@@ -402,14 +402,14 @@ type
     /// <remarks>
     ///   <para>주의: <b>VCL 이 이 항목을 갱신해 주지 않는다</b> — 컨트롤이 아니라 컬렉션
     ///   항목이라 <c>TCustomForm.UpdateActions</c> 가 닿지 않는다. 그래서 툴바가 유휴
-    ///   시점에 <c>Action.Update</c> 를 직접 부른다(<see cref="TSCToolBar.UpdateActions"/>).</para>
+    ///   시점에 <c>Action.Update</c> 를 직접 부른다(<see cref="TToolBar.UpdateActions"/>).</para>
     ///   <para><see cref="Command"/> 와 함께 쓰지 마십시오 — 명령이 우선합니다.</para>
     ///   <para>주의: <c>.dfm</c> 에 실을 수 있도록 published 다 — 액션을 디자이너에서 붙이던
     ///   VCL 툴바를 그대로 옮길 수 있어야 하기 때문이다.</para>
     /// </remarks>
     property Action: TBasicAction read FAction write SetAction;
     /// <summary>버튼 스타일 (bbsNormal/bbsCheck)</summary>
-    property ButtonStyle: TSCToolButtonStyle read FButtonStyle write SetButtonStyle default bbsNormal;
+    property ButtonStyle: TToolButtonStyle read FButtonStyle write SetButtonStyle default bbsNormal;
     /// <summary>
     ///   체크 상태(토글·체크버튼). <see cref="GroupIndex"/> 가 0 이 아니면 라디오로 동작해,
     ///   켜는 순간 같은 바의 같은 그룹이 모두 꺼집니다.
@@ -418,27 +418,27 @@ type
     /// <summary>식별 색상. 드롭다운 버튼 배경에 옅게 표시됩니다.</summary>
     property Color: TColor read FColor write SetColor default clNone;
     /// <summary>표시 스타일 (아이콘/텍스트/아이콘+텍스트)</summary>
-    property DisplayStyle: TSCDisplayStyle read FDisplayStyle write SetDisplayStyle default dsIconOnly;
+    property DisplayStyle: TDisplayStyle read FDisplayStyle write SetDisplayStyle default dsIconOnly;
     /// <summary>
     ///   라디오 그룹 번호(0 = 배타 아님). 같은 바 안에서 같은 번호끼리 하나만 켜집니다.
     /// </summary>
     /// <remarks>
     ///   켜진 항목이 생기면 같은 그룹의 나머지를 끈다.
-    ///   <para><see cref="TSCBarItem.CommandName"/> 으로 명령에 묶인 아이템은 <b>명령 쪽</b>
+    ///   <para><see cref="TBarItem.CommandName"/> 으로 명령에 묶인 아이템은 <b>명령 쪽</b>
     ///   <c>GroupIndex</c> 가 적용된다 — 같은 명령을 여러 바에 걸어도 배타가 유지되려면
     ///   그룹이 명령에 있어야 하기 때문이다.</para>
     /// </remarks>
     property GroupIndex: Integer read FGroupIndex write FGroupIndex default 0;
     /// <summary>아이템 종류</summary>
-    property ItemType: TSCToolItemType read FItemType write FItemType default tisButton;
+    property ItemType: TToolItemType read FItemType write FItemType default tisButton;
     /// <summary>드롭다운 하위 아이템 컬렉션 (데이터). DFM 스트리밍·중첩 컬렉션 에디터 지원.</summary>
-    property SubItems: TSCToolSubItems read FSubItems write SetSubItems stored IsSubItemsStored;
+    property SubItems: TToolSubItems read FSubItems write SetSubItems stored IsSubItemsStored;
     /// <summary>
     ///   드롭다운에 <b>지금 값</b>을 체크 표시로 낼지. 하나만 켜지는 값 목록(라디오)에 켠다.
     /// </summary>
     /// <remarks>
     ///   주의: 켜 두면 왼쪽 자리를 늘 차지한다 — 체크된 항목이 있을 때만 자리를 내면 목록을
-    ///   열 때마다 글자가 좌우로 움직인다. 값을 <c>TSCToolSubItem.Checked</c> 로 넣는다.
+    ///   열 때마다 글자가 좌우로 움직인다. 값을 <c>TToolSubItem.Checked</c> 로 넣는다.
     ///   주의: 여러 개를 켜고 끄는 목록에는 쓰지 않는다 — 그쪽은 상자(<c>ShowCheckBoxes</c>)다.
     /// </remarks>
     property ShowSubItemMarks: Boolean read FShowSubItemMarks write SetShowSubItemMarks
@@ -451,7 +451,7 @@ type
     ///   컬렉션 에디터에서 아이템을 고른 뒤 오브젝트 인스펙터로 붙일 수 있는 유일한 클릭
     ///   이벤트다 — 익명 메서드인 <see cref="OnExecute"/> 는 DFM 에 스트리밍되지 않기 때문이다.
     ///   코드로 람다를 걸 때는 <c>SCEvent</c> 를 쓰되 주인은 툴바로 준다(항목은 컴포넌트가 아니다).
-    ///   <para>주의: <see cref="TSCBarItem.CommandName"/> 이 지정된 아이템에서는 <b>돌지 않는다</b> —
+    ///   <para>주의: <see cref="TBarItem.CommandName"/> 이 지정된 아이템에서는 <b>돌지 않는다</b> —
     ///   그 경우 명령이 실행의 주인이다(중복 실행 방지). 명령 쪽에서 호출자를 알아야 하면
     ///   <c>TSCCommand.Invoker</c> 나 <c>OnExecuteSender</c> 를 쓴다.</para>
     /// </remarks>
@@ -483,27 +483,27 @@ type
     procedure Assign(ASource: TPersistent); override;
   end;
 
-  // 기존 5개 서브클래스 — DataChat 등 외부 코드 호환을 위한 별칭(모두 TSCToolItem)
-  // 주의: 구 별칭 TSCDropdownButton 은 SCButtons/SCDropDownButton 의 동명 타입과
-  // 충돌(Delphi 식별자는 대소문자 무시)해 TSCBarDropdownItem 으로 개명했다.
-  TSCToolButton = TSCToolItem;
-  TSCBarDropdownItem = TSCToolItem;
-  TSCToolToggleButton = TSCToolItem;
-  TSCToolSeparator = TSCToolItem;
-  TSCToolText = TSCToolItem;
+  // 기존 5개 서브클래스 — DataChat 등 외부 코드 호환을 위한 별칭(모두 TToolItem)
+  // 주의: 구 별칭 TDropDownButton 은 SCButtons/SCDropDownButton 의 동명 타입과
+  // 충돌(Delphi 식별자는 대소문자 무시)해 TBarDropdownItem 으로 개명했다.
+  TToolButton = TToolItem;
+  TBarDropdownItem = TToolItem;
+  TToolToggleButton = TToolItem;
+  TToolSeparator = TToolItem;
+  TToolText = TToolItem;
 
   /// <summary>
-  ///   툴바 아이템 컬렉션 (ItemClass = TSCToolItem)
+  ///   툴바 아이템 컬렉션 (ItemClass = TToolItem)
   /// </summary>
-  TSCToolItems = class(TSCBarItems)
+  TToolItems = class(TBarItems)
   private
-    function GetItem(AIndex: Integer): TSCToolItem;
+    function GetItem(AIndex: Integer): TToolItem;
   public
     constructor Create(AOwner: TPersistent);
 
     /// <summary>
     ///   <c>Name</c> 으로 아이템을 찾습니다. 조상의 <c>Find</c> 와 같은 동작이지만
-    ///   <see cref="TSCToolItem"/> 로 돌려주어 호출측이 형변환하지 않아도 됩니다.
+    ///   <see cref="TToolItem"/> 로 돌려주어 호출측이 형변환하지 않아도 됩니다.
     /// </summary>
     /// <param name="AName">찾을 아이템의 <c>Name</c> 값. 대소문자를 가리지 않습니다.</param>
     /// <returns>일치하는 아이템. 없으면 <c>nil</c>.</returns>
@@ -512,61 +512,61 @@ type
     ///   VCL <c>TToolButton</c> 을 쓰던 코드를 옮길 때는 폼에 같은 이름의 필드를 두고
     ///   <c>.dfm</c> 을 읽은 뒤 이것으로 한 번 묶어 두십시오.
     /// </remarks>
-    function FindItem(const AName: string): TSCToolItem;
+    function FindItem(const AName: string): TToolItem;
 
     /// <summary>인덱스로 툴바 아이템에 접근합니다. 베이스의 TSCBarItem을 TSCToolItem으로 노출합니다.</summary>
-    property Items[AIndex: Integer]: TSCToolItem read GetItem; default;
+    property Items[AIndex: Integer]: TToolItem read GetItem; default;
   end;
 
   /// <summary>
   ///   툴바 방향 (기존 외부 코드 호환용 — 베이스 TSCBarOrientation으로 매핑)
   /// </summary>
-  TSCToolBarOrientation = (
+  TToolBarOrientation = (
     tboHorizontal,
     tboVertical
   );
 
   /// <summary>
-  ///   SCBar 툴바. TSCCustomBar 위에 구축되며 버튼/드롭다운/토글/구분선/텍스트를 지원합니다.
+  ///   SCBar 툴바. TCustomBar 위에 구축되며 버튼/드롭다운/토글/구분선/텍스트를 지원합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCToolBar = class(TSCCustomBar, ISCAccessible)
+  TToolBar = class(TCustomBar, ISCAccessible)
   private
     FIdleHooked: Boolean;
     FPendingControlFree: TList<TControl>;   // 해제를 미뤄 둔 호스트 컨트롤(먼저 해제되면 Notification 이 뺀다)
     FAliveToken: PBoolean;     // 지연 Free 클로저 생존 확인용. Destroy 시 False 전환(의도적 누수, SCWebBrowser 패턴과 동일)
     FBottomLine: Boolean;
     FIconSize: Integer;
-    FInDestroy: Boolean;       // True = TSCToolBar.Destroy 진행 중(FreeAndNil(FItems) 경로) — ItemRemoved 가 동기 Free 로 분기
+    FInDestroy: Boolean;       // True = TToolBar.Destroy 진행 중(FreeAndNil(FItems) 경로) — ItemRemoved 가 동기 Free 로 분기
     FIndent: Integer;
     FItemPadding: Integer;
     FTopLine: Boolean;
     FUpdatingFormat: Boolean;
     FAutoOverflow: Boolean;
     FFocusIndex: Integer;   // 키보드 포커스 항목(-1 = 없음)
-    FOverflowItem: TSCToolItem;   // 넘친 아이템을 담는 ⋯ 드롭다운(바가 소유·관리)
+    FOverflowItem: TToolItem;   // 넘친 아이템을 담는 ⋯ 드롭다운(바가 소유·관리)
     FInOverflowUpdate: Boolean;   // UpdateOverflow 재진입 방지   // True인 동안 Set메서드가 서식을 반영 중 — 자식 이벤트 재발화를 억제(재진입 방지)
 
-    FOnColorChange: TSCFontColorEvent;
-    FOnFeatureToggle: TSCFontFeatureEvent;
-    FOnFontNameChange: TSCFontNameEvent;
-    FOnFontSizeChange: TSCFontSizeEvent;
+    FOnColorChange: TFontColorEvent;
+    FOnFeatureToggle: TFontFeatureEvent;
+    FOnFontNameChange: TFontNameEvent;
+    FOnFontSizeChange: TFontSizeEvent;
 
     procedure IdleUpdate(ASender: TObject; var ADone: Boolean);
     procedure HookIdle;
     procedure UnhookIdle;
-    function  GetOrientation: TSCToolBarOrientation;
+    function  GetOrientation: TToolBarOrientation;
     procedure SetAutoOverflow(AValue: Boolean);
     /// <summary>넘치는 아이템을 접고 ⋯ 드롭다운을 채운다(배치 직전에 호출).</summary>
-    procedure UpdateOverflow(AD2D: TSCD2DCanvas);
+    procedure UpdateOverflow(AD2D: TD2DCanvas);
     /// <summary>모든 접힘을 풀고 ⋯ 드롭다운을 감춘다.</summary>
     procedure ClearOverflow;
     /// <summary>접힌 아이템 하나를 ⋯ 메뉴 항목으로 옮겨 담는다.</summary>
-    procedure AddOverflowEntry(AItem: TSCToolItem);
+    procedure AddOverflowEntry(AItem: TToolItem);
     /// <summary>메뉴에 보일 이름 — 캡션이 없으면 힌트의 첫 줄을 쓴다.</summary>
-    function  OverflowLabel(AItem: TSCToolItem): string;
-    function  GetToolItem(AIndex: Integer): TSCToolItem;
-    function  GetToolItems: TSCToolItems;
+    function  OverflowLabel(AItem: TToolItem): string;
+    function  GetToolItem(AIndex: Integer): TToolItem;
+    function  GetToolItems: TToolItems;
     /// <summary>TopLine·BottomLine 을 BorderEdges 집합에 반영한다(선을 긋는 곳은 한 군데).</summary>
     procedure ApplyEdgeLines;
     procedure SetBottomLine(AValue: Boolean);
@@ -575,30 +575,30 @@ type
     procedure SetTopLine(AValue: Boolean);
     procedure SetIndent(AValue: Integer);
     /// <summary>DFM 스트리밍용 Items 세터. Assign으로 컬렉션을 복사합니다.</summary>
-    procedure SetItems(const AValue: TSCToolItems);
-    procedure SetOrientation(AValue: TSCToolBarOrientation);
+    procedure SetItems(const AValue: TToolItems);
+    procedure SetOrientation(AValue: TToolBarOrientation);
     procedure CMHintShow(var AMsg: TCMHintShow); message CM_HINTSHOW;
     procedure CMSCUIAExpand(var AMsg: TMessage); message CM_SCUIA_EXPAND;
     procedure CMShowingChanged(var AMsg: TMessage); message CM_SHOWINGCHANGED;
 
-    procedure DoColorChange(AKind: TSCColorKind; AColor: TColor);
-    procedure DoFeatureToggle(AFeature: TSCFontFeature; AOn: Boolean);
+    procedure DoColorChange(AKind: TColorKind; AColor: TColor);
+    procedure DoFeatureToggle(AFeature: TFontFeature; AOn: Boolean);
     procedure DoFontNameChange(const AName: string);
     procedure DoFontSizeChange(ASize: Double);
     /// <summary>FControl 이 지정 클래스인 첫 호스트 아이템을 반환합니다(없으면 nil).</summary>
-    function  FindHostItem(AControlClass: TClass): TSCToolItem;
+    function  FindHostItem(AControlClass: TClass): TToolItem;
     /// <summary>자식 색버튼의 색 변경을 종류(전경/배경)와 함께 OnColorChange 로 전달합니다.</summary>
     procedure HandleChildColor(Sender: TObject);
     /// <summary>자식 스타일 그룹의 속성 토글을 OnFeatureToggle 로 전달합니다.</summary>
-    procedure HandleChildFeature(Sender: TObject; AFeature: TSCFontFeature; AOn: Boolean);
+    procedure HandleChildFeature(Sender: TObject; AFeature: TFontFeature; AOn: Boolean);
     /// <summary>자식 폰트명 콤보의 확정 변경을 OnFontNameChange 로 전달합니다.</summary>
     procedure HandleChildFontName(Sender: TObject; const AName: string);
     /// <summary>자식 크기 콤보의 확정 변경을 OnFontSizeChange 로 전달합니다.</summary>
     procedure HandleChildFontSize(Sender: TObject; ASize: Double);
     function  IsItemsStored: Boolean;
   protected
-    function  CreateItems: TSCBarItems; override;
-    procedure DispatchClick(const AItem: TSCBarItem); override;
+    function  CreateItems: TBarItems; override;
+    procedure DispatchClick(const AItem: TBarItem); override;
     /// <summary>
     ///   키보드로 항목 사이를 옮기고 실행합니다.
     /// </summary>
@@ -644,13 +644,13 @@ type
     /// </remarks>
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
     /// <summary>레이아웃 계산 후 호스팅 자식 컨트롤을 각 아이템 사각형에 배치합니다.</summary>
-    procedure DoItemLayout(AD2D: TSCD2DCanvas); override;
+    procedure DoItemLayout(AD2D: TD2DCanvas); override;
     /// <summary>첫 아이템 앞 여백(Indent, 96DPI 논리 px)을 leading 여백으로 반환합니다.</summary>
     function  GetContentIndent: Integer; override;
     /// <summary>아이템이 제거되면 호스팅 자식 컨트롤도 함께 해제해 수명을 동기화합니다.</summary>
-    procedure ItemRemoved(AItem: TSCBarItem); override;
+    procedure ItemRemoved(AItem: TBarItem); override;
     /// <summary>Width=0 스페이서를 스프링(잔여 공간 흡수)으로 판정합니다.</summary>
-    function  ItemAutoWidth(const AItem: TSCBarItem): Boolean; override;
+    function  ItemAutoWidth(const AItem: TBarItem): Boolean; override;
 
     // ISCAccessible — UIA(툴바: urToolBar + 툴 항목 urButton Invoke) 노출.
     function  UIARole: TSCUIARole;
@@ -691,7 +691,7 @@ type
     ///   주의: 툴바 아이템은 컴포넌트가 아니라 컬렉션 항목이라 폼의 필드로 잡히지 않습니다 —
     ///   VCL <c>TToolButton</c> 을 쓰던 코드를 옮길 때 이것으로 한 번 묶어 두십시오.
     /// </remarks>
-    function  FindByName(const AName: string): TSCToolItem;
+    function  FindByName(const AName: string): TToolItem;
 
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -699,11 +699,11 @@ type
     /// <summary>
     ///   아이콘 + 핸들러 버튼을 추가합니다.
     /// </summary>
-    function AddButton(const AIconName: string; AOnExecute: TProc): TSCToolButton; overload;
+    function AddButton(const AIconName: string; AOnExecute: TProc): TToolButton; overload;
     /// <summary>
     ///   Command 연동 SVG 아이콘 버튼을 추가합니다. Enabled 상태가 자동 반영됩니다.
     /// </summary>
-    function AddButton(ACommand: TSCCommand): TSCToolButton; overload;
+    function AddButton(ACommand: TSCCommand): TToolButton; overload;
     /// <summary>
     ///   <b>명령 이름만</b>으로 단추를 추가합니다. 캡션·아이콘·활성·표시·클릭이 모두
     ///   그 명령을 따라옵니다.
@@ -714,31 +714,31 @@ type
     ///   주의: 기존 <c>AddButton(ACommand)</c> 는 <b>명령 객체</b>를 요구해 호출부가 매니저를
     ///   먼저 뒤져야 했다. 이름만 아는 쪽(디자이너·설정 파일·스크립트)이 훨씬 흔하다.
     /// </remarks>
-    function AddCommandItem(const ACommandName: string): TSCToolButton;
+    function AddCommandItem(const ACommandName: string): TToolButton;
     /// <summary>드롭다운 목록을 가진 항목을 툴바에 추가합니다.</summary>
     /// <param name="ACaption">항목에 표시할 텍스트.</param>
     /// <returns>추가된 항목. 반환값의 <c>SubItems</c> 에 하위 항목을 채우십시오.</returns>
-    function AddDropdown(const ACaption: string): TSCBarDropdownItem;
+    function AddDropdown(const ACaption: string): TBarDropdownItem;
     /// <summary>
     ///   Split 버튼 헬퍼 — 아이콘 + 메인 액션 + 드롭다운 메뉴.
     ///   메인 영역 클릭 → AOnExecute, 화살표 클릭 → 드롭다운 메뉴.
     ///   AOnExecute 가 nil 이면 전체가 드롭다운.
     /// </summary>
-    function AddSplitButton(const AIconName: string; AOnExecute: TProc): TSCBarDropdownItem;
+    function AddSplitButton(const AIconName: string; AOnExecute: TProc): TBarDropdownItem;
     /// <summary>
     ///   구분선을 추가합니다.
     /// </summary>
-    function AddSeparator: TSCToolSeparator;
+    function AddSeparator: TToolSeparator;
     /// <summary>
     ///   스페이서(빈 간격)를 추가합니다. AWidth &gt; 0 이면 고정 간격(96DPI 논리 px),
     ///   AWidth = 0(기본)이면 스프링 — 잔여 공간을 흡수해 이후 아이템을 반대쪽으로 밀어냅니다.
     ///   Align 을 taRightJustify 로 두면 우측/하단 그룹으로 배치됩니다.
     /// </summary>
-    function AddSpacer(AWidth: Integer = 0): TSCToolItem;
+    function AddSpacer(AWidth: Integer = 0): TToolItem;
     /// <summary>
     ///   텍스트를 추가합니다.
     /// </summary>
-    function AddText(const ACaption: string): TSCToolText;
+    function AddText(const ACaption: string): TToolText;
     /// <summary>
     ///   토글 버튼을 추가합니다.
     /// </summary>
@@ -748,7 +748,7 @@ type
     /// <param name="AOnChanged">
     ///   토글 상태 변경 콜백
     /// </param>
-    function AddToggle(const ACaption: string; AOnChanged: TProc<Boolean> = nil): TSCToolToggleButton;
+    function AddToggle(const ACaption: string; AOnChanged: TProc<Boolean> = nil): TToolToggleButton;
 
     /// <summary>
     ///   <b>임의의 컨트롤</b>을 툴바 한 자리에 얹습니다(줌 콤보·페이지 번호 입력처럼
@@ -769,26 +769,26 @@ type
     ///   (<see cref="AddFontNameCombo"/> 등)을 쓰십시오 — 툴바가 값 변경까지 엮어 줍니다.
     ///   이것은 그런 배선 없이 자리만 내어 줍니다.</para>
     /// </remarks>
-    function AddControlHost(AControl: TControl; AWidth: Integer = 0): TSCToolItem;
+    function AddControlHost(AControl: TControl; AWidth: Integer = 0): TToolItem;
 
     /// <summary>
     ///   글꼴 이름 콤보를 추가합니다. 설치된 글꼴 목록(Screen.Fonts)으로 채워집니다.
     /// </summary>
-    function AddFontNameCombo: TSCToolItem;
+    function AddFontNameCombo: TToolItem;
     /// <summary>
     ///   글꼴 크기 콤보를 추가합니다.
     /// </summary>
-    function AddFontSizeCombo: TSCToolItem;
+    function AddFontSizeCombo: TToolItem;
     /// <summary>
     ///   색상 선택기(전경/배경)를 추가합니다.
     /// </summary>
     /// <param name="AKind">전경색(ckForeground) 또는 배경색(ckBackground)</param>
-    function AddColorPicker(AKind: TSCColorKind): TSCToolItem;
+    function AddColorPicker(AKind: TColorKind): TToolItem;
     /// <summary>
     ///   폰트 스타일 기능(굵게/기울임/밑줄 등) 토글 버튼들을 일괄 추가합니다.
     /// </summary>
     /// <param name="AFeatures">추가할 기능 집합</param>
-    procedure AddFontFeatures(AFeatures: TSCFontFeatures);
+    procedure AddFontFeatures(AFeatures: TFontFeatures);
     /// <summary>
     ///   모든 아이템을 제거합니다.
     /// </summary>
@@ -803,13 +803,13 @@ type
     ///   좌우 패딩(PaddingLeft/PaddingRight) + 첫 아이템 앞 Indent 를 합산하며, 폭이 0인 스프링
     ///   스페이서는 잔여 공간 흡수용이라 선호 폭 0 으로 제외합니다.
     ///   레이아웃 배치를 수행하지 않고 측정만 하므로(BeginDraw 불필요) 부작용이 없습니다.
-    ///   멀티밴드 컨테이너(TSCBarContainer)가 각 밴드(툴바)의 선호 폭으로 행 배치·랩 경계를 계산할 때 사용합니다.
+    ///   멀티밴드 컨테이너(TBarContainer)가 각 밴드(툴바)의 선호 폭으로 행 배치·랩 경계를 계산할 때 사용합니다.
     /// </summary>
     /// <returns>가시 아이템을 한 줄에 담는 데 필요한 폭(디바이스 px). 가시 아이템이 없으면 패딩만 반환합니다.</returns>
     function ContentWidth: Integer;
 
     /// <summary>
-    ///   지정한 부분(part)·상태로 해석된 스타일을 반환합니다. <c>TSCBarItem</c>(TCollectionItem —
+    ///   지정한 부분(part)·상태로 해석된 스타일을 반환합니다. <c>TBarItem</c>(TCollectionItem —
     ///   컨트롤이 아니라 protected <c>ResolvedPartStyle</c> 을 직접 부를 수 없다)이 자신을
     ///   그리는 아이템 렌더러(<c>SCBarSegmentColors</c> 등)의 결과를 캐스케이드로 덮어쓸 수 있게
     ///   여는 공개 창구입니다.
@@ -825,13 +825,13 @@ type
     /// </summary>
     /// <param name="AKind">전경색(ckForeground) 또는 배경색(ckBackground)</param>
     /// <param name="AColor">설정할 색상</param>
-    procedure SetColor(AKind: TSCColorKind; AColor: TColor);
+    procedure SetColor(AKind: TColorKind; AColor: TColor);
     /// <summary>
     ///   AddFontFeatures로 생성된 폰트 스타일 그룹의 켜짐 상태를 AFeatures 기준으로 일괄 설정합니다.
     ///   이벤트를 발생시키지 않습니다.
     /// </summary>
     /// <param name="AFeatures">켜짐 상태로 표시할 폰트 기능 집합</param>
-    procedure SetFeatures(AFeatures: TSCFontFeatures);
+    procedure SetFeatures(AFeatures: TFontFeatures);
     /// <summary>
     ///   글꼴 이름 콤보의 선택 글꼴을 설정합니다. 이벤트를 발생시키지 않습니다.
     /// </summary>
@@ -846,7 +846,7 @@ type
     /// <summary>
     ///   인덱스로 툴바 아이템에 접근합니다.
     /// </summary>
-    property ToolItems[AIndex: Integer]: TSCToolItem read GetToolItem;
+    property ToolItems[AIndex: Integer]: TToolItem read GetToolItem;
 
 
     /// <summary>
@@ -856,7 +856,7 @@ type
     ///   <para>일반적인 툴바의 동작이다. 끄면 넘치는 아이템이 <b>그대로 잘려</b> 그려진다.
     ///   창을 넓히면 접혔던 아이템이 다시 제자리로 돌아온다.</para>
     ///
-    ///   <para>주의: 접기는 <c>Visible</c> 이 아니라 <c>TSCBarItem.Overflowed</c> 로 표시한다 —
+    ///   <para>주의: 접기는 <c>Visible</c> 이 아니라 <c>TBarItem.Overflowed</c> 로 표시한다 —
     ///   Visible 을 건드리면 사용자가 감춰 둔 아이템까지 되살아난다.</para>
     ///
     ///   <para>구분자만 남는 자리는 만들지 않는다 — 접힌 구간의 맨 앞·뒤 구분자는 메뉴에
@@ -874,15 +874,15 @@ type
     /// </remarks>
     property AutoOverflow: Boolean read FAutoOverflow write SetAutoOverflow default True;
 
-    { 주의: 조상(TSCCustomBar)이 만든 것을 디자이너에 내놓기만 한다 — 뜻과 기본값(False)은
+    { 주의: 조상(TCustomBar)이 만든 것을 디자이너에 내놓기만 한다 — 뜻과 기본값(False)은
       거기 주석에 있다. 인자 없는 재선언은 <b>상속받은</b> 프로퍼티에만 되는데,
       이것이 정확히 그 경우다. }
     property ShowFocusRect;
     /// <summary>아래쪽 끝에 가로 구분선 하나(기본 꺼짐).</summary>
     /// <remarks>
-    ///   색·굵기는 <see cref="TSCBorderedControl.Border"/> 를 따르고, 색이 <c>clNone</c>
+    ///   색·굵기는 <see cref="TBorderedControl.Border"/> 를 따르고, 색이 <c>clNone</c>
     ///   (기본)이면 테마의 <c>border</c> 토큰이다.
-    ///   값은 <see cref="TSCBorderedControl.BorderEdges"/> 의 <c>beBottom</c> 으로 흘려보낸다.
+    ///   값은 <see cref="TBorderedControl.BorderEdges"/> 의 <c>beBottom</c> 으로 흘려보낸다.
     ///   주의: 그래서 <c>BorderEdges</c> 를 <b>직접</b> 만지면 이 값과 어긋날 수 있다 — 둘 중
     ///   하나만 쓴다.
     /// </remarks>
@@ -903,7 +903,7 @@ type
     /// <summary>
     ///   툴바 방향 (기본 가로). 베이스 TSCBarOrientation으로 매핑됩니다.
     /// </summary>
-    property Orientation: TSCToolBarOrientation read GetOrientation write SetOrientation default tboHorizontal;
+    property Orientation: TToolBarOrientation read GetOrientation write SetOrientation default tboHorizontal;
     /// <summary>
     ///   항목 아이콘을 줄 이미지 리스트. 항목의 <c>ImageIndex</c> 로 찾고, 없거나 -1 이면 <c>IconName</c>(SVG)으로 물러난다.
     /// </summary>
@@ -922,19 +922,19 @@ type
     ///   툴바 아이템 컬렉션. 디자인타임 DFM 스트리밍·컬렉션 에디터를 지원합니다.
     ///   베이스의 TSCBarItems를 TSCToolItems로 노출하여 Items[I]가 TSCToolItem을 반환합니다.
     /// </summary>
-    property Items: TSCToolItems read GetToolItems write SetItems stored IsItemsStored;
-    // 베이스 TSCCustomBar 의 여백·간격 프로퍼티를 디자인타임에 노출.
+    property Items: TToolItems read GetToolItems write SetItems stored IsItemsStored;
+    // 베이스 TCustomBar 의 여백·간격 프로퍼티를 디자인타임에 노출.
     property ItemSpacing;
     property Padding;
 
     /// <summary>색상 선택기 버튼에서 색을 선택했을 때 발생</summary>
-    property OnColorChange: TSCFontColorEvent read FOnColorChange write FOnColorChange;
+    property OnColorChange: TFontColorEvent read FOnColorChange write FOnColorChange;
     /// <summary>폰트 속성 토글(AddFontFeatures) 클릭 시 발생</summary>
-    property OnFeatureToggle: TSCFontFeatureEvent read FOnFeatureToggle write FOnFeatureToggle;
+    property OnFeatureToggle: TFontFeatureEvent read FOnFeatureToggle write FOnFeatureToggle;
     /// <summary>글꼴 이름 콤보 값이 확정(편집 또는 드롭다운 선택)되었을 때 발생</summary>
-    property OnFontNameChange: TSCFontNameEvent read FOnFontNameChange write FOnFontNameChange;
+    property OnFontNameChange: TFontNameEvent read FOnFontNameChange write FOnFontNameChange;
     /// <summary>글꼴 크기 콤보 값이 확정되었을 때 발생</summary>
-    property OnFontSizeChange: TSCFontSizeEvent read FOnFontSizeChange write FOnFontSizeChange;
+    property OnFontSizeChange: TFontSizeEvent read FOnFontSizeChange write FOnFontSizeChange;
     { 주의: 가리키는 버튼의 <c>Hint</c> 를 상태 표시줄에 한 줄로 내라고 있는 것(베이스에서 옴).
       아이콘만 있는 버튼은 이것이 <b>유일한 설명</b>이므로 Hint 를 반드시 채운다. }
     property OnLongHint;
@@ -957,9 +957,9 @@ type
   /// <remarks>
   ///   보낸 이를 항목 타입으로 받는다 — <c>OnUpdate</c>(<c>TNotifyEvent</c>)는 항목 자신을 <c>Sender</c> 로 넘긴다.
   /// </remarks>
-  TSCMenuUpdateEvent = reference to procedure(AItem: TSCMenuItem);
+  TMenuUpdateEvent = reference to procedure(AItem: TSCMenuItem);
 
-  TSCMenuItems = class;
+  TMenuItems = class;
 
   /// <summary>
   ///   메뉴 아이템. 팝업 메뉴와 메뉴바에서 공용. 자식 아이템을 가질 수 있는 트리 노드.
@@ -981,7 +981,7 @@ type
     FHint: string;
     FHintKey: string;
     FIconName: string;
-    FItems: TSCMenuItems;
+    FItems: TMenuItems;
     FLangKey: string;
     FName: string;
     FShortcut: string;
@@ -995,13 +995,13 @@ type
     { AddItem·AddCmd·AddToolItem 이 받은 람다. 공개 프로퍼티가 아니다 — 코드로 람다를 걸 자리는
       OnClick + SCEvent 다. 항목마다 쥐는 까닭: 다시 짓는 메뉴(최근 파일·창 목록·애드온)에서 어댑터가
       메뉴 주인 아래 쌓이지 않고 항목과 함께 풀린다. }
-    FClickProc: TSCMenuClickEvent;
+    FClickProc: TMenuClickEvent;
     FOnPopup: TNotifyEvent;
     FOnUpdate: TNotifyEvent;
 
     { 런타임 }
     FBounds: TRect;
-    FState: TSCBarItemStates;
+    FState: TBarItemStates;
     procedure SetColor(AValue: TColor);
     procedure SetControlHeight(AValue: Integer);
     procedure SetDefault(AValue: Boolean);
@@ -1038,7 +1038,7 @@ type
     procedure SetEnabled(AValue: Boolean);
     procedure SetVisible(AValue: Boolean);
     procedure SetIconNameProp(const AValue: string);
-    procedure SetItems(AValue: TSCMenuItems);
+    procedure SetItems(AValue: TMenuItems);
     /// <summary>하위 항목이 있을 때만 <c>.dfm</c> 에 <c>Items</c> 를 쓴다.</summary>
     function IsItemsStored: Boolean;
   protected
@@ -1087,7 +1087,7 @@ type
     ///   항목이 이미 해제됐을 수 있으므로 <b>닫기 전에</b> 핸들러를 떠 두어야 한다.
     ///   액션·이벤트·<c>AddItem</c> 의 람다를 각각 들고 다니지 않도록 여기서 하나로 묶는다.
     /// </remarks>
-    function  ClickHandler: TSCMenuClickEvent;
+    function  ClickHandler: TMenuClickEvent;
 
     /// <summary>
     ///   명령 이름으로 자식 메뉴 아이템을 추가합니다.
@@ -1096,7 +1096,7 @@ type
     /// <summary>
     ///   일반 자식 메뉴 아이템을 추가합니다.
     /// </summary>
-    function AddItem(const ACaption: string; AOnClick: TSCMenuClickEvent = nil; const AShortcut: string = ''; const AIcon: string = ''): TSCMenuItem;
+    function AddItem(const ACaption: string; AOnClick: TMenuClickEvent = nil; const AShortcut: string = ''; const AIcon: string = ''): TSCMenuItem;
     /// <summary>
     ///   구분선을 추가합니다.
     /// </summary>
@@ -1165,7 +1165,7 @@ type
     /// <summary>부모 항목. 최상위 항목이면 nil.</summary>
     property Parent: TSCMenuItem read GetParent;
     /// <summary>렌더 상태(호버·눌림 등). 렌더러가 채웁니다(런타임 전용).</summary>
-    property State: TSCBarItemStates read FState write FState;
+    property State: TBarItemStates read FState write FState;
   published
     /// <summary>
     ///   메뉴에 표시할 텍스트. <c>'-'</c> 이면 구분선이 됩니다.
@@ -1274,7 +1274,7 @@ type
     /// </remarks>
     property Default: Boolean read FDefault write SetDefault default False;
     /// <summary>자식(서브메뉴) 항목. 폼 디자이너에서 단계별로 편집할 수 있습니다.</summary>
-    property Items: TSCMenuItems read FItems write SetItems stored IsItemsStored;
+    property Items: TMenuItems read FItems write SetItems stored IsItemsStored;
     /// <summary>
     ///   다국어 키. 설정하면 ApplyLanguage에서 SLang(키)로 캡션을 갱신합니다.
     /// </summary>
@@ -1347,12 +1347,12 @@ type
   /// <summary>
   ///   <see cref="TSCMenuItem"/> 의 컬렉션. 폼 디자이너에서 메뉴를 만들고 편집할 수 있습니다.
   /// </summary>
-  TSCMenuItems = class(TSCOwnedCollection)
+  TMenuItems = class(TSCOwnedCollection)
   protected
     { 주의: 항목이 부르는 <c>Changed</c> 를 <b>실제 다시 그리기로 잇는다</b>.
       이 재정의가 없어서 메뉴 항목 세터들이 이미 <c>Changed(False)</c> 를 부르고 있었는데도
       아무 일도 일어나지 않았다 — <c>TCollection.Update</c> 기본 구현이 비어 있기 때문이다.
-      형제인 <c>TSCBarItems</c> 에는 같은 재정의가 처음부터 있었다(툴바는 되고 메뉴는 안 되던 이유). }
+      형제인 <c>TBarItems</c> 에는 같은 재정의가 처음부터 있었다(툴바는 되고 메뉴는 안 되던 이유). }
     procedure Update(AItem: TCollectionItem); override;
   public
     { 주의: TCollection 의 기본 열거자는 TCollectionItem 을 준다 — for-in 을 쓰려면
@@ -1360,7 +1360,7 @@ type
     type
       TEnumerator = record
       private
-        FCollection: TSCMenuItems;
+        FCollection: TMenuItems;
         FIndex: Integer;
         function  GetCurrent: TSCMenuItem;
       public
@@ -1413,11 +1413,11 @@ type
   [ComponentPlatforms(pfidWindows)]
   TSCPopupMenu = class(TComponent, ISCContextMenu)
   private
-    FItems: TSCMenuItems;
-    FToolbarItems: TSCMenuItems;
+    FItems: TMenuItems;
+    FToolbarItems: TMenuItems;
     FOnPopup: TNotifyEvent;
-    procedure SetItems(AValue: TSCMenuItems);
-    procedure SetToolbarItems(AValue: TSCMenuItems);
+    procedure SetItems(AValue: TMenuItems);
+    procedure SetToolbarItems(AValue: TMenuItems);
     /// <summary>항목이 있을 때만 <c>.dfm</c> 에 <c>Items</c> 를 쓴다.</summary>
     function IsItemsStored: Boolean;
     /// <summary>항목이 있을 때만 <c>.dfm</c> 에 <c>ToolbarItems</c> 를 쓴다.</summary>
@@ -1436,7 +1436,7 @@ type
     /// <summary>
     ///   일반 메뉴 아이템을 추가합니다.
     /// </summary>
-    function AddItem(const ACaption: string; AOnClick: TSCMenuClickEvent = nil; const AShortcut: string = ''; const AIcon: string = ''): TSCMenuItem;
+    function AddItem(const ACaption: string; AOnClick: TMenuClickEvent = nil; const AShortcut: string = ''; const AIcon: string = ''): TSCMenuItem;
     /// <summary>
     ///   구분선을 추가합니다.
     /// </summary>
@@ -1469,7 +1469,7 @@ type
     ///   주의: 한 항목이라도 캡션이 있으면 <b>줄 전체</b>가 아이콘+글자 형태(높은 줄)가 됩니다 —
     ///   같은 줄에서 어떤 칸은 크고 어떤 칸은 작으면 줄이 어그러집니다.
     /// </param>
-    function AddToolItem(const AIconName, AHint: string; AOnClick: TSCMenuClickEvent = nil;
+    function AddToolItem(const AIconName, AHint: string; AOnClick: TMenuClickEvent = nil;
       const ACaption: string = ''): TSCMenuItem;
     /// <summary>
     ///   위쪽 툴바 줄에 <b>세로 구분선</b>을 추가합니다(무리를 가를 때). 클릭 대상이 아닙니다.
@@ -1505,13 +1505,13 @@ type
     ///   메뉴 항목. 폼 디자이너의 컬렉션 에디터에서 단계별로 편집할 수 있고
     ///   <c>.dfm</c> 으로 저장·복원됩니다.
     /// </summary>
-    property Items: TSCMenuItems read FItems write SetItems stored IsItemsStored;
+    property Items: TMenuItems read FItems write SetItems stored IsItemsStored;
 
     /// <summary>
     ///   메뉴 위쪽 툴바 줄의 항목들(잘라내기·복사처럼 자주 쓰는 명령을 한 줄로 모으는
     ///   최신 컨텍스트 메뉴 형태). 코드로는 <see cref="AddToolItem"/> 로 채웁니다.
     /// </summary>
-    property ToolbarItems: TSCMenuItems read FToolbarItems write SetToolbarItems stored IsToolbarItemsStored;
+    property ToolbarItems: TMenuItems read FToolbarItems write SetToolbarItems stored IsToolbarItemsStored;
 
     /// <summary>팝업이 표시되기 직전 발생합니다. 디자이너에서 붙일 수 있습니다.</summary>
     property OnPopup: TNotifyEvent read FOnPopup write FOnPopup;
@@ -1521,9 +1521,9 @@ type
   ///   SCBar 메뉴바
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCMenuBar = class(TSCCustomControl, ISCAccessible)
+  TMenuBar = class(TSCCustomControl, ISCAccessible)
   private
-    FItems: TSCMenuItems;
+    FItems: TMenuItems;
     FKeyboardActivation: Boolean;
     FShortCutKeys: Boolean;
     FHotIndex: Integer;
@@ -1535,7 +1535,7 @@ type
     FOverflowBounds: TRect;
     FOverflowHot: Boolean;
     /// <summary>「»」 팝업에 띄울 목록 — 숨긴 메뉴의 이름들. 열 때마다 다시 채운다.</summary>
-    FOverflowItems: TSCMenuItems;
+    FOverflowItems: TMenuItems;
     FNextOpenIndex: Integer;
     FOpenIndex: Integer;
     FShowFocusRect: Boolean;
@@ -1543,7 +1543,7 @@ type
 
     procedure DoItemLayout;
     procedure SetMaxWidth(AValue: Integer);
-    procedure SetMenuItems(AValue: TSCMenuItems);
+    procedure SetMenuItems(AValue: TMenuItems);
     /// <summary>「»」 를 눌렀다 — 숨긴 메뉴의 이름을 늘어놓고, 고른 것을 「»」 아래에 연다.</summary>
     procedure ShowOverflow;
     procedure SetShowFocusRect(AValue: Boolean);
@@ -1567,7 +1567,7 @@ type
     ///   주의: <b>이것이 없으면 캡션의 <c>&amp;</c> 는 밑줄만 그리는 거짓 약속이 된다.</b>
     ///   <c>KeyDown</c> 의 니모닉 매칭은 메뉴바가 <b>이미 키보드 포커스를 가진 뒤</b>에만
     ///   돌아서, 순수 <c>Alt+글자</c> 로는 아무 일도 일어나지 않는다.
-    ///   <para><see cref="TSCRibbon"/> 이 키팁에 쓰는 것과 같은 경로다.</para>
+    ///   <para><see cref="TRibbon"/> 이 키팁에 쓰는 것과 같은 경로다.</para>
     /// </remarks>
     procedure CMDialogChar(var AMsg: TCMDialogChar); message CM_DIALOGCHAR;
     procedure CMKeyActivate(var AMsg: TMessage); message CM_SCMENUBAR_KEYACTIVATE;
@@ -1580,12 +1580,12 @@ type
     /// <remarks>
     ///   주의: <c>FHotIndex</c> 가 -1 로 시작하므로 이것이 없으면 <c>KeyDown</c> 의 ←→ 가
     ///   <b>곧바로 Exit</b> 한다 — 탭으로 들어와도 화살표가 아무 일도 하지 않는다.
-    ///   자매인 <c>TSCToolBar</c> 도 <c>DoEnter</c> 에서 <c>MoveKeyFocus(0)</c> 한다.
+    ///   자매인 <c>TToolBar</c> 도 <c>DoEnter</c> 에서 <c>MoveKeyFocus(0)</c> 한다.
     /// </remarks>
     procedure DoEnter; override;
     procedure DoExit; override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure ThemeChanged; override;
@@ -1653,7 +1653,7 @@ type
     ///   오른쪽 단추 밑으로 잘리지 않게. 「»」 를 누르면 숨긴 메뉴가 나열되고, 고른 메뉴가
     ///   「»」 아래에 열린다. Alt+글자로 숨긴 메뉴를 열 때도 「»」 아래에 열린다.
     ///   <para>주의: 폭이 내용에 맞춰 스스로 줄어드는 것은 그대로다 — 이 값은 <b>위쪽 한도</b>일 뿐이다.
-    ///   캡션바 안의 메뉴바는 <c>TSCMainForm.CenterMenuBar</c> 가 캡션바 크기가 바뀔 때마다 세운다.</para>
+    ///   캡션바 안의 메뉴바는 <c>TMainForm.CenterMenuBar</c> 가 캡션바 크기가 바뀔 때마다 세운다.</para>
     ///   <para>주의: 오른쪽 정렬 항목(<c>RightAligned</c>)이 있는 바에는 적용하지 않는다 — 그 바는 폭을 바깥이 정한다.</para>
     /// </remarks>
     property MaxWidth: Integer read FMaxWidth write SetMaxWidth;
@@ -1662,14 +1662,14 @@ type
     ///   메뉴바의 최상위 항목. 폼 디자이너의 컬렉션 에디터에서 단계별로 편집할 수 있고
     ///   <c>.dfm</c> 으로 저장·복원됩니다.
     /// </summary>
-    property Items: TSCMenuItems read FItems write SetMenuItems stored IsItemsStored;
+    property Items: TMenuItems read FItems write SetMenuItems stored IsItemsStored;
 
     /// <summary>
     ///   Alt(혼자 눌렀다 뗌)·F10 으로 이 메뉴바를 열지. 기본 True.
     /// </summary>
     /// <remarks>
     ///   <para>이 메뉴바가 놓인 폼이 활성일 때만 듣는다. 폼에 더 할 일은 없다 — 스레드 메시지 훅
-    ///   (<see cref="TSCMenuKeys"/>)이 받는다. Alt+글자(<c>&amp;F</c>)는 이 값과 무관하게 늘 된다(<c>CM_DIALOGCHAR</c>).</para>
+    ///   (<see cref="TMenuKeys"/>)이 받는다. Alt+글자(<c>&amp;F</c>)는 이 값과 무관하게 늘 된다(<c>CM_DIALOGCHAR</c>).</para>
     ///   <para>주의: 끄면 Alt·F10 은 윈도우 기본 동작(시스템 메뉴)으로 간다.</para>
     /// </remarks>
     property KeyboardActivation: Boolean read FKeyboardActivation write FKeyboardActivation default True;
@@ -1706,19 +1706,19 @@ type
   end;
 
   /// <summary>
-  ///   폼에 놓인 SC 메뉴에 키보드를 잇는다 — Alt·F10 으로 <see cref="TSCMenuBar"/> 를 열고, 메뉴 항목의
+  ///   폼에 놓인 SC 메뉴에 키보드를 잇는다 — Alt·F10 으로 <see cref="TMenuBar"/> 를 열고, 메뉴 항목의
   ///   <c>Shortcut</c> 을 실제 단축키로 실행한다.
   /// </summary>
   /// <remarks>
   ///   <para>스레드 메시지 훅(<c>WH_GETMESSAGE</c>) 하나가 키 메시지를 보고 <see cref="Route"/> 로 판정한다. 메뉴바·팝업
   ///   메뉴가 실행 중에 하나라도 살아 있으면 걸리고, 모두 사라지면 풀린다(디자인 중에는 걸지 않는다).</para>
-  ///   <para>대상: 키가 온 창의 최상위 폼에 놓인 메뉴바(<see cref="TSCMenuBar.KeyboardActivation"/>·
-  ///   <see cref="TSCMenuBar.ShortCutKeys"/>)와, 포커스 컨트롤 또는 그 조상의 <c>ContextMenu</c> 에 걸린 팝업 메뉴.</para>
+  ///   <para>대상: 키가 온 창의 최상위 폼에 놓인 메뉴바(<see cref="TMenuBar.KeyboardActivation"/>·
+  ///   <see cref="TMenuBar.ShortCutKeys"/>)와, 포커스 컨트롤 또는 그 조상의 <c>ContextMenu</c> 에 걸린 팝업 메뉴.</para>
   ///   <para>주의: 메뉴를 열거나 항목을 실행하는 일은 훅 안에서 하지 않고 미룬다(메뉴바는 메시지, 항목은
   ///   <c>TThread.ForceQueue</c>) — 둘 다 모달 루프나 대화상자를 띄울 수 있어서다.</para>
   ///   <para>주의: SC 팝업이 열려 있는 동안은 아무것도 하지 않는다 — 키는 팝업의 루프가 받는다.</para>
   /// </remarks>
-  TSCMenuKeys = class abstract
+  TMenuKeys = class abstract
   public
     /// <summary>키·마우스 메시지 하나를 판정한다. True 면 그 메시지를 삼켜야 한다.</summary>
     /// <remarks>메시지 훅이 부른다. 시험이 키를 흉내 내도록 공개한다.</remarks>
@@ -1726,7 +1726,7 @@ type
     /// <summary>폼 <paramref name="AForm"/>·포커스 창 <paramref name="AFocus"/> 기준으로 단축키에 걸린 항목. 없으면 nil.</summary>
     class function FindShortcutItem(AForm: TCustomForm; AFocus: HWND; AShortCut: TShortCut): TSCMenuItem; static;
     /// <summary>폼에서 Alt·F10 으로 열 메뉴바. 없으면 nil.</summary>
-    class function FindKeyboardBar(AForm: TCustomForm): TSCMenuBar; static;
+    class function FindKeyboardBar(AForm: TCustomForm): TMenuBar; static;
     /// <summary>메시지 훅이 지금 걸려 있는지.</summary>
     class function HookInstalled: Boolean; static;
   end;
@@ -1736,41 +1736,41 @@ type
 /// <summary>툴바 항목 상태(호버·눌림·비활성)에 맞는 글자색을 테마에서 고릅니다.</summary>
 /// <param name="AState">항목의 현재 렌더 상태.</param>
 /// <returns>그 상태에서 쓸 글자색.</returns>
-function BarTextColor(AState: TSCBarItemStates): TColor;
+function BarTextColor(AState: TBarItemStates): TColor;
 /// <summary>메뉴 항목 상태에 맞는 글자색을 테마에서 고릅니다.</summary>
 /// <param name="AState">항목의 현재 렌더 상태.</param>
 /// <returns>그 상태에서 쓸 글자색.</returns>
 /// <remarks>주의: 툴바와 팝업 메뉴는 배경이 달라 색 규칙도 다릅니다 — 섞어 쓰지 마십시오.</remarks>
-function BarMenuTextColor(AState: TSCBarItemStates): TColor;
+function BarMenuTextColor(AState: TBarItemStates): TColor;
 
 type
   /// <summary>
   ///   메뉴/툴바 렌더러. 인스턴스를 만들지 않는다.
   /// </summary>
   /// <remarks>
-  ///   주의: <c>TSCD2DCanvas</c> 의 class helper 로 만들지 않는다. 델파이는 한 타입에 대해
+  ///   주의: <c>TD2DCanvas</c> 의 class helper 로 만들지 않는다. 델파이는 한 타입에 대해
   ///   <b>스코프에 헬퍼를 하나만</b> 인정하므로, 다른 헬퍼(<c>SCHtmlText</c> 의 HTML 렌더)를 쓰는
   ///   유닛에서 이쪽을 같이 부르면 나중에 uses 된 쪽이 이기고 진 쪽 메서드가 아예 안 보인다
   ///   (<c>E2003 Undeclared identifier</c>). 정적 클래스라 그 제약이 없다.
   ///
-  ///   호출자가 <c>TSCToolItem</c>(컬렉션 항목) · <c>TSCMenuBar</c>(컨트롤) ·
-  ///   <c>TSCPopupWindow</c>(폼)로 공통 조상이 없어, 특정 클래스의 메서드로는 둘 수 없다.
+  ///   호출자가 <c>TToolItem</c>(컬렉션 항목) · <c>TMenuBar</c>(컨트롤) ·
+  ///   <c>TPopupWindow</c>(폼)로 공통 조상이 없어, 특정 클래스의 메서드로는 둘 수 없다.
   /// </remarks>
-  TSCBarRenderer = class
+  TBarRenderer = class
   public
     /// <summary>툴바 구분선(세로 막대 또는 가로 선)을 그린다.</summary>
     /// <param name="AColor">구분선 색. 호출측이 ::separator 오버레이를 미리 해석해 넘긴다
     ///   (기본값은 호출측의 <c>Theme('text.secondary')</c> 폴백과 같다).</param>
-    class procedure DrawSeparator(AD2D: TSCD2DCanvas; const ARect: TRect; AVertical: Boolean; AColor: TColor); static;
+    class procedure DrawSeparator(AD2D: TD2DCanvas; const ARect: TRect; AVertical: Boolean; AColor: TColor); static;
     /// <summary>메뉴바 항목 한 칸을 그린다.</summary>
     /// <param name="AHoverAlpha">
     ///   호버 세기(0~1). 상태 전환 진행률을 넘기면 배경이 서서히 차오르고 빠진다.
     ///   주의: 생략(음수)하면 <c>bisHot</c> 유무로 즉시 켜고 끈다.
     /// </param>
-    class procedure DrawMenuBarItem(AD2D: TSCD2DCanvas; const ARect: TRect;
-      AState: TSCBarItemStates; const ACaption: string; AHoverAlpha: Single = -1); static;
+    class procedure DrawMenuBarItem(AD2D: TD2DCanvas; const ARect: TRect;
+      AState: TBarItemStates; const ACaption: string; AHoverAlpha: Single = -1); static;
     /// <summary>팝업 메뉴 배경(거터 포함)을 그린다.</summary>
-    class procedure DrawMenuBg(AD2D: TSCD2DCanvas; const ARect: TRect); static;
+    class procedure DrawMenuBg(AD2D: TD2DCanvas; const ARect: TRect); static;
     /// <summary>
     ///   팝업 메뉴의 <b>호버 배경색</b>. 항목 줄과 위쪽 툴바 줄이 <b>같은 색</b>을 써야
     ///   같은 메뉴 안에서 강조가 두 가지로 보이지 않으므로, 값을 여기 한 곳에만 둡니다.
@@ -1789,7 +1789,7 @@ type
     ///   주의: <c>ASubCaption</c> 은 <b>기본값이 있는 마지막 인자</b>다 — 기존 호출부는 그대로
     ///   한 줄로 그려진다. 높이는 부르는 쪽이 <c>ARect</c> 로 정해 넘긴다.
     /// </remarks>
-    class procedure DrawMenuItem(AD2D: TSCD2DCanvas; const ARect: TRect; AState: TSCBarItemStates;
+    class procedure DrawMenuItem(AD2D: TD2DCanvas; const ARect: TRect; AState: TBarItemStates;
       const ACaption, AShortcut: string; AHasSubmenu, AIsSeparator: Boolean;
       AShortcutWidth: Integer = 0; APPI: Integer = 96; AHoverAlpha: Single = -1;
       const ASubCaption: string = ''); static;
@@ -1807,24 +1807,24 @@ function MeasureKbdShortcut(AFont: TFont; const AShortcut: string; APPI: Integer
 ///   기반 캡션(자체 관리)은 건너뜁니다. 팝업 표시 직전 전역으로 호출되어 모든 메뉴 항목이
 ///   기본적으로 액셀러레이터를 갖게 합니다.
 /// </summary>
-procedure SCAssignMenuAccelerators(AItems: TSCMenuItems);
+procedure SCAssignMenuAccelerators(AItems: TMenuItems);
 
-/// <summary>람다를 <c>TSCToolItem.OnUpdate</c> 에 걸 <c>TNotifyEvent</c> 로 바꾼다 — 람다는 항목을 타입 그대로 받는다.</summary>
+/// <summary>람다를 <c>TToolItem.OnUpdate</c> 에 걸 <c>TNotifyEvent</c> 로 바꾼다 — 람다는 항목을 타입 그대로 받는다.</summary>
 /// <param name="AOwner">람다를 쥔 어댑터의 주인 — 보통 툴바. 주인이 해제될 때 람다도 풀린다.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
-function SCEvent(AOwner: TComponent; const AProc: TSCToolUpdateEvent): TNotifyEvent; overload;
+function SCEvent(AOwner: TComponent; const AProc: TToolUpdateEvent): TNotifyEvent; overload;
 /// <summary>람다를 <c>TSCMenuItem.OnUpdate</c> 에 걸 <c>TNotifyEvent</c> 로 바꾼다 — 람다는 항목을 타입 그대로 받는다.</summary>
 /// <param name="AOwner">람다를 쥔 어댑터의 주인 — 보통 메뉴(팝업·메뉴바)나 폼. 주인이 해제될 때 람다도 풀린다.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
-function SCEvent(AOwner: TComponent; const AProc: TSCMenuUpdateEvent): TNotifyEvent; overload;
+function SCEvent(AOwner: TComponent; const AProc: TMenuUpdateEvent): TNotifyEvent; overload;
 
 var
   /// <summary>
   ///   현재 키보드 네비게이션 중인 메뉴바. 팝업이 인접 메뉴 전환에 사용합니다.
   /// </summary>
-  GActiveMenuBar: TSCMenuBar;
+  GActiveMenuBar: TMenuBar;
 
 resourcestring
   SBarCommandNotFoundMenuItemSkippedFormat = '명령 "%s" 를 찾지 못해 메뉴 항목을 만들지 않았습니다';
@@ -1848,47 +1848,47 @@ uses
 type
   { 람다 하나를 쥐고 항목 갱신 이벤트(TNotifyEvent)로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제).
     Sender 는 OnUpdate 를 쏜 항목 자신이다. }
-  TSCBarUpdateAdapter = class(TComponent)
+  TBarUpdateAdapter = class(TComponent)
   public
-    ToolProc: TSCToolUpdateEvent;
-    MenuProc: TSCMenuUpdateEvent;
+    ToolProc: TToolUpdateEvent;
+    MenuProc: TMenuUpdateEvent;
     procedure Tool(Sender: TObject);
     procedure Menu(Sender: TObject);
   end;
 
 { 주의: 부르는 동안 지역 변수로 붙잡는다 — 람다가 주인을 해제해 어댑터가 함께 사라져도 도는 클로저는 산다. }
 
-procedure TSCBarUpdateAdapter.Tool(Sender: TObject);
+procedure TBarUpdateAdapter.Tool(Sender: TObject);
 begin
   var LProc := ToolProc;
-  LProc(Sender as TSCToolItem);
+  LProc(Sender as TToolItem);
 end;
 
-procedure TSCBarUpdateAdapter.Menu(Sender: TObject);
+procedure TBarUpdateAdapter.Menu(Sender: TObject);
 begin
   var LProc := MenuProc;
   LProc(Sender as TSCMenuItem);
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCToolUpdateEvent): TNotifyEvent;
+function SCEvent(AOwner: TComponent; const AProc: TToolUpdateEvent): TNotifyEvent;
 begin
   Result := nil;
   if Assigned(AProc) then
   begin
     SCEventCheckOwner(AOwner);
-    var LAdapter := TSCBarUpdateAdapter.Create(AOwner);
+    var LAdapter := TBarUpdateAdapter.Create(AOwner);
     LAdapter.ToolProc := AProc;
     Result := LAdapter.Tool;
   end;
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCMenuUpdateEvent): TNotifyEvent;
+function SCEvent(AOwner: TComponent; const AProc: TMenuUpdateEvent): TNotifyEvent;
 begin
   Result := nil;
   if Assigned(AProc) then
   begin
     SCEventCheckOwner(AOwner);
-    var LAdapter := TSCBarUpdateAdapter.Create(AOwner);
+    var LAdapter := TBarUpdateAdapter.Create(AOwner);
     LAdapter.MenuProc := AProc;
     Result := LAdapter.Menu;
   end;
@@ -1897,27 +1897,27 @@ end;
 type
   { 주의: <c>TIdleEvent</c> 는 <b>메서드 포인터</b>라 평범한 프로시저를 대입할 수 없다 —
     전역 훅을 담을 작은 객체를 둔다. }
-  TSCBarIdleHook = class
+  TBarIdleHook = class
   public
     procedure Idle(ASender: TObject; var ADone: Boolean);
   end;
 
 var
-  { 주의: 유휴 갱신은 <b>전역 훅 하나</b>가 맡는다(TSCToolBar.HookIdle 의 설명 참조). }
-  GIdleBars: TList<TSCToolBar> = nil;
-  GIdleHook: TSCBarIdleHook = nil;
+  { 주의: 유휴 갱신은 <b>전역 훅 하나</b>가 맡는다(TToolBar.HookIdle 의 설명 참조). }
+  GIdleBars: TList<TToolBar> = nil;
+  GIdleHook: TBarIdleHook = nil;
   GPrevIdle: TIdleEvent = nil;
   GIdleHooked: Boolean = False;
 
-{$REGION 'TSCMenuKeys'}
+{$REGION 'TMenuKeys'}
 
 type
   { <c>TCustomForm.OnShortCut</c> 은 protected 다 — 파생 선언으로 읽는다. }
-  TSCMenuKeyFormAccess = class(TCustomForm);
+  TMenuKeyFormAccess = class(TCustomForm);
 
 var
   GMenuKeyHook: HHOOK = 0;
-  GMenuKeyBars: TList<TSCMenuBar> = nil;
+  GMenuKeyBars: TList<TMenuBar> = nil;
   GMenuKeyPopups: TList<TSCPopupMenu> = nil;
   { Alt 를 혼자 눌렀는지 — 다른 키·마우스가 끼면 풀린다. }
   GMenuKeyAltArmed: Boolean = False;
@@ -1929,7 +1929,7 @@ begin
   begin
     try
       var LMsg := PMsg(ALParam);
-      if TSCMenuKeys.Route(LMsg^) then
+      if TMenuKeys.Route(LMsg^) then
       begin
         LMsg^.message := WM_NULL;
       end;
@@ -1960,7 +1960,7 @@ begin
   end;
 end;
 
-procedure MenuKeyAddBar(ABar: TSCMenuBar);
+procedure MenuKeyAddBar(ABar: TMenuBar);
 begin
   if csDesigning in ABar.ComponentState then
   begin
@@ -1969,14 +1969,14 @@ begin
 
   if GMenuKeyBars = nil then
   begin
-    GMenuKeyBars := TList<TSCMenuBar>.Create;
+    GMenuKeyBars := TList<TMenuBar>.Create;
   end;
 
   GMenuKeyBars.Add(ABar);
   MenuKeyUpdateHook;
 end;
 
-procedure MenuKeyRemoveBar(ABar: TSCMenuBar);
+procedure MenuKeyRemoveBar(ABar: TMenuBar);
 begin
   if GMenuKeyBars <> nil then
   begin
@@ -2029,14 +2029,14 @@ begin
 end;
 
 { 그 폼에 놓인 메뉴바인지 — 디자인·소멸 중이 아니고, 보이고, 켜져 있고. }
-function MenuKeyBarOnForm(ABar: TSCMenuBar; AForm: TCustomForm): Boolean;
+function MenuKeyBarOnForm(ABar: TMenuBar; AForm: TCustomForm): Boolean;
 begin
   Result := (AForm <> nil) and ([csDesigning, csDestroying] * ABar.ComponentState = [])
     and ABar.Visible and ABar.Enabled and (GetParentForm(ABar) = AForm);
 end;
 
 { 단축키가 걸린 항목을 찾는다 — 보이지 않거나 꺼진 가지는 건너뛴다. }
-function MenuKeyFindIn(AItems: TSCMenuItems; AShortCut: TShortCut): TSCMenuItem;
+function MenuKeyFindIn(AItems: TMenuItems; AShortCut: TShortCut): TSCMenuItem;
 begin
   Result := nil;
   for var I := 0 to AItems.Count - 1 do
@@ -2071,7 +2071,7 @@ begin
 end;
 
 { 실행을 미룬 항목이 아직 살아 있는지 — 포인터만 견주고 역참조하지 않는다. }
-function MenuKeyItemAlive(AItems: TSCMenuItems; AItem: TSCMenuItem): Boolean;
+function MenuKeyItemAlive(AItems: TMenuItems; AItem: TSCMenuItem): Boolean;
 begin
   for var I := 0 to AItems.Count - 1 do
   begin
@@ -2111,12 +2111,12 @@ begin
   Result := False;
 end;
 
-class function TSCMenuKeys.HookInstalled: Boolean;
+class function TMenuKeys.HookInstalled: Boolean;
 begin
   Result := GMenuKeyHook <> 0;
 end;
 
-class function TSCMenuKeys.FindKeyboardBar(AForm: TCustomForm): TSCMenuBar;
+class function TMenuKeys.FindKeyboardBar(AForm: TCustomForm): TMenuBar;
 begin
   Result := nil;
   if GMenuKeyBars = nil then
@@ -2133,7 +2133,7 @@ begin
   end;
 end;
 
-class function TSCMenuKeys.FindShortcutItem(AForm: TCustomForm; AFocus: HWND; AShortCut: TShortCut): TSCMenuItem;
+class function TMenuKeys.FindShortcutItem(AForm: TCustomForm; AFocus: HWND; AShortCut: TShortCut): TSCMenuItem;
 begin
   Result := nil;
   if (AForm = nil) or (AShortCut = 0) then
@@ -2175,7 +2175,7 @@ begin
   end;
 end;
 
-class function TSCMenuKeys.Route(const AMsg: TMsg): Boolean;
+class function TMenuKeys.Route(const AMsg: TMsg): Boolean;
 begin
   Result := False;
 
@@ -2293,7 +2293,7 @@ begin
   { VCL TCustomForm.IsShortCut 의 순서를 따른다 — 폼 OnShortCut 이 먼저다. 처리했으면 키를 삼키고(같은 처리기가
     VCL 경로에서 두 번 불리지 않게) 항목은 부르지 않는다.
     주의: 우리 항목이 맞을 때만 묻는다 — 맞는 항목이 없으면 손대지 않고 흘려 VCL 이 평소대로 묻게 둔다. }
-  var LFormAccess := TSCMenuKeyFormAccess(LForm);
+  var LFormAccess := TMenuKeyFormAccess(LForm);
   if Assigned(LFormAccess.OnShortCut) then
   begin
     var LKey: TWMKey := Default(TWMKey);
@@ -2330,7 +2330,7 @@ const
   { 96DPI 기준 논리값 — Sc 로 올려 쓴다. }
   CMenuBarHeight_96 = 26;
   CMenuBarItemPadding_96 = 8;
-  { 메뉴바가 좁아 숨긴 메뉴를 여는 단추의 글자(TSCMenuBar.MaxWidth). }
+  { 메뉴바가 좁아 숨긴 메뉴를 여는 단추의 글자(TMenuBar.MaxWidth). }
   CMenuBarOverflowGlyph = '»';
 
 /// <summary>
@@ -2538,15 +2538,15 @@ begin
 end;
 
 { 아이템 힌트 텍스트 — Command(있으면) / HintKey / Hint 순으로 카드형 HTML 힌트를 구성.
-  기존 TSCToolItem.GetHint 동작을 그대로 보존하되 CommandName 으로 커맨드를 해석한다. }
-function ToolItemHint(const AItem: TSCToolItem): string;
+  기존 TToolItem.GetHint 동작을 그대로 보존하되 CommandName 으로 커맨드를 해석한다. }
+function ToolItemHint(const AItem: TToolItem): string;
 var
   LCmd: TSCCommand;
 begin
   LCmd := nil;
   if AItem.CommandName <> '' then
   begin
-    var LMgr := TSCCommandManager.Instance;
+    var LMgr := TCommandManager.Instance;
     if Assigned(LMgr) then
       LCmd := LMgr.Get(AItem.CommandName);
   end;
@@ -2635,8 +2635,8 @@ begin
   Result := StripCaptionAccelerator(GetShortHint(AItem.Hint));
 end;
 
-{ DisplayStyle → TSCButtonDisplay 매핑 }
-function DisplayToButtonDisplay(ADisplay: TSCDisplayStyle): TSCButtonDisplay;
+{ DisplayStyle → TButtonDisplay 매핑 }
+function DisplayToButtonDisplay(ADisplay: TDisplayStyle): TButtonDisplay;
 begin
   case ADisplay of
     dsIconOnly:
@@ -2651,7 +2651,7 @@ end;
 { 주의: 클로저는 반드시 이 팩토리를 거쳐 만든다 — 루프 안에서 루프 변수를 직접 캡처하면
   반복마다 <b>같은 캡처 슬롯</b>을 공유해 결국 마지막 항목 하나에만 붙는다.
   팩토리 파라미터로 받은 것을 캡처해야 호출마다 독립된 슬롯이 생긴다. }
-function MakeItemClickProc(AItem: TSCToolItem): TProc;
+function MakeItemClickProc(AItem: TToolItem): TProc;
 begin
   Result :=
     procedure
@@ -2660,7 +2660,7 @@ begin
     end;
 end;
 
-function MakeSubSelectProc(ASub: TSCToolSubItem): TProc;
+function MakeSubSelectProc(ASub: TToolSubItem): TProc;
 begin
   Result :=
     procedure
@@ -2669,7 +2669,7 @@ begin
     end;
 end;
 
-function MakeSubSelectNotify(ASub: TSCToolSubItem): TSCNotifyProc;
+function MakeSubSelectNotify(ASub: TToolSubItem): TNotifyProc;
 begin
   Result :=
     procedure(ASender: TObject)
@@ -2680,9 +2680,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCToolSubItem'}
+{$REGION 'TToolSubItem'}
 
-procedure TSCToolSubItem.SetCaption(const AValue: string);
+procedure TToolSubItem.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -2693,7 +2693,7 @@ begin
   end;
 end;
 
-procedure TSCToolSubItem.SetChecked(AValue: Boolean);
+procedure TToolSubItem.SetChecked(AValue: Boolean);
 begin
   if FChecked <> AValue then
   begin
@@ -2704,7 +2704,7 @@ begin
   end;
 end;
 
-procedure TSCToolSubItem.SetColor(AValue: TColor);
+procedure TToolSubItem.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -2715,7 +2715,7 @@ begin
   end;
 end;
 
-procedure TSCToolSubItem.SetEnabled(AValue: Boolean);
+procedure TToolSubItem.SetEnabled(AValue: Boolean);
 begin
   if FEnabled <> AValue then
   begin
@@ -2726,7 +2726,7 @@ begin
   end;
 end;
 
-procedure TSCToolSubItem.SetIconName(const AValue: string);
+procedure TToolSubItem.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -2737,7 +2737,7 @@ begin
   end;
 end;
 
-procedure TSCToolSubItem.SetIsSeparator(AValue: Boolean);
+procedure TToolSubItem.SetIsSeparator(AValue: Boolean);
 begin
   if FIsSeparator <> AValue then
   begin
@@ -2748,7 +2748,7 @@ begin
   end;
 end;
 
-constructor TSCToolSubItem.Create(ACollection: TCollection);
+constructor TToolSubItem.Create(ACollection: TCollection);
 begin
   inherited;
 
@@ -2756,12 +2756,12 @@ begin
   FEnabled := True;
 end;
 
-function TSCToolSubItem.HasSelectHandler: Boolean;
+function TToolSubItem.HasSelectHandler: Boolean;
 begin
   Result := Assigned(FOnClick) or Assigned(FOnSelect) or (GetAction <> nil);
 end;
 
-procedure TSCToolSubItem.InvokeSelectHandlers;
+procedure TToolSubItem.InvokeSelectHandlers;
 begin
   { 지정된 것을 모두 부른다 — 이벤트·액션이 먼저, 인자 없는 OnSelect 가 나중. }
   InvokeClick;
@@ -2774,15 +2774,15 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCToolSubItems'}
+{$REGION 'TToolSubItems'}
 
-function TSCToolSubItems.Add: TSCToolSubItem;
+function TToolSubItems.Add: TToolSubItem;
 begin
-  Result := TSCToolSubItem(inherited Add);
+  Result := TToolSubItem(inherited Add);
 end;
 
-function TSCToolSubItems.Add(const ACaption: string; AOnSelect: TProc;
-  const AIconName: string): TSCToolSubItem;
+function TToolSubItems.Add(const ACaption: string; AOnSelect: TProc;
+  const AIconName: string): TToolSubItem;
 begin
   Result := Add;
   Result.Caption := ACaption;
@@ -2790,52 +2790,52 @@ begin
   Result.IconName := AIconName;
 end;
 
-function TSCToolSubItems.AddSeparator: TSCToolSubItem;
+function TToolSubItems.AddSeparator: TToolSubItem;
 begin
   Result := Add;
   Result.IsSeparator := True;
 end;
 
-procedure TSCToolSubItems.Update(AItem: TCollectionItem);
+procedure TToolSubItems.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
   { 하위 항목 → 소유 툴 아이템 → 그 컬렉션 → 바. 한 단계씩 거슬러 올라간다. }
   var LOwner: TPersistent := GetOwner;
-  if LOwner is TSCToolItem then
+  if LOwner is TToolItem then
   begin
-    var LColl := TSCToolItem(LOwner).Collection;
-    if LColl is TSCBarItems then
+    var LColl := TToolItem(LOwner).Collection;
+    if LColl is TBarItems then
     begin
       { 주의: GetOwner 는 protected 라 다른 유닛에서 못 부른다 — 그래서 공개 접근자
         GetBarOwner 가 있다(SCBarBase). }
-      var LBar := TSCBarItems(LColl).GetBarOwner;
-      if LBar is TSCCustomBar then
+      var LBar := TBarItems(LColl).GetBarOwner;
+      if LBar is TCustomBar then
       begin
-        TSCCustomBar(LBar).InvalidateLayout;
+        TCustomBar(LBar).InvalidateLayout;
       end;
     end;
   end;
 end;
 
-function TSCToolSubItems.GetItem(AIndex: Integer): TSCToolSubItem;
+function TToolSubItems.GetItem(AIndex: Integer): TToolSubItem;
 begin
-  Result := TSCToolSubItem(inherited Items[AIndex]);
+  Result := TToolSubItem(inherited Items[AIndex]);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCToolItem'}
-procedure TSCToolItem.Assign(ASource: TPersistent);
+{$REGION 'TToolItem'}
+procedure TToolItem.Assign(ASource: TPersistent);
 begin
-  if not (ASource is TSCToolItem) then
+  if not (ASource is TToolItem) then
   begin
     inherited;
     Exit;
   end;
 
-  var LSrc := TSCToolItem(ASource);
-  inherited Assign(ASource);   // published 전부(SubItems 포함) — TSCBarItem.Assign
+  var LSrc := TToolItem(ASource);
+  inherited Assign(ASource);   // published 전부(SubItems 포함) — TBarItem.Assign
 
   { public 에만 있는 익명 핸들러 — published 훑기에 걸리지 않는다. }
   FOnChanged := LSrc.FOnChanged;
@@ -2844,7 +2844,7 @@ begin
 end;
 
 
-procedure TSCToolItem.SetTextColor(AValue: TColor);
+procedure TToolItem.SetTextColor(AValue: TColor);
 begin
   if FTextColor <> AValue then
   begin
@@ -2855,7 +2855,7 @@ begin
   end;
 end;
 
-procedure TSCToolItem.SetColor(AValue: TColor);
+procedure TToolItem.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -2866,7 +2866,7 @@ begin
   end;
 end;
 
-procedure TSCToolItem.SetButtonStyle(AValue: TSCToolButtonStyle);
+procedure TToolItem.SetButtonStyle(AValue: TToolButtonStyle);
 begin
   if FButtonStyle <> AValue then
   begin
@@ -2877,7 +2877,7 @@ begin
   end;
 end;
 
-procedure TSCToolItem.SetDisplayStyle(AValue: TSCDisplayStyle);
+procedure TToolItem.SetDisplayStyle(AValue: TDisplayStyle);
 begin
   if FDisplayStyle <> AValue then
   begin
@@ -2888,7 +2888,7 @@ begin
   end;
 end;
 
-procedure TSCToolItem.SetShowSubItemMarks(AValue: Boolean);
+procedure TToolItem.SetShowSubItemMarks(AValue: Boolean);
 begin
   if FShowSubItemMarks <> AValue then
   begin
@@ -2899,12 +2899,12 @@ begin
   end;
 end;
 
-function TSCToolItem.IsSubItemsStored: Boolean;
+function TToolItem.IsSubItemsStored: Boolean;
 begin
   Result := FSubItems.Count > 0;
 end;
 
-constructor TSCToolItem.Create(ACollection: TCollection);
+constructor TToolItem.Create(ACollection: TCollection);
 begin
   inherited;
 
@@ -2915,19 +2915,19 @@ begin
   FDisplayStyle := dsIconOnly;
   FItemType := tisButton;
   FTextColor := clNone;
-  FSubItems := TSCToolSubItems.Create(Self, TSCToolSubItem);
+  FSubItems := TToolSubItems.Create(Self, TToolSubItem);
 end;
 
-destructor TSCToolItem.Destroy;
+destructor TToolItem.Destroy;
 begin
   { FControl(호스팅 자식)은 Owner=toolbar 라 별도 해제하지 않는다.
-    아이템 개별 삭제 시의 자식 해제는 TSCToolBar.ItemRemoved 가 담당한다. }
+    아이템 개별 삭제 시의 자식 해제는 TToolBar.ItemRemoved 가 담당한다. }
   FreeAndNil(FSubItems);
 
   inherited;
 end;
 
-procedure TSCToolItem.DoUpdate;
+procedure TToolItem.DoUpdate;
 begin
   if Assigned(FOnUpdate) then
   begin
@@ -2935,16 +2935,16 @@ begin
   end;
 end;
 
-function TSCToolItem.GetBar: TSCToolBar;
+function TToolItem.GetBar: TToolBar;
 begin
   // Collection.Owner 가 소유 툴바
-  if (Collection <> nil) and (Collection.Owner is TSCToolBar) then
-    Result := TSCToolBar(Collection.Owner)
+  if (Collection <> nil) and (Collection.Owner is TToolBar) then
+    Result := TToolBar(Collection.Owner)
   else
     Result := nil;
 end;
 
-function TSCToolItem.ItemPPI: Integer;
+function TToolItem.ItemPPI: Integer;
 begin
   var LBar := GetBar;
   if LBar <> nil then
@@ -2953,7 +2953,7 @@ begin
     Result := 96;
 end;
 
-function TSCToolItem.GetCommand: TSCCommand;
+function TToolItem.GetCommand: TSCCommand;
 begin
   Result := nil;
   if CommandName = '' then
@@ -2961,14 +2961,14 @@ begin
     Exit;
   end;
 
-  var LMgr := TSCCommandManager.Instance;
+  var LMgr := TCommandManager.Instance;
   if Assigned(LMgr) then
   begin
     Result := LMgr.Get(CommandName);
   end;
 end;
 
-function TSCToolItem.GetDisplayChecked: Boolean;
+function TToolItem.GetDisplayChecked: Boolean;
 begin
   { 명령에 묶였으면 명령이 진실의 출처 — 같은 명령을 여러 바에 걸어도 상태가 하나로 유지된다.
     묶이지 않았으면 아이템 자신의 상태. }
@@ -2981,7 +2981,7 @@ begin
   Result := FChecked;
 end;
 
-procedure TSCToolItem.SetDisplayChecked(AValue: Boolean);
+procedure TToolItem.SetDisplayChecked(AValue: Boolean);
 begin
   var LCmd := ResolveCommand;
   if Assigned(LCmd) then
@@ -2995,7 +2995,7 @@ begin
   SetChecked(AValue);
 end;
 
-function TSCToolItem.ActionIconName: string;
+function TToolItem.ActionIconName: string;
 begin
   { 액션의 표준 ImageName 을 SVG 레지스트리 이름으로 읽는다 — SC 액션은 명령을 고르면 이것을 채운다. }
   Result := '';
@@ -3005,7 +3005,7 @@ begin
   end;
 end;
 
-procedure TSCToolItem.SetAction(AValue: TBasicAction);
+procedure TToolItem.SetAction(AValue: TBasicAction);
 begin
   if FAction = AValue then
   begin
@@ -3024,7 +3024,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCToolItem.SetChecked(AValue: Boolean);
+procedure TToolItem.SetChecked(AValue: Boolean);
 begin
   if FChecked = AValue then
   begin
@@ -3039,11 +3039,11 @@ begin
     for var I := 0 to Collection.Count - 1 do
     begin
       var LSibling := Collection.Items[I];
-      if (LSibling <> Self) and (LSibling is TSCToolItem) and
-        (TSCToolItem(LSibling).FGroupIndex = FGroupIndex) then
+      if (LSibling <> Self) and (LSibling is TToolItem) and
+        (TToolItem(LSibling).FGroupIndex = FGroupIndex) then
       begin
         { 주의: 필드에 직접 대입 — 세터를 타면 서로를 끄며 재귀한다. }
-        TSCToolItem(LSibling).FChecked := False;
+        TToolItem(LSibling).FChecked := False;
       end;
     end;
   end;
@@ -3051,7 +3051,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCToolItem.SetCommand(AValue: TSCCommand);
+procedure TToolItem.SetCommand(AValue: TSCCommand);
 begin
   if AValue <> nil then
     CommandName := AValue.Name
@@ -3059,13 +3059,13 @@ begin
     CommandName := '';
 end;
 
-procedure TSCToolItem.SetSubItems(const AValue: TSCToolSubItems);
+procedure TToolItem.SetSubItems(const AValue: TToolSubItems);
 begin
   // DFM 스트리밍 시 IDE가 세터를 통해 컬렉션을 복사합니다
   FSubItems.Assign(AValue);
 end;
 
-function TSCToolItem.AddItem(const ACaption: string; const AIconName: string; AColor: TColor; AOnSelect: TProc): TSCToolSubItem;
+function TToolItem.AddItem(const ACaption: string; const AIconName: string; AColor: TColor; AOnSelect: TProc): TToolSubItem;
 begin
   Result := FSubItems.Add;
   Result.Caption := ACaption;
@@ -3074,9 +3074,9 @@ begin
   Result.OnSelect := AOnSelect;
 end;
 
-procedure TSCToolItem.AddCmdItem(ACommand: TSCCommand);
+procedure TToolItem.AddCmdItem(ACommand: TSCCommand);
 var
-  LSub: TSCToolSubItem;   // 아래 클로저가 캡처하므로 인라인 선언 불가
+  LSub: TToolSubItem;   // 아래 클로저가 캡처하므로 인라인 선언 불가
 begin
   if ACommand = nil then
     Exit;
@@ -3095,18 +3095,18 @@ begin
     end;
 end;
 
-procedure TSCToolItem.AddSeparator;
+procedure TToolItem.AddSeparator;
 begin
   var LSub := FSubItems.Add;
   LSub.IsSeparator := True;
 end;
 
-procedure TSCToolItem.ClearItems;
+procedure TToolItem.ClearItems;
 begin
   FSubItems.Clear;
 end;
 
-function TSCToolItem.IsArrowHit(AX: Integer): Boolean;
+function TToolItem.IsArrowHit(AX: Integer): Boolean;
 var
   LArrowW: Integer;
 begin
@@ -3117,12 +3117,12 @@ begin
   Result := AX >= Bounds.Right - LArrowW;
 end;
 
-function TSCToolItem.HasClickHandler: Boolean;
+function TToolItem.HasClickHandler: Boolean;
 begin
   Result := Assigned(FOnClick) or Assigned(FOnExecute);
 end;
 
-function TSCToolItem.HasExecutableTarget: Boolean;
+function TToolItem.HasExecutableTarget: Boolean;
 begin
   { 클릭 대상이 아닌 종류 — 실행 수단이 없는 게 정상이므로 판정에서 뺀다. }
   if FItemType in [tisSeparator, tisSpacer, tisText, tisControlHost] then
@@ -3152,7 +3152,7 @@ begin
   Result := (FItemType = tisToggle) and Assigned(FOnChanged);
 end;
 
-procedure TSCToolItem.InvokeClickHandlers;
+procedure TToolItem.InvokeClickHandlers;
 begin
   { 액션이 걸려 있으면 먼저 실행한다 — VCL 이 이 항목을 액션 클라이언트로 보지 않으므로
     여기서 부르지 않으면 아무 일도 일어나지 않는다. }
@@ -3173,12 +3173,12 @@ begin
   end;
 end;
 
-procedure TSCToolItem.ShowDropdown;
+procedure TToolItem.ShowDropdown;
 var
-  LPopup: TSCPopupControl;
-  LListBox: TSCListBox;
+  LPopup: TPopupControl;
+  LListBox: TListBox;
   LPt: TPoint;
-  LBar: TSCToolBar;
+  LBar: TToolBar;
   LOnItemSelect: TProc<Integer>;  // 클로저 캡처 — 반드시 var 블록 선언
 begin
   if FSubItems.Count = 0 then
@@ -3189,7 +3189,7 @@ begin
     Exit;
 
   { 표시 직전 CommandName 연계 하위 아이템의 Enabled 를 커맨드에서 재동기화 }
-  var LMgr := TSCCommandManager.Instance;
+  var LMgr := TCommandManager.Instance;
   if Assigned(LMgr) then
   begin
     for var I := 0 to FSubItems.Count - 1 do
@@ -3212,13 +3212,13 @@ begin
 
   Winapi.Windows.ClientToScreen(LBar.Handle, LPt);
 
-  { SubItems(데이터) → 런타임 TSCListBox 로 변환 }
-  LListBox := TSCListBox.Create(nil);
+  { SubItems(데이터) → 런타임 TListBox 로 변환 }
+  LListBox := TListBox.Create(nil);
   try
     { 주의: <b>뜰 모니터의 배율로 먼저 맞춘다</b>(안 맞추면 125% 에서 항목 셋짜리 드롭다운에
       스크롤바가 선다). 부모 없이 만든 목록은 배율이 <b>96</b> 이라 아래 <c>AutoSize</c> 가
       96 기준 높이를 잡는데, 뜬 뒤에는 줄을 그 모니터의 배율로 그려 <b>목록이 모자란다</b>.
-      주의: <c>ScaleForPPI</c> 는 이미 그 배율이면 아무것도 하지 않는다. 팝업(<c>TSCPopupControl</c>)은
+      주의: <c>ScaleForPPI</c> 는 이미 그 배율이면 아무것도 하지 않는다. 팝업(<c>TPopupControl</c>)은
       콘텐츠의 배율을 따라 서므로 이것으로 창까지 맞는다. }
     var LTarget := Screen.MonitorFromPoint(LPt);
 
@@ -3292,7 +3292,7 @@ begin
     LListBox.SelectedIndex := -1;
 
     LOnItemSelect := FOnItemSelect;
-    LPopup := TSCPopupControl.CreatePopup(LListBox);
+    LPopup := TPopupControl.CreatePopup(LListBox);
     try
       LListBox.OnSelect := SCEvent(LListBox,
         procedure(Sender: TObject; AIndex: Integer)
@@ -3312,9 +3312,9 @@ begin
   end;
 end;
 
-function TSCToolItem.CalcWidth(AD2D: TSCD2DCanvas): Integer;
+function TToolItem.CalcWidth(AD2D: TD2DCanvas): Integer;
 var
-  LBar: TSCToolBar;
+  LBar: TToolBar;
   LIconSize: Integer;
   LPadding: Integer;
   LCaption: string;
@@ -3402,7 +3402,7 @@ end;
 { 바 아이템 상태 집합을 캐스케이드 조회용 단일 상태로 매핑한다. SCBarSegmentColors 와
   같은 우선순위(Disabled > Pressed > Checked > Hot > 기본)를 그대로 따른다 — 두 함수가
   다른 우선순위를 쓰면 배경색은 pressed 인데 오버레이 조회는 checked 로 어긋날 수 있다. }
-function SCBarItemStyleState(const AState: TSCBarItemStates): TSCStyleState;
+function SCBarItemStyleState(const AState: TBarItemStates): TSCStyleState;
 begin
   if bisDisabled in AState then
   begin
@@ -3429,10 +3429,10 @@ begin
   end;
 end;
 
-procedure TSCToolItem.PaintTo(AD2D: TSCD2DCanvas);
+procedure TToolItem.PaintTo(AD2D: TD2DCanvas);
 var
-  LBar: TSCToolBar;
-  LState: TSCBarItemStates;
+  LBar: TToolBar;
+  LState: TBarItemStates;
   LBg: TColor;
   LFg: TColor;
   LOp: Single;
@@ -3453,7 +3453,7 @@ begin
   begin
     var LSepColor: TColor;
     SCResolveColor(LBar.PartStyle('separator', ssNormal).BorderColor, Theme('text.secondary'), LSepColor);
-    TSCBarRenderer.DrawSeparator(AD2D, Bounds, LBar.Orientation = tboHorizontal, LSepColor);
+    TBarRenderer.DrawSeparator(AD2D, Bounds, LBar.Orientation = tboHorizontal, LSepColor);
     Exit;
   end;
 
@@ -3485,7 +3485,7 @@ begin
   SCBarSegmentColors(LState, LBg, LFg, LOp);
 
   { ::item 오버레이 — SCBarSegmentColors 의 결과(위)는 그대로 폴백 자리에 남고, 스타일시트가
-    TSCToolBar::item 을 지정한 경우에만 덮어쓴다(회귀 0). SCBarSegmentColors 와 같은
+    TToolBar::item 을 지정한 경우에만 덮어쓴다(회귀 0). SCBarSegmentColors 와 같은
     상태 우선순위(SCBarItemStyleState)로 조회한다. }
   var LItemStyle := LBar.PartStyle('item', SCBarItemStyleState(LState));
   SCResolveColor(LItemStyle.Bg, LBg, LBg);
@@ -3538,21 +3538,21 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCToolItems'}
+{$REGION 'TToolItems'}
 
-constructor TSCToolItems.Create(AOwner: TPersistent);
+constructor TToolItems.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCToolItem);
+  inherited Create(AOwner, TToolItem);
 end;
 
-function TSCToolItems.FindItem(const AName: string): TSCToolItem;
+function TToolItems.FindItem(const AName: string): TToolItem;
 begin
-  Result := TSCToolItem(Find(AName));
+  Result := TToolItem(Find(AName));
 end;
 
-function TSCToolItems.GetItem(AIndex: Integer): TSCToolItem;
+function TToolItems.GetItem(AIndex: Integer): TToolItem;
 begin
-  Result := TSCToolItem(inherited Items[AIndex]);
+  Result := TToolItem(inherited Items[AIndex]);
 end;
 
 {$ENDREGION}
@@ -3615,7 +3615,7 @@ begin
   FCloseOnClick := True;
 
   FState := [];
-  FItems := TSCMenuItems.Create(Self);
+  FItems := TMenuItems.Create(Self);
 end;
 
 destructor TSCMenuItem.Destroy;
@@ -3651,17 +3651,17 @@ begin
   end;
 end;
 
-function TSCMenuItem.ClickHandler: TSCMenuClickEvent;
+function TSCMenuItem.ClickHandler: TMenuClickEvent;
 var
   LAction: TBasicAction;   { 클로저가 캡처하므로 var 블록 }
   LEvent: TNotifyEvent;
-  LProc: TSCMenuClickEvent;
+  LProc: TMenuClickEvent;
 begin
   { 주의: <b>액션도 함께 떠 둔다.</b> 팝업은 <see cref="DoClick"/> 을 부르지 않고 이 함수가
     돌려준 것만 실행한다 — 여기서 빠뜨리면 <c>Action</c> 만 걸린 항목은 캡션·단축키·
     활성 상태까지 액션에서 정확히 가져와 놓고 <b>눌러도 아무 일이 없다</b>. 컴파일도
     통과하고 화면도 멀쩡해 눈으로는 잡히지 않는다. 형제인
-    <c>TSCToolItem.InvokeClickHandlers</c> 도 액션을 실행한다. }
+    <c>TToolItem.InvokeClickHandlers</c> 도 액션을 실행한다. }
   LAction := nil;
   if (FCommand = nil) and (FCommandName = '') then
   begin
@@ -3761,7 +3761,7 @@ end;
 procedure TSCMenuItem.DoUpdateTree;
 begin
   { 주의: <b>연결된 액션도 여기서 깨운다.</b> <c>DoPopup</c> 의 <c>Action.Update</c> 는
-    <b>최상위 메뉴 항목의 직계 자식</b>에게만 닿는다(TSCMenuBar 가 펼칠 때 한 번). 그것만으로는
+    <b>최상위 메뉴 항목의 직계 자식</b>에게만 닿는다(TMenuBar 가 펼칠 때 한 번). 그것만으로는
     「보기 → 도구모음」처럼 <b>한 단계 더 들어간</b> 토글 항목의
     <c>TAction.OnUpdate</c> 가 <b>한 번도 불리지 않아 체크가 그려지지 않는다</b>.
     바로 아래 <c>OnUpdate</c> 주석과 같은 이치다 — 한 레벨만 갱신하면 아래가 틀린다.
@@ -3804,7 +3804,7 @@ begin
     Exit(nil);
   end;
 
-  Result := TSCCommandManager.Instance.Get(FCommandName);
+  Result := TCommandManager.Instance.Get(FCommandName);
 end;
 
 function TSCMenuItem.GetDisplayName: string;
@@ -3943,32 +3943,32 @@ begin
   end;
 end;
 
-procedure TSCMenuItem.SetItems(AValue: TSCMenuItems);
+procedure TSCMenuItem.SetItems(AValue: TMenuItems);
 begin
   FItems.Assign(AValue);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCMenuItems'}
+{$REGION 'TMenuItems'}
 
-function TSCMenuItems.TEnumerator.GetCurrent: TSCMenuItem;
+function TMenuItems.TEnumerator.GetCurrent: TSCMenuItem;
 begin
   Result := FCollection[FIndex];
 end;
 
-function TSCMenuItems.TEnumerator.MoveNext: Boolean;
+function TMenuItems.TEnumerator.MoveNext: Boolean;
 begin
   Inc(FIndex);
   Result := FIndex < FCollection.Count;
 end;
 
-constructor TSCMenuItems.Create(AOwner: TPersistent);
+constructor TMenuItems.Create(AOwner: TPersistent);
 begin
   inherited Create(AOwner, TSCMenuItem);
 end;
 
-function TSCMenuItems.FindByName(const AName: string): TSCMenuItem;
+function TMenuItems.FindByName(const AName: string): TSCMenuItem;
 begin
   for var I := 0 to Count - 1 do
   begin
@@ -3987,7 +3987,7 @@ begin
   Result := nil;
 end;
 
-function TSCMenuItems.OwnerComponent: TComponent;
+function TMenuItems.OwnerComponent: TComponent;
 begin
   Result := nil;
   if GetOwner is TComponent then
@@ -3996,7 +3996,7 @@ begin
   end;
 end;
 
-procedure TSCMenuItems.Update(AItem: TCollectionItem);
+procedure TMenuItems.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
@@ -4004,18 +4004,18 @@ begin
   var LOwner: TPersistent := GetOwner;
   while Assigned(LOwner) do
   begin
-    if LOwner is TSCCustomBar then
+    if LOwner is TCustomBar then
     begin
-      TSCCustomBar(LOwner).InvalidateLayout;
+      TCustomBar(LOwner).InvalidateLayout;
 
       Exit;
     end;
 
-    { 주의: 메뉴 줄은 TSCCustomBar 가 아니다 — 빠뜨리면 항목을 넣거나 고쳐도 자리를 다시 재지 않아, 새 항목이 안 보이고
+    { 주의: 메뉴 줄은 TCustomBar 가 아니다 — 빠뜨리면 항목을 넣거나 고쳐도 자리를 다시 재지 않아, 새 항목이 안 보이고
       누를 수도 없다(디자인 중 항목 추가에서도 마찬가지다). }
-    if LOwner is TSCMenuBar then
+    if LOwner is TMenuBar then
     begin
-      TSCMenuBar(LOwner).InvalidateLayout;
+      TMenuBar(LOwner).InvalidateLayout;
 
       Exit;
     end;
@@ -4026,9 +4026,9 @@ begin
       Continue;
     end;
 
-    if LOwner is TSCMenuItems then
+    if LOwner is TMenuItems then
     begin
-      LOwner := TSCMenuItems(LOwner).GetOwner;
+      LOwner := TMenuItems(LOwner).GetOwner;
       Continue;
     end;
 
@@ -4036,28 +4036,28 @@ begin
   end;
 end;
 
-function TSCMenuItems.Add: TSCMenuItem;
+function TMenuItems.Add: TSCMenuItem;
 begin
   Result := TSCMenuItem(inherited Add);
 end;
 
-function TSCMenuItems.Insert(AIndex: Integer): TSCMenuItem;
+function TMenuItems.Insert(AIndex: Integer): TSCMenuItem;
 begin
   Result := TSCMenuItem(inherited Insert(AIndex));
 end;
 
-function TSCMenuItems.GetEnumerator: TEnumerator;
+function TMenuItems.GetEnumerator: TEnumerator;
 begin
   Result.FCollection := Self;
   Result.FIndex := -1;
 end;
 
-function TSCMenuItems.GetItem(AIndex: Integer): TSCMenuItem;
+function TMenuItems.GetItem(AIndex: Integer): TSCMenuItem;
 begin
   Result := TSCMenuItem(inherited Items[AIndex]);
 end;
 
-procedure TSCMenuItems.SetItem(AIndex: Integer; AValue: TSCMenuItem);
+procedure TMenuItems.SetItem(AIndex: Integer; AValue: TSCMenuItem);
 begin
   inherited SetItem(AIndex, AValue);
 end;
@@ -4068,7 +4068,7 @@ function TSCMenuItem.AddCmd(const ACmdName: string): TSCMenuItem;
 var
   LCmd: TSCCommand;
 begin
-  LCmd := TSCCommandManager.Instance.Get(ACmdName);
+  LCmd := TCommandManager.Instance.Get(ACmdName);
   if LCmd = nil then
   begin
     { 주의: 조용히 nil 을 돌려주면 메뉴에 항목이 통째로 빠진 채로 끝난다 — 이름 오타를
@@ -4088,7 +4088,7 @@ begin
     end;
 end;
 
-function TSCMenuItem.AddItem(const ACaption: string; AOnClick: TSCMenuClickEvent; const AShortcut: string; const AIcon: string): TSCMenuItem;
+function TSCMenuItem.AddItem(const ACaption: string; AOnClick: TMenuClickEvent; const AShortcut: string; const AIcon: string): TSCMenuItem;
 begin
   Result := FItems.Add;
   Result.Caption := ACaption;
@@ -4205,9 +4205,9 @@ begin
 
   { 주의: 파괴 알림을 받아야 허상 포인터가 남지 않는다 — 액션이 먼저 죽는 일이 흔하다.
     항목은 컴포넌트가 아니라 컬렉션 항목이라, 알림은 소유 컨트롤이 받아 내려보낸다. }
-  if (FAction <> nil) and (Collection is TSCMenuItems) then
+  if (FAction <> nil) and (Collection is TMenuItems) then
   begin
-    var LOwner := TSCMenuItems(Collection).OwnerComponent;
+    var LOwner := TMenuItems(Collection).OwnerComponent;
     if LOwner <> nil then
     begin
       FAction.FreeNotification(LOwner);
@@ -4335,7 +4335,7 @@ begin
   var LCmd := GetCommand;
 
   { 주의: Action 도 실행 수단이다 — 빠뜨리면 액션만 걸린 항목이 SCAutoDisableDeadItems 에서
-    회색으로 죽는다(TSCToolItem.HasExecutableTarget 은 처음부터 세고 있었다). }
+    회색으로 죽는다(TToolItem.HasExecutableTarget 은 처음부터 세고 있었다). }
   { OnPopup 은 펼치는 순간 자식을 만든다 — 지금 자식이 없다고 죽은 항목이 아니다. }
   Result := Assigned(LCmd) or Assigned(FAction) or Assigned(FOnClick) or Assigned(FClickProc) or
     (FItems.Count > 0) or Assigned(FOnPopup);
@@ -4399,8 +4399,8 @@ constructor TSCPopupMenu.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
-  FItems := TSCMenuItems.Create(Self);
-  FToolbarItems := TSCMenuItems.Create(Self);
+  FItems := TMenuItems.Create(Self);
+  FToolbarItems := TMenuItems.Create(Self);
   MenuKeyAddPopup(Self);
 end;
 
@@ -4418,7 +4418,7 @@ function TSCPopupMenu.AddCmd(const ACmdName: string): TSCMenuItem;
 var
   LCmd: TSCCommand;
 begin
-  LCmd := TSCCommandManager.Instance.Get(ACmdName);
+  LCmd := TCommandManager.Instance.Get(ACmdName);
   if LCmd = nil then
   begin
     { 주의: 조용히 nil 을 돌려주면 메뉴에 항목이 통째로 빠진 채로 끝난다 — 이름 오타를
@@ -4438,7 +4438,7 @@ begin
     end;
 end;
 
-function TSCPopupMenu.AddItem(const ACaption: string; AOnClick: TSCMenuClickEvent; const AShortcut: string; const AIcon: string): TSCMenuItem;
+function TSCPopupMenu.AddItem(const ACaption: string; AOnClick: TMenuClickEvent; const AShortcut: string; const AIcon: string): TSCMenuItem;
 begin
   Result := FItems.Add;
   Result.Caption := ACaption;
@@ -4467,12 +4467,12 @@ begin
   Result.LangKey := ALangKey;
 end;
 
-procedure TSCPopupMenu.SetItems(AValue: TSCMenuItems);
+procedure TSCPopupMenu.SetItems(AValue: TMenuItems);
 begin
   FItems.Assign(AValue);
 end;
 
-procedure TSCPopupMenu.SetToolbarItems(AValue: TSCMenuItems);
+procedure TSCPopupMenu.SetToolbarItems(AValue: TMenuItems);
 begin
   FToolbarItems.Assign(AValue);
 end;
@@ -4483,7 +4483,7 @@ begin
   FItems.Clear;
 end;
 
-function TSCPopupMenu.AddToolItem(const AIconName, AHint: string; AOnClick: TSCMenuClickEvent;
+function TSCPopupMenu.AddToolItem(const AIconName, AHint: string; AOnClick: TMenuClickEvent;
   const ACaption: string): TSCMenuItem;
 begin
   Result := FToolbarItems.Add;
@@ -4540,7 +4540,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCToolBar'}
+{$REGION 'TToolBar'}
 
 { 주의: <b>툴바마다 Application.OnIdle 을 사슬로 잡지 않는다 — 해제 순서에 취약하다.</b>
 
@@ -4555,7 +4555,7 @@ end;
   그래서 <b>전역 훅 하나 + 살아 있는 툴바 목록</b>을 쓴다. 걸고 푸는 순서가 어떻든 목록에서
   빠지면 그만이고, 원래 핸들러는 <b>마지막 툴바가 사라질 때</b> 한 번만 되돌린다. }
 { 살아 있는 툴바 목록 — 유휴 갱신 대상. 걸고 푸는 순서와 무관하게 안전하다. }
-procedure TSCBarIdleHook.Idle(ASender: TObject; var ADone: Boolean);
+procedure TBarIdleHook.Idle(ASender: TObject; var ADone: Boolean);
 begin
   if Assigned(GIdleBars) then
   begin
@@ -4589,12 +4589,12 @@ begin
   end;
 end;
 
-function TSCToolBar.IsItemsStored: Boolean;
+function TToolBar.IsItemsStored: Boolean;
 begin
   Result := Items.Count > 0;
 end;
 
-procedure TSCToolBar.HookIdle;
+procedure TToolBar.HookIdle;
 begin
   if FIdleHooked or (csDesigning in ComponentState) or not Assigned(Application) then
   begin
@@ -4603,15 +4603,15 @@ begin
 
   if GIdleBars = nil then
   begin
-    GIdleBars := TList<TSCToolBar>.Create;
+    GIdleBars := TList<TToolBar>.Create;
   end;
 
   if not GIdleHooked then
   begin
-    { 주의: 앱이나 TSCCommandManager 가 걸어 둔 유휴 처리를 삼키지 않도록 보관해 이어 부른다. }
+    { 주의: 앱이나 TCommandManager 가 걸어 둔 유휴 처리를 삼키지 않도록 보관해 이어 부른다. }
     if GIdleHook = nil then
     begin
-      GIdleHook := TSCBarIdleHook.Create;
+      GIdleHook := TBarIdleHook.Create;
     end;
 
     GPrevIdle := Application.OnIdle;
@@ -4623,7 +4623,7 @@ begin
   FIdleHooked := True;
 end;
 
-procedure TSCToolBar.UnhookIdle;
+procedure TToolBar.UnhookIdle;
 begin
   if not FIdleHooked then
   begin
@@ -4640,11 +4640,11 @@ begin
   { 마지막 하나가 빠질 때만 원래 핸들러로 되돌린다.
 
     주의: <b>그것도 내가 아직 걸려 있을 때만</b>이다. 이 훅이 걸린 뒤에 누가 위에 얹혔으면
-    (<c>TSCCommandManager.HookIdle</c> 이 그렇다) 무조건 되돌리는 순간 <b>그 사람의 훅을
+    (<c>TCommandManager.HookIdle</c> 이 그렇다) 무조건 되돌리는 순간 <b>그 사람의 훅을
     덮어쓴다</b>. 그러면 그가 보관한 「이전 핸들러」가 바로 우리 것이라, 나중에 그가 풀 때
     <b>이미 푼 우리가 되살아난다</b> — 위의 사슬 문제와 <b>같은 결함</b>이 방향만 바꿔 나타난다.
     되돌리지 못했으면 <c>GPrevIdle</c> 을 비우지 않는다(사슬을 이어야 한다). 목록이
-    비어 있으므로 <c>TSCBarIdleHook.Idle</c> 은 통과 지점으로만 남는다. }
+    비어 있으므로 <c>TBarIdleHook.Idle</c> 은 통과 지점으로만 남는다. }
   if GIdleHooked and ((GIdleBars = nil) or (GIdleBars.Count = 0)) then
   begin
     var LStillOurs := False;
@@ -4666,7 +4666,7 @@ begin
   end;
 end;
 
-procedure TSCToolBar.CMShowingChanged(var AMsg: TMessage);
+procedure TToolBar.CMShowingChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -4680,7 +4680,7 @@ begin
   end;
 end;
 
-procedure TSCToolBar.IdleUpdate(ASender: TObject; var ADone: Boolean);
+procedure TToolBar.IdleUpdate(ASender: TObject; var ADone: Boolean);
 begin
   if not (csDestroying in ComponentState) then
   begin
@@ -4688,7 +4688,7 @@ begin
   end;
 end;
 
-procedure TSCToolBar.UpdateActions;
+procedure TToolBar.UpdateActions;
 var
   LChanged: Boolean;
 begin
@@ -4743,8 +4743,8 @@ begin
     Inc(I);
   end;
 
-  { 주의: 이 주석은 오래 "TSCToolItem.Enabled 는 세터가 없어 스스로 다시 그리지 않는다" 고
-    적고 있었으나 <b>지금은 세터가 Changed 를 부른다</b>(TSCBarItem). 그래도 한 번에
+  { 주의: 이 주석은 오래 "TToolItem.Enabled 는 세터가 없어 스스로 다시 그리지 않는다" 고
+    적고 있었으나 <b>지금은 세터가 Changed 를 부른다</b>(TBarItem). 그래도 한 번에
     여러 항목이 바뀌는 자리라 묶어서 한 번만 무효화하는 편이 싸다. }
   if LChanged then
   begin
@@ -4752,7 +4752,7 @@ begin
   end;
 end;
 
-constructor TSCToolBar.Create(AOwner: TComponent);
+constructor TToolBar.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -4782,7 +4782,7 @@ begin
   FAliveToken^ := True;
 end;
 
-destructor TSCToolBar.Destroy;
+destructor TToolBar.Destroy;
 begin
   UnhookIdle;
   FreeAndNil(FPendingControlFree);
@@ -4808,12 +4808,12 @@ begin
   inherited;
 end;
 
-function TSCToolBar.CreateItems: TSCBarItems;
+function TToolBar.CreateItems: TBarItems;
 begin
-  Result := TSCToolItems.Create(Self);
+  Result := TToolItems.Create(Self);
 end;
 
-function TSCToolBar.GetOrientation: TSCToolBarOrientation;
+function TToolBar.GetOrientation: TToolBarOrientation;
 begin
   if inherited Orientation = boVertical then
     Result := tboVertical
@@ -4821,7 +4821,7 @@ begin
     Result := tboHorizontal;
 end;
 
-procedure TSCToolBar.SetOrientation(AValue: TSCToolBarOrientation);
+procedure TToolBar.SetOrientation(AValue: TToolBarOrientation);
 begin
   if AValue = tboVertical then
     inherited Orientation := boVertical
@@ -4835,12 +4835,12 @@ begin
     Height := Sc(FIconSize + 8);
 end;
 
-function TSCToolBar.FindByName(const AName: string): TSCToolItem;
+function TToolBar.FindByName(const AName: string): TToolItem;
 begin
   Result := GetToolItems.FindItem(AName);
 end;
 
-procedure TSCToolItem.SetHint(const AValue: string);
+procedure TToolItem.SetHint(const AValue: string);
 begin
   inherited SetHint(AValue);
 
@@ -4855,24 +4855,24 @@ begin
   FControl.ShowHint := AValue <> '';
 end;
 
-function TSCToolBar.GetToolItems: TSCToolItems;
+function TToolBar.GetToolItems: TToolItems;
 begin
   // 베이스 FItems는 CreateItems가 TSCToolItems를 생성하므로 안전한 다운캐스트
-  Result := TSCToolItems(inherited Items);
+  Result := TToolItems(inherited Items);
 end;
 
-function TSCToolBar.GetToolItem(AIndex: Integer): TSCToolItem;
+function TToolBar.GetToolItem(AIndex: Integer): TToolItem;
 begin
   Result := Items[AIndex];
 end;
 
-procedure TSCToolBar.SetItems(const AValue: TSCToolItems);
+procedure TToolBar.SetItems(const AValue: TToolItems);
 begin
   // DFM 스트리밍 시 IDE가 세터를 통해 컬렉션을 복사합니다
   GetToolItems.Assign(AValue);
 end;
 
-procedure TSCToolBar.SetIndent(AValue: Integer);
+procedure TToolBar.SetIndent(AValue: Integer);
 begin
   if AValue < 0 then
     AValue := 0;
@@ -4885,12 +4885,12 @@ begin
   end;
 end;
 
-function TSCToolBar.GetContentIndent: Integer;
+function TToolBar.GetContentIndent: Integer;
 begin
   Result := FIndent;
 end;
 
-procedure TSCToolBar.ApplyEdgeLines;
+procedure TToolBar.ApplyEdgeLines;
 begin
   { 주의: <b>선을 여기서 직접 긋지 않는다.</b> 한 변만 긋는 일은 이미
     <c>BorderEdges</c>(+<c>Border</c> 의 색·굵기)가 하고 있고 <c>DrawBorderEdges</c> 가
@@ -4912,7 +4912,7 @@ begin
   BorderEdges := LEdges;
 end;
 
-procedure TSCToolBar.SetBottomLine(AValue: Boolean);
+procedure TToolBar.SetBottomLine(AValue: Boolean);
 begin
   if FBottomLine <> AValue then
   begin
@@ -4921,7 +4921,7 @@ begin
   end;
 end;
 
-procedure TSCToolBar.SetItemPadding(AValue: Integer);
+procedure TToolBar.SetItemPadding(AValue: Integer);
 begin
   if FItemPadding <> AValue then
   begin
@@ -4931,7 +4931,7 @@ begin
   end;
 end;
 
-procedure TSCToolBar.SetTopLine(AValue: Boolean);
+procedure TToolBar.SetTopLine(AValue: Boolean);
 begin
   if FTopLine <> AValue then
   begin
@@ -4940,7 +4940,7 @@ begin
   end;
 end;
 
-procedure TSCToolBar.SetIconSize(AValue: Integer);
+procedure TToolBar.SetIconSize(AValue: Integer);
 begin
   if AValue < 12 then
     AValue := 12;
@@ -4959,9 +4959,9 @@ begin
   end;
 end;
 
-function TSCToolBar.AddButton(const AIconName: string; AOnExecute: TProc): TSCToolButton;
+function TToolBar.AddButton(const AIconName: string; AOnExecute: TProc): TToolButton;
 begin
-  Result := TSCToolItem(Items.Add);
+  Result := TToolItem(Items.Add);
   Result.ItemType := tisButton;
   Result.IconName := AIconName;
   Result.OnExecute := AOnExecute;
@@ -4969,9 +4969,9 @@ begin
   InvalidateLayout;
 end;
 
-function TSCToolBar.AddButton(ACommand: TSCCommand): TSCToolButton;
+function TToolBar.AddButton(ACommand: TSCCommand): TToolButton;
 begin
-  Result := TSCToolItem(Items.Add);
+  Result := TToolItem(Items.Add);
   Result.ItemType := tisButton;
   if ACommand <> nil then
     Result.CommandName := ACommand.Name;
@@ -4979,18 +4979,18 @@ begin
   InvalidateLayout;
 end;
 
-function TSCToolBar.AddCommandItem(const ACommandName: string): TSCToolButton;
+function TToolBar.AddCommandItem(const ACommandName: string): TToolButton;
 begin
-  Result := TSCToolItem(Items.Add);
+  Result := TToolItem(Items.Add);
   Result.ItemType := tisButton;
   Result.CommandName := ACommandName;
 
   InvalidateLayout;
 end;
 
-function TSCToolBar.AddDropdown(const ACaption: string): TSCBarDropdownItem;
+function TToolBar.AddDropdown(const ACaption: string): TBarDropdownItem;
 begin
-  Result := TSCToolItem(Items.Add);
+  Result := TToolItem(Items.Add);
   Result.ItemType := tisDropdown;
   Result.Caption := ACaption;
   Result.DisplayStyle := dsIconAndText;   { 캡션 있는 드롭다운은 아이콘+텍스트 }
@@ -4998,9 +4998,9 @@ begin
   InvalidateLayout;
 end;
 
-function TSCToolBar.AddSplitButton(const AIconName: string; AOnExecute: TProc): TSCBarDropdownItem;
+function TToolBar.AddSplitButton(const AIconName: string; AOnExecute: TProc): TBarDropdownItem;
 begin
-  Result := TSCToolItem(Items.Add);
+  Result := TToolItem(Items.Add);
   Result.ItemType := tisDropdown;
   Result.IconName := AIconName;
   Result.OnExecute := AOnExecute;
@@ -5008,44 +5008,44 @@ begin
   InvalidateLayout;
 end;
 
-function TSCToolBar.AddSeparator: TSCToolSeparator;
+function TToolBar.AddSeparator: TToolSeparator;
 begin
-  Result := TSCToolItem(Items.Add);
+  Result := TToolItem(Items.Add);
   Result.ItemType := tisSeparator;
   Result.Width := CSeparatorWidth;
 
   InvalidateLayout;
 end;
 
-function TSCToolBar.AddSpacer(AWidth: Integer): TSCToolItem;
+function TToolBar.AddSpacer(AWidth: Integer): TToolItem;
 begin
-  Result := TSCToolItem(Items.Add);
+  Result := TToolItem(Items.Add);
   Result.ItemType := tisSpacer;
   Result.Width := AWidth;   // 0 = 스프링(잔여 공간 흡수), >0 = 고정 간격
 
   InvalidateLayout;
 end;
 
-function TSCToolBar.ItemAutoWidth(const AItem: TSCBarItem): Boolean;
+function TToolBar.ItemAutoWidth(const AItem: TBarItem): Boolean;
 begin
   // Width=0 스페이서를 스프링으로 판정 — 베이스 DoItemLayout 이 잔여 공간을 균등 분배한다.
-  Result := (AItem is TSCToolItem)
-    and (TSCToolItem(AItem).ItemType = tisSpacer)
+  Result := (AItem is TToolItem)
+    and (TToolItem(AItem).ItemType = tisSpacer)
     and (AItem.Width = 0);
 end;
 
-function TSCToolBar.AddText(const ACaption: string): TSCToolText;
+function TToolBar.AddText(const ACaption: string): TToolText;
 begin
-  Result := TSCToolItem(Items.Add);
+  Result := TToolItem(Items.Add);
   Result.ItemType := tisText;
   Result.Caption := ACaption;
 
   InvalidateLayout;
 end;
 
-function TSCToolBar.AddToggle(const ACaption: string; AOnChanged: TProc<Boolean>): TSCToolToggleButton;
+function TToolBar.AddToggle(const ACaption: string; AOnChanged: TProc<Boolean>): TToolToggleButton;
 begin
-  Result := TSCToolItem(Items.Add);
+  Result := TToolItem(Items.Add);
   Result.ItemType := tisToggle;
   Result.Caption := ACaption;
   Result.DisplayStyle := dsIconAndText;   { 캡션 있는 토글은 아이콘+텍스트 }
@@ -5054,7 +5054,7 @@ begin
   InvalidateLayout;
 end;
 
-procedure TSCToolBar.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TToolBar.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -5088,9 +5088,9 @@ begin
   end;
 end;
 
-function TSCToolBar.AddControlHost(AControl: TControl; AWidth: Integer): TSCToolItem;
+function TToolBar.AddControlHost(AControl: TControl; AWidth: Integer): TToolItem;
 begin
-  Result := TSCToolItem(Items.Add);
+  Result := TToolItem(Items.Add);
   Result.FItemType := tisControlHost;
 
   if Assigned(AControl) then
@@ -5118,12 +5118,12 @@ begin
   InvalidateLayout;
 end;
 
-function TSCToolBar.AddFontNameCombo: TSCToolItem;
+function TToolBar.AddFontNameCombo: TToolItem;
 begin
-  Result := TSCToolItem(Items.Add);
+  Result := TToolItem(Items.Add);
   Result.FItemType := tisControlHost;
 
-  var LCombo := TSCFontComboBox.Create(Self);
+  var LCombo := TFontComboBox.Create(Self);
   LCombo.Parent := Self;   // Parent 를 가장 먼저 설정(윈도우 핸들 확보) — Global Constraints
   LCombo.Standalone := False;      // 툴바 임베드 — standalone 라운드 테두리·포커스 글로우 대신 평평한 필드
   LCombo.ShowClearButton := False; // 툴바 폰트 콤보에는 X 클리어 버튼 숨김
@@ -5134,12 +5134,12 @@ begin
   InvalidateLayout;
 end;
 
-function TSCToolBar.AddFontSizeCombo: TSCToolItem;
+function TToolBar.AddFontSizeCombo: TToolItem;
 begin
-  Result := TSCToolItem(Items.Add);
+  Result := TToolItem(Items.Add);
   Result.FItemType := tisControlHost;
 
-  var LCombo := TSCFontSizeComboBox.Create(Self);
+  var LCombo := TFontSizeComboBox.Create(Self);
   LCombo.Parent := Self;   // Parent 먼저
   LCombo.Standalone := False;      // 툴바 임베드 — 평평한 필드
   LCombo.ShowClearButton := False; // 툴바 크기 콤보에는 X 클리어 버튼 숨김
@@ -5150,13 +5150,13 @@ begin
   InvalidateLayout;
 end;
 
-function TSCToolBar.AddColorPicker(AKind: TSCColorKind): TSCToolItem;
+function TToolBar.AddColorPicker(AKind: TColorKind): TToolItem;
 begin
-  Result := TSCToolItem(Items.Add);
+  Result := TToolItem(Items.Add);
   Result.FItemType := tisControlHost;
   Result.FColorKind := AKind;
 
-  var LBtn := TSCColorButton.Create(Self);
+  var LBtn := TColorButton.Create(Self);
   LBtn.Parent := Self;   // Parent 먼저
   LBtn.ShowText := False;   // 툴바에서는 스와치만 표시
   LBtn.Width := MulDiv(36, CurrentPPI, 96);   // 정사각에 가까운 색버튼(96DPI 논리 36px)
@@ -5176,12 +5176,12 @@ begin
   InvalidateLayout;
 end;
 
-procedure TSCToolBar.AddFontFeatures(AFeatures: TSCFontFeatures);
+procedure TToolBar.AddFontFeatures(AFeatures: TFontFeatures);
 begin
-  var LItem := TSCToolItem(Items.Add);
+  var LItem := TToolItem(Items.Add);
   LItem.FItemType := tisControlHost;
 
-  var LGroup := TSCFontStyleGroup.Create(Self);
+  var LGroup := TFontStyleGroup.Create(Self);
   LGroup.Parent := Self;   // Parent 먼저
   LGroup.Width := MulDiv(144, CurrentPPI, 96);   // 6버튼 그룹 기본 폭(96DPI 논리 144px)
   LGroup.Features := AFeatures;   // 초기 켜짐 상태(무발화 세터)
@@ -5191,14 +5191,14 @@ begin
   InvalidateLayout;
 end;
 
-procedure TSCToolBar.Clear;
+procedure TToolBar.Clear;
 begin
   Items.Clear;
 
   InvalidateLayout;
 end;
 
-procedure TSCToolBar.UpdateLayout;
+procedure TToolBar.UpdateLayout;
 begin
   if BeginD2DPaint then
   begin
@@ -5212,7 +5212,7 @@ begin
   Invalidate;
 end;
 
-function TSCToolBar.ContentWidth: Integer;
+function TToolBar.ContentWidth: Integer;
 begin
   Result := 0;
 
@@ -5261,7 +5261,7 @@ begin
   Result := LSum;
 end;
 
-function TSCToolBar.PartStyle(const APart: string; AState: TSCStyleState): TSCStyle;
+function TToolBar.PartStyle(const APart: string; AState: TSCStyleState): TSCStyle;
 begin
   Result := ResolvedPartStyle(APart, AState);
 end;
@@ -5269,14 +5269,14 @@ end;
 { 소비자(에디터)가 커서 위치 서식을 툴바 UI에 반영하는 Set메서드들.
   주의: 가드 필수성이 세터마다 다르다: 폰트명/크기/속성 자식 세터(SelectedFont/SelectedSize/
   Features)는 값만 바꾸고 이벤트를 발생시키지 않아 FUpdatingFormat 가드가 방어적이지만,
-  아래 SetColor 가 세팅하는 TSCColorButton.Color 세터는 값 변경 시 OnChange 를 실제로
+  아래 SetColor 가 세팅하는 TColorButton.Color 세터는 값 변경 시 OnChange 를 실제로
   발화한다 → HandleChildColor 재진입 → DoColorChange 오발화. 따라서 색 경로에서
   FUpdatingFormat 가드는 load-bearing(필수)이며 제거하면 안 된다. }
-procedure TSCToolBar.SetColor(AKind: TSCColorKind; AColor: TColor);
+procedure TToolBar.SetColor(AKind: TColorKind; AColor: TColor);
 begin
   FUpdatingFormat := True;
   try
-    { 종류(전경/배경)가 일치하는 색버튼 호스트만 갱신. TSCColorButton.Color 세터가 OnChange 를
+    { 종류(전경/배경)가 일치하는 색버튼 호스트만 갱신. TColorButton.Color 세터가 OnChange 를
       발화하지만 FUpdatingFormat 가드(위 주석)로 HandleChildColor 가 조기 Exit 해 오발화 차단. }
     var LItems := GetToolItems;
     for var I := 0 to LItems.Count - 1 do
@@ -5284,9 +5284,9 @@ begin
       var LItem := LItems[I];
       if (LItem.FItemType = tisControlHost)
         and (LItem.FColorKind = AKind)
-        and (LItem.FControl is TSCColorButton) then
+        and (LItem.FControl is TColorButton) then
       begin
-        TSCColorButton(LItem.FControl).Color := AColor;
+        TColorButton(LItem.FControl).Color := AColor;
       end;
     end;
   finally
@@ -5294,53 +5294,53 @@ begin
   end;
 end;
 
-procedure TSCToolBar.SetFeatures(AFeatures: TSCFontFeatures);
+procedure TToolBar.SetFeatures(AFeatures: TFontFeatures);
 begin
   FUpdatingFormat := True;
   try
-    var LItem := FindHostItem(TSCFontStyleGroup);
+    var LItem := FindHostItem(TFontStyleGroup);
     if Assigned(LItem) then
     begin
-      TSCFontStyleGroup(LItem.FControl).Features := AFeatures;
+      TFontStyleGroup(LItem.FControl).Features := AFeatures;
     end;
   finally
     FUpdatingFormat := False;
   end;
 end;
 
-procedure TSCToolBar.SetFontName(const AName: string);
+procedure TToolBar.SetFontName(const AName: string);
 begin
   FUpdatingFormat := True;
   try
-    var LItem := FindHostItem(TSCFontComboBox);
+    var LItem := FindHostItem(TFontComboBox);
     if Assigned(LItem) then
     begin
-      TSCFontComboBox(LItem.FControl).SelectedFont := AName;
+      TFontComboBox(LItem.FControl).SelectedFont := AName;
     end;
   finally
     FUpdatingFormat := False;
   end;
 end;
 
-procedure TSCToolBar.SetFontSize(ASize: Double);
+procedure TToolBar.SetFontSize(ASize: Double);
 begin
   FUpdatingFormat := True;
   try
-    var LItem := FindHostItem(TSCFontSizeComboBox);
+    var LItem := FindHostItem(TFontSizeComboBox);
     if Assigned(LItem) then
     begin
-      TSCFontSizeComboBox(LItem.FControl).SelectedSize := ASize;
+      TFontSizeComboBox(LItem.FControl).SelectedSize := ASize;
     end;
   finally
     FUpdatingFormat := False;
   end;
 end;
 
-procedure TSCToolBar.DispatchClick(const AItem: TSCBarItem);
+procedure TToolBar.DispatchClick(const AItem: TBarItem);
 var
-  LItem: TSCToolItem;
+  LItem: TToolItem;
 begin
-  LItem := AItem as TSCToolItem;
+  LItem := AItem as TToolItem;
 
   { 주의: 비활성(명령·자동 비활성 포함)이면 아무것도 하지 않는다 — 마우스는 누를 때 걸러지지만 키보드(Enter·Space)와
     보조기술(Invoke)은 이 길로 바로 온다. 그대로 두면 회색 토글이 바뀌고 같은 명령의 메뉴까지 따라 바뀐다. }
@@ -5432,7 +5432,7 @@ begin
   LItem.InvokeClickHandlers;
 end;
 
-procedure TSCToolBar.DoColorChange(AKind: TSCColorKind; AColor: TColor);
+procedure TToolBar.DoColorChange(AKind: TColorKind; AColor: TColor);
 begin
   if FUpdatingFormat then
   begin
@@ -5443,7 +5443,7 @@ begin
     FOnColorChange(Self, AKind, AColor);
 end;
 
-procedure TSCToolBar.DoFeatureToggle(AFeature: TSCFontFeature; AOn: Boolean);
+procedure TToolBar.DoFeatureToggle(AFeature: TFontFeature; AOn: Boolean);
 begin
   if FUpdatingFormat then
   begin
@@ -5454,7 +5454,7 @@ begin
     FOnFeatureToggle(Self, AFeature, AOn);
 end;
 
-procedure TSCToolBar.DoFontNameChange(const AName: string);
+procedure TToolBar.DoFontNameChange(const AName: string);
 begin
   if FUpdatingFormat then
   begin
@@ -5465,7 +5465,7 @@ begin
     FOnFontNameChange(Self, AName);
 end;
 
-procedure TSCToolBar.DoFontSizeChange(ASize: Double);
+procedure TToolBar.DoFontSizeChange(ASize: Double);
 begin
   if FUpdatingFormat then
   begin
@@ -5476,7 +5476,7 @@ begin
     FOnFontSizeChange(Self, ASize);
 end;
 
-function TSCToolBar.FindHostItem(AControlClass: TClass): TSCToolItem;
+function TToolBar.FindHostItem(AControlClass: TClass): TToolItem;
 begin
   Result := nil;
 
@@ -5492,24 +5492,24 @@ begin
   end;
 end;
 
-procedure TSCToolBar.HandleChildColor(Sender: TObject);
+procedure TToolBar.HandleChildColor(Sender: TObject);
 begin
   if FUpdatingFormat then
   begin
     Exit;
   end;
 
-  if not (Sender is TSCColorButton) then
+  if not (Sender is TColorButton) then
   begin
     Exit;
   end;
 
   { 색버튼 생성 시 Tag 에 저장한 종류(전경/배경)를 역참조해 전달한다. }
-  var LBtn := TSCColorButton(Sender);
-  DoColorChange(TSCColorKind(Integer(LBtn.Tag)), LBtn.Color);
+  var LBtn := TColorButton(Sender);
+  DoColorChange(TColorKind(Integer(LBtn.Tag)), LBtn.Color);
 end;
 
-procedure TSCToolBar.HandleChildFeature(Sender: TObject; AFeature: TSCFontFeature; AOn: Boolean);
+procedure TToolBar.HandleChildFeature(Sender: TObject; AFeature: TFontFeature; AOn: Boolean);
 begin
   if FUpdatingFormat then
   begin
@@ -5519,7 +5519,7 @@ begin
   DoFeatureToggle(AFeature, AOn);
 end;
 
-procedure TSCToolBar.HandleChildFontName(Sender: TObject; const AName: string);
+procedure TToolBar.HandleChildFontName(Sender: TObject; const AName: string);
 begin
   if FUpdatingFormat then
   begin
@@ -5529,7 +5529,7 @@ begin
   DoFontNameChange(AName);
 end;
 
-procedure TSCToolBar.HandleChildFontSize(Sender: TObject; ASize: Double);
+procedure TToolBar.HandleChildFontSize(Sender: TObject; ASize: Double);
 begin
   if FUpdatingFormat then
   begin
@@ -5539,7 +5539,7 @@ begin
   DoFontSizeChange(ASize);
 end;
 
-procedure TSCToolBar.ItemRemoved(AItem: TSCBarItem);
+procedure TToolBar.ItemRemoved(AItem: TBarItem);
 var
   LControl: TControl;
   LAliveToken: PBoolean;
@@ -5548,7 +5548,7 @@ begin
     수명을 동기화한다. Clear 는 Items.Clear → 항목별 cnDeleting → 본 훅으로 흐른다.
 
     주의: 해제 방식은 경로에 따라 갈린다.
-    - 소멸 경로(FInDestroy=True, TSCToolBar.Destroy → FreeAndNil(FItems)): 이 시점 자식은
+    - 소멸 경로(FInDestroy=True, TToolBar.Destroy → FreeAndNil(FItems)): 이 시점 자식은
       아직 어떤 이벤트 콜스택 위에도 없으므로 동기 Free 가 안전하고, 오히려 필요하다 —
       지연시키면 뒤이은 TComponent.Destroy 의 소유 컴포넌트 자동 해제(inherited)와
       경합해 이중 해제될 수 있다.
@@ -5559,10 +5559,10 @@ begin
       <b>그 자리에서 실행</b>되어 지연이 되지 않는다). 그 사이 Bar 자체가 먼저 파괴되면
       호스팅 자식은 컴포넌트 소유권 자동 해제로 이미 사라졌을 수 있으므로, FAliveToken
       으로 확인 후에만 Free 한다(이중 해제 방지). }
-  if (AItem is TSCToolItem) and Assigned(TSCToolItem(AItem).FControl) then
+  if (AItem is TToolItem) and Assigned(TToolItem(AItem).FControl) then
   begin
-    LControl := TSCToolItem(AItem).FControl;
-    TSCToolItem(AItem).FControl := nil;
+    LControl := TToolItem(AItem).FControl;
+    TToolItem(AItem).FControl := nil;
 
     if FInDestroy then
     begin
@@ -5597,7 +5597,7 @@ begin
   inherited;
 end;
 
-procedure TSCToolBar.SetAutoOverflow(AValue: Boolean);
+procedure TToolBar.SetAutoOverflow(AValue: Boolean);
 begin
   if FAutoOverflow = AValue then
   begin
@@ -5614,7 +5614,7 @@ begin
   InvalidateLayout;
 end;
 
-function TSCToolBar.OverflowLabel(AItem: TSCToolItem): string;
+function TToolBar.OverflowLabel(AItem: TToolItem): string;
 begin
   Result := AItem.Caption;
   if Result <> '' then
@@ -5640,7 +5640,7 @@ begin
   end;
 end;
 
-procedure TSCToolBar.AddOverflowEntry(AItem: TSCToolItem);
+procedure TToolBar.AddOverflowEntry(AItem: TToolItem);
 begin
   case AItem.FItemType of
     tisSeparator:
@@ -5701,7 +5701,7 @@ begin
   end;
 end;
 
-procedure TSCToolBar.ClearOverflow;
+procedure TToolBar.ClearOverflow;
 begin
   var LItems := GetToolItems;
   for var I := 0 to LItems.Count - 1 do
@@ -5716,7 +5716,7 @@ begin
   end;
 end;
 
-procedure TSCToolBar.UpdateOverflow(AD2D: TSCD2DCanvas);
+procedure TToolBar.UpdateOverflow(AD2D: TD2DCanvas);
 begin
   if FInOverflowUpdate then
   begin
@@ -5734,7 +5734,7 @@ begin
 
     { 우측 정렬 그룹은 언제나 자리를 먼저 가져간다 — 접을 대상에서 뺀다. }
     var LRightW := 0;
-    var LFwd: TArray<TSCToolItem> := nil;
+    var LFwd: TArray<TToolItem> := nil;
 
     for var I := 0 to LItems.Count - 1 do
     begin
@@ -5780,7 +5780,7 @@ begin
       (중간만 골라 접으면 순서가 뒤죽박죽이 되어 어느 것이 접혔는지 알 수 없다). }
     if not Assigned(FOverflowItem) then
     begin
-      FOverflowItem := TSCToolItem(GetToolItems.Add);
+      FOverflowItem := TToolItem(GetToolItems.Add);
       FOverflowItem.FItemType := tisDropdown;
       FOverflowItem.IconName := 'more-horizontal';
       FOverflowItem.Align := taRightJustify;
@@ -5863,7 +5863,7 @@ begin
   end;
 end;
 
-procedure TSCToolBar.DoItemLayout(AD2D: TSCD2DCanvas);
+procedure TToolBar.DoItemLayout(AD2D: TD2DCanvas);
 begin
   { 주의: 배치 <b>전에</b> 접기를 정한다 — 베이스가 접힌 아이템을 빼고 자리를 잡아야
     ⋯ 단추가 오른쪽 끝에 정확히 붙는다. }
@@ -5912,7 +5912,7 @@ end;
 { 툴팁 표시 — VCL 이 힌트를 띄우기 직전 호출. 커서 위치의 아이템 힌트를 제공하고
   CursorRect 를 아이템 영역으로 지정해, 다른 버튼으로 이동하면 VCL 이 자동으로
   힌트를 갱신하도록 한다. }
-procedure TSCToolBar.CMHintShow(var AMsg: TCMHintShow);
+procedure TToolBar.CMHintShow(var AMsg: TCMHintShow);
 var
   LHint: string;
   LHrPos: Integer;
@@ -5920,7 +5920,7 @@ begin
   var LItem := FindItemAt(AMsg.HintInfo.CursorPos.X, AMsg.HintInfo.CursorPos.Y);
   if LItem <> nil then
   begin
-    LHint := ToolItemHint(TSCToolItem(LItem));
+    LHint := ToolItemHint(TToolItem(LItem));
 
     { 간단히 보기 — <hr> 이후 상세 설명을 잘라 제목 + 단축키만 표시 }
     if SameText(TSCSettings.Instance.GetStr('general', 'tooltipMode', 'detailed'),
@@ -5947,14 +5947,14 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCToolBar UIA'}
+{$REGION 'TToolBar UIA'}
 
-function TSCToolBar.UIARole: TSCUIARole;
+function TToolBar.UIARole: TSCUIARole;
 begin
   Result := urToolBar;
 end;
 
-function TSCToolBar.UIAName: string;
+function TToolBar.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -5963,49 +5963,49 @@ begin
   end;
 end;
 
-function TSCToolBar.UIAValue: string;
+function TToolBar.UIAValue: string;
 begin
   // 툴바 자체는 단일 Value 를 갖지 않는다.
   Result := '';
 end;
 
-function TSCToolBar.UIAPatterns: TSCUIAPatterns;
+function TToolBar.UIAPatterns: TSCUIAPatterns;
 begin
   // 툴바 루트는 컨테이너 — 자체 패턴 없음(각 툴 항목이 Invoke 를 노출).
   Result := [];
 end;
 
-function TSCToolBar.UIAEnabled: Boolean;
+function TToolBar.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCToolBar.UIAInvoke;
+procedure TToolBar.UIAInvoke;
 begin
   // 툴바 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TSCToolBar.UIAToggleState: TSCUIAToggle;
+function TToolBar.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCToolBar.UIAToggle;
+procedure TToolBar.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCToolBar.UIAReadOnly: Boolean;
+function TToolBar.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCToolBar.UIASetValue(const AValue: string);
+procedure TToolBar.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCToolBar.UIAElements: TSCUIAElements;
+function TToolBar.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
 begin
@@ -6086,7 +6086,7 @@ begin
         접근성 쪽에서는 아무 데도 나오지 않으면, 볼 수 없는 사용자만 이유를 모른다. }
       if not LElement.Enabled and (LItem.CommandName <> '') then
       begin
-        var LMgr := TSCCommandManager.Instance;
+        var LMgr := TCommandManager.Instance;
         if Assigned(LMgr) then
         begin
           var LCmd := LMgr.Get(LItem.CommandName);
@@ -6123,7 +6123,7 @@ begin
   end;
 end;
 
-procedure TSCToolBar.WMGetDlgCode(var AMsg: TWMGetDlgCode);
+procedure TToolBar.WMGetDlgCode(var AMsg: TWMGetDlgCode);
 begin
   inherited;
 
@@ -6132,7 +6132,7 @@ begin
   AMsg.Result := AMsg.Result or DLGC_WANTARROWS or DLGC_WANTCHARS;
 end;
 
-procedure TSCToolBar.DoEnter;
+procedure TToolBar.DoEnter;
 begin
   inherited;
 
@@ -6146,7 +6146,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCToolBar.DoExit;
+procedure TToolBar.DoExit;
 begin
   FFocusItem := nil;
   Invalidate;
@@ -6154,7 +6154,7 @@ begin
   inherited;
 end;
 
-procedure TSCToolBar.MoveKeyFocus(ADelta: Integer);
+procedure TToolBar.MoveKeyFocus(ADelta: Integer);
 begin
   var LItems := GetToolItems;
   if (LItems = nil) or (LItems.Count = 0) then
@@ -6240,7 +6240,7 @@ begin
   Invalidate;
 end;
 
-function TSCToolBar.KeyFocusable(AIndex: Integer): Boolean;
+function TToolBar.KeyFocusable(AIndex: Integer): Boolean;
 begin
   Result := False;
 
@@ -6256,7 +6256,7 @@ begin
     ItemShown(LItem) and LItem.GetDisplayEnabled;
 end;
 
-procedure TSCToolBar.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TToolBar.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   { 가로 툴바는 ←/→, 세로 툴바는 ↑/↓ 로 옮긴다 — 화면에 놓인 방향과 손이 맞아야 한다. }
   var LPrev: Word;
@@ -6325,7 +6325,7 @@ begin
   inherited;
 end;
 
-procedure TSCToolBar.UIAElementInvoke(const AId: Integer);
+procedure TToolBar.UIAElementInvoke(const AId: Integer);
 begin
   var LItems := GetToolItems;
   if (LItems = nil) or (AId < 0) or (AId >= LItems.Count) then
@@ -6362,7 +6362,7 @@ begin
   DispatchClick(LItem);
 end;
 
-procedure TSCToolBar.CMSCUIAExpand(var AMsg: TMessage);
+procedure TToolBar.CMSCUIAExpand(var AMsg: TMessage);
 begin
   // UIAElementInvoke 가 PostMessage 로 위임한 지연 드롭다운 오픈(메인 스레드에서 실행).
   // ShowDropdown 의 모달 루프는 메인 스레드 소유이므로 UIA 스레드와 무관하다.
@@ -6385,12 +6385,12 @@ begin
   end;
 end;
 
-procedure TSCToolBar.UIAElementSelect(const AId: Integer);
+procedure TToolBar.UIAElementSelect(const AId: Integer);
 begin
   // 툴바 항목은 선택 개념 없음(no-op).
 end;
 
-procedure TSCToolBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TToolBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   var LItems := GetToolItems;
   if (LItems = nil) or (AId < 0) or (AId >= LItems.Count) then
@@ -6419,17 +6419,17 @@ begin
   end;
 end;
 
-function TSCToolBar.UIASelected: Boolean;
+function TToolBar.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCToolBar.UIASelectSelf;
+procedure TToolBar.UIASelectSelf;
 begin
   // no-op.
 end;
 
-procedure TSCToolBar.UIAElementToggle(const AId: Integer);
+procedure TToolBar.UIAElementToggle(const AId: Integer);
 begin
   var LItems := GetToolItems;
   if (LItems = nil) or (AId < 0) or (AId >= LItems.Count) then
@@ -6453,17 +6453,17 @@ begin
   Invalidate;
 end;
 
-function TSCToolBar.UIARange: TSCUIARange;
+function TToolBar.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCToolBar.UIARangeSetValue(const AValue: Double);
+procedure TToolBar.UIARangeSetValue(const AValue: Double);
 begin
   // no-op.
 end;
 
-function TSCToolBar.UIAExpanded: Boolean;
+function TToolBar.UIAExpanded: Boolean;
 begin
   { 툴바는 자기 드롭다운 추적 상태를 따로 두지 않는다(ShowDropdown 이 모달 루프를 돌고
     반환하면 이미 닫혀 있다). 열려 있는 동안에는 그 루프 안이라 이 질의가 오지 않으므로
@@ -6471,7 +6471,7 @@ begin
   Result := False;
 end;
 
-procedure TSCToolBar.UIAExpandSelf(const AExpand: Boolean);
+procedure TToolBar.UIAExpandSelf(const AExpand: Boolean);
 begin
   { 툴바 자체는 펼침 대상이 아니다 — 드롭다운은 개별 항목이 갖는다
     (UIAElementExpand 가 CM_SCUIA_EXPAND 로 그 항목을 연다).
@@ -6484,20 +6484,20 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCMenuBar'}
+{$REGION 'TMenuBar'}
 
-function TSCMenuBar.IsItemsStored: Boolean;
+function TMenuBar.IsItemsStored: Boolean;
 begin
   Result := Items.Count > 0;
 end;
 
-constructor TSCMenuBar.Create(AOwner: TComponent);
+constructor TMenuBar.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FItems := TSCMenuItems.Create(Self);
+  FItems := TMenuItems.Create(Self);
   { 주의: 주인을 주지 않는다 — 주면 항목을 채울 때마다 Update 가 이 바의 배치를 다시 하게 만든다. }
-  FOverflowItems := TSCMenuItems.Create(nil);
+  FOverflowItems := TMenuItems.Create(nil);
   FOverflowFrom := -1;
   SetHotIndex(-1);
   FNextOpenIndex := -1;
@@ -6513,7 +6513,7 @@ begin
   MenuKeyAddBar(Self);
 end;
 
-destructor TSCMenuBar.Destroy;
+destructor TMenuBar.Destroy;
 begin
   MenuKeyRemoveBar(Self);
 
@@ -6526,7 +6526,7 @@ begin
   inherited;
 end;
 
-function TSCMenuBar.AddMenu(const ACaption: string; const ALangKey: string): TSCMenuItem;
+function TMenuBar.AddMenu(const ACaption: string; const ALangKey: string): TSCMenuItem;
 begin
   Result := FItems.Add;
   Result.Caption := ACaption;
@@ -6536,7 +6536,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCMenuBar.SetMenuItems(AValue: TSCMenuItems);
+procedure TMenuBar.SetMenuItems(AValue: TMenuItems);
 begin
   FItems.Assign(AValue);
   FLayoutDirtyMenu := True;
@@ -6544,7 +6544,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCMenuBar.SetShowFocusRect(AValue: Boolean);
+procedure TMenuBar.SetShowFocusRect(AValue: Boolean);
 begin
   if FShowFocusRect <> AValue then
   begin
@@ -6554,7 +6554,7 @@ begin
   end;
 end;
 
-procedure TSCMenuBar.Clear;
+procedure TMenuBar.Clear;
 begin
   FItems.Clear;
   SetHotIndex(-1);
@@ -6563,7 +6563,7 @@ begin
   Invalidate;
 end;
 
-function TSCMenuBar.FindByName(const AName: string): TSCMenuItem;
+function TMenuBar.FindByName(const AName: string): TSCMenuItem;
 begin
   for var I := 0 to FItems.Count - 1 do
   begin
@@ -6578,7 +6578,7 @@ begin
   Result := nil;
 end;
 
-procedure TSCMenuBar.MetricsChanged;
+procedure TMenuBar.MetricsChanged;
 begin
   { 주의: 항목 폭은 글자를 재서 캐시해 둔 값이다 — 글꼴이 커지면 그대로 두면 잘린다. }
   InvalidateLayout;
@@ -6586,7 +6586,7 @@ begin
   inherited;
 end;
 
-procedure TSCMenuBar.SetMaxWidth(AValue: Integer);
+procedure TMenuBar.SetMaxWidth(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -6604,7 +6604,7 @@ end;
 
 { 주의: 루프 안 인라인 변수를 익명 메서드가 직접 잡으면 반복끼리 한 칸을 함께 써 모든 항목이
   마지막 값을 본다 — 인덱스는 이 함수의 파라미터로 받아 항목마다 따로 잡는다. }
-function OverflowPickProc(const ASetPick: TProc<Integer>; AIndex: Integer): TSCMenuClickEvent;
+function OverflowPickProc(const ASetPick: TProc<Integer>; AIndex: Integer): TMenuClickEvent;
 begin
   Result :=
     procedure(ASender: TObject)
@@ -6613,7 +6613,7 @@ begin
     end;
 end;
 
-procedure TSCMenuBar.ShowOverflow;
+procedure TMenuBar.ShowOverflow;
 begin
   if (FOverflowFrom < 0) or FTrackingMenu then
   begin
@@ -6663,13 +6663,13 @@ begin
   end;
 end;
 
-procedure TSCMenuBar.InvalidateLayout;
+procedure TMenuBar.InvalidateLayout;
 begin
   FLayoutDirtyMenu := True;
   Invalidate;
 end;
 
-procedure TSCMenuBar.DoItemLayout;
+procedure TMenuBar.DoItemLayout;
 var
   LX, LW: Integer;
 begin
@@ -6798,7 +6798,7 @@ begin
   end;
 end;
 
-function TSCMenuBar.DesignItemAt(AX, AY: Integer): TPersistent;
+function TMenuBar.DesignItemAt(AX, AY: Integer): TPersistent;
 begin
   Result := nil;
 
@@ -6815,7 +6815,7 @@ begin
   end;
 end;
 
-function TSCMenuBar.FindItemAt(AX, AY: Integer): Integer;
+function TMenuBar.FindItemAt(AX, AY: Integer): Integer;
 begin
   for var I := 0 to FItems.Count - 1 do
   begin
@@ -6827,7 +6827,7 @@ begin
   Result := -1;
 end;
 
-procedure TSCMenuBar.SetHotIndex(AValue: Integer);
+procedure TMenuBar.SetHotIndex(AValue: Integer);
 begin
   if FHotIndex = AValue then
   begin
@@ -6839,7 +6839,7 @@ begin
   NotifyLongHint;
 end;
 
-procedure TSCMenuBar.DoEnter;
+procedure TMenuBar.DoEnter;
 begin
   inherited;
 
@@ -6860,7 +6860,7 @@ begin
   end;
 end;
 
-procedure TSCMenuBar.DoExit;
+procedure TMenuBar.DoExit;
 begin
   { 포커스가 떠나면 키보드 커서를 거둔다 — 남겨 두면 마우스 호버처럼 보여
     지금 키가 어디로 가는지 헷갈린다. }
@@ -6874,7 +6874,7 @@ begin
 end;
 
 { 가리키는 최상위 항목의 롱힌트를 알린다. 가리키는 것이 없으면 빈 문자열. }
-procedure TSCMenuBar.NotifyLongHint;
+procedure TMenuBar.NotifyLongHint;
 begin
   if not Assigned(SCBarLongHintNotify) then
   begin
@@ -6887,7 +6887,7 @@ begin
     SCBarLongHintNotify('');
 end;
 
-procedure TSCMenuBar.OpenMenu(AIndex: Integer);
+procedure TMenuBar.OpenMenu(AIndex: Integer);
 var
   LPt: TPoint;
   LItem: TSCMenuItem;
@@ -6962,7 +6962,7 @@ begin
   end;
 end;
 
-procedure TSCMenuBar.ApplyLanguage;
+procedure TMenuBar.ApplyLanguage;
 
   procedure UpdateItem(AItem: TSCMenuItem);
   begin
@@ -6981,16 +6981,16 @@ begin
   Invalidate;
 end;
 
-procedure TSCMenuBar.ThemeChanged;
+procedure TMenuBar.ThemeChanged;
 begin
   inherited;
   Color := Theme('caption.bg');
 end;
 
-procedure TSCMenuBar.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TMenuBar.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 컨테이너 배경 box — 미지정 시 Color 폴백. Color 는 ThemeChanged 가 Theme('caption.bg') 로 세운다.
-    주의: 캡션바 안에 있으면 캡션바가 활성/비활성에 따라 Color 를 바꿔 준다(TSCCaptionBar.ApplyChildColors) —
+    주의: 캡션바 안에 있으면 캡션바가 활성/비활성에 따라 Color 를 바꿔 준다(TCaptionBar.ApplyChildColors) —
       Theme('caption.bg') 를 바로 읽으면 창이 포커스를 잃어도 메뉴바만 활성 색으로 남는다.
     내부 메뉴 아이템 글리프는 기존 유지. }
   var LStyle := ResolvedStyle(ssNormal);
@@ -7005,13 +7005,13 @@ begin
 
   if not FOverflowBounds.IsEmpty then
   begin
-    var LOvState: TSCBarItemStates := [];
+    var LOvState: TBarItemStates := [];
     if FOverflowHot then
     begin
       LOvState := [bisHot];
     end;
 
-    TSCBarRenderer.DrawMenuBarItem(D2D, FOverflowBounds, LOvState, CMenuBarOverflowGlyph);
+    TBarRenderer.DrawMenuBarItem(D2D, FOverflowBounds, LOvState, CMenuBarOverflowGlyph);
   end;
 
   for var I := 0 to FItems.Count - 1 do
@@ -7028,12 +7028,12 @@ begin
       Include(LState, bisDisabled);
     end;
 
-    TSCBarRenderer.DrawMenuBarItem(D2D, FItems[I].Bounds, LState, FItems[I].Caption,
+    TBarRenderer.DrawMenuBarItem(D2D, FItems[I].Bounds, LState, FItems[I].Caption,
       PartHoverAlpha(I));
 
     { 주의: 키보드 포커스 표시 — 마우스 호버(bisHot)와 <b>구분되어야 한다</b>. 호버는
       "가리키는 중", 포커스는 "Enter 를 누르면 이것이 열린다" 로 뜻이 다르다.
-      TSCCustomBar(SCBarBase.pas)가 쓰는 규격을 그대로 따른다 — 메뉴바는
+      TCustomBar(SCBarBase.pas)가 쓰는 규격을 그대로 따른다 — 메뉴바는
       그 조상을 상속하지 않으므로 여기서 따로 그린다.
       주의: <b>기본은 <u>안 그린다</u></b>(<c>ShowFocusRect</c> 기본 False) —
         호버 배경만으로 충분한데 점선이 겹치면 지저분하고, 한 번 쓴 뒤로 계속 남는다. }
@@ -7044,7 +7044,7 @@ begin
   end;
 end;
 
-procedure TSCMenuBar.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TMenuBar.MouseMove(AShift: TShiftState; AX, AY: Integer);
 var
   LNewHot: Integer;
 begin
@@ -7082,7 +7082,7 @@ begin
   end;
 end;
 
-procedure TSCMenuBar.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TMenuBar.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -7100,7 +7100,7 @@ begin
   end;
 end;
 
-procedure TSCMenuBar.CMMouseLeave(var AMsg: TMessage);
+procedure TMenuBar.CMMouseLeave(var AMsg: TMessage);
 begin
   if FOverflowHot then
   begin
@@ -7118,7 +7118,7 @@ begin
   end;
 end;
 
-procedure TSCMenuBar.CMKeyActivate(var AMsg: TMessage);
+procedure TMenuBar.CMKeyActivate(var AMsg: TMessage);
 begin
   if Enabled and Visible and FKeyboardActivation and not HasActivePopup and (GActiveMenuBar = nil) then
   begin
@@ -7126,7 +7126,7 @@ begin
   end;
 end;
 
-procedure TSCMenuBar.CMDialogChar(var AMsg: TCMDialogChar);
+procedure TMenuBar.CMDialogChar(var AMsg: TCMDialogChar);
 begin
   { 주의: Alt 를 누른 채 친 글자만 여기 온다. VCL 이 폼 아래로 뿌려 주므로 후킹이 없다.
     KeyDown 의 니모닉 매칭은 이 컨트롤이 이미 포커스를 가진 뒤에만 도는데, 메뉴바는
@@ -7164,14 +7164,14 @@ begin
   end;
 end;
 
-function TSCMenuBar.WantKeyDlgCode: Word;
+function TMenuBar.WantKeyDlgCode: Word;
 begin
   { 화살표/문자/Enter/Esc 를 메뉴바가 직접 받도록 선언 — 미지정 시 폼의 포커스
     네비게이션(다음 컨트롤로 Tab/화살표 이동)이 화살표를 가로채 메뉴 이동이 동작하지 않는다. }
   Result := DLGC_WANTARROWS or DLGC_WANTCHARS or DLGC_WANTALLKEYS;
 end;
 
-procedure TSCMenuBar.ActivateKeyboard;
+procedure TMenuBar.ActivateKeyboard;
 begin
   var LFirstIndex := -1;
 
@@ -7206,7 +7206,7 @@ begin
   OpenMenu(LFirstIndex);
 end;
 
-procedure TSCMenuBar.OpenAdjacent(ADelta: Integer);
+procedure TMenuBar.OpenAdjacent(ADelta: Integer);
 var
   LBase: Integer;
   LNext: Integer;
@@ -7238,7 +7238,7 @@ begin
   FNextOpenIndex := LNext;
 end;
 
-procedure TSCMenuBar.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TMenuBar.KeyDown(var AKey: Word; AShift: TShiftState);
 var
   LCount: Integer;
   LNext: Integer;
@@ -7423,14 +7423,14 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCMenuBar UIA'}
+{$REGION 'TMenuBar UIA'}
 
-function TSCMenuBar.UIARole: TSCUIARole;
+function TMenuBar.UIARole: TSCUIARole;
 begin
   Result := urMenuBar;
 end;
 
-function TSCMenuBar.UIAName: string;
+function TMenuBar.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -7439,49 +7439,49 @@ begin
   end;
 end;
 
-function TSCMenuBar.UIAValue: string;
+function TMenuBar.UIAValue: string;
 begin
   // 메뉴바 자체는 단일 Value 를 갖지 않는다.
   Result := '';
 end;
 
-function TSCMenuBar.UIAPatterns: TSCUIAPatterns;
+function TMenuBar.UIAPatterns: TSCUIAPatterns;
 begin
   // 메뉴바 루트는 컨테이너 — 자체 패턴 없음(각 메뉴 항목이 Invoke/ExpandCollapse 를 노출).
   Result := [];
 end;
 
-function TSCMenuBar.UIAEnabled: Boolean;
+function TMenuBar.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCMenuBar.UIAInvoke;
+procedure TMenuBar.UIAInvoke;
 begin
   // 메뉴바 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TSCMenuBar.UIAToggleState: TSCUIAToggle;
+function TMenuBar.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCMenuBar.UIAToggle;
+procedure TMenuBar.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCMenuBar.UIAReadOnly: Boolean;
+function TMenuBar.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCMenuBar.UIASetValue(const AValue: string);
+procedure TMenuBar.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCMenuBar.UIAElements: TSCUIAElements;
+function TMenuBar.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
 begin
@@ -7542,7 +7542,7 @@ begin
   end;
 end;
 
-procedure TSCMenuBar.UIAElementInvoke(const AId: Integer);
+procedure TMenuBar.UIAElementInvoke(const AId: Integer);
 begin
   if (FItems = nil) or (AId < 0) or (AId >= FItems.Count) then
   begin
@@ -7559,12 +7559,12 @@ begin
   PostMessage(Handle, CM_SCUIA_EXPAND, WPARAM(AId), 0);
 end;
 
-procedure TSCMenuBar.UIAElementSelect(const AId: Integer);
+procedure TMenuBar.UIAElementSelect(const AId: Integer);
 begin
   // 메뉴바 항목은 선택 개념 없음(no-op).
 end;
 
-procedure TSCMenuBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TMenuBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   if (FItems = nil) or (AId < 0) or (AId >= FItems.Count) then
   begin
@@ -7584,7 +7584,7 @@ begin
   end;
 end;
 
-procedure TSCMenuBar.CMSCUIAExpand(var AMsg: TMessage);
+procedure TMenuBar.CMSCUIAExpand(var AMsg: TMessage);
 begin
   // UIAElementInvoke/UIAElementExpand 가 PostMessage 로 위임한 지연 메뉴 오픈(메인 스레드 실행).
   // OpenMenu 의 모달 루프는 메인 스레드 소유이므로 UIA 스레드와 무관하다.
@@ -7603,39 +7603,39 @@ begin
   OpenMenu(LId);
 end;
 
-function TSCMenuBar.UIASelected: Boolean;
+function TMenuBar.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCMenuBar.UIASelectSelf;
+procedure TMenuBar.UIASelectSelf;
 begin
   // no-op.
 end;
 
-procedure TSCMenuBar.UIAElementToggle(const AId: Integer);
+procedure TMenuBar.UIAElementToggle(const AId: Integer);
 begin
   // no-op.
 end;
 
-function TSCMenuBar.UIARange: TSCUIARange;
+function TMenuBar.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCMenuBar.UIARangeSetValue(const AValue: Double);
+procedure TMenuBar.UIARangeSetValue(const AValue: Double);
 begin
   // no-op.
 end;
 
-function TSCMenuBar.UIAExpanded: Boolean;
+function TMenuBar.UIAExpanded: Boolean;
 begin
   { 이 메뉴바가 실제로 메뉴를 펼쳐 놓고 있는지. 전역 HasActivePopup 을 쓰면 <b>다른</b>
     바의 팝업까지 "내가 펼쳤다"고 보고하게 되므로 자기 추적 상태를 본다. }
   Result := FTrackingMenu and (FOpenIndex >= 0);
 end;
 
-procedure TSCMenuBar.UIAExpandSelf(const AExpand: Boolean);
+procedure TMenuBar.UIAExpandSelf(const AExpand: Boolean);
 begin
   if not Enabled then
   begin
@@ -7668,7 +7668,7 @@ end;
 { 드로잉 프로시저                                                    }
 { ================================================================ }
 
-function BarTextColor(AState: TSCBarItemStates): TColor;
+function BarTextColor(AState: TBarItemStates): TColor;
 begin
   if bisDisabled in AState then
     Result := Theme('text.secondary')
@@ -7689,7 +7689,7 @@ begin
     Result := Theme('text');
 end;
 
-function BarMenuTextColor(AState: TSCBarItemStates): TColor;
+function BarMenuTextColor(AState: TBarItemStates): TColor;
 begin
   if bisDisabled in AState then
     Result := Theme('text.secondary')
@@ -7712,9 +7712,9 @@ end;
 
 { ---- D2D 드로잉 ---- }
 
-{$REGION 'TSCBarRenderer'}
+{$REGION 'TBarRenderer'}
 
-class procedure TSCBarRenderer.DrawSeparator(AD2D: TSCD2DCanvas;
+class procedure TBarRenderer.DrawSeparator(AD2D: TD2DCanvas;
   const ARect: TRect; AVertical: Boolean; AColor: TColor);
 begin
   if AVertical then
@@ -7723,8 +7723,8 @@ begin
     AD2D.DrawHLine(ARect.Left + AD2D.ScPx(4), ARect.Right - AD2D.ScPx(4), ARect.Top + ARect.Height div 2, AColor, 0.4);
 end;
 
-class procedure TSCBarRenderer.DrawMenuBarItem(AD2D: TSCD2DCanvas;
-  const ARect: TRect; AState: TSCBarItemStates; const ACaption: string; AHoverAlpha: Single);
+class procedure TBarRenderer.DrawMenuBarItem(AD2D: TD2DCanvas;
+  const ARect: TRect; AState: TBarItemStates; const ACaption: string; AHoverAlpha: Single);
 var
   LTextColor: TColor;
   LInner: TRect;
@@ -7811,7 +7811,7 @@ begin
   end;
 end;
 
-class function TSCBarRenderer.MenuHoverColor: TColor;
+class function TBarRenderer.MenuHoverColor: TColor;
 begin
   if IsDarkTheme then
   begin
@@ -7823,7 +7823,7 @@ begin
   end;
 end;
 
-class procedure TSCBarRenderer.DrawMenuBg(AD2D: TSCD2DCanvas; const ARect: TRect);
+class procedure TBarRenderer.DrawMenuBg(AD2D: TD2DCanvas; const ARect: TRect);
 begin
   { 메뉴바는 툴바와 같은 상단 크롬 톤(tab.bar)을 사용해 단차 없이 통일.
     (과거엔 bg 를 썼으나 슬레이트 계열처럼 bg/tab.bar 명도차가 큰 팔레트에서
@@ -7849,7 +7849,7 @@ begin
   { 렌더(DrawKbdCap)와 동일 측정으로 통일 — 키 캡은 고정 폰트(CKbdFontName/CKbdFontSize 7.5pt)다.
     메뉴 폰트(AFont, DPI 스케일) 크기로 예약하면 렌더 너비와 어긋난다(고DPI·1자에서 두드러짐).
     AFont 는 무관해 무시한다(시그니처는 호출부 호환을 위해 유지). }
-  var LCanvas := TSCD2DCanvas.Create;
+  var LCanvas := TD2DCanvas.Create;
 
   { 주의: 재는 배율이 그리는 배율과 같아야 한다 — 여기가 좁게 잡히면 팝업이 키 캡 자리를
     덜 남겨 단축키가 캡션과 겹치거나 잘린다. 자유 함수라 배율을 알 수 없으므로
@@ -7870,7 +7870,7 @@ begin
   end;
 end;
 
-procedure SCAssignMenuAccelerators(AItems: TSCMenuItems);
+procedure SCAssignMenuAccelerators(AItems: TMenuItems);
 const
   CFallback = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
@@ -8008,7 +8008,7 @@ begin
 end;
 
 { ARect.Right 를 기준으로 키 캡 그룹을 우측 정렬하여 그린다. ARect.Top/Bottom 으로 수직 중앙 정렬. }
-procedure DrawKbdShortcut(AD2D: TSCD2DCanvas; const ARect: TRect; const AShortcut: string;
+procedure DrawKbdShortcut(AD2D: TD2DCanvas; const ARect: TRect; const AShortcut: string;
   ABaseColor: TColor);
 var
   LTotalW: Integer;
@@ -8033,8 +8033,8 @@ begin
   SCDrawKbdShortcut(AD2D, LX, LY, AShortcut, ABaseColor);
 end;
 
-class procedure TSCBarRenderer.DrawMenuItem(AD2D: TSCD2DCanvas; const ARect: TRect;
-  AState: TSCBarItemStates; const ACaption, AShortcut: string;
+class procedure TBarRenderer.DrawMenuItem(AD2D: TD2DCanvas; const ARect: TRect;
+  AState: TBarItemStates; const ACaption, AShortcut: string;
   AHasSubmenu, AIsSeparator: Boolean; AShortcutWidth: Integer; APPI: Integer;
   AHoverAlpha: Single; const ASubCaption: string);
 var
@@ -8082,7 +8082,7 @@ begin
   if LHoverT > 0.001 then
   begin
     AD2D.FillRoundRect(Rect(ARect.Left + AD2D.ScPx(3), ARect.Top + 1, ARect.Right - AD2D.ScPx(3), ARect.Bottom - 1), AD2D.ScPx(3),
-      TSCBarRenderer.MenuHoverColor, 0.8 * LHoverT);
+      TBarRenderer.MenuHoverColor, 0.8 * LHoverT);
   end;
 
   LTextColor := BarMenuTextColor(AState);
@@ -8138,7 +8138,7 @@ begin
 
   { 주의: 기본 항목만 잠시 굵은 폰트로 바꾸고 다시 되돌린다 — 캔버스 폰트는 팝업이 한 번 세워
     두고 전 항목이 공유하므로, 되돌리지 않으면 이후 항목까지 굵어진다
-    (TSCTreeNode.Bold 와 같은 처방). 아래 mnemonic 밑줄 계산도 이 폰트로 재야
+    (TTreeNode.Bold 와 같은 처방). 아래 mnemonic 밑줄 계산도 이 폰트로 재야
     글자와 어긋나지 않으므로 되돌리기는 그 뒤에 둔다. }
   var LWasBold := AD2D.FontBold;
   if (bisDefault in AState) and not LWasBold then
@@ -8219,18 +8219,18 @@ end;
 {$ENDREGION}
 
 { 주의: <c>finalization</c> 은 <c>initialization</c> 이 있어야 쓸 수 있다(비어 있어도 된다). }
-{$REGION 'TSCToolSubItem (Action)'}
-function TSCToolSubItem.GetAction: TBasicAction;
+{$REGION 'TToolSubItem (Action)'}
+function TToolSubItem.GetAction: TBasicAction;
 begin
   Result := SCItemGetAction(FActionLink);
 end;
 
-procedure TSCToolSubItem.SetAction(AValue: TBasicAction);
+procedure TToolSubItem.SetAction(AValue: TBasicAction);
 begin
   SCSetItemAction(FActionLink, Self, AValue, ActionChanged);
 end;
 
-procedure TSCToolSubItem.ActionChanged;
+procedure TToolSubItem.ActionChanged;
 begin
   if FActionLink = nil then
   begin
@@ -8249,12 +8249,12 @@ begin
   end;
 end;
 
-procedure TSCToolSubItem.InvokeClick;
+procedure TToolSubItem.InvokeClick;
 begin
   SCItemClick(FActionLink, Self, FOnClick);
 end;
 
-destructor TSCToolSubItem.Destroy;
+destructor TToolSubItem.Destroy;
 begin
   FreeAndNil(FActionLink);
 

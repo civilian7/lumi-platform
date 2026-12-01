@@ -12,14 +12,14 @@
 ///   그래서 사건에 기대지 않고 <b>상태를 본다</b>: 300ms 마다 이 앱의 창 중 「주인이 막힌, 보이고 켜진 창」(= 모달)을 찾아,
 ///   다른 「항상 위」 창이 있으면 그 모달을 「항상 위」 층으로 올린다. 모달이 아니게 되면 되돌린다. 사용자가 「항상 위」로 둔 창은
 ///   건드리지 않는다. 덤으로, 모달이 어느 모니터에도 없으면(떼어 낸 모니터) 주인 창의 모니터 가운데로 옮긴다.
-///   SCForm 이 uses 하므로 SC 폼을 쓰는 앱은 따로 켜지 않아도 돈다. 끄려면 <c>TSCTopMostGuard.Enabled := False</c>.
+///   SCForm 이 uses 하므로 SC 폼을 쓰는 앱은 따로 켜지 않아도 돈다. 끄려면 <c>TTopMostGuard.Enabled := False</c>.
 /// </remarks>
 unit SCTopMostGuard;
 
 interface
 
 type
-  TSCTopMostGuard = class
+  TTopMostGuard = class
   public
     /// <summary>지금 한 번 본다(시험·진단). 평소에는 타이머가 부른다.</summary>
     class procedure Check; static;
@@ -219,8 +219,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCTopMostGuard'}
-class procedure TSCTopMostGuard.Check;
+{$REGION 'TTopMostGuard'}
+class procedure TTopMostGuard.Check;
 begin
   if Assigned(GHost) then
   begin
@@ -228,7 +228,7 @@ begin
   end;
 end;
 
-class procedure TSCTopMostGuard.SetEnabled(AValue: Boolean);
+class procedure TTopMostGuard.SetEnabled(AValue: Boolean);
 begin
   GEnabled := AValue;
   if Assigned(GHost) then
@@ -237,7 +237,7 @@ begin
   end;
 end;
 
-class function TSCTopMostGuard.GetEnabled: Boolean;
+class function TTopMostGuard.GetEnabled: Boolean;
 begin
   Result := GEnabled;
 end;

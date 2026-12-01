@@ -27,7 +27,7 @@ uses
 
 type
   /// <summary>풍선 알림에 붙는 아이콘 종류.</summary>
-  TSCBalloonKind = (
+  TBalloonKind = (
     bkNone,
     bkInfo,
     bkWarning,
@@ -35,15 +35,15 @@ type
   );
 
   /// <summary>풍선 알림 클릭·사라짐을 알리는 이벤트.</summary>
-  TSCBalloonEvent = procedure(ASender: TObject; AClicked: Boolean) of object;
+  TBalloonEvent = procedure(ASender: TObject; AClicked: Boolean) of object;
 
   /// <summary>트레이 아이콘이 나타내는 상태.</summary>
-  TSCTrayState = (
+  TTrayState = (
     /// <summary>평소.</summary>
     tsNormal,
     /// <summary>쉬는 중·쓸 수 없음.</summary>
     tsInactive,
-    /// <summary>일하는 중. <see cref="TSCTrayIcon.BusyFrames"/> 가 있으면 차례로 바뀐다.</summary>
+    /// <summary>일하는 중. <see cref="TTrayIcon.BusyFrames"/> 가 있으면 차례로 바뀐다.</summary>
     tsBusy
   );
 
@@ -56,10 +56,10 @@ type
   ///   자체를 담으므로, 알림 영역에서 <b>어느 프로그램인지</b>가 흐려지지 않는다.
   ///   주의: <c>Svg</c> 가 비면 <b>그 상태는 없는 것</b>으로 보고 기본 그림을 쓴다.
   /// </remarks>
-  TSCTrayGlyph = class(TPersistent)
+  TTrayGlyph = class(TPersistent)
   private
     FColor: TColor;
-    FIcon: TSCSvgIcon;
+    FIcon: TSvgIcon;
     FOnChange: TNotifyEvent;
     FSvg: string;
     procedure SetColor(const AValue: TColor);
@@ -74,10 +74,10 @@ type
     /// <summary>비어 있는가(그릴 것이 없는가).</summary>
     function  IsEmpty: Boolean;
     /// <summary>렌더에 쓸 아이콘. 비어 있으면 <c>nil</c>.</summary>
-    function  SvgIcon: TSCSvgIcon;
+    function  SvgIcon: TSvgIcon;
     /// <summary><c>Svg</c>·<c>Color</c> 가 바뀌거나 <c>Assign</c> 되면 불린다.</summary>
     /// <remarks>
-    ///   주의: 주인(<c>TSCTrayIcon</c>·<c>TSCTrayFrame</c>)이 만들 때 자기 처리기를 걸어 둔다 —
+    ///   주의: 주인(<c>TTrayIcon</c>·<c>TTrayFrame</c>)이 만들 때 자기 처리기를 걸어 둔다 —
     ///   덮어쓰면 그림이 바뀌어도 트레이에 반영되지 않는다.
     /// </remarks>
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
@@ -89,11 +89,11 @@ type
   end;
 
   /// <summary>동작 중 애니메이션의 한 컷.</summary>
-  TSCTrayFrame = class(TCollectionItem)
+  TTrayFrame = class(TCollectionItem)
   private
-    FGlyph: TSCTrayGlyph;
+    FGlyph: TTrayGlyph;
     procedure GlyphChanged(ASender: TObject);
-    procedure SetGlyph(const AValue: TSCTrayGlyph);
+    procedure SetGlyph(const AValue: TTrayGlyph);
   protected
     function  GetDisplayName: string; override;
   public
@@ -102,25 +102,25 @@ type
     procedure Assign(ASource: TPersistent); override;
   published
     /// <summary>이 컷의 그림. 대입하면 참조가 아니라 내용을 복사한다(<c>Assign</c>).</summary>
-    property Glyph: TSCTrayGlyph read FGlyph write SetGlyph;
+    property Glyph: TTrayGlyph read FGlyph write SetGlyph;
   end;
 
   /// <summary>동작 중에 차례로 보여 줄 그림들.</summary>
   /// <remarks>
-  ///   주의: <b>비워 두어도 된다</b> — 그러면 <see cref="TSCTrayIcon.BusyIcon"/> 한 장이
+  ///   주의: <b>비워 두어도 된다</b> — 그러면 <see cref="TTrayIcon.BusyIcon"/> 한 장이
   ///   가만히 보인다. 애니메이션이 필요할 때만 채운다.
   ///   주의: <b>한 장만 넣는 것은 뜻이 없다</b> — 그럴 바에는 <c>BusyIcon</c> 을 쓴다.
   /// </remarks>
-  TSCTrayFrames = class(TOwnedCollection)
+  TTrayFrames = class(TOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCTrayFrame;
-    procedure SetItem(AIndex: Integer; const AValue: TSCTrayFrame);
+    function  GetItem(AIndex: Integer): TTrayFrame;
+    procedure SetItem(AIndex: Integer; const AValue: TTrayFrame);
   public
     constructor Create(AOwner: TPersistent);
     /// <summary>빈 컷을 끝에 더하고 돌려준다.</summary>
-    function Add: TSCTrayFrame;
+    function Add: TTrayFrame;
     /// <summary>그 자리의 컷. 대입하면 내용을 복사한다(<c>Assign</c>).</summary>
-    property Items[AIndex: Integer]: TSCTrayFrame read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TTrayFrame read GetItem write SetItem; default;
   end;
 
   /// <summary>알림 팝업을 <b>앱이 직접 그릴</b> 때 받는 이벤트.</summary>
@@ -130,25 +130,25 @@ type
   ///   주의: <b>걸지 않으면 기본 모양</b>으로 그린다 — 제목 굵게, 본문 여러 줄.
   ///   손볼 것이 없으면 걸 필요가 없다.
   /// </remarks>
-  TSCTrayToastPaintEvent = procedure(ASender: TObject; AD2D: TSCD2DCanvas;
+  TTrayToastPaintEvent = procedure(ASender: TObject; AD2D: TD2DCanvas;
     const ARect: TRect) of object;
 
   /// <summary>알림 팝업의 <b>크기를 앱이 정할</b> 때 받는 이벤트.</summary>
   /// <param name="AWidth">기본값이 들어오고, 바꾸면 그 값을 쓴다(96DPI 논리 px).</param>
   /// <param name="AHeight">같다.</param>
   /// <remarks>주의: <b>논리값이다</b> — DPI 는 컴포넌트가 곱한다. 여기서 곱하면 두 번 곱해진다.</remarks>
-  TSCTrayToastMeasureEvent = procedure(ASender: TObject;
+  TTrayToastMeasureEvent = procedure(ASender: TObject;
     var AWidth, AHeight: Integer) of object;
 
   /// <summary>
   ///   트레이 아이콘 위에 뜨는 <b>알림 팝업</b>. 포커스를 뺏지 않는다.
   /// </summary>
   /// <remarks>
-  ///   주의: <b>직접 만들지 않는다</b> — <see cref="TSCTrayIcon.ShowToast"/> 가 만든다.
+  ///   주의: <b>직접 만들지 않는다</b> — <see cref="TTrayIcon.ShowToast"/> 가 만든다.
   /// </remarks>
-  TSCTrayToastWindow = class(TCustomForm)
+  TTrayToastWindow = class(TCustomForm)
   private
-    FD2D: TSCD2DCanvas;
+    FD2D: TD2DCanvas;
     FOwnerIcon: TObject;
     FTitle: string;
     FText: string;
@@ -191,7 +191,7 @@ type
   ///   <see cref="UseGuid"/> · <see cref="PurgeGhosts"/> 참고.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCTrayIcon = class(TComponent)
+  TTrayIcon = class(TComponent)
   private
     FAdded: Boolean;
     FBalloonTimeout: Integer;
@@ -207,13 +207,13 @@ type
     FMinimizeToTray: Boolean;
     FPopupMenu: TSCPopupMenu;
     FOwnMenu: TSCPopupMenu;
-    FToast: TSCTrayToastWindow;
+    FToast: TTrayToastWindow;
     FToastDuration: Integer;
     FToastTimer: TTimer;
 
     FOnToastClick: TNotifyEvent;
-    FOnToastMeasure: TSCTrayToastMeasureEvent;
-    FOnToastPaint: TSCTrayToastPaintEvent;
+    FOnToastMeasure: TTrayToastMeasureEvent;
+    FOnToastPaint: TTrayToastPaintEvent;
     FPrevHostProc: TWndMethod;
     FPurgeGhostsOnStart: Boolean;
     FRestoreOnDblClick: Boolean;
@@ -222,32 +222,32 @@ type
     FAnimateMs: Integer;
     FAnimateInterval: Cardinal;
     FBusyFrame: Integer;
-    FBusyFrames: TSCTrayFrames;
-    FBusyIcon: TSCTrayGlyph;
+    FBusyFrames: TTrayFrames;
+    FBusyIcon: TTrayGlyph;
     FFrameTimer: TTimer;
-    FInactiveIcon: TSCTrayGlyph;
-    FNormalIcon: TSCTrayGlyph;
-    FState: TSCTrayState;
+    FInactiveIcon: TTrayGlyph;
+    FNormalIcon: TTrayGlyph;
+    FState: TTrayState;
     FUseGuid: Boolean;
     FVersion4: Boolean;
     FVisible: Boolean;
 
-    FOnBalloon: TSCBalloonEvent;
+    FOnBalloon: TBalloonEvent;
     FOnClick: TNotifyEvent;
     FOnDblClick: TNotifyEvent;
     function  BuildIcon: HICON;
     procedure FrameTick(ASender: TObject);
     procedure GlyphChanged(ASender: TObject);
     procedure SetAnimateInterval(const AValue: Cardinal);
-    procedure SetBusyFrames(const AValue: TSCTrayFrames);
-    procedure SetBusyIcon(const AValue: TSCTrayGlyph);
-    procedure SetInactiveIcon(const AValue: TSCTrayGlyph);
-    procedure SetNormalIcon(const AValue: TSCTrayGlyph);
-    procedure SetState(const AValue: TSCTrayState);
+    procedure SetBusyFrames(const AValue: TTrayFrames);
+    procedure SetBusyIcon(const AValue: TTrayGlyph);
+    procedure SetInactiveIcon(const AValue: TTrayGlyph);
+    procedure SetNormalIcon(const AValue: TTrayGlyph);
+    procedure SetState(const AValue: TTrayState);
     procedure StartFrameTimer;
     procedure StopFrameTimer;
     /// <summary>지금 상태에서 그릴 그림. 없으면 <c>nil</c>(기존 방식으로 떨어진다).</summary>
-    function  ActiveGlyph: TSCTrayGlyph;
+    function  ActiveGlyph: TTrayGlyph;
     procedure EnsureStarted;
     function  FillData(out AData: TNotifyIconDataW; AFlags: UINT): Boolean;
     procedure HookHost;
@@ -354,7 +354,7 @@ type
     ///   주의: <b>안 뜰 수 있다.</b> 사용자가 알림을 껐거나 집중 지원 모드면 시스템이
     ///   조용히 버린다 — 성공 여부를 반환값으로 믿지 말 것.
     /// </remarks>
-    procedure ShowBalloon(const ATitle, AText: string; AKind: TSCBalloonKind = bkInfo);
+    procedure ShowBalloon(const ATitle, AText: string; AKind: TBalloonKind = bkInfo);
 
     /// <summary>이 아이콘을 식별하는 GUID. <see cref="UseGuid"/> 가 참일 때 쓰입니다.</summary>
     /// <remarks>
@@ -402,9 +402,9 @@ type
     /// <summary>알림 팝업을 눌렀을 때. 팝업은 그 전에 닫힌다.</summary>
     property OnToastClick: TNotifyEvent read FOnToastClick write FOnToastClick;
     /// <summary>알림 팝업의 크기를 정할 때. 논리값(96DPI)으로 주고받는다.</summary>
-    property OnToastMeasure: TSCTrayToastMeasureEvent read FOnToastMeasure write FOnToastMeasure;
+    property OnToastMeasure: TTrayToastMeasureEvent read FOnToastMeasure write FOnToastMeasure;
     /// <summary>알림 팝업의 내용을 직접 그릴 때. 걸지 않으면 기본 모양.</summary>
-    property OnToastPaint: TSCTrayToastPaintEvent read FOnToastPaint write FOnToastPaint;
+    property OnToastPaint: TTrayToastPaintEvent read FOnToastPaint write FOnToastPaint;
     /// <summary>오른쪽 클릭에서 띄울 <b>제 메뉴</b>. 물으면 만들어진다.</summary>
     /// <remarks>
     ///   주의: <b>따로 <c>TSCPopupMenu</c> 를 만들 필요가 없다.</b> 여기에 넣으면 트레이가
@@ -435,15 +435,15 @@ type
     ///   주의: 그 상태의 그림이 <b>비어 있으면</b> <c>IconName</c> ·
     ///   <c>Application.Icon</c> 으로 떨어집니다 — <b>기능이 멎지 않습니다</b>.
     /// </remarks>
-    property State: TSCTrayState read FState write SetState default tsNormal;
+    property State: TTrayState read FState write SetState default tsNormal;
     /// <summary>평소 그림.</summary>
-    property NormalIcon: TSCTrayGlyph read FNormalIcon write SetNormalIcon;
+    property NormalIcon: TTrayGlyph read FNormalIcon write SetNormalIcon;
     /// <summary>쉬는 중·쓸 수 없을 때의 그림.</summary>
-    property InactiveIcon: TSCTrayGlyph read FInactiveIcon write SetInactiveIcon;
+    property InactiveIcon: TTrayGlyph read FInactiveIcon write SetInactiveIcon;
     /// <summary>일하는 중의 그림. <see cref="BusyFrames"/> 가 비었을 때 쓰입니다.</summary>
-    property BusyIcon: TSCTrayGlyph read FBusyIcon write SetBusyIcon;
+    property BusyIcon: TTrayGlyph read FBusyIcon write SetBusyIcon;
     /// <summary>일하는 중 차례로 보여 줄 그림들.</summary>
-    property BusyFrames: TSCTrayFrames read FBusyFrames write SetBusyFrames stored IsBusyFramesStored;
+    property BusyFrames: TTrayFrames read FBusyFrames write SetBusyFrames stored IsBusyFramesStored;
     /// <summary>애니메이션 한 컷의 길이(밀리초).</summary>
     /// <remarks>
     ///   주의: <b>알림 영역에서 빠르게 깜빡이는 것은 「봐 달라」는 뜻</b>이라 오류로 읽힙니다.
@@ -474,7 +474,7 @@ type
     property Visible: Boolean read FVisible write SetVisible default False;
 
     /// <summary>풍선 알림이 클릭되었거나(<c>True</c>) 그냥 사라졌을 때(<c>False</c>).</summary>
-    property OnBalloon: TSCBalloonEvent read FOnBalloon write FOnBalloon;
+    property OnBalloon: TBalloonEvent read FOnBalloon write FOnBalloon;
     /// <summary>트레이 아이콘을 왼쪽 클릭했을 때.</summary>
     property OnClick: TNotifyEvent read FOnClick write FOnClick;
     /// <summary>트레이 아이콘을 왼쪽 더블클릭했을 때.</summary>
@@ -494,15 +494,15 @@ uses
 type
   /// <summary>최상위 예외 필터. RTL 의 <c>TFNTopLevelExceptionFilter</c> 는 <c>TFarProc</c>
   ///   (형 없는 포인터)라 호출하려면 이렇게 형을 붙여야 한다.</summary>
-  TSCTopLevelFilter = function(AInfo: Pointer): LongInt; stdcall;
+  TTopLevelFilter = function(AInfo: Pointer): LongInt; stdcall;
 
 var
   { 주의: 살아 있는 인스턴스 목록. 무너지는 순간 이 목록을 훑어 아이콘을 걷어낸다.
     유닛 변수인 이유: 아래 SCTrayLastResort 가 <b>평범한 함수</b>여야 하는데
     (SetUnhandledExceptionFilter 가 stdcall 함수 포인터를 받는다) strict private
     class var 는 같은 유닛에서도 보이지 않는다. }
-  GTrayInstances: TList<TSCTrayIcon> = nil;
-  { 주의: <c>TSCTopLevelFilter</c> 가 아니라 <b>Pointer</b> 다 — 프로시저형 변수는
+  GTrayInstances: TList<TTrayIcon> = nil;
+  { 주의: <c>TTopLevelFilter</c> 가 아니라 <b>Pointer</b> 다 — 프로시저형 변수는
     형변환 문맥에서 "호출" 로 파싱돼(E2035) 넘길 수가 없다. 부를 때만 형을 씌운다. }
   GPrevFilter: Pointer = nil;
   GFilterInstalled: Boolean = False;
@@ -571,7 +571,7 @@ end;
 {$REGION 'ghost / 고스트 청소'}
 
 { 주의: <b>죽은 프로세스는 자기 아이콘을 지울 수 없다.</b> 그래서 청소는 두 갈래다 —
-  ① 우리 것: GUID 로 식별해 다음 실행에서 NIM_DELETE (TSCTrayIcon.FillData 참고)
+  ① 우리 것: GUID 로 식별해 다음 실행에서 NIM_DELETE (TTrayIcon.FillData 참고)
   ② 남의 것 포함 전부: 알림 영역을 마우스로 훑어 탐색기가 스스로 걷어내게 한다(아래)
 
   ③ 세 번째 갈래는 <b>지금 죽는 중</b>인 우리다 — 처리되지 않은 예외로 프로세스가
@@ -693,28 +693,28 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCTrayGlyph'}
+{$REGION 'TTrayGlyph'}
 
-constructor TSCTrayGlyph.Create;
+constructor TTrayGlyph.Create;
 begin
   inherited Create;
 
   FColor := clNone;
 end;
 
-destructor TSCTrayGlyph.Destroy;
+destructor TTrayGlyph.Destroy;
 begin
   FreeAndNil(FIcon);
 
   inherited Destroy;
 end;
 
-procedure TSCTrayGlyph.Assign(ASource: TPersistent);
+procedure TTrayGlyph.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCTrayGlyph then
+  if ASource is TTrayGlyph then
   begin
-    FSvg := TSCTrayGlyph(ASource).FSvg;
-    FColor := TSCTrayGlyph(ASource).FColor;
+    FSvg := TTrayGlyph(ASource).FSvg;
+    FColor := TTrayGlyph(ASource).FColor;
     FreeAndNil(FIcon);
     Changed;
 
@@ -724,7 +724,7 @@ begin
   inherited Assign(ASource);
 end;
 
-procedure TSCTrayGlyph.Changed;
+procedure TTrayGlyph.Changed;
 begin
   if Assigned(FOnChange) then
   begin
@@ -732,14 +732,14 @@ begin
   end;
 end;
 
-function TSCTrayGlyph.IsEmpty: Boolean;
+function TTrayGlyph.IsEmpty: Boolean;
 begin
   Result := Trim(FSvg) = '';
 end;
 
 { 주의: <b>한 번 만들어 두고 다시 쓴다</b> — 아이콘은 배율이 바뀔 때마다 <b>다시 렌더</b>
   하지만 SVG 파싱까지 되풀이할 이유는 없다. <c>Svg</c> 가 바뀌면 버린다. }
-function TSCTrayGlyph.SvgIcon: TSCSvgIcon;
+function TTrayGlyph.SvgIcon: TSvgIcon;
 begin
   Result := nil;
 
@@ -751,7 +751,7 @@ begin
   if not Assigned(FIcon) then
   begin
     try
-      FIcon := TSCSvgIcon.CreateFromSvg(FSvg);
+      FIcon := TSvgIcon.CreateFromSvg(FSvg);
     except
       { 주의: <b>못 읽어도 멎지 않는다</b> — 그 상태만 기본 그림으로 떨어진다. }
       FreeAndNil(FIcon);
@@ -761,7 +761,7 @@ begin
   Result := FIcon;
 end;
 
-procedure TSCTrayGlyph.SetColor(const AValue: TColor);
+procedure TTrayGlyph.SetColor(const AValue: TColor);
 begin
   if FColor = AValue then
   begin
@@ -772,7 +772,7 @@ begin
   Changed;
 end;
 
-procedure TSCTrayGlyph.SetSvg(const AValue: string);
+procedure TTrayGlyph.SetSvg(const AValue: string);
 begin
   if FSvg = AValue then
   begin
@@ -785,28 +785,28 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCTrayFrame'}
+{$REGION 'TTrayFrame'}
 
-constructor TSCTrayFrame.Create(ACollection: TCollection);
+constructor TTrayFrame.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
 
-  FGlyph := TSCTrayGlyph.Create;
+  FGlyph := TTrayGlyph.Create;
   FGlyph.OnChange := GlyphChanged;
 end;
 
-destructor TSCTrayFrame.Destroy;
+destructor TTrayFrame.Destroy;
 begin
   FreeAndNil(FGlyph);
 
   inherited Destroy;
 end;
 
-procedure TSCTrayFrame.Assign(ASource: TPersistent);
+procedure TTrayFrame.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCTrayFrame then
+  if ASource is TTrayFrame then
   begin
-    FGlyph.Assign(TSCTrayFrame(ASource).FGlyph);
+    FGlyph.Assign(TTrayFrame(ASource).FGlyph);
 
     Exit;
   end;
@@ -814,55 +814,55 @@ begin
   inherited Assign(ASource);
 end;
 
-function TSCTrayFrame.GetDisplayName: string;
+function TTrayFrame.GetDisplayName: string;
 begin
   Result := Format('%d', [Index]);
 end;
 
-procedure TSCTrayFrame.GlyphChanged(ASender: TObject);
+procedure TTrayFrame.GlyphChanged(ASender: TObject);
 begin
   Changed(False);
 end;
 
-procedure TSCTrayFrame.SetGlyph(const AValue: TSCTrayGlyph);
+procedure TTrayFrame.SetGlyph(const AValue: TTrayGlyph);
 begin
   FGlyph.Assign(AValue);
 end;
 {$ENDREGION}
 
-{$REGION 'TSCTrayFrames'}
+{$REGION 'TTrayFrames'}
 
-constructor TSCTrayFrames.Create(AOwner: TPersistent);
+constructor TTrayFrames.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCTrayFrame);
+  inherited Create(AOwner, TTrayFrame);
 end;
 
-function TSCTrayFrames.Add: TSCTrayFrame;
+function TTrayFrames.Add: TTrayFrame;
 begin
-  Result := TSCTrayFrame(inherited Add);
+  Result := TTrayFrame(inherited Add);
 end;
 
-function TSCTrayFrames.GetItem(AIndex: Integer): TSCTrayFrame;
+function TTrayFrames.GetItem(AIndex: Integer): TTrayFrame;
 begin
-  Result := TSCTrayFrame(inherited Items[AIndex]);
+  Result := TTrayFrame(inherited Items[AIndex]);
 end;
 
-procedure TSCTrayFrames.SetItem(AIndex: Integer; const AValue: TSCTrayFrame);
+procedure TTrayFrames.SetItem(AIndex: Integer; const AValue: TTrayFrame);
 begin
   inherited Items[AIndex] := AValue;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCTrayToastWindow'}
+{$REGION 'TTrayToastWindow'}
 
-destructor TSCTrayToastWindow.Destroy;
+destructor TTrayToastWindow.Destroy;
 begin
   FreeAndNil(FD2D);
 
   inherited Destroy;
 end;
 
-procedure TSCTrayToastWindow.SetFocus;
+procedure TTrayToastWindow.SetFocus;
 begin
   if not SCCanTakeFocus(Self) then
   begin
@@ -875,9 +875,9 @@ end;
 { 주의: <b>최상위 창은 <u>그리기로</u> 모서리를 둥글게 만들 수 없다.</b> 배경을 둥글게 칠해도
   모서리 밖 네 삼각형은 창이 여전히 차지하고 있어 바탕이 그대로 보인다 — 창 영역 자체를
   잘라야 한다. 자식 컨트롤에는 이 수단이 없어 부모색으로 덮지만(ParentBgColor), 최상위는
-  이쪽이 맞다(TSCToastWindow 가 같은 길을 쓴다).
+  이쪽이 맞다(TToastWindow 가 같은 길을 쓴다).
   주의: <c>+1</c> 은 <c>CreateRoundRectRgn</c> 이 우/하 경계를 배타적으로 보기 때문이다. }
-procedure TSCTrayToastWindow.ApplyRoundRegion;
+procedure TTrayToastWindow.ApplyRoundRegion;
 begin
   if not HandleAllocated then
   begin
@@ -896,13 +896,13 @@ begin
     CreateRoundRectRgn(0, 0, Width + 1, Height + 1, LRadius * 2, LRadius * 2), True);
 end;
 
-procedure TSCTrayToastWindow.Resize;
+procedure TTrayToastWindow.Resize;
 begin
   inherited Resize;
   ApplyRoundRegion;
 end;
 
-procedure TSCTrayToastWindow.CreateParams(var AParams: TCreateParams);
+procedure TTrayToastWindow.CreateParams(var AParams: TCreateParams);
 begin
   inherited CreateParams(AParams);
 
@@ -920,11 +920,11 @@ end;
 
   주의: <c>OnToastPaint</c> 가 걸려 있으면 <b>그쪽에 통째로 맡긴다</b>. 배경까지 앱이
     그린다 — 반만 맡기면 「내가 그린 것 뒤에 뭐가 깔리지」를 앱이 알아야 한다. }
-procedure TSCTrayToastWindow.Paint;
+procedure TTrayToastWindow.Paint;
 begin
   if not Assigned(FD2D) then
   begin
-    FD2D := TSCD2DCanvas.Create;
+    FD2D := TD2DCanvas.Create;
     FD2D.PPI := CurrentPPI;
   end;
 
@@ -934,7 +934,7 @@ begin
   end;
 
   try
-    var LIcon := TSCTrayIcon(FOwnerIcon);
+    var LIcon := TTrayIcon(FOwnerIcon);
 
     if Assigned(LIcon) and Assigned(LIcon.OnToastPaint) then
     begin
@@ -974,14 +974,14 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCTrayIcon'}
+{$REGION 'TTrayIcon'}
 
-function TSCTrayIcon.IsBusyFramesStored: Boolean;
+function TTrayIcon.IsBusyFramesStored: Boolean;
 begin
   Result := BusyFrames.Count > 0;
 end;
 
-constructor TSCTrayIcon.Create(AOwner: TComponent);
+constructor TTrayIcon.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -993,12 +993,12 @@ begin
   FAnimateMs := 600;
   FAnimateInterval := 400;
   FBusyFrame := 0;
-  FBusyFrames := TSCTrayFrames.Create(Self);
-  FBusyIcon := TSCTrayGlyph.Create;
+  FBusyFrames := TTrayFrames.Create(Self);
+  FBusyIcon := TTrayGlyph.Create;
   FBusyIcon.OnChange := GlyphChanged;
-  FInactiveIcon := TSCTrayGlyph.Create;
+  FInactiveIcon := TTrayGlyph.Create;
   FInactiveIcon.OnChange := GlyphChanged;
-  FNormalIcon := TSCTrayGlyph.Create;
+  FNormalIcon := TTrayGlyph.Create;
   FNormalIcon.OnChange := GlyphChanged;
   FUseGuid := True;
 
@@ -1014,7 +1014,7 @@ begin
   end;
 end;
 
-destructor TSCTrayIcon.Destroy;
+destructor TTrayIcon.Destroy;
 begin
   { 주의: 프레임 타이머는 주인 없이 만든 것이라 여기서 지우지 않으면 남는다 — 「작업 중」 애니메이션이 도는 채로
     해제되면 다음 틱이 해제된 Self 를 쓴다. 맨 먼저 지운다. }
@@ -1117,7 +1117,7 @@ begin
   end;
 end;
 
-function TSCTrayIcon.BuildIcon: HICON;
+function TTrayIcon.BuildIcon: HICON;
 begin
   Result := 0;
 
@@ -1131,7 +1131,7 @@ begin
   var LGlyph := ActiveGlyph;
 
   { 주의: <c>Assigned</c> 는 <b>변수만</b> 받는다 — 함수 결과를 넣으면 <c>E2036</c> 다. }
-  var LSvg: TSCSvgIcon := nil;
+  var LSvg: TSvgIcon := nil;
   if Assigned(LGlyph) then
   begin
     LSvg := LGlyph.SvgIcon;
@@ -1247,7 +1247,7 @@ begin
   end;
 end;
 
-procedure TSCTrayIcon.DoBalloon(AClicked: Boolean);
+procedure TTrayIcon.DoBalloon(AClicked: Boolean);
 begin
   if Assigned(FOnBalloon) then
   begin
@@ -1255,7 +1255,7 @@ begin
   end;
 end;
 
-procedure TSCTrayIcon.DoClick;
+procedure TTrayIcon.DoClick;
 begin
   if Assigned(FOnClick) then
   begin
@@ -1272,7 +1272,7 @@ end;
       되살려야 한다 — <c>IsIconic</c> 으로 가른다. 이 갈래를 빠뜨리면 <b>작업표시줄로
       내린 창을 다시 부를 수 없다</b>.
     주의: 전경 전환은 트레이를 누른 <b>직후</b>라 허용된다(<c>RestoreApp</c> 주석 참조). }
-procedure TSCTrayIcon.DoDblClick;
+procedure TTrayIcon.DoDblClick;
 begin
   var LForm := ResolveHostForm;
 
@@ -1295,7 +1295,7 @@ begin
   end;
 end;
 
-function TSCTrayIcon.FillData(out AData: TNotifyIconDataW; AFlags: UINT): Boolean;
+function TTrayIcon.FillData(out AData: TNotifyIconDataW; AFlags: UINT): Boolean;
 begin
   FillChar(AData, SizeOf(AData), 0);
   AData.cbSize := SizeOf(TNotifyIconDataW);
@@ -1328,7 +1328,7 @@ end;
     등록 방식과 <b>같은 열쇠</b>를 써야 한다(<c>FillData</c> 참조).
   주의: 못 얻는 경우가 흔하다(아이콘이 <b>숨김 영역</b>에 있거나 탐색기가 막 뜬 직후).
     그때는 애니메이션을 <b>생략</b>한다 — 엉뚱한 자리로 빨려 들어가는 것보다 낫다. }
-function TSCTrayIcon.GetIconRect(out ARect: TRect): Boolean;
+function TTrayIcon.GetIconRect(out ARect: TRect): Boolean;
 begin
   Result := False;
   ARect := TRect.Empty;
@@ -1376,7 +1376,7 @@ end;
   주의: 방향은 <b>트레이 쪽</b>으로 잡는다. 알림 영역은 대개 오른쪽 아래지만 작업표시줄을
     위나 왼쪽에 둔 사람이 있어 <b>아이콘 자리를 재서</b> 정한다.
   주의: <b>실패해도 그만이다</b> — 창은 부르는 쪽이 어차피 감춘다. }
-procedure TSCTrayIcon.AnimateToTray(AWnd: HWND; AReverse: Boolean);
+procedure TTrayIcon.AnimateToTray(AWnd: HWND; AReverse: Boolean);
 begin
   if FAnimateMs <= 0 then
   begin
@@ -1450,7 +1450,7 @@ begin
   AnimateWindow(AWnd, FAnimateMs, LFlags);
 end;
 
-procedure TSCTrayIcon.HideApp(AAnimate: Boolean);
+procedure TTrayIcon.HideApp(AAnimate: Boolean);
 begin
   { 주의: 아이콘 <b>먼저</b> — 창만 감추면 되살릴 길이 없어진다.
     주의: <b>애니메이션보다도 먼저다</b> — 아이콘이 없으면 빨려 들어갈 자리가 없다. }
@@ -1477,7 +1477,7 @@ begin
   end;
 end;
 
-procedure TSCTrayIcon.HookHost;
+procedure TTrayIcon.HookHost;
 begin
   if FHostHooked or (csDesigning in ComponentState) then
   begin
@@ -1498,7 +1498,7 @@ begin
   FHostHooked := True;
 end;
 
-procedure TSCTrayIcon.HostWndProc(var AMessage: TMessage);
+procedure TTrayIcon.HostWndProc(var AMessage: TMessage);
 begin
   case AMessage.Msg of
     WM_SYSCOMMAND:
@@ -1557,7 +1557,7 @@ begin
   end;
 end;
 
-procedure TSCTrayIcon.Loaded;
+procedure TTrayIcon.Loaded;
 begin
   inherited;
 
@@ -1577,7 +1577,7 @@ begin
   end;
 end;
 
-procedure TSCTrayIcon.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TTrayIcon.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -1600,13 +1600,13 @@ begin
   end;
 end;
 
-class procedure TSCTrayIcon.PurgeGhosts;
+class procedure TTrayIcon.PurgeGhosts;
 begin
   SweepNotifyToolbar(FindNotifyToolbar('Shell_TrayWnd', 'TrayNotifyWnd;SysPager'));
   SweepNotifyToolbar(FindNotifyToolbar('NotifyIconOverflowWindow', ''));
 end;
 
-function TSCTrayIcon.ResolveHostForm: TCustomForm;
+function TTrayIcon.ResolveHostForm: TCustomForm;
 begin
   if Assigned(FHostForm) then
   begin
@@ -1627,7 +1627,7 @@ begin
   Result := Application.MainForm;
 end;
 
-procedure TSCTrayIcon.RestoreApp(AAnimate: Boolean);
+procedure TTrayIcon.RestoreApp(AAnimate: Boolean);
 begin
   var LForm := ResolveHostForm;
   if not Assigned(LForm) then
@@ -1661,7 +1661,7 @@ begin
   SetForegroundWindow(LForm.Handle);
 end;
 
-procedure TSCTrayIcon.SetHint(const AValue: string);
+procedure TTrayIcon.SetHint(const AValue: string);
 begin
   if FHint = AValue then
   begin
@@ -1672,7 +1672,7 @@ begin
   UpdateIcon;
 end;
 
-procedure TSCTrayIcon.SetIconColor(const AValue: TColor);
+procedure TTrayIcon.SetIconColor(const AValue: TColor);
 begin
   if FIconColor = AValue then
   begin
@@ -1683,7 +1683,7 @@ begin
   UpdateIcon;
 end;
 
-procedure TSCTrayIcon.SetIconName(const AValue: string);
+procedure TTrayIcon.SetIconName(const AValue: string);
 begin
   if FIconName = AValue then
   begin
@@ -1705,7 +1705,7 @@ end;
     실패하면(숨김 영역에 있거나 옛 윈도) <b>작업 표시줄이 있는 모니터의 작업
     영역 오른쪽 아래</b>로 물러난다 — 시스템 알림이 뜨는 그 자리다.
   주의: <b>화면 밖으로 나가지 않게</b> 작업 영역 안으로 되돌린다. }
-function TSCTrayIcon.ToastRect(AWidth, AHeight: Integer): TRect;
+function TTrayIcon.ToastRect(AWidth, AHeight: Integer): TRect;
 begin
   var LGap := MulDiv(8, TraySmallIconSize * 96 div 16, 96);
   var LIconRect := TRect.Empty;
@@ -1758,7 +1758,7 @@ begin
   end;
 end;
 
-procedure TSCTrayIcon.ToastMouseUp(ASender: TObject; AButton: TMouseButton;
+procedure TTrayIcon.ToastMouseUp(ASender: TObject; AButton: TMouseButton;
   AShift: TShiftState; AX, AY: Integer);
 begin
   { 주의: <b>먼저 닫고</b> 알린다 — 앱이 그 안에서 창을 띄우면 알림이 그 뒤에 남는다. }
@@ -1770,7 +1770,7 @@ begin
   end;
 end;
 
-function TSCTrayIcon.ShowToast(const ATitle, AText: string): Boolean;
+function TTrayIcon.ShowToast(const ATitle, AText: string): Boolean;
 begin
   Result := False;
 
@@ -1796,7 +1796,7 @@ begin
     Exit;
   end;
 
-  FToast := TSCTrayToastWindow.CreateNew(nil);
+  FToast := TTrayToastWindow.CreateNew(nil);
   FToast.FOwnerIcon := Self;
   FToast.FTitle := ATitle;
   FToast.FText := AText;
@@ -1844,12 +1844,12 @@ begin
   Result := True;
 end;
 
-procedure TSCTrayIcon.ToastTick(ASender: TObject);
+procedure TTrayIcon.ToastTick(ASender: TObject);
 begin
   HideToast;
 end;
 
-procedure TSCTrayIcon.HideToast;
+procedure TTrayIcon.HideToast;
 begin
   if Assigned(FToastTimer) then
   begin
@@ -1861,7 +1861,7 @@ begin
   FreeAndNil(FToast);
 end;
 
-function TSCTrayIcon.OwnMenu: TSCPopupMenu;
+function TTrayIcon.OwnMenu: TSCPopupMenu;
 begin
   if not Assigned(FOwnMenu) then
   begin
@@ -1875,7 +1875,7 @@ end;
 
 { 주의: <b>밖에서 붙인 것이 이긴다</b> — 이미 <c>PopupMenu</c> 로 쓰던 코드가 그대로 돌아야
   한다. 제 메뉴는 <b>항목이 있을 때만</b> 쓴다(빈 메뉴를 띄우면 빈 상자가 뜬다). }
-function TSCTrayIcon.ActiveMenu: TSCPopupMenu;
+function TTrayIcon.ActiveMenu: TSCPopupMenu;
 begin
   Result := nil;
 
@@ -1890,7 +1890,7 @@ begin
   end;
 end;
 
-procedure TSCTrayIcon.SetPopupMenu(const AValue: TSCPopupMenu);
+procedure TTrayIcon.SetPopupMenu(const AValue: TSCPopupMenu);
 begin
   if FPopupMenu = AValue then
   begin
@@ -1904,7 +1904,7 @@ begin
   end;
 end;
 
-procedure TSCTrayIcon.EnsureStarted;
+procedure TTrayIcon.EnsureStarted;
 begin
   if FStarted or (csDesigning in ComponentState) then
   begin
@@ -1921,7 +1921,7 @@ begin
   HookHost;
 end;
 
-procedure TSCTrayIcon.SetVisible(const AValue: Boolean);
+procedure TTrayIcon.SetVisible(const AValue: Boolean);
 begin
   if FVisible = AValue then
   begin
@@ -2005,7 +2005,7 @@ begin
   end;
 end;
 
-procedure TSCTrayIcon.ShowBalloon(const ATitle, AText: string; AKind: TSCBalloonKind);
+procedure TTrayIcon.ShowBalloon(const ATitle, AText: string; AKind: TBalloonKind);
 begin
   if (AText = '') or not FAdded then
   begin
@@ -2032,7 +2032,7 @@ begin
   Shell_NotifyIconW(NIM_MODIFY, @LData);
 end;
 
-procedure TSCTrayIcon.TrayWndProc(var AMessage: TMessage);
+procedure TTrayIcon.TrayWndProc(var AMessage: TMessage);
 begin
   { 주의: 탐색기가 다시 뜨면 <b>모든 트레이 아이콘이 사라진다</b>. 이 메시지를 받아
     다시 올리지 않으면 앱은 살아 있는데 트레이에서만 없어진다. }
@@ -2126,7 +2126,7 @@ begin
   end;
 end;
 
-procedure TSCTrayIcon.UnhookHost;
+procedure TTrayIcon.UnhookHost;
 begin
   if not FHostHooked then
   begin
@@ -2148,7 +2148,7 @@ end;
     <c>Application.Icon</c> 으로 떨어진다. <b>기능이 멎지 않는다</b>.
   주의: <c>tsBusy</c> 는 프레임이 <b>둘 이상</b>일 때만 돌린다 — 한 장은 <c>BusyIcon</c> 과
     다를 바가 없고, 타이머만 헛돈다. }
-function TSCTrayIcon.ActiveGlyph: TSCTrayGlyph;
+function TTrayIcon.ActiveGlyph: TTrayGlyph;
 begin
   Result := nil;
 
@@ -2186,20 +2186,20 @@ begin
   end;
 end;
 
-procedure TSCTrayIcon.GlyphChanged(ASender: TObject);
+procedure TTrayIcon.GlyphChanged(ASender: TObject);
 begin
   UpdateIcon;
 end;
 
 { 주의: <c>TTimer</c> 를 쓴다 — VCL 이 창을 만들어 주므로 메서드를 그대로 연결할 수 있고,
   <c>SetTimer</c> 콜백처럼 <b>인스턴스를 전역 목록에서 되짚을</b> 일이 없다. }
-procedure TSCTrayIcon.FrameTick(ASender: TObject);
+procedure TTrayIcon.FrameTick(ASender: TObject);
 begin
   Inc(FBusyFrame);
   UpdateIcon;
 end;
 
-procedure TSCTrayIcon.SetState(const AValue: TSCTrayState);
+procedure TTrayIcon.SetState(const AValue: TTrayState);
 begin
   if FState = AValue then
   begin
@@ -2221,27 +2221,27 @@ begin
   UpdateIcon;
 end;
 
-procedure TSCTrayIcon.SetNormalIcon(const AValue: TSCTrayGlyph);
+procedure TTrayIcon.SetNormalIcon(const AValue: TTrayGlyph);
 begin
   FNormalIcon.Assign(AValue);
 end;
 
-procedure TSCTrayIcon.SetInactiveIcon(const AValue: TSCTrayGlyph);
+procedure TTrayIcon.SetInactiveIcon(const AValue: TTrayGlyph);
 begin
   FInactiveIcon.Assign(AValue);
 end;
 
-procedure TSCTrayIcon.SetBusyIcon(const AValue: TSCTrayGlyph);
+procedure TTrayIcon.SetBusyIcon(const AValue: TTrayGlyph);
 begin
   FBusyIcon.Assign(AValue);
 end;
 
-procedure TSCTrayIcon.SetBusyFrames(const AValue: TSCTrayFrames);
+procedure TTrayIcon.SetBusyFrames(const AValue: TTrayFrames);
 begin
   FBusyFrames.Assign(AValue);
 end;
 
-procedure TSCTrayIcon.SetAnimateInterval(const AValue: Cardinal);
+procedure TTrayIcon.SetAnimateInterval(const AValue: Cardinal);
 begin
   if FAnimateInterval = AValue then
   begin
@@ -2256,7 +2256,7 @@ begin
   end;
 end;
 
-procedure TSCTrayIcon.StartFrameTimer;
+procedure TTrayIcon.StartFrameTimer;
 begin
   StopFrameTimer;
 
@@ -2276,7 +2276,7 @@ begin
   FFrameTimer.Enabled := True;
 end;
 
-procedure TSCTrayIcon.StopFrameTimer;
+procedure TTrayIcon.StopFrameTimer;
 begin
   if Assigned(FFrameTimer) then
   begin
@@ -2284,7 +2284,7 @@ begin
   end;
 end;
 
-function TSCTrayIcon.UpdateIcon: Boolean;
+function TTrayIcon.UpdateIcon: Boolean;
 begin
   Result := False;
   if (csDesigning in ComponentState) or (csLoading in ComponentState) then
@@ -2346,7 +2346,7 @@ begin
 
   if Assigned(GPrevFilter) then
   begin
-    Result := TSCTopLevelFilter(GPrevFilter)(AInfo);
+    Result := TTopLevelFilter(GPrevFilter)(AInfo);
   end
   else
   begin
@@ -2394,7 +2394,7 @@ end;
 
 initialization
   LoadShellNotifyIconGetRect;
-  GTrayInstances := TList<TSCTrayIcon>.Create;
+  GTrayInstances := TList<TTrayIcon>.Create;
 
 finalization
   if GFilterInstalled then

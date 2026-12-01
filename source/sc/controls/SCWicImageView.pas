@@ -23,7 +23,7 @@ uses
 
 type
   /// <summary>이미지 한 장을 영역 안에 비율을 지켜 가운데 맞춰 그리는 컨트롤.</summary>
-  TSCWicImageView = class(TSCCustomControl)
+  TWicImageView = class(TSCCustomControl)
   private
     FAllowUpscale: Boolean;
     FBitmap: ID2D1Bitmap;
@@ -35,7 +35,7 @@ type
     FImageWidth: Integer;
     procedure SetAllowUpscale(const AValue: Boolean);
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
@@ -113,15 +113,15 @@ begin
   Result := True;
 end;
 
-{$REGION 'TSCWicImageView'}
-constructor TSCWicImageView.Create(AOwner: TComponent);
+{$REGION 'TWicImageView'}
+constructor TWicImageView.Create(AOwner: TComponent);
 begin
   inherited;
 
   ControlStyle := ControlStyle + [csOpaque];
 end;
 
-procedure TSCWicImageView.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TWicImageView.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   ACanvas.FillRect(ClientRect, Theme('bg'));
 
@@ -166,7 +166,7 @@ begin
   ACanvas.DrawBitmap(FBitmap, Rect(LLeft, LTop, LLeft + LW, LTop + LH), 1.0, bqHighCubic);
 end;
 
-function TSCWicImageView.LoadFromBytes(const AData: TBytes): Boolean;
+function TWicImageView.LoadFromBytes(const AData: TBytes): Boolean;
 begin
   FBitmap := nil;
   FBuildFailed := False;
@@ -183,7 +183,7 @@ begin
   Invalidate;
 end;
 
-function TSCWicImageView.LoadFromStream(AStream: TStream): Boolean;
+function TWicImageView.LoadFromStream(AStream: TStream): Boolean;
 begin
   var LData: TBytes;
   SetLength(LData, AStream.Size);
@@ -196,7 +196,7 @@ begin
   Result := LoadFromBytes(LData);
 end;
 
-procedure TSCWicImageView.SetAllowUpscale(const AValue: Boolean);
+procedure TWicImageView.SetAllowUpscale(const AValue: Boolean);
 begin
   if FAllowUpscale = AValue then
   begin

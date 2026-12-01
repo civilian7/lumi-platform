@@ -24,7 +24,7 @@ const
 
 type
   /// <summary>목차 한 줄 — 원문에서 찾은 제목 하나.</summary>
-  TSCMdHeading = record
+  TMdHeading = record
     /// <summary>제목 단계(1~6).</summary>
     Level: Integer;
     /// <summary>제목 글자(<c>#</c> 와 앞뒤 공백을 걷어낸 것).</summary>
@@ -33,7 +33,7 @@ type
     Line: Integer;
   end;
 
-  TSCMdHeadings = TArray<TSCMdHeading>;
+  TSCMdHeadings = TArray<TMdHeading>;
 
   /// <summary>접을 수 있는 구간 하나.</summary>
   /// <remarks>주의: 줄 번호는 <b>0부터</b>다 — 편집기의 <c>AddD2DFoldRange</c> 가 그 셈을 쓴다.

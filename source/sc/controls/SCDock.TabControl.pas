@@ -3,7 +3,7 @@
 {
   SC 도킹 컴포넌트 — 도크 툴창 전용 탭 컨트롤.
 
-  범용 TSCPageControl 을 상속해 **도킹에 특화된 탭 드래그**만 얹는다(범용 컨트롤은 무수정).
+  범용 TPageControl 을 상속해 **도킹에 특화된 탭 드래그**만 얹는다(범용 컨트롤은 무수정).
     - **탭 줄 안**에서 끄는 동안은 범용 컨트롤의 탭 끌기를 그대로 쓴다 — 탭이 커서를 따라
       움직이고 이웃 탭의 가운데를 넘으면 자리가 바뀐다(문서 탭과 같은 손맛).
     - **탭 줄을 벗어나는 순간** 그 끌기를 끝내고 도킹 끌기로 넘긴다. 범용의 detach(내용
@@ -29,19 +29,19 @@ uses
 {$ENDREGION}
 
 type
-  TSCDockTabControl = class;
+  TDockTabControl = class;
 
   /// <summary>탭 드래그 통지. 스크린 좌표를 넘긴다.</summary>
-  TSCDockTabDragEvent = procedure(ASender: TSCDockTabControl; ATabIndex: Integer;
+  TDockTabDragEvent = procedure(ASender: TDockTabControl; ATabIndex: Integer;
     const AScreenPos: TPoint) of object;
 
   /// <summary>탭 줄 안에서 끌어 순서가 바뀌었다는 통지. 받는 쪽이 자기 목록을 같은 순서로 맞춘다.</summary>
-  TSCDockTabReorderEvent = procedure(ASender: TSCDockTabControl; AFromIndex, AToIndex: Integer) of object;
+  TDockTabReorderEvent = procedure(ASender: TDockTabControl; AFromIndex, AToIndex: Integer) of object;
 
   /// <summary>
   ///   도크 툴창 전용 탭 컨트롤. 탭 줄 안에서는 순서 바꾸기, 벗어나면 도킹 끌기를 통지한다.
   /// </summary>
-  TSCDockTabControl = class(TSCPageControl)
+  TDockTabControl = class(TPageControl)
   private
     FDragArmed: Boolean;      // 탭을 눌러 끌기 대기·탭 줄 안 끌기 중
     FDragging: Boolean;       // 탭 줄을 벗어나 도킹 끌기 중
@@ -49,10 +49,10 @@ type
     FDragTabIndex: Integer;   // 누른 탭의 처음 자리
     FDispatching: Integer;    // 끌기 종료 통지를 내는 중(깊이) — Busy 참조
 
-    FOnTabDragEnd: TSCDockTabDragEvent;
-    FOnTabDragMove: TSCDockTabDragEvent;
-    FOnTabDragStart: TSCDockTabDragEvent;
-    FOnTabReorder: TSCDockTabReorderEvent;
+    FOnTabDragEnd: TDockTabDragEvent;
+    FOnTabDragMove: TDockTabDragEvent;
+    FOnTabDragStart: TDockTabDragEvent;
+    FOnTabReorder: TDockTabReorderEvent;
     /// <summary>범용 끌기가 옮겨 둔 순서를 알린다. 끌던 탭은 활성 탭이다(누를 때 활성이 된다).</summary>
     procedure CommitReorder;
     /// <summary>좌표가 탭바 띠(탭 줄을 가로지르는 방향) 안인지. 왼쪽·오른쪽 탭 줄이면 x 로 판정된다.</summary>
@@ -78,17 +78,17 @@ type
     function  TabIndexAtPos(AX, AY: Integer): Integer;
 
     /// <summary>도킹 끌기 시작(탭 줄을 벗어남). 스크린 좌표를 넘긴다.</summary>
-    property OnTabDragStart: TSCDockTabDragEvent read FOnTabDragStart write FOnTabDragStart;
+    property OnTabDragStart: TDockTabDragEvent read FOnTabDragStart write FOnTabDragStart;
     /// <summary>도킹 끌기 이동(매 이동). 스크린 좌표를 넘긴다.</summary>
-    property OnTabDragMove: TSCDockTabDragEvent read FOnTabDragMove write FOnTabDragMove;
+    property OnTabDragMove: TDockTabDragEvent read FOnTabDragMove write FOnTabDragMove;
     /// <summary>도킹 끌기 종료(놓음). 스크린 좌표를 넘긴다.</summary>
-    property OnTabDragEnd: TSCDockTabDragEvent read FOnTabDragEnd write FOnTabDragEnd;
+    property OnTabDragEnd: TDockTabDragEvent read FOnTabDragEnd write FOnTabDragEnd;
     /// <summary>
     ///   탭 줄 안에서 끌어 순서가 바뀐 뒤 — 놓을 때, 또는 탭 줄을 벗어나 도킹 끌기로 넘어가기
     ///   직전에 — 한 번 발생한다. 이 컨트롤의 탭(시트)은 이미 새 순서이므로 받는 쪽은 자기
     ///   목록만 맞춘다.
     /// </summary>
-    property OnTabReorder: TSCDockTabReorderEvent read FOnTabReorder write FOnTabReorder;
+    property OnTabReorder: TDockTabReorderEvent read FOnTabReorder write FOnTabReorder;
   end;
 
 const
@@ -102,9 +102,9 @@ uses
   SCDock.Panel;   { GSCDockDragCancel — 끌기를 취소로 끝낸다는 표시 }
 {$ENDREGION}
 
-{$REGION 'TSCDockTabControl'}
+{$REGION 'TDockTabControl'}
 
-constructor TSCDockTabControl.Create(AOwner: TComponent);
+constructor TDockTabControl.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FDragTabIndex := -1;
@@ -114,11 +114,11 @@ begin
   { 주의: <b>탭 스타일을 여기서 정하지 않는다</b> — 컴포넌트 기본값을 그대로 쓴다.
     <c>tsDock</c>(각진 사각 탭)을 박으면 같은 창 안에서 문서 탭과
     <b>생김새가 다른 탭 두 벌</b>이 나란히 놓여 도크 탭만 낮고 각져 보인다.
-    주의: 자체 탭 렌더는 만들지 않는다 — 공통 렌더러(<c>TSCTabStyleRenderer</c>)가
+    주의: 자체 탭 렌더는 만들지 않는다 — 공통 렌더러(<c>TTabStyleRenderer</c>)가
       그린다. 이 파생이 얹는 것은 <b>드래그 처리뿐</b>이다. }
 end;
 
-procedure TSCDockTabControl.CommitReorder;
+procedure TDockTabControl.CommitReorder;
 begin
   var LNow := ActiveTabIndex;
   if (FDragTabIndex < 0) or (LNow < 0) or (LNow = FDragTabIndex) then
@@ -134,7 +134,7 @@ begin
   FDragTabIndex := LNow;
 end;
 
-function TSCDockTabControl.TabIndexAtPos(AX, AY: Integer): Integer;
+function TDockTabControl.TabIndexAtPos(AX, AY: Integer): Integer;
 begin
   Result := -1;
   if not InTabBar(AX, AY) then
@@ -146,13 +146,13 @@ begin
   Result := TabAtPos(AX, AY);
 end;
 
-function TSCDockTabControl.InTabBar(AX, AY: Integer): Boolean;
+function TDockTabControl.InTabBar(AX, AY: Integer): Boolean;
 begin
   { 띠 판정은 범용 컨트롤의 것을 쓴다 — 위·아래·왼쪽·오른쪽을 같은 좌표 변환으로 본다. }
   Result := InTabBarBand(AX, AY);
 end;
 
-procedure TSCDockTabControl.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDockTabControl.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   // 탭 전환·닫기·끌기 준비 등 기본 동작은 범용 컨트롤에 맡긴다.
   inherited;
@@ -175,7 +175,7 @@ begin
   end;
 end;
 
-procedure TSCDockTabControl.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TDockTabControl.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   if FDragging then
   begin
@@ -217,16 +217,16 @@ begin
   end;
 end;
 
-function TSCDockTabControl.Busy: Boolean;
+function TDockTabControl.Busy: Boolean;
 begin
   Result := FDispatching > 0;
 end;
 
-procedure TSCDockTabControl.CancelPointerTracking;
+procedure TDockTabControl.CancelPointerTracking;
 begin
   inherited;
 
-  // 탭을 끄는 도중 캡처를 잃었다 — 놓기가 아니라 취소로 끝낸다(TSCDockPanel.CancelPointerTracking 의 주의 참조).
+  // 탭을 끄는 도중 캡처를 잃었다 — 놓기가 아니라 취소로 끝낸다(TDockPanel.CancelPointerTracking 의 주의 참조).
   if FDragging then
   begin
     var LIdx := FDragTabIndex;
@@ -253,7 +253,7 @@ begin
   end;
 end;
 
-procedure TSCDockTabControl.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDockTabControl.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if FDragging and (AButton = mbLeft) then
   begin

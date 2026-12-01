@@ -31,7 +31,7 @@ type
   /// <param name="ASender">격자.</param>
   /// <param name="ARows">고른 행 수(1 이상).</param>
   /// <param name="ACols">고른 열 수(1 이상).</param>
-  TSCTableSizePickEvent = procedure(ASender: TObject; ARows, ACols: Integer) of object;
+  TTableSizePickEvent = procedure(ASender: TObject; ARows, ACols: Integer) of object;
 
   /// <summary>격자가 커지거나 작아져 컨트롤 크기가 달라졌다.</summary>
   /// <param name="ASender">격자.</param>
@@ -40,13 +40,13 @@ type
   /// <remarks>주의: <b>팝업에 얹어 쓸 때 필요하다</b> — 끌어서 격자가 자라면 팝업 창도 함께
   ///   커져야 한다. 컨트롤은 자기가 어디에 얹혔는지 모르므로 알리기만 한다.
   ///   주의: 새 크기는 인자로 읽는다 — <c>Align</c> 이 걸려 있으면 컨트롤의 <c>Width</c> 는 이미 되돌려져 있다.</remarks>
-  TSCTableSizeResizeEvent = procedure(ASender: TObject; AWidth, AHeight: Integer) of object;
+  TTableSizeResizeEvent = procedure(ASender: TObject; AWidth, AHeight: Integer) of object;
 
   /// <summary>
-  ///   <see cref="TSCTableSizePickEvent"/>·<see cref="TSCTableSizeResizeEvent"/> 와 같은 인자의 익명 메서드 —
+  ///   <see cref="TTableSizePickEvent"/>·<see cref="TTableSizeResizeEvent"/> 와 같은 인자의 익명 메서드 —
   ///   <see cref="SCEvent"/> 로 감싸 <c>OnPick</c>·<c>OnResized</c> 어느 쪽에도 건다(두 이벤트는 인자가 같다).
   /// </summary>
-  TSCTableSizePickProc = reference to procedure(ASender: TObject; ARows, ACols: Integer);
+  TTableSizePickProc = reference to procedure(ASender: TObject; ARows, ACols: Integer);
 
   /// <summary>표 크기를 격자로 고르는 컨트롤.</summary>
   /// <remarks>
@@ -58,7 +58,7 @@ type
   ///   다음 변경에서 되돌아가므로, 크기를 바꾸려면 행·열 수나 <see cref="CellSize"/> 를 바꾼다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCTableSizePicker = class(TSCCustomControl, ISCAccessible)
+  TTableSizePicker = class(TSCCustomControl, ISCAccessible)
   private
     FCellSize: Integer;
     /// <summary>왼쪽 단추를 누른 채 끌고 있다 — 놓을 때 고른 것으로 친다.</summary>
@@ -74,8 +74,8 @@ type
     /// <summary>지금 <b>화면에 그려지는</b> 행 수.</summary>
     FShownRows: Integer;
 
-    FOnPick: TSCTableSizePickEvent;
-    FOnResized: TSCTableSizeResizeEvent;
+    FOnPick: TTableSizePickEvent;
+    FOnResized: TTableSizeResizeEvent;
     /// <summary>점 (<paramref name="AX"/>, <paramref name="AY"/>)이 가리키는 칸.</summary>
     /// <param name="ARow">가리킨 행(1부터). 격자 밖이면 0.</param>
     /// <param name="ACol">가리킨 열(1부터). 격자 밖이면 0.</param>
@@ -114,7 +114,7 @@ type
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure CancelPointerTracking; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     { ISCAccessible — 칸 하나하나를 요소로 낸다. 낭독기에서 「3 × 4 표」를 골라 실행할 수 있다. }
     function  UIAElements: TSCUIAElements;
     procedure UIAElementExpand(const AId: Integer; AExpand: Boolean);
@@ -159,9 +159,9 @@ type
     property MaxRows: Integer read FMaxRows write SetMaxRows default 8;
 
     /// <summary>크기를 골랐을 때.</summary>
-    property OnPick: TSCTableSizePickEvent read FOnPick write FOnPick;
+    property OnPick: TTableSizePickEvent read FOnPick write FOnPick;
     /// <summary>격자가 자라거나 줄어 컨트롤 크기가 달라졌을 때 — 팝업이 따라오게 한다.</summary>
-    property OnResized: TSCTableSizeResizeEvent read FOnResized write FOnResized;
+    property OnResized: TTableSizeResizeEvent read FOnResized write FOnResized;
   end;
 
 /// <summary>격자를 팝업으로 띄워 표 크기를 고르게 한다.</summary>
@@ -172,11 +172,11 @@ type
 /// <param name="AMaxCols">격자의 열 수(기본 10).</param>
 /// <returns>골랐으면 True. 바깥을 누르거나 <c>Esc</c> 로 닫으면 False.</returns>
 /// <remarks>
-///   주의: <b>팝업이 닫힐 때까지 돌아오지 않는다</b>(<c>TSCPopupControl.ShowAt</c> 이 자체 모달
+///   주의: <b>팝업이 닫힐 때까지 돌아오지 않는다</b>(<c>TPopupControl.ShowAt</c> 이 자체 모달
 ///   루프를 돈다). 그래서 부르는 쪽은 「띄우고 기다렸다가 값을 쓴다」로 곧게 적을 수 있다.
 ///   <para>주의: <b>UIA 패턴 메서드 안에서 직접 부르지 말 것</b> — 모달 루프가 UIA 클라이언트
 ///   스레드를 붙잡는다. 그 자리에서는 <c>PostMessage</c> 로 메인 스레드에 미룬다
-///   (<c>TSCColorButton</c> 의 <c>CM_SCUIA_INVOKE</c> 와 같은 이유).</para>
+///   (<c>TColorButton</c> 의 <c>CM_SCUIA_INVOKE</c> 와 같은 이유).</para>
 /// </remarks>
 function SCPickTableSize(const AAnchor: TRect; out ARows, ACols: Integer;
   AMaxRows: Integer = 8; AMaxCols: Integer = 10): Boolean;
@@ -186,11 +186,11 @@ resourcestring
   STableSizePickerSizeFormat = '%d × %d 표';
   STableSizePickerUIAName = '표 크기 선택';
 
-/// <summary>람다를 <see cref="TSCTableSizePickEvent"/>(<c>OnPick</c>, 인자가 같은 <c>OnResized</c> 에도) 로 바꾼다.</summary>
+/// <summary>람다를 <see cref="TTableSizePickEvent"/>(<c>OnPick</c>, 인자가 같은 <c>OnResized</c> 에도) 로 바꾼다.</summary>
 /// <param name="AOwner">람다를 쥔 어댑터의 주인 — 보통 격자 자신. 주인이 해제될 때 람다도 풀린다.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
-function SCEvent(AOwner: TComponent; const AProc: TSCTableSizePickProc): TSCTableSizePickEvent; overload;
+function SCEvent(AOwner: TComponent; const AProc: TTableSizePickProc): TTableSizePickEvent; overload;
 
 implementation
 
@@ -207,27 +207,27 @@ uses
 {$ENDREGION}
 
 type
-  { 람다 하나를 쥐고 TSCTableSizePickEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
-  TSCTableSizePickAdapter = class(TComponent)
+  { 람다 하나를 쥐고 TTableSizePickEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
+  TTableSizePickAdapter = class(TComponent)
   public
-    Proc: TSCTableSizePickProc;
+    Proc: TTableSizePickProc;
     procedure Invoke(ASender: TObject; ARows, ACols: Integer);
   end;
 
-procedure TSCTableSizePickAdapter.Invoke(ASender: TObject; ARows, ACols: Integer);
+procedure TTableSizePickAdapter.Invoke(ASender: TObject; ARows, ACols: Integer);
 begin
   // 주의: 지역 변수로 붙잡고 부른다 — 람다가 주인을 해제해도 도는 클로저는 산다.
   var LProc := Proc;
   LProc(ASender, ARows, ACols);
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCTableSizePickProc): TSCTableSizePickEvent;
+function SCEvent(AOwner: TComponent; const AProc: TTableSizePickProc): TTableSizePickEvent;
 begin
   Result := nil;
   if Assigned(AProc) then
   begin
     SCEventCheckOwner(AOwner);
-    var LAdapter := TSCTableSizePickAdapter.Create(AOwner);
+    var LAdapter := TTableSizePickAdapter.Create(AOwner);
     LAdapter.Proc := AProc;
     Result := LAdapter.Invoke;
   end;
@@ -239,9 +239,9 @@ const
   TSP_GAP = 2;        { 칸 사이 }
   TSP_LABEL_H = 18;   { 안내 글 줄 높이 }
 
-{$REGION 'TSCTableSizePicker'}
+{$REGION 'TTableSizePicker'}
 
-constructor TSCTableSizePicker.Create(AOwner: TComponent);
+constructor TTableSizePicker.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -261,7 +261,7 @@ begin
   RecalcSize;
 end;
 
-function TSCTableSizePicker.CellRect(ARow, ACol: Integer): TRect;
+function TTableSizePicker.CellRect(ARow, ACol: Integer): TRect;
 begin
   var LOrigin := GridOrigin;
   var LStep := Sc(FCellSize) + Sc(TSP_GAP);
@@ -271,7 +271,7 @@ begin
     LOrigin.Y + (ARow - 1) * LStep + Sc(FCellSize));
 end;
 
-procedure TSCTableSizePicker.ChangeScale(AM, AD: Integer; AIsDpiChange: Boolean);
+procedure TTableSizePicker.ChangeScale(AM, AD: Integer; AIsDpiChange: Boolean);
 begin
   inherited;
 
@@ -279,7 +279,7 @@ begin
   RecalcSize;
 end;
 
-procedure TSCTableSizePicker.CMMouseLeave(var AMsg: TMessage);
+procedure TTableSizePicker.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -298,7 +298,7 @@ begin
   end;
 end;
 
-procedure TSCTableSizePicker.DoPick(ARows, ACols: Integer);
+procedure TTableSizePicker.DoPick(ARows, ACols: Integer);
 begin
   if Assigned(FOnPick) then
   begin
@@ -306,12 +306,12 @@ begin
   end;
 end;
 
-function TSCTableSizePicker.GridOrigin: TPoint;
+function TTableSizePicker.GridOrigin: TPoint;
 begin
   Result := Point(Sc(TSP_PAD), Sc(TSP_PAD));
 end;
 
-procedure TSCTableSizePicker.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TTableSizePicker.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -370,13 +370,13 @@ begin
   end;
 end;
 
-function TSCTableSizePicker.LabelRect: TRect;
+function TTableSizePicker.LabelRect: TRect;
 begin
   Result := Rect(Sc(TSP_PAD), Height - Sc(TSP_PAD) - Sc(TSP_LABEL_H),
     Width - Sc(TSP_PAD), Height - Sc(TSP_PAD));
 end;
 
-procedure TSCTableSizePicker.RawCellAt(AX, AY: Integer; out ARow, ACol: Integer);
+procedure TTableSizePicker.RawCellAt(AX, AY: Integer; out ARow, ACol: Integer);
 begin
   ARow := 0;
   ACol := 0;
@@ -395,7 +395,7 @@ begin
   ARow := (AY - LOrigin.Y) div LStep + 1;
 end;
 
-procedure TSCTableSizePicker.CellAt(AX, AY: Integer; out ARow, ACol: Integer);
+procedure TTableSizePicker.CellAt(AX, AY: Integer; out ARow, ACol: Integer);
 begin
   RawCellAt(AX, AY, ARow, ACol);
 
@@ -406,7 +406,7 @@ begin
   end;
 end;
 
-procedure TSCTableSizePicker.GrowToCell(ARow, ACol: Integer);
+procedure TTableSizePicker.GrowToCell(ARow, ACol: Integer);
 begin
   { 가리킨 칸보다 한 칸 더 보여 준다 — 끝에 닿았을 때 「더 갈 수 있다」가 보여야 한다. }
   { 주의: 늘릴 수 있는 한계(Grow*)가 처음 보이는 수(Max*)보다 작을 수 있다 — 그대로 EnsureRange 에 넣으면 최솟값이 최댓값보다
@@ -426,7 +426,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCTableSizePicker.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TTableSizePicker.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -459,7 +459,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCTableSizePicker.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TTableSizePicker.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -489,7 +489,7 @@ begin
   end;
 end;
 
-procedure TSCTableSizePicker.CancelPointerTracking;
+procedure TTableSizePicker.CancelPointerTracking;
 begin
   inherited;
 
@@ -497,7 +497,7 @@ begin
   FDragging := False;
 end;
 
-procedure TSCTableSizePicker.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TTableSizePicker.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -521,7 +521,7 @@ begin
   DoPick(LRow, LCol);
 end;
 
-procedure TSCTableSizePicker.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TTableSizePicker.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   D2D.Clear(Theme('bg'));
   D2D.DrawRoundRectOutline(ClientRect, Sc(6), Theme('border'), 0.8);
@@ -558,7 +558,7 @@ begin
     (저장소에서 네 번째 재발 — TSCRDesignerWorkspace·TSCRRuler·TSCAudioWaveform 에 이어). }
 end;
 
-procedure TSCTableSizePicker.RecalcSize;
+procedure TTableSizePicker.RecalcSize;
 begin
   var LStep := Sc(FCellSize) + Sc(TSP_GAP);
 
@@ -577,7 +577,7 @@ begin
   end;
 end;
 
-procedure TSCTableSizePicker.SetCellSize(AValue: Integer);
+procedure TTableSizePicker.SetCellSize(AValue: Integer);
 begin
   if (FCellSize = AValue) or (AValue < 6) then
   begin
@@ -590,7 +590,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCTableSizePicker.SetGrowCols(AValue: Integer);
+procedure TTableSizePicker.SetGrowCols(AValue: Integer);
 begin
   if (FGrowCols = AValue) or (AValue < 1) then
   begin
@@ -600,7 +600,7 @@ begin
   FGrowCols := AValue;
 end;
 
-procedure TSCTableSizePicker.SetGrowRows(AValue: Integer);
+procedure TTableSizePicker.SetGrowRows(AValue: Integer);
 begin
   if (FGrowRows = AValue) or (AValue < 1) then
   begin
@@ -610,7 +610,7 @@ begin
   FGrowRows := AValue;
 end;
 
-procedure TSCTableSizePicker.SetMaxCols(AValue: Integer);
+procedure TTableSizePicker.SetMaxCols(AValue: Integer);
 begin
   if (FMaxCols = AValue) or (AValue < 1) then
   begin
@@ -629,7 +629,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCTableSizePicker.SetMaxRows(AValue: Integer);
+procedure TTableSizePicker.SetMaxRows(AValue: Integer);
 begin
   if (FMaxRows = AValue) or (AValue < 1) then
   begin
@@ -648,7 +648,7 @@ begin
   Invalidate;
 end;
 
-function TSCTableSizePicker.SizeText: string;
+function TTableSizePicker.SizeText: string;
 begin
   if (FHoverRow < 1) or (FHoverCol < 1) then
   begin
@@ -659,7 +659,7 @@ begin
   Result := SRes(@STableSizePickerSizeFormat, [FHoverRow, FHoverCol]);
 end;
 
-function TSCTableSizePicker.UIAElements: TSCUIAElements;
+function TTableSizePicker.UIAElements: TSCUIAElements;
 begin
   SetLength(Result, FShownRows * FShownCols);
 
@@ -687,12 +687,12 @@ begin
   end;
 end;
 
-procedure TSCTableSizePicker.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TTableSizePicker.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   { 칸은 펼칠 것이 없다(no-op). }
 end;
 
-procedure TSCTableSizePicker.UIAElementInvoke(const AId: Integer);
+procedure TTableSizePicker.UIAElementInvoke(const AId: Integer);
 begin
   if (AId < 0) or (AId >= FShownRows * FShownCols) or (FShownCols < 1) then
   begin
@@ -702,38 +702,38 @@ begin
   DoPick(AId div FShownCols + 1, AId mod FShownCols + 1);
 end;
 
-procedure TSCTableSizePicker.UIAElementSelect(const AId: Integer);
+procedure TTableSizePicker.UIAElementSelect(const AId: Integer);
 begin
   { 고르는 것이 곧 실행이다 — 따로 「선택」 상태를 두지 않는다. }
   UIAElementInvoke(AId);
 end;
 
-procedure TSCTableSizePicker.UIAElementToggle(const AId: Integer);
+procedure TTableSizePicker.UIAElementToggle(const AId: Integer);
 begin
   { 켜고 끄는 것이 아니다(no-op). }
 end;
 
-function TSCTableSizePicker.UIAEnabled: Boolean;
+function TTableSizePicker.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-function TSCTableSizePicker.UIAExpanded: Boolean;
+function TTableSizePicker.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCTableSizePicker.UIAExpandSelf(const AExpand: Boolean);
+procedure TTableSizePicker.UIAExpandSelf(const AExpand: Boolean);
 begin
   { no-op. }
 end;
 
-procedure TSCTableSizePicker.UIAInvoke;
+procedure TTableSizePicker.UIAInvoke;
 begin
   { 격자 자체는 실행 대상이 아니다 — 칸이 대상이다(no-op). }
 end;
 
-function TSCTableSizePicker.UIAName: string;
+function TTableSizePicker.UIAName: string;
 begin
   Result := Hint;
 
@@ -743,62 +743,62 @@ begin
   end;
 end;
 
-function TSCTableSizePicker.UIAPatterns: TSCUIAPatterns;
+function TTableSizePicker.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCTableSizePicker.UIARange: TSCUIARange;
+function TTableSizePicker.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCTableSizePicker.UIARangeSetValue(const AValue: Double);
+procedure TTableSizePicker.UIARangeSetValue(const AValue: Double);
 begin
   { no-op. }
 end;
 
-function TSCTableSizePicker.UIAReadOnly: Boolean;
+function TTableSizePicker.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-function TSCTableSizePicker.UIARole: TSCUIARole;
+function TTableSizePicker.UIARole: TSCUIARole;
 begin
   Result := urPane;
 end;
 
-function TSCTableSizePicker.UIASelected: Boolean;
+function TTableSizePicker.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCTableSizePicker.UIASelectSelf;
+procedure TTableSizePicker.UIASelectSelf;
 begin
   { no-op. }
 end;
 
-procedure TSCTableSizePicker.UIASetValue(const AValue: string);
+procedure TTableSizePicker.UIASetValue(const AValue: string);
 begin
   { no-op. }
 end;
 
-function TSCTableSizePicker.UIAToggleState: TSCUIAToggle;
+function TTableSizePicker.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCTableSizePicker.UIAToggle;
+procedure TTableSizePicker.UIAToggle;
 begin
   { no-op. }
 end;
 
-function TSCTableSizePicker.UIAValue: string;
+function TTableSizePicker.UIAValue: string;
 begin
   Result := SizeText;
 end;
 
-procedure TSCTableSizePicker.WMGetDlgCode(var AMsg: TWMGetDlgCode);
+procedure TTableSizePicker.WMGetDlgCode(var AMsg: TWMGetDlgCode);
 begin
   inherited;
 
@@ -816,7 +816,7 @@ var
     사라진다</b> — 화면만 보면 「격자는 되는데 표가 안 들어간다」로 보인다. }
   LPickedRows: Integer;
   LPickedCols: Integer;
-  LPopup: TSCPopupControl;
+  LPopup: TPopupControl;
   LWork: TRect;
 begin
   Result := False;
@@ -824,12 +824,12 @@ begin
   LPickedRows := 0;
   LPickedCols := 0;
 
-  var LPicker := TSCTableSizePicker.Create(nil);
+  var LPicker := TTableSizePicker.Create(nil);
   try
     LPicker.MaxRows := AMaxRows;
     LPicker.MaxCols := AMaxCols;
 
-    LPopup := TSCPopupControl.CreatePopup(LPicker);
+    LPopup := TPopupControl.CreatePopup(LPicker);
     try
       LPicker.OnPick := SCEvent(LPicker,
         procedure(ASender: TObject; APickRows, APickCols: Integer)

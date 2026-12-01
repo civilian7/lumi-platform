@@ -12,7 +12,8 @@ ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 SC = os.path.join(ROOT, 'source', 'sc')
 VCL = r'C:\Program Files (x86)\Embarcadero\Studio\37.0\source\vcl'
 
-CLASS_RE = re.compile(r'^\s*(T\w+)\s*=\s*class\s*(?:\(\s*([\w.]+)[^)]*\))?(?!\s*of)(?!\s*;)', re.I | re.M)
+# the parent list may go on over several lines (class(TCustomControl, IFoo, / IBar)): only its first name is read
+CLASS_RE = re.compile(r'^\s*(T\w+)\s*=\s*class\s*(?:\(\s*([\w.]+))?(?!\s*of)(?!\s*;)', re.I | re.M)
 SECTION_RE = re.compile(r'^\s*(published|public|protected|private|strict\s+private|strict\s+protected)\b', re.I)
 PROP_RE = re.compile(r'^\s*property\s+(\w+)', re.I)
 
@@ -123,9 +124,10 @@ def main():
     rows = []
     for key, c in sorted(sc.items()):
         name = c['name']
-        if not name.upper().startswith('TSC'):
+        if not name.startswith('T') or not c['path'].startswith(SC):
             continue
-        plain = 'T' + name[3:]
+        # before the rename (tools/screname/rename.py) the names were TSCFoo; after it most are TFoo already
+        plain = 'T' + name[3:] if re.match(r'^TS[Cc][A-Z0-9]', name) else name
         d = vcl.get(plain.lower())
         row = {'sc': name, 'name': plain, 'scUnit': c['unit'], 'path': c['path'], 'parent': c['parent'],
                'delphiUnit': d['unit'] if d else None}

@@ -34,13 +34,13 @@ type
   ///   경량 읽기 전용 텍스트 뷰어
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCTextViewer = class(TSCCustomControl, ISCAccessible, ISCEditTarget)
+  TTextViewer = class(TSCCustomControl, ISCAccessible, ISCEditTarget)
   private
     FCharWidth: Integer;
     FLeftOffset: Integer;
     FLineHeight: Integer;
     FLines: TStringList;
-    FScroll: TSCScrollController;
+    FScroll: TScrollController;
     FSelEnd: TPoint;
     FSelStart: TPoint;
     FSelecting: Boolean;
@@ -60,7 +60,7 @@ type
     function IndexAtY(AY: Integer): Integer;
     function LineNumberWidth: Integer;
     /// <summary>주어진 캔버스로 줄 높이·글자 폭을 잰다 — 프레임을 열거나 닫지 않는다.</summary>
-    procedure MeasureWith(ACanvas: TSCD2DCanvas);
+    procedure MeasureWith(ACanvas: TD2DCanvas);
     /// <summary>본문 글자가 시작하는 X(줄번호 폭 + 여백 − 가로 스크롤).</summary>
     /// <remarks>
     ///   주의: <b>그리기와 열 판정이 같은 값을 봐야 한다</b> — 따로 계산하면 가로로 스크롤한
@@ -95,7 +95,7 @@ type
     ///   주의: <c>CalcMetrics</c> 는 캔버스가 없으면 GDI 로 물러나므로 생성 중에도 안전하다.
     /// </remarks>
     procedure MetricsChanged; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure PaintLine(AD2D: TObject; const ALine: string; AX, AY: Integer; ADefaultColor: TColor); virtual;
     procedure Resize; override;
     procedure ThemeChanged; override;
@@ -197,9 +197,9 @@ type
   end;
 
   /// <summary>
-  ///   구 이름. 새 코드는 <see cref="TSCTextViewer"/> 를 쓰세요.
+  ///   구 이름. 새 코드는 <see cref="TTextViewer"/> 를 쓰세요.
   /// </summary>
-  TSCTextView = TSCTextViewer deprecated 'TSCTextViewer 로 개명됐습니다';
+  TSCTextView = TTextViewer deprecated 'TTextViewer 로 개명됐습니다';
 
 implementation
 
@@ -213,9 +213,9 @@ const
   { 96DPI 기준 논리값 — Sc 로 올려 쓴다. }
   TEXT_PAD_96 = 6;
 
-{$REGION 'TSCTextViewer'}
+{$REGION 'TTextViewer'}
 
-constructor TSCTextViewer.Create(AOwner: TComponent);
+constructor TTextViewer.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -227,7 +227,7 @@ begin
     재진입하므로, <c>SyncViewport</c> 의 <c>HandleAllocated</c> 가드도 그때는 True 라 막지 못한다. }
   FLines := TStringList.Create;
   FLines.OnChange := LinesChanged;
-  FScroll := TSCScrollController.Create(Self);
+  FScroll := TScrollController.Create(Self);
   FShowFocusRing := True;
 
   TabStop := True;
@@ -241,7 +241,7 @@ begin
   Font.Color := Theme('text');
 end;
 
-destructor TSCTextViewer.Destroy;
+destructor TTextViewer.Destroy;
 begin
   FreeAndNil(FScroll);
   FLines.Free;
@@ -249,7 +249,7 @@ begin
   inherited;
 end;
 
-procedure TSCTextViewer.SyncViewport;
+procedure TTextViewer.SyncViewport;
 begin
   { 핸들 없으면 ClientWidth/Height 가 핸들을 강제 생성 → 부모 미설정 시 "no parent window".
     뷰포트는 Paint 에서 재동기되므로 핸들 있을 때만 동기화한다. }
@@ -259,7 +259,7 @@ begin
   end;
 end;
 
-procedure TSCTextViewer.MetricsChanged;
+procedure TTextViewer.MetricsChanged;
 begin
   // 주의: 줄 높이·글자 폭이 글꼴에서 나오므로 다시 재지 않으면 옛 값으로 그린다.
   CalcMetrics;
@@ -267,7 +267,7 @@ begin
   inherited;
 end;
 
-procedure TSCTextViewer.CalcMetrics;
+procedure TTextViewer.CalcMetrics;
 begin
   { 주의: <c>MetricsChanged</c> 는 조상 생성자가 글꼴을 건드리기만 해도 불린다 — 그 시점엔
     이 클래스의 필드가 아직 없다. 위의 생성 순서 수정으로 흔한 경로는 막았지만, 훅이
@@ -300,14 +300,14 @@ begin
   FinishMetrics;
 end;
 
-procedure TSCTextViewer.MeasureWith(ACanvas: TSCD2DCanvas);
+procedure TTextViewer.MeasureWith(ACanvas: TD2DCanvas);
 begin
   ACanvas.SetFont(Font.Name, Font.Size, False);
   FLineHeight := ACanvas.TextHeight('Wg') + Sc(2);
   FCharWidth := ACanvas.TextWidth('M');
 end;
 
-procedure TSCTextViewer.FinishMetrics;
+procedure TTextViewer.FinishMetrics;
 begin
   if FLineHeight < 1 then
   begin
@@ -334,12 +334,12 @@ begin
   FScroll.SetContentSize(0, FLines.Count * FLineHeight);
 end;
 
-function TSCTextViewer.TextOriginX: Integer;
+function TTextViewer.TextOriginX: Integer;
 begin
   Result := LineNumberWidth + Sc(TEXT_PAD_96) - FLeftOffset;
 end;
 
-function TSCTextViewer.ColAtX(ALine, AX: Integer): Integer;
+function TTextViewer.ColAtX(ALine, AX: Integer): Integer;
 begin
   if (ALine < 0) or (ALine >= FLines.Count) then
     Exit(0);
@@ -378,24 +378,24 @@ begin
   Result := Min(LRelX div FCharWidth, Length(LLine));
 end;
 
-function TSCTextViewer.HitTest(AX, AY: Integer): TPoint;
+function TTextViewer.HitTest(AX, AY: Integer): TPoint;
 begin
   var LLine := IndexAtY(AY);
   var LCol := ColAtX(LLine, AX);
   Result := Point(LCol, LLine);
 end;
 
-function TSCTextViewer.GetLineCount: Integer;
+function TTextViewer.GetLineCount: Integer;
 begin
   Result := FLines.Count;
 end;
 
-function TSCTextViewer.GetText: string;
+function TTextViewer.GetText: string;
 begin
   Result := FLines.Text;
 end;
 
-function TSCTextViewer.GetTopIndex: Integer;
+function TTextViewer.GetTopIndex: Integer;
 begin
   if FLineHeight > 0 then
   begin
@@ -407,7 +407,7 @@ begin
   end;
 end;
 
-function TSCTextViewer.IndexAtY(AY: Integer): Integer;
+function TTextViewer.IndexAtY(AY: Integer): Integer;
 begin
   { AY 는 컨트롤 클라이언트 좌표 (픽셀). OffsetY mod FLineHeight 만큼 첫 줄이 위로 밀려 있다 }
   var LPixelY := FScroll.OffsetY + AY;
@@ -431,7 +431,7 @@ begin
   end;
 end;
 
-function TSCTextViewer.LineNumberWidth: Integer;
+function TTextViewer.LineNumberWidth: Integer;
 begin
   if FShowLineNumbers then
     // 글자는 배율만큼 커지므로 칸도 같이 키운다 — 고정 8·12 는 고배율에서 번호가 본문을 덮었다.
@@ -440,7 +440,7 @@ begin
     Result := 0;
 end;
 
-procedure TSCTextViewer.SetShowFocusRing(AValue: Boolean);
+procedure TTextViewer.SetShowFocusRing(AValue: Boolean);
 begin
   if FShowFocusRing = AValue then
   begin
@@ -451,7 +451,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCTextViewer.SetShowLineNumbers(AValue: Boolean);
+procedure TTextViewer.SetShowLineNumbers(AValue: Boolean);
 begin
   if FShowLineNumbers = AValue then
     Exit;
@@ -460,23 +460,23 @@ begin
   Invalidate;
 end;
 
-function TSCTextViewer.IsLinesStored: Boolean;
+function TTextViewer.IsLinesStored: Boolean;
 begin
   Result := FLines.Count > 0;
 end;
 
-function TSCTextViewer.IsFontStored: Boolean;
+function TTextViewer.IsFontStored: Boolean;
 begin
   Result := not (SameText(Font.Name, SLang('system.font.mono')) and (Font.Size = 10) and (Font.Style = [])
     and (Font.Charset = DEFAULT_CHARSET) and (Font.Pitch = TFontPitch.fpDefault));
 end;
 
-procedure TSCTextViewer.LinesChanged(ASender: TObject);
+procedure TTextViewer.LinesChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCTextViewer.SetLines(AValue: TStringList);
+procedure TTextViewer.SetLines(AValue: TStringList);
 begin
   { Assign 이 OnChange 로 다시 그리기를 부른다. 위치·선택은 SetText 와 같게 처음으로 돌린다. }
   FLines.Assign(AValue);
@@ -486,7 +486,7 @@ begin
   FSelEnd := Point(-1, -1);
 end;
 
-procedure TSCTextViewer.SetText(const AValue: string);
+procedure TTextViewer.SetText(const AValue: string);
 begin
   FLines.Text := AValue;
   FScroll.OffsetY := 0;
@@ -496,12 +496,12 @@ begin
   Invalidate;
 end;
 
-procedure TSCTextViewer.SetTopIndex(AValue: Integer);
+procedure TTextViewer.SetTopIndex(AValue: Integer);
 begin
   FScroll.OffsetY := AValue * FLineHeight;
 end;
 
-procedure TSCTextViewer.SetWordWrap(AValue: Boolean);
+procedure TTextViewer.SetWordWrap(AValue: Boolean);
 begin
   if FWordWrap = AValue then
     Exit;
@@ -510,13 +510,13 @@ begin
   Invalidate;
 end;
 
-function TSCTextViewer.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
+function TTextViewer.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
 begin
   SyncViewport;
   Result := FScroll.MouseWheel(AShift, AWheelDelta);
 end;
 
-procedure TSCTextViewer.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TTextViewer.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -568,7 +568,7 @@ begin
   end;
 end;
 
-procedure TSCTextViewer.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TTextViewer.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -588,7 +588,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCTextViewer.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TTextViewer.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -605,7 +605,7 @@ begin
   end;
 end;
 
-procedure TSCTextViewer.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TTextViewer.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -614,21 +614,21 @@ begin
   FSelecting := False;
 end;
 
-procedure TSCTextViewer.CMMouseEnter(var AMsg: TMessage);
+procedure TTextViewer.CMMouseEnter(var AMsg: TMessage);
 begin
   inherited;
 
   FScroll.MouseEnter;
 end;
 
-procedure TSCTextViewer.CMMouseLeave(var AMsg: TMessage);
+procedure TTextViewer.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
   FScroll.MouseLeave;
 end;
 
-procedure TSCTextViewer.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TTextViewer.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 주의: <b>여기서 <c>CalcMetrics</c> 를 부르지 않는다</b>. 그것은 스스로
     <c>BeginD2DPaint</c>…<c>EndDraw</c> 를 하므로, 베이스가 이미 연 프레임 안에서 부르면
@@ -741,12 +741,12 @@ begin
   FScroll.Paint(D2D);
 end;
 
-procedure TSCTextViewer.PaintLine(AD2D: TObject; const ALine: string; AX, AY: Integer; ADefaultColor: TColor);
+procedure TTextViewer.PaintLine(AD2D: TObject; const ALine: string; AX, AY: Integer; ADefaultColor: TColor);
 begin
-  TSCD2DCanvas(AD2D).DrawText(ALine, AX, AY, ADefaultColor);
+  TD2DCanvas(AD2D).DrawText(ALine, AX, AY, ADefaultColor);
 end;
 
-procedure TSCTextViewer.Resize;
+procedure TTextViewer.Resize;
 begin
   inherited;
 
@@ -754,7 +754,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCTextViewer.ThemeChanged;
+procedure TTextViewer.ThemeChanged;
 begin
   Color := Theme('bg');
   Font.Color := Theme('text');
@@ -762,12 +762,12 @@ begin
   inherited;
 end;
 
-procedure TSCTextViewer.WMGetDlgCode(var AMsg: TWMGetDlgCode);
+procedure TTextViewer.WMGetDlgCode(var AMsg: TWMGetDlgCode);
 begin
   AMsg.Result := DLGC_WANTARROWS or DLGC_WANTCHARS;
 end;
 
-procedure TSCTextViewer.CopySelection;
+procedure TTextViewer.CopySelection;
 begin
   if (FSelStart.Y < 0) or (FSelEnd.Y < 0) then
     Exit;
@@ -811,7 +811,7 @@ begin
   end;
 end;
 
-procedure TSCTextViewer.SelectAll;
+procedure TTextViewer.SelectAll;
 begin
   if FLines.Count = 0 then
     Exit;
@@ -822,12 +822,12 @@ begin
   Invalidate;
 end;
 
-function TSCTextViewer.UIARole: TSCUIARole;
+function TTextViewer.UIARole: TSCUIARole;
 begin
   Result := urText;
 end;
 
-function TSCTextViewer.UIAName: string;
+function TTextViewer.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -836,151 +836,151 @@ begin
   end;
 end;
 
-function TSCTextViewer.UIAValue: string;
+function TTextViewer.UIAValue: string;
 begin
   Result := GetText;
 end;
 
-function TSCTextViewer.UIAPatterns: TSCUIAPatterns;
+function TTextViewer.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upValue];
 end;
 
-function TSCTextViewer.UIAEnabled: Boolean;
+function TTextViewer.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCTextViewer.UIAInvoke;
+procedure TTextViewer.UIAInvoke;
 begin
   // Invoke 패턴 미지원(no-op).
 end;
 
-function TSCTextViewer.UIAToggleState: TSCUIAToggle;
+function TTextViewer.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCTextViewer.UIAToggle;
+procedure TTextViewer.UIAToggle;
 begin
   // Toggle 패턴 미지원(no-op).
 end;
 
-function TSCTextViewer.UIAReadOnly: Boolean;
+function TTextViewer.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCTextViewer.UIASetValue(const AValue: string);
+procedure TTextViewer.UIASetValue(const AValue: string);
 begin
   // 읽기 전용 뷰어 — Value 설정 무시(no-op).
 end;
 
-function TSCTextViewer.UIAElements: TSCUIAElements;
+function TTextViewer.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCTextViewer.UIAElementInvoke(const AId: Integer);
+procedure TTextViewer.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCTextViewer.UIAElementSelect(const AId: Integer);
+procedure TTextViewer.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCTextViewer.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TTextViewer.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCTextViewer.UIASelected: Boolean;
+function TTextViewer.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCTextViewer.UIASelectSelf;
+procedure TTextViewer.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCTextViewer.UIAElementToggle(const AId: Integer);
+procedure TTextViewer.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCTextViewer.UIARange: TSCUIARange;
+function TTextViewer.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCTextViewer.UIARangeSetValue(const AValue: Double);
+procedure TTextViewer.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCTextViewer.UIAExpanded: Boolean;
+function TTextViewer.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCTextViewer.UIAExpandSelf(const AExpand: Boolean);
+procedure TTextViewer.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCTextViewer (ISCEditTarget)'}
-function TSCTextViewer.CanCut: Boolean;
+{$REGION 'TTextViewer (ISCEditTarget)'}
+function TTextViewer.CanCut: Boolean;
 begin
   { 읽기 전용 — 잘라낼 수 없다. }
   Result := False;
 end;
 
-function TSCTextViewer.CanCopy: Boolean;
+function TTextViewer.CanCopy: Boolean;
 begin
   Result := (FSelStart.Y >= 0) and (FSelEnd.Y >= 0);
 end;
 
-function TSCTextViewer.CanPaste: Boolean;
+function TTextViewer.CanPaste: Boolean;
 begin
   Result := False;
 end;
 
-function TSCTextViewer.CanDelete: Boolean;
+function TTextViewer.CanDelete: Boolean;
 begin
   Result := False;
 end;
 
-function TSCTextViewer.CanSelectAll: Boolean;
+function TTextViewer.CanSelectAll: Boolean;
 begin
   Result := FLines.Count > 0;
 end;
 
-procedure TSCTextViewer.EditCut;
+procedure TTextViewer.EditCut;
 begin
   { 읽기 전용 — 아무 일도 하지 않는다(CanCut 이 이미 False 다). }
 end;
 
-procedure TSCTextViewer.EditCopy;
+procedure TTextViewer.EditCopy;
 begin
   CopySelection;
 end;
 
-procedure TSCTextViewer.EditPaste;
+procedure TTextViewer.EditPaste;
 begin
   { 읽기 전용. }
 end;
 
-procedure TSCTextViewer.EditDelete;
+procedure TTextViewer.EditDelete;
 begin
   { 읽기 전용. }
 end;
 
-procedure TSCTextViewer.EditSelectAll;
+procedure TTextViewer.EditSelectAll;
 begin
   SelectAll;
 end;
@@ -989,7 +989,7 @@ end;
 initialization
   { 옛 이름으로 저장된 .dfm 도 그대로 읽히게 한다 — 클래스명이 스트림에 문자열로
     박히므로 별칭을 등록하지 않으면 EClassNotFound 로 폼이 뜨지 않는다. }
-  RegisterClassAlias(TSCTextViewer, 'TSCTextView');
+  RegisterClassAlias(TTextViewer, 'TSCTextView');
 
 
 end.

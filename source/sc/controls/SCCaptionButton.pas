@@ -79,7 +79,7 @@ type
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     // ISCAccessible — 폼 캡션 버튼(최소/최대/닫기/커스텀)을 UIA Button + Invoke 로 노출.
     // 이름은 종류별 힌트(최소화/최대화/닫기 등) 또는 캡션. 각 버튼이 자체 HWND 컨트롤이므로
@@ -340,7 +340,7 @@ begin
   inherited;
 end;
 
-procedure TSCCaptionButton.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSCCaptionButton.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LIconSize: Integer;
   LIconX, LIconY: Integer;

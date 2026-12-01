@@ -24,36 +24,36 @@ resourcestring
   SPaintBoxPixelReadFailed = '페인트박스 픽셀을 읽어오지 못했습니다 (ID2D1DeviceContext 없음)';
 
 type
-  /// <summary>TSCPaintBox 의 렌더·내보내기 실패를 알리는 예외.</summary>
-  ESCPaintBoxError = class(Exception);
+  /// <summary>TPaintBox 의 렌더·내보내기 실패를 알리는 예외.</summary>
+  EPaintBoxError = class(Exception);
 
   /// <summary>
   ///   D2D 페인트 이벤트 — <b>디자이너에서 붙이는</b> 메서드 판.
   /// </summary>
   /// <remarks>
-  ///   코드로 람다를 걸 때는 <c>SCEvent</c>(<c>SCEvents.TSCD2DPaintProc</c>)로 감싸 <c>OnPaint</c> 에 건다.
+  ///   코드로 람다를 걸 때는 <c>SCEvent</c>(<c>SCEvents.TD2DPaintProc</c>)로 감싸 <c>OnPaint</c> 에 건다.
   /// </remarks>
-  TSCPaintBoxPaintEvent = procedure(ASender: TObject; AD2D: TSCD2DCanvas) of object;
+  TPaintBoxPaintEvent = procedure(ASender: TObject; AD2D: TD2DCanvas) of object;
 
   /// <summary>
   ///   사용자 정의 D2D 렌더링 서피스. VCL TPaintBox 대응.
   ///   OnPaint 핸들러에서 D2D 캔버스를 통해 직접 그릴 수 있습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCPaintBox = class(TSCCustomControl, ISCAccessible)
+  TPaintBox = class(TSCCustomControl, ISCAccessible)
   private
-    FOnPaint: TSCPaintBoxPaintEvent;
+    FOnPaint: TPaintBoxPaintEvent;
 
-    procedure DrawContent(AD2D: TSCD2DCanvas);
+    procedure DrawContent(AD2D: TD2DCanvas);
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
     /// <summary>
     ///   현재 그림을 클립보드로 복사합니다. <c>OnPaint</c> 가 없으면 배경만 복사됩니다.
     /// </summary>
-    /// <exception cref="ESCPaintBoxError">오프스크린 렌더 또는 픽셀 읽기에 실패한 경우</exception>
+    /// <exception cref="EPaintBoxError">오프스크린 렌더 또는 픽셀 읽기에 실패한 경우</exception>
     procedure CopyToClipboard;
 
     /// <summary>
@@ -61,14 +61,14 @@ type
     ///   <b>반환된 비트맵은 호출자가 해제</b>해야 합니다.
     /// </summary>
     /// <returns>32비트 비트맵. 컨트롤 크기가 0 이하이면 nil.</returns>
-    /// <exception cref="ESCPaintBoxError">오프스크린 렌더 또는 픽셀 읽기에 실패한 경우</exception>
+    /// <exception cref="EPaintBoxError">오프스크린 렌더 또는 픽셀 읽기에 실패한 경우</exception>
     function  RenderToBitmap: TBitmap;
 
     /// <summary>
     ///   현재 그림을 파일로 저장합니다. 확장자가 <c>.png</c> 면 PNG, 그 외에는 BMP 로 씁니다.
     /// </summary>
     /// <param name="AFileName">저장할 경로. 상위 폴더는 미리 있어야 합니다.</param>
-    /// <exception cref="ESCPaintBoxError">오프스크린 렌더 또는 픽셀 읽기에 실패한 경우</exception>
+    /// <exception cref="EPaintBoxError">오프스크린 렌더 또는 픽셀 읽기에 실패한 경우</exception>
     procedure SaveToFile(const AFileName: string);
 
     // ISCAccessible — UIA 커스텀 드로잉 표면(Pane).
@@ -119,7 +119,7 @@ type
     ///   D2D 렌더링 이벤트. <c>AD2D</c> 캔버스로 직접 그립니다.
     ///   디자이너에서 붙일 수 있고 <c>.dfm</c> 으로 저장됩니다.
     /// </summary>
-    property OnPaint: TSCPaintBoxPaintEvent read FOnPaint write FOnPaint;
+    property OnPaint: TPaintBoxPaintEvent read FOnPaint write FOnPaint;
   end;
 
 implementation
@@ -134,9 +134,9 @@ uses
   SCTheme;
 {$ENDREGION}
 
-{$REGION 'TSCPaintBox'}
+{$REGION 'TPaintBox'}
 
-constructor TSCPaintBox.Create(AOwner: TComponent);
+constructor TPaintBox.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -146,7 +146,7 @@ end;
 
 { 화면과 내보내기가 <b>같은 코드</b>로 그리도록 한 곳에 모은다. 두 벌로 나뉘면 한쪽만
   고쳐져 "화면과 저장 결과가 다르다"가 된다. }
-procedure TSCPaintBox.DrawContent(AD2D: TSCD2DCanvas);
+procedure TPaintBox.DrawContent(AD2D: TD2DCanvas);
 begin
   { 주의: 오프스크린은 투명으로 시작한다. 여기서 배경을 깔지 않으면 내보낸 그림만 배경이 비어
     화면과 달라진다. }
@@ -161,12 +161,12 @@ begin
   end;
 end;
 
-procedure TSCPaintBox.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TPaintBox.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   DrawContent(ACanvas);
 end;
 
-function TSCPaintBox.RenderToBitmap: TBitmap;
+function TPaintBox.RenderToBitmap: TBitmap;
 begin
   Result := nil;
   if (Width <= 0) or (Height <= 0) then
@@ -175,14 +175,14 @@ begin
   end;
 
   var LBitmap := D2D.SnapshotToBitmap(Width, Height,
-    procedure(ACanvas: TSCD2DCanvas)
+    procedure(ACanvas: TD2DCanvas)
     begin
       DrawContent(ACanvas);
     end);
 
   if LBitmap = nil then
   begin
-    raise ESCPaintBoxError.Create(SRes(@SPaintBoxOffscreenRenderFailed));
+    raise EPaintBoxError.Create(SRes(@SPaintBoxOffscreenRenderFailed));
   end;
 
   var LBuffer: TArray<Cardinal>;
@@ -192,7 +192,7 @@ begin
   { 주의: 픽셀 읽기는 EndOffscreen 이후에만 유효하다 — SnapshotToBitmap 이 이미 닫아 준 뒤다. }
   if not D2D.BitmapToBuffer(LBitmap, LBuffer, LW, LH) then
   begin
-    raise ESCPaintBoxError.Create(SRes(@SPaintBoxPixelReadFailed));
+    raise EPaintBoxError.Create(SRes(@SPaintBoxPixelReadFailed));
   end;
 
   Result := TBitmap.Create;
@@ -211,7 +211,7 @@ begin
   end;
 end;
 
-procedure TSCPaintBox.CopyToClipboard;
+procedure TPaintBox.CopyToClipboard;
 begin
   var LBmp := RenderToBitmap;
   if LBmp = nil then
@@ -226,7 +226,7 @@ begin
   end;
 end;
 
-procedure TSCPaintBox.SaveToFile(const AFileName: string);
+procedure TPaintBox.SaveToFile(const AFileName: string);
 begin
   var LBmp := RenderToBitmap;
   if LBmp = nil then
@@ -250,12 +250,12 @@ begin
   end;
 end;
 
-function TSCPaintBox.UIARole: TSCUIARole;
+function TPaintBox.UIARole: TSCUIARole;
 begin
   Result := urPane;
 end;
 
-function TSCPaintBox.UIAName: string;
+function TPaintBox.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -264,97 +264,97 @@ begin
   end;
 end;
 
-function TSCPaintBox.UIAValue: string;
+function TPaintBox.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCPaintBox.UIAPatterns: TSCUIAPatterns;
+function TPaintBox.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCPaintBox.UIAEnabled: Boolean;
+function TPaintBox.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCPaintBox.UIAInvoke;
+procedure TPaintBox.UIAInvoke;
 begin
   // 커스텀 드로잉 표면 — Invoke 패턴 미지원(무동작).
 end;
 
-function TSCPaintBox.UIAToggleState: TSCUIAToggle;
+function TPaintBox.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCPaintBox.UIAToggle;
+procedure TPaintBox.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCPaintBox.UIAReadOnly: Boolean;
+function TPaintBox.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCPaintBox.UIASetValue(const AValue: string);
+procedure TPaintBox.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TSCPaintBox.UIAElements: TSCUIAElements;
+function TPaintBox.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCPaintBox.UIAElementInvoke(const AId: Integer);
+procedure TPaintBox.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCPaintBox.UIAElementSelect(const AId: Integer);
+procedure TPaintBox.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCPaintBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TPaintBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCPaintBox.UIASelected: Boolean;
+function TPaintBox.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCPaintBox.UIASelectSelf;
+procedure TPaintBox.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCPaintBox.UIAElementToggle(const AId: Integer);
+procedure TPaintBox.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCPaintBox.UIARange: TSCUIARange;
+function TPaintBox.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCPaintBox.UIARangeSetValue(const AValue: Double);
+procedure TPaintBox.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCPaintBox.UIAExpanded: Boolean;
+function TPaintBox.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCPaintBox.UIAExpandSelf(const AExpand: Boolean);
+procedure TPaintBox.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

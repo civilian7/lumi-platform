@@ -27,7 +27,7 @@ type
   /// <summary>
   ///   인포바 심각도
   /// </summary>
-  TSCInfoBarSeverity = (
+  TInfoBarSeverity = (
     isInfo,
     isSuccess,
     isWarning,
@@ -35,7 +35,7 @@ type
   );
 
   /// <summary>제목과 본문을 어떻게 놓을지.</summary>
-  TSCInfoBarTitlePlacement = (
+  TInfoBarTitlePlacement = (
     /// <summary>제목 오른쪽에 본문을 잇는다(한 줄). 기본값.</summary>
     ibtInline,
 
@@ -47,18 +47,18 @@ type
   ///   테마 적용 인라인 배너. 심각도 색상 막대 + 아이콘 + 제목/본문 + 액션/닫기.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCInfoBar = class(TSCCustomControl, ISCAccessible)
+  TInfoBar = class(TSCCustomControl, ISCAccessible)
   private
     FActionCaption: string;
     FClosable: Boolean;
     FFocusPart: Integer;
     FHotAction: Boolean;
     FHotClose: Boolean;
-    FSeverity: TSCInfoBarSeverity;
+    FSeverity: TInfoBarSeverity;
     { 주의: <c>Text</c> 의 캐시 — 주인은 <c>TControl.Text</c>(=<c>Caption</c>), 갱신은 <c>CMTextChanged</c> 뿐. }
     FText: string;
     FTitle: string;
-    FTitlePlacement: TSCInfoBarTitlePlacement;
+    FTitlePlacement: TInfoBarTitlePlacement;
 
     FOnAction: TNotifyEvent;
     FOnClose: TNotifyEvent;
@@ -73,9 +73,9 @@ type
     function  SeverityIcon: string;
     procedure SetActionCaption(const AValue: string);
     procedure SetClosable(AValue: Boolean);
-    procedure SetSeverity(AValue: TSCInfoBarSeverity);
+    procedure SetSeverity(AValue: TInfoBarSeverity);
     procedure SetTitle(const AValue: string);
-    procedure SetTitlePlacement(AValue: TSCInfoBarTitlePlacement);
+    procedure SetTitlePlacement(AValue: TInfoBarTitlePlacement);
   protected
     /// <summary>액션·닫기 부분 하나를 실행합니다.</summary>
     /// <param name="APart">CPartAction 또는 CPartClose.</param>
@@ -96,7 +96,7 @@ type
     /// <param name="ARect">본문이 놓일 사각.</param>
     /// <param name="AColor">평문/기본 글자색.</param>
     procedure DrawBody(const ARect: TRect; AColor: TColor);
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
@@ -134,7 +134,7 @@ type
     /// <summary>
     ///   심각도 (색상/아이콘 결정)
     /// </summary>
-    property Severity: TSCInfoBarSeverity read FSeverity write SetSeverity default isInfo;
+    property Severity: TInfoBarSeverity read FSeverity write SetSeverity default isInfo;
     /// <summary>
     ///   본문 텍스트
     /// </summary>
@@ -153,7 +153,7 @@ type
     ///   <para>주의: <c>ibtAbove</c> 는 본문을 접어 그리므로 <b>높이를 넉넉히</b> 줘야 한다 —
     ///   높이가 모자라면 아래쪽이 잘린다(컨트롤이 스스로 늘어나지 않는다).</para>
     /// </remarks>
-    property TitlePlacement: TSCInfoBarTitlePlacement read FTitlePlacement
+    property TitlePlacement: TInfoBarTitlePlacement read FTitlePlacement
       write SetTitlePlacement default ibtInline;
 
     /// <summary>
@@ -199,9 +199,9 @@ const
   CPartAction = 0;
   CPartClose = 1;
 
-{$REGION 'TSCInfoBar'}
+{$REGION 'TInfoBar'}
 
-constructor TSCInfoBar.Create(AOwner: TComponent);
+constructor TInfoBar.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -217,7 +217,7 @@ begin
   Height := 44;
 end;
 
-function TSCInfoBar.SeverityColor: TColor;
+function TInfoBar.SeverityColor: TColor;
 begin
   case FSeverity of
     isSuccess:
@@ -231,7 +231,7 @@ begin
   end;
 end;
 
-function TSCInfoBar.SeverityIcon: string;
+function TInfoBar.SeverityIcon: string;
 begin
   case FSeverity of
     isSuccess:
@@ -245,7 +245,7 @@ begin
   end;
 end;
 
-function TSCInfoBar.ActionRect: TRect;
+function TInfoBar.ActionRect: TRect;
 begin
   if FActionCaption = '' then
   begin
@@ -261,7 +261,7 @@ begin
   Result := Rect(LRight - LW, (Height - LH) div 2, LRight, (Height - LH) div 2 + LH);
 end;
 
-function TSCInfoBar.CloseRect: TRect;
+function TInfoBar.CloseRect: TRect;
 begin
   if not FClosable then
   begin
@@ -272,7 +272,7 @@ begin
   Result := Rect(Width - Sc(CPadH) - Sc(CCloseSize), LY, Width - Sc(CPadH), LY + Sc(CCloseSize));
 end;
 
-procedure TSCInfoBar.CMMouseLeave(var AMsg: TMessage);
+procedure TInfoBar.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
   if FHotClose or FHotAction then
@@ -284,7 +284,7 @@ begin
   end;
 end;
 
-function TSCInfoBar.FocusParts: TArray<Integer>;
+function TInfoBar.FocusParts: TArray<Integer>;
 begin
   Result := nil;
 
@@ -299,7 +299,7 @@ begin
   end;
 end;
 
-procedure TSCInfoBar.SetActionCaption(const AValue: string);
+procedure TInfoBar.SetActionCaption(const AValue: string);
 begin
   if FActionCaption <> AValue then
   begin
@@ -308,7 +308,7 @@ begin
   end;
 end;
 
-procedure TSCInfoBar.SetClosable(AValue: Boolean);
+procedure TInfoBar.SetClosable(AValue: Boolean);
 begin
   if FClosable <> AValue then
   begin
@@ -317,7 +317,7 @@ begin
   end;
 end;
 
-procedure TSCInfoBar.SetSeverity(AValue: TSCInfoBarSeverity);
+procedure TInfoBar.SetSeverity(AValue: TInfoBarSeverity);
 begin
   if FSeverity <> AValue then
   begin
@@ -326,7 +326,7 @@ begin
   end;
 end;
 
-procedure TSCInfoBar.CMTextChanged(var AMsg: TMessage);
+procedure TInfoBar.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -334,7 +334,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCInfoBar.SetTitlePlacement(AValue: TSCInfoBarTitlePlacement);
+procedure TInfoBar.SetTitlePlacement(AValue: TInfoBarTitlePlacement);
 begin
   if FTitlePlacement <> AValue then
   begin
@@ -343,7 +343,7 @@ begin
   end;
 end;
 
-procedure TSCInfoBar.SetTitle(const AValue: string);
+procedure TInfoBar.SetTitle(const AValue: string);
 begin
   if FTitle <> AValue then
   begin
@@ -352,7 +352,7 @@ begin
   end;
 end;
 
-procedure TSCInfoBar.ActivatePart(APart: Integer);
+procedure TInfoBar.ActivatePart(APart: Integer);
 begin
   if (APart = CPartClose) and FClosable then
   begin
@@ -367,7 +367,7 @@ begin
   end;
 end;
 
-procedure TSCInfoBar.DoClose;
+procedure TInfoBar.DoClose;
 begin
   if Assigned(FOnClose) then
     FOnClose(Self)
@@ -375,7 +375,7 @@ begin
     Visible := False;
 end;
 
-procedure TSCInfoBar.DoEnter;
+procedure TInfoBar.DoEnter;
 begin
   inherited;
 
@@ -398,12 +398,12 @@ begin
   FFocusPart := LParts[0];
 end;
 
-function TSCInfoBar.WantKeyDlgCode: Word;
+function TInfoBar.WantKeyDlgCode: Word;
 begin
   Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
 end;
 
-procedure TSCInfoBar.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TInfoBar.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -467,7 +467,7 @@ begin
   AKey := 0;
 end;
 
-procedure TSCInfoBar.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TInfoBar.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if AButton = mbLeft then
   begin
@@ -500,7 +500,7 @@ begin
   inherited;
 end;
 
-procedure TSCInfoBar.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TInfoBar.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   var LHotClose := FClosable and CloseRect.Contains(Point(AX, AY));
   var LHotAction := (FActionCaption <> '') and ActionRect.Contains(Point(AX, AY));
@@ -530,7 +530,7 @@ begin
   inherited;
 end;
 
-procedure TSCInfoBar.DrawBody(const ARect: TRect; AColor: TColor);
+procedure TInfoBar.DrawBody(const ARect: TRect; AColor: TColor);
 begin
   { 본문에 실제 마크업이 있으면 HTML 로 렌더한다.
     주의: 판정 규칙은 힌트 윈도우와 같다 — HtmlTextHasMarkup 이 False 면 평문 경로를 쓴다.
@@ -561,7 +561,7 @@ begin
   D2D.DrawTextRect(ARect, FText, taLeftJustify, AColor, 1.0, 0, False);
 end;
 
-procedure TSCInfoBar.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TInfoBar.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 둥근 모서리 바깥을 부모색으로 먼저 덮는다 — 안 덮으면 네 귀퉁이에 직전 내용이 남는다. }
   D2D.Clear(ParentBgColor);
@@ -726,12 +726,12 @@ begin
   end;
 end;
 
-function TSCInfoBar.UIARole: TSCUIARole;
+function TInfoBar.UIARole: TSCUIARole;
 begin
   Result := urGroup;
 end;
 
-function TSCInfoBar.UIAName: string;
+function TInfoBar.UIAName: string;
 begin
   Result := Title;
   if Result = '' then
@@ -748,47 +748,47 @@ begin
   end;
 end;
 
-function TSCInfoBar.UIAValue: string;
+function TInfoBar.UIAValue: string;
 begin
   Result := Text;
 end;
 
-function TSCInfoBar.UIAPatterns: TSCUIAPatterns;
+function TInfoBar.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCInfoBar.UIAEnabled: Boolean;
+function TInfoBar.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCInfoBar.UIAInvoke;
+procedure TInfoBar.UIAInvoke;
 begin
   // 인포바 루트는 Invoke 대상 아님 — 닫기 버튼은 UIAElements 의 개별 요소(Id=0)로 노출.
 end;
 
-function TSCInfoBar.UIAToggleState: TSCUIAToggle;
+function TInfoBar.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCInfoBar.UIAToggle;
+procedure TInfoBar.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCInfoBar.UIAReadOnly: Boolean;
+function TInfoBar.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCInfoBar.UIASetValue(const AValue: string);
+procedure TInfoBar.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TSCInfoBar.UIAElements: TSCUIAElements;
+function TInfoBar.UIAElements: TSCUIAElements;
 begin
   // 닫기(x) 버튼은 실제 컨트롤이 아니라 커스텀 페인트 사각형(CloseRect)이라 UIA 로 액션이
   // 불가능했다 — Id=0 으로 노출해 스크린리더/자동화가 Invoke 할 수 있게 한다.
@@ -819,7 +819,7 @@ begin
   Result := [LElement];
 end;
 
-procedure TSCInfoBar.UIAElementInvoke(const AId: Integer);
+procedure TInfoBar.UIAElementInvoke(const AId: Integer);
 begin
   // Id=0 = 닫기 버튼(UIAElements 참조). 실제 클릭 경로와 동일하게 DoClose 를 호출한다.
   if (AId = 0) and FClosable then
@@ -828,47 +828,47 @@ begin
   end;
 end;
 
-procedure TSCInfoBar.UIAElementSelect(const AId: Integer);
+procedure TInfoBar.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCInfoBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TInfoBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCInfoBar.UIASelected: Boolean;
+function TInfoBar.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCInfoBar.UIASelectSelf;
+procedure TInfoBar.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCInfoBar.UIAElementToggle(const AId: Integer);
+procedure TInfoBar.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCInfoBar.UIARange: TSCUIARange;
+function TInfoBar.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCInfoBar.UIARangeSetValue(const AValue: Double);
+procedure TInfoBar.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCInfoBar.UIAExpanded: Boolean;
+function TInfoBar.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCInfoBar.UIAExpandSelf(const AExpand: Boolean);
+procedure TInfoBar.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

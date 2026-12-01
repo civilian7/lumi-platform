@@ -8,7 +8,7 @@ unit TextEditor;
   병합하지 않는다. 기능이 필요하면 이 저장소에서 만든다.
 
   · 공통 조상 히스토리가 없어 git merge·rebase·cherry-pick 이 전부 불가능하다.
-  · 렌더링을 D2D(TextEditor.D2DRenderer + TSCD2DCanvas)로 갈아엎어 paint 경로가 닿는
+  · 렌더링을 D2D(TextEditor.D2DRenderer + TD2DCanvas)로 갈아엎어 paint 경로가 닿는
     유닛은 원본과 구조가 다르다.
   · 마지막 전수 대조(99유닛)의 결과와 "무엇을 왜 안 가져왔는지"는 ../README.md 에 있다.
     같은 조사를 반복하지 말고 그 기록을 읽을 것.
@@ -26,8 +26,8 @@ uses
   TextEditor.ActiveLine, TextEditor.Border, TextEditor.Caret, TextEditor.CodeFolding, TextEditor.CodeFolding.Hint.Form,
   TextEditor.CodeFolding.Ranges, TextEditor.CodeFolding.Regions, TextEditor.Colors, TextEditor.CompletionProposal,
   TextEditor.CompletionProposal.PopupWindow, TextEditor.CompletionProposal.Snippets, TextEditor.Consts, TextEditor.Fonts, TextEditor.Glyph,
-  SCPrint,        { ISCPrintable · TSCPrintPageInfo — 편집기가 SC 공용 인쇄에 얹힌다 }
-  SCCanvas,       { TSCCanvasBase — 인쇄가 받는 캔버스(화면/프린터/PDF 공용) }
+  SCPrint,        { ISCPrintable · TPrintPageInfo — 편집기가 SC 공용 인쇄에 얹힌다 }
+  SCCanvas,       { TCanvasBase — 인쇄가 받는 캔버스(화면/프린터/PDF 공용) }
   TextEditor.Highlighter, TextEditor.Highlighter.Attributes, TextEditor.HighlightLine,
   TextEditor.KeyboardHandler, TextEditor.KeyCommands, TextEditor.LeftMargin, TextEditor.Lines, TextEditor.MacroRecorder, TextEditor.Marks,
   TextEditor.D2DRenderer, TextEditor.MatchingPairs, TextEditor.Minimap, TextEditor.PaintHelper, TextEditor.PartialLoad, TextEditor.Replace, TextEditor.RightMargin,
@@ -1284,7 +1284,7 @@ type
     function  GetMaxScrollY: Integer;
     // SC: 픽셀 스크롤 — 시험이 막대 상태(px)를 직접 물어보게 protected 로 둔다.
     /// <summary>SC 스크롤바 렌더러에 넘길 상태를 만든다(기하·단계는 렌더러가 정한다).</summary>
-    function  ScrollBarState(const AVertical: Boolean): TSCScrollBarState;
+    function  ScrollBarState(const AVertical: Boolean): TScrollBarState;
     // SC: 픽셀 스크롤 — 파생·시험이 픽셀→행 변환을 같은 원천(RowLayout)으로 물어보게 protected 로 둔다.
     /// <summary>클라이언트 Y 좌표가 걸친 뷰 행(1 기반, 문서 범위로 자름).</summary>
     function  GetSelectedRow(const AY: Integer): Integer;
@@ -1644,8 +1644,8 @@ type
     procedure SetD2DGhostText(const ALine, AChar: Integer; const AText: string);
     /// <summary>자동완성 팝업을 사용자가 명시 호출(Ctrl+Space). 최소 글자수 게이트를 우회해 항상 띄운다.</summary>
     { ── 인쇄(ISCPrintable) — 구현부 주석 참조 ── }
-    function  PreparePrint(const APage: TSCPrintPageInfo): Integer;
-    procedure PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+    function  PreparePrint(const APage: TPrintPageInfo): Integer;
+    procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
     /// <summary>바로 인쇄한다. <returns>찍은 쪽 수(0 이면 찍을 것이 없거나 취소).</returns></summary>
     function  Print(const ATitle: string = ''): Integer;
     /// <summary>미리보기 창을 띄운다 — 그 창이 인쇄·PDF 내보내기까지 갖고 있다.</summary>
@@ -2396,7 +2396,7 @@ uses
   TextEditor.LeftMargin.Border, TextEditor.LeftMargin.LineNumbers, TextEditor.Search.Map, TextEditor.Search.Normal,
   TextEditor.Search.RegularExpressions, TextEditor.Search.WildCard, TextEditor.Undo.Item, SCUtils,
   SCTheme,         { [SC] 분할 상자 색 — 클래스의 Theme 프로퍼티와 이름이 같아 SCTheme.Theme 로 부른다 }
-  SCPrintPreview   { TSCPrintPreviewForm — 미리보기·인쇄·PDF 내보내기를 다 갖고 있다 }
+  SCPrintPreview   { TPrintPreviewForm — 미리보기·인쇄·PDF 내보내기를 다 갖고 있다 }
 {$IFDEF ALPHASKINS}
   , acGlow, sConst, sMessages, sSkinManager, sStyleSimply, sVCLUtils
 {$ENDIF}
@@ -3379,11 +3379,11 @@ end;
 { 주의: <b>PaintBorder 를 지웠다</b>(2026-09-11). 창의 <b>비클라이언트</b> 영역에 GDI 로 색 테두리를
   긋고, WMNCCalcSize 로 그만큼 자리를 미리 빼 두던 갈래다. 지운 까닭은 둘이다:
     ① <b>SC 의 방식이 아니다.</b> SC 컨트롤은 테두리를 <b>클라이언트 안</b>에 D2D 로 그린다
-       (TSCBorderedControl 의 Border·BorderEdges). 비클라이언트로 나가면 DPI·테마·둥근 모서리가
+       (TBorderedControl 의 Border·BorderEdges). 비클라이언트로 나가면 DPI·테마·둥근 모서리가
        전부 따로 놀고, 그리는 길이 두 벌이 된다.
     ② <b>켜는 곳이 없다.</b> Border.ColoredEdges 의 기본은 [] 이고 저장소 어디에서도 대입하지
        않는다 — 값을 넣어야만 도는 코드가 아무도 값을 넣지 않은 채로 남아 있었다.
-  주의: 색 테두리가 다시 필요해지면 TSCBorderedControl 파생으로 옮기거나 PaintD2D 안에서
+  주의: 색 테두리가 다시 필요해지면 TBorderedControl 파생으로 옮기거나 PaintD2D 안에서
     ClientRect 가장자리에 긋는다. 비클라이언트로는 돌아가지 않는다. }
 function TCustomTextEditor.GetCanPaste: Boolean;
 begin
@@ -13500,8 +13500,8 @@ end;
 function TCustomTextEditor.GetScrollBarSize: Integer;
 begin
   // 스크롤바 두께 — UI 크롬이므로 에디터 줌과 무관하게 <b>이 컨트롤이 놓인 모니터의</b> DPI 만 반영한다.
-  // 모양 값은 SC 와 공유하는 단일 출처(TSCScrollBarMetrics)에서 가져온다.
-  Result := MulDiv(TSCScrollBarMetrics.Width, CurrentPPI, 96);
+  // 모양 값은 SC 와 공유하는 단일 출처(TScrollBarMetrics)에서 가져온다.
+  Result := MulDiv(TScrollBarMetrics.Width, CurrentPPI, 96);
 end;
 
 function TCustomTextEditor.GetVScrollBarRect: TRect;
@@ -13535,11 +13535,11 @@ begin
   end;
 end;
 
-function TCustomTextEditor.ScrollBarState(const AVertical: Boolean): TSCScrollBarState;
+function TCustomTextEditor.ScrollBarState(const AVertical: Boolean): TScrollBarState;
 begin
   // SC 스크롤바 렌더러에 넘길 상태 — 기하·단계·색을 전부 렌더러가 정하므로
   // 여기서는 "무엇을 얼마나 보고 있는가" 만 채운다.
-  Result := Default(TSCScrollBarState);
+  Result := Default(TScrollBarState);
   Result.PPI := CurrentPPI;
   Result.ShowArrows := True;
 
@@ -13576,7 +13576,7 @@ begin
   { 주의: 기하를 직접 계산하지 않고 SC 렌더러에 맡긴다 — 그래야 다른 컨트롤과
     썬 두께·반경·화살표 자리가 <b>정의상</b> 같아진다. 손으로 맞추던 때는 띄 폭 전체를
     칠해 굵었고, 화살표 영역을 빼지 않아 확장 단계에서 썬이 화살표와 겹쳤다. }
-  Result := TSCScrollBarRenderer.ThumbRect(ScrollBarState(True));
+  Result := TScrollBarRenderer.ThumbRect(ScrollBarState(True));
 end;
 
 function TCustomTextEditor.GetHScrollBarRect: TRect;
@@ -13604,19 +13604,19 @@ end;
 
 function TCustomTextEditor.GetHScrollThumbRect: TRect;
 begin
-  Result := TSCScrollBarRenderer.ThumbRect(ScrollBarState(False));
+  Result := TScrollBarRenderer.ThumbRect(ScrollBarState(False));
 end;
 
 { [SC] 마우스 판정용 막대 영역 — 확장(호버·끌기) 중에는 안쪽으로 넓어진 띠다. 자리를 차지하는
   GetVScrollBarRect 로 재면 넓어진 쪽으로 옮기는 순간 접히고, 겹친 자리의 클릭이 글로 샌다. }
 function TCustomTextEditor.GetVScrollBarHitRect: TRect;
 begin
-  Result := TSCScrollBarRenderer.ActiveBounds(ScrollBarState(True));
+  Result := TScrollBarRenderer.ActiveBounds(ScrollBarState(True));
 end;
 
 function TCustomTextEditor.GetHScrollBarHitRect: TRect;
 begin
-  Result := TSCScrollBarRenderer.ActiveBounds(ScrollBarState(False));
+  Result := TScrollBarRenderer.ActiveBounds(ScrollBarState(False));
 end;
 
 procedure TCustomTextEditor.PaintD2DScrollBars;
@@ -13632,7 +13632,7 @@ begin
   // rect getter 는 Needed 기준(auto-hide 로 숨어도 non-empty)이므로 그릴지는 Visible 로 명시 게이트한다.
   if FScrollHelper.VerticalVisible and not LVBarRect.IsEmpty then
   begin
-    TSCScrollBarRenderer.Paint(D2D, ScrollBarState(True));
+    TScrollBarRenderer.Paint(D2D, ScrollBarState(True));
     PaintD2DScrollBarBookmarks(LVBarRect);
 
     { [SC] 파생이 같은 띠에 덧그릴 기회 — 문제 표식이 여기로 온다(선언부 주석). }
@@ -13640,7 +13640,7 @@ begin
   end;
 
   if FScrollHelper.HorizontalVisible and not LHBarRect.IsEmpty then
-    TSCScrollBarRenderer.Paint(D2D, ScrollBarState(False));
+    TScrollBarRenderer.Paint(D2D, ScrollBarState(False));
 
   PaintD2DSplitBoxes;
 
@@ -13967,7 +13967,7 @@ begin
   end;
 
   // [SC] 화살표 길이는 막대 두께가 아니다 — 띠가 얇아진 뒤로는 둘이 달라 렌더러에게 묻는다.
-  var LArrow := TSCScrollBarRenderer.ArrowExtent(ScrollBarState(True));
+  var LArrow := TScrollBarRenderer.ArrowExtent(ScrollBarState(True));
 
   Result := Rect(LBar.Left, LBar.Top + LArrow, LBar.Right, LBar.Bottom - LArrow);
 
@@ -14368,7 +14368,7 @@ begin
   var LOldVerticalVisible := FScrollHelper.VerticalVisible;
   var LOldHorizontalVisible := FScrollHelper.HorizontalVisible;
 
-  { 주의: 표시 조건에 <b>컨트롤 호버</b>를 넣는다 — SC 컨트롤(TSCScrollController)이 그렇다.
+  { 주의: 표시 조건에 <b>컨트롤 호버</b>를 넣는다 — SC 컨트롤(TScrollController)이 그렇다.
     예전에는 포커스이거나 17px 띠 위에 정확히 올라와야만 보였다. 그래서 읽기 전용이라
     포커스를 받지 않는 뷰(갤러리 소스 탭 등)에서는 <b>내용이 넘쳐도 바가 나타나지 않았다</b> —
     특히 가로 바는 아래 끝에 있어 우연히 지나갈 일도 없었다. }
@@ -17393,7 +17393,7 @@ begin
         else
         if ssShift in AShift then
         begin
-          // Shift — 옛 동작(한 화면씩). TSCScrollController.TrackClick 과 같은 규칙이다.
+          // Shift — 옛 동작(한 화면씩). TScrollController.TrackClick 과 같은 규칙이다.
           // SC: 픽셀 스크롤 — 한 화면 = 글자 영역 높이(px). TopLine 대입은 SetScrollY 가 대신한다.
           // SC: 픽셀 스크롤 — FScrollY 를 직접 읽지 않는다(무효화된 배치의 재구축이 먼저 옮길 수 있다)
           var LScrollY := ScrollY;
@@ -17409,7 +17409,7 @@ begin
         else
         begin
           { 주의: <b>누른 자리로 간다</b>(사용자 지시 2026-09-16) — 페이지 단위로만 움직이면 긴
-            문서에서 원하는 데까지 여러 번 눌러야 한다. 같은 저장소의 <c>TSCScrollController</c>
+            문서에서 원하는 데까지 여러 번 눌러야 한다. 같은 저장소의 <c>TScrollController</c>
             는 이미 이 규칙이었고(Shift 가 옛 동작), 편집기만 따르지 않아 <b>한 앱 안에서
             스크롤바마다 동작이 갈려</b> 있었다.
             주의: <b>썸 가운데를 잡은 것으로 친다</b> — 그러면 위치 계산을 여기서 다시 적지 않고
@@ -17937,7 +17937,7 @@ begin
   begin
     { 주의: 썸이 움직일 수 있는 구간은 렌더러의 트랙이다 — 확장 단계에서는 양끝 화살표 자리가
       빠지므로, 예전처럼 바 전체에서 인셋만 뺀 사각형을 쓰면 <b>드래그가 그림과 어긋난다</b>. }
-    var LInnerRect := TSCScrollBarRenderer.TrackRect(ScrollBarState(True));
+    var LInnerRect := TScrollBarRenderer.TrackRect(ScrollBarState(True));
 
     var LTrackRange := LInnerRect.Height - GetVScrollThumbRect.Height;
 
@@ -17955,7 +17955,7 @@ begin
   // 가로 썸 드래그: 포인터 위치를 HorizontalPosition 으로 역매핑.
   if FScrollBars.HThumbDragging then
   begin
-    var LInnerRect := TSCScrollBarRenderer.TrackRect(ScrollBarState(False));
+    var LInnerRect := TScrollBarRenderer.TrackRect(ScrollBarState(False));
 
     var LTrackRange := LInnerRect.Width - GetHScrollThumbRect.Width;
 
@@ -20267,7 +20267,7 @@ function TCustomTextEditor.PaintD2D: Boolean;
   end;
 
 begin
-  { rbD2D 페인트. SC 캔버스(TSCD2DCanvas, DCRT)에 렌더 — 생명주기는 상속 BeginD2DPaint/EndDraw.
+  { rbD2D 페인트. SC 캔버스(TD2DCanvas, DCRT)에 렌더 — 생명주기는 상속 BeginD2DPaint/EndDraw.
     좌표는 GDI 폭 모델(GetTokenWidth), DirectWrite 는 그 위치에 글리프 렌더(문자별). }
   Result := False;
   if FD2DRenderer = nil then
@@ -22221,13 +22221,13 @@ end;
   (<c>TTextEditorPrint</c>)가 <c>Printer.Canvas</c> 에 GDI 로 찍고, 미리보기는 또 따로
   화면 DC 에 배율을 걸어 다시 그렸다 — 인쇄·미리보기·PDF 가 세 벌이었고 PDF 는 아예 없었다.
   <c>ISCPrintable</c> 하나만 채우면 그 셋이 <b>같은 코드</b>에서 나온다:
-    · 인쇄     — TSCPrintJob → ID2D1PrintControl(벡터, XPS)
-    · 미리보기 — TSCPrintPreviewForm → TSCD2DBitmapCanvas
-    · PDF      — TSCPrintExport → SCPdfVectorCanvas(벡터)
-  주의: 좌표는 <b>96DPI 논리 단위</b>다(TSCPrintPageInfo). 화면 DPI·확대 배율은 여기 오지 않는다 —
+    · 인쇄     — TPrintJob → ID2D1PrintControl(벡터, XPS)
+    · 미리보기 — TPrintPreviewForm → TD2DBitmapCanvas
+    · PDF      — TPrintExport → SCPdfVectorCanvas(벡터)
+  주의: 좌표는 <b>96DPI 논리 단위</b>다(TPrintPageInfo). 화면 DPI·확대 배율은 여기 오지 않는다 —
     그것을 섞으면 종이가 화면 배율을 따라 커진다. }
 
-function TCustomTextEditor.PreparePrint(const APage: TSCPrintPageInfo): Integer;
+function TCustomTextEditor.PreparePrint(const APage: TPrintPageInfo): Integer;
 begin
   Result := 0;
 
@@ -22277,7 +22277,7 @@ begin
   end;
 end;
 
-procedure TCustomTextEditor.PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+procedure TCustomTextEditor.PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 begin
   if (FPrintRowsPerPage <= 0) or (FLines = nil) then
   begin
@@ -22360,11 +22360,11 @@ function TCustomTextEditor.Print(const ATitle: string): Integer;
 begin
   FPrintTitle := ATitle;
 
-  var LOptions := TSCPrintOptions.Default;
+  var LOptions := TPrintOptions.Default;
 
   LOptions.Title := ATitle;
 
-  Result := TSCPrintJob.Print(Self as ISCPrintable, LOptions);
+  Result := TPrintJob.Print(Self as ISCPrintable, LOptions);
 end;
 
 procedure TCustomTextEditor.PrintPreview(const ATitle: string);
@@ -22372,7 +22372,7 @@ begin
   FPrintTitle := ATitle;
 
   { 주의: 미리보기 창이 인쇄·PDF 내보내기까지 갖고 있다 — 여기서 또 만들 것이 없다. }
-  TSCPrintPreviewForm.Execute(Self as ISCPrintable, ATitle);
+  TPrintPreviewForm.Execute(Self as ISCPrintable, ATitle);
 end;
 
 procedure  TCustomTextEditor.PaintProgressBar;

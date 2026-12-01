@@ -7,8 +7,8 @@ uses
 
 const
   { 주의: <c>soAutoHide</c> 를 기본에서 뺀다 — 에디터·메모는 내용이 넘치는 한
-    <b>항상 보이는</b> 것이 이 저장소의 규약이다(<c>TSCScrollController</c> 의
-    "AutoHide=False 면 … 에디터/메모" 주석, <c>TSCMemo</c> 동작).
+    <b>항상 보이는</b> 것이 이 저장소의 규약이다(<c>TScrollController</c> 의
+    "AutoHide=False 면 … 에디터/메모" 주석, <c>TMemo</c> 동작).
     켜 두었더니 읽기 전용이라 포커스를 받지 않는 뷰(갤러리 소스 탭)에서
     내용이 넘쳐도 바가 나타나지 않았다 — 가로 바는 맨 아래라 우연히 지나갈 일조차 없다.
     오버레이로 두고 싶으면 호스트가 <c>Scroll.Options</c> 에 다시 넣으면 된다. }

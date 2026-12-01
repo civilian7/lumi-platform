@@ -9,7 +9,7 @@
 ///     <item>띄우면 <b>부모</b>(놓인 자리)를 어둡게 덮고 가운데에 뜬다. 부모의 다른 컨트롤은 입력을 받지 않는다 — 폼에 놓으면
 ///       폼 전체, 워크스페이스의 화면 하나에 놓으면 그 화면만 막고 다른 탭은 그대로 쓴다.</item>
 ///     <item>Esc 는 취소(안에 Cancel 단추가 있으면 그것이 먼저). Enter 는 안의 Default 단추.</item>
-///     <item>안의 <c>TSCButton</c>·<c>TSCDialogFooter</c> 단추의 <c>ModalResult</c> 는 폼이 아니라 이 대화상자가 받는다
+///     <item>안의 <c>TSCButton</c>·<c>TDialogFooter</c> 단추의 <c>ModalResult</c> 는 폼이 아니라 이 대화상자가 받는다
 ///       (<see cref="ISCModalScope"/>).</item>
 ///   </list>
 ///   <c>ShowModal</c> 은 결과가 날 때까지 기다린다(메시지는 계속 돈다). 기다리지 않으려면 <c>Open(콜백)</c>.
@@ -39,11 +39,11 @@ uses
 
 type
   /// <summary>닫기 전에 묻는다. <c>ACanClose := False</c> 면 닫지 않고 그대로 둔다.</summary>
-  TSCInlineDialogCloseQuery = procedure(Sender: TObject; AResult: TModalResult; var ACanClose: Boolean) of object;
+  TInlineDialogCloseQuery = procedure(Sender: TObject; AResult: TModalResult; var ACanClose: Boolean) of object;
 
   /// <summary>폼 안 대화상자. 그리는 법은 패널과 같고, 띄우는 법은 대화상자와 같다.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCInlineDialog = class(TSCPanel, ISCModalScope)
+  TInlineDialog = class(TSCPanel, ISCModalScope)
   strict private
     FBackdrop: TCustomControl;
     FModalResult: TModalResult;
@@ -54,7 +54,7 @@ type
     FDisabled: TList<TControl>;
     FPrevFocus: TWinControl;
     FBackdropOpacity: Byte;
-    FOnCloseQuery: TSCInlineDialogCloseQuery;
+    FOnCloseQuery: TInlineDialogCloseQuery;
     FOnOpen: TNotifyEvent;
     FOnClose: TNotifyEvent;
     procedure SetModalResult(AValue: TModalResult);
@@ -86,7 +86,7 @@ type
     /// <summary>덮개의 어두운 정도(0~255).</summary>
     property BackdropOpacity: Byte read FBackdropOpacity write FBackdropOpacity default 96;
     /// <summary>닫기 전에 묻는다.</summary>
-    property OnCloseQuery: TSCInlineDialogCloseQuery read FOnCloseQuery write FOnCloseQuery;
+    property OnCloseQuery: TInlineDialogCloseQuery read FOnCloseQuery write FOnCloseQuery;
     /// <summary>띄운 뒤.</summary>
     property OnOpen: TNotifyEvent read FOnOpen write FOnOpen;
     /// <summary>닫은 뒤.</summary>
@@ -106,7 +106,7 @@ function PrintWindow(AHwnd: HWND; ADC: HDC; AFlags: UINT): BOOL; stdcall; extern
 
 type
   { 부모를 찍은 그림을 어둡게 그려 덮는다 — 부모의 다른 컨트롤을 가리고 클릭을 받는다. }
-  TSCInlineBackdrop = class(TCustomControl)
+  TInlineBackdrop = class(TCustomControl)
   strict private
     FShot: TBitmap;
     FDim: TColor;
@@ -120,14 +120,14 @@ type
     procedure Capture(AHost: TWinControl; AOpacity: Byte);
   end;
 
-{$REGION 'TSCInlineBackdrop'}
-destructor TSCInlineBackdrop.Destroy;
+{$REGION 'TInlineBackdrop'}
+destructor TInlineBackdrop.Destroy;
 begin
   FShot.Free;
   inherited;
 end;
 
-procedure TSCInlineBackdrop.Capture(AHost: TWinControl; AOpacity: Byte);
+procedure TInlineBackdrop.Capture(AHost: TWinControl; AOpacity: Byte);
 begin
   FreeAndNil(FShot);
   var LW := AHost.ClientWidth;
@@ -162,12 +162,12 @@ begin
   end;
 end;
 
-procedure TSCInlineBackdrop.WMEraseBkgnd(var Message: TWMEraseBkgnd);
+procedure TInlineBackdrop.WMEraseBkgnd(var Message: TWMEraseBkgnd);
 begin
   Message.Result := 1;
 end;
 
-procedure TSCInlineBackdrop.Paint;
+procedure TInlineBackdrop.Paint;
 begin
   Canvas.Brush.Color := FDim;
   if Assigned(FShot) then
@@ -183,7 +183,7 @@ begin
   end;
 end;
 
-procedure TSCInlineBackdrop.Resize;
+procedure TInlineBackdrop.Resize;
 begin
   inherited;
   if Assigned(OnResized) then
@@ -193,15 +193,15 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCInlineDialog'}
-constructor TSCInlineDialog.Create(AOwner: TComponent);
+{$REGION 'TInlineDialog'}
+constructor TInlineDialog.Create(AOwner: TComponent);
 begin
   inherited;
   FBackdropOpacity := 96;
   FDisabled := TList<TControl>.Create;
 end;
 
-destructor TSCInlineDialog.Destroy;
+destructor TInlineDialog.Destroy;
 begin
   { 기다리는 ShowModal 에게 알린다 — 이 객체의 필드를 더 읽지 않게. }
   if Assigned(FAlive) then
@@ -223,7 +223,7 @@ begin
   inherited;
 end;
 
-procedure TSCInlineDialog.Loaded;
+procedure TInlineDialog.Loaded;
 begin
   inherited;
   { 실행하면 숨은 채로 시작한다 — 디자이너에서는 패널처럼 보인다. }
@@ -233,7 +233,7 @@ begin
   end;
 end;
 
-procedure TSCInlineDialog.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TInlineDialog.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
   if AOperation <> opRemove then
@@ -257,7 +257,7 @@ begin
   end;
 end;
 
-procedure TSCInlineDialog.Recenter;
+procedure TInlineDialog.Recenter;
 begin
   if not Assigned(Parent) then
   begin
@@ -267,12 +267,12 @@ begin
   SetBounds((Parent.ClientWidth - Width) div 2, (Parent.ClientHeight - Height) div 2, Width, Height);
 end;
 
-procedure TSCInlineDialog.BackdropResized(Sender: TObject);
+procedure TInlineDialog.BackdropResized(Sender: TObject);
 begin
   Recenter;
 end;
 
-procedure TSCInlineDialog.DoOpen;
+procedure TInlineDialog.DoOpen;
 begin
   var LHost := Parent;
   if not Assigned(LHost) then
@@ -290,7 +290,7 @@ begin
 
   { 덮개 — 부모를 찍어 두고 덮는다. 찍는 동안 이 대화상자는 숨어 있다. }
   Visible := False;
-  var LBackdrop := TSCInlineBackdrop.Create(Self);
+  var LBackdrop := TInlineBackdrop.Create(Self);
   LBackdrop.Parent := LHost;
   LBackdrop.SetBounds(0, 0, LHost.ClientWidth, LHost.ClientHeight);
   LBackdrop.Anchors := [akLeft, akTop, akRight, akBottom];
@@ -335,7 +335,7 @@ begin
 end;
 
 { 결과가 있으면 닫는다. 막혔으면 결과를 지우고 False. }
-function TSCInlineDialog.TryFinish: Boolean;
+function TInlineDialog.TryFinish: Boolean;
 begin
   Result := False;
   if not FOpen or (FModalResult = mrNone) then
@@ -388,7 +388,7 @@ begin
   Result := True;
 end;
 
-function TSCInlineDialog.ShowModal: TModalResult;
+function TInlineDialog.ShowModal: TModalResult;
 begin
   if FOpen then
   begin
@@ -424,7 +424,7 @@ begin
   end;
 end;
 
-procedure TSCInlineDialog.Open(const AOnClose: TProc<TModalResult>);
+procedure TInlineDialog.Open(const AOnClose: TProc<TModalResult>);
 begin
   if FOpen then
   begin
@@ -436,12 +436,12 @@ begin
   DoOpen;
 end;
 
-procedure TSCInlineDialog.Close(AResult: TModalResult);
+procedure TInlineDialog.Close(AResult: TModalResult);
 begin
   SetModalResult(AResult);
 end;
 
-procedure TSCInlineDialog.SetModalResult(AValue: TModalResult);
+procedure TInlineDialog.SetModalResult(AValue: TModalResult);
 begin
   FModalResult := AValue;
   { 기다리지 않는 쪽은 한 박자 뒤에 닫는다 — 단추 핸들러가 끝난 뒤에야 「검증 후 거부(mrNone)」가 반영된다.
@@ -454,17 +454,17 @@ begin
   end;
 end;
 
-procedure TSCInlineDialog.SetScopeModalResult(AValue: TModalResult);
+procedure TInlineDialog.SetScopeModalResult(AValue: TModalResult);
 begin
   SetModalResult(AValue);
 end;
 
-procedure TSCInlineDialog.WMSCCloseCheck(var Message: TMessage);
+procedure TInlineDialog.WMSCCloseCheck(var Message: TMessage);
 begin
   TryFinish;
 end;
 
-procedure TSCInlineDialog.CMDialogKey(var Message: TCMDialogKey);
+procedure TInlineDialog.CMDialogKey(var Message: TCMDialogKey);
 begin
   inherited;
   { 안에 Cancel 단추가 없으면 Esc 는 취소다. }

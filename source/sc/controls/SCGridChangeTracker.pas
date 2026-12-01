@@ -20,7 +20,7 @@ type
   );
 
   /// <summary>변경된 셀 정보</summary>
-  TSCCellChange = record
+  TCellChange = record
     Col: Integer;
     Row: Integer;
     OldValue: string;
@@ -40,9 +40,9 @@ type
   /// <summary>
   ///   변경 추적기. 편집 모드에서 셀/행 변경 이력을 관리합니다.
   /// </summary>
-  TSCChangeTracker = class
+  TChangeTracker = class
   private
-    FChanges: TDictionary<Int64, TSCCellChange>;
+    FChanges: TDictionary<Int64, TCellChange>;
     FModifiedRows: TDictionary<Integer, Integer>;
     FRowStates: TDictionary<Integer, TSCRowState>;
 
@@ -69,7 +69,7 @@ type
     /// <summary>지정한 행의 상태를 삭제(rsDeleted)로 기록한다.</summary>
     procedure TrackRowDeleted(ARow: Integer);
     /// <summary>지정한 셀의 변경 기록이 있으면 AChange에 담고 True를 반환한다.</summary>
-    function  GetCellChange(ACol, ARow: Integer; out AChange: TSCCellChange): Boolean;
+    function  GetCellChange(ACol, ARow: Integer; out AChange: TCellChange): Boolean;
     /// <summary>지정한 행의 삽입 또는 삭제 상태를 반환하며, 기록이 없으면 rsNormal을 반환한다.</summary>
     function  GetRowState(ARow: Integer): TSCRowState;
     /// <summary>셀 값 변경이나 행 삽입·삭제 기록이 하나라도 있으면 True를 반환한다.</summary>
@@ -79,7 +79,7 @@ type
     /// <summary>지정한 행에 값 변경이 기록된 셀이 하나라도 있으면 True를 반환한다.</summary>
     function  IsRowModified(ARow: Integer): Boolean;
     /// <summary>기록된 모든 셀 값 변경을 배열로 반환한다.</summary>
-    function  GetAllChanges: TArray<TSCCellChange>;
+    function  GetAllChanges: TArray<TCellChange>;
     /// <summary>삭제 상태로 기록된 행 번호를 오름차순 배열로 반환한다.</summary>
     function  GetDeletedRows: TArray<Integer>;
     /// <summary>삽입 상태로 기록된 행 번호를 오름차순 배열로 반환한다.</summary>
@@ -127,16 +127,16 @@ type
 
 implementation
 
-constructor TSCChangeTracker.Create;
+constructor TChangeTracker.Create;
 begin
   inherited;
 
-  FChanges := TDictionary<Int64, TSCCellChange>.Create;
+  FChanges := TDictionary<Int64, TCellChange>.Create;
   FModifiedRows := TDictionary<Integer, Integer>.Create;
   FRowStates := TDictionary<Integer, TSCRowState>.Create;
 end;
 
-destructor TSCChangeTracker.Destroy;
+destructor TChangeTracker.Destroy;
 begin
   FChanges.Free;
   FModifiedRows.Free;
@@ -159,7 +159,7 @@ begin
     Result := ACol;
 end;
 
-procedure TSCChangeTracker.MoveRow(AFromRow, AToRow: Integer);
+procedure TChangeTracker.MoveRow(AFromRow, AToRow: Integer);
 begin
   if AFromRow = AToRow then
   begin
@@ -200,7 +200,7 @@ begin
   end;
 end;
 
-procedure TSCChangeTracker.RemoveColumn(ACol: Integer);
+procedure TChangeTracker.RemoveColumn(ACol: Integer);
 begin
   if FChanges.Count = 0 then
   begin
@@ -233,7 +233,7 @@ begin
   end;
 end;
 
-procedure TSCChangeTracker.MoveColumn(AFromIndex, AToIndex: Integer);
+procedure TChangeTracker.MoveColumn(AFromIndex, AToIndex: Integer);
 begin
   if (AFromIndex = AToIndex) or (FChanges.Count = 0) then
   begin
@@ -251,29 +251,29 @@ begin
   end;
 end;
 
-function TSCChangeTracker.CellKey(ACol, ARow: Integer): Int64;
+function TChangeTracker.CellKey(ACol, ARow: Integer): Int64;
 begin
   Result := (Int64(ARow) shl 32) or Int64(Cardinal(ACol));
 end;
 
-procedure TSCChangeTracker.Clear;
+procedure TChangeTracker.Clear;
 begin
   FChanges.Clear;
   FModifiedRows.Clear;
   FRowStates.Clear;
 end;
 
-function TSCChangeTracker.GetAllChanges: TArray<TSCCellChange>;
+function TChangeTracker.GetAllChanges: TArray<TCellChange>;
 begin
   Result := FChanges.Values.ToArray;
 end;
 
-function TSCChangeTracker.GetCellChange(ACol, ARow: Integer; out AChange: TSCCellChange): Boolean;
+function TChangeTracker.GetCellChange(ACol, ARow: Integer; out AChange: TCellChange): Boolean;
 begin
   Result := FChanges.TryGetValue(CellKey(ACol, ARow), AChange);
 end;
 
-function TSCChangeTracker.GetDeletedRows: TArray<Integer>;
+function TChangeTracker.GetDeletedRows: TArray<Integer>;
 begin
   var LList := TList<Integer>.Create;
   try
@@ -290,7 +290,7 @@ begin
   end;
 end;
 
-function TSCChangeTracker.GetInsertedRows: TArray<Integer>;
+function TChangeTracker.GetInsertedRows: TArray<Integer>;
 begin
   var LList := TList<Integer>.Create;
   try
@@ -307,28 +307,28 @@ begin
   end;
 end;
 
-function TSCChangeTracker.GetRowState(ARow: Integer): TSCRowState;
+function TChangeTracker.GetRowState(ARow: Integer): TSCRowState;
 begin
   if not FRowStates.TryGetValue(ARow, Result) then
     Result := rsNormal;
 end;
 
-function TSCChangeTracker.HasChanges: Boolean;
+function TChangeTracker.HasChanges: Boolean;
 begin
   Result := (FChanges.Count > 0) or (FRowStates.Count > 0);
 end;
 
-function TSCChangeTracker.IsCellModified(ACol, ARow: Integer): Boolean;
+function TChangeTracker.IsCellModified(ACol, ARow: Integer): Boolean;
 begin
   Result := FChanges.ContainsKey(CellKey(ACol, ARow));
 end;
 
-function TSCChangeTracker.IsRowModified(ARow: Integer): Boolean;
+function TChangeTracker.IsRowModified(ARow: Integer): Boolean;
 begin
   Result := FModifiedRows.ContainsKey(ARow);
 end;
 
-procedure TSCChangeTracker.RevertCell(ACol, ARow: Integer);
+procedure TChangeTracker.RevertCell(ACol, ARow: Integer);
 begin
   if FChanges.ContainsKey(CellKey(ACol, ARow)) then
   begin
@@ -343,14 +343,14 @@ begin
   end;
 end;
 
-procedure TSCChangeTracker.ShiftRows(AFromRow, ADelta: Integer);
+procedure TChangeTracker.ShiftRows(AFromRow, ADelta: Integer);
 begin
   if ADelta = 0 then
     Exit;
 
   { FChanges — Row >= AFromRow 인 셀변경의 Row 를 ADelta 이동하며 재키잉.
     단조 시프트라 키 충돌 없음(삭제 방향은 호출 전 DropRow 로 대상 행을 비워 충돌 방지). }
-  var LNewChanges := TDictionary<Int64, TSCCellChange>.Create;
+  var LNewChanges := TDictionary<Int64, TCellChange>.Create;
   try
     for var LPair in FChanges do
     begin
@@ -405,7 +405,7 @@ begin
   end;
 end;
 
-procedure TSCChangeTracker.DropRow(ARow: Integer);
+procedure TChangeTracker.DropRow(ARow: Integer);
 begin
   { 해당 행의 셀변경 전부 제거 후 상태·수정카운트 제거. }
   var LKeys := TList<Int64>.Create;
@@ -426,7 +426,7 @@ begin
   FModifiedRows.Remove(ARow);
 end;
 
-procedure TSCChangeTracker.DropRows(const ASortedRows: TArray<Integer>);
+procedure TChangeTracker.DropRows(const ASortedRows: TArray<Integer>);
 
   // 지워지면 -1, 아니면 새 행 번호. 아래쪽 삭제 수는 이진 탐색으로 센다.
   function NewRow(ARow: Integer): Integer;
@@ -460,7 +460,7 @@ begin
     Exit;
   end;
 
-  var LNewChanges := TDictionary<Int64, TSCCellChange>.Create;
+  var LNewChanges := TDictionary<Int64, TCellChange>.Create;
   try
     for var LPair in FChanges do
     begin
@@ -519,7 +519,7 @@ begin
   end;
 end;
 
-procedure TSCChangeTracker.InsertRows(const ASortedRows: TArray<Integer>);
+procedure TChangeTracker.InsertRows(const ASortedRows: TArray<Integer>);
 
   // 옛 행 번호 → 새 번호. i 번째 삽입 앞에 있던 옛 행 수(ASortedRows[i] - i)가 ARow 이하인 삽입 수만큼 민다.
   function NewRow(ARow: Integer): Integer;
@@ -548,7 +548,7 @@ begin
     Exit;
   end;
 
-  var LNewChanges := TDictionary<Int64, TSCCellChange>.Create;
+  var LNewChanges := TDictionary<Int64, TCellChange>.Create;
   try
     for var LPair in FChanges do
     begin
@@ -593,7 +593,7 @@ begin
   end;
 end;
 
-procedure TSCChangeTracker.DropRowsFrom(AFromRow: Integer);
+procedure TChangeTracker.DropRowsFrom(AFromRow: Integer);
 begin
   { AFromRow 이상 행의 셀변경/상태/수정카운트를 각 딕셔너리 1회 순회로 제거(대량 축소 O(n) 유지). }
   var LKeys := TList<Int64>.Create;
@@ -639,16 +639,16 @@ begin
   end;
 end;
 
-procedure TSCChangeTracker.ClearRowState(ARow: Integer);
+procedure TChangeTracker.ClearRowState(ARow: Integer);
 begin
   FRowStates.Remove(ARow);
 end;
 
-procedure TSCChangeTracker.TrackCellChange(ACol, ARow: Integer; const AOldValue, ANewValue: string);
+procedure TChangeTracker.TrackCellChange(ACol, ARow: Integer; const AOldValue, ANewValue: string);
 var
   LKey: Int64;
-  LChange: TSCCellChange;
-  LExisting: TSCCellChange;
+  LChange: TCellChange;
+  LExisting: TCellChange;
 begin
   LKey := CellKey(ACol, ARow);
 
@@ -694,10 +694,10 @@ begin
   end;
 end;
 
-procedure TSCChangeTracker.TrackCellTouched(ACol, ARow: Integer; const AOldValue, ANewValue: string);
+procedure TChangeTracker.TrackCellTouched(ACol, ARow: Integer; const AOldValue, ANewValue: string);
 begin
   var LKey := CellKey(ACol, ARow);
-  var LChange: TSCCellChange;
+  var LChange: TCellChange;
 
   // 이미 적힌 변경이면 처음의 옛 값을 지키고 새 값만 바꾼다. 「원래대로 돌아갔다」는 판정은 하지 않는다.
   if FChanges.TryGetValue(LKey, LChange) then
@@ -719,12 +719,12 @@ begin
   FModifiedRows.AddOrSetValue(ARow, LPrev + 1);
 end;
 
-procedure TSCChangeTracker.TrackRowDeleted(ARow: Integer);
+procedure TChangeTracker.TrackRowDeleted(ARow: Integer);
 begin
   FRowStates.AddOrSetValue(ARow, rsDeleted);
 end;
 
-procedure TSCChangeTracker.TrackRowInserted(ARow: Integer);
+procedure TChangeTracker.TrackRowInserted(ARow: Integer);
 begin
   FRowStates.AddOrSetValue(ARow, rsInserted);
 end;

@@ -25,7 +25,7 @@ type
   ///   <c>TDataSet</c> 의 내용을 자체 버퍼로 한 번 복사해 랜덤 액세스를 제공한다.
   ///   데이터셋 커서를 계속 붙들지 않으므로 복사 이후 원본이 닫히거나 이동해도 안전하다.
   /// </summary>
-  TSCPivotDataSetSource = class(TInterfacedObject, ISCPivotDataSource)
+  TPivotDataSetSource = class(TInterfacedObject, ISCPivotDataSource)
   private
     FFields: TArray<TSCPivotSourceField>;
     FRows: TList<TArray<Variant>>;
@@ -119,8 +119,8 @@ begin
   Result := AField.Value;
 end;
 
-{$REGION 'TSCPivotDataSetSource'}
-constructor TSCPivotDataSetSource.Create(ADataSet: TDataSet);
+{$REGION 'TPivotDataSetSource'}
+constructor TPivotDataSetSource.Create(ADataSet: TDataSet);
 begin
   inherited Create;
 
@@ -138,14 +138,14 @@ begin
   LoadFrom(ADataSet);
 end;
 
-destructor TSCPivotDataSetSource.Destroy;
+destructor TPivotDataSetSource.Destroy;
 begin
   FreeAndNil(FRows);
 
   inherited Destroy;
 end;
 
-function TSCPivotDataSetSource.Field(AIndex: Integer): TSCPivotSourceField;
+function TPivotDataSetSource.Field(AIndex: Integer): TSCPivotSourceField;
 begin
   if (AIndex < 0) or (AIndex >= Length(FFields)) then
   begin
@@ -156,12 +156,12 @@ begin
   Result := FFields[AIndex];
 end;
 
-function TSCPivotDataSetSource.FieldCount: Integer;
+function TPivotDataSetSource.FieldCount: Integer;
 begin
   Result := Length(FFields);
 end;
 
-function TSCPivotDataSetSource.GetValue(ARow, AField: Integer): Variant;
+function TPivotDataSetSource.GetValue(ARow, AField: Integer): Variant;
 begin
   if (ARow < 0) or (ARow >= FRows.Count) then
   begin
@@ -178,7 +178,7 @@ begin
   Result := FRows[ARow][AField];
 end;
 
-function TSCPivotDataSetSource.IndexOfField(const AName: string): Integer;
+function TPivotDataSetSource.IndexOfField(const AName: string): Integer;
 begin
   for var I := 0 to High(FFields) do
   begin
@@ -192,7 +192,7 @@ begin
   Result := -1;
 end;
 
-procedure TSCPivotDataSetSource.LoadFrom(ADataSet: TDataSet);
+procedure TPivotDataSetSource.LoadFrom(ADataSet: TDataSet);
 begin
   SetLength(FFields, ADataSet.FieldCount);
   for var I := 0 to ADataSet.FieldCount - 1 do
@@ -253,7 +253,7 @@ begin
   end;
 end;
 
-function TSCPivotDataSetSource.RowCount: Integer;
+function TPivotDataSetSource.RowCount: Integer;
 begin
   Result := FRows.Count;
 end;

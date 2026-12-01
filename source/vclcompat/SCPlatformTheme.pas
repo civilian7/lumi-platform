@@ -1,4 +1,4 @@
-unit SCPlatformTheme;
+﻿unit SCPlatformTheme;
 
 { SC's theme follows the platform's style sheets.
 
@@ -35,6 +35,9 @@ implementation
 
 uses
   SysUtils, Classes, System.UITypes, UI.Styles, SCTheme, SCStyle;
+
+{ SCStyleTypeNames: generated from SC's sources (tools\screname\styletypes.py) }
+{$I SCStyleTypes.inc}
 
 type
   TTokenSource = record
@@ -88,7 +91,7 @@ procedure ApplyPlatformTheme;
 begin
   if not SCFollowPlatformTheme then
     Exit;
-  var Manager := TSCThemeManager.Instance;
+  var Manager := TThemeManager.Instance;
   if Manager = nil then
     Exit;
   { an SC program calls InitTheme at start; on the platform this is that start }
@@ -135,7 +138,7 @@ begin
     if Rules <> GLastRules then
     begin
       GLastRules := Rules;
-      TSCStyleManager.Instance.LoadFromText(Rules);
+      TStyleManager.Instance.LoadFromText(Rules);
     end;
     Manager.NotifyChanged;
   finally
@@ -145,6 +148,8 @@ begin
 initialization
   { SC types in the application's CSS are SCStyle's: the build check leaves them to it }
   RegisterForeignStyleTypes('SC');
+  { and by name: with 'SC' dropped from most names (TBevel) a prefix no longer tells them apart }
+  RegisterForeignStyleTypeNames('SC', SCStyleTypeNames);
   AddStyleListener(ApplyPlatformTheme);
   ApplyPlatformTheme;
 

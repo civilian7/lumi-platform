@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   업무 화면 패키지 관리자(<c>TSCPackageManager</c>)를 <c>TSCFormManager</c> 에 잇는 어댑터 — 열린 폼 수를 인스턴스로 세고,
+///   업무 화면 패키지 관리자(<c>TSCPackageManager</c>)를 <c>TFormManager</c> 에 잇는 어댑터 — 열린 폼 수를 인스턴스로 세고,
 ///   싣기·내리기를 폼 관리자에 맡긴다.
 /// </summary>
 /// <remarks>
@@ -21,31 +21,31 @@ uses
 {$ENDREGION}
 
 type
-  /// <summary><c>TSCFormManager</c> 위의 인스턴스 계수기·싣개.</summary>
+  /// <summary><c>TFormManager</c> 위의 인스턴스 계수기·싣개.</summary>
   TSCFormManagerPackageHost = class(TInterfacedObject, ISCPackageInstanceCounter, ISCPackageLoader)
   strict private
-    FManager: TSCFormManager;
-    function  Manager: TSCFormManager;
+    FManager: TFormManager;
+    function  Manager: TFormManager;
   public
-    /// <summary>어댑터를 만든다. <c>AManager</c> 가 nil 이면 <c>TSCFormManager.Instance</c>.</summary>
-    constructor Create(AManager: TSCFormManager = nil);
+    /// <summary>어댑터를 만든다. <c>AManager</c> 가 nil 이면 <c>TFormManager.Instance</c>.</summary>
+    constructor Create(AManager: TFormManager = nil);
     /// <summary>그 패키지가 만든 살아 있는 폼 수 + 점유 수.</summary>
     function  InstanceCount(const APackageId: string): Integer;
     /// <summary>폼 관리자가 실었는가.</summary>
     function  IsLoaded(const APackageId: string): Boolean;
     /// <summary>실린 모듈 핸들.</summary>
     function  ModuleOf(const APackageId: string): HMODULE;
-    /// <summary><c>TSCFormManager.LoadFrom</c>.</summary>
+    /// <summary><c>TFormManager.LoadFrom</c>.</summary>
     function  Load(const APackageId, AFileName: string; out AError: string): Boolean;
-    /// <summary><c>TSCFormManager.UnloadNow</c> — 폼이나 점유가 남았으면 False.</summary>
+    /// <summary><c>TFormManager.UnloadNow</c> — 폼이나 점유가 남았으면 False.</summary>
     function  Unload(const APackageId: string; out AError: string): Boolean;
     /// <summary>
     ///   관리자의 싣개·계수기를 이 어댑터로 바꾸고, 폼 관리자의 <c>OnResolvePath</c> 를 설치본 경로(네트워크 없음)로 건다.
     /// </summary>
     /// <remarks>주의: 관리자를 풀기 전에 <c>Uninstall</c> 을 부른다 — 폼 관리자의 경로 훅이 관리자를 가리킨다.</remarks>
-    class procedure Install(APackages: TSCPackageManager; AManager: TSCFormManager = nil); static;
+    class procedure Install(APackages: TSCPackageManager; AManager: TFormManager = nil); static;
     /// <summary><c>Install</c> 이 건 경로 훅을 푼다.</summary>
-    class procedure Uninstall(AManager: TSCFormManager = nil); static;
+    class procedure Uninstall(AManager: TFormManager = nil); static;
   end;
 
 resourcestring
@@ -58,18 +58,18 @@ uses
   SCLang;
 {$ENDREGION}
 
-constructor TSCFormManagerPackageHost.Create(AManager: TSCFormManager);
+constructor TSCFormManagerPackageHost.Create(AManager: TFormManager);
 begin
   inherited Create;
   FManager := AManager;
 end;
 
-function TSCFormManagerPackageHost.Manager: TSCFormManager;
+function TSCFormManagerPackageHost.Manager: TFormManager;
 begin
   if FManager <> nil then
     Result := FManager
   else
-    Result := TSCFormManager.Instance;
+    Result := TFormManager.Instance;
 end;
 
 function TSCFormManagerPackageHost.InstanceCount(const APackageId: string): Integer;
@@ -122,7 +122,7 @@ begin
   end;
 end;
 
-class procedure TSCFormManagerPackageHost.Install(APackages: TSCPackageManager; AManager: TSCFormManager);
+class procedure TSCFormManagerPackageHost.Install(APackages: TSCPackageManager; AManager: TFormManager);
 var
   LPackages: TSCPackageManager;
 begin
@@ -131,7 +131,7 @@ begin
   APackages.InstanceCounter := LHost;
   var LTarget := AManager;
   if LTarget = nil then
-    LTarget := TSCFormManager.Instance;
+    LTarget := TFormManager.Instance;
   LPackages := APackages;
   LTarget.OnResolvePath :=
     function(APackageName: string): string
@@ -140,11 +140,11 @@ begin
     end;
 end;
 
-class procedure TSCFormManagerPackageHost.Uninstall(AManager: TSCFormManager);
+class procedure TSCFormManagerPackageHost.Uninstall(AManager: TFormManager);
 begin
   var LTarget := AManager;
   if LTarget = nil then
-    LTarget := TSCFormManager.InstanceIfAny;
+    LTarget := TFormManager.InstanceIfAny;
   if LTarget <> nil then
     LTarget.OnResolvePath := nil;
 end;

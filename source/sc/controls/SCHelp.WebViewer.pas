@@ -1,12 +1,12 @@
 ﻿/// <summary>
-///   조각 도움말(<c>TSCHelpMode</c>)의 본문을 <b>WebView2</b>(<c>TSCMarkdownViewer</c>)로
-///   그리는 표시기. <see cref="TSCHelpWebViewer.Install"/> 로 갈아 끼웁니다.
+///   조각 도움말(<c>THelpMode</c>)의 본문을 <b>WebView2</b>(<c>TMarkdownViewer</c>)로
+///   그리는 표시기. <see cref="THelpWebViewer.Install"/> 로 갈아 끼웁니다.
 /// </summary>
 /// <remarks>
 ///   <para>주의: <b>왜 별도 유닛인가</b>: <c>SCHelp</c> 는 <c>FBControls</c> 에 있고
 ///   <c>SCMarkdownViewer</c>·<c>SCWebView</c> 는 <c>FBControls.Widgets</c> 에 있다.
 ///   Widgets 가 Controls 를 <c>requires</c> 하므로 <c>SCHelp</c> 가 뷰어를 직접 쓰면
-///   <b>순환 의존</b>이 된다. 그래서 <c>TSCHelpMode.OnShow</c> 훅에 얹는다.</para>
+///   <b>순환 의존</b>이 된다. 그래서 <c>THelpMode.OnShow</c> 훅에 얹는다.</para>
 ///   <para>주의: <b>기본값을 바꾸지 않는다</b> — 부르지 않으면 기본 D2D 표시기가 그대로다.
 ///   WebView2 런타임이 없으면 <see cref="Install"/> 가 <c>False</c> 를 돌려주고
 ///   역시 기본 표시기가 남는다.</para>
@@ -24,10 +24,10 @@ uses
 {$ENDREGION}
 
 type
-  /// <summary>도움말 본문 팝업(WebView2). 직접 만들지 말고 <see cref="TSCHelpWebViewer"/> 를 씁니다.</summary>
-  TSCHelpWebPopup = class(TForm)
+  /// <summary>도움말 본문 팝업(WebView2). 직접 만들지 말고 <see cref="THelpWebViewer"/> 를 씁니다.</summary>
+  THelpWebPopup = class(TForm)
   private
-    FViewer: TSCMarkdownViewer;
+    FViewer: TMarkdownViewer;
     procedure ViewerLinkClick(ASender: TObject; const AHref, AKind: string; ACtrl: Boolean);
   protected
     procedure CreateParams(var AParams: TCreateParams); override;
@@ -41,12 +41,12 @@ type
   end;
 
   /// <summary>WebView2 도움말 표시기.</summary>
-  TSCHelpWebViewer = class
+  THelpWebViewer = class
   strict private
     class var FInstalled: Boolean;
-    class var FPopup: TSCHelpWebPopup;
+    class var FPopup: THelpWebPopup;
     class destructor Destroy;
-    class function  EnsurePopup: TSCHelpWebPopup; static;
+    class function  EnsurePopup: THelpWebPopup; static;
     class procedure ShowHelp(AControl: TControl; const AText: string; const AScreenPos: TPoint); static;
   public
     /// <summary>
@@ -101,8 +101,8 @@ const
   HELPWV_OFFSET_Y  = 18;
 
 
-{$REGION 'TSCHelpWebPopup'}
-constructor TSCHelpWebPopup.CreatePopup;
+{$REGION 'THelpWebPopup'}
+constructor THelpWebPopup.CreatePopup;
 begin
   inherited CreateNew(nil);
 
@@ -120,7 +120,7 @@ begin
 
   Color := Theme('border');
 
-  FViewer := TSCMarkdownViewer.Create(Self);
+  FViewer := TMarkdownViewer.Create(Self);
   FViewer.Parent := Self;   // 주의: Parent 를 가장 먼저 — 그 전에 SetBounds 를 건드리면 EInvalidOperation
   FViewer.Align := alClient;
   FViewer.AlignWithMargins := True;
@@ -128,7 +128,7 @@ begin
   FViewer.OnLinkClick := ViewerLinkClick;
 end;
 
-procedure TSCHelpWebPopup.CreateParams(var AParams: TCreateParams);
+procedure THelpWebPopup.CreateParams(var AParams: TCreateParams);
 begin
   inherited;
 
@@ -137,7 +137,7 @@ begin
   AParams.ExStyle := AParams.ExStyle or WS_EX_TOOLWINDOW or WS_EX_NOACTIVATE;
 end;
 
-function TSCHelpWebPopup.IsReady: Boolean;
+function THelpWebPopup.IsReady: Boolean;
 begin
   Result := Assigned(FViewer) and FViewer.Ready;
 end;
@@ -176,7 +176,7 @@ begin
 end;
 
 { 「자세히 →」 링크. scmanual:03-내보내기#pdf 를 설명서 창으로 보낸다. }
-procedure TSCHelpWebPopup.ViewerLinkClick(ASender: TObject; const AHref, AKind: string; ACtrl: Boolean);
+procedure THelpWebPopup.ViewerLinkClick(ASender: TObject; const AHref, AKind: string; ACtrl: Boolean);
 begin
   if not AHref.StartsWith(SC_HELP_MANUAL_SCHEME, True) then
   begin
@@ -188,13 +188,13 @@ begin
   var LAnchor := SCHelpPercentDecode(Copy(AHref, Length(SC_HELP_MANUAL_SCHEME) + 1, MaxInt));
 
   { 주의: 여기서 팝업을 해제하지 않는다 — 지금 이 코드는 팝업 안의 뷰어가 부른 콜백이라,
-    되감기며 해제된 객체에 쓰게 된다(UAF). 닫기는 TSCHelpMode 에 맡기고(숨기기만 한다),
+    되감기며 해제된 객체에 쓰게 된다(UAF). 닫기는 THelpMode 에 맡기고(숨기기만 한다),
     설명서는 그 뒤에 연다. }
-  TSCHelpMode.CloseWindow;
-  TSCManual.Show(LAnchor);
+  THelpMode.CloseWindow;
+  TManual.Show(LAnchor);
 end;
 
-procedure TSCHelpWebPopup.ShowAt(const AText: string; const AScreenPos: TPoint);
+procedure THelpWebPopup.ShowAt(const AText: string; const AScreenPos: TPoint);
 begin
   var LMon := Screen.MonitorFromPoint(AScreenPos);
 
@@ -272,38 +272,38 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCHelpWebViewer'}
-class destructor TSCHelpWebViewer.Destroy;
+{$REGION 'THelpWebViewer'}
+class destructor THelpWebViewer.Destroy;
 begin
-  { 주의: TSCHelpMode 가 이 창을 가리키고 있을 수 있다 — 먼저 떼어 낸다. 안 떼면
+  { 주의: THelpMode 가 이 창을 가리키고 있을 수 있다 — 먼저 떼어 낸다. 안 떼면
     나중에 CloseWindow 가 해제된 창을 숨기려 한다. }
-  TSCHelpMode.CloseWindow;
+  THelpMode.CloseWindow;
   FreeAndNil(FPopup);
 end;
 
-class function TSCHelpWebViewer.EnsurePopup: TSCHelpWebPopup;
+class function THelpWebViewer.EnsurePopup: THelpWebPopup;
 begin
   if not Assigned(FPopup) then
   begin
-    FPopup := TSCHelpWebPopup.CreatePopup;
+    FPopup := THelpWebPopup.CreatePopup;
   end;
 
   Result := FPopup;
 end;
 
-class procedure TSCHelpWebViewer.ShowHelp(AControl: TControl; const AText: string;
+class procedure THelpWebViewer.ShowHelp(AControl: TControl; const AText: string;
   const AScreenPos: TPoint);
 begin
   var LPopup := EnsurePopup;
 
   { 주의: AOwned := False — 닫을 때 해제하지 않고 숨기기만 한다. 해제하면 Ctrl+F1 마다
     WebView2 컨트롤러를 다시 만들어 246ms 를 문다(설계 §8.1.1). }
-  TSCHelpMode.AttachWindow(LPopup, False);
+  THelpMode.AttachWindow(LPopup, False);
 
   LPopup.ShowAt(AText, AScreenPos);
 end;
 
-class function TSCHelpWebViewer.Install: Boolean;
+class function THelpWebViewer.Install: Boolean;
 begin
   if FInstalled then
   begin
@@ -312,18 +312,18 @@ begin
 
   { 주의: 런타임이 없으면 갈아 끼우지 않는다 — 갈아 끼우면 도움말이 아예 안 뜬다.
     종전 D2D 표시기는 의존이 없어 어디서나 뜬다. }
-  if not TSCWebView.IsRuntimeInstalled then
+  if not TWebView.IsRuntimeInstalled then
   begin
     Exit(False);
   end;
 
-  TSCHelpMode.OnShow := ShowHelp;
+  THelpMode.OnShow := ShowHelp;
   FInstalled := True;
 
   Result := True;
 end;
 
-class procedure TSCHelpWebViewer.Warmup;
+class procedure THelpWebViewer.Warmup;
 begin
   if not FInstalled then
   begin

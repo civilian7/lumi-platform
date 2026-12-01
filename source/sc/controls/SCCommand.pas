@@ -18,7 +18,7 @@ uses
   Vcl.Forms,
   Vcl.Menus,
   SCAsync,   { ISCCancellationToken · ISCAliveToken · TSCAsync.Run — 오래 걸리는 명령 }
-  SCEvents,  { TSCNotifyProc — 호출자를 받는 실행 본문 }
+  SCEvents,  { TNotifyProc — 호출자를 받는 실행 본문 }
   SCLang,
   SCLink,
   SCValue,   { ISCValue — 파라미터 있는 명령 }
@@ -27,11 +27,11 @@ uses
 
 type
   TSCCommand = class;
-  TSCCommandManager = class;
+  TCommandManager = class;
 
   /// <summary>명령이 해제되기 직전에 그 명령을 묶어 둔 쪽에 알리는 콜백.</summary>
   /// <remarks>받는 쪽은 들고 있던 명령 참조를 끊는다. 여기서 명령의 다른 멤버를 읽지 않는다.</remarks>
-  TSCCommandFreedEvent = procedure(ACommand: TSCCommand) of object;
+  TCommandFreedEvent = procedure(ACommand: TSCCommand) of object;
 
   /// <summary>
   ///   자기만의 명령 스코프를 갖는 컨테이너(주로 폼). 액션이 Owner 사슬을 거슬러 올라가며
@@ -41,20 +41,20 @@ type
   ///   주의: 스코프 규칙(설계서 열린 질문 4의 결정): <b>폼별 우선 → 전역 폴백</b>.
   ///   같은 이름이 양쪽에 있으면 폼별이 이긴다 — 화면이 앱 공통 명령을 자기 방식으로
   ///   덮어쓸 수 있어야 하기 때문이다. 폼별에 없으면 전역
-  ///   (<see cref="TSCCommandManager.Instance"/>)에서 찾는다.
+  ///   (<see cref="TCommandManager.Instance"/>)에서 찾는다.
   ///   <para>이 인터페이스를 여기(SCCommand)에 두는 이유는 순환 참조 방지다 —
   ///   SCForm 이 SCCommand 를 쓰므로 그 반대 방향 참조를 만들 수 없다.</para>
   /// </remarks>
   ISCCommandScope = interface
     ['{7B2A1C64-9E3D-4F58-8A11-5C0D2E7F4B93}']
     /// <summary>이 스코프가 보유한 명령 매니저.</summary>
-    function CommandScope: TSCCommandManager;
+    function CommandScope: TCommandManager;
   end;
 
   /// <summary>
   ///   명령 상태 갱신 콜백
   /// </summary>
-  TSCCommandUpdateProc = reference to procedure(ACmd: TSCCommand);
+  TCommandUpdateProc = reference to procedure(ACmd: TSCCommand);
 
   /// <summary>
   ///   오래 걸리는 명령의 본문. 워커 스레드에서 돈다.
@@ -68,7 +68,7 @@ type
   /// </remarks>
   /// <param name="AProgress">0..100 을 보고할 대상. <c>nil</c> 일 수 있다.</param>
   /// <param name="ACancelled">취소 여부를 묻는 함수.</param>
-  TSCCommandAsyncProc = reference to procedure(const AProgress: TProc<Integer>;
+  TCommandAsyncProc = reference to procedure(const AProgress: TProc<Integer>;
     const ACancelled: TFunc<Boolean>);
 
   /// <summary>
@@ -82,15 +82,15 @@ type
     FDescription: string;
     FDisabledHint: string;
     FEnabled: Boolean;
-    FFreeObservers: TList<TSCCommandFreedEvent>;   { 해제 통지 — 쓸 때 만든다 }
+    FFreeObservers: TList<TCommandFreedEvent>;   { 해제 통지 — 쓸 때 만든다 }
     FGroupIndex: Integer;
     FHint: string;
     FIconName: string;
-    FManager: TSCCommandManager;   { 등록된 매니저 — 라디오 그룹 형제를 찾는 데 쓴다 }
+    FManager: TCommandManager;   { 등록된 매니저 — 라디오 그룹 형제를 찾는 데 쓴다 }
     FDefaultShortcut: string;      { Add 가 받은 단축키 — 키맵에 없는 명령을 되돌릴 자리 }
     FHotkeyAllowed: Boolean;       { Add 의 ARegisterHotkey — 나중에 받은 키에도 단축키 액션을 만들지 }
     FName: string;
-    FShim: TObject;  { TSCActionShim — 키맵 변경 시 ShortCut 갱신 대상 }
+    FShim: TObject;  { TActionShim — 키맵 변경 시 ShortCut 갱신 대상 }
     FShortcut: string;
     FSecondaryShortcuts: string;
     FUseCount: Integer;
@@ -98,9 +98,9 @@ type
     FProgress: Integer;
     FCancelToken: ISCCancellationToken;
     FAlive: ISCAliveToken;   { 해제된 명령을 비동기 콜백이 건드리지 않게 하는 표식 }
-    FOnExecuteAsync: TSCCommandAsyncProc;
-    FOnAsyncDone: TSCCommandUpdateProc;
-    FOnProgress: TSCCommandUpdateProc;
+    FOnExecuteAsync: TCommandAsyncProc;
+    FOnAsyncDone: TCommandUpdateProc;
+    FOnProgress: TCommandUpdateProc;
     FLastUsed: TDateTime;
     FTag: NativeInt;
     FVisible: Boolean;
@@ -116,8 +116,8 @@ type
 
     FOnExecute: TProc;
     FOnExecuteParam: TProc<ISCValue>;
-    FOnExecuteSender: TSCNotifyProc;
-    FOnUpdate: TSCCommandUpdateProc;
+    FOnExecuteSender: TNotifyProc;
+    FOnUpdate: TCommandUpdateProc;
 
     procedure SetChecked(AValue: Boolean);
     procedure RunAsync(ASender: TObject);
@@ -135,12 +135,12 @@ type
     ///   <see cref="RemoveFreeObserver"/> 로 해지해야 한다. 같은 콜백을 두 번 등록하지 않는다.
     /// </remarks>
     /// <param name="AHandler">해제 직전에 불릴 콜백.</param>
-    procedure AddFreeObserver(const AHandler: TSCCommandFreedEvent);
+    procedure AddFreeObserver(const AHandler: TCommandFreedEvent);
     /// <summary>
     ///   <see cref="AddFreeObserver"/> 로 등록한 콜백을 해지한다. 등록되지 않았으면 아무 일도 하지 않는다.
     /// </summary>
     /// <param name="AHandler">등록할 때 넘긴 콜백.</param>
-    procedure RemoveFreeObserver(const AHandler: TSCCommandFreedEvent);
+    procedure RemoveFreeObserver(const AHandler: TCommandFreedEvent);
 
     /// <summary>
     ///   명령을 실행합니다. Enabled일 때만 동작합니다.
@@ -177,7 +177,7 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: 소비자(툴바·메뉴·액션)는 이것을 직접 부르지 않는다. 유휴 시간에
-    ///   <see cref="TSCCommandManager"/> 가 전부 한 번씩 돌려 주므로, 그리는 쪽은
+    ///   <see cref="TCommandManager"/> 가 전부 한 번씩 돌려 주므로, 그리는 쪽은
     ///   그냥 <c>Enabled</c>/<c>Visible</c> 을 읽으면 된다(그릴 때마다 조건자를
     ///   평가하면 매 프레임 비용이 된다).
     /// </remarks>
@@ -252,8 +252,8 @@ type
     ///   주의: 같은 명령에 두 키를 걸고 싶은 자리가 있다(<c>Ctrl+S</c> 와 <c>F2</c>). 주 단축키는
     ///   <see cref="Shortcut"/> 하나로 두어 <b>화면에 무엇을 적을지</b>가 흔들리지 않게 하고,
     ///   나머지는 여기에 모은다 — 툴팁·메뉴에는 주 단축키만 나온다.
-    ///   <para>등록은 <see cref="TSCCommandManager.Add"/> 가 하지 않는다.
-    ///   <see cref="TSCCommandManager.RegisterSecondary"/> 를 따로 부른다 — 이미 등록된
+    ///   <para>등록은 <see cref="TCommandManager.Add"/> 가 하지 않는다.
+    ///   <see cref="TCommandManager.RegisterSecondary"/> 를 따로 부른다 — 이미 등록된
     ///   명령에 나중에 얹는 것이 보통이기 때문이다.</para>
     /// </remarks>
     property SecondaryShortcuts: string read FSecondaryShortcuts write FSecondaryShortcuts;
@@ -271,11 +271,11 @@ type
     ///   <para>주의: <b>도는 동안 다시 실행되지 않는다</b>(<see cref="Running"/> 이 True 면
     ///   <c>Execute</c> 가 물러난다) — 저장이 두 번 걸리는 것을 막는다.</para>
     /// </remarks>
-    property OnExecuteAsync: TSCCommandAsyncProc read FOnExecuteAsync write FOnExecuteAsync;
+    property OnExecuteAsync: TCommandAsyncProc read FOnExecuteAsync write FOnExecuteAsync;
     /// <summary>비동기 본문이 끝난 뒤 <b>메인 스레드</b>에서 불린다(실패해도 불린다).</summary>
-    property OnAsyncDone: TSCCommandUpdateProc read FOnAsyncDone write FOnAsyncDone;
+    property OnAsyncDone: TCommandUpdateProc read FOnAsyncDone write FOnAsyncDone;
     /// <summary>진행률이 바뀔 때 <b>메인 스레드</b>에서 불린다. <see cref="Progress"/> 를 읽는다.</summary>
-    property OnProgress: TSCCommandUpdateProc read FOnProgress write FOnProgress;
+    property OnProgress: TCommandUpdateProc read FOnProgress write FOnProgress;
 
     /// <summary>비동기 본문이 지금 도는 중인가.</summary>
     property Running: Boolean read FRunning;
@@ -321,18 +321,18 @@ type
     ///   <c>ASender</c> 는 <see cref="Execute(ISCValue;TObject)"/> 로 넘긴 객체이며,
     ///   호출자를 밝히지 않은 경로로 실행되면 nil 이다.
     /// </remarks>
-    property OnExecuteSender: TSCNotifyProc read FOnExecuteSender write FOnExecuteSender;
+    property OnExecuteSender: TNotifyProc read FOnExecuteSender write FOnExecuteSender;
     /// <summary>활성·표시 조건자를 평가한 뒤 명령 객체를 넘겨 상태를 갱신하게 하는 콜백.</summary>
-    property OnUpdate: TSCCommandUpdateProc read FOnUpdate write FOnUpdate;
+    property OnUpdate: TCommandUpdateProc read FOnUpdate write FOnUpdate;
   end;
 
   /// <summary>
   ///   명령 레지스트리. TSCForm이 소유합니다.
   /// </summary>
-  TSCCommandManager = class
+  TCommandManager = class
   strict private
-    class var FInstance: TSCCommandManager;
-    class var FManagers: TList<TSCCommandManager>;
+    class var FInstance: TCommandManager;
+    class var FManagers: TList<TCommandManager>;
     class var FPrevIdle: TIdleEvent;
     class var FIdleHooked: Boolean;
     class var FLastUpdate: UInt64;
@@ -367,9 +367,9 @@ type
     FListOwner: TComponent;
     FItems: TObjectDictionary<string, TSCCommand>;
     FOwner: TComponent;
-    FOnBeforeExecute: TSCCommandUpdateProc;
-    FOnAfterExecute: TSCCommandUpdateProc;
-    /// <summary>단축키 액션(TSCActionShim)의 소유자 — 폼, 디자인타임이면 ActionList.</summary>
+    FOnBeforeExecute: TCommandUpdateProc;
+    FOnAfterExecute: TCommandUpdateProc;
+    /// <summary>단축키 액션(TActionShim)의 소유자 — 폼, 디자인타임이면 ActionList.</summary>
     function ShimOwner: TComponent;
     /// <summary>명령의 단축키 액션을 지금 단축키에 맞춘다 — 없으면(등록 때 키가 없었으면) 만든다.</summary>
     procedure SyncShim(ACommand: TSCCommand);
@@ -471,9 +471,9 @@ type
     ///   주의: 로깅·통계·매크로 기록을 한 자리에서 할 수 있다 — 지금까지는 명령마다 손으로
     ///   감싸야 했다. 여기서 예외를 던지지 말 것(실행이 통째로 멈춘다).
     /// </remarks>
-    property OnBeforeExecute: TSCCommandUpdateProc read FOnBeforeExecute write FOnBeforeExecute;
+    property OnBeforeExecute: TCommandUpdateProc read FOnBeforeExecute write FOnBeforeExecute;
     /// <summary>어떤 명령이든 실행이 <b>끝난 뒤</b> 불린다(예외로 빠져나가도 불린다).</summary>
-    property OnAfterExecute: TSCCommandUpdateProc read FOnAfterExecute write FOnAfterExecute;
+    property OnAfterExecute: TCommandUpdateProc read FOnAfterExecute write FOnAfterExecute;
 
     /// <summary>
     ///   등록된 명령 수
@@ -505,17 +505,17 @@ type
     ///   나중 폼의 명령 사전을 조회하고, 마지막 SC 폼이 닫히면 남은 툴바가 <b>조용히
     ///   캡션·아이콘·활성 상태를 잃는다</b>.
     /// </remarks>
-    class function Instance: TSCCommandManager; static;
+    class function Instance: TCommandManager; static;
 
     /// <summary>그 매니저가 <b>아직 살아 있는지</b> 확인한다.</summary>
     /// <param name="AManager">확인할 매니저(nil 이면 False).</param>
     /// <returns>살아 있으면 True.</returns>
     /// <remarks>
-    ///   주의: <c>TSCCommandManager</c> 는 <c>TComponent</c> 가 아니라 <b><c>FreeNotification</c>
+    ///   주의: <c>TCommandManager</c> 는 <c>TComponent</c> 가 아니라 <b><c>FreeNotification</c>
     ///   을 걸 수 없다</b>. 매니저 참조를 들고 있다가 소멸 시점에 쓰려는 쪽은 이 함수로
     ///   먼저 확인한다 — 살아 있는 매니저는 <c>FManagers</c> 에 등록돼 있다.
     /// </remarks>
-    class function IsAlive(AManager: TSCCommandManager): Boolean; static;
+    class function IsAlive(AManager: TCommandManager): Boolean; static;
 
     /// <summary>
     ///   살아 있는 모든 스코프의 명령 상태를 다시 계산합니다(유휴 훅이 부릅니다).
@@ -572,7 +572,7 @@ type
   ///   디자이너 사용자는 같은 기능을 액션에 다시 배선해야 했다.
   ///   <para>해석 순서는 <b>폼별 우선 → 전역 폴백</b>이다(<see cref="ISCCommandScope"/>).</para>
   /// </remarks>
-  TSCCommandAction = class(TCustomAction)
+  TCommandAction = class(TCustomAction)
   private
     FCommandName: string;
     procedure SetCommandName(const AValue: string);
@@ -615,44 +615,44 @@ type
   ///     .OnExecute(procedure begin DoSave; end);
   ///   </code>
   /// </remarks>
-  TSCCommandBuilder = record
+  TCommandBuilder = record
   private
     FCommand: TSCCommand;
   public
     /// <summary>표시 캡션.</summary>
-    function Caption(const AValue: string): TSCCommandBuilder;
+    function Caption(const AValue: string): TCommandBuilder;
     /// <summary>툴팁 본문.</summary>
-    function Hint(const AValue: string): TSCCommandBuilder;
+    function Hint(const AValue: string): TCommandBuilder;
     /// <summary>툴팁 구분선 아래 상세 설명.</summary>
-    function Description(const AValue: string): TSCCommandBuilder;
+    function Description(const AValue: string): TCommandBuilder;
     /// <summary>SVG 아이콘 이름.</summary>
-    function Icon(const AValue: string): TSCCommandBuilder;
+    function Icon(const AValue: string): TCommandBuilder;
     /// <summary>라디오 그룹 번호를 지정합니다(0 = 배타 아님).</summary>
     /// <param name="AValue">그룹 번호. 같은 번호끼리 하나만 켜진다.</param>
-    function Group(AValue: Integer): TSCCommandBuilder;
+    function Group(AValue: Integer): TCommandBuilder;
     /// <summary>명령의 주 단축키 문자열(예: <c>Ctrl+S</c>)을 지정한다.</summary>
     /// <remarks>주의: 이 호출은 매니저의 VCL 액션에 키를 등록하거나 갱신하지 않는다.</remarks>
-    function Shortcut(const AValue: string): TSCCommandBuilder;
+    function Shortcut(const AValue: string): TCommandBuilder;
     /// <summary>고정 활성 여부.</summary>
-    function Enabled(AValue: Boolean): TSCCommandBuilder;
+    function Enabled(AValue: Boolean): TCommandBuilder;
     /// <summary>
     ///   활성 여부를 <b>매번 계산</b>한다. <c>OnUpdate</c> 로 연결되므로 액션·툴바가 자동으로 따라온다.
     /// </summary>
-    function EnabledIf(APredicate: TFunc<Boolean>): TSCCommandBuilder;
+    function EnabledIf(APredicate: TFunc<Boolean>): TCommandBuilder;
     /// <summary>고정 표시 여부.</summary>
-    function Visible(AValue: Boolean): TSCCommandBuilder;
+    function Visible(AValue: Boolean): TCommandBuilder;
     /// <summary>표시 여부를 <b>매번 계산</b>한다(권한 등).</summary>
-    function VisibleIf(APredicate: TFunc<Boolean>): TSCCommandBuilder;
+    function VisibleIf(APredicate: TFunc<Boolean>): TCommandBuilder;
     /// <summary>실행 본문.</summary>
-    function OnExecute(AProc: TProc): TSCCommandBuilder; overload;
+    function OnExecute(AProc: TProc): TCommandBuilder; overload;
     /// <summary>파라미터를 받는 실행 본문을 지정합니다(무인자 본문보다 우선).</summary>
     /// <param name="AProc">파라미터를 받는 실행 본문.</param>
-    function OnExecute(AProc: TProc<ISCValue>): TSCCommandBuilder; overload;
+    function OnExecute(AProc: TProc<ISCValue>): TCommandBuilder; overload;
     /// <summary>
     ///   <b>호출자를 받는</b> 실행 본문을 지정합니다(무인자 본문보다 우선, 파라미터 본문보다는 뒤).
     /// </summary>
     /// <param name="AProc">호출자를 받는 실행 본문. 툴바 아이템·메뉴 아이템 등이 넘어온다.</param>
-    function OnExecute(AProc: TSCNotifyProc): TSCCommandBuilder; overload;
+    function OnExecute(AProc: TNotifyProc): TCommandBuilder; overload;
     /// <summary>구성한 명령 자체(추가 설정이 필요할 때).</summary>
     function Command: TSCCommand;
   end;
@@ -662,7 +662,7 @@ type
 /// </summary>
 /// <param name="AName">명령 이름(도트 네임스페이스 권장: <c>file.save</c>).</param>
 /// <returns>체이닝용 빌더.</returns>
-function SCCmd(const AName: string): TSCCommandBuilder; overload;
+function SCCmd(const AName: string): TCommandBuilder; overload;
 
 /// <summary>
 ///   <b>지정한 스코프</b>(보통 폼의 <c>Commands</c>)에 명령을 만들거나 가져와 빌더를 반환한다.
@@ -670,7 +670,7 @@ function SCCmd(const AName: string): TSCCommandBuilder; overload;
 /// <param name="AManager">대상 명령 매니저. nil 이면 전역을 쓴다.</param>
 /// <param name="AName">명령 이름.</param>
 /// <returns>체이닝용 빌더.</returns>
-function SCCmd(AManager: TSCCommandManager; const AName: string): TSCCommandBuilder; overload;
+function SCCmd(AManager: TCommandManager; const AName: string): TCommandBuilder; overload;
 
 /// <summary>
 ///   링크 명령 하나를 <b>SC 명령에 연결</b>한다. 원격·스크립트에서 온 요청이 UI 버튼과
@@ -692,7 +692,7 @@ function SCCmd(AManager: TSCCommandManager; const AName: string): TSCCommandBuil
 /// <param name="AScope">명령을 찾을 스코프. nil 이면 전역.</param>
 procedure SCMapLinkToCommand(ADispatcher: TSCLinkDispatcher;
   const ALinkCommand: string; const ACommandName: string = '';
-  AScope: TSCCommandManager = nil);
+  AScope: TCommandManager = nil);
 
 /// <summary>
 ///   Owner 사슬을 거슬러 올라가며 명령을 해석한다 — <b>폼별 우선 → 전역 폴백</b>.
@@ -720,7 +720,7 @@ uses
 
 procedure SCMapLinkToCommand(ADispatcher: TSCLinkDispatcher;
   const ALinkCommand: string; const ACommandName: string;
-  AScope: TSCCommandManager);
+  AScope: TCommandManager);
 begin
   if not Assigned(ADispatcher) then
   begin
@@ -741,7 +741,7 @@ begin
       var LMgr := LScope;
       if not Assigned(LMgr) then
       begin
-        LMgr := TSCCommandManager.Instance;
+        LMgr := TCommandManager.Instance;
       end;
 
       var LCmd := LMgr.Get(LName);
@@ -786,22 +786,22 @@ begin
   end;
 
   { ② 전역 폴백 }
-  Result := TSCCommandManager.Instance.Get(AName);
+  Result := TCommandManager.Instance.Get(AName);
 end;
 
-{$REGION 'TSCCommandBuilder'}
+{$REGION 'TCommandBuilder'}
 
-function SCCmd(AManager: TSCCommandManager; const AName: string): TSCCommandBuilder;
+function SCCmd(AManager: TCommandManager; const AName: string): TCommandBuilder;
 begin
   var LMgr := AManager;
   if not Assigned(LMgr) then
   begin
-    LMgr := TSCCommandManager.Instance;
+    LMgr := TCommandManager.Instance;
   end;
 
   { 이미 있으면 그것을 이어서 구성한다 — 같은 이름을 두 번 부르는 것이 오류가 아니게 한다
     (Add 는 중복 시 경고를 남기고 기존 것을 돌려준다). }
-  Result := Default(TSCCommandBuilder);
+  Result := Default(TCommandBuilder);
   Result.FCommand := LMgr.Get(AName);
 
   if not Assigned(Result.FCommand) then
@@ -811,66 +811,66 @@ begin
   end;
 end;
 
-function SCCmd(const AName: string): TSCCommandBuilder;
+function SCCmd(const AName: string): TCommandBuilder;
 begin
   Result := SCCmd(nil, AName);   // 전역 스코프
 end;
 
-function TSCCommandBuilder.Caption(const AValue: string): TSCCommandBuilder;
+function TCommandBuilder.Caption(const AValue: string): TCommandBuilder;
 begin
   FCommand.Caption := AValue;
   Result := Self;
 end;
 
-function TSCCommandBuilder.Hint(const AValue: string): TSCCommandBuilder;
+function TCommandBuilder.Hint(const AValue: string): TCommandBuilder;
 begin
   FCommand.Hint := AValue;
   Result := Self;
 end;
 
-function TSCCommandBuilder.Description(const AValue: string): TSCCommandBuilder;
+function TCommandBuilder.Description(const AValue: string): TCommandBuilder;
 begin
   FCommand.Description := AValue;
   Result := Self;
 end;
 
-function TSCCommandBuilder.Icon(const AValue: string): TSCCommandBuilder;
+function TCommandBuilder.Icon(const AValue: string): TCommandBuilder;
 begin
   FCommand.IconName := AValue;
   Result := Self;
 end;
 
-function TSCCommandBuilder.Group(AValue: Integer): TSCCommandBuilder;
+function TCommandBuilder.Group(AValue: Integer): TCommandBuilder;
 begin
   FCommand.GroupIndex := AValue;
   Result := Self;
 end;
 
-function TSCCommandBuilder.OnExecute(AProc: TProc<ISCValue>): TSCCommandBuilder;
+function TCommandBuilder.OnExecute(AProc: TProc<ISCValue>): TCommandBuilder;
 begin
   FCommand.OnExecuteParam := AProc;
   Result := Self;
 end;
 
-function TSCCommandBuilder.OnExecute(AProc: TSCNotifyProc): TSCCommandBuilder;
+function TCommandBuilder.OnExecute(AProc: TNotifyProc): TCommandBuilder;
 begin
   FCommand.OnExecuteSender := AProc;
   Result := Self;
 end;
 
-function TSCCommandBuilder.Shortcut(const AValue: string): TSCCommandBuilder;
+function TCommandBuilder.Shortcut(const AValue: string): TCommandBuilder;
 begin
   FCommand.Shortcut := AValue;
   Result := Self;
 end;
 
-function TSCCommandBuilder.Enabled(AValue: Boolean): TSCCommandBuilder;
+function TCommandBuilder.Enabled(AValue: Boolean): TCommandBuilder;
 begin
   FCommand.Enabled := AValue;
   Result := Self;
 end;
 
-function TSCCommandBuilder.EnabledIf(APredicate: TFunc<Boolean>): TSCCommandBuilder;
+function TCommandBuilder.EnabledIf(APredicate: TFunc<Boolean>): TCommandBuilder;
 begin
   { 주의: <c>OnUpdate</c> 를 가로채지 않는다 — 여기서 OnUpdate 를 통째로 덮어쓰면
     EnabledIf 와 VisibleIf 를 함께 걸 때 뒤에 건 쪽만 살아남는다. }
@@ -879,35 +879,35 @@ begin
   Result := Self;
 end;
 
-function TSCCommandBuilder.Visible(AValue: Boolean): TSCCommandBuilder;
+function TCommandBuilder.Visible(AValue: Boolean): TCommandBuilder;
 begin
   FCommand.Visible := AValue;
   Result := Self;
 end;
 
-function TSCCommandBuilder.VisibleIf(APredicate: TFunc<Boolean>): TSCCommandBuilder;
+function TCommandBuilder.VisibleIf(APredicate: TFunc<Boolean>): TCommandBuilder;
 begin
   FCommand.VisiblePredicate := APredicate;
 
   Result := Self;
 end;
 
-function TSCCommandBuilder.OnExecute(AProc: TProc): TSCCommandBuilder;
+function TCommandBuilder.OnExecute(AProc: TProc): TCommandBuilder;
 begin
   FCommand.OnExecute := AProc;
   Result := Self;
 end;
 
-function TSCCommandBuilder.Command: TSCCommand;
+function TCommandBuilder.Command: TSCCommand;
 begin
   Result := FCommand;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCommandAction'}
+{$REGION 'TCommandAction'}
 
-constructor TSCCommandAction.Create(AOwner: TComponent);
+constructor TCommandAction.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -915,7 +915,7 @@ begin
   Enabled := False;
 end;
 
-procedure TSCCommandAction.SetCommandName(const AValue: string);
+procedure TCommandAction.SetCommandName(const AValue: string);
 begin
   if FCommandName = AValue then
   begin
@@ -926,12 +926,12 @@ begin
   PullFromCommand;
 end;
 
-function TSCCommandAction.ResolveCommand: TSCCommand;
+function TCommandAction.ResolveCommand: TSCCommand;
 begin
   Result := SCResolveCommand(Self, FCommandName);
 end;
 
-procedure TSCCommandAction.PullFromCommand;
+procedure TCommandAction.PullFromCommand;
 begin
   var LCmd := ResolveCommand;
   if not Assigned(LCmd) then
@@ -953,7 +953,7 @@ begin
   end;
 end;
 
-function TSCCommandAction.Execute: Boolean;
+function TCommandAction.Execute: Boolean;
 begin
   var LCmd := ResolveCommand;
   Result := Assigned(LCmd);
@@ -964,7 +964,7 @@ begin
   end;
 end;
 
-function TSCCommandAction.Update: Boolean;
+function TCommandAction.Update: Boolean;
 begin
   Result := True;
 
@@ -987,7 +987,7 @@ type
   /// <summary>
   ///   TAction 래퍼. TSCCommand의 단축키를 처리합니다.
   /// </summary>
-  TSCActionShim = class(TAction)
+  TActionShim = class(TAction)
   private
     FCommand: TSCCommand;
     procedure DoExec(Sender: TObject);
@@ -998,25 +998,25 @@ type
 
 type
   /// <summary>Application.OnIdle 에 걸 인스턴스 메서드를 제공하는 도우미.</summary>
-  TSCCommandIdleHook = class
+  TCommandIdleHook = class
     procedure Idle(ASender: TObject; var ADone: Boolean);
     { 주의: TShortCutEvent 도 of object 라 클래스 메서드를 대입할 수 없다 — 같은 도우미를 쓴다. }
     procedure ShortCut(var AMsg: TWMKey; var AHandled: Boolean);
   end;
 
-procedure TSCCommandIdleHook.Idle(ASender: TObject; var ADone: Boolean);
+procedure TCommandIdleHook.Idle(ASender: TObject; var ADone: Boolean);
 begin
-  TSCCommandManager.NotifyIdle(ASender, ADone);
+  TCommandManager.NotifyIdle(ASender, ADone);
 end;
 
-procedure TSCCommandIdleHook.ShortCut(var AMsg: TWMKey; var AHandled: Boolean);
+procedure TCommandIdleHook.ShortCut(var AMsg: TWMKey; var AHandled: Boolean);
 begin
-  TSCCommandManager.NotifyShortCut(AMsg, AHandled);
+  TCommandManager.NotifyShortCut(AMsg, AHandled);
 end;
 
-{$REGION 'TSCActionShim'}
+{$REGION 'TActionShim'}
 
-constructor TSCActionShim.Create(AOwner: TComponent; AActionList: TActionList; AShortCut: TShortCut; ACommand: TSCCommand);
+constructor TActionShim.Create(AOwner: TComponent; AActionList: TActionList; AShortCut: TShortCut; ACommand: TSCCommand);
 begin
   inherited Create(AOwner);
 
@@ -1026,13 +1026,13 @@ begin
   OnExecute := DoExec;
 end;
 
-procedure TSCActionShim.DoExec(Sender: TObject);
+procedure TActionShim.DoExec(Sender: TObject);
 begin
   if FCommand <> nil then
     FCommand.Execute;
 end;
 
-destructor TSCActionShim.Destroy;
+destructor TActionShim.Destroy;
 begin
   { 명령의 back-ref 를 끊는다 — shim 은 FOwner(폼) 소유라 폼 close 시 inherited(DestroyComponents)가
     명령(매니저 FItems 소유)보다 먼저 해제한다. 여기서 FCommand.FShim 을 nil 로 만들지 않으면
@@ -1196,7 +1196,7 @@ begin
   end;
 
   { 주의: <b>필드에서 바로 부르지 않는다 — 지역 변수로 받아 참조를 붙든 채 부른다.</b>
-    핸들러 <b>안에서</b> 이 프로퍼티가 다시 대입되면(예: <c>TSCCommandItem</c> 의
+    핸들러 <b>안에서</b> 이 프로퍼티가 다시 대입되면(예: <c>TCommandItem</c> 의
     <c>Enabled</c> 세터가 <c>Apply</c> 를 불러 콜백을 새로 감싼다) 필드가 가리키던
     익명 메서드의 참조 카운트가 <b>0 이 되어 실행 도중에 해제된다</b>. 지역 변수가
     그 한 참조를 잡아 두면 돌아올 때까지 살아 있다.
@@ -1305,9 +1305,9 @@ begin
   // shim(FOwner 소유라 매니저보다 오래 생존)의 DoExec 가 freed 명령을 Execute 하는 UAF 방지.
   // 주의: 링크만 끊고 두면 Remove 한 명령마다 단축키 액션이 소유자(폼)에 하나씩 쌓인다 — 확장을 싣고 내릴
   //   때마다 자란다. shim 이 먼저 죽었으면 그 소멸자가 FShim 을 비워 두므로 여기서는 산 것만 푼다.
-  if FShim is TSCActionShim then
+  if FShim is TActionShim then
   begin
-    var LShim := TSCActionShim(FShim);
+    var LShim := TActionShim(FShim);
     FShim := nil;
     LShim.FCommand := nil;
     LShim.Free;
@@ -1332,7 +1332,7 @@ begin
   inherited;
 end;
 
-procedure TSCCommand.AddFreeObserver(const AHandler: TSCCommandFreedEvent);
+procedure TSCCommand.AddFreeObserver(const AHandler: TCommandFreedEvent);
 begin
   if not Assigned(AHandler) then
   begin
@@ -1341,13 +1341,13 @@ begin
 
   if not Assigned(FFreeObservers) then
   begin
-    FFreeObservers := TList<TSCCommandFreedEvent>.Create;
+    FFreeObservers := TList<TCommandFreedEvent>.Create;
   end;
 
   FFreeObservers.Add(AHandler);
 end;
 
-procedure TSCCommand.RemoveFreeObserver(const AHandler: TSCCommandFreedEvent);
+procedure TSCCommand.RemoveFreeObserver(const AHandler: TCommandFreedEvent);
 begin
   if Assigned(FFreeObservers) then
   begin
@@ -1357,15 +1357,15 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCommandManager'}
+{$REGION 'TCommandManager'}
 
-class constructor TSCCommandManager.Create;
+class constructor TCommandManager.Create;
 begin
-  FManagers := TList<TSCCommandManager>.Create;
+  FManagers := TList<TCommandManager>.Create;
   UpdateIntervalMs := 50;
 end;
 
-class destructor TSCCommandManager.Destroy;
+class destructor TCommandManager.Destroy;
 begin
   UnhookIdle;
   { 주의: 단축키 훅도 반드시 푼다 — FHook 을 해제한 뒤에도 Application 이 그 메서드를
@@ -1376,12 +1376,12 @@ begin
   FreeAndNil(FManagers);
 end;
 
-constructor TSCCommandManager.Create(AOwner: TComponent);
+constructor TCommandManager.Create(AOwner: TComponent);
 begin
   inherited Create;
 
   FOwner := AOwner;
-  { 주의: 이름은 대소문자를 가리지 않는다 — 키맵(TSCKeymap.GetShortcut)이 가리지 않고 찾으므로, 여기서만 가리면
+  { 주의: 이름은 대소문자를 가리지 않는다 — 키맵(TKeymap.GetShortcut)이 가리지 않고 찾으므로, 여기서만 가리면
     키맵의 'File.Save' 가 명령 'file.save' 에 조용히 적용되지 않았다. }
   FItems := TObjectDictionary<string, TSCCommand>.Create([doOwnsValues], TIStringComparer.Ordinal);
 
@@ -1409,7 +1409,7 @@ begin
   end;
 end;
 
-destructor TSCCommandManager.Destroy;
+destructor TCommandManager.Destroy;
 begin
   if Assigned(FManagers) then
   begin
@@ -1427,7 +1427,7 @@ begin
   inherited;
 end;
 
-function TSCCommandManager.ShimOwner: TComponent;
+function TCommandManager.ShimOwner: TComponent;
 begin
   Result := FListOwner;
   if not Assigned(Result) then
@@ -1436,12 +1436,12 @@ begin
   end;
 end;
 
-procedure TSCCommandManager.Remove(const AName: string);
+procedure TCommandManager.Remove(const AName: string);
 begin
   FItems.Remove(AName);
 end;
 
-class procedure TSCCommandManager.HookIdle;
+class procedure TCommandManager.HookIdle;
 begin
   if FIdleHooked or not Assigned(Application) then
   begin
@@ -1452,15 +1452,15 @@ begin
     유휴 처리를 통째로 삼킨다. }
   if not Assigned(FHook) then
   begin
-    FHook := TSCCommandIdleHook.Create;
+    FHook := TCommandIdleHook.Create;
   end;
 
   FPrevIdle := Application.OnIdle;
-  Application.OnIdle := TSCCommandIdleHook(FHook).Idle;
+  Application.OnIdle := TCommandIdleHook(FHook).Idle;
   FIdleHooked := True;
 end;
 
-class procedure TSCCommandManager.UnhookIdle;
+class procedure TCommandManager.UnhookIdle;
 begin
   if not FIdleHooked then
   begin
@@ -1478,7 +1478,7 @@ begin
     되살아난 훅은 다음 유휴에 죽은 스코프의 컬렉션을 읽어
     <c>TCollection.GetCount</c> 에서 AV 를 낸다.
 
-    <c>TSCToolBar</c> 의 유휴 훅도 같은 규칙을 지킨다 — 한쪽만 지키면 <b>반대 순서</b>에서
+    <c>TToolBar</c> 의 유휴 훅도 같은 규칙을 지킨다 — 한쪽만 지키면 <b>반대 순서</b>에서
     같은 일이 난다.
 
     되돌리지 못했으면 <c>FPrevIdle</c> 을 <b>비우지 않는다</b>. 사슬에 남은 채로
@@ -1487,7 +1487,7 @@ begin
   begin
     { 주의: <c>TMethod(식)</c> 은 캐스트할 수 없다(E2089) — 메서드 포인터 <b>변수</b>로 받아서 본다. }
     var LCurEvt: TIdleEvent := Application.OnIdle;
-    var LOursEvt: TIdleEvent := TSCCommandIdleHook(FHook).Idle;
+    var LOursEvt: TIdleEvent := TCommandIdleHook(FHook).Idle;
     if (TMethod(LCurEvt).Code = TMethod(LOursEvt).Code) and
       (TMethod(LCurEvt).Data = TMethod(LOursEvt).Data) then
     begin
@@ -1497,7 +1497,7 @@ begin
   end;
 end;
 
-class procedure TSCCommandManager.NotifyIdle(ASender: TObject; var ADone: Boolean);
+class procedure TCommandManager.NotifyIdle(ASender: TObject; var ADone: Boolean);
 begin
   { 주의: <b>풀린 뒤에는 아무 일도 하지 않는다.</b> 남이 사슬 위에 얹혀 있어 우리가
     빠져나오지 못한 채 남아 있을 수 있고, 그가 나중에 우리 핸들러를 되돌려 놓을 수도
@@ -1527,7 +1527,7 @@ begin
   end;
 end;
 
-class procedure TSCCommandManager.UpdateAllScopes;
+class procedure TCommandManager.UpdateAllScopes;
 begin
   if not Assigned(FManagers) then
   begin
@@ -1544,7 +1544,7 @@ begin
   end;
 end;
 
-function TSCCommandManager.Add(const AName, AShortcut, AIconName: string; AOnExecute: TProc; ARegisterHotkey: Boolean): TSCCommand;
+function TCommandManager.Add(const AName, AShortcut, AIconName: string; AOnExecute: TProc; ARegisterHotkey: Boolean): TSCCommand;
 begin
   { 중복 등록 방어 — 두 번째 호출은 무시하고 첫 번째 명령을 반환.
     TDictionary.Add 에 맡기면 EListError 가 RTL 까지 새어 Runtime error 217 로 종료된다.
@@ -1588,13 +1588,13 @@ begin
       TSCLog.Instance.Warn(SRes(@SCommandShortcutConflictFormat, [AShortcut, LOwner.Name, AName]), 'CMD');
     end;
 
-    LCmd.FShim := TSCActionShim.Create(ShimOwner, FActionList, TextToShortCut(AShortcut), LCmd);
+    LCmd.FShim := TActionShim.Create(ShimOwner, FActionList, TextToShortCut(AShortcut), LCmd);
   end;
 
   Result := LCmd;
 end;
 
-procedure TSCCommandManager.SyncShim(ACommand: TSCCommand);
+procedure TCommandManager.SyncShim(ACommand: TSCCommand);
 begin
   var LKey: TShortCut := 0;
   if (ACommand.Shortcut <> '') and (ACommand.Shortcut <> 'none') then
@@ -1602,9 +1602,9 @@ begin
     LKey := TextToShortCut(ACommand.Shortcut);
   end;
 
-  if ACommand.FShim is TSCActionShim then
+  if ACommand.FShim is TActionShim then
   begin
-    TSCActionShim(ACommand.FShim).ShortCut := LKey;
+    TActionShim(ACommand.FShim).ShortCut := LKey;
     Exit;
   end;
 
@@ -1612,11 +1612,11 @@ begin
     눌러도 돌지 않았다(폼 단위 매니저. 전역 매니저는 Application.OnShortCut 이 이름으로 찾아 가려져 있었다). }
   if ACommand.FHotkeyAllowed and (LKey <> 0) then
   begin
-    ACommand.FShim := TSCActionShim.Create(ShimOwner, FActionList, LKey, ACommand);
+    ACommand.FShim := TActionShim.Create(ShimOwner, FActionList, LKey, ACommand);
   end;
 end;
 
-function TSCCommandManager.SetUserShortcut(const AName, AShortcut: string): Boolean;
+function TCommandManager.SetUserShortcut(const AName, AShortcut: string): Boolean;
 begin
   Result := False;
 
@@ -1661,7 +1661,7 @@ begin
   Result := True;
 end;
 
-procedure TSCCommandManager.ResetUserShortcuts(const AKeymapName: string);
+procedure TCommandManager.ResetUserShortcuts(const AKeymapName: string);
 begin
   var LSettings := SCSettings.TSCSettings.Instance;
 
@@ -1681,12 +1681,12 @@ begin
   ApplyKeymap(LName);
 end;
 
-function TSCCommandManager.IsUserShortcut(const AName: string): Boolean;
+function TCommandManager.IsUserShortcut(const AName: string): Boolean;
 begin
   Result := SCSettings.TSCSettings.Instance.GetStr('keybindings', AName, '') <> '';
 end;
 
-function TSCCommandManager.RegisterSecondary(const AName: string): Integer;
+function TCommandManager.RegisterSecondary(const AName: string): Integer;
 begin
   Result := 0;
 
@@ -1718,12 +1718,12 @@ begin
       Continue;
     end;
 
-    TSCActionShim.Create(ShimOwner, FActionList, LShort, LCmd);
+    TActionShim.Create(ShimOwner, FActionList, LShort, LCmd);
     Inc(Result);
   end;
 end;
 
-function TSCCommandManager.Names: TArray<string>;
+function TCommandManager.Names: TArray<string>;
 begin
   Result := FItems.Keys.ToArray;
 
@@ -1732,7 +1732,7 @@ begin
   TArray.Sort<string>(Result, TStringComparer.Ordinal);
 end;
 
-function TSCCommandManager.Conflicts: TArray<string>;
+function TCommandManager.Conflicts: TArray<string>;
 var
   LSeen: TDictionary<string, string>;
 begin
@@ -1765,9 +1765,9 @@ begin
   end;
 end;
 
-procedure TSCCommandManager.ApplyKeymap(const AKeymapName: string);
+procedure TCommandManager.ApplyKeymap(const AKeymapName: string);
 var
-  LKeymap: TSCKeymap;
+  LKeymap: TKeymap;
   LCmd: TSCCommand;
 
   procedure ApplyEntry(const ACommand, AShortcut: string);
@@ -1824,17 +1824,17 @@ begin
     ApplyEntry(LKeymap.Entry(I).Command, LKeymap.Entry(I).Shortcut);
 end;
 
-function TSCCommandManager.Count: Integer;
+function TCommandManager.Count: Integer;
 begin
   Result := FItems.Count;
 end;
 
-procedure TSCCommandManager.Execute(const AName: string);
+procedure TCommandManager.Execute(const AName: string);
 begin
   Execute(AName, nil);
 end;
 
-procedure TSCCommandManager.Execute(const AName: string; const AParam: ISCValue);
+procedure TCommandManager.Execute(const AName: string; const AParam: ISCValue);
 begin
   var LCmd := Get(AName);
   if LCmd <> nil then
@@ -1843,13 +1843,13 @@ begin
   end;
 end;
 
-function TSCCommandManager.Get(const AName: string): TSCCommand;
+function TCommandManager.Get(const AName: string): TSCCommand;
 begin
   if not FItems.TryGetValue(AName, Result) then
     Result := nil;
 end;
 
-class procedure TSCCommandManager.HookShortCut;
+class procedure TCommandManager.HookShortCut;
 begin
   if FShortCutHooked or not Assigned(Application) then
   begin
@@ -1858,16 +1858,16 @@ begin
 
   if not Assigned(FHook) then
   begin
-    FHook := TSCCommandIdleHook.Create;
+    FHook := TCommandIdleHook.Create;
   end;
 
   { 유휴 훅과 같은 이유로 기존 핸들러를 보관해 이어 부른다. }
   FPrevShortCut := Application.OnShortCut;
-  Application.OnShortCut := TSCCommandIdleHook(FHook).ShortCut;
+  Application.OnShortCut := TCommandIdleHook(FHook).ShortCut;
   FShortCutHooked := True;
 end;
 
-class procedure TSCCommandManager.UnhookShortCut;
+class procedure TCommandManager.UnhookShortCut;
 begin
   if not FShortCutHooked then
   begin
@@ -1883,7 +1883,7 @@ begin
   FShortCutHooked := False;
 end;
 
-class procedure TSCCommandManager.NotifyShortCut(var AMsg: TWMKey; var AHandled: Boolean);
+class procedure TCommandManager.NotifyShortCut(var AMsg: TWMKey; var AHandled: Boolean);
 begin
   { 앱이 이미 걸어 둔 핸들러가 먼저다 — 그쪽이 처리했으면 손대지 않는다. }
   if Assigned(FPrevShortCut) then
@@ -1926,7 +1926,7 @@ begin
   AHandled := True;
 end;
 
-function TSCCommandManager.FindByShortcut(AShortCut: TShortCut): TSCCommand;
+function TCommandManager.FindByShortcut(AShortCut: TShortCut): TSCCommand;
 begin
   Result := nil;
   if AShortCut = 0 then
@@ -1955,23 +1955,23 @@ begin
   end;
 end;
 
-class function TSCCommandManager.IsAlive(AManager: TSCCommandManager): Boolean;
+class function TCommandManager.IsAlive(AManager: TCommandManager): Boolean;
 begin
   Result := Assigned(AManager) and Assigned(FManagers) and (FManagers.IndexOf(AManager) >= 0);
 end;
 
-class function TSCCommandManager.Instance: TSCCommandManager;
+class function TCommandManager.Instance: TCommandManager;
 begin
   if not Assigned(FInstance) then
   begin
     { 소유자 없는 전역 스코프 — class destructor 가 해제한다. }
-    FInstance := TSCCommandManager.Create(nil);
+    FInstance := TCommandManager.Create(nil);
   end;
 
   Result := FInstance;
 end;
 
-procedure TSCCommandManager.RefreshCaptions;
+procedure TCommandManager.RefreshCaptions;
 begin
   for var LPair in FItems do
   begin
@@ -1980,7 +1980,7 @@ begin
   end;
 end;
 
-procedure TSCCommandManager.UpdateAll;
+procedure TCommandManager.UpdateAll;
 begin
   for var LPair in FItems do
   begin

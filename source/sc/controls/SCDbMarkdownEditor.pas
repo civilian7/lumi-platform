@@ -30,9 +30,9 @@ type
   ///   다시 실으면 커서 위치·실행 취소 이력·아직 넘어오지 않은 타이핑이 사라진다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbMarkdownEditor = class(TSCMarkdownEditor)
+  TDbMarkdownEditor = class(TMarkdownEditor)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     procedure DataChange(ASender: TObject);
     function  GetDataField: string;
     function  GetDataSource: TDataSource;
@@ -64,7 +64,7 @@ type
 
 implementation
 
-{$REGION 'TSCDbMarkdownEditor'}
+{$REGION 'TDbMarkdownEditor'}
 
 { 줄바꿈 표기를 LF 로 맞춘다 — 편집기는 편집된 뒤로 늘 LF 를 돌려주고, 필드에는 CRLF 가 들어 있을 수 있다. }
 function NormalizeBreaks(const AText: string): string;
@@ -72,14 +72,14 @@ begin
   Result := AText.Replace(#13#10, #10).Replace(#13, #10);
 end;
 
-constructor TSCDbMarkdownEditor.Create(AOwner: TComponent);
+constructor TDbMarkdownEditor.Create(AOwner: TComponent);
 begin
   inherited;
 
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbMarkdownEditor.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbMarkdownEditor.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -87,7 +87,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbMarkdownEditor.DataChange(ASender: TObject);
+procedure TDbMarkdownEditor.DataChange(ASender: TObject);
 begin
   var LText := '';
   if FLink.Binding.IsBound and not FLink.Binding.IsNull then
@@ -106,7 +106,7 @@ begin
   Markdown := LText;
 end;
 
-procedure TSCDbMarkdownEditor.DoChange;
+procedure TDbMarkdownEditor.DoChange;
 begin
   inherited DoChange;
 
@@ -124,7 +124,7 @@ begin
   end;
 end;
 
-procedure TSCDbMarkdownEditor.DoExit;
+procedure TDbMarkdownEditor.DoExit;
 begin
   if FLink.Binding.IsBound then
   begin
@@ -140,39 +140,39 @@ begin
   inherited DoExit;
 end;
 
-function TSCDbMarkdownEditor.GetDataField: string;
+function TDbMarkdownEditor.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbMarkdownEditor.GetDataSource: TDataSource;
+function TDbMarkdownEditor.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbMarkdownEditor.GetField: TField;
+function TDbMarkdownEditor.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbMarkdownEditor.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbMarkdownEditor.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbMarkdownEditor.SetDataField(const AValue: string);
+procedure TDbMarkdownEditor.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbMarkdownEditor.SetDataSource(AValue: TDataSource);
+procedure TDbMarkdownEditor.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbMarkdownEditor.UpdateData(ASender: TObject);
+procedure TDbMarkdownEditor.UpdateData(ASender: TObject);
 begin
   { 주의: 필드에 쓰기 직전에 남은 타이핑을 거둔다. 거두지 않으면 마지막 몇 글자가 빠진 채 저장된다. }
   FlushPendingChanges;

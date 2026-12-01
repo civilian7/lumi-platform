@@ -3,7 +3,7 @@
 ///   공통코드 콤보(성별·진료과·처방 구분 …)가 업무 화면에서 가장 흔하다.
 /// </summary>
 /// <remarks>
-///   <c>TSCDbComboBox</c>(필드 ↔ 선택, 저장값 기준 <c>SelectByValue</c>) 위에 목록만 더한다.
+///   <c>TDbComboBox</c>(필드 ↔ 선택, 저장값 기준 <c>SelectByValue</c>) 위에 목록만 더한다.
 ///   <list type="bullet">
 ///     <item>목록은 <c>ListSource</c> 데이터셋이 열리거나 바뀔 때(<c>Open</c>·<c>Refresh</c>·서비스 재조회) 다시 채운다.
 ///       화면은 공통코드 서비스를 <c>TSCServiceDataSet</c> 로 받아 그대로 꽂으면 된다.</item>
@@ -26,28 +26,28 @@ uses
 {$ENDREGION}
 
 type
-  TSCDbLookupCombo = class;
+  TDbLookupCombo = class;
 
   /// <summary>목록 데이터셋 변화를 듣는 링크(내부용).</summary>
-  TSCLookupListLink = class(TDataLink)
+  TLookupListLink = class(TDataLink)
   strict private
-    FOwner: TSCDbLookupCombo;
+    FOwner: TDbLookupCombo;
   protected
     procedure ActiveChanged; override;
     procedure DataSetChanged; override;
     procedure DataSetScrolled(ADistance: Integer); override;
     procedure LayoutChanged; override;
   public
-    constructor Create(AOwner: TSCDbLookupCombo);
+    constructor Create(AOwner: TDbLookupCombo);
   end;
 
   /// <summary>목록 데이터셋에서 <c>KeyField</c> 값을 필드에 저장하고 <c>ListField</c> 를 보여 주는 데이터 인지 콤보.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbLookupCombo = class(TSCDbComboBox)
+  TDbLookupCombo = class(TDbComboBox)
   strict private
     FKeyField: string;
     FListField: string;
-    FListLink: TSCLookupListLink;
+    FListLink: TLookupListLink;
     FRebuilding: Boolean;
     function  GetListSource: TDataSource;
     procedure SetKeyField(const AValue: string);
@@ -79,19 +79,19 @@ uses
   SCDataSetBinding;
 {$ENDREGION}
 
-{$REGION 'TSCLookupListLink'}
-constructor TSCLookupListLink.Create(AOwner: TSCDbLookupCombo);
+{$REGION 'TLookupListLink'}
+constructor TLookupListLink.Create(AOwner: TDbLookupCombo);
 begin
   inherited Create;
   FOwner := AOwner;
 end;
 
-procedure TSCLookupListLink.ActiveChanged;
+procedure TLookupListLink.ActiveChanged;
 begin
   FOwner.RebuildList;
 end;
 
-procedure TSCLookupListLink.DataSetChanged;
+procedure TLookupListLink.DataSetChanged;
 begin
   // 그리드의 그리기가 낸 메아리에 목록을 다시 읽지 않는다(SCIsScanEcho 참조).
   if SCIsScanEcho(DataSet) then
@@ -102,37 +102,37 @@ begin
   FOwner.RebuildList;
 end;
 
-procedure TSCLookupListLink.DataSetScrolled(ADistance: Integer);
+procedure TLookupListLink.DataSetScrolled(ADistance: Integer);
 begin
   { 주의: 조상은 스크롤을 「바뀌었다」로 넘긴다. 목록은 현재 레코드를 보여 주는 것이 아니므로 커서가 움직였다고
     다시 읽을 것이 없다 — 넘기면 목록 데이터셋을 훑어보는 것만으로 전 레코드를 매번 다시 읽는다. }
 end;
 
-procedure TSCLookupListLink.LayoutChanged;
+procedure TLookupListLink.LayoutChanged;
 begin
   FOwner.RebuildList;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCDbLookupCombo'}
-constructor TSCDbLookupCombo.Create(AOwner: TComponent);
+{$REGION 'TDbLookupCombo'}
+constructor TDbLookupCombo.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  FListLink := TSCLookupListLink.Create(Self);
+  FListLink := TLookupListLink.Create(Self);
 end;
 
-destructor TSCDbLookupCombo.Destroy;
+destructor TDbLookupCombo.Destroy;
 begin
   FreeAndNil(FListLink);
   inherited;
 end;
 
-function TSCDbLookupCombo.GetListSource: TDataSource;
+function TDbLookupCombo.GetListSource: TDataSource;
 begin
   Result := FListLink.DataSource;
 end;
 
-procedure TSCDbLookupCombo.SetListSource(AValue: TDataSource);
+procedure TDbLookupCombo.SetListSource(AValue: TDataSource);
 begin
   if FListLink.DataSource = AValue then
     Exit;
@@ -144,7 +144,7 @@ begin
   RebuildList;
 end;
 
-procedure TSCDbLookupCombo.SetKeyField(const AValue: string);
+procedure TDbLookupCombo.SetKeyField(const AValue: string);
 begin
   if FKeyField <> AValue then
   begin
@@ -153,7 +153,7 @@ begin
   end;
 end;
 
-procedure TSCDbLookupCombo.SetListField(const AValue: string);
+procedure TDbLookupCombo.SetListField(const AValue: string);
 begin
   if FListField <> AValue then
   begin
@@ -162,20 +162,20 @@ begin
   end;
 end;
 
-procedure TSCDbLookupCombo.Loaded;
+procedure TDbLookupCombo.Loaded;
 begin
   inherited;
   RebuildList;
 end;
 
-procedure TSCDbLookupCombo.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbLookupCombo.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
   if (AOperation = opRemove) and (FListLink <> nil) and (AComponent = FListLink.DataSource) then
     FListLink.DataSource := nil;
 end;
 
-procedure TSCDbLookupCombo.RebuildList;
+procedure TDbLookupCombo.RebuildList;
 var
   LKey, LShow: TField;
 begin
@@ -232,7 +232,7 @@ begin
   end;
 end;
 
-function TSCDbLookupCombo.DisplayOf(const AKey: string): string;
+function TDbLookupCombo.DisplayOf(const AKey: string): string;
 begin
   Result := '';
   var LDataSet := FListLink.DataSet;

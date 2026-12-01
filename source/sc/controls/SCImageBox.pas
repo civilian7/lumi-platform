@@ -5,7 +5,7 @@
 /// </summary>
 /// <remarks>
 ///   과거엔 내부에 VCL TImage 를 두는 편법이었으나 ID2D1Bitmap 정식 렌더로 교체.
-///   원본 바이트(Data)를 보존하므로 DB 바인딩(TSCDbImage)·원본 저장이 그대로 동작한다.
+///   원본 바이트(Data)를 보존하므로 DB 바인딩(TDbImage)·원본 저장이 그대로 동작한다.
 /// </remarks>
 unit SCImageBox;
 
@@ -39,7 +39,7 @@ const
 
 type
   /// <summary>줌 오버레이 바에서 눌린 부분.</summary>
-  TSCImageZoomPart = (
+  TImageZoomPart = (
     izpNone,
     izpZoomOut,
     izpTrack,
@@ -48,7 +48,7 @@ type
   );
 
   /// <summary>이미지 표시 방식.</summary>
-  TSCImageDisplayMode = (
+  TImageDisplayMode = (
     idmStretch,        // 컨트롤 전체에 늘려 채움(비율 무시)
     idmProportional,   // 비율 유지하며 맞춤(레터박스)
     idmCenter,         // 원본 크기로 중앙 배치
@@ -59,12 +59,12 @@ type
   ///   바이트/파일/URL 에서 이미지를 로드해 D2D 로 표시하는 컨트롤.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCImage = class(TSCBorderedControl, ISCAccessible, ISCViewTarget, ISCEditTarget, ISCExportTarget, ISCContentTarget)
+  TSCImage = class(TBorderedControl, ISCAccessible, ISCViewTarget, ISCEditTarget, ISCExportTarget, ISCContentTarget)
   private
     FBgra: TBytes;             // 디코드된 BGRA(straight alpha) — 저장·클립보드 원본. 렌더 시 premultiply 사본 사용
     FBitmap: ID2D1Bitmap;      // 현재 D2D 비트맵(디바이스 종속 — device-loss 시 재생성)
     FData: TBytes;             // 원본 인코딩 바이트(DB·원본 저장용)
-    FDisplayMode: TSCImageDisplayMode;
+    FDisplayMode: TImageDisplayMode;
     FImgH: Integer;
     FImgW: Integer;
     FInfoText: string;
@@ -73,13 +73,13 @@ type
     FPanOrigin: TPoint;
     FPanStart: TPoint;
     FPanning: Boolean;
-    FQuality: TSCBitmapQuality;
+    FQuality: TBitmapQuality;
     FReadOnly: Boolean;
     FShowInfo: Boolean;
     FShowFocusRing: Boolean;
     FShowZoomBar: Boolean;
     FZoom: Double;
-    FZoomBarHot: TSCImageZoomPart;
+    FZoomBarHot: TImageZoomPart;
     FZoomDragging: Boolean;
 
     procedure ApplyEditedPixels(const APixels: TBytes; AWidth, AHeight: Integer);
@@ -89,14 +89,14 @@ type
     procedure ReadImageData(AStream: TStream);
     procedure SetData(const AValue: TBytes);
     procedure WriteImageData(AStream: TStream);
-    procedure SetDisplayMode(AValue: TSCImageDisplayMode);
-    procedure SetQuality(AValue: TSCBitmapQuality);
+    procedure SetDisplayMode(AValue: TImageDisplayMode);
+    procedure SetQuality(AValue: TBitmapQuality);
     procedure SetShowInfo(AValue: Boolean);
     procedure SetShowFocusRing(AValue: Boolean);
     procedure SetShowZoomBar(AValue: Boolean);
     procedure SetZoom(AValue: Double);
     procedure SetZoomCentered(AValue: Double);
-    function  ZoomBarPartAt(AX, AY: Integer): TSCImageZoomPart;
+    function  ZoomBarPartAt(AX, AY: Integer): TImageZoomPart;
     function  ZoomBarRect: TRect;
     function  ZoomBarVisible: Boolean;
     function  ZoomFromTrackX(AX: Integer): Double;
@@ -128,7 +128,7 @@ type
     ///   상자)에서는 그것이 심한 깜빡임이 된다.
     ///   <para>기본 구현은 아무것도 하지 않는다.</para>
     /// </remarks>
-    procedure PaintOverlay(AD2D: TSCD2DCanvas); virtual;
+    procedure PaintOverlay(AD2D: TD2DCanvas); virtual;
     procedure DblClick; override;
     function  DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean; override;
     /// <summary>+/- 로 확대·축소, 화살표로 팬, Ctrl+0 으로 원본 크기.</summary>
@@ -141,8 +141,8 @@ type
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
-    /// <summary>모든 로드(불러오기/지우기/붙여넣기)가 거치는 지점. 파생(TSCDbImage)이 재정의해 DB 반영.</summary>
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
+    /// <summary>모든 로드(불러오기/지우기/붙여넣기)가 거치는 지점. 파생(TDbImage)이 재정의해 DB 반영.</summary>
     procedure SetImageData(const ABytes: TBytes); virtual;
 
     /// <summary>
@@ -236,9 +236,9 @@ type
     /// <summary>전체를 선택한다.</summary>
     procedure EditSelectAll;
     /// <summary>이 형식으로 내보낼 수 있는가(ISCExportTarget).</summary>
-    function  CanExport(AFormat: TSCExportFormat): Boolean;
+    function  CanExport(AFormat: TExportFormat): Boolean;
     /// <summary>파일로 내보낸다(ISCExportTarget).</summary>
-    procedure ExportFile(AFormat: TSCExportFormat; const AFileName: string);
+    procedure ExportFile(AFormat: TExportFormat; const AFileName: string);
     /// <summary>클립보드에 붙여넣을 이미지가 있는지.</summary>
     function  CanPaste: Boolean;
     /// <summary>표시 이미지가 있는지.</summary>
@@ -246,9 +246,9 @@ type
     /// <summary>Zoom 을 컨트롤에 맞게 초기화하고 팬을 중앙으로.</summary>
     procedure ResetView;
     /// <summary>보기 명령을 할 수 있는가(ISCViewTarget).</summary>
-    function  CanView(ACommand: TSCViewCommand): Boolean;
+    function  CanView(ACommand: TViewCommand): Boolean;
     /// <summary>보기 명령을 수행한다(ISCViewTarget).</summary>
-    procedure ExecuteView(ACommand: TSCViewCommand);
+    procedure ExecuteView(ACommand: TViewCommand);
 
     /// <summary>
     ///   이미지를 시계 방향으로 90도 회전합니다. 가로·세로가 바뀝니다.
@@ -265,9 +265,9 @@ type
     /// <summary>이미지를 위아래로 뒤집습니다.</summary>
     procedure FlipVertical;
     /// <summary>내용 명령을 할 수 있는가(ISCContentTarget).</summary>
-    function  CanContent(ACommand: TSCContentCommand): Boolean;
+    function  CanContent(ACommand: TContentCommand): Boolean;
     /// <summary>내용 명령을 수행한다(ISCContentTarget).</summary>
-    procedure ExecuteContent(ACommand: TSCContentCommand);
+    procedure ExecuteContent(ACommand: TContentCommand);
 
     /// <summary>
     ///   이미지를 <paramref name="ARect"/> 영역(<b>이미지 픽셀 좌표</b>)으로 잘라냅니다.
@@ -286,7 +286,7 @@ type
     property ImageHeight: Integer read FImgH;
   published
     /// <summary>표시 방식. 기본 idmProportional.</summary>
-    property DisplayMode: TSCImageDisplayMode read FDisplayMode write SetDisplayMode default idmProportional;
+    property DisplayMode: TImageDisplayMode read FDisplayMode write SetDisplayMode default idmProportional;
     /// <summary>확대 배율(idmZoom 모드). 기본 1.0.</summary>
     property Zoom: Double read FZoom write SetZoom stored IsZoomStored;
     /// <summary>하단 정보바 표시 여부. 기본 True.</summary>
@@ -312,7 +312,7 @@ type
     ///
     ///   D2D 1.1 을 못 쓰는 환경에서는 조용히 선형으로 그린다.
     /// </remarks>
-    property Quality: TSCBitmapQuality read FQuality write SetQuality default bqLinear;
+    property Quality: TBitmapQuality read FQuality write SetQuality default bqLinear;
 
     /// <summary>
     ///   <c>DisplayMode = idmZoom</c> 일 때 아래쪽에 줌 오버레이 바(축소·슬라이더·확대·1:1)를
@@ -326,7 +326,7 @@ type
 
 type
   /// <summary>오버레이 이미지 소스 종류.</summary>
-  TSCOverlayKind = (
+  TOverlayKind = (
     okFile,
     okData
   );
@@ -335,8 +335,8 @@ type
   ///   오버레이에 표시할 이미지 소스 레코드.
   ///   Kind 에 따라 Path(okFile) 또는 Key(okData) 를 사용한다.
   /// </summary>
-  TSCOverlaySource = record
-    Kind: TSCOverlayKind;
+  TOverlaySource = record
+    Kind: TOverlayKind;
     /// <summary>okFile 아이템의 이미지 파일 전체 경로.</summary>
     Path: string;
     /// <summary>okData 아이템의 데이터 식별 키.</summary>
@@ -344,16 +344,16 @@ type
   end;
 
   /// <summary>okData 아이템의 이미지 바이트를 요청하는 이벤트 핸들러 타입.</summary>
-  TSCOverlayFetchEvent = procedure(ASender: TObject; const AKey: string; out AData: TBytes) of object;
+  TOverlayFetchEvent = procedure(ASender: TObject; const AKey: string; out AData: TBytes) of object;
 
   /// <summary>
-  ///   썸네일 뷰어(TSCThumbView) 등에서 더블클릭 시 표시하는 풀화면 내장 이미지뷰어 오버레이.
+  ///   썸네일 뷰어(TThumbView) 등에서 더블클릭 시 표시하는 풀화면 내장 이미지뷰어 오버레이.
   ///   최상위 폼에 alClient 로 붙어 창 전체를 덮는다.
   ///   닫기 버튼(X · 우상단), 이전(◀ · 좌중앙), 다음(▶ · 우중앙) 오버레이 버튼과
   ///   방향키(←→)·Home/End·ESC 로 탐색하고 닫을 수 있다.
   ///   닫기/ESC/배경 클릭 시 자동 해제(Release). 팔레트 등록 불필요 — 런타임 헬퍼.
   /// </summary>
-  TSCImageOverlay = class(TSCCustomControl)
+  TImageOverlay = class(TSCCustomControl)
   private
     FBitmap: ID2D1Bitmap;
     FBitmapH: Integer;
@@ -366,11 +366,11 @@ type
     FLastDeviceGen: Cardinal;
     FNeedDecode: Boolean;
     FOffset: TPoint;
-    FOnFetch: TSCOverlayFetchEvent;
+    FOnFetch: TOverlayFetchEvent;
     FPanOrigin: TPoint;
     FPanStart: TPoint;
     FPanning: Boolean;
-    FSources: TArray<TSCOverlaySource>;
+    FSources: TArray<TOverlaySource>;
     FZoom: Double;
     FZoomEnabled: Boolean;
 
@@ -412,9 +412,9 @@ type
     /// <param name="AOnFetch">okData 아이템의 이미지 바이트 요청 콜백. nil 허용.</param>
     /// <param name="AZoomEnabled">True 이면 휠 확대/축소·드래그 팬을 허용합니다. 기본 False(fit 고정).</param>
     class procedure Show(AOwnerForm: TWinControl;
-      const ASources: TArray<TSCOverlaySource>;
+      const ASources: TArray<TOverlaySource>;
       AStartIndex: Integer;
-      AOnFetch: TSCOverlayFetchEvent;
+      AOnFetch: TOverlayFetchEvent;
       AZoomEnabled: Boolean = False);
 
     /// <summary>
@@ -534,7 +534,7 @@ begin
   inherited;
   ControlStyle := ControlStyle + [csOpaque];
   { 주의: <b>조작할 수 있으니 탭으로 닿아야 한다</b> — 줌바 슬라이더·± 버튼·팬 끌기·
-    더블클릭 불러오기가 마우스 전용이면 안 된다. 같은 유닛의 TSCImageOverlay 와 같은
+    더블클릭 불러오기가 마우스 전용이면 안 된다. 같은 유닛의 TImageOverlay 와 같은
     규약(TabStop := True + KeyDown)이다. }
   TabStop := True;
   FDisplayMode := idmProportional;
@@ -713,7 +713,7 @@ begin
   Result := SC_IMAGE_ZOOM_MIN * Power(SC_IMAGE_ZOOM_MAX / SC_IMAGE_ZOOM_MIN, LT);
 end;
 
-function TSCImage.ZoomBarPartAt(AX, AY: Integer): TSCImageZoomPart;
+function TSCImage.ZoomBarPartAt(AX, AY: Integer): TImageZoomPart;
 begin
   Result := izpNone;
   var LBar := ZoomBarRect;
@@ -844,12 +844,12 @@ begin
   D2D.DrawEllipse(LThumbRect, LTrackColor, 1.0, 1.0);
 end;
 
-procedure TSCImage.PaintOverlay(AD2D: TSCD2DCanvas);
+procedure TSCImage.PaintOverlay(AD2D: TD2DCanvas);
 begin
   { 기본은 덧그릴 것이 없다 — 파생이 재정의한다. }
 end;
 
-procedure TSCImage.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSCImage.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var LStyle := ResolvedStyle(ssNormal);
   var LBg: TColor;
@@ -939,7 +939,7 @@ begin
   SetData(ABytes);
 end;
 
-procedure TSCImage.SetDisplayMode(AValue: TSCImageDisplayMode);
+procedure TSCImage.SetDisplayMode(AValue: TImageDisplayMode);
 begin
   if FDisplayMode <> AValue then
   begin
@@ -949,7 +949,7 @@ begin
   end;
 end;
 
-procedure TSCImage.SetQuality(AValue: TSCBitmapQuality);
+procedure TSCImage.SetQuality(AValue: TBitmapQuality);
 begin
   if FQuality <> AValue then
   begin
@@ -1723,7 +1723,7 @@ end;
 {$ENDREGION}
 
 
-{$REGION 'TSCImageOverlay'}
+{$REGION 'TImageOverlay'}
 
 // 이미지를 박스에 aspect-fit 크기로 맞춘다. 업스케일 금지(원본보다 크게 안 함).
 procedure ComputeOverlayFit(ASrcW, ASrcH, ABoxW, ABoxH: Integer; out AW, AH: Integer);
@@ -1745,7 +1745,7 @@ begin
   AH := Max(1, Round(ASrcH * LScale));
 end;
 
-constructor TSCImageOverlay.Create(AOwner: TComponent);
+constructor TImageOverlay.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FHoverBtn := -1;
@@ -1756,7 +1756,7 @@ begin
   TabStop := True;
 end;
 
-destructor TSCImageOverlay.Destroy;
+destructor TImageOverlay.Destroy;
 begin
   if Assigned(FFetchOwner) then
   begin
@@ -1768,7 +1768,7 @@ begin
   inherited Destroy;
 end;
 
-procedure TSCImageOverlay.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TImageOverlay.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -1782,38 +1782,38 @@ begin
   end;
 end;
 
-function TSCImageOverlay.BtnMargin: Integer;
+function TImageOverlay.BtnMargin: Integer;
 begin
   Result := MulDiv(16, CurrentPPI, 96);
 end;
 
-function TSCImageOverlay.BtnRadius: Integer;
+function TImageOverlay.BtnRadius: Integer;
 begin
   Result := MulDiv(20, CurrentPPI, 96);
 end;
 
-function TSCImageOverlay.CloseCenter: TPoint;
+function TImageOverlay.CloseCenter: TPoint;
 begin
   var LR := BtnRadius;
   var LM := BtnMargin;
   Result := Point(ClientWidth - LM - LR, LM + LR);
 end;
 
-function TSCImageOverlay.PrevCenter: TPoint;
+function TImageOverlay.PrevCenter: TPoint;
 begin
   var LR := BtnRadius;
   var LM := BtnMargin;
   Result := Point(LM + LR, ClientHeight div 2);
 end;
 
-function TSCImageOverlay.NextCenter: TPoint;
+function TImageOverlay.NextCenter: TPoint;
 begin
   var LR := BtnRadius;
   var LM := BtnMargin;
   Result := Point(ClientWidth - LM - LR, ClientHeight div 2);
 end;
 
-procedure TSCImageOverlay.ClearBitmap;
+procedure TImageOverlay.ClearBitmap;
 begin
   FBitmap := nil;
   FBgraBuf := nil;
@@ -1822,7 +1822,7 @@ begin
 end;
 
 // 현재 줌/오프셋을 반영한 이미지 표시 사각형(클라이언트 좌표).
-function TSCImageOverlay.ImageDisplayRect: TRect;
+function TImageOverlay.ImageDisplayRect: TRect;
 begin
   if (FBitmapW <= 0) or (FBitmapH <= 0) then
   begin
@@ -1836,14 +1836,14 @@ begin
 end;
 
 // 현재 줌 기준으로 이미지를 클라이언트 중앙에 배치한다.
-procedure TSCImageOverlay.RecenterImage;
+procedure TImageOverlay.RecenterImage;
 begin
   var LW := Max(1, Round(FBitmapW * FZoom));
   var LH := Max(1, Round(FBitmapH * FZoom));
   FOffset := Point((ClientWidth - LW) div 2, (ClientHeight - LH) div 2);
 end;
 
-function TSCImageOverlay.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
+function TImageOverlay.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
 begin
   Result := inherited DoMouseWheel(AShift, AWheelDelta, AMousePos);
   if Result then
@@ -1884,7 +1884,7 @@ begin
   Result := True;
 end;
 
-procedure TSCImageOverlay.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TImageOverlay.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1894,7 +1894,7 @@ begin
   end;
 end;
 
-procedure TSCImageOverlay.CloseOverlay;
+procedure TImageOverlay.CloseOverlay;
 begin
   if csDestroying in ComponentState then
   begin
@@ -1913,12 +1913,12 @@ begin
   end;
 end;
 
-procedure TSCImageOverlay.CMRelease(var AMsg: TMessage);
+procedure TImageOverlay.CMRelease(var AMsg: TMessage);
 begin
   Free;
 end;
 
-procedure TSCImageOverlay.DecodeCurrent;
+procedure TImageOverlay.DecodeCurrent;
 begin
   FBgraBuf := nil;
   FBitmapW := 0;
@@ -1971,7 +1971,7 @@ begin
   end;
 end;
 
-function TSCImageOverlay.HitButton(AX, AY: Integer): Integer;
+function TImageOverlay.HitButton(AX, AY: Integer): Integer;
 var
   LR: Integer;
   LC: TPoint;
@@ -2018,7 +2018,7 @@ begin
   end;
 end;
 
-procedure TSCImageOverlay.PaintButton(ACX, ACY, ARadius, ABtnIndex: Integer);
+procedure TImageOverlay.PaintButton(ACX, ACY, ARadius, ABtnIndex: Integer);
 begin
   var LHover := (ABtnIndex = FHoverBtn);
   var LBgAlpha: Single;
@@ -2067,7 +2067,7 @@ begin
   end;
 end;
 
-procedure TSCImageOverlay.Paint;
+procedure TImageOverlay.Paint;
 begin
   if csDestroying in ComponentState then
   begin
@@ -2156,7 +2156,7 @@ begin
   end;
 end;
 
-procedure TSCImageOverlay.Resize;
+procedure TImageOverlay.Resize;
 begin
   inherited;
   // 크기 변경 시 fit 크기가 달라지므로 재디코드 + 줌 리셋
@@ -2167,7 +2167,7 @@ begin
   FNeedDecode := True;
 end;
 
-procedure TSCImageOverlay.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TImageOverlay.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -2200,7 +2200,7 @@ begin
   end;
 end;
 
-procedure TSCImageOverlay.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TImageOverlay.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2241,7 +2241,7 @@ begin
   end;
 end;
 
-procedure TSCImageOverlay.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TImageOverlay.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2261,12 +2261,12 @@ begin
   end;
 end;
 
-function TSCImageOverlay.WantKeyDlgCode: Word;
+function TImageOverlay.WantKeyDlgCode: Word;
 begin
   Result := DLGC_WANTARROWS;
 end;
 
-procedure TSCImageOverlay.NavigateTo(AIndex: Integer);
+procedure TImageOverlay.NavigateTo(AIndex: Integer);
 begin
   var LN := Length(FSources);
   if LN = 0 then
@@ -2283,10 +2283,10 @@ begin
   Invalidate;
 end;
 
-class procedure TSCImageOverlay.Show(AOwnerForm: TWinControl;
-  const ASources: TArray<TSCOverlaySource>;
+class procedure TImageOverlay.Show(AOwnerForm: TWinControl;
+  const ASources: TArray<TOverlaySource>;
   AStartIndex: Integer;
-  AOnFetch: TSCOverlayFetchEvent;
+  AOnFetch: TOverlayFetchEvent;
   AZoomEnabled: Boolean);
 begin
   if Length(ASources) = 0 then
@@ -2312,7 +2312,7 @@ begin
     Exit;
   end;
 
-  var LOverlay := TSCImageOverlay.Create(LForm);
+  var LOverlay := TImageOverlay.Create(LForm);
   LOverlay.FSources := ASources;
   LOverlay.FOnFetch := AOnFetch;
 
@@ -2344,12 +2344,12 @@ const
   { 확대·축소 한 번의 배율. }
   IMAGE_ZOOM_STEP = 1.25;
 
-function TSCImage.CanView(ACommand: TSCViewCommand): Boolean;
+function TSCImage.CanView(ACommand: TViewCommand): Boolean;
 begin
   Result := HasImage and (ACommand in [vwZoomIn, vwZoomOut, vwZoomReset, vwZoomFit]);
 end;
 
-procedure TSCImage.ExecuteView(ACommand: TSCViewCommand);
+procedure TSCImage.ExecuteView(ACommand: TViewCommand);
 begin
   case ACommand of
     vwZoomIn:
@@ -2407,12 +2407,12 @@ procedure TSCImage.EditSelectAll;
 begin
 end;
 
-function TSCImage.CanExport(AFormat: TSCExportFormat): Boolean;
+function TSCImage.CanExport(AFormat: TExportFormat): Boolean;
 begin
   Result := HasImage and (AFormat = exPng);
 end;
 
-procedure TSCImage.ExportFile(AFormat: TSCExportFormat; const AFileName: string);
+procedure TSCImage.ExportFile(AFormat: TExportFormat; const AFileName: string);
 begin
   if AFormat = exPng then
   begin
@@ -2422,12 +2422,12 @@ end;
 {$ENDREGION}
 
 {$REGION 'TSCImage (ISCContentTarget)'}
-function TSCImage.CanContent(ACommand: TSCContentCommand): Boolean;
+function TSCImage.CanContent(ACommand: TContentCommand): Boolean;
 begin
   Result := HasImage and (ACommand in [ccClear, ccRotateLeft, ccRotateRight, ccFlipHorizontal, ccFlipVertical]);
 end;
 
-procedure TSCImage.ExecuteContent(ACommand: TSCContentCommand);
+procedure TSCImage.ExecuteContent(ACommand: TContentCommand);
 begin
   case ACommand of
     ccClear:

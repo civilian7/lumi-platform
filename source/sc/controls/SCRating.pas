@@ -23,7 +23,7 @@ uses
 
 type
   /// <summary>평점 아이콘 모양.</summary>
-  TSCRatingShape = (
+  TRatingShape = (
     rshStar,
     rshHeart,
     rshCircle
@@ -34,7 +34,7 @@ type
   ///   <see cref="AllowHalf"/> 를 켜면 0.5 단위로 입력할 수 있습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCRating = class(TSCCustomControl, ISCAccessible)
+  TRating = class(TSCCustomControl, ISCAccessible)
   private
     FActiveColor: TColor;
     FAllowHalf: Boolean;
@@ -42,7 +42,7 @@ type
     FHoverHalves: Integer;   // 호버 미리보기(반개 단위). 0 = 호버 없음
     FIconSize: Integer;
     FReadOnly: Boolean;
-    FShape: TSCRatingShape;
+    FShape: TRatingShape;
     FHalves: Integer;        // 실제 저장값(반개 단위, 0..FCount*2)
 
     FOnChange: TNotifyEvent;
@@ -55,7 +55,7 @@ type
     procedure SetCount(AValue: Integer);
     procedure SetHalves(AValue: Integer);
     procedure SetIconSize(AValue: Integer);
-    procedure SetShape(AValue: TSCRatingShape);
+    procedure SetShape(AValue: TRatingShape);
     procedure SetValue(AValue: Integer);
     procedure WMGetDlgCode(var AMessage: TWMGetDlgCode); message WM_GETDLGCODE;
     procedure SetValueF(AValue: Single);
@@ -79,7 +79,7 @@ type
     procedure DoExit; override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
@@ -137,7 +137,7 @@ type
     /// <summary>
     ///   아이콘 모양(별·하트·원). 기본 별.
     /// </summary>
-    property Shape: TSCRatingShape read FShape write SetShape default rshStar;
+    property Shape: TRatingShape read FShape write SetShape default rshStar;
     /// <summary>
     ///   별 아이콘 크기(96DPI 기준 논리 픽셀, 기본 18). 화면에서는 현재 배율만큼 커집니다.
     /// </summary>
@@ -176,9 +176,9 @@ const
   CGap = 3;
   CPad = 2;
 
-{$REGION 'TSCRating'}
+{$REGION 'TRating'}
 
-constructor TSCRating.Create(AOwner: TComponent);
+constructor TRating.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -199,7 +199,7 @@ begin
   UpdateSize;
 end;
 
-procedure TSCRating.CMMouseLeave(var AMsg: TMessage);
+procedure TRating.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -210,24 +210,24 @@ begin
   end;
 end;
 
-function TSCRating.GetValue: Integer;
+function TRating.GetValue: Integer;
 begin
   // 완전히 채워진 개수 — 반개는 세지 않는다(내림).
   Result := FHalves div 2;
 end;
 
-function TSCRating.GetValueF: Single;
+function TRating.GetValueF: Single;
 begin
   Result := FHalves / 2;
 end;
 
-procedure TSCRating.SetValueF(AValue: Single);
+procedure TRating.SetValueF(AValue: Single);
 begin
   // 0.5 단위로 반올림해 반개 정수로 환산한다.
   SetHalves(Round(AValue * 2));
 end;
 
-procedure TSCRating.SetHalves(AValue: Integer);
+procedure TRating.SetHalves(AValue: Integer);
 begin
   AValue := EnsureRange(AValue, 0, FCount * 2);
 
@@ -254,7 +254,7 @@ begin
   end;
 end;
 
-procedure TSCRating.SetAllowHalf(AValue: Boolean);
+procedure TRating.SetAllowHalf(AValue: Boolean);
 begin
   if FAllowHalf = AValue then
   begin
@@ -273,7 +273,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCRating.SetShape(AValue: TSCRatingShape);
+procedure TRating.SetShape(AValue: TRatingShape);
 begin
   if FShape <> AValue then
   begin
@@ -282,7 +282,7 @@ begin
   end;
 end;
 
-procedure TSCRating.SetActiveColor(AValue: TColor);
+procedure TRating.SetActiveColor(AValue: TColor);
 begin
   if FActiveColor <> AValue then
   begin
@@ -291,7 +291,7 @@ begin
   end;
 end;
 
-procedure TSCRating.SetCount(AValue: Integer);
+procedure TRating.SetCount(AValue: Integer);
 begin
   AValue := Max(1, AValue);
   if FCount <> AValue then
@@ -304,7 +304,7 @@ begin
   end;
 end;
 
-procedure TSCRating.SetIconSize(AValue: Integer);
+procedure TRating.SetIconSize(AValue: Integer);
 begin
   AValue := Max(8, AValue);
   if FIconSize <> AValue then
@@ -314,12 +314,12 @@ begin
   end;
 end;
 
-procedure TSCRating.SetValue(AValue: Integer);
+procedure TRating.SetValue(AValue: Integer);
 begin
   SetHalves(EnsureRange(AValue, 0, FCount) * 2);
 end;
 
-procedure TSCRating.UpdateSize;
+procedure TRating.UpdateSize;
 begin
   // 주의: IconSize·CPad·CGap 은 96DPI 논리값이다 — 그리기·히트 판정과 같은 Sc() 경로로 올린다.
   Width := Sc(CPad) * 2 + FCount * Sc(FIconSize) + (FCount - 1) * Sc(CGap);
@@ -327,7 +327,7 @@ begin
   Invalidate;
 end;
 
-function TSCRating.HalvesAtX(AX: Integer): Integer;
+function TRating.HalvesAtX(AX: Integer): Integer;
 begin
   var LPad := Sc(CPad);
   var LIcon := Sc(FIconSize);
@@ -352,7 +352,7 @@ begin
   Result := EnsureRange(Result, 0, FCount * 2);
 end;
 
-procedure TSCRating.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TRating.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if (AButton = mbLeft) and not FReadOnly then
   begin
@@ -372,7 +372,7 @@ begin
   inherited;
 end;
 
-procedure TSCRating.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TRating.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   if not FReadOnly then
   begin
@@ -387,7 +387,7 @@ begin
   inherited;
 end;
 
-procedure TSCRating.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TRating.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 상태 산정 — 비활성 > 일반(별 글리프 자체는 기존 유지, box 배경만 스타일). }
   var LState := ssNormal;
@@ -460,7 +460,7 @@ begin
 end;
 
 { 아이콘 한 개를 현재 Shape 로 그린다. }
-procedure TSCRating.DrawShape(AX, AY, ASize: Integer; AColor: TColor);
+procedure TRating.DrawShape(AX, AY, ASize: Integer; AColor: TColor);
 begin
   case FShape of
     rshCircle:
@@ -506,12 +506,12 @@ begin
   end;
 end;
 
-function TSCRating.UIARole: TSCUIARole;
+function TRating.UIARole: TSCUIARole;
 begin
   Result := urSlider;
 end;
 
-function TSCRating.UIAName: string;
+function TRating.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -520,84 +520,84 @@ begin
   end;
 end;
 
-function TSCRating.UIAValue: string;
+function TRating.UIAValue: string;
 begin
   // Value 패턴 미지원(RangeValue 만 지원) — 무해.
   Result := '';
 end;
 
-function TSCRating.UIAPatterns: TSCUIAPatterns;
+function TRating.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upRangeValue];
 end;
 
-function TSCRating.UIAEnabled: Boolean;
+function TRating.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCRating.UIAInvoke;
+procedure TRating.UIAInvoke;
 begin
   // 별점은 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCRating.UIAToggleState: TSCUIAToggle;
+function TRating.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCRating.UIAToggle;
+procedure TRating.UIAToggle;
 begin
   // 별점은 Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCRating.UIAReadOnly: Boolean;
+function TRating.UIAReadOnly: Boolean;
 begin
   // 별점은 ReadOnly 프로퍼티가 켜졌을 때만 읽기 전용(UIARangeSetValue 도 FReadOnly 를 가드한다).
   Result := FReadOnly;
 end;
 
-procedure TSCRating.UIASetValue(const AValue: string);
+procedure TRating.UIASetValue(const AValue: string);
 begin
   // (문자열) Value 패턴 미지원 — RangeValue 의 SetValue(Double) 로 값을 바꾼다.
 end;
 
-function TSCRating.UIAElements: TSCUIAElements;
+function TRating.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCRating.UIAElementInvoke(const AId: Integer);
+procedure TRating.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCRating.UIAElementSelect(const AId: Integer);
+procedure TRating.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCRating.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TRating.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCRating.UIASelected: Boolean;
+function TRating.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCRating.UIASelectSelf;
+procedure TRating.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCRating.UIAElementToggle(const AId: Integer);
+procedure TRating.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCRating.UIARange: TSCUIARange;
+function TRating.UIARange: TSCUIARange;
 begin
   Result.Value := FHalves / 2;
   Result.Min := 0;
@@ -623,7 +623,7 @@ begin
   Result.ReadOnly := FReadOnly;
 end;
 
-procedure TSCRating.UIARangeSetValue(const AValue: Double);
+procedure TRating.UIARangeSetValue(const AValue: Double);
 begin
   // SetValue 가 EnsureRange 로 0..FCount 클램프를 수행한다. ReadOnly 면 SetValue 가
   // 자체적으로 막지 않으므로(디자인상 마우스 입력만 FReadOnly 를 검사) 여기서 가드한다.
@@ -635,13 +635,13 @@ begin
   ValueF := AValue;   // 0.5 단위로 반올림 후 클램프
 end;
 
-function TSCRating.UIAExpanded: Boolean;
+function TRating.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원(no-op).
   Result := False;
 end;
 
-procedure TSCRating.UIAExpandSelf(const AExpand: Boolean);
+procedure TRating.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
@@ -649,8 +649,8 @@ end;
 {$ENDREGION}
 
 
-{$REGION 'TSCRating (키보드)'}
-procedure TSCRating.KeyDown(var AKey: Word; AShift: TShiftState);
+{$REGION 'TRating (키보드)'}
+procedure TRating.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   { 반개 단위를 허용해도 화살표는 한 개씩 — 잘게 움직이는 것이 기본이면 손이 두 배로 든다. }
   var LStep: Single := 1.0;
@@ -695,21 +695,21 @@ begin
   inherited KeyDown(AKey, AShift);
 end;
 
-procedure TSCRating.DoEnter;
+procedure TRating.DoEnter;
 begin
   inherited DoEnter;
 
   Invalidate;
 end;
 
-procedure TSCRating.DoExit;
+procedure TRating.DoExit;
 begin
   Invalidate;
 
   inherited DoExit;
 end;
 
-procedure TSCRating.WMGetDlgCode(var AMessage: TWMGetDlgCode);
+procedure TRating.WMGetDlgCode(var AMessage: TWMGetDlgCode);
 begin
   inherited;
 

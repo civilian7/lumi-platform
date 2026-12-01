@@ -16,7 +16,7 @@
 ///   그 주소를 QR 로만 건넨다 — 같은 네트워크의 남이 포트를 알아도 들어오지 못한다.</para>
 ///
 ///   <para>주의: QR 은 이 컴포넌트가 그리지 않는다(비시각으로 두려는 것이다). 앱이
-///   <c>TSCBarcode</c>(<c>controls/src/SCBarcode.pas</c>)에 <see cref="Url"/> 을 넣으면 된다.</para>
+///   <c>TBarcode</c>(<c>controls/src/SCBarcode.pas</c>)에 <see cref="Url"/> 을 넣으면 된다.</para>
 /// </remarks>
 unit SCFileShare;
 

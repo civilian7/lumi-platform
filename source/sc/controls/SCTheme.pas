@@ -83,9 +83,9 @@ type
   /// <summary>
   ///   테마 매니저. 싱글톤 패턴.
   /// </summary>
-  TSCThemeManager = class
+  TThemeManager = class
   strict private
-    class var FInstance: TSCThemeManager;
+    class var FInstance: TThemeManager;
     class constructor Create;
     class destructor Destroy;
   private
@@ -201,7 +201,7 @@ type
     procedure UnregisterObserver(AObserver: IThemeObserver);
 
     /// <summary>클래스 초기화에서 생성한 공유 테마 매니저에 접근한다.</summary>
-    class property Instance: TSCThemeManager read FInstance;
+    class property Instance: TThemeManager read FInstance;
   end;
 
 /// <summary>
@@ -257,14 +257,14 @@ function SCControlRadius(AStyleRadius, APPI: Integer): Integer;
 
 type
   /// <summary>컨트롤 높이 단계.</summary>
-  TSCControlSize = (
+  TControlSize = (
     csSmall,
     csMedium,
     csLarge
   );
 
   /// <summary>Windows 11 타입 램프 단계.</summary>
-  TSCTypeScale = (
+  TTypeScale = (
     tsCaption,
     tsBody,
     tsBodyLarge,
@@ -277,7 +277,7 @@ type
   /// <summary>
   ///   컨트롤 밀도. <c>cdDefault</c> 는 "미지정" — 부모 스코프나 전역을 따른다.
   /// </summary>
-  TSCDensity = (
+  TDensity = (
     cdDefault,
     cdCompact,
     cdNormal,
@@ -285,11 +285,11 @@ type
   );
 
   /// <summary>밀도 ↔ 문자열 변환. 설정 파일·레지스트리·디자인 시점 통로가 쓴다.</summary>
-  TSCDensityHelper = record helper for TSCDensity
+  TDensityHelper = record helper for TDensity
     /// <summary>밀도를 소문자 식별자로 변환합니다('default'/'compact'/'normal'/'relaxed').</summary>
     function ToString: string;
     /// <summary>문자열을 밀도로 변환합니다(대소문자 무시). 매칭되지 않으면 <c>cdDefault</c>.</summary>
-    class function FromString(const AStr: string): TSCDensity; static;
+    class function FromString(const AStr: string): TDensity; static;
   end;
 
   /// <summary>
@@ -300,11 +300,11 @@ type
   ISCDensityScope = interface
     ['{2F7A9C31-64B8-4E0D-9A5C-7B1E3D8F0A62}']
     /// <summary>이 스코프가 지정한 밀도. <c>cdDefault</c> 면 "지정 안 함".</summary>
-    function ScopeDensity: TSCDensity;
+    function ScopeDensity: TDensity;
   end;
 
   /// <summary>모션 지속 시간 단계.</summary>
-  TSCMotionSpeed = (
+  TMotionSpeed = (
     msFast,
     msNormal
   );
@@ -315,14 +315,14 @@ type
 /// <param name="AKind">높이 단계. 기본은 <c>csMedium</c>(32).</param>
 /// <param name="APPI">현재 DPI.</param>
 /// <returns>컨트롤 높이(device px).</returns>
-function SCControlHeight(AKind: TSCControlSize; APPI: Integer): Integer;
+function SCControlHeight(AKind: TControlSize; APPI: Integer): Integer;
 
 /// <summary>
 ///   클릭 판정 최소 변(device px). <b>시각 크기가 아니라 히트 영역</b>에 쓰는 값입니다.
 /// </summary>
 /// <remarks>
 ///   주의: 시각 크기를 이 값으로 키우지 않는다 — 스핀 버튼을 40 으로 만들면 텍스트 영역을
-///   잡아먹는다. <c>TSCSplitter.HotZone</c> 처럼 "얇은 시각 요소 + 넓은 판정"으로 쓴다.
+///   잡아먹는다. <c>TSplitter.HotZone</c> 처럼 "얇은 시각 요소 + 넓은 판정"으로 쓴다.
 /// </remarks>
 /// <param name="APPI">현재 DPI.</param>
 /// <returns>히트 영역 최소 변(device px).</returns>
@@ -334,7 +334,7 @@ function SCHitMin(APPI: Integer): Integer;
 /// <param name="AKind">램프 단계.</param>
 /// <param name="APPI">현재 DPI.</param>
 /// <returns>글자 크기(device px).</returns>
-function SCTypeSize(AKind: TSCTypeScale; APPI: Integer): Integer;
+function SCTypeSize(AKind: TTypeScale; APPI: Integer): Integer;
 
 /// <summary>
 ///   모션 지속 시간(밀리초). 호버·포커스처럼 짧은 전이는 <c>msFast</c>(160),
@@ -343,7 +343,7 @@ function SCTypeSize(AKind: TSCTypeScale; APPI: Integer): Integer;
 /// <remarks>주의: DPI 로 스케일하지 않는다 — 시간은 화면 배율과 무관하다.</remarks>
 /// <param name="AKind">지속 시간 단계.</param>
 /// <returns>지속 시간(밀리초).</returns>
-function SCMotionDuration(AKind: TSCMotionSpeed): Integer;
+function SCMotionDuration(AKind: TMotionSpeed): Integer;
 
 var
   /// <summary>
@@ -357,10 +357,10 @@ var
   ///   <para>주의: 이 값을 실행 중에 바꿔도 <b>이미 만들어진 폼은 갱신되지 않는다</b> —
   ///   앱 시작 시 한 번 정하는 값이다. 실행 중 전환은 폼의 <c>Density</c> 를 바꾼다.</para>
   /// </remarks>
-  SCControlDensity: TSCDensity = cdCompact;
+  SCControlDensity: TDensity = cdCompact;
 
 /// <summary>밀도를 높이 단계로 옮긴다. <c>cdDefault</c> 는 <c>csMedium</c> 으로 떨어진다.</summary>
-function SCDensityToSize(ADensity: TSCDensity): TSCControlSize;
+function SCDensityToSize(ADensity: TDensity): TControlSize;
 
 /// <summary>
 ///   컨트롤에 적용될 밀도를 3단으로 해석한다 — 자신 → 부모 체인 → 전역.
@@ -371,10 +371,10 @@ function SCDensityToSize(ADensity: TSCDensity): TSCControlSize;
 ///   주의: 호출자는 이 값으로 "밀도를 적용할지"를 가른다 — False 면 기존 크기를 건드리지 않는다.
 /// </param>
 /// <returns>적용할 밀도. <c>cdDefault</c> 는 절대 반환하지 않는다.</returns>
-function SCResolveDensity(AControl: TControl; out AExplicit: Boolean): TSCDensity;
+function SCResolveDensity(AControl: TControl; out AExplicit: Boolean): TDensity;
 
 /// <summary>컨트롤 좌우 안쪽 여백(device px). metric <c>pad.control.*</c> 를 DPI 로 스케일.</summary>
-function SCControlPadding(AKind: TSCControlSize; APPI: Integer): Integer;
+function SCControlPadding(AKind: TControlSize; APPI: Integer): Integer;
 
 /// <summary>
 ///   [Deprecated] 기존 레코드 기반 접근. 신규 코드는 Theme(key) 사용.
@@ -647,7 +647,7 @@ uses
 {$ENDREGION}
 
 var
-  // 팔레트 세대 카운터. TSCThemeManager.NotifyChanged 에서 증가.
+  // 팔레트 세대 카운터. TThemeManager.NotifyChanged 에서 증가.
   GThemeGen: Integer = 0;
 
 type
@@ -966,7 +966,7 @@ const
     (Key: 'chart.legend.fg'; Fallback: 'text'; Desc: @SThemeTokenChartLegendFg),
     (Key: 'chart.legend.border'; Fallback: 'border.subtle'; Desc: @SThemeTokenChartLegendBorder),
 
-    { 콘텐츠 패널 (TSCContentPanel) }
+    { 콘텐츠 패널 (TContentPanel) }
     (Key: 'content.bg'; Fallback: 'panel.bg'; Desc: @SThemeTokenContentBg),
     (Key: 'content.title.bg'; Fallback: 'content.bg'; Desc: @SThemeTokenContentTitleBg),
     (Key: 'content.title.fg'; Fallback: 'text'; Desc: @SThemeTokenContentTitleFg),
@@ -978,7 +978,7 @@ const
     (Key: 'toggle.border'; Fallback: 'border.subtle'; Desc: @SThemeTokenToggleBorder),
     (Key: 'toggle.hover.bg'; Fallback: 'bg.tertiary'; Desc: @SThemeTokenToggleHoverBg),
 
-    { 분할 패널 (TSCSplitPanel — 헤더/푸터 스트립 + 루트 2분할) }
+    { 분할 패널 (TSplitPanel — 헤더/푸터 스트립 + 루트 2분할) }
     (Key: 'splitpanel.header.bg'; Fallback: 'bg.secondary'; Desc: @SThemeTokenSplitpanelHeaderBg),
     (Key: 'splitpanel.header.fg'; Fallback: 'text'; Desc: @SThemeTokenSplitpanelHeaderFg),
     (Key: 'splitpanel.footer.bg'; Fallback: 'bg.secondary'; Desc: @SThemeTokenSplitpanelFooterBg),
@@ -1172,14 +1172,14 @@ begin
   inherited;
 end;
 
-{ TSCThemeManager }
+{ TThemeManager }
 
-class constructor TSCThemeManager.Create;
+class constructor TThemeManager.Create;
 begin
-  FInstance := TSCThemeManager.Create;
+  FInstance := TThemeManager.Create;
 end;
 
-class destructor TSCThemeManager.Destroy;
+class destructor TThemeManager.Destroy;
 begin
   { finalization 단계 dangling IInterface ref 의 _Release 가 stale 객체 destroy
     → cascade exception → RTE 217. Clear 로 명시 해제 + try/except 로 swallow. }
@@ -1199,7 +1199,7 @@ begin
   end;
 end;
 
-constructor TSCThemeManager.Create;
+constructor TThemeManager.Create;
 begin
   inherited;
   FThemes := TObjectDictionary<string, TThemeData>.Create([doOwnsValues]);
@@ -1209,7 +1209,7 @@ begin
   FResolvedCache := TDictionary<string, TColor>.Create;
 end;
 
-destructor TSCThemeManager.Destroy;
+destructor TThemeManager.Destroy;
 begin
   FObservers.Free;
   FRemovedInNotify.Free;
@@ -1220,13 +1220,13 @@ begin
   inherited;
 end;
 
-function TSCThemeManager.AvailableThemes: TArray<string>;
+function TThemeManager.AvailableThemes: TArray<string>;
 begin
   Result := FThemes.Keys.ToArray;
   TArray.Sort<string>(Result);
 end;
 
-function TSCThemeManager.ResolveColor(const AKey: string): TColor;
+function TThemeManager.ResolveColor(const AKey: string): TColor;
 var
   LDark: Boolean;
 begin
@@ -1252,7 +1252,7 @@ begin
     Result := clFuchsia;
 end;
 
-function TSCThemeManager.GetColor(const AKey: string): TColor;
+function TThemeManager.GetColor(const AKey: string): TColor;
 begin
   { 해석값 캐시 — Theme() 는 페인트마다 호출되므로 폴백 체인 walk 결과를
     캐싱한다. 테마 전환 시 NotifyChanged 가 캐시를 비운다. }
@@ -1268,7 +1268,7 @@ begin
   end;
 end;
 
-function TSCThemeManager.TryGetThemeColor(const AKey: string;
+function TThemeManager.TryGetThemeColor(const AKey: string;
   out AColor: TColor): Boolean;
 begin
   { 로드된 테마(내장 베이스 + JSON 오버레이)가 키를 명시적으로 가진 경우만 True.
@@ -1276,7 +1276,7 @@ begin
   Result := (FCurrent <> nil) and FCurrent.Colors.TryGetValue(AKey, AColor);
 end;
 
-function TSCThemeManager.ThemeColorOf(const AThemeName, AKey: string;
+function TThemeManager.ThemeColorOf(const AThemeName, AKey: string;
   ADefault: TColor): TColor;
 var
   LData: TThemeData;
@@ -1301,17 +1301,17 @@ begin
   Result := ADefault;
 end;
 
-function TSCThemeManager.GetCurrent: TThemeData;
+function TThemeManager.GetCurrent: TThemeData;
 begin
   Result := FCurrent;
 end;
 
-function TSCThemeManager.GetCurrentName: string;
+function TThemeManager.GetCurrentName: string;
 begin
   Result := FCurrentName;
 end;
 
-function TSCThemeManager.GetThemeCssJs: string;
+function TThemeManager.GetThemeCssJs: string;
 var
   LSB: TStringBuilder;
   LKeys: TArray<string>;
@@ -1342,7 +1342,7 @@ begin
   end;
 end;
 
-function TSCThemeManager.GetThemeCssVariables: string;
+function TThemeManager.GetThemeCssVariables: string;
 var
   LSB: TStringBuilder;
   LKeys: TArray<string>;
@@ -1387,7 +1387,7 @@ begin
   end;
 end;
 
-procedure TSCThemeManager.Initialize;
+procedure TThemeManager.Initialize;
 var
   LName: string;
 begin
@@ -1425,7 +1425,7 @@ begin
   FThemes.TryGetValue(LName, FCurrent);
 end;
 
-function TSCThemeManager.IsDark: Boolean;
+function TThemeManager.IsDark: Boolean;
 begin
   if FCurrent <> nil then
     Result := FCurrent.IsDark
@@ -1433,7 +1433,7 @@ begin
     Result := False;   // 테마 미설정 = Light (ResolveColor 의 폴백과 동일 기준)
 end;
 
-procedure TSCThemeManager.ApplyBuiltinBase(AData: TThemeData; AIsDark: Boolean);
+procedure TThemeManager.ApplyBuiltinBase(AData: TThemeData; AIsDark: Boolean);
 begin
   if AIsDark then
   begin
@@ -1450,7 +1450,7 @@ begin
     AData.Metrics.AddOrSetValue(LMet.Key, LMet.Value);
 end;
 
-procedure TSCThemeManager.LoadBuiltinThemes;
+procedure TThemeManager.LoadBuiltinThemes;
 
   function BuildBuiltin(const AName: string; AIsDark: Boolean): TThemeData;
   begin
@@ -1468,7 +1468,7 @@ begin
   FThemes.AddOrSetValue('Light', BuildBuiltin('Light', False));
 end;
 
-procedure TSCThemeManager.LoadThemeFromFile(const APath: string);
+procedure TThemeManager.LoadThemeFromFile(const APath: string);
 var
   LSL: TStringList;
   LData: TThemeData;
@@ -1519,7 +1519,7 @@ begin
   end;
 end;
 
-function TSCThemeManager.LoadFromFile(const APath: string): string;
+function TThemeManager.LoadFromFile(const APath: string): string;
 begin
   Result := '';
   if not TFile.Exists(APath) then
@@ -1533,7 +1533,7 @@ begin
   end;
 end;
 
-function TSCThemeManager.LoadFromStream(AStream: TStream): string;
+function TThemeManager.LoadFromStream(AStream: TStream): string;
 var
   LSL: TStringList;
   LData: TThemeData;
@@ -1565,7 +1565,7 @@ begin
   end;
 end;
 
-function TSCThemeManager.MonacoName: string;
+function TThemeManager.MonacoName: string;
 begin
   if IsDark then
     Result := 'vs-dark'
@@ -1573,7 +1573,7 @@ begin
     Result := 'vs';
 end;
 
-procedure TSCThemeManager.NotifyChanged;
+procedure TThemeManager.NotifyChanged;
 var
   LFormHandles: TArray<HWND>;
 begin
@@ -1654,7 +1654,7 @@ begin
   end;
 end;
 
-function TSCThemeManager.ColorKeys: TArray<string>;
+function TThemeManager.ColorKeys: TArray<string>;
 begin
   if FCurrent = nil then
   begin
@@ -1665,7 +1665,7 @@ begin
   TArray.Sort<string>(Result);
 end;
 
-procedure TSCThemeManager.SetColor(const AKey: string; AColor: TColor);
+procedure TThemeManager.SetColor(const AKey: string; AColor: TColor);
 begin
   if FCurrent = nil then
   begin
@@ -1676,7 +1676,7 @@ begin
   NotifyChanged;   { 해석 캐시 무효화 + 옵저버 ThemeChanged + 재그리기(라이브 프리뷰) }
 end;
 
-procedure TSCThemeManager.SaveToFile(const APath: string);
+procedure TThemeManager.SaveToFile(const APath: string);
 begin
   var LStream := TFileStream.Create(APath, fmCreate);
   try
@@ -1686,7 +1686,7 @@ begin
   end;
 end;
 
-procedure TSCThemeManager.SaveToStream(AStream: TStream);
+procedure TThemeManager.SaveToStream(AStream: TStream);
 var
   LObj, LColors: TJsonObject;
 begin
@@ -1716,7 +1716,7 @@ begin
   end;
 end;
 
-procedure TSCThemeManager.ParseThemeJson(const AJsonStr: string; AData: TThemeData);
+procedure TThemeManager.ParseThemeJson(const AJsonStr: string; AData: TThemeData);
 var
   LObj, LColors: TJsonObject;
 begin
@@ -1782,7 +1782,7 @@ begin
   end;
 end;
 
-procedure TSCThemeManager.RebuildVariants;
+procedure TThemeManager.RebuildVariants;
 begin
   if (FVariants = nil) or (FVariants.Count = 0) then
   begin
@@ -1798,7 +1798,7 @@ begin
   end;
 end;
 
-procedure TSCThemeManager.RegisterVariant(const AName, ABaseName, APresetName: string);
+procedure TThemeManager.RegisterVariant(const AName, ABaseName, APresetName: string);
 begin
   var LBase: TThemeData;
   if not FThemes.TryGetValue(ABaseName, LBase) then
@@ -1836,12 +1836,12 @@ begin
   FVariants.AddOrSetValue(AName, TPair<string, string>.Create(ABaseName, APresetName));
 end;
 
-procedure TSCThemeManager.RegisterObserver(AObserver: IThemeObserver);
+procedure TThemeManager.RegisterObserver(AObserver: IThemeObserver);
 begin
   FObservers.Add(AObserver);
 end;
 
-procedure TSCThemeManager.ScanDirectory(const ADir: string);
+procedure TThemeManager.ScanDirectory(const ADir: string);
 begin
   if not TDirectory.Exists(ADir) then
     Exit;
@@ -1851,7 +1851,7 @@ begin
     LoadThemeFromFile(LFiles[I]);
 end;
 
-procedure TSCThemeManager.SetByName(const AName: string);
+procedure TThemeManager.SetByName(const AName: string);
 var
   LData: TThemeData;
 begin
@@ -1875,7 +1875,7 @@ begin
   end;
 end;
 
-procedure TSCThemeManager.SetByType(AType: TThemeType);
+procedure TThemeManager.SetByType(AType: TThemeType);
 begin
   case AType of
     ttDark:  SetByName('Dark');
@@ -1883,7 +1883,7 @@ begin
   end;
 end;
 
-function TSCThemeManager.ThemeType: TThemeType;
+function TThemeManager.ThemeType: TThemeType;
 begin
   if IsDark then
     Result := ttDark
@@ -1891,7 +1891,7 @@ begin
     Result := ttLight;
 end;
 
-procedure TSCThemeManager.UnregisterObserver(AObserver: IThemeObserver);
+procedure TThemeManager.UnregisterObserver(AObserver: IThemeObserver);
 begin
   FObservers.Remove(AObserver);
 
@@ -1905,7 +1905,7 @@ end;
 
 function Theme(const AKey: string): TColor;
 begin
-  var LManager := TSCThemeManager.Instance;
+  var LManager := TThemeManager.Instance;
   if LManager = nil then
   begin
     Exit(clNone);
@@ -1923,7 +1923,7 @@ begin
       LSet.AddOrSetValue(LDef.Key, True);
     end;
 
-    for var K in TSCThemeManager.Instance.ColorKeys do
+    for var K in TThemeManager.Instance.ColorKeys do
     begin
       LSet.AddOrSetValue(K, True);
     end;
@@ -1937,13 +1937,13 @@ end;
 
 function ThemeColorOr(const AKey: string; ADefault: TColor): TColor;
 begin
-  if not TSCThemeManager.Instance.TryGetThemeColor(AKey, Result) then
+  if not TThemeManager.Instance.TryGetThemeColor(AKey, Result) then
     Result := ADefault;
 end;
 
 function ThemeColorOf(const AThemeName, AKey: string; ADefault: TColor): TColor;
 begin
-  Result := TSCThemeManager.Instance.ThemeColorOf(AThemeName, AKey, ADefault);
+  Result := TThemeManager.Instance.ThemeColorOf(AThemeName, AKey, ADefault);
 end;
 
 // 구현은 SCColor 에 있다. 부르던 코드가 깨지지 않게 여기서 다시 열어 둘 뿐이다 —
@@ -1956,11 +1956,11 @@ end;
 
 function ThemeMetricStr(const AKey, ADefault: string): string;
 var
-  LMgr: TSCThemeManager;
+  LMgr: TThemeManager;
   LData: TThemeData;
 begin
   Result := ADefault;
-  LMgr := TSCThemeManager.Instance;
+  LMgr := TThemeManager.Instance;
   if LMgr = nil then
   begin
     Exit;
@@ -1989,7 +1989,7 @@ begin
   Result := StrToIntDef(LStr, ADefault);
 end;
 
-function TSCDensityHelper.ToString: string;
+function TDensityHelper.ToString: string;
 begin
   case Self of
     cdCompact:
@@ -2011,7 +2011,7 @@ begin
   end;
 end;
 
-class function TSCDensityHelper.FromString(const AStr: string): TSCDensity;
+class function TDensityHelper.FromString(const AStr: string): TDensity;
 begin
   if SameText(AStr, 'compact') then
   begin
@@ -2045,7 +2045,7 @@ begin
   Result := MulDiv(LLogical, APPI, 96);
 end;
 
-function SCControlHeight(AKind: TSCControlSize; APPI: Integer): Integer;
+function SCControlHeight(AKind: TControlSize; APPI: Integer): Integer;
 begin
   var LKey := 'control.height.md';
   var LDefault := 32;
@@ -2072,7 +2072,7 @@ begin
   Result := MulDiv(ThemeMetric('hit.min', 40), APPI, 96);
 end;
 
-function SCTypeSize(AKind: TSCTypeScale; APPI: Integer): Integer;
+function SCTypeSize(AKind: TTypeScale; APPI: Integer): Integer;
 begin
   var LKey := 'type.body';
   var LDefault := 14;
@@ -2118,7 +2118,7 @@ begin
   Result := MulDiv(ThemeMetric(LKey, LDefault), APPI, 96);
 end;
 
-function SCMotionDuration(AKind: TSCMotionSpeed): Integer;
+function SCMotionDuration(AKind: TMotionSpeed): Integer;
 begin
   var LKey := 'motion.duration.normal';
   var LDefault := 200;
@@ -2132,7 +2132,7 @@ begin
   Result := ThemeMetric(LKey, LDefault);
 end;
 
-function SCDensityToSize(ADensity: TSCDensity): TSCControlSize;
+function SCDensityToSize(ADensity: TDensity): TControlSize;
 begin
   case ADensity of
     cdCompact:
@@ -2149,7 +2149,7 @@ begin
   end;
 end;
 
-function SCResolveDensity(AControl: TControl; out AExplicit: Boolean): TSCDensity;
+function SCResolveDensity(AControl: TControl; out AExplicit: Boolean): TDensity;
 begin
   AExplicit := False;
   Result := SCControlDensity;
@@ -2177,7 +2177,7 @@ begin
   end;
 end;
 
-function SCControlPadding(AKind: TSCControlSize; APPI: Integer): Integer;
+function SCControlPadding(AKind: TControlSize; APPI: Integer): Integer;
 begin
   var LKey := 'pad.control.md';
   var LDefault := 8;
@@ -2218,52 +2218,52 @@ end;
 
 function ThemeName: string;
 begin
-  Result := TSCThemeManager.Instance.GetCurrentName;
+  Result := TThemeManager.Instance.GetCurrentName;
 end;
 
 function IsDarkTheme: Boolean;
 begin
-  Result := TSCThemeManager.Instance.IsDark;
+  Result := TThemeManager.Instance.IsDark;
 end;
 
 function ThemeType: TThemeType;
 begin
-  Result := TSCThemeManager.Instance.ThemeType;
+  Result := TThemeManager.Instance.ThemeType;
 end;
 
 function MonacoThemeName: string;
 begin
-  Result := TSCThemeManager.Instance.MonacoName;
+  Result := TThemeManager.Instance.MonacoName;
 end;
 
 function AvailableThemes: TArray<string>;
 begin
-  Result := TSCThemeManager.Instance.AvailableThemes;
+  Result := TThemeManager.Instance.AvailableThemes;
 end;
 
 procedure SetThemeByName(const AName: string);
 begin
-  TSCThemeManager.Instance.SetByName(AName);
+  TThemeManager.Instance.SetByName(AName);
 end;
 
 procedure SetTheme(AType: TThemeType);
 begin
-  TSCThemeManager.Instance.SetByType(AType);
+  TThemeManager.Instance.SetByType(AType);
 end;
 
 procedure InitTheme;
 begin
-  TSCThemeManager.Instance.Initialize;
+  TThemeManager.Instance.Initialize;
 end;
 
 procedure ScanThemeDirectory(const ADir: string);
 begin
-  TSCThemeManager.Instance.ScanDirectory(ADir);
+  TThemeManager.Instance.ScanDirectory(ADir);
 end;
 
 procedure RegisterThemeVariant(const AName, ABaseName, APresetName: string);
 begin
-  TSCThemeManager.Instance.RegisterVariant(AName, ABaseName, APresetName);
+  TThemeManager.Instance.RegisterVariant(AName, ABaseName, APresetName);
 end;
 
 { 주의: 아래 넷은 관리자가 없으면 조용히 물러난다. Application.Run 을 타지 않는 프로세스(폼을 띄우는 DLL·도구·
@@ -2271,7 +2271,7 @@ end;
   그때 파괴되는 컨트롤이 관찰자 등록을 풀려다 nil 을 따라가면 종료 중에 AV 가 난다. }
 procedure RegisterThemeObserver(AObserver: IThemeObserver);
 begin
-  var LManager := TSCThemeManager.Instance;
+  var LManager := TThemeManager.Instance;
   if LManager <> nil then
   begin
     LManager.RegisterObserver(AObserver);
@@ -2280,7 +2280,7 @@ end;
 
 procedure UnregisterThemeObserver(AObserver: IThemeObserver);
 begin
-  var LManager := TSCThemeManager.Instance;
+  var LManager := TThemeManager.Instance;
   if LManager <> nil then
   begin
     LManager.UnregisterObserver(AObserver);
@@ -2289,7 +2289,7 @@ end;
 
 procedure NotifyThemeChanged;
 begin
-  var LManager := TSCThemeManager.Instance;
+  var LManager := TThemeManager.Instance;
   if LManager <> nil then
   begin
     LManager.NotifyChanged;
@@ -2303,22 +2303,22 @@ end;
 
 function ThemeColorKeys: TArray<string>;
 begin
-  Result := TSCThemeManager.Instance.ColorKeys;
+  Result := TThemeManager.Instance.ColorKeys;
 end;
 
 procedure SetThemeColor(const AKey: string; AColor: TColor);
 begin
-  TSCThemeManager.Instance.SetColor(AKey, AColor);
+  TThemeManager.Instance.SetColor(AKey, AColor);
 end;
 
 procedure SaveThemeToFile(const APath: string);
 begin
-  TSCThemeManager.Instance.SaveToFile(APath);
+  TThemeManager.Instance.SaveToFile(APath);
 end;
 
 procedure SaveThemeToStream(AStream: TStream);
 begin
-  TSCThemeManager.Instance.SaveToStream(AStream);
+  TThemeManager.Instance.SaveToStream(AStream);
 end;
 
 function TColorToWebHex(AColor: TColor): string;
@@ -2333,7 +2333,7 @@ end;
 
 function ThemeCssJs: string;
 begin
-  Result := TSCThemeManager.Instance.GetThemeCssJs;
+  Result := TThemeManager.Instance.GetThemeCssJs;
 end;
 
 end.

@@ -2,7 +2,7 @@
 ///   디렉토리·데이터베이스 등에서 이미지를 가져와 크기 지정 가능한 <b>썸네일 그리드</b>로
 ///   보여주는 D2D 커스텀 컨트롤. 균일 셀 가상화로 대량 항목을 빠르게 렌더하고, sc_image 로
 ///   비동기 디코딩한 뒤 2단계 캐시(장치 독립 BGRA 버퍼 + 지연 생성 ID2D1Bitmap)에 담습니다.
-///   스크롤/스크롤바/키보드/DPI/UIA/테마 인프라는 <c>TSCScrollControl</c> 베이스가 제공합니다.
+///   스크롤/스크롤바/키보드/DPI/UIA/테마 인프라는 <c>TScrollControl</c> 베이스가 제공합니다.
 /// </summary>
 unit SCThumbView;
 
@@ -28,7 +28,7 @@ uses
 
 type
   /// <summary>썸네일 항목의 데이터 소스 종류.</summary>
-  TSCThumbSource = (
+  TThumbSource = (
     tsFile,     // Key = 파일 경로
     tsUrl,      // Key = URL (Phase 2 — 현재 미처리)
     tsData,     // OnGetThumbnailData 로 바이트 공급(DB blob 등)
@@ -43,20 +43,20 @@ type
   ///   그것을 쓰면 24MP 원본을 통째로 디코드하지 않아도 되므로 폴더 열기가 몇 배 빨라진다.
   ///   대신 크기가 대개 160x120 이라 셀이 크면 흐릿하다 — 그래서 선택지로 둔다.
   /// </remarks>
-  TSCThumbnailMode = (
+  TThumbnailMode = (
     tnmResize,          /// 항상 원본을 디코드해 축소(기본 — 화질 우선)
     tnmEmbeddedFirst,   /// 내장 썸네일이 있으면 쓰고, 없으면 원본 축소(속도 우선)
     tnmEmbeddedOnly     /// 내장 썸네일만 사용(없으면 빈 셀 — 대량 폴더 훑기용)
   );
 
   /// <summary>이미지를 셀에 앉히는 방식.</summary>
-  TSCThumbFitMode = (
+  TThumbFitMode = (
     tfmFit,    /// 셀 안에 다 들어가게(기본). 가로/세로가 섞이면 여백이 생긴다
     tfmFill    /// 셀을 가득 채우고 넘치는 쪽을 가운데 기준으로 잘라낸다
   );
 
   /// <summary>썸네일 그리드의 한 항목.</summary>
-  TSCThumbItem = record
+  TThumbItem = record
     /// <summary>항목 식별 키. tsFile 이면 파일 경로, tsData 면 OnGetThumbnailData 조회 키.</summary>
     Key: string;
     /// <summary>셀 하단에 표시할 캡션(ShowCaptions=True 일 때).</summary>
@@ -66,7 +66,7 @@ type
     /// </summary>
     SubCaption: string;
     /// <summary>데이터 소스 종류.</summary>
-    Source: TSCThumbSource;
+    Source: TThumbSource;
     /// <summary>호스트가 임의로 쓰는 태그 값.</summary>
     Tag: Integer;
   end;
@@ -75,7 +75,7 @@ type
   ///   워커가 채우는 장치 독립 썸네일 버퍼. BGRA8 premultiplied 픽셀과 크기를 담으며,
   ///   디코드 실패 시 <c>Failed=True</c> 로 표시해 재요청을 차단합니다.
   /// </summary>
-  TSCThumbBuffer = record
+  TThumbBuffer = record
     Bgra: TBytes;
     Width: Integer;
     Height: Integer;
@@ -83,20 +83,20 @@ type
   end;
 
   /// <summary>워커 디코드 결과(키·세대·버퍼). 메인 스레드로 전달됩니다.</summary>
-  TSCThumbResult = record
+  TThumbResult = record
     Key: string;
     Gen: Integer;
-    Buffer: TSCThumbBuffer;
+    Buffer: TThumbBuffer;
   end;
 
   /// <summary>가상 모드에서 인덱스별 항목을 공급하는 콜백(대량 DB 등).</summary>
-  TSCThumbGetItemEvent = procedure(ASender: TObject; AIndex: Integer; var AItem: TSCThumbItem) of object;
+  TThumbGetItemEvent = procedure(ASender: TObject; AIndex: Integer; var AItem: TThumbItem) of object;
 
   /// <summary>tsData 항목의 썸네일 바이트(원본 또는 사전 생성 썸네일)를 공급하는 콜백.</summary>
-  TSCThumbDataEvent = procedure(ASender: TObject; const AKey: string; var AData: TBytes) of object;
+  TThumbDataEvent = procedure(ASender: TObject; const AKey: string; var AData: TBytes) of object;
 
   /// <summary>항목 클릭/더블클릭 이벤트.</summary>
-  TSCThumbItemEvent = procedure(ASender: TObject; AIndex: Integer) of object;
+  TThumbItemEvent = procedure(ASender: TObject; AIndex: Integer) of object;
 
   /// <summary>셀 위에 <b>겹쳐 그릴</b> 기회를 호스트에 주는 이벤트.</summary>
   /// <param name="ASender">그리드.</param>
@@ -111,15 +111,15 @@ type
   ///   주의: 캡션 영역은 포함하지 않는다(<c>AImageRect</c> 는 그림 칸이다) — 캡션 위에 겹쳐
   ///   그릴 이유가 없고, 그러면 글자를 가린다.
   /// </remarks>
-  TSCThumbOverlayEvent = procedure(ASender: TObject; AIndex: Integer;
-    AD2D: TSCD2DCanvas; const AImageRect: TRect) of object;
+  TThumbOverlayEvent = procedure(ASender: TObject; AIndex: Integer;
+    AD2D: TD2DCanvas; const AImageRect: TRect) of object;
 
   /// <summary>
   ///   크기 지정 가능한 썸네일 그리드 컨트롤. 디렉토리·컬렉션·가상·DB 소스에서 이미지를
   ///   받아 균일 셀 가상화로 렌더합니다. 단일/다중 선택·호버·키보드 탐색을 지원합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCThumbView = class(TSCScrollControl, ISCAccessible, ISCAccessibleMultiSelect,
+  TThumbView = class(TScrollControl, ISCAccessible, ISCAccessibleMultiSelect,
     ISCAccessibleSelectionState)
   private type
     /// <summary>LRU 사슬의 마디 — 캐시 키 하나. 앞(<c>Prev</c>)이 더 오래 쓰지 않은 쪽이다.</summary>
@@ -157,18 +157,18 @@ type
   private
     FAsyncLoading: Boolean;
     FBitmapCache: TDictionary<string, ID2D1Bitmap>;
-    FCache: TDictionary<string, TSCThumbBuffer>;
+    FCache: TDictionary<string, TThumbBuffer>;
     FCacheGen: Integer;
     FCacheLruHead: TLruNode;
     FCacheLruMap: TObjectDictionary<string, TLruNode>;
     FCacheLruTail: TLruNode;
     FCaptionHeight: Integer;
-    FFitMode: TSCThumbFitMode;
+    FFitMode: TThumbFitMode;
     FSubCaptionHeight: Integer;
-    FThumbnailMode: TSCThumbnailMode;
+    FThumbnailMode: TThumbnailMode;
     FHoverColor: TColor;
     FHoverIndex: Integer;
-    FItems: TList<TSCThumbItem>;
+    FItems: TList<TThumbItem>;
     FLastDeviceGen: Cardinal;
     FLive: ISCAliveToken;
     FMarqueeActive: Boolean;
@@ -206,13 +206,13 @@ type
     FVirtualCount: Integer;
     FWorkers: TObjectList<TThread>;
 
-    FOnGetItem: TSCThumbGetItemEvent;
-    FOnGetThumbnailData: TSCThumbDataEvent;
-    FOnDrawItemOverlay: TSCThumbOverlayEvent;
-    FOnItemClick: TSCThumbItemEvent;
-    FOnItemDblClick: TSCThumbItemEvent;
-    FOnCheckChange: TSCThumbItemEvent;
-    FOnItemMoved: TSCThumbItemEvent;
+    FOnGetItem: TThumbGetItemEvent;
+    FOnGetThumbnailData: TThumbDataEvent;
+    FOnDrawItemOverlay: TThumbOverlayEvent;
+    FOnItemClick: TThumbItemEvent;
+    FOnItemDblClick: TThumbItemEvent;
+    FOnCheckChange: TThumbItemEvent;
+    FOnItemMoved: TThumbItemEvent;
     FOnSelectionChange: TNotifyEvent;
 
     function  CaptionHeightPx: Integer;
@@ -225,13 +225,13 @@ type
     function  ContentHeightFor(AWidth: Integer): Integer;
     procedure DoItemActivate(AIndex: Integer);
     procedure DoSelectionChange;
-    function  EnsureBitmap(const AKey: string; const ABuffer: TSCThumbBuffer): ID2D1Bitmap;
+    function  EnsureBitmap(const AKey: string; const ABuffer: TThumbBuffer): ID2D1Bitmap;
     procedure EvictIfNeeded;
     function  GetCount: Integer;
     function  GetCheckedIndices: TArray<Integer>;
     function  GetSelection: TArray<Integer>;
-    function  GetThumbItem(AIndex: Integer): TSCThumbItem;
-    procedure HandleThumbResult(const AResult: TSCThumbResult);
+    function  GetThumbItem(AIndex: Integer): TThumbItem;
+    procedure HandleThumbResult(const AResult: TThumbResult);
     function  CanDragReorder: Boolean;
     function  CheckBoxRect(AIndex: Integer): TRect;
     function  IsSelected(AIndex: Integer): Boolean;
@@ -253,7 +253,7 @@ type
     procedure SetPadding(AValue: Integer);
     procedure SetSelectedIndex(AValue: Integer);
     procedure SetSelectionColor(AValue: TColor);
-    procedure SetFitMode(AValue: TSCThumbFitMode);
+    procedure SetFitMode(AValue: TThumbFitMode);
     procedure SetHighlightBgColor(AValue: TColor);
     procedure SetHighlightColor(AValue: TColor);
     procedure SetHighlightText(const AValue: string);
@@ -264,14 +264,14 @@ type
     procedure SetShowCaptions(AValue: Boolean);
     procedure SetShowCheckBoxes(AValue: Boolean);
     procedure SetSubCaptionHeight(AValue: Integer);
-    procedure SetThumbnailMode(AValue: TSCThumbnailMode);
+    procedure SetThumbnailMode(AValue: TThumbnailMode);
     procedure SetSpacing(AValue: Integer);
     procedure SetThumbHeight(AValue: Integer);
     procedure SetThumbWidth(AValue: Integer);
     procedure SetVirtualCount(AValue: Integer);
     function  SpacingPx: Integer;
     procedure StopWorkers;
-    procedure StoreCache(const AKey: string; const ABuffer: TSCThumbBuffer);
+    procedure StoreCache(const AKey: string; const ABuffer: TThumbBuffer);
     procedure ToggleSelect(AIndex: Integer);
     procedure TouchLru(const AKey: string);
     procedure UnlinkLru(ANode: TLruNode);
@@ -318,7 +318,7 @@ type
     ///   셀 이동이 한 번도 돌지 않는다 — 대화상자 안에 놓였을 때만 드러난다.</remarks>
     function  WantKeyDlgCode: Word; override;
     /// <summary>방향키·PgUp/PgDn·Home/End 는 선택을 옮긴다 — 스크롤은 선택을 따라간다.</summary>
-    /// <remarks>주의: 없으면 베이스(<c>TSCScrollControl.KeyDown</c>)가 방향키를 <b>스크롤</b>로 먹고
+    /// <remarks>주의: 없으면 베이스(<c>TScrollControl.KeyDown</c>)가 방향키를 <b>스크롤</b>로 먹고
     ///   <c>Key</c> 를 비워, 아래 선택 이동이 한 번도 돌지 않는다.</remarks>
     function  ArrowKeysMoveSelection: Boolean; override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -337,7 +337,7 @@ type
 
     /// <summary>선택을 모두 해제합니다.</summary>
     /// <remarks>
-    ///   주의: 형제(<c>TSCListBox</c>·<c>TSCListView</c>)에는 있는데 여기만 없었다.
+    ///   주의: 형제(<c>TListBox</c>·<c>TListView</c>)에는 있는데 여기만 없었다.
     ///   선택이 바뀌므로 <c>OnSelectionChange</c> 가 한 번 발생한다.
     /// </remarks>
     procedure ClearSelection;
@@ -351,7 +351,7 @@ type
     /// <param name="ASource">데이터 소스 종류(기본 tsData).</param>
     /// <param name="ATag">호스트 태그 값.</param>
     /// <returns>추가된 항목의 인덱스.</returns>
-    function Add(const AKey, ACaption: string; ASource: TSCThumbSource = tsData; ATag: Integer = 0): Integer;
+    function Add(const AKey, ACaption: string; ASource: TThumbSource = tsData; ATag: Integer = 0): Integer;
     /// <summary>
     ///   항목의 부제목(캡션 아래 한 줄)을 설정합니다. <c>SubCaptionHeight</c> 가 0 보다 커야
     ///   화면에 나옵니다.
@@ -416,7 +416,7 @@ type
     /// <summary>현재 항목 수(가상 모드면 VirtualCount, 아니면 컬렉션 크기).</summary>
     property Count: Integer read GetCount;
     /// <summary>인덱스로 항목을 읽습니다(가상 모드는 OnGetItem 경유).</summary>
-    property Items[AIndex: Integer]: TSCThumbItem read GetThumbItem;
+    property Items[AIndex: Integer]: TThumbItem read GetThumbItem;
     /// <summary>현재 체크된 인덱스 목록(오름차순 스냅샷).</summary>
     property CheckedIndices: TArray<Integer> read GetCheckedIndices;
     /// <summary>현재 선택된 인덱스 목록(오름차순 스냅샷).</summary>
@@ -445,16 +445,16 @@ type
     ///   가로·세로 사진이 섞이면 <c>tfmFit</c> 은 셀마다 여백 위치가 달라 들쭉날쭉해 보인다.
     ///   <c>tfmFill</c> 이면 모든 셀이 같은 직사각형으로 채워진다.
     /// </remarks>
-    property FitMode: TSCThumbFitMode read FFitMode write SetFitMode default tfmFit;
+    property FitMode: TThumbFitMode read FFitMode write SetFitMode default tfmFit;
     /// <summary>
     ///   원본에서 썸네일을 얻는 방법(원본 축소 / 내장 썸네일 우선 / 내장 전용).
     /// </summary>
-    property ThumbnailMode: TSCThumbnailMode read FThumbnailMode write SetThumbnailMode default tnmResize;
+    property ThumbnailMode: TThumbnailMode read FThumbnailMode write SetThumbnailMode default tnmResize;
     /// <summary>호버 강조 색. clDefault 이면 테마 accent 색을 사용합니다.</summary>
     property HoverColor: TColor read FHoverColor write SetHoverColor default clDefault;
     /// <summary>메모리에 유지할 최대 썸네일 캐시 수. 가시 셀은 축출에서 보호됩니다.</summary>
     property MaxCachedThumbs: Integer read FMaxCachedThumbs write SetMaxCachedThumbs default 600;
-    { 베이스(TSCScrollControl)가 들고 있는 빈 목록 안내를 디자이너에 노출한다.
+    { 베이스(TScrollControl)가 들고 있는 빈 목록 안내를 디자이너에 노출한다.
       주의: 형제 셋(목록·표·격자)이 같은 이유로 필요하다 — 빈 상자는 고장난 것처럼 보인다. }
     property EmptyText;
     /// <summary>
@@ -497,7 +497,7 @@ type
     property ShowCaptions: Boolean read FShowCaptions write SetShowCaptions default True;
     /// <summary>
     ///   셀 왼쪽 위에 체크 상자를 그립니다. 체크는 <b>선택과 다른 개념</b>이라 한쪽을
-    ///   바꿔도 다른 쪽은 그대로입니다(형제 <c>TSCListView</c>·<c>TSCListBox</c> 와 같은 규칙).
+    ///   바꿔도 다른 쪽은 그대로입니다(형제 <c>TListView</c>·<c>TListBox</c> 와 같은 규칙).
     /// </summary>
     /// <remarks>
     ///   주의: 체크 상태는 <b>인덱스로</b> 보관합니다 — 선택과 같은 방식입니다. 항목을 지우거나
@@ -522,23 +522,23 @@ type
     property VirtualCount: Integer read FVirtualCount write SetVirtualCount default 0;
 
     /// <summary>가상 모드에서 인덱스별 항목을 공급하는 이벤트.</summary>
-    property OnGetItem: TSCThumbGetItemEvent read FOnGetItem write FOnGetItem;
+    property OnGetItem: TThumbGetItemEvent read FOnGetItem write FOnGetItem;
     /// <summary>tsData 항목의 썸네일 바이트를 공급하는 이벤트(메인 스레드에서 호출).</summary>
-    property OnGetThumbnailData: TSCThumbDataEvent read FOnGetThumbnailData write FOnGetThumbnailData;
+    property OnGetThumbnailData: TThumbDataEvent read FOnGetThumbnailData write FOnGetThumbnailData;
     /// <summary>셀 위에 겹쳐 그릴 기회 — 뱃지·표식을 얹는다.</summary>
-    /// <remarks>주의: 자세한 사정은 <see cref="TSCThumbOverlayEvent"/> 참고.</remarks>
-    property OnDrawItemOverlay: TSCThumbOverlayEvent read FOnDrawItemOverlay
+    /// <remarks>주의: 자세한 사정은 <see cref="TThumbOverlayEvent"/> 참고.</remarks>
+    property OnDrawItemOverlay: TThumbOverlayEvent read FOnDrawItemOverlay
       write FOnDrawItemOverlay;
     /// <summary>체크 상태가 바뀐 뒤 발생합니다. <c>CheckAll</c> 로 한꺼번에 바꾸면 AIndex 는 -1 입니다.</summary>
-    property OnCheckChange: TSCThumbItemEvent read FOnCheckChange write FOnCheckChange;
+    property OnCheckChange: TThumbItemEvent read FOnCheckChange write FOnCheckChange;
     /// <summary>항목을 한 번 눌렀을 때 발생합니다(선택이 바뀐 뒤).</summary>
     /// <remarks>여는 동작은 더블클릭·Enter 이므로 <see cref="OnItemDblClick"/> 에 두십시오 —
     ///   여기서 열면 방향키로 지나가기만 해도 열립니다.</remarks>
-    property OnItemClick: TSCThumbItemEvent read FOnItemClick write FOnItemClick;
+    property OnItemClick: TThumbItemEvent read FOnItemClick write FOnItemClick;
     /// <summary>사용자가 끌어서 항목을 옮긴 뒤 발생합니다. 인자는 <b>놓인 자리</b>입니다.</summary>
-    property OnItemMoved: TSCThumbItemEvent read FOnItemMoved write FOnItemMoved;
+    property OnItemMoved: TThumbItemEvent read FOnItemMoved write FOnItemMoved;
     /// <summary>항목 더블클릭/Enter 활성화 이벤트.</summary>
-    property OnItemDblClick: TSCThumbItemEvent read FOnItemDblClick write FOnItemDblClick;
+    property OnItemDblClick: TThumbItemEvent read FOnItemDblClick write FOnItemDblClick;
     /// <summary>선택 집합이 변경될 때 발생합니다.</summary>
     property OnSelectionChange: TNotifyEvent read FOnSelectionChange write FOnSelectionChange;
 
@@ -605,7 +605,7 @@ uses
 
 type
   /// <summary>워커에 전달하는 디코드 요청.</summary>
-  TSCThumbRequest = record
+  TThumbRequest = record
     Key: string;
     Gen: Integer;
     IsFile: Boolean;
@@ -613,20 +613,20 @@ type
     Data: TBytes;
     BoxW: Integer;
     BoxH: Integer;
-    Mode: TSCThumbnailMode;
+    Mode: TThumbnailMode;
   end;
 
   /// <summary>디코드 결과를 메인 스레드에 전달하는 콜백 타입.</summary>
-  TSCThumbResultProc = reference to procedure(const AResult: TSCThumbResult);
+  TThumbResultProc = reference to procedure(const AResult: TThumbResult);
 
   /// <summary>생존 토큰 구현.</summary>
   /// <summary>
   ///   워커 풀이 공유하는 LIFO 디코드 요청 큐. 락으로 보호되며 작업/정지 이벤트로 대기 중인
   ///   워커를 깨웁니다. 최근(가시) 요청을 먼저 처리하기 위해 LIFO(맨 뒤에서 꺼냄)로 동작합니다.
   /// </summary>
-  TSCThumbQueue = class
+  TThumbQueue = class
   strict private
-    FItems: TList<TSCThumbRequest>;
+    FItems: TList<TThumbRequest>;
     FLock: TCriticalSection;
     FSignal: TEvent;
     FStop: TEvent;
@@ -634,27 +634,27 @@ type
     constructor Create;
     destructor Destroy; override;
     procedure Clear;
-    function  Pop(out ARequest: TSCThumbRequest): Boolean;
+    function  Pop(out ARequest: TThumbRequest): Boolean;
     /// <summary>요청을 넣는다. 줄이 넘쳐 버린 오래된 요청의 열쇠를 돌려준다(없으면 빈 배열).</summary>
-    function  Push(const ARequest: TSCThumbRequest): TArray<string>;
+    function  Push(const ARequest: TThumbRequest): TArray<string>;
     procedure SignalStop;
   end;
 
   /// <summary>
-  ///   썸네일 디코드 워커 스레드. 공유 LIFO 큐(<c>TSCThumbQueue</c>)에서 요청을 꺼내 디코드하고,
+  ///   썸네일 디코드 워커 스레드. 공유 LIFO 큐(<c>TThumbQueue</c>)에서 요청을 꺼내 디코드하고,
   ///   완료 시 <c>TThread.Queue</c> 로 메인 스레드에 결과를 게시합니다(생존 토큰으로 UAF 차단).
   ///   여러 인스턴스가 하나의 큐를 공유해 워커 풀을 구성합니다.
   /// </summary>
-  TSCThumbLoadThread = class(TThread)
+  TThumbLoadThread = class(TThread)
   private
     FLive: ISCAliveToken;
-    FOnResult: TSCThumbResultProc;
-    FQueue: TSCThumbQueue;
-    procedure ProcessRequest(const ARequest: TSCThumbRequest);
+    FOnResult: TThumbResultProc;
+    FQueue: TThumbQueue;
+    procedure ProcessRequest(const ARequest: TThumbRequest);
   protected
     procedure Execute; override;
   public
-    constructor Create(const AQueue: TSCThumbQueue; const ALive: ISCAliveToken; const AOnResult: TSCThumbResultProc);
+    constructor Create(const AQueue: TThumbQueue; const ALive: ISCAliveToken; const AOnResult: TThumbResultProc);
   end;
 
 {$REGION '디코드 헬퍼'}
@@ -898,9 +898,9 @@ begin
   end;
 end;
 
-function DecodeThumbRequest(const ARequest: TSCThumbRequest): TSCThumbResult;
+function DecodeThumbRequest(const ARequest: TThumbRequest): TThumbResult;
 begin
-  Result := Default(TSCThumbResult);
+  Result := Default(TThumbResult);
   Result.Key := ARequest.Key;
   Result.Gen := ARequest.Gen;
   Result.Buffer.Failed := True;   // 기본 실패 — 성공 시 갱신
@@ -984,25 +984,25 @@ begin
     begin
       // 디코드 실패는 플레이스홀더로 남긴다(실패 캐시 → 재요청 차단). 원인만 기록.
       TSCLog.Instance.Warn(SRes(@SThumbViewDecodeFailedFormat, [ARequest.Key, E.ClassName, E.Message]), 'ThumbView');
-      Result.Buffer := Default(TSCThumbBuffer);
+      Result.Buffer := Default(TThumbBuffer);
       Result.Buffer.Failed := True;
     end;
   end;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCThumbQueue'}
+{$REGION 'TThumbQueue'}
 
-constructor TSCThumbQueue.Create;
+constructor TThumbQueue.Create;
 begin
   inherited Create;
-  FItems := TList<TSCThumbRequest>.Create;
+  FItems := TList<TThumbRequest>.Create;
   FLock := TCriticalSection.Create;
   FSignal := TEvent.Create(nil, False, False, '');   // auto-reset — 작업 신호
   FStop := TEvent.Create(nil, True, False, '');       // manual-reset — 종료 신호
 end;
 
-destructor TSCThumbQueue.Destroy;
+destructor TThumbQueue.Destroy;
 begin
   FreeAndNil(FItems);
   FreeAndNil(FStop);
@@ -1011,7 +1011,7 @@ begin
   inherited;
 end;
 
-procedure TSCThumbQueue.Clear;
+procedure TThumbQueue.Clear;
 begin
   FLock.Enter;
   try
@@ -1021,7 +1021,7 @@ begin
   end;
 end;
 
-function TSCThumbQueue.Pop(out ARequest: TSCThumbRequest): Boolean;
+function TThumbQueue.Pop(out ARequest: TThumbRequest): Boolean;
 begin
   while True do
   begin
@@ -1049,7 +1049,7 @@ begin
   end;
 end;
 
-function TSCThumbQueue.Push(const ARequest: TSCThumbRequest): TArray<string>;
+function TThumbQueue.Push(const ARequest: TThumbRequest): TArray<string>;
 const
   MAX_WAITING = 192;
 begin
@@ -1079,16 +1079,16 @@ begin
   FSignal.SetEvent;   // 대기 중 워커 하나를 깨움
 end;
 
-procedure TSCThumbQueue.SignalStop;
+procedure TThumbQueue.SignalStop;
 begin
   FStop.SetEvent;   // manual-reset — 대기 중 모든 워커가 동시에 기상
 end;
 {$ENDREGION}
 
-{$REGION 'TSCThumbLoadThread'}
+{$REGION 'TThumbLoadThread'}
 
-constructor TSCThumbLoadThread.Create(const AQueue: TSCThumbQueue; const ALive: ISCAliveToken;
-  const AOnResult: TSCThumbResultProc);
+constructor TThumbLoadThread.Create(const AQueue: TThumbQueue; const ALive: ISCAliveToken;
+  const AOnResult: TThumbResultProc);
 begin
   { 주의: 생성자 안에서 Start 를 부르면 안 된다.
     TThread.AfterConstruction 이 FCreateSuspended=False 를 보고 InternalStart(True) 로
@@ -1106,11 +1106,11 @@ begin
   FOnResult := AOnResult;
 end;
 
-procedure TSCThumbLoadThread.Execute;
+procedure TThumbLoadThread.Execute;
 begin
   while not Terminated do
   begin
-    var LReq := Default(TSCThumbRequest);
+    var LReq := Default(TThumbRequest);
     if not FQueue.Pop(LReq) then
     begin
       Break;   // 종료 신호
@@ -1125,11 +1125,11 @@ begin
   end;
 end;
 
-procedure TSCThumbLoadThread.ProcessRequest(const ARequest: TSCThumbRequest);
+procedure TThumbLoadThread.ProcessRequest(const ARequest: TThumbRequest);
 var
   LLive: ISCAliveToken;
-  LProc: TSCThumbResultProc;
-  LResult: TSCThumbResult;
+  LProc: TThumbResultProc;
+  LResult: TThumbResult;
 begin
   LResult := DecodeThumbRequest(ARequest);   // 내부에서 모든 예외를 잡아 Failed 로 표시
 
@@ -1153,22 +1153,22 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCThumbView.TIndexSet'}
-constructor TSCThumbView.TIndexSet.Create;
+{$REGION 'TThumbView.TIndexSet'}
+constructor TThumbView.TIndexSet.Create;
 begin
   inherited Create;
   FList := TList<Integer>.Create;
   FSet := TDictionary<Integer, Boolean>.Create;
 end;
 
-destructor TSCThumbView.TIndexSet.Destroy;
+destructor TThumbView.TIndexSet.Destroy;
 begin
   FreeAndNil(FSet);
   FreeAndNil(FList);
   inherited;
 end;
 
-procedure TSCThumbView.TIndexSet.Add(AIndex: Integer);
+procedure TThumbView.TIndexSet.Add(AIndex: Integer);
 begin
   if FSet.ContainsKey(AIndex) then
   begin
@@ -1179,23 +1179,23 @@ begin
   FList.Add(AIndex);
 end;
 
-procedure TSCThumbView.TIndexSet.Clear;
+procedure TThumbView.TIndexSet.Clear;
 begin
   FSet.Clear;
   FList.Clear;
 end;
 
-function TSCThumbView.TIndexSet.Contains(AIndex: Integer): Boolean;
+function TThumbView.TIndexSet.Contains(AIndex: Integer): Boolean;
 begin
   Result := FSet.ContainsKey(AIndex);
 end;
 
-function TSCThumbView.TIndexSet.Count: Integer;
+function TThumbView.TIndexSet.Count: Integer;
 begin
   Result := FList.Count;
 end;
 
-function TSCThumbView.TIndexSet.Remove(AIndex: Integer): Boolean;
+function TThumbView.TIndexSet.Remove(AIndex: Integer): Boolean;
 begin
   Result := FSet.ContainsKey(AIndex);
   if not Result then
@@ -1207,22 +1207,22 @@ begin
   FList.Remove(AIndex);   // 선형이지만 사용자가 하나를 풀 때만 온다
 end;
 
-function TSCThumbView.TIndexSet.ToArray: TArray<Integer>;
+function TThumbView.TIndexSet.ToArray: TArray<Integer>;
 begin
   Result := FList.ToArray;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCThumbView'}
+{$REGION 'TThumbView'}
 
-constructor TSCThumbView.Create(AOwner: TComponent);
+constructor TThumbView.Create(AOwner: TComponent);
 begin
   inherited;
 
   ControlStyle := ControlStyle + [csOpaque];
 
-  FItems := TList<TSCThumbItem>.Create;
-  FCache := TDictionary<string, TSCThumbBuffer>.Create;
+  FItems := TList<TThumbItem>.Create;
+  FCache := TDictionary<string, TThumbBuffer>.Create;
   FBitmapCache := TDictionary<string, ID2D1Bitmap>.Create;
   FCacheLruMap := TObjectDictionary<string, TLruNode>.Create([doOwnsValues]);
   FPending := TDictionary<string, Boolean>.Create;
@@ -1271,7 +1271,7 @@ begin
 
   { 워커 풀 — ThreadCount=0 이면 CPU 코어-1(최대 8)로 자동 결정. 모든 워커가 하나의 공유
     LIFO 큐를 소비하고, 결과는 Alive-token 가드된 TThread.Queue 로 메인 스레드에 게시한다. }
-  var LQueue := TSCThumbQueue.Create;
+  var LQueue := TThumbQueue.Create;
   FQueue := LQueue;
 
   var LThreads := FThreadCount;
@@ -1288,11 +1288,11 @@ begin
   FWorkers := TObjectList<TThread>.Create(True);
   for var I := 0 to LThreads - 1 do
   begin
-    FWorkers.Add(TSCThumbLoadThread.Create(LQueue, FLive, HandleThumbResult));
+    FWorkers.Add(TThumbLoadThread.Create(LQueue, FLive, HandleThumbResult));
   end;
 end;
 
-destructor TSCThumbView.Destroy;
+destructor TThumbView.Destroy;
 begin
   { 소멸 표시 — 이후 메인 큐에 남은 워커 콜백이 이 컨트롤을 건드리지 않게 한다. }
   if Assigned(FLive) then
@@ -1315,7 +1315,7 @@ begin
   inherited;
 end;
 
-function TSCThumbView.CaptionHeightPx: Integer;
+function TThumbView.CaptionHeightPx: Integer;
 begin
   if FShowCaptions then
   begin
@@ -1331,7 +1331,7 @@ begin
   end;
 end;
 
-function TSCThumbView.CellImageContentRect(AIndex: Integer): TRect;
+function TThumbView.CellImageContentRect(AIndex: Integer): TRect;
 begin
   var LCols := ColumnsForWidth(ClientWidth);
   if LCols < 1 then
@@ -1346,22 +1346,22 @@ begin
   Result := Rect(LX, LY, LX + CellImageWidthPx, LY + CellImageHeightPx);
 end;
 
-function TSCThumbView.CellFullHeightPx: Integer;
+function TThumbView.CellFullHeightPx: Integer;
 begin
   Result := CellImageHeightPx + CaptionHeightPx;
 end;
 
-function TSCThumbView.CellImageHeightPx: Integer;
+function TThumbView.CellImageHeightPx: Integer;
 begin
   Result := Max(1, MulDiv(FThumbHeight, CurrentPPI, 96));
 end;
 
-function TSCThumbView.CellImageWidthPx: Integer;
+function TThumbView.CellImageWidthPx: Integer;
 begin
   Result := Max(1, MulDiv(FThumbWidth, CurrentPPI, 96));
 end;
 
-procedure TSCThumbView.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TThumbView.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
 
@@ -1371,7 +1371,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.ClearCaches;
+procedure TThumbView.ClearCaches;
 begin
   Inc(FCacheGen);   // 진행 중 워커 결과(구세대)를 무효화
   FCache.Clear;
@@ -1383,11 +1383,11 @@ begin
 
   if Assigned(FQueue) then
   begin
-    TSCThumbQueue(FQueue).Clear;
+    TThumbQueue(FQueue).Clear;
   end;
 end;
 
-procedure TSCThumbView.CMMouseLeave(var AMsg: TMessage);
+procedure TThumbView.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1399,7 +1399,7 @@ begin
   end;
 end;
 
-function TSCThumbView.ColumnsForWidth(AWidth: Integer): Integer;
+function TThumbView.ColumnsForWidth(AWidth: Integer): Integer;
 begin
   var LCellW := CellImageWidthPx;
   var LGap := SpacingPx;
@@ -1412,7 +1412,7 @@ begin
   Result := Max(1, (LAvail + LGap) div (LCellW + LGap));
 end;
 
-function TSCThumbView.ContentHeightFor(AWidth: Integer): Integer;
+function TThumbView.ContentHeightFor(AWidth: Integer): Integer;
 begin
   var LCount := GetCount;
   if LCount = 0 then
@@ -1425,7 +1425,7 @@ begin
   Result := 2 * PaddingPx + LRows * CellFullHeightPx + (LRows - 1) * SpacingPx;
 end;
 
-procedure TSCThumbView.DblClick;
+procedure TThumbView.DblClick;
 begin
   inherited;
 
@@ -1437,7 +1437,7 @@ begin
   end;
 end;
 
-procedure TSCThumbView.DoItemActivate(AIndex: Integer);
+procedure TThumbView.DoItemActivate(AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex >= GetCount) then
   begin
@@ -1451,14 +1451,14 @@ begin
     LHandler(Self, AIndex);
   end;
 
-  { 내장 이미지 뷰어(SCImageBox 의 TSCImageOverlay 재사용). }
+  { 내장 이미지 뷰어(SCImageBox 의 TImageOverlay 재사용). }
   if FViewerOnDblClick then
   begin
     OpenViewer(AIndex);
   end;
 end;
 
-procedure TSCThumbView.DoSelectionChange;
+procedure TThumbView.DoSelectionChange;
 begin
   { 주의: 선택이 바뀐 것을 보조기술에 알린다 — 올리지 않으면 이전 항목을 계속 읽는다. }
   NotifyUIAEvent(UIA_SelectionItem_ElementSelectedEventId);
@@ -1472,7 +1472,7 @@ begin
   end;
 end;
 
-function TSCThumbView.EnsureBitmap(const AKey: string; const ABuffer: TSCThumbBuffer): ID2D1Bitmap;
+function TThumbView.EnsureBitmap(const AKey: string; const ABuffer: TThumbBuffer): ID2D1Bitmap;
 begin
   if FBitmapCache.TryGetValue(AKey, Result) then
   begin
@@ -1493,7 +1493,7 @@ begin
   end;
 end;
 
-procedure TSCThumbView.EnsureVisible(AIndex: Integer);
+procedure TThumbView.EnsureVisible(AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex >= GetCount) then
   begin
@@ -1516,7 +1516,7 @@ begin
   end;
 end;
 
-procedure TSCThumbView.EvictIfNeeded;
+procedure TThumbView.EvictIfNeeded;
 begin
   if FCacheLruMap.Count <= FMaxCachedThumbs then
   begin
@@ -1552,7 +1552,7 @@ begin
   end;
 end;
 
-function TSCThumbView.GetCount: Integer;
+function TThumbView.GetCount: Integer;
 begin
   if FVirtualCount > 0 then
   begin
@@ -1564,15 +1564,15 @@ begin
   end;
 end;
 
-function TSCThumbView.GetSelection: TArray<Integer>;
+function TThumbView.GetSelection: TArray<Integer>;
 begin
   Result := FSelection.ToArray;
   TArray.Sort<Integer>(Result);
 end;
 
-function TSCThumbView.GetThumbItem(AIndex: Integer): TSCThumbItem;
+function TThumbView.GetThumbItem(AIndex: Integer): TThumbItem;
 begin
-  Result := Default(TSCThumbItem);
+  Result := Default(TThumbItem);
 
   if FVirtualCount > 0 then
   begin
@@ -1590,7 +1590,7 @@ begin
   end;
 end;
 
-procedure TSCThumbView.HandleThumbResult(const AResult: TSCThumbResult);
+procedure TThumbView.HandleThumbResult(const AResult: TThumbResult);
 begin
   if csDestroying in ComponentState then
   begin
@@ -1609,13 +1609,13 @@ begin
   Invalidate;
 end;
 
-function TSCThumbView.CanDragReorder: Boolean;
+function TThumbView.CanDragReorder: Boolean;
 begin
   { 주의: 가상 모드에서는 컨트롤이 항목을 들고 있지 않아 옮길 대상이 없다. }
   Result := FAllowDragReorder and (FVirtualCount = 0) and (FItems.Count > 1);
 end;
 
-function TSCThumbView.CheckBoxRect(AIndex: Integer): TRect;
+function TThumbView.CheckBoxRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
 
@@ -1643,18 +1643,18 @@ begin
                  LCell.Left + LPad + LSize, LCell.Top + LPad + LSize);
 end;
 
-function TSCThumbView.GetCheckedIndices: TArray<Integer>;
+function TThumbView.GetCheckedIndices: TArray<Integer>;
 begin
   Result := FChecked.ToArray;
   TArray.Sort<Integer>(Result);
 end;
 
-function TSCThumbView.IsChecked(AIndex: Integer): Boolean;
+function TThumbView.IsChecked(AIndex: Integer): Boolean;
 begin
   Result := FChecked.Contains(AIndex);
 end;
 
-procedure TSCThumbView.SetChecked(AIndex: Integer; AValue: Boolean);
+procedure TThumbView.SetChecked(AIndex: Integer; AValue: Boolean);
 begin
   if (AIndex < 0) or (AIndex >= GetCount) then
   begin
@@ -1683,12 +1683,12 @@ begin
   end;
 end;
 
-procedure TSCThumbView.ToggleChecked(AIndex: Integer);
+procedure TThumbView.ToggleChecked(AIndex: Integer);
 begin
   SetChecked(AIndex, not IsChecked(AIndex));
 end;
 
-procedure TSCThumbView.CheckAll(AValue: Boolean);
+procedure TThumbView.CheckAll(AValue: Boolean);
 begin
   FChecked.Clear;
 
@@ -1709,7 +1709,7 @@ begin
   end;
 end;
 
-procedure TSCThumbView.MoveItem(AFrom, ATo: Integer);
+procedure TThumbView.MoveItem(AFrom, ATo: Integer);
 begin
   if FVirtualCount > 0 then
   begin
@@ -1741,7 +1741,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.SetShowCheckBoxes(AValue: Boolean);
+procedure TThumbView.SetShowCheckBoxes(AValue: Boolean);
 begin
   if FShowCheckBoxes <> AValue then
   begin
@@ -1750,12 +1750,12 @@ begin
   end;
 end;
 
-function TSCThumbView.IsSelected(AIndex: Integer): Boolean;
+function TThumbView.IsSelected(AIndex: Integer): Boolean;
 begin
   Result := FSelection.Contains(AIndex);
 end;
 
-function TSCThumbView.ItemAtPos(AX, AY: Integer): Integer;
+function TThumbView.ItemAtPos(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -1806,17 +1806,17 @@ begin
   end;
 end;
 
-function TSCThumbView.WantKeyDlgCode: Word;
+function TThumbView.WantKeyDlgCode: Word;
 begin
   Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
 end;
 
-function TSCThumbView.ArrowKeysMoveSelection: Boolean;
+function TThumbView.ArrowKeysMoveSelection: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCThumbView.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TThumbView.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -1883,7 +1883,7 @@ begin
   MoveSelection(LNew, AShift);
 end;
 
-procedure TSCThumbView.LoadFromDirectory(const APath: string; ARecursive: Boolean);
+procedure TThumbView.LoadFromDirectory(const APath: string; ARecursive: Boolean);
 begin
   Clear;
 
@@ -1924,14 +1924,14 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.MarkFailed(const AKey: string);
+procedure TThumbView.MarkFailed(const AKey: string);
 begin
-  var LBuffer := Default(TSCThumbBuffer);
+  var LBuffer := Default(TThumbBuffer);
   LBuffer.Failed := True;
   StoreCache(AKey, LBuffer);
 end;
 
-procedure TSCThumbView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TThumbView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2033,7 +2033,7 @@ begin
   end;
 end;
 
-procedure TSCThumbView.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TThumbView.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2092,7 +2092,7 @@ begin
   end;
 end;
 
-procedure TSCThumbView.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TThumbView.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2125,7 +2125,7 @@ begin
   end;
 end;
 
-procedure TSCThumbView.MoveSelection(ANewIndex: Integer; AShift: TShiftState);
+procedure TThumbView.MoveSelection(ANewIndex: Integer; AShift: TShiftState);
 begin
   if (ANewIndex < 0) or (ANewIndex >= GetCount) then
   begin
@@ -2150,12 +2150,12 @@ begin
   EnsureVisible(ANewIndex);
 end;
 
-function TSCThumbView.PaddingPx: Integer;
+function TThumbView.PaddingPx: Integer;
 begin
   Result := MulDiv(FPadding, CurrentPPI, 96);
 end;
 
-procedure TSCThumbView.Paint;
+procedure TThumbView.Paint;
 begin
   if csDestroying in ComponentState then
   begin
@@ -2227,7 +2227,7 @@ begin
 
           var LItem := GetThumbItem(LIndex);
 
-          var LBuffer: TSCThumbBuffer;
+          var LBuffer: TThumbBuffer;
           if FCache.TryGetValue(LItem.Key, LBuffer) and not LBuffer.Failed and (Length(LBuffer.Bgra) > 0) then
           begin
             TouchLru(LItem.Key);   // 가시 셀 접근 → LRU 최근 사용 표시(축출 보호)
@@ -2395,7 +2395,7 @@ begin
 
     PaintScrollBars(D2D);
 
-    { 주의: <b>테두리를 그린다</b>. 베이스가 <c>TSCBorderedControl</c> 이라
+    { 주의: <b>테두리를 그린다</b>. 베이스가 <c>TBorderedControl</c> 이라
       <c>Border.Visible</c> 프로퍼티가 있으므로 여기서 <c>DrawBorder</c> 를 불러야 켠 값이 보인다.
       맨 마지막이어야 셀·스크롤바 위에 얹힌다. }
     DrawBorder(ssNormal);
@@ -2407,14 +2407,14 @@ begin
   RequestVisible;
 end;
 
-procedure TSCThumbView.Refresh;
+procedure TThumbView.Refresh;
 begin
   ClearCaches;
   UpdateContentSize;
   Invalidate;
 end;
 
-procedure TSCThumbView.RequestThumb(AIndex: Integer);
+procedure TThumbView.RequestThumb(AIndex: Integer);
 begin
   var LItem := GetThumbItem(AIndex);
   if LItem.Key = '' then
@@ -2427,7 +2427,7 @@ begin
     Exit;
   end;
 
-  var LRequest := Default(TSCThumbRequest);
+  var LRequest := Default(TThumbRequest);
   LRequest.Key := LItem.Key;
   LRequest.Gen := FCacheGen;
   LRequest.BoxW := CellImageWidthPx;
@@ -2469,7 +2469,7 @@ begin
 
   if FAsyncLoading and Assigned(FQueue) then
   begin
-    for var LDropped in TSCThumbQueue(FQueue).Push(LRequest) do
+    for var LDropped in TThumbQueue(FQueue).Push(LRequest) do
     begin
       FPending.Remove(LDropped);
     end;
@@ -2480,7 +2480,7 @@ begin
   end;
 end;
 
-procedure TSCThumbView.RequestVisible;
+procedure TThumbView.RequestVisible;
 begin
   var LCount := GetCount;
   if LCount = 0 then
@@ -2512,7 +2512,7 @@ begin
   end;
 end;
 
-procedure TSCThumbView.Resize;
+procedure TThumbView.Resize;
 begin
   inherited;
 
@@ -2520,12 +2520,12 @@ begin
   Invalidate;
 end;
 
-function TSCThumbView.RowsPerPage: Integer;
+function TThumbView.RowsPerPage: Integer;
 begin
   Result := Max(1, ClientHeight div (CellFullHeightPx + SpacingPx));
 end;
 
-procedure TSCThumbView.ClearSelection;
+procedure TThumbView.ClearSelection;
 begin
   if FSelection.Count = 0 then
   begin
@@ -2542,7 +2542,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.SelectAll;
+procedure TThumbView.SelectAll;
 begin
   var LCount := GetCount;
   if LCount = 0 then
@@ -2561,7 +2561,7 @@ begin
   DoSelectionChange;
 end;
 
-procedure TSCThumbView.SelectRange(AAnchor, AIndex: Integer);
+procedure TThumbView.SelectRange(AAnchor, AIndex: Integer);
 begin
   FSelection.Clear;
 
@@ -2577,7 +2577,7 @@ begin
   DoSelectionChange;
 end;
 
-procedure TSCThumbView.SelectSingle(AIndex: Integer);
+procedure TThumbView.SelectSingle(AIndex: Integer);
 begin
   FSelection.Clear;
   if AIndex >= 0 then
@@ -2590,7 +2590,7 @@ begin
   DoSelectionChange;
 end;
 
-procedure TSCThumbView.SetAsyncLoading(AValue: Boolean);
+procedure TThumbView.SetAsyncLoading(AValue: Boolean);
 begin
   if FAsyncLoading = AValue then
   begin
@@ -2600,7 +2600,7 @@ begin
   FAsyncLoading := AValue;
 end;
 
-procedure TSCThumbView.SetMultiSelect(AValue: Boolean);
+procedure TThumbView.SetMultiSelect(AValue: Boolean);
 begin
   if FMultiSelect = AValue then
   begin
@@ -2616,7 +2616,7 @@ begin
   end;
 end;
 
-procedure TSCThumbView.SetPadding(AValue: Integer);
+procedure TThumbView.SetPadding(AValue: Integer);
 begin
   AValue := Max(0, AValue);
   if FPadding = AValue then
@@ -2629,7 +2629,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.SetSelectedIndex(AValue: Integer);
+procedure TThumbView.SetSelectedIndex(AValue: Integer);
 begin
   if (AValue < -1) or (AValue >= GetCount) then
   begin
@@ -2640,7 +2640,7 @@ begin
   EnsureVisible(AValue);
 end;
 
-procedure TSCThumbView.SetFitMode(AValue: TSCThumbFitMode);
+procedure TThumbView.SetFitMode(AValue: TThumbFitMode);
 begin
   if FFitMode = AValue then
   begin
@@ -2651,7 +2651,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.SetSubCaptionHeight(AValue: Integer);
+procedure TThumbView.SetSubCaptionHeight(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -2668,7 +2668,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.SetThumbnailMode(AValue: TSCThumbnailMode);
+procedure TThumbView.SetThumbnailMode(AValue: TThumbnailMode);
 begin
   if FThumbnailMode = AValue then
   begin
@@ -2682,7 +2682,7 @@ begin
   Invalidate;
 end;
 
-function TSCThumbView.HighlightFg: TColor;
+function TThumbView.HighlightFg: TColor;
 begin
   if FHighlightColor = clDefault then
   begin
@@ -2694,7 +2694,7 @@ begin
   end;
 end;
 
-function TSCThumbView.HighlightBg: TColor;
+function TThumbView.HighlightBg: TColor;
 begin
   if FHighlightBgColor = clDefault then
   begin
@@ -2706,7 +2706,7 @@ begin
   end;
 end;
 
-procedure TSCThumbView.SetHighlightColor(AValue: TColor);
+procedure TThumbView.SetHighlightColor(AValue: TColor);
 begin
   if FHighlightColor = AValue then
   begin
@@ -2717,7 +2717,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.SetHighlightBgColor(AValue: TColor);
+procedure TThumbView.SetHighlightBgColor(AValue: TColor);
 begin
   if FHighlightBgColor = AValue then
   begin
@@ -2728,7 +2728,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.SetHighlightText(const AValue: string);
+procedure TThumbView.SetHighlightText(const AValue: string);
 begin
   if FHighlightText = AValue then
   begin
@@ -2741,7 +2741,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.SetShowCaptions(AValue: Boolean);
+procedure TThumbView.SetShowCaptions(AValue: Boolean);
 begin
   if FShowCaptions = AValue then
   begin
@@ -2753,7 +2753,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.SetSpacing(AValue: Integer);
+procedure TThumbView.SetSpacing(AValue: Integer);
 begin
   AValue := Max(0, AValue);
   if FSpacing = AValue then
@@ -2766,7 +2766,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.SetThumbHeight(AValue: Integer);
+procedure TThumbView.SetThumbHeight(AValue: Integer);
 begin
   AValue := Max(16, AValue);
   if FThumbHeight = AValue then
@@ -2780,7 +2780,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.SetThumbWidth(AValue: Integer);
+procedure TThumbView.SetThumbWidth(AValue: Integer);
 begin
   AValue := Max(16, AValue);
   if FThumbWidth = AValue then
@@ -2794,7 +2794,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.SetVirtualCount(AValue: Integer);
+procedure TThumbView.SetVirtualCount(AValue: Integer);
 begin
   AValue := Max(0, AValue);
   if FVirtualCount = AValue then
@@ -2815,19 +2815,19 @@ begin
   Invalidate;
 end;
 
-function TSCThumbView.SpacingPx: Integer;
+function TThumbView.SpacingPx: Integer;
 begin
   Result := MulDiv(FSpacing, CurrentPPI, 96);
 end;
 
-procedure TSCThumbView.StoreCache(const AKey: string; const ABuffer: TSCThumbBuffer);
+procedure TThumbView.StoreCache(const AKey: string; const ABuffer: TThumbBuffer);
 begin
   FCache.AddOrSetValue(AKey, ABuffer);
   TouchLru(AKey);   // 최근 사용으로 표시(LRU 맨 뒤)
   EvictIfNeeded;
 end;
 
-procedure TSCThumbView.TouchLru(const AKey: string);
+procedure TThumbView.TouchLru(const AKey: string);
 begin
   var LNode: TLruNode;
   if FCacheLruMap.TryGetValue(AKey, LNode) then
@@ -2860,7 +2860,7 @@ begin
   FCacheLruTail := LNode;
 end;
 
-procedure TSCThumbView.UnlinkLru(ANode: TLruNode);
+procedure TThumbView.UnlinkLru(ANode: TLruNode);
 begin
   if Assigned(ANode.Prev) then
   begin
@@ -2884,7 +2884,7 @@ begin
   ANode.Next := nil;
 end;
 
-procedure TSCThumbView.ToggleSelect(AIndex: Integer);
+procedure TThumbView.ToggleSelect(AIndex: Integer);
 begin
   if not FSelection.Remove(AIndex) then
   begin
@@ -2896,7 +2896,7 @@ begin
   DoSelectionChange;
 end;
 
-procedure TSCThumbView.UpdateContentSize;
+procedure TThumbView.UpdateContentSize;
 begin
   if csDestroying in ComponentState then
   begin
@@ -2914,7 +2914,7 @@ begin
   SetContentSize(LWidth, ContentHeightFor(LWidth));
 end;
 
-procedure TSCThumbView.SetSubCaption(AIndex: Integer; const AValue: string);
+procedure TThumbView.SetSubCaption(AIndex: Integer; const AValue: string);
 begin
   if (FItems = nil) or (AIndex < 0) or (AIndex >= FItems.Count) then
   begin
@@ -2932,9 +2932,9 @@ begin
   Invalidate;
 end;
 
-function TSCThumbView.Add(const AKey, ACaption: string; ASource: TSCThumbSource; ATag: Integer): Integer;
+function TThumbView.Add(const AKey, ACaption: string; ASource: TThumbSource; ATag: Integer): Integer;
 begin
-  var LItem := Default(TSCThumbItem);
+  var LItem := Default(TThumbItem);
   LItem.Key := AKey;
   LItem.Caption := ACaption;
   LItem.Source := ASource;
@@ -2945,7 +2945,7 @@ begin
   Invalidate;
 end;
 
-function TSCThumbView.AddFile(const APath: string; const ACaption: string): Integer;
+function TThumbView.AddFile(const APath: string; const ACaption: string): Integer;
 begin
   var LCaption := ACaption;
   if LCaption = '' then
@@ -2956,7 +2956,7 @@ begin
   Result := Add(APath, LCaption, tsFile);
 end;
 
-procedure TSCThumbView.Clear;
+procedure TThumbView.Clear;
 begin
   FItems.Clear;
   ClearCaches;
@@ -2971,12 +2971,12 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.WMGetDlgCode(var AMsg: TWMGetDlgCode);
+procedure TThumbView.WMGetDlgCode(var AMsg: TWMGetDlgCode);
 begin
   AMsg.Result := DLGC_WANTARROWS or DLGC_WANTALLKEYS;
 end;
 
-procedure TSCThumbView.OpenViewer(AIndex: Integer);
+procedure TThumbView.OpenViewer(AIndex: Integer);
 begin
   var LCount := GetCount;
   if LCount = 0 then
@@ -2986,7 +2986,7 @@ begin
 
   { 모든 항목을 오버레이 소스 배열로 변환(가상 모드는 OnGetItem 경유). tsFile→okFile(경로),
     그 외(tsData/tsUrl/tsCustom)→okData(키, ViewerFetch 로 바이트 공급). }
-  var LSources: TArray<TSCOverlaySource>;
+  var LSources: TArray<TOverlaySource>;
   SetLength(LSources, LCount);
   for var I := 0 to LCount - 1 do
   begin
@@ -3005,10 +3005,10 @@ begin
     end;
   end;
 
-  TSCImageOverlay.Show(Self, LSources, AIndex, ViewerFetch, FViewerZoom);
+  TImageOverlay.Show(Self, LSources, AIndex, ViewerFetch, FViewerZoom);
 end;
 
-function TSCThumbView.ResolveColor(AValue: TColor; const AToken: string): TColor;
+function TThumbView.ResolveColor(AValue: TColor; const AToken: string): TColor;
 begin
   if AValue = clDefault then
   begin
@@ -3020,7 +3020,7 @@ begin
   end;
 end;
 
-procedure TSCThumbView.SetCaptionHeight(AValue: Integer);
+procedure TThumbView.SetCaptionHeight(AValue: Integer);
 begin
   AValue := Max(0, AValue);
   if FCaptionHeight = AValue then
@@ -3033,7 +3033,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.SetHoverColor(AValue: TColor);
+procedure TThumbView.SetHoverColor(AValue: TColor);
 begin
   if FHoverColor = AValue then
   begin
@@ -3044,7 +3044,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.SetMaxCachedThumbs(AValue: Integer);
+procedure TThumbView.SetMaxCachedThumbs(AValue: Integer);
 begin
   AValue := Max(1, AValue);
   if FMaxCachedThumbs = AValue then
@@ -3057,7 +3057,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.SetSelectionColor(AValue: TColor);
+procedure TThumbView.SetSelectionColor(AValue: TColor);
 begin
   if FSelectionColor = AValue then
   begin
@@ -3068,12 +3068,12 @@ begin
   Invalidate;
 end;
 
-procedure TSCThumbView.StopWorkers;
+procedure TThumbView.StopWorkers;
 begin
   { 정지 신호 → 대기 중 워커가 즉시 기상. 이후 각 워커 Terminate + WaitFor(TObjectList 해제). }
   if Assigned(FQueue) then
   begin
-    TSCThumbQueue(FQueue).SignalStop;
+    TThumbQueue(FQueue).SignalStop;
   end;
 
   if Assigned(FWorkers) then
@@ -3089,7 +3089,7 @@ begin
   FreeAndNil(FQueue);   // 모든 워커 종료 후 큐 해제(참조자 없음)
 end;
 
-procedure TSCThumbView.UpdateMarqueeSelection;
+procedure TThumbView.UpdateMarqueeSelection;
 begin
   var LCount := GetCount;
 
@@ -3150,7 +3150,7 @@ begin
   end;
 end;
 
-procedure TSCThumbView.ViewerFetch(ASender: TObject; const AKey: string; out AData: TBytes);
+procedure TThumbView.ViewerFetch(ASender: TObject; const AKey: string; out AData: TBytes);
 begin
   AData := nil;
   if csDestroying in ComponentState then
@@ -3165,7 +3165,7 @@ begin
   end;
 end;
 
-function TSCThumbView.VisibleKeySet: TDictionary<string, Boolean>;
+function TThumbView.VisibleKeySet: TDictionary<string, Boolean>;
 begin
   Result := nil;
 
@@ -3204,12 +3204,12 @@ begin
   end;
 end;
 
-function TSCThumbView.UIARole: TSCUIARole;
+function TThumbView.UIARole: TSCUIARole;
 begin
   Result := urList;
 end;
 
-function TSCThumbView.UIAName: string;
+function TThumbView.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -3218,47 +3218,47 @@ begin
   end;
 end;
 
-function TSCThumbView.UIAValue: string;
+function TThumbView.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCThumbView.UIAPatterns: TSCUIAPatterns;
+function TThumbView.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upSelection, upScroll];
 end;
 
-function TSCThumbView.UIAEnabled: Boolean;
+function TThumbView.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCThumbView.UIAInvoke;
+procedure TThumbView.UIAInvoke;
 begin
   // 그리드 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TSCThumbView.UIAToggleState: TSCUIAToggle;
+function TThumbView.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCThumbView.UIAToggle;
+procedure TThumbView.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCThumbView.UIAReadOnly: Boolean;
+function TThumbView.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCThumbView.UIASetValue(const AValue: string);
+procedure TThumbView.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCThumbView.UIASelectedElements: TSCUIAElements;
+function TThumbView.UIASelectedElements: TSCUIAElements;
 begin
   { 주의: UIAElements 는 뷰포트에 걸치는 칸만 담는다 — 선택 항목이 스크롤 밖이면
     GetSelection 이 "선택 없음"으로 읽힌다. 여기서는 화면 여부와 무관하게 낸다.
@@ -3322,7 +3322,7 @@ begin
   end;
 end;
 
-function TSCThumbView.UIAElements: TSCUIAElements;
+function TThumbView.UIAElements: TSCUIAElements;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 가시 항목만 값복사 스냅샷으로 반환.
   Result := nil;
@@ -3391,12 +3391,12 @@ begin
   end;
 end;
 
-procedure TSCThumbView.UIAElementInvoke(const AId: Integer);
+procedure TThumbView.UIAElementInvoke(const AId: Integer);
 begin
   DoItemActivate(AId);
 end;
 
-procedure TSCThumbView.UIAElementSelect(const AId: Integer);
+procedure TThumbView.UIAElementSelect(const AId: Integer);
 begin
   if (AId < 0) or (AId >= GetCount) then
   begin
@@ -3407,52 +3407,52 @@ begin
   EnsureVisible(AId);
 end;
 
-procedure TSCThumbView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TThumbView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 그리드 항목은 확장/축소 개념 없음(no-op).
 end;
 
-function TSCThumbView.UIASelected: Boolean;
+function TThumbView.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCThumbView.UIASelectSelf;
+procedure TThumbView.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCThumbView.UIAElementToggle(const AId: Integer);
+procedure TThumbView.UIAElementToggle(const AId: Integer);
 begin
   // 체크 토글 개념 없음(no-op).
 end;
 
-function TSCThumbView.UIARange: TSCUIARange;
+function TThumbView.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCThumbView.UIARangeSetValue(const AValue: Double);
+procedure TThumbView.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원(no-op).
 end;
 
-function TSCThumbView.UIAExpanded: Boolean;
+function TThumbView.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCThumbView.UIAExpandSelf(const AExpand: Boolean);
+procedure TThumbView.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 
-function TSCThumbView.UIACanSelectMultiple: Boolean;
+function TThumbView.UIACanSelectMultiple: Boolean;
 begin
   Result := FMultiSelect;
 end;
 
-procedure TSCThumbView.UIAElementScrollIntoView(const AId: Integer);
+procedure TThumbView.UIAElementScrollIntoView(const AId: Integer);
 begin
   EnsureVisible(AId);
 end;

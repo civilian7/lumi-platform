@@ -35,7 +35,7 @@ uses
 
 type
   /// <summary>스피커(뮤트) 그림을 어디에 둘지.</summary>
-  TSCVolumeIconPos = (
+  TVolumeIconPos = (
     /// <summary>트랙 왼쪽(기본). 읽는 순서와 같다.</summary>
     vipLeft,
     /// <summary>그림 없음 — 트랙과 값만.</summary>
@@ -52,11 +52,11 @@ type
   ///   <see cref="EffectiveVolume"/> 을 쓴다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCVolumeControl = class(TSCCustomControl, ISCAccessible)
+  TVolumeControl = class(TSCCustomControl, ISCAccessible)
   private
     FBackColor: TColor;
     FDragging: Boolean;
-    FIconPos: TSCVolumeIconPos;
+    FIconPos: TVolumeIconPos;
     FIconSize: Integer;       // 96DPI 논리 px — 그림 크기
     FIconWidth: Integer;      // 96DPI 논리 px — 영역(과녁) 폭
     FMuted: Boolean;
@@ -91,7 +91,7 @@ type
     function  ValueText: string;
     procedure DrawSpeaker(const ARect: TRect; AColor: TColor);
     procedure SetBackColor(AValue: TColor);
-    procedure SetIconPos(AValue: TSCVolumeIconPos);
+    procedure SetIconPos(AValue: TVolumeIconPos);
     procedure SetIconSize(AValue: Integer);
     procedure SetIconWidth(AValue: Integer);
     procedure SetMuted(AValue: Boolean);
@@ -128,7 +128,7 @@ type
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure CancelPointerTracking; override;
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     { ISCAccessible — 볼륨은 「범위 값」이고 음소거는 「토글」이라 둘 다 내준다. }
     function  UIARole: TSCUIARole;
@@ -179,7 +179,7 @@ type
     /// <summary>음소거 여부. 기본 <c>False</c>.</summary>
     property Muted: Boolean read FMuted write SetMuted default False;
     /// <summary>스피커 그림의 자리. 기본 <c>vipLeft</c>.</summary>
-    property IconPos: TSCVolumeIconPos read FIconPos write SetIconPos default vipLeft;
+    property IconPos: TVolumeIconPos read FIconPos write SetIconPos default vipLeft;
     /// <summary>스피커 그림 영역의 폭(96DPI 논리 px). 기본 22.</summary>
     /// <remarks>주의: 이것은 <b>누르는 과녁</b>이다 — 그림 크기는 <see cref="IconSize"/> 다.</remarks>
     property IconWidth: Integer read FIconWidth write SetIconWidth default 22;
@@ -200,7 +200,7 @@ type
     property ValueFormat: string read FValueFormat write SetValueFormat stored IsValueFormatStored;
     /// <summary>썸(손잡이) 지름(96DPI 논리 px). 기본 14.</summary>
     /// <remarks>
-    ///   주의: <b>일반 슬라이더(<c>TSCSlider.ThumbSize</c>)보다 크게 잡았다</b> — 눈금이 없어
+    ///   주의: <b>일반 슬라이더(<c>TSlider.ThumbSize</c>)보다 크게 잡았다</b> — 눈금이 없어
     ///   <b>썸이 유일한 손잡이</b>이고 트랙이 4px 뿐이라, 작으면 잡을 곳이 안 보인다.
     ///   주의: <b>트랙 여백이 여기에 딸려 온다</b> — 썸이 커지면 양 끝을 그만큼 더 비운다.
     ///     0 이하를 주면 기본값으로 돌아간다(자리 계산이 무너지지 않게).
@@ -267,14 +267,14 @@ const
   VOL_MIN = 0;
   VOL_MAX = 100;
 
-{$REGION 'TSCVolumeControl'}
+{$REGION 'TVolumeControl'}
 
-function TSCVolumeControl.IsValueFormatStored: Boolean;
+function TVolumeControl.IsValueFormatStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FValueFormat = '%d%%');
 end;
 
-constructor TSCVolumeControl.Create(AOwner: TComponent);
+constructor TVolumeControl.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -292,7 +292,7 @@ begin
   Height := 24;
 end;
 
-function TSCVolumeControl.EffectiveVolume: Single;
+function TVolumeControl.EffectiveVolume: Single;
 begin
   if FMuted then
   begin
@@ -302,14 +302,14 @@ begin
   Result := FVolume / VOL_MAX;
 end;
 
-procedure TSCVolumeControl.ToggleMute;
+procedure TVolumeControl.ToggleMute;
 begin
   Muted := not FMuted;
 end;
 
 {$REGION '자리 계산'}
 
-function TSCVolumeControl.IconRect: TRect;
+function TVolumeControl.IconRect: TRect;
 begin
   if FIconPos = vipNone then
   begin
@@ -320,7 +320,7 @@ begin
   Result := Rect(0, 0, LW, Height);
 end;
 
-function TSCVolumeControl.ValueRect: TRect;
+function TVolumeControl.ValueRect: TRect;
 begin
   if not FShowValue then
   begin
@@ -339,12 +339,12 @@ begin
   Result := Rect(Width - LW, 0, Width, Height);
 end;
 
-function TSCVolumeControl.ThumbRadius: Integer;
+function TVolumeControl.ThumbRadius: Integer;
 begin
   Result := MulDiv(FThumbSize, FCurrentPPI, 96) div 2;
 end;
 
-function TSCVolumeControl.TrackRect: TRect;
+function TVolumeControl.TrackRect: TRect;
 begin
   var LGap := MulDiv(VOL_GAP, FCurrentPPI, 96);
 
@@ -363,7 +363,7 @@ begin
   end;
 
   { 주의: 썸이 양 끝에서 잘리지 않게 <b>반지름 + 링</b>만큼 비운다 — 비우지 않으면 0 과 100
-    에서 노브의 절반이 컨트롤 밖으로 나간다(TSCSlider 가 같은 이유로 TrackMargin 을 둔다). }
+    에서 노브의 절반이 컨트롤 밖으로 나간다(TSlider 가 같은 이유로 TrackMargin 을 둔다). }
   var LMargin := ThumbRadius + MulDiv(VOL_RING_W, FCurrentPPI, 96);
   Inc(LLeft, LMargin);
   Dec(LRight, LMargin);
@@ -378,13 +378,13 @@ begin
   Result := Rect(LLeft, LTop, LRight, LTop + LH);
 end;
 
-function TSCVolumeControl.ThumbCenterX: Integer;
+function TVolumeControl.ThumbCenterX: Integer;
 begin
   var LTrack := TrackRect;
   Result := LTrack.Left + MulDiv(FVolume - VOL_MIN, LTrack.Width, VOL_MAX - VOL_MIN);
 end;
 
-function TSCVolumeControl.VolumeFromX(AX: Integer): Integer;
+function TVolumeControl.VolumeFromX(AX: Integer): Integer;
 begin
   var LTrack := TrackRect;
   if LTrack.Width <= 0 then
@@ -396,7 +396,7 @@ begin
     VOL_MIN + MulDiv(AX - LTrack.Left, VOL_MAX - VOL_MIN, LTrack.Width), VOL_MIN, VOL_MAX);
 end;
 
-function TSCVolumeControl.ValueText: string;
+function TVolumeControl.ValueText: string;
 begin
   { 서식이 인자와 안 맞아도 컨트롤이 죽으면 안 된다 — 실패하면 기본 형태로 보여 준다. }
   try
@@ -410,7 +410,7 @@ end;
 
 {$REGION '프로퍼티'}
 
-procedure TSCVolumeControl.SetVolume(AValue: Integer);
+procedure TVolumeControl.SetVolume(AValue: Integer);
 begin
   var LNew := EnsureRange(AValue, VOL_MIN, VOL_MAX);
   if FVolume <> LNew then
@@ -424,7 +424,7 @@ begin
   end;
 end;
 
-procedure TSCVolumeControl.SetVolumeByUser(AValue: Integer);
+procedure TVolumeControl.SetVolumeByUser(AValue: Integer);
 begin
   Volume := AValue;
   if FMuted then
@@ -433,7 +433,7 @@ begin
   end;
 end;
 
-procedure TSCVolumeControl.SetMuted(AValue: Boolean);
+procedure TVolumeControl.SetMuted(AValue: Boolean);
 begin
   if FMuted <> AValue then
   begin
@@ -445,7 +445,7 @@ begin
   end;
 end;
 
-procedure TSCVolumeControl.SetBackColor(AValue: TColor);
+procedure TVolumeControl.SetBackColor(AValue: TColor);
 begin
   if FBackColor <> AValue then
   begin
@@ -454,7 +454,7 @@ begin
   end;
 end;
 
-procedure TSCVolumeControl.SetIconPos(AValue: TSCVolumeIconPos);
+procedure TVolumeControl.SetIconPos(AValue: TVolumeIconPos);
 begin
   if FIconPos <> AValue then
   begin
@@ -463,7 +463,7 @@ begin
   end;
 end;
 
-procedure TSCVolumeControl.SetIconSize(AValue: Integer);
+procedure TVolumeControl.SetIconSize(AValue: Integer);
 begin
   var LNew := AValue;
   if LNew <= 0 then
@@ -478,7 +478,7 @@ begin
   end;
 end;
 
-procedure TSCVolumeControl.SetIconWidth(AValue: Integer);
+procedure TVolumeControl.SetIconWidth(AValue: Integer);
 begin
   if FIconWidth <> AValue then
   begin
@@ -487,7 +487,7 @@ begin
   end;
 end;
 
-procedure TSCVolumeControl.SetShowValue(AValue: Boolean);
+procedure TVolumeControl.SetShowValue(AValue: Boolean);
 begin
   if FShowValue <> AValue then
   begin
@@ -496,7 +496,7 @@ begin
   end;
 end;
 
-procedure TSCVolumeControl.SetThumbSize(AValue: Integer);
+procedure TVolumeControl.SetThumbSize(AValue: Integer);
 begin
   var LNew := AValue;
   if LNew <= 0 then
@@ -511,7 +511,7 @@ begin
   end;
 end;
 
-procedure TSCVolumeControl.SetValueFormat(const AValue: string);
+procedure TVolumeControl.SetValueFormat(const AValue: string);
 begin
   if FValueFormat <> AValue then
   begin
@@ -520,7 +520,7 @@ begin
   end;
 end;
 
-procedure TSCVolumeControl.DoChange;
+procedure TVolumeControl.DoChange;
 begin
   if Assigned(FOnChange) then
   begin
@@ -528,7 +528,7 @@ begin
   end;
 end;
 
-procedure TSCVolumeControl.DoMuteChange;
+procedure TVolumeControl.DoMuteChange;
 begin
   if Assigned(FOnMuteChange) then
   begin
@@ -540,7 +540,7 @@ end;
 
 {$REGION '입력'}
 
-procedure TSCVolumeControl.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TVolumeControl.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -566,7 +566,7 @@ begin
   SetVolumeByUser(VolumeFromX(AX));
 end;
 
-procedure TSCVolumeControl.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TVolumeControl.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -585,7 +585,7 @@ begin
   end;
 end;
 
-procedure TSCVolumeControl.CancelPointerTracking;
+procedure TVolumeControl.CancelPointerTracking;
 begin
   inherited;
 
@@ -598,7 +598,7 @@ begin
   end;
 end;
 
-procedure TSCVolumeControl.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TVolumeControl.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if FDragging then
   begin
@@ -609,7 +609,7 @@ begin
   inherited;
 end;
 
-procedure TSCVolumeControl.CMMouseLeave(var AMsg: TMessage);
+procedure TVolumeControl.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -620,12 +620,12 @@ begin
   end;
 end;
 
-function TSCVolumeControl.WantKeyDlgCode: Word;
+function TVolumeControl.WantKeyDlgCode: Word;
 begin
   Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
 end;
 
-procedure TSCVolumeControl.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TVolumeControl.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
 
@@ -676,14 +676,14 @@ begin
   end;
 end;
 
-procedure TSCVolumeControl.DoEnter;
+procedure TVolumeControl.DoEnter;
 begin
   inherited;
 
   Invalidate;
 end;
 
-procedure TSCVolumeControl.DoExit;
+procedure TVolumeControl.DoExit;
 begin
   inherited;
 
@@ -699,7 +699,7 @@ end;
   주의: <b>글리프를 SVG 로 두지 않는다</b> — 레지스트리(<c>SvgIcons</c>)에 스피커가 없고,
     있더라도 음파 개수를 볼륨에 따라 바꿔야 해서 그림 하나로는 안 된다.
   주의: 좌표는 <b>16x16 기준</b>으로 잡고 실제 상자 크기에 비례시킨다. }
-procedure TSCVolumeControl.DrawSpeaker(const ARect: TRect; AColor: TColor);
+procedure TVolumeControl.DrawSpeaker(const ARect: TRect; AColor: TColor);
 begin
   { 주의: <b>그림 크기는 영역이 아니라 <c>IconSize</c> 가 정한다</b> — 다만 영역을 넘지는
     않는다(넘치면 잘린다). }
@@ -772,7 +772,7 @@ begin
   end;
 end;
 
-procedure TSCVolumeControl.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TVolumeControl.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var LState := ssNormal;
   if not Enabled then
@@ -904,12 +904,12 @@ end;
 
 {$REGION 'ISCAccessible'}
 
-function TSCVolumeControl.UIARole: TSCUIARole;
+function TVolumeControl.UIARole: TSCUIARole;
 begin
   Result := urSlider;
 end;
 
-function TSCVolumeControl.UIAName: string;
+function TVolumeControl.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -918,7 +918,7 @@ begin
   end;
 end;
 
-function TSCVolumeControl.UIAValue: string;
+function TVolumeControl.UIAValue: string;
 begin
   Result := ValueText;
   if FMuted then
@@ -927,12 +927,12 @@ begin
   end;
 end;
 
-function TSCVolumeControl.UIAPatterns: TSCUIAPatterns;
+function TVolumeControl.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upRangeValue, upToggle];
 end;
 
-function TSCVolumeControl.UIARange: TSCUIARange;
+function TVolumeControl.UIARange: TSCUIARange;
 begin
   Result.Min := VOL_MIN;
   Result.Max := VOL_MAX;
@@ -942,12 +942,12 @@ begin
   Result.ReadOnly := not Enabled;
 end;
 
-procedure TSCVolumeControl.UIARangeSetValue(const AValue: Double);
+procedure TVolumeControl.UIARangeSetValue(const AValue: Double);
 begin
   Volume := Round(AValue);
 end;
 
-function TSCVolumeControl.UIAToggleState: TSCUIAToggle;
+function TVolumeControl.UIAToggleState: TSCUIAToggle;
 begin
   if FMuted then
   begin
@@ -959,22 +959,22 @@ begin
   Result := utOff;
 end;
 
-procedure TSCVolumeControl.UIAToggle;
+procedure TVolumeControl.UIAToggle;
 begin
   ToggleMute;
 end;
 
-function TSCVolumeControl.UIAEnabled: Boolean;
+function TVolumeControl.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCVolumeControl.UIAInvoke;
+procedure TVolumeControl.UIAInvoke;
 begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCVolumeControl.UIAReadOnly: Boolean;
+function TVolumeControl.UIAReadOnly: Boolean;
 begin
   Result := not Enabled;
 end;
@@ -983,7 +983,7 @@ end;
 
   주의: <b>알아들을 수 없으면 아무것도 하지 않는다</b> — 0 으로 떨어뜨리면 자동화가
     엉뚱한 값을 넣고도 성공한 줄 안다. }
-procedure TSCVolumeControl.UIASetValue(const AValue: string);
+procedure TVolumeControl.UIASetValue(const AValue: string);
 begin
   var LDigits := '';
   for var I := 1 to Length(AValue) do
@@ -1002,49 +1002,49 @@ begin
   Volume := StrToIntDef(LDigits, FVolume);
 end;
 
-function TSCVolumeControl.UIAElements: TSCUIAElements;
+function TVolumeControl.UIAElements: TSCUIAElements;
 begin
   { 단일요소 — 스피커는 별도 프래그먼트로 내지 않는다. 음소거는 <b>Toggle 패턴</b>으로
     이미 컨트롤 자신이 내주므로, 요소를 하나 더 두면 같은 것을 두 번 읽게 된다. }
   Result := nil;
 end;
 
-procedure TSCVolumeControl.UIAElementInvoke(const AId: Integer);
+procedure TVolumeControl.UIAElementInvoke(const AId: Integer);
 begin
   // 단일요소 — 내부 요소 없음.
 end;
 
-procedure TSCVolumeControl.UIAElementSelect(const AId: Integer);
+procedure TVolumeControl.UIAElementSelect(const AId: Integer);
 begin
   // 단일요소 — 내부 요소 없음.
 end;
 
-procedure TSCVolumeControl.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TVolumeControl.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음.
 end;
 
-procedure TSCVolumeControl.UIAElementToggle(const AId: Integer);
+procedure TVolumeControl.UIAElementToggle(const AId: Integer);
 begin
   // 단일요소 — 내부 요소 없음.
 end;
 
-function TSCVolumeControl.UIASelected: Boolean;
+function TVolumeControl.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCVolumeControl.UIASelectSelf;
+procedure TVolumeControl.UIASelectSelf;
 begin
   // 선택 개념 없음.
 end;
 
-function TSCVolumeControl.UIAExpanded: Boolean;
+function TVolumeControl.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCVolumeControl.UIAExpandSelf(const AExpand: Boolean);
+procedure TVolumeControl.UIAExpandSelf(const AExpand: Boolean);
 begin
   // 확장 개념 없음.
 end;

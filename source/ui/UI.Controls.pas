@@ -81,6 +81,8 @@ type
   private
     FParent: TControl;
     FChildren: TList;
+    { on a window's overlay layer: the mouse goes to it (TWinControl.AddOverlay) }
+    FOverlayHitTest: Boolean;
     FLeft, FTop, FWidth, FHeight: Single;
     FVisible, FEnabled, FTabStop: Boolean;
     FTabOrder: Integer;
@@ -250,7 +252,10 @@ type
     FPaintPosted: Boolean;
     FTrackingLeave: Boolean;
     FDesigner: TDesigner;
+    { the overlay layer: controls drawn over the tree, outside it (see AddOverlay) }
+    FOverlays: TList;
     procedure SetDesigner(AValue: TDesigner);
+    function OverlayAt(X, Y: Single): TControl;
     function ShiftState: TShiftState;
     procedure CollectTabStops(AControl: TControl; AList: TList);
   protected
@@ -279,6 +284,13 @@ type
     procedure SetZoom(AValue: Single);
     property Zoom: Single read FZoom write SetZoom;
     property FocusedControl: TControl read FFocused;
+    { The overlay layer (a hint, a drop-down, a menu inside the window, as GPUI does: no window of its own, so
+      the window keeps the activation and nothing flickers). AControl is drawn over the whole tree at its
+      Left/Top (this window's units) and is not part of it: no layout, not a child. AHitTest: the mouse goes
+      to it where it is (a menu), else through it (a hint). Any thread. }
+    procedure AddOverlay(AControl: TControl; AHitTest: Boolean);
+    procedure RemoveOverlay(AControl: TControl);
+    function IsOverlay(AControl: TControl): Boolean;
   end;
 
 const
@@ -405,7 +417,13 @@ begin
     if FParent = AValue then
       Exit;
     Placed := not Assigned(FParent) and Assigned(AValue);
-    if Assigned(FParent) then
+    { an overlay leaves the layer (it was never a child) }
+    if Assigned(FParent) and (FParent is TWinControl) and TWinControl(FParent).IsOverlay(Self) then
+    begin
+      TWinControl(FParent).FOverlays.Remove(Self);
+      FParent.Changed;
+    end
+    else if Assigned(FParent) then
     begin
       FParent.FChildren.Remove(Self);
       FParent.Changed;
@@ -981,9 +999,77 @@ end;
 
 destructor TWinControl.Destroy;
 begin
+  { the overlays outlive the window: no longer drawn here }
+  if Assigned(FOverlays) then
+  begin
+    UILock;
+    try
+      for var Index := 0 to FOverlays.Count - 1 do
+        TControl(FOverlays[Index]).FParent := nil;
+      FreeAndNil(FOverlays);
+    finally
+      UIUnlock;
+    end;
+  end;
   DiscardTarget;
   FCanvas.Free;
   inherited Destroy;
+end;
+
+procedure TWinControl.AddOverlay(AControl: TControl; AHitTest: Boolean);
+begin
+  UILock;
+  try
+    if Assigned(AControl.FParent) and (AControl.FParent <> Self) then
+      AControl.SetParent(nil);
+    if not Assigned(FOverlays) then
+      FOverlays := TList.Create;
+    FOverlays.Remove(AControl);
+    { the last added on top; its parent is this window (its coordinates, its repaints), not as a child }
+    FOverlays.Add(AControl);
+    AControl.FParent := Self;
+    AControl.FOverlayHitTest := AHitTest;
+  finally
+    UIUnlock;
+  end;
+  RequestPaint;
+end;
+
+procedure TWinControl.RemoveOverlay(AControl: TControl);
+begin
+  UILock;
+  try
+    if not IsOverlay(AControl) then
+      Exit;
+    FOverlays.Remove(AControl);
+    AControl.FParent := nil;
+    if FHover = AControl then
+      FHover := nil;
+    if FCapture = AControl then
+      FCapture := nil;
+  finally
+    UIUnlock;
+  end;
+  RequestPaint;
+end;
+
+function TWinControl.IsOverlay(AControl: TControl): Boolean;
+begin
+  Result := Assigned(FOverlays) and (FOverlays.IndexOf(AControl) >= 0);
+end;
+
+function TWinControl.OverlayAt(X, Y: Single): TControl;
+begin
+  Result := nil;
+  if not Assigned(FOverlays) then
+    Exit;
+  for var Index := FOverlays.Count - 1 downto 0 do
+  begin
+    var Overlay := TControl(FOverlays[Index]);
+    if Overlay.FVisible and Overlay.FOverlayHitTest and (X >= Overlay.FLeft) and (Y >= Overlay.FTop) and
+      (X < Overlay.FLeft + Overlay.FWidth) and (Y < Overlay.FTop + Overlay.FHeight) then
+      Exit(Overlay.ControlAt(X - Overlay.FLeft, Y - Overlay.FTop));
+  end;
 end;
 
 function TWinControl.Scale: Single;
@@ -1112,6 +1198,10 @@ begin
     FTarget.BeginDraw;
     try
       PaintTree(Self, 0, 0);
+      if Assigned(FOverlays) then
+        for var Index := 0 to FOverlays.Count - 1 do
+          if TControl(FOverlays[Index]).FVisible then
+            PaintTree(TControl(FOverlays[Index]), TControl(FOverlays[Index]).FLeft, TControl(FOverlays[Index]).FTop);
       if Assigned(FDesigner) then
       begin
         FCanvas.SetOrigin(0, 0);
@@ -1212,7 +1302,11 @@ function TWinControl.WndProc(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; o
     if Assigned(FCapture) then
       Result := FCapture
     else
-      Result := ControlAt(X, Y);
+    begin
+      Result := OverlayAt(X, Y);
+      if not Assigned(Result) then
+        Result := ControlAt(X, Y);
+    end;
     Result.FormOrigin(OX, OY);
     LX := X - OX;
     LY := Y - OY;

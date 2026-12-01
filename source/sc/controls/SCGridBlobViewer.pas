@@ -16,7 +16,7 @@ uses
 
 type
   /// <summary>BLOB 콘텐츠 종류.</summary>
-  TSCBlobKind = (
+  TBlobKind = (
     bkEmpty,
     bkImage,
     bkText,
@@ -26,7 +26,7 @@ type
 /// <summary>
 ///   BLOB 데이터의 종류를 매직 바이트/텍스트 판정으로 추정합니다.
 /// </summary>
-function SCDetectBlobKind(const AData: TBytes): TSCBlobKind;
+function SCDetectBlobKind(const AData: TBytes): TBlobKind;
 
 /// <summary>
 ///   BLOB 뷰어를 모달로 표시합니다. 텍스트이고 AReadOnly=False 이면 편집 후 확인 시
@@ -73,7 +73,7 @@ begin
   Result := True;
 end;
 
-function SCDetectBlobKind(const AData: TBytes): TSCBlobKind;
+function SCDetectBlobKind(const AData: TBytes): TBlobKind;
 begin
   if Length(AData) = 0 then
   begin
@@ -217,7 +217,7 @@ begin
     LBar.Align := alBottom;
     LBar.Height := LForm.Sc(48);
 
-    var LMemo: TSCMemo := nil;
+    var LMemo: TMemo := nil;
 
     if LEditable then
     begin
@@ -250,7 +250,7 @@ begin
     //   모든 앱이 그 DLL 을 안고 간다. WIC 가 읽지 못하는 형식(AVIF·PSD 등)은 빈 화면 대신 Hex 로 보인다.
     if LKind = bkImage then
     begin
-      var LImg := TSCWicImageView.Create(LForm);
+      var LImg := TWicImageView.Create(LForm);
       LImg.Parent := LForm;
       LImg.Align := alClient;
       if not LImg.LoadFromBytes(AData) then
@@ -268,7 +268,7 @@ begin
 
       bkText:
         begin
-          LMemo := TSCMemo.Create(LForm);
+          LMemo := TMemo.Create(LForm);
           LMemo.Parent := LForm;
           LMemo.Align := alClient;
           LMemo.ReadOnly := not LEditable;
@@ -277,7 +277,7 @@ begin
 
       bkBinary:
         begin
-          LMemo := TSCMemo.Create(LForm);
+          LMemo := TMemo.Create(LForm);
           LMemo.Parent := LForm;
           LMemo.Align := alClient;
           LMemo.ReadOnly := True;
@@ -286,7 +286,7 @@ begin
 
       bkEmpty:
         begin
-          LMemo := TSCMemo.Create(LForm);
+          LMemo := TMemo.Create(LForm);
           LMemo.Parent := LForm;
           LMemo.Align := alClient;
           LMemo.ReadOnly := True;

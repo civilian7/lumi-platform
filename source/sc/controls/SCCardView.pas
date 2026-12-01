@@ -21,7 +21,7 @@ uses
   Winapi.Windows,   { VK_* · DLGC_WANTARROWS }
   Winapi.Messages,
   Vcl.Controls,
-  SCCanvas,        { TSCCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
+  SCCanvas,        { TCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
   SCDirect2D,
   SCPrint,         { ISCPrintable — 인쇄 계약 }
   SCScrollControl,
@@ -33,19 +33,19 @@ type
   /// <summary>카드 한 장의 값을 채우는 이벤트.</summary>
   /// <param name="ASender">카드 뷰.</param>
   /// <param name="ACardIndex">채울 카드 번호(0 기준).</param>
-  /// <param name="AFieldIndex"><see cref="TSCCardView.Fields"/> 의 줄 번호.</param>
+  /// <param name="AFieldIndex"><see cref="TCardView.Fields"/> 의 줄 번호.</param>
   /// <param name="AValue">그 줄에 보일 값.</param>
-  TSCCardGetValueEvent = procedure(ASender: TObject; ACardIndex, AFieldIndex: Integer;
+  TCardGetValueEvent = procedure(ASender: TObject; ACardIndex, AFieldIndex: Integer;
     var AValue: string) of object;
 
   /// <summary>카드 관련 이벤트.</summary>
-  TSCCardEvent = procedure(ASender: TObject; ACardIndex: Integer) of object;
+  TCardEvent = procedure(ASender: TObject; ACardIndex: Integer) of object;
 
-  /// <summary><see cref="TSCCardGetValueEvent"/> 와 같은 인자의 익명 메서드 — <see cref="SCEvent"/> 로 감싸 <c>OnGetValue</c> 에 건다.</summary>
+  /// <summary><see cref="TCardGetValueEvent"/> 와 같은 인자의 익명 메서드 — <see cref="SCEvent"/> 로 감싸 <c>OnGetValue</c> 에 건다.</summary>
   /// <remarks>
   ///   가상 모드에서는 이 콜백을 앱이 반드시 코드로 건다 — 폼에 메서드를 따로 만들지 않아도 된다.
   /// </remarks>
-  TSCCardGetValueProc = reference to procedure(ASender: TObject; ACardIndex, AFieldIndex: Integer;
+  TCardGetValueProc = reference to procedure(ASender: TObject; ACardIndex, AFieldIndex: Integer;
     var AValue: string);
 
   /// <summary>카드 뷰 컨트롤.</summary>
@@ -55,7 +55,7 @@ type
   ///   화면에서 크게 보이는 것과 같은 글이어야 「세 번째 카드」를 말로 가리킬 수 있다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCCardView = class(TSCScrollControl, ISCPrintable, ISCAccessible)
+  TCardView = class(TScrollControl, ISCPrintable, ISCAccessible)
   private
     FCardCount: Integer;
     FCardHeight: Integer;
@@ -67,9 +67,9 @@ type
     FSelectedIndex: Integer;
     FTitleField: Integer;
 
-    FOnCardClick: TSCCardEvent;
+    FOnCardClick: TCardEvent;
     FOnSelectionChanged: TNotifyEvent;
-    FOnGetValue: TSCCardGetValueEvent;
+    FOnGetValue: TCardGetValueEvent;
     procedure FieldsChanged(ASender: TObject);
     procedure SetCardCount(AValue: Integer);
     procedure SetCardHeight(AValue: Integer);
@@ -105,7 +105,7 @@ type
     /// <param name="AShift">보조 키 상태.</param>
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     procedure WMGetDlgCode(var AMessage: TWMGetDlgCode); message WM_GETDLGCODE;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>핸들이 생기면 콘텐츠 크기를 잰다 — 핸들 없이 미뤄 둔 계산을 여기서 한다.</summary>
     procedure CreateWnd; override;
     procedure Resize; override;
@@ -121,11 +121,11 @@ type
     /// <returns>총 페이지 수. 카드가 없거나 한 장도 못 들어가면 0.</returns>
     /// <remarks>주의: 한 줄에 몇 장이 들어가는지는 <b>종이 폭</b>으로 다시 셉니다 — 화면의
     ///   줄바꿈을 그대로 옮기면 종이 밖으로 나갑니다.</remarks>
-    function  PreparePrint(const APage: TSCPrintPageInfo): Integer;
+    function  PreparePrint(const APage: TPrintPageInfo): Integer;
     /// <summary>계산된 배치로 한 페이지를 캔버스에 그립니다(<c>ISCPrintable</c>).</summary>
     /// <param name="ACanvas">그릴 캔버스.</param>
     /// <param name="APage">그릴 페이지 정보.</param>
-    procedure PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+    procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 
     { ISCAccessible — 카드 목록(Selection FragmentRoot + 카드 프래그먼트). }
     function  UIARole: TSCUIARole;
@@ -172,11 +172,11 @@ type
     property TitleField: Integer read FTitleField write SetTitleField default -1;
 
     /// <summary>카드를 눌렀을 때 발생합니다.</summary>
-    property OnCardClick: TSCCardEvent read FOnCardClick write FOnCardClick;
+    property OnCardClick: TCardEvent read FOnCardClick write FOnCardClick;
     /// <summary>사용자가 키보드나 마우스로 고른 카드를 바꿨을 때 발생합니다(코드의 SelectedIndex 대입에는 나지 않습니다).</summary>
     property OnSelectionChanged: TNotifyEvent read FOnSelectionChanged write FOnSelectionChanged;
     /// <summary>카드의 한 줄에 보일 값을 공급합니다.</summary>
-    property OnGetValue: TSCCardGetValueEvent read FOnGetValue write FOnGetValue;
+    property OnGetValue: TCardGetValueEvent read FOnGetValue write FOnGetValue;
 
     property Align;
     property Anchors;
@@ -189,11 +189,11 @@ type
     property Width;
   end;
 
-/// <summary>람다를 <see cref="TSCCardGetValueEvent"/>(<c>OnGetValue</c>) 로 바꾼다.</summary>
+/// <summary>람다를 <see cref="TCardGetValueEvent"/>(<c>OnGetValue</c>) 로 바꾼다.</summary>
 /// <param name="AOwner">람다를 쥔 어댑터의 주인 — 보통 카드 뷰 자신. 주인이 해제될 때 람다도 풀린다.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
-function SCEvent(AOwner: TComponent; const AProc: TSCCardGetValueProc): TSCCardGetValueEvent; overload;
+function SCEvent(AOwner: TComponent; const AProc: TCardGetValueProc): TCardGetValueEvent; overload;
 
 implementation
 
@@ -206,33 +206,33 @@ uses
 {$ENDREGION}
 
 type
-  { 람다 하나를 쥐고 TSCCardGetValueEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
-  TSCCardGetValueAdapter = class(TComponent)
+  { 람다 하나를 쥐고 TCardGetValueEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
+  TCardGetValueAdapter = class(TComponent)
   public
-    Proc: TSCCardGetValueProc;
+    Proc: TCardGetValueProc;
     procedure Invoke(ASender: TObject; ACardIndex, AFieldIndex: Integer; var AValue: string);
   end;
 
-procedure TSCCardGetValueAdapter.Invoke(ASender: TObject; ACardIndex, AFieldIndex: Integer; var AValue: string);
+procedure TCardGetValueAdapter.Invoke(ASender: TObject; ACardIndex, AFieldIndex: Integer; var AValue: string);
 begin
   // 주의: 지역 변수로 붙잡고 부른다 — 람다가 주인을 해제해도 도는 클로저는 산다.
   var LProc := Proc;
   LProc(ASender, ACardIndex, AFieldIndex, AValue);
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCCardGetValueProc): TSCCardGetValueEvent;
+function SCEvent(AOwner: TComponent; const AProc: TCardGetValueProc): TCardGetValueEvent;
 begin
   Result := nil;
   if Assigned(AProc) then
   begin
     SCEventCheckOwner(AOwner);
-    var LAdapter := TSCCardGetValueAdapter.Create(AOwner);
+    var LAdapter := TCardGetValueAdapter.Create(AOwner);
     LAdapter.Proc := AProc;
     Result := LAdapter.Invoke;
   end;
 end;
 
-constructor TSCCardView.Create(AOwner: TComponent);
+constructor TCardView.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -255,7 +255,7 @@ begin
   Height := 300;
 end;
 
-destructor TSCCardView.Destroy;
+destructor TCardView.Destroy;
 begin
   inherited;
 
@@ -263,7 +263,7 @@ begin
   FreeAndNil(FFields);
 end;
 
-function TSCCardView.CardsPerRow: Integer;
+function TCardView.CardsPerRow: Integer;
 begin
   var LW := MulDiv(FCardWidth, CurrentPPI, 96);
   var LGap := MulDiv(FGap, CurrentPPI, 96);
@@ -276,7 +276,7 @@ begin
   Result := Max(1, (ClientWidth - LGap) div (LW + LGap));
 end;
 
-function TSCCardView.CardRect(AIndex: Integer): TRect;
+function TCardView.CardRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
   if (AIndex < 0) or (AIndex >= FCardCount) then
@@ -298,7 +298,7 @@ begin
   Result := Rect(LX, LY, LX + LW, LY + LH);
 end;
 
-function TSCCardView.CardAt(AX, AY: Integer): Integer;
+function TCardView.CardAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -319,7 +319,7 @@ begin
   end;
 end;
 
-function TSCCardView.ValueOf(ACardIndex, AFieldIndex: Integer): string;
+function TCardView.ValueOf(ACardIndex, AFieldIndex: Integer): string;
 begin
   Result := '';
   if Assigned(FOnGetValue) then
@@ -328,7 +328,7 @@ begin
   end;
 end;
 
-procedure TSCCardView.UpdateContentSize;
+procedure TCardView.UpdateContentSize;
 begin
   { 주의: 핸들이 없으면 재지 않는다 — ClientWidth 가 핸들을 강제로 만들어, 부모가 아직 없으면
     「has no parent window」 로 터진다. 코드로 만든 카드 뷰에 부모를 붙이기 전에 CardCount 를
@@ -346,12 +346,12 @@ begin
   SetContentSize(ClientWidth, LGap + LRows * (LH + LGap));
 end;
 
-procedure TSCCardView.FieldsChanged(ASender: TObject);
+procedure TCardView.FieldsChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCCardView.SetCardCount(AValue: Integer);
+procedure TCardView.SetCardCount(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -374,7 +374,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCardView.SetCardHeight(AValue: Integer);
+procedure TCardView.SetCardHeight(AValue: Integer);
 begin
   if AValue < 24 then
   begin
@@ -389,7 +389,7 @@ begin
   end;
 end;
 
-procedure TSCCardView.SetCardWidth(AValue: Integer);
+procedure TCardView.SetCardWidth(AValue: Integer);
 begin
   if AValue < 40 then
   begin
@@ -404,12 +404,12 @@ begin
   end;
 end;
 
-procedure TSCCardView.SetFields(AValue: TStringList);
+procedure TCardView.SetFields(AValue: TStringList);
 begin
   FFields.Assign(AValue);
 end;
 
-procedure TSCCardView.SetGap(AValue: Integer);
+procedure TCardView.SetGap(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -424,7 +424,7 @@ begin
   end;
 end;
 
-procedure TSCCardView.SetSelectedIndex(AValue: Integer);
+procedure TCardView.SetSelectedIndex(AValue: Integer);
 begin
   if (AValue < -1) or (AValue >= FCardCount) then
   begin
@@ -438,7 +438,7 @@ begin
   end;
 end;
 
-procedure TSCCardView.SetTitleField(AValue: Integer);
+procedure TCardView.SetTitleField(AValue: Integer);
 begin
   if AValue < -1 then
   begin
@@ -452,7 +452,7 @@ begin
   end;
 end;
 
-function TSCCardView.PreparePrint(const APage: TSCPrintPageInfo): Integer;
+function TCardView.PreparePrint(const APage: TPrintPageInfo): Integer;
 begin
   FPrintCols := 0;
   FPrintRows := 0;
@@ -475,7 +475,7 @@ begin
   Result := (FCardCount + LPerPage - 1) div LPerPage;
 end;
 
-procedure TSCCardView.PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+procedure TCardView.PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 const
   PRINT_FONT_PT = 9;
   PRINT_TITLE_PT = 11;
@@ -538,14 +538,14 @@ begin
   end;
 end;
 
-procedure TSCCardView.CreateWnd;
+procedure TCardView.CreateWnd;
 begin
   inherited;
 
   UpdateContentSize;
 end;
 
-procedure TSCCardView.Resize;
+procedure TCardView.Resize;
 begin
   inherited;
 
@@ -553,7 +553,7 @@ begin
   UpdateContentSize;
 end;
 
-procedure TSCCardView.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TCardView.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   if FCardCount > 0 then
   begin
@@ -608,7 +608,7 @@ begin
   inherited KeyDown(AKey, AShift);
 end;
 
-procedure TSCCardView.WMGetDlgCode(var AMessage: TWMGetDlgCode);
+procedure TCardView.WMGetDlgCode(var AMessage: TWMGetDlgCode);
 begin
   inherited;
 
@@ -616,7 +616,7 @@ begin
   AMessage.Result := AMessage.Result or DLGC_WANTARROWS;
 end;
 
-procedure TSCCardView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCardView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -650,7 +650,7 @@ begin
   end;
 end;
 
-procedure TSCCardView.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TCardView.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   D2D.SetFont(Font.Name, Font.Size);
 
@@ -767,12 +767,12 @@ end;
   낭독기가 카드 하나를 읽을 때 줄을 다 읽어 주는 편이 낫고, 줄을 따로 요소로 내면
   화살표 이동이 카드가 아니라 줄 단위가 되어 <b>키보드 조작과 어긋난다</b>. }
 
-function TSCCardView.UIARole: TSCUIARole;
+function TCardView.UIARole: TSCUIARole;
 begin
   Result := urList;
 end;
 
-function TSCCardView.UIAName: string;
+function TCardView.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -781,51 +781,51 @@ begin
   end;
 end;
 
-function TSCCardView.UIAValue: string;
+function TCardView.UIAValue: string;
 begin
   // 목록 자체는 단일 Value 를 갖지 않는다.
   Result := '';
 end;
 
-function TSCCardView.UIAPatterns: TSCUIAPatterns;
+function TCardView.UIAPatterns: TSCUIAPatterns;
 begin
   { 주의: <b>줄 수 있는 것만 광고한다.</b> 광고는 약속이라, 없는 패턴을 적으면 클라이언트가
     「있다」고 믿고 요청했다가 실패한다(check-uia-patterns.py 가 그것을 막는다). }
   Result := [upSelection, upScroll];
 end;
 
-function TSCCardView.UIAEnabled: Boolean;
+function TCardView.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCCardView.UIAInvoke;
+procedure TCardView.UIAInvoke;
 begin
   // 목록 루트는 Invoke 대상이 아니다.
 end;
 
-function TSCCardView.UIAToggleState: TSCUIAToggle;
+function TCardView.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCCardView.UIAToggle;
+procedure TCardView.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCCardView.UIAReadOnly: Boolean;
+function TCardView.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCCardView.UIASetValue(const AValue: string);
+procedure TCardView.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
 { 카드의 읽을 이름 — 제목 줄이 있으면 그 값, 없으면 첫 줄의 「이름: 값」. }
-function TSCCardView.CardCaption(AIndex: Integer): string;
+function TCardView.CardCaption(AIndex: Integer): string;
 begin
   if (FTitleField >= 0) and (FTitleField < FFields.Count) then
   begin
@@ -845,7 +845,7 @@ begin
   Result := '';
 end;
 
-function TSCCardView.UIAElements: TSCUIAElements;
+function TCardView.UIAElements: TSCUIAElements;
 begin
   Result := nil;
   if FCardCount = 0 then
@@ -904,7 +904,7 @@ begin
   end;
 end;
 
-procedure TSCCardView.UIAElementInvoke(const AId: Integer);
+procedure TCardView.UIAElementInvoke(const AId: Integer);
 begin
   if (AId < 0) or (AId >= FCardCount) then
   begin
@@ -918,7 +918,7 @@ begin
   end;
 end;
 
-procedure TSCCardView.UIAElementSelect(const AId: Integer);
+procedure TCardView.UIAElementSelect(const AId: Integer);
 begin
   if (AId < 0) or (AId >= FCardCount) then
   begin
@@ -928,42 +928,42 @@ begin
   SetSelectedIndex(AId);
 end;
 
-procedure TSCCardView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCardView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 카드는 펼침이 없다.
 end;
 
-function TSCCardView.UIASelected: Boolean;
+function TCardView.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCCardView.UIASelectSelf;
+procedure TCardView.UIASelectSelf;
 begin
   // no-op.
 end;
 
-procedure TSCCardView.UIAElementToggle(const AId: Integer);
+procedure TCardView.UIAElementToggle(const AId: Integer);
 begin
   // 카드는 체크 상태가 없다.
 end;
 
-function TSCCardView.UIARange: TSCUIARange;
+function TCardView.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCCardView.UIARangeSetValue(const AValue: Double);
+procedure TCardView.UIARangeSetValue(const AValue: Double);
 begin
   // no-op.
 end;
 
-function TSCCardView.UIAExpanded: Boolean;
+function TCardView.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCCardView.UIAExpandSelf(const AExpand: Boolean);
+procedure TCardView.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

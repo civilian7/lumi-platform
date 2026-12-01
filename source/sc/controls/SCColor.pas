@@ -272,7 +272,7 @@ type
   /// <summary>
   ///   Grey 팔레트
   /// </summary>
-  TSCGrey = class
+  TGrey = class
   public
     const G02=$050505; G04=$0A0A0A; G06=$0F0F0F; G08=$141414; G10=$1A1A1A;
     const G12=$1F1F1F; G14=$242424; G16=$292929; G18=$2E2E2E; G20=$333333;

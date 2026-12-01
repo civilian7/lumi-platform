@@ -1,18 +1,18 @@
 ﻿unit SCSvgBuilder;
 
 {******************************************************************************
-  TSCSvgBuilder — SVG 파일 생성기
+  TSvgBuilder — SVG 파일 생성기
   코드로 SVG 요소를 추가하고 문자열/파일로 출력.
 
   Add* 계열은 빌더 자신을 반환하므로 메서드 체이닝(Fluent Interface)이 가능하다.
 
   사용 예:
-    var LSvg := TSCSvgBuilder.Create(800, 600);
+    var LSvg := TSvgBuilder.Create(800, 600);
     try
       LSvg
         .AddRect(10, 10, 200, 100, '#FF0000')
         .AddCircle(300, 300, 50, '#00FF00')
-        .AddPath(TSCSvgPath.New.MoveTo(4, 4).LineTo(20, 20).Close, '#0000FF')
+        .AddPath(TSvgPath.New.MoveTo(4, 4).LineTo(20, 20).Close, '#0000FF')
         .AddText(100, 50, 'Hello', 24);
       LSvg.SaveToFile('output.svg');
     finally
@@ -30,21 +30,21 @@ uses
 
 type
   /// <summary>선 끝을 평평하게, 둥글게 또는 사각형으로 마감하는 방식.</summary>
-  TSCSvgLineCap = (lcButt, lcRound, lcSquare);
+  TSvgLineCap = (lcButt, lcRound, lcSquare);
   /// <summary>선분이 만나는 모서리를 뾰족하게, 둥글게 또는 비스듬히 깎아 잇는 방식.</summary>
-  TSCSvgLineJoin = (ljMiter, ljRound, ljBevel);
+  TSvgLineJoin = (ljMiter, ljRound, ljBevel);
   /// <summary>텍스트의 시작, 가운데 또는 끝을 지정한 X 좌표에 맞추는 방식.</summary>
-  TSCSvgTextAnchor = (taStart, taMiddle, taEnd);
+  TSvgTextAnchor = (taStart, taMiddle, taEnd);
   /// <summary>텍스트를 보통 굵기 또는 굵게 표시하는 설정.</summary>
-  TSCSvgFontWeight = (fwNormal, fwBold);
+  TSvgFontWeight = (fwNormal, fwBold);
   /// <summary>텍스트를 일반체 또는 이탤릭체로 표시하는 설정.</summary>
-  TSCSvgFontStyle = (fsNormal, fsItalic);
+  TSvgFontStyle = (fsNormal, fsItalic);
   /// <summary>경로의 내부를 교차 방향의 합 또는 교차 횟수의 홀짝으로 판정하는 규칙.</summary>
-  TSCSvgFillRule = (frNonZero, frEvenOdd);
+  TSvgFillRule = (frNonZero, frEvenOdd);
   /// <summary>텍스트의 수직 기준선. <c>sbTextBeforeEdge</c> 는 지정 Y 를 글자 <b>상단</b>으로
   ///   삼는다 — D2D <c>DrawText</c> 가 Y 를 top 으로 해석하므로, 같은 좌표로 그린 래스터/벡터
   ///   출력을 맞추려면 이 값이 필요하다(SVG 기본값은 베이스라인 기준이라 한 줄만큼 어긋난다).</summary>
-  TSCSvgBaseline = (
+  TSvgBaseline = (
     sbAuto,
     sbTextBeforeEdge,
     sbCentral,
@@ -71,19 +71,19 @@ type
   /// <summary>
   ///   SVG 스트로크/채움 스타일
   /// </summary>
-  TSCSvgStyle = record
+  TSvgStyle = record
     Fill: string;
     FillOpacity: Single;
-    FillRule: TSCSvgFillRule;
+    FillRule: TSvgFillRule;
     Stroke: string;
     StrokeOpacity: Single;
     StrokeWidth: Single;
     StrokeDashArray: string;   // 예: '4 2' (빈 문자열이면 실선)
-    LineCap: TSCSvgLineCap;
-    LineJoin: TSCSvgLineJoin;
+    LineCap: TSvgLineCap;
+    LineJoin: TSvgLineJoin;
     Opacity: Single;
     /// <summary>채움과 외곽선이 없고 불투명도는 1인 스타일을 반환한다.</summary>
-    class function Default: TSCSvgStyle; static;
+    class function Default: TSvgStyle; static;
     /// <summary>채움, 외곽선, 불투명도 설정을 SVG 속성 문자열로 변환한다.</summary>
     /// <remarks>주의: 외곽선 색이 비어 있으면 외곽선 속성을 모두 생략하고, 너비가 0 이하이면 SVG 기본 너비가 적용될 수 있다.</remarks>
     function ToAttr: string;
@@ -92,7 +92,7 @@ type
   /// <summary>
   ///   SVG 그래디언트 정지점
   /// </summary>
-  TSCSvgGradientStop = record
+  TSvgGradientStop = record
     Offset: Single;
     Color: string;
     Opacity: Single;
@@ -101,37 +101,37 @@ type
 
   /// <summary>
   ///   Fluent SVG path(d 속성) 빌더. 절대/상대 명령을 체이닝해 경로를 조립합니다.
-  ///   예: TSCSvgPath.New.MoveTo(4, 4).LineTo(20, 4).LineTo(12, 20).Close.ToString
+  ///   예: TSvgPath.New.MoveTo(4, 4).LineTo(20, 4).LineTo(12, 20).Close.ToString
   /// </summary>
-  TSCSvgPath = record
+  TSvgPath = record
   private
     FData: string;
     procedure AppendCmd(const ACmd: string);
   public
     /// <summary>빈 path 를 만듭니다.</summary>
-    class function New: TSCSvgPath; static;
+    class function New: TSvgPath; static;
     /// <summary>절대 이동 (M x y).</summary>
-    function MoveTo(AX, AY: Single): TSCSvgPath;
+    function MoveTo(AX, AY: Single): TSvgPath;
     /// <summary>상대 이동 (m dx dy).</summary>
-    function MoveBy(ADX, ADY: Single): TSCSvgPath;
+    function MoveBy(ADX, ADY: Single): TSvgPath;
     /// <summary>절대 직선 (L x y).</summary>
-    function LineTo(AX, AY: Single): TSCSvgPath;
+    function LineTo(AX, AY: Single): TSvgPath;
     /// <summary>상대 직선 (l dx dy).</summary>
-    function LineBy(ADX, ADY: Single): TSCSvgPath;
+    function LineBy(ADX, ADY: Single): TSvgPath;
     /// <summary>수평선 (H x).</summary>
-    function HLineTo(AX: Single): TSCSvgPath;
+    function HLineTo(AX: Single): TSvgPath;
     /// <summary>수직선 (V y).</summary>
-    function VLineTo(AY: Single): TSCSvgPath;
+    function VLineTo(AY: Single): TSvgPath;
     /// <summary>3차 베지어 (C x1 y1 x2 y2 x y).</summary>
-    function CurveTo(AX1, AY1, AX2, AY2, AX, AY: Single): TSCSvgPath;
+    function CurveTo(AX1, AY1, AX2, AY2, AX, AY: Single): TSvgPath;
     /// <summary>부드러운 3차 베지어 (S x2 y2 x y).</summary>
-    function SmoothCurveTo(AX2, AY2, AX, AY: Single): TSCSvgPath;
+    function SmoothCurveTo(AX2, AY2, AX, AY: Single): TSvgPath;
     /// <summary>2차 베지어 (Q x1 y1 x y).</summary>
-    function QuadTo(AX1, AY1, AX, AY: Single): TSCSvgPath;
+    function QuadTo(AX1, AY1, AX, AY: Single): TSvgPath;
     /// <summary>호 (A rx ry xRot largeArc sweep x y).</summary>
-    function ArcTo(ARX, ARY, AXRotDeg: Single; ALargeArc, ASweep: Boolean; AX, AY: Single): TSCSvgPath;
+    function ArcTo(ARX, ARY, AXRotDeg: Single; ALargeArc, ASweep: Boolean; AX, AY: Single): TSvgPath;
     /// <summary>경로 닫기 (Z).</summary>
-    function Close: TSCSvgPath;
+    function Close: TSvgPath;
     /// <summary>완성된 d 속성 문자열을 반환합니다.</summary>
     function ToString: string;
   end;
@@ -139,7 +139,7 @@ type
   /// <summary>
   ///   SVG 문서 빌더
   /// </summary>
-  TSCSvgBuilder = class
+  TSvgBuilder = class
   private
     FDefs: TStringBuilder;
     FElements: TStringBuilder;
@@ -161,16 +161,16 @@ type
     /// <summary>
     ///   원 추가
     /// </summary>
-    function AddCircle(ACX, ACY, AR: Single; const AStyle: TSCSvgStyle): TSCSvgBuilder; overload;
+    function AddCircle(ACX, ACY, AR: Single; const AStyle: TSvgStyle): TSvgBuilder; overload;
     /// <summary>중심과 반지름으로 원을 추가하고 채움색과 외곽선을 지정한다.</summary>
-    function AddCircle(ACX, ACY, AR: Single; const AFill: string = 'none'; const AStroke: string = ''; AStrokeWidth: Single = 0): TSCSvgBuilder; overload;
+    function AddCircle(ACX, ACY, AR: Single; const AFill: string = 'none'; const AStroke: string = ''; AStrokeWidth: Single = 0): TSvgBuilder; overload;
 
     /// <summary>
     ///   타원 추가
     /// </summary>
-    function AddEllipse(ACX, ACY, ARX, ARY: Single; const AStyle: TSCSvgStyle): TSCSvgBuilder; overload;
+    function AddEllipse(ACX, ACY, ARX, ARY: Single; const AStyle: TSvgStyle): TSvgBuilder; overload;
     /// <summary>중심과 가로·세로 반지름으로 타원을 추가하고 채움색과 외곽선을 지정한다.</summary>
-    function AddEllipse(ACX, ACY, ARX, ARY: Single; const AFill: string = 'none'; const AStroke: string = ''; AStrokeWidth: Single = 0): TSCSvgBuilder; overload;
+    function AddEllipse(ACX, ACY, ARX, ARY: Single; const AFill: string = 'none'; const AStroke: string = ''; AStrokeWidth: Single = 0): TSvgBuilder; overload;
 
     /// <summary>
     ///   이미지 참조 추가 (Base64 또는 URL)
@@ -178,63 +178,63 @@ type
     /// <param name="AHref">
     ///   이미지 URL 또는 data:image/png;base64,... 형태
     /// </param>
-    function AddImage(AX, AY, AWidth, AHeight: Single; const AHref: string): TSCSvgBuilder;
+    function AddImage(AX, AY, AWidth, AHeight: Single; const AHref: string): TSvgBuilder;
 
     /// <summary>
     ///   선분 추가
     /// </summary>
-    function AddLine(AX1, AY1, AX2, AY2: Single; const AStyle: TSCSvgStyle): TSCSvgBuilder; overload;
+    function AddLine(AX1, AY1, AX2, AY2: Single; const AStyle: TSvgStyle): TSvgBuilder; overload;
     /// <summary>두 점을 잇는 선분을 지정한 외곽선 색과 너비로 추가한다.</summary>
     function AddLine(AX1, AY1, AX2, AY2: Single; const AStroke: string;
-      AStrokeWidth: Single = 1): TSCSvgBuilder; overload;
+      AStrokeWidth: Single = 1): TSvgBuilder; overload;
 
     /// <summary>
     ///   SVG path 데이터 추가
     /// </summary>
-    function AddPath(const AData: string; const AStyle: TSCSvgStyle): TSCSvgBuilder; overload;
+    function AddPath(const AData: string; const AStyle: TSvgStyle): TSvgBuilder; overload;
     /// <summary>SVG 경로 명령 문자열을 <c>d</c> 속성에 넣고 채움색과 외곽선을 지정한다.</summary>
     /// <remarks>주의: <c>AData</c>를 XML 이스케이프 없이 삽입하므로 따옴표 등이 포함되면 SVG가 깨질 수 있다.</remarks>
-    function AddPath(const AData: string; const AFill: string = 'none'; const AStroke: string = ''; AStrokeWidth: Single = 0): TSCSvgBuilder; overload;
+    function AddPath(const AData: string; const AFill: string = 'none'; const AStroke: string = ''; AStrokeWidth: Single = 0): TSvgBuilder; overload;
 
     /// <summary>Fluent 빌더로 만든 경로를 추가합니다.</summary>
-    function AddPath(const APath: TSCSvgPath; const AStyle: TSCSvgStyle): TSCSvgBuilder; overload;
+    function AddPath(const APath: TSvgPath; const AStyle: TSvgStyle): TSvgBuilder; overload;
     /// <summary>경로 빌더가 만든 명령을 <c>d</c> 속성에 넣고 채움색과 외곽선을 지정한다.</summary>
-    function AddPath(const APath: TSCSvgPath; const AFill: string = 'none'; const AStroke: string = ''; AStrokeWidth: Single = 0): TSCSvgBuilder; overload;
+    function AddPath(const APath: TSvgPath; const AFill: string = 'none'; const AStroke: string = ''; AStrokeWidth: Single = 0): TSvgBuilder; overload;
 
     /// <summary>
     ///   다각형 추가 (자동 닫힘)
     /// </summary>
-    function AddPolygon(const APoints: array of Single; const AStyle: TSCSvgStyle): TSCSvgBuilder; overload;
+    function AddPolygon(const APoints: array of Single; const AStyle: TSvgStyle): TSvgBuilder; overload;
     /// <summary>X·Y 좌표 쌍을 잇고 마지막 점을 첫 점에 연결하는 다각형을 지정한 채움색과 외곽선으로 추가한다.</summary>
     /// <remarks>주의: 좌표 값이 홀수 개이면 마지막 값은 무시한다.</remarks>
-    function AddPolygon(const APoints: array of Single; const AFill: string = 'none'; const AStroke: string = ''; AStrokeWidth: Single = 0): TSCSvgBuilder; overload;
+    function AddPolygon(const APoints: array of Single; const AFill: string = 'none'; const AStroke: string = ''; AStrokeWidth: Single = 0): TSvgBuilder; overload;
 
     /// <summary>
     ///   폴리라인 추가 (열린 도형)
     /// </summary>
-    function AddPolyline(const APoints: array of Single; const AStyle: TSCSvgStyle): TSCSvgBuilder; overload;
+    function AddPolyline(const APoints: array of Single; const AStyle: TSvgStyle): TSvgBuilder; overload;
     /// <summary>X·Y 좌표 쌍을 순서대로 잇는 열린 꺾은선을 지정한 채움색과 외곽선으로 추가한다.</summary>
     /// <remarks>주의: 좌표 값이 홀수 개이면 마지막 값은 무시한다.</remarks>
-    function AddPolyline(const APoints: array of Single; const AFill: string = 'none'; const AStroke: string = ''; AStrokeWidth: Single = 0): TSCSvgBuilder; overload;
+    function AddPolyline(const APoints: array of Single; const AFill: string = 'none'; const AStroke: string = ''; AStrokeWidth: Single = 0): TSvgBuilder; overload;
 
     /// <summary>
     ///   원시 SVG XML 직접 추가
     /// </summary>
-    function AddRaw(const ASvgXml: string): TSCSvgBuilder;
+    function AddRaw(const ASvgXml: string): TSvgBuilder;
 
     /// <summary>
     ///   사각형 추가
     /// </summary>
-    function AddRect(AX, AY, AWidth, AHeight: Single; const AStyle: TSCSvgStyle): TSCSvgBuilder; overload;
+    function AddRect(AX, AY, AWidth, AHeight: Single; const AStyle: TSvgStyle): TSvgBuilder; overload;
     /// <summary>왼쪽 위 좌표와 너비·높이로 사각형을 추가하고 채움색과 외곽선을 지정한다.</summary>
-    function AddRect(AX, AY, AWidth, AHeight: Single; const AFill: string = 'none'; const AStroke: string = ''; AStrokeWidth: Single = 0): TSCSvgBuilder; overload;
+    function AddRect(AX, AY, AWidth, AHeight: Single; const AFill: string = 'none'; const AStroke: string = ''; AStrokeWidth: Single = 0): TSvgBuilder; overload;
 
     /// <summary>
     ///   둥근 모서리 사각형 추가
     /// </summary>
-    function AddRoundRect(AX, AY, AWidth, AHeight, ARX, ARY: Single; const AStyle: TSCSvgStyle): TSCSvgBuilder; overload;
+    function AddRoundRect(AX, AY, AWidth, AHeight, ARX, ARY: Single; const AStyle: TSvgStyle): TSvgBuilder; overload;
     /// <summary>사각형에 가로·세로 모서리 반지름을 적용하고 채움색과 외곽선을 지정해 추가한다.</summary>
-    function AddRoundRect(AX, AY, AWidth, AHeight, ARX, ARY: Single; const AFill: string = 'none'; const AStroke: string = ''; AStrokeWidth: Single = 0): TSCSvgBuilder; overload;
+    function AddRoundRect(AX, AY, AWidth, AHeight, ARX, ARY: Single; const AFill: string = 'none'; const AStroke: string = ''; AStrokeWidth: Single = 0): TSvgBuilder; overload;
 
     /// <summary>
     ///   텍스트 추가
@@ -242,45 +242,45 @@ type
     /// <param name="ABaseline">Y 좌표의 해석 기준. 기본값 <c>sbAuto</c> 는 SVG 기본(베이스라인).</param>
     /// <param name="ATransform">transform 속성 값. 회전 텍스트는 <c>SvgRotate(deg, cx, cy)</c> 로 만든다.</param>
     function AddText(AX, AY: Single; const AText: string; AFontSize: Single;
-      const AStyle: TSCSvgStyle; const AFontFamily: string = 'sans-serif';
-      AAnchor: TSCSvgTextAnchor = taStart; AWeight: TSCSvgFontWeight = fwNormal;
-      AFontStyle: TSCSvgFontStyle = fsNormal; ABaseline: TSCSvgBaseline = sbAuto;
-      const ATransform: string = ''): TSCSvgBuilder; overload;
+      const AStyle: TSvgStyle; const AFontFamily: string = 'sans-serif';
+      AAnchor: TSvgTextAnchor = taStart; AWeight: TSvgFontWeight = fwNormal;
+      AFontStyle: TSvgFontStyle = fsNormal; ABaseline: TSvgBaseline = sbAuto;
+      const ATransform: string = ''): TSvgBuilder; overload;
     /// <summary>지정한 기준선 좌표에 텍스트를 추가하고 크기, 채움색, 글꼴, 가로 정렬을 지정한다.</summary>
     function AddText(AX, AY: Single; const AText: string;
       AFontSize: Single = 16; const AFill: string = '#000000';
       const AFontFamily: string = 'sans-serif';
-      AAnchor: TSCSvgTextAnchor = taStart): TSCSvgBuilder; overload;
+      AAnchor: TSvgTextAnchor = taStart): TSvgBuilder; overload;
 
     { 그래디언트 }
 
     /// <summary>
     ///   선형 그래디언트 정의 추가. 반환된 ID를 fill에 url(#id)로 사용
     /// </summary>
-    function AddLinearGradient(AX1, AY1, AX2, AY2: Single; const AStops: array of TSCSvgGradientStop): string;
+    function AddLinearGradient(AX1, AY1, AX2, AY2: Single; const AStops: array of TSvgGradientStop): string;
 
     /// <summary>
     ///   방사형 그래디언트 정의 추가
     /// </summary>
-    function AddRadialGradient(ACX, ACY, AR: Single; const AStops: array of TSCSvgGradientStop): string;
+    function AddRadialGradient(ACX, ACY, AR: Single; const AStops: array of TSvgGradientStop): string;
 
     { 그룹 }
 
     /// <summary>
     ///   그룹 시작 (transform 등 속성 지정 가능)
     /// </summary>
-    function BeginGroup(const ATransform: string = ''; const AId: string = ''; AOpacity: Single = 1.0): TSCSvgBuilder;
+    function BeginGroup(const ATransform: string = ''; const AId: string = ''; AOpacity: Single = 1.0): TSvgBuilder;
     /// <summary>
     ///   그룹 종료
     /// </summary>
-    function EndGroup: TSCSvgBuilder;
+    function EndGroup: TSvgBuilder;
 
     { defs 직접 추가 }
 
     /// <summary>
     ///   defs 섹션에 원시 XML 추가
     /// </summary>
-    function AddDef(const ADefXml: string): TSCSvgBuilder;
+    function AddDef(const ADefXml: string): TSvgBuilder;
 
     { 출력 }
 
@@ -306,9 +306,9 @@ uses
 {$ENDREGION}
 
 const
-  LINE_CAP_NAMES: array[TSCSvgLineCap] of string = ('butt', 'round', 'square');
-  LINE_JOIN_NAMES: array[TSCSvgLineJoin] of string = ('miter', 'round', 'bevel');
-  TEXT_ANCHOR_NAMES: array[TSCSvgTextAnchor] of string = ('start', 'middle', 'end');
+  LINE_CAP_NAMES: array[TSvgLineCap] of string = ('butt', 'round', 'square');
+  LINE_JOIN_NAMES: array[TSvgLineJoin] of string = ('miter', 'round', 'bevel');
+  TEXT_ANCHOR_NAMES: array[TSvgTextAnchor] of string = ('start', 'middle', 'end');
 
 var
   { SVG 숫자 출력은 로케일 무관 '.' 소수점이어야 한다 — 콤마 로케일에서 "1,5" 같은 malformed SVG 방지. }
@@ -352,13 +352,13 @@ begin
     [SvgNum(AA), SvgNum(AB), SvgNum(AC), SvgNum(AD), SvgNum(AE), SvgNum(AF)]);
 end;
 
-{$REGION 'TSCSvgPath'}
-class function TSCSvgPath.New: TSCSvgPath;
+{$REGION 'TSvgPath'}
+class function TSvgPath.New: TSvgPath;
 begin
   Result.FData := '';
 end;
 
-procedure TSCSvgPath.AppendCmd(const ACmd: string);
+procedure TSvgPath.AppendCmd(const ACmd: string);
 begin
   if FData <> '' then
   begin
@@ -368,82 +368,82 @@ begin
   FData := FData + ACmd;
 end;
 
-function TSCSvgPath.MoveTo(AX, AY: Single): TSCSvgPath;
+function TSvgPath.MoveTo(AX, AY: Single): TSvgPath;
 begin
   Result := Self;
   Result.AppendCmd(Format('M %s %s', [SvgNum(AX), SvgNum(AY)]));
 end;
 
-function TSCSvgPath.MoveBy(ADX, ADY: Single): TSCSvgPath;
+function TSvgPath.MoveBy(ADX, ADY: Single): TSvgPath;
 begin
   Result := Self;
   Result.AppendCmd(Format('m %s %s', [SvgNum(ADX), SvgNum(ADY)]));
 end;
 
-function TSCSvgPath.LineTo(AX, AY: Single): TSCSvgPath;
+function TSvgPath.LineTo(AX, AY: Single): TSvgPath;
 begin
   Result := Self;
   Result.AppendCmd(Format('L %s %s', [SvgNum(AX), SvgNum(AY)]));
 end;
 
-function TSCSvgPath.LineBy(ADX, ADY: Single): TSCSvgPath;
+function TSvgPath.LineBy(ADX, ADY: Single): TSvgPath;
 begin
   Result := Self;
   Result.AppendCmd(Format('l %s %s', [SvgNum(ADX), SvgNum(ADY)]));
 end;
 
-function TSCSvgPath.HLineTo(AX: Single): TSCSvgPath;
+function TSvgPath.HLineTo(AX: Single): TSvgPath;
 begin
   Result := Self;
   Result.AppendCmd(Format('H %s', [SvgNum(AX)]));
 end;
 
-function TSCSvgPath.VLineTo(AY: Single): TSCSvgPath;
+function TSvgPath.VLineTo(AY: Single): TSvgPath;
 begin
   Result := Self;
   Result.AppendCmd(Format('V %s', [SvgNum(AY)]));
 end;
 
-function TSCSvgPath.CurveTo(AX1, AY1, AX2, AY2, AX, AY: Single): TSCSvgPath;
+function TSvgPath.CurveTo(AX1, AY1, AX2, AY2, AX, AY: Single): TSvgPath;
 begin
   Result := Self;
   Result.AppendCmd(Format('C %s %s %s %s %s %s',
     [SvgNum(AX1), SvgNum(AY1), SvgNum(AX2), SvgNum(AY2), SvgNum(AX), SvgNum(AY)]));
 end;
 
-function TSCSvgPath.SmoothCurveTo(AX2, AY2, AX, AY: Single): TSCSvgPath;
+function TSvgPath.SmoothCurveTo(AX2, AY2, AX, AY: Single): TSvgPath;
 begin
   Result := Self;
   Result.AppendCmd(Format('S %s %s %s %s', [SvgNum(AX2), SvgNum(AY2), SvgNum(AX), SvgNum(AY)]));
 end;
 
-function TSCSvgPath.QuadTo(AX1, AY1, AX, AY: Single): TSCSvgPath;
+function TSvgPath.QuadTo(AX1, AY1, AX, AY: Single): TSvgPath;
 begin
   Result := Self;
   Result.AppendCmd(Format('Q %s %s %s %s', [SvgNum(AX1), SvgNum(AY1), SvgNum(AX), SvgNum(AY)]));
 end;
 
-function TSCSvgPath.ArcTo(ARX, ARY, AXRotDeg: Single; ALargeArc, ASweep: Boolean; AX, AY: Single): TSCSvgPath;
+function TSvgPath.ArcTo(ARX, ARY, AXRotDeg: Single; ALargeArc, ASweep: Boolean; AX, AY: Single): TSvgPath;
 begin
   Result := Self;
   Result.AppendCmd(Format('A %s %s %s %d %d %s %s',
     [SvgNum(ARX), SvgNum(ARY), SvgNum(AXRotDeg), Ord(ALargeArc), Ord(ASweep), SvgNum(AX), SvgNum(AY)]));
 end;
 
-function TSCSvgPath.Close: TSCSvgPath;
+function TSvgPath.Close: TSvgPath;
 begin
   Result := Self;
   Result.AppendCmd('Z');
 end;
 
-function TSCSvgPath.ToString: string;
+function TSvgPath.ToString: string;
 begin
   Result := FData;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSvgStyle'}
-class function TSCSvgStyle.Default: TSCSvgStyle;
+{$REGION 'TSvgStyle'}
+class function TSvgStyle.Default: TSvgStyle;
 begin
   Result.Fill := 'none';
   Result.FillOpacity := 1.0;
@@ -457,7 +457,7 @@ begin
   Result.Opacity := 1.0;
 end;
 
-function TSCSvgStyle.ToAttr: string;
+function TSvgStyle.ToAttr: string;
 begin
   var LSb := TStringBuilder.Create;
   try
@@ -490,24 +490,24 @@ begin
   end;
 end;
 
-{ TSCSvgGradientStop }
+{ TSvgGradientStop }
 
 {$ENDREGION}
 
-{$REGION 'TSCSvgGradientStop'}
-constructor TSCSvgGradientStop.Create(AOffset: Single; const AColor: string; AOpacity: Single);
+{$REGION 'TSvgGradientStop'}
+constructor TSvgGradientStop.Create(AOffset: Single; const AColor: string; AOpacity: Single);
 begin
   Offset := AOffset;
   Color := AColor;
   Opacity := AOpacity;
 end;
 
-{ TSCSvgBuilder }
+{ TSvgBuilder }
 
 {$ENDREGION}
 
-{$REGION 'TSCSvgBuilder'}
-constructor TSCSvgBuilder.Create(AWidth, AHeight: Single);
+{$REGION 'TSvgBuilder'}
+constructor TSvgBuilder.Create(AWidth, AHeight: Single);
 begin
   inherited Create;
   FWidth := AWidth;
@@ -516,20 +516,20 @@ begin
   FElements := TStringBuilder.Create;
 end;
 
-constructor TSCSvgBuilder.Create(AWidth, AHeight: Single; const AViewBox: string);
+constructor TSvgBuilder.Create(AWidth, AHeight: Single; const AViewBox: string);
 begin
   Create(AWidth, AHeight);
   FViewBox := AViewBox;
 end;
 
-destructor TSCSvgBuilder.Destroy;
+destructor TSvgBuilder.Destroy;
 begin
   FDefs.Free;
   FElements.Free;
   inherited;
 end;
 
-function TSCSvgBuilder.EscapeXml(const AText: string): string;
+function TSvgBuilder.EscapeXml(const AText: string): string;
 begin
   { 주의: XML 1.0 에 쓸 수 없는 제어 문자(탭·줄바꿈 말고 #0~#31)는 뺀다 — 라벨·셀 값에 하나만 섞여도 브라우저·편집기가
     문서 전체를 파싱 오류로 거부했다. 엔티티(&#11;)로도 쓸 수 없는 문자들이다. }
@@ -549,24 +549,24 @@ begin
   Result := Result.Replace('''', '&apos;');
 end;
 
-function TSCSvgBuilder.FloatStr(AValue: Single): string;
+function TSvgBuilder.FloatStr(AValue: Single): string;
 begin
   Result := FormatFloat('0.####', AValue, GSvgFmt);
 end;
 
 { 기본 도형 }
 
-function TSCSvgBuilder.AddCircle(ACX, ACY, AR: Single; const AStyle: TSCSvgStyle): TSCSvgBuilder;
+function TSvgBuilder.AddCircle(ACX, ACY, AR: Single; const AStyle: TSvgStyle): TSvgBuilder;
 begin
   FElements.AppendFormat('  <circle cx="%s" cy="%s" r="%s"%s/>'#10,
     [FloatStr(ACX), FloatStr(ACY), FloatStr(AR), AStyle.ToAttr]);
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddCircle(ACX, ACY, AR: Single; const AFill, AStroke: string;
-  AStrokeWidth: Single): TSCSvgBuilder;
+function TSvgBuilder.AddCircle(ACX, ACY, AR: Single; const AFill, AStroke: string;
+  AStrokeWidth: Single): TSvgBuilder;
 begin
-  var LStyle := TSCSvgStyle.Default;
+  var LStyle := TSvgStyle.Default;
   if AFill <> '' then
   begin
     LStyle.Fill := AFill;
@@ -581,17 +581,17 @@ begin
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddEllipse(ACX, ACY, ARX, ARY: Single; const AStyle: TSCSvgStyle): TSCSvgBuilder;
+function TSvgBuilder.AddEllipse(ACX, ACY, ARX, ARY: Single; const AStyle: TSvgStyle): TSvgBuilder;
 begin
   FElements.AppendFormat('  <ellipse cx="%s" cy="%s" rx="%s" ry="%s"%s/>'#10,
     [FloatStr(ACX), FloatStr(ACY), FloatStr(ARX), FloatStr(ARY), AStyle.ToAttr]);
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddEllipse(ACX, ACY, ARX, ARY: Single; const AFill, AStroke: string;
-  AStrokeWidth: Single): TSCSvgBuilder;
+function TSvgBuilder.AddEllipse(ACX, ACY, ARX, ARY: Single; const AFill, AStroke: string;
+  AStrokeWidth: Single): TSvgBuilder;
 begin
-  var LStyle := TSCSvgStyle.Default;
+  var LStyle := TSvgStyle.Default;
   if AFill <> '' then
   begin
     LStyle.Fill := AFill;
@@ -606,39 +606,39 @@ begin
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddImage(AX, AY, AWidth, AHeight: Single; const AHref: string): TSCSvgBuilder;
+function TSvgBuilder.AddImage(AX, AY, AWidth, AHeight: Single; const AHref: string): TSvgBuilder;
 begin
   FElements.AppendFormat('  <image x="%s" y="%s" width="%s" height="%s" href="%s"/>'#10,
     [FloatStr(AX), FloatStr(AY), FloatStr(AWidth), FloatStr(AHeight), EscapeXml(AHref)]);
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddLine(AX1, AY1, AX2, AY2: Single; const AStyle: TSCSvgStyle): TSCSvgBuilder;
+function TSvgBuilder.AddLine(AX1, AY1, AX2, AY2: Single; const AStyle: TSvgStyle): TSvgBuilder;
 begin
   FElements.AppendFormat('  <line x1="%s" y1="%s" x2="%s" y2="%s"%s/>'#10,
     [FloatStr(AX1), FloatStr(AY1), FloatStr(AX2), FloatStr(AY2), AStyle.ToAttr]);
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddLine(AX1, AY1, AX2, AY2: Single; const AStroke: string;
-  AStrokeWidth: Single): TSCSvgBuilder;
+function TSvgBuilder.AddLine(AX1, AY1, AX2, AY2: Single; const AStroke: string;
+  AStrokeWidth: Single): TSvgBuilder;
 begin
-  var LStyle := TSCSvgStyle.Default;
+  var LStyle := TSvgStyle.Default;
   LStyle.Stroke := AStroke;
   LStyle.StrokeWidth := AStrokeWidth;
   AddLine(AX1, AY1, AX2, AY2, LStyle);
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddPath(const AData: string; const AStyle: TSCSvgStyle): TSCSvgBuilder;
+function TSvgBuilder.AddPath(const AData: string; const AStyle: TSvgStyle): TSvgBuilder;
 begin
   FElements.AppendFormat('  <path d="%s"%s/>'#10, [AData, AStyle.ToAttr]);
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddPath(const AData, AFill, AStroke: string; AStrokeWidth: Single): TSCSvgBuilder;
+function TSvgBuilder.AddPath(const AData, AFill, AStroke: string; AStrokeWidth: Single): TSvgBuilder;
 begin
-  var LStyle := TSCSvgStyle.Default;
+  var LStyle := TSvgStyle.Default;
   if AFill <> '' then
   begin
     LStyle.Fill := AFill;
@@ -653,19 +653,19 @@ begin
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddPath(const APath: TSCSvgPath; const AStyle: TSCSvgStyle): TSCSvgBuilder;
+function TSvgBuilder.AddPath(const APath: TSvgPath; const AStyle: TSvgStyle): TSvgBuilder;
 begin
   AddPath(APath.ToString, AStyle);
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddPath(const APath: TSCSvgPath; const AFill, AStroke: string; AStrokeWidth: Single): TSCSvgBuilder;
+function TSvgBuilder.AddPath(const APath: TSvgPath; const AFill, AStroke: string; AStrokeWidth: Single): TSvgBuilder;
 begin
   AddPath(APath.ToString, AFill, AStroke, AStrokeWidth);
   Result := Self;
 end;
 
-function TSCSvgBuilder.PointsToStr(const APoints: array of Single): string;
+function TSvgBuilder.PointsToStr(const APoints: array of Single): string;
 var
   LSb: TStringBuilder;
 begin
@@ -688,16 +688,16 @@ begin
   end;
 end;
 
-function TSCSvgBuilder.AddPolygon(const APoints: array of Single; const AStyle: TSCSvgStyle): TSCSvgBuilder;
+function TSvgBuilder.AddPolygon(const APoints: array of Single; const AStyle: TSvgStyle): TSvgBuilder;
 begin
   FElements.AppendFormat('  <polygon points="%s"%s/>'#10, [PointsToStr(APoints), AStyle.ToAttr]);
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddPolygon(const APoints: array of Single; const AFill, AStroke: string;
-  AStrokeWidth: Single): TSCSvgBuilder;
+function TSvgBuilder.AddPolygon(const APoints: array of Single; const AFill, AStroke: string;
+  AStrokeWidth: Single): TSvgBuilder;
 begin
-  var LStyle := TSCSvgStyle.Default;
+  var LStyle := TSvgStyle.Default;
   if AFill <> '' then
   begin
     LStyle.Fill := AFill;
@@ -712,16 +712,16 @@ begin
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddPolyline(const APoints: array of Single; const AStyle: TSCSvgStyle): TSCSvgBuilder;
+function TSvgBuilder.AddPolyline(const APoints: array of Single; const AStyle: TSvgStyle): TSvgBuilder;
 begin
   FElements.AppendFormat('  <polyline points="%s"%s/>'#10, [PointsToStr(APoints), AStyle.ToAttr]);
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddPolyline(const APoints: array of Single; const AFill, AStroke: string;
-  AStrokeWidth: Single): TSCSvgBuilder;
+function TSvgBuilder.AddPolyline(const APoints: array of Single; const AFill, AStroke: string;
+  AStrokeWidth: Single): TSvgBuilder;
 begin
-  var LStyle := TSCSvgStyle.Default;
+  var LStyle := TSvgStyle.Default;
   if AFill <> '' then
   begin
     LStyle.Fill := AFill;
@@ -736,23 +736,23 @@ begin
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddRaw(const ASvgXml: string): TSCSvgBuilder;
+function TSvgBuilder.AddRaw(const ASvgXml: string): TSvgBuilder;
 begin
   FElements.AppendLine(ASvgXml);
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddRect(AX, AY, AWidth, AHeight: Single; const AStyle: TSCSvgStyle): TSCSvgBuilder;
+function TSvgBuilder.AddRect(AX, AY, AWidth, AHeight: Single; const AStyle: TSvgStyle): TSvgBuilder;
 begin
   FElements.AppendFormat('  <rect x="%s" y="%s" width="%s" height="%s"%s/>'#10,
     [FloatStr(AX), FloatStr(AY), FloatStr(AWidth), FloatStr(AHeight), AStyle.ToAttr]);
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddRect(AX, AY, AWidth, AHeight: Single; const AFill, AStroke: string;
-  AStrokeWidth: Single): TSCSvgBuilder;
+function TSvgBuilder.AddRect(AX, AY, AWidth, AHeight: Single; const AFill, AStroke: string;
+  AStrokeWidth: Single): TSvgBuilder;
 begin
-  var LStyle := TSCSvgStyle.Default;
+  var LStyle := TSvgStyle.Default;
   if AFill <> '' then
   begin
     LStyle.Fill := AFill;
@@ -767,8 +767,8 @@ begin
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddRoundRect(AX, AY, AWidth, AHeight, ARX, ARY: Single;
-  const AStyle: TSCSvgStyle): TSCSvgBuilder;
+function TSvgBuilder.AddRoundRect(AX, AY, AWidth, AHeight, ARX, ARY: Single;
+  const AStyle: TSvgStyle): TSvgBuilder;
 begin
   FElements.AppendFormat('  <rect x="%s" y="%s" width="%s" height="%s" rx="%s" ry="%s"%s/>'#10,
     [FloatStr(AX), FloatStr(AY), FloatStr(AWidth), FloatStr(AHeight),
@@ -776,10 +776,10 @@ begin
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddRoundRect(AX, AY, AWidth, AHeight, ARX, ARY: Single;
-  const AFill, AStroke: string; AStrokeWidth: Single): TSCSvgBuilder;
+function TSvgBuilder.AddRoundRect(AX, AY, AWidth, AHeight, ARX, ARY: Single;
+  const AFill, AStroke: string; AStrokeWidth: Single): TSvgBuilder;
 begin
-  var LStyle := TSCSvgStyle.Default;
+  var LStyle := TSvgStyle.Default;
   if AFill <> '' then
   begin
     LStyle.Fill := AFill;
@@ -794,12 +794,12 @@ begin
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddText(AX, AY: Single; const AText: string; AFontSize: Single;
-  const AStyle: TSCSvgStyle; const AFontFamily: string; AAnchor: TSCSvgTextAnchor;
-  AWeight: TSCSvgFontWeight; AFontStyle: TSCSvgFontStyle; ABaseline: TSCSvgBaseline;
-  const ATransform: string): TSCSvgBuilder;
+function TSvgBuilder.AddText(AX, AY: Single; const AText: string; AFontSize: Single;
+  const AStyle: TSvgStyle; const AFontFamily: string; AAnchor: TSvgTextAnchor;
+  AWeight: TSvgFontWeight; AFontStyle: TSvgFontStyle; ABaseline: TSvgBaseline;
+  const ATransform: string): TSvgBuilder;
 const
-  BASELINE_NAMES: array[TSCSvgBaseline] of string =
+  BASELINE_NAMES: array[TSvgBaseline] of string =
     ('', 'text-before-edge', 'central', 'text-after-edge');
 begin
   var LAttr := AStyle.ToAttr;
@@ -822,10 +822,10 @@ begin
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddText(AX, AY: Single; const AText: string;
-  AFontSize: Single; const AFill, AFontFamily: string; AAnchor: TSCSvgTextAnchor): TSCSvgBuilder;
+function TSvgBuilder.AddText(AX, AY: Single; const AText: string;
+  AFontSize: Single; const AFill, AFontFamily: string; AAnchor: TSvgTextAnchor): TSvgBuilder;
 begin
-  var LStyle := TSCSvgStyle.Default;
+  var LStyle := TSvgStyle.Default;
   LStyle.Fill := AFill;
   AddText(AX, AY, AText, AFontSize, LStyle, AFontFamily, AAnchor);
   Result := Self;
@@ -833,8 +833,8 @@ end;
 
 { 그래디언트 }
 
-function TSCSvgBuilder.AddLinearGradient(AX1, AY1, AX2, AY2: Single;
-  const AStops: array of TSCSvgGradientStop): string;
+function TSvgBuilder.AddLinearGradient(AX1, AY1, AX2, AY2: Single;
+  const AStops: array of TSvgGradientStop): string;
 begin
   Inc(FGradientCount);
   Result := Format('grad%d', [FGradientCount]);
@@ -853,8 +853,8 @@ begin
   Result := Format('url(#%s)', [Result]);
 end;
 
-function TSCSvgBuilder.AddRadialGradient(ACX, ACY, AR: Single;
-  const AStops: array of TSCSvgGradientStop): string;
+function TSvgBuilder.AddRadialGradient(ACX, ACY, AR: Single;
+  const AStops: array of TSvgGradientStop): string;
 begin
   Inc(FGradientCount);
   Result := Format('grad%d', [FGradientCount]);
@@ -875,7 +875,7 @@ end;
 
 { 그룹 }
 
-function TSCSvgBuilder.BeginGroup(const ATransform, AId: string; AOpacity: Single): TSCSvgBuilder;
+function TSvgBuilder.BeginGroup(const ATransform, AId: string; AOpacity: Single): TSvgBuilder;
 begin
   var LAttr := '';
   if AId <> '' then
@@ -888,13 +888,13 @@ begin
   Result := Self;
 end;
 
-function TSCSvgBuilder.EndGroup: TSCSvgBuilder;
+function TSvgBuilder.EndGroup: TSvgBuilder;
 begin
   FElements.AppendLine('  </g>');
   Result := Self;
 end;
 
-function TSCSvgBuilder.AddDef(const ADefXml: string): TSCSvgBuilder;
+function TSvgBuilder.AddDef(const ADefXml: string): TSvgBuilder;
 begin
   FDefs.AppendLine('    ' + ADefXml);
   Result := Self;
@@ -902,7 +902,7 @@ end;
 
 { 출력 }
 
-function TSCSvgBuilder.ToString: string;
+function TSvgBuilder.ToString: string;
 begin
   var LSb := TStringBuilder.Create;
   try
@@ -929,13 +929,13 @@ begin
   end;
 end;
 
-procedure TSCSvgBuilder.SaveToStream(AStream: TStream);
+procedure TSvgBuilder.SaveToStream(AStream: TStream);
 begin
   var LBytes := TEncoding.UTF8.GetBytes(ToString);
   AStream.WriteBuffer(LBytes[0], Length(LBytes));
 end;
 
-procedure TSCSvgBuilder.SaveToFile(const APath: string);
+procedure TSvgBuilder.SaveToFile(const APath: string);
 begin
   TFile.WriteAllText(APath, ToString, TEncoding.UTF8);
 end;

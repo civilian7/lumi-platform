@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   TSCTagEdit — 입력한 문구를 알약(태그)으로 쌓아 두는 입력 컨트롤.
+///   TTagEdit — 입력한 문구를 알약(태그)으로 쌓아 두는 입력 컨트롤.
 ///   메일 수신자·검색 필터·분류 라벨처럼 "여러 개를 골라 담는" 입력에 씁니다.
 /// </summary>
 unit SCTagEdit;
@@ -27,14 +27,14 @@ type
   /// <summary>태그가 추가·삭제될 때 발생합니다.</summary>
   /// <param name="ASender">이벤트를 발생시킨 컨트롤.</param>
   /// <param name="ATag">추가되거나 삭제된 태그 문구.</param>
-  TSCTagEvent = procedure(ASender: TObject; const ATag: string) of object;
+  TTagEvent = procedure(ASender: TObject; const ATag: string) of object;
 
   /// <summary>
   ///   태그를 추가하기 직전에 발생합니다. <paramref name="AAllow"/> 를 False 로 두면 막습니다.
   /// </summary>
   /// <param name="ATag">추가하려는 문구. 앞뒤 공백은 이미 제거된 상태입니다.</param>
   /// <param name="AAllow">False 로 두면 추가하지 않습니다(기본 True).</param>
-  TSCTagAllowEvent = procedure(ASender: TObject; const ATag: string; var AAllow: Boolean) of object;
+  TTagAllowEvent = procedure(ASender: TObject; const ATag: string; var AAllow: Boolean) of object;
 
   /// <summary>
   ///   문구를 알약(태그)으로 쌓는 입력 컨트롤.
@@ -49,7 +49,7 @@ type
   ///   때문입니다. 이 컨트롤이 창 하나를 더 만드는 이유가 이것입니다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCTagEdit = class(TSCCustomControl, ISCAccessible)
+  TTagEdit = class(TSCCustomControl, ISCAccessible)
   private
     FAllowDuplicates: Boolean;
     FDelimiters: string;
@@ -64,11 +64,11 @@ type
     { UIA 값 변경 통지의 직전 값 — 같은 값을 되풀이해 보내지 않기 위한 기준선. }
     FUIAValueLast: string;
 
-    FOnTagAdded: TSCTagEvent;
-    FOnTagClick: TSCTagEvent;
-    FOnTagRemoved: TSCTagEvent;
+    FOnTagAdded: TTagEvent;
+    FOnTagClick: TTagEvent;
+    FOnTagRemoved: TTagEvent;
     FOnTagsChanged: TNotifyEvent;
-    FOnTagAdding: TSCTagAllowEvent;
+    FOnTagAdding: TTagAllowEvent;
 
     function  CloseRectOf(const ATagRect: TRect): TRect;
     procedure EditKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
@@ -107,7 +107,7 @@ type
     procedure MetricsChanged; override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
 
     // ISCAccessible — 태그 목록을 값으로 노출하고, 태그 하나하나를 요소로 준다.
@@ -199,18 +199,18 @@ type
     property Tags: TStringList read FTags write SetTags;
 
     /// <summary>태그가 추가된 뒤 발생합니다.</summary>
-    property OnTagAdded: TSCTagEvent read FOnTagAdded write FOnTagAdded;
+    property OnTagAdded: TTagEvent read FOnTagAdded write FOnTagAdded;
 
     /// <summary>태그를 추가하기 직전에 발생합니다(막을 수 있음).</summary>
-    property OnTagAdding: TSCTagAllowEvent read FOnTagAdding write FOnTagAdding;
+    property OnTagAdding: TTagAllowEvent read FOnTagAdding write FOnTagAdding;
 
     /// <summary>알약의 몸(× 가 아닌 곳)을 눌렀을 때 발생합니다 — <c>ReadOnly</c> 여도 옵니다.</summary>
     /// <remarks>주의: 처리기에서 이 컨트롤을 해제하지 말 것 — <c>MouseDown</c> 안에서 불린다. 화면을 다시 지어야 하면
     ///   메시지로 미룬다.</remarks>
-    property OnTagClick: TSCTagEvent read FOnTagClick write FOnTagClick;
+    property OnTagClick: TTagEvent read FOnTagClick write FOnTagClick;
 
     /// <summary>태그가 지워진 뒤 발생합니다.</summary>
-    property OnTagRemoved: TSCTagEvent read FOnTagRemoved write FOnTagRemoved;
+    property OnTagRemoved: TTagEvent read FOnTagRemoved write FOnTagRemoved;
 
     /// <summary>목록이 어떤 식으로든 바뀌면 발생합니다.</summary>
     property OnTagsChanged: TNotifyEvent read FOnTagsChanged write FOnTagsChanged;
@@ -246,14 +246,14 @@ const
   TAG_MARGIN    = 4;    // 컨트롤 안쪽 여백
   TAG_EDIT_MIN  = 60;   // 입력부 최소 폭 — 이보다 좁으면 다음 줄로 내린다
 
-{$REGION 'TSCTagEdit'}
+{$REGION 'TTagEdit'}
 
-function TSCTagEdit.IsDelimitersStored: Boolean;
+function TTagEdit.IsDelimitersStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FDelimiters = ',;');
 end;
 
-constructor TSCTagEdit.Create(AOwner: TComponent);
+constructor TTagEdit.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -277,7 +277,7 @@ begin
   LayoutTags;
 end;
 
-destructor TSCTagEdit.Destroy;
+destructor TTagEdit.Destroy;
 begin
   { 주의: OnChange 를 먼저 끊는다. 해제 중에 알림이 돌면 이미 사라진 필드를 만진다. }
   FTags.OnChange := nil;
@@ -287,30 +287,30 @@ begin
   inherited;
 end;
 
-function TSCTagEdit.GetTagCount: Integer;
+function TTagEdit.GetTagCount: Integer;
 begin
   Result := FTags.Count;
 end;
 
-function TSCTagEdit.GetTag(AIndex: Integer): string;
+function TTagEdit.GetTag(AIndex: Integer): string;
 begin
   Result := FTags[AIndex];
 end;
 
-procedure TSCTagEdit.SetTags(AValue: TStringList);
+procedure TTagEdit.SetTags(AValue: TStringList);
 begin
   { 주의: 참조를 갈아끼우지 않고 Assign 한다 — 대입하면 소유자가 둘이 되어 이중 해제가 난다. }
   FTags.Assign(AValue);
 end;
 
-procedure TSCTagEdit.TagsChanged(ASender: TObject);
+procedure TTagEdit.TagsChanged(ASender: TObject);
 begin
   LayoutTags;
   Invalidate;
   DoTagsChanged;
 end;
 
-procedure TSCTagEdit.DoTagsChanged;
+procedure TTagEdit.DoTagsChanged;
 begin
   { 주의: 태그를 넣거나 지워도 포커스는 이 컨트롤에 그대로다. }
   var LUIANew := UIAValue;
@@ -323,7 +323,7 @@ begin
   end;
 end;
 
-procedure TSCTagEdit.SetClosePadding(AValue: Integer);
+procedure TTagEdit.SetClosePadding(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -338,7 +338,7 @@ begin
   end;
 end;
 
-procedure TSCTagEdit.SetReadOnly(AValue: Boolean);
+procedure TTagEdit.SetReadOnly(AValue: Boolean);
 begin
   if FReadOnly = AValue then
   begin
@@ -363,7 +363,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCTagEdit.UpdateTabStop;
+procedure TTagEdit.UpdateTabStop;
 begin
   { 주의: <b>입력칸을 숨기면 키보드가 이 컨트롤에 닿을 길이 함께 사라진다.</b> 편집이 될 때는
     입력칸(TabStop=True)이 진입점이라 호스트까지 탭 스톱이면 같은 자리에 두 번 서지만,
@@ -372,7 +372,7 @@ begin
   TabStop := FReadOnly;
 end;
 
-procedure TSCTagEdit.Loaded;
+procedure TTagEdit.Loaded;
 begin
   inherited;
 
@@ -381,7 +381,7 @@ end;
 
 { × 영역은 알약 오른쪽 끝에 붙는다. 렌더와 히트테스트가 같은 함수를 쓰게 해
   둘이 어긋나지 않도록 한다. }
-function TSCTagEdit.CloseRectOf(const ATagRect: TRect): TRect;
+function TTagEdit.CloseRectOf(const ATagRect: TRect): TRect;
 begin
   var LCloseW := MulDiv(TAG_CLOSE_W, CurrentPPI, 96);
   var LPad := MulDiv(FClosePadding, CurrentPPI, 96);
@@ -393,7 +393,7 @@ end;
   주의: 태그 사각형을 여기서 <b>한 번만</b> 계산해 FTagBounds 에 담는다. 렌더와 히트테스트가
     각자 계산하면 폰트·여백을 한쪽만 고쳤을 때 클릭 위치가 어긋난다. }
 { 배치를 미뤄 두었다가 그리기 직전에 한 번 수행한다. }
-procedure TSCTagEdit.EnsureLayout;
+procedure TTagEdit.EnsureLayout;
 begin
   if FLayoutDirty then
   begin
@@ -401,7 +401,7 @@ begin
   end;
 end;
 
-procedure TSCTagEdit.LayoutTags;
+procedure TTagEdit.LayoutTags;
 begin
   if not Assigned(FTagBounds) then
   begin
@@ -468,13 +468,13 @@ begin
   FEdit.SetBounds(LX, LY, ClientWidth - LMargin - LX, LTagH);
 end;
 
-procedure TSCTagEdit.Resize;
+procedure TTagEdit.Resize;
 begin
   inherited;
   LayoutTags;
 end;
 
-procedure TSCTagEdit.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TTagEdit.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
   // 주의: 조상이 MetricsChanged 를 거쳐 이미 한 번 잡지만, 그 시점의 CurrentPPI 가 확정인지에
@@ -482,14 +482,14 @@ begin
   LayoutTags;
 end;
 
-procedure TSCTagEdit.MetricsChanged;
+procedure TTagEdit.MetricsChanged;
 begin
   LayoutTags;
 
   inherited;
 end;
 
-function TSCTagEdit.AddTag(const ATag: string): Boolean;
+function TTagEdit.AddTag(const ATag: string): Boolean;
 begin
   Result := False;
 
@@ -536,7 +536,7 @@ begin
   end;
 end;
 
-procedure TSCTagEdit.DeleteTag(AIndex: Integer);
+procedure TTagEdit.DeleteTag(AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex >= FTags.Count) then
   begin
@@ -552,7 +552,7 @@ begin
   end;
 end;
 
-function TSCTagEdit.RemoveTag(const ATag: string): Boolean;
+function TTagEdit.RemoveTag(const ATag: string): Boolean;
 begin
   Result := False;
 
@@ -566,7 +566,7 @@ begin
   end;
 end;
 
-procedure TSCTagEdit.ClearTags;
+procedure TTagEdit.ClearTags;
 begin
   if FTags.Count = 0 then
   begin
@@ -576,7 +576,7 @@ begin
   FTags.Clear;
 end;
 
-procedure TSCTagEdit.CommitPending;
+procedure TTagEdit.CommitPending;
 begin
   if not Assigned(FEdit) then
   begin
@@ -589,7 +589,7 @@ begin
   end;
 end;
 
-procedure TSCTagEdit.EditKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
+procedure TTagEdit.EditKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
 begin
   if FReadOnly then
   begin
@@ -615,7 +615,7 @@ begin
   end;
 end;
 
-procedure TSCTagEdit.EditKeyPress(ASender: TObject; var AKey: Char);
+procedure TTagEdit.EditKeyPress(ASender: TObject; var AKey: Char);
 begin
   if FReadOnly then
   begin
@@ -630,7 +630,7 @@ begin
   end;
 end;
 
-procedure TSCTagEdit.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TTagEdit.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -676,7 +676,7 @@ begin
   end;
 end;
 
-procedure TSCTagEdit.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TTagEdit.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -700,7 +700,7 @@ begin
   end;
 end;
 
-procedure TSCTagEdit.CMMouseLeave(var AMsg: TMessage);
+procedure TTagEdit.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -711,7 +711,7 @@ begin
   end;
 end;
 
-procedure TSCTagEdit.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TTagEdit.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   EnsureLayout;
 
@@ -790,12 +790,12 @@ begin
   end;
 end;
 
-function TSCTagEdit.UIARole: TSCUIARole;
+function TTagEdit.UIARole: TSCUIARole;
 begin
   Result := urEdit;
 end;
 
-function TSCTagEdit.UIAName: string;
+function TTagEdit.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -804,43 +804,43 @@ begin
   end;
 end;
 
-function TSCTagEdit.UIAValue: string;
+function TTagEdit.UIAValue: string;
 begin
   { 자동화가 "지금 무엇이 담겨 있나"를 한 번에 읽을 수 있게 한 줄로 합친다. }
   Result := string.Join(', ', FTags.ToStringArray);
 end;
 
-function TSCTagEdit.UIAPatterns: TSCUIAPatterns;
+function TTagEdit.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upValue];
 end;
 
-function TSCTagEdit.UIAEnabled: Boolean;
+function TTagEdit.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCTagEdit.UIAInvoke;
+procedure TTagEdit.UIAInvoke;
 begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCTagEdit.UIAToggleState: TSCUIAToggle;
+function TTagEdit.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCTagEdit.UIAToggle;
+procedure TTagEdit.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCTagEdit.UIAReadOnly: Boolean;
+function TTagEdit.UIAReadOnly: Boolean;
 begin
   Result := FReadOnly;
 end;
 
-procedure TSCTagEdit.UIASetValue(const AValue: string);
+procedure TTagEdit.UIASetValue(const AValue: string);
 begin
   { 구분 문자로 끊어 한 번에 채운다 — 자동화가 태그 여러 개를 한 호출로 넣을 수 있다. }
   if FReadOnly then
@@ -862,7 +862,7 @@ begin
   end;
 end;
 
-function TSCTagEdit.UIAElements: TSCUIAElements;
+function TTagEdit.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
 begin
@@ -917,7 +917,7 @@ begin
   end;
 end;
 
-procedure TSCTagEdit.UIAElementInvoke(const AId: Integer);
+procedure TTagEdit.UIAElementInvoke(const AId: Integer);
 begin
   // 태그 활성화 = 삭제(× 를 누른 것과 같다).
   if not FReadOnly then
@@ -926,47 +926,47 @@ begin
   end;
 end;
 
-procedure TSCTagEdit.UIAElementSelect(const AId: Integer);
+procedure TTagEdit.UIAElementSelect(const AId: Integer);
 begin
   // 선택 개념 없음(no-op).
 end;
 
-procedure TSCTagEdit.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TTagEdit.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCTagEdit.UIASelected: Boolean;
+function TTagEdit.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCTagEdit.UIASelectSelf;
+procedure TTagEdit.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCTagEdit.UIAElementToggle(const AId: Integer);
+procedure TTagEdit.UIAElementToggle(const AId: Integer);
 begin
   // 토글 개념 없음(no-op).
 end;
 
-function TSCTagEdit.UIARange: TSCUIARange;
+function TTagEdit.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCTagEdit.UIARangeSetValue(const AValue: Double);
+procedure TTagEdit.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCTagEdit.UIAExpanded: Boolean;
+function TTagEdit.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCTagEdit.UIAExpandSelf(const AExpand: Boolean);
+procedure TTagEdit.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

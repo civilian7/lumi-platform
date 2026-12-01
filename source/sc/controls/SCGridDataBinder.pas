@@ -2,8 +2,8 @@
 ///   그리드를 <c>TDataSource</c> 에 붙이는 배선. 그리드 클래스에서 떼어 낸 것이다.
 /// </summary>
 /// <remarks>
-///   주의: <c>TSCDbGrid</c>(평면)와 <c>TSCDbBandGrid</c>(밴드)는 상속 계보가 갈라져 있어
-///   — 각각 <c>TSCGrid</c>·<c>TSCBandGrid</c> 를 상속한다 — 단일 상속으로는 DB 배선을
+///   주의: <c>TDbGrid</c>(평면)와 <c>TDbBandGrid</c>(밴드)는 상속 계보가 갈라져 있어
+///   — 각각 <c>TSCGrid</c>·<c>TBandGrid</c> 를 상속한다 — 단일 상속으로는 DB 배선을
 ///   나눠 가질 수 없다. 그래서 배선을 <b>가지고 있는 것</b>으로 둔다. 그리드는 얇은
 ///   껍데기가 되어 재정의 몇 개만 이쪽으로 넘긴다.
 ///
@@ -29,12 +29,12 @@ uses
 {$ENDREGION}
 
 type
-  TSCGridDataBinder = class;
+  TGridDataBinder = class;
 
   /// <summary>데이터셋 이벤트를 바인더로 위임하는 내부 TDataLink.</summary>
-  TSCGridBinderDataLink = class(TDataLink)
+  TGridBinderDataLink = class(TDataLink)
   strict private
-    FBinder: TSCGridDataBinder;
+    FBinder: TGridDataBinder;
   protected
     procedure ActiveChanged; override;
     procedure DataSetChanged; override;
@@ -43,24 +43,24 @@ type
     procedure LayoutChanged; override;
     procedure RecordChanged(AField: TField); override;
   public
-    constructor Create(ABinder: TSCGridDataBinder);
+    constructor Create(ABinder: TGridDataBinder);
   end;
 
   /// <summary>data-aware 그리드 동작 옵션.</summary>
-  TSCDbGridOption = (
+  TDbGridOption = (
     dgEditing,        // 인셀 편집 허용
     dgConfirmDelete,  // 삭제 확인 대화상자
     dgCancelOnExit    // 빈 삽입행에서 이탈 시 자동 Cancel
   );
   /// <summary>셀 편집 허용, 레코드 삭제 확인, 빈 삽입행 이탈 시 자동 취소를 정하는 옵션 집합.</summary>
-  TSCDbGridOptions = set of TSCDbGridOption;
+  TDbGridOptions = set of TDbGridOption;
 
   /// <summary>그리드와 데이터셋을 잇는 배선 일체.</summary>
-  TSCGridDataBinder = class
+  TGridDataBinder = class
   strict private
-    FGrid: TSCCustomGrid;
-    FDataLink: TSCGridBinderDataLink;
-    FOptions: TSCDbGridOptions;
+    FGrid: TCustomGrid;
+    FDataLink: TGridBinderDataLink;
+    FOptions: TDbGridOptions;
     FAutoColumns: Boolean;
     /// 선택 행 → 데이터셋 이동 중인지(스크롤 알림이 되돌아와 무한 반복하는 것을 막는다)
     FSyncingRow: Boolean;
@@ -98,7 +98,7 @@ type
     function  GetDataSource: TDataSource;
     procedure SetDataSource(AValue: TDataSource);
   public
-    constructor Create(AGrid: TSCCustomGrid);
+    constructor Create(AGrid: TCustomGrid);
     destructor Destroy; override;
 
     /// <summary>현재 데이터셋에 대한 커서. 없으면 nil.</summary>
@@ -185,7 +185,7 @@ type
     /// <summary>바인딩할 TDataSource.</summary>
     property DataSource: TDataSource read GetDataSource write SetDataSource;
     /// <summary>data-aware 동작 옵션.</summary>
-    property Options: TSCDbGridOptions read FOptions write FOptions;
+    property Options: TDbGridOptions read FOptions write FOptions;
   end;
 
 implementation
@@ -198,21 +198,21 @@ uses
   SCLog;
 {$ENDREGION}
 
-{$REGION 'TSCGridBinderDataLink'}
+{$REGION 'TGridBinderDataLink'}
 
-constructor TSCGridBinderDataLink.Create(ABinder: TSCGridDataBinder);
+constructor TGridBinderDataLink.Create(ABinder: TGridDataBinder);
 begin
   inherited Create;
 
   FBinder := ABinder;
 end;
 
-procedure TSCGridBinderDataLink.ActiveChanged;
+procedure TGridBinderDataLink.ActiveChanged;
 begin
   FBinder.DataLinkActiveChanged;
 end;
 
-procedure TSCGridBinderDataLink.DataSetChanged;
+procedure TGridBinderDataLink.DataSetChanged;
 begin
   // 다른 그리드의 그리기가 낸 메아리다 — 내용은 그대로다(SCIsScanEcho 참조).
   if SCIsScanEcho(DataSet) then
@@ -223,22 +223,22 @@ begin
   FBinder.DataLinkChanged;
 end;
 
-procedure TSCGridBinderDataLink.DataSetScrolled(ADistance: Integer);
+procedure TGridBinderDataLink.DataSetScrolled(ADistance: Integer);
 begin
   FBinder.DataLinkScrolled;
 end;
 
-procedure TSCGridBinderDataLink.EditingChanged;
+procedure TGridBinderDataLink.EditingChanged;
 begin
   FBinder.DataLinkEditingChanged;
 end;
 
-procedure TSCGridBinderDataLink.LayoutChanged;
+procedure TGridBinderDataLink.LayoutChanged;
 begin
   FBinder.DataLinkLayoutChanged;
 end;
 
-procedure TSCGridBinderDataLink.RecordChanged(AField: TField);
+procedure TGridBinderDataLink.RecordChanged(AField: TField);
 begin
   FBinder.DataLinkRecordChanged(AField);
 end;
@@ -249,10 +249,10 @@ end;
 
 // 필드 타입 → 컬럼 타입/에디터 종류. 규칙 자체는 SCDbMapping 이 갖고 있다
 // (세로 그리드와 공유 — 한쪽만 고쳐 두 화면이 갈리는 것을 막는다).
-procedure MapFieldToColumn(const AField: TField; const AColumn: TSCGridColumn);
+procedure MapFieldToColumn(const AField: TField; const AColumn: TGridColumn);
 begin
-  var LColumnType: TSCColumnType;
-  var LEditorKind: TSCEditorKind;
+  var LColumnType: TColumnType;
+  var LEditorKind: TEditorKind;
 
   MapFieldToEditor(AField, LColumnType, LEditorKind);
 
@@ -262,15 +262,15 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCGridDataBinder'}
+{$REGION 'TGridDataBinder'}
 
-constructor TSCGridDataBinder.Create(AGrid: TSCCustomGrid);
+constructor TGridDataBinder.Create(AGrid: TCustomGrid);
 begin
   inherited Create;
 
   FGrid := AGrid;
   FOptions := [dgEditing, dgConfirmDelete];
-  FDataLink := TSCGridBinderDataLink.Create(Self);
+  FDataLink := TGridBinderDataLink.Create(Self);
   FCellCache := TDictionary<Int64, string>.Create;
   FAlive := TSCAsync.NewAliveToken;
   FEditGridRow := -1;
@@ -284,14 +284,14 @@ begin
   FGrid.FooterCacheInVirtualMode := True;
 end;
 
-procedure TSCGridDataBinder.RefreshGrid;
+procedure TGridDataBinder.RefreshGrid;
 begin
   FCellCache.Clear;
   FGrid.NotifyDataChanged;
   FGrid.Invalidate;
 end;
 
-destructor TSCGridDataBinder.Destroy;
+destructor TGridDataBinder.Destroy;
 begin
   { 커서를 먼저 놓는다 — 링크가 사라진 뒤에 커서가 데이터셋을 만지는 일이 없게. }
   FCursor := nil;
@@ -308,7 +308,7 @@ begin
   inherited Destroy;
 end;
 
-procedure TSCGridDataBinder.AutoCreateColumns;
+procedure TGridDataBinder.AutoCreateColumns;
 begin
   var LDs := FDataLink.DataSet;
 
@@ -359,7 +359,7 @@ begin
   end;
 end;
 
-function TSCGridDataBinder.BeginPaintScan(out AWasReading: Boolean): Boolean;
+function TGridDataBinder.BeginPaintScan(out AWasReading: Boolean): Boolean;
 begin
   AWasReading := FReadingCells;
 
@@ -378,7 +378,7 @@ begin
   Result := True;
 end;
 
-procedure TSCGridDataBinder.BeforeRowChange;
+procedure TGridDataBinder.BeforeRowChange;
 begin
   // dgCancelOnExit: 빈(미수정) 삽입행에서 다른 행으로 이동하면 자동 취소한다.
   if (dgCancelOnExit in FOptions) and FDataLink.Active and (FDataLink.DataSet <> nil) and
@@ -389,7 +389,7 @@ begin
   end;
 end;
 
-function TSCGridDataBinder.Cursor: ISCDataCursor;
+function TGridDataBinder.Cursor: ISCDataCursor;
 begin
   var LDs := FDataLink.DataSet;
 
@@ -402,14 +402,14 @@ begin
     있으므로 바뀌었으면 새로 만든다. }
   if (FCursor = nil) or (FCursorDataSet <> LDs) then
   begin
-    FCursor := TSCDataSetCursor.Create(LDs);
+    FCursor := TDataSetCursor.Create(LDs);
     FCursorDataSet := LDs;
   end;
 
   Result := FCursor;
 end;
 
-procedure TSCGridDataBinder.DataLinkActiveChanged;
+procedure TGridDataBinder.DataLinkActiveChanged;
 begin
   { 주의: 열리거나 닫히기 전에 편집기를 <b>버리고</b> 닫는다. 닫히는 데이터셋에 값을 쓸 수는
     없고, 다시 열린 데이터셋은 같은 행이라는 보장이 없다. }
@@ -436,7 +436,7 @@ begin
   RefreshGrid;
 end;
 
-procedure TSCGridDataBinder.DataLinkChanged;
+procedure TGridDataBinder.DataLinkChanged;
 begin
   if not FReadingCells then
   begin
@@ -454,7 +454,7 @@ begin
   RefreshGrid;
 end;
 
-procedure TSCGridDataBinder.DataLinkEditingChanged;
+procedure TGridDataBinder.DataLinkEditingChanged;
 begin
   { 편집이 끝나면(Post·Cancel) 값이 달라졌을 수 있고, 삽입이 시작되면 행 번호가 밀린다 — 읽어 둔 것을 버린다.
     편집(수정)이 시작될 때는 버리지 않는다: 편집 중에는 다른 행을 읽을 수 없어, 버리면 그 행 말고는 빈칸이 된다. }
@@ -474,7 +474,7 @@ begin
   end;
 end;
 
-procedure TSCGridDataBinder.DataLinkLayoutChanged;
+procedure TGridDataBinder.DataLinkLayoutChanged;
 begin
   { 주의: 스캔이 열려 있는 동안 들어오는 통지는 <b>그리드 자신이 만든 것</b>이다 —
     <c>EndScan</c> 의 <c>EnableControls</c> 가 데이터셋 변경 이벤트를 보낸다. 그대로
@@ -493,7 +493,7 @@ begin
   RefreshGrid;
 end;
 
-procedure TSCGridDataBinder.DataLinkRecordChanged(AField: TField);
+procedure TGridDataBinder.DataLinkRecordChanged(AField: TField);
 begin
   if not FReadingCells then
   begin
@@ -508,7 +508,7 @@ begin
   RefreshGrid;
 end;
 
-procedure TSCGridDataBinder.SyncRowToDataSet;
+procedure TGridDataBinder.SyncRowToDataSet;
 begin
   { 주의: 선택 행이 데이터셋의 현재 레코드를 따라간다. 따라가지 않으면 네비게이터나 Locate 로 옮긴 뒤에도 강조는
     옛 행에 남고, 그 상태의 Ctrl+Delete 는 강조된 행이 아니라 데이터셋의 현재 레코드를 지운다.
@@ -530,7 +530,7 @@ begin
   end;
 end;
 
-procedure TSCGridDataBinder.DataLinkScrolled;
+procedure TGridDataBinder.DataLinkScrolled;
 begin
   if FUpdatingField or FReadingCells then
   begin
@@ -551,7 +551,7 @@ begin
   FGrid.Invalidate;
 end;
 
-procedure TSCGridDataBinder.EndPaintScan(AWasReading: Boolean);
+procedure TGridDataBinder.EndPaintScan(AWasReading: Boolean);
 begin
   if FPaintDepth > 0 then
   begin
@@ -577,7 +577,7 @@ begin
   end;
 end;
 
-function TSCGridDataBinder.FetchMoreRows: Boolean;
+function TGridDataBinder.FetchMoreRows: Boolean;
 begin
   { 주의: 나눠 가져오는 데이터셋(FireDAC 의 기본 설정)은 RecordCount 가 「지금까지 가져온 행 수」다. 그것만 믿으면
     그리드는 첫 묶음(50행)에서 끝나고 나머지는 영영 보이지 않는다. 데이터셋 종류에 묶이지 않으려고 이름으로 찾는다 —
@@ -626,7 +626,7 @@ begin
   end;
 end;
 
-procedure TSCGridDataBinder.QueueFetchIfNearEnd;
+procedure TGridDataBinder.QueueFetchIfNearEnd;
 begin
   if FFetchQueued or not FDataLink.Active or (FDataLink.DataSet = nil) then
   begin
@@ -656,7 +656,7 @@ begin
     end);
 end;
 
-function TSCGridDataBinder.FieldIndexOfColumn(ACol: Integer): Integer;
+function TGridDataBinder.FieldIndexOfColumn(ACol: Integer): Integer;
 begin
   Result := -1;
 
@@ -682,12 +682,12 @@ begin
   Result := LCursor.IndexOfField(LDataField);
 end;
 
-function TSCGridDataBinder.GetDataSource: TDataSource;
+function TGridDataBinder.GetDataSource: TDataSource;
 begin
   Result := FDataLink.DataSource;
 end;
 
-procedure TSCGridDataBinder.HandleGetCellText(ASender: TObject; ACol, ARow: Integer;
+procedure TGridDataBinder.HandleGetCellText(ASender: TObject; ACol, ARow: Integer;
   var AText: string);
 begin
   AText := '';
@@ -761,7 +761,7 @@ begin
   end;
 end;
 
-function TSCGridDataBinder.HandleKeyDown(var AKey: Word; AShift: TShiftState): Boolean;
+function TGridDataBinder.HandleKeyDown(var AKey: Word; AShift: TShiftState): Boolean;
 begin
   Result := False;
 
@@ -832,7 +832,7 @@ begin
   end;
 end;
 
-procedure TSCGridDataBinder.HandleSetCellText(ASender: TObject; ACol, ARow: Integer;
+procedure TGridDataBinder.HandleSetCellText(ASender: TObject; ACol, ARow: Integer;
   const AText: string);
 begin
   var LCursor := Cursor;
@@ -939,7 +939,7 @@ begin
   end;
 end;
 
-function TSCGridDataBinder.IsCellEditable(ARow, ACol: Integer): Boolean;
+function TGridDataBinder.IsCellEditable(ARow, ACol: Integer): Boolean;
 begin
   Result := False;
 
@@ -978,7 +978,7 @@ begin
   Result := True;
 end;
 
-procedure TSCGridDataBinder.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TGridDataBinder.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   if (AOperation = opRemove) and (FDataLink <> nil) and (AComponent = DataSource) then
   begin
@@ -986,7 +986,7 @@ begin
   end;
 end;
 
-procedure TSCGridDataBinder.RefreshRowCount;
+procedure TGridDataBinder.RefreshRowCount;
 begin
   if FDataLink.Active and (FDataLink.DataSet <> nil) then
   begin
@@ -1005,7 +1005,7 @@ begin
   end;
 end;
 
-procedure TSCGridDataBinder.SetDataSource(AValue: TDataSource);
+procedure TGridDataBinder.SetDataSource(AValue: TDataSource);
 begin
   { 소스가 갈리면 커서를 먼저 놓는다 — 어댑터가 옛 데이터셋을 붙들고 있게 두지 않는다.
     다음 접근에서 새 데이터셋으로 다시 만들어진다. }
@@ -1022,7 +1022,7 @@ begin
   RefreshRowCount;
 end;
 
-procedure TSCGridDataBinder.SyncDataSetToRow;
+procedure TGridDataBinder.SyncDataSetToRow;
 begin
   if FSyncingRow or FReadingCells then
   begin

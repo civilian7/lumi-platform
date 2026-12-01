@@ -17,7 +17,7 @@ uses
 type
   /// <summary>버튼 크기 프리셋. bsCustom(기본)은 사용자가 크기를 직접 지정한 상태 —
   ///   enum 인덱스 0 이라 필드 제로초기화 시 자동으로 bsCustom 이 된다.</summary>
-  TSCButtonSize = (
+  TButtonSize = (
     bsCustom,
     bsSmall,
     bsMedium,
@@ -30,7 +30,7 @@ type
   ///   subtle 은 옅은 채움만, ghost 는 채움 + <b>테두리</b>까지 낸다. 상태 표시줄·툴바처럼
   ///   크롬을 걷어 낸 자리에서 「여기가 단추다」를 호버로만 알릴 때 ghost 를 쓴다.
   /// </remarks>
-  TSCButtonVariant = (
+  TButtonVariant = (
     bvDefault,
     bvPrimary,
     bvSubtle,
@@ -40,7 +40,7 @@ type
   );
 
   /// <summary>버튼 콘텐츠 표시 형태.</summary>
-  TSCButtonDisplay = (
+  TButtonDisplay = (
     bdText,
     bdIcon,
     bdIconText,
@@ -48,38 +48,38 @@ type
   );
 
   /// <summary>아이콘 배치 위치.</summary>
-  TSCIconPosition = (
+  TIconPosition = (
     ipLeft,
     ipRight,
     ipTop
   );
 
   /// <summary>사용자 지정 크기는 <c>Custom</c>, 크기 프리셋은 <c>Small</c>, <c>Medium</c>, <c>Large</c>로 변환합니다.</summary>
-  TSCButtonSizeHelper = record helper for TSCButtonSize
+  TButtonSizeHelper = record helper for TButtonSize
     /// <summary>크기 프리셋 이름을 문자열로 반환합니다.</summary>
     function ToString: string;
   end;
 
   /// <summary>버튼 변형을 <c>Primary</c>, <c>Danger</c>, <c>Ghost</c> 같은 영문 이름으로 변환합니다.</summary>
-  TSCButtonVariantHelper = record helper for TSCButtonVariant
+  TButtonVariantHelper = record helper for TButtonVariant
     /// <summary>의미별 변형 이름을 문자열로 반환합니다.</summary>
     function ToString: string;
   end;
 
   /// <summary>텍스트, 아이콘, 아이콘과 텍스트, 설명이 있는 조합을 각각 <c>Text</c>, <c>Icon</c>, <c>IconText</c>, <c>IconTextDesc</c>로 변환합니다.</summary>
-  TSCButtonDisplayHelper = record helper for TSCButtonDisplay
+  TButtonDisplayHelper = record helper for TButtonDisplay
     /// <summary>표시 형태 이름을 문자열로 반환합니다.</summary>
     function ToString: string;
   end;
 
   /// <summary>아이콘의 왼쪽, 오른쪽, 위쪽 배치를 각각 <c>Left</c>, <c>Right</c>, <c>Top</c>으로 변환합니다.</summary>
-  TSCIconPositionHelper = record helper for TSCIconPosition
+  TIconPositionHelper = record helper for TIconPosition
     /// <summary>아이콘 위치를 문자열로 반환합니다.</summary>
     function ToString: string;
   end;
 
   /// <summary>크기 프리셋이 결정하는 메트릭 묶음.</summary>
-  TSCButtonMetrics = record
+  TButtonMetrics = record
     Height: Integer;
     PadH: Integer;
     PadV: Integer;
@@ -90,21 +90,21 @@ type
   end;
 
   /// <summary>상태별로 해석된 버튼 색.</summary>
-  TSCButtonColors = record
+  TButtonColors = record
     Bg: TColor;
     Fg: TColor;
     Border: TColor;
   end;
 
 /// <summary>크기 프리셋의 메트릭을 반환합니다. bsCustom 은 bsMedium 값을 폴백으로 반환합니다.</summary>
-function SCButtonMetrics(ASize: TSCButtonSize): TSCButtonMetrics;
+function SCButtonMetrics(ASize: TButtonSize): TButtonMetrics;
 /// <summary>variant×상태×활성 으로 해석된 버튼 색을 반환합니다.
 ///   미설정/투명은 SC_STYLE_TRANSPARENT 로 반환합니다(소비측이 미렌더 처리).
 ///   이 함수 자체는 컨트롤 인스턴스가 없어 캐스케이드에 직접 접근하지 않는다 — variant 별
-///   오버라이드는 호출측(`TSCButton`/`TSCCustomDropDownButton`)이
+///   오버라이드는 호출측(`TSCButton`/`TCustomDropDownButton`)이
 ///   `ResolvedPartStyle(LowerCase(AVariant.ToString), AState)` 로 별도 파트 축을 해석해
 ///   이 결과 위에 얹는다(`TSCButton::primary`처럼 variant 이름 자체가 파트 셀렉터).</summary>
-function SCButtonColors(AVariant: TSCButtonVariant; AState: TSCStyleState; AEnabled: Boolean): TSCButtonColors;
+function SCButtonColors(AVariant: TButtonVariant; AState: TSCStyleState; AEnabled: Boolean): TButtonColors;
 
 /// <summary>
 ///   <b>기본 단추</b>(Enter 를 받는 단추)의 색. <c>button.default.*</c> 토큰을 읽습니다.
@@ -122,7 +122,7 @@ function SCButtonColors(AVariant: TSCButtonVariant; AState: TSCStyleState; AEnab
 /// <param name="AState">단추 상태(보통/호버/눌림).</param>
 /// <param name="AEnabled">활성 여부. False 면 상태와 무관하게 비활성 토큰.</param>
 /// <returns>배경·글자·테두리 색.</returns>
-function SCDefaultButtonColors(AState: TSCStyleState; AEnabled: Boolean): TSCButtonColors;
+function SCDefaultButtonColors(AState: TSCStyleState; AEnabled: Boolean): TButtonColors;
 
 implementation
 
@@ -131,7 +131,7 @@ uses
   System.Math;
 {$ENDREGION}
 
-function TSCButtonSizeHelper.ToString: string;
+function TButtonSizeHelper.ToString: string;
 begin
   case Self of
     bsSmall:
@@ -145,7 +145,7 @@ begin
   end;
 end;
 
-function TSCButtonVariantHelper.ToString: string;
+function TButtonVariantHelper.ToString: string;
 begin
   case Self of
     bvDefault:
@@ -163,7 +163,7 @@ begin
   end;
 end;
 
-function TSCButtonDisplayHelper.ToString: string;
+function TButtonDisplayHelper.ToString: string;
 begin
   case Self of
     bdText:
@@ -177,7 +177,7 @@ begin
   end;
 end;
 
-function SCButtonMetrics(ASize: TSCButtonSize): TSCButtonMetrics;
+function SCButtonMetrics(ASize: TButtonSize): TButtonMetrics;
 begin
   case ASize of
     bsSmall:
@@ -214,7 +214,7 @@ begin
   end;
 end;
 
-function SCButtonColors(AVariant: TSCButtonVariant; AState: TSCStyleState; AEnabled: Boolean): TSCButtonColors;
+function SCButtonColors(AVariant: TButtonVariant; AState: TSCStyleState; AEnabled: Boolean): TButtonColors;
 var
   LDelta: Integer;
 begin
@@ -345,7 +345,7 @@ begin
   end;
 end;
 
-function SCDefaultButtonColors(AState: TSCStyleState; AEnabled: Boolean): TSCButtonColors;
+function SCDefaultButtonColors(AState: TSCStyleState; AEnabled: Boolean): TButtonColors;
 begin
   if not AEnabled then
   begin
@@ -374,7 +374,7 @@ begin
   end;
 end;
 
-function TSCIconPositionHelper.ToString: string;
+function TIconPositionHelper.ToString: string;
 begin
   case Self of
     ipLeft:

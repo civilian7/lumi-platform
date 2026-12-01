@@ -32,10 +32,10 @@ uses
 {$ENDREGION}
 
 type
-  TSCDbBoardBinder = class;
+  TDbBoardBinder = class;
 
   /// <summary>항목 하나가 가리키는 레코드.</summary>
-  TSCDbBoardRecord = record
+  TDbBoardRecord = record
     /// <summary>식별 문자열 — 키 필드 값의 글자꼴. 키가 없거나 NULL 이면 <c>#레코드번호</c>.</summary>
     Id: string;
     /// <summary>키 필드 값 원본(<c>Locate</c> 에 그대로 넘긴다). 키가 없으면 Null.</summary>
@@ -48,20 +48,20 @@ type
 
   /// <summary>항목을 다시 만들라는 요청. 커서가 nil 이면 데이터셋이 닫힌 것이라 비우기만 한다.</summary>
   /// <param name="ACursor">스캔 구간이 열린 커서, 또는 nil.</param>
-  TSCDbBoardBuildEvent = procedure(const ACursor: ISCDataCursor) of object;
+  TDbBoardBuildEvent = procedure(const ACursor: ISCDataCursor) of object;
 
   /// <summary>현재 레코드의 항목을 고르라는 요청.</summary>
   /// <param name="AId">현재 레코드의 식별 문자열. 레코드가 없으면 빈 문자열.</param>
-  TSCDbBoardSelectEvent = procedure(const AId: string) of object;
+  TDbBoardSelectEvent = procedure(const AId: string) of object;
 
   /// <summary>편집 상태에 올린 레코드에 값을 쓰는 본문.</summary>
   /// <param name="ADataSet">대상 레코드 위에서 편집 상태인 데이터셋.</param>
-  TSCDbBoardWriteProc = reference to procedure(ADataSet: TDataSet);
+  TDbBoardWriteProc = reference to procedure(ADataSet: TDataSet);
 
-  /// <summary>데이터셋 통지를 <see cref="TSCDbBoardBinder"/> 로 넘기는 링크.</summary>
-  TSCDbBoardDataLink = class(TDataLink)
+  /// <summary>데이터셋 통지를 <see cref="TDbBoardBinder"/> 로 넘기는 링크.</summary>
+  TDbBoardDataLink = class(TDataLink)
   strict private
-    FBinder: TSCDbBoardBinder;
+    FBinder: TDbBoardBinder;
   protected
     procedure ActiveChanged; override;
     procedure DataSetChanged; override;
@@ -72,7 +72,7 @@ type
   public
     /// <summary>링크를 만든다.</summary>
     /// <param name="ABinder">통지를 받을 바인더. 소유하지 않는다.</param>
-    constructor Create(ABinder: TSCDbBoardBinder);
+    constructor Create(ABinder: TDbBoardBinder);
   end;
 
   /// <summary>
@@ -85,16 +85,16 @@ type
   ///   <para>주의: 입력 처리(마우스·키) 도중에 온 요청은 <b>처리가 끝난 뒤</b>로 미룬다. 조상의 처리기가 항목 포인터를
   ///   쥔 채 이벤트를 내므로, 그 안에서 항목을 지우면 돌아가서 해제된 항목을 읽는다.</para>
   /// </remarks>
-  TSCDbBoardBinder = class
+  TDbBoardBinder = class
   strict private
     FBuildCount: Integer;
     FInputDepth: Integer;
-    FItems: TDictionary<TObject, TSCDbBoardRecord>;
+    FItems: TDictionary<TObject, TDbBoardRecord>;
     FKeyField: string;
     FKeyIndex: Integer;
-    FLink: TSCDbBoardDataLink;
-    FOnBuild: TSCDbBoardBuildEvent;
-    FOnSelect: TSCDbBoardSelectEvent;
+    FLink: TDbBoardDataLink;
+    FOnBuild: TDbBoardBuildEvent;
+    FOnSelect: TDbBoardSelectEvent;
     FOwner: TComponent;
     FPending: Boolean;
     FReading: Boolean;
@@ -109,7 +109,7 @@ type
     function  GetDataSet: TDataSet;
     function  GetDataSource: TDataSource;
     /// <summary>데이터셋 커서를 그 레코드로 옮긴다. 키로 찾고, 키가 없으면 레코드 번호로 간다.</summary>
-    function  Seek(ADataSet: TDataSet; const ARecord: TSCDbBoardRecord): Boolean;
+    function  Seek(ADataSet: TDataSet; const ARecord: TDbBoardRecord): Boolean;
     procedure QueuedRebuild;
     procedure SetDataSource(AValue: TDataSource);
     procedure SetKeyField(const AValue: string);
@@ -118,7 +118,7 @@ type
     /// <param name="AOwner">이 바인더를 든 컨트롤. 해제 통지와 해제 중 판정에 쓴다.</param>
     /// <param name="AOnBuild">항목을 다시 만드는 처리기.</param>
     /// <param name="AOnSelect">현재 레코드의 항목을 고르는 처리기.</param>
-    constructor Create(AOwner: TComponent; AOnBuild: TSCDbBoardBuildEvent; AOnSelect: TSCDbBoardSelectEvent);
+    constructor Create(AOwner: TComponent; AOnBuild: TDbBoardBuildEvent; AOnSelect: TDbBoardSelectEvent);
     /// <summary>링크를 끊고 해제한다. 데이터셋은 건드리지 않는다.</summary>
     destructor Destroy; override;
 
@@ -135,7 +135,7 @@ type
     /// <param name="AItem">항목 객체.</param>
     /// <param name="ARecord">찾은 레코드.</param>
     /// <returns>이 바인더가 만든 항목이면 True.</returns>
-    function  Find(AItem: TObject; out ARecord: TSCDbBoardRecord): Boolean;
+    function  Find(AItem: TObject; out ARecord: TDbBoardRecord): Boolean;
     /// <summary>항목의 식별 문자열.</summary>
     /// <param name="AItem">항목 객체.</param>
     /// <returns>식별 문자열. 이 바인더가 만든 항목이 아니면 빈 문자열.</returns>
@@ -160,13 +160,13 @@ type
     /// <param name="ARow">0부터 센 행.</param>
     /// <param name="ARecord">읽은 식별 정보.</param>
     /// <returns>그 행으로 옮겼으면 True. False 면 스캔을 그만둔다.</returns>
-    function  ReadRecord(const ACursor: ISCDataCursor; ARow: Integer; out ARecord: TSCDbBoardRecord): Boolean;
+    function  ReadRecord(const ACursor: ISCDataCursor; ARow: Integer; out ARecord: TDbBoardRecord): Boolean;
     /// <summary>항목을 다시 만든다. 편집 중이면 하지 않고, 입력 처리 중이면 미룬다.</summary>
     procedure Rebuild;
     /// <summary>항목이 가리키는 레코드를 적어 둔다.</summary>
     /// <param name="AItem">방금 만든 항목.</param>
     /// <param name="ARecord">그 레코드의 식별 정보.</param>
-    procedure Remember(AItem: TObject; const ARecord: TSCDbBoardRecord);
+    procedure Remember(AItem: TObject; const ARecord: TDbBoardRecord);
     /// <summary>현재 레코드의 항목을 고르게 한다.</summary>
     procedure SyncSelection;
     /// <summary>항목의 레코드를 찾아 편집 → 쓰기 → 저장한다.</summary>
@@ -175,7 +175,7 @@ type
     /// <returns>저장했으면 True.</returns>
     /// <exception cref="EDatabaseError">저장이 거부되면 편집을 취소한 뒤 그대로 올린다.</exception>
     /// <remarks>성공하든 실패하든 끝에 항목을 다시 만든다 — 화면이 저장된 상태를 보이게 한다.</remarks>
-    function  WriteRecord(AItem: TObject; const AWrite: TSCDbBoardWriteProc): Boolean;
+    function  WriteRecord(AItem: TObject; const AWrite: TDbBoardWriteProc): Boolean;
 
     /// <summary>항목을 다시 만든 횟수.</summary>
     property BuildCount: Integer read FBuildCount;
@@ -197,14 +197,14 @@ type
   ///   <para>주의: 노드 이름을 그 자리에서 고치거나 끌어 옮긴 것은 데이터셋에 쓰지 않는다 — 다음에 다시 만들 때 사라진다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbTreeView = class(TSCTreeView)
+  TDbTreeView = class(TTreeView)
   strict private
     FAutoExpand: Boolean;
-    FBinder: TSCDbBoardBinder;
+    FBinder: TDbBoardBinder;
     FCaptionField: string;
     FParentField: string;
     FSubTextField: string;
-    function  AllNodes: TArray<TSCTreeNode>;
+    function  AllNodes: TArray<TTreeNode>;
     procedure BuildNodes(const ACursor: ISCDataCursor);
     function  GetDataSource: TDataSource;
     function  GetKeyField: string;
@@ -216,8 +216,8 @@ type
     procedure SetSubTextField(const AValue: string);
   protected
     procedure DblClick; override;
-    procedure DoNodeSelect(ANode: TSCTreeNode); override;
-    procedure DoNodeDrop(ADragNode: TSCTreeNode; ADropIndex: Integer); override;
+    procedure DoNodeSelect(ANode: TTreeNode); override;
+    procedure DoNodeDrop(ADragNode: TTreeNode; ADropIndex: Integer); override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -232,7 +232,7 @@ type
     /// <summary>노드가 가리키는 레코드의 식별 문자열(키 값).</summary>
     /// <param name="ANode">노드.</param>
     /// <returns>키 값의 글자꼴. 데이터에서 온 노드가 아니면 빈 문자열.</returns>
-    function  NodeId(ANode: TSCTreeNode): string;
+    function  NodeId(ANode: TTreeNode): string;
     /// <summary>노드를 다시 만든 횟수.</summary>
     /// <returns>지금까지의 횟수.</returns>
     function  RebuildCount: Integer;
@@ -255,18 +255,18 @@ type
 
   /// <summary>레코드 하나를 상자 하나로 그리는 조직도. <c>KeyField</c>·<c>ParentField</c> 로 계층을 만든다.</summary>
   /// <remarks>
-  ///   계층 규칙은 <see cref="TSCDbTreeView"/> 와 같다.
+  ///   계층 규칙은 <see cref="TDbTreeView"/> 와 같다.
   ///   <para>주의: <c>KeyField</c> 가 없으면 전부 최상위 상자가 되고, 선택 동기화는 레코드 번호에 기댄다.</para>
   ///   <para>주의: 접근성(UIA) 경로로 고른 상자는 데이터셋을 옮기지 않는다 — 조상이 그 길에 끼어들 자리를 주지 않는다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbOrgChart = class(TSCOrgChart)
+  TDbOrgChart = class(TOrgChart)
   strict private
-    FBinder: TSCDbBoardBinder;
+    FBinder: TDbBoardBinder;
     FCaptionField: string;
     FParentField: string;
     FSubTextField: string;
-    function  AllNodes: TArray<TSCOrgNode>;
+    function  AllNodes: TArray<TOrgNode>;
     procedure BuildNodes(const ACursor: ISCDataCursor);
     function  GetDataSource: TDataSource;
     function  GetKeyField: string;
@@ -292,7 +292,7 @@ type
     /// <summary>상자가 가리키는 레코드의 식별 문자열(키 값).</summary>
     /// <param name="ANode">상자.</param>
     /// <returns>키 값의 글자꼴. 데이터에서 온 상자가 아니면 빈 문자열.</returns>
-    function  NodeId(ANode: TSCOrgNode): string;
+    function  NodeId(ANode: TOrgNode): string;
     /// <summary>상자를 다시 만든 횟수.</summary>
     /// <returns>지금까지의 횟수.</returns>
     function  RebuildCount: Integer;
@@ -313,7 +313,7 @@ type
 
   /// <summary>레코드 하나를 카드 하나로 그리는 칸반. <c>StatusField</c> 값이 카드가 놓일 열을 정한다.</summary>
   /// <remarks>
-  ///   열은 <see cref="TSCKanbanColumn.Key"/> 로 맞춘다. 키를 비워 둔 열은 머리글(<c>Caption</c>)로 맞춘다.
+  ///   열은 <see cref="TKanbanColumn.Key"/> 로 맞춘다. 키를 비워 둔 열은 머리글(<c>Caption</c>)로 맞춘다.
   ///   대소문자는 가리지 않는다. 카드를 다른 열로 끌면 그 열의 키(없으면 머리글)를 <c>StatusField</c> 에 쓰고 저장한다.
   ///   <para>주의: 어느 열과도 맞지 않는 상태 값의 레코드는 <b>카드가 없다</b>. <see cref="AutoColumns"/> 를 켜면
   ///   그런 값마다 열을 만들어 붙인다.</para>
@@ -326,20 +326,20 @@ type
   ///   <para>주의: <c>KeyField</c> 가 없으면 카드는 다시 만든 시점의 레코드 번호로 레코드를 찾는다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbKanban = class(TSCKanban)
+  TDbKanban = class(TKanban)
   strict private
     FAutoColumns: Boolean;
-    FBinder: TSCDbBoardBinder;
+    FBinder: TDbBoardBinder;
     FCaptionField: string;
     FLaneField: string;
     FStatusField: string;
     FTextField: string;
     procedure BuildCards(const ACursor: ISCDataCursor);
-    function  ColumnOfStatus(const AStatus: string): TSCKanbanColumn;
-    function  FindCardById(const AId: string): TSCKanbanCard;
+    function  ColumnOfStatus(const AStatus: string): TKanbanColumn;
+    function  FindCardById(const AId: string): TKanbanCard;
     function  GetDataSource: TDataSource;
     function  GetKeyField: string;
-    function  MoveNeedsWrite(const AInfo: TSCKanbanMoveInfo): Boolean;
+    function  MoveNeedsWrite(const AInfo: TKanbanMoveInfo): Boolean;
     procedure SelectId(const AId: string);
     procedure SetCaptionField(const AValue: string);
     procedure SetDataSource(AValue: TDataSource);
@@ -349,9 +349,9 @@ type
     procedure SetTextField(const AValue: string);
   protected
     procedure DblClick; override;
-    procedure DoCardClick(ACard: TSCKanbanCard); override;
-    procedure DoCardMoved(const AInfo: TSCKanbanMoveInfo); override;
-    function  DoCardMoving(const AInfo: TSCKanbanMoveInfo): Boolean; override;
+    procedure DoCardClick(ACard: TKanbanCard); override;
+    procedure DoCardMoved(const AInfo: TKanbanMoveInfo); override;
+    function  DoCardMoving(const AInfo: TKanbanMoveInfo): Boolean; override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -366,7 +366,7 @@ type
     /// <summary>열이 뜻하는 상태 값 — 열의 키, 키가 비었으면 머리글.</summary>
     /// <param name="AColumn">열.</param>
     /// <returns><c>StatusField</c> 와 견주고, 카드를 옮겼을 때 쓰는 값.</returns>
-    function  ColumnStatus(AColumn: TSCKanbanColumn): string;
+    function  ColumnStatus(AColumn: TKanbanColumn): string;
     /// <summary>지금 카드를 다시 만드는 중인가. <c>OnCardRemoved</c> 에서 사용자 삭제와 가를 때 본다.</summary>
     /// <returns>다시 만드는 중이면 True.</returns>
     function  IsRebuilding: Boolean;
@@ -413,9 +413,9 @@ type
   ///   <para>주의: <c>KeyField</c> 가 없으면 선택 동기화는 레코드 번호에 기댄다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbGantt = class(TSCGantt)
+  TDbGantt = class(TGantt)
   strict private
-    FBinder: TSCDbBoardBinder;
+    FBinder: TDbBoardBinder;
     FCaptionField: string;
     FDependsOnField: string;
     FFinishField: string;
@@ -437,7 +437,7 @@ type
   protected
     procedure UIAElementInvoke(const AId: Integer); override;
     procedure UIAElementSelect(const AId: Integer); override;
-    procedure DoTaskChanged(ATask: TSCGanttTask); override;
+    procedure DoTaskChanged(ATask: TGanttTask); override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
@@ -456,7 +456,7 @@ type
     /// <summary>작업이 가리키는 레코드의 식별 문자열(키 값).</summary>
     /// <param name="ATask">작업.</param>
     /// <returns>키 값의 글자꼴. 데이터에서 온 작업이 아니면 빈 문자열.</returns>
-    function  TaskId(ATask: TSCGanttTask): string;
+    function  TaskId(ATask: TGanttTask): string;
   published
     /// <summary>작업 이름이 될 필드.</summary>
     property CaptionField: string read FCaptionField write SetCaptionField;
@@ -487,13 +487,13 @@ type
   ///   <para>주의: <c>KeyField</c> 가 없으면 일정은 다시 만든 시점의 레코드 번호로 레코드를 찾는다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbScheduler = class(TSCScheduler)
+  TDbScheduler = class(TScheduler)
   strict private
     FAllDayField: string;
-    FBinder: TSCDbBoardBinder;
+    FBinder: TDbBoardBinder;
     FCaptionField: string;
     FFinishField: string;
-    FPressed: TSCSchedulerEvent;
+    FPressed: TSchedulerEvent;
     FPressedFinish: TDateTime;
     FPressedStart: TDateTime;
     FResourceField: string;
@@ -501,7 +501,7 @@ type
     procedure BuildEvents(const ACursor: ISCDataCursor);
     function  GetDataSource: TDataSource;
     function  GetKeyField: string;
-    function  HasEvent(AEvent: TSCSchedulerEvent): Boolean;
+    function  HasEvent(AEvent: TSchedulerEvent): Boolean;
     procedure SelectId(const AId: string);
     procedure SetAllDayField(const AValue: string);
     procedure SetCaptionField(const AValue: string);
@@ -536,12 +536,12 @@ type
     /// <summary>일정이 가리키는 레코드의 식별 문자열(키 값).</summary>
     /// <param name="AEvent">일정.</param>
     /// <returns>키 값의 글자꼴. 데이터에서 온 일정이 아니면 빈 문자열.</returns>
-    function  EventId(AEvent: TSCSchedulerEvent): string;
+    function  EventId(AEvent: TSchedulerEvent): string;
     /// <summary>일정의 지금 시작·끝을 그 레코드에 쓰고 저장한다. 끌기가 끝나면 스스로 부른다.</summary>
     /// <param name="AEvent">코드로 시각을 바꾼 일정.</param>
     /// <returns>저장했으면 True. 쓸 수 없는 데이터셋이면 False 이고 일정은 저장된 값으로 돌아간다.</returns>
     /// <exception cref="EDatabaseError">저장이 거부되면 편집을 취소하고 일정을 되돌린 뒤 그대로 올린다.</exception>
-    function  PostEvent(AEvent: TSCSchedulerEvent): Boolean;
+    function  PostEvent(AEvent: TSchedulerEvent): Boolean;
     /// <summary>일정을 다시 만든 횟수.</summary>
     /// <returns>지금까지의 횟수.</returns>
     function  RebuildCount: Integer;
@@ -564,12 +564,12 @@ type
     property StartField: string read FStartField write SetStartField;
   end;
 
-  TSCDbPivotLink = class;
+  TDbPivotLink = class;
 
-  /// <summary>데이터셋 통지를 <see cref="TSCDbPivotLink"/> 로 넘기는 링크.</summary>
-  TSCDbPivotDataLink = class(TDataLink)
+  /// <summary>데이터셋 통지를 <see cref="TDbPivotLink"/> 로 넘기는 링크.</summary>
+  TDbPivotDataLink = class(TDataLink)
   strict private
-    FOwner: TSCDbPivotLink;
+    FOwner: TDbPivotLink;
   protected
     procedure ActiveChanged; override;
     procedure DataSetChanged; override;
@@ -579,29 +579,29 @@ type
   public
     /// <summary>링크를 만든다.</summary>
     /// <param name="AOwner">통지를 받을 컴포넌트. 소유하지 않는다.</param>
-    constructor Create(AOwner: TSCDbPivotLink);
+    constructor Create(AOwner: TDbPivotLink);
   end;
 
   /// <summary>데이터셋과 피벗 그리드를 잇는다 — 데이터셋이 열리거나 바뀌면 피벗의 원본을 다시 읽힌다.</summary>
   /// <remarks>
-  ///   읽기는 <c>TSCPivotDataSetSource</c> 가 한다(레코드를 통째로 복사한 스냅숏). 이 컴포넌트는 그것을 <b>언제</b>
+  ///   읽기는 <c>TPivotDataSetSource</c> 가 한다(레코드를 통째로 복사한 스냅숏). 이 컴포넌트는 그것을 <b>언제</b>
   ///   다시 만들지만 정한다.
   ///   <para>주의: 피벗에는 현재 레코드가 없으므로 커서만 움직인 통지에는 다시 읽지 않는다. 다시 읽는 때는
   ///   열림·닫힘, 필드 구성 변경, 레코드 수 변화, 편집한 레코드의 저장이다. 건수가 같은 재조회(<c>Refresh</c>)는
   ///   알아챌 수 없으니 <see cref="Reload"/> 를 직접 부른다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbPivotLink = class(TComponent)
+  TDbPivotLink = class(TComponent)
   strict private
     FDirty: Boolean;
-    FLink: TSCDbPivotDataLink;
+    FLink: TDbPivotDataLink;
     FLoadCount: Integer;
     FLoadedRecords: Integer;
-    FPivotGrid: TSCPivotGrid;
+    FPivotGrid: TPivotGrid;
     FReading: Boolean;
     function  GetDataSource: TDataSource;
     procedure SetDataSource(AValue: TDataSource);
-    procedure SetPivotGrid(AValue: TSCPivotGrid);
+    procedure SetPivotGrid(AValue: TPivotGrid);
   protected
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
   public
@@ -625,7 +625,7 @@ type
     /// <summary>레코드를 읽어 올 데이터 소스.</summary>
     property DataSource: TDataSource read GetDataSource write SetDataSource;
     /// <summary>원본을 물릴 피벗 그리드.</summary>
-    property PivotGrid: TSCPivotGrid read FPivotGrid write SetPivotGrid;
+    property PivotGrid: TPivotGrid read FPivotGrid write SetPivotGrid;
   end;
 
 implementation
@@ -722,18 +722,18 @@ end;
 {$REGION 'hierarchy'}
 
 type
-  TSCDbHierRow = record
-    Rec: TSCDbBoardRecord;
+  TDbHierRow = record
+    Rec: TDbBoardRecord;
     ParentId: string;
     Caption: string;
     SubText: string;
   end;
 
   { 항목 하나를 만든다. AParent 는 부모 항목(뿌리면 nil), ARow 는 행 배열의 인덱스. }
-  TSCDbHierAddFunc = reference to function(AParent: TObject; ARow: Integer): TObject;
+  TDbHierAddFunc = reference to function(AParent: TObject; ARow: Integer): TObject;
 
-function SCDbReadHierarchy(ABinder: TSCDbBoardBinder; const ACursor: ISCDataCursor;
-  const AParentField, ACaptionField, ASubTextField: string): TArray<TSCDbHierRow>;
+function SCDbReadHierarchy(ABinder: TDbBoardBinder; const ACursor: ISCDataCursor;
+  const AParentField, ACaptionField, ASubTextField: string): TArray<TDbHierRow>;
 begin
   var LParentIdx := ACursor.IndexOfField(AParentField);
   var LCaptionIdx := ACursor.IndexOfField(ACaptionField);
@@ -766,7 +766,7 @@ end;
 { 부모가 먼저 만들어지도록 너비 우선으로 항목을 만든다. 형제 순서는 데이터셋 순서다.
   주의: 재귀하지 않는다 — 깊은 사슬에서도 스택이 넘치지 않는다.
   주의: 뿌리에서 닿지 않는 레코드(서로를 부모로 가리키는 고리)는 뿌리로 올린다. 버리면 레코드가 화면에서 사라진다. }
-procedure SCDbBuildHierarchy(const ARows: TArray<TSCDbHierRow>; const AAdd: TSCDbHierAddFunc);
+procedure SCDbBuildHierarchy(const ARows: TArray<TDbHierRow>; const AAdd: TDbHierAddFunc);
 begin
   var LCount := Length(ARows);
   if LCount = 0 then
@@ -875,21 +875,21 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbBoardDataLink'}
+{$REGION 'TDbBoardDataLink'}
 
-constructor TSCDbBoardDataLink.Create(ABinder: TSCDbBoardBinder);
+constructor TDbBoardDataLink.Create(ABinder: TDbBoardBinder);
 begin
   inherited Create;
 
   FBinder := ABinder;
 end;
 
-procedure TSCDbBoardDataLink.ActiveChanged;
+procedure TDbBoardDataLink.ActiveChanged;
 begin
   FBinder.LinkActiveChanged;
 end;
 
-procedure TSCDbBoardDataLink.DataSetChanged;
+procedure TDbBoardDataLink.DataSetChanged;
 begin
   { 주의: 읽기 스캔이 끝나며 나가는 EnableControls 의 메아리다 — 내용은 그대로다. 이것을 믿으면 다시 만들기가
     스캔을 부르고 스캔이 다시 만들기를 불러 끝나지 않는다. }
@@ -901,23 +901,23 @@ begin
   FBinder.LinkDataChanged;
 end;
 
-procedure TSCDbBoardDataLink.DataSetScrolled(ADistance: Integer);
+procedure TDbBoardDataLink.DataSetScrolled(ADistance: Integer);
 begin
   { 조상은 스크롤을 DataSetChanged 로 넘긴다 — 커서만 움직였으니 선택만 맞추면 된다. }
   FBinder.LinkScrolled;
 end;
 
-procedure TSCDbBoardDataLink.EditingChanged;
+procedure TDbBoardDataLink.EditingChanged;
 begin
   FBinder.LinkEditingChanged;
 end;
 
-procedure TSCDbBoardDataLink.LayoutChanged;
+procedure TDbBoardDataLink.LayoutChanged;
 begin
   FBinder.LinkDataChanged;
 end;
 
-procedure TSCDbBoardDataLink.RecordChanged(AField: TField);
+procedure TDbBoardDataLink.RecordChanged(AField: TField);
 begin
   { 편집 중의 필드 변화는 Rebuild 가 걸러 낸다. 탐색 상태에서 오는 것(레코드 하나만 새로 읽힌 경우)만 반영된다. }
   FBinder.LinkDataChanged;
@@ -925,10 +925,10 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbBoardBinder'}
+{$REGION 'TDbBoardBinder'}
 
-constructor TSCDbBoardBinder.Create(AOwner: TComponent; AOnBuild: TSCDbBoardBuildEvent;
-  AOnSelect: TSCDbBoardSelectEvent);
+constructor TDbBoardBinder.Create(AOwner: TComponent; AOnBuild: TDbBoardBuildEvent;
+  AOnSelect: TDbBoardSelectEvent);
 begin
   inherited Create;
   FRowHashes := TDictionary<Integer, Cardinal>.Create;
@@ -937,11 +937,11 @@ begin
   FOnBuild := AOnBuild;
   FOnSelect := AOnSelect;
   FKeyIndex := -1;
-  FItems := TDictionary<TObject, TSCDbBoardRecord>.Create;
-  FLink := TSCDbBoardDataLink.Create(Self);
+  FItems := TDictionary<TObject, TDbBoardRecord>.Create;
+  FLink := TDbBoardDataLink.Create(Self);
 end;
 
-destructor TSCDbBoardBinder.Destroy;
+destructor TDbBoardBinder.Destroy;
 begin
   // 미뤄 둔 다시 읽기가 사라진 바인더로 돌아오지 않게 거둔다.
   TThread.RemoveQueuedEvents(QueuedRebuild);
@@ -952,12 +952,12 @@ begin
   inherited;
 end;
 
-procedure TSCDbBoardBinder.BeginInput;
+procedure TDbBoardBinder.BeginInput;
 begin
   Inc(FInputDepth);
 end;
 
-procedure TSCDbBoardBinder.EndInput;
+procedure TDbBoardBinder.EndInput;
 begin
   if FInputDepth > 0 then
   begin
@@ -971,19 +971,19 @@ begin
   end;
 end;
 
-function TSCDbBoardBinder.CanWrite: Boolean;
+function TDbBoardBinder.CanWrite: Boolean;
 begin
   var LDs := GetDataSet;
   Result := not FReading and FLink.Active and (LDs <> nil) and LDs.Active and LDs.CanModify and
     (LDs.State = dsBrowse);
 end;
 
-procedure TSCDbBoardBinder.ClearRecords;
+procedure TDbBoardBinder.ClearRecords;
 begin
   FItems.Clear;
 end;
 
-function TSCDbBoardBinder.CurrentId(ADataSet: TDataSet): string;
+function TDbBoardBinder.CurrentId(ADataSet: TDataSet): string;
 begin
   Result := '';
 
@@ -1002,24 +1002,24 @@ begin
   end;
 end;
 
-function TSCDbBoardBinder.Find(AItem: TObject; out ARecord: TSCDbBoardRecord): Boolean;
+function TDbBoardBinder.Find(AItem: TObject; out ARecord: TDbBoardRecord): Boolean;
 begin
   Result := (AItem <> nil) and FItems.TryGetValue(AItem, ARecord);
 end;
 
-function TSCDbBoardBinder.GetDataSet: TDataSet;
+function TDbBoardBinder.GetDataSet: TDataSet;
 begin
   Result := FLink.DataSet;
 end;
 
-function TSCDbBoardBinder.GetDataSource: TDataSource;
+function TDbBoardBinder.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-procedure TSCDbBoardBinder.GotoRecord(AItem: TObject);
+procedure TDbBoardBinder.GotoRecord(AItem: TObject);
 begin
-  var LRecord: TSCDbBoardRecord;
+  var LRecord: TDbBoardRecord;
   if FReading or FSyncing or not Find(AItem, LRecord) then
   begin
     Exit;
@@ -1046,9 +1046,9 @@ begin
   end;
 end;
 
-function TSCDbBoardBinder.IdOf(AItem: TObject): string;
+function TDbBoardBinder.IdOf(AItem: TObject): string;
 begin
-  var LRecord: TSCDbBoardRecord;
+  var LRecord: TDbBoardRecord;
   if Find(AItem, LRecord) then
   begin
     Result := LRecord.Id;
@@ -1059,12 +1059,12 @@ begin
   end;
 end;
 
-procedure TSCDbBoardBinder.LinkActiveChanged;
+procedure TDbBoardBinder.LinkActiveChanged;
 begin
   Rebuild;
 end;
 
-procedure TSCDbBoardBinder.LinkDataChanged;
+procedure TDbBoardBinder.LinkDataChanged;
 begin
   { 내가 훑거나(FReading) 내가 옮기고 저장하는(FSyncing) 동안의 통지는 내 것이다 — 뒤처리는 그 자리에서 한다. }
   if FReading or FSyncing then
@@ -1106,13 +1106,13 @@ begin
   SyncSelection;
 end;
 
-procedure TSCDbBoardBinder.QueuedRebuild;
+procedure TDbBoardBinder.QueuedRebuild;
 begin
   FQueued := False;
   Rebuild;
 end;
 
-procedure TSCDbBoardBinder.LinkEditingChanged;
+procedure TDbBoardBinder.LinkEditingChanged;
 begin
   // 편집이 끝났다(Post·Cancel) — 곧이어 오는 「바뀌었다」는 내용이 바뀐 것이다.
   if not FLink.Editing then
@@ -1121,7 +1121,7 @@ begin
   end;
 end;
 
-procedure TSCDbBoardBinder.LinkScrolled;
+procedure TDbBoardBinder.LinkScrolled;
 begin
   if FReading or FSyncing then
   begin
@@ -1131,8 +1131,8 @@ begin
   SyncSelection;
 end;
 
-function TSCDbBoardBinder.ReadRecord(const ACursor: ISCDataCursor; ARow: Integer;
-  out ARecord: TSCDbBoardRecord): Boolean;
+function TDbBoardBinder.ReadRecord(const ACursor: ISCDataCursor; ARow: Integer;
+  out ARecord: TDbBoardRecord): Boolean;
 begin
   ARecord.Id := '';
   ARecord.Key := Null;
@@ -1164,7 +1164,7 @@ begin
   Result := True;
 end;
 
-procedure TSCDbBoardBinder.Rebuild;
+procedure TDbBoardBinder.Rebuild;
 begin
   if (csDestroying in FOwner.ComponentState) or FReading then
   begin
@@ -1199,7 +1199,7 @@ begin
       // 전 레코드를 한 번에 보인다 — 나눠 가져오는 데이터셋이면 남은 행을 마저 가져온 뒤에 읽는다.
       SCFetchAllRows(LDs);
 
-      var LCursor: ISCDataCursor := TSCDataSetCursor.Create(LDs);
+      var LCursor: ISCDataCursor := TDataSetCursor.Create(LDs);
       if FKeyField <> '' then
       begin
         FKeyIndex := LCursor.IndexOfField(FKeyField);
@@ -1229,12 +1229,12 @@ begin
   SyncSelection;
 end;
 
-procedure TSCDbBoardBinder.Remember(AItem: TObject; const ARecord: TSCDbBoardRecord);
+procedure TDbBoardBinder.Remember(AItem: TObject; const ARecord: TDbBoardRecord);
 begin
   FItems.AddOrSetValue(AItem, ARecord);
 end;
 
-function TSCDbBoardBinder.Seek(ADataSet: TDataSet; const ARecord: TSCDbBoardRecord): Boolean;
+function TDbBoardBinder.Seek(ADataSet: TDataSet; const ARecord: TDbBoardRecord): Boolean;
 begin
   var LKeyField: TField := nil;
   if (FKeyField <> '') and not VarIsNull(ARecord.Key) then
@@ -1275,7 +1275,7 @@ begin
   end;
 end;
 
-procedure TSCDbBoardBinder.SetDataSource(AValue: TDataSource);
+procedure TDbBoardBinder.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 
@@ -1285,7 +1285,7 @@ begin
   end;
 end;
 
-procedure TSCDbBoardBinder.SetKeyField(const AValue: string);
+procedure TDbBoardBinder.SetKeyField(const AValue: string);
 begin
   if FKeyField = AValue then
   begin
@@ -1296,7 +1296,7 @@ begin
   Rebuild;
 end;
 
-procedure TSCDbBoardBinder.SourceRemoved(AComponent: TComponent);
+procedure TDbBoardBinder.SourceRemoved(AComponent: TComponent);
 begin
   if (FLink <> nil) and (AComponent = FLink.DataSource) then
   begin
@@ -1304,7 +1304,7 @@ begin
   end;
 end;
 
-procedure TSCDbBoardBinder.SyncSelection;
+procedure TDbBoardBinder.SyncSelection;
 begin
   if (csDestroying in FOwner.ComponentState) or FReading or FSyncing then
   begin
@@ -1336,11 +1336,11 @@ begin
   end;
 end;
 
-function TSCDbBoardBinder.WriteRecord(AItem: TObject; const AWrite: TSCDbBoardWriteProc): Boolean;
+function TDbBoardBinder.WriteRecord(AItem: TObject; const AWrite: TDbBoardWriteProc): Boolean;
 begin
   Result := False;
 
-  var LRecord: TSCDbBoardRecord;
+  var LRecord: TDbBoardRecord;
   if not CanWrite or not Find(AItem, LRecord) then
   begin
     Rebuild;
@@ -1376,26 +1376,26 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbTreeView'}
+{$REGION 'TDbTreeView'}
 
-constructor TSCDbTreeView.Create(AOwner: TComponent);
+constructor TDbTreeView.Create(AOwner: TComponent);
 begin
   inherited;
 
   FAutoExpand := True;
-  FBinder := TSCDbBoardBinder.Create(Self, BuildNodes, SelectId);
+  FBinder := TDbBoardBinder.Create(Self, BuildNodes, SelectId);
 end;
 
-destructor TSCDbTreeView.Destroy;
+destructor TDbTreeView.Destroy;
 begin
   FreeAndNil(FBinder);
 
   inherited;
 end;
 
-function TSCDbTreeView.AllNodes: TArray<TSCTreeNode>;
+function TDbTreeView.AllNodes: TArray<TTreeNode>;
 begin
-  var LList := TList<TSCTreeNode>.Create;
+  var LList := TList<TTreeNode>.Create;
   try
     for var I := 0 to RootNodes.Count - 1 do
     begin
@@ -1421,7 +1421,7 @@ begin
   end;
 end;
 
-procedure TSCDbTreeView.BuildNodes(const ACursor: ISCDataCursor);
+procedure TDbTreeView.BuildNodes(const ACursor: ISCDataCursor);
 begin
   var LExpanded := TDictionary<string, Boolean>.Create;
   try
@@ -1451,14 +1451,14 @@ begin
         SCDbBuildHierarchy(LRows,
           function(AParent: TObject; ARow: Integer): TObject
           begin
-            var LNode: TSCTreeNode;
+            var LNode: TTreeNode;
             if AParent = nil then
             begin
               LNode := RootNodes.Add(LRows[ARow].Caption, LRows[ARow].SubText);
             end
             else
             begin
-              LNode := TSCTreeNode(AParent).AddChild(LRows[ARow].Caption, LRows[ARow].SubText);
+              LNode := TTreeNode(AParent).AddChild(LRows[ARow].Caption, LRows[ARow].SubText);
             end;
 
             FBinder.Remember(LNode, LRows[ARow].Rec);
@@ -1493,7 +1493,7 @@ begin
   end;
 end;
 
-procedure TSCDbTreeView.DblClick;
+procedure TDbTreeView.DblClick;
 begin
   FBinder.BeginInput;
   try
@@ -1503,7 +1503,7 @@ begin
   end;
 end;
 
-procedure TSCDbTreeView.DoNodeSelect(ANode: TSCTreeNode);
+procedure TDbTreeView.DoNodeSelect(ANode: TTreeNode);
 begin
   { 이벤트보다 먼저 옮긴다 — OnNodeSelected 처리기가 데이터셋에서 그 레코드를 읽을 수 있다. }
   if FBinder <> nil then
@@ -1514,17 +1514,17 @@ begin
   inherited;
 end;
 
-function TSCDbTreeView.GetDataSource: TDataSource;
+function TDbTreeView.GetDataSource: TDataSource;
 begin
   Result := FBinder.DataSource;
 end;
 
-function TSCDbTreeView.GetKeyField: string;
+function TDbTreeView.GetKeyField: string;
 begin
   Result := FBinder.KeyField;
 end;
 
-procedure TSCDbTreeView.DoNodeDrop(ADragNode: TSCTreeNode; ADropIndex: Integer);
+procedure TDbTreeView.DoNodeDrop(ADragNode: TTreeNode; ADropIndex: Integer);
 begin
   if not Assigned(ADragNode) then
   begin
@@ -1555,7 +1555,7 @@ begin
   var LParentKey: Variant := Null;
   if ADragNode.Parent <> nil then
   begin
-    var LRecord: TSCDbBoardRecord;
+    var LRecord: TDbBoardRecord;
     if FBinder.Find(ADragNode.Parent, LRecord) then
     begin
       LParentKey := LRecord.Key;
@@ -1570,7 +1570,7 @@ begin
     end);
 end;
 
-procedure TSCDbTreeView.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TDbTreeView.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   FBinder.BeginInput;
   try
@@ -1580,7 +1580,7 @@ begin
   end;
 end;
 
-procedure TSCDbTreeView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDbTreeView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   FBinder.BeginInput;
   try
@@ -1590,7 +1590,7 @@ begin
   end;
 end;
 
-procedure TSCDbTreeView.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDbTreeView.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   FBinder.BeginInput;
   try
@@ -1600,12 +1600,12 @@ begin
   end;
 end;
 
-function TSCDbTreeView.NodeId(ANode: TSCTreeNode): string;
+function TDbTreeView.NodeId(ANode: TTreeNode): string;
 begin
   Result := FBinder.IdOf(ANode);
 end;
 
-procedure TSCDbTreeView.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbTreeView.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -1615,19 +1615,19 @@ begin
   end;
 end;
 
-function TSCDbTreeView.RebuildCount: Integer;
+function TDbTreeView.RebuildCount: Integer;
 begin
   Result := FBinder.BuildCount;
 end;
 
-procedure TSCDbTreeView.RefreshData;
+procedure TDbTreeView.RefreshData;
 begin
   FBinder.Rebuild;
 end;
 
-procedure TSCDbTreeView.SelectId(const AId: string);
+procedure TDbTreeView.SelectId(const AId: string);
 begin
-  var LTarget: TSCTreeNode := nil;
+  var LTarget: TTreeNode := nil;
   if AId <> '' then
   begin
     for var LNode in AllNodes do
@@ -1679,7 +1679,7 @@ begin
   end;
 end;
 
-procedure TSCDbTreeView.SetCaptionField(const AValue: string);
+procedure TDbTreeView.SetCaptionField(const AValue: string);
 begin
   if FCaptionField <> AValue then
   begin
@@ -1688,17 +1688,17 @@ begin
   end;
 end;
 
-procedure TSCDbTreeView.SetDataSource(AValue: TDataSource);
+procedure TDbTreeView.SetDataSource(AValue: TDataSource);
 begin
   FBinder.DataSource := AValue;
 end;
 
-procedure TSCDbTreeView.SetKeyField(const AValue: string);
+procedure TDbTreeView.SetKeyField(const AValue: string);
 begin
   FBinder.KeyField := AValue;
 end;
 
-procedure TSCDbTreeView.SetParentField(const AValue: string);
+procedure TDbTreeView.SetParentField(const AValue: string);
 begin
   if FParentField <> AValue then
   begin
@@ -1707,7 +1707,7 @@ begin
   end;
 end;
 
-procedure TSCDbTreeView.SetSubTextField(const AValue: string);
+procedure TDbTreeView.SetSubTextField(const AValue: string);
 begin
   if FSubTextField <> AValue then
   begin
@@ -1718,25 +1718,25 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbOrgChart'}
+{$REGION 'TDbOrgChart'}
 
-constructor TSCDbOrgChart.Create(AOwner: TComponent);
+constructor TDbOrgChart.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FBinder := TSCDbBoardBinder.Create(Self, BuildNodes, SelectId);
+  FBinder := TDbBoardBinder.Create(Self, BuildNodes, SelectId);
 end;
 
-destructor TSCDbOrgChart.Destroy;
+destructor TDbOrgChart.Destroy;
 begin
   FreeAndNil(FBinder);
 
   inherited;
 end;
 
-function TSCDbOrgChart.AllNodes: TArray<TSCOrgNode>;
+function TDbOrgChart.AllNodes: TArray<TOrgNode>;
 begin
-  var LList := TList<TSCOrgNode>.Create;
+  var LList := TList<TOrgNode>.Create;
   try
     for var I := 0 to Roots.Count - 1 do
     begin
@@ -1761,7 +1761,7 @@ begin
   end;
 end;
 
-procedure TSCDbOrgChart.BuildNodes(const ACursor: ISCDataCursor);
+procedure TDbOrgChart.BuildNodes(const ACursor: ISCDataCursor);
 begin
   FBinder.ClearRecords;
 
@@ -1778,14 +1778,14 @@ begin
       SCDbBuildHierarchy(LRows,
         function(AParent: TObject; ARow: Integer): TObject
         begin
-          var LNode: TSCOrgNode;
+          var LNode: TOrgNode;
           if AParent = nil then
           begin
             LNode := Roots.Add(LRows[ARow].Caption, LRows[ARow].SubText);
           end
           else
           begin
-            LNode := TSCOrgNode(AParent).AddChild(LRows[ARow].Caption, LRows[ARow].SubText);
+            LNode := TOrgNode(AParent).AddChild(LRows[ARow].Caption, LRows[ARow].SubText);
           end;
 
           FBinder.Remember(LNode, LRows[ARow].Rec);
@@ -1800,17 +1800,17 @@ begin
   Invalidate;
 end;
 
-function TSCDbOrgChart.GetDataSource: TDataSource;
+function TDbOrgChart.GetDataSource: TDataSource;
 begin
   Result := FBinder.DataSource;
 end;
 
-function TSCDbOrgChart.GetKeyField: string;
+function TDbOrgChart.GetKeyField: string;
 begin
   Result := FBinder.KeyField;
 end;
 
-procedure TSCDbOrgChart.UIAElementInvoke(const AId: Integer);
+procedure TDbOrgChart.UIAElementInvoke(const AId: Integer);
 begin
   FBinder.BeginInput;
   try
@@ -1826,7 +1826,7 @@ begin
   end;
 end;
 
-procedure TSCDbOrgChart.UIAElementSelect(const AId: Integer);
+procedure TDbOrgChart.UIAElementSelect(const AId: Integer);
 begin
   FBinder.BeginInput;
   try
@@ -1841,7 +1841,7 @@ begin
   end;
 end;
 
-procedure TSCDbOrgChart.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TDbOrgChart.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   FBinder.BeginInput;
   try
@@ -1858,7 +1858,7 @@ begin
   end;
 end;
 
-procedure TSCDbOrgChart.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDbOrgChart.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   FBinder.BeginInput;
   try
@@ -1878,12 +1878,12 @@ begin
   end;
 end;
 
-function TSCDbOrgChart.NodeId(ANode: TSCOrgNode): string;
+function TDbOrgChart.NodeId(ANode: TOrgNode): string;
 begin
   Result := FBinder.IdOf(ANode);
 end;
 
-procedure TSCDbOrgChart.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbOrgChart.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -1893,17 +1893,17 @@ begin
   end;
 end;
 
-function TSCDbOrgChart.RebuildCount: Integer;
+function TDbOrgChart.RebuildCount: Integer;
 begin
   Result := FBinder.BuildCount;
 end;
 
-procedure TSCDbOrgChart.RefreshData;
+procedure TDbOrgChart.RefreshData;
 begin
   FBinder.Rebuild;
 end;
 
-procedure TSCDbOrgChart.SelectId(const AId: string);
+procedure TDbOrgChart.SelectId(const AId: string);
 begin
   if AId = '' then
   begin
@@ -1920,7 +1920,7 @@ begin
   end;
 end;
 
-procedure TSCDbOrgChart.SetCaptionField(const AValue: string);
+procedure TDbOrgChart.SetCaptionField(const AValue: string);
 begin
   if FCaptionField <> AValue then
   begin
@@ -1929,17 +1929,17 @@ begin
   end;
 end;
 
-procedure TSCDbOrgChart.SetDataSource(AValue: TDataSource);
+procedure TDbOrgChart.SetDataSource(AValue: TDataSource);
 begin
   FBinder.DataSource := AValue;
 end;
 
-procedure TSCDbOrgChart.SetKeyField(const AValue: string);
+procedure TDbOrgChart.SetKeyField(const AValue: string);
 begin
   FBinder.KeyField := AValue;
 end;
 
-procedure TSCDbOrgChart.SetParentField(const AValue: string);
+procedure TDbOrgChart.SetParentField(const AValue: string);
 begin
   if FParentField <> AValue then
   begin
@@ -1948,7 +1948,7 @@ begin
   end;
 end;
 
-procedure TSCDbOrgChart.SetSubTextField(const AValue: string);
+procedure TDbOrgChart.SetSubTextField(const AValue: string);
 begin
   if FSubTextField <> AValue then
   begin
@@ -1959,9 +1959,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbKanban'}
+{$REGION 'TDbKanban'}
 
-constructor TSCDbKanban.Create(AOwner: TComponent);
+constructor TDbKanban.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1970,17 +1970,17 @@ begin
   CardButtons := [];
   ShowAddButton := False;
 
-  FBinder := TSCDbBoardBinder.Create(Self, BuildCards, SelectId);
+  FBinder := TDbBoardBinder.Create(Self, BuildCards, SelectId);
 end;
 
-destructor TSCDbKanban.Destroy;
+destructor TDbKanban.Destroy;
 begin
   FreeAndNil(FBinder);
 
   inherited;
 end;
 
-procedure TSCDbKanban.BuildCards(const ACursor: ISCDataCursor);
+procedure TDbKanban.BuildCards(const ACursor: ISCDataCursor);
 begin
   FBinder.ClearRecords;
 
@@ -2009,7 +2009,7 @@ begin
 
         for var LRow := 0 to ACursor.RecordCount - 1 do
         begin
-          var LRecord: TSCDbBoardRecord;
+          var LRecord: TDbBoardRecord;
           if not FBinder.ReadRecord(ACursor, LRow, LRecord) then
           begin
             Break;
@@ -2046,7 +2046,7 @@ begin
   BoardChanged;
 end;
 
-function TSCDbKanban.ColumnOfStatus(const AStatus: string): TSCKanbanColumn;
+function TDbKanban.ColumnOfStatus(const AStatus: string): TKanbanColumn;
 begin
   for var I := 0 to Columns.Count - 1 do
   begin
@@ -2059,7 +2059,7 @@ begin
   Result := nil;
 end;
 
-function TSCDbKanban.ColumnStatus(AColumn: TSCKanbanColumn): string;
+function TDbKanban.ColumnStatus(AColumn: TKanbanColumn): string;
 begin
   if AColumn = nil then
   begin
@@ -2073,7 +2073,7 @@ begin
   end;
 end;
 
-procedure TSCDbKanban.DblClick;
+procedure TDbKanban.DblClick;
 begin
   FBinder.BeginInput;
   try
@@ -2083,7 +2083,7 @@ begin
   end;
 end;
 
-procedure TSCDbKanban.DoCardClick(ACard: TSCKanbanCard);
+procedure TDbKanban.DoCardClick(ACard: TKanbanCard);
 begin
   { 이벤트보다 먼저 옮긴다 — OnCardClick 처리기가 데이터셋에서 그 레코드를 읽을 수 있다. }
   if FBinder <> nil then
@@ -2094,7 +2094,7 @@ begin
   inherited;
 end;
 
-procedure TSCDbKanban.DoCardMoved(const AInfo: TSCKanbanMoveInfo);
+procedure TDbKanban.DoCardMoved(const AInfo: TKanbanMoveInfo);
 begin
   if (FBinder <> nil) and MoveNeedsWrite(AInfo) then
   begin
@@ -2123,7 +2123,7 @@ begin
   inherited;
 end;
 
-function TSCDbKanban.DoCardMoving(const AInfo: TSCKanbanMoveInfo): Boolean;
+function TDbKanban.DoCardMoving(const AInfo: TKanbanMoveInfo): Boolean;
 begin
   Result := inherited DoCardMoving(AInfo);
 
@@ -2140,7 +2140,7 @@ begin
   end;
 end;
 
-function TSCDbKanban.FindCardById(const AId: string): TSCKanbanCard;
+function TDbKanban.FindCardById(const AId: string): TKanbanCard;
 begin
   for var I := 0 to Columns.Count - 1 do
   begin
@@ -2157,22 +2157,22 @@ begin
   Result := nil;
 end;
 
-function TSCDbKanban.GetDataSource: TDataSource;
+function TDbKanban.GetDataSource: TDataSource;
 begin
   Result := FBinder.DataSource;
 end;
 
-function TSCDbKanban.GetKeyField: string;
+function TDbKanban.GetKeyField: string;
 begin
   Result := FBinder.KeyField;
 end;
 
-function TSCDbKanban.IsRebuilding: Boolean;
+function TDbKanban.IsRebuilding: Boolean;
 begin
   Result := (FBinder <> nil) and FBinder.Reading;
 end;
 
-procedure TSCDbKanban.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TDbKanban.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   FBinder.BeginInput;
   try
@@ -2189,7 +2189,7 @@ begin
   end;
 end;
 
-procedure TSCDbKanban.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDbKanban.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   FBinder.BeginInput;
   try
@@ -2199,7 +2199,7 @@ begin
   end;
 end;
 
-procedure TSCDbKanban.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDbKanban.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   { 주의: 조상은 카드를 옮긴 뒤에도 그 카드 포인터로 날아가는 자리를 잰다. 저장 뒤의 다시 만들기가 그 사이에
     카드를 지우지 않게, 조상의 처리가 끝날 때까지 미룬다. }
@@ -2211,13 +2211,13 @@ begin
   end;
 end;
 
-function TSCDbKanban.MoveNeedsWrite(const AInfo: TSCKanbanMoveInfo): Boolean;
+function TDbKanban.MoveNeedsWrite(const AInfo: TKanbanMoveInfo): Boolean;
 begin
   Result := (AInfo.FromColumn <> AInfo.ToColumn) or
     ((FLaneField <> '') and (Lanes.Count > 0) and (AInfo.FromLane <> AInfo.ToLane));
 end;
 
-procedure TSCDbKanban.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbKanban.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -2227,17 +2227,17 @@ begin
   end;
 end;
 
-function TSCDbKanban.RebuildCount: Integer;
+function TDbKanban.RebuildCount: Integer;
 begin
   Result := FBinder.BuildCount;
 end;
 
-procedure TSCDbKanban.RefreshData;
+procedure TDbKanban.RefreshData;
 begin
   FBinder.Rebuild;
 end;
 
-procedure TSCDbKanban.SelectId(const AId: string);
+procedure TDbKanban.SelectId(const AId: string);
 begin
   if AId = '' then
   begin
@@ -2249,7 +2249,7 @@ begin
   end;
 end;
 
-procedure TSCDbKanban.SetCaptionField(const AValue: string);
+procedure TDbKanban.SetCaptionField(const AValue: string);
 begin
   if FCaptionField <> AValue then
   begin
@@ -2258,17 +2258,17 @@ begin
   end;
 end;
 
-procedure TSCDbKanban.SetDataSource(AValue: TDataSource);
+procedure TDbKanban.SetDataSource(AValue: TDataSource);
 begin
   FBinder.DataSource := AValue;
 end;
 
-procedure TSCDbKanban.SetKeyField(const AValue: string);
+procedure TDbKanban.SetKeyField(const AValue: string);
 begin
   FBinder.KeyField := AValue;
 end;
 
-procedure TSCDbKanban.SetLaneField(const AValue: string);
+procedure TDbKanban.SetLaneField(const AValue: string);
 begin
   if FLaneField <> AValue then
   begin
@@ -2277,7 +2277,7 @@ begin
   end;
 end;
 
-procedure TSCDbKanban.SetStatusField(const AValue: string);
+procedure TDbKanban.SetStatusField(const AValue: string);
 begin
   if FStatusField <> AValue then
   begin
@@ -2286,7 +2286,7 @@ begin
   end;
 end;
 
-procedure TSCDbKanban.SetTextField(const AValue: string);
+procedure TDbKanban.SetTextField(const AValue: string);
 begin
   if FTextField <> AValue then
   begin
@@ -2297,23 +2297,23 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbGantt'}
+{$REGION 'TDbGantt'}
 
-constructor TSCDbGantt.Create(AOwner: TComponent);
+constructor TDbGantt.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FBinder := TSCDbBoardBinder.Create(Self, BuildTasks, SelectId);
+  FBinder := TDbBoardBinder.Create(Self, BuildTasks, SelectId);
 end;
 
-destructor TSCDbGantt.Destroy;
+destructor TDbGantt.Destroy;
 begin
   FreeAndNil(FBinder);
 
   inherited;
 end;
 
-procedure TSCDbGantt.BuildTasks(const ACursor: ISCDataCursor);
+procedure TDbGantt.BuildTasks(const ACursor: ISCDataCursor);
 begin
   FBinder.ClearRecords;
 
@@ -2335,7 +2335,7 @@ begin
       try
         for var LRow := 0 to ACursor.RecordCount - 1 do
         begin
-          var LRecord: TSCDbBoardRecord;
+          var LRecord: TDbBoardRecord;
           if not FBinder.ReadRecord(ACursor, LRow, LRecord) then
           begin
             Break;
@@ -2417,17 +2417,17 @@ begin
   Invalidate;
 end;
 
-function TSCDbGantt.GetDataSource: TDataSource;
+function TDbGantt.GetDataSource: TDataSource;
 begin
   Result := FBinder.DataSource;
 end;
 
-function TSCDbGantt.GetKeyField: string;
+function TDbGantt.GetKeyField: string;
 begin
   Result := FBinder.KeyField;
 end;
 
-procedure TSCDbGantt.UIAElementInvoke(const AId: Integer);
+procedure TDbGantt.UIAElementInvoke(const AId: Integer);
 begin
   FBinder.BeginInput;
   try
@@ -2443,7 +2443,7 @@ begin
   end;
 end;
 
-procedure TSCDbGantt.UIAElementSelect(const AId: Integer);
+procedure TDbGantt.UIAElementSelect(const AId: Integer);
 begin
   FBinder.BeginInput;
   try
@@ -2458,7 +2458,7 @@ begin
   end;
 end;
 
-procedure TSCDbGantt.DoTaskChanged(ATask: TSCGanttTask);
+procedure TDbGantt.DoTaskChanged(ATask: TGanttTask);
 begin
   { 주의: 끌어 옮긴 기간을 그 레코드의 시작·끝 필드에 쓴다. 쓰지 않으면 화면에서만 옮겨지고 다시 읽을 때
     제자리로 돌아간다. 쓸 수 없는 데이터셋이거나 저장이 거부되면 다시 읽어 저장된 기간으로 되돌린다. }
@@ -2488,7 +2488,7 @@ begin
   inherited;
 end;
 
-procedure TSCDbGantt.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TDbGantt.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   FBinder.BeginInput;
   try
@@ -2505,7 +2505,7 @@ begin
   end;
 end;
 
-procedure TSCDbGantt.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDbGantt.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   FBinder.BeginInput;
   try
@@ -2522,7 +2522,7 @@ begin
   end;
 end;
 
-procedure TSCDbGantt.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbGantt.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -2532,17 +2532,17 @@ begin
   end;
 end;
 
-function TSCDbGantt.RebuildCount: Integer;
+function TDbGantt.RebuildCount: Integer;
 begin
   Result := FBinder.BuildCount;
 end;
 
-procedure TSCDbGantt.RefreshData;
+procedure TDbGantt.RefreshData;
 begin
   FBinder.Rebuild;
 end;
 
-procedure TSCDbGantt.SelectId(const AId: string);
+procedure TDbGantt.SelectId(const AId: string);
 begin
   if AId = '' then
   begin
@@ -2567,7 +2567,7 @@ begin
   end;
 end;
 
-procedure TSCDbGantt.SetCaptionField(const AValue: string);
+procedure TDbGantt.SetCaptionField(const AValue: string);
 begin
   if FCaptionField <> AValue then
   begin
@@ -2576,12 +2576,12 @@ begin
   end;
 end;
 
-procedure TSCDbGantt.SetDataSource(AValue: TDataSource);
+procedure TDbGantt.SetDataSource(AValue: TDataSource);
 begin
   FBinder.DataSource := AValue;
 end;
 
-procedure TSCDbGantt.SetDependsOnField(const AValue: string);
+procedure TDbGantt.SetDependsOnField(const AValue: string);
 begin
   if FDependsOnField <> AValue then
   begin
@@ -2590,7 +2590,7 @@ begin
   end;
 end;
 
-procedure TSCDbGantt.SetFinishField(const AValue: string);
+procedure TDbGantt.SetFinishField(const AValue: string);
 begin
   if FFinishField <> AValue then
   begin
@@ -2599,12 +2599,12 @@ begin
   end;
 end;
 
-procedure TSCDbGantt.SetKeyField(const AValue: string);
+procedure TDbGantt.SetKeyField(const AValue: string);
 begin
   FBinder.KeyField := AValue;
 end;
 
-procedure TSCDbGantt.SetProgressField(const AValue: string);
+procedure TDbGantt.SetProgressField(const AValue: string);
 begin
   if FProgressField <> AValue then
   begin
@@ -2613,7 +2613,7 @@ begin
   end;
 end;
 
-procedure TSCDbGantt.SetProgressPercent(AValue: Boolean);
+procedure TDbGantt.SetProgressPercent(AValue: Boolean);
 begin
   if FProgressPercent <> AValue then
   begin
@@ -2622,7 +2622,7 @@ begin
   end;
 end;
 
-procedure TSCDbGantt.SetStartField(const AValue: string);
+procedure TDbGantt.SetStartField(const AValue: string);
 begin
   if FStartField <> AValue then
   begin
@@ -2631,30 +2631,30 @@ begin
   end;
 end;
 
-function TSCDbGantt.TaskId(ATask: TSCGanttTask): string;
+function TDbGantt.TaskId(ATask: TGanttTask): string;
 begin
   Result := FBinder.IdOf(ATask);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbScheduler'}
+{$REGION 'TDbScheduler'}
 
-constructor TSCDbScheduler.Create(AOwner: TComponent);
+constructor TDbScheduler.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FBinder := TSCDbBoardBinder.Create(Self, BuildEvents, SelectId);
+  FBinder := TDbBoardBinder.Create(Self, BuildEvents, SelectId);
 end;
 
-destructor TSCDbScheduler.Destroy;
+destructor TDbScheduler.Destroy;
 begin
   FreeAndNil(FBinder);
 
   inherited;
 end;
 
-procedure TSCDbScheduler.BuildEvents(const ACursor: ISCDataCursor);
+procedure TDbScheduler.BuildEvents(const ACursor: ISCDataCursor);
 begin
   FBinder.ClearRecords;
 
@@ -2677,7 +2677,7 @@ begin
 
       for var LRow := 0 to ACursor.RecordCount - 1 do
       begin
-        var LRecord: TSCDbBoardRecord;
+        var LRecord: TDbBoardRecord;
         if not FBinder.ReadRecord(ACursor, LRow, LRecord) then
         begin
           Break;
@@ -2714,27 +2714,27 @@ begin
   Invalidate;
 end;
 
-function TSCDbScheduler.EventId(AEvent: TSCSchedulerEvent): string;
+function TDbScheduler.EventId(AEvent: TSchedulerEvent): string;
 begin
   Result := FBinder.IdOf(AEvent);
 end;
 
-function TSCDbScheduler.IsEventsStored: Boolean;
+function TDbScheduler.IsEventsStored: Boolean;
 begin
   Result := inherited IsEventsStored and (DataSource = nil);
 end;
 
-function TSCDbScheduler.GetDataSource: TDataSource;
+function TDbScheduler.GetDataSource: TDataSource;
 begin
   Result := FBinder.DataSource;
 end;
 
-function TSCDbScheduler.GetKeyField: string;
+function TDbScheduler.GetKeyField: string;
 begin
   Result := FBinder.KeyField;
 end;
 
-function TSCDbScheduler.HasEvent(AEvent: TSCSchedulerEvent): Boolean;
+function TDbScheduler.HasEvent(AEvent: TSchedulerEvent): Boolean;
 begin
   for var I := 0 to Events.Count - 1 do
   begin
@@ -2747,7 +2747,7 @@ begin
   Result := False;
 end;
 
-procedure TSCDbScheduler.UIAElementInvoke(const AId: Integer);
+procedure TDbScheduler.UIAElementInvoke(const AId: Integer);
 begin
   FBinder.BeginInput;
   try
@@ -2763,7 +2763,7 @@ begin
   end;
 end;
 
-procedure TSCDbScheduler.UIAElementSelect(const AId: Integer);
+procedure TDbScheduler.UIAElementSelect(const AId: Integer);
 begin
   FBinder.BeginInput;
   try
@@ -2778,7 +2778,7 @@ begin
   end;
 end;
 
-procedure TSCDbScheduler.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TDbScheduler.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   FBinder.BeginInput;
   try
@@ -2788,7 +2788,7 @@ begin
   end;
 end;
 
-procedure TSCDbScheduler.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDbScheduler.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   FBinder.BeginInput;
   try
@@ -2812,7 +2812,7 @@ begin
   end;
 end;
 
-procedure TSCDbScheduler.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDbScheduler.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   FBinder.BeginInput;
   try
@@ -2832,7 +2832,7 @@ begin
   end;
 end;
 
-procedure TSCDbScheduler.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbScheduler.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -2842,7 +2842,7 @@ begin
   end;
 end;
 
-function TSCDbScheduler.PostEvent(AEvent: TSCSchedulerEvent): Boolean;
+function TDbScheduler.PostEvent(AEvent: TSchedulerEvent): Boolean;
 begin
   if AEvent = nil then
   begin
@@ -2864,20 +2864,20 @@ begin
     end);
 end;
 
-function TSCDbScheduler.RebuildCount: Integer;
+function TDbScheduler.RebuildCount: Integer;
 begin
   Result := FBinder.BuildCount;
 end;
 
-procedure TSCDbScheduler.RefreshData;
+procedure TDbScheduler.RefreshData;
 begin
   FBinder.Rebuild;
 end;
 
-procedure TSCDbScheduler.SelectId(const AId: string);
+procedure TDbScheduler.SelectId(const AId: string);
 begin
   // 데이터셋의 현재 레코드에 해당하는 일정을 강조한다. 일정이 없는 레코드(시작이 NULL)면 강조를 지운다.
-  var LFound: TSCSchedulerEvent := nil;
+  var LFound: TSchedulerEvent := nil;
   if AId <> '' then
   begin
     for var I := 0 to Events.Count - 1 do
@@ -2893,7 +2893,7 @@ begin
   SelectedEvent := LFound;
 end;
 
-procedure TSCDbScheduler.SetAllDayField(const AValue: string);
+procedure TDbScheduler.SetAllDayField(const AValue: string);
 begin
   if FAllDayField <> AValue then
   begin
@@ -2902,7 +2902,7 @@ begin
   end;
 end;
 
-procedure TSCDbScheduler.SetCaptionField(const AValue: string);
+procedure TDbScheduler.SetCaptionField(const AValue: string);
 begin
   if FCaptionField <> AValue then
   begin
@@ -2911,12 +2911,12 @@ begin
   end;
 end;
 
-procedure TSCDbScheduler.SetDataSource(AValue: TDataSource);
+procedure TDbScheduler.SetDataSource(AValue: TDataSource);
 begin
   FBinder.DataSource := AValue;
 end;
 
-procedure TSCDbScheduler.SetFinishField(const AValue: string);
+procedure TDbScheduler.SetFinishField(const AValue: string);
 begin
   if FFinishField <> AValue then
   begin
@@ -2925,12 +2925,12 @@ begin
   end;
 end;
 
-procedure TSCDbScheduler.SetKeyField(const AValue: string);
+procedure TDbScheduler.SetKeyField(const AValue: string);
 begin
   FBinder.KeyField := AValue;
 end;
 
-procedure TSCDbScheduler.SetResourceField(const AValue: string);
+procedure TDbScheduler.SetResourceField(const AValue: string);
 begin
   if FResourceField <> AValue then
   begin
@@ -2939,7 +2939,7 @@ begin
   end;
 end;
 
-procedure TSCDbScheduler.SetStartField(const AValue: string);
+procedure TDbScheduler.SetStartField(const AValue: string);
 begin
   if FStartField <> AValue then
   begin
@@ -2950,21 +2950,21 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbPivotDataLink'}
+{$REGION 'TDbPivotDataLink'}
 
-constructor TSCDbPivotDataLink.Create(AOwner: TSCDbPivotLink);
+constructor TDbPivotDataLink.Create(AOwner: TDbPivotLink);
 begin
   inherited Create;
 
   FOwner := AOwner;
 end;
 
-procedure TSCDbPivotDataLink.ActiveChanged;
+procedure TDbPivotDataLink.ActiveChanged;
 begin
   FOwner.Reload;
 end;
 
-procedure TSCDbPivotDataLink.DataSetChanged;
+procedure TDbPivotDataLink.DataSetChanged;
 begin
   if SCIsScanEcho(DataSet) then
   begin
@@ -2974,46 +2974,46 @@ begin
   FOwner.LinkDataChanged;
 end;
 
-procedure TSCDbPivotDataLink.DataSetScrolled(ADistance: Integer);
+procedure TDbPivotDataLink.DataSetScrolled(ADistance: Integer);
 begin
   { 피벗에는 현재 레코드가 없다 — 조상처럼 DataSetChanged 로 넘기면 스크롤마다 전 레코드를 다시 읽는다. }
 end;
 
-procedure TSCDbPivotDataLink.LayoutChanged;
+procedure TDbPivotDataLink.LayoutChanged;
 begin
   FOwner.Reload;
 end;
 
-procedure TSCDbPivotDataLink.RecordChanged(AField: TField);
+procedure TDbPivotDataLink.RecordChanged(AField: TField);
 begin
   FOwner.LinkRecordChanged;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbPivotLink'}
+{$REGION 'TDbPivotLink'}
 
-constructor TSCDbPivotLink.Create(AOwner: TComponent);
+constructor TDbPivotLink.Create(AOwner: TComponent);
 begin
   inherited;
 
   FLoadedRecords := -1;
-  FLink := TSCDbPivotDataLink.Create(Self);
+  FLink := TDbPivotDataLink.Create(Self);
 end;
 
-destructor TSCDbPivotLink.Destroy;
+destructor TDbPivotLink.Destroy;
 begin
   FreeAndNil(FLink);
 
   inherited;
 end;
 
-function TSCDbPivotLink.GetDataSource: TDataSource;
+function TDbPivotLink.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-procedure TSCDbPivotLink.LinkDataChanged;
+procedure TDbPivotLink.LinkDataChanged;
 begin
   { 주의: 스냅숏 원본은 읽는 동안 스스로 DisableControls·EnableControls 를 하고, 그 끝의 통지가 여기로 온다.
     그것에 다시 읽으면 끝나지 않는다. }
@@ -3035,12 +3035,12 @@ begin
   end;
 end;
 
-procedure TSCDbPivotLink.LinkRecordChanged;
+procedure TDbPivotLink.LinkRecordChanged;
 begin
   FDirty := True;
 end;
 
-procedure TSCDbPivotLink.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbPivotLink.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -3060,7 +3060,7 @@ begin
   end;
 end;
 
-procedure TSCDbPivotLink.Reload;
+procedure TDbPivotLink.Reload;
 begin
   if (csDestroying in ComponentState) or FReading or (FPivotGrid = nil) or
      (csDestroying in FPivotGrid.ComponentState) then
@@ -3083,7 +3083,7 @@ begin
   begin
     FReading := True;
     try
-      LSource := TSCPivotDataSetSource.Create(LDs);
+      LSource := TPivotDataSetSource.Create(LDs);
     finally
       FReading := False;
     end;
@@ -3102,7 +3102,7 @@ begin
   FPivotGrid.Refresh;
 end;
 
-procedure TSCDbPivotLink.SetDataSource(AValue: TDataSource);
+procedure TDbPivotLink.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 
@@ -3112,7 +3112,7 @@ begin
   end;
 end;
 
-procedure TSCDbPivotLink.SetPivotGrid(AValue: TSCPivotGrid);
+procedure TDbPivotLink.SetPivotGrid(AValue: TPivotGrid);
 begin
   if FPivotGrid = AValue then
   begin

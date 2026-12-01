@@ -1,5 +1,5 @@
 ﻿/// <summary>네이티브 설정 프레임워크 — 렌더링 컴포넌트.
-///   TSCSettingsSchema(선언적) + ISCSettingsStore(저장소) 를 받아 좌측 카테고리 네비 +
+///   TSettingsSchema(선언적) + ISCSettingsStore(저장소) 를 받아 좌측 카테고리 네비 +
 ///   섹션별 스크롤 폼 + 필드 위젯을 자동 생성한다. 앱은 스키마/저장소/커스텀 렌더러만 제공.
 ///   범용 — 향후 COMPONENT(FBControls) 이관 예정.</summary>
 unit SCSettingsForm;
@@ -28,10 +28,10 @@ type
   /// <summary>D2D 커스텀 세로 스크롤 컨테이너. Win32 스크롤바를 쓰지 않아 휠 스크롤 시
   ///   깜빡임이 없고(콘텐츠 패널 이동 방식), 콘텐츠가 넘치면 좁은 테마 스크롤바가 상시 표시된다.
   ///   자식 컨트롤은 Content 에 배치하고, 배치 후 RecalcContent 를 호출한다.</summary>
-  TSCVScrollBox = class(TSCCustomControl, ISCAccessible)
+  TVScrollBox = class(TSCCustomControl, ISCAccessible)
   strict private
     const
-      { 주의: 두께·최소 썸 높이는 <b>렌더러</b>가 정한다(TSCScrollBarRenderer.BarThickness).
+      { 주의: 두께·최소 썸 높이는 <b>렌더러</b>가 정한다(TScrollBarRenderer.BarThickness).
         여기서 고정 픽셀을 박으면 DPI 스케일이 빠져 <b>고해상도에서 다른 컨트롤보다 가늘어진다</b>. }
       /// 바퀴 한 칸·화살표 한 번에 움직이는 거리(96DPI 논리값).
       CScrollStep = 50;
@@ -42,7 +42,7 @@ type
     FDragOffset: Integer;
     FDragging: Boolean;
     FFillHeight: Boolean;
-    FHotArrow: TSCScrollBarPart;
+    FHotArrow: TScrollBarPart;
     FScrollPos: Integer;
     FThumbHot: Boolean;
 
@@ -55,7 +55,7 @@ type
     procedure SetFillHeight(AValue: Boolean);
     procedure SetScrollPos(AValue: Integer);
     { 렌더러에 넘길 상태를 만드는 <b>단일 지점</b> — 그리기·맞히기가 같은 값을 본다. }
-    function  ScrollBarState: TSCScrollBarState;
+    function  ScrollBarState: TScrollBarState;
     function  ThumbRect: TRect;
     procedure UpdateContentBounds;
     procedure UpdateContentClip;
@@ -64,7 +64,7 @@ type
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
 
     // ISCAccessible — 설정폼 내부 스크롤 영역(urPane). 자식은 windowed host 로 자동 노출된다.
@@ -103,13 +103,13 @@ type
   end;
 
   /// <summary>커스텀 섹션 빌더 — 앱이 AParent(스크롤박스 콘텐츠) 에 자체 UI 구성.</summary>
-  TSCSettingsCustomBuild = reference to procedure(AParent: TWinControl;
+  TSettingsCustomBuild = reference to procedure(AParent: TWinControl;
     const AStore: ISCSettingsStore);
   /// <summary>커스텀 섹션 저장 — Apply 시 호출 (선택).</summary>
-  TSCSettingsCustomCollect = reference to procedure(const AStore: ISCSettingsStore);
+  TSettingsCustomCollect = reference to procedure(const AStore: ISCSettingsStore);
 
   /// <summary>손으로 그리는 섹션이 세로 자리를 쓰는 방식.</summary>
-  TSCSettingsCustomLayout = (
+  TSettingsCustomLayout = (
     /// <summary>내용이 넘치면 섹션이 스크롤된다(기본).</summary>
     sclScroll,
     /// <summary>스크롤 없이 섹션 높이를 채운다 — 빌더는 자식을 <c>Align</c> 으로 놓는다.</summary>
@@ -120,7 +120,7 @@ type
   /// <remarks>주의: 값을 쓰는 자리마다 <c>Sc()</c> 를 다시 부르지 않는다. 어떤 줄은
   ///   <c>Sc(CMargin)</c> 이고 어떤 줄은 <c>CMargin</c> 이면 고DPI 에서 <b>라벨과 입력칸의
   ///   왼쪽 변이 어긋난다</b>. 한 곳에서 만들어 넘기면 그 갈림이 생길 자리가 없다.</remarks>
-  TSCSettingsMetrics = record
+  TSettingsMetrics = record
     Margin: Integer;
     RowGap: Integer;
     CtrlH: Integer;
@@ -132,10 +132,10 @@ type
   end;
 
   /// <summary>본문 한 줄의 가로 자리 — 라벨의 왼쪽 변·값 칸의 시작·오른쪽 끝.</summary>
-  /// <remarks>주의: 스키마 항목과 손으로 그리는 칸(<see cref="TSCSettingsForm.RegisterCustom"/>)이
+  /// <remarks>주의: 스키마 항목과 손으로 그리는 칸(<see cref="TSettingsForm.RegisterCustom"/>)이
   ///   <b>모두 이것만</b> 쓴다. 칸마다 여백을 따로 셈하면 같은 창의 탭마다 오른쪽 끝이
   ///   세 갈래(묶음 안 항목·묶음 밖 항목·손으로 그린 칸)로 갈린다.</remarks>
-  TSCSettingsColumns = record
+  TSettingsColumns = record
     /// <summary>라벨과 전폭 칸의 왼쪽 변.</summary>
     Left: Integer;
     /// <summary>왼쪽 변부터 오른쪽 끝까지의 폭.</summary>
@@ -155,7 +155,7 @@ type
   ///   주의: <b>기본은 <c>slClassic</c> 이다.</b> 이 창은 다섯 앱이 함께 쓰므로, 새 배치를
   ///   기본으로 삼으면 <b>아무도 요청하지 않은 앱의 화면까지</b> 바뀐다. 켜는 쪽이 켠다.
   /// </remarks>
-  TSCSettingsLayout = (
+  TSettingsLayout = (
     /// <summary>왼쪽 목록에 그룹 머리를 낸다.</summary>
     slClassic,
     /// <summary>왼쪽 목록을 <b>한 층</b>으로 낸다 — 그룹 머리를 내지 않는다.</summary>
@@ -168,23 +168,23 @@ type
   );
 
   /// <summary>스키마에 따라 설정 항목을 섹션별로 표시하고, 확인하면 입력값을 저장소에 쓴다.</summary>
-  TSCSettingsForm = class(TSCDialog)
+  TSettingsForm = class(TDialog)
   private
     type
       TBound = record
-        Field: TSCSettingField;
+        Field: TSettingField;
         Ctrl: TComponent;
       end;
   private
     FApplied: Boolean;
     FBound: TList<TBound>;
-    FCustomBuild: TDictionary<string, TSCSettingsCustomBuild>;
-    FCustomCollect: TDictionary<string, TSCSettingsCustomCollect>;
-    FCustomLayout: TDictionary<string, TSCSettingsCustomLayout>;
+    FCustomBuild: TDictionary<string, TSettingsCustomBuild>;
+    FCustomCollect: TDictionary<string, TSettingsCustomCollect>;
+    FCustomLayout: TDictionary<string, TSettingsCustomLayout>;
     FHosts: TArray<TWinControl>;
-    FLayout: TSCSettingsLayout;
-    FNav: TSCNavView;
-    FSchema: TSCSettingsSchema;
+    FLayout: TSettingsLayout;
+    FNav: TNavView;
+    FSchema: TSettingsSchema;
     FStore: ISCSettingsStore;
 
     FOnApplied: TProc;
@@ -192,12 +192,12 @@ type
     procedure BuildNav(AParent: TWinControl);
     procedure BuildSections(AParent: TWinControl);
     procedure DoCancelClick(ASender: TObject);
-    procedure DoNavSelect(ASender: TObject; AItem: TSCNavItem);
+    procedure DoNavSelect(ASender: TObject; AItem: TNavItem);
     procedure DoOkClick(ASender: TObject);
-    function  GetCtrlValue(const AField: TSCSettingField; ACtrl: TComponent): string;
+    function  GetCtrlValue(const AField: TSettingField; ACtrl: TComponent): string;
     /// <summary>섹션 인덱스에 대응하는 내비 항목 키를 만든다(Id 우선, 없으면 순번).</summary>
     function  NavKeyOf(AIndex: Integer): string;
-    procedure RenderField(AParent: TWinControl; const AField: TSCSettingField; var AY: Integer);
+    procedure RenderField(AParent: TWinControl; const AField: TSettingField; var AY: Integer);
     /// <summary>한 섹션의 본문을 짓는다 — 묶음은 <b>점선 상자</b>로 감싼다.</summary>
     /// <param name="AParent">스크롤 상자의 내용 패널.</param>
     /// <param name="AFields">그 섹션의 항목들(묶음 머리가 섞여 있다).</param>
@@ -209,10 +209,10 @@ type
     ///   주의: 묶음에 들지 않은 항목(머리 앞에 있는 것)은 패널에 바로 놓인다 —
     ///   묶음을 쓰지 않는 앱의 화면이 달라지지 않는다.
     /// </remarks>
-    procedure RenderFields(AParent: TWinControl; const AFields: TArray<TSCSettingField>);
+    procedure RenderFields(AParent: TWinControl; const AFields: TArray<TSettingField>);
     procedure SaveAll;
-    procedure SetCtrlValue(const AField: TSCSettingField; ACtrl: TComponent; const AValue: string);
-    procedure SetLayout(AValue: TSCSettingsLayout);
+    procedure SetCtrlValue(const AField: TSettingField; ACtrl: TComponent; const AValue: string);
+    procedure SetLayout(AValue: TSettingsLayout);
     procedure ShowSection(AIndex: Integer);
   public
     /// <summary>지금 배치에 쓸 치수 — 밀도와 DPI 가 반영된 값이다.</summary>
@@ -221,7 +221,7 @@ type
     ///   주의: <b>공개인 까닭</b>: <see cref="RegisterCustom"/> 으로 <b>손수 그리는 칸</b>이
     ///   스키마가 그린 칸과 <b>같은 치수</b>를 써야 한다. 감추면 앱이 상수를 따로
     ///   적고, 그 순간 같은 창에 <b>두 가지 서식</b>이 생긴다(라디오 그룹이 칸마다 높이가 달라진다).</remarks>
-    function  Metrics: TSCSettingsMetrics;
+    function  Metrics: TSettingsMetrics;
 
     /// <summary>본문 칸을 놓을 가로 자리를 돌려준다 — 모든 탭이 같은 세로선에 맞추는 기준.</summary>
     /// <param name="AParent">칸을 놓을 부모. 섹션의 내용 패널(<c>RegisterCustom</c> 빌더가 받는
@@ -229,13 +229,13 @@ type
     /// <returns>밀도·DPI 가 반영된 왼쪽 변·폭·라벨 폭·값 칸 시작.</returns>
     /// <remarks>
     ///   오른쪽 여백은 왼쪽과 같다 — 섹션 상자의 <b>바깥 변</b>에서 잰다. 내용 패널은 스크롤바
-    ///   띠만큼 좁으므로 그 띠(<c>TSCScrollBarRenderer.BarThickness</c>)를 여백 안에 넣는다.
+    ///   띠만큼 좁으므로 그 띠(<c>TScrollBarRenderer.BarThickness</c>)를 여백 안에 넣는다.
     ///   묶음 상자는 이미 이 자리에 놓이므로 그 안에서는 상자 폭을 그대로 쓴다.
     /// </remarks>
-    function  ContentColumns(AParent: TWinControl): TSCSettingsColumns;
+    function  ContentColumns(AParent: TWinControl): TSettingsColumns;
 
     /// <summary>스키마와 저장소를 연결하고 창의 크기와 제목을 초기화한다. 화면 구성은 <see cref="Execute"/> 에서 한다.</summary>
-    constructor CreateForm(const ASchema: TSCSettingsSchema; const AStore: ISCSettingsStore); reintroduce;
+    constructor CreateForm(const ASchema: TSettingsSchema; const AStore: ISCSettingsStore); reintroduce;
     destructor Destroy; override;
 
     /// <summary>커스텀 섹션 렌더러 등록 (CustomRender 키 기준).</summary>
@@ -245,9 +245,9 @@ type
     /// <param name="ALayout">세로 자리를 쓰는 방식. <c>sclFill</c> 이면 섹션이 스크롤하지 않고
     ///   내용 패널이 늘 보이는 높이와 같다 — 제 스크롤을 가진 표가 남은 높이를 채울 때 쓴다.</param>
     procedure RegisterCustom(const AKind: string;
-      const ABuild: TSCSettingsCustomBuild;
-      const ACollect: TSCSettingsCustomCollect = nil;
-      ALayout: TSCSettingsCustomLayout = sclScroll);
+      const ABuild: TSettingsCustomBuild;
+      const ACollect: TSettingsCustomCollect = nil;
+      ALayout: TSettingsCustomLayout = sclScroll);
 
     /// <summary>항목에 <b>툴팁</b>을 단다 — 마우스를 올리면 제목(굵게)과 설명이 뜬다.</summary>
     /// <param name="AControl">툴팁을 달 컨트롤. <c>ShowHint</c> 도 켠다. 자식 컨트롤은 제 힌트가
@@ -256,7 +256,7 @@ type
     /// <param name="AText">설명. 빈 글자면 툴팁을 뗀다. <c>&lt;b&gt;</c> 같은 마크업은 걷어 낸다
     ///   (툴팁 문자열은 <c>SCHintText</c> 가 짓고 그것이 글자를 이스케이프한다).</param>
     /// <remarks>
-    ///   주의: 스키마 항목은 <c>TSCSettingField.Hint</c> 로 저절로 달린다 — 이것은 <b>손으로 그리는
+    ///   주의: 스키마 항목은 <c>TSettingField.Hint</c> 로 저절로 달린다 — 이것은 <b>손으로 그리는
     ///   섹션</b>(<see cref="RegisterCustom"/>)이 같은 모양의 툴팁을 달라고 있다.
     ///   주의: 항목 아래에 설명 라벨을 따로 놓지 않는다 — 항목마다 설명이 붙으면 정작 고르려는
     ///   이름이 묻힌다. 놓치면 안 되는 경고만 그 자리에 둔다.
@@ -264,9 +264,9 @@ type
     procedure SetItemHint(AControl: TControl; const ATitle, AText: string);
 
     /// <summary>모달 표시. True = 사용자가 적용(OK/Apply) 했음.</summary>
-    class function Execute(const ASchema: TSCSettingsSchema;
+    class function Execute(const ASchema: TSettingsSchema;
       const AStore: ISCSettingsStore; const AInitialSection: string = '';
-      const ASetup: TProc<TSCSettingsForm> = nil): Boolean; static;
+      const ASetup: TProc<TSettingsForm> = nil): Boolean; static;
 
     /// <summary>배치 방식. 기본 <c>slClassic</c>.</summary>
     /// <remarks>
@@ -274,7 +274,7 @@ type
     ///   <b>앞</b>에 불리므로, 거기서 정한 값이 목록을 짓는 데 쓰인다. 다 지은 뒤에 바꾸면
     ///   아무 일도 일어나지 않는다(다시 짓지 않는다).
     /// </remarks>
-    property Layout: TSCSettingsLayout read FLayout write SetLayout default slClassic;
+    property Layout: TSettingsLayout read FLayout write SetLayout default slClassic;
 
     /// <summary>Apply/OK 로 저장된 직후 호출 (영속화 + 라이브 적용용).</summary>
     property OnApplied: TProc read FOnApplied write FOnApplied;
@@ -290,7 +290,7 @@ uses
   SCColorButton,
   SCComboBox,
   SCLabels,
-  SCButtonEdit,   { TSCDirectoryEdit — skFolder }
+  SCButtonEdit,   { TDirectoryEdit — skFolder }
   SCEdit,
   SCButtons,
   SCCheckControls,
@@ -330,29 +330,29 @@ const
     주의: <b>본문의 여백·높이는 밀도마다 다르다.</b> 위의 상수 하나로만 두면
       <c>Density := cdCompact</c> 를 줘도 <b>아래 단추만</b> 작아지고 항목 간격은 그대로다
       (<c>BuildFooter</c> 의 설명과 같은 함정).
-    주의: 차례는 <c>TSCDensity</c> 의 선언 순서다 — default · compact · normal · relaxed.
+    주의: 차례는 <c>TDensity</c> 의 선언 순서다 — default · compact · normal · relaxed.
       <c>cdDefault</c> 는 <c>SCResolveDensity</c> 가 전역 기본으로 풀어 주므로 이 자리에
       오지 않지만, 배열에 구멍을 남기지 않으려고 normal 과 같은 값을 적어 둔다.
     주의: 위의 <c>CMargin</c>·<c>CRowGap</c>·<c>CCtrlH</c> 는 normal 열과 <b>같은 값</b>이고,
       내비·푸터처럼 밀도를 타지 않는 자리가 계속 쓴다.
   }
-  CMarginOf:    array[TSCDensity] of Integer = (28, 20, 28, 34);
-  CRowGapOf:    array[TSCDensity] of Integer = (14,  8, 14, 20);
-  CCtrlHOf:     array[TSCDensity] of Integer = (26, 22, 26, 32);
+  CMarginOf:    array[TDensity] of Integer = (28, 20, 28, 34);
+  CRowGapOf:    array[TDensity] of Integer = (14,  8, 14, 20);
+  CCtrlHOf:     array[TDensity] of Integer = (26, 22, 26, 32);
   { 라벨 한 줄이 차지하는 높이 — <b>라벨 다음 컨트롤까지의 간격</b>이다.
     주의: <b>라벨 자체가 <c>Sc(16)</c> 높이라, 이 값이 그보다 작으면 컨트롤이 라벨을 파고든다.</b>
     15 면 <b>1px 겹쳐</b> 화면에서는 「라벨과 입력칸이 붙어 있다」로 보인다.
     16 에 숨 쉴 자리를 더한 값이라야 한다. }
-  CLabelGapOf:  array[TSCDensity] of Integer = (22, 20, 22, 26);
+  CLabelGapOf:  array[TDensity] of Integer = (22, 20, 22, 26);
   { 토글 한 줄 전체의 높이와 스위치 자체의 높이. }
-  CSwitchRowOf: array[TSCDensity] of Integer = (30, 24, 30, 36);
-  CSwitchHOf:   array[TSCDensity] of Integer = (22, 18, 22, 26);
+  CSwitchRowOf: array[TDensity] of Integer = (30, 24, 30, 36);
+  CSwitchHOf:   array[TDensity] of Integer = (22, 18, 22, 26);
   { 라디오 그룹 — 항목 한 줄의 높이와 상자의 위아래 여백.
     주의: <b>줄 높이를 글자 높이에 바짝 붙이지 않는다</b>. 22(글자 상자 16 + 6)면
     항목들이 서로 붙어 <b>한 덩어리</b>로 읽힌다 — 고르는 줄은 눈이 하나씩 짚어야 하므로 줄 사이에 숨 쉴 자리가 있어야 한다.
     주의: 상자 여백도 함께 올린다 — 줄만 벌리면 첫 항목과 캡션, 끝 항목과 아랫변이 도로 붙는다. }
-  CRadioItemOf: array[TSCDensity] of Integer = (28, 23, 28, 32);
-  CRadioPadOf:  array[TSCDensity] of Integer = (38, 30, 38, 44);
+  CRadioItemOf: array[TDensity] of Integer = (28, 23, 28, 32);
+  CRadioPadOf:  array[TDensity] of Integer = (38, 30, 38, 44);
 
 function HexToColor(const AHex: string): TColor;
 begin
@@ -393,9 +393,9 @@ begin
   Result := Format('#%.2x%.2x%.2x', [GetRValue(LRgb), GetGValue(LRgb), GetBValue(LRgb)]);
 end;
 
-{ TSCVScrollBox }
+{ TVScrollBox }
 
-constructor TSCVScrollBox.Create(AOwner: TComponent);
+constructor TVScrollBox.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -411,17 +411,17 @@ begin
   FContent := LPanel;
 end;
 
-function TSCVScrollBox.HasOverflow: Boolean;
+function TVScrollBox.HasOverflow: Boolean;
 begin
   Result := FContentHeight > ClientHeight;
 end;
 
-function TSCVScrollBox.MaxScroll: Integer;
+function TVScrollBox.MaxScroll: Integer;
 begin
   Result := System.Math.Max(0, FContentHeight - ClientHeight);
 end;
 
-procedure TSCVScrollBox.SetScrollPos(AValue: Integer);
+procedure TVScrollBox.SetScrollPos(AValue: Integer);
 begin
   AValue := System.Math.Max(0, System.Math.Min(AValue, MaxScroll));
   if AValue = FScrollPos then
@@ -450,14 +450,14 @@ begin
   RedrawWindow(Handle, nil, 0, RDW_INVALIDATE or RDW_ALLCHILDREN or RDW_UPDATENOW);
 end;
 
-procedure TSCVScrollBox.UpdateContentBounds;
+procedure TVScrollBox.UpdateContentBounds;
 begin
   if FContent = nil then
   begin
     Exit;
   end;
 
-  var LW := ClientWidth - TSCScrollBarRenderer.BarThickness(CurrentPPI);
+  var LW := ClientWidth - TScrollBarRenderer.BarThickness(CurrentPPI);
   if LW < 0 then
   begin
     LW := 0;
@@ -467,7 +467,7 @@ begin
   UpdateContentClip;
 end;
 
-procedure TSCVScrollBox.UpdateContentClip;
+procedure TVScrollBox.UpdateContentClip;
 begin
   if (FContent = nil) or (not FContent.HandleAllocated) then
   begin
@@ -480,7 +480,7 @@ begin
   var LClip := TRect.Empty;
   if HasOverflow then
   begin
-    var LActive := TSCScrollBarRenderer.ActiveBounds(ScrollBarState);
+    var LActive := TScrollBarRenderer.ActiveBounds(ScrollBarState);
     if LActive.Left < FContent.Width then
     begin
       LClip := Rect(0, 0, LActive.Left, FContent.Height);
@@ -504,7 +504,7 @@ begin
   end;
 end;
 
-procedure TSCVScrollBox.SetFillHeight(AValue: Boolean);
+procedure TVScrollBox.SetFillHeight(AValue: Boolean);
 begin
   if FFillHeight = AValue then
   begin
@@ -517,7 +517,7 @@ begin
   RecalcContent;
 end;
 
-procedure TSCVScrollBox.RecalcContent;
+procedure TVScrollBox.RecalcContent;
 begin
   if FFillHeight then
   begin
@@ -550,7 +550,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCVScrollBox.Resize;
+procedure TVScrollBox.Resize;
 begin
   inherited;
 
@@ -568,12 +568,12 @@ begin
   Invalidate;
 end;
 
-function TSCVScrollBox.ScrollBarState: TSCScrollBarState;
+function TVScrollBox.ScrollBarState: TScrollBarState;
 begin
-  Result := Default(TSCScrollBarState);
+  Result := Default(TScrollBarState);
 
   Result.Orientation := sboVertical;
-  Result.Bounds := Rect(ClientWidth - TSCScrollBarRenderer.BarThickness(CurrentPPI), 0,
+  Result.Bounds := Rect(ClientWidth - TScrollBarRenderer.BarThickness(CurrentPPI), 0,
     ClientWidth, ClientHeight);
   Result.ContentSize := FContentHeight;
   Result.ViewSize := ClientHeight;
@@ -586,7 +586,7 @@ begin
   Result.ShowArrows := True;
 end;
 
-function TSCVScrollBox.ThumbRect: TRect;
+function TVScrollBox.ThumbRect: TRect;
 begin
   if not HasOverflow then
   begin
@@ -595,10 +595,10 @@ begin
 
   { 주의: 썸 사각형을 <b>직접 계산하지 않는다</b> — 렌더러가 그리는 자리와 맞히는 자리가
     어긋나면 "눌리는데 안 눌린다" 가 된다(이 저장소에 이미 기록된 함정). }
-  Result := TSCScrollBarRenderer.ThumbRect(ScrollBarState);
+  Result := TScrollBarRenderer.ThumbRect(ScrollBarState);
 end;
 
-procedure TSCVScrollBox.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TVScrollBox.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 콘텐츠 배경 box — 미지정 시 기존 Theme('bg') = 회귀 0. 스크롤 썸 렌더는 무변경. }
   var LStyle := ResolvedStyle(ssNormal);
@@ -616,35 +616,35 @@ begin
     여기서 직접 칠하면 같은 앱 안에서 스크롤바 모양이 컨트롤마다 달라 보인다. }
   if HasOverflow then
   begin
-    TSCScrollBarRenderer.Paint(D2D, ScrollBarState, Self, nil);
+    TScrollBarRenderer.Paint(D2D, ScrollBarState, Self, nil);
   end;
 end;
 
-function TSCVScrollBox.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
+function TVScrollBox.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
 begin
   SetScrollPos(FScrollPos - MulDiv(AWheelDelta, Sc(CScrollStep), 120));
   Result := True;
 end;
 
-procedure TSCVScrollBox.CMMouseWheel(var AMsg: TCMMouseWheel);
+procedure TVScrollBox.CMMouseWheel(var AMsg: TCMMouseWheel);
 begin
   SetScrollPos(FScrollPos - MulDiv(AMsg.WheelDelta, Sc(CScrollStep), 120));
   AMsg.Result := 1;
 end;
 
-procedure TSCVScrollBox.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TVScrollBox.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
   if (AButton <> mbLeft) or (not HasOverflow) or
-     (not TSCScrollBarRenderer.ActiveBounds(ScrollBarState).Contains(Point(AX, AY))) then
+     (not TScrollBarRenderer.ActiveBounds(ScrollBarState).Contains(Point(AX, AY))) then
   begin
     Exit;
   end;
 
   { 주의: 부위 판정은 렌더러에 맡긴다 — 확장 단계에서 그려지는 화살표를 직접 재면 그리는 자리와
     어긋나, 화살표를 눌러도 한 화면씩 넘어가던 것이 이 자리였다. }
-  case TSCScrollBarRenderer.HitTest(ScrollBarState, AX, AY) of
+  case TScrollBarRenderer.HitTest(ScrollBarState, AX, AY) of
     sbpThumb:
       begin
         FDragging := True;
@@ -673,24 +673,24 @@ begin
   end;
 end;
 
-procedure TSCVScrollBox.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TVScrollBox.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
   if FDragging then
   begin
     { 주의: 위치 환산도 렌더러에 맡긴다 — 썸 크기 계산이 두 벌이면 끌 때 손과 썸이 어긋난다. }
-    SetScrollPos(TSCScrollBarRenderer.OffsetFromThumbPos(ScrollBarState, AY - FDragOffset));
+    SetScrollPos(TScrollBarRenderer.OffsetFromThumbPos(ScrollBarState, AY - FDragOffset));
   end
   else
   begin
     // 주의: 맞히는 폭은 그리는 폭과 같아야 한다 — 확장된 동안은 넓어진 띠로 재야, 넓어진 쪽으로
     //   옮기는 순간 다시 접히지 않는다.
-    var LHot := HasOverflow and TSCScrollBarRenderer.ActiveBounds(ScrollBarState).Contains(Point(AX, AY));
+    var LHot := HasOverflow and TScrollBarRenderer.ActiveBounds(ScrollBarState).Contains(Point(AX, AY));
     var LHotArrow := sbpNone;
     if LHot then
     begin
-      LHotArrow := TSCScrollBarRenderer.HitTest(ScrollBarState, AX, AY);
+      LHotArrow := TScrollBarRenderer.HitTest(ScrollBarState, AX, AY);
       if not (LHotArrow in [sbpArrowLess, sbpArrowMore]) then
       begin
         LHotArrow := sbpNone;
@@ -707,7 +707,7 @@ begin
   end;
 end;
 
-procedure TSCVScrollBox.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TVScrollBox.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   FDragging := False;
@@ -715,7 +715,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCVScrollBox.CMMouseLeave(var AMsg: TMessage);
+procedure TVScrollBox.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -728,14 +728,14 @@ begin
   end;
 end;
 
-procedure TSCVScrollBox.CMFocusChanged(var AMsg: TCMFocusChanged);
+procedure TVScrollBox.CMFocusChanged(var AMsg: TCMFocusChanged);
 begin
   inherited;
 
   ScrollToControl(AMsg.Sender);
 end;
 
-procedure TSCVScrollBox.ScrollToControl(ACtrl: TWinControl);
+procedure TVScrollBox.ScrollToControl(ACtrl: TWinControl);
 begin
   if (ACtrl = nil) or (FContent = nil) then
   begin
@@ -768,12 +768,12 @@ begin
   end;
 end;
 
-function TSCVScrollBox.UIARole: TSCUIARole;
+function TVScrollBox.UIARole: TSCUIARole;
 begin
   Result := urPane;
 end;
 
-function TSCVScrollBox.UIAName: string;
+function TVScrollBox.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -782,126 +782,126 @@ begin
   end;
 end;
 
-function TSCVScrollBox.UIAValue: string;
+function TVScrollBox.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCVScrollBox.UIAPatterns: TSCUIAPatterns;
+function TVScrollBox.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCVScrollBox.UIAEnabled: Boolean;
+function TVScrollBox.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCVScrollBox.UIAInvoke;
+procedure TVScrollBox.UIAInvoke;
 begin
   // 범용 스크롤 영역 — Invoke 패턴 미지원(no-op).
 end;
 
-function TSCVScrollBox.UIAToggleState: TSCUIAToggle;
+function TVScrollBox.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCVScrollBox.UIAToggle;
+procedure TVScrollBox.UIAToggle;
 begin
   // Toggle 패턴 미지원(no-op).
 end;
 
-function TSCVScrollBox.UIAReadOnly: Boolean;
+function TVScrollBox.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCVScrollBox.UIASetValue(const AValue: string);
+procedure TVScrollBox.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원(no-op).
 end;
 
-function TSCVScrollBox.UIAElements: TSCUIAElements;
+function TVScrollBox.UIAElements: TSCUIAElements;
 begin
   // 자식은 windowed host(FContent 패널)로 자동 노출되므로 내부 요소 목록은 비운다.
   Result := nil;
 end;
 
-procedure TSCVScrollBox.UIAElementInvoke(const AId: Integer);
+procedure TVScrollBox.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCVScrollBox.UIAElementSelect(const AId: Integer);
+procedure TVScrollBox.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCVScrollBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TVScrollBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCVScrollBox.UIASelected: Boolean;
+function TVScrollBox.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCVScrollBox.UIASelectSelf;
+procedure TVScrollBox.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCVScrollBox.UIAElementToggle(const AId: Integer);
+procedure TVScrollBox.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCVScrollBox.UIARange: TSCUIARange;
+function TVScrollBox.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCVScrollBox.UIARangeSetValue(const AValue: Double);
+procedure TVScrollBox.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원(no-op).
 end;
 
-function TSCVScrollBox.UIAExpanded: Boolean;
+function TVScrollBox.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCVScrollBox.UIAExpandSelf(const AExpand: Boolean);
+procedure TVScrollBox.UIAExpandSelf(const AExpand: Boolean);
 begin
   // ExpandCollapse 패턴 미지원(no-op).
 end;
 
-{ TSCSettingsColumns }
+{ TSettingsColumns }
 
-function TSCSettingsColumns.Right: Integer;
+function TSettingsColumns.Right: Integer;
 begin
   Result := Left + Width;
 end;
 
-function TSCSettingsColumns.ValueWidth: Integer;
+function TSettingsColumns.ValueWidth: Integer;
 begin
   Result := Right - ValueLeft;
 end;
 
-{ TSCSettingsForm }
+{ TSettingsForm }
 
-constructor TSCSettingsForm.CreateForm(const ASchema: TSCSettingsSchema; const AStore: ISCSettingsStore);
+constructor TSettingsForm.CreateForm(const ASchema: TSettingsSchema; const AStore: ISCSettingsStore);
 begin
   inherited CreateNew(nil);
 
   FSchema := ASchema;
   FStore := AStore;
   FBound := TList<TBound>.Create;
-  FCustomBuild := TDictionary<string, TSCSettingsCustomBuild>.Create;
-  FCustomCollect := TDictionary<string, TSCSettingsCustomCollect>.Create;
-  FCustomLayout := TDictionary<string, TSCSettingsCustomLayout>.Create;
+  FCustomBuild := TDictionary<string, TSettingsCustomBuild>.Create;
+  FCustomCollect := TDictionary<string, TSettingsCustomCollect>.Create;
+  FCustomLayout := TDictionary<string, TSettingsCustomLayout>.Create;
 
   { 주의: 96DPI 기준 논리값이다. <c>CreateNew</c> 가 이미 DPI 를 맞춰 두었으므로
     여기서 올려 주지 않으면 150% 화면에서 <b>창만 3분의 2</b>로 남아 내용이 잘린다. }
@@ -912,13 +912,13 @@ begin
     nav 를 좌측 가장자리에 flush(표준 설정창) + 콘텐츠 우측 여백을 좌측과 대칭화.
     본문의 가로 여백은 ContentColumns 가 전담한다. }
   ContentPadding := 0;
-  // 주의: Position 을 정하지 않는다 — TSCDialog 가 poDesigned 로 두고 ShowModal 에서 주인 창 가운데로
+  // 주의: Position 을 정하지 않는다 — TDialog 가 poDesigned 로 두고 ShowModal 에서 주인 창 가운데로
   //   옮긴다. 여기서 poMainFormCenter 를 주면 핸들이 이미 있어 VCL 이 창을 다시 만들고,
   //   띄울 때 주인이 아니라 메인 폼 가운데로 되돌려 놓는다.
   SetTitle(SLangDef('settings.title', '환경설정'));
 end;
 
-destructor TSCSettingsForm.Destroy;
+destructor TSettingsForm.Destroy;
 begin
   FCustomLayout.Free;
   FCustomCollect.Free;
@@ -928,7 +928,7 @@ begin
 
 end;
 
-procedure TSCSettingsForm.SetLayout(AValue: TSCSettingsLayout);
+procedure TSettingsForm.SetLayout(AValue: TSettingsLayout);
 begin
   if FLayout = AValue then
   begin
@@ -939,8 +939,8 @@ begin
   FLayout := AValue;
 end;
 
-procedure TSCSettingsForm.RegisterCustom(const AKind: string; const ABuild: TSCSettingsCustomBuild;
-  const ACollect: TSCSettingsCustomCollect; ALayout: TSCSettingsCustomLayout);
+procedure TSettingsForm.RegisterCustom(const AKind: string; const ABuild: TSettingsCustomBuild;
+  const ACollect: TSettingsCustomCollect; ALayout: TSettingsCustomLayout);
 begin
   FCustomBuild.AddOrSetValue(AKind, ABuild);
   if Assigned(ACollect) then
@@ -948,7 +948,7 @@ begin
   FCustomLayout.AddOrSetValue(AKind, ALayout);
 end;
 
-procedure TSCSettingsForm.SetItemHint(AControl: TControl; const ATitle, AText: string);
+procedure TSettingsForm.SetItemHint(AControl: TControl; const ATitle, AText: string);
 begin
   if not Assigned(AControl) then
   begin
@@ -966,11 +966,11 @@ begin
   AControl.ShowHint := True;
 end;
 
-class function TSCSettingsForm.Execute(const ASchema: TSCSettingsSchema;
+class function TSettingsForm.Execute(const ASchema: TSettingsSchema;
   const AStore: ISCSettingsStore; const AInitialSection: string;
-  const ASetup: TProc<TSCSettingsForm>): Boolean;
+  const ASetup: TProc<TSettingsForm>): Boolean;
 begin
-  var LForm := TSCSettingsForm.CreateForm(ASchema, AStore);
+  var LForm := TSettingsForm.CreateForm(ASchema, AStore);
   try
     if Assigned(ASetup) then
       ASetup(LForm);
@@ -997,7 +997,7 @@ begin
   end;
 end;
 
-procedure TSCSettingsForm.BuildFooter(AParent: TWinControl);
+procedure TSettingsForm.BuildFooter(AParent: TWinControl);
 begin
   {
     주의: <b>푸터를 손으로 짓지 않는다.</b> <c>TSCPanel</c> 에 단추 둘을 92×30 으로
@@ -1006,7 +1006,7 @@ begin
       번역이 길어져도 같은 자리에서 잘린다.
     주의: 자리·폭·밀도는 푸터가 정한다. 여기서는 <b>무엇이 일어나는지</b>만 적는다.
   }
-  var LFooter := TSCDialogFooter.Create(Self, [dbOK, dbCancel]);
+  var LFooter := TDialogFooter.Create(Self, [dbOK, dbCancel]);
   LFooter.Parent := AParent;
   LFooter.Density := Density;
 
@@ -1014,7 +1014,7 @@ begin
   LFooter.BtnCancel.Caption := SLangDef('btn.cancel', '취소(&C)');
 
   LFooter.OnClick := SCEvent(LFooter,
-    procedure(AButton: TSCDialogButton)
+    procedure(AButton: TDialogButton)
     begin
       if AButton = dbOK then
       begin
@@ -1027,9 +1027,9 @@ begin
     end);
 end;
 
-function TSCSettingsForm.NavKeyOf(AIndex: Integer): string;
+function TSettingsForm.NavKeyOf(AIndex: Integer): string;
 begin
-  { 주의: TSCNavView 는 항목을 <b>키</b>로 식별한다(TSCCategoryView 의 인덱스 방식과 다르다).
+  { 주의: TNavView 는 항목을 <b>키</b>로 식별한다(TSCCategoryView 의 인덱스 방식과 다르다).
     섹션 Id 를 키로 쓰면 그룹 헤더가 섞여도 인덱스 보정 테이블이 필요 없다.
     Id 가 비어 있는 스키마도 있으므로 그때는 순번으로 대체한다. }
   Result := FSchema[AIndex].Id;
@@ -1039,9 +1039,9 @@ begin
   end;
 end;
 
-procedure TSCSettingsForm.BuildNav(AParent: TWinControl);
+procedure TSettingsForm.BuildNav(AParent: TWinControl);
 begin
-  var LNav := TSCNavView.Create(Self);
+  var LNav := TNavView.Create(Self);
   LNav.Parent := AParent;
   LNav.Align := alLeft;
   // 주의: CreateNew 가 이미 폼을 현재 DPI 로 올린 뒤라 맨손 값은 물리 px 로 굳는다.
@@ -1078,12 +1078,12 @@ begin
   LNav.Rebuild;
 end;
 
-procedure TSCSettingsForm.BuildSections(AParent: TWinControl);
+procedure TSettingsForm.BuildSections(AParent: TWinControl);
 begin
   SetLength(FHosts, Length(FSchema));
   for var I := 0 to High(FSchema) do
   begin
-    var LBox := TSCVScrollBox.Create(Self);
+    var LBox := TVScrollBox.Create(Self);
     LBox.Parent := AParent;
     LBox.Align := alClient;
     LBox.Visible := False;
@@ -1093,11 +1093,11 @@ begin
     begin
       { 주의: 빌더 <b>앞에</b> 세운다 — 빌더가 내용 패널의 크기를 읽을 때 이미 보이는 높이에 묶여
         있어야 한다. 섹션이 처음 보일 때 정렬이 돌며 그 높이로 다시 맞춰진다. }
-      var LLayout: TSCSettingsCustomLayout;
+      var LLayout: TSettingsCustomLayout;
       if FCustomLayout.TryGetValue(FSchema[I].CustomRender, LLayout) then
         LBox.FillHeight := LLayout = sclFill;
 
-      var LBuilder: TSCSettingsCustomBuild;
+      var LBuilder: TSettingsCustomBuild;
       if FCustomBuild.TryGetValue(FSchema[I].CustomRender, LBuilder) then
         LBuilder(LBox.Content, FStore);
     end
@@ -1110,7 +1110,7 @@ begin
   end;
 end;
 
-function TSCSettingsForm.Metrics: TSCSettingsMetrics;
+function TSettingsForm.Metrics: TSettingsMetrics;
 begin
   var LExplicit: Boolean;
   var LDensity := SCResolveDensity(Self, LExplicit);
@@ -1125,7 +1125,7 @@ begin
   Result.RadioPad := Sc(CRadioPadOf[LDensity]);
 end;
 
-function TSCSettingsForm.ContentColumns(AParent: TWinControl): TSCSettingsColumns;
+function TSettingsForm.ContentColumns(AParent: TWinControl): TSettingsColumns;
 begin
   var LM := Metrics;
 
@@ -1141,9 +1141,9 @@ begin
       오른쪽만 2px 씩 어긋났다. }
     var LBar := 0;
 
-    if AParent.Parent is TSCVScrollBox then
+    if AParent.Parent is TVScrollBox then
     begin
-      LBar := TSCScrollBarRenderer.BarThickness(AParent.Parent.CurrentPPI);
+      LBar := TScrollBarRenderer.BarThickness(AParent.Parent.CurrentPPI);
     end;
 
     Result.Left := LM.Margin;
@@ -1156,8 +1156,8 @@ begin
   Result.ValueLeft := Result.Left + Result.LabelWidth + LM.RowGap;
 end;
 
-procedure TSCSettingsForm.RenderFields(AParent: TWinControl;
-  const AFields: TArray<TSCSettingField>);
+procedure TSettingsForm.RenderFields(AParent: TWinControl;
+  const AFields: TArray<TSettingField>);
 begin
   var LM := Metrics;
   var LCols := ContentColumns(AParent);
@@ -1224,7 +1224,7 @@ begin
   end;
 end;
 
-procedure TSCSettingsForm.RenderField(AParent: TWinControl; const AField: TSCSettingField;
+procedure TSettingsForm.RenderField(AParent: TWinControl; const AField: TSettingField;
   var AY: Integer);
 var
   LCtrl: TComponent;
@@ -1251,7 +1251,7 @@ begin
   { 토글 스위치: 캡션(좌) + 스위치(우 정렬) }
   if AField.Kind = skCheckbox then
   begin
-    var LSwitch := TSCSwitch.Create(Self);
+    var LSwitch := TSwitch.Create(Self);
     LSwitch.Parent := AParent;
     LSwitch.SetBounds(LLeft + LContentW - Sc(38), AY, Sc(38), LM.SwitchH);
     LSwitch.Anchors := [akTop, akRight];
@@ -1273,7 +1273,7 @@ begin
     if (AField.Kind in [skSelect, skRadio]) and (Length(AField.Options) <= CRadioMax) then
     begin
       { 라디오 그룹 (옵션 ≤5 → 캡션 박스, 별도 라벨 생략) }
-      var LRadio := TSCRadioButtonGroup.Create(Self);
+      var LRadio := TRadioButtonGroup.Create(Self);
       LRadio.Parent := AParent;
       LRadio.Caption := AField.Caption;
       LRadio.Anchors := [akLeft, akTop, akRight];
@@ -1305,7 +1305,7 @@ begin
       LLbl.Caption := AField.Caption;
       LCaptionCtrl := LLbl;
 
-      { 주의: <b>넓은 칸은 라벨을 <u>위로</u> 올린다</b>(<c>TSCSettingField.Wide</c>) — 경로·URL 은
+      { 주의: <b>넓은 칸은 라벨을 <u>위로</u> 올린다</b>(<c>TSettingField.Wide</c>) — 경로·URL 은
         45% 폭에서 끝만 보인다. 라벨이 제 줄을 쓰고 칸이 창 너비를 다 쓴다. }
       if AField.Wide then
       begin
@@ -1327,9 +1327,9 @@ begin
         skFolder:
           begin
             { 주의: 폴더는 <b>고르게</b> 한다 — 경로를 손으로 치게 두면 길고 틀리기 쉽다.
-              <c>TSCDirectoryEdit</c> 는 <c>TSCButtonEdit</c> 파생이라 값 읽고 쓰기는
+              <c>TDirectoryEdit</c> 는 <c>TButtonEdit</c> 파생이라 값 읽고 쓰기는
               <c>TSCEdit</c> 와 같은 길을 쓴다. }
-            var LDir := TSCDirectoryEdit.Create(Self);
+            var LDir := TDirectoryEdit.Create(Self);
             LDir.Parent := AParent;
             LDir.SetBounds(LCtrlX, AY, LCtrlW, LM.CtrlH);
             LDir.Anchors := [akLeft, akTop, akRight];
@@ -1345,7 +1345,7 @@ begin
           end;
         skNumber:
           begin
-            var LSpin := TSCSpinEdit.Create(Self);
+            var LSpin := TSpinEdit.Create(Self);
             LSpin.Parent := AParent;
             { 주의: 실수 설정(Step 0.1 등)은 소수 자리까지 다룬다 — 정수로 반올림하면 1.5 를 읽지 못해 열고 확인만 해도
               최솟값으로 덮였다. 소수 자리 수는 Step 에서 정한다. }
@@ -1375,7 +1375,7 @@ begin
           end;
         skSelect, skRadio:
           begin
-            var LCombo := TSCComboBox.Create(Self);
+            var LCombo := TComboBox.Create(Self);
             LCombo.Parent := AParent;
             LCombo.SetBounds(LCtrlX, AY, LCtrlW, LM.CtrlH);
             LCombo.Anchors := [akLeft, akTop, akRight];
@@ -1388,7 +1388,7 @@ begin
             { 주의: 색·단축키는 <b>넓어도 뜻이 없다</b> — 담을 글자가 짧다. 남는 자리는 비워 둔다.
               주의: 비우는 쪽은 <b>왼쪽</b>이다 — 스위치처럼 오른쪽 끝에 붙여야 다른 칸과 끝이 맞는다. }
             var LColorW := System.Math.Min(Sc(150), LCtrlW);
-            var LColor := TSCColorButton.Create(Self);
+            var LColor := TColorButton.Create(Self);
             LColor.Parent := AParent;
             LColor.SetBounds(LCols.Right - LColorW, AY, LColorW, LM.CtrlH + Sc(2));
             LColor.Anchors := [akTop, akRight];
@@ -1397,7 +1397,7 @@ begin
         skKeybinding:
           begin
             var LKeyW := System.Math.Min(Sc(220), LCtrlW);
-            var LKey := TSCKeyCaptureEdit.Create(Self);
+            var LKey := TKeyCaptureEdit.Create(Self);
             LKey.Parent := AParent;
             LKey.PromptText := SLangDef('settings.editor.keymap.press', '키 조합을 입력하세요...');
             LKey.SetBounds(LCols.Right - LKeyW, AY, LKeyW, LM.CtrlH);
@@ -1448,7 +1448,7 @@ begin
       태그로 먹혀 <b>조용히 사라진다</b>. }
     LHint.UseHtml := HtmlTextHasMarkup(AField.Hint);
 
-    { 주의: <b>높이를 여기서 재지 않는다</b>. <c>TSCD2DCanvas</c> 로 직접 재서
+    { 주의: <b>높이를 여기서 재지 않는다</b>. <c>TD2DCanvas</c> 로 직접 재서
       <c>SetBounds</c> 에 박으면, 라벨이 <b>실제로 그리는 폭</b>(좌우 패딩을 뺀 값)과
       여기서 잰 폭이 어긋나 <b>마지막 줄이 잘린다</b>. 같은 값을 두 곳에서 재면 언젠가 갈린다.
       주의: <c>AutoSize</c> + <c>WordWrap</c> 이면 <c>TSCLabel</c> 이 <b>폭을 지키고 높이만</b>
@@ -1472,24 +1472,24 @@ begin
   end;
 end;
 
-procedure TSCSettingsForm.SetCtrlValue(const AField: TSCSettingField; ACtrl: TComponent; const AValue: string);
+procedure TSettingsForm.SetCtrlValue(const AField: TSettingField; ACtrl: TComponent; const AValue: string);
 begin
   case AField.Kind of
     skText, skSlider, skPassword, skFolder:
       TSCEdit(ACtrl).Text := AValue;
     skNumber:
       // 저장 형식은 로캘과 무관하게 '.' 소수점이다(SettingFloatStr). 옛 값이 로캘 형식이면 그것도 받는다.
-      TSCSpinEdit(ACtrl).Value := StrToFloatDef(AValue, StrToFloatDef(AValue, AField.Min), TFormatSettings.Invariant);
+      TSpinEdit(ACtrl).Value := StrToFloatDef(AValue, StrToFloatDef(AValue, AField.Min), TFormatSettings.Invariant);
     skCheckbox:
-      TSCSwitch(ACtrl).Checked := (AValue = '1') or SameText(AValue, 'true');
+      TSwitch(ACtrl).Checked := (AValue = '1') or SameText(AValue, 'true');
     skSelect, skRadio:
-      if ACtrl is TSCRadioButtonGroup then
+      if ACtrl is TRadioButtonGroup then
       begin
         for var I := 0 to High(AField.Options) do
         begin
           if AField.Options[I].Value = AValue then
           begin
-            TSCRadioButtonGroup(ACtrl).ItemIndex := I;
+            TRadioButtonGroup(ACtrl).ItemIndex := I;
             Break;
           end;
         end;
@@ -1498,8 +1498,8 @@ begin
       begin
         { 주의: 목록에 없는 값이면 아무것도 고르지 않는다 — 첫 항목을 골라 두면 열고 확인만 해도 고른 적 없는 값이 저장됐다.
           고르지 않은 채 저장하면 원래 값을 그대로 둔다(GetCtrlValue). }
-        if not TSCComboBox(ACtrl).SelectByValue(AValue) then
-          TSCComboBox(ACtrl).ItemIndex := -1;
+        if not TComboBox(ACtrl).SelectByValue(AValue) then
+          TComboBox(ACtrl).ItemIndex := -1;
       end;
     skColor:
       begin
@@ -1510,14 +1510,14 @@ begin
 
         { 주의: 둘 다 비었으면(「비우면 테마색」) 빈 칸으로 둔다 — 건너뛰면 버튼의 기본 빨강이 남아 확인만 해도 빨강이
           저장됐다. }
-        TSCColorButton(ACtrl).Color := LColor;
+        TColorButton(ACtrl).Color := LColor;
       end;
     skKeybinding:
-      TSCKeyCaptureEdit(ACtrl).Shortcut := AValue;
+      TKeyCaptureEdit(ACtrl).Shortcut := AValue;
   end;
 end;
 
-function TSCSettingsForm.GetCtrlValue(const AField: TSCSettingField; ACtrl: TComponent): string;
+function TSettingsForm.GetCtrlValue(const AField: TSettingField; ACtrl: TComponent): string;
 begin
   Result := '';
 
@@ -1525,35 +1525,35 @@ begin
     skText, skSlider, skPassword, skFolder:
       Result := TSCEdit(ACtrl).Text;
     skNumber:
-      Result := SettingFloatStr(TSCSpinEdit(ACtrl).Value);
+      Result := SettingFloatStr(TSpinEdit(ACtrl).Value);
     skCheckbox:
-      if TSCSwitch(ACtrl).Checked then
+      if TSwitch(ACtrl).Checked then
         Result := '1'
       else
         Result := '0';
     skSelect, skRadio:
-      if ACtrl is TSCRadioButtonGroup then
+      if ACtrl is TRadioButtonGroup then
       begin
-        var LIdx := TSCRadioButtonGroup(ACtrl).ItemIndex;
+        var LIdx := TRadioButtonGroup(ACtrl).ItemIndex;
         if (LIdx >= 0) and (LIdx <= High(AField.Options)) then
           Result := AField.Options[LIdx].Value;
       end
       else
-      if TSCComboBox(ACtrl).ItemIndex < 0 then
+      if TComboBox(ACtrl).ItemIndex < 0 then
         Result := FStore.GetValue(AField.EffectiveKey, AField.DefaultValue)   // 고르지 않았다 — 원래 값을 둔다
       else
-        Result := TSCComboBox(ACtrl).SelectedValue;
+        Result := TComboBox(ACtrl).SelectedValue;
     skColor:
-      if TSCColorButton(ACtrl).Color = clNone then
+      if TColorButton(ACtrl).Color = clNone then
         Result := ''
       else
-        Result := ColorToHex(TSCColorButton(ACtrl).Color);
+        Result := ColorToHex(TColorButton(ACtrl).Color);
     skKeybinding:
-      Result := TSCKeyCaptureEdit(ACtrl).Shortcut;
+      Result := TKeyCaptureEdit(ACtrl).Shortcut;
   end;
 end;
 
-procedure TSCSettingsForm.SaveAll;
+procedure TSettingsForm.SaveAll;
 begin
   for var LB in FBound do
     FStore.SetValue(LB.Field.EffectiveKey, GetCtrlValue(LB.Field, LB.Ctrl));
@@ -1562,7 +1562,7 @@ begin
   for var S in FSchema do
     if S.CustomRender <> '' then
     begin
-      var LCollect: TSCSettingsCustomCollect;
+      var LCollect: TSettingsCustomCollect;
       if FCustomCollect.TryGetValue(S.CustomRender, LCollect) then
         LCollect(FStore);
     end;
@@ -1572,7 +1572,7 @@ begin
     FOnApplied;
 end;
 
-procedure TSCSettingsForm.ShowSection(AIndex: Integer);
+procedure TSettingsForm.ShowSection(AIndex: Integer);
 begin
   for var I := 0 to High(FHosts) do
     FHosts[I].Visible := (I = AIndex);
@@ -1589,19 +1589,19 @@ begin
   end;
 end;
 
-procedure TSCSettingsForm.DoNavSelect(ASender: TObject; AItem: TSCNavItem);
+procedure TSettingsForm.DoNavSelect(ASender: TObject; AItem: TNavItem);
 begin
   if (AItem <> nil) and (AItem.Tag >= 0) and (AItem.Tag <= High(FHosts)) then
     ShowSection(AItem.Tag);
 end;
 
-procedure TSCSettingsForm.DoOkClick(ASender: TObject);
+procedure TSettingsForm.DoOkClick(ASender: TObject);
 begin
   SaveAll;
   ModalResult := mrOk;
 end;
 
-procedure TSCSettingsForm.DoCancelClick(ASender: TObject);
+procedure TSettingsForm.DoCancelClick(ASender: TObject);
 begin
   ModalResult := mrCancel;
 end;

@@ -3,8 +3,8 @@
 ///   <b>인쇄·미리보기</b>를 함께 얻습니다.
 /// </summary>
 /// <remarks>
-///   주의: 렌더 대상은 <c>TSCCanvasBase</c>(백엔드 중립)다 — 컨트롤은 종이에 그리는지 화면에
-///   그리는지 몰라도 된다. 지금 프린터 백엔드는 <c>TSCD2DBitmapCanvas</c>(D2D 오프스크린)를
+///   주의: 렌더 대상은 <c>TCanvasBase</c>(백엔드 중립)다 — 컨트롤은 종이에 그리는지 화면에
+///   그리는지 몰라도 된다. 지금 프린터 백엔드는 <c>TD2DBitmapCanvas</c>(D2D 오프스크린)를
 ///   프린터 DC 로 blit 하는 방식이고, 나중에 <c>ID2D1PrintControl</c>(벡터 XPS)로 바꿔도
 ///   컨트롤 코드는 손대지 않는다.
 ///
@@ -50,7 +50,7 @@ const
 
 type
   /// <summary>인쇄 권한 판정 결과.</summary>
-  TSCPrintGrant = record
+  TPrintGrant = record
     /// <summary>인쇄해도 되는가.</summary>
     Granted: Boolean;
     /// <summary>거부 사유(로그용). 허용일 때는 뜻이 없다.</summary>
@@ -58,17 +58,17 @@ type
 
     /// <summary>허용.</summary>
     /// <returns><c>Granted = True</c> 인 결과.</returns>
-    class function Allow: TSCPrintGrant; static;
+    class function Allow: TPrintGrant; static;
     /// <summary>거부.</summary>
     /// <param name="AReason">거부 사유 — 로그에 남는다.</param>
     /// <returns><c>Granted = False</c> 인 결과.</returns>
-    class function Deny(const AReason: string): TSCPrintGrant; static;
+    class function Deny(const AReason: string): TPrintGrant; static;
   end;
 
   /// <summary>출력 직전에 <b>인쇄 권한</b>을 받아 오는 곳.</summary>
   /// <remarks>
   ///   주의: <b>권한 검사는 옵트인이다</b>. 앱이 구현체를 등록하거나
-  ///   <see cref="TSCPrintJob.RequireAuthorization"/> 를 켠 경우에만 검사한다 — 아무것도
+  ///   <see cref="TPrintJob.RequireAuthorization"/> 를 켠 경우에만 검사한다 — 아무것도
   ///   지정하지 않은 앱의 종이에는 도장이 찍히지 않는다. 등록하지 않은 것을 거부로 치면
   ///   권한 서버와 상관없는 앱(편집기 따위)의 모든 인쇄에 「미인증 출력」이 박힌다.
   ///   주의: <b>검사를 켠 뒤로는 거부가 기본이다(fail-closed).</b> 권한을 못 얻은 출력에는 고정 문구
@@ -79,7 +79,7 @@ type
   ///   앱이 구현체를 <b>등록</b>하고, 아니면 등록하지 않는다. 컴포넌트에
   ///   <c>LicenseValid</c> 같은 플래그를 두면 <b>그 플래그를 켜는 것만으로 우회</b>된다.
   ///   주의: <b>싸게 만들거나 스스로 캐시하라.</b> 잡 실행기가 프로세스 단위로 한 번만 묻지만
-  ///   (<see cref="TSCPrintJob.ResetAuthorization"/> 로 다시 묻는다), 구현체가 원격 서버를
+  ///   (<see cref="TPrintJob.ResetAuthorization"/> 로 다시 묻는다), 구현체가 원격 서버를
   ///   부른다면 실패·지연을 스스로 다뤄야 한다 — 여기서 예외를 던지면 <b>거부로 처리</b>된다.
   /// </remarks>
   ISCPrintAuthority = interface
@@ -87,20 +87,20 @@ type
     /// <summary>이 출력을 해도 되는지 판정한다.</summary>
     /// <param name="ATitle">문서 제목 — 감사 기록용.</param>
     /// <returns>허용 여부와 거부 사유.</returns>
-    function AcquirePrintGrant(const ATitle: string): TSCPrintGrant;
+    function AcquirePrintGrant(const ATitle: string): TPrintGrant;
   end;
 
   /// <summary>지면 위에 비스듬히 찍는 도장 문구('초안'·'대외비'·'사본' 따위).</summary>
   /// <remarks>
   ///   주의: <b>그리는 코드는 여기 하나뿐이다.</b> 인쇄 파이프라인
-  ///   (<see cref="TSCPrintJob.RenderPageToDC"/>)이 페이지를 그린 뒤 자동으로 부르고,
+  ///   (<see cref="TPrintJob.RenderPageToDC"/>)이 페이지를 그린 뒤 자동으로 부르고,
   ///   자기 경로로 굽는 내보내기도 <see cref="Draw"/> 를 그대로 부르면 된다.
   ///   파이프라인 안쪽에만 두면 <b>인쇄에는 찍히고 내보내기에는 안 찍히는</b> 비대칭이
   ///   생긴다 — 같은 모양의 결함이 실제로 있었다(노드 크기가 지면 경로에만 없었다).
   ///   주의: <b>문서가 아니라 출력에 붙는다.</b> 워터마크는 "이 종이가 어떤 성격인가"를 말하는
   ///   것이라 저장되는 내용이 아니다. 문서에 남겨야 할 표시라면 문서 객체로 넣는다.
   /// </remarks>
-  TSCPrintWatermark = record
+  TPrintWatermark = record
     /// <summary>찍을 문구. 빈 문자열이면 아무것도 그리지 않는다.</summary>
     Text: string;
     /// <summary>글자색. 기본 회색.</summary>
@@ -119,7 +119,7 @@ type
     /// <summary>기본값(회색 · 12% · -45도 · 자동 크기 · 굵게)에 문구만 얹은 워터마크.</summary>
     /// <param name="AText">찍을 문구.</param>
     /// <returns>바로 쓸 수 있는 워터마크.</returns>
-    class function Make(const AText: string): TSCPrintWatermark; static;
+    class function Make(const AText: string): TPrintWatermark; static;
     /// <summary>찍을 것이 없는가(문구가 비었거나 완전히 투명한가).</summary>
     /// <returns>그릴 필요가 없으면 <c>True</c>.</returns>
     function  IsEmpty: Boolean;
@@ -132,11 +132,11 @@ type
     ///   고정점을 회전한 만큼 되돌려 잡아야 한다. 그냥 가운데를 넘기면 기울인 글자가
     ///   아래로 처진다.
     /// </remarks>
-    procedure Draw(ACanvas: TSCCanvasBase; const ARect: TRectF);
+    procedure Draw(ACanvas: TCanvasBase; const ARect: TRectF);
   end;
 
   /// <summary>한 페이지를 그리는 데 필요한 정보. 좌표는 96DPI 논리 단위다.</summary>
-  TSCPrintPageInfo = record
+  TPrintPageInfo = record
     /// <summary>1부터 시작하는 페이지 번호.</summary>
     PageIndex: Integer;
     /// <summary>전체 페이지 수. <c>PreparePrint</c> 가 돌려준 값이 채워진다.</summary>
@@ -163,7 +163,7 @@ type
     ///   <c>RenderPageToDC</c> 는 잡 설정을 받지 않는다. 지면 정보는 미리보기·인쇄가
     ///   모두 들고 다니므로 여기에 실으면 두 경로가 저절로 같아진다.
     /// </remarks>
-    Watermark: TSCPrintWatermark;
+    Watermark: TPrintWatermark;
   end;
 
   /// <summary>
@@ -180,12 +180,12 @@ type
     ///   페이지마다 다시 계산하지 않도록 결과를 컨트롤이 들고 있어도 된다 —
     ///   <c>PrintPage</c> 는 항상 이 호출 뒤에 온다.
     /// </remarks>
-    function  PreparePrint(const APage: TSCPrintPageInfo): Integer;
+    function  PreparePrint(const APage: TPrintPageInfo): Integer;
 
     /// <summary>한 페이지를 캔버스에 그린다.</summary>
     /// <param name="ACanvas">그릴 캔버스. 이미 <c>BeginDraw</c> 된 상태다.</param>
     /// <param name="APage">그릴 페이지 정보.</param>
-    procedure PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+    procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
   end;
 
   /// <summary>
@@ -210,7 +210,7 @@ type
   end;
 
   /// <summary>인쇄 여백·제목 등 잡 설정.</summary>
-  TSCPrintOptions = record
+  TPrintOptions = record
     /// <summary>사방 여백(mm). 기본 12.7mm(0.5인치).</summary>
     MarginMM: Single;
     /// <summary>문서 제목. 페이지 정보로 전달된다.</summary>
@@ -220,10 +220,10 @@ type
     ///   주의: <b>정책 도장은 여기 두지 않는다.</b> 이 값은 부르는 쪽이 매번 채워 넣는 것이라
     ///   인쇄·미리보기·내보내기 중 <b>한 군데만 빠뜨리면 거기서 도장이 사라진다</b> —
     ///   끌 수 있는 '대외비' 는 보호 장치가 아니다. 기관·프로그램이 강제하는 문구는
-    ///   <see cref="TSCPrintJob.PolicyWatermark"/> 에 세운다.
+    ///   <see cref="TPrintJob.PolicyWatermark"/> 에 세운다.
     ///   주의: 둘 다 있으면 <b>정책이 이긴다</b> — 한 지면에 도장 둘을 겹치면 둘 다 못 읽는다.
     /// </remarks>
-    Watermark: TSCPrintWatermark;
+    Watermark: TPrintWatermark;
     /// <summary>인쇄 전에 어느 프린터로 보낼지 물을지. 기본 <c>True</c>.</summary>
     /// <remarks>
     ///   주의: <b>기본이 켜짐이다.</b> 끄면 <b>기본 프린터</b>로 곧장 나간다 — 기본이
@@ -244,7 +244,7 @@ type
     /// <summary>한 부씩(1·2·3, 1·2·3) 인쇄할지. False 면 쪽마다 매수만큼(1·1, 2·2, 3·3).</summary>
     Collate: Boolean;
     /// <summary>기본값을 채운 옵션.</summary>
-    class function Default: TSCPrintOptions; static;
+    class function Default: TPrintOptions; static;
   end;
 
   /// <summary>
@@ -252,27 +252,27 @@ type
   /// </summary>
   /// <remarks>0 을 돌려주면 "아무것도 출력하지 않았다"는 뜻이며, 그때만 다음 백엔드로
   ///   넘어간다. 한 장이라도 나갔으면 되돌릴 수 없으므로 재시도하지 않는다.</remarks>
-  TSCPrintBackend = function(const ADoc: ISCPrintable;
-    const AOptions: TSCPrintOptions): Integer;
+  TPrintBackend = function(const ADoc: ISCPrintable;
+    const AOptions: TPrintOptions): Integer;
 
   /// <summary>
   ///   인쇄 잡 실행기 — 프린터로 보내거나, 한 페이지를 비트맵으로 뽑는다.
   /// </summary>
-  TSCPrintJob = class
+  TPrintJob = class
   strict private
     class function BuildPageInfo(APxW, APxH, APPI: Integer;
-      const AOptions: TSCPrintOptions): TSCPrintPageInfo; static;
+      const AOptions: TPrintOptions): TPrintPageInfo; static;
     class var FAuthority: ISCPrintAuthority;
     /// 주의: 프로세스 단위 캐시 — 미리보기는 배율이 바뀔 때마다 지면 정보를 다시 만든다.
     /// 캐시하지 않으면 확대할 때마다 권한 서버를 부르게 된다.
     class var FGrantChecked: Boolean;
     class var FGrantResult: Boolean;
-    class var FPolicyWatermark: TSCPrintWatermark;
+    class var FPolicyWatermark: TPrintWatermark;
     class var FRequireAuthorization: Boolean;
-    class var FVectorBackend: TSCPrintBackend;
+    class var FVectorBackend: TPrintBackend;
 
-    class function GetPolicyWatermark: TSCPrintWatermark; static;
-    class procedure SetPolicyWatermark(const AValue: TSCPrintWatermark); static;
+    class function GetPolicyWatermark: TPrintWatermark; static;
+    class procedure SetPolicyWatermark(const AValue: TPrintWatermark); static;
   public
     /// <summary>인쇄 권한을 받아 올 구현체를 등록합니다.</summary>
     /// <param name="AAuthority">구현체. <c>nil</c> 이면 등록을 해제합니다(검사가 켜져 있으면 = 거부).</param>
@@ -307,7 +307,7 @@ type
     ///   주의: <b>잡 설정이 아니라 여기 둔다.</b> 옵션으로 두면 부르는 쪽이 매번 채워야 하고,
     ///   진입점 하나만 빠뜨려도 그 길로는 도장 없이 나간다 — 실제로 같은 모양의 결함이
     ///   둘 있었다(노드 크기가 지면 경로에만 없었고, 프린터 확인이 미리보기에만 없었다).
-    ///   주의: <b><see cref="TSCPrintOptions.Watermark"/> 를 이긴다.</b> 한 지면에 도장을 둘
+    ///   주의: <b><see cref="TPrintOptions.Watermark"/> 를 이긴다.</b> 한 지면에 도장을 둘
     ///   겹치면 둘 다 못 읽는다. 사용자가 고른 '초안' 이 밀려나면 그 사실을 로그로 남긴다.
     ///   주의: <b>내보내기도 이것을 물어야 한다</b> — 인쇄만 막고 PNG 내보내기가 뚫려 있으면
     ///   정책으로서 뜻이 없다. 자기 경로로 굽는 쪽은
@@ -316,7 +316,7 @@ type
     ///   "기본 경로가 옳게 동작한다" 까지다. 진짜 강제는 이 값을 <b>어디서 읽어 세우는가</b>
     ///   (레지스트리·서명된 정책 파일)의 문제다.
     /// </remarks>
-    class property PolicyWatermark: TSCPrintWatermark read GetPolicyWatermark
+    class property PolicyWatermark: TPrintWatermark read GetPolicyWatermark
       write SetPolicyWatermark;
 
     /// <summary>인쇄 권한을 검사해, 얻지 못한 출력에 「미인증 출력」을 찍을지. 기본 <c>False</c>.</summary>
@@ -333,7 +333,7 @@ type
     /// <remarks>
     ///   주의: 자기 경로로 굽는 내보내기가 부른다 — 인쇄 파이프라인은 이미 이 규칙을 따른다.
     /// </remarks>
-    class function EffectiveWatermark(const AOptions: TSCPrintOptions): TSCPrintWatermark; static;
+    class function EffectiveWatermark(const AOptions: TPrintOptions): TPrintWatermark; static;
 
     /// <summary>
     ///   벡터 인쇄 백엔드를 등록합니다. 등록되면 <see cref="Print"/> 가 이것을 먼저 시도합니다.
@@ -344,15 +344,15 @@ type
     ///   <c>SCPrintD2D</c> 를 <c>uses</c> 하면 순환이 되므로 방향을 뒤집은 것이다.
     ///   등록하지 않으면 래스터 경로만 쓴다.
     /// </remarks>
-    class procedure RegisterVectorBackend(ABackend: TSCPrintBackend);
+    class procedure RegisterVectorBackend(ABackend: TPrintBackend);
 
     /// <summary>
-    ///   현재 기본 프린터의 지면으로 <see cref="TSCPrintPageInfo"/> 를 만든다.
+    ///   현재 기본 프린터의 지면으로 <see cref="TPrintPageInfo"/> 를 만든다.
     /// </summary>
     /// <param name="AOptions">여백·제목.</param>
     /// <returns>페이지 정보(<c>PageIndex</c>=1, <c>PageCount</c>=0).</returns>
     /// <remarks>프린터가 없으면 A4 300dpi 를 가정한다 — 미리보기만 보려는 경우를 막지 않는다.</remarks>
-    class function  PageInfoFromPrinter(const AOptions: TSCPrintOptions): TSCPrintPageInfo;
+    class function  PageInfoFromPrinter(const AOptions: TPrintOptions): TPrintPageInfo;
 
     /// <summary>주어진 <b>장치 컨텍스트</b>의 지면으로 인쇄 정보를 만듭니다.</summary>
     /// <param name="ADC">프린터 DC. 0 이면 가정 지면(A4 상당)을 씁니다.</param>
@@ -363,7 +363,7 @@ type
     ///   PDF 로 굽는 것처럼 자기 DC 를 직접 만들어 쓰는 경로는 그 DC 의 해상도·크기를
     ///   따라야 하므로 이쪽을 쓴다.
     /// </remarks>
-    class function  PageInfoFromDC(ADC: HDC; const AOptions: TSCPrintOptions): TSCPrintPageInfo;
+    class function  PageInfoFromDC(ADC: HDC; const AOptions: TPrintOptions): TPrintPageInfo;
 
     /// <summary><b>알고 있는 용지 크기(mm)</b>로 지면 정보를 만듭니다.</summary>
     /// <param name="AWidthMM">용지 너비(mm). 0 이하면 A4.</param>
@@ -377,7 +377,7 @@ type
     ///   주의: 크기가 0 이하이면 A4 로 되돌린다 — 잘못된 값으로 0×0 지면을 만드는 것보다 낫다.
     /// </remarks>
     class function  PageInfoFromPaperMM(AWidthMM, AHeightMM: Single;
-      const AOptions: TSCPrintOptions; APPI: Integer = 0): TSCPrintPageInfo;
+      const AOptions: TPrintOptions; APPI: Integer = 0): TPrintPageInfo;
 
     /// <summary>장치 픽셀·해상도로 지면 정보를 직접 만듭니다.</summary>
     /// <param name="APxW">지면 너비(장치 픽셀).</param>
@@ -387,7 +387,7 @@ type
     /// <returns>그리는 쪽에 넘길 지면 정보.</returns>
     /// <remarks>주의: 크기·해상도가 0 이하이면 A4 기본값으로 되돌린다.</remarks>
     class function  PageInfoFromPixels(APxW, APxH, APPI: Integer;
-      const AOptions: TSCPrintOptions): TSCPrintPageInfo;
+      const AOptions: TPrintOptions): TPrintPageInfo;
 
     /// <summary>문서에 맞는 지면 정보를 만듭니다 — <b>문서가 제 용지를 알면 그것을 씁니다</b>.</summary>
     /// <param name="ADoc">그릴 문서.</param>
@@ -400,7 +400,7 @@ type
     ///   않으면 A4 다.
     /// </remarks>
     class function  PageInfoForDoc(const ADoc: ISCPrintable;
-      const AOptions: TSCPrintOptions): TSCPrintPageInfo;
+      const AOptions: TPrintOptions): TPrintPageInfo;
 
     /// <summary>
     ///   한 페이지를 D2D 오프스크린에 그려 GDI DC 로 blit 한다(인쇄·미리보기 공용).
@@ -409,7 +409,7 @@ type
     /// <param name="APage">페이지 정보.</param>
     /// <param name="ADC">대상 GDI DC(프린터 DC 또는 화면/비트맵 DC).</param>
     /// <returns>그려서 blit 했으면 True.</returns>
-    class function  RenderPageToDC(const ADoc: ISCPrintable; const APage: TSCPrintPageInfo;
+    class function  RenderPageToDC(const ADoc: ISCPrintable; const APage: TPrintPageInfo;
       ADC: HDC): Boolean; overload;
 
     /// <summary>
@@ -430,7 +430,7 @@ type
     ///   샘플링에서 빠져 <b>글자가 거칠어진다</b>. 화면 크기로 그리면 DirectWrite 가
     ///   그 크기에서 안티에일리어싱하므로 화면 렌더와 같은 선명도가 나온다.
     /// </remarks>
-    class function  RenderPageToDC(const ADoc: ISCPrintable; const APage: TSCPrintPageInfo;
+    class function  RenderPageToDC(const ADoc: ISCPrintable; const APage: TPrintPageInfo;
       ADC: HDC; ARenderPPI: Single): Boolean; overload;
     /// <summary>
     ///   실제로 낼 쪽 번호의 차례 — 범위·매수·한 부씩을 반영한다. 두 인쇄 경로(래스터·벡터)가 같이 쓴다.
@@ -449,9 +449,9 @@ type
     /// <param name="APPIX">가로 해상도(LOGPIXELSX).</param>
     /// <param name="APPIY">세로 해상도(LOGPIXELSY).</param>
     /// <param name="AMarginMM">종이 가장자리부터의 여백(mm).</param>
-    class procedure ApplyPhysicalPaper(var AInfo: TSCPrintPageInfo; APhysW, APhysH, AOffX, AOffY,
+    class procedure ApplyPhysicalPaper(var AInfo: TPrintPageInfo; APhysW, APhysH, AOffX, AOffY,
       APPIX, APPIY: Integer; AMarginMM: Single); static;
-    class function  PageSequence(ACount: Integer; const AOptions: TSCPrintOptions): TArray<Integer>; static;
+    class function  PageSequence(ACount: Integer; const AOptions: TPrintOptions): TArray<Integer>; static;
 
     /// <summary>문서를 기본 프린터로 인쇄한다.</summary>
     /// <param name="ADoc">인쇄할 문서.</param>
@@ -462,14 +462,14 @@ type
     ///   벡터 백엔드(<see cref="RegisterVectorBackend"/>)가 등록돼 있으면 먼저 시도하고,
     ///   그것이 <b>한 장도 못 냈을 때만</b> 래스터 경로로 내려온다.
     /// </remarks>
-    class function  Print(const ADoc: ISCPrintable; const AOptions: TSCPrintOptions): Integer;
+    class function  Print(const ADoc: ISCPrintable; const AOptions: TPrintOptions): Integer;
 
     /// <summary>래스터 경로로만 인쇄한다(벡터 백엔드를 건너뛴다).</summary>
     /// <param name="ADoc">인쇄할 문서.</param>
     /// <param name="AOptions">여백·제목.</param>
     /// <returns>인쇄한 페이지 수.</returns>
     /// <remarks>두 경로의 출력을 비교할 때 쓴다.</remarks>
-    class function  PrintRaster(const ADoc: ISCPrintable; const AOptions: TSCPrintOptions): Integer;
+    class function  PrintRaster(const ADoc: ISCPrintable; const AOptions: TPrintOptions): Integer;
   end;
 
 resourcestring
@@ -505,13 +505,13 @@ const
   CFallbackPageWpx = Round(SC_PAPER_A4_WIDTH_MM / 25.4 * CFallbackPPI);
   CFallbackPageHpx = Round(SC_PAPER_A4_HEIGHT_MM / 25.4 * CFallbackPPI);
 
-{$REGION 'TSCPrintOptions'}
+{$REGION 'TPrintOptions'}
 
-{$REGION 'TSCPrintWatermark'}
+{$REGION 'TPrintWatermark'}
 
-class function TSCPrintWatermark.Make(const AText: string): TSCPrintWatermark;
+class function TPrintWatermark.Make(const AText: string): TPrintWatermark;
 begin
-  Result := Default(TSCPrintWatermark);
+  Result := Default(TPrintWatermark);
   Result.Text := AText;
   Result.Color := TColors.Gray;
   Result.Opacity := 0.12;
@@ -521,12 +521,12 @@ begin
   Result.Bold := True;
 end;
 
-function TSCPrintWatermark.IsEmpty: Boolean;
+function TPrintWatermark.IsEmpty: Boolean;
 begin
   Result := (Trim(Text) = '') or (Opacity <= 0);
 end;
 
-procedure TSCPrintWatermark.Draw(ACanvas: TSCCanvasBase; const ARect: TRectF);
+procedure TPrintWatermark.Draw(ACanvas: TCanvasBase; const ARect: TRectF);
 begin
   if not Assigned(ACanvas) or IsEmpty or ARect.IsEmpty then
   begin
@@ -573,13 +573,13 @@ end;
 
 {$ENDREGION}
 
-class function TSCPrintOptions.Default: TSCPrintOptions;
+class function TPrintOptions.Default: TPrintOptions;
 begin
   Result.MarginMM := 12.7;   { 0.5 inch }
   Result.ConfirmPrinter := True;
-  { 주의: <c>Default(TSCPrintWatermark)</c> 로 적을 수 없다 — 이 메서드 이름이 <c>Default</c> 라
+  { 주의: <c>Default(TPrintWatermark)</c> 로 적을 수 없다 — 이 메서드 이름이 <c>Default</c> 라
     컴파일러가 내장 함수 대신 <b>자기 자신</b>으로 해석한다(E2034). 빈 문구로 만든다. }
-  Result.Watermark := TSCPrintWatermark.Make('');
+  Result.Watermark := TPrintWatermark.Make('');
   Result.Title := '';
   Result.FromPage := 0;
   Result.ToPage := 0;
@@ -589,10 +589,10 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCPrintJob'}
+{$REGION 'TPrintJob'}
 
-class function TSCPrintJob.PageInfoFromDC(ADC: HDC;
-  const AOptions: TSCPrintOptions): TSCPrintPageInfo;
+class function TPrintJob.PageInfoFromDC(ADC: HDC;
+  const AOptions: TPrintOptions): TPrintPageInfo;
 begin
   var LPxW := CFallbackPageWpx;
   var LPxH := CFallbackPageHpx;
@@ -623,7 +623,7 @@ begin
   end;
 end;
 
-class procedure TSCPrintJob.ApplyPhysicalPaper(var AInfo: TSCPrintPageInfo; APhysW, APhysH, AOffX, AOffY,
+class procedure TPrintJob.ApplyPhysicalPaper(var AInfo: TPrintPageInfo; APhysW, APhysH, AOffX, AOffY,
   APPIX, APPIY: Integer; AMarginMM: Single);
 begin
   { 화면·메타파일처럼 종이가 없는 장치는 0 을 돌려준다 — 그때는 지면 = 종이다. }
@@ -652,15 +652,15 @@ begin
     Min(LPage.Bottom, LPaperH - LMargin - LOffY));
 end;
 
-class function TSCPrintJob.PageInfoFromPixels(APxW, APxH, APPI: Integer;
-  const AOptions: TSCPrintOptions): TSCPrintPageInfo;
+class function TPrintJob.PageInfoFromPixels(APxW, APxH, APPI: Integer;
+  const AOptions: TPrintOptions): TPrintPageInfo;
 begin
   { BuildPageInfo 가 0 이하를 A4·기본 해상도로 되돌린다 — 판정을 한 곳에만 둔다. }
   Result := BuildPageInfo(APxW, APxH, APPI, AOptions);
 end;
 
-class function TSCPrintJob.PageInfoFromPaperMM(AWidthMM, AHeightMM: Single;
-  const AOptions: TSCPrintOptions; APPI: Integer): TSCPrintPageInfo;
+class function TPrintJob.PageInfoFromPaperMM(AWidthMM, AHeightMM: Single;
+  const AOptions: TPrintOptions; APPI: Integer): TPrintPageInfo;
 begin
   var LPPI := APPI;
   if LPPI <= 0 then
@@ -679,8 +679,8 @@ begin
   Result := BuildPageInfo(Round(LW / 25.4 * LPPI), Round(LH / 25.4 * LPPI), LPPI, AOptions);
 end;
 
-class function TSCPrintJob.PageInfoForDoc(const ADoc: ISCPrintable;
-  const AOptions: TSCPrintOptions): TSCPrintPageInfo;
+class function TPrintJob.PageInfoForDoc(const ADoc: ISCPrintable;
+  const AOptions: TPrintOptions): TPrintPageInfo;
 var
   LPaper: ISCPrintPaper;
   LWidthMM: Single;
@@ -698,7 +698,7 @@ begin
   Result := PageInfoFromPaperMM(SC_PAPER_A4_WIDTH_MM, SC_PAPER_A4_HEIGHT_MM, AOptions);
 end;
 
-class function TSCPrintJob.PageInfoFromPrinter(const AOptions: TSCPrintOptions): TSCPrintPageInfo;
+class function TPrintJob.PageInfoFromPrinter(const AOptions: TPrintOptions): TPrintPageInfo;
 begin
   var LPxW := CFallbackPageWpx;
   var LPxH := CFallbackPageHpx;
@@ -720,10 +720,10 @@ end;
 
 { 장치 픽셀·해상도에서 지면 정보를 만든다 — 프린터에서 읽든 DC 에서 읽든 <b>여기</b>서
   같은 규칙으로 계산한다(여백 환산·1/3 제한·워터마크 정책). }
-class function TSCPrintJob.BuildPageInfo(APxW, APxH, APPI: Integer;
-  const AOptions: TSCPrintOptions): TSCPrintPageInfo;
+class function TPrintJob.BuildPageInfo(APxW, APxH, APPI: Integer;
+  const AOptions: TPrintOptions): TPrintPageInfo;
 begin
-  Result := Default(TSCPrintPageInfo);
+  Result := Default(TPrintPageInfo);
 
   var LPxW := APxW;
   var LPxH := APxH;
@@ -741,7 +741,7 @@ begin
   end;
 
   { 주의: 장치 픽셀을 96DPI 논리 단위로 환산해 넘긴다 — 컨트롤은 화면에 그릴 때와 같은
-    좌표계로 그리면 되고, 확대는 캔버스(TSCD2DBitmapCanvas 의 Dpi)가 맡는다. }
+    좌표계로 그리면 되고, 확대는 캔버스(TD2DBitmapCanvas 의 Dpi)가 맡는다. }
   var LLogW := LPxW * CLogicalPPI / LPPI;
   var LLogH := LPxH * CLogicalPPI / LPPI;
 
@@ -762,14 +762,14 @@ begin
   Result.ContentRect := RectF(LMargin, LMargin, LLogW - LMargin, LLogH - LMargin);
 end;
 
-class function TSCPrintJob.RenderPageToDC(const ADoc: ISCPrintable;
-  const APage: TSCPrintPageInfo; ADC: HDC): Boolean;
+class function TPrintJob.RenderPageToDC(const ADoc: ISCPrintable;
+  const APage: TPrintPageInfo; ADC: HDC): Boolean;
 begin
   Result := RenderPageToDC(ADoc, APage, ADC, APage.PPI);
 end;
 
-class function TSCPrintJob.RenderPageToDC(const ADoc: ISCPrintable;
-  const APage: TSCPrintPageInfo; ADC: HDC; ARenderPPI: Single): Boolean;
+class function TPrintJob.RenderPageToDC(const ADoc: ISCPrintable;
+  const APage: TPrintPageInfo; ADC: HDC; ARenderPPI: Single): Boolean;
 begin
   Result := False;
 
@@ -784,7 +784,7 @@ begin
 
   { 주의: 캔버스는 장치 픽셀 크기로 만들되 Dpi 를 함께 준다 — 그러면 그리기는 논리 좌표
     그대로이고 D2D 가 알아서 확대해 렌더한다(텍스트도 벡터 품질로 커진다). }
-  var LCanvas := TSCD2DBitmapCanvas.Create(LPxW, LPxH, ARenderPPI);
+  var LCanvas := TD2DBitmapCanvas.Create(LPxW, LPxH, ARenderPPI);
   try
     if not LCanvas.BeginDraw then
     begin
@@ -812,15 +812,15 @@ begin
   end;
 end;
 
-{$REGION 'TSCPrintGrant'}
+{$REGION 'TPrintGrant'}
 
-class function TSCPrintGrant.Allow: TSCPrintGrant;
+class function TPrintGrant.Allow: TPrintGrant;
 begin
   Result.Granted := True;
   Result.Reason := '';
 end;
 
-class function TSCPrintGrant.Deny(const AReason: string): TSCPrintGrant;
+class function TPrintGrant.Deny(const AReason: string): TPrintGrant;
 begin
   Result.Granted := False;
   Result.Reason := AReason;
@@ -828,7 +828,7 @@ end;
 
 {$ENDREGION}
 
-class procedure TSCPrintJob.RegisterAuthority(const AAuthority: ISCPrintAuthority);
+class procedure TPrintJob.RegisterAuthority(const AAuthority: ISCPrintAuthority);
 begin
   FAuthority := AAuthority;
 
@@ -840,13 +840,13 @@ begin
   ResetAuthorization;
 end;
 
-class procedure TSCPrintJob.ResetAuthorization;
+class procedure TPrintJob.ResetAuthorization;
 begin
   FGrantChecked := False;
   FGrantResult := False;
 end;
 
-class function TSCPrintJob.IsPrintAuthorized(const ATitle: string): Boolean;
+class function TPrintJob.IsPrintAuthorized(const ATitle: string): Boolean;
 begin
   if FGrantChecked then
   begin
@@ -889,12 +889,12 @@ begin
   Result := FGrantResult;
 end;
 
-class function TSCPrintJob.GetPolicyWatermark: TSCPrintWatermark;
+class function TPrintJob.GetPolicyWatermark: TPrintWatermark;
 begin
   Result := FPolicyWatermark;
 end;
 
-class procedure TSCPrintJob.SetPolicyWatermark(const AValue: TSCPrintWatermark);
+class procedure TPrintJob.SetPolicyWatermark(const AValue: TPrintWatermark);
 begin
   FPolicyWatermark := AValue;
 
@@ -904,14 +904,14 @@ begin
   end;
 end;
 
-class function TSCPrintJob.EffectiveWatermark(const AOptions: TSCPrintOptions): TSCPrintWatermark;
+class function TPrintJob.EffectiveWatermark(const AOptions: TPrintOptions): TPrintWatermark;
 begin
   { 주의: 순서는 <b>미인증 > 정책 > 상태</b>다. 권한 없이 나가는 종이는 다른 무엇보다 먼저
     표시돼야 하므로, 기관 정책이 세워져 있어도 이것이 이긴다.
     주의: 검사는 옵트인이다(RequireAuthorization) — 켜지 않은 앱에는 묻지도 찍지도 않는다. }
   if FRequireAuthorization and not IsPrintAuthorized(AOptions.Title) then
   begin
-    Result := TSCPrintWatermark.Make(SC_PRINT_UNAUTHORIZED_MARK);
+    Result := TPrintWatermark.Make(SC_PRINT_UNAUTHORIZED_MARK);
     { 기관 도장보다 눈에 띄어야 한다 — 못 보고 넘기면 표시한 뜻이 없다. }
     Result.Opacity := 0.18;
 
@@ -935,12 +935,12 @@ begin
   Result := FPolicyWatermark;
 end;
 
-class procedure TSCPrintJob.RegisterVectorBackend(ABackend: TSCPrintBackend);
+class procedure TPrintJob.RegisterVectorBackend(ABackend: TPrintBackend);
 begin
   FVectorBackend := ABackend;
 end;
 
-class function TSCPrintJob.PageSequence(ACount: Integer; const AOptions: TSCPrintOptions): TArray<Integer>;
+class function TPrintJob.PageSequence(ACount: Integer; const AOptions: TPrintOptions): TArray<Integer>;
 begin
   Result := nil;
 
@@ -979,7 +979,7 @@ begin
   end;
 end;
 
-class function TSCPrintJob.Print(const ADoc: ISCPrintable; const AOptions: TSCPrintOptions): Integer;
+class function TPrintJob.Print(const ADoc: ISCPrintable; const AOptions: TPrintOptions): Integer;
 begin
   Result := 0;
   var LOptions := AOptions;
@@ -995,7 +995,7 @@ begin
       LMaxPage := Max(0, ADoc.PreparePrint(PageInfoFromPrinter(LOptions)));
     end;
 
-    var LChoice: TSCPrintResult;
+    var LChoice: TPrintResult;
     if not SCPrintConfirmPrinter(LMaxPage, LChoice) then
     begin
       Exit;
@@ -1024,8 +1024,8 @@ begin
   Result := PrintRaster(ADoc, LOptions);
 end;
 
-class function TSCPrintJob.PrintRaster(const ADoc: ISCPrintable;
-  const AOptions: TSCPrintOptions): Integer;
+class function TPrintJob.PrintRaster(const ADoc: ISCPrintable;
+  const AOptions: TPrintOptions): Integer;
 begin
   Result := 0;
 

@@ -1,6 +1,6 @@
 ﻿/// <summary>
 ///   <b>벡터</b> D2D 인쇄 백엔드 — <c>ID2D1PrintControl</c> 로 페이지를 XPS 고정 페이지로
-///   변환해 스풀러에 넘깁니다. 래스터 blit 경로(<c>TSCPrintJob.Print</c>)를 대체합니다.
+///   변환해 스풀러에 넘깁니다. 래스터 blit 경로(<c>TPrintJob.Print</c>)를 대체합니다.
 /// </summary>
 /// <remarks>
 ///   주의: 비트맵을 프린터 DC 로 밀어 넣는 경로와 근본적으로 다르다. 여기서는 그리기 명령이
@@ -13,7 +13,7 @@
 ///
 ///   <para>주의: <b>래스터 폴백이 남아 있는 까닭은 OS 버전이 아니다.</b> 최하 지원이
 ///   Windows 10 이라 <c>IPrintDocumentPackageTargetFactory</c>(Windows 8+)는 언제나 있다 —
-///   그럼에도 <see cref="TSCD2DPrinter.IsAvailable"/> 이 False 가 될 수 있는 것은
+///   그럼에도 <see cref="TD2DPrinter.IsAvailable"/> 이 False 가 될 수 있는 것은
 ///   <b>D2D 장치를 못 만드는 실행 환경</b> 때문이다(세션 0 서비스, WDDM 없는 원격 세션,
 ///   드라이버 고장). 그때만 호출측이 래스터 경로로 되돌아간다.
 ///   주의: 코드에는 <b>OS 버전 검사가 없다</b> — 있었던 적도 없다. 실제로 되는지를 물을 뿐이다.</para>
@@ -71,7 +71,7 @@ type
   /// <summary>
   ///   <c>ID2D1PrintControl</c> 기반 인쇄 실행기.
   /// </summary>
-  TSCD2DPrinter = class
+  TD2DPrinter = class
   public
     /// <summary>
     ///   이 환경에서 벡터 D2D 인쇄를 쓸 수 있는지 확인합니다.
@@ -91,7 +91,7 @@ type
     /// <param name="APrinterName">프린터 이름. 빈 문자열이면 현재 기본 프린터.</param>
     /// <returns>인쇄한 페이지 수. 0 이면 인쇄하지 않았다(이 경로를 쓸 수 없거나 내용이 없음).</returns>
     /// <exception cref="Exception">인쇄 중 실패는 삼키지 않고 호출자에게 전파합니다.</exception>
-    class function Print(const ADoc: ISCPrintable; const AOptions: TSCPrintOptions;
+    class function Print(const ADoc: ISCPrintable; const AOptions: TPrintOptions;
       const APrinterName: string = ''): Integer;
 
     /// <summary>
@@ -101,7 +101,7 @@ type
     /// <param name="AOptions">여백·제목.</param>
     /// <param name="AFileName">저장할 .xps 경로.</param>
     /// <returns>기록한 페이지 수.</returns>
-    class function ExportToXps(const ADoc: ISCPrintable; const AOptions: TSCPrintOptions;
+    class function ExportToXps(const ADoc: ISCPrintable; const AOptions: TPrintOptions;
       const AFileName: string): Integer;
   end;
 
@@ -203,7 +203,7 @@ type
   ///   <c>ID2D1DeviceContext</c> 를 표면으로 삼는 캔버스. 명령을 커맨드 리스트에 담기 위한
   ///   것이라 표면을 <b>스스로 만들지 않고</b> 바깥에서 받은 것을 붙이기만 한다.
   /// </summary>
-  TSCD2DPrintCanvas = class(TSCD2DCanvas)
+  TD2DPrintCanvas = class(TD2DCanvas)
   private
     FContext: ID2D1DeviceContext;
   protected
@@ -218,16 +218,16 @@ type
     function  BeginDraw: Boolean; override;
   end;
 
-{$REGION 'TSCD2DPrintCanvas'}
+{$REGION 'TD2DPrintCanvas'}
 
-constructor TSCD2DPrintCanvas.Create(const AContext: ID2D1DeviceContext);
+constructor TD2DPrintCanvas.Create(const AContext: ID2D1DeviceContext);
 begin
   inherited Create;
 
   FContext := AContext;
 end;
 
-procedure TSCD2DPrintCanvas.CreateTargetResources;
+procedure TD2DPrintCanvas.CreateTargetResources;
 begin
   if FContext <> nil then
   begin
@@ -235,7 +235,7 @@ begin
   end;
 end;
 
-function TSCD2DPrintCanvas.BeginDraw: Boolean;
+function TD2DPrintCanvas.BeginDraw: Boolean;
 begin
   if CurrentTarget = nil then
   begin
@@ -296,7 +296,7 @@ begin
 
   { 화면 캔버스가 쓰는 팩토리와 같은 것을 쓴다 — D2D 1.1 이면 QI 로 확장이 나온다. }
   var LFactory1: ID2D1Factory1;
-  if not Supports(TSCD2DCanvas.D2DFactory, ID2D1Factory1, LFactory1) then
+  if not Supports(TD2DCanvas.D2DFactory, ID2D1Factory1, LFactory1) then
   begin
     TSCLog.Instance.Warn('ID2D1Factory1 질의 실패 — D2D 1.1 미지원 환경', 'PRINT');
 
@@ -354,9 +354,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCD2DPrinter'}
+{$REGION 'TD2DPrinter'}
 
-class function TSCD2DPrinter.IsAvailable: Boolean;
+class function TD2DPrinter.IsAvailable: Boolean;
 begin
   Result := False;
 
@@ -371,7 +371,7 @@ begin
 end;
 
 { Print/ExportToXps 공통 본체 — 타깃을 어떻게 만드느냐만 다르다. }
-function RunPrintJob(const ADoc: ISCPrintable; const AOptions: TSCPrintOptions;
+function RunPrintJob(const ADoc: ISCPrintable; const AOptions: TPrintOptions;
   const APrinterName, AFileName: string): Integer;
 begin
   Result := 0;
@@ -426,7 +426,7 @@ begin
     여기서 그대로 맞아떨어진다. }
   LContext.SetDpi(CLogicalPPI, CLogicalPPI);
 
-  var LPage := TSCPrintJob.PageInfoFromPrinter(AOptions);
+  var LPage := TPrintJob.PageInfoFromPrinter(AOptions);
   var LCount := ADoc.PreparePrint(LPage);
   if LCount <= 0 then
   begin
@@ -437,10 +437,10 @@ begin
 
   LPage.PageCount := LCount;
 
-  // 범위·매수·한 부씩을 반영한 쪽 차례 — 래스터 경로와 같은 규칙(TSCPrintJob.PageSequence).
-  var LSequence := TSCPrintJob.PageSequence(LCount, AOptions);
+  // 범위·매수·한 부씩을 반영한 쪽 차례 — 래스터 경로와 같은 규칙(TPrintJob.PageSequence).
+  var LSequence := TPrintJob.PageSequence(LCount, AOptions);
 
-  var LCanvas := TSCD2DPrintCanvas.Create(LContext);
+  var LCanvas := TD2DPrintCanvas.Create(LContext);
   try
     for var LSeq := 0 to High(LSequence) do
     begin
@@ -500,8 +500,8 @@ begin
   end;
 end;
 
-class function TSCD2DPrinter.Print(const ADoc: ISCPrintable;
-  const AOptions: TSCPrintOptions; const APrinterName: string): Integer;
+class function TD2DPrinter.Print(const ADoc: ISCPrintable;
+  const AOptions: TPrintOptions; const APrinterName: string): Integer;
 begin
   var LName := APrinterName;
   if LName = '' then
@@ -527,8 +527,8 @@ begin
   Result := RunPrintJob(ADoc, AOptions, LName, '');
 end;
 
-class function TSCD2DPrinter.ExportToXps(const ADoc: ISCPrintable;
-  const AOptions: TSCPrintOptions; const AFileName: string): Integer;
+class function TD2DPrinter.ExportToXps(const ADoc: ISCPrintable;
+  const AOptions: TPrintOptions; const AFileName: string): Integer;
 begin
   { 파일로 뽑을 때도 프린터 이름은 필요하다 — 드라이버가 인쇄 티켓의 기본값을 준다.
     이름을 못 얻으면 빈 문자열로 두고 타깃 생성에 맡긴다. }
@@ -547,11 +547,11 @@ end;
 
 {$ENDREGION}
 
-{ TSCPrintJob 에 등록할 백엔드 진입점 — 시그니처를 맞추기 위한 얇은 껍데기다. }
+{ TPrintJob 에 등록할 백엔드 진입점 — 시그니처를 맞추기 위한 얇은 껍데기다. }
 function VectorPrintBackend(const ADoc: ISCPrintable;
-  const AOptions: TSCPrintOptions): Integer;
+  const AOptions: TPrintOptions): Integer;
 begin
-  Result := TSCD2DPrinter.Print(ADoc, AOptions);
+  Result := TD2DPrinter.Print(ADoc, AOptions);
 end;
 
 initialization
@@ -559,10 +559,10 @@ initialization
   TSCDllLoader.InstallFallbackAt(pfnDliFailureHook);
   { 주의: 방향을 뒤집어 등록한다 — SCPrint 가 이 유닛을 uses 하면 순환이 된다.
     이 유닛이 링크되기만 하면 라이브러리 전체의 인쇄가 벡터 우선이 된다. }
-  TSCPrintJob.RegisterVectorBackend(VectorPrintBackend);
+  TPrintJob.RegisterVectorBackend(VectorPrintBackend);
 
 finalization
   TSCDllLoader.UninstallFallbackAt(pfnDliFailureHook);
-  TSCPrintJob.RegisterVectorBackend(nil);
+  TPrintJob.RegisterVectorBackend(nil);
 
 end.

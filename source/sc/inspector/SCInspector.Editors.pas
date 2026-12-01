@@ -118,7 +118,7 @@ type
     ///   않습니다</b> — 인스펙터가 그 특성을 보고 콤보에 그리기 훅을 걸기 때문입니다.
     ///   색 정책(배경·선택·글자색)은 인스펙터 한 곳에 모아 두었으니 여기서는 값만 그립니다.
     /// </remarks>
-    function  DrawValueItem(AD2D: TSCD2DCanvas; AIndex: Integer; const AText: string;
+    function  DrawValueItem(AD2D: TD2DCanvas; AIndex: Integer; const AText: string;
       const ARect: TRect; ATextColor: TColor): Boolean; virtual;
     /// <summary>... 버튼(다이얼로그). 값이 바뀌었으면 True.</summary>
     function  Edit: Boolean; virtual;
@@ -510,7 +510,7 @@ begin
   Result := clNone;
 end;
 
-function TSCInspectorEditor.DrawValueItem(AD2D: TSCD2DCanvas; AIndex: Integer;
+function TSCInspectorEditor.DrawValueItem(AD2D: TD2DCanvas; AIndex: Integer;
   const AText: string; const ARect: TRect; ATextColor: TColor): Boolean;
 begin
   // 기본 에디터는 값이 그림이 아니다 — 기본 렌더에 맡긴다.
@@ -848,7 +848,7 @@ begin
   { 주의: 자체 색 대화상자를 쓴다 — 속성 편집기는 인스펙터 안에서 열리므로 OS 창(밝기만 테마를
     따르는)보다 테마가 완전히 맞는 쪽이 맞다. }
   var LColor := CurrentColor;
-  Result := TSCDialogService.SelectColor(LColor) and SetValueRaw(TValue.From<TColor>(LColor));
+  Result := TDialogService.SelectColor(LColor) and SetValueRaw(TValue.From<TColor>(LColor));
 end;
 
 function TSCColorInspectorEditor.ExtraClick: Boolean;
@@ -1134,7 +1134,7 @@ begin
   var LPicked := TFont.Create;
   try
     LPicked.Assign(LFont);
-    if not TSCDialogService.SelectFont(LPicked) then
+    if not TDialogService.SelectFont(LPicked) then
     begin
       Exit;
     end;

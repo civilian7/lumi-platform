@@ -28,7 +28,7 @@ uses
 
 type
   /// <summary>계열의 표현 방식.</summary>
-  TSCMiniSeriesKind = (
+  TMiniSeriesKind = (
     /// <summary>세로 막대. 여러 막대 계열은 나란히 묶이거나(기본) 쌓인다(Stacked).</summary>
     mskBar,
     /// <summary>꺾은선.</summary>
@@ -42,14 +42,14 @@ type
   );
 
   /// <summary>범례 위치.</summary>
-  TSCMiniLegend = (
+  TMiniLegend = (
     mclNone,
     mclTop,
     mclBottom
   );
 
   /// <summary>선·영역의 데이터 지점을 가로로 어디에 찍을지.</summary>
-  TSCMiniPointAlign = (
+  TMiniPointAlign = (
     /// <summary>
     ///   범주 칸 <b>가운데</b>. 범주 라벨·막대와 같은 자리라 셋이 세로로 정렬된다(기본).
     /// </summary>
@@ -60,7 +60,7 @@ type
     mpaEdge
   );
 
-  TSCMiniChart = class;
+  TMiniChart = class;
 
   /// <summary>
   ///   차트의 데이터 계열 하나.
@@ -70,13 +70,13 @@ type
   ///   넣을 수 있고 저장소는 하나다. 동적 배열은 <c>.dfm</c> 로 스트리밍되지 않기 때문에,
   ///   디자이너에서 지정한 값이 저장되려면 문자열 프로퍼티가 있어야 한다.
   /// </remarks>
-  TSCMiniSeries = class(TCollectionItem)
+  TMiniSeries = class(TCollectionItem)
   private
     FCaption: string;
     FColor: TColor;
     FFillAlpha: Single;
     FGradientFill: Boolean;
-    FKind: TSCMiniSeriesKind;
+    FKind: TMiniSeriesKind;
     FLineWidth: Single;
     FShowMarkers: Boolean;
     FSmooth: Boolean;
@@ -87,7 +87,7 @@ type
     procedure SetColor(AValue: TColor);
     procedure SetFillAlpha(AValue: Single);
     procedure SetGradientFill(AValue: Boolean);
-    procedure SetKind(AValue: TSCMiniSeriesKind);
+    procedure SetKind(AValue: TMiniSeriesKind);
     procedure SetLineWidth(AValue: Single);
     procedure SetShowMarkers(AValue: Boolean);
     procedure SetSmooth(AValue: Boolean);
@@ -126,7 +126,7 @@ type
     /// <summary>True(기본)면 영역을 위에서 아래로 옅어지는 그라디언트로 채운다.</summary>
     property GradientFill: Boolean read FGradientFill write SetGradientFill default True;
     /// <summary>이 계열의 표현 방식.</summary>
-    property Kind: TSCMiniSeriesKind read FKind write SetKind default mskBar;
+    property Kind: TMiniSeriesKind read FKind write SetKind default mskBar;
     /// <summary>선 두께(96DPI 기준 논리값). 기본 2.</summary>
     property LineWidth: Single read FLineWidth write SetLineWidth;
     /// <summary>True 면 선/영역의 각 데이터 지점에 원형 표식을 그린다.</summary>
@@ -141,10 +141,10 @@ type
   end;
 
   /// <summary>차트의 계열 목록.</summary>
-  TSCMiniSeriesList = class(TSCOwnedCollection)
+  TMiniSeriesList = class(TSCOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCMiniSeries;
-    procedure SetItem(AIndex: Integer; AValue: TSCMiniSeries);
+    function  GetItem(AIndex: Integer): TMiniSeries;
+    procedure SetItem(AIndex: Integer; AValue: TMiniSeries);
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
@@ -152,24 +152,24 @@ type
 
     /// <summary>계열을 하나 추가한다.</summary>
     /// <returns>추가된 계열.</returns>
-    function Add: TSCMiniSeries;
+    function Add: TMiniSeries;
     /// <summary>종류와 값을 한 번에 지정해 계열을 추가한다.</summary>
     /// <param name="AKind">계열 종류.</param>
     /// <param name="AValues">값들.</param>
     /// <param name="ACaption">범례에 쓸 이름(생략 가능).</param>
     /// <returns>추가된 계열.</returns>
-    function AddSeries(AKind: TSCMiniSeriesKind; const AValues: array of Double;
-      const ACaption: string = ''): TSCMiniSeries;
+    function AddSeries(AKind: TMiniSeriesKind; const AValues: array of Double;
+      const ACaption: string = ''): TMiniSeries;
 
     /// <summary>인덱스로 계열에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCMiniSeries read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TMiniSeries read GetItem write SetItem; default;
   end;
 
   /// <summary>데이터 지점 위에 마우스가 올라가거나 클릭했을 때.</summary>
   /// <param name="ASender">차트.</param>
   /// <param name="ASeriesIndex">계열 인덱스. 가리키는 지점이 없으면 -1.</param>
   /// <param name="APointIndex">계열 안에서의 값 인덱스. 없으면 -1.</param>
-  TSCMiniChartPointEvent = procedure(ASender: TObject;
+  TMiniChartPointEvent = procedure(ASender: TObject;
     ASeriesIndex, APointIndex: Integer) of object;
 
   /// <summary>툴팁에 쓸 글자를 바꿔 넣을 때.</summary>
@@ -177,7 +177,7 @@ type
   /// <param name="ASeriesIndex">계열 인덱스.</param>
   /// <param name="APointIndex">값 인덱스.</param>
   /// <param name="AText">기본 문구가 들어 있다. 바꿔 쓰면 그대로 표시된다.</param>
-  TSCMiniChartHintEvent = procedure(ASender: TObject;
+  TMiniChartHintEvent = procedure(ASender: TObject;
     ASeriesIndex, APointIndex: Integer; var AText: string) of object;
 
   /// <summary>
@@ -188,7 +188,7 @@ type
   ///   주의: 이 레코드가 없으면 히트 테스트가 Paint 안의 계산을 눈대중으로 베끼게 되고,
   ///   한쪽만 고쳤을 때 커서 위치와 그림이 어긋난다.
   /// </remarks>
-  TSCMiniLayout = record
+  TMiniLayout = record
     /// <summary>데이터가 그려지는 영역.</summary>
     Plot: TRect;
     /// <summary>범례 띠(없으면 빈 사각형).</summary>
@@ -230,7 +230,7 @@ type
   ///   </code>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCMiniChart = class(TSCCustomControl, ISCAccessible)
+  TMiniChart = class(TSCCustomControl, ISCAccessible)
   private
     FBarRadius: Integer;
     FBarSpacing: Integer;
@@ -244,14 +244,14 @@ type
     { 지금 강조된 지점을 <b>키보드로</b> 골랐는가. 포커스를 잃을 때 지울지 여부를 이것으로 가른다 —
       마우스로 가리킨 것까지 지우면 포커스가 옮겨갔다고 강조가 사라져 버린다. }
     FKeyCursor: Boolean;
-    FLegend: TSCMiniLegend;
+    FLegend: TMiniLegend;
     FMaxValue: Double;
     FMinValue: Double;
     FMouseX: Integer;
     FMouseY: Integer;
-    FPointAlign: TSCMiniPointAlign;
+    FPointAlign: TMiniPointAlign;
     FRingWidth: Integer;
-    FSeries: TSCMiniSeriesList;
+    FSeries: TMiniSeriesList;
     FShowCategories: Boolean;
     FShowGrid: Boolean;
     FShowTooltip: Boolean;
@@ -261,16 +261,16 @@ type
     FStartAngle: Integer;
     FValueFormat: string;
 
-    FOnHintText: TSCMiniChartHintEvent;
-    FOnPointClick: TSCMiniChartPointEvent;
-    FOnPointHover: TSCMiniChartPointEvent;
+    FOnHintText: TMiniChartHintEvent;
+    FOnPointClick: TMiniChartPointEvent;
+    FOnPointHover: TMiniChartPointEvent;
 
     function  FocusPoint: Integer;
     function  FocusSeries: Integer;
     procedure SetMarkedPoint(AValue: Integer);
     procedure CategoriesChanged(ASender: TObject);
     function  CircularIndex: Integer;
-    function  EffectiveColor(ASeries: TSCMiniSeries): TColor;
+    function  EffectiveColor(ASeries: TMiniSeries): TColor;
     function  MaxPointCount: Integer;
     /// <summary>
     ///   범주 인덱스의 가로 좌표. <b>선·영역의 데이터 지점과 범주 라벨이 이 함수 하나를
@@ -283,7 +283,7 @@ type
     ///   주의: 분모가 <b>계열의 값 개수가 아니라 전체 범주 개수</b>다. 계열마다 개수가 다를 때
     ///   짧은 계열이 혼자 폭 전체에 퍼져 라벨과 어긋나던 것을 막는다.
     /// </remarks>
-    function  PointX(const AL: TSCMiniLayout; AIndex: Integer): Single;
+    function  PointX(const AL: TMiniLayout; AIndex: Integer): Single;
     /// <summary>
     ///   지점 하나의 화면 좌표. 키보드로 커서를 옮겼을 때 툴팁을 그 지점에 띄우기 위한 것이다.
     /// </summary>
@@ -291,7 +291,7 @@ type
     ///   주의: 툴팁은 <c>FMouseX/FMouseY</c> 를 기준으로 뜬다 — 키보드로만 움직이면 그 값이
     ///   마지막 마우스 자리(처음에는 0,0)에 멈춰 있어 툴팁이 엉뚱한 구석에 뜬다.
     /// </remarks>
-    function  PointAnchor(const AL: TSCMiniLayout; ASeriesIndex, APointIndex: Integer): TPoint;
+    function  PointAnchor(const AL: TMiniLayout; ASeriesIndex, APointIndex: Integer): TPoint;
     /// <summary>키보드 커서를 계열/지점 방향으로 옮긴다(마우스 호버와 <b>같은 상태</b>를 쓴다).</summary>
     procedure MoveCursor(ASeriesDelta, APointDelta: Integer);
     function  ScF(AValue: Single): Single;
@@ -310,19 +310,19 @@ type
     procedure SetCenterSubText(const AValue: string);
     procedure SetCenterText(const AValue: string);
     procedure SetGroupSpacing(AValue: Integer);
-    procedure SetLegend(AValue: TSCMiniLegend);
+    procedure SetLegend(AValue: TMiniLegend);
     procedure SetMaxValue(AValue: Double);
     procedure SetMinValue(AValue: Double);
-    procedure SetPointAlign(AValue: TSCMiniPointAlign);
+    procedure SetPointAlign(AValue: TMiniPointAlign);
     procedure SetRingWidth(AValue: Integer);
-    procedure SetSeries(AValue: TSCMiniSeriesList);
+    procedure SetSeries(AValue: TMiniSeriesList);
     procedure SetShowCategories(AValue: Boolean);
     procedure SetShowGrid(AValue: Boolean);
     procedure SetShowTooltip(AValue: Boolean);
     procedure SetShowValues(AValue: Boolean);
     procedure SetSliceSpacing(AValue: Integer);
     procedure SetStacked(AValue: Boolean);
-    procedure SetOnPointClick(AValue: TSCMiniChartPointEvent);
+    procedure SetOnPointClick(AValue: TMiniChartPointEvent);
     /// <summary><c>OnPointClick</c> 유무로 탭 스톱을 정한다(<see cref="SetOnPointClick"/> 주석 참조).</summary>
     procedure UpdateTabStop;
     procedure SetStartAngle(AValue: Integer);
@@ -331,10 +331,10 @@ type
     procedure CMMouseLeave(var AMessage: TMessage); message CM_MOUSELEAVE;
 
     { --- 렌더 단계 --- }
-    procedure PaintCartesian(const AL: TSCMiniLayout);
-    procedure PaintCircular(const AL: TSCMiniLayout);
-    procedure PaintLegendBand(const AL: TSCMiniLayout);
-    procedure PaintTooltip(const AL: TSCMiniLayout);
+    procedure PaintCartesian(const AL: TMiniLayout);
+    procedure PaintCircular(const AL: TMiniLayout);
+    procedure PaintLegendBand(const AL: TMiniLayout);
+    procedure PaintTooltip(const AL: TMiniLayout);
     function  IsSeriesStored: Boolean;
     function  IsValueFormatStored: Boolean;
   protected
@@ -359,7 +359,7 @@ type
     ///   하면 프로퍼티·이벤트가 어떤 순서로 들어오든 결과가 같다.
     /// </remarks>
     procedure Loaded; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -396,7 +396,7 @@ type
     ///   현재 설정으로 배치를 계산한다. Paint 와 히트 테스트가 공유한다.
     /// </summary>
     /// <returns>배치 정보. 그릴 것이 없으면 <c>HasData = False</c>.</returns>
-    function BuildLayout: TSCMiniLayout;
+    function BuildLayout: TMiniLayout;
 
     /// <summary>
     ///   좌표 위에 있는 데이터 지점을 찾는다.
@@ -433,7 +433,7 @@ type
     /// <summary>범주와 범주 사이 간격(96DPI 논리값). 기본 8.</summary>
     property GroupSpacing: Integer read FGroupSpacing write SetGroupSpacing default 8;
     /// <summary>범례 위치. 기본 표시 안 함.</summary>
-    property Legend: TSCMiniLegend read FLegend write SetLegend default mclNone;
+    property Legend: TMiniLegend read FLegend write SetLegend default mclNone;
     /// <summary>세로 축 최대값. <c>MinValue</c> 와 같으면(기본 0) 데이터에서 자동 산정한다.</summary>
     property MaxValue: Double read FMaxValue write SetMaxValue;
     /// <summary>세로 축 최소값. <c>MaxValue</c> 와 같으면(기본 0) 데이터에서 자동 산정한다.</summary>
@@ -446,11 +446,11 @@ type
     ///   <c>mpaEdge</c> 는 범주 라벨도 막대도 없는 스파크라인 전용이다 — 막대와 섞으면
     ///   막대는 칸 기준, 선은 끝 기준이 되어 어긋난다.
     /// </remarks>
-    property PointAlign: TSCMiniPointAlign read FPointAlign write SetPointAlign default mpaCenter;
+    property PointAlign: TMiniPointAlign read FPointAlign write SetPointAlign default mpaCenter;
     /// <summary>도넛 고리 두께(96DPI 논리값). 기본 14.</summary>
     property RingWidth: Integer read FRingWidth write SetRingWidth default 14;
     /// <summary>데이터 계열 목록.</summary>
-    property Series: TSCMiniSeriesList read FSeries write SetSeries stored IsSeriesStored;
+    property Series: TMiniSeriesList read FSeries write SetSeries stored IsSeriesStored;
     /// <summary>True(기본)면 가로축에 범주 라벨을 그린다.</summary>
     property ShowCategories: Boolean read FShowCategories write SetShowCategories default True;
     /// <summary>True(기본)면 가로 격자선을 그린다.</summary>
@@ -471,15 +471,15 @@ type
     property ValueFormat: string read FValueFormat write SetValueFormat stored IsValueFormatStored;
 
     /// <summary>툴팁 문구를 바꿔 넣을 기회를 준다.</summary>
-    property OnHintText: TSCMiniChartHintEvent read FOnHintText write FOnHintText;
+    property OnHintText: TMiniChartHintEvent read FOnHintText write FOnHintText;
     /// <summary>데이터 지점을 클릭했을 때 발생한다.</summary>
     /// <remarks>
     ///   주의: 이 이벤트를 걸어야 <b>탭 스톱</b>이 된다. 걸지 않으면 키보드로 할 수 있는 일이
     ///   없으므로, Tab 이 한 번 서 봐야 방해일 뿐이다.
     /// </remarks>
-    property OnPointClick: TSCMiniChartPointEvent read FOnPointClick write SetOnPointClick;
+    property OnPointClick: TMiniChartPointEvent read FOnPointClick write SetOnPointClick;
     /// <summary>가리키는 지점이 바뀔 때마다 발생한다(벗어나면 -1, -1).</summary>
-    property OnPointHover: TSCMiniChartPointEvent read FOnPointHover write FOnPointHover;
+    property OnPointHover: TMiniChartPointEvent read FOnPointHover write FOnPointHover;
 
     property Align;
     property Anchors;
@@ -568,8 +568,8 @@ begin
   Result := CMINI_COLORWAY[LIdx];
 end;
 
-{$REGION 'TSCMiniSeries'}
-constructor TSCMiniSeries.Create(ACollection: TCollection);
+{$REGION 'TMiniSeries'}
+constructor TMiniSeries.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
 
@@ -582,15 +582,15 @@ begin
   FSmooth := False;
 end;
 
-procedure TSCMiniSeries.Assign(ASource: TPersistent);
+procedure TMiniSeries.Assign(ASource: TPersistent);
 begin
-  if not (ASource is TSCMiniSeries) then
+  if not (ASource is TMiniSeries) then
   begin
     inherited Assign(ASource);
     Exit;
   end;
 
-  var LSrc := TSCMiniSeries(ASource);
+  var LSrc := TMiniSeries(ASource);
 
   FCaption := LSrc.FCaption;
   FColor := LSrc.FColor;
@@ -605,7 +605,7 @@ begin
   Changed(False);
 end;
 
-function TSCMiniSeries.GetDisplayName: string;
+function TMiniSeries.GetDisplayName: string;
 begin
   if FCaption <> '' then
   begin
@@ -617,7 +617,7 @@ begin
   end;
 end;
 
-function TSCMiniSeries.ValueAt(AIndex: Integer): Double;
+function TMiniSeries.ValueAt(AIndex: Integer): Double;
 begin
   if (AIndex >= 0) and (AIndex <= High(FValues)) then
   begin
@@ -629,7 +629,7 @@ begin
   end;
 end;
 
-function TSCMiniSeries.GetValuesText: string;
+function TMiniSeries.GetValuesText: string;
 begin
   Result := '';
 
@@ -645,7 +645,7 @@ begin
   end;
 end;
 
-procedure TSCMiniSeries.SetValuesText(const AValue: string);
+procedure TMiniSeries.SetValuesText(const AValue: string);
 begin
   var LParts := AValue.Split([',', ';'], TStringSplitOptions.ExcludeEmpty);
   var LList: TArray<Double>;
@@ -670,7 +670,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCMiniSeries.SetValues(const AValues: array of Double);
+procedure TMiniSeries.SetValues(const AValues: array of Double);
 begin
   SetLength(FValues, Length(AValues));
 
@@ -682,7 +682,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCMiniSeries.SetCaption(const AValue: string);
+procedure TMiniSeries.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -691,7 +691,7 @@ begin
   end;
 end;
 
-procedure TSCMiniSeries.SetColor(AValue: TColor);
+procedure TMiniSeries.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -700,7 +700,7 @@ begin
   end;
 end;
 
-procedure TSCMiniSeries.SetFillAlpha(AValue: Single);
+procedure TMiniSeries.SetFillAlpha(AValue: Single);
 begin
   var LClamped := EnsureRange(AValue, 0, 1);
 
@@ -711,7 +711,7 @@ begin
   end;
 end;
 
-procedure TSCMiniSeries.SetGradientFill(AValue: Boolean);
+procedure TMiniSeries.SetGradientFill(AValue: Boolean);
 begin
   if FGradientFill <> AValue then
   begin
@@ -720,7 +720,7 @@ begin
   end;
 end;
 
-procedure TSCMiniSeries.SetKind(AValue: TSCMiniSeriesKind);
+procedure TMiniSeries.SetKind(AValue: TMiniSeriesKind);
 begin
   if FKind <> AValue then
   begin
@@ -729,7 +729,7 @@ begin
   end;
 end;
 
-procedure TSCMiniSeries.SetLineWidth(AValue: Single);
+procedure TMiniSeries.SetLineWidth(AValue: Single);
 begin
   var LClamped := EnsureRange(AValue, 0.5, 20);
 
@@ -740,7 +740,7 @@ begin
   end;
 end;
 
-procedure TSCMiniSeries.SetShowMarkers(AValue: Boolean);
+procedure TMiniSeries.SetShowMarkers(AValue: Boolean);
 begin
   if FShowMarkers <> AValue then
   begin
@@ -749,7 +749,7 @@ begin
   end;
 end;
 
-procedure TSCMiniSeries.SetSmooth(AValue: Boolean);
+procedure TMiniSeries.SetSmooth(AValue: Boolean);
 begin
   if FSmooth <> AValue then
   begin
@@ -759,19 +759,19 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCMiniSeriesList'}
-constructor TSCMiniSeriesList.Create(AOwner: TPersistent);
+{$REGION 'TMiniSeriesList'}
+constructor TMiniSeriesList.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCMiniSeries);
+  inherited Create(AOwner, TMiniSeries);
 end;
 
-function TSCMiniSeriesList.Add: TSCMiniSeries;
+function TMiniSeriesList.Add: TMiniSeries;
 begin
-  Result := TSCMiniSeries(inherited Add);
+  Result := TMiniSeries(inherited Add);
 end;
 
-function TSCMiniSeriesList.AddSeries(AKind: TSCMiniSeriesKind;
-  const AValues: array of Double; const ACaption: string): TSCMiniSeries;
+function TMiniSeriesList.AddSeries(AKind: TMiniSeriesKind;
+  const AValues: array of Double; const ACaption: string): TMiniSeries;
 begin
   Result := Add;
 
@@ -785,39 +785,39 @@ begin
   end;
 end;
 
-function TSCMiniSeriesList.GetItem(AIndex: Integer): TSCMiniSeries;
+function TMiniSeriesList.GetItem(AIndex: Integer): TMiniSeries;
 begin
-  Result := TSCMiniSeries(inherited Items[AIndex]);
+  Result := TMiniSeries(inherited Items[AIndex]);
 end;
 
-procedure TSCMiniSeriesList.SetItem(AIndex: Integer; AValue: TSCMiniSeries);
+procedure TMiniSeriesList.SetItem(AIndex: Integer; AValue: TMiniSeries);
 begin
   inherited Items[AIndex] := AValue;
 end;
 
-procedure TSCMiniSeriesList.Update(AItem: TCollectionItem);
+procedure TMiniSeriesList.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
-  if Owner is TSCMiniChart then
+  if Owner is TMiniChart then
   begin
-    TSCMiniChart(Owner).Invalidate;
+    TMiniChart(Owner).Invalidate;
   end;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCMiniChart'}
-function TSCMiniChart.IsValueFormatStored: Boolean;
+{$REGION 'TMiniChart'}
+function TMiniChart.IsValueFormatStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FValueFormat = '%.0f');
 end;
 
-function TSCMiniChart.IsSeriesStored: Boolean;
+function TMiniChart.IsSeriesStored: Boolean;
 begin
   Result := Series.Count > 0;
 end;
 
-constructor TSCMiniChart.Create(AOwner: TComponent);
+constructor TMiniChart.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -837,7 +837,7 @@ begin
   FStartAngle := -90;
   FValueFormat := '%.0f';
 
-  FSeries := TSCMiniSeriesList.Create(Self);
+  FSeries := TMiniSeriesList.Create(Self);
 
   var LCats := TStringList.Create;
   LCats.OnChange := CategoriesChanged;
@@ -847,7 +847,7 @@ begin
   Height := 160;
 end;
 
-destructor TSCMiniChart.Destroy;
+destructor TMiniChart.Destroy;
 begin
   FreeAndNil(FSeries);
   FreeAndNil(FCategories);
@@ -861,13 +861,13 @@ end;
   계열×값을 읽기 전용 데이터 항목으로 내보내 숫자를 그대로 읽게 한다.
   Id = 계열 인덱스 * CUIA_SERIES_SPAN + 값 인덱스. Row=계열, Col=값. }
 
-function TSCMiniChart.UIARole: TSCUIARole;
+function TMiniChart.UIARole: TSCUIARole;
 begin
   { 값을 격자로 읽을 수 있으니 데이터 표로 보고한다(그림으로 보고하면 읽을 것이 없다). }
   Result := urDataGrid;
 end;
 
-function TSCMiniChart.UIAName: string;
+function TMiniChart.UIAName: string;
 begin
   Result := Hint;
 
@@ -882,23 +882,23 @@ begin
   end;
 end;
 
-function TSCMiniChart.UIAValue: string;
+function TMiniChart.UIAValue: string;
 begin
   { 도넛 가운데 글자가 있으면 그것이 이 카드의 요약값이다. }
   Result := FCenterText;
 end;
 
-function TSCMiniChart.UIAPatterns: TSCUIAPatterns;
+function TMiniChart.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCMiniChart.UIAEnabled: Boolean;
+function TMiniChart.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-function TSCMiniChart.FocusPoint: Integer;
+function TMiniChart.FocusPoint: Integer;
 begin
   Result := FHoverPoint;
   if Result < 0 then
@@ -907,7 +907,7 @@ begin
   end;
 end;
 
-function TSCMiniChart.FocusSeries: Integer;
+function TMiniChart.FocusSeries: Integer;
 begin
   Result := FHoverSeries;
   if (FHoverPoint < 0) and (FMarkedPoint >= 0) then
@@ -916,7 +916,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetMarkedPoint(AValue: Integer);
+procedure TMiniChart.SetMarkedPoint(AValue: Integer);
 begin
   if AValue < -1 then
   begin
@@ -930,67 +930,67 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.UIAInvoke;
+procedure TMiniChart.UIAInvoke;
 begin
   { 차트 자체는 Invoke 대상이 아니다. }
 end;
 
-function TSCMiniChart.UIAToggleState: TSCUIAToggle;
+function TMiniChart.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCMiniChart.UIAToggle;
+procedure TMiniChart.UIAToggle;
 begin
   { 토글 없음. }
 end;
 
-function TSCMiniChart.UIAReadOnly: Boolean;
+function TMiniChart.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCMiniChart.UIASetValue(const AValue: string);
+procedure TMiniChart.UIASetValue(const AValue: string);
 begin
   { 값 쓰기 미지원 — 차트는 읽기 전용이다. }
 end;
 
-function TSCMiniChart.UIASelected: Boolean;
+function TMiniChart.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCMiniChart.UIASelectSelf;
+procedure TMiniChart.UIASelectSelf;
 begin
   { 선택 항목이 아니다. }
 end;
 
-function TSCMiniChart.UIARange: TSCUIARange;
+function TMiniChart.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCMiniChart.UIARangeSetValue(const AValue: Double);
+procedure TMiniChart.UIARangeSetValue(const AValue: Double);
 begin
   { RangeValue 미지원. }
 end;
 
-function TSCMiniChart.UIAExpanded: Boolean;
+function TMiniChart.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCMiniChart.UIAExpandSelf(const AExpand: Boolean);
+procedure TMiniChart.UIAExpandSelf(const AExpand: Boolean);
 begin
   { 확장/축소 없음. }
 end;
 
-function TSCMiniChart.UIACanSelectMultiple: Boolean;
+function TMiniChart.UIACanSelectMultiple: Boolean;
 begin
   Result := False;
 end;
 
-function TSCMiniChart.UIAElements: TSCUIAElements;
+function TMiniChart.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
 begin
@@ -1062,27 +1062,27 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.UIAElementInvoke(const AId: Integer);
+procedure TMiniChart.UIAElementInvoke(const AId: Integer);
 begin
   { 데이터 항목은 읽기 전용 — Invoke 없음. }
 end;
 
-procedure TSCMiniChart.UIAElementSelect(const AId: Integer);
+procedure TMiniChart.UIAElementSelect(const AId: Integer);
 begin
   { 선택 없음. }
 end;
 
-procedure TSCMiniChart.UIAElementToggle(const AId: Integer);
+procedure TMiniChart.UIAElementToggle(const AId: Integer);
 begin
   { 토글 없음. }
 end;
 
-procedure TSCMiniChart.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TMiniChart.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   { 확장/축소 없음. }
 end;
 
-procedure TSCMiniChart.Clear;
+procedure TMiniChart.Clear;
 begin
   FHoverPoint := -1;
   FHoverSeries := -1;
@@ -1090,17 +1090,17 @@ begin
   Invalidate;
 end;
 
-procedure TSCMiniChart.CategoriesChanged(ASender: TObject);
+procedure TMiniChart.CategoriesChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-function TSCMiniChart.ScF(AValue: Single): Single;
+function TMiniChart.ScF(AValue: Single): Single;
 begin
   Result := AValue * CurrentPPI / 96;
 end;
 
-function TSCMiniChart.CircularIndex: Integer;
+function TMiniChart.CircularIndex: Integer;
 begin
   Result := -1;
 
@@ -1114,7 +1114,7 @@ begin
   end;
 end;
 
-function TSCMiniChart.EffectiveColor(ASeries: TSCMiniSeries): TColor;
+function TMiniChart.EffectiveColor(ASeries: TMiniSeries): TColor;
 begin
   if ASeries.Color <> clNone then
   begin
@@ -1126,7 +1126,7 @@ begin
   end;
 end;
 
-function TSCMiniChart.MaxPointCount: Integer;
+function TMiniChart.MaxPointCount: Integer;
 begin
   Result := 0;
 
@@ -1139,7 +1139,7 @@ begin
   end;
 end;
 
-function TSCMiniChart.ValueBandHeight: Integer;
+function TMiniChart.ValueBandHeight: Integer;
 begin
   Result := 0;
 
@@ -1165,7 +1165,7 @@ begin
   Result := LH + Sc(CVALUE_GAP);
 end;
 
-function TSCMiniChart.PointX(const AL: TSCMiniLayout; AIndex: Integer): Single;
+function TMiniChart.PointX(const AL: TMiniLayout; AIndex: Integer): Single;
 begin
   if AL.Count <= 0 then
   begin
@@ -1183,9 +1183,9 @@ begin
   Result := AL.Plot.Left + AL.Plot.Width * (AIndex + 0.5) / AL.Count;
 end;
 
-function TSCMiniChart.BuildLayout: TSCMiniLayout;
+function TMiniChart.BuildLayout: TMiniLayout;
 begin
-  Result := Default(TSCMiniLayout);
+  Result := Default(TMiniLayout);
   Result.Circular := -1;
 
   var LPad := Sc(CPAD);
@@ -1423,7 +1423,7 @@ begin
   Result.HasData := True;
 end;
 
-function TSCMiniChart.PointAt(AX, AY: Integer; out ASeriesIndex, APointIndex: Integer): Boolean;
+function TMiniChart.PointAt(AX, AY: Integer; out ASeriesIndex, APointIndex: Integer): Boolean;
 begin
   ASeriesIndex := -1;
   APointIndex := -1;
@@ -1567,7 +1567,7 @@ begin
   Result := True;
 end;
 
-function TSCMiniChart.PointAnchor(const AL: TSCMiniLayout;
+function TMiniChart.PointAnchor(const AL: TMiniLayout;
   ASeriesIndex, APointIndex: Integer): TPoint;
 begin
   Result := AL.Plot.CenterPoint;
@@ -1608,7 +1608,7 @@ begin
     Round(AL.Plot.Bottom - (FSeries[ASeriesIndex].ValueAt(APointIndex) - AL.MinV) / LRange * AL.Plot.Height));
 end;
 
-procedure TSCMiniChart.MoveCursor(ASeriesDelta, APointDelta: Integer);
+procedure TMiniChart.MoveCursor(ASeriesDelta, APointDelta: Integer);
 begin
   var LL := BuildLayout;
   if not LL.HasData or (FSeries.Count = 0) then
@@ -1680,12 +1680,12 @@ begin
   end;
 end;
 
-function TSCMiniChart.WantKeyDlgCode: Word;
+function TMiniChart.WantKeyDlgCode: Word;
 begin
   Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
 end;
 
-procedure TSCMiniChart.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TMiniChart.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -1727,7 +1727,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.DoExit;
+procedure TMiniChart.DoExit;
 begin
   { 마우스로 가리킨 강조는 그대로 둔다 — 포커스가 옮겨갔다고 커서 밑의 지점이 흐려지면
     화면이 이유 없이 달라진 것으로 보인다. }
@@ -1747,20 +1747,20 @@ begin
   inherited;
 end;
 
-procedure TSCMiniChart.UpdateTabStop;
+procedure TMiniChart.UpdateTabStop;
 begin
   { 주의: 핸들러가 없으면 키보드로 할 수 있는 일이 없다 — 그런 자리에 Tab 이 서면 방해다. }
   TabStop := Assigned(FOnPointClick);
 end;
 
-procedure TSCMiniChart.Loaded;
+procedure TMiniChart.Loaded;
 begin
   inherited;
 
   UpdateTabStop;
 end;
 
-procedure TSCMiniChart.SetOnPointClick(AValue: TSCMiniChartPointEvent);
+procedure TMiniChart.SetOnPointClick(AValue: TMiniChartPointEvent);
 begin
   FOnPointClick := AValue;
 
@@ -1771,7 +1771,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TMiniChart.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited MouseMove(AShift, AX, AY);
 
@@ -1805,7 +1805,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.CMMouseLeave(var AMessage: TMessage);
+procedure TMiniChart.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
 
@@ -1825,7 +1825,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.Click;
+procedure TMiniChart.Click;
 begin
   inherited Click;
 
@@ -1835,7 +1835,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetBarRadius(AValue: Integer);
+procedure TMiniChart.SetBarRadius(AValue: Integer);
 begin
   var LClamped := Max(0, AValue);
 
@@ -1846,7 +1846,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetBarSpacing(AValue: Integer);
+procedure TMiniChart.SetBarSpacing(AValue: Integer);
 begin
   var LClamped := Max(0, AValue);
 
@@ -1857,12 +1857,12 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetCategories(AValue: TStrings);
+procedure TMiniChart.SetCategories(AValue: TStrings);
 begin
   FCategories.Assign(AValue);
 end;
 
-procedure TSCMiniChart.SetCenterSubText(const AValue: string);
+procedure TMiniChart.SetCenterSubText(const AValue: string);
 begin
   if FCenterSubText <> AValue then
   begin
@@ -1871,7 +1871,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetCenterText(const AValue: string);
+procedure TMiniChart.SetCenterText(const AValue: string);
 begin
   if FCenterText <> AValue then
   begin
@@ -1880,7 +1880,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetGroupSpacing(AValue: Integer);
+procedure TMiniChart.SetGroupSpacing(AValue: Integer);
 begin
   var LClamped := Max(0, AValue);
 
@@ -1891,7 +1891,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetLegend(AValue: TSCMiniLegend);
+procedure TMiniChart.SetLegend(AValue: TMiniLegend);
 begin
   if FLegend <> AValue then
   begin
@@ -1900,7 +1900,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetMaxValue(AValue: Double);
+procedure TMiniChart.SetMaxValue(AValue: Double);
 begin
   if not SameValue(FMaxValue, AValue) then
   begin
@@ -1909,7 +1909,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetMinValue(AValue: Double);
+procedure TMiniChart.SetMinValue(AValue: Double);
 begin
   if not SameValue(FMinValue, AValue) then
   begin
@@ -1918,7 +1918,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetPointAlign(AValue: TSCMiniPointAlign);
+procedure TMiniChart.SetPointAlign(AValue: TMiniPointAlign);
 begin
   if FPointAlign <> AValue then
   begin
@@ -1927,7 +1927,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetRingWidth(AValue: Integer);
+procedure TMiniChart.SetRingWidth(AValue: Integer);
 begin
   var LClamped := Max(1, AValue);
 
@@ -1938,12 +1938,12 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetSeries(AValue: TSCMiniSeriesList);
+procedure TMiniChart.SetSeries(AValue: TMiniSeriesList);
 begin
   FSeries.Assign(AValue);
 end;
 
-procedure TSCMiniChart.SetShowCategories(AValue: Boolean);
+procedure TMiniChart.SetShowCategories(AValue: Boolean);
 begin
   if FShowCategories <> AValue then
   begin
@@ -1952,7 +1952,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetShowGrid(AValue: Boolean);
+procedure TMiniChart.SetShowGrid(AValue: Boolean);
 begin
   if FShowGrid <> AValue then
   begin
@@ -1961,7 +1961,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetShowTooltip(AValue: Boolean);
+procedure TMiniChart.SetShowTooltip(AValue: Boolean);
 begin
   if FShowTooltip <> AValue then
   begin
@@ -1970,7 +1970,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetShowValues(AValue: Boolean);
+procedure TMiniChart.SetShowValues(AValue: Boolean);
 begin
   if FShowValues <> AValue then
   begin
@@ -1979,7 +1979,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetSliceSpacing(AValue: Integer);
+procedure TMiniChart.SetSliceSpacing(AValue: Integer);
 begin
   var LClamped := Max(0, AValue);
 
@@ -1990,7 +1990,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetStacked(AValue: Boolean);
+procedure TMiniChart.SetStacked(AValue: Boolean);
 begin
   if FStacked <> AValue then
   begin
@@ -1999,7 +1999,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetStartAngle(AValue: Integer);
+procedure TMiniChart.SetStartAngle(AValue: Integer);
 begin
   if FStartAngle <> AValue then
   begin
@@ -2008,7 +2008,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.SetValueFormat(const AValue: string);
+procedure TMiniChart.SetValueFormat(const AValue: string);
 begin
   if FValueFormat <> AValue then
   begin
@@ -2017,7 +2017,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.PaintCircular(const AL: TSCMiniLayout);
+procedure TMiniChart.PaintCircular(const AL: TMiniLayout);
 begin
   var LSer := FSeries[AL.Circular];
 
@@ -2109,7 +2109,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.PaintCartesian(const AL: TSCMiniLayout);
+procedure TMiniChart.PaintCartesian(const AL: TMiniLayout);
 begin
   var LRange := AL.MaxV - AL.MinV;
   var LLabelColor := Theme('chart.label');
@@ -2338,7 +2338,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.PaintLegendBand(const AL: TSCMiniLayout);
+procedure TMiniChart.PaintLegendBand(const AL: TMiniLayout);
 begin
   if AL.Legend.IsEmpty then
   begin
@@ -2388,7 +2388,7 @@ begin
   end;
 end;
 
-procedure TSCMiniChart.PaintTooltip(const AL: TSCMiniLayout);
+procedure TMiniChart.PaintTooltip(const AL: TMiniLayout);
 begin
   if not FShowTooltip or (FocusSeries < 0) or (FocusPoint < 0) then
   begin
@@ -2452,7 +2452,7 @@ begin
   D2D.DrawText(LText, LRect.Left + LPad, LRect.Top + LPad div 2, Theme('tooltip.fg'));
 end;
 
-procedure TSCMiniChart.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TMiniChart.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 주의: 바탕을 직접 칠한다 — 창 렌더타깃은 칠하지 않은 자리를 투명으로 내보내 <b>검게</b> 보인다(DC 로 그리던 때는
     VCL 이 먼저 지운 흰 바탕이 남아 드러나지 않았다). 앱이 Color 를 바꿨으면 그 색, 아니면 테마 바탕이다. }

@@ -24,7 +24,7 @@ const
 
 type
   /// <summary>토큰화된 한 조각. Color/BgColor가 clLogDefault면 기본값을 사용한다.</summary>
-  TSCLogSegment = record
+  TLogSegment = record
     Text: string;
     Color: TColor;
     BgColor: TColor;
@@ -37,7 +37,7 @@ type
   end;
 
   /// <summary>강조 규칙 한 건(정규식 + 시각 속성). 컬렉션 항목으로 디자인타임 편집 가능.</summary>
-  TSCLogHighlightRule = class(TCollectionItem)
+  TLogHighlightRule = class(TCollectionItem)
   private
     FPattern: string;
     FColor: TColor;
@@ -91,7 +91,7 @@ type
     property Enabled: Boolean read FEnabled write SetEnabled default True;
     /// <summary>
     ///   매칭된 텍스트를 <b>링크</b>로 다룰지(기본 False). 밑줄로 그려지고 클릭하면
-    ///   <c>TSCLogViewer.OnLinkClick</c> 이 발생합니다.
+    ///   <c>TLogViewer.OnLinkClick</c> 이 발생합니다.
     /// </summary>
     /// <remarks>
     ///   주의: 링크 판별을 <b>정규식 규칙에 얹은</b> 이유: URL 자동탐지로 한정하면 파일 경로·티켓
@@ -106,33 +106,33 @@ type
   end;
 
   /// <summary>강조 규칙 컬렉션. Update 시 소유 하이라이터에 변경을 통지한다.</summary>
-  TSCLogHighlightRules = class(TSCOwnedCollection)
+  TLogHighlightRules = class(TSCOwnedCollection)
   private
-    function GetItem(AIndex: Integer): TSCLogHighlightRule;
+    function GetItem(AIndex: Integer): TLogHighlightRule;
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
     /// <summary>기본 속성으로 새 강조 규칙을 컬렉션 끝에 추가하고 반환한다.</summary>
-    function Add: TSCLogHighlightRule; overload;
+    function Add: TLogHighlightRule; overload;
     /// <summary>정규식과 색을 지정해 규칙을 추가합니다(코드 조립용).</summary>
     /// <param name="APattern">정규식 패턴. 잘못된 식이면 <c>RegExValid</c> 가 False 가 된다.</param>
     /// <param name="AColor">글자색.</param>
     /// <param name="ABold">굵게 표시할지.</param>
     /// <returns>추가된 규칙.</returns>
     function Add(const APattern: string; AColor: TColor;
-      ABold: Boolean = False): TSCLogHighlightRule; overload;
+      ABold: Boolean = False): TLogHighlightRule; overload;
     /// <summary>0부터 시작하는 인덱스로 컬렉션의 강조 규칙을 가져온다.</summary>
-    property Items[AIndex: Integer]: TSCLogHighlightRule read GetItem; default;
+    property Items[AIndex: Integer]: TLogHighlightRule read GetItem; default;
   end;
 
   /// <summary>토큰화 엔진. Rules로 규칙을 관리하고 Tokenize로 세그먼트를 만든다.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCLogHighlighter = class(TComponent)
+  TLogHighlighter = class(TComponent)
   private
-    FRules: TSCLogHighlightRules;
+    FRules: TLogHighlightRules;
     FOnChange: TNotifyEvent;
-    function MakeDefaultSeg(const AText: string): TSCLogSegment;
-    procedure SetRules(AValue: TSCLogHighlightRules);
+    function MakeDefaultSeg(const AText: string): TLogSegment;
+    procedure SetRules(AValue: TLogHighlightRules);
     function  IsRulesStored: Boolean;
   protected
     procedure DoChange; virtual;
@@ -141,7 +141,7 @@ type
     destructor Destroy; override;
 
     /// <summary>로그 한 줄을 색·스타일 세그먼트 배열로 분해한다. 빈 문자열이면 빈 배열.</summary>
-    function  Tokenize(const AText: string): TArray<TSCLogSegment>;
+    function  Tokenize(const AText: string): TArray<TLogSegment>;
     /// <summary>자주 쓰는 패턴을 내장 기본 규칙으로 추가한다.</summary>
     procedure AddDefaultRules(ADark: Boolean);
     /// <summary>DefaultKind>0 인 내장 규칙의 색만 테마에 맞게 갱신한다.</summary>
@@ -151,7 +151,7 @@ type
     procedure Changed;
   published
     /// <summary>토큰화에 사용하는 강조 규칙 컬렉션. 대입하면 소유 컬렉션에 규칙을 복사한다.</summary>
-    property Rules: TSCLogHighlightRules read FRules write SetRules stored IsRulesStored;
+    property Rules: TLogHighlightRules read FRules write SetRules stored IsRulesStored;
     /// <summary>규칙 컬렉션이 변경을 통지하거나 <c>Changed</c>가 호출될 때 발생하는 이벤트.</summary>
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
   end;
@@ -211,8 +211,8 @@ begin
   end;
 end;
 
-{$REGION 'TSCLogHighlightRule'}
-procedure TSCLogHighlightRule.SetBgColor(AValue: TColor);
+{$REGION 'TLogHighlightRule'}
+procedure TLogHighlightRule.SetBgColor(AValue: TColor);
 begin
   if FBgColor <> AValue then
   begin
@@ -221,7 +221,7 @@ begin
   end;
 end;
 
-procedure TSCLogHighlightRule.SetBold(AValue: Boolean);
+procedure TLogHighlightRule.SetBold(AValue: Boolean);
 begin
   if FBold <> AValue then
   begin
@@ -230,7 +230,7 @@ begin
   end;
 end;
 
-procedure TSCLogHighlightRule.SetColor(AValue: TColor);
+procedure TLogHighlightRule.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -239,7 +239,7 @@ begin
   end;
 end;
 
-procedure TSCLogHighlightRule.SetEnabled(AValue: Boolean);
+procedure TLogHighlightRule.SetEnabled(AValue: Boolean);
 begin
   if FEnabled <> AValue then
   begin
@@ -248,7 +248,7 @@ begin
   end;
 end;
 
-procedure TSCLogHighlightRule.SetItalic(AValue: Boolean);
+procedure TLogHighlightRule.SetItalic(AValue: Boolean);
 begin
   if FItalic <> AValue then
   begin
@@ -257,7 +257,7 @@ begin
   end;
 end;
 
-constructor TSCLogHighlightRule.Create(ACollection: TCollection);
+constructor TLogHighlightRule.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
 
@@ -271,17 +271,17 @@ begin
   FDefaultKind := 0;
 end;
 
-procedure TSCLogHighlightRule.Assign(ASource: TPersistent);
+procedure TLogHighlightRule.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCLogHighlightRule then
+  if ASource is TLogHighlightRule then
   begin
-    var LSrc := TSCLogHighlightRule(ASource);
+    var LSrc := TLogHighlightRule(ASource);
     FPattern := LSrc.FPattern;
     FColor := LSrc.FColor;
     FBgColor := LSrc.FBgColor;
     FBold := LSrc.FBold;
-    FIsLink := TSCLogHighlightRule(ASource).FIsLink;
-    FLinkData := TSCLogHighlightRule(ASource).FLinkData;
+    FIsLink := TLogHighlightRule(ASource).FIsLink;
+    FLinkData := TLogHighlightRule(ASource).FLinkData;
     FItalic := LSrc.FItalic;
     FEnabled := LSrc.FEnabled;
     FDefaultKind := LSrc.FDefaultKind;
@@ -294,7 +294,7 @@ begin
   end;
 end;
 
-function TSCLogHighlightRule.GetDisplayName: string;
+function TLogHighlightRule.GetDisplayName: string;
 begin
   if FPattern <> '' then
   begin
@@ -306,7 +306,7 @@ begin
   end;
 end;
 
-procedure TSCLogHighlightRule.SetPattern(const AValue: string);
+procedure TLogHighlightRule.SetPattern(const AValue: string);
 begin
   if FPattern = AValue then
   begin
@@ -318,7 +318,7 @@ begin
   Changed(False);
 end;
 
-function TSCLogHighlightRule.GetRegEx: TRegEx;
+function TLogHighlightRule.GetRegEx: TRegEx;
 begin
   if FRegExDirty then
   begin
@@ -340,7 +340,7 @@ begin
   Result := FRegEx;
 end;
 
-procedure TSCLogHighlightRule.DefineProperties(AFiler: TFiler);
+procedure TLogHighlightRule.DefineProperties(AFiler: TFiler);
 begin
   inherited;
 
@@ -349,25 +349,25 @@ begin
   AFiler.DefineProperty('DefaultKind', ReadDefaultKind, WriteDefaultKind, FDefaultKind <> 0);
 end;
 
-procedure TSCLogHighlightRule.ReadDefaultKind(AReader: TReader);
+procedure TLogHighlightRule.ReadDefaultKind(AReader: TReader);
 begin
   FDefaultKind := AReader.ReadInteger;
 end;
 
-procedure TSCLogHighlightRule.WriteDefaultKind(AWriter: TWriter);
+procedure TLogHighlightRule.WriteDefaultKind(AWriter: TWriter);
 begin
   AWriter.WriteInteger(FDefaultKind);
 end;
 {$ENDREGION}
 
-{$REGION 'TSCLogHighlightRules'}
-function TSCLogHighlightRules.Add: TSCLogHighlightRule;
+{$REGION 'TLogHighlightRules'}
+function TLogHighlightRules.Add: TLogHighlightRule;
 begin
-  Result := TSCLogHighlightRule(inherited Add);
+  Result := TLogHighlightRule(inherited Add);
 end;
 
-function TSCLogHighlightRules.Add(const APattern: string; AColor: TColor;
-  ABold: Boolean): TSCLogHighlightRule;
+function TLogHighlightRules.Add(const APattern: string; AColor: TColor;
+  ABold: Boolean): TLogHighlightRule;
 begin
   Result := Add;
   Result.Pattern := APattern;
@@ -375,52 +375,52 @@ begin
   Result.Bold := ABold;
 end;
 
-function TSCLogHighlightRules.GetItem(AIndex: Integer): TSCLogHighlightRule;
+function TLogHighlightRules.GetItem(AIndex: Integer): TLogHighlightRule;
 begin
-  Result := TSCLogHighlightRule(inherited Items[AIndex]);
+  Result := TLogHighlightRule(inherited Items[AIndex]);
 end;
 
-procedure TSCLogHighlightRules.Update(AItem: TCollectionItem);
+procedure TLogHighlightRules.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
-  if Owner is TSCLogHighlighter then
-    TSCLogHighlighter(Owner).Changed;
+  if Owner is TLogHighlighter then
+    TLogHighlighter(Owner).Changed;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCLogHighlighter'}
-function TSCLogHighlighter.IsRulesStored: Boolean;
+{$REGION 'TLogHighlighter'}
+function TLogHighlighter.IsRulesStored: Boolean;
 begin
   Result := Rules.Count > 0;
 end;
 
-constructor TSCLogHighlighter.Create(AOwner: TComponent);
+constructor TLogHighlighter.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
-  FRules := TSCLogHighlightRules.Create(Self, TSCLogHighlightRule);
+  FRules := TLogHighlightRules.Create(Self, TLogHighlightRule);
 end;
 
-destructor TSCLogHighlighter.Destroy;
+destructor TLogHighlighter.Destroy;
 begin
   FRules.Free;
 
   inherited;
 end;
 
-procedure TSCLogHighlighter.Changed;
+procedure TLogHighlighter.Changed;
 begin
   DoChange;
 end;
 
-procedure TSCLogHighlighter.DoChange;
+procedure TLogHighlighter.DoChange;
 begin
   if Assigned(FOnChange) then
     FOnChange(Self);
 end;
 
-function TSCLogHighlighter.MakeDefaultSeg(const AText: string): TSCLogSegment;
+function TLogHighlighter.MakeDefaultSeg(const AText: string): TLogSegment;
 begin
   Result.Text := AText;
   Result.Color := clLogDefault;
@@ -433,21 +433,21 @@ begin
   Result.LinkData := '';
 end;
 
-procedure TSCLogHighlighter.SetRules(AValue: TSCLogHighlightRules);
+procedure TLogHighlighter.SetRules(AValue: TLogHighlightRules);
 begin
   FRules.Assign(AValue);
 end;
 
-function TSCLogHighlighter.Tokenize(const AText: string): TArray<TSCLogSegment>;
+function TLogHighlighter.Tokenize(const AText: string): TArray<TLogSegment>;
 type
   TMatchSpan = record
     StartIdx: Integer;
     Len: Integer;
-    Rule: TSCLogHighlightRule;
+    Rule: TLogHighlightRule;
   end;
 var
   LSpans: TList<TMatchSpan>;
-  LResult: TList<TSCLogSegment>;
+  LResult: TList<TLogSegment>;
 begin
   if AText = '' then
   begin
@@ -455,7 +455,7 @@ begin
   end;
 
   LSpans := TList<TMatchSpan>.Create;
-  LResult := TList<TSCLogSegment>.Create;
+  LResult := TList<TLogSegment>.Create;
   try
     for var I := 0 to FRules.Count - 1 do
     begin
@@ -506,7 +506,7 @@ begin
       if LSpan.StartIdx > LCursor then
         LResult.Add(MakeDefaultSeg(Copy(AText, LCursor, LSpan.StartIdx - LCursor)));
 
-      var LSeg: TSCLogSegment;
+      var LSeg: TLogSegment;
       LSeg.Text := Copy(AText, LSpan.StartIdx, LSpan.Len);
       LSeg.Color := LSpan.Rule.Color;
       LSeg.BgColor := LSpan.Rule.BgColor;
@@ -529,7 +529,7 @@ begin
   end;
 end;
 
-procedure TSCLogHighlighter.AddDefaultRules(ADark: Boolean);
+procedure TLogHighlighter.AddDefaultRules(ADark: Boolean);
 begin
   for var LKind := Low(TDefaultKind) to High(TDefaultKind) do
   begin
@@ -540,7 +540,7 @@ begin
   end;
 end;
 
-procedure TSCLogHighlighter.RefreshThemeColors(ADark: Boolean);
+procedure TLogHighlighter.RefreshThemeColors(ADark: Boolean);
 begin
   for var I := 0 to FRules.Count - 1 do
   begin

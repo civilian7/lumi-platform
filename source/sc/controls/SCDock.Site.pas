@@ -6,11 +6,11 @@
   레이아웃 트리(SCDock.Layout)의 리프 하나에 대응하는 화면 영역이다. 그 리프가 담은 패널
   개수에 따라 표시 방식이 자동으로 바뀐다.
     - 패널 1개  → 패널을 사이트에 직접 채운다(패널 자신의 캡션바가 제목을 표시).
-    - 패널 2개↑ → 내부에 TSCPageControl 을 만들어 **탭 도킹**으로 전환한다(탭이 제목을
+    - 패널 2개↑ → 내부에 TPageControl 을 만들어 **탭 도킹**으로 전환한다(탭이 제목을
       대신하므로 각 패널의 캡션바는 끈다).
 
   [SC* 베이스 사용]
-  표준 VCL TPanel/TPageControl 이 아니라 TSCPanel + TSCPageControl 을 쓴다(문서 25 원칙).
+  표준 VCL TPanel/TPageControl 이 아니라 TSCPanel + TPageControl 을 쓴다(문서 25 원칙).
   탭 전환·드래그 재정렬·닫기 버튼이 이미 갖춰져 있어 탭 도킹을 새로 저작할 필요가 없다.
 
   [수명]
@@ -39,42 +39,42 @@ uses
 {$ENDREGION}
 
 type
-  TSCDockSite = class;
+  TDockSite = class;
 
   /// <summary>활성 패널이 바뀌었을 때.</summary>
-  TSCDockSiteEvent = procedure(ASender: TSCDockSite) of object;
+  TDockSiteEvent = procedure(ASender: TDockSite) of object;
   /// <summary>사이트 안의 패널을 닫으려 할 때.</summary>
-  TSCDockSitePanelEvent = procedure(ASender: TSCDockSite; APanel: TSCDockPanel) of object;
+  TDockSitePanelEvent = procedure(ASender: TDockSite; APanel: TDockPanel) of object;
   /// <summary>
   ///   같은 탭 그룹 안에서 탭 순서가 바뀌었음을 알린다.
   /// </summary>
   /// <param name="ASender">해당 사이트.</param>
   /// <param name="APanel">옮겨진 패널.</param>
   /// <param name="ANewIndex">새 탭 위치.</param>
-  TSCDockPanelReorderEvent = procedure(ASender: TSCDockSite; APanel: TSCDockPanel;
+  TDockPanelReorderEvent = procedure(ASender: TDockSite; APanel: TDockPanel;
     ANewIndex: Integer) of object;
 
-  TSCDockSiteDragEvent = procedure(ASender: TSCDockSite; APanel: TSCDockPanel;
+  TDockSiteDragEvent = procedure(ASender: TDockSite; APanel: TDockPanel;
     const AScreenPos: TPoint) of object;
 
   /// <summary>
   ///   도크 존 컨테이너. 패널 개수에 따라 단일 표시 ↔ 탭 표시로 자동 전환한다.
   /// </summary>
-  TSCDockSite = class(TSCPanel)
+  TDockSite = class(TSCPanel)
   private
-    FPanels: TObjectList<TSCDockPanel>;   // 소유하지 않음(OwnsObjects=False)
+    FPanels: TObjectList<TDockPanel>;   // 소유하지 않음(OwnsObjects=False)
     FPendingCloseId: string;              // 탭 ✕ 로 닫을 판 — 메시지가 풀린 뒤 닫는다
-    FTabPosition: TSCTabPosition;
-    FTabs: TSCDockTabControl;
+    FTabPosition: TTabPosition;
+    FTabs: TDockTabControl;
     FUpdating: Boolean;
 
-    FOnActivePanelChanged: TSCDockSiteEvent;
-    FOnPanelDragStart: TSCDockSiteDragEvent;
-    FOnPanelDragMove: TSCDockSiteDragEvent;
-    FOnPanelDragEnd: TSCDockSiteDragEvent;
-    FOnPanelReorder: TSCDockPanelReorderEvent;
-    function  GetActivePanel: TSCDockPanel;
-    function  GetPanel(AIndex: Integer): TSCDockPanel;
+    FOnActivePanelChanged: TDockSiteEvent;
+    FOnPanelDragStart: TDockSiteDragEvent;
+    FOnPanelDragMove: TDockSiteDragEvent;
+    FOnPanelDragEnd: TDockSiteDragEvent;
+    FOnPanelReorder: TDockPanelReorderEvent;
+    function  GetActivePanel: TDockPanel;
+    function  GetPanel(AIndex: Integer): TDockPanel;
     function  GetPanelCount: Integer;
     /// <summary>탭 모드에 필요한 페이지 컨트롤을 만든다(이미 있으면 그대로).</summary>
     procedure EnsureTabs;
@@ -89,7 +89,7 @@ type
     ///   판을 하나씩 빼며 재구성할 때 <b>남은 판을 새 사이트에서 도로 빼앗았다</b>. 그 뒤
     ///   RemovePanel 이 「내 것」으로 보고 부모를 끊어, 탭 묶음의 판이 내용 없는 탭이 됐다.
     /// </remarks>
-    function  CanPlacePanel(APanel: TSCDockPanel): Boolean;
+    function  CanPlacePanel(APanel: TDockPanel): Boolean;
     /// <summary>
     ///   새 활성 시트가 화면에 나온 뒤 — 활성 판 변경을 알린다.
     /// </summary>
@@ -101,12 +101,12 @@ type
     procedure HandleSheetShow(ASender: TObject);
     /// <summary>탭 ✕ — 범용 컨트롤이 시트째(판까지) 해제하지 못하게 막고, 판의 닫기 경로로 넘긴다.</summary>
     procedure HandleTabBeforeClose(ASender: TObject; ATabIndex: Integer; var AAllow: Boolean);
-    procedure HandleTabDragStart(ASender: TSCDockTabControl; ATabIndex: Integer; const AScreenPos: TPoint);
-    procedure HandleTabDragMove(ASender: TSCDockTabControl; ATabIndex: Integer; const AScreenPos: TPoint);
-    procedure HandleTabDragEnd(ASender: TSCDockTabControl; ATabIndex: Integer; const AScreenPos: TPoint);
-    procedure HandleTabReorder(ASender: TSCDockTabControl; AFromIndex, AToIndex: Integer);
-    procedure SetActivePanel(AValue: TSCDockPanel);
-    procedure SetTabPosition(AValue: TSCTabPosition);
+    procedure HandleTabDragStart(ASender: TDockTabControl; ATabIndex: Integer; const AScreenPos: TPoint);
+    procedure HandleTabDragMove(ASender: TDockTabControl; ATabIndex: Integer; const AScreenPos: TPoint);
+    procedure HandleTabDragEnd(ASender: TDockTabControl; ATabIndex: Integer; const AScreenPos: TPoint);
+    procedure HandleTabReorder(ASender: TDockTabControl; AFromIndex, AToIndex: Integer);
+    procedure SetActivePanel(AValue: TDockPanel);
+    procedure SetTabPosition(AValue: TTabPosition);
     /// <summary>미뤄 둔 탭 닫기를 실행한다(<see cref="HandleTabBeforeClose"/>).</summary>
     procedure WMDockTabClose(var AMessage: TMessage); message WM_USER + 311;
   protected
@@ -120,16 +120,16 @@ type
     destructor Destroy; override;
 
     /// <summary>패널을 이 존에 넣고 활성으로 만든다. 이미 있으면 활성만 바꾼다.</summary>
-    procedure AddPanel(APanel: TSCDockPanel);
+    procedure AddPanel(APanel: TDockPanel);
     /// <summary>패널을 이 존에서 뺀다(파괴하지 않는다).</summary>
     /// <returns>실제로 빠졌으면 True.</returns>
-    function  RemovePanel(APanel: TSCDockPanel): Boolean;
+    function  RemovePanel(APanel: TDockPanel): Boolean;
     /// <summary>
     ///   사이트 안에서 패널의 <b>표시 순서</b>를 바꾼다(탭 순서 변경 반영용).
     /// </summary>
     /// <param name="APanel">옮길 패널.</param>
     /// <param name="ANewIndex">새 위치.</param>
-    procedure MovePanel(APanel: TSCDockPanel; ANewIndex: Integer);
+    procedure MovePanel(APanel: TDockPanel; ANewIndex: Integer);
     /// <summary>
     ///   그 패널의 <b>창이 아직 이 사이트 안에</b> 있는지(직속 자식이거나 이 사이트의 탭 시트 안).
     /// </summary>
@@ -140,20 +140,20 @@ type
     ///   반대로 "직속 자식일 때만" 으로 두면 탭 시트 안의 패널을 못 떼어내 시트와 함께
     ///   파괴된다. 두 함정 사이의 정확한 조건이 이것이다.
     /// </remarks>
-    function  OwnsPanelWindow(APanel: TSCDockPanel): Boolean;
+    function  OwnsPanelWindow(APanel: TDockPanel): Boolean;
     /// <summary>패널 ID 로 찾는다(없으면 nil).</summary>
-    function  FindPanel(const APanelId: string): TSCDockPanel;
+    function  FindPanel(const APanelId: string): TDockPanel;
     /// <summary>탭 캡션을 각 패널의 현재 Title 로 갱신한다.</summary>
     procedure RefreshTitles;
 
     /// <summary>현재 활성 패널(없으면 nil).</summary>
-    property ActivePanel: TSCDockPanel read GetActivePanel write SetActivePanel;
+    property ActivePanel: TDockPanel read GetActivePanel write SetActivePanel;
     /// <summary>이 존이 탭 표시 중인지(패널 2개 이상).</summary>
     function  IsTabbed: Boolean;
     /// <summary>이 존에 등록된 패널의 개수.</summary>
     property PanelCount: Integer read GetPanelCount;
     /// <summary>이 존의 패널을 표시 순서에 따른 0부터 시작하는 인덱스로 조회한다.</summary>
-    property Panels[AIndex: Integer]: TSCDockPanel read GetPanel;
+    property Panels[AIndex: Integer]: TDockPanel read GetPanel;
     /// <summary>
     ///   탭 표시(패널 2개 이상)일 때 탭 줄의 자리. 기본 <c>tpTop</c>.
     /// </summary>
@@ -161,35 +161,35 @@ type
     ///   패널이 하나뿐이라 탭 줄이 없을 때도 값을 들고 있다가, 탭 표시로 바뀌는 순간 적용한다.
     ///   보통 매니저의 <c>TabPosition</c> 이 모든 사이트에 내려 준다.
     /// </remarks>
-    property TabPosition: TSCTabPosition read FTabPosition write SetTabPosition default tpTop;
+    property TabPosition: TTabPosition read FTabPosition write SetTabPosition default tpTop;
 
     /// <summary>활성 패널이 바뀌었을 때.</summary>
-    property OnActivePanelChanged: TSCDockSiteEvent read FOnActivePanelChanged write FOnActivePanelChanged;
+    property OnActivePanelChanged: TDockSiteEvent read FOnActivePanelChanged write FOnActivePanelChanged;
     /// <summary>탭 드래그 시작(매니저가 가이드 표시).</summary>
-    property OnPanelDragStart: TSCDockSiteDragEvent read FOnPanelDragStart write FOnPanelDragStart;
+    property OnPanelDragStart: TDockSiteDragEvent read FOnPanelDragStart write FOnPanelDragStart;
     /// <summary>탭 드래그 이동.</summary>
-    property OnPanelDragMove: TSCDockSiteDragEvent read FOnPanelDragMove write FOnPanelDragMove;
+    property OnPanelDragMove: TDockSiteDragEvent read FOnPanelDragMove write FOnPanelDragMove;
     /// <summary>탭 드래그 종료(매니저가 도킹/플로팅 결정).</summary>
-    property OnPanelDragEnd: TSCDockSiteDragEvent read FOnPanelDragEnd write FOnPanelDragEnd;
+    property OnPanelDragEnd: TDockSiteDragEvent read FOnPanelDragEnd write FOnPanelDragEnd;
     /// <summary>
     ///   같은 탭 그룹 안에서 탭 순서가 바뀌었을 때 발생한다(매니저가 트리에 반영한다).
     /// </summary>
-    property OnPanelReorder: TSCDockPanelReorderEvent read FOnPanelReorder write FOnPanelReorder;
+    property OnPanelReorder: TDockPanelReorderEvent read FOnPanelReorder write FOnPanelReorder;
   end;
 
 implementation
 
-{$REGION 'TSCDockSite'}
+{$REGION 'TDockSite'}
 
-constructor TSCDockSite.Create(AOwner: TComponent);
+constructor TDockSite.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   // 패널은 매니저 소유 — 사이트는 배치만 한다.
-  FPanels := TObjectList<TSCDockPanel>.Create(False);
+  FPanels := TObjectList<TDockPanel>.Create(False);
   FTabPosition := tpTop;
 end;
 
-destructor TSCDockSite.Destroy;
+destructor TDockSite.Destroy;
 begin
   // 페이지 컨트롤이 패널을 데리고 죽지 않도록 먼저 떼어낸다.
   DiscardTabs;
@@ -197,7 +197,7 @@ begin
   inherited;
 end;
 
-function TSCDockSite.GetActivePanel: TSCDockPanel;
+function TDockSite.GetActivePanel: TDockPanel;
 begin
   Result := nil;
   if FPanels.Count = 0 then
@@ -216,22 +216,22 @@ begin
   end;
 end;
 
-function TSCDockSite.GetPanel(AIndex: Integer): TSCDockPanel;
+function TDockSite.GetPanel(AIndex: Integer): TDockPanel;
 begin
   Result := FPanels[AIndex];
 end;
 
-function TSCDockSite.GetPanelCount: Integer;
+function TDockSite.GetPanelCount: Integer;
 begin
   Result := FPanels.Count;
 end;
 
-function TSCDockSite.IsTabbed: Boolean;
+function TDockSite.IsTabbed: Boolean;
 begin
   Result := FPanels.Count > 1;
 end;
 
-procedure TSCDockSite.EnsureTabs;
+procedure TDockSite.EnsureTabs;
 begin
   if Assigned(FTabs) then
   begin
@@ -239,7 +239,7 @@ begin
   end;
 
   // 도크 전용 탭 컨트롤 — 탭 드래그를 스크린 좌표로 통지(세로 자유, 프리뷰는 매니저 가이드).
-  FTabs := TSCDockTabControl.Create(Self);
+  FTabs := TDockTabControl.Create(Self);
   // Parent 를 가장 먼저 지정한다(윈도우 핸들 확보).
   FTabs.Parent := Self;
   FTabs.Align := alClient;
@@ -247,7 +247,7 @@ begin
     <b>생김새가 다른 탭 두 벌</b>이 나란히 놓여 도크 탭이 문서 탭보다 낮고 각져 보인다.
     스타일·높이는 컴포넌트 기본값(<c>tsLine</c> + <c>TAB_BAR_H</c>)을 그대로 쓴다 — 값을
     여기 박아 두면 기본값이 바뀔 때 이쪽만 옛 모양으로 남는다.
-    주의: <c>TSCDockTabControl</c> 생성자도 스타일을 정하지 않는다. }
+    주의: <c>TDockTabControl</c> 생성자도 스타일을 정하지 않는다. }
   FTabs.TabPosition := FTabPosition;
 
   // 좁은 도크 폭에서도 여러 탭이 잘리지 않도록 최소폭·좌우 패딩만 줄인다(모양·높이는 그대로).
@@ -267,7 +267,7 @@ begin
   FTabs.OnBeforeTabClose := HandleTabBeforeClose;
 end;
 
-procedure TSCDockSite.DiscardTabs;
+procedure TDockSite.DiscardTabs;
 begin
   if not Assigned(FTabs) then
   begin
@@ -307,12 +307,12 @@ begin
   end;
 end;
 
-function TSCDockSite.CanPlacePanel(APanel: TSCDockPanel): Boolean;
+function TDockSite.CanPlacePanel(APanel: TDockPanel): Boolean;
 begin
   Result := not Assigned(APanel.Parent) or OwnsPanelWindow(APanel);
 end;
 
-procedure TSCDockSite.AddPanel(APanel: TSCDockPanel);
+procedure TDockSite.AddPanel(APanel: TDockPanel);
 begin
   if not Assigned(APanel) then
   begin
@@ -343,7 +343,7 @@ begin
   SetActivePanel(APanel);
 end;
 
-procedure TSCDockSite.MovePanel(APanel: TSCDockPanel; ANewIndex: Integer);
+procedure TDockSite.MovePanel(APanel: TDockPanel; ANewIndex: Integer);
 begin
   var LOld := FPanels.IndexOf(APanel);
   if LOld < 0 then
@@ -371,7 +371,7 @@ begin
   SetActivePanel(APanel);
 end;
 
-function TSCDockSite.OwnsPanelWindow(APanel: TSCDockPanel): Boolean;
+function TDockSite.OwnsPanelWindow(APanel: TDockPanel): Boolean;
 begin
   Result := False;
   if not Assigned(APanel) or not Assigned(APanel.Parent) then
@@ -388,7 +388,7 @@ begin
   Result := Assigned(FTabs) and (APanel.Parent.Parent = FTabs);
 end;
 
-function TSCDockSite.RemovePanel(APanel: TSCDockPanel): Boolean;
+function TDockSite.RemovePanel(APanel: TDockPanel): Boolean;
 begin
   var LIndex := FPanels.IndexOf(APanel);
   Result := LIndex >= 0;
@@ -410,15 +410,15 @@ begin
   Rebuild;
 end;
 
-procedure TSCDockSite.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TDockSite.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
 
   // 파괴되는 패널을 목록에서 즉시 지운다 — 죽은 포인터를 잡고 있지 않게 하는 방어선이다.
   // 죽어가는 컴포넌트는 건드리지 않고 목록에서 빼기만 한다(Parent 대입 등 금지).
-  if (Operation = opRemove) and (AComponent is TSCDockPanel) and Assigned(FPanels) then
+  if (Operation = opRemove) and (AComponent is TDockPanel) and Assigned(FPanels) then
   begin
-    var LIndex := FPanels.IndexOf(TSCDockPanel(AComponent));
+    var LIndex := FPanels.IndexOf(TDockPanel(AComponent));
     if LIndex >= 0 then
     begin
       FPanels.Delete(LIndex);
@@ -430,7 +430,7 @@ begin
   end;
 end;
 
-function TSCDockSite.FindPanel(const APanelId: string): TSCDockPanel;
+function TDockSite.FindPanel(const APanelId: string): TDockPanel;
 begin
   for var LPanel in FPanels do
   begin
@@ -443,7 +443,7 @@ begin
   Result := nil;
 end;
 
-procedure TSCDockSite.Rebuild;
+procedure TDockSite.Rebuild;
 begin
   if FUpdating then
   begin
@@ -488,7 +488,7 @@ begin
         주의: <b>탭 묶음에서도 판의 캡션줄을 둔다</b>(Visual Studio 도구 창 묶음과 같은
         구조). 활성 시트의 판만 보이므로 머리줄이 곧 「활성 판의 제목 + 핀·✕」가 된다. 캡션줄을 끄면
         탭이 둘 이상일 때 핀·닫기 단추가 <b>사라진다</b>. 탭 줄은 그래서 아래에
-        둔다(TSCWorkbench.TabPosition 기본 tpBottom) — 위에 두면 탭과 머리줄이 겹쳐 제목이 두 번 보인다. }
+        둔다(TWorkbench.TabPosition 기본 tpBottom) — 위에 두면 탭과 머리줄이 겹쳐 제목이 두 번 보인다. }
       for var I := 0 to FPanels.Count - 1 do
       begin
         var LPanel := FPanels[I];
@@ -544,7 +544,7 @@ begin
   end;
 end;
 
-procedure TSCDockSite.RefreshTitles;
+procedure TDockSite.RefreshTitles;
 begin
   if not Assigned(FTabs) then
   begin
@@ -560,7 +560,7 @@ begin
   end;
 end;
 
-procedure TSCDockSite.SetActivePanel(AValue: TSCDockPanel);
+procedure TDockSite.SetActivePanel(AValue: TDockPanel);
 begin
   if not Assigned(AValue) then
   begin
@@ -585,7 +585,7 @@ begin
   DoActivePanelChanged;
 end;
 
-procedure TSCDockSite.SetTabPosition(AValue: TSCTabPosition);
+procedure TDockSite.SetTabPosition(AValue: TTabPosition);
 begin
   FTabPosition := AValue;
   if Assigned(FTabs) then
@@ -594,7 +594,7 @@ begin
   end;
 end;
 
-procedure TSCDockSite.HandleSheetShow(ASender: TObject);
+procedure TDockSite.HandleSheetShow(ASender: TObject);
 begin
   if FUpdating then
   begin
@@ -604,7 +604,7 @@ begin
   DoActivePanelChanged;
 end;
 
-procedure TSCDockSite.HandleTabDragStart(ASender: TSCDockTabControl; ATabIndex: Integer;
+procedure TDockSite.HandleTabDragStart(ASender: TDockTabControl; ATabIndex: Integer;
   const AScreenPos: TPoint);
 begin
   if (ATabIndex < 0) or (ATabIndex >= FPanels.Count) then
@@ -618,7 +618,7 @@ begin
   end;
 end;
 
-procedure TSCDockSite.HandleTabDragMove(ASender: TSCDockTabControl; ATabIndex: Integer;
+procedure TDockSite.HandleTabDragMove(ASender: TDockTabControl; ATabIndex: Integer;
   const AScreenPos: TPoint);
 begin
   if (ATabIndex < 0) or (ATabIndex >= FPanels.Count) then
@@ -632,7 +632,7 @@ begin
   end;
 end;
 
-procedure TSCDockSite.HandleTabDragEnd(ASender: TSCDockTabControl; ATabIndex: Integer;
+procedure TDockSite.HandleTabDragEnd(ASender: TDockTabControl; ATabIndex: Integer;
   const AScreenPos: TPoint);
 begin
   if (ATabIndex < 0) or (ATabIndex >= FPanels.Count) then
@@ -679,7 +679,7 @@ begin
   end;
 end;
 
-procedure TSCDockSite.HandleTabBeforeClose(ASender: TObject; ATabIndex: Integer; var AAllow: Boolean);
+procedure TDockSite.HandleTabBeforeClose(ASender: TObject; ATabIndex: Integer; var AAllow: Boolean);
 begin
   { 주의: <b>범용 닫기를 막는다.</b> 범용 컨트롤은 탭을 닫으면 그 <b>시트를 해제</b>하는데, 시트 안에는
     판이 들어 있어 판까지 함께 파괴된다 — 매니저는 죽은 판을 계속 쥐고 있다가 다음 배치에서
@@ -705,7 +705,7 @@ begin
   PostMessage(Handle, WM_USER + 311, 0, 0);
 end;
 
-procedure TSCDockSite.WMDockTabClose(var AMessage: TMessage);
+procedure TDockSite.WMDockTabClose(var AMessage: TMessage);
 begin
   var LId := FPendingCloseId;
   FPendingCloseId := '';
@@ -720,7 +720,7 @@ begin
   LPanel.OnClose(LPanel);
 end;
 
-procedure TSCDockSite.HandleTabReorder(ASender: TSCDockTabControl; AFromIndex, AToIndex: Integer);
+procedure TDockSite.HandleTabReorder(ASender: TDockTabControl; AFromIndex, AToIndex: Integer);
 begin
   if (AFromIndex < 0) or (AFromIndex >= FPanels.Count) or not Assigned(FOnPanelReorder) then
   begin
@@ -731,7 +731,7 @@ begin
   FOnPanelReorder(Self, FPanels[AFromIndex], AToIndex);
 end;
 
-procedure TSCDockSite.DoActivePanelChanged;
+procedure TDockSite.DoActivePanelChanged;
 begin
   if Assigned(FOnActivePanelChanged) then
   begin

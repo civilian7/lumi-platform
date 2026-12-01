@@ -7,7 +7,7 @@ interface
 uses
   Winapi.Messages, Winapi.Windows, System.Classes, System.Types, System.UITypes, Vcl.Controls, Vcl.Forms, Vcl.Graphics,
   TextEditor.PopupWindow,
-  SCDirect2D;   { TSCD2DCanvas — 화면 그리기는 D2D 로 통일한다(GDI 걷어내기) }
+  SCDirect2D;   { TD2DCanvas — 화면 그리기는 D2D 로 통일한다(GDI 걷어내기) }
 
 type
   TTextEditorCodeFoldingHintForm = class(TTextEditorPopupWindow)
@@ -17,7 +17,7 @@ type
       <c>TextOut</c> 으로 그린 뒤 통째로 복사했다 — 같은 앱 안에서 이 힌트만 글자 모양이 달랐고,
       코드 글꼴에 없는 글자(이모지 등)가 든 줄은 두부(□)로 나왔다.
       주의: 재는 것도 이 캔버스로 한다 — 재기와 그리기가 갈리면 창 폭이 글자와 어긋난다. }
-    FD2D: TSCD2DCanvas;
+    FD2D: TD2DCanvas;
     FBorderColor: TColor;
     FEffectiveItemHeight: Integer;
     FFont: TFont;
@@ -75,7 +75,7 @@ begin
   if not (csDesigning in ComponentState) then
     ControlStyle := ControlStyle + [csAcceptsControls];
 
-  FD2D := TSCD2DCanvas.Create;
+  FD2D := TD2DCanvas.Create;
 
   FItemList := TStringList.Create;
 

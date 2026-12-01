@@ -30,12 +30,12 @@ type
   /// <summary>
   ///   스플리터 방향
   /// </summary>
-  TSCSplitterKind = (skVertical, skHorizontal);
+  TSplitterKind = (skVertical, skHorizontal);
 
   /// <summary>
   ///   스플리터 그립(핸들) 모양.
   /// </summary>
-  TSCSplitterGripStyle = (
+  TSplitterGripStyle = (
     sgsNone,   // 그립 없음(배경만)
     sgsLine,   // 전체 길이 분할선(기본)
     sgsDots,   // 중앙 점 3개
@@ -44,22 +44,22 @@ type
     sgsHatch   // 몸통 전체를 사선(45°)으로 채움 — 「여기는 잡아 끄는 자리」를 넓게 알린다
   );
 
-  TSCSplitter = class;
+  TSplitter = class;
 
   /// <summary>
   ///   그립(핸들) 모양·색·크기 그룹 프로퍼티. 값은 소유 스플리터의 필드/세터에 위임한다.
   /// </summary>
-  TSCSplitterGrip = class(TSCProperty)
+  TSplitterGrip = class(TSCProperty)
   private
-    FSplitter: TSCSplitter;
+    FSplitter: TSplitter;
     function  GetColor: TColor;
     function  GetSize: Integer;
-    function  GetStyle: TSCSplitterGripStyle;
+    function  GetStyle: TSplitterGripStyle;
     procedure SetColor(const AValue: TColor);
     procedure SetSize(const AValue: Integer);
-    procedure SetStyle(const AValue: TSCSplitterGripStyle);
+    procedure SetStyle(const AValue: TSplitterGripStyle);
   public
-    constructor Create(ASplitter: TSCSplitter); reintroduce;
+    constructor Create(ASplitter: TSplitter); reintroduce;
   published
     /// <summary>그립(핸들) 모양. 없음/전체선/점3개/짧은바/격자점(2×3)/사선채움 중 선택. 기본 sgsLine.</summary>
     /// <remarks>
@@ -67,7 +67,7 @@ type
     ///   그래서 <c>HotZone</c>·<c>GripThickness</c> 는 사선 간격·굵기로 뜻이 바뀐다
     ///   (<c>GripThickness</c> = 선 굵기, <c>Size</c> = 선 간격).
     /// </remarks>
-    property Style: TSCSplitterGripStyle read GetStyle write SetStyle default sgsLine;
+    property Style: TSplitterGripStyle read GetStyle write SetStyle default sgsLine;
     /// <summary>그립 색상(평상시). clNone이면 테마 border 색을 사용합니다.</summary>
     property Color: TColor read GetColor write SetColor default clNone;
     /// <summary>sgsDots/sgsBar 그립의 길이(px, 교차축 기준). <c>sgsHatch</c> 에서는 사선 간격. 기본 24.</summary>
@@ -78,22 +78,22 @@ type
   ///   커스텀 스플리터. D2D 렌더링, 호버 효과, 드래그 리사이즈를 지원합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCSplitter = class(TSCCustomControl, ISCAccessible)
+  TSplitter = class(TSCCustomControl, ISCAccessible)
   private
     FDeferResize: Boolean;
     FDragging: Boolean;
     FOnMoved: TNotifyEvent;
-    FDragLine: TSCGhostWindow;
+    FDragLine: TGhostWindow;
     FDragPending: Integer;
     FDragStart: Integer;
     FDragOrigSize: Integer;
-    FEdgeHit: TSCEdgeHit;
+    FEdgeHit: TEdgeHit;
     FEdgeHot: Boolean;
-    FEdgeLine: TSCEdgeLine;
-    FGrip: TSCSplitterGrip;
+    FEdgeLine: TEdgeLine;
+    FGrip: TSplitterGrip;
     FGripColor: TColor;
     FGripSize: Integer;
-    FGripStyle: TSCSplitterGripStyle;
+    FGripStyle: TSplitterGripStyle;
     FHotColor: TColor;
     FHotZone: Integer;
     FDragColor: TColor;
@@ -103,7 +103,7 @@ type
     FGripThickness: Integer;
     FHitExtent: Integer;
     FHover: Boolean;
-    FKind: TSCSplitterKind;
+    FKind: TSplitterKind;
     FLinkedControl: TControl;
     FMinSize: Integer;
     FMaxSize: Integer;
@@ -115,7 +115,7 @@ type
     procedure FinishDrag(AApply: Boolean);
     procedure SetGripColor(AValue: TColor);
     procedure SetGripSize(AValue: Integer);
-    procedure SetGripStyle(AValue: TSCSplitterGripStyle);
+    procedure SetGripStyle(AValue: TSplitterGripStyle);
     procedure SetDragColor(AValue: TColor);
     procedure SetGripHotThickness(AValue: Integer);
     procedure SetGripThickness(AValue: Integer);
@@ -143,7 +143,7 @@ type
     procedure CancelPointerTracking; override;
     procedure Loaded; override;
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
@@ -182,7 +182,7 @@ type
     /// <summary>
     ///   스플리터 종류 (수직/수평). Align에 따라 자동 설정됩니다.
     /// </summary>
-    property Kind: TSCSplitterKind read FKind write FKind default skVertical;
+    property Kind: TSplitterKind read FKind write FKind default skVertical;
     /// <summary>
     ///   연결된 컨트롤. nil이면 이전 형제 컨트롤을 자동 감지합니다.
     /// </summary>
@@ -211,7 +211,7 @@ type
     /// <summary>
     ///   그립(핸들) 모양·색·크기 그룹(Style/Color/Size).
     /// </summary>
-    property Grip: TSCSplitterGrip read FGrip;
+    property Grip: TSplitterGrip read FGrip;
 
     /// <summary>
     ///   호버/드래그 시 강조 색상. clNone이면 테마 splitter.hover(회색)를 사용합니다.
@@ -248,10 +248,10 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: <c>HotZone</c> 과 반대 방향의 장치다 — 그쪽은 컨트롤을 두껍게 만들어 자리를 차지하고, 이쪽은
-    ///   폭을 1px 선으로 두고 잡는 범위만 이웃 위로 넓힌다(<see cref="TSCEdgeHit"/>). 두꺼운 띠는 줄마다
+    ///   폭을 1px 선으로 두고 잡는 범위만 이웃 위로 넓힌다(<see cref="TEdgeHit"/>). 두꺼운 띠는 줄마다
     ///   색이 다른 이웃(회색 탭 줄·흰 본문)과 어긋나 경계가 둘로 갈라져 보였다. 넓힌 범위의 누름은 이웃이
     ///   받지 않는다. 다른 프로세스의 창(WebView2) 위에서는 넓어지지 않는다.
-    ///   잡을 수 있는 동안(호버·끌기)은 경계 자리에 회색 선(<see cref="TSCEdgeLine"/>)을 겹쳐 띄운다.
+    ///   잡을 수 있는 동안(호버·끌기)은 경계 자리에 회색 선(<see cref="TEdgeLine"/>)을 겹쳐 띄운다.
     /// </remarks>
     property HitExtent: Integer read FHitExtent write FHitExtent default 0;
 
@@ -270,51 +270,51 @@ implementation
 uses
   SCStyle;
 
-{$REGION 'TSCSplitterGrip'}
-constructor TSCSplitterGrip.Create(ASplitter: TSCSplitter);
+{$REGION 'TSplitterGrip'}
+constructor TSplitterGrip.Create(ASplitter: TSplitter);
 begin
   inherited Create(ASplitter);
   FSplitter := ASplitter;
 end;
 
-function TSCSplitterGrip.GetColor: TColor;
+function TSplitterGrip.GetColor: TColor;
 begin
   Result := FSplitter.FGripColor;
 end;
 
-function TSCSplitterGrip.GetSize: Integer;
+function TSplitterGrip.GetSize: Integer;
 begin
   Result := FSplitter.FGripSize;
 end;
 
-function TSCSplitterGrip.GetStyle: TSCSplitterGripStyle;
+function TSplitterGrip.GetStyle: TSplitterGripStyle;
 begin
   Result := FSplitter.FGripStyle;
 end;
 
-procedure TSCSplitterGrip.SetColor(const AValue: TColor);
+procedure TSplitterGrip.SetColor(const AValue: TColor);
 begin
   FSplitter.SetGripColor(AValue);
 end;
 
-procedure TSCSplitterGrip.SetSize(const AValue: Integer);
+procedure TSplitterGrip.SetSize(const AValue: Integer);
 begin
   FSplitter.SetGripSize(AValue);
 end;
 
-procedure TSCSplitterGrip.SetStyle(const AValue: TSCSplitterGripStyle);
+procedure TSplitterGrip.SetStyle(const AValue: TSplitterGripStyle);
 begin
   FSplitter.SetGripStyle(AValue);
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSplitter'}
-function TSCSplitter.IsColorStored: Boolean;
+{$REGION 'TSplitter'}
+function TSplitter.IsColorStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, Color = Theme('bg'));
 end;
 
-procedure TSCSplitter.SetDragLineColor(AValue: TColor);
+procedure TSplitter.SetDragLineColor(AValue: TColor);
 begin
   if FDragLineColor <> AValue then
   begin
@@ -323,7 +323,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.SetDragLineWidth(AValue: Integer);
+procedure TSplitter.SetDragLineWidth(AValue: Integer);
 begin
   if FDragLineWidth <> AValue then
   begin
@@ -332,7 +332,7 @@ begin
   end;
 end;
 
-constructor TSCSplitter.Create(AOwner: TComponent);
+constructor TSplitter.Create(AOwner: TComponent);
 begin
   inherited;
   ControlStyle := ControlStyle + [csOpaque];
@@ -356,10 +356,10 @@ begin
   Color := Theme('bg');
 
   // 평면 프로퍼티를 OI 에서 그룹핑하는 위임 서브객체. 값은 위 F필드/사설 세터에 위임한다.
-  FGrip := TSCSplitterGrip.Create(Self);
+  FGrip := TSplitterGrip.Create(Self);
 
   FHitExtent := 0;
-  FEdgeHit := TSCEdgeHit.Create(Self,
+  FEdgeHit := TEdgeHit.Create(Self,
     function: Boolean
     begin
       Result := Align in [alLeft, alRight];
@@ -387,7 +387,7 @@ begin
     end);
 end;
 
-destructor TSCSplitter.Destroy;
+destructor TSplitter.Destroy;
 begin
   // 주의: 훅이 파괴 중인 스플리터를 부르지 않게 먼저 내린다.
   FreeAndNil(FEdgeHit);
@@ -399,7 +399,7 @@ begin
   inherited;
 end;
 
-procedure TSCSplitter.SetGripColor(AValue: TColor);
+procedure TSplitter.SetGripColor(AValue: TColor);
 begin
   if FGripColor <> AValue then
   begin
@@ -408,7 +408,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.SetGripSize(AValue: Integer);
+procedure TSplitter.SetGripSize(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -422,7 +422,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.SetGripStyle(AValue: TSCSplitterGripStyle);
+procedure TSplitter.SetGripStyle(AValue: TSplitterGripStyle);
 begin
   if FGripStyle <> AValue then
   begin
@@ -431,7 +431,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.SetDragColor(AValue: TColor);
+procedure TSplitter.SetDragColor(AValue: TColor);
 begin
   if FDragColor <> AValue then
   begin
@@ -440,7 +440,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.SetGripHotThickness(AValue: Integer);
+procedure TSplitter.SetGripHotThickness(AValue: Integer);
 begin
   if AValue < 1 then
   begin
@@ -454,7 +454,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.SetGripThickness(AValue: Integer);
+procedure TSplitter.SetGripThickness(AValue: Integer);
 begin
   if AValue < 1 then
   begin
@@ -468,7 +468,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.SetHotColor(AValue: TColor);
+procedure TSplitter.SetHotColor(AValue: TColor);
 begin
   if FHotColor <> AValue then
   begin
@@ -477,7 +477,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.SetHotZone(AValue: Integer);
+procedure TSplitter.SetHotZone(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -495,7 +495,7 @@ end;
 { HotZone(96DPI 논리) 를 현재 DPI 로 스케일해 align 방향의 컨트롤 두께로 반영한다.
   이미 원하는 두께이면 대입을 생략해 부모 레이아웃과의 재정렬 싸움을 피한다.
   Width/Height 대입 자체가 부모 Realign 을 유발하므로 별도 Realign 호출은 하지 않는다. }
-procedure TSCSplitter.ApplyHotZoneThickness;
+procedure TSplitter.ApplyHotZoneThickness;
 begin
   if FHotZone <= 0 then
   begin
@@ -525,7 +525,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.Loaded;
+procedure TSplitter.Loaded;
 begin
   inherited;
 
@@ -534,7 +534,7 @@ begin
   ApplyHotZoneThickness;
 end;
 
-procedure TSCSplitter.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TSplitter.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
 
@@ -562,7 +562,7 @@ begin
   FMaxSize := MulDiv(FMaxSize, M, D);
 end;
 
-procedure TSCSplitter.SetLinkedControl(AValue: TControl);
+procedure TSplitter.SetLinkedControl(AValue: TControl);
 begin
   if FLinkedControl = AValue then
   begin
@@ -582,7 +582,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TSplitter.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited;
 
@@ -599,7 +599,7 @@ begin
   end;
 end;
 
-function TSCSplitter.IsEdgeActive: Boolean;
+function TSplitter.IsEdgeActive: Boolean;
 begin
   // 주의: 놓을 자리를 드래그 선이 따로 보이는 동안(DeferResize)은 끈다 — 회색 선이 둘 서지 않게.
   if FDragging then
@@ -612,14 +612,14 @@ begin
   end;
 end;
 
-procedure TSCSplitter.UpdateEdgeLine;
+procedure TSplitter.UpdateEdgeLine;
 begin
   // 겹쳐 띄우는 것은 선 하나짜리 경계(HitExtent)뿐이다 — 띠가 넓으면 제 몸 안에 그린다(DoPaintD2D).
   if (FHitExtent > 0) and Visible and IsEdgeActive then
   begin
     if not Assigned(FEdgeLine) then
     begin
-      FEdgeLine := TSCEdgeLine.Create(Self);
+      FEdgeLine := TEdgeLine.Create(Self);
     end;
 
     FEdgeLine.ShowOver(Self, Align in [alLeft, alRight]);
@@ -631,7 +631,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.CancelPointerTracking;
+procedure TSplitter.CancelPointerTracking;
 begin
   inherited;
 
@@ -644,7 +644,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.CancelDrag;
+procedure TSplitter.CancelDrag;
 begin
   if FDragging then
   begin
@@ -665,7 +665,7 @@ end;
 
 { 드래그를 마무리한다. AApply=True 면 보류 중인 크기를 대상 컨트롤에 적용한다.
   MouseUp / CancelDrag(버튼 뗌) 양쪽에서 호출되며, FDragging 가드로 1회만 수행된다. }
-procedure TSCSplitter.FinishDrag(AApply: Boolean);
+procedure TSplitter.FinishDrag(AApply: Boolean);
 begin
   if not FDragging then
   begin
@@ -714,21 +714,21 @@ begin
   Invalidate;
 end;
 
-procedure TSCSplitter.WMCaptureChanged(var AMsg: TMessage);
+procedure TSplitter.WMCaptureChanged(var AMsg: TMessage);
 begin
   inherited;
 
   CancelDrag;
 end;
 
-procedure TSCSplitter.CMCancelMode(var AMsg: TCMCancelMode);
+procedure TSplitter.CMCancelMode(var AMsg: TCMCancelMode);
 begin
   inherited;
 
   CancelDrag;
 end;
 
-procedure TSCSplitter.ShowDragLine(AScreenPos: Integer);
+procedure TSplitter.ShowDragLine(AScreenPos: Integer);
 var
   LForm: TCustomForm;
   LRect: TRect;
@@ -743,7 +743,7 @@ begin
 
   { 주의: 드래그 선의 길이는 <b>스플리터 자신의 범위</b>에 맞춘다.
     Parent.ClientRect 만 쓰면, 부모가 AdjustClientRect 로 영역을 예약할 때
-    (TSCSplitPanel 의 헤더/푸터 스트립) ClientRect 는 그 예약을 모르므로 드래그 선이
+    (TSplitPanel 의 헤더/푸터 스트립) ClientRect 는 그 예약을 모르므로 드래그 선이
     헤더·푸터 위까지 그어진다. 스플리터 자신은 정렬(Align)로 이미 예약된 영역 안에 들어와 있으므로,
     그 범위를 쓰면 부모가 무엇을 예약하든 자동으로 맞는다. }
   LRect := Parent.ClientRect;
@@ -769,7 +769,7 @@ begin
 
   if not Assigned(FDragLine) then
   begin
-    FDragLine := TSCGhostWindow.Create(LForm.Handle);
+    FDragLine := TGhostWindow.Create(LForm.Handle);
   end;
 
   { 주의: 굽는 것은 크기가 바뀔 때뿐이다 — 드래그 중에는 자리만 옮긴다 —
@@ -784,7 +784,7 @@ begin
     end;
 
     FDragLine.Render(LW, LH,
-      procedure(AD2D: TSCD2DCanvas)
+      procedure(AD2D: TD2DCanvas)
       begin
         AD2D.FillRect(Rect(0, 0, LW, LH), LLineCol);
       end);
@@ -794,12 +794,12 @@ begin
   FDragLine.Show;
 end;
 
-procedure TSCSplitter.HideDragLine;
+procedure TSplitter.HideDragLine;
 begin
   FreeAndNil(FDragLine);
 end;
 
-function TSCSplitter.GetTargetControl: TControl;
+function TSplitter.GetTargetControl: TControl;
 var
   I: Integer;
 begin
@@ -820,7 +820,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.CMMouseEnter(var AMsg: TMessage);
+procedure TSplitter.CMMouseEnter(var AMsg: TMessage);
 begin
   inherited;
   if not FHover then
@@ -832,7 +832,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.CMMouseLeave(var AMsg: TMessage);
+procedure TSplitter.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
   if FHover and not FDragging then
@@ -844,7 +844,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.WMSetCursor(var AMsg: TWMSetCursor);
+procedure TSplitter.WMSetCursor(var AMsg: TWMSetCursor);
 begin
   if Align in [alLeft, alRight] then
     Winapi.Windows.SetCursor(Screen.Cursors[crSizeWE])
@@ -853,7 +853,7 @@ begin
   AMsg.Result := 1;
 end;
 
-procedure TSCSplitter.MouseDown(AButton: TMouseButton; AShift: TShiftState;
+procedure TSplitter.MouseDown(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   inherited;
@@ -863,7 +863,7 @@ begin
   StartDrag(Mouse.CursorPos);
 end;
 
-procedure TSCSplitter.StartDrag(const AScreenPt: TPoint);
+procedure TSplitter.StartDrag(const AScreenPt: TPoint);
 begin
   var LTarget := GetTargetControl;
   if LTarget = nil then
@@ -896,7 +896,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSplitter.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TSplitter.MouseMove(AShift: TShiftState; AX, AY: Integer);
 var
   LTarget: TControl;
   LDelta, LNewSize: Integer;
@@ -948,7 +948,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.MouseUp(AButton: TMouseButton; AShift: TShiftState;
+procedure TSplitter.MouseUp(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   inherited;
@@ -973,7 +973,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.CMDesignHitTest(var AMsg: TCMDesignHitTest);
+procedure TSplitter.CMDesignHitTest(var AMsg: TCMDesignHitTest);
 begin
   AMsg.Result := 0;
   if (Owner is TWinControl) and not (Owner is TCustomForm) and not (Owner is TCustomFrame) then
@@ -982,7 +982,7 @@ begin
   end;
 end;
 
-procedure TSCSplitter.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSplitter.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LGripColor: TColor;
   LGripAlpha: Single;
@@ -1341,19 +1341,19 @@ begin
   end;
 end;
 
-procedure TSCSplitter.ThemeChanged;
+procedure TSplitter.ThemeChanged;
 begin
   Color := Theme('bg');
   inherited;
 end;
 
-function TSCSplitter.UIARole: TSCUIARole;
+function TSplitter.UIARole: TSCUIARole;
 begin
   // 분할바 — 전용 UIA 역할이 없어 Pane 으로 최소 노출.
   Result := urPane;
 end;
 
-function TSCSplitter.UIAName: string;
+function TSplitter.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -1362,97 +1362,97 @@ begin
   end;
 end;
 
-function TSCSplitter.UIAValue: string;
+function TSplitter.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCSplitter.UIAPatterns: TSCUIAPatterns;
+function TSplitter.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCSplitter.UIAEnabled: Boolean;
+function TSplitter.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCSplitter.UIAInvoke;
+procedure TSplitter.UIAInvoke;
 begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCSplitter.UIAToggleState: TSCUIAToggle;
+function TSplitter.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCSplitter.UIAToggle;
+procedure TSplitter.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCSplitter.UIAReadOnly: Boolean;
+function TSplitter.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCSplitter.UIASetValue(const AValue: string);
+procedure TSplitter.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TSCSplitter.UIAElements: TSCUIAElements;
+function TSplitter.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCSplitter.UIAElementInvoke(const AId: Integer);
+procedure TSplitter.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCSplitter.UIAElementSelect(const AId: Integer);
+procedure TSplitter.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCSplitter.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TSplitter.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCSplitter.UIASelected: Boolean;
+function TSplitter.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSplitter.UIASelectSelf;
+procedure TSplitter.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCSplitter.UIAElementToggle(const AId: Integer);
+procedure TSplitter.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCSplitter.UIARange: TSCUIARange;
+function TSplitter.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCSplitter.UIARangeSetValue(const AValue: Double);
+procedure TSplitter.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCSplitter.UIAExpanded: Boolean;
+function TSplitter.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSplitter.UIAExpandSelf(const AExpand: Boolean);
+procedure TSplitter.UIAExpandSelf(const AExpand: Boolean);
 begin
   // ExpandCollapse 패턴 미지원 — 무동작.
 end;

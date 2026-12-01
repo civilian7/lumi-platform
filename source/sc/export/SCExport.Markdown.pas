@@ -15,7 +15,7 @@ uses
 {$ENDREGION}
 
 type
-  TSCMarkdownExportFormat = class(TSCExportFormatBase)
+  TMarkdownExportFormat = class(TSCExportFormatBase)
   public
     function  FormatName: string; override;
     function  FileExtension: string; override;
@@ -28,17 +28,17 @@ begin
   Result := S.Replace('|', '\|').Replace(#13#10, ' ').Replace(#10, ' ').Replace(#13, ' ');
 end;
 
-function TSCMarkdownExportFormat.FormatName: string;
+function TMarkdownExportFormat.FormatName: string;
 begin
   Result := 'markdown';
 end;
 
-function TSCMarkdownExportFormat.FileExtension: string;
+function TMarkdownExportFormat.FileExtension: string;
 begin
   Result := 'md';
 end;
 
-procedure TSCMarkdownExportFormat.WriteStream(const ASource: ISCExportSource; AStream: TStream; const AOptions: TSCExportOptions);
+procedure TMarkdownExportFormat.WriteStream(const ASource: ISCExportSource; AStream: TStream; const AOptions: TSCExportOptions);
 begin
   var LCols := ASource.ColumnCount;
   var LSb := TStringBuilder.Create;
@@ -90,6 +90,6 @@ begin
 end;
 
 initialization
-  TSCDataExport.RegisterFormat(TSCMarkdownExportFormat.Create);
+  TSCDataExport.RegisterFormat(TMarkdownExportFormat.Create);
 
 end.

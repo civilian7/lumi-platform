@@ -41,7 +41,7 @@ uses
 {$ENDREGION}
 
 type
-  TSCLogViewerEntryEvent = procedure(Sender: TObject; const AEntry: TLogEntry) of object;
+  TLogViewerEntryEvent = procedure(Sender: TObject; const AEntry: TLogEntry) of object;
 
   /// <summary>
   ///   로그 메시지 안의 <b>링크</b>를 클릭했을 때 발생합니다.
@@ -50,15 +50,15 @@ type
   /// <param name="AEntryIndex">클릭한 항목의 <b>필터된</b> 인덱스.</param>
   /// <param name="ALinkText">클릭한 링크의 표시 텍스트(정규식이 매칭한 부분).</param>
   /// <param name="ALinkData">그 규칙의 <c>LinkData</c>. 무엇으로 점프할지 앱이 정한다.</param>
-  TSCLogLinkEvent = procedure(ASender: TObject; AEntryIndex: Integer;
+  TLogLinkEvent = procedure(ASender: TObject; AEntryIndex: Integer;
     const ALinkText, ALinkData: string) of object;
 
-  TSCLogViewer = class;
+  TLogViewer = class;
 
   /// <summary>컬럼/그리드/표시 요소의 표시 여부 그룹 프로퍼티. 값은 소유 로그뷰어의 필드/세터에 위임한다.</summary>
-  TSCLogVisibility = class(TSCProperty)
+  TLogVisibility = class(TSCProperty)
   private
-    FLog: TSCLogViewer;
+    FLog: TLogViewer;
     function  GetShowBookmarks: Boolean;
     function  GetShowGridHLines: Boolean;
     function  GetShowGridVLines: Boolean;
@@ -78,7 +78,7 @@ type
     procedure SetShowTag(const AValue: Boolean);
     procedure SetShowTimestamp(const AValue: Boolean);
   public
-    constructor Create(ALog: TSCLogViewer); reintroduce;
+    constructor Create(ALog: TLogViewer); reintroduce;
   published
     /// <summary>헤더(컬럼 제목 행) 표시 여부.</summary>
     property ShowHeader: Boolean read GetShowHeader write SetShowHeader default True;
@@ -101,9 +101,9 @@ type
   end;
 
   /// <summary>로그 필터(레벨/태그/텍스트) 그룹 프로퍼티. 값은 소유 로그뷰어의 필드/세터에 위임한다.</summary>
-  TSCLogFilter = class(TSCProperty)
+  TLogFilter = class(TSCProperty)
   private
-    FLog: TSCLogViewer;
+    FLog: TLogViewer;
     function  GetLevels: TLogLevels;
     function  GetTag: string;
     function  GetText: string;
@@ -111,7 +111,7 @@ type
     procedure SetTag(const AValue: string);
     procedure SetText(const AValue: string);
   public
-    constructor Create(ALog: TSCLogViewer); reintroduce;
+    constructor Create(ALog: TLogViewer); reintroduce;
   published
     /// <summary>표시할 로그 레벨 집합. 기본값: 모든 레벨.</summary>
     property Levels: TLogLevels read GetLevels write SetLevels default [llTrace, llDebug, llInfo, llWarning, llError, llFatal];
@@ -127,7 +127,7 @@ type
   ///   Log 메서드는 어느 스레드에서든 안전하게 호출할 수 있습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCLogViewer = class(TSCCustomControl, ISCAccessible, ISCEditTarget, ISCContentTarget)
+  TLogViewer = class(TSCCustomControl, ISCAccessible, ISCEditTarget, ISCContentTarget)
   private
     FAlive: ISCAliveToken;
     FAutoScroll: Boolean;
@@ -174,8 +174,8 @@ type
     FShowIndicator: Boolean;
     FShowLevel: Boolean;
     FShowLineNumbers: Boolean;
-    FHighlighter: TSCLogHighlighter;
-    FSegCache: TDictionary<string, TArray<TSCLogSegment>>;
+    FHighlighter: TLogHighlighter;
+    FSegCache: TDictionary<string, TArray<TLogSegment>>;
     FSyntaxHighlight: Boolean;
     FSubscribed: Boolean;
     FShowTag: Boolean;
@@ -191,11 +191,11 @@ type
     FUpdateCount: Integer;
     FVisibleCount: Integer;
 
-    FFilter: TSCLogFilter;
-    FVisibility: TSCLogVisibility;
+    FFilter: TLogFilter;
+    FVisibility: TLogVisibility;
 
-    FOnEntryAdded: TSCLogViewerEntryEvent;
-    FOnLinkClick: TSCLogLinkEvent;
+    FOnEntryAdded: TLogViewerEntryEvent;
+    FOnLinkClick: TLogLinkEvent;
     FOnSelectionChanged: TNotifyEvent;
 
     procedure CalcMetrics;
@@ -231,10 +231,10 @@ type
     function JumpToEntryIndex(AEntryIndex: Integer): Boolean;
     function MapIndex(AVisualIdx: Integer): Integer;
     procedure OnPopupMenuPopup(Sender: TObject);
-    procedure PaintBookmarkBadgeD2D(AD2D: TSCD2DCanvas; AX, AY, ANumber: Integer);
+    procedure PaintBookmarkBadgeD2D(AD2D: TD2DCanvas; AX, AY, ANumber: Integer);
     procedure PaintD2D;
-    procedure PaintLineD2D(AD2D: TSCD2DCanvas; AFilteredIdx, AY: Integer);
-    procedure PaintScrollBarD2D(AD2D: TSCD2DCanvas);
+    procedure PaintLineD2D(AD2D: TD2DCanvas; AFilteredIdx, AY: Integer);
+    procedure PaintScrollBarD2D(AD2D: TD2DCanvas);
 
     procedure PruneEntries;
     procedure RebuildFilter;
@@ -254,15 +254,15 @@ type
     procedure SetHideSelection(AValue: Boolean);
     procedure SetTimestampFormat(const AValue: string);
     procedure ClearSegCache;
-    function  GetHighlightRules: TSCLogHighlightRules;
-    function  GetSegments(const AText: string): TArray<TSCLogSegment>;
+    function  GetHighlightRules: TLogHighlightRules;
+    function  GetSegments(const AText: string): TArray<TLogSegment>;
     procedure HighlighterChanged(Sender: TObject);
     function  ScrollBarHitLeft: Integer;
     function  ScrollBarLeft: Integer;
     function  ScrollBarThumbRect: TRect;
     procedure ScrollHintHide;
     procedure ScrollHintShow(AFilteredIdx: Integer);
-    procedure SetHighlightRules(AValue: TSCLogHighlightRules);
+    procedure SetHighlightRules(AValue: TLogHighlightRules);
     function  IsFontStored: Boolean;
     function  IsHighlightRulesStored: Boolean;
     function  IsTimestampFormatStored: Boolean;
@@ -304,7 +304,7 @@ type
     ///   <c>CalcMetrics</c> 가 그 둘을 건드리지 않도록 가드해 두었다(거기 주석 참조).
     /// </remarks>
     procedure MetricsChanged; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
     procedure ThemeChanged; override;
   public
@@ -345,9 +345,9 @@ type
     /// <summary>모든 로그 항목과 북마크·선택을 지웁니다.</summary>
     procedure Clear;
     /// <summary>내용 명령을 할 수 있는가(ISCContentTarget).</summary>
-    function  CanContent(ACommand: TSCContentCommand): Boolean;
+    function  CanContent(ACommand: TContentCommand): Boolean;
     /// <summary>내용 명령을 수행한다(ISCContentTarget).</summary>
-    procedure ExecuteContent(ACommand: TSCContentCommand);
+    procedure ExecuteContent(ACommand: TContentCommand);
     /// <summary>번호 북마크를 모두 지웁니다. 로그 항목은 남습니다.</summary>
     procedure ClearAllBookmarks;
     /// <summary>필터를 통과한 <b>모든</b> 항목을 클립보드에 복사합니다.</summary>
@@ -488,13 +488,13 @@ type
     /// <summary>화면 맨 위에 보이는 행(필터 적용 후 기준). 대입하면 그 행으로 스크롤합니다.</summary>
     property TopIndex: Integer read FTopIndex write SetTopIndex;
     /// <summary>구문 강조 규칙 엔진. SyntaxHighlight=True 일 때 메시지 본문에 적용됩니다.</summary>
-    property Highlighter: TSCLogHighlighter read FHighlighter;
+    property Highlighter: TLogHighlighter read FHighlighter;
   published
     /// <summary>
     ///   구문 강조 규칙 목록. 디자인타임 오브젝트 인스펙터에서 직접 편집하고
     ///   DFM에 저장됩니다. 생성자가 넣는 기본 규칙 그대로면 저장하지 않습니다.
     /// </summary>
-    property HighlightRules: TSCLogHighlightRules read GetHighlightRules write SetHighlightRules
+    property HighlightRules: TLogHighlightRules read GetHighlightRules write SetHighlightRules
       stored IsHighlightRulesStored;
     property Align;
     property Anchors;
@@ -505,7 +505,7 @@ type
     property AutoScroll: Boolean read FAutoScroll write SetAutoScroll default True;
     property Enabled;
     /// <summary>로그 필터(레벨/태그/텍스트) 그룹.</summary>
-    property Filter: TSCLogFilter read FFilter;
+    property Filter: TLogFilter read FFilter;
     /// <summary>글꼴. 생성자가 고정폭 글꼴(10pt)을 세우고, 그대로면 <c>.dfm</c> 에 쓰지 않는다. 색은 테마가 정한다.</summary>
     property Font stored IsFontStored;
     /// <summary>
@@ -519,7 +519,7 @@ type
     /// </summary>
     property ScrollTrackLevels: TLogLevels read FScrollTrackLevels write SetScrollTrackLevels default [llWarning, llError, llFatal];
     /// <summary>컬럼/그리드/표시 요소의 표시 여부 그룹.</summary>
-    property Visibility: TSCLogVisibility read FVisibility;
+    property Visibility: TLogVisibility read FVisibility;
     /// <summary>
     ///   메시지 본문에 <see cref="HighlightRules"/> 의 구문 강조를 적용할지(기본 False).
     /// </summary>
@@ -541,11 +541,11 @@ type
     property Visible;
 
     /// <summary>항목이 하나 추가될 때마다 발생합니다. 추가된 항목이 인자로 넘어옵니다.</summary>
-    property OnEntryAdded: TSCLogViewerEntryEvent read FOnEntryAdded write FOnEntryAdded;
+    property OnEntryAdded: TLogViewerEntryEvent read FOnEntryAdded write FOnEntryAdded;
     /// <summary>
     ///   메시지 안의 링크를 클릭하면 발생합니다(<c>HighlightRules</c> 의 <c>IsLink</c> 규칙).
     /// </summary>
-    property OnLinkClick: TSCLogLinkEvent read FOnLinkClick write FOnLinkClick;
+    property OnLinkClick: TLogLinkEvent read FOnLinkClick write FOnLinkClick;
     /// <summary>
     ///   선택 행이 바뀔 때 발생합니다. <see cref="SelectedStart"/>/<see cref="SelectedEnd"/> 는
     ///   이미 새 값입니다.
@@ -563,7 +563,7 @@ uses
 {$ENDREGION}
 
 type
-  TSCLogViewerHintWindow = class(TSCHintWindow)
+  TLogViewerHintWindow = class(TSCHintWindow)
   private
     FBorderColor: TColor;
     FFontColor: TColor;
@@ -590,19 +590,19 @@ const
   HintTailW = 8;     // 말풍선 꼬리 너비
   HintBodyRadius = 6; // 말풍선 본체 둥근 모서리
 
-{$REGION 'TSCLogViewerHintWindow'}
-procedure TSCLogViewerHintWindow.CreateParams(var AParams: TCreateParams);
+{$REGION 'TLogViewerHintWindow'}
+procedure TLogViewerHintWindow.CreateParams(var AParams: TCreateParams);
 begin
   inherited;
   AParams.Style := AParams.Style and not WS_BORDER;
 end;
 
-function TSCLogViewerHintWindow.Sc(AValue: Integer): Integer;
+function TLogViewerHintWindow.Sc(AValue: Integer): Integer;
 begin
   Result := MulDiv(AValue, CurrentPPI, 96);
 end;
 
-procedure TSCLogViewerHintWindow.ActivateHint(ARect: TRect; const AHint: string);
+procedure TLogViewerHintWindow.ActivateHint(ARect: TRect; const AHint: string);
 var
   LBodyRight, LMidY, LW, LH: Integer;
   LBodyRgn, LTailRgn, LCombined: HRGN;
@@ -631,7 +631,7 @@ begin
   DeleteObject(LTailRgn);
 end;
 
-procedure TSCLogViewerHintWindow.SetContent(const ALevelChar, ATimestamp, AMessage: string; ALevelColor: TColor);
+procedure TLogViewerHintWindow.SetContent(const ALevelChar, ATimestamp, AMessage: string; ALevelColor: TColor);
 begin
   FLevelChar := ALevelChar;
   FTimestamp := ATimestamp;
@@ -639,13 +639,13 @@ begin
   FLevelColor := ALevelColor;
 end;
 
-function TSCLogViewerHintWindow.CalcHintRect(AMaxWidth: Integer; const AHint: string; AData: TCustomData): TRect;
+function TLogViewerHintWindow.CalcHintRect(AMaxWidth: Integer; const AHint: string; AData: TCustomData): TRect;
 var
   LBadgeW, LLineH, LTsW, LMsgW, LTotalW: Integer;
 begin
   { 렌더(Paint)와 동일한 D2D(DirectWrite) 엔진으로 측정한다. GDI 측정은 라인 높이가
     작고 폭을 좁게 재어, 2줄(타임스탬프+메시지) 힌트의 하단이 잘리거나 우측이 잘렸다. }
-  var LD2D := TSCD2DCanvas.Create;
+  var LD2D := TD2DCanvas.Create;
   LD2D.PPI := CurrentPPI;   { 주의: 재는 배율과 그리는 배율을 맞춘다 — 갈리면 상자가 글자보다 작게 잡힌다 }
   try
     LD2D.SetFont(SLang('system.font'), 9, True);
@@ -668,15 +668,15 @@ begin
     LLineH * 2 + Sc(HintLineGap) + Sc(HintPadY) * 2 + 2);
 end;
 
-procedure TSCLogViewerHintWindow.Paint;
+procedure TLogViewerHintWindow.Paint;
 var
   LRect: TRect;
-  LD2D: TSCD2DCanvas;
+  LD2D: TD2DCanvas;
   LX, LY, LBadgeW, LBadgeH, LLineH: Integer;
   LBadgeRect: TRect;
 begin
   LRect := ClientRect;
-  LD2D := TSCD2DCanvas.Create;
+  LD2D := TD2DCanvas.Create;
   LD2D.PPI := CurrentPPI;   { 주의: 재는 배율과 그리는 배율을 맞춘다 — 갈리면 상자가 글자보다 작게 잡힌다 }
   try
     if not LD2D.BeginDraw(Canvas.Handle, LRect) then
@@ -724,9 +724,9 @@ const
   LevelBadgePadH      = 4;
   LevelBadgePadV      = 1;
   LevelBadgeRadius    = 4;
-  // 스크롤바 폭은 공용 규격(TSCScrollBarRenderer.Width)을 따른다 — 자체 값 복사 금지
-  ScrollBarWidth      = TSCScrollBarMetrics.Width;
-  ScrollThumbMinH     = TSCScrollBarMetrics.MinThumb;
+  // 스크롤바 폭은 공용 규격(TScrollBarRenderer.Width)을 따른다 — 자체 값 복사 금지
+  ScrollBarWidth      = TScrollBarMetrics.Width;
+  ScrollThumbMinH     = TScrollBarMetrics.MinThumb;
 
 function LogLevelColor(ALevel: TLogLevel): TColor;
 begin
@@ -815,149 +815,149 @@ begin
   Result := TColor(LR or (LG shl 8) or (LB shl 16));
 end;
 
-{ TSCLogViewer }
+{ TLogViewer }
 
 {$ENDREGION}
 
-{$REGION 'TSCLogVisibility'}
-constructor TSCLogVisibility.Create(ALog: TSCLogViewer);
+{$REGION 'TLogVisibility'}
+constructor TLogVisibility.Create(ALog: TLogViewer);
 begin
   inherited Create(ALog);
   FLog := ALog;
 end;
 
-function TSCLogVisibility.GetShowBookmarks: Boolean;
+function TLogVisibility.GetShowBookmarks: Boolean;
 begin
   Result := FLog.FShowBookmarks;
 end;
 
-function TSCLogVisibility.GetShowGridHLines: Boolean;
+function TLogVisibility.GetShowGridHLines: Boolean;
 begin
   Result := FLog.FShowGridHLines;
 end;
 
-function TSCLogVisibility.GetShowGridVLines: Boolean;
+function TLogVisibility.GetShowGridVLines: Boolean;
 begin
   Result := FLog.FShowGridVLines;
 end;
 
-function TSCLogVisibility.GetShowHeader: Boolean;
+function TLogVisibility.GetShowHeader: Boolean;
 begin
   Result := FLog.FShowHeader;
 end;
 
-function TSCLogVisibility.GetShowIndicator: Boolean;
+function TLogVisibility.GetShowIndicator: Boolean;
 begin
   Result := FLog.FShowIndicator;
 end;
 
-function TSCLogVisibility.GetShowLevel: Boolean;
+function TLogVisibility.GetShowLevel: Boolean;
 begin
   Result := FLog.FShowLevel;
 end;
 
-function TSCLogVisibility.GetShowLineNumbers: Boolean;
+function TLogVisibility.GetShowLineNumbers: Boolean;
 begin
   Result := FLog.FShowLineNumbers;
 end;
 
-function TSCLogVisibility.GetShowTag: Boolean;
+function TLogVisibility.GetShowTag: Boolean;
 begin
   Result := FLog.FShowTag;
 end;
 
-function TSCLogVisibility.GetShowTimestamp: Boolean;
+function TLogVisibility.GetShowTimestamp: Boolean;
 begin
   Result := FLog.FShowTimestamp;
 end;
 
-procedure TSCLogVisibility.SetShowBookmarks(const AValue: Boolean);
+procedure TLogVisibility.SetShowBookmarks(const AValue: Boolean);
 begin
   FLog.FShowBookmarks := AValue;
 end;
 
-procedure TSCLogVisibility.SetShowGridHLines(const AValue: Boolean);
+procedure TLogVisibility.SetShowGridHLines(const AValue: Boolean);
 begin
   FLog.FShowGridHLines := AValue;
 end;
 
-procedure TSCLogVisibility.SetShowGridVLines(const AValue: Boolean);
+procedure TLogVisibility.SetShowGridVLines(const AValue: Boolean);
 begin
   FLog.FShowGridVLines := AValue;
 end;
 
-procedure TSCLogVisibility.SetShowHeader(const AValue: Boolean);
+procedure TLogVisibility.SetShowHeader(const AValue: Boolean);
 begin
   FLog.SetShowHeader(AValue);
 end;
 
-procedure TSCLogVisibility.SetShowIndicator(const AValue: Boolean);
+procedure TLogVisibility.SetShowIndicator(const AValue: Boolean);
 begin
   FLog.FShowIndicator := AValue;
 end;
 
-procedure TSCLogVisibility.SetShowLevel(const AValue: Boolean);
+procedure TLogVisibility.SetShowLevel(const AValue: Boolean);
 begin
   FLog.SetShowLevel(AValue);
 end;
 
-procedure TSCLogVisibility.SetShowLineNumbers(const AValue: Boolean);
+procedure TLogVisibility.SetShowLineNumbers(const AValue: Boolean);
 begin
   FLog.SetShowLineNumbers(AValue);
 end;
 
-procedure TSCLogVisibility.SetShowTag(const AValue: Boolean);
+procedure TLogVisibility.SetShowTag(const AValue: Boolean);
 begin
   FLog.SetShowTag(AValue);
 end;
 
-procedure TSCLogVisibility.SetShowTimestamp(const AValue: Boolean);
+procedure TLogVisibility.SetShowTimestamp(const AValue: Boolean);
 begin
   FLog.SetShowTimestamp(AValue);
 end;
 {$ENDREGION}
 
-{$REGION 'TSCLogFilter'}
-constructor TSCLogFilter.Create(ALog: TSCLogViewer);
+{$REGION 'TLogFilter'}
+constructor TLogFilter.Create(ALog: TLogViewer);
 begin
   inherited Create(ALog);
   FLog := ALog;
 end;
 
-function TSCLogFilter.GetLevels: TLogLevels;
+function TLogFilter.GetLevels: TLogLevels;
 begin
   Result := FLog.FFilterLevels;
 end;
 
-function TSCLogFilter.GetTag: string;
+function TLogFilter.GetTag: string;
 begin
   Result := FLog.FFilterTag;
 end;
 
-function TSCLogFilter.GetText: string;
+function TLogFilter.GetText: string;
 begin
   Result := FLog.FFilterText;
 end;
 
-procedure TSCLogFilter.SetLevels(const AValue: TLogLevels);
+procedure TLogFilter.SetLevels(const AValue: TLogLevels);
 begin
   FLog.SetFilterLevels(AValue);
 end;
 
-procedure TSCLogFilter.SetTag(const AValue: string);
+procedure TLogFilter.SetTag(const AValue: string);
 begin
   FLog.SetFilterTag(AValue);
 end;
 
-procedure TSCLogFilter.SetText(const AValue: string);
+procedure TLogFilter.SetText(const AValue: string);
 begin
   FLog.SetFilterText(AValue);
 end;
 {$ENDREGION}
 
-{$REGION 'TSCLogViewer'}
+{$REGION 'TLogViewer'}
 
-constructor TSCLogViewer.Create(AOwner: TComponent);
+constructor TLogViewer.Create(AOwner: TComponent);
 var
   I: Integer;
 begin
@@ -1007,8 +1007,8 @@ begin
   FFilteredIndices := TList<Integer>.Create;
   FPendingEntries := TList<TLogEntry>.Create;
 
-  FSegCache := TDictionary<string, TArray<TSCLogSegment>>.Create;
-  FHighlighter := TSCLogHighlighter.Create(Self);
+  FSegCache := TDictionary<string, TArray<TLogSegment>>.Create;
+  FHighlighter := TLogHighlighter.Create(Self);
   FHighlighter.AddDefaultRules(IsDarkTheme);
   FHighlighter.OnChange := HighlighterChanged;
 
@@ -1020,15 +1020,15 @@ begin
   TTimer(FScrollTimer).OnTimer := DoScrollTimer;
 
   // 평면 프로퍼티를 OI 에서 그룹핑하는 위임 서브객체. 값은 위 F필드/사설 세터에 위임한다.
-  FVisibility := TSCLogVisibility.Create(Self);
-  FFilter := TSCLogFilter.Create(Self);
+  FVisibility := TLogVisibility.Create(Self);
+  FFilter := TLogFilter.Create(Self);
 
   // 주의: 구독은 맨 끝이다 — 구독하는 순간 워커 스레드가 HandleLogEntry 를 부를 수 있는데,
   //   FLock·FEntries 를 만들기 전에 구독하면 그 사이에 온 로그가 nil 을 밟는다.
   SubscribeToLog;
 end;
 
-destructor TSCLogViewer.Destroy;
+destructor TLogViewer.Destroy;
 begin
   { 주의: 가장 먼저 내린다 — UnsubscribeFromLog 는 <b>새</b> 콜백만 막고, 이미 메인 큐에
     들어간 것은 못 막는다. 그것들이 실행될 때 이 표식을 보고 물러난다. }
@@ -1057,7 +1057,7 @@ end;
 
 { --- 공개 메서드 (알파벳순) --- }
 
-procedure TSCLogViewer.BeginUpdate;
+procedure TLogViewer.BeginUpdate;
 begin
   FLock.Enter;
   try
@@ -1067,7 +1067,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.Clear;
+procedure TLogViewer.Clear;
 var
   I: Integer;
 begin
@@ -1105,7 +1105,7 @@ begin
 end;
 
 
-procedure TSCLogViewer.ClearAllBookmarks;
+procedure TLogViewer.ClearAllBookmarks;
 var
   I: Integer;
 begin
@@ -1120,7 +1120,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCLogViewer.CopyAll;
+procedure TLogViewer.CopyAll;
 var
   LSB: TStringBuilder;
   I, LIdx: Integer;
@@ -1147,7 +1147,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.CopySelected;
+procedure TLogViewer.CopySelected;
 var
   LSB: TStringBuilder;
   I, LIdx, LStart, LEnd: Integer;
@@ -1185,7 +1185,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.EndUpdate;
+procedure TLogViewer.EndUpdate;
 begin
   FLock.Enter;
   try
@@ -1216,7 +1216,7 @@ begin
   end;
 end;
 
-function TSCLogViewer.FindNext(const AText: string): Boolean;
+function TLogViewer.FindNext(const AText: string): Boolean;
 var
   I, LIdx, LStart: Integer;
   LLower: string;
@@ -1275,7 +1275,7 @@ begin
   Invalidate;
 end;
 
-function TSCLogViewer.FindPrevious(const AText: string): Boolean;
+function TLogViewer.FindPrevious(const AText: string): Boolean;
 var
   I, LIdx, LStart: Integer;
   LLower: string;
@@ -1334,7 +1334,7 @@ begin
   Invalidate;
 end;
 
-function TSCLogViewer.GetEntry(AFilteredIndex: Integer): TLogEntry;
+function TLogViewer.GetEntry(AFilteredIndex: Integer): TLogEntry;
 var
   LIdx: Integer;
 begin
@@ -1357,7 +1357,7 @@ begin
   end;
 end;
 
-function TSCLogViewer.GotoBookmark(ANumber: Integer): Boolean;
+function TLogViewer.GotoBookmark(ANumber: Integer): Boolean;
 begin
   Result := False;
   if (ANumber < 0) or (ANumber > 9) then
@@ -1372,7 +1372,7 @@ begin
   end;
 end;
 
-function TSCLogViewer.GotoNextBookmark: Boolean;
+function TLogViewer.GotoNextBookmark: Boolean;
 var
   I, LCurrent, LBestEntry, LFirstEntry: Integer;
 begin
@@ -1410,7 +1410,7 @@ begin
   end;
 end;
 
-function TSCLogViewer.GotoPrevBookmark: Boolean;
+function TLogViewer.GotoPrevBookmark: Boolean;
 var
   I, LCurrent, LBestEntry, LLastEntry: Integer;
 begin
@@ -1448,7 +1448,7 @@ begin
   end;
 end;
 
-function TSCLogViewer.IsBookmarked(AEntryIndex: Integer): Boolean;
+function TLogViewer.IsBookmarked(AEntryIndex: Integer): Boolean;
 var
   I: Integer;
 begin
@@ -1465,7 +1465,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.Log(const AText: string; ALevel: TLogLevel; const ATag: string);
+procedure TLogViewer.Log(const AText: string; ALevel: TLogLevel; const ATag: string);
 var
   LEntry: TLogEntry;
 begin
@@ -1476,23 +1476,23 @@ begin
   HandleLogEntry(LEntry);
 end;
 
-procedure TSCLogViewer.Log(const AEntry: TLogEntry);
+procedure TLogViewer.Log(const AEntry: TLogEntry);
 begin
   HandleLogEntry(AEntry);
 end;
 
-procedure TSCLogViewer.Log(const AFmt: string; const AArgs: array of const; ALevel: TLogLevel; const ATag: string);
+procedure TLogViewer.Log(const AFmt: string; const AArgs: array of const; ALevel: TLogLevel; const ATag: string);
 begin
   Log(Format(AFmt, AArgs), ALevel, ATag);
 end;
 
-procedure TSCLogViewer.LogThreadSafe(const AText: string; ALevel: TLogLevel; const ATag: string);
+procedure TLogViewer.LogThreadSafe(const AText: string; ALevel: TLogLevel; const ATag: string);
 begin
   { Log 가 이미 어느 스레드에서든 안전하다 — 이 별칭은 옛 이름을 위해 남겨 둔 것뿐이다. }
   Log(AText, ALevel, ATag);
 end;
 
-procedure TSCLogViewer.SubscribeToLog;
+procedure TLogViewer.SubscribeToLog;
 begin
   { 주의: 디자인 타임(폼 디자이너)에는 구독하지 않는다 — 그때 이 컨트롤은 IDE 프로세스 안에 있어, 전역 로거에 오는
     IDE·확장(Expert·MCP)의 로그가 디자이너 화면에 쌓인다. 실행할 때만 보인다. }
@@ -1508,7 +1508,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.UnsubscribeFromLog;
+procedure TLogViewer.UnsubscribeFromLog;
 begin
   if FSubscribed then
   begin
@@ -1517,7 +1517,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.LoadFromFile(const AFileName: string);
+procedure TLogViewer.LoadFromFile(const AFileName: string);
 var
   LStream: TFileStream;
 begin
@@ -1529,7 +1529,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.LoadFromStream(AStream: TStream);
+procedure TLogViewer.LoadFromStream(AStream: TStream);
 var
   LReader: TStreamReader;
   LLine, LTimeStr, LLevelStr, LTag: string;
@@ -1640,7 +1640,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.SaveToFile(const AFileName: string);
+procedure TLogViewer.SaveToFile(const AFileName: string);
 var
   LStream: TFileStream;
 begin
@@ -1652,7 +1652,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.SaveToStream(AStream: TStream);
+procedure TLogViewer.SaveToStream(AStream: TStream);
 var
   LWriter: TStreamWriter;
   I, LIdx: Integer;
@@ -1687,7 +1687,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.ToggleBookmark(ANumber: Integer);
+procedure TLogViewer.ToggleBookmark(ANumber: Integer);
 var
   LEntryIdx: Integer;
 begin
@@ -1714,7 +1714,7 @@ end;
 
 { --- Private 메서드 --- }
 
-procedure TSCLogViewer.DoAfterCreateWnd;
+procedure TLogViewer.DoAfterCreateWnd;
 begin
   inherited;
 
@@ -1722,7 +1722,7 @@ begin
   CalcMetrics;
 end;
 
-procedure TSCLogViewer.MetricsChanged;
+procedure TLogViewer.MetricsChanged;
 begin
   // 주의: 행 높이·글자 폭이 글꼴에서 나오므로 다시 재지 않으면 옛 값으로 그린다.
   CalcMetrics;
@@ -1730,12 +1730,12 @@ begin
   inherited;
 end;
 
-procedure TSCLogViewer.CalcMetrics;
+procedure TLogViewer.CalcMetrics;
 begin
   { 렌더(DrawRow/헤더, Font.Name·Font.Size 사용)와 동일한 D2D(DirectWrite) 엔진으로
     컬럼 폭·행 높이를 측정한다. GDI 측정은 한글 폭을 좁게, 라인 높이를 작게 재어
     컬럼 경계에서 텍스트가 넘치거나 잘리는 문제가 있었다. }
-  var LD2D := TSCD2DCanvas.Create;
+  var LD2D := TD2DCanvas.Create;
   LD2D.PPI := CurrentPPI;   { 주의: 재는 배율과 그리는 배율을 맞춘다 — 갈리면 상자가 글자보다 작게 잡힌다 }
   try
     LD2D.SetFont(Font.Name, Font.Size);
@@ -1824,7 +1824,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.ApplyLanguage;
+procedure TLogViewer.ApplyLanguage;
 begin
   { 팝업 메뉴 재생성 (언어 변경 반영) }
   FreeAndNil(FPopup);
@@ -1834,25 +1834,25 @@ end;
 
 // FSegCache 는 메인 스레드에서만 접근한다(Paint 의 GetSegments 와 경합 방지).
 // 워커 스레드에서 무효화가 필요하면 TSCAsync.Post 로 메인 스레드에 위임할 것.
-procedure TSCLogViewer.ClearSegCache;
+procedure TLogViewer.ClearSegCache;
 begin
   FSegCache.Clear;
 end;
 
-function TSCLogViewer.GetHighlightRules: TSCLogHighlightRules;
+function TLogViewer.GetHighlightRules: TLogHighlightRules;
 begin
   Result := FHighlighter.Rules;
 end;
 
-procedure TSCLogViewer.SetHighlightRules(AValue: TSCLogHighlightRules);
+procedure TLogViewer.SetHighlightRules(AValue: TLogHighlightRules);
 begin
   FHighlighter.Rules.Assign(AValue);
 end;
 
-function TSCLogViewer.IsHighlightRulesStored: Boolean;
+function TLogViewer.IsHighlightRulesStored: Boolean;
 begin
   { 생성자와 같은 기본 규칙을 따로 만들어 견준다 — 하나라도 다르면 쓴다. }
-  var LDefault := TSCLogHighlighter.Create(nil);
+  var LDefault := TLogHighlighter.Create(nil);
   try
     LDefault.AddDefaultRules(IsDarkTheme);
     var LRules := FHighlighter.Rules;
@@ -1879,18 +1879,18 @@ begin
   end;
 end;
 
-function TSCLogViewer.IsTimestampFormatStored: Boolean;
+function TLogViewer.IsTimestampFormatStored: Boolean;
 begin
   Result := FTimestampFormat <> 'hh:nn:ss.zzz';
 end;
 
-function TSCLogViewer.IsFontStored: Boolean;
+function TLogViewer.IsFontStored: Boolean;
 begin
   Result := not (SameText(Font.Name, SLang('system.font.mono')) and (Font.Size = 10) and (Font.Style = [])
     and (Font.Charset = DEFAULT_CHARSET) and (Font.Pitch = TFontPitch.fpDefault));
 end;
 
-procedure TSCLogViewer.DefineProperties(AFiler: TFiler);
+procedure TLogViewer.DefineProperties(AFiler: TFiler);
 begin
   inherited;
 
@@ -1898,7 +1898,7 @@ begin
     FHighlighter.Rules.Count = 0);
 end;
 
-procedure TSCLogViewer.ReadNoHighlightRules(AReader: TReader);
+procedure TLogViewer.ReadNoHighlightRules(AReader: TReader);
 begin
   if AReader.ReadBoolean then
   begin
@@ -1906,12 +1906,12 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.WriteNoHighlightRules(AWriter: TWriter);
+procedure TLogViewer.WriteNoHighlightRules(AWriter: TWriter);
 begin
   AWriter.WriteBoolean(True);
 end;
 
-function TSCLogViewer.GetSegments(const AText: string): TArray<TSCLogSegment>;
+function TLogViewer.GetSegments(const AText: string): TArray<TLogSegment>;
 begin
   if not FSegCache.TryGetValue(AText, Result) then
   begin
@@ -1920,13 +1920,13 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.HighlighterChanged(Sender: TObject);
+procedure TLogViewer.HighlighterChanged(Sender: TObject);
 begin
   ClearSegCache;
   Invalidate;
 end;
 
-procedure TSCLogViewer.SetSyntaxHighlight(AValue: Boolean);
+procedure TLogViewer.SetSyntaxHighlight(AValue: Boolean);
 begin
   if FSyntaxHighlight = AValue then
   begin
@@ -1938,7 +1938,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCLogViewer.CreateContextMenu;
+procedure TLogViewer.CreateContextMenu;
 const
   TagCopy  = 1;
   TagClear = 2;
@@ -1952,7 +1952,7 @@ begin
   FPopup.OnPopup := OnPopupMenuPopup;
 end;
 
-procedure TSCLogViewer.OnPopupMenuPopup(Sender: TObject);
+procedure TLogViewer.OnPopupMenuPopup(Sender: TObject);
 var
   LHasSelection, LHasEntries: Boolean;
   LMousePt: TPoint;
@@ -1988,7 +1988,7 @@ begin
   end;
 end;
 
-function TSCLogViewer.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
+function TLogViewer.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
 var
   LDelta: Integer;
 begin
@@ -2047,7 +2047,7 @@ begin
 end;
 
 
-procedure TSCLogViewer.DoScrollTimer(Sender: TObject);
+procedure TLogViewer.DoScrollTimer(Sender: TObject);
 var
   LDir: Integer;
 begin
@@ -2085,13 +2085,13 @@ begin
   Invalidate;
 end;
 
-procedure TSCLogViewer.DoUIUpdate;
+procedure TLogViewer.DoUIUpdate;
 begin
   Invalidate;
 end;
 
 
-function TSCLogViewer.EntryMatchesFilter(const AEntry: TLogEntry): Boolean;
+function TLogViewer.EntryMatchesFilter(const AEntry: TLogEntry): Boolean;
 begin
   if not (AEntry.Level in FFilterLevels) then
     Exit(False);
@@ -2108,7 +2108,7 @@ begin
   Result := True;
 end;
 
-procedure TSCLogViewer.FlushPending;
+procedure TLogViewer.FlushPending;
 begin
   var LUIUpdate: Boolean;
   var LEntries: TArray<TLogEntry>;
@@ -2147,7 +2147,7 @@ begin
   end;
 end;
 
-function TSCLogViewer.FormatEntry(const AEntry: TLogEntry): string;
+function TLogViewer.FormatEntry(const AEntry: TLogEntry): string;
 begin
 Result := BuildString(
   procedure(LSB: TStringBuilder)
@@ -2164,7 +2164,7 @@ Result := BuildString(
     LSB.Append(AEntry.Text);
   end);
 end;
-function TSCLogViewer.GetBookmarkNumber(AEntryIndex: Integer): Integer;
+function TLogViewer.GetBookmarkNumber(AEntryIndex: Integer): Integer;
 var
   I: Integer;
 begin
@@ -2177,7 +2177,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.HandleLogEntry(const AEntry: TLogEntry);
+procedure TLogViewer.HandleLogEntry(const AEntry: TLogEntry);
 var
   LNeedUIUpdate: Boolean;
 begin
@@ -2274,7 +2274,7 @@ begin
   end;
 end;
 
-function TSCLogViewer.GetEntryCount: Integer;
+function TLogViewer.GetEntryCount: Integer;
 begin
   FLock.Enter;
   try
@@ -2284,7 +2284,7 @@ begin
   end;
 end;
 
-function TSCLogViewer.GetFilteredCount: Integer;
+function TLogViewer.GetFilteredCount: Integer;
 begin
   FLock.Enter;
   try
@@ -2294,7 +2294,7 @@ begin
   end;
 end;
 
-function TSCLogViewer.IndexAtY(AY: Integer): Integer;
+function TLogViewer.IndexAtY(AY: Integer): Integer;
 begin
   FLock.Enter;
   try
@@ -2312,7 +2312,7 @@ begin
   end;
 end;
 
-function TSCLogViewer.LinkAt(AIndex, AX: Integer; out AText, AData: string): Boolean;
+function TLogViewer.LinkAt(AIndex, AX: Integer; out AText, AData: string): Boolean;
 begin
   Result := False;
   AText := '';
@@ -2330,7 +2330,7 @@ begin
   end;
 
   var LEntry := FEntries[FFilteredIndices[MapIndex(AIndex)]];
-  var LD2D := TSCD2DCanvas.Create;
+  var LD2D := TD2DCanvas.Create;
   LD2D.PPI := CurrentPPI;   { 주의: 재는 배율과 그리는 배율을 맞춘다 — 갈리면 상자가 글자보다 작게 잡힌다 }
   try
     { 페인트와 <b>같은 폰트 설정</b>으로 재야 폭이 일치한다(본문은 0.9배). }
@@ -2357,7 +2357,7 @@ begin
   end;
 end;
 
-function TSCLogViewer.JumpToEntryIndex(AEntryIndex: Integer): Boolean;
+function TLogViewer.JumpToEntryIndex(AEntryIndex: Integer): Boolean;
 var
   I: Integer;
 begin
@@ -2377,7 +2377,7 @@ begin
   end;
 end;
 
-function TSCLogViewer.MapIndex(AVisualIdx: Integer): Integer;
+function TLogViewer.MapIndex(AVisualIdx: Integer): Integer;
 begin
   // 호출자가 Lock을 관리함
   if FNewestFirst then
@@ -2386,7 +2386,7 @@ begin
     Result := AVisualIdx;
 end;
 
-procedure TSCLogViewer.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TLogViewer.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   case AKey of
   Ord('0')..Ord('9'):
@@ -2541,7 +2541,7 @@ begin
   inherited;
 end;
 
-procedure TSCLogViewer.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TLogViewer.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 var
   LIdx: Integer;
   LThumbRect: TRect;
@@ -2641,7 +2641,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.SetHotIndex(AValue: Integer);
+procedure TLogViewer.SetHotIndex(AValue: Integer);
 begin
   if FHotIndex <> AValue then
   begin
@@ -2650,7 +2650,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.CMMouseLeave(var AMsg: TMessage);
+procedure TLogViewer.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -2658,7 +2658,7 @@ begin
   SetHotIndex(-1);
 end;
 
-procedure TSCLogViewer.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TLogViewer.MouseMove(AShift: TShiftState; AX, AY: Integer);
 var
   LIdx: Integer;
   LNewTop, LMaxIdx, LCount: Integer;
@@ -2737,7 +2737,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TLogViewer.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2760,17 +2760,17 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TLogViewer.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   CalcMetrics;
 
   PaintD2D;
 end;
 
-procedure TSCLogViewer.PaintD2D;
+procedure TLogViewer.PaintD2D;
 var
   I, LY, LFilteredIdx: Integer;
-  LD: TSCD2DCanvas;
+  LD: TD2DCanvas;
 begin
   LD := D2D;
   LD.SetFont(Font.Name, Font.Size);
@@ -2902,7 +2902,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.PaintLineD2D(AD2D: TSCD2DCanvas; AFilteredIdx, AY: Integer);
+procedure TLogViewer.PaintLineD2D(AD2D: TD2DCanvas; AFilteredIdx, AY: Integer);
 var
   LEntryIdx: Integer;
   LEntry: TLogEntry;
@@ -3115,7 +3115,7 @@ begin
   AD2D.SetFont(Font.Name, Font.Size, False, False);
 end;
 
-procedure TSCLogViewer.PaintScrollBarD2D(AD2D: TSCD2DCanvas);
+procedure TLogViewer.PaintScrollBarD2D(AD2D: TD2DCanvas);
 var
   LSbLeft, LTrackH, LCount, I, LIdx, LY, LFilteredIdx: Integer;
   LEntry: TLogEntry;
@@ -3178,7 +3178,7 @@ begin
     레벨/북마크 마커는 위에서 트랙에 이미 그렸으므로 그 위에 얹힌다. }
   if LCount > FVisibleCount then
   begin
-    var LState := Default(TSCScrollBarState);
+    var LState := Default(TScrollBarState);
     LState.Orientation := sboVertical;
     LState.Bounds      := Rect(LSbLeft, 0, ClientWidth, LTrackH);
     LState.ContentSize := LCount;
@@ -3191,11 +3191,11 @@ begin
     LState.HotArrow    := sbpNone;
     LState.ShowArrows  := True;
 
-    TSCScrollBarRenderer.Paint(AD2D, LState);
+    TScrollBarRenderer.Paint(AD2D, LState);
   end;
 end;
 
-procedure TSCLogViewer.PaintBookmarkBadgeD2D(AD2D: TSCD2DCanvas; AX, AY, ANumber: Integer);
+procedure TLogViewer.PaintBookmarkBadgeD2D(AD2D: TD2DCanvas; AX, AY, ANumber: Integer);
 var
   LW, LH, LMidX: Integer;
   LFillColor: TColor;
@@ -3239,7 +3239,7 @@ begin
 end;
 
 
-procedure TSCLogViewer.PruneEntries;
+procedure TLogViewer.PruneEntries;
 var
   LRemoveCount, I: Integer;
 begin
@@ -3333,7 +3333,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.RebuildFilter;
+procedure TLogViewer.RebuildFilter;
 var
   I: Integer;
 begin
@@ -3352,14 +3352,14 @@ begin
   FSearchIndex := -1;
 end;
 
-procedure TSCLogViewer.Resize;
+procedure TLogViewer.Resize;
 begin
   inherited;
   CalcMetrics;
   Invalidate;
 end;
 
-procedure TSCLogViewer.ScrollToBottom;
+procedure TLogViewer.ScrollToBottom;
 begin
   // 호출자가 Lock을 관리함
   if FNewestFirst then
@@ -3372,7 +3372,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.SetAutoScroll(AValue: Boolean);
+procedure TLogViewer.SetAutoScroll(AValue: Boolean);
 begin
   if FAutoScroll <> AValue then
   begin
@@ -3390,7 +3390,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.SetFilterLevels(AValue: TLogLevels);
+procedure TLogViewer.SetFilterLevels(AValue: TLogLevels);
 begin
   if FFilterLevels <> AValue then
   begin
@@ -3407,7 +3407,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.SetFilterTag(const AValue: string);
+procedure TLogViewer.SetFilterTag(const AValue: string);
 begin
   if FFilterTag <> AValue then
   begin
@@ -3425,7 +3425,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.SetFilterText(const AValue: string);
+procedure TLogViewer.SetFilterText(const AValue: string);
 begin
   if FFilterText <> AValue then
   begin
@@ -3443,14 +3443,14 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.SetMaxEntries(AValue: Integer);
+procedure TLogViewer.SetMaxEntries(AValue: Integer);
 begin
   if AValue < 0 then
     AValue := 0;
   FMaxEntries := AValue;
 end;
 
-procedure TSCLogViewer.SetNewestFirst(AValue: Boolean);
+procedure TLogViewer.SetNewestFirst(AValue: Boolean);
 begin
   if FNewestFirst <> AValue then
   begin
@@ -3471,7 +3471,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.SetShowHeader(AValue: Boolean);
+procedure TLogViewer.SetShowHeader(AValue: Boolean);
 begin
   if FShowHeader <> AValue then
   begin
@@ -3481,7 +3481,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.SetShowLevel(AValue: Boolean);
+procedure TLogViewer.SetShowLevel(AValue: Boolean);
 begin
   if FShowLevel <> AValue then
   begin
@@ -3490,7 +3490,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.SetShowLineNumbers(AValue: Boolean);
+procedure TLogViewer.SetShowLineNumbers(AValue: Boolean);
 begin
   if FShowLineNumbers <> AValue then
   begin
@@ -3499,7 +3499,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.SetShowTag(AValue: Boolean);
+procedure TLogViewer.SetShowTag(AValue: Boolean);
 begin
   if FShowTag <> AValue then
   begin
@@ -3508,7 +3508,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.SetShowTimestamp(AValue: Boolean);
+procedure TLogViewer.SetShowTimestamp(AValue: Boolean);
 begin
   if FShowTimestamp <> AValue then
   begin
@@ -3517,16 +3517,16 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.ScrollHintHide;
+procedure TLogViewer.ScrollHintHide;
 begin
   if (FScrollHintWnd <> nil) and FScrollHintWnd.HandleAllocated then
     ShowWindow(FScrollHintWnd.Handle, SW_HIDE);
 end;
 
-procedure TSCLogViewer.ScrollHintShow(AFilteredIdx: Integer);
+procedure TLogViewer.ScrollHintShow(AFilteredIdx: Integer);
 var
   LEntry: TLogEntry;
-  LHint: TSCLogViewerHintWindow;
+  LHint: TLogViewerHintWindow;
   LText: string;
   LRect: TRect;
   LScreenPt: TPoint;
@@ -3565,13 +3565,13 @@ begin
   LEntry := FEntries[FFilteredIndices[LFoundIdx]];
 
   if FScrollHintWnd = nil then
-    FScrollHintWnd := TSCLogViewerHintWindow.Create(Self);
+    FScrollHintWnd := TLogViewerHintWindow.Create(Self);
 
   FScrollHintWnd.Color := Theme('tab.bar');
   FScrollHintWnd.Font.Name := SLang('system.font');
   FScrollHintWnd.Font.Size := 9;
 
-  LHint := TSCLogViewerHintWindow(FScrollHintWnd);
+  LHint := TLogViewerHintWindow(FScrollHintWnd);
   LHint.FFontColor := Theme('text');
   LHint.FBorderColor := Theme('border');
   LHint.SetContent(
@@ -3592,7 +3592,7 @@ begin
   FScrollHintWnd.ActivateHint(LRect, LText);
 end;
 
-procedure TSCLogViewer.SetScrollTrackLevels(AValue: TLogLevels);
+procedure TLogViewer.SetScrollTrackLevels(AValue: TLogLevels);
 begin
   if FScrollTrackLevels <> AValue then
   begin
@@ -3601,7 +3601,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.ThemeChanged;
+procedure TLogViewer.ThemeChanged;
 begin
   Color := Theme('bg');
   Font.Color := Theme('text');
@@ -3617,7 +3617,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCLogViewer.SetHideSelection(AValue: Boolean);
+procedure TLogViewer.SetHideSelection(AValue: Boolean);
 begin
   if FHideSelection <> AValue then
   begin
@@ -3626,7 +3626,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.SetTimestampFormat(const AValue: string);
+procedure TLogViewer.SetTimestampFormat(const AValue: string);
 begin
   if FTimestampFormat <> AValue then
   begin
@@ -3635,7 +3635,7 @@ begin
   end;
 end;
 
-procedure TSCLogViewer.SetTopIndex(AValue: Integer);
+procedure TLogViewer.SetTopIndex(AValue: Integer);
 var
   LMax: Integer;
 begin
@@ -3654,7 +3654,7 @@ begin
   end;
 end;
 
-function TSCLogViewer.ScrollBarHitLeft: Integer;
+function TLogViewer.ScrollBarHitLeft: Integer;
 begin
   Result := ScrollBarLeft;
 
@@ -3662,17 +3662,17 @@ begin
     넓어진 쪽으로 옮기는 순간 접히지 않고, 거기서 누른 클릭이 행 선택으로 새지 않는다. }
   if FScrollHover or FScrollDragging then
   begin
-    Result := ClientWidth - TSCScrollBarRenderer.ExpandedThickness(CurrentPPI);
+    Result := ClientWidth - TScrollBarRenderer.ExpandedThickness(CurrentPPI);
   end;
 end;
 
-function TSCLogViewer.ScrollBarLeft: Integer;
+function TLogViewer.ScrollBarLeft: Integer;
 begin
   // 주의: 공용 렌더러가 PPI 로 올린 폭으로 그리므로 판정도 같은 폭이어야 한다.
-  Result := ClientWidth - TSCScrollBarRenderer.BarThickness(CurrentPPI);
+  Result := ClientWidth - TScrollBarRenderer.BarThickness(CurrentPPI);
 end;
 
-function TSCLogViewer.ScrollBarThumbRect: TRect;
+function TLogViewer.ScrollBarThumbRect: TRect;
 var
   LTrackH, LThumbH, LThumbY, LCount, LMaxIdx: Integer;
 begin
@@ -3698,22 +3698,22 @@ begin
   Result := Rect(ScrollBarLeft, LThumbY, ClientWidth, LThumbY + LThumbH);
 end;
 
-procedure TSCLogViewer.WMContextMenu(var AMsg: TWMContextMenu);
+procedure TLogViewer.WMContextMenu(var AMsg: TWMContextMenu);
 begin
   FPopup.Popup(AMsg.XPos, AMsg.YPos);
 end;
 
-procedure TSCLogViewer.WMGetDlgCode(var AMsg: TWMGetDlgCode);
+procedure TLogViewer.WMGetDlgCode(var AMsg: TWMGetDlgCode);
 begin
   AMsg.Result := DLGC_WANTARROWS or DLGC_WANTCHARS;
 end;
 
-function TSCLogViewer.UIARole: TSCUIARole;
+function TLogViewer.UIARole: TSCUIARole;
 begin
   Result := urText;
 end;
 
-function TSCLogViewer.UIAName: string;
+function TLogViewer.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -3730,7 +3730,7 @@ end;
 ///   그 비용을 다시 치른다. 화면 밖 로그는 Scroll 패턴(<c>upScroll</c>)이나
 ///   <see cref="TopIndex"/> 로 이동해 읽는다. 전체 덤프가 필요하면 기존 복사/내보내기 API 를 쓴다.
 /// </remarks>
-function TSCLogViewer.UIAValue: string;
+function TLogViewer.UIAValue: string;
 begin
   Result := '';
 
@@ -3755,156 +3755,156 @@ begin
   end;
 end;
 
-function TSCLogViewer.UIAPatterns: TSCUIAPatterns;
+function TLogViewer.UIAPatterns: TSCUIAPatterns;
 begin
-  // upScroll 은 광고하지 않는다 — TSCLogViewer 는 TSCCustomControl 파생이라 TSCScrollControl 의
+  // upScroll 은 광고하지 않는다 — TLogViewer 는 TSCCustomControl 파생이라 TScrollControl 의
   // 공통 Scroll 구현(ISCAccessibleScroll)을 상속받지 않는다. 행 단위 자체 스크롤(TopIndex)이라
   // 픽셀 모델과 맞지 않아 따로 구현해야 하며, 지금은 가시 영역 판독(upValue)까지만 지원한다.
   Result := [upValue];
 end;
 
-function TSCLogViewer.UIAEnabled: Boolean;
+function TLogViewer.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCLogViewer.UIAInvoke;
+procedure TLogViewer.UIAInvoke;
 begin
   // Invoke 패턴 미지원(no-op).
 end;
 
-function TSCLogViewer.UIAToggleState: TSCUIAToggle;
+function TLogViewer.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCLogViewer.UIAToggle;
+procedure TLogViewer.UIAToggle;
 begin
   // Toggle 패턴 미지원(no-op).
 end;
 
-function TSCLogViewer.UIAReadOnly: Boolean;
+function TLogViewer.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCLogViewer.UIASetValue(const AValue: string);
+procedure TLogViewer.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원(no-op).
 end;
 
-function TSCLogViewer.UIAElements: TSCUIAElements;
+function TLogViewer.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCLogViewer.UIAElementInvoke(const AId: Integer);
+procedure TLogViewer.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCLogViewer.UIAElementSelect(const AId: Integer);
+procedure TLogViewer.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCLogViewer.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TLogViewer.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCLogViewer.UIASelected: Boolean;
+function TLogViewer.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCLogViewer.UIASelectSelf;
+procedure TLogViewer.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCLogViewer.UIAElementToggle(const AId: Integer);
+procedure TLogViewer.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCLogViewer.UIARange: TSCUIARange;
+function TLogViewer.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCLogViewer.UIARangeSetValue(const AValue: Double);
+procedure TLogViewer.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCLogViewer.UIAExpanded: Boolean;
+function TLogViewer.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCLogViewer.UIAExpandSelf(const AExpand: Boolean);
+procedure TLogViewer.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCLogViewer (ISCEditTarget)'}
-function TSCLogViewer.CanCut: Boolean;
+{$REGION 'TLogViewer (ISCEditTarget)'}
+function TLogViewer.CanCut: Boolean;
 begin
   Result := False;
 end;
 
-function TSCLogViewer.CanCopy: Boolean;
+function TLogViewer.CanCopy: Boolean;
 begin
   Result := EntryCount > 0;
 end;
 
-function TSCLogViewer.CanPaste: Boolean;
+function TLogViewer.CanPaste: Boolean;
 begin
   Result := False;
 end;
 
-function TSCLogViewer.CanDelete: Boolean;
+function TLogViewer.CanDelete: Boolean;
 begin
   Result := False;
 end;
 
-function TSCLogViewer.CanSelectAll: Boolean;
+function TLogViewer.CanSelectAll: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCLogViewer.EditCut;
+procedure TLogViewer.EditCut;
 begin
 end;
 
-procedure TSCLogViewer.EditCopy;
+procedure TLogViewer.EditCopy;
 begin
   CopySelected;
 end;
 
-procedure TSCLogViewer.EditPaste;
+procedure TLogViewer.EditPaste;
 begin
 end;
 
-procedure TSCLogViewer.EditDelete;
+procedure TLogViewer.EditDelete;
 begin
 end;
 
-procedure TSCLogViewer.EditSelectAll;
+procedure TLogViewer.EditSelectAll;
 begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCLogViewer (ISCContentTarget)'}
-function TSCLogViewer.CanContent(ACommand: TSCContentCommand): Boolean;
+{$REGION 'TLogViewer (ISCContentTarget)'}
+function TLogViewer.CanContent(ACommand: TContentCommand): Boolean;
 begin
   Result := (ACommand = ccClear) and (EntryCount > 0);
 end;
 
-procedure TSCLogViewer.ExecuteContent(ACommand: TSCContentCommand);
+procedure TLogViewer.ExecuteContent(ACommand: TContentCommand);
 begin
   if ACommand = ccClear then
   begin

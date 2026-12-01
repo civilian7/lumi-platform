@@ -1,4 +1,4 @@
-# 이 파일은 gen-resstrings.ps1 이 새 키를 추가/정리합니다. 값(번역문)은 사람이 채웁니다.
+﻿# 이 파일은 gen-resstrings.ps1 이 새 키를 추가/정리합니다. 값(번역문)은 사람이 채웁니다.
 # 빈 값 또는 키 자체가 없으면 SRes 가 한국어 원문으로 폴백합니다(부분 번역도 정상 동작).
 @lang=English
 
@@ -744,7 +744,7 @@ SCD2DBitmap.SPngWriteFailed=PNG write failed: %s
 SCD2DBitmap.SWicBitmapCreateFailed=WIC bitmap creation failed (%d×%d)
 SCD2DBitmap.SWicFactoryCreateFailed=WIC factory creation failed — cannot create bitmap canvas
 SCD2DHwnd.SD2DHwndCreateRenderTargetFailed=HWND render target creation failed — further drawing is ignored
-SCD2DHwnd.SD2DHwndForeignDcIgnored=A DC from another surface was passed to the window render target canvas — not drawing (use TSCD2DBitmapCanvas)
+SCD2DHwnd.SD2DHwndForeignDcIgnored=A DC from another surface was passed to the window render target canvas — not drawing (use TD2DBitmapCanvas)
 SCDash.Dashboard.SDashboardAddTileHostOnly=AddTile can only be used on a TileGrid host
 SCDash.Dashboard.SDashboardSetHostFirst=SetHost must be called first
 SCDash.Host.StaticDock.SDockLayoutUnknownColSize=Unknown column size notation: %s
@@ -929,7 +929,7 @@ SCFontDialog.SFontDialogPreviewText=AaBbYyZz The quick brown fox jumps over the 
 SCForm.SFormAccMoreItemsFormat= and %d more
 SCForm.SFormAccValueEmpty=Empty
 SCForm.SFormAccValueNo=No
-SCForm.SFormCaptionButtonsUnsupportedFormat=TSCForm(%s) uses the OS caption and cannot show CaptionButtons — use TSCFramelessForm/TSCMainForm as the ancestor.
+SCForm.SFormCaptionButtonsUnsupportedFormat=TSCForm(%s) uses the OS caption and cannot show CaptionButtons — use TFramelessForm/TMainForm as the ancestor.
 SCFormat.SFormatStrIndexOutOfRange=Str: index {%d} is out of argument range (0..%d).
 SCFormContainer.SClassNameEmpty=Class name is empty.
 SCFormContainer.SClassNotRegistered=Class is not registered: %s\nAdd RegisterClass(%s) to that unit's initialization section.
@@ -1784,7 +1784,7 @@ SCGit.Types.SGitKindTimeout=The time limit was exceeded.
 SCGlobal.SGlobalInstalledMarkerNote=If this file exists, settings are stored in %APPDATA% (installed).
 SCGlobal.SGlobalPortableBlockedBySystemInstall=A program installed in a system folder cannot be made portable.
 SCGlobal.SGlobalPortableMarkerNote=If this file exists, settings are stored in the userdata folder next to the program (portable).
-SCGrid.SGridColorCountMismatch=SC_GRID_COLOR_COUNT differs from the number of TSCGridColors members
+SCGrid.SGridColorCountMismatch=SC_GRID_COLOR_COUNT differs from the number of TGridColors members
 SCGrid.SGridFilterCommitFormat=Filter commit col=%d accept=%s text="%s"
 SCGrid.SGridFilterInputFormat=Filter input col=%d text="%s"
 SCGrid.SGridFilterRebuildFormat=Filter rebuilt — %d conditions, %d rows total, %d passed
@@ -1975,7 +1975,7 @@ SCKiwoom.Realtime.SKiwoomWsRegSendFailed=Kiwoom WS: REG send failed
 SCKiwoom.SKiwoomMarketNotSupportedPrefix=Kiwoom: market 
 SCKiwoom.SKiwoomMarketNotSupportedSuffix= not supported
 SCKiwoom.SKiwoomUnknownTimeframe=Kiwoom: unknown timeframe
-SCLabels.SLabelsHelpKindInternalFormat=TSCHelpLabel(%s): hkInternal must be handled by the app in OnBeforeOpen — target %s
+SCLabels.SLabelsHelpKindInternalFormat=THelpLabel(%s): hkInternal must be handled by the app in OnBeforeOpen — target %s
 SCLicense.Text.SLicenseTextErrorBadSignature=The key is not valid.
 SCLicense.Text.SLicenseTextErrorCorrupt=The key is damaged. Make sure it contains no line breaks or spaces.
 SCLicense.Text.SLicenseTextErrorDefault=Could not register the key.
@@ -3298,7 +3298,7 @@ SCSerial.Input.SSerialInputText9=
 SCSerial.SSerialGetCommStateFailed=GetCommState failed: %d
 SCSerial.SSerialSetCommStateFailed=SetCommState failed: %d
 SCSerial.SSerialSetCommTimeoutsFailed=SetCommTimeouts failed: %d
-SCSettingsModel.SSettingsBuilderSectionRequiredBeforeField=TSCSettingsBuilder: Section() must be called before adding a field
+SCSettingsModel.SSettingsBuilderSectionRequiredBeforeField=TSettingsBuilder: Section() must be called before adding a field
 SCShell.AddOns.Dialog.SAddOnsDialogEmpty=
 SCShell.AddOns.Dialog.SAddOnsDialogNote=
 SCShell.AddOns.Dialog.SAddOnsDialogReload=

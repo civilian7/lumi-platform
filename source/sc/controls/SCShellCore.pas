@@ -25,7 +25,7 @@ type
   ///   바탕화면 루트의 자식만 sikThisPC/sikNetwork 등으로 분류되고,
   ///   일반 파일시스템 폴더·파일은 sikNormal 이다.
   /// </summary>
-  TSCShellItemKind = (
+  TShellItemKind = (
     sikNormal,
     sikThisPC,
     sikNetwork,
@@ -41,7 +41,7 @@ type
   ///   DisplayName·PathName·IsFolder·SysIconIndex·Size·Modified·TypeName 과
   ///   AbsoluteID(절대 PIDL — 이 노드가 소유)를 보유한다.
   /// </summary>
-  TSCShellNode = class
+  TShellNode = class
   private
     FAbsoluteID: PItemIDList;
     FDisplayName: string;
@@ -49,7 +49,7 @@ type
     FModified: TDateTime;
     FPathName: string;
     FSize: Int64;
-    FSpecialKind: TSCShellItemKind;
+    FSpecialKind: TShellItemKind;
     FSysIconIndex: Integer;
     FSysIconResolved: Boolean;
     FTypeName: string;
@@ -64,7 +64,7 @@ type
     /// <summary>폴더 여부.</summary>
     property IsFolder: Boolean read FIsFolder;
     /// <summary>특수 분류(내 PC/네트워크/Linux/휴지통 등). 일반 항목은 sikNormal.</summary>
-    property SpecialKind: TSCShellItemKind read FSpecialKind;
+    property SpecialKind: TShellItemKind read FSpecialKind;
     /// <summary>파일 수정 시각. 폴더이거나 정보 조회 실패 시 0.</summary>
     property Modified: TDateTime read FModified;
     /// <summary>원시 파싱 이름. 파일시스템 항목은 전체 경로("C:\..."), 가상 폴더는 "::{GUID}". ParseDisplayName 으로 재해석 가능.</summary>
@@ -86,10 +86,10 @@ type
 /// <param name="APath">열거할 폴더 경로. 빈 문자열이면 바탕화면 루트를 사용한다.</param>
 /// <param name="AIncludeFiles">True 이면 파일도 포함, False 이면 폴더만 포함.</param>
 /// <returns>
-///   폴더 우선 · 이름순으로 정렬된 TSCShellNode 소유 리스트.
+///   폴더 우선 · 이름순으로 정렬된 TShellNode 소유 리스트.
 ///   호출자가 Free 해야 한다.
 /// </returns>
-function SCEnumShellChildren(const APath: string; AIncludeFiles: Boolean): TObjectList<TSCShellNode>;
+function SCEnumShellChildren(const APath: string; AIncludeFiles: Boolean): TObjectList<TShellNode>;
 
 type
   /// <summary><see cref="SCEnumShellChildrenAsync"/> 의 결과를 받는 콜백. 메인 스레드에서 불린다.</summary>
@@ -97,7 +97,7 @@ type
   ///   주의: <b>리스트를 <c>Free</c> 하지 않는다</b> — 콜백이 끝나면 호출한 쪽이 해제한다.
   ///   노드를 컨트롤로 넘길 거면 동기 판과 똑같이 <c>OwnsObjects := False</c> 로 내리고 옮긴다.
   /// </remarks>
-  TSCShellEnumDoneProc = reference to procedure(AItems: TObjectList<TSCShellNode>);
+  TShellEnumDoneProc = reference to procedure(AItems: TObjectList<TShellNode>);
 
 /// <summary>
 ///   <see cref="SCEnumShellChildren"/> 을 <b>워커 스레드</b>에서 돌리고, 결과를 메인 스레드의
@@ -116,13 +116,13 @@ type
 ///   <c>GetDisplayNameOf</c> 81ms · 형식 이름 79ms · 속성 24ms — 우리 코드는 합쳐서 5ms 미만).
 ///   더 빠르게 만들 길이 없으니 <b>UI 스레드에서 치우는 것</b>이 유일한 처방이다.
 ///   <para>주의: <b>PIDL 과 <c>IShellFolder</c> 는 스레드를 넘지 않는다</b> — 워커가 아파트를 열고,
-///   바인딩·열거·정렬까지 그 안에서 끝낸 뒤 <see cref="TSCShellNode"/> 만 넘긴다(문자열과
+///   바인딩·열거·정렬까지 그 안에서 끝낸 뒤 <see cref="TShellNode"/> 만 넘긴다(문자열과
 ///   PIDL 복사본뿐이라 넘겨도 안전하다).</para>
 ///   <para>주의: 결과 리스트는 콜백이 돌아온 뒤 <b>이 함수가</b> 해제한다. 버려질 때(표식이 내려간
 ///   경우)도 해제하므로 누수가 없다.</para>
 /// </remarks>
 procedure SCEnumShellChildrenAsync(const APath: string; AIncludeFiles: Boolean;
-  const AAlive: ISCAliveToken; const AOnDone: TSCShellEnumDoneProc);
+  const AAlive: ISCAliveToken; const AOnDone: TShellEnumDoneProc);
 
 /// <summary>
 ///   셸 네임스페이스에서 <b>바로 위 부모</b>의 파싱 이름을 돌려줍니다.
@@ -181,7 +181,7 @@ type
   ///   셸 아이콘 D2D 비트맵 캐시. 트리·리스트 컨트롤이 컨트롤별로 보유한다.
   ///   디바이스 로스 시 Invalidate 로 캐시를 비운 뒤 다음 렌더에서 자동 재생성된다.
   /// </summary>
-  TSCShellIconCache = class
+  TShellIconCache = class
 private
   FCache: TDictionary<Int64, ID2D1Bitmap>;
 public
@@ -196,7 +196,7 @@ public
   /// <param name="ASizePx">요청 크기(픽셀). 크기에 맞는 시스템 이미지 리스트(소형 16/대형 32/특대 48/점보 256)를 선택해 고DPI에서도 선명합니다.</param>
   /// <param name="AD2D">비트맵 생성에 사용할 D2D 캔버스.</param>
   /// <returns>D2D 비트맵. 변환 실패 또는 캐시에 nil 저장된 경우 nil.</returns>
-  function IconBitmap(ASysIconIndex, ASizePx: Integer; AD2D: TSCD2DCanvas): ID2D1Bitmap;
+  function IconBitmap(ASysIconIndex, ASizePx: Integer; AD2D: TD2DCanvas): ID2D1Bitmap;
   /// <summary>
   ///   캐시를 전부 비웁니다. D2D 디바이스 로스(렌더타깃 재생성) 후 호출하십시오.
   /// </summary>
@@ -281,20 +281,20 @@ begin
   end;
 end;
 
-{$REGION 'TSCShellIconCache'}
-constructor TSCShellIconCache.Create;
+{$REGION 'TShellIconCache'}
+constructor TShellIconCache.Create;
 begin
   inherited Create;
   FCache := TDictionary<Int64, ID2D1Bitmap>.Create;
 end;
 
-destructor TSCShellIconCache.Destroy;
+destructor TShellIconCache.Destroy;
 begin
   FreeAndNil(FCache);
   inherited Destroy;
 end;
 
-function TSCShellIconCache.IconBitmap(ASysIconIndex, ASizePx: Integer; AD2D: TSCD2DCanvas): ID2D1Bitmap;
+function TShellIconCache.IconBitmap(ASysIconIndex, ASizePx: Integer; AD2D: TD2DCanvas): ID2D1Bitmap;
 begin
   var LKey := (Int64(ASysIconIndex) shl 16) or ASizePx;
 
@@ -317,14 +317,14 @@ begin
   FCache.Add(LKey, Result);
 end;
 
-procedure TSCShellIconCache.Invalidate;
+procedure TShellIconCache.Invalidate;
 begin
   FCache.Clear;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCShellNode'}
-destructor TSCShellNode.Destroy;
+{$REGION 'TShellNode'}
+destructor TShellNode.Destroy;
 begin
   if FAbsoluteID <> nil then
   begin
@@ -335,7 +335,7 @@ begin
   inherited Destroy;
 end;
 
-function TSCShellNode.GetSysIconIndex: Integer;
+function TShellNode.GetSysIconIndex: Integer;
 begin
   if FSysIconResolved then
   begin
@@ -433,7 +433,7 @@ begin
   end;
 end;
 
-procedure FillFileInfo(const ANode: TSCShellNode);
+procedure FillFileInfo(const ANode: TShellNode);
 begin
   ANode.FSize := -1;
 
@@ -519,7 +519,7 @@ begin
 end;
 
 // 가상 항목의 파싱 이름("::{GUID}...")을 보고 특수 분류를 판정한다.
-function ClassifyShellKind(const APathName: string): TSCShellItemKind;
+function ClassifyShellKind(const APathName: string): TShellItemKind;
 begin
   Result := sikNormal;
 
@@ -616,7 +616,7 @@ begin
   end;
 end;
 
-function SCEnumShellChildren(const APath: string; AIncludeFiles: Boolean): TObjectList<TSCShellNode>;
+function SCEnumShellChildren(const APath: string; AIncludeFiles: Boolean): TObjectList<TShellNode>;
 var
   LFolder: TShellFolder;
   LHolder: TShellFolder;
@@ -628,7 +628,7 @@ var
   LFetched: ULONG;
   LFlags: DWORD;
 begin
-  Result := TObjectList<TSCShellNode>.Create(True);
+  Result := TObjectList<TShellNode>.Create(True);
   LFolder := PathToShellFolder(APath);
 
   if LFolder = nil then
@@ -688,7 +688,7 @@ begin
       try
         var LChild := TShellFolder.Create(LHolder, LChildPidl, LFolderSF);
         try
-          var LNode := TSCShellNode.Create;
+          var LNode := TShellNode.Create;
           try
             LNode.FDisplayName  := LChild.DisplayName;
             LNode.FIsFolder     := LChild.IsFolder;
@@ -737,8 +737,8 @@ begin
     LSortSF := LSortDesktop;
   end;
 
-  Result.Sort(TComparer<TSCShellNode>.Construct(
-    function(const A, B: TSCShellNode): Integer
+  Result.Sort(TComparer<TShellNode>.Construct(
+    function(const A, B: TShellNode): Integer
     begin
       if A.IsFolder <> B.IsFolder then
       begin
@@ -760,13 +760,13 @@ begin
 end;
 
 procedure SCEnumShellChildrenAsync(const APath: string; AIncludeFiles: Boolean;
-  const AAlive: ISCAliveToken; const AOnDone: TSCShellEnumDoneProc);
+  const AAlive: ISCAliveToken; const AOnDone: TShellEnumDoneProc);
 var
   { 워커·메인 양쪽 클로저가 캡처한다 — 인라인 변수는 캡처할 수 없다. }
   LPath: string;
   LIncludeFiles: Boolean;
   LAlive: ISCAliveToken;
-  LDone: TSCShellEnumDoneProc;
+  LDone: TShellEnumDoneProc;
 begin
   if not Assigned(AOnDone) then
   begin
@@ -781,7 +781,7 @@ begin
   TSCAsync.Run(
     procedure
     var
-      LItems: TObjectList<TSCShellNode>;
+      LItems: TObjectList<TShellNode>;
     begin
       { 주의: 워커 스레드도 <b>제 아파트를 열어야</b> 셸 COM 을 쓸 수 있다 — 안 열면
         SHGetDesktopFolder 부터 CO_E_NOTINITIALIZED 로 실패해 목록이 통째로 빈다.
@@ -796,7 +796,7 @@ begin
             { 주의: 실패해도 <b>빈 목록으로 완료를 알린다</b> — 알리지 않으면 요청한 컨트롤이
               「적재 중」에 붙박여 다음 요청까지 함께 막힌다. }
             TSCLog.Instance.Error(SRes(@SShellCoreEnumFailedFormat, [LPath, E.ClassName, E.Message]), 'Shell');
-            LItems := TObjectList<TSCShellNode>.Create(True);
+            LItems := TObjectList<TShellNode>.Create(True);
           end;
         end;
       finally

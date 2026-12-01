@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   업무 BPL 을 <b>열기 직전</b>에 최신 버전으로 맞추고 그 경로를 돌려주는 해석기 — <c>TSCFormManager.OnResolvePath</c> 에 꽂는다.
+///   업무 BPL 을 <b>열기 직전</b>에 최신 버전으로 맞추고 그 경로를 돌려주는 해석기 — <c>TFormManager.OnResolvePath</c> 에 꽂는다.
 /// </summary>
 /// <remarks>
 ///   설계: lumiworks docs/design/framework-design.md §4.5(「.bpl 을 열기 직전 업데이트 여부를 확인해서 필요시 다운로드 — 개발자용은 생략」).

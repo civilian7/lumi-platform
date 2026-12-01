@@ -3,7 +3,7 @@
 // TSCGrid 의 셀 인플레이스 편집기 모음.
 // SCGrid.pas 비대화 완화를 위해 분리 — 편집기는 ISCGridInplaceEditor 로만 그리드와 결합하므로
 // 순수 추출이 가능하다(그리드는 구상 타입을 implementation 에서만 생성).
-// 순환 참조: 본 유닛 interface 가 SCGrid(TSCGridColumn/ISCGridInplaceEditor)를 use 하고,
+// 순환 참조: 본 유닛 interface 가 SCGrid(TGridColumn/ISCGridInplaceEditor)를 use 하고,
 // SCGrid 는 implementation 에서 본 유닛을 use 한다(합법적 Delphi 순환).
 
 interface
@@ -24,10 +24,10 @@ uses
 
 type
   /// <summary>셀의 한 줄 텍스트를 입력 마스크로 편집하는 인플레이스 편집기.</summary>
-  TSCGridTextEdit = class(TSCMaskEdit, ISCGridInplaceEditor)
+  TGridTextEdit = class(TMaskEdit, ISCGridInplaceEditor)
   public
     /// <summary>셀에 초기 텍스트를 표시하고 전체 선택한 뒤 포커스를 준다. 지정 마스크가 없는 날짜 열은 텍스트 길이로 마스크를 고른다.</summary>
-    procedure Activate(const ACellRect: TRect; const AContext: TSCInplaceEditContext;
+    procedure Activate(const ACellRect: TRect; const AContext: TInplaceEditContext;
       const AText: string);
     /// <summary>표시와 포커스는 활성화 단계에서 끝나며 별도 후처리 없이 반환한다.</summary>
     procedure PostActivate;
@@ -40,10 +40,10 @@ type
   end;
 
   /// <summary>셀에서 증감 버튼으로 숫자를 조절하는 인플레이스 편집기.</summary>
-  TSCGridSpinInplaceEdit = class(TSCSpinEdit, ISCGridInplaceEditor)
+  TGridSpinInplaceEdit = class(TSpinEdit, ISCGridInplaceEditor)
   public
     /// <summary>열의 범위와 증감 간격을 적용해 숫자 입력란을 표시하고 포커스를 준다. 초기값을 숫자로 읽지 못하면 최솟값을 쓴다.</summary>
-    procedure Activate(const ACellRect: TRect; const AContext: TSCInplaceEditContext;
+    procedure Activate(const ACellRect: TRect; const AContext: TInplaceEditContext;
       const AText: string);
     /// <summary>숫자 설정과 포커스는 활성화 단계에서 끝나며 별도 후처리 없이 반환한다.</summary>
     procedure PostActivate;
@@ -56,13 +56,13 @@ type
   end;
 
   /// <summary>셀에서 목록을 선택하거나 설정에 따라 텍스트를 직접 입력하는 인플레이스 편집기.</summary>
-  TSCGridComboInplaceEdit = class(TSCComboBox, ISCGridInplaceEditor)
+  TGridComboInplaceEdit = class(TComboBox, ISCGridInplaceEditor)
   private
     FSelectionOnly: Boolean;
     procedure SetSelectionOnly(AValue: Boolean);
   public
     /// <summary>룩업 명칭을 우선해 목록을 채우고, 룩업 항목이 없으면 선택 목록을 쓴다. 초기 텍스트를 표시하고 포커스를 준다.</summary>
-    procedure Activate(const ACellRect: TRect; const AContext: TSCInplaceEditContext;
+    procedure Activate(const ACellRect: TRect; const AContext: TInplaceEditContext;
       const AText: string);
     /// <summary>콤보가 포커스를 받은 뒤 드롭다운 목록을 연다.</summary>
     procedure PostActivate;
@@ -84,7 +84,7 @@ type
   end;
 
   /// <summary>셀의 날짜를 달력에서 고를 수 있는 인플레이스 편집기.</summary>
-  TSCGridDateInplaceEdit = class(TSCDateTimePicker, ISCGridInplaceEditor)
+  TGridDateInplaceEdit = class(TDateTimePicker, ISCGridInplaceEditor)
   private
     /// <summary>
     ///   편집 시작 시점의 표시 서식.
@@ -103,7 +103,7 @@ type
     FLocaleTime: TDateTime;
   public
     /// <summary>표시 서식을 보관하고 초기 날짜를 읽어 입력란을 표시한 뒤 포커스를 준다. 날짜를 읽지 못하면 오늘 날짜를 쓴다.</summary>
-    procedure Activate(const ACellRect: TRect; const AContext: TSCInplaceEditContext;
+    procedure Activate(const ACellRect: TRect; const AContext: TInplaceEditContext;
       const AText: string);
     /// <summary>활성화 직후 달력을 자동으로 열지 않는다.</summary>
     procedure PostActivate;
@@ -116,10 +116,10 @@ type
   end;
 
   /// <summary>셀 아래에 펼쳐 여러 줄 텍스트를 편집하는 인플레이스 편집기.</summary>
-  TSCGridMemoInplaceEdit = class(TSCMemo, ISCGridInplaceEditor)
+  TGridMemoInplaceEdit = class(TMemo, ISCGridInplaceEditor)
   public
     /// <summary>초기 텍스트를 넣고 셀 아래 남은 높이에 맞춰 메모를 2~5행 높이로 펼친 뒤 포커스를 준다.</summary>
-    procedure Activate(const ACellRect: TRect; const AContext: TSCInplaceEditContext;
+    procedure Activate(const ACellRect: TRect; const AContext: TInplaceEditContext;
       const AText: string);
     /// <summary>메모 표시와 포커스는 활성화 단계에서 끝나며 별도 후처리 없이 반환한다.</summary>
     procedure PostActivate;
@@ -190,9 +190,9 @@ begin
   end;
 end;
 
-{$REGION 'TSCGridTextEdit'}
-procedure TSCGridTextEdit.Activate(const ACellRect: TRect;
-  const AContext: TSCInplaceEditContext; const AText: string);
+{$REGION 'TGridTextEdit'}
+procedure TGridTextEdit.Activate(const ACellRect: TRect;
+  const AContext: TInplaceEditContext; const AText: string);
 begin
   Font.Assign(TSCCustomControl(Parent).Font);
   BaseFontSize := Font.Size;   // 부모(그리드)가 대입한 폰트를 기준값으로 재씨앗(밀도 오인 방지)
@@ -219,11 +219,11 @@ begin
   SetFocus;
 end;
 
-procedure TSCGridTextEdit.PostActivate;
+procedure TGridTextEdit.PostActivate;
 begin
 end;
 
-function TSCGridTextEdit.GetValue(out AAccepted: Boolean): string;
+function TGridTextEdit.GetValue(out AAccepted: Boolean): string;
 begin
   AAccepted := True;
   Result := Text;
@@ -235,20 +235,20 @@ begin
   end;
 end;
 
-procedure TSCGridTextEdit.Deactivate;
+procedure TGridTextEdit.Deactivate;
 begin
   Visible := False;
 end;
 
-function TSCGridTextEdit.IsModalActive: Boolean;
+function TGridTextEdit.IsModalActive: Boolean;
 begin
   Result := False;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCGridSpinInplaceEdit'}
-procedure TSCGridSpinInplaceEdit.Activate(const ACellRect: TRect;
-  const AContext: TSCInplaceEditContext; const AText: string);
+{$REGION 'TGridSpinInplaceEdit'}
+procedure TGridSpinInplaceEdit.Activate(const ACellRect: TRect;
+  const AContext: TInplaceEditContext; const AText: string);
 begin
   Font.Assign(TSCCustomControl(Parent).Font);
   BaseFontSize := Font.Size;   // 부모(그리드)가 대입한 폰트를 기준값으로 재씨앗(밀도 오인 방지)
@@ -299,29 +299,29 @@ begin
   SetFocus;
 end;
 
-procedure TSCGridSpinInplaceEdit.PostActivate;
+procedure TGridSpinInplaceEdit.PostActivate;
 begin
 end;
 
-function TSCGridSpinInplaceEdit.GetValue(out AAccepted: Boolean): string;
+function TGridSpinInplaceEdit.GetValue(out AAccepted: Boolean): string;
 begin
   AAccepted := True;
   Result := FloatToStr(Value);
 end;
 
-procedure TSCGridSpinInplaceEdit.Deactivate;
+procedure TGridSpinInplaceEdit.Deactivate;
 begin
   Visible := False;
 end;
 
-function TSCGridSpinInplaceEdit.IsModalActive: Boolean;
+function TGridSpinInplaceEdit.IsModalActive: Boolean;
 begin
   Result := False;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCGridComboInplaceEdit'}
-procedure TSCGridComboInplaceEdit.SetSelectionOnly(AValue: Boolean);
+{$REGION 'TGridComboInplaceEdit'}
+procedure TGridComboInplaceEdit.SetSelectionOnly(AValue: Boolean);
 begin
   FSelectionOnly := AValue;
 
@@ -335,8 +335,8 @@ begin
   end;
 end;
 
-procedure TSCGridComboInplaceEdit.Activate(const ACellRect: TRect;
-  const AContext: TSCInplaceEditContext; const AText: string);
+procedure TGridComboInplaceEdit.Activate(const ACellRect: TRect;
+  const AContext: TInplaceEditContext; const AText: string);
 begin
   Font.Assign(TSCCustomControl(Parent).Font);
   BaseFontSize := Font.Size;   // 부모(그리드)가 대입한 폰트를 기준값으로 재씨앗(밀도 오인 방지)
@@ -373,12 +373,12 @@ begin
   SetFocus;
 end;
 
-procedure TSCGridComboInplaceEdit.PostActivate;
+procedure TGridComboInplaceEdit.PostActivate;
 begin
   ShowDropdown;
 end;
 
-function TSCGridComboInplaceEdit.GetValue(out AAccepted: Boolean): string;
+function TGridComboInplaceEdit.GetValue(out AAccepted: Boolean): string;
 begin
   Result := Text;
   AAccepted := True;
@@ -389,22 +389,22 @@ begin
   end;
 end;
 
-procedure TSCGridComboInplaceEdit.Deactivate;
+procedure TGridComboInplaceEdit.Deactivate;
 begin
   CloseDropdown;
   Visible := False;
 end;
 
-function TSCGridComboInplaceEdit.IsModalActive: Boolean;
+function TGridComboInplaceEdit.IsModalActive: Boolean;
 begin
   { 목록이 떠 있는 동안은 포커스도 Enter/Esc 도 목록의 것이다. }
   Result := IsDropdownOpen;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCGridDateInplaceEdit'}
-procedure TSCGridDateInplaceEdit.Activate(const ACellRect: TRect;
-  const AContext: TSCInplaceEditContext; const AText: string);
+{$REGION 'TGridDateInplaceEdit'}
+procedure TGridDateInplaceEdit.Activate(const ACellRect: TRect;
+  const AContext: TInplaceEditContext; const AText: string);
 begin
   FDisplayFormat := AContext.DisplayFormat;
 
@@ -445,11 +445,11 @@ begin
   SetFocus;
 end;
 
-procedure TSCGridDateInplaceEdit.PostActivate;
+procedure TGridDateInplaceEdit.PostActivate;
 begin
 end;
 
-function TSCGridDateInplaceEdit.GetValue(out AAccepted: Boolean): string;
+function TGridDateInplaceEdit.GetValue(out AAccepted: Boolean): string;
 begin
   AAccepted := True;
   if FIsoStored then
@@ -479,20 +479,20 @@ begin
   end;
 end;
 
-procedure TSCGridDateInplaceEdit.Deactivate;
+procedure TGridDateInplaceEdit.Deactivate;
 begin
   Visible := False;
 end;
 
-function TSCGridDateInplaceEdit.IsModalActive: Boolean;
+function TGridDateInplaceEdit.IsModalActive: Boolean;
 begin
   Result := IsDropdownOpen;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCGridMemoInplaceEdit'}
-procedure TSCGridMemoInplaceEdit.Activate(const ACellRect: TRect;
-  const AContext: TSCInplaceEditContext; const AText: string);
+{$REGION 'TGridMemoInplaceEdit'}
+procedure TGridMemoInplaceEdit.Activate(const ACellRect: TRect;
+  const AContext: TInplaceEditContext; const AText: string);
 begin
   Font.Assign(TSCCustomControl(Parent).Font);
   BaseFontSize := Font.Size;   // 부모(그리드)가 대입한 폰트를 기준값으로 재씨앗(밀도 오인 방지)
@@ -510,22 +510,22 @@ begin
   SetFocus;
 end;
 
-procedure TSCGridMemoInplaceEdit.PostActivate;
+procedure TGridMemoInplaceEdit.PostActivate;
 begin
 end;
 
-function TSCGridMemoInplaceEdit.GetValue(out AAccepted: Boolean): string;
+function TGridMemoInplaceEdit.GetValue(out AAccepted: Boolean): string;
 begin
   AAccepted := True;
   Result := Text;
 end;
 
-procedure TSCGridMemoInplaceEdit.Deactivate;
+procedure TGridMemoInplaceEdit.Deactivate;
 begin
   Visible := False;
 end;
 
-function TSCGridMemoInplaceEdit.IsModalActive: Boolean;
+function TGridMemoInplaceEdit.IsModalActive: Boolean;
 begin
   Result := False;
 end;

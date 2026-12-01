@@ -58,7 +58,7 @@ type
   ///   사유가 텍스트로 표시된다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCBarcode = class(TSCCustomControl, ISCAccessible, ISCPrintable)
+  TBarcode = class(TSCCustomControl, ISCAccessible, ISCPrintable)
   private
     FAngle: TSCBarcodeAngle;
     FAztec: TSCBarcodeAztecSettings;
@@ -132,7 +132,7 @@ type
     function  IsLogoSizeStored: Boolean;
     function  IsLogoPaddingStored: Boolean;
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>인코딩 결과를 버리고 다음 그리기 때 다시 인코딩하게 한다.</summary>
     procedure InvalidateGeometry;
   public
@@ -181,7 +181,7 @@ type
     ///   True 면 모듈 폭을 정수로 내림 스냅한다(화면). False 면 연속 배율을 쓴다(인쇄·벡터).
     /// </param>
     /// <returns>그렸으면 True. 인코딩 실패이거나 모듈 폭이 1 미만이면 False.</returns>
-    function  RenderTo(ACanvas: TSCCanvasBase; const ABounds: TRectF;
+    function  RenderTo(ACanvas: TCanvasBase; const ABounds: TRectF;
       ASnapToInteger: Boolean): Boolean;
 
     /// <summary>
@@ -224,9 +224,9 @@ type
 
     // ISCPrintable — 바코드는 언제나 한 장이다.
     /// <summary>인쇄 배치를 계산하고 필요한 페이지 수를 돌려줍니다.</summary>
-    function  PreparePrint(const APage: TSCPrintPageInfo): Integer;
+    function  PreparePrint(const APage: TPrintPageInfo): Integer;
     /// <summary>한 페이지를 그립니다. 반드시 <c>PreparePrint</c> 뒤에 호출됩니다.</summary>
-    procedure PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+    procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 
     // ISCAccessible — 그림이지만 값을 가진다(Data 를 읽어 준다).
     function  UIARole: TSCUIARole;
@@ -435,19 +435,19 @@ const
   SC_MAXICODE_HEX_X: array[0..5] of Single = (0, 1, 1, 0, -1, -1);
   SC_MAXICODE_HEX_Y: array[0..5] of Single = (-1, -0.5, 0.5, 1, 0.5, -0.5);
 
-{$REGION 'TSCBarcode'}
+{$REGION 'TBarcode'}
 
-function TSCBarcode.IsLogoPaddingStored: Boolean;
+function TBarcode.IsLogoPaddingStored: Boolean;
 begin
   Result := Abs(FLogoPadding - 0.02) > 1E-6;
 end;
 
-function TSCBarcode.IsLogoSizeStored: Boolean;
+function TBarcode.IsLogoSizeStored: Boolean;
 begin
   Result := Abs(FLogoSize - 0.22) > 1E-6;
 end;
 
-constructor TSCBarcode.Create(AOwner: TComponent);
+constructor TBarcode.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -492,12 +492,12 @@ begin
   end;
 end;
 
-function TSCBarcode.GetErrorText: string;
+function TBarcode.GetErrorText: string;
 begin
   Result := GetGeometry.ErrorText;
 end;
 
-destructor TSCBarcode.Destroy;
+destructor TBarcode.Destroy;
 begin
   { 주의: 알림을 먼저 끊는다 — 해제 도중 세터가 불려 이미 없는 컨트롤을 다시 그리게 되면
     거기서 나는 예외가 소멸을 중단시킨다. }
@@ -520,52 +520,52 @@ begin
   inherited;
 end;
 
-procedure TSCBarcode.SettingsChanged(ASender: TObject);
+procedure TBarcode.SettingsChanged(ASender: TObject);
 begin
   InvalidateGeometry;
 end;
 
-procedure TSCBarcode.SetQR(const AValue: TSCBarcodeQRSettings);
+procedure TBarcode.SetQR(const AValue: TSCBarcodeQRSettings);
 begin
   FQR.Assign(AValue);
 end;
 
-procedure TSCBarcode.SetPdf417(const AValue: TSCBarcodePdf417Settings);
+procedure TBarcode.SetPdf417(const AValue: TSCBarcodePdf417Settings);
 begin
   FPdf417.Assign(AValue);
 end;
 
-procedure TSCBarcode.SetDataMatrix(const AValue: TSCBarcodeDataMatrixSettings);
+procedure TBarcode.SetDataMatrix(const AValue: TSCBarcodeDataMatrixSettings);
 begin
   FDataMatrix.Assign(AValue);
 end;
 
-procedure TSCBarcode.SetAztec(const AValue: TSCBarcodeAztecSettings);
+procedure TBarcode.SetAztec(const AValue: TSCBarcodeAztecSettings);
 begin
   FAztec.Assign(AValue);
 end;
 
-procedure TSCBarcode.SetMaxiCode(const AValue: TSCBarcodeMaxiCodeSettings);
+procedure TBarcode.SetMaxiCode(const AValue: TSCBarcodeMaxiCodeSettings);
 begin
   FMaxiCode.Assign(AValue);
 end;
 
-procedure TSCBarcode.SetComposite(const AValue: TSCBarcodeCompositeSettings);
+procedure TBarcode.SetComposite(const AValue: TSCBarcodeCompositeSettings);
 begin
   FComposite.Assign(AValue);
 end;
 
-procedure TSCBarcode.SetText(const AValue: TSCBarcodeTextSettings);
+procedure TBarcode.SetText(const AValue: TSCBarcodeTextSettings);
 begin
   FText.Assign(AValue);
 end;
 
-procedure TSCBarcode.LayoutChanged(ASender: TObject);
+procedure TBarcode.LayoutChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCBarcode.SetAngle(const AValue: TSCBarcodeAngle);
+procedure TBarcode.SetAngle(const AValue: TSCBarcodeAngle);
 begin
   if FAngle <> AValue then
   begin
@@ -574,7 +574,7 @@ begin
   end;
 end;
 
-procedure TSCBarcode.SetGS1(const AValue: Boolean);
+procedure TBarcode.SetGS1(const AValue: Boolean);
 begin
   if FGS1 <> AValue then
   begin
@@ -583,7 +583,7 @@ begin
   end;
 end;
 
-procedure TSCBarcode.SetGS1Syntax(const AValue: TSCBarcodeGS1Syntax);
+procedure TBarcode.SetGS1Syntax(const AValue: TSCBarcodeGS1Syntax);
 begin
   if FGS1Syntax <> AValue then
   begin
@@ -595,7 +595,7 @@ begin
   end;
 end;
 
-function TSCBarcode.BuildOptions: TSCBarcodeOptions;
+function TBarcode.BuildOptions: TSCBarcodeOptions;
 begin
   { 주의: 심볼로지 계열에 맞는 설정 객체가 있으면 그것이 Option1~3·Eci 의 원천이다.
     없으면 Options 레코드를 그대로 쓴다 — 그래야 Code128 계열의 Height·BorderWidth
@@ -653,7 +653,7 @@ begin
   Result.OutputOptions := FOptions.OutputOptions;
 end;
 
-function TSCBarcode.GetLogo: TPicture;
+function TBarcode.GetLogo: TPicture;
 begin
   { 프로퍼티 편집기가 접근하는 순간 인스턴스가 필요하므로 지연 생성한다. }
   if not Assigned(FLogo) then
@@ -665,12 +665,12 @@ begin
   Result := FLogo;
 end;
 
-procedure TSCBarcode.SetLogo(const AValue: TPicture);
+procedure TBarcode.SetLogo(const AValue: TPicture);
 begin
   GetLogo.Assign(AValue);
 end;
 
-procedure TSCBarcode.LogoChanged(ASender: TObject);
+procedure TBarcode.LogoChanged(ASender: TObject);
 begin
   FLogoRgbaValid := False;
   { 로고 유무가 오류정정 수준을 바꾸므로 기하도 다시 구워야 한다. }
@@ -678,13 +678,13 @@ begin
   Invalidate;
 end;
 
-function TSCBarcode.HasLogo: Boolean;
+function TBarcode.HasLogo: Boolean;
 begin
   { 주의: Assigned(FLogo) 로는 판별할 수 없다 — Logo 프로퍼티를 읽기만 해도 빈 TPicture 가 생긴다. }
   Result := Assigned(FLogo) and Assigned(FLogo.Graphic) and not FLogo.Graphic.Empty;
 end;
 
-procedure TSCBarcode.SetLogoAutoErrorLevel(const AValue: Boolean);
+procedure TBarcode.SetLogoAutoErrorLevel(const AValue: Boolean);
 begin
   if FLogoAutoErrorLevel <> AValue then
   begin
@@ -694,7 +694,7 @@ begin
   end;
 end;
 
-procedure TSCBarcode.SetLogoSize(const AValue: Single);
+procedure TBarcode.SetLogoSize(const AValue: Single);
 begin
   if not SameValue(FLogoSize, AValue) then
   begin
@@ -703,7 +703,7 @@ begin
   end;
 end;
 
-procedure TSCBarcode.SetLogoPadding(const AValue: Single);
+procedure TBarcode.SetLogoPadding(const AValue: Single);
 begin
   if not SameValue(FLogoPadding, AValue) then
   begin
@@ -736,7 +736,7 @@ begin
           + 0.0722 * Linearize(Byte(LRgb shr 16));
 end;
 
-function TSCBarcode.GetContrastRatio: Single;
+function TBarcode.GetContrastRatio: Single;
 begin
   var LBar := RelativeLuminance(FBarColor);
   var LBack := RelativeLuminance(Color);
@@ -752,12 +752,12 @@ begin
   Result := (LHi + 0.05) / (LLo + 0.05);
 end;
 
-function TSCBarcode.GetContrastTooLow: Boolean;
+function TBarcode.GetContrastTooLow: Boolean;
 begin
   Result := GetContrastRatio < SC_BARCODE_MIN_CONTRAST;
 end;
 
-function TSCBarcode.GetLogoCoverage: Single;
+function TBarcode.GetLogoCoverage: Single;
 begin
   Result := 0;
   if not HasLogo then
@@ -770,13 +770,13 @@ begin
   Result := LSide * LSide;
 end;
 
-function TSCBarcode.GetLogoCoverageExceeded: Boolean;
+function TBarcode.GetLogoCoverageExceeded: Boolean;
 begin
   Result := GetLogoCoverage > SC_BARCODE_LOGO_SAFE_COVERAGE;
 end;
 
 { TPicture 를 DrawPixels 가 받는 RGBA 배열로 옮긴다. 한 번 만들어 두고 로고가 바뀔 때만 다시 만든다. }
-function TSCBarcode.GetLogoRgba: TArray<TSCColor>;
+function TBarcode.GetLogoRgba: TArray<TSCColor>;
 begin
   if FLogoRgbaValid then
   begin
@@ -836,7 +836,7 @@ end;
 
 { 인코딩은 여기 한 곳에서만 일어난다. 화면·인쇄·UIA 가 각자 인코딩하면 같은 데이터로
   서로 다른 결과를 들고 있게 된다. }
-function TSCBarcode.GetGeometry: TSCBarcodeGeometry;
+function TBarcode.GetGeometry: TSCBarcodeGeometry;
 begin
   if not FGeometryValid then
   begin
@@ -898,19 +898,19 @@ begin
   Result := FGeometry;
 end;
 
-function TSCBarcode.GetIsEncoded: Boolean;
+function TBarcode.GetIsEncoded: Boolean;
 begin
   var LGeo := GetGeometry;
   Result := LGeo.IsValid and (not LGeo.IsEmpty);
 end;
 
-procedure TSCBarcode.InvalidateGeometry;
+procedure TBarcode.InvalidateGeometry;
 begin
   FGeometryValid := False;
   Invalidate;
 end;
 
-procedure TSCBarcode.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TBarcode.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var LBg: TColor;
   SCResolveColor(ResolvedStyle(ssNormal).Bg, Theme('bg'), LBg);
@@ -949,12 +949,12 @@ begin
   end;
 end;
 
-procedure TSCBarcode.Reencode;
+procedure TBarcode.Reencode;
 begin
   InvalidateGeometry;
 end;
 
-function TSCBarcode.RenderTo(ACanvas: TSCCanvasBase; const ABounds: TRectF;
+function TBarcode.RenderTo(ACanvas: TCanvasBase; const ABounds: TRectF;
   ASnapToInteger: Boolean): Boolean;
 begin
   Result := False;
@@ -1320,7 +1320,7 @@ begin
   Result := True;
 end;
 
-procedure TSCBarcode.SetBarColor(const AValue: TColor);
+procedure TBarcode.SetBarColor(const AValue: TColor);
 begin
   if FBarColor = AValue then
   begin
@@ -1331,7 +1331,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCBarcode.SetData(const AValue: string);
+procedure TBarcode.SetData(const AValue: string);
 begin
   if FData = AValue then
   begin
@@ -1355,7 +1355,7 @@ begin
 
 end;
 
-procedure TSCBarcode.SetModuleWidth(const AValue: Integer);
+procedure TBarcode.SetModuleWidth(const AValue: Integer);
 begin
   if FModuleWidth = AValue then
   begin
@@ -1366,7 +1366,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCBarcode.SetQuietZones(const AValue: Boolean);
+procedure TBarcode.SetQuietZones(const AValue: Boolean);
 begin
   if FQuietZones = AValue then
   begin
@@ -1377,7 +1377,7 @@ begin
   InvalidateGeometry;
 end;
 
-procedure TSCBarcode.SetShowText(const AValue: Boolean);
+procedure TBarcode.SetShowText(const AValue: Boolean);
 begin
   if FShowText = AValue then
   begin
@@ -1388,7 +1388,7 @@ begin
   InvalidateGeometry;
 end;
 
-procedure TSCBarcode.SetSymbology(const AValue: TSCBarcodeSymbology);
+procedure TBarcode.SetSymbology(const AValue: TSCBarcodeSymbology);
 begin
   if FSymbology = AValue then
   begin
@@ -1399,7 +1399,7 @@ begin
   InvalidateGeometry;
 end;
 
-function TSCBarcode.PreparePrint(const APage: TSCPrintPageInfo): Integer;
+function TBarcode.PreparePrint(const APage: TPrintPageInfo): Integer;
 begin
   if IsEncoded then
   begin
@@ -1411,19 +1411,19 @@ begin
   end;
 end;
 
-procedure TSCBarcode.PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+procedure TBarcode.PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 begin
   { 주의: 인쇄는 정수 스냅을 하지 않는다. 논리 좌표를 그대로 내고 래스터화는 프린터
     해상도에 맡기는 쪽이, 96DPI 격자에 먼저 맞춘 뒤 확대하는 것보다 정확하다. }
   RenderTo(ACanvas, APage.ContentRect, False);
 end;
 
-function TSCBarcode.UIARole: TSCUIARole;
+function TBarcode.UIARole: TSCUIARole;
 begin
   Result := urImage;
 end;
 
-function TSCBarcode.UIAName: string;
+function TBarcode.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -1433,7 +1433,7 @@ begin
 end;
 
 { 스크린 리더에게는 바 그림이 아니라 <b>담긴 값</b>이 정보다. 실패했으면 사유를 읽어 준다. }
-function TSCBarcode.UIAValue: string;
+function TBarcode.UIAValue: string;
 begin
   var LGeo := GetGeometry;
   if LGeo.IsValid then
@@ -1446,92 +1446,92 @@ begin
   end;
 end;
 
-function TSCBarcode.UIAPatterns: TSCUIAPatterns;
+function TBarcode.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upValue];
 end;
 
-function TSCBarcode.UIAEnabled: Boolean;
+function TBarcode.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCBarcode.UIAInvoke;
+procedure TBarcode.UIAInvoke;
 begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCBarcode.UIAToggleState: TSCUIAToggle;
+function TBarcode.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCBarcode.UIAToggle;
+procedure TBarcode.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCBarcode.UIAReadOnly: Boolean;
+function TBarcode.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCBarcode.UIASetValue(const AValue: string);
+procedure TBarcode.UIASetValue(const AValue: string);
 begin
   // 읽기 전용 — 보조기술이 바코드 데이터를 바꾸게 두지 않는다.
 end;
 
-function TSCBarcode.UIAElements: TSCUIAElements;
+function TBarcode.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCBarcode.UIAElementInvoke(const AId: Integer);
+procedure TBarcode.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCBarcode.UIAElementSelect(const AId: Integer);
+procedure TBarcode.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCBarcode.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TBarcode.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCBarcode.UIASelected: Boolean;
+function TBarcode.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCBarcode.UIASelectSelf;
+procedure TBarcode.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCBarcode.UIAElementToggle(const AId: Integer);
+procedure TBarcode.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCBarcode.UIARange: TSCUIARange;
+function TBarcode.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCBarcode.UIARangeSetValue(const AValue: Double);
+procedure TBarcode.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCBarcode.UIAExpanded: Boolean;
+function TBarcode.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCBarcode.UIAExpandSelf(const AExpand: Boolean);
+procedure TBarcode.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

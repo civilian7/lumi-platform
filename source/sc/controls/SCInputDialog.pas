@@ -27,14 +27,14 @@ type
   /// <summary>
   ///   테마 연동 입력 다이얼로그
   /// </summary>
-  TSCInputDialog = class(TSCDialog)
+  TInputDialog = class(TDialog)
   private
     FEdit: TSCEdit;
-    FMemo: TSCMemo;
+    FMemo: TMemo;
     FMultiline: Boolean;
     FLblPrompt: TSCLabel;
     FPanelBody: TSCPanel;
-    FFooter: TSCDialogFooter;
+    FFooter: TDialogFooter;
 
     FDefault: string;
     FPrompt: string;
@@ -42,7 +42,7 @@ type
     class function ExecuteInternal(const ATitle, APrompt: string; var AValue: string;
       AMultiline: Boolean): Boolean; static;
     procedure DoEditKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    procedure DoFooterClick(AButton: TSCDialogButton);
+    procedure DoFooterClick(AButton: TDialogButton);
   protected
     procedure CreateControls; override;
     procedure DoStartUp; override;
@@ -141,22 +141,22 @@ uses
 
 function SCInputQuery(const ACaption, APrompt: string; var AValue: string): Boolean;
 begin
-  Result := TSCInputDialog.Execute(ACaption, APrompt, AValue);
+  Result := TInputDialog.Execute(ACaption, APrompt, AValue);
 end;
 
 function SCInputQueryMulti(const ACaption, APrompt: string; var AValue: string): Boolean;
 begin
-  Result := TSCInputDialog.ExecuteMulti(ACaption, APrompt, AValue);
+  Result := TInputDialog.ExecuteMulti(ACaption, APrompt, AValue);
 end;
 
 function SCInputBox(const ACaption, APrompt, ADefault: string): string;
 begin
   Result := ADefault;
-  TSCInputDialog.Execute(ACaption, APrompt, Result);
+  TInputDialog.Execute(ACaption, APrompt, Result);
 end;
 
-{$REGION 'TSCInputDialog'}
-procedure TSCInputDialog.DoStartUp;
+{$REGION 'TInputDialog'}
+procedure TInputDialog.DoStartUp;
 begin
   inherited;
 
@@ -164,7 +164,7 @@ begin
   // <b>순서</b>일 뿐 첫 포커스를 정하지 않는다.
   // 주의: <b>DoShow 는 이르다.</b> VCL 은 <c>DoShow</c> 를 부른 <b>뒤에</b> <c>ShowWindow</c>
   // 를 부르므로, 그 시점의 창은 아직 화면에 없다 — 숨은 창에 건 포커스는 OS 가 무시하고,
-  // 그런데도 <c>ActiveControl</c> 은 채워져 <c>TSCDialog.WMStartUp</c> 의 <c>SelectFirst</c>
+  // 그런데도 <c>ActiveControl</c> 은 채워져 <c>TDialog.WMStartUp</c> 의 <c>SelectFirst</c>
   // 폴백까지 건너뛴다. 그래서 캐럿이 보이지 않고, 마우스로 찍어야 생겼다.
   // <c>DoStartUp</c> 은 창이 뜬 뒤 도착하는 <c>SC_WM_STARTUP</c> 에서 불린다 — 여기가 그 자리다.
   if Assigned(FMemo) and FMemo.CanFocus then
@@ -180,14 +180,14 @@ begin
   end;
 end;
 
-procedure TSCInputDialog.InitializeNewForm;
+procedure TInputDialog.InitializeNewForm;
 begin
   inherited;
 
   ContentPadding := 0;
 end;
 
-constructor TSCInputDialog.CreateFor(const ATitle, APrompt, ADefault: string;
+constructor TInputDialog.CreateFor(const ATitle, APrompt, ADefault: string;
   AMultiline: Boolean);
 begin
   inherited CreateNew(Application);
@@ -202,7 +202,7 @@ begin
   ApplyFormTheme;
 end;
 
-procedure TSCInputDialog.CreateControls;
+procedure TInputDialog.CreateControls;
 begin
   // 주의: 창 크기는 여기서 Sc() 로 준다 — CreateNew 가 끝난 뒤라 CurrentPPI 가 화면 배율로 확정돼
   // 있다. 생성자에서 맨값을 주면 고배율에서 창만 96DPI 크기로 남아 본문이 잘린다.
@@ -224,10 +224,10 @@ begin
     그 줄어든 만큼 <b>컨트롤 높이에서</b> 빼 간다 — 메모가 짧아지고 아래에 빈 띠가
     남는다.
     주의: 확인/취소를 직접 놓지 않는다. 폭·자리·기본 버튼 지정·탭 순서·밀도 대응은 모두
-    <see cref="SCDialogFooter.TSCDialogFooter"/> 의 몫이다 — 손으로 놓으면 밀도가 바뀌거나
+    <see cref="SCDialogFooter.TDialogFooter"/> 의 몫이다 — 손으로 놓으면 밀도가 바뀌거나
     번역이 길어질 때 이 창만 어긋난다.
     소유자가 TWinControl 이면 생성자가 Parent 까지 잡는다(SCDialogFooter 규약). }
-  FFooter := TSCDialogFooter.Create(ContentPanel, [dbOK, dbCancel]);
+  FFooter := TDialogFooter.Create(ContentPanel, [dbOK, dbCancel]);
   FFooter.OnClick := DoFooterClick;
 
   { 바디 }
@@ -250,7 +250,7 @@ begin
   if FMultiline then
   begin
     // 주의: Parent 를 가장 먼저 — 핸들이 필요한 속성·메서드가 그다음이다.
-    FMemo := TSCMemo.Create(Self);
+    FMemo := TMemo.Create(Self);
     FMemo.Parent := FPanelBody;
     FMemo.AlignWithMargins := True;
     FMemo.Margins.SetBounds(Sc(16), 0, Sc(16), Sc(16));
@@ -282,7 +282,7 @@ begin
   end;
 end;
 
-procedure TSCInputDialog.DoFooterClick(AButton: TSCDialogButton);
+procedure TInputDialog.DoFooterClick(AButton: TDialogButton);
 begin
   if AButton = dbOK then
   begin
@@ -294,7 +294,7 @@ begin
   end;
 end;
 
-procedure TSCInputDialog.DoEditKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+procedure TInputDialog.DoEditKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   if Key = VK_RETURN then
   begin
@@ -316,21 +316,21 @@ begin
   end;
 end;
 
-class function TSCInputDialog.Execute(const ATitle, APrompt: string; var AValue: string): Boolean;
+class function TInputDialog.Execute(const ATitle, APrompt: string; var AValue: string): Boolean;
 begin
   Result := ExecuteInternal(ATitle, APrompt, AValue, False);
 end;
 
-class function TSCInputDialog.ExecuteMulti(const ATitle, APrompt: string;
+class function TInputDialog.ExecuteMulti(const ATitle, APrompt: string;
   var AValue: string): Boolean;
 begin
   Result := ExecuteInternal(ATitle, APrompt, AValue, True);
 end;
 
-class function TSCInputDialog.ExecuteInternal(const ATitle, APrompt: string;
+class function TInputDialog.ExecuteInternal(const ATitle, APrompt: string;
   var AValue: string; AMultiline: Boolean): Boolean;
 begin
-  var LDlg := TSCInputDialog.CreateFor(ATitle, APrompt, AValue, AMultiline);
+  var LDlg := TInputDialog.CreateFor(ATitle, APrompt, AValue, AMultiline);
   try
     Result := LDlg.ShowModal = mrOk;
 

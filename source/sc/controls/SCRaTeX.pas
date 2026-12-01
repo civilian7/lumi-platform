@@ -3,10 +3,10 @@
 /// </summary>
 /// <remarks>
 ///   주의: DLL 은 <b>지연 로드</b>한다 — 수식을 안 쓰는 앱이 DLL 이 없다고 죽으면 안 된다(<c>SCMermaid</c> 와 같은 규약).
-///   <see cref="TSCRaTeX.Available"/> 로 확인한 뒤 쓴다(<see cref="TSCRaTeX.Render"/> 는 스스로 확인한다).
+///   <see cref="TRaTeX.Available"/> 로 확인한 뒤 쓴다(<see cref="TRaTeX.Render"/> 는 스스로 확인한다).
 ///   <para>주의: 웹 미리보기(KaTeX)와 <b>같은 글꼴·같은 조판 규칙</b>이다 — 두 미리보기의 수식 모양이 맞는다.
 ///   <c>SCLaTeX</c>(MicroTeX)는 인쇄·리포트용 벡터 경로이고, 이것은 화면용 그림이다.</para>
-///   <para>주의: <see cref="TSCRaTeX.Render"/> 는 <b>어느 스레드에서든</b> 불러도 된다. 한 개에 수 ms 라 UI 스레드에서 불러도
+///   <para>주의: <see cref="TRaTeX.Render"/> 는 <b>어느 스레드에서든</b> 불러도 된다. 한 개에 수 ms 라 UI 스레드에서 불러도
 ///   되지만, 문서 하나에 수식이 많으면 워커에서 굽는다. 라이선스 고지는 <c>dll\ratex\VENDOR.md</c>.</para>
 /// </remarks>
 unit SCRaTeX;
@@ -25,7 +25,7 @@ const
 
 type
   /// <summary>굽기 결과.</summary>
-  TSCRaTeXStatus = (
+  TRaTeXStatus = (
     /// <summary>그렸다 — <c>Pixels</c> 에 그림이 있다.</summary>
     srsOk,
     /// <summary>수식이 비어 있다.</summary>
@@ -36,8 +36,8 @@ type
     srsUnavailable
   );
 
-  /// <summary>굽기 옵션. <see cref="TSCRaTeXOptions.Default"/> 로 시작해 바꾼다.</summary>
-  TSCRaTeXOptions = record
+  /// <summary>굽기 옵션. <see cref="TRaTeXOptions.Default"/> 로 시작해 바꾼다.</summary>
+  TRaTeXOptions = record
     /// <summary>1em 의 크기(CSS px, 96DPI 기준). 본문 글자 크기를 준다.</summary>
     FontSize: Single;
     /// <summary>배율 — 화면 DPI / 96 을 넣으면 그 화면의 픽셀로 굽는다.</summary>
@@ -53,15 +53,15 @@ type
     /// <summary>결과 그림의 최대 높이(px).</summary>
     MaxHeight: Integer;
     /// <summary>기본값 — 16px, 배율 1, 블록 수식, 검정, 여백 0, 최대 8192×4096.</summary>
-    class function Default: TSCRaTeXOptions; static;
+    class function Default: TRaTeXOptions; static;
     /// <summary>옵션을 DLL 이 받는 JSON 으로.</summary>
     function ToJson: string;
   end;
 
   /// <summary>구운 수식 한 장 — 어느 스레드에도 묶이지 않는 값이다.</summary>
-  TSCRaTeXImage = record
+  TRaTeXImage = record
     /// <summary>결과.</summary>
-    Status: TSCRaTeXStatus;
+    Status: TRaTeXStatus;
     /// <summary>그림 폭(px).</summary>
     Width: Integer;
     /// <summary>그림 높이(px).</summary>
@@ -75,7 +75,7 @@ type
   end;
 
   /// <summary>수식 굽기. 인스턴스를 만들지 않는다.</summary>
-  TSCRaTeX = class sealed
+  TRaTeX = class sealed
   public
     /// <summary>DLL 을 (필요하면) 로드하고 진입점이 모두 확보됐는지.</summary>
     /// <returns>쓸 수 있으면 True. 실패는 기억해 두고 다시 시도하지 않는다.</returns>
@@ -86,7 +86,7 @@ type
     /// <param name="ALatex">수식 본문(<c>$</c>·<c>$$</c> 는 빼고).</param>
     /// <param name="AOptions">굽기 옵션.</param>
     /// <returns>결과. 예외를 던지지 않는다 — 실패는 <c>Status</c>·<c>Message</c> 로 돌려준다.</returns>
-    class function Render(const ALatex: string; const AOptions: TSCRaTeXOptions): TSCRaTeXImage; static;
+    class function Render(const ALatex: string; const AOptions: TRaTeXOptions): TRaTeXImage; static;
     /// <summary>DLL 이 감싼 엔진의 판 글(예: <c>sc_ratex 0.1.0 (ratex 0.1.14)</c>). 쓸 수 없으면 빈 글.</summary>
     class function Version: string; static;
   end;
@@ -142,10 +142,10 @@ type
   end;
   PNativeRaTeXImage = ^TNativeRaTeXImage;
 
-  TScRaTeXRenderFunc = function(ALatex: PByte; ALatexLen: NativeUInt; AOptions: PByte; AOptionsLen: NativeUInt;
+  TRaTeXRenderFunc = function(ALatex: PByte; ALatexLen: NativeUInt; AOptions: PByte; AOptionsLen: NativeUInt;
     AOut: PNativeRaTeXImage): Integer; cdecl;
-  TScRaTeXFreeProc = procedure(AImage: PNativeRaTeXImage); cdecl;
-  TScRaTeXVersionFunc = function: PAnsiChar; cdecl;
+  TRaTeXFreeProc = procedure(AImage: PNativeRaTeXImage); cdecl;
+  TRaTeXVersionFunc = function: PAnsiChar; cdecl;
 
 const
   SC_RATEX_OK = 0;
@@ -157,9 +157,9 @@ var
   GAvailable: Boolean = False;
   GLoadError: string = '';
   GLock: TCriticalSection = nil;
-  GRender: TScRaTeXRenderFunc = nil;
-  GFree: TScRaTeXFreeProc = nil;
-  GVersion: TScRaTeXVersionFunc = nil;
+  GRender: TRaTeXRenderFunc = nil;
+  GFree: TRaTeXFreeProc = nil;
+  GVersion: TRaTeXVersionFunc = nil;
 
 function LoadEntry(const AName: string; out AAddr: Pointer): Boolean;
 begin
@@ -172,8 +172,8 @@ begin
   end;
 end;
 
-{$REGION 'TSCRaTeXOptions'}
-class function TSCRaTeXOptions.Default: TSCRaTeXOptions;
+{$REGION 'TRaTeXOptions'}
+class function TRaTeXOptions.Default: TRaTeXOptions;
 begin
   Result.FontSize := 16;
   Result.Scale := 1.0;
@@ -184,7 +184,7 @@ begin
   Result.MaxHeight := 4096;
 end;
 
-function TSCRaTeXOptions.ToJson: string;
+function TRaTeXOptions.ToJson: string;
 begin
   var LRgb := ColorToRGB(Color);
   var LRoot := TJsonObject.Create;
@@ -203,8 +203,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCRaTeX'}
-class function TSCRaTeX.Available: Boolean;
+{$REGION 'TRaTeX'}
+class function TRaTeX.Available: Boolean;
 begin
   // GTried 는 진입점을 다 찾은 뒤에만 참이 된다 — 락 밖 빠른 경로에서도 GAvailable 이 완결된 값이다(SCMermaid 와 같은 순서).
   if GTried then
@@ -252,14 +252,14 @@ begin
   end;
 end;
 
-class function TSCRaTeX.LoadError: string;
+class function TRaTeX.LoadError: string;
 begin
   Result := GLoadError;
 end;
 
-class function TSCRaTeX.Render(const ALatex: string; const AOptions: TSCRaTeXOptions): TSCRaTeXImage;
+class function TRaTeX.Render(const ALatex: string; const AOptions: TRaTeXOptions): TRaTeXImage;
 begin
-  Result := Default(TSCRaTeXImage);
+  Result := Default(TRaTeXImage);
 
   if not Available then
   begin
@@ -329,7 +329,7 @@ begin
   end;
 end;
 
-class function TSCRaTeX.Version: string;
+class function TRaTeX.Version: string;
 begin
   if not Available then
   begin

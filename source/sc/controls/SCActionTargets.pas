@@ -17,7 +17,7 @@ uses
 
 type
   /// <summary>보기 명령 — 확대·축소·맞춤, 모두 펼치기·접기, 새로 고침.</summary>
-  TSCViewCommand = (
+  TViewCommand = (
     vwNone,
     vwZoomIn,
     vwZoomOut,
@@ -29,7 +29,7 @@ type
   );
 
   /// <summary>이동 명령 — 처음·이전·다음·마지막(페이지·기간), 뒤로·앞으로(기록), 오늘.</summary>
-  TSCNavigateCommand = (
+  TNavigateCommand = (
     nvNone,
     nvFirst,
     nvPrior,
@@ -41,7 +41,7 @@ type
   );
 
   /// <summary>찾기 명령 — 찾기(입력 창 열기)·다음 찾기·이전 찾기·바꾸기.</summary>
-  TSCFindCommand = (
+  TFindCommand = (
     fdNone,
     fdFind,
     fdFindNext,
@@ -50,7 +50,7 @@ type
   );
 
   /// <summary>재생 명령 — 재생·일시 정지·재생/일시 정지 전환·정지.</summary>
-  TSCMediaCommand = (
+  TMediaCommand = (
     mdNone,
     mdPlay,
     mdPause,
@@ -64,14 +64,14 @@ type
     /// <summary>지금 이 명령을 할 수 있는가(재생 중이면 「재생」이 False 등).</summary>
     /// <param name="ACommand">명령.</param>
     /// <returns>할 수 있으면 True.</returns>
-    function  CanMedia(ACommand: TSCMediaCommand): Boolean;
+    function  CanMedia(ACommand: TMediaCommand): Boolean;
     /// <summary>명령을 수행한다.</summary>
     /// <param name="ACommand">명령.</param>
-    procedure ExecuteMedia(ACommand: TSCMediaCommand);
+    procedure ExecuteMedia(ACommand: TMediaCommand);
   end;
 
   /// <summary>내보낼 파일 형식.</summary>
-  TSCExportFormat = (
+  TExportFormat = (
     exNone,
     exCsv,
     exXlsx,
@@ -89,15 +89,15 @@ type
     /// <summary>이 형식으로 내보낼 수 있는가. 쓸 줄 모르는 형식·내용이 없으면 False.</summary>
     /// <param name="AFormat">형식.</param>
     /// <returns>할 수 있으면 True.</returns>
-    function  CanExport(AFormat: TSCExportFormat): Boolean;
+    function  CanExport(AFormat: TExportFormat): Boolean;
     /// <summary>파일로 쓴다.</summary>
     /// <param name="AFormat">형식.</param>
     /// <param name="AFileName">쓸 경로.</param>
-    procedure ExportFile(AFormat: TSCExportFormat; const AFileName: string);
+    procedure ExportFile(AFormat: TExportFormat; const AFileName: string);
   end;
 
   /// <summary>내용 명령 — 지우기, 회전, 뒤집기. 보기 명령과 달리 <b>내용 자체</b>를 바꾼다.</summary>
-  TSCContentCommand = (
+  TContentCommand = (
     ccNone,
     ccClear,
     ccRotateLeft,
@@ -112,10 +112,10 @@ type
     /// <summary>지금 이 명령을 할 수 있는가(지울 것이 없으면 「지우기」가 False 등).</summary>
     /// <param name="ACommand">명령.</param>
     /// <returns>할 수 있으면 True.</returns>
-    function  CanContent(ACommand: TSCContentCommand): Boolean;
+    function  CanContent(ACommand: TContentCommand): Boolean;
     /// <summary>명령을 수행한다.</summary>
     /// <param name="ACommand">명령.</param>
-    procedure ExecuteContent(ACommand: TSCContentCommand);
+    procedure ExecuteContent(ACommand: TContentCommand);
   end;
 
   /// <summary>보기 명령을 받는 컨트롤의 계약.</summary>
@@ -124,10 +124,10 @@ type
     /// <summary>지금 이 명령을 할 수 있는가. 할 줄 모르는 명령은 False.</summary>
     /// <param name="ACommand">명령.</param>
     /// <returns>할 수 있으면 True.</returns>
-    function  CanView(ACommand: TSCViewCommand): Boolean;
+    function  CanView(ACommand: TViewCommand): Boolean;
     /// <summary>명령을 수행한다.</summary>
     /// <param name="ACommand">명령.</param>
-    procedure ExecuteView(ACommand: TSCViewCommand);
+    procedure ExecuteView(ACommand: TViewCommand);
   end;
 
   /// <summary>이동 명령을 받는 컨트롤의 계약.</summary>
@@ -136,10 +136,10 @@ type
     /// <summary>지금 이 명령을 할 수 있는가(첫 페이지에서는 「이전」이 False 등).</summary>
     /// <param name="ACommand">명령.</param>
     /// <returns>할 수 있으면 True.</returns>
-    function  CanNavigate(ACommand: TSCNavigateCommand): Boolean;
+    function  CanNavigate(ACommand: TNavigateCommand): Boolean;
     /// <summary>명령을 수행한다.</summary>
     /// <param name="ACommand">명령.</param>
-    procedure ExecuteNavigate(ACommand: TSCNavigateCommand);
+    procedure ExecuteNavigate(ACommand: TNavigateCommand);
   end;
 
   /// <summary>찾기 명령을 받는 컨트롤의 계약.</summary>
@@ -148,10 +148,10 @@ type
     /// <summary>지금 이 명령을 할 수 있는가.</summary>
     /// <param name="ACommand">명령.</param>
     /// <returns>할 수 있으면 True.</returns>
-    function  CanFind(ACommand: TSCFindCommand): Boolean;
+    function  CanFind(ACommand: TFindCommand): Boolean;
     /// <summary>명령을 수행한다.</summary>
     /// <param name="ACommand">명령.</param>
-    procedure ExecuteFind(ACommand: TSCFindCommand);
+    procedure ExecuteFind(ACommand: TFindCommand);
   end;
 
 /// <summary>계약을 구현한 컨트롤을 찾는다 — 시작 컨트롤에서 부모로 거슬러 올라간다.</summary>

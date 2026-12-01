@@ -5,7 +5,7 @@
 ///   <para>주의: <b>여기가 GDI 인 까닭 — 그리고 여기 <u>말고는</u> GDI 가 없어야 하는 까닭.</b>
 ///   <c>TGraphic.Draw(ACanvas: TCanvas)</c> 는 <b>가상 디스패치</b>다. 넘어온 그림이
 ///   어느 클래스인지 부르는 쪽은 모르고(리포트 그래픽 레지스트리는 외부 등록도 받는다),
-///   <c>TSCCanvasBase</c> 에는 <c>TGraphic</c> 을 받는 계약이 없다. 그래서 이 한 동작만은
+///   <c>TCanvasBase</c> 에는 <c>TGraphic</c> 을 받는 계약이 없다. 그래서 이 한 동작만은
 ///   D2D 로 옮길 수 없다 — <b>옮길 수 없는 것을 한 곳에 모아 두는 것</b>이 이 유닛의 전부다.</para>
 ///
 ///   <para>주의: 「배경 칠하고 → 그림 얹기」는 여기서만 한다(<c>SCReport.Classes</c>·

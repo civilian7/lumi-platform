@@ -1,8 +1,8 @@
 ﻿/// <summary>
-///   TSCFileTreeView — TSCCustomTreeView 확장. 폴더와 파일을 함께 내는 셸 D2D 트리.
+///   TFileTreeView — TCustomTreeView 확장. 폴더와 파일을 함께 내는 셸 D2D 트리.
 /// </summary>
 /// <remarks>
-///   주의: <see cref="TSCShellTreeView"/> 를 고치지 않고 따로 둔 까닭: 그 트리는 여러 앱과
+///   주의: <see cref="TShellTreeView"/> 를 고치지 않고 따로 둔 까닭: 그 트리는 여러 앱과
 ///   대화상자가 <b>폴더 고르개</b>로 쓴다. 거기에 파일 표시·거르기·부분 새로 고침을 얹으면
 ///   쓰지도 않는 앱이 새 코드 경로를 지나고, 「폴더만 보이는 트리」라는 뜻이 흐려진다.
 ///   <para>주의: 바탕(셸 열거·아이콘 캐시)은 <see cref="SCShellCore"/> 에 이미 갈라져 있어
@@ -27,40 +27,40 @@ uses
 
 type
   /// <summary>
-  ///   <see cref="TSCFileTreeView.OnFilterItem"/> 가 항목 하나를 보일지 물을 때 발생합니다.
+  ///   <see cref="TFileTreeView.OnFilterItem"/> 가 항목 하나를 보일지 물을 때 발생합니다.
   /// </summary>
   /// <param name="ASender">이벤트를 낸 트리.</param>
   /// <param name="APath">대상의 파일 시스템 경로.</param>
   /// <param name="AIsFolder">폴더면 True.</param>
   /// <param name="AVisible">
-  ///   들어올 때는 <see cref="TSCFileTreeView.FileMask"/> 판정까지 반영된 값이다.
+  ///   들어올 때는 <see cref="TFileTreeView.FileMask"/> 판정까지 반영된 값이다.
   ///   <c>False</c> 로 내리면 숨긴다 — 이미 숨겨진 것을 다시 보이게 되돌릴 수는 없다.
   /// </param>
-  TSCFileFilterEvent = procedure(ASender: TObject; const APath: string; AIsFolder: Boolean;
+  TFileFilterEvent = procedure(ASender: TObject; const APath: string; AIsFolder: Boolean;
     var AVisible: Boolean) of object;
 
   /// <summary>
-  ///   폴더와 파일을 함께 내는 D2D 셸 트리. <see cref="TSCCustomTreeView"/> 를 확장해
+  ///   폴더와 파일을 함께 내는 D2D 셸 트리. <see cref="TCustomTreeView"/> 를 확장해
   ///   <see cref="SCShellCore"/> 로 파일 시스템을 읽고, <see cref="FileMask"/>·
   ///   <see cref="OnFilterItem"/> 으로 거른다.
   /// </summary>
   /// <remarks>
-  ///   주의: 거르기(<see cref="ReapplyFilter"/>)는 <see cref="TSCCustomTreeView.FilterText"/> 를
+  ///   주의: 거르기(<see cref="ReapplyFilter"/>)는 <see cref="TCustomTreeView.FilterText"/> 를
   ///   쓰지 않는다 — 그것은 검색어가 있을 때만 켜지고 판정이 부분일치 하나뿐이라, 파일
   ///   마스크·<see cref="OnFilterItem"/> 같은 상시 구조적 거르기에 맞지 않는다. 대신 폴더마다
   ///   읽어 둔 <b>전체</b>(거르기 전) 목록을 이 컨트롤이 직접 들고 있다가, 거르기 조건이 바뀔
   ///   때마다 그 캐시에서 자식을 다시 골라낸다 — 디스크를 다시 읽지 않는다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCFileTreeView = class(TSCCustomTreeView)
+  TFileTreeView = class(TCustomTreeView)
   private
     { 비동기 콜백이 잡는 생존 표식 — 소멸자에서 내리면 늦게 도착한 결과가 아무것도 만지지 않는다.
       주의: 일반 private 다 — strict private 는 class var/class 생성자·소멸자 전용(전역 규칙)이고,
-      TSCShellTreeView 도 같은 필드를 일반 private 에 둔다. }
+      TShellTreeView 도 같은 필드를 일반 private 에 둔다. }
     FAlive: ISCAliveToken;
     FAsyncLoad: Boolean;
     FFileMask: string;
-    FIconCache: TSCShellIconCache;
+    FIconCache: TShellIconCache;
     FLastDeviceGen: Cardinal;
     { DoNodeSelect 로 마지막으로 알린 경로 — 같은 경로를 다시 알리지 않는다(재클릭·중복 훅 방지). }
     FLastReportedPath: string;
@@ -70,18 +70,18 @@ type
     FPendingSelect: string;
     { 폴더별로 읽어 둔 <b>전체</b>(거르기 전) 자식 목록. 키는 그 폴더를 나타내는 노드 —
       ReapplyFilter 가 디스크 없이 다시 거를 수 있는 것은 이 캐시 덕분이다. }
-    FRawChildren: TObjectDictionary<TSCTreeNode, TObjectList<TSCShellNode>>;
+    FRawChildren: TObjectDictionary<TTreeNode, TObjectList<TShellNode>>;
     FRootFolder: string;
     { 루트 자신의 전체 자식 목록 — 루트에는 그것을 담을 노드가 없어 따로 둔다. }
-    FRootRaw: TObjectList<TSCShellNode>;
+    FRootRaw: TObjectList<TShellNode>;
 
     FOnChange: TNotifyEvent;
-    FOnFilterItem: TSCFileFilterEvent;
+    FOnFilterItem: TFileFilterEvent;
     FOnLoaded: TNotifyEvent;
 
-    function  Accept(ASn: TSCShellNode): Boolean;
-    procedure FillNodes(ANodes: TSCTreeNodes; AKids: TObjectList<TSCShellNode>);
-    function  FindNodeForPath(const APath: string): TSCTreeNode;
+    function  Accept(ASn: TShellNode): Boolean;
+    procedure FillNodes(ANodes: TTreeNodes; AKids: TObjectList<TShellNode>);
+    function  FindNodeForPath(const APath: string): TTreeNode;
     function  GetSelectedPath: string;
     /// <summary>
     ///   루트를 읽어 트리를 채운다 — <see cref="SetRootFolder"/> 와 <see cref="RefreshFolder"/>
@@ -101,20 +101,20 @@ type
     /// </remarks>
     procedure LoadRoot(const AFolder: string; AResetView: Boolean);
     function  MatchesMask(const AName: string): Boolean;
-    procedure PurgeChildrenCache(AChildren: TSCTreeNodes);
-    procedure PurgeRawCache(ANode: TSCTreeNode);
+    procedure PurgeChildrenCache(AChildren: TTreeNodes);
+    procedure PurgeRawCache(ANode: TTreeNode);
     /// <summary>선택 경로가 지난번 알린 값과 다를 때만 <see cref="OnChange"/> 를 낸다.</summary>
     procedure ReportPathChange;
     procedure SetFileMask(const AValue: string);
     procedure SetRootFolder(const AValue: string);
   protected
-    function  GetNodeHasChildren(ANode: TSCTreeNode): Boolean; override;
-    function  NodeIconBitmap(ANode: TSCTreeNode): ID2D1Bitmap; override;
-    procedure DoNodeExpand(ANode: TSCTreeNode); override;
+    function  GetNodeHasChildren(ANode: TTreeNode): Boolean; override;
+    function  NodeIconBitmap(ANode: TTreeNode): ID2D1Bitmap; override;
+    procedure DoNodeExpand(ANode: TTreeNode); override;
     /// <summary>
     ///   선택이 <b>사용자 조작으로</b> 바뀔 때 발생 — 마우스 클릭·우클릭·방향키를 모두 포함한다
-    ///   (조상 <see cref="TSCCustomTreeView.DoNodeSelect"/> 의 계약: 실제로 선택 인덱스가
-    ///   바뀐 경우에만, 프로그램적 <see cref="TSCCustomTreeView.SelectNode"/> 에서는 부르지
+    ///   (조상 <see cref="TCustomTreeView.DoNodeSelect"/> 의 계약: 실제로 선택 인덱스가
+    ///   바뀐 경우에만, 프로그램적 <see cref="TCustomTreeView.SelectNode"/> 에서는 부르지
     ///   않는다). <see cref="ReportPathChange"/> 로 <see cref="OnChange"/> 를 낸다.
     /// </summary>
     /// <remarks>
@@ -123,7 +123,7 @@ type
     ///   발생했다. 방향키 이동도 잡지 못했다(SCTreeView.pas 의 MouseDown/KeyDown 두 호출부를
     ///   비교해 확인함). <c>DoNodeSelect</c> 가 이 둘을 한 곳에서 바르게 잡는다.
     /// </remarks>
-    procedure DoNodeSelect(ANode: TSCTreeNode); override;
+    procedure DoNodeSelect(ANode: TTreeNode); override;
     /// <summary>루트 적재가 끝났을 때 <see cref="OnLoaded"/> 를 발생시킵니다.</summary>
     procedure DoLoaded; virtual;
     procedure RestoreSelection(const APath: string);
@@ -134,11 +134,11 @@ type
     /// <summary>그 노드가 폴더가 아니라 파일을 나타내는지.</summary>
     /// <param name="ANode">물어볼 노드.</param>
     /// <returns>셸 노드이면서 파일이면 True.</returns>
-    function  IsFileNode(ANode: TSCTreeNode): Boolean;
+    function  IsFileNode(ANode: TTreeNode): Boolean;
     /// <summary>그 노드의 파일 시스템 경로.</summary>
     /// <param name="ANode">물어볼 노드.</param>
     /// <returns>노드의 경로. 셸 노드가 아니면 빈 문자열.</returns>
-    function  NodePath(ANode: TSCTreeNode): string;
+    function  NodePath(ANode: TTreeNode): string;
     /// <summary>그 경로가 보이도록 조상을 펼치고 고릅니다. 파일에도 됩니다.</summary>
     /// <param name="APath"><see cref="RootFolder"/> 아래의 파일 또는 폴더 경로.</param>
     /// <returns>
@@ -171,7 +171,7 @@ type
     ///   <para>주의: <paramref name="APath"/> 가 <see cref="RootFolder"/> 자신이면 <see cref="AsyncLoad"/>
     ///   를 따라 워커 스레드에서 읽습니다(<see cref="SetRootFolder"/> 와 같은 경로). 하위 폴더는
     ///   <b>항상 동기</b>로 읽습니다 — 폴더 하나를 읽는 비용은 그 폴더를 펼치는 비용과 같고,
-    ///   펼치기는 이 컨트롤도 <see cref="TSCShellTreeView"/> 도 늘 동기이기 때문입니다. 비동기가
+    ///   펼치기는 이 컨트롤도 <see cref="TShellTreeView"/> 도 늘 동기이기 때문입니다. 비동기가
     ///   필요한 것은 「뿌리 전체」처럼 트리가 통째로 빌 때뿐입니다.</para>
     /// </remarks>
     procedure RefreshFolder(const APath: string);
@@ -195,13 +195,13 @@ type
     property TabStop default True;
     /// <summary>트리에 표시할 루트 폴더 경로.</summary>
     /// <remarks>
-    ///   주의: <b>실재하는 폴더</b>만 받는다 — <see cref="TSCShellTreeView"/> 와 달리 바탕화면
+    ///   주의: <b>실재하는 폴더</b>만 받는다 — <see cref="TShellTreeView"/> 와 달리 바탕화면
     ///   루트(빈 문자열)나 「내 PC」류의 가상 통(<c>'::{GUID}'</c>)은 열지 않는다. 그런 값을
     ///   주면 나열하지 않고 트리를 <b>비운 채로</b> 둔다 — 이 컨트롤의 뿌리는 앱의 작업
     ///   폴더 하나로 한정한다는 설계다.
     /// </remarks>
     property RootFolder: string read FRootFolder write SetRootFolder;
-    { 주의: 조상(TSCCustomTreeView)이 protected 로 선언한 것을 여기서 끌어올린다 — 파일 판에서
+    { 주의: 조상(TCustomTreeView)이 protected 로 선언한 것을 여기서 끌어올린다 — 파일 판에서
       오른쪽 단추 메뉴는 <b>있는 것이 보통</b>이라(열기·새로 만들기·경로 복사), 쓰는 쪽이
       조상을 파고들게 두지 않는다. }
     property OnNodeContextMenu;
@@ -211,7 +211,7 @@ type
     ///   항목 하나를 보일지 앱에 묻습니다. <see cref="FileMask"/> 판정을 <b>통과한 뒤</b>에만
     ///   불립니다.
     /// </summary>
-    property OnFilterItem: TSCFileFilterEvent read FOnFilterItem write FOnFilterItem;
+    property OnFilterItem: TFileFilterEvent read FOnFilterItem write FOnFilterItem;
     /// <summary>루트 적재가 <b>끝났을 때</b> 발생합니다(동기·비동기 모두).</summary>
     property OnLoaded: TNotifyEvent read FOnLoaded write FOnLoaded;
   end;
@@ -225,18 +225,18 @@ uses
   SCDirect2D;
 {$ENDREGION}
 
-{$REGION 'TSCFileTreeView'}
-constructor TSCFileTreeView.Create(AOwner: TComponent);
+{$REGION 'TFileTreeView'}
+constructor TFileTreeView.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FAsyncLoad := True;
   FAlive := TSCAsync.NewAliveToken;
-  FIconCache := TSCShellIconCache.Create;
-  FRawChildren := TObjectDictionary<TSCTreeNode, TObjectList<TSCShellNode>>.Create([doOwnsValues]);
+  FIconCache := TShellIconCache.Create;
+  FRawChildren := TObjectDictionary<TTreeNode, TObjectList<TShellNode>>.Create([doOwnsValues]);
   ShowHeader := False;
 end;
 
-destructor TSCFileTreeView.Destroy;
+destructor TFileTreeView.Destroy;
 begin
   { 주의: 표식을 먼저 내린다 — 아직 돌고 있는 워커의 결과가 이 뒤에 도착해도 아무것도 만지지
     않는다. 토큰은 참조 카운트로 살아 있으므로 그 콜백이 안전하게 읽고 물러난다. }
@@ -248,7 +248,7 @@ begin
   inherited Destroy;
 end;
 
-function TSCFileTreeView.Accept(ASn: TSCShellNode): Boolean;
+function TFileTreeView.Accept(ASn: TShellNode): Boolean;
 begin
   Result := True;
 
@@ -263,7 +263,7 @@ begin
   end;
 end;
 
-procedure TSCFileTreeView.DoLoaded;
+procedure TFileTreeView.DoLoaded;
 begin
   if Assigned(FOnLoaded) then
   begin
@@ -271,23 +271,23 @@ begin
   end;
 end;
 
-procedure TSCFileTreeView.DoNodeExpand(ANode: TSCTreeNode);
+procedure TFileTreeView.DoNodeExpand(ANode: TTreeNode);
 begin
   inherited DoNodeExpand(ANode);
 
   { 주의: Children.Count 로 「이미 열었는가」를 재지 않는다 — 마스크로 자식이 전부 걸러지면
     Count 는 늘 0 이라 펼 때마다 디스크를 다시 읽게 된다. 캐시 유무로 재야 한 번만 읽는다. }
-  if not (ANode.Data is TSCShellNode) or FRawChildren.ContainsKey(ANode) then
+  if not (ANode.Data is TShellNode) or FRawChildren.ContainsKey(ANode) then
   begin
     Exit;
   end;
 
-  var LKids := SCEnumShellChildren(TSCShellNode(ANode.Data).PathName, True);
+  var LKids := SCEnumShellChildren(TShellNode(ANode.Data).PathName, True);
   FRawChildren.Add(ANode, LKids);
   FillNodes(ANode.Children, LKids);
 end;
 
-procedure TSCFileTreeView.DoNodeSelect(ANode: TSCTreeNode);
+procedure TFileTreeView.DoNodeSelect(ANode: TTreeNode);
 begin
   inherited DoNodeSelect(ANode);
 
@@ -306,9 +306,9 @@ end;
   주의: Accept 는 AKids 항목마다 <b>딱 한 번</b>만 부른다(LAccepted 에 결과를 담아 재사용) —
   ReapplyFilter 는 검색창 키 입력마다 이 함수를 돌리므로, 이미 보이는 항목마다 두 번씩
   부르면 그 배가 그대로 타이핑 지연이 된다. }
-procedure TSCFileTreeView.FillNodes(ANodes: TSCTreeNodes; AKids: TObjectList<TSCShellNode>);
+procedure TFileTreeView.FillNodes(ANodes: TTreeNodes; AKids: TObjectList<TShellNode>);
 begin
-  var LAccepted := TDictionary<TSCShellNode, Boolean>.Create;
+  var LAccepted := TDictionary<TShellNode, Boolean>.Create;
   try
     for var LSn in AKids do
     begin
@@ -319,8 +319,8 @@ begin
     begin
       var LNode := ANodes[I];
       var LOk := False;
-      var LKeep := (LNode.Data is TSCShellNode) and
-        LAccepted.TryGetValue(TSCShellNode(LNode.Data), LOk) and LOk;
+      var LKeep := (LNode.Data is TShellNode) and
+        LAccepted.TryGetValue(TShellNode(LNode.Data), LOk) and LOk;
 
       if not LKeep then
       begin
@@ -329,13 +329,13 @@ begin
       end;
     end;
 
-    var LExisting := TDictionary<TSCShellNode, Boolean>.Create;
+    var LExisting := TDictionary<TShellNode, Boolean>.Create;
     try
       for var LNode in ANodes do
       begin
-        if LNode.Data is TSCShellNode then
+        if LNode.Data is TShellNode then
         begin
-          LExisting.AddOrSetValue(TSCShellNode(LNode.Data), True);
+          LExisting.AddOrSetValue(TShellNode(LNode.Data), True);
         end;
       end;
 
@@ -358,16 +358,16 @@ begin
   end;
 end;
 
-function TSCFileTreeView.FindNodeForPath(const APath: string): TSCTreeNode;
+function TFileTreeView.FindNodeForPath(const APath: string): TTreeNode;
 
-  function Search(ANodes: TSCTreeNodes): TSCTreeNode;
+  function Search(ANodes: TTreeNodes): TTreeNode;
   begin
     Result := nil;
 
     for var LNode in ANodes do
     begin
-      if (LNode.Data is TSCShellNode) and
-        SameText(ExcludeTrailingPathDelimiter(TSCShellNode(LNode.Data).PathName),
+      if (LNode.Data is TShellNode) and
+        SameText(ExcludeTrailingPathDelimiter(TShellNode(LNode.Data).PathName),
           ExcludeTrailingPathDelimiter(APath)) then
       begin
         Exit(LNode);
@@ -386,36 +386,36 @@ begin
   Result := Search(RootNodes);
 end;
 
-function TSCFileTreeView.GetNodeHasChildren(ANode: TSCTreeNode): Boolean;
+function TFileTreeView.GetNodeHasChildren(ANode: TTreeNode): Boolean;
 begin
-  Result := (ANode.Data is TSCShellNode) and TSCShellNode(ANode.Data).IsFolder;
+  Result := (ANode.Data is TShellNode) and TShellNode(ANode.Data).IsFolder;
 end;
 
-function TSCFileTreeView.GetSelectedPath: string;
+function TFileTreeView.GetSelectedPath: string;
 begin
   Result := '';
   var LNode := GetSelectedNode;
 
-  if Assigned(LNode) and (LNode.Data is TSCShellNode) then
+  if Assigned(LNode) and (LNode.Data is TShellNode) then
   begin
-    Result := TSCShellNode(LNode.Data).PathName;
+    Result := TShellNode(LNode.Data).PathName;
   end;
 end;
 
-function TSCFileTreeView.IsFileNode(ANode: TSCTreeNode): Boolean;
+function TFileTreeView.IsFileNode(ANode: TTreeNode): Boolean;
 begin
-  Result := Assigned(ANode) and (ANode.Data is TSCShellNode) and not TSCShellNode(ANode.Data).IsFolder;
+  Result := Assigned(ANode) and (ANode.Data is TShellNode) and not TShellNode(ANode.Data).IsFolder;
 end;
 
 { APath 가 실재하는 폴더 경로인가 — 바탕화면 루트('')·「내 PC」류의 가상 통(파싱 이름이
   '::' 로 시작)은 아니다. 이 컨트롤의 뿌리는 앱의 작업 폴더 하나로 한정한다
-  (TSCShellTreeView 와 다른 점 — 그 트리는 바탕화면 루트까지 다룬다). }
+  (TShellTreeView 와 다른 점 — 그 트리는 바탕화면 루트까지 다룬다). }
 function IsRealFolderPath(const APath: string): Boolean;
 begin
   Result := (APath <> '') and not APath.StartsWith('::');
 end;
 
-procedure TSCFileTreeView.LoadRoot(const AFolder: string; AResetView: Boolean);
+procedure TFileTreeView.LoadRoot(const AFolder: string; AResetView: Boolean);
 var
   { 완료 콜백이 캡처한다 — 인라인 변수는 캡처할 수 없다. }
   LGen: Integer;
@@ -478,7 +478,7 @@ begin
 
   FLoading := True;
   SCEnumShellChildrenAsync(AFolder, True, FAlive,
-    procedure(AItems: TObjectList<TSCShellNode>)
+    procedure(AItems: TObjectList<TShellNode>)
     begin
       { 주의: 그 사이 더 새 요청이 있었다 — 늦게 온 옛 결과로 덮으면 화면이 뒤로 간다.
         주의: 이 검사 덕분에 RefreshFolder 가 도중에 뿌리를 다시 읽어도(LoadRoot 를 다시 불러
@@ -493,7 +493,7 @@ begin
 
       { 주의: AItems 는 콜백이 끝나면 SCEnumShellChildrenAsync 가 해제한다 — 오래 들고 있을
         캐시는 소유권을 옮겨 받아야 한다. }
-      FRootRaw := TObjectList<TSCShellNode>.Create(True);
+      FRootRaw := TObjectList<TShellNode>.Create(True);
       AItems.OwnsObjects := False;
       FRootRaw.AddRange(AItems);
 
@@ -517,7 +517,7 @@ begin
   end;
 end;
 
-function TSCFileTreeView.MatchesMask(const AName: string): Boolean;
+function TFileTreeView.MatchesMask(const AName: string): Boolean;
 begin
   if FFileMask = '' then
   begin
@@ -548,7 +548,7 @@ begin
   Result := False;
 end;
 
-function TSCFileTreeView.NodeIconBitmap(ANode: TSCTreeNode): ID2D1Bitmap;
+function TFileTreeView.NodeIconBitmap(ANode: TTreeNode): ID2D1Bitmap;
 begin
   Result := nil;
 
@@ -559,26 +559,26 @@ begin
   end;
 
   { 셸 아이콘을 DPI 크기로 굽는다. }
-  if (ANode.Data is TSCShellNode) and Assigned(D2D) then
+  if (ANode.Data is TShellNode) and Assigned(D2D) then
   begin
     Result := FIconCache.IconBitmap(
-      TSCShellNode(ANode.Data).SysIconIndex,
+      TShellNode(ANode.Data).SysIconIndex,
       MulDiv(16, CurrentPPI, 96),
       D2D);
   end;
 end;
 
-function TSCFileTreeView.NodePath(ANode: TSCTreeNode): string;
+function TFileTreeView.NodePath(ANode: TTreeNode): string;
 begin
   Result := '';
 
-  if Assigned(ANode) and (ANode.Data is TSCShellNode) then
+  if Assigned(ANode) and (ANode.Data is TShellNode) then
   begin
-    Result := TSCShellNode(ANode.Data).PathName;
+    Result := TShellNode(ANode.Data).PathName;
   end;
 end;
 
-procedure TSCFileTreeView.PurgeChildrenCache(AChildren: TSCTreeNodes);
+procedure TFileTreeView.PurgeChildrenCache(AChildren: TTreeNodes);
 begin
   for var LChild in AChildren do
   begin
@@ -588,7 +588,7 @@ end;
 
 { ANode 이하(자신 포함)의 캐시를 지운다 — 그 노드가 트리에서 사라지기 직전에 부른다.
   안 부르면 이미 해제된 노드를 키로 캐시가 계속 들고 있게 된다. }
-procedure TSCFileTreeView.PurgeRawCache(ANode: TSCTreeNode);
+procedure TFileTreeView.PurgeRawCache(ANode: TTreeNode);
 begin
   for var LChild in ANode.Children do
   begin
@@ -602,7 +602,7 @@ end;
 
   주의: 지운 노드는 돌아오지 않는다 — 그래서 거른 노드를 버리지 않고 숨긴다. 이름 칸에
   한 글자 칠 때마다 디스크를 다시 읽을 수는 없다.
-  주의: TSCCustomTreeView 의 FilterText/FilteredNodes 는 검색어가 있을 때만 켜지고(빈 문자열이면
+  주의: TCustomTreeView 의 FilterText/FilteredNodes 는 검색어가 있을 때만 켜지고(빈 문자열이면
   거르기 자체가 꺼진다) 판정도 MatchesFilter(문자열 부분일치) 하나뿐이라, 파일 마스크·
   OnFilterItem 같은 상시 구조적 거르기에는 맞지 않는다 — 그래서 그 길 대신, 폴더마다 읽어
   둔 전체 목록(FRawChildren/FRootRaw)을 이 컨트롤이 직접 들고 있다가 그 캐시에서 자식을
@@ -610,13 +610,13 @@ end;
   주의: 위에서 아래로(부모 먼저) 훑는다 — FillNodes 가 거르기에서 떨어진 자식의 캐시를 그
   자리에서 지우므로(PurgeRawCache), 부모를 먼저 정리해야 이미 사라진 자손을 다시 만지지
   않는다. }
-procedure TSCFileTreeView.ReapplyFilter;
+procedure TFileTreeView.ReapplyFilter;
 
-  procedure Walk(ANodes: TSCTreeNodes);
+  procedure Walk(ANodes: TTreeNodes);
   begin
     for var LNode in ANodes do
     begin
-      var LRaw: TObjectList<TSCShellNode>;
+      var LRaw: TObjectList<TShellNode>;
 
       if FRawChildren.TryGetValue(LNode, LRaw) then
       begin
@@ -645,7 +645,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCFileTreeView.RefreshFolder(const APath: string);
+procedure TFileTreeView.RefreshFolder(const APath: string);
 begin
   if SameText(ExcludeTrailingPathDelimiter(APath), ExcludeTrailingPathDelimiter(FRootFolder)) then
   begin
@@ -658,7 +658,7 @@ begin
   end;
 
   { 하위 폴더는 늘 동기다 — 폴더 하나를 읽는 비용은 그 폴더를 펼치는 비용과 같고, 펼치기
-    (DoNodeExpand)는 이 컨트롤도 TSCShellTreeView 도 항상 동기다. 비동기가 필요한 것은
+    (DoNodeExpand)는 이 컨트롤도 TShellTreeView 도 항상 동기다. 비동기가 필요한 것은
     「뿌리 전체」처럼 트리가 통째로 비는 경우뿐이다. }
   var LNode := FindNodeForPath(APath);
 
@@ -683,7 +683,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCFileTreeView.RestoreSelection(const APath: string);
+procedure TFileTreeView.RestoreSelection(const APath: string);
 begin
   if APath <> '' then
   begin
@@ -693,7 +693,7 @@ begin
   ReportPathChange;
 end;
 
-procedure TSCFileTreeView.ReportPathChange;
+procedure TFileTreeView.ReportPathChange;
 begin
   var LPath := GetSelectedPath;
 
@@ -711,7 +711,7 @@ begin
 end;
 
 { APath 가 AFolder 아래(또는 그 자신)인가 — 글자만 견주면 C:\Work 가 C:\Works 에 걸린다.
-  경계(구분자)까지 함께 본다. TSCShellTreeView 의 같은 이름 함수와 같은 규칙이다. }
+  경계(구분자)까지 함께 본다. TShellTreeView 의 같은 이름 함수와 같은 규칙이다. }
 function PathIsWithin(const APath, AFolder: string): Boolean;
 begin
   var LFolder := ExcludeTrailingPathDelimiter(AFolder);
@@ -724,7 +724,7 @@ begin
   Result := APath.ToLower.StartsWith(IncludeTrailingPathDelimiter(LFolder).ToLower);
 end;
 
-function TSCFileTreeView.SelectPath(const APath: string): Boolean;
+function TFileTreeView.SelectPath(const APath: string): Boolean;
 begin
   Result := False;
 
@@ -750,17 +750,17 @@ begin
   end;
 
   var LLevel := RootNodes;
-  var LFound: TSCTreeNode := nil;
+  var LFound: TTreeNode := nil;
 
   for var LDepth := 0 to 63 do
   begin
-    var LNext: TSCTreeNode := nil;
+    var LNext: TTreeNode := nil;
 
     for var I := 0 to LLevel.Count - 1 do
     begin
       var LNode := LLevel[I];
 
-      if (LNode.Data is TSCShellNode) and PathIsWithin(LTarget, TSCShellNode(LNode.Data).PathName) then
+      if (LNode.Data is TShellNode) and PathIsWithin(LTarget, TShellNode(LNode.Data).PathName) then
       begin
         LNext := LNode;
 
@@ -775,7 +775,7 @@ begin
 
     LFound := LNext;
 
-    if SameText(ExcludeTrailingPathDelimiter(TSCShellNode(LNext.Data).PathName), LTarget) then
+    if SameText(ExcludeTrailingPathDelimiter(TShellNode(LNext.Data).PathName), LTarget) then
     begin
       Break;
     end;
@@ -800,10 +800,10 @@ begin
   BuildFlatList;
   SelectNode(LFound);
 
-  Result := SameText(ExcludeTrailingPathDelimiter(TSCShellNode(LFound.Data).PathName), LTarget);
+  Result := SameText(ExcludeTrailingPathDelimiter(TShellNode(LFound.Data).PathName), LTarget);
 end;
 
-procedure TSCFileTreeView.SetFileMask(const AValue: string);
+procedure TFileTreeView.SetFileMask(const AValue: string);
 begin
   if FFileMask = AValue then
   begin
@@ -814,7 +814,7 @@ begin
   ReapplyFilter;
 end;
 
-procedure TSCFileTreeView.SetRootFolder(const AValue: string);
+procedure TFileTreeView.SetRootFolder(const AValue: string);
 begin
   FRootFolder := AValue;
   { 다른 폴더로 옮겨 가는 것이므로 선택·스크롤을 처음으로 되돌린다(AResetView=True) —

@@ -9,8 +9,8 @@
   히트테스트만 맡는다.
 
   [SC* 베이스]
-  TSCPanel 파생 — D2D 렌더·테마 토큰. 탭 모양은 문서 탭(TSCPageControl 기본 tsLine)과
-  같은 TSCTabStyleRenderer 로 그린다. 띠 전체를 「가로 탭 줄」 좌표계로 보고 그 줄을
+  TSCPanel 파생 — D2D 렌더·테마 토큰. 탭 모양은 문서 탭(TPageControl 기본 tsLine)과
+  같은 TTabStyleRenderer 로 그린다. 띠 전체를 「가로 탭 줄」 좌표계로 보고 그 줄을
   에지에 맞게 돌려 얹는다 — 왼쪽 띠는 −90도, 오른쪽 띠는 +90도, 위·아래 띠는 그대로
   (아래 띠는 tbpBottom). 어느 에지든 탭의 열린 쪽(내용 쪽)이 판이 펼쳐지는 쪽을 향한다.
 
@@ -39,15 +39,15 @@ uses
 {$ENDREGION}
 
 type
-  TSCAutoHideStrip = class;
+  TAutoHideStrip = class;
 
   /// <summary>스트립 탭 클릭 통지.</summary>
-  TSCAutoHideTabEvent = procedure(ASender: TSCAutoHideStrip; const APanelId: string) of object;
+  TAutoHideTabEvent = procedure(ASender: TAutoHideStrip; const APanelId: string) of object;
 
   /// <summary>
   ///   한 에지에 접힌 툴창들의 제목 탭을 그리는 스트립.
   /// </summary>
-  TSCAutoHideStrip = class(TSCPanel)
+  TAutoHideStrip = class(TSCPanel)
   private
     type
       TTab = record
@@ -57,10 +57,10 @@ type
       end;
   private
     FActiveTabId: string;
-    FEdge: TSCDockArea;
+    FEdge: TDockArea;
     FHotIndex: Integer;
     FTabs: TList<TTab>;
-    FOnTabClick: TSCAutoHideTabEvent;
+    FOnTabClick: TAutoHideTabEvent;
     function  Scaled(AValue: Integer): Integer;
     procedure SetActiveTabId(const AValue: string);
     /// <summary>세로 에지(좌/우)인지.</summary>
@@ -75,7 +75,7 @@ type
     /// <summary>탭 하나의 탭 방향 길이(px).</summary>
     function  TabLength(const ATab: TTab): Integer;
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure CMMouseLeave(var AMessage: TMessage); message CM_MOUSELEAVE;
@@ -99,9 +99,9 @@ type
     /// </summary>
     property ActiveTabId: string read FActiveTabId write SetActiveTabId;
     /// <summary>이 스트립이 붙는 에지.</summary>
-    property Edge: TSCDockArea read FEdge write FEdge;
+    property Edge: TDockArea read FEdge write FEdge;
     /// <summary>탭 클릭 통지.</summary>
-    property OnTabClick: TSCAutoHideTabEvent read FOnTabClick write FOnTabClick;
+    property OnTabClick: TAutoHideTabEvent read FOnTabClick write FOnTabClick;
   end;
 
 const
@@ -124,12 +124,12 @@ uses
 {$ENDREGION}
 
 const
-  // 문서 탭(TSCPageControl 기본)과 같은 모양 — 모양 수치도 렌더러 기본값을 그대로 쓴다.
+  // 문서 탭(TPageControl 기본)과 같은 모양 — 모양 수치도 렌더러 기본값을 그대로 쓴다.
   AUTOHIDE_TAB_STYLE = tsLine;
 
-{$REGION 'TSCAutoHideStrip'}
+{$REGION 'TAutoHideStrip'}
 
-constructor TSCAutoHideStrip.Create(AOwner: TComponent);
+constructor TAutoHideStrip.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FTabs := TList<TTab>.Create;
@@ -138,18 +138,18 @@ begin
   UseThemeColor := True;
 end;
 
-destructor TSCAutoHideStrip.Destroy;
+destructor TAutoHideStrip.Destroy;
 begin
   FreeAndNil(FTabs);
   inherited;
 end;
 
-function TSCAutoHideStrip.Scaled(AValue: Integer): Integer;
+function TAutoHideStrip.Scaled(AValue: Integer): Integer;
 begin
   Result := MulDiv(AValue, CurrentPPI, 96);
 end;
 
-procedure TSCAutoHideStrip.SetActiveTabId(const AValue: string);
+procedure TAutoHideStrip.SetActiveTabId(const AValue: string);
 begin
   if SameText(FActiveTabId, AValue) then
   begin
@@ -160,19 +160,19 @@ begin
   Invalidate;
 end;
 
-function TSCAutoHideStrip.IsVertical: Boolean;
+function TAutoHideStrip.IsVertical: Boolean;
 begin
   Result := FEdge in [daLeft, daRight];
 end;
 
-procedure TSCAutoHideStrip.ClearTabs;
+procedure TAutoHideStrip.ClearTabs;
 begin
   FTabs.Clear;
   FHotIndex := -1;
   Invalidate;
 end;
 
-procedure TSCAutoHideStrip.AddTab(const APanelId, ATitle: string);
+procedure TAutoHideStrip.AddTab(const APanelId, ATitle: string);
 begin
   var LTab: TTab;
   LTab.PanelId := APanelId;
@@ -182,17 +182,17 @@ begin
   Invalidate;
 end;
 
-function TSCAutoHideStrip.TabCount: Integer;
+function TAutoHideStrip.TabCount: Integer;
 begin
   Result := FTabs.Count;
 end;
 
-function TSCAutoHideStrip.Thickness: Integer;
+function TAutoHideStrip.Thickness: Integer;
 begin
   Result := Scaled(SC_AUTOHIDE_THICKNESS);
 end;
 
-function TSCAutoHideStrip.StripLength: Integer;
+function TAutoHideStrip.StripLength: Integer;
 begin
   if IsVertical then
   begin
@@ -204,7 +204,7 @@ begin
   end;
 end;
 
-function TSCAutoHideStrip.TabLength(const ATab: TTab): Integer;
+function TAutoHideStrip.TabLength(const ATab: TTab): Integer;
 begin
   if IsVertical then
   begin
@@ -216,7 +216,7 @@ begin
   end;
 end;
 
-function TSCAutoHideStrip.TabBarStart(const ATab: TTab): Integer;
+function TAutoHideStrip.TabBarStart(const ATab: TTab): Integer;
 begin
   // 왼쪽 띠는 탭 줄을 −90도 돌려 얹으므로 줄의 시작(u=0)이 띠의 <b>아래</b> 끝이다.
   // 탭은 위에서부터 늘어서야 하므로 줄 위에서는 끝에서부터 거꾸로 놓인다.
@@ -237,7 +237,7 @@ begin
   end;
 end;
 
-procedure TSCAutoHideStrip.LayoutTabs;
+procedure TAutoHideStrip.LayoutTabs;
 begin
   { 문서 탭과 같이 탭을 붙여 늘어세운다 — 활성 탭의 어깨가 이웃 탭 위로 살짝 물린다(활성 탭만
     외곽선을 두르고 마지막에 그리므로 선이 엇갈리지 않는다). }
@@ -266,7 +266,7 @@ begin
   end;
 end;
 
-function TSCAutoHideStrip.TabAt(AX, AY: Integer): Integer;
+function TAutoHideStrip.TabAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
   // 히트테스트는 Paint 를 기다리지 않는다 — 탭 사각형을 즉시 재계산한다(Paint 가 아직 안 돌아
@@ -282,7 +282,7 @@ begin
   end;
 end;
 
-procedure TSCAutoHideStrip.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TAutoHideStrip.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   var LHot := TabAt(AX, AY);
@@ -294,7 +294,7 @@ begin
   end;
 end;
 
-procedure TSCAutoHideStrip.CMMouseLeave(var AMessage: TMessage);
+procedure TAutoHideStrip.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
   if FHotIndex <> -1 then
@@ -305,7 +305,7 @@ begin
   end;
 end;
 
-procedure TSCAutoHideStrip.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TAutoHideStrip.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   if AButton <> mbLeft then
@@ -320,7 +320,7 @@ begin
   end;
 end;
 
-procedure TSCAutoHideStrip.DoTabClick(const APanelId: string);
+procedure TAutoHideStrip.DoTabClick(const APanelId: string);
 begin
   if Assigned(FOnTabClick) then
   begin
@@ -328,7 +328,7 @@ begin
   end;
 end;
 
-procedure TSCAutoHideStrip.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TAutoHideStrip.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 시트가 값을 주면 그것을, 없으면 테마 토큰. 바탕은 문서 탭 줄과 같은 tab.bar 다. }
   var LBg: TColor;
@@ -348,7 +348,7 @@ begin
     LPosition := tbpBottom;
   end;
 
-  var LShape := TSCTabStyleRenderer.DefaultParams(AUTOHIDE_TAB_STYLE, LPosition, CurrentPPI / 96);
+  var LShape := TTabStyleRenderer.DefaultParams(AUTOHIDE_TAB_STYLE, LPosition, CurrentPPI / 96);
   var LFlare := System.Math.Max(0, LShape.Px(LShape.ShoulderWidth) - LShape.Px(LShape.Inset));
   var LLen := StripLength;
 
@@ -460,7 +460,7 @@ begin
 
         // 모양은 늘 「활성 탭」 모양(채움 + 내용 쪽만 열린 외곽선)이다 — 문서 탭의 비활성 모양은 글자뿐이라
         // 띠에 쓰면 탭이 보이지 않는다.
-        TSCTabStyleRenderer.PaintBackground(ACanvas, LTabRect, AUTOHIDE_TAB_STYLE, True, False,
+        TTabStyleRenderer.PaintBackground(ACanvas, LTabRect, AUTOHIDE_TAB_STYLE, True, False,
           LShape, LOverlay);
 
         var LTextColor: TColor;

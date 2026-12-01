@@ -16,7 +16,7 @@
 
   [크기 배분]
   분할 축을 따라 고정(px) → 비율(%) → 나머지 가중분배(fr) 순으로 나눈다(CSS grid 관례,
-  dashboard TSCDockLayout 의 배분 규칙을 축 일반화해 계승). 반올림 잔차는 **마지막 가시
+  dashboard TDockLayout 의 배분 규칙을 축 일반화해 계승). 반올림 잔차는 **마지막 가시
   자식이 흡수**해 1px 틈이 생기지 않게 한다.
 
   [접기]
@@ -53,25 +53,25 @@ resourcestring
   SLayoutJsonRootNotObject = '레이아웃 JSON 최상위가 객체가 아닙니다.';
 
 type
-  TSCDockNode = class;
+  TDockNode = class;
 
   /// <summary>노드 소멸 직전 통지 — 외부(매니저)가 노드 포인터로 만든 매핑을 정리하도록.</summary>
-  TSCDockNodeNotify = reference to procedure(ANode: TSCDockNode);
+  TDockNodeNotify = reference to procedure(ANode: TDockNode);
 
   /// <summary>도크 트리의 노드. 리프는 패널 ID 와 활성 인덱스를, 분할 노드는 방향과 자식 노드를 담는다.</summary>
-  TSCDockNode = class
+  TDockNode = class
   private
     FActiveIndex: Integer;
-    FChildren: TObjectList<TSCDockNode>;
+    FChildren: TObjectList<TDockNode>;
     FCollapsed: Boolean;
-    FOnDestroying: TSCDockNodeNotify;
-    FOrientation: TSCDockOrientation;
+    FOnDestroying: TDockNodeNotify;
+    FOrientation: TDockOrientation;
     FPanels: TList<string>;
-    FParent: TSCDockNode;   // 약참조 — 소유는 부모의 FChildren 이 한다
+    FParent: TDockNode;   // 약참조 — 소유는 부모의 FChildren 이 한다
     FRect: TRect;
-    FSavedSize: TSCDockSize;
-    FSize: TSCDockSize;
-    function  GetChild(AIndex: Integer): TSCDockNode;
+    FSavedSize: TDockSize;
+    FSize: TDockSize;
+    function  GetChild(AIndex: Integer): TDockNode;
     function  GetChildCount: Integer;
     function  GetPanel(AIndex: Integer): string;
     function  GetPanelCount: Integer;
@@ -102,16 +102,16 @@ type
     function  ActivePanel: string;
 
     /// <summary>자식을 끝에 추가하고 소유권을 가져간다.</summary>
-    procedure AddChild(ANode: TSCDockNode; const ASize: TSCDockSize);
+    procedure AddChild(ANode: TDockNode; const ASize: TDockSize);
     /// <summary>자식을 지정 위치에 삽입하고 소유권을 가져간다.</summary>
-    procedure InsertChild(AIndex: Integer; ANode: TSCDockNode; const ASize: TSCDockSize);
+    procedure InsertChild(AIndex: Integer; ANode: TDockNode; const ASize: TDockSize);
     /// <summary>자식을 목록에서 떼어내고 소유권을 호출자에게 넘긴다(해제하지 않음).</summary>
-    function  ExtractChild(ANode: TSCDockNode): TSCDockNode;
+    function  ExtractChild(ANode: TDockNode): TDockNode;
 
     /// <summary>이 노드와 자손 중 해당 패널을 담은 리프를 찾는다(없으면 nil).</summary>
-    function  FindLeafOf(const APanelId: string): TSCDockNode;
+    function  FindLeafOf(const APanelId: string): TDockNode;
     /// <summary>이 노드와 자손 리프를 순회 수집한다(접힌 노드 포함).</summary>
-    procedure CollectLeaves(AList: TList<TSCDockNode>);
+    procedure CollectLeaves(AList: TList<TDockNode>);
 
     /// <summary>패널 목록에서 활성 패널의 0부터 시작하는 인덱스(초기값 -1).</summary>
     /// <remarks>주의: 대입 시 범위를 검사하지 않는다. 범위를 벗어나면 ActivePanel 은 빈 문자열을 반환한다.</remarks>
@@ -119,11 +119,11 @@ type
     /// <summary>이 노드가 직접 소유한 자식 노드 수(접힌 자식 포함).</summary>
     property ChildCount: Integer read GetChildCount;
     /// <summary>이 노드가 소유한 자식 목록에서 0부터 시작하는 지정 위치의 노드.</summary>
-    property Children[AIndex: Integer]: TSCDockNode read GetChild;
+    property Children[AIndex: Integer]: TDockNode read GetChild;
     /// <summary>접힘 상태. 접으면 현재 크기를 보관하고 배분에서 0 으로 취급된다.</summary>
     property Collapsed: Boolean read FCollapsed write SetCollapsed;
     /// <summary>분할 노드의 자식 배치 방향. 가로는 좌→우, 세로는 위→아래로 배치한다.</summary>
-    property Orientation: TSCDockOrientation read FOrientation write FOrientation;
+    property Orientation: TDockOrientation read FOrientation write FOrientation;
     /// <summary>이 노드에 직접 저장된 패널 ID 수.</summary>
     property PanelCount: Integer read GetPanelCount;
     /// <summary>이 노드의 패널 목록에서 0부터 시작하는 지정 위치의 패널 ID.</summary>
@@ -131,34 +131,34 @@ type
     /// <summary>이 노드가 소멸되기 직전 호출된다 — 외부가 노드 포인터로 만든 매핑(예: 노드→
     ///   사이트)을 dangling 이 되기 전에 정리하도록. 노드 트리 재구성(RemovePanel/PruneNode)이
     ///   노드를 해제할 때 발생한다.</summary>
-    property OnDestroying: TSCDockNodeNotify read FOnDestroying write FOnDestroying;
+    property OnDestroying: TDockNodeNotify read FOnDestroying write FOnDestroying;
     /// <summary>이 노드를 소유한 부모 노드(부모가 없으면 nil).</summary>
-    property Parent: TSCDockNode read FParent;
+    property Parent: TDockNode read FParent;
     /// <summary>Compute 가 채운 화면 사각형.</summary>
     property Rect: TRect read FRect;
     /// <summary>부모 분할 축 방향의 크기 지정.</summary>
-    property Size: TSCDockSize read FSize write FSize;
+    property Size: TDockSize read FSize write FSize;
   end;
 
   /// <summary>
   ///   도크 레이아웃. 루트 노드를 소유하고 사각형 배분·히트테스트·구조 변경·JSON 직렬화를
   ///   제공한다. 컨트롤을 전혀 모르므로 단위테스트에서 그대로 쓸 수 있다.
   /// </summary>
-  TSCDockLayout = class
+  TDockLayout = class
   private
     FMinLeafSize: Integer;
-    FRoot: TSCDockNode;
-    procedure ComputeNode(ANode: TSCDockNode; const ARect: TRect);
+    FRoot: TDockNode;
+    procedure ComputeNode(ANode: TDockNode; const ARect: TRect);
     /// <summary>분할 노드의 자식들에게 축 길이를 배분한다(px→%→fr, 잔차는 마지막 가시 자식).</summary>
-    procedure DistributeChildren(ANode: TSCDockNode; const ARect: TRect);
-    function  LeafAtNode(ANode: TSCDockNode; const APoint: TPoint): TSCDockNode;
+    procedure DistributeChildren(ANode: TDockNode; const ARect: TRect);
+    function  LeafAtNode(ANode: TDockNode; const APoint: TPoint): TDockNode;
     /// <summary>노드를 대상 JSON 객체에 기록한다(배열이 자식 객체를 소유하는 SCJson 모델에 맞춰
     ///   새 객체를 만들어 반환하지 않고 주어진 객체를 채운다).</summary>
-    procedure WriteNode(ANode: TSCDockNode; ATarget: TJsonObject; APPI: Integer);
-    function  ReadNode(ASource: TJsonObject; APPI: Integer): TSCDockNode;
-    procedure ScaleNode(ANode: TSCDockNode; AMul, ADiv: Integer);
+    procedure WriteNode(ANode: TDockNode; ATarget: TJsonObject; APPI: Integer);
+    function  ReadNode(ASource: TJsonObject; APPI: Integer): TDockNode;
+    procedure ScaleNode(ANode: TDockNode; AMul, ADiv: Integer);
     /// <summary>자식이 하나만 남은 분할을 그 자식으로 승격시켜 트리를 정리한다.</summary>
-    procedure PruneNode(ANode: TSCDockNode);
+    procedure PruneNode(ANode: TDockNode);
   public
     constructor Create;
     destructor Destroy; override;
@@ -170,15 +170,15 @@ type
     procedure Compute(const AClient: TRect);
 
     /// <summary>좌표를 품은 리프를 찾는다(없으면 nil). Compute 후에 유효하다.</summary>
-    function  LeafAt(const APoint: TPoint): TSCDockNode;
+    function  LeafAt(const APoint: TPoint): TDockNode;
     /// <summary>드롭 대상 판정 — 좌표 아래 리프와 붙일 방향을 돌려준다.
     ///   리프 가장자리 <see cref="EdgeFraction"/> 이내면 그 방향, 아니면 daCenter(탭 합류).</summary>
     /// <returns>리프를 찾았으면 True.</returns>
-    function  DropTargetAt(const APoint: TPoint; out ALeaf: TSCDockNode;
-      out AArea: TSCDockArea): Boolean;
+    function  DropTargetAt(const APoint: TPoint; out ALeaf: TDockNode;
+      out AArea: TDockArea): Boolean;
 
     /// <summary>패널을 담은 리프를 찾는다(없으면 nil).</summary>
-    function  FindLeafOf(const APanelId: string): TSCDockNode;
+    function  FindLeafOf(const APanelId: string): TDockNode;
     /// <summary>레이아웃에 담긴 모든 패널 ID 를 트리 순서대로 수집한다.</summary>
     function  AllPanels: TArray<string>;
 
@@ -189,12 +189,12 @@ type
     /// <param name="ATarget">기준 리프. 이 레이아웃 소속이어야 한다.</param>
     /// <param name="AArea">붙일 방향. daNone 은 daCenter 로 간주한다.</param>
     /// <param name="APanelId">도킹할 패널 ID.</param>
-    /// <exception cref="ESCDockError">ATarget 이 nil 이거나 리프가 아닐 때.</exception>
-    procedure DockPanel(ATarget: TSCDockNode; AArea: TSCDockArea; const APanelId: string);
+    /// <exception cref="EDockError">ATarget 이 nil 이거나 리프가 아닐 때.</exception>
+    procedure DockPanel(ATarget: TDockNode; AArea: TDockArea; const APanelId: string);
     /// <summary>패널을 <b>도크 사이트 전체</b>의 한쪽 가장자리에 붙인다.</summary>
     /// <param name="AArea">붙일 가장자리. daCenter/daNone 은 쓸 수 없다(나눌 방향이 없다).</param>
     /// <param name="APanelId">도킹할 패널 ID.</param>
-    /// <exception cref="ESCDockError">AArea 가 가장자리가 아닐 때.</exception>
+    /// <exception cref="EDockError">AArea 가 가장자리가 아닐 때.</exception>
     /// <remarks>
     ///   주의: <c>DockPanel</c> 은 <b>리프</b>를 기준으로 나누므로 여러 패널이 쌓인 도크에서는
     ///   커서가 얹힌 그 작은 존만 갈린다. 다이아몬드의 바깥 네 칸은 「사이트의 그 쪽」이라는
@@ -203,7 +203,7 @@ type
     ///   주의: 루트의 분할 방향이 이미 같으면 <b>한 겹 더 감싸지 않고</b> 양끝에 끼운다 —
     ///   감싸면 왼쪽에 두 번 붙일 때마다 중첩이 깊어져 크기 조절이 엉킨다.
     /// </remarks>
-    procedure DockPanelAtEdge(AArea: TSCDockArea; const APanelId: string);
+    procedure DockPanelAtEdge(AArea: TDockArea; const APanelId: string);
     /// <summary>패널을 레이아웃에서 제거하고 빈 존·홑자식 분할을 정리한다.</summary>
     /// <returns>제거했으면 True.</returns>
     function  RemovePanel(const APanelId: string): Boolean;
@@ -213,14 +213,14 @@ type
     function  ToJson(APPI: Integer = 96): TJsonObject;
     /// <summary>JSON 객체에서 레이아웃을 복원한다(기존 내용은 버린다).</summary>
     /// <param name="APPI">복원할 배율. 기록된 96dpi 논리값 px 를 이 배율로 올린다. 0 이하면 96.</param>
-    /// <exception cref="ESCDockError">구조가 올바르지 않을 때.</exception>
+    /// <exception cref="EDockError">구조가 올바르지 않을 때.</exception>
     procedure FromJson(AJson: TJsonObject; APPI: Integer = 96);
     /// <summary>JSON 문자열로 직렬화한다.</summary>
     /// <param name="APPI">트리의 px 크기가 놓인 배율. 저장 값은 96dpi 논리값이다.</param>
     function  SaveToString(APPI: Integer = 96): string;
     /// <summary>JSON 문자열에서 복원한다.</summary>
     /// <param name="APPI">복원할 배율. 저장된 논리값 px 를 이 배율로 올린다.</param>
-    /// <exception cref="ESCDockError">파싱 실패 또는 구조 오류.</exception>
+    /// <exception cref="EDockError">파싱 실패 또는 구조 오류.</exception>
     procedure LoadFromString(const AText: string; APPI: Integer = 96);
 
     /// <summary>모든 노드의 px 크기(접힌 노드의 복원용 크기 포함)에 AMul/ADiv 를 곱한다.
@@ -230,7 +230,7 @@ type
     procedure ScaleSizes(AMul, ADiv: Integer);
 
     /// <summary>루트 노드(항상 존재).</summary>
-    property Root: TSCDockNode read FRoot;
+    property Root: TDockNode read FRoot;
     /// <summary>존이 이보다 작아지지 않게 하는 최소 픽셀(기본 40).</summary>
     property MinLeafSize: Integer read FMinLeafSize write FMinLeafSize;
   end;
@@ -248,20 +248,20 @@ uses
   SCLang;
 {$ENDREGION}
 
-{$REGION 'TSCDockNode'}
+{$REGION 'TDockNode'}
 
-constructor TSCDockNode.Create;
+constructor TDockNode.Create;
 begin
   inherited Create;
-  FChildren := TObjectList<TSCDockNode>.Create(True);   // 자식 소유
+  FChildren := TObjectList<TDockNode>.Create(True);   // 자식 소유
   FPanels := TList<string>.Create;
   FActiveIndex := -1;
   FOrientation := doHorizontal;
-  FSize := TSCDockSize.Fraction(1);
+  FSize := TDockSize.Fraction(1);
   FSavedSize := FSize;
 end;
 
-destructor TSCDockNode.Destroy;
+destructor TDockNode.Destroy;
 begin
   // 외부가 이 노드 포인터로 만든 매핑을 정리하도록 소멸 통지(자식 해제 전 — 이 노드 자체만 대상).
   if Assigned(FOnDestroying) then
@@ -274,27 +274,27 @@ begin
   inherited;
 end;
 
-function TSCDockNode.GetChild(AIndex: Integer): TSCDockNode;
+function TDockNode.GetChild(AIndex: Integer): TDockNode;
 begin
   Result := FChildren[AIndex];
 end;
 
-function TSCDockNode.GetChildCount: Integer;
+function TDockNode.GetChildCount: Integer;
 begin
   Result := FChildren.Count;
 end;
 
-function TSCDockNode.GetPanel(AIndex: Integer): string;
+function TDockNode.GetPanel(AIndex: Integer): string;
 begin
   Result := FPanels[AIndex];
 end;
 
-function TSCDockNode.GetPanelCount: Integer;
+function TDockNode.GetPanelCount: Integer;
 begin
   Result := FPanels.Count;
 end;
 
-procedure TSCDockNode.SetCollapsed(AValue: Boolean);
+procedure TDockNode.SetCollapsed(AValue: Boolean);
 begin
   if FCollapsed = AValue then
   begin
@@ -314,17 +314,17 @@ begin
   FCollapsed := AValue;
 end;
 
-function TSCDockNode.IsLeaf: Boolean;
+function TDockNode.IsLeaf: Boolean;
 begin
   Result := FChildren.Count = 0;
 end;
 
-function TSCDockNode.IsTabbed: Boolean;
+function TDockNode.IsTabbed: Boolean;
 begin
   Result := IsLeaf and (FPanels.Count > 1);
 end;
 
-function TSCDockNode.MovePanel(const APanelId: string; ANewIndex: Integer): Boolean;
+function TDockNode.MovePanel(const APanelId: string; ANewIndex: Integer): Boolean;
 begin
   Result := False;
 
@@ -363,7 +363,7 @@ begin
   Result := True;
 end;
 
-procedure TSCDockNode.AddPanel(const APanelId: string);
+procedure TDockNode.AddPanel(const APanelId: string);
 begin
   var LIndex := IndexOfPanel(APanelId);
   if LIndex < 0 then
@@ -374,7 +374,7 @@ begin
   FActiveIndex := LIndex;
 end;
 
-function TSCDockNode.RemovePanel(const APanelId: string): Boolean;
+function TDockNode.RemovePanel(const APanelId: string): Boolean;
 begin
   var LIndex := IndexOfPanel(APanelId);
   Result := LIndex >= 0;
@@ -403,7 +403,7 @@ begin
   end;
 end;
 
-function TSCDockNode.IndexOfPanel(const APanelId: string): Integer;
+function TDockNode.IndexOfPanel(const APanelId: string): Integer;
 begin
   for var I := 0 to FPanels.Count - 1 do
   begin
@@ -416,7 +416,7 @@ begin
   Result := -1;
 end;
 
-function TSCDockNode.ActivePanel: string;
+function TDockNode.ActivePanel: string;
 begin
   if (FActiveIndex >= 0) and (FActiveIndex < FPanels.Count) then
   begin
@@ -428,16 +428,16 @@ begin
   end;
 end;
 
-procedure TSCDockNode.AddChild(ANode: TSCDockNode; const ASize: TSCDockSize);
+procedure TDockNode.AddChild(ANode: TDockNode; const ASize: TDockSize);
 begin
   InsertChild(FChildren.Count, ANode, ASize);
 end;
 
-procedure TSCDockNode.InsertChild(AIndex: Integer; ANode: TSCDockNode; const ASize: TSCDockSize);
+procedure TDockNode.InsertChild(AIndex: Integer; ANode: TDockNode; const ASize: TDockSize);
 begin
   if not Assigned(ANode) then
   begin
-    raise ESCDockError.Create(SRes(@SDockChildNodeNil));
+    raise EDockError.Create(SRes(@SDockChildNodeNil));
   end;
 
   ANode.FSize := ASize;
@@ -446,7 +446,7 @@ begin
   FChildren.Insert(AIndex, ANode);
 end;
 
-function TSCDockNode.ExtractChild(ANode: TSCDockNode): TSCDockNode;
+function TDockNode.ExtractChild(ANode: TDockNode): TDockNode;
 begin
   Result := nil;
   var LIndex := FChildren.IndexOf(ANode);
@@ -463,7 +463,7 @@ begin
   end;
 end;
 
-function TSCDockNode.FindLeafOf(const APanelId: string): TSCDockNode;
+function TDockNode.FindLeafOf(const APanelId: string): TDockNode;
 begin
   if IsLeaf then
   begin
@@ -487,7 +487,7 @@ begin
   Result := nil;
 end;
 
-procedure TSCDockNode.CollectLeaves(AList: TList<TSCDockNode>);
+procedure TDockNode.CollectLeaves(AList: TList<TDockNode>);
 begin
   if IsLeaf then
   begin
@@ -503,33 +503,33 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDockLayout'}
+{$REGION 'TDockLayout'}
 
-constructor TSCDockLayout.Create;
+constructor TDockLayout.Create;
 begin
   inherited Create;
   FMinLeafSize := SC_DOCK_MIN_LEAF_SIZE;
-  FRoot := TSCDockNode.Create;
+  FRoot := TDockNode.Create;
 end;
 
-destructor TSCDockLayout.Destroy;
+destructor TDockLayout.Destroy;
 begin
   FreeAndNil(FRoot);
   inherited;
 end;
 
-procedure TSCDockLayout.Clear;
+procedure TDockLayout.Clear;
 begin
   FreeAndNil(FRoot);
-  FRoot := TSCDockNode.Create;
+  FRoot := TDockNode.Create;
 end;
 
-procedure TSCDockLayout.Compute(const AClient: TRect);
+procedure TDockLayout.Compute(const AClient: TRect);
 begin
   ComputeNode(FRoot, AClient);
 end;
 
-procedure TSCDockLayout.ComputeNode(ANode: TSCDockNode; const ARect: TRect);
+procedure TDockLayout.ComputeNode(ANode: TDockNode; const ARect: TRect);
 begin
   ANode.FRect := ARect;
   if ANode.IsLeaf then
@@ -540,7 +540,7 @@ begin
   DistributeChildren(ANode, ARect);
 end;
 
-procedure TSCDockLayout.DistributeChildren(ANode: TSCDockNode; const ARect: TRect);
+procedure TDockLayout.DistributeChildren(ANode: TDockNode; const ARect: TRect);
 begin
   var LHorizontal := ANode.Orientation = doHorizontal;
 
@@ -639,7 +639,7 @@ begin
   end;
 
   { 주의: <b>가시 자식은 아무도 0 이 되지 않게 한다.</b> 앞 자식들이 픽셀 크기로 전체를
-    먹으면 뒤 자식의 길이가 0 이 되는데, <c>TSCDockManager.PlaceNode</c> 가 넓이 0 인
+    먹으면 뒤 자식의 길이가 0 이 되는데, <c>TDockManager.PlaceNode</c> 가 넓이 0 인
     존의 사이트를 <c>Visible := False</c> 로 두므로 <b>그 패널이 흔적 없이 사라진다</b>.
     주의: 사라지는 것이 <b>조용해서</b> 나쁘다 — 오류도, 빈 자리도 남지 않아 사용자는 패널이
       닫힌 줄 안다. 좁게라도 보이면 손잡이를 끌어 되살릴 수 있다.
@@ -764,12 +764,12 @@ begin
   end;
 end;
 
-function TSCDockLayout.LeafAt(const APoint: TPoint): TSCDockNode;
+function TDockLayout.LeafAt(const APoint: TPoint): TDockNode;
 begin
   Result := LeafAtNode(FRoot, APoint);
 end;
 
-function TSCDockLayout.LeafAtNode(ANode: TSCDockNode; const APoint: TPoint): TSCDockNode;
+function TDockLayout.LeafAtNode(ANode: TDockNode; const APoint: TPoint): TDockNode;
 begin
   Result := nil;
   if not ANode.Rect.Contains(APoint) then
@@ -792,8 +792,8 @@ begin
   end;
 end;
 
-function TSCDockLayout.DropTargetAt(const APoint: TPoint; out ALeaf: TSCDockNode;
-  out AArea: TSCDockArea): Boolean;
+function TDockLayout.DropTargetAt(const APoint: TPoint; out ALeaf: TDockNode;
+  out AArea: TDockArea): Boolean;
 begin
   AArea := daNone;
   ALeaf := LeafAt(APoint);
@@ -844,14 +844,14 @@ begin
   end;
 end;
 
-function TSCDockLayout.FindLeafOf(const APanelId: string): TSCDockNode;
+function TDockLayout.FindLeafOf(const APanelId: string): TDockNode;
 begin
   Result := FRoot.FindLeafOf(APanelId);
 end;
 
-function TSCDockLayout.AllPanels: TArray<string>;
+function TDockLayout.AllPanels: TArray<string>;
 begin
-  var LLeaves := TList<TSCDockNode>.Create;
+  var LLeaves := TList<TDockNode>.Create;
   try
     FRoot.CollectLeaves(LLeaves);
 
@@ -874,26 +874,26 @@ begin
   end;
 end;
 
-procedure TSCDockLayout.AddFirstPanel(const APanelId: string);
+procedure TDockLayout.AddFirstPanel(const APanelId: string);
 begin
   if not FRoot.IsLeaf then
   begin
-    raise ESCDockError.Create(SRes(@SDockRootAlreadySplit));
+    raise EDockError.Create(SRes(@SDockRootAlreadySplit));
   end;
 
   FRoot.AddPanel(APanelId);
 end;
 
-procedure TSCDockLayout.DockPanel(ATarget: TSCDockNode; AArea: TSCDockArea; const APanelId: string);
+procedure TDockLayout.DockPanel(ATarget: TDockNode; AArea: TDockArea; const APanelId: string);
 begin
   if not Assigned(ATarget) then
   begin
-    raise ESCDockError.Create(SRes(@SDockAnchorNodeNil));
+    raise EDockError.Create(SRes(@SDockAnchorNodeNil));
   end;
 
   if not ATarget.IsLeaf then
   begin
-    raise ESCDockError.Create(SRes(@SDockAnchorMustBeLeaf));
+    raise EDockError.Create(SRes(@SDockAnchorMustBeLeaf));
   end;
 
   // 탭 합류 — 분할 없이 같은 존에 넣는다.
@@ -910,12 +910,12 @@ begin
   end;
 
   // 새 패널을 담을 리프.
-  var LNewLeaf := TSCDockNode.Create;
+  var LNewLeaf := TDockNode.Create;
   LNewLeaf.AddPanel(APanelId);
 
   // 기준 리프를 분할로 바꾸는 대신, 기준 리프의 내용을 새 리프로 옮기고 기준을 분할로 재사용한다
   // — 이렇게 하면 호출자가 들고 있던 ATarget 참조와 부모 연결이 그대로 유지된다.
-  var LMoved := TSCDockNode.Create;
+  var LMoved := TDockNode.Create;
   LMoved.FOrientation := ATarget.FOrientation;
   for var I := 0 to ATarget.PanelCount - 1 do
   begin
@@ -928,7 +928,7 @@ begin
   ATarget.FOrientation := LOrientation;
 
   // 기존 내용과 새 패널을 반반 나눠 갖는다.
-  var LHalf := TSCDockSize.Fraction(1);
+  var LHalf := TDockSize.Fraction(1);
   if AArea in [daLeft, daTop] then
   begin
     ATarget.AddChild(LNewLeaf, LHalf);
@@ -941,11 +941,11 @@ begin
   end;
 end;
 
-procedure TSCDockLayout.DockPanelAtEdge(AArea: TSCDockArea; const APanelId: string);
+procedure TDockLayout.DockPanelAtEdge(AArea: TDockArea; const APanelId: string);
 begin
   if AArea in [daNone, daCenter] then
   begin
-    raise ESCDockError.Create(SRes(@SDockEdgeAreaRequired));
+    raise EDockError.Create(SRes(@SDockEdgeAreaRequired));
   end;
 
   { 루트가 리프면 나눌 상대가 하나뿐이라 기존 경로가 그대로 맞는다. }
@@ -961,10 +961,10 @@ begin
     LOrientation := doVertical;
   end;
 
-  var LNewLeaf := TSCDockNode.Create;
+  var LNewLeaf := TDockNode.Create;
   LNewLeaf.AddPanel(APanelId);
 
-  var LHalf := TSCDockSize.Fraction(1);
+  var LHalf := TDockSize.Fraction(1);
 
   { 방향이 이미 같으면 그 축의 양끝에 끼우기만 한다. }
   if FRoot.FOrientation = LOrientation then
@@ -985,7 +985,7 @@ begin
     DockPanel 이 리프에 쓰는 것과 같은 수법이다. 루트 객체를 바꾸지 않으므로 밖에서 들고
     있는 루트 참조가 그대로 산다. 주의: 자식의 Size 는 옮기면서 <b>보존</b>한다(사용자가 맞춰 둔
     분할 비율이다 — 여기서 균등으로 되돌리면 붙일 때마다 배치가 튄다). }
-  var LMoved := TSCDockNode.Create;
+  var LMoved := TDockNode.Create;
   LMoved.FOrientation := FRoot.FOrientation;
   while FRoot.ChildCount > 0 do
   begin
@@ -1009,7 +1009,7 @@ begin
   end;
 end;
 
-function TSCDockLayout.RemovePanel(const APanelId: string): Boolean;
+function TDockLayout.RemovePanel(const APanelId: string): Boolean;
 begin
   var LLeaf := FindLeafOf(APanelId);
   Result := Assigned(LLeaf);
@@ -1039,7 +1039,7 @@ begin
   PruneNode(LParent);
 end;
 
-procedure TSCDockLayout.PruneNode(ANode: TSCDockNode);
+procedure TDockLayout.PruneNode(ANode: TDockNode);
 begin
   if not Assigned(ANode) or ANode.IsLeaf then
   begin
@@ -1088,22 +1088,22 @@ begin
 end;
 
 // px 크기만 배율을 바꾼다. %·fr 은 화면 배율과 무관하다.
-function ScalePixelSize(const ASize: TSCDockSize; AMul, ADiv: Integer): TSCDockSize;
+function ScalePixelSize(const ASize: TDockSize; AMul, ADiv: Integer): TDockSize;
 begin
   Result := ASize;
   if (ASize.Kind = dskPixel) and (ADiv > 0) then
   begin
-    Result := TSCDockSize.Pixel(ASize.Value * AMul / ADiv);
+    Result := TDockSize.Pixel(ASize.Value * AMul / ADiv);
   end;
 end;
 
-procedure TSCDockLayout.WriteNode(ANode: TSCDockNode; ATarget: TJsonObject; APPI: Integer);
+procedure TDockLayout.WriteNode(ANode: TDockNode; ATarget: TJsonObject; APPI: Integer);
 begin
   // 저장은 정수 논리 px 로 — 소수가 남으면 왕복할 때마다 값이 흔들린다.
   var LSize := ScalePixelSize(ANode.Size, 96, APPI);
   if LSize.Kind = dskPixel then
   begin
-    LSize := TSCDockSize.Pixel(Round(LSize.Value));
+    LSize := TDockSize.Pixel(Round(LSize.Value));
   end;
 
   ATarget.S['size'] := LSize.ToString;
@@ -1112,7 +1112,7 @@ begin
     var LSaved := ScalePixelSize(ANode.FSavedSize, 96, APPI);
     if LSaved.Kind = dskPixel then
     begin
-      LSaved := TSCDockSize.Pixel(Round(LSaved.Value));
+      LSaved := TDockSize.Pixel(Round(LSaved.Value));
     end;
 
     ATarget.B['collapsed'] := True;
@@ -1144,14 +1144,14 @@ begin
   end;
 end;
 
-function TSCDockLayout.ReadNode(ASource: TJsonObject; APPI: Integer): TSCDockNode;
+function TDockLayout.ReadNode(ASource: TJsonObject; APPI: Integer): TDockNode;
 begin
   if not Assigned(ASource) then
   begin
-    raise ESCDockError.Create(SRes(@SLayoutJsonNodeEmpty));
+    raise EDockError.Create(SRes(@SLayoutJsonNodeEmpty));
   end;
 
-  Result := TSCDockNode.Create;
+  Result := TDockNode.Create;
   try
     var LSizeText := '1fr';
     if ASource.Contains('size') then
@@ -1159,8 +1159,8 @@ begin
       LSizeText := ASource.S['size'];
     end;
 
-    var LSize: TSCDockSize;
-    if TSCDockSize.TryParse(LSizeText, LSize) then
+    var LSize: TDockSize;
+    if TDockSize.TryParse(LSizeText, LSize) then
     begin
       LSize := ScalePixelSize(LSize, APPI, 96);
       Result.Size := LSize;
@@ -1169,8 +1169,8 @@ begin
 
     if ASource.Contains('savedSize') then
     begin
-      var LSaved: TSCDockSize;
-      if TSCDockSize.TryParse(ASource.S['savedSize'], LSaved) then
+      var LSaved: TDockSize;
+      if TDockSize.TryParse(ASource.S['savedSize'], LSaved) then
       begin
         Result.FSavedSize := ScalePixelSize(LSaved, APPI, 96);
       end;
@@ -1191,7 +1191,7 @@ begin
 
       if not ASource.Contains('children') then
       begin
-        raise ESCDockError.Create(SRes(@SLayoutSplitNodeNoChildren));
+        raise EDockError.Create(SRes(@SLayoutSplitNodeNoChildren));
       end;
 
       var LChildren := ASource.A['children'];
@@ -1236,7 +1236,7 @@ begin
   end;
 end;
 
-function TSCDockLayout.ToJson(APPI: Integer): TJsonObject;
+function TDockLayout.ToJson(APPI: Integer): TJsonObject;
 begin
   if APPI <= 0 then
   begin
@@ -1253,7 +1253,7 @@ begin
   end;
 end;
 
-procedure TSCDockLayout.FromJson(AJson: TJsonObject; APPI: Integer);
+procedure TDockLayout.FromJson(AJson: TJsonObject; APPI: Integer);
 begin
   if APPI <= 0 then
   begin
@@ -1262,12 +1262,12 @@ begin
 
   if not Assigned(AJson) then
   begin
-    raise ESCDockError.Create(SRes(@SLayoutJsonEmpty));
+    raise EDockError.Create(SRes(@SLayoutJsonEmpty));
   end;
 
   if not AJson.Contains('root') then
   begin
-    raise ESCDockError.Create(SRes(@SLayoutJsonNoRoot));
+    raise EDockError.Create(SRes(@SLayoutJsonNoRoot));
   end;
 
   var LNewRoot := ReadNode(AJson.O['root'], APPI);
@@ -1275,7 +1275,7 @@ begin
   FRoot := LNewRoot;
 end;
 
-function TSCDockLayout.SaveToString(APPI: Integer): string;
+function TDockLayout.SaveToString(APPI: Integer): string;
 begin
   var LJson := ToJson(APPI);
   try
@@ -1285,7 +1285,7 @@ begin
   end;
 end;
 
-procedure TSCDockLayout.LoadFromString(const AText: string; APPI: Integer);
+procedure TDockLayout.LoadFromString(const AText: string; APPI: Integer);
 var
   LValue: TJsonBaseObject;
 begin
@@ -1295,29 +1295,29 @@ begin
   except
     on E: EJsonException do
     begin
-      raise ESCDockError.Create(SRes(@SLayoutJsonParseFailed, [E.Message]));
+      raise EDockError.Create(SRes(@SLayoutJsonParseFailed, [E.Message]));
     end;
   end;
 
   if not Assigned(LValue) then
   begin
-    raise ESCDockError.Create(SRes(@SLayoutJsonParseFailedGeneric));
+    raise EDockError.Create(SRes(@SLayoutJsonParseFailedGeneric));
   end;
 
   try
     if not (LValue is TJsonObject) then
     begin
-      raise ESCDockError.Create(SRes(@SLayoutJsonRootNotObject));
+      raise EDockError.Create(SRes(@SLayoutJsonRootNotObject));
     end;
 
     // 주의: 형이 어긋난 값(children 이 배열이 아니라 객체인 것 같은)은 SCJson 의 캐스트 예외로 나온다 — 문서대로
-    //   도킹 예외로 바꿔야 ESCDockError 만 잡는 호출자가 죽지 않는다.
+    //   도킹 예외로 바꿔야 EDockError 만 잡는 호출자가 죽지 않는다.
     try
       FromJson(TJsonObject(LValue), APPI);
     except
       on E: EJsonException do
       begin
-        raise ESCDockError.Create(SRes(@SLayoutJsonParseFailed, [E.Message]));
+        raise EDockError.Create(SRes(@SLayoutJsonParseFailed, [E.Message]));
       end;
     end;
   finally
@@ -1325,7 +1325,7 @@ begin
   end;
 end;
 
-procedure TSCDockLayout.ScaleNode(ANode: TSCDockNode; AMul, ADiv: Integer);
+procedure TDockLayout.ScaleNode(ANode: TDockNode; AMul, ADiv: Integer);
 begin
   ANode.Size := ScalePixelSize(ANode.Size, AMul, ADiv);
   ANode.FSavedSize := ScalePixelSize(ANode.FSavedSize, AMul, ADiv);
@@ -1336,7 +1336,7 @@ begin
   end;
 end;
 
-procedure TSCDockLayout.ScaleSizes(AMul, ADiv: Integer);
+procedure TDockLayout.ScaleSizes(AMul, ADiv: Integer);
 begin
   // 배율이 바뀌면 VCL 은 컨트롤만 올리고 트리의 px 값은 모른다 — 안 올리면 다른 모니터로 옮긴 순간 분할이 어긋난다.
   if (AMul <= 0) or (ADiv <= 0) or (AMul = ADiv) then

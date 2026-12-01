@@ -12,7 +12,7 @@
 ///   폴리곤으로 채우면 어느 크기·DPI 에서도 두께가 균일하다.</para>
 ///
 ///   <para><b>펼치기 토글은 전역 정책 + 개별 오버라이드</b>다(리뷰 19-20). 기본은 원형 chevron
-///   이고, <see cref="TSCGlyphs.DefaultExpandGlyph"/> 를 바꾸면 이 헬퍼를 쓰는 모든 컨트롤이
+///   이고, <see cref="TGlyphs.DefaultExpandGlyph"/> 를 바꾸면 이 헬퍼를 쓰는 모든 컨트롤이
 ///   한 번에 바뀐다. 컨트롤이 자기 값을 지정하면 그쪽이 이긴다.</para>
 /// </remarks>
 unit SCGlyphs;
@@ -33,7 +33,7 @@ uses
 
 type
   /// <summary>체크박스의 세 가지 상태.</summary>
-  TSCCheckGlyphState = (
+  TCheckGlyphState = (
     cgsUnchecked,
     cgsChecked,
     /// <summary>부분 선택(자식 일부만 체크) — 가운데 가로 막대로 표시한다.</summary>
@@ -41,8 +41,8 @@ type
   );
 
   /// <summary>펼치기/접기 토글의 모양.</summary>
-  TSCExpandGlyphKind = (
-    /// <summary>전역 설정(<see cref="TSCGlyphs.DefaultExpandGlyph"/>)을 따른다. 컨트롤 기본값.</summary>
+  TExpandGlyphKind = (
+    /// <summary>전역 설정(<see cref="TGlyphs.DefaultExpandGlyph"/>)을 따른다. 컨트롤 기본값.</summary>
     egkDefault,
     /// <summary>원 안에 chevron(&gt; / v).</summary>
     egkCircleChevron,
@@ -63,11 +63,11 @@ type
   );
 
   /// <summary>공용 글리프 렌더러. 인스턴스를 만들지 않는다.</summary>
-  TSCGlyphs = class
+  TGlyphs = class
   strict private
-    class var FDefaultExpandGlyph: TSCExpandGlyphKind;
+    class var FDefaultExpandGlyph: TExpandGlyphKind;
 
-    class function ResolveExpandKind(AKind: TSCExpandGlyphKind): TSCExpandGlyphKind; static;
+    class function ResolveExpandKind(AKind: TExpandGlyphKind): TExpandGlyphKind; static;
     class function ScaleW(AValue: Single; APPI: Integer): Single; static;
   public
     /// <summary>
@@ -79,8 +79,8 @@ type
     /// <param name="AHot">마우스 호버 여부.</param>
     /// <param name="AEnabled">활성 여부. False 면 흐리게 그린다.</param>
     /// <param name="APPI">현재 DPI.</param>
-    class procedure DrawCheckBox(AD2D: TSCD2DCanvas; const ARect: TRect;
-      AState: TSCCheckGlyphState; AHot, AEnabled: Boolean; APPI: Integer); static;
+    class procedure DrawCheckBox(AD2D: TD2DCanvas; const ARect: TRect;
+      AState: TCheckGlyphState; AHot, AEnabled: Boolean; APPI: Integer); static;
 
     /// <summary>라디오 글리프(원 + 가운데 점)를 그린다.</summary>
     /// <param name="AD2D">캔버스.</param>
@@ -89,7 +89,7 @@ type
     /// <param name="AHot">마우스 호버 여부.</param>
     /// <param name="AEnabled">활성 여부.</param>
     /// <param name="APPI">현재 DPI.</param>
-    class procedure DrawRadio(AD2D: TSCD2DCanvas; const ARect: TRect;
+    class procedure DrawRadio(AD2D: TD2DCanvas; const ARect: TRect;
       AChecked, AHot, AEnabled: Boolean; APPI: Integer); static;
 
     /// <summary>켜고 끄는 <b>스위치</b> 글리프(둥근 트랙 + 흰 썸)를 그린다.</summary>
@@ -100,11 +100,11 @@ type
     /// <param name="AEnabled">활성 여부.</param>
     /// <param name="APPI">현재 DPI.</param>
     /// <remarks>
-    ///   주의: 색은 <c>TSCSwitch</c> 의 기본값과 같다(꺼짐 border.strong · 켜짐 accent · 썸 text.inverse ·
+    ///   주의: 색은 <c>TSwitch</c> 의 기본값과 같다(꺼짐 border.strong · 켜짐 accent · 썸 text.inverse ·
     ///   호버는 흰색 쪽으로 14%) — 목록 안의 스위치와 단독 스위치가 다른 물건처럼 보이면 안 된다.
     ///   애니메이션은 없다(목록 행마다 진행률을 둘 이유가 없다).
     /// </remarks>
-    class procedure DrawSwitch(AD2D: TSCD2DCanvas; const ARect: TRect;
+    class procedure DrawSwitch(AD2D: TD2DCanvas; const ARect: TRect;
       AChecked, AHot, AEnabled: Boolean; APPI: Integer); static;
 
     /// <summary>펼치기/접기 토글을 그린다.</summary>
@@ -115,9 +115,9 @@ type
     /// <param name="APPI">현재 DPI.</param>
     /// <param name="AKind">모양. egkDefault(기본)면 전역 설정을 따른다.</param>
     /// <param name="AColor">글리프 색. clDefault 면 테마 'toggle.fg'.</param>
-    class procedure DrawExpand(AD2D: TSCD2DCanvas; const ARect: TRect;
+    class procedure DrawExpand(AD2D: TD2DCanvas; const ARect: TRect;
       AExpanded, AHot: Boolean; APPI: Integer;
-      AKind: TSCExpandGlyphKind = egkDefault; AColor: TColor = clDefault); static;
+      AKind: TExpandGlyphKind = egkDefault; AColor: TColor = clDefault); static;
 
 
     /// <summary>슬라이더·바가 값을 가리키는 <b>삼각 마커</b>를 그린다.</summary>
@@ -129,14 +129,14 @@ type
     ///   주의: 컨트롤마다 삼각형을 직접 그리면 크기·비율이 조금씩 달라진다 — 값을 가리키는
     ///   표시는 어느 컨트롤에서든 같아 보여야 하므로 여기서 한 번에 그린다.
     /// </remarks>
-    class procedure DrawMarker(AD2D: TSCD2DCanvas; const ARect: TRect;
+    class procedure DrawMarker(AD2D: TD2DCanvas; const ARect: TRect;
       ADirection: Integer; AColor: TColor); static;
 
     /// <summary>
     ///   펼치기/접기 토글의 <b>전역 기본 모양</b>. 개별 컨트롤이 egkDefault 를 쓰는 한
     ///   이 값을 바꾸면 앱 전체가 한 번에 바뀐다. 기본 <c>egkCircleChevron</c>.
     /// </summary>
-    class property DefaultExpandGlyph: TSCExpandGlyphKind
+    class property DefaultExpandGlyph: TExpandGlyphKind
       read FDefaultExpandGlyph write FDefaultExpandGlyph;
   end;
 
@@ -148,9 +148,9 @@ uses
   SCStyle;
 {$ENDREGION}
 
-{$REGION 'TSCGlyphs'}
+{$REGION 'TGlyphs'}
 
-class function TSCGlyphs.ScaleW(AValue: Single; APPI: Integer): Single;
+class function TGlyphs.ScaleW(AValue: Single; APPI: Integer): Single;
 begin
   Result := AValue * APPI / 96;
   if Result < 1 then
@@ -159,7 +159,7 @@ begin
   end;
 end;
 
-class function TSCGlyphs.ResolveExpandKind(AKind: TSCExpandGlyphKind): TSCExpandGlyphKind;
+class function TGlyphs.ResolveExpandKind(AKind: TExpandGlyphKind): TExpandGlyphKind;
 begin
   Result := AKind;
 
@@ -175,8 +175,8 @@ begin
   end;
 end;
 
-class procedure TSCGlyphs.DrawCheckBox(AD2D: TSCD2DCanvas; const ARect: TRect;
-  AState: TSCCheckGlyphState; AHot, AEnabled: Boolean; APPI: Integer);
+class procedure TGlyphs.DrawCheckBox(AD2D: TD2DCanvas; const ARect: TRect;
+  AState: TCheckGlyphState; AHot, AEnabled: Boolean; APPI: Integer);
 const
   { 체크된 상자 채움의 채도 배율(테마 강조색 대비). 1 이면 강조색 그대로. }
   CHECKBOX_FILL_SATURATION = 0.65;
@@ -195,9 +195,9 @@ begin
   var LRadius := Max(2, MulDiv(3, APPI, 96));
   var LStroke := ScaleW(1.2, APPI);
 
-  { 타입 단위 캐스케이드 조회(TSCStyleManager.Resolve(AClass, ...)) — 인스턴스가 없는
+  { 타입 단위 캐스케이드 조회(TStyleManager.Resolve(AClass, ...)) — 인스턴스가 없는
     static 렌더러라 ResolvedPartStyle 을 쓸 수 없지만, 클래스 자체를 키로 조회하면
-    앱 전체가 항상 같은 답을 공유한다(SSOT 유지) + 프리셋이 `TSCGlyphs`/`TSCGlyphs:checked`
+    앱 전체가 항상 같은 답을 공유한다(SSOT 유지) + 프리셋이 `TGlyphs`/`TGlyphs:checked`
     등으로 전역 글리프 색을 지정할 수 있다. 미지정 시 기존 리터럴 = 회귀 0. }
   var LState := ssNormal;
   if not AEnabled then
@@ -215,7 +215,7 @@ begin
     LState := ssHover;
   end;
 
-  var LGlyphStyle := TSCStyleManager.Instance.Resolve(TSCGlyphs, '', LState, nil, 0, '');
+  var LGlyphStyle := TStyleManager.Instance.Resolve(TGlyphs, '', LState, nil, 0, '');
 
   var LAccentDefault := Theme('accent');
   var LBorderDefault := Theme('border');
@@ -315,7 +315,7 @@ begin
   AD2D.FillPolygon([LPts[0], LPts[1], LPts[2], LPts[3], LPts[4], LPts[5]], LMark);
 end;
 
-class procedure TSCGlyphs.DrawRadio(AD2D: TSCD2DCanvas; const ARect: TRect;
+class procedure TGlyphs.DrawRadio(AD2D: TD2DCanvas; const ARect: TRect;
   AChecked, AHot, AEnabled: Boolean; APPI: Integer);
 begin
   var LSize := Min(ARect.Width, ARect.Height);
@@ -329,7 +329,7 @@ begin
   var LRadius := LSize div 2;
   var LStroke := ScaleW(1.2, APPI);
 
-  { TSCGlyphs.DrawCheckBox 와 동일한 타입 단위 캐스케이드 조회(SSOT 유지 + 프리셋이 전역
+  { TGlyphs.DrawCheckBox 와 동일한 타입 단위 캐스케이드 조회(SSOT 유지 + 프리셋이 전역
     라디오 색을 지정 가능). 미지정 시 기존 리터럴 = 회귀 0. }
   var LState := ssNormal;
   if not AEnabled then
@@ -347,7 +347,7 @@ begin
     LState := ssHover;
   end;
 
-  var LGlyphStyle := TSCStyleManager.Instance.Resolve(TSCGlyphs, '', LState, nil, 0, '');
+  var LGlyphStyle := TStyleManager.Instance.Resolve(TGlyphs, '', LState, nil, 0, '');
 
   var LAccentDefault := Theme('accent');
   var LBorderDefault := Theme('border');
@@ -389,7 +389,7 @@ begin
   AD2D.DrawEllipse(LOuter, LBorder, 1.0, LStroke);
 end;
 
-class procedure TSCGlyphs.DrawSwitch(AD2D: TSCD2DCanvas; const ARect: TRect;
+class procedure TGlyphs.DrawSwitch(AD2D: TD2DCanvas; const ARect: TRect;
   AChecked, AHot, AEnabled: Boolean; APPI: Integer);
 begin
   if (ARect.Width < 8) or (ARect.Height < 6) then
@@ -435,7 +435,7 @@ begin
   AD2D.FillCircle(LCX, LCY, LThumbR, LThumb);
 end;
 
-class procedure TSCGlyphs.DrawMarker(AD2D: TSCD2DCanvas; const ARect: TRect;
+class procedure TGlyphs.DrawMarker(AD2D: TD2DCanvas; const ARect: TRect;
   ADirection: Integer; AColor: TColor);
 begin
   if (AD2D = nil) or (ARect.Width <= 0) or (ARect.Height <= 0) then
@@ -469,8 +469,8 @@ begin
   end;
 end;
 
-class procedure TSCGlyphs.DrawExpand(AD2D: TSCD2DCanvas; const ARect: TRect;
-  AExpanded, AHot: Boolean; APPI: Integer; AKind: TSCExpandGlyphKind; AColor: TColor);
+class procedure TGlyphs.DrawExpand(AD2D: TD2DCanvas; const ARect: TRect;
+  AExpanded, AHot: Boolean; APPI: Integer; AKind: TExpandGlyphKind; AColor: TColor);
 begin
   { 「없음」은 여기서 물러난다 — 아래의 색·스타일 조회까지 갈 이유가 없다.
     주의: <c>ResolveExpandKind</c> 를 거친다 — 전역 기본값이 <c>egkNone</c> 인 앱도 여기서 걸린다. }
@@ -497,7 +497,7 @@ begin
     LExpandState := ssHover;
   end;
 
-  var LGlyphStyle := TSCStyleManager.Instance.Resolve(TSCGlyphs, '', LExpandState, nil, 0, '');
+  var LGlyphStyle := TStyleManager.Instance.Resolve(TGlyphs, '', LExpandState, nil, 0, '');
 
   var LColor := AColor;
   if LColor = clDefault then
@@ -578,6 +578,6 @@ end;
 {$ENDREGION}
 
 initialization
-  TSCGlyphs.DefaultExpandGlyph := egkCircleChevron;
+  TGlyphs.DefaultExpandGlyph := egkCircleChevron;
 
 end.

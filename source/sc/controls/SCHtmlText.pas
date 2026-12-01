@@ -27,7 +27,7 @@ type
   /// <summary>
   ///   HTML 텍스트의 파싱된 스팬 단위
   /// </summary>
-  TSCHtmlSpan = record
+  THtmlSpan = record
     Text: string;
     Bold: Boolean;
     Italic: Boolean;
@@ -76,7 +76,7 @@ function HtmlTextHasMarkup(const AText: string): Boolean;
 /// <param name="ADefaultColor">
 ///   기본 텍스트 색상
 /// </param>
-function HtmlTextParse(const AText: string; ADefaultColor: TColor): TArray<TSCHtmlSpan>;
+function HtmlTextParse(const AText: string; ADefaultColor: TColor): TArray<THtmlSpan>;
 
 /// <summary>
 ///   파싱된 스팬 배열의 전체 크기를 D2D(DirectWrite)로 계산합니다.
@@ -90,21 +90,21 @@ function HtmlTextParse(const AText: string; ADefaultColor: TColor): TArray<TSCHt
 /// <param name="AFontSize">글꼴 크기(pt)</param>
 /// <param name="AMonoFont">모노스페이스 글꼴 이름</param>
 /// <returns>워드랩 없는 스팬 레이아웃의 전체 크기(픽셀)</returns>
-function HtmlTextCalcSizeD2D(const ASpans: TArray<TSCHtmlSpan>; const AFont: string; AFontSize: Integer; const AMonoFont: string; APPI: Integer = 0): TSize;
+function HtmlTextCalcSizeD2D(const ASpans: TArray<THtmlSpan>; const AFont: string; AFontSize: Integer; const AMonoFont: string; APPI: Integer = 0): TSize;
 
 { ---- kbd 키 캡 ----
   주의: 여기에 kbd 전용 껍데기를 두지 않는다. 캡을 재고 그리려면 캔버스에 직접 물어라
-    (TSCD2DCanvas.MeasureKbdCap·DrawKbdCap, 세로 가운데는 AD2D.KbdCapHeight).
+    (TD2DCanvas.MeasureKbdCap·DrawKbdCap, 세로 가운데는 AD2D.KbdCapHeight).
     배경색 계산은 SCColor 의 TColor.SubtleContrast 다. }
 
 { ============================================================================
   블록 문서 엔진 — 단순 마크다운 문서 수준의 HTML 렌더링
   (제목/문단/목록/코드블록/인용/hr + 굵게·기울임·인라인코드·링크·색, 워드랩, 엔티티)
-  WebView/RTF 없이 D2D 로 스크롤 문서를 그리기 위한 확장. 컨트롤: TSCHtmlViewer.
+  WebView/RTF 없이 D2D 로 스크롤 문서를 그리기 위한 확장. 컨트롤: THtmlViewer.
   ============================================================================ }
 type
   /// <summary>파싱한 HTML 블록을 문단, 제목, 코드 블록, 인용, 목록 항목, 가로줄, 표, 이미지로 구분하는 열거형.</summary>
-  TSCHtmlBlockKind = (
+  THtmlBlockKind = (
     hbkPara,
     hbkHeading,
     hbkCode,
@@ -118,7 +118,7 @@ type
   /// <summary>
   ///   블록 내 인라인 텍스트 런 (서식 단위)
   /// </summary>
-  TSCHtmlRun = record
+  THtmlRun = record
     Text: string;
     Bold: Boolean;
     Italic: Boolean;
@@ -138,30 +138,30 @@ type
   /// <summary>
   ///   표 셀
   /// </summary>
-  TSCHtmlCell = record
+  THtmlCell = record
     IsHeader: Boolean;
-    Runs: TArray<TSCHtmlRun>;
+    Runs: TArray<THtmlRun>;
   end;
 
   /// <summary>
   ///   표 행
   /// </summary>
-  TSCHtmlRow = record
-    Cells: TArray<TSCHtmlCell>;
+  THtmlRow = record
+    Cells: TArray<THtmlCell>;
   end;
 
   /// <summary>
   ///   문서 블록
   /// </summary>
-  TSCHtmlBlock = record
-    Kind: TSCHtmlBlockKind;
+  THtmlBlock = record
+    Kind: THtmlBlockKind;
     HeadLevel: Integer;        { hbkHeading: 1..6 }
     Ordered: Boolean;          { hbkList: ol }
     ListIndex: Integer;        { hbkList: 1-based 번호 }
     Indent: Integer;           { 중첩 들여쓰기 레벨 (0..) }
-    Runs: TArray<TSCHtmlRun>;
+    Runs: TArray<THtmlRun>;
     CodeLines: TArray<string>; { hbkCode: 줄 단위 원문 }
-    Rows: TArray<TSCHtmlRow>;  { hbkTable }
+    Rows: TArray<THtmlRow>;  { hbkTable }
     ImgSrc: string;            { hbkImage: 이미지 경로/URL }
     ImgAlt: string;            { hbkImage: 대체 텍스트 }
   end;
@@ -169,7 +169,7 @@ type
   /// <summary>
   ///   문서 렌더 색상 토큰 (테마에서 주입)
   /// </summary>
-  TSCHtmlDocColors = record
+  THtmlDocColors = record
     Text: TColor;
     Secondary: TColor;
     Link: TColor;
@@ -189,7 +189,7 @@ type
   ///   <para>한 링크가 여러 줄에 걸쳐 접히면 <b>조각마다 한 항목</b>이 생긴다 —
   ///   같은 <c>Href</c> 가 여러 번 나오는 것이 정상이다.</para>
   /// </remarks>
-  TSCHtmlLinkHit = record
+  THtmlLinkHit = record
     /// <summary>글자가 그려진 화면 사각형.</summary>
     Rect: TRect;
     /// <summary><c>&lt;a href&gt;</c> 주소.</summary>
@@ -201,10 +201,10 @@ type
   ///   주의: <b>링크 조각과 같은 자리에서 나온다.</b> 렌더러는 낱말마다 화면 사각형을 이미
   ///   알고 있었는데 <c>href</c> 가 있는 것만 내주고 있었다 — 그래서 링크는 누를 수
   ///   있는데 <b>글자는 고를 수 없었다</b>.
-  ///   주의: <c>TSCHtmlLinkHit</c> 와 같이 <b>화면 좌표</b>이고 <b>보이는 조각만</b> 담긴다.
+  ///   주의: <c>THtmlLinkHit</c> 와 같이 <b>화면 좌표</b>이고 <b>보이는 조각만</b> 담긴다.
   ///   주의: <c>Order</c> 는 스크롤 밖이 빠지므로 <b>연속하지 않는다</b> — 크기 비교로만 쓴다.
   /// </remarks>
-  TSCHtmlWordHit = record
+  THtmlWordHit = record
     /// <summary>글자가 그려진 화면 사각형.</summary>
     Rect: TRect;
     /// <summary>그 조각의 글자.</summary>
@@ -258,19 +258,19 @@ function MarkdownToHtml(const AMarkdown: string): string;
 /// <summary>
 ///   HTML(부분집합)을 문서 블록 배열로 파싱합니다.
 /// </summary>
-function HtmlParseDoc(const AHtml: string; const AColors: TSCHtmlDocColors): TArray<TSCHtmlBlock>;
+function HtmlParseDoc(const AHtml: string; const AColors: THtmlDocColors): TArray<THtmlBlock>;
 
 type
   /// <summary>
   ///   HTML 스팬·문서 렌더러. 인스턴스를 만들지 않는다.
   /// </summary>
   /// <remarks>
-  ///   주의: <c>TSCD2DCanvas</c> 의 class helper 로 만들지 않는다. 델파이는 한 타입에 대해
+  ///   주의: <c>TD2DCanvas</c> 의 class helper 로 만들지 않는다. 델파이는 한 타입에 대해
   ///   <b>스코프에 헬퍼를 하나만</b> 인정하므로, 다른 헬퍼(<c>SCBar</c> 의 메뉴 렌더)를 쓰는
   ///   유닛에서 이쪽을 같이 부르면 나중에 uses 된 쪽이 이기고 진 쪽 메서드가 아예 안 보인다
   ///   (<c>E2003 Undeclared identifier</c>). 정적 클래스라 그 제약이 없다.
   /// </remarks>
-  TSCHtmlRenderer = class
+  THtmlRenderer = class
   public
     /// <summary>스팬 목록을 주어진 폭에 맞춰 접는다 — 넘치는 자리에 줄바꿈 표식을 끼운다.</summary>
     /// <param name="AWidth">한 줄에 쓸 수 있는 폭(px). 0 이하면 접지 않고 그대로 돌려준다.</param>
@@ -285,15 +285,15 @@ type
     ///   <para>주의: 한 낱말이 폭보다 길면 <b>글자 단위로</b> 끊는다(공백 없는 긴 URL·한글).
     ///   끊지 않으면 그 줄이 통째로 잘려 사라진다.</para>
     /// </remarks>
-    class function WrapSpans(AD2D: TSCD2DCanvas; const ASpans: TArray<TSCHtmlSpan>;
+    class function WrapSpans(AD2D: TD2DCanvas; const ASpans: TArray<THtmlSpan>;
       AWidth: Integer; const AFont: string; AFontSize: Integer;
-      const AMonoFont: string): TArray<TSCHtmlSpan>; static;
+      const AMonoFont: string): TArray<THtmlSpan>; static;
     /// <summary>파싱된 스팬 목록을 이어 그린다(<see cref="WrapSpans"/> 로 폭에 맞춰 접은 뒤).</summary>
-    class procedure DrawSpans(AD2D: TSCD2DCanvas; const ASpans: TArray<TSCHtmlSpan>;
+    class procedure DrawSpans(AD2D: TD2DCanvas; const ASpans: TArray<THtmlSpan>;
       const ARect: TRect; const AFont: string; AFontSize: Integer;
       const AMonoFont: string); static;
     /// <summary>스팬 목록이 차지할 크기를 잰다(렌더하지 않는다).</summary>
-    class function  CalcSpansSize(AD2D: TSCD2DCanvas; const ASpans: TArray<TSCHtmlSpan>;
+    class function  CalcSpansSize(AD2D: TD2DCanvas; const ASpans: TArray<THtmlSpan>;
       const AFont: string; AFontSize: Integer; const AMonoFont: string): TSize; static;
     /// <summary>블록 목록(문서)을 렌더하고 전체 높이를 반환한다. AMeasureOnly 면 측정만 한다.</summary>
     /// <param name="AMarginX">좌우 안쪽 여백(px). <c>-1</c> 이면 기본값 14.</param>
@@ -310,14 +310,14 @@ type
     ///   (<c>AMeasureOnly</c>). 측정과 렌더를 잇달아 부르는 쪽이 두 번 담아 <b>같은
     ///   링크가 두 배로 쌓이는</b> 것을 막으려는 것이다.</para>
     /// </remarks>
-    class function  RenderDoc(AD2D: TSCD2DCanvas; const ABlocks: TArray<TSCHtmlBlock>;
+    class function  RenderDoc(AD2D: TD2DCanvas; const ABlocks: TArray<THtmlBlock>;
       const AContentRect: TRect; AScrollY: Integer; const AFont: string;
-      AFontSize: Integer; const AMonoFont: string; const AColors: TSCHtmlDocColors;
+      AFontSize: Integer; const AMonoFont: string; const AColors: THtmlDocColors;
       AMeasureOnly: Boolean;
       const AGetImage: TFunc<string, ID2D1Bitmap> = nil;
       AMarginX: Integer = -1; AMarginY: Integer = -1;
-      ALinks: TList<TSCHtmlLinkHit> = nil;
-      AWords: TList<TSCHtmlWordHit> = nil): Integer; static;
+      ALinks: TList<THtmlLinkHit> = nil;
+      AWords: TList<THtmlWordHit> = nil): Integer; static;
   end;
 
 implementation
@@ -337,7 +337,7 @@ uses
     자리</b>가 되게 한다.
   주의: 부르는 쪽이 이미 <c>Assigned(AWords)</c> 를 확인했다 — 고르지 않는 뷰어는 이 비용을
     한 번도 내지 않는다. }
-function SCMeasureStops(AD2D: TSCD2DCanvas; const AText: string;
+function SCMeasureStops(AD2D: TD2DCanvas; const AText: string;
   ALeft: Integer): TArray<Integer>;
 begin
   SetLength(Result, Length(AText));
@@ -418,10 +418,10 @@ begin
   Result := False;
 end;
 
-function HtmlTextParse(const AText: string; ADefaultColor: TColor): TArray<TSCHtmlSpan>;
+function HtmlTextParse(const AText: string; ADefaultColor: TColor): TArray<THtmlSpan>;
 var
-  LList: TList<TSCHtmlSpan>;
-  LSpan: TSCHtmlSpan;
+  LList: TList<THtmlSpan>;
+  LSpan: THtmlSpan;
   LPos, LLen: Integer;
   LBody: string;
   LBold, LItalic, LMono, LKbd, LRight: Boolean;
@@ -437,7 +437,7 @@ var
       그렇다). 그대로 두면 두 가지가 어긋난다: 그리기(DrawText)는 개행에서 줄을 바꾸는데
       크기 계산(CalcHtmlSpansSize)은 한 줄로 재어 상자가 모자라고, 줄 나눔이 span 구조
       밖에서 일어나 정렬·우측정렬(RightAlign)·구분선 계산이 전부 어긋난다. }
-    LSpan := Default(TSCHtmlSpan);
+    LSpan := Default(THtmlSpan);
     { 엔티티를 푼다 — 마크업 안에서 「<」 를 쓰려면 &lt; 로 적는데, 풀지 않으면 그 글자가 화면에 그대로 보인다. }
     LSpan.Text := HtmlDecodeEntities(AFlushText.Replace(#13#10, ' ').Replace(#13, ' ').Replace(#10, ' '));
     LSpan.Bold := LBold;
@@ -451,7 +451,7 @@ var
 
   procedure AddNewLine;
   begin
-    LSpan := Default(TSCHtmlSpan);
+    LSpan := Default(THtmlSpan);
     LSpan.NewLine := True;
     LList.Add(LSpan);
   end;
@@ -461,7 +461,7 @@ begin
   if LBody.StartsWith(HTML_PREFIX, True) then
     LBody := Copy(LBody, Length(HTML_PREFIX) + 1);
 
-  LList := TList<TSCHtmlSpan>.Create;
+  LList := TList<THtmlSpan>.Create;
   LColorStack := TStack<TColor>.Create;
   try
     LBold := False;
@@ -521,7 +521,7 @@ begin
         begin
           { HRule 스팬은 그 자체로 한 줄 — 앞 줄을 끝내고 자신의 줄을 차지한다.
             별도 NewLine 을 붙이지 않는다 (draw/calc 가 HRule 을 줄 단위로 처리). }
-          LSpan := Default(TSCHtmlSpan);
+          LSpan := Default(THtmlSpan);
           LSpan.HRule := True;
           LSpan.HRuleDotted := LTag.Contains('dotted');
           LSpan.Color := LColor;
@@ -574,7 +574,7 @@ end;
 
 { ---- D2D ---- }
 
-class function TSCHtmlRenderer.CalcSpansSize(AD2D: TSCD2DCanvas; const ASpans: TArray<TSCHtmlSpan>;
+class function THtmlRenderer.CalcSpansSize(AD2D: TD2DCanvas; const ASpans: TArray<THtmlSpan>;
   const AFont: string; AFontSize: Integer; const AMonoFont: string): TSize;
 var
   LX, LMaxX, LY, LLineH: Integer;
@@ -623,14 +623,14 @@ begin
   Result.cy := LY + LLineH;
 end;
 
-function HtmlTextCalcSizeD2D(const ASpans: TArray<TSCHtmlSpan>; const AFont: string;
+function HtmlTextCalcSizeD2D(const ASpans: TArray<THtmlSpan>; const AFont: string;
   AFontSize: Integer; const AMonoFont: string; APPI: Integer): TSize;
 var
-  LD2D: TSCD2DCanvas;
+  LD2D: TD2DCanvas;
 begin
   { CalcHtmlSpansSize 는 DirectWrite 레이아웃 메트릭만 사용하므로 렌더 타깃(BeginDraw)
     없이 측정 전용 캔버스로 호출할 수 있다. }
-  LD2D := TSCD2DCanvas.Create;
+  LD2D := TD2DCanvas.Create;
 
   { 주의: 재는 배율과 그리는 배율이 같아야 한다 — 갈리면 고배율에서 상자가 글자보다 작게
     잡혀 글자가 잘린다. 여기는 컨트롤이 아니라 자유 함수라 배율을 알 수 없으므로
@@ -641,17 +641,17 @@ begin
   end;
 
   try
-    Result := TSCHtmlRenderer.CalcSpansSize(LD2D, ASpans, AFont, AFontSize, AMonoFont);
+    Result := THtmlRenderer.CalcSpansSize(LD2D, ASpans, AFont, AFontSize, AMonoFont);
   finally
     LD2D.Free;
   end;
 end;
 
-class function TSCHtmlRenderer.WrapSpans(AD2D: TSCD2DCanvas; const ASpans: TArray<TSCHtmlSpan>;
+class function THtmlRenderer.WrapSpans(AD2D: TD2DCanvas; const ASpans: TArray<THtmlSpan>;
   AWidth: Integer; const AFont: string; AFontSize: Integer;
-  const AMonoFont: string): TArray<TSCHtmlSpan>;
+  const AMonoFont: string): TArray<THtmlSpan>;
 
-  procedure UseFont(const ASpan: TSCHtmlSpan);
+  procedure UseFont(const ASpan: THtmlSpan);
   begin
     if ASpan.Mono then
     begin
@@ -664,7 +664,7 @@ class function TSCHtmlRenderer.WrapSpans(AD2D: TSCD2DCanvas; const ASpans: TArra
   end;
 
   { 남은 폭에 들어가는 가장 긴 앞부분의 길이. 하나도 못 넣으면 0. }
-  function FitLength(const ASpan: TSCHtmlSpan; const AText: string; AAvail: Integer): Integer;
+  function FitLength(const ASpan: THtmlSpan; const AText: string; AAvail: Integer): Integer;
   begin
     UseFont(ASpan);
 
@@ -751,7 +751,7 @@ begin
       begin
         if LX > 0 then
         begin
-          var LBreak := Default(TSCHtmlSpan);
+          var LBreak := Default(THtmlSpan);
           LBreak.NewLine := True;
           LBreak.Color := LSpan.Color;
           Result := Result + [LBreak];
@@ -794,7 +794,7 @@ begin
 
       if LRest <> '' then
       begin
-        var LBreak := Default(TSCHtmlSpan);
+        var LBreak := Default(THtmlSpan);
         LBreak.NewLine := True;
         LBreak.Color := LSpan.Color;
         Result := Result + [LBreak];
@@ -806,16 +806,16 @@ begin
   AD2D.SetFont(AFont, AFontSize);
 end;
 
-class procedure TSCHtmlRenderer.DrawSpans(AD2D: TSCD2DCanvas; const ASpans: TArray<TSCHtmlSpan>;
+class procedure THtmlRenderer.DrawSpans(AD2D: TD2DCanvas; const ASpans: TArray<THtmlSpan>;
   const ARect: TRect; const AFont: string; AFontSize: Integer;
   const AMonoFont: string);
 var
   LY, LLineH: Integer;
   { 폭에 맞춰 접은 사본 — 아래 중첩 함수들이 <b>이것</b>을 본다(원본이 아니다). }
-  LSpans: TArray<TSCHtmlSpan>;
+  LSpans: TArray<THtmlSpan>;
 
   { 한 스팬의 너비 측정 (그리지 않음) }
-  function MeasureSpan(const ASpan: TSCHtmlSpan): Integer;
+  function MeasureSpan(const ASpan: THtmlSpan): Integer;
   begin
     if ASpan.Kbd then
       Result := AD2D.MeasureKbdCap(ASpan.Text)
@@ -831,7 +831,7 @@ var
   end;
 
   { 한 스팬을 (AX, LY) 위치에 그린다. 그린 너비 반환. }
-  function DrawSpan(const ASpan: TSCHtmlSpan; AX: Integer): Integer;
+  function DrawSpan(const ASpan: THtmlSpan; AX: Integer): Integer;
   begin
     if ASpan.Kbd then
     begin
@@ -1477,10 +1477,10 @@ end;
 { ---- HTML(부분집합) → 블록 ---- }
 
 function HtmlParseDoc(const AHtml: string;
-  const AColors: TSCHtmlDocColors): TArray<TSCHtmlBlock>;
+  const AColors: THtmlDocColors): TArray<THtmlBlock>;
 var
-  LBlocks: TList<TSCHtmlBlock>;
-  LCur: TSCHtmlBlock;
+  LBlocks: TList<THtmlBlock>;
+  LCur: THtmlBlock;
   LHasCur: Boolean;
   LBold, LItalic, LMono: Boolean;
   LColor: TColor;
@@ -1488,13 +1488,13 @@ var
   LListOrdered: Boolean;
   LListIdx, LIndent: Integer;
   LPos, LLen: Integer;
-  LRow: TSCHtmlRow;
-  LCell: TSCHtmlCell;
+  LRow: THtmlRow;
+  LCell: THtmlCell;
   LInCell: Boolean;
 
-  procedure NewBlock(AKind: TSCHtmlBlockKind);
+  procedure NewBlock(AKind: THtmlBlockKind);
   begin
-    LCur := Default(TSCHtmlBlock);
+    LCur := Default(THtmlBlock);
     LCur.Kind := AKind;
     LCur.Indent := LIndent;
     LHasCur := True;
@@ -1516,7 +1516,7 @@ var
       Exit;
     end;
 
-    var LRun := Default(TSCHtmlRun);
+    var LRun := Default(THtmlRun);
     LRun.Text := HtmlDecodeEntities(AText);
     LRun.Bold := LBold;
     LRun.Italic := LItalic;
@@ -1545,7 +1545,7 @@ var
   { <br> — 글자 없는 <b>줄바꿈 런</b>을 넣는다. }
   procedure AddLineBreak;
   begin
-    var LRun := Default(TSCHtmlRun);
+    var LRun := Default(THtmlRun);
     LRun.LineBreak := True;
 
     if LInCell then
@@ -1566,13 +1566,13 @@ var
   end;
 
 begin
-  LBlocks := TList<TSCHtmlBlock>.Create;
+  LBlocks := TList<THtmlBlock>.Create;
   try
     LBold := False; LItalic := False; LMono := False;
     LColor := AColors.Text; LHref := '';
     LListOrdered := False; LListIdx := 0; LIndent := 0;
     LHasCur := False; LInCell := False;
-    LRow := Default(TSCHtmlRow); LCell := Default(TSCHtmlCell);
+    LRow := Default(THtmlRow); LCell := Default(THtmlCell);
     LPos := 1; LLen := Length(AHtml);
 
     while LPos <= LLen do
@@ -1636,7 +1636,7 @@ begin
         end
         else if (LTag = 'table') then begin Flush; NewBlock(hbkTable); end
         else if (LTag = '/table') then Flush
-        else if (LTag = 'tr') then LRow := Default(TSCHtmlRow)
+        else if (LTag = 'tr') then LRow := Default(THtmlRow)
         else
         if (LTag = '/tr') then
         begin
@@ -1646,7 +1646,7 @@ begin
         else
         if (LTag = 'td') or (LTag = 'th') then
         begin
-          LCell := Default(TSCHtmlCell);
+          LCell := Default(THtmlCell);
           LCell.IsHeader := (LTag = 'th');
           LInCell := True;
         end
@@ -1750,12 +1750,12 @@ end;
 
 { ---- 문서 렌더 (워드랩/스크롤) ---- }
 
-class function TSCHtmlRenderer.RenderDoc(AD2D: TSCD2DCanvas; const ABlocks: TArray<TSCHtmlBlock>;
+class function THtmlRenderer.RenderDoc(AD2D: TD2DCanvas; const ABlocks: TArray<THtmlBlock>;
   const AContentRect: TRect; AScrollY: Integer; const AFont: string;
-  AFontSize: Integer; const AMonoFont: string; const AColors: TSCHtmlDocColors;
+  AFontSize: Integer; const AMonoFont: string; const AColors: THtmlDocColors;
   AMeasureOnly: Boolean; const AGetImage: TFunc<string, ID2D1Bitmap>;
-  AMarginX: Integer; AMarginY: Integer; ALinks: TList<TSCHtmlLinkHit>;
-  AWords: TList<TSCHtmlWordHit>): Integer;
+  AMarginX: Integer; AMarginY: Integer; ALinks: TList<THtmlLinkHit>;
+  AWords: TList<THtmlWordHit>): Integer;
 const
   CMargin = 14; CParaGap = 10; CHeadGapTop = 16; CListIndent = 24;
   { 주의: 목록이 끝난 뒤의 간격. <b>문단 사이(10)보다 넓다</b> — 항목끼리는 붙어 있으므로
@@ -1832,7 +1832,7 @@ var
     begin
       { 주의: <b>누를 자리도 밑줄과 같이 넓힌다</b> — 밑줄이 이어져 보이는데 그 위만
         안 눌리면 「가끔 안 열린다」가 된다. }
-      var LHit: TSCHtmlLinkHit;
+      var LHit: THtmlLinkHit;
       LHit.Rect := Rect(LFrom, LScreenY, AX + LW, LScreenY + ALineH);
       LHit.Href := AHref;
       ALinks.Add(LHit);
@@ -1843,7 +1843,7 @@ var
     begin
       { 주의: 여기는 <b>넓히지 않는다</b> — 글자를 긁어 고르는 쪽이 쓰는 값이라, 공백까지
         낱말에 넣으면 선택 범위가 어긋난다. }
-      var LWord: TSCHtmlWordHit;
+      var LWord: THtmlWordHit;
       LWord.Rect := Rect(AX, LScreenY, AX + LW, LScreenY + ALineH);
       LWord.Text := AWord;
       LWord.Order := AWords.Count;
@@ -1853,7 +1853,7 @@ var
   end;
 
   { 런 배열을 [AL..AR] 폭으로 워드랩하며 그린다. ABaseSize/ABoldAll 적용. }
-  procedure FlowRuns(const ARuns: TArray<TSCHtmlRun>; AL, AR, ABaseSize: Integer;
+  procedure FlowRuns(const ARuns: TArray<THtmlRun>; AL, AR, ABaseSize: Integer;
     ABoldAll: Boolean; ADefColor: TColor);
   begin
     AD2D.SetFont(AFont, ABaseSize, ABoldAll);
@@ -1949,7 +1949,7 @@ var
   end;
 
   { 표 셀: [AL..AR] 폭으로 AStartCY 부터 워드랩. ADraw 시에만 그림. 셀 높이 반환. }
-  function CellFlow(const ARuns: TArray<TSCHtmlRun>; AL, AR, AStartCY: Integer;
+  function CellFlow(const ARuns: TArray<THtmlRun>; AL, AR, AStartCY: Integer;
     ADraw: Boolean): Integer;
   begin
     AD2D.SetFont(AFont, AFontSize, False);
@@ -2050,7 +2050,7 @@ var
   end;
 
   { 셀 하나를 <b>줄바꿈 없이</b> 늘어놓았을 때의 폭. 열 너비를 정하는 재료다. }
-  function CellNaturalWidth(const ARuns: TArray<TSCHtmlRun>): Integer;
+  function CellNaturalWidth(const ARuns: TArray<THtmlRun>): Integer;
   begin
     Result := 0;
 
@@ -2088,7 +2088,7 @@ var
     한쪽이 낱말 하나이고 다른 쪽이 경로·문장인 표가 흔한데, 균등으로 나누면 <b>짧은 쪽은
     절반을 비워 두고 긴 쪽은 잘린다</b>. 열 너비를 지정할 프로퍼티가 없어 부르는 쪽에서
     손쓸 방법도 없다. 내용 폭에 맞춘다. }
-  function TableColumnEdges(const ARows: TArray<TSCHtmlRow>; ACols, AL, AR: Integer): TArray<Integer>;
+  function TableColumnEdges(const ARows: TArray<THtmlRow>; ACols, AL, AR: Integer): TArray<Integer>;
   begin
     var LAvail := AR - AL;
 
@@ -2264,7 +2264,7 @@ begin
                   쪼갰다가 이어 붙이면 들여쓰기가 사라진다). }
                 if Assigned(AWords) then
                 begin
-                  var LCodeHit: TSCHtmlWordHit;
+                  var LCodeHit: THtmlWordHit;
                   LCodeHit.Rect := Rect(LLeft + Px(CCodePad), LCodeY,
                     LLeft + Px(CCodePad) + AD2D.TextWidth(LBlk.CodeLines[L]), LCodeY + LLineH);
                   LCodeHit.Text := LBlk.CodeLines[L];
@@ -2369,7 +2369,7 @@ begin
           else
           begin
             { 이미지 로드 실패 → 대체 텍스트 }
-            var LAltRun := Default(TSCHtmlRun);
+            var LAltRun := Default(THtmlRun);
             LAltRun.Text := '🖼 ' + LBlk.ImgAlt + ' (' + LBlk.ImgSrc + ')';
             LAltRun.Color := AColors.Secondary;
             FlowRuns([LAltRun], LLeft, LRight, AFontSize, False, AColors.Secondary);

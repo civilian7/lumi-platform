@@ -19,7 +19,7 @@ uses
   Winapi.Wincodec,
   Vcl.Graphics,
   SCPixelBuffer,
-  SCCanvas,       // TSCCanvasBase — 이 캔버스가 구현하는 백엔드 중립 추상 계층
+  SCCanvas,       // TCanvasBase — 이 캔버스가 구현하는 백엔드 중립 추상 계층
   SCD2DMissing;   // ID2D1DeviceContext 등 — DeviceContext 메서드가 interface 절에서 반환 타입으로 사용
 {$ENDREGION}
 
@@ -27,12 +27,12 @@ type
   /// <summary>
   ///   화살표 방향. <c>DrawArrow</c> 의 방향 인수.
   /// </summary>
-  TSCArrowDir = (adRight, adDown, adLeft, adUp);
+  TArrowDir = (adRight, adDown, adLeft, adUp);
 
   /// <summary>
   ///   브러시 캐시 키 (색상 + 알파를 하나의 Int64로)
   /// </summary>
-  TSCBrushKey = Int64;
+  TBrushKey = Int64;
 
 const
   /// <summary>단일 줄 텍스트를 히트테스트/측정할 때 <b>줄바꿈이 일어나지 않도록</b> 넘기는
@@ -51,27 +51,27 @@ const
 type
 
   /// <summary>도형 안티에일리어싱 모드.</summary>
-  TSCAntialias = (
+  TAntialias = (
     aaDefault,
     aaAliased
   );
 
   /// <summary>둥글게 처리할 모서리.</summary>
-  TSCCornerFlag = (
+  TCornerFlag = (
     cfTopLeft,
     cfTopRight,
     cfBottomLeft,
     cfBottomRight
   );
   /// <summary>둥글게 처리할 모서리 집합. 빈 집합이면 네 모서리 모두 각진 사각형.</summary>
-  TSCCornerFlags = set of TSCCornerFlag;
+  TCornerFlags = set of TCornerFlag;
 
   /// <summary>
   ///   텍스트 안티에일리어싱 모드.
   ///   주의: ClearType(서브픽셀 AA)은 배경색을 전제로 하므로 <b>투명 배경에서 깨진다</b>(글자에
   ///   색 테두리가 남는다). 알파를 가진 오프스크린에 텍스트를 그릴 때는 taGrayscale 을 쓴다.
   /// </summary>
-  TSCTextAntialias = (
+  TTextAntialias = (
     taDefault,
     taGrayscale,
     taAliased
@@ -88,7 +88,7 @@ type
   ///   대신 pop 해버려 감싸고 있던 클립이 한 문장 일찍 풀린다). PopClip 은 ckNone 이면
   ///   아무 D2D 호출도 하지 않는다.
   /// </summary>
-  TSCClipKind = (
+  TClipKind = (
     ckNone,
     ckAxisAligned,
     ckLayer
@@ -107,7 +107,7 @@ type
   ///   주의: <b>공짜가 아니다.</b> <c>bqHighCubic</c> 은 밉맵을 만들므로 첫 호출이 비싸다 —
   ///   매 프레임 그리는 자리에 그냥 켜지 말고, 결과를 캐시하는 자리에만 쓴다.
   /// </remarks>
-  TSCBitmapQuality = (
+  TBitmapQuality = (
     /// <summary>최근접 — 도트를 또렷하게. 확대에서 픽셀이 각지게 보인다.</summary>
     bqNearest,
     /// <summary>선형(2×2 탭). <b>기본값이자 현행 동작</b>.</summary>
@@ -121,9 +121,9 @@ type
   );
 
   /// <summary>오프스크린 전환 시 저장/복구되는 렌더 상태 1프레임분.</summary>
-  TSCD2DTargetState = record
+  TD2DTargetState = record
     Target: ID2D1RenderTarget;
-    BrushCache: TDictionary<TSCBrushKey, ID2D1SolidColorBrush>;
+    BrushCache: TDictionary<TBrushKey, ID2D1SolidColorBrush>;
     { 주의: 그라디언트 브러시(ID2D1LinearGradientBrush/ID2D1RadialGradientBrush)도 솔리드 브러시와
       마찬가지로 그것을 만든 렌더타깃에 묶인다 — 화면/오프스크린 전환 시 반드시 함께 교체해야
       WRONG_RESOURCE_DOMAIN 을 피한다. }
@@ -133,12 +133,12 @@ type
       솔리드/그라디언트 브러시와 동일하게 화면/오프스크린 전환 시 함께 교체해야
       WRONG_RESOURCE_DOMAIN 을 피한다. }
     BitmapBrushCache: TDictionary<string, ID2D1BitmapBrush>;
-    Antialias: TSCAntialias;
-    TextAntialias: TSCTextAntialias;
+    Antialias: TAntialias;
+    TextAntialias: TTextAntialias;
     { 주의: 클립/레이어 스택도 렌더타깃별로 독립적이어야 한다 — 화면과 오프스크린이
       하나의 스택을 공유하면 오프스크린에서 push 한 항목이 화면 타깃의 스택에
       섞여 EndDraw 균형이 깨진다(Important I-1). }
-    ClipStack: TStack<TSCClipKind>;
+    ClipStack: TStack<TClipKind>;
     { 주의: 변환 스택(FTransformStack)도 클립 스택과 동일한 이유로 렌더타깃별로 독립적이어야
       한다 — 화면에서 PushTransform 한 것이 오프스크린 스택에 섞이면 EndDraw 균형이
       깨지거나(팝 개수 불일치) 오프스크린이 화면의 변환을 이어받아 그림이 어긋난다. }
@@ -154,7 +154,7 @@ type
   { ---- TSCTextLayout 지원 타입 ---- }
 
   /// <summary>TSCTextLayout 의 가로 정렬(양끝 정렬 포함).</summary>
-  TSCLayoutAlign = (
+  TLayoutAlign = (
     tlaLeading,
     tlaCenter,
     tlaTrailing,
@@ -162,14 +162,14 @@ type
   );
 
   /// <summary>TSCTextLayout 의 세로(문단) 정렬.</summary>
-  TSCParaAlign = (
+  TParaAlign = (
     tpaNear,
     tpaCenter,
     tpaFar
   );
 
   /// <summary>레이아웃의 줄 하나 메트릭 — 리포트 페이지 분할 등 줄 단위 배치용.</summary>
-  TSCTextLineMetrics = record
+  TTextLineMetrics = record
     /// <summary>줄 시작 문자 위치(0-based, UTF-16 코드유닛).</summary>
     TextStart: Integer;
     /// <summary>줄 길이(줄바꿈 문자 포함).</summary>
@@ -201,7 +201,7 @@ type
 
   { 등록한 그림 하나 — 원본 화소와, 그것으로 만든 타깃별 비트맵. }
   /// <summary>등록한 이미지의 알파가 미리 곱해진 BGRA32 화소와 현재 렌더 타깃용 비트맵을 보관한다.</summary>
-  TSCD2DImageSlot = record
+  TD2DImageSlot = record
     Width: Integer;
     Height: Integer;
     { BGRA32 · <b>미리 곱한 알파</b>로 정규화해 둔다 — D2D 가 그 형식을 원한다. }
@@ -212,10 +212,10 @@ type
   end;
 
   /// <summary>Direct2D 렌더 타깃에 도형과 이미지를 그리고, DirectWrite로 텍스트를 배치하고 그린다.</summary>
-  TSCD2DCanvas = class(TSCCanvasBase)
+  TD2DCanvas = class(TCanvasBase)
   private type
     /// <summary>버퍼링된 경로 명령의 종류.</summary>
-    TSCPathCmdKind = (
+    TPathCmdKind = (
       pckMove,
       pckLine,
       pckBezier,
@@ -224,8 +224,8 @@ type
     );
 
     /// <summary>경로 명령 1개. 종류에 따라 쓰이는 필드가 다르다(합집합 형태).</summary>
-    TSCPathCmd = record
-      Kind: TSCPathCmdKind;
+    TPathCmd = record
+      Kind: TPathCmdKind;
       X: Single;
       Y: Single;
       CX1: Single;
@@ -243,7 +243,7 @@ type
     ///   주의: 문자열로 결합하지 않는 까닭 — 캐시 히트여도 호출마다 IntToStr·결합으로 힙 할당이
     ///   7~14번 난다(그리드 셀·차트 라벨 핫패스). 레코드는 문자열을 참조 카운트로만 붙잡는다.
     /// </remarks>
-    TSCLayoutKey = record
+    TLayoutKey = record
       Kind: Char;           // 'T' DrawText · 'R' DrawTextRect · 'H' 히트테스트
       FontKey: string;
       FontHash: Integer;    // FontKey 의 해시 — 폰트키가 바뀔 때 한 번만 계산해 둔다
@@ -283,12 +283,12 @@ type
     FPrimaryTarget: ID2D1RenderTarget;
     { 등록한 그림. 주의: <b>원본 바이트를 들고 있는다</b> — D2D 비트맵은 만든 타깃에 매여
       있어서, 오프스크린으로 갈아타거나 장치를 잃으면 다시 만들어야 한다. }
-    FImages: TList<TSCD2DImageSlot>;
+    FImages: TList<TD2DImageSlot>;
     FTarget: ID2D1RenderTarget;
     FOffscreenTarget: ID2D1BitmapRenderTarget;
-    FTargetStack: TStack<TSCD2DTargetState>;
-    FAntialiasMode: TSCAntialias;
-    FTextAntialiasMode: TSCTextAntialias;
+    FTargetStack: TStack<TD2DTargetState>;
+    FAntialiasMode: TAntialias;
+    FTextAntialiasMode: TTextAntialias;
     FFontFamily: string;
     FFontSize: Single;
     FFontBold: Boolean;
@@ -303,7 +303,7 @@ type
     FZoom: Single;    { 앱 줌(ScPx 에만 반영 — 글꼴은 Font.Size 가 이미 커져 있다) }
 
     { 캐시 }
-    FBrushCache: TDictionary<TSCBrushKey, ID2D1SolidColorBrush>;
+    FBrushCache: TDictionary<TBrushKey, ID2D1SolidColorBrush>;
     FGlobalAlpha: Single;   { 전역 불투명도(1.0=불투명). GetBrush 가 모든 알파에 곱한다 }
     FFadeBaseColor: TColor; { GlobalAlpha<1 일 때 Clear 가 섞을 "뒤에 있을 색". clNone=미지정 }
     { 그라디언트 브러시 캐시.
@@ -314,7 +314,7 @@ type
     FRadialGradCache: TDictionary<UInt64, ID2D1RadialGradientBrush>;
     { 비트맵 브러시(FillRectBitmap 의 타일링) 캐시. 키 = '포인터|ExtendX|ExtendY'.
       주의: ID2D1BitmapBrush 는 FTarget.CreateBitmapBrush(렌더타깃 메서드)로 만들어지므로
-      솔리드/그라디언트 브러시와 마찬가지로 렌더타깃 소속이다 — TSCD2DTargetState 에 넣어
+      솔리드/그라디언트 브러시와 마찬가지로 렌더타깃 소속이다 — TD2DTargetState 에 넣어
       화면/오프스크린 전환 시 함께 스왑한다(그림자 비트맵 캐시(FShadowCache)와는 다른 규칙 —
       그쪽은 디바이스 소속이라 스왑 대상이 아니다. FShadowCache 필드 주석 참조).
       주의: 키에 Pointer(ABitmap) 을 쓰지만, 캐시에 든 ID2D1BitmapBrush 가 내부적으로 원본
@@ -326,7 +326,7 @@ type
     { FillGradientRect/FillGradientRoundRect 전용 스크래치 — 두 색 그라디언트는 항상 스톱
       2개뿐이므로, 호출마다 SetLength 로 새 동적배열을 할당하는 대신 생성자에서 길이 2로
       한 번만 만들어두고 매 호출마다 원소만 덮어써 핫패스(그리드 paint 등) 할당을 없앤다(M-2). }
-    FGradient2Stops: TArray<TSCGradientStop>;
+    FGradient2Stops: TArray<TGradientStop>;
     FFormatCache: array[0..1] of IDWriteTextFormat;
     FFormatKeys: array[0..1] of string;
     FFormatSlot: Integer;
@@ -345,16 +345,16 @@ type
       + 밑줄위치 + 텍스트). 모든 구성 입력이 키에 포함되므로 hit 시 동일하게 구성된
       레이아웃을 안전하게 재사용한다(DrawTextLayout/GetMetrics 는 레이아웃을 변경하지 않음).
       그리드 수백 셀·차트 반복 라벨에서 CreateTextLayout 셰이핑 비용을 제거. }
-    FLayoutCache: TDictionary<TSCLayoutKey, IDWriteTextLayout>;
-    { 폰트 메트릭 캐시 — 폰트키 → TSCFontMetrics. IDWriteFontFace 에서 얻는 값이라
+    FLayoutCache: TDictionary<TLayoutKey, IDWriteTextLayout>;
+    { 폰트 메트릭 캐시 — 폰트키 → TFontMetrics. IDWriteFontFace 에서 얻는 값이라
       FLayoutCache/FTextWidthCache 와 마찬가지로 DirectWrite(디바이스 비종속) 소속이다.
-      주의: 렌더타깃(D2D 디바이스) 소속이 아니므로 TSCD2DTargetState 에 넣지 않고,
+      주의: 렌더타깃(D2D 디바이스) 소속이 아니므로 TD2DTargetState 에 넣지 않고,
       RecreateRenderTarget(디바이스 로스 복구)에서도 비우지 않는다. }
-    FMetricsCache: TDictionary<string, TSCFontMetrics>;
+    FMetricsCache: TDictionary<string, TFontMetrics>;
     { 스트로크 스타일(ID2D1StrokeStyle) 캐시 — 키는 캡/조인/오프셋/미터리밋/대시패턴을 직렬화한 문자열.
       주의: ID2D1StrokeStyle 은 GD2DFactory.CreateStrokeStyle(팩토리 메서드)로 만들어지며 특정
       렌더타깃/디바이스에 묶이지 않는다 — FMetricsCache 와 같은 부류(디바이스 로스에도 살아있음).
-      따라서 TSCD2DTargetState 에 넣지 않고, RecreateRenderTarget 에서도 비우지 않는다.
+      따라서 TD2DTargetState 에 넣지 않고, RecreateRenderTarget 에서도 비우지 않는다.
       Destroy 에서만 해제한다. }
     FStrokeCache: TDictionary<string, ID2D1StrokeStyle>;
     { DrawTextRect 핫패스용 — 말줄임 InlineObject 를 Format 별로 한 번만 생성.
@@ -371,19 +371,19 @@ type
     FBaseTransform: TD2D1Matrix3x2F;
     { 클립/레이어 스택 — Push/Pop 사이 예외로 누수되면 다음 프레임의 D2D 클립 스택이
       불균형해져 정의되지 않은 동작/크래시 발생. EndDraw 와 RecreateRenderTarget 에서
-      미해제 항목을 방어적으로 모두 pop 한다. 종류(TSCClipKind)를 기록해야 PopClip 이
+      미해제 항목을 방어적으로 모두 pop 한다. 종류(TClipKind)를 기록해야 PopClip 이
       PopAxisAlignedClip/PopLayer 중 올바른 것을 부를 수 있다. }
-    FClipStack: TStack<TSCClipKind>;
+    FClipStack: TStack<TClipKind>;
     { 변환 스택 — PushTransform/PopTransform 짝을 추적한다. 클립 스택과 마찬가지로 Push/Pop
       사이 예외로 누수되면 다음 프레임이 어긋난 변환(회전/이동)으로 시작한다. EndDraw 가
       방어적으로 모두 되감고 경고를 남긴다. BeginOffscreen/EndOffscreen 이 클립 스택과
-      동일하게 화면/오프스크린 몫을 통째로 스왑한다(TSCD2DTargetState.TransformStack). }
+      동일하게 화면/오프스크린 몫을 통째로 스왑한다(TD2DTargetState.TransformStack). }
     FTransformStack: TStack<TD2D1Matrix3x2F>;
     FLayerPool: TList<ID2D1Layer>;   { 중첩 깊이별 ID2D1Layer 재사용 — push 마다 생성하지 않는다 }
     FLayerDepth: Integer;            { 현재 사용 중인 레이어 개수 = FLayerPool 의 사용 인덱스 }
     { 디바이스(렌더타깃) 세대 — RenderTarget 이 재생성될 때마다 바뀐다(전역 카운터라 캔버스끼리도 겹치지 않는다).
       소비처는 이 값 변화로 디바이스 로스를 감지해 캐시된 ID2D1Bitmap 을 무효화한다.
-      (RenderTarget 은 in-place 재생성되어 TSCD2DCanvas 객체 포인터는 불변이므로
+      (RenderTarget 은 in-place 재생성되어 TD2DCanvas 객체 포인터는 불변이므로
        Pointer(D2D) 비교로는 디바이스 로스를 감지할 수 없다.) }
     FDeviceGeneration: Cardinal;
     { 그림자 비트맵 캐시 — 키 = (폭, 높이, 반경, 블러, 색, 알파).
@@ -394,17 +394,17 @@ type
       어떤 오프스크린에서도 그대로 유효하며, BeginOffscreen/EndOffscreen 이 다른 캐시들처럼
       통째로 스왑할 필요가 없다(스왑하면 오프스크린 안에서 그린 그림자가 매번 캐시 미스가 되어
       가우시안 블러를 매 프레임 다시 굽는다). 디바이스 로스 시에만(RecreateRenderTarget) 무효화하고,
-      Destroy 에서 해제한다 — TSCD2DTargetState 에 넣지 않는다(Important I-2). }
+      Destroy 에서 해제한다 — TD2DTargetState 에 넣지 않는다(Important I-2). }
     FShadowCache: TDictionary<string, ID2D1Bitmap>;
     { ID2D1DeviceContext 를 못 얻는 환경에서 폴백 경로를 탔다는 경고를 한 번만 남기기 위한 플래그. }
     FShadowFallbackLogged: Boolean;
 
-    { 경로 명령 버퍼(TSCCanvasBase 의 BeginPath/MoveTo/… 용).
+    { 경로 명령 버퍼(TCanvasBase 의 BeginPath/MoveTo/… 용).
       주의: ID2D1PathGeometry 를 필드로 들고 있지 않고 명령만 쌓아두는 이유 — 지오메트리는
       Fill/Stroke 시점에 지역 변수로 만들었다 버린다. 필드에 캐시하면 렌더타깃 재생성
       (디바이스 로스)을 건너뛴 COM 참조가 남아 dangling AV 가 된다. 같은 경로를 채우고
       또 스트로크하는 흔한 패턴에서 지오메트리를 두 번 만드는 비용은 감수한다. }
-    FPathCmds: TArray<TSCPathCmd>;
+    FPathCmds: TArray<TPathCmd>;
     FPathCount: Integer;
 
     { 키 캡 한 벌의 실제 치수 — <c>AHeight</c>(0=기본)에 맞춰 글자·패딩·간격·모서리를 비례로 뽑고
@@ -430,17 +430,17 @@ type
     { 현재 명령 버퍼로 지오메트리 1개를 생성·완결해 반환(실패 시 nil).
       주의: 반환값은 호출자 지역에서만 보유할 것 — 필드로 캐시 금지(위 FPathCmds 주석 참조). }
     function BuildPathGeometry: ID2D1PathGeometry;
-    procedure PushPathCmd(const ACmd: TSCPathCmd);
+    procedure PushPathCmd(const ACmd: TPathCmd);
     { 2색 그라디언트 스크래치(FGradient2Stops)를 ARGB 두 색으로 채운다 — FillRectGradient/
       FillPathGradient/StrokePathGradient 가 공유하는 준비 단계. }
     procedure SetGradient2Stops(const AColor1, AColor2: TSCColor);
     { AStroke 에 대응하는 ID2D1StrokeStyle 을 캐시에서 찾거나 생성한다. 실패 시 nil
       (호출부는 nil 을 그대로 D2D DrawXxx 의 strokeStyle 인자로 넘기면 기본 실선으로 그려진다). }
-    function GetStrokeStyle(const AStroke: TSCStrokeStyle): ID2D1StrokeStyle;
+    function GetStrokeStyle(const AStroke: TStrokeStyle): ID2D1StrokeStyle;
     { DrawLineEx 의 좌표 그대로(0.5px 픽셀 중심 오프셋 없이) 그리는 비공개 헬퍼.
       DrawDashedHLine 전용 — 기존 호출처(SCTreeContainer 등)가 기대하는 정수좌표 발자국을
       유지하기 위해 공개 API인 DrawLineEx 의 오프셋 적용과 분리했다(I-3). }
-    procedure DrawLineExRaw(AX1, AY1, AX2, AY2: Integer; AColor: TColor; const AStroke: TSCStrokeStyle; AAlpha, AWidth: Single);
+    procedure DrawLineExRaw(AX1, AY1, AX2, AY2: Integer; AColor: TColor; const AStroke: TStrokeStyle; AAlpha, AWidth: Single);
     function GetTextFormat: IDWriteTextFormat;
     { GetTextFormat(:549 부근)이 만드는 폰트키와 같은 식 — 폰트 메트릭 캐시와 히트테스트
       레이아웃 캐시가 이 키를 공유하므로 여기로 뽑아 중복을 없앤다. }
@@ -453,22 +453,22 @@ type
     { 현재 폰트키(FFontKey)로 레이아웃 캐시 키를 만든다 — GetTextFormat 이 성공한 뒤에만 부른다
       (그때 FFontKey 가 FFormatKeys[FFormatSlot] 와 같다). }
     function MakeLayoutKey(AKind: Char; AWidth, AHeight, AFlags, AUnderlinePos: Integer;
-      const AText: string): TSCLayoutKey;
-    procedure StoreLayout(const AKey: TSCLayoutKey; const ALayout: IDWriteTextLayout);
-    function BrushKey(AColor: TColor; AAlpha: Single): TSCBrushKey;
+      const AText: string): TLayoutKey;
+    procedure StoreLayout(const AKey: TLayoutKey; const ALayout: IDWriteTextLayout);
+    function BrushKey(AColor: TColor; AAlpha: Single): TBrushKey;
     function D2DColor(AColor: TColor; AAlpha: Single = 1.0): TD2D1ColorF;
     function D2DRectF(const ARect: TRect): TD2D1RectF; overload;
     function D2DRectF(const ARect: TRectF): TD2D1RectF; overload;
     function D2DPointF(AX, AY: Single): TD2D1Point2F;
-    function GradientKey(const AStops: TArray<TSCGradientStop>): UInt64;
-    function GetLinearGradientBrush(const AStops: TArray<TSCGradientStop>): ID2D1LinearGradientBrush;
-    function GetRadialGradientBrush(const AStops: TArray<TSCGradientStop>): ID2D1RadialGradientBrush;
-    function MakeStopCollection(const AStops: TArray<TSCGradientStop>): ID2D1GradientStopCollection;
+    function GradientKey(const AStops: TArray<TGradientStop>): UInt64;
+    function GetLinearGradientBrush(const AStops: TArray<TGradientStop>): ID2D1LinearGradientBrush;
+    function GetRadialGradientBrush(const AStops: TArray<TGradientStop>): ID2D1RadialGradientBrush;
+    function MakeStopCollection(const AStops: TArray<TGradientStop>): ID2D1GradientStopCollection;
     procedure GradientEndpoints(const ARect: TRect; AAngleDeg: Single; out AStart, AEnd: TD2D1Point2F);
     procedure BuildTabShapePath(ASink: ID2D1GeometrySink; const ARect: TRect; ARadius, AFlare: Integer; AFigureBegin: D2D1_FIGURE_BEGIN; AFigureEnd: D2D1_FIGURE_END = D2D1_FIGURE_END_CLOSED; AFlipY: Boolean = False);
     procedure BuildTrapezoidTabPath(ASink: ID2D1GeometrySink; const ARect: TRect; ABevel: Integer; AOpenTop: Boolean; AFigureBegin: D2D1_FIGURE_BEGIN; AFigureEnd: D2D1_FIGURE_END = D2D1_FIGURE_END_CLOSED);
-    procedure SetAntialiasMode(AValue: TSCAntialias);
-    procedure SetTextAntialiasMode(AValue: TSCTextAntialias);
+    procedure SetAntialiasMode(AValue: TAntialias);
+    procedure SetTextAntialiasMode(AValue: TTextAntialias);
     procedure ApplyAntialiasModes;
     function  DeviceContext: ID2D1DeviceContext;
     procedure PushLayerInternal(AGeometry: ID2D1Geometry; AOpacity: Single);
@@ -544,7 +544,7 @@ type
     ///   렌더타깃을 DC 와 영역에 바인딩합니다. 그리기는 시작하지 않습니다 —
     ///   <see cref="BeginDraw"/> 로 프레임을 여십시오.
     ///   <para>대개는 둘을 합친 <c>BeginDraw(ADC, ARect)</c> 를 쓰면 됩니다. 이 메서드가
-    ///   따로 공개된 것은 백엔드 중립 렌더러가 <c>TSCCanvasBase.BeginDraw</c>(무인자)만
+    ///   따로 공개된 것은 백엔드 중립 렌더러가 <c>TCanvasBase.BeginDraw</c>(무인자)만
     ///   알기 때문입니다 — 표면 결정(DC 바인딩)은 소유 컨트롤이, 프레임 시작은 렌더러가
     ///   맡는 분리입니다.</para>
     /// </summary>
@@ -558,7 +558,7 @@ type
     /// </summary>
     function BeginDraw(ADC: HDC; const ARect: TRect): Boolean; overload; virtual;
     /// <summary>
-    ///   이미 바인딩된 표면에서 프레임을 시작합니다(<c>TSCCanvasBase</c> 구현).
+    ///   이미 바인딩된 표면에서 프레임을 시작합니다(<c>TCanvasBase</c> 구현).
     ///   <b>먼저 <see cref="BindDC"/> 가 성공해 있어야 합니다</b> — 바인딩 없이 호출하면
     ///   False 를 반환하고 아무것도 그리지 않습니다.
     /// </summary>
@@ -614,7 +614,7 @@ type
     /// <param name="AColor">채움색.</param>
     /// <param name="AAlpha">불투명도.</param>
     procedure FillRoundRectCorners(const ARect: TRect; ARadius: Integer;
-      ACorners: TSCCornerFlags; AColor: TColor; AAlpha: Single = 1.0);
+      ACorners: TCornerFlags; AColor: TColor; AAlpha: Single = 1.0);
     /// <summary>정수 좌표의 중심점과 반지름으로 정한 원의 내부를 지정한 색과 불투명도로 채운다.</summary>
     procedure FillCircle(ACX, ACY, AR: Integer; AColor: TColor; AAlpha: Single = 1.0); overload; override;
     /// <summary>정수 좌표 사각형에 내접하는 타원의 내부를 지정한 색과 불투명도로 채운다.</summary>
@@ -636,17 +636,17 @@ type
     /// <param name="ARect">채울 사각형 영역.</param>
     /// <param name="AStops">색 정지점 배열(최소 2개, Offset 오름차순 권장).</param>
     /// <param name="AAngleDeg">0=왼→오른쪽, 90=위→아래(기본).</param>
-    procedure FillGradientRectEx(const ARect: TRect; const AStops: TArray<TSCGradientStop>; AAngleDeg: Single = 90);
+    procedure FillGradientRectEx(const ARect: TRect; const AStops: TArray<TGradientStop>; AAngleDeg: Single = 90);
     /// <summary>litehtml 등 축의 두 끝점을 직접 아는 호출자용 — 각도로 되돌리지 않고 그대로 쓴다.</summary>
     /// <param name="ARect">채울 사각형 영역.</param>
     /// <param name="AStops">색 정지점 배열(최소 2개, Offset 오름차순 권장).</param>
     /// <param name="AStart">그라디언트 축의 시작점(캔버스 좌표).</param>
     /// <param name="AEnd">그라디언트 축의 끝점(캔버스 좌표).</param>
-    procedure FillGradientRectPoints(const ARect: TRect; const AStops: TArray<TSCGradientStop>; const AStart, AEnd: TPoint); override;
+    procedure FillGradientRectPoints(const ARect: TRect; const AStops: TArray<TGradientStop>; const AStart, AEnd: TPoint); override;
     /// <summary>방사형 그라디언트로 사각형을 채웁니다(중심=사각형 중심, 반경=절반).</summary>
     /// <param name="ARect">채울 사각형 영역. 중심과 X/Y 반경을 여기서 계산한다.</param>
     /// <param name="AStops">색 정지점 배열(최소 2개). 첫 스톱이 중심, 마지막이 가장자리.</param>
-    procedure FillRadialGradient(const ARect: TRect; const AStops: TArray<TSCGradientStop>);
+    procedure FillRadialGradient(const ARect: TRect; const AStops: TArray<TGradientStop>);
     /// <summary>방사형 그라디언트를 ARect 전체에 칠한다. 타원(중심·반지름)은 별도로 지정한다 —
     ///   마지막 스톱이 타원 바깥으로 확장된다(CSS 의 기본 동작).</summary>
     /// <param name="ARect">칠할 사각형 영역(타원보다 클 수 있다 — 그 경우 바깥은 마지막 스톱색으로 채워진다).</param>
@@ -654,7 +654,7 @@ type
     /// <param name="ACenter">타원 중심(캔버스 좌표).</param>
     /// <param name="ARadiusX">타원의 수평 반경.</param>
     /// <param name="ARadiusY">타원의 수직 반경.</param>
-    procedure FillRadialGradientEx(const ARect: TRect; const AStops: TArray<TSCGradientStop>; const ACenter: TPoint; ARadiusX, ARadiusY: Single); override;
+    procedure FillRadialGradientEx(const ARect: TRect; const AStops: TArray<TGradientStop>; const ACenter: TPoint; ARadiusX, ARadiusY: Single); override;
 
     /// <summary>
     ///   <b>가산 합성</b>을 켭니다. 이 사이에 그린 것은 배경을 덮는 대신 <b>더해져</b>
@@ -687,7 +687,7 @@ type
     /// <param name="AGeometry">채울 대상 지오메트리. 경계 사각형으로 그라디언트 축을 계산한다.</param>
     /// <param name="AStops">색 정지점 배열(최소 2개).</param>
     /// <param name="AAngleDeg">0=왼→오른쪽, 90=위→아래(기본).</param>
-    procedure FillGradientGeometry(AGeometry: ID2D1PathGeometry; const AStops: TArray<TSCGradientStop>; AAngleDeg: Single = 90);
+    procedure FillGradientGeometry(AGeometry: ID2D1PathGeometry; const AStops: TArray<TGradientStop>; AAngleDeg: Single = 90);
 
     { ---- 선 그리기 ---- }
     /// <summary>지정한 Y에서 두 X 좌표를 잇는 가로선을 그린다. 홀수 픽셀 두께에는 0.5px 보정을 적용한다.</summary>
@@ -700,14 +700,14 @@ type
     /// <param name="AStroke">대시 패턴·캡·조인 등을 담은 스트로크 스타일(<c>SCSolidStroke</c>/<c>SCDashStroke</c> 로 생성).</param>
     /// <remarks>DrawLine 과 동일하게 0.5px 픽셀 중심 오프셋을 적용합니다 — 두 메서드는
     /// 같은 좌표 규약을 공유합니다.</remarks>
-    procedure DrawLineEx(AX1, AY1, AX2, AY2: Integer; AColor: TColor; const AStroke: TSCStrokeStyle; AAlpha: Single = 1.0; AWidth: Single = 1.0); override;
+    procedure DrawLineEx(AX1, AY1, AX2, AY2: Integer; AColor: TColor; const AStroke: TStrokeStyle; AAlpha: Single = 1.0; AWidth: Single = 1.0); override;
 
     { ---- 도형 외곽선 ---- }
     /// <summary>획의 중심을 두께의 절반만큼 안으로 들여 사각형 테두리를 그린다.</summary>
     procedure DrawRect(const ARect: TRect; AColor: TColor; AAlpha: Single = 1.0; AWidth: Single = 1.0); overload; override;
     /// <summary>대시/캡/조인을 지정해 사각형 외곽선을 그립니다.</summary>
     /// <param name="AStroke">대시 패턴·캡·조인 등을 담은 스트로크 스타일(<c>SCSolidStroke</c>/<c>SCDashStroke</c> 로 생성).</param>
-    procedure DrawRectEx(const ARect: TRect; AColor: TColor; const AStroke: TSCStrokeStyle; AAlpha: Single = 1.0; AWidth: Single = 1.0); override;
+    procedure DrawRectEx(const ARect: TRect; AColor: TColor; const AStroke: TStrokeStyle; AAlpha: Single = 1.0; AWidth: Single = 1.0); override;
     /// <summary>
     ///   점선 사각형 outline. ADashLen 픽셀 on/off 반복.
     /// </summary>
@@ -728,7 +728,7 @@ type
     procedure DrawRoundRectOutline(const ARect: TRect; ARadius: Integer; AColor: TColor; AAlpha: Single = 1.0; AWidth: Single = 1.0); overload; override;
     /// <summary>대시/캡/조인을 지정해 둥근 사각형 외곽선을 그립니다(라운드 dash/dot 지원).</summary>
     /// <param name="AStroke">대시 패턴·캡·조인 등을 담은 스트로크 스타일(<c>SCSolidStroke</c>/<c>SCDashStroke</c> 로 생성).</param>
-    procedure DrawRoundRectOutlineEx(const ARect: TRect; ARadius: Integer; AColor: TColor; const AStroke: TSCStrokeStyle; AAlpha: Single = 1.0; AWidth: Single = 1.0); override;
+    procedure DrawRoundRectOutlineEx(const ARect: TRect; ARadius: Integer; AColor: TColor; const AStroke: TStrokeStyle; AAlpha: Single = 1.0; AWidth: Single = 1.0); override;
     /// <summary>가로·세로 반지름을 획 두께의 절반만큼 줄여 사각형 안쪽에 타원 테두리를 그린다.</summary>
     procedure DrawEllipse(const ARect: TRect; AColor: TColor; AAlpha: Single = 1.0; AWidth: Single = 1.0); overload; override;
     /// <summary>
@@ -882,7 +882,7 @@ type
     ///   스핀 버튼 내부(가로 구분선 + 위/아래 화살표)를 그립니다.
     /// </summary>
     /// <remarks>
-    ///   주의: 인라인 스핀을 가진 컨트롤(<c>TSCSpinEdit</c> · <c>TSCDateTimePicker</c>)이 모두 이
+    ///   주의: 인라인 스핀을 가진 컨트롤(<c>TSpinEdit</c> · <c>TDateTimePicker</c>)이 모두 이
     ///   한 곳을 거치므로 모양이 갈라질 수 없다. 각자 <c>FillTriangle</c> 로 찍으면
     ///   한쪽만 손댈 때 바로 어긋난다.
     ///
@@ -929,7 +929,7 @@ type
     /// <summary>
     ///   삼각형 화살표를 그립니다.
     /// </summary>
-    procedure DrawArrow(ACX, ACY: Integer; ADir: TSCArrowDir; AColor: TColor; ASize: Integer = 4);
+    procedure DrawArrow(ACX, ACY: Integer; ADir: TArrowDir; AColor: TColor; ASize: Integer = 4);
     /// <summary>
     ///   뱃지(작은 둥근 사각형 + 중앙 글자)를 그립니다.
     /// </summary>
@@ -1084,7 +1084,7 @@ type
     ///   재는 방식과 달리 안정적입니다). 폰트 키로 캐시됩니다.
     /// </summary>
     /// <returns>현재 폰트(FontFamily/FontSize/FontBold/FontItalic)의 수직 메트릭. 실패 시 전 필드 0.</returns>
-    function GetFontMetrics: TSCFontMetrics; override;
+    function GetFontMetrics: TFontMetrics; override;
     /// <summary>
     ///   레이아웃된 텍스트에서 (AX, AY) 위치에 대응하는 캐럿/삽입 위치를 반환합니다.
     ///   주의: 반환값은 "찍힌 글자의 인덱스"가 아니라 "캐럿을 놓을 삽입 위치"입니다주의: —
@@ -1216,7 +1216,7 @@ type
     /// <summary>렌더 타깃을 지정한 <c>TColor</c>로 지운다.</summary>
     procedure Clear(AColor: TColor); overload;
 
-    { ---- 백엔드 중립 API (TSCCanvasBase 구현) ----
+    { ---- 백엔드 중립 API (TCanvasBase 구현) ----
       좌표 Single · 색 ARGB 패킹. 위의 정수/TColor 오버로드들이 최종적으로 여기에 위임한다.
       주의: DrawLine 만은 위임 방향에 주의 — 정수판은 1px 선이 두 행에 번지지 않도록 0.5px
       픽셀 중심 오프셋을 더한 뒤 넘긴다. 실수판은 좌표를 그대로 쓴다(차트처럼 이미
@@ -1270,7 +1270,7 @@ type
     procedure StrokePathDashed(const AColor: TSCColor; AWidth: Single; ADotted: Boolean); override;
     /// <summary>버퍼된 패스를 임의 스트로크 스타일(대시 배열·캡·조인)로 그립니다.
     /// StrokePathDashed 의 2종 고정 패턴으로 부족한 자리(리포트 프레임 등)용.</summary>
-    procedure StrokePathEx(const AColor: TSCColor; AWidth: Single; const AStroke: TSCStrokeStyle); override;
+    procedure StrokePathEx(const AColor: TSCColor; AWidth: Single; const AStroke: TStrokeStyle); override;
     /// <summary>버퍼된 패스(BeginPath..ClosePath)를 그리지 않고 지오메트리로 돌려줍니다 —
     /// PushLayerGeometry(임의 도형 클립)·FillGeometry 등에 쓴다. 패스 버퍼는 소모되지 않는다.</summary>
     function  PathGeometry: ID2D1PathGeometry;
@@ -1290,13 +1290,13 @@ type
     /// <remarks>주의: 이미 알파를 곱한 BGRA32는 <c>scpfPBgra32</c>로 지정한다. <c>scpfBgra32</c>로 넘기면 알파가 다시 곱해져 반투명 부분이 어두워진다.</remarks>
     /// <returns>등록된 이미지의 핸들. 크기가 0 이하이거나 화소 포인터가 nil이면 0.</returns>
     function  CreateImage(AWidth, AHeight: Integer; APixels: PByte; AStride: Integer;
-      AFormat: TSCCanvasPixelFormat): TSCCanvasImage; override;
+      AFormat: TCanvasPixelFormat): TCanvasImage; override;
     /// <summary>등록한 이미지를 지정한 사각형 크기로 그리고 불투명도를 적용한다. 렌더 타깃이 바뀌면 비트맵을 다시 만든다.</summary>
     /// <param name="ASmooth">True면 선형 보간, False면 최근접 화소를 사용한다.</param>
-    procedure DrawImage(AImage: TSCCanvasImage; const ARect: TRectF;
+    procedure DrawImage(AImage: TCanvasImage; const ARect: TRectF;
       AOpacity: Single = 1.0; ASmooth: Boolean = True); override;
     /// <summary>이미지 핸들에 해당하는 화소와 비트맵을 해제한다. 다른 이미지 핸들은 그대로 유지된다.</summary>
-    procedure ReleaseImage(AImage: TSCCanvasImage); override;
+    procedure ReleaseImage(AImage: TCanvasImage); override;
     /// <summary>화소 배열을 가로·세로 격자 크기로 읽어 지정한 사각형에 맞춰 그린다.</summary>
     /// <remarks>주의: 반투명 화소는 RGB에 알파를 미리 곱한 값이어야 한다.</remarks>
     procedure DrawPixels(const ARect: TRectF; const ARgba: TArray<TSCColor>; AGridW, AGridH: Integer; ASmooth: Boolean); override;
@@ -1330,7 +1330,7 @@ type
     /// <summary>대시/캡/조인을 지정해 지오메트리를 스트로크합니다.</summary>
     /// <param name="AStroke">대시 패턴·캡·조인 등을 담은 스트로크 스타일(<c>SCSolidStroke</c>/<c>SCDashStroke</c> 로 생성).</param>
     procedure DrawGeometryEx(AGeometry: ID2D1PathGeometry; AColor: TColor;
-      const AStroke: TSCStrokeStyle; AAlpha: Single = 1.0; AWidth: Single = 1.0);
+      const AStroke: TStrokeStyle; AAlpha: Single = 1.0; AWidth: Single = 1.0);
     /// <summary>
     ///   큐빅 베지어 곡선을 그립니다.
     /// </summary>
@@ -1385,13 +1385,13 @@ type
     /// <param name="AMatrix">현재 변환 안쪽(로컬 좌표계)에 적용할 행렬. 이후 그리기는
     ///   이 행렬이 적용된 뒤 기존 변환이 적용된 좌표계에서 그려집니다.</param>
     procedure PushTransform(const AMatrix: TD2D1Matrix3x2F); overload;
-    /// <summary>백엔드 중립 행렬로 push 합니다(<c>TSCCanvasBase</c> 계약).</summary>
-    procedure PushTransform(const AMatrix: TSCMatrix); overload; override;
+    /// <summary>백엔드 중립 행렬로 push 합니다(<c>TCanvasBase</c> 계약).</summary>
+    procedure PushTransform(const AMatrix: TMatrix); overload; override;
     /// <summary>가장 최근 PushTransform(또는 TranslateBy/ScaleBy/RotateAround)이 push 한 변환을 되돌립니다.</summary>
     procedure PopTransform; override;
 
     { 주의: RotateAround·TranslateBy·ScaleBy 는 여기 두지 않는다 — 전부 PushTransform 한 줄이라
-      TSCCanvasBase 의 것을 그대로 쓴다. 두 벌을 두면 한쪽만 고쳐지는 날이 온다. }
+      TCanvasBase 의 것을 그대로 쓴다. 두 벌을 두면 한쪽만 고쳐지는 날이 온다. }
 
     /// <summary>
     ///   이미지 파일(PNG/JPG/BMP/GIF 등)을 WIC 로 디코드해 D2D 비트맵 생성.
@@ -1429,7 +1429,7 @@ type
     /// <param name="AExtendX">X 축 경계 밖 처리 방식(기본 beWrap).</param>
     /// <param name="AExtendY">Y 축 경계 밖 처리 방식(기본 beWrap).</param>
     /// <param name="AAlpha">브러시 전체에 적용되는 알파(0.0~1.0).</param>
-    procedure FillRectBitmap(const ARect: TRect; ABitmap: ID2D1Bitmap; AExtendX: TSCBitmapExtend = beWrap; AExtendY: TSCBitmapExtend = beWrap; AAlpha: Single = 1.0);
+    procedure FillRectBitmap(const ARect: TRect; ABitmap: ID2D1Bitmap; AExtendX: TBitmapExtend = beWrap; AExtendY: TBitmapExtend = beWrap; AAlpha: Single = 1.0);
     /// <summary>
     ///   비트맵을 ATile 크기로 스케일해 ATile 의 좌상단에 위상을 맞춰 ARect 를 타일링합니다
     ///   (background-size 가 지정된 background-repeat 용). FillRectBitmap 은 비트맵의
@@ -1447,7 +1447,7 @@ type
     /// <param name="AExtendX">X 축 경계 밖 처리 방식(기본 beWrap).</param>
     /// <param name="AExtendY">Y 축 경계 밖 처리 방식(기본 beWrap).</param>
     /// <param name="AAlpha">브러시 전체에 적용되는 알파(0.0~1.0).</param>
-    procedure FillRectBitmapTiled(const ARect: TRect; ABitmap: ID2D1Bitmap; const ATile: TRect; AExtendX: TSCBitmapExtend = beWrap; AExtendY: TSCBitmapExtend = beWrap; AAlpha: Single = 1.0);
+    procedure FillRectBitmapTiled(const ARect: TRect; ABitmap: ID2D1Bitmap; const ATile: TRect; AExtendX: TBitmapExtend = beWrap; AExtendY: TBitmapExtend = beWrap; AAlpha: Single = 1.0);
     /// <summary>
     ///   HICON 을 WIC 로 D2D 비트맵으로 변환합니다.
     ///   AIcon=0 또는 RenderTarget 미초기화 시 nil 반환.
@@ -1479,7 +1479,7 @@ type
     ///   낫고, 품질은 어차피 보이는 것이라 호출측이 판단할 수 있습니다.
     /// </remarks>
     procedure DrawBitmap(ABitmap: ID2D1Bitmap; const ADest: TRect; AAlpha: Single = 1.0;
-      AQuality: TSCBitmapQuality = bqLinear); overload;
+      AQuality: TBitmapQuality = bqLinear); overload;
     /// <summary>
     ///   VCL <c>TBitmap</c> 을 대상 사각형에 스케일하여 그립니다 — GDI 로 만든 그림을
     ///   D2D 면에 얹는 다리입니다.
@@ -1530,7 +1530,7 @@ type
     ///   내용이 바뀌면 <b>부르는 쪽이</b> 풀고 다시 등록한다.</para>
     /// </remarks>
     function  CreateImageFromBitmap(ABitmap: Vcl.Graphics.TBitmap;
-      AHasAlpha: Boolean = False): TSCCanvasImage;
+      AHasAlpha: Boolean = False): TCanvasImage;
     /// <summary>
     ///   <c>TSCPixelBuffer</c> 를 <b>복사 없이</b> 그립니다.
     /// </summary>
@@ -1568,7 +1568,7 @@ type
     /// <summary>
     ///   SVG XML 문자열을 ThorVG 로 ASize×ASize 래스터화하여 (AX,AY)에 그립니다.
     ///   ⚠ 매 호출마다 재래스터화한다 — 아이콘처럼 반복 그리는 경우 결과를 캐시할 것
-    ///   (TSCSvgIcon 은 ThorVG 버퍼를 캐시함).
+    ///   (TSvgIcon 은 ThorVG 버퍼를 캐시함).
     /// </summary>
     procedure DrawSvg(const ASvgXml: string; AX, AY, ASize: Integer; AAlpha: Single = 1.0); overload;
     /// <summary>SVG XML 문자열을 대상 사각형에 맞춰 그립니다(정사각 기준 크기 = 짧은 변).</summary>
@@ -1619,7 +1619,7 @@ type
     /// <param name="ADrawProc">오프스크린에 그릴 코드. 인자로 이 캔버스가 전달됩니다.</param>
     /// <returns>그려진 비트맵. 실패 시 nil.</returns>
     /// <exception cref="Exception">ADrawProc 이 던진 예외가 그대로 전파됩니다.</exception>
-    function  SnapshotToBitmap(AWidth, AHeight: Integer; const ADrawProc: TProc<TSCD2DCanvas>): ID2D1Bitmap;
+    function  SnapshotToBitmap(AWidth, AHeight: Integer; const ADrawProc: TProc<TD2DCanvas>): ID2D1Bitmap;
     /// <summary>
     ///   D2D 비트맵의 픽셀을 CPU 메모리로 읽어옵니다(BGRA premultiplied, stride = AWidth*4).
     ///   ID2D1DeviceContext 를 얻지 못하면 False.
@@ -1629,18 +1629,18 @@ type
     function  BitmapToBuffer(ABitmap: ID2D1Bitmap; out ABuffer: TArray<Cardinal>; out AWidth, AHeight: Integer): Boolean;
 
     /// <summary>도형 안티에일리어싱 모드. aaAliased 는 1px 격자선·축선을 선명하게 만든다.</summary>
-    property AntialiasMode: TSCAntialias read FAntialiasMode write SetAntialiasMode;
+    property AntialiasMode: TAntialias read FAntialiasMode write SetAntialiasMode;
     /// <summary>
     ///   텍스트 안티에일리어싱 모드. 투명 배경(오프스크린)에 텍스트를 그릴 때는 taGrayscale 을
     ///   써야 한다 — ClearType 은 투명 배경에서 색 테두리를 남긴다.
     ///   BeginOffscreen 은 이 값을 자동으로 taGrayscale 로 바꾸고 EndOffscreen 에서 복구한다.
     /// </summary>
-    property TextAntialiasMode: TSCTextAntialias read FTextAntialiasMode write SetTextAntialiasMode;
+    property TextAntialiasMode: TTextAntialias read FTextAntialiasMode write SetTextAntialiasMode;
     /// <summary>지금 그리기가 향하는 렌더타깃(화면 또는 오프스크린).</summary>
     property CurrentTarget: ID2D1RenderTarget read FTarget;
     /// <summary>이 캔버스의 주 렌더타깃(화면·창·비트맵·인쇄 표면). 아직 없으면 <c>nil</c>.</summary>
     /// <remarks>
-    ///   주의: <c>ID2D1DCRenderTarget</c>(DC 캔버스 전용)이 아니다 — 창 렌더타깃(<c>TSCD2DHwndCanvas</c>)·
+    ///   주의: <c>ID2D1DCRenderTarget</c>(DC 캔버스 전용)이 아니다 — 창 렌더타깃(<c>TD2DHwndCanvas</c>)·
     ///   비트맵 캔버스에서도 <c>nil</c> 이 아니다.
     ///   오프스크린이 열려 있어도 이 값은 주 표면이다(지금 그리는 곳은 <see cref="CurrentTarget"/>).
     /// </remarks>
@@ -1650,12 +1650,12 @@ type
   /// <summary>
   ///   DirectWrite 리치 텍스트 레이아웃 래퍼 — 런(문자 범위)별 폰트·크기·굵기·밑줄·색,
   ///   자간·행간·정렬(양끝 포함)·RTL, 줄 단위 메트릭과 히트테스트를 제공합니다.
-  ///   TSCD2DCanvas.DrawText 계열보다 세밀한 제어가 필요한 자리(리포트 엔진 텍스트 등)용.
+  ///   TD2DCanvas.DrawText 계열보다 세밀한 제어가 필요한 자리(리포트 엔진 텍스트 등)용.
   /// </summary>
   /// <remarks>
   ///   <para>측정(Size/LineMetrics/HitTest…)은 캔버스 없이 가능합니다(전역 DWrite 팩토리).
   ///   그리기는 DrawTo 로 — 런 색은 그 시점에 대상 캔버스의 브러시로 적용됩니다.</para>
-  ///   <para>주의: TSCD2DCanvas.SetFont 의 볼드는 UI 타입 램프에 맞춰 SemiBold(600)지만,
+  ///   <para>주의: TD2DCanvas.SetFont 의 볼드는 UI 타입 램프에 맞춰 SemiBold(600)지만,
   ///   이 클래스의 AWeight 는 <b>그대로</b> 쓴다(보통 700) — 문서 렌더링은 진짜 Bold 가 맞다.</para>
   ///   <para>좌표·크기는 96DPI 논리 px, 폰트 크기는 pt(내부에서 ×96/72).</para>
   /// </remarks>
@@ -1684,7 +1684,7 @@ type
     constructor Create(const AText, AFamily: string; ASizePt: Single;
       AWeight: Integer = 400; AItalic: Boolean = False; const ALocale: string = 'ko-KR');
     /// <summary>레이아웃을 캔버스에 그립니다. 런 색(SetRunColor)은 이 시점에 적용됩니다.</summary>
-    procedure DrawTo(ACanvas: TSCD2DCanvas; AX, AY: Single; const AColor: TSCColor); overload;
+    procedure DrawTo(ACanvas: TD2DCanvas; AX, AY: Single; const AColor: TSCColor); overload;
     /// <summary>
     ///   백엔드 중립 판 — <b>어느 캔버스에나</b> 그립니다(PDF·SVG 포함).
     /// </summary>
@@ -1697,17 +1697,17 @@ type
     ///   IDWrite 레이아웃 안에만 있고 계약에는 「글자를 그린다」밖에 없습니다.
     ///   HTML 태그가 섞인 메모를 이 경로로 내보내면 서식 없이 글자만 나옵니다.</para>
     /// </remarks>
-    procedure DrawTo(ACanvas: TSCCanvasBase; AX, AY: Single; const AColor: TSCColor); overload;
+    procedure DrawTo(ACanvas: TCanvasBase; AX, AY: Single; const AColor: TSCColor); overload;
     /// <summary>점 → 문자 위치(0-based). AInside=글자 위 여부, ATrailing=뒤쪽 절반 여부.</summary>
     function  HitTestPoint(AX, AY: Single; out AInside, ATrailing: Boolean): Integer;
     /// <summary>문자 위치 → 좌표. 반환값은 그 줄의 높이(px).</summary>
     function  HitTestPosition(AIndex: Integer; ATrailing: Boolean; out APos: TPointF): Single;
     /// <summary>줄 단위 메트릭 — 리포트 페이지 분할이 이것으로 "몇 줄까지 들어가는지"를 계산한다.</summary>
-    function  LineMetrics: TArray<TSCTextLineMetrics>;
+    function  LineMetrics: TArray<TTextLineMetrics>;
     /// <summary>문자 범위가 차지하는 사각형들(줄바꿈되면 줄마다 하나).</summary>
     function  RangeRects(AStart, ALength: Integer): TArray<TRectF>;
     /// <summary>가로 정렬. tlaJustify 는 양끝 정렬.</summary>
-    procedure SetAlignment(AAlign: TSCLayoutAlign);
+    procedure SetAlignment(AAlign: TLayoutAlign);
     /// <summary>자간(px). 전체 텍스트에 적용. 앞/뒤 여백을 각각 지정.</summary>
     procedure SetCharacterSpacing(ALeading, ATrailing: Single);
     /// <summary>행간을 고정값으로. (0,0)이면 폰트 기본 행간으로 되돌린다.</summary>
@@ -1715,7 +1715,7 @@ type
     /// <summary>레이아웃 박스 크기(px). 줄바꿈·정렬·말줄임의 기준.</summary>
     procedure SetMaxSize(AWidth, AHeight: Single);
     /// <summary>세로(문단) 정렬.</summary>
-    procedure SetParaAlignment(AAlign: TSCParaAlign);
+    procedure SetParaAlignment(AAlign: TParaAlign);
     /// <summary>RTL(오른쪽→왼쪽) 읽기 방향.</summary>
     procedure SetRTL(AValue: Boolean);
     /// <summary>범위 색 지정. 실제 적용은 DrawTo 시점(브러시가 캔버스 소유라서).</summary>
@@ -1742,7 +1742,7 @@ type
 /// <summary>
 ///   TFont 폰트로 텍스트의 D2D 픽셀 너비를 측정합니다.
 ///   BeginDraw 없이 호출 가능 — TSCCustomControl 상속 외 (TCustomForm 등) 에서도
-///   layout 측정 용도로 사용. 내부적으로 thread-local TSCD2DCanvas 사용.
+///   layout 측정 용도로 사용. 내부적으로 thread-local TD2DCanvas 사용.
 /// </summary>
 /// <param name="AFont">잴 폰트.</param>
 /// <param name="AText">잴 문자열.</param>
@@ -1783,7 +1783,7 @@ function D2DMeasureTextWidth(AFont: TFont; const AText: string; APPI: Integer;
 ///   주의: 잠금 안에서 <b>남의 측정 API</b>(<c>SCRichTextSize</c> 등)를 부르면 글꼴 상태가
 ///   바뀔 수 있습니다 — 잰 값을 먼저 지역변수에 담으십시오.
 /// </remarks>
-function SCMeasureBegin(APPI: Integer): TSCD2DCanvas;
+function SCMeasureBegin(APPI: Integer): TD2DCanvas;
 
 /// <summary><see cref="SCMeasureBegin"/> 의 잠금을 놓습니다.</summary>
 procedure SCMeasureEnd;
@@ -1815,7 +1815,7 @@ procedure SCInitAcceleratorCues;
 ///   <para>주의: <c>CreateBitmapFromBytes</c> 와 나누는 지점 — 그쪽은 <c>ID2D1Bitmap</c> 을 돌려주는데
 ///   그 비트맵은 <b>렌더타깃 소유</b>라 디바이스 로스나 오프스크린 전환에서 무효가 된다. 반면
 ///   이 함수가 주는 픽셀 버퍼는 아무에게도 묶이지 않아 <b>그대로 캐시해 둘 수 있다</b> — 매 프레임
-///   <see cref="TSCD2DCanvas.CreateBitmapFromBuffer"/> 로 올려 그리면 된다(SVG 아이콘이 쓰는
+///   <see cref="TD2DCanvas.CreateBitmapFromBuffer"/> 로 올려 그리면 된다(SVG 아이콘이 쓰는
 ///   방식과 같다). 디코드는 비싸고 비트맵 생성은 싸다.</para>
 ///   <para>버퍼는 32bpp PBGRA(프리멀티플라이드), 행 패딩 없이 <c>AWidth * AHeight</c> 개다.</para>
 /// </remarks>
@@ -1832,9 +1832,9 @@ function SCDecodeImageToBuffer(const ABytes: TBytes; out AWidth, AHeight: Intege
 /// </summary>
 /// <remarks>
 ///   <para><see cref="SCDecodeImageToBuffer"/> 의 아이콘 판입니다 — 결과 버퍼는 아무에게도
-///   묶이지 않으므로 <c>TSCCanvasBase.CreateImage(..., scpfPBgra32)</c> 로 어느 캔버스에나
+///   묶이지 않으므로 <c>TCanvasBase.CreateImage(..., scpfPBgra32)</c> 로 어느 캔버스에나
 ///   올릴 수 있습니다. <c>ID2D1Bitmap</c> 을 돌려주는
-///   <see cref="TSCD2DCanvas.CreateBitmapFromHIcon"/> 은 <b>D2D 면에만</b> 쓸 수 있어
+///   <see cref="TD2DCanvas.CreateBitmapFromHIcon"/> 은 <b>D2D 면에만</b> 쓸 수 있어
 ///   PDF·SVG 로 내보낼 때 그 그림이 통째로 빠집니다.</para>
 ///   <para>주의: WIC 가 아이콘의 AND 마스크를 알파로 풀어 줍니다. 키 색(자홍 등)을 가정해
 ///   픽셀을 훑는 옛 방식은 아이콘에 그 색이 실제로 쓰이면 그 자리를 뚫었습니다.</para>
@@ -1944,9 +1944,9 @@ uses
 {$ENDREGION}
 
 var
-  // 렌더타깃 세대의 전역 카운터 — 캔버스가 달라도 값이 겹치지 않게 한다(TSCD2DCanvas.AttachTarget).
+  // 렌더타깃 세대의 전역 카운터 — 캔버스가 달라도 값이 겹치지 않게 한다(TD2DCanvas.AttachTarget).
   GD2DTargetGeneration: Integer;
-  // EndDraw 실패를 이미 한 번 남겼는가(TSCD2DCanvas.EndDraw).
+  // EndDraw 실패를 이미 한 번 남겼는가(TD2DCanvas.EndDraw).
   GD2DEndDrawFailLogged: Boolean;
 
 const
@@ -1962,14 +1962,14 @@ const
 type
   { 레이아웃 캐시 키 비교자. 정수 필드를 먼저 대조하고 문자열은 마지막에 본다 —
     폰트키는 대개 같은 인스턴스라 포인터 비교로 끝난다. }
-  TSCLayoutKeyComparer = class(TEqualityComparer<TSCD2DCanvas.TSCLayoutKey>)
+  TLayoutKeyComparer = class(TEqualityComparer<TD2DCanvas.TLayoutKey>)
   public
-    function  Equals(const ALeft, ARight: TSCD2DCanvas.TSCLayoutKey): Boolean; overload; override;
-    function  GetHashCode(const AValue: TSCD2DCanvas.TSCLayoutKey): Integer; overload; override;
+    function  Equals(const ALeft, ARight: TD2DCanvas.TLayoutKey): Boolean; overload; override;
+    function  GetHashCode(const AValue: TD2DCanvas.TLayoutKey): Integer; overload; override;
   end;
 
-{$REGION 'TSCLayoutKeyComparer'}
-function TSCLayoutKeyComparer.Equals(const ALeft, ARight: TSCD2DCanvas.TSCLayoutKey): Boolean;
+{$REGION 'TLayoutKeyComparer'}
+function TLayoutKeyComparer.Equals(const ALeft, ARight: TD2DCanvas.TLayoutKey): Boolean;
 begin
   Result := (ALeft.Kind = ARight.Kind) and (ALeft.Width = ARight.Width) and
     (ALeft.Height = ARight.Height) and (ALeft.Flags = ARight.Flags) and
@@ -1977,7 +1977,7 @@ begin
     (ALeft.FontKey = ARight.FontKey) and (ALeft.Text = ARight.Text);
 end;
 
-function TSCLayoutKeyComparer.GetHashCode(const AValue: TSCD2DCanvas.TSCLayoutKey): Integer;
+function TLayoutKeyComparer.GetHashCode(const AValue: TD2DCanvas.TLayoutKey): Integer;
 begin
   // shl·xor 만 쓴다 — 곱셈이면 Debug 구성의 {$Q+} 에서 overflow 예외가 난다.
   var LSeed := AValue.FontHash xor (Ord(AValue.Kind) shl 24) xor (AValue.Width shl 12) xor
@@ -1986,8 +1986,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCD2DCanvas'}
-class procedure TSCD2DCanvas.EnsureFactories;
+{$REGION 'TD2DCanvas'}
+class procedure TD2DCanvas.EnsureFactories;
 begin
   { 주의: 워커에서도 불린다(SCMermaid 의 글자 재기) — 지역에 만들고 비어 있을 때만 원자적으로 걸어, 둘이 동시에 만들어도
     하나만 남고 나머지는 지역 변수와 함께 풀린다. 그대로 대입하면 둘 다 nil 을 보고 대입해 하나가 새거나 참조 수가 어긋났다. }
@@ -2012,21 +2012,21 @@ begin
   end;
 end;
 
-constructor TSCD2DCanvas.Create;
+constructor TD2DCanvas.Create;
 begin
   inherited Create;
   FGlobalAlpha := 1.0;
-  FBrushCache := TDictionary<TSCBrushKey, ID2D1SolidColorBrush>.Create;
+  FBrushCache := TDictionary<TBrushKey, ID2D1SolidColorBrush>.Create;
   FLinearGradCache := TDictionary<UInt64, ID2D1LinearGradientBrush>.Create;
   FRadialGradCache := TDictionary<UInt64, ID2D1RadialGradientBrush>.Create;
   FBitmapBrushCache := TDictionary<string, ID2D1BitmapBrush>.Create;
   SetLength(FGradient2Stops, 2);   { 두 색 그라디언트 스크래치 — 길이는 여기서 한 번만 확정(M-2) }
   FTextWidthCache := TObjectDictionary<string, TDictionary<string, Integer>>.Create([doOwnsValues]);
-  FLayoutCache := TDictionary<TSCLayoutKey, IDWriteTextLayout>.Create(TSCLayoutKeyComparer.Create);
-  FMetricsCache := TDictionary<string, TSCFontMetrics>.Create;
+  FLayoutCache := TDictionary<TLayoutKey, IDWriteTextLayout>.Create(TLayoutKeyComparer.Create);
+  FMetricsCache := TDictionary<string, TFontMetrics>.Create;
   FSvgBitmaps := TDictionary<string, ID2D1Bitmap>.Create;
   FStrokeCache := TDictionary<string, ID2D1StrokeStyle>.Create;
-  FImages := TList<TSCD2DImageSlot>.Create;
+  FImages := TList<TD2DImageSlot>.Create;
   FFontFamily := SLang('system.font');
   FBaseTransform := TD2D1Matrix3x2F.Identity;
   FFontSize := 9;
@@ -2037,8 +2037,8 @@ begin
   FPPI := {$IFDEF FPC}USER_DEFAULT_SCREEN_DPI{$ELSE}Screen.PixelsPerInch{$ENDIF};
   FZoom := 1;
 
-  FTargetStack := TStack<TSCD2DTargetState>.Create;
-  FClipStack := TStack<TSCClipKind>.Create;
+  FTargetStack := TStack<TD2DTargetState>.Create;
+  FClipStack := TStack<TClipKind>.Create;
   FTransformStack := TStack<TD2D1Matrix3x2F>.Create;
   FLayerPool := TList<ID2D1Layer>.Create;
   FShadowCache := TDictionary<string, ID2D1Bitmap>.Create;
@@ -2057,7 +2057,7 @@ begin
   CreateTargetResources;
 end;
 
-destructor TSCD2DCanvas.Destroy;
+destructor TD2DCanvas.Destroy;
 begin
   { 주의: 그림 슬롯이 ID2D1Bitmap 참조를 쥐고 있다 — 타깃보다 <b>먼저</b> 놓는다. }
   FreeAndNil(FImages);
@@ -2149,7 +2149,7 @@ begin
   inherited;
 end;
 
-procedure TSCD2DCanvas.RecreateRenderTarget;
+procedure TD2DCanvas.RecreateRenderTarget;
 begin
   { 주의: 실패 경로(아래 GD2DFactory=nil 또는 CreateDCRenderTarget 실패)에서도 FTarget 을 죽은
     타깃으로 남겨두지 않도록 맨 먼저 비운다 — 현재는 두 호출부(BeginDraw/EndDraw)가 호출
@@ -2232,7 +2232,7 @@ begin
   CreateTargetResources;
 end;
 
-procedure TSCD2DCanvas.CreateTargetResources;
+procedure TD2DCanvas.CreateTargetResources;
 var
   LProps: TD2D1RenderTargetProperties;
 begin
@@ -2248,7 +2248,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.AttachSharedFrame(const ATarget: ID2D1RenderTarget; const ABase: TD2D1Matrix3x2F);
+procedure TD2DCanvas.AttachSharedFrame(const ATarget: ID2D1RenderTarget; const ABase: TD2D1Matrix3x2F);
 begin
   if FTarget <> ATarget then
   begin
@@ -2268,14 +2268,14 @@ begin
   FBaseTransform := ABase;
 end;
 
-procedure TSCD2DCanvas.DetachSharedFrame;
+procedure TD2DCanvas.DetachSharedFrame;
 begin
   FSharedFrame := False;
   FBound := False;
   FBaseTransform := TD2D1Matrix3x2F.Identity;
 end;
 
-procedure TSCD2DCanvas.AttachTarget(const ATarget: ID2D1RenderTarget);
+procedure TD2DCanvas.AttachTarget(const ATarget: ID2D1RenderTarget);
 begin
   FTarget := ATarget;
   FPrimaryTarget := ATarget;
@@ -2289,7 +2289,7 @@ begin
   FDeviceGeneration := Cardinal(AtomicIncrement(GD2DTargetGeneration));
 end;
 
-procedure TSCD2DCanvas.ApplyAntialiasModes;
+procedure TD2DCanvas.ApplyAntialiasModes;
 begin
   if FTarget = nil then
   begin
@@ -2323,7 +2323,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.SetAntialiasMode(AValue: TSCAntialias);
+procedure TD2DCanvas.SetAntialiasMode(AValue: TAntialias);
 begin
   if FAntialiasMode = AValue then
   begin
@@ -2334,7 +2334,7 @@ begin
   ApplyAntialiasModes;
 end;
 
-procedure TSCD2DCanvas.SetTextAntialiasMode(AValue: TSCTextAntialias);
+procedure TD2DCanvas.SetTextAntialiasMode(AValue: TTextAntialias);
 begin
   if FTextAntialiasMode = AValue then
   begin
@@ -2345,9 +2345,9 @@ begin
   ApplyAntialiasModes;
 end;
 
-function TSCD2DCanvas.BeginOffscreen(AWidth, AHeight: Integer): Boolean;
+function TD2DCanvas.BeginOffscreen(AWidth, AHeight: Integer): Boolean;
 var
-  LState: TSCD2DTargetState;
+  LState: TD2DTargetState;
   LSize: TD2D1SizeF;
 begin
   Result := False;
@@ -2404,13 +2404,13 @@ begin
     (FShadowCache 필드 주석 참조) — 화면/오프스크린이 같은 디바이스를 공유하므로 여기서
     스왑하지 않고 그대로 이어 쓴다. 오프스크린 안에서 그린 그림자도 캐시 히트가 나야
     매 프레임 가우시안 블러를 다시 굽지 않는다(Important I-2). }
-  FClipStack := TStack<TSCClipKind>.Create;
+  FClipStack := TStack<TClipKind>.Create;
   FTransformStack := TStack<TD2D1Matrix3x2F>.Create;
   FLayerPool := TList<ID2D1Layer>.Create;
   FLayerDepth := 0;
   FTargetStack.Push(LState);
 
-  FBrushCache := TDictionary<TSCBrushKey, ID2D1SolidColorBrush>.Create;
+  FBrushCache := TDictionary<TBrushKey, ID2D1SolidColorBrush>.Create;
   FLinearGradCache := TDictionary<UInt64, ID2D1LinearGradientBrush>.Create;
   FRadialGradCache := TDictionary<UInt64, ID2D1RadialGradientBrush>.Create;
   FBitmapBrushCache := TDictionary<string, ID2D1BitmapBrush>.Create;
@@ -2426,9 +2426,9 @@ begin
   Result := True;
 end;
 
-function TSCD2DCanvas.EndOffscreen: ID2D1Bitmap;
+function TD2DCanvas.EndOffscreen: ID2D1Bitmap;
 var
-  LState: TSCD2DTargetState;
+  LState: TD2DTargetState;
   LHR: HRESULT;
 begin
   Result := nil;
@@ -2517,8 +2517,8 @@ begin
   FOffscreenTarget := nil;
 end;
 
-function TSCD2DCanvas.SnapshotToBitmap(AWidth, AHeight: Integer;
-  const ADrawProc: TProc<TSCD2DCanvas>): ID2D1Bitmap;
+function TD2DCanvas.SnapshotToBitmap(AWidth, AHeight: Integer;
+  const ADrawProc: TProc<TD2DCanvas>): ID2D1Bitmap;
 begin
   Result := nil;
 
@@ -2539,11 +2539,11 @@ begin
   end;
 end;
 
-function TSCD2DCanvas.DeviceContext: ID2D1DeviceContext;
+function TD2DCanvas.DeviceContext: ID2D1DeviceContext;
 begin
   // 주의: <b>지금 그리고 있는 타깃(FTarget)</b>에 묻는다 — FDCTarget 이 아니다.
-  //   FDCTarget 은 화면(GDI DC) 캔버스에만 있다. WIC 비트맵 캔버스(TSCD2DBitmapCanvas)와
-  //   인쇄 캔버스(TSCD2DPrintCanvas)는 제 타깃을 AttachTarget 으로 붙이므로 FDCTarget 이
+  //   FDCTarget 은 화면(GDI DC) 캔버스에만 있다. WIC 비트맵 캔버스(TD2DBitmapCanvas)와
+  //   인쇄 캔버스(TD2DPrintCanvas)는 제 타깃을 AttachTarget 으로 붙이므로 FDCTarget 이
   //   nil 이다. FDCTarget 에 물으면 네 호출처가 전부 조용히 물러선다: 그림자는 가우시안 대신
   //   다중 패스로, 가산 합성은 무동작, BitmapToBuffer 는 실패.
   //   주의: 오프스크린 중에는 FTarget 이 FOffscreenTarget 이다 — 가산 합성이 <b>실제로 그리는
@@ -2556,7 +2556,7 @@ begin
   end;
 end;
 
-function TSCD2DCanvas.BitmapToBuffer(ABitmap: ID2D1Bitmap;
+function TD2DCanvas.BitmapToBuffer(ABitmap: ID2D1Bitmap;
   out ABuffer: TArray<Cardinal>; out AWidth, AHeight: Integer): Boolean;
 var
   LDC: ID2D1DeviceContext;
@@ -2646,7 +2646,7 @@ begin
   end;
 end;
 
-function TSCD2DCanvas.D2DColor(AColor: TColor; AAlpha: Single): TD2D1ColorF;
+function TD2DCanvas.D2DColor(AColor: TColor; AAlpha: Single): TD2D1ColorF;
 var
   LC: TColor;
 begin
@@ -2655,31 +2655,31 @@ begin
     GetBValue(LC) / 255.0, AAlpha);
 end;
 
-function TSCD2DCanvas.D2DRectF(const ARect: TRect): TD2D1RectF;
+function TD2DCanvas.D2DRectF(const ARect: TRect): TD2D1RectF;
 begin
   Result := Winapi.D2D1.D2D1RectF(ARect.Left, ARect.Top, ARect.Right, ARect.Bottom);
 end;
 
-function TSCD2DCanvas.D2DRectF(const ARect: TRectF): TD2D1RectF;
+function TD2DCanvas.D2DRectF(const ARect: TRectF): TD2D1RectF;
 begin
   { 실수 경로 — D2D 가 원래 받는 형태 그대로다(정수 오버로드처럼 올림/변환이 없다). }
   Result := Winapi.D2D1.D2D1RectF(ARect.Left, ARect.Top, ARect.Right, ARect.Bottom);
 end;
 
-function TSCD2DCanvas.D2DPointF(AX, AY: Single): TD2D1Point2F;
+function TD2DCanvas.D2DPointF(AX, AY: Single): TD2D1Point2F;
 begin
   Result := Winapi.D2D1.D2D1PointF(AX, AY);
 end;
 
-function TSCD2DCanvas.BrushKey(AColor: TColor; AAlpha: Single): TSCBrushKey;
+function TD2DCanvas.BrushKey(AColor: TColor; AAlpha: Single): TBrushKey;
 begin
   { 색상 (하위 32비트) + 알파 × 100 (상위 32비트) }
   Result := Int64(ColorToRGB(AColor)) or (Int64(Round(AAlpha * 100)) shl 32);
 end;
 
-function TSCD2DCanvas.GetBrush(AColor: TColor; AAlpha: Single): ID2D1SolidColorBrush;
+function TD2DCanvas.GetBrush(AColor: TColor; AAlpha: Single): ID2D1SolidColorBrush;
 var
-  LKey: TSCBrushKey;
+  LKey: TBrushKey;
 begin
   if FTarget = nil then
     Exit(nil);
@@ -2713,15 +2713,15 @@ begin
   end;
 end;
 
-function TSCD2DCanvas.GetStrokeStyle(const AStroke: TSCStrokeStyle): ID2D1StrokeStyle;
+function TD2DCanvas.GetStrokeStyle(const AStroke: TStrokeStyle): ID2D1StrokeStyle;
 const
-  CCap: array[TSCCapStyle] of D2D1_CAP_STYLE = (
+  CCap: array[TCapStyle] of D2D1_CAP_STYLE = (
     D2D1_CAP_STYLE_FLAT,
     D2D1_CAP_STYLE_SQUARE,
     D2D1_CAP_STYLE_ROUND,
     D2D1_CAP_STYLE_TRIANGLE
   );
-  CJoin: array[TSCLineJoin] of D2D1_LINE_JOIN = (
+  CJoin: array[TLineJoin] of D2D1_LINE_JOIN = (
     D2D1_LINE_JOIN_MITER,
     D2D1_LINE_JOIN_BEVEL,
     D2D1_LINE_JOIN_ROUND
@@ -2790,7 +2790,7 @@ begin
   FStrokeCache.Add(LKey, Result);
 end;
 
-function TSCD2DCanvas.EffectivePPI: Integer;
+function TD2DCanvas.EffectivePPI: Integer;
 begin
   { 주의: 0 이면 초기화를 못 거친 것이다 — 그대로 두면 글자 크기가 0 이 되어 아무것도
     그려지지 않는다(빈 화면으로만 보여 원인을 짚기 어렵다). 96 으로 본다. }
@@ -2804,17 +2804,17 @@ begin
   end;
 end;
 
-function TSCD2DCanvas.ScPx(AValue: Integer): Integer;
+function TD2DCanvas.ScPx(AValue: Integer): Integer;
 begin
   Result := Round(AValue * EffectivePPI / 96 * FZoom);
 end;
 
-function TSCD2DCanvas.FontPx: Single;
+function TD2DCanvas.FontPx: Single;
 begin
   Result := FFontSize * EffectivePPI / 72;
 end;
 
-function TSCD2DCanvas.FontKey: string;
+function TD2DCanvas.FontKey: string;
 begin
   { GetTextFormat 의 캐시 키와 같은 식 — 폰트명 + 크기(0.1pt 단위 반올림) + 볼드 + 이탤릭 + PPI.
     폰트 메트릭 캐시(FMetricsCache)와 히트테스트 레이아웃 캐시(GetLayout)가 이 키를 공유한다.
@@ -2832,8 +2832,8 @@ begin
   Result := FFontKey;
 end;
 
-function TSCD2DCanvas.MakeLayoutKey(AKind: Char; AWidth, AHeight, AFlags, AUnderlinePos: Integer;
-  const AText: string): TSCLayoutKey;
+function TD2DCanvas.MakeLayoutKey(AKind: Char; AWidth, AHeight, AFlags, AUnderlinePos: Integer;
+  const AText: string): TLayoutKey;
 begin
   Result.Kind := AKind;
   Result.FontKey := FFontKey;
@@ -2845,7 +2845,7 @@ begin
   Result.Text := AText;
 end;
 
-function TSCD2DCanvas.GetTextFormat: IDWriteTextFormat;
+function TD2DCanvas.GetTextFormat: IDWriteTextFormat;
 var
   LKey: string;
   LWeight: DWRITE_FONT_WEIGHT;
@@ -2901,7 +2901,7 @@ begin
   FFormatSlot := LSlot;
 end;
 
-function TSCD2DCanvas.BindDC(ADC: HDC; const ARect: TRect): Boolean;
+function TD2DCanvas.BindDC(ADC: HDC; const ARect: TRect): Boolean;
 var
   LR: TRect;
 begin
@@ -2958,7 +2958,7 @@ begin
   FBound := Result;
 end;
 
-function TSCD2DCanvas.BeginDraw: Boolean;
+function TD2DCanvas.BeginDraw: Boolean;
 begin
   { BindDC 와 동일한 오프스크린 불변식 — 무인자 경로로도 화면 프레임을 열 수 있으므로
     여기서도 막아야 한다. }
@@ -3001,7 +3001,7 @@ begin
   end;
 end;
 
-function TSCD2DCanvas.BeginDraw(ADC: HDC; const ARect: TRect): Boolean;
+function TD2DCanvas.BeginDraw(ADC: HDC; const ARect: TRect): Boolean;
 begin
   {$IFDEF FPC}
   { 창 없는 플랫폼: 컨트롤의 Canvas.Handle 은 그리는 동안 폼 프레임을 뜻한다 — DC 대신 그 프레임에 얹힌다
@@ -3019,7 +3019,7 @@ begin
   Result := BindDC(ADC, ARect) and BeginDraw;
 end;
 
-procedure TSCD2DCanvas.EndDraw;
+procedure TD2DCanvas.EndDraw;
 var
   LHR: HRESULT;
 begin
@@ -3135,16 +3135,16 @@ begin
   end;
 end;
 
-{ ---- 백엔드 중립 API (TSCCanvasBase 구현) ---- }
+{ ---- 백엔드 중립 API (TCanvasBase 구현) ---- }
 
-function TSCD2DCanvas.GetBrushArgb(const AColor: TSCColor): ID2D1SolidColorBrush;
+function TD2DCanvas.GetBrushArgb(const AColor: TSCColor): ID2D1SolidColorBrush;
 begin
   { ARGB 를 (TColor, 알파)로 풀어 기존 GetBrush 에 위임 — 브러시 캐시를 정수 경로와
     공유하기 위해서다. 알파는 255 단계 ↔ Single 왕복이라 값이 변하지 않는다. }
   Result := GetBrush(AColor.ToColor, AColor.AlphaF);
 end;
 
-procedure TSCD2DCanvas.Clear(const AColor: TSCColor);
+procedure TD2DCanvas.Clear(const AColor: TSCColor);
 begin
   if FTarget = nil then
   begin
@@ -3166,7 +3166,7 @@ begin
   FTarget.Clear(D2DColor(AColor.ToColor, AColor.AlphaF));
 end;
 
-procedure TSCD2DCanvas.FillRect(const ARect: TRectF; const AColor: TSCColor);
+procedure TD2DCanvas.FillRect(const ARect: TRectF; const AColor: TSCColor);
 begin
   var LBrush := GetBrushArgb(AColor);
   { 다른 프리미티브와 동일하게 FTarget nil 검사 — 중첩 device-loss 로
@@ -3177,7 +3177,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.StrokeRect(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
+procedure TD2DCanvas.StrokeRect(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
 begin
   var LBrush := GetBrushArgb(AColor);
   if (FTarget <> nil) and (LBrush <> nil) then
@@ -3186,7 +3186,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.DrawLine(AX1, AY1, AX2, AY2: Single; const AColor: TSCColor; AWidth: Single);
+procedure TD2DCanvas.DrawLine(AX1, AY1, AX2, AY2: Single; const AColor: TSCColor; AWidth: Single);
 begin
   var LBrush := GetBrushArgb(AColor);
   if (FTarget <> nil) and (LBrush <> nil) then
@@ -3197,7 +3197,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.FillCircle(ACX, ACY, AR: Single; const AColor: TSCColor);
+procedure TD2DCanvas.FillCircle(ACX, ACY, AR: Single; const AColor: TSCColor);
 var
   LE: TD2D1Ellipse;
 begin
@@ -3213,12 +3213,12 @@ begin
   FTarget.FillEllipse(LE, LBrush);
 end;
 
-procedure TSCD2DCanvas.DrawRect(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
+procedure TD2DCanvas.DrawRect(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
 begin
   StrokeRect(ARect, AColor, AWidth);
 end;
 
-procedure TSCD2DCanvas.FillRoundRect(const ARect: TRectF; ARadius: Single; const AColor: TSCColor);
+procedure TD2DCanvas.FillRoundRect(const ARect: TRectF; ARadius: Single; const AColor: TSCColor);
 var
   LRR: TD2D1RoundedRect;
 begin
@@ -3234,7 +3234,7 @@ begin
   FTarget.FillRoundedRectangle(LRR, LBrush);
 end;
 
-procedure TSCD2DCanvas.DrawRoundRectOutline(const ARect: TRectF; ARadius: Single;
+procedure TD2DCanvas.DrawRoundRectOutline(const ARect: TRectF; ARadius: Single;
   const AColor: TSCColor; AWidth: Single);
 var
   LRR: TD2D1RoundedRect;
@@ -3252,7 +3252,7 @@ begin
   FTarget.DrawRoundedRectangle(LRR, LBrush, AWidth);
 end;
 
-procedure TSCD2DCanvas.FillEllipse(const ARect: TRectF; const AColor: TSCColor);
+procedure TD2DCanvas.FillEllipse(const ARect: TRectF; const AColor: TSCColor);
 var
   LE: TD2D1Ellipse;
 begin
@@ -3268,7 +3268,7 @@ begin
   FTarget.FillEllipse(LE, LBrush);
 end;
 
-procedure TSCD2DCanvas.DrawEllipse(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
+procedure TD2DCanvas.DrawEllipse(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
 var
   LE: TD2D1Ellipse;
 begin
@@ -3284,7 +3284,7 @@ begin
   FTarget.DrawEllipse(LE, LBrush, AWidth);
 end;
 
-procedure TSCD2DCanvas.SetGradient2Stops(const AColor1, AColor2: TSCColor);
+procedure TD2DCanvas.SetGradient2Stops(const AColor1, AColor2: TSCColor);
 begin
   { M-2 와 동일 — 생성자에서 길이 2로 확정된 스크래치에 원소만 덮어써 할당을 없앤다. }
   FGradient2Stops[0].Color := AColor1.ToColor;
@@ -3295,7 +3295,7 @@ begin
   FGradient2Stops[1].Offset := 1.0;
 end;
 
-procedure TSCD2DCanvas.FillRectGradient(const ARect: TRectF; const AColor1, AColor2: TSCColor;
+procedure TD2DCanvas.FillRectGradient(const ARect: TRectF; const AColor1, AColor2: TSCColor;
   AVertical: Boolean);
 begin
   SetGradient2Stops(AColor1, AColor2);
@@ -3322,7 +3322,7 @@ begin
   FTarget.FillRectangle(D2DRectF(ARect), LBrush);
 end;
 
-procedure TSCD2DCanvas.FillPathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF;
+procedure TD2DCanvas.FillPathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF;
   AVertical: Boolean);
 begin
   if FTarget = nil then
@@ -3358,7 +3358,7 @@ begin
   FTarget.FillGeometry(LGeometry, LBrush, nil);
 end;
 
-procedure TSCD2DCanvas.PushPathCmd(const ACmd: TSCPathCmd);
+procedure TD2DCanvas.PushPathCmd(const ACmd: TPathCmd);
 begin
   if FPathCount >= Length(FPathCmds) then
   begin
@@ -3369,33 +3369,33 @@ begin
   Inc(FPathCount);
 end;
 
-procedure TSCD2DCanvas.BeginPath;
+procedure TD2DCanvas.BeginPath;
 begin
   { 명령만 버퍼링한다 — 지오메트리는 Fill/Stroke 시점에 지역으로 생성·소멸(필드 캐시 금지). }
   FPathCount := 0;
 end;
 
-procedure TSCD2DCanvas.MoveTo(AX, AY: Single);
+procedure TD2DCanvas.MoveTo(AX, AY: Single);
 begin
-  var LCmd := Default(TSCPathCmd);
+  var LCmd := Default(TPathCmd);
   LCmd.Kind := pckMove;
   LCmd.X := AX;
   LCmd.Y := AY;
   PushPathCmd(LCmd);
 end;
 
-procedure TSCD2DCanvas.LineTo(AX, AY: Single);
+procedure TD2DCanvas.LineTo(AX, AY: Single);
 begin
-  var LCmd := Default(TSCPathCmd);
+  var LCmd := Default(TPathCmd);
   LCmd.Kind := pckLine;
   LCmd.X := AX;
   LCmd.Y := AY;
   PushPathCmd(LCmd);
 end;
 
-procedure TSCD2DCanvas.BezierTo(ACX1, ACY1, ACX2, ACY2, AX, AY: Single);
+procedure TD2DCanvas.BezierTo(ACX1, ACY1, ACX2, ACY2, AX, AY: Single);
 begin
-  var LCmd := Default(TSCPathCmd);
+  var LCmd := Default(TPathCmd);
   LCmd.Kind := pckBezier;
   LCmd.CX1 := ACX1;
   LCmd.CY1 := ACY1;
@@ -3406,9 +3406,9 @@ begin
   PushPathCmd(LCmd);
 end;
 
-procedure TSCD2DCanvas.PathArc(ACx, ACy, AR: Single; AStartRad, ASweepRad: Single);
+procedure TD2DCanvas.PathArc(ACx, ACy, AR: Single; AStartRad, ASweepRad: Single);
 begin
-  var LCmd := Default(TSCPathCmd);
+  var LCmd := Default(TPathCmd);
   LCmd.Kind := pckArc;
   LCmd.X := ACx;
   LCmd.Y := ACy;
@@ -3418,14 +3418,14 @@ begin
   PushPathCmd(LCmd);
 end;
 
-procedure TSCD2DCanvas.ClosePath;
+procedure TD2DCanvas.ClosePath;
 begin
-  var LCmd := Default(TSCPathCmd);
+  var LCmd := Default(TPathCmd);
   LCmd.Kind := pckClose;
   PushPathCmd(LCmd);
 end;
 
-function TSCD2DCanvas.BuildPathGeometry: ID2D1PathGeometry;
+function TD2DCanvas.BuildPathGeometry: ID2D1PathGeometry;
 begin
   Result := nil;
   if (GD2DFactory = nil) or (FPathCount = 0) then
@@ -3565,7 +3565,7 @@ begin
   LSink.Close;
 end;
 
-procedure TSCD2DCanvas.FillPath(const AColor: TSCColor);
+procedure TD2DCanvas.FillPath(const AColor: TSCColor);
 begin
   var LBrush := GetBrushArgb(AColor);
   if (FTarget = nil) or (LBrush = nil) then
@@ -3580,7 +3580,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.StrokePath(const AColor: TSCColor; AWidth: Single);
+procedure TD2DCanvas.StrokePath(const AColor: TSCColor; AWidth: Single);
 begin
   var LBrush := GetBrushArgb(AColor);
   if (FTarget = nil) or (LBrush = nil) then
@@ -3595,7 +3595,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.StrokePathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF;
+procedure TD2DCanvas.StrokePathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF;
   AVertical: Boolean; AWidth: Single);
 begin
   if FTarget = nil then
@@ -3631,7 +3631,7 @@ begin
   FTarget.DrawGeometry(LGeometry, LBrush, AWidth);
 end;
 
-procedure TSCD2DCanvas.StrokePathDashed(const AColor: TSCColor; AWidth: Single; ADotted: Boolean);
+procedure TD2DCanvas.StrokePathDashed(const AColor: TSCColor; AWidth: Single; ADotted: Boolean);
 begin
   var LBrush := GetBrushArgb(AColor);
   if (FTarget = nil) or (LBrush = nil) then
@@ -3647,7 +3647,7 @@ begin
 
   { 대시 패턴은 기존 스트로크 스타일 캐시(FStrokeCache)를 그대로 쓴다 — 파선/점선 전용
     class var 를 새로 두면 같은 자원을 두 곳에서 관리하게 된다. }
-  var LStroke: TSCStrokeStyle;
+  var LStroke: TStrokeStyle;
   if ADotted then
   begin
     LStroke := SCDashStroke([1, 2]);
@@ -3660,13 +3660,13 @@ begin
   FTarget.DrawGeometry(LGeometry, LBrush, AWidth, GetStrokeStyle(LStroke));
 end;
 
-function TSCD2DCanvas.PathGeometry: ID2D1PathGeometry;
+function TD2DCanvas.PathGeometry: ID2D1PathGeometry;
 begin
   Result := BuildPathGeometry;
 end;
 
-procedure TSCD2DCanvas.StrokePathEx(const AColor: TSCColor; AWidth: Single;
-  const AStroke: TSCStrokeStyle);
+procedure TD2DCanvas.StrokePathEx(const AColor: TSCColor; AWidth: Single;
+  const AStroke: TStrokeStyle);
 begin
   var LBrush := GetBrushArgb(AColor);
   if (FTarget = nil) or (LBrush = nil) then
@@ -3681,7 +3681,7 @@ begin
   end;
 end;
 
-function TSCD2DCanvas.MeasureText(const AText: string): TSizeF;
+function TD2DCanvas.MeasureText(const AText: string): TSizeF;
 begin
   Result := TSizeF.Create(0, 0);
 
@@ -3698,7 +3698,7 @@ begin
   end;
 end;
 
-function TSCD2DCanvas.MeasureCharWidths(const AText: string): TArray<Single>;
+function TD2DCanvas.MeasureCharWidths(const AText: string): TArray<Single>;
 begin
   var LLen := Length(AText);
   SetLength(Result, LLen);
@@ -3737,7 +3737,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.DrawText(const AText: string; AX, AY: Single; const AColor: TSCColor;
+procedure TD2DCanvas.DrawText(const AText: string; AX, AY: Single; const AColor: TSCColor;
   AAlign: TSCTextAlign; AAngle: Single);
 begin
   var LBrush := GetBrushArgb(AColor);
@@ -3786,7 +3786,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.PushClip(const ARect: TRectF);
+procedure TD2DCanvas.PushClip(const ARect: TRectF);
 begin
   if FTarget = nil then
   begin
@@ -3806,8 +3806,8 @@ end;
   주의: <b>계약은 곱하지 않은 알파</b>다 — 부르는 쪽은 보통 VCL 비트맵을 넘기고 그것은
   곱해져 있지 않다. 곱하는 일을 부르는 쪽에 떠넘기면 <b>반투명 가장자리가 검게</b>
   나오는 것으로 나타나는데, 원인을 알기 어렵다. }
-function TSCD2DCanvas.CreateImage(AWidth, AHeight: Integer; APixels: PByte;
-  AStride: Integer; AFormat: TSCCanvasPixelFormat): TSCCanvasImage;
+function TD2DCanvas.CreateImage(AWidth, AHeight: Integer; APixels: PByte;
+  AStride: Integer; AFormat: TCanvasPixelFormat): TCanvasImage;
 begin
   Result := 0;
 
@@ -3816,7 +3816,7 @@ begin
     Exit;
   end;
 
-  var LSlot := Default(TSCD2DImageSlot);
+  var LSlot := Default(TD2DImageSlot);
   LSlot.Width := AWidth;
   LSlot.Height := AHeight;
   SetLength(LSlot.Pixels, AWidth * AHeight * 4);
@@ -3901,7 +3901,7 @@ begin
   Result := FImages.Count;
 end;
 
-procedure TSCD2DCanvas.ReleaseImage(AImage: TSCCanvasImage);
+procedure TD2DCanvas.ReleaseImage(AImage: TCanvasImage);
 begin
   if (AImage <= 0) or (AImage > FImages.Count) then
   begin
@@ -3919,7 +3919,7 @@ begin
   FImages[AImage - 1] := LSlot;
 end;
 
-procedure TSCD2DCanvas.DrawImage(AImage: TSCCanvasImage; const ARect: TRectF;
+procedure TD2DCanvas.DrawImage(AImage: TCanvasImage; const ARect: TRectF;
   AOpacity: Single; ASmooth: Boolean);
 begin
   if (FTarget = nil) or (AImage <= 0) or (AImage > FImages.Count) then
@@ -3965,7 +3965,7 @@ begin
   FTarget.DrawBitmap(LSlot.Bitmap, @LDest, AOpacity, LMode, nil);
 end;
 
-procedure TSCD2DCanvas.DrawPixels(const ARect: TRectF; const ARgba: TArray<TSCColor>;
+procedure TD2DCanvas.DrawPixels(const ARect: TRectF; const ARgba: TArray<TSCColor>;
   AGridW, AGridH: Integer; ASmooth: Boolean);
 begin
   if (FTarget = nil) or (AGridW <= 0) or (AGridH <= 0)
@@ -4000,12 +4000,12 @@ end;
 
 { ---- 영역 채우기 ---- }
 
-procedure TSCD2DCanvas.FillRect(const ARect: TRect; AColor: TColor; AAlpha: Single);
+procedure TD2DCanvas.FillRect(const ARect: TRect; AColor: TColor; AAlpha: Single);
 begin
   FillRect(TRectF(ARect), SCToArgb(AColor, AAlpha));
 end;
 
-procedure TSCD2DCanvas.FillRoundRect(const ARect: TRect; ARadius: Integer;
+procedure TD2DCanvas.FillRoundRect(const ARect: TRect; ARadius: Integer;
   AColor: TColor; AAlpha: Single);
 var
   LBrush: ID2D1SolidColorBrush;
@@ -4024,12 +4024,12 @@ begin
   FTarget.FillRoundedRectangle(LRR, LBrush);
 end;
 
-procedure TSCD2DCanvas.FillCircle(ACX, ACY, AR: Integer; AColor: TColor; AAlpha: Single);
+procedure TD2DCanvas.FillCircle(ACX, ACY, AR: Integer; AColor: TColor; AAlpha: Single);
 begin
   FillCircle(Single(ACX), Single(ACY), Single(AR), SCToArgb(AColor, AAlpha));
 end;
 
-procedure TSCD2DCanvas.FillEllipse(const ARect: TRect; AColor: TColor; AAlpha: Single);
+procedure TD2DCanvas.FillEllipse(const ARect: TRect; AColor: TColor; AAlpha: Single);
 var
   LBrush: ID2D1SolidColorBrush;
   LE: TD2D1Ellipse;
@@ -4060,7 +4060,7 @@ end;
   주의: 그래서 <b>소비자의 스위치에 기대지 않고</b> 이 함수만 IFOPT 로 감싸
   감싼다. 유닛 전체를 Q- 로 두면 진짜 결함까지 함께 숨는다. }
 {$IFOPT Q+}{$DEFINE SC_Q_WAS_ON}{$Q-}{$ENDIF}
-function TSCD2DCanvas.GradientKey(const AStops: TArray<TSCGradientStop>): UInt64;
+function TD2DCanvas.GradientKey(const AStops: TArray<TGradientStop>): UInt64;
 begin
   { FNV-1a 64bit — 스톱 배열 전체(색·알파·오프셋)를 하나의 키로. }
   Result := UInt64($CBF29CE484222325);
@@ -4077,8 +4077,8 @@ begin
   end;
 end;
 {$IFDEF SC_Q_WAS_ON}{$Q+}{$UNDEF SC_Q_WAS_ON}{$ENDIF}
-function TSCD2DCanvas.MakeStopCollection(
-  const AStops: TArray<TSCGradientStop>): ID2D1GradientStopCollection;
+function TD2DCanvas.MakeStopCollection(
+  const AStops: TArray<TGradientStop>): ID2D1GradientStopCollection;
 var
   LStops: array of TD2D1GradientStop;
 begin
@@ -4112,8 +4112,8 @@ begin
   end;
 end;
 
-function TSCD2DCanvas.GetLinearGradientBrush(
-  const AStops: TArray<TSCGradientStop>): ID2D1LinearGradientBrush;
+function TD2DCanvas.GetLinearGradientBrush(
+  const AStops: TArray<TGradientStop>): ID2D1LinearGradientBrush;
 var
   LProps: TD2D1LinearGradientBrushProperties;
 begin
@@ -4161,8 +4161,8 @@ begin
   FLinearGradCache.Add(LKey, Result);
 end;
 
-function TSCD2DCanvas.GetRadialGradientBrush(
-  const AStops: TArray<TSCGradientStop>): ID2D1RadialGradientBrush;
+function TD2DCanvas.GetRadialGradientBrush(
+  const AStops: TArray<TGradientStop>): ID2D1RadialGradientBrush;
 var
   LProps: TD2D1RadialGradientBrushProperties;
 begin
@@ -4212,7 +4212,7 @@ begin
   FRadialGradCache.Add(LKey, Result);
 end;
 
-procedure TSCD2DCanvas.GradientEndpoints(const ARect: TRect; AAngleDeg: Single;
+procedure TD2DCanvas.GradientEndpoints(const ARect: TRect; AAngleDeg: Single;
   out AStart, AEnd: TD2D1Point2F);
 begin
   { 각도 0 = 왼→오른쪽, 90 = 위→아래(기본).
@@ -4231,8 +4231,8 @@ begin
   AEnd := D2DPointF(LCX + LDX * LHalf, LCY + LDY * LHalf);
 end;
 
-procedure TSCD2DCanvas.FillGradientRectEx(const ARect: TRect;
-  const AStops: TArray<TSCGradientStop>; AAngleDeg: Single);
+procedure TD2DCanvas.FillGradientRectEx(const ARect: TRect;
+  const AStops: TArray<TGradientStop>; AAngleDeg: Single);
 var
   LStart: TD2D1Point2F;
   LEnd: TD2D1Point2F;
@@ -4250,8 +4250,8 @@ begin
   FTarget.FillRectangle(D2DRectF(ARect), LBrush);
 end;
 
-procedure TSCD2DCanvas.FillGradientRectPoints(const ARect: TRect;
-  const AStops: TArray<TSCGradientStop>; const AStart, AEnd: TPoint);
+procedure TD2DCanvas.FillGradientRectPoints(const ARect: TRect;
+  const AStops: TArray<TGradientStop>; const AStart, AEnd: TPoint);
 begin
   { 주의: GradientEndpoints 와 달리 각도로 되돌리지 않는다 — 호출자(litehtml 등)가 이미 정확한
     시작/끝점을 알고 있을 때, 그 축을 사각형 중심 기준으로 재계산하면 원래 축이 계산된
@@ -4269,7 +4269,7 @@ begin
   FTarget.FillRectangle(D2DRectF(ARect), LBrush);
 end;
 
-procedure TSCD2DCanvas.FillGradientRect(const ARect: TRect; AFrom, ATo: TColor;
+procedure TD2DCanvas.FillGradientRect(const ARect: TRect; AFrom, ATo: TColor;
   AVertical: Boolean; AAlpha: Single);
 begin
   { M-2: 호출마다 SetLength 로 동적배열을 새로 할당하지 않는다 — FGradient2Stops 는
@@ -4291,7 +4291,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.FillGradientRoundRect(const ARect: TRect; ARadius: Integer;
+procedure TD2DCanvas.FillGradientRoundRect(const ARect: TRect; ARadius: Integer;
   AFrom, ATo: TColor; AVertical: Boolean; AAlpha: Single);
 var
   LStart: TD2D1Point2F;
@@ -4330,8 +4330,8 @@ begin
   FTarget.FillRoundedRectangle(LRR, LBrush);
 end;
 
-procedure TSCD2DCanvas.FillRadialGradient(const ARect: TRect;
-  const AStops: TArray<TSCGradientStop>);
+procedure TD2DCanvas.FillRadialGradient(const ARect: TRect;
+  const AStops: TArray<TGradientStop>);
 begin
   var LBrush := GetRadialGradientBrush(AStops);
   if (FTarget = nil) or (LBrush = nil) then
@@ -4346,7 +4346,7 @@ begin
   FTarget.FillRectangle(D2DRectF(ARect), LBrush);
 end;
 
-function TSCD2DCanvas.BeginAdditive: Boolean;
+function TD2DCanvas.BeginAdditive: Boolean;
 begin
   Result := False;
 
@@ -4362,7 +4362,7 @@ begin
   Result := True;
 end;
 
-procedure TSCD2DCanvas.EndAdditive;
+procedure TD2DCanvas.EndAdditive;
 begin
   var LDC := DeviceContext;
   if LDC <> nil then
@@ -4371,7 +4371,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.FillGlow(ACX, ACY, ARadius: Integer; AColor: TColor; AIntensity: Single);
+procedure TD2DCanvas.FillGlow(ACX, ACY, ARadius: Integer; AColor: TColor; AIntensity: Single);
 begin
   if ARadius <= 0 then
   begin
@@ -4390,7 +4390,7 @@ begin
 
   { 중심 밝음 -> 가장자리 투명. 중간 스톱을 하나 두어 감쇠를 부드럽게 한다 —
     두 스톱만 쓰면 선형이라 원 가장자리에 테가 보인다. }
-  var LStops: TArray<TSCGradientStop>;
+  var LStops: TArray<TGradientStop>;
   SetLength(LStops, 3);
   LStops[0].Color := AColor;  LStops[0].Alpha := AIntensity;        LStops[0].Offset := 0.0;
   LStops[1].Color := AColor;  LStops[1].Alpha := AIntensity * 0.35; LStops[1].Offset := 0.45;
@@ -4401,8 +4401,8 @@ begin
     LStops, Point(ACX, ACY), ARadius, ARadius);
 end;
 
-procedure TSCD2DCanvas.FillRadialGradientEx(const ARect: TRect;
-  const AStops: TArray<TSCGradientStop>; const ACenter: TPoint; ARadiusX, ARadiusY: Single);
+procedure TD2DCanvas.FillRadialGradientEx(const ARect: TRect;
+  const AStops: TArray<TGradientStop>; const ACenter: TPoint; ARadiusX, ARadiusY: Single);
 begin
   { 주의: FillRadialGradient 과 달리 채우는 사각형(ARect)과 타원(ACenter/ARadiusX/Y)을 분리한다 —
     ARect 가 타원보다 크면, 스톱 컬렉션이 D2D1_EXTEND_MODE_CLAMP(MakeStopCollection 참조)로
@@ -4422,8 +4422,8 @@ begin
   FTarget.FillRectangle(D2DRectF(ARect), LBrush);
 end;
 
-procedure TSCD2DCanvas.FillGradientGeometry(AGeometry: ID2D1PathGeometry;
-  const AStops: TArray<TSCGradientStop>; AAngleDeg: Single);
+procedure TD2DCanvas.FillGradientGeometry(AGeometry: ID2D1PathGeometry;
+  const AStops: TArray<TGradientStop>; AAngleDeg: Single);
 var
   LBounds: TD2D1RectF;
   LStart: TD2D1Point2F;
@@ -4454,19 +4454,19 @@ end;
 
 { ---- 선 그리기 ---- }
 
-procedure TSCD2DCanvas.DrawHLine(AX1, AX2, AY: Integer;
+procedure TD2DCanvas.DrawHLine(AX1, AX2, AY: Integer;
   AColor: TColor; AAlpha, AWidth: Single);
 begin
   DrawLine(AX1, AY, AX2, AY, AColor, AAlpha, AWidth);
 end;
 
-procedure TSCD2DCanvas.DrawVLine(AX, AY1, AY2: Integer;
+procedure TD2DCanvas.DrawVLine(AX, AY1, AY2: Integer;
   AColor: TColor; AAlpha, AWidth: Single);
 begin
   DrawLine(AX, AY1, AX, AY2, AColor, AAlpha, AWidth);
 end;
 
-procedure TSCD2DCanvas.DrawLine(AX1, AY1, AX2, AY2: Integer;
+procedure TD2DCanvas.DrawLine(AX1, AY1, AX2, AY2: Integer;
   AColor: TColor; AAlpha, AWidth: Single);
 begin
   { 주의: 0.5px 픽셀 중심 오프셋은 여기서 더한다 — 실수 오버로드는 좌표를 그대로 쓰므로
@@ -4488,8 +4488,8 @@ begin
     SCToArgb(AColor, AAlpha), AWidth);
 end;
 
-procedure TSCD2DCanvas.DrawLineEx(AX1, AY1, AX2, AY2: Integer; AColor: TColor;
-  const AStroke: TSCStrokeStyle; AAlpha, AWidth: Single);
+procedure TD2DCanvas.DrawLineEx(AX1, AY1, AX2, AY2: Integer; AColor: TColor;
+  const AStroke: TStrokeStyle; AAlpha, AWidth: Single);
 begin
   { 주의: I-3: DrawLine 과 동일한 이름 규약("Ex"는 스트로크 스타일만 추가한다는 뜻)을 지키기 위해
     DrawLine 과 같은 0.5px 픽셀 중심 오프셋을 적용한다 — 그래야 기본 안티앨리어싱에서
@@ -4506,8 +4506,8 @@ begin
     LBrush, AWidth, GetStrokeStyle(AStroke));
 end;
 
-procedure TSCD2DCanvas.DrawLineExRaw(AX1, AY1, AX2, AY2: Integer; AColor: TColor;
-  const AStroke: TSCStrokeStyle; AAlpha, AWidth: Single);
+procedure TD2DCanvas.DrawLineExRaw(AX1, AY1, AX2, AY2: Integer; AColor: TColor;
+  const AStroke: TStrokeStyle; AAlpha, AWidth: Single);
 begin
   { DrawLineEx 와 달리 픽셀 중심 오프셋을 넣지 않는다 — DrawDashedHLine 전용
     (기존 DrawDashedHLine 은 오프셋 없이 정수 좌표를 그대로 넘겼으므로, 여기서 오프셋을
@@ -4524,7 +4524,7 @@ end;
 
 { ---- 도형 외곽선 ---- }
 
-procedure TSCD2DCanvas.DrawRect(const ARect: TRect; AColor: TColor;
+procedure TD2DCanvas.DrawRect(const ARect: TRect; AColor: TColor;
   AAlpha, AWidth: Single);
 var
   LBrush: ID2D1SolidColorBrush;
@@ -4547,8 +4547,8 @@ begin
     LBrush, AWidth);
 end;
 
-procedure TSCD2DCanvas.DrawRectEx(const ARect: TRect; AColor: TColor;
-  const AStroke: TSCStrokeStyle; AAlpha, AWidth: Single);
+procedure TD2DCanvas.DrawRectEx(const ARect: TRect; AColor: TColor;
+  const AStroke: TStrokeStyle; AAlpha, AWidth: Single);
 begin
   var LBrush := GetBrush(AColor, AAlpha);
   if (FTarget = nil) or (LBrush = nil) then
@@ -4559,7 +4559,7 @@ begin
   FTarget.DrawRectangle(D2DRectF(ARect), LBrush, AWidth, GetStrokeStyle(AStroke));
 end;
 
-procedure TSCD2DCanvas.DrawDashedRect(const ARect: TRect; AColor: TColor;
+procedure TD2DCanvas.DrawDashedRect(const ARect: TRect; AColor: TColor;
   ADashLen: Integer; AAlpha, AWidth: Single);
 begin
   { 대시 길이는 선 굵기의 배수로 지정한다(D2D 규약) — px 단위 ADashLen 을 배수로 환산한다.
@@ -4590,7 +4590,7 @@ begin
   DrawRectEx(LFootprint, AColor, SCDashStroke([LUnit, LUnit]), AAlpha, AWidth);
 end;
 
-procedure TSCD2DCanvas.DrawDashedVLine(AX, AY1, AY2: Integer; AColor: TColor;
+procedure TD2DCanvas.DrawDashedVLine(AX, AY1, AY2: Integer; AColor: TColor;
   ADashLen, AGap: Integer; AAlpha, AWidth: Single);
 begin
   { 가로판과 같은 클램프·환산 규칙(0 이면 대시 패턴이 [0,0]이 되어 조용히 실선이 된다). }
@@ -4609,7 +4609,7 @@ begin
   DrawLineExRaw(AX, AY1, AX, AY2, AColor, SCDashStroke([LDashUnit, LGapUnit]), AAlpha, AWidth);
 end;
 
-procedure TSCD2DCanvas.DrawDashedHLine(AX1, AX2, AY: Integer; AColor: TColor;
+procedure TD2DCanvas.DrawDashedHLine(AX1, AX2, AY: Integer; AColor: TColor;
   ADashLen, AGap: Integer; AAlpha, AWidth: Single);
 begin
   { ADashLen/AGap(px) 을 선 굵기의 배수로 환산 — D2D 대시 패턴은 배수 단위(D2D 규약).
@@ -4633,7 +4633,7 @@ begin
   DrawLineExRaw(AX1, AY, AX2, AY, AColor, SCDashStroke([LDashUnit, LGapUnit]), AAlpha, AWidth);
 end;
 
-procedure TSCD2DCanvas.DrawRoundRectOutline(const ARect: TRect; ARadius: Integer;
+procedure TD2DCanvas.DrawRoundRectOutline(const ARect: TRect; ARadius: Integer;
   AColor: TColor; AAlpha, AWidth: Single);
 var
   LBrush: ID2D1SolidColorBrush;
@@ -4663,8 +4663,8 @@ begin
   FTarget.DrawRoundedRectangle(LRR, LBrush, AWidth);
 end;
 
-procedure TSCD2DCanvas.DrawRoundRectOutlineEx(const ARect: TRect; ARadius: Integer;
-  AColor: TColor; const AStroke: TSCStrokeStyle; AAlpha, AWidth: Single);
+procedure TD2DCanvas.DrawRoundRectOutlineEx(const ARect: TRect; ARadius: Integer;
+  AColor: TColor; const AStroke: TStrokeStyle; AAlpha, AWidth: Single);
 var
   LBrush: ID2D1SolidColorBrush;
   LRR: TD2D1RoundedRect;
@@ -4692,7 +4692,7 @@ end;
 
 { 원호 — 진행바 링·스피너가 공유하는 단일 출처. D2D 는 호를 직접 그리는 API 가 없어
   path geometry 로 만든다. }
-procedure TSCD2DCanvas.DrawArc(ACX, ACY: Single; AR: Single; AStartDeg, ASweepDeg: Single;
+procedure TD2DCanvas.DrawArc(ACX, ACY: Single; AR: Single; AStartDeg, ASweepDeg: Single;
   AColor: TColor; AAlpha, AWidth: Single);
 var
   LGeometry: ID2D1PathGeometry;
@@ -4761,7 +4761,7 @@ begin
   DrawGeometry(LGeometry, AColor, AAlpha, AWidth);
 end;
 
-procedure TSCD2DCanvas.DrawEllipse(const ARect: TRect; AColor: TColor; AAlpha, AWidth: Single);
+procedure TD2DCanvas.DrawEllipse(const ARect: TRect; AColor: TColor; AAlpha, AWidth: Single);
 var
   LBrush: ID2D1SolidColorBrush;
   LE: TD2D1Ellipse;
@@ -4794,7 +4794,7 @@ end;
 
 { ---- 삼각형 ---- }
 
-procedure TSCD2DCanvas.FillTriangle(const AP1, AP2, AP3: TPoint;
+procedure TD2DCanvas.FillTriangle(const AP1, AP2, AP3: TPoint;
   AColor: TColor; AAlpha: Single);
 { TODO: PathGeometry created per call. Consider caching for repeated shapes like sort arrows. }
 var
@@ -4830,7 +4830,7 @@ begin
   FTarget.FillGeometry(LGeometry, LBrush);
 end;
 
-procedure TSCD2DCanvas.FillPolygon(const APoints: array of TPoint; AColor: TColor; AAlpha: Single);
+procedure TD2DCanvas.FillPolygon(const APoints: array of TPoint; AColor: TColor; AAlpha: Single);
 var
   LBrush: ID2D1SolidColorBrush;
   LGeometry: ID2D1PathGeometry;
@@ -4871,7 +4871,7 @@ begin
   FTarget.FillGeometry(LGeometry, LBrush);
 end;
 
-procedure TSCD2DCanvas.DrawPolygon(const APoints: array of TPoint; AColor: TColor;
+procedure TD2DCanvas.DrawPolygon(const APoints: array of TPoint; AColor: TColor;
   AAlpha: Single; AWidth: Single);
 var
   LBrush: ID2D1SolidColorBrush;
@@ -4915,7 +4915,7 @@ begin
   FTarget.DrawGeometry(LGeometry, LBrush, AWidth, nil);
 end;
 
-procedure TSCD2DCanvas.FillTriangleSoft(const AP1, AP2, AP3: TPoint; AColor: TColor;
+procedure TD2DCanvas.FillTriangleSoft(const AP1, AP2, AP3: TPoint; AColor: TColor;
   ARadius, AAlpha: Single);
 var
   LGx, LGy: Single;   // 무게중심 — 안쪽 방향 판정에 쓴다(중첩 루틴이 참조)
@@ -4989,7 +4989,7 @@ begin
   begin
     FillTriangle(AP1, AP2, AP3, AColor, AAlpha);
 
-    var LThinStroke := Default(TSCStrokeStyle);
+    var LThinStroke := Default(TStrokeStyle);
     LThinStroke.StartCap := csRound;
     LThinStroke.EndCap   := csRound;
     LThinStroke.LineJoin := ljRound;
@@ -5032,7 +5032,7 @@ begin
 
   FillTriangle(LQ1, LQ2, LQ3, AColor, AAlpha);
 
-  var LStroke := Default(TSCStrokeStyle);
+  var LStroke := Default(TStrokeStyle);
   LStroke.StartCap := csRound;
   LStroke.EndCap   := csRound;
   LStroke.LineJoin := ljRound;
@@ -5049,7 +5049,7 @@ end;
 ///   크롬 탭 외곽 path 를 sink 에 빌드합니다. 채움/외곽선 양쪽에서 공유.
 ///   AFigureBegin 으로 FILLED / HOLLOW 를 구분합니다.
 /// </summary>
-procedure TSCD2DCanvas.BuildTabShapePath(ASink: ID2D1GeometrySink; const ARect: TRect;
+procedure TD2DCanvas.BuildTabShapePath(ASink: ID2D1GeometrySink; const ARect: TRect;
   ARadius, AFlare: Integer; AFigureBegin: D2D1_FIGURE_BEGIN; AFigureEnd: D2D1_FIGURE_END;
   AFlipY: Boolean);
 
@@ -5108,7 +5108,7 @@ end;
 ///   사다리꼴(직선 대각선 베벨) 탭 외곽 path 를 sink 에 빌드합니다. 곡선 없이 직선으로만
 ///   구성 — 넓은 변(AOpenTop 쪽)이 대각선으로 좁아져 반대편 사각형 변으로 이어진다.
 /// </summary>
-procedure TSCD2DCanvas.BuildTrapezoidTabPath(ASink: ID2D1GeometrySink; const ARect: TRect;
+procedure TD2DCanvas.BuildTrapezoidTabPath(ASink: ID2D1GeometrySink; const ARect: TRect;
   ABevel: Integer; AOpenTop: Boolean; AFigureBegin: D2D1_FIGURE_BEGIN; AFigureEnd: D2D1_FIGURE_END);
 var
   LOuterY, LInnerY: Integer;
@@ -5153,7 +5153,7 @@ begin
   ASink.EndFigure(AFigureEnd);
 end;
 
-procedure TSCD2DCanvas.FillTabShape(const ARect: TRect; ARadius, AFlare: Integer;
+procedure TD2DCanvas.FillTabShape(const ARect: TRect; ARadius, AFlare: Integer;
   AColor: TColor; AAlpha: Single; AFlipY: Boolean);
 var
   LBrush: ID2D1SolidColorBrush;
@@ -5181,7 +5181,7 @@ begin
   FTarget.FillGeometry(LGeometry, LBrush);
 end;
 
-procedure TSCD2DCanvas.DrawTabShapeOutline(const ARect: TRect; ARadius, AFlare: Integer;
+procedure TD2DCanvas.DrawTabShapeOutline(const ARect: TRect; ARadius, AFlare: Integer;
   AColor: TColor; AAlpha, AWidth: Single; AClosed: Boolean; AFlipY: Boolean);
 var
   LBrush: ID2D1SolidColorBrush;
@@ -5214,7 +5214,7 @@ begin
   FTarget.DrawGeometry(LGeometry, LBrush, AWidth);
 end;
 
-procedure TSCD2DCanvas.FillTrapezoidTab(const ARect: TRect; ABevel: Integer; AOpenTop: Boolean;
+procedure TD2DCanvas.FillTrapezoidTab(const ARect: TRect; ABevel: Integer; AOpenTop: Boolean;
   AColor: TColor; AAlpha: Single);
 var
   LBrush: ID2D1SolidColorBrush;
@@ -5240,7 +5240,7 @@ begin
   FTarget.FillGeometry(LGeometry, LBrush);
 end;
 
-procedure TSCD2DCanvas.DrawTrapezoidTabOutline(const ARect: TRect; ABevel: Integer; AOpenTop: Boolean;
+procedure TD2DCanvas.DrawTrapezoidTabOutline(const ARect: TRect; ABevel: Integer; AOpenTop: Boolean;
   AColor: TColor; AAlpha, AWidth: Single; AClosed: Boolean);
 var
   LBrush: ID2D1SolidColorBrush;
@@ -5283,7 +5283,7 @@ const
   SC_PIN_Y: array[0..14] of Single =
     (0.00, 0.00, 0.17, 0.17, 0.56, 0.56, 0.72, 0.72, 1.00, 0.72, 0.72, 0.56, 0.56, 0.17, 0.17);
 
-procedure TSCD2DCanvas.DrawPin(ACX, ACY: Integer; AColor: TColor; AAlpha: Single;
+procedure TD2DCanvas.DrawPin(ACX, ACY: Integer; AColor: TColor; AAlpha: Single;
   ASize: Integer);
 begin
   var LSize := ASize;
@@ -5317,7 +5317,7 @@ begin
   FillPath(TSCColor.FromColor(AColor).WithAlphaF(AAlpha));
 end;
 
-procedure TSCD2DCanvas.DrawAsterisk(ACX, ACY, ARadius: Integer; AColor: TColor;
+procedure TD2DCanvas.DrawAsterisk(ACX, ACY, ARadius: Integer; AColor: TColor;
   AAlpha: Single; AThickness: Single);
 var
   LX: Integer;
@@ -5332,8 +5332,8 @@ begin
   DrawLine(ACX - LX, ACY + LY, ACX + LX, ACY - LY, AColor, AAlpha, AThickness);
 end;
 
-procedure TSCD2DCanvas.FillRoundRectCorners(const ARect: TRect; ARadius: Integer;
-  ACorners: TSCCornerFlags; AColor: TColor; AAlpha: Single);
+procedure TD2DCanvas.FillRoundRectCorners(const ARect: TRect; ARadius: Integer;
+  ACorners: TCornerFlags; AColor: TColor; AAlpha: Single);
 begin
   if ARect.IsEmpty then
   begin
@@ -5370,7 +5370,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.DrawSpinButtons(const ARect: TRect;
+procedure TD2DCanvas.DrawSpinButtons(const ARect: TRect;
   AColor, ADividerColor: TColor; APPI: Integer);
 begin
   if ARect.IsEmpty then
@@ -5396,7 +5396,7 @@ begin
   DrawArrow(LCX, (LMidY + ARect.Bottom) div 2, adDown, AColor, LSize);
 end;
 
-procedure TSCD2DCanvas.DrawClose(ACX, ACY, ASize: Integer;
+procedure TD2DCanvas.DrawClose(ACX, ACY, ASize: Integer;
   AColor: TColor; AAlpha: Single; AStrokeWidth: Single);
 begin
   var LHalf := ASize div 2;
@@ -5409,7 +5409,7 @@ begin
   DrawLine(ACX + LHalf, ACY - LHalf, ACX - LHalf, ACY + LHalf, AColor, AAlpha, AStrokeWidth);
 end;
 
-procedure TSCD2DCanvas.DrawCloseButton(ACX, ACY, ADiameter, AGlyphSize: Integer; AHot: Boolean; ANormalColor: TColor);
+procedure TD2DCanvas.DrawCloseButton(ACX, ACY, ADiameter, AGlyphSize: Integer; AHot: Boolean; ANormalColor: TColor);
 const
   // 마우스를 올린 닫기의 원 — 빨강(BGR). 상태 색 토큰이 아니라 「닫는다」는 표시라 테마와 무관하게 같다.
   CLOSE_HOT_FILL = $4747F4;
@@ -5426,7 +5426,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.DrawPlus(ACX, ACY, ASize: Integer;
+procedure TD2DCanvas.DrawPlus(ACX, ACY, ASize: Integer;
   AColor: TColor; AAlpha: Single; AStrokeWidth: Single);
 begin
   var LHalf := ASize div 2;
@@ -5439,7 +5439,7 @@ begin
   DrawLine(ACX, ACY - LHalf, ACX, ACY + LHalf, AColor, AAlpha, AStrokeWidth);
 end;
 
-procedure TSCD2DCanvas.DrawDialogLauncher(const ARect: TRect; AColor: TColor;
+procedure TD2DCanvas.DrawDialogLauncher(const ARect: TRect; AColor: TColor;
   AAlpha: Single; AStrokeWidth: Single);
 begin
   var LSize := Min(ARect.Width, ARect.Height);
@@ -5466,7 +5466,7 @@ begin
   DrawLine(LR, LT, LR, LT + LHead, AColor, AAlpha, AStrokeWidth);
 end;
 
-procedure TSCD2DCanvas.DrawMinus(ACX, ACY, ASize: Integer;
+procedure TD2DCanvas.DrawMinus(ACX, ACY, ASize: Integer;
   AColor: TColor; AAlpha: Single; AStrokeWidth: Single);
 begin
   { DrawPlus 의 가로획과 <b>같은 산식</b>을 쓴다 — +/− 를 나란히 놓았을 때 길이가
@@ -5480,7 +5480,7 @@ begin
   DrawLine(ACX - LHalf, ACY, ACX + LHalf, ACY, AColor, AAlpha, AStrokeWidth);
 end;
 
-procedure TSCD2DCanvas.DrawCheckmark(ACX, ACY, ASize: Integer;
+procedure TD2DCanvas.DrawCheckmark(ACX, ACY, ASize: Integer;
   AColor: TColor; AAlpha: Single; AStrokeWidth: Single);
 begin
   { ✓ 체크마크를 <b>폴리곤</b>으로 채운다.
@@ -5516,7 +5516,7 @@ begin
   ], AColor, AAlpha);
 end;
 
-procedure TSCD2DCanvas.DrawFocusRect(const ARect: TRect; AColor: TColor; AAlpha: Single);
+procedure TD2DCanvas.DrawFocusRect(const ARect: TRect; AColor: TColor; AAlpha: Single);
 begin
   { 1:1 대시 = 점선. 선 굵기 배수라 1px 선에서 1px 점/1px 공백이 된다. }
   DrawRectEx(ARect, AColor, SCDashStroke([1, 1]), AAlpha, 1.0);
@@ -5524,7 +5524,7 @@ end;
 
 { ---- 텍스트 ---- }
 
-procedure TSCD2DCanvas.SetFont(const AFamily: string; ASize: Single; ABold: Boolean; AItalic: Boolean);
+procedure TD2DCanvas.SetFont(const AFamily: string; ASize: Single; ABold: Boolean; AItalic: Boolean);
 begin
   // 컨트롤은 그릴 때마다 같은 값으로 부른다 — 바뀐 것이 없으면 폰트키를 그대로 둬야
   // 다음 글자 호출이 키를 다시 짓지 않는다. 크기는 정확 비교가 맞다(값이 조금이라도
@@ -5890,7 +5890,7 @@ begin
   SetLength(Result, LLen);
 end;
 
-procedure TSCD2DCanvas.StoreLayout(const AKey: TSCLayoutKey; const ALayout: IDWriteTextLayout);
+procedure TD2DCanvas.StoreLayout(const AKey: TLayoutKey; const ALayout: IDWriteTextLayout);
 begin
   { 레이아웃 캐시 크기 제한 — 브러시 캐시와 동일한 partial eviction 전략.
     초과 시 가장 오래된 일부만 버려 다음 paint 의 재생성 스파이크를 완화한다.
@@ -5905,7 +5905,7 @@ begin
   FLayoutCache.Add(AKey, ALayout);
 end;
 
-procedure TSCD2DCanvas.DrawText(const AText: string; AX, AY: Integer;
+procedure TD2DCanvas.DrawText(const AText: string; AX, AY: Integer;
   AColor: TColor; AAlpha: Single);
 var
   LBrush: ID2D1SolidColorBrush;
@@ -5914,7 +5914,7 @@ var
   LDisplayText: string;
   LUnderlinePos: Integer;
   LRange: TDwriteTextRange;
-  LKey: TSCLayoutKey;
+  LKey: TLayoutKey;
 begin
   LBrush := GetBrush(AColor, AAlpha);
   { FillRect 와 동일한 device-loss nil 가드 }
@@ -6017,7 +6017,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.DrawTextRect(const ARect: TRect; const AText: string;
+procedure TD2DCanvas.DrawTextRect(const ARect: TRect; const AText: string;
   AAlignment: TAlignment; AColor: TColor; AAlpha: Single; APadding: Integer;
   ATrimming: Boolean; AUnderline: Boolean; AStrikeOut: Boolean);
 var
@@ -6030,7 +6030,7 @@ var
   LRange: TDwriteTextRange;
   LTrimming: TDwriteTrimming;
   LTrimmingSign: IDWriteInlineObject;
-  LKey: TSCLayoutKey;
+  LKey: TLayoutKey;
 begin
   LBrush := GetBrush(AColor, AAlpha);
   { FillRect 와 동일한 device-loss nil 가드 }
@@ -6143,7 +6143,7 @@ begin
   FTarget.DrawTextLayout(D2DPointF(LRect.left, LRect.top), LLayout, LBrush, SC_D2D_DRAW_TEXT_COLOR_FONT);
 end;
 
-procedure TSCD2DCanvas.DrawTextRectHighlight(const ARect: TRect; const AText: string;
+procedure TD2DCanvas.DrawTextRectHighlight(const ARect: TRect; const AText: string;
   AAlignment: TAlignment; AColor: TColor; const AHighlight: string;
   AHighlightColor: TColor; AHighlightBg: TColor; AAlpha: Single;
   APadding: Integer; ATrimming: Boolean);
@@ -6292,7 +6292,7 @@ begin
   FTarget.DrawTextLayout(D2DPointF(LRect.left, LRect.top), LLayout, LBrush, SC_D2D_DRAW_TEXT_COLOR_FONT);
 end;
 
-function TSCD2DCanvas.TextWidth(const AText: string): Integer;
+function TD2DCanvas.TextWidth(const AText: string): Integer;
 { TODO: IDWriteTextLayout creation is expensive. Consider pooling for grid paint cycles. }
 var
   LFormat: IDWriteTextFormat;
@@ -6365,7 +6365,7 @@ begin
     LInner.AddOrSetValue(LText, Result);
 end;
 
-function TSCD2DCanvas.TextHeight(const AText: string): Integer;
+function TD2DCanvas.TextHeight(const AText: string): Integer;
 var
   LFormat: IDWriteTextFormat;
   LLayout: IDWriteTextLayout;
@@ -6406,7 +6406,7 @@ begin
   FCachedTextHeightKey := FFormatKeys[FFormatSlot];
 end;
 
-function TSCD2DCanvas.TextHeightForWidth(const AText: string; AMaxWidth: Integer): Integer;
+function TD2DCanvas.TextHeightForWidth(const AText: string; AMaxWidth: Integer): Integer;
 var
   LFormat: IDWriteTextFormat;
   LLayout: IDWriteTextLayout;
@@ -6441,27 +6441,27 @@ end;
 
 { ---- 폰트 메트릭 · 히트테스트 ---- }
 
-function TSCD2DCanvas.FontFamily: string;
+function TD2DCanvas.FontFamily: string;
 begin
   Result := FFontFamily;
 end;
 
-function TSCD2DCanvas.FontSize: Single;
+function TD2DCanvas.FontSize: Single;
 begin
   Result := FFontSize;
 end;
 
-function TSCD2DCanvas.FontBold: Boolean;
+function TD2DCanvas.FontBold: Boolean;
 begin
   Result := FFontBold;
 end;
 
-function TSCD2DCanvas.FontItalic: Boolean;
+function TD2DCanvas.FontItalic: Boolean;
 begin
   Result := FFontItalic;
 end;
 
-function TSCD2DCanvas.GetFontMetrics: TSCFontMetrics;
+function TD2DCanvas.GetFontMetrics: TFontMetrics;
 begin
   FillChar(Result, SizeOf(Result), 0);
 
@@ -6563,7 +6563,7 @@ begin
   FMetricsCache.AddOrSetValue(LKey, Result);
 end;
 
-function TSCD2DCanvas.GetLayout(const AText: string; AMaxWidth: Integer): IDWriteTextLayout;
+function TD2DCanvas.GetLayout(const AText: string; AMaxWidth: Integer): IDWriteTextLayout;
 begin
   Result := nil;
 
@@ -6593,7 +6593,7 @@ begin
   StoreLayout(LKey, Result);
 end;
 
-function TSCD2DCanvas.HitTestPoint(const AText: string; AMaxWidth, AX, AY: Integer;
+function TD2DCanvas.HitTestPoint(const AText: string; AMaxWidth, AX, AY: Integer;
   out ATrailing: Boolean): Integer;
 begin
   Result := -1;
@@ -6624,7 +6624,7 @@ begin
   end;
 end;
 
-function TSCD2DCanvas.HitTestTextPosition(const AText: string;
+function TD2DCanvas.HitTestTextPosition(const AText: string;
   AMaxWidth, AIndex: Integer; ATrailing: Boolean; out APoint: TPoint): Integer;
 begin
   Result := 0;
@@ -6649,7 +6649,7 @@ begin
   Result := Round(LHM.height);
 end;
 
-function TSCD2DCanvas.TextPrefixWidth(const AText: string; ACount: Integer): Single;
+function TD2DCanvas.TextPrefixWidth(const AText: string; ACount: Integer): Single;
 begin
   Result := 0;
   if ACount <= 0 then
@@ -6670,7 +6670,7 @@ begin
   Result := TextWidth(Copy(AText, 1, ACount));
 end;
 
-function TSCD2DCanvas.ColumnFromX(const AText: string; AX: Single): Integer;
+function TD2DCanvas.ColumnFromX(const AText: string; AX: Single): Integer;
 begin
   Result := 0;
 
@@ -6709,7 +6709,7 @@ begin
   end;
 end;
 
-function TSCD2DCanvas.GetTextRangeRects(const AText: string;
+function TD2DCanvas.GetTextRangeRects(const AText: string;
   AMaxWidth, AStart, ALength: Integer): TArray<TRect>;
 begin
   Result := nil;
@@ -6772,13 +6772,13 @@ end;
 
 { ---- 클리핑 ---- }
 
-procedure TSCD2DCanvas.PushClip(const ARect: TRect);
+procedure TD2DCanvas.PushClip(const ARect: TRect);
 begin
   { ckNone 규약(FTarget=nil 이어도 스택에는 넣는다)은 실수 오버로드가 그대로 지킨다. }
   PushClip(TRectF(ARect));
 end;
 
-procedure TSCD2DCanvas.PushLayer(const ARect: TRect; ARadius: Integer; AOpacity: Single);
+procedure TD2DCanvas.PushLayer(const ARect: TRect; ARadius: Integer; AOpacity: Single);
 var
   LGeom: ID2D1RoundedRectangleGeometry;
   LRR: TD2D1RoundedRect;
@@ -6817,7 +6817,7 @@ begin
   PushLayerInternal(LGeom, AOpacity);
 end;
 
-procedure TSCD2DCanvas.PushLayerGeometry(AGeometry: ID2D1PathGeometry; AOpacity: Single);
+procedure TD2DCanvas.PushLayerGeometry(AGeometry: ID2D1PathGeometry; AOpacity: Single);
 begin
   if (FTarget = nil) or (AGeometry = nil) then
   begin
@@ -6829,12 +6829,12 @@ begin
   PushLayerInternal(AGeometry, AOpacity);
 end;
 
-procedure TSCD2DCanvas.PushClipRoundRect(const ARect: TRectF; ARadius: Single);
+procedure TD2DCanvas.PushClipRoundRect(const ARect: TRectF; ARadius: Single);
 begin
   PushLayer(ARect.Round, Round(ARadius));
 end;
 
-procedure TSCD2DCanvas.PushClipPath;
+procedure TD2DCanvas.PushClipPath;
 begin
   { BuildPathGeometry 는 경로 버퍼를 소모하지 않는다 — push 뒤에도 같은 경로를
     FillPath 로 칠할 수 있다. 지오메트리가 nil 이어도 PushLayerGeometry 가
@@ -6842,7 +6842,7 @@ begin
   PushLayerGeometry(BuildPathGeometry);
 end;
 
-procedure TSCD2DCanvas.PushOpacity(AOpacity: Single);
+procedure TD2DCanvas.PushOpacity(AOpacity: Single);
 begin
   if FTarget = nil then
   begin
@@ -6856,7 +6856,7 @@ begin
 end;
 
 { 레이어 push 의 공통부. AGeometry = nil 이면 마스크 없이 투명도만 적용한다. }
-procedure TSCD2DCanvas.PushLayerInternal(AGeometry: ID2D1Geometry; AOpacity: Single);
+procedure TD2DCanvas.PushLayerInternal(AGeometry: ID2D1Geometry; AOpacity: Single);
 var
   LLayer: ID2D1Layer;
   LParams: D2D1_LAYER_PARAMETERS;
@@ -6898,7 +6898,7 @@ begin
   FClipStack.Push(ckLayer);
 end;
 
-procedure TSCD2DCanvas.PopClip;
+procedure TD2DCanvas.PopClip;
 begin
   if FClipStack.Count = 0 then
   begin
@@ -6931,12 +6931,12 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.Clear(AColor: TColor);
+procedure TD2DCanvas.Clear(AColor: TColor);
 begin
   Clear(SCToArgb(AColor));
 end;
 
-procedure TSCD2DCanvas.FillGeometry(AGeometry: ID2D1PathGeometry;
+procedure TD2DCanvas.FillGeometry(AGeometry: ID2D1PathGeometry;
   AColor: TColor; AAlpha: Single);
 var
   LBrush: ID2D1SolidColorBrush;
@@ -6948,7 +6948,7 @@ begin
     FTarget.FillGeometry(AGeometry, LBrush);
 end;
 
-procedure TSCD2DCanvas.DrawGeometry(AGeometry: ID2D1PathGeometry;
+procedure TD2DCanvas.DrawGeometry(AGeometry: ID2D1PathGeometry;
   AColor: TColor; AAlpha: Single; AWidth: Single);
 var
   LBrush: ID2D1SolidColorBrush;
@@ -6960,8 +6960,8 @@ begin
     FTarget.DrawGeometry(AGeometry, LBrush, AWidth);
 end;
 
-procedure TSCD2DCanvas.DrawGeometryEx(AGeometry: ID2D1PathGeometry; AColor: TColor;
-  const AStroke: TSCStrokeStyle; AAlpha, AWidth: Single);
+procedure TD2DCanvas.DrawGeometryEx(AGeometry: ID2D1PathGeometry; AColor: TColor;
+  const AStroke: TStrokeStyle; AAlpha, AWidth: Single);
 begin
   var LBrush := GetBrush(AColor, AAlpha);
   if (FTarget = nil) or (LBrush = nil) or (AGeometry = nil) then
@@ -6972,7 +6972,7 @@ begin
   FTarget.DrawGeometry(AGeometry, LBrush, AWidth, GetStrokeStyle(AStroke));
 end;
 
-procedure TSCD2DCanvas.DrawBezier(AX1, AY1, ACX1, ACY1, ACX2, ACY2,
+procedure TD2DCanvas.DrawBezier(AX1, AY1, ACX1, ACY1, ACX2, ACY2,
   AX2, AY2: Single; AColor: TColor; AAlpha: Single; AWidth: Single);
 var
   LGeometry: ID2D1PathGeometry;
@@ -7005,7 +7005,7 @@ begin
   DrawGeometry(LGeometry, AColor, AAlpha, AWidth);
 end;
 
-procedure TSCD2DCanvas.SetTransform(const AMatrix: TD2D1Matrix3x2F);
+procedure TD2DCanvas.SetTransform(const AMatrix: TD2D1Matrix3x2F);
 begin
   if FTarget <> nil then
   begin
@@ -7013,7 +7013,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.ResetTransform;
+procedure TD2DCanvas.ResetTransform;
 var
   LIdentity: TD2D1Matrix3x2F;
 begin
@@ -7035,7 +7035,7 @@ begin
   FTransformStack.Clear;
 end;
 
-function TSCD2DCanvas.CurrentTransform: TD2D1Matrix3x2F;
+function TD2DCanvas.CurrentTransform: TD2D1Matrix3x2F;
 begin
   if FTarget = nil then
   begin
@@ -7048,7 +7048,7 @@ begin
   FTarget.GetTransform(Result);
 end;
 
-procedure TSCD2DCanvas.PushTransform(const AMatrix: TD2D1Matrix3x2F);
+procedure TD2DCanvas.PushTransform(const AMatrix: TD2D1Matrix3x2F);
 begin
   if FTarget = nil then
   begin
@@ -7070,7 +7070,7 @@ begin
   FTarget.SetTransform(AMatrix * LCur);
 end;
 
-procedure TSCD2DCanvas.PopTransform;
+procedure TD2DCanvas.PopTransform;
 begin
   if FTransformStack.Count = 0 then
   begin
@@ -7088,11 +7088,11 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.PushTransform(const AMatrix: TSCMatrix);
+procedure TD2DCanvas.PushTransform(const AMatrix: TMatrix);
 var
   LM: TD2D1Matrix3x2F;
 begin
-  { 성분 순서가 같아 재배열이 없다 — TSCMatrix 를 D2D 배치에 맞춰 정의한 이유다. }
+  { 성분 순서가 같아 재배열이 없다 — TMatrix 를 D2D 배치에 맞춰 정의한 이유다. }
   LM._11 := AMatrix.M11;
   LM._12 := AMatrix.M12;
   LM._21 := AMatrix.M21;
@@ -7103,7 +7103,7 @@ begin
   PushTransform(LM);
 end;
 
-function TSCD2DCanvas.CreateBitmapFromWicStream(AStream: IStream): ID2D1Bitmap;
+function TD2DCanvas.CreateBitmapFromWicStream(AStream: IStream): ID2D1Bitmap;
 var
   LWic: IWICImagingFactory;
   LDecoder: IWICBitmapDecoder;
@@ -7175,7 +7175,7 @@ begin
   end;
 end;
 
-function TSCD2DCanvas.CreateBitmapFromFile(const APath: string): ID2D1Bitmap;
+function TD2DCanvas.CreateBitmapFromFile(const APath: string): ID2D1Bitmap;
 var
   LStream: TFileStream;
 begin
@@ -7206,7 +7206,7 @@ begin
   end;
 end;
 
-function TSCD2DCanvas.CreateBitmapFromBytes(const ABytes: TBytes): ID2D1Bitmap;
+function TD2DCanvas.CreateBitmapFromBytes(const ABytes: TBytes): ID2D1Bitmap;
 var
   LStream: TBytesStream;
 begin
@@ -7225,7 +7225,7 @@ begin
   end;
 end;
 
-function TSCD2DCanvas.CreateBitmapFromStream(AStream: TStream): ID2D1Bitmap;
+function TD2DCanvas.CreateBitmapFromStream(AStream: TStream): ID2D1Bitmap;
 begin
   Result := nil;
 
@@ -7249,7 +7249,7 @@ begin
   Result := CreateBitmapFromWicStream(TStreamAdapter.Create(AStream, soReference));
 end;
 
-function TSCD2DCanvas.CreateBitmapFromResource(const AResName: string): ID2D1Bitmap;
+function TD2DCanvas.CreateBitmapFromResource(const AResName: string): ID2D1Bitmap;
 var
   LRes: TResourceStream;
 begin
@@ -7277,10 +7277,10 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.FillRectBitmap(const ARect: TRect; ABitmap: ID2D1Bitmap;
-  AExtendX: TSCBitmapExtend; AExtendY: TSCBitmapExtend; AAlpha: Single);
+procedure TD2DCanvas.FillRectBitmap(const ARect: TRect; ABitmap: ID2D1Bitmap;
+  AExtendX: TBitmapExtend; AExtendY: TBitmapExtend; AAlpha: Single);
 const
-  CExtend: array[TSCBitmapExtend] of D2D1_EXTEND_MODE = (
+  CExtend: array[TBitmapExtend] of D2D1_EXTEND_MODE = (
     D2D1_EXTEND_MODE_CLAMP,
     D2D1_EXTEND_MODE_WRAP,
     D2D1_EXTEND_MODE_MIRROR
@@ -7329,10 +7329,10 @@ begin
   FTarget.FillRectangle(D2DRectF(ARect), LBrush);
 end;
 
-procedure TSCD2DCanvas.FillRectBitmapTiled(const ARect: TRect; ABitmap: ID2D1Bitmap; const ATile: TRect;
-  AExtendX: TSCBitmapExtend; AExtendY: TSCBitmapExtend; AAlpha: Single);
+procedure TD2DCanvas.FillRectBitmapTiled(const ARect: TRect; ABitmap: ID2D1Bitmap; const ATile: TRect;
+  AExtendX: TBitmapExtend; AExtendY: TBitmapExtend; AAlpha: Single);
 const
-  CExtend: array[TSCBitmapExtend] of D2D1_EXTEND_MODE = (
+  CExtend: array[TBitmapExtend] of D2D1_EXTEND_MODE = (
     D2D1_EXTEND_MODE_CLAMP,
     D2D1_EXTEND_MODE_WRAP,
     D2D1_EXTEND_MODE_MIRROR
@@ -7399,7 +7399,7 @@ begin
   FTarget.FillRectangle(D2DRectF(ARect), LBrush);
 end;
 
-function TSCD2DCanvas.CreateBitmapFromHIcon(AIcon: HICON): ID2D1Bitmap;
+function TD2DCanvas.CreateBitmapFromHIcon(AIcon: HICON): ID2D1Bitmap;
 var
   LWic: IWICImagingFactory;
   LBmp: IWICBitmap;
@@ -7439,7 +7439,7 @@ begin
   end;
 end;
 
-function TSCD2DCanvas.CreateBitmapFromBuffer(ABuffer: PCardinal; AWidth, AHeight: Integer): ID2D1Bitmap;
+function TD2DCanvas.CreateBitmapFromBuffer(ABuffer: PCardinal; AWidth, AHeight: Integer): ID2D1Bitmap;
 var
   LProps: TD2D1BitmapProperties;
   LSize: TD2D1SizeU;
@@ -7460,8 +7460,8 @@ begin
     Result := nil;
 end;
 
-{ TSCBitmapQuality → D2D 1.1 의 보간 모드. bqNearest·bqLinear 도 값이 있으므로 그대로 매핑한다. }
-function SCBitmapQualityToD2D(AQuality: TSCBitmapQuality): D2D1_INTERPOLATION_MODE;
+{ TBitmapQuality → D2D 1.1 의 보간 모드. bqNearest·bqLinear 도 값이 있으므로 그대로 매핑한다. }
+function SCBitmapQualityToD2D(AQuality: TBitmapQuality): D2D1_INTERPOLATION_MODE;
 begin
   case AQuality of
     bqNearest:
@@ -7488,8 +7488,8 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.DrawBitmap(ABitmap: ID2D1Bitmap; const ADest: TRect;
-  AAlpha: Single; AQuality: TSCBitmapQuality);
+procedure TD2DCanvas.DrawBitmap(ABitmap: ID2D1Bitmap; const ADest: TRect;
+  AAlpha: Single; AQuality: TBitmapQuality);
 var
   LDest: TD2D1RectF;
   LDC: ID2D1DeviceContext;
@@ -7522,7 +7522,7 @@ begin
   FTarget.DrawBitmap(ABitmap, @LDest, AAlpha, LMode, nil);
 end;
 
-function TSCD2DCanvas.VclBitmapStride(ABitmap: Vcl.Graphics.TBitmap): Integer;
+function TD2DCanvas.VclBitmapStride(ABitmap: Vcl.Graphics.TBitmap): Integer;
 begin
   { 주의: <b>VCL 의 <c>pf32bit</c> DIB 는 아래에서 위로 놓인다</b>(bottom-up) — 1920 폭에서
     <c>ScanLine[1] - ScanLine[0] = -7680</c>. 그래서 첫 줄 주소와
@@ -7539,8 +7539,8 @@ begin
   end;
 end;
 
-function TSCD2DCanvas.CreateImageFromBitmap(ABitmap: Vcl.Graphics.TBitmap;
-  AHasAlpha: Boolean): TSCCanvasImage;
+function TD2DCanvas.CreateImageFromBitmap(ABitmap: Vcl.Graphics.TBitmap;
+  AHasAlpha: Boolean): TCanvasImage;
 var
   LSrc: Vcl.Graphics.TBitmap;
   LOwned: Boolean;
@@ -7592,7 +7592,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.BlitVclBitmap(ABitmap: Vcl.Graphics.TBitmap; const ADest: TRect;
+procedure TD2DCanvas.BlitVclBitmap(ABitmap: Vcl.Graphics.TBitmap; const ADest: TRect;
   AHasAlpha, ASmooth: Boolean);
 var
   LSrc: Vcl.Graphics.TBitmap;
@@ -7725,7 +7725,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.DrawBuffer(ABuffer: TSCPixelBuffer; const ADest: TRect;
+procedure TD2DCanvas.DrawBuffer(ABuffer: TSCPixelBuffer; const ADest: TRect;
   AHasAlpha, ASmooth: Boolean);
 begin
   if (FTarget = nil) or not Assigned(ABuffer) or ABuffer.IsEmpty then
@@ -7766,7 +7766,7 @@ begin
   FTarget.DrawBitmap(LBitmap, @LDestF, 1.0, LMode, nil);
 end;
 
-procedure TSCD2DCanvas.DrawBitmap(ABitmap: Vcl.Graphics.TBitmap; const ADest: TRect;
+procedure TD2DCanvas.DrawBitmap(ABitmap: Vcl.Graphics.TBitmap; const ADest: TRect;
   ASmooth: Boolean);
 begin
   { 주의: <b>같은 그림을 되풀이해 그린다면 이 길로 오지 말 것.</b> 여기는 호출마다 화소를
@@ -7778,7 +7778,7 @@ begin
   BlitVclBitmap(ABitmap, ADest, False, ASmooth);
 end;
 
-procedure TSCD2DCanvas.DrawBitmapAlpha(ABitmap: Vcl.Graphics.TBitmap; const ADest: TRect;
+procedure TD2DCanvas.DrawBitmapAlpha(ABitmap: Vcl.Graphics.TBitmap; const ADest: TRect;
   ASmooth: Boolean);
 begin
   { 주의: <c>pf32bit</c> 가 아니면 실을 알파가 없다 — 여기서 거른다.
@@ -7793,7 +7793,7 @@ begin
   BlitVclBitmap(ABitmap, ADest, True, ASmooth);
 end;
 
-function TSCD2DCanvas.BitmapSize(ABitmap: ID2D1Bitmap): TSize;
+function TD2DCanvas.BitmapSize(ABitmap: ID2D1Bitmap): TSize;
 var
   LSz: TD2D1SizeF;
 begin
@@ -7805,7 +7805,7 @@ begin
   Result.cy := Round(LSz.height);
 end;
 
-function TSCD2DCanvas.BuildShadowBitmap(AWidth, AHeight, ARadius: Integer;
+function TD2DCanvas.BuildShadowBitmap(AWidth, AHeight, ARadius: Integer;
   ABlur: Single; AColor: TColor; AAlpha: Single): ID2D1Bitmap;
 begin
   Result := nil;
@@ -7854,7 +7854,7 @@ begin
   LProps.bitmapOptions := D2D1_BITMAP_OPTIONS_TARGET;
 
   { 1) 그림자의 '모양'(둥근 사각형)을 이 독립 컨텍스트 소속의 비트맵에 직접 그린다.
-    TSCD2DCanvas.FillRoundRect 는 FTarget(화면/오프스크린)에 그리므로 여기서는 쓸 수 없다 —
+    TD2DCanvas.FillRoundRect 는 FTarget(화면/오프스크린)에 그리므로 여기서는 쓸 수 없다 —
     LWorkDC 에 직접 브러시를 만들어 그린다. 블러가 번질 여백(LPad)을 사방에 둔다. }
   var LShapeBmp: ID2D1Bitmap1;
   if not Succeeded(LWorkDC.CreateBitmap(LSize, nil, 0, @LProps, LShapeBmp)) then
@@ -7947,7 +7947,7 @@ begin
   Result := LTargetBmp;
 end;
 
-procedure TSCD2DCanvas.DrawShadowFallback(const ARect: TRect; ARadius: Integer;
+procedure TD2DCanvas.DrawShadowFallback(const ARect: TRect; ARadius: Integer;
   ABlur: Single; AOffsetX, AOffsetY: Integer; AColor: TColor; AAlpha: Single);
 begin
   { ID2D1DeviceContext 를 못 얻는 환경 — 반경을 넓혀가며 알파를 낮춘 둥근 사각형 다중 패스로
@@ -7975,7 +7975,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.DrawShadow(const ARect: TRect; ARadius: Integer; ABlur: Single;
+procedure TD2DCanvas.DrawShadow(const ARect: TRect; ARadius: Integer; ABlur: Single;
   AOffsetX, AOffsetY: Integer; AColor: TColor; AAlpha: Single);
 begin
   if (FTarget = nil) or ARect.IsEmpty then
@@ -8031,7 +8031,7 @@ begin
     ARect.Top + AOffsetY - LPad + LSize.cy));
 end;
 
-procedure TSCD2DCanvas.DrawSvg(const ASvgXml: string; AX, AY, ASize: Integer; AAlpha: Single);
+procedure TD2DCanvas.DrawSvg(const ASvgXml: string; AX, AY, ASize: Integer; AAlpha: Single);
 var
   LBuffer: TArray<Cardinal>;
   LBitmap: ID2D1Bitmap;
@@ -8075,13 +8075,13 @@ begin
   DrawBitmap(LBitmap, Rect(AX, AY, AX + ASize, AY + ASize), AAlpha);
 end;
 
-procedure TSCD2DCanvas.DrawSvg(const ASvgXml: string; const ADest: TRect; AAlpha: Single);
+procedure TD2DCanvas.DrawSvg(const ASvgXml: string; const ADest: TRect; AAlpha: Single);
 begin
   var LSize := Min(ADest.Width, ADest.Height);
   DrawSvg(ASvgXml, ADest.Left, ADest.Top, LSize, AAlpha);
 end;
 
-procedure TSCD2DCanvas.DrawSvgFile(const AFileName: string; AX, AY, ASize: Integer; AAlpha: Single);
+procedure TD2DCanvas.DrawSvgFile(const AFileName: string; AX, AY, ASize: Integer; AAlpha: Single);
 begin
   if not TFile.Exists(AFileName) then
   begin
@@ -8091,7 +8091,7 @@ begin
   DrawSvg(TFile.ReadAllText(AFileName, TEncoding.UTF8), AX, AY, ASize, AAlpha);
 end;
 
-procedure TSCD2DCanvas.DrawSvgResource(const AResName: string; AX, AY, ASize: Integer; AAlpha: Single);
+procedure TD2DCanvas.DrawSvgResource(const AResName: string; AX, AY, ASize: Integer; AAlpha: Single);
 var
   LStream: TResourceStream;
   LBytes: TBytes;
@@ -8115,7 +8115,7 @@ begin
   DrawSvg(TEncoding.UTF8.GetString(LBytes), AX, AY, ASize, AAlpha);
 end;
 
-function TSCD2DCanvas.CreateSvgDocumentFromXml(const ASvgXml: string;
+function TD2DCanvas.CreateSvgDocumentFromXml(const ASvgXml: string;
   AWidth, AHeight: Single): IUnknown;
 var
   LDC5: ID2D1DeviceContext5;
@@ -8148,7 +8148,7 @@ begin
     Result := LDoc;
 end;
 
-procedure TSCD2DCanvas.DrawSvgImage(ASvgDoc: IUnknown; AX, AY, ASize: Integer);
+procedure TD2DCanvas.DrawSvgImage(ASvgDoc: IUnknown; AX, AY, ASize: Integer);
 var
   LDC5: ID2D1DeviceContext5;
   LDoc: ID2D1SvgDocument;
@@ -8214,7 +8214,7 @@ begin
   end;
 end;
 
-class function TSCD2DCanvas.D2DFactory: ID2D1Factory;
+class function TD2DCanvas.D2DFactory: ID2D1Factory;
 begin
   EnsureFactories;
   Result := GD2DFactory;
@@ -8240,7 +8240,7 @@ end;
 
 
 type
-  TSCSvgPathParser = class
+  TSvgPathParser = class
   private
     FData: string;
     FLen: Integer;
@@ -8262,13 +8262,13 @@ type
     procedure Parse(const AData: string; ASink: ID2D1GeometrySink);
   end;
 
-procedure TSCSvgPathParser.SkipWhitespaceAndComma;
+procedure TSvgPathParser.SkipWhitespaceAndComma;
 begin
   while (FPos <= FLen) and CharInSet(FData[FPos], [' ', #9, #10, #13, ',']) do
     Inc(FPos);
 end;
 
-function TSCSvgPathParser.PeekChar: Char;
+function TSvgPathParser.PeekChar: Char;
 begin
   if FPos <= FLen then
     Result := FData[FPos]
@@ -8276,12 +8276,12 @@ begin
     Result := #0;
 end;
 
-function TSCSvgPathParser.IsDigitOrSign: Boolean;
+function TSvgPathParser.IsDigitOrSign: Boolean;
 begin
   Result := CharInSet(PeekChar, ['0'..'9', '+', '-', '.']);
 end;
 
-function TSCSvgPathParser.ReadNumber: Single;
+function TSvgPathParser.ReadNumber: Single;
 var
   LStart: Integer;
 begin
@@ -8324,7 +8324,7 @@ begin
   end;
 end;
 
-function TSCSvgPathParser.ReadFlag: Integer;
+function TSvgPathParser.ReadFlag: Integer;
 begin
   SkipWhitespaceAndComma;
   if (FPos <= FLen) and CharInSet(FData[FPos], ['0', '1']) then
@@ -8339,7 +8339,7 @@ begin
     Result := 0;
 end;
 
-procedure TSCSvgPathParser.AddQuadBezierAsCubic(ASink: ID2D1GeometrySink;
+procedure TSvgPathParser.AddQuadBezierAsCubic(ASink: ID2D1GeometrySink;
   AQX, AQY, AX1, AY1: Single);
 var
   LCX1, LCY1, LCX2, LCY2: Single;
@@ -8352,7 +8352,7 @@ begin
   ASink.AddBezier(SvgBezier(LCX1, LCY1, LCX2, LCY2, AX1, AY1));
 end;
 
-procedure TSCSvgPathParser.AddSvgArc(ASink: ID2D1GeometrySink;
+procedure TSvgPathParser.AddSvgArc(ASink: ID2D1GeometrySink;
   AX0, AY0, ARX, ARY, ARotation: Single;
   ALargeArc, ASweep: Integer; AX1, AY1: Single);
 var
@@ -8506,7 +8506,7 @@ begin
   end;
 end;
 
-procedure TSCSvgPathParser.Parse(const AData: string; ASink: ID2D1GeometrySink);
+procedure TSvgPathParser.Parse(const AData: string; ASink: ID2D1GeometrySink);
 var
   LCmd: Char;
   LX, LY, LX1, LY1, LX2, LY2: Single;
@@ -8809,7 +8809,7 @@ begin
     ASink.EndFigure(D2D1_FIGURE_END_OPEN);
 end;
 
-class function TSCD2DCanvas.CreateSvgPathGeometry(const APathData: string): ID2D1PathGeometry;
+class function TD2DCanvas.CreateSvgPathGeometry(const APathData: string): ID2D1PathGeometry;
 begin
   Result := nil;
   if APathData = '' then
@@ -8837,7 +8837,7 @@ begin
 
   { 주의: 읽다가 실패한 지오메트리를 돌려주면 안 된다 — 닫히지 않은 지오메트리로 그리면 그 프레임이
     통째로 실패한다. 어떤 예외든 nil 로 물러난다. }
-  var LParser := TSCSvgPathParser.Create;
+  var LParser := TSvgPathParser.Create;
   try
     try
       LParser.Parse(APathData, LSink);
@@ -8858,7 +8858,7 @@ begin
   Result := LGeometry;
 end;
 
-procedure TSCD2DCanvas.DrawSvgPathGeometry(AGeometry: ID2D1PathGeometry; const ARect: TRectF;
+procedure TD2DCanvas.DrawSvgPathGeometry(AGeometry: ID2D1PathGeometry; const ARect: TRectF;
   AViewBoxW, AViewBoxH, AStrokeWidth: Single; AColor: TColor; AAlpha: Single);
 begin
   if (AGeometry = nil) or (AViewBoxW <= 0) or (AViewBoxH <= 0) then
@@ -8895,20 +8895,20 @@ end;
 
 {$ENDREGION}
 
-class function TSCD2DCanvas.DWriteFactory: IDWriteFactory;
+class function TD2DCanvas.DWriteFactory: IDWriteFactory;
 begin
   EnsureFactories;
   Result := GDWriteFactory;
 end;
 
 var
-  GMeasureCanvas: TSCD2DCanvas;
+  GMeasureCanvas: TD2DCanvas;
   GMeasureLock: TRTLCriticalSection;
   { 잠금이 살아 있는가. 유닛이 정리된 뒤(프로세스 종료 중)에 늦게 해제되는 컨트롤이 재는 일이 있다 —
     지워진 잠금에 들어가면 종료가 접근 위반으로 끝나므로 그때는 잠그지 않는다(스레드는 이미 하나뿐이다). }
   GMeasureLockLive: Boolean;
 
-function SCMeasureBegin(APPI: Integer): TSCD2DCanvas;
+function SCMeasureBegin(APPI: Integer): TD2DCanvas;
 begin
   if GMeasureLockLive then
   begin
@@ -8917,7 +8917,7 @@ begin
 
   if GMeasureCanvas = nil then
   begin
-    GMeasureCanvas := TSCD2DCanvas.Create;
+    GMeasureCanvas := TD2DCanvas.Create;
   end;
 
   GMeasureCanvas.PPI := APPI;
@@ -8977,7 +8977,7 @@ const
   CKbdFontSize    = 7.5;   { 키 캡 텍스트 크기(pt) — 배율은 KbdFontPt 가 먹인다 }
 
 {$REGION '앱 공통 패턴(구 TSCD2DCanvasHelper)'}
-procedure TSCD2DCanvas.DrawArrow(ACX, ACY: Integer; ADir: TSCArrowDir;
+procedure TD2DCanvas.DrawArrow(ACX, ACY: Integer; ADir: TArrowDir;
   AColor: TColor; ASize: Integer);
 begin
   var LH := ASize div 2;
@@ -9008,7 +9008,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.DrawBadge(AX, AY: Integer; const AText: string;
+procedure TD2DCanvas.DrawBadge(AX, AY: Integer; const AText: string;
   ABgColor: TColor; const AFont: string; ASize, AFontSize: Integer;
   AOutline: Boolean);
 begin
@@ -9028,7 +9028,7 @@ begin
   DrawTextRect(Rect(AX, AY, AX + ASize, AY + ASize), AText, taCenter, LTextColor, 1.0, 0);
 end;
 
-procedure TSCD2DCanvas.DrawColorDot(ACX, ACY, ARadius: Integer; AColor: TColor;
+procedure TD2DCanvas.DrawColorDot(ACX, ACY, ARadius: Integer; AColor: TColor;
   ABorderColor: TColor);
 begin
   if ABorderColor <> clNone then
@@ -9037,7 +9037,7 @@ begin
   FillCircle(ACX, ACY, ARadius, AColor);
 end;
 
-procedure TSCD2DCanvas.DrawSelectionBg(const ARect: TRect; ASelected, AHover: Boolean;
+procedure TD2DCanvas.DrawSelectionBg(const ARect: TRect; ASelected, AHover: Boolean;
   AAccentColor, ABorderColor: TColor; ARadius: Integer; ASelAlpha: Single);
 begin
   var LHoverAlpha: Single := 0;
@@ -9049,7 +9049,7 @@ begin
   DrawSelectionBg(ARect, ASelected, LHoverAlpha, AAccentColor, ABorderColor, ARadius, ASelAlpha);
 end;
 
-procedure TSCD2DCanvas.DrawSelectionBg(const ARect: TRect; ASelected: Boolean;
+procedure TD2DCanvas.DrawSelectionBg(const ARect: TRect; ASelected: Boolean;
   AHoverAlpha: Single; AAccentColor, ABorderColor: TColor; ARadius: Integer; ASelAlpha: Single);
 begin
   if ASelected then
@@ -9065,7 +9065,7 @@ begin
   end;
 end;
 
-procedure TSCD2DCanvas.DrawHighlightedText(const AText, AFilter: string; AX, AY: Integer; ANormalColor, AHighlightColor: TColor);
+procedure TD2DCanvas.DrawHighlightedText(const AText, AFilter: string; AX, AY: Integer; ANormalColor, AHighlightColor: TColor);
 var
   LLower: string;
   LFilterLower: string;
@@ -9116,7 +9116,7 @@ begin
   end;
 end;
 
-function TSCD2DCanvas.KbdFontPt: Single;
+function TD2DCanvas.KbdFontPt: Single;
 begin
   { 주의: 줌만 곱한다 — pt→px 는 GetTextFormat 이 PPI 로 하므로 여기서 또 하면 두 배가 된다.
     본문 글꼴은 VCL 이 Font.Height 를 키워 저절로 커지지만, 키 캡은 고정 pt 라
@@ -9124,12 +9124,12 @@ begin
   Result := CKbdFontSize * FZoom;
 end;
 
-function TSCD2DCanvas.KbdCapHeight: Integer;
+function TD2DCanvas.KbdCapHeight: Integer;
 begin
   Result := ScPx(CKbdHeight_96);
 end;
 
-function TSCD2DCanvas.KbdCapMetrics(AHeight: Integer; out AFontPt: Single;
+function TD2DCanvas.KbdCapMetrics(AHeight: Integer; out AFontPt: Single;
   out APadH, AGap, ARadius: Integer): Integer;
 begin
   { 기본 높이 — AHeight 가 0 이면 아래 비율이 1 이 되어 <b>기본 크기 그대로</b>다. }
@@ -9153,7 +9153,7 @@ begin
   ARadius := MulDiv(ScPx(CKbdRadius_96), Result, LBase);
 end;
 
-function TSCD2DCanvas.MeasureKbdCap(const AShortcut: string; AHeight: Integer = 0): Integer;
+function TD2DCanvas.MeasureKbdCap(const AShortcut: string; AHeight: Integer = 0): Integer;
 var
   LKeys: TArray<string>;
   LOrigFamily: string;
@@ -9189,7 +9189,7 @@ begin
   SetFont(LOrigFamily, LOrigSize, LOrigBold);
 end;
 
-function TSCD2DCanvas.DrawKbdCap(AX, AY: Integer; const AShortcut: string;
+function TD2DCanvas.DrawKbdCap(AX, AY: Integer; const AShortcut: string;
   ATextColor, ABgColor, ABorderColor: TColor; AHeight: Integer = 0): Integer;
 var
   LKeys: TArray<string>;
@@ -9285,8 +9285,8 @@ begin
   FBold := AWeight >= 600;
   FItalic := AItalic;
 
-  TSCD2DCanvas.EnsureFactories;
-  if TSCD2DCanvas.GDWriteFactory = nil then
+  TD2DCanvas.EnsureFactories;
+  if TD2DCanvas.GDWriteFactory = nil then
   begin
     Exit;
   end;
@@ -9298,7 +9298,7 @@ begin
   end;
 
   var LFormat: IDWriteTextFormat := nil;
-  TSCD2DCanvas.GDWriteFactory.CreateTextFormat(PWideChar(AFamily), nil,
+  TD2DCanvas.GDWriteFactory.CreateTextFormat(PWideChar(AFamily), nil,
     DWRITE_FONT_WEIGHT(AWeight), LStyle, DWRITE_FONT_STRETCH_NORMAL,
     ASizePt * 96 / 72, PWideChar(ALocale), LFormat);
   if LFormat = nil then
@@ -9309,7 +9309,7 @@ begin
   end;
 
   { 폭·높이 무제한 + 랩 없음으로 시작 — 줄바꿈이 필요한 자리가 SetMaxSize/SetWordWrap 을 명시한다. }
-  if not Succeeded(TSCD2DCanvas.GDWriteFactory.CreateTextLayout(PWideChar(FText),
+  if not Succeeded(TD2DCanvas.GDWriteFactory.CreateTextLayout(PWideChar(FText),
     Length(FText), LFormat, SC_NOWRAP_WIDTH, SC_NOWRAP_WIDTH, FLayout)) then
   begin
     FLayout := nil;
@@ -9321,7 +9321,7 @@ begin
   FLayout.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
 end;
 
-procedure TSCTextLayout.DrawTo(ACanvas: TSCD2DCanvas; AX, AY: Single; const AColor: TSCColor);
+procedure TSCTextLayout.DrawTo(ACanvas: TD2DCanvas; AX, AY: Single; const AColor: TSCColor);
 begin
   if (FLayout = nil) or (ACanvas = nil) or (ACanvas.FTarget = nil) then
   begin
@@ -9348,7 +9348,7 @@ begin
     SC_D2D_DRAW_TEXT_COLOR_FONT);
 end;
 
-procedure TSCTextLayout.DrawTo(ACanvas: TSCCanvasBase; AX, AY: Single;
+procedure TSCTextLayout.DrawTo(ACanvas: TCanvasBase; AX, AY: Single;
   const AColor: TSCColor);
 begin
   if (FLayout = nil) or (ACanvas = nil) then
@@ -9357,9 +9357,9 @@ begin
   end;
 
   { D2D 면 네이티브 경로 — 런 서식까지 그대로 나간다. }
-  if ACanvas is TSCD2DCanvas then
+  if ACanvas is TD2DCanvas then
   begin
-    DrawTo(TSCD2DCanvas(ACanvas), AX, AY, AColor);
+    DrawTo(TD2DCanvas(ACanvas), AX, AY, AColor);
     Exit;
   end;
 
@@ -9430,7 +9430,7 @@ begin
   end;
 end;
 
-function TSCTextLayout.LineMetrics: TArray<TSCTextLineMetrics>;
+function TSCTextLayout.LineMetrics: TArray<TTextLineMetrics>;
 begin
   Result := nil;
   if FLayout = nil then
@@ -9506,7 +9506,7 @@ begin
   end;
 end;
 
-procedure TSCTextLayout.SetAlignment(AAlign: TSCLayoutAlign);
+procedure TSCTextLayout.SetAlignment(AAlign: TLayoutAlign);
 begin
   if FLayout = nil then
   begin
@@ -9579,7 +9579,7 @@ begin
   FLayout.SetMaxHeight(AHeight);
 end;
 
-procedure TSCTextLayout.SetParaAlignment(AAlign: TSCParaAlign);
+procedure TSCTextLayout.SetParaAlignment(AAlign: TParaAlign);
 begin
   if FLayout = nil then
   begin
@@ -9726,7 +9726,7 @@ finalization
 
   { 팩토리는 여기서 한 번만 놓는다. 이 유닛을 uses 하는 유닛은 모두 이보다 먼저 종료되므로
     (종료는 초기화의 역순이다) 이 시점에 남은 캔버스는 없다. }
-  TSCD2DCanvas.GDWriteFactory := nil;
-  TSCD2DCanvas.GD2DFactory := nil;
+  TD2DCanvas.GDWriteFactory := nil;
+  TD2DCanvas.GD2DFactory := nil;
 
 end.

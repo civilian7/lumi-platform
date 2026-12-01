@@ -5,8 +5,8 @@ interface
 uses
   Winapi.Messages, Winapi.Windows, System.Classes, System.Types, Vcl.Controls, Vcl.Forms, Vcl.Graphics, TextEditor.CompletionProposal,
   TextEditor.Lines, TextEditor.PopupWindow, TextEditor.Types, TextEditor.Utils,
-  SCDirect2D,   { TSCD2DCanvas — 이 팝업도 D2D 로 그린다(아래 FD2D 주석 참조) }
-  SCScrollBarRenderer;   { TSCScrollBarState — ScrollBarState 의 결과 형이라 인터페이스부에 있어야 한다 }
+  SCDirect2D,   { TD2DCanvas — 이 팝업도 D2D 로 그린다(아래 FD2D 주석 참조) }
+  SCScrollBarRenderer;   { TScrollBarState — ScrollBarState 의 결과 형이라 인터페이스부에 있어야 한다 }
 
 type
   TTextEditorValidateEvent = procedure(ASender: TObject; const AEndToken: Char) of object;
@@ -17,7 +17,7 @@ type
       그린 뒤 통째로 복사했는데, GDI 는 <b>컬러 이모지를 그리지 못하고</b> 코드 글꼴에 없는
       글자는 두부(□)로 나온다 — <c>:</c> 로 부른 이모지 후보가 전부 깨져 보였다
       (사용자 신고 2026-09-10). 재는 것도 같은 캔버스로 해야 그린 폭과 어긋나지 않는다. }
-    FD2D: TSCD2DCanvas;
+    FD2D: TD2DCanvas;
     { SyncFont 가 넣어 둔 글자 크기(pt) — 이모지 글꼴로 잠깐 바꿀 때 같은 크기를 써야 한다. }
     FFontSizePt: Single;
     FCaseSensitive: Boolean;
@@ -65,13 +65,13 @@ type
     procedure SetCurrentString(const AValue: string);
     procedure SetTopLine(const AValue: Integer);
     procedure UpdateScrollBar;
-    /// <summary>스크롤바 트랙 폭(px, DPI 스케일). 모양 값은 SC 와 공유하는 TSCScrollBarMetrics 에서 온다.</summary>
+    /// <summary>스크롤바 트랙 폭(px, DPI 스케일). 모양 값은 SC 와 공유하는 TScrollBarMetrics 에서 온다.</summary>
     function  ScrollBarWidth: Integer;
     /// <summary>스크롤바 썸 사각형. <b>페인트와 히트테스트가 반드시 같은 기하를 써야</b> 클릭이
     ///   빗나가지 않으므로 한 곳에서만 계산한다. 스크롤이 불필요하면 빈 사각형.</summary>
     function  ScrollThumbRect: TRect;
     /// <summary>공용 스크롤바 렌더러에 넘길 상태 스냅샷. <b>그리기와 히트테스트가 같은 값을 본다.</b></summary>
-    function  ScrollBarState: TSCScrollBarState;
+    function  ScrollBarState: TScrollBarState;
     procedure WMVScroll(var AMessage: TWMScroll); message WM_VSCROLL;
   protected
     procedure Paint; override;
@@ -126,7 +126,7 @@ begin
 
   FItems := TTextEditorCompletionProposalItems.Create;
 
-  FD2D := TSCD2DCanvas.Create;
+  FD2D := TD2DCanvas.Create;
 
   OnValidate := HandleOnValidate;
   OnDblClick := HandleDblClick;
@@ -716,7 +716,7 @@ begin
       달랐다</b>. 이제 D2D 라 그럴 이유가 없다. }
     if Length(FItemIndexArray) > FCompletionProposal.VisibleLines then
     begin
-      TSCScrollBarRenderer.Paint(FD2D, ScrollBarState);
+      TScrollBarRenderer.Paint(FD2D, ScrollBarState);
     end;
   finally
     FD2D.EndDraw;
@@ -1455,12 +1455,12 @@ end;
 
 function TTextEditorCompletionProposalPopupWindow.ScrollBarWidth: Integer;
 begin
-  Result := MulDiv(TSCScrollBarMetrics.Width, FD2D.PPI, 96);
+  Result := MulDiv(TScrollBarMetrics.Width, FD2D.PPI, 96);
 end;
 
-function TTextEditorCompletionProposalPopupWindow.ScrollBarState: TSCScrollBarState;
+function TTextEditorCompletionProposalPopupWindow.ScrollBarState: TScrollBarState;
 begin
-  Result := Default(TSCScrollBarState);
+  Result := Default(TScrollBarState);
 
   Result.Orientation := sboVertical;
   Result.Bounds := Rect(ClientWidth - ScrollBarWidth, 0, ClientWidth, ClientHeight);
@@ -1487,7 +1487,7 @@ begin
 
   { 주의: <b>기하를 우리가 계산하지 않는다.</b> 공용 렌더러가 그리는 자리와 우리가 재는 자리가
     갈리면 <b>보이는 썸과 눌리는 썸이 어긋난다</b> — 한 곳(렌더러)에서만 뽑는다. }
-  Result := TSCScrollBarRenderer.ThumbRect(ScrollBarState);
+  Result := TScrollBarRenderer.ThumbRect(ScrollBarState);
 end;
 
 procedure TTextEditorCompletionProposalPopupWindow.UpdateScrollBar;

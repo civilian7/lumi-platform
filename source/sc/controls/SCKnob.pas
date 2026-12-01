@@ -2,9 +2,9 @@
 ///   D2D 회전 노브 — 슬라이더와 같은 값 어휘를 원형 다이얼로 표현하는 입력 컨트롤.
 /// </summary>
 /// <remarks>
-///   값·이벤트는 <c>TSCSlider</c>(<c>SCRangeControls</c>)와 같다 — <c>Min</c>/<c>Max</c>/
+///   값·이벤트는 <c>TSlider</c>(<c>SCRangeControls</c>)와 같다 — <c>Min</c>/<c>Max</c>/
 ///   <c>Position</c>(Integer) · <c>OnChange</c> · 화살표는 범위의 1/20.
-///   <para>계기판 <c>TSCGauge</c>(<c>SCGauge</c>)와 각도 어휘(<c>StartAngle</c>·
+///   <para>계기판 <c>TGauge</c>(<c>SCGauge</c>)와 각도 어휘(<c>StartAngle</c>·
 ///   <c>SweepAngle</c>)는 겹치지만 그쪽은 <b>읽기 전용 표시기</b>다 — 파생하지 않는다.</para>
 /// </remarks>
 unit SCKnob;
@@ -28,7 +28,7 @@ uses
 
 type
   /// <summary>노브 몸통 모양.</summary>
-  TSCKnobStyle = (
+  TKnobStyle = (
     /// <summary>단색 원판 + 얇은 테두리(기본). 다른 SC 컨트롤과 같은 톤.</summary>
     kstFlat,
     /// <summary>위→아래 그라디언트와 명암 테두리로 입체감을 낸 손잡이.</summary>
@@ -40,7 +40,7 @@ type
   );
 
   /// <summary>지시자(값을 가리키는 표식) 모양.</summary>
-  TSCKnobIndicator = (
+  TKnobIndicator = (
     /// <summary>둥근 막대(기본).</summary>
     kinCapsule,
     /// <summary>가는 직선.</summary>
@@ -54,7 +54,7 @@ type
   );
 
   /// <summary>값 호가 어디에서부터 차오르는지.</summary>
-  TSCKnobArcOrigin = (
+  TKnobArcOrigin = (
     /// <summary><c>Min</c> 에서 현재값까지(기본).</summary>
     kaoMin,
     /// <summary>
@@ -66,11 +66,11 @@ type
 
   /// <summary>노브 둘레 글자(제목·현재값)의 자리.</summary>
   /// <remarks>
-  ///   주의: <c>TSCSliderCaptionPos</c>/<c>TSCSliderValuePos</c> 를 쓰지 않는다 — 그쪽 값은
+  ///   주의: <c>TSliderCaptionPos</c>/<c>TSliderValuePos</c> 를 쓰지 않는다 — 그쪽 값은
   ///   <c>scpLeft</c>·<c>svpThumb</c>·<c>svpDrag</c> 처럼 <b>직선 트랙과 썸</b>을 전제한
   ///   낱말이라 원형 노브에 대응이 없다. 억지로 물리면 이름과 동작이 어긋난다.
   /// </remarks>
-  TSCKnobTextPos = (
+  TKnobTextPos = (
     /// <summary>표시하지 않는다.</summary>
     ktpNone,
     /// <summary>노브 위쪽 줄.</summary>
@@ -92,15 +92,15 @@ type
   ///   <para><c>Shift</c> 를 누른 채 끌면 각도 변화의 1/5 만 반영해 미세 조정이 된다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCKnob = class(TSCCustomControl, ISCAccessible)
+  TKnob = class(TSCCustomControl, ISCAccessible)
   private
     FArcColor: TColor;
-    FArcOrigin: TSCKnobArcOrigin;
+    FArcOrigin: TKnobArcOrigin;
     FArcThickness: Integer;
     FBorderColor: TColor;
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <c>CMTextChanged</c> 뿐. }
     FCaption: string;
-    FCaptionPos: TSCKnobTextPos;
+    FCaptionPos: TKnobTextPos;
     FDefaultPosition: Integer;
     FDragging: Boolean;
 
@@ -112,12 +112,12 @@ type
     FDragValue: Single;
     { 직전 마우스 위치가 가리킨 값 — 끌기의 변화량은 값이 아니라 커서가 움직인 만큼이다. }
     FDragCursor: Single;
-    FIndicator: TSCKnobIndicator;
+    FIndicator: TKnobIndicator;
     FIndicatorColor: TColor;
     FIndicatorLength: Integer;
     FIndicatorWidth: Integer;
     FKnobColor: TColor;
-    FKnobStyle: TSCKnobStyle;
+    FKnobStyle: TKnobStyle;
     FMax: Integer;
     FMaxCaption: string;
     FMin: Integer;
@@ -137,7 +137,7 @@ type
     FTickLabelFormat: string;
     FTickLength: Integer;
     FValueFormat: string;
-    FValuePos: TSCKnobTextPos;
+    FValuePos: TKnobTextPos;
 
     FOnChange: TNotifyEvent;
 
@@ -164,16 +164,16 @@ type
     function  SnapValue(AValue: Single): Single;
     function  ValueText: string;
     procedure SetArcColor(AValue: TColor);
-    procedure SetArcOrigin(AValue: TSCKnobArcOrigin);
+    procedure SetArcOrigin(AValue: TKnobArcOrigin);
     procedure SetArcThickness(AValue: Integer);
     procedure SetBorderColor(AValue: TColor);
-    procedure SetCaptionPos(AValue: TSCKnobTextPos);
-    procedure SetIndicator(AValue: TSCKnobIndicator);
+    procedure SetCaptionPos(AValue: TKnobTextPos);
+    procedure SetIndicator(AValue: TKnobIndicator);
     procedure SetIndicatorColor(AValue: TColor);
     procedure SetIndicatorLength(AValue: Integer);
     procedure SetIndicatorWidth(AValue: Integer);
     procedure SetKnobColor(AValue: TColor);
-    procedure SetKnobStyle(AValue: TSCKnobStyle);
+    procedure SetKnobStyle(AValue: TKnobStyle);
     procedure SetMax(AValue: Integer);
     procedure SetMaxCaption(const AValue: string);
     procedure SetMin(AValue: Integer);
@@ -192,7 +192,7 @@ type
     procedure SetTickLabelFormat(const AValue: string);
     procedure SetTickLength(AValue: Integer);
     procedure SetValueFormat(const AValue: string);
-    procedure SetValuePos(AValue: TSCKnobTextPos);
+    procedure SetValuePos(AValue: TKnobTextPos);
   protected
     procedure DblClick; override;
     function  DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean; override;
@@ -208,7 +208,7 @@ type
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure CancelPointerTracking; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure ThemeChanged; override;
     function  WantKeyDlgCode: Word; override;
     /// <summary><see cref="OnChange"/> 를 발화한다.</summary>
@@ -221,7 +221,7 @@ type
     /// <returns>항상 True.</returns>
     /// <remarks>
     ///   주의: 조상 <c>TSCCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
-    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>ESCControlError</c> 를 낸다.
+    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
     // ISCAccessible — 슬라이더와 같이 RangeValue + Value 두 패턴을 <b>읽기/쓰기</b>로 연다.
@@ -290,7 +290,7 @@ type
     { ---- 몸통·지시자 ---- }
 
     /// <summary>노브 몸통 모양.</summary>
-    property KnobStyle: TSCKnobStyle read FKnobStyle write SetKnobStyle default kstFlat;
+    property KnobStyle: TKnobStyle read FKnobStyle write SetKnobStyle default kstFlat;
     /// <summary>
     ///   몸통 색. <c>clNone</c>(기본)이면 스타일/테마를 따릅니다.
     /// </summary>
@@ -302,7 +302,7 @@ type
     /// <summary>테두리 색. <c>clNone</c>(기본)이면 스타일/테마를 따릅니다.</summary>
     property BorderColor: TColor read FBorderColor write SetBorderColor default clNone;
     /// <summary>지시자 모양.</summary>
-    property Indicator: TSCKnobIndicator read FIndicator write SetIndicator default kinCapsule;
+    property Indicator: TKnobIndicator read FIndicator write SetIndicator default kinCapsule;
     /// <summary>지시자 색. <c>clNone</c>(기본)이면 테마의 강조색을 씁니다.</summary>
     property IndicatorColor: TColor read FIndicatorColor write SetIndicatorColor default clNone;
     /// <summary>지시자가 몸통 반지름의 몇 %까지 뻗는지(10~100). 기본 74.</summary>
@@ -319,7 +319,7 @@ type
     /// <summary>값 호 두께(96DPI 기준 px). 기본 4.</summary>
     property ArcThickness: Integer read FArcThickness write SetArcThickness default 4;
     /// <summary>값 호가 어디에서부터 차오르는지.</summary>
-    property ArcOrigin: TSCKnobArcOrigin read FArcOrigin write SetArcOrigin default kaoMin;
+    property ArcOrigin: TKnobArcOrigin read FArcOrigin write SetArcOrigin default kaoMin;
 
     { ---- 눈금 ---- }
 
@@ -343,11 +343,11 @@ type
     /// <summary>제목. 비어 있으면 자리를 쓰지 않습니다.</summary>
     property Caption;
     /// <summary>제목 자리.</summary>
-    property CaptionPos: TSCKnobTextPos read FCaptionPos write SetCaptionPos default ktpTop;
+    property CaptionPos: TKnobTextPos read FCaptionPos write SetCaptionPos default ktpTop;
     /// <summary>현재 값을 글자로 보일지. 기본 False.</summary>
     property ShowValue: Boolean read FShowValue write SetShowValue default False;
     /// <summary>현재 값 자리. 기본은 노브 한가운데입니다.</summary>
-    property ValuePos: TSCKnobTextPos read FValuePos write SetValuePos default ktpCenter;
+    property ValuePos: TKnobTextPos read FValuePos write SetValuePos default ktpCenter;
     /// <summary>현재 값 서식. 비우면 정수 그대로 적습니다.</summary>
     property ValueFormat: string read FValueFormat write SetValueFormat;
     /// <summary>
@@ -395,9 +395,9 @@ const
   /// 지시자(막대·선)가 중심에서 떨어져 시작하는 비율 — 이미지의 손잡이 표식과 같은 비례.
   KNOB_IND_INNER = 0.34;
 
-{$REGION 'TSCKnob'}
+{$REGION 'TKnob'}
 
-constructor TSCKnob.Create(AOwner: TComponent);
+constructor TKnob.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -449,7 +449,7 @@ begin
   FMaxCaption := '';
 end;
 
-function TSCKnob.AngleFor(APos: Integer): Single;
+function TKnob.AngleFor(APos: Integer): Single;
 begin
   var LRange := FMax - FMin;
   if LRange <= 0 then
@@ -460,7 +460,7 @@ begin
   Result := FStartAngle + FSweepAngle * ((APos - FMin) / LRange);
 end;
 
-procedure TSCKnob.CalcGeometry(const ARect: TRect; out ACenter: TPoint;
+procedure TKnob.CalcGeometry(const ARect: TRect; out ACenter: TPoint;
   out ABodyR, AArcR, ATickR: Integer);
 begin
   ACenter := Point((ARect.Left + ARect.Right) div 2, (ARect.Top + ARect.Bottom) div 2);
@@ -492,7 +492,7 @@ begin
   ABodyR := System.Math.Max(4, LR);
 end;
 
-procedure TSCKnob.CMMouseEnter(var AMsg: TMessage);
+procedure TKnob.CMMouseEnter(var AMsg: TMessage);
 begin
   inherited;
 
@@ -505,7 +505,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.CMMouseLeave(var AMsg: TMessage);
+procedure TKnob.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -516,7 +516,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.DblClick;
+procedure TKnob.DblClick;
 begin
   if FResetOnDblClick then
   begin
@@ -526,7 +526,7 @@ begin
   inherited;
 end;
 
-procedure TSCKnob.DoChange;
+procedure TKnob.DoChange;
 begin
   if Assigned(FOnChange) then
   begin
@@ -534,7 +534,7 @@ begin
   end;
 end;
 
-function TSCKnob.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
+function TKnob.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
   AMousePos: TPoint): Boolean;
 begin
   { 주의: 포커스가 없으면 받지 않는다 — 커서만 얹었는데 값이 바뀌면 사고다.
@@ -562,7 +562,7 @@ begin
   Result := True;
 end;
 
-procedure TSCKnob.DrawArcValue(const ACenter: TPoint; AR: Integer; AColor: TColor);
+procedure TKnob.DrawArcValue(const ACenter: TPoint; AR: Integer; AColor: TColor);
 begin
   if (AR <= 0) or (FMax <= FMin) then
   begin
@@ -587,7 +587,7 @@ begin
   D2D.DrawArc(ACenter.X, ACenter.Y, AR, LFrom, LTo - LFrom, AColor, 1.0, LThick);
 end;
 
-procedure TSCKnob.DrawBody(const ACenter: TPoint; AR: Integer; AKnob, ABorder: TColor);
+procedure TKnob.DrawBody(const ACenter: TPoint; AR: Integer; AKnob, ABorder: TColor);
 begin
   var LBox := Rect(ACenter.X - AR, ACenter.Y - AR, ACenter.X + AR, ACenter.Y + AR);
 
@@ -637,7 +637,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.DrawEndCaptions(const ACenter: TPoint; AR: Integer; AColor: TColor);
+procedure TKnob.DrawEndCaptions(const ACenter: TPoint; AR: Integer; AColor: TColor);
 begin
   if (FMinCaption = '') and (FMaxCaption = '') then
   begin
@@ -674,7 +674,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.DrawIndicator(const ACenter: TPoint; AR: Integer; AColor: TColor);
+procedure TKnob.DrawIndicator(const ACenter: TPoint; AR: Integer; AColor: TColor);
 begin
   if (FIndicator = kinNone) or (AR <= 0) then
   begin
@@ -726,7 +726,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.DrawTicks(const ACenter: TPoint; AR: Integer; ATick, ALabelColor: TColor);
+procedure TKnob.DrawTicks(const ACenter: TPoint; AR: Integer; ATick, ALabelColor: TColor);
 begin
   if not FShowTicks then
   begin
@@ -786,7 +786,7 @@ begin
   end;
 end;
 
-function TSCKnob.FractionFromPoint(AX, AY: Integer; const ACenter: TPoint): Single;
+function TKnob.FractionFromPoint(AX, AY: Integer; const ACenter: TPoint): Single;
 begin
   var LDeg := RadToDeg(ArcTan2(AY - ACenter.Y, AX - ACenter.X));
 
@@ -818,12 +818,12 @@ begin
   end;
 end;
 
-function TSCKnob.KeyStep: Integer;
+function TKnob.KeyStep: Integer;
 begin
   Result := System.Math.Max(1, (FMax - FMin) div 20);
 end;
 
-procedure TSCKnob.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TKnob.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
 
@@ -846,7 +846,7 @@ begin
       begin
         Position := FMax;
       end;
-    { 주의: PgUp 은 위쪽 화살표와 같은 방향이어야 한다 — TSCSlider 와 같은 규칙. }
+    { 주의: PgUp 은 위쪽 화살표와 같은 방향이어야 한다 — TSlider 와 같은 규칙. }
     VK_PRIOR:
       begin
         Position := FPosition + LStep * 5;
@@ -858,7 +858,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.Loaded;
+procedure TKnob.Loaded;
 begin
   inherited;
 
@@ -871,7 +871,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCKnob.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TKnob.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -904,7 +904,7 @@ begin
   Position := Round(SnapValue(FDragValue));
 end;
 
-procedure TSCKnob.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TKnob.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -947,7 +947,7 @@ begin
   Position := Round(SnapValue(FDragValue));
 end;
 
-procedure TSCKnob.CancelPointerTracking;
+procedure TKnob.CancelPointerTracking;
 begin
   inherited;
 
@@ -955,13 +955,13 @@ begin
   FDragging := False;
 end;
 
-procedure TSCKnob.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TKnob.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   FDragging := False;
   inherited;
 end;
 
-procedure TSCKnob.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TKnob.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var LKnob: TColor;
   var LBorder: TColor;
@@ -1055,7 +1055,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.ResolveColors(out AKnob, ABorder, AIndicator, AArc, ATick,
+procedure TKnob.ResolveColors(out AKnob, ABorder, AIndicator, AArc, ATick,
   ATickLabel, AText: TColor);
 begin
   var LState := ssNormal;
@@ -1116,7 +1116,7 @@ begin
   SCResolveColor(LStyle.Fg, Theme('text'), AText);
 end;
 
-procedure TSCKnob.SetArcColor(AValue: TColor);
+procedure TKnob.SetArcColor(AValue: TColor);
 begin
   if FArcColor <> AValue then
   begin
@@ -1125,7 +1125,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetArcOrigin(AValue: TSCKnobArcOrigin);
+procedure TKnob.SetArcOrigin(AValue: TKnobArcOrigin);
 begin
   if FArcOrigin <> AValue then
   begin
@@ -1134,7 +1134,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetArcThickness(AValue: Integer);
+procedure TKnob.SetArcThickness(AValue: Integer);
 begin
   AValue := EnsureRange(AValue, 1, 64);
   if FArcThickness <> AValue then
@@ -1144,7 +1144,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetBorderColor(AValue: TColor);
+procedure TKnob.SetBorderColor(AValue: TColor);
 begin
   if FBorderColor <> AValue then
   begin
@@ -1153,13 +1153,13 @@ begin
   end;
 end;
 
-function TSCKnob.SetDisplayText(const AValue: string): Boolean;
+function TKnob.SetDisplayText(const AValue: string): Boolean;
 begin
   Caption := AValue;
   Result := True;
 end;
 
-procedure TSCKnob.CMTextChanged(var AMsg: TMessage);
+procedure TKnob.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1167,7 +1167,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCKnob.SetCaptionPos(AValue: TSCKnobTextPos);
+procedure TKnob.SetCaptionPos(AValue: TKnobTextPos);
 begin
   if FCaptionPos <> AValue then
   begin
@@ -1176,7 +1176,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetIndicator(AValue: TSCKnobIndicator);
+procedure TKnob.SetIndicator(AValue: TKnobIndicator);
 begin
   if FIndicator <> AValue then
   begin
@@ -1185,7 +1185,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetIndicatorColor(AValue: TColor);
+procedure TKnob.SetIndicatorColor(AValue: TColor);
 begin
   if FIndicatorColor <> AValue then
   begin
@@ -1194,7 +1194,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetIndicatorLength(AValue: Integer);
+procedure TKnob.SetIndicatorLength(AValue: Integer);
 begin
   AValue := EnsureRange(AValue, 10, 100);
   if FIndicatorLength <> AValue then
@@ -1204,7 +1204,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetIndicatorWidth(AValue: Integer);
+procedure TKnob.SetIndicatorWidth(AValue: Integer);
 begin
   AValue := EnsureRange(AValue, 1, 64);
   if FIndicatorWidth <> AValue then
@@ -1214,7 +1214,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetKnobColor(AValue: TColor);
+procedure TKnob.SetKnobColor(AValue: TColor);
 begin
   if FKnobColor <> AValue then
   begin
@@ -1223,7 +1223,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetKnobStyle(AValue: TSCKnobStyle);
+procedure TKnob.SetKnobStyle(AValue: TKnobStyle);
 begin
   if FKnobStyle <> AValue then
   begin
@@ -1232,7 +1232,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetMax(AValue: Integer);
+procedure TKnob.SetMax(AValue: Integer);
 begin
   if not (csLoading in ComponentState) and (AValue < FMin) then
   begin
@@ -1253,7 +1253,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetMaxCaption(const AValue: string);
+procedure TKnob.SetMaxCaption(const AValue: string);
 begin
   if FMaxCaption <> AValue then
   begin
@@ -1262,7 +1262,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetMin(AValue: Integer);
+procedure TKnob.SetMin(AValue: Integer);
 begin
   if not (csLoading in ComponentState) and (AValue > FMax) then
   begin
@@ -1281,7 +1281,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetMinCaption(const AValue: string);
+procedure TKnob.SetMinCaption(const AValue: string);
 begin
   if FMinCaption <> AValue then
   begin
@@ -1290,7 +1290,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetPosition(AValue: Integer);
+procedure TKnob.SetPosition(AValue: Integer);
 begin
   if not (csLoading in ComponentState) then
   begin
@@ -1312,7 +1312,7 @@ begin
   DoChange;
 end;
 
-procedure TSCKnob.SetShowArc(AValue: Boolean);
+procedure TKnob.SetShowArc(AValue: Boolean);
 begin
   if FShowArc <> AValue then
   begin
@@ -1321,7 +1321,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetShowTickLabels(AValue: Boolean);
+procedure TKnob.SetShowTickLabels(AValue: Boolean);
 begin
   if FShowTickLabels <> AValue then
   begin
@@ -1330,7 +1330,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetShowTicks(AValue: Boolean);
+procedure TKnob.SetShowTicks(AValue: Boolean);
 begin
   if FShowTicks <> AValue then
   begin
@@ -1339,7 +1339,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetShowValue(AValue: Boolean);
+procedure TKnob.SetShowValue(AValue: Boolean);
 begin
   if FShowValue <> AValue then
   begin
@@ -1348,7 +1348,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetSnapToTicks(AValue: Boolean);
+procedure TKnob.SetSnapToTicks(AValue: Boolean);
 begin
   if FSnapToTicks <> AValue then
   begin
@@ -1360,7 +1360,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetStartAngle(AValue: Integer);
+procedure TKnob.SetStartAngle(AValue: Integer);
 begin
   if FStartAngle <> AValue then
   begin
@@ -1369,7 +1369,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetSubTickCount(AValue: Integer);
+procedure TKnob.SetSubTickCount(AValue: Integer);
 begin
   AValue := EnsureRange(AValue, 0, 20);
   if FSubTickCount <> AValue then
@@ -1379,7 +1379,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetSweepAngle(AValue: Integer);
+procedure TKnob.SetSweepAngle(AValue: Integer);
 begin
   AValue := EnsureRange(AValue, 30, 360);
   if FSweepAngle <> AValue then
@@ -1389,7 +1389,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetTickColor(AValue: TColor);
+procedure TKnob.SetTickColor(AValue: TColor);
 begin
   if FTickColor <> AValue then
   begin
@@ -1398,7 +1398,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetTickCount(AValue: Integer);
+procedure TKnob.SetTickCount(AValue: Integer);
 begin
   AValue := EnsureRange(AValue, 1, 200);
   if FTickCount <> AValue then
@@ -1408,7 +1408,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetTickLabelFormat(const AValue: string);
+procedure TKnob.SetTickLabelFormat(const AValue: string);
 begin
   if FTickLabelFormat <> AValue then
   begin
@@ -1417,7 +1417,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetTickLength(AValue: Integer);
+procedure TKnob.SetTickLength(AValue: Integer);
 begin
   AValue := EnsureRange(AValue, 1, 64);
   if FTickLength <> AValue then
@@ -1427,7 +1427,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetValueFormat(const AValue: string);
+procedure TKnob.SetValueFormat(const AValue: string);
 begin
   if FValueFormat <> AValue then
   begin
@@ -1436,7 +1436,7 @@ begin
   end;
 end;
 
-procedure TSCKnob.SetValuePos(AValue: TSCKnobTextPos);
+procedure TKnob.SetValuePos(AValue: TKnobTextPos);
 begin
   if FValuePos <> AValue then
   begin
@@ -1445,7 +1445,7 @@ begin
   end;
 end;
 
-function TSCKnob.SnapValue(AValue: Single): Single;
+function TKnob.SnapValue(AValue: Single): Single;
 begin
   Result := AValue;
   if not FSnapToTicks then
@@ -1464,19 +1464,19 @@ begin
   Result := FMin + LIdx * LRange / LSteps;
 end;
 
-procedure TSCKnob.ThemeChanged;
+procedure TKnob.ThemeChanged;
 begin
   Invalidate;
 end;
 
-function TSCKnob.TickSteps: Integer;
+function TKnob.TickSteps: Integer;
 begin
   { 총 분할 수 = TickCount × (SubTickCount + 1) — 그래야 주 눈금이 항상 격자에 얹힌다
-    (TSCSlider 의 눈금 규칙과 같다). }
+    (TSlider 의 눈금 규칙과 같다). }
   Result := System.Math.Max(1, FTickCount) * (System.Math.Max(0, FSubTickCount) + 1);
 end;
 
-function TSCKnob.ValueText: string;
+function TKnob.ValueText: string;
 begin
   if FValueFormat = '' then
   begin
@@ -1495,17 +1495,17 @@ begin
   end;
 end;
 
-function TSCKnob.WantKeyDlgCode: Word;
+function TKnob.WantKeyDlgCode: Word;
 begin
   Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
 end;
 
-function TSCKnob.UIARole: TSCUIARole;
+function TKnob.UIARole: TSCUIARole;
 begin
   Result := urSlider;
 end;
 
-function TSCKnob.UIAName: string;
+function TKnob.UIAName: string;
 begin
   Result := FCaption;
   if Result = '' then
@@ -1519,44 +1519,44 @@ begin
   end;
 end;
 
-function TSCKnob.UIAValue: string;
+function TKnob.UIAValue: string;
 begin
-  // 주의: RangeValue 만 노출하면 값을 읽지 못하는 소비자가 많다 — TSCSlider 와 같이 둘 다 준다.
+  // 주의: RangeValue 만 노출하면 값을 읽지 못하는 소비자가 많다 — TSlider 와 같이 둘 다 준다.
   Result := IntToStr(FPosition);
 end;
 
-function TSCKnob.UIAPatterns: TSCUIAPatterns;
+function TKnob.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upRangeValue, upValue];
 end;
 
-function TSCKnob.UIAEnabled: Boolean;
+function TKnob.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCKnob.UIAInvoke;
+procedure TKnob.UIAInvoke;
 begin
   // 노브는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCKnob.UIAToggleState: TSCUIAToggle;
+function TKnob.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCKnob.UIAToggle;
+procedure TKnob.UIAToggle;
 begin
   // 노브는 Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCKnob.UIAReadOnly: Boolean;
+function TKnob.UIAReadOnly: Boolean;
 begin
   // 주의: 진행바와 달리 <b>사용자가 값을 바꿀 수 있는</b> 컨트롤이다.
   Result := not Enabled;
 end;
 
-procedure TSCKnob.UIASetValue(const AValue: string);
+procedure TKnob.UIASetValue(const AValue: string);
 begin
   var LValue := 0;
   if TryStrToInt(Trim(AValue), LValue) then
@@ -1565,42 +1565,42 @@ begin
   end;
 end;
 
-function TSCKnob.UIAElements: TSCUIAElements;
+function TKnob.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCKnob.UIAElementInvoke(const AId: Integer);
+procedure TKnob.UIAElementInvoke(const AId: Integer);
 begin
   // 단일요소 — 내부 요소 없음.
 end;
 
-procedure TSCKnob.UIAElementSelect(const AId: Integer);
+procedure TKnob.UIAElementSelect(const AId: Integer);
 begin
   // 단일요소 — 내부 요소 없음.
 end;
 
-procedure TSCKnob.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TKnob.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCKnob.UIASelected: Boolean;
+function TKnob.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCKnob.UIASelectSelf;
+procedure TKnob.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCKnob.UIAElementToggle(const AId: Integer);
+procedure TKnob.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCKnob.UIARange: TSCUIARange;
+function TKnob.UIARange: TSCUIARange;
 begin
   Result.Value := FPosition;
   Result.Min := FMin;
@@ -1610,17 +1610,17 @@ begin
   Result.ReadOnly := not Enabled;
 end;
 
-procedure TSCKnob.UIARangeSetValue(const AValue: Double);
+procedure TKnob.UIARangeSetValue(const AValue: Double);
 begin
   Position := Round(AValue);
 end;
 
-function TSCKnob.UIAExpanded: Boolean;
+function TKnob.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCKnob.UIAExpandSelf(const AExpand: Boolean);
+procedure TKnob.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

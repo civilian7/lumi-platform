@@ -1,6 +1,6 @@
 ﻿unit SCOtpInput;
 
-// TSCOtpInput — 모바일 스타일 인증코드(OTP/PIN) 입력 컨트롤.
+// TOtpInput — 모바일 스타일 인증코드(OTP/PIN) 입력 컨트롤.
 //   전화 2단계 인증 화면처럼 자릿수만큼 분리된 둥근 박스를 가로로 배치하고
 //   한 자리씩 입력받는다. 자릿수(Digits)는 4/6 등 2..12 로 지정 가능.
 //   D2D 직접 렌더링(테마·DPI 대응) + 키보드/붙여넣기 + 마스킹(PasswordChar) +
@@ -34,7 +34,7 @@ type
   ///   OTP 박스 행 레이아웃(현재 DPI 로 스케일된 device px 값). GetLayout 이
   ///   1회 계산해 반환하며, 호출부는 인라인 단일 변수로 받아 필드에 접근한다.
   /// </summary>
-  TSCOtpLayout = record
+  TOtpLayout = record
     StartX: Integer;
     Top: Integer;
     BoxW: Integer;
@@ -51,7 +51,7 @@ type
   ///   OnComplete 가 발생하여 자동 제출 등에 사용할 수 있다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCOtpInput = class(TSCCustomControl, ISCAccessible)
+  TOtpInput = class(TSCCustomControl, ISCAccessible)
   private
     FActiveIndex: Integer;
     { UIA 값 변경 통지의 직전 값 — 같은 값을 되풀이해 보내지 않기 위한 기준선. }
@@ -76,7 +76,7 @@ type
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
     procedure DoBackspace;
     procedure DoDelete;
-    function  GetLayout: TSCOtpLayout;
+    function  GetLayout: TOtpLayout;
     procedure PasteFromClipboard;
     procedure SetActiveIndex(AValue: Integer);
     procedure SetBoxGap(AValue: Integer);
@@ -105,7 +105,7 @@ type
     procedure KeyPress(var Key: Char); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
     /// <summary>화살표/문자 키를 폼 네비게이션에 빼앗기지 않도록 DLGC_WANTARROWS or DLGC_WANTCHARS 를 반환.</summary>
     function  WantKeyDlgCode: Word; override;
@@ -183,7 +183,7 @@ type
     /// Digits 길이로 잘린다. 변경 시 OnChange, 전체가 채워지면 OnComplete 발생.</summary>
     /// <remarks>
     ///   주의: 이 프로퍼티는 <c>TControl.Text</c> 를 <b>가린다</b> — 까닭과 대가는
-    ///   <see cref="SCEdit.TSCCustomEdit.Text"/> 와 같다(한 자리씩 <c>Delete</c>/
+    ///   <see cref="SCEdit.TCustomEdit.Text"/> 와 같다(한 자리씩 <c>Delete</c>/
     ///   제자리 대입으로 고치는 편집 경로라 창 글자로 돌리면 입력 중 상태가 덮인다).
     ///   SC 컨트롤에서 <c>Text</c>/<c>Caption</c> 을 가리는 것은 이 둘뿐이다.
     /// </remarks>
@@ -237,16 +237,16 @@ begin
   end;
 end;
 
-{$REGION 'TSCOtpInput'}
+{$REGION 'TOtpInput'}
 
 /// <summary>컨트롤을 생성하고 기본값(6자리, 마스킹 없음, 읽기 전용 아님)으로 초기화한다.
 /// 폰트 크기를 16 으로 키우고 자릿수에 맞춰 선호 크기를 계산한다.</summary>
-function TSCOtpInput.IsTextStored: Boolean;
+function TOtpInput.IsTextStored: Boolean;
 begin
   Result := (csAncestor in ComponentState) or (FText <> '');
 end;
 
-constructor TSCOtpInput.Create(AOwner: TComponent);
+constructor TOtpInput.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -269,12 +269,12 @@ end;
 
 /// <summary>컨트롤을 파괴한다. 별도로 해제할 소유 자원은 없으며 캐럿 타이머는
 /// DestroyWnd 에서 이미 정리된다.</summary>
-destructor TSCOtpInput.Destroy;
+destructor TOtpInput.Destroy;
 begin
   inherited;
 end;
 
-procedure TSCOtpInput.ApplyDigit(ADigit: Char);
+procedure TOtpInput.ApplyDigit(ADigit: Char);
 begin
   if FReadOnly then
   begin
@@ -321,7 +321,7 @@ begin
   end;
 end;
 
-function TSCOtpInput.BoxAtPoint(AX, AY: Integer): Integer;
+function TOtpInput.BoxAtPoint(AX, AY: Integer): Integer;
 begin
   var LLayout := GetLayout;
 
@@ -359,21 +359,21 @@ begin
   Result := Min(LBestIndex, Length(FText));
 end;
 
-procedure TSCOtpInput.CreateWnd;
+procedure TOtpInput.CreateWnd;
 begin
   inherited CreateWnd;
 
   SetTimer(Handle, 1, 500, nil);
 end;
 
-procedure TSCOtpInput.DestroyWnd;
+procedure TOtpInput.DestroyWnd;
 begin
   KillTimer(Handle, 1);
 
   inherited DestroyWnd;
 end;
 
-procedure TSCOtpInput.DoBackspace;
+procedure TOtpInput.DoBackspace;
 begin
   if FReadOnly then
   begin
@@ -402,7 +402,7 @@ begin
   end;
 end;
 
-procedure TSCOtpInput.DoChange;
+procedure TOtpInput.DoChange;
 begin
   { 주의: 한 칸씩 채워질 때마다 값이 바뀌지만 포커스는 칸 사이만 옮겨 다닌다 —
     보내지 않으면 스크린리더가 입력이 들어갔는지 알리지 못한다. }
@@ -415,7 +415,7 @@ begin
   end;
 end;
 
-procedure TSCOtpInput.DoComplete;
+procedure TOtpInput.DoComplete;
 begin
   if Assigned(FOnComplete) then
   begin
@@ -423,7 +423,7 @@ begin
   end;
 end;
 
-procedure TSCOtpInput.DoDelete;
+procedure TOtpInput.DoDelete;
 begin
   if FReadOnly then
   begin
@@ -446,7 +446,7 @@ begin
   end;
 end;
 
-function TSCOtpInput.GetLayout: TSCOtpLayout;
+function TOtpInput.GetLayout: TOtpLayout;
 begin
   { 상자 치수는 프로퍼티(96DPI 논리값)를 현재 DPI 로 스케일한다 — 상수를 직접 쓰면 밖에서
     조절할 수 없다. }
@@ -471,12 +471,12 @@ begin
   end;
 end;
 
-function TSCOtpInput.IsComplete: Boolean;
+function TOtpInput.IsComplete: Boolean;
 begin
   Result := (FDigits > 0) and (Length(FText) = FDigits);
 end;
 
-procedure TSCOtpInput.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TOtpInput.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   case Key of
     VK_LEFT:
@@ -535,7 +535,7 @@ begin
   inherited KeyDown(Key, Shift);
 end;
 
-procedure TSCOtpInput.KeyPress(var Key: Char);
+procedure TOtpInput.KeyPress(var Key: Char);
 begin
   if CharInSet(Key, ['0'..'9']) then
   begin
@@ -546,7 +546,7 @@ begin
   Key := #0;
 end;
 
-procedure TSCOtpInput.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TOtpInput.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited MouseDown(AButton, AShift, AX, AY);
 
@@ -563,7 +563,7 @@ begin
   SetActiveIndex(BoxAtPoint(AX, AY));
 end;
 
-procedure TSCOtpInput.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TOtpInput.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited MouseMove(AShift, AX, AY);
 
@@ -572,14 +572,14 @@ begin
   SetHotIndex(BoxAtPoint(AX, AY));
 end;
 
-procedure TSCOtpInput.CMMouseLeave(var AMsg: TMessage);
+procedure TOtpInput.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
   SetHotIndex(-1);
 end;
 
-procedure TSCOtpInput.SetHotIndex(AValue: Integer);
+procedure TOtpInput.SetHotIndex(AValue: Integer);
 begin
   if FHotIndex <> AValue then
   begin
@@ -588,7 +588,7 @@ begin
   end;
 end;
 
-procedure TSCOtpInput.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TOtpInput.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   // 박스 주변을 부모색으로 채워 자연스럽게 블렌드
   D2D.FillRect(ClientRect, ParentBgColor);
@@ -701,7 +701,7 @@ begin
   end;
 end;
 
-procedure TSCOtpInput.PasteFromClipboard;
+procedure TOtpInput.PasteFromClipboard;
 begin
   if FReadOnly then
   begin
@@ -735,14 +735,14 @@ begin
   end;
 end;
 
-procedure TSCOtpInput.Resize;
+procedure TOtpInput.Resize;
 begin
   inherited Resize;
 
   Invalidate;
 end;
 
-procedure TSCOtpInput.SetActiveIndex(AValue: Integer);
+procedure TOtpInput.SetActiveIndex(AValue: Integer);
 begin
   var LValue := AValue;
   if LValue < 0 then
@@ -767,7 +767,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCOtpInput.SetBoxMetric(var AField: Integer; AValue, AMin: Integer);
+procedure TOtpInput.SetBoxMetric(var AField: Integer; AValue, AMin: Integer);
 begin
   { 세 상자 치수의 공통 세터 — 하한 클램프 + 선호 크기 재계산 + 리페인트.
     주의: UpdatePreferredSize 를 반드시 불러야 한다. 상자가 커졌는데 컨트롤 폭이 그대로면
@@ -787,22 +787,22 @@ begin
   Invalidate;
 end;
 
-procedure TSCOtpInput.SetBoxGap(AValue: Integer);
+procedure TOtpInput.SetBoxGap(AValue: Integer);
 begin
   SetBoxMetric(FBoxGap, AValue, 0);
 end;
 
-procedure TSCOtpInput.SetBoxHeight(AValue: Integer);
+procedure TOtpInput.SetBoxHeight(AValue: Integer);
 begin
   SetBoxMetric(FBoxHeight, AValue, 8);
 end;
 
-procedure TSCOtpInput.SetBoxWidth(AValue: Integer);
+procedure TOtpInput.SetBoxWidth(AValue: Integer);
 begin
   SetBoxMetric(FBoxWidth, AValue, 8);
 end;
 
-procedure TSCOtpInput.SetDigits(AValue: Integer);
+procedure TOtpInput.SetDigits(AValue: Integer);
 begin
   var LValue := AValue;
   if LValue < 2 then
@@ -847,7 +847,7 @@ begin
   end;
 end;
 
-procedure TSCOtpInput.SetPasswordChar(AValue: Char);
+procedure TOtpInput.SetPasswordChar(AValue: Char);
 begin
   if AValue = FPasswordChar then
   begin
@@ -858,7 +858,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCOtpInput.SetReadOnly(AValue: Boolean);
+procedure TOtpInput.SetReadOnly(AValue: Boolean);
 begin
   if AValue = FReadOnly then
   begin
@@ -869,7 +869,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCOtpInput.SetShowError(AValue: Boolean);
+procedure TOtpInput.SetShowError(AValue: Boolean);
 begin
   if AValue = FShowError then
   begin
@@ -880,7 +880,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCOtpInput.SetText(const AValue: string);
+procedure TOtpInput.SetText(const AValue: string);
 begin
   var LNew := OnlyDigits(AValue);
   LNew := Copy(LNew, 1, FDigits);
@@ -902,54 +902,54 @@ begin
   end;
 end;
 
-function TSCOtpInput.UIAElements: TSCUIAElements;
+function TOtpInput.UIAElements: TSCUIAElements;
 begin
   // 각 자리 박스는 자체 UIA 요소로 노출하지 않는다(값 하나로 충분).
   Result := nil;
 end;
 
-procedure TSCOtpInput.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TOtpInput.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCOtpInput.UIAElementInvoke(const AId: Integer);
+procedure TOtpInput.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCOtpInput.UIAElementSelect(const AId: Integer);
+procedure TOtpInput.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCOtpInput.UIAElementToggle(const AId: Integer);
+procedure TOtpInput.UIAElementToggle(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-function TSCOtpInput.UIAEnabled: Boolean;
+function TOtpInput.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-function TSCOtpInput.UIAExpanded: Boolean;
+function TOtpInput.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미광고.
   Result := False;
 end;
 
-procedure TSCOtpInput.UIAExpandSelf(const AExpand: Boolean);
+procedure TOtpInput.UIAExpandSelf(const AExpand: Boolean);
 begin
   // ExpandCollapse 패턴 미광고(no-op).
 end;
 
-procedure TSCOtpInput.UIAInvoke;
+procedure TOtpInput.UIAInvoke;
 begin
   // Invoke 패턴 미광고(no-op).
 end;
 
-function TSCOtpInput.UIAName: string;
+function TOtpInput.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -958,44 +958,44 @@ begin
   end;
 end;
 
-function TSCOtpInput.UIAPatterns: TSCUIAPatterns;
+function TOtpInput.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upValue];
 end;
 
-function TSCOtpInput.UIARange: TSCUIARange;
+function TOtpInput.UIARange: TSCUIARange;
 begin
   // RangeValue 패턴 미광고 — 기본값(전부 0) 반환.
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCOtpInput.UIARangeSetValue(const AValue: Double);
+procedure TOtpInput.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미광고(no-op).
 end;
 
-function TSCOtpInput.UIAReadOnly: Boolean;
+function TOtpInput.UIAReadOnly: Boolean;
 begin
   Result := FReadOnly or (not Enabled);
 end;
 
-function TSCOtpInput.UIARole: TSCUIARole;
+function TOtpInput.UIARole: TSCUIARole;
 begin
   Result := urEdit;
 end;
 
-function TSCOtpInput.UIASelected: Boolean;
+function TOtpInput.UIASelected: Boolean;
 begin
   // 선택 항목형 컨트롤 아님.
   Result := False;
 end;
 
-procedure TSCOtpInput.UIASelectSelf;
+procedure TOtpInput.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCOtpInput.UIASetValue(const AValue: string);
+procedure TOtpInput.UIASetValue(const AValue: string);
 begin
   if UIAReadOnly then
   begin
@@ -1006,22 +1006,22 @@ begin
   Text := AValue;
 end;
 
-procedure TSCOtpInput.UIAToggle;
+procedure TOtpInput.UIAToggle;
 begin
   // Toggle 패턴 미광고(no-op).
 end;
 
-function TSCOtpInput.UIAToggleState: TSCUIAToggle;
+function TOtpInput.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-function TSCOtpInput.UIAValue: string;
+function TOtpInput.UIAValue: string;
 begin
   Result := FText;
 end;
 
-procedure TSCOtpInput.UpdatePreferredSize;
+procedure TOtpInput.UpdatePreferredSize;
 begin
   var LBoxW := MulDiv(FBoxWidth, CurrentPPI, 96);
   var LBoxH := MulDiv(FBoxHeight, CurrentPPI, 96);
@@ -1030,14 +1030,14 @@ begin
   SetBounds(Left, Top, FDigits * LBoxW + (FDigits - 1) * LGap, LBoxH);
 end;
 
-procedure TSCOtpInput.WMKillFocus(var AMsg: TWMKillFocus);
+procedure TOtpInput.WMKillFocus(var AMsg: TWMKillFocus);
 begin
   inherited;
 
   Invalidate;
 end;
 
-procedure TSCOtpInput.WMSetFocus(var AMsg: TWMSetFocus);
+procedure TOtpInput.WMSetFocus(var AMsg: TWMSetFocus);
 begin
   inherited;
 
@@ -1045,7 +1045,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCOtpInput.WMTimer(var AMsg: TWMTimer);
+procedure TOtpInput.WMTimer(var AMsg: TWMTimer);
 begin
   if Focused then
   begin
@@ -1054,7 +1054,7 @@ begin
   end;
 end;
 
-function TSCOtpInput.WantKeyDlgCode: Word;
+function TOtpInput.WantKeyDlgCode: Word;
 begin
   Result := DLGC_WANTARROWS or DLGC_WANTCHARS;
 end;

@@ -1,4 +1,4 @@
-﻿object SCPrintPreviewForm: TSCPrintPreviewForm
+﻿object SCPrintPreviewForm: TPrintPreviewForm
   Left = 0
   Top = 0
   Caption = 'Print Preview'

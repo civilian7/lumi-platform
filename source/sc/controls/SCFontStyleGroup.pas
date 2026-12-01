@@ -1,6 +1,6 @@
 ﻿unit SCFontStyleGroup;
 
-// 글꼴 속성(굵게/기울임/…) 다중 토글 그룹. TSCButtonGroup(bgmMultiToggle) 특화.
+// 글꼴 속성(굵게/기울임/…) 다중 토글 그룹. TButtonGroup(bgmMultiToggle) 특화.
 
 interface
 
@@ -17,15 +17,15 @@ type
   ///   토글 시 typed OnFeatureToggle 이벤트를 발생시킵니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCFontStyleGroup = class(TSCButtonGroup)
+  TFontStyleGroup = class(TButtonGroup)
   private
     FUpdating: Boolean;   // Features 세팅 중 이벤트 억제
 
-    FOnFeatureToggle: TSCFontFeatureEvent;
+    FOnFeatureToggle: TFontFeatureEvent;
 
-    function  GetFeatures: TSCFontFeatures;
-    procedure SetFeatures(AValue: TSCFontFeatures);
-    procedure HandleItemClick(ASender: TObject; AIndex: Integer; AItem: TSCButtonGroupItem);
+    function  GetFeatures: TFontFeatures;
+    procedure SetFeatures(AValue: TFontFeatures);
+    procedure HandleItemClick(ASender: TObject; AIndex: Integer; AItem: TButtonGroupItem);
   protected
     /// <summary>생성자가 서식 단추 여섯을 만든다.</summary>
     /// <returns>항상 True.</returns>
@@ -37,26 +37,26 @@ type
     constructor Create(AOwner: TComponent); override;
 
     /// <summary>지정 속성의 켜짐 상태를 설정합니다(이벤트 미발생).</summary>
-    procedure SetFeature(AFeature: TSCFontFeature; AOn: Boolean);
+    procedure SetFeature(AFeature: TFontFeature; AOn: Boolean);
 
     /// <summary>현재 켜진 속성 집합. 설정 시 각 항목 Down 을 반영하며 이벤트를 발생시키지 않습니다.</summary>
-    property Features: TSCFontFeatures read GetFeatures write SetFeatures;
+    property Features: TFontFeatures read GetFeatures write SetFeatures;
   published
     /// <summary>서식 단추는 저마다 켜고 끈다 — 기본이 다중 토글이다.</summary>
     property Mode default bgmMultiToggle;
     /// <summary>사용자가 속성 버튼을 토글할 때 발생합니다.</summary>
-    property OnFeatureToggle: TSCFontFeatureEvent read FOnFeatureToggle write FOnFeatureToggle;
+    property OnFeatureToggle: TFontFeatureEvent read FOnFeatureToggle write FOnFeatureToggle;
   end;
 
 implementation
 
 const
-  { Ord(TSCFontFeature) 순서와 일치.
+  { Ord(TFontFeature) 순서와 일치.
     주의: 이름은 <b>SCSvg 의 내장 아이콘 이름</b>(format-*)과 정확히 같아야 한다. 항목
     캡션이 빈 문자열이라, 내장에 없는 이름(접두어 없는 'bold' 등)을 쓰면 <b>버튼 6개가
     통째로 빈칸</b>이 된다(무엇을 누르는 버튼인지 알 수 없다).
     앱이 자기 아이콘으로 바꾸려면 생성 후 Items[I].IconName 을 대입하면 된다. }
-  CFeatureIcons: array[TSCFontFeature] of string = (
+  CFeatureIcons: array[TFontFeature] of string = (
     'format-bold',
     'format-italic',
     'format-underline',
@@ -65,12 +65,12 @@ const
     'format-subscript'
   );
 
-constructor TSCFontStyleGroup.Create(AOwner: TComponent);
+constructor TFontStyleGroup.Create(AOwner: TComponent);
 begin
   inherited;
 
   Mode := bgmMultiToggle;
-  for var LFeature := Low(TSCFontFeature) to High(TSCFontFeature) do
+  for var LFeature := Low(TFontFeature) to High(TFontFeature) do
   begin
     var LItem := Items.Add('', CFeatureIcons[LFeature]);
     LItem.Tag := Ord(LFeature);
@@ -79,19 +79,19 @@ begin
   OnItemClick := HandleItemClick;
 end;
 
-function TSCFontStyleGroup.HasDefaultItems: Boolean;
+function TFontStyleGroup.HasDefaultItems: Boolean;
 begin
   Result := True;
 end;
 
-function TSCFontStyleGroup.IsItemsStored: Boolean;
+function TFontStyleGroup.IsItemsStored: Boolean;
 begin
-  if Items.Count <> Ord(High(TSCFontFeature)) + 1 then
+  if Items.Count <> Ord(High(TFontFeature)) + 1 then
   begin
     Exit(True);
   end;
 
-  for var LFeature := Low(TSCFontFeature) to High(TSCFontFeature) do
+  for var LFeature := Low(TFontFeature) to High(TFontFeature) do
   begin
     var LItem := Items[Ord(LFeature)];
     if (LItem.Caption <> '') or (LItem.IconName <> CFeatureIcons[LFeature]) or (LItem.Tag <> Ord(LFeature))
@@ -104,32 +104,32 @@ begin
   Result := False;
 end;
 
-function TSCFontStyleGroup.GetFeatures: TSCFontFeatures;
+function TFontStyleGroup.GetFeatures: TFontFeatures;
 begin
   Result := [];
   for var I := 0 to Items.Count - 1 do
   begin
     if Items[I].Down then
     begin
-      Include(Result, TSCFontFeature(Items[I].Tag));
+      Include(Result, TFontFeature(Items[I].Tag));
     end;
   end;
 end;
 
-procedure TSCFontStyleGroup.SetFeatures(AValue: TSCFontFeatures);
+procedure TFontStyleGroup.SetFeatures(AValue: TFontFeatures);
 begin
   FUpdating := True;
   try
     for var I := 0 to Items.Count - 1 do
     begin
-      Items[I].Down := TSCFontFeature(Items[I].Tag) in AValue;
+      Items[I].Down := TFontFeature(Items[I].Tag) in AValue;
     end;
   finally
     FUpdating := False;
   end;
 end;
 
-procedure TSCFontStyleGroup.SetFeature(AFeature: TSCFontFeature; AOn: Boolean);
+procedure TFontStyleGroup.SetFeature(AFeature: TFontFeature; AOn: Boolean);
 begin
   var LFeatures := GetFeatures;
   if AOn then
@@ -144,7 +144,7 @@ begin
   SetFeatures(LFeatures);
 end;
 
-procedure TSCFontStyleGroup.HandleItemClick(ASender: TObject; AIndex: Integer; AItem: TSCButtonGroupItem);
+procedure TFontStyleGroup.HandleItemClick(ASender: TObject; AIndex: Integer; AItem: TButtonGroupItem);
 begin
   if FUpdating then
   begin
@@ -155,7 +155,7 @@ begin
   // AItem.Down 은 토글 반영 후(최신) 값이다.
   if Assigned(FOnFeatureToggle) then
   begin
-    FOnFeatureToggle(Self, TSCFontFeature(AItem.Tag), AItem.Down);
+    FOnFeatureToggle(Self, TFontFeature(AItem.Tag), AItem.Down);
   end;
 end;
 

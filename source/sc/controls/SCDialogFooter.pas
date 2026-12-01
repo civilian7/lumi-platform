@@ -3,8 +3,8 @@
 /// </summary>
 /// <remarks>
 ///   사용 예:
-///     FFooter := TSCDialogFooter.Create(Self, [dbOK, dbCancel, dbTest]);
-///     FFooter.OnClick := SCEvent(FFooter, procedure(ABtn: TSCDialogButton)
+///     FFooter := TDialogFooter.Create(Self, [dbOK, dbCancel, dbTest]);
+///     FFooter.OnClick := SCEvent(FFooter, procedure(ABtn: TDialogButton)
 ///       begin
 ///         if ABtn = dbTest then DoTest;
 ///       end);
@@ -41,7 +41,7 @@ type
   /// <summary>
   ///   다이얼로그 버튼 종류
   /// </summary>
-  TSCDialogButton = (
+  TDialogButton = (
     dbOK,         // 확인 (Default, 우측)
     dbCancel,     // 취소 (Cancel, 우측 끝)
     dbApply,      // 적용 (Default, 우측)
@@ -55,21 +55,21 @@ type
   /// <summary>
   ///   다이얼로그 버튼 집합
   /// </summary>
-  TSCDialogButtons = set of TSCDialogButton;
+  TDialogButtons = set of TDialogButton;
 
   /// <summary>
   ///   단추 클릭 이벤트. 눌린 단추 종류가 인자로 온다.
   /// </summary>
-  TSCDialogButtonClick = procedure(AButton: TSCDialogButton) of object;
+  TDialogButtonClick = procedure(AButton: TDialogButton) of object;
 
-  /// <summary><see cref="TSCDialogButtonClick"/> 와 같은 인자의 익명 메서드 — <see cref="SCEvent"/> 로 건다.</summary>
-  TSCDialogButtonClickProc = reference to procedure(AButton: TSCDialogButton);
+  /// <summary><see cref="TDialogButtonClick"/> 와 같은 인자의 익명 메서드 — <see cref="SCEvent"/> 로 건다.</summary>
+  TDialogButtonClickProc = reference to procedure(AButton: TDialogButton);
 
   /// <summary>
   ///   다이얼로그 하단 버튼 패널
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCDialogFooter = class(TSCPanel)
+  TDialogFooter = class(TSCPanel)
   private
     FBtnApply: TSCButton;
     FBtnCancel: TSCButton;
@@ -79,8 +79,8 @@ type
     FBtnSave: TSCButton;
     FBtnTest: TSCButton;
     FBtnYes: TSCButton;
-    FButtons: TSCDialogButtons;
-    FOnClick: TSCDialogButtonClick;
+    FButtons: TDialogButtons;
+    FOnClick: TDialogButtonClick;
     FSideMargin: Integer;
     FSizeGrip: Boolean;
 
@@ -132,7 +132,7 @@ type
     ///   부모에 붙으면서 그 <b>아래 여백을 거둔다</b> — 푸터는 바닥에 닿는 띠다.
     /// </summary>
     /// <remarks>
-    ///   주의: <c>TSCDialog.ContentPadding</c>(기본 8)이 사방에 걸리는데, 그것이 <b>바닥에
+    ///   주의: <c>TDialog.ContentPadding</c>(기본 8)이 사방에 걸리는데, 그것이 <b>바닥에
     ///    붙는 푸터 밑에도</b> 남는다. 푸터 안의 위아래 여백은 10/10 으로 대칭인데
     ///    거두지 않으면 화면에서는 <b>위 10 · 아래 18</b> 로 보인다 — 단추가 위로 쏠린 것처럼
     ///    읽힌다.
@@ -143,7 +143,7 @@ type
     /// <summary>그립을 누르면 부모 폼의 우하단 크기 조절로 넘긴다(<c>WM_SYSCOMMAND SC_SIZE</c>).</summary>
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
     /// <summary>패널을 그린 뒤 <c>SizeGrip</c> 이면 우하단에 점 삼각형을 얹는다.</summary>
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     /// <summary>밀도가 정해지거나 바뀌면 푸터도 함께 좁아진다.</summary>
     /// <param name="ADensity">해석된 밀도.</param>
@@ -152,12 +152,12 @@ type
     ///   것은 <b>이미 떠 있는 모든 대화상자의 모습을 건드리지 않기 위해서</b>다 —
     ///   눈으로 확인할 수 없는 변경을 앱 전체에 뿌리지 않는다.
     /// </remarks>
-    procedure ApplyDensity(ADensity: TSCDensity); override;
+    procedure ApplyDensity(ADensity: TDensity); override;
   public
     /// <param name="AOwner">
     ///   소유자 (TWinControl이면 Parent로도 설정)
     /// </param>
-    constructor Create(AOwner: TComponent; AButtons: TSCDialogButtons); reintroduce;
+    constructor Create(AOwner: TComponent; AButtons: TDialogButtons); reintroduce;
 
     /// <summary>
     ///   푸터 <b>왼쪽</b>에 임의의 버튼을 더합니다(지우기·되돌리기 같은 보조 동작).
@@ -199,7 +199,7 @@ type
 
     /// <summary>단추 줄의 좌우 여백(96DPI 기준). <c>-1</c> 이면 <b>본문에 맞춘다</b>.</summary>
     /// <remarks>
-    ///   주의: 기본값 <c>-1</c> 은 호스트가 <c>TSCDialog</c> 면 그 <c>ContentPadding</c> 자리에,
+    ///   주의: 기본값 <c>-1</c> 은 호스트가 <c>TDialog</c> 면 그 <c>ContentPadding</c> 자리에,
     ///   아니면 밀도 기본값(10/14/16)에 맞춘다 — 그래야 <b>단추가 본문보다 안쪽으로 들어가
     ///   보이지</b> 않는다.
     ///   주의: <c>0</c> 이상을 주면 그것이 이긴다.
@@ -243,14 +243,14 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: 옵트인이다 — 크기가 고정인 대화상자(<c>bsDialog</c>)에 그립이 보이면 거짓말이 된다. 폼이
-    ///   <c>bsSizeable</c> 이고 내용이 늘어나는 것만 켠다. 상태바(<c>TSCStatusBar.SizeGrip</c>)와 같은 모양·동작.
+    ///   <c>bsSizeable</c> 이고 내용이 늘어나는 것만 켠다. 상태바(<c>TStatusBar.SizeGrip</c>)와 같은 모양·동작.
     ///   그립 자리만큼 오른쪽 단추가 안쪽으로 들어온다.
     /// </remarks>
     property SizeGrip: Boolean read FSizeGrip write SetSizeGrip default False;
     /// <summary>
     ///   어느 단추를 눌렀는지 알려 줍니다. 눌린 단추 종류는 핸들러 인자로 넘어옵니다.
     /// </summary>
-    property OnClick: TSCDialogButtonClick read FOnClick write FOnClick;
+    property OnClick: TDialogButtonClick read FOnClick write FOnClick;
   end;
 
 resourcestring
@@ -267,11 +267,11 @@ resourcestring
   SDialogFooterBtnApply = '적용(&A)';
   SDialogFooterBtnSave = '저장(&S)';
 
-/// <summary>람다를 <see cref="TSCDialogButtonClick"/>(푸터의 <c>OnClick</c>) 로 바꾼다.</summary>
+/// <summary>람다를 <see cref="TDialogButtonClick"/>(푸터의 <c>OnClick</c>) 로 바꾼다.</summary>
 /// <param name="AOwner">람다를 쥔 어댑터의 주인 — 보통 푸터 자신. 주인이 해제될 때 람다도 풀린다.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
-function SCEvent(AOwner: TComponent; const AProc: TSCDialogButtonClickProc): TSCDialogButtonClick; overload;
+function SCEvent(AOwner: TComponent; const AProc: TDialogButtonClickProc): TDialogButtonClick; overload;
 
 implementation
 
@@ -289,27 +289,27 @@ uses
 {$ENDREGION}
 
 type
-  { 람다 하나를 쥐고 TSCDialogButtonClick 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
-  TSCDialogButtonClickAdapter = class(TComponent)
+  { 람다 하나를 쥐고 TDialogButtonClick 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
+  TDialogButtonClickAdapter = class(TComponent)
   public
-    Proc: TSCDialogButtonClickProc;
-    procedure Invoke(AButton: TSCDialogButton);
+    Proc: TDialogButtonClickProc;
+    procedure Invoke(AButton: TDialogButton);
   end;
 
-procedure TSCDialogButtonClickAdapter.Invoke(AButton: TSCDialogButton);
+procedure TDialogButtonClickAdapter.Invoke(AButton: TDialogButton);
 begin
   // 주의: 지역 변수로 붙잡고 부른다 — 람다가 주인을 해제해도 도는 클로저는 산다.
   var LProc := Proc;
   LProc(AButton);
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCDialogButtonClickProc): TSCDialogButtonClick;
+function SCEvent(AOwner: TComponent; const AProc: TDialogButtonClickProc): TDialogButtonClick;
 begin
   Result := nil;
   if Assigned(AProc) then
   begin
     SCEventCheckOwner(AOwner);
-    var LAdapter := TSCDialogButtonClickAdapter.Create(AOwner);
+    var LAdapter := TDialogButtonClickAdapter.Create(AOwner);
     LAdapter.Proc := AProc;
     Result := LAdapter.Invoke;
   end;
@@ -329,13 +329,13 @@ const
     아래 밀도별 값(LGp)도 함께 움직여야 한다 — 한쪽만 고치면 밀도가 해석되는
     순간 간격이 도로 바뀐다. }
   GAP = 10;
-  { 사이즈 그립 — 상태바(TSCStatusBar)와 같은 값. 예약 폭은 오른쪽 단추를 안쪽으로 미는 양, 히트는 우하단 사각. }
+  { 사이즈 그립 — 상태바(TStatusBar)와 같은 값. 예약 폭은 오른쪽 단추를 안쪽으로 미는 양, 히트는 우하단 사각. }
   GRIP_RESERVE = 14;
   GRIP_HIT = 16;
 
-{$REGION 'TSCDialogFooter'}
+{$REGION 'TDialogFooter'}
 
-constructor TSCDialogFooter.Create(AOwner: TComponent; AButtons: TSCDialogButtons);
+constructor TDialogFooter.Create(AOwner: TComponent; AButtons: TDialogButtons);
 begin
   { 주의: -1 = 「본문에 맞춘다」. SideMargin 프로퍼티 주석 참조. }
   FSideMargin := -1;
@@ -361,13 +361,13 @@ begin
   BuildButtons;
 end;
 
-procedure TSCDialogFooter.ApplyDensity(ADensity: TSCDensity);
+procedure TDialogFooter.ApplyDensity(ADensity: TDensity);
 begin
   inherited;
   RelayoutForDensity;
 end;
 
-function TSCDialogFooter.ResolveSideMargin(ADefault: Integer): Integer;
+function TDialogFooter.ResolveSideMargin(ADefault: Integer): Integer;
 begin
   { 앱이 직접 정했으면 그것이 이긴다. }
   if FSideMargin >= 0 then
@@ -378,12 +378,12 @@ begin
   Result := ADefault;
 
   var LForm := GetParentForm(Self);
-  if not (LForm is TSCDialog) then
+  if not (LForm is TDialog) then
   begin
     Exit;
   end;
 
-  var LPanel := TSCDialog(LForm).ContentPanel;
+  var LPanel := TDialog(LForm).ContentPanel;
   if not Assigned(LPanel) then
   begin
     Exit;
@@ -396,7 +396,7 @@ begin
     주의: 그래서 그때 재면 0 이 나오고, 단추가 창 오른쪽 끝에 달라붙는다.
     모르는 값을 0 으로 단정하느니 밀도 기본값으로 두는 편이 낫다 — 맞추려다 <b>없애는</b>
     것이 가장 나쁜 결말이다. }
-  if TSCDialog(LForm).ContentPadding <= 0 then
+  if TDialog(LForm).ContentPadding <= 0 then
   begin
     Exit;
   end;
@@ -405,7 +405,7 @@ begin
     테두리(<c>DIALOG_BORDER</c>)만큼 안쪽에 있을 수 있으므로 상수를 더하지 않고
     <b>재서</b> 쓴다 — 그 값이 바뀌어도 따라간다. }
   var LContentLeft := LPanel.ClientToScreen(Point(0, 0)).X
-    + TSCDialog(LForm).ContentPadding * CurrentPPI div 96;
+    + TDialog(LForm).ContentPadding * CurrentPPI div 96;
   var LSelfLeft := ClientToScreen(Point(0, 0)).X;
 
   var LWanted := LContentLeft - LSelfLeft;
@@ -419,7 +419,7 @@ begin
   end;
 end;
 
-procedure TSCDialogFooter.SetSideMargin(AValue: Integer);
+procedure TDialogFooter.SetSideMargin(AValue: Integer);
 begin
   if FSideMargin = AValue then
   begin
@@ -430,7 +430,7 @@ begin
   RelayoutForDensity;
 end;
 
-procedure TSCDialogFooter.SetParent(AParent: TWinControl);
+procedure TDialogFooter.SetParent(AParent: TWinControl);
 begin
   inherited SetParent(AParent);
 
@@ -441,13 +441,13 @@ begin
   end;
 end;
 
-procedure TSCDialogFooter.Loaded;
+procedure TDialogFooter.Loaded;
 begin
   inherited;
   RelayoutForDensity;
 end;
 
-procedure TSCDialogFooter.Resize;
+procedure TDialogFooter.Resize;
 begin
   inherited;
 
@@ -458,7 +458,7 @@ begin
   end;
 end;
 
-procedure TSCDialogFooter.CMControlListChange(var AMsg: TMessage);
+procedure TDialogFooter.CMControlListChange(var AMsg: TMessage);
 begin
   inherited;
 
@@ -473,7 +473,7 @@ begin
   RelayoutForDensity;
 end;
 
-procedure TSCDialogFooter.RelayoutForDensity;
+procedure TDialogFooter.RelayoutForDensity;
 begin
   { 주의: 밀도 <b>전 단계</b>를 여기서 처리한다 — compact 가 아닐 때 그냥 빠져나가면
     밀도를 올려도 푸터만 그대로라 본문과 리듬이 어긋난다. 버튼 높이는 밀도→크기 단계에서 오고, 나머지 치수는
@@ -513,11 +513,11 @@ begin
   var LPadding := MulDiv(LPad, CurrentPPI, 96);
 
   { 주의: <b>좌우 여백은 <u>본문에 맞춘다</u>.</b> 여기 상수(10/14/16)와 본문의
-    <c>TSCDialog.ContentPadding</c>(8)은 서로를 모르는 두 값이라, 상수를 쓰면 <b>단추가 본문보다
+    <c>TDialog.ContentPadding</c>(8)은 서로를 모르는 두 값이라, 상수를 쓰면 <b>단추가 본문보다
     안쪽으로 들어간다</b>.
     주의: 푸터의 부모는 <c>ContentPanel</c> 이 아니라 <b>폼</b>이라(형제다) 부모의 패딩이 닿지
     않는다 — 그래서 본문 자리를 <b>직접 물어봐야</b> 한다.
-    주의: <see cref="SideMargin"/> 을 지정하면 그것이 이긴다. 호스트가 <c>TSCDialog</c> 가
+    주의: <see cref="SideMargin"/> 을 지정하면 그것이 이긴다. 호스트가 <c>TDialog</c> 가
     아니면(일반 폼에 얹은 경우) 밀도 상수를 쓴다. }
   var LMargin := ResolveSideMargin(MulDiv(LMar, CurrentPPI, 96));
 
@@ -681,13 +681,13 @@ begin
   AssignTabOrderByPosition;
 end;
 
-function TSCDialogFooter.IsInGripArea(AX, AY: Integer): Boolean;
+function TDialogFooter.IsInGripArea(AX, AY: Integer): Boolean;
 begin
   var LHit := MulDiv(GRIP_HIT, CurrentPPI, 96);
   Result := FSizeGrip and (AX >= ClientWidth - LHit) and (AY >= ClientHeight - LHit);
 end;
 
-procedure TSCDialogFooter.SetSizeGrip(AValue: Boolean);
+procedure TDialogFooter.SetSizeGrip(AValue: Boolean);
 begin
   if FSizeGrip <> AValue then
   begin
@@ -697,7 +697,7 @@ begin
   end;
 end;
 
-procedure TSCDialogFooter.WMSetCursor(var AMsg: TWMSetCursor);
+procedure TDialogFooter.WMSetCursor(var AMsg: TWMSetCursor);
 begin
   if FSizeGrip then
   begin
@@ -713,9 +713,9 @@ begin
   inherited;
 end;
 
-procedure TSCDialogFooter.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+procedure TDialogFooter.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 begin
-  { 그립 → 부모 폼의 우하단 크기 조절. 상태바(TSCStatusBar)와 같은 길 — 캡처를 놓고 시스템 명령으로 넘긴다. }
+  { 그립 → 부모 폼의 우하단 크기 조절. 상태바(TStatusBar)와 같은 길 — 캡처를 놓고 시스템 명령으로 넘긴다. }
   if (Button = mbLeft) and IsInGripArea(X, Y) then
   begin
     var LForm := GetParentForm(Self);
@@ -730,7 +730,7 @@ begin
   inherited;
 end;
 
-procedure TSCDialogFooter.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TDialogFooter.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 패널 그림 위에 같은 프레임에서 점만 얹는다. }
   inherited DoPaintD2D(ACanvas);
@@ -757,19 +757,19 @@ begin
   end;
 end;
 
-procedure TSCDialogFooter.Relayout;
+procedure TDialogFooter.Relayout;
 begin
   RelayoutForDensity;
 end;
 
-function TSCDialogFooter.IsStandardButton(AButton: TSCButton): Boolean;
+function TDialogFooter.IsStandardButton(AButton: TSCButton): Boolean;
 begin
   Result := (AButton = FBtnOK) or (AButton = FBtnCancel) or (AButton = FBtnApply) or
     (AButton = FBtnClose) or (AButton = FBtnTest) or (AButton = FBtnSave) or
     (AButton = FBtnYes) or (AButton = FBtnNo);
 end;
 
-function TSCDialogFooter.AddLeftButton(const ACaption: string; AOnClick: TNotifyEvent): TSCButton;
+function TDialogFooter.AddLeftButton(const ACaption: string; AOnClick: TNotifyEvent): TSCButton;
 begin
   Result := TSCButton.Create(Self);
   Result.Parent := Self;
@@ -780,7 +780,7 @@ begin
   RelayoutForDensity;
 end;
 
-function TSCDialogFooter.AddLeftButton(const AName, ACaption: string; AOnClick: TNotifyEvent): TSCButton;
+function TDialogFooter.AddLeftButton(const AName, ACaption: string; AOnClick: TNotifyEvent): TSCButton;
 begin
   Result := AddLeftButton(ACaption, AOnClick);
 
@@ -788,7 +788,7 @@ begin
   Result.Name := AName;
 end;
 
-procedure TSCDialogFooter.BuildButtons;
+procedure TDialogFooter.BuildButtons;
 var
   LRightX: Integer;
   LLeftX: Integer;
@@ -800,7 +800,7 @@ var
     일하는 단추다. 여기에 값을 주면 「적용」이 창을 닫아 버린다.
     주의: 거부가 필요하면 핸들러에서 <c>ModalResult := mrNone</c> 으로 되돌린다 —
     <c>TSCButton.DoClick</c> 이 <c>OnClick</c> <b>앞에</b> 세우므로 그것이 이긴다. }
-  function ModalResultOf(AButton: TSCDialogButton): TModalResult;
+  function ModalResultOf(AButton: TDialogButton): TModalResult;
   begin
     case AButton of
       dbOK:     Result := mrOk;
@@ -819,7 +819,7 @@ var
     소유자가 이 푸터이고 종류마다 한 번만 만들므로 같은 소유자 안에서 이름이 겹치지 않는다.
     주의: 호스트가 <c>AddLeftButton</c> 단추에 같은 이름(예: <c>btnSave</c>)을 주면 그때
     <c>EComponentError</c> 다 — 같은 종류의 기본 단추를 함께 쓰는 경우에만 난다. }
-  function ButtonNameOf(AKind: TSCDialogButton): string;
+  function ButtonNameOf(AKind: TDialogButton): string;
   begin
     case AKind of
       dbOK:     Result := 'btnOK';
@@ -840,7 +840,7 @@ var
     .lang 을 준비하지 않아도 떠야 하는 컨트롤이라, 그 계약이 그대로 화면에 나왔다 —
     사용자가 '버튼의 언어키만 보임' 으로 지적한 그것이다.
     저수준 컨트롤은 SLangDef(키, 기본값) 로 기본값을 갖는다(docs/guides/i18n-guide.md 규칙 2). }
-  function CreateBtn(AKind: TSCDialogButton; const ALangKey, ADefaultText: string;
+  function CreateBtn(AKind: TDialogButton; const ALangKey, ADefaultText: string;
     ADefault, ACancel: Boolean): TSCButton;
   begin
     Result := TSCButton.Create(Self);
@@ -1000,7 +1000,7 @@ begin
   RelayoutForDensity;
 end;
 
-procedure TSCDialogFooter.AssignTabOrder;
+procedure TDialogFooter.AssignTabOrder;
 var
   LTab: Integer;
 
@@ -1025,7 +1025,7 @@ begin
   SetTab(FBtnClose);
 end;
 
-procedure TSCDialogFooter.AssignTabOrderByPosition;
+procedure TDialogFooter.AssignTabOrderByPosition;
 begin
   { 주의: <b>실제로 놓인 자리</b>로 탭 순서를 정한다. 위의 <see cref="AssignTabOrder"/> 는
     기본 8종만 알고 <b>생성자에서 한 번</b> 돈다 — 그 뒤에 <c>AddLeftButton</c> 으로 더한
@@ -1057,11 +1057,11 @@ begin
   end;
 end;
 
-procedure TSCDialogFooter.HandleClick(Sender: TObject);
+procedure TDialogFooter.HandleClick(Sender: TObject);
 begin
   if Assigned(FOnClick) then
   begin
-    FOnClick(TSCDialogButton(TSCButton(Sender).Tag));
+    FOnClick(TDialogButton(TSCButton(Sender).Tag));
   end;
 end;
 

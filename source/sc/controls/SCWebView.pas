@@ -2,7 +2,7 @@
 unit SCWebView;
 
 {******************************************************************************
-  TSCWebView — sc_webview.dll(WebView2) 기반 VCL 호스팅 컨트롤.
+  TWebView — sc_webview.dll(WebView2) 기반 VCL 호스팅 컨트롤.
   런타임에서는 네이티브 자식 HWND 가 표면을 덮고,
   디자인타임 / WebView2 미설치 시 D2D 플레이스홀더를 표시합니다.
   DLL 임포트 선언은 implementation 섹션에 인라인(별도 Api 유닛 불필요).
@@ -52,34 +52,34 @@ const
 
 type
   /// <summary>탐색 완료 이벤트. ASuccess=True 이면 성공, AStatusCode 는 HTTP 상태코드.</summary>
-  TSCWebViewNavCompletedEvent = procedure(ASender: TObject; ASuccess: Boolean; AStatusCode: Integer) of object;
+  TWebViewNavCompletedEvent = procedure(ASender: TObject; ASuccess: Boolean; AStatusCode: Integer) of object;
 
   /// <summary>문서 제목 변경 이벤트.</summary>
-  TSCWebViewTitleEvent = procedure(ASender: TObject; const ATitle: string) of object;
+  TWebViewTitleEvent = procedure(ASender: TObject; const ATitle: string) of object;
 
   /// <summary>소스 URL 변경 이벤트.</summary>
-  TSCWebViewSourceEvent = procedure(ASender: TObject; const AUri: string) of object;
+  TWebViewSourceEvent = procedure(ASender: TObject; const AUri: string) of object;
 
   /// <summary>웹 페이지가 보낸 메시지.</summary>
   /// <remarks>주의: 메인 스레드에서 불린다 — DLL 콜백을 그대로 잇지 않고 창 메시지로 넘긴다.</remarks>
-  TSCWebViewMessageEvent = procedure(ASender: TObject; const AJson: string) of object;
+  TWebViewMessageEvent = procedure(ASender: TObject; const AJson: string) of object;
 
   /// <summary>바깥에서 끌어온 파일을 <b>호스트가</b> 받았다 — 전체 경로가 온다.</summary>
   /// <remarks>주의: 페이지가 주는 드롭과 다르다. 웹의 <c>File</c> 객체에는 이름만 있고 경로가 없다.</remarks>
-  TSCWebViewFilesEvent = procedure(ASender: TObject; const AFiles: TArray<string>) of object;
+  TWebViewFilesEvent = procedure(ASender: TObject; const AFiles: TArray<string>) of object;
 
   /// <summary>웹뷰의 <b>프로세스가 죽었다</b>.</summary>
   /// <param name="AKind">WebView2 의 <c>COREWEBVIEW2_PROCESS_FAILED_KIND</c>.
   ///   0=브라우저 프로세스 · 1=렌더러 <b>종료</b> · 2=렌더러 <b>응답 없음</b> · 3=프레임 렌더러 · 4=그 밖.</param>
   /// <remarks>
   ///   주의: <b>이것을 듣지 않으면 화면이 <u>말없이</u> 죽는다.</b> 네이티브 창이 사라지고 그 자리에
-  ///   이 컨트롤이 그리던 자리표(<c>TSCWebView</c> 글자)가 드러날 뿐이라, 쓰는 사람에게는
+  ///   이 컨트롤이 그리던 자리표(<c>TWebView</c> 글자)가 드러날 뿐이라, 쓰는 사람에게는
   ///   「미리보기가 안 된다」로만 보인다 — 로그에도 아무것도 남지 않는다.
   ///   주의: <b>큰 문서에서 잘 난다</b>: 렌더러가 메모리를 다 쓰면 그 프로세스만 죽는다.
   ///   주의: <c>Reload</c> 로 되살릴 수 있다(렌더러 죽음은 복구 가능하다). 브라우저 프로세스가
   ///   죽은 경우(0)는 환경을 다시 만들어야 하므로 그 자리에서는 되살아나지 않는다.
   /// </remarks>
-  TSCWebViewProcessFailedEvent = procedure(ASender: TObject; AKind: Integer) of object;
+  TWebViewProcessFailedEvent = procedure(ASender: TObject; AKind: Integer) of object;
 
   /// <summary>인쇄·PDF 굽기 설정 한 벌.</summary>
   /// <remarks>
@@ -88,7 +88,7 @@ type
   ///   주의: <b>0 은 「정하지 않음」</b>이고 그 자리는 WebView2 의 기본값이 산다.
   ///   주의: 여백만은 <b>0 도 뜻이 있는 값</b>(「여백 없음」)이라 <c>-1</c> 이 「정하지 않음」이다.
   /// </remarks>
-  TSCWebViewPrintSettings = record
+  TWebViewPrintSettings = record
     Landscape: Boolean;
     /// <summary>확대 비율(1.0 = 100%). 0 이면 1.0.</summary>
     Scale: Double;
@@ -113,13 +113,13 @@ type
     /// <summary>대화상자 없는 인쇄에서 쓸 프린터 이름. 비면 기본 프린터.</summary>
     PrinterName: string;
     /// <summary>모든 값을 「정하지 않음」으로 둔 한 벌 — <b>여기서 시작한다</b>.</summary>
-    class function Default: TSCWebViewPrintSettings; static;
+    class function Default: TWebViewPrintSettings; static;
   end;
 
   /// <summary>인쇄·PDF 굽기가 끝났다.</summary>
   /// <remarks>주의: 메인 스레드에서 불린다. 주의: <b>대화상자를 띄운 인쇄에는 오지 않는다</b> —
   ///   사용자가 언제 닫을지 우리는 모른다.</remarks>
-  TSCWebViewPrintDoneEvent = procedure(ASender: TObject; ASuccess: Boolean) of object;
+  TWebViewPrintDoneEvent = procedure(ASender: TObject; ASuccess: Boolean) of object;
 
   /// <summary>
   ///   페이지에 포커스가 있는 동안 눌린 키를 호스트가 가져갈지 결정하는 이벤트.
@@ -148,7 +148,7 @@ type
   ///   <para>주의: <c>ExecuteScriptSync</c> 도 부르지 마라 — 네이티브 펌프 안으로 재진입한다
   ///   (근거는 <see cref="OnAcceleratorKey"/> 의 「코드로 막지 않은 이유」 참조).</para>
   /// </remarks>
-  TSCWebViewAccelKeyEvent = procedure(ASender: TObject; AKey: Word;
+  TWebViewAccelKeyEvent = procedure(ASender: TObject; AKey: Word;
     AShift: TShiftState; var AForwardToHost: Boolean) of object;
 
   /// <summary>페이지가 요청한 권한의 종류.</summary>
@@ -156,7 +156,7 @@ type
   ///   주의: <b>차례가 WebView2 의 <c>COREWEBVIEW2_PERMISSION_KIND</c> 와 같아야 한다</b> — 네이티브 값을
   ///   그대로 서수로 옮긴다. 런타임이 이 목록 밖의 값을 보내면 <c>wpkUnknown</c> 으로 온다.
   /// </remarks>
-  TSCWebViewPermissionKind = (
+  TWebViewPermissionKind = (
     wpkUnknown,
     wpkMicrophone,
     wpkCamera,
@@ -173,7 +173,7 @@ type
   );
 
   /// <summary>권한 요청에 대한 답.</summary>
-  TSCWebViewPermissionState = (
+  TWebViewPermissionState = (
     /// <summary>브라우저가 사용자에게 묻는다.</summary>
     wpsDefault,
     /// <summary>묻지 않고 허용한다.</summary>
@@ -188,19 +188,19 @@ type
   /// <param name="AUserInitiated">사용자 동작(클릭 등)에서 비롯된 요청이면 True.</param>
   /// <param name="AState">
   ///   들어올 때 <b>기본 판정</b>이 담겨 있다 — 우리 페이지(<c>scres:</c>·<c>file:</c>·
-  ///   <c>*.localhost</c>·루프백·<see cref="TSCWebView.AddVirtualHost"/> 로 건 호스트)면
+  ///   <c>*.localhost</c>·루프백·<see cref="TWebView.AddVirtualHost"/> 로 건 호스트)면
   ///   <c>wpsAllow</c>, 아니면 <c>wpsDefault</c>. 건드리지 않으면 그대로 간다.
   /// </param>
   /// <remarks>
   ///   주의: <b>WebView2 이벤트 스택 위에서 동기로 불린다</b> — 판정만 하고 나간다. 모달을 띄우지
   ///   말 것(사용자에게 물으려면 <c>wpsDefault</c> 로 두어 브라우저에 맡긴다).
   /// </remarks>
-  TSCWebViewPermissionEvent = procedure(ASender: TObject; const AUri: string;
-    AKind: TSCWebViewPermissionKind; AUserInitiated: Boolean;
-    var AState: TSCWebViewPermissionState) of object;
+  TWebViewPermissionEvent = procedure(ASender: TObject; const AUri: string;
+    AKind: TWebViewPermissionKind; AUserInitiated: Boolean;
+    var AState: TWebViewPermissionState) of object;
 
   /// <summary>페이지가 띄우려는 JS 대화상자의 종류.</summary>
-  TSCWebViewScriptDialogKind = (
+  TWebViewScriptDialogKind = (
     wdkAlert,
     wdkConfirm,
     wdkPrompt,
@@ -214,7 +214,7 @@ type
   /// <param name="AText">prompt 의 입력값. 들어올 때 페이지가 준 기본값이다.</param>
   /// <param name="AAccept">확인이면 True. 들어올 때 False.</param>
   /// <param name="AHandled">
-  ///   True 로 세우면 이 핸들러의 답을 쓴다. False 로 두면 <see cref="TSCWebView.BuiltInScriptDialogs"/>
+  ///   True 로 세우면 이 핸들러의 답을 쓴다. False 로 두면 <see cref="TWebView.BuiltInScriptDialogs"/>
   ///   에 따라 SC 대화상자가 뜨거나(켜짐) 조용히 취소된다(꺼짐).
   /// </param>
   /// <remarks>
@@ -223,12 +223,12 @@ type
   ///   주의: <b>모달을 띄웠다면 돌아온 뒤 이 웹뷰를 만지지 않는다</b> — 그 사이 창이 닫혀 웹뷰가
   ///   해제됐을 수 있다. 답은 인자로만 돌려준다.
   /// </remarks>
-  TSCWebViewScriptDialogEvent = procedure(ASender: TObject; AKind: TSCWebViewScriptDialogKind;
+  TWebViewScriptDialogEvent = procedure(ASender: TObject; AKind: TWebViewScriptDialogKind;
     const AUri, AMessage: string; var AText: string; var AAccept: Boolean;
     var AHandled: Boolean) of object;
 
   /// <summary>컨텍스트 메뉴를 연 자리가 무엇인가.</summary>
-  TSCWebViewContextTarget = (
+  TWebViewContextTarget = (
     wctPage,
     wctImage,
     wctSelectedText,
@@ -237,9 +237,9 @@ type
   );
 
   /// <summary>컨텍스트 메뉴가 요청된 자리의 정보.</summary>
-  TSCWebViewContextMenuInfo = record
+  TWebViewContextMenuInfo = record
     /// <summary>연 자리의 종류.</summary>
-    Target: TSCWebViewContextTarget;
+    Target: TWebViewContextTarget;
     /// <summary>입력 칸 위에서 열었다.</summary>
     IsEditable: Boolean;
     /// <summary>페이지 주소.</summary>
@@ -255,18 +255,18 @@ type
   /// <summary>컨텍스트 메뉴를 띄우기 직전 — 항목을 더하거나 빼거나, 직접 처리할 기회.</summary>
   /// <param name="AInfo">연 자리의 정보.</param>
   /// <param name="AMenu">
-  ///   띄울 메뉴. <see cref="TSCWebView.BuiltInContextMenu"/> 가 켜져 있으면 편집 명령
+  ///   띄울 메뉴. <see cref="TWebView.BuiltInContextMenu"/> 가 켜져 있으면 편집 명령
   ///   (실행 취소·잘라내기·복사·붙여넣기·모두 선택 …)이 이미 들어 있다. 항목을 더하면
   ///   그 항목의 <c>OnClick</c> 이 불린다. 주의: 이 메뉴는 핸들러가 끝나고 띄운 뒤 <b>해제된다</b> —
   ///   참조를 들고 있지 말 것.
   /// </param>
   /// <param name="AHandled">True 로 세우면 메뉴를 띄우지 않는다(호스트가 직접 처리했다).</param>
   /// <remarks>주의: 메뉴가 비어 있으면 띄우지 않는다.</remarks>
-  TSCWebViewContextMenuEvent = procedure(ASender: TObject;
-    const AInfo: TSCWebViewContextMenuInfo; AMenu: TSCPopupMenu;
+  TWebViewContextMenuEvent = procedure(ASender: TObject;
+    const AInfo: TWebViewContextMenuInfo; AMenu: TSCPopupMenu;
     var AHandled: Boolean) of object;
 
-  /// <summary>웹뷰 하나에 켜고 끌 수 있는 WebView2 설정(<see cref="TSCWebView.SetSetting"/>).</summary>
+  /// <summary>웹뷰 하나에 켜고 끌 수 있는 WebView2 설정(<see cref="TWebView.SetSetting"/>).</summary>
   /// <remarks>
   ///   주의: <b>이름 문자열이 아니라 열거형인 것은 의도다</b> — 네이티브
   ///   <c>WebViewContext::SetSetting</c> 은 모르는 이름을 <b>조용히 버린다</b>(예외도 로그도
@@ -274,17 +274,17 @@ type
   ///   결함이 되고, 컴파일러도 테스트도 잡지 못한다.
   ///   <para>네이티브가 받는 이름 여섯 중 다섯이 여기 있다. 여섯째
   ///   <c>defaultBackgroundColor</c> 는 참거짓이 아니라 색이라 따로 냈다 —
-  ///   <see cref="TSCWebView.DefaultBackgroundColor"/> 참조.</para>
+  ///   <see cref="TWebView.DefaultBackgroundColor"/> 참조.</para>
   /// </remarks>
-  TSCWebViewSetting = (
+  TWebViewSetting = (
     /// <summary>WebView2(크로미움)의 기본 오른쪽 클릭 메뉴. 네이티브 기본값 <b>꺼짐</b>.</summary>
-    /// <remarks>주의: 켜면 <see cref="TSCWebView.BuiltInContextMenu"/> 의 SC 메뉴 대신 이것이 뜬다
+    /// <remarks>주의: 켜면 <see cref="TWebView.BuiltInContextMenu"/> 의 SC 메뉴 대신 이것이 뜬다
     ///   (뒤로·새로 고침·인쇄·검사까지 든 브라우저 메뉴다).</remarks>
     wvsContextMenus,
     /// <summary>F12 개발자 도구. 네이티브 기본값 <b>꺼짐</b>.</summary>
     wvsDevTools,
     /// <summary>WebView2(크로미움)의 기본 JS 대화상자. 네이티브 기본값 <b>꺼짐</b>.</summary>
-    /// <remarks>주의: 켜면 <see cref="TSCWebView.OnScriptDialog"/> 도 SC 대화상자도 오지 않는다 —
+    /// <remarks>주의: 켜면 <see cref="TWebView.OnScriptDialog"/> 도 SC 대화상자도 오지 않는다 —
     ///   WebView2 는 기본 대화상자가 꺼져 있을 때만 그 이벤트를 낸다.</remarks>
     wvsScriptDialogs,
     /// <summary>Ctrl+휠·Ctrl+± 로 사용자가 확대·축소. WebView2 기본값 <b>켜짐</b>.</summary>
@@ -293,11 +293,11 @@ type
     wvsStatusBar
   );
 
-  /// <summary><see cref="TSCWebViewSetting"/> 의 집합.</summary>
-  TSCWebViewSettings = set of TSCWebViewSetting;
+  /// <summary><see cref="TWebViewSetting"/> 의 집합.</summary>
+  TWebViewSettings = set of TWebViewSetting;
 
   /// <summary>문서의 CSS <c>color-scheme</c> 을 누가 정하는가.</summary>
-  TSCWebViewColorScheme = (
+  TWebViewColorScheme = (
     /// <summary>앱 테마를 따른다(기본) - 꾸밈 없는 폼 컨트롤과 스크롤바도 앱과 같은 밝기가 된다.</summary>
     pcsApp,
     /// <summary>페이지가 정한다 - 심지 않는다.</summary>
@@ -309,7 +309,7 @@ type
   );
 
   /// <summary>확장 명령(요청 가로채기·쿠키·배율·일시 중단)의 결과.</summary>
-  TSCWebViewResult = (
+  TWebViewResult = (
     /// <summary>성공(비동기 명령이면 「보냈다」).</summary>
     wvrOk,
     /// <summary>WebView2 가 실패를 돌려줬다.</summary>
@@ -323,7 +323,7 @@ type
   );
 
   /// <summary>가로챌 요청의 종류 — WebView2 의 <c>COREWEBVIEW2_WEB_RESOURCE_CONTEXT</c> 와 같은 차례다.</summary>
-  TSCWebViewResourceContext = (
+  TWebViewResourceContext = (
     /// <summary>전부.</summary>
     wrcAll,
     /// <summary>문서(탐색).</summary>
@@ -361,7 +361,7 @@ type
   );
 
   /// <summary>지울 탐색 데이터 — 차례가 WebView2 의 <c>COREWEBVIEW2_BROWSING_DATA_KINDS</c> 비트 차례다.</summary>
-  TSCWebViewBrowsingDataKind = (
+  TWebViewBrowsingDataKind = (
     /// <summary>파일 시스템.</summary>
     bdkFileSystems,
     /// <summary>IndexedDB.</summary>
@@ -396,28 +396,28 @@ type
     bdkServiceWorkers
   );
   /// <summary>지울 탐색 데이터 묶음. 빈 묶음은 「전부」다.</summary>
-  TSCWebViewBrowsingDataKinds = set of TSCWebViewBrowsingDataKind;
+  TWebViewBrowsingDataKinds = set of TWebViewBrowsingDataKind;
 
   /// <summary>렌더러 메모리 목표.</summary>
-  TSCWebViewMemoryLevel = (
+  TWebViewMemoryLevel = (
     /// <summary>보통.</summary>
     wmlNormal,
     /// <summary>적게 — 가려진 웹뷰를 가볍게 둘 때.</summary>
     wmlLow
   );
 
-  /// <summary>필터에 걸린 요청 한 건 — <see cref="TSCWebView.OnWebResourceRequested"/> 가 넘긴다.</summary>
+  /// <summary>필터에 걸린 요청 한 건 — <see cref="TWebView.OnWebResourceRequested"/> 가 넘긴다.</summary>
   /// <remarks>
   ///   주의: <b>이벤트가 도는 동안만 유효하다</b>. 머리말을 고치거나 응답을 주는 메서드는 그 안에서만 먹고,
   ///   밖으로 들고 나가 부르면 해제된 요청을 만진다.
   /// </remarks>
-  TSCWebViewRequest = record
+  TWebViewRequest = record
   private
     FHandle: Pointer;
     FUri: string;
     FMethod: string;
     FHeaders: string;
-    FContext: TSCWebViewResourceContext;
+    FContext: TWebViewResourceContext;
   public
     /// <summary>머리말 하나의 값. 없으면 빈 문자열.</summary>
     /// <param name="AName">머리말 이름(대소문자 무시).</param>
@@ -443,7 +443,7 @@ type
     /// <summary>"Name: value" 줄을 CRLF 로 이은 머리말.</summary>
     property Headers: string read FHeaders;
     /// <summary>요청의 종류.</summary>
-    property Context: TSCWebViewResourceContext read FContext;
+    property Context: TWebViewResourceContext read FContext;
   end;
 
   /// <summary>필터에 걸린 요청이 나가기 직전에 발생한다.</summary>
@@ -454,25 +454,25 @@ type
   ///   주의: <b>WebView2 이벤트 스택 위에서 동기로</b> 불린다 — 머리말만 고치고 곧바로 나간다.
   ///   모달 창을 띄우거나 메시지를 펌핑하지 않는다. 필터에 걸린 요청만 오므로 필터를 좁게 건다.
   /// </remarks>
-  TSCWebViewRequestEvent = procedure(ASender: TObject; const ARequest: TSCWebViewRequest;
+  TWebViewRequestEvent = procedure(ASender: TObject; const ARequest: TWebViewRequest;
     var AHandled: Boolean) of object;
 
   /// <summary>걸러 낸 응답의 상태 코드가 왔다 — 401 로 세션이 끝난 것을 알아채는 자리다.</summary>
-  TSCWebViewResponseEvent = procedure(ASender: TObject; const AUri: string;
+  TWebViewResponseEvent = procedure(ASender: TObject; const AUri: string;
     AStatusCode: Integer) of object;
 
   /// <summary>비동기 확장 명령의 답 — 값의 뜻은 명령마다 다르다.</summary>
-  TSCWebViewIntProc = reference to procedure(AValue: Integer);
+  TWebViewIntProc = reference to procedure(AValue: Integer);
 
   /// <summary>쿠키 목록의 답. <c>ACount</c> 가 음수면 실패다.</summary>
-  TSCWebViewCookiesProc = reference to procedure(ACount: Integer; const ACookies: string);
+  TWebViewCookiesProc = reference to procedure(ACount: Integer; const ACookies: string);
 
   /// <summary>
   ///   sc_webview.dll(WebView2 기반) 을 자식 HWND 로 호스팅하는 VCL 컨트롤.
   ///   디자인타임 또는 WebView2 런타임 미설치 환경에서는 D2D 플레이스홀더를 표시합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCWebView = class(TSCCustomControl, ISCAccessible, ISCNavigateTarget, ISCViewTarget)
+  TWebView = class(TSCCustomControl, ISCAccessible, ISCNavigateTarget, ISCViewTarget)
   private
     /// <summary>
     ///   준비 전에 등록된 가상 호스트. 한 줄에 <c>호스트=폴더</c> 로 담는다.
@@ -537,7 +537,7 @@ type
     FAllowExternalDrop: Boolean;
     FBuiltInContextMenu: Boolean;
     FBuiltInScriptDialogs: Boolean;
-    FPageColorScheme: TSCWebViewColorScheme;
+    FPageColorScheme: TWebViewColorScheme;
     FPageTheme: Boolean;
     FPageThemeCss: string;
     FPageThemeScript: string;
@@ -569,28 +569,28 @@ type
     ///   <b>끄기 지시가 통째로 사라진다</b>. 그래서 지정 여부와 값을 따로 든다
     ///   (<c>FHasPendingArchive</c> 와 같은 이유).
     /// </remarks>
-    FSettingsAssigned: TSCWebViewSettings;
+    FSettingsAssigned: TWebViewSettings;
     /// <summary><see cref="FSettingsAssigned"/> 중 True 로 정한 것.</summary>
-    FSettingsEnabled: TSCWebViewSettings;
+    FSettingsEnabled: TWebViewSettings;
     FUrl: string;
     FUserDataFolder: string;
     FWebView: Pointer;
     FZoomFactor: Double;
 
-    FOnAcceleratorKey: TSCWebViewAccelKeyEvent;
-    FOnContextMenu: TSCWebViewContextMenuEvent;
-    FOnDocumentTitleChanged: TSCWebViewTitleEvent;
-    FOnExternalFileDrop: TSCWebViewFilesEvent;
-    FOnNavigationCompleted: TSCWebViewNavCompletedEvent;
-    FOnPermissionRequested: TSCWebViewPermissionEvent;
-    FOnPrintDone: TSCWebViewPrintDoneEvent;
-    FOnProcessFailed: TSCWebViewProcessFailedEvent;
+    FOnAcceleratorKey: TWebViewAccelKeyEvent;
+    FOnContextMenu: TWebViewContextMenuEvent;
+    FOnDocumentTitleChanged: TWebViewTitleEvent;
+    FOnExternalFileDrop: TWebViewFilesEvent;
+    FOnNavigationCompleted: TWebViewNavCompletedEvent;
+    FOnPermissionRequested: TWebViewPermissionEvent;
+    FOnPrintDone: TWebViewPrintDoneEvent;
+    FOnProcessFailed: TWebViewProcessFailedEvent;
     FOnReady: TNotifyEvent;
-    FOnScriptDialog: TSCWebViewScriptDialogEvent;
-    FOnSourceChanged: TSCWebViewSourceEvent;
-    FOnWebMessage: TSCWebViewMessageEvent;
-    FOnWebResourceRequested: TSCWebViewRequestEvent;
-    FOnWebResourceResponseReceived: TSCWebViewResponseEvent;
+    FOnScriptDialog: TWebViewScriptDialogEvent;
+    FOnSourceChanged: TWebViewSourceEvent;
+    FOnWebMessage: TWebViewMessageEvent;
+    FOnWebResourceRequested: TWebViewRequestEvent;
+    FOnWebResourceResponseReceived: TWebViewResponseEvent;
     /// <summary>더한 요청 필터 — 한 줄에 <c>문맥=패턴</c>. 웹뷰가 다시 태어나면 다시 건다.</summary>
     FRequestFilters: TStringList;
     FResponseStatusFilter: Integer;
@@ -600,8 +600,8 @@ type
     /// <summary>새로 만든 네이티브 웹뷰에 요청 필터·요청 콜백·응답 콜백을 건다.</summary>
     procedure ApplyRequestHooks;
     /// <summary>확장 명령을 지금 부를 수 있는가 — 안 되면 그 까닭을 <c>AResult</c> 에 둔다.</summary>
-    function  CanUseExtension(out AResult: TSCWebViewResult): Boolean;
-    procedure SetOnWebResourceResponseReceived(const AValue: TSCWebViewResponseEvent);
+    function  CanUseExtension(out AResult: TWebViewResult): Boolean;
+    procedure SetOnWebResourceResponseReceived(const AValue: TWebViewResponseEvent);
     procedure SetResponseStatusFilter(AValue: Integer);
 
     /// <summary>지금 테마를 페이지에 심는다 — 다음 문서부터(첫 칠 전)와 지금 문서(실시간) 둘 다.</summary>
@@ -614,7 +614,7 @@ type
     ///   <c>prefers-color-scheme</c>)도 앱 테마에 맞춘다.</para>
     /// </remarks>
     procedure ApplyPageTheme;
-    procedure SetPageColorScheme(AValue: TSCWebViewColorScheme);
+    procedure SetPageColorScheme(AValue: TWebViewColorScheme);
     procedure SetPageTheme(AValue: Boolean);
     procedure SetPageThemeCss(const AValue: string);
     procedure SetPageThemeScript(const AValue: string);
@@ -686,7 +686,7 @@ type
     ///   주의: <b>이것이 없으면 Tab 이 페이지 안에 갇힌다</b> — 마지막 요소에서 Tab 을 눌러도
     ///   밖으로 나오지 못한다. 네이티브의 <c>MoveFocusRequested</c> 를 받아 VCL
     ///   <c>SelectNext</c> 로 넘겨야 폼의 탭 순서가 이어진다.
-    ///   주의: <b>형제 탭스톱이 없으면 그것만으로 부족하다</b> — <c>TSCMarkdownEditor</c>
+    ///   주의: <b>형제 탭스톱이 없으면 그것만으로 부족하다</b> — <c>TMarkdownEditor</c>
     ///   처럼 이 컨트롤 하나만 자식으로 두는 래퍼가 <c>Parent</c> 면, <c>Parent</c> 안의
     ///   탭스톱 후보가 자기 자신뿐이라 <c>TWinControl.FindNextControl</c> 이 <b>자기
     ///   자신을 그대로 돌려준다</b>(RTL 실측). 그러면 Tab 을 눌러도 다시 페이지로
@@ -710,21 +710,21 @@ type
     /// <param name="AInfo">연 자리의 정보.</param>
     /// <param name="AMenu">띄울 메뉴(기본 항목이 이미 들어 있을 수 있다).</param>
     /// <returns>호스트가 직접 처리해 메뉴를 띄우지 말아야 하면 True.</returns>
-    function  DoContextMenu(const AInfo: TSCWebViewContextMenuInfo; AMenu: TSCPopupMenu): Boolean; virtual;
+    function  DoContextMenu(const AInfo: TWebViewContextMenuInfo; AMenu: TSCPopupMenu): Boolean; virtual;
     /// <summary>문서 제목 변경 이벤트 디스패처.</summary>
     procedure DoDocumentTitleChanged(const ATitle: string); virtual;
     /// <summary>탐색 완료 이벤트 디스패처.</summary>
     procedure DoNavigationCompleted(ASuccess: Boolean; AStatusCode: Integer); virtual;
     /// <summary>디자인타임 / WebView2 미설치 시 플레이스홀더를 D2D 로 그립니다.</summary>
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>권한 요청 이벤트 디스패처. <c>AState</c> 에는 기본 판정이 담겨 온다.</summary>
-    procedure DoPermissionRequested(const AUri: string; AKind: TSCWebViewPermissionKind;
-      AUserInitiated: Boolean; var AState: TSCWebViewPermissionState); virtual;
+    procedure DoPermissionRequested(const AUri: string; AKind: TWebViewPermissionKind;
+      AUserInitiated: Boolean; var AState: TWebViewPermissionState); virtual;
     /// <summary>웹뷰 준비 완료 이벤트 디스패처.</summary>
     procedure DoReady; virtual;
     /// <summary>JS 대화상자 디스패처 — 핸들러가 처리했으면 True.</summary>
     /// <remarks>주의: False 를 돌려주면 <see cref="BuiltInScriptDialogs"/> 에 따라 SC 대화상자가 뜬다.</remarks>
-    function  DoScriptDialog(AKind: TSCWebViewScriptDialogKind; const AUri, AMessage: string;
+    function  DoScriptDialog(AKind: TWebViewScriptDialogKind; const AUri, AMessage: string;
       var AText: string; var AAccept: Boolean): Boolean; virtual;
     /// <summary>소스 URL 변경 이벤트 디스패처.</summary>
     procedure DoSourceChanged(const AUri: string); virtual;
@@ -776,11 +776,11 @@ type
     ///   주의: 필터가 넓을수록 요청마다 이 앱으로 건너오는 비용이 붙는다. 머리말을 실을 출처만 건다.
     /// </remarks>
     function  AddRequestFilter(const AUriPattern: string;
-      AContext: TSCWebViewResourceContext = wrcAll): TSCWebViewResult;
+      AContext: TWebViewResourceContext = wrcAll): TWebViewResult;
     /// <summary>더한 필터를 뗀다(같은 패턴·같은 종류).</summary>
     /// <returns>뗀 결과. 그런 필터가 없으면 <c>wvrInvalidArg</c>.</returns>
     function  RemoveRequestFilter(const AUriPattern: string;
-      AContext: TSCWebViewResourceContext = wrcAll): TSCWebViewResult;
+      AContext: TWebViewResourceContext = wrcAll): TWebViewResult;
     /// <summary>메서드·머리말·본문을 정해 탐색한다 — POST 로 여는 화면·토큰을 머리말로 넘기는 첫 탐색.</summary>
     /// <param name="AUrl">주소.</param>
     /// <param name="AMethod">HTTP 메서드. 비면 <c>GET</c>.</param>
@@ -788,27 +788,27 @@ type
     /// <param name="ABody">본문 바이트(없으면 nil).</param>
     /// <returns>보낸 결과. 준비 전이면 <c>wvrNotReady</c> — 미루지 않는다.</returns>
     function  NavigateWithRequest(const AUrl, AMethod, AHeaders: string;
-      const ABody: TBytes): TSCWebViewResult;
+      const ABody: TBytes): TWebViewResult;
     /// <summary>쿠키 하나를 넣거나 바꾼다.</summary>
     /// <param name="AExpiresUnix">만료 시각(1970 기준 초). 0 이면 세션 쿠키.</param>
     function  AddCookie(const AName, AValue, ADomain, APath: string; AHttpOnly: Boolean = False;
-      ASecure: Boolean = False; AExpiresUnix: Double = 0): TSCWebViewResult;
+      ASecure: Boolean = False; AExpiresUnix: Double = 0): TWebViewResult;
     /// <summary>이름·도메인·경로가 맞는 쿠키를 지운다.</summary>
     /// <param name="APath">비우면 그 이름·도메인의 모든 경로.</param>
     /// <remarks>주의: 지우기를 기다리지 않는다 — 곧바로 <see cref="GetCookies"/> 를 부르면 아직 보일 수 있다
     ///   (한 번 더 물으면 사라져 있다). <see cref="DeleteAllCookies"/> 도 같다.</remarks>
-    function  DeleteCookies(const AName, ADomain: string; const APath: string = ''): TSCWebViewResult;
+    function  DeleteCookies(const AName, ADomain: string; const APath: string = ''): TWebViewResult;
     /// <summary>이 프로필의 쿠키를 모두 지운다.</summary>
     /// <remarks>주의: <b>프로필 단위</b>다 — 같은 사용자 데이터 폴더를 쓰는 웹뷰 모두의 쿠키가 지워진다.</remarks>
-    function  DeleteAllCookies: TSCWebViewResult;
+    function  DeleteAllCookies: TWebViewResult;
     /// <summary><c>AUri</c> 로 보낼 쿠키를 모두 지운다 — 이름을 몰라도 한 출처를 비운다(로그아웃).</summary>
     /// <param name="AOnDone">끝나면 지운 개수로 불린다(실패면 음수). 메인 스레드다.</param>
     /// <returns>보낸 결과 — <c>wvrOk</c> 일 때만 <c>AOnDone</c> 이 온다.</returns>
     function  DeleteCookiesForUri(const AUri: string;
-      const AOnDone: TSCWebViewIntProc = nil): TSCWebViewResult;
+      const AOnDone: TWebViewIntProc = nil): TWebViewResult;
     /// <summary><c>AUri</c> 로 보낼 쿠키를 받는다(HttpOnly 포함).</summary>
     /// <returns>보낸 결과 — <c>wvrOk</c> 일 때만 <c>AOnDone</c> 이 온다.</returns>
-    function  GetCookies(const AUri: string; const AOnDone: TSCWebViewCookiesProc): TSCWebViewResult;
+    function  GetCookies(const AUri: string; const AOnDone: TWebViewCookiesProc): TWebViewResult;
     /// <summary>탐색 데이터를 지운다.</summary>
     /// <param name="AKinds">지울 것. 빈 묶음이면 전부.</param>
     /// <param name="AOnDone">끝나면 <c>1</c>(성공)·<c>0</c>(실패)로 불린다.</param>
@@ -816,33 +816,33 @@ type
     /// <param name="AEndUnix">범위 끝. <c>AStartUnix</c> 보다 크면 그 범위만 지운다.</param>
     /// <returns>보낸 결과 — <c>wvrOk</c> 일 때만 <c>AOnDone</c> 이 온다.</returns>
     /// <remarks>주의: <b>프로필 단위</b>다(<see cref="DeleteAllCookies"/> 와 같다).</remarks>
-    function  ClearBrowsingData(AKinds: TSCWebViewBrowsingDataKinds;
-      const AOnDone: TSCWebViewIntProc = nil; AStartUnix: Double = 0;
-      AEndUnix: Double = 0): TSCWebViewResult;
+    function  ClearBrowsingData(AKinds: TWebViewBrowsingDataKinds;
+      const AOnDone: TWebViewIntProc = nil; AStartUnix: Double = 0;
+      AEndUnix: Double = 0): TWebViewResult;
     /// <summary>웹뷰가 그리는 래스터 배율을 받는다(1.0 = 96 DPI).</summary>
-    function  GetRasterizationScale(out AScale: Double): TSCWebViewResult;
+    function  GetRasterizationScale(out AScale: Double): TWebViewResult;
     /// <summary>래스터 배율을 정한다.</summary>
     /// <remarks>주의: 모니터 배율을 따라가게 두면(<see cref="SetDetectMonitorScaleChanges"/>) 모니터가 바뀔 때 덮인다.</remarks>
-    function  SetRasterizationScale(AScale: Double): TSCWebViewResult;
+    function  SetRasterizationScale(AScale: Double): TWebViewResult;
     /// <summary>모니터 배율 변화를 웹뷰가 스스로 따라갈지 정한다(WebView2 기본은 따라간다).</summary>
-    function  SetDetectMonitorScaleChanges(ADetect: Boolean): TSCWebViewResult;
+    function  SetDetectMonitorScaleChanges(ADetect: Boolean): TWebViewResult;
     /// <summary>지금 부모 창의 DPI 로 래스터 배율을 맞춘다.</summary>
     /// <remarks>
     ///   주의: 웹뷰는 모니터 배율만 따라가므로 DPI 가 다른 창으로 옮겨 붙으면(떼어 낸 창) 옛 배율로 그린다.
     ///   이 컨트롤은 보관했다 되붙일 때 스스로 부른다. 배율이 같으면 아무것도 바꾸지 않는다.
     /// </remarks>
-    function  SyncRasterizationScale: TSCWebViewResult;
+    function  SyncRasterizationScale: TWebViewResult;
     /// <summary>숨긴 웹뷰의 렌더러를 잠재운다 — 가려진 탭의 CPU·메모리를 줄인다.</summary>
     /// <param name="AOnDone">끝나면 <c>1</c>(잠듦)·<c>0</c>(못 잠듦)으로 불린다.</param>
     /// <returns>보낸 결과.</returns>
     /// <remarks>주의: WebView2 는 숨긴 웹뷰만 잠재우므로 네이티브가 웹뷰를 <b>숨기고</b> 잠재운다 —
     ///   가려진 탭에만 부른다. <see cref="Resume"/> 이 숨김을 되돌린다.</remarks>
-    function  TrySuspend(const AOnDone: TSCWebViewIntProc = nil): TSCWebViewResult;
+    function  TrySuspend(const AOnDone: TWebViewIntProc = nil): TWebViewResult;
     /// <summary>잠재운 렌더러를 깨우고, 잠재우려고 숨긴 웹뷰를 다시 보인다.</summary>
-    function  Resume: TSCWebViewResult;
+    function  Resume: TWebViewResult;
     /// <summary>렌더러의 메모리 목표를 정한다.</summary>
     /// <returns>런타임에 <c>ICoreWebView2_19</c> 가 없으면 <c>wvrNotSupported</c>.</returns>
-    function  SetMemoryUsageTargetLevel(ALevel: TSCWebViewMemoryLevel): TSCWebViewResult;
+    function  SetMemoryUsageTargetLevel(ALevel: TWebViewMemoryLevel): TWebViewResult;
     /// <summary><see cref="OnWebResourceResponseReceived"/> 로 넘길 가장 낮은 상태 코드. 기본 400.</summary>
     property ResponseStatusFilter: Integer read FResponseStatusFilter write SetResponseStatusFilter;
     /// <summary>
@@ -878,7 +878,7 @@ type
       AScale: Double = 1.0): Boolean;
     /// <summary>지금 페이지를 PDF 로 굽는다 — <b>기다리지 않는다</b>.</summary>
     /// <param name="AFileName">쓸 파일 경로.</param>
-    /// <param name="ASettings">용지·여백·배경·머리글. <c>TSCWebViewPrintSettings.Default</c> 에서 시작한다.</param>
+    /// <param name="ASettings">용지·여백·배경·머리글. <c>TWebViewPrintSettings.Default</c> 에서 시작한다.</param>
     /// <returns><b>보냈으면</b> True. 웹뷰가 없거나 준비 전이면 False.</returns>
     /// <remarks>
     ///   주의: <b>True 는 「보냈다」이지 「구웠다」가 아니다</b> — 결과는 <see cref="OnPrintDone"/> 로만 온다.
@@ -887,13 +887,13 @@ type
     ///   「닫히지 않는 앱」을 만드는 것과 같은 모양이다.
     /// </remarks>
     function  PrintToPdfAsync(const AFileName: string;
-      const ASettings: TSCWebViewPrintSettings): Boolean;
+      const ASettings: TWebViewPrintSettings): Boolean;
     /// <summary>프린터로 인쇄한다 — <b>화면 그대로</b>.</summary>
     /// <param name="AShowDialog">True 면 브라우저의 인쇄 미리보기를 띄운다(사용자가 고른다).
     ///   그때 <paramref name="ASettings"/> 는 <b>쓰이지 않는다</b> — 대화상자가 자기 설정을 쥔다.</param>
     /// <returns>보냈으면 True. 런타임이 이 기능을 모르면 False(부르는 쪽이 옛 길로 물러날 수 있게).</returns>
     /// <remarks>주의: 종이와 PDF 와 화면이 <b>같은 CSS</b>를 쓴다 — 인쇄 결과가 화면과 달라지는 길이 없다.</remarks>
-    function  Print(const ASettings: TSCWebViewPrintSettings;
+    function  Print(const ASettings: TWebViewPrintSettings;
       AShowDialog: Boolean = True): Boolean;
     /// <summary>창과 웹뷰를 <b>지금</b> 만든다 — 보이지 않는 도킹 탭·화면 밖에서도 미리 준비해 둘 때.</summary>
     /// <remarks>부모 사슬이 창을 가질 수 있어야 한다(<c>Parent</c> 가 정해져 있어야 한다).</remarks>
@@ -933,23 +933,23 @@ type
     /// <summary>이전 페이지로 이동합니다.</summary>
     procedure GoBack;
     /// <summary>이동 명령을 할 수 있는가(ISCNavigateTarget).</summary>
-    function  CanNavigate(ACommand: TSCNavigateCommand): Boolean;
+    function  CanNavigate(ACommand: TNavigateCommand): Boolean;
     /// <summary>이동 명령을 수행한다(ISCNavigateTarget).</summary>
-    procedure ExecuteNavigate(ACommand: TSCNavigateCommand);
+    procedure ExecuteNavigate(ACommand: TNavigateCommand);
     /// <summary>보기 명령을 할 수 있는가(ISCViewTarget).</summary>
-    function  CanView(ACommand: TSCViewCommand): Boolean;
+    function  CanView(ACommand: TViewCommand): Boolean;
     /// <summary>보기 명령을 수행한다(ISCViewTarget).</summary>
-    procedure ExecuteView(ACommand: TSCViewCommand);
+    procedure ExecuteView(ACommand: TViewCommand);
     /// <summary>다음 페이지로 이동합니다.</summary>
     procedure GoForward;
     /// <summary>WebView2 런타임이 설치됐으면 True, 아니면 False 반환.</summary>
     /// <remarks>
-    ///   <c>class function</c> 이라 인스턴스 없이 <c>TSCWebView.IsRuntimeInstalled</c> 로
+    ///   <c>class function</c> 이라 인스턴스 없이 <c>TWebView.IsRuntimeInstalled</c> 로
     ///   바로 물을 수 있다 — 웹뷰를 만들기 전에(폼 생성 전이라도) 설치 여부부터 판단할
     ///   때 쓴다.
     ///   <para>주의: <c>sc_webview.dll</c> 을 delayed 로 처음 건드리는 호출이라, DLL 자체가
     ///   배포돼 있지 않으면 예외가 날 수 있다 — 이 메서드는 그 예외를 삼키고 False 를
-    ///   돌려준다. <see cref="TSCWebView.CreateWnd"/> 도 웹뷰 생성 전에 이 메서드를 그대로
+    ///   돌려준다. <see cref="TWebView.CreateWnd"/> 도 웹뷰 생성 전에 이 메서드를 그대로
     ///   불러 판단한다. "미설치"를 묻는 창구가 미설치 그 자체 때문에 예외로 죽으면 앱이
     ///   이 값으로 아무 결정도 내릴 수 없다.</para>
     ///   <para>주의: <c>sc_webview.dll</c> 의 ABI 판 번호가 이 바인딩(200)과 다르면 역시 False 다 —
@@ -1080,10 +1080,10 @@ type
     ///   (<see cref="AddVirtualHost"/> 와 같은 방식). 네이티브
     ///   <c>WebViewContext::SetSetting</c> 은 웹뷰가 없으면 <b>조용히 버린다</b>.
     ///   <para>주의: 기본값은 <b>네이티브가 정한다</b> — 이 컨트롤은 부르지 않은 설정을
-    ///   건드리지 않는다. 어느 쪽이 기본인지는 <see cref="TSCWebViewSetting"/> 의 각
+    ///   건드리지 않는다. 어느 쪽이 기본인지는 <see cref="TWebViewSetting"/> 의 각
     ///   항목에 적어 두었다.</para>
     /// </remarks>
-    procedure SetSetting(ASetting: TSCWebViewSetting; AEnabled: Boolean);
+    procedure SetSetting(ASetting: TWebViewSetting; AEnabled: Boolean);
     /// <summary>현재 탐색을 중단합니다.</summary>
     procedure Stop;
   published
@@ -1163,7 +1163,7 @@ type
     /// <summary>문서의 <c>color-scheme</c> 을 누가 정하는가. 기본은 앱 테마를 따른다(<c>pcsApp</c>).</summary>
     /// <remarks>흰 바탕을 직접 칠하고 글자색은 정하지 않은 페이지는 다크 앱에서 글자가 흐려진다 -
     ///   그런 자리는 <c>pcsLight</c> 로 둔다. <see cref="PageTheme"/> 가 꺼져 있으면 아무 일도 없다.</remarks>
-    property PageColorScheme: TSCWebViewColorScheme read FPageColorScheme write SetPageColorScheme default pcsApp;
+    property PageColorScheme: TWebViewColorScheme read FPageColorScheme write SetPageColorScheme default pcsApp;
     /// <summary>테두리를 그릴지. 기본 True.</summary>
     /// <remarks>
     ///   주의: <b>이 테두리는 <u>네이티브가 없을 때만</u> 보인다</b> — 웹뷰가 서면 그 자식 창이
@@ -1191,7 +1191,7 @@ type
     property AcceptHostFileDrop: Boolean read FAcceptHostFileDrop write SetAcceptHostFileDrop default False;
     /// <summary>바깥에서 끌어온 파일을 호스트가 받았다 — <b>전체 경로</b>가 온다.</summary>
     /// <remarks>주의: <see cref="AcceptHostFileDrop"/> 를 켠 경우에만 발생한다.</remarks>
-    property OnExternalFileDrop: TSCWebViewFilesEvent read FOnExternalFileDrop write FOnExternalFileDrop;
+    property OnExternalFileDrop: TWebViewFilesEvent read FOnExternalFileDrop write FOnExternalFileDrop;
     /// <summary>페이지 줌 배율. 1.0 = 100%. 웹뷰 생성 후 적용됩니다.</summary>
     property ZoomFactor: Double read FZoomFactor write SetZoomFactor stored IsZoomFactorStored;
 
@@ -1222,7 +1222,7 @@ type
     ///   <para>
     ///   ① 폼이 소유한 <c>TActionList</c> 의 <b>진짜</b> <c>TAction.ShortCut</c> —
     ///   <c>TCustomForm.IsShortCut</c> 이 <c>TCustomActionList</c> 만 훑는다.
-    ///   ② 폼의 <c>OnShortCut</c>. ③ <c>Application.OnShortCut</c>(<c>TSCCommandManager</c> 가
+    ///   ② 폼의 <c>OnShortCut</c>. ③ <c>Application.OnShortCut</c>(<c>TCommandManager</c> 가
     ///   전역 스코프 명령에 이것을 건다). ④ 위 셋에서 <b>아무도 안 먹으면</b> 메시지가
     ///   그대로 디스패치되어 <b>루트 폼의</b> <c>OnKeyDown</c> 이 불린다 — 메시지가 그 폼
     ///   자신의 창으로 가므로 <c>KeyPreview</c> 는 필요 없다.
@@ -1231,7 +1231,7 @@ type
     ///   주의: <b>①~③ 에서 소비되면 <c>OnKeyDown</c> 은 불리지 않는다</b>(<c>IsMenuKey</c> 가
     ///   거기서 <c>Exit</c> 해 <c>TranslateMessage</c>/<c>DispatchMessage</c> 자체가 생략된다).
     ///   둘 다 걸어 두고 양쪽에서 처리하려 들면 <b>한쪽은 죽은 코드</b>가 된다.
-    ///   주의: 그리고 <c>TSCMenuBar</c>·<c>TSCMenuItem</c> 의 단축키는 <b>이 경로에 없다</b> —
+    ///   주의: 그리고 <c>TMenuBar</c>·<c>TSCMenuItem</c> 의 단축키는 <b>이 경로에 없다</b> —
     ///   <c>TCollectionItem</c> 파생이라 <c>TCustomForm.IsShortCut</c> 이 보는 VCL
     ///   <c>Menu</c>(<c>TMainMenu</c>)에도, <c>TCustomActionList</c> 에도 걸리지 않는다.
     ///   SC 메뉴로 만든 앱은 항목에 <c>Action</c> 을 물려 <b>ActionList 를 통해</b>
@@ -1241,7 +1241,7 @@ type
     ///   페이지 밖으로 나가는 것은 <c>MoveFocusRequested</c> 가 따로 처리한다.</para>
     ///   <para>
     ///   주의: <b>코드로 막지 않은 이유</b>: 핸들러 안에서 <c>ExecuteScriptSync</c>·모달·해제를
-    ///   부르는 것은 <see cref="TSCWebViewAccelKeyEvent"/> 에 적은 대로 금지지만, 코드
+    ///   부르는 것은 <see cref="TWebViewAccelKeyEvent"/> 에 적은 대로 금지지만, 코드
     ///   가드는 두지 않았다. 막을 수 있는 것은 <c>ExecuteScriptSync</c> 하나뿐인데(모달과
     ///   <c>Free</c> 는 플래그로 잡을 수 없다) 그 하나만 막으면 <b>나머지가 막혔다는 착각</b>을
     ///   준다. 게다가 막는 방법도 나쁘다 — 조용히 False 를 돌려주면 호출자가 「빈 결과」와
@@ -1274,20 +1274,20 @@ type
     ///   end;
     ///   </code>
     /// </example>
-    property OnAcceleratorKey: TSCWebViewAccelKeyEvent read FOnAcceleratorKey write FOnAcceleratorKey;
+    property OnAcceleratorKey: TWebViewAccelKeyEvent read FOnAcceleratorKey write FOnAcceleratorKey;
     /// <summary>컨텍스트 메뉴를 띄우기 직전에 발생합니다 — 항목을 더하거나 직접 처리할 수 있습니다.</summary>
-    /// <remarks>주의: 메뉴의 수명과 인자는 <see cref="TSCWebViewContextMenuEvent"/> 참조.</remarks>
-    property OnContextMenu: TSCWebViewContextMenuEvent read FOnContextMenu write FOnContextMenu;
+    /// <remarks>주의: 메뉴의 수명과 인자는 <see cref="TWebViewContextMenuEvent"/> 참조.</remarks>
+    property OnContextMenu: TWebViewContextMenuEvent read FOnContextMenu write FOnContextMenu;
     /// <summary>문서 제목이 변경될 때 발생합니다.</summary>
-    property OnDocumentTitleChanged: TSCWebViewTitleEvent read FOnDocumentTitleChanged write FOnDocumentTitleChanged;
+    property OnDocumentTitleChanged: TWebViewTitleEvent read FOnDocumentTitleChanged write FOnDocumentTitleChanged;
     /// <summary>탐색이 완료될 때 발생합니다.</summary>
-    property OnNavigationCompleted: TSCWebViewNavCompletedEvent read FOnNavigationCompleted write FOnNavigationCompleted;
+    property OnNavigationCompleted: TWebViewNavCompletedEvent read FOnNavigationCompleted write FOnNavigationCompleted;
     /// <summary>페이지가 카메라·마이크·위치·클립보드 읽기 같은 권한을 요청할 때 발생합니다.</summary>
     /// <remarks>
     ///   주의: <b>기본 판정</b>은 우리 페이지만 허용하고, 그 밖의 출처는 브라우저가 사용자에게 묻는다.
-    ///   판정의 범위와 핸들러 규칙은 <see cref="TSCWebViewPermissionEvent"/> 참조.
+    ///   판정의 범위와 핸들러 규칙은 <see cref="TWebViewPermissionEvent"/> 참조.
     /// </remarks>
-    property OnPermissionRequested: TSCWebViewPermissionEvent read FOnPermissionRequested write FOnPermissionRequested;
+    property OnPermissionRequested: TWebViewPermissionEvent read FOnPermissionRequested write FOnPermissionRequested;
     /// <summary>웹뷰가 <b>준비됐습니다</b> — 이제 탐색·스크립트가 곧바로 듣습니다.</summary>
     /// <remarks>
     ///   주의: <b>이 신호가 없어서 앱마다 덮개를 자작하고 있었다.</b> 준비 여부를 밖에서 알 길이
@@ -1301,29 +1301,29 @@ type
     property OnReady: TNotifyEvent read FOnReady write FOnReady;
     /// <summary>페이지가 <c>alert</c>·<c>confirm</c>·<c>prompt</c>·<c>beforeunload</c> 를 띄우려 할 때 발생합니다.</summary>
     /// <remarks>주의: 처리하지 않으면 <see cref="BuiltInScriptDialogs"/> 가 정한다. 인자는
-    ///   <see cref="TSCWebViewScriptDialogEvent"/> 참조.</remarks>
-    property OnScriptDialog: TSCWebViewScriptDialogEvent read FOnScriptDialog write FOnScriptDialog;
+    ///   <see cref="TWebViewScriptDialogEvent"/> 참조.</remarks>
+    property OnScriptDialog: TWebViewScriptDialogEvent read FOnScriptDialog write FOnScriptDialog;
     /// <summary>인쇄·PDF 굽기가 끝났다 — <see cref="PrintToPdfAsync"/> · <see cref="Print"/> 의 답.</summary>
     /// <remarks>주의: <b>대화상자를 띄운 인쇄에는 오지 않는다</b>(언제 닫을지 우리는 모른다).</remarks>
-    property OnPrintDone: TSCWebViewPrintDoneEvent read FOnPrintDone write FOnPrintDone;
+    property OnPrintDone: TWebViewPrintDoneEvent read FOnPrintDone write FOnPrintDone;
     /// <summary>웹뷰의 프로세스가 죽었다 — <b>듣지 않으면 화면이 말없이 죽는다</b>.</summary>
-    property OnProcessFailed: TSCWebViewProcessFailedEvent read FOnProcessFailed write FOnProcessFailed;
+    property OnProcessFailed: TWebViewProcessFailedEvent read FOnProcessFailed write FOnProcessFailed;
     /// <summary>소스 URL 이 변경될 때 발생합니다.</summary>
-    property OnSourceChanged: TSCWebViewSourceEvent read FOnSourceChanged write FOnSourceChanged;
+    property OnSourceChanged: TWebViewSourceEvent read FOnSourceChanged write FOnSourceChanged;
     /// <summary>페이지가 메시지를 보낼 때 발생합니다(JS 쪽의 <c>window.chrome.webview.postMessage</c>).</summary>
     /// <remarks>주의: 메인 스레드에서 불린다 — DLL 콜백을 그대로 잇지 않고 창 메시지로 넘긴다.</remarks>
-    property OnWebMessage: TSCWebViewMessageEvent read FOnWebMessage write FOnWebMessage;
+    property OnWebMessage: TWebViewMessageEvent read FOnWebMessage write FOnWebMessage;
     /// <summary><see cref="AddRequestFilter"/> 로 건 필터에 걸린 요청이 나가기 직전에 발생합니다.</summary>
-    /// <remarks>주의: 동기로 불린다 — 규칙은 <see cref="TSCWebViewRequestEvent"/> 참조.</remarks>
-    property OnWebResourceRequested: TSCWebViewRequestEvent read FOnWebResourceRequested write FOnWebResourceRequested;
+    /// <remarks>주의: 동기로 불린다 — 규칙은 <see cref="TWebViewRequestEvent"/> 참조.</remarks>
+    property OnWebResourceRequested: TWebViewRequestEvent read FOnWebResourceRequested write FOnWebResourceRequested;
     /// <summary>상태 코드가 <see cref="ResponseStatusFilter"/> 이상인 응답이 왔습니다.</summary>
     /// <remarks>주의: 이 이벤트가 비어 있으면 네이티브가 응답 관찰을 아예 걸지 않는다 — 모든 응답에 오는 이벤트라서다.</remarks>
-    property OnWebResourceResponseReceived: TSCWebViewResponseEvent read FOnWebResourceResponseReceived write SetOnWebResourceResponseReceived;
+    property OnWebResourceResponseReceived: TWebViewResponseEvent read FOnWebResourceResponseReceived write SetOnWebResourceResponseReceived;
   end;
 
 /// <summary>앱 테마를 페이지에 심는 스크립트 — 지금 테마로 만든다.</summary>
-/// <param name="AExtraCss">테마 시트 뒤에 덧붙일 CSS(<see cref="TSCWebView.PageThemeCss"/> 와 같은 뜻).</param>
-/// <param name="AScheme">문서의 <c>color-scheme</c> 을 누가 정하는가(<see cref="TSCWebView.PageColorScheme"/>).</param>
+/// <param name="AExtraCss">테마 시트 뒤에 덧붙일 CSS(<see cref="TWebView.PageThemeCss"/> 와 같은 뜻).</param>
+/// <param name="AScheme">문서의 <c>color-scheme</c> 을 누가 정하는가(<see cref="TWebView.PageColorScheme"/>).</param>
 /// <param name="AExtraJs">
 ///   테마가 적용될 때마다(문서 생성 시점·테마 전환 때) 도는 JS 본문. 인자 <c>dark</c>(boolean)를 받는다.
 ///   문서 생성 시점이라 <c>&lt;html&gt;</c>·<c>&lt;body&gt;</c> 가 아직 없을 수 있다.
@@ -1336,11 +1336,11 @@ type
 ///   <c>sc-theme</c> 이벤트를 낸다. 끝에 첫 문서 신호(<c>{"__sc":"shown"}</c>)가 붙는다.
 /// </returns>
 /// <remarks>
-///   주의: <see cref="TSCWebView"/> 는 이것을 스스로 건다. DLL 을 직접 부르는 호스트
+///   주의: <see cref="TWebView"/> 는 이것을 스스로 건다. DLL 을 직접 부르는 호스트
 ///   (<c>TSCWebBrowser</c>)가 같은 모양을 쓰도록 공개한다 — 두 벌이 되면 한쪽만 고쳐진다.
 ///   주의: <b>테마가 바뀌면 다시 만들어야 한다</b>(색이 값으로 박힌다).
 /// </remarks>
-function SCWebViewPageThemeScript(const AExtraCss: string; AScheme: TSCWebViewColorScheme;
+function SCWebViewPageThemeScript(const AExtraCss: string; AScheme: TWebViewColorScheme;
   const AExtraJs: string = ''): string;
 
 /// <summary>지금 테마에 맞는 WebView2 색 구성표 값(1 = LIGHT · 2 = DARK).</summary>
@@ -1859,7 +1859,7 @@ const
     })();
     ''';
 
-  { 첫 문서 신호 - 숨겨 태어난 TSCWebView 를 드러낸다. 테마 스크립트와 따로 둔다:
+  { 첫 문서 신호 - 숨겨 태어난 TWebView 를 드러낸다. 테마 스크립트와 따로 둔다:
     주의: <c>PageTheme = False</c> 여도 이것만은 걸어야 한다 - 빠지면 성공한 탐색도 상한 타이머(8초)까지 숨는다.
     주의: <b>문자열</b>로 보낸다 - 네이티브가 <c>TryGetWebMessageAsString</c> 만 쓰므로
       객체로 보내면 조용히 버려진다(신호가 오지 않아 상한 타이머로만 드러났다). }
@@ -1918,7 +1918,7 @@ const
     주의: <b><c>scrollbar-color</c> 를 넣지 않는다</b> — 크로미움은 그것이 정해지면 페이지의
     <c>::-webkit-scrollbar</c> 꾸밈을 <b>통째로 무시</b>한다. 다른 속성이라 레이어로도 막히지 않아,
     마크다운 뷰어·AI 채팅의 얇은 SC 모양 스크롤바가 화살표 달린 기본 스크롤바로 바뀐다.
-    주의: <b>스크롤바는 이 레이어가 맡는다</b> - 규격은 네이티브의 <c>TSCScrollBarMetrics</c> 를
+    주의: <b>스크롤바는 이 레이어가 맡는다</b> - 규격은 네이티브의 <c>TScrollBarMetrics</c> 를
     따르되 <b>얇은 띠만</b> 옮긴다(띠 8·썸 4, 썸 위에 얹거나 끌면 6).
     주의: 네이티브는 호버하면 띠가 17 로 넓어져 내용 위에 겹치지만 <c>::-webkit-scrollbar</c> 는 겹쳐 그릴 수
     없다 — 넓히면 그만큼 내용이 밀려 매번 리플로우된다. 그래서 띠는 8 로 고정하고, 8 안에 들어가지
@@ -1941,7 +1941,7 @@ const
     }
     ''';
 
-function SCWebViewPageThemeScript(const AExtraCss: string; AScheme: TSCWebViewColorScheme;
+function SCWebViewPageThemeScript(const AExtraCss: string; AScheme: TWebViewColorScheme;
   const AExtraJs: string): string;
 begin
   var LDark := IsDarkTheme;
@@ -2032,7 +2032,7 @@ begin
   end;
 end;
 
-{$REGION 'TSCWebViewDropTarget'}
+{$REGION 'TWebViewDropTarget'}
 
 { WebView2 자식 창에 대신 걸어 두는 드롭 대상.
   주의: <b>왜 필요한가.</b> <c>put_AllowExternalDrop(FALSE)</c> 는 WebView2 의 드롭 대상을 남겨 둔 채
@@ -2044,14 +2044,14 @@ type
   { 주의: <c>Winapi.Ole2</c> 를 <b>uses 하지 않는다</b> — 그 유닛은 <c>IDropTarget</c>·<c>IDataObject</c> 를
     <b>class</b> 로 선언해 <c>Winapi.ActiveX</c> 의 인터페이스를 가린다(E2205·E2010).
     필요한 <c>RegisterDragDrop</c>·<c>OleInitialize</c>·<c>ReleaseStgMedium</c> 은 ActiveX 에 다 있다. }
-  TSCWebViewDropTarget = class(TInterfacedObject, IDropTarget)
+  TWebViewDropTarget = class(TInterfacedObject, IDropTarget)
   private
-    [weak] FOwner: TSCWebView;
+    [weak] FOwner: TWebView;
     FEffect: Longint;
     function HasFiles(const ADataObj: IDataObject): Boolean;
     function FilesOf(const ADataObj: IDataObject): TArray<string>;
   public
-    constructor Create(AOwner: TSCWebView);
+    constructor Create(AOwner: TWebView);
     procedure Detach;
     function DragEnter(const ADataObj: IDataObject; AKeyState: Longint;
       APt: TPoint; var AEffect: Longint): HResult; stdcall;
@@ -2062,7 +2062,7 @@ type
       var AEffect: Longint): HResult; stdcall;
   end;
 
-constructor TSCWebViewDropTarget.Create(AOwner: TSCWebView);
+constructor TWebViewDropTarget.Create(AOwner: TWebView);
 begin
   inherited Create;
 
@@ -2070,12 +2070,12 @@ begin
   FEffect := DROPEFFECT_NONE;
 end;
 
-procedure TSCWebViewDropTarget.Detach;
+procedure TWebViewDropTarget.Detach;
 begin
   FOwner := nil;
 end;
 
-function TSCWebViewDropTarget.HasFiles(const ADataObj: IDataObject): Boolean;
+function TWebViewDropTarget.HasFiles(const ADataObj: IDataObject): Boolean;
 begin
   Result := False;
 
@@ -2094,7 +2094,7 @@ begin
   Result := ADataObj.QueryGetData(LFmt) = S_OK;
 end;
 
-function TSCWebViewDropTarget.FilesOf(const ADataObj: IDataObject): TArray<string>;
+function TWebViewDropTarget.FilesOf(const ADataObj: IDataObject): TArray<string>;
 begin
   Result := nil;
 
@@ -2139,7 +2139,7 @@ begin
   end;
 end;
 
-function TSCWebViewDropTarget.DragEnter(const ADataObj: IDataObject; AKeyState: Longint;
+function TWebViewDropTarget.DragEnter(const ADataObj: IDataObject; AKeyState: Longint;
   APt: TPoint; var AEffect: Longint): HResult;
 begin
   FEffect := DROPEFFECT_NONE;
@@ -2153,20 +2153,20 @@ begin
   Result := S_OK;
 end;
 
-function TSCWebViewDropTarget.DragOver(AKeyState: Longint; APt: TPoint;
+function TWebViewDropTarget.DragOver(AKeyState: Longint; APt: TPoint;
   var AEffect: Longint): HResult;
 begin
   AEffect := FEffect;
   Result := S_OK;
 end;
 
-function TSCWebViewDropTarget.DragLeave: HResult;
+function TWebViewDropTarget.DragLeave: HResult;
 begin
   FEffect := DROPEFFECT_NONE;
   Result := S_OK;
 end;
 
-function TSCWebViewDropTarget.Drop(const ADataObj: IDataObject; AKeyState: Longint;
+function TWebViewDropTarget.Drop(const ADataObj: IDataObject; AKeyState: Longint;
   APt: TPoint; var AEffect: Longint): HResult;
 begin
   AEffect := DROPEFFECT_NONE;
@@ -2192,10 +2192,10 @@ end;
 { ---- 네이티브로 넘길 값 변환 ---- }
 
 const
-  /// <summary><see cref="TSCWebViewSetting"/> → 네이티브가 알아듣는 이름.</summary>
+  /// <summary><see cref="TWebViewSetting"/> → 네이티브가 알아듣는 이름.</summary>
   /// <remarks>주의: <c>WebViewContext::SetSetting</c> 의 비교 문자열과 <b>한 글자도 다르면
   ///   안 된다</b> — 모르는 이름은 조용히 버려진다.</remarks>
-  SC_WEBVIEW_SETTING_NAMES: array[TSCWebViewSetting] of string = (
+  SC_WEBVIEW_SETTING_NAMES: array[TWebViewSetting] of string = (
     'contextMenus',
     'devTools',
     'scriptDialogs',
@@ -2354,7 +2354,7 @@ end;
 { ---- 살아 있는 인스턴스 명부 ---- }
 
 var
-  /// <summary>지금 살아 있는 <c>TSCWebView</c> 들.</summary>
+  /// <summary>지금 살아 있는 <c>TWebView</c> 들.</summary>
   /// <remarks>
   ///   주의: <b>콜백이 준 포인터를 역참조하기 <u>전에</u> 확인하려면 이것뿐이다.</b>
   ///   WebView2 는 비동기라 콜백이 큐에 남는데, 그 사이 창이 닫히면 컨트롤이 이미
@@ -2434,7 +2434,7 @@ end;
 ///   주의: <b>명부 확인이 먼저다</b> — 그 전에는 <c>AUserData</c> 를 <b>절대 역참조하지
 ///   않는다</b>(<see cref="GLiveViews"/> 설명 참조).
 /// </remarks>
-function WV_LiveSelf(AWebView, AUserData: Pointer; out ASelf: TSCWebView): Boolean;
+function WV_LiveSelf(AWebView, AUserData: Pointer; out ASelf: TWebView): Boolean;
 begin
   ASelf := nil;
 
@@ -2443,7 +2443,7 @@ begin
     Exit(False);
   end;
 
-  var LSelf := TSCWebView(AUserData);
+  var LSelf := TWebView(AUserData);
 
   if csDestroying in LSelf.ComponentState then
   begin
@@ -2468,7 +2468,7 @@ begin
     Exit;
   end;
 
-  var LSelf := TSCWebView(AUserData);
+  var LSelf := TWebView(AUserData);
 
   if (LSelf.FWebView <> AWebView) or (csDestroying in LSelf.ComponentState) then
   begin
@@ -2493,7 +2493,7 @@ begin
     Exit;
   end;
 
-  var LSelf := TSCWebView(AUserData);
+  var LSelf := TWebView(AUserData);
 
   if csDestroying in LSelf.ComponentState then
   begin
@@ -2529,7 +2529,7 @@ end;
 
 procedure WV_NavCompletedCB(AWebView: Pointer; AIsSuccess: Integer; AHttpStatusCode: Integer; AUserData: Pointer); stdcall;
 begin
-  var LSelf: TSCWebView;
+  var LSelf: TWebView;
   if not WV_LiveSelf(AWebView, AUserData, LSelf) then
   begin
     Exit;
@@ -2540,7 +2540,7 @@ end;
 
 procedure WV_TitleCB(AWebView: Pointer; ATitle: PWideChar; AUserData: Pointer); stdcall;
 begin
-  var LSelf: TSCWebView;
+  var LSelf: TWebView;
   if not WV_LiveSelf(AWebView, AUserData, LSelf) then
   begin
     Exit;
@@ -2562,7 +2562,7 @@ type
 
 procedure WV_MoveFocusCB(AWebView: Pointer; AReason: Integer; AUserData: Pointer); stdcall;
 begin
-  var LSelf: TSCWebView;
+  var LSelf: TWebView;
   if not WV_LiveSelf(AWebView, AUserData, LSelf) then
   begin
     Exit;
@@ -2583,7 +2583,7 @@ end;
 procedure WV_SourceCB(AWebView: Pointer; AIsNewDocument: Integer; AUserData: Pointer); stdcall;
 begin
   // 주의: 이 콜백은 <b>네이티브를 되부른다</b>(WV_GetSource) — 가드가 특히 중요하다.
-  var LSelf: TSCWebView;
+  var LSelf: TWebView;
   if not WV_LiveSelf(AWebView, AUserData, LSelf) then
   begin
     Exit;
@@ -2609,7 +2609,7 @@ begin
     Exit;
   end;
 
-  var LSelf: TSCWebView;
+  var LSelf: TWebView;
   if not WV_LiveSelf(AWebView, AUserData, LSelf) then
   begin
     Exit;
@@ -2660,7 +2660,7 @@ begin
   //   호스트로 넘기라고 답하면 네이티브가 사라진 창에 WM_KEYDOWN 을 던진다.
   Result := 0;
 
-  var LSelf: TSCWebView;
+  var LSelf: TWebView;
   if not WV_LiveSelf(AWebView, AUserData, LSelf) then
   begin
     Exit;
@@ -2702,7 +2702,7 @@ procedure WV_PermissionCB(AWebView: Pointer; AUri: PWideChar; AKind: Integer;
   AIsUserInitiated: Integer; AState: PInteger; AUserData: Pointer); stdcall;
 begin
   // 주의: 죽었으면 건드리지 않는다 — 네이티브의 기본 판정이 그대로 간다.
-  var LSelf: TSCWebView;
+  var LSelf: TWebView;
   if (AState = nil) or not WV_LiveSelf(AWebView, AUserData, LSelf) then
   begin
     Exit;
@@ -2710,16 +2710,16 @@ begin
 
   var LKind := wpkUnknown;
 
-  if (AKind >= Ord(Low(TSCWebViewPermissionKind))) and (AKind <= Ord(High(TSCWebViewPermissionKind))) then
+  if (AKind >= Ord(Low(TWebViewPermissionKind))) and (AKind <= Ord(High(TWebViewPermissionKind))) then
   begin
-    LKind := TSCWebViewPermissionKind(AKind);
+    LKind := TWebViewPermissionKind(AKind);
   end;
 
   var LState := wpsDefault;
 
-  if (AState^ >= Ord(Low(TSCWebViewPermissionState))) and (AState^ <= Ord(High(TSCWebViewPermissionState))) then
+  if (AState^ >= Ord(Low(TWebViewPermissionState))) and (AState^ <= Ord(High(TWebViewPermissionState))) then
   begin
-    LState := TSCWebViewPermissionState(AState^);
+    LState := TWebViewPermissionState(AState^);
   end;
 
   LSelf.DoPermissionRequested(string(AUri), LKind, AIsUserInitiated <> 0, LState);
@@ -2732,18 +2732,18 @@ begin
   // 주의: 죽었으면 취소(조용히 사라짐).
   Result := 0;
 
-  var LSelf: TSCWebView;
+  var LSelf: TWebView;
   if not WV_LiveSelf(AWebView, AUserData, LSelf) then
   begin
     Exit;
   end;
 
-  if (AKind < Ord(Low(TSCWebViewScriptDialogKind))) or (AKind > Ord(High(TSCWebViewScriptDialogKind))) then
+  if (AKind < Ord(Low(TWebViewScriptDialogKind))) or (AKind > Ord(High(TWebViewScriptDialogKind))) then
   begin
     Exit;
   end;
 
-  var LKind := TSCWebViewScriptDialogKind(AKind);
+  var LKind := TWebViewScriptDialogKind(AKind);
   var LMessage := string(AMessage);
   var LText := string(ADefaultText);
   var LAccept := False;
@@ -2796,7 +2796,7 @@ end;
 /// <remarks>주의: <b>루프 안에서 익명 메서드를 바로 만들지 않는다</b> — 루프 변수를 캡처하면 모든
 ///   항목이 <b>마지막</b> 값을 적는다. 인자로 받은 값은 호출마다 따로 캡처된다.
 ///   주의: <c>AChosen</c> 은 부른 쪽의 지역 변수다 — 팝업은 모달이라 클릭이 그 변수가 사는 동안 온다.</remarks>
-function WV_MakeMenuPick(AChosen: PInteger; ACommandId: Integer): TSCMenuClickEvent;
+function WV_MakeMenuPick(AChosen: PInteger; ACommandId: Integer): TMenuClickEvent;
 begin
   Result :=
     procedure(ASender: TObject)
@@ -2911,19 +2911,19 @@ var
 begin
   Result := WV_MENU_NONE;
 
-  var LSelf: TSCWebView;
+  var LSelf: TWebView;
   if (AInfo = nil) or not WV_LiveSelf(AWebView, AUserData, LSelf) then
   begin
     Exit;
   end;
 
-  var LInfo: TSCWebViewContextMenuInfo;
+  var LInfo: TWebViewContextMenuInfo;
   LInfo.Target := wctPage;
 
-  if (AInfo^.TargetKind >= Ord(Low(TSCWebViewContextTarget))) and
-    (AInfo^.TargetKind <= Ord(High(TSCWebViewContextTarget))) then
+  if (AInfo^.TargetKind >= Ord(Low(TWebViewContextTarget))) and
+    (AInfo^.TargetKind <= Ord(High(TWebViewContextTarget))) then
   begin
-    LInfo.Target := TSCWebViewContextTarget(AInfo^.TargetKind);
+    LInfo.Target := TWebViewContextTarget(AInfo^.TargetKind);
   end;
 
   LInfo.IsEditable := AInfo^.IsEditable <> 0;
@@ -3014,7 +3014,7 @@ begin
   Result := GWVExtLevel >= 1;
 end;
 
-function WV_ToResult(ACode: Integer): TSCWebViewResult;
+function WV_ToResult(ACode: Integer): TWebViewResult;
 begin
   case ACode of
     WV_RESULT_OK:            Result := wvrOk;
@@ -3041,15 +3041,15 @@ type
   TWVAsyncReply = class
   private
     FView: Pointer;
-    FIntProc: TSCWebViewIntProc;
-    FCookiesProc: TSCWebViewCookiesProc;
+    FIntProc: TWebViewIntProc;
+    FCookiesProc: TWebViewCookiesProc;
   public
-    constructor Create(AView: Pointer; const AIntProc: TSCWebViewIntProc;
-      const ACookiesProc: TSCWebViewCookiesProc);
+    constructor Create(AView: Pointer; const AIntProc: TWebViewIntProc;
+      const ACookiesProc: TWebViewCookiesProc);
   end;
 
-constructor TWVAsyncReply.Create(AView: Pointer; const AIntProc: TSCWebViewIntProc;
-  const ACookiesProc: TSCWebViewCookiesProc);
+constructor TWVAsyncReply.Create(AView: Pointer; const AIntProc: TWebViewIntProc;
+  const ACookiesProc: TWebViewCookiesProc);
 begin
   inherited Create;
   FView := AView;
@@ -3112,7 +3112,7 @@ function WV_WebRequestCB(AWebView: Pointer; AInfo: PWVWebRequestInfo; AUserData:
 begin
   Result := 0;
 
-  var LSelf: TSCWebView;
+  var LSelf: TWebView;
   if (AInfo = nil) or (AInfo.StructSize < SizeOf(TWVWebRequestInfo)) or
      not WV_LiveSelf(AWebView, AUserData, LSelf) then
   begin
@@ -3124,17 +3124,17 @@ begin
     Exit;
   end;
 
-  var LRequest := Default(TSCWebViewRequest);
+  var LRequest := Default(TWebViewRequest);
   LRequest.FHandle := AInfo.Request;
   LRequest.FUri := string(AInfo.Uri);
   LRequest.FMethod := string(AInfo.Method);
   LRequest.FHeaders := string(AInfo.Headers);
   LRequest.FContext := wrcOther;
 
-  if (AInfo.ResourceContext >= Ord(Low(TSCWebViewResourceContext))) and
-     (AInfo.ResourceContext <= Ord(High(TSCWebViewResourceContext))) then
+  if (AInfo.ResourceContext >= Ord(Low(TWebViewResourceContext))) and
+     (AInfo.ResourceContext <= Ord(High(TWebViewResourceContext))) then
   begin
-    LRequest.FContext := TSCWebViewResourceContext(AInfo.ResourceContext);
+    LRequest.FContext := TWebViewResourceContext(AInfo.ResourceContext);
   end;
 
   var LHandled := False;
@@ -3154,7 +3154,7 @@ end;
 procedure WV_WebResponseCB(AWebView: Pointer; AUri: PWideChar; AStatusCode: Integer;
   AUserData: Pointer); stdcall;
 begin
-  var LSelf: TSCWebView;
+  var LSelf: TWebView;
   if not WV_LiveSelf(AWebView, AUserData, LSelf) then
   begin
     Exit;
@@ -3175,9 +3175,9 @@ begin
   end;
 end;
 
-{ TSCWebViewRequest }
+{ TWebViewRequest }
 
-function TSCWebViewRequest.HeaderValue(const AName: string): string;
+function TWebViewRequest.HeaderValue(const AName: string): string;
 begin
   Result := '';
 
@@ -3192,18 +3192,18 @@ begin
   end;
 end;
 
-function TSCWebViewRequest.SetHeader(const AName, AValue: string): Boolean;
+function TWebViewRequest.SetHeader(const AName, AValue: string): Boolean;
 begin
   Result := (FHandle <> nil) and
     (WV_RequestSetHeader(FHandle, PWideChar(AName), PWideChar(AValue)) = WV_RESULT_OK);
 end;
 
-function TSCWebViewRequest.RemoveHeader(const AName: string): Boolean;
+function TWebViewRequest.RemoveHeader(const AName: string): Boolean;
 begin
   Result := (FHandle <> nil) and (WV_RequestRemoveHeader(FHandle, PWideChar(AName)) = WV_RESULT_OK);
 end;
 
-function TSCWebViewRequest.Respond(AStatusCode: Integer; const AReason, AHeaders: string;
+function TWebViewRequest.Respond(AStatusCode: Integer; const AReason, AHeaders: string;
   const ABody: TBytes): Boolean;
 begin
   Result := (FHandle <> nil) and
@@ -3213,14 +3213,14 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCWebView'}
+{$REGION 'TWebView'}
 
-function TSCWebView.IsZoomFactorStored: Boolean;
+function TWebView.IsZoomFactorStored: Boolean;
 begin
   Result := Abs(FZoomFactor - 1) > 1E-9;
 end;
 
-constructor TSCWebView.Create(AOwner: TComponent);
+constructor TWebView.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   { 주의: WebView2 는 자기 자식 HWND 를 이 컨트롤의 Handle 아래에 붙이는데, 그 창은 VCL 탭
@@ -3248,7 +3248,7 @@ begin
   WV_Register(Self);
 end;
 
-procedure TSCWebView.DoEnter;
+procedure TWebView.DoEnter;
 begin
   inherited;
 
@@ -3268,14 +3268,14 @@ begin
   WV_MoveFocus(FWebView, LReason);
 end;
 
-procedure TSCWebView.MoveFocusOut(AForward: Boolean);
+procedure TWebView.MoveFocusOut(AForward: Boolean);
 begin
   if csDestroying in ComponentState then
   begin
     Exit;
   end;
 
-  { 주의: <c>TSCMarkdownEditor</c> 처럼 이 컨트롤 하나만 자식으로 두는 래퍼가 Parent 면,
+  { 주의: <c>TMarkdownEditor</c> 처럼 이 컨트롤 하나만 자식으로 두는 래퍼가 Parent 면,
     그 Parent 안의 탭스톱 후보가 자기 자신뿐이라 FindNextControl 이 자기 자신을
     그대로 돌려준다(RTL 실측 — TWinControl.FindNextControl 은 후보 목록이 하나뿐이면
     그 하나에서 곧바로 멈춘다). 그러면 SelectNext 가 그 자신에 SetFocus 를 걸어
@@ -3308,7 +3308,7 @@ begin
   end;
 end;
 
-destructor TSCWebView.Destroy;
+destructor TWebView.Destroy;
 begin
   // 주의: <b>가장 먼저 명부에서 뺀다.</b> 이 아래 어느 지점에서든 콜백이 끼어들 수 있고,
   //   그때 이 객체는 이미 «해체 중»이다 — 명부에서 빠져 있어야 콜백이 만지지 않는다.
@@ -3327,7 +3327,7 @@ begin
   inherited Destroy;
 end;
 
-function TSCWebView.ResolveBackgroundColor: TColor;
+function TWebView.ResolveBackgroundColor: TColor;
 begin
   Result := FDefaultBackgroundColor;
 
@@ -3339,7 +3339,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.ApplyPageTheme;
+procedure TWebView.ApplyPageTheme;
 begin
   if FWebView = nil then
   begin
@@ -3365,7 +3365,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.ThemeChanged;
+procedure TWebView.ThemeChanged;
 begin
   inherited;
 
@@ -3391,7 +3391,7 @@ begin
   ApplyPageTheme;
 end;
 
-procedure TSCWebView.ClearDeferredMessages;
+procedure TWebView.ClearDeferredMessages;
 begin
   if not Assigned(FDeferredMessages) then
   begin
@@ -3406,7 +3406,7 @@ begin
   FDeferredMessages.Clear;
 end;
 
-procedure TSCWebView.DrainQueuedMessages;
+procedure TWebView.DrainQueuedMessages;
 begin
   if not HandleAllocated then
   begin
@@ -3430,7 +3430,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.HarvestQueuedMessages;
+procedure TWebView.HarvestQueuedMessages;
 begin
   if not HandleAllocated then
   begin
@@ -3456,7 +3456,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.AddVirtualHost(const AHostName, AFolderPath: string);
+procedure TWebView.AddVirtualHost(const AHostName, AFolderPath: string);
 begin
   if (AHostName = '') or (AFolderPath = '') then
   begin
@@ -3474,7 +3474,7 @@ begin
   FPendingHosts.Values[AHostName] := AFolderPath;
 end;
 
-procedure TSCWebView.NavigateToString(const AHtml: string);
+procedure TWebView.NavigateToString(const AHtml: string);
 begin
   if (FWebView = nil) or not FReady then
   begin
@@ -3490,7 +3490,7 @@ begin
   WV_NavigateToString(FWebView, PWideChar(AHtml));
 end;
 
-procedure TSCWebView.PostWebMessage(const AJson: string);
+procedure TWebView.PostWebMessage(const AJson: string);
 begin
   if (FWebView = nil) or not FReady then
   begin
@@ -3500,12 +3500,12 @@ begin
   WV_PostWebMessage(FWebView, PWideChar(AJson));
 end;
 
-procedure TSCWebView.EnsureCreated;
+procedure TWebView.EnsureCreated;
 begin
   HandleNeeded;
 end;
 
-procedure TSCWebView.CreateWnd;
+procedure TWebView.CreateWnd;
 begin
   inherited;
 
@@ -3637,7 +3637,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.DestroyWnd;
+procedure TWebView.DestroyWnd;
 begin
   { 주의: 부모가 바뀌는 것뿐이면 웹뷰를 부수지 않고 보관 창에 맡긴다. 여기서
     통째로 부수면 도킹 판을 띄우거나 되붙일 때마다 가상 호스트·아카이브·문서를 잃고 첫 칠 깜빡임이 난다.
@@ -3666,7 +3666,7 @@ begin
   inherited;
 end;
 
-procedure TSCWebView.WMWebViewMessage(var AMessage: TMessage);
+procedure TWebView.WMWebViewMessage(var AMessage: TMessage);
 begin
   inherited;
 
@@ -3693,7 +3693,7 @@ begin
   DoWebMessage(LJson);
 end;
 
-procedure TSCWebView.WMWebViewReady(var AMessage: TMessage);
+procedure TWebView.WMWebViewReady(var AMessage: TMessage);
 begin
   inherited;
 
@@ -3734,7 +3734,7 @@ begin
   end;
 
   { 준비 전에 지정된 설정 적용 — 정한 것만 건드린다(FSettingsAssigned 의 설명 참조). }
-  for var LSetting := Low(TSCWebViewSetting) to High(TSCWebViewSetting) do
+  for var LSetting := Low(TWebViewSetting) to High(TWebViewSetting) do
   begin
     if LSetting in FSettingsAssigned then
     begin
@@ -3812,19 +3812,19 @@ begin
   DoReady;
 end;
 
-function TSCWebView.GetWebViewRevealed: Boolean;
+function TWebView.GetWebViewRevealed: Boolean;
 begin
   Result := (FWebView <> nil) and FReady and not FRevealPending;
 end;
 
-procedure TSCWebView.RevealTimerTick(ASender: TObject);
+procedure TWebView.RevealTimerTick(ASender: TObject);
 begin
   // 주의: 신호가 끝내 안 오는 페이지(스크립트 차단·오류)도 영영 숨어 있지는 않게 한다.
   TSCLog.Instance.Debug(SRes(@SWebViewRevealTimedOut), 'WebView');
   RevealWebView;
 end;
 
-procedure TSCWebView.RevealWebView;
+procedure TWebView.RevealWebView;
 begin
   if Assigned(FRevealTimer) then
   begin
@@ -3844,7 +3844,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.ReleaseWebView;
+procedure TWebView.ReleaseWebView;
 begin
   // 주의: <b>지우기 전에 먼저 끊는다.</b> <c>WV_Destroy</c> 안에서 COM 이 해제되며
   //   메시지가 펌핑되고, 그때 <b>대기 중이던 준비 콜백이 같은 스레드로 재진입</b>한다.
@@ -3931,7 +3931,7 @@ begin
   ClearDeferredMessages;
 end;
 
-function TSCWebView.DoAcceleratorKey(AKey: Word; AShift: TShiftState): Boolean;
+function TWebView.DoAcceleratorKey(AKey: Word; AShift: TShiftState): Boolean;
 begin
   // 주의: 핸들러가 없으면 False — 페이지가 그대로 먹는다(OnAcceleratorKey 의 근거 참조).
   Result := False;
@@ -3942,7 +3942,7 @@ begin
   end;
 end;
 
-function TSCWebView.DoContextMenu(const AInfo: TSCWebViewContextMenuInfo; AMenu: TSCPopupMenu): Boolean;
+function TWebView.DoContextMenu(const AInfo: TWebViewContextMenuInfo; AMenu: TSCPopupMenu): Boolean;
 begin
   Result := False;
 
@@ -3952,7 +3952,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.DoDocumentTitleChanged(const ATitle: string);
+procedure TWebView.DoDocumentTitleChanged(const ATitle: string);
 begin
   if Assigned(FOnDocumentTitleChanged) then
   begin
@@ -3960,7 +3960,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.DoNavigationCompleted(ASuccess: Boolean; AStatusCode: Integer);
+procedure TWebView.DoNavigationCompleted(ASuccess: Boolean; AStatusCode: Integer);
 begin
   // 실패한 탐색은 신호를 보낼 문서가 없다 — 기다리지 않고 드러낸다.
   if not ASuccess then
@@ -3979,8 +3979,8 @@ begin
   end;
 end;
 
-procedure TSCWebView.DoPermissionRequested(const AUri: string; AKind: TSCWebViewPermissionKind;
-  AUserInitiated: Boolean; var AState: TSCWebViewPermissionState);
+procedure TWebView.DoPermissionRequested(const AUri: string; AKind: TWebViewPermissionKind;
+  AUserInitiated: Boolean; var AState: TWebViewPermissionState);
 begin
   if Assigned(FOnPermissionRequested) then
   begin
@@ -3988,7 +3988,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.DoReady;
+procedure TWebView.DoReady;
 begin
   if Assigned(FOnReady) then
   begin
@@ -3996,7 +3996,7 @@ begin
   end;
 end;
 
-function TSCWebView.DoScriptDialog(AKind: TSCWebViewScriptDialogKind; const AUri, AMessage: string;
+function TWebView.DoScriptDialog(AKind: TWebViewScriptDialogKind; const AUri, AMessage: string;
   var AText: string; var AAccept: Boolean): Boolean;
 begin
   Result := False;
@@ -4007,7 +4007,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.DoSourceChanged(const AUri: string);
+procedure TWebView.DoSourceChanged(const AUri: string);
 begin
   if Assigned(FOnSourceChanged) then
   begin
@@ -4015,7 +4015,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.DoWebMessage(const AJson: string);
+procedure TWebView.DoWebMessage(const AJson: string);
 begin
   // 주의: 내부 신호는 앱에 넘기지 않는다 — 앱의 메시지 처리기가 모르는 JSON 을 받게 된다.
   //   ExecuteScriptSync 중에 미뤄 둔 메시지도 이 길로 나가므로 WMWebViewMessage 가 아니라 여기서 가른다.
@@ -4032,7 +4032,7 @@ begin
   end;
 end;
 
-function TSCWebView.CanUseExtension(out AResult: TSCWebViewResult): Boolean;
+function TWebView.CanUseExtension(out AResult: TWebViewResult): Boolean;
 begin
   Result := False;
 
@@ -4054,7 +4054,7 @@ begin
   Result := True;
 end;
 
-procedure TSCWebView.ApplyRequestHooks;
+procedure TWebView.ApplyRequestHooks;
 begin
   if (FWebView = nil) or not WV_ExtAvailable then
   begin
@@ -4077,8 +4077,8 @@ begin
   end;
 end;
 
-function TSCWebView.AddRequestFilter(const AUriPattern: string;
-  AContext: TSCWebViewResourceContext): TSCWebViewResult;
+function TWebView.AddRequestFilter(const AUriPattern: string;
+  AContext: TWebViewResourceContext): TWebViewResult;
 begin
   if AUriPattern = '' then
   begin
@@ -4100,8 +4100,8 @@ begin
   Result := WV_ToResult(WV_AddRequestFilter(FWebView, PWideChar(AUriPattern), Ord(AContext)));
 end;
 
-function TSCWebView.RemoveRequestFilter(const AUriPattern: string;
-  AContext: TSCWebViewResourceContext): TSCWebViewResult;
+function TWebView.RemoveRequestFilter(const AUriPattern: string;
+  AContext: TWebViewResourceContext): TWebViewResult;
 begin
   var LIndex := FRequestFilters.IndexOf(IntToStr(Ord(AContext)) + '=' + AUriPattern);
 
@@ -4125,7 +4125,7 @@ begin
   Result := WV_ToResult(WV_RemoveRequestFilter(FWebView, PWideChar(AUriPattern), Ord(AContext)));
 end;
 
-procedure TSCWebView.SetOnWebResourceResponseReceived(const AValue: TSCWebViewResponseEvent);
+procedure TWebView.SetOnWebResourceResponseReceived(const AValue: TWebViewResponseEvent);
 begin
   FOnWebResourceResponseReceived := AValue;
 
@@ -4144,7 +4144,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.SetResponseStatusFilter(AValue: Integer);
+procedure TWebView.SetResponseStatusFilter(AValue: Integer);
 begin
   if FResponseStatusFilter = AValue then
   begin
@@ -4159,8 +4159,8 @@ begin
   end;
 end;
 
-function TSCWebView.NavigateWithRequest(const AUrl, AMethod, AHeaders: string;
-  const ABody: TBytes): TSCWebViewResult;
+function TWebView.NavigateWithRequest(const AUrl, AMethod, AHeaders: string;
+  const ABody: TBytes): TWebViewResult;
 begin
   if not CanUseExtension(Result) then
   begin
@@ -4171,8 +4171,8 @@ begin
     PWideChar(AHeaders), WV_BytesPtr(ABody), Length(ABody)));
 end;
 
-function TSCWebView.AddCookie(const AName, AValue, ADomain, APath: string; AHttpOnly: Boolean;
-  ASecure: Boolean; AExpiresUnix: Double): TSCWebViewResult;
+function TWebView.AddCookie(const AName, AValue, ADomain, APath: string; AHttpOnly: Boolean;
+  ASecure: Boolean; AExpiresUnix: Double): TWebViewResult;
 begin
   if not CanUseExtension(Result) then
   begin
@@ -4183,7 +4183,7 @@ begin
     PWideChar(APath), Ord(AHttpOnly), Ord(ASecure), AExpiresUnix));
 end;
 
-function TSCWebView.DeleteCookies(const AName, ADomain, APath: string): TSCWebViewResult;
+function TWebView.DeleteCookies(const AName, ADomain, APath: string): TWebViewResult;
 begin
   if not CanUseExtension(Result) then
   begin
@@ -4193,7 +4193,7 @@ begin
   Result := WV_ToResult(WV_DeleteCookies(FWebView, PWideChar(AName), PWideChar(ADomain), PWideChar(APath)));
 end;
 
-function TSCWebView.DeleteAllCookies: TSCWebViewResult;
+function TWebView.DeleteAllCookies: TWebViewResult;
 begin
   if not CanUseExtension(Result) then
   begin
@@ -4203,7 +4203,7 @@ begin
   Result := WV_ToResult(WV_DeleteAllCookies(FWebView));
 end;
 
-function TSCWebView.DeleteCookiesForUri(const AUri: string; const AOnDone: TSCWebViewIntProc): TSCWebViewResult;
+function TWebView.DeleteCookiesForUri(const AUri: string; const AOnDone: TWebViewIntProc): TWebViewResult;
 begin
   if not CanUseExtension(Result) then
   begin
@@ -4220,7 +4220,7 @@ begin
   end;
 end;
 
-function TSCWebView.GetCookies(const AUri: string; const AOnDone: TSCWebViewCookiesProc): TSCWebViewResult;
+function TWebView.GetCookies(const AUri: string; const AOnDone: TWebViewCookiesProc): TWebViewResult;
 begin
   if not Assigned(AOnDone) then
   begin
@@ -4241,8 +4241,8 @@ begin
   end;
 end;
 
-function TSCWebView.ClearBrowsingData(AKinds: TSCWebViewBrowsingDataKinds; const AOnDone: TSCWebViewIntProc;
-  AStartUnix: Double; AEndUnix: Double): TSCWebViewResult;
+function TWebView.ClearBrowsingData(AKinds: TWebViewBrowsingDataKinds; const AOnDone: TWebViewIntProc;
+  AStartUnix: Double; AEndUnix: Double): TWebViewResult;
 begin
   if not CanUseExtension(Result) then
   begin
@@ -4251,7 +4251,7 @@ begin
 
   var LBits := 0;
 
-  for var LKind := Low(TSCWebViewBrowsingDataKind) to High(TSCWebViewBrowsingDataKind) do
+  for var LKind := Low(TWebViewBrowsingDataKind) to High(TWebViewBrowsingDataKind) do
   begin
     if LKind in AKinds then
     begin
@@ -4268,7 +4268,7 @@ begin
   end;
 end;
 
-function TSCWebView.GetRasterizationScale(out AScale: Double): TSCWebViewResult;
+function TWebView.GetRasterizationScale(out AScale: Double): TWebViewResult;
 begin
   AScale := 0;
 
@@ -4280,7 +4280,7 @@ begin
   Result := WV_ToResult(WV_GetRasterizationScale(FWebView, AScale));
 end;
 
-function TSCWebView.SetRasterizationScale(AScale: Double): TSCWebViewResult;
+function TWebView.SetRasterizationScale(AScale: Double): TWebViewResult;
 begin
   if not CanUseExtension(Result) then
   begin
@@ -4290,7 +4290,7 @@ begin
   Result := WV_ToResult(WV_SetRasterizationScale(FWebView, AScale));
 end;
 
-function TSCWebView.SetDetectMonitorScaleChanges(ADetect: Boolean): TSCWebViewResult;
+function TWebView.SetDetectMonitorScaleChanges(ADetect: Boolean): TWebViewResult;
 begin
   if not CanUseExtension(Result) then
   begin
@@ -4300,7 +4300,7 @@ begin
   Result := WV_ToResult(WV_SetShouldDetectMonitorScaleChanges(FWebView, Ord(ADetect)));
 end;
 
-function TSCWebView.SyncRasterizationScale: TSCWebViewResult;
+function TWebView.SyncRasterizationScale: TWebViewResult;
 begin
   if not CanUseExtension(Result) then
   begin
@@ -4310,7 +4310,7 @@ begin
   Result := WV_ToResult(WV_SyncRasterizationScale(FWebView));
 end;
 
-function TSCWebView.TrySuspend(const AOnDone: TSCWebViewIntProc): TSCWebViewResult;
+function TWebView.TrySuspend(const AOnDone: TWebViewIntProc): TWebViewResult;
 begin
   if not CanUseExtension(Result) then
   begin
@@ -4326,7 +4326,7 @@ begin
   end;
 end;
 
-function TSCWebView.Resume: TSCWebViewResult;
+function TWebView.Resume: TWebViewResult;
 begin
   if not CanUseExtension(Result) then
   begin
@@ -4336,7 +4336,7 @@ begin
   Result := WV_ToResult(WV_Resume(FWebView));
 end;
 
-function TSCWebView.SetMemoryUsageTargetLevel(ALevel: TSCWebViewMemoryLevel): TSCWebViewResult;
+function TWebView.SetMemoryUsageTargetLevel(ALevel: TWebViewMemoryLevel): TWebViewResult;
 begin
   if not CanUseExtension(Result) then
   begin
@@ -4346,12 +4346,12 @@ begin
   Result := WV_ToResult(WV_SetMemoryUsageTargetLevel(FWebView, Ord(ALevel)));
 end;
 
-function TSCWebView.GetURL: string;
+function TWebView.GetURL: string;
 begin
   Result := FUrl;
 end;
 
-function TSCWebView.CanGoBack: Boolean;
+function TWebView.CanGoBack: Boolean;
 begin
   if (FWebView <> nil) and FReady then
   begin
@@ -4363,7 +4363,7 @@ begin
   end;
 end;
 
-function TSCWebView.CanGoForward: Boolean;
+function TWebView.CanGoForward: Boolean;
 begin
   if (FWebView <> nil) and FReady then
   begin
@@ -4375,7 +4375,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.ExecuteScript(const AScript: string);
+procedure TWebView.ExecuteScript(const AScript: string);
 begin
   if (FWebView <> nil) and FReady then
   begin
@@ -4383,7 +4383,7 @@ begin
   end;
 end;
 
-function TSCWebView.PrintToPdf(const AFileName: string; ALandscape: Boolean;
+function TWebView.PrintToPdf(const AFileName: string; ALandscape: Boolean;
   AScale: Double): Boolean;
 begin
   Result := False;
@@ -4416,7 +4416,7 @@ begin
     Exit;
   end;
 
-  var LSelf := TSCWebView(AUserData);
+  var LSelf := TWebView(AUserData);
 
   if csDestroying in LSelf.ComponentState then
   begin
@@ -4432,7 +4432,7 @@ end;
 { 델파이 레코드를 네이티브 레코드로 옮긴다. 주의: 문자열은 <b>부르는 쪽의 지역 변수</b>에 잡아
   두어야 한다 — <c>PWideChar</c> 만 넘기면 임시 문자열이 호출 전에 사라질 수 있다.
   그래서 out 인자로 함께 돌려준다. }
-procedure FillPrintSettings(const ASrc: TSCWebViewPrintSettings; out ADst: TWVPrintSettings;
+procedure FillPrintSettings(const ASrc: TWebViewPrintSettings; out ADst: TWVPrintSettings;
   out AHeader, AFooter, APrinter: string);
 begin
   AHeader := ASrc.HeaderTitle;
@@ -4480,9 +4480,9 @@ begin
   end;
 end;
 
-class function TSCWebViewPrintSettings.Default: TSCWebViewPrintSettings;
+class function TWebViewPrintSettings.Default: TWebViewPrintSettings;
 begin
-  Result := System.Default(TSCWebViewPrintSettings);
+  Result := System.Default(TWebViewPrintSettings);
   Result.Scale := 1.0;
 
   { 주의: <b>배경은 켜고 시작한다</b> — 끄면 코드 블록 바탕색과 표 머리글 음영이 통째로 사라지고,
@@ -4496,8 +4496,8 @@ begin
   Result.MarginRight := -1;
 end;
 
-function TSCWebView.PrintToPdfAsync(const AFileName: string;
-  const ASettings: TSCWebViewPrintSettings): Boolean;
+function TWebView.PrintToPdfAsync(const AFileName: string;
+  const ASettings: TWebViewPrintSettings): Boolean;
 begin
   Result := False;
 
@@ -4517,7 +4517,7 @@ begin
     WV_PrintDoneCB, Pointer(Self)) = 1;
 end;
 
-function TSCWebView.Print(const ASettings: TSCWebViewPrintSettings;
+function TWebView.Print(const ASettings: TWebViewPrintSettings;
   AShowDialog: Boolean): Boolean;
 begin
   Result := False;
@@ -4544,7 +4544,7 @@ begin
   Result := WV_Print(FWebView, @LNative, LDialog, WV_PrintDoneCB, Pointer(Self)) = 1;
 end;
 
-function TSCWebView.ExecuteScriptSync(const AScript: string; out AResult: string;
+function TWebView.ExecuteScriptSync(const AScript: string; out AResult: string;
   ATimeoutMs: Cardinal): Boolean;
 const
   // 짧은 조회 전용 — 본문처럼 긴 값은 이 길이에서 잘린다(XML doc 참조).
@@ -4612,7 +4612,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.GoBack;
+procedure TWebView.GoBack;
 begin
   if (FWebView <> nil) and FReady then
   begin
@@ -4620,7 +4620,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.GoForward;
+procedure TWebView.GoForward;
 begin
   if (FWebView <> nil) and FReady then
   begin
@@ -4628,7 +4628,7 @@ begin
   end;
 end;
 
-class function TSCWebView.IsRuntimeInstalled: Boolean;
+class function TWebView.IsRuntimeInstalled: Boolean;
 begin
   try
     // 주의: 판 번호가 다른 DLL 은 「없는 것」과 같이 다룬다 — 인자가 바뀐 생성 함수를 부르면 스택이 틀어진다.
@@ -4641,7 +4641,7 @@ begin
   end;
 end;
 
-class procedure TSCWebView.PreInitialize(const AUserDataFolder: string);
+class procedure TWebView.PreInitialize(const AUserDataFolder: string);
 begin
   var LFolder := AUserDataFolder;
 
@@ -4662,7 +4662,7 @@ begin
   end;
 end;
 
-class procedure TSCWebView.Prewarm(ACount: Integer; const AUserDataFolder: string);
+class procedure TWebView.Prewarm(ACount: Integer; const AUserDataFolder: string);
 begin
   var LFolder := AUserDataFolder;
 
@@ -4680,7 +4680,7 @@ begin
   end;
 end;
 
-class function TSCWebView.SetWebSecurityEnabled(AEnabled: Boolean): Boolean;
+class function TWebView.SetWebSecurityEnabled(AEnabled: Boolean): Boolean;
 begin
   try
     Result := WV_SetWebSecurityEnabled(Ord(AEnabled)) <> 0;
@@ -4694,7 +4694,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.SetSetting(ASetting: TSCWebViewSetting; AEnabled: Boolean);
+procedure TWebView.SetSetting(ASetting: TWebViewSetting; AEnabled: Boolean);
 begin
   Include(FSettingsAssigned, ASetting);
 
@@ -4714,7 +4714,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.SetDefaultBackgroundColor(const AValue: TColor);
+procedure TWebView.SetDefaultBackgroundColor(const AValue: TColor);
 begin
   if FDefaultBackgroundColor = AValue then
   begin
@@ -4732,7 +4732,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.Navigate(const AUrl: string);
+procedure TWebView.Navigate(const AUrl: string);
 begin
   FUrl := AUrl;
 
@@ -4750,7 +4750,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TWebView.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 둥근 모서리 바깥을 부모색으로 먼저 덮는다 — 안 덮으면 네 귀퉁이에 직전 내용이 남는다
     (스타일이 Radius 를 주지 않으면 각진 사각이라 아무 일도 없다). }
@@ -4764,7 +4764,7 @@ begin
     「여기가 웹뷰 자리」를 알리려는 것이다. 런타임에 그리면 평소에는 WebView2 의 자식 창이
     그 위를 덮어 보이지 않다가,
     <b>웹뷰가 태어나지 못한 바로 그때</b> — 사용자가 무엇이 잘못됐는지 가장 알고 싶은
-    그때 — 흰 판 가운데에 <c>TSCWebView</c> 와 내부 주소로 드러난다.
+    그때 — 흰 판 가운데에 <c>TWebView</c> 와 내부 주소로 드러난다.
 
     주의: 클래스 이름은 사용자의 말이 아니고, 내부 주소는
       보여 줄 것이 아니다. 게다가 「오류」라는 말이 없어 <b>고장인지조차 알 수 없다</b>.
@@ -4782,13 +4782,13 @@ begin
     begin
       var LMid := LCR.CenterPoint.Y;
       D2D.DrawTextRect(Rect(LCR.Left, LCR.Top, LCR.Right, LMid),
-        'TSCWebView', taCenter, Theme('text.secondary'));
+        'TWebView', taCenter, Theme('text.secondary'));
       D2D.DrawTextRect(Rect(LCR.Left, LMid, LCR.Right, LCR.Bottom),
         FUrl, taCenter, Theme('text.secondary'));
     end
     else
     begin
-      D2D.DrawTextRect(LCR, 'TSCWebView', taCenter, Theme('text.secondary'));
+      D2D.DrawTextRect(LCR, 'TWebView', taCenter, Theme('text.secondary'));
     end;
   end;
 
@@ -4798,7 +4798,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.SetPageColorScheme(AValue: TSCWebViewColorScheme);
+procedure TWebView.SetPageColorScheme(AValue: TWebViewColorScheme);
 begin
   if FPageColorScheme = AValue then
   begin
@@ -4809,7 +4809,7 @@ begin
   ApplyPageTheme;
 end;
 
-procedure TSCWebView.SetPageTheme(AValue: Boolean);
+procedure TWebView.SetPageTheme(AValue: Boolean);
 begin
   if FPageTheme = AValue then
   begin
@@ -4820,7 +4820,7 @@ begin
   ApplyPageTheme;
 end;
 
-procedure TSCWebView.SetPageThemeCss(const AValue: string);
+procedure TWebView.SetPageThemeCss(const AValue: string);
 begin
   if SameStr(FPageThemeCss, AValue) then
   begin
@@ -4831,7 +4831,7 @@ begin
   ApplyPageTheme;
 end;
 
-procedure TSCWebView.SetPageThemeScript(const AValue: string);
+procedure TWebView.SetPageThemeScript(const AValue: string);
 begin
   if SameStr(FPageThemeScript, AValue) then
   begin
@@ -4842,7 +4842,7 @@ begin
   ApplyPageTheme;
 end;
 
-procedure TSCWebView.SetShowBorder(AValue: Boolean);
+procedure TWebView.SetShowBorder(AValue: Boolean);
 begin
   if FShowBorder = AValue then
   begin
@@ -4853,7 +4853,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCWebView.Reload;
+procedure TWebView.Reload;
 begin
   if (FWebView <> nil) and FReady then
   begin
@@ -4861,7 +4861,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.SetArchiveMemory(const AData: TBytes; const APassword: string);
+procedure TWebView.SetArchiveMemory(const AData: TBytes; const APassword: string);
 begin
   if FReady and (FWebView <> nil) then
   begin
@@ -4884,7 +4884,7 @@ begin
   FHasPendingArchive := True;
 end;
 
-procedure TSCWebView.Resize;
+procedure TWebView.Resize;
 begin
   inherited;
 
@@ -4894,7 +4894,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.SetURL(const AValue: string);
+procedure TWebView.SetURL(const AValue: string);
 begin
   if FUrl = AValue then
   begin
@@ -4904,7 +4904,7 @@ begin
   Navigate(AValue);
 end;
 
-procedure TSCWebView.SetUserDataFolder(const AValue: string);
+procedure TWebView.SetUserDataFolder(const AValue: string);
 begin
   FUserDataFolder := AValue;
 end;
@@ -4924,7 +4924,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.InstallHostDropTarget;
+procedure TWebView.InstallHostDropTarget;
 begin
   if not FAcceptHostFileDrop or not HandleAllocated then
   begin
@@ -4937,7 +4937,7 @@ begin
 
   if not Assigned(FDropTarget) then
   begin
-    FDropTarget := TSCWebViewDropTarget.Create(Self);
+    FDropTarget := TWebViewDropTarget.Create(Self);
   end;
 
   var LTarget := FDropTarget as IDropTarget;
@@ -4952,7 +4952,7 @@ begin
     end);
 end;
 
-procedure TSCWebView.RemoveHostDropTarget;
+procedure TWebView.RemoveHostDropTarget;
 begin
   if HandleAllocated then
   begin
@@ -4967,12 +4967,12 @@ begin
     그때 이 컨트롤은 이미 사라졌을 수 있다. }
   if Assigned(FDropTarget) then
   begin
-    TSCWebViewDropTarget(FDropTarget as TObject).Detach;
+    TWebViewDropTarget(FDropTarget as TObject).Detach;
     FDropTarget := nil;
   end;
 end;
 
-procedure TSCWebView.DoExternalFileDrop(const AFiles: TArray<string>);
+procedure TWebView.DoExternalFileDrop(const AFiles: TArray<string>);
 begin
   if Assigned(FOnExternalFileDrop) then
   begin
@@ -4980,7 +4980,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.SetAcceptHostFileDrop(AValue: Boolean);
+procedure TWebView.SetAcceptHostFileDrop(AValue: Boolean);
 begin
   if FAcceptHostFileDrop = AValue then
   begin
@@ -4999,7 +4999,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.SetAllowExternalDrop(AValue: Boolean);begin
+procedure TWebView.SetAllowExternalDrop(AValue: Boolean);begin
   if FAllowExternalDrop = AValue then
   begin
     Exit;
@@ -5014,7 +5014,7 @@ procedure TSCWebView.SetAllowExternalDrop(AValue: Boolean);begin
   end;
 end;
 
-procedure TSCWebView.SetZoomFactor(const AValue: Double);
+procedure TWebView.SetZoomFactor(const AValue: Double);
 begin
   if FZoomFactor = AValue then
   begin
@@ -5029,7 +5029,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.Stop;
+procedure TWebView.Stop;
 begin
   if (FWebView <> nil) and FReady then
   begin
@@ -5037,12 +5037,12 @@ begin
   end;
 end;
 
-function TSCWebView.UIARole: TSCUIARole;
+function TWebView.UIARole: TSCUIARole;
 begin
   Result := urDocument;
 end;
 
-function TSCWebView.UIAName: string;
+function TWebView.UIAName: string;
 begin
   Result := FUrl;
   if Result = '' then
@@ -5055,105 +5055,105 @@ begin
   end;
 end;
 
-function TSCWebView.UIAValue: string;
+function TWebView.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCWebView.UIAPatterns: TSCUIAPatterns;
+function TWebView.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCWebView.UIAEnabled: Boolean;
+function TWebView.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCWebView.UIAInvoke;
+procedure TWebView.UIAInvoke;
 begin
   // Invoke 패턴 미지원(no-op).
 end;
 
-function TSCWebView.UIAToggleState: TSCUIAToggle;
+function TWebView.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCWebView.UIAToggle;
+procedure TWebView.UIAToggle;
 begin
   // Toggle 패턴 미지원(no-op).
 end;
 
-function TSCWebView.UIAReadOnly: Boolean;
+function TWebView.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCWebView.UIASetValue(const AValue: string);
+procedure TWebView.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원(no-op).
 end;
 
-function TSCWebView.UIAElements: TSCUIAElements;
+function TWebView.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCWebView.UIAElementInvoke(const AId: Integer);
+procedure TWebView.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음(WebView2 자체 UIA 트리 사용).
 end;
 
-procedure TSCWebView.UIAElementSelect(const AId: Integer);
+procedure TWebView.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCWebView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TWebView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCWebView.UIASelected: Boolean;
+function TWebView.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCWebView.UIASelectSelf;
+procedure TWebView.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCWebView.UIAElementToggle(const AId: Integer);
+procedure TWebView.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCWebView.UIARange: TSCUIARange;
+function TWebView.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCWebView.UIARangeSetValue(const AValue: Double);
+procedure TWebView.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCWebView.UIAExpanded: Boolean;
+function TWebView.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCWebView.UIAExpandSelf(const AExpand: Boolean);
+procedure TWebView.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCWebView (ISCNavigateTarget·ISCViewTarget)'}
-function TSCWebView.CanNavigate(ACommand: TSCNavigateCommand): Boolean;
+{$REGION 'TWebView (ISCNavigateTarget·ISCViewTarget)'}
+function TWebView.CanNavigate(ACommand: TNavigateCommand): Boolean;
 begin
   case ACommand of
     nvBack:
@@ -5165,7 +5165,7 @@ begin
   end;
 end;
 
-procedure TSCWebView.ExecuteNavigate(ACommand: TSCNavigateCommand);
+procedure TWebView.ExecuteNavigate(ACommand: TNavigateCommand);
 begin
   case ACommand of
     nvBack:
@@ -5175,12 +5175,12 @@ begin
   end;
 end;
 
-function TSCWebView.CanView(ACommand: TSCViewCommand): Boolean;
+function TWebView.CanView(ACommand: TViewCommand): Boolean;
 begin
   Result := ACommand = vwRefresh;
 end;
 
-procedure TSCWebView.ExecuteView(ACommand: TSCViewCommand);
+procedure TWebView.ExecuteView(ACommand: TViewCommand);
 begin
   if ACommand = vwRefresh then
   begin

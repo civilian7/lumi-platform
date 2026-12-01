@@ -1,4 +1,4 @@
-program PilotDemo10;
+﻿program PilotDemo10;
 
 { Port pilot P10: SC's theme follows the platform's style sheets
   (fpc\SCPlatformTheme). Light / dark, the accent, the application's own
@@ -52,7 +52,7 @@ begin
   var Form := TForm.Create(Application);
   Form.Caption := 'SC theme follows the platform';
   Form.SetBounds(100, 100, 420, 220);
-  var Bevel := TSCBevel.Create(Form);
+  var Bevel := TBevel.Create(Form);
   Bevel.Parent := Form;
   Bevel.SetBounds(16, 16, 380, 120);
   var Button := TButton.Create(Form);
@@ -65,19 +65,19 @@ begin
 
   var Counter := TCounter.Create;
   var Observer: IThemeObserver := Counter;
-  TSCThemeManager.Instance.RegisterObserver(Observer);
+  TThemeManager.Instance.RegisterObserver(Observer);
 
   SetColorScheme(csDark);
-  Check(TSCThemeManager.Instance.IsDark and (Theme('bg') = PlatformColor('--window')) and
+  Check(TThemeManager.Instance.IsDark and (Theme('bg') = PlatformColor('--window')) and
     (Theme('text') = PlatformColor('--text')) and (Theme('panel.bg') = PlatformColor('--face')),
     'dark: SC is dark, bg / text / panel.bg are the platform''s',
-    Format('dark=%s bg=%s/%s text=%s/%s', [BoolToStr(TSCThemeManager.Instance.IsDark, True), Hex(Theme('bg')),
+    Format('dark=%s bg=%s/%s text=%s/%s', [BoolToStr(TThemeManager.Instance.IsDark, True), Hex(Theme('bg')),
       Hex(PlatformColor('--window')), Hex(Theme('text')), Hex(PlatformColor('--text'))]));
   Check((Counter.Count >= 1) and (Counter.Count <= 2), 'dark: one switch, not one notification per token',
     IntToStr(Counter.Count) + ' notifications');
 
   SetColorScheme(csLight);
-  Check(not TSCThemeManager.Instance.IsDark and (Theme('bg') = PlatformColor('--window')) and (Theme('bg') = TColor($FFFFFF)),
+  Check(not TThemeManager.Instance.IsDark and (Theme('bg') = PlatformColor('--window')) and (Theme('bg') = TColor($FFFFFF)),
     'light: back to light', Hex(Theme('bg')));
 
   Counter.Count := 0;
@@ -97,17 +97,17 @@ begin
     platform's variables and light-dark() resolved, again when the scheme changes }
   SetColorScheme(csLight);
   SetAppStyleText(':root { --chip: light-dark(#eeeeee, #111111); --accent: #c42b1c; }' + LineEnding +
-    'SCBevel { background-color: var(--chip); }' + LineEnding +
-    'SCBevel.hot:hover { border-color: color-mix(in srgb, var(--accent) 50%, black); }' + LineEnding, 'pilot.css');
-  var LightBg := TSCStyleManager.Instance.Resolve(TSCBevel, '', ssNormal).Bg;
-  var HotBorder := TSCStyleManager.Instance.Resolve(TSCBevel, 'hot', SCStyle.ssHover).BorderColor;
+    'Bevel { background-color: var(--chip); }' + LineEnding +
+    'Bevel.hot:hover { border-color: color-mix(in srgb, var(--accent) 50%, black); }' + LineEnding, 'pilot.css');
+  var LightBg := TStyleManager.Instance.Resolve(TBevel, '', ssNormal).Bg;
+  var HotBorder := TStyleManager.Instance.Resolve(TBevel, 'hot', SCStyle.ssHover).BorderColor;
   SetColorScheme(csDark);
-  var DarkBg := TSCStyleManager.Instance.Resolve(TSCBevel, '', ssNormal).Bg;
+  var DarkBg := TStyleManager.Instance.Resolve(TBevel, '', ssNormal).Bg;
   Check((LightBg = TColor($EEEEEE)) and (DarkBg = TColor($111111)), 'SC rules in app CSS: light-dark() per scheme',
     Hex(LightBg) + ' ' + Hex(DarkBg));
   Check(HotBorder = TColor($0E1662), 'SC rules in app CSS: class, state, color-mix of a variable', Hex(HotBorder));
 
-  TSCThemeManager.Instance.UnregisterObserver(Observer);
+  TThemeManager.Instance.UnregisterObserver(Observer);
   SetColorScheme(csDark);
   if ParamCount >= 1 then
   begin

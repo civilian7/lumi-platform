@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   D2D 기반 범용 트리뷰. TSCScrollControl 상속, 가변 높이 노드.
+///   D2D 기반 범용 트리뷰. TScrollControl 상속, 가변 높이 노드.
 /// </summary>
 unit SCTreeView;
 
@@ -25,9 +25,9 @@ uses
   SCButtons,
   SCDirect2D,
   SCEdit,        { TSCEdit — 노드 이름 인플레이스 편집기(AllowNodeEdit) }
-  SCGlyphs,      { TSCExpandGlyphKind — ExpandGlyphKind 프로퍼티 타입 }
+  SCGlyphs,      { TExpandGlyphKind — ExpandGlyphKind 프로퍼티 타입 }
   SCImageList,
-  SCCanvas,      { TSCCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
+  SCCanvas,      { TCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
   SCPrint,       { ISCPrintable — 인쇄 계약 }
   SCScrollControl,
   SCSearchBox,
@@ -46,22 +46,22 @@ resourcestring
 
 type
   /// <summary>트리뷰 직렬화·구조 조작 오류.</summary>
-  ESCTreeViewError = class(Exception);
+  ETreeViewError = class(Exception);
 
-  TSCTreeNode = class;
-  TSCCustomTreeView = class;
+  TTreeNode = class;
+  TCustomTreeView = class;
 
-  TSCTreeNodes = class;
+  TTreeNodes = class;
 
   /// <summary>
   ///   범용 트리 노드. 서브클래스에서 도메인별 필드를 추가합니다.
   /// </summary>
-  TSCTreeNode = class(TCollectionItem)
+  TTreeNode = class(TCollectionItem)
   private
     FBadge: string;
     FBold: Boolean;
     FChecked: Boolean;
-    FChildren: TSCTreeNodes;
+    FChildren: TTreeNodes;
     FData: TObject;
     FExpanded: Boolean;
     FHint: string;
@@ -78,12 +78,12 @@ type
     FTextWidth: Integer;
     FTextWidthStamp: Cardinal;
     function  GetChecked: Boolean;
-    function  GetCheckState: TSCCheckGlyphState;
+    function  GetCheckState: TCheckGlyphState;
     function  GetDepth: Integer;
-    function  GetParent: TSCTreeNode;
+    function  GetParent: TTreeNode;
     procedure SetBadge(const AValue: string);
     procedure SetChecked(AValue: Boolean);
-    procedure SetChildren(AValue: TSCTreeNodes);
+    procedure SetChildren(AValue: TTreeNodes);
     procedure SetExpanded(AValue: Boolean);
     procedure SetBold(AValue: Boolean);
     procedure SetIconName(const AValue: string);
@@ -92,7 +92,7 @@ type
     procedure SetText(const AValue: string);
     /// <summary>이 노드를 담고 있는 트리 컨트롤(컬렉션 주인을 거슬러 올라가 찾는다). 아직 어디에도
     ///   붙지 않았으면 nil.</summary>
-    function  TreeView: TSCCustomTreeView;
+    function  TreeView: TCustomTreeView;
   protected
     function  GetDisplayName: string; override;
   public
@@ -103,12 +103,12 @@ type
     /// <param name="AText">본문 텍스트.</param>
     /// <param name="ASubText">부가 텍스트(선택).</param>
     /// <returns>추가된 자식 노드.</returns>
-    function AddChild(const AText: string; const ASubText: string = ''): TSCTreeNode; virtual;
+    function AddChild(const AText: string; const ASubText: string = ''): TTreeNode; virtual;
     /// <summary>
     ///   자기 자신의 저장된 체크 상태를 자손 전체에 다시 도장 찍는다.
     /// </summary>
     /// <remarks>
-    ///   주의: 자식을 <b>나중에</b> 채우는 트리(<see cref="TSCShellTreeView"/> 처럼 펼칠 때 비로소
+    ///   주의: 자식을 <b>나중에</b> 채우는 트리(<see cref="TShellTreeView"/> 처럼 펼칠 때 비로소
     ///   자식이 생기는 경우)를 위한 것이다. <see cref="Checked"/> 세터는 <b>그 시점에 존재하는</b>
     ///   자손에만 전파하므로, 뒤늦게 추가된 자식은 부모가 체크돼 있어도 체크되지 않은 채 나온다.
     ///   자식을 채운 직후 이것을 부르면 맞춰진다.
@@ -122,7 +122,7 @@ type
     ///   자식이 없으면 <see cref="Checked"/> 그대로, 자식이 있으면 전부 체크=<c>cgsChecked</c>,
     ///   하나도 없으면 <c>cgsUnchecked</c>, 섞여 있으면 <c>cgsIndeterminate</c>.
     /// </summary>
-    property CheckState: TSCCheckGlyphState read GetCheckState;
+    property CheckState: TCheckGlyphState read GetCheckState;
 
     /// <summary>
     ///   호출측이 붙이는 사용자 객체. <see cref="OwnsData"/> 가 True 면 노드가 해제합니다.
@@ -140,13 +140,13 @@ type
     /// <summary>True 면 노드가 사라질 때 <see cref="Data"/> 도 함께 해제합니다.</summary>
     property OwnsData: Boolean read FOwnsData write FOwnsData;
     /// <summary>부모 노드. 루트 노드면 <c>nil</c>.</summary>
-    property Parent: TSCTreeNode read GetParent;
+    property Parent: TTreeNode read GetParent;
     /// <summary>
-    ///   다중 선택(<see cref="TSCCustomTreeView.MultiSelect"/>)에서 이 노드가 선택돼 있는지.
+    ///   다중 선택(<see cref="TCustomTreeView.MultiSelect"/>)에서 이 노드가 선택돼 있는지.
     /// </summary>
     /// <remarks>
     ///   주의: <c>MultiSelect</c> 가 <b>False</b> 면 이 값은 쓰이지 않는다 — 그때의 선택은
-    ///   <see cref="TSCCustomTreeView.SelectedIndex"/> 하나뿐이다. 모드마다 진실원본이 하나여야
+    ///   <see cref="TCustomTreeView.SelectedIndex"/> 하나뿐이다. 모드마다 진실원본이 하나여야
     ///   둘이 어긋나지 않는다.
     ///   <para>선택은 화면 상태라 <c>.dfm</c> 에 저장하지 않는다(published 아님).</para>
     /// </remarks>
@@ -158,7 +158,7 @@ type
     /// <remarks>주의: 글자는 배지 왼쪽까지만 쓴다 — 긴 이름이 배지 밑으로 들어가지 않게 말줄임이 먼저 온다.</remarks>
     property Badge: string read FBadge write SetBadge;
     /// <summary>
-    ///   체크박스 상태. <see cref="TSCCustomTreeView.ShowCheckBoxes"/> 가 True 일 때 표시된다.
+    ///   체크박스 상태. <see cref="TCustomTreeView.ShowCheckBoxes"/> 가 True 일 때 표시된다.
     /// </summary>
     /// <remarks>
     ///   주의: <b>쓰면 자손 전체에 전파되고, 읽으면 자손을 집계한다.</b> 자식이 있는 노드에서
@@ -175,7 +175,7 @@ type
     ///   <c>Bold</c> 는 <b>데이터의 상태</b>를 나타냅니다.</remarks>
     property Bold: Boolean read FBold write SetBold default False;
     /// <summary>자식 노드. 폼 디자이너에서 단계별로 편집할 수 있습니다.</summary>
-    property Children: TSCTreeNodes read FChildren write SetChildren;
+    property Children: TTreeNodes read FChildren write SetChildren;
     /// <summary>자식을 펼쳐 보일지. 자식이 없으면 아무 뜻도 없습니다.</summary>
     property Expanded: Boolean read FExpanded write SetExpanded default False;
     /// <summary>
@@ -193,7 +193,7 @@ type
     property Hint: string read FHint write FHint;
     /// <summary>노드 아이콘의 SVG 레지스트리 이름. <c>ImageIndex</c> 가 유효하면 그쪽이 우선합니다.</summary>
     property IconName: string read FIconName write SetIconName;
-    /// <summary>TSCTreeView.Images 의 아이콘 인덱스. -1(기본)이면 IconName 을 쓴다.</summary>
+    /// <summary>TTreeView.Images 의 아이콘 인덱스. -1(기본)이면 IconName 을 쓴다.</summary>
     property ImageIndex: Integer read FImageIndex write SetImageIndex default -1;
     /// <summary>본문 오른쪽(또는 아래)에 흐리게 붙는 부가 텍스트.</summary>
     property SubText: string read FSubText write SetSubText;
@@ -202,9 +202,9 @@ type
   end;
 
   /// <summary>
-  ///   <see cref="TSCTreeNode"/> 의 컬렉션. 폼 디자이너에서 트리를 만들고 편집할 수 있습니다.
+  ///   <see cref="TTreeNode"/> 의 컬렉션. 폼 디자이너에서 트리를 만들고 편집할 수 있습니다.
   /// </summary>
-  TSCTreeNodes = class(TSCOwnedCollection)
+  TTreeNodes = class(TSCOwnedCollection)
   private
     { 마지막 Update 뒤로 노드가 빠진 적이 있는가 — 자식 컬렉션은 그때만 표시 목록을 다시 만든다. }
     FRemovedSinceUpdate: Boolean;
@@ -220,33 +220,33 @@ type
     type
       TEnumerator = record
       private
-        FCollection: TSCTreeNodes;
+        FCollection: TTreeNodes;
         FIndex: Integer;
-        function  GetCurrent: TSCTreeNode;
+        function  GetCurrent: TTreeNode;
       public
         function  MoveNext: Boolean;
         /// <summary>현재 노드.</summary>
-        property Current: TSCTreeNode read GetCurrent;
+        property Current: TTreeNode read GetCurrent;
       end;
   private
-    function  GetItem(AIndex: Integer): TSCTreeNode;
-    procedure SetItem(AIndex: Integer; AValue: TSCTreeNode);
+    function  GetItem(AIndex: Integer): TTreeNode;
+    procedure SetItem(AIndex: Integer; AValue: TTreeNode);
   public
     constructor Create(AOwner: TPersistent);
     /// <summary>빈 노드를 추가합니다.</summary>
-    function  Add: TSCTreeNode; overload;
+    function  Add: TTreeNode; overload;
     /// <summary>본문·부가 텍스트를 지정해 노드를 추가합니다.</summary>
-    function  Add(const AText: string; const ASubText: string = ''): TSCTreeNode; overload;
+    function  Add(const AText: string; const ASubText: string = ''): TTreeNode; overload;
     /// <summary>for-in 순회를 지원합니다.</summary>
     function  GetEnumerator: TEnumerator;
     /// <summary>노드의 위치를 돌려줍니다. 이 컬렉션에 없으면 -1.</summary>
-    function  IndexOf(ANode: TSCTreeNode): Integer;
+    function  IndexOf(ANode: TTreeNode): Integer;
     /// <summary>인덱스로 노드에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCTreeNode read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TTreeNode read GetItem write SetItem; default;
   end;
 
-  TSCTreeNodeEvent = procedure(ANode: TSCTreeNode) of object;
-  TSCTreeNodeContextMenuEvent = procedure(ANode: TSCTreeNode; AX, AY: Integer) of object;
+  TTreeNodeEvent = procedure(ANode: TTreeNode) of object;
+  TTreeNodeContextMenuEvent = procedure(ANode: TTreeNode; AX, AY: Integer) of object;
   /// <summary>
   ///   끌어 옮기기를 <b>실행하기 전에</b> 받아 줄지 묻는 이벤트.
   /// </summary>
@@ -258,14 +258,14 @@ type
   ///   주의: <b>옮겨진 뒤 되돌리지 말고 여기서 막으십시오</b> — 사후에 트리를 다시 만들면
   ///   한 프레임 동안 잘못된 배치가 화면에 보입니다.
   /// </remarks>
-  TSCTreeNodeCanDropEvent = procedure(ADragNode, ANewParent: TSCTreeNode;
+  TTreeNodeCanDropEvent = procedure(ADragNode, ANewParent: TTreeNode;
     AIndex: Integer; var AAllow: Boolean) of object;
-  TSCTreeSearchEvent = procedure(Sender: TObject; const AText: string) of object;
+  TTreeSearchEvent = procedure(Sender: TObject; const AText: string) of object;
 
   /// <summary>
   ///   D2D 범용 트리뷰 베이스. 노드 관리, 선택/호버, 키보드, 인라인 필터, D2D 페인트.
   /// </summary>
-  TSCCustomTreeView = class(TSCScrollControl, ISCAccessible, ISCPrintable, ISCEditTarget, ISCViewTarget)
+  TCustomTreeView = class(TScrollControl, ISCAccessible, ISCPrintable, ISCEditTarget, ISCViewTarget)
   private
     FAnimateCollapse: Boolean;      // 노드 펼침/접힘 시 reveal 애니메이션 사용 여부(기본 True)
     FAnimBlockH: Integer;           // 애니 대상 자식 블록의 전체 높이(콘텐츠 좌표, device px)
@@ -273,19 +273,19 @@ type
     FAnimContentWidth: Integer;     // 애니 시작 시점의 콘텐츠 폭(device px, UpdateAnimContentSize 기준값)
     FAnimExpandedContentH: Integer; // 애니 시작 시점의 "확장" 콘텐츠 전체 높이(콘텐츠 높이 트윈 기준값)
     FAnimExpanding: Boolean;        // True=펼침(progress 0→1), False=접힘(progress 1→0)
-    FAnimNode: TSCTreeNode;         // 현재 애니메이션 중인 노드(비소유 참조). nil=애니 없음
+    FAnimNode: TTreeNode;         // 현재 애니메이션 중인 노드(비소유 참조). nil=애니 없음
     FAnimProgress: Single;          // 자식 블록 reveal 진행률(0=완전 접힘, 1=완전 펼침)
     FAllowDragReorder: Boolean;     // 드래그로 노드 순서를 바꿀 수 있는지(기본 False)
     FAllowNodeEdit: Boolean;        // F2 로 노드 이름을 고칠 수 있는지(기본 False)
-    FEditNode: TSCTreeNode;         // 이름 편집 중인 노드(비소유 참조). nil=편집 아님
+    FEditNode: TTreeNode;         // 이름 편집 중인 노드(비소유 참조). nil=편집 아님
     FNodeEditor: TSCEdit;           // 이름 편집기. 처음 편집할 때 만든다(안 쓰면 만들지 않는다)
-    FDragNode: TSCTreeNode;
+    FDragNode: TTreeNode;
     FDragStartY: Integer;
     FDropTargetIndex: Integer;
-    FOnNodeCanDrop: TSCTreeNodeCanDropEvent;
-    FOnNodeMoved: TSCTreeNodeEvent;
-    FExpandBtn: TSCImageButton;
-    FExpandGlyphKind: TSCExpandGlyphKind;
+    FOnNodeCanDrop: TTreeNodeCanDropEvent;
+    FOnNodeMoved: TTreeNodeEvent;
+    FExpandBtn: TImageButton;
+    FExpandGlyphKind: TExpandGlyphKind;
     /// <summary>노드 아무 자리나 눌러도 펼침이 뒤집히는가(<see cref="ToggleOnNodeClick"/>).</summary>
     FToggleOnNodeClick: Boolean;
     /// <summary>토글을 본문 색으로 그리는가(<see cref="ExpandGlyphStrong"/>).</summary>
@@ -293,8 +293,8 @@ type
     FExpandGlyphSize: Integer;      // 확장/축소 토글 한 변(96DPI 논리 px). 0=TV_TOGGLE_SIZE
     FExpandGlyphGap: Integer;       // 토글 우측 ~ 아이콘 시작 간격(96DPI 논리 px). 0=TV_TOGGLE_GAP
     FFilterText: string;
-    FFilteredNodes: TList<TSCTreeNode>;
-    FFlatNodes: TList<TSCTreeNode>;
+    FFilteredNodes: TList<TTreeNode>;
+    FFlatNodes: TList<TTreeNode>;
     { RebuildFlatFromCollection 재진입 방지 — 목록을 다시 만드는 도중에 컬렉션이
       다시 Changed 를 내면(상태글·필터) 끝없이 돈다. }
     FFlatRebuilding: Boolean;
@@ -310,14 +310,14 @@ type
     FHeaderHeight: Integer;
     FDefaultLeafIcon: string;
     FHoverIndex: Integer;
-    FImagesLink: TSCImageListLink;
+    FImagesLink: TImageListLink;
     FIsDragging: Boolean;
     FMultiSelect: Boolean;
     FNodeIndent: Integer;
     FNodeHeight: Integer;
-    FRootNodes: TSCTreeNodes;
+    FRootNodes: TTreeNodes;
     FScrollBarOverlay: Boolean;
-    FSearchBox: TSCSearchBox;
+    FSearchBox: TSearchBox;
     FSelAnchor: Integer;            // Shift+클릭/Shift+방향키 범위 선택의 기준 행(-1=없음)
     FSelectedIndex: Integer;
     FShowCheckBoxes: Boolean;
@@ -345,13 +345,13 @@ type
     FPaintLineMask: TArray<UInt64>;      // 비트 k = 조상 레벨 k 자리에 세로선을 이어야 함
     FPaintLineSiblingAfter: TArray<Boolean>;  // 같은 부모 아래 뒤따르는 형제가 있는가(└ 인지 ├ 인지)
 
-    FOnCheckClick: TSCTreeNodeEvent;
-    FOnNodeContextMenu: TSCTreeNodeContextMenuEvent;
-    FOnNodeDblClick: TSCTreeNodeEvent;
-    FOnNodeDelete: TSCTreeNodeEvent;
-    FOnNodeEdited: TSCTreeNodeEvent;
-    FOnNodeSelected: TSCTreeNodeEvent;
-    FOnSearch: TSCTreeSearchEvent;
+    FOnCheckClick: TTreeNodeEvent;
+    FOnNodeContextMenu: TTreeNodeContextMenuEvent;
+    FOnNodeDblClick: TTreeNodeEvent;
+    FOnNodeDelete: TTreeNodeEvent;
+    FOnNodeEdited: TTreeNodeEvent;
+    FOnNodeSelected: TTreeNodeEvent;
+    FOnSearch: TTreeSearchEvent;
     FOnSelectionChange: TNotifyEvent;
     procedure SetDefaultLeafIcon(const AValue: string);
     function  IsDefaultLeafIconStored: Boolean;
@@ -364,7 +364,7 @@ type
     procedure SetNodeIndent(AValue: Integer);
     procedure SetNodeHeight(AValue: Integer);
 
-    procedure BuildFlatListRecursive(ANode: TSCTreeNode);
+    procedure BuildFlatListRecursive(ANode: TTreeNode);
     { 커서 밑 노드의 <c>Hint</c> 를 툴팁으로 낸다. 노드에 힌트가 없으면 <b>처리하지 않고</b>
       inherited 로 넘겨 컨트롤 자신의 <c>Hint</c> 가 그대로 뜨게 둔다. }
     procedure CMHintShow(var AMsg: TCMHintShow); message CM_HINTSHOW;
@@ -386,7 +386,7 @@ type
     procedure NodeEditorKeyDown(Sender: TObject; var AKey: Word; AShift: TShiftState);
     ///   없을 수 있어 첫 토글(<see cref="CanAnimateCollapse"/> 확인 이후) 시점에 지연 생성한다.</summary>
     /// <summary>진행 중인 reveal 애니메이션이 있으면 즉시 최종 상태로 확정한다 — 접힘 애니라면
-    ///   <see cref="TSCTreeNode.Expanded"/>:=False 까지 반영하고, <see cref="BuildFlatList"/> 로 정확한
+    ///   <see cref="TTreeNode.Expanded"/>:=False 까지 반영하고, <see cref="BuildFlatList"/> 로 정확한
     ///   표시 목록·콘텐츠 크기를 맞춘다. <see cref="StartCollapseAnim"/> 의 OnDone(애니 자연 완료)과
     ///   <see cref="KeyDown"/> 진입부(키 입력으로 인한 조기 확정) 양쪽에서 공유한다. 애니가 없으면
     ///   아무 동작도 하지 않는다.</summary>
@@ -394,12 +394,12 @@ type
     function  GetImages: TSCImageList;
     procedure RecalcHeaderLayout;
     procedure SetAnimateCollapse(const AValue: Boolean);
-    procedure SetExpandGlyphKind(AValue: TSCExpandGlyphKind);
+    procedure SetExpandGlyphKind(AValue: TExpandGlyphKind);
     procedure SetExpandGlyphSize(AValue: Integer);
     procedure SetExpandGlyphGap(AValue: Integer);
     procedure SetImages(AValue: TSCImageList);
     procedure SetMultiSelect(AValue: Boolean);
-    procedure SetRootNodes(AValue: TSCTreeNodes);
+    procedure SetRootNodes(AValue: TTreeNodes);
     procedure SetSelectedIndex(AValue: Integer);
     procedure SetShowCheckBoxes(AValue: Boolean);
     procedure SetShowExpandCollapse(AValue: Boolean);
@@ -415,21 +415,21 @@ type
     /// <param name="ANode">애니메이션 대상 노드.</param>
     /// <param name="AIndex"><see cref="GetDisplayNodes"/> 상의 <paramref name="ANode"/> 행 인덱스.</param>
     /// <param name="AExpanding">True=펼침(progress 0→1), False=접힘(progress 1→0).</param>
-    procedure StartCollapseAnim(ANode: TSCTreeNode; AIndex: Integer; AExpanding: Boolean);
+    procedure StartCollapseAnim(ANode: TTreeNode; AIndex: Integer; AExpanding: Boolean);
     /// <summary>진행 중인 reveal 애니가 있으면 콜백 없이 안전하게 정지한다. 외부 트리거(필터·DPI
     ///   변경·Clear 등)로 <see cref="FAnimNode"/> 가 가리키던 노드/배치가 무효화될 수 있는 지점마다
     ///   호출해 애니 중 dangling 참조·어긋난 좌표를 방지한다.</summary>
     procedure StopAnimIfActive;
     /// <summary>노드의 펼침/접힘 상태를 토글한다. <see cref="CanAnimateCollapse"/> 이면 자식 블록
     ///   reveal 애니메이션(<see cref="StartCollapseAnim"/>)으로, 아니면 즉시 BuildFlatList 로 전환한다.
-    ///   펼침은 <see cref="TSCTreeNode.Expanded"/> 를 즉시 True 로 반영(+<see cref="DoNodeExpand"/> 즉시
+    ///   펼침은 <see cref="TTreeNode.Expanded"/> 를 즉시 True 로 반영(+<see cref="DoNodeExpand"/> 즉시
     ///   발생), 접힘은 애니 완료(OnDone) 시점에 False 로 확정한다.</summary>
     /// <param name="ANode">토글할 노드(<see cref="IsExpandable"/>=True).</param>
     /// <param name="AIndex"><see cref="GetDisplayNodes"/> 상의 <paramref name="ANode"/> 행 인덱스(호출
     ///   시점 기준 — 토글 전 노드보다 앞선 행은 바뀌지 않으므로 펼침 BuildFlatList 이후에도 유효하다).</param>
-    procedure ToggleNodeExpand(ANode: TSCTreeNode; AIndex: Integer);
+    procedure ToggleNodeExpand(ANode: TTreeNode; AIndex: Integer);
     /// <summary>애니 진행 중(<see cref="FAnimNode"/>&lt;&gt;nil) 콘텐츠 전체 높이를 현재
-    ///   <see cref="FAnimProgress"/> 로 트윈해 <see cref="TSCScrollControl.SetContentSize"/> 에
+    ///   <see cref="FAnimProgress"/> 로 트윈해 <see cref="TScrollControl.SetContentSize"/> 에
     ///   반영한다 — 스크롤바가 자식 블록이 드러나는 만큼만 늘어나도록 맞춘다.</summary>
     procedure UpdateAnimContentSize;
     procedure WMChar(var AMessage: TWMChar); message WM_CHAR;
@@ -459,14 +459,14 @@ type
     /// <returns>토글이 있는 노드면 True.</returns>
     /// <remarks>주의: <c>PaintNode</c> 와 <b>같은 식</b>으로 잰다 — 두 벌이 되면 그린 자리와 누르는
     ///   자리가 언젠가 갈린다. 가로 스크롤도 함께 반영한다.</remarks>
-    function ExpandGlyphBand(ANode: TSCTreeNode; out ALeft, ARight: Integer): Boolean;
+    function ExpandGlyphBand(ANode: TTreeNode; out ALeft, ARight: Integer): Boolean;
     procedure BuildFlatList; virtual;
     /// <summary>노드 컬렉션의 <b>구조</b>가 바뀌었을 때 표시 목록을 다시 만들고 그린다.</summary>
     /// <remarks>
     ///   주의: <c>InvalidateTree</c> 만으로는 <b>모자란다</b>. 그것은 <c>FFlatNodes</c> 를 <b>걷기만</b>
     ///   하는데, 노드가 지워졌으면 그 목록에 <b>해제된 노드 포인터</b>가 남아 있다 —
     ///   <c>UpdateContentHeight → CalcContentWidth → HasChildren</c> 이 죽은 노드를 읽는다.
-    ///   <c>TSCTreeNode.Destroy</c> 가 <c>FreeAndNil(FChildren)</c> 로 필드를 <b>먼저 nil</b> 로
+    ///   <c>TTreeNode.Destroy</c> 가 <c>FreeAndNil(FChildren)</c> 로 필드를 <b>먼저 nil</b> 로
     ///   만들기 때문에, 메모리가 아직 덮이지 않았으면 <c>nil.Count</c> 가 되어
     ///   <c>TCollection.GetCount</c> 에서 AV 가 난다.
     ///   <para><c>FFilteredNodes</c> 쪽의 같은 문제는 <see cref="BuildFlatList"/> 의 주석 참조.</para>
@@ -480,8 +480,8 @@ type
     ///   뒤로 훑어 조상 마스크를 만든다(둘 다 O(n)). 깊이 64 이상은 마스크 밖이라 선을 접는다.
     /// </remarks>
     /// <param name="ANodes">현재 표시 목록(<see cref="GetDisplayNodes"/>).</param>
-    procedure BuildTreeLineFlags(ANodes: TList<TSCTreeNode>);
-    function CalcContentWidth(ANodes: TList<TSCTreeNode>): Integer; virtual;
+    procedure BuildTreeLineFlags(ANodes: TList<TTreeNode>);
+    function CalcContentWidth(ANodes: TList<TTreeNode>): Integer; virtual;
     /// <summary>한 행 안에서 체크박스 글리프가 차지하는 사각형. <see cref="ShowCheckBoxes"/> 가
     ///   False 면 빈 사각형을 돌려준다.</summary>
     /// <remarks>주의: 렌더(<see cref="PaintNode"/>)와 히트테스트(<see cref="MouseDown"/>)가 <b>같은</b>
@@ -489,7 +489,7 @@ type
     /// <param name="ANode">대상 노드(들여쓰기 깊이를 읽는다).</param>
     /// <param name="AY">행의 상단 Y(클라이언트 좌표).</param>
     /// <param name="AH">행 높이.</param>
-    function CheckBoxRect(ANode: TSCTreeNode; AY, AH: Integer): TRect;
+    function CheckBoxRect(ANode: TTreeNode; AY, AH: Integer): TRect;
     /// <summary>체크박스 + 그 뒤 간격이 차지하는 가로 폭(0 = 체크박스 없음). 렌더와 폭 계산이 공유한다.</summary>
     function CheckBoxSpace: Integer;
     /// <summary>표시 목록 <paramref name="AIndex"/> 행이 차지하는 사각형(클라이언트 좌표).</summary>
@@ -500,7 +500,7 @@ type
     /// </summary>
     /// <remarks>주의: <see cref="PaintNode"/> 의 LX 계산과 <b>같은 규칙</b>이어야 한다 —
     ///   어긋나면 이름 편집기가 글자와 다른 자리에 뜬다.</remarks>
-    function NodeTextLeft(ANode: TSCTreeNode): Integer;
+    function NodeTextLeft(ANode: TTreeNode): Integer;
     procedure ClearFilter; virtual;
     procedure DoFilterChanged; virtual;
     /// <summary>현재 <c>FilterText</c> 로 표시 목록(<c>FFilteredNodes</c>)을 다시 만든다.</summary>
@@ -513,12 +513,12 @@ type
     procedure ApplyFilter;
     /// <summary>사용자가 체크박스를 눌러 상태가 바뀐 뒤 발생 — <see cref="OnCheckClick"/> 를 낸다.
     ///   코드로 <c>Node.Checked</c> 를 바꾼 경우에는 발생하지 않는다.</summary>
-    procedure DoCheckClick(ANode: TSCTreeNode); virtual;
-    procedure DoNodeClick(ANode: TSCTreeNode); virtual;
-    procedure DoNodeCollapse(ANode: TSCTreeNode); virtual;
-    procedure DoNodeContextMenu(ANode: TSCTreeNode; AX, AY: Integer); virtual;
-    procedure DoNodeDblClick(ANode: TSCTreeNode); virtual;
-    procedure DoNodeDelete(ANode: TSCTreeNode); virtual;
+    procedure DoCheckClick(ANode: TTreeNode); virtual;
+    procedure DoNodeClick(ANode: TTreeNode); virtual;
+    procedure DoNodeCollapse(ANode: TTreeNode); virtual;
+    procedure DoNodeContextMenu(ANode: TTreeNode; AX, AY: Integer); virtual;
+    procedure DoNodeDblClick(ANode: TTreeNode); virtual;
+    procedure DoNodeDelete(ANode: TTreeNode); virtual;
     /// <summary>
     ///   끌어 옮기기를 <b>실행하기 직전</b>에 받아 줄지 묻는다 — <see cref="OnNodeCanDrop"/> 발화.
     /// </summary>
@@ -530,26 +530,26 @@ type
     ///   주의: 자리 계산이 <b>끝난 뒤</b>에 불린다 — 그래서 "어디로 갈지"를 보고 판단할 수 있다.
     ///   화면에 놓인 자리(<c>ADropIndex</c>)가 아니라 <b>실제 부모·형제 인덱스</b>가 넘어온다.
     /// </remarks>
-    function  DoNodeCanDrop(ADragNode, ANewParent: TSCTreeNode; AIndex: Integer): Boolean; virtual;
-    procedure DoNodeDrop(ADragNode: TSCTreeNode; ADropIndex: Integer); virtual;
-    procedure DoNodeExpand(ANode: TSCTreeNode); virtual;
-    procedure DoNodeSelect(ANode: TSCTreeNode); virtual;
+    function  DoNodeCanDrop(ADragNode, ANewParent: TTreeNode; AIndex: Integer): Boolean; virtual;
+    procedure DoNodeDrop(ADragNode: TTreeNode; ADropIndex: Integer); virtual;
+    procedure DoNodeExpand(ANode: TTreeNode); virtual;
+    procedure DoNodeSelect(ANode: TTreeNode); virtual;
     /// <summary>다중 선택 집합이 바뀐 뒤 발생 — <see cref="OnSelectionChange"/> 를 낸다.</summary>
     procedure DoSelectionChange; virtual;
-    function GetDisplayNodes: TList<TSCTreeNode>;
+    function GetDisplayNodes: TList<TTreeNode>;
     function GetNodeAt(AY: Integer): Integer;
-    function GetNodeHasChildren(ANode: TSCTreeNode): Boolean; virtual;
-    function GetNodeHeight(ANode: TSCTreeNode): Integer; virtual;
-    function GetSelectedNode: TSCTreeNode;
+    function GetNodeHasChildren(ANode: TTreeNode): Boolean; virtual;
+    function GetNodeHeight(ANode: TTreeNode): Integer; virtual;
+    function GetSelectedNode: TTreeNode;
     procedure InvalidateTree; virtual;
-    function IsExpandable(ANode: TSCTreeNode): Boolean; virtual;
+    function IsExpandable(ANode: TTreeNode): Boolean; virtual;
     /// <summary>표시 목록의 한 행이 선택 상태로 그려져야 하는지.</summary>
     /// <remarks>주의: 모드마다 진실원본이 하나다 — <see cref="MultiSelect"/>=False 면
-    ///   <see cref="SelectedIndex"/>, True 면 <see cref="TSCTreeNode.Selected"/>. 둘을 섞어 읽으면
+    ///   <see cref="SelectedIndex"/>, True 면 <see cref="TTreeNode.Selected"/>. 둘을 섞어 읽으면
     ///   모드를 오갈 때 화면과 API 가 어긋난다.</remarks>
     function IsIndexSelected(AIndex: Integer): Boolean; virtual;
-    function MatchesFilter(ANode: TSCTreeNode; const AFilter: string): Boolean; virtual;
-    function NodeIconBitmap(ANode: TSCTreeNode): ID2D1Bitmap; virtual;
+    function MatchesFilter(ANode: TTreeNode; const AFilter: string): Boolean; virtual;
+    function NodeIconBitmap(ANode: TTreeNode): ID2D1Bitmap; virtual;
     /// <summary>이 노드의 글자색 — 기본은 테마가 정한 본문 색이다.</summary>
     /// <param name="ANode">그릴 노드.</param>
     /// <param name="ASelected">지금 선택된 줄인가.</param>
@@ -559,7 +559,7 @@ type
     ///   바꿀 길이 없어 <see cref="PaintNode"/> 를 통째로 다시 적게 된다(아이콘·토글·선택 배경까지
     ///   베껴야 한다). 예: 파일 트리가 다루지 못하는 확장자를 흐리게 그린다.
     ///   <para>주의: 핫패스다(노드마다 한 번) — 무거운 계산을 넣지 말고, 필요하면 결과를 캐시한다.</para></remarks>
-    function NodeTextColor(ANode: TSCTreeNode; ASelected, AHover: Boolean): TColor; virtual;
+    function NodeTextColor(ANode: TTreeNode; ASelected, AHover: Boolean): TColor; virtual;
     /// <summary>이름 편집이 <b>끝났다</b> — 확정이든 취소든 한 번 불린다.</summary>
     /// <param name="ANode">고치고 있던 노드.</param>
     /// <param name="AAccepted">확정(<c>Enter</c>·포커스 이동)이면 True, 취소(<c>Esc</c>)면 False.</param>
@@ -568,21 +568,21 @@ type
     ///   끼워 넣는 쪽에서는 그 둘이 「치우라」는 뜻이라, 이것이 없으면 만들다 만 빈 줄이 남는다.
     ///   <para>주의: <c>OnNodeEdited</c> 보다 <b>뒤에</b> 불린다 — 확정된 글자를 먼저 받아 두고
     ///   여기서 마무리하면 된다.</para></remarks>
-    procedure DoNodeEditEnd(ANode: TSCTreeNode; AAccepted: Boolean); virtual;
+    procedure DoNodeEditEnd(ANode: TTreeNode; AAccepted: Boolean); virtual;
     /// <summary>줄 오른쪽 배지 자리의 폭(디바이스 픽셀). 0 이면 배지를 그리지 않는다.</summary>
     /// <param name="AD2D">글자 폭을 잴 캔버스.</param>
     /// <param name="ANode">그릴 노드.</param>
-    /// <returns>기본은 <see cref="TSCTreeNode.Badge"/> 글자를 담는 동그란 배지의 폭.</returns>
+    /// <returns>기본은 <see cref="TTreeNode.Badge"/> 글자를 담는 동그란 배지의 폭.</returns>
     /// <remarks>주의: 배지 대신 아이콘 줄 같은 것을 그리려면 이것과 <see cref="PaintNodeBadge"/> 를 함께
     ///   재정의한다. 글자는 이 폭 앞에서 말줄임되므로 둘이 겹치지 않는다(<c>PaintNode</c> 를 통째로
     ///   다시 적으면 선택 배경·토글·아이콘까지 베껴야 한다). 핫패스다.</remarks>
-    function  NodeBadgeWidth(AD2D: TSCD2DCanvas; ANode: TSCTreeNode): Integer; virtual;
+    function  NodeBadgeWidth(AD2D: TD2DCanvas; ANode: TTreeNode): Integer; virtual;
     /// <summary>배지 자리를 그린다 — <see cref="NodeBadgeWidth"/> 가 0 보다 클 때만 불린다.</summary>
     /// <param name="ARect">배지 자리(줄의 세로 가운데, 오른쪽 끝에 붙은 사각형).</param>
     /// <param name="ATextColor">이 줄의 글자색.</param>
-    procedure PaintNodeBadge(AD2D: TSCD2DCanvas; ANode: TSCTreeNode; const ARect: TRect; ATextColor: TColor); virtual;
-    procedure PaintHeader(AD2D: TSCD2DCanvas; const ARect: TRect); virtual;
-    procedure PaintNode(AD2D: TSCD2DCanvas; ANode: TSCTreeNode; AIndex, AY, AH: Integer; ASelected, AHover: Boolean); virtual;
+    procedure PaintNodeBadge(AD2D: TD2DCanvas; ANode: TTreeNode; const ARect: TRect; ATextColor: TColor); virtual;
+    procedure PaintHeader(AD2D: TD2DCanvas; const ARect: TRect); virtual;
+    procedure PaintNode(AD2D: TD2DCanvas; ANode: TTreeNode; AIndex, AY, AH: Integer; ASelected, AHover: Boolean); virtual;
     /// <summary>한 노드의 트리 연결선(조상 세로선 + 자기 자리의 ├/└ 와 가로선)을 그린다.
     ///   <see cref="ShowTreeLines"/> 가 False 면 아무것도 그리지 않는다.</summary>
     /// <remarks>PaintNode 와 나눠 둔 이유는 파생이 PaintNode 를 override 해도 선을 그대로 쓸 수
@@ -590,9 +590,9 @@ type
     /// <param name="AIndex">표시 목록 상의 행 인덱스(<see cref="BuildTreeLineFlags"/> 결과의 키).</param>
     /// <param name="ALX">이 노드의 아이콘/텍스트 시작 X(가로 스크롤 반영 후).</param>
     /// <param name="AColor">선 색(본문 텍스트색과 같은 색을 옅게 쓴다).</param>
-    procedure PaintNodeLines(AD2D: TSCD2DCanvas; ANode: TSCTreeNode; AIndex, AY, AH, ALX: Integer;
+    procedure PaintNodeLines(AD2D: TD2DCanvas; ANode: TTreeNode; AIndex, AY, AH, ALX: Integer;
       AColor: TColor); virtual;
-    procedure PaintStatusBar(AD2D: TSCD2DCanvas; const ARect: TRect); virtual;
+    procedure PaintStatusBar(AD2D: TD2DCanvas; const ARect: TRect); virtual;
     function ScrollViewportRect: TRect; override;
     /// <summary>바는 늘 가장자리에 붙는다 — 뷰포트를 좁히는 것과 바를 어디에 그리는지는 별개다.</summary>
     function ScrollBarBoundsRect: TRect; override;
@@ -601,7 +601,7 @@ type
     procedure SelectRange(AFrom, ATo: Integer);
     /// <summary>사용자 조작으로 한 노드의 체크를 뒤집는다 — 자손 전파 후
     ///   <see cref="DoCheckClick"/> 을 발생시키고 다시 그린다.</summary>
-    procedure ToggleNodeCheck(ANode: TSCTreeNode); virtual;
+    procedure ToggleNodeCheck(ANode: TTreeNode); virtual;
     /// <summary>마우스/키보드 조작 한 번을 선택 집합에 반영한다(Ctrl=토글, Shift=범위, 없으면 단일).
     ///   <see cref="MultiSelect"/> 가 False 면 단일 선택으로 처리한다.</summary>
     /// <param name="AIndex">조작 대상 행.</param>
@@ -615,7 +615,7 @@ type
     procedure DblClick; override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     { 주의: <b>방향키는 <u>선택</u>을 옮긴다 — 스크롤이 아니다.</b> 이것을 재정의하지 않으면
-      조상(<c>TSCScrollControl.KeyDown</c>)이 화살표를 <b>스크롤로 먹어</b>, 바로 위
+      조상(<c>TScrollControl.KeyDown</c>)이 화살표를 <b>스크롤로 먹어</b>, 바로 위
       <c>KeyDown</c> 의 <c>VK_UP</c>·<c>VK_DOWN</c> 처리가 <b>한 번도 돌지 않는다</b> —
       항목은 그대로인데 화면만 위아래로 밀린다. }
     function  ArrowKeysMoveSelection: Boolean; override;
@@ -646,7 +646,7 @@ type
     ///   주의: 기본값이 False(opt-in)다 — 꺼져 있으면 드래그 표시만 되고 노드는 움직이지 않는다.
     /// </remarks>
     property AllowDragReorder: Boolean read FAllowDragReorder write FAllowDragReorder default False;
-    { 베이스(TSCScrollControl)가 들고 있는 빈 목록 안내를 디자이너에 노출한다.
+    { 베이스(TScrollControl)가 들고 있는 빈 목록 안내를 디자이너에 노출한다.
       주의: 빈 트리도 목록·표와 똑같이 "고장난 것처럼" 보인다. }
     property EmptyText;
     /// <summary>
@@ -659,7 +659,7 @@ type
     ///   그 노드가 화면에서 사라졌는데 편집기만 떠 있으면 엉뚱한 자리에 글자를 쓰게 된다.</para>
     /// </remarks>
     property AllowNodeEdit: Boolean read FAllowNodeEdit write FAllowNodeEdit default False;
-    property DragNode: TSCTreeNode read FDragNode;
+    property DragNode: TTreeNode read FDragNode;
     property DropTargetIndex: Integer read FDropTargetIndex;
     /// <summary>
     ///   끌어 옮기기를 <b>실행하기 전에</b> 발생한다 — <c>AAllow := False</c> 로 거부할 수 있다.
@@ -672,13 +672,13 @@ type
     ///   낸 것이다.</para>
     ///   <para>거부하면 <see cref="OnNodeMoved"/> 도 발생하지 않는다 — 아무 일도 없었던 것과 같다.</para>
     /// </remarks>
-    property OnNodeCanDrop: TSCTreeNodeCanDropEvent read FOnNodeCanDrop write FOnNodeCanDrop;
+    property OnNodeCanDrop: TTreeNodeCanDropEvent read FOnNodeCanDrop write FOnNodeCanDrop;
     /// <summary>드래그로 노드가 실제로 옮겨진 뒤 발생한다.</summary>
-    property OnNodeMoved: TSCTreeNodeEvent read FOnNodeMoved write FOnNodeMoved;
+    property OnNodeMoved: TTreeNodeEvent read FOnNodeMoved write FOnNodeMoved;
     procedure SetFilterText(const AValue: string);
     property FilterText: string read FFilterText write SetFilterText;
-    property FilteredNodes: TList<TSCTreeNode> read FFilteredNodes;
-    property FlatNodes: TList<TSCTreeNode> read FFlatNodes;
+    property FilteredNodes: TList<TTreeNode> read FFilteredNodes;
+    property FlatNodes: TList<TTreeNode> read FFlatNodes;
 
     { ISCPrintable — 펼쳐진 노드를 들여쓴 목록으로 인쇄한다. }
     /// <summary>
@@ -688,11 +688,11 @@ type
     /// <returns>총 페이지 수. 펼쳐진 노드가 없으면 0.</returns>
     /// <remarks>주의: <b>화면에 펼쳐진 것만</b> 인쇄합니다 — 접힌 가지는 나오지 않습니다.
     ///   전부 인쇄하려면 <c>ExpandAll</c> 을 먼저 부르십시오.</remarks>
-    function  PreparePrint(const APage: TSCPrintPageInfo): Integer;
+    function  PreparePrint(const APage: TPrintPageInfo): Integer;
     /// <summary>계산된 배치로 한 페이지를 캔버스에 그립니다(<c>ISCPrintable</c>).</summary>
     /// <param name="ACanvas">그릴 캔버스.</param>
     /// <param name="APage">그릴 페이지 정보.</param>
-    procedure PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+    procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
     /// <summary>아이콘을 따로 주지 않은 <b>잎 노드</b>에 그릴 기본 아이콘의 이름(기본 <c>'file'</c>).</summary>
     /// <remarks>
     ///   주의: <b>빈 문자열이면 아무것도 그리지 않는다</b> — 아이콘 자리도 함께 사라져 글자가
@@ -722,15 +722,15 @@ type
     ///   펼치기/접기 토글의 모양. 기본 <c>egkRoundRectSign</c>(모서리가 둥근 사각 안에
     ///   [+]/[−] — 전통적 트리 스타일)이다. <c>egkCircleChevron</c> 을 주면 다른 컨트롤(SCNavView/
     ///   SCTreeList 등)과 같은 원형 chevron 으로, <c>egkDefault</c> 를 주면 전역 설정
-    ///   (<see cref="TSCGlyphs.DefaultExpandGlyph"/>)을 따른다.
+    ///   (<see cref="TGlyphs.DefaultExpandGlyph"/>)을 따른다.
     /// </summary>
     /// <remarks>
-    ///   주의: 렌더는 <see cref="TSCGlyphs.DrawExpand"/>(글리프 SSOT)에 그대로 위임한다 — 새
+    ///   주의: 렌더는 <see cref="TGlyphs.DrawExpand"/>(글리프 SSOT)에 그대로 위임한다 — 새
     ///   드로잉 코드를 만들지 않는다. 다른 컨트롤은 여전히 <c>DrawExpandToggle</c>
     ///   래퍼(egkDefault 고정)를 쓰므로 이 기본값 변경은 <b>SCTreeView 에만</b> 적용되고
     ///   SCNavView/SCTreeList/SCContentPanel 에는 번지지 않는다.
     /// </remarks>
-    property ExpandGlyphKind: TSCExpandGlyphKind read FExpandGlyphKind write SetExpandGlyphKind default egkRoundRectSign;
+    property ExpandGlyphKind: TExpandGlyphKind read FExpandGlyphKind write SetExpandGlyphKind default egkRoundRectSign;
     /// <summary>
     ///   펼치기/접기 토글 한 변의 크기(96DPI 논리 px). 0(기본)이면 컨트롤 기본값을 씁니다.
     ///   현재 DPI 배율은 렌더 시점에 자동으로 적용되므로 여기에는 96DPI 기준값을 넣습니다.
@@ -781,14 +781,14 @@ type
     ///   Ctrl+클릭·Shift+클릭·Shift+방향키로 <b>여러 노드</b>를 고를 수 있게 한다. 기본 False.
     /// </summary>
     /// <remarks>
-    ///   켜면 선택 집합의 진실원본이 <see cref="TSCTreeNode.Selected"/> 로 옮겨간다 —
+    ///   켜면 선택 집합의 진실원본이 <see cref="TTreeNode.Selected"/> 로 옮겨간다 —
     ///   펼침·접힘·필터로 표시 목록이 다시 만들어져도 선택이 <b>노드를 따라간다</b>.
     ///   (행 번호로 들고 있으면 노드를 펼치는 순간 엉뚱한 행이 선택된 것처럼 보인다.)
     ///   <para>끄면 그때까지의 다중 선택은 <see cref="SelectedIndex"/> 하나로 접힌다.</para>
     ///   <para>주의: 체크박스와는 무관하다 — <see cref="ShowCheckBoxes"/> 는 따로 켠다.</para>
     /// </remarks>
     property MultiSelect: Boolean read FMultiSelect write SetMultiSelect default False;
-    property RootNodes: TSCTreeNodes read FRootNodes write SetRootNodes stored IsRootNodesStored;
+    property RootNodes: TTreeNodes read FRootNodes write SetRootNodes stored IsRootNodesStored;
     /// <summary>
     ///   현재 <b>포커스</b>(커서) 행. 다중 선택에서도 방향키가 움직이는 그 행 하나를 가리킨다.
     /// </summary>
@@ -806,15 +806,15 @@ type
     /// </summary>
     /// <remarks>
     ///   체크는 선택과 <b>완전히 독립</b>이다 — 체크박스 자리를 누르면 체크만 뒤집히고 선택 행은
-    ///   그대로다. 상태는 <see cref="TSCTreeNode.Checked"/> 에 있고 부모↔자식이 연동된다
-    ///   (<see cref="TSCTreeNode.CheckState"/> 로 부분 체크가 표시된다).
+    ///   그대로다. 상태는 <see cref="TTreeNode.Checked"/> 에 있고 부모↔자식이 연동된다
+    ///   (<see cref="TTreeNode.CheckState"/> 로 부분 체크가 표시된다).
     ///   <para>켜면 Space 키가 필터 입력이 아니라 <b>체크 토글</b>로 쓰인다.</para>
     /// </remarks>
     property ShowCheckBoxes: Boolean read FShowCheckBoxes write SetShowCheckBoxes default False;
     /// <summary>폭이 모자라 말줄임으로 잘린 노드에 머물면 <b>전체 글자</b>를 툴팁으로 보입니다. 기본 True.</summary>
     /// <remarks>
     ///   주의: 다 보이는 노드에는 띄우지 않는다 — 읽히는 글자를 툴팁으로 한 번 더 보이면 잡음이다.
-    ///   노드에 <see cref="TSCTreeNode.Hint"/> 가 있으면 그것이 이긴다. 툴팁이 뜨려면 <c>ShowHint</c> 가 유효해야 한다.
+    ///   노드에 <see cref="TTreeNode.Hint"/> 가 있으면 그것이 이긴다. 툴팁이 뜨려면 <c>ShowHint</c> 가 유효해야 한다.
     /// </remarks>
     property ShowTruncatedHints: Boolean read FShowTruncatedHints write FShowTruncatedHints default True;
     property ShowExpandCollapse: Boolean read FShowExpandCollapse write SetShowExpandCollapse default True;
@@ -836,7 +836,7 @@ type
     ///   주의: <b>기본이 False 인 까닭</b>: 겹쳐 그리면 긴 노드 이름과
     ///   선택 배경이 바 <b>밑으로</b> 들어가 끝이 가려진다. False 면 바가 자기 폭만큼 자리를
     ///   차지하고 노드 영역이 그만큼 좁아진다. 넘치지 않아 바가 없을 때는 좁히지 않는다.
-    ///   <para><c>TSCListBox.ScrollBarOverlay</c> 와 같은 이름·같은 뜻이다(그쪽 기본은 True).</para>
+    ///   <para><c>TListBox.ScrollBarOverlay</c> 와 같은 이름·같은 뜻이다(그쪽 기본은 True).</para>
     ///   <para>자리를 차지하면(False) 내용이 넘치는 동안 바가 <b>늘</b> 보이고, 겹치면(True)
     ///   가리키거나 포커스가 있을 때만 보인다 — 이 값을 바꾸면 자동 숨김도 함께 바뀐다.</para>
     /// </remarks>
@@ -845,7 +845,7 @@ type
     ///   계층을 잇는 연결선(조상 세로선 + 노드로 갈라지는 가로선)을 그릴지. 기본 False.
     /// </summary>
     /// <remarks>
-    ///   <see cref="TSCTreeList.ShowTreeLines"/> 와 이름·기본값이 같지만 모양은 다릅니다 —
+    ///   <see cref="TTreeList.ShowTreeLines"/> 와 이름·기본값이 같지만 모양은 다릅니다 —
     ///   이쪽은 전통적인 ├/└ 가지까지 그립니다.
     /// </remarks>
     property ShowTreeLines: Boolean read FShowTreeLines write SetShowTreeLines default False;
@@ -857,22 +857,22 @@ type
 
     /// <summary>사용자가 체크박스를 눌러 상태가 바뀌었을 때 발생(대상 노드가 인자).
     ///   코드로 <c>Checked</c> 를 바꾼 경우에는 발생하지 않는다.</summary>
-    property OnCheckClick: TSCTreeNodeEvent read FOnCheckClick write FOnCheckClick;
-    property OnNodeContextMenu: TSCTreeNodeContextMenuEvent read FOnNodeContextMenu write FOnNodeContextMenu;
-    property OnNodeDblClick: TSCTreeNodeEvent read FOnNodeDblClick write FOnNodeDblClick;
+    property OnCheckClick: TTreeNodeEvent read FOnCheckClick write FOnCheckClick;
+    property OnNodeContextMenu: TTreeNodeContextMenuEvent read FOnNodeContextMenu write FOnNodeContextMenu;
+    property OnNodeDblClick: TTreeNodeEvent read FOnNodeDblClick write FOnNodeDblClick;
     /// <summary>노드에서 Delete 키를 눌렀을 때 발생(선택 노드가 인자).</summary>
-    property OnNodeDelete: TSCTreeNodeEvent read FOnNodeDelete write FOnNodeDelete;
+    property OnNodeDelete: TTreeNodeEvent read FOnNodeDelete write FOnNodeDelete;
     /// <summary>노드 이름이 인플레이스 편집으로 <b>실제로 바뀐 뒤</b> 발생(취소·무변경이면 발생하지 않음).</summary>
-    property OnNodeEdited: TSCTreeNodeEvent read FOnNodeEdited write FOnNodeEdited;
+    property OnNodeEdited: TTreeNodeEvent read FOnNodeEdited write FOnNodeEdited;
     /// <summary>사용자 조작(마우스/키보드)으로 선택 노드가 바뀌었을 때 발생(새 선택 노드가 인자, nil 가능).</summary>
-    property OnNodeSelected: TSCTreeNodeEvent read FOnNodeSelected write FOnNodeSelected;
-    property OnSearch: TSCTreeSearchEvent read FOnSearch write FOnSearch;
+    property OnNodeSelected: TTreeNodeEvent read FOnNodeSelected write FOnNodeSelected;
+    property OnSearch: TTreeSearchEvent read FOnSearch write FOnSearch;
     /// <summary>다중 선택 집합이 사용자 조작으로 바뀌었을 때 발생.
     ///   <see cref="MultiSelect"/> 가 False 면 발생하지 않는다(그때는 <see cref="OnNodeSelected"/>).</summary>
     property OnSelectionChange: TNotifyEvent read FOnSelectionChange write FOnSelectionChange;
 
     // ISCAccessible — UIA 계층 트리(FragmentRoot + 노드 프래그먼트) 노출. base 로 리프트하여
-    // TSCShellTreeView 등 파생 컨트롤도 별도 구현 없이 트리(urTree)로 노출된다(파생은 필요 시 override).
+    // TShellTreeView 등 파생 컨트롤도 별도 구현 없이 트리(urTree)로 노출된다(파생은 필요 시 override).
     // 가시(펼쳐진 조상) 노드를 플랫 스냅샷으로 내보내되 Level/ParentId 로 계층을 표현한다.
     function  UIARole: TSCUIARole; virtual;
     function  UIAName: string; virtual;
@@ -911,7 +911,7 @@ type
     /// <param name="AText">노드 텍스트.</param>
     /// <param name="ASubText">보조 텍스트(선택).</param>
     /// <returns>추가된 노드.</returns>
-    function  AddNode(const AText: string; const ASubText: string = ''): TSCTreeNode;
+    function  AddNode(const AText: string; const ASubText: string = ''): TTreeNode;
     /// <summary>트리 전체의 체크를 켜거나 끕니다.</summary>
     /// <param name="AValue">True=모두 체크, False=모두 해제.</param>
     /// <remarks><see cref="OnCheckClick"/> 는 발생하지 않습니다(사용자 조작이 아니므로).</remarks>
@@ -926,7 +926,7 @@ type
     ///   <c>HasChildren</c> 으로 거르십시오.
     ///   <para>펼쳐지지 않아 화면에 없는 노드도 포함합니다(체크는 표시 여부와 무관).</para>
     /// </remarks>
-    function  CheckedNodes: TArray<TSCTreeNode>;
+    function  CheckedNodes: TArray<TTreeNode>;
     /// <summary>모든 노드를 제거하고 선택·호버·필터 상태를 초기화한다.</summary>
     procedure Clear;
     /// <summary>다중 선택을 모두 해제합니다(포커스 행은 그대로 둡니다).</summary>
@@ -936,7 +936,7 @@ type
     /// </summary>
     /// <param name="ANode">고칠 노드. nil 이거나 지금 화면 목록에 없으면 아무 동작도 하지 않습니다.</param>
     /// <remarks><see cref="AllowNodeEdit"/> 가 False 면 아무 동작도 하지 않습니다.</remarks>
-    procedure BeginNodeEdit(ANode: TSCTreeNode);
+    procedure BeginNodeEdit(ANode: TTreeNode);
     /// <summary>
     ///   진행 중인 이름 편집을 끝냅니다. 편집 중이 아니면 아무 동작도 하지 않습니다.
     /// </summary>
@@ -971,7 +971,7 @@ type
     /// <remarks>
     ///   주의: <b>화면에 보이는 목록</b>(필터·접힘 반영)에서 찾습니다 — 접혀 있는 노드는 잡히지 않습니다.
     /// </remarks>
-    function  NodeAtPos(AX, AY: Integer): TSCTreeNode;
+    function  NodeAtPos(AX, AY: Integer): TTreeNode;
     /// <summary>모든 노드를 접습니다.</summary>
     procedure CollapseAll;
     /// <summary>
@@ -980,12 +980,12 @@ type
     /// <remarks>주의: 노드가 많으면 평탄화 목록이 그만큼 커집니다 — 수천 개 규모에서는 느립니다.</remarks>
     procedure ExpandAll;
     /// <summary>보기 명령을 할 수 있는가(ISCViewTarget).</summary>
-    function  CanView(ACommand: TSCViewCommand): Boolean;
+    function  CanView(ACommand: TViewCommand): Boolean;
     /// <summary>보기 명령을 수행한다(ISCViewTarget).</summary>
-    procedure ExecuteView(ACommand: TSCViewCommand);
+    procedure ExecuteView(ACommand: TViewCommand);
     /// <summary>모든 노드를 펼칩니다. <see cref="ExpandAll"/> 의 다른 이름입니다.</summary>
     /// <remarks>
-    ///   주의: VCL <c>TTreeView</c>·형제 <c>TSCTreeList</c> 가 <c>FullExpand</c> 라는 이름을
+    ///   주의: VCL <c>TTreeView</c>·형제 <c>TTreeList</c> 가 <c>FullExpand</c> 라는 이름을
     ///   쓴다. 같은 일을 형제마다 다른 이름으로 부르면 하나를 배워도 다른 것에 못 쓴다.
     /// </remarks>
     procedure FullExpand;
@@ -1036,11 +1036,11 @@ type
     ///   (없으면 빈 배열).</returns>
     /// <remarks>주의: <b>표시 중인</b> 노드만 돌려준다 — 고른 뒤 부모를 접으면 그 노드는 결과에서
     ///   빠졌다가 다시 펼치면 선택된 채로 돌아온다(선택 자체는 노드에 남아 있다).</remarks>
-    function  SelectedNodes: TArray<TSCTreeNode>;
+    function  SelectedNodes: TArray<TTreeNode>;
     /// <summary>지정 노드를 프로그램적으로 선택하고 화면에 보이도록 스크롤한다.
     ///   <see cref="OnNodeSelected"/> 이벤트는 발생하지 않는다(외부 상태 동기화용 — 재귀 방지).</summary>
     /// <param name="ANode">선택할 노드. nil 이거나 현재 표시 목록에 없으면 아무 동작도 하지 않는다.</param>
-    procedure SelectNode(ANode: TSCTreeNode);
+    procedure SelectNode(ANode: TTreeNode);
 
     /// <summary>
     ///   트리 구조를 JSON 문자열로 직렬화한다.
@@ -1058,7 +1058,7 @@ type
     ///   JSON 문자열에서 트리를 복원한다. <b>기존 노드는 모두 제거된다.</b>
     /// </summary>
     /// <param name="AJson">SaveToJson 이 만든 형식의 JSON.</param>
-    /// <exception cref="ESCTreeViewError">JSON 이 배열이 아니거나 파싱에 실패한 경우.</exception>
+    /// <exception cref="ETreeViewError">JSON 이 배열이 아니거나 파싱에 실패한 경우.</exception>
     procedure LoadFromJson(const AJson: string);
 
     /// <summary>트리 구조를 JSON 파일로 저장한다(UTF-8).</summary>
@@ -1067,7 +1067,7 @@ type
 
     /// <summary>JSON 파일에서 트리를 복원한다(UTF-8).</summary>
     /// <param name="AFileName">읽을 파일 경로.</param>
-    /// <exception cref="ESCTreeViewError">파일이 없거나 JSON 이 올바르지 않은 경우.</exception>
+    /// <exception cref="ETreeViewError">파일이 없거나 JSON 이 올바르지 않은 경우.</exception>
     procedure LoadFromFile(const AFileName: string);
 
     /// <summary>
@@ -1081,7 +1081,7 @@ type
     ///   주의: <b>자기 후손으로는 옮길 수 없다.</b> 허용하면 트리에서 떨어져 나온 고리가 생겨
     ///   순회가 무한 루프에 빠지고, 소유 리스트가 노드를 두 번 해제한다.
     /// </remarks>
-    function  MoveNode(ANode, ANewParent: TSCTreeNode; AIndex: Integer = -1): Boolean;
+    function  MoveNode(ANode, ANewParent: TTreeNode; AIndex: Integer = -1): Boolean;
 
     /// <summary>노드 ImageIndex 로 아이콘을 그릴 SVG 이미지 리스트.</summary>
     property Images: TSCImageList read GetImages write SetImages;
@@ -1091,7 +1091,7 @@ type
   ///   범용 트리뷰. 단순 텍스트/아이콘 노드 표시.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCTreeView = class(TSCCustomTreeView)
+  TTreeView = class(TCustomTreeView)
   public
     /// <summary>
     ///   펼침 상태를 반영해 화면에 그릴 노드 목록을 다시 만듭니다.
@@ -1100,7 +1100,7 @@ type
     procedure BuildFlatList; override;
 
     /// <summary>현재 선택된 노드(없으면 nil). 읽기 전용 객체 참조라 스트리밍하지 않습니다.</summary>
-    property SelectedNode: TSCTreeNode read GetSelectedNode;
+    property SelectedNode: TTreeNode read GetSelectedNode;
   published
     /// <summary>루트 노드. 폼 디자이너에서 트리를 단계별로 편집할 수 있습니다.</summary>
     property RootNodes;
@@ -1108,7 +1108,7 @@ type
     property Images;
     /// <summary>키보드로 노드를 옮기므로 기본으로 탭 정지점이다.</summary>
     property TabStop default True;
-    { 주의: 조상(TSCCustomTreeView)에서 protected 로 선언된 프로퍼티를 여기서 published 로
+    { 주의: 조상(TCustomTreeView)에서 protected 로 선언된 프로퍼티를 여기서 published 로
       끌어올린다. protected 는 RTTI 가 없어 <b>디자이너에서 만질 수 없고</b>, .dfm 에 적으면
       "Property does not exist" 로 폼 로드가 통째로 실패한다.
       (Align/Color/Height 등 조상이 이미 published 한 것은 재선언 없이도 스트리밍된다 —
@@ -1184,23 +1184,23 @@ const
   TV_SEL_BG_RIGHT_INSET = 2;  // DrawSelectionBg 우측 인셋 (96DPI 기준 px)
   TV_SEL_BG_BTM_INSET = 1;    // DrawSelectionBg 하단 인셋 (96DPI 기준 px)
   TV_ICON_TEXT_GAP = 4;        // 아이콘-텍스트 간격 (96DPI 기준 px)
-  TV_CHECK_SIZE = 14;          // 체크박스 한 변 (96DPI 기준 px) — TSCListBox 와 같은 크기
+  TV_CHECK_SIZE = 14;          // 체크박스 한 변 (96DPI 기준 px) — TListBox 와 같은 크기
   TV_CHECK_GAP = 4;            // 체크박스 우측 ~ 아이콘/텍스트 시작 간격 (96DPI 기준 px)
   TV_STATUS_PADDING = 6;       // 상태바 좌우 패딩 (96DPI 기준 px)
   TV_BADGE_H = 16;             // 줄 배지 높이 (96DPI 기준 px) — 글자 한 줄보다 조금 크게
   TV_BADGE_PAD = 6;            // 줄 배지 좌우 여백·글자와의 간격 (96DPI 기준 px)
 
-{$REGION 'TSCTreeNode'}
+{$REGION 'TTreeNode'}
 
-constructor TSCTreeNode.Create(ACollection: TCollection);
+constructor TTreeNode.Create(ACollection: TCollection);
 begin
   inherited;
 
-  FChildren := TSCTreeNodes.Create(Self);
+  FChildren := TTreeNodes.Create(Self);
   FImageIndex := -1;
 end;
 
-destructor TSCTreeNode.Destroy;
+destructor TTreeNode.Destroy;
 begin
   if FOwnsData then
   begin
@@ -1212,12 +1212,12 @@ begin
   inherited;
 end;
 
-function TSCTreeNode.AddChild(const AText: string; const ASubText: string): TSCTreeNode;
+function TTreeNode.AddChild(const AText: string; const ASubText: string): TTreeNode;
 begin
   Result := FChildren.Add(AText, ASubText);
 end;
 
-procedure TSCTreeNode.ApplyCheckToChildren;
+procedure TTreeNode.ApplyCheckToChildren;
 begin
   for var LChild in FChildren do
   begin
@@ -1226,7 +1226,7 @@ begin
   end;
 end;
 
-function TSCTreeNode.GetChecked: Boolean;
+function TTreeNode.GetChecked: Boolean;
 begin
   { 자식이 있으면 자손 집계가 답이다 — 자식 하나만 풀려도 부모는 체크가 아니다.
     자식이 아직 없는(지연 채움) 노드는 자기 값이 답. }
@@ -1245,7 +1245,7 @@ begin
   end;
 end;
 
-function TSCTreeNode.GetCheckState: TSCCheckGlyphState;
+function TTreeNode.GetCheckState: TCheckGlyphState;
 begin
   if FChildren.Count = 0 then
   begin
@@ -1291,7 +1291,7 @@ begin
   end;
 end;
 
-function TSCTreeNode.GetDepth: Integer;
+function TTreeNode.GetDepth: Integer;
 begin
   Result := 0;
 
@@ -1303,7 +1303,7 @@ begin
   end;
 end;
 
-function TSCTreeNode.GetDisplayName: string;
+function TTreeNode.GetDisplayName: string;
 begin
   if FText <> '' then
   begin
@@ -1315,17 +1315,17 @@ begin
   end;
 end;
 
-function TSCTreeNode.GetParent: TSCTreeNode;
+function TTreeNode.GetParent: TTreeNode;
 begin
   { 부모는 이 노드가 담긴 컬렉션의 주인이다 — 루트 목록의 주인은 트리 컨트롤이다. }
   Result := nil;
-  if Assigned(Collection) and (Collection.Owner is TSCTreeNode) then
+  if Assigned(Collection) and (Collection.Owner is TTreeNode) then
   begin
-    Result := TSCTreeNode(Collection.Owner);
+    Result := TTreeNode(Collection.Owner);
   end;
 end;
 
-procedure TSCTreeNode.SetChecked(AValue: Boolean);
+procedure TTreeNode.SetChecked(AValue: Boolean);
 begin
   { 값이 같아도 전파는 한다 — 게터가 자손 집계라, 자식만 어긋난 상태(부모 True·자식 일부 False)
     에서 True 를 다시 써 맞출 수 있어야 한다. }
@@ -1339,12 +1339,12 @@ begin
   end;
 end;
 
-procedure TSCTreeNode.SetChildren(AValue: TSCTreeNodes);
+procedure TTreeNode.SetChildren(AValue: TTreeNodes);
 begin
   FChildren.Assign(AValue);
 end;
 
-procedure TSCTreeNode.SetExpanded(AValue: Boolean);
+procedure TTreeNode.SetExpanded(AValue: Boolean);
 begin
   if FExpanded <> AValue then
   begin
@@ -1354,12 +1354,12 @@ begin
       한 항목의 값이 바뀐 것으로 알리면(<c>False</c>) 다시 그리기만 하고
       <c>FFlatNodes</c> 는 그대로라, <b>코드로 <c>Expanded := True</c> 를 해도 자식이
       나타나지 않는다</b>(마우스로 토글하는 길은 BuildFlatList 를 직접 불러 가려져 있었다).
-      TSCTreeNodes.Update 가 AItem=nil 을 「구조가 바뀜」으로 읽어 목록을 다시 만든다. }
+      TTreeNodes.Update 가 AItem=nil 을 「구조가 바뀜」으로 읽어 목록을 다시 만든다. }
     Changed(True);
   end;
 end;
 
-procedure TSCTreeNode.SetBadge(const AValue: string);
+procedure TTreeNode.SetBadge(const AValue: string);
 begin
   if FBadge <> AValue then
   begin
@@ -1368,7 +1368,7 @@ begin
   end;
 end;
 
-procedure TSCTreeNode.SetBold(AValue: Boolean);
+procedure TTreeNode.SetBold(AValue: Boolean);
 begin
   if FBold <> AValue then
   begin
@@ -1377,7 +1377,7 @@ begin
   end;
 end;
 
-procedure TSCTreeNode.SetIconName(const AValue: string);
+procedure TTreeNode.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -1386,7 +1386,7 @@ begin
   end;
 end;
 
-procedure TSCTreeNode.SetImageIndex(AValue: Integer);
+procedure TTreeNode.SetImageIndex(AValue: Integer);
 begin
   if FImageIndex <> AValue then
   begin
@@ -1395,7 +1395,7 @@ begin
   end;
 end;
 
-procedure TSCTreeNode.SetSubText(const AValue: string);
+procedure TTreeNode.SetSubText(const AValue: string);
 begin
   if FSubText <> AValue then
   begin
@@ -1404,7 +1404,7 @@ begin
   end;
 end;
 
-procedure TSCTreeNode.SetText(const AValue: string);
+procedure TTreeNode.SetText(const AValue: string);
 begin
   if FText <> AValue then
   begin
@@ -1414,7 +1414,7 @@ begin
   end;
 end;
 
-function TSCTreeNode.TreeView: TSCCustomTreeView;
+function TTreeNode.TreeView: TCustomTreeView;
 begin
   Result := nil;
 
@@ -1422,59 +1422,59 @@ begin
   while Assigned(LCollection) do
   begin
     var LOwner := LCollection.Owner;
-    if LOwner is TSCCustomTreeView then
+    if LOwner is TCustomTreeView then
     begin
-      Exit(TSCCustomTreeView(LOwner));
+      Exit(TCustomTreeView(LOwner));
     end;
 
-    if not (LOwner is TSCTreeNode) then
+    if not (LOwner is TTreeNode) then
     begin
       Exit;
     end;
 
-    LCollection := TSCTreeNode(LOwner).Collection;
+    LCollection := TTreeNode(LOwner).Collection;
   end;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCTreeNodes'}
+{$REGION 'TTreeNodes'}
 
-function TSCTreeNodes.TEnumerator.GetCurrent: TSCTreeNode;
+function TTreeNodes.TEnumerator.GetCurrent: TTreeNode;
 begin
   Result := FCollection[FIndex];
 end;
 
-function TSCTreeNodes.TEnumerator.MoveNext: Boolean;
+function TTreeNodes.TEnumerator.MoveNext: Boolean;
 begin
   Inc(FIndex);
   Result := FIndex < FCollection.Count;
 end;
 
-constructor TSCTreeNodes.Create(AOwner: TPersistent);
+constructor TTreeNodes.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCTreeNode);
+  inherited Create(AOwner, TTreeNode);
 end;
 
-function TSCTreeNodes.Add: TSCTreeNode;
+function TTreeNodes.Add: TTreeNode;
 begin
-  Result := TSCTreeNode(inherited Add);
+  Result := TTreeNode(inherited Add);
 end;
 
-function TSCTreeNodes.Add(const AText: string; const ASubText: string): TSCTreeNode;
+function TTreeNodes.Add(const AText: string; const ASubText: string): TTreeNode;
 begin
   Result := Add;
   Result.Text := AText;
   Result.SubText := ASubText;
 end;
 
-function TSCTreeNodes.GetEnumerator: TEnumerator;
+function TTreeNodes.GetEnumerator: TEnumerator;
 begin
   Result.FCollection := Self;
   Result.FIndex := -1;
 end;
 
-procedure TSCTreeNodes.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
+procedure TTreeNodes.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
 begin
   if AAction in [cnDeleting, cnExtracting] then
   begin
@@ -1484,7 +1484,7 @@ begin
   inherited;
 end;
 
-procedure TSCTreeNodes.Update(AItem: TCollectionItem);
+procedure TTreeNodes.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
@@ -1496,13 +1496,13 @@ begin
     다시 만들어야 한다 — 그러지 않으면 <c>FFlatNodes</c> 에 해제된 노드 포인터가 남는다.
     주의: 자식이 <b>늘기만</b> 한 경우는 다시 만들지 않는다 — 남는 포인터가 없고, 노드 수만 개를
       하나씩 붙일 때마다 목록 전체를 다시 만들게 된다. }
-  if LOwner is TSCTreeNode then
+  if LOwner is TTreeNode then
   begin
     if (AItem = nil) and FRemovedSinceUpdate then
     begin
       FRemovedSinceUpdate := False;
 
-      var LTree := TSCTreeNode(LOwner).TreeView;
+      var LTree := TTreeNode(LOwner).TreeView;
       if Assigned(LTree) then
       begin
         LTree.RebuildFlatFromCollection;
@@ -1514,7 +1514,7 @@ begin
 
   FRemovedSinceUpdate := False;
 
-  if LOwner is TSCCustomTreeView then
+  if LOwner is TCustomTreeView then
   begin
     { 주의: <b>구조가 바뀐 것과 값이 바뀐 것을 갈라야 한다.</b> RTL 규약상
       <c>AItem = nil</c> 이면 <b>목록 전체</b>가 바뀐 것이다(추가·삭제·Clear·EndUpdate).
@@ -1525,11 +1525,11 @@ begin
       이름 편집이 취소되고 애니가 끊긴다 — 그때는 다시 그리기만 한다. }
     if AItem = nil then
     begin
-      TSCCustomTreeView(LOwner).RebuildFlatFromCollection;
+      TCustomTreeView(LOwner).RebuildFlatFromCollection;
     end
     else
     begin
-      TSCCustomTreeView(LOwner).InvalidateTree;
+      TCustomTreeView(LOwner).InvalidateTree;
     end;
   end
   else
@@ -1539,12 +1539,12 @@ begin
   end;
 end;
 
-function TSCTreeNodes.GetItem(AIndex: Integer): TSCTreeNode;
+function TTreeNodes.GetItem(AIndex: Integer): TTreeNode;
 begin
-  Result := TSCTreeNode(inherited Items[AIndex]);
+  Result := TTreeNode(inherited Items[AIndex]);
 end;
 
-function TSCTreeNodes.IndexOf(ANode: TSCTreeNode): Integer;
+function TTreeNodes.IndexOf(ANode: TTreeNode): Integer;
 begin
   if Assigned(ANode) and (ANode.Collection = Self) then
   begin
@@ -1556,16 +1556,16 @@ begin
   end;
 end;
 
-procedure TSCTreeNodes.SetItem(AIndex: Integer; AValue: TSCTreeNode);
+procedure TTreeNodes.SetItem(AIndex: Integer; AValue: TTreeNode);
 begin
   inherited SetItem(AIndex, AValue);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCTreeNode(계속)'}
+{$REGION 'TTreeNode(계속)'}
 
-function TSCTreeNode.HasChildren: Boolean;
+function TTreeNode.HasChildren: Boolean;
 begin
   { 주의: <c>Assigned</c> 를 뺄 수 없다. <c>Destroy</c> 가 <c>FreeAndNil(FChildren)</c> 로
     필드를 <b>먼저 nil 로 만든 뒤</b> 자식 컬렉션을 해제하는데, 그 해제가 <c>Changed</c> 를
@@ -1576,9 +1576,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCustomTreeView'}
+{$REGION 'TCustomTreeView'}
 
-procedure TSCCustomTreeView.SetStatusText(const AValue: string);
+procedure TCustomTreeView.SetStatusText(const AValue: string);
 begin
   if FStatusText <> AValue then
   begin
@@ -1589,7 +1589,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.SetStatusHeight(AValue: Integer);
+procedure TCustomTreeView.SetStatusHeight(AValue: Integer);
 begin
   if FStatusHeight <> AValue then
   begin
@@ -1600,32 +1600,32 @@ begin
   end;
 end;
 
-function TSCCustomTreeView.IsDefaultLeafIconStored: Boolean;
+function TCustomTreeView.IsDefaultLeafIconStored: Boolean;
 begin
   Result := FDefaultLeafIcon <> 'file';
 end;
 
-function TSCCustomTreeView.IsHeaderHeightStored: Boolean;
+function TCustomTreeView.IsHeaderHeightStored: Boolean;
 begin
   Result := FHeaderHeight <> MulDiv(TV_DEFAULT_HEADER_HEIGHT, CurrentPPI, 96);
 end;
 
-function TSCCustomTreeView.IsNodeIndentStored: Boolean;
+function TCustomTreeView.IsNodeIndentStored: Boolean;
 begin
   Result := FNodeIndent <> MulDiv(TV_DEFAULT_INDENT, CurrentPPI, 96);
 end;
 
-function TSCCustomTreeView.IsRootNodesStored: Boolean;
+function TCustomTreeView.IsRootNodesStored: Boolean;
 begin
   Result := FRootNodes.Count > 0;
 end;
 
-function TSCCustomTreeView.IsStatusHeightStored: Boolean;
+function TCustomTreeView.IsStatusHeightStored: Boolean;
 begin
   Result := FStatusHeight <> MulDiv(TV_DEFAULT_STATUS_HEIGHT, CurrentPPI, 96);
 end;
 
-procedure TSCCustomTreeView.SetDefaultLeafIcon(const AValue: string);
+procedure TCustomTreeView.SetDefaultLeafIcon(const AValue: string);
 begin
   if FDefaultLeafIcon <> AValue then
   begin
@@ -1636,7 +1636,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.SetNodeIndent(AValue: Integer);
+procedure TCustomTreeView.SetNodeIndent(AValue: Integer);
 begin
   if FNodeIndent <> AValue then
   begin
@@ -1647,15 +1647,15 @@ begin
   end;
 end;
 
-constructor TSCCustomTreeView.Create(AOwner: TComponent);
+constructor TCustomTreeView.Create(AOwner: TComponent);
 begin
   inherited;
 
   ControlStyle := ControlStyle + [csOpaque, csAcceptsControls];
-  FImagesLink := TSCImageListLink.Create(Self);
-  FRootNodes := TSCTreeNodes.Create(Self);
-  FFlatNodes := TList<TSCTreeNode>.Create;
-  FFilteredNodes := TList<TSCTreeNode>.Create;
+  FImagesLink := TImageListLink.Create(Self);
+  FRootNodes := TTreeNodes.Create(Self);
+  FFlatNodes := TList<TTreeNode>.Create;
+  FFilteredNodes := TList<TTreeNode>.Create;
   { 레이아웃 필드: 96DPI 기본값을 현재 PPI 로 초기화 — 물리 픽셀로 보관 }
   FHeaderHeight := MulDiv(TV_DEFAULT_HEADER_HEIGHT, CurrentPPI, 96);
   FStatusHeight := MulDiv(TV_DEFAULT_STATUS_HEIGHT, CurrentPPI, 96);
@@ -1690,7 +1690,7 @@ begin
   FToggleOnNodeClick := True;
   FExpandGlyphSize := 0;      // 0 = TV_TOGGLE_SIZE(12)
   FExpandGlyphGap := 0;       // 0 = TV_TOGGLE_GAP(2)
-  FShowTreeLines := False;    // 연결선은 옵트인 — TSCTreeList 와 같은 기본값
+  FShowTreeLines := False;    // 연결선은 옵트인 — TTreeList 와 같은 기본값
   { 잎 노드의 기본 아이콘. 빈 문자열로 두면 아이콘도 그 자리도 사라진다. }
   FDefaultLeafIcon := 'file';
   ScrollBarVisible := sbvVertical;
@@ -1701,7 +1701,7 @@ begin
   Height := 250;
 end;
 
-destructor TSCCustomTreeView.Destroy;
+destructor TCustomTreeView.Destroy;
 begin
   FDragNode := nil;  // FFlatNodes 원소 약참조 — dangling 방지
 
@@ -1709,7 +1709,7 @@ begin
   // 재진입까지 방어하므로 순서 자체는 중요하지 않지만, FAnimNode 를 더 이상 참조하지 않는
   // 상태로 명시적으로 정리한다).
   { 진행 중인 애니메이션을 끊는다(엔진이 대상 파괴도 감시하지만 명시적으로). }
-  TSCAnimate.Stop(Self);
+  TAnimate.Stop(Self);
   FAnimNode := nil;
 
   FreeAndNil(FImagesLink);
@@ -1727,17 +1727,17 @@ begin
   FreeAndNil(FRootNodes);
 end;
 
-function TSCCustomTreeView.GetImages: TSCImageList;
+function TCustomTreeView.GetImages: TSCImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TSCCustomTreeView.SetImages(AValue: TSCImageList);
+procedure TCustomTreeView.SetImages(AValue: TSCImageList);
 begin
   FImagesLink.Images := AValue;
 end;
 
-procedure TSCCustomTreeView.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TCustomTreeView.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
   if Assigned(FImagesLink) then
@@ -1748,7 +1748,7 @@ end;
 
 { ---- Flat List ---- }
 
-procedure TSCCustomTreeView.SetRootNodes(AValue: TSCTreeNodes);
+procedure TCustomTreeView.SetRootNodes(AValue: TTreeNodes);
 begin
   FRootNodes.Assign(AValue);
   BuildFlatList;
@@ -1756,7 +1756,7 @@ begin
   InvalidateTree;
 end;
 
-procedure TSCCustomTreeView.RebuildFlatFromCollection;
+procedure TCustomTreeView.RebuildFlatFromCollection;
 begin
   if (csDestroying in ComponentState) or FFlatRebuilding or (FFlatRebuildLock > 0) then
   begin
@@ -1777,7 +1777,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.BuildFlatList;
+procedure TCustomTreeView.BuildFlatList;
 begin
   // 외부 트리거(ExpandAll/CollapseAll/필터/키보드 등)로 진행 중이던 reveal 애니가 무효화될 수
   // 있다(FAnimNode 가 가리키던 노드의 배치가 옛 상태를 가리킴). 안전하게 정지(콜백 없음)하고
@@ -1806,26 +1806,26 @@ end;
 
 { ---- Expand/Collapse Animation ---- }
 
-function TSCCustomTreeView.CanAnimateCollapse: Boolean;
+function TCustomTreeView.CanAnimateCollapse: Boolean;
 begin
   // AnimateCollapse=False, 로딩 중(DFM 스트리밍), 핸들 미할당(아직 화면에 붙지 않은 동적 컨트롤)
   // 이면 애니메이션 없이 즉시 전환한다.
   Result := FAnimateCollapse and HandleAllocated and not (csLoading in ComponentState);
 end;
 
-procedure TSCCustomTreeView.StopAnimIfActive;
+procedure TCustomTreeView.StopAnimIfActive;
 begin
   if FAnimNode = nil then
   begin
     Exit;
   end;
 
-  TSCAnimate.Stop(Self);
+  TAnimate.Stop(Self);
 
   FAnimNode := nil;
 end;
 
-procedure TSCCustomTreeView.FinalizeCollapseAnim;
+procedure TCustomTreeView.FinalizeCollapseAnim;
 begin
   if FAnimNode = nil then
   begin
@@ -1839,7 +1839,7 @@ begin
 
   { OnDone 콜백 안에서 불린 경우 이미 끝난 상태라 no-op — 그 외(KeyDown 조기 확정) 경로에선
     실제로 트랙을 지워 이후 OnDone 이 중복 호출되지 않게 한다. }
-  TSCAnimate.Stop(Self);
+  TAnimate.Stop(Self);
 
   if LWasCollapsing then
   begin
@@ -1859,7 +1859,7 @@ begin
   InvalidateTree;
 end;
 
-procedure TSCCustomTreeView.ComputeAnimBlock(AIndex: Integer; out ABlockTop, ABlockH: Integer);
+procedure TCustomTreeView.ComputeAnimBlock(AIndex: Integer; out ABlockTop, ABlockH: Integer);
 begin
   // TreeView 는 진짜 트리(자식 Depth > 부모 Depth)라 Depth 비교만으로 자식 블록을 구할 수 있다
   // (NavView 의 그룹헤더 특수분기 불필요). 손자까지 포함(부모보다 깊은 연속 행 전부).
@@ -1885,7 +1885,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.ToggleNodeExpand(ANode: TSCTreeNode; AIndex: Integer);
+procedure TCustomTreeView.ToggleNodeExpand(ANode: TTreeNode; AIndex: Integer);
 begin
   var LExpanding := not ANode.Expanded;
 
@@ -1927,11 +1927,11 @@ begin
   StartCollapseAnim(ANode, AIndex, LExpanding);
 end;
 
-procedure TSCCustomTreeView.StartCollapseAnim(ANode: TSCTreeNode; AIndex: Integer; AExpanding: Boolean);
+procedure TCustomTreeView.StartCollapseAnim(ANode: TTreeNode; AIndex: Integer; AExpanding: Boolean);
 begin
   // 진행 중이던 애니를 안전하게 정지(콜백 없음)한 뒤 새로 시작한다(점프는 감수 — MouseDown 이
   // 애니 진행 중 본문 클릭을 무시하므로 사용자 재토글로는 사실상 발생하지 않지만, 방어적으로 유지).
-  TSCAnimate.Stop(Self);
+  TAnimate.Stop(Self);
 
   FAnimNode := nil;
 
@@ -1979,7 +1979,7 @@ begin
   Invalidate;
 
   { 전역 엔진이 굴린다 — 컨트롤마다 타이머를 두지 않는다. }
-  TSCAnimate.Run(Self, 200, ekOutCubic,
+  TAnimate.Run(Self, 200, ekOutCubic,
     procedure(AEased: Single)
     begin
       if FAnimExpanding then
@@ -2000,19 +2000,19 @@ begin
     end);
 end;
 
-procedure TSCCustomTreeView.UpdateAnimContentSize;
+procedure TCustomTreeView.UpdateAnimContentSize;
 begin
   var LHiddenPx := FAnimBlockH - Round(FAnimProgress * FAnimBlockH);
 
   SetContentSize(FAnimContentWidth, FAnimExpandedContentH - LHiddenPx);
 end;
 
-procedure TSCCustomTreeView.SetAnimateCollapse(const AValue: Boolean);
+procedure TCustomTreeView.SetAnimateCollapse(const AValue: Boolean);
 begin
   FAnimateCollapse := AValue;
 end;
 
-procedure TSCCustomTreeView.BuildFlatListRecursive(ANode: TSCTreeNode);
+procedure TCustomTreeView.BuildFlatListRecursive(ANode: TTreeNode);
 begin
   FFlatNodes.Add(ANode);
   if ANode.Expanded then
@@ -2022,7 +2022,7 @@ begin
   end;
 end;
 
-function TSCCustomTreeView.GetDisplayNodes: TList<TSCTreeNode>;
+function TCustomTreeView.GetDisplayNodes: TList<TTreeNode>;
 begin
   if (FFilterText <> '') and (FFilteredNodes.Count > 0) then
     Result := FFilteredNodes
@@ -2030,9 +2030,9 @@ begin
     Result := FFlatNodes;
 end;
 
-function TSCCustomTreeView.GetSelectedNode: TSCTreeNode;
+function TCustomTreeView.GetSelectedNode: TTreeNode;
 var
-  LNodes: TList<TSCTreeNode>;
+  LNodes: TList<TTreeNode>;
 begin
   LNodes := GetDisplayNodes;
   if (FSelectedIndex >= 0) and (FSelectedIndex < LNodes.Count) then
@@ -2041,10 +2041,10 @@ begin
     Result := nil;
 end;
 
-function TSCCustomTreeView.GetNodeAt(AY: Integer): Integer;
+function TCustomTreeView.GetNodeAt(AY: Integer): Integer;
 var
   LY, LH: Integer;
-  LNodes: TList<TSCTreeNode>;
+  LNodes: TList<TTreeNode>;
 begin
   Result := -1;
   LNodes := GetDisplayNodes;
@@ -2060,7 +2060,7 @@ begin
   end;
 end;
 
-function TSCCustomTreeView.NodeAtPos(AX, AY: Integer): TSCTreeNode;
+function TCustomTreeView.NodeAtPos(AX, AY: Integer): TTreeNode;
 begin
   Result := nil;
 
@@ -2081,7 +2081,7 @@ begin
   Result := LNodes[LIndex];
 end;
 
-procedure TSCCustomTreeView.CMHintShow(var AMsg: TCMHintShow);
+procedure TCustomTreeView.CMHintShow(var AMsg: TCMHintShow);
 begin
   var LNode := NodeAtPos(AMsg.HintInfo.CursorPos.X, AMsg.HintInfo.CursorPos.Y);
 
@@ -2114,12 +2114,12 @@ begin
   AMsg.Result := 0;
 end;
 
-function TSCCustomTreeView.GetNodeHasChildren(ANode: TSCTreeNode): Boolean;
+function TCustomTreeView.GetNodeHasChildren(ANode: TTreeNode): Boolean;
 begin
   Result := ANode.HasChildren;
 end;
 
-function TSCCustomTreeView.GetNodeHeight(ANode: TSCTreeNode): Integer;
+function TCustomTreeView.GetNodeHeight(ANode: TTreeNode): Integer;
 begin
   { 96DPI 기준 값을 현재 PPI 로 스케일. 0 이면 기본값(NodeHeight 설명 참조). }
   if FNodeHeight > 0 then
@@ -2130,7 +2130,7 @@ begin
   Result := MulDiv(TV_DEFAULT_NODE_HEIGHT, CurrentPPI, 96);
 end;
 
-procedure TSCCustomTreeView.SetNodeHeight(AValue: Integer);
+procedure TCustomTreeView.SetNodeHeight(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -2150,7 +2150,7 @@ begin
   InvalidateTree;
 end;
 
-function TSCCustomTreeView.IsExpandable(ANode: TSCTreeNode): Boolean;
+function TCustomTreeView.IsExpandable(ANode: TTreeNode): Boolean;
 begin
   Result := GetNodeHasChildren(ANode);
 end;
@@ -2162,7 +2162,7 @@ end;
 ///   <see cref="PaintNode"/> 의 LX 계산과 동일한 규칙을 따른다(아이콘 유무 판정 포함) — 두 곳이
 ///   달라지면 스크롤 범위와 실제 렌더 폭이 어긋나므로 로직 변경 시 함께 맞출 것.
 /// </summary>
-function TSCCustomTreeView.CalcContentWidth(ANodes: TList<TSCTreeNode>): Integer;
+function TCustomTreeView.CalcContentWidth(ANodes: TList<TTreeNode>): Integer;
 begin
   Result := 0;
   if ANodes.Count = 0 then
@@ -2230,9 +2230,9 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.UpdateContentHeight;
+procedure TCustomTreeView.UpdateContentHeight;
 var
-  LNodes: TList<TSCTreeNode>;
+  LNodes: TList<TTreeNode>;
   LTotalH: Integer;
 begin
   LNodes := GetDisplayNodes;
@@ -2244,12 +2244,12 @@ begin
   SetContentSize(CalcContentWidth(LNodes), LTotalH);
 end;
 
-procedure TSCCustomTreeView.UpdateStatusText;
+procedure TCustomTreeView.UpdateStatusText;
 begin
   { 서브클래스에서 상태 텍스트 갱신 }
 end;
 
-function TSCCustomTreeView.EffectiveHeaderHeight: Integer;
+function TCustomTreeView.EffectiveHeaderHeight: Integer;
 begin
   if FShowHeader then
     Result := FHeaderHeight
@@ -2257,7 +2257,7 @@ begin
     Result := 0;
 end;
 
-function TSCCustomTreeView.EffectiveStatusHeight: Integer;
+function TCustomTreeView.EffectiveStatusHeight: Integer;
 begin
   if FShowStatusBar then
     Result := FStatusHeight
@@ -2265,7 +2265,7 @@ begin
     Result := 0;
 end;
 
-function TSCCustomTreeView.ScrollViewportRect: TRect;
+function TCustomTreeView.ScrollViewportRect: TRect;
 begin
   Result := Rect(0, EffectiveHeaderHeight, ClientWidth, ClientHeight - EffectiveStatusHeight);
 
@@ -2277,12 +2277,12 @@ begin
   end;
 end;
 
-function TSCCustomTreeView.ScrollBarBoundsRect: TRect;
+function TCustomTreeView.ScrollBarBoundsRect: TRect;
 begin
   Result := Rect(0, EffectiveHeaderHeight, ClientWidth, ClientHeight - EffectiveStatusHeight);
 end;
 
-procedure TSCCustomTreeView.SetScrollBarOverlay(AValue: Boolean);
+procedure TCustomTreeView.SetScrollBarOverlay(AValue: Boolean);
 begin
   if FScrollBarOverlay = AValue then
   begin
@@ -2292,14 +2292,14 @@ begin
   FScrollBarOverlay := AValue;
 
   { 주의: 자리를 비워 둔 띠에서 바를 숨기면 빈 홈만 남아 어디까지 내려왔는지 보이지 않는다 —
-    자리를 차지하면 늘 보이고, 겹치면 가리킬 때만 보인다(TSCMemo·TSCGrid sbsAuto·편집기와 같은 짝). }
+    자리를 차지하면 늘 보이고, 겹치면 가리킬 때만 보인다(TMemo·TSCGrid sbsAuto·편집기와 같은 짝). }
   ScrollBarAutoHide := AValue;
 
   { 노드 영역 폭이 달라지므로 스크롤 범위까지 다시 잡는다. }
   InvalidateTree;
 end;
 
-procedure TSCCustomTreeView.RecalcHeaderLayout;
+procedure TCustomTreeView.RecalcHeaderLayout;
 begin
   if not FShowHeader then
   begin
@@ -2324,10 +2324,10 @@ begin
   begin
     if FExpandBtn = nil then
     begin
-      FExpandBtn := TSCImageButton.Create(Self);
+      FExpandBtn := TImageButton.Create(Self);
       FExpandBtn.Parent := Self;
       { 주의: 트리 <b>안쪽</b> 장식이라 탭 순회에 넣지 않는다 — 넣으면 트리를 지나갈 때마다
-        탭이 한 번 더 서서 목록 이동이 끊긴다. 베이스(TSCFlatButton)의 기본은
+        탭이 한 번 더 서서 목록 이동이 끊긴다. 베이스(TFlatButton)의 기본은
         <b>탭을 받는다</b> 이므로 여기서 명시적으로 뺀다. }
       FExpandBtn.TabStop := False;
       FExpandBtn.IconName := 'arrow-double-down';
@@ -2356,7 +2356,7 @@ begin
   begin
     if FSearchBox = nil then
     begin
-      FSearchBox := TSCSearchBox.Create(Self);
+      FSearchBox := TSearchBox.Create(Self);
       FSearchBox.Parent := Self;
       FSearchBox.PlaceholderKey := 'nav.filter_hint';
       FSearchBox.OnTextChanged := SCEvent(FSearchBox,
@@ -2378,7 +2378,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.SetShowHeader(AValue: Boolean);
+procedure TCustomTreeView.SetShowHeader(AValue: Boolean);
 begin
   if FShowHeader = AValue then
     Exit;
@@ -2388,7 +2388,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomTreeView.SetShowSearch(AValue: Boolean);
+procedure TCustomTreeView.SetShowSearch(AValue: Boolean);
 begin
   if FShowSearch = AValue then
     Exit;
@@ -2397,7 +2397,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomTreeView.SetShowStatusBar(AValue: Boolean);
+procedure TCustomTreeView.SetShowStatusBar(AValue: Boolean);
 begin
   if FShowStatusBar = AValue then
     Exit;
@@ -2407,7 +2407,7 @@ begin
   InvalidateTree;
 end;
 
-procedure TSCCustomTreeView.SetShowExpandCollapse(AValue: Boolean);
+procedure TCustomTreeView.SetShowExpandCollapse(AValue: Boolean);
 begin
   if FShowExpandCollapse = AValue then
     Exit;
@@ -2416,7 +2416,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomTreeView.SetExpandGlyphKind(AValue: TSCExpandGlyphKind);
+procedure TCustomTreeView.SetExpandGlyphKind(AValue: TExpandGlyphKind);
 begin
   if FExpandGlyphKind = AValue then
   begin
@@ -2427,7 +2427,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomTreeView.SetExpandGlyphGap(AValue: Integer);
+procedure TCustomTreeView.SetExpandGlyphGap(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -2443,7 +2443,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomTreeView.SetExpandGlyphSize(AValue: Integer);
+procedure TCustomTreeView.SetExpandGlyphSize(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -2459,7 +2459,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomTreeView.SetShowTreeLines(AValue: Boolean);
+procedure TCustomTreeView.SetShowTreeLines(AValue: Boolean);
 begin
   if FShowTreeLines = AValue then
   begin
@@ -2470,7 +2470,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomTreeView.SetSelectedIndex(AValue: Integer);
+procedure TCustomTreeView.SetSelectedIndex(AValue: Integer);
 begin
   if FSelectedIndex = AValue then
   begin
@@ -2493,7 +2493,7 @@ begin
   InvalidateTree;
 end;
 
-procedure TSCCustomTreeView.SetShowCheckBoxes(AValue: Boolean);
+procedure TCustomTreeView.SetShowCheckBoxes(AValue: Boolean);
 begin
   if FShowCheckBoxes = AValue then
   begin
@@ -2505,7 +2505,7 @@ begin
   InvalidateTree;
 end;
 
-procedure TSCCustomTreeView.SetMultiSelect(AValue: Boolean);
+procedure TCustomTreeView.SetMultiSelect(AValue: Boolean);
 begin
   if FMultiSelect = AValue then
   begin
@@ -2541,7 +2541,7 @@ begin
   InvalidateTree;
 end;
 
-function TSCCustomTreeView.CheckBoxSpace: Integer;
+function TCustomTreeView.CheckBoxSpace: Integer;
 begin
   if not FShowCheckBoxes then
   begin
@@ -2551,7 +2551,7 @@ begin
   Result := MulDiv(TV_CHECK_SIZE + TV_CHECK_GAP, CurrentPPI, 96);
 end;
 
-function TSCCustomTreeView.CheckBoxRect(ANode: TSCTreeNode; AY, AH: Integer): TRect;
+function TCustomTreeView.CheckBoxRect(ANode: TTreeNode; AY, AH: Integer): TRect;
 begin
   Result := TRect.Empty;
   if not FShowCheckBoxes then
@@ -2567,7 +2567,7 @@ begin
   Result := Rect(LX, AY + (AH - LSize) div 2, LX + LSize, AY + (AH - LSize) div 2 + LSize);
 end;
 
-function TSCCustomTreeView.NodeRowRect(AIndex: Integer): TRect;
+function TCustomTreeView.NodeRowRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
 
@@ -2586,7 +2586,7 @@ begin
   Result := Rect(0, LY, Width, LY + GetNodeHeight(LNodes[AIndex]));
 end;
 
-function TSCCustomTreeView.NodeTextLeft(ANode: TSCTreeNode): Integer;
+function TCustomTreeView.NodeTextLeft(ANode: TTreeNode): Integer;
 begin
   Result := TextLeftPx + ANode.Depth * FNodeIndent - ScrollLeft
     + CheckBoxSpace;
@@ -2600,7 +2600,7 @@ begin
   end;
 end;
 
-function TSCCustomTreeView.IsIndexSelected(AIndex: Integer): Boolean;
+function TCustomTreeView.IsIndexSelected(AIndex: Integer): Boolean;
 begin
   if not FMultiSelect then
   begin
@@ -2611,7 +2611,7 @@ begin
   Result := (AIndex >= 0) and (AIndex < LNodes.Count) and LNodes[AIndex].Selected;
 end;
 
-procedure TSCCustomTreeView.SelectRange(AFrom, ATo: Integer);
+procedure TCustomTreeView.SelectRange(AFrom, ATo: Integer);
 begin
   var LNodes := GetDisplayNodes;
   if LNodes.Count = 0 then
@@ -2628,7 +2628,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.UpdateSelectionFromInput(AIndex: Integer; AShift: TShiftState);
+procedure TCustomTreeView.UpdateSelectionFromInput(AIndex: Integer; AShift: TShiftState);
 begin
   var LNodes := GetDisplayNodes;
   if (AIndex < 0) or (AIndex >= LNodes.Count) then
@@ -2676,7 +2676,7 @@ begin
   DoSelectionChange;
 end;
 
-procedure TSCCustomTreeView.ToggleNodeCheck(ANode: TSCTreeNode);
+procedure TCustomTreeView.ToggleNodeCheck(ANode: TTreeNode);
 begin
   if not Assigned(ANode) then
   begin
@@ -2691,7 +2691,7 @@ begin
   DoCheckClick(ANode);
 end;
 
-function TSCCustomTreeView.EffectiveExpandGlyphSize: Integer;
+function TCustomTreeView.EffectiveExpandGlyphSize: Integer;
 begin
   if FExpandGlyphSize > 0 then
   begin
@@ -2701,7 +2701,7 @@ begin
   Result := TV_TOGGLE_SIZE;
 end;
 
-function TSCCustomTreeView.EffectiveExpandGlyphGap: Integer;
+function TCustomTreeView.EffectiveExpandGlyphGap: Integer;
 begin
   if FExpandGlyphGap > 0 then
   begin
@@ -2711,7 +2711,7 @@ begin
   Result := TV_TOGGLE_GAP;
 end;
 
-function TSCCustomTreeView.TextLeftPx: Integer;
+function TCustomTreeView.TextLeftPx: Integer;
 begin
   { 주의: <b>토글이 들어갈 자리만큼은 <u>늘</u> 비운다.</b> <c>TV_TEXT_LEFT</c>(20) 로
     못박으면 <c>ExpandGlyphSize</c> 를 18 넘게 키울 때 루트(Depth 0) 토글의 왼쪽 끝이
@@ -2724,7 +2724,7 @@ begin
   Result := MulDiv(System.Math.Max(TV_TEXT_LEFT, LNeeded), CurrentPPI, 96);
 end;
 
-function TSCCustomTreeView.ExpandGlyphBand(ANode: TSCTreeNode;
+function TCustomTreeView.ExpandGlyphBand(ANode: TTreeNode;
   out ALeft, ARight: Integer): Boolean;
 begin
   ALeft := 0;
@@ -2744,7 +2744,7 @@ begin
   ALeft := ARight - MulDiv(EffectiveExpandGlyphSize, CurrentPPI, 96);
 end;
 
-procedure TSCCustomTreeView.DoExpandBtnClick(Sender: TObject);
+procedure TCustomTreeView.DoExpandBtnClick(Sender: TObject);
 begin
   { 버튼 아이콘으로 현재 상태 판단 — arrow-double-down = 확장 모드 }
   if Assigned(FExpandBtn) and (FExpandBtn.IconName = 'arrow-double-down') then
@@ -2764,25 +2764,25 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.DoSearchTextChanged(const AText: string);
+procedure TCustomTreeView.DoSearchTextChanged(const AText: string);
 begin
   SetFilterText(AText);
   if Assigned(FOnSearch) then
     FOnSearch(Self, AText);
 end;
 
-procedure TSCCustomTreeView.FullExpand;
+procedure TCustomTreeView.FullExpand;
 begin
   ExpandAll;
 end;
 
-procedure TSCCustomTreeView.FullCollapse;
+procedure TCustomTreeView.FullCollapse;
 begin
   CollapseAll;
 end;
 
-procedure TSCCustomTreeView.ExpandAll;
-  procedure ExpandNode(ANode: TSCTreeNode);
+procedure TCustomTreeView.ExpandAll;
+  procedure ExpandNode(ANode: TTreeNode);
   begin
     ANode.Expanded := True;
     for var I := 0 to ANode.Children.Count - 1 do
@@ -2806,8 +2806,8 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomTreeView.CollapseAll;
-  procedure CollapseNode(ANode: TSCTreeNode);
+procedure TCustomTreeView.CollapseAll;
+  procedure CollapseNode(ANode: TTreeNode);
   begin
     ANode.Expanded := False;
     for var I := 0 to ANode.Children.Count - 1 do
@@ -2830,12 +2830,12 @@ begin
   Invalidate;
 end;
 
-function TSCCustomTreeView.AddNode(const AText, ASubText: string): TSCTreeNode;
+function TCustomTreeView.AddNode(const AText, ASubText: string): TTreeNode;
 begin
   Result := FRootNodes.Add(AText, ASubText);
 end;
 
-procedure TSCCustomTreeView.BeginNodeEdit(ANode: TSCTreeNode);
+procedure TCustomTreeView.BeginNodeEdit(ANode: TTreeNode);
 begin
   if not FAllowNodeEdit or not Assigned(ANode) then
   begin
@@ -2880,12 +2880,12 @@ begin
   FNodeEditor.SelectAll;
 end;
 
-function TSCCustomTreeView.IsEditing: Boolean;
+function TCustomTreeView.IsEditing: Boolean;
 begin
   Result := Assigned(FEditNode);
 end;
 
-procedure TSCCustomTreeView.EndNodeEdit(AAccept: Boolean);
+procedure TCustomTreeView.EndNodeEdit(AAccept: Boolean);
 begin
   if not Assigned(FEditNode) then
   begin
@@ -2924,12 +2924,12 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.NodeEditorExit(Sender: TObject);
+procedure TCustomTreeView.NodeEditorExit(Sender: TObject);
 begin
   EndNodeEdit(True);
 end;
 
-procedure TSCCustomTreeView.NodeEditorKeyDown(Sender: TObject; var AKey: Word; AShift: TShiftState);
+procedure TCustomTreeView.NodeEditorKeyDown(Sender: TObject; var AKey: Word; AShift: TShiftState);
 begin
   case AKey of
     VK_RETURN:
@@ -2946,7 +2946,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.CheckAll(AValue: Boolean);
+procedure TCustomTreeView.CheckAll(AValue: Boolean);
 begin
   for var I := 0 to FRootNodes.Count - 1 do
   begin
@@ -2956,11 +2956,11 @@ begin
   InvalidateTree;
 end;
 
-function TSCCustomTreeView.CheckedNodes: TArray<TSCTreeNode>;
+function TCustomTreeView.CheckedNodes: TArray<TTreeNode>;
 var
-  LResult: TList<TSCTreeNode>;
+  LResult: TList<TTreeNode>;
 
-  procedure Collect(ANodes: TSCTreeNodes);
+  procedure Collect(ANodes: TTreeNodes);
   begin
     for var LNode in ANodes do
     begin
@@ -2974,7 +2974,7 @@ var
   end;
 
 begin
-  LResult := TList<TSCTreeNode>.Create;
+  LResult := TList<TTreeNode>.Create;
   try
     Collect(FRootNodes);
     Result := LResult.ToArray;
@@ -2983,9 +2983,9 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.ClearSelection;
+procedure TCustomTreeView.ClearSelection;
 
-  procedure ClearIn(ANodes: TSCTreeNodes);
+  procedure ClearIn(ANodes: TTreeNodes);
   begin
     for var LNode in ANodes do
     begin
@@ -3000,7 +3000,7 @@ begin
   ClearIn(FRootNodes);
 end;
 
-procedure TSCCustomTreeView.SelectAll;
+procedure TCustomTreeView.SelectAll;
 begin
   if not FMultiSelect then
   begin
@@ -3023,7 +3023,7 @@ begin
   DoSelectionChange;
 end;
 
-function TSCCustomTreeView.SelectedNodes: TArray<TSCTreeNode>;
+function TCustomTreeView.SelectedNodes: TArray<TTreeNode>;
 begin
   var LNodes := GetDisplayNodes;
 
@@ -3032,13 +3032,13 @@ begin
     var LNode := GetSelectedNode;
     if Assigned(LNode) then
     begin
-      Exit(TArray<TSCTreeNode>.Create(LNode));
+      Exit(TArray<TTreeNode>.Create(LNode));
     end;
 
     Exit(nil);
   end;
 
-  var LResult := TList<TSCTreeNode>.Create;
+  var LResult := TList<TTreeNode>.Create;
   try
     for var LNode in LNodes do
     begin
@@ -3054,7 +3054,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.Clear;
+procedure TCustomTreeView.Clear;
 begin
   // FRootNodes.Clear 가 아래에서 노드 객체를 해제한다 — FAnimNode 가 그 자손을 가리키는 채로
   // 남으면 dangling 참조가 된다. 먼저 애니를 안전하게 정지해 참조를 끊는다.
@@ -3076,7 +3076,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomTreeView.SelectNode(ANode: TSCTreeNode);
+procedure TCustomTreeView.SelectNode(ANode: TTreeNode);
 begin
   if not Assigned(ANode) then
   begin
@@ -3103,10 +3103,10 @@ begin
   InvalidateTree;
 end;
 
-{$REGION 'TSCCustomTreeView — JSON 직렬화'}
+{$REGION 'TCustomTreeView — JSON 직렬화'}
 
 { 노드 하나를 JSON 객체에 쓴다(자식은 재귀). }
-procedure SCTreeWriteNode(ANode: TSCTreeNode; ATarget: TJsonObject);
+procedure SCTreeWriteNode(ANode: TTreeNode; ATarget: TJsonObject);
 begin
   ATarget.S['text'] := ANode.Text;
 
@@ -3156,11 +3156,11 @@ end;
 
 { JSON 객체에서 노드를 <paramref name="ATarget"/> 에 만든다(자식은 재귀).
   주의: 깊이 인자가 없다 — Depth 는 부모 사슬로 계산한다. }
-function SCTreeReadNode(ASource: TJsonObject; ATarget: TSCTreeNodes): TSCTreeNode;
+function SCTreeReadNode(ASource: TJsonObject; ATarget: TTreeNodes): TTreeNode;
 begin
   if not Assigned(ASource) then
   begin
-    raise ESCTreeViewError.Create(SRes(@STreeViewJsonNodeEmpty));
+    raise ETreeViewError.Create(SRes(@STreeViewJsonNodeEmpty));
   end;
 
   Result := ATarget.Add(ASource.S['text'], ASource.S['subText']);
@@ -3191,7 +3191,7 @@ begin
   end;
 end;
 
-function TSCCustomTreeView.SaveToJson: string;
+function TCustomTreeView.SaveToJson: string;
 begin
   var LRoot := TJsonArray.Create;
   try
@@ -3206,7 +3206,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.LoadFromJson(const AJson: string);
+procedure TCustomTreeView.LoadFromJson(const AJson: string);
 var
   LValue: TJsonBaseObject;
 begin
@@ -3216,19 +3216,19 @@ begin
   except
     on E: EJsonException do
     begin
-      raise ESCTreeViewError.Create(SRes(@STreeViewJsonParseFailed, [E.Message]));
+      raise ETreeViewError.Create(SRes(@STreeViewJsonParseFailed, [E.Message]));
     end;
   end;
 
   if not Assigned(LValue) then
   begin
-    raise ESCTreeViewError.Create(SRes(@STreeViewJsonParseFailedGeneric));
+    raise ETreeViewError.Create(SRes(@STreeViewJsonParseFailedGeneric));
   end;
 
   try
     if not (LValue is TJsonArray) then
     begin
-      raise ESCTreeViewError.Create(SRes(@STreeViewJsonRootNotArray));
+      raise ETreeViewError.Create(SRes(@STreeViewJsonRootNotArray));
     end;
 
     { 주의: 기존 노드를 먼저 지운다. Clear 는 선택·호버·필터까지 초기화하므로, 남아 있던
@@ -3249,16 +3249,16 @@ begin
   InvalidateTree;
 end;
 
-procedure TSCCustomTreeView.SaveToFile(const AFileName: string);
+procedure TCustomTreeView.SaveToFile(const AFileName: string);
 begin
   TFile.WriteAllText(AFileName, SaveToJson, TEncoding.UTF8);
 end;
 
-procedure TSCCustomTreeView.LoadFromFile(const AFileName: string);
+procedure TCustomTreeView.LoadFromFile(const AFileName: string);
 begin
   if not TFile.Exists(AFileName) then
   begin
-    raise ESCTreeViewError.Create(SRes(@STreeViewJsonFileNotFound, [AFileName]));
+    raise ETreeViewError.Create(SRes(@STreeViewJsonFileNotFound, [AFileName]));
   end;
 
   LoadFromJson(TFile.ReadAllText(AFileName, TEncoding.UTF8));
@@ -3266,11 +3266,11 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCustomTreeView — 노드 이동'}
+{$REGION 'TCustomTreeView — 노드 이동'}
 
 { ANode 의 부모. 주의: 노드가 스스로 안다(컬렉션의 주인) — 트리를 훑지 않는다.
   ANodes 인자는 호출부 호환을 위해 남겨 두었을 뿐 쓰이지 않는다. }
-function SCTreeFindParent(ANodes: TSCTreeNodes; ANode: TSCTreeNode): TSCTreeNode;
+function SCTreeFindParent(ANodes: TTreeNodes; ANode: TTreeNode): TTreeNode;
 begin
   if Assigned(ANode) then
   begin
@@ -3283,7 +3283,7 @@ begin
 end;
 
 { ANode 가 APossibleAncestor 의 후손인지. 자기 자신도 True 로 본다(이동 금지 대상이므로). }
-function SCTreeIsDescendant(ANode, APossibleAncestor: TSCTreeNode): Boolean;
+function SCTreeIsDescendant(ANode, APossibleAncestor: TTreeNode): Boolean;
 begin
   if (ANode = nil) or (APossibleAncestor = nil) then
   begin
@@ -3306,7 +3306,7 @@ begin
   Result := False;
 end;
 
-function TSCCustomTreeView.MoveNode(ANode, ANewParent: TSCTreeNode; AIndex: Integer): Boolean;
+function TCustomTreeView.MoveNode(ANode, ANewParent: TTreeNode; AIndex: Integer): Boolean;
 begin
   Result := False;
 
@@ -3322,7 +3322,7 @@ begin
     Exit;
   end;
 
-  var LNewList: TSCTreeNodes;
+  var LNewList: TTreeNodes;
   if Assigned(ANewParent) then
   begin
     LNewList := ANewParent.Children;
@@ -3353,7 +3353,7 @@ end;
 
 {$ENDREGION}
 
-procedure TSCCustomTreeView.InvalidateTree;
+procedure TCustomTreeView.InvalidateTree;
 var
   LR: TRect;
 begin
@@ -3370,9 +3370,9 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.EnsureVisible(AIndex: Integer);
+procedure TCustomTreeView.EnsureVisible(AIndex: Integer);
 var
-  LNodes: TList<TSCTreeNode>;
+  LNodes: TList<TTreeNode>;
   LY, LH: Integer;
   LVisibleH: Integer;
 begin
@@ -3407,13 +3407,13 @@ end;
 
 { ---- Filter ---- }
 
-procedure TSCCustomTreeView.SetFilterText(const AValue: string);
+procedure TCustomTreeView.SetFilterText(const AValue: string);
 begin
   FFilterText := AValue;
   DoFilterChanged;
 end;
 
-procedure TSCCustomTreeView.ClearFilter;
+procedure TCustomTreeView.ClearFilter;
 begin
   // 표시 목록이 FFilteredNodes ↔ FFlatNodes 로 전환되면 애니가 저장해둔 블록 좌표가 무효화된다.
   StopAnimIfActive;
@@ -3424,7 +3424,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomTreeView.DoFilterChanged;
+procedure TCustomTreeView.DoFilterChanged;
 begin
   // 표시 목록이 재구성되면 애니가 저장해둔 블록 좌표가 무효화된다.
   StopAnimIfActive;
@@ -3441,7 +3441,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomTreeView.ApplyFilter;
+procedure TCustomTreeView.ApplyFilter;
 begin
   { 기본 필터 적용 }
   FFilteredNodes.Clear;
@@ -3449,7 +3449,7 @@ begin
   begin
     var LFilter := FFilterText.ToLower;
     { O(1) 중복 검사 — FFilteredNodes.Contains 는 O(n) }
-    var LVisited := TDictionary<TSCTreeNode, Boolean>.Create;
+    var LVisited := TDictionary<TTreeNode, Boolean>.Create;
     try
       for var I := 0 to FFlatNodes.Count - 1 do
       begin
@@ -3459,7 +3459,7 @@ begin
           { 정확한 조상 경로 수집:
             flat list를 역방향으로 탐색하며 depth가 한 단계씩 줄어드는 노드만 포함.
             무관한 같은-depth 형제·사촌 노드를 잘못 포함하던 기존 버그 수정. }
-          var LAncestors: TArray<TSCTreeNode>;
+          var LAncestors: TArray<TTreeNode>;
           SetLength(LAncestors, LNode.Depth);
           var LTargetDepth := LNode.Depth - 1;
           var LJ := I - 1;
@@ -3498,12 +3498,12 @@ begin
   end;
 end;
 
-function TSCCustomTreeView.MatchesFilter(ANode: TSCTreeNode; const AFilter: string): Boolean;
+function TCustomTreeView.MatchesFilter(ANode: TTreeNode; const AFilter: string): Boolean;
 begin
   Result := ANode.Text.ToLower.Contains(AFilter);
 end;
 
-function TSCCustomTreeView.NodeBadgeWidth(AD2D: TSCD2DCanvas; ANode: TSCTreeNode): Integer;
+function TCustomTreeView.NodeBadgeWidth(AD2D: TD2DCanvas; ANode: TTreeNode): Integer;
 begin
   Result := 0;
   if ANode.Badge = '' then
@@ -3515,48 +3515,48 @@ begin
   Result := System.Math.Max(LBadgeH, AD2D.TextWidth(ANode.Badge) + MulDiv(TV_BADGE_PAD, CurrentPPI, 96) * 2);
 end;
 
-function TSCCustomTreeView.NodeIconBitmap(ANode: TSCTreeNode): ID2D1Bitmap;
+function TCustomTreeView.NodeIconBitmap(ANode: TTreeNode): ID2D1Bitmap;
 begin
   Result := nil;
 end;
 
-procedure TSCCustomTreeView.PaintNodeBadge(AD2D: TSCD2DCanvas; ANode: TSCTreeNode; const ARect: TRect;
+procedure TCustomTreeView.PaintNodeBadge(AD2D: TD2DCanvas; ANode: TTreeNode; const ARect: TRect;
   ATextColor: TColor);
 begin
   AD2D.FillRoundRect(ARect, ARect.Height div 2, Theme('text.secondary'), 0.22);
   AD2D.DrawTextRect(ARect, ANode.Badge, taCenter, ATextColor, 1.0, 0);
 end;
 
-function TSCCustomTreeView.NodeTextColor(ANode: TSCTreeNode; ASelected, AHover: Boolean): TColor;
+function TCustomTreeView.NodeTextColor(ANode: TTreeNode; ASelected, AHover: Boolean): TColor;
 begin
   { Paint 진입 때 한 번 해석해 둔 본문 색 — 파생이 재정의하지 않으면 모든 줄이 이 색이다. }
   Result := FPaintNodeFg;
 end;
 
-procedure TSCCustomTreeView.DoNodeEditEnd(ANode: TSCTreeNode; AAccepted: Boolean);
+procedure TCustomTreeView.DoNodeEditEnd(ANode: TTreeNode; AAccepted: Boolean);
 begin
   { 베이스는 할 일이 없다 — 파생을 위한 자리다. }
 end;
 
 { ---- Virtual Event Hooks ---- }
 
-procedure TSCCustomTreeView.DoNodeClick(ANode: TSCTreeNode);
+procedure TCustomTreeView.DoNodeClick(ANode: TTreeNode);
 begin
   { 서브클래스 오버라이드 }
 end;
 
-procedure TSCCustomTreeView.DoNodeCollapse(ANode: TSCTreeNode);
+procedure TCustomTreeView.DoNodeCollapse(ANode: TTreeNode);
 begin
   { 서브클래스 오버라이드 }
 end;
 
-procedure TSCCustomTreeView.DoNodeContextMenu(ANode: TSCTreeNode; AX, AY: Integer);
+procedure TCustomTreeView.DoNodeContextMenu(ANode: TTreeNode; AX, AY: Integer);
 begin
   if Assigned(FOnNodeContextMenu) then
     FOnNodeContextMenu(ANode, AX, AY);
 end;
 
-procedure TSCCustomTreeView.DoNodeDblClick(ANode: TSCTreeNode);
+procedure TCustomTreeView.DoNodeDblClick(ANode: TTreeNode);
 begin
   { 기본: 확장/축소 토글 }
   if IsExpandable(ANode) then
@@ -3574,7 +3574,7 @@ begin
     FOnNodeDblClick(ANode);
 end;
 
-procedure TSCCustomTreeView.DoNodeDelete(ANode: TSCTreeNode);
+procedure TCustomTreeView.DoNodeDelete(ANode: TTreeNode);
 begin
   if Assigned(FOnNodeDelete) then
   begin
@@ -3582,7 +3582,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.DoNodeSelect(ANode: TSCTreeNode);
+procedure TCustomTreeView.DoNodeSelect(ANode: TTreeNode);
 begin
   { 사용자 조작으로 선택이 바뀔 때 발생. 프로그램적 선택(SelectNode)에서는 호출하지 않는다. }
   if Assigned(FOnNodeSelected) then
@@ -3591,7 +3591,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.DoCheckClick(ANode: TSCTreeNode);
+procedure TCustomTreeView.DoCheckClick(ANode: TTreeNode);
 begin
   if Assigned(FOnCheckClick) then
   begin
@@ -3599,7 +3599,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.DoSelectionChange;
+procedure TCustomTreeView.DoSelectionChange;
 begin
   { 주의: 선택이 바뀐 것을 보조기술에 알린다 — 올리지 않으면 이전 항목을 계속 읽는다. }
   NotifyUIAEvent(UIA_SelectionItem_ElementSelectedEventId);
@@ -3610,13 +3610,13 @@ begin
   end;
 end;
 
-function TSCCustomTreeView.CanDragReorder: Boolean;
+function TCustomTreeView.CanDragReorder: Boolean;
 begin
   { 필터 중에는 표시가 부분집합이라 놓을 자리의 뜻이 정해지지 않는다. }
   Result := FAllowDragReorder and (FFilterText = '');
 end;
 
-function TSCCustomTreeView.DoNodeCanDrop(ADragNode, ANewParent: TSCTreeNode;
+function TCustomTreeView.DoNodeCanDrop(ADragNode, ANewParent: TTreeNode;
   AIndex: Integer): Boolean;
 begin
   { 훅이 없으면 언제나 받는다 — 기존 동작이 그대로 남아야 한다. }
@@ -3628,7 +3628,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.DoNodeDrop(ADragNode: TSCTreeNode; ADropIndex: Integer);
+procedure TCustomTreeView.DoNodeDrop(ADragNode: TTreeNode; ADropIndex: Integer);
 begin
   { 기본 동작으로 노드를 옮긴다. 원치 않으면 AllowDragReorder 를 끄거나 오버라이드한다. }
   if not CanDragReorder then
@@ -3650,7 +3650,7 @@ begin
   { 놓인 자리의 노드를 기준으로 <b>같은 부모의 형제</b>로 넣는다.
     "자식으로 넣기"는 부모 판정이 모호해(가장자리 몇 px 인지) 오조작이 잦다 —
     형제 재배치만 기본으로 두고, 부모 변경이 필요하면 MoveNode 를 직접 부른다. }
-  var LTargetNode: TSCTreeNode := nil;
+  var LTargetNode: TTreeNode := nil;
   if ADropIndex < LNodes.Count then
   begin
     LTargetNode := LNodes[ADropIndex];
@@ -3673,7 +3673,7 @@ begin
 
   var LNewParent := SCTreeFindParent(FRootNodes, LTargetNode);
 
-  var LSiblings: TSCTreeNodes;
+  var LSiblings: TTreeNodes;
   if Assigned(LNewParent) then
   begin
     LSiblings := LNewParent.Children;
@@ -3707,19 +3707,19 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.DoNodeExpand(ANode: TSCTreeNode);
+procedure TCustomTreeView.DoNodeExpand(ANode: TTreeNode);
 begin
   { 서브클래스 오버라이드: 지연 로딩 등 }
 end;
 
 { ---- Mouse ---- }
 
-procedure TSCCustomTreeView.MouseDown(AButton: TMouseButton; AShift: TShiftState;
+procedure TCustomTreeView.MouseDown(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 var
   LIndex: Integer;
-  LNode: TSCTreeNode;
-  LNodes: TList<TSCTreeNode>;
+  LNode: TTreeNode;
+  LNodes: TList<TTreeNode>;
 begin
   inherited;
 
@@ -3868,7 +3868,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TCustomTreeView.MouseMove(AShift: TShiftState; AX, AY: Integer);
 var
   LIndex: Integer;
 begin
@@ -3917,7 +3917,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.CancelNodeDrag;
+procedure TCustomTreeView.CancelNodeDrag;
 begin
   if FIsDragging then
   begin
@@ -3929,7 +3929,7 @@ begin
   FDropTargetIndex := -1;
 end;
 
-procedure TSCCustomTreeView.DoExit;
+procedure TCustomTreeView.DoExit;
 begin
   { 포커스를 잃었으면 끌던 것도 끝난 것이다 — 놓는 신호는 오지 않는다. }
   CancelNodeDrag;
@@ -3937,7 +3937,7 @@ begin
   inherited;
 end;
 
-procedure TSCCustomTreeView.MouseUp(AButton: TMouseButton; AShift: TShiftState;
+procedure TCustomTreeView.MouseUp(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   inherited;
@@ -3951,10 +3951,10 @@ begin
   Screen.Cursor := crDefault;
 end;
 
-procedure TSCCustomTreeView.DblClick;
+procedure TCustomTreeView.DblClick;
 var
-  LNode: TSCTreeNode;
-  LNodes: TList<TSCTreeNode>;
+  LNode: TTreeNode;
+  LNodes: TList<TTreeNode>;
 begin
   inherited;
   LNodes := GetDisplayNodes;
@@ -3967,15 +3967,15 @@ end;
 
 { ---- Keyboard ---- }
 
-function TSCCustomTreeView.ArrowKeysMoveSelection: Boolean;
+function TCustomTreeView.ArrowKeysMoveSelection: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCCustomTreeView.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TCustomTreeView.KeyDown(var AKey: Word; AShift: TShiftState);
 var
-  LNodes: TList<TSCTreeNode>;
-  LNode: TSCTreeNode;
+  LNodes: TList<TTreeNode>;
+  LNode: TTreeNode;
   LPageSize: Integer;
 begin
   inherited;
@@ -4241,7 +4241,7 @@ end;
 
 { ---- WM Handlers ---- }
 
-procedure TSCCustomTreeView.WMChar(var AMessage: TWMChar);
+procedure TCustomTreeView.WMChar(var AMessage: TWMChar);
 var
   LCh: Char;
 begin
@@ -4258,7 +4258,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.WMGetDlgCode(var AMessage: TWMGetDlgCode);
+procedure TCustomTreeView.WMGetDlgCode(var AMessage: TWMGetDlgCode);
 begin
   inherited;
   AMessage.Result := AMessage.Result or DLGC_WANTCHARS;
@@ -4266,12 +4266,12 @@ end;
 
 { ---- Paint ---- }
 
-procedure TSCCustomTreeView.ThemeChanged;
+procedure TCustomTreeView.ThemeChanged;
 begin
   Invalidate;
 end;
 
-procedure TSCCustomTreeView.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TCustomTreeView.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   // DPI 변경 시 진행 중이던 reveal 애니가 저장해둔 블록 좌표(device px)가 새 배율과 어긋나므로
   // 안전하게 정지한다(BuildFlatList 의 인터럽트 가드와 동일한 이유).
@@ -4296,13 +4296,13 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomTreeView.Resize;
+procedure TCustomTreeView.Resize;
 begin
   inherited;
   RecalcHeaderLayout;
 end;
 
-procedure TSCCustomTreeView.PaintHeader(AD2D: TSCD2DCanvas; const ARect: TRect);
+procedure TCustomTreeView.PaintHeader(AD2D: TD2DCanvas; const ARect: TRect);
 begin
   if ARect.Height <= 0 then
   begin
@@ -4321,7 +4321,7 @@ begin
   { 검색박스/버튼이 자식 컨트롤로 렌더되므로 텍스트 플레이스홀더 불필요 }
 end;
 
-procedure TSCCustomTreeView.PaintNode(AD2D: TSCD2DCanvas; ANode: TSCTreeNode;
+procedure TCustomTreeView.PaintNode(AD2D: TD2DCanvas; ANode: TTreeNode;
   AIndex, AY, AH: Integer; ASelected, AHover: Boolean);
 var
   LX: Integer;
@@ -4352,7 +4352,7 @@ begin
 
   { hover 배경은 진행률만큼 차오르고 빠진다 — AHover(지금 hover 인가)로는 마우스가
     빠져나간 행을 그릴 수 없어 세기를 넘긴다. }
-  { 주의: 불투명도 0.5 — TSCListBox 가 선택 배경에 쓰는 값과 같게 맞춘다(목록·트리가 한 화면에
+  { 주의: 불투명도 0.5 — TListBox 가 선택 배경에 쓰는 값과 같게 맞춘다(목록·트리가 한 화면에
     나란히 있을 때 농도가 달라 보이지 않게). selection 토큰이 이미 옅으므로 기본값(0.35)
     까지 내리면 흰 바탕에서 거의 사라지고, 1.0 은 검은 글자가 묻힐 만큼 진했다. }
   { 주의: 포커스가 없으면 선택 강조를 절반 아래로 죽인다(Windows 표준) — 그대로 진하면 키보드가
@@ -4377,7 +4377,7 @@ begin
     주의: Focused 일 때만 — 포커스가 없는데 점선이 남으면 되레 헷갈린다.
     주의: <b>여러 개를 고를 때만</b> 그린다.
       하나만 고르는 트리에서는 커서가 곧 선택이라 점선이 선택 배경을 한 번 더 두를 뿐이다.
-      <c>TSCThumbView</c> 와 같은 규칙. }
+      <c>TThumbView</c> 와 같은 규칙. }
   if LHasFocus and FMultiSelect and (AIndex = FSelectedIndex) then
   begin
     AD2D.DrawFocusRect(LSelRect, LTextColor, 0.55);
@@ -4386,7 +4386,7 @@ begin
   { 계층 연결선(옵션) — 선택 배경 위, 토글·아이콘 아래 레이어에 그린다. }
   PaintNodeLines(AD2D, ANode, AIndex, AY, AH, LX, FPaintAccessoryFg);
 
-  { 확장/축소 토글 — 글리프 SSOT(TSCGlyphs.DrawExpand)에 직접 위임한다. 다른 컨트롤이 쓰는
+  { 확장/축소 토글 — 글리프 SSOT(TGlyphs.DrawExpand)에 직접 위임한다. 다른 컨트롤이 쓰는
     DrawExpandToggle 래퍼(SCContainer.pas)는 Kind 를 egkDefault 로 고정하므로, 트리뷰만의
     기본 모양(ExpandGlyphKind, 기본 egkRoundRectSign)을 적용하려면 래퍼를 거치지 않고
     직접 호출해야 한다. 원/사각 모두 ARect 의 짧은 변에 맞춰 그리므로 배치식은 같다. }
@@ -4398,15 +4398,15 @@ begin
       LX - LToggleGap,
       AY + (AH - LToggleSize) div 2 + LToggleSize
     );
-    TSCGlyphs.DrawExpand(AD2D, LToggleRect, ANode.Expanded, AHover, CurrentPPI, FExpandGlyphKind, FPaintToggleFg);
+    TGlyphs.DrawExpand(AD2D, LToggleRect, ANode.Expanded, AHover, CurrentPPI, FExpandGlyphKind, FPaintToggleFg);
   end;
 
   { 체크박스 — 확장 토글 오른쪽, 아이콘 왼쪽. 자리를 차지한 만큼 뒤(아이콘/텍스트)를 민다.
-    글리프는 SSOT(TSCGlyphs.DrawCheckBox)에 위임하고, 부분 체크(cgsIndeterminate)는
+    글리프는 SSOT(TGlyphs.DrawCheckBox)에 위임하고, 부분 체크(cgsIndeterminate)는
     CheckState 가 자손을 집계해 정해 준다. }
   if FShowCheckBoxes then
   begin
-    TSCGlyphs.DrawCheckBox(AD2D, CheckBoxRect(ANode, AY, AH), ANode.CheckState, AHover, Enabled, CurrentPPI);
+    TGlyphs.DrawCheckBox(AD2D, CheckBoxRect(ANode, AY, AH), ANode.CheckState, AHover, Enabled, CurrentPPI);
     Inc(LX, CheckBoxSpace);
   end;
 
@@ -4480,7 +4480,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.PaintNodeLines(AD2D: TSCD2DCanvas; ANode: TSCTreeNode;
+procedure TCustomTreeView.PaintNodeLines(AD2D: TD2DCanvas; ANode: TTreeNode;
   AIndex, AY, AH, ALX: Integer; AColor: TColor);
 const
   MAX_LINE_DEPTH = 63;   // UInt64 마스크 한 비트가 한 레벨 — 그보다 깊으면 선을 접는다
@@ -4570,7 +4570,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.PaintStatusBar(AD2D: TSCD2DCanvas; const ARect: TRect);
+procedure TCustomTreeView.PaintStatusBar(AD2D: TD2DCanvas; const ARect: TRect);
 begin
   if ARect.Height <= 0 then
   begin
@@ -4596,7 +4596,7 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.BuildTreeLineFlags(ANodes: TList<TSCTreeNode>);
+procedure TCustomTreeView.BuildTreeLineFlags(ANodes: TList<TTreeNode>);
 const
   MAX_LINE_DEPTH = 63;
 begin
@@ -4647,9 +4647,9 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.Paint;
+procedure TCustomTreeView.Paint;
 var
-  LNodes: TList<TSCTreeNode>;
+  LNodes: TList<TTreeNode>;
   LY, I: Integer;
 begin
   if csDestroying in ComponentState then
@@ -4822,7 +4822,7 @@ begin
       PaintScrollBars(D2D);
       D2D.PopClip;
 
-      { 주의: <b>테두리를 그린다</b>. 베이스가 <c>TSCBorderedControl</c> 이라
+      { 주의: <b>테두리를 그린다</b>. 베이스가 <c>TBorderedControl</c> 이라
         <c>Border.Visible</c> 프로퍼티가 있으므로 여기서 <c>DrawBorder</c> 를 불러야 켠 값이 보인다 —
         안 부르면 오류도 경고도 없이 아무 일도 일어나지 않는다.
         주의: <b>맨 마지막</b>이다 — 내용·스크롤바 위에 얹혀야 경계가 끊기지 않는다. }
@@ -4835,17 +4835,17 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCTreeView'}
-procedure TSCTreeView.BuildFlatList;
+{$REGION 'TTreeView'}
+procedure TTreeView.BuildFlatList;
 begin
   inherited;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCCustomTreeView (ISCPrintable)'}
+{$REGION 'TCustomTreeView (ISCPrintable)'}
 
 { 노드의 깊이(뿌리=0). 부모를 타고 올라가 센다. }
-function SCTreeNodeDepth(ANode: TSCTreeNode): Integer;
+function SCTreeNodeDepth(ANode: TTreeNode): Integer;
 begin
   Result := 0;
 
@@ -4857,7 +4857,7 @@ begin
   end;
 end;
 
-function TSCCustomTreeView.PreparePrint(const APage: TSCPrintPageInfo): Integer;
+function TCustomTreeView.PreparePrint(const APage: TPrintPageInfo): Integer;
 const
   PRINT_ROW_H = 18;   { 인쇄 줄 높이(논리 단위) — 화면 DPI 와 무관하게 종이 기준 }
 begin
@@ -4877,7 +4877,7 @@ begin
   Result := (FFlatNodes.Count + FPrintRowsPerPage - 1) div FPrintRowsPerPage;
 end;
 
-procedure TSCCustomTreeView.PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+procedure TCustomTreeView.PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 const
   PRINT_ROW_H = 18;
   PRINT_FONT_PT = 9;
@@ -4923,13 +4923,13 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCustomTreeView (ISCAccessible)'}
-function TSCCustomTreeView.UIARole: TSCUIARole;
+{$REGION 'TCustomTreeView (ISCAccessible)'}
+function TCustomTreeView.UIARole: TSCUIARole;
 begin
   Result := urTree;
 end;
 
-function TSCCustomTreeView.UIAName: string;
+function TCustomTreeView.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -4938,52 +4938,52 @@ begin
   end;
 end;
 
-function TSCCustomTreeView.UIAValue: string;
+function TCustomTreeView.UIAValue: string;
 begin
   // 트리 자체는 단일 Value 를 갖지 않는다.
   Result := '';
 end;
 
-function TSCCustomTreeView.UIAPatterns: TSCUIAPatterns;
+function TCustomTreeView.UIAPatterns: TSCUIAPatterns;
 begin
   // 트리 루트는 선택 컨테이너(Selection) — 개별 노드가 SelectionItem/ExpandCollapse/Invoke 를 갖는다.
   Result := [upSelection, upScroll];
 end;
 
-function TSCCustomTreeView.UIAEnabled: Boolean;
+function TCustomTreeView.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCCustomTreeView.UIAInvoke;
+procedure TCustomTreeView.UIAInvoke;
 begin
   // 트리 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TSCCustomTreeView.UIAToggleState: TSCUIAToggle;
+function TCustomTreeView.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCCustomTreeView.UIAToggle;
+procedure TCustomTreeView.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCCustomTreeView.UIAReadOnly: Boolean;
+function TCustomTreeView.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCCustomTreeView.UIASetValue(const AValue: string);
+procedure TCustomTreeView.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCCustomTreeView.UIAElements: TSCUIAElements;
+function TCustomTreeView.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
-  LNodes: TList<TSCTreeNode>;
+  LNodes: TList<TTreeNode>;
   LLastAtDepth: TDictionary<Integer, Integer>;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 가시(펼쳐진 조상) 노드의 값복사 스냅샷을 반환한다.
@@ -5063,15 +5063,15 @@ begin
   end;
 end;
 
-procedure TSCCustomTreeView.UIAElementInvoke(const AId: Integer);
+procedure TCustomTreeView.UIAElementInvoke(const AId: Integer);
 begin
   // 노드 활성화 — 선택으로 위임(그리드 관례와 동일).
   UIAElementSelect(AId);
 end;
 
-procedure TSCCustomTreeView.UIAElementSelect(const AId: Integer);
+procedure TCustomTreeView.UIAElementSelect(const AId: Integer);
 var
-  LNodes: TList<TSCTreeNode>;
+  LNodes: TList<TTreeNode>;
 begin
   LNodes := GetDisplayNodes;
   if (AId < 0) or (AId >= LNodes.Count) then
@@ -5085,9 +5085,9 @@ begin
   InvalidateTree;
 end;
 
-procedure TSCCustomTreeView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCustomTreeView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 var
-  LNodes: TList<TSCTreeNode>;
+  LNodes: TList<TTreeNode>;
 begin
   LNodes := GetDisplayNodes;
   if (AId < 0) or (AId >= LNodes.Count) then
@@ -5120,18 +5120,18 @@ begin
   InvalidateTree;
 end;
 
-function TSCCustomTreeView.UIASelected: Boolean;
+function TCustomTreeView.UIASelected: Boolean;
 begin
   // 트리 루트는 선택 항목형 컨트롤 아님.
   Result := False;
 end;
 
-procedure TSCCustomTreeView.UIASelectSelf;
+procedure TCustomTreeView.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCCustomTreeView.UIAElementToggle(const AId: Integer);
+procedure TCustomTreeView.UIAElementToggle(const AId: Integer);
 begin
   // 체크박스를 켠 트리에서만 의미가 있다(꺼져 있으면 no-op).
   if not FShowCheckBoxes then
@@ -5148,31 +5148,31 @@ begin
   ToggleNodeCheck(LNodes[AId]);
 end;
 
-function TSCCustomTreeView.UIARange: TSCUIARange;
+function TCustomTreeView.UIARange: TSCUIARange;
 begin
   // 트리는 RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCCustomTreeView.UIARangeSetValue(const AValue: Double);
+procedure TCustomTreeView.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCCustomTreeView.UIAExpanded: Boolean;
+function TCustomTreeView.UIAExpanded: Boolean;
 begin
   // 루트 자체의 ExpandCollapse 패턴 미지원(개별 노드가 담당).
   Result := False;
 end;
 
-procedure TSCCustomTreeView.UIAExpandSelf(const AExpand: Boolean);
+procedure TCustomTreeView.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 {$ENDREGION}
 
-{$REGION 'TSCCustomTreeView (복사·ISCEditTarget)'}
-procedure TSCCustomTreeView.CopyToClipboard;
+{$REGION 'TCustomTreeView (복사·ISCEditTarget)'}
+procedure TCustomTreeView.CopyToClipboard;
 begin
   var LNodes := GetDisplayNodes;
   if LNodes.Count = 0 then
@@ -5214,12 +5214,12 @@ begin
   end;
 end;
 
-function TSCCustomTreeView.CanCut: Boolean;
+function TCustomTreeView.CanCut: Boolean;
 begin
   Result := False;
 end;
 
-function TSCCustomTreeView.CanCopy: Boolean;
+function TCustomTreeView.CanCopy: Boolean;
 begin
   { 고른 것이 하나라도 있어야 한다 — 전체 복사는 하지 않는다. }
   var LNodes := GetDisplayNodes;
@@ -5234,55 +5234,55 @@ begin
   Result := False;
 end;
 
-function TSCCustomTreeView.CanPaste: Boolean;
+function TCustomTreeView.CanPaste: Boolean;
 begin
   Result := False;
 end;
 
-function TSCCustomTreeView.CanDelete: Boolean;
+function TCustomTreeView.CanDelete: Boolean;
 begin
   Result := False;
 end;
 
-function TSCCustomTreeView.CanSelectAll: Boolean;
+function TCustomTreeView.CanSelectAll: Boolean;
 begin
   { 전체 선택은 다중 선택 모드에서만 뜻이 있다. }
   Result := FMultiSelect and (GetDisplayNodes.Count > 0);
 end;
 
-procedure TSCCustomTreeView.EditCut;
+procedure TCustomTreeView.EditCut;
 begin
   { 읽기 전용. }
 end;
 
-procedure TSCCustomTreeView.EditCopy;
+procedure TCustomTreeView.EditCopy;
 begin
   CopyToClipboard;
 end;
 
-procedure TSCCustomTreeView.EditPaste;
+procedure TCustomTreeView.EditPaste;
 begin
   { 읽기 전용. }
 end;
 
-procedure TSCCustomTreeView.EditDelete;
+procedure TCustomTreeView.EditDelete;
 begin
   { 읽기 전용. }
 end;
 
-procedure TSCCustomTreeView.EditSelectAll;
+procedure TCustomTreeView.EditSelectAll;
 begin
   SelectAll;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCCustomTreeView (ISCViewTarget)'}
-function TSCCustomTreeView.CanView(ACommand: TSCViewCommand): Boolean;
+{$REGION 'TCustomTreeView (ISCViewTarget)'}
+function TCustomTreeView.CanView(ACommand: TViewCommand): Boolean;
 begin
   Result := ACommand in [vwExpandAll, vwCollapseAll];
 end;
 
-procedure TSCCustomTreeView.ExecuteView(ACommand: TSCViewCommand);
+procedure TCustomTreeView.ExecuteView(ACommand: TViewCommand);
 begin
   case ACommand of
     vwExpandAll:

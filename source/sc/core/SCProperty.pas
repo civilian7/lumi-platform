@@ -6,7 +6,7 @@
 ///   (2) 변경 종류(kind) — 색/표시 변경(pcRepaint)과 크기/폰트 변경(pcRelayout)을 구분해
 ///       소유 컨트롤이 재도색만 할지 재레이아웃까지 할지 판단할 수 있게 한다. 별도 이벤트를
 ///       신설하지 않고 TSCPersistent 의 OnChanged 를 그대로 쓰되, 소유 컨트롤 핸들러가
-///       LastChange 를 읽어 종류를 판별한다(TSCBorder 등 기존 OnChange 계약과 충돌 없음).
+///       LastChange 를 읽어 종류를 판별한다(TBorder 등 기존 OnChange 계약과 충돌 없음).
 ///   (3) DPI 스케일 훅(ChangeScale) + ScaleValue — 96DPI 논리값 픽셀 프로퍼티를 소유 컨트롤의
 ///       ChangeScale 에서 일괄 스케일할 수 있게 한다.
 ///   테마 색 해석(clNone→Theme)은 core 레이어라 여기 두지 않는다(controls 의 Paint 에서 처리).
@@ -70,7 +70,7 @@ type
   ///
   ///   <para>주의: <c>All</c> 의 기본값은 <b>소유 컨트롤마다 다르다</b>(그룹박스 6, 다른 곳 0).
   ///   <c>default</c> 지시어는 컴파일 타임 상수만 받으므로 쓸 수 없다 — 생성자에서 받은
-  ///   기본값을 <c>FDefAll</c> 에 보관하고 <c>stored</c> 로 판정한다(<c>TSCBorder</c> 와 같은 방식).
+  ///   기본값을 <c>FDefAll</c> 에 보관하고 <c>stored</c> 로 판정한다(<c>TBorder</c> 와 같은 방식).
   ///   이걸 빠뜨리면 손대지 않은 폼에도 <c>All</c> 이 매번 <c>.dfm</c> 에 기록된다.</para>
   /// </remarks>
   TSCPadding = class(TSCProperty)

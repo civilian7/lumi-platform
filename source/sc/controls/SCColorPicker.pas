@@ -1,6 +1,6 @@
 ﻿/// <summary>
-///   색 선택 대화상자의 부품 — HS 평면(<see cref="TSCHueSatField"/>)과
-///   명도 바(<see cref="TSCLuminanceBar"/>), 그리고 색 격자(<see cref="TSCSwatchGrid"/>).
+///   색 선택 대화상자의 부품 — HS 평면(<see cref="THueSatField"/>)과
+///   명도 바(<see cref="TLuminanceBar"/>), 그리고 색 격자(<see cref="TSwatchGrid"/>).
 /// </summary>
 /// <remarks>
 ///   Windows 표준 색 대화상자와 <b>같은 모델</b>을 쓴다 — HSL 을 0~239(색상) / 0~240(채도·명도)
@@ -35,7 +35,7 @@ const
 
 type
   /// <summary>Windows 모델의 HLS 값(색상 0~239, 채도·명도 0~240).</summary>
-  TSCHLS = record
+  THLS = record
     Hue: Integer;
     Sat: Integer;
     Lum: Integer;
@@ -44,16 +44,16 @@ type
 /// <summary>RGB 색을 Windows 범위의 HLS 로 바꾼다.</summary>
 /// <param name="AColor">변환할 색.</param>
 /// <returns>색상 0~239, 채도·명도 0~240.</returns>
-function SCColorToHLS(AColor: TColor): TSCHLS;
+function SCColorToHLS(AColor: TColor): THLS;
 
 /// <summary>Windows 범위의 HLS 를 RGB 색으로 바꾼다.</summary>
 /// <param name="AHLS">색상 0~239, 채도·명도 0~240.</param>
 /// <returns>변환된 색.</returns>
-function SCHLSToColor(const AHLS: TSCHLS): TColor;
+function SCHLSToColor(const AHLS: THLS): TColor;
 
 type
   /// <summary>색상×채도 평면. 가로가 색상, 세로가 채도(위가 진함)다.</summary>
-  TSCHueSatField = class(TSCCustomControl, ISCAccessible)
+  THueSatField = class(TSCCustomControl, ISCAccessible)
   private
     FHue: Integer;
     FSat: Integer;
@@ -74,7 +74,7 @@ type
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure CancelPointerTracking; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     function  UIARole: TSCUIARole;
     function  UIAName: string;
@@ -114,7 +114,7 @@ type
   end;
 
   /// <summary>명도 바. 위가 밝고 아래가 어둡다 — Windows 와 같은 방향.</summary>
-  TSCLuminanceBar = class(TSCCustomControl, ISCAccessible)
+  TLuminanceBar = class(TSCCustomControl, ISCAccessible)
   private
     FHue: Integer;
     FSat: Integer;
@@ -136,7 +136,7 @@ type
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure CancelPointerTracking; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     function  UIARole: TSCUIARole;
     function  UIAName: string;
@@ -176,10 +176,10 @@ type
   ///   색 격자. 기본 색(8×6)과 사용자 지정 색(8×2) 양쪽에 쓴다.
   /// </summary>
   /// <remarks>
-  ///   주의: <see cref="TSCColorPalette"/> 와 달리 <b>격자만</b> 그린다 — 슬라이더·미리보기 줄이
+  ///   주의: <see cref="TColorPalette"/> 와 달리 <b>격자만</b> 그린다 — 슬라이더·미리보기 줄이
   ///   붙어 있지 않아 대화상자 배치에 그대로 넣을 수 있다.
   /// </remarks>
-  TSCSwatchGrid = class(TSCCustomControl, ISCAccessible)
+  TSwatchGrid = class(TSCCustomControl, ISCAccessible)
   private
     FCols: Integer;
     FRows: Integer;
@@ -201,7 +201,7 @@ type
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     function  UIARole: TSCUIARole;
     function  UIAName: string;
@@ -283,7 +283,7 @@ const
 
 {$REGION 'HLS 변환'}
 
-function SCColorToHLS(AColor: TColor): TSCHLS;
+function SCColorToHLS(AColor: TColor): THLS;
 begin
   var LRGB := ColorToRGB(AColor);
   var LR := GetRValue(LRGB) / 255;
@@ -335,7 +335,7 @@ begin
   Result.Lum := Round(LL * SC_HLS_MAX);
 end;
 
-function SCHLSToColor(const AHLS: TSCHLS): TColor;
+function SCHLSToColor(const AHLS: THLS): TColor;
 
   function HueToRGB(AP, AQ, AT: Double): Double;
   begin
@@ -399,9 +399,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCHueSatField'}
+{$REGION 'THueSatField'}
 
-constructor TSCHueSatField.Create(AOwner: TComponent);
+constructor THueSatField.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -412,19 +412,19 @@ begin
   Height := 190;
 end;
 
-procedure TSCHueSatField.CreateParams(var Params: TCreateParams);
+procedure THueSatField.CreateParams(var Params: TCreateParams);
 begin
   inherited;
   Params.Style := Params.Style or WS_TABSTOP;
 end;
 
-function TSCHueSatField.MarkerPos: TPoint;
+function THueSatField.MarkerPos: TPoint;
 begin
   Result.X := Round(FHue / SC_HLS_HUE_MAX * (ClientWidth - 1));
   Result.Y := Round((1 - FSat / SC_HLS_MAX) * (ClientHeight - 1));
 end;
 
-procedure TSCHueSatField.PickAt(AX, AY: Integer);
+procedure THueSatField.PickAt(AX, AY: Integer);
 begin
   var LW := Max(1, ClientWidth - 1);
   var LH := Max(1, ClientHeight - 1);
@@ -435,7 +435,7 @@ begin
   SetHueSat(LHue, LSat);
 end;
 
-procedure TSCHueSatField.SetHueSat(AHue, ASat: Integer);
+procedure THueSatField.SetHueSat(AHue, ASat: Integer);
 begin
   AHue := EnsureRange(AHue, 0, SC_HLS_HUE_MAX);
   ASat := EnsureRange(ASat, 0, SC_HLS_MAX);
@@ -455,17 +455,17 @@ begin
   end;
 end;
 
-procedure TSCHueSatField.SetHue(AValue: Integer);
+procedure THueSatField.SetHue(AValue: Integer);
 begin
   SetHueSat(AValue, FSat);
 end;
 
-procedure TSCHueSatField.SetSat(AValue: Integer);
+procedure THueSatField.SetSat(AValue: Integer);
 begin
   SetHueSat(FHue, AValue);
 end;
 
-procedure TSCHueSatField.KeyDown(var Key: Word; Shift: TShiftState);
+procedure THueSatField.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
 
@@ -492,7 +492,7 @@ begin
   Key := 0;
 end;
 
-procedure TSCHueSatField.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure THueSatField.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -511,7 +511,7 @@ begin
   PickAt(AX, AY);
 end;
 
-procedure TSCHueSatField.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure THueSatField.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -521,7 +521,7 @@ begin
   end;
 end;
 
-procedure TSCHueSatField.CancelPointerTracking;
+procedure THueSatField.CancelPointerTracking;
 begin
   inherited;
 
@@ -529,7 +529,7 @@ begin
   FTracking := False;
 end;
 
-procedure TSCHueSatField.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure THueSatField.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -540,12 +540,12 @@ begin
   end;
 end;
 
-procedure TSCHueSatField.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure THueSatField.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 세로 한 줄씩 — 그 열의 색상은 고정이고 채도만 변하므로 그라데이션 한 번으로 끝난다.
     가로 픽셀마다 세로 그라데이션을 그리는 편이 세로줄마다 가로로 그리는 것보다
     호출 수가 적다(폭 176 < 높이 190). }
-  var LHLS: TSCHLS;
+  var LHLS: THLS;
   LHLS.Lum := SC_HLS_MAX div 2;
 
   for var X := 0 to ClientWidth - 1 do
@@ -574,84 +574,84 @@ begin
   end;
 end;
 
-function TSCHueSatField.UIARole: TSCUIARole;
+function THueSatField.UIARole: TSCUIARole;
 begin
   Result := urSlider;
 end;
 
-function TSCHueSatField.UIAName: string;
+function THueSatField.UIAName: string;
 begin
   Result := SRes(@SColorPickerUIAHueSaturationName);
 end;
 
-function TSCHueSatField.UIAValue: string;
+function THueSatField.UIAValue: string;
 begin
   Result := SRes(@SColorPickerUIAHueSaturationValueFormat, [FHue, FSat]);
 end;
 
-function TSCHueSatField.UIAPatterns: TSCUIAPatterns;
+function THueSatField.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCHueSatField.UIAEnabled: Boolean;
+function THueSatField.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCHueSatField.UIAInvoke;
+procedure THueSatField.UIAInvoke;
 begin
 end;
 
-function TSCHueSatField.UIAToggleState: TSCUIAToggle;
+function THueSatField.UIAToggleState: TSCUIAToggle;
 begin
   Result := utIndeterminate;
 end;
 
-procedure TSCHueSatField.UIAToggle;
+procedure THueSatField.UIAToggle;
 begin
 end;
 
-function TSCHueSatField.UIAReadOnly: Boolean;
+function THueSatField.UIAReadOnly: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCHueSatField.UIASetValue(const AValue: string);
+procedure THueSatField.UIASetValue(const AValue: string);
 begin
 end;
 
-function TSCHueSatField.UIAElements: TSCUIAElements;
+function THueSatField.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCHueSatField.UIAElementInvoke(const AId: Integer);
+procedure THueSatField.UIAElementInvoke(const AId: Integer);
 begin
 end;
 
-procedure TSCHueSatField.UIAElementSelect(const AId: Integer);
+procedure THueSatField.UIAElementSelect(const AId: Integer);
 begin
 end;
 
-procedure TSCHueSatField.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure THueSatField.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
 end;
 
-function TSCHueSatField.UIASelected: Boolean;
+function THueSatField.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCHueSatField.UIASelectSelf;
+procedure THueSatField.UIASelectSelf;
 begin
 end;
 
-procedure TSCHueSatField.UIAElementToggle(const AId: Integer);
+procedure THueSatField.UIAElementToggle(const AId: Integer);
 begin
 end;
 
-function TSCHueSatField.UIARange: TSCUIARange;
+function THueSatField.UIARange: TSCUIARange;
 begin
   { 2차원이라 하나로는 다 담기지 않는다 — 색상을 값으로 알린다(채도는 UIAValue 에). }
   Result.Value := FHue;
@@ -662,25 +662,25 @@ begin
   Result.ReadOnly := False;
 end;
 
-procedure TSCHueSatField.UIARangeSetValue(const AValue: Double);
+procedure THueSatField.UIARangeSetValue(const AValue: Double);
 begin
   SetHueSat(Round(AValue), FSat);
 end;
 
-function TSCHueSatField.UIAExpanded: Boolean;
+function THueSatField.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCHueSatField.UIAExpandSelf(const AExpand: Boolean);
+procedure THueSatField.UIAExpandSelf(const AExpand: Boolean);
 begin
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCLuminanceBar'}
+{$REGION 'TLuminanceBar'}
 
-constructor TSCLuminanceBar.Create(AOwner: TComponent);
+constructor TLuminanceBar.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -692,25 +692,25 @@ begin
   Height := 190;
 end;
 
-procedure TSCLuminanceBar.CreateParams(var Params: TCreateParams);
+procedure TLuminanceBar.CreateParams(var Params: TCreateParams);
 begin
   inherited;
   Params.Style := Params.Style or WS_TABSTOP;
 end;
 
-function TSCLuminanceBar.BarRect: TRect;
+function TLuminanceBar.BarRect: TRect;
 begin
   Result := Rect(0, 0,
     ClientWidth - MulDiv(CArrowW + CBarGap, FCurrentPPI, 96), ClientHeight);
 end;
 
-procedure TSCLuminanceBar.PickAt(AY: Integer);
+procedure TLuminanceBar.PickAt(AY: Integer);
 begin
   var LH := Max(1, ClientHeight - 1);
   SetLum(Round((1 - EnsureRange(AY, 0, LH) / LH) * SC_HLS_MAX));
 end;
 
-procedure TSCLuminanceBar.SetHue(AValue: Integer);
+procedure TLuminanceBar.SetHue(AValue: Integer);
 begin
   AValue := EnsureRange(AValue, 0, SC_HLS_HUE_MAX);
   if FHue <> AValue then
@@ -720,7 +720,7 @@ begin
   end;
 end;
 
-procedure TSCLuminanceBar.SetSat(AValue: Integer);
+procedure TLuminanceBar.SetSat(AValue: Integer);
 begin
   AValue := EnsureRange(AValue, 0, SC_HLS_MAX);
   if FSat <> AValue then
@@ -730,7 +730,7 @@ begin
   end;
 end;
 
-procedure TSCLuminanceBar.SetLum(AValue: Integer);
+procedure TLuminanceBar.SetLum(AValue: Integer);
 begin
   AValue := EnsureRange(AValue, 0, SC_HLS_MAX);
   if FLum = AValue then
@@ -747,7 +747,7 @@ begin
   end;
 end;
 
-procedure TSCLuminanceBar.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TLuminanceBar.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
 
@@ -771,7 +771,7 @@ begin
   Key := 0;
 end;
 
-procedure TSCLuminanceBar.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TLuminanceBar.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -790,7 +790,7 @@ begin
   PickAt(AY);
 end;
 
-procedure TSCLuminanceBar.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TLuminanceBar.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -800,7 +800,7 @@ begin
   end;
 end;
 
-procedure TSCLuminanceBar.CancelPointerTracking;
+procedure TLuminanceBar.CancelPointerTracking;
 begin
   inherited;
 
@@ -808,7 +808,7 @@ begin
   FTracking := False;
 end;
 
-procedure TSCLuminanceBar.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TLuminanceBar.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -819,7 +819,7 @@ begin
   end;
 end;
 
-procedure TSCLuminanceBar.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TLuminanceBar.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   D2D.Clear(Theme('bg'));
 
@@ -827,7 +827,7 @@ begin
   var LBar := BarRect;
   var LMid := LBar.Top + LBar.Height div 2;
 
-  var LHLS: TSCHLS;
+  var LHLS: THLS;
   LHLS.Hue := FHue;
   LHLS.Sat := FSat;
   LHLS.Lum := SC_HLS_MAX div 2;
@@ -846,7 +846,7 @@ begin
   var LX := LBar.Right + MulDiv(CBarGap, FCurrentPPI, 96);
 
   { 마커는 공용 렌더러가 그린다 — 값을 가리키는 표시는 컨트롤마다 달라 보이면 안 된다. }
-  TSCGlyphs.DrawMarker(D2D,
+  TGlyphs.DrawMarker(D2D,
     Rect(LX, LY - LAH div 2, LX + LAW, LY + LAH div 2), 0, Theme('text'));
 
   if Focused then
@@ -855,84 +855,84 @@ begin
   end;
 end;
 
-function TSCLuminanceBar.UIARole: TSCUIARole;
+function TLuminanceBar.UIARole: TSCUIARole;
 begin
   Result := urSlider;
 end;
 
-function TSCLuminanceBar.UIAName: string;
+function TLuminanceBar.UIAName: string;
 begin
   Result := SRes(@SColorPickerUIABrightnessName);
 end;
 
-function TSCLuminanceBar.UIAValue: string;
+function TLuminanceBar.UIAValue: string;
 begin
   Result := IntToStr(FLum);
 end;
 
-function TSCLuminanceBar.UIAPatterns: TSCUIAPatterns;
+function TLuminanceBar.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCLuminanceBar.UIAEnabled: Boolean;
+function TLuminanceBar.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCLuminanceBar.UIAInvoke;
+procedure TLuminanceBar.UIAInvoke;
 begin
 end;
 
-function TSCLuminanceBar.UIAToggleState: TSCUIAToggle;
+function TLuminanceBar.UIAToggleState: TSCUIAToggle;
 begin
   Result := utIndeterminate;
 end;
 
-procedure TSCLuminanceBar.UIAToggle;
+procedure TLuminanceBar.UIAToggle;
 begin
 end;
 
-function TSCLuminanceBar.UIAReadOnly: Boolean;
+function TLuminanceBar.UIAReadOnly: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCLuminanceBar.UIASetValue(const AValue: string);
+procedure TLuminanceBar.UIASetValue(const AValue: string);
 begin
 end;
 
-function TSCLuminanceBar.UIAElements: TSCUIAElements;
+function TLuminanceBar.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCLuminanceBar.UIAElementInvoke(const AId: Integer);
+procedure TLuminanceBar.UIAElementInvoke(const AId: Integer);
 begin
 end;
 
-procedure TSCLuminanceBar.UIAElementSelect(const AId: Integer);
+procedure TLuminanceBar.UIAElementSelect(const AId: Integer);
 begin
 end;
 
-procedure TSCLuminanceBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TLuminanceBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
 end;
 
-function TSCLuminanceBar.UIASelected: Boolean;
+function TLuminanceBar.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCLuminanceBar.UIASelectSelf;
+procedure TLuminanceBar.UIASelectSelf;
 begin
 end;
 
-procedure TSCLuminanceBar.UIAElementToggle(const AId: Integer);
+procedure TLuminanceBar.UIAElementToggle(const AId: Integer);
 begin
 end;
 
-function TSCLuminanceBar.UIARange: TSCUIARange;
+function TLuminanceBar.UIARange: TSCUIARange;
 begin
   Result.Value := FLum;
   Result.Min := 0;
@@ -942,25 +942,25 @@ begin
   Result.ReadOnly := False;
 end;
 
-procedure TSCLuminanceBar.UIARangeSetValue(const AValue: Double);
+procedure TLuminanceBar.UIARangeSetValue(const AValue: Double);
 begin
   SetLum(Round(AValue));
 end;
 
-function TSCLuminanceBar.UIAExpanded: Boolean;
+function TLuminanceBar.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCLuminanceBar.UIAExpandSelf(const AExpand: Boolean);
+procedure TLuminanceBar.UIAExpandSelf(const AExpand: Boolean);
 begin
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSwatchGrid'}
+{$REGION 'TSwatchGrid'}
 
-constructor TSCSwatchGrid.Create(AOwner: TComponent);
+constructor TSwatchGrid.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -975,13 +975,13 @@ begin
   Height := LSize.cy;
 end;
 
-procedure TSCSwatchGrid.CreateParams(var Params: TCreateParams);
+procedure TSwatchGrid.CreateParams(var Params: TCreateParams);
 begin
   inherited;
   Params.Style := Params.Style or WS_TABSTOP;
 end;
 
-function TSCSwatchGrid.PreferredSize: TSize;
+function TSwatchGrid.PreferredSize: TSize;
 begin
   var LW := MulDiv(CSwatchW, FCurrentPPI, 96);
   var LH := MulDiv(CSwatchH, FCurrentPPI, 96);
@@ -992,7 +992,7 @@ begin
   Result.cy := FRows * LH + (FRows - 1) * LGap + LRing * 2;
 end;
 
-procedure TSCSwatchGrid.PadColors;
+procedure TSwatchGrid.PadColors;
 begin
   { 주의: 모자란 칸은 빈 칸(clNone)으로 채운다 — SetLength 의 0 은 clBlack 이라, 색을 10개만 준 격자의 나머지가 검은 견본으로
     그려지고 고를 수도 있었다(SelectColor(clBlack) 이 그 가짜 칸을 골랐다). }
@@ -1007,7 +1007,7 @@ begin
   end;
 end;
 
-procedure TSCSwatchGrid.SetGrid(ACols, ARows: Integer);
+procedure TSwatchGrid.SetGrid(ACols, ARows: Integer);
 begin
   FCols := Max(1, ACols);
   FRows := Max(1, ARows);
@@ -1019,7 +1019,7 @@ begin
   Invalidate;
 end;
 
-function TSCSwatchGrid.CellRect(AIndex: Integer): TRect;
+function TSwatchGrid.CellRect(AIndex: Integer): TRect;
 begin
   var LW := MulDiv(CSwatchW, FCurrentPPI, 96);
   var LH := MulDiv(CSwatchH, FCurrentPPI, 96);
@@ -1039,7 +1039,7 @@ begin
     LRing + LRow * (LH + LGap) + LH);
 end;
 
-function TSCSwatchGrid.IndexAt(AX, AY: Integer): Integer;
+function TSwatchGrid.IndexAt(AX, AY: Integer): Integer;
 begin
   for var I := 0 to FCols * FRows - 1 do
   begin
@@ -1052,7 +1052,7 @@ begin
   Result := -1;
 end;
 
-procedure TSCSwatchGrid.SetColors(const AValue: TArray<TColor>);
+procedure TSwatchGrid.SetColors(const AValue: TArray<TColor>);
 begin
   FColors := AValue;
   PadColors;
@@ -1060,7 +1060,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSwatchGrid.SetIndex(AValue: Integer);
+procedure TSwatchGrid.SetIndex(AValue: Integer);
 begin
   if AValue < -1 then
   begin
@@ -1086,7 +1086,7 @@ begin
   end;
 end;
 
-function TSCSwatchGrid.SelectedColor: TColor;
+function TSwatchGrid.SelectedColor: TColor;
 begin
   if (FIndex >= 0) and (FIndex < Length(FColors)) then
   begin
@@ -1098,7 +1098,7 @@ begin
   end;
 end;
 
-function TSCSwatchGrid.SelectColor(AColor: TColor): Boolean;
+function TSwatchGrid.SelectColor(AColor: TColor): Boolean;
 begin
   for var I := 0 to Length(FColors) - 1 do
   begin
@@ -1113,7 +1113,7 @@ begin
   Result := False;
 end;
 
-procedure TSCSwatchGrid.CMMouseLeave(var AMsg: TMessage);
+procedure TSwatchGrid.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1124,7 +1124,7 @@ begin
   end;
 end;
 
-procedure TSCSwatchGrid.DblClick;
+procedure TSwatchGrid.DblClick;
 begin
   inherited;
 
@@ -1134,7 +1134,7 @@ begin
   end;
 end;
 
-procedure TSCSwatchGrid.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TSwatchGrid.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
 
@@ -1168,7 +1168,7 @@ begin
   ItemIndex := EnsureRange(LNew, 0, FCols * FRows - 1);
 end;
 
-procedure TSCSwatchGrid.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TSwatchGrid.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1189,7 +1189,7 @@ begin
   end;
 end;
 
-procedure TSCSwatchGrid.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TSwatchGrid.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1201,7 +1201,7 @@ begin
   end;
 end;
 
-procedure TSCSwatchGrid.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSwatchGrid.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   D2D.Clear(Theme('bg'));
 
@@ -1244,17 +1244,17 @@ begin
   end;
 end;
 
-function TSCSwatchGrid.UIARole: TSCUIARole;
+function TSwatchGrid.UIARole: TSCUIARole;
 begin
   Result := urList;
 end;
 
-function TSCSwatchGrid.UIAName: string;
+function TSwatchGrid.UIAName: string;
 begin
   Result := Name;
 end;
 
-function TSCSwatchGrid.UIAValue: string;
+function TSwatchGrid.UIAValue: string;
 begin
   var LColor := SelectedColor;
   if LColor = clNone then
@@ -1266,83 +1266,83 @@ begin
   Result := Format('#%.2x%.2x%.2x', [GetRValue(LRGB), GetGValue(LRGB), GetBValue(LRGB)]);
 end;
 
-function TSCSwatchGrid.UIAPatterns: TSCUIAPatterns;
+function TSwatchGrid.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCSwatchGrid.UIAEnabled: Boolean;
+function TSwatchGrid.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCSwatchGrid.UIAInvoke;
+procedure TSwatchGrid.UIAInvoke;
 begin
 end;
 
-function TSCSwatchGrid.UIAToggleState: TSCUIAToggle;
+function TSwatchGrid.UIAToggleState: TSCUIAToggle;
 begin
   Result := utIndeterminate;
 end;
 
-procedure TSCSwatchGrid.UIAToggle;
+procedure TSwatchGrid.UIAToggle;
 begin
 end;
 
-function TSCSwatchGrid.UIAReadOnly: Boolean;
+function TSwatchGrid.UIAReadOnly: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSwatchGrid.UIASetValue(const AValue: string);
+procedure TSwatchGrid.UIASetValue(const AValue: string);
 begin
 end;
 
-function TSCSwatchGrid.UIAElements: TSCUIAElements;
+function TSwatchGrid.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCSwatchGrid.UIAElementInvoke(const AId: Integer);
+procedure TSwatchGrid.UIAElementInvoke(const AId: Integer);
 begin
 end;
 
-procedure TSCSwatchGrid.UIAElementSelect(const AId: Integer);
+procedure TSwatchGrid.UIAElementSelect(const AId: Integer);
 begin
 end;
 
-procedure TSCSwatchGrid.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TSwatchGrid.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
 end;
 
-function TSCSwatchGrid.UIASelected: Boolean;
+function TSwatchGrid.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSwatchGrid.UIASelectSelf;
+procedure TSwatchGrid.UIASelectSelf;
 begin
 end;
 
-procedure TSCSwatchGrid.UIAElementToggle(const AId: Integer);
+procedure TSwatchGrid.UIAElementToggle(const AId: Integer);
 begin
 end;
 
-function TSCSwatchGrid.UIARange: TSCUIARange;
+function TSwatchGrid.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCSwatchGrid.UIARangeSetValue(const AValue: Double);
+procedure TSwatchGrid.UIARangeSetValue(const AValue: Double);
 begin
 end;
 
-function TSCSwatchGrid.UIAExpanded: Boolean;
+function TSwatchGrid.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSwatchGrid.UIAExpandSelf(const AExpand: Boolean);
+procedure TSwatchGrid.UIAExpandSelf(const AExpand: Boolean);
 begin
 end;
 

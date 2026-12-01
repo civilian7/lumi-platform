@@ -1185,8 +1185,8 @@ end;
   <c>RunMain</c> 이 그것을 흡수하고 로그만 남기므로 <b>UIA 는 조용히 빈손</b>이 되고,
   로그에는 같은 예외가 수십 줄 쌓인다.
 
-  주의: <b>드롭다운이 정확히 이 모양이다.</b> <c>TSCComboBox</c> 의 목록은
-  <c>TSCListBox.Create(nil)</c> 로 태어나 <b>펼쳐질 때만</b> 팝업에 붙는다 —
+  주의: <b>드롭다운이 정확히 이 모양이다.</b> <c>TComboBox</c> 의 목록은
+  <c>TListBox.Create(nil)</c> 로 태어나 <b>펼쳐질 때만</b> 팝업에 붙는다 —
   닫히면 다시 부모가 없다. 그런데 열려 있는 동안 만들어진 프로바이더를 UIA 가
   <b>닫힌 뒤에도</b> 쥐고 물어본다.
   (거르지 않으면 콤보에서 항목을 고를 때 호스트 24건 · 리더 6건이 쏟아진다 —
@@ -3362,7 +3362,7 @@ begin
     Exit(HRESULT(UIA_E_ELEMENTNOTAVAILABLE));
   end;
 
-  // ISCAccessibleMultiSelect 를 함께 구현한 컨트롤(예: TSCThumbView)은 실제 다중선택
+  // ISCAccessibleMultiSelect 를 함께 구현한 컨트롤(예: TThumbView)은 실제 다중선택
   // 여부를 반영하고, 미구현 컨트롤(단일 선택)은 기존처럼 False.
   LCanMulti := False;
   RunMain(

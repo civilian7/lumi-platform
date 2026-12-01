@@ -566,9 +566,20 @@ type
     without taking the focus. SC's hint windows draw themselves (a layered
     surface); the base sizes to the text and shows the window. }
   THintWindow = class(TCustomControl)
+  private
+    FOverlayHost: UI.Controls.TWinControl;
   protected
     procedure CreateParams(var Params: TCreateParams); override;
     procedure Paint; override;
+    { Shown inside the platform form under ARect (screen pixels) when it fits there: on the form's overlay
+      layer, drawn with the form (Paint, PaintTarget), no window of its own - as GPUI draws a tooltip. False:
+      it does not fit (the form's edge, no platform form there); the caller shows its window. }
+    function ShowAsOverlay(const ARect: TRect): Boolean;
+    { on a form's overlay layer now }
+    function InOverlay: Boolean;
+    { taken off the overlay layer (ReleaseHandle): what a hint shown there undoes }
+    procedure OverlayHidden; virtual;
+    procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   public
     constructor Create(AOwner: TComponent); override;
     { show AHint at ARect (screen pixels) }
@@ -1706,10 +1717,72 @@ begin
     if ARect.Top < Info.rcWork.Top then
       ARect.Offset(0, Info.rcWork.Top - ARect.Top);
   end;
+  if ShowAsOverlay(ARect) then
+    Exit;
   SetBounds(ARect.Left, ARect.Top, ARect.Width, ARect.Height);
   SetWindowPos(Handle, HWND_TOPMOST, ARect.Left, ARect.Top, ARect.Width, ARect.Height,
     SWP_NOACTIVATE or SWP_SHOWWINDOW);
   InvalidateRect(Handle, nil, False);
+end;
+
+function THintWindow.ShowAsOverlay(const ARect: TRect): Boolean;
+begin
+  Result := False;
+  { its own window out of the way first: the form is looked for under the hint's place }
+  if FUtilityWindow <> 0 then
+    ShowWindow(FUtilityWindow, SW_HIDE);
+  var Form := UI.Forms.FormOfWindow(GetAncestor(WindowFromPoint(ARect.TopLeft), GA_ROOT));
+  var Client: TRect;
+  if not Assigned(Form) or not Winapi.Windows.GetClientRect(Form.Handle, Client) then
+  begin
+    if Assigned(FOverlayHost) then
+      ReleaseHandle;
+    Exit;
+  end;
+  var Origin := Point(0, 0);
+  Winapi.Windows.ClientToScreen(Form.Handle, Origin);
+  Client.Offset(Origin.X, Origin.Y);
+  if (ARect.Left < Client.Left) or (ARect.Top < Client.Top) or (ARect.Right > Client.Right) or
+    (ARect.Bottom > Client.Bottom) then
+  begin
+    if Assigned(FOverlayHost) then
+      ReleaseHandle;
+    Exit;
+  end;
+  if FOverlayHost <> Form then
+  begin
+    if Assigned(FOverlayHost) then
+      FOverlayHost.RemoveOverlay(Self);
+    FOverlayHost := Form;
+    { the form may go first }
+    Form.FreeNotification(Self);
+    { the mouse goes through: the control under it keeps its hover }
+    Form.AddOverlay(Self, False);
+  end;
+  var Scale := Form.Scale;
+  UI.Controls.TControl(Self).SetBounds((ARect.Left - Origin.X) / Scale, (ARect.Top - Origin.Y) / Scale,
+    ARect.Width / Scale, ARect.Height / Scale);
+  Invalidate;
+  Result := True;
+end;
+
+function THintWindow.InOverlay: Boolean;
+begin
+  Result := Assigned(FOverlayHost);
+end;
+
+procedure THintWindow.OverlayHidden;
+begin
+end;
+
+procedure THintWindow.Notification(AComponent: TComponent; Operation: TOperation);
+begin
+  inherited Notification(AComponent, Operation);
+  if (Operation = opRemove) and (AComponent = FOverlayHost) then
+  begin
+    FOverlayHost := nil;
+    OverlayHidden;
+  end;
 end;
 
 procedure THintWindow.ActivateHintData(ARect: TRect; const AHint: string; AData: TCustomData);
@@ -1734,6 +1807,12 @@ end;
 
 procedure THintWindow.ReleaseHandle;
 begin
+  if Assigned(FOverlayHost) then
+  begin
+    FOverlayHost.RemoveOverlay(Self);
+    FOverlayHost := nil;
+    OverlayHidden;
+  end;
   if HandleAllocated then
   begin
     if FUtilityWindow <> 0 then

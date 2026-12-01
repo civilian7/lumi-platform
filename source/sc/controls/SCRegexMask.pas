@@ -6,7 +6,7 @@
     될 수 있는가」를 물어야 한다(안 되는 글자는 받지 않는다) — 그래서 NFA 를 직접 돈다(상태 집합이 비지 않으면 앞부분).
   주의: 지원: 글자, 이스케이프(\d \w \s \D \W \S, \x{HHHH}, \uHHHH, 특수 문자), 문자 집합 [...](범위·부정·이스케이프), ., 묶음
     (...)·(?:...), 고르기 |, 반복 * + ? {n} {n,} {n,m}. ^ 와 $ 는 마스크가 늘 전체를 보므로 무시한다.
-    역참조·앞보기 같은 것은 마스크에 뜻이 없어 받지 않는다(ESCRegexMaskError). *)
+    역참조·앞보기 같은 것은 마스크에 뜻이 없어 받지 않는다(ERegexMaskError). *)
 
 interface
 
@@ -17,10 +17,10 @@ uses
 
 type
   /// <summary>식 문법 오류.</summary>
-  ESCRegexMaskError = class(Exception);
+  ERegexMaskError = class(Exception);
 
   /// <summary>정규식 마스크 — 식을 한 번 엮어 두고 입력 글을 판정한다.</summary>
-  TSCRegexMask = class
+  TRegexMask = class
   private
     type
       { 코드 포인트 범위 — 서로게이트 쌍(이모지·확장 한자)도 글자 하나로 다룬다. }
@@ -84,7 +84,7 @@ type
     function StatesAfter(const AText: string; out ASet: TArray<Boolean>): Boolean;
   public
     /// <summary>식을 엮는다.</summary>
-    /// <exception cref="ESCRegexMaskError">문법 오류 — 까닭과 자리를 담는다.</exception>
+    /// <exception cref="ERegexMaskError">문법 오류 — 까닭과 자리를 담는다.</exception>
     constructor Create(const APattern: string);
     /// <summary>이 글 뒤에 무언가를 더 쳐서 식에 맞출 수 있는가(빈 글은 늘 True).</summary>
     function IsPrefix(const AText: string): Boolean;
@@ -116,21 +116,21 @@ resourcestring
 const
   MAX_REPEAT = 1000;
 
-function R(Lo, Hi: UCS4Char): TSCRegexMask.TRange; overload;
+function R(Lo, Hi: UCS4Char): TRegexMask.TRange; overload;
 begin
   Result.Lo := Lo;
   Result.Hi := Hi;
 end;
 
-function R(Lo, Hi: Char): TSCRegexMask.TRange; overload;
+function R(Lo, Hi: Char): TRegexMask.TRange; overload;
 begin
   Result.Lo := UCS4Char(Ord(Lo));
   Result.Hi := UCS4Char(Ord(Hi));
 end;
 
-{ TSCRegexMask.TNode }
+{ TRegexMask.TNode }
 
-destructor TSCRegexMask.TNode.Destroy;
+destructor TRegexMask.TNode.Destroy;
 begin
   for var C in Children do
   begin
@@ -140,9 +140,9 @@ begin
   inherited;
 end;
 
-{ TSCRegexMask }
+{ TRegexMask }
 
-constructor TSCRegexMask.Create(const APattern: string);
+constructor TRegexMask.Create(const APattern: string);
 begin
   inherited Create;
   FPattern := APattern;
@@ -156,10 +156,10 @@ begin
     begin
       if Peek = ')' then
       begin
-        raise ESCRegexMaskError.CreateFmt(SRes(@SRxBadClose), [FPos]);
+        raise ERegexMaskError.CreateFmt(SRes(@SRxBadClose), [FPos]);
       end;
 
-      raise ESCRegexMaskError.CreateFmt(SRes(@SRxBadEnd), [FPos]);
+      raise ERegexMaskError.CreateFmt(SRes(@SRxBadEnd), [FPos]);
     end;
 
     var LFrag := Compile(LRoot);
@@ -172,12 +172,12 @@ begin
 end;
 
 {$REGION '파서'}
-function TSCRegexMask.AtEnd: Boolean;
+function TRegexMask.AtEnd: Boolean;
 begin
   Result := FPos > Length(FPattern);
 end;
 
-function TSCRegexMask.Peek: Char;
+function TRegexMask.Peek: Char;
 begin
   if FPos <= Length(FPattern) then
   begin
@@ -189,13 +189,13 @@ begin
   end;
 end;
 
-function TSCRegexMask.Next: Char;
+function TRegexMask.Next: Char;
 begin
   Result := Peek;
   Inc(FPos);
 end;
 
-function TSCRegexMask.ParseInt: Integer;
+function TRegexMask.ParseInt: Integer;
 begin
   Result := -1;
   while not AtEnd and Peek.IsDigit do
@@ -208,12 +208,12 @@ begin
     Result := Result * 10 + (Ord(Next) - Ord('0'));
     if Result > MAX_REPEAT then
     begin
-      raise ESCRegexMaskError.CreateFmt(SRes(@SRxBadCount), [FPos]);
+      raise ERegexMaskError.CreateFmt(SRes(@SRxBadCount), [FPos]);
     end;
   end;
 end;
 
-function TSCRegexMask.ParseAlt: TNode;
+function TRegexMask.ParseAlt: TNode;
 begin
   Result := ParseConcat;
   if AtEnd or (Peek <> '|') then
@@ -239,7 +239,7 @@ begin
   Result := LAlt;
 end;
 
-function TSCRegexMask.ParseConcat: TNode;
+function TRegexMask.ParseConcat: TNode;
 begin
   Result := TNode.Create;
   Result.Kind := nkConcat;
@@ -254,7 +254,7 @@ begin
   end;
 end;
 
-function TSCRegexMask.ParseRepeat: TNode;
+function TRegexMask.ParseRepeat: TNode;
 begin
   Result := ParseAtom;
   try
@@ -284,7 +284,7 @@ begin
             LMin := ParseInt;
             if LMin < 0 then
             begin
-              raise ESCRegexMaskError.CreateFmt(SRes(@SRxBadCount), [FPos]);
+              raise ERegexMaskError.CreateFmt(SRes(@SRxBadCount), [FPos]);
             end;
 
             LMax := LMin;
@@ -296,12 +296,12 @@ begin
 
             if Next <> '}' then
             begin
-              raise ESCRegexMaskError.CreateFmt(SRes(@SRxBadCount), [FPos]);
+              raise ERegexMaskError.CreateFmt(SRes(@SRxBadCount), [FPos]);
             end;
 
             if (LMax >= 0) and (LMax < LMin) then
             begin
-              raise ESCRegexMaskError.CreateFmt(SRes(@SRxBadCount), [FPos]);
+              raise ERegexMaskError.CreateFmt(SRes(@SRxBadCount), [FPos]);
             end;
           end;
       end;
@@ -325,7 +325,7 @@ begin
   end;
 end;
 
-function TSCRegexMask.ParseAtom: TNode;
+function TRegexMask.ParseAtom: TNode;
 begin
   var C := Peek;
   case C of
@@ -337,7 +337,7 @@ begin
           Next;
           if Next <> ':' then
           begin
-            raise ESCRegexMaskError.CreateFmt(SRes(@SRxUnsupported), [FPos]);
+            raise ERegexMaskError.CreateFmt(SRes(@SRxUnsupported), [FPos]);
           end;
         end;
 
@@ -345,7 +345,7 @@ begin
         if Next <> ')' then
         begin
           Result.Free;
-          raise ESCRegexMaskError.CreateFmt(SRes(@SRxBadClose), [FPos]);
+          raise ERegexMaskError.CreateFmt(SRes(@SRxBadClose), [FPos]);
         end;
       end;
     '[':
@@ -382,7 +382,7 @@ begin
         Result.Kind := nkConcat;
       end;
     '*', '+', '?', '{':
-      raise ESCRegexMaskError.CreateFmt(SRes(@SRxBadRepeat), [FPos]);
+      raise ERegexMaskError.CreateFmt(SRes(@SRxBadRepeat), [FPos]);
   else
     begin
       Next;
@@ -395,7 +395,7 @@ begin
   end;
 end;
 
-function TSCRegexMask.ParseEscape(out ARanges: TArray<TRange>; out ANegated: Boolean): Boolean;
+function TRegexMask.ParseEscape(out ARanges: TArray<TRange>; out ANegated: Boolean): Boolean;
 begin
   Result := True;
   ANegated := False;
@@ -456,19 +456,19 @@ begin
         var LCode := StrToIntDef('$' + LHex, -1);
         if (LCode < 0) or (LCode > $10FFFF) then
         begin
-          raise ESCRegexMaskError.CreateFmt(SRes(@SRxUnsupported), [FPos]);
+          raise ERegexMaskError.CreateFmt(SRes(@SRxUnsupported), [FPos]);
         end;
 
         ARanges := [R(UCS4Char(LCode), UCS4Char(LCode))];
       end;
     #0:
-      raise ESCRegexMaskError.CreateFmt(SRes(@SRxBadEnd), [FPos]);
+      raise ERegexMaskError.CreateFmt(SRes(@SRxBadEnd), [FPos]);
   else
     begin
       { 역참조(\1)·경계(\b) 는 마스크에 뜻이 없다. }
       if C.IsLetterOrDigit then
       begin
-        raise ESCRegexMaskError.CreateFmt(SRes(@SRxUnsupported), [FPos]);
+        raise ERegexMaskError.CreateFmt(SRes(@SRxUnsupported), [FPos]);
       end;
 
       ARanges := [R(C, C)];
@@ -476,7 +476,7 @@ begin
   end;
 end;
 
-function TSCRegexMask.ParseClass: TNode;
+function TRegexMask.ParseClass: TNode;
 begin
   Result := TNode.Create;
   Result.Kind := nkSet;
@@ -492,7 +492,7 @@ begin
     if FPos > Length(FPattern) then
     begin
       Result.Free;
-      raise ESCRegexMaskError.CreateFmt(SRes(@SRxBadClose), [FPos]);
+      raise ERegexMaskError.CreateFmt(SRes(@SRxBadClose), [FPos]);
     end;
 
     var C := Next;
@@ -512,7 +512,7 @@ begin
       begin
         { 집합 안의 \D 같은 부정 — 마스크 집합에서는 드물어 받지 않는다. }
         Result.Free;
-        raise ESCRegexMaskError.CreateFmt(SRes(@SRxUnsupported), [FPos]);
+        raise ERegexMaskError.CreateFmt(SRes(@SRxUnsupported), [FPos]);
       end;
 
       // 글자 하나를 낸 이스케이프(\x{AC00})는 범위의 시작일 수 있다 — [\x{AC00}-\x{D7A3}].
@@ -561,7 +561,7 @@ end;
 {$ENDREGION}
 
 {$REGION 'NFA'}
-function TSCRegexMask.NewState(AKind: TStateKind): Integer;
+function TRegexMask.NewState(AKind: TStateKind): Integer;
 begin
   Result := Length(FStates);
   SetLength(FStates, Result + 1);
@@ -570,7 +570,7 @@ begin
   FStates[Result].Out2 := -1;
 end;
 
-procedure TSCRegexMask.Patch(const AOuts: TArray<Integer>; ATarget: Integer);
+procedure TRegexMask.Patch(const AOuts: TArray<Integer>; ATarget: Integer);
 begin
   for var O in AOuts do
   begin
@@ -585,12 +585,12 @@ begin
   end;
 end;
 
-function TSCRegexMask.Compile(ANode: TNode): TFrag;
+function TRegexMask.Compile(ANode: TNode): TFrag;
 begin
   Result := CompileOnce(ANode);
 end;
 
-function TSCRegexMask.CompileOnce(ANode: TNode): TFrag;
+function TRegexMask.CompileOnce(ANode: TNode): TFrag;
 
   function Empty: TFrag;
   begin
@@ -721,7 +721,7 @@ begin
   end;
 end;
 
-procedure TSCRegexMask.AddClosure(AState: Integer; var ASet: TArray<Boolean>);
+procedure TRegexMask.AddClosure(AState: Integer; var ASet: TArray<Boolean>);
 begin
   if (AState < 0) or ASet[AState] then
   begin
@@ -736,7 +736,7 @@ begin
   end;
 end;
 
-function TSCRegexMask.NextCodePoint(AFirst: Char): UCS4Char;
+function TRegexMask.NextCodePoint(AFirst: Char): UCS4Char;
 begin
   if AFirst.IsHighSurrogate and (FPos <= Length(FPattern)) and FPattern[FPos].IsLowSurrogate then
   begin
@@ -748,7 +748,7 @@ begin
   end;
 end;
 
-function TSCRegexMask.Accepts(const AState: TState; C: UCS4Char): Boolean;
+function TRegexMask.Accepts(const AState: TState; C: UCS4Char): Boolean;
 begin
   var LIn := False;
   for var LRange in AState.Ranges do
@@ -763,7 +763,7 @@ begin
   Result := LIn <> AState.Negated;
 end;
 
-function TSCRegexMask.StatesAfter(const AText: string; out ASet: TArray<Boolean>): Boolean;
+function TRegexMask.StatesAfter(const AText: string; out ASet: TArray<Boolean>): Boolean;
 begin
   SetLength(ASet, Length(FStates));
   AddClosure(FStart, ASet);
@@ -802,14 +802,14 @@ begin
   Result := True;
 end;
 
-function TSCRegexMask.IsPrefix(const AText: string): Boolean;
+function TRegexMask.IsPrefix(const AText: string): Boolean;
 var
   LSet: TArray<Boolean>;
 begin
   Result := StatesAfter(AText, LSet);
 end;
 
-function TSCRegexMask.IsComplete(const AText: string): Boolean;
+function TRegexMask.IsComplete(const AText: string): Boolean;
 var
   LSet: TArray<Boolean>;
 begin
@@ -828,7 +828,7 @@ begin
   end;
 end;
 
-function TSCRegexMask.NextForced(const AText: string): Char;
+function TRegexMask.NextForced(const AText: string): Char;
 var
   LSet: TArray<Boolean>;
 begin

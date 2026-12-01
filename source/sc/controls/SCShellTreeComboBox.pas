@@ -1,10 +1,10 @@
 ﻿{ 폴더 고르개 — <b>드롭다운이 목록이 아니라 <u>트리</u></b>인 콤보.
 
-  주의: <b>왜 콤보로는 안 되는가</b>: <c>TSCComboBox</c> 의 드롭다운은 평평한 목록이라 폴더 계층을
+  주의: <b>왜 콤보로는 안 되는가</b>: <c>TComboBox</c> 의 드롭다운은 평평한 목록이라 폴더 계층을
   담을 수 없다. 조상 사슬을 항목으로 늘어놓는 흉내는 <b>형제 폴더로 건너뛸 길</b>이 없어,
   옆 폴더 하나 보려고 콤보를 닫고 트리를 다시 열어야 한다.
 
-  주의: <c>TSCShellTreeView</c> 를 <c>DropdownControl</c> 로 얹는다 — 셸 아이콘·지연 확장·특별 노드
+  주의: <c>TShellTreeView</c> 를 <c>DropdownControl</c> 로 얹는다 — 셸 아이콘·지연 확장·특별 노드
   큐레이션이 이미 그 안에 있다. 이 유닛이 더하는 것은 <b>「지금 폴더가 선택된 채로 열린다」</b>와
   <b>「고르면 닫힌다」</b> 둘뿐이다. }
 unit SCShellTreeComboBox;
@@ -29,17 +29,17 @@ type
   ///   이벤트에 되감긴다).</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCShellTreeComboBox = class(TSCDropdownEdit)
+  TShellTreeComboBox = class(TDropdownEdit)
   private
     FPath: string;
     { 트리의 뿌리를 이미 한 번 요청했는가 — 처음 열 때만 채운다. }
     FRootRequested: Boolean;
-    FTree: TSCShellTreeView;
+    FTree: TShellTreeView;
 
     FOnChange: TNotifyEvent;
     procedure SetPath(const AValue: string);
     procedure TreeChanged(ASender: TObject);
-    procedure TreeNodeDblClick(ANode: TSCTreeNode);
+    procedure TreeNodeDblClick(ANode: TTreeNode);
   protected
     /// <summary>언제나 False — 글자는 <c>Path</c> 다.</summary>
     /// <returns>False.</returns>
@@ -51,7 +51,7 @@ type
     ///   여기서 가로채면 이 칸을 쓰는 쪽이 그 이벤트를 아예 못 쓴다.</remarks>
     procedure ShowDropdown; override;
     /// <summary>드롭다운에 얹힌 트리. 보이기 옵션을 만질 때 쓴다.</summary>
-    property Tree: TSCShellTreeView read FTree;
+    property Tree: TShellTreeView read FTree;
   published
     /// <summary>고른 폴더의 경로. 코드로 넣어도 <see cref="OnChange"/> 는 나지 않는다.</summary>
     property Path: string read FPath write SetPath;
@@ -73,10 +73,10 @@ uses
 
 type
   // 셸 트리는 OnNodeDblClick 을 공개하지 않는다 — 키보드 Enter 를 받으려고 연다.
-  TShellTreeAccess = class(TSCShellTreeView);
+  TShellTreeAccess = class(TShellTreeView);
 
-{$REGION 'TSCShellTreeComboBox'}
-constructor TSCShellTreeComboBox.Create(AOwner: TComponent);
+{$REGION 'TShellTreeComboBox'}
+constructor TShellTreeComboBox.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -84,7 +84,7 @@ begin
     이 칸의 일이 된다. }
   ReadOnly := True;
 
-  FTree := TSCShellTreeView.Create(Self);
+  FTree := TShellTreeView.Create(Self);
 
   { 주의: <b>Parent 를 여기서 주지 않는다</b> — 드롭다운이 열릴 때 팝업이 데려간다(그 전에 붙이면
     칸 옆에 트리가 그대로 보인다). 수명은 Owner 인 이 컨트롤이 갖는다. }
@@ -97,12 +97,12 @@ begin
   DropdownHeight := 320;
 end;
 
-function TSCShellTreeComboBox.IsTextStored: Boolean;
+function TShellTreeComboBox.IsTextStored: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCShellTreeComboBox.SetPath(const AValue: string);
+procedure TShellTreeComboBox.SetPath(const AValue: string);
 begin
   if SameText(FPath, AValue) then
   begin
@@ -115,7 +115,7 @@ begin
   Text := FPath;
 end;
 
-procedure TSCShellTreeComboBox.ShowDropdown;
+procedure TShellTreeComboBox.ShowDropdown;
 begin
   { 주의: <b>뿌리는 여기서 채운다</b> — 아무도 <c>RootFolder</c> 를 넣어 주지 않으면 트리는
     <b>빈 채로 열린다</b>(생성자는 트리를 만들기만 했다). 컴파일도 통과하고 예외도 없이
@@ -143,12 +143,12 @@ begin
   inherited;
 end;
 
-procedure TSCShellTreeComboBox.TreeNodeDblClick(ANode: TSCTreeNode);
+procedure TShellTreeComboBox.TreeNodeDblClick(ANode: TTreeNode);
 begin
   TreeChanged(FTree);
 end;
 
-procedure TSCShellTreeComboBox.TreeChanged(ASender: TObject);
+procedure TShellTreeComboBox.TreeChanged(ASender: TObject);
 begin
   var LPath := FTree.SelectedPath;
 

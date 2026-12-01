@@ -44,7 +44,7 @@ type
   end;
 
   /// <summary>TSCFrame 또는 그 하위 클래스를 참조하는 클래스 참조 타입입니다.</summary>
-  TSCFrameClass = class of TSCFrame;
+  TFrameClass = class of TSCFrame;
 
 implementation
 

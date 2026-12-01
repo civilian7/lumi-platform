@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   오브젝트 인스펙터 컨트롤 본체. TSCScrollControl 을 상속해 D2D 로 직접 렌더하며,
+///   오브젝트 인스펙터 컨트롤 본체. TScrollControl 을 상속해 D2D 로 직접 렌더하며,
 ///   스크롤은 베이스(오버레이 스크롤바)에 위임한다. 표시·탐색(확장/축소·선택·스플리터)과
 ///   인플레이스 편집(텍스트/드롭다운/체크박스)을 담당한다.
 /// </summary>
@@ -72,13 +72,13 @@ type
   ///   인스펙터 전용 인플레이스 콤보. 선택이 확정되는 시점(DoConfirm)에만 호스트에 커밋을
   ///   요청한다. OnChange 에 커밋을 물리면 타이핑 중에도 값이 반영되므로 사용하지 않는다.
   /// </summary>
-  TSCInspectorComboEdit = class(TSCComboBox)
+  TSCInspectorComboEdit = class(TComboBox)
   private
     FInspector: TSCCustomObjectInspector;
     FShowColorChips: Boolean;
   protected
     procedure DoConfirm; override;
-    procedure InitDropItem(AItem: TSCListItem; AIndex: Integer); override;
+    procedure InitDropItem(AItem: TListItem; AIndex: Integer); override;
   public
     /// <summary>커밋을 요청할 호스트 인스펙터. 생성 직후 호스트가 지정합니다.</summary>
     property Inspector: TSCCustomObjectInspector read FInspector write FInspector;
@@ -94,13 +94,13 @@ type
   ///   그린다. 색상은 전부 테마 토큰(inspector.*)이며 published 색상 프로퍼티를 두지 않는다.
   ///   메트릭(행 높이·거터·스플리터)은 device px 필드로 보관하고 ChangeScale 에서 재계산한다.
   /// </summary>
-  TSCCustomObjectInspector = class(TSCScrollControl, ISCAccessible)
+  TSCCustomObjectInspector = class(TScrollControl, ISCAccessible)
   private
     FActivePage: TSCInspectorPage;
     FCombo: TSCInspectorComboEdit;
     FComponent: TObject;
-    FEdit: TSCButtonEdit;
-    FEditButton: TSCButtonEditItem;
+    FEdit: TButtonEdit;
+    FEditButton: TButtonEditItem;
     FEditErrorHint: TSCHintWindow;
     FEditingItem: TSCInspectorItem;
     FEditors: TObjectDictionary<TSCInspectorItem, TSCInspectorEditor>;
@@ -196,7 +196,7 @@ type
     procedure EditorKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
     function  EnsureComboEditor: TSCInspectorComboEdit;
     function  EnsureSearchEdit: TSCEdit;
-    function  EnsureTextEditor: TSCButtonEdit;
+    function  EnsureTextEditor: TButtonEdit;
     function  InternalCollapse(AItem: TSCInspectorItem; AFireEvent: Boolean): Boolean;
     function  InternalExpand(AItem: TSCInspectorItem; AFireEvent: Boolean): Boolean;
     function  MarkFilter(AItem: TSCInspectorItem; const ALower: string): Boolean;
@@ -318,9 +318,9 @@ type
     procedure BuildCommands;
     function  CommandAt(AX, AY: Integer): Integer;
     function  DefaultStatusText: string;
-    procedure ComboDrawItem(ASender: TObject; AD2D: TSCD2DCanvas; AIndex: Integer;
+    procedure ComboDrawItem(ASender: TObject; AD2D: TD2DCanvas; AIndex: Integer;
       const ARect: TRect; ASelected, AHover: Boolean; var AHandled: Boolean);
-    procedure PaintBottomBars(AD2D: TSCD2DCanvas);
+    procedure PaintBottomBars(AD2D: TD2DCanvas);
     procedure SetShowCommandBar(AValue: Boolean);
     procedure SetShowStatusBar(AValue: Boolean);
     /// <summary>탭바 높이(device px). ShowPages 가 False 면 0.</summary>
@@ -332,9 +332,9 @@ type
     /// <summary>가시 행 목록을 다시 만든다(필터·확장 상태 반영 + 콘텐츠 높이 통지).</summary>
     procedure RebuildVisible;
 
-    procedure PaintHeader(AD2D: TSCD2DCanvas; const ARect: TRect); virtual;
-    procedure PaintRow(AD2D: TSCD2DCanvas; AIndex: Integer; const ARect: TRect); virtual;
-    procedure PaintTabBar(AD2D: TSCD2DCanvas; const ARect: TRect); virtual;
+    procedure PaintHeader(AD2D: TD2DCanvas; const ARect: TRect); virtual;
+    procedure PaintRow(AD2D: TD2DCanvas; AIndex: Integer; const ARect: TRect); virtual;
+    procedure PaintTabBar(AD2D: TD2DCanvas; const ARect: TRect); virtual;
 
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     procedure DblClick; override;
@@ -702,7 +702,7 @@ begin
   end;
 end;
 
-procedure TSCInspectorComboEdit.InitDropItem(AItem: TSCListItem; AIndex: Integer);
+procedure TSCInspectorComboEdit.InitDropItem(AItem: TListItem; AIndex: Integer);
 begin
   inherited;
 
@@ -1322,7 +1322,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.ComboDrawItem(ASender: TObject; AD2D: TSCD2DCanvas;
+procedure TSCCustomObjectInspector.ComboDrawItem(ASender: TObject; AD2D: TD2DCanvas;
   AIndex: Integer; const ARect: TRect; ASelected, AHover: Boolean; var AHandled: Boolean);
 begin
   if not Assigned(FCombo) or not Assigned(FSelected) then
@@ -1349,7 +1349,7 @@ begin
   AHandled := LEditor.DrawValueItem(AD2D, AIndex, FCombo.Items[AIndex], ARect, LColor);
 end;
 
-procedure TSCCustomObjectInspector.PaintBottomBars(AD2D: TSCD2DCanvas);
+procedure TSCCustomObjectInspector.PaintBottomBars(AD2D: TD2DCanvas);
 begin
   var LPad := Scaled96(TEXT_PAD_96);
   var LBottom := ClientHeight;
@@ -1680,9 +1680,9 @@ begin
 
   // 값 텍스트 시작점과 동일한 규칙(PaintRow 6번 블록) — 체크박스/색상칩이 있으면 그 우측부터.
   //
-  // 주의: <b>여기서 여백을 더하지 않는다.</b> 편집기(TSCButtonEdit·TSCComboBox)는
+  // 주의: <b>여기서 여백을 더하지 않는다.</b> 편집기(TButtonEdit·TComboBox)는
   // <c>Standalone = False</c> 라 <b>자기 안에서</b> 논리 4px 을 들여 글자를 그린다
-  // (TSCCustomEdit.GetEditContentRect). 그린 값과 같은 자리에서 시작하라고 여기에도
+  // (TCustomEdit.GetEditContentRect). 그린 값과 같은 자리에서 시작하라고 여기에도
   // 4px 을 더하면 <b>두 번</b> 들여져, 편집기가 뜨는 순간 글자가 오른쪽으로 4px 튄다
   // ("에디터가 오른쪽으로 뜨면서 텍스트가 흔들린다").
   // 편집기의 <b>왼쪽 끝</b>을 값 칸에 맞추면 그 안쪽 여백이 그린 텍스트의 여백과 같아진다.
@@ -1767,11 +1767,11 @@ begin
   Result := FSearch;
 end;
 
-function TSCCustomObjectInspector.EnsureTextEditor: TSCButtonEdit;
+function TSCCustomObjectInspector.EnsureTextEditor: TButtonEdit;
 begin
   if not Assigned(FEdit) then
   begin
-    FEdit := TSCButtonEdit.Create(Self);
+    FEdit := TButtonEdit.Create(Self);
     FEdit.Parent := Self;               // 주의: Parent 를 가장 먼저(핸들 확보) — CLAUDE.md
     FEdit.Visible := False;
     FEdit.Standalone := False;
@@ -2585,7 +2585,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.PaintHeader(AD2D: TSCD2DCanvas; const ARect: TRect);
+procedure TSCCustomObjectInspector.PaintHeader(AD2D: TD2DCanvas; const ARect: TRect);
 begin
   if ARect.Height <= 0 then
   begin
@@ -2604,7 +2604,7 @@ begin
     GetHeaderValueText, taLeftJustify, LColor, 1.0, 0);
 end;
 
-procedure TSCCustomObjectInspector.PaintRow(AD2D: TSCD2DCanvas; AIndex: Integer;
+procedure TSCCustomObjectInspector.PaintRow(AD2D: TD2DCanvas; AIndex: Integer;
   const ARect: TRect);
 begin
   var LItem := FVisible[AIndex];
@@ -2783,7 +2783,7 @@ begin
   end;
 end;
 
-procedure TSCCustomObjectInspector.PaintTabBar(AD2D: TSCD2DCanvas; const ARect: TRect);
+procedure TSCCustomObjectInspector.PaintTabBar(AD2D: TD2DCanvas; const ARect: TRect);
 begin
   if ARect.Height <= 0 then
   begin

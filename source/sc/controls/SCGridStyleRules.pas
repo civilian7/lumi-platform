@@ -20,7 +20,7 @@ uses
 
 type
   /// <summary>셀 하나에 <b>실제로 지정된</b> 서식 항목. 지정하지 않은 항목은 건드리지 않는다.</summary>
-  TSCGridCellStyleFlag = (
+  TGridCellStyleFlag = (
     csfBackColor,
     csfFontColor,
     csfFontStyle,
@@ -28,7 +28,7 @@ type
     csfNumberFormat
   );
   /// <summary>셀에 직접 적용할 서식 항목의 집합. 집합에 든 항목만 적용한다.</summary>
-  TSCGridCellStyleFlags = set of TSCGridCellStyleFlag;
+  TGridCellStyleFlags = set of TGridCellStyleFlag;
 
   /// <summary>
   ///   셀 하나에 직접 지정하는 서식(엑셀식 「셀 서식」). 컬럼 기본값과 조건부 서식보다
@@ -42,8 +42,8 @@ type
   ///   <para>정렬(<c>Alignment</c>)은 컬럼 정렬을 덮어쓴다. 숫자 열에 문자 주석을 한 칸
   ///   넣는 식의 표에서 필요하다.</para>
   /// </remarks>
-  TSCGridCellStyle = record
-    Flags: TSCGridCellStyleFlags;
+  TGridCellStyle = record
+    Flags: TGridCellStyleFlags;
     BackColor: TColor;
     FontColor: TColor;
     FontStyle: TFontStyles;
@@ -66,11 +66,11 @@ type
     /// <summary>모든 지정을 지운다.</summary>
     procedure Clear;
     /// <summary>지정된 항목만 <paramref name="ASource"/> 의 값으로 덮어쓴다.</summary>
-    procedure Merge(const ASource: TSCGridCellStyle);
+    procedure Merge(const ASource: TGridCellStyle);
   end;
 
   /// <summary>조건부 서식 규칙 종류</summary>
-  TSCGridRuleType = (
+  TGridRuleType = (
     grtCondition,   // 기존 값기반(Operator) — 기본값, 무회귀
     grtDataBar,     // TestColumn 셀에 값 비례 막대
     grtColorScale,  // TestColumn 셀 배경을 min→max 그라데이션
@@ -78,7 +78,7 @@ type
   );
 
   /// <summary>조건부 서식 비교 연산자</summary>
-  TSCGridCondOp = (
+  TGridCondOp = (
     gcoEqual,
     gcoNotEqual,
     gcoGreater,
@@ -95,7 +95,7 @@ type
   /// <summary>
   ///   조건부 서식 규칙 하나. 특정 컬럼 값을 평가해 셀 또는 행 전체에 스타일을 적용합니다.
   /// </summary>
-  TSCGridStyleRule = class(TCollectionItem)
+  TGridStyleRule = class(TCollectionItem)
   private
     FApplyToRow: Boolean;
     FBackColor: TColor;
@@ -103,11 +103,11 @@ type
     FFontBold: Boolean;
     FFontColor: TColor;
     FFontItalic: Boolean;
-    FOperator: TSCGridCondOp;
+    FOperator: TGridCondOp;
     FTestColumn: Integer;
     FValue1: string;
     FValue2: string;
-    FRuleType: TSCGridRuleType;
+    FRuleType: TGridRuleType;
     FBarColor: TColor;
     FScaleMinColor: TColor;
     FScaleMaxColor: TColor;
@@ -115,8 +115,8 @@ type
     FTopBottomLowest: Boolean;
     procedure SetApplyToRow(AValue: Boolean);
     procedure SetEnabled(AValue: Boolean);
-    procedure SetOperator(AValue: TSCGridCondOp);
-    procedure SetRuleType(AValue: TSCGridRuleType);
+    procedure SetOperator(AValue: TGridCondOp);
+    procedure SetRuleType(AValue: TGridRuleType);
     procedure SetTestColumn(AValue: Integer);
     procedure SetTopBottomCount(AValue: Integer);
     procedure SetTopBottomLowest(AValue: Boolean);
@@ -147,7 +147,7 @@ type
     /// <summary>기울임 (기본 False)</summary>
     property FontItalic: Boolean read FFontItalic write SetFontItalic default False;
     /// <summary>비교 연산자 (기본 gcoEqual)</summary>
-    property &Operator: TSCGridCondOp read FOperator write SetOperator default gcoEqual;
+    property &Operator: TGridCondOp read FOperator write SetOperator default gcoEqual;
     /// <summary>평가할 컬럼 인덱스 (기본 0)</summary>
     property TestColumn: Integer read FTestColumn write SetTestColumn default 0;
     /// <summary>비교값 1</summary>
@@ -155,7 +155,7 @@ type
     /// <summary>비교값 2 (gcoBetween 전용)</summary>
     property Value2: string read FValue2 write SetValue2;
     /// <summary>규칙 종류. grtCondition이면 기존 값기반 동작(무회귀) (기본 grtCondition)</summary>
-    property RuleType: TSCGridRuleType read FRuleType write SetRuleType default grtCondition;
+    property RuleType: TGridRuleType read FRuleType write SetRuleType default grtCondition;
     /// <summary>데이터바 색. clDefault이면 기본 파란색 계열 (기본 clDefault)</summary>
     property BarColor: TColor read FBarColor write SetBarColor default clDefault;
     /// <summary>색상스케일 최솟값 색. clDefault이면 연한 빨강 (기본 clDefault)</summary>
@@ -171,28 +171,28 @@ type
   /// <summary>
   ///   조건부 서식 규칙 컬렉션
   /// </summary>
-  TSCGridStyleRules = class(TSCOwnedCollection)
+  TGridStyleRules = class(TSCOwnedCollection)
   private
     FVersion: Cardinal;
-    function  GetItem(AIndex: Integer): TSCGridStyleRule;
-    procedure SetItem(AIndex: Integer; AValue: TSCGridStyleRule);
+    function  GetItem(AIndex: Integer): TGridStyleRule;
+    procedure SetItem(AIndex: Integer; AValue: TGridStyleRule);
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
     constructor Create(AOwner: TPersistent);
 
     /// <summary>컬렉션 끝에 기본값으로 초기화된 조건부 서식 규칙을 추가하고 반환한다.</summary>
-    function Add: TSCGridStyleRule; overload;
+    function Add: TGridStyleRule; overload;
     /// <summary>비교 조건과 서식을 지정해 규칙을 추가합니다(코드 조립용).</summary>
     /// <param name="AOperator">비교 연산자.</param>
     /// <param name="AFontColor">글자색. <c>clDefault</c> 면 건드리지 않는다.</param>
     /// <param name="ABackColor">배경색. <c>clDefault</c> 면 건드리지 않는다.</param>
     /// <returns>추가된 규칙. 비교값·대상 컬럼은 반환값에 이어서 설정한다.</returns>
-    function Add(AOperator: TSCGridCondOp; AFontColor: TColor = clDefault;
-      ABackColor: TColor = clDefault): TSCGridStyleRule; overload;
+    function Add(AOperator: TGridCondOp; AFontColor: TColor = clDefault;
+      ABackColor: TColor = clDefault): TGridStyleRule; overload;
 
     /// <summary>0부터 시작하는 인덱스로 컬렉션의 조건부 서식 규칙에 접근한다.</summary>
-    property Items[AIndex: Integer]: TSCGridStyleRule read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TGridStyleRule read GetItem write SetItem; default;
     /// <summary>규칙이 더해지거나 지워지거나 속성이 바뀔 때마다 오르는 값입니다.</summary>
     /// <remarks>그리드가 규칙 통계(DataBar 최솟값·최댓값, TopBottom 경계) 캐시를 다시 쓸지 판정하는 데 씁니다.</remarks>
     property Version: Cardinal read FVersion;
@@ -205,8 +205,8 @@ uses
   System.SysUtils;
 {$ENDREGION}
 
-{$REGION 'TSCGridCellStyle'}
-procedure TSCGridCellStyle.Clear;
+{$REGION 'TGridCellStyle'}
+procedure TGridCellStyle.Clear;
 begin
   Flags := [];
   BackColor := clDefault;
@@ -216,12 +216,12 @@ begin
   NumberFormat := '';
 end;
 
-function TSCGridCellStyle.IsEmpty: Boolean;
+function TGridCellStyle.IsEmpty: Boolean;
 begin
   Result := Flags = [];
 end;
 
-procedure TSCGridCellStyle.Merge(const ASource: TSCGridCellStyle);
+procedure TGridCellStyle.Merge(const ASource: TGridCellStyle);
 begin
   if csfBackColor in ASource.Flags then
   begin
@@ -252,8 +252,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCGridStyleRule'}
-procedure TSCGridStyleRule.SetBackColor(AValue: TColor);
+{$REGION 'TGridStyleRule'}
+procedure TGridStyleRule.SetBackColor(AValue: TColor);
 begin
   if FBackColor <> AValue then
   begin
@@ -264,7 +264,7 @@ begin
   end;
 end;
 
-procedure TSCGridStyleRule.SetFontBold(AValue: Boolean);
+procedure TGridStyleRule.SetFontBold(AValue: Boolean);
 begin
   if FFontBold <> AValue then
   begin
@@ -275,7 +275,7 @@ begin
   end;
 end;
 
-procedure TSCGridStyleRule.SetFontColor(AValue: TColor);
+procedure TGridStyleRule.SetFontColor(AValue: TColor);
 begin
   if FFontColor <> AValue then
   begin
@@ -286,7 +286,7 @@ begin
   end;
 end;
 
-procedure TSCGridStyleRule.SetFontItalic(AValue: Boolean);
+procedure TGridStyleRule.SetFontItalic(AValue: Boolean);
 begin
   if FFontItalic <> AValue then
   begin
@@ -297,7 +297,7 @@ begin
   end;
 end;
 
-procedure TSCGridStyleRule.SetBarColor(AValue: TColor);
+procedure TGridStyleRule.SetBarColor(AValue: TColor);
 begin
   if FBarColor <> AValue then
   begin
@@ -308,7 +308,7 @@ begin
   end;
 end;
 
-procedure TSCGridStyleRule.SetScaleMinColor(AValue: TColor);
+procedure TGridStyleRule.SetScaleMinColor(AValue: TColor);
 begin
   if FScaleMinColor <> AValue then
   begin
@@ -319,7 +319,7 @@ begin
   end;
 end;
 
-procedure TSCGridStyleRule.SetScaleMaxColor(AValue: TColor);
+procedure TGridStyleRule.SetScaleMaxColor(AValue: TColor);
 begin
   if FScaleMaxColor <> AValue then
   begin
@@ -330,7 +330,7 @@ begin
   end;
 end;
 
-procedure TSCGridStyleRule.SetApplyToRow(AValue: Boolean);
+procedure TGridStyleRule.SetApplyToRow(AValue: Boolean);
 begin
   if FApplyToRow <> AValue then
   begin
@@ -339,7 +339,7 @@ begin
   end;
 end;
 
-procedure TSCGridStyleRule.SetEnabled(AValue: Boolean);
+procedure TGridStyleRule.SetEnabled(AValue: Boolean);
 begin
   if FEnabled <> AValue then
   begin
@@ -348,7 +348,7 @@ begin
   end;
 end;
 
-procedure TSCGridStyleRule.SetOperator(AValue: TSCGridCondOp);
+procedure TGridStyleRule.SetOperator(AValue: TGridCondOp);
 begin
   if FOperator <> AValue then
   begin
@@ -357,7 +357,7 @@ begin
   end;
 end;
 
-procedure TSCGridStyleRule.SetRuleType(AValue: TSCGridRuleType);
+procedure TGridStyleRule.SetRuleType(AValue: TGridRuleType);
 begin
   if FRuleType <> AValue then
   begin
@@ -365,7 +365,7 @@ begin
     Changed(False);   { 주의: 통계 캐시가 규칙 종류에 따라 다르다 — 알리지 않으면 옛 통계를 쓴다 }
   end;
 end;
-procedure TSCGridStyleRule.SetTestColumn(AValue: Integer);
+procedure TGridStyleRule.SetTestColumn(AValue: Integer);
 begin
   if FTestColumn <> AValue then
   begin
@@ -374,7 +374,7 @@ begin
   end;
 end;
 
-procedure TSCGridStyleRule.SetTopBottomCount(AValue: Integer);
+procedure TGridStyleRule.SetTopBottomCount(AValue: Integer);
 begin
   if FTopBottomCount <> AValue then
   begin
@@ -383,7 +383,7 @@ begin
   end;
 end;
 
-procedure TSCGridStyleRule.SetTopBottomLowest(AValue: Boolean);
+procedure TGridStyleRule.SetTopBottomLowest(AValue: Boolean);
 begin
   if FTopBottomLowest <> AValue then
   begin
@@ -392,7 +392,7 @@ begin
   end;
 end;
 
-procedure TSCGridStyleRule.SetValue1(const AValue: string);
+procedure TGridStyleRule.SetValue1(const AValue: string);
 begin
   if FValue1 <> AValue then
   begin
@@ -401,7 +401,7 @@ begin
   end;
 end;
 
-procedure TSCGridStyleRule.SetValue2(const AValue: string);
+procedure TGridStyleRule.SetValue2(const AValue: string);
 begin
   if FValue2 <> AValue then
   begin
@@ -410,7 +410,7 @@ begin
   end;
 end;
 
-constructor TSCGridStyleRule.Create(ACollection: TCollection);
+constructor TGridStyleRule.Create(ACollection: TCollection);
 begin
   inherited;
 
@@ -432,25 +432,25 @@ begin
   FTopBottomLowest := False;
 end;
 
-function TSCGridStyleRule.GetDisplayName: string;
+function TGridStyleRule.GetDisplayName: string;
 begin
   Result := 'Rule ' + IntToStr(Index + 1);
 end;
 {$ENDREGION}
 
-{$REGION 'TSCGridStyleRules'}
-constructor TSCGridStyleRules.Create(AOwner: TPersistent);
+{$REGION 'TGridStyleRules'}
+constructor TGridStyleRules.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCGridStyleRule);
+  inherited Create(AOwner, TGridStyleRule);
 end;
 
-function TSCGridStyleRules.Add: TSCGridStyleRule;
+function TGridStyleRules.Add: TGridStyleRule;
 begin
-  Result := TSCGridStyleRule(inherited Add);
+  Result := TGridStyleRule(inherited Add);
 end;
 
-function TSCGridStyleRules.Add(AOperator: TSCGridCondOp; AFontColor: TColor;
-  ABackColor: TColor): TSCGridStyleRule;
+function TGridStyleRules.Add(AOperator: TGridCondOp; AFontColor: TColor;
+  ABackColor: TColor): TGridStyleRule;
 begin
   Result := Add;
   Result.&Operator := AOperator;
@@ -458,17 +458,17 @@ begin
   Result.BackColor := ABackColor;
 end;
 
-function TSCGridStyleRules.GetItem(AIndex: Integer): TSCGridStyleRule;
+function TGridStyleRules.GetItem(AIndex: Integer): TGridStyleRule;
 begin
-  Result := TSCGridStyleRule(inherited Items[AIndex]);
+  Result := TGridStyleRule(inherited Items[AIndex]);
 end;
 
-procedure TSCGridStyleRules.SetItem(AIndex: Integer; AValue: TSCGridStyleRule);
+procedure TGridStyleRules.SetItem(AIndex: Integer; AValue: TGridStyleRule);
 begin
   inherited Items[AIndex] := AValue;
 end;
 
-procedure TSCGridStyleRules.Update(AItem: TCollectionItem);
+procedure TGridStyleRules.Update(AItem: TCollectionItem);
 begin
   Inc(FVersion);
 

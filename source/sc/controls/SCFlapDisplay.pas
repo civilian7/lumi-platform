@@ -23,7 +23,7 @@ uses
 
 type
   /// <summary>한 타일을 그릴 때 필요한 스케일된(물리px) 치수와 해석된 색을 담는 값 레코드.</summary>
-  TSCFlapMetrics = record
+  TFlapMetrics = record
     TileW: Integer;
     TileH: Integer;
     Gap: Integer;
@@ -39,15 +39,15 @@ type
     Edge: TColor;
   end;
 
-  TSCFlapDisplay = class;
+  TFlapDisplay = class;
 
   /// <summary>
   ///   타일 색 그룹 프로퍼티. 값은 소유 디스플레이의 F필드/사설 세터에 위임한다.
   ///   모두 clNone 이면 각 색은 고정 다크 보드 톤(또는 테마)으로 폴백된다.
   /// </summary>
-  TSCFlapColors = class(TSCProperty)
+  TFlapColors = class(TSCProperty)
   private
-    FDisp: TSCFlapDisplay;
+    FDisp: TFlapDisplay;
     function  GetEdge: TColor;
     function  GetGlyph: TColor;
     function  GetPanelBottom: TColor;
@@ -60,7 +60,7 @@ type
     procedure SetSeam(const AValue: TColor);
   public
     /// <summary>소유 디스플레이를 받아 생성한다. 색 값은 디스플레이 필드에 위임한다.</summary>
-    constructor Create(ADisplay: TSCFlapDisplay); reintroduce;
+    constructor Create(ADisplay: TFlapDisplay); reintroduce;
   published
     /// <summary>하단 그림자(엣지) 오버레이 색. clNone 이면 검정으로 반투명 렌더링된다.</summary>
     property Edge: TColor read GetEdge write SetEdge default clNone;
@@ -82,9 +82,9 @@ type
   ///   타일 치수 그룹 프로퍼티(96DPI 기준 논리 px). 값은 소유 디스플레이의 F필드/사설
   ///   세터에 위임한다.
   /// </summary>
-  TSCFlapTiles = class(TSCProperty)
+  TFlapTiles = class(TSCProperty)
   private
-    FDisp: TSCFlapDisplay;
+    FDisp: TFlapDisplay;
     function  GetGap: Integer;
     function  GetHeight: Integer;
     function  GetWidth: Integer;
@@ -93,7 +93,7 @@ type
     procedure SetWidth(const AValue: Integer);
   public
     /// <summary>소유 디스플레이를 받아 생성한다. 치수 값은 디스플레이 필드에 위임한다.</summary>
-    constructor Create(ADisplay: TSCFlapDisplay); reintroduce;
+    constructor Create(ADisplay: TFlapDisplay); reintroduce;
   published
     /// <summary>타일 사이 간격(96DPI 기준 논리 px).</summary>
     property Gap: Integer read GetGap write SetGap default 3;
@@ -111,10 +111,10 @@ type
   ///   시퀀스를 따라 중간 문자를 연속으로 굴려 넘긴다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCFlapDisplay = class(TSCCustomControl, ISCAccessible)
+  TFlapDisplay = class(TSCCustomControl, ISCAccessible)
   private
     FAutoClock: Boolean;
-    FColors: TSCFlapColors;
+    FColors: TFlapColors;
     FCount: Integer;
     FCur: TArray<Char>;
     FDigits: Integer;
@@ -134,7 +134,7 @@ type
     FTileGap: Integer;
     FTileHeight: Integer;
     FTileWidth: Integer;
-    FTiles: TSCFlapTiles;
+    FTiles: TFlapTiles;
     FTimeFormat: string;
     FTimer: TTimer;
     { UIA 값 변경 통지의 직전 값 — 같은 값을 되풀이해 보내지 않기 위한 기준선. }
@@ -143,7 +143,7 @@ type
     FOnFlipDone: TNotifyEvent;
 
     function  AnyAnimating: Boolean;
-    function  BuildMetrics(out AMetrics: TSCFlapMetrics): Boolean;
+    function  BuildMetrics(out AMetrics: TFlapMetrics): Boolean;
     function  EffectiveText: string;
     function  ResolveColor(AColor, AFallback: TColor): TColor;
     function  StepChar(const ACur, ATarget: Char): Char;
@@ -151,8 +151,8 @@ type
     procedure ApplyTargets(const ATarget: string; AAnimate: Boolean);
     procedure CMTextChanged(var AMsg: TMessage); message CM_TEXTCHANGED;
     procedure DoTimer(Sender: TObject);
-    procedure DrawFace(const AMetrics: TSCFlapMetrics; AX, AY: Integer; AChar: Char);
-    procedure DrawTile(const AMetrics: TSCFlapMetrics; AX, AY: Integer; const ACur, ANext: Char; APhase: Single);
+    procedure DrawFace(const AMetrics: TFlapMetrics; AX, AY: Integer; AChar: Char);
+    procedure DrawTile(const AMetrics: TFlapMetrics; AX, AY: Integer; const ACur, ANext: Char; APhase: Single);
     procedure RebuildTiles;
     procedure ResizeTiles(ACount: Integer);
     procedure SetAutoClock(const AValue: Boolean);
@@ -174,7 +174,7 @@ type
     function  IsTimeFormatStored: Boolean;
   protected
     procedure Loaded; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor  Destroy; override;
@@ -209,7 +209,7 @@ type
     property Digits: Integer read FDigits write SetDigits default 0;
 
     /// <summary>타일 색 그룹(Edge/Glyph/PanelBottom/PanelTop/Seam). 각 색은 clNone 이면 폴백된다.</summary>
-    property Colors: TSCFlapColors read FColors;
+    property Colors: TFlapColors read FColors;
 
     /// <summary>롤링 시 굴러갈 문자 순서. 현재→목표 문자를 이 시퀀스를 따라 캐스케이드한다.</summary>
     property FlapSet: string read FFlapSet write SetFlapSet stored IsFlapSetStored;
@@ -224,7 +224,7 @@ type
     property Text;
 
     /// <summary>타일 치수 그룹(Gap/Height/Width, 96DPI 기준 논리 px).</summary>
-    property Tiles: TSCFlapTiles read FTiles;
+    property Tiles: TFlapTiles read FTiles;
 
     /// <summary>시계 모드 시각 서식(<see cref="AutoClock"/>). 기본 'hh:nn:ss'.</summary>
     property TimeFormat: string read FTimeFormat write SetTimeFormat stored IsTimeFormatStored;
@@ -244,9 +244,9 @@ type
   end;
 
   /// <summary>
-  ///   구 이름. 새 코드는 <see cref="TSCFlapDisplay"/> 를 쓰세요.
+  ///   구 이름. 새 코드는 <see cref="TFlapDisplay"/> 를 쓰세요.
   /// </summary>
-  TSCFlapView = TSCFlapDisplay deprecated 'TSCFlapDisplay 로 개명됐습니다';
+  TSCFlapView = TFlapDisplay deprecated 'TFlapDisplay 로 개명됐습니다';
 
 implementation
 
@@ -283,18 +283,18 @@ const
   // 보드(컨트롤) 배경 — 패널보다 약간 어두운 다크 톤(#202024)이라 타일이 배경 위로 뜬다.
   CBOARD_BG = TColor($00242020);
 
-{$REGION 'TSCFlapDisplay'}
-function TSCFlapDisplay.IsTimeFormatStored: Boolean;
+{$REGION 'TFlapDisplay'}
+function TFlapDisplay.IsTimeFormatStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FTimeFormat = 'hh:nn:ss');
 end;
 
-function TSCFlapDisplay.IsFlapSetStored: Boolean;
+function TFlapDisplay.IsFlapSetStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FFlapSet = '0123456789');
 end;
 
-constructor TSCFlapDisplay.Create(AOwner: TComponent);
+constructor TFlapDisplay.Create(AOwner: TComponent);
 begin
   inherited;
   ControlStyle := ControlStyle + [csOpaque];
@@ -323,11 +323,11 @@ begin
   FTimer.OnTimer := DoTimer;
 
   // 평면 프로퍼티를 OI 에서 그룹핑하는 위임 서브객체. 값은 위 F필드/사설 세터에 위임한다.
-  FColors := TSCFlapColors.Create(Self);
-  FTiles := TSCFlapTiles.Create(Self);
+  FColors := TFlapColors.Create(Self);
+  FTiles := TFlapTiles.Create(Self);
 end;
 
-destructor TSCFlapDisplay.Destroy;
+destructor TFlapDisplay.Destroy;
 begin
   FreeAndNil(FColors);
   FreeAndNil(FTiles);
@@ -335,7 +335,7 @@ begin
   inherited;
 end;
 
-procedure TSCFlapDisplay.AdvancePhases(out AChanged: Boolean);
+procedure TFlapDisplay.AdvancePhases(out AChanged: Boolean);
 begin
   AChanged := False;
 
@@ -369,7 +369,7 @@ begin
   end;
 end;
 
-function TSCFlapDisplay.AnyAnimating: Boolean;
+function TFlapDisplay.AnyAnimating: Boolean;
 begin
   Result := False;
   for var I := 0 to FCount - 1 do
@@ -382,7 +382,7 @@ begin
   end;
 end;
 
-procedure TSCFlapDisplay.ApplyTargets(const ATarget: string; AAnimate: Boolean);
+procedure TFlapDisplay.ApplyTargets(const ATarget: string; AAnimate: Boolean);
 begin
   { 주의: 바뀐 것이 있을 때만 다시 그린다 — 시계 모드는 타이머 틱(16ms)마다 여기로 와서, 초가 그대로인 동안에도 초당 60번
     모든 타일을 다시 그렸다. }
@@ -423,7 +423,7 @@ begin
   end;
 end;
 
-function TSCFlapDisplay.BuildMetrics(out AMetrics: TSCFlapMetrics): Boolean;
+function TFlapDisplay.BuildMetrics(out AMetrics: TFlapMetrics): Boolean;
 begin
   Result := False;
   if (FCount <= 0) or (FTileHeight <= 0) or (FTileWidth <= 0) then
@@ -487,7 +487,7 @@ begin
   Result := True;
 end;
 
-procedure TSCFlapDisplay.DoTimer(Sender: TObject);
+procedure TFlapDisplay.DoTimer(Sender: TObject);
 begin
   var LWasAnimating := AnyAnimating;
 
@@ -516,7 +516,7 @@ begin
   end;
 end;
 
-procedure TSCFlapDisplay.DrawFace(const AMetrics: TSCFlapMetrics; AX, AY: Integer; AChar: Char);
+procedure TFlapDisplay.DrawFace(const AMetrics: TFlapMetrics; AX, AY: Integer; AChar: Char);
 begin
   var LTile := Rect(AX, AY, AX + AMetrics.TileW, AY + AMetrics.TileH);
   var LMid := AY + AMetrics.TileH div 2;
@@ -568,7 +568,7 @@ begin
   end;
 end;
 
-procedure TSCFlapDisplay.DrawTile(const AMetrics: TSCFlapMetrics; AX, AY: Integer; const ACur, ANext: Char; APhase: Single);
+procedure TFlapDisplay.DrawTile(const AMetrics: TFlapMetrics; AX, AY: Integer; const ACur, ANext: Char; APhase: Single);
 begin
   var LMid := AY + AMetrics.TileH div 2;
 
@@ -630,7 +630,7 @@ begin
   end;
 end;
 
-function TSCFlapDisplay.EffectiveText: string;
+function TFlapDisplay.EffectiveText: string;
 begin
   if FAutoClock then
   begin
@@ -659,18 +659,18 @@ begin
   end;
 end;
 
-procedure TSCFlapDisplay.Loaded;
+procedure TFlapDisplay.Loaded;
 begin
   inherited;
   RebuildTiles;
 end;
 
-procedure TSCFlapDisplay.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TFlapDisplay.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   // 테마 무관 고정 다크 보드 배경.
   D2D.Clear(CBOARD_BG);
 
-  var LMetrics: TSCFlapMetrics;
+  var LMetrics: TFlapMetrics;
   if not BuildMetrics(LMetrics) then
   begin
     Exit;
@@ -687,7 +687,7 @@ begin
   end;
 end;
 
-procedure TSCFlapDisplay.RebuildTiles;
+procedure TFlapDisplay.RebuildTiles;
 begin
   if csLoading in ComponentState then
   begin
@@ -698,7 +698,7 @@ begin
   ApplyTargets(EffectiveText, LAnimate);
 end;
 
-function TSCFlapDisplay.ResolveColor(AColor, AFallback: TColor): TColor;
+function TFlapDisplay.ResolveColor(AColor, AFallback: TColor): TColor;
 begin
   if AColor = clNone then
   begin
@@ -710,7 +710,7 @@ begin
   end;
 end;
 
-procedure TSCFlapDisplay.ResizeTiles(ACount: Integer);
+procedure TFlapDisplay.ResizeTiles(ACount: Integer);
 begin
   if ACount < 0 then
   begin
@@ -739,7 +739,7 @@ begin
   FCount := ACount;
 end;
 
-procedure TSCFlapDisplay.SetAutoClock(const AValue: Boolean);
+procedure TFlapDisplay.SetAutoClock(const AValue: Boolean);
 begin
   if AValue = FAutoClock then
   begin
@@ -751,7 +751,7 @@ begin
   UpdateTimerState;
 end;
 
-procedure TSCFlapDisplay.SetDigits(const AValue: Integer);
+procedure TFlapDisplay.SetDigits(const AValue: Integer);
 begin
   if AValue = FDigits then
   begin
@@ -762,7 +762,7 @@ begin
   RebuildTiles;
 end;
 
-procedure TSCFlapDisplay.SetEdgeColor(const AValue: TColor);
+procedure TFlapDisplay.SetEdgeColor(const AValue: TColor);
 begin
   if AValue = FEdgeColor then
   begin
@@ -773,7 +773,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCFlapDisplay.SetFlapSet(const AValue: string);
+procedure TFlapDisplay.SetFlapSet(const AValue: string);
 begin
   if AValue = FFlapSet then
   begin
@@ -784,7 +784,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCFlapDisplay.SetFlipDurationMs(const AValue: Integer);
+procedure TFlapDisplay.SetFlipDurationMs(const AValue: Integer);
 begin
   if AValue = FFlipDurationMs then
   begin
@@ -794,7 +794,7 @@ begin
   FFlipDurationMs := AValue;
 end;
 
-procedure TSCFlapDisplay.SetGlyphColor(const AValue: TColor);
+procedure TFlapDisplay.SetGlyphColor(const AValue: TColor);
 begin
   if AValue = FGlyphColor then
   begin
@@ -805,7 +805,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCFlapDisplay.SetPanelBottomColor(const AValue: TColor);
+procedure TFlapDisplay.SetPanelBottomColor(const AValue: TColor);
 begin
   if AValue = FPanelBottomColor then
   begin
@@ -816,7 +816,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCFlapDisplay.SetPanelTopColor(const AValue: TColor);
+procedure TFlapDisplay.SetPanelTopColor(const AValue: TColor);
 begin
   if AValue = FPanelTopColor then
   begin
@@ -827,7 +827,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCFlapDisplay.SetRolling(const AValue: Boolean);
+procedure TFlapDisplay.SetRolling(const AValue: Boolean);
 begin
   if AValue = FRolling then
   begin
@@ -837,7 +837,7 @@ begin
   FRolling := AValue;
 end;
 
-procedure TSCFlapDisplay.SetSeamColor(const AValue: TColor);
+procedure TFlapDisplay.SetSeamColor(const AValue: TColor);
 begin
   if AValue = FSeamColor then
   begin
@@ -848,7 +848,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCFlapDisplay.CMTextChanged(var AMsg: TMessage);
+procedure TFlapDisplay.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -863,7 +863,7 @@ begin
   end;
 end;
 
-procedure TSCFlapDisplay.SetTileGap(const AValue: Integer);
+procedure TFlapDisplay.SetTileGap(const AValue: Integer);
 begin
   if AValue = FTileGap then
   begin
@@ -874,7 +874,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCFlapDisplay.SetTileHeight(const AValue: Integer);
+procedure TFlapDisplay.SetTileHeight(const AValue: Integer);
 begin
   if AValue = FTileHeight then
   begin
@@ -885,7 +885,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCFlapDisplay.SetTileWidth(const AValue: Integer);
+procedure TFlapDisplay.SetTileWidth(const AValue: Integer);
 begin
   if AValue = FTileWidth then
   begin
@@ -896,7 +896,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCFlapDisplay.SetTimeFormat(const AValue: string);
+procedure TFlapDisplay.SetTimeFormat(const AValue: string);
 begin
   if AValue = FTimeFormat then
   begin
@@ -910,7 +910,7 @@ begin
   end;
 end;
 
-function TSCFlapDisplay.StepChar(const ACur, ATarget: Char): Char;
+function TFlapDisplay.StepChar(const ACur, ATarget: Char): Char;
 begin
   if not FRolling then
   begin
@@ -930,7 +930,7 @@ begin
   end;
 end;
 
-procedure TSCFlapDisplay.UpdateTimerState;
+procedure TFlapDisplay.UpdateTimerState;
 begin
   if csDesigning in ComponentState then
   begin
@@ -947,12 +947,12 @@ begin
   end;
 end;
 
-function TSCFlapDisplay.UIARole: TSCUIARole;
+function TFlapDisplay.UIARole: TSCUIARole;
 begin
   Result := urText;
 end;
 
-function TSCFlapDisplay.UIAName: string;
+function TFlapDisplay.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -961,195 +961,195 @@ begin
   end;
 end;
 
-function TSCFlapDisplay.UIAValue: string;
+function TFlapDisplay.UIAValue: string;
 begin
   Result := EffectiveText;
 end;
 
-function TSCFlapDisplay.UIAPatterns: TSCUIAPatterns;
+function TFlapDisplay.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upValue];
 end;
 
-function TSCFlapDisplay.UIAEnabled: Boolean;
+function TFlapDisplay.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCFlapDisplay.UIAInvoke;
+procedure TFlapDisplay.UIAInvoke;
 begin
   // 표시 전용 — Invoke 미지원(no-op).
 end;
 
-function TSCFlapDisplay.UIAToggleState: TSCUIAToggle;
+function TFlapDisplay.UIAToggleState: TSCUIAToggle;
 begin
   // Toggle 패턴 미지원 — 기본값.
   Result := utOff;
 end;
 
-procedure TSCFlapDisplay.UIAToggle;
+procedure TFlapDisplay.UIAToggle;
 begin
   // Toggle 패턴 미지원(no-op).
 end;
 
-function TSCFlapDisplay.UIAReadOnly: Boolean;
+function TFlapDisplay.UIAReadOnly: Boolean;
 begin
   // 표시 전용 — 값은 읽기 전용.
   Result := True;
 end;
 
-procedure TSCFlapDisplay.UIASetValue(const AValue: string);
+procedure TFlapDisplay.UIASetValue(const AValue: string);
 begin
   // 읽기 전용 — Value 설정 미지원(no-op).
 end;
 
-function TSCFlapDisplay.UIAElements: TSCUIAElements;
+function TFlapDisplay.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCFlapDisplay.UIAElementInvoke(const AId: Integer);
+procedure TFlapDisplay.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCFlapDisplay.UIAElementSelect(const AId: Integer);
+procedure TFlapDisplay.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCFlapDisplay.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TFlapDisplay.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-function TSCFlapDisplay.UIASelected: Boolean;
+function TFlapDisplay.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCFlapDisplay.UIASelectSelf;
+procedure TFlapDisplay.UIASelectSelf;
 begin
   // 선택 항목형 아님(no-op).
 end;
 
-procedure TSCFlapDisplay.UIAElementToggle(const AId: Integer);
+procedure TFlapDisplay.UIAElementToggle(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-function TSCFlapDisplay.UIARange: TSCUIARange;
+function TFlapDisplay.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCFlapDisplay.UIARangeSetValue(const AValue: Double);
+procedure TFlapDisplay.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원(no-op).
 end;
 
-function TSCFlapDisplay.UIAExpanded: Boolean;
+function TFlapDisplay.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCFlapDisplay.UIAExpandSelf(const AExpand: Boolean);
+procedure TFlapDisplay.UIAExpandSelf(const AExpand: Boolean);
 begin
   // ExpandCollapse 패턴 미지원(no-op).
 end;
 {$ENDREGION}
 
-{$REGION 'TSCFlapColors'}
-constructor TSCFlapColors.Create(ADisplay: TSCFlapDisplay);
+{$REGION 'TFlapColors'}
+constructor TFlapColors.Create(ADisplay: TFlapDisplay);
 begin
   inherited Create(ADisplay);
   FDisp := ADisplay;
 end;
 
-function TSCFlapColors.GetEdge: TColor;
+function TFlapColors.GetEdge: TColor;
 begin
   Result := FDisp.FEdgeColor;
 end;
 
-function TSCFlapColors.GetGlyph: TColor;
+function TFlapColors.GetGlyph: TColor;
 begin
   Result := FDisp.FGlyphColor;
 end;
 
-function TSCFlapColors.GetPanelBottom: TColor;
+function TFlapColors.GetPanelBottom: TColor;
 begin
   Result := FDisp.FPanelBottomColor;
 end;
 
-function TSCFlapColors.GetPanelTop: TColor;
+function TFlapColors.GetPanelTop: TColor;
 begin
   Result := FDisp.FPanelTopColor;
 end;
 
-function TSCFlapColors.GetSeam: TColor;
+function TFlapColors.GetSeam: TColor;
 begin
   Result := FDisp.FSeamColor;
 end;
 
-procedure TSCFlapColors.SetEdge(const AValue: TColor);
+procedure TFlapColors.SetEdge(const AValue: TColor);
 begin
   FDisp.SetEdgeColor(AValue);
 end;
 
-procedure TSCFlapColors.SetGlyph(const AValue: TColor);
+procedure TFlapColors.SetGlyph(const AValue: TColor);
 begin
   FDisp.SetGlyphColor(AValue);
 end;
 
-procedure TSCFlapColors.SetPanelBottom(const AValue: TColor);
+procedure TFlapColors.SetPanelBottom(const AValue: TColor);
 begin
   FDisp.SetPanelBottomColor(AValue);
 end;
 
-procedure TSCFlapColors.SetPanelTop(const AValue: TColor);
+procedure TFlapColors.SetPanelTop(const AValue: TColor);
 begin
   FDisp.SetPanelTopColor(AValue);
 end;
 
-procedure TSCFlapColors.SetSeam(const AValue: TColor);
+procedure TFlapColors.SetSeam(const AValue: TColor);
 begin
   FDisp.SetSeamColor(AValue);
 end;
 {$ENDREGION}
 
-{$REGION 'TSCFlapTiles'}
-constructor TSCFlapTiles.Create(ADisplay: TSCFlapDisplay);
+{$REGION 'TFlapTiles'}
+constructor TFlapTiles.Create(ADisplay: TFlapDisplay);
 begin
   inherited Create(ADisplay);
   FDisp := ADisplay;
 end;
 
-function TSCFlapTiles.GetGap: Integer;
+function TFlapTiles.GetGap: Integer;
 begin
   Result := FDisp.FTileGap;
 end;
 
-function TSCFlapTiles.GetHeight: Integer;
+function TFlapTiles.GetHeight: Integer;
 begin
   Result := FDisp.FTileHeight;
 end;
 
-function TSCFlapTiles.GetWidth: Integer;
+function TFlapTiles.GetWidth: Integer;
 begin
   Result := FDisp.FTileWidth;
 end;
 
-procedure TSCFlapTiles.SetGap(const AValue: Integer);
+procedure TFlapTiles.SetGap(const AValue: Integer);
 begin
   FDisp.SetTileGap(AValue);
 end;
 
-procedure TSCFlapTiles.SetHeight(const AValue: Integer);
+procedure TFlapTiles.SetHeight(const AValue: Integer);
 begin
   FDisp.SetTileHeight(AValue);
 end;
 
-procedure TSCFlapTiles.SetWidth(const AValue: Integer);
+procedure TFlapTiles.SetWidth(const AValue: Integer);
 begin
   FDisp.SetTileWidth(AValue);
 end;
@@ -1158,6 +1158,6 @@ end;
 initialization
   { 옛 이름으로 저장된 .dfm 도 그대로 읽히게 한다 — 클래스명이 스트림에 문자열로
     박히므로 별칭을 등록하지 않으면 EClassNotFound 로 폼이 뜨지 않는다. }
-  RegisterClassAlias(TSCFlapDisplay, 'TSCFlapView');
+  RegisterClassAlias(TFlapDisplay, 'TSCFlapView');
 
 end.

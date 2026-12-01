@@ -27,9 +27,9 @@ type
   /// <summary>
   ///   전역 블링킹 매니저. 싱글톤.
   /// </summary>
-  TSCBlinkManager = class
+  TBlinkManager = class
   strict private
-    class var FInstance: TSCBlinkManager;
+    class var FInstance: TBlinkManager;
 
     class constructor Create;
     class destructor Destroy;
@@ -70,7 +70,7 @@ type
     property Interval: Integer read FInterval write SetInterval;
 
     /// <summary>컨트롤의 깜빡임을 관리하는 전역 매니저를 반환합니다.</summary>
-    class property Instance: TSCBlinkManager read FInstance;
+    class property Instance: TBlinkManager read FInstance;
   end;
 
 implementation
@@ -82,7 +82,7 @@ uses
 {$ENDREGION}
 
 var
-  GBlinkManager: TSCBlinkManager;
+  GBlinkManager: TBlinkManager;
 
 procedure BlinkTimerProc(AWnd: HWND; AMsg: UINT; AIdEvent: UINT_PTR; ATick: DWORD); stdcall;
 begin
@@ -90,19 +90,19 @@ begin
     GBlinkManager.DoTick;
 end;
 
-{$REGION 'TSCBlinkManager'}
+{$REGION 'TBlinkManager'}
 
-class constructor TSCBlinkManager.Create;
+class constructor TBlinkManager.Create;
 begin
-  FInstance := TSCBlinkManager.Create;
+  FInstance := TBlinkManager.Create;
 end;
 
-class destructor TSCBlinkManager.Destroy;
+class destructor TBlinkManager.Destroy;
 begin
   FreeAndNil(FInstance);
 end;
 
-constructor TSCBlinkManager.Create;
+constructor TBlinkManager.Create;
 begin
   inherited;
 
@@ -112,7 +112,7 @@ begin
   GBlinkManager := Self;
 end;
 
-destructor TSCBlinkManager.Destroy;
+destructor TBlinkManager.Destroy;
 begin
   StopTimer;
   FItems.Free;
@@ -121,7 +121,7 @@ begin
   inherited;
 end;
 
-procedure TSCBlinkManager.Register(const AItem: ISCBlinkable);
+procedure TBlinkManager.Register(const AItem: ISCBlinkable);
 begin
   if FItems.Contains(AItem) then
     Exit;
@@ -131,7 +131,7 @@ begin
     StartTimer;
 end;
 
-procedure TSCBlinkManager.Unregister(const AItem: ISCBlinkable);
+procedure TBlinkManager.Unregister(const AItem: ISCBlinkable);
 begin
   FItems.Remove(AItem);
   { 해제 시 표시 상태로 복원 }
@@ -140,12 +140,12 @@ begin
     StopTimer;
 end;
 
-function TSCBlinkManager.IsRegistered(const AItem: ISCBlinkable): Boolean;
+function TBlinkManager.IsRegistered(const AItem: ISCBlinkable): Boolean;
 begin
   Result := FItems.Contains(AItem);
 end;
 
-procedure TSCBlinkManager.SetInterval(AValue: Integer);
+procedure TBlinkManager.SetInterval(AValue: Integer);
 begin
   if AValue < 250 then
   begin
@@ -166,7 +166,7 @@ begin
   end;
 end;
 
-procedure TSCBlinkManager.StartTimer;
+procedure TBlinkManager.StartTimer;
 begin
   if FTimerHandle <> 0 then
     Exit;
@@ -175,7 +175,7 @@ begin
   FTimerHandle := SetTimer(0, 0, FInterval, @BlinkTimerProc);
 end;
 
-procedure TSCBlinkManager.StopTimer;
+procedure TBlinkManager.StopTimer;
 begin
   if FTimerHandle = 0 then
   begin
@@ -186,7 +186,7 @@ begin
   FTimerHandle := 0;
 end;
 
-procedure TSCBlinkManager.DoTick;
+procedure TBlinkManager.DoTick;
 begin
   FBlinkOn := not FBlinkOn;
 

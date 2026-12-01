@@ -3,19 +3,19 @@
 {
   SC 도킹 컴포넌트 — 자체 리사이즈 도크 호스트.
 
-  도크 매니저(TSCDockManager)와 **엣지 리사이즈 그립을 한 컴포넌트로 묶은** 자족형 도크
-  호스트다. 지금까지는 셸이 도크 호스트 패널 + 인접 스플리터(TSCSplitter)를 손수 짝지어
+  도크 매니저(TDockManager)와 **엣지 리사이즈 그립을 한 컴포넌트로 묶은** 자족형 도크
+  호스트다. 지금까지는 셸이 도크 호스트 패널 + 인접 스플리터(TSplitter)를 손수 짝지어
   배치해야 했다. 이 컴포넌트는 그 바깥 경계 리사이즈까지 스스로 처리하므로, 셸은 컴포넌트
   하나만 배치하면 된다(스플리터 수동 배치 불필요).
 
   [구조]
-    TSCDockHost(TSCPanel)
-      ├─ FGrip(TSCDockSplitter)  — DockEdge 반대(열린) 변에 놓이는 리사이즈 손잡이
+    TDockHost(TSCPanel)
+      ├─ FGrip(TDockSplitter)  — DockEdge 반대(열린) 변에 놓이는 리사이즈 손잡이
       └─ FDockArea(TSCPanel, alClient) — 실제 도크 영역(매니저의 Host)
 
-  내부 존 사이 분할은 매니저가 자동으로 TSCDockSplitter 를 관리하고(그 계층은 트리 절대배치),
+  내부 존 사이 분할은 매니저가 자동으로 TDockSplitter 를 관리하고(그 계층은 트리 절대배치),
   이 그립은 호스트 자신의 Width/Height 를 부모 안에서 조정한다(그 계층은 VCL 정렬). 두 계층이
-  분리돼 충돌하지 않는다. 그립은 스스로 크기를 바꾸지 않고 변위만 통지하는 TSCDockSplitter 를
+  분리돼 충돌하지 않는다. 그립은 스스로 크기를 바꾸지 않고 변위만 통지하는 TDockSplitter 를
   그대로 재사용한다(스크린 좌표 기준이라 그립이 이동해도 1:1 추종).
 
   [DockEdge 의미]
@@ -41,7 +41,7 @@ uses
 
 type
   /// <summary>도크 호스트가 부모에 붙는 변. 리사이즈 그립은 그 반대(열린) 변에 놓인다.</summary>
-  TSCDockEdge = (
+  TDockEdge = (
     deNone,
     deLeft,
     deRight,
@@ -54,15 +54,15 @@ type
   ///   배치하면 되며(별도 스플리터 불필요), Dock 프로퍼티로 패널을 등록한다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCDockHost = class(TSCPanel)
+  TDockHost = class(TSCPanel)
   private
     FCollapsed: Boolean;      // 비어서 접혀 있는지(0 또는 끌기 중 띠 폭)
     FCollapseWhenEmpty: Boolean;
     FDockArea: TSCPanel;
     FExpandedExtent: Integer; // 96DPI 논리값 — 접히기 직전 폭/높이
-    FGrip: TSCDockSplitter;
-    FManager: TSCDockManager;
-    FDockEdge: TSCDockEdge;
+    FGrip: TDockSplitter;
+    FManager: TDockManager;
+    FDockEdge: TDockEdge;
     FGripSize: Integer;       // 96DPI 논리값
     FMinExtent: Integer;      // 96DPI 논리값(리사이즈 최소 폭/높이)
     FSyncing: Boolean;        // 접고 펼치며 크기를 바꾸면 매니저 배치가 다시 통지한다 — 재진입 차단
@@ -77,17 +77,17 @@ type
     /// <summary>접힌 호스트를 기억한 크기로 펼치고 그립을 되살린다.</summary>
     procedure Expand;
     /// <summary>매니저의 배치·끌기 세션 통지 — 비었으면 접고(끄는 중이면 띠), 아니면 펼친다.</summary>
-    procedure HandleHostSync(ASender: TSCDockManager);
+    procedure HandleHostSync(ASender: TDockManager);
     procedure SetGripSize(AValue: Integer);   // 96DPI 논리값(반대편 워크스페이스 최소 확보폭)
     /// <summary>96DPI 논리값을 현재 PPI 로 스케일한다.</summary>
     function  Scaled(AValue: Integer): Integer;
     /// <summary>DockEdge 에 맞춰 그립의 축·정렬·두께·표시를 설정한다.</summary>
     procedure ApplyEdge;
-    procedure SetDockEdge(AValue: TSCDockEdge);
+    procedure SetDockEdge(AValue: TDockEdge);
     /// <summary>그립 드래그 변위(px)를 받아 호스트 크기를 조정한다.</summary>
-    function  GetGripResizeStyle: TSCDockResizeStyle;
-    procedure HandleGripDrag(ASender: TSCDockSplitter; ADelta: Integer);
-    procedure SetGripResizeStyle(AValue: TSCDockResizeStyle);
+    function  GetGripResizeStyle: TDockResizeStyle;
+    procedure HandleGripDrag(ASender: TDockSplitter; ADelta: Integer);
+    procedure SetGripResizeStyle(AValue: TDockResizeStyle);
     function  GetDockGroup: string;
     procedure SetDockGroup(const AValue: string);
     function  IsGripResizeStyleStored: Boolean;
@@ -113,19 +113,19 @@ type
     ///   가려 W1009 가 나고, 그 상태에서는 기반 클래스의 도킹 동작을 부를 수 없다.
     ///   <c>DockManager</c> 도 쓸 수 없다(<c>TWinControl</c> 이 이미 갖고 있다).
     /// </remarks>
-    property Docking: TSCDockManager read FManager;
+    property Docking: TDockManager read FManager;
     /// <summary>부모에 붙는 변. 리사이즈 그립은 반대(열린) 변에 자동 배치된다.</summary>
   published
-    { Dock(TSCDockManager)은 읽기 전용 객체라 스트리밍 대상이 아니다 — public 유지. }
+    { Dock(TDockManager)은 읽기 전용 객체라 스트리밍 대상이 아니다 — public 유지. }
     /// <summary>이 호스트가 붙을 가장자리. <c>deNone</c>(기본)이면 떠 있는 창입니다.</summary>
-    property DockEdge: TSCDockEdge read FDockEdge write SetDockEdge default deNone;
+    property DockEdge: TDockEdge read FDockEdge write SetDockEdge default deNone;
     /// <summary>리사이즈 그립 두께(96DPI 논리값). 기본 5.</summary>
     property GripSize: Integer read FGripSize write SetGripSize default SC_DOCK_SPLITTER_SIZE;
     /// <summary>
     ///   리사이즈 손잡이의 드래그 방식. <c>drsDeferred</c> 면 드래그 중에는 위치 바만 움직이고
     ///   버튼을 뗄 때 한 번만 재배치한다(패널이 많을 때 깜빡임 억제 — 리뷰 458).
     /// </summary>
-    property GripResizeStyle: TSCDockResizeStyle read GetGripResizeStyle write SetGripResizeStyle stored IsGripResizeStyleStored;
+    property GripResizeStyle: TDockResizeStyle read GetGripResizeStyle write SetGripResizeStyle stored IsGripResizeStyleStored;
     /// <summary>리사이즈 최소 폭/높이(96DPI 논리값). 기본 120.</summary>
     property MinExtent: Integer read FMinExtent write FMinExtent default 120;
     /// <summary>
@@ -134,7 +134,7 @@ type
     /// <remarks>
     ///   비우면 그룹을 요구하지 않는 패널을 전부 받는다. 반대로 그룹을 지정한 패널은
     ///   <b>이름 없는 도크에 가지 않는다</b>(지정의 의미가 사라지므로).
-    ///   실제 판정은 <c>TSCDockManager.AcceptsPanel</c> 한 곳에서 한다.
+    ///   실제 판정은 <c>TDockManager.AcceptsPanel</c> 한 곳에서 한다.
     /// </remarks>
     property DockGroup: string read GetDockGroup write SetDockGroup;
     /// <summary>
@@ -161,14 +161,14 @@ uses
   SCDock.AutoHide;
 {$ENDREGION}
 
-{$REGION 'TSCDockHost'}
+{$REGION 'TDockHost'}
 
-function TSCDockHost.IsGripResizeStyleStored: Boolean;
+function TDockHost.IsGripResizeStyleStored: Boolean;
 begin
-  Result := (csAncestor in ComponentState) or (FGrip.ResizeStyle <> TSCDockSplitter.DefaultResizeStyle);
+  Result := (csAncestor in ComponentState) or (FGrip.ResizeStyle <> TDockSplitter.DefaultResizeStyle);
 end;
 
-procedure TSCDockHost.SetGripSize(AValue: Integer);
+procedure TDockHost.SetGripSize(AValue: Integer);
 begin
   if FGripSize <> AValue then
   begin
@@ -177,17 +177,17 @@ begin
   end;
 end;
 
-function TSCDockHost.GetDockGroup: string;
+function TDockHost.GetDockGroup: string;
 begin
   Result := FManager.DockGroup;
 end;
 
-procedure TSCDockHost.SetDockGroup(const AValue: string);
+procedure TDockHost.SetDockGroup(const AValue: string);
 begin
   FManager.DockGroup := AValue;
 end;
 
-constructor TSCDockHost.Create(AOwner: TComponent);
+constructor TDockHost.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   Caption := '';
@@ -203,17 +203,17 @@ begin
   FDockArea.Align := alClient;
 
   // 엣지 리사이즈 그립 — DockEdge 설정 시 ApplyEdge 가 축·정렬·표시를 정한다.
-  FGrip := TSCDockSplitter.Create(Self);
+  FGrip := TDockSplitter.Create(Self);
   FGrip.Parent := Self;
   FGrip.OnSplitDrag := HandleGripDrag;
   FGrip.Visible := False;
 
   // 매니저의 Host 는 그립을 제외한 도크 영역이다.
-  FManager := TSCDockManager.Create(FDockArea);
+  FManager := TDockManager.Create(FDockArea);
   FManager.OnHostSync := HandleHostSync;
 end;
 
-function TSCDockHost.GetAxisExtent: Integer;
+function TDockHost.GetAxisExtent: Integer;
 begin
   case FDockEdge of
     deLeft,
@@ -234,7 +234,7 @@ end;
 { 펼친 크기(픽셀)를 그립으로 끌 때와 같은 범위로 자른다 — 최소 MinExtent, 최대 「부모 - WorkspaceMin」.
   주의: 저장된 레이아웃·코드로 준 값에도 적용한다 — 큰 화면에서 저장한 폭을 작은 화면에서 읽으면 가운데 작업 영역이
   0 이 되거나 패널이 창 밖으로 나갔다. }
-function TSCDockHost.ClampExpanded(APixels: Integer): Integer;
+function TDockHost.ClampExpanded(APixels: Integer): Integer;
 begin
   Result := APixels;
   var LMin := Scaled(FMinExtent);
@@ -265,7 +265,7 @@ begin
   end;
 end;
 
-procedure TSCDockHost.SetAxisExtent(AValue: Integer);
+procedure TDockHost.SetAxisExtent(AValue: Integer);
 begin
   case FDockEdge of
     deLeft,
@@ -287,7 +287,7 @@ begin
   end;
 end;
 
-function TSCDockHost.GetExpandedExtent: Integer;
+function TDockHost.GetExpandedExtent: Integer;
 begin
   if FCollapsed or (FDockEdge = deNone) then
   begin
@@ -297,7 +297,7 @@ begin
   Result := MulDiv(GetAxisExtent, 96, CurrentPPI);
 end;
 
-procedure TSCDockHost.SetExpandedExtent(AValue: Integer);
+procedure TDockHost.SetExpandedExtent(AValue: Integer);
 begin
   FExpandedExtent := AValue;
   if not FCollapsed and (FDockEdge <> deNone) then
@@ -306,7 +306,7 @@ begin
   end;
 end;
 
-procedure TSCDockHost.SetCollapseWhenEmpty(AValue: Boolean);
+procedure TDockHost.SetCollapseWhenEmpty(AValue: Boolean);
 begin
   if FCollapseWhenEmpty = AValue then
   begin
@@ -325,7 +325,7 @@ begin
   end;
 end;
 
-procedure TSCDockHost.Expand;
+procedure TDockHost.Expand;
 begin
   FCollapsed := False;
   var LExtent := FExpandedExtent;
@@ -338,7 +338,7 @@ begin
   ApplyEdge;
 end;
 
-procedure TSCDockHost.HandleHostSync(ASender: TSCDockManager);
+procedure TDockHost.HandleHostSync(ASender: TDockManager);
 begin
   if FSyncing or not FCollapseWhenEmpty or (FDockEdge = deNone) then
   begin
@@ -371,7 +371,7 @@ begin
         놓일 자리를 만든다. }
       { 주의: 판이 <b>모두 가장자리로 접혔으면</b> 띠 두께만 남긴다 — 펼친 채 두면 띠 옆이 빈 채로
         사이드바 폭이 그대로 남는다.
-        팝아웃은 호스트 안에 펼치므로, 펼친 동안만 그 폭만큼 넓힌다(TSCDockManager.PopOutPanel). }
+        팝아웃은 호스트 안에 펼치므로, 펼친 동안만 그 폭만큼 넓힌다(TDockManager.PopOutPanel). }
       var LKeep := 0;
       if FManager.HiddenCount > 0 then
       begin
@@ -386,7 +386,7 @@ begin
         end;
       end;
 
-      if TSCDockManager.DragSessionActive then
+      if TDockManager.DragSessionActive then
       begin
         SetAxisExtent(System.Math.Max(LKeep, Scaled(SC_DOCK_EMPTY_DROP_EXTENT)));
       end
@@ -405,7 +405,7 @@ begin
   end;
 end;
 
-procedure TSCDockHost.CMShowingChanged(var AMessage: TMessage);
+procedure TDockHost.CMShowingChanged(var AMessage: TMessage);
 begin
   inherited;
 
@@ -421,12 +421,12 @@ begin
   end;
 end;
 
-function TSCDockHost.Scaled(AValue: Integer): Integer;
+function TDockHost.Scaled(AValue: Integer): Integer;
 begin
   Result := MulDiv(AValue, CurrentPPI, 96);
 end;
 
-procedure TSCDockHost.ApplyEdge;
+procedure TDockHost.ApplyEdge;
 begin
   if not Assigned(FGrip) then
   begin
@@ -470,7 +470,7 @@ begin
     FGrip.Visible := False;
   end;
 
-  // 판은 바깥 변으로 접힌다 — 오른쪽 사이드바면 오른쪽 띠(TSCDockManager.PreferredHideEdge).
+  // 판은 바깥 변으로 접힌다 — 오른쪽 사이드바면 오른쪽 띠(TDockManager.PreferredHideEdge).
   if Assigned(FManager) then
   begin
     case FDockEdge of
@@ -504,7 +504,7 @@ begin
   FGrip.BringToFront;
 end;
 
-procedure TSCDockHost.SetDockEdge(AValue: TSCDockEdge);
+procedure TDockHost.SetDockEdge(AValue: TDockEdge);
 begin
   if FDockEdge = AValue then
   begin
@@ -515,17 +515,17 @@ begin
   ApplyEdge;
 end;
 
-function TSCDockHost.GetGripResizeStyle: TSCDockResizeStyle;
+function TDockHost.GetGripResizeStyle: TDockResizeStyle;
 begin
   Result := FGrip.ResizeStyle;
 end;
 
-procedure TSCDockHost.SetGripResizeStyle(AValue: TSCDockResizeStyle);
+procedure TDockHost.SetGripResizeStyle(AValue: TDockResizeStyle);
 begin
   FGrip.ResizeStyle := AValue;
 end;
 
-procedure TSCDockHost.HandleGripDrag(ASender: TSCDockSplitter; ADelta: Integer);
+procedure TDockHost.HandleGripDrag(ASender: TDockSplitter; ADelta: Integer);
 begin
   var LMin := Scaled(FMinExtent);
 
@@ -604,7 +604,7 @@ begin
   end;
 end;
 
-procedure TSCDockHost.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TDockHost.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
   // 그립 두께를 새 DPI 로 다시 적용한다(FGripSize 는 96DPI 논리값).

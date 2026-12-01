@@ -3,9 +3,9 @@
 ///   헤더/본문 2영역 컨테이너.
 /// </summary>
 /// <remarks>
-/// 본문은 독립 컨테이너(TSCContainerSection)로 자식 컨트롤 호스팅 가능.
+/// 본문은 독립 컨테이너(TContainerSection)로 자식 컨트롤 호스팅 가능.
 /// 헤더: Title, Description(HTML), IconName 을 자동 표시(렌더링은 이후 태스크).
-/// TSCCustomContainer 기반: CornerRadius/ShowBorder/BorderColor 표준화, ChangeScale DPI 지원.
+/// TCustomContainer 기반: CornerRadius/ShowBorder/BorderColor 표준화, ChangeScale DPI 지원.
 /// 이 유닛은 스켈레톤(타입·섹션 구조·프로퍼티)만 제공한다 — 렌더·접기 상호작용은 이후 태스크.
 /// </remarks>
 unit SCContentPanel;
@@ -25,7 +25,7 @@ uses
   SCAnimTypes,
   SCAnimate,
   SCContainer,
-  SCGlyphs,       { TSCExpandGlyphKind — 접기 버튼 글리프 종류 }
+  SCGlyphs,       { TExpandGlyphKind — 접기 버튼 글리프 종류 }
   SCDirect2D,
   SCTheme,
   SCUIAProvider,
@@ -41,14 +41,14 @@ type
   ///   패널이 그린 제목 바를 덮어 버린다 — 카드가 세 섹션에 외형을 통째로 가려 화면에서
   ///   사라졌던 것과 같은 함정이다. 접기 버튼도 같은 이유로 그려서 히트 판정한다.
   /// </remarks>
-  TSCContentHeaderButton = record
+  TContentHeaderButton = record
     IconName: string;
     Hint: string;
     OnClick: TNotifyEvent;
   end;
 
   /// <summary>콘텐츠 패널 제목 바의 모서리 모양.</summary>
-  TSCContentHeaderShape = (
+  TContentHeaderShape = (
     chsSquare,     // 각진 모서리(기본)
     chsRoundTop    // 상단 좌우 모서리를 둥글게(radius 는 Border.CornerRadius 사용)
   );
@@ -61,7 +61,7 @@ type
   ///   구역은 화살표가 제목 <b>앞</b>에 서고, 그것이 「이 줄이 아래 내용을 거느린다」를
   ///   읽히게 한다. 오른쪽 끝은 <b>명령 단추</b> 자리라 두 뜻이 섞인다.</para>
   /// </remarks>
-  TSCContentTogglePos = (
+  TContentTogglePos = (
     ctpRight,      // 제목 줄 오른쪽 끝(기본) — 헤더 단추들보다 더 오른쪽
     ctpLeft        // 제목 줄 왼쪽, 아이콘·제목보다 앞
   );
@@ -73,7 +73,7 @@ type
   ///   <para><c>ccmBody</c> 는 본문·푸터를 감추고 패널 <b>높이 자체를</b> 제목 줄로 줄인다
   ///   (아코디언·섹션 스택용). 펌치면 접기 직전 높이로 되돌린다.</para>
   /// </remarks>
-  TSCContentCollapseMode = (
+  TContentCollapseMode = (
     ccmDescription,   // 설명만 접는다(기본) — 본문은 유지
     ccmBody           // 본문+푸터를 접고 패널 높이를 제목 줄로 줄인다
   );
@@ -82,20 +82,20 @@ type
   ///   콘텐츠 패널 헤더의 제목 텍스트·스타일을 묶는 그룹 프로퍼티(TSCProperty 파생).
   ///   Object Inspector 에서 Title.Text/Color/BgColor/Bold/Height/Shape 로 그룹핑된다.
   /// </summary>
-  TSCContentTitle = class(TSCProperty)
+  TContentTitle = class(TSCProperty)
   strict private
     FBgColor: TColor;
     FBold: Boolean;
     FColor: TColor;
     FHeight: Integer;
-    FShape: TSCContentHeaderShape;
+    FShape: TContentHeaderShape;
     FText: string;
     FTransparent: Boolean;
     procedure SetBgColor(const AValue: TColor);
     procedure SetBold(const AValue: Boolean);
     procedure SetColor(const AValue: TColor);
     procedure SetHeight(const AValue: Integer);
-    procedure SetShape(const AValue: TSCContentHeaderShape);
+    procedure SetShape(const AValue: TContentHeaderShape);
     procedure SetText(const AValue: string);
     procedure SetTransparent(const AValue: Boolean);
   public
@@ -112,7 +112,7 @@ type
     property Height: Integer read FHeight write SetHeight default 0;
     /// <summary>제목 바 모서리 모양. chsRoundTop 이면 상단 좌우를 Border.CornerRadius 로 둥글게 한다.
     ///   기본 chsSquare.</summary>
-    property Shape: TSCContentHeaderShape read FShape write SetShape default chsSquare;
+    property Shape: TContentHeaderShape read FShape write SetShape default chsSquare;
     /// <summary>제목 텍스트. 기본 빈 문자열.</summary>
     property Text: string read FText write SetText;
     /// <summary>제목 바를 <b>칠하지 않는다</b> — 패널 배경이 그대로 보인다. 기본 False.</summary>
@@ -131,7 +131,7 @@ type
   ///   Text 를 지정하면 텍스트를 그리고, 비어 있으면 FooterContent 로 지정한 자식 컨트롤이
   ///   푸터 영역을 채운다. Visible=True + Height>0 일 때만 표시된다.
   /// </summary>
-  TSCContentFooter = class(TSCProperty)
+  TContentFooter = class(TSCProperty)
   strict private
     FAlign: TAlignment;
     FBgColor: TColor;
@@ -167,16 +167,16 @@ type
   /// <summary>
   ///   접기/펼치기 버튼(원형 chevron) 외형 설정.
   /// </summary>
-  TSCContentToggle = class(TSCProperty)
+  TContentToggle = class(TSCProperty)
   strict private
     FColor: TColor;
-    FKind: TSCExpandGlyphKind;
-    FPosition: TSCContentTogglePos;
+    FKind: TExpandGlyphKind;
+    FPosition: TContentTogglePos;
     FSize: Integer;
 
     procedure SetColor(const AValue: TColor);
-    procedure SetKind(const AValue: TSCExpandGlyphKind);
-    procedure SetPosition(const AValue: TSCContentTogglePos);
+    procedure SetKind(const AValue: TExpandGlyphKind);
+    procedure SetPosition(const AValue: TContentTogglePos);
     procedure SetSize(const AValue: Integer);
   public
     constructor Create(AOwner: TPersistent = nil); reintroduce;
@@ -185,17 +185,17 @@ type
     /// <summary>버튼 색. <c>clNone</c>(기본)이면 제목 바 글자색을 따른다.</summary>
     property Color: TColor read FColor write SetColor default clNone;
     /// <summary>
-    ///   글리프 종류. 기본 <c>egkDefault</c> — 전역 <c>TSCGlyphs.DefaultExpandGlyph</c> 를 따른다.
+    ///   글리프 종류. 기본 <c>egkDefault</c> — 전역 <c>TGlyphs.DefaultExpandGlyph</c> 를 따른다.
     /// </summary>
-    property Kind: TSCExpandGlyphKind read FKind write SetKind default egkDefault;
+    property Kind: TExpandGlyphKind read FKind write SetKind default egkDefault;
     /// <summary>버튼이 제목 줄의 어느 쪽에 서는가. 기본 <c>ctpRight</c>.</summary>
-    property Position: TSCContentTogglePos read FPosition write SetPosition default ctpRight;
+    property Position: TContentTogglePos read FPosition write SetPosition default ctpRight;
     /// <summary>버튼 히트/렌더 사각 크기(96DPI 논리 px, 기본 24). 최소 8.</summary>
     property Size: Integer read FSize write SetSize default 24;
   end;
 
   /// <summary>제목 아래에 붙는 설명 문단의 글꼴·색·표시 여부 묶음.</summary>
-  TSCContentDesc = class(TSCProperty)
+  TContentDesc = class(TSCProperty)
   strict private
     FBgColor: TColor;
     FColor: TColor;
@@ -226,14 +226,14 @@ type
 
   /// <summary>
   ///   콘텐츠 패널 컨트롤. 제목 + HTML 설명 + 콘텐츠 영역(+ 선택적 접기) 2영역 컨테이너.
-  ///   TSCCustomContainer 기반으로 테두리/radius/DPI를 표준화합니다.
+  ///   TCustomContainer 기반으로 테두리/radius/DPI를 표준화합니다.
   /// </summary>
   /// <remarks>
-  ///   주의: <see cref="TSCAccordion"/> 와의 구분(구조 검토 R2-1) — 이쪽은 <b>헤더 하나 + 본문 하나</b>
+  ///   주의: <see cref="TAccordion"/> 와의 구분(구조 검토 R2-1) — 이쪽은 <b>헤더 하나 + 본문 하나</b>
   ///   짜리 단일 구역이다. 같은 모양을 여러 개 쌓고 서로 접었다 펴야 하면 아코디언을 쓴다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCContentPanel = class(TSCCustomContainer)
+  TContentPanel = class(TCustomContainer)
   private
     FAnimateCollapse: Boolean;
     FAnimProgress: Single;
@@ -241,19 +241,19 @@ type
     FCalcFooterHeight: Integer;
     FCalcHeaderHeight: Integer;
     FCalcTitleStripHeight: Integer;
-    FCollapseMode: TSCContentCollapseMode;
+    FCollapseMode: TContentCollapseMode;
     FCollapsed: Boolean;
     FCollapsible: Boolean;
     FExpandedHeight: Integer;
     { 키보드 커서가 선 자리(슬롯). -1 이면 아직 옮기지 않았다 — 그때의 기본 자리는 FocusSlot 이 정한다. }
     FFocusSlot: Integer;
-    FContent: TSCContainerSection;
+    FContent: TContainerSection;
     FContentControl: TWinControl;
-    FDescription: TSCContentDesc;
-    FToggle: TSCContentToggle;
-    FFooter: TSCContentFooter;
+    FDescription: TContentDesc;
+    FToggle: TContentToggle;
+    FFooter: TContentFooter;
     FFooterControl: TWinControl;
-    FHeaderButtons: TArray<TSCContentHeaderButton>;
+    FHeaderButtons: TArray<TContentHeaderButton>;
     FHeaderControl: TWinControl;
     FHeaderHeight: Integer;
     FHotHeaderButton: Integer;
@@ -264,7 +264,7 @@ type
     FIconName: string;
     FShowCloseButton: Boolean;
     FShowDivider: Boolean;
-    FTitle: TSCContentTitle;
+    FTitle: TContentTitle;
 
     FOnCollapsedChange: TNotifyEvent;
     FOnClose: TNotifyEvent;
@@ -272,7 +272,7 @@ type
     /// <summary>헤더 버튼 개수(닫기 버튼 포함).</summary>
     function  HeaderButtonTotal: Integer;
     /// <summary>AIndex 번째 헤더 버튼. 닫기 버튼을 켜면 0 번이 닫기다.</summary>
-    function  HeaderButtonAt(AIndex: Integer): TSCContentHeaderButton;
+    function  HeaderButtonAt(AIndex: Integer): TContentHeaderButton;
     /// <summary>AIndex 번째 헤더 버튼의 사각형(접기 버튼 왼쪽부터 오른쪽→왼쪽 순).</summary>
     function  HeaderButtonRect(AIndex: Integer): TRect;
     /// <summary>(AX, AY) 위의 헤더 버튼 인덱스. 없으면 -1.</summary>
@@ -289,7 +289,7 @@ type
     function  IsColorStored: Boolean;
     procedure UpdateTabStop;
     /// <summary>헤더 버튼을 그린다(호버 배경 + 아이콘).</summary>
-    procedure PaintHeaderButtons(AD2D: TSCD2DCanvas);
+    procedure PaintHeaderButtons(AD2D: TD2DCanvas);
     /// <summary>제목이 버튼 아래로 파고들지 않도록 버튼들이 차지한 왼쪽 끝을 돌려준다.</summary>
     function  HeaderButtonsLeft: Integer;
     procedure SetShowCloseButton(AValue: Boolean);
@@ -316,10 +316,10 @@ type
     function  FooterRect: TRect;
     /// <summary>하단 푸터(배경/구분선/텍스트)를 D2D로 그립니다. 자식(FooterControl)이 있으면
     ///   텍스트는 생략하고 배경/구분선만 그린다.</summary>
-    procedure PaintFooter(AD2D: TSCD2DCanvas);
+    procedure PaintFooter(AD2D: TD2DCanvas);
     /// <summary>푸터 자식 컨트롤(FFooterControl)을 푸터 스트립 위치로 배치/표시한다.</summary>
     procedure PositionFooterControl;
-    procedure SetFooter(AValue: TSCContentFooter);
+    procedure SetFooter(AValue: TContentFooter);
     procedure SetFooterContent(AValue: TWinControl);
     /// <summary>본문까지 접힌 상태인가(Collapsed 그리고 CollapseMode=ccmBody).</summary>
     function  BodyCollapsed: Boolean;
@@ -340,7 +340,7 @@ type
     function  TitleFgColor: TColor;
     /// <summary>푸터 띠에 칠하는 색(Footer.BgColor > ::footer 스타일 > 테마 토큰).</summary>
     function  FooterBarBgColor: TColor;
-    procedure SetCollapseMode(AValue: TSCContentCollapseMode);
+    procedure SetCollapseMode(AValue: TContentCollapseMode);
     procedure SetHeaderContent(AValue: TWinControl);
     /// <summary>
     ///   접기 버튼(chevron)을 그리고 클릭을 받는가.
@@ -376,7 +376,7 @@ type
     /// <summary>
     ///   헤더 영역(아이콘/제목/설명/접기버튼/구분선)을 D2D로 그립니다.
     /// </summary>
-    procedure PaintHeader(AD2D: TSCD2DCanvas);
+    procedure PaintHeader(AD2D: TD2DCanvas);
     /// <summary>Title/Description 서브객체 변경 콜백. 변경 종류(LastChange)가 pcRepaint 면
     ///   재도색만, 그 외(pcRelayout)면 헤더 레이아웃을 재계산한다.</summary>
     procedure HeaderChanged(Sender: TObject);
@@ -384,12 +384,12 @@ type
     procedure SetCollapsed(AValue: Boolean);
     procedure SetCollapsible(AValue: Boolean);
     procedure SetContentControl(AValue: TWinControl);
-    procedure SetDescription(AValue: TSCContentDesc);
-    procedure SetToggle(AValue: TSCContentToggle);
+    procedure SetDescription(AValue: TContentDesc);
+    procedure SetToggle(AValue: TContentToggle);
     procedure SetHeaderHeight(AValue: Integer);
     procedure SetIconName(const AValue: string);
     procedure SetShowDivider(AValue: Boolean);
-    procedure SetTitle(AValue: TSCContentTitle);
+    procedure SetTitle(AValue: TContentTitle);
     /// <summary>
     ///   접힘↔펼침 헤더 높이 트윈 애니메이션을 시작합니다(CanAnimateCollapse=True 일 때만 호출).
     /// </summary>
@@ -401,7 +401,7 @@ type
     procedure UpdateHeaderLayout;
   protected
     procedure AdjustClientRect(var Rect: TRect); override;
-    { 주의: 조상(TSCCustomContainer)에서 <b>public</b> 이라 여기서 protected 로 좁히면 H2269 가 난다.
+    { 주의: 조상(TCustomContainer)에서 <b>public</b> 이라 여기서 protected 로 좁히면 H2269 가 난다.
       가시성을 좁혀도 <b>실제로 좁혀지지 않는다</b> — 조상 타입으로 참조하면 그대로 보인다.
       스트리밍이 이 메서드를 쓰므로 좁힐 이유도 없다. }
   public
@@ -461,11 +461,11 @@ type
     ///   dangling pointer 를 방어합니다(opRemove 시 FContentControl := nil).
     /// </summary>
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
     procedure ThemeChanged; override;
 
-    // ISCAccessible — TSCCustomContainer 기본 구현(urGroup, Hint/Name) 중 Name/Value 만
+    // ISCAccessible — TCustomContainer 기본 구현(urGroup, Hint/Name) 중 Name/Value 만
     // 실제 캡션 소스(Title/Description)로 확장한다. Patterns/Expanded/ExpandSelf 는
     // 접기 상태를 스크린리더에 노출하기 위해 확장한다.
     function  UIAExpanded: Boolean; override;
@@ -516,7 +516,7 @@ type
     /// <summary>
     ///   본문 섹션. 자식 컨트롤을 추가할 수 있습니다.
     /// </summary>
-    property Content: TSCContainerSection read FContent;
+    property Content: TContainerSection read FContent;
 
     /// <summary>
     ///   본문 섹션에 호스팅 중인 컨트롤(프레임/폼 등). 대입 시 SetContent 를 호출해 이전
@@ -562,11 +562,11 @@ type
     ///   헤더 설명 그룹 프로퍼티(Text/Color/BgColor/FontSize). 텍스트·스타일을 묶는다.
     ///   Text 가 있어야 헤더 접기 버튼이 표시된다.
     /// </summary>
-    property Description: TSCContentDesc read FDescription write SetDescription;
+    property Description: TContentDesc read FDescription write SetDescription;
     /// <summary>
     ///   접기/펼치기 버튼 외형(색·글리프 종류·크기).
     /// </summary>
-    property Toggle: TSCContentToggle read FToggle write SetToggle;
+    property Toggle: TContentToggle read FToggle write SetToggle;
     /// <summary>
     ///   <c>Collapsed</c> 가 <b>무엇을</b> 접는가. 기본 <c>ccmDescription</c>(설명만).
     /// </summary>
@@ -575,13 +575,13 @@ type
     ///   <c>ccmBody</c> 로 두고, 부모가 <b>높이로 배치</b>하는 자리(예: alTop 스택)에 놓는다 —
     ///   alClient 로 꽉 차 있으면 높이를 줄여도 부모가 다시 늘린다.
     /// </remarks>
-    property CollapseMode: TSCContentCollapseMode read FCollapseMode write SetCollapseMode default ccmDescription;
+    property CollapseMode: TContentCollapseMode read FCollapseMode write SetCollapseMode default ccmDescription;
     /// <summary>
     ///   하단 푸터 그룹 프로퍼티(Visible/Height/Text/Color/BgColor/Align). Visible=True + Height&gt;0
     ///   일 때 하단에 스트립을 예약한다. Text 를 지정하면 텍스트를, 비어 있으면 FooterContent
     ///   자식 컨트롤을 표시한다.
     /// </summary>
-    property Footer: TSCContentFooter read FFooter write SetFooter;
+    property Footer: TContentFooter read FFooter write SetFooter;
     /// <summary>
     ///   헤더 전체 높이(96DPI 기준 논리값). 0이면 제목/설명 내용에 따라 자동 계산됩니다.
     ///   제목 바만의 높이는 Title.Height 로 지정합니다. 기본값 0(자동).
@@ -604,7 +604,7 @@ type
     /// <summary>
     ///   헤더 제목 그룹 프로퍼티(Text/Color/BgColor/Bold/Height). 텍스트·스타일을 묶는다.
     /// </summary>
-    property Title: TSCContentTitle read FTitle write SetTitle;
+    property Title: TContentTitle read FTitle write SetTitle;
 
     /// <summary>
     ///   Collapsed 상태가 바뀔 때 발생합니다.
@@ -657,17 +657,17 @@ const
 type
   /// <summary>
   ///   콘텐츠 본문 섹션. FallbackBg 오버라이드로 부모 콘텐츠 패널의 배경(content.bg)을 따라
-  ///   plain TSCContainerSection 의 기본 폴백(Theme('bg'))과 달라 생기는 헤더/본문 경계의
+  ///   plain TContainerSection 의 기본 폴백(Theme('bg'))과 달라 생기는 헤더/본문 경계의
   ///   색 seam 을 방지한다.
   /// </summary>
-  TSCContentBodySection = class(TSCContainerSection)
+  TContentBodySection = class(TContainerSection)
   protected
     function  FallbackBg: TColor; override;
   end;
 
-{$REGION 'TSCContentBodySection'}
+{$REGION 'TContentBodySection'}
 
-function TSCContentBodySection.FallbackBg: TColor;
+function TContentBodySection.FallbackBg: TColor;
 begin
   { 부모 콘텐츠 패널의 배경(content.bg)을 따른다. 테마 변경 시 Paint 마다 다시 조회되므로
     ThemeChanged 재적용 없이 자동으로 반영된다. }
@@ -676,9 +676,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCContentTitle'}
+{$REGION 'TContentTitle'}
 
-constructor TSCContentTitle.Create(AOwner: TPersistent);
+constructor TContentTitle.Create(AOwner: TPersistent);
 begin
   inherited Create(AOwner);
   FBgColor := clNone;
@@ -690,11 +690,11 @@ begin
   FTransparent := False;
 end;
 
-procedure TSCContentTitle.Assign(ASource: TPersistent);
+procedure TContentTitle.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCContentTitle then
+  if ASource is TContentTitle then
   begin
-    var LSrc := TSCContentTitle(ASource);
+    var LSrc := TContentTitle(ASource);
     FBgColor := LSrc.FBgColor;
     FBold := LSrc.FBold;
     FColor := LSrc.FColor;
@@ -710,7 +710,7 @@ begin
   end;
 end;
 
-procedure TSCContentTitle.SetShape(const AValue: TSCContentHeaderShape);
+procedure TContentTitle.SetShape(const AValue: TContentHeaderShape);
 begin
   if FShape <> AValue then
   begin
@@ -719,7 +719,7 @@ begin
   end;
 end;
 
-procedure TSCContentTitle.SetBgColor(const AValue: TColor);
+procedure TContentTitle.SetBgColor(const AValue: TColor);
 begin
   if FBgColor <> AValue then
   begin
@@ -728,7 +728,7 @@ begin
   end;
 end;
 
-procedure TSCContentTitle.SetBold(const AValue: Boolean);
+procedure TContentTitle.SetBold(const AValue: Boolean);
 begin
   if FBold <> AValue then
   begin
@@ -737,7 +737,7 @@ begin
   end;
 end;
 
-procedure TSCContentTitle.SetColor(const AValue: TColor);
+procedure TContentTitle.SetColor(const AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -746,7 +746,7 @@ begin
   end;
 end;
 
-procedure TSCContentTitle.SetHeight(const AValue: Integer);
+procedure TContentTitle.SetHeight(const AValue: Integer);
 begin
   var LVal := AValue;
   if LVal < 0 then
@@ -761,7 +761,7 @@ begin
   end;
 end;
 
-procedure TSCContentTitle.SetText(const AValue: string);
+procedure TContentTitle.SetText(const AValue: string);
 begin
   if FText <> AValue then
   begin
@@ -770,7 +770,7 @@ begin
   end;
 end;
 
-procedure TSCContentTitle.SetTransparent(const AValue: Boolean);
+procedure TContentTitle.SetTransparent(const AValue: Boolean);
 begin
   if FTransparent <> AValue then
   begin
@@ -781,9 +781,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCContentDesc'}
+{$REGION 'TContentDesc'}
 
-constructor TSCContentDesc.Create(AOwner: TPersistent);
+constructor TContentDesc.Create(AOwner: TPersistent);
 begin
   inherited Create(AOwner);
   FBgColor := clNone;
@@ -793,11 +793,11 @@ begin
   FText := '';
 end;
 
-procedure TSCContentDesc.Assign(ASource: TPersistent);
+procedure TContentDesc.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCContentDesc then
+  if ASource is TContentDesc then
   begin
-    var LSrc := TSCContentDesc(ASource);
+    var LSrc := TContentDesc(ASource);
     FBgColor := LSrc.FBgColor;
     FColor := LSrc.FColor;
     FFontSize := LSrc.FFontSize;
@@ -811,7 +811,7 @@ begin
   end;
 end;
 
-procedure TSCContentDesc.SetBgColor(const AValue: TColor);
+procedure TContentDesc.SetBgColor(const AValue: TColor);
 begin
   if FBgColor <> AValue then
   begin
@@ -820,7 +820,7 @@ begin
   end;
 end;
 
-procedure TSCContentDesc.SetColor(const AValue: TColor);
+procedure TContentDesc.SetColor(const AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -829,7 +829,7 @@ begin
   end;
 end;
 
-procedure TSCContentDesc.SetFontSize(const AValue: Integer);
+procedure TContentDesc.SetFontSize(const AValue: Integer);
 begin
   var LVal := AValue;
   if LVal < 0 then
@@ -844,7 +844,7 @@ begin
   end;
 end;
 
-procedure TSCContentDesc.SetHeight(const AValue: Integer);
+procedure TContentDesc.SetHeight(const AValue: Integer);
 begin
   var LVal := AValue;
   if LVal < 0 then
@@ -859,7 +859,7 @@ begin
   end;
 end;
 
-procedure TSCContentDesc.SetText(const AValue: string);
+procedure TContentDesc.SetText(const AValue: string);
 begin
   if FText <> AValue then
   begin
@@ -870,9 +870,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCContentFooter'}
+{$REGION 'TContentFooter'}
 
-constructor TSCContentFooter.Create(AOwner: TPersistent);
+constructor TContentFooter.Create(AOwner: TPersistent);
 begin
   inherited Create(AOwner);
   FAlign := taLeftJustify;
@@ -883,11 +883,11 @@ begin
   FVisible := False;
 end;
 
-procedure TSCContentFooter.Assign(ASource: TPersistent);
+procedure TContentFooter.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCContentFooter then
+  if ASource is TContentFooter then
   begin
-    var LSrc := TSCContentFooter(ASource);
+    var LSrc := TContentFooter(ASource);
     FAlign := LSrc.FAlign;
     FBgColor := LSrc.FBgColor;
     FColor := LSrc.FColor;
@@ -902,7 +902,7 @@ begin
   end;
 end;
 
-procedure TSCContentFooter.SetAlign(const AValue: TAlignment);
+procedure TContentFooter.SetAlign(const AValue: TAlignment);
 begin
   if FAlign <> AValue then
   begin
@@ -911,7 +911,7 @@ begin
   end;
 end;
 
-procedure TSCContentFooter.SetBgColor(const AValue: TColor);
+procedure TContentFooter.SetBgColor(const AValue: TColor);
 begin
   if FBgColor <> AValue then
   begin
@@ -920,7 +920,7 @@ begin
   end;
 end;
 
-procedure TSCContentFooter.SetColor(const AValue: TColor);
+procedure TContentFooter.SetColor(const AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -929,7 +929,7 @@ begin
   end;
 end;
 
-procedure TSCContentFooter.SetHeight(const AValue: Integer);
+procedure TContentFooter.SetHeight(const AValue: Integer);
 begin
   var LVal := AValue;
   if LVal < 0 then
@@ -944,7 +944,7 @@ begin
   end;
 end;
 
-procedure TSCContentFooter.SetText(const AValue: string);
+procedure TContentFooter.SetText(const AValue: string);
 begin
   if FText <> AValue then
   begin
@@ -953,7 +953,7 @@ begin
   end;
 end;
 
-procedure TSCContentFooter.SetVisible(const AValue: Boolean);
+procedure TContentFooter.SetVisible(const AValue: Boolean);
 begin
   if FVisible <> AValue then
   begin
@@ -964,9 +964,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCContentPanel'}
+{$REGION 'TContentPanel'}
 
-constructor TSCContentPanel.Create(AOwner: TComponent);
+constructor TContentPanel.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -987,21 +987,21 @@ begin
   FShowDivider := True;
 
   { 제목/설명/푸터 그룹 프로퍼티 — 소유자를 넘겨 OI 그룹핑, 변경 콜백으로 헤더/레이아웃 갱신. }
-  FTitle := TSCContentTitle.Create(Self);
+  FTitle := TContentTitle.Create(Self);
   FTitle.OnChanged := HeaderChanged;
-  FDescription := TSCContentDesc.Create(Self);
+  FDescription := TContentDesc.Create(Self);
   FDescription.OnChanged := HeaderChanged;
-  FFooter := TSCContentFooter.Create(Self);
+  FFooter := TContentFooter.Create(Self);
   FFooter.OnChanged := HeaderChanged;
-  FToggle := TSCContentToggle.Create(Self);
+  FToggle := TContentToggle.Create(Self);
   FToggle.OnChanged := HeaderChanged;   { Size 가 바뀌면 히트 사각도 달라져 레이아웃 재계산 }
 
   { 본문 섹션만 windowed 자식으로 생성한다. 헤더는 windowed 자식을 두지 않고
-    TSCContentPanel.Paint→PaintHeader 가 직접 그린다(SCAccordion.Paint 와 동일한 패턴) —
+    TContentPanel.Paint→PaintHeader 가 직접 그린다(SCAccordion.Paint 와 동일한 패턴) —
     TSCCustomControl.CreateParams(SCBase.pas)가 모든 SC 컨트롤에 WS_CLIPCHILDREN 을 부여하므로,
     헤더 스트립에 windowed 자식이 있으면 부모가 그 영역에 그리는 내용이 클리핑되어 보이지 않는다.
     AdjustClientRect 로 헤더 높이만큼 상단을 예약해 FContent(alClient)가 그 아래를 채우게 한다. }
-  FContent := TSCContentBodySection.Create(Self);
+  FContent := TContentBodySection.Create(Self);
   FContent.Parent := Self;
   FContent.Align := alClient;
 
@@ -1013,10 +1013,10 @@ begin
   Height := 200;
 end;
 
-destructor TSCContentPanel.Destroy;
+destructor TContentPanel.Destroy;
 begin
   { 진행 중인 애니메이션을 끊는다(엔진이 대상 파괴도 감시하지만 명시적으로). }
-  TSCAnimate.Stop(Self);
+  TAnimate.Stop(Self);
   FreeAndNil(FTitle);
   FreeAndNil(FDescription);
   FreeAndNil(FToggle);
@@ -1025,7 +1025,7 @@ begin
   inherited;
 end;
 
-procedure TSCContentPanel.HeaderChanged(Sender: TObject);
+procedure TContentPanel.HeaderChanged(Sender: TObject);
 begin
   { 색·표시 변경(pcRepaint)은 재도색만, 텍스트·높이·폰트 변경(pcRelayout)은 헤더 재계산. }
   if (Sender is TSCProperty) and (TSCProperty(Sender).LastChange = pcRepaint) then
@@ -1038,9 +1038,9 @@ begin
   end;
 end;
 
-procedure TSCContentPanel.AdjustClientRect(var Rect: TRect);
+procedure TContentPanel.AdjustClientRect(var Rect: TRect);
 begin
-  inherited AdjustClientRect(Rect);   // 베이스(TSCBorderedControl.AdjustClientRect, SCBase:1435)의 보더 인셋
+  inherited AdjustClientRect(Rect);   // 베이스(TBorderedControl.AdjustClientRect, SCBase:1435)의 보더 인셋
 
   Inc(Rect.Top, FCalcHeaderHeight);    // 헤더 스트립 예약 → 아래 영역만 자식(FContent)에 배분
 
@@ -1050,7 +1050,7 @@ begin
   end;
 end;
 
-function TSCContentPanel.CalcHeaderHeight(ACollapsed: Boolean): Integer;
+function TContentPanel.CalcHeaderHeight(ACollapsed: Boolean): Integer;
 begin
   if FHeaderHeight > 0 then
   begin
@@ -1122,7 +1122,7 @@ begin
   end;
 end;
 
-function TSCContentPanel.CalcFooterHeight: Integer;
+function TContentPanel.CalcFooterHeight: Integer;
 begin
   { 본문을 접으면 푸터도 함께 사라진다 — 제목 줄만 남는 것이 ccmBody 의 정의다. }
   if BodyCollapsed then
@@ -1141,21 +1141,21 @@ begin
   end;
 end;
 
-function TSCContentPanel.FooterRect: TRect;
+function TContentPanel.FooterRect: TRect;
 begin
   { 보더 두께만큼 인셋한 하단 스트립. AdjustClientRect 가 예약한 영역과 동일 위치. }
   var LBT := BorderThickness;
   Result := Rect(LBT, ClientHeight - LBT - FCalcFooterHeight, ClientWidth - LBT, ClientHeight - LBT);
 end;
 
-function TSCContentPanel.CanAnimateCollapse: Boolean;
+function TContentPanel.CanAnimateCollapse: Boolean;
 begin
   { AnimateCollapse=False, 로딩 중(DFM 스트리밍), 핸들 미할당(아직 화면에 붙지 않은 동적 컨트롤)
     이면 애니메이션 없이 즉시 전환한다. }
   Result := FAnimateCollapse and HandleAllocated and not (csLoading in ComponentState);
 end;
 
-procedure TSCContentPanel.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TContentPanel.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   { FCalcHeaderHeight 는 CalcHeaderHeight 가 반환하는 물리 px 캐시 — 새 PPI 로 재측정해야
     한다(HeaderHeight 는 96DPI 논리값 보관이라 그 자체는 재계산 불필요). inherited 로 base
@@ -1165,7 +1165,7 @@ begin
   UpdateHeaderLayout;
 end;
 
-procedure TSCContentPanel.DoCollapsedChange;
+procedure TContentPanel.DoCollapsedChange;
 begin
   if Assigned(FOnCollapsedChange) then
   begin
@@ -1173,7 +1173,7 @@ begin
   end;
 end;
 
-function TSCContentPanel.AddHeaderButton(const AIconName: string; AOnClick: TNotifyEvent;
+function TContentPanel.AddHeaderButton(const AIconName: string; AOnClick: TNotifyEvent;
   const AHint: string): Integer;
 begin
   Result := -1;
@@ -1182,7 +1182,7 @@ begin
     Exit;
   end;
 
-  var LBtn: TSCContentHeaderButton;
+  var LBtn: TContentHeaderButton;
   LBtn.IconName := AIconName;
   LBtn.Hint := AHint;
   LBtn.OnClick := AOnClick;
@@ -1193,7 +1193,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCContentPanel.SetHeaderButton(AIndex: Integer; const AIconName: string;
+procedure TContentPanel.SetHeaderButton(AIndex: Integer; const AIconName: string;
   const AHint: string);
 begin
   if (AIndex < 0) or (AIndex > High(FHeaderButtons)) then
@@ -1212,7 +1212,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCContentPanel.ClearHeaderButtons;
+procedure TContentPanel.ClearHeaderButtons;
 begin
   if Length(FHeaderButtons) = 0 then
   begin
@@ -1225,7 +1225,7 @@ begin
   Invalidate;
 end;
 
-function TSCContentPanel.HeaderButtonTotal: Integer;
+function TContentPanel.HeaderButtonTotal: Integer;
 begin
   Result := Length(FHeaderButtons);
   if FShowCloseButton then
@@ -1234,7 +1234,7 @@ begin
   end;
 end;
 
-function TSCContentPanel.HeaderButtonAt(AIndex: Integer): TSCContentHeaderButton;
+function TContentPanel.HeaderButtonAt(AIndex: Integer): TContentHeaderButton;
 begin
   { 닫기 버튼은 목록에 담지 않고 0 번 자리를 빌려 쓴다 — 켜고 끄는 것이 프로퍼티 하나라
     목록에 넣었다 뺐다 하면 사용자 버튼 인덱스가 따라 흔들린다. }
@@ -1254,7 +1254,7 @@ begin
   Result := FHeaderButtons[AIndex];
 end;
 
-function TSCContentPanel.HeaderButtonRect(AIndex: Integer): TRect;
+function TContentPanel.HeaderButtonRect(AIndex: Integer): TRect;
 begin
   var LPadH := MulDiv(CPadH, CurrentPPI, 96);
   var LSize := MulDiv(CHdrBtnSize, CurrentPPI, 96);
@@ -1278,7 +1278,7 @@ begin
   Result := Rect(LRight - LSize, LTop, LRight, LTop + LSize);
 end;
 
-function TSCContentPanel.HeaderButtonsLeft: Integer;
+function TContentPanel.HeaderButtonsLeft: Integer;
 begin
   var LCount := HeaderButtonTotal;
   if LCount = 0 then
@@ -1290,7 +1290,7 @@ begin
   Result := HeaderButtonRect(LCount - 1).Left;
 end;
 
-function TSCContentPanel.HeaderButtonIndexAt(AX, AY: Integer): Integer;
+function TContentPanel.HeaderButtonIndexAt(AX, AY: Integer): Integer;
 begin
   for var I := 0 to HeaderButtonTotal - 1 do
   begin
@@ -1304,7 +1304,7 @@ begin
   Result := -1;
 end;
 
-function TSCContentPanel.FocusSlotCount: Integer;
+function TContentPanel.FocusSlotCount: Integer;
 begin
   { 시각 순서(왼→오)는 「헤더 버튼 역순 → 접기 버튼」이다 — 버튼이 오른쪽 끝에서 0번부터
     왼쪽으로 붙기 때문이다(HeaderButtonRect). 화살표가 화면과 같은 방향으로 움직이게 하려면
@@ -1316,7 +1316,7 @@ begin
   end;
 end;
 
-function TSCContentPanel.FocusSlotButton(ASlot: Integer): Integer;
+function TContentPanel.FocusSlotButton(ASlot: Integer): Integer;
 begin
   var LTotal := HeaderButtonTotal;
   if ASlot >= LTotal then
@@ -1328,7 +1328,7 @@ begin
   Result := LTotal - 1 - ASlot;
 end;
 
-function TSCContentPanel.FocusSlot: Integer;
+function TContentPanel.FocusSlot: Integer;
 begin
   Result := FFocusSlot;
   if Result >= 0 then
@@ -1344,7 +1344,7 @@ begin
   end;
 end;
 
-procedure TSCContentPanel.ActivateFocusSlot;
+procedure TContentPanel.ActivateFocusSlot;
 begin
   var LSlot := FocusSlot;
   if (LSlot < 0) or (LSlot >= FocusSlotCount) then
@@ -1367,7 +1367,7 @@ begin
   end;
 end;
 
-procedure TSCContentPanel.UpdateTabStop;
+procedure TContentPanel.UpdateTabStop;
 begin
   var LCount := FocusSlotCount;
 
@@ -1388,19 +1388,19 @@ begin
   TabStop := LCount > 0;
 end;
 
-procedure TSCContentPanel.Loaded;
+procedure TContentPanel.Loaded;
 begin
   inherited;
 
   UpdateTabStop;
 end;
 
-function TSCContentPanel.WantKeyDlgCode: Word;
+function TContentPanel.WantKeyDlgCode: Word;
 begin
   Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
 end;
 
-procedure TSCContentPanel.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TContentPanel.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -1450,7 +1450,7 @@ begin
   end;
 end;
 
-procedure TSCContentPanel.PaintHeaderButtons(AD2D: TSCD2DCanvas);
+procedure TContentPanel.PaintHeaderButtons(AD2D: TD2DCanvas);
 begin
   var LCount := HeaderButtonTotal;
   if LCount = 0 then
@@ -1502,7 +1502,7 @@ begin
   end;
 end;
 
-procedure TSCContentPanel.DoCloseClick(ASender: TObject);
+procedure TContentPanel.DoCloseClick(ASender: TObject);
 begin
   if Assigned(FOnClose) then
   begin
@@ -1514,7 +1514,7 @@ begin
   Visible := False;
 end;
 
-procedure TSCContentPanel.SetShowCloseButton(AValue: Boolean);
+procedure TContentPanel.SetShowCloseButton(AValue: Boolean);
 begin
   if FShowCloseButton = AValue then
   begin
@@ -1527,7 +1527,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCContentPanel.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TContentPanel.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1562,7 +1562,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCContentPanel.CMMouseLeave(var AMsg: TMessage);
+procedure TContentPanel.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1573,7 +1573,7 @@ begin
   end;
 end;
 
-function TSCContentPanel.HeaderToggleRect: TRect;
+function TContentPanel.HeaderToggleRect: TRect;
 begin
   var LPadH := MulDiv(CPadH, CurrentPPI, 96);
   var LToggleSize := MulDiv(FToggle.Size, CurrentPPI, 96);
@@ -1593,7 +1593,7 @@ begin
     LToggleTop + LToggleSize);
 end;
 
-procedure TSCContentPanel.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TContentPanel.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1655,7 +1655,7 @@ begin
   end;
 end;
 
-procedure TSCContentPanel.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TContentPanel.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited;
 
@@ -1679,9 +1679,9 @@ begin
   end;
 end;
 
-procedure TSCContentPanel.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TContentPanel.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
-  { TSCCustomContainer.Paint(배경/테두리) 와 헤더/푸터 렌더를 같은 BeginDraw/EndDraw 구간에
+  { TCustomContainer.Paint(배경/테두리) 와 헤더/푸터 렌더를 같은 BeginDraw/EndDraw 구간에
     이어 그려야 하므로 inherited 대신 동일 로직을 직접 수행한다. }
 
   DrawContainerFrame(D2D);
@@ -1689,7 +1689,7 @@ begin
   PaintFooter(D2D);
 end;
 
-procedure TSCContentPanel.PaintHeader(AD2D: TSCD2DCanvas);
+procedure TContentPanel.PaintHeader(AD2D: TD2DCanvas);
 begin
   var LPadH := MulDiv(CPadH, CurrentPPI, 96);
   var LBottomPad := MulDiv(CBottomPad, CurrentPPI, 96);
@@ -1809,7 +1809,7 @@ begin
       LToggleCol := LTitleFg;
     end;
 
-    TSCGlyphs.DrawExpand(AD2D, HeaderToggleRect, not FCollapsed, False,
+    TGlyphs.DrawExpand(AD2D, HeaderToggleRect, not FCollapsed, False,
       CurrentPPI, FToggle.Kind, LToggleCol);
 
     { 키보드 커서가 접기 버튼에 서 있을 때(FocusSlotButton 이 -1) 그린다. }
@@ -1879,7 +1879,7 @@ begin
   end;
 end;
 
-procedure TSCContentPanel.PaintFooter(AD2D: TSCD2DCanvas);
+procedure TContentPanel.PaintFooter(AD2D: TD2DCanvas);
 begin
   if FCalcFooterHeight <= 0 then
   begin
@@ -1933,7 +1933,7 @@ begin
   end;
 end;
 
-procedure TSCContentPanel.GetChildren(Proc: TGetChildProc; Root: TComponent);
+procedure TContentPanel.GetChildren(Proc: TGetChildProc; Root: TComponent);
 begin
   { 패널에 직접 붙은 자식(HeaderContent/FooterContent 등)은 베이스가 넘긴다. }
   inherited GetChildren(Proc, Root);
@@ -1952,7 +1952,7 @@ begin
   end;
 end;
 
-function TSCContentPanel.TitleBarBgColor: TColor;
+function TContentPanel.TitleBarBgColor: TColor;
 begin
   Result := FTitle.BgColor;
   if Result = clNone then
@@ -1961,7 +1961,7 @@ begin
   end;
 end;
 
-function TSCContentPanel.TitleFgColor: TColor;
+function TContentPanel.TitleFgColor: TColor;
 begin
   Result := FTitle.Color;
   if Result <> clNone then
@@ -1983,7 +1983,7 @@ begin
   SCResolveColor(ResolvedPartStyle('header', ssNormal).Fg, Theme('content.title.fg'), Result);
 end;
 
-function TSCContentPanel.FooterBarBgColor: TColor;
+function TContentPanel.FooterBarBgColor: TColor;
 begin
   Result := FFooter.BgColor;
   if Result = clNone then
@@ -1992,7 +1992,7 @@ begin
   end;
 end;
 
-function TSCContentPanel.PaintedBgColorAt(const ARect: TRect): TColor;
+function TContentPanel.PaintedBgColorAt(const ARect: TRect): TColor;
 begin
   { 세로 가운데로 판정한다 — 제목 띠에 세로 가운데 정렬로 앉는 자식이 대부분이라
     위/아래 끝으로 재면 경계에서 답이 흔들린다. }
@@ -2022,7 +2022,7 @@ begin
   Result := PaintedBgColor;
 end;
 
-function TSCContentPanel.GetChildParent: TComponent;
+function TContentPanel.GetChildParent: TComponent;
 begin
   if Assigned(FContent) then
   begin
@@ -2034,18 +2034,18 @@ begin
   end;
 end;
 
-function TSCContentPanel.BodyCollapsed: Boolean;
+function TContentPanel.BodyCollapsed: Boolean;
 begin
   Result := FCollapsed and (FCollapseMode = ccmBody);
 end;
 
-function TSCContentPanel.CollapsedTotalHeight: Integer;
+function TContentPanel.CollapsedTotalHeight: Integer;
 begin
   { 제목 줄 + 비클라이언트 여백(테두리 등) — ClientHeight 가 0 이 되는 높이를 피한다. }
   Result := CalcHeaderHeight(True) + (Height - ClientHeight);
 end;
 
-procedure TSCContentPanel.ApplyBodyCollapse;
+procedure TContentPanel.ApplyBodyCollapse;
 begin
   if csLoading in ComponentState then
   begin
@@ -2064,7 +2064,7 @@ begin
     if CanAnimateCollapse then
     begin
       var LFrom := Height;
-      TSCAnimate.Run(Self, 160, ekOutCubic,
+      TAnimate.Run(Self, 160, ekOutCubic,
         procedure(AEased: Single)
         begin
           Height := LFrom + Round(AEased * (LTarget - LFrom));
@@ -2092,7 +2092,7 @@ begin
     if CanAnimateCollapse then
     begin
       var LFrom := Height;
-      TSCAnimate.Run(Self, 160, ekOutCubic,
+      TAnimate.Run(Self, 160, ekOutCubic,
         procedure(AEased: Single)
         begin
           Height := LFrom + Round(AEased * (LTarget - LFrom));
@@ -2109,7 +2109,7 @@ begin
   end;
 end;
 
-function TSCContentPanel.ShowCollapseToggle: Boolean;
+function TContentPanel.ShowCollapseToggle: Boolean;
 begin
   if not FCollapsible then
   begin
@@ -2120,17 +2120,17 @@ begin
   Result := (FCollapseMode = ccmBody) or (FDescription.Text <> '');
 end;
 
-function TSCContentPanel.ToggleOnLeft: Boolean;
+function TContentPanel.ToggleOnLeft: Boolean;
 begin
   Result := ShowCollapseToggle and (FToggle.Position = ctpLeft);
 end;
 
-function TSCContentPanel.ShowFocusCues: Boolean;
+function TContentPanel.ShowFocusCues: Boolean;
 begin
   Result := Focused and FKeyboardUsed;
 end;
 
-function TSCContentPanel.HeaderContentRect: TRect;
+function TContentPanel.HeaderContentRect: TRect;
 begin
   Result := Rect(0, 0, 0, 0);
   if not Assigned(FHeaderControl) then
@@ -2163,7 +2163,7 @@ begin
   Result := Rect(LRight - FHeaderControl.Width, LTop, LRight, LTop + FHeaderControl.Height);
 end;
 
-procedure TSCContentPanel.PositionHeaderControl;
+procedure TContentPanel.PositionHeaderControl;
 begin
   if not Assigned(FHeaderControl) then
   begin
@@ -2176,7 +2176,7 @@ begin
   FHeaderControl.Visible := True;
 end;
 
-procedure TSCContentPanel.PositionFooterControl;
+procedure TContentPanel.PositionFooterControl;
 begin
   if not Assigned(FFooterControl) then
   begin
@@ -2196,7 +2196,7 @@ begin
   end;
 end;
 
-procedure TSCContentPanel.Resize;
+procedure TContentPanel.Resize;
 begin
   inherited;
 
@@ -2204,12 +2204,12 @@ begin
   UpdateHeaderLayout;
 end;
 
-procedure TSCContentPanel.SetAnimateCollapse(AValue: Boolean);
+procedure TContentPanel.SetAnimateCollapse(AValue: Boolean);
 begin
   FAnimateCollapse := AValue;
 end;
 
-procedure TSCContentPanel.SetCollapsed(AValue: Boolean);
+procedure TContentPanel.SetCollapsed(AValue: Boolean);
 begin
   if FCollapsed <> AValue then
   begin
@@ -2234,7 +2234,7 @@ begin
   end;
 end;
 
-procedure TSCContentPanel.SetCollapsible(AValue: Boolean);
+procedure TContentPanel.SetCollapsible(AValue: Boolean);
 begin
   if FCollapsible <> AValue then
   begin
@@ -2243,7 +2243,7 @@ begin
   end;
 end;
 
-procedure TSCContentPanel.SetContent(AControl: TWinControl);
+procedure TContentPanel.SetContent(AControl: TWinControl);
 begin
   { 같은 컨트롤 재설정은 무동작 — 불필요한 unparent/realign 방지. }
   if AControl = FContentControl then
@@ -2277,24 +2277,24 @@ begin
   Invalidate;
 end;
 
-procedure TSCContentPanel.SetContentControl(AValue: TWinControl);
+procedure TContentPanel.SetContentControl(AValue: TWinControl);
 begin
   SetContent(AValue);
 end;
 
-procedure TSCContentPanel.SetDescription(AValue: TSCContentDesc);
+procedure TContentPanel.SetDescription(AValue: TContentDesc);
 begin
   { 서브객체는 Assign 으로 값 복사 — OnChanged(HeaderChanged) 경유로 레이아웃 갱신된다. }
   FDescription.Assign(AValue);
 end;
 
-procedure TSCContentPanel.SetToggle(AValue: TSCContentToggle);
+procedure TContentPanel.SetToggle(AValue: TContentToggle);
 begin
   FToggle.Assign(AValue);
 end;
 
-{$REGION 'TSCContentToggle'}
-constructor TSCContentToggle.Create(AOwner: TPersistent);
+{$REGION 'TContentToggle'}
+constructor TContentToggle.Create(AOwner: TPersistent);
 begin
   inherited Create(AOwner);
   FColor := clNone;
@@ -2303,11 +2303,11 @@ begin
   FSize := 24;   { 기존 CToggleSize 와 같은 값 — 회귀 0 }
 end;
 
-procedure TSCContentToggle.Assign(ASource: TPersistent);
+procedure TContentToggle.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCContentToggle then
+  if ASource is TContentToggle then
   begin
-    var LSrc := TSCContentToggle(ASource);
+    var LSrc := TContentToggle(ASource);
     FColor := LSrc.FColor;
     FKind := LSrc.FKind;
     FPosition := LSrc.FPosition;
@@ -2319,7 +2319,7 @@ begin
   inherited Assign(ASource);
 end;
 
-procedure TSCContentToggle.SetColor(const AValue: TColor);
+procedure TContentToggle.SetColor(const AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -2328,7 +2328,7 @@ begin
   end;
 end;
 
-procedure TSCContentToggle.SetKind(const AValue: TSCExpandGlyphKind);
+procedure TContentToggle.SetKind(const AValue: TExpandGlyphKind);
 begin
   if FKind <> AValue then
   begin
@@ -2337,7 +2337,7 @@ begin
   end;
 end;
 
-procedure TSCContentToggle.SetPosition(const AValue: TSCContentTogglePos);
+procedure TContentToggle.SetPosition(const AValue: TContentTogglePos);
 begin
   if FPosition <> AValue then
   begin
@@ -2346,7 +2346,7 @@ begin
   end;
 end;
 
-procedure TSCContentToggle.SetSize(const AValue: Integer);
+procedure TContentToggle.SetSize(const AValue: Integer);
 begin
   var LNew := AValue;
   if LNew < 8 then
@@ -2362,13 +2362,13 @@ begin
 end;
 {$ENDREGION}
 
-procedure TSCContentPanel.SetFooter(AValue: TSCContentFooter);
+procedure TContentPanel.SetFooter(AValue: TContentFooter);
 begin
   { 서브객체는 Assign 으로 값 복사 — OnChanged(HeaderChanged) 경유로 레이아웃 갱신된다. }
   FFooter.Assign(AValue);
 end;
 
-procedure TSCContentPanel.SetFooterContent(AValue: TWinControl);
+procedure TContentPanel.SetFooterContent(AValue: TWinControl);
 begin
   { 같은 컨트롤 재설정은 무동작. }
   if AValue = FFooterControl then
@@ -2398,7 +2398,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCContentPanel.SetCollapseMode(AValue: TSCContentCollapseMode);
+procedure TContentPanel.SetCollapseMode(AValue: TContentCollapseMode);
 begin
   if FCollapseMode <> AValue then
   begin
@@ -2423,7 +2423,7 @@ begin
   end;
 end;
 
-procedure TSCContentPanel.SetHeaderContent(AValue: TWinControl);
+procedure TContentPanel.SetHeaderContent(AValue: TWinControl);
 begin
   { 같은 컨트롤 재설정은 무동작. }
   if AValue = FHeaderControl then
@@ -2452,7 +2452,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCContentPanel.SetHeaderHeight(AValue: Integer);
+procedure TContentPanel.SetHeaderHeight(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -2466,7 +2466,7 @@ begin
   end;
 end;
 
-procedure TSCContentPanel.SetIconName(const AValue: string);
+procedure TContentPanel.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -2475,7 +2475,7 @@ begin
   end;
 end;
 
-procedure TSCContentPanel.SetShowDivider(AValue: Boolean);
+procedure TContentPanel.SetShowDivider(AValue: Boolean);
 begin
   if FShowDivider <> AValue then
   begin
@@ -2484,31 +2484,31 @@ begin
   end;
 end;
 
-procedure TSCContentPanel.SetTitle(AValue: TSCContentTitle);
+procedure TContentPanel.SetTitle(AValue: TContentTitle);
 begin
   { 서브객체는 Assign 으로 값 복사 — OnChanged(HeaderChanged) 경유로 레이아웃 갱신된다. }
   FTitle.Assign(AValue);
 end;
 
-function TSCContentPanel.IsColorStored: Boolean;
+function TContentPanel.IsColorStored: Boolean;
 begin
   Result := Color <> Theme('content.bg');
 end;
 
-procedure TSCContentPanel.ThemeChanged;
+procedure TContentPanel.ThemeChanged;
 begin
   Color := Theme('content.bg');
 
   inherited;
 end;
 
-function TSCContentPanel.UIAExpanded: Boolean;
+function TContentPanel.UIAExpanded: Boolean;
 begin
   { 펼침 = 접히지 않은 상태 }
   Result := not FCollapsed;
 end;
 
-procedure TSCContentPanel.UIAExpandSelf(const AExpand: Boolean);
+procedure TContentPanel.UIAExpandSelf(const AExpand: Boolean);
 begin
   { 헤더 접기버튼 클릭(MouseDown)과 동일한 게이트 — 설명이 없으면 접기 버튼 자체가 그려지지 않고
     클릭도 무시되므로 UIA 경유 토글도 동일하게 무동작 처리한다. Collapsed 세터 경유(레이아웃 갱신
@@ -2521,7 +2521,7 @@ begin
   Collapsed := not AExpand;
 end;
 
-function TSCContentPanel.UIAName: string;
+function TContentPanel.UIAName: string;
 begin
   Result := FTitle.Text;
   if Result = '' then
@@ -2534,7 +2534,7 @@ begin
   end;
 end;
 
-function TSCContentPanel.UIAPatterns: TSCUIAPatterns;
+function TContentPanel.UIAPatterns: TSCUIAPatterns;
 begin
   { 접기 버튼이 실제로 표시·동작할 때만(PaintHeader/MouseDown 의 LShowToggle 게이트와 동일)
     ExpandCollapse 를 광고한다 — 설명이 없으면 접어도 시각적 변화가 없어 버튼 자체가 숨는다. }
@@ -2546,12 +2546,12 @@ begin
   Result := [];
 end;
 
-function TSCContentPanel.UIARole: TSCUIARole;
+function TContentPanel.UIARole: TSCUIARole;
 begin
   Result := urGroup;
 end;
 
-function TSCContentPanel.UIAValue: string;
+function TContentPanel.UIAValue: string;
 begin
   { 설명(HTML)에서 태그를 제거한 평문을 UIA Value 로 노출한다 — HtmlTextParse 가 이미
     스팬 단위로 태그를 걷어낸 Text 를 돌려주므로 그대로 이어붙이면 된다. }
@@ -2585,7 +2585,7 @@ begin
   end;
 end;
 
-procedure TSCContentPanel.UpdateHeaderLayout;
+procedure TContentPanel.UpdateHeaderLayout;
 begin
   { 애니메이션 여부와 무관하게 진행률을 최종 상태와 동기화 — 이후 애니메이션이 시작될 때
     시작 진행률(LStartProgress)이 항상 실제 시각 상태와 일치하도록 보장한다. }
@@ -2604,7 +2604,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCContentPanel.StartCollapseAnim;
+procedure TContentPanel.StartCollapseAnim;
 var
   LStartProgress: Single;
   LCollapsedH: Integer;
@@ -2620,7 +2620,7 @@ begin
     FAnimTarget := 1;
 
   { 전역 엔진이 굴린다 — 컨트롤마다 타이머를 두지 않는다. }
-  TSCAnimate.Run(Self, 160, ekOutCubic,
+  TAnimate.Run(Self, 160, ekOutCubic,
     procedure(AEased: Single)
     begin
       FAnimProgress := LStartProgress + AEased * (FAnimTarget - LStartProgress);

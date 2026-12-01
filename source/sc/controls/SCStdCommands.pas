@@ -13,7 +13,7 @@
 ///   키가 두 곳에서 잡혀 어느 쪽이 먹을지 등록 순서에 달리게 된다. 이 명령들은
 ///   <b>툴바·메뉴에 올리기 위한 것</b>이다. (<c>SCGridCommands</c> 도 같은 이유로 그렇게 한다.)</para>
 ///
-///   <para>사용: 앱 기동 시 <c>TSCStdCommands.Install;</c> 한 줄.</para>
+///   <para>사용: 앱 기동 시 <c>TStdCommands.Install;</c> 한 줄.</para>
 /// </remarks>
 unit SCStdCommands;
 
@@ -28,14 +28,14 @@ uses
 
 type
   /// <summary>표준 편집 명령을 등록하는 도우미.</summary>
-  TSCStdCommands = class
+  TStdCommands = class
   public
     /// <summary>표준 편집 명령을 매니저에 등록한다.</summary>
     /// <remarks>
     ///   주의: 두 번 불러도 안전하다 — 이미 등록된 이름(앱이 먼저 등록한 같은 이름 포함)은 그대로 둔다.
     /// </remarks>
     /// <param name="AManager">등록할 매니저. <c>nil</c> 이면 전역 인스턴스.</param>
-    class procedure Install(AManager: TSCCommandManager = nil); static;
+    class procedure Install(AManager: TCommandManager = nil); static;
   end;
 
 const
@@ -70,14 +70,14 @@ resourcestring
   SStdNoClip    = '클립보드가 비어 있습니다';
   SStdEmpty     = '선택할 내용이 없습니다';
 
-{$REGION 'TSCStdCommands'}
+{$REGION 'TStdCommands'}
 
-class procedure TSCStdCommands.Install(AManager: TSCCommandManager);
+class procedure TStdCommands.Install(AManager: TCommandManager);
 begin
   var LMgr := AManager;
   if not Assigned(LMgr) then
   begin
-    LMgr := TSCCommandManager.Instance;
+    LMgr := TCommandManager.Instance;
   end;
 
   if not Assigned(LMgr) then

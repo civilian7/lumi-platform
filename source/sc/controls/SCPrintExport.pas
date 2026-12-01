@@ -4,13 +4,13 @@
 /// <remarks>
 ///   주의: <b>내보내기가 지나야 하는 목을 하나로 만드는 것이 이 유닛의 목적이다.</b>
 ///   형식이 늘어서가 아니다 — 앱마다 제 코드로 파일을 구우면 도장(워터마크)·출력 권한
-///   같은 <b>전역 규칙이 그 경로에서만 조용히 빠진다</b>. 인쇄는 <c>TSCPrintJob.Print</c>
+///   같은 <b>전역 규칙이 그 경로에서만 조용히 빠진다</b>. 인쇄는 <c>TPrintJob.Print</c>
 ///   하나를 지나므로 이미 막혀 있는데, 내보내기는 뚫려 있었다 — 인쇄만 막고 PNG 로는
 ///   그냥 나가면 정책으로서 뜻이 없다.
 ///
-///   <para>주의: <see cref="TSCPrintExport.Execute"/> 가 지면 정보를 지을 때
-///   <c>TSCPrintJob.PageInfoFromPrinter</c> 를 태우고, 그 안에서 출력 권한을 묻고
-///   유효한 도장이 정해진다. 필터는 <see cref="TSCPrintExport.RenderPage"/> 로 페이지를
+///   <para>주의: <see cref="TPrintExport.Execute"/> 가 지면 정보를 지을 때
+///   <c>TPrintJob.PageInfoFromPrinter</c> 를 태우고, 그 안에서 출력 권한을 묻고
+///   유효한 도장이 정해진다. 필터는 <see cref="TPrintExport.RenderPage"/> 로 페이지를
 ///   받기만 하면 도장이 <b>이미 찍혀 있다</b>.</para>
 ///
 ///   <para>주의: 래스터가 아닌 필터(벡터 PDF 따위)는 스스로 굽되
@@ -32,13 +32,13 @@ uses
 
 type
   /// <summary>한 번의 내보내기에 필요한 모든 것.</summary>
-  TSCPrintExportContext = record
+  TPrintExportContext = record
     /// <summary>내보낼 문서.</summary>
     Doc: ISCPrintable;
     /// <summary>여백·제목 등 잡 설정.</summary>
-    Options: TSCPrintOptions;
+    Options: TPrintOptions;
     /// <summary>지면 정보. <b>도장이 이미 확정돼</b> 실려 있다.</summary>
-    PageInfo: TSCPrintPageInfo;
+    PageInfo: TPrintPageInfo;
     /// <summary>총 페이지 수.</summary>
     PageCount: Integer;
     /// <summary>내보낼 첫 페이지(1부터).</summary>
@@ -63,7 +63,7 @@ type
   /// <summary>한 가지 파일 형식으로 내보내는 방법.</summary>
   /// <remarks>
   ///   주의: 구현체는 자기 유닛의 <c>initialization</c> 에서
-  ///   <see cref="TSCPrintExport.RegisterFilter"/> 로 스스로 등록한다 — 그러면 그 유닛을
+  ///   <see cref="TPrintExport.RegisterFilter"/> 로 스스로 등록한다 — 그러면 그 유닛을
   ///   링크한 앱의 내보내기 목록에 저절로 나타난다.
   /// </remarks>
   ISCPrintExportFilter = interface
@@ -77,11 +77,11 @@ type
     /// <summary>실제로 파일을 굽는다.</summary>
     /// <param name="AContext">문서·지면·경로·해상도.</param>
     /// <returns>실제로 쓴 파일 수.</returns>
-    function Execute(const AContext: TSCPrintExportContext): Integer;
+    function Execute(const AContext: TPrintExportContext): Integer;
   end;
 
   /// <summary>내보내기 필터 등록소이자, 내보내기가 지나는 <b>단 하나의 통로</b>.</summary>
-  TSCPrintExport = class
+  TPrintExport = class
   strict private
     class var FFilters: TArray<ISCPrintExportFilter>;
   public
@@ -123,7 +123,7 @@ type
     ///   출력 권한을 묻고 도장을 확정한다 — 필터를 직접 부르면 그 검사를 건너뛴다.
     /// </remarks>
     class function  Execute(AIndex: Integer; const ADoc: ISCPrintable;
-      const AOptions: TSCPrintOptions; const AFileName: string;
+      const AOptions: TPrintOptions; const AFileName: string;
       ADpi: Integer = 150): Integer; static;
 
     /// <summary>한 페이지를 비트맵으로 굽습니다(호출자가 해제).</summary>
@@ -134,7 +134,7 @@ type
     ///   주의: 래스터 필터는 반드시 이것으로 받는다 — 인쇄와 <b>같은 렌더 경로</b>를 타므로
     ///   도장이 이미 얹혀 있고, 화면·종이·파일이 어긋나지 않는다.
     /// </remarks>
-    class function  RenderPage(const AContext: TSCPrintExportContext;
+    class function  RenderPage(const AContext: TPrintExportContext;
       APageNo: Integer): TBitmap; static;
   end;
 
@@ -160,17 +160,17 @@ const
 
 type
   /// <summary>페이지를 PNG 로 굽는 기본 필터. 여러 장이면 연번 파일이 된다.</summary>
-  TSCPrintPngExportFilter = class(TInterfacedObject, ISCPrintExportFilter)
+  TPrintPngExportFilter = class(TInterfacedObject, ISCPrintExportFilter)
   public
     function Caption: string;
     function Extension: string;
     function DialogFilter: string;
-    function Execute(const AContext: TSCPrintExportContext): Integer;
+    function Execute(const AContext: TPrintExportContext): Integer;
   end;
 
-{$REGION 'TSCPrintExportContext'}
+{$REGION 'TPrintExportContext'}
 
-function TSCPrintExportContext.PageFileName(APageNo: Integer): string;
+function TPrintExportContext.PageFileName(APageNo: Integer): string;
 begin
   if ToPage <= FromPage then
   begin
@@ -186,9 +186,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCPrintExport'}
+{$REGION 'TPrintExport'}
 
-class procedure TSCPrintExport.RegisterFilter(const AFilter: ISCPrintExportFilter);
+class procedure TPrintExport.RegisterFilter(const AFilter: ISCPrintExportFilter);
 begin
   if not Assigned(AFilter) then
   begin
@@ -206,12 +206,12 @@ begin
   FFilters := FFilters + [AFilter];
 end;
 
-class function TSCPrintExport.Count: Integer;
+class function TPrintExport.Count: Integer;
 begin
   Result := Length(FFilters);
 end;
 
-class function TSCPrintExport.Filter(AIndex: Integer): ISCPrintExportFilter;
+class function TPrintExport.Filter(AIndex: Integer): ISCPrintExportFilter;
 begin
   Result := nil;
 
@@ -221,7 +221,7 @@ begin
   end;
 end;
 
-class function TSCPrintExport.IndexOfExtension(const AExt: string): Integer;
+class function TPrintExport.IndexOfExtension(const AExt: string): Integer;
 begin
   Result := -1;
 
@@ -242,7 +242,7 @@ begin
   end;
 end;
 
-class function TSCPrintExport.DialogFilterText: string;
+class function TPrintExport.DialogFilterText: string;
 begin
   Result := '';
 
@@ -257,7 +257,7 @@ begin
   end;
 end;
 
-class function TSCPrintExport.RenderPage(const AContext: TSCPrintExportContext;
+class function TPrintExport.RenderPage(const AContext: TPrintExportContext;
   APageNo: Integer): TBitmap;
 begin
   Result := nil;
@@ -284,7 +284,7 @@ begin
     { 주의: 인쇄와 같은 경로다 — 도장은 여기서 저절로 얹힌다.
       주의: 그리지 못했으면 쪽을 내지 않는다(nil) — 결과를 버리면 GDI 로 칠한 바탕(알파 0)만 남아 완전히 투명한 PNG 가
       성공으로 나갔다. }
-    if not TSCPrintJob.RenderPageToDC(AContext.Doc, LInfo, Result.Canvas.Handle,
+    if not TPrintJob.RenderPageToDC(AContext.Doc, LInfo, Result.Canvas.Handle,
       CLogicalPPI * LScale) then
     begin
       FreeAndNil(Result);
@@ -296,8 +296,8 @@ begin
   end;
 end;
 
-class function TSCPrintExport.Execute(AIndex: Integer; const ADoc: ISCPrintable;
-  const AOptions: TSCPrintOptions; const AFileName: string; ADpi: Integer): Integer;
+class function TPrintExport.Execute(AIndex: Integer; const ADoc: ISCPrintable;
+  const AOptions: TPrintOptions; const AFileName: string; ADpi: Integer): Integer;
 begin
   Result := 0;
 
@@ -307,12 +307,12 @@ begin
     Exit;
   end;
 
-  var LContext := Default(TSCPrintExportContext);
+  var LContext := Default(TPrintExportContext);
   LContext.Doc := ADoc;
   LContext.Options := AOptions;
   { 주의: 여기서 출력 권한을 묻고 도장이 확정된다(PageInfoFromPrinter → EffectiveWatermark).
     필터가 스스로 지면 정보를 짓지 않게 하는 이유가 이것이다. }
-  LContext.PageInfo := TSCPrintJob.PageInfoFromPrinter(AOptions);
+  LContext.PageInfo := TPrintJob.PageInfoFromPrinter(AOptions);
   LContext.PageCount := ADoc.PreparePrint(LContext.PageInfo);
 
   if LContext.PageCount <= 0 then
@@ -323,7 +323,7 @@ begin
   end;
 
   LContext.PageInfo.PageCount := LContext.PageCount;
-  { 주의: 쪽 범위는 인쇄와 같은 규칙이다(TSCPrintJob.PageSequence) — 늘 전 쪽을 내면 2~3쪽을 고른 내보내기가 전 쪽을
+  { 주의: 쪽 범위는 인쇄와 같은 규칙이다(TPrintJob.PageSequence) — 늘 전 쪽을 내면 2~3쪽을 고른 내보내기가 전 쪽을
     썼다. 파일 번호는 쪽 번호를 따른다. 매수·한 부씩은 파일 내보내기에 뜻이 없어 보지 않는다. }
   LContext.FromPage := Max(1, AOptions.FromPage);
   LContext.ToPage := LContext.PageCount;
@@ -341,30 +341,30 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCPrintPngExportFilter'}
+{$REGION 'TPrintPngExportFilter'}
 
-function TSCPrintPngExportFilter.Caption: string;
+function TPrintPngExportFilter.Caption: string;
 begin
   Result := SRes(@SPrintExportImagePngCaption);
 end;
 
-function TSCPrintPngExportFilter.Extension: string;
+function TPrintPngExportFilter.Extension: string;
 begin
   Result := '.png';
 end;
 
-function TSCPrintPngExportFilter.DialogFilter: string;
+function TPrintPngExportFilter.DialogFilter: string;
 begin
   Result := SRes(@SPrintExportDialogFilter);
 end;
 
-function TSCPrintPngExportFilter.Execute(const AContext: TSCPrintExportContext): Integer;
+function TPrintPngExportFilter.Execute(const AContext: TPrintExportContext): Integer;
 begin
   Result := 0;
 
   for var I := AContext.FromPage to AContext.ToPage do
   begin
-    var LBmp := TSCPrintExport.RenderPage(AContext, I);
+    var LBmp := TPrintExport.RenderPage(AContext, I);
     if not Assigned(LBmp) then
     begin
       Continue;
@@ -389,6 +389,6 @@ end;
 
 initialization
   { 주의: 이 유닛을 링크한 앱은 PNG 내보내기를 자동으로 얻는다. }
-  TSCPrintExport.RegisterFilter(TSCPrintPngExportFilter.Create);
+  TPrintExport.RegisterFilter(TPrintPngExportFilter.Create);
 
 end.

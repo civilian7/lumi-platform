@@ -45,7 +45,7 @@ type
   /// <param name="AFrom">현재 경로(없으면 빈 문자열).</param>
   /// <param name="ATo">이동하려는 경로.</param>
   /// <param name="AAllow">허용 여부. 기본 True.</param>
-  TSCRouteGuard = reference to procedure(const AFrom, ATo: string; var AAllow: Boolean);
+  TRouteGuard = reference to procedure(const AFrom, ATo: string; var AAllow: Boolean);
 
   /// <summary>화면 폼이 선택적으로 구현하는 계약. 미구현 폼도 TForm 경로로 동작합니다.</summary>
   ISCScreen = interface
@@ -61,7 +61,7 @@ type
   end;
 
   /// <summary>논리 화면ID → (패키지, 폼) 매핑 정보.</summary>
-  TSCScreenInfo = record
+  TScreenInfo = record
     ScreenId: string;
     PackageName: string;
     FormName: string;
@@ -70,7 +70,7 @@ type
   /// <summary>
   ///   로드된 단일 BPL 패키지. 자신이 생성한 폼 목록을 추적합니다.
   /// </summary>
-  TSCModulePackage = class(TComponent)
+  TModulePackage = class(TComponent)
   strict private
     FClasses: TList<TPersistentClass>;
     FFileName: string;
@@ -82,7 +82,7 @@ type
     FHolds: Integer;
 
     FOnEmpty: TProc;
-    FOnResidents: TProc<TSCModulePackage, TArray<string>>;
+    FOnResidents: TProc<TModulePackage, TArray<string>>;
     function  GetCount: Integer;
   protected
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
@@ -100,7 +100,7 @@ type
 
     /// <summary>현재 살아있는 폼 수.</summary>
     property Count: Integer read GetCount;
-    /// <summary>폼이 아닌 점유(<c>TSCFormManager.Hold</c>) 수 — 업무 BPL 이 만든 서비스 객체·콜백 등.</summary>
+    /// <summary>폼이 아닌 점유(<c>TFormManager.Hold</c>) 수 — 업무 BPL 이 만든 서비스 객체·콜백 등.</summary>
     property HoldCount: Integer read FHolds;
     /// <summary>폼이나 점유가 하나라도 있다(언로드 대상이 아니다).</summary>
     function InUse: Boolean;
@@ -127,52 +127,52 @@ type
     property OnEmpty: TProc read FOnEmpty write FOnEmpty;
     /// <summary>
     ///   언로드 직전에 <b>추적하지 못한 잔류물</b>(업무 코드가 직접 만든 팝업·데이터모듈·프레임 등)을
-    ///   해제했으면 그 설명 목록과 함께 호출됩니다(<c>TSCModuleResidents</c>).
+    ///   해제했으면 그 설명 목록과 함께 호출됩니다(<c>TModuleResidents</c>).
     /// </summary>
-    property OnResidents: TProc<TSCModulePackage, TArray<string>> read FOnResidents write FOnResidents;
+    property OnResidents: TProc<TModulePackage, TArray<string>> read FOnResidents write FOnResidents;
   end;
 
   /// <summary>패키지 로드/언로드 알림.</summary>
-  TSCModuleEvent = reference to procedure(const APackage: TSCModulePackage);
+  TModuleEvent = reference to procedure(const APackage: TModulePackage);
 
   /// <summary>언로드 직전 잔류물 정리 알림. <c>AFreed</c> 는 해제한 객체의 설명.</summary>
-  TSCModuleResidentsEvent = reference to procedure(const APackage: TSCModulePackage;
+  TModuleResidentsEvent = reference to procedure(const APackage: TModulePackage;
     const AFreed: TArray<string>);
 
   /// <summary>
   ///   모듈(폼 패키지) 매니저 싱글톤. 패키지 로드 + 이름으로 폼 Open/ShowModal.
   /// </summary>
-  TSCFormManager = class
+  TFormManager = class
   strict private
     const
       PACKAGE_EXT = '.bpl';
     class var
-      FInstance: TSCFormManager;
+      FInstance: TFormManager;
 
     class destructor Destroy;
-    class function GetInstance: TSCFormManager; static;
+    class function GetInstance: TFormManager; static;
   strict private
     { 주의: 히스토리는 인덱스 기반이다 — 스택이면 뒤로만 갈 수 있어 Forward 가 불가능하다.
       현재 위치를 FHistoryIndex 가 가리키고, 새 이동은 그 뒤를 잘라낸 뒤 덧붙인다
       (브라우저와 같은 동작). }
     FHistory: TList<string>;
     FHistoryIndex: Integer;
-    FGuards: TList<TSCRouteGuard>;
-    FItems: TObjectDictionary<string, TSCModulePackage>;
+    FGuards: TList<TRouteGuard>;
+    FItems: TObjectDictionary<string, TModulePackage>;
     FKeepAlive: Integer;
     FIdleUnloadMs: Cardinal;
     FIdleTimer: TObject;   // Vcl.ExtCtrls.TTimer — 유휴 시간이 다 된 패키지를 다시 보러 온다
     FModulePath: string;
-    FScreens: TDictionary<string, TSCScreenInfo>;
+    FScreens: TDictionary<string, TScreenInfo>;
 
-    FOnLoad: TSCModuleEvent;
-    FOnUnload: TSCModuleEvent;
-    FOnResidents: TSCModuleResidentsEvent;
+    FOnLoad: TModuleEvent;
+    FOnUnload: TModuleEvent;
+    FOnResidents: TModuleResidentsEvent;
     FOnResolvePath: TFunc<string, string>;
-    function  Load(const APackageName: string): TSCModulePackage;
+    function  Load(const APackageName: string): TModulePackage;
     procedure QueueUnloadIdle;
     procedure IdleTimerTick(Sender: TObject);
-    function  ResolveScreen(const AScreenId: string): TSCScreenInfo;
+    function  ResolveScreen(const AScreenId: string): TScreenInfo;
     /// <summary>
     ///   등록된 <b>경로 패턴</b>에서 실제 경로를 찾아 화면 정보와 경로 파라미터를 돌려준다.
     /// </summary>
@@ -183,7 +183,7 @@ type
     ///   주의: 이미 있는 키는 덮어쓰지 않는다 — 호출자가 넘긴 값이 이기고, 경로 값은 기본값 성격이다.
     /// </param>
     /// <returns>일치하는 패턴이 있으면 True.</returns>
-    function  MatchRoute(const ARoute: string; out AInfo: TSCScreenInfo;
+    function  MatchRoute(const ARoute: string; out AInfo: TScreenInfo;
       var AParams: ISCValue): Boolean;
     /// <summary>등록된 가드에 이동 허가를 묻는다. 하나라도 거부하면 False.</summary>
     function  CanLeave(const ATo: string): Boolean;
@@ -219,7 +219,7 @@ type
     ///   </code>
     /// </remarks>
     /// <param name="AGuard">추가할 가드.</param>
-    procedure AddGuard(AGuard: TSCRouteGuard);
+    procedure AddGuard(AGuard: TRouteGuard);
     /// <summary>등록된 가드를 모두 제거한다.</summary>
     procedure ClearGuards;
     /// <summary>AddGuard 로 단 가드 하나를 뗀다. 같은 익명 함수 참조를 넘긴다.</summary>
@@ -228,7 +228,7 @@ type
     ///   뗀다. 패키지를 내릴 때는 그 패키지 코드로 된 가드를 매니저가 알아서 뗀다.
     /// </remarks>
     /// <param name="AGuard">뗄 가드.</param>
-    procedure RemoveGuard(AGuard: TSCRouteGuard);
+    procedure RemoveGuard(AGuard: TRouteGuard);
     /// <summary>이동 가드가 허용하면 히스토리를 한 칸 <b>뒤로</b> 이동해 이전 화면을 모달로 표시한다.</summary>
     /// <param name="AParams">화면의 Request 로 전달할 파라미터.</param>
     /// <returns>화면의 Response. 뒤로 갈 항목이 없거나 가드가 거부하면 nil.</returns>
@@ -301,7 +301,7 @@ type
     procedure UnloadIdle;
 
     /// <summary>공용 폼 매니저 싱글톤을 반환합니다. 아직 없으면 생성합니다.</summary>
-    class property Instance: TSCFormManager read GetInstance;
+    class property Instance: TFormManager read GetInstance;
 
     /// <summary>
     ///   UnloadIdle 이 유휴 패키지 중 상주시킬 최대 개수(LRU, 최근 사용 순).
@@ -323,12 +323,12 @@ type
     /// <summary>패키지가 만든 살아 있는 폼 수와 점유 수의 합(로드되지 않았으면 0). 실행 중 교체가 「열린 인스턴스」로 센다.</summary>
     function  UseCount(const APackageName: string): Integer;
     /// <summary>로드된 패키지. 없으면 nil.</summary>
-    function  Find(const APackageName: string): TSCModulePackage;
+    function  Find(const APackageName: string): TModulePackage;
     /// <summary>
     ///   <c>AFileName</c> 에서 패키지를 로드해 매니저에 등록한다. 이미 로드돼 있으면 그것을 돌려준다(파일은 보지 않는다).
     ///   업데이트 관리자가 새 판의 버전 폴더에서 실을 때 쓴다.
     /// </summary>
-    function  LoadFrom(const APackageName, AFileName: string): TSCModulePackage;
+    function  LoadFrom(const APackageName, AFileName: string): TModulePackage;
     /// <summary>
     ///   폼·점유가 없으면 그 패키지를 지금 내린다(<c>OnUnload</c> → 가드 떼기 → 잔류물 정리 → UnloadPackage).
     ///   로드돼 있지 않아도 True. 쓰는 중이면 내리지 않고 False.
@@ -338,18 +338,18 @@ type
     /// <summary>점유 토큰이 놓일 때 부른다(내부용 — 직접 부르지 않는다).</summary>
     procedure ReleaseHold(const AKey: string);
     /// <summary>싱글톤이 있으면 그것, 없으면 nil(만들지 않는다 — 종료 중 점유 토큰이 쓴다).</summary>
-    class function InstanceIfAny: TSCFormManager; static;
+    class function InstanceIfAny: TFormManager; static;
     /// <summary>.bpl 을 찾을 디렉터리. 기본은 SCGlobal Path['module'] → 없으면 실행 경로.</summary>
     property ModulePath: string read FModulePath write FModulePath;
     /// <summary>패키지를 새로 로드해 매니저에 등록한 직후 호출됩니다.</summary>
-    property OnLoad: TSCModuleEvent read FOnLoad write FOnLoad;
+    property OnLoad: TModuleEvent read FOnLoad write FOnLoad;
     /// <summary>UnloadIdle 이 유휴 패키지를 매니저에서 제거하고 언로드하기 직전에 호출됩니다.</summary>
-    property OnUnload: TSCModuleEvent read FOnUnload write FOnUnload;
+    property OnUnload: TModuleEvent read FOnUnload write FOnUnload;
     /// <summary>
     ///   패키지를 내리기 직전, 그 패키지 클래스의 객체가 남아 있어 강제로 해제했을 때 호출됩니다.
     ///   업무 BPL 이 화면·데이터모듈을 닫지 않았다는 뜻이므로 개발 모드에서는 경고로 띄웁니다.
     /// </summary>
-    property OnResidents: TSCModuleResidentsEvent read FOnResidents write FOnResidents;
+    property OnResidents: TModuleResidentsEvent read FOnResidents write FOnResidents;
     /// <summary>
     ///   패키지 이름 → .bpl 전체 경로. 빈 문자열을 돌려주면 <c>ModulePath</c> 규칙을 쓴다. 업데이트 엔진의 버전 폴더에서
     ///   찾고 열기 직전에 새 버전을 받는 해석기(<c>TSCPackageResolver</c>)를 꽂는 자리다.
@@ -369,8 +369,8 @@ uses
   SCModuleResidents;
 {$ENDREGION}
 
-{$REGION 'TSCModulePackage'}
-constructor TSCModulePackage.Create(const AModuleName, AFileName: string);
+{$REGION 'TModulePackage'}
+constructor TModulePackage.Create(const AModuleName, AFileName: string);
 begin
   inherited Create(nil);
   FModuleName := AModuleName;
@@ -380,7 +380,7 @@ begin
   FHandle := LoadPackage(AFileName);
 end;
 
-destructor TSCModulePackage.Destroy;
+destructor TModulePackage.Destroy;
 begin
   { 종료순서 UAF 방지(I-2): 언로드 전에 이 패키지가 만든(아직 살아있는) 폼을 먼저 해제한다.
     그렇지 않으면 앱 종료 시 본 매니저(싱글톤)가 Vcl.Forms 보다 먼저 파이널라이즈되어
@@ -395,7 +395,7 @@ begin
     내리기 전에 그 모듈 클래스의 객체를 찾아 해제하고 알린다. }
   if FHandle <> 0 then
   begin
-    var LFreed := TSCModuleResidents.FreeAll(FHandle);
+    var LFreed := TModuleResidents.FreeAll(FHandle);
     if (Length(LFreed) > 0) and Assigned(FOnResidents) then
     begin
       FOnResidents(Self, LFreed);
@@ -421,7 +421,7 @@ begin
   inherited;
 end;
 
-function TSCModulePackage.CreateForm(const AFormName: string): TForm;
+function TModulePackage.CreateForm(const AFormName: string): TForm;
 begin
   Result := nil;
 
@@ -442,23 +442,23 @@ begin
   FLastUsed := GetTickCount64;   // 사용 시점 갱신(LRU keep-alive 판단용)
 end;
 
-function TSCModulePackage.GetCount: Integer;
+function TModulePackage.GetCount: Integer;
 begin
   Result := FForms.Count;
 end;
 
-function TSCModulePackage.InUse: Boolean;
+function TModulePackage.InUse: Boolean;
 begin
   Result := (FForms.Count > 0) or (FHolds > 0);
 end;
 
-procedure TSCModulePackage.AddHold;
+procedure TModulePackage.AddHold;
 begin
   Inc(FHolds);
   FLastUsed := GetTickCount64;
 end;
 
-procedure TSCModulePackage.ReleaseHold;
+procedure TModulePackage.ReleaseHold;
 begin
   if FHolds > 0 then
     Dec(FHolds);
@@ -467,7 +467,7 @@ begin
     FOnEmpty();
 end;
 
-procedure TSCModulePackage.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TModulePackage.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -495,28 +495,28 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCFormManager'}
-class destructor TSCFormManager.Destroy;
+{$REGION 'TFormManager'}
+class destructor TFormManager.Destroy;
 begin
   FreeAndNil(FInstance);
 end;
 
-class function TSCFormManager.GetInstance: TSCFormManager;
+class function TFormManager.GetInstance: TFormManager;
 begin
   if FInstance = nil then
-    FInstance := TSCFormManager.Create;
+    FInstance := TFormManager.Create;
 
   Result := FInstance;
 end;
 
-constructor TSCFormManager.Create;
+constructor TFormManager.Create;
 begin
   inherited Create;
   FHistory := TList<string>.Create;
   FHistoryIndex := -1;
-  FGuards := TList<TSCRouteGuard>.Create;
-  FItems := TObjectDictionary<string, TSCModulePackage>.Create([doOwnsValues]);
-  FScreens := TDictionary<string, TSCScreenInfo>.Create;
+  FGuards := TList<TRouteGuard>.Create;
+  FItems := TObjectDictionary<string, TModulePackage>.Create([doOwnsValues]);
+  FScreens := TDictionary<string, TScreenInfo>.Create;
   FKeepAlive := 0;   // 기본 0: 유휴·미고정 패키지 전부 언로드(하위 호환)
   FIdleUnloadMs := 0;
 
@@ -525,7 +525,7 @@ begin
     FModulePath := TSCGlobal.ApplicationPath;
 end;
 
-destructor TSCFormManager.Destroy;
+destructor TFormManager.Destroy;
 begin
   FreeAndNil(FIdleTimer);
   FScreens.Free;
@@ -537,7 +537,7 @@ begin
   inherited;
 end;
 
-procedure TSCFormManager.AddGuard(AGuard: TSCRouteGuard);
+procedure TFormManager.AddGuard(AGuard: TRouteGuard);
 begin
   if Assigned(AGuard) then
   begin
@@ -545,17 +545,17 @@ begin
   end;
 end;
 
-procedure TSCFormManager.ClearGuards;
+procedure TFormManager.ClearGuards;
 begin
   FGuards.Clear;
 end;
 
-procedure TSCFormManager.RemoveGuard(AGuard: TSCRouteGuard);
+procedure TFormManager.RemoveGuard(AGuard: TRouteGuard);
 begin
   FGuards.Remove(AGuard);
 end;
 
-procedure TSCFormManager.DropGuardsOf(AModule: HMODULE);
+procedure TFormManager.DropGuardsOf(AModule: HMODULE);
 begin
   { 주의: 패키지를 내리기 전에 그 패키지 코드로 된 가드를 뗀다 — 업무 화면이 문서대로 AddGuard 를 달고 닫히면 유휴 언로드가
     곧바로 패키지를 내리는데, 가드는 남아 다음 이동에서 내려간 코드를 불러 AV 가 났다. 익명 함수는 인터페이스라 그 Invoke
@@ -583,7 +583,7 @@ begin
 end;
 
 { 등록된 가드를 모두 물어본다. 하나라도 거부하면 이동하지 않는다. }
-function TSCFormManager.CanLeave(const ATo: string): Boolean;
+function TFormManager.CanLeave(const ATo: string): Boolean;
 begin
   Result := True;
 
@@ -598,7 +598,7 @@ begin
   end;
 end;
 
-function TSCFormManager.CurrentRoute: string;
+function TFormManager.CurrentRoute: string;
 begin
   if (FHistoryIndex >= 0) and (FHistoryIndex < FHistory.Count) then
   begin
@@ -610,17 +610,17 @@ begin
   end;
 end;
 
-function TSCFormManager.CanGoBack: Boolean;
+function TFormManager.CanGoBack: Boolean;
 begin
   Result := FHistoryIndex > 0;
 end;
 
-function TSCFormManager.CanGoForward: Boolean;
+function TFormManager.CanGoForward: Boolean;
 begin
   Result := (FHistory.Count > 0) and (FHistoryIndex < FHistory.Count - 1);
 end;
 
-function TSCFormManager.GoForward(const AParams: ISCValue): ISCValue;
+function TFormManager.GoForward(const AParams: ISCValue): ISCValue;
 begin
   Result := nil;
 
@@ -639,7 +639,7 @@ begin
   ShowRoute(FHistory[FHistoryIndex], AParams, Result);
 end;
 
-function TSCFormManager.GoBack(const AParams: ISCValue): ISCValue;
+function TFormManager.GoBack(const AParams: ISCValue): ISCValue;
 begin
   Result := nil;
 
@@ -652,12 +652,12 @@ begin
   end;
 end;
 
-function TSCFormManager.IsLoaded(const APackageName: string): Boolean;
+function TFormManager.IsLoaded(const APackageName: string): Boolean;
 begin
   Result := FItems.ContainsKey(APackageName.ToLower);
 end;
 
-function TSCFormManager.Load(const APackageName: string): TSCModulePackage;
+function TFormManager.Load(const APackageName: string): TModulePackage;
 begin
   if FItems.TryGetValue(APackageName.ToLower, Result) then
   begin
@@ -674,13 +674,13 @@ begin
   Result := LoadFrom(APackageName, LFileName);
 end;
 
-function TSCFormManager.Find(const APackageName: string): TSCModulePackage;
+function TFormManager.Find(const APackageName: string): TModulePackage;
 begin
   if not FItems.TryGetValue(APackageName.ToLower, Result) then
     Result := nil;
 end;
 
-function TSCFormManager.UseCount(const APackageName: string): Integer;
+function TFormManager.UseCount(const APackageName: string): Integer;
 begin
   var LPkg := Find(APackageName);
   if LPkg = nil then
@@ -688,7 +688,7 @@ begin
   Result := LPkg.Count + LPkg.HoldCount;
 end;
 
-function TSCFormManager.UnloadNow(const APackageName: string): Boolean;
+function TFormManager.UnloadNow(const APackageName: string): Boolean;
 begin
   var LPkg := Find(APackageName);
   if LPkg = nil then
@@ -702,7 +702,7 @@ begin
   Result := True;
 end;
 
-function TSCFormManager.LoadFrom(const APackageName, AFileName: string): TSCModulePackage;
+function TFormManager.LoadFrom(const APackageName, AFileName: string): TModulePackage;
 begin
   if FItems.TryGetValue(APackageName.ToLower, Result) then
   begin
@@ -711,10 +711,10 @@ begin
   var LFileName := AFileName;
   if not TFile.Exists(LFileName) then
     raise EFileNotFoundException.Create(SRes(@SModulePackageNotFound, [LFileName]));
-  Result := TSCModulePackage.Create(APackageName, LFileName);
+  Result := TModulePackage.Create(APackageName, LFileName);
   Result.OnEmpty := QueueUnloadIdle;
   Result.OnResidents :=
-    procedure(APackage: TSCModulePackage; AFreed: TArray<string>)
+    procedure(APackage: TModulePackage; AFreed: TArray<string>)
     begin
       if Assigned(FOnResidents) then
       begin
@@ -727,7 +727,7 @@ begin
     FOnLoad(Result);
 end;
 
-function TSCFormManager.Navigate(const AScreenId: string; const AParams: ISCValue): ISCValue;
+function TFormManager.Navigate(const AScreenId: string; const AParams: ISCValue): ISCValue;
 begin
   { 경로 패턴을 쓰면 화면의 Request 에 경로 파라미터가 합쳐진다 —
     'order/:id' 로 등록하고 'order/1024' 로 이동하면 Request.S['id'] = '1024'. }
@@ -764,14 +764,14 @@ begin
   end;
 end;
 
-function TSCFormManager.Open(const APackageName, AFormName: string): TForm;
+function TFormManager.Open(const APackageName, AFormName: string): TForm;
 begin
   Result := Load(APackageName).CreateForm(AFormName);
   if Result = nil then
     raise EClassNotFound.Create(SRes(@SFormClassNotFound, [AFormName, APackageName]));
 end;
 
-function TSCFormManager.OpenScreen(const AScreenId: string): TForm;
+function TFormManager.OpenScreen(const AScreenId: string): TForm;
 begin
   var LInfo := ResolveScreen(AScreenId);
   Result := Open(LInfo.PackageName, LInfo.FormName);
@@ -783,12 +783,12 @@ begin
   end;
 end;
 
-procedure TSCFormManager.Pin(const APackageName: string);
+procedure TFormManager.Pin(const APackageName: string);
 begin
   Load(APackageName).Pinned := True;
 end;
 
-procedure TSCFormManager.QueueUnloadIdle;
+procedure TFormManager.QueueUnloadIdle;
 begin
   { 폼 파괴 콜스택에서 즉시 언로드하면 그 폼 코드가 스택에 있어 위험하므로
     메시지 루프로 지연한다(M-1). }
@@ -802,16 +802,16 @@ begin
     end);
 end;
 
-procedure TSCFormManager.RegisterScreen(const AScreenId, APackageName, AFormName: string);
+procedure TFormManager.RegisterScreen(const AScreenId, APackageName, AFormName: string);
 begin
-  var LInfo: TSCScreenInfo;
+  var LInfo: TScreenInfo;
   LInfo.ScreenId := AScreenId;
   LInfo.PackageName := APackageName;
   LInfo.FormName := AFormName;
   FScreens.AddOrSetValue(AScreenId.ToLower, LInfo);
 end;
 
-function TSCFormManager.MatchRoute(const ARoute: string; out AInfo: TSCScreenInfo;
+function TFormManager.MatchRoute(const ARoute: string; out AInfo: TScreenInfo;
   var AParams: ISCValue): Boolean;
 begin
   Result := False;
@@ -880,7 +880,7 @@ begin
   end;
 end;
 
-function TSCFormManager.ResolveScreen(const AScreenId: string): TSCScreenInfo;
+function TFormManager.ResolveScreen(const AScreenId: string): TScreenInfo;
 begin
   if not FScreens.TryGetValue(AScreenId.ToLower, Result) then
   begin
@@ -888,7 +888,7 @@ begin
   end;
 end;
 
-function TSCFormManager.ShowModal(const APackageName, AFormName: string;
+function TFormManager.ShowModal(const APackageName, AFormName: string;
   const AParams: ISCValue): Integer;
 begin
   var LForm := Open(APackageName, AFormName);
@@ -903,7 +903,7 @@ begin
   end;
 end;
 
-function TSCFormManager.ShowModal(const APackageName, AFormName: string; const AParams: ISCValue;
+function TFormManager.ShowModal(const APackageName, AFormName: string; const AParams: ISCValue;
   out AResponse: ISCValue): Integer;
 begin
   AResponse := nil;
@@ -927,19 +927,19 @@ begin
   end;
 end;
 
-function TSCFormManager.ShowModalScreen(const AScreenId: string; const AParams: ISCValue;
+function TFormManager.ShowModalScreen(const AScreenId: string; const AParams: ISCValue;
   out AResponse: ISCValue): Integer;
 begin
   var LInfo := ResolveScreen(AScreenId);
   Result := ShowModal(LInfo.PackageName, LInfo.FormName, AParams, AResponse);
 end;
 
-function TSCFormManager.ShowRoute(const ARoute: string; const AParams: ISCValue;
+function TFormManager.ShowRoute(const ARoute: string; const AParams: ISCValue;
   out AResponse: ISCValue): Integer;
 begin
   { 주의: 찾은 등록(LInfo)으로 띄운다 — 화면 ID 로 다시 찾으면 정확히 일치하는 키만 보므로 'order/:id' 로 등록한 화면에
     'order/1024' 로 가면 늘 「등록되지 않은 화면」 예외였다. 뒤로·앞으로 가기도 이 길로 경로 파라미터를 되살린다. }
-  var LInfo: TSCScreenInfo;
+  var LInfo: TScreenInfo;
   var LParams := AParams;
   if not MatchRoute(ARoute, LInfo, LParams) then
   begin
@@ -951,7 +951,7 @@ end;
 
 type
   { 점유 토큰 — 패키지 객체가 아니라 이름을 쥔다(매니저·패키지가 먼저 사라져도 놓을 때 안전). }
-  TSCModuleHold = class(TInterfacedObject)
+  TModuleHold = class(TInterfacedObject)
   strict private
     FName: string;
   public
@@ -959,42 +959,42 @@ type
     destructor Destroy; override;
   end;
 
-constructor TSCModuleHold.Create(const AName: string);
+constructor TModuleHold.Create(const AName: string);
 begin
   inherited Create;
   FName := AName;
 end;
 
-destructor TSCModuleHold.Destroy;
+destructor TModuleHold.Destroy;
 begin
-  var LMgr := TSCFormManager.InstanceIfAny;
+  var LMgr := TFormManager.InstanceIfAny;
   if Assigned(LMgr) then
     LMgr.ReleaseHold(FName);
   inherited;
 end;
 
-class function TSCFormManager.InstanceIfAny: TSCFormManager;
+class function TFormManager.InstanceIfAny: TFormManager;
 begin
   Result := FInstance;
 end;
 
-function TSCFormManager.Hold(const APackageName: string): IInterface;
+function TFormManager.Hold(const APackageName: string): IInterface;
 begin
   Load(APackageName).AddHold;
-  Result := TSCModuleHold.Create(APackageName.ToLower);
+  Result := TModuleHold.Create(APackageName.ToLower);
 end;
 
-procedure TSCFormManager.ReleaseHold(const AKey: string);
+procedure TFormManager.ReleaseHold(const AKey: string);
 var
-  LPkg: TSCModulePackage;
+  LPkg: TModulePackage;
 begin
   if FItems.TryGetValue(AKey, LPkg) then
     LPkg.ReleaseHold;   // 비면 OnEmpty → QueueUnloadIdle
 end;
 
-function TSCFormManager.HoldCount(const APackageName: string): Integer;
+function TFormManager.HoldCount(const APackageName: string): Integer;
 var
-  LPkg: TSCModulePackage;
+  LPkg: TModulePackage;
 begin
   if FItems.TryGetValue(APackageName.ToLower, LPkg) then
     Result := LPkg.HoldCount
@@ -1002,26 +1002,26 @@ begin
     Result := 0;
 end;
 
-procedure TSCFormManager.IdleTimerTick(Sender: TObject);
+procedure TFormManager.IdleTimerTick(Sender: TObject);
 begin
   TTimer(FIdleTimer).Enabled := False;
   UnloadIdle;
 end;
 
-procedure TSCFormManager.Unpin(const APackageName: string);
+procedure TFormManager.Unpin(const APackageName: string);
 begin
-  var LPackage: TSCModulePackage;
+  var LPackage: TModulePackage;
   if FItems.TryGetValue(APackageName.ToLower, LPackage) then
   begin
     LPackage.Pinned := False;
   end;
 end;
 
-procedure TSCFormManager.UnloadIdle;
+procedure TFormManager.UnloadIdle;
 begin
   // 언로드 후보: Count=0 & 미고정. 그 중 LastUsed 최신 FKeepAlive 개는 상주(thrash 방지).
   // FKeepAlive=0(기본) 이면 남기는 개수가 0 이므로 후보 전부가 언로드 대상 — 하위 호환.
-  var LIdle := TList<TSCModulePackage>.Create;
+  var LIdle := TList<TModulePackage>.Create;
   try
     var LNow := GetTickCount64;
     var LWait: UInt64 := 0;   // 아직 유휴 시간이 덜 찬 것 중 가장 빨리 차는 남은 시간
@@ -1052,8 +1052,8 @@ begin
       TTimer(FIdleTimer).Enabled := True;
     end;
 
-    LIdle.Sort(TComparer<TSCModulePackage>.Construct(
-      function(const A, B: TSCModulePackage): Integer
+    LIdle.Sort(TComparer<TModulePackage>.Construct(
+      function(const A, B: TModulePackage): Integer
       begin
         Result := -CompareValue(A.LastUsed, B.LastUsed);   // 최신 먼저
       end));

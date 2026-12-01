@@ -26,7 +26,7 @@ type
   /// <summary>
   ///   그리드 셀 크기 스타일.
   /// </summary>
-  TSCGridSizeStyle = (
+  TGridSizeStyle = (
     gssAbsolute,
     gssPercent,
     gssAuto
@@ -35,12 +35,12 @@ type
   /// <summary>
   ///   그리드 열/행 정의 아이템.
   /// </summary>
-  TSCGridBand = class(TCollectionItem)
+  TGridBand = class(TCollectionItem)
   private
-    FSizeStyle: TSCGridSizeStyle;
+    FSizeStyle: TGridSizeStyle;
     FValue: Double;
 
-    procedure SetSizeStyle(AValue: TSCGridSizeStyle);
+    procedure SetSizeStyle(AValue: TGridSizeStyle);
     procedure SetValue(AValue: Double);
   public
     constructor Create(ACollection: TCollection); override;
@@ -53,27 +53,27 @@ type
     ///   <para>섞어 쓸 수 있다: 절대 밴드가 먼저 자리를 가져가고, 남은 길이를 비율 밴드가
     ///   나누고, 그 나머지를 auto 가 균등하게 갖는다.</para>
     /// </remarks>
-    property SizeStyle: TSCGridSizeStyle read FSizeStyle write SetSizeStyle default gssPercent;
+    property SizeStyle: TGridSizeStyle read FSizeStyle write SetSizeStyle default gssPercent;
     /// <summary>크기 값. gssAbsolute: 픽셀(96DPI 논리), gssPercent: 백분율(0-100), gssAuto: 무시.</summary>
     property Value: Double read FValue write SetValue;
   end;
 
-  TSCGridPanel = class;
+  TGridPanel = class;
 
   /// <summary>
   ///   그리드 열/행 컬렉션.
   /// </summary>
-  TSCGridBands = class(TSCOwnedCollection)
+  TGridBands = class(TSCOwnedCollection)
   private
-    function GetItem(AIndex: Integer): TSCGridBand;
-    procedure SetItem(AIndex: Integer; AValue: TSCGridBand);
+    function GetItem(AIndex: Integer): TGridBand;
+    procedure SetItem(AIndex: Integer; AValue: TGridBand);
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
     constructor Create(AOwner: TPersistent);
 
     /// <summary>컬렉션에 새 밴드를 추가합니다(기본 <c>gssPercent</c>).</summary>
-    function Add: TSCGridBand; overload;
+    function Add: TGridBand; overload;
     /// <summary>
     ///   크기까지 지정해 새 밴드를 추가합니다 — 코드로 레이아웃을 조립할 때 한 줄로 끝난다.
     /// </summary>
@@ -81,7 +81,7 @@ type
     ///   <c>gssPercent</c>=백분율(0~100), <c>gssAuto</c>=무시.</param>
     /// <param name="ASizeStyle">크기 스타일(기본 <c>gssPercent</c>).</param>
     /// <returns>추가된 밴드.</returns>
-    function Add(AValue: Double; ASizeStyle: TSCGridSizeStyle = gssPercent): TSCGridBand; overload;
+    function Add(AValue: Double; ASizeStyle: TGridSizeStyle = gssPercent): TGridBand; overload;
     /// <summary>
     ///   밴드를 한 번에 다시 정의합니다 — 기존 밴드를 <b>모두 지우고</b> 주어진 값으로 채운다.
     /// </summary>
@@ -90,9 +90,9 @@ type
     /// <remarks>
     ///   주의: <c>BeginUpdate</c>/<c>EndUpdate</c> 로 감싸므로 밴드마다 재배치가 일어나지 않는다.
     /// </remarks>
-    procedure SetBands(const AValues: array of Double; ASizeStyle: TSCGridSizeStyle = gssPercent);
+    procedure SetBands(const AValues: array of Double; ASizeStyle: TGridSizeStyle = gssPercent);
     /// <summary>인덱스로 밴드에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCGridBand read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TGridBand read GetItem write SetItem; default;
   end;
 
   /// <summary>
@@ -102,9 +102,9 @@ type
   ///   <c>Col</c>/<c>Row</c> 가 −1 이면 "빈 칸에 알아서" 라는 뜻이고, 0 이상이면 그 칸에
   ///   고정한다. 병합(span)은 두 경우 모두 적용된다.
   ///   <para>주의: 코드에서 값을 주고받는 <b>가벼운 판</b>이다. 저장되는 실체는
-  ///   <see cref="TSCGridPlacementItem"/> 이고, 이 레코드는 그것을 읽고 쓰는 통로다.</para>
+  ///   <see cref="TGridPlacementItem"/> 이고, 이 레코드는 그것을 읽고 쓰는 통로다.</para>
   /// </remarks>
-  TSCGridPlacement = record
+  TGridPlacement = record
     /// <summary>대상 자식.</summary>
     Control: TControl;
     /// <summary>고정할 열. −1 이면 자동.</summary>
@@ -122,7 +122,7 @@ type
   ///   주의: <c>gcaFill</c> 이 아니면 컨트롤은 <b>자기 크기를 지킨다</b> — 칸을 채우지 않으므로
   ///   같은 칸의 <c>Caption</c> 이 함께 보인다. 합친 제목 칸 오른쪽에 단추를 얹는 식이다.
   /// </remarks>
-  TSCGridContentAlign = (
+  TGridContentAlign = (
     /// <summary>칸을 꽉 채운다(기본) — 폭도 높이도 칸을 따라간다.</summary>
     gcaFill,
     /// <summary>폭만 칸을 채우고 <b>높이는 자기 것</b>을 지킨다. 세로는 가운데.</summary>
@@ -136,7 +136,7 @@ type
   );
 
   /// <summary>칸이 글자를 어떻게 다루는지.</summary>
-  TSCGridCellKind = (
+  TGridCellKind = (
     /// <summary>보통 글자 — <c>Alignment</c> 대로 그린다.</summary>
     gckText,
     /// <summary>수치 + 단위 — 수치를 오른쪽 정렬하고 단위를 그 뒤에 붙인다.</summary>
@@ -153,16 +153,16 @@ type
   ///   같은 폼의 컨트롤로 되살린다. 런타임에 코드로 만든(이름 없는) 자식은
   ///   <see cref="Control"/> 에 직접 대입하면 된다 — 저장 대상이 아니므로 이름이 필요 없다.
   /// </remarks>
-  TSCGridPlacementItem = class(TCollectionItem)
+  TGridPlacementItem = class(TCollectionItem)
   private
     FAlignment: TAlignment;
     FBackColor: TColor;
     FCaption: string;
-    FCellKind: TSCGridCellKind;
+    FCellKind: TGridCellKind;
     FCol: Integer;
     FColSpan: Integer;
     FControl: TControl;
-    FControlAlign: TSCGridContentAlign;
+    FControlAlign: TGridContentAlign;
     FControlName: string;
     FFontName: string;
     FFontSize: Integer;
@@ -175,8 +175,8 @@ type
     procedure SetAlignment(AValue: TAlignment);
     procedure SetBackColor(AValue: TColor);
     procedure SetCaption(const AValue: string);
-    procedure SetCellKind(AValue: TSCGridCellKind);
-    procedure SetControlAlign(AValue: TSCGridContentAlign);
+    procedure SetCellKind(AValue: TGridCellKind);
+    procedure SetControlAlign(AValue: TGridContentAlign);
     procedure SetUnits(const AValue: string);
     procedure SetFontName(const AValue: string);
     procedure SetFontSize(AValue: Integer);
@@ -221,7 +221,7 @@ type
     ///   주의: <c>gckValue</c> 는 <see cref="Alignment"/> 를 <b>무시</b>합니다. 수치는 언제나
     ///   오른쪽 정렬이고 단위가 그 뒤에 붙습니다 — 그러려고 있는 종류입니다.
     /// </remarks>
-    property CellKind: TSCGridCellKind read FCellKind write SetCellKind default gckText;
+    property CellKind: TGridCellKind read FCellKind write SetCellKind default gckText;
     /// <summary>
     ///   <c>gckValue</c> 일 때 수치 뒤에 붙일 단위(<c>mg/dL</c>·<c>%</c>·<c>원</c> 등).
     /// </summary>
@@ -261,7 +261,7 @@ type
     ///   합친 제목 칸 위에 글자를 두고 오른쪽에 단추를 얹는 것이 그 쓰임입니다.
     ///   <para>주의: <c>gcaFill</c> 일 때는 글자를 그리지 않습니다 — 어차피 컨트롤이 덮습니다.</para>
     /// </remarks>
-    property ControlAlign: TSCGridContentAlign read FControlAlign write SetControlAlign default gcaFill;
+    property ControlAlign: TGridContentAlign read FControlAlign write SetControlAlign default gcaFill;
     /// <summary>고정할 열(0 기준). −1 이면 빈 칸으로 흘려보냅니다.</summary>
     property Col: Integer read FCol write SetCol default -1;
     /// <summary>고정할 행(0 기준). −1 이면 빈 칸으로 흘려보냅니다.</summary>
@@ -273,10 +273,10 @@ type
   end;
 
   /// <summary>셀 배치 항목의 컬렉션.</summary>
-  TSCGridPlacements = class(TSCOwnedCollection)
+  TGridPlacements = class(TSCOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCGridPlacementItem;
-    procedure SetItem(AIndex: Integer; AValue: TSCGridPlacementItem);
+    function  GetItem(AIndex: Integer): TGridPlacementItem;
+    procedure SetItem(AIndex: Integer; AValue: TGridPlacementItem);
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
@@ -285,7 +285,7 @@ type
     constructor Create(AOwner: TPersistent);
 
     /// <summary>빈 배치 항목을 추가합니다.</summary>
-    function  Add: TSCGridPlacementItem; overload;
+    function  Add: TGridPlacementItem; overload;
     /// <summary>자식과 칸을 한 번에 지정해 추가합니다.</summary>
     /// <param name="AControl">배치할 자식.</param>
     /// <param name="ACol">열(0 기준).</param>
@@ -294,13 +294,13 @@ type
     /// <param name="ARowSpan">세로 병합 칸 수.</param>
     /// <returns>추가된 항목.</returns>
     function  Add(AControl: TControl; ACol, ARow: Integer;
-      AColSpan: Integer = 1; ARowSpan: Integer = 1): TSCGridPlacementItem; overload;
+      AColSpan: Integer = 1; ARowSpan: Integer = 1): TGridPlacementItem; overload;
     /// <summary>글자 칸을 한 줄로 추가합니다(컨트롤 없이 라벨로 쓰는 칸).</summary>
     /// <param name="ACol">열(0 기준).</param>
     /// <param name="ARow">행(0 기준).</param>
     /// <param name="ACaption">칸에 그릴 글자.</param>
     /// <returns>추가된 항목 — 이어서 색·글꼴을 손볼 수 있습니다.</returns>
-    function  AddText(ACol, ARow: Integer; const ACaption: string): TSCGridPlacementItem;
+    function  AddText(ACol, ARow: Integer; const ACaption: string): TGridPlacementItem;
     /// <summary>
     ///   <b>수치 + 단위</b> 칸을 한 줄로 추가합니다 — 수치는 오른쪽 정렬, 단위는 그 뒤.
     /// </summary>
@@ -309,7 +309,7 @@ type
     /// <param name="AValue">수치 글자(예: '104', '1,250').</param>
     /// <param name="AUnits">단위(예: 'mg/dL', '%', '원').</param>
     /// <returns>추가된 항목.</returns>
-    function  AddValue(ACol, ARow: Integer; const AValue, AUnits: string): TSCGridPlacementItem;
+    function  AddValue(ACol, ARow: Integer; const AValue, AUnits: string): TGridPlacementItem;
     /// <summary>
     ///   그 칸의 <b>글자 항목</b>을 찾습니다(컨트롤이 없는 항목). 없으면 nil.
     /// </summary>
@@ -322,18 +322,18 @@ type
     /// <param name="ACol">열(0 기준).</param>
     /// <param name="ARow">행(0 기준).</param>
     /// <returns>배치 항목 또는 nil.</returns>
-    function  FindByCell(ACol, ARow: Integer): TSCGridPlacementItem;
+    function  FindByCell(ACol, ARow: Integer): TGridPlacementItem;
     /// <summary>그 자식의 배치 항목을 찾습니다. 없으면 nil.</summary>
     /// <param name="AControl">찾을 자식.</param>
     /// <returns>배치 항목 또는 nil.</returns>
-    function  FindByControl(AControl: TControl): TSCGridPlacementItem;
+    function  FindByControl(AControl: TControl): TGridPlacementItem;
     /// <summary>이름으로 배치 항목을 찾습니다(대소문자 무시). 없으면 nil.</summary>
     /// <param name="AName">자식의 <c>Name</c>.</param>
     /// <returns>배치 항목 또는 nil.</returns>
-    function  FindByName(const AName: string): TSCGridPlacementItem;
+    function  FindByName(const AName: string): TGridPlacementItem;
 
     /// <summary>인덱스로 항목에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCGridPlacementItem read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TGridPlacementItem read GetItem write SetItem; default;
   end;
 
   /// <summary>
@@ -341,15 +341,15 @@ type
   ///   하나로 지정합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCGridPanel = class(TSCCustomContainer)
+  TGridPanel = class(TCustomContainer)
   private
     FCellPadding: Integer;
-    FColumnCollection: TSCGridBands;
-    FControlCollection: TSCGridPlacements;
+    FColumnCollection: TGridBands;
+    FControlCollection: TGridPlacements;
     FFlatCellControls: Boolean;
     FGridLineColor: TColor;
     FGridLines: Boolean;
-    FRowCollection: TSCGridBands;
+    FRowCollection: TGridBands;
     FUnitWidth: Integer;
 
     { 마지막 배치에서 각 칸이 <b>어느 덩어리</b>에 속했는지 — 병합 안쪽 선을 지우는 데 쓴다.
@@ -368,15 +368,15 @@ type
     function  DesignCellAt(AX, AY: Integer; out ACol, ARow: Integer): Boolean;
 
     procedure SetCellPadding(AValue: Integer);
-    procedure SetColumnCollection(AValue: TSCGridBands);
+    procedure SetColumnCollection(AValue: TGridBands);
     procedure SetFlatCellControls(AValue: Boolean);
-    procedure SetControlCollection(AValue: TSCGridPlacements);
+    procedure SetControlCollection(AValue: TGridPlacements);
     procedure SetGridLineColor(AValue: TColor);
     procedure SetGridLines(AValue: Boolean);
     procedure SetUnitWidth(AValue: Integer);
     /// <summary>자식의 배치 정보를 컬렉션에 반영한다(없으면 항목을 만든다).</summary>
-    procedure SetPlacement(const AValue: TSCGridPlacement);
-    procedure SetRowCollection(AValue: TSCGridBands);
+    procedure SetPlacement(const AValue: TGridPlacement);
+    procedure SetRowCollection(AValue: TGridBands);
     /// <summary>자식이 붙거나 떨어질 때 VCL 이 보내는 통지.</summary>
     procedure CMControlChange(var AMsg: TCMControlChange); message CM_CONTROLCHANGE;
     function  IsControlCollectionStored: Boolean;
@@ -385,10 +385,10 @@ type
     function  DesignItemAt(AX, AY: Integer): TPersistent; override;
     /// <summary>디자인 중 글 칸을 끌어 놓은 칸으로 옮긴다(그 칸의 배치와 자리를 바꾼다).</summary>
     procedure DesignDropItem(AItem: TPersistent; AX, AY: Integer); override;
-    { 주의: private 이었던 것을 protected 로 올린다 — 파생(TSCLayoutPanel)이 <b>같은</b> 배치
+    { 주의: private 이었던 것을 protected 로 올린다 — 파생(TLayoutPanel)이 <b>같은</b> 배치
       규칙으로 칸 좌표를 구해야 한다. 규칙을 두 벌 두면 한쪽만 고쳐지는 날이 온다. }
-    function  CalcBandSizes(ABands: TSCGridBands; ATotal: Integer): TArray<Integer>;
-    function  PlacementOf(AControl: TControl): TSCGridPlacement;
+    function  CalcBandSizes(ABands: TGridBands; ATotal: Integer): TArray<Integer>;
+    function  PlacementOf(AControl: TControl): TGridPlacement;
     procedure AlignControls(AControl: TControl; var ARect: TRect); override;
     /// <summary>자식이 붙고 떨어질 때 — 디자인타임에서는 배치 항목을 함께 만들고 지운다.</summary>
     /// <remarks>
@@ -406,7 +406,7 @@ type
     procedure Loaded; override;
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
     /// <summary>배경·칸 글자·칸 경계선을 한 번의 D2D 세션에서 그린다.</summary>
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>
     ///   그 자식이 앉은 <b>칸의 바탕색</b>을 돌려준다 — 칸마다 색이 다르기 때문이다.
     /// </summary>
@@ -424,7 +424,7 @@ type
     procedure PaintCaptions;
     /// <summary>그 항목의 글꼴을 캔버스에 건다(비어 있는 값은 패널 <c>Font</c> 로 채운다).</summary>
     /// <param name="AItem">글꼴을 가져올 항목.</param>
-    procedure ApplyItemFont(AItem: TSCGridPlacementItem);
+    procedure ApplyItemFont(AItem: TGridPlacementItem);
     /// <summary>열마다 <b>가장 긴 단위</b>의 폭을 잰다 — 수치 오른쪽에 비워 둘 자리.</summary>
     /// <returns>열 인덱스별 단위 폭(px). 단위가 없는 열은 0.</returns>
     function  MeasureUnitGutters: TArray<Integer>;
@@ -492,7 +492,7 @@ type
     ///   Grid.SetLabel(0, 1, '합계').FontStyle := [fsBold];
     ///   </code>
     /// </example>
-    function  SetLabel(ACol, ARow: Integer; const AText: string): TSCGridPlacementItem; overload;
+    function  SetLabel(ACol, ARow: Integer; const AText: string): TGridPlacementItem; overload;
     /// <summary>
     ///   서식으로 칸 글자를 넣거나 바꿉니다 — <c>Format(AFormat, AArgs)</c> 결과를 씁니다.
     /// </summary>
@@ -503,7 +503,7 @@ type
     /// <returns>그 칸의 배치 항목.</returns>
     /// <exception cref="EConvertError">서식과 인자가 맞지 않으면 발생합니다.</exception>
     function  SetLabel(ACol, ARow: Integer; const AFormat: string;
-      const AArgs: array of const): TSCGridPlacementItem; overload;
+      const AArgs: array of const): TGridPlacementItem; overload;
     /// <summary>
     ///   그 칸을 <b>수치 + 단위</b> 칸으로 넣거나 바꿉니다 — <c>SetLabel</c> 의 수치 판.
     /// </summary>
@@ -516,7 +516,7 @@ type
     /// <param name="AValue">수치 글자.</param>
     /// <param name="AUnits">단위.</param>
     /// <returns>그 칸의 배치 항목.</returns>
-    function  SetValue(ACol, ARow: Integer; const AValue, AUnits: string): TSCGridPlacementItem;
+    function  SetValue(ACol, ARow: Integer; const AValue, AUnits: string): TGridPlacementItem;
     /// <summary>모든 셀 배치 지정을 지웁니다 — 자식이 다시 한 칸씩 순서대로 흐릅니다.</summary>
     procedure ClearPlacements;
     /// <summary>
@@ -564,9 +564,9 @@ type
     property OnMouseUp;
     property OnResize;
     /// <summary>열 정의 컬렉션. gssPercent/gssAbsolute/gssAuto 조합으로 열 너비를 결정합니다.</summary>
-    property ColumnCollection: TSCGridBands read FColumnCollection write SetColumnCollection;
+    property ColumnCollection: TGridBands read FColumnCollection write SetColumnCollection;
     /// <summary>행 정의 컬렉션. gssPercent/gssAbsolute/gssAuto 조합으로 행 높이를 결정합니다.</summary>
-    property RowCollection: TSCGridBands read FRowCollection write SetRowCollection;
+    property RowCollection: TGridBands read FRowCollection write SetRowCollection;
     /// <summary>
     ///   자식이 어느 칸에 들어갈지 — <b>폼 디자이너에서 편집되고 <c>.dfm</c> 에 저장됩니다</b>.
     /// </summary>
@@ -576,7 +576,7 @@ type
     ///   <para>코드에서는 <see cref="SetCell"/>·<see cref="SetSpan"/> 이 같은 컬렉션을 고칩니다 —
     ///   두 길이 <b>한 저장소</b>를 본다는 것이 요점입니다.</para>
     /// </remarks>
-    property ControlCollection: TSCGridPlacements read FControlCollection write SetControlCollection stored IsControlCollectionStored;
+    property ControlCollection: TGridPlacements read FControlCollection write SetControlCollection stored IsControlCollectionStored;
     /// <summary>칸 경계선을 그릴지(기본 False).</summary>
     /// <remarks>
     ///   주의: <b>병합된 덩어리 안쪽에는 선을 긋지 않습니다</b> — 합친 칸이 하나로 보여야
@@ -598,7 +598,7 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: 칸 경계선 안에 컨트롤 테두리가 또 있으면 선이 두 겹으로 보인다. 칸에 들어간
-    ///   <see cref="SCBase.TSCBorderedControl"/> 파생의 <c>Border.Visible</c> 을 끈다.
+    ///   <see cref="SCBase.TBorderedControl"/> 파생의 <c>Border.Visible</c> 을 끈다.
     ///   <para>주의: <b>디자인타임에는 건드리지 않는다</b> — 자식의 프로퍼티를 바꾸면 그 값이
     ///   <c>.dfm</c> 에 저장돼, 나중에 이 옵션을 꺼도 테두리가 돌아오지 않는다.</para>
     /// </remarks>
@@ -623,10 +623,10 @@ uses
   System.Math;
 {$ENDREGION}
 
-{$REGION 'TSCGridBand'}
+{$REGION 'TGridBand'}
 
 
-constructor TSCGridBand.Create(ACollection: TCollection);
+constructor TGridBand.Create(ACollection: TCollection);
 begin
   inherited;
 
@@ -634,7 +634,7 @@ begin
   FValue     := 50.0;
 end;
 
-procedure TSCGridBand.SetSizeStyle(AValue: TSCGridSizeStyle);
+procedure TGridBand.SetSizeStyle(AValue: TGridSizeStyle);
 begin
   if FSizeStyle <> AValue then
   begin
@@ -643,7 +643,7 @@ begin
   end;
 end;
 
-procedure TSCGridBand.SetValue(AValue: Double);
+procedure TGridBand.SetValue(AValue: Double);
 begin
   if AValue < 0 then
   begin
@@ -659,29 +659,29 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCGridBands'}
+{$REGION 'TGridBands'}
 
-constructor TSCGridBands.Create(AOwner: TPersistent);
+constructor TGridBands.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCGridBand);
+  inherited Create(AOwner, TGridBand);
 end;
 
-procedure TSCGridBands.Update(AItem: TCollectionItem);
+procedure TGridBands.Update(AItem: TCollectionItem);
 begin
   inherited;
 
-  if Owner is TSCGridPanel then
+  if Owner is TGridPanel then
   begin
-    (Owner as TSCGridPanel).BandChanged;
+    (Owner as TGridPanel).BandChanged;
   end;
 end;
 
-function TSCGridBands.Add: TSCGridBand;
+function TGridBands.Add: TGridBand;
 begin
-  Result := TSCGridBand(inherited Add);
+  Result := TGridBand(inherited Add);
 end;
 
-function TSCGridBands.Add(AValue: Double; ASizeStyle: TSCGridSizeStyle): TSCGridBand;
+function TGridBands.Add(AValue: Double; ASizeStyle: TGridSizeStyle): TGridBand;
 begin
   Result := Add;
   { 스타일을 먼저 정한다 — Value 세터가 스타일에 따라 값을 클램프하는 경우를 대비. }
@@ -689,7 +689,7 @@ begin
   Result.Value := AValue;
 end;
 
-procedure TSCGridBands.SetBands(const AValues: array of Double; ASizeStyle: TSCGridSizeStyle);
+procedure TGridBands.SetBands(const AValues: array of Double; ASizeStyle: TGridSizeStyle);
 begin
   if Length(AValues) = 0 then
   begin
@@ -709,21 +709,21 @@ begin
   end;
 end;
 
-function TSCGridBands.GetItem(AIndex: Integer): TSCGridBand;
+function TGridBands.GetItem(AIndex: Integer): TGridBand;
 begin
-  Result := TSCGridBand(inherited GetItem(AIndex));
+  Result := TGridBand(inherited GetItem(AIndex));
 end;
 
-procedure TSCGridBands.SetItem(AIndex: Integer; AValue: TSCGridBand);
+procedure TGridBands.SetItem(AIndex: Integer; AValue: TGridBand);
 begin
   inherited SetItem(AIndex, AValue);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCGridPlacementItem'}
+{$REGION 'TGridPlacementItem'}
 
-constructor TSCGridPlacementItem.Create(ACollection: TCollection);
+constructor TGridPlacementItem.Create(ACollection: TCollection);
 begin
   inherited;
 
@@ -736,11 +736,11 @@ begin
   FBackColor := clNone;
 end;
 
-procedure TSCGridPlacementItem.Assign(ASource: TPersistent);
+procedure TGridPlacementItem.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCGridPlacementItem then
+  if ASource is TGridPlacementItem then
   begin
-    var LSrc := TSCGridPlacementItem(ASource);
+    var LSrc := TGridPlacementItem(ASource);
     FControlName := LSrc.FControlName;
     FControl := LSrc.FControl;
     FControlAlign := LSrc.FControlAlign;
@@ -765,7 +765,7 @@ begin
   inherited;
 end;
 
-function TSCGridPlacementItem.GetDisplayName: string;
+function TGridPlacementItem.GetDisplayName: string;
 begin
   { 컨트롤이 없으면 글자가 그 칸의 정체다 — 목록에서 무엇인지 바로 보이게. }
   var LName := FControlName;
@@ -793,7 +793,7 @@ begin
   end;
 end;
 
-procedure TSCGridPlacementItem.SetAlignment(AValue: TAlignment);
+procedure TGridPlacementItem.SetAlignment(AValue: TAlignment);
 begin
   if FAlignment <> AValue then
   begin
@@ -802,7 +802,7 @@ begin
   end;
 end;
 
-procedure TSCGridPlacementItem.SetCaption(const AValue: string);
+procedure TGridPlacementItem.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -811,7 +811,7 @@ begin
   end;
 end;
 
-procedure TSCGridPlacementItem.SetCellKind(AValue: TSCGridCellKind);
+procedure TGridPlacementItem.SetCellKind(AValue: TGridCellKind);
 begin
   if FCellKind <> AValue then
   begin
@@ -820,7 +820,7 @@ begin
   end;
 end;
 
-procedure TSCGridPlacementItem.SetControlAlign(AValue: TSCGridContentAlign);
+procedure TGridPlacementItem.SetControlAlign(AValue: TGridContentAlign);
 begin
   if FControlAlign <> AValue then
   begin
@@ -829,7 +829,7 @@ begin
   end;
 end;
 
-procedure TSCGridPlacementItem.SetUnits(const AValue: string);
+procedure TGridPlacementItem.SetUnits(const AValue: string);
 begin
   if FUnits <> AValue then
   begin
@@ -838,7 +838,7 @@ begin
   end;
 end;
 
-procedure TSCGridPlacementItem.SetBackColor(AValue: TColor);
+procedure TGridPlacementItem.SetBackColor(AValue: TColor);
 begin
   if FBackColor <> AValue then
   begin
@@ -847,7 +847,7 @@ begin
   end;
 end;
 
-procedure TSCGridPlacementItem.SetFontName(const AValue: string);
+procedure TGridPlacementItem.SetFontName(const AValue: string);
 begin
   if FFontName <> AValue then
   begin
@@ -856,7 +856,7 @@ begin
   end;
 end;
 
-procedure TSCGridPlacementItem.SetFontSize(AValue: Integer);
+procedure TGridPlacementItem.SetFontSize(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -870,7 +870,7 @@ begin
   end;
 end;
 
-procedure TSCGridPlacementItem.SetFontStyle(AValue: TFontStyles);
+procedure TGridPlacementItem.SetFontStyle(AValue: TFontStyles);
 begin
   if FFontStyle <> AValue then
   begin
@@ -879,7 +879,7 @@ begin
   end;
 end;
 
-procedure TSCGridPlacementItem.SetTextColor(AValue: TColor);
+procedure TGridPlacementItem.SetTextColor(AValue: TColor);
 begin
   if FTextColor <> AValue then
   begin
@@ -888,7 +888,7 @@ begin
   end;
 end;
 
-procedure TSCGridPlacementItem.SetCol(AValue: Integer);
+procedure TGridPlacementItem.SetCol(AValue: Integer);
 begin
   if FCol <> AValue then
   begin
@@ -897,7 +897,7 @@ begin
   end;
 end;
 
-procedure TSCGridPlacementItem.SetColSpan(AValue: Integer);
+procedure TGridPlacementItem.SetColSpan(AValue: Integer);
 begin
   if AValue < 1 then
   begin
@@ -911,7 +911,7 @@ begin
   end;
 end;
 
-procedure TSCGridPlacementItem.SetControl(AValue: TControl);
+procedure TGridPlacementItem.SetControl(AValue: TControl);
 begin
   if FControl = AValue then
   begin
@@ -941,7 +941,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCGridPlacementItem.SetControlName(const AValue: string);
+procedure TGridPlacementItem.SetControlName(const AValue: string);
 begin
   if FControlName = AValue then
   begin
@@ -955,7 +955,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCGridPlacementItem.SetRow(AValue: Integer);
+procedure TGridPlacementItem.SetRow(AValue: Integer);
 begin
   if FRow <> AValue then
   begin
@@ -964,7 +964,7 @@ begin
   end;
 end;
 
-procedure TSCGridPlacementItem.SetRowSpan(AValue: Integer);
+procedure TGridPlacementItem.SetRowSpan(AValue: Integer);
 begin
   if AValue < 1 then
   begin
@@ -980,20 +980,20 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCGridPlacements'}
+{$REGION 'TGridPlacements'}
 
-constructor TSCGridPlacements.Create(AOwner: TPersistent);
+constructor TGridPlacements.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCGridPlacementItem);
+  inherited Create(AOwner, TGridPlacementItem);
 end;
 
-function TSCGridPlacements.Add: TSCGridPlacementItem;
+function TGridPlacements.Add: TGridPlacementItem;
 begin
-  Result := TSCGridPlacementItem(inherited Add);
+  Result := TGridPlacementItem(inherited Add);
 end;
 
-function TSCGridPlacements.Add(AControl: TControl; ACol, ARow: Integer;
-  AColSpan, ARowSpan: Integer): TSCGridPlacementItem;
+function TGridPlacements.Add(AControl: TControl; ACol, ARow: Integer;
+  AColSpan, ARowSpan: Integer): TGridPlacementItem;
 begin
   Result := Add;
   Result.Control := AControl;
@@ -1003,15 +1003,15 @@ begin
   Result.RowSpan := ARowSpan;
 end;
 
-function TSCGridPlacements.AddText(ACol, ARow: Integer;
-  const ACaption: string): TSCGridPlacementItem;
+function TGridPlacements.AddText(ACol, ARow: Integer;
+  const ACaption: string): TGridPlacementItem;
 begin
   Result := Add(nil, ACol, ARow);
   Result.Caption := ACaption;
 end;
 
-function TSCGridPlacements.AddValue(ACol, ARow: Integer;
-  const AValue, AUnits: string): TSCGridPlacementItem;
+function TGridPlacements.AddValue(ACol, ARow: Integer;
+  const AValue, AUnits: string): TGridPlacementItem;
 begin
   Result := Add(nil, ACol, ARow);
   Result.Caption := AValue;
@@ -1019,7 +1019,7 @@ begin
   Result.CellKind := gckValue;
 end;
 
-function TSCGridPlacements.FindByCell(ACol, ARow: Integer): TSCGridPlacementItem;
+function TGridPlacements.FindByCell(ACol, ARow: Integer): TGridPlacementItem;
 begin
   for var I := 0 to Count - 1 do
   begin
@@ -1033,7 +1033,7 @@ begin
   Result := nil;
 end;
 
-function TSCGridPlacements.FindByControl(AControl: TControl): TSCGridPlacementItem;
+function TGridPlacements.FindByControl(AControl: TControl): TGridPlacementItem;
 begin
   Result := nil;
   if AControl = nil then
@@ -1056,7 +1056,7 @@ begin
   end;
 end;
 
-function TSCGridPlacements.FindByName(const AName: string): TSCGridPlacementItem;
+function TGridPlacements.FindByName(const AName: string): TGridPlacementItem;
 begin
   Result := nil;
   if AName = '' then
@@ -1073,42 +1073,42 @@ begin
   end;
 end;
 
-function TSCGridPlacements.GetItem(AIndex: Integer): TSCGridPlacementItem;
+function TGridPlacements.GetItem(AIndex: Integer): TGridPlacementItem;
 begin
-  Result := TSCGridPlacementItem(inherited Items[AIndex]);
+  Result := TGridPlacementItem(inherited Items[AIndex]);
 end;
 
-procedure TSCGridPlacements.SetItem(AIndex: Integer; AValue: TSCGridPlacementItem);
+procedure TGridPlacements.SetItem(AIndex: Integer; AValue: TGridPlacementItem);
 begin
   inherited SetItem(AIndex, AValue);
 end;
 
-procedure TSCGridPlacements.Update(AItem: TCollectionItem);
+procedure TGridPlacements.Update(AItem: TCollectionItem);
 begin
   inherited;
 
-  if Owner is TSCGridPanel then
+  if Owner is TGridPanel then
   begin
-    TSCGridPanel(Owner).BandChanged;
+    TGridPanel(Owner).BandChanged;
   end;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCGridPanel'}
+{$REGION 'TGridPanel'}
 
-function TSCGridPanel.IsControlCollectionStored: Boolean;
+function TGridPanel.IsControlCollectionStored: Boolean;
 begin
   Result := ControlCollection.Count > 0;
 end;
 
-constructor TSCGridPanel.Create(AOwner: TComponent);
+constructor TGridPanel.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FColumnCollection  := TSCGridBands.Create(Self);
-  FControlCollection := TSCGridPlacements.Create(Self);
-  FRowCollection     := TSCGridBands.Create(Self);
+  FColumnCollection  := TGridBands.Create(Self);
+  FControlCollection := TGridPlacements.Create(Self);
+  FRowCollection     := TGridBands.Create(Self);
   FGridLineColor     := clNone;
   FCellPadding       := 3;
   FFlatCellControls  := True;
@@ -1124,7 +1124,7 @@ begin
   Height := 105;
 end;
 
-destructor TSCGridPanel.Destroy;
+destructor TGridPanel.Destroy;
 begin
   FreeAndNil(FDesignPlaced);
   FreeAndNil(FControlCollection);
@@ -1133,13 +1133,13 @@ begin
   inherited;
 end;
 
-procedure TSCGridPanel.BandChanged;
+procedure TGridPanel.BandChanged;
 begin
   Realign;
   Invalidate;
 end;
 
-function TSCGridPanel.CalcBandSizes(ABands: TSCGridBands; ATotal: Integer): TArray<Integer>;
+function TGridPanel.CalcBandSizes(ABands: TGridBands; ATotal: Integer): TArray<Integer>;
 var
   LN: Integer;
   LFixed: Integer;
@@ -1247,10 +1247,10 @@ begin
   end;
 end;
 
-function TSCGridPanel.PlacementOf(AControl: TControl): TSCGridPlacement;
+function TGridPanel.PlacementOf(AControl: TControl): TGridPlacement;
 begin
   { 지정이 없으면 한 칸짜리로 순서대로 흘러 들어간다. }
-  Result := Default(TSCGridPlacement);
+  Result := Default(TGridPlacement);
   Result.Control := AControl;
   Result.Col := -1;
   Result.Row := -1;
@@ -1269,7 +1269,7 @@ begin
   Result.RowSpan := LItem.RowSpan;
 end;
 
-procedure TSCGridPanel.SetPlacement(const AValue: TSCGridPlacement);
+procedure TGridPanel.SetPlacement(const AValue: TGridPlacement);
 begin
   if AValue.Control = nil then
   begin
@@ -1290,12 +1290,12 @@ begin
   LItem.RowSpan := AValue.RowSpan;
 end;
 
-procedure TSCGridPanel.SetControlCollection(AValue: TSCGridPlacements);
+procedure TGridPanel.SetControlCollection(AValue: TGridPlacements);
 begin
   FControlCollection.Assign(AValue);
 end;
 
-procedure TSCGridPanel.SetCellPadding(AValue: Integer);
+procedure TGridPanel.SetCellPadding(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1309,7 +1309,7 @@ begin
   end;
 end;
 
-procedure TSCGridPanel.SetFlatCellControls(AValue: Boolean);
+procedure TGridPanel.SetFlatCellControls(AValue: Boolean);
 begin
   if FFlatCellControls <> AValue then
   begin
@@ -1318,7 +1318,7 @@ begin
   end;
 end;
 
-procedure TSCGridPanel.SetGridLineColor(AValue: TColor);
+procedure TGridPanel.SetGridLineColor(AValue: TColor);
 begin
   if FGridLineColor <> AValue then
   begin
@@ -1327,7 +1327,7 @@ begin
   end;
 end;
 
-procedure TSCGridPanel.SetGridLines(AValue: Boolean);
+procedure TGridPanel.SetGridLines(AValue: Boolean);
 begin
   if FGridLines <> AValue then
   begin
@@ -1336,7 +1336,7 @@ begin
   end;
 end;
 
-procedure TSCGridPanel.SetUnitWidth(AValue: Integer);
+procedure TGridPanel.SetUnitWidth(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1350,14 +1350,14 @@ begin
   end;
 end;
 
-procedure TSCGridPanel.CMControlChange(var AMsg: TCMControlChange);
+procedure TGridPanel.CMControlChange(var AMsg: TCMControlChange);
 begin
   inherited;
 
   ChangeChild(AMsg.Control, AMsg.Inserting);
 end;
 
-procedure TSCGridPanel.ChangeChild(AControl: TControl; AInserting: Boolean);
+procedure TGridPanel.ChangeChild(AControl: TControl; AInserting: Boolean);
 begin
   if not (csDesigning in ComponentState) or (csDestroying in ComponentState) then
   begin
@@ -1381,7 +1381,7 @@ begin
   end;
 end;
 
-procedure TSCGridPanel.Loaded;
+procedure TGridPanel.Loaded;
 begin
   inherited;
 
@@ -1389,7 +1389,7 @@ begin
   BandChanged;
 end;
 
-procedure TSCGridPanel.CreateWnd;
+procedure TGridPanel.CreateWnd;
 begin
   inherited;
 
@@ -1398,7 +1398,7 @@ begin
   Realign;
 end;
 
-procedure TSCGridPanel.ResolvePlacements;
+procedure TGridPanel.ResolvePlacements;
 begin
   for var I := 0 to FControlCollection.Count - 1 do
   begin
@@ -1421,7 +1421,7 @@ begin
   end;
 end;
 
-procedure TSCGridPanel.SetSpan(AControl: TControl; AColSpan, ARowSpan: Integer);
+procedure TGridPanel.SetSpan(AControl: TControl; AColSpan, ARowSpan: Integer);
 begin
   if AControl = nil then
   begin
@@ -1434,7 +1434,7 @@ begin
   SetPlacement(LPlace);
 end;
 
-function TSCGridPanel.SetLabel(ACol, ARow: Integer; const AText: string): TSCGridPlacementItem;
+function TGridPanel.SetLabel(ACol, ARow: Integer; const AText: string): TGridPlacementItem;
 begin
   Result := FControlCollection.FindByCell(ACol, ARow);
   if Assigned(Result) then
@@ -1446,13 +1446,13 @@ begin
   Result := FControlCollection.AddText(ACol, ARow, AText);
 end;
 
-function TSCGridPanel.SetLabel(ACol, ARow: Integer; const AFormat: string;
-  const AArgs: array of const): TSCGridPlacementItem;
+function TGridPanel.SetLabel(ACol, ARow: Integer; const AFormat: string;
+  const AArgs: array of const): TGridPlacementItem;
 begin
   Result := SetLabel(ACol, ARow, Format(AFormat, AArgs));
 end;
 
-function TSCGridPanel.SetValue(ACol, ARow: Integer; const AValue, AUnits: string): TSCGridPlacementItem;
+function TGridPanel.SetValue(ACol, ARow: Integer; const AValue, AUnits: string): TGridPlacementItem;
 begin
   Result := FControlCollection.FindByCell(ACol, ARow);
   if not Assigned(Result) then
@@ -1467,7 +1467,7 @@ begin
   Result.Units := AUnits;
 end;
 
-procedure TSCGridPanel.SetCell(AControl: TControl; ACol, ARow: Integer;
+procedure TGridPanel.SetCell(AControl: TControl; ACol, ARow: Integer;
   AColSpan, ARowSpan: Integer);
 begin
   if AControl = nil then
@@ -1483,7 +1483,7 @@ begin
   SetPlacement(LPlace);
 end;
 
-procedure TSCGridPanel.ClearPlacements;
+procedure TGridPanel.ClearPlacements;
 begin
   if FControlCollection.Count = 0 then
   begin
@@ -1494,7 +1494,7 @@ begin
   BandChanged;
 end;
 
-procedure TSCGridPanel.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TGridPanel.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -1516,7 +1516,7 @@ begin
   end;
 end;
 
-procedure TSCGridPanel.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TGridPanel.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 주의: <b><c>inherited</c> 를 부르면 안 된다</b> — 베이스의 <c>Paint</c> 는
     <c>BeginD2DPaint</c> 로 열고 <b><c>EndDraw</c> 로 닫는다</b>. 그 뒤에 그린 것은
@@ -1531,7 +1531,7 @@ begin
   PaintGridLines;
 end;
 
-procedure TSCGridPanel.PaintGridLines;
+procedure TGridPanel.PaintGridLines;
 begin
   if not FGridLines then
   begin
@@ -1634,7 +1634,7 @@ begin
   end;
 end;
 
-function TSCGridPanel.PaintedBgColorFor(AChild: TControl): TColor;
+function TGridPanel.PaintedBgColorFor(AChild: TControl): TColor;
 begin
   var LItem := FControlCollection.FindByControl(AChild);
   if Assigned(LItem) and (LItem.BackColor <> clNone) then
@@ -1645,7 +1645,7 @@ begin
   Result := inherited PaintedBgColorFor(AChild);
 end;
 
-procedure TSCGridPanel.PaintCellBackgrounds;
+procedure TGridPanel.PaintCellBackgrounds;
 begin
   for var I := 0 to FControlCollection.Count - 1 do
   begin
@@ -1665,7 +1665,7 @@ begin
   end;
 end;
 
-procedure TSCGridPanel.ApplyItemFont(AItem: TSCGridPlacementItem);
+procedure TGridPanel.ApplyItemFont(AItem: TGridPlacementItem);
 begin
   var LName := AItem.FontName;
   if LName = '' then
@@ -1682,7 +1682,7 @@ begin
   D2D.SetFont(LName, LSize, fsBold in AItem.FontStyle, fsItalic in AItem.FontStyle);
 end;
 
-function TSCGridPanel.MeasureUnitGutters: TArray<Integer>;
+function TGridPanel.MeasureUnitGutters: TArray<Integer>;
 begin
   SetLength(Result, FColumnCollection.Count);
   if Length(Result) = 0 then
@@ -1730,7 +1730,7 @@ begin
   end;
 end;
 
-procedure TSCGridPanel.PaintCaptions;
+procedure TGridPanel.PaintCaptions;
 begin
   if FControlCollection.Count = 0 then
   begin
@@ -1830,12 +1830,12 @@ begin
   end;
 end;
 
-function TSCGridPanel.CellRect(ACol, ARow: Integer): TRect;
+function TGridPanel.CellRect(ACol, ARow: Integer): TRect;
 begin
   Result := CellRect(ACol, ARow, 1, 1);
 end;
 
-function TSCGridPanel.CellRect(ACol, ARow, AColSpan, ARowSpan: Integer): TRect;
+function TGridPanel.CellRect(ACol, ARow, AColSpan, ARowSpan: Integer): TRect;
 begin
   Result := TRect.Empty;
 
@@ -1878,7 +1878,7 @@ begin
   Result := Rect(LX, LY, LX + LW, LY + LH);
 end;
 
-procedure TSCGridPanel.AlignControls(AControl: TControl; var ARect: TRect);
+procedure TGridPanel.AlignControls(AControl: TControl; var ARect: TRect);
 var
   LColWidths: TArray<Integer>;
   LRowHeights: TArray<Integer>;
@@ -2106,9 +2106,9 @@ begin
         디자인타임에는 건드리지 않는다 — 자식 프로퍼티를 바꾸면 .dfm 에 저장돼
         나중에 이 옵션을 꺼도 테두리가 돌아오지 않는다. }
       if FFlatCellControls and not (csDesigning in ComponentState) and
-         (LCtrl is TSCBorderedControl) then
+         (LCtrl is TBorderedControl) then
       begin
-        TSCBorderedControl(LCtrl).Border.Visible := False;
+        TBorderedControl(LCtrl).Border.Visible := False;
       end;
     end;
   end;
@@ -2129,7 +2129,7 @@ begin
   Result := -1;
 end;
 
-procedure TSCGridPanel.DesignDropChild(AControl: TControl; const AColX, ARowY: TArray<Integer>);
+procedure TGridPanel.DesignDropChild(AControl: TControl; const AColX, ARowY: TArray<Integer>);
 begin
   if not Assigned(AControl) or (AControl.Parent <> Self) or not Assigned(FDesignPlaced) then
   begin
@@ -2175,7 +2175,7 @@ begin
   SCDesignModified(Self);
 end;
 
-function TSCGridPanel.DesignCellAt(AX, AY: Integer; out ACol, ARow: Integer): Boolean;
+function TGridPanel.DesignCellAt(AX, AY: Integer; out ACol, ARow: Integer): Boolean;
 begin
   ACol := -1;
   ARow := -1;
@@ -2195,7 +2195,7 @@ begin
   Result := False;
 end;
 
-function TSCGridPanel.DesignItemAt(AX, AY: Integer): TPersistent;
+function TGridPanel.DesignItemAt(AX, AY: Integer): TPersistent;
 begin
   Result := nil;
   for var I := 0 to FControlCollection.Count - 1 do
@@ -2213,14 +2213,14 @@ begin
   end;
 end;
 
-procedure TSCGridPanel.DesignDropItem(AItem: TPersistent; AX, AY: Integer);
+procedure TGridPanel.DesignDropItem(AItem: TPersistent; AX, AY: Integer);
 begin
-  if not (AItem is TSCGridPlacementItem) then
+  if not (AItem is TGridPlacementItem) then
   begin
     Exit;
   end;
 
-  var LItem := TSCGridPlacementItem(AItem);
+  var LItem := TGridPlacementItem(AItem);
   var LCol, LRow: Integer;
   if not DesignCellAt(AX, AY, LCol, LRow) or ((LCol = LItem.Col) and (LRow = LItem.Row)) then
   begin
@@ -2245,12 +2245,12 @@ begin
   SCDesignSelect(Self, LItem);
 end;
 
-procedure TSCGridPanel.SetColumnCollection(AValue: TSCGridBands);
+procedure TGridPanel.SetColumnCollection(AValue: TGridBands);
 begin
   FColumnCollection.Assign(AValue);
 end;
 
-procedure TSCGridPanel.SetRowCollection(AValue: TSCGridBands);
+procedure TGridPanel.SetRowCollection(AValue: TGridBands);
 begin
   FRowCollection.Assign(AValue);
 end;

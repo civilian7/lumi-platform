@@ -14,7 +14,7 @@ uses
 
 type
   /// <summary>내장 코어 팔레트 정의 (Key=코어 슬롯명, Value=#RRGGBB).</summary>
-  TSCPaletteDef = record
+  TPaletteDef = record
     Name: string;
     IsDark: Boolean;
     Core: TArray<TPair<string, string>>;

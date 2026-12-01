@@ -93,7 +93,7 @@ type
   end;
 
   /// <summary>요일(주간 트리거용).</summary>
-  TSCWeekDay = (
+  TWeekDay = (
     twdSunday,
     twdMonday,
     twdTuesday,
@@ -104,7 +104,7 @@ type
   );
 
   /// <summary>주간 트리거가 도는 요일의 집합.</summary>
-  TSCWeekDays = set of TSCWeekDay;
+  TWeekDays = set of TWeekDay;
 
   /// <summary>등록된 작업 하나의 요약.</summary>
   TSCTaskInfo = record
@@ -140,7 +140,7 @@ type
     /// <summary><c>ttkWeekly</c>: 몇 주마다. 0 이면 1 로 본다.</summary>
     WeeksInterval: Word;
     /// <summary><c>ttkWeekly</c>: 어느 요일에.</summary>
-    WeekDays: TSCWeekDays;
+    WeekDays: TWeekDays;
     /// <summary><c>ttkMonthly</c>: 며칟날(1~31). 비면 1일.</summary>
     MonthDays: TArray<Word>;
     /// <summary>0 이 아니면 이 간격(분)으로 되풀이한다.</summary>
@@ -155,7 +155,7 @@ type
     /// <summary>매일 지정 시각에 도는 트리거를 만듭니다.</summary>
     class function Daily(const AAt: TDateTime; const AEveryDays: Word = 1): TSCTaskTrigger; static;
     /// <summary>지정 요일마다 도는 트리거를 만듭니다.</summary>
-    class function Weekly(const AAt: TDateTime; const ADays: TSCWeekDays;
+    class function Weekly(const AAt: TDateTime; const ADays: TWeekDays;
       const AEveryWeeks: Word = 1): TSCTaskTrigger; static;
     /// <summary>한 번만 도는 트리거를 만듭니다.</summary>
     class function Once(const AAt: TDateTime): TSCTaskTrigger; static;
@@ -397,10 +397,10 @@ begin
   end;
 end;
 
-function WeekDaysToMask(const ADays: TSCWeekDays): Word;
+function WeekDaysToMask(const ADays: TWeekDays): Word;
 begin
   Result := 0;
-  for var LDay := Low(TSCWeekDay) to High(TSCWeekDay) do
+  for var LDay := Low(TWeekDay) to High(TWeekDay) do
   begin
     if LDay in ADays then
     begin
@@ -456,7 +456,7 @@ begin
   Result.DaysInterval := AEveryDays;
 end;
 
-class function TSCTaskTrigger.Weekly(const AAt: TDateTime; const ADays: TSCWeekDays;
+class function TSCTaskTrigger.Weekly(const AAt: TDateTime; const ADays: TWeekDays;
   const AEveryWeeks: Word): TSCTaskTrigger;
 begin
   Result := Default(TSCTaskTrigger);

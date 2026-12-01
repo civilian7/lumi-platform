@@ -1,6 +1,6 @@
 ﻿/// <summary>
 ///   그룹 제목(캡션) 표시의 <b>단일 출처</b>. 그룹 상자 계열(<c>TSCGroupBox</c>·
-///   <c>TSCRadioGroup</c> 등)이 제목 띠를 같은 규칙으로 그리도록 렌더 로직을 모은다 —
+///   <c>TRadioGroup</c> 등)이 제목 띠를 같은 규칙으로 그리도록 렌더 로직을 모은다 —
 ///   테두리/카드형 헤더, 캡션 사용 여부, 캡션의 위치(왼쪽·가운데·오른쪽).
 ///
 ///   주의: 스크롤바(<c>SCScrollBarRenderer</c>)·체크 글리프(<c>SCGlyphs</c>)·탭 스타일
@@ -23,7 +23,7 @@ uses
 
 type
   /// <summary>그룹 제목 표시 방식.</summary>
-  TSCGroupTitleStyle = (
+  TGroupTitleStyle = (
     /// <summary>전통적 그룹 상자 — 캡션이 상단 테두리 위에 얹혀 선을 끊는다(기존 동작).</summary>
     gtsEmbedded,
     /// <summary>카드형 — 상단에 배경 띠를 깔고 그 위에 캡션을 얹는다. 테두리는 띠 아래 구분선.</summary>
@@ -32,14 +32,14 @@ type
     gtsPlain,
     /// <summary>캡션을 표시하지 않는다. 테두리만 컨트롤 전체를 감싼다.</summary>
     gtsNone,
-    /// <summary>구분선형 — 캡션 옆으로 가는 선 하나(<c>TSCDivider</c> 와 같은 모양). <b>사각 테두리는 그리지 않는다.</b>
+    /// <summary>구분선형 — 캡션 옆으로 가는 선 하나(<c>TDivider</c> 와 같은 모양). <b>사각 테두리는 그리지 않는다.</b>
     ///   입력칸처럼 제 테두리를 가진 자식을 묶을 때 선이 두 겹으로 보이지 않고, 여러 그룹을 세로로 쌓아도
     ///   자식의 열이 그룹을 가로질러 맞는다(그룹박스는 컨테이너 구실만 한다).</summary>
     gtsDivider
   );
 
-  /// <summary><see cref="TSCGroupTitleStyle"/> ↔ 문자열 변환 헬퍼.</summary>
-  TSCGroupTitleStyleHelper = record helper for TSCGroupTitleStyle
+  /// <summary><see cref="TGroupTitleStyle"/> ↔ 문자열 변환 헬퍼.</summary>
+  TGroupTitleStyleHelper = record helper for TGroupTitleStyle
     /// <summary>enum 을 소문자 식별자로 변환한다(예: gtsHeaderBar → 'headerbar').</summary>
     function ToString: string;
   end;
@@ -48,11 +48,11 @@ type
   ///   제목 띠 한 번을 그리는 데 필요한 값 묶음. 색은 <b>이미 해석된</b> 값을 받는다
   ///   (테마·스타일시트 캐스케이드는 소비 컨트롤의 책임).
   /// </summary>
-  TSCGroupTitleParams = record
+  TGroupTitleParams = record
     /// <summary>표시할 캡션. 빈 문자열이면 아무 것도 그리지 않는다.</summary>
     Text: string;
     /// <summary>표시 방식.</summary>
-    Style: TSCGroupTitleStyle;
+    Style: TGroupTitleStyle;
     /// <summary>캡션 가로 정렬(왼쪽/가운데/오른쪽).</summary>
     Alignment: TAlignment;
     /// <summary>캡션 글자색.</summary>
@@ -80,7 +80,7 @@ type
   end;
 
   /// <summary>그룹 제목 띠 렌더러(무상태 — 클래스 메서드만).</summary>
-  TSCGroupTitleRenderer = record
+  TGroupTitleRenderer = record
   public
     /// <summary>
     ///   제목 띠가 차지하는 높이(px). <c>gtsNone</c> 이거나 캡션이 비었으면 0.
@@ -88,16 +88,16 @@ type
     /// <param name="AD2D">글꼴 메트릭 조회용 캔버스. nil 이면 논리 기본값으로 추정한다.</param>
     /// <param name="AParams">제목 파라미터.</param>
     /// <returns>띠 높이(px, 현재 DPI 기준).</returns>
-    class function BandHeight(AD2D: TSCD2DCanvas; const AParams: TSCGroupTitleParams): Integer; static;
+    class function BandHeight(AD2D: TD2DCanvas; const AParams: TGroupTitleParams): Integer; static;
 
     /// <summary>
     ///   사각 테두리가 놓일 자리. <c>gtsEmbedded</c> 는 띠 중앙부터, 나머지는 0 부터 시작한다.
     ///   <c>gtsDivider</c> 는 테두리가 없으므로 <b>빈 사각</b>을 돌려준다.
     /// </summary>
-    /// <remarks>테두리를 <b>서술자(<c>TSCBorder</c>)대로</b> 그리는 컨트롤(<c>TSCGroupBox</c>)은
+    /// <remarks>테두리를 <b>서술자(<c>TBorder</c>)대로</b> 그리는 컨트롤(<c>TSCGroupBox</c>)은
     ///   이 자리만 받아 <c>StyleDrawBorder</c> 로 그린다 — 파선·둥근 모서리가 다른 컨트롤과 같은 규칙이 된다.
     ///   <see cref="PaintFrame"/> 은 이 자리에 1px 실선을 긋는 기본 판이다.</remarks>
-    class function FrameRect(AD2D: TSCD2DCanvas; const ABounds: TRect; const AParams: TSCGroupTitleParams): TRect; static;
+    class function FrameRect(AD2D: TD2DCanvas; const ABounds: TRect; const AParams: TGroupTitleParams): TRect; static;
 
     /// <summary>
     ///   컨트롤 전체 테두리를 그린다. 방식에 따라 시작 y 가 달라진다 —
@@ -107,8 +107,8 @@ type
     /// <param name="ABounds">컨트롤 클라이언트 사각.</param>
     /// <param name="AParams">제목 파라미터.</param>
     /// <param name="ABorderWidth">테두리 두께(px, DPI 스케일 완료).</param>
-    class procedure PaintFrame(AD2D: TSCD2DCanvas; const ABounds: TRect;
-      const AParams: TSCGroupTitleParams; ABorderWidth: Single); static;
+    class procedure PaintFrame(AD2D: TD2DCanvas; const ABounds: TRect;
+      const AParams: TGroupTitleParams; ABorderWidth: Single); static;
 
     /// <summary>
     ///   제목 띠(배경 + 캡션)를 그린다. <see cref="PaintFrame"/> 뒤에 호출해야
@@ -117,8 +117,8 @@ type
     /// <param name="AD2D">렌더 캔버스.</param>
     /// <param name="ABounds">컨트롤 클라이언트 사각.</param>
     /// <param name="AParams">제목 파라미터.</param>
-    class procedure PaintTitle(AD2D: TSCD2DCanvas; const ABounds: TRect;
-      const AParams: TSCGroupTitleParams); static;
+    class procedure PaintTitle(AD2D: TD2DCanvas; const ABounds: TRect;
+      const AParams: TGroupTitleParams); static;
   end;
 
 const
@@ -141,8 +141,8 @@ uses
   SCCanvas;
 {$ENDREGION}
 
-{$REGION 'TSCGroupTitleStyleHelper'}
-function TSCGroupTitleStyleHelper.ToString: string;
+{$REGION 'TGroupTitleStyleHelper'}
+function TGroupTitleStyleHelper.ToString: string;
 begin
   case Self of
     gtsEmbedded:  Result := 'embedded';
@@ -156,10 +156,10 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCGroupTitleRenderer'}
+{$REGION 'TGroupTitleRenderer'}
 
-class function TSCGroupTitleRenderer.BandHeight(AD2D: TSCD2DCanvas;
-  const AParams: TSCGroupTitleParams): Integer;
+class function TGroupTitleRenderer.BandHeight(AD2D: TD2DCanvas;
+  const AParams: TGroupTitleParams): Integer;
 begin
   Result := 0;
 
@@ -187,8 +187,8 @@ begin
   end;
 end;
 
-class function TSCGroupTitleRenderer.FrameRect(AD2D: TSCD2DCanvas; const ABounds: TRect;
-  const AParams: TSCGroupTitleParams): TRect;
+class function TGroupTitleRenderer.FrameRect(AD2D: TD2DCanvas; const ABounds: TRect;
+  const AParams: TGroupTitleParams): TRect;
 begin
   { 구분선형은 사각 테두리가 없다 — 선은 PaintTitle 이 캡션 옆에 긋는다. }
   if AParams.Style = gtsDivider then
@@ -209,8 +209,8 @@ begin
   Result := TRect.Create(ABounds.Left, LTop, ABounds.Right, ABounds.Bottom);
 end;
 
-class procedure TSCGroupTitleRenderer.PaintFrame(AD2D: TSCD2DCanvas; const ABounds: TRect;
-  const AParams: TSCGroupTitleParams; ABorderWidth: Single);
+class procedure TGroupTitleRenderer.PaintFrame(AD2D: TD2DCanvas; const ABounds: TRect;
+  const AParams: TGroupTitleParams; ABorderWidth: Single);
 begin
   if not Assigned(AD2D) then
   begin
@@ -226,8 +226,8 @@ begin
   AD2D.DrawRect(LRect, AParams.BorderColor, 1.0, ABorderWidth);
 end;
 
-class procedure TSCGroupTitleRenderer.PaintTitle(AD2D: TSCD2DCanvas; const ABounds: TRect;
-  const AParams: TSCGroupTitleParams);
+class procedure TGroupTitleRenderer.PaintTitle(AD2D: TD2DCanvas; const ABounds: TRect;
+  const AParams: TGroupTitleParams);
 begin
   if not Assigned(AD2D) then
   begin
@@ -293,7 +293,7 @@ begin
     gtsDivider:
       begin
         { 구분선형 — 띠 세로 중앙에 선 하나, 캡션 자리만 비운다. 왼쪽 정렬이면 캡션 뒤로,
-          오른쪽 정렬이면 캡션 앞으로, 가운데면 양쪽으로 선이 뻗는다(TSCDivider 와 같은 규칙).
+          오른쪽 정렬이면 캡션 앞으로, 가운데면 양쪽으로 선이 뻗는다(TDivider 와 같은 규칙).
           주의: 선은 흐린 점선 2px 이다 — 실선 1px 은 입력칸 테두리와 같은 무게라
             제목 줄이 칸 사이 경계선처럼 읽힌다. 굵고 흐린 점선은 "구역"으로 읽힌다. }
         var LY := ABounds.Top + LBandH div 2;

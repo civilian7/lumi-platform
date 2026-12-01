@@ -15,7 +15,7 @@ uses
 
 type
   /// <summary>코드 편집기 액션의 베이스 — 대상은 <see cref="TSCCodeEditor"/>.</summary>
-  TSCCodeEditorAction = class(TSCControlAction)
+  TSCCodeEditorAction = class(TControlAction)
   protected
     function TargetClass: TControlClass; override;
     /// <summary>대상 편집기. 없으면 nil.</summary>

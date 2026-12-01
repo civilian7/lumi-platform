@@ -53,57 +53,57 @@ const
 
 type
   /// <summary>워크벤치의 판 자리. 문서 영역을 둘러싼 세 가장자리다.</summary>
-  TSCWorkbenchArea = (
+  TWorkbenchArea = (
     waLeft,
     waRight,
     waBottom
   );
 
-  /// <summary><see cref="TSCWorkbenchArea"/> 를 저장용 문자열로 바꾼다.</summary>
-  TSCWorkbenchAreaHelper = record helper for TSCWorkbenchArea
+  /// <summary><see cref="TWorkbenchArea"/> 를 저장용 문자열로 바꾼다.</summary>
+  TWorkbenchAreaHelper = record helper for TWorkbenchArea
     /// <summary>저장본과 도크 그룹 이름에 쓰는 문자열.</summary>
     /// <returns><c>'left'</c> / <c>'right'</c> / <c>'bottom'</c>.</returns>
     function  ToString: string;
   end;
 
   /// <summary>판 자리의 집합. 판이 붙을 수 있는 영역을 정할 때 쓴다.</summary>
-  TSCWorkbenchAreas = set of TSCWorkbenchArea;
+  TWorkbenchAreas = set of TWorkbenchArea;
 
-  TSCWorkbenchPanel = class;
-  TSCWorkbench = class;
+  TWorkbenchPanel = class;
+  TWorkbench = class;
 
   /// <summary>판이 실제로 화면에 보이기 시작하거나 가려질 때.</summary>
-  TSCWorkbenchShownEvent = procedure(ASender: TSCWorkbenchPanel; AShown: Boolean) of object;
+  TWorkbenchShownEvent = procedure(ASender: TWorkbenchPanel; AShown: Boolean) of object;
   /// <summary>저장된 배치가 없을 때 옛 설정을 옮겨 올 기회.</summary>
-  TSCWorkbenchLegacyEvent = procedure(ASender: TSCWorkbench) of object;
+  TWorkbenchLegacyEvent = procedure(ASender: TWorkbench) of object;
 
   /// <summary>워크벤치 사용 오류(빈 ID·중복 ID 등).</summary>
-  ESCWorkbenchError = class(Exception);
+  EWorkbenchError = class(Exception);
 
   /// <summary>
   ///   워크벤치의 판 하나. 도크 패널 안에서 태어나며, 앱은 이 컨트롤에 자기 화면을 얹는다.
   /// </summary>
   /// <remarks>
-  ///   <see cref="TSCWorkbench.AddPanel"/> 로 만들거나, <c>.dfm</c> 에 워크벤치의 자식으로 놓는다
-  ///   (<see cref="TSCWorkbench.Loaded"/> 가 <see cref="TSCWorkbench.AdoptPanel"/> 로 거둔다).
+  ///   <see cref="TWorkbench.AddPanel"/> 로 만들거나, <c>.dfm</c> 에 워크벤치의 자식으로 놓는다
+  ///   (<see cref="TWorkbench.Loaded"/> 가 <see cref="TWorkbench.AdoptPanel"/> 로 거둔다).
   ///   판이 다른 영역으로 옮겨지거나 띄워져도 이 객체는 그대로다 — 앱이 쥔 참조는 끝까지 유효하다.
   ///   주의: <see cref="PanelId"/>·<see cref="DefaultArea"/> 는 <b>등록 전에만</b> 바꿀 수 있다(.dfm 읽기·디자이너·
-  ///   코드로 만든 뒤 <c>AdoptPanel</c> 전). 등록된 판에서 바꾸면 <c>ESCWorkbenchError</c> 가 난다 — 저장본·명령
+  ///   코드로 만든 뒤 <c>AdoptPanel</c> 전). 등록된 판에서 바꾸면 <c>EWorkbenchError</c> 가 난다 — 저장본·명령
   ///   이름이 ID 에 묶여 있어 조용히 무시하면 배치가 엉뚱한 판으로 간다.
   ///   주의: 위치·크기(<c>Left</c>·<c>Top</c>·<c>Width</c>·<c>Height</c>)는 <c>.dfm</c> 에 싣지 않는다 — 도크가 정한다.
   /// </remarks>
-  TSCWorkbenchPanel = class(TSCCustomControl)
+  TWorkbenchPanel = class(TSCCustomControl)
   private
-    FAllowedAreas: TSCWorkbenchAreas;
+    FAllowedAreas: TWorkbenchAreas;
     FClosable: Boolean;
-    FDefaultArea: TSCWorkbenchArea;
-    FDockPanel: TSCDockPanel;
+    FDefaultArea: TWorkbenchArea;
+    FDockPanel: TDockPanel;
     FIconName: string;
     FMovable: Boolean;
     FPanelId: string;
-    FWorkbench: TSCWorkbench;
+    FWorkbench: TWorkbench;
 
-    FOnShownChanged: TSCWorkbenchShownEvent;
+    FOnShownChanged: TWorkbenchShownEvent;
     /// <summary>허용 영역을 도크 패널의 허용 그룹으로 옮긴다.</summary>
     procedure ApplyAllowedAreas;
     /// <summary>등록된 판이면 막는다 — ID·기본 영역을 바꾸는 세터가 부른다.</summary>
@@ -112,10 +112,10 @@ type
     procedure DesignChanged;
     function  GetClosable: Boolean;
     function  GetMovable: Boolean;
-    procedure HandleDockShownChanged(ASender: TSCDockPanel; AShown: Boolean);
-    procedure SetAllowedAreas(AValue: TSCWorkbenchAreas);
+    procedure HandleDockShownChanged(ASender: TDockPanel; AShown: Boolean);
+    procedure SetAllowedAreas(AValue: TWorkbenchAreas);
     procedure SetClosable(AValue: Boolean);
-    procedure SetDefaultArea(AValue: TSCWorkbenchArea);
+    procedure SetDefaultArea(AValue: TWorkbenchArea);
     procedure SetIconName(const AValue: string);
     procedure SetMovable(AValue: Boolean);
     procedure SetPanelId(const AValue: string);
@@ -125,7 +125,7 @@ type
     /// <param name="AShown">지금 실제로 보이면 True.</param>
     procedure DoShownChanged(AShown: Boolean); virtual;
     /// <summary>바탕을 칠한다 — 내용이 판을 다 덮지 않을 때 빈 자리가 검게 비치지 않게.</summary>
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     /// <summary>판을 만든다. 허용 영역은 셋 다, 끌기·닫기는 켜져 있다.</summary>
     /// <param name="AOwner">수명 소유자. <c>.dfm</c> 에서는 폼이다.</param>
@@ -135,9 +135,9 @@ type
     function  GetParentComponent: TComponent; override;
 
     /// <summary>이 판을 담은 도크 패널. 캡션·닫기·끌기는 이쪽이 맡는다. 디자인 중에는 <c>nil</c> 이다.</summary>
-    property DockPanel: TSCDockPanel read FDockPanel;
+    property DockPanel: TDockPanel read FDockPanel;
     /// <summary>이 판을 등록한 워크벤치. 등록 전이면 <c>nil</c>.</summary>
-    property Workbench: TSCWorkbench read FWorkbench;
+    property Workbench: TWorkbench read FWorkbench;
   published
     /// <summary>
     ///   이 판이 붙을 수 있는 영역. 기본은 셋 다다. 끌어 옮길 때 허용되지 않은 영역에는
@@ -148,7 +148,7 @@ type
     ///   <c>[waLeft, waRight]</c> 로 둔다. <see cref="DefaultArea"/> 는 늘 포함된다 — 빼려 해도
     ///   되돌려 넣는다(기본 배치가 갈 곳이 없어지므로). 띄우기는 이 값과 무관하다.
     /// </remarks>
-    property AllowedAreas: TSCWorkbenchAreas read FAllowedAreas write SetAllowedAreas
+    property AllowedAreas: TWorkbenchAreas read FAllowedAreas write SetAllowedAreas
       default [waLeft, waRight, waBottom];
     /// <summary>판 제목. 바꾸면 도크 패널의 캡션도 함께 바뀐다.</summary>
     property Caption;
@@ -156,7 +156,7 @@ type
     property Closable: Boolean read GetClosable write SetClosable default True;
     /// <summary>처음(기본 배치) 놓이는 영역. 앱 갱신으로 새로 생긴 판도 이 영역에 붙는다.</summary>
     /// <remarks>주의: 등록 뒤에는 바꿀 수 없다(클래스 설명 참조).</remarks>
-    property DefaultArea: TSCWorkbenchArea read FDefaultArea write SetDefaultArea default waLeft;
+    property DefaultArea: TWorkbenchArea read FDefaultArea write SetDefaultArea default waLeft;
     /// <summary>높이 — 도크가 정하므로 <c>.dfm</c> 에 싣지 않는다.</summary>
     property Height stored False;
     /// <summary>판을 나타내는 아이콘의 SVG 레지스트리 이름. 메뉴의 체크 항목에는 쓰지 않는다.</summary>
@@ -177,7 +177,7 @@ type
     /// <summary>폭 — 도크가 정하므로 <c>.dfm</c> 에 싣지 않는다.</summary>
     property Width stored False;
     /// <summary>판이 실제로 화면에 보이기 시작하거나 가려질 때(탭 전환·영역 감춤·닫기 포함).</summary>
-    property OnShownChanged: TSCWorkbenchShownEvent read FOnShownChanged write FOnShownChanged;
+    property OnShownChanged: TWorkbenchShownEvent read FOnShownChanged write FOnShownChanged;
   end;
 
   /// <summary>
@@ -190,86 +190,86 @@ type
   ///   폼이 <c>TSCCustomForm</c> 이면 그 폼의 <c>Commands</c>, 아니면 전역 스코프에 들어간다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCWorkbench = class(TSCCustomControl)
+  TWorkbench = class(TSCCustomControl)
   private type
-    TSCWorkbenchAreaIds = array[TSCWorkbenchArea] of TArray<string>;
-    TSCWorkbenchAreaRects = array[TSCWorkbenchArea] of TRect;
+    TWorkbenchAreaIds = array[TWorkbenchArea] of TArray<string>;
+    TWorkbenchAreaRects = array[TWorkbenchArea] of TRect;
   private
     FCenter: TSCPanel;
     FCommandNames: TList<string>;
-    FCommands: TSCCommandManager;
+    FCommands: TCommandManager;
     /// <summary>디자이너 미리보기에서 영역마다 앞에 보이는 판. nil 이면 그 영역의 첫 판.</summary>
-    FDesignActive: array[TSCWorkbenchArea] of TSCWorkbenchPanel;
+    FDesignActive: array[TWorkbenchArea] of TWorkbenchPanel;
     FDesignLayouting: Boolean;
     FDocumentArea: TSCPanel;
     /// <summary>「모든 패널 숨기기」 중인가 — 숨기기 전 영역 보임은 <see cref="FHiddenAreas"/> 에 있다.</summary>
     FHiddenAll: Boolean;
-    FHiddenAreas: array[TSCWorkbenchArea] of Boolean;
-    FHosts: array[TSCWorkbenchArea] of TSCDockHost;
+    FHiddenAreas: array[TWorkbenchArea] of Boolean;
+    FHosts: array[TWorkbenchArea] of TDockHost;
     FLayoutChangePending: Boolean;
     FLayoutLocked: Boolean;
     FLayoutUpdateDepth: Integer;
-    FPanels: TList<TSCWorkbenchPanel>;
+    FPanels: TList<TWorkbenchPanel>;
     FSettingsSection: string;
-    FTabPosition: TSCTabPosition;
+    FTabPosition: TTabPosition;
 
     FOnLayoutChanged: TNotifyEvent;
-    FOnLegacyLayout: TSCWorkbenchLegacyEvent;
+    FOnLegacyLayout: TWorkbenchLegacyEvent;
     procedure AddCommand(const AName, ACaption: string; const AOnExecute: TProc;
-      const AOnUpdate: TSCCommandUpdateProc);
+      const AOnUpdate: TCommandUpdateProc);
     procedure AddCommandItem(AParent: TSCMenuItem; const AName: string);
-    procedure ApplyGroups(const AGroups: TSCWorkbenchAreaIds);
-    function  AreaOf(const AId: string; out AArea: TSCWorkbenchArea): Boolean;
+    procedure ApplyGroups(const AGroups: TWorkbenchAreaIds);
+    function  AreaOf(const AId: string; out AArea: TWorkbenchArea): Boolean;
     /// <summary>AddPanel·AdoptPanel 의 공통 뒷부분 — 도크 패널에 담아 매니저·명령에 등록한다.</summary>
-    procedure AttachPanel(APanel: TSCWorkbenchPanel; ADockPanel: TSCDockPanel);
+    procedure AttachPanel(APanel: TWorkbenchPanel; ADockPanel: TDockPanel);
     /// <summary>배치 변경 통지를 모은다 — 짝인 EndLayoutUpdate 가 끝에 한 번만 낸다.</summary>
     procedure BeginLayoutUpdate;
     /// <summary>새 판 ID 를 검사한다 — 빈 ID·겹침·명령 이름 충돌. 무엇이든 만들기 전에 부른다.</summary>
     procedure CheckNewPanelId(const AId: string);
     procedure CMControlChange(var AMessage: TCMControlChange); message CM_CONTROLCHANGE;
     /// <summary>디자이너 미리보기에서 그 영역의 앞 판.</summary>
-    function  DesignActivePanel(AArea: TSCWorkbenchArea): TSCWorkbenchPanel;
+    function  DesignActivePanel(AArea: TWorkbenchArea): TWorkbenchPanel;
     /// <summary>디자이너 미리보기의 영역 사각형과 가운데 문서 사각형. 판이 없는 영역은 폭 0 이다.</summary>
-    function  DesignAreaRects(out ADocument: TRect): TSCWorkbenchAreaRects;
+    function  DesignAreaRects(out ADocument: TRect): TWorkbenchAreaRects;
     /// <summary>판 하나가 디자이너에서 바뀌었다(ID·영역·제목) — 미리보기를 다시 짓는다.</summary>
     procedure DesignPanelChanged;
     /// <summary>영역 사각형 안의 탭 줄.</summary>
     function  DesignTabStrip(const AArea: TRect): TRect;
     /// <summary>판의 탭 사각형. 미리보기에 없으면 빈 사각형.</summary>
-    function  DesignTabRect(APanel: TSCWorkbenchPanel): TRect;
+    function  DesignTabRect(APanel: TWorkbenchPanel): TRect;
     procedure DockUnknownPanels(const AKnown: TArray<string>);
     procedure EndLayoutUpdate;
     procedure EnforceAllowedAreas;
     procedure EnsureCommands;
     procedure FallBackToDefault(const AReason: string);
-    function  GetAreaExtent(AArea: TSCWorkbenchArea): Integer;
-    function  GetAreaVisible(AArea: TSCWorkbenchArea): Boolean;
-    function  GetManagers: TArray<TSCDockManager>;
-    function  GetPanel(AIndex: Integer): TSCWorkbenchPanel;
+    function  GetAreaExtent(AArea: TWorkbenchArea): Integer;
+    function  GetAreaVisible(AArea: TWorkbenchArea): Boolean;
+    function  GetManagers: TArray<TDockManager>;
+    function  GetPanel(AIndex: Integer): TWorkbenchPanel;
     function  GetPanelCount: Integer;
-    procedure HandleManagerLayoutChanged(ASender: TSCDockManager);
+    procedure HandleManagerLayoutChanged(ASender: TDockManager);
     /// <summary>디자이너 미리보기 — 문서 영역과 판을 영역 사각형에 놓는다. 앞 판이 아닌 판은 화면 밖으로 뺀다.</summary>
     procedure LayoutDesignPreview;
     /// <summary>판 ID 를 위한 도크 패널을 그 영역 호스트에 만든다(아직 등록하지 않는다).</summary>
-    function  NewDockPanel(const AId, ACaption: string; AArea: TSCWorkbenchArea): TSCDockPanel;
+    function  NewDockPanel(const AId, ACaption: string; AArea: TWorkbenchArea): TDockPanel;
     procedure NotifyLayoutChanged;
     /// <summary>디자이너 미리보기의 탭 줄을 그린다.</summary>
     procedure PaintDesignPreview;
     /// <summary>디자이너에서 자식으로 들어온 판을 목록에 올린다 — 도크·명령은 건드리지 않는다.</summary>
-    procedure RegisterDesignPanel(APanel: TSCWorkbenchPanel);
+    procedure RegisterDesignPanel(APanel: TWorkbenchPanel);
     procedure RegisterPanelCommand(const AId, ACaption: string);
     /// <summary>LoadLayout 의 본체 — 통지 모으기 안에서 돈다.</summary>
     procedure RestoreLayout;
-    procedure SetAreaExtent(AArea: TSCWorkbenchArea; AValue: Integer);
-    procedure SetAreaVisible(AArea: TSCWorkbenchArea; AValue: Boolean);
+    procedure SetAreaExtent(AArea: TWorkbenchArea; AValue: Integer);
+    procedure SetAreaVisible(AArea: TWorkbenchArea; AValue: Boolean);
     procedure SetHiddenAll(AValue: Boolean);
     procedure SetLayoutLocked(AValue: Boolean);
-    procedure SetTabPosition(AValue: TSCTabPosition);
-    function  GetAutoHideStrips(AArea: TSCWorkbenchArea): Boolean;
-    procedure SetAutoHideStrips(AArea: TSCWorkbenchArea; AValue: Boolean);
-    procedure SetupHost(AHost: TSCDockHost; AEdge: TSCDockEdge; AArea: TSCWorkbenchArea);
+    procedure SetTabPosition(AValue: TTabPosition);
+    function  GetAutoHideStrips(AArea: TWorkbenchArea): Boolean;
+    procedure SetAutoHideStrips(AArea: TWorkbenchArea; AValue: Boolean);
+    procedure SetupHost(AHost: TDockHost; AEdge: TDockEdge; AArea: TWorkbenchArea);
     /// <summary>판을 목록에서 뺀다 — 판이 풀리거나(통지) 디자이너에서 다른 부모로 옮겨질 때.</summary>
-    procedure UnregisterPanel(APanel: TSCWorkbenchPanel);
+    procedure UnregisterPanel(APanel: TWorkbenchPanel);
   protected
     /// <summary>디자이너에서는 정렬 뒤 미리보기를 다시 놓는다.</summary>
     procedure AlignControls(AControl: TControl; var ARect: TRect); override;
@@ -315,8 +315,8 @@ type
     /// <param name="AIcon">아이콘 이름. 비워도 된다.</param>
     /// <param name="AArea">기본 영역.</param>
     /// <returns>만든 판. 앱은 여기에 자기 화면을 얹는다.</returns>
-    /// <exception cref="ESCWorkbenchError">ID 가 비었거나 이미 있을 때.</exception>
-    function  AddPanel(const AId, ACaption, AIcon: string; AArea: TSCWorkbenchArea): TSCWorkbenchPanel;
+    /// <exception cref="EWorkbenchError">ID 가 비었거나 이미 있을 때.</exception>
+    function  AddPanel(const AId, ACaption, AIcon: string; AArea: TWorkbenchArea): TWorkbenchPanel;
     /// <summary>
     ///   이미 만들어진 판을 등록한다 — <see cref="AddPanel"/> 과 같은 길(도크 패널·매니저·<c>view.panel.&lt;ID&gt;</c> 명령)을 탄다.
     ///   <c>.dfm</c> 에서 읽힌 판은 <see cref="Loaded"/> 가 이것으로 거둔다.
@@ -327,8 +327,8 @@ type
     ///   배치는 하지 않는다(<see cref="AddPanel"/> 과 같다). 디자이너에서는 목록에만 올린다.
     /// </remarks>
     /// <param name="APanel">등록할 판. nil 이면 아무 일도 하지 않는다.</param>
-    /// <exception cref="ESCWorkbenchError">ID 가 비었거나 이미 있을 때, 판이 이미 등록됐을 때.</exception>
-    procedure AdoptPanel(APanel: TSCWorkbenchPanel);
+    /// <exception cref="EWorkbenchError">ID 가 비었거나 이미 있을 때, 판이 이미 등록됐을 때.</exception>
+    procedure AdoptPanel(APanel: TWorkbenchPanel);
     /// <summary>판을 등록 차례로 낸다 — 실행 중의 판은 도크 패널 안에 있어 <c>Controls</c> 로는 잡히지 않는다.</summary>
     /// <param name="Proc">자식마다 부를 손.</param>
     /// <param name="Root">스트리밍의 뿌리. 그것이 소유한 판·자식만 낸다.</param>
@@ -338,8 +338,8 @@ type
     /// </summary>
     /// <param name="AId">판 ID.</param>
     /// <returns>판을 데리고 있는 호스트의 영역.</returns>
-    /// <exception cref="ESCWorkbenchError">그런 판이 없을 때.</exception>
-    function  AreaOfForTest(const AId: string): TSCWorkbenchArea;
+    /// <exception cref="EWorkbenchError">그런 판이 없을 때.</exception>
+    function  AreaOfForTest(const AId: string): TWorkbenchArea;
     /// <summary>
     ///   메뉴에 「패널」 항목들을 채운다 — 판마다(등록 순서, 체크) · 구분선 · 모든 패널 숨기기(체크) ·
     ///   구분선 · 잠금(체크) · 되돌리기.
@@ -356,7 +356,7 @@ type
     /// <summary>판을 ID 로 찾는다(대소문자 무시).</summary>
     /// <param name="AId">판 ID.</param>
     /// <returns>판. 없으면 nil.</returns>
-    function  FindPanel(const AId: string): TSCWorkbenchPanel;
+    function  FindPanel(const AId: string): TWorkbenchPanel;
     /// <summary>판을 닫는다(도크에서 뺀다). 다시 열면 마지막 자리로 돌아간다.</summary>
     /// <param name="AId">판 ID. 없으면 아무 일도 하지 않는다.</param>
     procedure HidePanel(const AId: string);
@@ -374,7 +374,7 @@ type
     /// <summary>[검증용] 판을 담은 영역 호스트.</summary>
     /// <param name="AArea">영역.</param>
     /// <returns>그 영역의 도크 호스트.</returns>
-    function  HostForTest(AArea: TSCWorkbenchArea): TSCDockHost;
+    function  HostForTest(AArea: TWorkbenchArea): TDockHost;
     /// <summary>[검증용] 판이 닫혀 있지 않은지(도킹·띄움·자동 숨김 중 하나).</summary>
     /// <param name="AId">판 ID.</param>
     /// <returns>어딘가에 자리가 있으면 True.</returns>
@@ -399,14 +399,14 @@ type
     /// </summary>
     /// <param name="AId">옮길 판 ID.</param>
     /// <param name="AArea">옮겨 갈 영역. 그 영역 탭 줄의 끝에 붙는다.</param>
-    procedure MovePanelForTest(const AId: string; AArea: TSCWorkbenchArea);
+    procedure MovePanelForTest(const AId: string; AArea: TWorkbenchArea);
     /// <summary>
-    ///   모든 판의 실제 보임을 다시 잰다. 바뀐 판에는 <see cref="TSCWorkbenchPanel.OnShownChanged"/> 가 간다.
+    ///   모든 판의 실제 보임을 다시 잰다. 바뀐 판에는 <see cref="TWorkbenchPanel.OnShownChanged"/> 가 간다.
     /// </summary>
     /// <remarks>
     ///   폼이 처음 보인 뒤·다시 보인 뒤 불러야 판의 실제 보임이 맞는다. VCL 은 보임을 자식부터
     ///   알리고 폼 자신의 보임은 그 뒤에 서므로, 그 사이에 잰 판은 「안 보임」으로 남는다.
-    ///   <c>TSCMainForm</c> 은 스스로 부른다. 다른 폼에 워크벤치를 직접 놓았으면 그 폼의
+    ///   <c>TMainForm</c> 은 스스로 부른다. 다른 폼에 워크벤치를 직접 놓았으면 그 폼의
     ///   <c>CM_SHOWINGCHANGED</c>(<c>inherited</c> 뒤)나 <c>DoShow</c> 뒤에서 부른다.
     /// </remarks>
     procedure RecheckShown;
@@ -429,7 +429,7 @@ type
     ///   영역의 자동숨김 판을 가장자리 세로 탭 띠로 보일지(기본 True). 셸의 아이콘 줄이 붙은 영역은 줄이 끈다 —
     ///   같은 판이 아이콘과 탭으로 두 번 보이지 않게.
     /// </summary>
-    property AutoHideStrips[AArea: TSCWorkbenchArea]: Boolean read GetAutoHideStrips write SetAutoHideStrips;
+    property AutoHideStrips[AArea: TWorkbenchArea]: Boolean read GetAutoHideStrips write SetAutoHideStrips;
     /// <summary>
     ///   판을 보인다 — 그 영역이 감춰져 있으면 영역을 보이고, 판의 상태(도킹·자동 숨김·띄움·닫힘)를
     ///   지키며 앞으로 낸다.
@@ -442,10 +442,10 @@ type
 
     /// <summary>영역의 펼친 폭(좌·우) 또는 높이(아래), 96dpi 논리값.</summary>
     /// <remarks>영역이 비어 접혀 있어도 다음에 펼칠 크기를 읽고 쓴다.</remarks>
-    property AreaExtent[AArea: TSCWorkbenchArea]: Integer read GetAreaExtent write SetAreaExtent;
+    property AreaExtent[AArea: TWorkbenchArea]: Integer read GetAreaExtent write SetAreaExtent;
     /// <summary>영역(호스트)의 보임. 트리는 건드리지 않고, 띄운 판은 영향받지 않는다.</summary>
     /// <remarks>메뉴에는 내지 않는다(<see cref="BuildPanelMenu"/>) — 앱이 「찾기 판 접기」처럼 영역째 다룰 때 쓴다.</remarks>
-    property AreaVisible[AArea: TSCWorkbenchArea]: Boolean read GetAreaVisible write SetAreaVisible;
+    property AreaVisible[AArea: TWorkbenchArea]: Boolean read GetAreaVisible write SetAreaVisible;
     /// <summary>
     ///   「모든 패널 숨기기」 — True 면 세 영역을 감추고, False 면 감추기 전 보임으로 되돌린다. 띄운 판은 그대로다.
     /// </summary>
@@ -456,7 +456,7 @@ type
     /// <summary>등록된 판 수.</summary>
     property PanelCount: Integer read GetPanelCount;
     /// <summary>등록된 판(등록 순서).</summary>
-    property Panels[AIndex: Integer]: TSCWorkbenchPanel read GetPanel;
+    property Panels[AIndex: Integer]: TWorkbenchPanel read GetPanel;
   published
     /// <summary>
     ///   레이아웃 잠금. 세 호스트 모두에 내려 끌어 떼기·핀·다른 영역 이동을 막는다.
@@ -469,11 +469,11 @@ type
     ///   탭으로 묶인 판들의 탭 줄 자리(세 호스트 공통). 기본 아래 — 위에는 활성 판의 머리줄(제목·핀·✕)이 선다
     ///   (Visual Studio 도구 창 묶음과 같다).
     /// </summary>
-    property TabPosition: TSCTabPosition read FTabPosition write SetTabPosition default tpBottom;
+    property TabPosition: TTabPosition read FTabPosition write SetTabPosition default tpBottom;
     /// <summary>배치(판 자리·영역 보임·폭·잠금)가 바뀔 때. 앱은 여기서 저장 시점을 잡는다.</summary>
     property OnLayoutChanged: TNotifyEvent read FOnLayoutChanged write FOnLayoutChanged;
     /// <summary>저장본이 없을 때 <see cref="LoadLayout"/> 이 한 번 부른다 — 옛 설정을 옮겨 올 자리.</summary>
-    property OnLegacyLayout: TSCWorkbenchLegacyEvent read FOnLegacyLayout write FOnLegacyLayout;
+    property OnLegacyLayout: TWorkbenchLegacyEvent read FOnLegacyLayout write FOnLegacyLayout;
   end;
 
 implementation
@@ -499,20 +499,20 @@ const
   SC_WB_LAYOUT_VERSION = 1;
   SC_WB_LOG_TAG = 'Workbench';
 
-  AREA_NAMES: array[TSCWorkbenchArea] of string = (
+  AREA_NAMES: array[TWorkbenchArea] of string = (
     'left',
     'right',
     'bottom'
   );
 
   // 96dpi 논리값 — R7
-  AREA_DEFAULT_EXTENTS: array[TSCWorkbenchArea] of Integer = (
+  AREA_DEFAULT_EXTENTS: array[TWorkbenchArea] of Integer = (
     SC_WB_DEFAULT_LEFT,
     SC_WB_DEFAULT_RIGHT,
     SC_WB_DEFAULT_BOTTOM
   );
 
-  AREA_DEFAULT_VISIBLE: array[TSCWorkbenchArea] of Boolean = (
+  AREA_DEFAULT_VISIBLE: array[TWorkbenchArea] of Boolean = (
     True,
     True,
     False
@@ -523,7 +523,7 @@ const
   // 앞 판이 아닌 판을 내보낼 자리 — 크기는 그대로 두어 자식의 앵커가 흔들리지 않게 한다.
   DESIGN_PARK = -30000;
 
-  ALL_AREAS = [Low(TSCWorkbenchArea)..High(TSCWorkbenchArea)];
+  ALL_AREAS = [Low(TWorkbenchArea)..High(TWorkbenchArea)];
 
 // 판 ID 는 'md.explorer' 처럼 점을 품는다 — 컴포넌트 이름(UIA AutomationId)이 될 수 있게 고른다.
 function ComponentSafeName(const AId: string): string;
@@ -560,18 +560,18 @@ begin
   end;
 end;
 
-{$REGION 'TSCWorkbenchAreaHelper'}
+{$REGION 'TWorkbenchAreaHelper'}
 
-function TSCWorkbenchAreaHelper.ToString: string;
+function TWorkbenchAreaHelper.ToString: string;
 begin
   Result := AREA_NAMES[Self];
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCWorkbenchPanel'}
+{$REGION 'TWorkbenchPanel'}
 
-constructor TSCWorkbenchPanel.Create(AOwner: TComponent);
+constructor TWorkbenchPanel.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   // 디자이너에서 판 위에 컨트롤을 놓을 수 있어야 한다.
@@ -581,7 +581,7 @@ begin
   FMovable := True;
 end;
 
-procedure TSCWorkbenchPanel.ApplyAllowedAreas;
+procedure TWorkbenchPanel.ApplyAllowedAreas;
 begin
   if not Assigned(FDockPanel) then
   begin
@@ -609,15 +609,15 @@ begin
   FDockPanel.AllowedGroups := LGroups;
 end;
 
-procedure TSCWorkbenchPanel.CheckNotRegistered;
+procedure TWorkbenchPanel.CheckNotRegistered;
 begin
   if Assigned(FDockPanel) then
   begin
-    raise ESCWorkbenchError.Create(SRes(@SWorkbenchPanelRegistered, [FPanelId]));
+    raise EWorkbenchError.Create(SRes(@SWorkbenchPanelRegistered, [FPanelId]));
   end;
 end;
 
-procedure TSCWorkbenchPanel.CMTextChanged(var AMessage: TMessage);
+procedure TWorkbenchPanel.CMTextChanged(var AMessage: TMessage);
 begin
   inherited;
 
@@ -629,7 +629,7 @@ begin
   DesignChanged;
 end;
 
-procedure TSCWorkbenchPanel.DesignChanged;
+procedure TWorkbenchPanel.DesignChanged;
 begin
   if Assigned(FWorkbench) and not Assigned(FDockPanel) then
   begin
@@ -637,12 +637,12 @@ begin
   end;
 end;
 
-procedure TSCWorkbenchPanel.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TWorkbenchPanel.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   ACanvas.Clear(Theme('bg'));
 end;
 
-procedure TSCWorkbenchPanel.DoShownChanged(AShown: Boolean);
+procedure TWorkbenchPanel.DoShownChanged(AShown: Boolean);
 begin
   if Assigned(FOnShownChanged) then
   begin
@@ -650,7 +650,7 @@ begin
   end;
 end;
 
-function TSCWorkbenchPanel.GetClosable: Boolean;
+function TWorkbenchPanel.GetClosable: Boolean;
 begin
   if Assigned(FDockPanel) then
   begin
@@ -660,7 +660,7 @@ begin
   Result := FClosable;
 end;
 
-function TSCWorkbenchPanel.GetMovable: Boolean;
+function TWorkbenchPanel.GetMovable: Boolean;
 begin
   if Assigned(FDockPanel) then
   begin
@@ -670,7 +670,7 @@ begin
   Result := FMovable;
 end;
 
-function TSCWorkbenchPanel.GetParentComponent: TComponent;
+function TWorkbenchPanel.GetParentComponent: TComponent;
 begin
   if Assigned(FWorkbench) then
   begin
@@ -680,12 +680,12 @@ begin
   Result := inherited GetParentComponent;
 end;
 
-procedure TSCWorkbenchPanel.HandleDockShownChanged(ASender: TSCDockPanel; AShown: Boolean);
+procedure TWorkbenchPanel.HandleDockShownChanged(ASender: TDockPanel; AShown: Boolean);
 begin
   DoShownChanged(AShown);
 end;
 
-procedure TSCWorkbenchPanel.SetAllowedAreas(AValue: TSCWorkbenchAreas);
+procedure TWorkbenchPanel.SetAllowedAreas(AValue: TWorkbenchAreas);
 begin
   // 주의: 읽는 중에는 합치지 않는다 — DefaultArea 가 아직 안 읽혔을 수 있어, 여기서 합치면 다시 쓸 때 값이 달라진다.
   //   기본 영역 합치기는 등록(AttachPanel)이 한다.
@@ -699,7 +699,7 @@ begin
   ApplyAllowedAreas;
 end;
 
-procedure TSCWorkbenchPanel.SetClosable(AValue: Boolean);
+procedure TWorkbenchPanel.SetClosable(AValue: Boolean);
 begin
   FClosable := AValue;
   if Assigned(FDockPanel) then
@@ -708,7 +708,7 @@ begin
   end;
 end;
 
-procedure TSCWorkbenchPanel.SetDefaultArea(AValue: TSCWorkbenchArea);
+procedure TWorkbenchPanel.SetDefaultArea(AValue: TWorkbenchArea);
 begin
   if FDefaultArea = AValue then
   begin
@@ -731,7 +731,7 @@ begin
   DesignChanged;
 end;
 
-procedure TSCWorkbenchPanel.SetIconName(const AValue: string);
+procedure TWorkbenchPanel.SetIconName(const AValue: string);
 begin
   FIconName := AValue;
   if Assigned(FDockPanel) then
@@ -740,7 +740,7 @@ begin
   end;
 end;
 
-procedure TSCWorkbenchPanel.SetMovable(AValue: Boolean);
+procedure TWorkbenchPanel.SetMovable(AValue: Boolean);
 begin
   FMovable := AValue;
   if Assigned(FDockPanel) then
@@ -749,7 +749,7 @@ begin
   end;
 end;
 
-procedure TSCWorkbenchPanel.SetPanelId(const AValue: string);
+procedure TWorkbenchPanel.SetPanelId(const AValue: string);
 begin
   if FPanelId = AValue then
   begin
@@ -765,7 +765,7 @@ begin
     var LOther := FWorkbench.FindPanel(AValue);
     if Assigned(LOther) and (LOther <> Self) then
     begin
-      raise ESCWorkbenchError.Create(SRes(@SWorkbenchPanelIdDuplicate, [AValue]));
+      raise EWorkbenchError.Create(SRes(@SWorkbenchPanelIdDuplicate, [AValue]));
     end;
   end;
 
@@ -775,12 +775,12 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCWorkbench'}
+{$REGION 'TWorkbench'}
 
-constructor TSCWorkbench.Create(AOwner: TComponent);
+constructor TWorkbench.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  FPanels := TList<TSCWorkbenchPanel>.Create;
+  FPanels := TList<TWorkbenchPanel>.Create;
   FCommandNames := TList<string>.Create;
   FTabPosition := tpBottom;
 
@@ -789,13 +789,13 @@ begin
   Height := 400;
 
   // 주의: 좌·우 호스트를 가운데 기둥보다 먼저 만든다 — alClient 가 남은 자리를 차지해야 한다.
-  FHosts[waLeft] := AddControl<TSCDockHost>('hostLeft', '', alLeft);
+  FHosts[waLeft] := AddControl<TDockHost>('hostLeft', '', alLeft);
   SetupHost(FHosts[waLeft], deLeft, waLeft);
-  FHosts[waRight] := AddControl<TSCDockHost>('hostRight', '', alRight);
+  FHosts[waRight] := AddControl<TDockHost>('hostRight', '', alRight);
   SetupHost(FHosts[waRight], deRight, waRight);
 
   FCenter := AddControl<TSCPanel>('pnlCenter', '', alClient);
-  FHosts[waBottom] := FCenter.AddControl<TSCDockHost>('hostBottom', '', alBottom);
+  FHosts[waBottom] := FCenter.AddControl<TDockHost>('hostBottom', '', alBottom);
   SetupHost(FHosts[waBottom], deBottom, waBottom);
   FDocumentArea := FCenter.AddControl<TSCPanel>('pnlDocument', '', alClient);
 
@@ -806,11 +806,11 @@ begin
   end;
 end;
 
-destructor TSCWorkbench.Destroy;
+destructor TWorkbench.Destroy;
 begin
   // 주의: 명령의 클로저가 Self 를 잡고 있다 — 남겨 두면 메뉴·단축키가 해제된 워크벤치를 부른다.
   //   폼의 명령 매니저는 폼 소멸자 끝에서 풀리므로 대개 살아 있지만, 전역 스코프·남의 폼일 수 있어 묻는다.
-  if Assigned(FCommands) and TSCCommandManager.IsAlive(FCommands) then
+  if Assigned(FCommands) and TCommandManager.IsAlive(FCommands) then
   begin
     for var LName in FCommandNames do
     begin
@@ -824,8 +824,8 @@ begin
   FreeAndNil(FPanels);
 end;
 
-procedure TSCWorkbench.AddCommand(const AName, ACaption: string; const AOnExecute: TProc;
-  const AOnUpdate: TSCCommandUpdateProc);
+procedure TWorkbench.AddCommand(const AName, ACaption: string; const AOnExecute: TProc;
+  const AOnUpdate: TCommandUpdateProc);
 begin
   var LCmd := FCommands.Add(AName, '', '', AOnExecute, False);
   LCmd.Caption := ACaption;
@@ -833,9 +833,9 @@ begin
   FCommandNames.Add(AName);
 end;
 
-procedure TSCWorkbench.AddCommandItem(AParent: TSCMenuItem; const AName: string);
+procedure TWorkbench.AddCommandItem(AParent: TSCMenuItem; const AName: string);
 var
-  LManager: TSCCommandManager;
+  LManager: TCommandManager;
 begin
   var LCmd := FCommands.Get(AName);
   if not Assigned(LCmd) then
@@ -849,7 +849,7 @@ begin
   var LItem := AParent.AddItem(LCmd.Caption,
     procedure(ASender: TObject)
     begin
-      if TSCCommandManager.IsAlive(LManager) then
+      if TCommandManager.IsAlive(LManager) then
       begin
         LManager.Execute(AName);
       end;
@@ -857,15 +857,15 @@ begin
   LItem.Command := LCmd;
 end;
 
-function TSCWorkbench.AddPanel(const AId, ACaption, AIcon: string;
-  AArea: TSCWorkbenchArea): TSCWorkbenchPanel;
+function TWorkbench.AddPanel(const AId, ACaption, AIcon: string;
+  AArea: TWorkbenchArea): TWorkbenchPanel;
 begin
   CheckNewPanelId(AId);
 
   var LDockPanel := NewDockPanel(AId, ACaption, AArea);
   try
     // 도크 패널마다 새 Owner 라 이름이 겹치지 않는다.
-    Result := LDockPanel.AddControl<TSCWorkbenchPanel>('wbp_' + ComponentSafeName(AId), '', alNone);
+    Result := LDockPanel.AddControl<TWorkbenchPanel>('wbp_' + ComponentSafeName(AId), '', alNone);
   except
     LDockPanel.Free;
     raise;
@@ -879,7 +879,7 @@ begin
   AttachPanel(Result, LDockPanel);
 end;
 
-procedure TSCWorkbench.AdoptPanel(APanel: TSCWorkbenchPanel);
+procedure TWorkbench.AdoptPanel(APanel: TWorkbenchPanel);
 begin
   if not Assigned(APanel) then
   begin
@@ -894,14 +894,14 @@ begin
 
   if Assigned(APanel.FDockPanel) then
   begin
-    raise ESCWorkbenchError.Create(SRes(@SWorkbenchPanelRegistered, [APanel.PanelId]));
+    raise EWorkbenchError.Create(SRes(@SWorkbenchPanelRegistered, [APanel.PanelId]));
   end;
 
   CheckNewPanelId(APanel.PanelId);
   AttachPanel(APanel, NewDockPanel(APanel.PanelId, APanel.Caption, APanel.DefaultArea));
 end;
 
-procedure TSCWorkbench.AlignControls(AControl: TControl; var ARect: TRect);
+procedure TWorkbench.AlignControls(AControl: TControl; var ARect: TRect);
 begin
   inherited;
 
@@ -911,16 +911,16 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.ApplyGroups(const AGroups: TSCWorkbenchAreaIds);
+procedure TWorkbench.ApplyGroups(const AGroups: TWorkbenchAreaIds);
 begin
   // ① 판마다 소속을 맞추고 지금 자리(트리·띄운 창·자동 숨김)에서 거둔다. 둘 다 프로그램 경로라
   //   잠금·Movable 과 무관하다 — 잠근 채로 되돌려도 띄운 창이 남지 않는다.
-  for var LArea := Low(TSCWorkbenchArea) to High(TSCWorkbenchArea) do
+  for var LArea := Low(TWorkbenchArea) to High(TWorkbenchArea) do
   begin
     var LTarget := FHosts[LArea].Docking;
     for var LId in AGroups[LArea] do
     begin
-      var LFrom: TSCWorkbenchArea;
+      var LFrom: TWorkbenchArea;
       if not AreaOf(LId, LFrom) then
       begin
         Continue;
@@ -938,7 +938,7 @@ begin
   end;
 
   // ② 영역마다 첫 판을 놓고 나머지를 같은 탭 줄에 붙인 뒤 첫 판을 활성으로 둔다.
-  for var LArea := Low(TSCWorkbenchArea) to High(TSCWorkbenchArea) do
+  for var LArea := Low(TWorkbenchArea) to High(TWorkbenchArea) do
   begin
     var LIds := AGroups[LArea];
     if Length(LIds) = 0 then
@@ -957,9 +957,9 @@ begin
   end;
 end;
 
-function TSCWorkbench.AreaOf(const AId: string; out AArea: TSCWorkbenchArea): Boolean;
+function TWorkbench.AreaOf(const AId: string; out AArea: TWorkbenchArea): Boolean;
 begin
-  for var LArea := Low(TSCWorkbenchArea) to High(TSCWorkbenchArea) do
+  for var LArea := Low(TWorkbenchArea) to High(TWorkbenchArea) do
   begin
     if Assigned(FHosts[LArea].Docking.FindPanel(AId)) then
     begin
@@ -972,7 +972,7 @@ begin
   Result := False;
 end;
 
-procedure TSCWorkbench.AttachPanel(APanel: TSCWorkbenchPanel; ADockPanel: TSCDockPanel);
+procedure TWorkbench.AttachPanel(APanel: TWorkbenchPanel; ADockPanel: TDockPanel);
 begin
   APanel.FAllowedAreas := APanel.FAllowedAreas + [APanel.FDefaultArea];
   APanel.FWorkbench := Self;
@@ -999,15 +999,15 @@ begin
   RegisterPanelCommand(APanel.FPanelId, APanel.Caption);
 end;
 
-function TSCWorkbench.AreaOfForTest(const AId: string): TSCWorkbenchArea;
+function TWorkbench.AreaOfForTest(const AId: string): TWorkbenchArea;
 begin
   if not AreaOf(AId, Result) then
   begin
-    raise ESCWorkbenchError.Create(SRes(@SWorkbenchPanelIdUnknown, [AId]));
+    raise EWorkbenchError.Create(SRes(@SWorkbenchPanelIdUnknown, [AId]));
   end;
 end;
 
-procedure TSCWorkbench.BuildPanelMenu(AParent: TSCMenuItem);
+procedure TWorkbench.BuildPanelMenu(AParent: TSCMenuItem);
 begin
   if not Assigned(AParent) then
   begin
@@ -1028,21 +1028,21 @@ begin
   AddCommandItem(AParent, SC_WB_CMD_LAYOUT_RESET);
 end;
 
-procedure TSCWorkbench.BeginLayoutUpdate;
+procedure TWorkbench.BeginLayoutUpdate;
 begin
   Inc(FLayoutUpdateDepth);
 end;
 
-procedure TSCWorkbench.CheckNewPanelId(const AId: string);
+procedure TWorkbench.CheckNewPanelId(const AId: string);
 begin
   if AId = '' then
   begin
-    raise ESCWorkbenchError.Create(SRes(@SWorkbenchPanelIdEmpty));
+    raise EWorkbenchError.Create(SRes(@SWorkbenchPanelIdEmpty));
   end;
 
   if Assigned(FindPanel(AId)) then
   begin
-    raise ESCWorkbenchError.Create(SRes(@SWorkbenchPanelIdDuplicate, [AId]));
+    raise EWorkbenchError.Create(SRes(@SWorkbenchPanelIdDuplicate, [AId]));
   end;
 
   EnsureCommands;
@@ -1050,22 +1050,22 @@ begin
   // 무엇이든 만들기 전에 묻는다 — 판을 다 지은 뒤 명령에서 막히면 반쯤 된 판이 남는다.
   if Assigned(FCommands.Get(SC_WB_CMD_PANEL_PREFIX + AId)) then
   begin
-    raise ESCWorkbenchError.Create(SRes(@SWorkbenchCommandNameTaken, [SC_WB_CMD_PANEL_PREFIX + AId]));
+    raise EWorkbenchError.Create(SRes(@SWorkbenchCommandNameTaken, [SC_WB_CMD_PANEL_PREFIX + AId]));
   end;
 end;
 
-procedure TSCWorkbench.CMControlChange(var AMessage: TCMControlChange);
+procedure TWorkbench.CMControlChange(var AMessage: TCMControlChange);
 begin
   inherited;
 
   // 읽는 중에 들어온 판은 Loaded 가 한꺼번에 거둔다. 여기는 디자이너의 붙여넣기·판 추가 verb·잘라내기 자리다.
   if not (csDesigning in ComponentState) or (csLoading in ComponentState) or
-    not (AMessage.Control is TSCWorkbenchPanel) then
+    not (AMessage.Control is TWorkbenchPanel) then
   begin
     Exit;
   end;
 
-  var LPanel := TSCWorkbenchPanel(AMessage.Control);
+  var LPanel := TWorkbenchPanel(AMessage.Control);
   if AMessage.Inserting then
   begin
     RegisterDesignPanel(LPanel);
@@ -1081,7 +1081,7 @@ begin
   DesignPanelChanged;
 end;
 
-function TSCWorkbench.DesignActivePanel(AArea: TSCWorkbenchArea): TSCWorkbenchPanel;
+function TWorkbench.DesignActivePanel(AArea: TWorkbenchArea): TWorkbenchPanel;
 begin
   var LActive := FDesignActive[AArea];
   if Assigned(LActive) and (LActive.DefaultArea = AArea) and FPanels.Contains(LActive) then
@@ -1100,10 +1100,10 @@ begin
   Result := nil;
 end;
 
-function TSCWorkbench.DesignAreaRects(out ADocument: TRect): TSCWorkbenchAreaRects;
+function TWorkbench.DesignAreaRects(out ADocument: TRect): TWorkbenchAreaRects;
 begin
-  var LUsed: array[TSCWorkbenchArea] of Boolean;
-  for var LArea := Low(TSCWorkbenchArea) to High(TSCWorkbenchArea) do
+  var LUsed: array[TWorkbenchArea] of Boolean;
+  for var LArea := Low(TWorkbenchArea) to High(TWorkbenchArea) do
   begin
     LUsed[LArea] := False;
   end;
@@ -1140,7 +1140,7 @@ begin
   ADocument := Rect(LLeft, 0, LW - LRight, LH - LBottom);
 end;
 
-function TSCWorkbench.DesignItemAt(AX, AY: Integer): TPersistent;
+function TWorkbench.DesignItemAt(AX, AY: Integer): TPersistent;
 begin
   Result := nil;
   for var LPanel in FPanels do
@@ -1152,37 +1152,37 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.DesignItemClick(AItem: TPersistent);
+procedure TWorkbench.DesignItemClick(AItem: TPersistent);
 begin
-  if not (AItem is TSCWorkbenchPanel) then
+  if not (AItem is TWorkbenchPanel) then
   begin
     Exit;
   end;
 
-  var LPanel := TSCWorkbenchPanel(AItem);
+  var LPanel := TWorkbenchPanel(AItem);
   FDesignActive[LPanel.DefaultArea] := LPanel;
   DesignPanelChanged;
 end;
 
-function TSCWorkbench.DesignItemRect(AItem: TPersistent): TRect;
+function TWorkbench.DesignItemRect(AItem: TPersistent): TRect;
 begin
-  if AItem is TSCWorkbenchPanel then
+  if AItem is TWorkbenchPanel then
   begin
-    Exit(DesignTabRect(TSCWorkbenchPanel(AItem)));
+    Exit(DesignTabRect(TWorkbenchPanel(AItem)));
   end;
 
   Result := TRect.Empty;
 end;
 
-procedure TSCWorkbench.DesignMoveItem(AItem, ATarget: TPersistent);
+procedure TWorkbench.DesignMoveItem(AItem, ATarget: TPersistent);
 begin
-  if not (AItem is TSCWorkbenchPanel) or not (ATarget is TSCWorkbenchPanel) or (AItem = ATarget) then
+  if not (AItem is TWorkbenchPanel) or not (ATarget is TWorkbenchPanel) or (AItem = ATarget) then
   begin
     Exit;
   end;
 
-  var LFrom := TSCWorkbenchPanel(AItem);
-  var LTo := TSCWorkbenchPanel(ATarget);
+  var LFrom := TWorkbenchPanel(AItem);
+  var LTo := TWorkbenchPanel(ATarget);
   // 다른 영역의 탭 위에 놓으면 그 영역으로 옮긴다 — 기본 영역을 고르는 가장 손쉬운 길이다.
   LFrom.DefaultArea := LTo.DefaultArea;
   FPanels.Move(FPanels.IndexOf(LFrom), FPanels.IndexOf(LTo));
@@ -1193,7 +1193,7 @@ begin
   SCDesignSelect(Self, LFrom);
 end;
 
-procedure TSCWorkbench.DesignPanelChanged;
+procedure TWorkbench.DesignPanelChanged;
 begin
   if not (csDesigning in ComponentState) or (csLoading in ComponentState) then
   begin
@@ -1204,7 +1204,7 @@ begin
   Invalidate;
 end;
 
-function TSCWorkbench.DesignTabRect(APanel: TSCWorkbenchPanel): TRect;
+function TWorkbench.DesignTabRect(APanel: TWorkbenchPanel): TRect;
 begin
   Result := TRect.Empty;
   var LDoc: TRect;
@@ -1244,7 +1244,7 @@ begin
   end;
 end;
 
-function TSCWorkbench.DesignTabStrip(const AArea: TRect): TRect;
+function TWorkbench.DesignTabStrip(const AArea: TRect): TRect;
 begin
   if AArea.IsEmpty then
   begin
@@ -1263,7 +1263,7 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.DockUnknownPanels(const AKnown: TArray<string>);
+procedure TWorkbench.DockUnknownPanels(const AKnown: TArray<string>);
 begin
   for var LPanel in FPanels do
   begin
@@ -1275,7 +1275,7 @@ begin
 
     // 저장본이 모르는 판은 바닥(ResetLayout)이 기본 영역 호스트에 두었고, LoadLayouts 는 저장본에
     //   적힌 판만 옮기므로 지금도 그 호스트에 있다. 트리에서만 빠졌다(「닫힘」).
-    var LArea: TSCWorkbenchArea;
+    var LArea: TWorkbenchArea;
     if not AreaOf(LId, LArea) then
     begin
       Continue;
@@ -1299,7 +1299,7 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.DoLayoutChanged;
+procedure TWorkbench.DoLayoutChanged;
 begin
   if Assigned(FOnLayoutChanged) then
   begin
@@ -1307,7 +1307,7 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.DoLegacyLayout;
+procedure TWorkbench.DoLegacyLayout;
 begin
   if Assigned(FOnLegacyLayout) then
   begin
@@ -1315,7 +1315,7 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.EndLayoutUpdate;
+procedure TWorkbench.EndLayoutUpdate;
 begin
   Dec(FLayoutUpdateDepth);
   if (FLayoutUpdateDepth = 0) and FLayoutChangePending then
@@ -1325,14 +1325,14 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.EnforceAllowedAreas;
+procedure TWorkbench.EnforceAllowedAreas;
 begin
   // 저장본은 허용 영역이 생기기 전(또는 앱이 그 값을 바꾸기 전)에 만들어졌을 수 있다.
   //   LoadLayouts 는 프로그램 경로라 AllowedGroups 를 보지 않으므로 여기서 기본 영역으로 되돌린다.
   for var LPanel in FPanels do
   begin
     var LId := LPanel.PanelId;
-    var LFrom: TSCWorkbenchArea;
+    var LFrom: TWorkbenchArea;
     if not AreaOf(LId, LFrom) or (LFrom in LPanel.AllowedAreas) then
     begin
       Continue;
@@ -1361,7 +1361,7 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.EnsureCommands;
+procedure TWorkbench.EnsureCommands;
 begin
   if Assigned(FCommands) then
   begin
@@ -1376,7 +1376,7 @@ begin
 
   if not Assigned(FCommands) then
   begin
-    FCommands := TSCCommandManager.Instance;
+    FCommands := TCommandManager.Instance;
   end;
 
   AddCommand(SC_WB_CMD_HIDE_ALL, SRes(@SWorkbenchCmdHideAll),
@@ -1407,13 +1407,13 @@ begin
     nil);
 end;
 
-procedure TSCWorkbench.FallBackToDefault(const AReason: string);
+procedure TWorkbench.FallBackToDefault(const AReason: string);
 begin
   TSCLog.Instance.Warn(SRes(@SWorkbenchLayoutLoadFailed, [AReason]), SC_WB_LOG_TAG);
   ResetLayout;
 end;
 
-function TSCWorkbench.FindPanel(const AId: string): TSCWorkbenchPanel;
+function TWorkbench.FindPanel(const AId: string): TWorkbenchPanel;
 begin
   for var LPanel in FPanels do
   begin
@@ -1426,22 +1426,22 @@ begin
   Result := nil;
 end;
 
-function TSCWorkbench.GetAreaExtent(AArea: TSCWorkbenchArea): Integer;
+function TWorkbench.GetAreaExtent(AArea: TWorkbenchArea): Integer;
 begin
   Result := FHosts[AArea].ExpandedExtent;
 end;
 
-function TSCWorkbench.GetAreaVisible(AArea: TSCWorkbenchArea): Boolean;
+function TWorkbench.GetAreaVisible(AArea: TWorkbenchArea): Boolean;
 begin
   Result := FHosts[AArea].Visible;
 end;
 
-function TSCWorkbench.GetManagers: TArray<TSCDockManager>;
+function TWorkbench.GetManagers: TArray<TDockManager>;
 begin
   Result := [FHosts[waLeft].Docking, FHosts[waRight].Docking, FHosts[waBottom].Docking];
 end;
 
-procedure TSCWorkbench.GetChildren(Proc: TGetChildProc; Root: TComponent);
+procedure TWorkbench.GetChildren(Proc: TGetChildProc; Root: TComponent);
 begin
   for var LPanel in FPanels do
   begin
@@ -1455,24 +1455,24 @@ begin
   begin
     var LControl := Controls[I];
     if (LControl.Owner = Root) and
-      not ((LControl is TSCWorkbenchPanel) and FPanels.Contains(TSCWorkbenchPanel(LControl))) then
+      not ((LControl is TWorkbenchPanel) and FPanels.Contains(TWorkbenchPanel(LControl))) then
     begin
       Proc(LControl);
     end;
   end;
 end;
 
-function TSCWorkbench.GetPanel(AIndex: Integer): TSCWorkbenchPanel;
+function TWorkbench.GetPanel(AIndex: Integer): TWorkbenchPanel;
 begin
   Result := FPanels[AIndex];
 end;
 
-function TSCWorkbench.GetPanelCount: Integer;
+function TWorkbench.GetPanelCount: Integer;
 begin
   Result := FPanels.Count;
 end;
 
-procedure TSCWorkbench.HandleManagerLayoutChanged(ASender: TSCDockManager);
+procedure TWorkbench.HandleManagerLayoutChanged(ASender: TDockManager);
 begin
   if csDestroying in ComponentState then
   begin
@@ -1482,23 +1482,23 @@ begin
   NotifyLayoutChanged;
 end;
 
-procedure TSCWorkbench.HidePanel(const AId: string);
+procedure TWorkbench.HidePanel(const AId: string);
 begin
-  var LArea: TSCWorkbenchArea;
+  var LArea: TWorkbenchArea;
   if AreaOf(AId, LArea) then
   begin
     FHosts[LArea].Docking.UndockPanel(AId);
   end;
 end;
 
-function TSCWorkbench.HostForTest(AArea: TSCWorkbenchArea): TSCDockHost;
+function TWorkbench.HostForTest(AArea: TWorkbenchArea): TDockHost;
 begin
   Result := FHosts[AArea];
 end;
 
-function TSCWorkbench.IsPanelOpenForTest(const AId: string): Boolean;
+function TWorkbench.IsPanelOpenForTest(const AId: string): Boolean;
 begin
-  var LArea: TSCWorkbenchArea;
+  var LArea: TWorkbenchArea;
   if not AreaOf(AId, LArea) then
   begin
     Exit(False);
@@ -1508,13 +1508,13 @@ begin
   Result := LManager.IsPanelVisible(AId) or LManager.IsHidden(AId);
 end;
 
-function TSCWorkbench.IsPanelShown(const AId: string): Boolean;
+function TWorkbench.IsPanelShown(const AId: string): Boolean;
 begin
   var LPanel := FindPanel(AId);
   Result := Assigned(LPanel) and Assigned(LPanel.DockPanel) and LPanel.DockPanel.Shown;
 end;
 
-procedure TSCWorkbench.LayoutDesignPreview;
+procedure TWorkbench.LayoutDesignPreview;
 begin
   if FDesignLayouting then
   begin
@@ -1557,16 +1557,16 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.Loaded;
+procedure TWorkbench.Loaded;
 begin
   inherited;
 
-  var LFound: TArray<TSCWorkbenchPanel> := [];
+  var LFound: TArray<TWorkbenchPanel> := [];
   for var I := 0 to ControlCount - 1 do
   begin
-    if (Controls[I] is TSCWorkbenchPanel) and not FPanels.Contains(TSCWorkbenchPanel(Controls[I])) then
+    if (Controls[I] is TWorkbenchPanel) and not FPanels.Contains(TWorkbenchPanel(Controls[I])) then
     begin
-      LFound := LFound + [TSCWorkbenchPanel(Controls[I])];
+      LFound := LFound + [TWorkbenchPanel(Controls[I])];
     end;
   end;
 
@@ -1602,7 +1602,7 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.LoadLayout;
+procedure TWorkbench.LoadLayout;
 begin
   if csDesigning in ComponentState then
   begin
@@ -1618,10 +1618,10 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.MovePanelForTest(const AId: string; AArea: TSCWorkbenchArea);
+procedure TWorkbench.MovePanelForTest(const AId: string; AArea: TWorkbenchArea);
 begin
-  var LGroups: TSCWorkbenchAreaIds;
-  for var LArea := Low(TSCWorkbenchArea) to High(TSCWorkbenchArea) do
+  var LGroups: TWorkbenchAreaIds;
+  for var LArea := Low(TWorkbenchArea) to High(TWorkbenchArea) do
   begin
     var LManager := FHosts[LArea].Docking;
     for var I := 0 to LManager.PanelCount - 1 do
@@ -1644,12 +1644,12 @@ begin
   end;
 end;
 
-function TSCWorkbench.NewDockPanel(const AId, ACaption: string; AArea: TSCWorkbenchArea): TSCDockPanel;
+function TWorkbench.NewDockPanel(const AId, ACaption: string; AArea: TWorkbenchArea): TDockPanel;
 begin
   var LHost := FHosts[AArea];
 
   // 도크 패널의 Parent 는 매니저가 배치할 때 정한다 — 그래서 AddControl 로 호스트에 얹지 않는다.
-  Result := TSCDockPanel.Create(LHost);
+  Result := TDockPanel.Create(LHost);
   try
     Result.Name := UniqueChildName(LHost, 'dock_' + ComponentSafeName(AId));
     Result.PanelId := AId;
@@ -1660,17 +1660,17 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TWorkbench.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
-  if (AOperation = opRemove) and (AComponent is TSCWorkbenchPanel) then
+  if (AOperation = opRemove) and (AComponent is TWorkbenchPanel) then
   begin
-    UnregisterPanel(TSCWorkbenchPanel(AComponent));
+    UnregisterPanel(TWorkbenchPanel(AComponent));
   end;
 end;
 
-procedure TSCWorkbench.NotifyLayoutChanged;
+procedure TWorkbench.NotifyLayoutChanged;
 begin
   if FLayoutUpdateDepth > 0 then
   begin
@@ -1681,7 +1681,7 @@ begin
   DoLayoutChanged;
 end;
 
-procedure TSCWorkbench.Paint;
+procedure TWorkbench.Paint;
 begin
   if not (csDesigning in ComponentState) then
   begin
@@ -1692,7 +1692,7 @@ begin
   PaintDesignPreview;
 end;
 
-procedure TSCWorkbench.PaintDesignPreview;
+procedure TWorkbench.PaintDesignPreview;
 begin
   var LCanvas := Canvas;
   LCanvas.Brush.Style := bsSolid;
@@ -1702,7 +1702,7 @@ begin
 
   var LDoc: TRect;
   var LRects := DesignAreaRects(LDoc);
-  for var LArea := Low(TSCWorkbenchArea) to High(TSCWorkbenchArea) do
+  for var LArea := Low(TWorkbenchArea) to High(TWorkbenchArea) do
   begin
     var LStrip := DesignTabStrip(LRects[LArea]);
     if LStrip.IsEmpty then
@@ -1753,7 +1753,7 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.RecheckShown;
+procedure TWorkbench.RecheckShown;
 begin
   for var LPanel in FPanels do
   begin
@@ -1764,7 +1764,7 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.RegisterDesignPanel(APanel: TSCWorkbenchPanel);
+procedure TWorkbench.RegisterDesignPanel(APanel: TWorkbenchPanel);
 begin
   if FPanels.Contains(APanel) then
   begin
@@ -1776,7 +1776,7 @@ begin
   FPanels.Add(APanel);
 end;
 
-procedure TSCWorkbench.RegisterPanelCommand(const AId, ACaption: string);
+procedure TWorkbench.RegisterPanelCommand(const AId, ACaption: string);
 begin
   AddCommand(SC_WB_CMD_PANEL_PREFIX + AId, ACaption,
     procedure
@@ -1796,14 +1796,14 @@ begin
     end);
 end;
 
-procedure TSCWorkbench.ResetLayout;
+procedure TWorkbench.ResetLayout;
 begin
   if csDesigning in ComponentState then
   begin
     Exit;
   end;
 
-  var LGroups: TSCWorkbenchAreaIds;
+  var LGroups: TWorkbenchAreaIds;
   for var LPanel in FPanels do
   begin
     LGroups[LPanel.DefaultArea] := LGroups[LPanel.DefaultArea] + [LPanel.PanelId];
@@ -1814,7 +1814,7 @@ begin
     FHiddenAll := False;
     ApplyGroups(LGroups);
 
-    for var LArea := Low(TSCWorkbenchArea) to High(TSCWorkbenchArea) do
+    for var LArea := Low(TWorkbenchArea) to High(TWorkbenchArea) do
     begin
       AreaExtent[LArea] := AREA_DEFAULT_EXTENTS[LArea];
       AreaVisible[LArea] := AREA_DEFAULT_VISIBLE[LArea];
@@ -1824,7 +1824,7 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.RestoreLayout;
+procedure TWorkbench.RestoreLayout;
 begin
   var LText := '';
   if FSettingsSection <> '' then
@@ -1854,7 +1854,7 @@ begin
 
       // 주의: 잠금은 맨 끝에 건다 — 잠근 채로 되돌리면 띄운 판이 FloatPanel 에서 거절된다.
       SetLayoutLocked(False);
-      TSCDockManager.LoadLayouts(GetManagers, LRoot.Str('dock'));
+      TDockManager.LoadLayouts(GetManagers, LRoot.Str('dock'));
 
       var LKnown: TArray<string> := [];
       var LKnownArr := LRoot.PathArr('known');
@@ -1872,7 +1872,7 @@ begin
       DockUnknownPanels(LKnown);
       EnforceAllowedAreas;
 
-      for var LArea := Low(TSCWorkbenchArea) to High(TSCWorkbenchArea) do
+      for var LArea := Low(TWorkbenchArea) to High(TWorkbenchArea) do
       begin
         var LItem := LRoot.PathObj('areas.' + LArea.ToString);
         if not Assigned(LItem) then
@@ -1891,7 +1891,7 @@ begin
 
       LayoutLocked := LRoot.Bool('locked', False);
     except
-      on E: ESCDockError do
+      on E: EDockError do
       begin
         FallBackToDefault(E.Message);
       end;
@@ -1905,7 +1905,7 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.SaveLayout;
+procedure TWorkbench.SaveLayout;
 begin
   if FSettingsSection = '' then
   begin
@@ -1918,7 +1918,7 @@ begin
     LRoot.B['locked'] := FLayoutLocked;
 
     var LAreas := LRoot.O['areas'];
-    for var LArea := Low(TSCWorkbenchArea) to High(TSCWorkbenchArea) do
+    for var LArea := Low(TWorkbenchArea) to High(TWorkbenchArea) do
     begin
       var LItem := LAreas.O[LArea.ToString];
       // 모두 숨긴 채 끝내도 다음 기동은 숨기기 전 배치로 연다 — 숨기기는 그 자리의 임시 상태다.
@@ -1940,14 +1940,14 @@ begin
       LKnown.Add(LPanel.PanelId);
     end;
 
-    LRoot.S['dock'] := TSCDockManager.SaveLayouts(GetManagers);
+    LRoot.S['dock'] := TDockManager.SaveLayouts(GetManagers);
     TSCSettings.Instance.SetStr(FSettingsSection, SC_WB_SETTINGS_KEY, LRoot.ToJSON);
   finally
     LRoot.Free;
   end;
 end;
 
-procedure TSCWorkbench.SetAreaExtent(AArea: TSCWorkbenchArea; AValue: Integer);
+procedure TWorkbench.SetAreaExtent(AArea: TWorkbenchArea; AValue: Integer);
 begin
   if FHosts[AArea].ExpandedExtent = AValue then
   begin
@@ -1958,7 +1958,7 @@ begin
   NotifyLayoutChanged;
 end;
 
-procedure TSCWorkbench.SetAreaVisible(AArea: TSCWorkbenchArea; AValue: Boolean);
+procedure TWorkbench.SetAreaVisible(AArea: TWorkbenchArea; AValue: Boolean);
 begin
   // 주의: 호스트의 Visible 이어야 한다 — 판의 보임 알림은 호스트의 CM_SHOWINGCHANGED 가 메운다.
   //   더 위 조상(워크벤치·가운데 기둥)을 감추면 판에 알림이 가지 않는다.
@@ -1988,7 +1988,7 @@ begin
   NotifyLayoutChanged;
 end;
 
-procedure TSCWorkbench.SetHiddenAll(AValue: Boolean);
+procedure TWorkbench.SetHiddenAll(AValue: Boolean);
 begin
   if FHiddenAll = AValue then
   begin
@@ -1999,7 +1999,7 @@ begin
   try
     if AValue then
     begin
-      for var LArea := Low(TSCWorkbenchArea) to High(TSCWorkbenchArea) do
+      for var LArea := Low(TWorkbenchArea) to High(TWorkbenchArea) do
       begin
         FHiddenAreas[LArea] := AreaVisible[LArea];
         AreaVisible[LArea] := False;
@@ -2011,7 +2011,7 @@ begin
     begin
       FHiddenAll := False;
 
-      for var LArea := Low(TSCWorkbenchArea) to High(TSCWorkbenchArea) do
+      for var LArea := Low(TWorkbenchArea) to High(TWorkbenchArea) do
       begin
         AreaVisible[LArea] := FHiddenAreas[LArea];
       end;
@@ -2021,7 +2021,7 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.SetLayoutLocked(AValue: Boolean);
+procedure TWorkbench.SetLayoutLocked(AValue: Boolean);
 begin
   if FLayoutLocked = AValue then
   begin
@@ -2037,7 +2037,7 @@ begin
   NotifyLayoutChanged;
 end;
 
-procedure TSCWorkbench.SetTabPosition(AValue: TSCTabPosition);
+procedure TWorkbench.SetTabPosition(AValue: TTabPosition);
 begin
   FTabPosition := AValue;
   for var LManager in GetManagers do
@@ -2046,12 +2046,12 @@ begin
   end;
 end;
 
-function TSCWorkbench.GetAutoHideStrips(AArea: TSCWorkbenchArea): Boolean;
+function TWorkbench.GetAutoHideStrips(AArea: TWorkbenchArea): Boolean;
 begin
   Result := not Assigned(FHosts[AArea]) or FHosts[AArea].Docking.ShowAutoHideStrips;
 end;
 
-procedure TSCWorkbench.SetAutoHideStrips(AArea: TSCWorkbenchArea; AValue: Boolean);
+procedure TWorkbench.SetAutoHideStrips(AArea: TWorkbenchArea; AValue: Boolean);
 begin
   if Assigned(FHosts[AArea]) then
   begin
@@ -2059,7 +2059,7 @@ begin
   end;
 end;
 
-procedure TSCWorkbench.SetupHost(AHost: TSCDockHost; AEdge: TSCDockEdge; AArea: TSCWorkbenchArea);
+procedure TWorkbench.SetupHost(AHost: TDockHost; AEdge: TDockEdge; AArea: TWorkbenchArea);
 begin
   AHost.DockEdge := AEdge;
   AHost.DockGroup := AArea.ToString;
@@ -2068,9 +2068,9 @@ begin
   AHost.Docking.OnLayoutChanged := HandleManagerLayoutChanged;
 end;
 
-procedure TSCWorkbench.ShowPanel(const AId: string);
+procedure TWorkbench.ShowPanel(const AId: string);
 begin
-  var LArea: TSCWorkbenchArea;
+  var LArea: TWorkbenchArea;
   if not AreaOf(AId, LArea) then
   begin
     Exit;
@@ -2093,7 +2093,7 @@ begin
   LManager.ShowPanel(AId);
 end;
 
-function TSCWorkbench.RemovePanel(const AId: string): Boolean;
+function TWorkbench.RemovePanel(const AId: string): Boolean;
 begin
   var LPanel := FindPanel(AId);
   Result := Assigned(LPanel);
@@ -2103,7 +2103,7 @@ begin
   end;
 
   var LId := LPanel.PanelId;
-  for var LArea := Low(TSCWorkbenchArea) to High(TSCWorkbenchArea) do
+  for var LArea := Low(TWorkbenchArea) to High(TWorkbenchArea) do
   begin
     if Assigned(FHosts[LArea]) and Assigned(FHosts[LArea].Docking.FindPanel(LId)) then
     begin
@@ -2116,7 +2116,7 @@ begin
   LPanel.RemoveFreeNotification(Self);
 
   var LName := SC_WB_CMD_PANEL_PREFIX + LId;
-  if Assigned(FCommands) and TSCCommandManager.IsAlive(FCommands) then
+  if Assigned(FCommands) and TCommandManager.IsAlive(FCommands) then
   begin
     FCommands.Remove(LName);
   end;
@@ -2144,7 +2144,7 @@ begin
   NotifyLayoutChanged;
 end;
 
-procedure TSCWorkbench.UnregisterPanel(APanel: TSCWorkbenchPanel);
+procedure TWorkbench.UnregisterPanel(APanel: TWorkbenchPanel);
 begin
   if not Assigned(FPanels) or (FPanels.IndexOf(APanel) < 0) then
   begin
@@ -2152,7 +2152,7 @@ begin
   end;
 
   FPanels.Remove(APanel);
-  for var LArea := Low(TSCWorkbenchArea) to High(TSCWorkbenchArea) do
+  for var LArea := Low(TWorkbenchArea) to High(TWorkbenchArea) do
   begin
     if FDesignActive[LArea] = APanel then
     begin
@@ -2171,7 +2171,7 @@ begin
   APanel.FWorkbench := nil;
 end;
 
-procedure TSCWorkbench.TogglePanel(const AId: string);
+procedure TWorkbench.TogglePanel(const AId: string);
 begin
   if IsPanelShown(AId) then
   begin
@@ -2187,6 +2187,6 @@ end;
 
 initialization
   // 폼 필드가 없는 판(코드로 읽는 .dfm 조각)도 읽을 때 클래스를 찾게 둔다.
-  RegisterClass(TSCWorkbenchPanel);
+  RegisterClass(TWorkbenchPanel);
 
 end.

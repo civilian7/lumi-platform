@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   스크롤 가능한 커스텀 컨트롤 베이스. TSCScrollController 에 위임하여 D2D 오버레이 스크롤바를
+///   스크롤 가능한 커스텀 컨트롤 베이스. TScrollController 에 위임하여 D2D 오버레이 스크롤바를
 ///   제공합니다. 기본(AutoHide)은 포커스 보유 시 또는 스크롤바(트랙) 영역 호버 시에만 표시하고,
 ///   AutoHide=False 면 내용 초과 시 상시 표시합니다. 서브클래스는 ContentRect 안에 그립니다.
 /// </summary>
@@ -34,31 +34,31 @@ type
   ///   어느 쪽이 나은지는 <b>행 높이와 내용</b>이 정하므로 쓰는 쪽이 고르게 한다.
   ///   주의: <c>suPixel</c> 이 기본이다 — 바꾸면 이미 쓰는 화면들이 말없이 달라진다.
   /// </remarks>
-  TSCScrollUnit = (
+  TScrollUnit = (
     suPixel,
     suRow
   );
 
   /// <summary>스크롤바 표시 옵션 (SCScrollController 재노출)</summary>
-  TSCScrollBarVisible = SCScrollController.TSCScrollBarVisible;
+  TScrollBarVisible = SCScrollController.TScrollBarVisible;
   /// <summary>스크롤 원인 (SCScrollController 재노출)</summary>
-  TSCScrollCause = SCScrollController.TSCScrollCause;
+  TScrollCause = SCScrollController.TScrollCause;
   /// <summary>스크롤 상태 묶음 (SCScrollController 재노출)</summary>
   TSCScrollInfo = SCScrollController.TSCScrollInfo;
   /// <summary>스크롤 알림 이벤트 (SCScrollController 재노출)</summary>
-  TSCScrollInfoEvent = SCScrollController.TSCScrollInfoEvent;
+  TScrollInfoEvent = SCScrollController.TScrollInfoEvent;
   /// <summary>스크롤 힌트 요청 이벤트 (SCScrollController 재노출)</summary>
-  TSCScrollHintEvent = SCScrollController.TSCScrollHintEvent;
+  TScrollHintEvent = SCScrollController.TScrollHintEvent;
 
-  TSCScrollControl = class;
+  TScrollControl = class;
 
   /// <summary>
-  ///   행 목록 컨트롤의 <b>홀수/짝수 행 배경색</b> 설정. <see cref="TSCScrollControl"/> 수준에서
+  ///   행 목록 컨트롤의 <b>홀수/짝수 행 배경색</b> 설정. <see cref="TScrollControl"/> 수준에서
   ///   한 번만 정의한다(리스트·체크리스트·리스트뷰가 모두 이 베이스 파생).
   ///   주의: <c>TSCGrid</c> 의 <c>goAlternateRows</c> + <c>AlternateRowInterval</c> +
   ///     <c>Colors.AltRow</c> 세 갈래를 하나의 서브프로퍼티로 모은 형태다.
   /// </summary>
-  TSCAlternateRows = class(TSCProperty)
+  TAlternateRows = class(TSCProperty)
   strict private
     FColor: TColor;
     FEnabled: Boolean;
@@ -75,7 +75,7 @@ type
     constructor Create(AOwner: TPersistent = nil); reintroduce;
     procedure Assign(ASource: TPersistent); override;
 
-    /// <summary>변경 통지(소유 컨트롤이 Invalidate). TSCBorder 와 같은 규약.</summary>
+    /// <summary>변경 통지(소유 컨트롤이 Invalidate). TBorder 와 같은 규약.</summary>
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
 
     /// <summary>
@@ -101,9 +101,9 @@ type
   /// <summary>
   ///   스크롤바 한 줄(가로 또는 세로)을 그리는 내부 컨트롤. 호스트가 소유한다.
   /// </summary>
-  TSCScrollStrip = class(TSCCustomControl)
+  TScrollStrip = class(TSCCustomControl)
   private
-    FHost: TSCScrollControl;
+    FHost: TScrollControl;
     procedure CMMouseEnter(var AMsg: TMessage); message CM_MOUSEENTER;
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
   protected
@@ -111,15 +111,15 @@ type
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     /// <summary>호스트에 종속된 스트립을 만듭니다. Owner/Parent 는 모두 호스트입니다.</summary>
     /// <param name="AHost">스크롤 상태를 소유한 호스트 컨트롤.</param>
-    constructor CreateFor(AHost: TSCScrollControl); reintroduce;
+    constructor CreateFor(AHost: TScrollControl); reintroduce;
   end;
 
   /// <summary>
-  ///   스크롤 가능한 커스텀 컨트롤 베이스. 내부적으로 TSCScrollController 에 위임한다.
+  ///   스크롤 가능한 커스텀 컨트롤 베이스. 내부적으로 TScrollController 에 위임한다.
   /// </summary>
   /// <remarks>
   ///   <b>UIA Scroll 패턴을 여기서 한 번만 구현한다.</b> 파생 11종(ScrollBox·Memo·ListBox·
@@ -130,21 +130,21 @@ type
   ///   인터페이스 구현이 <b>둘 다</b> 있을 때만 Scroll 패턴을 붙인다 — 죽은 패턴 방지).
   /// </remarks>
   /// <remarks>
-  ///   베이스가 TSCBorderedControl 이라 파생 전체가 표준 Border
+  ///   베이스가 TBorderedControl 이라 파생 전체가 표준 Border
   ///   (Visible/Color/Width/Shape/CornerRadius)를 갖는다. Border.Visible 기본값이
   ///   False 이고 BorderThickness 가 비표시 시 0 을 반환하므로 파생의 클라이언트
   ///   영역·렌더링에는 영향이 없다. 테두리를 실제로 그리려면 파생 Paint 에서
   ///   DrawBorder 를 호출한다.
   /// </remarks>
-  TSCScrollControl = class(TSCBorderedControl, ISCAccessibleScroll, ISCRevealHost)
+  TScrollControl = class(TBorderedControl, ISCAccessibleScroll, ISCRevealHost)
   private
-    FAlternateRows: TSCAlternateRows;
+    FAlternateRows: TAlternateRows;
     procedure AlternateRowsChanged(ASender: TObject);
-    procedure SetAlternateRows(const AValue: TSCAlternateRows);
+    procedure SetAlternateRows(const AValue: TAlternateRows);
   private
-    FScroll: TSCScrollController;
-    FHStrip: TSCScrollStrip;
-    FVStrip: TSCScrollStrip;
+    FScroll: TScrollController;
+    FHStrip: TScrollStrip;
+    FVStrip: TScrollStrip;
     FScrollBarWindowed: Boolean;
     FUpdatingStrips: Boolean;
     FHintWnd: TSCHintWindow;
@@ -156,14 +156,14 @@ type
     FPanLastY: Integer;
     FTouchScroll: Boolean;
 
-    FOnScrollHint: TSCScrollHintEvent;
-    FOnScrollInfo: TSCScrollInfoEvent;
+    FOnScrollHint: TScrollHintEvent;
+    FOnScrollInfo: TScrollInfoEvent;
     FScrollStep: Integer;
-    FScrollUnit: TSCScrollUnit;
-    function  GetOnMarkDraw: TSCScrollMarkDrawEvent;
-    function  GetScrollMarks(AVertical: Boolean): TSCScrollMarks;
-    procedure SetOnMarkDraw(AValue: TSCScrollMarkDrawEvent);
-    procedure SetScrollMarks(AVertical: Boolean; const AValue: TSCScrollMarks);
+    FScrollUnit: TScrollUnit;
+    function  GetOnMarkDraw: TScrollMarkDrawEvent;
+    function  GetScrollMarks(AVertical: Boolean): TScrollMarks;
+    procedure SetOnMarkDraw(AValue: TScrollMarkDrawEvent);
+    procedure SetScrollMarks(AVertical: Boolean; const AValue: TScrollMarks);
     procedure ScrollInfoNotify(ASender: TObject; const AInfo: TSCScrollInfo);
     procedure UpdateScrollHint(const AInfo: TSCScrollInfo);
     procedure InvalidateScrollStrips;
@@ -177,11 +177,11 @@ type
     function  GetContentHeight: Integer;
     function  GetContentWidth: Integer;
     function  GetScrollBarAutoHide: Boolean;
-    function  GetScrollBarVisible: TSCScrollBarVisible;
+    function  GetScrollBarVisible: TScrollBarVisible;
     function  GetScrollLeft: Integer;
     function  GetScrollTop: Integer;
     procedure SetScrollBarAutoHide(AValue: Boolean);
-    procedure SetScrollBarVisible(AValue: TSCScrollBarVisible);
+    procedure SetScrollBarVisible(AValue: TScrollBarVisible);
     procedure SetScrollLeft(AValue: Integer);
     procedure SetScrollTop(AValue: Integer);
     procedure ScrollNotify(Sender: TObject);
@@ -264,7 +264,7 @@ type
     ///   여기서는 아무것도 하지 않습니다(이중 렌더 방지).
     /// </remarks>
     procedure PaintScrollBars; overload;
-    procedure PaintScrollBars(AD2D: TSCD2DCanvas); overload;
+    procedure PaintScrollBars(AD2D: TD2DCanvas); overload;
 
     /// <summary>
     ///   스크롤바 띠의 배경색. 스트립 윈도우가 자기 영역을 이 색으로 채운 뒤 바를 그립니다.
@@ -282,10 +282,10 @@ type
     ///   스크롤바를 <b>전용 자식 윈도우</b>로 그릴지 여부. 기본 False(호스트 표면에 오버레이).
     /// </summary>
     /// <remarks>
-    ///   windowed 자식을 담는 컨테이너(예: <c>TSCScrollBox</c>)만 켭니다. 자식 컨트롤이
+    ///   windowed 자식을 담는 컨테이너(예: <c>TScrollBox</c>)만 켭니다. 자식 컨트롤이
     ///   스크롤바 띠에 걸쳐도 가려지지 않게 하려는 용도입니다 — 배경만 직접 그리는 컨트롤
     ///   (그리드·리스트·트리 등)은 가려질 자식이 없으므로 켤 이유가 없습니다.
-    ///   자세한 배경은 <see cref="TSCScrollStrip"/> 를 보십시오.
+    ///   자세한 배경은 <see cref="TScrollStrip"/> 를 보십시오.
     /// </remarks>
     property ScrollBarWindowed: Boolean read FScrollBarWindowed write SetScrollBarWindowed;
 
@@ -313,17 +313,17 @@ type
     ///   주의: <b>빈 목록은 고장난 것처럼 보인다</b> — 테두리만 남은 상자를 보고 사용자는
     ///   무엇을 해야 할지 알 수 없다. "여기로 끌어 놓으세요" 한 줄이 그 자리를 설명한다.
     ///   <para>목록·격자·표가 모두 같은 이유로 필요하므로 <b>베이스</b>에 둔다 — 처음에는
-    ///   <c>TSCListBox</c> 에만 만들었더니 형제 둘에 없어 비대칭이 됐다.</para>
+    ///   <c>TListBox</c> 에만 만들었더니 형제 둘에 없어 비대칭이 됐다.</para>
     ///   <para>파생은 <c>published property EmptyText;</c> 로 재공개한다.</para>
     /// </remarks>
     property EmptyText: string read FEmptyText write SetEmptyText;
 
     /// <summary>
     ///   홀수/짝수 행 배경색(A7 공통 규격). 기본 <c>Enabled=False</c> 라 켜지 않으면
-    ///   렌더가 종전과 같다. 행 목록을 그리는 파생(<c>TSCListView</c>·<c>TSCListBox</c>·
-    ///   <c>TSCListView</c> 등)이 <see cref="TSCAlternateRows.ColorFor"/> 로 배경색을 정한다.
+    ///   렌더가 종전과 같다. 행 목록을 그리는 파생(<c>TListView</c>·<c>TListBox</c>·
+    ///   <c>TListView</c> 등)이 <see cref="TAlternateRows.ColorFor"/> 로 배경색을 정한다.
     /// </summary>
-    property AlternateRows: TSCAlternateRows read FAlternateRows write SetAlternateRows;
+    property AlternateRows: TAlternateRows read FAlternateRows write SetAlternateRows;
     /// <summary>콘텐츠 전체 높이(px).</summary>
     property ContentHeight: Integer read GetContentHeight;
     /// <summary>콘텐츠 전체 너비(px).</summary>
@@ -335,7 +335,7 @@ type
     ///   주의: <c>suRow</c> 는 <see cref="ScrollRowHeight"/> 가 0 보다 클 때만 뜻이 있다 —
     ///   행 높이를 모르면 픽셀처럼 움직인다.
     /// </remarks>
-    property ScrollUnit: TSCScrollUnit read FScrollUnit write FScrollUnit default suPixel;
+    property ScrollUnit: TScrollUnit read FScrollUnit write FScrollUnit default suPixel;
 
     /// <summary>현재 세로 스크롤 오프셋(px). 대입하면 즉시 스크롤합니다.</summary>
     property ScrollTop: Integer read GetScrollTop write SetScrollTop;
@@ -368,10 +368,10 @@ type
     ///   개요(overview ruler) 좌표계이므로 스크롤해도 다시 설정할 필요가 없습니다.
     /// </summary>
     /// <param name="AVertical">True 면 세로 스크롤바, False 면 가로.</param>
-    property ScrollMarks[AVertical: Boolean]: TSCScrollMarks read GetScrollMarks write SetScrollMarks;
+    property ScrollMarks[AVertical: Boolean]: TScrollMarks read GetScrollMarks write SetScrollMarks;
 
     /// <summary>스크롤바에 직접 그릴 기회를 주는 콜백(썸 앞/뒤 2단계).</summary>
-    property OnScrollBarDraw: TSCScrollMarkDrawEvent read GetOnMarkDraw write SetOnMarkDraw;
+    property OnScrollBarDraw: TScrollMarkDrawEvent read GetOnMarkDraw write SetOnMarkDraw;
     /// <summary>
     ///   스크롤 힌트 창을 지정 텍스트로 띄웁니다(썸 옆에 배치). 빈 문자열이면 감춥니다.
     ///   썸을 드래그하는 동안에는 <c>OnScrollHint</c> 를 통해 자동으로 호출되므로, 직접
@@ -384,12 +384,12 @@ type
     procedure HideScrollHint;
 
     /// <summary>스크롤이 발생할 때마다 원인·위치와 함께 호출됩니다.</summary>
-    property OnScrollInfo: TSCScrollInfoEvent read FOnScrollInfo write FOnScrollInfo;
+    property OnScrollInfo: TScrollInfoEvent read FOnScrollInfo write FOnScrollInfo;
     /// <summary>
     ///   스크롤 위치의 힌트 텍스트를 묻습니다. 썸을 드래그하는 동안 자동으로 호출되며,
     ///   빈 문자열이 아니면 썸 옆에 힌트 창을 띄웁니다.
     /// </summary>
-    property OnScrollHint: TSCScrollHintEvent read FOnScrollHint write FOnScrollHint;
+    property OnScrollHint: TScrollHintEvent read FOnScrollHint write FOnScrollHint;
 
     // ISCAccessibleScroll — UIA Scroll 패턴(IScrollProvider). 파생 전체가 공유한다.
     /// <summary>현재 스크롤 상태(가능 여부·퍼센트·뷰 크기)를 UIA 규약(0~100)으로 보고합니다.</summary>
@@ -419,7 +419,7 @@ type
     /// </remarks>
     property ScrollStep: Integer read FScrollStep write FScrollStep default 0;
     /// <summary>스크롤바를 언제 보일지(늘·필요할 때만·숨김).</summary>
-    property ScrollBarVisible: TSCScrollBarVisible read GetScrollBarVisible write SetScrollBarVisible;
+    property ScrollBarVisible: TScrollBarVisible read GetScrollBarVisible write SetScrollBarVisible;
     /// <summary>
     ///   터치 스크린에서 <b>손가락으로 끌어</b> 내용을 스크롤할 수 있게 합니다(기본 True).
     /// </summary>
@@ -441,7 +441,7 @@ const
   sbvHorizontal = SCScrollController.sbvHorizontal;
   sbvBoth       = SCScrollController.sbvBoth;
 
-  { 주의: TSCScrollCause 는 타입만 재노출돼 있어서 <b>멤버를 쓸 수가 없었다</b> —
+  { 주의: TScrollCause 는 타입만 재노출돼 있어서 <b>멤버를 쓸 수가 없었다</b> —
     OnScrollInfo 를 받아 원인별로 분기하려면 SCScrollController 를 직접 uses 해야 했다.
     타입을 빌려주면 그 값도 함께 빌려줘야 쓸 수 있다. }
   sccProgram    = SCScrollController.sccProgram;
@@ -466,9 +466,9 @@ const
   /// 화살표 키 한 번의 스크롤 양(96DPI 논리 px). 휠 한 칸과 같은 감각으로 맞춘다.
   SCROLL_KEY_STEP = 40;
 
-{$REGION 'TSCScrollStrip'}
+{$REGION 'TScrollStrip'}
 
-constructor TSCScrollStrip.CreateFor(AHost: TSCScrollControl);
+constructor TScrollStrip.CreateFor(AHost: TScrollControl);
 begin
   { Owner 를 호스트로 두어 수명은 호스트가 책임진다. Name 을 비워 두면 .dfm 스트리밍
     대상이 되지 않으므로(스트리밍은 이름 있는 컴포넌트만) 디자인타임에 새어 나가지 않는다. }
@@ -484,7 +484,7 @@ begin
   Visible := False;
 end;
 
-procedure TSCScrollStrip.CMMouseEnter(var AMsg: TMessage);
+procedure TScrollStrip.CMMouseEnter(var AMsg: TMessage);
 begin
   inherited;
 
@@ -492,7 +492,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCScrollStrip.CMMouseLeave(var AMsg: TMessage);
+procedure TScrollStrip.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -500,14 +500,14 @@ begin
   Invalidate;
 end;
 
-function TSCScrollStrip.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
+function TScrollStrip.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
   AMousePos: TPoint): Boolean;
 begin
   FHost.SyncViewport;
   Result := FHost.FScroll.MouseWheel(AShift, AWheelDelta);
 end;
 
-procedure TSCScrollStrip.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TScrollStrip.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   { 컨트롤러는 호스트 클라이언트 좌표로 계산하므로 스트립 원점만큼 되돌려 넘긴다.
     호스트의 MouseDown 이 아니라 컨트롤러로 곧장 보내는 이유는, 이 클릭이 호스트의
@@ -517,20 +517,20 @@ begin
   Invalidate;
 end;
 
-procedure TSCScrollStrip.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TScrollStrip.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   FHost.SyncViewport;
   FHost.FScroll.MouseMove(AShift, AX + Left, AY + Top);
   Invalidate;
 end;
 
-procedure TSCScrollStrip.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TScrollStrip.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   FHost.FScroll.MouseUp(AButton, AShift, AX + Left, AY + Top);
   Invalidate;
 end;
 
-procedure TSCScrollStrip.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TScrollStrip.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 스트립은 불투명하다 — 띠에 걸친 자식은 여기서 잘려 보인다. 네이티브 스크롤바가
     논클라이언트 영역이라 자식이 잘려 보이던 것과 같은 결과다(의도한 동작). }
@@ -549,7 +549,7 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCScrollControl'}
+{$REGION 'TScrollControl'}
 
 /// <summary>
 ///   UIA 스크롤 퍼센트를 계산한다. 스크롤 여지(콘텐츠 - 뷰포트)가 없으면 -1
@@ -597,7 +597,7 @@ begin
   end;
 end;
 
-procedure TSCScrollControl.SetEmptyText(const AValue: string);
+procedure TScrollControl.SetEmptyText(const AValue: string);
 begin
   if FEmptyText <> AValue then
   begin
@@ -606,7 +606,7 @@ begin
   end;
 end;
 
-procedure TSCScrollControl.PaintEmptyText;
+procedure TScrollControl.PaintEmptyText;
 begin
   if (FEmptyText = '') or (D2D = nil) then
   begin
@@ -618,7 +618,7 @@ begin
     Theme('text.secondary'), 1.0, MulDiv(6, CurrentPPI, 96), True);
 end;
 
-function TSCScrollControl.UIAScrollInfo: TSCUIAScrollInfo;
+function TScrollControl.UIAScrollInfo: TSCUIAScrollInfo;
 begin
   Result := Default(TSCUIAScrollInfo);
 
@@ -634,7 +634,7 @@ begin
   Result.VerticalViewSize := ViewSizeOf(ContentHeight, LView.Height);
 end;
 
-procedure TSCScrollControl.UIAScroll(const AHorz, AVert: TSCUIAScrollAmount);
+procedure TScrollControl.UIAScroll(const AHorz, AVert: TSCUIAScrollAmount);
 begin
   var LView := ScrollViewportRect;
 
@@ -650,7 +650,7 @@ begin
   end;
 end;
 
-procedure TSCScrollControl.UIAScrollToPercent(const AHorzPercent, AVertPercent: Double);
+procedure TScrollControl.UIAScrollToPercent(const AHorzPercent, AVertPercent: Double);
 begin
   var LView := ScrollViewportRect;
 
@@ -668,29 +668,29 @@ begin
   end;
 end;
 
-procedure TSCScrollControl.UIAElementScrollIntoView(const AId: Integer);
+procedure TScrollControl.UIAElementScrollIntoView(const AId: Integer);
 begin
   // 베이스는 요소 개념이 없다 — 항목을 가진 파생(리스트·트리 등)이 오버라이드한다.
 end;
 
-constructor TSCScrollControl.Create(AOwner: TComponent);
+constructor TScrollControl.Create(AOwner: TComponent);
 begin
   inherited;
 
 
-  FScroll := TSCScrollController.Create(Self);
+  FScroll := TScrollController.Create(Self);
   FScroll.OnScroll := ScrollNotify;
   FScroll.OnScrollInfo := ScrollInfoNotify;
   FScroll.MarkSender := Self;   // 이벤트 Sender 는 내부 컨트롤러가 아니라 이 컨트롤이어야 한다
 
-  FAlternateRows := TSCAlternateRows.Create(Self);
+  FAlternateRows := TAlternateRows.Create(Self);
   FAlternateRows.OnChange := AlternateRowsChanged;
 
   { 터치 끌기 스크롤은 기본으로 켠다 — 없던 동작이 생기는 것이라 기존 앱을 깨지 않는다. }
   FTouchScroll := True;
 end;
 
-procedure TSCScrollControl.WMGestureNotify(var AMsg: TMessage);
+procedure TScrollControl.WMGestureNotify(var AMsg: TMessage);
 var
   LConfig: GESTURECONFIG;
 begin
@@ -715,7 +715,7 @@ begin
   AMsg.Result := 0;
 end;
 
-procedure TSCScrollControl.WMGesture(var AMsg: TMessage);
+procedure TScrollControl.WMGesture(var AMsg: TMessage);
 var
   LInfo: GESTUREINFO;
 begin
@@ -777,29 +777,29 @@ begin
   end;
 end;
 
-destructor TSCScrollControl.Destroy;
+destructor TScrollControl.Destroy;
 begin
   FreeAndNil(FHintWnd);
   FreeAndNil(FScroll);
   inherited;
 
   { inherited 소멸 중 Paint 경로가 FAlternateRows 를 만질 수 있으므로 이후에 해제한다
-    (TSCBorderedControl 의 FBorder 와 같은 순서). }
+    (TBorderedControl 의 FBorder 와 같은 순서). }
   FreeAndNil(FAlternateRows);
 end;
 
-procedure TSCScrollControl.AlternateRowsChanged(ASender: TObject);
+procedure TScrollControl.AlternateRowsChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCScrollControl.SetAlternateRows(const AValue: TSCAlternateRows);
+procedure TScrollControl.SetAlternateRows(const AValue: TAlternateRows);
 begin
   FAlternateRows.Assign(AValue);
 end;
 
-{$REGION 'TSCAlternateRows'}
-constructor TSCAlternateRows.Create(AOwner: TPersistent);
+{$REGION 'TAlternateRows'}
+constructor TAlternateRows.Create(AOwner: TPersistent);
 begin
   inherited Create(AOwner);
   FColor := clNone;
@@ -807,7 +807,7 @@ begin
   FInterval := 1;
 end;
 
-procedure TSCAlternateRows.Changed;
+procedure TAlternateRows.Changed;
 begin
   if Assigned(FOnChange) then
   begin
@@ -815,11 +815,11 @@ begin
   end;
 end;
 
-procedure TSCAlternateRows.Assign(ASource: TPersistent);
+procedure TAlternateRows.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCAlternateRows then
+  if ASource is TAlternateRows then
   begin
-    var LSrc := TSCAlternateRows(ASource);
+    var LSrc := TAlternateRows(ASource);
     FColor := LSrc.FColor;
     FEnabled := LSrc.FEnabled;
     FInterval := LSrc.FInterval;
@@ -830,7 +830,7 @@ begin
   inherited Assign(ASource);
 end;
 
-function TSCAlternateRows.ColorFor(AIndex: Integer; ADefault, AFallback: TColor): TColor;
+function TAlternateRows.ColorFor(AIndex: Integer; ADefault, AFallback: TColor): TColor;
 begin
   Result := ADefault;
 
@@ -860,7 +860,7 @@ begin
   end;
 end;
 
-procedure TSCAlternateRows.SetColor(const AValue: TColor);
+procedure TAlternateRows.SetColor(const AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -869,7 +869,7 @@ begin
   end;
 end;
 
-procedure TSCAlternateRows.SetEnabled(const AValue: Boolean);
+procedure TAlternateRows.SetEnabled(const AValue: Boolean);
 begin
   if FEnabled <> AValue then
   begin
@@ -878,7 +878,7 @@ begin
   end;
 end;
 
-procedure TSCAlternateRows.SetInterval(const AValue: Integer);
+procedure TAlternateRows.SetInterval(const AValue: Integer);
 begin
   var LNew := AValue;
   if LNew < 1 then
@@ -894,24 +894,24 @@ begin
 end;
 {$ENDREGION}
 
-function TSCScrollControl.MaxScrollLeft: Integer;
+function TScrollControl.MaxScrollLeft: Integer;
 begin
   SyncViewport;
   Result := FScroll.MaxOffsetX;
 end;
 
-function TSCScrollControl.MaxScrollTop: Integer;
+function TScrollControl.MaxScrollTop: Integer;
 begin
   SyncViewport;
   Result := FScroll.MaxOffsetY;
 end;
 
-procedure TSCScrollControl.ScrollToHome(AVertical: Boolean);
+procedure TScrollControl.ScrollToHome(AVertical: Boolean);
 begin
   ScrollToPos(0, AVertical);
 end;
 
-procedure TSCScrollControl.ScrollToEnd(AVertical: Boolean);
+procedure TScrollControl.ScrollToEnd(AVertical: Boolean);
 begin
   SyncViewport;
 
@@ -925,7 +925,7 @@ begin
   end;
 end;
 
-procedure TSCScrollControl.ScrollToPos(APos: Integer; AVertical: Boolean);
+procedure TScrollControl.ScrollToPos(APos: Integer; AVertical: Boolean);
 begin
   { 뷰포트를 먼저 맞춰야 클램프 기준(MaxOffset)이 현재 크기를 반영한다.
     범위를 벗어난 값은 컨트롤러가 알아서 자른다. }
@@ -941,7 +941,7 @@ begin
   end;
 end;
 
-procedure TSCScrollControl.ScrollIntoView(AFrom, ATo: Integer; AVertical: Boolean);
+procedure TScrollControl.ScrollIntoView(AFrom, ATo: Integer; AVertical: Boolean);
 begin
   SyncViewport;
 
@@ -976,7 +976,7 @@ begin
   end;
 end;
 
-function TSCScrollControl.GetScrollMarks(AVertical: Boolean): TSCScrollMarks;
+function TScrollControl.GetScrollMarks(AVertical: Boolean): TScrollMarks;
 begin
   if AVertical then
   begin
@@ -988,7 +988,7 @@ begin
   end;
 end;
 
-procedure TSCScrollControl.SetScrollMarks(AVertical: Boolean; const AValue: TSCScrollMarks);
+procedure TScrollControl.SetScrollMarks(AVertical: Boolean; const AValue: TScrollMarks);
 begin
   if AVertical then
   begin
@@ -1003,12 +1003,12 @@ begin
   InvalidateScrollStrips;
 end;
 
-function TSCScrollControl.GetOnMarkDraw: TSCScrollMarkDrawEvent;
+function TScrollControl.GetOnMarkDraw: TScrollMarkDrawEvent;
 begin
   Result := FScroll.OnMarkDraw;
 end;
 
-procedure TSCScrollControl.SetOnMarkDraw(AValue: TSCScrollMarkDrawEvent);
+procedure TScrollControl.SetOnMarkDraw(AValue: TScrollMarkDrawEvent);
 begin
   FScroll.OnMarkDraw := AValue;
   Invalidate;
@@ -1016,7 +1016,7 @@ begin
 end;
 
 { 컨트롤러의 스크롤 알림을 그대로 올려 보내고, 드래그 중이면 힌트를 갱신한다. }
-procedure TSCScrollControl.ScrollInfoNotify(ASender: TObject; const AInfo: TSCScrollInfo);
+procedure TScrollControl.ScrollInfoNotify(ASender: TObject; const AInfo: TSCScrollInfo);
 begin
   if Assigned(FOnScrollInfo) then
   begin
@@ -1029,7 +1029,7 @@ begin
   end;
 end;
 
-procedure TSCScrollControl.UpdateScrollHint(const AInfo: TSCScrollInfo);
+procedure TScrollControl.UpdateScrollHint(const AInfo: TSCScrollInfo);
 begin
   if not Assigned(FOnScrollHint) then
   begin
@@ -1041,7 +1041,7 @@ begin
   ShowScrollHint(LText, AInfo.Vertical);
 end;
 
-procedure TSCScrollControl.ShowScrollHint(const AText: string; AVertical: Boolean);
+procedure TScrollControl.ShowScrollHint(const AText: string; AVertical: Boolean);
 begin
   if (AText = '') or (not HandleAllocated) then
   begin
@@ -1079,7 +1079,7 @@ begin
   FHintWnd.ActivateHint(LRect, AText);
 end;
 
-procedure TSCScrollControl.HideScrollHint;
+procedure TScrollControl.HideScrollHint;
 begin
   if Assigned(FHintWnd) then
   begin
@@ -1087,13 +1087,13 @@ begin
   end;
 end;
 
-function TSCScrollControl.ScrollStripBgColor: TColor;
+function TScrollControl.ScrollStripBgColor: TColor;
 begin
   { 시트가 값을 주면 그것을, 없으면 기존 테마 토큰 그대로(무회귀). }
   SCResolveColor(ResolvedStyle(ssNormal).Bg, Theme('bg'), Result);
 end;
 
-procedure TSCScrollControl.SetScrollBarWindowed(AValue: Boolean);
+procedure TScrollControl.SetScrollBarWindowed(AValue: Boolean);
 begin
   if FScrollBarWindowed = AValue then
   begin
@@ -1112,14 +1112,14 @@ begin
   Invalidate;
 end;
 
-procedure TSCScrollControl.UpdateScrollStrips;
+procedure TScrollControl.UpdateScrollStrips;
 begin
   if not FScrollBarWindowed then
   begin
     Exit;
   end;
 
-  { 스트립을 만들거나 옮기면 Parent 의 AlignControls 가 다시 돌고, 파생(TSCScrollBox)은
+  { 스트립을 만들거나 옮기면 Parent 의 AlignControls 가 다시 돌고, 파생(TScrollBox)은
     거기서 콘텐츠 크기를 재계산하며 여기로 되돌아온다 — 재진입을 막는다. }
   if FUpdatingStrips then
   begin
@@ -1147,10 +1147,10 @@ begin
     begin
       if not Assigned(FVStrip) then
       begin
-        FVStrip := TSCScrollStrip.CreateFor(Self);
+        FVStrip := TScrollStrip.CreateFor(Self);
       end;
 
-      var LVRect := TSCScrollBarRenderer.ActiveBounds(FScroll.BarState(True));
+      var LVRect := TScrollBarRenderer.ActiveBounds(FScroll.BarState(True));
       FVStrip.SetBounds(LVRect.Left, LVRect.Top, LVRect.Width, LVRect.Height);
       FVStrip.Visible := True;
       FVStrip.BringToFront;
@@ -1165,10 +1165,10 @@ begin
     begin
       if not Assigned(FHStrip) then
       begin
-        FHStrip := TSCScrollStrip.CreateFor(Self);
+        FHStrip := TScrollStrip.CreateFor(Self);
       end;
 
-      var LHRect := TSCScrollBarRenderer.ActiveBounds(FScroll.BarState(False));
+      var LHRect := TScrollBarRenderer.ActiveBounds(FScroll.BarState(False));
       FHStrip.SetBounds(LHRect.Left, LHRect.Top, LHRect.Width, LHRect.Height);
       FHStrip.Visible := True;
       FHStrip.BringToFront;
@@ -1183,7 +1183,7 @@ begin
   end;
 end;
 
-procedure TSCScrollControl.CMMouseEnter(var AMsg: TMessage);
+procedure TScrollControl.CMMouseEnter(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1193,7 +1193,7 @@ begin
     FScroll.MouseEnter;
 end;
 
-procedure TSCScrollControl.CMMouseLeave(var AMsg: TMessage);
+procedure TScrollControl.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1201,22 +1201,22 @@ begin
     FScroll.MouseLeave;
 end;
 
-function TSCScrollControl.ContentRect: TRect;
+function TScrollControl.ContentRect: TRect;
 begin
   Result := ClientRect;
 end;
 
-function TSCScrollControl.ArrowKeysMoveSelection: Boolean;
+function TScrollControl.ArrowKeysMoveSelection: Boolean;
 begin
   Result := False;
 end;
 
-function TSCScrollControl.ScrollRowHeight: Integer;
+function TScrollControl.ScrollRowHeight: Integer;
 begin
   Result := FScrollStep;
 end;
 
-procedure TSCScrollControl.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TScrollControl.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   { AddKeyEvent 로 등록한 사용자 핸들러가 먼저다(베이스 KeyDown). 거기서 소비되면
     Key 가 0 이 되어 아래 표준 처리로 내려오지 않는다. }
@@ -1325,14 +1325,14 @@ begin
   end;
 end;
 
-function TSCScrollControl.WantKeyDlgCode: Word;
+function TScrollControl.WantKeyDlgCode: Word;
 begin
   { 화살표·PageUp/Down 을 폼의 포커스 네비게이션에 빼앗기지 않는다 — 그러지 않으면
     스크롤 컨트롤에서 위/아래 키가 다음 컨트롤로 포커스를 옮겨 버린다. }
   Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
 end;
 
-procedure TSCScrollControl.DoEnter;
+procedure TScrollControl.DoEnter;
 begin
   inherited;
 
@@ -1340,7 +1340,7 @@ begin
   FScroll.HasFocus := True;
 end;
 
-procedure TSCScrollControl.DoExit;
+procedure TScrollControl.DoExit;
 begin
   inherited;
 
@@ -1348,58 +1348,58 @@ begin
   FScroll.HasFocus := False;
 end;
 
-function TSCScrollControl.GetContentHeight: Integer;
+function TScrollControl.GetContentHeight: Integer;
 begin
   Result := FScroll.ContentHeight;
 end;
 
-function TSCScrollControl.GetContentWidth: Integer;
+function TScrollControl.GetContentWidth: Integer;
 begin
   Result := FScroll.ContentWidth;
 end;
 
-function TSCScrollControl.GetScrollBarAutoHide: Boolean;
+function TScrollControl.GetScrollBarAutoHide: Boolean;
 begin
   Result := FScroll.AutoHide;
 end;
 
-function TSCScrollControl.GetScrollBarVisible: TSCScrollBarVisible;
+function TScrollControl.GetScrollBarVisible: TScrollBarVisible;
 begin
   Result := FScroll.ScrollBarVisible;
 end;
 
-function TSCScrollControl.GetScrollLeft: Integer;
+function TScrollControl.GetScrollLeft: Integer;
 begin
   Result := FScroll.OffsetX;
 end;
 
-function TSCScrollControl.GetScrollTop: Integer;
+function TScrollControl.GetScrollTop: Integer;
 begin
   Result := FScroll.OffsetY;
 end;
 
-function TSCScrollControl.IsScrollBarHit(AX, AY: Integer): Boolean;
+function TScrollControl.IsScrollBarHit(AX, AY: Integer): Boolean;
 begin
   SyncViewport;
   Result := FScroll.IsScrollBarHit(AX, AY);
 end;
 
-function TSCScrollControl.IsScrollDragging: Boolean;
+function TScrollControl.IsScrollDragging: Boolean;
 begin
   Result := FScroll.IsDragging;
 end;
 
-function TSCScrollControl.HasVScroll: Boolean;
+function TScrollControl.HasVScroll: Boolean;
 begin
   Result := FScroll.HasV;
 end;
 
-function TSCScrollControl.HasHScroll: Boolean;
+function TScrollControl.HasHScroll: Boolean;
 begin
   Result := FScroll.HasH;
 end;
 
-function TSCScrollControl.EffectiveScrollBarWidth: Integer;
+function TScrollControl.EffectiveScrollBarWidth: Integer;
 begin
   if HandleAllocated then
   begin
@@ -1409,7 +1409,7 @@ begin
   Result := FScroll.EffectiveScrollBarWidth;
 end;
 
-procedure TSCScrollControl.InvalidateScrollStrips;
+procedure TScrollControl.InvalidateScrollStrips;
 begin
   { 스트립 모드에서는 스크롤바가 호스트가 아니라 스트립 표면에 있으므로 별도로 무효화한다. }
   if Assigned(FVStrip) and FVStrip.Visible then
@@ -1423,12 +1423,12 @@ begin
   end;
 end;
 
-procedure TSCScrollControl.ScrollNotify(Sender: TObject);
+procedure TScrollControl.ScrollNotify(Sender: TObject);
 begin
   { 주의: <b>스크롤됐으면 <u>다시 그린다</u>.</b> 이 줄이 없으면 오프셋은 바뀌는데
     화면이 그대로여서 <b>휠이 안 먹는 것처럼</b> 보인다.
     주의: <c>Scrolled</c> 는 <b>서브클래스의 추가 훅</b>이지 다시 그리는 자리가 아니다 —
-      기본이 no-op 이라 그것을 재정의하지 않은 컨트롤(<c>TSCHtmlViewer</c> 등)은
+      기본이 no-op 이라 그것을 재정의하지 않은 컨트롤(<c>THtmlViewer</c> 등)은
       거기에 기대면 <b>영영 다시 그려지지 않는다</b>.
     주의: 두 번 불러도 <c>Invalidate</c> 는 무효 영역을 표시할 뿐이라 <c>WM_PAINT</c> 는
       한 번만 온다 — 이미 <c>Scrolled</c> 에서 그리던 컨트롤에도 부담이 없다. }
@@ -1439,26 +1439,26 @@ begin
   InvalidateScrollStrips;
 end;
 
-procedure TSCScrollControl.Scrolled;
+procedure TScrollControl.Scrolled;
 begin
   { 서브클래스에서 오버라이드 — 기본 no-op }
 end;
 
-procedure TSCScrollControl.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TScrollControl.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   SyncViewport;
   FScroll.MouseDown(AButton, AShift, AX, AY);
 end;
 
-procedure TSCScrollControl.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TScrollControl.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   SyncViewport;
   FScroll.MouseMove(AShift, AX, AY);
 end;
 
-procedure TSCScrollControl.MouseUp(AButton: TMouseButton; AShift: TShiftState;
+procedure TScrollControl.MouseUp(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   inherited;
@@ -1472,7 +1472,7 @@ begin
   HideScrollHint;
 end;
 
-procedure TSCScrollControl.PaintScrollBars;
+procedure TScrollControl.PaintScrollBars;
 begin
   if not BeginD2DPaint then
   begin
@@ -1483,7 +1483,7 @@ begin
   D2D.EndDraw;
 end;
 
-procedure TSCScrollControl.PaintScrollBars(AD2D: TSCD2DCanvas);
+procedure TScrollControl.PaintScrollBars(AD2D: TD2DCanvas);
 begin
   SyncViewport;
 
@@ -1498,29 +1498,29 @@ begin
   FScroll.Paint(AD2D);
 end;
 
-procedure TSCScrollControl.SetContentSize(AWidth, AHeight: Integer);
+procedure TScrollControl.SetContentSize(AWidth, AHeight: Integer);
 begin
   SyncViewport;
   FScroll.SetContentSize(AWidth, AHeight);
 end;
 
-procedure TSCScrollControl.SetScrollBarAutoHide(AValue: Boolean);
+procedure TScrollControl.SetScrollBarAutoHide(AValue: Boolean);
 begin
   FScroll.AutoHide := AValue;
   Invalidate;
 end;
 
-procedure TSCScrollControl.SetScrollBarVisible(AValue: TSCScrollBarVisible);
+procedure TScrollControl.SetScrollBarVisible(AValue: TScrollBarVisible);
 begin
   FScroll.ScrollBarVisible := AValue;
 end;
 
-procedure TSCScrollControl.SetScrollLeft(AValue: Integer);
+procedure TScrollControl.SetScrollLeft(AValue: Integer);
 begin
   FScroll.OffsetX := AValue;
 end;
 
-procedure TSCScrollControl.RevealChild(AChild: TControl);
+procedure TScrollControl.RevealChild(AChild: TControl);
 begin
   if not Assigned(AChild) or (AChild.Parent <> Self) then
   begin
@@ -1541,24 +1541,24 @@ begin
   end;
 end;
 
-procedure TSCScrollControl.SetScrollTop(AValue: Integer);
+procedure TScrollControl.SetScrollTop(AValue: Integer);
 begin
   FScroll.OffsetY := AValue;
 end;
 
-function TSCScrollControl.ScrollViewportRect: TRect;
+function TScrollControl.ScrollViewportRect: TRect;
 begin
   Result := ClientRect;
 end;
 
-function TSCScrollControl.ScrollBarBoundsRect: TRect;
+function TScrollControl.ScrollBarBoundsRect: TRect;
 begin
   // 기본: 뷰포트와 동일(바가 뷰포트 가장자리에 그려짐). 메모처럼 텍스트 패딩과
   // 분리해 가장자리에 붙이려는 컨트롤이 오버라이드한다.
   Result := ScrollViewportRect;
 end;
 
-procedure TSCScrollControl.SyncViewport;
+procedure TScrollControl.SyncViewport;
 begin
   { 핸들 없으면 ScrollViewportRect(ClientRect) 접근이 핸들을 강제 생성 → 부모 미설정 시
     "no parent window". 뷰포트는 Paint 에서 재동기되므로 핸들 있을 때만 동기화한다. }
@@ -1572,7 +1572,7 @@ begin
   end;
 end;
 
-function TSCScrollControl.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
+function TScrollControl.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
   AMousePos: TPoint): Boolean;
 begin
   SyncViewport;

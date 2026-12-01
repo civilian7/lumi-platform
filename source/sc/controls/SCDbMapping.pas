@@ -24,8 +24,8 @@ uses
 /// <param name="AField">대상 필드.</param>
 /// <param name="AColumnType">표시·정렬에 쓸 논리 타입.</param>
 /// <param name="AEditorKind">인플레이스 편집기 종류.</param>
-procedure MapFieldToEditor(const AField: TField; out AColumnType: TSCColumnType;
-  out AEditorKind: TSCEditorKind);
+procedure MapFieldToEditor(const AField: TField; out AColumnType: TColumnType;
+  out AEditorKind: TEditorKind);
 
 /// <summary>
 ///   화면에서 받은 문자열을 컬럼 타입에 맞는 <b>타입별 접근자</b>로 바인딩에 씁니다.
@@ -40,13 +40,13 @@ procedure MapFieldToEditor(const AField: TField; out AColumnType: TSCColumnType;
 /// <param name="AText">화면에서 받은 문자열.</param>
 /// <param name="AFormat">숫자·날짜 파싱에 쓸 서식 설정.</param>
 /// <exception cref="EConvertError">숫자·날짜로 바꿀 수 없는 문자열이면 발생합니다.</exception>
-procedure AssignBindingFromText(const ABinding: ISCFieldBinding; AColumnType: TSCColumnType;
+procedure AssignBindingFromText(const ABinding: ISCFieldBinding; AColumnType: TColumnType;
   const AText: string; const AFormat: TFormatSettings);
 
 implementation
 
-procedure MapFieldToEditor(const AField: TField; out AColumnType: TSCColumnType;
-  out AEditorKind: TSCEditorKind);
+procedure MapFieldToEditor(const AField: TField; out AColumnType: TColumnType;
+  out AEditorKind: TEditorKind);
 begin
   case AField.DataType of
     ftShortint, ftByte, ftSmallint, ftWord, ftInteger, ftLongWord, ftLargeint:
@@ -110,7 +110,7 @@ begin
   Result := TryStrToDateTime(LText.Replace('T', ' '), AValue, LIso);
 end;
 
-procedure AssignBindingFromText(const ABinding: ISCFieldBinding; AColumnType: TSCColumnType;
+procedure AssignBindingFromText(const ABinding: ISCFieldBinding; AColumnType: TColumnType;
   const AText: string; const AFormat: TFormatSettings);
 begin
   // ctBoolean 은 빈값을 NULL 이 아니라 False 로 저장(체크박스 미체크 = False).

@@ -2,9 +2,9 @@
 ///   행이 <b>필드</b>, 열이 <b>레코드</b>인 그리드. 레코드가 늘어날수록 가로로 번진다.
 /// </summary>
 /// <remarks>
-///   주의: <b>가로 그리드를 상속하지 않는다.</b> <c>TSCCustomGrid</c> 는 "행 = 레코드" 전제가
+///   주의: <b>가로 그리드를 상속하지 않는다.</b> <c>TCustomGrid</c> 는 "행 = 레코드" 전제가
 ///   정렬·그룹핑·필터·집계 푸터 전체에 박혀 있어, 축을 뒤집으면 상속으로 얻는 것보다 막아야
-///   할 것이 많아진다. 오브젝트 인스펙터가 같은 판단으로 <c>TSCScrollControl</c> 위에 자체
+///   할 것이 많아진다. 오브젝트 인스펙터가 같은 판단으로 <c>TScrollControl</c> 위에 자체
 ///   구현한 선례를 따른다.
 ///
 ///   <para>대신 <b>재사용할 것은 그대로 재사용한다</b> — 인플레이스 편집기 5종
@@ -40,10 +40,10 @@ uses
 {$ENDREGION}
 
 type
-  TSCCustomVerticalGrid = class;
+  TCustomVerticalGrid = class;
 
   /// <summary>값 열을 몇 개 보여 줄지.</summary>
-  TSCVertLayoutStyle = (
+  TVertLayoutStyle = (
     /// <summary>값 열 1개 — 현재 레코드 상세.</summary>
     vlsSingleRecord,
     /// <summary>값 열 N개 — 레코드를 나란히 비교.</summary>
@@ -51,34 +51,34 @@ type
   );
 
   /// <summary>셀 값을 어디서 가져오는지.</summary>
-  TSCVertDataMode = (
+  TVertDataMode = (
     /// <summary>컨트롤이 내부 배열에 들고 있다(<c>Cells</c>).</summary>
     vdmManual,
     /// <summary>그릴 때마다 <c>OnGetCellText</c> 로 물어본다.</summary>
     vdmVirtual
   );
 
-  TSCGetVertCellTextEvent = procedure(ASender: TObject; ARow, ARecord: Integer;
+  TGetVertCellTextEvent = procedure(ASender: TObject; ARow, ARecord: Integer;
     var AText: string) of object;
-  TSCSetVertCellTextEvent = procedure(ASender: TObject; ARow, ARecord: Integer;
+  TSetVertCellTextEvent = procedure(ASender: TObject; ARow, ARecord: Integer;
     const AText: string) of object;
-  TSCGetRecordCaptionEvent = procedure(ASender: TObject; ARecord: Integer;
+  TGetRecordCaptionEvent = procedure(ASender: TObject; ARecord: Integer;
     var ACaption: string) of object;
 
   /// <summary>세로 그리드의 행 하나 — 가로 그리드의 <b>컬럼</b>에 해당한다.</summary>
   /// <remarks>
-  ///   속성 이름을 <see cref="TSCGridColumn"/> 과 일부러 똑같이 맞췄다. 가로 그리드를 쓰던
+  ///   속성 이름을 <see cref="TGridColumn"/> 과 일부러 똑같이 맞췄다. 가로 그리드를 쓰던
   ///   사람이 같은 개념을 다른 이름으로 다시 배우지 않게 하려는 것이다.
   /// </remarks>
-  TSCVertGridRow = class(TCollectionItem)
+  TVertGridRow = class(TCollectionItem)
   private
     FAlignment: TAlignment;
     FCategory: string;
-    FColumnType: TSCColumnType;
+    FColumnType: TColumnType;
     FDataField: string;
     FDisplayFormat: string;
     FEditMask: string;
-    FEditorKind: TSCEditorKind;
+    FEditorKind: TEditorKind;
     FHeight: Integer;
     FIncrement: Double;
     FLookupList: TStrings;
@@ -104,22 +104,22 @@ type
     procedure SetIndex(AValue: Integer); override;
     /// <summary>이 행을 인플레이스 편집기용 컨텍스트로 옮긴다.</summary>
     /// <returns>편집기가 읽는 속성만 담은 값 묶음.</returns>
-    function  ToEditContext: TSCInplaceEditContext;
+    function  ToEditContext: TInplaceEditContext;
   published
     /// <summary>값 셀의 가로 정렬.</summary>
     property Alignment: TAlignment read FAlignment write FAlignment default taLeftJustify;
     /// <summary>이 행이 속한 범주. 같은 문자열끼리 한 그룹으로 묶인다. 비우면 무범주.</summary>
     property Category: string read FCategory write SetCategory;
     /// <summary>표시·편집에 쓸 논리 타입.</summary>
-    property ColumnType: TSCColumnType read FColumnType write FColumnType default ctText;
-    /// <summary>바인딩할 데이터셋 필드명(<c>TSCDbVerticalGrid</c> 전용).</summary>
+    property ColumnType: TColumnType read FColumnType write FColumnType default ctText;
+    /// <summary>바인딩할 데이터셋 필드명(<c>TDbVerticalGrid</c> 전용).</summary>
     property DataField: string read FDataField write FDataField;
     /// <summary>표시 형식(FormatFloat/FormatDateTime 패턴). 비어 있으면 원본 텍스트.</summary>
     property DisplayFormat: string read FDisplayFormat write FDisplayFormat;
     /// <summary>편집 마스크(TMaskEdit 형식). 비어 있으면 자유 입력.</summary>
     property EditMask: string read FEditMask write FEditMask;
     /// <summary>셀 편집기 종류.</summary>
-    property EditorKind: TSCEditorKind read FEditorKind write FEditorKind default ekText;
+    property EditorKind: TEditorKind read FEditorKind write FEditorKind default ekText;
     /// <summary>이 행의 높이(96DPI 논리값). 0 이면 <c>DefaultRowHeight</c> 를 쓴다.</summary>
     property Height: Integer read FHeight write SetHeight default 0;
     /// <summary>ekSpin 증감 단계.</summary>
@@ -141,32 +141,32 @@ type
   end;
 
   /// <summary>세로 그리드의 행 컬렉션.</summary>
-  TSCVertGridRows = class(TSCOwnedCollection)
+  TVertGridRows = class(TSCOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCVertGridRow;
-    procedure SetItem(AIndex: Integer; AValue: TSCVertGridRow);
+    function  GetItem(AIndex: Integer): TVertGridRow;
+    procedure SetItem(AIndex: Integer; AValue: TVertGridRow);
   protected
     procedure Notify(AItem: TCollectionItem; AAction: TCollectionNotification); override;
     procedure Update(AItem: TCollectionItem); override;
   public
     /// <summary>컬렉션을 만든다.</summary>
     /// <param name="AOwner">소유 그리드.</param>
-    constructor Create(AOwner: TSCCustomVerticalGrid);
+    constructor Create(AOwner: TCustomVerticalGrid);
 
     /// <summary>빈 행을 추가한다.</summary>
-    function Add: TSCVertGridRow;
+    function Add: TVertGridRow;
     /// <summary>행을 추가한다.</summary>
     /// <param name="ATitle">행 이름.</param>
     /// <param name="ADataField">바인딩할 필드명(선택).</param>
     /// <returns>추가된 행.</returns>
-    function AddRow(const ATitle: string; const ADataField: string = ''): TSCVertGridRow;
+    function AddRow(const ATitle: string; const ADataField: string = ''): TVertGridRow;
 
     /// <summary>인덱스로 행에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCVertGridRow read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TVertGridRow read GetItem write SetItem; default;
   end;
 
   /// <summary>세로 그리드의 구현 본체.</summary>
-  TSCCustomVerticalGrid = class(TSCScrollControl, ISCAccessible, ISCEditTarget, ISCExportTarget)
+  TCustomVerticalGrid = class(TScrollControl, ISCAccessible, ISCEditTarget, ISCExportTarget)
   strict private
     /// <summary>
     ///   접혀 있는 범주 이름들.
@@ -179,15 +179,15 @@ type
     /// <summary>표시 순서대로 만난 범주 이름들. 음수 표시 줄이 여기를 가리킨다.</summary>
     FCategoryNames: TStringList;
     FActiveEditor: ISCGridInplaceEditor;
-    FDataMode: TSCVertDataMode;
+    FDataMode: TVertDataMode;
     FDefaultRowHeight: Integer;
     /// <summary>편집 중인 레코드 열. 편집 중이 아니면 -1.</summary>
     FEditRecord: Integer;
     /// <summary>편집 중인 행 인덱스. 편집 중이 아니면 -1.</summary>
     FEditRow: Integer;
-    FInplaceEditors: array[TSCEditorKind] of ISCGridInplaceEditor;
+    FInplaceEditors: array[TEditorKind] of ISCGridInplaceEditor;
     FHeaderWidth: Integer;
-    FLayoutStyle: TSCVertLayoutStyle;
+    FLayoutStyle: TVertLayoutStyle;
     FRecordCount: Integer;
     FRecordHeaderHeight: Integer;
     FRecordIndex: Integer;
@@ -196,7 +196,7 @@ type
     FRecordWidth: Integer;
     FRow: Integer;
     FReadOnly: Boolean;
-    FRows: TSCVertGridRows;
+    FRows: TVertGridRows;
     FShowCategories: Boolean;
     FShowRecordHeader: Boolean;
     /// <summary>수동 모드 값 저장. <c>[행 인덱스][레코드]</c> 순서.</summary>
@@ -205,9 +205,9 @@ type
     FVisibleRows: TArray<Integer>;
     FVisibleValid: Boolean;
 
-    FOnGetCellText: TSCGetVertCellTextEvent;
-    FOnGetRecordCaption: TSCGetRecordCaptionEvent;
-    FOnSetCellText: TSCSetVertCellTextEvent;
+    FOnGetCellText: TGetVertCellTextEvent;
+    FOnGetRecordCaption: TGetRecordCaptionEvent;
+    FOnSetCellText: TSetVertCellTextEvent;
     /// <summary>편집기 5종을 만들어 둔다(종류당 하나를 재사용).</summary>
     procedure CreateInplaceEditors;
     procedure EditorExit(ASender: TObject);
@@ -216,18 +216,18 @@ type
     procedure SetCells(ARow, ARecord: Integer; const AValue: string);
     procedure SetDefaultRowHeight(AValue: Integer);
     procedure SetHeaderWidth(AValue: Integer);
-    procedure SetLayoutStyle(AValue: TSCVertLayoutStyle);
+    procedure SetLayoutStyle(AValue: TVertLayoutStyle);
     procedure SetRecordCount(AValue: Integer);
     procedure SetRecordHeaderHeight(AValue: Integer);
     procedure SetRecordIndex(AValue: Integer);
     { 룩업 행 — 저장값(코드)과 화면에 보이는 명칭 사이를 오간다. 대응표에 없으면 받은 글 그대로다. }
-    function  LookupDisplayOf(ARow: TSCVertGridRow; const ACode: string): string;
-    function  LookupCodeOf(ARow: TSCVertGridRow; const AEditor: ISCGridInplaceEditor; const AText: string): string;
+    function  LookupDisplayOf(ARow: TVertGridRow; const ACode: string): string;
+    function  LookupCodeOf(ARow: TVertGridRow; const AEditor: ISCGridInplaceEditor; const AText: string): string;
     { 현재 행을 보이는 행 가운데 ADelta 만큼 옮긴다(범주 줄은 건너뛴다). }
     procedure MoveCurrentRow(ADelta: Integer);
     procedure SetRecordWidth(AValue: Integer);
     procedure SetRow(AValue: Integer);
-    procedure SetRows(AValue: TSCVertGridRows);
+    procedure SetRows(AValue: TVertGridRows);
     procedure SetShowCategories(AValue: Boolean);
     procedure SetShowRecordHeader(AValue: Boolean);
     function  IsRowsStored: Boolean;
@@ -257,7 +257,7 @@ type
     function  VisibleRowCount: Integer;
     /// <summary>표시 순서 <paramref name="AIndex"/> 번째 줄의 행 객체. 없으면 nil.</summary>
     /// <param name="AIndex">0-based 표시 순서.</param>
-    function  VisibleRow(AIndex: Integer): TSCVertGridRow;
+    function  VisibleRow(AIndex: Integer): TVertGridRow;
     /// <summary>표시 순서 <paramref name="AIndex"/> 번째 줄의 높이(디바이스 픽셀).</summary>
     /// <param name="AIndex">0-based 표시 순서.</param>
     function  VisibleRowHeight(AIndex: Integer): Integer;
@@ -269,7 +269,7 @@ type
     function  VisibleRowAt(AY: Integer): Integer;
     /// <summary>행 컬렉션 인덱스로 행을 얻는다. 범위를 벗어나면 nil.</summary>
     /// <param name="AIndex">0-based 행 인덱스.</param>
-    function  RowAt(AIndex: Integer): TSCVertGridRow;
+    function  RowAt(AIndex: Integer): TVertGridRow;
     /// <summary>표시 순서 <paramref name="AIndex"/> 번째 줄이 범주 줄인지.</summary>
     /// <param name="AIndex">0-based 표시 순서.</param>
     function  IsCategoryRow(AIndex: Integer): Boolean;
@@ -308,8 +308,8 @@ type
     procedure UpdateContentSize;
 
     procedure PaintCategoryRow(AIndex: Integer; const ARect: TRect); virtual;
-    procedure PaintCaptionCell(ARow: TSCVertGridRow; const ARect: TRect); virtual;
-    procedure PaintValueCell(ARow: TSCVertGridRow; ARowIndex, ARecord: Integer;
+    procedure PaintCaptionCell(ARow: TVertGridRow; const ARect: TRect); virtual;
+    procedure PaintValueCell(ARow: TVertGridRow; ARowIndex, ARecord: Integer;
       const ARect: TRect); virtual;
     procedure PaintRecordHeader; virtual;
     procedure PaintVisibleRow(AIndex, AY, AHeight: Integer); virtual;
@@ -350,7 +350,7 @@ type
 
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     procedure DblClick; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     function  ScrollViewportRect: TRect; override;
     function  ArrowKeysMoveSelection: Boolean; override;
@@ -384,7 +384,7 @@ type
     ///   지금 고른 셀 값 하나를 클립보드에 담습니다. <c>Ctrl+C</c> 와 같습니다.
     /// </summary>
     /// <remarks>
-    ///   주의: 형제(<c>TSCGrid</c>·<c>TSCListView</c>·<c>TSCTreeList</c>)에는 모두 있는데
+    ///   주의: 형제(<c>TSCGrid</c>·<c>TListView</c>·<c>TTreeList</c>)에는 모두 있는데
     ///   이 컨트롤에만 없어서 <b>값 하나도 복사할 수 없었다</b>.
     ///   <para>표 전체를 담으려면 <see cref="CopyAllToClipboard"/>.</para>
     /// </remarks>
@@ -411,9 +411,9 @@ type
     /// <summary>전체를 선택한다.</summary>
     procedure EditSelectAll;
     /// <summary>이 형식으로 내보낼 수 있는가(ISCExportTarget).</summary>
-    function  CanExport(AFormat: TSCExportFormat): Boolean;
+    function  CanExport(AFormat: TExportFormat): Boolean;
     /// <summary>파일로 내보낸다(ISCExportTarget).</summary>
-    procedure ExportFile(AFormat: TSCExportFormat; const AFileName: string);
+    procedure ExportFile(AFormat: TExportFormat; const AFileName: string);
     /// <summary>
     ///   표 전체를 탭 구분 텍스트로 클립보드에 담습니다(엑셀에 그대로 붙습니다).
     /// </summary>
@@ -466,39 +466,39 @@ type
     property RecordIndex: Integer read FRecordIndex write SetRecordIndex;
   published
     /// <summary>셀 값을 내부 배열에서 읽을지, 이벤트로 물어볼지.</summary>
-    property DataMode: TSCVertDataMode read FDataMode write FDataMode default vdmManual;
+    property DataMode: TVertDataMode read FDataMode write FDataMode default vdmManual;
     /// <summary>행 기본 높이(96DPI 논리값).</summary>
     property DefaultRowHeight: Integer read FDefaultRowHeight write SetDefaultRowHeight default 24;
     /// <summary>좌측 고정 열의 너비(96DPI 논리값).</summary>
     property HeaderWidth: Integer read FHeaderWidth write SetHeaderWidth default 120;
     /// <summary>값 열을 하나만 둘지, 레코드마다 둘지.</summary>
-    property LayoutStyle: TSCVertLayoutStyle read FLayoutStyle write SetLayoutStyle default vlsSingleRecord;
+    property LayoutStyle: TVertLayoutStyle read FLayoutStyle write SetLayoutStyle default vlsSingleRecord;
     /// <summary>값 열 개수(다중 모드에서만 의미가 있다).</summary>
     property RecordCount: Integer read FRecordCount write SetRecordCount default 1;
     /// <summary>레코드 헤더의 높이(96DPI 논리값).</summary>
     property RecordHeaderHeight: Integer read FRecordHeaderHeight write SetRecordHeaderHeight default 24;
-    /// <summary>전체 편집 금지. 개별 행은 <c>TSCVertGridRow.ReadOnly</c> 로 막는다.</summary>
+    /// <summary>전체 편집 금지. 개별 행은 <c>TVertGridRow.ReadOnly</c> 로 막는다.</summary>
     property ReadOnly: Boolean read FReadOnly write FReadOnly default False;
     /// <summary>값 열 하나의 너비(96DPI 논리값).</summary>
     property RecordWidth: Integer read FRecordWidth write SetRecordWidth default 120;
     /// <summary>행 정의 컬렉션.</summary>
-    property Rows: TSCVertGridRows read FRows write SetRows stored IsRowsStored;
+    property Rows: TVertGridRows read FRows write SetRows stored IsRowsStored;
     /// <summary><c>Category</c> 가 채워진 행들을 범주 줄로 묶어 접을 수 있게 할지.</summary>
     property ShowCategories: Boolean read FShowCategories write SetShowCategories default True;
     /// <summary>레코드 열 캡션 줄을 표시할지.</summary>
     property ShowRecordHeader: Boolean read FShowRecordHeader write SetShowRecordHeader default True;
 
     /// <summary>가상 모드에서 셀 텍스트를 물어본다.</summary>
-    property OnGetCellText: TSCGetVertCellTextEvent read FOnGetCellText write FOnGetCellText;
+    property OnGetCellText: TGetVertCellTextEvent read FOnGetCellText write FOnGetCellText;
     /// <summary>레코드 열의 캡션을 물어본다.</summary>
-    property OnGetRecordCaption: TSCGetRecordCaptionEvent read FOnGetRecordCaption write FOnGetRecordCaption;
+    property OnGetRecordCaption: TGetRecordCaptionEvent read FOnGetRecordCaption write FOnGetRecordCaption;
     /// <summary>가상 모드에서 편집 결과를 알린다.</summary>
-    property OnSetCellText: TSCSetVertCellTextEvent read FOnSetCellText write FOnSetCellText;
+    property OnSetCellText: TSetVertCellTextEvent read FOnSetCellText write FOnSetCellText;
   end;
 
   /// <summary>행이 필드, 열이 레코드인 그리드.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCVerticalGrid = class(TSCCustomVerticalGrid)
+  TVerticalGrid = class(TCustomVerticalGrid)
   published
     property Align;
     property AlternateRows;
@@ -544,9 +544,9 @@ const
   TEXT_PAD_96 = 4;
   GLYPH_SIZE_96 = 14;
 
-{$REGION 'TSCVertGridRow'}
+{$REGION 'TVertGridRow'}
 
-constructor TSCVertGridRow.Create(ACollection: TCollection);
+constructor TVertGridRow.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
 
@@ -562,7 +562,7 @@ begin
   FVisible := True;
 end;
 
-destructor TSCVertGridRow.Destroy;
+destructor TVertGridRow.Destroy;
 begin
   FreeAndNil(FLookupList);
   FreeAndNil(FPickList);
@@ -570,11 +570,11 @@ begin
   inherited;
 end;
 
-procedure TSCVertGridRow.Assign(ASource: TPersistent);
+procedure TVertGridRow.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCVertGridRow then
+  if ASource is TVertGridRow then
   begin
-    var LSrc := TSCVertGridRow(ASource);
+    var LSrc := TVertGridRow(ASource);
 
     FAlignment := LSrc.FAlignment;
     FCategory := LSrc.FCategory;
@@ -601,7 +601,7 @@ begin
   inherited;
 end;
 
-function TSCVertGridRow.GetDisplayName: string;
+function TVertGridRow.GetDisplayName: string;
 begin
   if FTitle <> '' then
   begin
@@ -611,9 +611,9 @@ begin
   Result := inherited GetDisplayName;
 end;
 
-function TSCVertGridRow.ToEditContext: TSCInplaceEditContext;
+function TVertGridRow.ToEditContext: TInplaceEditContext;
 begin
-  Result := Default(TSCInplaceEditContext);
+  Result := Default(TInplaceEditContext);
 
   Result.Alignment := FAlignment;
   Result.ColumnType := FColumnType;
@@ -627,7 +627,7 @@ begin
   Result.PickList := FPickList;
 end;
 
-procedure TSCVertGridRow.SetCategory(const AValue: string);
+procedure TVertGridRow.SetCategory(const AValue: string);
 begin
   if FCategory = AValue then
   begin
@@ -638,7 +638,7 @@ begin
   Changed(True);
 end;
 
-procedure TSCVertGridRow.SetHeight(AValue: Integer);
+procedure TVertGridRow.SetHeight(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -654,19 +654,19 @@ begin
   Changed(True);
 end;
 
-procedure TSCVertGridRow.SetLookupList(AValue: TStrings);
+procedure TVertGridRow.SetLookupList(AValue: TStrings);
 begin
   FLookupList.Assign(AValue);
   Changed(False);
 end;
 
-procedure TSCVertGridRow.SetPickList(AValue: TStrings);
+procedure TVertGridRow.SetPickList(AValue: TStrings);
 begin
   FPickList.Assign(AValue);
   Changed(False);
 end;
 
-procedure TSCVertGridRow.SetTitle(const AValue: string);
+procedure TVertGridRow.SetTitle(const AValue: string);
 begin
   if FTitle = AValue then
   begin
@@ -677,7 +677,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCVertGridRow.SetVisible(AValue: Boolean);
+procedure TVertGridRow.SetVisible(AValue: Boolean);
 begin
   if FVisible = AValue then
   begin
@@ -690,36 +690,36 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCVertGridRows'}
+{$REGION 'TVertGridRows'}
 
-constructor TSCVertGridRows.Create(AOwner: TSCCustomVerticalGrid);
+constructor TVertGridRows.Create(AOwner: TCustomVerticalGrid);
 begin
-  inherited Create(AOwner, TSCVertGridRow);
+  inherited Create(AOwner, TVertGridRow);
 end;
 
-function TSCVertGridRows.Add: TSCVertGridRow;
+function TVertGridRows.Add: TVertGridRow;
 begin
-  Result := TSCVertGridRow(inherited Add);
+  Result := TVertGridRow(inherited Add);
 end;
 
-function TSCVertGridRows.AddRow(const ATitle: string; const ADataField: string): TSCVertGridRow;
+function TVertGridRows.AddRow(const ATitle: string; const ADataField: string): TVertGridRow;
 begin
   Result := Add;
   Result.Title := ATitle;
   Result.DataField := ADataField;
 end;
 
-function TSCVertGridRows.GetItem(AIndex: Integer): TSCVertGridRow;
+function TVertGridRows.GetItem(AIndex: Integer): TVertGridRow;
 begin
-  Result := TSCVertGridRow(inherited Items[AIndex]);
+  Result := TVertGridRow(inherited Items[AIndex]);
 end;
 
-procedure TSCVertGridRows.SetItem(AIndex: Integer; AValue: TSCVertGridRow);
+procedure TVertGridRows.SetItem(AIndex: Integer; AValue: TVertGridRow);
 begin
   inherited Items[AIndex] := AValue;
 end;
 
-procedure TSCVertGridRow.SetIndex(AValue: Integer);
+procedure TVertGridRow.SetIndex(AValue: Integer);
 begin
   { 주의: 수동 모드의 값은 행 번호를 열쇠로 든다. 행의 자리를 바꾸면(Index 대입, Insert) 통지가 오지 않아 값이
     옛 번호에 남고, 제목과 값이 어긋난다 — 자리가 실제로 바뀌었으면 값도 같이 옮긴다. }
@@ -727,32 +727,32 @@ begin
 
   inherited;
 
-  if (Index <> LOld) and (Collection <> nil) and (Collection.Owner is TSCCustomVerticalGrid) then
+  if (Index <> LOld) and (Collection <> nil) and (Collection.Owner is TCustomVerticalGrid) then
   begin
-    TSCCustomVerticalGrid(Collection.Owner).RowMoved(LOld, Index);
+    TCustomVerticalGrid(Collection.Owner).RowMoved(LOld, Index);
   end;
 end;
 
-procedure TSCVertGridRows.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
+procedure TVertGridRows.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
 begin
   { 주의: 수동 모드의 값은 <b>행 번호</b>를 열쇠로 든 배열에 있다. 행이 빠질 때 그 칸을 함께 빼지 않으면
     남은 행들이 한 칸씩 밀린 값을 보이고, 행을 비우고 다른 대상의 행을 다시 넣으면 앞 대상의 값이 보인다.
     컬렉션에서 빠지는 것은 어느 길이든 cnExtracting 을 지난다(그때 번호는 아직 유효하다). }
-  if (AAction = cnExtracting) and (Owner is TSCCustomVerticalGrid) then
+  if (AAction = cnExtracting) and (Owner is TCustomVerticalGrid) then
   begin
-    TSCCustomVerticalGrid(Owner).RowRemoving(AItem.Index);
+    TCustomVerticalGrid(Owner).RowRemoving(AItem.Index);
   end;
 
   inherited;
 end;
 
-procedure TSCVertGridRows.Update(AItem: TCollectionItem);
+procedure TVertGridRows.Update(AItem: TCollectionItem);
 begin
   inherited;
 
-  if Owner is TSCCustomVerticalGrid then
+  if Owner is TCustomVerticalGrid then
   begin
-    var LGrid := TSCCustomVerticalGrid(Owner);
+    var LGrid := TCustomVerticalGrid(Owner);
 
     { 행이 하나라도 바뀌면 표시 목록과 내용 크기가 함께 흔들린다 — 셋을 늘 같이 한다. }
     LGrid.InvalidateVisible;
@@ -763,14 +763,14 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCustomVerticalGrid'}
+{$REGION 'TCustomVerticalGrid'}
 
-function TSCCustomVerticalGrid.IsRowsStored: Boolean;
+function TCustomVerticalGrid.IsRowsStored: Boolean;
 begin
   Result := Rows.Count > 0;
 end;
 
-constructor TSCCustomVerticalGrid.Create(AOwner: TComponent);
+constructor TCustomVerticalGrid.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -786,7 +786,7 @@ begin
   FRecordIndex := 0;
   FRecordWidth := 120;
   FRow := -1;
-  FRows := TSCVertGridRows.Create(Self);
+  FRows := TVertGridRows.Create(Self);
   FShowCategories := True;
   FShowRecordHeader := True;
   FEditRow := -1;
@@ -805,12 +805,12 @@ begin
   CreateInplaceEditors;
 end;
 
-destructor TSCCustomVerticalGrid.Destroy;
+destructor TCustomVerticalGrid.Destroy;
 begin
   { 편집기는 Owner=Self 라 VCL 이 해제한다 — 인터페이스 참조만 먼저 놓아, 해제된
     컨트롤을 가리키는 참조가 남지 않게 한다. }
   FActiveEditor := nil;
-  for var LKind := Low(TSCEditorKind) to High(TSCEditorKind) do
+  for var LKind := Low(TEditorKind) to High(TEditorKind) do
   begin
     FInplaceEditors[LKind] := nil;
   end;
@@ -822,61 +822,61 @@ begin
   inherited;
 end;
 
-function TSCCustomVerticalGrid.CellElementId(AVisibleIndex, ARecord: Integer): Integer;
+function TCustomVerticalGrid.CellElementId(AVisibleIndex, ARecord: Integer): Integer;
 begin
   { 레코드 열이 65535 를 넘으면 화면에 그릴 수도 없는 규모다 — 하위 16비트로 충분하다.
     범주 줄(-1)은 $FFFF 로 접혀 행 요소와 겹치지 않는다. }
   Result := (AVisibleIndex + 1) shl 16 or (ARecord and $FFFF);
 end;
 
-function TSCCustomVerticalGrid.UIARole: TSCUIARole;
+function TCustomVerticalGrid.UIARole: TSCUIARole;
 begin
   Result := urTable;
 end;
 
-function TSCCustomVerticalGrid.UIAName: string;
+function TCustomVerticalGrid.UIAName: string;
 begin
   Result := Name;
 end;
 
-function TSCCustomVerticalGrid.UIAValue: string;
+function TCustomVerticalGrid.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCCustomVerticalGrid.UIAPatterns: TSCUIAPatterns;
+function TCustomVerticalGrid.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upGrid];
 end;
 
-function TSCCustomVerticalGrid.UIAEnabled: Boolean;
+function TCustomVerticalGrid.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCCustomVerticalGrid.UIAInvoke;
+procedure TCustomVerticalGrid.UIAInvoke;
 begin
 end;
 
-function TSCCustomVerticalGrid.UIAToggleState: TSCUIAToggle;
+function TCustomVerticalGrid.UIAToggleState: TSCUIAToggle;
 begin
   Result := utIndeterminate;
 end;
 
-procedure TSCCustomVerticalGrid.UIAToggle;
+procedure TCustomVerticalGrid.UIAToggle;
 begin
 end;
 
-function TSCCustomVerticalGrid.UIAReadOnly: Boolean;
+function TCustomVerticalGrid.UIAReadOnly: Boolean;
 begin
   Result := FReadOnly;
 end;
 
-procedure TSCCustomVerticalGrid.UIASetValue(const AValue: string);
+procedure TCustomVerticalGrid.UIASetValue(const AValue: string);
 begin
 end;
 
-function TSCCustomVerticalGrid.UIAElements: TSCUIAElements;
+function TCustomVerticalGrid.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 
@@ -956,12 +956,12 @@ begin
   end;
 end;
 
-procedure TSCCustomVerticalGrid.UIAElementInvoke(const AId: Integer);
+procedure TCustomVerticalGrid.UIAElementInvoke(const AId: Integer);
 begin
   UIAElementSelect(AId);
 end;
 
-procedure TSCCustomVerticalGrid.UIAElementSelect(const AId: Integer);
+procedure TCustomVerticalGrid.UIAElementSelect(const AId: Integer);
 begin
   var LVisibleIndex := (AId shr 16) - 1;
   if (LVisibleIndex < 0) or (LVisibleIndex >= VisibleRowCount) then
@@ -978,7 +978,7 @@ begin
   RecordIndex := SmallInt(AId and $FFFF);
 end;
 
-procedure TSCCustomVerticalGrid.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCustomVerticalGrid.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   var LVisibleIndex := (AId shr 16) - 1;
   if not IsCategoryRow(LVisibleIndex) then
@@ -989,40 +989,40 @@ begin
   SetCategoryCollapsed(CategoryNameAt(LVisibleIndex), not AExpand);
 end;
 
-function TSCCustomVerticalGrid.UIASelected: Boolean;
+function TCustomVerticalGrid.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCCustomVerticalGrid.UIASelectSelf;
+procedure TCustomVerticalGrid.UIASelectSelf;
 begin
 end;
 
-procedure TSCCustomVerticalGrid.UIAElementToggle(const AId: Integer);
+procedure TCustomVerticalGrid.UIAElementToggle(const AId: Integer);
 begin
 end;
 
-function TSCCustomVerticalGrid.UIARange: TSCUIARange;
+function TCustomVerticalGrid.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCCustomVerticalGrid.UIARangeSetValue(const AValue: Double);
+procedure TCustomVerticalGrid.UIARangeSetValue(const AValue: Double);
 begin
 end;
 
-function TSCCustomVerticalGrid.UIAExpanded: Boolean;
+function TCustomVerticalGrid.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCCustomVerticalGrid.UIAExpandSelf(const AExpand: Boolean);
+procedure TCustomVerticalGrid.UIAExpandSelf(const AExpand: Boolean);
 begin
 end;
 
-procedure TSCCustomVerticalGrid.CreateInplaceEditors;
+procedure TCustomVerticalGrid.CreateInplaceEditors;
 
-  procedure Wire(AEditor: TSCCustomEdit);
+  procedure Wire(AEditor: TCustomEdit);
   begin
     { 주의: Parent 를 가장 먼저 준다 — 이후 설정과 SetFocus 가 윈도우 핸들을 요구한다. }
     AEditor.Parent := Self;
@@ -1034,32 +1034,32 @@ procedure TSCCustomVerticalGrid.CreateInplaceEditors;
   end;
 
 begin
-  for var LKind := Low(TSCEditorKind) to High(TSCEditorKind) do
+  for var LKind := Low(TEditorKind) to High(TEditorKind) do
   begin
     FInplaceEditors[LKind] := nil;
   end;
 
-  var LText := TSCGridTextEdit.Create(Self);
+  var LText := TGridTextEdit.Create(Self);
   Wire(LText);
   FInplaceEditors[ekText] := LText;
 
-  var LSpin := TSCGridSpinInplaceEdit.Create(Self);
+  var LSpin := TGridSpinInplaceEdit.Create(Self);
   Wire(LSpin);
   FInplaceEditors[ekSpin] := LSpin;
 
-  var LCombo := TSCGridComboInplaceEdit.Create(Self);
+  var LCombo := TGridComboInplaceEdit.Create(Self);
   Wire(LCombo);
   LCombo.SelectionOnly := False;
   LCombo.AutoFilter := False;   // 기존값으로 자동 필터링되면 전체 목록을 못 본다
   FInplaceEditors[ekCombo] := LCombo;
 
-  var LDrop := TSCGridComboInplaceEdit.Create(Self);
+  var LDrop := TGridComboInplaceEdit.Create(Self);
   Wire(LDrop);
   LDrop.SelectionOnly := True;
   LDrop.AutoFilter := False;    // 선택 전용에서 일치 항목만 남으면 변경이 불가능해진다
   FInplaceEditors[ekDropDown] := LDrop;
 
-  var LDate := TSCGridDateInplaceEdit.Create(Self);
+  var LDate := TGridDateInplaceEdit.Create(Self);
   LDate.Parent := Self;
   LDate.Visible := False;
   LDate.ShowBorder := False;
@@ -1068,7 +1068,7 @@ begin
   LDate.OnKeyDown := EditorKeyDown;
   FInplaceEditors[ekDate] := LDate;
 
-  var LMemo := TSCGridMemoInplaceEdit.Create(Self);
+  var LMemo := TGridMemoInplaceEdit.Create(Self);
   LMemo.Parent := Self;
   LMemo.Visible := False;
   LMemo.OnExit := EditorExit;
@@ -1077,7 +1077,7 @@ begin
 
   { 주의: 디자인 화면에서는 Visible = False 여도 컨트롤이 보인다(VCL 은 csNoDesignVisible 이 없으면 숨김을 무시한다) —
     칸 편집기는 셀을 편집할 때만 쓰는 부품이라 폼 디자이너에 빈 상자·▾ 로 드러나지 않게 한다. }
-  for var LKind := Low(TSCEditorKind) to High(TSCEditorKind) do
+  for var LKind := Low(TEditorKind) to High(TEditorKind) do
   begin
     if Assigned(FInplaceEditors[LKind]) and ((FInplaceEditors[LKind] as TObject) is TControl) then
     begin
@@ -1087,7 +1087,7 @@ begin
   end;
 end;
 
-procedure TSCCustomVerticalGrid.EditorExit(ASender: TObject);
+procedure TCustomVerticalGrid.EditorExit(ASender: TObject);
 begin
   if IsEditing then
   begin
@@ -1095,7 +1095,7 @@ begin
   end;
 end;
 
-procedure TSCCustomVerticalGrid.EditorKeyDown(ASender: TObject; var AKey: Word;
+procedure TCustomVerticalGrid.EditorKeyDown(ASender: TObject; var AKey: Word;
   AShift: TShiftState);
 begin
   case AKey of
@@ -1113,12 +1113,12 @@ begin
   end;
 end;
 
-function TSCCustomVerticalGrid.IsEditing: Boolean;
+function TCustomVerticalGrid.IsEditing: Boolean;
 begin
   Result := FActiveEditor <> nil;
 end;
 
-function TSCCustomVerticalGrid.BeginEdit(ARow, ARecord: Integer): Boolean;
+function TCustomVerticalGrid.BeginEdit(ARow, ARecord: Integer): Boolean;
 begin
   Result := False;
   if FReadOnly then
@@ -1165,13 +1165,13 @@ end;
   주의: 엔진을 붙들지 않으므로 내보내는 도중 사용자가 접거나 레코드를 옮겨도 결과가 흔들리지
   않는다(그리드의 내보내기 소스와 같은 규칙). }
 type
-  TSCVertGridExportSource = class(TInterfacedObject, ISCExportSource)
+  TVertGridExportSource = class(TInterfacedObject, ISCExportSource)
   private
     FColNames: TArray<string>;
     FRows: TArray<TArray<string>>;
     FCursor: Integer;
   public
-    constructor Create(AGrid: TSCCustomVerticalGrid);
+    constructor Create(AGrid: TCustomVerticalGrid);
     function  ColumnCount: Integer;
     function  ColumnName(AIndex: Integer): string;
     function  ColumnType(AIndex: Integer): TSCExportColType;
@@ -1181,7 +1181,7 @@ type
     procedure Reset;
   end;
 
-constructor TSCVertGridExportSource.Create(AGrid: TSCCustomVerticalGrid);
+constructor TVertGridExportSource.Create(AGrid: TCustomVerticalGrid);
 begin
   inherited Create;
 
@@ -1219,12 +1219,12 @@ begin
   end;
 end;
 
-function TSCVertGridExportSource.ColumnCount: Integer;
+function TVertGridExportSource.ColumnCount: Integer;
 begin
   Result := Length(FColNames);
 end;
 
-function TSCVertGridExportSource.ColumnName(AIndex: Integer): string;
+function TVertGridExportSource.ColumnName(AIndex: Integer): string;
 begin
   if (AIndex >= 0) and (AIndex <= High(FColNames)) then
   begin
@@ -1236,19 +1236,19 @@ begin
   end;
 end;
 
-function TSCVertGridExportSource.ColumnType(AIndex: Integer): TSCExportColType;
+function TVertGridExportSource.ColumnType(AIndex: Integer): TSCExportColType;
 begin
   { 값이 행마다 다른 뜻이라(한 열에 금액·날짜·글자가 섞인다) 타입을 단정하지 않는다. }
   Result := ectText;
 end;
 
-function TSCVertGridExportSource.MoveNext: Boolean;
+function TVertGridExportSource.MoveNext: Boolean;
 begin
   Inc(FCursor);
   Result := FCursor <= High(FRows);
 end;
 
-function TSCVertGridExportSource.Value(AIndex: Integer): string;
+function TVertGridExportSource.Value(AIndex: Integer): string;
 begin
   Result := '';
   if (FCursor < 0) or (FCursor > High(FRows)) then
@@ -1262,38 +1262,38 @@ begin
   end;
 end;
 
-function TSCVertGridExportSource.IsNull(AIndex: Integer): Boolean;
+function TVertGridExportSource.IsNull(AIndex: Integer): Boolean;
 begin
   Result := Value(AIndex) = '';
 end;
 
-procedure TSCVertGridExportSource.Reset;
+procedure TVertGridExportSource.Reset;
 begin
   FCursor := -1;
 end;
 
-procedure TSCCustomVerticalGrid.ExportTo(const AFormat, AFileName: string);
+procedure TCustomVerticalGrid.ExportTo(const AFormat, AFileName: string);
 begin
-  TSCDataExport.ExportFile(TSCVertGridExportSource.Create(Self), AFormat, AFileName,
+  TSCDataExport.ExportFile(TVertGridExportSource.Create(Self), AFormat, AFileName,
     TSCExportOptions.Default);
 end;
 
-procedure TSCCustomVerticalGrid.ExportToCSV(const AFileName: string);
+procedure TCustomVerticalGrid.ExportToCSV(const AFileName: string);
 begin
   ExportTo('csv', AFileName);
 end;
 
-procedure TSCCustomVerticalGrid.ExportToHtml(const AFileName: string);
+procedure TCustomVerticalGrid.ExportToHtml(const AFileName: string);
 begin
   ExportTo('html', AFileName);
 end;
 
-procedure TSCCustomVerticalGrid.ExportToXlsx(const AFileName: string);
+procedure TCustomVerticalGrid.ExportToXlsx(const AFileName: string);
 begin
   ExportTo('xlsx', AFileName);
 end;
 
-procedure TSCCustomVerticalGrid.CopyToClipboard;
+procedure TCustomVerticalGrid.CopyToClipboard;
 begin
   if (FRow < 0) or (FRow >= FRows.Count) then
   begin
@@ -1303,7 +1303,7 @@ begin
   Clipboard.AsText := GetCellText(FRow, FRecordIndex);
 end;
 
-procedure TSCCustomVerticalGrid.CopyAllToClipboard;
+procedure TCustomVerticalGrid.CopyAllToClipboard;
 begin
   var LSB := TStringBuilder.Create;
   try
@@ -1352,7 +1352,7 @@ begin
   end;
 end;
 
-procedure TSCCustomVerticalGrid.RowRemoving(ARow: Integer);
+procedure TCustomVerticalGrid.RowRemoving(ARow: Integer);
 begin
   if csDestroying in ComponentState then
   begin
@@ -1382,7 +1382,7 @@ begin
   end;
 end;
 
-procedure TSCCustomVerticalGrid.RowMoved(AFrom, ATo: Integer);
+procedure TCustomVerticalGrid.RowMoved(AFrom, ATo: Integer);
 begin
   if csDestroying in ComponentState then
   begin
@@ -1425,7 +1425,7 @@ begin
   Invalidate;
 end;
 
-function TSCCustomVerticalGrid.LookupDisplayOf(ARow: TSCVertGridRow; const ACode: string): string;
+function TCustomVerticalGrid.LookupDisplayOf(ARow: TVertGridRow; const ACode: string): string;
 begin
   Result := ACode;
 
@@ -1441,7 +1441,7 @@ begin
   end;
 end;
 
-function TSCCustomVerticalGrid.LookupCodeOf(ARow: TSCVertGridRow; const AEditor: ISCGridInplaceEditor;
+function TCustomVerticalGrid.LookupCodeOf(ARow: TVertGridRow; const AEditor: ISCGridInplaceEditor;
   const AText: string): string;
 begin
   Result := AText;
@@ -1456,9 +1456,9 @@ begin
   var LList := ARow.LookupList;
   var LPicked := -1;
   var LEditorObject := AEditor as TObject;
-  if LEditorObject is TSCGridComboInplaceEdit then
+  if LEditorObject is TGridComboInplaceEdit then
   begin
-    LPicked := TSCGridComboInplaceEdit(LEditorObject).ItemIndex;
+    LPicked := TGridComboInplaceEdit(LEditorObject).ItemIndex;
   end;
 
   if (LPicked >= 0) and (LPicked < LList.Count) and (LList.ValueFromIndex[LPicked] = AText) then
@@ -1475,7 +1475,7 @@ begin
   end;
 end;
 
-procedure TSCCustomVerticalGrid.EndEdit(AAccept: Boolean);
+procedure TCustomVerticalGrid.EndEdit(AAccept: Boolean);
 begin
   if FActiveEditor = nil then
   begin
@@ -1508,22 +1508,22 @@ begin
   Invalidate;
 end;
 
-function TSCCustomVerticalGrid.Scaled96(AValue: Integer): Integer;
+function TCustomVerticalGrid.Scaled96(AValue: Integer): Integer;
 begin
   Result := MulDiv(AValue, FCurrentPPI, 96);
 end;
 
-function TSCCustomVerticalGrid.ScaledHeaderWidth: Integer;
+function TCustomVerticalGrid.ScaledHeaderWidth: Integer;
 begin
   Result := Scaled96(FHeaderWidth);
 end;
 
-function TSCCustomVerticalGrid.ScaledRecordWidth: Integer;
+function TCustomVerticalGrid.ScaledRecordWidth: Integer;
 begin
   Result := Scaled96(FRecordWidth);
 end;
 
-function TSCCustomVerticalGrid.ScaledRecordHeaderHeight: Integer;
+function TCustomVerticalGrid.ScaledRecordHeaderHeight: Integer;
 begin
   if not FShowRecordHeader then
   begin
@@ -1533,12 +1533,12 @@ begin
   Result := Scaled96(FRecordHeaderHeight);
 end;
 
-function TSCCustomVerticalGrid.ContentTop: Integer;
+function TCustomVerticalGrid.ContentTop: Integer;
 begin
   Result := ScaledRecordHeaderHeight;
 end;
 
-procedure TSCCustomVerticalGrid.RebuildVisible;
+procedure TCustomVerticalGrid.RebuildVisible;
 begin
   FVisibleRows := nil;
   FCategoryNames.Clear;
@@ -1574,14 +1574,14 @@ begin
   FVisibleValid := True;
 end;
 
-function TSCCustomVerticalGrid.IsCategoryRow(AIndex: Integer): Boolean;
+function TCustomVerticalGrid.IsCategoryRow(AIndex: Integer): Boolean;
 begin
   EnsureVisible;
 
   Result := (AIndex >= 0) and (AIndex <= High(FVisibleRows)) and (FVisibleRows[AIndex] < 0);
 end;
 
-function TSCCustomVerticalGrid.CategoryNameAt(AIndex: Integer): string;
+function TCustomVerticalGrid.CategoryNameAt(AIndex: Integer): string;
 begin
   Result := '';
   if not IsCategoryRow(AIndex) then
@@ -1598,12 +1598,12 @@ begin
   Result := FCategoryNames[LPos];
 end;
 
-function TSCCustomVerticalGrid.IsCategoryCollapsed(const ACategory: string): Boolean;
+function TCustomVerticalGrid.IsCategoryCollapsed(const ACategory: string): Boolean;
 begin
   Result := FCollapsed.IndexOf(ACategory) >= 0;
 end;
 
-procedure TSCCustomVerticalGrid.SetCategoryCollapsed(const ACategory: string; AValue: Boolean);
+procedure TCustomVerticalGrid.SetCategoryCollapsed(const ACategory: string; AValue: Boolean);
 begin
   if ACategory = '' then
   begin
@@ -1639,12 +1639,12 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomVerticalGrid.InvalidateVisible;
+procedure TCustomVerticalGrid.InvalidateVisible;
 begin
   FVisibleValid := False;
 end;
 
-procedure TSCCustomVerticalGrid.EnsureVisible;
+procedure TCustomVerticalGrid.EnsureVisible;
 begin
   if not FVisibleValid then
   begin
@@ -1652,14 +1652,14 @@ begin
   end;
 end;
 
-function TSCCustomVerticalGrid.VisibleRowCount: Integer;
+function TCustomVerticalGrid.VisibleRowCount: Integer;
 begin
   EnsureVisible;
 
   Result := Length(FVisibleRows);
 end;
 
-function TSCCustomVerticalGrid.VisibleRow(AIndex: Integer): TSCVertGridRow;
+function TCustomVerticalGrid.VisibleRow(AIndex: Integer): TVertGridRow;
 begin
   EnsureVisible;
 
@@ -1671,7 +1671,7 @@ begin
   Result := RowAt(FVisibleRows[AIndex]);
 end;
 
-function TSCCustomVerticalGrid.VisibleRowHeight(AIndex: Integer): Integer;
+function TCustomVerticalGrid.VisibleRowHeight(AIndex: Integer): Integer;
 begin
   { 범주 줄은 행 객체가 없다 — 기본 높이를 쓴다. 0 을 돌려주면 줄이 겹쳐 그려진다. }
   if IsCategoryRow(AIndex) then
@@ -1694,7 +1694,7 @@ begin
   Result := Scaled96(LLogical);
 end;
 
-function TSCCustomVerticalGrid.VisibleRowTop(AIndex: Integer): Integer;
+function TCustomVerticalGrid.VisibleRowTop(AIndex: Integer): Integer;
 begin
   Result := ContentTop - ScrollTop;
 
@@ -1704,7 +1704,7 @@ begin
   end;
 end;
 
-function TSCCustomVerticalGrid.DesignItemAt(AX, AY: Integer): TPersistent;
+function TCustomVerticalGrid.DesignItemAt(AX, AY: Integer): TPersistent;
 begin
   Result := nil;
 
@@ -1715,7 +1715,7 @@ begin
   end;
 end;
 
-function TSCCustomVerticalGrid.VisibleRowAt(AY: Integer): Integer;
+function TCustomVerticalGrid.VisibleRowAt(AY: Integer): Integer;
 begin
   Result := -1;
   if AY < ContentTop then
@@ -1740,7 +1740,7 @@ begin
   end;
 end;
 
-function TSCCustomVerticalGrid.RowAt(AIndex: Integer): TSCVertGridRow;
+function TCustomVerticalGrid.RowAt(AIndex: Integer): TVertGridRow;
 begin
   if (AIndex < 0) or (AIndex >= FRows.Count) then
   begin
@@ -1750,7 +1750,7 @@ begin
   Result := FRows[AIndex];
 end;
 
-function TSCCustomVerticalGrid.EffectiveRecordCount: Integer;
+function TCustomVerticalGrid.EffectiveRecordCount: Integer;
 begin
   if FLayoutStyle = vlsSingleRecord then
   begin
@@ -1760,13 +1760,13 @@ begin
   Result := Max(0, FRecordCount);
 end;
 
-function TSCCustomVerticalGrid.RecordLeft(ARecord: Integer): Integer;
+function TCustomVerticalGrid.RecordLeft(ARecord: Integer): Integer;
 begin
   { 주의: 고정 열은 가로 스크롤에서 빠진다 — 값 열만 밀린다. }
   Result := ScaledHeaderWidth + ARecord * ScaledRecordWidth - ScrollLeft;
 end;
 
-function TSCCustomVerticalGrid.RecordAt(AX: Integer): Integer;
+function TCustomVerticalGrid.RecordAt(AX: Integer): Integer;
 begin
   Result := -1;
   if AX < ScaledHeaderWidth then
@@ -1789,7 +1789,7 @@ begin
   Result := LIndex;
 end;
 
-function TSCCustomVerticalGrid.CellRect(ARow, ARecord: Integer): TRect;
+function TCustomVerticalGrid.CellRect(ARow, ARecord: Integer): TRect;
 begin
   Result := TRect.Empty;
 
@@ -1823,7 +1823,7 @@ begin
   Result := Rect(LLeft, LTop, LLeft + ScaledRecordWidth, LTop + VisibleRowHeight(LVisibleIndex));
 end;
 
-function TSCCustomVerticalGrid.GetCellText(ARow, ARecord: Integer): string;
+function TCustomVerticalGrid.GetCellText(ARow, ARecord: Integer): string;
 begin
   Result := '';
 
@@ -1850,7 +1850,7 @@ begin
   Result := FValues[ARow][ARecord];
 end;
 
-procedure TSCCustomVerticalGrid.SetCellText(ARow, ARecord: Integer; const AText: string);
+procedure TCustomVerticalGrid.SetCellText(ARow, ARecord: Integer; const AText: string);
 begin
   if FDataMode = vdmVirtual then
   begin
@@ -1887,7 +1887,7 @@ begin
   FValues[ARow][ARecord] := AText;
 end;
 
-function TSCCustomVerticalGrid.GetRecordCaption(ARecord: Integer): string;
+function TCustomVerticalGrid.GetRecordCaption(ARecord: Integer): string;
 begin
   Result := '';
 
@@ -1897,18 +1897,18 @@ begin
   end;
 end;
 
-function TSCCustomVerticalGrid.GetCells(ARow, ARecord: Integer): string;
+function TCustomVerticalGrid.GetCells(ARow, ARecord: Integer): string;
 begin
   Result := GetCellText(ARow, ARecord);
 end;
 
-procedure TSCCustomVerticalGrid.SetCells(ARow, ARecord: Integer; const AValue: string);
+procedure TCustomVerticalGrid.SetCells(ARow, ARecord: Integer; const AValue: string);
 begin
   SetCellText(ARow, ARecord, AValue);
   Invalidate;
 end;
 
-procedure TSCCustomVerticalGrid.UpdateContentSize;
+procedure TCustomVerticalGrid.UpdateContentSize;
 begin
   var LHeight := 0;
   for var I := 0 to VisibleRowCount - 1 do
@@ -1921,7 +1921,7 @@ begin
   SetContentSize(EffectiveRecordCount * ScaledRecordWidth, LHeight);
 end;
 
-procedure TSCCustomVerticalGrid.PaintCaptionCell(ARow: TSCVertGridRow; const ARect: TRect);
+procedure TCustomVerticalGrid.PaintCaptionCell(ARow: TVertGridRow; const ARect: TRect);
 begin
   D2D.FillRect(ARect, ThemeColorOr('grid.header.bg', Theme('bg.secondary')));
   D2D.DrawVLine(ARect.Right - 1, ARect.Top, ARect.Bottom,
@@ -1934,7 +1934,7 @@ begin
     ARow.Title, taLeftJustify, ThemeColorOr('grid.header.fg', Theme('text')), 1.0, 0);
 end;
 
-procedure TSCCustomVerticalGrid.PaintValueCell(ARow: TSCVertGridRow; ARowIndex, ARecord: Integer;
+procedure TCustomVerticalGrid.PaintValueCell(ARow: TVertGridRow; ARowIndex, ARecord: Integer;
   const ARect: TRect);
 begin
   var LBg := ThemeColorOr('grid.bg', Color);
@@ -1981,7 +1981,7 @@ begin
   end;
 end;
 
-procedure TSCCustomVerticalGrid.PaintRecordHeader;
+procedure TCustomVerticalGrid.PaintRecordHeader;
 begin
   var LHeight := ScaledRecordHeaderHeight;
   if LHeight <= 0 then
@@ -2020,7 +2020,7 @@ begin
   D2D.DrawHLine(0, ClientWidth, LHeight - 1, LLine);
 end;
 
-function TSCCustomVerticalGrid.CategoryGlyphRect(const ARect: TRect): TRect;
+function TCustomVerticalGrid.CategoryGlyphRect(const ARect: TRect): TRect;
 begin
   var LPad := Scaled96(TEXT_PAD_96);
   var LSize := Min(ARect.Height - LPad, Scaled96(GLYPH_SIZE_96));
@@ -2034,7 +2034,7 @@ begin
   Result := Rect(ARect.Left + LPad, LTop, ARect.Left + LPad + LSize, LTop + LSize);
 end;
 
-procedure TSCCustomVerticalGrid.PaintCategoryRow(AIndex: Integer; const ARect: TRect);
+procedure TCustomVerticalGrid.PaintCategoryRow(AIndex: Integer; const ARect: TRect);
 begin
   var LName := CategoryNameAt(AIndex);
 
@@ -2046,14 +2046,14 @@ begin
 
   { 주의: 글리프는 공용 렌더러로 그린다 — 손으로 그리면 DPI 스케일이 빠지고 다른 컨트롤과
     모양이 갈린다. }
-  TSCGlyphs.DrawExpand(D2D, LGlyph, not IsCategoryCollapsed(LName), False, FCurrentPPI);
+  TGlyphs.DrawExpand(D2D, LGlyph, not IsCategoryCollapsed(LName), False, FCurrentPPI);
 
   var LPad := Scaled96(TEXT_PAD_96);
   D2D.DrawTextRect(Rect(LGlyph.Right + LPad, ARect.Top, ARect.Right - LPad, ARect.Bottom),
     LName, taLeftJustify, ThemeColorOr('grid.group.fg', Theme('text')), 1.0, 0);
 end;
 
-procedure TSCCustomVerticalGrid.PaintVisibleRow(AIndex, AY, AHeight: Integer);
+procedure TCustomVerticalGrid.PaintVisibleRow(AIndex, AY, AHeight: Integer);
 begin
   { 범주 줄은 폭을 통째로 쓴다 — 값 열로 나누지 않는다. }
   if IsCategoryRow(AIndex) then
@@ -2090,7 +2090,7 @@ begin
   PaintCaptionCell(LRow, Rect(0, AY, ScaledHeaderWidth, AY + AHeight));
 end;
 
-procedure TSCCustomVerticalGrid.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TCustomVerticalGrid.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   EnsureVisible;
 
@@ -2123,7 +2123,7 @@ begin
   PaintScrollBars(D2D);
 end;
 
-procedure TSCCustomVerticalGrid.DblClick;
+procedure TCustomVerticalGrid.DblClick;
 begin
   inherited;
 
@@ -2135,7 +2135,7 @@ begin
   end;
 end;
 
-function TSCCustomVerticalGrid.ScrollViewportRect: TRect;
+function TCustomVerticalGrid.ScrollViewportRect: TRect;
 begin
   { 주의: 굴러가는 것은 값 영역뿐이다 — 왼쪽의 제목 열과 위의 레코드 머리글은 고정이다. 뷰포트를 전체로 두면
     굴릴 수 있는 범위가 그 고정 폭·높이만큼 모자라, 마지막 레코드 열과 마지막 행에 닿지 못한다. }
@@ -2144,13 +2144,13 @@ begin
   Result.Top := Min(Result.Bottom, Result.Top + ContentTop);
 end;
 
-function TSCCustomVerticalGrid.ArrowKeysMoveSelection: Boolean;
+function TCustomVerticalGrid.ArrowKeysMoveSelection: Boolean;
 begin
   // 방향키는 현재 칸을 옮긴다 — 스크롤 기반이 먼저 먹으면 키보드로 칸을 고를 수 없다.
   Result := True;
 end;
 
-procedure TSCCustomVerticalGrid.MoveCurrentRow(ADelta: Integer);
+procedure TCustomVerticalGrid.MoveCurrentRow(ADelta: Integer);
 begin
   EnsureVisible;
 
@@ -2218,7 +2218,7 @@ begin
   end;
 end;
 
-procedure TSCCustomVerticalGrid.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TCustomVerticalGrid.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   { 편집 중 키는 편집기가 먼저 받는다 — 여기 오는 것은 편집기 밖의 키다. }
   if (Key = Ord('C')) and (ssCtrl in Shift) then
@@ -2291,7 +2291,7 @@ begin
   inherited;
 end;
 
-procedure TSCCustomVerticalGrid.MouseDown(AButton: TMouseButton; AShift: TShiftState;
+procedure TCustomVerticalGrid.MouseDown(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   inherited;
@@ -2334,7 +2334,7 @@ begin
   end;
 end;
 
-procedure TSCCustomVerticalGrid.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TCustomVerticalGrid.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   { 논리 메트릭은 전부 96DPI 기준으로 보관하고 그릴 때 스케일하므로 여기서 고칠 필드가 없다.
     내용 크기만 새 배율로 다시 계산한다. }
@@ -2343,14 +2343,14 @@ begin
   UpdateContentSize;
 end;
 
-procedure TSCCustomVerticalGrid.Resize;
+procedure TCustomVerticalGrid.Resize;
 begin
   inherited;
 
   UpdateContentSize;
 end;
 
-procedure TSCCustomVerticalGrid.Scrolled;
+procedure TCustomVerticalGrid.Scrolled;
 begin
   inherited;
 
@@ -2364,7 +2364,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomVerticalGrid.SetDefaultRowHeight(AValue: Integer);
+procedure TCustomVerticalGrid.SetDefaultRowHeight(AValue: Integer);
 begin
   if AValue < 1 then
   begin
@@ -2381,7 +2381,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomVerticalGrid.SetHeaderWidth(AValue: Integer);
+procedure TCustomVerticalGrid.SetHeaderWidth(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -2397,7 +2397,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomVerticalGrid.SetLayoutStyle(AValue: TSCVertLayoutStyle);
+procedure TCustomVerticalGrid.SetLayoutStyle(AValue: TVertLayoutStyle);
 begin
   if FLayoutStyle = AValue then
   begin
@@ -2422,7 +2422,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomVerticalGrid.SetRecordCount(AValue: Integer);
+procedure TCustomVerticalGrid.SetRecordCount(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -2449,7 +2449,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomVerticalGrid.SetRecordHeaderHeight(AValue: Integer);
+procedure TCustomVerticalGrid.SetRecordHeaderHeight(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -2465,7 +2465,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomVerticalGrid.SetRecordIndex(AValue: Integer);
+procedure TCustomVerticalGrid.SetRecordIndex(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -2494,7 +2494,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomVerticalGrid.SetRecordWidth(AValue: Integer);
+procedure TCustomVerticalGrid.SetRecordWidth(AValue: Integer);
 begin
   if AValue < 1 then
   begin
@@ -2511,7 +2511,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomVerticalGrid.SetRow(AValue: Integer);
+procedure TCustomVerticalGrid.SetRow(AValue: Integer);
 begin
   if AValue < -1 then
   begin
@@ -2532,12 +2532,12 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomVerticalGrid.SetRows(AValue: TSCVertGridRows);
+procedure TCustomVerticalGrid.SetRows(AValue: TVertGridRows);
 begin
   FRows.Assign(AValue);
 end;
 
-procedure TSCCustomVerticalGrid.SetShowCategories(AValue: Boolean);
+procedure TCustomVerticalGrid.SetShowCategories(AValue: Boolean);
 begin
   if FShowCategories = AValue then
   begin
@@ -2550,7 +2550,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomVerticalGrid.SetShowRecordHeader(AValue: Boolean);
+procedure TCustomVerticalGrid.SetShowRecordHeader(AValue: Boolean);
 begin
   if FShowRecordHeader = AValue then
   begin
@@ -2564,59 +2564,59 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCustomVerticalGrid (복사·내보내기)'}
-function TSCCustomVerticalGrid.CanCut: Boolean;
+{$REGION 'TCustomVerticalGrid (복사·내보내기)'}
+function TCustomVerticalGrid.CanCut: Boolean;
 begin
   Result := False;
 end;
 
-function TSCCustomVerticalGrid.CanCopy: Boolean;
+function TCustomVerticalGrid.CanCopy: Boolean;
 begin
   Result := True;
 end;
 
-function TSCCustomVerticalGrid.CanPaste: Boolean;
+function TCustomVerticalGrid.CanPaste: Boolean;
 begin
   Result := False;
 end;
 
-function TSCCustomVerticalGrid.CanDelete: Boolean;
+function TCustomVerticalGrid.CanDelete: Boolean;
 begin
   Result := False;
 end;
 
-function TSCCustomVerticalGrid.CanSelectAll: Boolean;
+function TCustomVerticalGrid.CanSelectAll: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCCustomVerticalGrid.EditCut;
+procedure TCustomVerticalGrid.EditCut;
 begin
 end;
 
-procedure TSCCustomVerticalGrid.EditCopy;
+procedure TCustomVerticalGrid.EditCopy;
 begin
   CopyToClipboard;
 end;
 
-procedure TSCCustomVerticalGrid.EditPaste;
+procedure TCustomVerticalGrid.EditPaste;
 begin
 end;
 
-procedure TSCCustomVerticalGrid.EditDelete;
+procedure TCustomVerticalGrid.EditDelete;
 begin
 end;
 
-procedure TSCCustomVerticalGrid.EditSelectAll;
+procedure TCustomVerticalGrid.EditSelectAll;
 begin
 end;
 
-function TSCCustomVerticalGrid.CanExport(AFormat: TSCExportFormat): Boolean;
+function TCustomVerticalGrid.CanExport(AFormat: TExportFormat): Boolean;
 begin
   Result := AFormat in [exCsv, exHtml, exXlsx];
 end;
 
-procedure TSCCustomVerticalGrid.ExportFile(AFormat: TSCExportFormat; const AFileName: string);
+procedure TCustomVerticalGrid.ExportFile(AFormat: TExportFormat; const AFileName: string);
 begin
   case AFormat of
     exCsv:

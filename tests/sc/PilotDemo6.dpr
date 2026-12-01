@@ -1,6 +1,6 @@
-program PilotDemo6;
+﻿program PilotDemo6;
 
-{ Port pilot P6: the IDE's frame. A TSCDockHost lays out docked panels the
+{ Port pilot P6: the IDE's frame. A TDockHost lays out docked panels the
   way the IDE will: a file list on the left, the code editor in the middle,
   the object inspector on the right, and output with a tabbed error list at
   the bottom. Each panel's content is a real SC control.
@@ -17,10 +17,10 @@ uses
 type
   TPilot = class(TForm)
   public
-    Dock: TSCDockHost;
+    Dock: TDockHost;
     Editor: TSCCodeEditor;
     Inspector: TSCObjectInspector;
-    function NewPanel(const AId, ATitle: string; AContent: TControl): TSCDockPanel;
+    function NewPanel(const AId, ATitle: string; AContent: TControl): TDockPanel;
     function NewNote(const AText: string): TSCLabel;
     procedure Build;
   end;
@@ -31,9 +31,9 @@ begin
   Result.Caption := AText;
 end;
 
-function TPilot.NewPanel(const AId, ATitle: string; AContent: TControl): TSCDockPanel;
+function TPilot.NewPanel(const AId, ATitle: string; AContent: TControl): TDockPanel;
 begin
-  Result := TSCDockPanel.Create(Self);
+  Result := TDockPanel.Create(Self);
   Result.PanelId := AId;
   Result.Title := ATitle;
   Result.Content := AContent;
@@ -45,7 +45,7 @@ begin
   Caption := 'SC port pilot 6';
   SetBounds(60, 60, 1000, 640);
 
-  Dock := TSCDockHost.Create(Self);
+  Dock := TDockHost.Create(Self);
   Dock.Parent := Self;
   Dock.Align := alClient;
 
@@ -72,11 +72,11 @@ begin
   if Sizes = '' then
     Sizes := 'fio';
   if Pos('f', Sizes) > 0 then
-    Dock.Docking.Layout.FindLeafOf('files').Size := TSCDockSize.Pixel(200);
+    Dock.Docking.Layout.FindLeafOf('files').Size := TDockSize.Pixel(200);
   if Pos('i', Sizes) > 0 then
-    Dock.Docking.Layout.FindLeafOf('inspector').Size := TSCDockSize.Pixel(260);
+    Dock.Docking.Layout.FindLeafOf('inspector').Size := TDockSize.Pixel(260);
   if Pos('o', Sizes) > 0 then
-    Dock.Docking.Layout.FindLeafOf('output').Size := TSCDockSize.Pixel(150);
+    Dock.Docking.Layout.FindLeafOf('output').Size := TDockSize.Pixel(150);
   if GetEnvironmentVariable('PILOT_NORELAYOUT') = '' then
     Dock.Docking.Relayout;
 

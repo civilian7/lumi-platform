@@ -1,4 +1,4 @@
-program lumiStudio;
+﻿program lumiStudio;
 
 { lumiStudio (codename seoul): the IDE of the platform, laid out as Delphi's. A GUI program: a
   console one hands its console to the terminal's shell.
@@ -79,7 +79,7 @@ type
     Modified: Boolean;
     { its unit's editor tab (Delphi: one tab per unit, Code and Design at its foot), and the window
       over the tab's area the surface lives in; Showing: the design is in front, not the code }
-    Page: TSCPageTabSheet;
+    Page: TPageTabSheet;
     Showing: Boolean;
     { View as Text (Alt+F12): the form file in an editor on the tab, instead of the design }
     TextEditor: TSCCodeEditor;
@@ -133,7 +133,7 @@ type
   TNavBar = class(TComponent)
   public
     Panel: TSCPanel;
-    Types, Members: TSCComboBox;
+    Types, Members: TComboBox;
     Editor: TSCCodeEditor;
     FileName: string;
     { the lines the items go to (1-based) and the types' names }
@@ -172,7 +172,7 @@ type
   TListChoice = class
     Dialog: Vcl.Forms.TForm;
     Filter: TSCEdit;
-    List: TSCListBox;
+    List: TListBox;
     Chosen: Integer;
     { every item, and the indexes of the ones the filter lets through (the list's rows) }
     Names: TArray<string>;
@@ -187,16 +187,16 @@ type
   private
     FFolder: string;
     FDiagnostics: TArray<TDiagnostic>;
-    procedure TreeNodeDblClick(ANode: TSCTreeNode);
+    procedure TreeNodeDblClick(ANode: TTreeNode);
     procedure ErrorDblClick(ASender: TObject; AIndex: Integer);
     procedure ShellKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    function NewPanel(const AId: string; AContent: TControl; AHost: TSCDockHost): TSCDockPanel;
+    function NewPanel(const AId: string; AContent: TControl; AHost: TDockHost): TDockPanel;
     { the dock a panel is in (left, right, bottom), or nil }
-    function HostOfPanel(const AId: string): TSCDockHost;
+    function HostOfPanel(const AId: string): TDockHost;
     { a panel moved to another dock, beside what is there (tabbed) or alone }
-    procedure MoveDockPanel(const AId: string; ATarget: TSCDockHost);
+    procedure MoveDockPanel(const AId: string; ATarget: TDockHost);
     { the caption's menu: dock left, right, bottom; float; auto hide; close }
-    procedure PanelCaptionMenu(ASender: TSCDockPanel; const AScreenPos: TPoint);
+    procedure PanelCaptionMenu(ASender: TDockPanel; const AScreenPos: TPoint);
     procedure ViewTabChange(Sender: TObject; ANewIndex: Integer; var AAllow: Boolean);
     { Delphi's Welcome Page: a tab of links - new, open, the recent projects }
     procedure ShowWelcome;
@@ -222,31 +222,31 @@ type
     procedure InstancesChange(Sender: TObject);
   public
     { the panels by id, for the language: their titles come from IdeStrings }
-    Panels: TArray<TSCDockPanel>;
+    Panels: TArray<TDockPanel>;
     { Delphi's main window: the tool windows dock at the left, the right and under the editor;
       the editor window itself is not a dock panel - the client area, its file tabs on top and
       its own line below (position, insert, modified | Code, Design, History) }
-    LeftDock, RightDock, BottomDock: TSCDockHost;
+    LeftDock, RightDock, BottomDock: TDockHost;
     { Delphi's desktops: the docks' layout (SC's layout JSON) - the one the IDE starts with, saved ones by
       name in %LOCALAPPDATA%\Lumi\lumiStudio\desktops, the last one put back at the next start }
     DefaultDesktop: string;
     { Delphi's To-Do List: the project's "TODO" / "DONE" comments, double click: there }
-    ToDoList: TSCListBox;
+    ToDoList: TListBox;
     ToDoPlaces: TArray<TCodePlace>;
     { Delphi's Class Explorer: the project's classes by unit, their members; double click: the declaration }
-    ClassTree: TSCTreeView;
+    ClassTree: TTreeView;
     { the project folder as it is on disk (every file but .git and the build output), double click: open }
-    FileTree: TSCTreeView;
+    FileTree: TTreeView;
     { the Tools menu's programs (%LOCALAPPDATA%\Lumi\lumiStudio\tools.json) }
     ExternalTools: TArray<TExternalTool>;
     { code metrics: each routine's lines and decisions (most complex first); the units' uses among themselves }
-    MetricsList: TSCListBox;
+    MetricsList: TListBox;
     MetricsPlaces: TArray<TCodePlace>;
-    DependencyTree: TSCTreeView;
+    DependencyTree: TTreeView;
     { Delphi's Event Log: what the debugger told (start, stops, exceptions, output, the end), timed }
-    EventLog: TSCListBox;
+    EventLog: TListBox;
     { the debugged program's threads (ids) and modules (paths, load addresses) }
-    ThreadList, ModuleList: TSCListBox;
+    ThreadList, ModuleList: TListBox;
     { names by kind for the editor's colours (upper case name=t type, r routine, f field or property): the
       editor and the text they were made for }
     NameKinds: TStringList;
@@ -255,39 +255,39 @@ type
     LocalStarts, LocalStops: TArray<Integer>;
     LocalNames: TArray<TStringList>;
     EditorArea, EditorBar: TSCPanel;
-    EditorStatus: TSCStatusBar;
-    ViewTabs: TSCTabSet;
+    EditorStatus: TStatusBar;
+    ViewTabs: TTabSet;
     SyncingViewTabs: Boolean;
     Welcome: TIdeWelcomePage;
     { the object inspector's instance list on top (Delphi): the design's form and components }
     InspectorHost: TSCPanel;
-    Instances: TSCComboBox;
+    Instances: TComboBox;
     InstanceNames: TArray<string>;
     FillingInstances: Boolean;
     ClosingTab: Boolean;
     { how many objects the inspector shows (several: their common properties) }
     InspectedCount: Integer;
     { Find in Files: its results (a panel under the editor, as Delphi's Search Results) }
-    SearchResults: TSCListBox;
+    SearchResults: TListBox;
     FoundAt: TArray<TDiagnostic>;
     { the bookmarks of the open files (Ctrl+Shift+digit), a panel beside Search Results }
-    Bookmarks: TSCListBox;
+    Bookmarks: TListBox;
     BookmarkAt: TArray<TDiagnostic>;
     Options: TIdeOptions;
     RemakingDesign: Boolean;
-    WelcomeTab: TSCPageTabSheet;
-    Tree: TSCTreeView;
-    Tabs: TSCPageControl;
+    WelcomeTab: TPageTabSheet;
+    Tree: TTreeView;
+    Tabs: TPageControl;
     Inspector: TSCObjectInspector;
-    Output: TSCMemo;
-    Errors: TSCListBox;
-    Menu: TSCMenuBar;
-    Tools: TSCToolBar;
+    Output: TMemo;
+    Errors: TListBox;
+    Menu: TMenuBar;
+    Tools: TToolBar;
     Terminal: TSCTerminal;
-    Structure: TSCTreeView;
+    Structure: TTreeView;
     Palette: TIdeToolPalette;
     { Delphi's status bar: the last message, line: column, modified, insert or overwrite }
-    StatusBar: TSCStatusBar;
+    StatusBar: TStatusBar;
     StatusTimer: UI.Timers.TTimer;
     { Error Insight: the check after typing stops, one at a time; the errors it found }
     InsightTimer: UI.Timers.TTimer;
@@ -310,23 +310,23 @@ type
     ExecutionFile: string;
     ExecutionLine: Integer;
     BuildForDebugging: Boolean;
-    CallStack: TSCListBox;
+    CallStack: TListBox;
     CallStackPlaces: TArray<TCodePlace>;
     { Local Variables and Watches ("name = value" lines), the answers to evaluations by their ids }
-    LocalVariables: TSCListBox;
-    Watches: TSCListBox;
+    LocalVariables: TListBox;
+    Watches: TListBox;
     WatchExpressions: TStringList;
     DebugValues: TStringList;
     DebugSerial: Integer;
     LastDebugError: string;
     { the breakpoints' conditions ("file|line=condition"), the Breakpoints panel; F4 before the program runs }
     BreakpointConditions: TStringList;
-    BreakpointList: TSCListBox;
+    BreakpointList: TListBox;
     PendingRunTo: string;
     { git (status, diff, commit): the changes panel (checked files are committed), the repository's root, the
       branch in the status bar; nothing when the project is not in a repository }
     GitPanel: TSCPanel;
-    GitList: TSCListBox;
+    GitList: TListBox;
     GitPaths: TArray<string>;
     GitCodes: TArray<string>;
     GitRoot: string;
@@ -675,7 +675,7 @@ type
     function ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.Forms.TForm;
     procedure DialogButtons(ADialog: Vcl.Forms.TForm);
     { the design on a tab, in front or not }
-    function DesignOnPage(APage: TSCPageTabSheet): TDesign;
+    function DesignOnPage(APage: TPageTabSheet): TDesign;
     procedure PlaceDesigns;
     { another editor tab: its design shows or hides at once }
     procedure EditorTabChanged(ASender: TObject; ATabIndex: Integer);
@@ -725,7 +725,7 @@ type
     procedure RefreshMetrics;
     procedure MetricsDblClick(ASender: TObject; AIndex: Integer);
     procedure RefreshDependencies;
-    procedure FileTreeDblClick(ANode: TSCTreeNode);
+    procedure FileTreeDblClick(ANode: TTreeNode);
     { a dock panel shown wherever it is (closed or hidden: back), and in front }
     procedure ShowDockPanel(const AId: string);
     { the kind of a name in this editor's unit and the units it knows: 't', 'r', 'f' or #0 }
@@ -735,7 +735,7 @@ type
     procedure EditorTokenColor(const ASender: TObject; const AText: string; const ALine: Integer; const AChar: Integer;
       var AForegroundColor: System.UITypes.TColor; var ABackgroundColor: System.UITypes.TColor; var AStyles: TFontStyles;
       var AUnderline: TTextEditorUnderline; var AUnderlineColor: System.UITypes.TColor);
-    procedure ClassTreeDblClick(ANode: TSCTreeNode);
+    procedure ClassTreeDblClick(ANode: TTreeNode);
     procedure ToDoDblClick(ASender: TObject; AIndex: Integer);
     { the form class's fields follow the form (Delphi adds one per component it places), the
       components' units in uses }
@@ -757,7 +757,7 @@ type
     { the active editor's unit: what Delphi's structure view shows for code }
     procedure RefreshCodeStructure;
     { a code node: its line in the editor }
-    procedure GoToStructureNode(ANode: TSCTreeNode);
+    procedure GoToStructureNode(ANode: TTreeNode);
     procedure SaveAll;
     { what the IDE does for a menu command (nil: not yet) }
     function ActionFor(const AId: string): TCommandAction;
@@ -787,9 +787,9 @@ type
     destructor Destroy; override;
   end;
 
-function TIdeShell.NewPanel(const AId: string; AContent: TControl; AHost: TSCDockHost): TSCDockPanel;
+function TIdeShell.NewPanel(const AId: string; AContent: TControl; AHost: TDockHost): TDockPanel;
 begin
-  Result := TSCDockPanel.Create(Self);
+  Result := TDockPanel.Create(Self);
   Result.PanelId := AId;
   Panels := Panels + [Result];
   Result.Content := AContent;
@@ -883,11 +883,11 @@ begin
   KeyPreview := True;
   OnKeyDown := ShellKeyDown;
 
-  Menu := TSCMenuBar.Create(Self);
+  Menu := TMenuBar.Create(Self);
   Menu.Parent := Self;
   Menu.Align := alTop;
 
-  Tools := TSCToolBar.Create(Self);
+  Tools := TToolBar.Create(Self);
   Tools.OnContextPopup := ToolBarContextPopup;
   Tools.Parent := Self;
   Tools.Align := alTop;
@@ -896,7 +896,7 @@ begin
   RegisterIdeCommands(ActionFor, procedure(const ATitle: string) begin Log(SRes(@SLogNotYet, [ATitle])); end, Self);
   RegisterApiCommands;
 
-  StatusBar := TSCStatusBar.Create(Self);
+  StatusBar := TStatusBar.Create(Self);
   StatusBar.Parent := Self;
   StatusBar.Align := alBottom;
   var MessagePanel := StatusBar.Panels.Add('message');
@@ -913,13 +913,13 @@ begin
   StatusTimer.Interval := 200;
   StatusTimer.OnTimer := UpdateStatus;
 
-  LeftDock := TSCDockHost.Create(Self);
+  LeftDock := TDockHost.Create(Self);
   LeftDock.Name := 'LeftDock';
   LeftDock.Parent := Self;
   LeftDock.DockEdge := deLeft;
   LeftDock.Align := alLeft;
   LeftDock.Width := 260;
-  RightDock := TSCDockHost.Create(Self);
+  RightDock := TDockHost.Create(Self);
   RightDock.Name := 'RightDock';
   RightDock.Parent := Self;
   RightDock.DockEdge := deRight;
@@ -928,7 +928,7 @@ begin
   EditorArea := TSCPanel.Create(Self);
   EditorArea.Parent := Self;
   EditorArea.Align := alClient;
-  BottomDock := TSCDockHost.Create(Self);
+  BottomDock := TDockHost.Create(Self);
   BottomDock.Name := 'BottomDock';
   BottomDock.Parent := EditorArea;
   BottomDock.DockEdge := deBottom;
@@ -940,12 +940,12 @@ begin
   EditorBar.Align := alBottom;
   EditorBar.Height := 24;
   EditorBar.Top := BottomDock.Top - 1;
-  ViewTabs := TSCTabSet.Create(Self);
+  ViewTabs := TTabSet.Create(Self);
   ViewTabs.Parent := EditorBar;
   { Code / Design at the right edge, the editor's state filling the rest (its line runs the bar's width) }
   ViewTabs.Align := alRight;
   ViewTabs.Width := 120;
-  EditorStatus := TSCStatusBar.Create(Self);
+  EditorStatus := TStatusBar.Create(Self);
   EditorStatus.Parent := EditorBar;
   EditorStatus.Align := alClient;
   EditorStatus.SizeGrip := False;
@@ -967,9 +967,9 @@ begin
   ViewTabs.TabIndex := 0;
   ViewTabs.OnChange := ViewTabChange;
 
-  Tree := TSCTreeView.Create(Self);
+  Tree := TTreeView.Create(Self);
   Tree.OnNodeDblClick := TreeNodeDblClick;
-  Tabs := TSCPageControl.Create(Self);
+  Tabs := TPageControl.Create(Self);
   Tabs.Parent := EditorArea;
   Tabs.Align := alClient;
   Tabs.OnResize := EditorAreaResized;
@@ -980,7 +980,7 @@ begin
   Tabs.OnBeforeTabClose := TabBeforeClose;
   Tabs.OnTabChange := EditorTabChanged;
   InspectorHost := TSCPanel.Create(Self);
-  Instances := TSCComboBox.Create(Self);
+  Instances := TComboBox.Create(Self);
   Instances.Parent := InspectorHost;
   Instances.Align := alTop;
   Instances.OnChange := InstancesChange;
@@ -990,9 +990,9 @@ begin
   Inspector.ShowPages := True;
   { Delphi 13's property search }
   Inspector.ShowSearch := True;
-  Output := TSCMemo.Create(Self);
+  Output := TMemo.Create(Self);
   Output.ReadOnly := True;
-  Errors := TSCListBox.Create(Self);
+  Errors := TListBox.Create(Self);
   Errors.OnDblClickItem := ErrorDblClick;
   Terminal := TSCTerminal.Create(Self);
   Terminal.ShellPath := GetEnvironmentVariable('ComSpec');
@@ -1002,23 +1002,23 @@ begin
   NewPanel('output', Output, BottomDock);
   NewPanel('errors', Errors, BottomDock);
   NewPanel('terminal', Terminal, BottomDock);
-  SearchResults := TSCListBox.Create(Self);
+  SearchResults := TListBox.Create(Self);
   SearchResults.OnDblClickItem := SearchResultDblClick;
   NewPanel('search', SearchResults, BottomDock);
-  Bookmarks := TSCListBox.Create(Self);
+  Bookmarks := TListBox.Create(Self);
   Bookmarks.OnDblClickItem := BookmarkDblClick;
   NewPanel('bookmarks', Bookmarks, BottomDock);
-  CallStack := TSCListBox.Create(Self);
+  CallStack := TListBox.Create(Self);
   CallStack.OnDblClickItem := CallStackDblClick;
   NewPanel('callstack', CallStack, BottomDock);
-  LocalVariables := TSCListBox.Create(Self);
+  LocalVariables := TListBox.Create(Self);
   NewPanel('locals', LocalVariables, BottomDock);
-  Watches := TSCListBox.Create(Self);
+  Watches := TListBox.Create(Self);
   Watches.OnDblClickItem := WatchDblClick;
   NewPanel('watches', Watches, BottomDock);
   WatchExpressions := TStringList.Create;
   BreakpointConditions := TStringList.Create;
-  BreakpointList := TSCListBox.Create(Self);
+  BreakpointList := TListBox.Create(Self);
   BreakpointList.OnDblClickItem := BreakpointDblClick;
   NewPanel('breakpoints', BreakpointList, BottomDock);
   GitPanel := TSCPanel.Create(Self);
@@ -1036,20 +1036,20 @@ begin
   RefreshButton.Caption := SRes(@SGitRefresh);
   RefreshButton.SetBounds(104, 3, 96, 26);
   RefreshButton.OnClick := GitRefreshClick;
-  GitList := TSCListBox.Create(GitPanel);
+  GitList := TListBox.Create(GitPanel);
   GitList.Parent := GitPanel;
   GitList.Align := alClient;
   GitList.ShowCheckBoxes := True;
   GitList.OnDblClickItem := GitListDblClick;
   NewPanel('changes', GitPanel, BottomDock);
-  ToDoList := TSCListBox.Create(Self);
+  ToDoList := TListBox.Create(Self);
   ToDoList.OnDblClickItem := ToDoDblClick;
   NewPanel('todo', ToDoList, BottomDock);
-  EventLog := TSCListBox.Create(Self);
+  EventLog := TListBox.Create(Self);
   NewPanel('events', EventLog, BottomDock);
-  ThreadList := TSCListBox.Create(Self);
+  ThreadList := TListBox.Create(Self);
   NewPanel('threads', ThreadList, BottomDock);
-  ModuleList := TSCListBox.Create(Self);
+  ModuleList := TListBox.Create(Self);
   NewPanel('modules', ModuleList, BottomDock);
   DebugValues := TStringList.Create;
   DebugBreakpoints := TStringList.Create;
@@ -1059,19 +1059,19 @@ begin
   DebugTimer.Interval := 50;
   DebugTimer.OnTimer := DebugTick;
   DebugTimer.Enabled := True;
-  Structure := TSCTreeView.Create(Self);
+  Structure := TTreeView.Create(Self);
   Palette := TIdeToolPalette.Create(Self);
   NewPanel('structure', Structure, LeftDock);
-  ClassTree := TSCTreeView.Create(Self);
+  ClassTree := TTreeView.Create(Self);
   ClassTree.OnNodeDblClick := ClassTreeDblClick;
   NewPanel('classes', ClassTree, LeftDock);
-  FileTree := TSCTreeView.Create(Self);
+  FileTree := TTreeView.Create(Self);
   FileTree.OnNodeDblClick := FileTreeDblClick;
   NewPanel('files', FileTree, RightDock);
-  MetricsList := TSCListBox.Create(Self);
+  MetricsList := TListBox.Create(Self);
   MetricsList.OnDblClickItem := MetricsDblClick;
   NewPanel('metrics', MetricsList, BottomDock);
-  DependencyTree := TSCTreeView.Create(Self);
+  DependencyTree := TTreeView.Create(Self);
   DependencyTree.OnNodeDblClick := FileTreeDblClick;
   NewPanel('dependencies', DependencyTree, RightDock);
   NewPanel('palette', Palette, RightDock);
@@ -1088,13 +1088,13 @@ begin
   LeftDock.Docking.AddFirstPanel('inspector');
   LeftDock.Docking.DockPanel('inspector', daTop, 'structure');
   LeftDock.Docking.DockPanel('structure', daCenter, 'classes');
-  LeftDock.Docking.Layout.FindLeafOf('structure').Size := TSCDockSize.Pixel(200);
+  LeftDock.Docking.Layout.FindLeafOf('structure').Size := TDockSize.Pixel(200);
   RightDock.Docking.AddFirstPanel('project');
   RightDock.Docking.DockPanel('project', daBottom, 'palette');
   { the file explorer: a tab beside the project manager (Delphi keeps such views together) }
   RightDock.Docking.DockPanel('project', daCenter, 'files');
   RightDock.Docking.DockPanel('project', daCenter, 'dependencies');
-  RightDock.Docking.Layout.FindLeafOf('palette').Size := TSCDockSize.Pixel(300);
+  RightDock.Docking.Layout.FindLeafOf('palette').Size := TDockSize.Pixel(300);
   BottomDock.Docking.AddFirstPanel('output');
   BottomDock.Docking.DockPanel('output', daCenter, 'errors');
   BottomDock.Docking.DockPanel('output', daCenter, 'terminal');
@@ -1126,7 +1126,7 @@ begin
       'severity', Diagnostic.Severity, 'message', Diagnostic.Message]));
 end;
 
-function MenuClickOf(const AId: string): TSCMenuClickEvent;
+function MenuClickOf(const AId: string): TMenuClickEvent;
 begin
   Result := procedure(ASender: TObject) begin ExecuteCommand(AId); end;
 end;
@@ -1172,7 +1172,7 @@ type
   end;
   TToolListHolder = class(TComponent)
   public
-    List: TSCListBox;
+    List: TListBox;
     Show: TProc<Integer>;
     procedure Changed(Sender: TObject; AIndex: Integer);
   end;
@@ -1207,7 +1207,7 @@ begin
   Result := Holder.Click;
 end;
 
-function ToolListChangeHandler(AList: TSCListBox; const AShow: TProc<Integer>): TSCListBoxItemEvent;
+function ToolListChangeHandler(AList: TListBox; const AShow: TProc<Integer>): TListBoxItemEvent;
 begin
   var Holder := TToolListHolder.Create(AList);
   Holder.List := AList;
@@ -1526,9 +1526,9 @@ begin
   for var Index := 0 to AParent.ControlCount - 1 do
   begin
     var Child := AParent.Controls[Index];
-    if Child is TSCPageControl then
+    if Child is TPageControl then
     begin
-      var Pages := TSCPageControl(Child);
+      var Pages := TPageControl(Child);
       if Pages.TabStyle <> tsFlat then
         Pages.TabStyle := tsFlat;
       if Pages.TabBarHeight <> 24 then
@@ -1695,7 +1695,7 @@ procedure TIdeShell.CustomizeToolBar;
 begin
   var Dialog := ModalDialog(PlainCaption(SRes(@SCmdViewToolbarsCustomize)), 360, 460);
   try
-    var List := TSCListBox.Create(Dialog);
+    var List := TListBox.Create(Dialog);
     List.Parent := Dialog;
     List.SetBounds(12, 12, 336, 380);
     List.ShowCheckBoxes := True;
@@ -2313,7 +2313,7 @@ begin
     for var FileName in Files do
     begin
       var Name := ChangeFileExt(ExtractFileName(FileName), '');
-      var Node := TSCTreeNode(DependencyTree.RootNodes.Add);
+      var Node := TTreeNode(DependencyTree.RootNodes.Add);
       Node.Text := Name;
       Node.Hint := FileName;
       for var Used in Uses_.Values[LowerCase(Name)].Split([','], TStringSplitOptions.ExcludeEmpty) do
@@ -2410,7 +2410,7 @@ begin
   var Tools_ := Copy(ExternalTools);
   var Dialog := ModalDialog(PlainCaption(SRes(@SCmdToolsConfigureTools)), 560, 400);
   try
-    var List := TSCListBox.Create(Dialog);
+    var List := TListBox.Create(Dialog);
     List.Parent := Dialog;
     List.SetBounds(12, 12, 200, 300);
     var Labels := [SRes(@SToolTitle), SRes(@SToolProgram), SRes(@SToolParameters)];
@@ -2504,7 +2504,7 @@ end;
 
 procedure TIdeShell.RefreshFileExplorer;
 
-  procedure AddFolder(AParent: TSCTreeNode; const AFolder: string; ADepth: Integer; var ACount: Integer);
+  procedure AddFolder(AParent: TTreeNode; const AFolder: string; ADepth: Integer; var ACount: Integer);
   begin
     if (ADepth > 8) or (ACount > 3000) then
       Exit;
@@ -2529,14 +2529,14 @@ begin
   FileTree.RootNodes.Clear;
   if (FFolder = '') or not DirectoryExists(FFolder) then
     Exit;
-  var Root := TSCTreeNode(FileTree.RootNodes.Add);
+  var Root := TTreeNode(FileTree.RootNodes.Add);
   Root.Text := ExtractFileName(FFolder);
   var Count := 0;
   AddFolder(Root, FFolder, 0, Count);
   Root.Expanded := True;
 end;
 
-procedure TIdeShell.FileTreeDblClick(ANode: TSCTreeNode);
+procedure TIdeShell.FileTreeDblClick(ANode: TTreeNode);
 begin
   if (ANode = nil) or (ANode.Hint = '') or not FileExists(ANode.Hint) then
     Exit;
@@ -2557,14 +2557,14 @@ begin
   for var FileName in SearchFiles('*.pas;*.dpr', FFolder) do
   begin
     var Outline := Outlines.Outline(FileName, UnitText(FileName));
-    var UnitNode: TSCTreeNode := nil;
+    var UnitNode: TTreeNode := nil;
     for var TypeNode in Outline.Types do
     begin
       if not (TypeNode.Kind in [okClass, okInterface, okRecord]) then
         Continue;
       if UnitNode = nil then
       begin
-        UnitNode := TSCTreeNode(ClassTree.RootNodes.Add);
+        UnitNode := TTreeNode(ClassTree.RootNodes.Add);
         UnitNode.Text := ExtractFileName(FileName);
         UnitNode.Hint := FileName;
       end;
@@ -2585,7 +2585,7 @@ begin
   end;
 end;
 
-procedure TIdeShell.ClassTreeDblClick(ANode: TSCTreeNode);
+procedure TIdeShell.ClassTreeDblClick(ANode: TTreeNode);
 begin
   if (ANode = nil) or (ANode.Hint = '') or not FileExists(ANode.Hint) then
     Exit;
@@ -2935,7 +2935,7 @@ begin
   FFolder := ExcludeTrailingPathDelimiter(AFolder);
   AddRecent(FFolder);
   Tree.RootNodes.Clear;
-  var Root := TSCTreeNode(Tree.RootNodes.Add);
+  var Root := TTreeNode(Tree.RootNodes.Add);
   Root.Text := ExtractFileName(FFolder);
   { the sources only, as Delphi's project manager: no compiler output }
   for var FileName in TDirectory.GetFiles(FFolder) do
@@ -2954,17 +2954,17 @@ begin
 end;
 
 type
-  TSplitterAccess = class(TSCDockSplitter);
+  TSplitterAccess = class(TDockSplitter);
 
 { the first visible split inside a dock that moves up and down (between two stacked panels) }
-function FindDockSplitter(AParent: UI.Controls.TControl): TSCDockSplitter;
+function FindDockSplitter(AParent: UI.Controls.TControl): TDockSplitter;
 begin
   Result := nil;
   for var Index := 0 to AParent.ChildCount - 1 do
   begin
     var Child := AParent.Children[Index];
-    if (Child is TSCDockSplitter) and Child.Visible and (TSCDockSplitter(Child).Orientation = doVertical) then
-      Exit(TSCDockSplitter(Child));
+    if (Child is TDockSplitter) and Child.Visible and (TDockSplitter(Child).Orientation = doVertical) then
+      Exit(TDockSplitter(Child));
     Result := FindDockSplitter(Child);
     if Assigned(Result) then
       Exit;
@@ -3298,9 +3298,9 @@ begin
 end;
 
 function RadioGroupOf(ADialog: Vcl.Forms.TForm; const ACaption: string; const AItems: array of string;
-  ALeft, AWidth: Integer): TSCRadioGroup;
+  ALeft, AWidth: Integer): TRadioGroup;
 begin
-  Result := TSCRadioGroup.Create(ADialog);
+  Result := TRadioGroup.Create(ADialog);
   Result.Parent := ADialog;
   Result.Caption := ACaption;
   for var Item in AItems do
@@ -3337,13 +3337,13 @@ begin
       SRes(@SGrowToLargest), SRes(@SSizeValue)], 12, 210);
     var Height := RadioGroupOf(Dialog, SRes(@SSizeHeight), [SRes(@SNoChange), SRes(@SShrinkToSmallest),
       SRes(@SGrowToLargest), SRes(@SSizeValue)], 232, 210);
-    var WidthValue := TSCSpinEdit.Create(Dialog);
+    var WidthValue := TSpinEdit.Create(Dialog);
     WidthValue.Parent := Dialog;
     WidthValue.Min := 1;
     WidthValue.Max := 10000;
     WidthValue.Value := ActiveDesign.Designer.Selected.Width;
     WidthValue.SetBounds(12, 206, 210, 28);
-    var HeightValue := TSCSpinEdit.Create(Dialog);
+    var HeightValue := TSpinEdit.Create(Dialog);
     HeightValue.Parent := Dialog;
     HeightValue.Min := 1;
     HeightValue.Max := 10000;
@@ -3363,7 +3363,7 @@ begin
     Exit;
   var Dialog := ModalDialog(PlainCaption(SRes(@SCmdEditScale)), 260, 150);
   try
-    var Percent := TSCSpinEdit.Create(Dialog);
+    var Percent := TSpinEdit.Create(Dialog);
     Percent.Parent := Dialog;
     Percent.Min := 10;
     Percent.Max := 1000;
@@ -3386,7 +3386,7 @@ begin
   var Order := Design.Designer.NonVisualComponents;
   var Dialog := ModalDialog(PlainCaption(SRes(@SCmdEditCreationOrder)), 340, 380);
   try
-    var List := TSCListBox.Create(Dialog);
+    var List := TListBox.Create(Dialog);
     List.Parent := Dialog;
     List.SetBounds(12, 12, 230, 300);
     for var Component in Order do
@@ -3436,7 +3436,7 @@ begin
   var Order := TabStops(Container);
   var Dialog := ModalDialog(PlainCaption(SRes(@SCmdEditTabOrder)), 340, 380);
   try
-    var List := TSCListBox.Create(Dialog);
+    var List := TListBox.Create(Dialog);
     List.Parent := Dialog;
     List.SetBounds(12, 12, 230, 300);
     for var Control in Order do
@@ -3890,7 +3890,7 @@ type
   { the options dialog: a page per tree node }
   TOptionsPages = class(TComponent)
   public
-    Tree: TSCTreeView;
+    Tree: TTreeView;
     Pages: TArray<TSCPanel>;
     procedure TreeSelected(Sender: TObject);
   end;
@@ -3908,14 +3908,14 @@ begin
   try
     var Holder := TOptionsPages.Create(Dialog);
     DialogButtons(Dialog);
-    Holder.Tree := TSCTreeView.Create(Dialog);
+    Holder.Tree := TTreeView.Create(Dialog);
     Holder.Tree.Parent := Dialog;
     Holder.Tree.Align := alLeft;
     Holder.Tree.Width := 180;
     var Titles := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage)];
     for var Index := 0 to High(Titles) do
     begin
-      var Node := TSCTreeNode(Holder.Tree.RootNodes.Add);
+      var Node := TTreeNode(Holder.Tree.RootNodes.Add);
       Node.Text := Titles[Index];
       Node.Hint := IntToStr(Index);
       var Page := TSCPanel.Create(Dialog);
@@ -3929,7 +3929,7 @@ begin
     GridLabel.Parent := Holder.Pages[0];
     GridLabel.Caption := SRes(@SOptionsGridSize);
     GridLabel.SetBounds(16, 16, 200, 20);
-    var Grid := TSCSpinEdit.Create(Dialog);
+    var Grid := TSpinEdit.Create(Dialog);
     Grid.Parent := Holder.Pages[0];
     Grid.Min := 2;
     Grid.Max := 32;
@@ -4149,7 +4149,7 @@ begin
   var Items := ReadResources(FFolder);
   var Dialog := ModalDialog(PlainCaption(SRes(@SCmdProjectResources)), 560, 380);
   try
-    var List := TSCListBox.Create(Dialog);
+    var List := TListBox.Create(Dialog);
     List.Parent := Dialog;
     List.SetBounds(12, 12, 536, 270);
     var Fill := procedure
@@ -4515,7 +4515,7 @@ begin
   end;
 end;
 
-function TIdeShell.HostOfPanel(const AId: string): TSCDockHost;
+function TIdeShell.HostOfPanel(const AId: string): TDockHost;
 begin
   for var Host in [LeftDock, RightDock, BottomDock] do
     for var Index := 0 to Host.Docking.PanelCount - 1 do
@@ -4524,7 +4524,7 @@ begin
   Result := nil;
 end;
 
-procedure TIdeShell.MoveDockPanel(const AId: string; ATarget: TSCDockHost);
+procedure TIdeShell.MoveDockPanel(const AId: string; ATarget: TDockHost);
 begin
   var Source := HostOfPanel(AId);
   if (Source = nil) or (Source = ATarget) then
@@ -4554,7 +4554,7 @@ type
   public
     Shell: TIdeShell;
     PanelId: string;
-    Target: TSCDockHost;
+    Target: TDockHost;
     Kind: Integer;   { 0 dock to Target, 1 float, 2 auto hide, 3 close }
     At: TPoint;
     procedure Click(Sender: TObject);
@@ -4573,13 +4573,13 @@ begin
   end;
 end;
 
-procedure TIdeShell.PanelCaptionMenu(ASender: TSCDockPanel; const AScreenPos: TPoint);
+procedure TIdeShell.PanelCaptionMenu(ASender: TDockPanel; const AScreenPos: TPoint);
 begin
   var Host := HostOfPanel(ASender.PanelId);
   if Host = nil then
     Exit;
   var Popup := TSCPopupMenu.Create(Self);
-  var Targets: TArray<TSCDockHost> := [LeftDock, RightDock, BottomDock];
+  var Targets: TArray<TDockHost> := [LeftDock, RightDock, BottomDock];
   var Titles := [SRes(@SDockLeft), SRes(@SDockRight), SRes(@SDockBottom), SRes(@SDockFloat), SRes(@SDockAutoHide),
     SRes(@SDockClose)];
   for var Index := 0 to 5 do
@@ -4641,7 +4641,7 @@ begin
   { Delphi's embedded designer: the form in its editor tab - a window over the
     tab's area (it clips the form) holds the form as a child window }
   { the unit's tab (opened when it is not); a form without a unit gets a tab of its own }
-  var Page: TSCPageTabSheet;
+  var Page: TPageTabSheet;
   var UnitFile := ChangeFileExt(AFileName, '.pas');
   if FileExists(UnitFile) then
   begin
@@ -4694,7 +4694,7 @@ begin
   Log(SRes(@SLogOpen, [ExtractFileName(AFileName)]));
 end;
 
-function TIdeShell.DesignOnPage(APage: TSCPageTabSheet): TDesign;
+function TIdeShell.DesignOnPage(APage: TPageTabSheet): TDesign;
 begin
   Result := nil;
   if APage = nil then
@@ -4811,7 +4811,7 @@ end;
 
 procedure TIdeShell.RefreshStructure;
 
-  procedure AddChildren(ANode: TSCTreeNode; AParent: UI.Controls.TControl);
+  procedure AddChildren(ANode: TTreeNode; AParent: UI.Controls.TControl);
   begin
     for var Index := 0 to AParent.ChildCount - 1 do
     begin
@@ -4830,7 +4830,7 @@ begin
   Structure.RootNodes.Clear;
   if LastDesign = nil then
     Exit;
-  var Root := TSCTreeNode(Structure.RootNodes.Add);
+  var Root := TTreeNode(Structure.RootNodes.Add);
   Root.Text := LastDesign.Surface.Name;
   Root.Hint := '';
   AddChildren(Root, LastDesign.Surface);
@@ -4851,7 +4851,7 @@ begin
   Structure.RootNodes.Clear;
   { the code insight's outline of the editor's text (the cache parses it only when it changed) }
   var Outline := Outlines.Outline(Tabs.ActivePage.Hint, Editor.Text);
-  var Root := TSCTreeNode(Structure.RootNodes.Add);
+  var Root := TTreeNode(Structure.RootNodes.Add);
   Root.Text := ExtractFileName(Tabs.ActivePage.Hint);
   var UsesNode := Root.AddChild(SRes(@SStructureUses));
   var TypesNode := Root.AddChild(SRes(@SStructureTypes));
@@ -4902,9 +4902,9 @@ begin
           Continue;
         var OwnerKey := 'body:' + Owner;
         var OwnerIndex := ClassNodes.IndexOf(OwnerKey);
-        var OwnerNode: TSCTreeNode;
+        var OwnerNode: TTreeNode;
         if OwnerIndex >= 0 then
-          OwnerNode := TSCTreeNode(ClassNodes.Objects[OwnerIndex])
+          OwnerNode := TTreeNode(ClassNodes.Objects[OwnerIndex])
         else
         begin
           OwnerNode := RoutinesNode.AddChild(Owner);
@@ -4925,7 +4925,7 @@ begin
   RoutinesNode.Expanded := True;
 end;
 
-procedure TIdeShell.GoToStructureNode(ANode: TSCTreeNode);
+procedure TIdeShell.GoToStructureNode(ANode: TTreeNode);
 begin
   var Editor := ActiveEditor;
   if Assigned(ANode) and (ANode.Tag > 0) and Assigned(Editor) then
@@ -5329,7 +5329,7 @@ begin
   { a Markdown file: its preview beside it, following the text }
   if SameText(ExtractFileExt(AFileName), '.md') then
   begin
-    var Preview := TSCMarkdownViewer.Create(Page);
+    var Preview := TMarkdownViewer.Create(Page);
     Preview.Parent := Page;
     Preview.Align := alRight;
     Preview.Width := 420;
@@ -5348,12 +5348,12 @@ begin
     Bar.Panel.Parent := Page;
     Bar.Panel.Align := alTop;
     Bar.Panel.Height := 28;
-    Bar.Types := TSCComboBox.Create(Bar);
+    Bar.Types := TComboBox.Create(Bar);
     Bar.Types.Parent := Bar.Panel;
     Bar.Types.Align := alLeft;
     Bar.Types.Width := 260;
     Bar.Types.OnChange := Bar.TypesChange;
-    Bar.Members := TSCComboBox.Create(Bar);
+    Bar.Members := TComboBox.Create(Bar);
     Bar.Members.Parent := Bar.Panel;
     Bar.Members.Align := alClient;
     Bar.Members.OnChange := Bar.MembersChange;
@@ -5402,7 +5402,7 @@ type
     StateLabel, UnitsLabel, LinesLabel, HintsLabel, WarningsLabel, ErrorsLabel, TimeLabel: TSCLabel;
     Button: TSCButton;
     { how far: the units compiled against the project's own (its .pas files and the program) }
-    Progress: TSCProgressBar;
+    Progress: TProgressBar;
     ExpectedUnits: Integer;
     Timer: UI.Timers.TTimer;
     Incoming: TThreadList;
@@ -5596,7 +5596,7 @@ begin
       Watch.StateLabel.Font.Size := 12;
       Watch.StateLabel.Font.Style := [TFontStyle.fsBold];
       Watch.StateLabel.Caption := SRes(@SBuildCompiling) + '...';
-      Watch.Progress := TSCProgressBar.Create(Dialog);
+      Watch.Progress := TProgressBar.Create(Dialog);
       Watch.Progress.Parent := Dialog;
       Watch.Progress.ShowText := True;
       Watch.Progress.SetBounds(20, 76, 380, 20);
@@ -6938,7 +6938,7 @@ begin
     NewName.Parent := Dialog;
     NewName.Text := OldName;
     NewName.SetBounds(12, 34, 520, 28);
-    var List := TSCListBox.Create(Dialog);
+    var List := TListBox.Create(Dialog);
     List.Parent := Dialog;
     List.SetBounds(12, 72, 520, 250);
     for var Spot in Spots do
@@ -8168,7 +8168,7 @@ end;
 
 function TIdeShell.DesktopText: string;
 begin
-  Result := SCDock.Manager.TSCDockManager.SaveLayouts([LeftDock.Docking, RightDock.Docking, BottomDock.Docking]);
+  Result := SCDock.Manager.TDockManager.SaveLayouts([LeftDock.Docking, RightDock.Docking, BottomDock.Docking]);
 end;
 
 procedure TIdeShell.ApplyDesktop(const AText: string);
@@ -8176,7 +8176,7 @@ begin
   if AText = '' then
     Exit;
   try
-    SCDock.Manager.TSCDockManager.LoadLayouts([LeftDock.Docking, RightDock.Docking, BottomDock.Docking], AText);
+    SCDock.Manager.TDockManager.LoadLayouts([LeftDock.Docking, RightDock.Docking, BottomDock.Docking], AText);
   except
     { a desktop from another version: the one there is stays }
   end;
@@ -9488,10 +9488,10 @@ begin
   { the project tree: the code as the file's badge }
   if Tree.RootNodes.Count > 0 then
   begin
-    var Root := TSCTreeNode(Tree.RootNodes.Items[0]);
+    var Root := TTreeNode(Tree.RootNodes.Items[0]);
     for var Index := 0 to Root.Children.Count - 1 do
     begin
-      var Node := TSCTreeNode(Root.Children.Items[Index]);
+      var Node := TTreeNode(Root.Children.Items[Index]);
       var Code := '';
       for var Changed := 0 to High(GitPaths) do
         if SameText(GitPaths[Changed], Node.Hint) then
@@ -9945,7 +9945,7 @@ begin
     Choice.Filter.Parent := Choice.Dialog;
     Choice.Filter.Align := alTop;
     Choice.Filter.OnChange := Choice.FilterChange;
-    Choice.List := TSCListBox.Create(Choice.Dialog);
+    Choice.List := TListBox.Create(Choice.Dialog);
     Choice.List.Parent := Choice.Dialog;
     Choice.List.Align := alClient;
     Choice.Names := AItems;
@@ -10254,8 +10254,8 @@ begin
   if (Sender is TSCCodeEditor) and Assigned(TSCCodeEditor(Sender).Parent) then
   begin
     var Preview := TSCCodeEditor(Sender).Parent.FindComponent('MarkdownPreview');
-    if Preview is TSCMarkdownViewer then
-      TSCMarkdownViewer(Preview).Markdown := TSCCodeEditor(Sender).Text;
+    if Preview is TMarkdownViewer then
+      TMarkdownViewer(Preview).Markdown := TSCCodeEditor(Sender).Text;
   end;
   { the names' kinds are made again at the next paint }
   NameKindsEditor := nil;
@@ -10428,7 +10428,7 @@ begin
   Editor.SetFocus;
 end;
 
-procedure TIdeShell.TreeNodeDblClick(ANode: TSCTreeNode);
+procedure TIdeShell.TreeNodeDblClick(ANode: TTreeNode);
 begin
   if Assigned(ANode) and (ANode.Hint <> '') and FileExists(ANode.Hint) then
     OpenFile(ANode.Hint);
@@ -10584,11 +10584,11 @@ begin
       Pump;
       Shell.OpenFolder(Project);
       Pump;
-      var Root := TSCTreeNode(Shell.Tree.RootNodes.Items[0]);
+      var Root := TTreeNode(Shell.Tree.RootNodes.Items[0]);
       Check('project', Root.Children.Count = 2, 'files=' + IntToStr(Root.Children.Count));
 
       { the user's double click on Hello.pas }
-      var MainNode: TSCTreeNode := nil;
+      var MainNode: TTreeNode := nil;
       for var Index := 0 to Root.Children.Count - 1 do
         if Root.Children.Items[Index].Text = 'Hello.pas' then
           MainNode := Root.Children.Items[Index];
@@ -10656,7 +10656,7 @@ begin
         Application.ProcessMessages;
         PaletteAfter := Shell.Palette.Height;
       end;
-      Check('dock split', Assigned(Splitter) and (SplitHit = 'TSCDockSplitter') and (PaletteAfter <> PaletteBefore),
+      Check('dock split', Assigned(Splitter) and (SplitHit = 'TDockSplitter') and (PaletteAfter <> PaletteBefore),
         Format('splitter=%s hit=%s palette %d -> %d', [BoolToStr(Assigned(Splitter), True), SplitHit, PaletteBefore, PaletteAfter]));
       { the tool palette: pages, a filter (prefix matches first, a mask), a folded page }
       var PaletteAll := string.Join(',', Shell.Palette.VisibleNames);
@@ -10678,7 +10678,7 @@ begin
       try
         Probe.Filter := TSCEdit.Create(Probe.Dialog);
         Probe.Filter.Parent := Probe.Dialog;
-        Probe.List := TSCListBox.Create(Probe.Dialog);
+        Probe.List := TListBox.Create(Probe.Dialog);
         Probe.List.Parent := Probe.Dialog;
         Probe.Names := ['p\Form1.pas', 'p\Unit2.pas', 'p\Main.pas'];
         Probe.Filter.Text := 'form';
@@ -10807,12 +10807,12 @@ begin
         Check('design save', SavedForm = MainFormText.Replace('(16, 48', '(20, 48'),
           SavedForm.Replace(#10, ' / '));
         { the structure: the form's components; the palette adds to the design }
-        var StructureRoot := TSCTreeNode(Shell.Structure.RootNodes[0]);
+        var StructureRoot := TTreeNode(Shell.Structure.RootNodes[0]);
         Check('structure', (StructureRoot.Text = 'Main') and (StructureRoot.Children.Count = 2), 'children=' + IntToStr(StructureRoot.Children.Count));
         var ButtonIndex := 0;
         Shell.PalettePlace(Shell.Palette, UI.StdCtrls.TButton);
         Check('palette', (ButtonIndex >= 0) and (Design.Surface.FindComponent('Button1') <> nil) and
-          (TSCTreeNode(Shell.Structure.RootNodes[0]).Children.Count = 3), 'palette items=' + IntToStr(Length(Shell.Palette.VisibleNames)));
+          (TTreeNode(Shell.Structure.RootNodes[0]).Children.Count = 3), 'palette items=' + IntToStr(Length(Shell.Palette.VisibleNames)));
         Design.Designer.DeleteSelected;
       end;
 
@@ -10854,7 +10854,7 @@ begin
       var ShapesEditor := Shell.OpenFile(ShapesFile);
       Pump;
       Shell.RefreshCodeStructure;
-      var StructureRoot := TSCTreeNode(Shell.Structure.RootNodes[0]);
+      var StructureRoot := TTreeNode(Shell.Structure.RootNodes[0]);
       var UsesCount := StructureRoot.Children[0].Children.Count;
       var ShapeNode := if StructureRoot.Children[1].Children.Count > 0 then StructureRoot.Children[1].Children[0] else nil;
       var Methods := if Assigned(ShapeNode) then ShapeNode.Children.Count else -1;
@@ -10917,7 +10917,7 @@ begin
         NotesEditor.Text := '# Changed';
         Shell.EditorChanged(NotesEditor);
         var Preview := NotesEditor.Parent.FindComponent('MarkdownPreview');
-        PreviewOk := (Preview is TSCMarkdownViewer) and (TSCMarkdownViewer(Preview).Markdown = '# Changed');
+        PreviewOk := (Preview is TMarkdownViewer) and (TMarkdownViewer(Preview).Markdown = '# Changed');
         ExecuteCommand('file.close');
       end;
       TFile.Delete(NotesFile);
@@ -10927,7 +10927,7 @@ begin
       ExecuteCommand('view.unitDependencies');
       var DependencyText := '';
       for var Index := 0 to Shell.DependencyTree.RootNodes.Count - 1 do
-        DependencyText := DependencyText + TSCTreeNode(Shell.DependencyTree.RootNodes.Items[Index]).Text + ' ';
+        DependencyText := DependencyText + TTreeNode(Shell.DependencyTree.RootNodes.Items[Index]).Text + ' ';
       Check('code metrics and dependencies', (Shell.MetricsList.Items.Count > 0) and (Pos('Shapes', DependencyText) > 0),
         IntToStr(Shell.MetricsList.Items.Count) + ' / ' + DependencyText);
       { resources: a file added as one, written into lumi.json and read back }
@@ -10970,9 +10970,9 @@ begin
       var FilesShown := '';
       if Shell.FileTree.RootNodes.Count > 0 then
       begin
-        var FilesRoot := TSCTreeNode(Shell.FileTree.RootNodes.Items[0]);
+        var FilesRoot := TTreeNode(Shell.FileTree.RootNodes.Items[0]);
         for var Index := 0 to FilesRoot.Children.Count - 1 do
-          FilesShown := FilesShown + TSCTreeNode(FilesRoot.Children.Items[Index]).Text + ' ';
+          FilesShown := FilesShown + TTreeNode(FilesRoot.Children.Items[Index]).Text + ' ';
       end;
       Check('file explorer', (Pos('Hello.pas', FilesShown) > 0) and (Pos('.git', FilesShown) = 0), FilesShown);
       { the view menu's panels: the project manager closed, then back }
@@ -10984,10 +10984,10 @@ begin
       var ExplorerText := '';
       for var Index := 0 to Shell.ClassTree.RootNodes.Count - 1 do
       begin
-        var UnitNode := TSCTreeNode(Shell.ClassTree.RootNodes.Items[Index]);
+        var UnitNode := TTreeNode(Shell.ClassTree.RootNodes.Items[Index]);
         ExplorerText := ExplorerText + UnitNode.Text + '[';
         for var ClassIndex := 0 to UnitNode.Children.Count - 1 do
-          ExplorerText := ExplorerText + TSCTreeNode(UnitNode.Children.Items[ClassIndex]).Text + ';';
+          ExplorerText := ExplorerText + TTreeNode(UnitNode.Children.Items[ClassIndex]).Text + ';';
         ExplorerText := ExplorerText + ']';
       end;
       Check('class explorer', Pos('TShape', ExplorerText) > 0, ExplorerText);
@@ -11045,7 +11045,7 @@ begin
           if (WriteLine < 0) and HelloEditor.Lines[Index].Contains('WriteLn(') then
             WriteLine := Index;
         var PageBeforeDebug := Shell.Tabs.ActivePage;
-        Shell.Tabs.ActivePage := HelloEditor.Parent as TSCPageTabSheet;
+        Shell.Tabs.ActivePage := HelloEditor.Parent as TPageTabSheet;
         HelloEditor.TextPosition := GetPosition(1, WriteLine);
         Shell.ToggleBreakpoint;
         ExecuteCommand('run.run');
@@ -11484,7 +11484,7 @@ begin
         for var Index := 0 to High(SymbolNames) do
           if SymbolNames[Index].StartsWith('TShape.Fill  - Shapes.pas') then
             FillAt := Index;
-        Shell.Tabs.ActivePage := NavEditor.Parent as TSCPageTabSheet;
+        Shell.Tabs.ActivePage := NavEditor.Parent as TPageTabSheet;
         NavEditor.TextPosition := GetPosition(1, 0);
         Shell.HistoryIndex := Length(Shell.History);
         if FillAt >= 0 then

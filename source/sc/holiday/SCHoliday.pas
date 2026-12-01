@@ -102,7 +102,7 @@ type
       AUseSubstitute: Boolean = True): Boolean; static;
 
     /// <summary>
-    ///   <c>날짜=이름</c> 형식(<c>TSCCalendarWeekOptions.Holidays</c> 가 읽는 형식)으로 채웁니다.
+    ///   <c>날짜=이름</c> 형식(<c>TCalendarWeekOptions.Holidays</c> 가 읽는 형식)으로 채웁니다.
     /// </summary>
     /// <param name="ATarget">채울 목록. 기존 내용은 지워집니다.</param>
     /// <param name="AFromYear">시작 연도.</param>

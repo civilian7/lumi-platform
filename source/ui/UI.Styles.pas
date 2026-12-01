@@ -135,6 +135,9 @@ function CheckStyles(AKnownType: TKnownType; AFormNames: TFormNames): TStyleDiag
   light-dark(), color-mix(), AccentColor work for it), in the current scheme.
   Only the application sheets (RegisterAppStyle, SetAppStyleText). }
 procedure RegisterForeignStyleTypes(const APrefix: string);
+{ Another library's types by name (its controls' class names without the T: Bevel for TBevel), for when no
+  prefix tells them apart; AOwner is what ForeignStyleText is asked with. }
+procedure RegisterForeignStyleTypeNames(const AOwner: string; const ANames: array of string);
 function ForeignStyleText(const APrefix: string): string;
 
 { AFrom blended toward ATo: AProgress 0 is AFrom, 1 is ATo (channels and opacity). }
@@ -1747,6 +1750,8 @@ end;
 
 var
   GForeignPrefixes: TStringArray;
+  { name=owner, for the types registered by name }
+  GForeignNames: TStringList;
 
 procedure RegisterForeignStyleTypes(const APrefix: string);
 begin
@@ -1756,8 +1761,33 @@ begin
   GForeignPrefixes := GForeignPrefixes + [APrefix];
 end;
 
+procedure RegisterForeignStyleTypeNames(const AOwner: string; const ANames: array of string);
+begin
+  EnterCriticalSection(GLock);
+  try
+    if not Assigned(GForeignNames) then
+    begin
+      GForeignNames := TStringList.Create;
+      GForeignNames.CaseSensitive := False;
+      GForeignNames.Sorted := True;
+      GForeignNames.Duplicates := dupIgnore;
+    end;
+    for var Name in ANames do
+      GForeignNames.Values[Name] := AOwner;
+  finally
+    LeaveCriticalSection(GLock);
+  end;
+end;
+
+{ the library a type belongs to: by its name, else by its prefix; '' for the platform's }
 function ForeignPrefixOf(const ATypeName: string): string;
 begin
+  if Assigned(GForeignNames) then
+  begin
+    var Index := GForeignNames.IndexOfName(ATypeName);
+    if Index >= 0 then
+      Exit(GForeignNames.ValueFromIndex[Index]);
+  end;
   for var Prefix in GForeignPrefixes do
     if (Length(ATypeName) > Length(Prefix)) and (Copy(ATypeName, 1, Length(Prefix)) = Prefix) then
       Exit(Prefix);

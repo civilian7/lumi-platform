@@ -1,4 +1,4 @@
-﻿object SCPivotValueDlgForm: TSCPivotValueDlgForm
+﻿object SCPivotValueDlgForm: TPivotValueDlgForm
   Caption = #44050' '#54596#46300' '#49444#51221
   ClientHeight = 322
   ClientWidth = 384
@@ -42,7 +42,7 @@
       Height = 16
       Caption = #51665#44228' '#51333#47448
     end
-    object FCboAggregate: TSCComboBox
+    object FCboAggregate: TComboBox
       Left = 16
       Top = 112
       Width = 348
@@ -56,7 +56,7 @@
       Height = 16
       Caption = #44050' '#54364#49884' '#54805#49885
     end
-    object FCboShowAs: TSCComboBox
+    object FCboShowAs: TComboBox
       Left = 16
       Top = 164
       Width = 348

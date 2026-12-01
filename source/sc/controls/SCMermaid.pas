@@ -3,9 +3,9 @@
 /// </summary>
 /// <remarks>
 ///   주의: DLL 은 <b>지연 로드</b>한다 — mermaid 를 안 쓰는 앱이 DLL 이 없다고 죽으면 안 된다. 정적 <c>external</c> 이면
-///   로더가 진입점보다 먼저 DLL 을 찾아 <b>모달 대화상자로 프로세스가 붙잡힌다</b>. <see cref="TSCMermaid.Available"/>
-///   로 확인한 뒤 쓴다(<see cref="TSCMermaid.Render"/> 는 스스로 확인한다).
-///   <para>주의: <see cref="TSCMermaid.Render"/> 는 <b>어느 스레드에서든</b> 불러도 된다 — DLL 에 전역 가변 상태가 없다.
+///   로더가 진입점보다 먼저 DLL 을 찾아 <b>모달 대화상자로 프로세스가 붙잡힌다</b>. <see cref="TMermaid.Available"/>
+///   로 확인한 뒤 쓴다(<see cref="TMermaid.Render"/> 는 스스로 확인한다).
+///   <para>주의: <see cref="TMermaid.Render"/> 는 <b>어느 스레드에서든</b> 불러도 된다 — DLL 에 전역 가변 상태가 없다.
 ///   한 장에 수십~수백 ms 가 들므로 UI 스레드에서 부르지 말고 워커에서 부른다.</para>
 ///   <para>지원 범위는 merman 0.8.0(mermaid 12.1) — 순서도·시퀀스·클래스·상태·ER·간트·파이·마인드맵·타임라인 등 37종,
 ///   배치 엔진 dagre·Cytoscape·ELK. 라이선스 고지는 <c>dll\mermaid\VENDOR.md</c>.</para>
@@ -25,7 +25,7 @@ const
 
 type
   /// <summary>굽기 결과.</summary>
-  TSCMermaidStatus = (
+  TMermaidStatus = (
     /// <summary>그렸다 — <c>Pixels</c> 에 그림이 있다.</summary>
     smsOk,
     /// <summary>원문에 다이어그램이 없다(빈 글·주석뿐).</summary>
@@ -36,8 +36,8 @@ type
     smsUnavailable
   );
 
-  /// <summary>굽기 옵션. <see cref="TSCMermaidOptions.Default"/> 로 시작해 바꾼다.</summary>
-  TSCMermaidOptions = record
+  /// <summary>굽기 옵션. <see cref="TMermaidOptions.Default"/> 로 시작해 바꾼다.</summary>
+  TMermaidOptions = record
     /// <summary>mermaid 테마 — <c>default</c>·<c>dark</c>·<c>neutral</c>·<c>forest</c>·<c>base</c>. 원문 안의 설정이 이긴다.</summary>
     Theme: string;
     /// <summary>글꼴 가족(CSS 목록). 비우면 mermaid 기본.</summary>
@@ -59,15 +59,15 @@ type
     ///   보다 커진다. 켜면 Edge(웹 미리보기)와 같은 DirectWrite 로 재 그 차이가 줄어든다.</remarks>
     MeasureText: Boolean;
     /// <summary>기본값 — <c>default</c> 테마, 배율 1, 최대 4096×8192, 투명 바탕, mermaid 기본 글자 크기, DirectWrite 측정.</summary>
-    class function Default: TSCMermaidOptions; static;
+    class function Default: TMermaidOptions; static;
     /// <summary>옵션을 DLL 이 받는 JSON 으로.</summary>
     function ToJson: string;
   end;
 
   /// <summary>구운 그림 한 장 — 어느 스레드에도 묶이지 않는 값이다.</summary>
-  TSCMermaidImage = record
+  TMermaidImage = record
     /// <summary>결과.</summary>
-    Status: TSCMermaidStatus;
+    Status: TMermaidStatus;
     /// <summary>그림 폭(px).</summary>
     Width: Integer;
     /// <summary>그림 높이(px).</summary>
@@ -79,7 +79,7 @@ type
   end;
 
   /// <summary>mermaid 굽기. 인스턴스를 만들지 않는다.</summary>
-  TSCMermaid = class sealed
+  TMermaid = class sealed
   public
     /// <summary>DLL 을 (필요하면) 로드하고 진입점이 모두 확보됐는지.</summary>
     /// <returns>쓸 수 있으면 True. 실패는 기억해 두고 다시 시도하지 않는다.</returns>
@@ -90,7 +90,7 @@ type
     /// <param name="ASource">울타리 안의 원문(<c>```mermaid</c> 줄은 빼고).</param>
     /// <param name="AOptions">굽기 옵션.</param>
     /// <returns>결과. 예외를 던지지 않는다 — 실패는 <c>Status</c>·<c>Message</c> 로 돌려준다.</returns>
-    class function Render(const ASource: string; const AOptions: TSCMermaidOptions): TSCMermaidImage; static;
+    class function Render(const ASource: string; const AOptions: TMermaidOptions): TMermaidImage; static;
     /// <summary>DLL 이 감싼 엔진의 판 글(예: <c>sc_mermaid 0.1.0 (merman 0.8.0)</c>). 쓸 수 없으면 빈 글.</summary>
     class function Version: string; static;
   end;
@@ -109,7 +109,7 @@ uses
   System.Math,
   Winapi.Windows,
   Winapi.D2D1,
-  SCDirect2D,   { TSCD2DCanvas.DWriteFactory — 글자 폭을 그리기와 같은 DirectWrite 로 잰다 }
+  SCDirect2D,   { TD2DCanvas.DWriteFactory — 글자 폭을 그리기와 같은 DirectWrite 로 잰다 }
   SCDllLoader,
   SCJson,
   SCLang;
@@ -148,13 +148,13 @@ type
   PNativeMermaidImage = ^TNativeMermaidImage;
 
   // lib.rs 의 ScMermaidMeasureFn.
-  TScMermaidMeasureFunc = function(AUser: Pointer; AText: PByte; ATextLen: NativeUInt; AFamily: PByte;
+  TMermaidMeasureFunc = function(AUser: Pointer; AText: PByte; ATextLen: NativeUInt; AFamily: PByte;
     AFamilyLen: NativeUInt; ASizePx: Double; ABold, AItalic: Integer; AOutWidth, AOutHeight: PDouble): Integer; cdecl;
 
-  TScMermaidRenderFunc = function(ASource: PByte; ASourceLen: NativeUInt; AOptions: PByte; AOptionsLen: NativeUInt;
-    AMeasure: TScMermaidMeasureFunc; AUser: Pointer; AOut: PNativeMermaidImage): Integer; cdecl;
-  TScMermaidFreeProc = procedure(AImage: PNativeMermaidImage); cdecl;
-  TScMermaidVersionFunc = function: PAnsiChar; cdecl;
+  TMermaidRenderFunc = function(ASource: PByte; ASourceLen: NativeUInt; AOptions: PByte; AOptionsLen: NativeUInt;
+    AMeasure: TMermaidMeasureFunc; AUser: Pointer; AOut: PNativeMermaidImage): Integer; cdecl;
+  TMermaidFreeProc = procedure(AImage: PNativeMermaidImage); cdecl;
+  TMermaidVersionFunc = function: PAnsiChar; cdecl;
 
 const
   SC_MERMAID_OK = 0;
@@ -166,9 +166,9 @@ var
   GAvailable: Boolean = False;
   GLoadError: string = '';
   GLock: TCriticalSection = nil;
-  GRender: TScMermaidRenderFunc = nil;
-  GFree: TScMermaidFreeProc = nil;
-  GVersion: TScMermaidVersionFunc = nil;
+  GRender: TMermaidRenderFunc = nil;
+  GFree: TMermaidFreeProc = nil;
+  GVersion: TMermaidVersionFunc = nil;
 
 // CSS 글꼴 목록의 첫 실제 이름 — 일반 이름(sans-serif 등)이면 Segoe UI. DirectWrite 가 한글은 스스로 대체 글꼴을 찾는다.
 function FirstFontFamily(const ACssList: string): string;
@@ -228,7 +228,7 @@ begin
     end;
 
     // 주의: 공유 팩터리는 스레드에서 써도 안전하다(DWRITE_FACTORY_TYPE_SHARED). 그리기와 같은 것을 써야 잰 값과 그린 값이 맞는다.
-    var LFactory := TSCD2DCanvas.DWriteFactory;
+    var LFactory := TD2DCanvas.DWriteFactory;
     var LFormat: IDWriteTextFormat;
 
     // CSS px 는 96DPI 의 DIP 와 같다 — 그대로 넘긴다(배율은 래스터화가 곱한다).
@@ -275,8 +275,8 @@ begin
   end;
 end;
 
-{$REGION 'TSCMermaidOptions'}
-class function TSCMermaidOptions.Default: TSCMermaidOptions;
+{$REGION 'TMermaidOptions'}
+class function TMermaidOptions.Default: TMermaidOptions;
 begin
   Result.Theme := 'default';
   Result.FontFamily := '';
@@ -288,7 +288,7 @@ begin
   Result.MeasureText := True;
 end;
 
-function TSCMermaidOptions.ToJson: string;
+function TMermaidOptions.ToJson: string;
 begin
   var LRoot := TJsonObject.Create;
   try
@@ -325,8 +325,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCMermaid'}
-class function TSCMermaid.Available: Boolean;
+{$REGION 'TMermaid'}
+class function TMermaid.Available: Boolean;
 begin
   // GTried 는 진입점을 다 찾은 뒤에만 참이 된다 — 락 밖 빠른 경로에서도 GAvailable 이 완결된 값이다(SCHwp.Api 와 같은 순서).
   if GTried then
@@ -374,14 +374,14 @@ begin
   end;
 end;
 
-class function TSCMermaid.LoadError: string;
+class function TMermaid.LoadError: string;
 begin
   Result := GLoadError;
 end;
 
-class function TSCMermaid.Render(const ASource: string; const AOptions: TSCMermaidOptions): TSCMermaidImage;
+class function TMermaid.Render(const ASource: string; const AOptions: TMermaidOptions): TMermaidImage;
 begin
-  Result := Default(TSCMermaidImage);
+  Result := Default(TMermaidImage);
 
   if not Available then
   begin
@@ -394,7 +394,7 @@ begin
   var LSource := TEncoding.UTF8.GetBytes(ASource);
   var LOptions := TEncoding.UTF8.GetBytes(AOptions.ToJson);
   var LOut := Default(TNativeMermaidImage);
-  var LMeasure: TScMermaidMeasureFunc := nil;
+  var LMeasure: TMermaidMeasureFunc := nil;
 
   if AOptions.MeasureText then
   begin
@@ -457,7 +457,7 @@ begin
   end;
 end;
 
-class function TSCMermaid.Version: string;
+class function TMermaid.Version: string;
 begin
   if not Available then
   begin

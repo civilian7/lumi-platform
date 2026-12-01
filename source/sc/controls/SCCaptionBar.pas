@@ -31,7 +31,7 @@ uses
 type
 
   /// <summary>커스텀 캡션 버튼의 시각 스타일.</summary>
-  TSCCaptionButtonStyle = (
+  TCaptionButtonStyle = (
     cbsButton,    // 아이콘/캡션, 단순 클릭
     cbsDropdown,  // 우측 화살표 (DropdownMenu 동반)
     cbsToggle,    // 눌림 상태 유지 on/off
@@ -39,7 +39,7 @@ type
   );
 
   /// <summary>커스텀 캡션 버튼의 동작 프리셋.</summary>
-  TSCCaptionButtonAction = (
+  TCaptionButtonAction = (
     caCustom,     // OnClick 발화
     caDropdown,   // DropdownMenu 팝업
     caSettings,   // 폼 OnCaptionSettings 발화
@@ -47,17 +47,17 @@ type
   );
 
   /// <summary>커스텀 캡션 버튼의 정렬 영역.</summary>
-  TSCCaptionButtonAlign = (
+  TCaptionButtonAlign = (
     cbaLeft,      // 메뉴 버튼 오른쪽
     cbaRight      // 시스템 버튼 왼쪽
   );
 
   /// <summary>캡션바 커스텀 버튼 컬렉션 항목.</summary>
-  TSCCaptionButtonItem = class(TCollectionItem)
+  TCaptionButtonItem = class(TCollectionItem)
   private
-    FActionLink: TSCItemActionLink;
-    FAction: TSCCaptionButtonAction;
-    FAlign: TSCCaptionButtonAlign;
+    FActionLink: TItemActionLink;
+    FAction: TCaptionButtonAction;
+    FAlign: TCaptionButtonAlign;
     FCaption: string;
     FDropdownMenu: TSCPopupMenu;
     FAccessibleName: string;
@@ -66,20 +66,20 @@ type
     FHint: string;
     FIconName: string;
     FImageIndex: Integer;
-    FStyle: TSCCaptionButtonStyle;
+    FStyle: TCaptionButtonStyle;
     FStyleAssigned: Boolean;
     FVisible: Boolean;
 
     FOnClick: TNotifyEvent;
-    procedure SetAction(AValue: TSCCaptionButtonAction);
-    procedure SetAlign(AValue: TSCCaptionButtonAlign);
+    procedure SetAction(AValue: TCaptionButtonAction);
+    procedure SetAlign(AValue: TCaptionButtonAlign);
     procedure SetAvatarText(const AValue: string);
     procedure SetCaption(const AValue: string);
     procedure SetDropdownMenu(AValue: TSCPopupMenu);
     procedure SetEnabled(AValue: Boolean);
     procedure SetIconName(const AValue: string);
     procedure SetImageIndex(AValue: Integer);
-    procedure SetStyle(AValue: TSCCaptionButtonStyle);
+    procedure SetStyle(AValue: TCaptionButtonStyle);
     procedure SetVisible(AValue: Boolean);
     function  GetLinkedAction: TBasicAction;
     procedure SetLinkedAction(AValue: TBasicAction);
@@ -100,7 +100,7 @@ type
     property DropdownMenu: TSCPopupMenu read FDropdownMenu write SetDropdownMenu;
   published
     /// <summary>연결할 VCL 액션(caCustom 단추용). 캡션·활성·표시·힌트·아이콘이 액션을 따라가고, 누르면 실행된다.</summary>
-    /// <remarks>주의: 이름이 <c>Action</c> 이 아닌 까닭 — 그 이름은 단추 종류(<c>TSCCaptionButtonAction</c>)가 이미 쓰고 .dfm 에
+    /// <remarks>주의: 이름이 <c>Action</c> 이 아닌 까닭 — 그 이름은 단추 종류(<c>TCaptionButtonAction</c>)가 이미 쓰고 .dfm 에
     /// 저장돼 있어 바꿀 수 없다.</remarks>
     property LinkedAction: TBasicAction read GetLinkedAction write SetLinkedAction;
     /// <summary>
@@ -113,15 +113,15 @@ type
     ///   렌더할 수 있어 <c>&lt;b&gt;</c>·<c>&lt;br&gt;</c> 같은 태그가 들어갈 수 있다.
     ///   <b>그리는 문자열과 읽히는 이름은 값 자체가 다르다.</b></para>
     ///   <para>주의: <c>Name</c> 이 아닌 이유 — 이 라이브러리의 컬렉션 아이템에서 <c>Name</c> 은
-    ///   <c>Find()</c> 검색용 <b>식별자</b>다(<c>TSCBarItem</c>·<c>TSCMenuItem</c>).
+    ///   <c>Find()</c> 검색용 <b>식별자</b>다(<c>TBarItem</c>·<c>TSCMenuItem</c>).
     ///   같은 낱말이 두 뜻을 갖지 않도록 접근성 이름은 이 이름으로 통일한다.</para>
     ///   비어 있으면 <c>Caption</c> → <c>Hint</c>(태그 제거) → <c>IconName</c> 순으로 대신 쓴다.
     /// </remarks>
     property AccessibleName: string read FAccessibleName write FAccessibleName;
     /// <summary>버튼 동작 프리셋. 기본 caCustom.</summary>
-    property Action: TSCCaptionButtonAction read FAction write SetAction default caCustom;
+    property Action: TCaptionButtonAction read FAction write SetAction default caCustom;
     /// <summary>배치 영역. 기본 cbaRight(시스템 버튼 왼쪽).</summary>
-    property Align: TSCCaptionButtonAlign read FAlign write SetAlign default cbaRight;
+    property Align: TCaptionButtonAlign read FAlign write SetAlign default cbaRight;
     /// <summary>
     ///   <c>Style = cbsAvatar</c> 일 때 원 안에 그릴 머리글자(1~2자). 비면 원 안에 <c>'user'</c> 아이콘을 그린다.
     /// </summary>
@@ -144,10 +144,10 @@ type
     property Hint: string read FHint write FHint;
     /// <summary>SVG 아이콘 이름.</summary>
     property IconName: string read FIconName write SetIconName;
-    /// <summary>TSCCaptionBar.Images 의 아이콘 인덱스. -1(기본)이면 IconName 을 쓴다.</summary>
+    /// <summary>TCaptionBar.Images 의 아이콘 인덱스. -1(기본)이면 IconName 을 쓴다.</summary>
     property ImageIndex: Integer read FImageIndex write SetImageIndex default -1;
     /// <summary>시각 스타일. 기본 cbsButton.</summary>
-    property Style: TSCCaptionButtonStyle read FStyle write SetStyle default cbsButton;
+    property Style: TCaptionButtonStyle read FStyle write SetStyle default cbsButton;
     /// <summary>표시 여부. 기본 True.</summary>
     property Visible: Boolean read FVisible write SetVisible default True;
     /// <summary>caCustom 동작 시 발화되는 클릭 이벤트.</summary>
@@ -155,42 +155,42 @@ type
   end;
 
   /// <summary>캡션바 커스텀 버튼 컬렉션.</summary>
-  TSCCaptionButtonItems = class(TSCOwnedCollection)
+  TCaptionButtonItems = class(TSCOwnedCollection)
   private
     FOnChange: TNotifyEvent;
-    function  GetItem(AIndex: Integer): TSCCaptionButtonItem;
+    function  GetItem(AIndex: Integer): TCaptionButtonItem;
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
     constructor Create(AOwner: TPersistent);
     /// <summary>새 버튼 항목을 추가하고 반환합니다.</summary>
-    function Add: TSCCaptionButtonItem; overload;
+    function Add: TCaptionButtonItem; overload;
     /// <summary>캡션·아이콘·동작을 지정해 버튼 항목을 추가합니다(코드 조립용).</summary>
     /// <param name="ACaption">표시 텍스트(아이콘만 쓰면 빈 문자열).</param>
     /// <param name="AIconName">SVG 아이콘 이름.</param>
     /// <param name="AAction">눌렀을 때의 동작(기본 <c>caCustom</c> = OnClick 위임).</param>
     /// <returns>추가된 버튼 항목.</returns>
     function Add(const ACaption: string; const AIconName: string = '';
-      AAction: TSCCaptionButtonAction = caCustom): TSCCaptionButtonItem; overload;
+      AAction: TCaptionButtonAction = caCustom): TCaptionButtonItem; overload;
     /// <summary>인덱스로 항목에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCCaptionButtonItem read GetItem; default;
+    property Items[AIndex: Integer]: TCaptionButtonItem read GetItem; default;
     /// <summary>항목 추가/변경/삭제 시 발생. 캡션바가 재레이아웃에 사용합니다.</summary>
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
   end;
 
   /// <summary>호스트 캡션 버튼의 stateless 측정·레이아웃·히트·렌더 로직.
-  /// TSCCaptionBar(컨트롤)와 TSCForm(NC 직접 렌더)이 공유한다.</summary>
-  TSCCaptionButtonRenderer = class
+  /// TCaptionBar(컨트롤)와 TSCForm(NC 직접 렌더)이 공유한다.</summary>
+  TCaptionButtonRenderer = class
   public
     /// <summary>좌표에 해당하는 가시 호스트 버튼을 반환합니다. 없으면 nil.</summary>
-    class function HitTest(AItems: TSCCaptionButtonItems; AX, AY: Integer): TSCCaptionButtonItem; static;
+    class function HitTest(AItems: TCaptionButtonItems; AX, AY: Integer): TCaptionButtonItem; static;
     /// <summary>버튼 너비를 측정합니다(패딩+아이콘+캡션+드롭다운 화살표).</summary>
     /// <param name="AScale">96DPI 논리값에 곱할 배율(호출 컨트롤의 <c>Sc(1.0)</c>).</param>
     /// <param name="APPI">글자를 잴 배율 — 그리는 캔버스와 같아야 한다(호출 컨트롤의 <c>Sc(96)</c>).</param>
-    class function MeasureItem(const AFont: TFont; AItem: TSCCaptionButtonItem; AScale: Single = 1.0;
+    class function MeasureItem(const AFont: TFont; AItem: TCaptionButtonItem; AScale: Single = 1.0;
       APPI: Integer = 96): Integer; static;
     /// <summary>호스트 버튼들의 FRect 를 좌/우 영역에 배치합니다.</summary>
-    class procedure LayoutHostButtons(AItems: TSCCaptionButtonItems; const AFont: TFont; ALeftStart, ARightStart, AHeight: Integer;
+    class procedure LayoutHostButtons(AItems: TCaptionButtonItems; const AFont: TFont; ALeftStart, ARightStart, AHeight: Integer;
       AScale: Single = 1.0; APPI: Integer = 96); static;
     /// <summary>
     ///   호스트 버튼들을 D2D 캔버스에 렌더합니다(상태배경+아이콘+캡션+드롭다운 화살표).
@@ -198,7 +198,7 @@ type
     ///   기존처럼 <c>Theme('text')</c>/<c>Theme('text.disabled')</c> 리터럴을 쓴다 — 인스턴스가
     ///   없는 정적 메서드라 캐스케이드는 호출측이 해석해 넘겨야 한다(SCTabStyleRenderer 와 동일 구조).
     /// </summary>
-    class procedure DrawHostButtons(const AD2D: TSCD2DCanvas; AItems: TSCCaptionButtonItems; AImages: TSCImageList = nil;
+    class procedure DrawHostButtons(const AD2D: TD2DCanvas; AItems: TCaptionButtonItems; AImages: TSCImageList = nil;
       AEnabledFg: TColor = clDefault; ADisabledFg: TColor = clDefault); static;
   end;
 
@@ -209,13 +209,13 @@ function SCAvatarColor(const AKey: string): TColor;
 
 type
   /// <summary>호스트 커스텀 버튼 클릭 이벤트 콜백 타입.</summary>
-  TSCCaptionButtonClickEvent = procedure(Sender: TObject; AItem: TSCCaptionButtonItem) of object;
+  TCaptionButtonClickEvent = procedure(Sender: TObject; AItem: TCaptionButtonItem) of object;
 
   /// <summary>
   ///   캡션바. 메뉴 버튼 + 동적 커스텀 버튼 + 시스템 버튼(최소/최대/닫기).
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCCaptionBar = class(TSCCustomControl, ISCAccessible)
+  TCaptionBar = class(TSCCustomControl, ISCAccessible)
   private
     { 주의: 큐에 예약한 코드가 이 컨트롤이 파괴된 뒤 실행될 수 있다 — 표식을 함께 넘겨
       (TSCAsync.PostAlive) 그때는 아무것도 만지지 않게 한다. }
@@ -226,18 +226,18 @@ type
     FBtnMenu: TSCCaptionButton;
     FBtnMinimize: TSCCaptionButton;
     FCustomButtons: TList<TSCCaptionButton>;
-    FHostButtons: TSCCaptionButtonItems;
-    FImagesLink: TSCImageListLink;
+    FHostButtons: TCaptionButtonItems;
+    FImagesLink: TImageListLink;
     FLastClickPos: TPoint;
     FLastClickTick: Cardinal;
     FMenuPopup: TSCPopupMenu;
-    FSearchBox: TSCSearchBox;
+    FSearchBox: TSearchBox;
     FSearchWidth: Integer;
     FShowTitle: Boolean;
     FTitle: string;
     FTitleAlignment: TAlignment;
 
-    FOnHostButtonClick: TSCCaptionButtonClickEvent;
+    FOnHostButtonClick: TCaptionButtonClickEvent;
     procedure SetSearchWidth(AValue: Integer);
 
     function  ActiveBgColor: TColor;
@@ -247,9 +247,9 @@ type
     function  HostButtonsWidthLeft: Integer;
     function  HostButtonsWidthRight: Integer;
     procedure HostButtonsChanged(Sender: TObject);
-    function  MeasureItemWidth(AItem: TSCCaptionButtonItem): Integer;
+    function  MeasureItemWidth(AItem: TCaptionButtonItem): Integer;
     procedure SetActive(AValue: Boolean);
-    procedure SetHostButtons(AValue: TSCCaptionButtonItems);
+    procedure SetHostButtons(AValue: TCaptionButtonItems);
     procedure SetImages(AValue: TSCImageList);
     procedure SetMenuPopup(AValue: TSCPopupMenu);
     procedure SetShowTitle(AValue: Boolean);
@@ -263,7 +263,7 @@ type
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
     function PaintedBgColorFor(AChild: TControl): TColor; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
     procedure ThemeChanged; override;
 
@@ -317,7 +317,7 @@ type
     /// </summary>
     /// <param name="AX">캡션바 클라이언트 X 좌표</param>
     /// <param name="AY">캡션바 클라이언트 Y 좌표</param>
-    function ItemAtPos(AX, AY: Integer): TSCCaptionButtonItem;
+    function ItemAtPos(AX, AY: Integer): TCaptionButtonItem;
     /// <summary>
     ///   오른쪽 단추 무리(호스트 단추·검색 상자·사용자 단추·시스템 단추)가 시작하는 X — 왼쪽 내용이 넘으면 안 되는 경계.
     /// </summary>
@@ -342,7 +342,7 @@ type
     /// <summary>
     ///   폼 소유 호스트 커스텀 버튼 컬렉션 참조. LayoutButtons 시 FRect 계산.
     /// </summary>
-    property HostButtons: TSCCaptionButtonItems read FHostButtons write SetHostButtons;
+    property HostButtons: TCaptionButtonItems read FHostButtons write SetHostButtons;
     /// <summary>
     ///   햄버거(메뉴) 버튼에 드롭다운 메뉴 연결 — 클릭 시 버튼 아래 팝업. 런타임 할당.
     /// </summary>
@@ -350,7 +350,7 @@ type
     /// <summary>
     ///   검색 박스. 커맨드 팔레트용.
     /// </summary>
-    property SearchBox: TSCSearchBox read FSearchBox;
+    property SearchBox: TSearchBox read FSearchBox;
     /// <summary>
     ///   검색 박스 너비(96DPI 기준 논리값, 기본 220). 화면에서는 현재 배율만큼 커집니다.
     /// </summary>
@@ -378,7 +378,7 @@ type
     /// <summary>
     ///   호스트 커스텀 버튼 클릭 시 발화됩니다.
     /// </summary>
-    property OnHostButtonClick: TSCCaptionButtonClickEvent read FOnHostButtonClick write FOnHostButtonClick;
+    property OnHostButtonClick: TCaptionButtonClickEvent read FOnHostButtonClick write FOnHostButtonClick;
 
   published
     { 상속 프로퍼티 재노출 — public 이 아니라 published 여야 오브젝트 인스펙터에 보이고
@@ -436,9 +436,9 @@ begin
 end;
 {$IFDEF SC_AVATAR_Q}{$Q+}{$UNDEF SC_AVATAR_Q}{$ENDIF}
 
-{$REGION 'TSCCaptionButtonItem'}
+{$REGION 'TCaptionButtonItem'}
 
-constructor TSCCaptionButtonItem.Create(ACollection: TCollection);
+constructor TCaptionButtonItem.Create(ACollection: TCollection);
 begin
   inherited;
   FAction := caCustom;
@@ -449,7 +449,7 @@ begin
   FVisible := True;
 end;
 
-procedure TSCCaptionButtonItem.SetAction(AValue: TSCCaptionButtonAction);
+procedure TCaptionButtonItem.SetAction(AValue: TCaptionButtonAction);
 begin
   if FAction <> AValue then
   begin
@@ -472,7 +472,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionButtonItem.SetStyle(AValue: TSCCaptionButtonStyle);
+procedure TCaptionButtonItem.SetStyle(AValue: TCaptionButtonStyle);
 begin
   FStyleAssigned := True;
   if FStyle <> AValue then
@@ -482,7 +482,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionButtonItem.SetAlign(AValue: TSCCaptionButtonAlign);
+procedure TCaptionButtonItem.SetAlign(AValue: TCaptionButtonAlign);
 begin
   if FAlign <> AValue then
   begin
@@ -491,7 +491,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionButtonItem.SetAvatarText(const AValue: string);
+procedure TCaptionButtonItem.SetAvatarText(const AValue: string);
 begin
   if FAvatarText <> AValue then
   begin
@@ -500,7 +500,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionButtonItem.SetCaption(const AValue: string);
+procedure TCaptionButtonItem.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -509,7 +509,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionButtonItem.SetDropdownMenu(AValue: TSCPopupMenu);
+procedure TCaptionButtonItem.SetDropdownMenu(AValue: TSCPopupMenu);
 begin
   if FDropdownMenu <> AValue then
   begin
@@ -518,7 +518,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionButtonItem.SetEnabled(AValue: Boolean);
+procedure TCaptionButtonItem.SetEnabled(AValue: Boolean);
 begin
   if FEnabled <> AValue then
   begin
@@ -527,7 +527,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionButtonItem.SetIconName(const AValue: string);
+procedure TCaptionButtonItem.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -536,7 +536,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionButtonItem.SetImageIndex(AValue: Integer);
+procedure TCaptionButtonItem.SetImageIndex(AValue: Integer);
 begin
   if FImageIndex <> AValue then
   begin
@@ -545,7 +545,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionButtonItem.SetVisible(AValue: Boolean);
+procedure TCaptionButtonItem.SetVisible(AValue: Boolean);
 begin
   if FVisible <> AValue then
   begin
@@ -556,27 +556,27 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCaptionButtonItems'}
+{$REGION 'TCaptionButtonItems'}
 
-{$REGION 'TSCCaptionButtonItem (LinkedAction)'}
-destructor TSCCaptionButtonItem.Destroy;
+{$REGION 'TCaptionButtonItem (LinkedAction)'}
+destructor TCaptionButtonItem.Destroy;
 begin
   FreeAndNil(FActionLink);
 
   inherited;
 end;
 
-function TSCCaptionButtonItem.GetLinkedAction: TBasicAction;
+function TCaptionButtonItem.GetLinkedAction: TBasicAction;
 begin
   Result := SCItemGetAction(FActionLink);
 end;
 
-procedure TSCCaptionButtonItem.SetLinkedAction(AValue: TBasicAction);
+procedure TCaptionButtonItem.SetLinkedAction(AValue: TBasicAction);
 begin
   SCSetItemAction(FActionLink, Self, AValue, ActionChanged);
 end;
 
-procedure TSCCaptionButtonItem.ActionChanged;
+procedure TCaptionButtonItem.ActionChanged;
 begin
   if FActionLink = nil then
   begin
@@ -595,24 +595,24 @@ begin
   end;
 end;
 
-procedure TSCCaptionButtonItem.InvokeClick;
+procedure TCaptionButtonItem.InvokeClick;
 begin
   SCItemClick(FActionLink, Self, FOnClick);
 end;
 {$ENDREGION}
 
-constructor TSCCaptionButtonItems.Create(AOwner: TPersistent);
+constructor TCaptionButtonItems.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCCaptionButtonItem);
+  inherited Create(AOwner, TCaptionButtonItem);
 end;
 
-function TSCCaptionButtonItems.Add: TSCCaptionButtonItem;
+function TCaptionButtonItems.Add: TCaptionButtonItem;
 begin
-  Result := TSCCaptionButtonItem(inherited Add);
+  Result := TCaptionButtonItem(inherited Add);
 end;
 
-function TSCCaptionButtonItems.Add(const ACaption, AIconName: string;
-  AAction: TSCCaptionButtonAction): TSCCaptionButtonItem;
+function TCaptionButtonItems.Add(const ACaption, AIconName: string;
+  AAction: TCaptionButtonAction): TCaptionButtonItem;
 begin
   Result := Add;
   Result.Caption := ACaption;
@@ -620,12 +620,12 @@ begin
   Result.Action := AAction;
 end;
 
-function TSCCaptionButtonItems.GetItem(AIndex: Integer): TSCCaptionButtonItem;
+function TCaptionButtonItems.GetItem(AIndex: Integer): TCaptionButtonItem;
 begin
-  Result := TSCCaptionButtonItem(inherited Items[AIndex]);
+  Result := TCaptionButtonItem(inherited Items[AIndex]);
 end;
 
-procedure TSCCaptionButtonItems.Update(AItem: TCollectionItem);
+procedure TCaptionButtonItems.Update(AItem: TCollectionItem);
 begin
   inherited;
 
@@ -638,14 +638,14 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCaptionBar'}
+{$REGION 'TCaptionBar'}
 
-function TSCCaptionBar.IsColorStored: Boolean;
+function TCaptionBar.IsColorStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, Color = Theme('caption.bg'));
 end;
 
-procedure TSCCaptionBar.SetSearchWidth(AValue: Integer);
+procedure TCaptionBar.SetSearchWidth(AValue: Integer);
 begin
   if FSearchWidth <> AValue then
   begin
@@ -657,7 +657,7 @@ begin
   end;
 end;
 
-constructor TSCCaptionBar.Create(AOwner: TComponent);
+constructor TCaptionBar.Create(AOwner: TComponent);
 begin
   FAlive := TSCAsync.NewAliveToken;
   inherited;
@@ -671,7 +671,7 @@ begin
   { 팔레트에서 끌지 않고 눌러 놓으면 생성자의 크기가 그대로 쓰인다 — 폭이 0 이면 폼에서 보이지 않는다. }
   Width := 300;
 
-  FImagesLink := TSCImageListLink.Create(Self);
+  FImagesLink := TImageListLink.Create(Self);
   FCustomButtons := TList<TSCCaptionButton>.Create;
 
   { 왼쪽 고정 버튼 — 기본은 <b>앱 아이콘</b>이다. 메뉴가 붙어 있지도 않은 폼에 누를 것이
@@ -696,14 +696,14 @@ begin
 
   { 검색 박스 (커맨드 팔레트) }
   FSearchWidth := 220;
-  FSearchBox := TSCSearchBox.Create(Self);
+  FSearchBox := TSearchBox.Create(Self);
   FSearchBox.Parent := Self;
   FSearchBox.PlaceholderKey := 'cmd.command_palette';
   FSearchBox.Placeholder := SLangDef('cmd.command_palette', '명령 팔레트 (F11)');
   FSearchBox.Visible := False;
 end;
 
-destructor TSCCaptionBar.Destroy;
+destructor TCaptionBar.Destroy;
 begin
   FAlive.Alive := False;
 
@@ -723,17 +723,17 @@ begin
   inherited;
 end;
 
-function TSCCaptionBar.GetImages: TSCImageList;
+function TCaptionBar.GetImages: TSCImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TSCCaptionBar.SetImages(AValue: TSCImageList);
+procedure TCaptionBar.SetImages(AValue: TSCImageList);
 begin
   FImagesLink.Images := AValue;
 end;
 
-procedure TSCCaptionBar.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TCaptionBar.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
   if Assigned(FImagesLink) then
@@ -742,7 +742,7 @@ begin
   end;
 end;
 
-function TSCCaptionBar.ActiveBgColor: TColor;
+function TCaptionBar.ActiveBgColor: TColor;
 begin
   { 주의: Windows 표준처럼 <b>포커스를 잃은 창은 캡션 색이 다르다</b> — 여러 창 가운데 어느 것이
     입력을 받는지 캡션만 보고 알 수 있어야 한다. }
@@ -756,13 +756,13 @@ begin
   end;
 end;
 
-function TSCCaptionBar.PaintedBgColorFor(AChild: TControl): TColor;
+function TCaptionBar.PaintedBgColorFor(AChild: TControl): TColor;
 begin
   { 주의: 자식(메뉴바·앱의 칩 등)이 ParentBgColor 로 물으면 <b>지금 칠한 색</b>(활성/비활성)을 준다. }
   Result := ActiveBgColor;
 end;
 
-procedure TSCCaptionBar.ApplyChildColors;
+procedure TCaptionBar.ApplyChildColors;
 begin
   { 주의: 자식의 Color 를 지금 바탕색으로 — 캡션 단추·메뉴바는 Color 로 바탕을 칠한다. }
   var LBg := ActiveBgColor;
@@ -774,7 +774,7 @@ begin
   end;
 end;
 
-function TSCCaptionBar.AddButton(AKind: TSCCaptionButtonKind; AWidth: Integer): TSCCaptionButton;
+function TCaptionBar.AddButton(AKind: TSCCaptionButtonKind; AWidth: Integer): TSCCaptionButton;
 begin
   Result := TSCCaptionButton.Create(Self);
   Result.Parent := Self;
@@ -784,7 +784,7 @@ begin
   LayoutButtons;
 end;
 
-function TSCCaptionBar.CustomButtonsWidth: Integer;
+function TCaptionBar.CustomButtonsWidth: Integer;
 begin
   Result := 0;
 
@@ -795,7 +795,7 @@ begin
   end;
 end;
 
-function TSCCaptionBar.HostButtonsWidthLeft: Integer;
+function TCaptionBar.HostButtonsWidthLeft: Integer;
 begin
   { 주의: 왼쪽 호스트 버튼이 차지하는 폭. 제목은 이만큼 밀려나야 한다 —
     안 그러면 버튼이 제목 글자 위에 겹쳐 그려진다(리본 QAT 를 캡션에 올렸을 때 드러났다). }
@@ -816,7 +816,7 @@ begin
   end;
 end;
 
-function TSCCaptionBar.HostButtonsWidthRight: Integer;
+function TCaptionBar.HostButtonsWidthRight: Integer;
 begin
   Result := 0;
   if FHostButtons = nil then
@@ -835,7 +835,7 @@ begin
   end;
 end;
 
-function TSCCaptionBar.ContentRight: Integer;
+function TCaptionBar.ContentRight: Integer;
 begin
   Result := ClientWidth - Sc(WIN_BTN_W_96);
 
@@ -862,14 +862,14 @@ begin
   Dec(Result, HostButtonsWidthRight);
 end;
 
-procedure TSCCaptionBar.LayoutButtons;
+procedure TCaptionBar.LayoutButtons;
 begin
   var LH := ClientHeight;
   var LRight := ClientWidth;
 
   { 메뉴 버튼 (항상 0,0 고정) — <b>정사각</b>으로 잡는다.
     주의: <b>캡션 높이보다 넓으면 아이콘 오른쪽에 빈 띠가 남는다.</b> 그 자체로는 눈에 띄지
-    않지만, 바로 옆에 메뉴바가 붙는 폼(TSCMainForm)에서는 그 띠와 메뉴바 자신의 여백이
+    않지만, 바로 옆에 메뉴바가 붙는 폼(TMainForm)에서는 그 띠와 메뉴바 자신의 여백이
     더해져 <b>아이콘과 첫 메뉴 사이가 뜬다</b>(캡션 높이 34에 버튼 폭 40 이면, 메뉴바
     가장자리 4 + 항목 여백 8 이 더해져 아이콘 끝에서 첫 메뉴까지 24px).
     높이에 맞추면 그 띠가 없어지고, 히트 영역도 정사각이라 어느 배율에서든 일정하다.
@@ -918,11 +918,11 @@ begin
   end;
 
   { 호스트 커스텀 버튼 (직접 렌더) — 좌/우 영역 분리 배치 }
-  TSCCaptionButtonRenderer.LayoutHostButtons(FHostButtons, Font, Sc(MENU_BTN_W_96) + Sc(GAP_W_96), LRight, LH, Sc(1.0),
+  TCaptionButtonRenderer.LayoutHostButtons(FHostButtons, Font, Sc(MENU_BTN_W_96) + Sc(GAP_W_96), LRight, LH, Sc(1.0),
     Sc(96));
 end;
 
-class function TSCCaptionButtonRenderer.HitTest(AItems: TSCCaptionButtonItems; AX, AY: Integer): TSCCaptionButtonItem;
+class function TCaptionButtonRenderer.HitTest(AItems: TCaptionButtonItems; AX, AY: Integer): TCaptionButtonItem;
 begin
   Result := nil;
   if AItems = nil then
@@ -940,7 +940,7 @@ begin
   end;
 end;
 
-class function TSCCaptionButtonRenderer.MeasureItem(const AFont: TFont; AItem: TSCCaptionButtonItem; AScale: Single;
+class function TCaptionButtonRenderer.MeasureItem(const AFont: TFont; AItem: TCaptionButtonItem; AScale: Single;
   APPI: Integer): Integer;
 const
   CPadH    = 10;
@@ -986,7 +986,7 @@ begin
   end;
 end;
 
-class procedure TSCCaptionButtonRenderer.LayoutHostButtons(AItems: TSCCaptionButtonItems; const AFont: TFont; ALeftStart, ARightStart, AHeight: Integer;
+class procedure TCaptionButtonRenderer.LayoutHostButtons(AItems: TCaptionButtonItems; const AFont: TFont; ALeftStart, ARightStart, AHeight: Integer;
   AScale: Single; APPI: Integer);
 begin
   if AItems = nil then
@@ -1032,7 +1032,7 @@ begin
   end;
 end;
 
-class procedure TSCCaptionButtonRenderer.DrawHostButtons(const AD2D: TSCD2DCanvas; AItems: TSCCaptionButtonItems; AImages: TSCImageList;
+class procedure TCaptionButtonRenderer.DrawHostButtons(const AD2D: TD2DCanvas; AItems: TCaptionButtonItems; AImages: TSCImageList;
   AEnabledFg: TColor; ADisabledFg: TColor);
 begin
   if AItems = nil then
@@ -1173,17 +1173,17 @@ begin
   end;
 end;
 
-function TSCCaptionBar.ItemAtPos(AX, AY: Integer): TSCCaptionButtonItem;
+function TCaptionBar.ItemAtPos(AX, AY: Integer): TCaptionButtonItem;
 begin
-  Result := TSCCaptionButtonRenderer.HitTest(FHostButtons, AX, AY);
+  Result := TCaptionButtonRenderer.HitTest(FHostButtons, AX, AY);
 end;
 
-function TSCCaptionBar.MeasureItemWidth(AItem: TSCCaptionButtonItem): Integer;
+function TCaptionBar.MeasureItemWidth(AItem: TCaptionButtonItem): Integer;
 begin
-  Result := TSCCaptionButtonRenderer.MeasureItem(Font, AItem, Sc(1.0), Sc(96));
+  Result := TCaptionButtonRenderer.MeasureItem(Font, AItem, Sc(1.0), Sc(96));
 end;
 
-procedure TSCCaptionBar.SetHostButtons(AValue: TSCCaptionButtonItems);
+procedure TCaptionBar.SetHostButtons(AValue: TCaptionButtonItems);
 begin
   if FHostButtons <> nil then
   begin
@@ -1201,13 +1201,13 @@ begin
   Invalidate;
 end;
 
-procedure TSCCaptionBar.HostButtonsChanged(Sender: TObject);
+procedure TCaptionBar.HostButtonsChanged(Sender: TObject);
 begin
   LayoutButtons;
   Invalidate;
 end;
 
-procedure TSCCaptionBar.SetMenuPopup(AValue: TSCPopupMenu);
+procedure TCaptionBar.SetMenuPopup(AValue: TSCPopupMenu);
 begin
   FMenuPopup := AValue;
 
@@ -1247,7 +1247,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionBar.CMMouseLeave(var AMessage: TMessage);
+procedure TCaptionBar.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
 
@@ -1270,7 +1270,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionBar.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TCaptionBar.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1297,7 +1297,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionBar.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCaptionBar.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1332,7 +1332,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionBar.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCaptionBar.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1388,7 +1388,7 @@ begin
   LForm.Perform(WM_NCLBUTTONDOWN, HTCAPTION, 0);
 end;
 
-procedure TSCCaptionBar.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TCaptionBar.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { CSS 스타일 해석 — StyleClass 미지정이면 전 필드 미설정이라 기존 렌더와 동일.
     배경은 background 우선, 아니면 ActiveBgColor(=Theme('caption.bg')). transparent 면 미클리어. }
@@ -1462,17 +1462,17 @@ begin
   var LBtnDisabledFg: TColor;
   SCResolveColor(ResolvedPartStyle('button', ssNormal).Fg, Theme('text'), LBtnEnabledFg);
   SCResolveColor(ResolvedPartStyle('button', ssDisabled).Fg, Theme('text.disabled'), LBtnDisabledFg);
-  TSCCaptionButtonRenderer.DrawHostButtons(D2D, FHostButtons, FImagesLink.Images, LBtnEnabledFg, LBtnDisabledFg);
+  TCaptionButtonRenderer.DrawHostButtons(D2D, FHostButtons, FImagesLink.Images, LBtnEnabledFg, LBtnDisabledFg);
 end;
 
-procedure TSCCaptionBar.Resize;
+procedure TCaptionBar.Resize;
 begin
   inherited;
 
   LayoutButtons;
 end;
 
-procedure TSCCaptionBar.SetActive(AValue: Boolean);
+procedure TCaptionBar.SetActive(AValue: Boolean);
 begin
   if FActive <> AValue then
   begin
@@ -1490,7 +1490,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionBar.SetShowTitle(AValue: Boolean);
+procedure TCaptionBar.SetShowTitle(AValue: Boolean);
 begin
   if FShowTitle <> AValue then
   begin
@@ -1499,7 +1499,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionBar.SetTitle(const AValue: string);
+procedure TCaptionBar.SetTitle(const AValue: string);
 begin
   if FTitle <> AValue then
   begin
@@ -1508,7 +1508,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionBar.SetTitleAlignment(AValue: TAlignment);
+procedure TCaptionBar.SetTitleAlignment(AValue: TAlignment);
 begin
   if FTitleAlignment <> AValue then
   begin
@@ -1517,7 +1517,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionBar.ThemeChanged;
+procedure TCaptionBar.ThemeChanged;
 begin
   ApplyChildColors;
 
@@ -1528,12 +1528,12 @@ begin
   ApplyChildColors;
 end;
 
-function TSCCaptionBar.UIARole: TSCUIARole;
+function TCaptionBar.UIARole: TSCUIARole;
 begin
   Result := urTitleBar;
 end;
 
-function TSCCaptionBar.UIAName: string;
+function TCaptionBar.UIAName: string;
 begin
   Result := FTitle;
   if Result = '' then
@@ -1547,47 +1547,47 @@ begin
   end;
 end;
 
-function TSCCaptionBar.UIAValue: string;
+function TCaptionBar.UIAValue: string;
 begin
   Result := FTitle;
 end;
 
-function TSCCaptionBar.UIAPatterns: TSCUIAPatterns;
+function TCaptionBar.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCCaptionBar.UIAEnabled: Boolean;
+function TCaptionBar.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCCaptionBar.UIAInvoke;
+procedure TCaptionBar.UIAInvoke;
 begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCCaptionBar.UIAToggleState: TSCUIAToggle;
+function TCaptionBar.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCCaptionBar.UIAToggle;
+procedure TCaptionBar.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCCaptionBar.UIAReadOnly: Boolean;
+function TCaptionBar.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCCaptionBar.UIASetValue(const AValue: string);
+procedure TCaptionBar.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TSCCaptionBar.UIAElements: TSCUIAElements;
+function TCaptionBar.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
 begin
@@ -1674,7 +1674,7 @@ begin
   end;
 end;
 
-procedure TSCCaptionBar.UIAElementInvoke(const AId: Integer);
+procedure TCaptionBar.UIAElementInvoke(const AId: Integer);
 begin
   if (FHostButtons = nil) or (AId < 0) or (AId >= FHostButtons.Count) then
   begin
@@ -1691,47 +1691,47 @@ begin
   end;
 end;
 
-procedure TSCCaptionBar.UIAElementSelect(const AId: Integer);
+procedure TCaptionBar.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 미노출(no-op).
 end;
 
-procedure TSCCaptionBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCaptionBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCCaptionBar.UIASelected: Boolean;
+function TCaptionBar.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCCaptionBar.UIASelectSelf;
+procedure TCaptionBar.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCCaptionBar.UIAElementToggle(const AId: Integer);
+procedure TCaptionBar.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCCaptionBar.UIARange: TSCUIARange;
+function TCaptionBar.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCCaptionBar.UIARangeSetValue(const AValue: Double);
+procedure TCaptionBar.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCCaptionBar.UIAExpanded: Boolean;
+function TCaptionBar.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCCaptionBar.UIAExpandSelf(const AExpand: Boolean);
+procedure TCaptionBar.UIAExpandSelf(const AExpand: Boolean);
 begin
   // ExpandCollapse 패턴 미지원 — 무동작.
 end;

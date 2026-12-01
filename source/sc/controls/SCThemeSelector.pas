@@ -27,7 +27,7 @@ type
   /// <summary>
   ///   셀렉터 행 종류. 테마/언어/구분선.
   /// </summary>
-  TSCSelectorRowKind = (
+  TSelectorRowKind = (
     srkTheme,
     srkLanguage,
     srkDivider,
@@ -37,8 +37,8 @@ type
   /// <summary>
   ///   셀렉터의 한 행 모델. 테마/언어 행은 식별값(Id)과 표시명(Caption)을 가진다.
   /// </summary>
-  TSCSelectorRow = record
-    Kind: TSCSelectorRowKind;
+  TSelectorRow = record
+    Kind: TSelectorRowKind;
     Id: string;       // 테마명 또는 언어코드
     Caption: string;  // 표시 텍스트
   end;
@@ -47,7 +47,7 @@ type
   ///   팝업 내부에서 실제 D2D 렌더링·마우스 처리를 담당하는 윈도우 자식 컨트롤.
   ///   행 선택 시 OnPick 콜백으로 소유 팝업에 알린다.
   /// </summary>
-  TSCSelectorContent = class(TSCCustomControl, ISCAccessible)
+  TSelectorContent = class(TSCCustomControl, ISCAccessible)
   strict private
     const
       { 주의: 96DPI 기준 논리값 — 쓸 때 Sc 로 올린다(이름의 _96 이 그 약속이다). }
@@ -62,7 +62,7 @@ type
     FActionCaption: string;
     FCurrentLanguage: string;
     FHoverIndex: Integer;
-    FRows: TList<TSCSelectorRow>;
+    FRows: TList<TSelectorRow>;
     FShowLanguages: Boolean;
     FShowThemes: Boolean;
     FThemeNames: TArray<string>;
@@ -91,14 +91,14 @@ type
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     /// <summary>화살표로 행을 옮기고 Enter 로 고른다.</summary>
     /// <remarks>
-    ///   팝업이 열릴 때 <c>TSCPopupControl.ShowAt</c> 이 이 컨트롤에 포커스를 주므로
+    ///   팝업이 열릴 때 <c>TPopupControl.ShowAt</c> 이 이 컨트롤에 포커스를 주므로
     ///   키보드 선택은 여기서 받는다.
     ///   주의: <b>구분선 행은 건너뛴다</b> — 거기 커서가 서면 Enter 가 아무 일도 하지 않아
     ///   목록이 고장 난 것처럼 보인다.
     /// </remarks>
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     function  WantKeyDlgCode: Word; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -113,7 +113,7 @@ type
     function  ResolveThemeNames: TArray<string>;
 
     /// <summary>주어진 인덱스의 행 모델을 반환한다.</summary>
-    function  RowAt(AIndex: Integer): TSCSelectorRow;
+    function  RowAt(AIndex: Integer): TSelectorRow;
 
     // ISCAccessible — UIA 셀렉터 목록(urList + 테마/언어/액션 항목 urListItem). 항목 Invoke/Select=적용.
     function  UIARole: TSCUIARole;
@@ -174,11 +174,11 @@ type
   /// <summary>
   ///   테마 + 언어 통합 셀렉터 팝업.
   /// </summary>
-  TSCThemeSelector = class(TSCPopupControl)
+  TThemeSelector = class(TPopupControl)
   strict private
     FActionClicked: Boolean;
     FChanged: Boolean;
-    FContent: TSCSelectorContent;
+    FContent: TSelectorContent;
     FDeferLanguage: Boolean;
     FPickedLanguage: string;
 
@@ -195,11 +195,11 @@ type
     /// <param name="AThemeNames">보여 줄 테마 이름. 비어 있으면 등록된 테마 전부를 냅니다.
     ///   차례는 준 대로 따르고, 등록되지 않은 이름은 건너뜁니다.</param>
     /// <param name="AShowLanguages">False 면 언어 절을 내지 않습니다
-    ///   (<see cref="TSCSelectorContent.ShowLanguages"/> 참조). 기본 True.</param>
+    ///   (<see cref="TSelectorContent.ShowLanguages"/> 참조). 기본 True.</param>
     /// <param name="AOnLanguage">주면 언어 행을 골라도 <b>그 자리에서 바꾸지 않고</b>, 팝업이 닫힌 뒤 고른 코드를
     ///   이 콜백에 넘긴다(다시 시작해야 반영하는 앱이 저장·재시작을 묻는 자리). 비면 종전대로 곧바로 바꾼다.</param>
     /// <param name="ACurrentLanguage">언어 행에서 체크 표시할 코드. 비면 지금 적용된 언어
-    ///   (<see cref="TSCSelectorContent.CurrentLanguage"/> 참조).</param>
+    ///   (<see cref="TSelectorContent.CurrentLanguage"/> 참조).</param>
     /// <param name="AShowThemes">False 면 테마 절을 내지 않습니다. 기본 True.</param>
     /// <returns>테마 또는 언어가 변경됐으면 True.</returns>
     /// <remarks>
@@ -207,7 +207,7 @@ type
     ///   겹치지 않는다.
     ///   주의: <b>테마를 몇 개 낼지는 제품이 정할 일이다.</b> 내장은 Light·Dark 뿐이지만 앱이나 확장이
     ///   등록한 테마도 함께 나온다 — 보여 줄 것만 <c>AThemeNames</c> 로 고른다.
-    ///   <para>주의: 모두 걸러져 하나도 안 남으면 <b>전부를 낸다</b>(<see cref="TSCSelectorContent.ThemeNames"/> 참조).</para>
+    ///   <para>주의: 모두 걸러져 하나도 안 남으면 <b>전부를 낸다</b>(<see cref="TSelectorContent.ThemeNames"/> 참조).</para>
     /// </remarks>
     class function Execute(const AX, AY: Integer; out AActionClicked: Boolean; const AActionCaption: string = '';
       const AThemeNames: TArray<string> = nil; const AShowLanguages: Boolean = True;
@@ -227,19 +227,19 @@ uses
   SCColor;
 {$ENDREGION}
 
-{$REGION 'TSCSelectorContent'}
-constructor TSCSelectorContent.Create(AOwner: TComponent);
+{$REGION 'TSelectorContent'}
+constructor TSelectorContent.Create(AOwner: TComponent);
 begin
   inherited;
   ControlStyle := ControlStyle + [csOpaque, csClickEvents];
-  FRows := TList<TSCSelectorRow>.Create;
+  FRows := TList<TSelectorRow>.Create;
   FHoverIndex := -1;
   FShowLanguages := True;
   FShowThemes := True;
   Width := WIDTH_96;
 end;
 
-destructor TSCSelectorContent.Destroy;
+destructor TSelectorContent.Destroy;
 begin
   FRows.Free;
 
@@ -247,7 +247,7 @@ begin
 end;
 
 { 실제로 낼 테마 이름 — ThemeNames 를 등록된 것과 맞춰 걸러 낸다. 규칙은 ThemeNames 주석에 있다. }
-function TSCSelectorContent.ResolveThemeNames: TArray<string>;
+function TSelectorContent.ResolveThemeNames: TArray<string>;
 begin
   Result := AvailableThemes;
 
@@ -281,7 +281,7 @@ begin
   end;
 end;
 
-procedure TSCSelectorContent.BuildRows;
+procedure TSelectorContent.BuildRows;
 begin
   FRows.Clear;
 
@@ -294,7 +294,7 @@ begin
 
   for var LName in LThemes do
   begin
-    var LRow: TSCSelectorRow;
+    var LRow: TSelectorRow;
     LRow.Kind := srkTheme;
     LRow.Id := LName;
     LRow.Caption := LName;
@@ -313,7 +313,7 @@ begin
     { 구분선 — 앞에 테마 절이 있을 때만 }
     if FRows.Count > 0 then
     begin
-      var LDivider: TSCSelectorRow;
+      var LDivider: TSelectorRow;
       LDivider.Kind := srkDivider;
       LDivider.Id := '';
       LDivider.Caption := '';
@@ -322,7 +322,7 @@ begin
 
     for var LPair in LLangs do
     begin
-      var LRow: TSCSelectorRow;
+      var LRow: TSelectorRow;
       LRow.Kind := srkLanguage;
       LRow.Id := LPair.Key;
       LRow.Caption := LPair.Value;
@@ -335,14 +335,14 @@ begin
   begin
     if FRows.Count > 0 then
     begin
-      var LDivider: TSCSelectorRow;
+      var LDivider: TSelectorRow;
       LDivider.Kind := srkDivider;
       LDivider.Id := '';
       LDivider.Caption := '';
       FRows.Add(LDivider);
     end;
 
-    var LAction: TSCSelectorRow;
+    var LAction: TSelectorRow;
     LAction.Kind := srkAction;
     LAction.Id := '';
     LAction.Caption := FActionCaption;
@@ -359,7 +359,7 @@ begin
   Height := LTotal + Sc(PADDING_96) * 2;
 end;
 
-function TSCSelectorContent.EffectiveLanguage: string;
+function TSelectorContent.EffectiveLanguage: string;
 begin
   Result := FCurrentLanguage;
 
@@ -369,12 +369,12 @@ begin
   end;
 end;
 
-function TSCSelectorContent.RowAt(AIndex: Integer): TSCSelectorRow;
+function TSelectorContent.RowAt(AIndex: Integer): TSelectorRow;
 begin
   Result := FRows[AIndex];
 end;
 
-function TSCSelectorContent.RowHeightOf(AIndex: Integer): Integer;
+function TSelectorContent.RowHeightOf(AIndex: Integer): Integer;
 begin
   if FRows[AIndex].Kind = srkDivider then
   begin
@@ -386,7 +386,7 @@ begin
   end;
 end;
 
-function TSCSelectorContent.RowTop(AIndex: Integer): Integer;
+function TSelectorContent.RowTop(AIndex: Integer): Integer;
 begin
   Result := Sc(PADDING_96);
   for var I := 0 to AIndex - 1 do
@@ -395,7 +395,7 @@ begin
   end;
 end;
 
-function TSCSelectorContent.IndexAtY(AY: Integer): Integer;
+function TSelectorContent.IndexAtY(AY: Integer): Integer;
 begin
   Result := -1;
   var LY := Sc(PADDING_96);
@@ -415,7 +415,7 @@ begin
   end;
 end;
 
-procedure TSCSelectorContent.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TSelectorContent.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   var LIdx := IndexAtY(AY);
@@ -427,7 +427,7 @@ begin
   end;
 end;
 
-procedure TSCSelectorContent.CMMouseLeave(var AMsg: TMessage);
+procedure TSelectorContent.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
   if FHoverIndex <> -1 then
@@ -438,19 +438,19 @@ begin
   end;
 end;
 
-function TSCSelectorContent.WantKeyDlgCode: Word;
+function TSelectorContent.WantKeyDlgCode: Word;
 begin
   Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
 end;
 
-procedure TSCSelectorContent.CreateWnd;
+procedure TSelectorContent.CreateWnd;
 begin
   inherited;
 
   FitToCurrentDpi;
 end;
 
-procedure TSCSelectorContent.FitToCurrentDpi;
+procedure TSelectorContent.FitToCurrentDpi;
 begin
   { 주의: <b>크기를 핸들이 생긴 뒤에 다시 잰다</b>(안 그러면 125% 에서 마지막 줄이 잘린다).
     BuildRows 는 부모도 핸들도 없을 때 불려 96 으로 잰다. 그런데 그리기의 Sc 는 핸들이
@@ -485,7 +485,7 @@ begin
   end;
 end;
 
-procedure TSCSelectorContent.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TSelectorContent.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -543,7 +543,7 @@ begin
   end;
 end;
 
-procedure TSCSelectorContent.MouseUp(AButton: TMouseButton; AShift: TShiftState;
+procedure TSelectorContent.MouseUp(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   inherited;
@@ -561,7 +561,7 @@ begin
   end;
 end;
 
-procedure TSCSelectorContent.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSelectorContent.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 시트가 값을 주면 그것을, 없으면 기존 테마 토큰 그대로(무회귀). }
   var LBg: TColor;
@@ -664,12 +664,12 @@ begin
   end;
 end;
 
-function TSCSelectorContent.UIARole: TSCUIARole;
+function TSelectorContent.UIARole: TSCUIARole;
 begin
   Result := urList;
 end;
 
-function TSCSelectorContent.UIAName: string;
+function TSelectorContent.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -678,47 +678,47 @@ begin
   end;
 end;
 
-function TSCSelectorContent.UIAValue: string;
+function TSelectorContent.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCSelectorContent.UIAPatterns: TSCUIAPatterns;
+function TSelectorContent.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upSelection];
 end;
 
-function TSCSelectorContent.UIAEnabled: Boolean;
+function TSelectorContent.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCSelectorContent.UIAInvoke;
+procedure TSelectorContent.UIAInvoke;
 begin
   // 리스트 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TSCSelectorContent.UIAToggleState: TSCUIAToggle;
+function TSelectorContent.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCSelectorContent.UIAToggle;
+procedure TSelectorContent.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCSelectorContent.UIAReadOnly: Boolean;
+function TSelectorContent.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCSelectorContent.UIASetValue(const AValue: string);
+procedure TSelectorContent.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCSelectorContent.UIAElements: TSCUIAElements;
+function TSelectorContent.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
 begin
@@ -783,7 +783,7 @@ begin
   end;
 end;
 
-procedure TSCSelectorContent.UIAElementInvoke(const AId: Integer);
+procedure TSelectorContent.UIAElementInvoke(const AId: Integer);
 begin
   // 항목 활성화 = 행 선택(테마/언어 적용 또는 액션) — 마우스 클릭과 동일 경로.
   if (AId >= 0) and (AId < FRows.Count) and (FRows[AId].Kind <> srkDivider) and Assigned(FOnPick) then
@@ -792,66 +792,66 @@ begin
   end;
 end;
 
-procedure TSCSelectorContent.UIAElementSelect(const AId: Integer);
+procedure TSelectorContent.UIAElementSelect(const AId: Integer);
 begin
   // 항목 선택 = 행 적용.
   UIAElementInvoke(AId);
 end;
 
-procedure TSCSelectorContent.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TSelectorContent.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 목록 항목은 확장/축소 개념 없음(no-op).
 end;
 
-function TSCSelectorContent.UIASelected: Boolean;
+function TSelectorContent.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSelectorContent.UIASelectSelf;
+procedure TSelectorContent.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCSelectorContent.UIAElementToggle(const AId: Integer);
+procedure TSelectorContent.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 항목 없음(no-op).
 end;
 
-function TSCSelectorContent.UIARange: TSCUIARange;
+function TSelectorContent.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCSelectorContent.UIARangeSetValue(const AValue: Double);
+procedure TSelectorContent.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원(no-op).
 end;
 
-function TSCSelectorContent.UIAExpanded: Boolean;
+function TSelectorContent.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSelectorContent.UIAExpandSelf(const AExpand: Boolean);
+procedure TSelectorContent.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 {$ENDREGION}
 
-{$REGION 'TSCThemeSelector'}
-class function TSCThemeSelector.Execute(const AX, AY: Integer; out AActionClicked: Boolean;
+{$REGION 'TThemeSelector'}
+class function TThemeSelector.Execute(const AX, AY: Integer; out AActionClicked: Boolean;
   const AActionCaption: string; const AThemeNames: TArray<string>; const AShowLanguages: Boolean;
   const AOnLanguage: TProc<string>; const ACurrentLanguage: string; const AShowThemes: Boolean): Boolean;
 var
-  LSelector: TSCThemeSelector;
-  LContent: TSCSelectorContent;
+  LSelector: TThemeSelector;
+  LContent: TSelectorContent;
 begin
   AActionClicked := False;
 
   { 콘텐츠를 먼저 생성·빌드해 크기를 확정한 뒤 팝업에 호스팅(CreatePopup 이
     콘텐츠 크기로 폼을 맞춘다). }
-  LContent := TSCSelectorContent.Create(nil);
+  LContent := TSelectorContent.Create(nil);
   LContent.ActionCaption := AActionCaption;   // 비어있지 않으면 하단 액션 항목 추가
   LContent.ThemeNames := AThemeNames;         // 비어 있으면 등록된 테마 전부
   LContent.ShowLanguages := AShowLanguages;
@@ -861,7 +861,7 @@ begin
 
   var LPicked := '';
 
-  LSelector := TSCThemeSelector.CreatePopup(LContent);
+  LSelector := TThemeSelector.CreatePopup(LContent);
   try
     LSelector.FContent := LContent;
     LSelector.FDeferLanguage := Assigned(AOnLanguage);
@@ -881,7 +881,7 @@ begin
   end;
 end;
 
-procedure TSCThemeSelector.HandlePick(AIndex: Integer);
+procedure TThemeSelector.HandlePick(AIndex: Integer);
 begin
   var LRow := FContent.RowAt(AIndex);
 

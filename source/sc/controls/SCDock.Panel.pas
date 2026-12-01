@@ -8,7 +8,7 @@
   패널 ID 와 <see cref="PanelId"/> 로 연결된다.
 
   [SC* 베이스 사용]
-  표준 VCL TPanel 이 아니라 TSCCustomContainer 를 상속한다 — D2D 렌더·테마 토큰·PerMonitorV2·
+  표준 VCL TPanel 이 아니라 TCustomContainer 를 상속한다 — D2D 렌더·테마 토큰·PerMonitorV2·
   UIA 를 일관되게 얻기 위함이다(문서 25 원칙).
 
   [콘텐츠 호스팅]
@@ -40,7 +40,7 @@ uses
 
 type
   /// <summary>캡션바에서 눌린 지점의 종류(히트테스트 결과).</summary>
-  TSCDockPanelHit = (
+  TDockPanelHit = (
     dphNone,
     dphCaption,
     dphDock,
@@ -48,26 +48,26 @@ type
     dphClose
   );
 
-  TSCDockPanel = class;
+  TDockPanel = class;
 
   /// <summary>패널 캡션 버튼 이벤트.</summary>
-  TSCDockPanelEvent = procedure(ASender: TSCDockPanel) of object;
+  TDockPanelEvent = procedure(ASender: TDockPanel) of object;
   { [platform] the right button on the caption: the host's menu at that screen point }
-  TSCDockCaptionMenuEvent = procedure(ASender: TSCDockPanel; const AScreenPos: TPoint) of object;
+  TDockCaptionMenuEvent = procedure(ASender: TDockPanel; const AScreenPos: TPoint) of object;
   /// <summary>캡션 드래그 시작 통지(플로팅/재도킹의 출발점).</summary>
-  TSCDockPanelDragEvent = procedure(ASender: TSCDockPanel; const AScreenPos: TPoint) of object;
+  TDockPanelDragEvent = procedure(ASender: TDockPanel; const AScreenPos: TPoint) of object;
   /// <summary>판이 실제로 화면에 보이게 되었거나 가려졌을 때.</summary>
   /// <param name="ASender">상태가 바뀐 판.</param>
   /// <param name="AShown">지금 보이면 True.</param>
-  TSCDockShownEvent = procedure(ASender: TSCDockPanel; AShown: Boolean) of object;
+  TDockShownEvent = procedure(ASender: TDockPanel; AShown: Boolean) of object;
 
   /// <summary>
   ///   도킹 단위 툴창. 캡션바(제목·핀·닫기) + 콘텐츠 컨트롤 1개.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCDockPanel = class(TSCCustomContainer)
+  TDockPanel = class(TCustomContainer)
   private
-    FAllowedAreas: TSCDockAreas;
+    FAllowedAreas: TDockAreas;
     FAllowedGroups: string;
     FAllowFloat: Boolean;
     FCaptionColor: TColor;          // 캡션 배경(clNone=테마 tab.active 알파 0.5)
@@ -77,12 +77,12 @@ type
     FShowCaptionDivider: Boolean;
     FContent: TControl;
     FDragging: Boolean;
-    FHot: TSCDockPanelHit;
+    FHot: TDockPanelHit;
     FIconName: string;
     FMovable: Boolean;
     FPanelId: string;
     FPinned: Boolean;
-    FPressed: TSCDockPanelHit;
+    FPressed: TDockPanelHit;
     FShowCaption: Boolean;
     FShowCloseButton: Boolean;
     FShowDockButton: Boolean;
@@ -90,15 +90,15 @@ type
     FShown: Boolean;
     FTitle: string;
 
-    FOnCaptionDblClick: TSCDockPanelEvent;
-    FOnCaptionMenu: TSCDockCaptionMenuEvent;
-    FOnClose: TSCDockPanelEvent;
-    FOnDragEnd: TSCDockPanelDragEvent;
-    FOnDragMove: TSCDockPanelDragEvent;
-    FOnDragStart: TSCDockPanelDragEvent;
-    FOnPinToggle: TSCDockPanelEvent;
-    FOnRedock: TSCDockPanelEvent;
-    FOnShownChanged: TSCDockShownEvent;
+    FOnCaptionDblClick: TDockPanelEvent;
+    FOnCaptionMenu: TDockCaptionMenuEvent;
+    FOnClose: TDockPanelEvent;
+    FOnDragEnd: TDockPanelDragEvent;
+    FOnDragMove: TDockPanelDragEvent;
+    FOnDragStart: TDockPanelDragEvent;
+    FOnPinToggle: TDockPanelEvent;
+    FOnRedock: TDockPanelEvent;
+    FOnShownChanged: TDockShownEvent;
     /// <summary>판과 모든 조상이 지금 화면에 나와 있는지.</summary>
     function  IsActuallyShowing: Boolean;
     /// <summary>96DPI 논리값을 현재 PPI 로 스케일한다.</summary>
@@ -119,7 +119,7 @@ type
     procedure SetShowDockButton(AValue: Boolean);
     procedure SetShowPinButton(AValue: Boolean);
     /// <summary>좌표가 캡션바의 어느 요소에 해당하는지 판정한다.</summary>
-    function  HitTest(AX, AY: Integer): TSCDockPanelHit;
+    function  HitTest(AX, AY: Integer): TDockPanelHit;
     procedure SetCaptionColor(AValue: TColor);
     procedure SetCaptionDividerColor(AValue: TColor);
     procedure SetCaptionFontColor(AValue: TColor);
@@ -138,7 +138,7 @@ type
   protected
     procedure CancelPointerTracking; override;
     procedure CreateParams(var Params: TCreateParams); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     procedure ThemeChanged; override;
@@ -240,26 +240,26 @@ type
     property Title: string read FTitle write SetTitle;
 
     /// <summary>캡션을 더블클릭했을 때(플로팅 창을 마지막 도크 위치로 복귀시키는 데 쓴다).</summary>
-    property OnCaptionDblClick: TSCDockPanelEvent read FOnCaptionDblClick write FOnCaptionDblClick;
+    property OnCaptionDblClick: TDockPanelEvent read FOnCaptionDblClick write FOnCaptionDblClick;
     { [platform] the caption's menu (dock, float, auto hide, close): the IDE builds it }
-    property OnCaptionMenu: TSCDockCaptionMenuEvent read FOnCaptionMenu write FOnCaptionMenu;
+    property OnCaptionMenu: TDockCaptionMenuEvent read FOnCaptionMenu write FOnCaptionMenu;
     /// <summary>도크 복귀 버튼을 눌렀을 때.</summary>
-    property OnRedock: TSCDockPanelEvent read FOnRedock write FOnRedock;
+    property OnRedock: TDockPanelEvent read FOnRedock write FOnRedock;
     /// <summary>닫기 버튼을 눌렀을 때.</summary>
-    property OnClose: TSCDockPanelEvent read FOnClose write FOnClose;
+    property OnClose: TDockPanelEvent read FOnClose write FOnClose;
     /// <summary>캡션을 끌기 시작했을 때(플로팅/재도킹 출발점).</summary>
-    property OnDragStart: TSCDockPanelDragEvent read FOnDragStart write FOnDragStart;
+    property OnDragStart: TDockPanelDragEvent read FOnDragStart write FOnDragStart;
     /// <summary>캡션 드래그 중(매 이동). 스크린 좌표를 넘긴다.</summary>
-    property OnDragMove: TSCDockPanelDragEvent read FOnDragMove write FOnDragMove;
+    property OnDragMove: TDockPanelDragEvent read FOnDragMove write FOnDragMove;
     /// <summary>캡션 드래그를 놓았을 때(드롭). 스크린 좌표를 넘긴다.</summary>
-    property OnDragEnd: TSCDockPanelDragEvent read FOnDragEnd write FOnDragEnd;
+    property OnDragEnd: TDockPanelDragEvent read FOnDragEnd write FOnDragEnd;
     /// <summary>핀 상태가 토글됐을 때.</summary>
-    property OnPinToggle: TSCDockPanelEvent read FOnPinToggle write FOnPinToggle;
+    property OnPinToggle: TDockPanelEvent read FOnPinToggle write FOnPinToggle;
     /// <summary>
     ///   판이 실제로 보이게 되었거나 가려졌을 때(<see cref="Shown"/> 이 바뀔 때만). 보일 때만
     ///   내용을 새로 고치는 판(그래프·미리보기)이 쓴다.
     /// </summary>
-    property OnShownChanged: TSCDockShownEvent read FOnShownChanged write FOnShownChanged;
+    property OnShownChanged: TDockShownEvent read FOnShownChanged write FOnShownChanged;
   published
     { 상속 프로퍼티 재노출 — public 이 아니라 published 여야 오브젝트 인스펙터에 보이고
       .dfm 에 저장된다. }
@@ -272,7 +272,7 @@ type
     ///   예: 출력 창을 아래에만 붙이려면 <c>[daBottom, daCenter]</c>.
     ///   비우면(<c>[]</c>) 도킹 자체가 불가능해지므로 플로팅 전용 패널이 된다.
     /// </remarks>
-    property AllowedAreas: TSCDockAreas read FAllowedAreas write FAllowedAreas
+    property AllowedAreas: TDockAreas read FAllowedAreas write FAllowedAreas
       default [daLeft, daRight, daTop, daBottom, daCenter];
 
     /// <summary>
@@ -299,7 +299,7 @@ type
     ///   접는 핀 단추도 감춘다(쓰면 핀 단추가 이 값을 따라간다). 같은 탭 줄 안의 순서 바꾸기·
     ///   닫기·크기 조절은 그대로 된다.
     ///   <para>매니저의 <c>LayoutLocked</c> 가 켜져 있으면 이 값과 무관하게 핀 단추를 감춘다.
-    ///   실제 판정은 <c>TSCDockManager.IsMovable</c> 이 한다.</para>
+    ///   실제 판정은 <c>TDockManager.IsMovable</c> 이 한다.</para>
     /// </remarks>
     property Movable: Boolean read FMovable write SetMovable default True;
 
@@ -362,9 +362,9 @@ resourcestring
   SSCDockPinHint = '고정';
   SSCDockCloseHint = '닫기';
 
-{$REGION 'TSCDockPanel'}
+{$REGION 'TDockPanel'}
 
-constructor TSCDockPanel.Create(AOwner: TComponent);
+constructor TDockPanel.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -396,7 +396,7 @@ begin
   Height := 160;
 end;
 
-procedure TSCDockPanel.ThemeChanged;
+procedure TDockPanel.ThemeChanged;
 begin
   // 테마가 바뀌면 내용이 물려받을 색도 따라간다(생성자 주석 참조).
   Color := Theme('bg');
@@ -404,7 +404,7 @@ begin
   inherited;
 end;
 
-procedure TSCDockPanel.CreateParams(var Params: TCreateParams);
+procedure TDockPanel.CreateParams(var Params: TCreateParams);
 begin
   inherited;
 
@@ -413,13 +413,13 @@ begin
   Params.Style := Params.Style or WS_CLIPCHILDREN;
 end;
 
-function TSCDockPanel.Scaled(AValue: Integer): Integer;
+function TDockPanel.Scaled(AValue: Integer): Integer;
 begin
   // 하드코딩 px 금지 — 96DPI 논리값을 현재 PPI 로 환산한다.
   Result := MulDiv(AValue, CurrentPPI, 96);
 end;
 
-function TSCDockPanel.CaptionRect: TRect;
+function TDockPanel.CaptionRect: TRect;
 begin
   if not FShowCaption then
   begin
@@ -433,7 +433,7 @@ end;
   이어받으면 — 핀을 감출 때 그 사각형이 <c>Empty</c>(0,0,0,0)가 되어 복귀 단추가
   <b>화면 밖(-22)</b>으로 밀리고, 제목의 오른쪽 끝도 0 이 되어 <b>제목이 통째로 사라진다</b>.
   그래서 <b>보이는 것만</b> 오른쪽부터 차례로 앉힌다. }
-function TSCDockPanel.ButtonRect(AVisibleIndex: Integer): TRect;
+function TDockPanel.ButtonRect(AVisibleIndex: Integer): TRect;
 begin
   var LSize := Scaled(SC_DOCK_BUTTON_SIZE);
   var LMargin := Scaled(4);
@@ -444,7 +444,7 @@ begin
   Result := TRect.Create(LRight - LSize, LTop, LRight, LTop + LSize);
 end;
 
-function TSCDockPanel.ButtonsLeft: Integer;
+function TDockPanel.ButtonsLeft: Integer;
 begin
   { 제목이 쓸 수 있는 오른쪽 한계 — <b>가장 왼쪽 단추</b>의 왼변. 단추가 하나도 없으면
     캡션 오른쪽 여백까지 쓴다. }
@@ -472,7 +472,7 @@ begin
   Result := ButtonRect(LCount - 1).Left;
 end;
 
-function TSCDockPanel.CloseRect: TRect;
+function TDockPanel.CloseRect: TRect;
 begin
   { 감췄으면 빈 사각형 — 렌더와 히트테스트가 같은 판정을 쓰게 한다. }
   if not FShowCaption or not FShowCloseButton then
@@ -483,7 +483,7 @@ begin
   Result := ButtonRect(0);
 end;
 
-function TSCDockPanel.PinRect: TRect;
+function TDockPanel.PinRect: TRect;
 begin
   if not FShowCaption or not FShowPinButton then
   begin
@@ -493,7 +493,7 @@ begin
   Result := ButtonRect(Ord(FShowCloseButton));
 end;
 
-function TSCDockPanel.DockRect: TRect;
+function TDockPanel.DockRect: TRect;
 begin
   if not FShowCaption or not FShowDockButton then
   begin
@@ -503,7 +503,7 @@ begin
   Result := ButtonRect(Ord(FShowCloseButton) + Ord(FShowPinButton));
 end;
 
-function TSCDockPanel.HitTest(AX, AY: Integer): TSCDockPanelHit;
+function TDockPanel.HitTest(AX, AY: Integer): TDockPanelHit;
 begin
   Result := dphNone;
   if not FShowCaption then
@@ -535,7 +535,7 @@ begin
   Result := dphCaption;
 end;
 
-procedure TSCDockPanel.SetCaptionColor(AValue: TColor);
+procedure TDockPanel.SetCaptionColor(AValue: TColor);
 begin
   if FCaptionColor <> AValue then
   begin
@@ -544,7 +544,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.SetCaptionDividerColor(AValue: TColor);
+procedure TDockPanel.SetCaptionDividerColor(AValue: TColor);
 begin
   if FCaptionDividerColor <> AValue then
   begin
@@ -553,7 +553,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.SetCaptionFontColor(AValue: TColor);
+procedure TDockPanel.SetCaptionFontColor(AValue: TColor);
 begin
   if FCaptionFontColor <> AValue then
   begin
@@ -562,7 +562,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.SetShowCaptionDivider(AValue: Boolean);
+procedure TDockPanel.SetShowCaptionDivider(AValue: Boolean);
 begin
   if FShowCaptionDivider <> AValue then
   begin
@@ -571,7 +571,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.SetCaptionHeight(AValue: Integer);
+procedure TDockPanel.SetCaptionHeight(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -588,7 +588,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCDockPanel.SetContent(AValue: TControl);
+procedure TDockPanel.SetContent(AValue: TControl);
 begin
   if FContent = AValue then
   begin
@@ -605,7 +605,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.SetIconName(const AValue: string);
+procedure TDockPanel.SetIconName(const AValue: string);
 begin
   if FIconName = AValue then
   begin
@@ -616,14 +616,14 @@ begin
   Invalidate;
 end;
 
-procedure TSCDockPanel.SetMovable(AValue: Boolean);
+procedure TDockPanel.SetMovable(AValue: Boolean);
 begin
   FMovable := AValue;
   // 핀은 「가장자리로 옮겨 접기」라 옮길 수 없는 판에서는 누를 대상이 없다.
   ShowPinButton := AValue;
 end;
 
-procedure TSCDockPanel.SetPinned(AValue: Boolean);
+procedure TDockPanel.SetPinned(AValue: Boolean);
 begin
   if FPinned = AValue then
   begin
@@ -634,7 +634,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCDockPanel.SetShowCaption(AValue: Boolean);
+procedure TDockPanel.SetShowCaption(AValue: Boolean);
 begin
   if FShowCaption = AValue then
   begin
@@ -646,7 +646,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCDockPanel.SetShowCloseButton(AValue: Boolean);
+procedure TDockPanel.SetShowCloseButton(AValue: Boolean);
 begin
   if FShowCloseButton <> AValue then
   begin
@@ -655,7 +655,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.SetShowDockButton(AValue: Boolean);
+procedure TDockPanel.SetShowDockButton(AValue: Boolean);
 begin
   if FShowDockButton = AValue then
   begin
@@ -666,7 +666,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCDockPanel.SetShowPinButton(AValue: Boolean);
+procedure TDockPanel.SetShowPinButton(AValue: Boolean);
 begin
   if FShowPinButton = AValue then
   begin
@@ -678,7 +678,7 @@ begin
 end;
 
 
-procedure TSCDockPanel.SetTitle(const AValue: string);
+procedure TDockPanel.SetTitle(const AValue: string);
 begin
   if FTitle = AValue then
   begin
@@ -692,17 +692,17 @@ begin
     탭 머리글은 묶일 때의 글자 그대로 남았다(RefreshTitles 를 부르는 곳이 없었다). }
   {   묶이면 판의 부모는 탭 시트(시트 → 탭 컨트롤 → 사이트)라 위로 올라가며 사이트를 찾는다. }
   var LParent := Parent;
-  while Assigned(LParent) and not (LParent is TSCDockSite) do
+  while Assigned(LParent) and not (LParent is TDockSite) do
   begin
     LParent := LParent.Parent;
   end;
   if Assigned(LParent) then
   begin
-    TSCDockSite(LParent).RefreshTitles;
+    TDockSite(LParent).RefreshTitles;
   end;
 end;
 
-procedure TSCDockPanel.UpdateContentBounds;
+procedure TDockPanel.UpdateContentBounds;
 begin
   if not Assigned(FContent) then
   begin
@@ -713,13 +713,13 @@ begin
   FContent.SetBounds(0, LTop, Width, Height - LTop);
 end;
 
-procedure TSCDockPanel.Resize;
+procedure TDockPanel.Resize;
 begin
   inherited;
   UpdateContentBounds;
 end;
 
-procedure TSCDockPanel.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TDockPanel.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited ChangeScale(M, D, isDpiChange);
   // 캡션 높이는 96DPI 논리값으로 보관하므로 여기서 재계산할 필요가 없다.
@@ -727,7 +727,7 @@ begin
   UpdateContentBounds;
 end;
 
-procedure TSCDockPanel.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDockPanel.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   if AButton = mbRight then
@@ -752,7 +752,7 @@ begin
   // 그래야 단순 클릭과 구분되고, 클릭만으로 도크 가이드가 뜨는 일이 없다.
 end;
 
-procedure TSCDockPanel.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TDockPanel.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -788,7 +788,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.UpdateButtonHint;
+procedure TDockPanel.UpdateButtonHint;
 begin
   { 아이콘만 있는 단추라 툴팁이 이름표다. 단추 위에서만 걸고 벗어나면 지운다 — 판 전체에
     남기면 캡션 본문에서도 뜬다. }
@@ -825,7 +825,7 @@ begin
   Application.CancelHint;
 end;
 
-procedure TSCDockPanel.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDockPanel.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   if AButton <> mbLeft then
@@ -867,7 +867,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCDockPanel.DblClick;
+procedure TDockPanel.DblClick;
 begin
   inherited;
 
@@ -879,7 +879,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.CMMouseLeave(var AMessage: TMessage);
+procedure TDockPanel.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
   if FHot <> dphNone then
@@ -890,7 +890,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.WMPrintClient(var AMessage: TWMPrintClient);
+procedure TDockPanel.WMPrintClient(var AMessage: TWMPrintClient);
 begin
   { 주의: TFrame 같은 VCL 창 내용은 ParentBackground 라, 비주얼 테마가 켜진 앱에서는 바탕을 이 판에
     그려 달라고 한다(DrawThemeParentBackground → WM_PRINTCLIENT). 이 판은 D2D 로 <b>창에</b> 그려
@@ -910,13 +910,13 @@ begin
   AMessage.Result := 1;
 end;
 
-procedure TSCDockPanel.CMShowingChanged(var AMessage: TMessage);
+procedure TDockPanel.CMShowingChanged(var AMessage: TMessage);
 begin
   inherited;
   CheckShown;
 end;
 
-function TSCDockPanel.IsActuallyShowing: Boolean;
+function TDockPanel.IsActuallyShowing: Boolean;
 begin
   { 주의: <c>Showing</c> 하나로는 모자란다 — VCL 은 조상을 감출 때 자손의 <c>Showing</c> 을
     고치지 않는다(<c>TWinControl.UpdateShowing</c> 은 숨길 때 자식으로 내려가지 않는다).
@@ -942,7 +942,7 @@ begin
   Result := False;
 end;
 
-procedure TSCDockPanel.CheckShown;
+procedure TDockPanel.CheckShown;
 begin
   // 보임은 VCL 의 Showing 이 이미 계산한다 — 상태를 따로 추적하면 탭·자동 숨김·호스트 감춤 경로마다 어긋난다.
   if csDestroying in ComponentState then
@@ -960,7 +960,7 @@ begin
   DoShownChanged;
 end;
 
-procedure TSCDockPanel.DoShownChanged;
+procedure TDockPanel.DoShownChanged;
 begin
   if Assigned(FOnShownChanged) then
   begin
@@ -968,7 +968,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.DoCaptionDblClick;
+procedure TDockPanel.DoCaptionDblClick;
 begin
   if Assigned(FOnCaptionDblClick) then
   begin
@@ -976,7 +976,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.CancelPointerTracking;
+procedure TDockPanel.CancelPointerTracking;
 begin
   inherited;
 
@@ -999,7 +999,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.DoClose;
+procedure TDockPanel.DoClose;
 begin
   if Assigned(FOnClose) then
   begin
@@ -1007,7 +1007,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.DoRedock;
+procedure TDockPanel.DoRedock;
 begin
   if Assigned(FOnRedock) then
   begin
@@ -1015,7 +1015,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.DoPinToggle;
+procedure TDockPanel.DoPinToggle;
 begin
   Pinned := not Pinned;
   if Assigned(FOnPinToggle) then
@@ -1024,7 +1024,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.DoDragStart(const AScreenPos: TPoint);
+procedure TDockPanel.DoDragStart(const AScreenPos: TPoint);
 begin
   if Assigned(FOnDragStart) then
   begin
@@ -1032,7 +1032,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.DoDragMove(const AScreenPos: TPoint);
+procedure TDockPanel.DoDragMove(const AScreenPos: TPoint);
 begin
   if Assigned(FOnDragMove) then
   begin
@@ -1040,7 +1040,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.DoDragEnd(const AScreenPos: TPoint);
+procedure TDockPanel.DoDragEnd(const AScreenPos: TPoint);
 begin
   if Assigned(FOnDragEnd) then
   begin
@@ -1048,7 +1048,7 @@ begin
   end;
 end;
 
-function TSCDockPanel.UIAName: string;
+function TDockPanel.UIAName: string;
 begin
   if FTitle <> '' then
   begin
@@ -1060,7 +1060,7 @@ begin
   end;
 end;
 
-procedure TSCDockPanel.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TDockPanel.DoPaintD2D(ACanvas: TD2DCanvas);
 
   // 핀 글리프 — 꽂힌 상태는 세로, 풀린 상태는 눕힌 모양으로 구분한다.
   procedure DrawPinGlyph(const ARect: TRect; AColor: TColor);
@@ -1114,7 +1114,7 @@ procedure TSCDockPanel.DoPaintD2D(ACanvas: TSCD2DCanvas);
     D2D.DrawLine(LTip, LCY, LTip + LHead, LCY + LHead, AColor, 1.0, SC_STROKE_THIN);
   end;
 
-  procedure DrawButton(const ARect: TRect; AHit: TSCDockPanelHit);
+  procedure DrawButton(const ARect: TRect; AHit: TDockPanelHit);
   begin
     if ARect.IsEmpty then
     begin

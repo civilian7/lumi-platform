@@ -1,14 +1,14 @@
 ﻿/// <summary>
-///   문서 편집기용 눈금자. <see cref="TSCRuler"/> 에 <b>용지·여백·들여쓰기·탭</b> 개념을
+///   문서 편집기용 눈금자. <see cref="TRuler"/> 에 <b>용지·여백·들여쓰기·탭</b> 개념을
 ///   얹어, 워드프로세서식 눈금자를 만듭니다. 여백과 들여쓰기 마커는 끌어서 조절할 수 있고
 ///   바뀐 값은 이벤트로 알립니다.
 /// </summary>
 /// <remarks>
-///   좌표 단위는 <see cref="TSCRuler.Units"/> 를 그대로 따른다 — 문서 편집기라면
+///   좌표 단위는 <see cref="TRuler.Units"/> 를 그대로 따른다 — 문서 편집기라면
 ///   <c>ruMm</c> 로 두고 용지·여백을 밀리미터로 지정하는 것이 자연스럽다.
 ///
 ///   <para>눈금 <b>0 은 좌측(위쪽) 여백 끝</b>이다. 여백 구간은 0 왼쪽에 놓이며
-///   <see cref="TSCRuler.LabelsAbsolute"/> 를 켜 두면 부호 없이 표시된다 — 이 클래스는
+///   <see cref="TRuler.LabelsAbsolute"/> 를 켜 두면 부호 없이 표시된다 — 이 클래스는
 ///   두 값을 자동으로 맞추므로 따로 만질 필요가 없다.</para>
 ///
 ///   <para>주의: 문서 <b>내용</b>은 알지 못한다 — 표 셀 경계나 현재 문단의 스타일 같은 것은
@@ -35,7 +35,7 @@ type
   /// <summary>
   ///   용지 여백 그룹(왼쪽/오른쪽/위/아래). 값의 단위는 눈금자의 <c>Units</c> 를 따릅니다.
   /// </summary>
-  TSCRulerMargins = class(TSCProperty)
+  TRulerMargins = class(TSCProperty)
   strict private
     FBottom: Double;
     FLeft: Double;
@@ -67,7 +67,7 @@ type
   /// <summary>
   ///   지금 끌고 있는 마커. 드래그 중이 아니면 <c>drsNone</c>.
   /// </summary>
-  TSCDocumentRulerSlider = (
+  TDocumentRulerSlider = (
     drsNone,
     drsMarginLow,
     drsMarginHigh,
@@ -80,49 +80,49 @@ type
   /// <param name="ASender">눈금자.</param>
   /// <param name="ALow">시작쪽 여백(가로=왼쪽, 세로=위) 새 값(단위값).</param>
   /// <param name="AHigh">끝쪽 여백(가로=오른쪽, 세로=아래) 새 값(단위값).</param>
-  TSCRulerMarginEvent = procedure(ASender: TObject; const ALow, AHigh: Double) of object;
+  TRulerMarginEvent = procedure(ASender: TObject; const ALow, AHigh: Double) of object;
 
   /// <summary>들여쓰기가 드래그로 바뀔 때 발생합니다.</summary>
   /// <param name="ASender">눈금자.</param>
   /// <param name="AFirst">첫 줄 들여쓰기 새 값(단위값).</param>
   /// <param name="ALeft">왼쪽 들여쓰기 새 값(단위값).</param>
   /// <param name="ARight">오른쪽 들여쓰기 새 값(단위값).</param>
-  TSCRulerIndentEvent = procedure(ASender: TObject; const AFirst, ALeft, ARight: Double) of object;
+  TRulerIndentEvent = procedure(ASender: TObject; const AFirst, ALeft, ARight: Double) of object;
 
   /// <summary>
   ///   용지·여백·들여쓰기·탭을 표시하고 끌어서 조절할 수 있는 문서 편집기용 눈금자.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCDocumentRuler = class(TSCRuler)
+  TDocumentRuler = class(TRuler)
   private
     FAllowDrag: Boolean;
     FCenterPaper: Boolean;
     FFirstIndent: Double;
     FLeftIndent: Double;
-    FMargins: TSCRulerMargins;
+    FMargins: TRulerMargins;
     FPaperHeight: Double;
     FPaperWidth: Double;
     FRightIndent: Double;
     FShowIndents: Boolean;
     FShowPaper: Boolean;
     FShowTabs: Boolean;
-    FSlider: TSCDocumentRulerSlider;
+    FSlider: TDocumentRulerSlider;
     FDragAnchor: Integer;
     { 끌기를 시작할 때 그 손잡이의 값(단위) — 끈 거리를 여기에 더해 매번 새로 정한다. }
     FDragStart: Double;
     FTabWidth: Double;
 
-    FOnIndentChange: TSCRulerIndentEvent;
-    FOnMarginChange: TSCRulerMarginEvent;
+    FOnIndentChange: TRulerIndentEvent;
+    FOnMarginChange: TRulerMarginEvent;
 
-    function  GetIndentRect(ASlider: TSCDocumentRulerSlider): TRect;
-    function  HitSlider(AX, AY: Integer): TSCDocumentRulerSlider;
+    function  GetIndentRect(ASlider: TDocumentRulerSlider): TRect;
+    function  HitSlider(AX, AY: Integer): TDocumentRulerSlider;
     procedure MarginsChanged(ASender: TObject);
     procedure SetCenterPaper(const AValue: Boolean);
     procedure SetIndent(var AField: Double; const AValue: Double);
     procedure SetFirstIndent(const AValue: Double);
     procedure SetLeftIndent(const AValue: Double);
-    procedure SetMargins(const AValue: TSCRulerMargins);
+    procedure SetMargins(const AValue: TRulerMargins);
     procedure SetPaperHeight(const AValue: Double);
     procedure SetPaperWidth(const AValue: Double);
     procedure SetRightIndent(const AValue: Double);
@@ -145,7 +145,7 @@ type
     /// <summary>들여쓰기가 드래그로 바뀌었을 때 <see cref="OnIndentChange"/> 를 발생시킵니다.</summary>
     procedure DoIndentChange; virtual;
     { 손잡이의 지금 값(단위). }
-    function  SliderValue(ASlider: TSCDocumentRulerSlider): Double;
+    function  SliderValue(ASlider: TDocumentRulerSlider): Double;
     { 끌어서 정한 들여쓰기 값을 넣고, 바뀌었으면 다시 그리고 알린다. }
     procedure ApplyIndentDrag(var AField: Double; AValue: Double);
     /// <summary>주축 방향 용지 길이(단위값) — 가로면 <c>PaperWidth</c>, 세로면 <c>PaperHeight</c>.</summary>
@@ -172,7 +172,7 @@ type
     function  LogicalToUnits(const ALogical: Double): Double;
 
     /// <summary>지금 끌고 있는 마커(드래그 중이 아니면 <c>drsNone</c>).</summary>
-    property Slider: TSCDocumentRulerSlider read FSlider;
+    property Slider: TDocumentRulerSlider read FSlider;
   published
     /// <summary>여백·들여쓰기 마커를 끌어서 조절할 수 있는지. 기본 True.</summary>
     property AllowDrag: Boolean read FAllowDrag write FAllowDrag default True;
@@ -186,7 +186,7 @@ type
     /// <summary>왼쪽 들여쓰기(단위값). 좌측 여백 끝을 0 으로 잽니다.</summary>
     property LeftIndent: Double read FLeftIndent write SetLeftIndent;
     /// <summary>용지 여백(단위값).</summary>
-    property Margins: TSCRulerMargins read FMargins write SetMargins;
+    property Margins: TRulerMargins read FMargins write SetMargins;
     /// <summary>용지 높이(단위값, 기본 297 = A4). 세로 눈금자에서 쓰입니다.</summary>
     property PaperHeight: Double read FPaperHeight write SetPaperHeight stored IsPaperHeightStored;
     /// <summary>용지 너비(단위값, 기본 210 = A4). 가로 눈금자에서 쓰입니다.</summary>
@@ -209,9 +209,9 @@ type
     property ZeroPosition stored False;
 
     /// <summary>들여쓰기 마커를 끌어 값이 바뀌면 발생합니다.</summary>
-    property OnIndentChange: TSCRulerIndentEvent read FOnIndentChange write FOnIndentChange;
+    property OnIndentChange: TRulerIndentEvent read FOnIndentChange write FOnIndentChange;
     /// <summary>여백 경계를 끌어 값이 바뀌면 발생합니다.</summary>
-    property OnMarginChange: TSCRulerMarginEvent read FOnMarginChange write FOnMarginChange;
+    property OnMarginChange: TRulerMarginEvent read FOnMarginChange write FOnMarginChange;
   end;
 
 implementation
@@ -231,9 +231,9 @@ const
   CTabTickLen = 3;      // 탭 눈금 길이
   CPaperBandInset = 5;  // 용지 띠의 위/아래 여유
 
-{$REGION 'TSCRulerMargins'}
+{$REGION 'TRulerMargins'}
 
-constructor TSCRulerMargins.Create(AOwner: TPersistent);
+constructor TRulerMargins.Create(AOwner: TPersistent);
 begin
   inherited Create(AOwner);
 
@@ -244,11 +244,11 @@ begin
   FBottom := 20;
 end;
 
-procedure TSCRulerMargins.Assign(ASource: TPersistent);
+procedure TRulerMargins.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCRulerMargins then
+  if ASource is TRulerMargins then
   begin
-    var LSrc := TSCRulerMargins(ASource);
+    var LSrc := TRulerMargins(ASource);
     FBottom := LSrc.FBottom;
     FLeft := LSrc.FLeft;
     FRight := LSrc.FRight;
@@ -261,7 +261,7 @@ begin
   inherited;
 end;
 
-procedure TSCRulerMargins.SetSide(var AField: Double; const AValue: Double);
+procedure TRulerMargins.SetSide(var AField: Double; const AValue: Double);
 begin
   { 음수 여백은 용지 밖을 가리켜 렌더가 뒤집힌다 — 0 으로 접는다. }
   var LValue := AValue;
@@ -277,55 +277,55 @@ begin
   end;
 end;
 
-procedure TSCRulerMargins.SetBottom(const AValue: Double);
+procedure TRulerMargins.SetBottom(const AValue: Double);
 begin
   SetSide(FBottom, AValue);
 end;
 
-function TSCRulerMargins.IsBottomStored: Boolean;
+function TRulerMargins.IsBottomStored: Boolean;
 begin
   Result := not SameValue(FBottom, 20);
 end;
 
-function TSCRulerMargins.IsLeftStored: Boolean;
+function TRulerMargins.IsLeftStored: Boolean;
 begin
   Result := not SameValue(FLeft, 25);
 end;
 
-function TSCRulerMargins.IsRightStored: Boolean;
+function TRulerMargins.IsRightStored: Boolean;
 begin
   Result := not SameValue(FRight, 20);
 end;
 
-function TSCRulerMargins.IsTopStored: Boolean;
+function TRulerMargins.IsTopStored: Boolean;
 begin
   Result := not SameValue(FTop, 25);
 end;
 
-procedure TSCRulerMargins.SetLeft(const AValue: Double);
+procedure TRulerMargins.SetLeft(const AValue: Double);
 begin
   SetSide(FLeft, AValue);
 end;
 
-procedure TSCRulerMargins.SetRight(const AValue: Double);
+procedure TRulerMargins.SetRight(const AValue: Double);
 begin
   SetSide(FRight, AValue);
 end;
 
-procedure TSCRulerMargins.SetTop(const AValue: Double);
+procedure TRulerMargins.SetTop(const AValue: Double);
 begin
   SetSide(FTop, AValue);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDocumentRuler'}
+{$REGION 'TDocumentRuler'}
 
-constructor TSCDocumentRuler.Create(AOwner: TComponent);
+constructor TDocumentRuler.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
-  FMargins := TSCRulerMargins.Create(Self);
+  FMargins := TRulerMargins.Create(Self);
   FMargins.OnChanged := MarginsChanged;
 
   FAllowDrag := True;
@@ -346,19 +346,19 @@ begin
   SyncZeroPosition;
 end;
 
-destructor TSCDocumentRuler.Destroy;
+destructor TDocumentRuler.Destroy;
 begin
   FreeAndNil(FMargins);
 
   inherited;
 end;
 
-function TSCDocumentRuler.UnitsToLogical(const AValue: Double): Double;
+function TDocumentRuler.UnitsToLogical(const AValue: Double): Double;
 begin
   Result := AValue * Units.ToPixels;
 end;
 
-function TSCDocumentRuler.LogicalToUnits(const ALogical: Double): Double;
+function TDocumentRuler.LogicalToUnits(const ALogical: Double): Double;
 begin
   var LPx := Units.ToPixels;
   if LPx <= 0 then
@@ -369,7 +369,7 @@ begin
   Result := ALogical / LPx;
 end;
 
-function TSCDocumentRuler.PaperExtent: Double;
+function TDocumentRuler.PaperExtent: Double;
 begin
   if Orientation = roHorizontal then
   begin
@@ -379,7 +379,7 @@ begin
   Result := FPaperHeight;
 end;
 
-function TSCDocumentRuler.MarginLow: Double;
+function TDocumentRuler.MarginLow: Double;
 begin
   if Orientation = roHorizontal then
   begin
@@ -389,7 +389,7 @@ begin
   Result := FMargins.Top;
 end;
 
-function TSCDocumentRuler.MarginHigh: Double;
+function TDocumentRuler.MarginHigh: Double;
 begin
   if Orientation = roHorizontal then
   begin
@@ -399,7 +399,7 @@ begin
   Result := FMargins.Bottom;
 end;
 
-function TSCDocumentRuler.PaperOrigin: Double;
+function TDocumentRuler.PaperOrigin: Double;
 begin
   if not FCenterPaper then
   begin
@@ -421,13 +421,13 @@ begin
   Result := Max(0, (LViewLogical - UnitsToLogical(PaperExtent)) / 2);
 end;
 
-procedure TSCDocumentRuler.SyncZeroPosition;
+procedure TDocumentRuler.SyncZeroPosition;
 begin
   { 눈금 0 = 시작쪽 여백 끝. 용지 위치가 바뀌면 함께 움직인다. }
   ZeroPosition := PaperOrigin + UnitsToLogical(MarginLow);
 end;
 
-procedure TSCDocumentRuler.DrawUnderlay;
+procedure TDocumentRuler.DrawUnderlay;
 begin
   { 배치가 크기·배율·여백에 모두 달려 있어, 그리기 직전에 원점을 다시 맞춘다. 주의: 용지를 그리지 않을 때도 맞춘다 —
     눈금 숫자의 0 은 이것을 따르고 들여쓰기 마커는 매번 새로 계산하므로, 빠지면 크기·배율을 바꾼 뒤 둘이 어긋났다. }
@@ -540,7 +540,7 @@ begin
   end;
 end;
 
-function TSCDocumentRuler.GetIndentRect(ASlider: TSCDocumentRulerSlider): TRect;
+function TDocumentRuler.GetIndentRect(ASlider: TDocumentRulerSlider): TRect;
 begin
   Result := TRect.Empty;
 
@@ -580,7 +580,7 @@ begin
   end;
 end;
 
-procedure TSCDocumentRuler.DrawOverlay;
+procedure TDocumentRuler.DrawOverlay;
 begin
   if not FShowIndents or (Orientation <> roHorizontal) then
   begin
@@ -623,7 +623,7 @@ begin
   end;
 end;
 
-function TSCDocumentRuler.HitSlider(AX, AY: Integer): TSCDocumentRulerSlider;
+function TDocumentRuler.HitSlider(AX, AY: Integer): TDocumentRulerSlider;
 begin
   Result := drsNone;
 
@@ -672,7 +672,7 @@ begin
   end;
 end;
 
-procedure TSCDocumentRuler.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDocumentRuler.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -699,7 +699,7 @@ begin
   FDragStart := SliderValue(FSlider);
 end;
 
-function TSCDocumentRuler.SliderValue(ASlider: TSCDocumentRulerSlider): Double;
+function TDocumentRuler.SliderValue(ASlider: TDocumentRulerSlider): Double;
 begin
   case ASlider of
     drsMarginLow:
@@ -717,7 +717,7 @@ begin
   end;
 end;
 
-procedure TSCDocumentRuler.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TDocumentRuler.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -832,7 +832,7 @@ begin
   end;
 end;
 
-procedure TSCDocumentRuler.ApplyIndentDrag(var AField: Double; AValue: Double);
+procedure TDocumentRuler.ApplyIndentDrag(var AField: Double; AValue: Double);
 begin
   // 값이 그대로면(한계에 막힘) 이벤트를 내지 않는다.
   if SameValue(AField, AValue) then
@@ -845,14 +845,14 @@ begin
   DoIndentChange;
 end;
 
-procedure TSCDocumentRuler.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDocumentRuler.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
   FSlider := drsNone;
 end;
 
-procedure TSCDocumentRuler.DoMarginChange;
+procedure TDocumentRuler.DoMarginChange;
 begin
   SyncZeroPosition;
   Invalidate;
@@ -863,7 +863,7 @@ begin
   end;
 end;
 
-procedure TSCDocumentRuler.DoIndentChange;
+procedure TDocumentRuler.DoIndentChange;
 begin
   if Assigned(FOnIndentChange) then
   begin
@@ -871,18 +871,18 @@ begin
   end;
 end;
 
-procedure TSCDocumentRuler.MarginsChanged(ASender: TObject);
+procedure TDocumentRuler.MarginsChanged(ASender: TObject);
 begin
   SyncZeroPosition;
   Invalidate;
 end;
 
-procedure TSCDocumentRuler.SetMargins(const AValue: TSCRulerMargins);
+procedure TDocumentRuler.SetMargins(const AValue: TRulerMargins);
 begin
   FMargins.Assign(AValue);
 end;
 
-procedure TSCDocumentRuler.SetCenterPaper(const AValue: Boolean);
+procedure TDocumentRuler.SetCenterPaper(const AValue: Boolean);
 begin
   if FCenterPaper <> AValue then
   begin
@@ -892,7 +892,7 @@ begin
   end;
 end;
 
-procedure TSCDocumentRuler.SetIndent(var AField: Double; const AValue: Double);
+procedure TDocumentRuler.SetIndent(var AField: Double; const AValue: Double);
 begin
   if not SameValue(AField, AValue) then
   begin
@@ -901,22 +901,22 @@ begin
   end;
 end;
 
-procedure TSCDocumentRuler.SetFirstIndent(const AValue: Double);
+procedure TDocumentRuler.SetFirstIndent(const AValue: Double);
 begin
   SetIndent(FFirstIndent, AValue);
 end;
 
-procedure TSCDocumentRuler.SetLeftIndent(const AValue: Double);
+procedure TDocumentRuler.SetLeftIndent(const AValue: Double);
 begin
   SetIndent(FLeftIndent, AValue);
 end;
 
-procedure TSCDocumentRuler.SetRightIndent(const AValue: Double);
+procedure TDocumentRuler.SetRightIndent(const AValue: Double);
 begin
   SetIndent(FRightIndent, AValue);
 end;
 
-procedure TSCDocumentRuler.SetPaperHeight(const AValue: Double);
+procedure TDocumentRuler.SetPaperHeight(const AValue: Double);
 begin
   if not SameValue(FPaperHeight, AValue) then
   begin
@@ -926,22 +926,22 @@ begin
   end;
 end;
 
-function TSCDocumentRuler.IsPaperHeightStored: Boolean;
+function TDocumentRuler.IsPaperHeightStored: Boolean;
 begin
   Result := not SameValue(FPaperHeight, 297);
 end;
 
-function TSCDocumentRuler.IsPaperWidthStored: Boolean;
+function TDocumentRuler.IsPaperWidthStored: Boolean;
 begin
   Result := not SameValue(FPaperWidth, 210);
 end;
 
-function TSCDocumentRuler.IsTabWidthStored: Boolean;
+function TDocumentRuler.IsTabWidthStored: Boolean;
 begin
   Result := not SameValue(FTabWidth, 10);
 end;
 
-procedure TSCDocumentRuler.SetPaperWidth(const AValue: Double);
+procedure TDocumentRuler.SetPaperWidth(const AValue: Double);
 begin
   if not SameValue(FPaperWidth, AValue) then
   begin
@@ -951,7 +951,7 @@ begin
   end;
 end;
 
-procedure TSCDocumentRuler.SetShowIndents(const AValue: Boolean);
+procedure TDocumentRuler.SetShowIndents(const AValue: Boolean);
 begin
   if FShowIndents <> AValue then
   begin
@@ -960,7 +960,7 @@ begin
   end;
 end;
 
-procedure TSCDocumentRuler.SetShowPaper(const AValue: Boolean);
+procedure TDocumentRuler.SetShowPaper(const AValue: Boolean);
 begin
   if FShowPaper <> AValue then
   begin
@@ -969,7 +969,7 @@ begin
   end;
 end;
 
-procedure TSCDocumentRuler.SetShowTabs(const AValue: Boolean);
+procedure TDocumentRuler.SetShowTabs(const AValue: Boolean);
 begin
   if FShowTabs <> AValue then
   begin
@@ -978,7 +978,7 @@ begin
   end;
 end;
 
-procedure TSCDocumentRuler.SetTabWidth(const AValue: Double);
+procedure TDocumentRuler.SetTabWidth(const AValue: Double);
 begin
   if not SameValue(FTabWidth, AValue) then
   begin

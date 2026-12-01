@@ -2,12 +2,12 @@
 ///   테마 연동 메시지 다이얼로그. <c>Application.MessageBox</c> / <c>MessageDlg</c> 를 대체합니다.
 /// </summary>
 /// <remarks>
-///   <para>실제 창은 <see cref="TSCTaskDialog"/> 가 그린다 — 이 유닛은 메시지 상자 모양으로
+///   <para>실제 창은 <see cref="TTaskDialog"/> 가 그린다 — 이 유닛은 메시지 상자 모양으로
 ///   쓰기 쉽게 감싼 얇은 층이다. 아이콘 색은 <c>status.warning</c>/<c>status.danger</c> 토큰에서
 ///   오므로 테마를 따른다.</para>
 ///
 ///   <para>메시지 본문은 TaskDialog 의 <i>Content</i>(작은 글씨) 자리에 넣는다 — 메시지 상자
-///   모양을 지키기 위해서다. 큰 글씨 주 지시문이 필요하면 <see cref="TSCTaskDialog"/> 를
+///   모양을 지키기 위해서다. 큰 글씨 주 지시문이 필요하면 <see cref="TTaskDialog"/> 를
 ///   직접 쓰거나 <c>Show</c> 의 제목 인자를 활용한다.</para>
 /// </remarks>
 unit SCMessageDialog;
@@ -24,7 +24,7 @@ type
   /// <summary>
   ///   메시지 다이얼로그 종류
   /// </summary>
-  TSCMsgKind = (
+  TMsgKind = (
     mkInfo,
     mkWarning,
     mkError,
@@ -34,7 +34,7 @@ type
   /// <summary>
   ///   테마 연동 메시지 다이얼로그. 인스턴스를 만들지 않고 클래스 메서드로만 씁니다.
   /// </summary>
-  TSCMessageDialog = class
+  TMessageDialog = class
   public
     /// <summary>
     ///   확인 다이얼로그 (Yes/No 버튼)
@@ -74,7 +74,7 @@ type
     ///   주의: 종류 이름('경고'·'오류'…)을 제목으로 만들어 넣지 않습니다 — 그 자리는 메시지의
     ///   것이고 종류는 아이콘이 이미 말합니다. 캡션바에는 <c>Application.Title</c> 이 갑니다.
     /// </remarks>
-    class function Show(const AText: string; AKind: TSCMsgKind = mkInfo;
+    class function Show(const AText: string; AKind: TMsgKind = mkInfo;
       AButtons: TMsgDlgButtons = [mbOK]): Integer; overload;
 
     /// <summary>
@@ -91,10 +91,10 @@ type
     /// <remarks>
     ///   주의: <c>ATitle</c> 은 <b>캡션바가 아니라 큰 글씨</b>다. Windows TaskDialog 에서 큰 글씨는
     ///   "무엇을 알리는가" 를 담는 자리이고, 캡션은 좁아 잘리기 쉬워 그 자리가 아니다.
-    ///   요약이 필요 없으면 <see cref="Show(string,TSCMsgKind,TMsgDlgButtons)"/> 를 써서
+    ///   요약이 필요 없으면 <see cref="Show(string,TMsgKind,TMsgDlgButtons)"/> 를 써서
     ///   메시지 자체를 큰 글씨로 올린다.
     /// </remarks>
-    class function Show(const ATitle, AText: string; AKind: TSCMsgKind;
+    class function Show(const ATitle, AText: string; AKind: TMsgKind;
       AButtons: TMsgDlgButtons): Integer; overload;
 
     /// <summary>
@@ -121,7 +121,7 @@ uses
 
 {$REGION 'Standalone'}
 
-function KindToIcon(AKind: TSCMsgKind): TSCTaskDialogIcon;
+function KindToIcon(AKind: TMsgKind): TTaskDialogIcon;
 begin
   case AKind of
     mkWarning:
@@ -144,7 +144,7 @@ begin
 end;
 
 /// <summary>VCL 의 버튼 집합을 TaskDialog 버튼 집합으로 옮긴다(대응 없는 항목은 버린다).</summary>
-function ToTaskButtons(AButtons: TMsgDlgButtons): TSCTaskDialogButtons;
+function ToTaskButtons(AButtons: TMsgDlgButtons): TTaskDialogButtons;
 begin
   Result := [];
 
@@ -187,29 +187,29 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCMessageDialog'}
+{$REGION 'TMessageDialog'}
 
-class function TSCMessageDialog.Confirm(const AText: string): Boolean;
+class function TMessageDialog.Confirm(const AText: string): Boolean;
 begin
   Result := Show(AText, mkConfirm, [mbYes, mbNo]) = mrYes;
 end;
 
-class procedure TSCMessageDialog.Error(const AText: string);
+class procedure TMessageDialog.Error(const AText: string);
 begin
   Show(AText, mkError, [mbOK]);
 end;
 
-class function TSCMessageDialog.Execute(const AText, ACaption: string): Boolean;
+class function TMessageDialog.Execute(const AText, ACaption: string): Boolean;
 begin
   Result := Confirm(AText);
 end;
 
-class procedure TSCMessageDialog.Info(const AText: string);
+class procedure TMessageDialog.Info(const AText: string);
 begin
   Show(AText, mkInfo, [mbOK]);
 end;
 
-class function TSCMessageDialog.Show(const AText: string; AKind: TSCMsgKind;
+class function TMessageDialog.Show(const AText: string; AKind: TMsgKind;
   AButtons: TMsgDlgButtons): Integer;
 begin
   { 주의: 종류 이름('경고'·'오류'…)을 제목으로 만들어 넘기지 않는다 — 그 자리는 메시지의
@@ -217,10 +217,10 @@ begin
   Result := Show('', AText, AKind, AButtons);
 end;
 
-class function TSCMessageDialog.Show(const ATitle, AText: string; AKind: TSCMsgKind;
+class function TMessageDialog.Show(const ATitle, AText: string; AKind: TMsgKind;
   AButtons: TMsgDlgButtons): Integer;
 begin
-  var LDlg := TSCTaskDialog.CreateNew(Application);
+  var LDlg := TTaskDialog.CreateNew(Application);
   try
     { 캡션바에는 프로그램 이름을 둔다 — Windows TaskDialog 규약이다. 캡션은 좁아
       잘리기 쉽고, 스크린리더도 주 지시문을 먼저 읽는다. }
@@ -254,12 +254,12 @@ begin
   end;
 end;
 
-class procedure TSCMessageDialog.Warning(const AText: string);
+class procedure TMessageDialog.Warning(const AText: string);
 begin
   Show(AText, mkWarning, [mbOK]);
 end;
 
-class function TSCMessageDialog.YesNoCancel(const AText: string): Integer;
+class function TMessageDialog.YesNoCancel(const AText: string): Integer;
 begin
   Result := Show(AText, mkConfirm, [mbYes, mbNo, mbCancel]);
 end;

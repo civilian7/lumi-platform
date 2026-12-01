@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   D2D 값-범위 컨트롤 — 프로그레스바(TSCProgressBar)·슬라이더(TSCSlider)·스크롤바(TSCScrollBar) 3종 유닛.
+///   D2D 값-범위 컨트롤 — 프로그레스바(TProgressBar)·슬라이더(TSlider)·스크롤바(TScrollBar) 3종 유닛.
 /// </summary>
 unit SCRangeControls;
 
@@ -15,13 +15,13 @@ uses
   Vcl.ExtCtrls,   { TTimer — −/+ 를 누르고 있는 동안의 되풀이 }
   SCAnimEngine,   // TSCAnimHandle — 값 이동 트랙을 붙잡아 둔다
   SCAnimTypes,    // 이징 · SCLerp* — 값 보간과 분절 그라디언트 색
-  SCBalloonTip,   { TSCBalloonTip — svpDrag 의 끌기 말풍선(컨트롤 밖 팝업) }
+  SCBalloonTip,   { TBalloonTip — svpDrag 의 끌기 말풍선(컨트롤 밖 팝업) }
   SCBase,
   SCDirect2D,
   SCHintWindow,
   SCScrollBarRenderer,
   SCScrollController,
-  SCSliderDecor,   { 슬라이더 장식 어휘 — TSCRangeSlider 와 공유 }
+  SCSliderDecor,   { 슬라이더 장식 어휘 — TRangeSlider 와 공유 }
   SCUIAProvider,
   SCUIAutomation,
   SCColor;
@@ -31,7 +31,7 @@ type
   /// <summary>
   ///   진행바 모양.
   /// </summary>
-  TSCProgressBarKind = (
+  TProgressBarKind = (
     /// <summary>사각 막대(기본, 기존 렌더).</summary>
     pbkBar,
     /// <summary>양 끝이 둥근 캡슐.</summary>
@@ -46,7 +46,7 @@ type
   ///   D2D 프로그레스바.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCProgressBar = class(TSCCustomControl, ISCAccessible)
+  TProgressBar = class(TSCCustomControl, ISCAccessible)
   private
     FAnimateValue: Boolean;
     FFillColor: TColor;
@@ -54,7 +54,7 @@ type
     FGlowColor: TColor;
     FGlowIntensity: Single;
     FIndeterminate: Boolean;
-    FKind: TSCProgressBarKind;
+    FKind: TProgressBarKind;
     FMarqueePos: Single;
     { 화면에 그릴 진행률(0..1). Position 과 따로 두어 값이 튀지 않고 흘러가게 한다 —
       주의: Position 자체는 즉시 바뀌므로 읽는 쪽(UIA·앱 코드)은 영향이 없다. }
@@ -83,7 +83,7 @@ type
     procedure SetIndeterminate(AValue: Boolean);
     /// <summary>Position 이 가리키는 진행률(0..1). 화면에 그리는 값은 <see cref="Fraction"/>.</summary>
     function  TargetFraction: Single;
-    procedure SetKind(AValue: TSCProgressBarKind);
+    procedure SetKind(AValue: TProgressBarKind);
     /// <summary>진행분을 채운다 — FillColor2 가 지정돼 있으면 가로 그라디언트로.</summary>
     procedure FillProgress(const ARect: TRect; ARadius: Integer; AAccent: TColor);
     procedure SetMax(AValue: Integer);
@@ -101,7 +101,7 @@ type
   protected
     procedure CreateWnd; override;
     procedure DestroyWnd; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure ThemeChanged; override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -167,7 +167,7 @@ type
     /// </remarks>
     property FillColor2: TColor read FFillColor2 write SetFillColor2 default clNone;
     /// <summary>진행바 모양(막대·캡슐·분절·링).</summary>
-    property Kind: TSCProgressBarKind read FKind write SetKind default pbkBar;
+    property Kind: TProgressBarKind read FKind write SetKind default pbkBar;
     /// <summary>
     ///   트랙(아직 차지 않은 홈) 색. <c>clNone</c>(기본)이면 스타일/테마를 따릅니다.
     /// </summary>
@@ -213,7 +213,7 @@ type
   /// <summary>
   ///   슬라이더 손잡이(썸) 모양.
   /// </summary>
-  TSCSliderThumbShape = (
+  TSliderThumbShape = (
     stsCircle,      /// 원형 노브(기본, 기존 렌더)
     stsSquare,      /// 정사각
     stsRoundRect,   /// 둥근 사각(세로로 긴 캡슐 — 표준 트랙바 느낌)
@@ -226,7 +226,7 @@ type
   ///   바뀐다. 썸도 같은 식으로 <c>ThumbShape</c>(모양)와 <c>ThumbStyle</c>(표현)을
   ///   나눠 둔다.
   /// </remarks>
-  TSCSliderTrackStyle = (
+  TSliderTrackStyle = (
     /// <summary>단색 레일 + 단색 채움(기본, 기존 모습).</summary>
     trkFlat,
     /// <summary>양끝이 완전히 둥근 캡슐. 두께가 굵을수록 차이가 크다.</summary>
@@ -243,7 +243,7 @@ type
   ///   가운데(0)가 이미 절반 찬 상태로 보여 <b>어느 쪽으로 치우쳤는지</b>를 읽을 수 없다.
   ///   기준점에서 뻗게 하면 채움의 <b>방향과 길이</b>가 곧 치우침이 된다.
   /// </remarks>
-  TSCSliderFillMode = (
+  TSliderFillMode = (
     /// <summary>최솟값에서 현재값까지(기본, 기존 모습). 음량·밝기처럼 「얼마나 찼나」를 볼 때.</summary>
     sfmFromMin,
     /// <summary>
@@ -253,12 +253,12 @@ type
     sfmFromOrigin
   );
 
-  /// <summary>썸의 표현 방식. 모양은 <see cref="TSCSliderThumbShape"/> 가 따로 정한다.</summary>
+  /// <summary>썸의 표현 방식. 모양은 <see cref="TSliderThumbShape"/> 가 따로 정한다.</summary>
   /// <remarks>
   ///   주의: <c>thmFlat</c> 외의 표현은 <b>원형 썸</b>에만 적용된다 — 사각·삼각 마커에 헤일로를
   ///   두르면 모양이 뭉개진다. 다른 모양에서는 조용히 <c>thmFlat</c> 처럼 그린다.
   /// </remarks>
-  TSCSliderThumbStyle = (
+  TSliderThumbStyle = (
     /// <summary>단색 + 1px 테두리(기존 모습).</summary>
     thmFlat,
     /// <summary>강조색 헤일로 두 겹 — 어두운 화면에서 노브가 떠 보인다.</summary>
@@ -274,34 +274,34 @@ type
   ///   트랙·채움·썸의 색과 크기·모양은 published 프로퍼티로 제어합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCSlider = class(TSCCustomControl, ISCAccessible)
+  TSlider = class(TSCCustomControl, ISCAccessible)
   private
     FDragging: Boolean;
     /// <summary>끄는 동안 뜨는 값 말풍선(<c>svpDrag</c>). 처음 쓸 때 만든다.</summary>
-    FDragTip: TSCBalloonTip;
+    FDragTip: TBalloonTip;
     /// <summary>커서가 손잡이 위에 있는지. 끌고 있지 않을 때만 갱신한다.</summary>
     FHoverThumb: Boolean;
     FFillColor: TColor;
-    FFillMode: TSCSliderFillMode;
+    FFillMode: TSliderFillMode;
     FFillOrigin: Integer;
     FMax: Integer;
     FMin: Integer;
-    FOrientation: TSCSliderOrientation;
+    FOrientation: TSliderOrientation;
     FPosition: Integer;
     FThumbColor: TColor;
-    FThumbShape: TSCSliderThumbShape;
+    FThumbShape: TSliderThumbShape;
     FThumbSize: Integer;      // 96DPI 논리 px — 원이면 지름, 사각/라운드면 폭
     FTrackColor: TColor;
     FTrackHeight: Integer;    // 96DPI 논리 px
 
-    { 장식(제목·현재값·±버튼·눈금) — TSCRangeSlider 와 같은 어휘. SCSliderDecor 가 렌더한다. }
+    { 장식(제목·현재값·±버튼·눈금) — TRangeSlider 와 같은 어휘. SCSliderDecor 가 렌더한다. }
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <c>CMTextChanged</c> 뿐. }
     FCaption: string;
-    FCaptionPos: TSCSliderCaptionPos;
-    FLabelMode: TSCSliderLabelMode;
+    FCaptionPos: TSliderCaptionPos;
+    FLabelMode: TSliderLabelMode;
     FShowFullTrack: Boolean;
-    FThumbStyle: TSCSliderThumbStyle;
-    FTrackStyle: TSCSliderTrackStyle;
+    FThumbStyle: TSliderThumbStyle;
+    FTrackStyle: TSliderTrackStyle;
     FShowSpinButtons: Boolean;
     /// <summary>−/+ 가운데 마우스가 올라간 것: -1 없음 · 0 = − · 1 = +.</summary>
     FSpinHot: Integer;
@@ -315,8 +315,8 @@ type
     FShowTickLabels: Boolean;
     FShowTicks: Boolean;
     FShowValue: Boolean;
-    FValuePos: TSCSliderValuePos;
-    FValueTipDir: TSCValueTipDir;
+    FValuePos: TSliderValuePos;
+    FValueTipDir: TValueTipDir;
     FSubTickCount: Integer;
     FTickColor: TColor;
     FTickCount: Integer;
@@ -338,14 +338,14 @@ type
     /// </remarks>
     function  ThumbRadius: Integer;
     /// <summary>장식 렌더에 넘길 입력값. 렌더·레이아웃이 같은 값을 쓰도록 한 곳에 모은다.</summary>
-    function  DecorParams: TSCSliderDecorParams;
+    function  DecorParams: TSliderDecorParams;
     /// <summary>장식 자리를 뺀 <b>트랙 영역</b>. Paint·ThumbRect·PosFromPoint 가 모두 이걸 쓴다.</summary>
     function  TrackBounds: TRect;
     /// <summary>현재값 표시 문자열(ValueFormat 적용).</summary>
     function  ValueText: string;
     procedure CMTextChanged(var AMsg: TMessage); message CM_TEXTCHANGED;
-    procedure SetCaptionPos(AValue: TSCSliderCaptionPos);
-    procedure SetLabelMode(AValue: TSCSliderLabelMode);
+    procedure SetCaptionPos(AValue: TSliderCaptionPos);
+    procedure SetLabelMode(AValue: TSliderLabelMode);
     procedure SpinTick(ASender: TObject);
     /// <summary>−/+ 를 한 번 적용한다. <paramref name="AIndex"/> 0 = 내림 · 1 = 올림.</summary>
     procedure SpinApply(AIndex: Integer);
@@ -358,8 +358,8 @@ type
     procedure SetCompactMode(AValue: Boolean);
     procedure SetShowTickLabels(AValue: Boolean);
     procedure SetShowFullTrack(AValue: Boolean);
-    procedure SetThumbStyle(AValue: TSCSliderThumbStyle);
-    procedure SetTrackStyle(AValue: TSCSliderTrackStyle);
+    procedure SetThumbStyle(AValue: TSliderThumbStyle);
+    procedure SetTrackStyle(AValue: TSliderTrackStyle);
     /// <summary>트랙 양끝에 비워 두는 여백(px). 썸 반지름 + 링/글로우가 잘리지 않을 만큼.</summary>
     /// <remarks>
     ///   주의: 그리기(Paint)와 히트테스트(ThumbRect)가 <b>같은 값</b>을 봐야 한다 — 두 곳에서
@@ -368,8 +368,8 @@ type
     function  TrackMargin: Integer;
     procedure SetShowTicks(AValue: Boolean);
     procedure SetShowValue(AValue: Boolean);
-    procedure SetValuePos(AValue: TSCSliderValuePos);
-    procedure SetValueTipDir(AValue: TSCValueTipDir);
+    procedure SetValuePos(AValue: TSliderValuePos);
+    procedure SetValueTipDir(AValue: TValueTipDir);
     procedure SetSubTickCount(AValue: Integer);
     procedure SetTickColor(AValue: TColor);
     procedure SetTickCount(AValue: Integer);
@@ -378,17 +378,17 @@ type
     function  PosFromPoint(AX, AY: Integer): Integer;
     /// <summary>주축(가로면 Width, 세로면 Height) 길이.</summary>
     function  MainExtent: Integer;
-    procedure SetOrientation(AValue: TSCSliderOrientation);
+    procedure SetOrientation(AValue: TSliderOrientation);
     /// <summary>슬라이더 값 변경 없이 외형만 바뀐 경우의 공통 갱신.</summary>
     procedure RepaintSlider;
     procedure SetFillColor(AValue: TColor);
-    procedure SetFillMode(AValue: TSCSliderFillMode);
+    procedure SetFillMode(AValue: TSliderFillMode);
     procedure SetFillOrigin(AValue: Integer);
     procedure SetMax(AValue: Integer);
     procedure SetMin(AValue: Integer);
     procedure SetPosition(AValue: Integer);
     procedure SetThumbColor(AValue: TColor);
-    procedure SetThumbShape(AValue: TSCSliderThumbShape);
+    procedure SetThumbShape(AValue: TSliderThumbShape);
     procedure SetThumbSize(AValue: Integer);
     procedure SetTrackColor(AValue: TColor);
     procedure SetTrackHeight(AValue: Integer);
@@ -417,7 +417,7 @@ type
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>값이 바뀌었을 때 <see cref="OnChange"/> 를 낸다.</summary>
     /// <remarks>
     ///   슬라이더를 품은 컨트롤(상태바 배율 패널 등)은 이것을 재정의해 값 변화를 받는다 —
@@ -448,8 +448,8 @@ type
     /// <returns>항상 True.</returns>
     /// <remarks>
     ///   주의: 조상 <c>TSCCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
-    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>ESCControlError</c> 를 낸다.
-    ///   파생 <c>TSCDbSlider</c> 가 이것을 상속한다.
+    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
+    ///   파생 <c>TDbSlider</c> 가 이것을 상속한다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
     // ISCAccessible — 슬라이더는 UIA RangeValue 패턴(값 조정 가능)을 지원.
@@ -489,7 +489,7 @@ type
     ///   <c>sfmFromOrigin</c> 으로 두면 <see cref="FillOrigin"/> 에서 현재값 쪽으로 뻗는다.
     ///   <b>좌우 밸런스</b>는 이것 없이 만들 수 없다 — 예시는 <see cref="FillOrigin"/> 참조.
     /// </remarks>
-    property FillMode: TSCSliderFillMode read FFillMode write SetFillMode default sfmFromMin;
+    property FillMode: TSliderFillMode read FFillMode write SetFillMode default sfmFromMin;
     /// <summary>채움의 기준값(기본 0). <c>FillMode = sfmFromOrigin</c> 일 때만 쓰인다.</summary>
     /// <remarks>
     ///   <para>범위 밖이면 <c>Min</c>/<c>Max</c> 로 잘린다 — 기준이 트랙 밖에 있을 수는 없다.</para>
@@ -523,7 +523,7 @@ type
     ///   주의: 방향을 바꿔도 <c>Width</c>/<c>Height</c> 는 자동으로 뒤집지 않습니다 —
     ///   레이아웃은 호출측이 정합니다(세로로 쓰려면 폭을 좁고 높이를 길게 두십시오).
     /// </remarks>
-    property Orientation: TSCSliderOrientation read FOrientation write SetOrientation default sldHorizontal;
+    property Orientation: TSliderOrientation read FOrientation write SetOrientation default sldHorizontal;
     /// <summary>
     ///   현재 값. <see cref="Min"/>~<see cref="Max"/> 범위로 보정해 담습니다.
     /// </summary>
@@ -537,7 +537,7 @@ type
     /// <summary>
     ///   썸 모양(기본 원).
     /// </summary>
-    property ThumbShape: TSCSliderThumbShape read FThumbShape write SetThumbShape default stsCircle;
+    property ThumbShape: TSliderThumbShape read FThumbShape write SetThumbShape default stsCircle;
     /// <summary>썸 크기(96DPI 논리 px, 기본 12). 최소 6.</summary>
     /// <remarks>
     ///   <para>좌우 여백이 이 값에 맞춰 늘어나므로 <b>양 끝 위치에서도 잘리지 않는다</b>.</para>
@@ -564,21 +564,21 @@ type
     /// </remarks>
     property ShowFullTrack: Boolean read FShowFullTrack write SetShowFullTrack default True;
     /// <summary>트랙(바)을 어떻게 칠할지. 기본 <c>trkFlat</c>(기존 모습).</summary>
-    property TrackStyle: TSCSliderTrackStyle read FTrackStyle write SetTrackStyle default trkFlat;
+    property TrackStyle: TSliderTrackStyle read FTrackStyle write SetTrackStyle default trkFlat;
     /// <summary>썸을 어떻게 칠할지. 기본 <c>thmGlow</c>. 모양은 <c>ThumbShape</c> 가 정합니다.</summary>
     /// <remarks>
     ///   주의: 표현에 따라 트랙 양끝 여백이 달라집니다 — 헤일로·링·그림자가 반지름 바깥으로
     ///     나가므로 그만큼 비워 두지 않으면 최소/최대 위치에서 잘립니다. 그래서 표현을
     ///     바꾸면 트랙 길이가 조금 달라져 보입니다.
     /// </remarks>
-    property ThumbStyle: TSCSliderThumbStyle read FThumbStyle write SetThumbStyle default thmGlow;
+    property ThumbStyle: TSliderThumbStyle read FThumbStyle write SetThumbStyle default thmGlow;
 
-    { ── 장식 ── TSCRangeSlider 와 이름을 맞춘 어휘. 기본값에서는 아무것도 그려지지 않아
+    { ── 장식 ── TRangeSlider 와 이름을 맞춘 어휘. 기본값에서는 아무것도 그려지지 않아
       기존 외형이 그대로다. }
     /// <summary>트랙 옆/위에 붙일 제목. 빈 문자열이면 표시하지 않습니다.</summary>
     property Caption;
     /// <summary>제목 위치(없음/위/왼쪽). 기본 <c>scpTop</c>.</summary>
-    property CaptionPos: TSCSliderCaptionPos read FCaptionPos write SetCaptionPos default scpTop;
+    property CaptionPos: TSliderCaptionPos read FCaptionPos write SetCaptionPos default scpTop;
     /// <summary>
     ///   트랙 양 끝(세로면 위/아래)에 표시할 라벨 종류. 기본 <c>slmNone</c>(라벨 없음 — 기존
     ///   화면과 동일).
@@ -589,7 +589,7 @@ type
     ///   <see cref="ShowValue"/>(현재값을 별도 칸에 표시)와는 독립적이다 — 함께 켜면 두 곳에
     ///   같은 값이 중복 표시될 수 있다.
     /// </remarks>
-    property LabelMode: TSCSliderLabelMode read FLabelMode write SetLabelMode default slmNone;
+    property LabelMode: TSliderLabelMode read FLabelMode write SetLabelMode default slmNone;
     /// <summary>트랙 양옆(세로면 위아래)에 −/+ 버튼을 둘지. 기본 False.</summary>
     property ShowSpinButtons: Boolean read FShowSpinButtons write SetShowSpinButtons default False;
     /// <summary>−/+ 를 한 번 누를 때 움직일 크기. 기본 1.</summary>
@@ -639,14 +639,14 @@ type
     ///     일어나지 않는다(기본이 <c>False</c> 다).
     ///   주의: 키보드·휠로 바꿀 때는 뜨지 않는다.</para>
     /// </remarks>
-    property ValuePos: TSCSliderValuePos read FValuePos write SetValuePos default svpRight;
+    property ValuePos: TSliderValuePos read FValuePos write SetValuePos default svpRight;
     /// <summary>끌기 값 말풍선의 꼭지점 방향(<c>ValuePos = svpDrag</c> 에서만 쓴다).</summary>
     /// <remarks>
     ///   주의: 상자는 꼭지점의 <b>반대편</b>에 붙는다 — 기본 <c>vtdUp</c> 은 꼭지가 위를
     ///   가리키고 상자가 썸 <b>아래</b>에 뜬다.
     ///   주의: 창 아래쪽에 붙은 슬라이더는 상자가 다음 줄을 가리므로 <c>vtdDown</c> 이 낫다.
     /// </remarks>
-    property ValueTipDir: TSCValueTipDir read FValueTipDir write SetValueTipDir default vtdUp;
+    property ValueTipDir: TValueTipDir read FValueTipDir write SetValueTipDir default vtdUp;
     /// <summary>주 눈금 사이에 넣을 보조 눈금 수. 기본 0(없음).</summary>
     property SubTickCount: Integer read FSubTickCount write SetSubTickCount default 0;
     /// <summary>눈금 색. <c>clNone</c>(기본)이면 테마를 따릅니다.</summary>
@@ -684,46 +684,46 @@ type
   ///   D2D 스크롤바. 독립 컨트롤로 다른 컴포넌트에 배치하여 재사용.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCScrollBar = class(TSCCustomControl, ISCAccessible)
+  TScrollBar = class(TSCCustomControl, ISCAccessible)
   private
-    FCause: TSCScrollCause;
+    FCause: TScrollCause;
     FDragging: Boolean;
     FDragStartPos: Integer;
     FDragStartValue: Integer;
     FHintWnd: TSCHintWindow;
-    FHotArrow: TSCScrollBarPart;
+    FHotArrow: TScrollBarPart;
     FHoverThumb: Boolean;
     FKind: TSCScrollBarKind;
     FLargeChange: Integer;
-    FMarks: TSCScrollMarks;
+    FMarks: TScrollMarks;
     FMax: Integer;
     FMin: Integer;
     FMouseOver: Boolean;
     FPageSize: Integer;
     FPosition: Integer;
-    FRepeatPart: TSCScrollBarPart;
-    FRepeater: TSCScrollRepeater;
+    FRepeatPart: TScrollBarPart;
+    FRepeater: TScrollRepeater;
     FSmallChange: Integer;
 
     FOnChange: TNotifyEvent;
-    FOnMarkDraw: TSCScrollMarkDrawEvent;
-    FOnScrollHint: TSCScrollHintEvent;
-    FOnScrollInfo: TSCScrollInfoEvent;
+    FOnMarkDraw: TScrollMarkDrawEvent;
+    FOnScrollHint: TScrollHintEvent;
+    FOnScrollInfo: TScrollInfoEvent;
 
-    procedure ArrowStep(APart: TSCScrollBarPart);
+    procedure ArrowStep(APart: TScrollBarPart);
     procedure DoScrollInfo;
     function  GetThumbRect: TRect;
     function  GetTrackLength: Integer;
     function  GetThumbLength: Integer;
     procedure RepeatStep(ASender: TObject);
-    procedure SetMarks(const AValue: TSCScrollMarks);
-    procedure SetOnMarkDraw(AValue: TSCScrollMarkDrawEvent);
-    procedure StartRepeat(APart: TSCScrollBarPart);
+    procedure SetMarks(const AValue: TScrollMarks);
+    procedure SetOnMarkDraw(AValue: TScrollMarkDrawEvent);
+    procedure StartRepeat(APart: TScrollBarPart);
     procedure StopRepeat;
     procedure UpdateScrollHint;
-    /// <summary>공용 렌더러(TSCScrollBarRenderer)에 넘길 상태 스냅샷.
+    /// <summary>공용 렌더러(TScrollBarRenderer)에 넘길 상태 스냅샷.
     ///   Min/Max/Position/PageSize 를 ContentSize/ViewSize/Offset 으로 환산한다.</summary>
-    function  BarState: TSCScrollBarState;
+    function  BarState: TScrollBarState;
     procedure SetKind(AValue: TSCScrollBarKind);
     procedure SetMax(AValue: Integer);
     procedure SetMin(AValue: Integer);
@@ -736,7 +736,7 @@ type
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure ThemeChanged; override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -786,7 +786,7 @@ type
     procedure HideScrollHint;
 
   published
-    { 주의: Marks(TSCScrollMarks = TArray<T>)는 <b>동적 배열이라 DFM 스트리밍 불가</b> —
+    { 주의: Marks(TScrollMarks = TArray<T>)는 <b>동적 배열이라 DFM 스트리밍 불가</b> —
       public 에 둔다. 나머지는 단순 타입/of object 이벤트라 올릴 수 있다.
       Position 은 Min/Max/PageSize 로 클램프되므로 선언(=스트리밍) 순서가 뒤여야 한다. }
     /// <summary>가로·세로 방향.</summary>
@@ -802,7 +802,7 @@ type
     ///   주의: 동적 배열이라 <c>.dfm</c> 에 실리지 않습니다 — 코드로 채우십시오.
     ///   검색 결과·오류 줄 위치를 스크롤바에 표시할 때 씁니다.
     /// </remarks>
-    property Marks: TSCScrollMarks read FMarks write SetMarks;
+    property Marks: TScrollMarks read FMarks write SetMarks;
   published
     /// <summary>스크롤 범위의 끝 값.</summary>
     property Max: Integer read FMax write SetMax default 100;
@@ -829,11 +829,11 @@ type
     /// </summary>
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
     /// <summary>스크롤바에 직접 그릴 기회를 주는 콜백(썸 앞/뒤 2단계).</summary>
-    property OnScrollBarDraw: TSCScrollMarkDrawEvent read FOnMarkDraw write SetOnMarkDraw;
+    property OnScrollBarDraw: TScrollMarkDrawEvent read FOnMarkDraw write SetOnMarkDraw;
     /// <summary>위치가 바뀔 때마다 원인·위치와 함께 호출됩니다.</summary>
-    property OnScrollInfo: TSCScrollInfoEvent read FOnScrollInfo write FOnScrollInfo;
+    property OnScrollInfo: TScrollInfoEvent read FOnScrollInfo write FOnScrollInfo;
     /// <summary>스크롤 위치의 힌트 텍스트를 묻습니다(드래그 중 자동 호출).</summary>
-    property OnScrollHint: TSCScrollHintEvent read FOnScrollHint write FOnScrollHint;
+    property OnScrollHint: TScrollHintEvent read FOnScrollHint write FOnScrollHint;
   end;
 
 implementation
@@ -852,9 +852,9 @@ const
   /// 스크롤 힌트 창과 스크롤바 사이 간격(px).
   SCROLLBAR_HINT_GAP = 6;
 
-{$REGION 'TSCProgressBar'}
+{$REGION 'TProgressBar'}
 
-constructor TSCProgressBar.Create(AOwner: TComponent);
+constructor TProgressBar.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -882,7 +882,7 @@ begin
 end;
 
 
-procedure TSCProgressBar.SetMax(AValue: Integer);
+procedure TProgressBar.SetMax(AValue: Integer);
 begin
   if AValue < FMin then
     AValue := FMin;
@@ -900,7 +900,7 @@ begin
   end;
 end;
 
-procedure TSCProgressBar.SetMin(AValue: Integer);
+procedure TProgressBar.SetMin(AValue: Integer);
 begin
   if AValue > FMax then
     AValue := FMax;
@@ -918,9 +918,9 @@ begin
   end;
 end;
 
-procedure TSCProgressBar.SetPosition(AValue: Integer);
+procedure TProgressBar.SetPosition(AValue: Integer);
 var
-  LSelf: TSCProgressBar;
+  LSelf: TProgressBar;
   LFrom: Single;
   LTo: Single;
 begin
@@ -962,7 +962,7 @@ begin
     end);
 end;
 
-function TSCProgressBar.TargetFraction: Single;
+function TProgressBar.TargetFraction: Single;
 begin
   var LRange := FMax - FMin;
   if LRange <= 0 then
@@ -973,19 +973,19 @@ begin
   Result := EnsureRange((FPosition - FMin) / LRange, 0.0, 1.0);
 end;
 
-function TSCProgressBar.Fraction: Single;
+function TProgressBar.Fraction: Single;
 begin
   { 주의: 그리기는 <b>표시값</b>을 쓴다 — Position 을 그대로 쓰면 값이 튄다.
     백분율 글자도 이걸 따라가야 막대와 숫자가 따로 놀지 않는다. }
   Result := EnsureRange(FShownFraction, 0.0, 1.0);
 end;
 
-function TSCProgressBar.PercentText: string;
+function TProgressBar.PercentText: string;
 begin
   Result := Format('%d%%', [Round(Fraction * 100)]);
 end;
 
-procedure TSCProgressBar.FillProgress(const ARect: TRect; ARadius: Integer; AAccent: TColor);
+procedure TProgressBar.FillProgress(const ARect: TRect; ARadius: Integer; AAccent: TColor);
 begin
   if ARect.Width <= 0 then
   begin
@@ -1017,7 +1017,7 @@ begin
   end;
 end;
 
-procedure TSCProgressBar.SetFillColor(AValue: TColor);
+procedure TProgressBar.SetFillColor(AValue: TColor);
 begin
   if FFillColor = AValue then
   begin
@@ -1028,7 +1028,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCProgressBar.SetFillColor2(AValue: TColor);
+procedure TProgressBar.SetFillColor2(AValue: TColor);
 begin
   if FFillColor2 = AValue then
   begin
@@ -1039,7 +1039,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCProgressBar.SetTrackColor(AValue: TColor);
+procedure TProgressBar.SetTrackColor(AValue: TColor);
 begin
   if FTrackColor = AValue then
   begin
@@ -1050,7 +1050,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCProgressBar.SetIndeterminate(AValue: Boolean);
+procedure TProgressBar.SetIndeterminate(AValue: Boolean);
 begin
   if FIndeterminate = AValue then
   begin
@@ -1063,7 +1063,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCProgressBar.SetKind(AValue: TSCProgressBarKind);
+procedure TProgressBar.SetKind(AValue: TProgressBarKind);
 begin
   if FKind = AValue then
   begin
@@ -1074,7 +1074,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCProgressBar.SetShowText(AValue: Boolean);
+procedure TProgressBar.SetShowText(AValue: Boolean);
 begin
   if FShowText = AValue then
   begin
@@ -1087,7 +1087,7 @@ end;
 
 { 주의: 타이머는 Indeterminate 인 동안에만 돈다. 항상 켜 두면 화면에 진행바가 여럿인 폼에서
   아무것도 움직이지 않는데 60fps 로 다시 그린다. }
-procedure TSCProgressBar.UpdateMarqueeTimer;
+procedure TProgressBar.UpdateMarqueeTimer;
 begin
   if not HandleAllocated then
   begin
@@ -1105,19 +1105,19 @@ begin
   end;
 end;
 
-procedure TSCProgressBar.CreateWnd;
+procedure TProgressBar.CreateWnd;
 begin
   inherited;
   UpdateMarqueeTimer;
 end;
 
-procedure TSCProgressBar.DestroyWnd;
+procedure TProgressBar.DestroyWnd;
 begin
   KillTimer(Handle, TIMER_ID);
   inherited;
 end;
 
-procedure TSCProgressBar.WMTimer(var AMsg: TWMTimer);
+procedure TProgressBar.WMTimer(var AMsg: TWMTimer);
 begin
   if AMsg.TimerID <> TIMER_ID then
   begin
@@ -1146,7 +1146,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCProgressBar.PaintFillEffects(const AFillRect: TRect; ARadius: Integer; AAccent: TColor);
+procedure TProgressBar.PaintFillEffects(const AFillRect: TRect; ARadius: Integer; AAccent: TColor);
 begin
   if AFillRect.Width <= 0 then
   begin
@@ -1200,7 +1200,7 @@ begin
   end;
 end;
 
-procedure TSCProgressBar.SetGlowColor(AValue: TColor);
+procedure TProgressBar.SetGlowColor(AValue: TColor);
 begin
   if FGlowColor <> AValue then
   begin
@@ -1209,7 +1209,7 @@ begin
   end;
 end;
 
-procedure TSCProgressBar.SetGlowIntensity(AValue: Single);
+procedure TProgressBar.SetGlowIntensity(AValue: Single);
 begin
   if AValue < 0 then
   begin
@@ -1228,7 +1228,7 @@ begin
   end;
 end;
 
-procedure TSCProgressBar.SetShineSpeed(AValue: Integer);
+procedure TProgressBar.SetShineSpeed(AValue: Integer);
 begin
   if AValue < FRAME_INTERVAL then
   begin
@@ -1242,7 +1242,7 @@ begin
   end;
 end;
 
-procedure TSCProgressBar.SetShowShine(AValue: Boolean);
+procedure TProgressBar.SetShowShine(AValue: Boolean);
 begin
   if FShowShine <> AValue then
   begin
@@ -1253,7 +1253,7 @@ begin
 end;
 
 { 막대형(사각/캡슐/분절) 공통 렌더. AFraction 은 0~1. }
-procedure TSCProgressBar.DrawTrack(const ARect: TRect; AFraction: Single);
+procedure TProgressBar.DrawTrack(const ARect: TRect; AFraction: Single);
 begin
   var LRadius := 0;
   if FKind = pbkRounded then
@@ -1370,7 +1370,7 @@ begin
 end;
 
 { 원형 링 — 두께는 짧은 변의 1/6, 12시에서 시계 방향으로 채운다. }
-procedure TSCProgressBar.DrawRing(const ARect: TRect; AFraction: Single; const AText: string);
+procedure TProgressBar.DrawRing(const ARect: TRect; AFraction: Single; const AText: string);
 begin
   var LSize := System.Math.Min(ARect.Width, ARect.Height);
   if LSize <= 0 then
@@ -1410,7 +1410,7 @@ begin
   end;
 end;
 
-procedure TSCProgressBar.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TProgressBar.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var LRect := ClientRect;
   var LFraction := Fraction;
@@ -1450,17 +1450,17 @@ begin
   end;
 end;
 
-procedure TSCProgressBar.ThemeChanged;
+procedure TProgressBar.ThemeChanged;
 begin
   Invalidate;
 end;
 
-function TSCProgressBar.UIARole: TSCUIARole;
+function TProgressBar.UIARole: TSCUIARole;
 begin
   Result := urProgressBar;
 end;
 
-function TSCProgressBar.UIAName: string;
+function TProgressBar.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -1469,83 +1469,83 @@ begin
   end;
 end;
 
-function TSCProgressBar.UIAValue: string;
+function TProgressBar.UIAValue: string;
 begin
   // Value 패턴 미지원(RangeValue 만 지원) — 무해.
   Result := '';
 end;
 
-function TSCProgressBar.UIAPatterns: TSCUIAPatterns;
+function TProgressBar.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upRangeValue];
 end;
 
-function TSCProgressBar.UIAEnabled: Boolean;
+function TProgressBar.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCProgressBar.UIAInvoke;
+procedure TProgressBar.UIAInvoke;
 begin
   // 진행바는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCProgressBar.UIAToggleState: TSCUIAToggle;
+function TProgressBar.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCProgressBar.UIAToggle;
+procedure TProgressBar.UIAToggle;
 begin
   // 진행바는 Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCProgressBar.UIAReadOnly: Boolean;
+function TProgressBar.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCProgressBar.UIASetValue(const AValue: string);
+procedure TProgressBar.UIASetValue(const AValue: string);
 begin
   // 진행바는 Value 패턴 미지원 — 무동작.
 end;
 
-function TSCProgressBar.UIAElements: TSCUIAElements;
+function TProgressBar.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCProgressBar.UIAElementInvoke(const AId: Integer);
+procedure TProgressBar.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCProgressBar.UIAElementSelect(const AId: Integer);
+procedure TProgressBar.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCProgressBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TProgressBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCProgressBar.UIASelected: Boolean;
+function TProgressBar.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCProgressBar.UIASelectSelf;
+procedure TProgressBar.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCProgressBar.UIAElementToggle(const AId: Integer);
+procedure TProgressBar.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCProgressBar.UIARange: TSCUIARange;
+function TProgressBar.UIARange: TSCUIARange;
 begin
   // 진행바는 사용자가 값을 바꿀 수 없는 읽기 전용 RangeValue.
   Result.Value := FPosition;
@@ -1563,18 +1563,18 @@ begin
   Result.ReadOnly := True;
 end;
 
-procedure TSCProgressBar.UIARangeSetValue(const AValue: Double);
+procedure TProgressBar.UIARangeSetValue(const AValue: Double);
 begin
   // 진행바는 읽기 전용 — 값 변경 무동작.
 end;
 
-function TSCProgressBar.UIAExpanded: Boolean;
+function TProgressBar.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원(no-op).
   Result := False;
 end;
 
-procedure TSCProgressBar.UIAExpandSelf(const AExpand: Boolean);
+procedure TProgressBar.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
@@ -1607,14 +1607,14 @@ const
 
 {$ENDREGION}
 
-{$REGION 'TSCSlider'}
+{$REGION 'TSlider'}
 
-function TSCSlider.IsValueFormatStored: Boolean;
+function TSlider.IsValueFormatStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FValueFormat = '%d');
 end;
 
-constructor TSCSlider.Create(AOwner: TComponent);
+constructor TSlider.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1659,7 +1659,7 @@ begin
   FValueFormat := '%d';
 end;
 
-function TSCSlider.ValueText: string;
+function TSlider.ValueText: string;
 begin
   if FValueFormat = '' then
   begin
@@ -1678,9 +1678,9 @@ begin
   end;
 end;
 
-function TSCSlider.DecorParams: TSCSliderDecorParams;
+function TSlider.DecorParams: TSliderDecorParams;
 begin
-  Result := Default(TSCSliderDecorParams);
+  Result := Default(TSliderDecorParams);
   Result.Caption := FCaption;
   Result.CaptionPos := FCaptionPos;
   Result.ShowValue := FShowValue;
@@ -1703,7 +1703,7 @@ begin
   Result.TrackMargin := TrackMargin;
 
   { 값 말풍선 — 트랙·채움·썸과 같이 <b>부분 스타일</b>을 먼저 본다. 시트가
-    TSCSlider::value 를 주면 그 색, 없으면 테마의 툴팁 토큰으로 떨어진다.
+    TSlider::value 를 주면 그 색, 없으면 테마의 툴팁 토큰으로 떨어진다.
     주의: Theme() 만 부르면 시트로는 바꿀 수 없는 색이 하나 생긴다 — 같은 컨트롤 안에서
     트랙만 시트를 따르고 말풍선은 안 따르면 테마를 갈아 끼웠을 때 여기만 튄다. }
   Result.ValuePos := FValuePos;
@@ -1728,18 +1728,18 @@ begin
   Result.TickLabelColor := Theme('text.secondary');
 end;
 
-function TSCSlider.TrackBounds: TRect;
+function TSlider.TrackBounds: TRect;
 begin
-  Result := TSCSliderDecor.Layout(D2D, ClientRect, DecorParams).Track;
+  Result := TSliderDecor.Layout(D2D, ClientRect, DecorParams).Track;
 end;
 
-function TSCSlider.SetDisplayText(const AValue: string): Boolean;
+function TSlider.SetDisplayText(const AValue: string): Boolean;
 begin
   Caption := AValue;
   Result := True;
 end;
 
-procedure TSCSlider.CMTextChanged(var AMsg: TMessage);
+procedure TSlider.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1747,7 +1747,7 @@ begin
   RepaintSlider;
 end;
 
-procedure TSCSlider.SetCaptionPos(AValue: TSCSliderCaptionPos);
+procedure TSlider.SetCaptionPos(AValue: TSliderCaptionPos);
 begin
   if FCaptionPos <> AValue then
   begin
@@ -1756,7 +1756,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetLabelMode(AValue: TSCSliderLabelMode);
+procedure TSlider.SetLabelMode(AValue: TSliderLabelMode);
 begin
   if FLabelMode <> AValue then
   begin
@@ -1765,7 +1765,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetShowSpinButtons(AValue: Boolean);
+procedure TSlider.SetShowSpinButtons(AValue: Boolean);
 begin
   if FShowSpinButtons <> AValue then
   begin
@@ -1774,7 +1774,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetCompactMode(AValue: Boolean);
+procedure TSlider.SetCompactMode(AValue: Boolean);
 begin
   if FCompactMode = AValue then
   begin
@@ -1785,7 +1785,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSlider.SetShowTickLabels(AValue: Boolean);
+procedure TSlider.SetShowTickLabels(AValue: Boolean);
 begin
   if FShowTickLabels <> AValue then
   begin
@@ -1820,13 +1820,13 @@ begin
   if AHover then
   begin
     { 주의: <b>손잡이에도 호버가 있어야 한다</b> — 잡을 수 있는 물건인데 마우스를 올려도
-      반응이 없으면, FHoverThumb 로 호버를 그리는 TSCScrollBar 옆에서 슬라이더만 죽어 보인다.
+      반응이 없으면, FHoverThumb 로 호버를 그리는 TScrollBar 옆에서 슬라이더만 죽어 보인다.
       주의: 눌림·포커스가 이긴다 — 끄는 중에는 커서가 손잡이를 벗어나도 계속 잡고 있는 것이 맞다. }
     Result := ssHover;
   end;
 end;
 
-procedure TSCSlider.UpdateVisualState;
+procedure TSlider.UpdateVisualState;
 begin
   { 주의: 같은 상태면 ChangeVisualState 가 바로 빠져나온다 — 중복 호출을 걱정하지 않아도 된다.
     거꾸로, 상태가 바뀌는 자리마다 <b>빠짐없이</b> 불러야 한다. 한 곳이라도 빠지면
@@ -1834,21 +1834,21 @@ begin
   ChangeVisualState(SliderStateOf(Enabled, FDragging, Focused));
 end;
 
-procedure TSCSlider.DoEnter;
+procedure TSlider.DoEnter;
 begin
   inherited;
 
   UpdateVisualState;
 end;
 
-procedure TSCSlider.DoExit;
+procedure TSlider.DoExit;
 begin
   inherited;
 
   UpdateVisualState;
 end;
 
-function TSCSlider.TrackMargin: Integer;
+function TSlider.TrackMargin: Integer;
 begin
   { 표현이 반지름 바깥으로 얼마나 나가는지 — 그만큼 더 비운다. 안 그러면 최소/최대
     위치에서 헤일로·링·그림자가 컨트롤 가장자리에 잘린다. }
@@ -1879,7 +1879,7 @@ begin
   Result := MulDiv(FThumbSize div 2 + LReserve, FCurrentPPI, 96);
 end;
 
-procedure TSCSlider.SetThumbStyle(AValue: TSCSliderThumbStyle);
+procedure TSlider.SetThumbStyle(AValue: TSliderThumbStyle);
 begin
   if FThumbStyle <> AValue then
   begin
@@ -1888,7 +1888,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.AlignTrackTo(const AControl: TControl);
+procedure TSlider.AlignTrackTo(const AControl: TControl);
 begin
   if not Assigned(AControl) or (AControl.Parent <> Parent) then
   begin
@@ -1899,7 +1899,7 @@ begin
   SetBounds(AControl.Left - LMargin, Top, AControl.Width + LMargin * 2, Height);
 end;
 
-procedure TSCSlider.SetTrackStyle(AValue: TSCSliderTrackStyle);
+procedure TSlider.SetTrackStyle(AValue: TSliderTrackStyle);
 begin
   if FTrackStyle <> AValue then
   begin
@@ -1908,7 +1908,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetShowFullTrack(AValue: Boolean);
+procedure TSlider.SetShowFullTrack(AValue: Boolean);
 begin
   if FShowFullTrack <> AValue then
   begin
@@ -1917,7 +1917,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetShowTicks(AValue: Boolean);
+procedure TSlider.SetShowTicks(AValue: Boolean);
 begin
   if FShowTicks <> AValue then
   begin
@@ -1926,7 +1926,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetShowValue(AValue: Boolean);
+procedure TSlider.SetShowValue(AValue: Boolean);
 begin
   if FShowValue <> AValue then
   begin
@@ -1935,7 +1935,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetValueTipDir(AValue: TSCValueTipDir);
+procedure TSlider.SetValueTipDir(AValue: TValueTipDir);
 begin
   if FValueTipDir <> AValue then
   begin
@@ -1945,7 +1945,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetValuePos(AValue: TSCSliderValuePos);
+procedure TSlider.SetValuePos(AValue: TSliderValuePos);
 begin
   if FValuePos <> AValue then
   begin
@@ -1954,7 +1954,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetSubTickCount(AValue: Integer);
+procedure TSlider.SetSubTickCount(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1968,7 +1968,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetTickColor(AValue: TColor);
+procedure TSlider.SetTickColor(AValue: TColor);
 begin
   if FTickColor <> AValue then
   begin
@@ -1977,7 +1977,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetTickCount(AValue: Integer);
+procedure TSlider.SetTickCount(AValue: Integer);
 begin
   if AValue < 1 then
   begin
@@ -1991,7 +1991,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetValueFormat(const AValue: string);
+procedure TSlider.SetValueFormat(const AValue: string);
 begin
   if FValueFormat <> AValue then
   begin
@@ -2000,12 +2000,12 @@ begin
   end;
 end;
 
-procedure TSCSlider.RepaintSlider;
+procedure TSlider.RepaintSlider;
 begin
   Invalidate;
 end;
 
-procedure TSCSlider.SetFillColor(AValue: TColor);
+procedure TSlider.SetFillColor(AValue: TColor);
 begin
   if FFillColor <> AValue then
   begin
@@ -2014,7 +2014,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetFillMode(AValue: TSCSliderFillMode);
+procedure TSlider.SetFillMode(AValue: TSliderFillMode);
 begin
   if FFillMode <> AValue then
   begin
@@ -2023,7 +2023,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetFillOrigin(AValue: Integer);
+procedure TSlider.SetFillOrigin(AValue: Integer);
 begin
   { 주의: 여기서 Min/Max 로 자르지 않는다 — .dfm 스트리밍은 알파벳 순이라 FillOrigin 이
     Min/Max <b>보다 먼저</b> 읽힌다. 그 시점의 범위(기본 0..100)로 자르면 -50 같은
@@ -2035,7 +2035,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetThumbColor(AValue: TColor);
+procedure TSlider.SetThumbColor(AValue: TColor);
 begin
   if FThumbColor <> AValue then
   begin
@@ -2044,7 +2044,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetThumbShape(AValue: TSCSliderThumbShape);
+procedure TSlider.SetThumbShape(AValue: TSliderThumbShape);
 begin
   if FThumbShape <> AValue then
   begin
@@ -2053,7 +2053,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetThumbSize(AValue: Integer);
+procedure TSlider.SetThumbSize(AValue: Integer);
 begin
   if AValue < 6 then
   begin
@@ -2069,7 +2069,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetTrackColor(AValue: TColor);
+procedure TSlider.SetTrackColor(AValue: TColor);
 begin
   if FTrackColor <> AValue then
   begin
@@ -2078,7 +2078,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetTrackHeight(AValue: Integer);
+procedure TSlider.SetTrackHeight(AValue: Integer);
 begin
   if AValue < 1 then
   begin
@@ -2092,7 +2092,7 @@ begin
   end;
 end;
 
-function TSCSlider.MainExtent: Integer;
+function TSlider.MainExtent: Integer;
 begin
   { 주의: 장식을 뺀 트랙 영역 기준이다. Width/Height 를 그대로 쓰면 제목·현재값·
     ±버튼이 붙을 때 썸이 그 위로 넘어간다 — 렌더·히트테스트·UIA 가 전부 이 함수를 거치므로
@@ -2108,7 +2108,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetOrientation(AValue: TSCSliderOrientation);
+procedure TSlider.SetOrientation(AValue: TSliderOrientation);
 begin
   if FOrientation <> AValue then
   begin
@@ -2117,7 +2117,7 @@ begin
   end;
 end;
 
-function TSCSlider.PosFromPoint(AX, AY: Integer): Integer;
+function TSlider.PosFromPoint(AX, AY: Integer): Integer;
 var
   LMargin, LTrackLen: Integer;
 begin
@@ -2147,7 +2147,7 @@ begin
   Result := EnsureRange(Result, FMin, FMax);
 end;
 
-function TSCSlider.ThumbRadius: Integer;
+function TSlider.ThumbRadius: Integer;
 begin
   Result := MulDiv(FThumbSize, FCurrentPPI, 96) div 2;
 
@@ -2178,7 +2178,7 @@ begin
   end;
 end;
 
-function TSCSlider.ThumbRect: TRect;
+function TSlider.ThumbRect: TRect;
 var
   LMargin, LThumbW, LThumbH, LTrackLen, LOffset: Integer;
 begin
@@ -2220,7 +2220,7 @@ begin
     LTrack.Left + LOffset + LThumbW div 2, LCy + LThumbH div 2);
 end;
 
-procedure TSCSlider.SetMax(AValue: Integer);
+procedure TSlider.SetMax(AValue: Integer);
 begin
   if FMax <> AValue then
   begin
@@ -2234,7 +2234,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetMin(AValue: Integer);
+procedure TSlider.SetMin(AValue: Integer);
 begin
   if FMin <> AValue then
   begin
@@ -2248,7 +2248,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetPosition(AValue: Integer);
+procedure TSlider.SetPosition(AValue: Integer);
 begin
   AValue := EnsureRange(AValue, FMin, FMax);
   if FPosition <> AValue then
@@ -2270,7 +2270,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.DoChange;
+procedure TSlider.DoChange;
 begin
   if Assigned(FOnChange) then
   begin
@@ -2278,7 +2278,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSlider.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LTrackRect, LFillRect, LThumb: TRect;
   LTrackY, LTrackW: Integer;
@@ -2312,10 +2312,10 @@ begin
   var LThumbR := ThumbRadius;
 
   { ── 장식(제목·현재값·±버튼·눈금) ── 자리를 먼저 잡고 남은 영역만 트랙으로 쓴다.
-    TSCRangeSlider 와 <b>같은 렌더러</b>를 거치므로 두 컨트롤의 여백·어휘가 어긋나지 않는다. }
+    TRangeSlider 와 <b>같은 렌더러</b>를 거치므로 두 컨트롤의 여백·어휘가 어긋나지 않는다. }
   var LDecorP := DecorParams;
-  var LDecor := TSCSliderDecor.Layout(D2D, ClientRect, LDecorP);
-  TSCSliderDecor.Paint(D2D, LDecor, LDecorP, FMin, FMax);
+  var LDecor := TSliderDecor.Layout(D2D, ClientRect, LDecorP);
+  TSliderDecor.Paint(D2D, LDecor, LDecorP, FMin, FMax);
 
   var LBounds := LDecor.Track;
   LTrackY := LBounds.Top + LBounds.Height div 2;
@@ -2408,7 +2408,7 @@ begin
       LFillCol := Theme('accent');
     end;
 
-    { 채움도 부분 스타일 경유 — 시트가 TSCSlider::fill 을 주면 그 색, 없으면 기존 폴백. }
+    { 채움도 부분 스타일 경유 — 시트가 TSlider::fill 을 주면 그 색, 없으면 기존 폴백. }
     SCResolveColor(ResolvedPartStyle('fill', LState).Bg, LFillCol, LFillCol);
     if FTrackStyle = trkGradient then
     begin
@@ -2574,12 +2574,12 @@ begin
 
   { 주의: 값 말풍선은 <b>썸을 그린 뒤</b> — 자리는 장식 레이아웃이 잡아 두지만 가로 위치는
     썸 중심이라 여기서만 알 수 있다. }
-  TSCSliderDecor.PaintValueBubble(D2D, LDecor.ValueBubble, LThumbCX, ValueText, LDecorP);
+  TSliderDecor.PaintValueBubble(D2D, LDecor.ValueBubble, LThumbCX, ValueText, LDecorP);
 end;
 
 { 주의: <b>팝업을 여기서 반드시 없앤다.</b> 최상위 창이라 <b>부모가 사라져도 화면에
   남는다</b> — 폼을 닫는 순간 값 상자만 덩그러니 떠 있게 된다. }
-destructor TSCSlider.Destroy;
+destructor TSlider.Destroy;
 begin
   FreeAndNil(FDragTip);
 
@@ -2592,12 +2592,12 @@ end;
     썸을 내려다본다 — 어느 자리의 값인지가 그 삼각으로만 드러난다.
   주의: <b>세로 슬라이더에서는 안 쓴다</b> — 컨트롤 안 말풍선과 같은 이유로, 값 자리가
     썸을 따라 위아래로 움직이면 읽는 눈이 계속 따라다녀야 한다. }
-procedure TSCSlider.UpdateDragTip;
+procedure TSlider.UpdateDragTip;
 begin
   if not (FDragging and FShowValue and (FValuePos = svpDrag) and
           (FOrientation = sldHorizontal)) then
   begin
-    TSCSliderDecor.HideDragValue(FDragTip);
+    TSliderDecor.HideDragValue(FDragTip);
 
     Exit;
   end;
@@ -2606,12 +2606,12 @@ begin
   var LTopLeft := ClientToScreen(LThumb.TopLeft);
   var LBottomRight := ClientToScreen(LThumb.BottomRight);
 
-  TSCSliderDecor.ShowDragValue(FDragTip,
+  TSliderDecor.ShowDragValue(FDragTip,
     Rect(LTopLeft.X, LTopLeft.Y, LBottomRight.X, LBottomRight.Y),
     ValueText, DecorParams);
 end;
 
-procedure TSCSlider.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TSlider.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   if AButton <> mbLeft then
@@ -2657,7 +2657,7 @@ begin
   UpdateDragTip;
 end;
 
-procedure TSCSlider.CMMouseLeave(var AMsg: TMessage);
+procedure TSlider.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -2677,7 +2677,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TSlider.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
   if FDragging then
@@ -2707,7 +2707,7 @@ begin
   end;
 end;
 
-function TSCSlider.SpinAt(AX, AY: Integer): Integer;
+function TSlider.SpinAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -2716,7 +2716,7 @@ begin
     Exit;
   end;
 
-  var LDecor := TSCSliderDecor.Layout(D2D, ClientRect, DecorParams);
+  var LDecor := TSliderDecor.Layout(D2D, ClientRect, DecorParams);
   var LPt := Point(AX, AY);
 
   if LDecor.SpinDown.Contains(LPt) then
@@ -2730,7 +2730,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SpinApply(AIndex: Integer);
+procedure TSlider.SpinApply(AIndex: Integer);
 begin
   var LStep := FSpinStep;
 
@@ -2749,7 +2749,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SpinTick(ASender: TObject);
+procedure TSlider.SpinTick(ASender: TObject);
 begin
   { 첫 뜸 뒤부터는 <b>빠르게</b> 되풀이한다 — 이 줄이 없으면 계속 느린 간격으로 돈다. }
   FSpinTimer.Interval := SLD_SPIN_REPEAT_MS;
@@ -2773,7 +2773,7 @@ begin
   SpinApply(FSpinPressed);
 end;
 
-procedure TSCSlider.SpinStop;
+procedure TSlider.SpinStop;
 begin
   if Assigned(FSpinTimer) then
   begin
@@ -2787,7 +2787,7 @@ begin
   end;
 end;
 
-procedure TSCSlider.SetSpinStep(AValue: Integer);
+procedure TSlider.SetSpinStep(AValue: Integer);
 begin
   if AValue < 1 then
   begin
@@ -2797,14 +2797,14 @@ begin
   FSpinStep := AValue;
 end;
 
-procedure TSCSlider.CancelPointerTracking;
+procedure TSlider.CancelPointerTracking;
 begin
   inherited;
 
   FDragging := False;
 end;
 
-procedure TSCSlider.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TSlider.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   SpinStop;
 
@@ -2819,12 +2819,12 @@ begin
   inherited;
 end;
 
-function TSCSlider.WantKeyDlgCode: Word;
+function TSlider.WantKeyDlgCode: Word;
 begin
   Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
 end;
 
-procedure TSCSlider.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TSlider.KeyDown(var Key: Word; Shift: TShiftState);
 var
   LStep: Integer;
 begin
@@ -2849,17 +2849,17 @@ begin
   end;
 end;
 
-procedure TSCSlider.ThemeChanged;
+procedure TSlider.ThemeChanged;
 begin
   Invalidate;
 end;
 
-function TSCSlider.UIARole: TSCUIARole;
+function TSlider.UIARole: TSCUIARole;
 begin
   Result := urSlider;
 end;
 
-function TSCSlider.UIAName: string;
+function TSlider.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -2868,13 +2868,13 @@ begin
   end;
 end;
 
-function TSCSlider.UIAValue: string;
+function TSlider.UIAValue: string;
 begin
   // RangeValue 와 같은 값을 문자열로도 노출한다 — Win32 트랙바와 동일한 방식.
   Result := IntToStr(FPosition);
 end;
 
-function TSCSlider.UIAPatterns: TSCUIAPatterns;
+function TSlider.UIAPatterns: TSCUIAPatterns;
 begin
   // 주의: RangeValue 만 노출하면 값을 읽을 수 없는 소비자가 많다. 스크린 리더 일부와
   //  UIA 자동화의 GetValue 경로는 ValuePattern 만 보므로, 같은 값을 양쪽으로 준다.
@@ -2882,33 +2882,33 @@ begin
   Result := [upRangeValue, upValue];
 end;
 
-function TSCSlider.UIAEnabled: Boolean;
+function TSlider.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCSlider.UIAInvoke;
+procedure TSlider.UIAInvoke;
 begin
   // 슬라이더는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCSlider.UIAToggleState: TSCUIAToggle;
+function TSlider.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCSlider.UIAToggle;
+procedure TSlider.UIAToggle;
 begin
   // 슬라이더는 Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCSlider.UIAReadOnly: Boolean;
+function TSlider.UIAReadOnly: Boolean;
 begin
   // 슬라이더는 값 설정이 가능하다 → RangeValue IsReadOnly=False(AT/자동화가 SetValue 를 허용하도록).
   Result := False;
 end;
 
-procedure TSCSlider.UIASetValue(const AValue: string);
+procedure TSlider.UIASetValue(const AValue: string);
 begin
   // 문자열 경로도 RangeValue 와 같은 세터로 보낸다(Position 이 EnsureRange 로 클램프).
   var LValue := 0;
@@ -2918,42 +2918,42 @@ begin
   end;
 end;
 
-function TSCSlider.UIAElements: TSCUIAElements;
+function TSlider.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCSlider.UIAElementInvoke(const AId: Integer);
+procedure TSlider.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCSlider.UIAElementSelect(const AId: Integer);
+procedure TSlider.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCSlider.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TSlider.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCSlider.UIASelected: Boolean;
+function TSlider.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSlider.UIASelectSelf;
+procedure TSlider.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCSlider.UIAElementToggle(const AId: Integer);
+procedure TSlider.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCSlider.UIARange: TSCUIARange;
+function TSlider.UIARange: TSCUIARange;
 begin
   Result.Value := FPosition;
   Result.Min := FMin;
@@ -2970,19 +2970,19 @@ begin
   Result.ReadOnly := False;
 end;
 
-procedure TSCSlider.UIARangeSetValue(const AValue: Double);
+procedure TSlider.UIARangeSetValue(const AValue: Double);
 begin
   // SetPosition 이 EnsureRange 로 FMin..FMax 클램프를 수행한다.
   Position := Round(AValue);
 end;
 
-function TSCSlider.UIAExpanded: Boolean;
+function TSlider.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원(no-op).
   Result := False;
 end;
 
-procedure TSCSlider.UIAExpandSelf(const AExpand: Boolean);
+procedure TSlider.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
@@ -2992,14 +2992,14 @@ const
 
 {$ENDREGION}
 
-{$REGION 'TSCScrollBar'}
+{$REGION 'TScrollBar'}
 
-constructor TSCScrollBar.Create(AOwner: TComponent);
+constructor TScrollBar.Create(AOwner: TComponent);
 begin
   inherited;
 
   { 주의: upRangeValue 를 광고하므로 탭으로 닿아야 한다 — 아니면 키보드만 쓰는 사용자는
-    스크롤바를 조작할 수 없다. 자매인 TSCSlider 와 규약을 맞춘다. }
+    스크롤바를 조작할 수 없다. 자매인 TSlider 와 규약을 맞춘다. }
   TabStop := True;
 
   FKind := sbkVertical;
@@ -3007,7 +3007,7 @@ begin
     달라 나란히 놓을 때 눈에 띈다.
     주의: 얇은 폭(BarThickness)이 아니라 확장 폭이다 — 독립 컨트롤은 제 영역 밖으로 넓어져
     겹칠 자리가 없으므로 확장 단계가 들어갈 폭을 처음부터 가져야 한다. }
-  Width := TSCScrollBarRenderer.ExpandedThickness(CurrentPPI);
+  Width := TScrollBarRenderer.ExpandedThickness(CurrentPPI);
   Height := 200;
   FMin := 0;
   FMax := 100;
@@ -3020,7 +3020,7 @@ begin
   FRepeatPart := sbpNone;
 end;
 
-destructor TSCScrollBar.Destroy;
+destructor TScrollBar.Destroy;
 begin
   { 반복 타이머가 살아 있으면 해제된 인스턴스를 콜백이 참조한다 — 반드시 정리. }
   StopRepeat;
@@ -3030,7 +3030,7 @@ begin
   inherited;
 end;
 
-function TSCScrollBar.ScrollInfo: TSCScrollInfo;
+function TScrollBar.ScrollInfo: TSCScrollInfo;
 begin
   Result.Vertical := FKind = sbkVertical;
   Result.Cause := FCause;
@@ -3042,7 +3042,7 @@ end;
 
 { 위치가 바뀔 때마다 원인과 함께 알린다. 원인은 1회성이라 보고 후 기본값으로 되돌린다
   — 그러지 않으면 다음 코드 변경이 직전 원인(휠·드래그 등)을 잘못 물려받는다. }
-procedure TSCScrollBar.DoScrollInfo;
+procedure TScrollBar.DoScrollInfo;
 begin
   if Assigned(FOnScrollInfo) then
   begin
@@ -3057,7 +3057,7 @@ begin
   FCause := sccProgram;
 end;
 
-procedure TSCScrollBar.UpdateScrollHint;
+procedure TScrollBar.UpdateScrollHint;
 begin
   if not Assigned(FOnScrollHint) then
   begin
@@ -3069,7 +3069,7 @@ begin
   ShowScrollHint(LText);
 end;
 
-procedure TSCScrollBar.ShowScrollHint(const AText: string);
+procedure TScrollBar.ShowScrollHint(const AText: string);
 begin
   if (AText = '') or not HandleAllocated then
   begin
@@ -3104,7 +3104,7 @@ begin
   FHintWnd.ActivateHint(LRect, AText);
 end;
 
-procedure TSCScrollBar.HideScrollHint;
+procedure TScrollBar.HideScrollHint;
 begin
   if Assigned(FHintWnd) then
   begin
@@ -3112,35 +3112,35 @@ begin
   end;
 end;
 
-procedure TSCScrollBar.ScrollToHome;
+procedure TScrollBar.ScrollToHome;
 begin
   ScrollToPos(FMin);
 end;
 
-procedure TSCScrollBar.ScrollToEnd;
+procedure TScrollBar.ScrollToEnd;
 begin
   ScrollToPos(FMax);
 end;
 
-procedure TSCScrollBar.ScrollToPos(APos: Integer);
+procedure TScrollBar.ScrollToPos(APos: Integer);
 begin
   Position := APos;   // SetPosition 이 범위를 자른다
 end;
 
-procedure TSCScrollBar.SetMarks(const AValue: TSCScrollMarks);
+procedure TScrollBar.SetMarks(const AValue: TScrollMarks);
 begin
   FMarks := AValue;
   Invalidate;
 end;
 
-procedure TSCScrollBar.SetOnMarkDraw(AValue: TSCScrollMarkDrawEvent);
+procedure TScrollBar.SetOnMarkDraw(AValue: TScrollMarkDrawEvent);
 begin
   FOnMarkDraw := AValue;
   Invalidate;
 end;
 
 { 화살표 1스텝. 자동반복 타이머도 이 경로를 쓴다. }
-procedure TSCScrollBar.ArrowStep(APart: TSCScrollBarPart);
+procedure TScrollBar.ArrowStep(APart: TScrollBarPart);
 begin
   var LStep := System.Math.Max(1, FSmallChange);
 
@@ -3157,12 +3157,12 @@ begin
   end;
 end;
 
-procedure TSCScrollBar.RepeatStep(ASender: TObject);
+procedure TScrollBar.RepeatStep(ASender: TObject);
 begin
   ArrowStep(FRepeatPart);
 end;
 
-procedure TSCScrollBar.StartRepeat(APart: TSCScrollBarPart);
+procedure TScrollBar.StartRepeat(APart: TScrollBarPart);
 begin
   StopRepeat;
 
@@ -3179,7 +3179,7 @@ begin
 
   if not Assigned(FRepeater) then
   begin
-    FRepeater := TSCScrollRepeater.Create(Self);
+    FRepeater := TScrollRepeater.Create(Self);
     FRepeater.OnRepeat := RepeatStep;
   end;
 
@@ -3187,7 +3187,7 @@ begin
   FRepeater.Start;
 end;
 
-procedure TSCScrollBar.StopRepeat;
+procedure TScrollBar.StopRepeat;
 begin
   if Assigned(FRepeater) then
   begin
@@ -3197,7 +3197,7 @@ begin
   FRepeatPart := sbpNone;
 end;
 
-procedure TSCScrollBar.SetKind(AValue: TSCScrollBarKind);
+procedure TScrollBar.SetKind(AValue: TSCScrollBarKind);
 begin
   if FKind <> AValue then
   begin
@@ -3206,7 +3206,7 @@ begin
   end;
 end;
 
-procedure TSCScrollBar.SetMax(AValue: Integer);
+procedure TScrollBar.SetMax(AValue: Integer);
 begin
   if FMax <> AValue then
   begin
@@ -3220,7 +3220,7 @@ begin
   end;
 end;
 
-procedure TSCScrollBar.SetMin(AValue: Integer);
+procedure TScrollBar.SetMin(AValue: Integer);
 begin
   if FMin <> AValue then
   begin
@@ -3234,7 +3234,7 @@ begin
   end;
 end;
 
-procedure TSCScrollBar.SetPageSize(AValue: Integer);
+procedure TScrollBar.SetPageSize(AValue: Integer);
 begin
   if FPageSize <> AValue then
   begin
@@ -3243,7 +3243,7 @@ begin
   end;
 end;
 
-procedure TSCScrollBar.SetPosition(AValue: Integer);
+procedure TScrollBar.SetPosition(AValue: Integer);
 begin
   AValue := EnsureRange(AValue, FMin, FMax);
   if FPosition <> AValue then
@@ -3260,7 +3260,7 @@ begin
   end;
 end;
 
-function TSCScrollBar.GetTrackLength: Integer;
+function TScrollBar.GetTrackLength: Integer;
 begin
   if FKind = sbkVertical then
     Result := Height
@@ -3268,7 +3268,7 @@ begin
     Result := Width;
 end;
 
-function TSCScrollBar.GetThumbLength: Integer;
+function TScrollBar.GetThumbLength: Integer;
 var
   LRange: Integer;
 begin
@@ -3279,9 +3279,9 @@ begin
   Result := System.Math.Max(SCB_MIN_THUMB, MulDiv(GetTrackLength, FPageSize, LRange));
 end;
 
-function TSCScrollBar.BarState: TSCScrollBarState;
+function TScrollBar.BarState: TScrollBarState;
 begin
-  Result := Default(TSCScrollBarState);
+  Result := Default(TScrollBarState);
 
   if FKind = sbkVertical then
   begin
@@ -3319,13 +3319,13 @@ begin
   end;
 end;
 
-function TSCScrollBar.GetThumbRect: TRect;
+function TScrollBar.GetThumbRect: TRect;
 begin
-  // 기하는 TSCScrollBarRenderer 가 단일 출처 — 컨트롤러/그리드와 같은 모양을 보장한다.
-  Result := TSCScrollBarRenderer.ThumbRect(BarState);
+  // 기하는 TScrollBarRenderer 가 단일 출처 — 컨트롤러/그리드와 같은 모양을 보장한다.
+  Result := TScrollBarRenderer.ThumbRect(BarState);
 end;
 
-procedure TSCScrollBar.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TScrollBar.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 상태 산정 — 드래그 > 호버(썸) > 일반 }
   var LState := ssNormal;
@@ -3350,10 +3350,10 @@ begin
 
   { 썸/트랙/화살표 — 공용 렌더러에 위임한다. 여기서 직접 칠하면 컨트롤러가 그리는
     스크롤바(scrollbar.thumb 토큰)와 모양·색이 어긋난다. }
-  TSCScrollBarRenderer.Paint(D2D, BarState, Self, FOnMarkDraw);
+  TScrollBarRenderer.Paint(D2D, BarState, Self, FOnMarkDraw);
 end;
 
-procedure TSCScrollBar.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TScrollBar.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -3370,7 +3370,7 @@ begin
     LPage := System.Math.Max(1, FPageSize);
   end;
 
-  case TSCScrollBarRenderer.HitTest(BarState, AX, AY) of
+  case TScrollBarRenderer.HitTest(BarState, AX, AY) of
     sbpThumb:
       begin
         FDragging := True;
@@ -3415,7 +3415,7 @@ begin
   end;
 end;
 
-procedure TSCScrollBar.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TScrollBar.MouseMove(AShift: TShiftState; AX, AY: Integer);
 var
   LDelta, LTrack, LThumb: Integer;
   LNewHover: Boolean;
@@ -3440,7 +3440,7 @@ begin
   end
   else
   begin
-    var LPart := TSCScrollBarRenderer.HitTest(BarState, AX, AY);
+    var LPart := TScrollBarRenderer.HitTest(BarState, AX, AY);
 
     LNewHover := LPart = sbpThumb;
 
@@ -3459,7 +3459,7 @@ begin
   end;
 end;
 
-procedure TSCScrollBar.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TScrollBar.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   StopRepeat;
   HideScrollHint;
@@ -3473,7 +3473,7 @@ begin
   inherited;
 end;
 
-procedure TSCScrollBar.CMMouseEnter(var AMsg: TMessage);
+procedure TScrollBar.CMMouseEnter(var AMsg: TMessage);
 begin
   inherited;
 
@@ -3485,7 +3485,7 @@ begin
   end;
 end;
 
-procedure TSCScrollBar.CMMouseLeave(var AMsg: TMessage);
+procedure TScrollBar.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
   if FHoverThumb or FMouseOver then
@@ -3496,7 +3496,7 @@ begin
   end;
 end;
 
-function TSCScrollBar.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
+function TScrollBar.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
 begin
   Result := True;
 
@@ -3511,17 +3511,17 @@ begin
   end;
 end;
 
-procedure TSCScrollBar.ThemeChanged;
+procedure TScrollBar.ThemeChanged;
 begin
   Invalidate;
 end;
 
-function TSCScrollBar.UIARole: TSCUIARole;
+function TScrollBar.UIARole: TSCUIARole;
 begin
   Result := urScrollBar;
 end;
 
-function TSCScrollBar.UIAName: string;
+function TScrollBar.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -3530,84 +3530,84 @@ begin
   end;
 end;
 
-function TSCScrollBar.UIAValue: string;
+function TScrollBar.UIAValue: string;
 begin
   // Value 패턴 미지원(RangeValue 만 지원) — 무해.
   Result := '';
 end;
 
-function TSCScrollBar.UIAPatterns: TSCUIAPatterns;
+function TScrollBar.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upRangeValue];
 end;
 
-function TSCScrollBar.UIAEnabled: Boolean;
+function TScrollBar.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCScrollBar.UIAInvoke;
+procedure TScrollBar.UIAInvoke;
 begin
   // 스크롤바는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCScrollBar.UIAToggleState: TSCUIAToggle;
+function TScrollBar.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCScrollBar.UIAToggle;
+procedure TScrollBar.UIAToggle;
 begin
   // 스크롤바는 Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCScrollBar.UIAReadOnly: Boolean;
+function TScrollBar.UIAReadOnly: Boolean;
 begin
   // 스크롤바는 값 설정이 가능하다 → RangeValue IsReadOnly=False.
   Result := False;
 end;
 
-procedure TSCScrollBar.UIASetValue(const AValue: string);
+procedure TScrollBar.UIASetValue(const AValue: string);
 begin
   // 스크롤바는 (문자열) Value 패턴 미지원 — RangeValue 의 SetValue(Double) 로 값을 바꾼다.
 end;
 
-function TSCScrollBar.UIAElements: TSCUIAElements;
+function TScrollBar.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCScrollBar.UIAElementInvoke(const AId: Integer);
+procedure TScrollBar.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCScrollBar.UIAElementSelect(const AId: Integer);
+procedure TScrollBar.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCScrollBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TScrollBar.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCScrollBar.UIASelected: Boolean;
+function TScrollBar.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCScrollBar.UIASelectSelf;
+procedure TScrollBar.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCScrollBar.UIAElementToggle(const AId: Integer);
+procedure TScrollBar.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCScrollBar.UIARange: TSCUIARange;
+function TScrollBar.UIARange: TSCUIARange;
 begin
   Result.Value := FPosition;
   Result.Min := FMin;
@@ -3629,19 +3629,19 @@ begin
   Result.ReadOnly := False;
 end;
 
-procedure TSCScrollBar.UIARangeSetValue(const AValue: Double);
+procedure TScrollBar.UIARangeSetValue(const AValue: Double);
 begin
   // SetPosition 이 EnsureRange 로 FMin..FMax 클램프를 수행한다.
   Position := Round(AValue);
 end;
 
-function TSCScrollBar.UIAExpanded: Boolean;
+function TScrollBar.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원(no-op).
   Result := False;
 end;
 
-procedure TSCScrollBar.UIAExpandSelf(const AExpand: Boolean);
+procedure TScrollBar.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

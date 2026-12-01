@@ -1,11 +1,11 @@
 ﻿unit SCBalloonTip;
 
-// TSCBalloonTip — D2D + per-pixel 투명(레이어드 윈도우) 말풍선 팝업.
+// TBalloonTip — D2D + per-pixel 투명(레이어드 윈도우) 말풍선 팝업.
 // 컨트롤 아래에 둥근 본문 + 위쪽 변 중앙에 컨트롤을 가리키는 삼각형 꼭지점을
 // 그린다. 순수 D2D 렌더(GDI 그리기 없음).
 //
 // 주의: 창은 <이 유닛이> 만든다 — WM_TIMER 로 스스로 닫히므로 자기 WndProc 이 필요하다.
-//   표면과 합성(DIBSection · 메모리 DC · UpdateLayeredWindow)은 TSCGhostWindow.CreateFor 가 맡는다.
+//   표면과 합성(DIBSection · 메모리 DC · UpdateLayeredWindow)은 TGhostWindow.CreateFor 가 맡는다.
 //
 // 필수 입력 경고 등 비침습 안내용 공용 유닛.
 
@@ -26,17 +26,17 @@ uses
 
 type
   /// <summary>말풍선 배치 방향. bpAuto 는 화면 하단 여백을 보고 bpBelow/bpAbove 중 선택합니다.</summary>
-  TSCBalloonPlacement = (
+  TBalloonPlacement = (
     bpBelow,
     bpAbove,
     bpAuto
   );
 
   /// <summary>
-  ///   TSCBalloonTip 의 외형 스타일 구조체. 색·반경·꼭지점 크기·폰트 등을 한 곳에서 관리합니다.
+  ///   TBalloonTip 의 외형 스타일 구조체. 색·반경·꼭지점 크기·폰트 등을 한 곳에서 관리합니다.
   ///   clNone 필드는 런타임에 테마 토큰으로 폴백됩니다.
   /// </summary>
-  TSCBalloonStyle = record
+  TBalloonStyle = record
     /// <summary>본문 모서리 반경(픽셀).</summary>
     CornerRadius: Integer;
     /// <summary>꼭지점 높이(픽셀). 밑변은 높이의 약 2.25배로 비례 계산됩니다.</summary>
@@ -51,7 +51,7 @@ type
     /// </remarks>
     PadY: Integer;
     /// <summary>말풍선 배치 방향.</summary>
-    Placement: TSCBalloonPlacement;
+    Placement: TBalloonPlacement;
     /// <summary>본문 배경색. clNone 이면 Theme('required.border') 폴백.</summary>
     BackColor: TColor;
     /// <summary>테두리·꼭지점 빗변색. clNone 이면 Theme('required.border') 폴백.</summary>
@@ -74,7 +74,7 @@ type
 ///   말풍선 기본 스타일을 반환합니다. 색은 clNone(테마 폴백)으로 두어
 ///   테두리·본문이 같은 색(required.border)으로 일치하고 본문만 반투명합니다.
 /// </summary>
-function SCDefaultBalloonStyle: TSCBalloonStyle;
+function SCDefaultBalloonStyle: TBalloonStyle;
 
 type
   /// <summary>
@@ -82,16 +82,16 @@ type
   ///   per-pixel 투명을 사용해 부드러운(AA) 모서리와 반투명 배경을 표현합니다.
   ///   Style 프로퍼티로 색·반경·꼭지점·폰트·배치 방향을 제어합니다.
   /// </summary>
-  TSCBalloonTip = class
+  TBalloonTip = class
   strict private
     class var FClassRegistered: Boolean;
 
     class procedure EnsureClass;
     class function  WndProcStatic(AWnd: HWND; AMsg: UINT; AWParam: WPARAM; ALParam: LPARAM): LRESULT; stdcall; static;
   private
-    FGhost: TSCGhostWindow;
+    FGhost: TGhostWindow;
     FHandle: HWND;
-    FStyle: TSCBalloonStyle;
+    FStyle: TBalloonStyle;
     FVisible: Boolean;
 
     procedure HandleTimer;
@@ -113,7 +113,7 @@ type
     procedure Show(const AAnchorScreenRect: TRect; const AText: string; ADurationMs: Integer = 1800);
 
     /// <summary>말풍선 외형 스타일. 기본값은 SCDefaultBalloonStyle 입니다.</summary>
-    property Style: TSCBalloonStyle read FStyle write FStyle;
+    property Style: TBalloonStyle read FStyle write FStyle;
   end;
 
 implementation
@@ -135,7 +135,7 @@ const
   PAD_Y = 10;           // 본문 상하 안쪽 여백
   GAP   = 2;            // 앵커와 꼭지점 끝 사이 간격
 
-function SCDefaultBalloonStyle: TSCBalloonStyle;
+function SCDefaultBalloonStyle: TBalloonStyle;
 begin
   Result.CornerRadius := 7;
   Result.ArrowSize    := 8;
@@ -152,15 +152,15 @@ begin
   Result.FontStyle    := [];
 end;
 
-{$REGION 'TSCBalloonTip'}
+{$REGION 'TBalloonTip'}
 
-class function TSCBalloonTip.WndProcStatic(AWnd: HWND; AMsg: UINT; AWParam: WPARAM; ALParam: LPARAM): LRESULT;
+class function TBalloonTip.WndProcStatic(AWnd: HWND; AMsg: UINT; AWParam: WPARAM; ALParam: LPARAM): LRESULT;
 var
-  LSelf: TSCBalloonTip;
+  LSelf: TBalloonTip;
 begin
   if AMsg = WM_TIMER then
   begin
-    LSelf := TSCBalloonTip(GetWindowLongPtr(AWnd, GWLP_USERDATA));
+    LSelf := TBalloonTip(GetWindowLongPtr(AWnd, GWLP_USERDATA));
     if (LSelf <> nil) and (AWParam = TIMER_AUTOCLOSE) then
     begin
       LSelf.HandleTimer;
@@ -172,7 +172,7 @@ begin
   Result := DefWindowProc(AWnd, AMsg, AWParam, ALParam);
 end;
 
-class procedure TSCBalloonTip.EnsureClass;
+class procedure TBalloonTip.EnsureClass;
 var
   LWndClass: TWndClass;
 begin
@@ -182,7 +182,7 @@ begin
   end;
 
   FillChar(LWndClass, SizeOf(LWndClass), 0);
-  LWndClass.lpfnWndProc   := @TSCBalloonTip.WndProcStatic;
+  LWndClass.lpfnWndProc   := @TBalloonTip.WndProcStatic;
   LWndClass.hInstance     := HInstance;
   LWndClass.lpszClassName := BALLOON_CLASS;
   LWndClass.hCursor       := LoadCursor(0, IDC_ARROW);
@@ -190,7 +190,7 @@ begin
   FClassRegistered := True;
 end;
 
-constructor TSCBalloonTip.Create;
+constructor TBalloonTip.Create;
 begin
   inherited Create;
 
@@ -210,7 +210,7 @@ begin
   end;
 end;
 
-destructor TSCBalloonTip.Destroy;
+destructor TBalloonTip.Destroy;
 begin
   { 주의: 고스트를 먼저 놓는다 — 창을 빌려 쓰고 있으므로(CreateFor) 창이 사라진 뒤에
     표면을 되돌리려 하면 이미 없는 핸들을 만진다. }
@@ -226,15 +226,15 @@ begin
   inherited;
 end;
 
-procedure TSCBalloonTip.HandleTimer;
+procedure TBalloonTip.HandleTimer;
 begin
   KillTimer(FHandle, TIMER_AUTOCLOSE);
   Hide;
 end;
 
-function TSCBalloonTip.MeasureText(const AText: string; out AWidth, AHeight: Integer): Boolean;
+function TBalloonTip.MeasureText(const AText: string; out AWidth, AHeight: Integer): Boolean;
 var
-  LCanvas: TSCD2DCanvas;
+  LCanvas: TD2DCanvas;
   LMemDC: HDC;
   LBmp: HBITMAP;
   LOld: HGDIOBJ;
@@ -290,7 +290,7 @@ begin
 
     LOld := SelectObject(LMemDC, LBmp);
     try
-      LCanvas := TSCD2DCanvas.Create;
+      LCanvas := TD2DCanvas.Create;
       { 주의: 배율을 줄 원천이 없다 — 여기는 컨트롤이 아니다. 캔버스 기본값(주 모니터 배율)을
         그대로 쓴다. 여러 모니터가 서로 다른 배율일 때만 재는 쪽과 어긋난다. }
       try
@@ -316,7 +316,7 @@ begin
   end;
 end;
 
-procedure TSCBalloonTip.RenderAndUpdate(const AText: string; const AWinTopLeft: TPoint; AWidth, AHeight: Integer; AArrowBelow: Boolean);
+procedure TBalloonTip.RenderAndUpdate(const AText: string; const AWinTopLeft: TPoint; AWidth, AHeight: Integer; AArrowBelow: Boolean);
 var
   { 주의: Render 의 익명 메서드가 캡처한다 — 인라인 변수를 캡처하면 컴파일되지 않는다. }
   LArrowH: Integer;
@@ -332,7 +332,7 @@ begin
   { 색 폴백 처리 — 타입 단위 캐스케이드 조회(SCGlyphs 와 동일 관용구). Show 마다 1회만
     호출되므로(항목 루프 아님) 부담이 없다. Style 프로퍼티(사용자 지정)가 최우선이고,
     미지정(clNone)일 때만 캐스케이드 → 기존 리터럴 순으로 폴백한다. }
-  var LBalloonStyle := TSCStyleManager.Instance.Resolve(TSCBalloonTip, '', ssNormal, nil, 0, '');
+  var LBalloonStyle := TStyleManager.Instance.Resolve(TBalloonTip, '', ssNormal, nil, 0, '');
 
   if FStyle.BackColor = clNone then
     SCResolveColor(LBalloonStyle.Bg, Theme('required.border'), LBg)
@@ -363,11 +363,11 @@ begin
   begin
     { 주의: 창은 <우리 것>이다 — WM_TIMER 로 스스로 닫히므로 자기 WndProc 이 필요하다.
       그래서 창을 넘기지 않고 <그리기만> 고스트에 맡긴다(AttachTo). }
-    FGhost := TSCGhostWindow.AttachTo(FHandle);
+    FGhost := TGhostWindow.AttachTo(FHandle);
   end;
 
   FGhost.Render(AWidth, AHeight,
-    procedure(AD2D: TSCD2DCanvas)
+    procedure(AD2D: TD2DCanvas)
     var
       LBodyRect: TRect;
       LP1: TPoint;
@@ -423,7 +423,7 @@ begin
 end;
 
 
-procedure TSCBalloonTip.Show(const AAnchorScreenRect: TRect; const AText: string; ADurationMs: Integer);
+procedure TBalloonTip.Show(const AAnchorScreenRect: TRect; const AText: string; ADurationMs: Integer);
 var
   LTextW: Integer;
   LTextH: Integer;
@@ -449,7 +449,7 @@ begin
   LArrowH := FStyle.ArrowSize;
 
   { 말풍선 전체 크기 = 본문(텍스트 + 패딩) + 꼭지점 높이 }
-  { 주의: 0 이하는 <b>안 준 것</b>으로 보고 기본값을 쓴다 — <c>Default(TSCBalloonStyle)</c> 로
+  { 주의: 0 이하는 <b>안 준 것</b>으로 보고 기본값을 쓴다 — <c>Default(TBalloonStyle)</c> 로
     만든 스타일이 여백 0 이 되어 글자가 테두리에 붙는 일을 막는다. }
   var LPadX := FStyle.PadX;
   if LPadX <= 0 then
@@ -514,7 +514,7 @@ begin
   end;
 end;
 
-procedure TSCBalloonTip.Hide;
+procedure TBalloonTip.Hide;
 begin
   if (FHandle <> 0) and FVisible then
   begin

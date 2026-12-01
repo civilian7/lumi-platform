@@ -36,7 +36,7 @@ type
   ///   (<c>SCReport.HtmlLite</c> 주석). 인자를 따로 두고 「같은 값을 넘기시오」라고
   ///   적어 두는 방식은 이 저장소에서 이미 두 번 새어 나갔다(키 캡 세로 정렬).
   /// </remarks>
-  TSCRichTextStyle = record
+  TRichTextStyle = record
     /// <summary>태그가 색을 지정하지 않았을 때 쓸 기본 글자색.</summary>
     DefaultColor: TColor;
     /// <summary>기본 글꼴 이름.</summary>
@@ -70,15 +70,15 @@ type
     ///   실제 크기(px). <c>cx</c> 는 <b>내용의 폭</b>이지 <c>AMaxWidth</c> 가 아니다 —
     ///   한 낱말짜리 조각을 재면 그 낱말의 폭이 나온다.
     /// </returns>
-    function  Measure(AD2D: TSCD2DCanvas; const AHtml: string; AMaxWidth: Integer;
-      const AStyle: TSCRichTextStyle): TSize;
+    function  Measure(AD2D: TD2DCanvas; const AHtml: string; AMaxWidth: Integer;
+      const AStyle: TRichTextStyle): TSize;
     /// <summary>조각을 사각형 안에 그린다.</summary>
     /// <param name="AD2D">캔버스.</param>
     /// <param name="AHtml">HTML 조각.</param>
     /// <param name="ARect">그릴 영역.</param>
     /// <param name="AStyle">바탕 글꼴·글자색. <b><see cref="Measure"/> 에 넘긴 것과 같아야 한다.</b></param>
-    procedure Draw(AD2D: TSCD2DCanvas; const AHtml: string; const ARect: TRect;
-      const AStyle: TSCRichTextStyle);
+    procedure Draw(AD2D: TD2DCanvas; const AHtml: string; const ARect: TRect;
+      const AStyle: TRichTextStyle);
   end;
 
 /// <summary>바탕 스타일을 한 줄로 만든다.</summary>
@@ -86,9 +86,9 @@ type
 /// <param name="AFontName">기본 글꼴 이름.</param>
 /// <param name="AFontSize">기본 글꼴 크기(pt).</param>
 /// <param name="AMonoFontName">고정폭 글꼴. 생략하면 엔진 기본값.</param>
-/// <returns>채워진 <see cref="TSCRichTextStyle"/>.</returns>
+/// <returns>채워진 <see cref="TRichTextStyle"/>.</returns>
 function SCRichTextStyle(ADefaultColor: TColor; const AFontName: string;
-  AFontSize: Integer; const AMonoFontName: string = ''): TSCRichTextStyle;
+  AFontSize: Integer; const AMonoFontName: string = ''): TRichTextStyle;
 
 /// <summary>
 ///   <b>캔버스 없이</b> 조각 크기를 잽니다 — 배치·AutoSize 처럼 그리기 밖에서 부르는 자리용.
@@ -105,7 +105,7 @@ function SCRichTextStyle(ADefaultColor: TColor; const AFontName: string;
 ///   <para>주의: 측정 전용 캔버스는 렌더 타깃이 없어도 된다 — DirectWrite 레이아웃 메트릭만 쓴다.</para>
 /// </remarks>
 function SCRichTextSize(const AHtml: string; AMaxWidth: Integer;
-  const AStyle: TSCRichTextStyle; APPI: Integer = 0): TSize;
+  const AStyle: TRichTextStyle; APPI: Integer = 0): TSize;
 
 /// <summary>
 ///   리치 텍스트 렌더러를 등록합니다. `html` 패키지가 자기 초기화에서 호출합니다.
@@ -169,44 +169,44 @@ type
   ///   계약 안에 두면 <b>계약을 쓰는 것 자체가</b> 기본 구현을 끌고 온다.
   ///   <para>주의: 엔진(<c>FBHtml</c>)이 있으면 그쪽이 이긴다 — 이것은 <b>바닥</b>이다.</para>
   /// </remarks>
-  TSCSpanRichTextRenderer = class(TInterfacedObject, ISCRichTextRenderer)
+  TSpanRichTextRenderer = class(TInterfacedObject, ISCRichTextRenderer)
   private
     { (기본색, HTML) → 파싱된 span. 주의: 라벨·목록 설명은 같은 글을 그릴 때마다 다시 파싱했다 —
       글은 거의 바뀌지 않으므로 파싱 결과를 붙잡아 둔다. span 배열은 WrapSpans·DrawSpans 가
       읽기만 하므로(새 배열을 만든다) 여럿이 같은 것을 나눠 써도 된다. }
-    FCache: TDictionary<string, TArray<TSCHtmlSpan>>;
-    function  ParseCached(const AHtml: string; ADefaultColor: TColor): TArray<TSCHtmlSpan>;
+    FCache: TDictionary<string, TArray<THtmlSpan>>;
+    function  ParseCached(const AHtml: string; ADefaultColor: TColor): TArray<THtmlSpan>;
   public
     constructor Create;
     destructor Destroy; override;
-    function  Measure(AD2D: TSCD2DCanvas; const AHtml: string; AMaxWidth: Integer;
-      const AStyle: TSCRichTextStyle): TSize;
-    procedure Draw(AD2D: TSCD2DCanvas; const AHtml: string; const ARect: TRect;
-      const AStyle: TSCRichTextStyle);
+    function  Measure(AD2D: TD2DCanvas; const AHtml: string; AMaxWidth: Integer;
+      const AStyle: TRichTextStyle): TSize;
+    procedure Draw(AD2D: TD2DCanvas; const AHtml: string; const ARect: TRect;
+      const AStyle: TRichTextStyle);
   end;
 
 var
   GRichText: ISCRichTextRenderer = nil;
   GDefaultRichText: ISCRichTextRenderer = nil;
 
-{$REGION 'TSCSpanRichTextRenderer'}
+{$REGION 'TSpanRichTextRenderer'}
 
-constructor TSCSpanRichTextRenderer.Create;
+constructor TSpanRichTextRenderer.Create;
 begin
   inherited Create;
 
-  FCache := TDictionary<string, TArray<TSCHtmlSpan>>.Create;
+  FCache := TDictionary<string, TArray<THtmlSpan>>.Create;
 end;
 
-destructor TSCSpanRichTextRenderer.Destroy;
+destructor TSpanRichTextRenderer.Destroy;
 begin
   FreeAndNil(FCache);
 
   inherited;
 end;
 
-function TSCSpanRichTextRenderer.ParseCached(const AHtml: string;
-  ADefaultColor: TColor): TArray<TSCHtmlSpan>;
+function TSpanRichTextRenderer.ParseCached(const AHtml: string;
+  ADefaultColor: TColor): TArray<THtmlSpan>;
 const
   // 한 화면에 동시에 보이는 서로 다른 조각 수보다 넉넉하면 된다. 넘치면 통째로 비운다 —
   // LRU 장부를 두는 것보다 싸고, 다시 차는 비용은 파싱 한 번씩이다.
@@ -241,8 +241,8 @@ begin
   end;
 end;
 
-function TSCSpanRichTextRenderer.Measure(AD2D: TSCD2DCanvas; const AHtml: string;
-  AMaxWidth: Integer; const AStyle: TSCRichTextStyle): TSize;
+function TSpanRichTextRenderer.Measure(AD2D: TD2DCanvas; const AHtml: string;
+  AMaxWidth: Integer; const AStyle: TRichTextStyle): TSize;
 begin
   Result.cx := 0;
   Result.cy := 0;
@@ -254,15 +254,15 @@ begin
   { 주의: <b>먼저 접고 잰다.</b> CalcSpansSize 는 폭을 모르므로 접지 않은 목록을 주면
     한 줄로 재어 <b>높이를 낮게</b> 돌려준다 — 그 값으로 상자를 잡으면 글이 넘친다. }
   var LSpans := ParseCached(AHtml, AStyle.DefaultColor);
-  LSpans := TSCHtmlRenderer.WrapSpans(AD2D, LSpans, AMaxWidth,
+  LSpans := THtmlRenderer.WrapSpans(AD2D, LSpans, AMaxWidth,
     AStyle.FontName, AStyle.FontSize, AStyle.MonoFontName);
 
-  Result := TSCHtmlRenderer.CalcSpansSize(AD2D, LSpans,
+  Result := THtmlRenderer.CalcSpansSize(AD2D, LSpans,
     AStyle.FontName, AStyle.FontSize, AStyle.MonoFontName);
 end;
 
-procedure TSCSpanRichTextRenderer.Draw(AD2D: TSCD2DCanvas; const AHtml: string;
-  const ARect: TRect; const AStyle: TSCRichTextStyle);
+procedure TSpanRichTextRenderer.Draw(AD2D: TD2DCanvas; const AHtml: string;
+  const ARect: TRect; const AStyle: TRichTextStyle);
 begin
   if (AD2D = nil) or (AHtml = '') or (ARect.Width <= 0) then
   begin
@@ -270,14 +270,14 @@ begin
   end;
 
   { DrawSpans 가 ARect.Width 로 스스로 접는다(SCHtmlText:905) — 여기서 또 접지 않는다. }
-  TSCHtmlRenderer.DrawSpans(AD2D, ParseCached(AHtml, AStyle.DefaultColor), ARect,
+  THtmlRenderer.DrawSpans(AD2D, ParseCached(AHtml, AStyle.DefaultColor), ARect,
     AStyle.FontName, AStyle.FontSize, AStyle.MonoFontName);
 end;
 
 {$ENDREGION}
 
 function SCRichTextStyle(ADefaultColor: TColor; const AFontName: string;
-  AFontSize: Integer; const AMonoFontName: string = ''): TSCRichTextStyle;
+  AFontSize: Integer; const AMonoFontName: string = ''): TRichTextStyle;
 begin
   Result.DefaultColor := ADefaultColor;
   Result.FontName := AFontName;
@@ -286,7 +286,7 @@ begin
 end;
 
 function SCRichTextSize(const AHtml: string; AMaxWidth: Integer;
-  const AStyle: TSCRichTextStyle; APPI: Integer): TSize;
+  const AStyle: TRichTextStyle; APPI: Integer): TSize;
 begin
   Result.cx := 0;
   Result.cy := 0;
@@ -305,7 +305,7 @@ begin
     LMax := SC_RICHTEXT_UNBOUNDED;
   end;
 
-  var LD2D := TSCD2DCanvas.Create;
+  var LD2D := TD2DCanvas.Create;
   try
     { 주의: 재는 배율과 그리는 배율이 같아야 한다 — 갈리면 고배율에서 상자가 글자보다 작게
       잡혀 글자가 잘린다. 자유 함수라 배율을 알 수 없으므로 호출자가 자기 것을 넘긴다. }
@@ -350,7 +350,7 @@ begin
 end;
 
 initialization
-  SCRegisterDefaultRichTextRenderer(TSCSpanRichTextRenderer.Create);
+  SCRegisterDefaultRichTextRenderer(TSpanRichTextRenderer.Create);
 
 finalization
   SCRegisterDefaultRichTextRenderer(nil);

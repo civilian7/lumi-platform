@@ -1,6 +1,6 @@
 ﻿unit SCHelp.Doc;
 
-// 컨텍스트 도움말(TSCHelpMode)의 본문을 외부 JSON 문서에서 읽어 오는 저장소.
+// 컨텍스트 도움말(THelpMode)의 본문을 외부 JSON 문서에서 읽어 오는 저장소.
 // 파일은 JSON 이고 그 안의 본문만 마크다운이다.
 // 배포본(hoBase) 위에 현장 파일(hoUser)을 얹는 2단 오버레이 구조다 — 같은 키는
 // 현장 파일이 이긴다. 네트워크·UI 를 쓰지 않는 순수 로직 + 파일 IO 만 담는다.
@@ -31,47 +31,47 @@ const
 
 type
   /// <summary>도움말 본문이 어느 계층에서 왔는지.</summary>
-  TSCHelpOrigin = (
+  THelpOrigin = (
     hoNone,
     hoBase,
     hoUser
   );
 
   /// <summary>검수 상태. AI 초안과 사람이 확인한 것을 가른다.</summary>
-  TSCHelpState = (
+  THelpState = (
     hsDraft,
     hsReviewed
   );
 
   /// <summary>본문을 누가 썼는지.</summary>
-  TSCHelpSource = (
+  THelpSource = (
     hspHuman,
     hspAI
   );
 
   /// <summary>도움말 항목 하나.</summary>
-  TSCHelpEntry = record
-    /// <summary>도움말 키. <see cref="TSCHelpDoc"/> 사전은 이 키를 대소문자
+  THelpEntry = record
+    /// <summary>도움말 키. <see cref="THelpDoc"/> 사전은 이 키를 대소문자
     ///   구분 없이 비교한다 — ASCII 식별자(델파이 컴포넌트 <c>Name</c> 계열)를 전제한다.</summary>
     Key: string;
     /// <summary>본문(마크다운).</summary>
     Text: string;
-    /// <summary>검수 상태. 문서 파일에는 <see cref="TSCHelpStateHelper.ToString"/> 이
+    /// <summary>검수 상태. 문서 파일에는 <see cref="THelpStateHelper.ToString"/> 이
     ///   내는 문자열로 적힌다.</summary>
-    State: TSCHelpState;
-    /// <summary>작성 주체. 문서 파일에는 <see cref="TSCHelpSourceHelper.ToString"/> 이
+    State: THelpState;
+    /// <summary>작성 주체. 문서 파일에는 <see cref="THelpSourceHelper.ToString"/> 이
     ///   내는 문자열로 적힌다.</summary>
-    Source: TSCHelpSource;
+    Source: THelpSource;
     /// <summary>마지막 수정 시각(ISO8601). 주의: 파일에 적힌 문자열 그대로 두며 해석하지 않는다 —
     ///   시간대·형식이 제각각인 손편집 파일을 파싱하다 실패하면 잃을 것만 있다.</summary>
     Updated: string;
     /// <summary>이 항목의 값이 마지막으로 채워진 계층. base/user 중 어느 파일이
     ///   이 값을 결정했는지를 나타내며, 문서 파일에는 쓰지 않는다(로더가 채운다).</summary>
-    Origin: TSCHelpOrigin;
+    Origin: THelpOrigin;
     /// <summary>이 항목을 더 자세히 다루는 <b>사용자 설명서</b>의 절.
     ///   <c>'03-내보내기#pdf'</c> 처럼 «파일이름#절제목». 없으면 빈 문자열.</summary>
     /// <remarks>
-    ///   조각 도움말 끝에 「자세히 →」 링크로 나가고, 누르면 <c>TSCManual.Show</c> 가
+    ///   조각 도움말 끝에 「자세히 →」 링크로 나가고, 누르면 <c>TManual.Show</c> 가
     ///   그 절을 연다. 주의: <b>가리키는 절이 실제로 있는지는 빌드 게이트가 검사한다</b> —
     ///   런타임은 없는 절을 만나도 첫 장을 열 뿐 오류를 내지 않는다(도움말 자리에서
     ///   오류 창이 뜨는 것보다 낫다).
@@ -79,20 +79,20 @@ type
     See: string;
   end;
 
-  /// <summary><see cref="TSCHelpState"/> 를 문서 파일의 문자열 표현으로 잇는 helper.</summary>
-  TSCHelpStateHelper = record helper for TSCHelpState
+  /// <summary><see cref="THelpState"/> 를 문서 파일의 문자열 표현으로 잇는 helper.</summary>
+  THelpStateHelper = record helper for THelpState
     /// <summary>문서 파일에 적을 문자열로 변환합니다.</summary>
     /// <returns><c>hsDraft</c> → <c>'draft'</c>, <c>hsReviewed</c> → <c>'reviewed'</c>.
-    ///   이 문자열은 <see cref="TSCHelpDoc"/> 이 파일을 읽을 때 인식하는 값과 왕복해야
+    ///   이 문자열은 <see cref="THelpDoc"/> 이 파일을 읽을 때 인식하는 값과 왕복해야
     ///   하는 계약이다 — 편집기가 파일에 적는 값도 이것이다.</returns>
     function ToString: string;
   end;
 
-  /// <summary><see cref="TSCHelpSource"/> 를 문서 파일의 문자열 표현으로 잇는 helper.</summary>
-  TSCHelpSourceHelper = record helper for TSCHelpSource
+  /// <summary><see cref="THelpSource"/> 를 문서 파일의 문자열 표현으로 잇는 helper.</summary>
+  THelpSourceHelper = record helper for THelpSource
     /// <summary>문서 파일에 적을 문자열로 변환합니다.</summary>
     /// <returns><c>hspHuman</c> → <c>'human'</c>, <c>hspAI</c> → <c>'ai'</c>.
-    ///   이 문자열은 <see cref="TSCHelpDoc"/> 이 파일을 읽을 때 인식하는 값과 왕복해야
+    ///   이 문자열은 <see cref="THelpDoc"/> 이 파일을 읽을 때 인식하는 값과 왕복해야
     ///   하는 계약이다 — 편집기가 파일에 적는 값도 이것이다.</returns>
     function ToString: string;
   end;
@@ -119,12 +119,12 @@ type
   ///   맨 앞에서 <c>Clear</c> 를 하므로, 파일 IO 가 느리다고 백그라운드 스레드로 옮기면 다른
   ///   스레드의 리더가 빈 사전을 보거나 해시 재구성 도중에 접근해 AV 가 날 수 있다.
   /// </remarks>
-  TSCHelpDoc = class
+  THelpDoc = class
   strict private
-    class var FEntries: TDictionary<string, TSCHelpEntry>;
+    class var FEntries: TDictionary<string, THelpEntry>;
     class constructor Create;
     class destructor Destroy;
-    class procedure MergeFile(const AFileName: string; AOrigin: TSCHelpOrigin);
+    class procedure MergeFile(const AFileName: string; AOrigin: THelpOrigin);
   public
     /// <summary>두 계층을 읽어 합칩니다. 여러 번 불러도 되며, 부를 때마다 처음부터 다시 읽습니다.</summary>
     /// <param name="ABaseDir">배포본 도움말 폴더. 비면 건너뜁니다.</param>
@@ -134,7 +134,7 @@ type
     /// <summary>키에 해당하는 본문(마크다운). 없으면 빈 문자열.</summary>
     class function  Text(const AKey: string): string;
     /// <summary>
-    ///   본문에 <b>「자세히 →」 링크</b>를 붙여 돌려줍니다(<see cref="TSCHelpEntry.See"/> 가 있을 때).
+    ///   본문에 <b>「자세히 →」 링크</b>를 붙여 돌려줍니다(<see cref="THelpEntry.See"/> 가 있을 때).
     /// </summary>
     /// <param name="AKey">도움말 키.</param>
     /// <returns>본문 + 링크. 키가 없거나 본문이 비면 빈 문자열, <c>See</c> 가 비면 본문 그대로.</returns>
@@ -147,14 +147,14 @@ type
     class function  TextWithSee(const AKey: string): string;
     /// <summary>항목 전체를 돌려줍니다.</summary>
     /// <returns>키가 있으면 True.</returns>
-    class function  TryGet(const AKey: string; out AEntry: TSCHelpEntry): Boolean;
+    class function  TryGet(const AKey: string; out AEntry: THelpEntry): Boolean;
     /// <summary>이 항목을 <b>마지막으로 손댄</b> 계층. 키가 없으면 <c>hoNone</c>.</summary>
     /// <remarks>
     ///   주의: <b>본문이 온 곳과 다를 수 있다.</b> 병합은 필드별이므로, 현장 파일이 같은 키의
     ///   <c>state</c> 만 고쳤으면 <c>Text</c> 는 배포본 것인데 이 값은 <c>hoUser</c> 가 된다.
     ///   「현장에서 고친 항목」을 표시하는 용도이지 「본문의 출처」가 아니다.
     /// </remarks>
-    class function  Origin(const AKey: string): TSCHelpOrigin;
+    class function  Origin(const AKey: string): THelpOrigin;
     /// <summary>담고 있는 키 전부(정렬 없음).</summary>
     class function  Keys: TArray<string>;
     /// <summary>담고 있는 항목 수.</summary>
@@ -169,10 +169,10 @@ type
 function SCHelpDefaultUserDir(const AAppName: string): string;
 
 /// <summary>
-///   <c>TSCHelpMode.OnResolve</c> 를 <see cref="TSCHelpDoc"/> 에 잇습니다.
+///   <c>THelpMode.OnResolve</c> 를 <see cref="THelpDoc"/> 에 잇습니다.
 /// </summary>
 /// <remarks>
-///   주의: 앱은 <c>TSCHelpDoc.Load</c> 와 이 함수 두 줄이면 끝난다.
+///   주의: 앱은 <c>THelpDoc.Load</c> 와 이 함수 두 줄이면 끝난다.
 ///   <para>키는 이 순서로 정해진다 — 컨트롤에 <c>HelpKeyword</c> 가 있으면 <b>그것이 키</b>이고,
 ///   없으면 <c>SCHelpAutoKey</c> 가 만드는 <c>&lt;폼클래스&gt;.&lt;컨트롤이름&gt;</c> 로 떨어진다
 ///   (프레임 안이면 프레임 이름이 가운데 낀다). <c>Name</c> 이 없는 런타임 생성 컨트롤은
@@ -195,8 +195,8 @@ uses
   SCLang;
 {$ENDREGION}
 
-{$REGION 'TSCHelpStateHelper'}
-function TSCHelpStateHelper.ToString: string;
+{$REGION 'THelpStateHelper'}
+function THelpStateHelper.ToString: string;
 begin
   case Self of
     hsDraft:
@@ -217,8 +217,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCHelpSourceHelper'}
-function TSCHelpSourceHelper.ToString: string;
+{$REGION 'THelpSourceHelper'}
+function THelpSourceHelper.ToString: string;
 begin
   case Self of
     hspHuman:
@@ -238,20 +238,20 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCHelpDoc'}
-class constructor TSCHelpDoc.Create;
+{$REGION 'THelpDoc'}
+class constructor THelpDoc.Create;
 begin
   // 주의: 대소문자 무시 — 자동 키가 델파이 컴포넌트 Name 에서 나오는데 델파이 식별자는
   // 대소문자를 구분하지 않는다. 클래스 remarks 의 ASCII 전제 참조.
-  FEntries := TDictionary<string, TSCHelpEntry>.Create(TIStringComparer.Ordinal);
+  FEntries := TDictionary<string, THelpEntry>.Create(TIStringComparer.Ordinal);
 end;
 
-class destructor TSCHelpDoc.Destroy;
+class destructor THelpDoc.Destroy;
 begin
   FreeAndNil(FEntries);
 end;
 
-class procedure TSCHelpDoc.MergeFile(const AFileName: string; AOrigin: TSCHelpOrigin);
+class procedure THelpDoc.MergeFile(const AFileName: string; AOrigin: THelpOrigin);
 begin
   if not TFile.Exists(AFileName) then
   begin
@@ -288,10 +288,10 @@ begin
       // 주의: 필드 단위 병합 — 현장 파일에 없는 키는 기존 값을 그대로 둔다(항목을 통째로
       // 덮어쓰지 않는다). 존재 판단은 반드시 Contains 로 한다 — O['k'] 는 없는 키를
       // 만들어 붙이므로 여기서 쓰면 "없음"이 전부 "빈 문자열 있음"으로 둔갑한다.
-      var LEntry: TSCHelpEntry;
+      var LEntry: THelpEntry;
       if not FEntries.TryGetValue(LPair.Name, LEntry) then
       begin
-        LEntry := Default(TSCHelpEntry);
+        LEntry := Default(THelpEntry);
         LEntry.Key := LPair.Name;
       end;
 
@@ -384,7 +384,7 @@ begin
   end;
 end;
 
-class procedure TSCHelpDoc.Load(const ABaseDir, AUserDir, ALang: string);
+class procedure THelpDoc.Load(const ABaseDir, AUserDir, ALang: string);
 begin
   Clear;
 
@@ -399,9 +399,9 @@ begin
   end;
 end;
 
-class function TSCHelpDoc.TextWithSee(const AKey: string): string;
+class function THelpDoc.TextWithSee(const AKey: string): string;
 begin
-  var LEntry: TSCHelpEntry;
+  var LEntry: THelpEntry;
 
   if not FEntries.TryGetValue(AKey, LEntry) then
   begin
@@ -424,9 +424,9 @@ begin
     Format('[%s](<%s%s>)', [SRes(@SC_HELP_SEE_CAPTION), SC_HELP_MANUAL_SCHEME, LSee]);
 end;
 
-class function TSCHelpDoc.Text(const AKey: string): string;
+class function THelpDoc.Text(const AKey: string): string;
 begin
-  var LEntry: TSCHelpEntry;
+  var LEntry: THelpEntry;
   if FEntries.TryGetValue(AKey, LEntry) then
   begin
     Result := LEntry.Text;
@@ -437,14 +437,14 @@ begin
   end;
 end;
 
-class function TSCHelpDoc.TryGet(const AKey: string; out AEntry: TSCHelpEntry): Boolean;
+class function THelpDoc.TryGet(const AKey: string; out AEntry: THelpEntry): Boolean;
 begin
   Result := FEntries.TryGetValue(AKey, AEntry);
 end;
 
-class function TSCHelpDoc.Origin(const AKey: string): TSCHelpOrigin;
+class function THelpDoc.Origin(const AKey: string): THelpOrigin;
 begin
-  var LEntry: TSCHelpEntry;
+  var LEntry: THelpEntry;
   if FEntries.TryGetValue(AKey, LEntry) then
   begin
     Result := LEntry.Origin;
@@ -455,17 +455,17 @@ begin
   end;
 end;
 
-class function TSCHelpDoc.Keys: TArray<string>;
+class function THelpDoc.Keys: TArray<string>;
 begin
   Result := FEntries.Keys.ToArray;
 end;
 
-class function TSCHelpDoc.Count: Integer;
+class function THelpDoc.Count: Integer;
 begin
   Result := FEntries.Count;
 end;
 
-class procedure TSCHelpDoc.Clear;
+class procedure THelpDoc.Clear;
 begin
   FEntries.Clear;
 end;
@@ -485,7 +485,7 @@ end;
 
 procedure SCHelpUseDocs;
 begin
-  TSCHelpMode.OnResolve :=
+  THelpMode.OnResolve :=
     function(AControl: TControl; const AKeyword: string; AContext: Integer): string
     begin
       var LKey := AKeyword;
@@ -494,7 +494,7 @@ begin
         LKey := SCHelpAutoKey(AControl);
       end;
 
-      Result := TSCHelpDoc.TextWithSee(LKey);
+      Result := THelpDoc.TextWithSee(LKey);
     end;
 end;
 

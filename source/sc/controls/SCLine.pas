@@ -33,7 +33,7 @@ uses
 
 type
   /// <summary>선 모양.</summary>
-  TSCLineStyle = (
+  TLineStyle = (
     /// <summary>실선.</summary>
     lsSolid,
     /// <summary>점선 — 짧은 점이 촘촘히.</summary>
@@ -52,11 +52,11 @@ type
 
   /// <summary>선 하나를 긋는 장식용 컨트롤.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCLine = class(TSCGraphicControl)
+  TLine = class(TSCGraphicControl)
   private
     FColor: TColor;
     FColorToken: string;
-    FLineStyle: TSCLineStyle;
+    FLineStyle: TLineStyle;
     FLineWidth: Integer;
     FDashLength: Integer;
     FGapLength: Integer;
@@ -73,14 +73,14 @@ type
     procedure SetGapLength(const AValue: Integer);
     { 두 줄·물결이 보일 만큼 띠(가로면 높이)를 넓힌다. }
     procedure EnsureCrossSize;
-    procedure SetLineStyle(const AValue: TSCLineStyle);
+    procedure SetLineStyle(const AValue: TLineStyle);
     procedure SetLineWidth(const AValue: Integer);
     procedure SetWaveAmplitude(const AValue: Integer);
     procedure SetWaveLength(const AValue: Integer);
     function  IsColorTokenStored: Boolean;
     function  IsAlphaStored: Boolean;
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
   published
@@ -100,7 +100,7 @@ type
     /// </remarks>
     property ColorToken: string read FColorToken write SetColorToken stored IsColorTokenStored;
     /// <summary>선 모양(기본 <see cref="lsSolid"/>).</summary>
-    property LineStyle: TSCLineStyle read FLineStyle write SetLineStyle default lsSolid;
+    property LineStyle: TLineStyle read FLineStyle write SetLineStyle default lsSolid;
     /// <summary>선 굵기(96DPI 논리값, 기본 1).</summary>
     property LineWidth: Integer read FLineWidth write SetLineWidth default 1;
     /// <summary>점·파선의 <b>그리는</b> 길이(96DPI 논리값, 기본 4).</summary>
@@ -140,17 +140,17 @@ uses
 
 {$ENDREGION}
 
-function TSCLine.IsAlphaStored: Boolean;
+function TLine.IsAlphaStored: Boolean;
 begin
   Result := Abs(FAlpha - 1) > 1E-6;
 end;
 
-function TSCLine.IsColorTokenStored: Boolean;
+function TLine.IsColorTokenStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FColorToken = 'border');
 end;
 
-constructor TSCLine.Create(AOwner: TComponent);
+constructor TLine.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -173,12 +173,12 @@ begin
   Transparent := True;
 end;
 
-function TSCLine.IsHorizontal: Boolean;
+function TLine.IsHorizontal: Boolean;
 begin
   Result := Width >= Height;
 end;
 
-function TSCLine.ResolvedColor: TColor;
+function TLine.ResolvedColor: TColor;
 begin
   Result := FColor;
   if Result <> clNone then
@@ -192,7 +192,7 @@ begin
   Result := Theme(FColorToken);
 end;
 
-procedure TSCLine.SetAlpha(const AValue: Single);
+procedure TLine.SetAlpha(const AValue: Single);
 begin
   var LValue := Min(Max(AValue, 0.0), 1.0);
   if not SameValue(FAlpha, LValue) then
@@ -202,7 +202,7 @@ begin
   end;
 end;
 
-procedure TSCLine.SetColor(const AValue: TColor);
+procedure TLine.SetColor(const AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -211,7 +211,7 @@ begin
   end;
 end;
 
-procedure TSCLine.SetColorToken(const AValue: string);
+procedure TLine.SetColorToken(const AValue: string);
 begin
   var LValue := AValue;
   if LValue = '' then
@@ -226,7 +226,7 @@ begin
   end;
 end;
 
-procedure TSCLine.SetDashLength(const AValue: Integer);
+procedure TLine.SetDashLength(const AValue: Integer);
 begin
   var LValue := Max(AValue, 1);
   if FDashLength <> LValue then
@@ -236,7 +236,7 @@ begin
   end;
 end;
 
-procedure TSCLine.SetGapLength(const AValue: Integer);
+procedure TLine.SetGapLength(const AValue: Integer);
 begin
   var LValue := Max(AValue, 1);
   if FGapLength <> LValue then
@@ -246,7 +246,7 @@ begin
   end;
 end;
 
-procedure TSCLine.SetLineStyle(const AValue: TSCLineStyle);
+procedure TLine.SetLineStyle(const AValue: TLineStyle);
 begin
   if FLineStyle <> AValue then
   begin
@@ -256,7 +256,7 @@ begin
   end;
 end;
 
-procedure TSCLine.SetLineWidth(const AValue: Integer);
+procedure TLine.SetLineWidth(const AValue: Integer);
 begin
   var LValue := Max(AValue, 1);
   if FLineWidth <> LValue then
@@ -267,7 +267,7 @@ begin
   end;
 end;
 
-procedure TSCLine.SetWaveAmplitude(const AValue: Integer);
+procedure TLine.SetWaveAmplitude(const AValue: Integer);
 begin
   var LValue := Max(AValue, 1);
   if FWaveAmplitude <> LValue then
@@ -278,7 +278,7 @@ begin
   end;
 end;
 
-procedure TSCLine.SetWaveLength(const AValue: Integer);
+procedure TLine.SetWaveLength(const AValue: Integer);
 begin
   var LValue := Max(AValue, 2);
   if FWaveLength <> LValue then
@@ -288,7 +288,7 @@ begin
   end;
 end;
 
-procedure TSCLine.EnsureCrossSize;
+procedure TLine.EnsureCrossSize;
 begin
   { 주의: 두 줄·물결은 띠가 그만큼 두꺼워야 보인다 — 기본 높이(2)에서는 두 줄이 둘 다 띠 밖(-1·3)에 그어져 선이 통째로
     사라졌다. 고를 때 띠가 모자라면 넓힌다(읽는 중에는 저장된 크기를 따른다). }
@@ -320,7 +320,7 @@ begin
   end;
 end;
 
-procedure TSCLine.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TLine.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var LCol := ResolvedColor;
   var LW := MulDiv(FLineWidth, CurrentPPI, 96);

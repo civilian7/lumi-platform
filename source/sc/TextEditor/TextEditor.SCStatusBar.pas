@@ -125,7 +125,7 @@ type
   end;
 
   /// <summary>칸 하나를 직접 그리고 싶을 때.</summary>
-  TSCDrawPanelEvent = procedure(ASender: TSCEditorStatusBar; APanel: TSCEditorStatusPanel; AD2D: TSCD2DCanvas;
+  TSCDrawPanelEvent = procedure(ASender: TSCEditorStatusBar; APanel: TSCEditorStatusPanel; AD2D: TD2DCanvas;
     const ARect: TRect; var ADefaultDraw: Boolean) of object;
   /// <summary>칸에 보일 글자를 바꾸고 싶을 때.</summary>
   TSCGetPanelTextEvent = procedure(ASender: TSCEditorStatusBar; APanel: TSCEditorStatusPanel;
@@ -153,7 +153,7 @@ type
     FLineEnding: string;
     { 주의: 재기 전용 캔버스 — 그리기 밖(클릭·UIA·힌트)에서도 칸 폭을 같은 글꼴로 재야 한다.
       재기와 그리기가 다른 것을 쓰면 칸이 글자와 어긋난다. BeginDraw 하지 않는다. }
-    FMeasureCanvas: TSCD2DCanvas;
+    FMeasureCanvas: TD2DCanvas;
     FOrigOnCaretChanged: TTextEditorCaretChangedEvent;
     FOrigOnChange: TNotifyEvent;
     FOrigOnCommandProcessed: TTextEditorProcessCommandEvent;
@@ -224,7 +224,7 @@ type
     /// </remarks>
     procedure DefineProperties(AFiler: TFiler); override;
     procedure CreateParams(var AParams: TCreateParams); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseMove(AShift: TShiftState; X, Y: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; X, Y: Integer); override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
@@ -428,7 +428,7 @@ begin
   ShowHint := True;
   FSeparatorColor := clNone;
 
-  FMeasureCanvas := TSCD2DCanvas.Create;
+  FMeasureCanvas := TD2DCanvas.Create;
 
   FPanels := TSCEditorStatusPanels.Create(Self, TSCEditorStatusPanel);
   AddDefaultPanels(FPanels);
@@ -542,7 +542,7 @@ begin
   AParams.Style := AParams.Style or WS_CLIPCHILDREN;
 end;
 
-procedure TSCEditorStatusBar.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSCEditorStatusBar.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 색 — 스타일 시트(StyleClass) > 프로퍼티 > 테마 순. 다른 띠 위에 얹을 때(편집기 아래 보기 탭 줄 등)
     시트로 그 띠의 바탕·선 색을 받아 한 줄로 보이게 한다. }

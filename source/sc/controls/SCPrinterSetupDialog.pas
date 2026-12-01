@@ -20,55 +20,55 @@ uses
 
 type
   /// <summary>전체 페이지 또는 시작·끝 페이지로 지정한 구간.</summary>
-  TSCPrinterRange = (prAll, prRange);
+  TPrinterRange = (prAll, prRange);
   /// <summary>단면 또는 긴 쪽·짧은 쪽 넘김 양면 인쇄.</summary>
-  TSCPrinterDuplex = (pdSimplex, pdDuplexLong, pdDuplexShort);
+  TPrinterDuplex = (pdSimplex, pdDuplexLong, pdDuplexShort);
   /// <summary>기본 색상 설정, 컬러 또는 흑백 인쇄.</summary>
-  TSCPrinterColor = (pcDefault, pcColor, pcMono);
+  TPrinterColor = (pcDefault, pcColor, pcMono);
 
   /// <summary>사용자 확인 여부와 프린터, 용지, 방향, 매수, 페이지 범위, 양면 및 색상 설정.</summary>
-  TSCPrinterSetupResult = record
+  TPrinterSetupResult = record
     Confirmed: Boolean;
     PrinterIndex: Integer;       { -1 = 기본 프린터 }
     PrinterName: string;
     PaperSize: string;           { 'A4' / 'A3' / 'Letter' / 'Legal' / 'B5' }
     Orientation: TPrinterOrientation;  { poPortrait / poLandscape }
     Copies: Integer;
-    Range: TSCPrinterRange;
+    Range: TPrinterRange;
     PageFrom: Integer;
     PageTo: Integer;
-    Duplex: TSCPrinterDuplex;    { 단면/양면(긴쪽)/양면(짧은쪽) }
-    Color: TSCPrinterColor;      { 기본/컬러/흑백 }
+    Duplex: TPrinterDuplex;    { 단면/양면(긴쪽)/양면(짧은쪽) }
+    Color: TPrinterColor;      { 기본/컬러/흑백 }
   end;
 
   /// <summary>저장된 기본값으로 시작해 인쇄 옵션을 선택하는 모달 다이얼로그. 확인 시 기본값 갱신.</summary>
-  TSCPrinterSetupDialog = class(TSCDialog)
+  TPrinterSetupDialog = class(TDialog)
   private
-    FCmbPrinter: TSCComboBox;
-    FCmbPaper: TSCComboBox;
-    FCmbOrient: TSCComboBox;
-    FCmbDuplex: TSCComboBox;
-    FCmbColor: TSCComboBox;
+    FCmbPrinter: TComboBox;
+    FCmbPaper: TComboBox;
+    FCmbOrient: TComboBox;
+    FCmbDuplex: TComboBox;
+    FCmbColor: TComboBox;
     FEdtCopies: TSCEdit;
     FRdoAll: TSCRadioButton;
     FRdoRange: TSCRadioButton;
     FEdtFrom: TSCEdit;
     FEdtTo: TSCEdit;
-    FFooter: TSCDialogFooter;
+    FFooter: TDialogFooter;
 
-    FResult: TSCPrinterSetupResult;
+    FResult: TPrinterSetupResult;
 
     procedure BuildContent;
     procedure LoadPrinters;
     procedure LoadDefaults;
     procedure CollectResult;
-    procedure DoFooterClick(AButton: TSCDialogButton);
+    procedure DoFooterClick(AButton: TDialogButton);
   protected
     procedure InitializeNewForm; override;
     procedure CreateControls; override;
   public
     /// <summary>모달 표시. Result.Confirmed = True 면 사용자 적용.</summary>
-    class function Execute: TSCPrinterSetupResult;
+    class function Execute: TPrinterSetupResult;
   end;
 
   /// <summary>설정값을 settings.json 에서 로드/저장 (기본값 영속화).</summary>
@@ -76,10 +76,10 @@ type
   public
     /// <summary>프린터 이름, 용지, 방향, 매수, 양면 및 색상 기본값을 읽어 전체 페이지 범위로 반환.</summary>
     /// <remarks>주의: PrinterIndex는 프린터 이름으로 조회하지 않아 0으로 남는다.</remarks>
-    class function Load: TSCPrinterSetupResult; static;
+    class function Load: TPrinterSetupResult; static;
     /// <summary>프린터 이름, 용지, 방향, 매수, 양면 및 색상 설정을 기본값으로 기록.</summary>
     /// <remarks>주의: 선택한 페이지 범위는 저장하지 않는다.</remarks>
-    class procedure Save(const AResult: TSCPrinterSetupResult); static;
+    class procedure Save(const AResult: TPrinterSetupResult); static;
   end;
 
 implementation
@@ -92,12 +92,12 @@ uses
 
 { TSCPrinterDefaults }
 
-class function TSCPrinterDefaults.Load: TSCPrinterSetupResult;
+class function TSCPrinterDefaults.Load: TPrinterSetupResult;
 var
   LS: TSCSettings;
   LD, LC: Integer;
 begin
-  Result := Default(TSCPrinterSetupResult);
+  Result := Default(TPrinterSetupResult);
   LS := TSCSettings.Instance;
   Result.PrinterName := LS.GetStr('printer', 'name', '');
   Result.PaperSize := LS.GetStr('printer', 'paperSize', 'A4');
@@ -115,18 +115,18 @@ begin
   LD := LS.GetInt('printer', 'duplex', 0);
   if (LD >= 0) and (LD <= 2) then
   begin
-    Result.Duplex := TSCPrinterDuplex(LD);
+    Result.Duplex := TPrinterDuplex(LD);
   end;
 
   LC := LS.GetInt('printer', 'color', 0);
   if (LC >= 0) and (LC <= 2) then
   begin
-    Result.Color := TSCPrinterColor(LC);
+    Result.Color := TPrinterColor(LC);
   end;
 
 end;
 
-class procedure TSCPrinterDefaults.Save(const AResult: TSCPrinterSetupResult);
+class procedure TSCPrinterDefaults.Save(const AResult: TPrinterSetupResult);
 var
   LS: TSCSettings;
 begin
@@ -142,9 +142,9 @@ begin
   LS.SetInt('printer', 'color', Ord(AResult.Color));
 end;
 
-{ TSCPrinterSetupDialog }
+{ TPrinterSetupDialog }
 
-procedure TSCPrinterSetupDialog.InitializeNewForm;
+procedure TPrinterSetupDialog.InitializeNewForm;
 begin
   inherited;
 
@@ -161,7 +161,7 @@ end;
 
 { 주의: 화면은 여기서 짓는다 — <c>InitializeNewForm</c> 은 배율이 확정되기 전이다(그때 핸들이
   생기면 <c>CurrentPPI</c> 와 실제 스케일이 어긋난다). 여기서는 <c>Sc()</c> 가 정확하다. }
-procedure TSCPrinterSetupDialog.CreateControls;
+procedure TPrinterSetupDialog.CreateControls;
 begin
   inherited;
 
@@ -171,7 +171,7 @@ begin
   LoadDefaults;
 end;
 
-procedure TSCPrinterSetupDialog.BuildContent;
+procedure TPrinterSetupDialog.BuildContent;
 var
   LBody: TSCPanel;
 
@@ -199,13 +199,13 @@ begin
 
   Y := 14;
   MakeLabel(SLangDef('printer.field.printer', '프린터'), Y, CLeft);
-  FCmbPrinter := TSCComboBox.Create(LBody);
+  FCmbPrinter := TComboBox.Create(LBody);
   FCmbPrinter.Parent := LBody;
   FCmbPrinter.SetBounds(Sc(CCtrlX), Sc(Y), Sc(CCtrlW), Sc(24));
 
   Y := Y + CRowH;
   MakeLabel(SLangDef('printer.field.paper', '용지'), Y, CLeft);
-  FCmbPaper := TSCComboBox.Create(LBody);
+  FCmbPaper := TComboBox.Create(LBody);
   FCmbPaper.Parent := LBody;
   FCmbPaper.SetBounds(Sc(CCtrlX), Sc(Y), Sc(CCtrlW), Sc(24));
   FCmbPaper.AddItem('A4', 'A4');
@@ -217,7 +217,7 @@ begin
 
   Y := Y + CRowH;
   MakeLabel(SLangDef('printer.field.orientation', '방향'), Y, CLeft);
-  FCmbOrient := TSCComboBox.Create(LBody);
+  FCmbOrient := TComboBox.Create(LBody);
   FCmbOrient.Parent := LBody;
   FCmbOrient.SetBounds(Sc(CCtrlX), Sc(Y), Sc(CCtrlW), Sc(24));
   FCmbOrient.AddItem(SLangDef('printer.orient.portrait', '세로'), 'portrait');
@@ -225,7 +225,7 @@ begin
 
   Y := Y + CRowH;
   MakeLabel(SLangDef('printer.field.duplex', '양면 인쇄'), Y, CLeft);
-  FCmbDuplex := TSCComboBox.Create(LBody);
+  FCmbDuplex := TComboBox.Create(LBody);
   FCmbDuplex.Parent := LBody;
   FCmbDuplex.SetBounds(Sc(CCtrlX), Sc(Y), Sc(CCtrlW), Sc(24));
   FCmbDuplex.AddItem(SLangDef('printer.duplex.simplex', '단면'), 'simplex');
@@ -234,7 +234,7 @@ begin
 
   Y := Y + CRowH;
   MakeLabel(SLangDef('printer.field.color', '색상'), Y, CLeft);
-  FCmbColor := TSCComboBox.Create(LBody);
+  FCmbColor := TComboBox.Create(LBody);
   FCmbColor.Parent := LBody;
   FCmbColor.SetBounds(Sc(CCtrlX), Sc(Y), Sc(CCtrlW), Sc(24));
   FCmbColor.AddItem(SLangDef('printer.color.default', '기본'), 'default');
@@ -275,11 +275,11 @@ begin
   FEdtTo.Text := '1';
 
   { 푸터 }
-  FFooter := TSCDialogFooter.Create(Self, [dbOK, dbCancel]);
+  FFooter := TDialogFooter.Create(Self, [dbOK, dbCancel]);
   FFooter.OnClick := DoFooterClick;
 end;
 
-procedure TSCPrinterSetupDialog.LoadPrinters;
+procedure TPrinterSetupDialog.LoadPrinters;
 begin
   FCmbPrinter.ClearItems;
 
@@ -318,9 +318,9 @@ begin
   end;
 end;
 
-procedure TSCPrinterSetupDialog.LoadDefaults;
+procedure TPrinterSetupDialog.LoadDefaults;
 var
-  LDef: TSCPrinterSetupResult;
+  LDef: TPrinterSetupResult;
   I: Integer;
 begin
   LDef := TSCPrinterDefaults.Load;
@@ -354,9 +354,9 @@ begin
   FEdtCopies.Text := IntToStr(LDef.Copies);
 end;
 
-procedure TSCPrinterSetupDialog.CollectResult;
+procedure TPrinterSetupDialog.CollectResult;
 begin
-  FResult := Default(TSCPrinterSetupResult);
+  FResult := Default(TPrinterSetupResult);
   FResult.Confirmed := True;
   if FCmbPrinter.ItemIndex >= 0 then
   begin
@@ -377,9 +377,9 @@ begin
     FResult.Orientation := poPortrait;
 
   if FCmbDuplex.ItemIndex >= 0 then
-    FResult.Duplex := TSCPrinterDuplex(FCmbDuplex.ItemIndex);
+    FResult.Duplex := TPrinterDuplex(FCmbDuplex.ItemIndex);
   if FCmbColor.ItemIndex >= 0 then
-    FResult.Color := TSCPrinterColor(FCmbColor.ItemIndex);
+    FResult.Color := TPrinterColor(FCmbColor.ItemIndex);
 
   FResult.Copies := StrToIntDef(FEdtCopies.Text, 1);
   if FResult.Copies < 1 then
@@ -397,7 +397,7 @@ begin
     FResult.Range := prAll;
 end;
 
-procedure TSCPrinterSetupDialog.DoFooterClick(AButton: TSCDialogButton);
+procedure TPrinterSetupDialog.DoFooterClick(AButton: TDialogButton);
 begin
   case AButton of
     dbOK:
@@ -412,12 +412,12 @@ begin
 end;
 
 
-class function TSCPrinterSetupDialog.Execute: TSCPrinterSetupResult;
+class function TPrinterSetupDialog.Execute: TPrinterSetupResult;
 var
-  LDlg: TSCPrinterSetupDialog;
+  LDlg: TPrinterSetupDialog;
 begin
-  Result := Default(TSCPrinterSetupResult);
-  LDlg := TSCPrinterSetupDialog.CreateNew(Application);
+  Result := Default(TPrinterSetupResult);
+  LDlg := TPrinterSetupDialog.CreateNew(Application);
   try
     LDlg.ApplyFormTheme;
     if LDlg.ShowModal = mrOk then

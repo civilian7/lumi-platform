@@ -1,6 +1,6 @@
 ﻿/// <summary>
-///   TSCScheduler — 일정을 얹어 보는 대형 캘린더(월 뷰 · 주 뷰 · 일 뷰).
-///   <see cref="SCMonthCalendar.TSCMonthCalendar"/> 는 날짜를 <b>고르는</b> 컨트롤이고,
+///   TScheduler — 일정을 얹어 보는 대형 캘린더(월 뷰 · 주 뷰 · 일 뷰).
+///   <see cref="SCMonthCalendar.TMonthCalendar"/> 는 날짜를 <b>고르는</b> 컨트롤이고,
 ///   이쪽은 기간 안의 일정을 <b>펼쳐 보는</b> 컨트롤입니다.
 /// </summary>
 unit SCScheduler;
@@ -33,7 +33,7 @@ type
   ///   주의: <c>svDay</c> 는 기존 <c>.dfm</c> 의 <c>View = svWeek</c> 값이 밀리지 않도록
   ///   반드시 맨 뒤에 추가한다(열거형 순서 = 스트리밍 저장값).
   /// </remarks>
-  TSCSchedulerView = (
+  TSchedulerView = (
     /// <summary>한 달 — 날짜 칸마다 그날의 일정을 줄줄이 놓는다.</summary>
     svMonth,
     /// <summary>한 주 — 세로 시간축에 일정을 시간대로 놓고, 겹치면 나란히 나눈다.</summary>
@@ -45,12 +45,12 @@ type
   );
 
   /// <summary>일정이 되풀이되는 주기.</summary>
-  TSCRecurrenceFreq = (
+  TRecurrenceFreq = (
     /// <summary>되풀이하지 않는다(기본).</summary>
     rfNone,
     /// <summary>며칠마다.</summary>
     rfDaily,
-    /// <summary>몇 주마다. <see cref="TSCRecurrence.ByWeekDays"/> 로 요일을 고를 수 있다.</summary>
+    /// <summary>몇 주마다. <see cref="TRecurrence.ByWeekDays"/> 로 요일을 고를 수 있다.</summary>
     rfWeekly,
     /// <summary>몇 달마다 — <b>같은 날짜</b>에.</summary>
     rfMonthly,
@@ -59,7 +59,7 @@ type
   );
 
   /// <summary>요일 하나.</summary>
-  TSCWeekDay = (
+  TWeekDay = (
     wdSunday,
     wdMonday,
     wdTuesday,
@@ -69,34 +69,34 @@ type
     wdSaturday
   );
 
-  /// <summary><see cref="TSCWeekDay"/> 의 집합.</summary>
-  TSCWeekDays = set of TSCWeekDay;
+  /// <summary><see cref="TWeekDay"/> 의 집합.</summary>
+  TWeekDays = set of TWeekDay;
 
   /// <summary>
-  ///   일정의 되풀이 규칙. <see cref="TSCSchedulerEvent.Recurrence"/> 로 붙인다.
+  ///   일정의 되풀이 규칙. <see cref="TSchedulerEvent.Recurrence"/> 로 붙인다.
   /// </summary>
   /// <remarks>
   ///   주의: 되풀이는 <b>원본 일정 하나</b>로 표현된다 — 화면에 여러 번 나오더라도 목록
-  ///   (<see cref="TSCScheduler.Events"/>)에는 하나뿐이다. 화면에 그려지는 각각을
+  ///   (<see cref="TScheduler.Events"/>)에는 하나뿐이다. 화면에 그려지는 각각을
   ///   <b>발생(occurrence)</b> 이라 하고, 그것은 그릴 때마다 만들어지는 임시 객체다.
   ///   <para>주의: <b>발생 하나만 따로 고치거나 지우는 것(예외 처리)은 아직 지원하지 않는다.</b>
   ///   그래서 발생은 끌어서 옮길 수도 없다 — 옮기면 원본이 통째로 움직여야 하는데, 사용자가
   ///   기대하는 것은 대개 "이번 것만"이기 때문이다. 필요하면 원본을 고치거나 되풀이를 끄고
   ///   개별 일정으로 나눈다.</para>
   /// </remarks>
-  TSCRecurrence = class(TPersistent)
+  TRecurrence = class(TPersistent)
   strict private
-    FByWeekDays: TSCWeekDays;
+    FByWeekDays: TWeekDays;
     FCount: Integer;
-    FFreq: TSCRecurrenceFreq;
+    FFreq: TRecurrenceFreq;
     FInterval: Integer;
     FUntil: TDate;
 
     FOnChange: TNotifyEvent;
     procedure Changed;
-    procedure SetByWeekDays(const AValue: TSCWeekDays);
+    procedure SetByWeekDays(const AValue: TWeekDays);
     procedure SetCount(AValue: Integer);
-    procedure SetFreq(AValue: TSCRecurrenceFreq);
+    procedure SetFreq(AValue: TRecurrenceFreq);
     procedure SetInterval(AValue: Integer);
     procedure SetUntil(AValue: TDate);
   public
@@ -111,14 +111,14 @@ type
     ///   <c>rfWeekly</c> 에서 되풀이할 요일. 비워 두면 <b>원본 일정의 요일</b>을 쓴다.
     /// </summary>
     /// <remarks>다른 주기에서는 무시된다.</remarks>
-    property ByWeekDays: TSCWeekDays read FByWeekDays write SetByWeekDays default [];
+    property ByWeekDays: TWeekDays read FByWeekDays write SetByWeekDays default [];
     /// <summary>
     ///   몇 번 되풀이할지(원본 포함). <c>0</c>(기본)이면 횟수 제한이 없다.
     /// </summary>
     /// <remarks>주의: <see cref="UntilDate"/> 와 함께 지정하면 <b>먼저 걸리는 쪽</b>이 이긴다.</remarks>
     property Count: Integer read FCount write SetCount default 0;
     /// <summary>되풀이 주기. <c>rfNone</c>(기본)이면 되풀이하지 않는다.</summary>
-    property Freq: TSCRecurrenceFreq read FFreq write SetFreq default rfNone;
+    property Freq: TRecurrenceFreq read FFreq write SetFreq default rfNone;
     /// <summary>몇 주기마다 되풀이할지(2 면 격일·격주·격월). 기본 1.</summary>
     /// <remarks>1 보다 작은 값은 1 로 올린다 — 0 이면 무한 반복이 되어 버린다.</remarks>
     property Interval: Integer read FInterval write SetInterval default 1;
@@ -127,7 +127,7 @@ type
   end;
 
   /// <summary>일정을 끌 때 무엇을 바꾸는 중인지.</summary>
-  TSCSchedulerDragMode = (
+  TSchedulerDragMode = (
     /// <summary>끌고 있지 않다.</summary>
     sdmNone,
     /// <summary>일정 전체를 옮기는 중(길이는 그대로).</summary>
@@ -139,7 +139,7 @@ type
   );
 
   /// <summary>주/일 뷰의 시간축이 하루 중 어디까지를 담을지.</summary>
-  TSCSchedulerHourRange = (
+  TSchedulerHourRange = (
     /// <summary>
     ///   업무 시간만 — <c>StartHour</c> ~ <c>EndHour</c>(기본 09:00~18:00). 기본값.
     /// </summary>
@@ -150,27 +150,27 @@ type
     shrFullDay
   );
 
-  TSCScheduler = class;
+  TScheduler = class;
 
   /// <summary>
   ///   일정 하나. <c>TCollectionItem</c> 이라 <c>.dfm</c> 에 그대로 스트리밍됩니다.
   /// </summary>
-  TSCSchedulerEvent = class(TCollectionItem)
+  TSchedulerEvent = class(TCollectionItem)
   private
     FAllDay: Boolean;
     FCaption: string;
     FColor: TColor;
     FFinish: TDateTime;
-    FMaster: TSCSchedulerEvent;   // 이 객체가 <b>발생</b>이면 원본. 원본 자신이면 nil
-    FRecurrence: TSCRecurrence;
+    FMaster: TSchedulerEvent;   // 이 객체가 <b>발생</b>이면 원본. 원본 자신이면 nil
+    FRecurrence: TRecurrence;
     FResourceIndex: Integer;
     FStart: TDateTime;
     FTag: NativeInt;
 
-    function  GetMasterEvent: TSCSchedulerEvent;
+    function  GetMasterEvent: TSchedulerEvent;
     procedure RecurrenceChanged(ASender: TObject);
     procedure SetAllDay(AValue: Boolean);
-    procedure SetRecurrence(AValue: TSCRecurrence);
+    procedure SetRecurrence(AValue: TRecurrence);
     procedure SetResourceIndex(AValue: Integer);
     procedure SetCaption(const AValue: string);
     procedure SetColor(AValue: TColor);
@@ -204,7 +204,7 @@ type
     ///   <b>보관하지 마십시오</b> — 다음 다시 그리기에서 해제됩니다. 보관해야 하면
     ///   이 프로퍼티로 원본을 잡으십시오.
     /// </remarks>
-    property MasterEvent: TSCSchedulerEvent read GetMasterEvent;
+    property MasterEvent: TSchedulerEvent read GetMasterEvent;
     /// <summary>
     ///   화면에 표시되는 <b>마지막 날</b>. 끝 시각이 자정 정각이면 그 전날입니다.
     /// </summary>
@@ -239,7 +239,7 @@ type
     property Start: TDateTime read FStart write SetStart;
 
     /// <summary>
-    ///   이 일정의 주인 — <see cref="TSCScheduler.Resources"/> 의 인덱스. 기본 -1.
+    ///   이 일정의 주인 — <see cref="TScheduler.Resources"/> 의 인덱스. 기본 -1.
     /// </summary>
     /// <remarks>
     ///   <c>GroupBy = sgbResource</c> 일 때만 뜻이 있습니다. <b>-1 은 공용 일정</b>이라
@@ -251,9 +251,9 @@ type
     /// <summary>
     ///   되풀이 규칙. 기본은 <c>Freq = rfNone</c>(되풀이 없음).
     /// </summary>
-    /// <remarks>주의: 되풀이하는 일정은 화면에 여러 번 나오지만 <see cref="TSCScheduler.Events"/>
-    ///   에는 <b>하나</b>뿐이다. 자세한 사정은 <see cref="TSCRecurrence"/> 참고.</remarks>
-    property Recurrence: TSCRecurrence read FRecurrence write SetRecurrence;
+    /// <remarks>주의: 되풀이하는 일정은 화면에 여러 번 나오지만 <see cref="TScheduler.Events"/>
+    ///   에는 <b>하나</b>뿐이다. 자세한 사정은 <see cref="TRecurrence"/> 참고.</remarks>
+    property Recurrence: TRecurrence read FRecurrence write SetRecurrence;
 
     /// <summary>호스트가 쓰는 임의 값(레코드 ID 등).</summary>
     property Tag: NativeInt read FTag write FTag default 0;
@@ -263,7 +263,7 @@ type
   /// <summary>
   ///   일정의 주인 하나(사람·회의실·장비). <c>GroupBy = sgbResource</c> 일 때 열 하나가 됩니다.
   /// </summary>
-  TSCSchedulerResource = class(TCollectionItem)
+  TSchedulerResource = class(TCollectionItem)
   private
     FCaption: string;
     FColor: TColor;
@@ -288,42 +288,42 @@ type
   end;
 
   /// <summary>일정 주인 컬렉션.</summary>
-  TSCSchedulerResources = class(TSCOwnedCollection)
+  TSchedulerResources = class(TSCOwnedCollection)
   private
     FOnChanged: TNotifyEvent;
 
-    function  GetItem(AIndex: Integer): TSCSchedulerResource;
+    function  GetItem(AIndex: Integer): TSchedulerResource;
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
     /// <summary>주인을 추가합니다.</summary>
     /// <param name="ACaption">열 머리글에 쓸 이름.</param>
     /// <param name="AColor">기본색(생략하면 테마 강조색).</param>
-    function  Add(const ACaption: string; AColor: TColor = clNone): TSCSchedulerResource;
+    function  Add(const ACaption: string; AColor: TColor = clNone): TSchedulerResource;
 
     /// <summary>인덱스로 자원(사람·장비 등)에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCSchedulerResource read GetItem; default;
+    property Items[AIndex: Integer]: TSchedulerResource read GetItem; default;
     /// <summary>목록이 바뀔 때 발생합니다. 스케줄러가 화면을 다시 그리는 통로입니다.</summary>
     property OnChanged: TNotifyEvent read FOnChanged write FOnChanged;
   end;
 
   /// <summary>주/일 뷰의 열을 무엇으로 나눌지.</summary>
-  TSCSchedulerGroupBy = (
+  TSchedulerGroupBy = (
     /// <summary>날짜로 — 주 뷰는 7일, 일 뷰는 하루 한 열. 기본값.</summary>
     sgbNone,
     /// <summary>
-    ///   사람으로 — <see cref="TSCScheduler.Resources"/> 마다 한 열씩, 모두 <b>같은 날</b>을
+    ///   사람으로 — <see cref="TScheduler.Resources"/> 마다 한 열씩, 모두 <b>같은 날</b>을
     ///   보여 준다. 여러 사람의 하루를 나란히 견줄 때 쓴다(일 뷰 전용).
     /// </summary>
     sgbResource
   );
 
   /// <summary>일정 컬렉션.</summary>
-  TSCSchedulerEvents = class(TSCOwnedCollection)
+  TSchedulerEvents = class(TSCOwnedCollection)
   private
     FOnChanged: TNotifyEvent;
 
-    function  GetItem(AIndex: Integer): TSCSchedulerEvent;
+    function  GetItem(AIndex: Integer): TSchedulerEvent;
   protected
     procedure Notify(AItem: TCollectionItem; AAction: TCollectionNotification); override;
     procedure Update(AItem: TCollectionItem); override;
@@ -332,19 +332,19 @@ type
     /// <param name="ACaption">제목.</param>
     /// <param name="AStart">시작 시각.</param>
     /// <param name="AFinish">끝 시각.</param>
-    function  Add(const ACaption: string; AStart, AFinish: TDateTime): TSCSchedulerEvent; overload;
+    function  Add(const ACaption: string; AStart, AFinish: TDateTime): TSchedulerEvent; overload;
 
     /// <summary>인덱스로 일정에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCSchedulerEvent read GetItem; default;
+    property Items[AIndex: Integer]: TSchedulerEvent read GetItem; default;
     /// <summary>목록이 바뀔 때 발생합니다. 스케줄러가 화면을 다시 그리는 통로입니다.</summary>
     property OnChanged: TNotifyEvent read FOnChanged write FOnChanged;
   end;
 
   /// <summary>일정이 클릭됐을 때 발생합니다. 일정이 아닌 곳이면 <c>AEvent</c> 가 nil 입니다.</summary>
-  TSCSchedulerEventClick = procedure(ASender: TObject; AEvent: TSCSchedulerEvent) of object;
+  TSchedulerEventClick = procedure(ASender: TObject; AEvent: TSchedulerEvent) of object;
 
   /// <summary>날짜 칸이 클릭됐을 때 발생합니다.</summary>
-  TSCSchedulerDayClick = procedure(ASender: TObject; ADate: TDate) of object;
+  TSchedulerDayClick = procedure(ASender: TObject; ADate: TDate) of object;
 
   /// <summary>
   ///   일정을 얹어 보는 대형 캘린더.
@@ -355,20 +355,20 @@ type
   ///   <c>OnEventClick</c> 으로 자기 편집 화면을 여는 편이 낫습니다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCScheduler = class(TSCCustomControl, ISCAccessible, ISCNavigateTarget)
+  TScheduler = class(TSCCustomControl, ISCAccessible, ISCNavigateTarget)
   private
-    FEvents: TSCSchedulerEvents;
-    FWeekOptions: TSCCalendarWeekOptions;
+    FEvents: TSchedulerEvents;
+    FWeekOptions: TCalendarWeekOptions;
     FHotEvent: Integer;
-    FSelectedEvent: TSCSchedulerEvent;
+    FSelectedEvent: TSchedulerEvent;
     FShowHeader: Boolean;
     FShowLunar: Boolean;
     FStartHour: Integer;
     FEndHour: Integer;
-    FHourRange: TSCSchedulerHourRange;
-    FGroupBy: TSCSchedulerGroupBy;
-    FResources: TSCSchedulerResources;
-    FView: TSCSchedulerView;
+    FHourRange: TSchedulerHourRange;
+    FGroupBy: TSchedulerGroupBy;
+    FResources: TSchedulerResources;
+    FView: TSchedulerView;
     FViewDate: TDate;
     { 기준 날짜를 누가 대입했는가 — 아니면 생성자가 넣은 「오늘」이라 .dfm 에 쓰지 않는다. }
     FViewDateAssigned: Boolean;
@@ -376,17 +376,17 @@ type
     { 화면에 그린 일정의 사각형 — 렌더에서 채우고 히트테스트가 읽는다.
       주의: 한 곳에서만 계산해야 그림과 클릭 위치가 어긋나지 않는다. }
     FHitRects: TList<TRect>;
-    FHitEvents: TList<TSCSchedulerEvent>;
+    FHitEvents: TList<TSchedulerEvent>;
 
     { 되풀이 일정을 그 날짜로 옮겨 담은 <b>임시 발생</b> 객체들.
       주의: 렌더러를 고치지 않으려고 이 방법을 쓴다 — 발생은 시작·끝만 옮겨진 보통 일정이라
       기존 그리기·배치·겹침 계산이 그대로 맞는다. 다시 그릴 때마다 비우고 새로 만든다. }
-    FOccurrences: TObjectList<TSCSchedulerEvent>;
+    FOccurrences: TObjectList<TSchedulerEvent>;
 
     { 드래그 이동·크기 조절 상태. FDragEvent 는 비소유 참조다. }
     FAllowEventDrag: Boolean;
-    FDragEvent: TSCSchedulerEvent;
-    FDragMode: TSCSchedulerDragMode;
+    FDragEvent: TSchedulerEvent;
+    FDragMode: TSchedulerDragMode;
     FDragLastX: Integer;
     FDragLastY: Integer;
     { 끌기 <b>전</b>의 값 — Esc 로 되돌리고, 실제로 바뀌었는지 판정하는 데 쓴다. }
@@ -395,14 +395,14 @@ type
     { UIA 값 변경 통지의 직전 값 — 같은 값을 되풀이해 보내지 않기 위한 기준선. }
     FUIAValueLast: string;
 
-    FOnDayClick: TSCSchedulerDayClick;
-    FOnEventClick: TSCSchedulerEventClick;
-    FOnEventChanged: TSCSchedulerEventClick;
+    FOnDayClick: TSchedulerDayClick;
+    FOnEventClick: TSchedulerEventClick;
+    FOnEventChanged: TSchedulerEventClick;
     FOnViewDateChanged: TNotifyEvent;
 
     function  DayColumns: Integer;
     function  DayHeaderHeight: Integer;
-    function  EventAt(AX, AY: Integer): TSCSchedulerEvent;
+    function  EventAt(AX, AY: Integer): TSchedulerEvent;
     /// <summary>주/일 뷰에서 한 시간이 차지하는 세로 픽셀. 월 뷰이거나 계산 불가면 0.</summary>
     /// <remarks>주의: <see cref="PaintTimeGrid"/> 의 <c>LHourH</c> 와 <b>같은 식</b>이어야 한다 —
     ///   다르면 끌어 옮긴 거리와 그려지는 자리가 어긋난다.</remarks>
@@ -413,30 +413,30 @@ type
     /// <param name="ARect">일정 사각형.</param>
     /// <param name="AY">현재 Y(주/일 뷰는 세로가 시간축이다).</param>
     /// <returns>끌기 종류.</returns>
-    function  DragModeAt(const ARect: TRect; AY: Integer): TSCSchedulerDragMode;
+    function  DragModeAt(const ARect: TRect; AY: Integer): TSchedulerDragMode;
     /// <summary>끌기를 끝내고 바뀐 것이 있으면 <see cref="OnEventChanged"/> 를 낸다.</summary>
     procedure FinishEventDrag;
-    function  EventColorOf(AEvent: TSCSchedulerEvent): TColor;
+    function  EventColorOf(AEvent: TSchedulerEvent): TColor;
     /// <summary>힌트 문구 — 첫 줄에 시간, 둘째 줄에 내용.</summary>
-    function  EventHintText(AEvent: TSCSchedulerEvent): string;
+    function  EventHintText(AEvent: TSchedulerEvent): string;
     /// <summary>
     ///   일정 상자 안에 글자 대신 아이콘 하나만 그린다. 칸이 좁아 글자를 넣으면 한 글자씩
     ///   세로로 흘러 읽을 수 없을 때 쓴다 — 내용은 힌트가 대신한다.
     /// </summary>
     /// <returns>아이콘으로 대신했으면 True(호출부는 글자를 그리지 않는다).</returns>
     function  DrawNarrowEvent(const ARect: TRect; AColor: TColor): Boolean;
-    function  EventsOn(ADate: TDate; AAllDayOnly, ATimedOnly: Boolean): TArray<TSCSchedulerEvent>;
+    function  EventsOn(ADate: TDate; AAllDayOnly, ATimedOnly: Boolean): TArray<TSchedulerEvent>;
     function  GridRect: TRect;
     function  HeaderHeight: Integer;
     procedure PaintMonth;
     { 주 뷰와 일 뷰가 함께 쓴다 — 시간축·전일 띠·겹침 배치는 열 수(DayColumns)만 다를 뿐
       완전히 같은 그림이라 이름을 "Week" 대신 뷰 무관한 "TimeGrid" 로 둔다. }
     procedure PaintTimeGrid;
-    procedure PushHit(const ARect: TRect; AEvent: TSCSchedulerEvent);
+    procedure PushHit(const ARect: TRect; AEvent: TSchedulerEvent);
     procedure SetEndHour(AValue: Integer);
-    procedure SetHourRange(AValue: TSCSchedulerHourRange);
-    procedure SetGroupBy(AValue: TSCSchedulerGroupBy);
-    procedure SetResources(AValue: TSCSchedulerResources);
+    procedure SetHourRange(AValue: TSchedulerHourRange);
+    procedure SetGroupBy(AValue: TSchedulerGroupBy);
+    procedure SetResources(AValue: TSchedulerResources);
     procedure ResourcesChanged(ASender: TObject);
     /// <summary>지금 사람별로 열을 나누고 있는지(일 뷰 + sgbResource + 사람이 있음).</summary>
     function  IsResourceView: Boolean;
@@ -447,23 +447,23 @@ type
     /// <summary>C 번째 열의 머리글 문구.</summary>
     function  TimeColumnCaption(AColumn: Integer): string;
     /// <summary>C 번째 열에 놓을 일정 — 사람별이면 그 사람 것과 공용(-1)만 걸러 낸다.</summary>
-    function  TimeColumnEvents(AColumn: Integer; AAllDayOnly, ATimedOnly: Boolean): TArray<TSCSchedulerEvent>;
+    function  TimeColumnEvents(AColumn: Integer; AAllDayOnly, ATimedOnly: Boolean): TArray<TSchedulerEvent>;
     /// <summary>시간축이 실제로 시작하는 시 — 24시간제면 0, 아니면 <c>StartHour</c>.</summary>
     function  EffectiveStartHour: Integer;
     /// <summary>시간축이 실제로 끝나는 시 — 24시간제면 24, 아니면 <c>EndHour</c>.</summary>
     function  EffectiveEndHour: Integer;
-    procedure SetEvents(AValue: TSCSchedulerEvents);
-    procedure SetWeekOptions(AValue: TSCCalendarWeekOptions);
+    procedure SetEvents(AValue: TSchedulerEvents);
+    procedure SetWeekOptions(AValue: TCalendarWeekOptions);
     procedure WeekOptionsChanged(ASender: TObject);
     procedure SetShowHeader(AValue: Boolean);
     procedure SetShowLunar(AValue: Boolean);
     procedure SetStartHour(AValue: Integer);
-    procedure SetView(AValue: TSCSchedulerView);
+    procedure SetView(AValue: TSchedulerView);
     procedure SetViewDate(AValue: TDate);
     function  IsViewDateStored: Boolean;
     function  VisibleStart: TDate;
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
-    procedure SetSelectedEvent(AValue: TSCSchedulerEvent);
+    procedure SetSelectedEvent(AValue: TSchedulerEvent);
   protected
     procedure DoViewDateChanged; virtual;
     /// <summary><c>Events</c> 를 <c>.dfm</c> 에 쓸지 — 비었으면 쓰지 않는다.</summary>
@@ -473,7 +473,7 @@ type
     /// <returns>쓸 것이면 True.</returns>
     function  IsResourcesStored: Boolean;
     procedure EventsChanged(ASender: TObject);
-    procedure EventRemoving(AEvent: TSCSchedulerEvent);
+    procedure EventRemoving(AEvent: TSchedulerEvent);
     /// <summary>
     ///   키보드 조작. 마우스 없이도 기간을 옮길 수 있어야 한다(접근성).
     /// </summary>
@@ -487,7 +487,7 @@ type
     function  WantKeyDlgCode: Word; override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     // ISCAccessible — 일정 하나하나를 요소로 노출한다.
     function  UIARole: TSCUIARole;
@@ -518,9 +518,9 @@ type
     /// <summary>오늘이 보이도록 이동합니다.</summary>
     procedure GoToday;
     /// <summary>이동 명령을 할 수 있는가(ISCNavigateTarget).</summary>
-    function  CanNavigate(ACommand: TSCNavigateCommand): Boolean;
+    function  CanNavigate(ACommand: TNavigateCommand): Boolean;
     /// <summary>이동 명령을 수행한다(ISCNavigateTarget).</summary>
-    procedure ExecuteNavigate(ACommand: TSCNavigateCommand);
+    procedure ExecuteNavigate(ACommand: TNavigateCommand);
 
     /// <summary>다음 기간(월 뷰=다음 달, 주 뷰=다음 주, 일 뷰=다음 날)으로 이동합니다.</summary>
     procedure NextPeriod;
@@ -534,16 +534,16 @@ type
     function  PeriodCaption: string;
 
     /// <summary>마지막으로 클릭된 일정. 없으면 nil.</summary>
-    property SelectedEvent: TSCSchedulerEvent read FSelectedEvent write SetSelectedEvent;
+    property SelectedEvent: TSchedulerEvent read FSelectedEvent write SetSelectedEvent;
   published
     /// <summary>표시할 일정 목록.</summary>
-    property Events: TSCSchedulerEvents read FEvents write SetEvents stored IsEventsStored;
+    property Events: TSchedulerEvents read FEvents write SetEvents stored IsEventsStored;
 
     /// <summary>
     ///   일정의 주인 목록(사람·회의실·장비). <c>GroupBy = sgbResource</c> 일 때 하나가
     ///   한 열이 됩니다.
     /// </summary>
-    property Resources: TSCSchedulerResources read FResources write SetResources stored IsResourcesStored;
+    property Resources: TSchedulerResources read FResources write SetResources stored IsResourcesStored;
 
     /// <summary>
     ///   일 뷰의 열을 무엇으로 나눌지 — 날짜(기본)냐 사람이냐.
@@ -556,16 +556,16 @@ type
     ///   날짜로 나눕니다.</para>
     ///   <para><c>Resources</c> 가 비어 있으면 나눌 것이 없으므로 날짜 기준 그대로입니다.</para>
     /// </remarks>
-    property GroupBy: TSCSchedulerGroupBy read FGroupBy write SetGroupBy default sgbNone;
+    property GroupBy: TSchedulerGroupBy read FGroupBy write SetGroupBy default sgbNone;
 
     /// <summary>
     ///   주 시작 요일과 주말·공휴일 색 묶음.
     /// </summary>
     /// <remarks>
-    ///   주의: <c>TSCMonthCalendar</c> 와 <b>같은 클래스</b>를 쓴다. 달력 컨트롤마다 시작 요일·주말
+    ///   주의: <c>TMonthCalendar</c> 와 <b>같은 클래스</b>를 쓴다. 달력 컨트롤마다 시작 요일·주말
     ///   색 프로퍼티를 따로 두면 한 화면에 나란히 놨을 때 설정이 갈린다.
     /// </remarks>
-    property WeekOptions: TSCCalendarWeekOptions read FWeekOptions write SetWeekOptions;
+    property WeekOptions: TCalendarWeekOptions read FWeekOptions write SetWeekOptions;
 
     /// <summary>
     ///   주/일 뷰 시간축이 담을 범위 — 업무 시간(기본)이냐 하루 24시간이냐.
@@ -575,7 +575,7 @@ type
     ///   00:00~24:00 을 그립니다. 값 자체는 지워지지 않으므로 다시 <c>shrBusiness</c> 로
     ///   되돌리면 쓰던 업무 시간이 그대로 돌아옵니다.
     /// </remarks>
-    property HourRange: TSCSchedulerHourRange read FHourRange write SetHourRange default shrBusiness;
+    property HourRange: TSchedulerHourRange read FHourRange write SetHourRange default shrBusiness;
 
     /// <summary>
     ///   업무 시간의 끝 시(0~24). <c>StartHour</c> 보다 커야 합니다. 기본 18시.
@@ -611,7 +611,7 @@ type
     /// </remarks>
     property AllowEventDrag: Boolean read FAllowEventDrag write FAllowEventDrag default True;
     /// <summary>보여 줄 기간의 종류(월/주/일).</summary>
-    property View: TSCSchedulerView read FView write SetView default svMonth;
+    property View: TSchedulerView read FView write SetView default svMonth;
 
     /// <summary>
     ///   기준 날짜. 월 뷰는 이 날짜가 든 달을, 주 뷰는 이 날짜가 든 주를, 일 뷰는 이 날짜
@@ -624,15 +624,15 @@ type
     property ViewDate: TDate read FViewDate write SetViewDate stored IsViewDateStored;
 
     /// <summary>날짜 칸을 눌렀을 때 발생합니다(일정이 아닌 빈 곳).</summary>
-    property OnDayClick: TSCSchedulerDayClick read FOnDayClick write FOnDayClick;
+    property OnDayClick: TSchedulerDayClick read FOnDayClick write FOnDayClick;
 
     /// <summary>일정을 눌렀을 때 발생합니다.</summary>
-    property OnEventClick: TSCSchedulerEventClick read FOnEventClick write FOnEventClick;
+    property OnEventClick: TSchedulerEventClick read FOnEventClick write FOnEventClick;
     /// <summary>
     ///   사용자가 일정을 끌어 <b>옮기거나 길이를 바꾼 뒤</b> 발생합니다(값이 실제로 달라졌을 때만).
     /// </summary>
     /// <remarks>코드로 <c>Start</c>/<c>Finish</c> 를 바꾼 경우에는 발생하지 않습니다.</remarks>
-    property OnEventChanged: TSCSchedulerEventClick read FOnEventChanged write FOnEventChanged;
+    property OnEventChanged: TSchedulerEventClick read FOnEventChanged write FOnEventChanged;
 
     /// <summary>보고 있는 기간이 바뀌면 발생합니다.</summary>
     property OnViewDateChanged: TNotifyEvent read FOnViewDateChanged write FOnViewDateChanged;
@@ -675,11 +675,11 @@ const
 
   DAY_NAMES: array[1..7] of string = ('일', '월', '화', '수', '목', '금', '토');
 
-{$REGION 'TSCSchedulerEvent'}
+{$REGION 'TSchedulerEvent'}
 
-{$REGION 'TSCRecurrence'}
+{$REGION 'TRecurrence'}
 
-constructor TSCRecurrence.Create;
+constructor TRecurrence.Create;
 begin
   inherited Create;
 
@@ -690,11 +690,11 @@ begin
   FByWeekDays := [];
 end;
 
-procedure TSCRecurrence.Assign(ASource: TPersistent);
+procedure TRecurrence.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCRecurrence then
+  if ASource is TRecurrence then
   begin
-    var LSrc := TSCRecurrence(ASource);
+    var LSrc := TRecurrence(ASource);
     FFreq := LSrc.FFreq;
     FInterval := LSrc.FInterval;
     FCount := LSrc.FCount;
@@ -709,7 +709,7 @@ begin
   inherited;
 end;
 
-procedure TSCRecurrence.Changed;
+procedure TRecurrence.Changed;
 begin
   if Assigned(FOnChange) then
   begin
@@ -717,7 +717,7 @@ begin
   end;
 end;
 
-procedure TSCRecurrence.SetByWeekDays(const AValue: TSCWeekDays);
+procedure TRecurrence.SetByWeekDays(const AValue: TWeekDays);
 begin
   if FByWeekDays = AValue then
   begin
@@ -728,7 +728,7 @@ begin
   Changed;
 end;
 
-procedure TSCRecurrence.SetCount(AValue: Integer);
+procedure TRecurrence.SetCount(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -744,7 +744,7 @@ begin
   Changed;
 end;
 
-procedure TSCRecurrence.SetFreq(AValue: TSCRecurrenceFreq);
+procedure TRecurrence.SetFreq(AValue: TRecurrenceFreq);
 begin
   if FFreq = AValue then
   begin
@@ -755,7 +755,7 @@ begin
   Changed;
 end;
 
-procedure TSCRecurrence.SetInterval(AValue: Integer);
+procedure TRecurrence.SetInterval(AValue: Integer);
 begin
   { 주의: 0 이나 음수를 그대로 두면 되풀이 판정이 0 으로 나누거나 무한이 된다. }
   if AValue < 1 then
@@ -772,7 +772,7 @@ begin
   Changed;
 end;
 
-procedure TSCRecurrence.SetUntil(AValue: TDate);
+procedure TRecurrence.SetUntil(AValue: TDate);
 begin
   if FUntil = AValue then
   begin
@@ -785,7 +785,7 @@ end;
 
 {$ENDREGION}
 
-constructor TSCSchedulerEvent.Create(ACollection: TCollection);
+constructor TSchedulerEvent.Create(ACollection: TCollection);
 begin
   inherited;
 
@@ -794,18 +794,18 @@ begin
   FStart := Now;
   FFinish := FStart + (1 / 24);   // 기본 1시간
 
-  FRecurrence := TSCRecurrence.Create;
+  FRecurrence := TRecurrence.Create;
   FRecurrence.OnChange := RecurrenceChanged;
 end;
 
-destructor TSCSchedulerEvent.Destroy;
+destructor TSchedulerEvent.Destroy;
 begin
   FreeAndNil(FRecurrence);
 
   inherited;
 end;
 
-function TSCSchedulerEvent.GetMasterEvent: TSCSchedulerEvent;
+function TSchedulerEvent.GetMasterEvent: TSchedulerEvent;
 begin
   if FMaster <> nil then
   begin
@@ -817,17 +817,17 @@ begin
   end;
 end;
 
-procedure TSCSchedulerEvent.RecurrenceChanged(ASender: TObject);
+procedure TSchedulerEvent.RecurrenceChanged(ASender: TObject);
 begin
   Changed(False);
 end;
 
-procedure TSCSchedulerEvent.SetRecurrence(AValue: TSCRecurrence);
+procedure TSchedulerEvent.SetRecurrence(AValue: TRecurrence);
 begin
   FRecurrence.Assign(AValue);
 end;
 
-function TSCSchedulerEvent.OccursOn(ADate: TDate; out AOffsetDays: Integer): Boolean;
+function TSchedulerEvent.OccursOn(ADate: TDate; out AOffsetDays: Integer): Boolean;
 begin
   AOffsetDays := 0;
 
@@ -890,13 +890,13 @@ begin
           var LWeeks := (LThisWeek - LFirstWeek) div 7;
 
           if (LWeeks >= 0) and (LWeeks mod LStep = 0) and
-            (TSCWeekDay(DayOfWeek(ADate) - 1) in FRecurrence.ByWeekDays) then
+            (TWeekDay(DayOfWeek(ADate) - 1) in FRecurrence.ByWeekDays) then
           begin
             { 주의: 발생 순번을 제대로 센다 — <c>Count</c> 는 "몇 <b>번</b>" 이지 "며칠" 이 아니다.
               주당 고른 요일 수 × 지난 주차 + 이번 주에서 몇 번째 요일인지. }
             var LPerWeek := 0;
             var LOrdinal := 0;
-            for var LWd := Low(TSCWeekDay) to High(TSCWeekDay) do
+            for var LWd := Low(TWeekDay) to High(TWeekDay) do
             begin
               if LWd in FRecurrence.ByWeekDays then
               begin
@@ -954,7 +954,7 @@ begin
   Result := True;
 end;
 
-procedure TSCSchedulerEvent.SetResourceIndex(AValue: Integer);
+procedure TSchedulerEvent.SetResourceIndex(AValue: Integer);
 begin
   { 음수는 전부 -1(공용)로 모은다 — -2 와 -1 이 다르게 동작할 이유가 없다. }
   if AValue < 0 then
@@ -971,7 +971,7 @@ begin
   Changed(False);
 end;
 
-function TSCSchedulerEvent.LastDay: TDate;
+function TSchedulerEvent.LastDay: TDate;
 begin
   { 끝 시각이 자정 정각이면 그날은 포함하지 않는다 — 09:00~다음날 00:00 은 하루짜리다. }
   Result := DateOf(FFinish);
@@ -981,17 +981,17 @@ begin
   end;
 end;
 
-function TSCSchedulerEvent.IsMultiDay: Boolean;
+function TSchedulerEvent.IsMultiDay: Boolean;
 begin
   Result := LastDay > DateOf(FStart);
 end;
 
-function TSCSchedulerEvent.CoversDate(ADate: TDate): Boolean;
+function TSchedulerEvent.CoversDate(ADate: TDate): Boolean;
 begin
   Result := (ADate >= DateOf(FStart)) and (ADate <= LastDay);
 end;
 
-procedure TSCSchedulerEvent.SetAllDay(AValue: Boolean);
+procedure TSchedulerEvent.SetAllDay(AValue: Boolean);
 begin
   if FAllDay <> AValue then
   begin
@@ -1000,7 +1000,7 @@ begin
   end;
 end;
 
-procedure TSCSchedulerEvent.SetCaption(const AValue: string);
+procedure TSchedulerEvent.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -1009,7 +1009,7 @@ begin
   end;
 end;
 
-procedure TSCSchedulerEvent.SetColor(AValue: TColor);
+procedure TSchedulerEvent.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -1018,7 +1018,7 @@ begin
   end;
 end;
 
-procedure TSCSchedulerEvent.SetStart(AValue: TDateTime);
+procedure TSchedulerEvent.SetStart(AValue: TDateTime);
 begin
   if FStart = AValue then
   begin
@@ -1036,7 +1036,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCSchedulerEvent.SetFinish(AValue: TDateTime);
+procedure TSchedulerEvent.SetFinish(AValue: TDateTime);
 begin
   if FFinish = AValue then
   begin
@@ -1056,34 +1056,34 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSchedulerEvents'}
+{$REGION 'TSchedulerEvents'}
 
-function TSCSchedulerEvents.GetItem(AIndex: Integer): TSCSchedulerEvent;
+function TSchedulerEvents.GetItem(AIndex: Integer): TSchedulerEvent;
 begin
-  Result := TSCSchedulerEvent(inherited Items[AIndex]);
+  Result := TSchedulerEvent(inherited Items[AIndex]);
 end;
 
-function TSCSchedulerEvents.Add(const ACaption: string; AStart, AFinish: TDateTime): TSCSchedulerEvent;
+function TSchedulerEvents.Add(const ACaption: string; AStart, AFinish: TDateTime): TSchedulerEvent;
 begin
-  Result := TSCSchedulerEvent(inherited Add);
+  Result := TSchedulerEvent(inherited Add);
   Result.Caption := ACaption;
   Result.Start := AStart;
   Result.Finish := AFinish;
 end;
 
-procedure TSCSchedulerEvents.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
+procedure TSchedulerEvents.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
 begin
   { 주의: 스케줄러는 일정을 가리키는 포인터를 셋 든다(마우스 판정 목록·선택·끌기). 일정이 지워질 때 끊지 않으면
     다음 그리기 전에 온 마우스 메시지가 해제된 일정을 읽고, 끄는 중이면 거기에 쓴다. }
-  if (AAction in [cnDeleting, cnExtracting]) and (Owner is TSCScheduler) then
+  if (AAction in [cnDeleting, cnExtracting]) and (Owner is TScheduler) then
   begin
-    TSCScheduler(Owner).EventRemoving(TSCSchedulerEvent(AItem));
+    TScheduler(Owner).EventRemoving(TSchedulerEvent(AItem));
   end;
 
   inherited;
 end;
 
-procedure TSCSchedulerEvents.Update(AItem: TCollectionItem);
+procedure TSchedulerEvents.Update(AItem: TCollectionItem);
 begin
   inherited;
 
@@ -1095,16 +1095,16 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSchedulerResource'}
+{$REGION 'TSchedulerResource'}
 
-constructor TSCSchedulerResource.Create(ACollection: TCollection);
+constructor TSchedulerResource.Create(ACollection: TCollection);
 begin
   inherited;
 
   FColor := clNone;
 end;
 
-procedure TSCSchedulerResource.SetCaption(const AValue: string);
+procedure TSchedulerResource.SetCaption(const AValue: string);
 begin
   if FCaption = AValue then
   begin
@@ -1115,7 +1115,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCSchedulerResource.SetColor(AValue: TColor);
+procedure TSchedulerResource.SetColor(AValue: TColor);
 begin
   if FColor = AValue then
   begin
@@ -1128,21 +1128,21 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSchedulerResources'}
+{$REGION 'TSchedulerResources'}
 
-function TSCSchedulerResources.GetItem(AIndex: Integer): TSCSchedulerResource;
+function TSchedulerResources.GetItem(AIndex: Integer): TSchedulerResource;
 begin
-  Result := TSCSchedulerResource(inherited Items[AIndex]);
+  Result := TSchedulerResource(inherited Items[AIndex]);
 end;
 
-function TSCSchedulerResources.Add(const ACaption: string; AColor: TColor): TSCSchedulerResource;
+function TSchedulerResources.Add(const ACaption: string; AColor: TColor): TSchedulerResource;
 begin
-  Result := TSCSchedulerResource(inherited Add);
+  Result := TSchedulerResource(inherited Add);
   Result.Caption := ACaption;
   Result.Color := AColor;
 end;
 
-procedure TSCSchedulerResources.Update(AItem: TCollectionItem);
+procedure TSchedulerResources.Update(AItem: TCollectionItem);
 begin
   inherited;
 
@@ -1154,9 +1154,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCScheduler'}
+{$REGION 'TScheduler'}
 
-constructor TSCScheduler.Create(AOwner: TComponent);
+constructor TScheduler.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1165,16 +1165,16 @@ begin
 
   ControlStyle := ControlStyle + [csOpaque];
 
-  FEvents := TSCSchedulerEvents.Create(Self, TSCSchedulerEvent);
+  FEvents := TSchedulerEvents.Create(Self, TSchedulerEvent);
   FEvents.OnChanged := EventsChanged;
-  FResources := TSCSchedulerResources.Create(Self, TSCSchedulerResource);
+  FResources := TSchedulerResources.Create(Self, TSchedulerResource);
   FResources.OnChanged := ResourcesChanged;
   FGroupBy := sgbNone;
   FHitRects := TList<TRect>.Create;
-  FHitEvents := TList<TSCSchedulerEvent>.Create;
-  FOccurrences := TObjectList<TSCSchedulerEvent>.Create(True);
+  FHitEvents := TList<TSchedulerEvent>.Create;
+  FOccurrences := TObjectList<TSchedulerEvent>.Create(True);
 
-  FWeekOptions := TSCCalendarWeekOptions.Create(Self);
+  FWeekOptions := TCalendarWeekOptions.Create(Self);
   FWeekOptions.OnChanged := WeekOptionsChanged;
   FHotEvent := -1;
 
@@ -1195,7 +1195,7 @@ begin
   Height := 420;
 end;
 
-destructor TSCScheduler.Destroy;
+destructor TScheduler.Destroy;
 begin
   { 주의: 알림을 먼저 끊는다 — 해제 중 Update 가 돌면 이미 사라진 필드를 만진다. }
   FEvents.OnChanged := nil;
@@ -1211,7 +1211,7 @@ begin
   inherited;
 end;
 
-procedure TSCScheduler.SetSelectedEvent(AValue: TSCSchedulerEvent);
+procedure TScheduler.SetSelectedEvent(AValue: TSchedulerEvent);
 begin
   { 코드로 고른 것은 이벤트를 내지 않는다 — 데이터셋의 현재 레코드를 따라 강조만 옮기는 쪽이 쓴다. }
   if FSelectedEvent <> AValue then
@@ -1221,18 +1221,18 @@ begin
   end;
 end;
 
-procedure TSCScheduler.SetEvents(AValue: TSCSchedulerEvents);
+procedure TScheduler.SetEvents(AValue: TSchedulerEvents);
 begin
   { 주의: 컬렉션은 참조를 갈아끼우지 않고 Assign 한다(세터 없는 컬렉션은 DFM 읽기에서 실패한다). }
   FEvents.Assign(AValue);
 end;
 
-procedure TSCScheduler.EventsChanged(ASender: TObject);
+procedure TScheduler.EventsChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCScheduler.EventRemoving(AEvent: TSCSchedulerEvent);
+procedure TScheduler.EventRemoving(AEvent: TSchedulerEvent);
 begin
   if FSelectedEvent = AEvent then
   begin
@@ -1256,7 +1256,7 @@ begin
   end;
 end;
 
-procedure TSCScheduler.SetView(AValue: TSCSchedulerView);
+procedure TScheduler.SetView(AValue: TSchedulerView);
 begin
   if FView = AValue then
   begin
@@ -1272,7 +1272,7 @@ begin
   FUIAValueLast := LUIANew;
 end;
 
-procedure TSCScheduler.SetViewDate(AValue: TDate);
+procedure TScheduler.SetViewDate(AValue: TDate);
 begin
   FViewDateAssigned := True;
 
@@ -1289,22 +1289,22 @@ begin
   DoViewDateChanged;
 end;
 
-function TSCScheduler.IsViewDateStored: Boolean;
+function TScheduler.IsViewDateStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, not FViewDateAssigned);
 end;
 
-function TSCScheduler.IsEventsStored: Boolean;
+function TScheduler.IsEventsStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FEvents.Count = 0);
 end;
 
-function TSCScheduler.IsResourcesStored: Boolean;
+function TScheduler.IsResourcesStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FResources.Count = 0);
 end;
 
-procedure TSCScheduler.SetShowLunar(AValue: Boolean);
+procedure TScheduler.SetShowLunar(AValue: Boolean);
 begin
   if FShowLunar <> AValue then
   begin
@@ -1313,7 +1313,7 @@ begin
   end;
 end;
 
-procedure TSCScheduler.SetShowHeader(AValue: Boolean);
+procedure TScheduler.SetShowHeader(AValue: Boolean);
 begin
   if FShowHeader <> AValue then
   begin
@@ -1322,18 +1322,18 @@ begin
   end;
 end;
 
-procedure TSCScheduler.SetWeekOptions(AValue: TSCCalendarWeekOptions);
+procedure TScheduler.SetWeekOptions(AValue: TCalendarWeekOptions);
 begin
   { 주의: 참조를 갈아끼우지 않고 Assign — 세터 없는 서브객체는 DFM 스트리밍에서 실패한다. }
   FWeekOptions.Assign(AValue);
 end;
 
-procedure TSCScheduler.WeekOptionsChanged(ASender: TObject);
+procedure TScheduler.WeekOptionsChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCScheduler.SetStartHour(AValue: Integer);
+procedure TScheduler.SetStartHour(AValue: Integer);
 begin
   AValue := EnsureRange(AValue, 0, 23);
   if FStartHour = AValue then
@@ -1352,7 +1352,7 @@ begin
   Invalidate;
 end;
 
-function TSCScheduler.EffectiveStartHour: Integer;
+function TScheduler.EffectiveStartHour: Integer;
 begin
   if FHourRange = shrFullDay then
   begin
@@ -1364,7 +1364,7 @@ begin
   end;
 end;
 
-function TSCScheduler.EffectiveEndHour: Integer;
+function TScheduler.EffectiveEndHour: Integer;
 begin
   if FHourRange = shrFullDay then
   begin
@@ -1376,13 +1376,13 @@ begin
   end;
 end;
 
-function TSCScheduler.IsResourceView: Boolean;
+function TScheduler.IsResourceView: Boolean;
 begin
   { 주의: 일 뷰에서만. 주 뷰까지 사람으로 나누면 열이 사람 수 × 7 이 되어 아무것도 안 읽힌다. }
   Result := (FGroupBy = sgbResource) and (FView = svDay) and (FResources.Count > 0);
 end;
 
-function TSCScheduler.TimeColumnCount: Integer;
+function TScheduler.TimeColumnCount: Integer;
 begin
   if IsResourceView then
   begin
@@ -1394,7 +1394,7 @@ begin
   end;
 end;
 
-function TSCScheduler.TimeColumnDate(AColumn: Integer): TDate;
+function TScheduler.TimeColumnDate(AColumn: Integer): TDate;
 begin
   if IsResourceView then
   begin
@@ -1407,7 +1407,7 @@ begin
   end;
 end;
 
-function TSCScheduler.TimeColumnCaption(AColumn: Integer): string;
+function TScheduler.TimeColumnCaption(AColumn: Integer): string;
 begin
   if IsResourceView then
   begin
@@ -1419,7 +1419,7 @@ begin
   Result := Format('%s %d', [DAY_NAMES[DayOfWeek(LDate)], DayOf(LDate)]);
 end;
 
-function TSCScheduler.TimeColumnEvents(AColumn: Integer; AAllDayOnly, ATimedOnly: Boolean): TArray<TSCSchedulerEvent>;
+function TScheduler.TimeColumnEvents(AColumn: Integer; AAllDayOnly, ATimedOnly: Boolean): TArray<TSchedulerEvent>;
 begin
   Result := EventsOn(TimeColumnDate(AColumn), AAllDayOnly, ATimedOnly);
 
@@ -1430,7 +1430,7 @@ begin
 
   { 그 사람 것 + 공용(-1). 주의: 공용을 모든 열에 함께 놓는 것은 의도다 — 전사 행사·휴일은
     누구의 하루에도 걸려 있어야 "그 시간에 비어 있다"고 잘못 읽히지 않는다. }
-  var LKept: TArray<TSCSchedulerEvent> := nil;
+  var LKept: TArray<TSchedulerEvent> := nil;
   for var I := 0 to High(Result) do
   begin
     var LOwner := Result[I].ResourceIndex;
@@ -1445,7 +1445,7 @@ begin
   Result := LKept;
 end;
 
-procedure TSCScheduler.SetGroupBy(AValue: TSCSchedulerGroupBy);
+procedure TScheduler.SetGroupBy(AValue: TSchedulerGroupBy);
 begin
   if FGroupBy = AValue then
   begin
@@ -1456,17 +1456,17 @@ begin
   Invalidate;
 end;
 
-procedure TSCScheduler.SetResources(AValue: TSCSchedulerResources);
+procedure TScheduler.SetResources(AValue: TSchedulerResources);
 begin
   FResources.Assign(AValue);
 end;
 
-procedure TSCScheduler.ResourcesChanged(ASender: TObject);
+procedure TScheduler.ResourcesChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCScheduler.SetHourRange(AValue: TSCSchedulerHourRange);
+procedure TScheduler.SetHourRange(AValue: TSchedulerHourRange);
 begin
   if FHourRange = AValue then
   begin
@@ -1478,7 +1478,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCScheduler.SetEndHour(AValue: Integer);
+procedure TScheduler.SetEndHour(AValue: Integer);
 begin
   AValue := EnsureRange(AValue, 1, 24);
   if FEndHour = AValue then
@@ -1496,7 +1496,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCScheduler.DoViewDateChanged;
+procedure TScheduler.DoViewDateChanged;
 begin
   if Assigned(FOnViewDateChanged) then
   begin
@@ -1504,12 +1504,12 @@ begin
   end;
 end;
 
-procedure TSCScheduler.GoToday;
+procedure TScheduler.GoToday;
 begin
   ViewDate := Date;
 end;
 
-procedure TSCScheduler.NextPeriod;
+procedure TScheduler.NextPeriod;
 begin
   case FView of
     svMonth:
@@ -1534,7 +1534,7 @@ begin
   end;
 end;
 
-procedure TSCScheduler.PrevPeriod;
+procedure TScheduler.PrevPeriod;
 begin
   case FView of
     svMonth:
@@ -1558,7 +1558,7 @@ begin
   end;
 end;
 
-function TSCScheduler.PeriodCaption: string;
+function TScheduler.PeriodCaption: string;
 begin
   case FView of
     svMonth:
@@ -1594,7 +1594,7 @@ begin
 end;
 
 { 화면 왼쪽 위 칸이 가리키는 날짜. 월 뷰는 그 달 1일이 속한 주의 첫 요일이다. }
-function TSCScheduler.VisibleStart: TDate;
+function TScheduler.VisibleStart: TDate;
 begin
   if FView = svDay then
   begin
@@ -1618,7 +1618,7 @@ begin
   Result := IncDay(LAnchor, -LBack);
 end;
 
-function TSCScheduler.DayColumns: Integer;
+function TScheduler.DayColumns: Integer;
 begin
   { 월/주 뷰는 7열(요일 수), 일 뷰는 1열 — PaintTimeGrid 는 이 값 하나로 주/일을 겸한다. }
   case FView of
@@ -1643,7 +1643,7 @@ begin
   end;
 end;
 
-function TSCScheduler.HeaderHeight: Integer;
+function TScheduler.HeaderHeight: Integer;
 begin
   if FShowHeader then
   begin
@@ -1655,17 +1655,17 @@ begin
   end;
 end;
 
-function TSCScheduler.DayHeaderHeight: Integer;
+function TScheduler.DayHeaderHeight: Integer;
 begin
   Result := MulDiv(SCH_DAYHEAD_H, CurrentPPI, 96);
 end;
 
-function TSCScheduler.GridRect: TRect;
+function TScheduler.GridRect: TRect;
 begin
   Result := Rect(0, HeaderHeight + DayHeaderHeight, ClientWidth, ClientHeight);
 end;
 
-function TSCScheduler.EventColorOf(AEvent: TSCSchedulerEvent): TColor;
+function TScheduler.EventColorOf(AEvent: TSchedulerEvent): TColor;
 begin
   Result := AEvent.Color;
   if Result = clNone then
@@ -1675,7 +1675,7 @@ begin
   end;
 end;
 
-function TSCScheduler.DrawNarrowEvent(const ARect: TRect; AColor: TColor): Boolean;
+function TScheduler.DrawNarrowEvent(const ARect: TRect; AColor: TColor): Boolean;
 begin
   { 주의: 기준은 "시각 한 덩이(00:00)가 들어가는가" — 그보다 좁으면 무엇을 넣어도 토막난다.
     재는 폰트를 그리는 폰트와 맞춰야 판정과 화면이 어긋나지 않는다. }
@@ -1720,7 +1720,7 @@ begin
   LIcon.Draw(D2D, LX, LY, LSize, AColor);
 end;
 
-function TSCScheduler.EventHintText(AEvent: TSCSchedulerEvent): string;
+function TScheduler.EventHintText(AEvent: TSchedulerEvent): string;
 begin
   if AEvent.AllDay then
   begin
@@ -1741,11 +1741,11 @@ begin
 end;
 
 { 하루에 걸린 일정을 시작 시각 순으로. AAllDayOnly/ATimedOnly 로 종류를 골라 받는다. }
-function TSCScheduler.EventsOn(ADate: TDate; AAllDayOnly, ATimedOnly: Boolean): TArray<TSCSchedulerEvent>;
+function TScheduler.EventsOn(ADate: TDate; AAllDayOnly, ATimedOnly: Boolean): TArray<TSchedulerEvent>;
 var
-  LList: TList<TSCSchedulerEvent>;
+  LList: TList<TSchedulerEvent>;
 begin
-  LList := TList<TSCSchedulerEvent>.Create;
+  LList := TList<TSchedulerEvent>.Create;
   try
     for var I := 0 to FEvents.Count - 1 do
     begin
@@ -1777,7 +1777,7 @@ begin
 
       { 주의: 되풀이의 두 번째 이후 — 시작·끝을 그 날짜로 옮긴 <b>임시 발생</b>을 만들어 넘긴다.
         렌더러는 이것을 보통 일정으로 보고 그리므로 배치·겹침 계산이 그대로 맞는다. }
-      var LOcc := TSCSchedulerEvent.Create(nil);
+      var LOcc := TSchedulerEvent.Create(nil);
       FOccurrences.Add(LOcc);
 
       LOcc.FMaster := LEvent;
@@ -1792,8 +1792,8 @@ begin
       LList.Add(LOcc);
     end;
 
-    LList.Sort(TComparer<TSCSchedulerEvent>.Construct(
-      function(const A, B: TSCSchedulerEvent): Integer
+    LList.Sort(TComparer<TSchedulerEvent>.Construct(
+      function(const A, B: TSchedulerEvent): Integer
       begin
         Result := CompareDateTime(A.Start, B.Start);
         if Result = 0 then
@@ -1809,13 +1809,13 @@ begin
   end;
 end;
 
-procedure TSCScheduler.PushHit(const ARect: TRect; AEvent: TSCSchedulerEvent);
+procedure TScheduler.PushHit(const ARect: TRect; AEvent: TSchedulerEvent);
 begin
   FHitRects.Add(ARect);
   FHitEvents.Add(AEvent);
 end;
 
-function TSCScheduler.HourPixelHeight: Integer;
+function TScheduler.HourPixelHeight: Integer;
 begin
   Result := 0;
   if FView = svMonth then
@@ -1834,7 +1834,7 @@ begin
   Result := (ClientHeight - LGrid.Top) div LHours;
 end;
 
-function TSCScheduler.DayColumnWidth: Integer;
+function TScheduler.DayColumnWidth: Integer;
 begin
   var LCols := DayColumns;
   if LCols <= 0 then
@@ -1845,7 +1845,7 @@ begin
   Result := GridRect.Width div LCols;
 end;
 
-function TSCScheduler.DragModeAt(const ARect: TRect; AY: Integer): TSCSchedulerDragMode;
+function TScheduler.DragModeAt(const ARect: TRect; AY: Integer): TSchedulerDragMode;
 const
   { 가장자리로 볼 두께(96DPI 논리 px). 너무 좁으면 잡기 어렵고, 너무 넓으면 짧은 일정이
     통째로 "가장자리"가 되어 옮길 수가 없다. }
@@ -1878,7 +1878,7 @@ begin
   Result := sdmMove;
 end;
 
-procedure TSCScheduler.FinishEventDrag;
+procedure TScheduler.FinishEventDrag;
 begin
   if FDragEvent = nil then
   begin
@@ -1898,7 +1898,7 @@ begin
   end;
 end;
 
-function TSCScheduler.EventAt(AX, AY: Integer): TSCSchedulerEvent;
+function TScheduler.EventAt(AX, AY: Integer): TSchedulerEvent;
 begin
   Result := nil;
 
@@ -1912,7 +1912,7 @@ begin
   end;
 end;
 
-procedure TSCScheduler.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TScheduler.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 히트 목록은 매 렌더마다 다시 만든다 — 남겨 두면 지난 화면의 좌표로 클릭이 잡힌다. }
   FHitRects.Clear;
@@ -1966,7 +1966,7 @@ begin
   D2D.DrawRect(ClientRect, LOuterBorder, 0.6);
 end;
 
-procedure TSCScheduler.PaintMonth;
+procedure TScheduler.PaintMonth;
 begin
   var LGrid := GridRect;
   var LCols := DayColumns;
@@ -2051,7 +2051,7 @@ begin
     var LWeekEnd := IncDay(LWeekStart, LCols - 1);
 
     { 이 주에 걸치는 여러 날 일정만 모은다(하루짜리는 아래 칸별 루프가 그린다). }
-    var LSpans := TList<TSCSchedulerEvent>.Create;
+    var LSpans := TList<TSchedulerEvent>.Create;
     try
       for var I := 0 to FEvents.Count - 1 do
       begin
@@ -2069,8 +2069,8 @@ begin
         LSpans.Add(LEvent);
       end;
 
-      LSpans.Sort(TComparer<TSCSchedulerEvent>.Construct(
-        function(const A, B: TSCSchedulerEvent): Integer
+      LSpans.Sort(TComparer<TSchedulerEvent>.Construct(
+        function(const A, B: TSchedulerEvent): Integer
         begin
           Result := CompareDateTime(A.Start, B.Start);
           if Result = 0 then
@@ -2249,7 +2249,7 @@ begin
 
       { 여러 날 일정은 위에서 이어진 막대로 이미 그렸다 — 여기서는 하루짜리만. }
       var LAll := EventsOn(LDate, False, False);
-      var LDayEvents: TArray<TSCSchedulerEvent> := nil;
+      var LDayEvents: TArray<TSchedulerEvent> := nil;
       for var I := 0 to High(LAll) do
       begin
         if not LAll[I].IsMultiDay then
@@ -2307,7 +2307,7 @@ begin
   end;
 end;
 
-procedure TSCScheduler.PaintTimeGrid;
+procedure TScheduler.PaintTimeGrid;
 begin
   { 열은 날짜일 수도 사람일 수도 있다 - 어느 쪽인지는 TimeColumn* 세 함수만 안다. }
   var LCols := TimeColumnCount;
@@ -2589,19 +2589,19 @@ begin
   end;
 end;
 
-function TSCScheduler.WantKeyDlgCode: Word;
+function TScheduler.WantKeyDlgCode: Word;
 begin
   Result := DLGC_WANTARROWS;
 end;
 
-procedure TSCScheduler.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TScheduler.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
   FinishEventDrag;
 end;
 
-procedure TSCScheduler.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TScheduler.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -2664,7 +2664,7 @@ begin
   end;
 end;
 
-procedure TSCScheduler.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TScheduler.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2699,7 +2699,7 @@ begin
   begin
     { 끌기 준비 — 실제 이동은 MouseMove 에서 일어난다. 전일(AllDay) 일정은 시간축이 없어 뺀다.
       주의: 되풀이의 <b>발생</b>은 끌 수 없다 — 임시 객체라 옮겨 봐야 다음 렌더에 사라지고,
-      원본을 옮기면 "이번 것만"이라는 사용자의 기대와 어긋난다(TSCRecurrence 설명 참조). }
+      원본을 옮기면 "이번 것만"이라는 사용자의 기대와 어긋난다(TRecurrence 설명 참조). }
     if FAllowEventDrag and not LEvent.AllDay and (LEvent.MasterEvent = LEvent) then
     begin
       FDragEvent := LEvent;
@@ -2755,7 +2755,7 @@ begin
   FOnDayClick(Self, IncDay(VisibleStart, LRow * DayColumns + LCol));
 end;
 
-procedure TSCScheduler.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TScheduler.MouseMove(AShift: TShiftState; AX, AY: Integer);
 const
   { 시각을 맞출 단위(분). 픽셀 그대로 두면 09:03 같은 값이 나와 쓰기 어렵다. }
   SNAP_MINUTES = 15;
@@ -2873,7 +2873,7 @@ begin
   end;
 end;
 
-procedure TSCScheduler.CMMouseLeave(var AMsg: TMessage);
+procedure TScheduler.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -2887,12 +2887,12 @@ begin
   end;
 end;
 
-function TSCScheduler.UIARole: TSCUIARole;
+function TScheduler.UIARole: TSCUIARole;
 begin
   Result := urTable;
 end;
 
-function TSCScheduler.UIAName: string;
+function TScheduler.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -2901,47 +2901,47 @@ begin
   end;
 end;
 
-function TSCScheduler.UIAValue: string;
+function TScheduler.UIAValue: string;
 begin
   Result := PeriodCaption;
 end;
 
-function TSCScheduler.UIAPatterns: TSCUIAPatterns;
+function TScheduler.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upValue];
 end;
 
-function TSCScheduler.UIAEnabled: Boolean;
+function TScheduler.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCScheduler.UIAInvoke;
+procedure TScheduler.UIAInvoke;
 begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCScheduler.UIAToggleState: TSCUIAToggle;
+function TScheduler.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCScheduler.UIAToggle;
+procedure TScheduler.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCScheduler.UIAReadOnly: Boolean;
+function TScheduler.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCScheduler.UIASetValue(const AValue: string);
+procedure TScheduler.UIASetValue(const AValue: string);
 begin
   // 읽기 전용 — 무동작.
 end;
 
-function TSCScheduler.UIAElements: TSCUIAElements;
+function TScheduler.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
 begin
@@ -2985,7 +2985,7 @@ begin
   end;
 end;
 
-procedure TSCScheduler.UIAElementInvoke(const AId: Integer);
+procedure TScheduler.UIAElementInvoke(const AId: Integer);
 begin
   if (AId < 0) or (AId >= FHitEvents.Count) then
   begin
@@ -3002,7 +3002,7 @@ begin
   end;
 end;
 
-procedure TSCScheduler.UIAElementSelect(const AId: Integer);
+procedure TScheduler.UIAElementSelect(const AId: Integer);
 begin
   if (AId < 0) or (AId >= FHitEvents.Count) then
   begin
@@ -3013,55 +3013,55 @@ begin
   Invalidate;
 end;
 
-procedure TSCScheduler.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TScheduler.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCScheduler.UIASelected: Boolean;
+function TScheduler.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCScheduler.UIASelectSelf;
+procedure TScheduler.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCScheduler.UIAElementToggle(const AId: Integer);
+procedure TScheduler.UIAElementToggle(const AId: Integer);
 begin
   // 토글 개념 없음(no-op).
 end;
 
-function TSCScheduler.UIARange: TSCUIARange;
+function TScheduler.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCScheduler.UIARangeSetValue(const AValue: Double);
+procedure TScheduler.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCScheduler.UIAExpanded: Boolean;
+function TScheduler.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCScheduler.UIAExpandSelf(const AExpand: Boolean);
+procedure TScheduler.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCScheduler (ISCNavigateTarget)'}
-function TSCScheduler.CanNavigate(ACommand: TSCNavigateCommand): Boolean;
+{$REGION 'TScheduler (ISCNavigateTarget)'}
+function TScheduler.CanNavigate(ACommand: TNavigateCommand): Boolean;
 begin
   Result := ACommand in [nvPrior, nvNext, nvToday];
 end;
 
-procedure TSCScheduler.ExecuteNavigate(ACommand: TSCNavigateCommand);
+procedure TScheduler.ExecuteNavigate(ACommand: TNavigateCommand);
 begin
   case ACommand of
     nvPrior:

@@ -89,7 +89,7 @@ type
   /// <summary>글꼴 메트릭 — 편집기의 <b>셀 격자</b>(한 칸 폭·줄 높이)를 정한다.</summary>
   /// <remarks>
   ///   주의: <b>이름과 달리 아무것도 그리지 않는다.</b> 그리기는 전부 DirectWrite 로 옮겼고
-  ///   (<c>TTextEditorD2DRenderer</c>·<c>TSCD2DCanvas</c>), 여기 남은 것은 <b>재는 일</b>뿐이다.
+  ///   (<c>TTextEditorD2DRenderer</c>·<c>TD2DCanvas</c>), 여기 남은 것은 <b>재는 일</b>뿐이다.
   ///   그런데 재는 방법은 여전히 GDI 다 — <c>CreateFontIndirect</c> → <c>SelectObject</c> →
   ///   <c>GetTextExtentPoint32</c>·<c>GetTextMetrics</c>.
   ///

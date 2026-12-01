@@ -24,7 +24,7 @@ uses
 
 type
   /// <summary>Lottie 애니메이션 1개. 프레임을 지정 크기로 렌더해 내부 버퍼(BGRA premul)에 보관.</summary>
-  TSCLottieAnimation = class
+  TLottieAnimation = class
   strict private
     FCanvas: Pointer;             // Tvg_Canvas (swcanvas)
     FAnimation: Pointer;          // Tvg_Animation
@@ -60,13 +60,13 @@ type
   end;
 
   /// <summary>버튼 애니메이션 재생 모드.</summary>
-  TSCLottiePlayMode = (
+  TLottiePlayMode = (
     lpmOnce,              // 활성(포커스/호버) 시 1회 재생
     lpmLoopWhileActive   // 활성 동안 계속 반복
   );
 
   /// <summary>애니메이션을 활성화하는 트리거.</summary>
-  TSCLottieTrigger = (
+  TLottieTrigger = (
     ltNone,
     ltFocus,
     ltHover,
@@ -75,11 +75,11 @@ type
 
   /// <summary>
   ///   Lottie 애니메이션 컨트롤 공통 베이스 — 엔진 로드 + 타이머 재생 + D2D 프레임 렌더.
-  ///   직접 쓰지 말고 TSCLottieViewer / TSCLottieButton 을 사용한다. UI 메인 스레드 전용.
+  ///   직접 쓰지 말고 TLottieViewer / TLottieButton 을 사용한다. UI 메인 스레드 전용.
   /// </summary>
-  TSCLottieControl = class(TSCBorderedControl)
+  TLottieControl = class(TBorderedControl)
   strict private
-    FAnim: TSCLottieAnimation;
+    FAnim: TLottieAnimation;
     FFrame: Integer;
     FLoopPlay: Boolean;
     FPlaying: Boolean;
@@ -120,7 +120,7 @@ type
     procedure CreateWnd; override;
     procedure DefineProperties(AFiler: TFiler); override;
     procedure Resize; override;
-    property Anim: TSCLottieAnimation read FAnim;
+    property Anim: TLottieAnimation read FAnim;
     property Frame: Integer read FFrame;
   public
     constructor Create(AOwner: TComponent); override;
@@ -145,7 +145,7 @@ type
 
   /// <summary>Lottie 애니메이션 뷰어. 로드 후 자동/수동 재생, 루프 지원.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCLottieViewer = class(TSCLottieControl, ISCAccessible)
+  TLottieViewer = class(TLottieControl, ISCAccessible)
   strict private
     FAutoPlay: Boolean;
     FLoop: Boolean;
@@ -153,7 +153,7 @@ type
     procedure SetLoop(const AValue: Boolean);
   strict protected
     procedure DoAnimComplete; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure StartIfNeeded; override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -210,7 +210,7 @@ type
   ///   테두리·모서리 라운드·배경/호버색을 지원한다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCLottieButton = class(TSCLottieControl, ISCAccessible)
+  TLottieButton = class(TLottieControl, ISCAccessible)
   strict private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <c>CMTextChanged</c> 뿐. }
     FCaption: string;
@@ -218,8 +218,8 @@ type
     FFocusedNow: Boolean;
     FHoverColor: TColor;
     FHovering: Boolean;
-    FPlayMode: TSCLottiePlayMode;
-    FTrigger: TSCLottieTrigger;
+    FPlayMode: TLottiePlayMode;
+    FTrigger: TLottieTrigger;
 
     function  IsActive: Boolean;
     procedure SetColor(const AValue: TColor);
@@ -234,7 +234,7 @@ type
     procedure StartIfNeeded; override;
     procedure DoEnter; override;
     procedure DoExit; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
@@ -242,8 +242,8 @@ type
     /// <param name="AValue">표시할 글자.</param>
     /// <returns>항상 True.</returns>
     /// <remarks>
-    ///   주의: 조상 <c>TSCLottieControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
-    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>ESCControlError</c> 를 낸다.
+    ///   주의: 조상 <c>TLottieControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
+    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
     // ISCAccessible — Lottie 애니메이션 카드형 버튼(Invoke=Click).
@@ -274,9 +274,9 @@ type
     /// <summary>버튼 캡션(선택). 하단 중앙에 표시.</summary>
     property Caption;
     /// <summary>애니메이션 활성 트리거(포커스/호버).</summary>
-    property AnimTrigger: TSCLottieTrigger read FTrigger write FTrigger default ltFocusOrHover;
+    property AnimTrigger: TLottieTrigger read FTrigger write FTrigger default ltFocusOrHover;
     /// <summary>재생 모드(1회 / 활성동안 반복).</summary>
-    property AnimMode: TSCLottiePlayMode read FPlayMode write FPlayMode default lpmLoopWhileActive;
+    property AnimMode: TLottiePlayMode read FPlayMode write FPlayMode default lpmLoopWhileActive;
     /// <summary>배경색.</summary>
     property Color: TColor read FColor write SetColor default TColors.White;
     /// <summary>호버 시 배경색(clNone 이면 배경색 유지).</summary>
@@ -365,14 +365,14 @@ begin
   end;
 end;
 
-{$REGION 'TSCLottieAnimation'}
-destructor TSCLottieAnimation.Destroy;
+{$REGION 'TLottieAnimation'}
+destructor TLottieAnimation.Destroy;
 begin
   ClearHandles;
   inherited;
 end;
 
-procedure TSCLottieAnimation.ClearHandles;
+procedure TLottieAnimation.ClearHandles;
 begin
   if FAnimation <> nil then
   begin
@@ -393,7 +393,7 @@ begin
   end;
 end;
 
-function TSCLottieAnimation.LoadLottieBytes(const AJson: TBytes): Boolean;
+function TLottieAnimation.LoadLottieBytes(const AJson: TBytes): Boolean;
 var
   LPicture: Pointer;
   LTotalFrames: Single;
@@ -453,7 +453,7 @@ begin
   Result := True;
 end;
 
-function TSCLottieAnimation.LoadBytes(const AJson: TBytes; AWidth, AHeight: Integer): Boolean;
+function TLottieAnimation.LoadBytes(const AJson: TBytes; AWidth, AHeight: Integer): Boolean;
 begin
   Result := False;
 
@@ -499,12 +499,12 @@ begin
   Result := True;
 end;
 
-function TSCLottieAnimation.LoadFile(const APath: string; AWidth, AHeight: Integer): Boolean;
+function TLottieAnimation.LoadFile(const APath: string; AWidth, AHeight: Integer): Boolean;
 begin
   Result := LoadBytes(ReadLottieJsonFromFile(APath), AWidth, AHeight);
 end;
 
-function TSCLottieAnimation.RenderFrame(AFrameIndex: Integer): Boolean;
+function TLottieAnimation.RenderFrame(AFrameIndex: Integer): Boolean;
 begin
   Result := False;
   if not FLoaded then
@@ -535,7 +535,7 @@ begin
   end;
 end;
 
-function TSCLottieAnimation.BufferPtr: Pointer;
+function TLottieAnimation.BufferPtr: Pointer;
 begin
   if Length(FBuffer) > 0 then
   begin
@@ -548,8 +548,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCLottieControl'}
-constructor TSCLottieControl.Create(AOwner: TComponent);
+{$REGION 'TLottieControl'}
+constructor TLottieControl.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FSpeed := 1.0;
@@ -557,31 +557,31 @@ begin
   Height := 96;
 end;
 
-destructor TSCLottieControl.Destroy;
+destructor TLottieControl.Destroy;
 begin
   StopTimer;
   FreeAndNil(FAnim);
   inherited;
 end;
 
-procedure TSCLottieControl.DefineProperties(AFiler: TFiler);
+procedure TLottieControl.DefineProperties(AFiler: TFiler);
 begin
   inherited;
 
   AFiler.DefineBinaryProperty('SourceData', ReadSourceData, WriteSourceData, FEmbedded);
 end;
 
-function TSCLottieControl.IsSpeedStored: Boolean;
+function TLottieControl.IsSpeedStored: Boolean;
 begin
   Result := FSpeed <> 1.0;
 end;
 
-procedure TSCLottieControl.LoadFromFile(const APath: string);
+procedure TLottieControl.LoadFromFile(const APath: string);
 begin
   SetSource(APath);
 end;
 
-procedure TSCLottieControl.ReadSourceData(AStream: TStream);
+procedure TLottieControl.ReadSourceData(AStream: TStream);
 begin
   var LBytes: TBytes;
   SetLength(LBytes, AStream.Size - AStream.Position);
@@ -596,7 +596,7 @@ begin
   StartIfNeeded;
 end;
 
-procedure TSCLottieControl.SetSource(const AValue: string);
+procedure TLottieControl.SetSource(const AValue: string);
 begin
   if FSource = AValue then
   begin
@@ -623,7 +623,7 @@ begin
   StartIfNeeded;
 end;
 
-procedure TSCLottieControl.WriteSourceData(AStream: TStream);
+procedure TLottieControl.WriteSourceData(AStream: TStream);
 begin
   if Length(FSourceBytes) > 0 then
   begin
@@ -631,7 +631,7 @@ begin
   end;
 end;
 
-procedure TSCLottieControl.SetSpeed(const AValue: Double);
+procedure TLottieControl.SetSpeed(const AValue: Double);
 begin
   var LVal := AValue;
   if LVal <= 0 then
@@ -652,7 +652,7 @@ begin
   end;
 end;
 
-function TSCLottieControl.TotalFrames: Integer;
+function TLottieControl.TotalFrames: Integer;
 begin
   if (FAnim <> nil) and FAnim.Loaded then
   begin
@@ -664,7 +664,7 @@ begin
   end;
 end;
 
-function TSCLottieControl.IntervalMs: Integer;
+function TLottieControl.IntervalMs: Integer;
 begin
   var LFps := 30.0;
   if (FAnim <> nil) and (FAnim.FPS > 0) then
@@ -685,7 +685,7 @@ begin
   end;
 end;
 
-procedure TSCLottieControl.StartTimer;
+procedure TLottieControl.StartTimer;
 begin
   if FTimerOn or (not HandleAllocated) then
   begin
@@ -696,7 +696,7 @@ begin
   FTimerOn := True;
 end;
 
-procedure TSCLottieControl.StopTimer;
+procedure TLottieControl.StopTimer;
 begin
   if not FTimerOn then
   begin
@@ -711,7 +711,7 @@ begin
   FTimerOn := False;
 end;
 
-procedure TSCLottieControl.CMVisibleChanged(var AMsg: TMessage);
+procedure TLottieControl.CMVisibleChanged(var AMsg: TMessage);
 begin
   inherited;
   if not Visible then
@@ -732,7 +732,7 @@ begin
   end;
 end;
 
-procedure TSCLottieControl.WMTimer(var AMsg: TWMTimer);
+procedure TLottieControl.WMTimer(var AMsg: TWMTimer);
 begin
   // 우리 타이머(ID=1)가 아니면 기본 처리에 위임
   if AMsg.TimerID <> 1 then
@@ -768,7 +768,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCLottieControl.ReloadAnim;
+procedure TLottieControl.ReloadAnim;
 begin
   StopTimer;
   FPlaying := False;
@@ -799,7 +799,7 @@ begin
 
   FLoadedWidth := ClientWidth;
   FLoadedHeight := ClientHeight;
-  FAnim := TSCLottieAnimation.Create;
+  FAnim := TLottieAnimation.Create;
   if FAnim.LoadBytes(FSourceBytes, ClientWidth, ClientHeight) then
   begin
     FAnim.RenderFrame(0);
@@ -812,7 +812,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCLottieControl.PlayInternal(ALoop: Boolean);
+procedure TLottieControl.PlayInternal(ALoop: Boolean);
 begin
   if (FAnim = nil) or (not FAnim.Loaded) then
   begin
@@ -827,7 +827,7 @@ begin
   StartTimer;
 end;
 
-procedure TSCLottieControl.StopInternal(AResetFrame: Boolean);
+procedure TLottieControl.StopInternal(AResetFrame: Boolean);
 begin
   StopTimer;
   FPlaying := False;
@@ -840,12 +840,12 @@ begin
   end;
 end;
 
-procedure TSCLottieControl.SetLoopMode(ALoop: Boolean);
+procedure TLottieControl.SetLoopMode(ALoop: Boolean);
 begin
   FLoopPlay := ALoop;
 end;
 
-procedure TSCLottieControl.DrawFrame(const ADest: TRect);
+procedure TLottieControl.DrawFrame(const ADest: TRect);
 begin
   if (FAnim = nil) or (not FAnim.Loaded) or (FAnim.BufferPtr = nil) then
   begin
@@ -859,24 +859,24 @@ begin
   end;
 end;
 
-procedure TSCLottieControl.DoAnimComplete;
+procedure TLottieControl.DoAnimComplete;
 begin
   // 베이스: 없음. 서브클래스에서 재정의.
 end;
 
-procedure TSCLottieControl.StartIfNeeded;
+procedure TLottieControl.StartIfNeeded;
 begin
   // 베이스: 없음. 서브클래스(뷰어=AutoPlay, 버튼=활성체크)에서 재정의.
 end;
 
-procedure TSCLottieControl.CreateWnd;
+procedure TLottieControl.CreateWnd;
 begin
   inherited;
   ReloadAnim;
   StartIfNeeded;
 end;
 
-procedure TSCLottieControl.Resize;
+procedure TLottieControl.Resize;
 begin
   inherited;
 
@@ -906,8 +906,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCLottieViewer'}
-constructor TSCLottieViewer.Create(AOwner: TComponent);
+{$REGION 'TLottieViewer'}
+constructor TLottieViewer.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -918,7 +918,7 @@ begin
   FLoop := True;
 end;
 
-procedure TSCLottieViewer.SetLoop(const AValue: Boolean);
+procedure TLottieViewer.SetLoop(const AValue: Boolean);
 begin
   if FLoop = AValue then
   begin
@@ -932,7 +932,7 @@ begin
   end;
 end;
 
-procedure TSCLottieViewer.StartIfNeeded;
+procedure TLottieViewer.StartIfNeeded;
 begin
   if FAutoPlay and not (csDesigning in ComponentState) then
   begin
@@ -940,17 +940,17 @@ begin
   end;
 end;
 
-procedure TSCLottieViewer.Play;
+procedure TLottieViewer.Play;
 begin
   PlayInternal(FLoop);
 end;
 
-procedure TSCLottieViewer.Stop;
+procedure TLottieViewer.Stop;
 begin
   StopInternal(True);
 end;
 
-procedure TSCLottieViewer.DoAnimComplete;
+procedure TLottieViewer.DoAnimComplete;
 begin
   if Assigned(FOnComplete) then
   begin
@@ -958,18 +958,18 @@ begin
   end;
 end;
 
-procedure TSCLottieViewer.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TLottieViewer.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   D2D.Clear(ParentBgColor);
   DrawFrame(ClientRect);
 end;
 
-function TSCLottieViewer.UIARole: TSCUIARole;
+function TLottieViewer.UIARole: TSCUIARole;
 begin
   Result := urImage;
 end;
 
-function TSCLottieViewer.UIAName: string;
+function TLottieViewer.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -978,104 +978,104 @@ begin
   end;
 end;
 
-function TSCLottieViewer.UIAValue: string;
+function TLottieViewer.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCLottieViewer.UIAPatterns: TSCUIAPatterns;
+function TLottieViewer.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCLottieViewer.UIAEnabled: Boolean;
+function TLottieViewer.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCLottieViewer.UIAInvoke;
+procedure TLottieViewer.UIAInvoke;
 begin
   // 애니메이션 뷰어 — Invoke 패턴 미지원(no-op).
 end;
 
-function TSCLottieViewer.UIAToggleState: TSCUIAToggle;
+function TLottieViewer.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCLottieViewer.UIAToggle;
+procedure TLottieViewer.UIAToggle;
 begin
   // Toggle 패턴 미지원(no-op).
 end;
 
-function TSCLottieViewer.UIAReadOnly: Boolean;
+function TLottieViewer.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCLottieViewer.UIASetValue(const AValue: string);
+procedure TLottieViewer.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원(no-op).
 end;
 
-function TSCLottieViewer.UIAElements: TSCUIAElements;
+function TLottieViewer.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCLottieViewer.UIAElementInvoke(const AId: Integer);
+procedure TLottieViewer.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCLottieViewer.UIAElementSelect(const AId: Integer);
+procedure TLottieViewer.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCLottieViewer.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TLottieViewer.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCLottieViewer.UIASelected: Boolean;
+function TLottieViewer.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCLottieViewer.UIASelectSelf;
+procedure TLottieViewer.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCLottieViewer.UIAElementToggle(const AId: Integer);
+procedure TLottieViewer.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCLottieViewer.UIARange: TSCUIARange;
+function TLottieViewer.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCLottieViewer.UIARangeSetValue(const AValue: Double);
+procedure TLottieViewer.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCLottieViewer.UIAExpanded: Boolean;
+function TLottieViewer.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCLottieViewer.UIAExpandSelf(const AExpand: Boolean);
+procedure TLottieViewer.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 {$ENDREGION}
 
-{$REGION 'TSCLottieButton'}
-constructor TSCLottieButton.Create(AOwner: TComponent);
+{$REGION 'TLottieButton'}
+constructor TLottieButton.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   TabStop := True;
@@ -1091,13 +1091,13 @@ begin
   Height := 120;
 end;
 
-function TSCLottieButton.IsActive: Boolean;
+function TLottieButton.IsActive: Boolean;
 begin
   Result := ((FTrigger in [ltFocus, ltFocusOrHover]) and FFocusedNow) or
             ((FTrigger in [ltHover, ltFocusOrHover]) and FHovering);
 end;
 
-procedure TSCLottieButton.UpdateAnimState;
+procedure TLottieButton.UpdateAnimState;
 begin
   if IsActive then
   begin
@@ -1116,12 +1116,12 @@ begin
   end;
 end;
 
-procedure TSCLottieButton.StartIfNeeded;
+procedure TLottieButton.StartIfNeeded;
 begin
   UpdateAnimState;
 end;
 
-procedure TSCLottieButton.DoEnter;
+procedure TLottieButton.DoEnter;
 begin
   inherited;
   FFocusedNow := True;
@@ -1129,7 +1129,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCLottieButton.DoExit;
+procedure TLottieButton.DoExit;
 begin
   inherited;
   FFocusedNow := False;
@@ -1137,7 +1137,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCLottieButton.CMMouseEnter(var AMsg: TMessage);
+procedure TLottieButton.CMMouseEnter(var AMsg: TMessage);
 begin
   inherited;
   FHovering := True;
@@ -1145,7 +1145,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCLottieButton.CMMouseLeave(var AMsg: TMessage);
+procedure TLottieButton.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
   FHovering := False;
@@ -1153,7 +1153,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCLottieButton.Click;
+procedure TLottieButton.Click;
 begin
   if CanFocus and not Focused then
   begin
@@ -1163,12 +1163,12 @@ begin
   inherited;
 end;
 
-procedure TSCLottieButton.DoAnimComplete;
+procedure TLottieButton.DoAnimComplete;
 begin
   // 1회 재생 종료 — 마지막 프레임에서 정지(추가 동작 없음).
 end;
 
-procedure TSCLottieButton.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TLottieButton.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   D2D.Clear(ParentBgColor);
 
@@ -1228,13 +1228,13 @@ begin
   end;
 end;
 
-function TSCLottieButton.SetDisplayText(const AValue: string): Boolean;
+function TLottieButton.SetDisplayText(const AValue: string): Boolean;
 begin
   Caption := AValue;
   Result := True;
 end;
 
-procedure TSCLottieButton.CMTextChanged(var AMsg: TMessage);
+procedure TLottieButton.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1242,7 +1242,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCLottieButton.SetColor(const AValue: TColor);
+procedure TLottieButton.SetColor(const AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -1251,7 +1251,7 @@ begin
   end;
 end;
 
-procedure TSCLottieButton.SetHoverColor(const AValue: TColor);
+procedure TLottieButton.SetHoverColor(const AValue: TColor);
 begin
   if FHoverColor <> AValue then
   begin
@@ -1260,12 +1260,12 @@ begin
   end;
 end;
 
-function TSCLottieButton.UIARole: TSCUIARole;
+function TLottieButton.UIARole: TSCUIARole;
 begin
   Result := urButton;
 end;
 
-function TSCLottieButton.UIAName: string;
+function TLottieButton.UIAName: string;
 begin
   Result := SCUIACaptionName(FCaption);
   if Result = '' then
@@ -1278,22 +1278,22 @@ begin
   end;
 end;
 
-function TSCLottieButton.UIAValue: string;
+function TLottieButton.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCLottieButton.UIAPatterns: TSCUIAPatterns;
+function TLottieButton.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upInvoke];
 end;
 
-function TSCLottieButton.UIAEnabled: Boolean;
+function TLottieButton.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCLottieButton.UIAInvoke;
+procedure TLottieButton.UIAInvoke;
 begin
   if Enabled then
   begin
@@ -1301,77 +1301,77 @@ begin
   end;
 end;
 
-function TSCLottieButton.UIAToggleState: TSCUIAToggle;
+function TLottieButton.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCLottieButton.UIAToggle;
+procedure TLottieButton.UIAToggle;
 begin
   // Toggle 패턴 미지원(Invoke 로 노출) — 무동작.
 end;
 
-function TSCLottieButton.UIAReadOnly: Boolean;
+function TLottieButton.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCLottieButton.UIASetValue(const AValue: string);
+procedure TLottieButton.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원(Invoke 로 노출) — 무동작.
 end;
 
-function TSCLottieButton.UIAElements: TSCUIAElements;
+function TLottieButton.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCLottieButton.UIAElementInvoke(const AId: Integer);
+procedure TLottieButton.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCLottieButton.UIAElementSelect(const AId: Integer);
+procedure TLottieButton.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCLottieButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TLottieButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCLottieButton.UIASelected: Boolean;
+function TLottieButton.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCLottieButton.UIASelectSelf;
+procedure TLottieButton.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCLottieButton.UIAElementToggle(const AId: Integer);
+procedure TLottieButton.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCLottieButton.UIARange: TSCUIARange;
+function TLottieButton.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCLottieButton.UIARangeSetValue(const AValue: Double);
+procedure TLottieButton.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCLottieButton.UIAExpanded: Boolean;
+function TLottieButton.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCLottieButton.UIAExpandSelf(const AExpand: Boolean);
+procedure TLottieButton.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
@@ -1379,8 +1379,8 @@ end;
 {$ENDREGION}
 
 
-{$REGION 'TSCLottieViewer (키보드)'}
-procedure TSCLottieViewer.KeyDown(var AKey: Word; AShift: TShiftState);
+{$REGION 'TLottieViewer (키보드)'}
+procedure TLottieViewer.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   case AKey of
     VK_SPACE, VK_RETURN:

@@ -24,7 +24,7 @@ type
   /// <summary>
   ///   구분선 방향
   /// </summary>
-  TSCDividerOrientation = (
+  TDividerOrientation = (
     doHorizontal,
     doVertical
   );
@@ -32,14 +32,14 @@ type
   /// <summary>
   ///   캡션 정렬 (가로 구분선 전용)
   /// </summary>
-  TSCDividerCaptionAlign = (
+  TDividerCaptionAlign = (
     dcaLeft,
     dcaCenter,
     dcaRight
   );
 
   /// <summary>구분선 선 모양.</summary>
-  TSCDividerLineStyle = (
+  TDividerLineStyle = (
     dlsSolid,
     dlsDash,
     dlsDot
@@ -55,17 +55,17 @@ type
   ///   은 <b>손대지 않은 폼에서도 매번 <c>.dfm</c> 에 기록된다</b>. 그래서 <c>stored</c> 판정
   ///   함수를 둔다.</para>
   /// </remarks>
-  TSCDividerLine = class(TSCProperty)
+  TDividerLine = class(TSCProperty)
   strict private
     FAlpha: Single;
     FColor: TColor;
-    FStyle: TSCDividerLineStyle;
+    FStyle: TDividerLineStyle;
     FWidth: Single;
     function  IsAlphaStored: Boolean;
     function  IsWidthStored: Boolean;
     procedure SetAlpha(const AValue: Single);
     procedure SetColor(const AValue: TColor);
-    procedure SetStyle(const AValue: TSCDividerLineStyle);
+    procedure SetStyle(const AValue: TDividerLineStyle);
     procedure SetWidth(const AValue: Single);
   public
     constructor Create(AOwner: TPersistent = nil); reintroduce;
@@ -76,34 +76,34 @@ type
     /// <summary>선 색. <c>clNone</c>(기본)이면 스타일시트/테마 <c>border</c> 를 쓴다.</summary>
     property Color: TColor read FColor write SetColor default clNone;
     /// <summary>선 모양(실선/파선/점선, 기본 실선).</summary>
-    property Style: TSCDividerLineStyle read FStyle write SetStyle default dlsSolid;
+    property Style: TDividerLineStyle read FStyle write SetStyle default dlsSolid;
     /// <summary>선 굵기(px, 기본 1.0). 최소 0.5.</summary>
     property Width: Single read FWidth write SetWidth stored IsWidthStored;
   end;
 
   /// <summary>
   ///   테마 적용 구분선. 가로/세로 선을 그리며, 가로일 때 캡션을 끼워 넣을 수 있습니다.
-  ///   선의 색·굵기·모양·불투명도는 <see cref="TSCDivider.Line"/> 그룹으로 제어합니다.
+  ///   선의 색·굵기·모양·불투명도는 <see cref="TDivider.Line"/> 그룹으로 제어합니다.
   ///
   ///   HWND 가 없는 그래픽 컨트롤이라 OS 가 스스로 발견하지 못한다 — UIA 에는 부모 SC 컨트롤의
   ///   <b>프래그먼트</b>로 노출된다(<c>TSCUIAProvider.AppendGraphicChildren</c>).
   ///   따라서 <b>부모가 SC 컨트롤일 때만</b> 접근성 트리에 나타난다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCDivider = class(TSCGraphicControl, ISCAccessible)
+  TDivider = class(TSCGraphicControl, ISCAccessible)
   private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <see cref="CMTextChanged"/> 뿐. }
     FCaption: string;
-    FLine: TSCDividerLine;
-    FCaptionAlign: TSCDividerCaptionAlign;
-    FOrientation: TSCDividerOrientation;
+    FLine: TDividerLine;
+    FCaptionAlign: TDividerCaptionAlign;
+    FOrientation: TDividerOrientation;
 
     procedure CMTextChanged(var AMsg: TMessage); message CM_TEXTCHANGED;
     procedure LineChanged(ASender: TObject);
     procedure Repaint2;   // 값 변경 공통 리페인트
-    procedure SetLine(const AValue: TSCDividerLine);
-    procedure SetCaptionAlign(AValue: TSCDividerCaptionAlign);
-    procedure SetOrientation(AValue: TSCDividerOrientation);
+    procedure SetLine(const AValue: TDividerLine);
+    procedure SetCaptionAlign(AValue: TDividerCaptionAlign);
+    procedure SetOrientation(AValue: TDividerOrientation);
   protected
     /// <summary>
     ///   현재 DPI(이 컨트롤의 CurrentPPI)를 반환합니다.
@@ -160,7 +160,7 @@ type
     /// <returns>항상 True.</returns>
     /// <remarks>
     ///   주의: 조상 <c>TSCGraphicControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
-    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>ESCControlError</c> 를 낸다.
+    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
   published
@@ -171,15 +171,15 @@ type
     /// <summary>
     ///   캡션 정렬 (가로 전용)
     /// </summary>
-    property CaptionAlign: TSCDividerCaptionAlign read FCaptionAlign write SetCaptionAlign default dcaCenter;
+    property CaptionAlign: TDividerCaptionAlign read FCaptionAlign write SetCaptionAlign default dcaCenter;
     /// <summary>
     ///   선의 색·굵기·모양·불투명도 그룹.
     /// </summary>
-    property Line: TSCDividerLine read FLine write SetLine;
+    property Line: TDividerLine read FLine write SetLine;
     /// <summary>
     ///   구분선 방향
     /// </summary>
-    property Orientation: TSCDividerOrientation read FOrientation write SetOrientation default doHorizontal;
+    property Orientation: TDividerOrientation read FOrientation write SetOrientation default doHorizontal;
   end;
 
 implementation
@@ -199,9 +199,9 @@ const
   CGap = 8;
   CDefaultHeight = 21;
 
-{$REGION 'TSCDividerLine'}
+{$REGION 'TDividerLine'}
 
-constructor TSCDividerLine.Create(AOwner: TPersistent);
+constructor TDividerLine.Create(AOwner: TPersistent);
 begin
   inherited Create(AOwner);
 
@@ -212,11 +212,11 @@ begin
   FWidth := 1.0;
 end;
 
-procedure TSCDividerLine.Assign(ASource: TPersistent);
+procedure TDividerLine.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCDividerLine then
+  if ASource is TDividerLine then
   begin
-    var LSrc := TSCDividerLine(ASource);
+    var LSrc := TDividerLine(ASource);
     FAlpha := LSrc.FAlpha;
     FColor := LSrc.FColor;
     FStyle := LSrc.FStyle;
@@ -229,17 +229,17 @@ begin
   inherited;
 end;
 
-function TSCDividerLine.IsAlphaStored: Boolean;
+function TDividerLine.IsAlphaStored: Boolean;
 begin
   Result := Abs(FAlpha - 0.6) > 1E-6;
 end;
 
-function TSCDividerLine.IsWidthStored: Boolean;
+function TDividerLine.IsWidthStored: Boolean;
 begin
   Result := not SameValue(FWidth, 1.0);
 end;
 
-procedure TSCDividerLine.SetAlpha(const AValue: Single);
+procedure TDividerLine.SetAlpha(const AValue: Single);
 begin
   var LNew := AValue;
   if LNew < 0 then
@@ -259,7 +259,7 @@ begin
   end;
 end;
 
-procedure TSCDividerLine.SetColor(const AValue: TColor);
+procedure TDividerLine.SetColor(const AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -268,7 +268,7 @@ begin
   end;
 end;
 
-procedure TSCDividerLine.SetStyle(const AValue: TSCDividerLineStyle);
+procedure TDividerLine.SetStyle(const AValue: TDividerLineStyle);
 begin
   if FStyle <> AValue then
   begin
@@ -277,7 +277,7 @@ begin
   end;
 end;
 
-procedure TSCDividerLine.SetWidth(const AValue: Single);
+procedure TDividerLine.SetWidth(const AValue: Single);
 begin
   var LNew := AValue;
   if LNew < 0.5 then
@@ -294,15 +294,15 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDivider'}
+{$REGION 'TDivider'}
 
-constructor TSCDivider.Create(AOwner: TComponent);
+constructor TDivider.Create(AOwner: TComponent);
 begin
   inherited;
 
   FCaptionAlign := dcaCenter;
   FOrientation := doHorizontal;
-  FLine := TSCDividerLine.Create(Self);
+  FLine := TDividerLine.Create(Self);
   FLine.OnChanged := LineChanged;
   Width := 200;
   { 주의: 기본 크기는 <b>96DPI 논리값 그대로</b> 둔다 — 배율은 VCL 이 입힌다.
@@ -314,44 +314,44 @@ begin
   Height := CDefaultHeight;
 end;
 
-destructor TSCDivider.Destroy;
+destructor TDivider.Destroy;
 begin
   FreeAndNil(FLine);
 
   inherited;
 end;
 
-function TSCDivider.GetDividerPPI: Integer;
+function TDivider.GetDividerPPI: Integer;
 begin
   { 주의: 자기 CurrentPPI 를 쓴다 — Screen.PixelsPerInch 는 주 모니터 배율이라 다른 배율의
     모니터에서 틀리고, 부모가 붙기 전에는 VCL 이 ChangeScale 로 따로 맞춰 준다. }
   Result := CurrentPPI;
 end;
 
-procedure TSCDivider.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TDivider.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   { Height 는 TControl.ChangeScale 가 M/D 비율로 자동 재계산한다.
     추가로 자체 처리가 필요한 물리 필드가 없으므로 바로 inherited. }
   inherited;
 end;
 
-procedure TSCDivider.Repaint2;
+procedure TDivider.Repaint2;
 begin
   Invalidate;
 end;
 
-procedure TSCDivider.LineChanged(ASender: TObject);
+procedure TDivider.LineChanged(ASender: TObject);
 begin
   { 선 속성은 전부 색·표시 계열이라 재도색으로 충분하다(pcRelayout 없음). }
   Repaint2;
 end;
 
-procedure TSCDivider.SetLine(const AValue: TSCDividerLine);
+procedure TDivider.SetLine(const AValue: TDividerLine);
 begin
   FLine.Assign(AValue);
 end;
 
-function TSCDivider.ResolvedLineColor(ACascaded: TColor; ACascadedDraw: Boolean; out ADraw: Boolean): TColor;
+function TDivider.ResolvedLineColor(ACascaded: TColor; ACascadedDraw: Boolean; out ADraw: Boolean): TColor;
 begin
   { LineColor 가 지정돼 있으면 그것이 최우선 — 스타일시트/테마보다 앞서고 항상 그린다. }
   if FLine.Color <> clNone then
@@ -364,7 +364,7 @@ begin
   Result := ACascaded;
 end;
 
-procedure TSCDivider.PaintHLine(AX1, AX2, AY: Integer; AColor: TColor);
+procedure TDivider.PaintHLine(AX1, AX2, AY: Integer; AColor: TColor);
 begin
   { 파선·점선은 D2D 의 DrawDashedHLine 으로 그린다 — 대시/간격 길이만 다르다.
     주의: 세로 방향은 D2D 에 대응 함수가 없어 실선으로 폴백한다(호출측이 doVertical 에서만
@@ -386,7 +386,7 @@ begin
   end;
 end;
 
-procedure TSCDivider.DoPaint;
+procedure TDivider.DoPaint;
 begin
   if not BeginD2DPaint then
   begin
@@ -411,7 +411,7 @@ begin
 
   { 선 색 — LineColor(프로퍼티) > 스타일시트 BorderColor > 테마 border 순(B 축).
     스타일시트가 transparent(테두리 없음)를 지정하면 LineColor 미지정 시 선을 그리지 않는다
-    — SCResolveColor 의 불리언 반환을 반드시 봐야 한다(TSCGroupBox/TSCColorPalette 와 동일). }
+    — SCResolveColor 의 불리언 반환을 반드시 봐야 한다(TSCGroupBox/TColorPalette 와 동일). }
   var LCascaded: TColor;
   var LCascadedDraw := SCResolveColor(LStyle.BorderColor, Theme('border'), LCascaded);
   var LLineDraw: Boolean;
@@ -484,13 +484,13 @@ begin
   D2D.EndDraw;
 end;
 
-function TSCDivider.SetDisplayText(const AValue: string): Boolean;
+function TDivider.SetDisplayText(const AValue: string): Boolean;
 begin
   Caption := AValue;
   Result := True;
 end;
 
-procedure TSCDivider.CMTextChanged(var AMsg: TMessage);
+procedure TDivider.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -498,7 +498,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCDivider.SetCaptionAlign(AValue: TSCDividerCaptionAlign);
+procedure TDivider.SetCaptionAlign(AValue: TDividerCaptionAlign);
 begin
   if FCaptionAlign <> AValue then
   begin
@@ -507,7 +507,7 @@ begin
   end;
 end;
 
-procedure TSCDivider.SetOrientation(AValue: TSCDividerOrientation);
+procedure TDivider.SetOrientation(AValue: TDividerOrientation);
 begin
   if FOrientation <> AValue then
   begin
@@ -516,7 +516,7 @@ begin
   end;
 end;
 
-function TSCDivider.UIARole: TSCUIARole;
+function TDivider.UIARole: TSCUIARole;
 begin
   // 캡션이 있으면 섹션 제목처럼 읽혀야 하므로 텍스트.
   if FCaption <> '' then
@@ -532,7 +532,7 @@ begin
   end;
 end;
 
-function TSCDivider.UIAName: string;
+function TDivider.UIAName: string;
 begin
   Result := SCUIACaptionName(FCaption);
 
@@ -547,98 +547,98 @@ begin
   end;
 end;
 
-function TSCDivider.UIAValue: string;
+function TDivider.UIAValue: string;
 begin
   Result := FCaption;
 end;
 
-function TSCDivider.UIAPatterns: TSCUIAPatterns;
+function TDivider.UIAPatterns: TSCUIAPatterns;
 begin
   // 패턴 없음 — 구분선은 조작 대상이 아니다.
   Result := [];
 end;
 
-function TSCDivider.UIAEnabled: Boolean;
+function TDivider.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCDivider.UIAInvoke;
+procedure TDivider.UIAInvoke;
 begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCDivider.UIAToggleState: TSCUIAToggle;
+function TDivider.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCDivider.UIAToggle;
+procedure TDivider.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCDivider.UIAReadOnly: Boolean;
+function TDivider.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCDivider.UIASetValue(const AValue: string);
+procedure TDivider.UIASetValue(const AValue: string);
 begin
   // 읽기 전용 — 무동작.
 end;
 
-function TSCDivider.UIAElements: TSCUIAElements;
+function TDivider.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCDivider.UIAElementInvoke(const AId: Integer);
+procedure TDivider.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음.
 end;
 
-procedure TSCDivider.UIAElementSelect(const AId: Integer);
+procedure TDivider.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음.
 end;
 
-procedure TSCDivider.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TDivider.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 내부 요소 없음.
 end;
 
-function TSCDivider.UIASelected: Boolean;
+function TDivider.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCDivider.UIASelectSelf;
+procedure TDivider.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님.
 end;
 
-procedure TSCDivider.UIAElementToggle(const AId: Integer);
+procedure TDivider.UIAElementToggle(const AId: Integer);
 begin
   // 내부 요소 없음.
 end;
 
-function TSCDivider.UIARange: TSCUIARange;
+function TDivider.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCDivider.UIARangeSetValue(const AValue: Double);
+procedure TDivider.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCDivider.UIAExpanded: Boolean;
+function TDivider.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCDivider.UIAExpandSelf(const AExpand: Boolean);
+procedure TDivider.UIAExpandSelf(const AExpand: Boolean);
 begin
   // ExpandCollapse 패턴 미지원 — 무동작.
 end;

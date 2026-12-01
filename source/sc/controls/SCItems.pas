@@ -65,14 +65,14 @@ type
     property Value: string read FValue write SetValue;
   end;
 
-  TSCItemsChangeEvent = procedure(Sender: TObject; AItem: TCollectionItem) of object;
+  TItemsChangeEvent = procedure(Sender: TObject; AItem: TCollectionItem) of object;
 
   /// <summary>
   ///   범용 아이템 컬렉션
   /// </summary>
-  TSCItems = class(TSCOwnedCollection)
+  TItems = class(TSCOwnedCollection)
   private
-    FOnChange: TSCItemsChangeEvent;
+    FOnChange: TItemsChangeEvent;
 
     function GetItem(AIndex: Integer): TSCItem;
   protected
@@ -97,7 +97,7 @@ type
     property Items[AIndex: Integer]: TSCItem read GetItem; default;
 
     /// <summary>컬렉션이 갱신될 때 호출된다. 전체 갱신이면 <c>AItem</c> 은 nil.</summary>
-    property OnChange: TSCItemsChangeEvent read FOnChange write FOnChange;
+    property OnChange: TItemsChangeEvent read FOnChange write FOnChange;
   end;
 
 implementation
@@ -187,9 +187,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCItems'}
+{$REGION 'TItems'}
 
-function TSCItems.Add(const ACaption: string; const AIconName: string): TSCItem;
+function TItems.Add(const ACaption: string; const AIconName: string): TSCItem;
 begin
   { inherited Add 가 Update(OnChange) 를 캡션 설정 전에 트리거하면 소비측(예: 라디오
     그룹)이 빈 캡션으로 버튼을 만든다. BeginUpdate/EndUpdate 로 알림을 캡션·아이콘
@@ -204,12 +204,12 @@ begin
   end;
 end;
 
-function TSCItems.GetItem(AIndex: Integer): TSCItem;
+function TItems.GetItem(AIndex: Integer): TSCItem;
 begin
   Result := TSCItem(inherited Items[AIndex]);
 end;
 
-function TSCItems.IndexOf(const ACaption: string): Integer;
+function TItems.IndexOf(const ACaption: string): Integer;
 begin
   for var I := 0 to Count - 1 do
   begin
@@ -220,7 +220,7 @@ begin
   Result := -1;
 end;
 
-function TSCItems.IndexOfValue(const AValue: string): Integer;
+function TItems.IndexOfValue(const AValue: string): Integer;
 begin
   for var I := 0 to Count - 1 do
   begin
@@ -231,7 +231,7 @@ begin
   Result := -1;
 end;
 
-procedure TSCItems.SortByCaption;
+procedure TItems.SortByCaption;
 begin
   { 주의: 이미 정렬돼 있으면 아무것도 하지 않는다 — EndUpdate 는 옮긴 것이 없어도 변경을 알리고, 정렬한 체크 그룹은
     그 알림에서 다시 정렬을 불러 끝없이 되돌아 스택이 넘쳤다. }
@@ -268,7 +268,7 @@ begin
   end;
 end;
 
-procedure TSCItems.Update(AItem: TCollectionItem);
+procedure TItems.Update(AItem: TCollectionItem);
 begin
   inherited;
 

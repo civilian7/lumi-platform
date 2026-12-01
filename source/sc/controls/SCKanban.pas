@@ -5,7 +5,7 @@
 /// <remarks>
 ///   <para>주의: <b>규칙은 컨트롤이 정하지 않는다.</b> "검토에서 완료로 바로 갈 수 없다" 같은 상태
 ///   전이 규칙·권한·서버 동기화는 앱의 몫이다. 컨트롤은 보여 주고 옮기고 알리는 데까지 하며,
-///   이동을 막을 자리는 <see cref="TSCKanban.OnCardMoving"/> 의 <c>AAllow</c> 하나다.</para>
+///   이동을 막을 자리는 <see cref="TKanban.OnCardMoving"/> 의 <c>AAllow</c> 하나다.</para>
 ///
 ///   <para>주의: <b>카드는 열이 소유하고 레인은 카드의 <u>속성</u>이다.</b> 열×레인 2차원으로 소유를
 ///   나누면 레인을 지울 때 카드가 갈 곳을 잃는다. 이 구조에서는 레인을 지워도 카드는 열에 남고,
@@ -28,7 +28,7 @@ uses
   Winapi.Messages,
   Vcl.Controls,
   SCAnimTypes,     { TSCEaseKind — 집기·안착·되돌아가기의 이징 }
-  SCCanvas,        { TSCCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
+  SCCanvas,        { TCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
   SCDirect2D,
   SCEdit,          { TSCEdit — 카드 제목 인라인 편집기 }
   SCProperty,      { TSCProperty — 카드 모양 묶음(하위 객체) }
@@ -41,20 +41,20 @@ uses
 {$ENDREGION}
 
 type
-  TSCKanban = class;
-  TSCKanbanColumn = class;
+  TKanban = class;
+  TKanbanColumn = class;
 
   /// <summary>
   ///   카드의 <b>모양</b>(테두리·모서리·그림자·여백)을 한 묶음으로 노출한다.
   /// </summary>
   /// <remarks>
-  ///   <para>주의: 색 하나만 바꾸려고 <see cref="TSCKanban.OnDrawCard"/> 로 카드를 통째로 다시
+  ///   <para>주의: 색 하나만 바꾸려고 <see cref="TKanban.OnDrawCard"/> 로 카드를 통째로 다시
   ///   그리게 두지 않으려고 둔다 — OwnerDraw 로 가면 선택 표시·드래그 시 흐리기·그림자까지
   ///   앱이 다시 구현하게 되고, 앱마다 조금씩 다르게 틀린다.</para>
   ///   <para>여기서 안 되는 모양(그라디언트 카드·아바타·진행 막대)만 OwnerDraw 로 간다.</para>
   ///   <para>주의: <b>값은 96DPI 논리값</b>이다 — 그릴 때 현재 배율로 스케일한다.</para>
   /// </remarks>
-  TSCKanbanCardStyle = class(TSCProperty)
+  TKanbanCardStyle = class(TSCProperty)
   private
     FBorderColor: TColor;
     FBorderWidth: Single;
@@ -112,7 +112,7 @@ type
   end;
 
   /// <summary>보드에 놓이는 카드 한 장.</summary>
-  TSCKanbanCard = class(TCollectionItem)
+  TKanbanCard = class(TCollectionItem)
   private
     FCaption: string;
     FColor: TColor;
@@ -134,7 +134,7 @@ type
 
     /// <summary>이 카드를 담고 있는 열. 컬렉션 소유자를 거슬러 찾는다.</summary>
     /// <returns>소속 열. 아직 어디에도 담기지 않았으면 nil.</returns>
-    function  Column: TSCKanbanColumn;
+    function  Column: TKanbanColumn;
 
     /// <summary>
     ///   앱이 매달아 두는 객체 참조. 화면에는 나오지 않는다.
@@ -143,7 +143,7 @@ type
     ///   <para>도메인 객체(주문·작업·환자 등)를 그대로 걸어 두는 자리다. <c>Tag</c> 가 정수
     ///   하나뿐이라 캐스팅으로 억지로 쓰던 것을 대신한다.</para>
     ///   <para>주의: <b>컨트롤은 이 객체를 소유하지 않는다</b> — 해제는 앱 몫이다. 카드가 지워질 때
-    ///   함께 정리하려면 <see cref="TSCKanban.OnCardRemoved"/> 에서 하면 된다(그 시점에는
+    ///   함께 정리하려면 <see cref="TKanban.OnCardRemoved"/> 에서 하면 된다(그 시점에는
     ///   카드가 아직 살아 있어 이 값을 읽을 수 있다).</para>
     ///   <para>주의: 객체는 <c>.dfm</c> 에 담을 수 없으므로 <b>published 가 아니다</b> — 코드로만 지정한다.</para>
     /// </remarks>
@@ -155,13 +155,13 @@ type
     /// <summary>카드 바탕색. <c>clNone</c>(기본)이면 테마 색을 쓴다.</summary>
     property Color: TColor read FColor write SetColor default clNone;
     /// <summary>
-    ///   이 카드에 그릴 HTML. 비어 있으면 <see cref="TSCKanban.CardTemplate"/> 을 쓰고,
+    ///   이 카드에 그릴 HTML. 비어 있으면 <see cref="TKanban.CardTemplate"/> 을 쓰고,
     ///   그것도 비어 있으면 <see cref="Caption"/>·<see cref="Text"/> 두 줄로 그린다.
     /// </summary>
     /// <remarks>
     ///   주의: <b>HTML 엔진은 앱이 링크할 때만 붙는다</b> — <c>FBHtml</c> 을 쓰지 않는 앱에서는
     ///   태그를 걷어낸 글자만 나온다(빈 카드가 되지는 않는다). 컨트롤 패키지가 litehtml 에
-    ///   의존하지 않게 하려는 것이며, 이 방식은 <c>TSCInfoBar</c> 등에서 쓰던 것과 같다.
+    ///   의존하지 않게 하려는 것이며, 이 방식은 <c>TInfoBar</c> 등에서 쓰던 것과 같다.
     /// </remarks>
     property Html: string read FHtml write SetHtml;
     /// <summary>
@@ -170,7 +170,7 @@ type
     /// <remarks>주의: <b>제목으로 카드를 식별하지 말 것</b> — 제목은 사용자가 고치고 번역도 된다.</remarks>
     property Key: string read FKey write FKey;
     /// <summary>
-    ///   이 카드가 속한 가로 그룹(스윔레인)의 <see cref="TSCKanbanLane.Key"/>.
+    ///   이 카드가 속한 가로 그룹(스윔레인)의 <see cref="TKanbanLane.Key"/>.
     /// </summary>
     /// <remarks>주의: <c>Lanes</c> 가 비어 있으면 이 값은 무시된다. 값이 어느 레인과도 맞지 않으면
     ///   <b>첫 레인</b>에 놓인다 — 카드가 화면에서 사라지지 않게 하기 위함이다.</remarks>
@@ -182,16 +182,16 @@ type
   end;
 
   /// <summary>한 열이 담고 있는 카드 목록.</summary>
-  TSCKanbanCards = class(TSCOwnedCollection)
+  TKanbanCards = class(TSCOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCKanbanCard;
-    procedure SetItem(AIndex: Integer; AValue: TSCKanbanCard);
+    function  GetItem(AIndex: Integer): TKanbanCard;
+    procedure SetItem(AIndex: Integer; AValue: TKanbanCard);
   protected
     { 주의: <c>TCollection</c> 에는 밖에서 걸 수 있는 변경 이벤트가 없다 — <c>Update</c> 를
       재정의해 보드에 알리는 것이 유일한 경로다. 이것을 빠뜨리면 <b>런타임에 카드를 더해도
       화면이 그대로</b>다(컴파일은 통과한다).
       주의: 이 통지는 <b>항목이 아직 다 만들어지기 전에도</b> 온다 — 항목 생성자의
-      <c>inherited</c> 안에서 삽입이 일어나기 때문이다. 그래서 <c>TSCKanbanColumn</c> 은
+      <c>inherited</c> 안에서 삽입이 일어나기 때문이다. 그래서 <c>TKanbanColumn</c> 은
       <c>Cards</c> 를 <c>inherited</c> <b>앞에서</b> 만든다. }
     procedure Update(AItem: TCollectionItem); override;
     { 주의: 카드가 <b>빠져나가는 순간</b>을 잡는다 — 여기라야 컬렉션을 직접 조작한 경로
@@ -199,7 +199,7 @@ type
     procedure Notify(AItem: TCollectionItem; AAction: TCollectionNotification); override;
   public
     /// <summary>이 컬렉션이 얹혀 있는 보드. 아직 붙지 않았으면 nil.</summary>
-    function  Board: TSCKanban;
+    function  Board: TKanban;
 
     constructor Create(AOwner: TPersistent);
 
@@ -209,18 +209,18 @@ type
     /// <param name="ALane">놓을 레인 키(선택). 레인을 쓰지 않으면 비워 둔다.</param>
     /// <returns>추가된 카드.</returns>
     function  Add(const ACaption: string; const AText: string = '';
-      const ALane: string = ''): TSCKanbanCard; overload;
+      const ALane: string = ''): TKanbanCard; overload;
 
     /// <summary>인덱스로 카드을(를) 얻는다(기본 프로퍼티).</summary>
     /// <param name="AIndex">0 부터의 인덱스.</param>
-    property Items[AIndex: Integer]: TSCKanbanCard read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TKanbanCard read GetItem write SetItem; default;
   end;
 
   /// <summary>보드의 세로 열 하나(= 작업 단계).</summary>
-  TSCKanbanColumn = class(TCollectionItem)
+  TKanbanColumn = class(TCollectionItem)
   private
     FCaption: string;
-    FCards: TSCKanbanCards;
+    FCards: TKanbanCards;
     FCollapsed: Boolean;
     FColor: TColor;
     FData: TObject;
@@ -228,7 +228,7 @@ type
     FTag: NativeInt;
     FWipLimit: Integer;
     procedure SetCaption(const AValue: string);
-    procedure SetCards(AValue: TSCKanbanCards);
+    procedure SetCards(AValue: TKanbanCards);
     procedure SetCollapsed(AValue: Boolean);
     procedure SetColor(AValue: TColor);
     procedure SetWipLimit(AValue: Integer);
@@ -249,7 +249,7 @@ type
     ///   <para>도메인 객체(주문·작업·환자 등)를 그대로 걸어 두는 자리다. <c>Tag</c> 가 정수
     ///   하나뿐이라 캐스팅으로 억지로 쓰던 것을 대신한다.</para>
     ///   <para>주의: <b>컨트롤은 이 객체를 소유하지 않는다</b> — 해제는 앱 몫이다. 카드가 지워질 때
-    ///   함께 정리하려면 <see cref="TSCKanban.OnCardRemoved"/> 에서 하면 된다(그 시점에는
+    ///   함께 정리하려면 <see cref="TKanban.OnCardRemoved"/> 에서 하면 된다(그 시점에는
     ///   카드가 아직 살아 있어 이 값을 읽을 수 있다).</para>
     ///   <para>주의: 객체는 <c>.dfm</c> 에 담을 수 없으므로 <b>published 가 아니다</b> — 코드로만 지정한다.</para>
     /// </remarks>
@@ -259,7 +259,7 @@ type
     /// <summary>열 머리글 문구.</summary>
     property Caption: string read FCaption write SetCaption;
     /// <summary>이 열의 카드 목록.</summary>
-    property Cards: TSCKanbanCards read FCards write SetCards;
+    property Cards: TKanbanCards read FCards write SetCards;
     /// <summary>접힘. 접으면 좁은 띠로 줄고 제목을 세로로 적는다.</summary>
     property Collapsed: Boolean read FCollapsed write SetCollapsed default False;
     /// <summary>
@@ -268,7 +268,7 @@ type
     /// <remarks>
     ///   주의: 머리글은 이 색으로 칠하고, <b>본문은 같은 색을 옅게(알파)</b> 깐다 — 색 하나로
     ///   열 전체가 구분된다. 배경을 통째로 다르게 그리려면
-    ///   <see cref="TSCKanban.OnDrawColumn"/> 을 쓴다.
+    ///   <see cref="TKanban.OnDrawColumn"/> 을 쓴다.
     /// </remarks>
     property Color: TColor read FColor write SetColor default clNone;
     /// <summary>열 식별자(카드 이동을 기록·복원할 때 쓴다).</summary>
@@ -279,21 +279,21 @@ type
     ///   동시 진행 한계(WIP). 0(기본)이면 제한 없음.
     /// </summary>
     /// <remarks>주의: 한계를 넘어도 <b>이동을 막지 않는다</b> — 표시만 한다. 막을지는 앱이
-    ///   <see cref="TSCKanban.OnCardMoving"/> 에서 정한다. 칸반에서 한계 초과는 "금지"가 아니라
+    ///   <see cref="TKanban.OnCardMoving"/> 에서 정한다. 칸반에서 한계 초과는 "금지"가 아니라
     ///   "지금 여기가 막혀 있다"는 신호이기 때문이다.</remarks>
     property WipLimit: Integer read FWipLimit write SetWipLimit default 0;
   end;
 
   /// <summary>보드의 열 목록.</summary>
-  TSCKanbanColumns = class(TSCOwnedCollection)
+  TKanbanColumns = class(TSCOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCKanbanColumn;
-    procedure SetItem(AIndex: Integer; AValue: TSCKanbanColumn);
+    function  GetItem(AIndex: Integer): TKanbanColumn;
+    procedure SetItem(AIndex: Integer; AValue: TKanbanColumn);
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
     /// <summary>이 컬렉션이 얹혀 있는 보드. 아직 붙지 않았으면 nil.</summary>
-    function  Board: TSCKanban;
+    function  Board: TKanban;
 
     constructor Create(AOwner: TPersistent);
 
@@ -303,20 +303,20 @@ type
     /// <param name="AWipLimit">동시 진행 한계(선택, 0=무제한).</param>
     /// <returns>추가된 열.</returns>
     function  Add(const ACaption: string; const AKey: string = '';
-      AWipLimit: Integer = 0): TSCKanbanColumn; overload;
+      AWipLimit: Integer = 0): TKanbanColumn; overload;
 
     /// <summary>키로 열을 찾는다.</summary>
-    /// <param name="AKey">찾을 <see cref="TSCKanbanColumn.Key"/>.</param>
+    /// <param name="AKey">찾을 <see cref="TKanbanColumn.Key"/>.</param>
     /// <returns>찾은 열. 없으면 nil.</returns>
-    function  FindByKey(const AKey: string): TSCKanbanColumn;
+    function  FindByKey(const AKey: string): TKanbanColumn;
 
     /// <summary>인덱스로 열을(를) 얻는다(기본 프로퍼티).</summary>
     /// <param name="AIndex">0 부터의 인덱스.</param>
-    property Items[AIndex: Integer]: TSCKanbanColumn read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TKanbanColumn read GetItem write SetItem; default;
   end;
 
   /// <summary>가로 그룹(스윔레인) 하나.</summary>
-  TSCKanbanLane = class(TCollectionItem)
+  TKanbanLane = class(TCollectionItem)
   private
     FCaption: string;
     FColor: TColor;
@@ -337,7 +337,7 @@ type
     ///   <para>도메인 객체(주문·작업·환자 등)를 그대로 걸어 두는 자리다. <c>Tag</c> 가 정수
     ///   하나뿐이라 캐스팅으로 억지로 쓰던 것을 대신한다.</para>
     ///   <para>주의: <b>컨트롤은 이 객체를 소유하지 않는다</b> — 해제는 앱 몫이다. 카드가 지워질 때
-    ///   함께 정리하려면 <see cref="TSCKanban.OnCardRemoved"/> 에서 하면 된다(그 시점에는
+    ///   함께 정리하려면 <see cref="TKanban.OnCardRemoved"/> 에서 하면 된다(그 시점에는
     ///   카드가 아직 살아 있어 이 값을 읽을 수 있다).</para>
     ///   <para>주의: 객체는 <c>.dfm</c> 에 담을 수 없으므로 <b>published 가 아니다</b> — 코드로만 지정한다.</para>
     /// </remarks>
@@ -351,22 +351,22 @@ type
     /// <remarks>주의: 이 값은 <b>캡션 글자색이 아니다</b> — 띠를 칠하고, 캡션은 언제나 테마의
     ///   보조 글자색으로 그린다.</remarks>
     property Color: TColor read FColor write SetColor default clNone;
-    /// <summary>레인 식별자 — 카드의 <see cref="TSCKanbanCard.Lane"/> 이 이 값을 가리킨다.</summary>
+    /// <summary>레인 식별자 — 카드의 <see cref="TKanbanCard.Lane"/> 이 이 값을 가리킨다.</summary>
     property Key: string read FKey write FKey;
     /// <summary>사용자 정수 값(VCL 관례). 컨트롤은 해석하지 않는다.</summary>
     property Tag: NativeInt read FTag write FTag default 0;
   end;
 
   /// <summary>보드의 레인 목록. 비어 있으면 스윔레인을 쓰지 않는 평범한 보드가 된다.</summary>
-  TSCKanbanLanes = class(TSCOwnedCollection)
+  TKanbanLanes = class(TSCOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCKanbanLane;
-    procedure SetItem(AIndex: Integer; AValue: TSCKanbanLane);
+    function  GetItem(AIndex: Integer): TKanbanLane;
+    procedure SetItem(AIndex: Integer; AValue: TKanbanLane);
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
     /// <summary>이 컬렉션이 얹혀 있는 보드. 아직 붙지 않았으면 nil.</summary>
-    function  Board: TSCKanban;
+    function  Board: TKanban;
 
     constructor Create(AOwner: TPersistent);
 
@@ -374,20 +374,20 @@ type
     /// <param name="ACaption">머리글 문구.</param>
     /// <param name="AKey">레인 식별자. 비우면 <paramref name="ACaption"/> 을 그대로 쓴다.</param>
     /// <returns>추가된 레인.</returns>
-    function  Add(const ACaption: string; const AKey: string = ''): TSCKanbanLane; overload;
+    function  Add(const ACaption: string; const AKey: string = ''): TKanbanLane; overload;
 
     /// <summary>키로 레인 인덱스를 찾는다.</summary>
-    /// <param name="AKey">찾을 <see cref="TSCKanbanLane.Key"/>.</param>
+    /// <param name="AKey">찾을 <see cref="TKanbanLane.Key"/>.</param>
     /// <returns>인덱스. 없으면 -1.</returns>
     function  IndexOfKey(const AKey: string): Integer;
 
     /// <summary>인덱스로 레인을(를) 얻는다(기본 프로퍼티).</summary>
     /// <param name="AIndex">0 부터의 인덱스.</param>
-    property Items[AIndex: Integer]: TSCKanbanLane read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TKanbanLane read GetItem write SetItem; default;
   end;
 
   /// <summary>카드 하나를 알리는 이벤트.</summary>
-  TSCKanbanCardEvent = procedure(ASender: TObject; ACard: TSCKanbanCard) of object;
+  TKanbanCardEvent = procedure(ASender: TObject; ACard: TKanbanCard) of object;
 
   /// <summary>
   ///   카드 이동 한 건의 전모 — 어디서 어디로, 몇 번째에서 몇 번째로.
@@ -398,13 +398,13 @@ type
   ///   서버에 순서를 저장하거나 되돌리기를 만들려면 <b>이전 자리</b>가 있어야 한다.
   ///   나중에 항목이 늘어도 이벤트 시그니처가 다시 깨지지 않는다.
   /// </remarks>
-  TSCKanbanMoveInfo = record
+  TKanbanMoveInfo = record
     /// <summary>옮기는 카드.</summary>
-    Card: TSCKanbanCard;
+    Card: TKanbanCard;
     /// <summary>떠나는 열. 새로 만들어져 아직 어디에도 없었으면 nil.</summary>
-    FromColumn: TSCKanbanColumn;
+    FromColumn: TKanbanColumn;
     /// <summary>도착할 열.</summary>
-    ToColumn: TSCKanbanColumn;
+    ToColumn: TKanbanColumn;
     /// <summary>떠나는 레인 키. 레인을 쓰지 않으면 빈 문자열.</summary>
     FromLane: string;
     /// <summary>도착할 레인 키.</summary>
@@ -422,13 +422,13 @@ type
   end;
 
   /// <summary>카드를 옮기기 <b>직전</b>에 묻는 이벤트. 막으려면 <c>AAllow := False</c>.</summary>
-  TSCKanbanCardMovingEvent = procedure(ASender: TObject; const AInfo: TSCKanbanMoveInfo;
+  TKanbanCardMovingEvent = procedure(ASender: TObject; const AInfo: TKanbanMoveInfo;
     var AAllow: Boolean) of object;
 
   /// <summary>
   ///   카드를 지우거나 새로 만들기 <b>직전</b>에 묻는 이벤트. 막으려면 <c>AAllow := False</c>.
   /// </summary>
-  TSCKanbanCardAllowEvent = procedure(ASender: TObject; ACard: TSCKanbanCard;
+  TKanbanCardAllowEvent = procedure(ASender: TObject; ACard: TKanbanCard;
     var AAllow: Boolean) of object;
 
   /// <summary>
@@ -441,21 +441,21 @@ type
   ///   <b>내 대화상자로</b> 고친다"이다. 스위치만 있으면 앱은 기능을 끄고 자기 UI 를 처음부터
   ///   다시 붙여야 하는데, 그러면 키보드·포커스 같은 것까지 두 벌이 된다.
   /// </remarks>
-  TSCKanbanRequestEvent = procedure(ASender: TObject; ACard: TSCKanbanCard;
+  TKanbanRequestEvent = procedure(ASender: TObject; ACard: TKanbanCard;
     var AHandled: Boolean) of object;
 
   /// <summary>
   ///   [+] 를 눌렀을 때 앱이 가로채는 이벤트. <c>AHandled := True</c> 면 내장 추가를 건너뛴다.
   /// </summary>
-  TSCKanbanAddRequestEvent = procedure(ASender: TObject; AColumn: TSCKanbanColumn;
+  TKanbanAddRequestEvent = procedure(ASender: TObject; AColumn: TKanbanColumn;
     const ALane: string; var AHandled: Boolean) of object;
 
   /// <summary>카드 제목을 고쳐 쓴 뒤에 알리는 이벤트.</summary>
-  TSCKanbanCardEditedEvent = procedure(ASender: TObject; ACard: TSCKanbanCard;
+  TKanbanCardEditedEvent = procedure(ASender: TObject; ACard: TKanbanCard;
     const AOldCaption: string) of object;
 
   /// <summary>카드를 옮긴 <b>뒤</b>에 알리는 이벤트. <c>ToIndex</c> 는 실제로 앉은 자리다.</summary>
-  TSCKanbanCardMovedEvent = procedure(ASender: TObject; const AInfo: TSCKanbanMoveInfo) of object;
+  TKanbanCardMovedEvent = procedure(ASender: TObject; const AInfo: TKanbanMoveInfo) of object;
 
   /// <summary>
   ///   열 <b>본문 배경</b>을 앱이 직접 그리고 싶을 때 쓰는 이벤트.
@@ -464,19 +464,19 @@ type
   ///   주의: <c>AHandled := True</c> 로 두면 기본 배경(틴트·구분선)을 <b>건너뛴다</b>.
   ///   <c>ARect</c> 는 머리글 아래 열 본문 전체이며, 카드는 이 위에 그려진다.
   /// </remarks>
-  TSCKanbanDrawColumnEvent = procedure(ASender: TObject; AD2D: TSCD2DCanvas;
-    AColumn: TSCKanbanColumn; const ARect: TRect; var AHandled: Boolean) of object;
+  TKanbanDrawColumnEvent = procedure(ASender: TObject; AD2D: TD2DCanvas;
+    AColumn: TKanbanColumn; const ARect: TRect; var AHandled: Boolean) of object;
 
   /// <summary>카드 오른쪽 위에 붙는 단추.</summary>
-  TSCKanbanCardButton = (
+  TKanbanCardButton = (
     kcbEdit,           /// (…) 고치기
     kcbDelete          /// (×) 지우기
   );
   /// <summary>카드에 그릴 단추의 조합. 빈 집합이면 아무 단추도 그리지 않는다.</summary>
-  TSCKanbanCardButtons = set of TSCKanbanCardButton;
+  TKanbanCardButtons = set of TKanbanCardButton;
 
   /// <summary>카드 단추를 언제 그릴지.</summary>
-  TSCKanbanCardButtonStyle = (
+  TKanbanCardButtonStyle = (
     kbsNone,           /// 그리지 않는다
     kbsHover,          /// 마우스를 올린 카드에만 (기본)
     kbsSelected,       /// 고른 카드에만
@@ -484,7 +484,7 @@ type
   );
 
   /// <summary>카드가 지금 어떤 상태로 그려지는지.</summary>
-  TSCKanbanCardState = (
+  TKanbanCardState = (
     kcsSelected,
     kcsHovered,        { 마우스가 올라와 있다 }
     kcsDragged,        { 끌고 있는 카드의 <b>원래 자리</b>(흐리게 남는 쪽) }
@@ -492,7 +492,7 @@ type
     kcsFlying          { 놓은 뒤 목표 자리로 날아가는 중 }
   );
   /// <summary>카드 상태의 조합. 한 카드가 여러 상태를 동시에 가질 수 있다(예: 고른 채 끌기).</summary>
-  TSCKanbanCardStates = set of TSCKanbanCardState;
+  TKanbanCardStates = set of TKanbanCardState;
 
   /// <summary>
   ///   카드를 앱이 <b>직접 그리는</b> 이벤트(OwnerDraw). <c>AHandled := True</c> 면 기본 그리기를
@@ -502,18 +502,18 @@ type
   ///   주의: 제자리 카드·뜬 카드·날아가는 카드가 <b>모두 이 훅을 지난다</b> — 상태는
   ///   <c>AState</c> 로 구분한다. 세 경우를 따로 그리게 두면 한 곳만 고쳐지는 날이 온다.
   ///   주의: 그림자·배경까지 전부 앱 몫이 된다. 모양만 조금 바꿀 거면
-  ///   <see cref="TSCKanbanCard.Html"/> 나 <see cref="TSCKanban.CardTemplate"/> 이 더 싸다.
+  ///   <see cref="TKanbanCard.Html"/> 나 <see cref="TKanban.CardTemplate"/> 이 더 싸다.
   /// </remarks>
-  TSCKanbanDrawCardEvent = procedure(ASender: TObject; AD2D: TSCD2DCanvas;
-    ACard: TSCKanbanCard; const ARect: TRect; AState: TSCKanbanCardStates;
+  TKanbanDrawCardEvent = procedure(ASender: TObject; AD2D: TD2DCanvas;
+    ACard: TKanbanCard; const ARect: TRect; AState: TKanbanCardStates;
     var AHandled: Boolean) of object;
 
   /// <summary>카드에 그릴 HTML 을 앱이 만들어 주는 이벤트.</summary>
-  TSCKanbanGetHtmlEvent = procedure(ASender: TObject; ACard: TSCKanbanCard;
+  TKanbanGetHtmlEvent = procedure(ASender: TObject; ACard: TKanbanCard;
     var AHtml: string) of object;
 
-  /// <summary><see cref="TSCKanbanGetHtmlEvent"/> 와 같은 인자의 익명 메서드 — <see cref="SCEvent"/> 로 건다.</summary>
-  TSCKanbanGetHtmlProc = reference to procedure(ASender: TObject; ACard: TSCKanbanCard;
+  /// <summary><see cref="TKanbanGetHtmlEvent"/> 와 같은 인자의 익명 메서드 — <see cref="SCEvent"/> 로 건다.</summary>
+  TKanbanGetHtmlProc = reference to procedure(ASender: TObject; ACard: TKanbanCard;
     var AHtml: string);
 
   /// <summary>
@@ -532,37 +532,37 @@ type
   ///   주의: <b>레인을 비워 두면 레인 머리글도 그리지 않는다</b> — 평범한 보드로 동작한다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCKanban = class(TSCScrollControl, ISCPrintable, ISCAccessible)
+  TKanban = class(TScrollControl, ISCPrintable, ISCAccessible)
   private
     FAllowDrag: Boolean;
     FCardGap: Integer;
     FCardHeight: Integer;
-    FCardStyle: TSCKanbanCardStyle;
+    FCardStyle: TKanbanCardStyle;
     FCardTemplate: string;
     FColumnGap: Integer;
     FColumnWidth: Integer;
-    FColumns: TSCKanbanColumns;
+    FColumns: TKanbanColumns;
     FHeaderHeight: Integer;
     FLaneHeaderWidth: Integer;
-    FLanes: TSCKanbanLanes;
+    FLanes: TKanbanLanes;
     FAllowCardEdit: Boolean;
     FAllowCardDelete: Boolean;
-    FCardButtons: TSCKanbanCardButtons;
-    FCardButtonStyle: TSCKanbanCardButtonStyle;
-    FHoverButton: TSCKanbanCardButton;
-    FHoverCard: TSCKanbanCard;
+    FCardButtons: TKanbanCardButtons;
+    FCardButtonStyle: TKanbanCardButtonStyle;
+    FHoverButton: TKanbanCardButton;
+    FHoverCard: TKanbanCard;
     FHoverOnButton: Boolean;
-    FSelected: TSCKanbanCard;
+    FSelected: TKanbanCard;
     FShowAddButton: Boolean;
     FShowCardCount: Boolean;
 
     { 인라인 제목 편집 — 트리뷰의 노드 편집과 같은 장치(TSCEdit 하나를 재사용). }
     FCardEditor: TSCEdit;
-    FEditCard: TSCKanbanCard;
+    FEditCard: TKanbanCard;
 
     { 드래그 상태 — 누른 카드와 놓일 자리. }
     FSuppressCardRemoving: Integer;   // 0 보다 크면 카드가 빠져도 「지워졌다」로 치지 않는다(열 사이 이동 등)
-    FDragCard: TSCKanbanCard;
+    FDragCard: TKanbanCard;
     FDragging: Boolean;
     FDragStartX: Integer;
     FDragStartY: Integer;
@@ -579,7 +579,7 @@ type
 
     { 놓은 뒤 날아가는 카드 — 안착과 되돌아가기가 같은 장치를 쓴다. }
     FFlyActive: Boolean;
-    FFlyCard: TSCKanbanCard;
+    FFlyCard: TKanbanCard;
     FFlyFrom: TRect;
     FFlyRect: TRect;
     FFlyTo: TRect;
@@ -590,40 +590,40 @@ type
 
     FPrintColsPerPage: Integer;
 
-    FOnCardClick: TSCKanbanCardEvent;
-    FOnCardDblClick: TSCKanbanCardEvent;
-    FOnCardMoved: TSCKanbanCardMovedEvent;
-    FOnCardMoving: TSCKanbanCardMovingEvent;
-    FOnAddRequest: TSCKanbanAddRequestEvent;
-    FOnDeleteRequest: TSCKanbanRequestEvent;
-    FOnEditRequest: TSCKanbanRequestEvent;
-    FOnCardAdded: TSCKanbanCardEvent;
-    FOnCardRemoved: TSCKanbanCardEvent;
-    FOnCardAdding: TSCKanbanCardAllowEvent;
-    FOnCardDeleting: TSCKanbanCardAllowEvent;
-    FOnCardEdited: TSCKanbanCardEditedEvent;
-    FOnDrawCard: TSCKanbanDrawCardEvent;
-    FOnDrawColumn: TSCKanbanDrawColumnEvent;
-    FOnGetCardHtml: TSCKanbanGetHtmlEvent;
+    FOnCardClick: TKanbanCardEvent;
+    FOnCardDblClick: TKanbanCardEvent;
+    FOnCardMoved: TKanbanCardMovedEvent;
+    FOnCardMoving: TKanbanCardMovingEvent;
+    FOnAddRequest: TKanbanAddRequestEvent;
+    FOnDeleteRequest: TKanbanRequestEvent;
+    FOnEditRequest: TKanbanRequestEvent;
+    FOnCardAdded: TKanbanCardEvent;
+    FOnCardRemoved: TKanbanCardEvent;
+    FOnCardAdding: TKanbanCardAllowEvent;
+    FOnCardDeleting: TKanbanCardAllowEvent;
+    FOnCardEdited: TKanbanCardEditedEvent;
+    FOnDrawCard: TKanbanDrawCardEvent;
+    FOnDrawColumn: TKanbanDrawColumnEvent;
+    FOnGetCardHtml: TKanbanGetHtmlEvent;
 
     procedure CardEditorExit(ASender: TObject);
     procedure CardEditorKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
     procedure SetAllowDrag(AValue: Boolean);
     procedure SetCardGap(AValue: Integer);
     procedure SetCardHeight(AValue: Integer);
-    procedure SetCardStyle(AValue: TSCKanbanCardStyle);
+    procedure SetCardStyle(AValue: TKanbanCardStyle);
     procedure SetCardTemplate(const AValue: string);
     procedure StyleChanged(ASender: TObject);
     { 카드에 실제로 그릴 HTML — Html → CardTemplate(치환) → 빈 문자열 순으로 고른다. }
-    function  CardHtmlOf(ACard: TSCKanbanCard): string;
+    function  CardHtmlOf(ACard: TKanbanCard): string;
     procedure SetColumnGap(AValue: Integer);
-    procedure SetColumns(AValue: TSCKanbanColumns);
+    procedure SetColumns(AValue: TKanbanColumns);
     procedure SetColumnWidth(AValue: Integer);
     procedure SetHeaderHeight(AValue: Integer);
     procedure SetLaneHeaderWidth(AValue: Integer);
-    procedure SetLanes(AValue: TSCKanbanLanes);
-    procedure SetCardButtons(AValue: TSCKanbanCardButtons);
-    procedure SetCardButtonStyle(AValue: TSCKanbanCardButtonStyle);
+    procedure SetLanes(AValue: TKanbanLanes);
+    procedure SetCardButtons(AValue: TKanbanCardButtons);
+    procedure SetCardButtonStyle(AValue: TKanbanCardButtonStyle);
     procedure SetShowAddButton(AValue: Boolean);
     procedure SetShowCardCount(AValue: Boolean);
     function  IsColumnsStored: Boolean;
@@ -633,8 +633,8 @@ type
     { 레인별 높이·y 를 다시 잰다. 레인이 없으면 레인 하나짜리로 취급한다. }
     procedure Layout;
     function  LaneCount: Integer;
-    function  LaneOfCard(ACard: TSCKanbanCard): Integer;
-    function  CardsInCell(AColumn: TSCKanbanColumn; ALane: Integer): TArray<TSCKanbanCard>;
+    function  LaneOfCard(ACard: TKanbanCard): Integer;
+    function  CardsInCell(AColumn: TKanbanColumn; ALane: Integer): TArray<TKanbanCard>;
     function  ColumnLeft(AIndex: Integer): Integer;
     function  ColumnWidthOf(AIndex: Integer): Integer;
     function  CardRectOf(AColumnIndex, ALane, ASlot: Integer): TRect;
@@ -646,12 +646,12 @@ type
     function  ContentOffset: TPoint;
     function  ContentToClient(const ARect: TRect): TRect;
     function  ClientToContent(AX, AY: Integer): TPoint;
-    function  SlotOfCard(ACard: TSCKanbanCard; out AColumnIndex, ALane, ASlot: Integer): Boolean;
+    function  SlotOfCard(ACard: TKanbanCard; out AColumnIndex, ALane, ASlot: Integer): Boolean;
     { 카드 한 장을 그린다 — 제자리·뜬 카드·날아가는 카드가 <b>같은 렌더</b>를 쓴다. }
-    procedure DrawCard(ACard: TSCKanbanCard; const ARect: TRect; AState: TSCKanbanCardStates;
+    procedure DrawCard(ACard: TKanbanCard; const ARect: TRect; AState: TKanbanCardStates;
       AAlpha: Single; AShadow: Boolean);
     { 놓은 카드를 목표 자리로 날려 보낸다(거부됐으면 제자리로). }
-    procedure FlyTo(ACard: TSCKanbanCard; const AFrom, ATo: TRect);
+    procedure FlyTo(ACard: TKanbanCard; const AFrom, ATo: TRect);
     function  BoardLeft: Integer;
     { 주의: <b>두 가지 물음을 <c>AForDrop</c> 으로 가른다</b> — "어느 카드 위인가"(선택)와
       "어느 자리에 끼울까"(드롭)는 경계가 다르다. 드롭은 카드 <b>가운데</b>가 경계이고,
@@ -663,17 +663,17 @@ type
     function  AddButtonRect(AColumnIndex: Integer): TRect;
     function  AddButtonAt(AX, AY: Integer): Integer;
     { 카드 오른쪽 위 단추 자리(클라이언트 좌표). 오른쪽부터 ×, … 순으로 놓인다. }
-    function  CardButtonRect(const ACardRect: TRect; AButton: TSCKanbanCardButton): TRect;
-    function  ShouldShowButtons(ACard: TSCKanbanCard): Boolean;
+    function  CardButtonRect(const ACardRect: TRect; AButton: TKanbanCardButton): TRect;
+    function  ShouldShowButtons(ACard: TKanbanCard): Boolean;
     { 그 자리에 단추가 있으면 True 와 종류를 돌려준다. }
-    function  CardButtonAt(AX, AY: Integer; ACard: TSCKanbanCard;
-      out AButton: TSCKanbanCardButton): Boolean;
+    function  CardButtonAt(AX, AY: Integer; ACard: TKanbanCard;
+      out AButton: TKanbanCardButton): Boolean;
     procedure UpdateHover(AX, AY: Integer);
     procedure CMMouseLeave(var AMessage: TMessage); message CM_MOUSELEAVE;
     procedure UpdateContentSize;
-    procedure DoCardClick(ACard: TSCKanbanCard); virtual;
-    procedure DoCardMoved(const AInfo: TSCKanbanMoveInfo); virtual;
-    function  DoCardMoving(const AInfo: TSCKanbanMoveInfo): Boolean; virtual;
+    procedure DoCardClick(ACard: TKanbanCard); virtual;
+    procedure DoCardMoved(const AInfo: TKanbanMoveInfo); virtual;
+    function  DoCardMoving(const AInfo: TKanbanMoveInfo): Boolean; virtual;
     procedure DblClick; override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     /// <summary>화살표 키를 받으려면 대화상자 키 처리에서 가져와야 합니다.</summary>
@@ -696,8 +696,8 @@ type
     ///   <c>FSelected</c> 를 직접 대입하지 않는다.
     /// </remarks>
     /// <param name="ACard">선택할 카드. <c>nil</c> 이면 선택을 지웁니다.</param>
-    procedure SetSelectedCard(ACard: TSCKanbanCard);
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure SetSelectedCard(ACard: TKanbanCard);
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -726,12 +726,12 @@ type
     /// </remarks>
     /// <param name="ACard">이름을 물을 카드.</param>
     /// <returns>읽어 줄 이름. 셋 다 비었으면 빈 문자열.</returns>
-    function  UIACardName(ACard: TSCKanbanCard): string; virtual;
+    function  UIACardName(ACard: TKanbanCard): string; virtual;
 
     /// <summary>UIA 요소 Id 가 가리키는 카드를 돌려줍니다.</summary>
     /// <param name="AId">카드 요소의 Id. 열·레인 Id 면 <c>nil</c>.</param>
     /// <returns>해당 카드. 없으면 <c>nil</c>.</returns>
-    function  UIACardOf(AId: Integer): TSCKanbanCard; virtual;
+    function  UIACardOf(AId: Integer): TKanbanCard; virtual;
 
     // ISCAccessible — 열(urGroup) → 레인(urGroup) → 카드(urListItem) 3계층.
     function  UIARole: TSCUIARole; virtual;
@@ -762,7 +762,7 @@ type
 
     /// <summary>카드가 컬렉션에서 빠지기 직전에 컬렉션이 부른다(내부용).</summary>
     /// <param name="ACard">빠질 카드. 아직 살아 있다.</param>
-    procedure CardRemoving(ACard: TSCKanbanCard);
+    procedure CardRemoving(ACard: TKanbanCard);
 
     /// <summary>
     ///   배치를 다시 재고 화면을 갱신한다. 컬렉션이 바뀌면 <b>자동으로</b> 불린다.
@@ -782,15 +782,15 @@ type
     /// <returns>만들어진 카드. 막혔으면 nil.</returns>
     /// <remarks>주의: <see cref="OnCardAdding"/> 은 <b>아직 컬렉션에 없는</b> 카드를 넘긴다 —
     ///   제목만 보고 판단할 수 있게 하기 위함이며, 막으면 그 자리에서 버린다.</remarks>
-    function  AddCard(AColumn: TSCKanbanColumn; const ACaption: string;
-      const ALane: string = ''): TSCKanbanCard;
+    function  AddCard(AColumn: TKanbanColumn; const ACaption: string;
+      const ALane: string = ''): TKanbanCard;
 
     /// <summary>
     ///   카드를 지운다. <see cref="OnCardDeleting"/> 이 막으면 지우지 않는다.
     /// </summary>
     /// <param name="ACard">지울 카드.</param>
     /// <returns>실제로 지웠으면 True.</returns>
-    function  DeleteCard(ACard: TSCKanbanCard): Boolean;
+    function  DeleteCard(ACard: TKanbanCard): Boolean;
 
     /// <summary>
     ///   카드 제목을 그 자리에서 고쳐 쓰게 한다(인라인 편집기를 띄운다).
@@ -799,14 +799,14 @@ type
     /// <remarks>주의: <see cref="AllowCardEdit"/> 가 꺼져 있으면 아무 일도 하지 않는다.
     ///   본문·색·기한처럼 제목 밖의 값은 <see cref="OnCardDblClick"/> 에서 앱이 대화상자를
     ///   띄워 다루는 자리다 — 보드가 모든 필드를 알 수는 없다.</remarks>
-    procedure BeginCardEdit(ACard: TSCKanbanCard);
+    procedure BeginCardEdit(ACard: TKanbanCard);
 
     /// <summary>인라인 편집을 끝낸다.</summary>
     /// <param name="AAccept">True 면 고친 제목을 적용한다.</param>
     procedure EndCardEdit(AAccept: Boolean);
 
     /// <summary>
-    ///   보드 전체에서 <see cref="TSCKanbanCard.Key"/> 로 카드를 찾는다.
+    ///   보드 전체에서 <see cref="TKanbanCard.Key"/> 로 카드를 찾는다.
     /// </summary>
     /// <param name="AKey">찾을 키. 빈 문자열이면 nil 을 돌려준다.</param>
     /// <returns>찾은 카드. 없으면 nil.</returns>
@@ -816,13 +816,13 @@ type
     ///   고유하게 유지하는 것은 앱의 몫이다.
     ///   주의: 제목(<c>Caption</c>)으로 찾지 말 것 — 사용자가 고치고 번역도 된다.
     /// </remarks>
-    function  FindCard(const AKey: string): TSCKanbanCard;
+    function  FindCard(const AKey: string): TKanbanCard;
 
     /// <summary>그 자리의 카드를 돌려준다.</summary>
     /// <param name="AX">클라이언트 좌표 X.</param>
     /// <param name="AY">클라이언트 좌표 Y.</param>
     /// <returns>카드. 빈자리면 nil.</returns>
-    function  CardAt(AX, AY: Integer): TSCKanbanCard;
+    function  CardAt(AX, AY: Integer): TKanbanCard;
 
     /// <summary>
     ///   카드를 다른 열·레인·자리로 옮긴다. 사용자가 끌어 옮긴 것과 <b>같은 경로</b>를 지난다.
@@ -834,7 +834,7 @@ type
     /// <returns>실제로 옮겼으면 True. <see cref="OnCardMoving"/> 이 막았으면 False.</returns>
     /// <remarks>주의: <b>코드로 옮겨도 <c>OnCardMoving</c>·<c>OnCardMoved</c> 가 발생한다</b> —
     ///   규칙 검사가 사용자 조작에서만 돌면 코드 경로로 규칙을 우회하게 된다.</remarks>
-    function  MoveCard(ACard: TSCKanbanCard; AToColumn: TSCKanbanColumn;
+    function  MoveCard(ACard: TKanbanCard; AToColumn: TKanbanColumn;
       const AToLane: string = ''; AIndex: Integer = -1): Boolean;
 
     { ISCPrintable — 열을 가로로 나눠 찍는다. }
@@ -845,14 +845,14 @@ type
     /// <returns>총 페이지 수. 열이 없으면 0.</returns>
     /// <remarks>주의: 보드는 <b>가로로만</b> 나눕니다. 세로로도 자르면 한 카드가 두 장에 걸쳐
     ///   반씩 나오는데, 목록과 달리 카드는 반쪽이 읽히지 않습니다.</remarks>
-    function  PreparePrint(const APage: TSCPrintPageInfo): Integer;
+    function  PreparePrint(const APage: TPrintPageInfo): Integer;
     /// <summary>계산된 배치로 한 페이지를 캔버스에 그립니다(<c>ISCPrintable</c>).</summary>
     /// <param name="ACanvas">그릴 캔버스.</param>
     /// <param name="APage">그릴 페이지 정보.</param>
-    procedure PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+    procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 
     /// <summary>지금 고른 카드(없으면 nil).</summary>
-    property SelectedCard: TSCKanbanCard read FSelected;
+    property SelectedCard: TKanbanCard read FSelected;
   published
     /// <summary>Delete 키로 고른 카드를 지울 수 있는지. 기본 True.</summary>
     /// <remarks>지우기 전에 <see cref="OnCardDeleting"/> 으로 묻는다 — 되돌릴 수 없는 동작이라
@@ -869,7 +869,7 @@ type
     ///   ×는 <see cref="OnDeleteRequest"/> → <see cref="AllowCardDelete"/> →
     ///   <see cref="OnCardDeleting"/>, …는 <see cref="OnEditRequest"/> →
     ///   <see cref="AllowCardEdit"/>. 새 경로를 만들면 규칙이 두 벌이 된다.</remarks>
-    property CardButtons: TSCKanbanCardButtons read FCardButtons write SetCardButtons
+    property CardButtons: TKanbanCardButtons read FCardButtons write SetCardButtons
       default [kcbEdit, kcbDelete];
     /// <summary>
     ///   카드 단추를 언제 그릴지. 기본 <c>kbsHover</c>.
@@ -879,16 +879,16 @@ type
     ///   오폭을 부른다</b>. 지우기는 되돌릴 수 없으므로 그 카드로 손이 간 순간에만 나타나는 편이
     ///   안전하다(페이지컨트롤 탭의 닫기 단추와 같은 규칙이다).
     /// </remarks>
-    property CardButtonStyle: TSCKanbanCardButtonStyle read FCardButtonStyle
+    property CardButtonStyle: TKanbanCardButtonStyle read FCardButtonStyle
       write SetCardButtonStyle default kbsHover;
     /// <summary>카드 사이 간격(96DPI 논리값). 기본 6.</summary>
     property CardGap: Integer read FCardGap write SetCardGap default 6;
     /// <summary>
     ///   카드의 모양 — 테두리·모서리·그림자·여백.
     /// </summary>
-    /// <remarks>카드별로 <b>색</b>만 다르게 하려면 <see cref="TSCKanbanCard.Color"/> 를 쓴다.
+    /// <remarks>카드별로 <b>색</b>만 다르게 하려면 <see cref="TKanbanCard.Color"/> 를 쓴다.
     ///   여기서 안 되는 모양은 <see cref="OnDrawCard"/> 로 직접 그린다.</remarks>
-    property CardStyle: TSCKanbanCardStyle read FCardStyle write SetCardStyle;
+    property CardStyle: TKanbanCardStyle read FCardStyle write SetCardStyle;
     /// <summary>카드 높이(96DPI 논리값). 기본 56.</summary>
     /// <remarks>주의: 높이는 <b>고정</b>이다. HTML 이 길면 카드 안에서 잘린다 — 내용에 따라
     ///   높이를 달리하면 자리 계산(슬롯)이 통째로 달라지므로 별도 작업으로 둔다.</remarks>
@@ -903,7 +903,7 @@ type
     ///     '&lt;b&gt;{caption}&lt;/b&gt;&lt;br&gt;&lt;span style="color:#64748b"&gt;{text}&lt;/span&gt;';
     ///   </code>
     ///   주의: 카드마다 <b>구조</b>가 다르면 틀 하나로는 안 된다 — 그때는
-    ///   <see cref="TSCKanbanCard.Html"/> 을 카드별로 주거나 <see cref="OnGetCardHtml"/> 을 쓴다.
+    ///   <see cref="TKanbanCard.Html"/> 을 카드별로 주거나 <see cref="OnGetCardHtml"/> 을 쓴다.
     ///   주의: 치환은 단순 문자열 바꾸기다. 값에 <c>&lt;</c> 가 들어 있으면 태그로 읽히므로
     ///   위험한 값은 앱이 미리 이스케이프한다.
     /// </remarks>
@@ -911,7 +911,7 @@ type
     /// <summary>열 사이 간격(96DPI 논리값). 기본 8.</summary>
     property ColumnGap: Integer read FColumnGap write SetColumnGap default 8;
     /// <summary>열 목록.</summary>
-    property Columns: TSCKanbanColumns read FColumns write SetColumns stored IsColumnsStored;
+    property Columns: TKanbanColumns read FColumns write SetColumns stored IsColumnsStored;
     /// <summary>열 하나의 폭(96DPI 논리값). 기본 200.</summary>
     property ColumnWidth: Integer read FColumnWidth write SetColumnWidth default 200;
     /// <summary>열 머리글 높이(96DPI 논리값). 기본 30.</summary>
@@ -919,7 +919,7 @@ type
     /// <summary>레인 머리글 폭(96DPI 논리값). 기본 84. 레인이 없으면 쓰이지 않는다.</summary>
     property LaneHeaderWidth: Integer read FLaneHeaderWidth write SetLaneHeaderWidth default 84;
     /// <summary>가로 그룹(스윔레인) 목록. 비우면 평범한 보드가 된다.</summary>
-    property Lanes: TSCKanbanLanes read FLanes write SetLanes stored IsLanesStored;
+    property Lanes: TKanbanLanes read FLanes write SetLanes stored IsLanesStored;
     /// <summary>열 머리글 오른쪽에 카드 추가(+) 단추를 그릴지. 기본 True.</summary>
     /// <remarks>누르면 빈 제목의 카드를 만들고 <b>곧바로 인라인 편집</b>을 띄운다 —
     ///   제목 없는 카드가 남지 않도록 Esc 로 취소하면 그 카드는 지워진다.</remarks>
@@ -932,20 +932,20 @@ type
     /// </summary>
     /// <remarks>앱이 자기 대화상자로 새 일감을 받고 싶을 때 쓴다. 만든 카드를 보드에 넣는 것은
     ///   <see cref="AddCard"/> 또는 <c>Columns[i].Cards.Add</c> 로 하면 된다.</remarks>
-    property OnAddRequest: TSCKanbanAddRequestEvent read FOnAddRequest write FOnAddRequest;
+    property OnAddRequest: TKanbanAddRequestEvent read FOnAddRequest write FOnAddRequest;
     /// <summary>
     ///   Delete 키를 눌렀을 때 — <c>AHandled := True</c> 면 <b>내장 삭제를 건너뛴다</b>.
     /// </summary>
     /// <remarks>확인 대화상자를 띄우고 앱이 <see cref="DeleteCard"/> 를 부르는 자리다.
     ///   단순히 못 지우게 할 거면 <see cref="OnCardDeleting"/> 에서 막는 편이 낫다.</remarks>
-    property OnDeleteRequest: TSCKanbanRequestEvent read FOnDeleteRequest write FOnDeleteRequest;
+    property OnDeleteRequest: TKanbanRequestEvent read FOnDeleteRequest write FOnDeleteRequest;
     /// <summary>
     ///   F2·더블클릭으로 편집을 시작하려 할 때 — <c>AHandled := True</c> 면
     ///   <b>내장 인라인 편집을 건너뛴다</b>.
     /// </summary>
     /// <remarks>주의: 제목만 고치는 인라인 편집으로는 모자라고 본문·기한·담당자까지 받아야 할 때,
     ///   여기서 앱의 상세 편집 대화상자를 연다.</remarks>
-    property OnEditRequest: TSCKanbanRequestEvent read FOnEditRequest write FOnEditRequest;
+    property OnEditRequest: TKanbanRequestEvent read FOnEditRequest write FOnEditRequest;
     /// <summary>
     ///   카드가 만들어진 뒤 — 값까지 다 채워진 상태로 온다.
     /// </summary>
@@ -957,7 +957,7 @@ type
     ///   반대쪽인 <see cref="OnCardRemoved"/> 는 <b>모든 경로</b>에서 온다(비대칭이 의도적이다 —
     ///   지우기는 컨트롤의 Delete 키로도 일어난다).
     /// </remarks>
-    property OnCardAdded: TSCKanbanCardEvent read FOnCardAdded write FOnCardAdded;
+    property OnCardAdded: TKanbanCardEvent read FOnCardAdded write FOnCardAdded;
     /// <summary>
     ///   카드가 보드에서 <b>빠지기 직전</b> — 아직 살아 있어 <c>Key</c>·<c>Caption</c> 을 읽을 수 있다.
     /// </summary>
@@ -970,41 +970,41 @@ type
     ///   <para>주의: 보드가 해제되는 중에는 오지 않는다 — 창을 닫으며 카드가 전부 빠지는 것을
     ///   "사용자가 지웠다"로 읽으면 서버에 삭제가 쏟아진다.</para>
     /// </remarks>
-    property OnCardRemoved: TSCKanbanCardEvent read FOnCardRemoved write FOnCardRemoved;
+    property OnCardRemoved: TKanbanCardEvent read FOnCardRemoved write FOnCardRemoved;
     /// <summary>카드를 만들기 직전 — <c>AAllow := False</c> 로 막을 수 있다.</summary>
-    property OnCardAdding: TSCKanbanCardAllowEvent read FOnCardAdding write FOnCardAdding;
+    property OnCardAdding: TKanbanCardAllowEvent read FOnCardAdding write FOnCardAdding;
     /// <summary>카드를 눌렀을 때.</summary>
-    property OnCardClick: TSCKanbanCardEvent read FOnCardClick write FOnCardClick;
+    property OnCardClick: TKanbanCardEvent read FOnCardClick write FOnCardClick;
     /// <summary>카드를 지우기 직전 — <c>AAllow := False</c> 로 막을 수 있다.</summary>
-    property OnCardDeleting: TSCKanbanCardAllowEvent read FOnCardDeleting write FOnCardDeleting;
+    property OnCardDeleting: TKanbanCardAllowEvent read FOnCardDeleting write FOnCardDeleting;
     /// <summary>카드 제목을 고쳐 쓴 뒤.</summary>
-    property OnCardEdited: TSCKanbanCardEditedEvent read FOnCardEdited write FOnCardEdited;
+    property OnCardEdited: TKanbanCardEditedEvent read FOnCardEdited write FOnCardEdited;
     /// <summary>카드를 두 번 눌렀을 때(상세 편집을 여는 자리).</summary>
-    property OnCardDblClick: TSCKanbanCardEvent read FOnCardDblClick write FOnCardDblClick;
+    property OnCardDblClick: TKanbanCardEvent read FOnCardDblClick write FOnCardDblClick;
     /// <summary>카드를 옮긴 뒤.</summary>
-    property OnCardMoved: TSCKanbanCardMovedEvent read FOnCardMoved write FOnCardMoved;
+    property OnCardMoved: TKanbanCardMovedEvent read FOnCardMoved write FOnCardMoved;
     /// <summary>
     ///   카드를 옮기기 직전 — <c>AAllow := False</c> 로 막을 수 있다.
     /// </summary>
     /// <remarks>주의: 상태 전이 규칙·권한은 <b>여기 한 곳</b>에서 본다. 코드로 옮기는
     ///   <see cref="MoveCard"/> 도 이 훅을 지나므로 규칙이 한 벌로 유지된다.</remarks>
-    property OnCardMoving: TSCKanbanCardMovingEvent read FOnCardMoving write FOnCardMoving;
+    property OnCardMoving: TKanbanCardMovingEvent read FOnCardMoving write FOnCardMoving;
     /// <summary>카드를 직접 그릴 때(OwnerDraw). <c>AHandled := True</c> 면 기본 그리기를 건너뛴다.</summary>
-    property OnDrawCard: TSCKanbanDrawCardEvent read FOnDrawCard write FOnDrawCard;
+    property OnDrawCard: TKanbanDrawCardEvent read FOnDrawCard write FOnDrawCard;
     /// <summary>
     ///   카드에 그릴 HTML 을 그때그때 만들어 줄 때. 여기서 준 값이 <b>가장 우선</b>한다.
     /// </summary>
     /// <remarks>카드마다 구조가 다른 경우(담당자 아바타가 있는 카드/없는 카드)에 쓴다.
     ///   그리는 중에 불리므로 <b>무거운 계산은 넣지 말 것</b>.</remarks>
-    property OnGetCardHtml: TSCKanbanGetHtmlEvent read FOnGetCardHtml write FOnGetCardHtml;
+    property OnGetCardHtml: TKanbanGetHtmlEvent read FOnGetCardHtml write FOnGetCardHtml;
     /// <summary>
     ///   열 본문 배경을 직접 그릴 때. <c>AHandled := True</c> 면 기본 배경을 건너뛴다.
     /// </summary>
     /// <remarks>
-    ///   단계별 색만 필요하면 <see cref="TSCKanbanColumn.Color"/> 하나로 충분하다 —
+    ///   단계별 색만 필요하면 <see cref="TKanbanColumn.Color"/> 하나로 충분하다 —
     ///   이 훅은 그라디언트·무늬·상태 표시처럼 <b>색 하나로 안 되는</b> 배경을 위한 것이다.
     /// </remarks>
-    property OnDrawColumn: TSCKanbanDrawColumnEvent read FOnDrawColumn write FOnDrawColumn;
+    property OnDrawColumn: TKanbanDrawColumnEvent read FOnDrawColumn write FOnDrawColumn;
 
     property Align;
     property Anchors;
@@ -1017,11 +1017,11 @@ type
     property Width;
   end;
 
-/// <summary>람다를 <see cref="TSCKanbanGetHtmlEvent"/>(<c>OnGetCardHtml</c>) 로 바꾼다.</summary>
+/// <summary>람다를 <see cref="TKanbanGetHtmlEvent"/>(<c>OnGetCardHtml</c>) 로 바꾼다.</summary>
 /// <param name="AOwner">람다를 쥔 어댑터의 주인 — 보통 칸반 자신. 주인이 해제될 때 람다도 풀린다.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
-function SCEvent(AOwner: TComponent; const AProc: TSCKanbanGetHtmlProc): TSCKanbanGetHtmlEvent; overload;
+function SCEvent(AOwner: TComponent; const AProc: TKanbanGetHtmlProc): TKanbanGetHtmlEvent; overload;
 
 implementation
 
@@ -1030,33 +1030,33 @@ uses
   System.SysUtils,
   System.Math,
   System.Generics.Collections,   { TList<TSCUIAElement> — UIA 요소를 모을 때만 쓴다 }
-  SCAnimate,       { TSCAnimate.Run/Stop — 전역 엔진이 굴린다(컨트롤마다 타이머를 두지 않는다) }
+  SCAnimate,       { TAnimate.Run/Stop — 전역 엔진이 굴린다(컨트롤마다 타이머를 두지 않는다) }
   SCTheme,
   SCEvents;
 {$ENDREGION}
 
 type
-  { 람다 하나를 쥐고 TSCKanbanGetHtmlEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
-  TSCKanbanGetHtmlAdapter = class(TComponent)
+  { 람다 하나를 쥐고 TKanbanGetHtmlEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
+  TKanbanGetHtmlAdapter = class(TComponent)
   public
-    Proc: TSCKanbanGetHtmlProc;
-    procedure Invoke(ASender: TObject; ACard: TSCKanbanCard; var AHtml: string);
+    Proc: TKanbanGetHtmlProc;
+    procedure Invoke(ASender: TObject; ACard: TKanbanCard; var AHtml: string);
   end;
 
-procedure TSCKanbanGetHtmlAdapter.Invoke(ASender: TObject; ACard: TSCKanbanCard; var AHtml: string);
+procedure TKanbanGetHtmlAdapter.Invoke(ASender: TObject; ACard: TKanbanCard; var AHtml: string);
 begin
   // 주의: 지역 변수로 붙잡고 부른다 — 람다가 주인을 해제해도 도는 클로저는 산다.
   var LProc := Proc;
   LProc(ASender, ACard, AHtml);
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCKanbanGetHtmlProc): TSCKanbanGetHtmlEvent;
+function SCEvent(AOwner: TComponent; const AProc: TKanbanGetHtmlProc): TKanbanGetHtmlEvent;
 begin
   Result := nil;
   if Assigned(AProc) then
   begin
     SCEventCheckOwner(AOwner);
-    var LAdapter := TSCKanbanGetHtmlAdapter.Create(AOwner);
+    var LAdapter := TKanbanGetHtmlAdapter.Create(AOwner);
     LAdapter.Proc := AProc;
     Result := LAdapter.Invoke;
   end;
@@ -1071,39 +1071,39 @@ const
   KB_MIN_LANE_ROWS = 1;   { 레인이 비어도 이만큼 높이는 남긴다 }
 
   { UIA 요소 Id 의 자릿수 — 열·레인·카드 세 계층이 한 번호 공간을 나눠 쓴다.
-    주의: 목록 인덱스를 그대로 Id 로 쓰는 다른 컨트롤(TSCToolBar·TSCNavView)과 다른 이유는
+    주의: 목록 인덱스를 그대로 Id 로 쓰는 다른 컨트롤(TToolBar·TNavView)과 다른 이유는
     칸반의 요소가 <b>2차원 격자 안의 목록</b>이라 인덱스 하나로는 자리를 못 가리키기 때문이다.
     상한: 열 2147 · 레인 99 · 셀당 카드 9999. }
   KB_UIA_COL = 1000000;
   KB_UIA_LANE = 10000;
 
-{$REGION 'TSCKanbanMoveInfo'}
+{$REGION 'TKanbanMoveInfo'}
 
-function TSCKanbanMoveInfo.IsReorder: Boolean;
+function TKanbanMoveInfo.IsReorder: Boolean;
 begin
   Result := (FromColumn = ToColumn) and SameText(FromLane, ToLane);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCKanbanCardStyle'}
+{$REGION 'TKanbanCardStyle'}
 
-function TSCKanbanCardStyle.IsShadowAlphaStored: Boolean;
+function TKanbanCardStyle.IsShadowAlphaStored: Boolean;
 begin
   Result := Abs(FShadowAlpha - 0.16) > 1E-6;
 end;
 
-function TSCKanbanCardStyle.IsSelectedBorderWidthStored: Boolean;
+function TKanbanCardStyle.IsSelectedBorderWidthStored: Boolean;
 begin
   Result := Abs(FSelectedBorderWidth - 1) > 1E-6;
 end;
 
-function TSCKanbanCardStyle.IsBorderWidthStored: Boolean;
+function TKanbanCardStyle.IsBorderWidthStored: Boolean;
 begin
   Result := Abs(FBorderWidth - 1) > 1E-6;
 end;
 
-constructor TSCKanbanCardStyle.Create(AOwner: TPersistent = nil);
+constructor TKanbanCardStyle.Create(AOwner: TPersistent = nil);
 begin
   inherited Create(AOwner);
 
@@ -1120,11 +1120,11 @@ begin
   FShadowOffsetY := 3;
 end;
 
-procedure TSCKanbanCardStyle.Assign(ASource: TPersistent);
+procedure TKanbanCardStyle.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCKanbanCardStyle then
+  if ASource is TKanbanCardStyle then
   begin
-    var LSrc := TSCKanbanCardStyle(ASource);
+    var LSrc := TKanbanCardStyle(ASource);
 
     FBorderColor := LSrc.FBorderColor;
     FBorderWidth := LSrc.FBorderWidth;
@@ -1146,7 +1146,7 @@ begin
   inherited Assign(ASource);
 end;
 
-procedure TSCKanbanCardStyle.SetBorderColor(AValue: TColor);
+procedure TKanbanCardStyle.SetBorderColor(AValue: TColor);
 begin
   if FBorderColor <> AValue then
   begin
@@ -1155,7 +1155,7 @@ begin
   end;
 end;
 
-procedure TSCKanbanCardStyle.SetBorderWidth(AValue: Single);
+procedure TKanbanCardStyle.SetBorderWidth(AValue: Single);
 begin
   if AValue < 0 then
   begin
@@ -1169,7 +1169,7 @@ begin
   end;
 end;
 
-procedure TSCKanbanCardStyle.SetPadding(AValue: Integer);
+procedure TKanbanCardStyle.SetPadding(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1183,7 +1183,7 @@ begin
   end;
 end;
 
-procedure TSCKanbanCardStyle.SetRadius(AValue: Integer);
+procedure TKanbanCardStyle.SetRadius(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1197,7 +1197,7 @@ begin
   end;
 end;
 
-procedure TSCKanbanCardStyle.SetSelectedBorderColor(AValue: TColor);
+procedure TKanbanCardStyle.SetSelectedBorderColor(AValue: TColor);
 begin
   if FSelectedBorderColor <> AValue then
   begin
@@ -1206,7 +1206,7 @@ begin
   end;
 end;
 
-procedure TSCKanbanCardStyle.SetSelectedBorderWidth(AValue: Single);
+procedure TKanbanCardStyle.SetSelectedBorderWidth(AValue: Single);
 begin
   if AValue < 0 then
   begin
@@ -1220,7 +1220,7 @@ begin
   end;
 end;
 
-procedure TSCKanbanCardStyle.SetShadow(AValue: Boolean);
+procedure TKanbanCardStyle.SetShadow(AValue: Boolean);
 begin
   if FShadow <> AValue then
   begin
@@ -1229,7 +1229,7 @@ begin
   end;
 end;
 
-procedure TSCKanbanCardStyle.SetShadowAlpha(AValue: Single);
+procedure TKanbanCardStyle.SetShadowAlpha(AValue: Single);
 begin
   if AValue < 0 then
   begin
@@ -1248,7 +1248,7 @@ begin
   end;
 end;
 
-procedure TSCKanbanCardStyle.SetShadowColor(AValue: TColor);
+procedure TKanbanCardStyle.SetShadowColor(AValue: TColor);
 begin
   if FShadowColor <> AValue then
   begin
@@ -1257,7 +1257,7 @@ begin
   end;
 end;
 
-procedure TSCKanbanCardStyle.SetShadowOffsetX(AValue: Integer);
+procedure TKanbanCardStyle.SetShadowOffsetX(AValue: Integer);
 begin
   if FShadowOffsetX <> AValue then
   begin
@@ -1266,7 +1266,7 @@ begin
   end;
 end;
 
-procedure TSCKanbanCardStyle.SetShadowOffsetY(AValue: Integer);
+procedure TKanbanCardStyle.SetShadowOffsetY(AValue: Integer);
 begin
   if FShadowOffsetY <> AValue then
   begin
@@ -1277,32 +1277,32 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCKanbanCard'}
+{$REGION 'TKanbanCard'}
 
-constructor TSCKanbanCard.Create(ACollection: TCollection);
+constructor TKanbanCard.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
 
   FColor := clNone;
 end;
 
-function TSCKanbanCard.Column: TSCKanbanColumn;
+function TKanbanCard.Column: TKanbanColumn;
 begin
   Result := nil;
 
-  if not (Collection is TSCKanbanCards) then
+  if not (Collection is TKanbanCards) then
   begin
     Exit;
   end;
 
-  var LOwner := TSCKanbanCards(Collection).Owner;
-  if LOwner is TSCKanbanColumn then
+  var LOwner := TKanbanCards(Collection).Owner;
+  if LOwner is TKanbanColumn then
   begin
-    Result := TSCKanbanColumn(LOwner);
+    Result := TKanbanColumn(LOwner);
   end;
 end;
 
-function TSCKanbanCard.GetDisplayName: string;
+function TKanbanCard.GetDisplayName: string;
 begin
   if FCaption <> '' then
   begin
@@ -1313,7 +1313,7 @@ begin
   Result := inherited GetDisplayName;
 end;
 
-procedure TSCKanbanCard.SetCaption(const AValue: string);
+procedure TKanbanCard.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -1322,7 +1322,7 @@ begin
   end;
 end;
 
-procedure TSCKanbanCard.SetColor(AValue: TColor);
+procedure TKanbanCard.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -1331,7 +1331,7 @@ begin
   end;
 end;
 
-procedure TSCKanbanCard.SetHtml(const AValue: string);
+procedure TKanbanCard.SetHtml(const AValue: string);
 begin
   if FHtml <> AValue then
   begin
@@ -1340,7 +1340,7 @@ begin
   end;
 end;
 
-procedure TSCKanbanCard.SetLane(const AValue: string);
+procedure TKanbanCard.SetLane(const AValue: string);
 begin
   if FLane <> AValue then
   begin
@@ -1349,7 +1349,7 @@ begin
   end;
 end;
 
-procedure TSCKanbanCard.SetText(const AValue: string);
+procedure TKanbanCard.SetText(const AValue: string);
 begin
   if FText <> AValue then
   begin
@@ -1360,41 +1360,41 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCKanbanCards'}
+{$REGION 'TKanbanCards'}
 
-constructor TSCKanbanCards.Create(AOwner: TPersistent);
+constructor TKanbanCards.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCKanbanCard);
+  inherited Create(AOwner, TKanbanCard);
 end;
 
-function TSCKanbanCards.Add(const ACaption: string; const AText: string = '';
-  const ALane: string = ''): TSCKanbanCard;
+function TKanbanCards.Add(const ACaption: string; const AText: string = '';
+  const ALane: string = ''): TKanbanCard;
 begin
-  Result := TSCKanbanCard(inherited Add);
+  Result := TKanbanCard(inherited Add);
   Result.Caption := ACaption;
   Result.Text := AText;
   Result.Lane := ALane;
 end;
 
-function TSCKanbanCards.Board: TSCKanban;
+function TKanbanCards.Board: TKanban;
 begin
   Result := nil;
 
   { 카드 → 열 → 열 컬렉션 → 보드. 같은 유닛이라 protected GetOwner 를 부를 수 있다. }
   var LOwner := GetOwner;
-  if not (LOwner is TSCKanbanColumn) then
+  if not (LOwner is TKanbanColumn) then
   begin
     Exit;
   end;
 
-  var LColl := TSCKanbanColumn(LOwner).Collection;
-  if LColl is TSCKanbanColumns then
+  var LColl := TKanbanColumn(LOwner).Collection;
+  if LColl is TKanbanColumns then
   begin
-    Result := TSCKanbanColumns(LColl).Board;
+    Result := TKanbanColumns(LColl).Board;
   end;
 end;
 
-procedure TSCKanbanCards.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
+procedure TKanbanCards.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
 begin
   { 주의: 빼내기 전에 알린다 — 뺀 뒤에는 이미 해제돼 값을 읽을 수 없다.
     지울 때는 통지가 둘(cnDeleting, cnExtracting) 온다. 둘 다 받으면 「지워졌다」가 카드마다 두 번 나간다 —
@@ -1402,16 +1402,16 @@ begin
   if AAction = cnExtracting then
   begin
     var LBoard := Board;
-    if Assigned(LBoard) and (AItem is TSCKanbanCard) then
+    if Assigned(LBoard) and (AItem is TKanbanCard) then
     begin
-      LBoard.CardRemoving(TSCKanbanCard(AItem));
+      LBoard.CardRemoving(TKanbanCard(AItem));
     end;
   end;
 
   inherited Notify(AItem, AAction);
 end;
 
-procedure TSCKanbanCards.Update(AItem: TCollectionItem);
+procedure TKanbanCards.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
@@ -1422,41 +1422,41 @@ begin
   end;
 end;
 
-function TSCKanbanCards.GetItem(AIndex: Integer): TSCKanbanCard;
+function TKanbanCards.GetItem(AIndex: Integer): TKanbanCard;
 begin
-  Result := TSCKanbanCard(inherited GetItem(AIndex));
+  Result := TKanbanCard(inherited GetItem(AIndex));
 end;
 
-procedure TSCKanbanCards.SetItem(AIndex: Integer; AValue: TSCKanbanCard);
+procedure TKanbanCards.SetItem(AIndex: Integer; AValue: TKanbanCard);
 begin
   inherited SetItem(AIndex, AValue);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCKanbanColumn'}
+{$REGION 'TKanbanColumn'}
 
-constructor TSCKanbanColumn.Create(ACollection: TCollection);
+constructor TKanbanColumn.Create(ACollection: TCollection);
 begin
   FColor := clNone;
 
   { 주의: <b>하위 컬렉션은 <c>inherited</c> 보다 먼저 만든다.</b> <c>inherited Create</c> 안에서
-    이 항목이 컬렉션에 끼워지고, 그 순간 <see cref="TSCKanbanColumns.Update"/> → 보드의
+    이 항목이 컬렉션에 끼워지고, 그 순간 <see cref="TKanbanColumns.Update"/> → 보드의
     <c>Layout</c> 이 <b>곧바로</b> 돈다. 그때 <c>FCards</c> 가 nil 이면 <c>Cards.Count</c> 에서
     접근 위반이다 — 컴파일은 통과하고 <b>보드를 처음 여는 순간</b> 죽는다. }
-  FCards := TSCKanbanCards.Create(Self);
+  FCards := TKanbanCards.Create(Self);
 
   inherited Create(ACollection);
 end;
 
-destructor TSCKanbanColumn.Destroy;
+destructor TKanbanColumn.Destroy;
 begin
   FCards.Free;
 
   inherited Destroy;
 end;
 
-function TSCKanbanColumn.GetDisplayName: string;
+function TKanbanColumn.GetDisplayName: string;
 begin
   if FCaption <> '' then
   begin
@@ -1467,12 +1467,12 @@ begin
   Result := inherited GetDisplayName;
 end;
 
-function TSCKanbanColumn.IsOverWip: Boolean;
+function TKanbanColumn.IsOverWip: Boolean;
 begin
   Result := (FWipLimit > 0) and (FCards.Count > FWipLimit);
 end;
 
-procedure TSCKanbanColumn.SetCaption(const AValue: string);
+procedure TKanbanColumn.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -1481,12 +1481,12 @@ begin
   end;
 end;
 
-procedure TSCKanbanColumn.SetCards(AValue: TSCKanbanCards);
+procedure TKanbanColumn.SetCards(AValue: TKanbanCards);
 begin
   FCards.Assign(AValue);
 end;
 
-procedure TSCKanbanColumn.SetCollapsed(AValue: Boolean);
+procedure TKanbanColumn.SetCollapsed(AValue: Boolean);
 begin
   if FCollapsed <> AValue then
   begin
@@ -1495,7 +1495,7 @@ begin
   end;
 end;
 
-procedure TSCKanbanColumn.SetColor(AValue: TColor);
+procedure TKanbanColumn.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -1504,7 +1504,7 @@ begin
   end;
 end;
 
-procedure TSCKanbanColumn.SetWipLimit(AValue: Integer);
+procedure TKanbanColumn.SetWipLimit(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -1520,17 +1520,17 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCKanbanColumns'}
+{$REGION 'TKanbanColumns'}
 
-constructor TSCKanbanColumns.Create(AOwner: TPersistent);
+constructor TKanbanColumns.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCKanbanColumn);
+  inherited Create(AOwner, TKanbanColumn);
 end;
 
-function TSCKanbanColumns.Add(const ACaption: string; const AKey: string = '';
-  AWipLimit: Integer = 0): TSCKanbanColumn;
+function TKanbanColumns.Add(const ACaption: string; const AKey: string = '';
+  AWipLimit: Integer = 0): TKanbanColumn;
 begin
-  Result := TSCKanbanColumn(inherited Add);
+  Result := TKanbanColumn(inherited Add);
   Result.Caption := ACaption;
   Result.WipLimit := AWipLimit;
 
@@ -1544,18 +1544,18 @@ begin
   end;
 end;
 
-function TSCKanbanColumns.Board: TSCKanban;
+function TKanbanColumns.Board: TKanban;
 begin
   Result := nil;
 
   var LOwner := GetOwner;
-  if LOwner is TSCKanban then
+  if LOwner is TKanban then
   begin
-    Result := TSCKanban(LOwner);
+    Result := TKanban(LOwner);
   end;
 end;
 
-procedure TSCKanbanColumns.Update(AItem: TCollectionItem);
+procedure TKanbanColumns.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
@@ -1566,7 +1566,7 @@ begin
   end;
 end;
 
-function TSCKanbanColumns.FindByKey(const AKey: string): TSCKanbanColumn;
+function TKanbanColumns.FindByKey(const AKey: string): TKanbanColumn;
 begin
   Result := nil;
 
@@ -1580,28 +1580,28 @@ begin
   end;
 end;
 
-function TSCKanbanColumns.GetItem(AIndex: Integer): TSCKanbanColumn;
+function TKanbanColumns.GetItem(AIndex: Integer): TKanbanColumn;
 begin
-  Result := TSCKanbanColumn(inherited GetItem(AIndex));
+  Result := TKanbanColumn(inherited GetItem(AIndex));
 end;
 
-procedure TSCKanbanColumns.SetItem(AIndex: Integer; AValue: TSCKanbanColumn);
+procedure TKanbanColumns.SetItem(AIndex: Integer; AValue: TKanbanColumn);
 begin
   inherited SetItem(AIndex, AValue);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCKanbanLane'}
+{$REGION 'TKanbanLane'}
 
-constructor TSCKanbanLane.Create(ACollection: TCollection);
+constructor TKanbanLane.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
 
   FColor := clNone;
 end;
 
-function TSCKanbanLane.GetDisplayName: string;
+function TKanbanLane.GetDisplayName: string;
 begin
   if FCaption <> '' then
   begin
@@ -1612,7 +1612,7 @@ begin
   Result := inherited GetDisplayName;
 end;
 
-procedure TSCKanbanLane.SetCaption(const AValue: string);
+procedure TKanbanLane.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -1621,7 +1621,7 @@ begin
   end;
 end;
 
-procedure TSCKanbanLane.SetColor(AValue: TColor);
+procedure TKanbanLane.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -1632,16 +1632,16 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCKanbanLanes'}
+{$REGION 'TKanbanLanes'}
 
-constructor TSCKanbanLanes.Create(AOwner: TPersistent);
+constructor TKanbanLanes.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCKanbanLane);
+  inherited Create(AOwner, TKanbanLane);
 end;
 
-function TSCKanbanLanes.Add(const ACaption: string; const AKey: string = ''): TSCKanbanLane;
+function TKanbanLanes.Add(const ACaption: string; const AKey: string = ''): TKanbanLane;
 begin
-  Result := TSCKanbanLane(inherited Add);
+  Result := TKanbanLane(inherited Add);
   Result.Caption := ACaption;
 
   if AKey <> '' then
@@ -1654,18 +1654,18 @@ begin
   end;
 end;
 
-function TSCKanbanLanes.Board: TSCKanban;
+function TKanbanLanes.Board: TKanban;
 begin
   Result := nil;
 
   var LOwner := GetOwner;
-  if LOwner is TSCKanban then
+  if LOwner is TKanban then
   begin
-    Result := TSCKanban(LOwner);
+    Result := TKanban(LOwner);
   end;
 end;
 
-procedure TSCKanbanLanes.Update(AItem: TCollectionItem);
+procedure TKanbanLanes.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
@@ -1676,12 +1676,12 @@ begin
   end;
 end;
 
-function TSCKanbanLanes.GetItem(AIndex: Integer): TSCKanbanLane;
+function TKanbanLanes.GetItem(AIndex: Integer): TKanbanLane;
 begin
-  Result := TSCKanbanLane(inherited GetItem(AIndex));
+  Result := TKanbanLane(inherited GetItem(AIndex));
 end;
 
-function TSCKanbanLanes.IndexOfKey(const AKey: string): Integer;
+function TKanbanLanes.IndexOfKey(const AKey: string): Integer;
 begin
   Result := -1;
 
@@ -1695,33 +1695,33 @@ begin
   end;
 end;
 
-procedure TSCKanbanLanes.SetItem(AIndex: Integer; AValue: TSCKanbanLane);
+procedure TKanbanLanes.SetItem(AIndex: Integer; AValue: TKanbanLane);
 begin
   inherited SetItem(AIndex, AValue);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCKanban'}
+{$REGION 'TKanban'}
 
-function TSCKanban.IsLanesStored: Boolean;
+function TKanban.IsLanesStored: Boolean;
 begin
   Result := Lanes.Count > 0;
 end;
 
-function TSCKanban.IsColumnsStored: Boolean;
+function TKanban.IsColumnsStored: Boolean;
 begin
   Result := Columns.Count > 0;
 end;
 
-constructor TSCKanban.Create(AOwner: TComponent);
+constructor TKanban.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
-  FColumns := TSCKanbanColumns.Create(Self);
-  FLanes := TSCKanbanLanes.Create(Self);
+  FColumns := TKanbanColumns.Create(Self);
+  FLanes := TKanbanLanes.Create(Self);
 
-  FCardStyle := TSCKanbanCardStyle.Create(Self);
+  FCardStyle := TKanbanCardStyle.Create(Self);
   FCardStyle.OnChanged := StyleChanged;
 
   { 주의: 탭 순서에 넣는다(베이스 기본은 False). 그러지 않으면 <b>마우스로 눌러야만</b> 포커스를
@@ -1751,10 +1751,10 @@ begin
   Height := 360;
 end;
 
-destructor TSCKanban.Destroy;
+destructor TKanban.Destroy;
 begin
   { 주의: 남은 애니메이션을 먼저 끊는다 — 콜백이 해제된 보드를 만지면 AV 다. }
-  TSCAnimate.Stop(Self);
+  TAnimate.Stop(Self);
 
   FEditCard := nil;
 
@@ -1765,7 +1765,7 @@ begin
   inherited Destroy;
 end;
 
-function TSCKanban.AddButtonAt(AX, AY: Integer): Integer;
+function TKanban.AddButtonAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -1785,7 +1785,7 @@ begin
   end;
 end;
 
-function TSCKanban.AddButtonRect(AColumnIndex: Integer): TRect;
+function TKanban.AddButtonRect(AColumnIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
 
@@ -1808,8 +1808,8 @@ begin
   Result := Rect(LRight - LSize, LPad, LRight, LPad + LSize);
 end;
 
-function TSCKanban.CardButtonAt(AX, AY: Integer; ACard: TSCKanbanCard;
-  out AButton: TSCKanbanCardButton): Boolean;
+function TKanban.CardButtonAt(AX, AY: Integer; ACard: TKanbanCard;
+  out AButton: TKanbanCardButton): Boolean;
 begin
   Result := False;
   AButton := kcbDelete;
@@ -1829,7 +1829,7 @@ begin
 
   var LRect := CardClientRect(LCol, LLane, LSlot);
 
-  for var LBtn := Low(TSCKanbanCardButton) to High(TSCKanbanCardButton) do
+  for var LBtn := Low(TKanbanCardButton) to High(TKanbanCardButton) do
   begin
     if not (LBtn in FCardButtons) then
     begin
@@ -1846,8 +1846,8 @@ begin
   end;
 end;
 
-function TSCKanban.CardButtonRect(const ACardRect: TRect;
-  AButton: TSCKanbanCardButton): TRect;
+function TKanban.CardButtonRect(const ACardRect: TRect;
+  AButton: TKanbanCardButton): TRect;
 begin
   { 페이지컨트롤 탭과 같은 크기 규칙. 오른쪽부터 ×, 그 왼쪽에 … 순으로 놓는다 —
     지우기가 가장 바깥이라 손이 먼저 닿지만, 호버해야 나타나므로 오폭 위험은 낮다. }
@@ -1864,7 +1864,7 @@ begin
     ACardRect.Top + LMargin + LSize);
 end;
 
-procedure TSCKanban.CMMouseLeave(var AMessage: TMessage);
+procedure TKanban.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
 
@@ -1877,7 +1877,7 @@ begin
   end;
 end;
 
-function TSCKanban.ShouldShowButtons(ACard: TSCKanbanCard): Boolean;
+function TKanban.ShouldShowButtons(ACard: TKanbanCard): Boolean;
 begin
   Result := False;
 
@@ -1893,7 +1893,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.UpdateHover(AX, AY: Integer);
+procedure TKanban.UpdateHover(AX, AY: Integer);
 begin
   var LCard := CardAt(AX, AY);
 
@@ -1919,8 +1919,8 @@ begin
   end;
 end;
 
-function TSCKanban.AddCard(AColumn: TSCKanbanColumn; const ACaption: string;
-  const ALane: string = ''): TSCKanbanCard;
+function TKanban.AddCard(AColumn: TKanbanColumn; const ACaption: string;
+  const ALane: string = ''): TKanbanCard;
 begin
   Result := nil;
 
@@ -1961,7 +1961,7 @@ begin
   Result := LCard;
 end;
 
-procedure TSCKanban.BeginCardEdit(ACard: TSCKanbanCard);
+procedure TKanban.BeginCardEdit(ACard: TKanbanCard);
 begin
   if not Assigned(ACard) then
   begin
@@ -2020,7 +2020,7 @@ begin
   FCardEditor.SelectAll;
 end;
 
-function TSCKanban.BoardLeft: Integer;
+function TKanban.BoardLeft: Integer;
 begin
   if FLanes.Count = 0 then
   begin
@@ -2031,7 +2031,7 @@ begin
   Result := MulDiv(FLaneHeaderWidth, CurrentPPI, 96);
 end;
 
-function TSCKanban.CardAt(AX, AY: Integer): TSCKanbanCard;
+function TKanban.CardAt(AX, AY: Integer): TKanbanCard;
 begin
   Result := nil;
 
@@ -2052,7 +2052,7 @@ begin
   end;
 end;
 
-function TSCKanban.CardHtmlOf(ACard: TSCKanbanCard): string;
+function TKanban.CardHtmlOf(ACard: TKanbanCard): string;
 begin
   Result := '';
 
@@ -2085,7 +2085,7 @@ begin
   Result := StringReplace(Result, '{key}', ACard.Key, [rfReplaceAll, rfIgnoreCase]);
 end;
 
-function TSCKanban.CardRectOf(AColumnIndex, ALane, ASlot: Integer): TRect;
+function TKanban.CardRectOf(AColumnIndex, ALane, ASlot: Integer): TRect;
 begin
   var LGap := MulDiv(FCardGap, CurrentPPI, 96);
   var LH := MulDiv(FCardHeight, CurrentPPI, 96);
@@ -2103,26 +2103,26 @@ begin
   Result := Rect(LLeft, LTop, LRight, LTop + LH);
 end;
 
-function TSCKanban.CardClientRect(AColumnIndex, ALane, ASlot: Integer): TRect;
+function TKanban.CardClientRect(AColumnIndex, ALane, ASlot: Integer): TRect;
 begin
   Result := ContentToClient(CardRectOf(AColumnIndex, ALane, ASlot));
 end;
 
-function TSCKanban.ClientToContent(AX, AY: Integer): TPoint;
+function TKanban.ClientToContent(AX, AY: Integer): TPoint;
 begin
   var LOff := ContentOffset;
 
   Result := Point(AX - LOff.X, AY - LOff.Y);
 end;
 
-function TSCKanban.ContentOffset: TPoint;
+function TKanban.ContentOffset: TPoint;
 begin
   { 내용 좌표에 이만큼 더하면 클라이언트 좌표가 된다. 세로는 열 머리글만큼 내려가고,
     가로·세로 모두 스크롤한 만큼 당겨진다. }
   Result := Point(-ScrollLeft, MulDiv(FHeaderHeight, CurrentPPI, 96) - ScrollTop);
 end;
 
-function TSCKanban.ContentToClient(const ARect: TRect): TRect;
+function TKanban.ContentToClient(const ARect: TRect): TRect;
 begin
   var LOff := ContentOffset;
 
@@ -2130,7 +2130,7 @@ begin
   OffsetRect(Result, LOff.X, LOff.Y);
 end;
 
-function TSCKanban.CardsInCell(AColumn: TSCKanbanColumn; ALane: Integer): TArray<TSCKanbanCard>;
+function TKanban.CardsInCell(AColumn: TKanbanColumn; ALane: Integer): TArray<TKanbanCard>;
 begin
   SetLength(Result, 0);
 
@@ -2148,12 +2148,12 @@ begin
   end;
 end;
 
-procedure TSCKanban.CardEditorExit(ASender: TObject);
+procedure TKanban.CardEditorExit(ASender: TObject);
 begin
   EndCardEdit(True);
 end;
 
-procedure TSCKanban.CardEditorKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
+procedure TKanban.CardEditorKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
 begin
   case AKey of
     VK_RETURN:
@@ -2170,7 +2170,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.Clear;
+procedure TKanban.Clear;
 begin
   FSelected := nil;
   FDragCard := nil;
@@ -2181,7 +2181,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCKanban.CardRemoving(ACard: TSCKanbanCard);
+procedure TKanban.CardRemoving(ACard: TKanbanCard);
 begin
   { 주의: 보드가 해제되는 중이면 알리지 않는다 — 창을 닫으며 카드가 전부 빠지는 것을 "사용자가
     지웠다"로 읽으면 앱이 서버에 삭제를 쏟아붓는다. }
@@ -2218,7 +2218,7 @@ begin
 
   if FFlyCard = ACard then
   begin
-    TSCAnimate.Stop(Self);
+    TAnimate.Stop(Self);
     FFlyActive := False;
     FFlyCard := nil;
   end;
@@ -2239,7 +2239,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.BoardChanged;
+procedure TKanban.BoardChanged;
 begin
   { 주의: 해제 중에는 손대지 않는다 — 컬렉션이 비워지며 변경 알림이 한 번 더 온다. }
   if csDestroying in ComponentState then
@@ -2251,7 +2251,7 @@ begin
   Invalidate;
 end;
 
-function TSCKanban.DeleteCard(ACard: TSCKanbanCard): Boolean;
+function TKanban.DeleteCard(ACard: TKanbanCard): Boolean;
 begin
   Result := False;
 
@@ -2279,7 +2279,7 @@ begin
   Result := True;
 end;
 
-procedure TSCKanban.EndCardEdit(AAccept: Boolean);
+procedure TKanban.EndCardEdit(AAccept: Boolean);
 begin
   if not Assigned(FEditCard) then
   begin
@@ -2327,7 +2327,7 @@ begin
   end;
 end;
 
-function TSCKanban.ColumnLeft(AIndex: Integer): Integer;
+function TKanban.ColumnLeft(AIndex: Integer): Integer;
 begin
   var LGap := MulDiv(FColumnGap, CurrentPPI, 96);
 
@@ -2338,7 +2338,7 @@ begin
   end;
 end;
 
-function TSCKanban.ColumnWidthOf(AIndex: Integer): Integer;
+function TKanban.ColumnWidthOf(AIndex: Integer): Integer;
 begin
   if (AIndex >= 0) and (AIndex < FColumns.Count) and FColumns[AIndex].Collapsed then
   begin
@@ -2349,8 +2349,8 @@ begin
   Result := MulDiv(FColumnWidth, CurrentPPI, 96);
 end;
 
-procedure TSCKanban.DrawCard(ACard: TSCKanbanCard; const ARect: TRect;
-  AState: TSCKanbanCardStates; AAlpha: Single; AShadow: Boolean);
+procedure TKanban.DrawCard(ACard: TKanbanCard; const ARect: TRect;
+  AState: TKanbanCardStates; AAlpha: Single; AShadow: Boolean);
 begin
   var LPad := MulDiv(FCardStyle.Padding, CurrentPPI, 96);
   var LRadius := MulDiv(FCardStyle.Radius, CurrentPPI, 96);
@@ -2447,7 +2447,7 @@ begin
   end;
 end;
 
-function TSCKanban.FindCard(const AKey: string): TSCKanbanCard;
+function TKanban.FindCard(const AKey: string): TKanbanCard;
 begin
   Result := nil;
 
@@ -2470,7 +2470,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.FlyTo(ACard: TSCKanbanCard; const AFrom, ATo: TRect);
+procedure TKanban.FlyTo(ACard: TKanbanCard; const AFrom, ATo: TRect);
 begin
   FFlyCard := ACard;
   FFlyFrom := AFrom;
@@ -2480,7 +2480,7 @@ begin
 
   { 주의: "동작 줄이기"가 켜져 있으면 엔진이 트랙을 만들지 않고 끝 상태를 그 자리에서 적용한다 —
     애니메이션만 사라지고 결과는 같다. 그래서 여기서 따로 분기하지 않는다. }
-  TSCAnimate.Run(Self, 150, ekOutCubic,
+  TAnimate.Run(Self, 150, ekOutCubic,
     procedure(AEased: Single)
     begin
       FFlyRect := Rect(
@@ -2498,7 +2498,7 @@ begin
     end);
 end;
 
-function TSCKanban.SlotOfCard(ACard: TSCKanbanCard; out AColumnIndex, ALane,
+function TKanban.SlotOfCard(ACard: TKanbanCard; out AColumnIndex, ALane,
   ASlot: Integer): Boolean;
 begin
   Result := False;
@@ -2531,7 +2531,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.DblClick;
+procedure TKanban.DblClick;
 begin
   inherited DblClick;
 
@@ -2552,7 +2552,7 @@ begin
   BeginCardEdit(FSelected);
 end;
 
-procedure TSCKanban.DoCardClick(ACard: TSCKanbanCard);
+procedure TKanban.DoCardClick(ACard: TKanbanCard);
 begin
   if Assigned(FOnCardClick) then
   begin
@@ -2560,7 +2560,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.DoCardMoved(const AInfo: TSCKanbanMoveInfo);
+procedure TKanban.DoCardMoved(const AInfo: TKanbanMoveInfo);
 begin
   if Assigned(FOnCardMoved) then
   begin
@@ -2568,7 +2568,7 @@ begin
   end;
 end;
 
-function TSCKanban.DoCardMoving(const AInfo: TSCKanbanMoveInfo): Boolean;
+function TKanban.DoCardMoving(const AInfo: TKanbanMoveInfo): Boolean;
 begin
   Result := True;
 
@@ -2578,7 +2578,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.HitTestCell(AX, AY: Integer; out AColumn, ALane, ASlot: Integer;
+procedure TKanban.HitTestCell(AX, AY: Integer; out AColumn, ALane, ASlot: Integer;
   AForDrop: Boolean = False);
 begin
   AColumn := -1;
@@ -2693,7 +2693,7 @@ begin
   end;
 end;
 
-function TSCKanban.LaneCount: Integer;
+function TKanban.LaneCount: Integer;
 begin
   { 주의: 레인이 없으면 '레인 하나'로 취급한다 — 배치 코드를 두 벌로 나누지 않기 위함이다. }
   Result := FLanes.Count;
@@ -2703,7 +2703,7 @@ begin
   end;
 end;
 
-function TSCKanban.LaneOfCard(ACard: TSCKanbanCard): Integer;
+function TKanban.LaneOfCard(ACard: TKanbanCard): Integer;
 begin
   if FLanes.Count = 0 then
   begin
@@ -2720,7 +2720,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.Layout;
+procedure TKanban.Layout;
 begin
   var LCount := LaneCount;
   SetLength(FLaneTop, LCount);
@@ -2759,7 +2759,7 @@ begin
   UpdateContentSize;
 end;
 
-procedure TSCKanban.SetSelectedCard(ACard: TSCKanbanCard);
+procedure TKanban.SetSelectedCard(ACard: TKanbanCard);
 begin
   if FSelected = ACard then
   begin
@@ -2770,7 +2770,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCKanban.WMGetDlgCode(var AMsg: TWMGetDlgCode);
+procedure TKanban.WMGetDlgCode(var AMsg: TWMGetDlgCode);
 begin
   inherited;
 
@@ -2779,11 +2779,11 @@ begin
   AMsg.Result := AMsg.Result or DLGC_WANTARROWS;
 end;
 
-procedure TSCKanban.MoveCardSelection(ADeltaCol, ADeltaRow: Integer);
+procedure TKanban.MoveCardSelection(ADeltaCol, ADeltaRow: Integer);
 
   { 열의 카드를 화면에 놓인 차례로 — 레인별로 위에서 아래로. 주의: 컬렉션 차례는 레인이 섞여 있어 화면과 다르다 —
     그대로 쓰면 ↓ 가 다른 레인으로 뛰고 위로 가기도 했다. }
-  function VisualCards(AColumn: TSCKanbanColumn): TArray<TSCKanbanCard>;
+  function VisualCards(AColumn: TKanbanColumn): TArray<TKanbanCard>;
   begin
     Result := nil;
     for var L := 0 to LaneCount - 1 do
@@ -2792,7 +2792,7 @@ procedure TSCKanban.MoveCardSelection(ADeltaCol, ADeltaRow: Integer);
     end;
   end;
 
-  function IndexIn(const ACards: TArray<TSCKanbanCard>; ACard: TSCKanbanCard): Integer;
+  function IndexIn(const ACards: TArray<TKanbanCard>; ACard: TKanbanCard): Integer;
   begin
     for var I := 0 to High(ACards) do
     begin
@@ -2889,14 +2889,14 @@ begin
   end;
 end;
 
-function TSCKanban.ArrowKeysMoveSelection: Boolean;
+function TKanban.ArrowKeysMoveSelection: Boolean;
 begin
   { 주의: 방향키는 카드 선택을 옮긴다. 이것을 알리지 않으면 스크롤 기반이 방향키를 먼저 먹어, 아래 KeyDown 의
     선택 이동이 한 번도 돌지 않는다 — 키보드로는 카드를 고를 수 없게 된다. }
   Result := True;
 end;
 
-procedure TSCKanban.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TKanban.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited KeyDown(AKey, AShift);
 
@@ -2966,7 +2966,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TKanban.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited MouseDown(AButton, AShift, AX, AY);
 
@@ -3062,7 +3062,7 @@ begin
   { 날아가던 카드가 있으면 즉시 정리한다 — 두 장이 동시에 떠 있으면 어느 것이 진짜인지 알 수 없다. }
   if FFlyActive then
   begin
-    TSCAnimate.Stop(Self);
+    TAnimate.Stop(Self);
     FFlyActive := False;
     FFlyCard := nil;
   end;
@@ -3113,7 +3113,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TKanban.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited MouseMove(AShift, AX, AY);
 
@@ -3137,7 +3137,7 @@ begin
 
     { 집는 순간 살짝 커진다 — 종이를 들어 올린 느낌. 짧게(120ms) 준다. }
     FDragScale := 1.0;
-    TSCAnimate.Run(Self, 120, ekOutCubic,
+    TAnimate.Run(Self, 120, ekOutCubic,
       procedure(AEased: Single)
       begin
         FDragScale := 1.0 + 0.04 * AEased;
@@ -3157,7 +3157,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCKanban.CancelPointerTracking;
+procedure TKanban.CancelPointerTracking;
 begin
   inherited;
 
@@ -3176,7 +3176,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TKanban.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited MouseUp(AButton, AShift, AX, AY);
 
@@ -3243,7 +3243,7 @@ begin
   Invalidate;
 end;
 
-function TSCKanban.MoveCard(ACard: TSCKanbanCard; AToColumn: TSCKanbanColumn;
+function TKanban.MoveCard(ACard: TKanbanCard; AToColumn: TKanbanColumn;
   const AToLane: string = ''; AIndex: Integer = -1): Boolean;
 begin
   Result := False;
@@ -3254,7 +3254,7 @@ begin
   end;
 
   { 떠나기 전 자리를 <b>먼저</b> 잡아 둔다 — 옮기고 나면 알 수 없다. }
-  var LInfo: TSCKanbanMoveInfo;
+  var LInfo: TKanbanMoveInfo;
   LInfo.Card := ACard;
   LInfo.FromColumn := ACard.Column;
   LInfo.ToColumn := AToColumn;
@@ -3329,7 +3329,7 @@ begin
   Result := True;
 end;
 
-procedure TSCKanban.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TKanban.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   D2D.SetFont(Font.Name, Font.Size);
 
@@ -3497,7 +3497,7 @@ begin
 
         { 끌고 있는 카드는 원래 자리에 흐리게 남긴다 — 어디서 왔는지 보여야 한다. }
         var LAlpha := 1.0;
-        var LState: TSCKanbanCardStates := [];
+        var LState: TKanbanCardStates := [];
         if LCard = FSelected then
         begin
           Include(LState, kcsSelected);
@@ -3528,7 +3528,7 @@ begin
           끌고 있는 카드에는 그리지 않는다(그때 지우거나 고칠 일은 없다). }
         if not (kcsDragged in LState) and ShouldShowButtons(LCard) then
         begin
-          for var LB := Low(TSCKanbanCardButton) to High(TSCKanbanCardButton) do
+          for var LB := Low(TKanbanCardButton) to High(TKanbanCardButton) do
           begin
             if not (LB in FCardButtons) then
             begin
@@ -3610,7 +3610,7 @@ begin
     var LGrowH := Round(LFloat.Height * (FDragScale - 1.0) / 2);
     InflateRect(LFloat, LGrowW, LGrowH);
 
-    var LFloatState: TSCKanbanCardStates := [kcsFloating];
+    var LFloatState: TKanbanCardStates := [kcsFloating];
     if FDragCard = FSelected then
     begin
       Include(LFloatState, kcsSelected);
@@ -3626,7 +3626,7 @@ begin
   end;
 end;
 
-function TSCKanban.PreparePrint(const APage: TSCPrintPageInfo): Integer;
+function TKanban.PreparePrint(const APage: TPrintPageInfo): Integer;
 const
   PRINT_COL_W = 150;
 begin
@@ -3646,7 +3646,7 @@ begin
   Result := (FColumns.Count + FPrintColsPerPage - 1) div FPrintColsPerPage;
 end;
 
-procedure TSCKanban.PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+procedure TKanban.PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 const
   PRINT_COL_W = 150;
   PRINT_ROW_H = 16;
@@ -3734,14 +3734,14 @@ begin
   end;
 end;
 
-procedure TSCKanban.Resize;
+procedure TKanban.Resize;
 begin
   inherited Resize;
 
   Layout;
 end;
 
-procedure TSCKanban.SetAllowDrag(AValue: Boolean);
+procedure TKanban.SetAllowDrag(AValue: Boolean);
 begin
   if FAllowDrag <> AValue then
   begin
@@ -3755,7 +3755,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.SetCardGap(AValue: Integer);
+procedure TKanban.SetCardGap(AValue: Integer);
 begin
   if FCardGap <> AValue then
   begin
@@ -3765,7 +3765,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.SetCardHeight(AValue: Integer);
+procedure TKanban.SetCardHeight(AValue: Integer);
 begin
   if AValue < 24 then
   begin
@@ -3780,12 +3780,12 @@ begin
   end;
 end;
 
-procedure TSCKanban.SetCardStyle(AValue: TSCKanbanCardStyle);
+procedure TKanban.SetCardStyle(AValue: TKanbanCardStyle);
 begin
   FCardStyle.Assign(AValue);
 end;
 
-procedure TSCKanban.StyleChanged(ASender: TObject);
+procedure TKanban.StyleChanged(ASender: TObject);
 begin
   if csDestroying in ComponentState then
   begin
@@ -3802,7 +3802,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCKanban.SetCardTemplate(const AValue: string);
+procedure TKanban.SetCardTemplate(const AValue: string);
 begin
   if FCardTemplate <> AValue then
   begin
@@ -3811,7 +3811,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.SetColumnGap(AValue: Integer);
+procedure TKanban.SetColumnGap(AValue: Integer);
 begin
   if FColumnGap <> AValue then
   begin
@@ -3821,12 +3821,12 @@ begin
   end;
 end;
 
-procedure TSCKanban.SetColumns(AValue: TSCKanbanColumns);
+procedure TKanban.SetColumns(AValue: TKanbanColumns);
 begin
   FColumns.Assign(AValue);
 end;
 
-procedure TSCKanban.SetColumnWidth(AValue: Integer);
+procedure TKanban.SetColumnWidth(AValue: Integer);
 begin
   if AValue < 60 then
   begin
@@ -3841,7 +3841,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.SetHeaderHeight(AValue: Integer);
+procedure TKanban.SetHeaderHeight(AValue: Integer);
 begin
   if AValue < 16 then
   begin
@@ -3856,7 +3856,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.SetLaneHeaderWidth(AValue: Integer);
+procedure TKanban.SetLaneHeaderWidth(AValue: Integer);
 begin
   if AValue < 24 then
   begin
@@ -3871,12 +3871,12 @@ begin
   end;
 end;
 
-procedure TSCKanban.SetLanes(AValue: TSCKanbanLanes);
+procedure TKanban.SetLanes(AValue: TKanbanLanes);
 begin
   FLanes.Assign(AValue);
 end;
 
-procedure TSCKanban.SetCardButtons(AValue: TSCKanbanCardButtons);
+procedure TKanban.SetCardButtons(AValue: TKanbanCardButtons);
 begin
   if FCardButtons <> AValue then
   begin
@@ -3885,7 +3885,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.SetCardButtonStyle(AValue: TSCKanbanCardButtonStyle);
+procedure TKanban.SetCardButtonStyle(AValue: TKanbanCardButtonStyle);
 begin
   if FCardButtonStyle <> AValue then
   begin
@@ -3894,7 +3894,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.SetShowAddButton(AValue: Boolean);
+procedure TKanban.SetShowAddButton(AValue: Boolean);
 begin
   if FShowAddButton <> AValue then
   begin
@@ -3903,7 +3903,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.SetShowCardCount(AValue: Boolean);
+procedure TKanban.SetShowCardCount(AValue: Boolean);
 begin
   if FShowCardCount <> AValue then
   begin
@@ -3912,7 +3912,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.UpdateContentSize;
+procedure TKanban.UpdateContentSize;
 begin
   var LGap := MulDiv(FColumnGap, CurrentPPI, 96);
 
@@ -3933,8 +3933,8 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCKanban (ISCAccessible)'}
-function TSCKanban.DecodeUIAId(AId: Integer; out AColumn, ALane, ASlot: Integer): Boolean;
+{$REGION 'TKanban (ISCAccessible)'}
+function TKanban.DecodeUIAId(AId: Integer; out AColumn, ALane, ASlot: Integer): Boolean;
 begin
   Result := False;
   AColumn := -1;
@@ -3981,7 +3981,7 @@ begin
   Result := True;
 end;
 
-function TSCKanban.UIACardName(ACard: TSCKanbanCard): string;
+function TKanban.UIACardName(ACard: TKanbanCard): string;
 begin
   Result := '';
 
@@ -4014,7 +4014,7 @@ begin
   Result := ACard.Key;
 end;
 
-function TSCKanban.UIACardOf(AId: Integer): TSCKanbanCard;
+function TKanban.UIACardOf(AId: Integer): TKanbanCard;
 begin
   Result := nil;
 
@@ -4038,7 +4038,7 @@ begin
   end;
 end;
 
-function TSCKanban.UIAElements: TSCUIAElements;
+function TKanban.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 
@@ -4171,7 +4171,7 @@ begin
   end;
 end;
 
-procedure TSCKanban.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TKanban.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   var LCol := -1;
   var LLane := -1;
@@ -4190,7 +4190,7 @@ begin
   FColumns[LCol].Collapsed := not AExpand;
 end;
 
-procedure TSCKanban.UIAElementInvoke(const AId: Integer);
+procedure TKanban.UIAElementInvoke(const AId: Integer);
 begin
   var LCol := -1;
   var LLane := -1;
@@ -4214,7 +4214,7 @@ begin
   UIAElementSelect(AId);
 end;
 
-procedure TSCKanban.UIAElementSelect(const AId: Integer);
+procedure TKanban.UIAElementSelect(const AId: Integer);
 begin
   var LCard := UIACardOf(AId);
   if not Assigned(LCard) then
@@ -4227,32 +4227,32 @@ begin
   DoCardClick(LCard);
 end;
 
-procedure TSCKanban.UIAElementToggle(const AId: Integer);
+procedure TKanban.UIAElementToggle(const AId: Integer);
 begin
   { no-op — 칸반에는 토글 항목이 없다. }
 end;
 
-function TSCKanban.UIAEnabled: Boolean;
+function TKanban.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-function TSCKanban.UIAExpanded: Boolean;
+function TKanban.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCKanban.UIAExpandSelf(const AExpand: Boolean);
+procedure TKanban.UIAExpandSelf(const AExpand: Boolean);
 begin
   { no-op. }
 end;
 
-procedure TSCKanban.UIAInvoke;
+procedure TKanban.UIAInvoke;
 begin
   { no-op — 컨트롤 자체는 Invoke 대상이 아니다. }
 end;
 
-function TSCKanban.UIAName: string;
+function TKanban.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -4261,66 +4261,66 @@ begin
   end;
 end;
 
-function TSCKanban.UIASelectionKey: NativeInt;
+function TKanban.UIASelectionKey: NativeInt;
 begin
   { 선택은 카드 <b>객체</b>다 — 포인터를 키로 쓴다(nil 이면 0). }
   Result := NativeInt(FSelected);
 end;
 
-function TSCKanban.UIAPatterns: TSCUIAPatterns;
+function TKanban.UIAPatterns: TSCUIAPatterns;
 begin
-  { 루트는 선택 컨테이너 + 스크롤. upScroll 은 베이스(TSCScrollControl)의 ISCAccessibleScroll 이 처리한다. }
+  { 루트는 선택 컨테이너 + 스크롤. upScroll 은 베이스(TScrollControl)의 ISCAccessibleScroll 이 처리한다. }
   Result := [upSelection, upScroll];
 end;
 
-function TSCKanban.UIARange: TSCUIARange;
+function TKanban.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCKanban.UIARangeSetValue(const AValue: Double);
+procedure TKanban.UIARangeSetValue(const AValue: Double);
 begin
   { no-op. }
 end;
 
-function TSCKanban.UIAReadOnly: Boolean;
+function TKanban.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-function TSCKanban.UIARole: TSCUIARole;
+function TKanban.UIARole: TSCUIARole;
 begin
   { 열·레인·카드가 계층을 이루므로 트리로 낸다 — 목록으로 내면 3계층이 평평해진다. }
   Result := urTree;
 end;
 
-function TSCKanban.UIASelected: Boolean;
+function TKanban.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCKanban.UIASelectSelf;
+procedure TKanban.UIASelectSelf;
 begin
   { no-op. }
 end;
 
-procedure TSCKanban.UIASetValue(const AValue: string);
+procedure TKanban.UIASetValue(const AValue: string);
 begin
   { no-op. }
 end;
 
-function TSCKanban.UIAValue: string;
+function TKanban.UIAValue: string;
 begin
   { 컨트롤 자체는 단일 값을 갖지 않는다 — 선택은 요소 단위로 보고한다. }
   Result := '';
 end;
 
-function TSCKanban.UIAToggleState: TSCUIAToggle;
+function TKanban.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCKanban.UIAToggle;
+procedure TKanban.UIAToggle;
 begin
   { no-op. }
 end;

@@ -5,7 +5,7 @@
 /// </summary>
 /// <remarks>
 ///   <para><b>왜 필요한가</b> — 입력 컨트롤마다 테두리색을 자기 코드에서 골라 쓰다 보니
-///   상태 조합이 컨트롤마다 달랐다. 특히 <c>TSCCustomEdit</c> 는
+///   상태 조합이 컨트롤마다 달랐다. 특히 <c>TCustomEdit</c> 는
 ///   <c>포커스 → 필수 → 보통</c> 세 갈래뿐이라
 ///   <list type="bullet">
 ///     <item><b>호버 상태가 아예 없었고</b>(리뷰 10),</item>
@@ -32,7 +32,7 @@ uses
 
 type
   /// <summary>입력 컨트롤의 시각 상태. 필수 여부는 이 열거형이 아니라 별도 인자로 받는다.</summary>
-  TSCInputState = (
+  TInputState = (
     isNormal,
     isHover,
     isFocused,
@@ -40,7 +40,7 @@ type
   );
 
   /// <summary>상태 해석 결과 — 컨트롤은 이 값을 그대로 그리면 된다.</summary>
-  TSCInputVisual = record
+  TInputVisual = record
     /// <summary>테두리 색.</summary>
     BorderColor: TColor;
     /// <summary>테두리 두께(96DPI 기준 논리값). 포커스에서 굵어진다.</summary>
@@ -57,18 +57,18 @@ type
 /// <param name="AState">현재 시각 상태.</param>
 /// <param name="ARequired">필수 입력 항목이면 True. 포커스와 <b>함께</b> 유지된다.</param>
 /// <returns>그대로 그리면 되는 색·두께 묶음.</returns>
-function SCResolveInputVisual(AState: TSCInputState;
-  ARequired: Boolean = False): TSCInputVisual;
+function SCResolveInputVisual(AState: TInputState;
+  ARequired: Boolean = False): TInputVisual;
 
 /// <summary>
-///   포커스·호버·활성 여부에서 <see cref="TSCInputState"/> 를 만든다.
+///   포커스·호버·활성 여부에서 <see cref="TInputState"/> 를 만든다.
 ///   우선순위(비활성 &gt; 포커스 &gt; 호버 &gt; 보통)를 한 곳에서만 정하기 위한 헬퍼다.
 /// </summary>
 /// <param name="AEnabled">활성 여부.</param>
 /// <param name="AFocused">포커스 보유 여부.</param>
 /// <param name="AHover">마우스 호버 여부.</param>
 /// <returns>해석된 상태.</returns>
-function SCInputStateOf(AEnabled, AFocused, AHover: Boolean): TSCInputState;
+function SCInputStateOf(AEnabled, AFocused, AHover: Boolean): TInputState;
 
 implementation
 
@@ -89,11 +89,11 @@ const
     — 150% 에서 Round(1.0*1.5)=2, Round(1.5*1.5)=2 로 보통과 포커스가 같아진다.
     게다가 델파이 Round 는 은행가 반올림이라 1.25 논리값은 100% 에서 1px 이 된다.
     스냅으로 얻을 것도 적다 — D2D 는 폭의 절반만큼 안으로 들여 그리므로
-    (TSCD2DCanvas.DrawRoundRectOutline) 반픽셀은 <b>안쪽 한 줄에만</b> 남고,
+    (TD2DCanvas.DrawRoundRectOutline) 반픽셀은 <b>안쪽 한 줄에만</b> 남고,
     1.5 는 125%=1.875 · 200%=3.0 으로 거의 정수에 떨어져 번짐이 눈에 띄지 않는다. }
   BORDER_W_FOCUS  = 1.5;
 
-function SCInputStateOf(AEnabled, AFocused, AHover: Boolean): TSCInputState;
+function SCInputStateOf(AEnabled, AFocused, AHover: Boolean): TInputState;
 begin
   if not AEnabled then
   begin
@@ -113,7 +113,7 @@ begin
   Result := isNormal;
 end;
 
-function SCResolveInputVisual(AState: TSCInputState; ARequired: Boolean): TSCInputVisual;
+function SCResolveInputVisual(AState: TInputState; ARequired: Boolean): TInputVisual;
 begin
   Result.BorderWidth := BORDER_W_NORMAL;
   Result.BgColor := Theme('input.bg');

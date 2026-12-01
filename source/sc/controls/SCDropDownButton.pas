@@ -1,6 +1,6 @@
 ﻿/// <summary>
-///   드롭다운 버튼 패밀리 베이스. TSCDropDownContent(팝업 콘텐츠) +
-///   TSCCustomDropDownButton(팝업 호스팅 버튼). 구체 버튼은 이를 상속.
+///   드롭다운 버튼 패밀리 베이스. TDropDownContent(팝업 콘텐츠) +
+///   TCustomDropDownButton(팝업 호스팅 버튼). 구체 버튼은 이를 상속.
 /// </summary>
 unit SCDropDownButton;
 
@@ -25,7 +25,7 @@ uses
   SCDirect2D,
   SCTreeView,
   SCUIAProvider,
-  SCEvents,   { TSCNotifyProc — 메뉴 줄의 클릭 }
+  SCEvents,   { TNotifyProc — 메뉴 줄의 클릭 }
   SCColor;
 {$ENDREGION}
 
@@ -38,7 +38,7 @@ const
 
 type
   /// <summary>드롭다운 팝업에 들어갈 콘텐츠 베이스. Esc·CloseDropDown·미리보기/확정 신호 제공.</summary>
-  TSCDropDownContent = class(TSCCustomControl, ISCAccessible)
+  TDropDownContent = class(TSCCustomControl, ISCAccessible)
   private
     FOnCommit: TNotifyEvent;
     FOnPreview: TNotifyEvent;
@@ -80,7 +80,7 @@ type
     Images: TSCImageList;
     /// <summary>팝업 권장 크기(서브클래스 구현).</summary>
     function PreferredSize: TSize; virtual; abstract;
-    /// <summary>호스트 팝업(TSCPopupControl)을 닫습니다.</summary>
+    /// <summary>호스트 팝업(TPopupControl)을 닫습니다.</summary>
     procedure CloseDropDown;
 
     /// <summary>사용자가 값을 <b>확정</b>했을 때 호스트 버튼에 알립니다. 발생 후 팝업이 닫힙니다.</summary>
@@ -94,7 +94,7 @@ type
   end;
 
   /// <summary>드롭다운 버튼 베이스. 버튼 외형+화살표 렌더 + 팝업 호스팅·수명관리.</summary>
-  TSCCustomDropDownButton = class(TSCButtonControl, ISCAccessible)
+  TCustomDropDownButton = class(TButtonControl, ISCAccessible)
   private
     FActivePopup: TObject;
     FAliveFlag: PBoolean;    // DropDown 모달 루프 중 본체 파괴 감지용 스택 생존 플래그(nil=루프 밖)
@@ -103,10 +103,10 @@ type
     FDroppedDown: Boolean;
     FIconName: string;
     FImageIndex: Integer;
-    FImagesLink: TSCImageListLink;
+    FImagesLink: TImageListLink;
     FLastCloseTick: Cardinal;
     FShowArrow: Boolean;
-    FVariant: TSCButtonVariant;
+    FVariant: TButtonVariant;
     procedure SetShowArrow(AValue: Boolean);
 
     procedure ContentCommit(ASender: TObject);
@@ -115,7 +115,7 @@ type
     procedure SetIconName(const AValue: string);
     procedure SetImageIndex(AValue: Integer);
     procedure SetImages(AValue: TSCImageList);
-    procedure SetVariant(AValue: TSCButtonVariant);
+    procedure SetVariant(AValue: TButtonVariant);
     procedure CMSCUIAExpand(var AMessage: TMessage); message CM_SCUIA_EXPAND;
     procedure CMTextChanged(var AMsg: TMessage); message CM_TEXTCHANGED;
   protected
@@ -127,14 +127,14 @@ type
     ///   액션 링크가 모르는 <c>ImageIndex</c> 만 여기서 옮긴다.
     /// </remarks>
     procedure ActionChange(Sender: TObject; CheckDefaults: Boolean); override;
-    function  CreateDropContent: TSCDropDownContent; virtual; abstract;
+    function  CreateDropContent: TDropDownContent; virtual; abstract;
     procedure DoClick; override;
-    procedure DoContentCommit(AContent: TSCDropDownContent); virtual;
-    procedure DoContentPreview(AContent: TSCDropDownContent); virtual;
+    procedure DoContentCommit(AContent: TDropDownContent); virtual;
+    procedure DoContentPreview(AContent: TDropDownContent); virtual;
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     // ISCAccessible — UIA 드롭다운 버튼(Invoke + ExpandCollapse). base-lift 로 파생 4종
-    // (TSCDropDownButton/TSCListButton/TSCDropDownTreeViewButton/TSCDropDownCheckBoxButton)이 상속.
+    // (TDropDownButton/TListButton/TDropDownTreeViewButton/TDropDownCheckBoxButton)이 상속.
     // 역할/이름/값은 파생이 세분화할 수 있도록 virtual. 드롭다운은 블로킹 모달이므로 열기/닫기는
     // PostMessage(CM_SCUIA_EXPAND) 로 비동기 위임한다.
     function  UIARole: TSCUIARole; virtual;
@@ -185,14 +185,14 @@ type
     /// <summary>오른쪽 끝에 드롭다운 화살표를 그릴지(기본 True).</summary>
     property ShowArrow: Boolean read FShowArrow write SetShowArrow default True;
     /// <summary>버튼 외형 변형(기본/강조/외곽선 등). 기본 <c>bvDefault</c>.</summary>
-    property Variant: TSCButtonVariant read FVariant write SetVariant default bvDefault;
+    property Variant: TButtonVariant read FVariant write SetVariant default bvDefault;
     property Size;
   end;
 
-  TSCDropDownItems = class;
+  TDropDownItems = class;
 
   /// <summary>드롭다운 리스트 항목.</summary>
-  TSCDropDownItem = class(TCollectionItem)
+  TDropDownItem = class(TCollectionItem)
   private
     FCaption: string;
     FChecked: Boolean;
@@ -200,10 +200,10 @@ type
     FEnabled: Boolean;
     FIconName: string;
     FImageIndex: Integer;
-    FItems: TSCDropDownItems;
+    FItems: TDropDownItems;
     FSeparator: Boolean;
     FTag: NativeInt;
-    procedure SetItems(AValue: TSCDropDownItems);
+    procedure SetItems(AValue: TDropDownItems);
     procedure SetChecked(AValue: Boolean);
     procedure SetEnabled(AValue: Boolean);
     procedure SetIconName(const AValue: string);
@@ -223,13 +223,13 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: <b>하위 메뉴·구분선이 하나라도 있으면 드롭다운이 메뉴로 열린다</b>(예: AI 공급자·모델 선택기).
-    ///   그때는 줄마다의 아이콘·체크·비활성이 메뉴의 것으로 그려지고, 고른 줄은 <see cref="TSCDropDownButton.SelectedItem"/> 이다.
+    ///   그때는 줄마다의 아이콘·체크·비활성이 메뉴의 것으로 그려지고, 고른 줄은 <see cref="TDropDownButton.SelectedItem"/> 이다.
     /// </remarks>
-    property Items: TSCDropDownItems read FItems write SetItems;
+    property Items: TDropDownItems read FItems write SetItems;
     /// <summary>True 면 고를 수 없는 가로 구분선 한 줄. 캡션 등은 무시된다.</summary>
     property Separator: Boolean read FSeparator write FSeparator default False;
     /// <summary>
-    ///   체크 상태. <see cref="TSCDropDownCheckBoxButton"/> 에서만 화면에 나타납니다.
+    ///   체크 상태. <see cref="TDropDownCheckBoxButton"/> 에서만 화면에 나타납니다.
     /// </summary>
     property Checked: Boolean read FChecked write SetChecked default False;
     /// <summary>항목 글자색. <c>clNone</c>(기본)이면 테마 색을 씁니다.</summary>
@@ -245,9 +245,9 @@ type
   end;
 
   /// <summary>드롭다운 리스트 항목 컬렉션.</summary>
-  TSCDropDownItems = class(TSCOwnedCollection)
+  TDropDownItems = class(TSCOwnedCollection)
   private
-    function GetItem(AIndex: Integer): TSCDropDownItem;
+    function GetItem(AIndex: Integer): TDropDownItem;
   protected
     { 주의: 항목이 부르는 <c>Changed</c> 를 다시 그리기로 잇는다 — 이 재정의가 없어서
       항목의 캡션·색·아이콘을 코드로 바꿔도 <b>화면은 그대로</b>였다
@@ -258,14 +258,14 @@ type
     /// <param name="ACaption">표시 텍스트.</param>
     /// <param name="AIconName">SVG 아이콘 이름(선택).</param>
     /// <returns>추가된 항목.</returns>
-    function Add(const ACaption: string; const AIconName: string = ''): TSCDropDownItem;
+    function Add(const ACaption: string; const AIconName: string = ''): TDropDownItem;
 
     /// <summary>인덱스로 항목에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCDropDownItem read GetItem; default;
+    property Items[AIndex: Integer]: TDropDownItem read GetItem; default;
   end;
 
   /// <summary>아이템 리스트를 표시하는 드롭다운 콘텐츠.</summary>
-  TSCDropDownList = class(TSCDropDownContent)
+  TDropDownList = class(TDropDownContent)
   private
     FCommittedIndex: Integer;
     FHoverIndex: Integer;
@@ -273,7 +273,7 @@ type
     FScrollTop: Integer;
     { 고해상도 휠에서 아직 한 칸을 못 채운 델타. <c>SCWheelNotches</c> 가 쓴다. }
     FWheelRem: Integer;
-    FSourceItems: TSCDropDownItems;
+    FSourceItems: TDropDownItems;
     FVisibleRows: Integer;
 
     function IndexAt(AY: Integer): Integer;
@@ -284,7 +284,7 @@ type
     function  DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean; override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     // ISCAccessible — 리스트 항목(urListItem)을 노출. Select/Invoke = 항목 선택·확정.
     function  UIAElements: TSCUIAElements; override;
@@ -299,36 +299,36 @@ type
     /// <summary>마지막으로 확정된 항목 인덱스. 확정 전이면 -1.</summary>
     property CommittedIndex: Integer read FCommittedIndex;
     /// <summary>표시할 항목 목록. 호스트 버튼이 자기 <c>Items</c> 를 넘겨 줍니다(비소유 참조).</summary>
-    property SourceItems: TSCDropDownItems read FSourceItems write FSourceItems;
+    property SourceItems: TDropDownItems read FSourceItems write FSourceItems;
     /// <summary>스크롤 없이 한 번에 보일 행 수. 이보다 많으면 스크롤바가 생깁니다.</summary>
     property VisibleRows: Integer read FVisibleRows write FVisibleRows;
   end;
 
   /// <summary>범용 드롭다운 버튼. Items 리스트에서 하나를 선택.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCDropDownButton = class(TSCCustomDropDownButton)
+  TDropDownButton = class(TCustomDropDownButton)
   private
     FAutoCaption: Boolean;
-    FItems: TSCDropDownItems;
-    FMenuPicked: TSCDropDownItem;
+    FItems: TDropDownItems;
+    FMenuPicked: TDropDownItem;
     FSelectedIndex: Integer;
-    FSelectedItem: TSCDropDownItem;
+    FSelectedItem: TDropDownItem;
     FVisibleRows: Integer;
 
     FOnSelect: TNotifyEvent;
     /// <summary>항목을 확정한다 — 선택을 적고 캡션을 바꾸고 OnSelect 를 낸다. 목록·메뉴 두 길이 함께 쓴다.</summary>
-    procedure CommitItem(AItem: TSCDropDownItem);
+    procedure CommitItem(AItem: TDropDownItem);
     /// <summary>하위 메뉴·구분선이 있는지 — 있으면 목록 대신 메뉴로 연다.</summary>
     function  NeedsMenu: Boolean;
     /// <summary>메뉴 줄의 클릭 — 고른 항목을 붙잡는다. 주의: 반복문 안에서 익명 함수를 바로 만들면 반복 변수를 변수째
     ///   붙잡아 모든 줄이 마지막 항목을 고른다 — 인자로 받아 따로 붙잡는다.</summary>
-    function  MenuPick(AItem: TSCDropDownItem): TSCNotifyProc;
+    function  MenuPick(AItem: TDropDownItem): TNotifyProc;
     procedure ShowAsMenu;
     function  IsItemsStored: Boolean;
   protected
-    function  CreateDropContent: TSCDropDownContent; override;
-    procedure DoContentCommit(AContent: TSCDropDownContent); override;
-    procedure SetItems(AValue: TSCDropDownItems);
+    function  CreateDropContent: TDropDownContent; override;
+    procedure DoContentCommit(AContent: TDropDownContent); override;
+    procedure SetItems(AValue: TDropDownItems);
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -339,14 +339,14 @@ type
     /// <summary>선택된 최상위 항목 인덱스. 선택 없음은 -1. 하위 메뉴의 줄을 고르면 그 줄을 품은 최상위 항목의 인덱스다.</summary>
     property SelectedIndex: Integer read FSelectedIndex write FSelectedIndex;
     /// <summary>마지막으로 고른 항목(하위 메뉴의 줄일 수 있다). 고른 적이 없으면 nil.</summary>
-    property SelectedItem: TSCDropDownItem read FSelectedItem;
+    property SelectedItem: TDropDownItem read FSelectedItem;
   published
     /// <summary>드롭다운 항목 목록.</summary>
     /// <remarks>
     ///   setter 필수 — setter 없는 published 프로퍼티는 DFM 스트리밍 시
     ///   EReadError(SReadOnlyProperty)로 실패한다(TCollection 은 TPersistent).
     /// </remarks>
-    property Items: TSCDropDownItems read FItems write SetItems stored IsItemsStored;
+    property Items: TDropDownItems read FItems write SetItems stored IsItemsStored;
     /// <summary>드롭다운에 스크롤 없이 보일 행 수(기본 8).</summary>
     property VisibleRows: Integer read FVisibleRows write FVisibleRows default 8;
     /// <summary>항목을 고르면 버튼 글자를 그 항목의 캡션으로 바꿀지(기본 True). 버튼 글자를 직접 정하는 쪽은 끈다.</summary>
@@ -357,7 +357,7 @@ type
   end;
 
   /// <summary>멀티컬럼 리스트 컬럼.</summary>
-  TSCListColumn = class(TCollectionItem)
+  TListColumn = class(TCollectionItem)
   private
     FCaption: string;
     FWidth: Integer;
@@ -372,23 +372,23 @@ type
     property Width: Integer read FWidth write SetWidth default 100;
   end;
 
-  /// <summary><see cref="TSCListColumn"/> 의 컬렉션.</summary>
-  TSCListColumns = class(TSCOwnedCollection)
+  /// <summary><see cref="TListColumn"/> 의 컬렉션.</summary>
+  TListColumns = class(TSCOwnedCollection)
   private
-    function GetItem(AIndex: Integer): TSCListColumn;
+    function GetItem(AIndex: Integer): TListColumn;
   public
     /// <summary>머리글·너비를 지정해 컬럼을 추가합니다.</summary>
     /// <param name="ACaption">머리글 텍스트.</param>
     /// <param name="AWidth">컬럼 너비(96DPI 논리 px, 기본 100).</param>
     /// <returns>추가된 컬럼.</returns>
-    function Add(const ACaption: string; AWidth: Integer = 100): TSCListColumn;
+    function Add(const ACaption: string; AWidth: Integer = 100): TListColumn;
 
     /// <summary>인덱스로 컬럼에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCListColumn read GetItem; default;
+    property Items[AIndex: Integer]: TListColumn read GetItem; default;
   end;
 
   /// <summary>멀티컬럼 리스트 행(셀 배열).</summary>
-  TSCListRow = class(TCollectionItem)
+  TListRow = class(TCollectionItem)
   private
     FCells: TArray<string>;
     FTag: NativeInt;
@@ -402,22 +402,22 @@ type
     property Tag: NativeInt read FTag write FTag;
   end;
 
-  /// <summary><see cref="TSCListRow"/> 의 컬렉션.</summary>
-  TSCListRows = class(TSCOwnedCollection)
+  /// <summary><see cref="TListRow"/> 의 컬렉션.</summary>
+  TListRows = class(TSCOwnedCollection)
   private
-    function GetItem(AIndex: Integer): TSCListRow;
+    function GetItem(AIndex: Integer): TListRow;
   public
     /// <summary>셀 텍스트를 나열해 행을 추가합니다.</summary>
     /// <param name="ACells">컬럼 순서대로의 셀 텍스트.</param>
     /// <returns>추가된 행.</returns>
-    function Add(const ACells: array of string): TSCListRow;
+    function Add(const ACells: array of string): TListRow;
 
     /// <summary>인덱스로 행에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCListRow read GetItem; default;
+    property Items[AIndex: Integer]: TListRow read GetItem; default;
   end;
 
   /// <summary>멀티컬럼 리스트 드롭다운 콘텐츠(헤더+행).</summary>
-  TSCMultiColumnList = class(TSCDropDownContent)
+  TMultiColumnList = class(TDropDownContent)
   private
     FCommittedRow: Integer;
     FHoverRow: Integer;
@@ -425,8 +425,8 @@ type
     { 고해상도 휠에서 아직 한 칸을 못 채운 델타. <c>SCWheelNotches</c> 가 쓴다. }
     FWheelRem: Integer;
     FShowHeader: Boolean;
-    FSourceColumns: TSCListColumns;
-    FSourceRows: TSCListRows;
+    FSourceColumns: TListColumns;
+    FSourceRows: TListRows;
     FVisibleRows: Integer;
     FScrollHover: Boolean;   // 스크롤바 띠 위 호버 — 공용 규격의 확장(2단계) 조건
 
@@ -439,7 +439,7 @@ type
     function  DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean; override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     // ISCAccessible — 다컬럼 리스트를 urDataGrid 로, 각 행을 urDataItem(셀 연결 이름)으로 노출.
     // 커밋이 행 단위(FCommittedRow)이므로 셀 단위 대신 행 요약 요소로 노출한다.
@@ -458,19 +458,19 @@ type
     /// <summary>컬럼 머리글 줄을 표시할지.</summary>
     property ShowHeader: Boolean read FShowHeader write FShowHeader;
     /// <summary>표시할 컬럼 정의. 호스트 버튼이 넘겨 줍니다(비소유 참조).</summary>
-    property SourceColumns: TSCListColumns read FSourceColumns write FSourceColumns;
+    property SourceColumns: TListColumns read FSourceColumns write FSourceColumns;
     /// <summary>표시할 행. 호스트 버튼이 넘겨 줍니다(비소유 참조).</summary>
-    property SourceRows: TSCListRows read FSourceRows write FSourceRows;
+    property SourceRows: TListRows read FSourceRows write FSourceRows;
     /// <summary>스크롤 없이 한 번에 보일 행 수.</summary>
     property VisibleRows: Integer read FVisibleRows write FVisibleRows;
   end;
 
   /// <summary>멀티컬럼 리스트 드롭다운 버튼. 행 선택.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCListButton = class(TSCCustomDropDownButton)
+  TListButton = class(TCustomDropDownButton)
   private
-    FColumns: TSCListColumns;
-    FRows: TSCListRows;
+    FColumns: TListColumns;
+    FRows: TListRows;
     FSelectedRow: Integer;
     FShowHeader: Boolean;
     FVisibleRows: Integer;
@@ -480,10 +480,10 @@ type
     function  IsColumnsStored: Boolean;
     function  IsRowsStored: Boolean;
   protected
-    function  CreateDropContent: TSCDropDownContent; override;
-    procedure DoContentCommit(AContent: TSCDropDownContent); override;
-    procedure SetColumns(AValue: TSCListColumns);
-    procedure SetRows(AValue: TSCListRows);
+    function  CreateDropContent: TDropDownContent; override;
+    procedure DoContentCommit(AContent: TDropDownContent); override;
+    procedure SetColumns(AValue: TListColumns);
+    procedure SetRows(AValue: TListRows);
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -492,9 +492,9 @@ type
     property SelectedRow: Integer read FSelectedRow write FSelectedRow;
   published
     /// <summary>컬럼 정의. 폼 디자이너에서 편집할 수 있습니다.</summary>
-    property Columns: TSCListColumns read FColumns write SetColumns stored IsColumnsStored;
+    property Columns: TListColumns read FColumns write SetColumns stored IsColumnsStored;
     /// <summary>표시할 행. 폼 디자이너에서 편집할 수 있습니다.</summary>
-    property Rows: TSCListRows read FRows write SetRows stored IsRowsStored;
+    property Rows: TListRows read FRows write SetRows stored IsRowsStored;
     /// <summary>컬럼 머리글 줄을 표시할지(기본 False).</summary>
     property ShowHeader: Boolean read FShowHeader write SetShowHeader default False;
     /// <summary>드롭다운에 스크롤 없이 보일 행 수(기본 8).</summary>
@@ -505,15 +505,15 @@ type
   end;
 
   /// <summary>트리뷰를 호스팅하는 드롭다운 콘텐츠. 더블클릭으로 노드 선택·커밋.</summary>
-  TSCTreeDropContent = class(TSCDropDownContent)
+  TTreeDropContent = class(TDropDownContent)
   private
-    FCommittedNode: TSCTreeNode;
-    FTree: TSCTreeView;
-    procedure TreeNodeDblClick(ANode: TSCTreeNode);
+    FCommittedNode: TTreeNode;
+    FTree: TTreeView;
+    procedure TreeNodeDblClick(ANode: TTreeNode);
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
-    // ISCAccessible — 호스팅된 TSCTreeView 의 ISCAccessible 로 위임한다(계층/확장/선택 재구현
+    // ISCAccessible — 호스팅된 TTreeView 의 ISCAccessible 로 위임한다(계층/확장/선택 재구현
     // 없이 트리 자체 구현을 재사용). Id 공간은 FTree.UIAElements 와 동일하게 유지된다.
     function  UIARole: TSCUIARole; override;
     function  UIAElements: TSCUIAElements; override;
@@ -527,34 +527,34 @@ type
     ///   주의: 팝업 창은 열 때마다 새로 만들고 닫을 때 파괴되므로, 소멸자에서 트리의 <c>Parent</c> 를
     ///   놓아 준다. 안 그러면 VCL 이 자식으로 보고 함께 해제해 버린다.
     /// </remarks>
-    constructor CreateHosting(ATree: TSCTreeView);
+    constructor CreateHosting(ATree: TTreeView);
     destructor Destroy; override;
 
     /// <summary>호스팅한 트리의 내용에 맞춘 팝업 권장 크기.</summary>
     function PreferredSize: TSize; override;
 
     /// <summary>더블클릭으로 확정된 노드. 확정 전이면 nil.</summary>
-    property CommittedNode: TSCTreeNode read FCommittedNode;
+    property CommittedNode: TTreeNode read FCommittedNode;
   end;
 
   /// <summary>트리뷰 드롭다운 버튼. 트리 노드에서 선택.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCDropDownTreeViewButton = class(TSCCustomDropDownButton)
+  TDropDownTreeViewButton = class(TCustomDropDownButton)
   private
-    FSelectedNode: TSCTreeNode;
-    FTree: TSCTreeView;
+    FSelectedNode: TTreeNode;
+    FTree: TTreeView;
 
     FOnSelect: TNotifyEvent;
-    function  GetRootNodes: TSCTreeNodes;
+    function  GetRootNodes: TTreeNodes;
   protected
-    function  CreateDropContent: TSCDropDownContent; override;
-    procedure DoContentCommit(AContent: TSCDropDownContent); override;
+    function  CreateDropContent: TDropDownContent; override;
+    procedure DoContentCommit(AContent: TDropDownContent); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
 
     /// <summary>현재 선택된 노드(없으면 nil). 읽기 전용 객체 참조라 스트리밍하지 않습니다.</summary>
-    property SelectedNode: TSCTreeNode read FSelectedNode;
+    property SelectedNode: TTreeNode read FSelectedNode;
   published
     /// <summary>
     ///   드롭다운 트리의 루트 노드. 폼 디자이너에서 편집할 수 있습니다.
@@ -564,14 +564,14 @@ type
     ///   컬렉션 프로퍼티는 <b>읽기 지정자만으로도 스트리밍</b>된다(값을 대입하는 것이 아니라
     ///   기존 컬렉션에 항목을 채우기 때문).
     /// </remarks>
-    property RootNodes: TSCTreeNodes read GetRootNodes;
+    property RootNodes: TTreeNodes read GetRootNodes;
     /// <summary>노드를 골라 확정했을 때 발생합니다. <see cref="SelectedNode"/> 가 이미 갱신된 뒤입니다.</summary>
     property OnSelect: TNotifyEvent read FOnSelect write FOnSelect;
   end;
 
   /// <summary>체크박스 항목 리스트 콘텐츠. 클릭으로 토글(닫지 않음).
   /// 하단에 고정 푸터(전체선택/전체해제) 제공 — 행이 많아 스크롤돼도 푸터는 고정.</summary>
-  TSCCheckDropList = class(TSCDropDownContent)
+  TCheckDropList = class(TDropDownContent)
   private
     FFooterHover: Integer;
     FHoverIndex: Integer;
@@ -579,7 +579,7 @@ type
     FScrollTop: Integer;
     { 고해상도 휠에서 아직 한 칸을 못 채운 델타. <c>SCWheelNotches</c> 가 쓴다. }
     FWheelRem: Integer;
-    FSourceItems: TSCDropDownItems;
+    FSourceItems: TDropDownItems;
     FVisibleRows: Integer;
 
     function  FooterButtonAt(AX, AY: Integer): Integer;
@@ -594,7 +594,7 @@ type
     function  DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean; override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     // ISCAccessible — 체크 항목(urListItem + Checked)을 노출. Toggle/Invoke = 체크 토글.
     // 체크리스트는 지속 선택 상태가 없어(체크로 표현) Select 는 no-op 이다.
@@ -608,24 +608,24 @@ type
     function PreferredSize: TSize; override;
 
     /// <summary>표시할 항목 목록. 호스트 버튼이 넘겨 줍니다(비소유 참조).</summary>
-    property SourceItems: TSCDropDownItems read FSourceItems write FSourceItems;
+    property SourceItems: TDropDownItems read FSourceItems write FSourceItems;
     /// <summary>스크롤 없이 한 번에 보일 행 수. 푸터는 스크롤과 무관하게 늘 보입니다.</summary>
     property VisibleRows: Integer read FVisibleRows write FVisibleRows;
   end;
 
   /// <summary>체크박스 드롭다운 버튼(다중선택). 체크 항목 조회.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCDropDownCheckBoxButton = class(TSCCustomDropDownButton)
+  TDropDownCheckBoxButton = class(TCustomDropDownButton)
   private
-    FItems: TSCDropDownItems;
+    FItems: TDropDownItems;
     FVisibleRows: Integer;
 
     FOnCheckChange: TNotifyEvent;
     function  IsItemsStored: Boolean;
   protected
-    function  CreateDropContent: TSCDropDownContent; override;
-    procedure DoContentPreview(AContent: TSCDropDownContent); override;
-    procedure SetItems(AValue: TSCDropDownItems);
+    function  CreateDropContent: TDropDownContent; override;
+    procedure DoContentPreview(AContent: TDropDownContent); override;
+    procedure SetItems(AValue: TDropDownItems);
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -636,7 +636,7 @@ type
     function CheckedCaptions: TArray<string>;
   published
     /// <summary>체크 목록의 항목. 폼 디자이너에서 편집할 수 있습니다.</summary>
-    property Items: TSCDropDownItems read FItems write SetItems stored IsItemsStored;
+    property Items: TDropDownItems read FItems write SetItems stored IsItemsStored;
     /// <summary>드롭다운에 스크롤 없이 보일 행 수(기본 8).</summary>
     property VisibleRows: Integer read FVisibleRows write FVisibleRows default 8;
 
@@ -656,7 +656,7 @@ uses
   SCScrollBarRenderer,
   SCTheme,
   SCPopupControl,
-  SCBar,            { TSCMenuItems — 하위 메뉴·구분선이 있으면 메뉴로 연다(TSCDropDownButton.ShowAsMenu) }
+  SCBar,            { TMenuItems — 하위 메뉴·구분선이 있으면 메뉴로 연다(TDropDownButton.ShowAsMenu) }
   SCBar.Popup,      { ShowBarPopupItems }
   SCUIAutomation,   { UIA_*PropertyId · ExpandCollapseState_* }
   SCSvg,
@@ -666,22 +666,22 @@ uses
 const
   CDropArrowAreaW = 20;
 
-{$REGION 'TSCDropDownContent'}
+{$REGION 'TDropDownContent'}
 
-procedure TSCDropDownContent.CloseDropDown;
+procedure TDropDownContent.CloseDropDown;
 begin
   if Assigned(FOnRequestClose) then
   begin
     FOnRequestClose(Self);
   end;
 
-  if (Parent <> nil) and (Parent is TSCPopupControl) then
+  if (Parent <> nil) and (Parent is TPopupControl) then
   begin
-    TSCPopupControl(Parent).ClosePopup;
+    TPopupControl(Parent).ClosePopup;
   end;
 end;
 
-procedure TSCDropDownContent.DoCommit;
+procedure TDropDownContent.DoCommit;
 begin
   if Assigned(FOnCommit) then
   begin
@@ -691,7 +691,7 @@ begin
   CloseDropDown;
 end;
 
-procedure TSCDropDownContent.DoPreview;
+procedure TDropDownContent.DoPreview;
 begin
   if Assigned(FOnPreview) then
   begin
@@ -699,7 +699,7 @@ begin
   end;
 end;
 
-procedure TSCDropDownContent.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TDropDownContent.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   if AKey = VK_ESCAPE then
   begin
@@ -710,119 +710,119 @@ begin
   inherited;
 end;
 
-function TSCDropDownContent.UIARole: TSCUIARole;
+function TDropDownContent.UIARole: TSCUIARole;
 begin
   // 기본 콘텐츠 = 항목 목록형. 파생(다컬럼=urDataGrid / 트리=urTree)이 필요시 override.
   Result := urList;
 end;
 
-function TSCDropDownContent.UIAName: string;
+function TDropDownContent.UIAName: string;
 begin
   Result := Name;
 end;
 
-function TSCDropDownContent.UIAValue: string;
+function TDropDownContent.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCDropDownContent.UIAPatterns: TSCUIAPatterns;
+function TDropDownContent.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upSelection];
 end;
 
-function TSCDropDownContent.UIAEnabled: Boolean;
+function TDropDownContent.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCDropDownContent.UIAInvoke;
+procedure TDropDownContent.UIAInvoke;
 begin
   // 콘텐츠 루트 자체는 Invoke 대상 아님(항목이 Invoke 대상) — no-op.
 end;
 
-function TSCDropDownContent.UIAToggleState: TSCUIAToggle;
+function TDropDownContent.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCDropDownContent.UIAToggle;
+procedure TDropDownContent.UIAToggle;
 begin
   // Toggle 패턴 미지원 — no-op.
 end;
 
-function TSCDropDownContent.UIAReadOnly: Boolean;
+function TDropDownContent.UIAReadOnly: Boolean;
 begin
   // Value 패턴 미광고 — 항상 읽기 전용.
   Result := True;
 end;
 
-procedure TSCDropDownContent.UIASetValue(const AValue: string);
+procedure TDropDownContent.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원 — no-op.
 end;
 
-function TSCDropDownContent.UIAElements: TSCUIAElements;
+function TDropDownContent.UIAElements: TSCUIAElements;
 begin
   // 파생 콘텐츠가 항목(리스트 항목/행/노드/체크 항목)을 노출하도록 override. 베이스는 빈 목록.
   Result := nil;
 end;
 
-procedure TSCDropDownContent.UIAElementInvoke(const AId: Integer);
+procedure TDropDownContent.UIAElementInvoke(const AId: Integer);
 begin
   // 파생이 항목 확정/실행을 override.
 end;
 
-procedure TSCDropDownContent.UIAElementSelect(const AId: Integer);
+procedure TDropDownContent.UIAElementSelect(const AId: Integer);
 begin
   // 파생이 항목 선택을 override.
 end;
 
-procedure TSCDropDownContent.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TDropDownContent.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 파생(트리)이 노드 확장/축소를 override.
 end;
 
-function TSCDropDownContent.UIASelected: Boolean;
+function TDropDownContent.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCDropDownContent.UIASelectSelf;
+procedure TDropDownContent.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님 — no-op.
 end;
 
-procedure TSCDropDownContent.UIAElementToggle(const AId: Integer);
+procedure TDropDownContent.UIAElementToggle(const AId: Integer);
 begin
   // 파생(체크리스트)이 항목 체크 토글을 override.
 end;
 
-function TSCDropDownContent.UIARange: TSCUIARange;
+function TDropDownContent.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCDropDownContent.UIARangeSetValue(const AValue: Double);
+procedure TDropDownContent.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — no-op.
 end;
 
-function TSCDropDownContent.UIAExpanded: Boolean;
+function TDropDownContent.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCDropDownContent.UIAExpandSelf(const AExpand: Boolean);
+procedure TDropDownContent.UIAExpandSelf(const AExpand: Boolean);
 begin
   // 콘텐츠는 이미 열린 팝업 내부 — 루트 확장/축소 개념 없음(no-op).
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCustomDropDownButton'}
+{$REGION 'TCustomDropDownButton'}
 
-procedure TSCCustomDropDownButton.SetShowArrow(AValue: Boolean);
+procedure TCustomDropDownButton.SetShowArrow(AValue: Boolean);
 begin
   if FShowArrow <> AValue then
   begin
@@ -831,19 +831,19 @@ begin
   end;
 end;
 
-constructor TSCCustomDropDownButton.Create(AOwner: TComponent);
+constructor TCustomDropDownButton.Create(AOwner: TComponent);
 begin
   inherited;
 
   FImageIndex := -1;
-  FImagesLink := TSCImageListLink.Create(Self);
+  FImagesLink := TImageListLink.Create(Self);
   FShowArrow := True;
   FVariant := bvDefault;
   Width := 120;
   Height := 28;
 end;
 
-destructor TSCCustomDropDownButton.Destroy;
+destructor TCustomDropDownButton.Destroy;
 begin
   { DropDown 모달 루프 도중 호스트 폼이 닫혀 본체가 파괴되면 스택의 생존 플래그를 끈다 —
     루프 복귀 후 finally 가 이미 해제된 Self 필드를 만지지 않도록. }
@@ -856,17 +856,17 @@ begin
   inherited;
 end;
 
-function TSCCustomDropDownButton.GetImages: TSCImageList;
+function TCustomDropDownButton.GetImages: TSCImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TSCCustomDropDownButton.SetImages(AValue: TSCImageList);
+procedure TCustomDropDownButton.SetImages(AValue: TSCImageList);
 begin
   FImagesLink.Images := AValue;
 end;
 
-procedure TSCCustomDropDownButton.SetImageIndex(AValue: Integer);
+procedure TCustomDropDownButton.SetImageIndex(AValue: Integer);
 begin
   if FImageIndex <> AValue then
   begin
@@ -875,7 +875,7 @@ begin
   end;
 end;
 
-procedure TSCCustomDropDownButton.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TCustomDropDownButton.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
   if Assigned(FImagesLink) then
@@ -884,25 +884,25 @@ begin
   end;
 end;
 
-procedure TSCCustomDropDownButton.CloseUp;
+procedure TCustomDropDownButton.CloseUp;
 begin
   if FActivePopup <> nil then
   begin
-    TSCPopupControl(FActivePopup).ClosePopup;
+    TPopupControl(FActivePopup).ClosePopup;
   end;
 end;
 
-procedure TSCCustomDropDownButton.ContentCommit(ASender: TObject);
+procedure TCustomDropDownButton.ContentCommit(ASender: TObject);
 begin
-  DoContentCommit(ASender as TSCDropDownContent);
+  DoContentCommit(ASender as TDropDownContent);
 end;
 
-procedure TSCCustomDropDownButton.ContentPreview(ASender: TObject);
+procedure TCustomDropDownButton.ContentPreview(ASender: TObject);
 begin
-  DoContentPreview(ASender as TSCDropDownContent);
+  DoContentPreview(ASender as TDropDownContent);
 end;
 
-procedure TSCCustomDropDownButton.DoClick;
+procedure TCustomDropDownButton.DoClick;
 begin
   // 직전 닫힘(버튼 재클릭으로 인한 비활성 닫힘) 직후면 재오픈하지 않음 → 토글 닫기
   if GetTickCount - FLastCloseTick < 250 then
@@ -914,17 +914,17 @@ begin
   DropDown;
 end;
 
-procedure TSCCustomDropDownButton.DoContentCommit(AContent: TSCDropDownContent);
+procedure TCustomDropDownButton.DoContentCommit(AContent: TDropDownContent);
 begin
   // 서브클래스가 콘텐츠 타입 값을 읽어 적용
 end;
 
-procedure TSCCustomDropDownButton.DoContentPreview(AContent: TSCDropDownContent);
+procedure TCustomDropDownButton.DoContentPreview(AContent: TDropDownContent);
 begin
   // 서브클래스가 라이브 미리보기 반영
 end;
 
-procedure TSCCustomDropDownButton.DropDown;
+procedure TCustomDropDownButton.DropDown;
 begin
   if FDroppedDown then
   begin
@@ -943,7 +943,7 @@ begin
   var LSz := LContent.PreferredSize;
   LContent.SetBounds(0, 0, LSz.cx, LSz.cy);
 
-  var LPopup := TSCPopupControl.CreatePopup(LContent);
+  var LPopup := TPopupControl.CreatePopup(LContent);
   FActivePopup := LPopup;
 
   { ShowAt 은 자체 모달 루프(Application.HandleMessage)를 돈다. 그 도중 호스트 폼이 닫히면
@@ -985,7 +985,7 @@ begin
   end;
 end;
 
-procedure TSCCustomDropDownButton.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TCustomDropDownButton.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 둥근 모서리 바깥을 부모색으로 먼저 덮는다 — 안 덮으면 네 귀퉁이에 직전 내용이 남는다. }
   D2D.Clear(ParentBgColor);
@@ -1060,7 +1060,7 @@ begin
       SCDrawDropChevron(D2D, LRect, Theme('text.secondary'), FCurrentPPI);
     end;
 
-    { 포커스 — TSCButton·TSCToggleButton 과 <b>같은</b> 표시(글자색 점선).
+    { 포커스 — TSCButton·TToggleButton 과 <b>같은</b> 표시(글자색 점선).
       주의: 이 블록이 없으면 드롭다운 버튼 4종이 탭을 받아도 화면이 그대로다. }
     if Focused and Enabled then
     begin
@@ -1071,7 +1071,7 @@ begin
   end;
 end;
 
-procedure TSCCustomDropDownButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);
+procedure TCustomDropDownButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);
 begin
   inherited;
 
@@ -1094,7 +1094,7 @@ begin
   end;
 end;
 
-procedure TSCCustomDropDownButton.CMTextChanged(var AMsg: TMessage);
+procedure TCustomDropDownButton.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1102,7 +1102,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomDropDownButton.SetIconName(const AValue: string);
+procedure TCustomDropDownButton.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -1111,7 +1111,7 @@ begin
   end;
 end;
 
-procedure TSCCustomDropDownButton.SetVariant(AValue: TSCButtonVariant);
+procedure TCustomDropDownButton.SetVariant(AValue: TButtonVariant);
 begin
   if FVariant <> AValue then
   begin
@@ -1120,13 +1120,13 @@ begin
   end;
 end;
 
-function TSCCustomDropDownButton.UIARole: TSCUIARole;
+function TCustomDropDownButton.UIARole: TSCUIARole;
 begin
   // split 버튼 개념(분리된 메인/화살표)이 없는 단일 드롭다운 버튼 → urButton.
   Result := urButton;
 end;
 
-function TSCCustomDropDownButton.UIAName: string;
+function TCustomDropDownButton.UIAName: string;
 begin
   Result := SCUIACaptionName(FCaption);
   if Result = '' then
@@ -1140,23 +1140,23 @@ begin
   end;
 end;
 
-function TSCCustomDropDownButton.UIAValue: string;
+function TCustomDropDownButton.UIAValue: string;
 begin
   // 현재 선택을 반영하는 캡션(파생이 DoContentCommit 에서 갱신).
   Result := FCaption;
 end;
 
-function TSCCustomDropDownButton.UIAPatterns: TSCUIAPatterns;
+function TCustomDropDownButton.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upInvoke, upExpandCollapse];
 end;
 
-function TSCCustomDropDownButton.UIAEnabled: Boolean;
+function TCustomDropDownButton.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCCustomDropDownButton.UIAInvoke;
+procedure TCustomDropDownButton.UIAInvoke;
 begin
   // 드롭다운 버튼의 주 동작 = 드롭다운 열기. DropDown 은 블로킹 모달 루프라 직접 호출하면
   // UIA 스레드가 hang 되므로, ExpandSelf 와 동일하게 PostMessage 로 비동기 위임한다.
@@ -1174,79 +1174,79 @@ begin
   PostMessage(Handle, CM_SCUIA_EXPAND, WPARAM(Ord(True)), 0);
 end;
 
-function TSCCustomDropDownButton.UIAToggleState: TSCUIAToggle;
+function TCustomDropDownButton.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCCustomDropDownButton.UIAToggle;
+procedure TCustomDropDownButton.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCCustomDropDownButton.UIAReadOnly: Boolean;
+function TCustomDropDownButton.UIAReadOnly: Boolean;
 begin
   // Value 패턴 미광고(고정 선택형) — 항상 읽기 전용.
   Result := True;
 end;
 
-procedure TSCCustomDropDownButton.UIASetValue(const AValue: string);
+procedure TCustomDropDownButton.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TSCCustomDropDownButton.UIAElements: TSCUIAElements;
+function TCustomDropDownButton.UIAElements: TSCUIAElements;
 begin
   // 드롭다운 콘텐츠(리스트/트리/체크리스트) 항목의 UIA 노출은 백로그 — 루트 역할 + Expand 만 제공.
   Result := nil;
 end;
 
-procedure TSCCustomDropDownButton.UIAElementInvoke(const AId: Integer);
+procedure TCustomDropDownButton.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 미노출(no-op).
 end;
 
-procedure TSCCustomDropDownButton.UIAElementSelect(const AId: Integer);
+procedure TCustomDropDownButton.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 미노출(no-op).
 end;
 
-procedure TSCCustomDropDownButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCustomDropDownButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 내부 요소 미노출(no-op).
 end;
 
-function TSCCustomDropDownButton.UIASelected: Boolean;
+function TCustomDropDownButton.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCCustomDropDownButton.UIASelectSelf;
+procedure TCustomDropDownButton.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCCustomDropDownButton.UIAElementToggle(const AId: Integer);
+procedure TCustomDropDownButton.UIAElementToggle(const AId: Integer);
 begin
   // 내부 요소 미노출(no-op).
 end;
 
-function TSCCustomDropDownButton.UIARange: TSCUIARange;
+function TCustomDropDownButton.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCCustomDropDownButton.UIARangeSetValue(const AValue: Double);
+procedure TCustomDropDownButton.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCCustomDropDownButton.UIAExpanded: Boolean;
+function TCustomDropDownButton.UIAExpanded: Boolean;
 begin
   Result := FDroppedDown;
 end;
 
-procedure TSCCustomDropDownButton.UIAExpandSelf(const AExpand: Boolean);
+procedure TCustomDropDownButton.UIAExpandSelf(const AExpand: Boolean);
 begin
   // 주의: 블로킹 금지: DropDown 은 ShowAt 의 모달 루프로 팝업이 닫힐 때까지 반환하지 않는다.
   // UIAExpandSelf 는 RunMain(TThread.Synchronize) 안에서 실행되므로 여기서 직접 열면 UIA 스레드가
@@ -1265,7 +1265,7 @@ begin
   PostMessage(Handle, CM_SCUIA_EXPAND, WPARAM(Ord(AExpand)), 0);
 end;
 
-procedure TSCCustomDropDownButton.CMSCUIAExpand(var AMessage: TMessage);
+procedure TCustomDropDownButton.CMSCUIAExpand(var AMessage: TMessage);
 begin
   // UIAExpandSelf/UIAInvoke 가 PostMessage 로 위임한 지연 오픈/클로즈 처리(메인 스레드 실행).
   // 여기서 도는 DropDown 의 모달 루프는 메인 스레드 소유이므로 UIA 스레드와 무관하다.
@@ -1295,9 +1295,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDropDownItem'}
+{$REGION 'TDropDownItem'}
 
-procedure TSCDropDownItem.SetCaption(const AValue: string);
+procedure TDropDownItem.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -1306,7 +1306,7 @@ begin
   end;
 end;
 
-procedure TSCDropDownItem.SetColor(AValue: TColor);
+procedure TDropDownItem.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -1315,7 +1315,7 @@ begin
   end;
 end;
 
-procedure TSCDropDownItem.SetImageIndex(AValue: Integer);
+procedure TDropDownItem.SetImageIndex(AValue: Integer);
 begin
   if FImageIndex <> AValue then
   begin
@@ -1324,7 +1324,7 @@ begin
   end;
 end;
 
-procedure TSCDropDownItem.SetChecked(AValue: Boolean);
+procedure TDropDownItem.SetChecked(AValue: Boolean);
 begin
   if FChecked <> AValue then
   begin
@@ -1333,7 +1333,7 @@ begin
   end;
 end;
 
-procedure TSCDropDownItem.SetEnabled(AValue: Boolean);
+procedure TDropDownItem.SetEnabled(AValue: Boolean);
 begin
   if FEnabled <> AValue then
   begin
@@ -1342,7 +1342,7 @@ begin
   end;
 end;
 
-procedure TSCDropDownItem.SetIconName(const AValue: string);
+procedure TDropDownItem.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -1351,45 +1351,45 @@ begin
   end;
 end;
 
-constructor TSCDropDownItem.Create(ACollection: TCollection);
+constructor TDropDownItem.Create(ACollection: TCollection);
 begin
   inherited;
 
   FColor := clNone;
   FEnabled := True;
   FImageIndex := -1;
-  FItems := TSCDropDownItems.Create(Self, TSCDropDownItem);
+  FItems := TDropDownItems.Create(Self, TDropDownItem);
 end;
 
-destructor TSCDropDownItem.Destroy;
+destructor TDropDownItem.Destroy;
 begin
   FItems.Free;
 
   inherited;
 end;
 
-function TSCDropDownItem.HasChildren: Boolean;
+function TDropDownItem.HasChildren: Boolean;
 begin
   Result := FItems.Count > 0;
 end;
 
-procedure TSCDropDownItem.SetItems(AValue: TSCDropDownItems);
+procedure TDropDownItem.SetItems(AValue: TDropDownItems);
 begin
   FItems.Assign(AValue);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDropDownItems'}
+{$REGION 'TDropDownItems'}
 
-function TSCDropDownItems.Add(const ACaption: string; const AIconName: string): TSCDropDownItem;
+function TDropDownItems.Add(const ACaption: string; const AIconName: string): TDropDownItem;
 begin
-  Result := TSCDropDownItem(inherited Add);
+  Result := TDropDownItem(inherited Add);
   Result.FCaption := ACaption;
   Result.FIconName := AIconName;
 end;
 
-procedure TSCDropDownItems.Update(AItem: TCollectionItem);
+procedure TDropDownItems.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
@@ -1401,21 +1401,21 @@ begin
   end;
 end;
 
-function TSCDropDownItems.GetItem(AIndex: Integer): TSCDropDownItem;
+function TDropDownItems.GetItem(AIndex: Integer): TDropDownItem;
 begin
-  Result := TSCDropDownItem(inherited Items[AIndex]);
+  Result := TDropDownItem(inherited Items[AIndex]);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDropDownList'}
+{$REGION 'TDropDownList'}
 
 const
   CDDRowH   = 26;
   CDDPadH   = 10;
   CDDIconSz = 16;
 
-constructor TSCDropDownList.Create(AOwner: TComponent);
+constructor TDropDownList.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1423,12 +1423,12 @@ begin
   FVisibleRows := 8;
 end;
 
-function TSCDropDownList.RowHeightPx: Integer;
+function TDropDownList.RowHeightPx: Integer;
 begin
   Result := MulDiv(CDDRowH, FCurrentPPI, 96);
 end;
 
-function TSCDropDownList.MaxScroll: Integer;
+function TDropDownList.MaxScroll: Integer;
 begin
   var LCount := 0;
 
@@ -1445,7 +1445,7 @@ begin
   end;
 end;
 
-function TSCDropDownList.IndexAt(AY: Integer): Integer;
+function TDropDownList.IndexAt(AY: Integer): Integer;
 begin
   if (FSourceItems = nil) or (RowHeightPx <= 0) then
   begin
@@ -1460,7 +1460,7 @@ begin
   end;
 end;
 
-function TSCDropDownList.PreferredSize: TSize;
+function TDropDownList.PreferredSize: TSize;
 begin
   Result.cx := MulDiv(160, FCurrentPPI, 96);
 
@@ -1481,7 +1481,7 @@ begin
   Result.cy := LShown * RowHeightPx + MulDiv(8, FCurrentPPI, 96);
 end;
 
-function TSCDropDownList.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
+function TDropDownList.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
 begin
   var LMax := MaxScroll;
 
@@ -1506,7 +1506,7 @@ begin
   Result := inherited DoMouseWheel(AShift, AWheelDelta, AMousePos);
 end;
 
-procedure TSCDropDownList.CMMouseLeave(var AMsg: TMessage);
+procedure TDropDownList.CMMouseLeave(var AMsg: TMessage);
 begin
 
   if FScrollHover then
@@ -1524,16 +1524,16 @@ begin
   end;
 end;
 
-procedure TSCDropDownList.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TDropDownList.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
 
   { 스크롤바 띠 호버 — 공용 규격의 2단계(트랙+화살표) 전환 조건.
     다른 모든 컨트롤과 동일하게 동작해야 하므로 팝업도 예외를 두지 않는다.
     주의: 확장된 동안은 넓어진 띠로 잰다 — 얇은 띠로 재면 넓어진 쪽으로 옮기는 순간 접힌다. }
-  var LBarW := TSCScrollBarRenderer.BarThickness(FCurrentPPI);
+  var LBarW := TScrollBarRenderer.BarThickness(FCurrentPPI);
   if FScrollHover then
   begin
-    LBarW := TSCScrollBarRenderer.ExpandedThickness(FCurrentPPI);
+    LBarW := TScrollBarRenderer.ExpandedThickness(FCurrentPPI);
   end;
 
   var LOnBar := (MaxScroll > 0) and (AX >= Width - LBarW - MulDiv(2, FCurrentPPI, 96));
@@ -1554,7 +1554,7 @@ begin
   end;
 end;
 
-procedure TSCDropDownList.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDropDownList.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1570,7 +1570,7 @@ begin
   end;
 end;
 
-procedure TSCDropDownList.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TDropDownList.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var LStyle := ResolvedStyle(ssNormal);
   var LBg: TColor;
@@ -1584,7 +1584,7 @@ begin
 
   D2D.SetFont(Font.Name, Font.Size);
 
-  { 항목 색 — 루프 밖에서 상태당 1회만 해석(핫패스, TSCSegmentedButton 과 동일 패턴) }
+  { 항목 색 — 루프 밖에서 상태당 1회만 해석(핫패스, TSegmentedButton 과 동일 패턴) }
   var LItemStyle := ResolvedPartStyle('item', ssNormal);
   var LFgNormal: TColor;
   SCResolveColor(LItemStyle.Fg, Theme('menu.item.fg'), LFgNormal);
@@ -1667,9 +1667,9 @@ begin
     var LSbPad  := MulDiv(2, FCurrentPPI, 96);
     var LSbTop  := MulDiv(4, FCurrentPPI, 96);
     var LSbView := Height - MulDiv(8, FCurrentPPI, 96);
-    var LSbW    := TSCScrollBarRenderer.BarThickness(FCurrentPPI);
+    var LSbW    := TScrollBarRenderer.BarThickness(FCurrentPPI);
 
-    var LState := Default(TSCScrollBarState);
+    var LState := Default(TScrollBarState);
     LState.Orientation := sboVertical;
     LState.Bounds      := Rect(Width - LSbW - LSbPad, LSbTop, Width - LSbPad, LSbTop + LSbView);
     LState.ContentSize := LSbView + LMax;
@@ -1679,7 +1679,7 @@ begin
     LState.Expanded    := FScrollHover;
     LState.ShowArrows  := True;
 
-    TSCScrollBarRenderer.Paint(D2D, LState);
+    TScrollBarRenderer.Paint(D2D, LState);
   end;
 
   var LOuterBorder: TColor;
@@ -1687,7 +1687,7 @@ begin
   D2D.DrawRoundRectOutline(ClientRect, SCControlRadius(ThemeMetric('radius.lg', 8), FCurrentPPI), LOuterBorder, 0.5);
 end;
 
-function TSCDropDownList.UIAElements: TSCUIAElements;
+function TDropDownList.UIAElements: TSCUIAElements;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 값복사 스냅샷을 반환한다.
   Result := nil;
@@ -1733,7 +1733,7 @@ begin
   end;
 end;
 
-procedure TSCDropDownList.UIAElementSelect(const AId: Integer);
+procedure TDropDownList.UIAElementSelect(const AId: Integer);
 begin
   if (FSourceItems = nil) or (AId < 0) or (AId >= FSourceItems.Count) then
   begin
@@ -1750,31 +1750,31 @@ begin
   DoCommit;
 end;
 
-procedure TSCDropDownList.UIAElementInvoke(const AId: Integer);
+procedure TDropDownList.UIAElementInvoke(const AId: Integer);
 begin
   UIAElementSelect(AId);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDropDownButton'}
+{$REGION 'TDropDownButton'}
 
-function TSCDropDownButton.IsItemsStored: Boolean;
+function TDropDownButton.IsItemsStored: Boolean;
 begin
   Result := Items.Count > 0;
 end;
 
-constructor TSCDropDownButton.Create(AOwner: TComponent);
+constructor TDropDownButton.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FItems := TSCDropDownItems.Create(Self, TSCDropDownItem);
+  FItems := TDropDownItems.Create(Self, TDropDownItem);
   FSelectedIndex := -1;
   FVisibleRows := 8;
   FAutoCaption := True;
 end;
 
-function TSCDropDownButton.NeedsMenu: Boolean;
+function TDropDownButton.NeedsMenu: Boolean;
 begin
   for var I := 0 to FItems.Count - 1 do
   begin
@@ -1787,7 +1787,7 @@ begin
   Result := False;
 end;
 
-procedure TSCDropDownButton.DropDown;
+procedure TDropDownButton.DropDown;
 begin
   if NeedsMenu then
   begin
@@ -1799,7 +1799,7 @@ begin
   end;
 end;
 
-function TSCDropDownButton.MenuPick(AItem: TSCDropDownItem): TSCNotifyProc;
+function TDropDownButton.MenuPick(AItem: TDropDownItem): TNotifyProc;
 begin
   Result :=
     procedure(ASender: TObject)
@@ -1808,10 +1808,10 @@ begin
     end;
 end;
 
-procedure TSCDropDownButton.ShowAsMenu;
+procedure TDropDownButton.ShowAsMenu;
 
   { 항목 나무를 메뉴 나무로 옮긴다 — 메뉴 엔진(SCBar.Popup)이 하위 메뉴·구분선·체크·비활성을 이미 그린다. }
-  procedure Mirror(ASource: TSCDropDownItems; ATarget: TSCMenuItems; AHandlers: TComponent);
+  procedure Mirror(ASource: TDropDownItems; ATarget: TMenuItems; AHandlers: TComponent);
   begin
     for var I := 0 to ASource.Count - 1 do
     begin
@@ -1846,7 +1846,7 @@ begin
     Exit;
   end;
 
-  var LMenu := TSCMenuItems.Create(nil);
+  var LMenu := TMenuItems.Create(nil);
   { 항목에 건 람다의 주인 — 메뉴와 함께 풀어, 펼칠 때마다 어댑터가 이 버튼 아래 쌓이지 않게 한다. }
   var LHandlers := TComponent.Create(nil);
   var LPrevFlag := FAliveFlag;
@@ -1882,15 +1882,15 @@ begin
   end;
 end;
 
-procedure TSCDropDownButton.CommitItem(AItem: TSCDropDownItem);
+procedure TDropDownButton.CommitItem(AItem: TDropDownItem);
 begin
   FSelectedItem := AItem;
 
   { 최상위 인덱스 — 하위 메뉴의 줄이면 그 줄을 품은 최상위 항목까지 거슬러 오른다. }
   var LTop := AItem;
-  while (LTop.Collection <> nil) and (LTop.Collection.Owner is TSCDropDownItem) do
+  while (LTop.Collection <> nil) and (LTop.Collection.Owner is TDropDownItem) do
   begin
-    LTop := TSCDropDownItem(LTop.Collection.Owner);
+    LTop := TDropDownItem(LTop.Collection.Owner);
   end;
 
   if LTop.Collection = FItems then
@@ -1915,30 +1915,30 @@ begin
   end;
 end;
 
-destructor TSCDropDownButton.Destroy;
+destructor TDropDownButton.Destroy;
 begin
   FItems.Free;
 
   inherited;
 end;
 
-procedure TSCDropDownButton.SetItems(AValue: TSCDropDownItems);
+procedure TDropDownButton.SetItems(AValue: TDropDownItems);
 begin
   FItems.Assign(AValue);
 end;
 
-function TSCDropDownButton.CreateDropContent: TSCDropDownContent;
+function TDropDownButton.CreateDropContent: TDropDownContent;
 begin
-  var LList := TSCDropDownList.Create(nil);
+  var LList := TDropDownList.Create(nil);
   LList.SourceItems := FItems;
   LList.VisibleRows := FVisibleRows;
   LList.Images := GetImages;   // 항목 ImageIndex 렌더용
   Result := LList;
 end;
 
-procedure TSCDropDownButton.DoContentCommit(AContent: TSCDropDownContent);
+procedure TDropDownButton.DoContentCommit(AContent: TDropDownContent);
 begin
-  var LIdx := TSCDropDownList(AContent).CommittedIndex;
+  var LIdx := TDropDownList(AContent).CommittedIndex;
 
   if LIdx >= 0 then
   begin
@@ -1948,9 +1948,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCListColumn / TSCListColumns'}
+{$REGION 'TListColumn / TListColumns'}
 
-procedure TSCListColumn.SetCaption(const AValue: string);
+procedure TListColumn.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -1961,7 +1961,7 @@ begin
   end;
 end;
 
-procedure TSCListColumn.SetWidth(AValue: Integer);
+procedure TListColumn.SetWidth(AValue: Integer);
 begin
   if FWidth <> AValue then
   begin
@@ -1972,32 +1972,32 @@ begin
   end;
 end;
 
-constructor TSCListColumn.Create(ACollection: TCollection);
+constructor TListColumn.Create(ACollection: TCollection);
 begin
   inherited;
 
   FWidth := 100;
 end;
 
-function TSCListColumns.Add(const ACaption: string; AWidth: Integer): TSCListColumn;
+function TListColumns.Add(const ACaption: string; AWidth: Integer): TListColumn;
 begin
-  Result := TSCListColumn(inherited Add);
+  Result := TListColumn(inherited Add);
   Result.FCaption := ACaption;
   Result.FWidth := AWidth;
 end;
 
-function TSCListColumns.GetItem(AIndex: Integer): TSCListColumn;
+function TListColumns.GetItem(AIndex: Integer): TListColumn;
 begin
-  Result := TSCListColumn(inherited Items[AIndex]);
+  Result := TListColumn(inherited Items[AIndex]);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCListRow / TSCListRows'}
+{$REGION 'TListRow / TListRows'}
 
-function TSCListRows.Add(const ACells: array of string): TSCListRow;
+function TListRows.Add(const ACells: array of string): TListRow;
 begin
-  Result := TSCListRow(inherited Add);
+  Result := TListRow(inherited Add);
   SetLength(Result.FCells, Length(ACells));
   for var I := 0 to High(ACells) do
   begin
@@ -2005,21 +2005,21 @@ begin
   end;
 end;
 
-function TSCListRows.GetItem(AIndex: Integer): TSCListRow;
+function TListRows.GetItem(AIndex: Integer): TListRow;
 begin
-  Result := TSCListRow(inherited Items[AIndex]);
+  Result := TListRow(inherited Items[AIndex]);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCMultiColumnList'}
+{$REGION 'TMultiColumnList'}
 
 const
   CMCHeaderH = 26;
   CMCRowH    = 24;
   CMCPadH    = 8;
 
-constructor TSCMultiColumnList.Create(AOwner: TComponent);
+constructor TMultiColumnList.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -2028,7 +2028,7 @@ begin
   FVisibleRows := 8;
 end;
 
-function TSCMultiColumnList.HeaderHeightPx: Integer;
+function TMultiColumnList.HeaderHeightPx: Integer;
 begin
   if not FShowHeader then
   begin
@@ -2038,12 +2038,12 @@ begin
   Result := MulDiv(CMCHeaderH, FCurrentPPI, 96);
 end;
 
-function TSCMultiColumnList.RowHeightPx: Integer;
+function TMultiColumnList.RowHeightPx: Integer;
 begin
   Result := MulDiv(CMCRowH, FCurrentPPI, 96);
 end;
 
-function TSCMultiColumnList.RowAt(AY: Integer): Integer;
+function TMultiColumnList.RowAt(AY: Integer): Integer;
 begin
   if (FSourceRows = nil) or (RowHeightPx <= 0) then
   begin
@@ -2063,7 +2063,7 @@ begin
   end;
 end;
 
-function TSCMultiColumnList.MaxScroll: Integer;
+function TMultiColumnList.MaxScroll: Integer;
 begin
   var LCount := 0;
 
@@ -2080,7 +2080,7 @@ begin
   end;
 end;
 
-function TSCMultiColumnList.PreferredSize: TSize;
+function TMultiColumnList.PreferredSize: TSize;
 begin
   var LW := MulDiv(CMCPadH, FCurrentPPI, 96) * 2;
 
@@ -2110,7 +2110,7 @@ begin
   Result.cy := HeaderHeightPx + LShown * RowHeightPx + MulDiv(4, FCurrentPPI, 96);
 end;
 
-function TSCMultiColumnList.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
+function TMultiColumnList.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
 begin
   var LMax := MaxScroll;
 
@@ -2135,7 +2135,7 @@ begin
   Result := inherited DoMouseWheel(AShift, AWheelDelta, AMousePos);
 end;
 
-procedure TSCMultiColumnList.CMMouseLeave(var AMsg: TMessage);
+procedure TMultiColumnList.CMMouseLeave(var AMsg: TMessage);
 begin
 
   if FScrollHover then
@@ -2153,16 +2153,16 @@ begin
   end;
 end;
 
-procedure TSCMultiColumnList.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TMultiColumnList.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
 
   { 스크롤바 띠 호버 — 공용 규격의 2단계(트랙+화살표) 전환 조건.
     다른 모든 컨트롤과 동일하게 동작해야 하므로 팝업도 예외를 두지 않는다.
     주의: 확장된 동안은 넓어진 띠로 잰다 — 얇은 띠로 재면 넓어진 쪽으로 옮기는 순간 접힌다. }
-  var LBarW := TSCScrollBarRenderer.BarThickness(FCurrentPPI);
+  var LBarW := TScrollBarRenderer.BarThickness(FCurrentPPI);
   if FScrollHover then
   begin
-    LBarW := TSCScrollBarRenderer.ExpandedThickness(FCurrentPPI);
+    LBarW := TScrollBarRenderer.ExpandedThickness(FCurrentPPI);
   end;
 
   var LOnBar := (MaxScroll > 0) and (AX >= Width - LBarW - MulDiv(2, FCurrentPPI, 96));
@@ -2183,7 +2183,7 @@ begin
   end;
 end;
 
-procedure TSCMultiColumnList.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TMultiColumnList.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2199,7 +2199,7 @@ begin
   end;
 end;
 
-procedure TSCMultiColumnList.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TMultiColumnList.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var LStyle := ResolvedStyle(ssNormal);
   var LBg: TColor;
@@ -2299,9 +2299,9 @@ begin
   begin
     var LSbPad  := MulDiv(2, FCurrentPPI, 96);
     var LSbView := Height - LHeaderH - LPadBot;
-    var LSbW    := TSCScrollBarRenderer.BarThickness(FCurrentPPI);
+    var LSbW    := TScrollBarRenderer.BarThickness(FCurrentPPI);
 
-    var LState := Default(TSCScrollBarState);
+    var LState := Default(TScrollBarState);
     LState.Orientation := sboVertical;
     LState.Bounds      := Rect(Width - LSbW - LSbPad, LHeaderH, Width - LSbPad, LHeaderH + LSbView);
     LState.ContentSize := LSbView + LMax;
@@ -2311,18 +2311,18 @@ begin
     LState.Expanded    := FScrollHover;
     LState.ShowArrows  := True;
 
-    TSCScrollBarRenderer.Paint(D2D, LState);
+    TScrollBarRenderer.Paint(D2D, LState);
   end;
 
   D2D.DrawRoundRectOutline(ClientRect, SCControlRadius(ThemeMetric('radius.lg', 8), FCurrentPPI), LBorderCol, 0.5);
 end;
 
-function TSCMultiColumnList.UIARole: TSCUIARole;
+function TMultiColumnList.UIARole: TSCUIARole;
 begin
   Result := urDataGrid;
 end;
 
-function TSCMultiColumnList.UIAElements: TSCUIAElements;
+function TMultiColumnList.UIAElements: TSCUIAElements;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 값복사 스냅샷을 반환한다.
   Result := nil;
@@ -2386,7 +2386,7 @@ begin
   end;
 end;
 
-procedure TSCMultiColumnList.UIAElementSelect(const AId: Integer);
+procedure TMultiColumnList.UIAElementSelect(const AId: Integer);
 begin
   if (FSourceRows = nil) or (AId < 0) or (AId >= FSourceRows.Count) then
   begin
@@ -2398,26 +2398,26 @@ begin
   DoCommit;
 end;
 
-procedure TSCMultiColumnList.UIAElementInvoke(const AId: Integer);
+procedure TMultiColumnList.UIAElementInvoke(const AId: Integer);
 begin
   UIAElementSelect(AId);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCListButton'}
+{$REGION 'TListButton'}
 
-function TSCListButton.IsRowsStored: Boolean;
+function TListButton.IsRowsStored: Boolean;
 begin
   Result := Rows.Count > 0;
 end;
 
-function TSCListButton.IsColumnsStored: Boolean;
+function TListButton.IsColumnsStored: Boolean;
 begin
   Result := Columns.Count > 0;
 end;
 
-procedure TSCListButton.SetShowHeader(AValue: Boolean);
+procedure TListButton.SetShowHeader(AValue: Boolean);
 begin
   if FShowHeader <> AValue then
   begin
@@ -2426,18 +2426,18 @@ begin
   end;
 end;
 
-constructor TSCListButton.Create(AOwner: TComponent);
+constructor TListButton.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FColumns := TSCListColumns.Create(Self, TSCListColumn);
-  FRows := TSCListRows.Create(Self, TSCListRow);
+  FColumns := TListColumns.Create(Self, TListColumn);
+  FRows := TListRows.Create(Self, TListRow);
   FSelectedRow := -1;
   FShowHeader := False;
   FVisibleRows := 8;
 end;
 
-destructor TSCListButton.Destroy;
+destructor TListButton.Destroy;
 begin
   FRows.Free;
   FColumns.Free;
@@ -2445,19 +2445,19 @@ begin
   inherited;
 end;
 
-procedure TSCListButton.SetColumns(AValue: TSCListColumns);
+procedure TListButton.SetColumns(AValue: TListColumns);
 begin
   FColumns.Assign(AValue);
 end;
 
-procedure TSCListButton.SetRows(AValue: TSCListRows);
+procedure TListButton.SetRows(AValue: TListRows);
 begin
   FRows.Assign(AValue);
 end;
 
-function TSCListButton.CreateDropContent: TSCDropDownContent;
+function TListButton.CreateDropContent: TDropDownContent;
 begin
-  var LList := TSCMultiColumnList.Create(nil);
+  var LList := TMultiColumnList.Create(nil);
   LList.SourceColumns := FColumns;
   LList.SourceRows := FRows;
   LList.ShowHeader := FShowHeader;
@@ -2465,9 +2465,9 @@ begin
   Result := LList;
 end;
 
-procedure TSCListButton.DoContentCommit(AContent: TSCDropDownContent);
+procedure TListButton.DoContentCommit(AContent: TDropDownContent);
 begin
-  var LRow := TSCMultiColumnList(AContent).CommittedRow;
+  var LRow := TMultiColumnList(AContent).CommittedRow;
 
   if LRow >= 0 then
   begin
@@ -2489,9 +2489,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCTreeDropContent'}
+{$REGION 'TTreeDropContent'}
 
-constructor TSCTreeDropContent.CreateHosting(ATree: TSCTreeView);
+constructor TTreeDropContent.CreateHosting(ATree: TTreeView);
 begin
   inherited Create(nil);
 
@@ -2508,7 +2508,7 @@ begin
   end;
 end;
 
-destructor TSCTreeDropContent.Destroy;
+destructor TTreeDropContent.Destroy;
 begin
   // 트리는 버튼 소유 — 콘텐츠와 함께 free 되지 않도록 분리
   if FTree <> nil then
@@ -2520,13 +2520,13 @@ begin
   inherited;
 end;
 
-function TSCTreeDropContent.PreferredSize: TSize;
+function TTreeDropContent.PreferredSize: TSize;
 begin
   Result.cx := MulDiv(240, FCurrentPPI, 96);
   Result.cy := MulDiv(300, FCurrentPPI, 96);
 end;
 
-procedure TSCTreeDropContent.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TTreeDropContent.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var LStyle := ResolvedStyle(ssNormal);
   var LBg: TColor;
@@ -2537,18 +2537,18 @@ begin
   D2D.DrawRoundRectOutline(ClientRect, SCControlRadius(ThemeMetric('radius.lg', 8), FCurrentPPI), LBorderCol, 0.5);
 end;
 
-procedure TSCTreeDropContent.TreeNodeDblClick(ANode: TSCTreeNode);
+procedure TTreeDropContent.TreeNodeDblClick(ANode: TTreeNode);
 begin
   FCommittedNode := ANode;
   DoCommit;
 end;
 
-function TSCTreeDropContent.UIARole: TSCUIARole;
+function TTreeDropContent.UIARole: TSCUIARole;
 begin
   Result := urTree;
 end;
 
-function TSCTreeDropContent.UIAElements: TSCUIAElements;
+function TTreeDropContent.UIAElements: TSCUIAElements;
 var
   LAcc: ISCAccessible;
 begin
@@ -2560,7 +2560,7 @@ begin
   end;
 end;
 
-procedure TSCTreeDropContent.UIAElementSelect(const AId: Integer);
+procedure TTreeDropContent.UIAElementSelect(const AId: Integer);
 var
   LAcc: ISCAccessible;
 begin
@@ -2570,7 +2570,7 @@ begin
   end;
 end;
 
-procedure TSCTreeDropContent.UIAElementInvoke(const AId: Integer);
+procedure TTreeDropContent.UIAElementInvoke(const AId: Integer);
 var
   LAcc: ISCAccessible;
 begin
@@ -2580,7 +2580,7 @@ begin
   end;
 end;
 
-procedure TSCTreeDropContent.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TTreeDropContent.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 var
   LAcc: ISCAccessible;
 begin
@@ -2592,29 +2592,29 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDropDownTreeViewButton'}
+{$REGION 'TDropDownTreeViewButton'}
 
-constructor TSCDropDownTreeViewButton.Create(AOwner: TComponent);
+constructor TDropDownTreeViewButton.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FTree := TSCTreeView.Create(Self);
+  FTree := TTreeView.Create(Self);
 end;
 
-destructor TSCDropDownTreeViewButton.Destroy;
+destructor TDropDownTreeViewButton.Destroy;
 begin
   // FTree 는 Owner=Self 라 inherited 가 해제. 명시 free 불필요.
   inherited;
 end;
 
-function TSCDropDownTreeViewButton.CreateDropContent: TSCDropDownContent;
+function TDropDownTreeViewButton.CreateDropContent: TDropDownContent;
 begin
-  Result := TSCTreeDropContent.CreateHosting(FTree);
+  Result := TTreeDropContent.CreateHosting(FTree);
 end;
 
-procedure TSCDropDownTreeViewButton.DoContentCommit(AContent: TSCDropDownContent);
+procedure TDropDownTreeViewButton.DoContentCommit(AContent: TDropDownContent);
 begin
-  FSelectedNode := TSCTreeDropContent(AContent).CommittedNode;
+  FSelectedNode := TTreeDropContent(AContent).CommittedNode;
 
   if FSelectedNode <> nil then
   begin
@@ -2628,14 +2628,14 @@ begin
   end;
 end;
 
-function TSCDropDownTreeViewButton.GetRootNodes: TSCTreeNodes;
+function TDropDownTreeViewButton.GetRootNodes: TTreeNodes;
 begin
   Result := FTree.RootNodes;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCheckDropList'}
+{$REGION 'TCheckDropList'}
 
 const
   CCkRowH    = 26;
@@ -2645,7 +2645,7 @@ const
   CCkFooterPad = 6;  // 푸터 좌우/버튼 간 여백
   CCkFooterBtnPad = 5;  // 푸터 버튼 상하 여백
 
-constructor TSCCheckDropList.Create(AOwner: TComponent);
+constructor TCheckDropList.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -2654,23 +2654,23 @@ begin
   FVisibleRows := 8;
 end;
 
-function TSCCheckDropList.RowHeightPx: Integer;
+function TCheckDropList.RowHeightPx: Integer;
 begin
   Result := MulDiv(CCkRowH, FCurrentPPI, 96);
 end;
 
-function TSCCheckDropList.FooterHeightPx: Integer;
+function TCheckDropList.FooterHeightPx: Integer;
 begin
   Result := MulDiv(CCkFooterH, FCurrentPPI, 96);
 end;
 
-function TSCCheckDropList.ListViewBottom: Integer;
+function TCheckDropList.ListViewBottom: Integer;
 begin
   { 스크롤되는 리스트 영역의 하단 경계 — 그 아래는 고정 푸터 }
   Result := Height - FooterHeightPx;
 end;
 
-function TSCCheckDropList.FooterButtonAt(AX, AY: Integer): Integer;
+function TCheckDropList.FooterButtonAt(AX, AY: Integer): Integer;
 begin
   { 0 = 전체선택, 1 = 전체해제, -1 = 푸터 버튼 영역 아님 }
   Result := -1;
@@ -2694,7 +2694,7 @@ begin
   end;
 end;
 
-procedure TSCCheckDropList.SetAllChecked(AValue: Boolean);
+procedure TCheckDropList.SetAllChecked(AValue: Boolean);
 begin
   if FSourceItems = nil then
   begin
@@ -2719,7 +2719,7 @@ begin
   end;
 end;
 
-function TSCCheckDropList.IndexAt(AY: Integer): Integer;
+function TCheckDropList.IndexAt(AY: Integer): Integer;
 begin
   if (FSourceItems = nil) or (RowHeightPx <= 0) then
   begin
@@ -2734,7 +2734,7 @@ begin
   end;
 end;
 
-function TSCCheckDropList.MaxScroll: Integer;
+function TCheckDropList.MaxScroll: Integer;
 begin
   var LCount := 0;
 
@@ -2752,7 +2752,7 @@ begin
   end;
 end;
 
-function TSCCheckDropList.PreferredSize: TSize;
+function TCheckDropList.PreferredSize: TSize;
 begin
   Result.cx := MulDiv(180, FCurrentPPI, 96);
 
@@ -2774,7 +2774,7 @@ begin
   Result.cy := LShown * RowHeightPx + MulDiv(8, FCurrentPPI, 96) + FooterHeightPx;
 end;
 
-function TSCCheckDropList.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
+function TCheckDropList.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
 begin
   var LMax := MaxScroll;
 
@@ -2799,7 +2799,7 @@ begin
   Result := inherited DoMouseWheel(AShift, AWheelDelta, AMousePos);
 end;
 
-procedure TSCCheckDropList.CMMouseLeave(var AMsg: TMessage);
+procedure TCheckDropList.CMMouseLeave(var AMsg: TMessage);
 begin
 
   if FScrollHover then
@@ -2818,16 +2818,16 @@ begin
   end;
 end;
 
-procedure TSCCheckDropList.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TCheckDropList.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
 
   { 스크롤바 띠 호버 — 공용 규격의 2단계(트랙+화살표) 전환 조건.
     다른 모든 컨트롤과 동일하게 동작해야 하므로 팝업도 예외를 두지 않는다.
     주의: 확장된 동안은 넓어진 띠로 잰다 — 얇은 띠로 재면 넓어진 쪽으로 옮기는 순간 접힌다. }
-  var LBarW := TSCScrollBarRenderer.BarThickness(FCurrentPPI);
+  var LBarW := TScrollBarRenderer.BarThickness(FCurrentPPI);
   if FScrollHover then
   begin
-    LBarW := TSCScrollBarRenderer.ExpandedThickness(FCurrentPPI);
+    LBarW := TScrollBarRenderer.ExpandedThickness(FCurrentPPI);
   end;
 
   var LOnBar := (MaxScroll > 0) and (AX >= Width - LBarW - MulDiv(2, FCurrentPPI, 96));
@@ -2869,7 +2869,7 @@ begin
   end;
 end;
 
-procedure TSCCheckDropList.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCheckDropList.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2907,7 +2907,7 @@ begin
   end;
 end;
 
-procedure TSCCheckDropList.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TCheckDropList.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var LStyle := ResolvedStyle(ssNormal);
   var LBg: TColor;
@@ -2993,9 +2993,9 @@ begin
   begin
     var LSbPad  := MulDiv(2, FCurrentPPI, 96);
     var LSbView := ListViewBottom - LTop;
-    var LSbW    := TSCScrollBarRenderer.BarThickness(FCurrentPPI);
+    var LSbW    := TScrollBarRenderer.BarThickness(FCurrentPPI);
 
-    var LState := Default(TSCScrollBarState);
+    var LState := Default(TScrollBarState);
     LState.Orientation := sboVertical;
     LState.Bounds      := Rect(Width - LSbW - LSbPad, LTop, Width - LSbPad, LTop + LSbView);
     LState.ContentSize := LSbView + LMax;
@@ -3005,7 +3005,7 @@ begin
     LState.Expanded    := FScrollHover;
     LState.ShowArrows  := True;
 
-    TSCScrollBarRenderer.Paint(D2D, LState);
+    TScrollBarRenderer.Paint(D2D, LState);
   end;
 
   { 고정 푸터 — 전체선택 / 전체해제 (스크롤 영향 없음) }
@@ -3047,7 +3047,7 @@ begin
   D2D.DrawRoundRectOutline(ClientRect, SCControlRadius(ThemeMetric('radius.lg', 8), FCurrentPPI), LOuterBorder, 0.5);
 end;
 
-function TSCCheckDropList.UIAElements: TSCUIAElements;
+function TCheckDropList.UIAElements: TSCUIAElements;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 값복사 스냅샷을 반환한다.
   // 고정 푸터(전체선택/전체해제)는 항목이 아니므로 노출하지 않는다.
@@ -3094,7 +3094,7 @@ begin
   end;
 end;
 
-procedure TSCCheckDropList.UIAElementToggle(const AId: Integer);
+procedure TCheckDropList.UIAElementToggle(const AId: Integer);
 begin
   if (FSourceItems = nil) or (AId < 0) or (AId >= FSourceItems.Count) then
   begin
@@ -3112,41 +3112,41 @@ begin
   DoPreview;
 end;
 
-procedure TSCCheckDropList.UIAElementInvoke(const AId: Integer);
+procedure TCheckDropList.UIAElementInvoke(const AId: Integer);
 begin
   UIAElementToggle(AId);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDropDownCheckBoxButton'}
+{$REGION 'TDropDownCheckBoxButton'}
 
-function TSCDropDownCheckBoxButton.IsItemsStored: Boolean;
+function TDropDownCheckBoxButton.IsItemsStored: Boolean;
 begin
   Result := Items.Count > 0;
 end;
 
-constructor TSCDropDownCheckBoxButton.Create(AOwner: TComponent);
+constructor TDropDownCheckBoxButton.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FItems := TSCDropDownItems.Create(Self, TSCDropDownItem);
+  FItems := TDropDownItems.Create(Self, TDropDownItem);
   FVisibleRows := 8;
 end;
 
-destructor TSCDropDownCheckBoxButton.Destroy;
+destructor TDropDownCheckBoxButton.Destroy;
 begin
   FItems.Free;
 
   inherited;
 end;
 
-procedure TSCDropDownCheckBoxButton.SetItems(AValue: TSCDropDownItems);
+procedure TDropDownCheckBoxButton.SetItems(AValue: TDropDownItems);
 begin
   FItems.Assign(AValue);
 end;
 
-function TSCDropDownCheckBoxButton.CheckedCaptions: TArray<string>;
+function TDropDownCheckBoxButton.CheckedCaptions: TArray<string>;
 begin
   SetLength(Result, 0);
 
@@ -3160,7 +3160,7 @@ begin
   end;
 end;
 
-function TSCDropDownCheckBoxButton.CheckedCount: Integer;
+function TDropDownCheckBoxButton.CheckedCount: Integer;
 begin
   Result := 0;
 
@@ -3173,15 +3173,15 @@ begin
   end;
 end;
 
-function TSCDropDownCheckBoxButton.CreateDropContent: TSCDropDownContent;
+function TDropDownCheckBoxButton.CreateDropContent: TDropDownContent;
 begin
-  var LList := TSCCheckDropList.Create(nil);
+  var LList := TCheckDropList.Create(nil);
   LList.SourceItems := FItems;
   LList.VisibleRows := FVisibleRows;
   Result := LList;
 end;
 
-procedure TSCDropDownCheckBoxButton.DoContentPreview(AContent: TSCDropDownContent);
+procedure TDropDownCheckBoxButton.DoContentPreview(AContent: TDropDownContent);
 begin
   Invalidate;
 

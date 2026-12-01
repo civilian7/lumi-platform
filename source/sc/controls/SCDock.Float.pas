@@ -51,10 +51,10 @@ type
   /// <summary>
   ///   도크에서 떼어낸 패널 하나를 담는 톱레벨 플로팅 창(도킹 전용, 가상 캡션).
   /// </summary>
-  TSCDockFloatForm = class(TSCCustomForm)
+  TDockFloatForm = class(TSCCustomForm)
   private
-    FPanel: TSCDockPanel;
-    procedure SetPanel(AValue: TSCDockPanel);
+    FPanel: TDockPanel;
+    procedure SetPanel(AValue: TDockPanel);
     /// <summary>최대화(SC_MAXIMIZE)를 삼킨다 — 도구창은 최대화하지 않는다.</summary>
     procedure WMSysCommand(var AMessage: TWMSysCommand); message WM_SYSCOMMAND;
     /// <summary>가장자리를 잡으면 크기 조절 — 프레임리스 창이라 직접 답한다.</summary>
@@ -73,7 +73,7 @@ type
     procedure DetachPanel;
 
     /// <summary>호스팅할 패널. 설정하면 창 자식으로 alClient 배치하고 캡션바를 켠다.</summary>
-    property Panel: TSCDockPanel read FPanel write SetPanel;
+    property Panel: TDockPanel read FPanel write SetPanel;
   end;
 
 implementation
@@ -85,9 +85,9 @@ uses
   SCTheme;
 {$ENDREGION}
 
-{$REGION 'TSCDockFloatForm'}
+{$REGION 'TDockFloatForm'}
 
-constructor TSCDockFloatForm.Create(AOwner: TComponent);
+constructor TDockFloatForm.Create(AOwner: TComponent);
 begin
   // DFM 없이 CreateNew 로 톱레벨 SC 창을 구성한다(도킹 전용, 가상 캡션).
   CreateNew(AOwner);
@@ -104,7 +104,7 @@ begin
   ApplyFormTheme;
 end;
 
-procedure TSCDockFloatForm.ApplyFormTheme;
+procedure TDockFloatForm.ApplyFormTheme;
 begin
   inherited;
 
@@ -116,7 +116,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCDockFloatForm.CreateParams(var AParams: TCreateParams);
+procedure TDockFloatForm.CreateParams(var AParams: TCreateParams);
 begin
   inherited CreateParams(AParams);
 
@@ -125,11 +125,11 @@ begin
   AParams.Style := AParams.Style and not (WS_MAXIMIZEBOX or WS_MINIMIZEBOX or WS_SYSMENU);
 end;
 
-procedure TSCDockFloatForm.CreateWnd;
+procedure TDockFloatForm.CreateWnd;
 begin
   inherited;
 
-  { 메인 프레임리스 폼(TSCFramelessForm.SetupFrameless)과 같은 레시피 — 위쪽 1px 만 DWM 프레임을
+  { 메인 프레임리스 폼(TFramelessForm.SetupFrameless)과 같은 레시피 — 위쪽 1px 만 DWM 프레임을
     클라이언트로 확장한다. 틀을 다시 만들면 테두리색이 기본값으로 돌아가므로 DWM 속성을 다시 건다. }
   var LMargins: Winapi.UxTheme.TMargins;   // Vcl.Controls.TMargins(클래스)와 이름이 같다
   LMargins.cxLeftWidth := 0;
@@ -143,7 +143,7 @@ begin
   ApplyDwmTheme;
 end;
 
-procedure TSCDockFloatForm.WMNCCalcSize(var AMessage: TWMNCCalcSize);
+procedure TDockFloatForm.WMNCCalcSize(var AMessage: TWMNCCalcSize);
 begin
   { 주의: <b>좌·우·아래는 운영체제 틀을 그대로 두고 위쪽만 클라이언트로 되돌린다</b> — 메인 프레임리스 폼과
     같다. 그 세 변은 창 <b>바깥</b>의 보이지 않는 크기 조절 테두리라 운영체제가 크기 조절을 맡고 DWM 이
@@ -162,7 +162,7 @@ begin
   inherited;
 end;
 
-procedure TSCDockFloatForm.WMSysCommand(var AMessage: TWMSysCommand);
+procedure TDockFloatForm.WMSysCommand(var AMessage: TWMSysCommand);
 begin
   // 도구창은 최대화하지 않는다 — 최대화 요청은 무시한다(가상 캡션 더블클릭 등).
   if (AMessage.CmdType and $FFF0) = SC_MAXIMIZE then
@@ -181,7 +181,7 @@ begin
   inherited;
 end;
 
-procedure TSCDockFloatForm.WMNCHitTest(var AMessage: TWMNCHitTest);
+procedure TDockFloatForm.WMNCHitTest(var AMessage: TWMNCHitTest);
 begin
   inherited;
 
@@ -218,7 +218,7 @@ begin
   end;
 end;
 
-procedure TSCDockFloatForm.SetPanel(AValue: TSCDockPanel);
+procedure TDockFloatForm.SetPanel(AValue: TDockPanel);
 begin
   if FPanel = AValue then
   begin
@@ -256,7 +256,7 @@ begin
   end;
 end;
 
-procedure TSCDockFloatForm.DetachPanel;
+procedure TDockFloatForm.DetachPanel;
 begin
   if not Assigned(FPanel) then
   begin
@@ -281,7 +281,7 @@ begin
   FPanel := nil;
 end;
 
-procedure TSCDockFloatForm.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TDockFloatForm.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
 

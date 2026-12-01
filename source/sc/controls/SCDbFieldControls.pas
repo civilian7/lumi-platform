@@ -19,7 +19,7 @@ uses
 
 type
   /// <summary>필드 하나에 놓을 컨트롤의 정보.</summary>
-  TSCFieldControlInfo = record
+  TFieldControlInfo = record
     /// <summary>입력 컨트롤 클래스.</summary>
     ControlClass: TControlClass;
     /// <summary>권하는 폭(픽셀, 96 DPI).</summary>
@@ -32,25 +32,25 @@ type
 
 /// <summary>필드에 맞는 SC 입력 컨트롤 정보를 고른다.</summary>
 /// <remarks>
-///   문자열 → <c>TSCDbEdit</c>, 정수 → <c>TSCDbSpinEdit</c>, 실수·금액 → <c>TSCDbCalcEdit</c>, 날짜·시각 → <c>TSCDbDateTimePicker</c>,
-///   논리 → <c>TSCDbCheckBox</c>, 메모 → <c>TSCDbMemo</c>, 그림 → <c>TSCDbImage</c>. 그 밖은 <c>TSCDbEdit</c>.
+///   문자열 → <c>TDbEdit</c>, 정수 → <c>TDbSpinEdit</c>, 실수·금액 → <c>TDbCalcEdit</c>, 날짜·시각 → <c>TDbDateTimePicker</c>,
+///   논리 → <c>TDbCheckBox</c>, 메모 → <c>TDbMemo</c>, 그림 → <c>TDbImage</c>. 그 밖은 <c>TDbEdit</c>.
 ///   주의: 정수라도 자동 증가·키처럼 읽기 전용이면 편집상자로 둔다 — 회전 단추가 쓸모없다.
 /// </remarks>
 /// <param name="AField">필드.</param>
 /// <returns>컨트롤 정보.</returns>
-function SCFieldControlInfo(AField: TField): TSCFieldControlInfo;
+function SCFieldControlInfo(AField: TField): TFieldControlInfo;
 
 /// <summary>필드 타입만으로 컨트롤 정보를 고른다(필드 객체가 없을 때 — FieldDefs 등).</summary>
 /// <param name="ADataType">필드 타입.</param>
 /// <returns>컨트롤 정보.</returns>
-function SCFieldControlInfoForType(ADataType: TFieldType): TSCFieldControlInfo;
+function SCFieldControlInfoForType(ADataType: TFieldType): TFieldControlInfo;
 
 /// <summary>필드 타입·길이·읽기 전용으로 컨트롤 정보를 고른다 — 필드 객체 없이(FieldDefs·데이터셋이 닫혀 있을 때).</summary>
 /// <param name="ADataType">필드 타입.</param>
 /// <param name="ASize">문자열 길이(문자열이 아니면 0).</param>
 /// <param name="AReadOnly">읽기 전용인가.</param>
 /// <returns>컨트롤 정보.</returns>
-function SCFieldControlInfoEx(ADataType: TFieldType; ASize: Integer; AReadOnly: Boolean): TSCFieldControlInfo;
+function SCFieldControlInfoEx(ADataType: TFieldType; ASize: Integer; AReadOnly: Boolean): TFieldControlInfo;
 
 /// <summary>컨트롤을 데이터에 잇는다 — <c>DataSource</c>·<c>DataField</c> 를 RTTI 로 쓴다.</summary>
 /// <param name="AControl">입력 컨트롤.</param>
@@ -75,7 +75,7 @@ uses
   SCDbExtraCtrls;
 {$ENDREGION}
 
-function Info(AClass: TControlClass; AWidth, AHeight: Integer; ACaptionIsLabel: Boolean = False): TSCFieldControlInfo;
+function Info(AClass: TControlClass; AWidth, AHeight: Integer; ACaptionIsLabel: Boolean = False): TFieldControlInfo;
 begin
   Result.ControlClass := AClass;
   Result.Width := AWidth;
@@ -83,44 +83,44 @@ begin
   Result.CaptionIsLabel := ACaptionIsLabel;
 end;
 
-function SCFieldControlInfoForType(ADataType: TFieldType): TSCFieldControlInfo;
+function SCFieldControlInfoForType(ADataType: TFieldType): TFieldControlInfo;
 begin
   case ADataType of
     ftBoolean:
-      Result := Info(TSCDbCheckBox, 160, 23, True);
+      Result := Info(TDbCheckBox, 160, 23, True);
     ftSmallint, ftInteger, ftWord, ftLargeint, ftShortint, ftByte, ftLongWord:
-      Result := Info(TSCDbSpinEdit, 120, 23);
+      Result := Info(TDbSpinEdit, 120, 23);
     { 주의: ftSingle·ftExtended 는 System.TypInfo 의 TFloatType 에도 있어 단위 이름으로 한정한다. }
     ftFloat, ftCurrency, ftBCD, ftFMTBcd, Data.DB.ftExtended, Data.DB.ftSingle:
-      Result := Info(TSCDbCalcEdit, 140, 23);
+      Result := Info(TDbCalcEdit, 140, 23);
     ftDate, ftTime, ftDateTime, ftTimeStamp, ftTimeStampOffset:
-      Result := Info(TSCDbDateTimePicker, 140, 23);
+      Result := Info(TDbDateTimePicker, 140, 23);
     ftMemo, ftWideMemo, ftFmtMemo:
-      Result := Info(TSCDbMemo, 320, 80);
+      Result := Info(TDbMemo, 320, 80);
     ftGraphic, ftBlob:
-      Result := Info(TSCDbImage, 160, 120);
+      Result := Info(TDbImage, 160, 120);
   else
-    Result := Info(TSCDbEdit, 200, 23);
+    Result := Info(TDbEdit, 200, 23);
   end;
 end;
 
-function SCFieldControlInfo(AField: TField): TSCFieldControlInfo;
+function SCFieldControlInfo(AField: TField): TFieldControlInfo;
 begin
   Result := SCFieldControlInfoEx(AField.DataType, AField.Size, AField.ReadOnly);
 end;
 
-function SCFieldControlInfoEx(ADataType: TFieldType; ASize: Integer; AReadOnly: Boolean): TSCFieldControlInfo;
+function SCFieldControlInfoEx(ADataType: TFieldType; ASize: Integer; AReadOnly: Boolean): TFieldControlInfo;
 begin
   Result := SCFieldControlInfoForType(ADataType);
 
   { 읽기 전용 정수(자동 증가·키)는 편집상자 — 회전 단추가 쓸모없다. }
-  if (Result.ControlClass = TSCDbSpinEdit) and (AReadOnly or (ADataType = ftAutoInc)) then
+  if (Result.ControlClass = TDbSpinEdit) and (AReadOnly or (ADataType = ftAutoInc)) then
   begin
-    Result := Info(TSCDbEdit, 120, 23);
+    Result := Info(TDbEdit, 120, 23);
   end;
 
   { 문자열은 길이에 맞춰 폭을 정한다 — 두 글자짜리 코드에 200 픽셀은 화면을 낭비한다. }
-  if (Result.ControlClass = TSCDbEdit) and (ADataType in [ftString, ftWideString, ftFixedChar, ftFixedWideChar]) and
+  if (Result.ControlClass = TDbEdit) and (ADataType in [ftString, ftWideString, ftFixedChar, ftFixedWideChar]) and
      (ASize > 0) then
   begin
     var LWidth := ASize * 8 + 16;

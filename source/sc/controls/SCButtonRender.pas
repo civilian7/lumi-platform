@@ -19,11 +19,11 @@ uses
 
 /// <summary>버튼 콘텐츠를 ARect 안에 Display/IconPosition 규칙으로 배치·렌더합니다.
 ///   AIconSize/AGap/APad 는 호출부가 DPI 스케일해 전달한 픽셀값입니다.</summary>
-procedure SCDrawButtonContent(AD2D: TSCD2DCanvas; const ARect: TRect;
-  ADisplay: TSCButtonDisplay; AIconPos: TSCIconPosition;
+procedure SCDrawButtonContent(AD2D: TD2DCanvas; const ARect: TRect;
+  ADisplay: TButtonDisplay; AIconPos: TIconPosition;
   const AIconName, ACaption, ADescription: string;
   AIconSize, AGap: Integer; const APad: TRect; AFg, ADescFg: TColor;
-  const AFontName: string; AFontSize: Integer; AIcon: TSCSvgIcon = nil);
+  const AFontName: string; AFontSize: Integer; AIcon: TSvgIcon = nil);
 
 /// <summary>
 ///   <see cref="SCDrawButtonContent"/> 가 잘리지 않고 그리는 데 필요한 <b>최소 폭</b>을 잽니다.
@@ -43,14 +43,14 @@ procedure SCDrawButtonContent(AD2D: TSCD2DCanvas; const ARect: TRect;
 ///   더해 폭을 잡으면 그 수치가 렌더러와 어긋나는 순간 글자가 말줄임으로 잘린다 —
 ///   TaskDialog 의 "자세히" 버튼이 실제로 그렇게 잘려 있었다.
 /// </remarks>
-function SCMeasureButtonContentWidth(AD2D: TSCD2DCanvas;
-  ADisplay: TSCButtonDisplay; const AIconName, ACaption: string;
+function SCMeasureButtonContentWidth(AD2D: TD2DCanvas;
+  ADisplay: TButtonDisplay; const AIconName, ACaption: string;
   AIconSize, AGap: Integer; const APad: TRect;
   const AFontName: string; AFontSize: Integer): Integer;
 
 /// <summary>드롭다운 ▼ 표시를 통일된 형태(chevron-down SVG)로 ARect 우측에 그립니다.
 ///   AIconSize/패딩은 96DPI 논리값을 ACurrentPPI 로 스케일합니다.</summary>
-procedure SCDrawDropChevron(AD2D: TSCD2DCanvas; const ARect: TRect; AColor: TColor; ACurrentPPI: Integer);
+procedure SCDrawDropChevron(AD2D: TD2DCanvas; const ARect: TRect; AColor: TColor; ACurrentPPI: Integer);
 
 /// <summary>
 ///   드롭다운 꺾쇠를 <b>중심 좌표</b>에 그립니다. 버튼 칸을 이미 계산해 둔 컨트롤용입니다.
@@ -65,7 +65,7 @@ procedure SCDrawDropChevron(AD2D: TSCD2DCanvas; const ARect: TRect; AColor: TCol
 /// <param name="ACY">중심 Y.</param>
 /// <param name="AColor">글리프 색.</param>
 /// <param name="ACurrentPPI">현재 DPI.</param>
-procedure SCDrawDropChevronAt(AD2D: TSCD2DCanvas; ACX, ACY: Integer; AColor: TColor; ACurrentPPI: Integer);
+procedure SCDrawDropChevronAt(AD2D: TD2DCanvas; ACX, ACY: Integer; AColor: TColor; ACurrentPPI: Integer);
 
 
 /// <summary>툴바·상태바 세그먼트 아이콘+텍스트 레이아웃 렌더 프리미티브.
@@ -81,19 +81,19 @@ procedure SCDrawDropChevronAt(AD2D: TSCD2DCanvas; ACX, ACY: Integer; AColor: TCo
 /// <param name="AFg">아이콘·텍스트 전경색</param>
 /// <param name="ACurrentPPI">현재 DPI. 아이콘·갭을 스케일하는 데 사용됩니다.</param>
 /// <param name="AAlign">텍스트 및 그룹 수평 정렬</param>
-procedure SCDrawSegmentContent(AD2D: TSCD2DCanvas; const ARect: TRect;
+procedure SCDrawSegmentContent(AD2D: TD2DCanvas; const ARect: TRect;
   const ACaption, AIconName: string;
-  ADisplay: TSCButtonDisplay; AIconSize: Integer;
+  ADisplay: TButtonDisplay; AIconSize: Integer;
   AFg: TColor; ACurrentPPI: Integer; AAlign: TAlignment);
 
-/// <summary>바 아이템 상태 집합(TSCBarItemStates)을 테마 토큰 색으로 변환합니다.
+/// <summary>바 아이템 상태 집합(TBarItemStates)을 테마 토큰 색으로 변환합니다.
 ///   우선순위: Disabled > Pressed > Checked > Hot > 기본.
 ///   ABg = clNone 은 배경을 렌더하지 않음을 의미합니다.</summary>
 /// <param name="AState">바 아이템 런타임 상태 집합</param>
 /// <param name="ABg">출력: 배경색 (clNone = 투명/미렌더)</param>
 /// <param name="AFg">출력: 전경(텍스트·아이콘)색</param>
 /// <param name="ABgOpacity">출력: 배경 알파 (0.0~1.0)</param>
-procedure SCBarSegmentColors(const AState: TSCBarItemStates;
+procedure SCBarSegmentColors(const AState: TBarItemStates;
   out ABg: TColor; out AFg: TColor; out ABgOpacity: Single);
 
 implementation
@@ -110,7 +110,7 @@ uses
 const
   CSEG_GAP_DEFAULT = 6;
 
-procedure SCBarSegmentColors(const AState: TSCBarItemStates;
+procedure SCBarSegmentColors(const AState: TBarItemStates;
   out ABg: TColor; out AFg: TColor; out ABgOpacity: Single);
 begin
   // 우선순위: bisDisabled > bisPressed > bisChecked > bisHot > 기본
@@ -154,12 +154,12 @@ begin
   end;
 end;
 
-procedure SCDrawSegmentContent(AD2D: TSCD2DCanvas; const ARect: TRect;
+procedure SCDrawSegmentContent(AD2D: TD2DCanvas; const ARect: TRect;
   const ACaption, AIconName: string;
-  ADisplay: TSCButtonDisplay; AIconSize: Integer;
+  ADisplay: TButtonDisplay; AIconSize: Integer;
   AFg: TColor; ACurrentPPI: Integer; AAlign: TAlignment);
 var
-  LIcon: TSCSvgIcon;
+  LIcon: TSvgIcon;
   LScaledIconSize: Integer;
   LGap: Integer;
   LHasIcon: Boolean;
@@ -257,8 +257,8 @@ begin
   end;
 end;
 
-function SCMeasureButtonContentWidth(AD2D: TSCD2DCanvas;
-  ADisplay: TSCButtonDisplay; const AIconName, ACaption: string;
+function SCMeasureButtonContentWidth(AD2D: TD2DCanvas;
+  ADisplay: TButtonDisplay; const AIconName, ACaption: string;
   AIconSize, AGap: Integer; const APad: TRect;
   const AFontName: string; AFontSize: Integer): Integer;
 begin
@@ -288,11 +288,11 @@ begin
   end;
 end;
 
-procedure SCDrawButtonContent(AD2D: TSCD2DCanvas; const ARect: TRect;
-  ADisplay: TSCButtonDisplay; AIconPos: TSCIconPosition;
+procedure SCDrawButtonContent(AD2D: TD2DCanvas; const ARect: TRect;
+  ADisplay: TButtonDisplay; AIconPos: TIconPosition;
   const AIconName, ACaption, ADescription: string;
   AIconSize, AGap: Integer; const APad: TRect; AFg, ADescFg: TColor;
-  const AFontName: string; AFontSize: Integer; AIcon: TSCSvgIcon = nil);
+  const AFontName: string; AFontSize: Integer; AIcon: TSvgIcon = nil);
 begin
   var LInner := Rect(ARect.Left + APad.Left, ARect.Top + APad.Top,
     ARect.Right - APad.Right, ARect.Bottom - APad.Bottom);
@@ -304,7 +304,7 @@ begin
   AD2D.SetFont(AFontName, AFontSize);
 
   // AIcon(이미지리스트 등 직접 지정) 우선, 없으면 AIconName 을 레지스트리에서 해석.
-  var LIcon: TSCSvgIcon := nil;
+  var LIcon: TSvgIcon := nil;
   if LHasIcon then
   begin
     if AIcon <> nil then
@@ -444,7 +444,7 @@ const
   CChevronSz = 14;    // 96DPI 논리 px
   CChevronPad = 6;    // ARect 우측 여백(96DPI 논리 px)
 
-procedure SCDrawDropChevronAt(AD2D: TSCD2DCanvas; ACX, ACY: Integer; AColor: TColor; ACurrentPPI: Integer);
+procedure SCDrawDropChevronAt(AD2D: TD2DCanvas; ACX, ACY: Integer; AColor: TColor; ACurrentPPI: Integer);
 begin
   var LIcon := SvgIcons.Get('chevron-down');
   if LIcon = nil then
@@ -456,7 +456,7 @@ begin
   LIcon.Draw(AD2D, ACX - LSz div 2, ACY - LSz div 2, LSz, AColor);
 end;
 
-procedure SCDrawDropChevron(AD2D: TSCD2DCanvas; const ARect: TRect; AColor: TColor; ACurrentPPI: Integer);
+procedure SCDrawDropChevron(AD2D: TD2DCanvas; const ARect: TRect; AColor: TColor; ACurrentPPI: Integer);
 begin
   var LSz := MulDiv(CChevronSz, ACurrentPPI, 96);
   var LPad := MulDiv(CChevronPad, ACurrentPPI, 96);

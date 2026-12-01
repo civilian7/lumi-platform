@@ -28,7 +28,7 @@ uses
 {$ENDREGION}
 
 type
-  TSCScrollBox = class;
+  TScrollBox = class;
 
   /// <summary>스크롤 상자 배경 위에 무엇을 얹을 때 부르는 콜백.</summary>
   /// <param name="ASender">그리는 스크롤 상자.</param>
@@ -39,12 +39,12 @@ type
   /// </remarks>
   /// <summary>스크롤 내용 위에 앱이 직접 그리는 이벤트.</summary>
   /// <remarks>
-  ///   코드로 람다를 걸 때는 <c>SCEvent</c>(<c>SCEvents.TSCD2DPaintProc</c>)로 감싸 <c>OnPaintContent</c> 에 건다.
+  ///   코드로 람다를 걸 때는 <c>SCEvent</c>(<c>SCEvents.TD2DPaintProc</c>)로 감싸 <c>OnPaintContent</c> 에 건다.
   /// </remarks>
-  TSCScrollBoxPaintEvent = procedure(ASender: TObject; AD2D: TSCD2DCanvas) of object;
+  TScrollBoxPaintEvent = procedure(ASender: TObject; AD2D: TD2DCanvas) of object;
 
   /// <summary>스크롤박스 배경 이미지 표시 모드.</summary>
-  TSCScrollBgMode = (
+  TScrollBgMode = (
     sbmNone,      // 이미지 없음 — 배경색만
     sbmTile,      // 원본 크기로 반복(타일)
     sbmStretch,   // 클라이언트 영역 꽉 채움(비율 무시)
@@ -54,43 +54,43 @@ type
   );
 
   /// <summary>스크롤박스 배경 색·이미지·표시모드 그룹 프로퍼티. 값은 소유 박스의 필드/세터에 위임한다.</summary>
-  TSCScrollBackground = class(TSCProperty)
+  TScrollBackground = class(TSCProperty)
   private
-    FBox: TSCScrollBox;
+    FBox: TScrollBox;
     function  GetColor: TColor;
     function  GetImage: string;
-    function  GetMode: TSCScrollBgMode;
+    function  GetMode: TScrollBgMode;
     procedure SetColor(const AValue: TColor);
     procedure SetImage(const AValue: string);
-    procedure SetMode(const AValue: TSCScrollBgMode);
+    procedure SetMode(const AValue: TScrollBgMode);
   public
-    constructor Create(ABox: TSCScrollBox); reintroduce;
+    constructor Create(ABox: TScrollBox); reintroduce;
   published
     /// <summary>배경색. clNone(기본)이면 테마색(Theme('bg'))을 사용합니다.</summary>
     property Color: TColor read GetColor write SetColor;
     /// <summary>배경 이미지 파일 경로(PNG/JPG/BMP/GIF). 빈 문자열이면 이미지 없음.</summary>
     property Image: string read GetImage write SetImage;
     /// <summary>배경 이미지 표시 모드.</summary>
-    property Mode: TSCScrollBgMode read GetMode write SetMode;
+    property Mode: TScrollBgMode read GetMode write SetMode;
   end;
 
   /// <summary>
-  ///   테마/다국어 지원 스크롤박스. TSCScrollControl(D2D) 을 상속하여 windowed 자식 컨트롤을
+  ///   테마/다국어 지원 스크롤박스. TScrollControl(D2D) 을 상속하여 windowed 자식 컨트롤을
   ///   담고, 스크롤 시 자식을 오프셋만큼 재배치합니다. 스크롤바는 D2D 오버레이입니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCScrollBox = class(TSCScrollControl, ISCAccessible)
+  TScrollBox = class(TScrollControl, ISCAccessible)
   private
-    FBackground: TSCScrollBackground;
+    FBackground: TScrollBackground;
     FBgBitmap: ID2D1Bitmap;
     FBgColor: TColor;
     FBgImage: string;
-    FBgMode: TSCScrollBgMode;
+    FBgMode: TScrollBgMode;
     FLastDeviceGen: Cardinal;
     FLastOffsetX: Integer;
     FLastOffsetY: Integer;
     FContentMargin: Integer;
-    FOnPaintContent: TSCScrollBoxPaintEvent;
+    FOnPaintContent: TScrollBoxPaintEvent;
     FUpdatingContent: Boolean;
 
     procedure DrawBackgroundImage;
@@ -98,17 +98,17 @@ type
     function  GetBorderStyle: TBorderStyle;
     procedure SetBgColor(AValue: TColor);
     procedure SetBgImage(const AValue: string);
-    procedure SetBgMode(AValue: TSCScrollBgMode);
+    procedure SetBgMode(AValue: TScrollBgMode);
     procedure SetBorderStyle(AValue: TBorderStyle);
   protected
     procedure AdjustClientRect(var ARect: TRect); override;
     procedure AlignControls(AControl: TControl; var ARect: TRect); override;
     procedure DoAfterCreateWnd; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
     /// 스크롤바 띠 배경 — 박스 배경색(clNone 이면 테마색)과 같게 칠한다.
     function  ScrollStripBgColor: TColor; override;
-    /// 스크롤 시 자식 컨트롤을 오프셋 변화분만큼 재배치(TSCScrollControl 훅).
+    /// 스크롤 시 자식 컨트롤을 오프셋 변화분만큼 재배치(TScrollControl 훅).
     procedure Scrolled; override;
     /// 테마 전환 시 배경 재도색(TSCCustomControl 훅).
     procedure ThemeChanged; override;
@@ -164,20 +164,20 @@ type
     ///   주의: public 에 있어 <b>문서와 어긋나 있었습니다</b> — 디자이너에 나오지도,
     ///   <c>.dfm</c> 으로 흐르지도 않았습니다.
     /// </remarks>
-    property OnPaintContent: TSCScrollBoxPaintEvent read FOnPaintContent write FOnPaintContent;
+    property OnPaintContent: TScrollBoxPaintEvent read FOnPaintContent write FOnPaintContent;
     /// <summary>배경 색·이미지·표시모드 그룹.</summary>
-    property Background: TSCScrollBackground read FBackground;
+    property Background: TScrollBackground read FBackground;
     /// <summary>
     ///   VCL <c>TScrollBox</c> 호환 테두리 속성 — <c>Border.Visible</c> 에 매핑됩니다.
     ///   bsNone = 테두리 없음, bsSingle = 표시.
     /// </summary>
     /// <remarks>
-    ///   VCL TScrollBox 를 쓰던 폼/프레임을 TSCScrollBox 로 <b>그대로 교체</b>할 수 있도록
+    ///   VCL TScrollBox 를 쓰던 폼/프레임을 TScrollBox 로 <b>그대로 교체</b>할 수 있도록
     ///   같은 이름·같은 타입으로 제공합니다(그 DFM 들이 BorderStyle 을 스트리밍한다).
     ///   세부 제어는 <c>Border</c>(색·두께·모서리)를 쓰십시오.
     /// </remarks>
     property BorderStyle: TBorderStyle read GetBorderStyle write SetBorderStyle default bsNone;
-    /// <summary>테두리(표시/색/두께/모양/모서리). TSCBorderedControl 제공.</summary>
+    /// <summary>테두리(표시/색/두께/모양/모서리). TBorderedControl 제공.</summary>
     property Border;
     /// <summary>
     ///   True(기본)면 포커스를 가졌거나 트랙 위에 마우스가 있을 때만 스크롤바를 보입니다.
@@ -205,7 +205,7 @@ type
 ///   배경 이미지의 dest 사각형을 계산합니다(Stretch/Center/Fit/Cover).
 ///   Tile/None 은 호출하지 않습니다. 0폭/0높이 이미지는 빈 사각형을 반환합니다.
 /// </summary>
-function CalcBgDestRect(AMode: TSCScrollBgMode; AImgW, AImgH, AClientW, AClientH: Integer): TRect;
+function CalcBgDestRect(AMode: TScrollBgMode; AImgW, AImgH, AClientW, AClientH: Integer): TRect;
 
 implementation
 
@@ -214,7 +214,7 @@ uses
   SCStyle;
 {$ENDREGION}
 
-function CalcBgDestRect(AMode: TSCScrollBgMode; AImgW, AImgH, AClientW, AClientH: Integer): TRect;
+function CalcBgDestRect(AMode: TScrollBgMode; AImgW, AImgH, AClientW, AClientH: Integer): TRect;
 var
   LScale: Double;
   LDW: Integer;
@@ -265,47 +265,47 @@ begin
   end;
 end;
 
-{$REGION 'TSCScrollBackground'}
-constructor TSCScrollBackground.Create(ABox: TSCScrollBox);
+{$REGION 'TScrollBackground'}
+constructor TScrollBackground.Create(ABox: TScrollBox);
 begin
   inherited Create(ABox);
   FBox := ABox;
 end;
 
-function TSCScrollBackground.GetColor: TColor;
+function TScrollBackground.GetColor: TColor;
 begin
   Result := FBox.FBgColor;
 end;
 
-function TSCScrollBackground.GetImage: string;
+function TScrollBackground.GetImage: string;
 begin
   Result := FBox.FBgImage;
 end;
 
-function TSCScrollBackground.GetMode: TSCScrollBgMode;
+function TScrollBackground.GetMode: TScrollBgMode;
 begin
   Result := FBox.FBgMode;
 end;
 
-procedure TSCScrollBackground.SetColor(const AValue: TColor);
+procedure TScrollBackground.SetColor(const AValue: TColor);
 begin
   FBox.SetBgColor(AValue);
 end;
 
-procedure TSCScrollBackground.SetImage(const AValue: string);
+procedure TScrollBackground.SetImage(const AValue: string);
 begin
   FBox.SetBgImage(AValue);
 end;
 
-procedure TSCScrollBackground.SetMode(const AValue: TSCScrollBgMode);
+procedure TScrollBackground.SetMode(const AValue: TScrollBgMode);
 begin
   FBox.SetBgMode(AValue);
 end;
 {$ENDREGION}
 
-{$REGION 'TSCScrollBox'}
+{$REGION 'TScrollBox'}
 
-constructor TSCScrollBox.Create(AOwner: TComponent);
+constructor TScrollBox.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -319,7 +319,7 @@ begin
   FLastOffsetY := 0;
 
   { 배경 그룹 서브객체 — F* 필드 초기화 뒤 생성(값은 박스 필드에 위임). }
-  FBackground := TSCScrollBackground.Create(Self);
+  FBackground := TScrollBackground.Create(Self);
 
   { 스크롤바를 전용 자식 윈도우로 올린다 — 이 컨트롤은 windowed 자식을 담으므로
     호스트 표면에 오버레이로 그리면 띠에 걸친 자식이 스크롤바를 덮어 버린다. }
@@ -335,14 +335,14 @@ begin
   Height := 180;
 end;
 
-destructor TSCScrollBox.Destroy;
+destructor TScrollBox.Destroy;
 begin
   FreeAndNil(FBackground);
 
   inherited;
 end;
 
-function TSCScrollBox.GetBorderStyle: TBorderStyle;
+function TScrollBox.GetBorderStyle: TBorderStyle;
 begin
   if Border.Visible then
   begin
@@ -354,12 +354,12 @@ begin
   end;
 end;
 
-procedure TSCScrollBox.SetBorderStyle(AValue: TBorderStyle);
+procedure TScrollBox.SetBorderStyle(AValue: TBorderStyle);
 begin
   Border.Visible := AValue = bsSingle;
 end;
 
-procedure TSCScrollBox.SetBgColor(AValue: TColor);
+procedure TScrollBox.SetBgColor(AValue: TColor);
 begin
   if FBgColor <> AValue then
   begin
@@ -368,7 +368,7 @@ begin
   end;
 end;
 
-procedure TSCScrollBox.SetBgImage(const AValue: string);
+procedure TScrollBox.SetBgImage(const AValue: string);
 begin
   if FBgImage <> AValue then
   begin
@@ -378,7 +378,7 @@ begin
   end;
 end;
 
-procedure TSCScrollBox.SetBgMode(AValue: TSCScrollBgMode);
+procedure TScrollBox.SetBgMode(AValue: TScrollBgMode);
 begin
   if FBgMode <> AValue then
   begin
@@ -387,13 +387,13 @@ begin
   end;
 end;
 
-function TSCScrollBox.PaintedBgColor: TColor;
+function TScrollBox.PaintedBgColor: TColor;
 begin
   { Paint 가 칠하는 것과 <b>같은 규칙</b> — FBgColor 미지정이면 테마 bg. }
   Result := ScrollStripBgColor;
 end;
 
-function TSCScrollBox.ScrollStripBgColor: TColor;
+function TScrollBox.ScrollStripBgColor: TColor;
 begin
   { 우선순위: 앱이 지정한 BgColor > 스타일 시트 > 테마 토큰. }
   SCResolveColor(ResolvedStyle(ssNormal).Bg, Theme('bg'), Result);
@@ -403,14 +403,14 @@ begin
   end;
 end;
 
-procedure TSCScrollBox.ThemeChanged;
+procedure TScrollBox.ThemeChanged;
 begin
   inherited;
 
   Invalidate;
 end;
 
-procedure TSCScrollBox.AdjustClientRect(var ARect: TRect);
+procedure TScrollBox.AdjustClientRect(var ARect: TRect);
 begin
   inherited AdjustClientRect(ARect);
 
@@ -436,21 +436,21 @@ begin
   OffsetRect(ARect, -ScrollLeft, -ScrollTop);
 end;
 
-procedure TSCScrollBox.AlignControls(AControl: TControl; var ARect: TRect);
+procedure TScrollBox.AlignControls(AControl: TControl; var ARect: TRect);
 begin
   inherited;
 
   UpdateContentSize;
 end;
 
-procedure TSCScrollBox.DoAfterCreateWnd;
+procedure TScrollBox.DoAfterCreateWnd;
 begin
   inherited;
 
   UpdateContentSize;
 end;
 
-procedure TSCScrollBox.Resize;
+procedure TScrollBox.Resize;
 begin
   inherited;
 
@@ -459,7 +459,7 @@ begin
   UpdateContentSize;
 end;
 
-procedure TSCScrollBox.Scrolled;
+procedure TScrollBox.Scrolled;
 var
   LDX: Integer;
   LDY: Integer;
@@ -482,7 +482,7 @@ begin
     begin
       var LCtrl := Controls[I];
       { 스크롤바 스트립은 뷰포트에 고정된 크롬이다 — 콘텐츠와 함께 움직이면 안 된다. }
-      if LCtrl is TSCScrollStrip then
+      if LCtrl is TScrollStrip then
       begin
         Continue;
       end;
@@ -494,7 +494,7 @@ begin
   end;
 end;
 
-procedure TSCScrollBox.SetContentMargin(AValue: Integer);
+procedure TScrollBox.SetContentMargin(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -510,7 +510,7 @@ begin
   UpdateContentSize;
 end;
 
-procedure TSCScrollBox.UpdateContentSize;
+procedure TScrollBox.UpdateContentSize;
 var
   LContentW: Integer;
   LContentH: Integer;
@@ -538,7 +538,7 @@ begin
         var LCtrl := Controls[I];
         { 스트립은 콘텐츠가 아니다. 포함시키면 오른쪽/아래 끝에 붙어 있는 스트립이
           콘텐츠 크기를 매번 키워 스크롤 범위가 계속 늘어난다. }
-        if LCtrl is TSCScrollStrip then
+        if LCtrl is TScrollStrip then
         begin
           Continue;
         end;
@@ -596,7 +596,7 @@ begin
   end;
 end;
 
-procedure TSCScrollBox.DrawBackgroundImage;
+procedure TScrollBox.DrawBackgroundImage;
 var
   LSize: TSize;
   LDest: TRect;
@@ -645,7 +645,7 @@ begin
   end;
 end;
 
-procedure TSCScrollBox.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TScrollBox.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LBg: TColor;
 begin
@@ -696,12 +696,12 @@ begin
   DrawBorder;
 end;
 
-function TSCScrollBox.UIARole: TSCUIARole;
+function TScrollBox.UIARole: TSCUIARole;
 begin
   Result := urPane;
 end;
 
-function TSCScrollBox.UIAName: string;
+function TScrollBox.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -710,98 +710,98 @@ begin
   end;
 end;
 
-function TSCScrollBox.UIAValue: string;
+function TScrollBox.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCScrollBox.UIAPatterns: TSCUIAPatterns;
+function TScrollBox.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upScroll];
 end;
 
-function TSCScrollBox.UIAEnabled: Boolean;
+function TScrollBox.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCScrollBox.UIAInvoke;
+procedure TScrollBox.UIAInvoke;
 begin
   // 범용 컨테이너 — Invoke 패턴 미지원(no-op).
 end;
 
-function TSCScrollBox.UIAToggleState: TSCUIAToggle;
+function TScrollBox.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCScrollBox.UIAToggle;
+procedure TScrollBox.UIAToggle;
 begin
   // Toggle 패턴 미지원(no-op).
 end;
 
-function TSCScrollBox.UIAReadOnly: Boolean;
+function TScrollBox.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCScrollBox.UIASetValue(const AValue: string);
+procedure TScrollBox.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원(no-op).
 end;
 
-function TSCScrollBox.UIAElements: TSCUIAElements;
+function TScrollBox.UIAElements: TSCUIAElements;
 begin
   // 자식은 windowed host 로 자동 노출되므로 내부 요소 목록은 비운다.
   Result := nil;
 end;
 
-procedure TSCScrollBox.UIAElementInvoke(const AId: Integer);
+procedure TScrollBox.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCScrollBox.UIAElementSelect(const AId: Integer);
+procedure TScrollBox.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCScrollBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TScrollBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCScrollBox.UIASelected: Boolean;
+function TScrollBox.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCScrollBox.UIASelectSelf;
+procedure TScrollBox.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCScrollBox.UIAElementToggle(const AId: Integer);
+procedure TScrollBox.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCScrollBox.UIARange: TSCUIARange;
+function TScrollBox.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCScrollBox.UIARangeSetValue(const AValue: Double);
+procedure TScrollBox.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원(no-op).
 end;
 
-function TSCScrollBox.UIAExpanded: Boolean;
+function TScrollBox.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCScrollBox.UIAExpandSelf(const AExpand: Boolean);
+procedure TScrollBox.UIAExpandSelf(const AExpand: Boolean);
 begin
   // ExpandCollapse 패턴 미지원(no-op).
 end;

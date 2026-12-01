@@ -21,12 +21,12 @@ uses
 {$ENDREGION}
 
 type
-  TSCBreadcrumb = class;
+  TBreadcrumb = class;
 
   /// <summary>
   ///   브레드크럼 항목
   /// </summary>
-  TSCBreadcrumbItem = class(TCollectionItem)
+  TBreadcrumbItem = class(TCollectionItem)
   private
     FCaption: string;
     FIconName: string;
@@ -50,10 +50,10 @@ type
     ///   왼쪽 SVG 아이콘 이름. ImageIndex 가 유효하면 그쪽이 우선.
     /// </summary>
     property IconName: string read FIconName write SetIconName;
-    /// <summary>TSCBreadcrumb.Images 의 아이콘 인덱스. -1(기본)이면 IconName 을 쓴다.</summary>
+    /// <summary>TBreadcrumb.Images 의 아이콘 인덱스. -1(기본)이면 IconName 을 쓴다.</summary>
     property ImageIndex: Integer read FImageIndex write SetImageIndex default -1;
     /// <summary>
-    ///   이 항목이 가리키는 <b>경로 조각</b>(라우트 세그먼트). <see cref="TSCBreadcrumb.Path"/>
+    ///   이 항목이 가리키는 <b>경로 조각</b>(라우트 세그먼트). <see cref="TBreadcrumb.Path"/>
     ///   로 채우면 자동으로 설정됩니다.
     /// </summary>
     property Key: string read FKey write FKey;
@@ -66,26 +66,26 @@ type
   /// <summary>
   ///   브레드크럼 항목 컬렉션
   /// </summary>
-  TSCBreadcrumbItems = class(TSCOwnedCollection)
+  TBreadcrumbItems = class(TSCOwnedCollection)
   private
-    function GetItem(AIndex: Integer): TSCBreadcrumbItem;
+    function GetItem(AIndex: Integer): TBreadcrumbItem;
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
     /// <summary>
     ///   항목을 추가합니다.
     /// </summary>
-    function Add(const ACaption: string; const AIconName: string = ''): TSCBreadcrumbItem;
+    function Add(const ACaption: string; const AIconName: string = ''): TBreadcrumbItem;
 
     /// <summary>인덱스로 경로 조각에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCBreadcrumbItem read GetItem; default;
+    property Items[AIndex: Integer]: TBreadcrumbItem read GetItem; default;
   end;
 
   /// <summary>
   ///   항목 클릭 이벤트
   /// </summary>
-  TSCBreadcrumbClickEvent = procedure(ASender: TObject; AIndex: Integer;
-    AItem: TSCBreadcrumbItem) of object;
+  TBreadcrumbClickEvent = procedure(ASender: TObject; AIndex: Integer;
+    AItem: TBreadcrumbItem) of object;
 
   /// <summary>
   ///   경로 조각의 <b>표시 이름</b>을 호스트가 정합니다(라우트 id → 사람이 읽는 이름).
@@ -94,7 +94,7 @@ type
   /// <param name="AKey">이 조각까지의 <b>누적 경로</b>(예: <c>home/settings</c>).</param>
   /// <param name="ASegment">이 조각 자체(예: <c>settings</c>).</param>
   /// <param name="ACaption">표시할 이름. 기본값은 조각 문자열입니다.</param>
-  TSCBreadcrumbResolveEvent = procedure(ASender: TObject; const AKey, ASegment: string;
+  TBreadcrumbResolveEvent = procedure(ASender: TObject; const AKey, ASegment: string;
     var ACaption: string) of object;
 
   /// <summary>
@@ -102,25 +102,25 @@ type
   /// </summary>
   /// <param name="ASender">브레드크럼.</param>
   /// <param name="APath">누적 경로(그 항목까지).</param>
-  TSCBreadcrumbNavigateEvent = procedure(ASender: TObject; const APath: string) of object;
+  TBreadcrumbNavigateEvent = procedure(ASender: TObject; const APath: string) of object;
 
   /// <summary>
   ///   테마 적용 브레드크럼. 마지막 항목은 현재 위치로 강조되며 클릭 시 OnItemClick 발생.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCBreadcrumb = class(TSCCustomControl, ISCAccessible)
+  TBreadcrumb = class(TSCCustomControl, ISCAccessible)
   private
     FFocusIndex: Integer;
     FHoverIndex: Integer;
-    FImagesLink: TSCImageListLink;
-    FItems: TSCBreadcrumbItems;
+    FImagesLink: TImageListLink;
+    FItems: TBreadcrumbItems;
     FPath: string;
     FPathDelimiter: Char;
 
-    FOnNavigate: TSCBreadcrumbNavigateEvent;
-    FOnResolveCaption: TSCBreadcrumbResolveEvent;
+    FOnNavigate: TBreadcrumbNavigateEvent;
+    FOnResolveCaption: TBreadcrumbResolveEvent;
 
-    FOnItemClick: TSCBreadcrumbClickEvent;
+    FOnItemClick: TBreadcrumbClickEvent;
 
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
     function  GetImages: TSCImageList;
@@ -136,7 +136,7 @@ type
     function  ItemRects: TArray<TRect>;
     procedure ItemsChanged;
     procedure SetImages(AValue: TSCImageList);
-    procedure SetItems(AValue: TSCBreadcrumbItems);
+    procedure SetItems(AValue: TBreadcrumbItems);
     procedure SetPath(const AValue: string);
     procedure SetPathDelimiter(AValue: Char);
     /// <summary>Path 를 조각으로 나눠 Items 를 다시 만든다.</summary>
@@ -178,7 +178,7 @@ type
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>화살표 키를 직접 받는다. 주의: DLGC_WANTALLKEYS 는 쓰지 않는다 — Tab 까지
     /// 삼켜 탭 이동이 막힌다.</summary>
     function  WantKeyDlgCode: Word; override;
@@ -193,7 +193,7 @@ type
     ///   setter 필수 — setter 없는 published 프로퍼티는 DFM 스트리밍 시
     ///   EReadError(SReadOnlyProperty)로 실패한다(TCollection 은 TPersistent).
     /// </remarks>
-    property Items: TSCBreadcrumbItems read FItems write SetItems stored IsItemsStored;
+    property Items: TBreadcrumbItems read FItems write SetItems stored IsItemsStored;
     /// <summary>
     ///   <b>경로 문자열</b>. 설정하면 구분자로 나눠 <see cref="Items"/> 를 자동으로 채웁니다.
     /// </summary>
@@ -215,15 +215,15 @@ type
     /// <summary>
     ///   항목 클릭 시 발생
     /// </summary>
-    property OnItemClick: TSCBreadcrumbClickEvent read FOnItemClick write FOnItemClick;
+    property OnItemClick: TBreadcrumbClickEvent read FOnItemClick write FOnItemClick;
     /// <summary>
     ///   항목을 눌렀을 때 그 항목까지의 <b>누적 경로</b>와 함께 발생합니다.
     /// </summary>
-    property OnNavigate: TSCBreadcrumbNavigateEvent read FOnNavigate write FOnNavigate;
+    property OnNavigate: TBreadcrumbNavigateEvent read FOnNavigate write FOnNavigate;
     /// <summary>
     ///   경로 조각의 표시 이름을 정합니다(<see cref="Path"/> 로 채울 때만 호출).
     /// </summary>
-    property OnResolveCaption: TSCBreadcrumbResolveEvent read FOnResolveCaption write FOnResolveCaption;
+    property OnResolveCaption: TBreadcrumbResolveEvent read FOnResolveCaption write FOnResolveCaption;
   end;
 
 implementation
@@ -245,15 +245,15 @@ const
   CSepSize = 12;
   CSepGap = 4;
 
-{$REGION 'TSCBreadcrumbItem'}
+{$REGION 'TBreadcrumbItem'}
 
-constructor TSCBreadcrumbItem.Create(ACollection: TCollection);
+constructor TBreadcrumbItem.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
   FImageIndex := -1;
 end;
 
-function TSCBreadcrumbItem.GetDisplayName: string;
+function TBreadcrumbItem.GetDisplayName: string;
 begin
   if FCaption <> '' then
     Result := FCaption
@@ -261,7 +261,7 @@ begin
     Result := inherited GetDisplayName;
 end;
 
-procedure TSCBreadcrumbItem.SetCaption(const AValue: string);
+procedure TBreadcrumbItem.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -270,7 +270,7 @@ begin
   end;
 end;
 
-procedure TSCBreadcrumbItem.SetIconName(const AValue: string);
+procedure TBreadcrumbItem.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -279,7 +279,7 @@ begin
   end;
 end;
 
-procedure TSCBreadcrumbItem.SetImageIndex(AValue: Integer);
+procedure TBreadcrumbItem.SetImageIndex(AValue: Integer);
 begin
   if FImageIndex <> AValue then
   begin
@@ -290,39 +290,39 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCBreadcrumbItems'}
+{$REGION 'TBreadcrumbItems'}
 
-function TSCBreadcrumbItems.Add(const ACaption: string; const AIconName: string): TSCBreadcrumbItem;
+function TBreadcrumbItems.Add(const ACaption: string; const AIconName: string): TBreadcrumbItem;
 begin
-  Result := TSCBreadcrumbItem(inherited Add);
+  Result := TBreadcrumbItem(inherited Add);
   Result.FCaption := ACaption;
   Result.FIconName := AIconName;
   Changed;
 end;
 
-function TSCBreadcrumbItems.GetItem(AIndex: Integer): TSCBreadcrumbItem;
+function TBreadcrumbItems.GetItem(AIndex: Integer): TBreadcrumbItem;
 begin
-  Result := TSCBreadcrumbItem(inherited Items[AIndex]);
+  Result := TBreadcrumbItem(inherited Items[AIndex]);
 end;
 
-procedure TSCBreadcrumbItems.Update(AItem: TCollectionItem);
+procedure TBreadcrumbItems.Update(AItem: TCollectionItem);
 begin
   inherited;
 
-  if GetOwner is TSCBreadcrumb then
-    TSCBreadcrumb(GetOwner).ItemsChanged;
+  if GetOwner is TBreadcrumb then
+    TBreadcrumb(GetOwner).ItemsChanged;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCBreadcrumb'}
+{$REGION 'TBreadcrumb'}
 
-function TSCBreadcrumb.IsItemsStored: Boolean;
+function TBreadcrumb.IsItemsStored: Boolean;
 begin
   Result := Items.Count > 0;
 end;
 
-constructor TSCBreadcrumb.Create(AOwner: TComponent);
+constructor TBreadcrumb.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -332,14 +332,14 @@ begin
 
   FFocusIndex := -1;
   FHoverIndex := -1;
-  FItems := TSCBreadcrumbItems.Create(Self, TSCBreadcrumbItem);
-  FImagesLink := TSCImageListLink.Create(Self);
+  FItems := TBreadcrumbItems.Create(Self, TBreadcrumbItem);
+  FImagesLink := TImageListLink.Create(Self);
   FPathDelimiter := '/';
   Width := 320;
   Height := 26;
 end;
 
-destructor TSCBreadcrumb.Destroy;
+destructor TBreadcrumb.Destroy;
 begin
   FItems.Free;
   FreeAndNil(FImagesLink);
@@ -347,17 +347,17 @@ begin
   inherited;
 end;
 
-function TSCBreadcrumb.GetImages: TSCImageList;
+function TBreadcrumb.GetImages: TSCImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TSCBreadcrumb.SetImages(AValue: TSCImageList);
+procedure TBreadcrumb.SetImages(AValue: TSCImageList);
 begin
   FImagesLink.Images := AValue;
 end;
 
-procedure TSCBreadcrumb.SetPath(const AValue: string);
+procedure TBreadcrumb.SetPath(const AValue: string);
 begin
   if FPath = AValue then
   begin
@@ -368,7 +368,7 @@ begin
   RebuildFromPath;
 end;
 
-procedure TSCBreadcrumb.SetPathDelimiter(AValue: Char);
+procedure TBreadcrumb.SetPathDelimiter(AValue: Char);
 begin
   if FPathDelimiter = AValue then
   begin
@@ -382,7 +382,7 @@ begin
   end;
 end;
 
-procedure TSCBreadcrumb.RebuildFromPath;
+procedure TBreadcrumb.RebuildFromPath;
 begin
   FItems.BeginUpdate;
   try
@@ -422,12 +422,12 @@ begin
   Invalidate;
 end;
 
-procedure TSCBreadcrumb.SetItems(AValue: TSCBreadcrumbItems);
+procedure TBreadcrumb.SetItems(AValue: TBreadcrumbItems);
 begin
   FItems.Assign(AValue);
 end;
 
-procedure TSCBreadcrumb.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TBreadcrumb.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
   if Assigned(FImagesLink) then
@@ -436,7 +436,7 @@ begin
   end;
 end;
 
-procedure TSCBreadcrumb.CMMouseLeave(var AMsg: TMessage);
+procedure TBreadcrumb.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -448,7 +448,7 @@ begin
   end;
 end;
 
-function TSCBreadcrumb.ItemRects: TArray<TRect>;
+function TBreadcrumb.ItemRects: TArray<TRect>;
 begin
   Result := nil;
   if FItems.Count = 0 then
@@ -484,7 +484,7 @@ begin
   end;
 end;
 
-function TSCBreadcrumb.DesignItemAt(AX, AY: Integer): TPersistent;
+function TBreadcrumb.DesignItemAt(AX, AY: Integer): TPersistent;
 begin
   Result := nil;
 
@@ -495,7 +495,7 @@ begin
   end;
 end;
 
-function TSCBreadcrumb.IndexAtX(AX: Integer): Integer;
+function TBreadcrumb.IndexAtX(AX: Integer): Integer;
 begin
   Result := -1;
 
@@ -510,14 +510,14 @@ begin
   end;
 end;
 
-procedure TSCBreadcrumb.ItemsChanged;
+procedure TBreadcrumb.ItemsChanged;
 begin
   FFocusIndex := -1;
   FHoverIndex := -1;
   Invalidate;
 end;
 
-procedure TSCBreadcrumb.DoItemActivate(AIndex: Integer);
+procedure TBreadcrumb.DoItemActivate(AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex >= FItems.Count) then
   begin
@@ -536,7 +536,7 @@ begin
   end;
 end;
 
-procedure TSCBreadcrumb.DoEnter;
+procedure TBreadcrumb.DoEnter;
 begin
   inherited;
 
@@ -548,12 +548,12 @@ begin
   end;
 end;
 
-function TSCBreadcrumb.WantKeyDlgCode: Word;
+function TBreadcrumb.WantKeyDlgCode: Word;
 begin
   Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
 end;
 
-procedure TSCBreadcrumb.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TBreadcrumb.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -615,7 +615,7 @@ begin
   AKey := 0;
 end;
 
-procedure TSCBreadcrumb.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TBreadcrumb.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if AButton = mbLeft then
   begin
@@ -632,7 +632,7 @@ begin
   inherited;
 end;
 
-procedure TSCBreadcrumb.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TBreadcrumb.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   var LIdx := IndexAtX(AX);
 
@@ -650,7 +650,7 @@ begin
   inherited;
 end;
 
-procedure TSCBreadcrumb.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TBreadcrumb.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 핫패스 — 활성(마지막 항목)/비활성 스타일은 루프 밖에서 각 1회만 해석. }
   var LStyleNormal := ResolvedStyle(ssNormal);
@@ -737,15 +737,15 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCBreadcrumb UIA'}
+{$REGION 'TBreadcrumb UIA'}
 
-function TSCBreadcrumb.UIARole: TSCUIARole;
+function TBreadcrumb.UIARole: TSCUIARole;
 begin
   // 브레드크럼은 표준 UIA ControlType 이 없어 Custom 으로 노출한다.
   Result := urCustom;
 end;
 
-function TSCBreadcrumb.UIAName: string;
+function TBreadcrumb.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -754,49 +754,49 @@ begin
   end;
 end;
 
-function TSCBreadcrumb.UIAValue: string;
+function TBreadcrumb.UIAValue: string;
 begin
   // 브레드크럼 루트는 단일 Value 를 갖지 않는다.
   Result := '';
 end;
 
-function TSCBreadcrumb.UIAPatterns: TSCUIAPatterns;
+function TBreadcrumb.UIAPatterns: TSCUIAPatterns;
 begin
   // 루트 자체는 패턴 없음(세그먼트 항목이 Invoke 를 노출).
   Result := [];
 end;
 
-function TSCBreadcrumb.UIAEnabled: Boolean;
+function TBreadcrumb.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCBreadcrumb.UIAInvoke;
+procedure TBreadcrumb.UIAInvoke;
 begin
   // 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TSCBreadcrumb.UIAToggleState: TSCUIAToggle;
+function TBreadcrumb.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCBreadcrumb.UIAToggle;
+procedure TBreadcrumb.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCBreadcrumb.UIAReadOnly: Boolean;
+function TBreadcrumb.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCBreadcrumb.UIASetValue(const AValue: string);
+procedure TBreadcrumb.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCBreadcrumb.UIAElements: TSCUIAElements;
+function TBreadcrumb.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
 begin
@@ -846,56 +846,56 @@ begin
   end;
 end;
 
-procedure TSCBreadcrumb.UIAElementInvoke(const AId: Integer);
+procedure TBreadcrumb.UIAElementInvoke(const AId: Integer);
 begin
   // 세그먼트 활성화 = 해당 경로로 이동. 마우스·키보드와 같은 경로(DoItemActivate).
   DoItemActivate(AId);
 end;
 
-procedure TSCBreadcrumb.UIAElementSelect(const AId: Integer);
+procedure TBreadcrumb.UIAElementSelect(const AId: Integer);
 begin
   // 세그먼트는 선택 개념 없음(no-op).
 end;
 
-procedure TSCBreadcrumb.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TBreadcrumb.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 세그먼트는 확장/축소 개념 없음(no-op).
 end;
 
-function TSCBreadcrumb.UIASelected: Boolean;
+function TBreadcrumb.UIASelected: Boolean;
 begin
   // 루트는 선택 항목형 컨트롤 아님.
   Result := False;
 end;
 
-procedure TSCBreadcrumb.UIASelectSelf;
+procedure TBreadcrumb.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCBreadcrumb.UIAElementToggle(const AId: Integer);
+procedure TBreadcrumb.UIAElementToggle(const AId: Integer);
 begin
   // 세그먼트는 체크 토글 개념 없음(no-op).
 end;
 
-function TSCBreadcrumb.UIARange: TSCUIARange;
+function TBreadcrumb.UIARange: TSCUIARange;
 begin
   // RangeValue 패턴 미지원 — 기본값 반환.
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCBreadcrumb.UIARangeSetValue(const AValue: Double);
+procedure TBreadcrumb.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCBreadcrumb.UIAExpanded: Boolean;
+function TBreadcrumb.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원.
   Result := False;
 end;
 
-procedure TSCBreadcrumb.UIAExpandSelf(const AExpand: Boolean);
+procedure TBreadcrumb.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

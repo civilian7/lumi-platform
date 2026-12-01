@@ -1,10 +1,10 @@
 ﻿/// <summary>
-///   검색 자동완성 제안 팝업. 앵커 컨트롤(보통 <c>TSCSearchBox</c>) 바로 아래에 뜨는
+///   검색 자동완성 제안 팝업. 앵커 컨트롤(보통 <c>TSearchBox</c>) 바로 아래에 뜨는
 ///   <b>포커스를 빼앗지 않는</b> 드롭다운 목록입니다.
 ///
 ///   주의: <c>WS_EX_NOACTIVATE</c> + <c>SW_SHOWNOACTIVATE</c> 로 띄웁니다. 자동완성은 목록이
 ///   떠 있는 동안에도 <b>계속 타이핑이 되어야</b> 하므로, 활성화되는 창이면 안 됩니다.
-///   (같은 이유로 <c>TSCPopupControl.ShowAt</c> 은 쓸 수 없습니다 — 모달 루프를 돕니다.)
+///   (같은 이유로 <c>TPopupControl.ShowAt</c> 은 쓸 수 없습니다 — 모달 루프를 돕니다.)
 ///
 ///   앵커를 모르는 범용 컨트롤이라 <c>TWinControl</c> 만 받습니다. 덕분에 <c>SCSearchBox</c> 가
 ///   이 유닛을 uses 해도 순환이 생기지 않습니다.
@@ -37,13 +37,13 @@ const
 
 type
   /// <summary>제안 항목을 골랐을 때의 콜백.</summary>
-  TSCSuggestPickEvent = procedure(ASender: TObject; const AText: string) of object;
+  TSuggestPickEvent = procedure(ASender: TObject; const AText: string) of object;
 
   /// <summary>
   ///   문자열 목록을 보여 주는 자동완성 팝업. 키보드 조작은 앵커 컨트롤이
   ///   <see cref="HandleKey"/> 로 위임합니다(팝업이 포커스를 갖지 않기 때문입니다).
   /// </summary>
-  TSCSuggestView = class(TSCScrollControl, ISCAccessible)
+  TSuggestView = class(TScrollControl, ISCAccessible)
   private
     FAnchorPPI: Integer;   // 앵커 컨트롤의 DPI — 팝업 자신은 부모가 없어 PPI 를 못 믿는다
     FFooterText: string;
@@ -52,7 +52,7 @@ type
     FMatchText: string;
     FSelectedIndex: Integer;
     FOnFooter: TNotifyEvent;
-    FOnPick: TSCSuggestPickEvent;
+    FOnPick: TSuggestPickEvent;
 
     procedure EnsureItemVisible(AIndex: Integer);
     function  FooterIndex: Integer;
@@ -89,7 +89,7 @@ type
     procedure CreateParams(var AParams: TCreateParams); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -128,7 +128,7 @@ type
     ///   비우면 강조 없이 그립니다.
     /// </summary>
     /// <remarks>
-    ///   주의: 강조 렌더는 <c>TSCD2DCanvas.DrawHighlightedText</c> 를 그대로 쓴다 —
+    ///   주의: 강조 렌더는 <c>TD2DCanvas.DrawHighlightedText</c> 를 그대로 쓴다 —
     ///   사이드 내비 검색이 쓰는 것과 <b>같은 함수·같은 테마 색</b>이라 앱 전체에서
     ///   "일치한 부분"이 한 가지 모습으로 보인다.
     /// </remarks>
@@ -148,7 +148,7 @@ type
     property OnFooter: TNotifyEvent read FOnFooter write FOnFooter;
 
     /// <summary>항목을 골랐을 때 발생합니다(Enter·클릭).</summary>
-    property OnPick: TSCSuggestPickEvent read FOnPick write FOnPick;
+    property OnPick: TSuggestPickEvent read FOnPick write FOnPick;
   end;
 
 resourcestring
@@ -166,8 +166,8 @@ uses
   SCLang;
 {$ENDREGION}
 
-{$REGION 'TSCSuggestView'}
-constructor TSCSuggestView.Create(AOwner: TComponent);
+{$REGION 'TSuggestView'}
+constructor TSuggestView.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -181,19 +181,19 @@ begin
   ScrollBarVisible := sbvVertical;
 end;
 
-destructor TSCSuggestView.Destroy;
+destructor TSuggestView.Destroy;
 begin
   FreeAndNil(FItems);
 
   inherited;
 end;
 
-function TSCSuggestView.Count: Integer;
+function TSuggestView.Count: Integer;
 begin
   Result := FItems.Count;
 end;
 
-procedure TSCSuggestView.CreateParams(var AParams: TCreateParams);
+procedure TSuggestView.CreateParams(var AParams: TCreateParams);
 begin
   inherited;
 
@@ -205,7 +205,7 @@ begin
 end;
 
 // 동작 줄의 인덱스 — 항목 다음 칸. 동작 줄이 없으면 -1.
-function TSCSuggestView.FooterIndex: Integer;
+function TSuggestView.FooterIndex: Integer;
 begin
   Result := -1;
   if FFooterText <> '' then
@@ -215,7 +215,7 @@ begin
 end;
 
 // 그리는 줄 수 — 항목 + 동작 줄.
-function TSCSuggestView.RowCount: Integer;
+function TSuggestView.RowCount: Integer;
 begin
   Result := FItems.Count;
   if FFooterText <> '' then
@@ -224,7 +224,7 @@ begin
   end;
 end;
 
-procedure TSCSuggestView.EnsureItemVisible(AIndex: Integer);
+procedure TSuggestView.EnsureItemVisible(AIndex: Integer);
 begin
   var LH := ItemHeightPx;
   var LTop := AIndex * LH;
@@ -241,7 +241,7 @@ begin
   end;
 end;
 
-function TSCSuggestView.HandleKey(var AKey: Word): Boolean;
+function TSuggestView.HandleKey(var AKey: Word): Boolean;
 begin
   Result := False;
   if not Visible or (FItems.Count = 0) then
@@ -293,7 +293,7 @@ begin
   end;
 end;
 
-procedure TSCSuggestView.HidePopup;
+procedure TSuggestView.HidePopup;
 begin
   if not Visible then
   begin
@@ -307,7 +307,7 @@ begin
   end;
 end;
 
-function TSCSuggestView.IndexAt(AY: Integer): Integer;
+function TSuggestView.IndexAt(AY: Integer): Integer;
 begin
   Result := (AY + ScrollTop) div ItemHeightPx;
   if (Result < 0) or (Result >= RowCount) then
@@ -316,7 +316,7 @@ begin
   end;
 end;
 
-function TSCSuggestView.ItemHeightPx: Integer;
+function TSuggestView.ItemHeightPx: Integer;
 begin
   // 96DPI 논리값을 현재 DPI 로 스케일 — 렌더·히트테스트·스크롤이 모두 이 값을 쓴다.
   //
@@ -342,7 +342,7 @@ begin
   end;
 end;
 
-procedure TSCSuggestView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TSuggestView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -353,7 +353,7 @@ begin
   end;
 end;
 
-procedure TSCSuggestView.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TSuggestView.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -366,7 +366,7 @@ begin
   end;
 end;
 
-procedure TSCSuggestView.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSuggestView.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 시트가 값을 주면 그것을, 없으면 기존 테마 토큰 그대로(무회귀). }
   var LBg: TColor;
@@ -438,7 +438,7 @@ begin
   D2D.DrawRect(Rect(0, 0, ClientWidth, ClientHeight), Theme('border'));
 end;
 
-procedure TSCSuggestView.PickIndex(AIndex: Integer);
+procedure TSuggestView.PickIndex(AIndex: Integer);
 begin
   if (AIndex >= 0) and (AIndex = FooterIndex) then
   begin
@@ -465,7 +465,7 @@ begin
   end;
 end;
 
-function TSCSuggestView.SelectedText: string;
+function TSuggestView.SelectedText: string;
 begin
   if (FSelectedIndex < 0) or (FSelectedIndex >= FItems.Count) then
   begin
@@ -476,7 +476,7 @@ begin
   Result := FItems[FSelectedIndex];
 end;
 
-procedure TSCSuggestView.SetItems(const AItems: TArray<string>);
+procedure TSuggestView.SetItems(const AItems: TArray<string>);
 begin
   FItems.BeginUpdate;
   try
@@ -499,7 +499,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSuggestView.ShowBelow(AAnchor: TWinControl);
+procedure TSuggestView.ShowBelow(AAnchor: TWinControl);
 begin
   if (FItems.Count = 0) or (AAnchor = nil) then
   begin
@@ -540,67 +540,67 @@ begin
   TSCLog.Instance.Debug(SRes(@SSearchSuggestPopupShowDebugFormat, [FItems.Count, LPt.X, LPt.Y + MulDiv(2, FAnchorPPI, 96), LW, LH, FAnchorPPI]), 'Suggest');
 end;
 
-procedure TSCSuggestView.UpdateContentSize;
+procedure TSuggestView.UpdateContentSize;
 begin
   SetContentSize(0, RowCount * ItemHeightPx);
 end;
 
-function TSCSuggestView.UIARole: TSCUIARole;
+function TSuggestView.UIARole: TSCUIARole;
 begin
   Result := urList;
 end;
 
-function TSCSuggestView.UIAName: string;
+function TSuggestView.UIAName: string;
 begin
   Result := Name;
 end;
 
-function TSCSuggestView.UIAValue: string;
+function TSuggestView.UIAValue: string;
 begin
   Result := SelectedText;
 end;
 
-function TSCSuggestView.UIASelectionKey: NativeInt;
+function TSuggestView.UIASelectionKey: NativeInt;
 begin
   Result := FSelectedIndex;
 end;
 
-function TSCSuggestView.UIAPatterns: TSCUIAPatterns;
+function TSuggestView.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upSelection];
 end;
 
-function TSCSuggestView.UIAEnabled: Boolean;
+function TSuggestView.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCSuggestView.UIAInvoke;
+procedure TSuggestView.UIAInvoke;
 begin
   // 목록 자체는 Invoke 대상이 아니다.
 end;
 
-function TSCSuggestView.UIAToggleState: TSCUIAToggle;
+function TSuggestView.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCSuggestView.UIAToggle;
+procedure TSuggestView.UIAToggle;
 begin
   // Toggle 패턴 미지원.
 end;
 
-function TSCSuggestView.UIAReadOnly: Boolean;
+function TSuggestView.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCSuggestView.UIASetValue(const AValue: string);
+procedure TSuggestView.UIASetValue(const AValue: string);
 begin
   // 읽기 전용.
 end;
 
-function TSCSuggestView.UIAElements: TSCUIAElements;
+function TSuggestView.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
 begin
@@ -642,12 +642,12 @@ begin
   end;
 end;
 
-procedure TSCSuggestView.UIAElementInvoke(const AId: Integer);
+procedure TSuggestView.UIAElementInvoke(const AId: Integer);
 begin
   PickIndex(AId);
 end;
 
-procedure TSCSuggestView.UIAElementSelect(const AId: Integer);
+procedure TSuggestView.UIAElementSelect(const AId: Integer);
 begin
   if (AId < 0) or (AId >= FItems.Count) then
   begin
@@ -659,42 +659,42 @@ begin
   Invalidate;
 end;
 
-procedure TSCSuggestView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TSuggestView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장 개념 없음.
 end;
 
-function TSCSuggestView.UIASelected: Boolean;
+function TSuggestView.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSuggestView.UIASelectSelf;
+procedure TSuggestView.UIASelectSelf;
 begin
   // 목록 자체는 선택 대상이 아니다.
 end;
 
-procedure TSCSuggestView.UIAElementToggle(const AId: Integer);
+procedure TSuggestView.UIAElementToggle(const AId: Integer);
 begin
   // 토글 대상 아님.
 end;
 
-function TSCSuggestView.UIARange: TSCUIARange;
+function TSuggestView.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCSuggestView.UIARangeSetValue(const AValue: Double);
+procedure TSuggestView.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 미지원.
 end;
 
-function TSCSuggestView.UIAExpanded: Boolean;
+function TSuggestView.UIAExpanded: Boolean;
 begin
   Result := Visible;
 end;
 
-procedure TSCSuggestView.UIAExpandSelf(const AExpand: Boolean);
+procedure TSuggestView.UIAExpandSelf(const AExpand: Boolean);
 begin
   if not AExpand then
   begin

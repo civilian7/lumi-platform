@@ -3,7 +3,7 @@
 /// </summary>
 /// <remarks>
 ///   주의: 툴바(<c>SCGridToolBar</c>)와 나눠 둔 이유는 표현과 행동을 가르기 위해서다 — 툴바 없이
-///   메뉴만 쓰는 앱도 이 유닛만 참조하면 된다. <c>TSCGridCommandSet.Create(AGrid,
+///   메뉴만 쓰는 앱도 이 유닛만 참조하면 된다. <c>TGridCommandSet.Create(AGrid,
 ///   Form.CommandScope)</c> 처럼 <see cref="TSCForm"/> 이 구현하는 <c>ISCCommandScope</c> 를
 ///   그대로 넘기면 툴바 없이도 메뉴에 명령을 올릴 수 있다.
 ///   주의: 단, 단축키는 공유하지 않는다 — 명령은 <c>ARegisterHotkey=False</c> 로 등록되므로
@@ -59,7 +59,7 @@ resourcestring
 
 type
   /// <summary>그리드 명령 종류. 툴바의 <c>VisibleButtons</c> 도 이 열거형을 쓴다.</summary>
-  TSCGridCommandKind = (
+  TGridCommandKind = (
     gcFind,
     gcFilterRow,
     gcFilterPanel,
@@ -92,22 +92,22 @@ type
     gcMoveRowLast
   );
   /// <summary>툴바에 표시할 그리드 명령을 지정하는 집합. 행 편집처럼 관련 명령을 묶는 데도 쓴다.</summary>
-  TSCGridCommandKinds = set of TSCGridCommandKind;
+  TGridCommandKinds = set of TGridCommandKind;
 
   /// <summary>행 추가 명령이 행을 만든 뒤 발생하는 이벤트.</summary>
   /// <param name="ASender">명령 세트(또는 그것을 든 툴바).</param>
   /// <param name="ADataRow">새 행의 <b>데이터</b> 인덱스.</param>
-  TSCGridRowAddedEvent = procedure(ASender: TObject; ADataRow: Integer) of object;
+  TGridRowAddedEvent = procedure(ASender: TObject; ADataRow: Integer) of object;
 
 const
   /// <summary>
   ///   행 편집 툴바 묶음 — 행 추가·삭제와 위·아래·맨 위·맨 아래 이동.
-  ///   <c>TSCGridToolBar.VisibleButtons</c> 에 그대로 넣거나 다른 종류와 더해 쓴다.
+  ///   <c>TGridToolBar.VisibleButtons</c> 에 그대로 넣거나 다른 종류와 더해 쓴다.
   /// </summary>
   /// <remarks>
   ///   주의: 이동 명령은 그리드의 <c>AllowRowMove</c> 가 켜져 있어야 활성이 된다(기본 꺼짐).
   /// </remarks>
-  GRID_ROW_EDIT_COMMANDS: TSCGridCommandKinds = [
+  GRID_ROW_EDIT_COMMANDS: TGridCommandKinds = [
     gcAddRow,
     gcDeleteRow,
     gcMoveRowUp,
@@ -118,17 +118,17 @@ const
 
 type
   /// <summary>그리드 하나를 대상으로 명령을 만들어 명령 매니저에 등록한다.</summary>
-  TSCGridCommandSet = class
+  TGridCommandSet = class
   private
-    FCommands: array[TSCGridCommandKind] of TSCCommand;
+    FCommands: array[TGridCommandKind] of TSCCommand;
     { 매니저에 같은 이름이 이미 있어(다른 그리드의 세트) 이 세트가 따로 만들어 가진 명령. }
-    FDetached: set of TSCGridCommandKind;
-    FGrid: TSCCustomGrid;
+    FDetached: set of TGridCommandKind;
+    FGrid: TCustomGrid;
     { 그리드 해제 통지를 받는 대리 — 세트는 컴포넌트가 아니다. }
     FGridWatch: TComponent;
-    FManager: TSCCommandManager;
+    FManager: TCommandManager;
 
-    FOnAfterAddRow: TSCGridRowAddedEvent;
+    FOnAfterAddRow: TGridRowAddedEvent;
     FOnRefresh: TNotifyEvent;
     procedure BuildEditCommands;
     procedure BuildGroupCommands;
@@ -136,11 +136,11 @@ type
     procedure BuildMoveCommands;
     procedure BuildOutputCommands;
     procedure BuildViewCommands;
-    procedure ExportTo(AKind: TSCGridCommandKind);
+    procedure ExportTo(AKind: TGridCommandKind);
     function  HasVisibleDataRow: Boolean;
     procedure ImportXlsx;
     function  LastMovableRow: Integer;
-    function  Register(AKind: TSCGridCommandKind; AOnExecute: TProc): TSCCommand;
+    function  Register(AKind: TGridCommandKind; AOnExecute: TProc): TSCCommand;
   public
     /// <summary>대상 그리드와 명령을 담을 매니저를 받아 명령을 등록한다.</summary>
     /// <param name="AGrid">대상 그리드. nil 이면 모든 명령이 비활성으로 남는다. 먼저 해제되면 세트는 그리드 없이 남는다.</param>
@@ -150,7 +150,7 @@ type
     ///   매니저에 들어가지 않고 세트가 따로 가진다 — <see cref="Command"/> 로 얻어 쓰면 제 그리드에 돌지만, 이름으로
     ///   찾는 메뉴는 첫 세트의 명령에 묶인다. 그리드마다 다른 매니저를 주는 것이 맞다.
     /// </remarks>
-    constructor Create(AGrid: TSCCustomGrid; AManager: TSCCommandManager);
+    constructor Create(AGrid: TCustomGrid; AManager: TCommandManager);
     /// <summary>
     ///   등록한 명령을 매니저에서 걷어낸다. 남겨 두면 다음 세트가 같은 이름으로 다시
     ///   등록할 때 매니저가 중복으로 보고 옛 명령(해제될 이 인스턴스를 캡처한 클로저)을
@@ -159,13 +159,13 @@ type
     destructor Destroy; override;
 
     /// <summary>종류로 명령을 얻는다. 아직 만들어지지 않았으면 nil.</summary>
-    function  Command(AKind: TSCGridCommandKind): TSCCommand;
+    function  Command(AKind: TGridCommandKind): TSCCommand;
     /// <summary>명령의 표시 캡션(번역 대상).</summary>
-    class function CommandCaption(AKind: TSCGridCommandKind): string;
+    class function CommandCaption(AKind: TGridCommandKind): string;
     /// <summary>명령 이름(<c>grid.view.find</c> 등).</summary>
-    class function CommandName(AKind: TSCGridCommandKind): string;
+    class function CommandName(AKind: TGridCommandKind): string;
     /// <summary>명령의 SVG 아이콘 이름(툴바와 같은 것).</summary>
-    class function CommandIcon(AKind: TSCGridCommandKind): string;
+    class function CommandIcon(AKind: TGridCommandKind): string;
     /// <summary>내보내기 묶음(드롭다운) 캡션. 개별 형식 캡션과 구분된다.</summary>
     class function ExportGroupCaption: string;
     /// <summary>
@@ -174,13 +174,13 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: 버튼에 이미 얹힌 캡션까지 바뀌지는 않습니다 — 툴바처럼 캡션을 복사해 간 표현
-    ///   계층은 이 호출 뒤에 스스로 다시 만들어야 합니다(<c>TSCGridToolBar</c> 는
+    ///   계층은 이 호출 뒤에 스스로 다시 만들어야 합니다(<c>TGridToolBar</c> 는
     ///   언어 옵저버에서 이 메서드를 부른 뒤 버튼을 다시 만듭니다).
     /// </remarks>
     procedure RefreshCaptions;
 
     /// <summary>대상 그리드.</summary>
-    property Grid: TSCCustomGrid read FGrid;
+    property Grid: TCustomGrid read FGrid;
 
     /// <summary>
     ///   행 추가 명령이 행을 만든 직후 발생한다. 기본값을 채우거나 커서를 새 행으로 옮길 때 쓴다.
@@ -189,7 +189,7 @@ type
     ///   주의: 넘어오는 것은 <b>데이터</b> 행이다. 정렬·필터가 없으면 화면 행과 같지만, 걸려 있으면
     ///   <c>Row :=</c> 에 그대로 넣지 마라 — 명령이 커서를 스스로 옮기지 않는 것도 그 때문이다.
     /// </remarks>
-    property OnAfterAddRow: TSCGridRowAddedEvent read FOnAfterAddRow write FOnAfterAddRow;
+    property OnAfterAddRow: TGridRowAddedEvent read FOnAfterAddRow write FOnAfterAddRow;
     /// <summary>데이터를 다시 읽어야 할 때 발생. 핸들러가 없으면 새로고침 명령이 숨는다.</summary>
     property OnRefresh: TNotifyEvent read FOnRefresh write FOnRefresh;
   end;
@@ -209,7 +209,7 @@ const
     주의: 같은 뜻이라도 <b>획이 성긴 것</b>을 고른다. 툴바 아이콘은 16px 로 그려지므로 조각이
     많은 그림(select-all 의 점선 테두리 등)은 뭉개지고, 캔버스를 꽉 채우는 그림(comment ·
     header-toggle)은 옆 아이콘보다 무거워 보여 줄이 고르지 않다. }
-  CMD_ICONS: array[TSCGridCommandKind] of string = (
+  CMD_ICONS: array[TGridCommandKind] of string = (
     'search', 'filter', 'view', 'footer-toggle', 'eraser',
     'copy', 'edit-paste', 'undo', 'redo',
     'add', 'trash', 'check', 'refresh',
@@ -222,7 +222,7 @@ const
     'arrow-up', 'arrow-down', 'arrow-double-up', 'arrow-double-down'
   );
 
-  CMD_NAMES: array[TSCGridCommandKind] of string = (
+  CMD_NAMES: array[TGridCommandKind] of string = (
     'grid.view.find', 'grid.view.filterrow', 'grid.view.filterpanel',
     'grid.view.footer', 'grid.view.clearfilter',
     'grid.edit.copy', 'grid.edit.paste', 'grid.edit.undo', 'grid.edit.redo',
@@ -236,14 +236,14 @@ const
 
 type
   { 그리드가 먼저 해제되면 세트의 그리드 참조를 거둔다. }
-  TSCGridCommandWatch = class(TComponent)
+  TGridCommandWatch = class(TComponent)
   private
-    FSet: TSCGridCommandSet;
+    FSet: TGridCommandSet;
   protected
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
   end;
 
-procedure TSCGridCommandWatch.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TGridCommandWatch.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited Notification(AComponent, Operation);
 
@@ -253,9 +253,9 @@ begin
   end;
 end;
 
-{$REGION 'TSCGridCommandSet'}
+{$REGION 'TGridCommandSet'}
 
-constructor TSCGridCommandSet.Create(AGrid: TSCCustomGrid; AManager: TSCCommandManager);
+constructor TGridCommandSet.Create(AGrid: TCustomGrid; AManager: TCommandManager);
 begin
   inherited Create;
 
@@ -266,7 +266,7 @@ begin
     먼저 해제되면 다음 유휴 갱신의 술어가 해제된 그리드를 읽었다. }
   if Assigned(FGrid) then
   begin
-    var LWatch := TSCGridCommandWatch.Create(nil);
+    var LWatch := TGridCommandWatch.Create(nil);
     LWatch.FSet := Self;
     FGridWatch := LWatch;
     FGrid.FreeNotification(LWatch);
@@ -280,13 +280,13 @@ begin
   BuildMoveCommands;
 end;
 
-destructor TSCGridCommandSet.Destroy;
+destructor TGridCommandSet.Destroy;
 begin
   { 주의: 등록한 명령을 매니저에서 걷어낸다 — 남겨 두면 다음 세트가 같은 이름으로 Add 할 때
-    매니저가 "중복"이라며 옛 명령을 돌려주고(SCCommand.pas TSCCommandManager.Add), 그
+    매니저가 "중복"이라며 옛 명령을 돌려주고(SCCommand.pas TCommandManager.Add), 그
     실행 클로저는 이미 해제된 이 객체를 붙들고 있어 두 번째 Grid 지정부터 엉뚱한
     그리드를 건드리거나 죽는다. }
-  for var LKind := Low(TSCGridCommandKind) to High(TSCGridCommandKind) do
+  for var LKind := Low(TGridCommandKind) to High(TGridCommandKind) do
   begin
     if not Assigned(FCommands[LKind]) then
     begin
@@ -319,7 +319,7 @@ begin
   inherited;
 end;
 
-procedure TSCGridCommandSet.BuildEditCommands;
+procedure TGridCommandSet.BuildEditCommands;
 begin
   var LCopy := Register(gcCopy,
     procedure
@@ -435,7 +435,7 @@ begin
     end;
 end;
 
-procedure TSCGridCommandSet.BuildGroupCommands;
+procedure TGridCommandSet.BuildGroupCommands;
 begin
   var LExpand := Register(gcExpandAll,
     procedure
@@ -471,7 +471,7 @@ begin
     end;
 end;
 
-procedure TSCGridCommandSet.BuildLayoutCommands;
+procedure TGridCommandSet.BuildLayoutCommands;
 begin
   var LSave := Register(gcSaveLayout,
     procedure
@@ -537,7 +537,7 @@ begin
     end;
 end;
 
-procedure TSCGridCommandSet.BuildMoveCommands;
+procedure TGridCommandSet.BuildMoveCommands;
 begin
   { 주의: 이동은 그리드의 MoveCurrentRow 를 거친다 — 실행취소 기록·편집 확정·커서 따라가기·
     정렬/필터/그룹 중 거절이 모두 거기 있다. 여기서 MoveRow 를 직접 부르면 그것들을 다시 짜야 한다. }
@@ -586,7 +586,7 @@ begin
     end;
 end;
 
-procedure TSCGridCommandSet.BuildOutputCommands;
+procedure TGridCommandSet.BuildOutputCommands;
 begin
   var LCsv := Register(gcExportCsv,
     procedure
@@ -648,7 +648,7 @@ begin
     end;
 end;
 
-procedure TSCGridCommandSet.BuildViewCommands;
+procedure TGridCommandSet.BuildViewCommands;
 begin
   { 주의: 클로저가 캡처하는 것은 필드(FGrid)뿐이다 — 인라인 변수를 캡처하면 컴파일 에러가 난다. }
   var LFind := Register(gcFind,
@@ -728,12 +728,12 @@ begin
     end;
 end;
 
-function TSCGridCommandSet.Command(AKind: TSCGridCommandKind): TSCCommand;
+function TGridCommandSet.Command(AKind: TGridCommandKind): TSCCommand;
 begin
   Result := FCommands[AKind];
 end;
 
-class function TSCGridCommandSet.CommandCaption(AKind: TSCGridCommandKind): string;
+class function TGridCommandSet.CommandCaption(AKind: TGridCommandKind): string;
 begin
   case AKind of
     gcFind:
@@ -826,22 +826,22 @@ begin
   end;
 end;
 
-class function TSCGridCommandSet.CommandName(AKind: TSCGridCommandKind): string;
+class function TGridCommandSet.CommandName(AKind: TGridCommandKind): string;
 begin
   Result := CMD_NAMES[AKind];
 end;
 
-class function TSCGridCommandSet.CommandIcon(AKind: TSCGridCommandKind): string;
+class function TGridCommandSet.CommandIcon(AKind: TGridCommandKind): string;
 begin
   Result := CMD_ICONS[AKind];
 end;
 
-class function TSCGridCommandSet.ExportGroupCaption: string;
+class function TGridCommandSet.ExportGroupCaption: string;
 begin
   Result := SRes(@SGridCmdExportGroup);
 end;
 
-procedure TSCGridCommandSet.ImportXlsx;
+procedure TGridCommandSet.ImportXlsx;
 begin
   if not Assigned(FGrid) or (FGrid.DataMode <> gdmInternal) then
   begin
@@ -877,7 +877,7 @@ begin
   FGrid.ImportFromXlsx(LFileName);
 end;
 
-procedure TSCGridCommandSet.ExportTo(AKind: TSCGridCommandKind);
+procedure TGridCommandSet.ExportTo(AKind: TGridCommandKind);
 begin
   if not Assigned(FGrid) then
   begin
@@ -938,7 +938,7 @@ begin
   end;
 end;
 
-function TSCGridCommandSet.LastMovableRow: Integer;
+function TGridCommandSet.LastMovableRow: Integer;
 begin
   Result := FGrid.RowCount - 1;
 
@@ -949,9 +949,9 @@ begin
   end;
 end;
 
-procedure TSCGridCommandSet.RefreshCaptions;
+procedure TGridCommandSet.RefreshCaptions;
 begin
-  for var LKind := Low(TSCGridCommandKind) to High(TSCGridCommandKind) do
+  for var LKind := Low(TGridCommandKind) to High(TGridCommandKind) do
   begin
     if Assigned(FCommands[LKind]) then
     begin
@@ -961,7 +961,7 @@ begin
   end;
 end;
 
-function TSCGridCommandSet.HasVisibleDataRow: Boolean;
+function TGridCommandSet.HasVisibleDataRow: Boolean;
 begin
   { 화면 행에는 새 항목 행·그룹 머리글처럼 데이터가 없는 줄이 섞인다 — 그것뿐이면 복사·내보내기·인쇄할 것이 없다. }
   for var LRow := 0 to FGrid.RowCount - 1 do
@@ -975,7 +975,7 @@ begin
   Result := False;
 end;
 
-function TSCGridCommandSet.Register(AKind: TSCGridCommandKind; AOnExecute: TProc): TSCCommand;
+function TGridCommandSet.Register(AKind: TGridCommandKind; AOnExecute: TProc): TSCCommand;
 begin
   { 주의: 단축키는 등록하지 않는다(ARegisterHotkey=False) — 그리드가 Ctrl+C·Ctrl+Z 를 이미
     자기 KeyDown 에서 처리한다. 전역 훅까지 걸면 한 번 눌러 두 번 도는 길이 생긴다. }

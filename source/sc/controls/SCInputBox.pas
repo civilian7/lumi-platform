@@ -16,7 +16,7 @@ type
   /// <summary>
   ///   테마 연동 입력 다이얼로그
   /// </summary>
-  TSCInputBox = class
+  TInputBox = class
   public
     /// <summary>
     ///   입력 다이얼로그를 표시합니다.
@@ -68,24 +68,24 @@ const
   EDIT_HEIGHT = 28;
   FOOTER_HEIGHT = 48;
 
-{$REGION 'TSCInputBox'}
+{$REGION 'TInputBox'}
 
-class function TSCInputBox.Show(const ATitle, APrompt: string; var AValue: string): Boolean;
+class function TInputBox.Show(const ATitle, APrompt: string; var AValue: string): Boolean;
 begin
   Result := Show(ATitle, APrompt, AValue, #0);
 end;
 
-class function TSCInputBox.Show(const ATitle, APrompt: string; var AValue: string;
+class function TInputBox.Show(const ATitle, APrompt: string; var AValue: string;
   APasswordChar: Char): Boolean;
 var
-  LDlg: TSCDialog;
+  LDlg: TDialog;
   LContent: TSCPanel;
   LLabel: TSCLabel;
   LEdit: TSCEdit;
-  LFooter: TSCDialogFooter;
+  LFooter: TDialogFooter;
   LY: Integer;
 begin
-  LDlg := TSCDialog.CreateNew(Application);
+  LDlg := TDialog.CreateNew(Application);
   try
     LDlg.HandleNeeded;
     // 주의: CreateNew 가 이미 DPI 를 맞춘 창이다 — 여기서 주는 좌표는 스케일되지 않으므로 논리값을 직접 올린다.
@@ -116,9 +116,9 @@ begin
     Inc(LY, LDlg.Sc(EDIT_HEIGHT) + LDlg.Sc(MARGIN));
 
     { 푸터 }
-    LFooter := TSCDialogFooter.Create(LContent, [dbOK, dbCancel]);
+    LFooter := TDialogFooter.Create(LContent, [dbOK, dbCancel]);
     LFooter.OnClick := SCEvent(LFooter,
-      procedure(AButton: TSCDialogButton)
+      procedure(AButton: TDialogButton)
       begin
         case AButton of
           dbOK:     LDlg.ModalResult := mrOk;

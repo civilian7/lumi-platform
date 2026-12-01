@@ -59,7 +59,7 @@ resourcestring
   SGridPasteCellsChangedFormat = '붙여넣기 — %d개 셀 변경';
   SGridFilterCommitFormat = '필터 확정 col=%d accept=%s text="%s"';
   SGridFilterInputFormat = '필터 입력 col=%d text="%s"';
-  SGridColorCountMismatch = 'SC_GRID_COLOR_COUNT 가 TSCGridColors 멤버 수와 다릅니다';
+  SGridColorCountMismatch = 'SC_GRID_COLOR_COUNT 가 TGridColors 멤버 수와 다릅니다';
   SGridPasteOverflowDroppedFormat = '붙여넣기: 행이 모자라 %d 줄을 버렸습니다 (OnPasteOverflow 로 받아 처리할 수 있습니다)';
 
 const
@@ -76,7 +76,7 @@ const
   CM_SCGRID_FILTEREDIT = WM_USER + 101;
 
   /// <summary>
-  ///   <c>TSCGridColors</c> 의 멤버 수. 멤버가 전부 <c>TColor</c> 라 배열처럼 훑어
+  ///   <c>TGridColors</c> 의 멤버 수. 멤버가 전부 <c>TColor</c> 라 배열처럼 훑어
   ///   '앱이 바꾼 멤버' 를 판별하는 데 쓴다(멤버마다 손으로 22줄 쓰지 않기 위해).
   ///   멤버를 추가하면 이 값도 같이 늘린다 — 구현부 <c>initialization</c> 의
   ///   <c>Assert</c> 가 안 맞으면 잡는다.
@@ -93,7 +93,7 @@ const
   DETAIL_TOGGLE_SIZE_96 = 12;
 
 type
-  TSCCustomGrid = class;
+  TCustomGrid = class;
 
   /// <summary>
   ///   행 번호 목록 — 넣은 순서를 지키면서 <c>Contains</c> 는 해시로 답합니다(선택된 행 집합).
@@ -103,7 +103,7 @@ type
   ///   그릴 때마다·복사할 때 행마다 물으면 O(행 × 선택) 이 된다. 추가·삭제는 <c>TList</c> 의
   ///   가상 <c>Notify</c> 로 개수표를 함께 맞추므로 호출하는 쪽은 <c>TList</c> 그대로 쓴다.
   /// </remarks>
-  TSCGridRowList = class(TList<Integer>)
+  TGridRowList = class(TList<Integer>)
   private
     FCounts: TDictionary<Integer, Integer>;
   protected
@@ -126,7 +126,7 @@ type
   ///   쪽(앱·서버)이 <c>DISTINCT</c> 로 뽑아 주는 편이 언제나 싸다.
   ///   <para><c>AHandled := True</c> 로 두면 그리드는 자체 수집을 <b>하지 않는다</b>.</para>
   /// </remarks>
-  TSCGridFilterValuesEvent = procedure(ASender: TObject; ACol: Integer;
+  TGridFilterValuesEvent = procedure(ASender: TObject; ACol: Integer;
     AValues: TStrings; var AHandled: Boolean) of object;
   /// <summary>
   ///   붙여넣기가 <b>행이 모자라 잘렸을 때</b> 발생합니다.
@@ -137,11 +137,11 @@ type
   ///   <para><c>AAddRows := True</c> 로 두면 그리드가 모자란 만큼 행을 <b>더 만들어</b>
   ///   마저 붙인다(내부 모드에서만 가능하다).</para>
   /// </remarks>
-  TSCGridPasteOverflowEvent = procedure(ASender: TObject; ADroppedLines: Integer;
+  TGridPasteOverflowEvent = procedure(ASender: TObject; ADroppedLines: Integer;
     var AAddRows: Boolean) of object;
 
   /// <summary>셀 값을 어디서 가져올지.</summary>
-  TSCGridDataMode = (
+  TGridDataMode = (
     /// <summary>그리드 내부 배열에 담아 둔다(기본). <c>Cells[]</c> 로 넣고 읽는다.</summary>
     gdmInternal,
     /// <summary>
@@ -151,7 +151,7 @@ type
   );
 
   /// <summary>정렬 방향.</summary>
-  TSCSortOrder = (
+  TSortOrder = (
     /// <summary>정렬하지 않음.</summary>
     soNone,
     /// <summary>오름차순.</summary>
@@ -161,7 +161,7 @@ type
   );
 
   /// <summary>컬럼이 담는 값의 종류. 정렬 비교·기본 정렬(맞춤)·편집기 선택에 쓰인다.</summary>
-  TSCColumnType = (
+  TColumnType = (
     /// <summary>문자열(기본). 사전순으로 비교한다.</summary>
     ctText,
     /// <summary>숫자. 값으로 비교하고 오른쪽 정렬한다.</summary>
@@ -181,14 +181,14 @@ type
   ///   순간 함께 죽는다 — 게다가 <b>머리글 마스터 체크는 살아 있어서</b> 전체 선택은
   ///   되는데 개별 행만 조용히 안 먹는 상태가 된다(원인을 찾기 어려운 모양이다).
   /// </remarks>
-  TSCGridCheckMode = (
+  TGridCheckMode = (
     cmEdit,     /// 편집 경로를 따른다(기본). goReadOnly 면 바뀌지 않는다
     cmAlways,   /// 조회 전용 그리드에서도 클릭하면 바뀐다
     cmNever     /// 보여 주기만 한다
   );
 
   /// <summary>머리글 글자를 어디에 맞출지.</summary>
-  TSCGridTitleAlign = (
+  TGridTitleAlign = (
     gtaAuto,     /// 컬럼 Alignment 를 따라간다(기본)
     gtaLeft,
     gtaCenter,
@@ -200,7 +200,7 @@ type
   ///   그리드 전체의 <c>AutoEdit</c> 를 컬럼 하나가 덮어쓴다. 비고처럼 자주 고치는 열은
   ///   한 번에 열리고, 코드처럼 실수로 열리면 안 되는 열은 두 번 눌러야 열리게 둘 수 있다.
   /// </remarks>
-  TSCGridEditTrigger = (
+  TGridEditTrigger = (
     etDefault,   /// 그리드의 AutoEdit 를 따른다(기본)
     etClick,     /// 한 번 눌러 편집
     etDblClick   /// 두 번 눌러 편집(더블클릭·Enter·F2)
@@ -214,7 +214,7 @@ type
   ///   하려면 팀 열을 이것으로 둔다. 같은 팀 이름이 다른 부서에 있어도 부서 경계를 넘어
   ///   합쳐지지 않는다.</para>
   /// </remarks>
-  TSCGridAutoMerge = (
+  TGridAutoMerge = (
     amNone,             /// 병합하지 않는다(기본)
     amEqual,            /// 위 행과 값이 같으면 병합
     amEqualWithinLeft   /// 위 행과 값이 같고, 왼쪽의 자동 병합 열도 그 두 행에서 합쳐져 있을 때만
@@ -223,23 +223,23 @@ type
   /// <summary>
   ///   셀 편집기 종류
   /// </summary>
-  TSCEditorKind = (
-    ekText,       // 기본 텍스트 (TSCGridTextEdit)
+  TEditorKind = (
+    ekText,       // 기본 텍스트 (TGridTextEdit)
     ekCombo,      // 드롭다운 콤보박스 (PickList + 자유 입력)
     ekDropDown,   // 드롭다운 전용 (PickList에서만 선택)
     ekCheckBox,   // YES/빈값 토글 (에디터 없이 즉시 전환)
     ekSpin,       // 숫자 스핀(Min/Max/Increment, ▲▼)
-    ekDate,       // 날짜 + 달력 드롭다운(TSCDateTimePicker)
+    ekDate,       // 날짜 + 달력 드롭다운(TDateTimePicker)
     ekProgress,   // 진행바(표시 전용, 읽기전용)
     ekButton,     // 셀 버튼(클릭 시 OnCellButtonClick)
-    ekMemo,       // 멀티라인 드롭다운 에디터 (TSCMemo 인플레이스)
+    ekMemo,       // 멀티라인 드롭다운 에디터 (TMemo 인플레이스)
     ekImage       // 이미지(셀 값=파일 경로, 표시 전용·읽기전용)
   );
 
   /// <summary>
   ///   NULL 셀 표시 스타일
   /// </summary>
-  TSCNullStyle = (
+  TNullStyle = (
     nsNone,       // 빈 셀로 표시 (기존)
     nsText,       // <NULL> 텍스트만 (NullFont 색상)
     nsHighlight   // 빨간 배경 + <NULL> 텍스트
@@ -248,7 +248,7 @@ type
   /// <summary>
   ///   셀 병합 범위
   /// </summary>
-  TSCMergeRange = record
+  TMergeRange = record
     Col: Integer;       // 앵커 컬럼
     Row: Integer;       // 앵커 행 (visual)
     ColSpan: Integer;   // >= 1
@@ -263,7 +263,7 @@ type
   ///   여기서는 화면에 그릴 때와 같은 논리 좌표만 다루면 된다 — 폰트를 대상 PPI 로
   ///   환산하던 계산이 통째로 사라진다.
   /// </remarks>
-  TSCGridPrintLayoutF = record
+  TGridPrintLayoutF = record
     /// <summary>인쇄 대상(보이는) 컬럼 인덱스.</summary>
     VisCols: TArray<Integer>;
     /// <summary>각 컬럼의 인쇄 폭(논리 단위, 페이지 폭에 비례 배분).</summary>
@@ -279,7 +279,7 @@ type
   end;
 
   /// <summary>푸터에 표시할 집계 함수.</summary>
-  TSCFooterFunction = (
+  TFooterFunction = (
     /// <summary>집계하지 않음(기본).</summary>
     ffNone,
     /// <summary>행 개수.</summary>
@@ -297,14 +297,14 @@ type
   /// <summary>
   ///   집계 함수를 푸터에 붙일 <b>짧은 표시</b>로 바꿉니다.
   /// </summary>
-  TSCFooterFunctionHelper = record helper for TSCFooterFunction
+  TFooterFunctionHelper = record helper for TFooterFunction
     /// <summary>'SUM'·'AVG'·'CNT'·'MAX'·'MIN'. <c>ffNone</c> 이면 빈 문자열.</summary>
     /// <returns>집계 종류 약어.</returns>
     function ToString: string;
   end;
 
   /// <summary>왼쪽 인디케이터 칸에 무엇을 그릴지.</summary>
-  TSCIndicatorMode = (
+  TIndicatorMode = (
     /// <summary>아무것도 그리지 않음(현재 행 표시만).</summary>
     imNone,
     /// <summary>행 번호(1부터).</summary>
@@ -314,7 +314,7 @@ type
   /// <summary>
   ///   인디케이터 행 번호 표시 모드
   /// </summary>
-  TSCIndicatorNumberMode = (
+  TIndicatorNumberMode = (
     inmAll,         // 모든 행 번호 표시
     inmInterval,    // 간격별 표시 (1, 5, 10, 15...)
     inmCurrentOnly  // 현재 행만 표시
@@ -323,20 +323,20 @@ type
   /// <summary>
   ///   인디케이터 설정. 모드, 번호 표시, 폰트, 너비를 통합 관리합니다.
   /// </summary>
-  TSCIndicator = class(TSCProperty)
+  TIndicator = class(TSCProperty)
   private
     FFont: TFont;
-    FMode: TSCIndicatorMode;
+    FMode: TIndicatorMode;
     FNumberInterval: Integer;
-    FNumberMode: TSCIndicatorNumberMode;
+    FNumberMode: TIndicatorNumberMode;
     FSelectAllOnHeaderClick: Boolean;
     FSelectColumnOnHeaderClick: Boolean;
     FWidth: Integer;
 
     procedure FontChanged(Sender: TObject);
-    procedure SetMode(AValue: TSCIndicatorMode);
+    procedure SetMode(AValue: TIndicatorMode);
     procedure SetNumberInterval(AValue: Integer);
-    procedure SetNumberMode(AValue: TSCIndicatorNumberMode);
+    procedure SetNumberMode(AValue: TIndicatorNumberMode);
     procedure SetWidth(AValue: Integer);
   public
     constructor Create(AOwner: TPersistent = nil); reintroduce;
@@ -350,7 +350,7 @@ type
     /// <summary>
     ///   인디케이터 표시 모드 (없음 / 행 번호)
     /// </summary>
-    property Mode: TSCIndicatorMode read FMode write SetMode;
+    property Mode: TIndicatorMode read FMode write SetMode;
     /// <summary>
     ///   행 번호 간격 (inmInterval 모드, 기본 5)
     /// </summary>
@@ -358,7 +358,7 @@ type
     /// <summary>
     ///   행 번호 표시 모드 (전체 / 간격 / 현재만)
     /// </summary>
-    property NumberMode: TSCIndicatorNumberMode read FNumberMode write SetNumberMode;
+    property NumberMode: TIndicatorNumberMode read FNumberMode write SetNumberMode;
     /// <summary>
     ///   인디케이터 헤더 클릭 시 전체 선택 여부 (기본: True)
     /// </summary>
@@ -377,9 +377,9 @@ type
   ///   그룹화 표시 옵션 그룹 프로퍼티. 값은 소유 그리드의 필드/세터에 위임한다.
   ///   (group-by-box 밴드·닫기 버튼, 그룹 요약, 고정 그룹 헤더, 스크롤바 그룹 마커)
   /// </summary>
-  TSCGridGrouping = class(TSCProperty)
+  TGridGrouping = class(TSCProperty)
   private
-    FGrid: TSCCustomGrid;
+    FGrid: TCustomGrid;
     function  GetShowByBox: Boolean;
     function  GetShowByBoxCloseButton: Boolean;
     function  GetShowMarkers: Boolean;
@@ -391,7 +391,7 @@ type
     procedure SetShowSummaries(const AValue: Boolean);
     procedure SetStickyHeaders(const AValue: Boolean);
   public
-    constructor Create(AGrid: TSCCustomGrid); reintroduce;
+    constructor Create(AGrid: TCustomGrid); reintroduce;
   published
     /// <summary>
     ///   컬럼 헤더 위에 그룹박스 밴드를 표시합니다. True면 밴드 높이(30px 96DPI)만큼
@@ -424,9 +424,9 @@ type
   end;
 
   /// <summary>셀 좌표 (Col, Row). 실제 정의는 <c>SCGridSelection</c> 에 있다.</summary>
-  TSCCellCoord = SCGridSelection.TSCCellCoord;
+  TCellCoord = SCGridSelection.TCellCoord;
   /// <summary>사각 셀 범위. 실제 정의는 <c>SCGridSelection</c> 에 있다.</summary>
-  TSCGridRange = SCGridSelection.TSCGridRange;
+  TGridRange = SCGridSelection.TGridRange;
 
   /// <summary>선택 단위.</summary>
   /// <remarks>
@@ -434,7 +434,7 @@ type
   ///   <c>smRow</c> 는 행 단위이며 <c>goMultiSelect</c> 가 다중 행을 켠다.
   ///   <c>smRange</c> 는 엑셀식 범위 선택으로 항상 다중이다.
   /// </remarks>
-  TSCSelectionMode = (
+  TSelectionMode = (
     smCell,
     smRow,
     smRange
@@ -445,7 +445,7 @@ type
   ///   sbsOverlay: 콘텐츠 영역을 차지하지 않고(오버레이), 내용이 넘치며
   ///   마우스가 그리드 위에 있을 때만 표시(자동 숨김).
   /// </summary>
-  TSCScrollBarStyle = (
+  TScrollBarStyle = (
     sbsAuto,
     sbsAlways,
     sbsNone,
@@ -459,7 +459,7 @@ type
   ///   목록</b>이 나온다 — 그것이 계약이고, 그대로 두어야 이미 쓰는 곳이 깨지지 않는다.
   ///   <para>화면과 같은 모양이 필요하면 여기서 골라 켠다.</para>
   /// </remarks>
-  TSCGridExportOption = (
+  TGridExportOption = (
     /// <summary>그룹 머리글 행을 낸다(첫 열에 <c>제목: 값 (개수)</c>).</summary>
     geoGroupHeaders,
     /// <summary>그룹 소계 행을 낸다(집계가 있는 열에 값).</summary>
@@ -467,11 +467,11 @@ type
     /// <summary>맨 끝에 전체 합계 행을 하나 낸다(<c>FooterFunction</c> 기준).</summary>
     geoTotals
   );
-  /// <summary>내보내기에 더할 요소들(<see cref="TSCGridExportOption"/> 집합).</summary>
-  TSCGridExportOptions = set of TSCGridExportOption;
+  /// <summary>내보내기에 더할 요소들(<see cref="TGridExportOption"/> 집합).</summary>
+  TGridExportOptions = set of TGridExportOption;
 
   /// <summary>그리드 동작·표시 스위치 하나.</summary>
-  TSCGridOption = (
+  TGridOption = (
     /// <summary>편집을 막는다.</summary>
     goReadOnly,
     /// <summary>머리글을 눌러 정렬할 수 있게 한다. <b>기본 꺼짐</b>.</summary>
@@ -541,30 +541,30 @@ type
     ///   둘을 함께 쓸 수 없다. 목록으로 쓰는(읽기 전용) 그리드에 알맞다.
     ///   <para>같은 글자를 거듭 누르면 다음 후보로 순환하고, 1초가 지나면 모아 둔 글자를 버린다
     ///   (윈도우 목록의 관용).</para>
-    ///   <para>주의: <see cref="TSCCustomGrid.ShowFindPanel"/> 과는 다른 기능이다 — 그쪽은 찾기 칸에
+    ///   <para>주의: <see cref="TCustomGrid.ShowFindPanel"/> 과는 다른 기능이다 — 그쪽은 찾기 칸에
     ///   친 글자와 <b>맞는 곳을 전부 강조</b>하고, 이쪽은 행을 <b>옮긴다</b>.</para>
     /// </remarks>
     goIncrementalSearch
   );
 
-  /// <summary><see cref="TSCGridOption"/> 의 집합.</summary>
-  TSCGridOptions = set of TSCGridOption;
+  /// <summary><see cref="TGridOption"/> 의 집합.</summary>
+  TGridOptions = set of TGridOption;
 
   /// <summary>
   ///   정렬 단계 하나. 여러 개를 쌓으면 1순위 → 2순위 순으로 비교합니다
   ///   (앞 단계 값이 같을 때만 다음 단계를 봅니다).
   /// </summary>
-  TSCSortKey = record
+  TSortKey = record
     /// <summary>정렬 기준 컬럼 인덱스.</summary>
     ColIndex: Integer;
     /// <summary>정렬 방향.</summary>
-    Order: TSCSortOrder;
+    Order: TSortOrder;
   end;
 
   /// <summary>
   ///   컬럼 필터. 제외할 값 목록을 관리합니다.
   /// </summary>
-  TSCColumnFilter = class
+  TColumnFilter = class
     ColIndex: Integer;
     Active: Boolean;
     ExcludedValues: TDictionary<string, Boolean>;
@@ -573,7 +573,7 @@ type
   end;
 
   /// <summary>그리드 색 팔레트의 밝기.</summary>
-  TSCGridTheme = (
+  TGridTheme = (
     /// <summary>어두운 배경.</summary>
     gtDark,
     /// <summary>밝은 배경.</summary>
@@ -583,7 +583,7 @@ type
   /// <summary>
   ///   그리드가 쓰는 색 묶음. 지정하지 않으면 전역 테마에서 채워집니다.
   /// </summary>
-  TSCGridColors = record
+  TGridColors = record
     AltRow: TColor;
     Background: TColor;
     FocusRect: TColor;
@@ -615,24 +615,24 @@ type
   /// <param name="Sender">그리드.</param>
   /// <param name="ADataRow"><b>데이터 행</b> 인덱스 — 정렬·필터가 걸려도 같은 레코드를 가리킨다.</param>
   /// <param name="AText">밴드에 그릴 글자. 비워 두면 그 행은 밴드가 비어 보인다.</param>
-  TSCGetRowPreviewEvent = procedure(Sender: TObject; ADataRow: Integer; var AText: string) of object;
+  TGetRowPreviewEvent = procedure(Sender: TObject; ADataRow: Integer; var AText: string) of object;
 
-  TSCGetCellTextEvent = procedure(Sender: TObject; ACol, ARow: Integer; var AText: string) of object;
-  TSCSetCellTextEvent = procedure(Sender: TObject; ACol, ARow: Integer; const AText: string) of object;
-  TSCHeaderClickEvent = procedure(Sender: TObject; ACol: Integer) of object;
-  TSCHeaderRightClickEvent = procedure(Sender: TObject; ACol: Integer; const AScreenPt: TPoint; var AHandled: Boolean) of object;
-  TSCCellClickEvent = procedure(Sender: TObject; ACol, ARow: Integer) of object;
+  TGetCellTextEvent = procedure(Sender: TObject; ACol, ARow: Integer; var AText: string) of object;
+  TSetCellTextEvent = procedure(Sender: TObject; ACol, ARow: Integer; const AText: string) of object;
+  THeaderClickEvent = procedure(Sender: TObject; ACol: Integer) of object;
+  THeaderRightClickEvent = procedure(Sender: TObject; ACol: Integer; const AScreenPt: TPoint; var AHandled: Boolean) of object;
+  TCellClickEvent = procedure(Sender: TObject; ACol, ARow: Integer) of object;
   /// <summary>마스터 행에 딸린 디테일 행 수를 묻는다. 0 이면 펼칠 것이 없다.</summary>
   /// <remarks>
   ///   주의: <c>AMasterRow</c> 는 <b>데이터 행</b>이다 — 정렬·필터가 걸려도 앱이 같은 레코드를
   ///   본다. 뷰 행을 넘기면 앱이 정렬 상태를 알아야 하고, 그리드가 정렬을 바꿀 때마다 앱의
   ///   캐시가 틀어진다.
   /// </remarks>
-  TSCGridDetailCountEvent = procedure(Sender: TObject; AMasterRow: Integer;
+  TGridDetailCountEvent = procedure(Sender: TObject; AMasterRow: Integer;
     var ACount: Integer) of object;
 
   /// <summary>디테일 셀의 표시 텍스트를 묻는다.</summary>
-  TSCGridDetailTextEvent = procedure(Sender: TObject; AMasterRow, ADetailRow,
+  TGridDetailTextEvent = procedure(Sender: TObject; AMasterRow, ADetailRow,
     ACol: Integer; var AText: string) of object;
   /// <summary>채우기 핸들 드래그가 끝났을 때 — 실제 채우기는 앱이 한다.</summary>
   /// <remarks>
@@ -646,31 +646,31 @@ type
   ///   그리드가 이 호출을 실행취소 묶음으로 감싸므로, 여기서 <c>Cells</c> 에 쓴 값들은
   ///   Ctrl+Z 한 번에 함께 되돌아간다.
   /// </remarks>
-  TSCGridFillRangeEvent = procedure(Sender: TObject; const ASource, ATarget: TSCGridRange;
+  TGridFillRangeEvent = procedure(Sender: TObject; const ASource, ATarget: TGridRange;
     AShift: TShiftState) of object;
-  TSCCanEditEvent = procedure(Sender: TObject; ACol, ARow: Integer; var ACanEdit: Boolean) of object;
+  TCanEditEvent = procedure(Sender: TObject; ACol, ARow: Integer; var ACanEdit: Boolean) of object;
   /// <summary>체크 셀을 <b>이 행에서</b> 바꿀 수 있는지 묻는다. False 면 흐리게 그리고 클릭·머리글 전체 선택에서 뺀다.</summary>
   /// <param name="ADataRow"><b>데이터 행</b> 인덱스.</param>
-  TSCCanCheckEvent = procedure(Sender: TObject; ACol, ADataRow: Integer; var ACanCheck: Boolean) of object;
-  TSCSortCompareEvent = procedure(Sender: TObject; ACol, ARow1, ARow2: Integer; var ACompare: Integer) of object;
+  TCanCheckEvent = procedure(Sender: TObject; ACol, ADataRow: Integer; var ACanCheck: Boolean) of object;
+  TSortCompareEvent = procedure(Sender: TObject; ACol, ARow1, ARow2: Integer; var ACompare: Integer) of object;
   /// <summary>
   ///   정렬을 <b>통째로</b> 앱에 맡기는 이벤트. <c>AMap</c> 은 표시 순서대로의 데이터
   ///   행 번호 배열이며, 이것을 다시 놓아 돌려주면 그리드는 그대로 그린다.
   /// </summary>
   /// <remarks>
-  ///   주의: <see cref="TSCSortCompareEvent"/> 는 <b>쌍 단위</b>라 비교만 갈아 끼울 뿐
+  ///   주의: <see cref="TSortCompareEvent"/> 는 <b>쌍 단위</b>라 비교만 갈아 끼울 뿐
   ///   정렬 자체는 그리드가 한다 — 가상 모드에서 10만 행이면 <c>OnGetCellText</c> 가
   ///   대략 N log N × 2 번 불린다. 서버가 이미 <c>ORDER BY</c> 로 정렬해 주는 구조에서는
   ///   그 일이 통째로 낭비다.
   ///   <para><c>AHandled := True</c> 로 두면 그리드는 <b>정렬하지 않고</b> 넘겨받은
   ///   순서를 그대로 쓴다. 배열을 손대지 않고 True 만 세우면 "원본 순서 그대로" 가 된다.</para>
   /// </remarks>
-  TSCGridSortRowsEvent = procedure(Sender: TObject; const AKeys: TArray<TSCSortKey>;
+  TGridSortRowsEvent = procedure(Sender: TObject; const AKeys: TArray<TSortKey>;
     var AMap: TArray<Integer>; var AHandled: Boolean) of object;
-  TSCDrawCellEvent = procedure(Sender: TObject; AD2D: TSCD2DCanvas; ACol, ARow: Integer; ARect: TRect; var AHandled: Boolean) of object;
+  TDrawCellEvent = procedure(Sender: TObject; AD2D: TD2DCanvas; ACol, ARow: Integer; ARect: TRect; var AHandled: Boolean) of object;
 
   /// <summary>컬럼 머리글에 무엇을 적을지.</summary>
-  TSCGridHeaderStyle = (
+  TGridHeaderStyle = (
     /// <summary>컬럼 제목만(기본).</summary>
     ghsTitle,
     /// <summary>엑셀식 열 글자만 — <c>A</c>, <c>B</c>, <c>C</c> …</summary>
@@ -687,28 +687,28 @@ type
   ///   주의: <b>그릴 때마다</b> 보이는 셀 수만큼 불린다 — 여기서 계산하거나 조회하지 말고
   ///   이미 손에 있는 값으로 답한다.
   /// </remarks>
-  TSCGetCellStyleEvent = procedure(Sender: TObject; ACol, ADataRow: Integer;
-    var AStyle: TSCGridCellStyle) of object;
-  TSCDrawIndicatorEvent = procedure(Sender: TObject; AD2D: TSCD2DCanvas; ARow: Integer; ARect: TRect; var AHandled: Boolean) of object;
-  TSCGetRowHeightEvent = procedure(Sender: TObject; ARow: Integer; var AHeight: Integer) of object;
-  TSCEditEvent = procedure(Sender: TObject; ACol, ARow: Integer; var AHandled: Boolean) of object;
+  TGetCellStyleEvent = procedure(Sender: TObject; ACol, ADataRow: Integer;
+    var AStyle: TGridCellStyle) of object;
+  TDrawIndicatorEvent = procedure(Sender: TObject; AD2D: TD2DCanvas; ARow: Integer; ARect: TRect; var AHandled: Boolean) of object;
+  TGetRowHeightEvent = procedure(Sender: TObject; ARow: Integer; var AHeight: Integer) of object;
+  TEditEvent = procedure(Sender: TObject; ACol, ARow: Integer; var AHandled: Boolean) of object;
   /// <summary>편집기 값을 셀에 쓰기 <b>직전</b> — 앱이 업무 규칙으로 거부할 수 있다.</summary>
   /// <param name="ADataRow"><b>데이터 행</b> 인덱스(정렬·필터와 무관하게 같은 레코드).</param>
   /// <param name="AValue">편집기가 돌려준 저장값(룩업 컬럼은 코드).</param>
   /// <param name="AErrorText">거부 사유. 비워 두면 기본 문구.</param>
   /// <param name="AAccept">False 로 두면 편집기를 열어 둔 채 사유를 보인다.</param>
-  TSCValidateEditEvent = procedure(Sender: TObject; ACol, ADataRow: Integer; const AValue: string;
+  TValidateEditEvent = procedure(Sender: TObject; ACol, ADataRow: Integer; const AValue: string;
     var AErrorText: string; var AAccept: Boolean) of object;
   /// <summary>값이 셀에 들어간 <b>직후</b>. 저장·재계산·다른 셀 갱신을 거는 자리.</summary>
   /// <param name="ADataRow"><b>데이터 행</b> 인덱스.</param>
-  TSCEditCommittedEvent = procedure(Sender: TObject; ACol, ADataRow: Integer;
+  TEditCommittedEvent = procedure(Sender: TObject; ACol, ADataRow: Integer;
     const AOldValue, ANewValue: string) of object;
-  TSCCellButtonEvent = procedure(Sender: TObject; ACol, ARow: Integer) of object;
+  TCellButtonEvent = procedure(Sender: TObject; ACol, ARow: Integer) of object;
 
   /// <summary>룩업 목록을 앱이 직접 채운다. <c>'CODE=명칭'</c> 형태로 담는다.</summary>
   /// <param name="ACol">대상 컬럼 인덱스.</param>
   /// <param name="AList">채울 목록. 진입 시 비어 있다.</param>
-  TSCGridLookupEvent = procedure(Sender: TObject; ACol: Integer; AList: TStrings) of object;
+  TGridLookupEvent = procedure(Sender: TObject; ACol: Integer; AList: TStrings) of object;
 
   /// <summary>
   ///   사용자가 인디케이터를 끌어 행 순서를 바꾸려 한다. 가상 모드에서 <b>대신 옮겨 달라는
@@ -726,14 +726,14 @@ type
   ///   <c>Invalidate</c> 로 다시 그리게 한다. <c>False</c> 로 두면 아무 일도 없었던
   ///   것으로 처리된다(실행 취소 이력에도 남지 않는다).</para>
   /// </remarks>
-  TSCGridRowMoveRequestEvent = procedure(Sender: TObject; AFrom, ATo: Integer;
+  TGridRowMoveRequestEvent = procedure(Sender: TObject; AFrom, ATo: Integer;
     var AHandled: Boolean) of object;
 
   /// <summary>
   ///   인플레이스 편집기가 셀 하나를 편집하는 데 필요한 정보 묶음.
   /// </summary>
   /// <remarks>
-  ///   주의: <b>편집기를 컬럼에서 떼어내기 위한 것이다.</b> <see cref="TSCGridColumn"/> 을
+  ///   주의: <b>편집기를 컬럼에서 떼어내기 위한 것이다.</b> <see cref="TGridColumn"/> 을
   ///   통째로 넘기면 "행 = 레코드" 축을 쓰지 않는 컨트롤(세로 그리드 등)이 같은
   ///   편집기를 재사용할 수 없다. 편집기가 실제로 읽는 속성만 담는다.
   ///
@@ -741,13 +741,13 @@ type
   ///   <c>Activate</c> 호출이 끝난 뒤에는 유효를 보장하지 않는다. 편집기가 나중에 쓸 값은
   ///   반드시 값으로 복사해 둔다.</para>
   /// </remarks>
-  TSCInplaceEditContext = record
+  TInplaceEditContext = record
     Alignment: TAlignment;
-    ColumnType: TSCColumnType;
+    ColumnType: TColumnType;
     DisplayFormat: string;
     EditMask: string;
-    EditorKind: TSCEditorKind;
-    /// <summary>사용자 정의 편집기 이름(<see cref="TSCGridColumn.EditorName"/>). 비어 있으면 EditorKind 를 쓴 것.</summary>
+    EditorKind: TEditorKind;
+    /// <summary>사용자 정의 편집기 이름(<see cref="TGridColumn.EditorName"/>). 비어 있으면 EditorKind 를 쓴 것.</summary>
     EditorName: string;
     Increment: Double;
     LookupList: TStrings;
@@ -757,7 +757,7 @@ type
   end;
 
   /// <summary>셀 툴팁을 언제 낼지.</summary>
-  TSCCellHintMode = (
+  TCellHintMode = (
     /// 내지 않는다(기본).
     chmNone,
     /// <b>글자가 잘렸을 때만</b>. 헤더 툴팁과 같은 규칙이다.
@@ -774,23 +774,23 @@ type
   ///   편집기 선택(<see cref="EditorKind"/>), 집계(<see cref="FooterFunction"/>)를 한 자리에
   ///   모아 둡니다.
   /// </remarks>
-  TSCGridColumn = class(TCollectionItem)
+  TGridColumn = class(TCollectionItem)
   private
     FAlignment: TAlignment;
-    FAutoMerge: TSCGridAutoMerge;
+    FAutoMerge: TGridAutoMerge;
     FCheckExclusive: Boolean;
-    FCheckMode: TSCGridCheckMode;
-    FTitleAlignment: TSCGridTitleAlign;
+    FCheckMode: TGridCheckMode;
+    FTitleAlignment: TGridTitleAlign;
     FAutoWidth: Boolean;
     FCanGroup: Boolean;
-    FColumnType: TSCColumnType;
+    FColumnType: TColumnType;
     FDisplayFormat: string;
-    FEditorKind: TSCEditorKind;
+    FEditorKind: TEditorKind;
     FEditorName: string;
     FEditMask: string;
-    FEditTrigger: TSCGridEditTrigger;
+    FEditTrigger: TGridEditTrigger;
     FFilterable: Boolean;
-    FFooterFunction: TSCFooterFunction;
+    FFooterFunction: TFooterFunction;
     FHeaderDiagonal: Boolean;
     FHeaderGroup: string;
     FMinWidth: Integer;
@@ -813,11 +813,11 @@ type
     FPickList: TStrings;
     FReadOnly: Boolean;
     FSearchable: Boolean;
-    FCellHintMode: TSCCellHintMode;
+    FCellHintMode: TCellHintMode;
     FShowCellHint: Boolean;
     FShowHeaderCheckBox: Boolean;
     FSortable: Boolean;
-    FSortOrder: TSCSortOrder;
+    FSortOrder: TSortOrder;
     FDataField: string;
     FTitle: string;
     FVisible: Boolean;
@@ -835,12 +835,12 @@ type
     procedure SetLookupDisplayField(const AValue: string);
     procedure SetLookupKeyField(const AValue: string);
     procedure SetPickList(AValue: TStrings);
-    function  GetGrid: TSCCustomGrid;
+    function  GetGrid: TCustomGrid;
     procedure SetAlignment(AValue: TAlignment);
-    procedure SetAutoMerge(AValue: TSCGridAutoMerge);
-    procedure SetColumnType(AValue: TSCColumnType);
+    procedure SetAutoMerge(AValue: TGridAutoMerge);
+    procedure SetColumnType(AValue: TColumnType);
     procedure SetDataField(const AValue: string);
-    procedure SetFooterFunction(AValue: TSCFooterFunction);
+    procedure SetFooterFunction(AValue: TFooterFunction);
     procedure SetHeaderGroup(const AValue: string);
     procedure SetTitle(const AValue: string);
     procedure SetVisible(AValue: Boolean);
@@ -871,14 +871,14 @@ type
     procedure Assign(ASource: TPersistent); override;
     /// <summary>이 컬럼을 인플레이스 편집기용 컨텍스트로 옮긴다.</summary>
     /// <returns>편집기가 읽는 속성만 담은 값 묶음.</returns>
-    function  ToEditContext: TSCInplaceEditContext;
+    function  ToEditContext: TInplaceEditContext;
 
     /// <summary>이 컬럼이 속한 그리드. 컬렉션이 아직 붙지 않았으면 nil.</summary>
-    property Grid: TSCCustomGrid read GetGrid;
+    property Grid: TCustomGrid read GetGrid;
     /// <summary>
-    ///   이 컬럼의 현재 정렬 방향. 정렬은 <see cref="TSCCustomGrid.SortKeys"/> 가 정합니다.
+    ///   이 컬럼의 현재 정렬 방향. 정렬은 <see cref="TCustomGrid.SortKeys"/> 가 정합니다.
     /// </summary>
-    property SortOrder: TSCSortOrder read FSortOrder write FSortOrder;
+    property SortOrder: TSortOrder read FSortOrder write FSortOrder;
     /// <summary>
     ///   룩업 목록을 읽어 올 커서. 데이터셋·JSON·REST 어느 쪽이든 같은 방식으로 물린다.
     ///   <see cref="LookupKeyField"/> 와 함께 지정해야 동작한다.
@@ -888,7 +888,7 @@ type
     ///   컬럼이 붙들고 있는 동안에는 살아 있다. nil 을 넣거나 컬럼이 사라져야 놓인다.
     ///   주의: <see cref="LookupList"/> 를 직접 채워 두었다면 <b>그쪽이 이긴다</b> — 커서를 읽지 않는다.
     ///   주의: 목록은 처음 필요할 때 한 번만 읽는다 — 데이터셋이라면 <b>Open 한 뒤에</b> 물리거나,
-    ///   나중에 열었다면 <see cref="TSCCustomGrid.RefreshLookup"/> 을 불러야 한다.
+    ///   나중에 열었다면 <see cref="TCustomGrid.RefreshLookup"/> 을 불러야 한다.
     /// </remarks>
     property LookupCursor: ISCDataCursor read FLookupCursor write SetLookupCursor;
     /// <summary>저장할 값이 들어 있는 필드명(대소문자 무시).</summary>
@@ -912,7 +912,7 @@ type
     ///   그 배치의 병합은 행 안의 격자에서만 일어난다.</para>
     ///   <para>수동 <c>MergeCells</c> 와 함께 쓸 수 있다. 같은 칸에 둘이 겹치면 수동이 이긴다.</para>
     /// </remarks>
-    property AutoMerge: TSCGridAutoMerge read FAutoMerge write SetAutoMerge default amNone;
+    property AutoMerge: TGridAutoMerge read FAutoMerge write SetAutoMerge default amNone;
 
     /// <summary>
     ///   <c>ekCheckBox</c> 셀을 언제 눌러 바꿀 수 있는지. 기본 <c>cmEdit</c>.
@@ -923,7 +923,7 @@ type
     ///   <para>주의: <c>cmAlways</c> 는 <c>goReadOnly</c> 와 컬럼 <c>ReadOnly</c> 를 모두 넘어섭니다.
     ///   그 자체가 이 값의 목적입니다.</para>
     /// </remarks>
-    property CheckMode: TSCGridCheckMode read FCheckMode write FCheckMode default cmEdit;
+    property CheckMode: TGridCheckMode read FCheckMode write FCheckMode default cmEdit;
     /// <summary>
     ///   True 면 이 열에서 <b>한 행만</b> 켜진다(라디오). 한 행을 켜면 켜져 있던 다른 행은 꺼진다.
     /// </summary>
@@ -931,7 +931,7 @@ type
     ///   「대표 연락처」·「기본 주소」처럼 여럿 중 하나를 고르는 열에 쓴다. 글리프도 원형으로 그린다.
     ///   <para>주의: 켜진 행을 다시 눌러도 꺼지지 않는다 — 라디오와 같다. 비우려면 Delete 로 값을 지운다.</para>
     ///   <para>주의: 머리글 전체 선택(<c>ShowHeaderCheckBox</c>)은 무시한다 — 전부 켜는 것이 뜻이 없다.</para>
-    ///   <para>다른 행을 끄는 것도 <see cref="TSCCustomGrid.OnEditCommitted"/> 로 행마다 알리고
+    ///   <para>다른 행을 끄는 것도 <see cref="TCustomGrid.OnEditCommitted"/> 로 행마다 알리고
     ///   실행취소 한 번에 함께 되돌아간다.</para>
     /// </remarks>
     property CheckExclusive: Boolean read FCheckExclusive write FCheckExclusive default False;
@@ -945,7 +945,7 @@ type
     ///   <para>주의: 기본이 <c>gtaAuto</c> 라 오른쪽 맞춤 컬럼의 머리글은 오른쪽으로 간다.
     ///   늘 왼쪽에 두려면 <c>gtaLeft</c> 를 지정한다.</para>
     /// </remarks>
-    property TitleAlignment: TSCGridTitleAlign read FTitleAlignment write FTitleAlignment default gtaAuto;
+    property TitleAlignment: TGridTitleAlign read FTitleAlignment write FTitleAlignment default gtaAuto;
     /// <summary>
     ///   나머지 공간을 자동으로 차지합니다. True이면 Width는 최소 너비로 사용됩니다.
     /// </summary>
@@ -958,8 +958,8 @@ type
     /// <summary>
     ///   이 컬럼이 담는 값의 종류. 정렬 비교와 기본 정렬(맞춤)이 여기에 따릅니다.
     /// </summary>
-    property ColumnType: TSCColumnType read FColumnType write SetColumnType default ctText;
-    /// <summary>바인딩할 데이터셋 필드명(TSCDbGrid 전용). 비워두면 비바운드(계산) 컬럼.</summary>
+    property ColumnType: TColumnType read FColumnType write SetColumnType default ctText;
+    /// <summary>바인딩할 데이터셋 필드명(TDbGrid 전용). 비워두면 비바운드(계산) 컬럼.</summary>
     property DataField: string read FDataField write SetDataField;
     /// <summary>
     ///   표시 형식 (FormatFloat/FormatDateTime 패턴). 비어있으면 원본 텍스트 사용.
@@ -973,9 +973,9 @@ type
     ///   셀 편집기 종류. ekCheckBox는 클릭 시 즉시 토글됩니다.
     /// </summary>
     /// <remarks>주의: <see cref="EditorName"/> 이 비어 있지 않으면 <b>그쪽이 이깁니다.</b></remarks>
-    property EditorKind: TSCEditorKind read FEditorKind write FEditorKind default ekText;
+    property EditorKind: TEditorKind read FEditorKind write FEditorKind default ekText;
     /// <summary>
-    ///   <see cref="TSCGridEditors"/> 에 등록된 <b>사용자 정의 편집기</b>의 이름.
+    ///   <see cref="TGridEditors"/> 에 등록된 <b>사용자 정의 편집기</b>의 이름.
     ///   비어 있으면(기본) <see cref="EditorKind"/> 를 씁니다.
     /// </summary>
     /// <remarks>
@@ -999,7 +999,7 @@ type
     ///   Enter·F2·글자 입력으로 여는 편집은 이 값과 무관하게 언제나 된다 — 이 값은
     ///   <b>마우스로 몇 번 눌러야 열리는가</b>만 정한다.
     /// </remarks>
-    property EditTrigger: TSCGridEditTrigger read FEditTrigger write FEditTrigger default etDefault;
+    property EditTrigger: TGridEditTrigger read FEditTrigger write FEditTrigger default etDefault;
     /// <summary>
     ///   찾기(Ctrl+F)가 이 컬럼을 뒤질지(기본 True). 코드·내부 키처럼 사용자가 검색할 일이
     ///   없는 열은 끄면 엉뚱한 일치가 줄어든다.
@@ -1035,7 +1035,7 @@ type
     ///   푸터에 표시할 집계(기본 <c>ffNone</c> = 집계 없음).
     ///   <c>ShowFooter</c> 가 켜져 있어야 보입니다.
     /// </summary>
-    property FooterFunction: TSCFooterFunction read FFooterFunction write SetFooterFunction default ffNone;
+    property FooterFunction: TFooterFunction read FFooterFunction write SetFooterFunction default ffNone;
     /// <summary>
     ///   헤더 셀에 좌상단→우하단 대각선을 그린다(비활성/플레이스홀더 표시 등).
     ///   (기본: False)
@@ -1081,7 +1081,7 @@ type
     /// <remarks>
     ///   <para>주의: <c>chmWhenTruncated</c> 는 <b>그린 그대로</b>를 기준으로 판단한다 —
     ///   들여쓰기·체크박스·아이콘·패딩·둘째 줄 글꼴을 모두 뺀 <b>실제 가용 폭</b>과 견준다
-    ///   (<see cref="TSCCustomGrid.CellTextAvailWidth"/>). 헤더 툴팁이 이미 같은 규칙이다.</para>
+    ///   (<see cref="TCustomGrid.CellTextAvailWidth"/>). 헤더 툴팁이 이미 같은 규칙이다.</para>
     ///   <para>주의: <b>앱이 바깥에서 이 판단을 대신할 수 없다</b> — 트리의 들여쓰기 폭도,
     ///   둘째 줄의 글꼴 계산도 컨트롤 안에만 있다. 앱이 어림하면 경계에서 어긋나
     ///   필요한 자리에 안 뜨거나 멀쩡한 자리에 뜬다.</para>
@@ -1089,7 +1089,7 @@ type
     ///   (한글은 들어가는데 영문만 잘리는 경우가 흔하다).</para>
     ///   <para><see cref="ShowCellHint"/> 는 <c>chmAlways</c> 와 같은 뜻으로 계속 동작한다.</para>
     /// </remarks>
-    property CellHintMode: TSCCellHintMode read FCellHintMode write FCellHintMode default chmNone;
+    property CellHintMode: TCellHintMode read FCellHintMode write FCellHintMode default chmNone;
     /// <summary>
     ///   ekCheckBox 컬럼의 헤더에 마스터 체크박스를 표시한다(전체 선택/취소).
     ///   헤더 클릭 시 모든 행의 체크 상태를 일괄 토글하며, 체크박스는 전체/일부/
@@ -1137,7 +1137,7 @@ type
     /// <param name="ACellRect">편집기가 덮을 셀 영역(컨트롤 좌표).</param>
     /// <param name="AContext">편집 대상의 타입·서식·목록 정보.</param>
     /// <param name="AText">초기 표시 텍스트.</param>
-    procedure Activate(const ACellRect: TRect; const AContext: TSCInplaceEditContext;
+    procedure Activate(const ACellRect: TRect; const AContext: TInplaceEditContext;
       const AText: string);
     /// <summary>편집 진입 직후 후처리(콤보 자동 드롭다운 등). 없으면 no-op.</summary>
     procedure PostActivate;
@@ -1147,7 +1147,7 @@ type
     procedure Deactivate;
     /// <summary>이 편집기가 지금 자체 팝업(드롭다운·달력)을 띄우고 있는가.</summary>
     /// <remarks>
-    ///   주의: <c>TSCPopupControl.ShowAt</c> 은 <c>SetForegroundWindow</c> 로 포커스를 팝업 안으로
+    ///   주의: <c>TPopupControl.ShowAt</c> 은 <c>SetForegroundWindow</c> 로 포커스를 팝업 안으로
     ///   옮긴다. 그러면 편집기가 포커스를 잃어 그리드의 <c>EditorExit</c> 가 편집을 닫아
     ///   버린다 — <b>목록을 고를 새도 없이 사라진다.</b> Enter/Esc 도 마찬가지로 그리드가
     ///   먼저 가로채면 목록 선택이 되지 않는다.
@@ -1164,7 +1164,7 @@ type
   /// </summary>
   /// <remarks>
   ///   주의: 기본 편집기 10종은 그리드가 자기 <c>OnExit</c>/<c>OnKeyDown</c> 에 직접 배선하므로
-  ///   이것이 필요 없다. 그러나 <see cref="TSCGridEditors"/> 로 <b>등록된</b> 편집기는 그리드가
+  ///   이것이 필요 없다. 그러나 <see cref="TGridEditors"/> 로 <b>등록된</b> 편집기는 그리드가
   ///   컨트롤 타입을 모르므로 그 배선을 할 수 없다 — <b>편집기 쪽이 이 통로로 알려야 한다.</b>
   ///   알리지 않으면 Enter·Esc·포커스 이탈에서 편집이 닫히지 않는다(다른 셀을 누르는 등
   ///   그리드 자신의 이벤트로는 닫힌다).
@@ -1204,13 +1204,13 @@ type
   ///   컨트롤은 <c>Visible := False</c> 로 만들고 <see cref="ISCGridInplaceEditor.Activate"/>
   ///   에서 보이게 한다.
   /// </remarks>
-  TSCGridEditorFactory = reference to function(AOwner: TWinControl): ISCGridInplaceEditor;
+  TGridEditorFactory = reference to function(AOwner: TWinControl): ISCGridInplaceEditor;
 
   /// <summary>
-  ///   셀 편집기 등록소 — <see cref="TSCGridColumn.EditorName"/> 이 여기서 편집기를 찾는다.
+  ///   셀 편집기 등록소 — <see cref="TGridColumn.EditorName"/> 이 여기서 편집기를 찾는다.
   /// </summary>
   /// <remarks>
-  ///   주의: <see cref="TSCEditorKind"/> 는 <b>닫힌 열거형</b>이라 새 편집기를 넣으려면 그리드
+  ///   주의: <see cref="TEditorKind"/> 는 <b>닫힌 열거형</b>이라 새 편집기를 넣으려면 그리드
   ///   엔진을 손대야 한다. 이 등록소는 그 제약을 없앤다 — 앱이나 별도 유닛이
   ///   <c>Register</c> 로 얹으면 그리드는 이름으로만 찾는다(엔진은 어떤 편집기가 있는지 모른다).
   ///   <para>주의: <b>기존 <c>EditorKind</c> 는 그대로 동작한다.</b> 컬럼에 <c>EditorName</c> 이
@@ -1218,7 +1218,7 @@ type
   ///   <para>이름은 <b>대소문자를 가리지 않는다.</b></para>
   ///   <example>
   ///   <code>
-  ///   TSCGridEditors.Register('color',
+  ///   TGridEditors.Register('color',
   ///     function(AOwner: TWinControl): ISCGridInplaceEditor
   ///     begin
   ///       Result := TMyColorCellEditor.Create(AOwner);
@@ -1228,16 +1228,16 @@ type
   ///   </code>
   ///   </example>
   /// </remarks>
-  TSCGridEditors = class
+  TGridEditors = class
   strict private
-    class var FItems: TDictionary<string, TSCGridEditorFactory>;
+    class var FItems: TDictionary<string, TGridEditorFactory>;
     class constructor Create;
     class destructor Destroy;
   public
     /// <summary>편집기를 이름으로 등록한다. 같은 이름이 이미 있으면 <b>덮어쓴다</b>.</summary>
     /// <param name="AName">컬럼의 <c>EditorName</c> 에 적을 이름. 빈 문자열이면 무시된다.</param>
     /// <param name="AFactory">편집기 팩토리. nil 이면 무시된다.</param>
-    class procedure Register(const AName: string; const AFactory: TSCGridEditorFactory); static;
+    class procedure Register(const AName: string; const AFactory: TGridEditorFactory); static;
     /// <summary>등록을 해제한다. 없는 이름이면 아무 일도 하지 않는다.</summary>
     /// <remarks>주의: 이미 만들어져 그리드가 들고 있는 인스턴스는 회수되지 않는다 —
     ///   해제는 보통 <c>finalization</c> 에서만 쓴다.</remarks>
@@ -1246,18 +1246,18 @@ type
     /// <param name="AName">찾을 이름(대소문자 무시).</param>
     /// <param name="AFactory">찾은 팩토리.</param>
     /// <returns>있으면 True.</returns>
-    class function  Find(const AName: string; out AFactory: TSCGridEditorFactory): Boolean; static;
+    class function  Find(const AName: string; out AFactory: TGridEditorFactory): Boolean; static;
     /// <summary>등록된 이름을 모두 돌려준다(디자이너 드롭다운·진단용).</summary>
     class function  Names: TArray<string>; static;
   end;
 
   /// <summary>
-  ///   <see cref="TSCGridColumn"/> 의 컬렉션. 폼 디자이너에서 컬럼을 만들고 편집합니다.
+  ///   <see cref="TGridColumn"/> 의 컬렉션. 폼 디자이너에서 컬럼을 만들고 편집합니다.
   /// </summary>
-  TSCGridColumns = class(TSCOwnedCollection)
+  TGridColumns = class(TSCOwnedCollection)
   private
-    function GetItem(AIndex: Integer): TSCGridColumn;
-    procedure SetItem(AIndex: Integer; AValue: TSCGridColumn);
+    function GetItem(AIndex: Integer): TGridColumn;
+    procedure SetItem(AIndex: Integer; AValue: TGridColumn);
   protected
     procedure Update(AItem: TCollectionItem); override;
     /// <summary>
@@ -1270,25 +1270,25 @@ type
     /// </remarks>
     procedure Notify(AItem: TCollectionItem; AAction: TCollectionNotification); override;
   public
-    constructor Create(AOwner: TSCCustomGrid);
+    constructor Create(AOwner: TCustomGrid);
 
     /// <summary>빈 컬럼을 추가합니다.</summary>
     /// <returns>추가된 컬럼.</returns>
-    function Add: TSCGridColumn;
+    function Add: TGridColumn;
     /// <summary>제목·너비를 지정해 컬럼을 추가합니다.</summary>
     /// <param name="ATitle">머리글 텍스트.</param>
     /// <param name="AWidth">컬럼 너비(96DPI 논리 px, 기본 100).</param>
     /// <returns>추가된 컬럼.</returns>
-    function AddColumn(const ATitle: string; AWidth: Integer = 100): TSCGridColumn; overload;
+    function AddColumn(const ATitle: string; AWidth: Integer = 100): TGridColumn; overload;
     /// <summary>제목·값 종류·너비를 지정해 컬럼을 추가합니다.</summary>
     /// <param name="ATitle">머리글 텍스트.</param>
     /// <param name="AColumnType">값의 종류. 정렬 비교와 기본 정렬(맞춤)이 여기에 따릅니다.</param>
     /// <param name="AWidth">컬럼 너비(96DPI 논리 px, 기본 100).</param>
     /// <returns>추가된 컬럼.</returns>
-    function AddColumn(const ATitle: string; AColumnType: TSCColumnType; AWidth: Integer = 100): TSCGridColumn; overload;
+    function AddColumn(const ATitle: string; AColumnType: TColumnType; AWidth: Integer = 100): TGridColumn; overload;
 
     /// <summary>인덱스로 컬럼에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCGridColumn read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TGridColumn read GetItem write SetItem; default;
   end;
 
   /// <summary>
@@ -1304,7 +1304,7 @@ type
   /// <summary>
   ///   디스플레이 행 종류. 그룹 활성 시에만 사용합니다.
   /// </summary>
-  TSCDisplayRowKind = (
+  TDisplayRowKind = (
     drData,         // 일반 데이터 행
     drGroupHeader,  // 그룹 헤더 행
     drGroupFooter,  // 그룹 푸터(소계) 행 — 펼친 그룹의 끝에 요약 표시
@@ -1315,8 +1315,8 @@ type
   /// <summary>
   ///   그룹화 디스플레이 행 레코드. 그룹헤더 또는 데이터행을 표현합니다.
   /// </summary>
-  TSCDisplayRow = record
-    Kind: TSCDisplayRowKind;
+  TDisplayRow = record
+    Kind: TDisplayRowKind;
     DataRow: Integer;      // drData: 실제 데이터행 인덱스
     Level: Integer;        // drGroupHeader: 중첩 레벨(0..)
     GroupCol: Integer;     // drGroupHeader: 그룹 기준 컬럼
@@ -1331,7 +1331,7 @@ type
   end;
 
   /// <summary>사용자 지정 메뉴 항목이 나타날 자리.</summary>
-  TSCGridMenuLocation = (
+  TGridMenuLocation = (
     /// <summary>컬럼 머리글에서 우클릭했을 때.</summary>
     gmlHeader,
     /// <summary>데이터 영역에서 우클릭했을 때.</summary>
@@ -1340,24 +1340,24 @@ type
     gmlFooter
   );
 
-  /// <summary><see cref="TSCGridMenuLocation"/> 의 집합.</summary>
-  TSCGridMenuLocations = set of TSCGridMenuLocation;
+  /// <summary><see cref="TGridMenuLocation"/> 의 집합.</summary>
+  TGridMenuLocations = set of TGridMenuLocation;
 
   /// <summary>
   ///   사용자 지정 메뉴 항목 클릭 이벤트. ACol/ARow 는 클릭 시점의 컨텍스트(없으면 -1).
   /// </summary>
-  TSCGridMenuClickEvent = procedure(Sender: TObject; ACol, ARow: Integer) of object;
+  TGridMenuClickEvent = procedure(Sender: TObject; ACol, ARow: Integer) of object;
 
   /// <summary>
   ///   그리드 컨텍스트 메뉴에 추가할 사용자 지정 항목. Locations 로 표시 위치를 지정합니다.
   /// </summary>
-  TSCGridMenuItem = class(TCollectionItem)
+  TGridMenuItem = class(TCollectionItem)
   private
     FCaption: string;
     FEnabled: Boolean;
-    FLocations: TSCGridMenuLocations;
+    FLocations: TGridMenuLocations;
     FTag: Integer;
-    FOnClick: TSCGridMenuClickEvent;
+    FOnClick: TGridMenuClickEvent;
   protected
     function GetDisplayName: string; override;
   public
@@ -1369,41 +1369,41 @@ type
     /// <summary>False 면 회색으로 그려지고 고를 수 없습니다.</summary>
     property Enabled: Boolean read FEnabled write FEnabled default True;
     /// <summary>이 항목이 나타날 메뉴 위치 집합(헤더/본문/푸터). 기본: [gmlBody].</summary>
-    property Locations: TSCGridMenuLocations read FLocations write FLocations default [gmlBody];
+    property Locations: TGridMenuLocations read FLocations write FLocations default [gmlBody];
     /// <summary>호출측이 자유롭게 쓰는 사용자 데이터. 컴포넌트는 해석하지 않습니다.</summary>
     property Tag: Integer read FTag write FTag default 0;
     /// <summary>
     ///   항목을 눌렀을 때 발생합니다. 우클릭한 자리의 컬럼·행 번호가 인자로 넘어옵니다
     ///   (자리를 특정할 수 없으면 -1).
     /// </summary>
-    property OnClick: TSCGridMenuClickEvent read FOnClick write FOnClick;
+    property OnClick: TGridMenuClickEvent read FOnClick write FOnClick;
   end;
 
   /// <summary>
-  ///   <see cref="TSCGridMenuItem"/> 의 컬렉션. 그리드 기본 컨텍스트 메뉴에 <b>덧붙일</b>
+  ///   <see cref="TGridMenuItem"/> 의 컬렉션. 그리드 기본 컨텍스트 메뉴에 <b>덧붙일</b>
   ///   항목을 담습니다.
   /// </summary>
-  TSCGridMenuItems = class(TSCOwnedCollection)
+  TGridMenuItems = class(TSCOwnedCollection)
   private
-    function GetItem(AIndex: Integer): TSCGridMenuItem;
-    procedure SetItem(AIndex: Integer; AValue: TSCGridMenuItem);
+    function GetItem(AIndex: Integer): TGridMenuItem;
+    procedure SetItem(AIndex: Integer; AValue: TGridMenuItem);
   public
     /// <summary>빈 메뉴 항목을 추가합니다.</summary>
     /// <returns>추가된 메뉴 항목.</returns>
-    function Add: TSCGridMenuItem; overload;
+    function Add: TGridMenuItem; overload;
     /// <summary>캡션·클릭 핸들러를 지정해 메뉴 항목을 추가합니다(코드 조립용).</summary>
     /// <param name="ACaption">메뉴 텍스트.</param>
     /// <param name="AOnClick">클릭 핸들러.</param>
     /// <param name="ALocations">이 항목이 나타날 위치(기본 본문).</param>
     /// <returns>추가된 메뉴 항목.</returns>
-    function Add(const ACaption: string; AOnClick: TSCGridMenuClickEvent = nil;
-      ALocations: TSCGridMenuLocations = [gmlBody]): TSCGridMenuItem; overload;
+    function Add(const ACaption: string; AOnClick: TGridMenuClickEvent = nil;
+      ALocations: TGridMenuLocations = [gmlBody]): TGridMenuItem; overload;
     /// <summary>인덱스로 메뉴 항목에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCGridMenuItem read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TGridMenuItem read GetItem write SetItem; default;
   end;
 
   /// <summary>셀이 어느 영역에 속하는지 — 렌더 패스를 가르는 값.</summary>
-  TSCGridFixedKind = (
+  TGridFixedKind = (
     /// <summary>가로 스크롤되는 가운데 영역.</summary>
     gfkNone,
     /// <summary>좌측 고정(<c>FixedCols</c>).</summary>
@@ -1423,7 +1423,7 @@ type
   ///   <para><c>X</c> 는 <b>그 패스의 기준점부터</b>의 오프셋이다(스크롤 미반영). 렌더가
   ///   패스별 기준점만 더하면 되므로 스크롤할 때 목록을 다시 만들 필요가 없다.</para>
   /// </remarks>
-  TSCGridCellSlot = record
+  TGridCellSlot = record
     /// <summary>컬럼 인덱스.</summary>
     Col: Integer;
     /// <summary>행 안에서 몇 번째 줄인지. 평면 그리드는 항상 0.</summary>
@@ -1433,7 +1433,7 @@ type
     /// <summary>패스 기준점부터의 좌측 오프셋.</summary>
     X: Integer;
     Width: Integer;
-    Fixed: TSCGridFixedKind;
+    Fixed: TGridFixedKind;
   end;
 
   /// <summary>
@@ -1444,7 +1444,7 @@ type
   ///   좌측 고정 · 우측 고정). 복제 시절에는 한쪽만 고쳐지는 일이 실제로 있었다 —
   ///   삭제 행 취소선이 고정 컬럼에만 그려지지 않았다.
   /// </remarks>
-  TSCRowPaintCtx = record
+  TRowPaintCtx = record
     /// <summary>화면 행 번호(그룹 모드에서는 표시 행).</summary>
     Row: Integer;
     /// <summary>데이터 행 번호(<c>MapRow</c> 결과).</summary>
@@ -1480,10 +1480,10 @@ type
   ///   나옵니다.</para>
   ///   <para>대량으로 채울 때는 <see cref="BeginUpdate"/>/<see cref="EndUpdate"/> 로 감싸십시오.</para>
   /// </remarks>
-  TSCCustomGrid = class(TSCCustomControl, ISCPrintable, ISCGridEditorHost, ISCEditTarget, ISCUndoTarget, ISCExportTarget)
+  TCustomGrid = class(TSCCustomControl, ISCPrintable, ISCGridEditorHost, ISCEditTarget, ISCUndoTarget, ISCExportTarget)
   private
     { ISCPrintable — PreparePrint 가 계산해 두면 PrintPage 가 페이지마다 다시 쓴다. }
-    FPrintLayoutF: TSCGridPrintLayoutF;
+    FPrintLayoutF: TGridPrintLayoutF;
     FPrintTitle: string;
 
     FAlternateRowInterval: Integer;
@@ -1499,20 +1499,20 @@ type
     FLoadingTimer: UINT_PTR;
     FTabNavigatesOut: Boolean;
     FAutoFitPadding: Integer;
-    FChangeTracker: TSCChangeTracker;
+    FChangeTracker: TChangeTracker;
     FCol: Integer;
-    FColors: TSCGridColors;
+    FColors: TGridColors;
     { 마지막으로 테마·시트에서 계산한 값. 앱이 Colors 에 대입했을 때 '어느 멤버를
       일부러 바꿨는지' 를 이것과의 차이로 판별한다. }
-    FThemeColors: TSCGridColors;
-    FColorOverrides: TSCGridColors;
+    FThemeColors: TGridColors;
+    FColorOverrides: TGridColors;
     FHasColorOverride: array[0..SC_GRID_COLOR_COUNT - 1] of Boolean;
     FEditTracking: Boolean;
     FFixedCols: Integer;
     FFixedRows: Integer;
     FFixedColsRight: Integer;
-    FColumns: TSCGridColumns;
-    FDataMode: TSCGridDataMode;
+    FColumns: TGridColumns;
+    FDataMode: TGridDataMode;
     FDefaultColWidth: Integer;
     FDefaultRowHeight: Integer;
     FDragInsertPos: Integer;
@@ -1541,7 +1541,7 @@ type
     FEditRow: Integer;
     FEditDataRow: Integer;   { 편집 시작 시점의 데이터 행 — 편집 중 정렬/필터가 뷰 매핑을 바꿔도 원래 행에 커밋 }
     FEditSession: Cardinal;  { 편집을 시작할 때마다 오른다 — HideEditor 가 커밋 도중 새 편집이 시작됐는지 알아본다 }
-    FInplaceEditors: array[TSCEditorKind] of ISCGridInplaceEditor;
+    FInplaceEditors: array[TEditorKind] of ISCGridInplaceEditor;
     { 이름으로 등록된 사용자 편집기의 <b>이 그리드 전용</b> 인스턴스. 처음 쓰는 순간 팩토리로
       만들어 여기 캐시한다 — 셀마다 만들지 않는다. 키는 소문자(대소문자 무시). }
     FNamedEditors: TDictionary<string, ISCGridInplaceEditor>;
@@ -1549,7 +1549,7 @@ type
     FIncSearch: string;
     FIncSearchTick: Cardinal;
     FRowPreviewHeight: Integer;               // 미리보기 밴드 높이(96DPI 논리 px). 0=끔
-    FOnGetRowPreview: TSCGetRowPreviewEvent;  // 밴드에 넣을 글자를 앱이 공급
+    FOnGetRowPreview: TGetRowPreviewEvent;  // 밴드에 넣을 글자를 앱이 공급
     { 터치 팬(끌어서 스크롤) — 직전 접점 좌표와 세로 이동의 잔여 픽셀.
       주의: 그리드의 세로 스크롤 단위는 <b>행</b>이라 픽셀을 그대로 옮길 수 없다. 남는 픽셀을
       모아 두었다가 한 행 높이를 넘을 때 옮긴다 — 안 그러면 느린 끌기가 아예 먹지 않는다. }
@@ -1576,14 +1576,14 @@ type
     FCachedFixedRightWidth: Integer;
     FCachedFixedRightStart: Integer;
     /// <summary>컬럼 배치 슬롯 캐시. <c>FCellSlotsValid</c> 가 False 면 다시 만든다.</summary>
-    FCellSlots: TArray<TSCGridCellSlot>;
+    FCellSlots: TArray<TGridCellSlot>;
     FCellSlotsValid: Boolean;
     { 슬롯을 만든 때의 배율. 슬롯은 배율을 곱한 픽셀 폭을 담으므로, 배율이 달라지면 무효다. }
     FCellSlotsPPI: Integer;
-    FMerges: TList<TSCMergeRange>;
+    FMerges: TList<TMergeRange>;
     { 자동 병합 — 컬럼 AutoMerge 로 그릴 때마다 보이는 행에 대해 다시 셈한 범위(화면 행 좌표).
       읽는 쪽은 FMerges 와 이것을 합쳐 본다(MergeCount/MergeItem). }
-    FAutoMerges: TList<TSCMergeRange>;
+    FAutoMerges: TList<TMergeRange>;
     FIndicatorDragAnchor: Integer;
     FIndicatorDragging: Boolean;
     { 행 순서 드래그 — AllowRowMove 가 켜졌을 때만 인디케이터 드래그가 이동이 된다. }
@@ -1595,19 +1595,19 @@ type
     FHScrollDragStartLeft: Integer;
     FHideSelection: Boolean;
     FHintRow: Integer;
-    FHScrollBarStyle: TSCScrollBarStyle;
+    FHScrollBarStyle: TScrollBarStyle;
     FHScrollHover: Boolean;
     FMouseOver: Boolean;          // 그리드 위 마우스 호버(sbsOverlay 스크롤바 표시용)
-    FVScrollBarStyle: TSCScrollBarStyle;
+    FVScrollBarStyle: TScrollBarStyle;
     FVScrollHover: Boolean;
-    FBorderEdges: TSCBorderEdges;
-    FIndicator: TSCIndicator;
-    FNullStyle: TSCNullStyle;
-    FSelection: TSCGridSelection;
+    FBorderEdges: TBorderEdges;
+    FIndicator: TIndicator;
+    FNullStyle: TNullStyle;
+    FSelection: TGridSelection;
     FSelAnchorCol: Integer;
     FSelAnchorRow: Integer;
-    FOptions: TSCGridOptions;
-    FSelectionMode: TSCSelectionMode;
+    FOptions: TGridOptions;
+    FSelectionMode: TSelectionMode;
     FResizeColIndex: Integer;
     FResizeRowIndex: Integer;
     FResizeStartHeight: Integer;
@@ -1623,11 +1623,11 @@ type
     FScrollDragStartLeft: Integer;
     FScrollDragStartX: Integer;
     FScrollLeft: Integer;
-    FSelectedRows: TSCGridRowList;
+    FSelectedRows: TGridRowList;
     FShowFooter: Boolean;
     FShowHeader: Boolean;
     FShowingFilterPopup: Boolean;
-    FStyleRules: TSCGridStyleRules;
+    FStyleRules: TGridStyleRules;
     FRuleStatsCache: TDictionary<Integer, TRuleStats>;
     { 규칙 통계 캐시를 채울 때의 데이터 스탬프·행 수·규칙 버전 — 셋이 같으면 다시 쓴다(내부 모드). }
     FRuleStatsRows: Integer;
@@ -1651,15 +1651,15 @@ type
     FGroupEmitFooters: Boolean;
     { 내부 데이터·보기(필터·그룹)가 바뀔 때마다 오른다. DataChanged 참조. }
     FDataStamp: Cardinal;
-    FSortKeys: TList<TSCSortKey>;
+    FSortKeys: TList<TSortKey>;
     FSortMap: TList<Integer>;
     { 묶음 갱신(BeginUpdate) 안에서 정렬을 다시 걸어야 할 일이 생겼다 — EndUpdate 가 한 번 건다. }
     FSortPending: Boolean;
-    FMovingColumn: Boolean;   // MoveColumn 이 컬렉션의 순서를 바꾸는 중(TSCGridColumn.SetIndex 참조)
+    FMovingColumn: Boolean;   // MoveColumn 이 컬렉션의 순서를 바꾸는 중(TGridColumn.SetIndex 참조)
     FSelectionNotifyPending: Boolean;   // 묶음 중에 선택이 비워졌다 — EndUpdate 에서 한 번 알린다
     FFilteredMap: TList<Integer>;
-    FFilters: TObjectDictionary<Integer, TSCColumnFilter>;
-    FTheme: TSCGridTheme;
+    FFilters: TObjectDictionary<Integer, TColumnFilter>;
+    FTheme: TGridTheme;
     FTopRow: Integer;
     FUpdateCount: Integer;
     FVisibleRowCount: Integer;
@@ -1670,14 +1670,14 @@ type
 
     { 그룹화 — gdmInternal 전용. IsGrouped=False이면 진입 안 함. }
     FGroupColumns: TList<Integer>;
-    FDisplayRows: TList<TSCDisplayRow>;
+    FDisplayRows: TList<TDisplayRow>;
     FCollapsedGroups: TDictionary<string, Boolean>;
     { 그룹 요약 — 키=PathKey + #2 + 컬럼인덱스 → 서식화된 집계 문자열. BuildDisplayRows에서 채움 }
     FGroupAggCache: TDictionary<string, string>;
     FShowGroupSummaries: Boolean;
     FStickyGroupHeaders: Boolean;   // 스크롤 시 현재 그룹 헤더를 상단 고정
     FShowGroupMarkers: Boolean;     // 수직 스크롤바에 그룹 시작 위치 마커 표시
-    FGrouping: TSCGridGrouping;     // 위 그룹화 표시 플래그를 묶는 그룹 프로퍼티(위임)
+    FGrouping: TGridGrouping;     // 위 그룹화 표시 플래그를 묶는 그룹 프로퍼티(위임)
     FGroupMarkerHint: TSCHintWindow;   // 스크롤바 그룹 마커 툴팁(테마 힌트)
     { 잘린 글자 툴팁 — <b>셀 자리</b>에 띄운다(커서를 따라가지 않는다). }
     FCellHint: TSCHintWindow;
@@ -1686,7 +1686,7 @@ type
     FGroupMarkerHintText: string;      // 현재 표시 중인 마커 힌트(중복 표시 방지)
 
     { 컨텍스트(우클릭) 메뉴 }
-    FCustomMenuItems: TSCGridMenuItems;
+    FCustomMenuItems: TGridMenuItems;
     FDefaultPopupMenus: Boolean;
 
     { ekImage 비트맵 캐시 — 키=파일경로. 디바이스 로스 시 무효화 }
@@ -1705,16 +1705,16 @@ type
 
     { 필터 행 — 헤더 바로 아래의 조건 입력 행. ShowFilterRow=True 일 때만 활성. }
     FShowFooterFunction: Boolean;
-    FExportOptions: TSCGridExportOptions;
+    FExportOptions: TGridExportOptions;
     FShowNewItemRow: Boolean;
     FShowFilterRow: Boolean;
     FFilterExprs: TDictionary<Integer, string>;   // 컬럼 → 조건식
     FFilterEdit: TObject;                         // TSCEdit — 클릭한 컬럼 위로 옮겨 다닌다
     FFilterEditCol: Integer;
-    FFilterTree: TSCFilterNode;                   // 필터 빌더 조건 트리(루트는 항상 그룹)
+    FFilterTree: TFilterNode;                   // 필터 빌더 조건 트리(루트는 항상 그룹)
     FFilterEvalRow: Integer;                      // 트리 평가 콜백이 지금 보는 행(클로저 재사용용)
-    FFilterEvalValueProc: TSCFilterValueProc;     // 행 루프마다 새로 만들지 않는다 — 최초 1회만 생성
-    FFilterEvalKindProc: TSCFilterColumnKindProc;
+    FFilterEvalValueProc: TFilterValueProc;     // 행 루프마다 새로 만들지 않는다 — 최초 1회만 생성
+    FFilterEvalKindProc: TFilterColumnKindProc;
     FShowFilterPanel: Boolean;
     FFilterPanelClearRect: TRect;
 
@@ -1728,8 +1728,8 @@ type
     FFindHighlightColor: TColor;    // 일치 글자색
 
     { 마우스 드래그 셀 선택 }
-    FDetailColumns: TSCGridColumns;
-    FDetailSlots: TArray<TSCGridCellSlot>;
+    FDetailColumns: TGridColumns;
+    FDetailSlots: TArray<TGridCellSlot>;
     FDetailSlotsValid: Boolean;
     FDetailIndent: Integer;
     FDetailRowHeight: Integer;
@@ -1741,7 +1741,7 @@ type
     /// Ctrl 드래그 — 기존 선택을 지우지 않고 더한다.
     FCellDragAdditive: Boolean;
     /// 더하기 드래그에서 직전에 더한 범위. 다음 갱신 때 이것만 빼고 새로 더한다.
-    FCellDragLastRange: TSCGridRange;
+    FCellDragLastRange: TGridRange;
     FAutoEditPending: Boolean;
     FAutoScrollTimer: UINT_PTR;
     FLastToggleTick: UInt64;
@@ -1753,51 +1753,51 @@ type
     /// 드래그를 시작할 때 누르고 있던 보조키 — OnFillRange 로 넘긴다.
     FFillShift: TShiftState;
     /// 드래그를 시작한 원본 범위.
-    FFillSource: TSCGridRange;
+    FFillSource: TGridRange;
     /// 지금 마우스 위치가 가리키는 대상 범위. 원본을 포함한다.
-    FFillTarget: TSCGridRange;
+    FFillTarget: TGridRange;
 
-    FOnCanCheck: TSCCanCheckEvent;
-    FOnCanEdit: TSCCanEditEvent;
-    FOnCellButtonClick: TSCCellButtonEvent;
-    FOnCellClick: TSCCellClickEvent;
-    FOnEdit: TSCEditEvent;
-    FOnEditCommitted: TSCEditCommittedEvent;
-    FOnValidateEdit: TSCValidateEditEvent;
-    FOnFillRange: TSCGridFillRangeEvent;
-    FOnGetDetailCount: TSCGridDetailCountEvent;
-    FOnGetDetailText: TSCGridDetailTextEvent;
-    FOnGetLookupValues: TSCGridLookupEvent;
+    FOnCanCheck: TCanCheckEvent;
+    FOnCanEdit: TCanEditEvent;
+    FOnCellButtonClick: TCellButtonEvent;
+    FOnCellClick: TCellClickEvent;
+    FOnEdit: TEditEvent;
+    FOnEditCommitted: TEditCommittedEvent;
+    FOnValidateEdit: TValidateEditEvent;
+    FOnFillRange: TGridFillRangeEvent;
+    FOnGetDetailCount: TGridDetailCountEvent;
+    FOnGetDetailText: TGridDetailTextEvent;
+    FOnGetLookupValues: TGridLookupEvent;
 
     { 실행취소 }
-    FUndo: TSCGridUndoStack;
+    FUndo: TGridUndoStack;
     FUndoEnabled: Boolean;
     /// 열려 있는 묶음 깊이 — 0 이면 기록하지 않는다.
     FUndoBatchDepth: Integer;
     /// 지금 모으는 중인 묶음.
-    FUndoBatch: TList<TSCGridCellEdit>;
+    FUndoBatch: TList<TGridCellEdit>;
     /// 묶음 안에서 일어난 행 조작(과 그 앞까지의 셀 변경) — 닫을 때 한 걸음으로 쌓는다.
-    FUndoBatchSteps: TList<TSCGridUndoEntry>;
+    FUndoBatchSteps: TList<TGridUndoEntry>;
     /// 되돌리는 중 — 이때의 쓰기는 다시 기록하지 않는다.
     FUndoApplying: Boolean;
-    FOnGetRowHeight: TSCGetRowHeightEvent;
-    FOnDrawCell: TSCDrawCellEvent;
-    FOnDrawIndicator: TSCDrawIndicatorEvent;
+    FOnGetRowHeight: TGetRowHeightEvent;
+    FOnDrawCell: TDrawCellEvent;
+    FOnDrawIndicator: TDrawIndicatorEvent;
     FHasCellStyles: Boolean;
-    FHeaderStyle: TSCGridHeaderStyle;
-    FOnGetCellHint: TSCGetCellTextEvent;
-    FOnGetCellStyle: TSCGetCellStyleEvent;
-    FOnGetCellText: TSCGetCellTextEvent;
-    FOnHeaderClick: TSCHeaderClickEvent;
-    FOnHeaderRightClick: TSCHeaderRightClickEvent;
+    FHeaderStyle: TGridHeaderStyle;
+    FOnGetCellHint: TGetCellTextEvent;
+    FOnGetCellStyle: TGetCellStyleEvent;
+    FOnGetCellText: TGetCellTextEvent;
+    FOnHeaderClick: THeaderClickEvent;
+    FOnHeaderRightClick: THeaderRightClickEvent;
     FOnSelectionChanged: TNotifyEvent;
-    FOnSetCellText: TSCSetCellTextEvent;
+    FOnSetCellText: TSetCellTextEvent;
     FFilterValueLimit: Integer;
-    FOnGetFilterValues: TSCGridFilterValuesEvent;
-    FOnPasteOverflow: TSCGridPasteOverflowEvent;
-    FOnRowMoveRequest: TSCGridRowMoveRequestEvent;
-    FOnSortRows: TSCGridSortRowsEvent;
-    FOnSortCompare: TSCSortCompareEvent;
+    FOnGetFilterValues: TGridFilterValuesEvent;
+    FOnPasteOverflow: TGridPasteOverflowEvent;
+    FOnRowMoveRequest: TGridRowMoveRequestEvent;
+    FOnSortRows: TGridSortRowsEvent;
+    FOnSortCompare: TSortCompareEvent;
     FOnFilterChanged: TNotifyEvent;
     FOnScrollEnd: TNotifyEvent;
     FScrollEndFiring: Boolean;
@@ -1830,7 +1830,7 @@ type
     procedure EmitGroupDisplayRows;
     function  GroupBuildSignature: string;
     function  IsGroupRow(AVisualRow: Integer): Boolean;
-    function  GroupRowAt(AVisualRow: Integer): TSCDisplayRow;
+    function  GroupRowAt(AVisualRow: Integer): TDisplayRow;
     procedure ToggleGroupCollapse(const APathKey: string);
     procedure PaintGroupHeaderRow(ARow, AY: Integer);
     procedure PaintGroupFooterRow(ARow, AY: Integer);
@@ -1904,7 +1904,7 @@ type
     /// <param name="ACol">대상 컬럼.</param>
     /// <param name="AShift">누른 보조키. Shift=앵커 컬럼부터 범위, Ctrl=선택에 추가.</param>
     procedure SelectColumnRange(ACol: Integer; AShift: TShiftState);
-    function FindMerge(ACol, ARow: Integer; out AMerge: TSCMergeRange): Boolean;
+    function FindMerge(ACol, ARow: Integer; out AMerge: TMergeRange): Boolean;
     /// <summary>셀 하나가 선택 상태인지 — 셀 선택 모드에서의 판정.</summary>
     /// <remarks>
     ///   주의: 셀 렌더와 머지 셀 렌더가 <b>같은 규칙</b>을 써야 한다. 규칙이 두 곳에 있으면
@@ -1925,8 +1925,8 @@ type
     function IsRangeActiveCell(ACol, ARow: Integer): Boolean;
     /// <summary>머지가 가로로 덮는 폭(앵커 줄의 컬럼 폭 합).</summary>
     /// <param name="AMerge">대상 머지.</param>
-    function MergeSpanWidth(const AMerge: TSCMergeRange): Integer;
-    function MergedCellRect(const AMerge: TSCMergeRange): TRect;
+    function MergeSpanWidth(const AMerge: TMergeRange): Integer;
+    function MergedCellRect(const AMerge: TMergeRange): TRect;
     procedure PaintMergedCells;
     /// <summary>고정 영역과 스크롤 영역 사이 경계선을 긋는다.</summary>
     /// <remarks>
@@ -1967,7 +1967,7 @@ type
     /// <param name="AX">컨트롤 좌표 X.</param>
     /// <param name="AY">컨트롤 좌표 Y.</param>
     /// <returns>원본을 포함한 대상 범위.</returns>
-    function FillTargetAt(AX, AY: Integer): TSCGridRange;
+    function FillTargetAt(AX, AY: Integer): TGridRange;
     /// <summary>채우기 핸들과 드래그 중인 대상 범위 윤곽을 그린다.</summary>
     procedure PaintFillHandle;
     /// <summary>진행 중인 드래그의 대상을 마지막 마우스 위치로 다시 계산한다.</summary>
@@ -1981,7 +1981,7 @@ type
     /// <param name="ASource">드래그를 시작한 범위.</param>
     /// <param name="ATarget">채울 범위. <c>ASource</c> 를 포함한다.</param>
     /// <param name="AShift">드래그를 시작할 때 누르고 있던 보조키.</param>
-    procedure DoFillRange(const ASource, ATarget: TSCGridRange; AShift: TShiftState); virtual;
+    procedure DoFillRange(const ASource, ATarget: TGridRange; AShift: TShiftState); virtual;
     /// <summary>실행취소 묶음에 셀 변경 하나를 담는다. 묶음이 열려 있을 때만 기록한다.</summary>
     /// <param name="ACol">컬럼.</param>
     /// <param name="ARow">데이터 행.</param>
@@ -1992,8 +1992,8 @@ type
     /// <summary>묶음 하나를 셀에 되쓴다.</summary>
     /// <param name="ABatch">적용할 묶음.</param>
     /// <param name="AUseOld">True 면 <c>OldValue</c>(되돌리기), False 면 <c>NewValue</c>(다시하기).</param>
-    procedure ApplyUndoBatch(const ABatch: TSCGridUndoBatch; AUseOld: Boolean);
-    procedure ApplyUndoEntry(const AEntry: TSCGridUndoEntry; AUndoing: Boolean);
+    procedure ApplyUndoBatch(const ABatch: TGridUndoBatch; AUseOld: Boolean);
+    procedure ApplyUndoEntry(const AEntry: TGridUndoEntry; AUndoing: Boolean);
     /// <summary>되돌리기·다시하기가 셀 하나를 되쓴다. 변경 추적 중이면 추적기도 맞춘다.</summary>
     /// <param name="ACol">컬럼.</param>
     /// <param name="ARow">데이터 행.</param>
@@ -2011,12 +2011,12 @@ type
     procedure FlushUndoCells;
     /// <summary>조작 하나를 쌓는다. 묶음이 열려 있으면 닫을 때까지 모아 둔다.</summary>
     /// <param name="AEntry">쌓을 조작.</param>
-    procedure PushUndoEntry(const AEntry: TSCGridUndoEntry);
-    function  SnapshotRow(ADataRow: Integer): TSCGridRowSnapshot;
-    procedure RestoreRow(const ASnapshot: TSCGridRowSnapshot);
+    procedure PushUndoEntry(const AEntry: TGridUndoEntry);
+    function  SnapshotRow(ADataRow: Integer): TGridRowSnapshot;
+    procedure RestoreRow(const ASnapshot: TGridRowSnapshot);
     /// <summary>지운 행 여럿을 한 번에 되살립니다 — 배열 순서대로 <see cref="RestoreRow"/> 를 부른 것과 같습니다.</summary>
-    procedure RestoreRows(const ASnapshots: TArray<TSCGridRowSnapshot>);
-    procedure RecordRowsDeleted(const ARows: TArray<TSCGridRowSnapshot>);
+    procedure RestoreRows(const ASnapshots: TArray<TGridRowSnapshot>);
+    procedure RecordRowsDeleted(const ARows: TArray<TGridRowSnapshot>);
     procedure RecordRowInserted(ADataRow: Integer);
     procedure RecordRowMoved(AFrom, ATo: Integer);
     /// <summary>선택 범위마다 바깥 테두리를 그린다. 엑셀처럼 선택 덩어리를 한눈에 보이게 한다.</summary>
@@ -2035,7 +2035,7 @@ type
     /// </remarks>
     function  FrameInset: Integer;
     procedure PaintSelectionBorder;
-    procedure SetNullStyle(AValue: TSCNullStyle);
+    procedure SetNullStyle(AValue: TNullStyle);
     function ColAtX(AX: Integer): Integer;
     /// <summary>
     ///   좌표에 있는 컬럼 — <b>행 안의 줄까지</b> 본다.
@@ -2086,7 +2086,7 @@ type
     function NearestColInLine(ACol, ATargetLine: Integer): Integer;
     function DataBottom: Integer;
     function DataRight: Integer;
-    /// <summary>수직 스크롤바 띠 폭(px). 공용 규격(TSCScrollBarRenderer)에서 가져오며 DPI 스케일된다.</summary>
+    /// <summary>수직 스크롤바 띠 폭(px). 공용 규격(TScrollBarRenderer)에서 가져오며 DPI 스케일된다.</summary>
     function VScrollW: Integer;
     function GetEffectiveHScrollHeight: Integer;
     procedure ApplyFilters;
@@ -2098,7 +2098,7 @@ type
     /// <summary>트리 평가에 쓰는 콜백 두 개를 최초 1회만 만든다(필드 캡처라 행마다 만들 이유가 없다).</summary>
     procedure EnsureFilterEvalProcs;
     /// <summary>필터가 이 컬럼을 어떤 값으로 견줄지 — 컬럼 타입을 모델의 종류로 옮긴다.</summary>
-    function  FilterColumnKind(ACol: Integer): TSCFilterColumnKind;
+    function  FilterColumnKind(ACol: Integer): TFilterColumnKind;
     /// <summary>필터 요약에 쓸 컬럼 이름. 범위를 벗어나면 빈 문자열.</summary>
     function  FilterColumnName(ACol: Integer): string;
     /// <summary>빌더 트리를 비운다 — 자식을 지우고 루트 결합 방식도 fgkAnd 로 되돌린다.</summary>
@@ -2128,10 +2128,10 @@ type
     procedure EditorKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure EditorKeyPress(Sender: TObject; var Key: Char);
     procedure MemoEditorKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    function  GetEffectiveEditorKind(ACol: Integer): TSCEditorKind;
+    function  GetEffectiveEditorKind(ACol: Integer): TEditorKind;
     /// <summary>
-    ///   이 컬럼에 쓸 편집기를 정한다 — <see cref="TSCGridColumn.EditorName"/> 이 등록소
-    ///   (<see cref="TSCGridEditors"/>)에서 찾아지면 그것을, 아니면
+    ///   이 컬럼에 쓸 편집기를 정한다 — <see cref="TGridColumn.EditorName"/> 이 등록소
+    ///   (<see cref="TGridEditors"/>)에서 찾아지면 그것을, 아니면
     ///   <see cref="GetEffectiveEditorKind"/> 의 기본 편집기를 돌려준다.
     /// </summary>
     /// <param name="ACol">컬럼 인덱스.</param>
@@ -2149,7 +2149,7 @@ type
     ///   셀 서식(<c>csfNumberFormat</c>)까지 보려면 데이터 행을 준다. <c>-1</c>(기본)이면
     ///   컬럼 서식만 본다 — 행을 모르는 자리(머리글 폭 재기 등)를 위한 것이다.
     /// </param>
-    function FormatDisplayValue(const AValue: string; AColumn: TSCGridColumn;
+    function FormatDisplayValue(const AValue: string; AColumn: TGridColumn;
       ADataRow: Integer = -1): string;
     procedure SetEditTracking(AValue: Boolean);
     procedure ToggleBoolean;
@@ -2171,15 +2171,15 @@ type
     function HeaderCheckState(ACol: Integer): Integer;
     function ComputeHeaderCheckState(ACol: Integer): Integer;
     procedure ToggleHeaderCheck(ACol: Integer);
-    function GetSelectedCell(AIndex: Integer): TSCCellCoord;
+    function GetSelectedCell(AIndex: Integer): TCellCoord;
     function GetSelectedCellCount: Integer;
-    function GetSelectedRange(AIndex: Integer): TSCGridRange;
+    function GetSelectedRange(AIndex: Integer): TGridRange;
     function GetSelectedRangeCount: Integer;
-    function GetSelectionBounds: TSCGridRange;
+    function GetSelectionBounds: TGridRange;
     function GetSelectedRow(AIndex: Integer): Integer;
     function GetSelectedRowCount: Integer;
     procedure HideEditor(AAccept: Boolean);
-    procedure InitThemeColors(ATheme: TSCGridTheme);
+    procedure InitThemeColors(ATheme: TGridTheme);
     procedure InvalidateHeaderBand;
     procedure InvalidateHScrollBand;
     procedure InvalidateVScrollBand;
@@ -2201,7 +2201,7 @@ type
     ///   True 면 행 배경색을 먼저 칠한다. 고정 영역은 스크롤된 셀이 밑으로 지나가므로
     ///   반드시 True 여야 한다.
     /// </param>
-    procedure PaintDataCell(const ACtx: TSCRowPaintCtx;
+    procedure PaintDataCell(const ACtx: TRowPaintCtx;
       ACol, AX, AWidth: Integer; AFillBg: Boolean);
     /// <summary>푸터 셀 하나(집계값)를 그린다. 세 패스가 공유한다.</summary>
     /// <param name="ACol">컬럼 인덱스.</param>
@@ -2216,7 +2216,7 @@ type
     procedure PaintHScrollBar;
     procedure PaintHeaderCol(AColIndex, AX, ATop, ABot, AW, ATextY: Integer);
     procedure PaintRow(ARow, AY: Integer);
-    procedure PaintSortIndicator(AX, AY: Integer; AOrder: TSCSortOrder);
+    procedure PaintSortIndicator(AX, AY: Integer; AOrder: TSortOrder);
     procedure PaintVScrollBar;
     function RowAtY(AY: Integer): Integer;
     function RowTop(ARow: Integer): Integer;
@@ -2225,17 +2225,17 @@ type
     procedure SetHeaderHeight(AValue: Integer);
     procedure SetCell(ACol, ARow: Integer; const AValue: string);
     procedure SetCol(AValue: Integer);
-    procedure SetColumns(AValue: TSCGridColumns);
-    procedure SetDataMode(AValue: TSCGridDataMode);
+    procedure SetColumns(AValue: TGridColumns);
+    procedure SetDataMode(AValue: TGridDataMode);
     procedure SetFixedCols(AValue: Integer);
     procedure SetFixedColsRight(AValue: Integer);
     procedure SetFixedRows(AValue: Integer);
-    procedure SetHeaderStyle(AValue: TSCGridHeaderStyle);
+    procedure SetHeaderStyle(AValue: TGridHeaderStyle);
     procedure SetDefaultRowHeight(AValue: Integer);
-    procedure SetBorderEdges(const AValue: TSCBorderEdges);
-    procedure SetOptions(AValue: TSCGridOptions);
-    procedure SetSelectionMode(AValue: TSCSelectionMode);
-    procedure SetDetailColumns(AValue: TSCGridColumns);
+    procedure SetBorderEdges(const AValue: TBorderEdges);
+    procedure SetOptions(AValue: TGridOptions);
+    procedure SetSelectionMode(AValue: TSelectionMode);
+    procedure SetDetailColumns(AValue: TGridColumns);
     function  IsColumnsStored: Boolean;
     function  IsCustomMenuItemsStored: Boolean;
     function  IsDetailColumnsStored: Boolean;
@@ -2243,15 +2243,15 @@ type
     procedure SetDetailIndent(AValue: Integer);
     procedure SetDetailRowHeight(AValue: Integer);
     procedure SetShowDetailHeader(AValue: Boolean);
-    procedure SetOnGetDetailCount(AValue: TSCGridDetailCountEvent);
-    procedure SetHScrollBarStyle(AValue: TSCScrollBarStyle);
-    procedure SetVScrollBarStyle(AValue: TSCScrollBarStyle);
+    procedure SetOnGetDetailCount(AValue: TGridDetailCountEvent);
+    procedure SetHScrollBarStyle(AValue: TScrollBarStyle);
+    procedure SetVScrollBarStyle(AValue: TScrollBarStyle);
     procedure SetShowFooter(AValue: Boolean);
     procedure SetShowHeader(AValue: Boolean);
     procedure SetRowCount(AValue: Integer);
-    function  GetColors: TSCGridColors;
-    procedure SetColors(const AValue: TSCGridColors);
-    procedure SetTheme(AValue: TSCGridTheme);
+    function  GetColors: TGridColors;
+    procedure SetColors(const AValue: TGridColors);
+    procedure SetTheme(AValue: TGridTheme);
     procedure SetTopRow(AValue: Integer);
     /// <summary>
     ///   ekImage 셀의 이미지 파일을 고른다(셀 값 = 파일 경로).
@@ -2270,10 +2270,10 @@ type
     /// <summary>가로 스크롤 위치를 옮긴다. 범위를 넘지 않게 자르고 다시 그린다.</summary>
     /// <param name="AValue">원하는 스크롤 위치(px).</param>
     procedure ScrollHorzTo(AValue: Integer);
-    function VScrollBarState: TSCScrollBarState;
+    function VScrollBarState: TScrollBarState;
     /// <summary>가로 스크롤바의 현재 상태. 그리기와 판정이 같은 값을 쓰게 한다.</summary>
     /// <returns>렌더러에 넘길 상태.</returns>
-    function HScrollBarState: TSCScrollBarState;
+    function HScrollBarState: TScrollBarState;
     function HScrollHitBounds(out ATop, ABot: Integer): Boolean;
 
     procedure StartAutoScrollTimer;
@@ -2351,7 +2351,7 @@ type
     /// <remarks>
     ///   주의: <b>그리는 쪽과 판단하는 쪽이 같은 값을 봐야 한다.</b> 가용 폭 계산이 두 곳에
     ///   생기면 반드시 어긋나고, 그때 증상은 <b>툴팁이 어긋나게 뜨는 것</b>이라 눈으로
-    ///   알아채기 어렵다. <c>TSCTreeList</c> 가 이것을 재정의해 들여쓰기·체크박스·아이콘을 뺀다.
+    ///   알아채기 어렵다. <c>TTreeList</c> 가 이것을 재정의해 들여쓰기·체크박스·아이콘을 뺀다.
     /// </remarks>
     function CellTextAvailWidth(ACol, ARow: Integer): Integer; virtual;
     /// <summary>그 셀에서 <b>글자가 시작하는</b> 가로 좌표(컨트롤 기준).</summary>
@@ -2422,7 +2422,7 @@ type
     ///   보므로, 재정의하는 쪽은 긴 렌더 함수를 복제할 필요가 없다.
     /// </remarks>
     /// <param name="ASlots">채울 목록. 호출 전에 비워진다.</param>
-    procedure BuildCellSlots(var ASlots: TArray<TSCGridCellSlot>); virtual;
+    procedure BuildCellSlots(var ASlots: TArray<TGridCellSlot>); virtual;
     /// <summary>배치 슬롯을 무효화한다 — 다음 접근에서 다시 만들어진다.</summary>
     procedure InvalidateCellSlots;
     /// <summary>
@@ -2430,17 +2430,17 @@ type
     /// </summary>
     procedure UpdateMetrics;
     /// <summary>슬롯 목록(필요하면 다시 만든다).</summary>
-    function  CellSlots: TArray<TSCGridCellSlot>;
+    function  CellSlots: TArray<TGridCellSlot>;
     /// <summary>컬럼에 해당하는 슬롯을 찾는다. 숨은 컬럼이면 False.</summary>
     /// <param name="ACol">컬럼 인덱스.</param>
     /// <param name="ASlot">찾은 슬롯.</param>
-    function  SlotOfColumn(ACol: Integer; out ASlot: TSCGridCellSlot): Boolean;
+    function  SlotOfColumn(ACol: Integer; out ASlot: TGridCellSlot): Boolean;
     /// <summary>그 행에서 컬럼이 차지하는 슬롯. 디테일 행이면 디테일 슬롯에서 찾는다.</summary>
     /// <param name="ACol">컬럼 인덱스.</param>
     /// <param name="AVisualRow">표시 행 인덱스.</param>
     /// <param name="ASlot">찾은 슬롯.</param>
     /// <returns>찾았으면 True.</returns>
-    function  SlotOfColumnInRow(ACol, AVisualRow: Integer; out ASlot: TSCGridCellSlot): Boolean;
+    function  SlotOfColumnInRow(ACol, AVisualRow: Integer; out ASlot: TGridCellSlot): Boolean;
     /// <summary>
     ///   그 행이 쓰는 셀 슬롯. 디테일 행이면 디테일 슬롯을 준다.
     /// </summary>
@@ -2451,16 +2451,16 @@ type
     /// </remarks>
     /// <param name="AVisualRow">표시 행 인덱스.</param>
     /// <returns>그 행에 쓸 슬롯 배열.</returns>
-    function  SlotsForRow(AVisualRow: Integer): TArray<TSCGridCellSlot>;
+    function  SlotsForRow(AVisualRow: Integer): TArray<TGridCellSlot>;
     /// <summary>디테일 행 배치를 만든다.</summary>
     /// <param name="ASlots">채울 목록.</param>
-    procedure BuildDetailCellSlots(var ASlots: TArray<TSCGridCellSlot>); virtual;
+    procedure BuildDetailCellSlots(var ASlots: TArray<TGridCellSlot>); virtual;
     /// <summary>디테일 슬롯(캐시). 무효화되면 다시 만든다.</summary>
     /// <returns>디테일 컬럼 배치.</returns>
-    function  DetailCellSlots: TArray<TSCGridCellSlot>;
+    function  DetailCellSlots: TArray<TGridCellSlot>;
     /// <summary>슬롯의 화면 X — 패스 기준점과 스크롤을 반영한다.</summary>
     /// <param name="ASlot">대상 슬롯.</param>
-    function  SlotScreenX(const ASlot: TSCGridCellSlot): Integer;
+    function  SlotScreenX(const ASlot: TGridCellSlot): Integer;
     /// <summary>그 고정 방향에 속한 슬롯이 하나라도 있는지.</summary>
     /// <remarks>
     ///   주의: 렌더 패스를 여는 판정은 <b>슬롯</b>으로 해야 한다. 컬럼 개수(<c>FixedCols</c>)로
@@ -2468,7 +2468,7 @@ type
     ///   고정 컬럼이 있는데 그리는 쪽이 통째로 건너뛴다 — 그 자리가 백지로 남는다.
     /// </remarks>
     /// <param name="AKind">고정 방향.</param>
-    function  HasFixedSlots(AKind: TSCGridFixedKind): Boolean;
+    function  HasFixedSlots(AKind: TGridFixedKind): Boolean;
     /// <summary>
     ///   좌표에 있는 <b>컬럼 헤더</b> — 세로 위치까지 본다.
     /// </summary>
@@ -2516,8 +2516,8 @@ type
     /// <param name="ARowHeight">행 전체 높이.</param>
     /// <param name="ASlot">대상 슬롯.</param>
     /// <param name="AMultiLine">다중 줄 그리드인지. False 면 행 전체를 쓴다.</param>
-    procedure SetRowCtxLine(var ACtx: TSCRowPaintCtx; ARowY, ARowHeight: Integer;
-      const ASlot: TSCGridCellSlot; AMultiLine: Boolean);
+    procedure SetRowCtxLine(var ACtx: TRowPaintCtx; ARowY, ARowHeight: Integer;
+      const ASlot: TGridCellSlot; AMultiLine: Boolean);
     /// <summary>세로 좌표가 행 안에서 몇 번째 줄인지. <c>LineBounds</c> 와 짝을 이룬다.</summary>
     /// <param name="ARowHeight">행 전체 높이(px).</param>
     /// <param name="AOffset">행 상단 기준 오프셋(px).</param>
@@ -2549,7 +2549,7 @@ type
     /// <param name="AClipLeft">클립 좌측 경계.</param>
     /// <param name="AClipRight">클립 우측 경계.</param>
     procedure PaintHeaderBandArea(ATop, ABottom: Integer;
-      AKind: TSCGridFixedKind; ABaseX, AClipLeft, AClipRight: Integer); virtual;
+      AKind: TGridFixedKind; ABaseX, AClipLeft, AClipRight: Integer); virtual;
     /// <summary>
     ///   컬럼 헤더 셀의 상단 Y. 기본은 밴드 영역 <b>아래</b>다.
     /// </summary>
@@ -2614,7 +2614,7 @@ type
     /// <summary>
     ///   셀에 <b>지정된</b> 서식을 푼다 — 내부 모드의 저장분에 <c>OnGetCellStyle</c> 을 덧씌운다.
     /// </summary>
-    function  ResolveCellStyle(ACol, ADataRow: Integer): TSCGridCellStyle;
+    function  ResolveCellStyle(ACol, ADataRow: Integer): TGridCellStyle;
     /// <summary>셀이 실제로 쓸 가로 맞춤 — 셀 지정이 없으면 컬럼 값.</summary>
     function  CellAlignment(ACol, ADataRow: Integer): TAlignment;
     /// <summary>
@@ -2644,7 +2644,7 @@ type
     /// <summary>수동 병합 + 자동 병합의 총 개수. 읽는 쪽은 이것으로 순회한다.</summary>
     function MergeCount: Integer;
     /// <summary>수동 병합을 먼저, 이어서 자동 병합을 돌려준다.</summary>
-    function MergeItem(AIndex: Integer): TSCMergeRange;
+    function MergeItem(AIndex: Integer): TMergeRange;
     /// <summary>AutoMerge 를 켠 컬럼이 하나라도 있는지.</summary>
     function HasAnyAutoMerge: Boolean;
     /// <summary>같은 자동 병합 묶음에 드는지 — 값이 같고(빈 값 제외), 계층 모드면 왼쪽 열도 같은 묶음.</summary>
@@ -2656,7 +2656,7 @@ type
     /// <summary>한 띠(고정 행 띠·스크롤 띠) 안의 보이는 행에 대해 자동 병합 범위를 셈한다.</summary>
     procedure BuildAutoMergeBand(AFirst, ALast: Integer);
     /// <summary>자동 병합 범위만 찾는다(편집 값을 범위 전체에 퍼뜨릴 때).</summary>
-    function FindAutoMerge(ACol, ARow: Integer; out AMerge: TSCMergeRange): Boolean;
+    function FindAutoMerge(ACol, ARow: Integer; out AMerge: TMergeRange): Boolean;
     /// <summary><c>OnValidateEdit</c> 를 묻는다. 핸들러가 없으면 True.</summary>
     function DoValidateEdit(ACol, ADataRow: Integer; const AValue: string; out AErrorText: string): Boolean;
     /// <summary><c>OnEditCommitted</c> 를 쏜다. 값이 실제로 셀에 들어간 뒤에만 부른다.</summary>
@@ -2727,7 +2727,7 @@ type
     /// </summary>
     /// <param name="AColumn">대상 컬럼. <c>cnDeleting</c> 이면 아직 컬렉션에 있다.</param>
     /// <param name="AAction">추가인지 삭제인지.</param>
-    procedure ColumnNotify(AColumn: TSCGridColumn; AAction: TCollectionNotification); virtual;
+    procedure ColumnNotify(AColumn: TGridColumn; AAction: TCollectionNotification); virtual;
     /// <summary>정렬 키대로 행을 정렬하려는 참이다. 파생이 스스로 정렬했으면 <c>AHandled</c> 를 True 로 한다.</summary>
     /// <param name="AHandled">True 로 하면 기반의 정렬(정렬 맵)을 건너뛴다.</param>
     /// <remarks>
@@ -2784,7 +2784,7 @@ type
     /// <param name="AMenu">항목을 추가할 팝업 메뉴(<c>TSCPopupMenu</c>).</param>
     procedure AddColumnChooserMenu(AMenu: TObject);
     /// <summary>조건식 하나로 셀 텍스트를 판정합니다.</summary>
-    function MatchesFilterExpr(const AText, AExpr: string; AColumnType: TSCColumnType): Boolean;
+    function MatchesFilterExpr(const AText, AExpr: string; AColumnType: TColumnType): Boolean;
     /// <summary>
     ///   이 컬럼의 셀에서 <b>강조할 글자</b>. 찾기 검색어가 우선이고, 없으면 필터 행에
     ///   걸린 <b>부분일치 조건</b>을 쓴다. 강조할 것이 없으면 빈 문자열.
@@ -2854,7 +2854,7 @@ type
     ///   행 선택 강조(<c>smRow</c>)를 <b>행 전체 폭</b>에 칠할지 여부. 기본 True.
     ///   False 를 반환하면 행 배경·행 글자색이 선택색으로 바뀌지 않고,
     ///   <see cref="SelectionCoversColumn"/> 가 True 인 컬럼만 셀 단위로 강조된다.
-    ///   <see cref="TSCTreeList"/> 가 "선택막대를 항목 이름 열에만" 적용하려고 사용한다.
+    ///   <see cref="TTreeList"/> 가 "선택막대를 항목 이름 열에만" 적용하려고 사용한다.
     /// </summary>
     function  SelectionCoversWholeRow: Boolean; virtual;
     /// <summary>
@@ -2885,8 +2885,8 @@ type
     /// </param>
     function  GetImageBitmap(const APath: string): ID2D1Bitmap;
     procedure OpenBlobViewer(ACol, ADataRow: Integer);
-    procedure ShowGridContextMenu(ALocation: TSCGridMenuLocation; ACol, ARow: Integer; const AScreenPt: TPoint);
-    procedure SetCustomMenuItems(AValue: TSCGridMenuItems);
+    procedure ShowGridContextMenu(ALocation: TGridMenuLocation; ACol, ARow: Integer; const AScreenPt: TPoint);
+    procedure SetCustomMenuItems(AValue: TGridMenuItems);
     procedure DoHeaderContextMenu(ACol: Integer; const AScreenPt: TPoint); virtual;
     /// <summary>
     ///   데이터 영역 컨텍스트 메뉴를 표시합니다.
@@ -2904,10 +2904,10 @@ type
     ///   아무것도 하지 않는다(핫패스에서 매번 불려도 싸다).
     /// </summary>
     /// <param name="AColumn">대상 컬럼. nil 이면 무시한다.</param>
-    procedure EnsureLookupLoaded(AColumn: TSCGridColumn);
+    procedure EnsureLookupLoaded(AColumn: TGridColumn);
     /// <summary>컬럼의 <c>LookupCursor</c> 를 훑어 <c>LookupList</c> 를 채운다.</summary>
     /// <param name="AColumn">대상 컬럼. 커서와 키 필드가 있어야 한다.</param>
-    procedure LoadLookupFromCursor(AColumn: TSCGridColumn);
+    procedure LoadLookupFromCursor(AColumn: TGridColumn);
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -3162,9 +3162,9 @@ type
     ///   가상 모드에서 부르면 아무 일도 하지 않는다.
     ///   <para>서식은 행 객체에 매달리므로 정렬·필터·행 삽입·삭제를 그대로 따라간다.</para>
     /// </remarks>
-    procedure SetCellStyle(ACol, ADataRow: Integer; const AStyle: TSCGridCellStyle);
+    procedure SetCellStyle(ACol, ADataRow: Integer; const AStyle: TGridCellStyle);
     /// <summary>셀에 지정된 서식을 읽습니다. 없으면 빈 서식(<c>IsEmpty</c>)을 돌려줍니다.</summary>
-    function  GetCellStyle(ACol, ADataRow: Integer): TSCGridCellStyle;
+    function  GetCellStyle(ACol, ADataRow: Integer): TGridCellStyle;
     /// <summary>셀 하나의 서식 지정을 지웁니다.</summary>
     procedure ClearCellStyle(ACol, ADataRow: Integer);
     /// <summary>그리드 전체의 셀 서식 지정을 지웁니다. 조건부 서식 규칙은 건드리지 않습니다.</summary>
@@ -3176,7 +3176,7 @@ type
     /// <param name="AStyle">지정할 서식. <c>Flags</c> 에 든 항목만 적용된다.</param>
     /// <returns>서식을 지정한 셀 수.</returns>
     /// <remarks>불연속 선택(사각형 여러 개)도 그대로 처리한다.</remarks>
-    function  SetSelectionStyle(const AStyle: TSCGridCellStyle): Integer;
+    function  SetSelectionStyle(const AStyle: TGridCellStyle): Integer;
     /// <summary><b>지금 선택된 범위</b>의 셀 서식 지정을 지웁니다.</summary>
     /// <returns>지운 셀 수.</returns>
     /// <remarks>
@@ -3203,10 +3203,10 @@ type
     ///   주의: 기본은 <c>[]</c> — 데이터 행만 낸다. 화면과 같은 모양으로 내보내려면
     ///   <c>[geoGroupHeaders, geoGroupFooters]</c> 를 켠다.
     ///   <para>그룹이 걸려 있지 않으면 앞의 둘은 아무 효과가 없다.
-    ///   <c>geoTotals</c> 는 <see cref="TSCGridColumn.FooterFunction"/> 이 설정된 열이
+    ///   <c>geoTotals</c> 는 <see cref="TGridColumn.FooterFunction"/> 이 설정된 열이
     ///   있을 때만 값이 채워진다.</para>
     /// </remarks>
-    property ExportOptions: TSCGridExportOptions read FExportOptions write FExportOptions default [];
+    property ExportOptions: TGridExportOptions read FExportOptions write FExportOptions default [];
     /// <summary>
     ///   보이는 컬럼만 HTML 표 형식으로 파일에 내보냅니다. UTF-8로 저장합니다.
     /// </summary>
@@ -3222,9 +3222,9 @@ type
     /// <exception cref="Exception">sc_xlsx.dll 로드 실패 또는 워크북 생성 실패 시 발생</exception>
     procedure ExportToXlsx(const AFileName: string; const ASheetName: string = 'Sheet1');
     /// <summary>이 형식으로 내보낼 수 있는가(ISCExportTarget).</summary>
-    function  CanExport(AFormat: TSCExportFormat): Boolean;
+    function  CanExport(AFormat: TExportFormat): Boolean;
     /// <summary>파일로 내보낸다(ISCExportTarget).</summary>
-    procedure ExportFile(AFormat: TSCExportFormat; const AFileName: string);
+    procedure ExportFile(AFormat: TExportFormat; const AFileName: string);
     /// <summary>xlsx 시트 하나를 읽어 그리드를 <b>통째로 채웁니다</b>(기존 내용은 지워집니다).</summary>
     /// <param name="AFileName">읽을 xlsx 경로.</param>
     /// <param name="ASheetIndex">시트 번호(0 = 첫 시트).</param>
@@ -3279,7 +3279,7 @@ type
     /// </summary>
     /// <param name="APage">지면 정보(96DPI 논리 단위).</param>
     /// <returns>총 페이지 수. 보이는 컬럼이나 행이 없으면 0.</returns>
-    function  PreparePrint(const APage: TSCPrintPageInfo): Integer;
+    function  PreparePrint(const APage: TPrintPageInfo): Integer;
 
     /// <summary>
     ///   계산된 배치로 한 페이지를 캔버스에 그립니다(<c>ISCPrintable</c>).
@@ -3287,7 +3287,7 @@ type
     /// <param name="ACanvas">그릴 캔버스. 좌표는 96DPI 논리 단위다.</param>
     /// <param name="APage">그릴 페이지 정보.</param>
     /// <remarks>반드시 <see cref="PreparePrint"/> 뒤에 호출된다 — 배치를 다시 계산하지 않는다.</remarks>
-    procedure PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+    procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 
     /// <summary>모든 행을 선택합니다. <c>goMultiSelect</c> 가 없으면 아무 일도 하지 않습니다.</summary>
     procedure SelectAll;
@@ -3359,7 +3359,7 @@ type
     ///   <see cref="ClearFilterTree"/> 가 기존 자식을 전부 해제합니다. 루트 자체는 그리드가
     ///   사는 동안 같은 인스턴스로 남습니다.
     /// </remarks>
-    property FilterTree: TSCFilterNode read FFilterTree;
+    property FilterTree: TFilterNode read FFilterTree;
     /// <summary>필터 빌더 트리를 비웁니다. 체크리스트·필터 행은 건드리지 않습니다.</summary>
     procedure ClearFilterTree;
     /// <summary>필터 빌더 트리를 JSON 으로 저장합니다.</summary>
@@ -3442,7 +3442,7 @@ type
     /// <summary>
     ///   셀 변경 추적기. <see cref="EditTracking"/> 이 True 일 때만 만들어집니다(아니면 nil).
     /// </summary>
-    property ChangeTracker: TSCChangeTracker read FChangeTracker;
+    property ChangeTracker: TChangeTracker read FChangeTracker;
     /// <summary>현재 셀의 컬럼 인덱스.</summary>
     property Col: Integer read FCol write SetCol;
     /// <summary>
@@ -3461,7 +3461,7 @@ type
     ///   대입이 세터를 거치지 않아 오버라이드로 기록되지 않고 다음 테마 변경 때 조용히
     ///   사라진다. 레코드를 받아 고치고 통째로 되돌려 준다.
     /// </remarks>
-    property Colors: TSCGridColors read GetColors write SetColors;
+    property Colors: TGridColors read GetColors write SetColors;
     /// <summary>
     ///   편집 추적 모드. True이면 ChangeTracker를 생성하고 셀 변경을 추적합니다.
     /// </summary>
@@ -3484,15 +3484,15 @@ type
     ///   선택된 셀 좌표 (셀 선택 모드).
     ///   경고: O(N) lookup — 반복 순회 시 GetSelectedCellsSnapshot 사용 권장.
     /// </summary>
-    property SelectedCells[AIndex: Integer]: TSCCellCoord read GetSelectedCell;
+    property SelectedCells[AIndex: Integer]: TCellCoord read GetSelectedCell;
     /// <summary>선택을 이루는 사각 범위 수. 전체 선택이어도 보통 1 이다.</summary>
     property SelectedRangeCount: Integer read GetSelectedRangeCount;
     /// <summary>
     ///   선택을 이루는 사각 범위. 범위끼리 겹치지 않으므로 그대로 순회해도 셀이 중복되지 않는다.
     /// </summary>
-    property SelectedRanges[AIndex: Integer]: TSCGridRange read GetSelectedRange;
+    property SelectedRanges[AIndex: Integer]: TGridRange read GetSelectedRange;
     /// <summary>선택 전체를 감싸는 최소 사각형. 선택이 없으면 빈 범위.</summary>
-    property Selection: TSCGridRange read GetSelectionBounds;
+    property Selection: TGridRange read GetSelectionBounds;
     /// <summary>기존 선택을 버리고 사각 범위 하나를 선택합니다.</summary>
     /// <param name="ALeft">한쪽 컬럼.</param>
     /// <param name="ATop">한쪽 행(뷰 인덱스).</param>
@@ -3506,10 +3506,10 @@ type
     /// <param name="ABottom">반대쪽 행(뷰 인덱스).</param>
     procedure AddSelectedRange(ALeft, ATop, ARight, ABottom: Integer);
     /// <summary>
-    ///   선택된 셀 전체를 한 번에 TArray&lt;TSCCellCoord&gt; 로 반환.
+    ///   선택된 셀 전체를 한 번에 TArray&lt;TCellCoord&gt; 로 반환.
     ///   SelectedCells[i] 를 루프로 읽으면 O(N²) — 이 메서드는 O(N) 보장.
     /// </summary>
-    function GetSelectedCellsSnapshot: TArray<TSCCellCoord>;
+    function GetSelectedCellsSnapshot: TArray<TCellCoord>;
     /// <summary>컬럼을 그룹 키로 추가합니다. gdmInternal 전용. 중복 무시.</summary>
     procedure GroupByColumn(AColIndex: Integer);
     /// <summary>그룹 키 컬럼을 해제합니다.</summary>
@@ -3687,16 +3687,16 @@ type
     ///   컬럼 인덱스와 정렬 방향으로 정렬합니다.
     /// </summary>
     /// <remarks>
-    ///   주의: <c>virtual</c> 인 이유 — <c>TSCTreeList</c> 는 행 순서를 뒤섞는 <c>FSortMap</c> 을 쓸 수
+    ///   주의: <c>virtual</c> 인 이유 — <c>TTreeList</c> 는 행 순서를 뒤섞는 <c>FSortMap</c> 을 쓸 수
     ///   없다(가시 행 인덱스가 곧 트리의 평탄화 인덱스다). 트리는 이 메서드를 재정의해
     ///   <b>형제 노드끼리</b> 정렬한다.
     /// </remarks>
-    procedure SortByColumn(AColIndex: Integer; AOrder: TSCSortOrder); virtual;
+    procedure SortByColumn(AColIndex: Integer; AOrder: TSortOrder); virtual;
     /// <summary>
     ///   다중 정렬 단계 목록. 앞에 있는 것이 1순위입니다.
     /// </summary>
     /// <remarks>주의: 목록만 고쳐도 다시 정렬되지 않습니다 — <see cref="SortByColumn"/> 을 쓰십시오.</remarks>
-    property SortKeys: TList<TSCSortKey> read FSortKeys;
+    property SortKeys: TList<TSortKey> read FSortKeys;
     /// <summary>화면 맨 위에 보이는 행(화면 행 기준). 대입하면 그 행으로 스크롤합니다.</summary>
     property TopRow: Integer read FTopRow write SetTopRow;
 
@@ -3755,7 +3755,7 @@ type
     /// <remarks>주의: 물리 픽셀을 넣지 않는다 — 쓰는 자리에서 현재 배율로 올린다.</remarks>
     property AutoFitPadding: Integer read FAutoFitPadding write FAutoFitPadding default 12;
     /// <summary>컬럼 정의. 폼 디자이너의 컬렉션 편집기에서 편집합니다.</summary>
-    property Columns: TSCGridColumns read FColumns write SetColumns stored IsColumnsStored;
+    property Columns: TGridColumns read FColumns write SetColumns stored IsColumnsStored;
     /// <summary>
     ///   셀 내용을 어디서 가져올지(기본 <c>gdmInternal</c>).
     /// </summary>
@@ -3763,7 +3763,7 @@ type
     ///   주의: <see cref="OnGetCellText"/> 를 걸어도 이 값이 <c>gdmVirtual</c> 이 아니면
     ///   <b>호출되지 않습니다</b> — 기본값은 내부 배열을 읽으므로 화면이 조용히 빈칸으로 나옵니다.
     /// </remarks>
-    property DataMode: TSCGridDataMode read FDataMode write SetDataMode default gdmInternal;
+    property DataMode: TGridDataMode read FDataMode write SetDataMode default gdmInternal;
     /// <summary>컬럼을 새로 만들 때 쓸 기본 너비(96DPI 논리 px, 기본 100).</summary>
     property DefaultColWidth: Integer read FDefaultColWidth write FDefaultColWidth default 100;
     /// <summary>
@@ -3797,7 +3797,7 @@ type
     ///   붙인다. 열을 숨기거나 끌어 옮겨도 같은 열은 같은 글자를 지킨다 — 주소가 자리에 따라
     ///   바뀌면 「C열」이라고 말할 수가 없다.
     /// </remarks>
-    property HeaderStyle: TSCGridHeaderStyle read FHeaderStyle write SetHeaderStyle default ghsTitle;
+    property HeaderStyle: TGridHeaderStyle read FHeaderStyle write SetHeaderStyle default ghsTitle;
     /// <summary>
     ///   행 높이(96DPI 논리 px, 기본 24). 행별로 달리 주려면 <c>ActualRowHeight[]</c> 를 씁니다.
     /// </summary>
@@ -3812,21 +3812,21 @@ type
     ///   한 변씩 고르려면 <c>goBorder</c> 를 끄고 이 집합을 채운다.
     ///   예: 위는 툴바가, 아래는 푸터가 이미 선을 긋는 자리에서 좌우만 두를 때
     ///   <c>BorderEdges := [beLeft, beRight]</c>.
-    ///   <para>주의: <c>TSCBorderedControl.BorderEdges</c> 와 <b>같은 규칙</b>이다 — 그쪽을 쓰던
+    ///   <para>주의: <c>TBorderedControl.BorderEdges</c> 와 <b>같은 규칙</b>이다 — 그쪽을 쓰던
     ///   눈이 여기서도 그대로 통해야 한다. 이 컨트롤은 그 자손이 아니라서(그래서 <c>Border</c>
     ///   프로퍼티도 없다) 같은 것을 따로 둔다.</para>
     ///   <para>주의: 색은 격자선 색(<c>Colors.GridLine</c>)을 쓴다 — <c>goBorder</c> 의 테두리와
     ///   같은 색이라야 둘을 섞어 써도 한 벌로 보인다.</para>
     /// </remarks>
-    property BorderEdges: TSCBorderEdges read FBorderEdges write SetBorderEdges default [];
+    property BorderEdges: TBorderEdges read FBorderEdges write SetBorderEdges default [];
     /// <summary>
     ///   인디케이터 설정 (모드, 번호 표시, 폰트, 너비)
     /// </summary>
-    property Indicator: TSCIndicator read FIndicator;
+    property Indicator: TIndicator read FIndicator;
     /// <summary>
     ///   조건부 서식 규칙 목록. 값 기반으로 셀/행 배경·폰트색·굵게·기울임을 지정합니다.
     /// </summary>
-    property ConditionalFormats: TSCGridStyleRules read FStyleRules;
+    property ConditionalFormats: TGridStyleRules read FStyleRules;
     /// <summary>
     ///   우클릭 시 헤더/본문/푸터에 기본 컨텍스트 메뉴(정렬·그룹화·복사·집계 등)를 표시합니다.
     ///   VCL PopupMenu 가 지정되면 그쪽이 우선합니다. (기본: True)
@@ -3836,7 +3836,7 @@ type
     ///   사용자 지정 컨텍스트 메뉴 항목. 각 항목의 Locations(헤더/본문/푸터)에 따라
     ///   기본 메뉴 아래에 추가되어 표시됩니다.
     /// </summary>
-    property CustomMenuItems: TSCGridMenuItems read FCustomMenuItems write SetCustomMenuItems stored IsCustomMenuItemsStored;
+    property CustomMenuItems: TGridMenuItems read FCustomMenuItems write SetCustomMenuItems stored IsCustomMenuItemsStored;
     /// <summary>
     ///   그리드 동작·표시 스위치 묶음. 정렬·필터·다중선택·격자선 등을 켜고 끕니다.
     /// </summary>
@@ -3849,7 +3849,7 @@ type
     ///   <para>왼쪽 인디케이터 칸(<c>goIndicator</c>)은 반대로 기본이 <u>켜짐</u>이다 — 현재 행 표시와 행 고르기가
     ///   거기서 이루어진다. 필요 없는 화면은 <c>Options</c> 에서 뺀다.</para>
     /// </remarks>
-    property Options: TSCGridOptions read FOptions write SetOptions
+    property Options: TGridOptions read FOptions write SetOptions
       default [goColResize, goAlternateRows, goGridLines, goIndicator, goRowPointer];
     /// <summary>
     ///   가로 스크롤바 표시 방식. 기본은 <c>sbsAuto</c> — 스크롤이 필요할 때만 띠 높이를
@@ -3860,7 +3860,7 @@ type
     ///   마지막 행을 편집하면 가로바가 그 위를 덮으므로, 편집 가능한 그리드에는 권하지
     ///   않습니다.
     /// </remarks>
-    property HScrollBarStyle: TSCScrollBarStyle read FHScrollBarStyle write SetHScrollBarStyle default sbsAuto;
+    property HScrollBarStyle: TScrollBarStyle read FHScrollBarStyle write SetHScrollBarStyle default sbsAuto;
     /// <summary>
     ///   세로 스크롤바 표시 방식. 기본은 <c>sbsAuto</c> — 스크롤이 필요할 때만 띠 폭을
     ///   예약합니다.
@@ -3869,7 +3869,7 @@ type
     ///   주의: <c>sbsOverlay</c> 는 폭을 차지하지 않는 대신 그 자리의 콘텐츠를 <b>가립니다</b>.
     ///   오른쪽 끝 열의 값이 바 밑에 들어갑니다.
     /// </remarks>
-    property VScrollBarStyle: TSCScrollBarStyle read FVScrollBarStyle write SetVScrollBarStyle default sbsAuto;
+    property VScrollBarStyle: TScrollBarStyle read FVScrollBarStyle write SetVScrollBarStyle default sbsAuto;
     /// <summary>
     ///   데이터 행의 세로(높이) 리사이즈 허용 여부. False면 행 경계 드래그/커서 비활성. (기본 True)
     /// </summary>
@@ -3878,7 +3878,7 @@ type
     ///   선택 단위 — 셀 하나(기본) 또는 행 전체.
     /// </summary>
     /// <remarks>여러 행을 고르려면 <c>Options</c> 에 <c>goMultiSelect</c> 도 필요합니다.</remarks>
-    property SelectionMode: TSCSelectionMode read FSelectionMode write SetSelectionMode default smCell;
+    property SelectionMode: TSelectionMode read FSelectionMode write SetSelectionMode default smCell;
     /// <summary>
     ///   터치 스크린에서 <b>손가락으로 끌어</b> 스크롤할 수 있게 합니다(기본 True).
     /// </summary>
@@ -3901,7 +3901,7 @@ type
     /// </remarks>
     property RowPreviewHeight: Integer read FRowPreviewHeight write SetRowPreviewHeight default 0;
     /// <summary>미리보기 밴드에 넣을 글자를 공급합니다. 지정하지 않으면 밴드가 비어 보입니다.</summary>
-    property OnGetRowPreview: TSCGetRowPreviewEvent read FOnGetRowPreview write FOnGetRowPreview;
+    property OnGetRowPreview: TGetRowPreviewEvent read FOnGetRowPreview write FOnGetRowPreview;
     /// <summary>
     ///   True 면 그리드가 포커스를 잃었을 때 셀/행 선택 강조를 숨깁니다.
     ///   포커스가 있을 때만 셀 선택기가 보이도록 합니다 (기본 False).
@@ -3910,7 +3910,7 @@ type
     /// <summary>
     ///   NULL 셀 표시 스타일
     /// </summary>
-    property NullStyle: TSCNullStyle read FNullStyle write SetNullStyle default nsHighlight;
+    property NullStyle: TNullStyle read FNullStyle write SetNullStyle default nsHighlight;
     /// <summary>
     ///   푸터 줄을 표시할지. 컬럼의 <c>FooterFunction</c> 집계가 여기에 나옵니다.
     /// </summary>
@@ -3928,9 +3928,9 @@ type
     property ShowHeader: Boolean read FShowHeader write SetShowHeader default True;
     /// <summary>
     ///   그룹화 표시 옵션 그룹(밴드·닫기 버튼·요약·고정 헤더·스크롤바 마커).
-    ///   하위 프로퍼티는 TSCGridGrouping 참조.
+    ///   하위 프로퍼티는 TGridGrouping 참조.
     /// </summary>
-    property Grouping: TSCGridGrouping read FGrouping;
+    property Grouping: TGridGrouping read FGrouping;
     /// <summary>
     ///   찾기 패널 표시 여부. 기본 False — <c>Ctrl+F</c> 로 열리고 <c>Esc</c> 로 닫힙니다.
     /// </summary>
@@ -3987,12 +3987,12 @@ type
     ///   필요하면 이 속성 대신 전역 테마를 바꾸십시오.
     ///   <para>주의: 생성자와 테마 변경이 전역 테마에서 값을 정하므로, 그 값과 같으면 <c>.dfm</c> 에 쓰지 않는다.</para>
     /// </remarks>
-    property Theme: TSCGridTheme read FTheme write SetTheme stored IsThemeStored nodefault;
+    property Theme: TGridTheme read FTheme write SetTheme stored IsThemeStored nodefault;
 
     /// <summary>
     ///   셀 편집을 시작하기 <b>직전</b>에 발생합니다. <c>AAllow := False</c> 로 막을 수 있습니다.
     /// </summary>
-    property OnCanEdit: TSCCanEditEvent read FOnCanEdit write FOnCanEdit;
+    property OnCanEdit: TCanEditEvent read FOnCanEdit write FOnCanEdit;
     /// <summary>
     ///   체크 셀을 <b>이 행에서</b> 바꿀 수 있는지 묻습니다. False 로 두면 흐리게 그리고,
     ///   클릭해도 바뀌지 않으며, 머리글 전체 선택에서도 빠집니다.
@@ -4002,7 +4002,7 @@ type
     ///   <c>cmAlways</c> 를 포함해 <b>체크 자체</b>의 행별 관문입니다. 「마감된 행은 못 고른다」에
     ///   씁니다. 그릴 때마다 행마다 묻으므로 가볍게 답해야 합니다.
     /// </remarks>
-    property OnCanCheck: TSCCanCheckEvent read FOnCanCheck write FOnCanCheck;
+    property OnCanCheck: TCanCheckEvent read FOnCanCheck write FOnCanCheck;
     /// <summary>
     ///   ekButton 셀 버튼 클릭 시 발생합니다. 룩업 창을 띄워 값을 고르는 자리입니다.
     /// </summary>
@@ -4011,15 +4011,15 @@ type
     ///   감싸십시오 — 그래야 실행취소 한 번에 함께 되돌아갑니다. <c>ARow</c> 는 화면 행이므로
     ///   <c>Cells[]</c> 에 쓰기 전에 <c>VisualToDataRow</c> 로 데이터 행으로 바꿉니다.
     /// </remarks>
-    property OnCellButtonClick: TSCCellButtonEvent read FOnCellButtonClick write FOnCellButtonClick;
+    property OnCellButtonClick: TCellButtonEvent read FOnCellButtonClick write FOnCellButtonClick;
     /// <summary>셀을 눌렀을 때 발생합니다. 컬럼·행 번호가 인자로 넘어옵니다.</summary>
-    property OnCellClick: TSCCellClickEvent read FOnCellClick write FOnCellClick;
+    property OnCellClick: TCellClickEvent read FOnCellClick write FOnCellClick;
     /// <summary>
     ///   셀을 그리기 직전에 발생합니다. 직접 그린 뒤 처리했다고 표시하면 기본 렌더를 건너뜁니다.
     /// </summary>
-    property OnDrawCell: TSCDrawCellEvent read FOnDrawCell write FOnDrawCell;
+    property OnDrawCell: TDrawCellEvent read FOnDrawCell write FOnDrawCell;
     /// <summary>왼쪽 인디케이터 칸을 그리기 직전에 발생합니다(직접 그릴 자리).</summary>
-    property OnDrawIndicator: TSCDrawIndicatorEvent read FOnDrawIndicator write FOnDrawIndicator;
+    property OnDrawIndicator: TDrawIndicatorEvent read FOnDrawIndicator write FOnDrawIndicator;
     /// <summary>
     ///   <b>가상 모드</b>에서 셀 서식을 묻습니다. 내부 모드에서는 <see cref="SetCellStyle"/> 를
     ///   쓰고 이 이벤트는 필요 없습니다.
@@ -4028,7 +4028,7 @@ type
     ///   주의: 내부 모드에서도 이 이벤트가 걸려 있으면 <b>지정된 서식 위에 덧씌워</b> 불린다 —
     ///   행마다 다른 규칙을 코드로 얹을 수 있게 하려는 것이다. 조건부 서식보다 우선한다.
     /// </remarks>
-    property OnGetCellStyle: TSCGetCellStyleEvent read FOnGetCellStyle write FOnGetCellStyle;
+    property OnGetCellStyle: TGetCellStyleEvent read FOnGetCellStyle write FOnGetCellStyle;
     /// <summary>
     ///   셀 편집이 <b>시작되기 직전</b>에 발생합니다. <c>AHandled := True</c> 로 두면 그리드의
     ///   인플레이스 편집기를 띄우지 않으므로, 대화상자 같은 것으로 직접 편집할 때 씁니다.
@@ -4037,7 +4037,7 @@ type
     ///   주의: 확정 시점의 이벤트가 <b>아닙니다</b> — 새 값은 넘어오지 않습니다. 확정 전 검증은 <see cref="OnValidateEdit"/>, 확정 후 처리는
     ///   <see cref="OnEditCommitted"/> 입니다.
     /// </remarks>
-    property OnEdit: TSCEditEvent read FOnEdit write FOnEdit;
+    property OnEdit: TEditEvent read FOnEdit write FOnEdit;
     /// <summary>
     ///   값이 셀에 들어간 <b>직후</b> 발생합니다. 저장·재계산·다른 셀 갱신을 거는 자리입니다.
     /// </summary>
@@ -4050,7 +4050,7 @@ type
     ///   <para>여러 필드를 한 번에 쓰는 룩업(코드+명칭)은 핸들러 안에서 <c>BeginUndoBatch</c>/
     ///   <c>EndUndoBatch</c> 로 감싸 <c>Cells[]</c> 에 쓰면 실행취소 한 번으로 묶입니다.</para>
     /// </remarks>
-    property OnEditCommitted: TSCEditCommittedEvent read FOnEditCommitted write FOnEditCommitted;
+    property OnEditCommitted: TEditCommittedEvent read FOnEditCommitted write FOnEditCommitted;
     /// <summary>
     ///   편집기 값을 셀에 쓰기 <b>직전</b> 발생합니다. <c>AAccept := False</c> 로 두면 값을 버리지
     ///   않고 <b>편집기를 열어 둔 채</b> <c>AErrorText</c> 를 그 아래에 보입니다.
@@ -4061,14 +4061,14 @@ type
     ///   <para>주의: 붙여넣기·체크 토글에는 묻지 않습니다 — 셀 단위로 막으려면 <see cref="OnCanEdit"/>.</para>
     ///   <para>컨트롤이 파괴되는 중이면 묻지 않고 버립니다 — 닫히는 창을 막을 수는 없습니다.</para>
     /// </remarks>
-    property OnValidateEdit: TSCValidateEditEvent read FOnValidateEdit write FOnValidateEdit;
+    property OnValidateEdit: TValidateEditEvent read FOnValidateEdit write FOnValidateEdit;
     /// <summary>
     ///   선택 우하단 채우기 핸들을 끌어 놓았을 때 발생합니다. 값 채우기는 앱이 수행합니다.
     ///   이 이벤트를 연결해야 핸들이 표시됩니다.
     /// </summary>
-    property OnFillRange: TSCGridFillRangeEvent read FOnFillRange write FOnFillRange;
+    property OnFillRange: TGridFillRangeEvent read FOnFillRange write FOnFillRange;
     /// <summary>디테일 컬럼. 마스터와 구성이 다른 것이 정상이라 따로 둡니다.</summary>
-    property DetailColumns: TSCGridColumns read FDetailColumns write SetDetailColumns stored IsDetailColumnsStored;
+    property DetailColumns: TGridColumns read FDetailColumns write SetDetailColumns stored IsDetailColumnsStored;
     /// <summary>디테일 행을 왼쪽으로 들여쓸 폭(96DPI 논리값). 기본 24.</summary>
     property DetailIndent: Integer read FDetailIndent write SetDetailIndent default 24;
     /// <summary>디테일 행 높이(96DPI 논리값). 0 이면 마스터 행 높이를 씁니다.</summary>
@@ -4079,15 +4079,15 @@ type
     ///   마스터 행에 딸린 디테일 행 수를 묻습니다. 이 이벤트를 연결해야 마스터-디테일이
     ///   켜집니다.
     /// </summary>
-    property OnGetDetailCount: TSCGridDetailCountEvent read FOnGetDetailCount
+    property OnGetDetailCount: TGridDetailCountEvent read FOnGetDetailCount
       write SetOnGetDetailCount;
     /// <summary>디테일 셀의 표시 텍스트를 묻습니다.</summary>
-    property OnGetDetailText: TSCGridDetailTextEvent read FOnGetDetailText write FOnGetDetailText;
+    property OnGetDetailText: TGridDetailTextEvent read FOnGetDetailText write FOnGetDetailText;
     /// <summary>
     ///   룩업 목록을 앱이 직접 채웁니다. 컬럼의 <c>LookupList</c> 가 비어 있고,
     ///   <c>LookupCursor</c> 가 없거나 <c>LookupKeyField</c> 가 비어 있을 때 호출됩니다.
     /// </summary>
-    property OnGetLookupValues: TSCGridLookupEvent read FOnGetLookupValues write FOnGetLookupValues;
+    property OnGetLookupValues: TGridLookupEvent read FOnGetLookupValues write FOnGetLookupValues;
     /// <summary>
     ///   그 컬럼의 룩업 캐시를 비웁니다. 다음에 필요할 때 공급원에서 다시 읽습니다.
     /// </summary>
@@ -4137,7 +4137,7 @@ type
     /// <summary>
     ///   셀 힌트 텍스트 커스터마이즈. ShowCellHint가 켜진 컬럼에서 호출됩니다.
     /// </summary>
-    property OnGetCellHint: TSCGetCellTextEvent read FOnGetCellHint write FOnGetCellHint;
+    property OnGetCellHint: TGetCellTextEvent read FOnGetCellHint write FOnGetCellHint;
     /// <summary>
     ///   가상 모드에서 셀 텍스트를 <b>묻는</b> 콜백.
     /// </summary>
@@ -4146,24 +4146,24 @@ type
     ///   <c>gdmInternal</c> 로 두면 이 핸들러는 영영 불리지 않고 화면이 빈칸으로 나옵니다.
     ///   주의: 그릴 때마다 불리므로 <b>빠르게</b> 반환하십시오.
     /// </remarks>
-    property OnGetCellText: TSCGetCellTextEvent read FOnGetCellText write FOnGetCellText;
+    property OnGetCellText: TGetCellTextEvent read FOnGetCellText write FOnGetCellText;
     /// <summary>컬럼 머리글을 눌렀을 때 발생합니다(정렬 처리보다 먼저).</summary>
-    property OnHeaderClick: TSCHeaderClickEvent read FOnHeaderClick write FOnHeaderClick;
+    property OnHeaderClick: THeaderClickEvent read FOnHeaderClick write FOnHeaderClick;
     /// <summary>
     ///   헤더 우클릭 — 핸들러가 처리하면 AHandled := True 로 설정 (기본 컨텍스트 메뉴 차단).
     /// </summary>
-    property OnHeaderRightClick: TSCHeaderRightClickEvent read FOnHeaderRightClick write FOnHeaderRightClick;
+    property OnHeaderRightClick: THeaderRightClickEvent read FOnHeaderRightClick write FOnHeaderRightClick;
     /// <summary>현재 셀이나 선택 행 집합이 바뀔 때 발생합니다.</summary>
     property OnSelectionChanged: TNotifyEvent read FOnSelectionChanged write FOnSelectionChanged;
     /// <summary>
     ///   가상 모드에서 편집한 값을 <b>돌려주는</b> 콜백. 저장은 호출측 책임입니다.
     /// </summary>
-    property OnSetCellText: TSCSetCellTextEvent read FOnSetCellText write FOnSetCellText;
+    property OnSetCellText: TSetCellTextEvent read FOnSetCellText write FOnSetCellText;
     /// <summary>
     ///   행 높이를 묻는 콜백. 지정하지 않으면 <see cref="DefaultRowHeight"/> 를 씁니다.
     ///   받는 높이와 돌려줄 높이는 <b>화면 px</b>(이미 배율에 올라간 값)입니다.
     /// </summary>
-    property OnGetRowHeight: TSCGetRowHeightEvent read FOnGetRowHeight write FOnGetRowHeight;
+    property OnGetRowHeight: TGetRowHeightEvent read FOnGetRowHeight write FOnGetRowHeight;
     /// <summary>
     ///   필터 드롭다운이 모을 <b>고유 값의 최대 개수</b>. 기본 1000. 0 이면 무제한.
     /// </summary>
@@ -4177,9 +4177,9 @@ type
     /// </remarks>
     property FilterValueLimit: Integer read FFilterValueLimit write FFilterValueLimit default 1000;
     /// <summary>필터 드롭다운 값 목록을 앱이 공급합니다. <c>AHandled</c> 를 세우면 그리드는 모으지 않습니다.</summary>
-    property OnGetFilterValues: TSCGridFilterValuesEvent read FOnGetFilterValues write FOnGetFilterValues;
+    property OnGetFilterValues: TGridFilterValuesEvent read FOnGetFilterValues write FOnGetFilterValues;
     /// <summary>붙여넣기가 행이 모자라 잘렸을 때 발생합니다. 처리하지 않으면 경고를 로그에 남깁니다.</summary>
-    property OnPasteOverflow: TSCGridPasteOverflowEvent read FOnPasteOverflow write FOnPasteOverflow;
+    property OnPasteOverflow: TGridPasteOverflowEvent read FOnPasteOverflow write FOnPasteOverflow;
     /// <summary>
     ///   가상 모드에서 행을 끌어 옮길 때, <b>대신 옮겨 달라</b>고 요청합니다.
     /// </summary>
@@ -4188,7 +4188,7 @@ type
     ///   뜻을 갖는다. 안 붙이면 그리드가 옮길 방법이 없어 끌기 자체가 시작되지 않는다.
     ///   내부 모드(<c>gdmInternal</c>)에서는 그리드가 직접 옮기므로 불리지 않는다.
     /// </remarks>
-    property OnRowMoveRequest: TSCGridRowMoveRequestEvent
+    property OnRowMoveRequest: TGridRowMoveRequestEvent
       read FOnRowMoveRequest write FOnRowMoveRequest;
     /// <summary>
     ///   정렬을 통째로 앱에 맡깁니다. 서버가 이미 정렬해 주는 구조에서 씁니다.
@@ -4197,11 +4197,11 @@ type
     ///   주의: 이 핸들러가 <c>AHandled</c> 를 세우면 <see cref="OnSortCompare"/> 는
     ///   <b>불리지 않는다</b> — 그리드가 비교 자체를 하지 않기 때문이다.
     /// </remarks>
-    property OnSortRows: TSCGridSortRowsEvent read FOnSortRows write FOnSortRows;
+    property OnSortRows: TGridSortRowsEvent read FOnSortRows write FOnSortRows;
     /// <summary>
     ///   정렬 비교를 직접 하고 싶을 때 지정합니다. 처리했다고 표시하면 기본 비교를 건너뜁니다.
     /// </summary>
-    property OnSortCompare: TSCSortCompareEvent read FOnSortCompare write FOnSortCompare;
+    property OnSortCompare: TSortCompareEvent read FOnSortCompare write FOnSortCompare;
   published
     { 상속 프로퍼티 재노출 — public 이 아니라 published 여야 오브젝트 인스펙터에 보이고
       .dfm 에 저장된다. }
@@ -4221,11 +4221,11 @@ type
   end;
 
   /// <summary>
-  ///   팔레트에 올라가는 데이터 그리드. <see cref="TSCCustomGrid"/> 의 기능을 그대로 쓰고
+  ///   팔레트에 올라가는 데이터 그리드. <see cref="TCustomGrid"/> 의 기능을 그대로 쓰고
   ///   프로퍼티를 디자이너에 노출합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCGrid = class(TSCCustomGrid, ISCAccessible, ISCAccessibleEditable,
+  TSCGrid = class(TCustomGrid, ISCAccessible, ISCAccessibleEditable,
     ISCAccessibleGrid, ISCAccessibleScroll, ISCAccessibleMultiSelect,
     ISCAccessibleSelectionEdit, ISCAccessibleFocus, ISCAccessibleSelectionState)
   protected
@@ -4282,7 +4282,7 @@ type
     procedure UIAElementScrollIntoView(const AId: Integer);
 
     // ISCAccessible — UIA 복합(그리드 FragmentRoot + 셀 프래그먼트) 노출.
-    // 트리 파생(TSCTreeList)이 역할·요소 스냅샷·확장 동작을 확장할 수 있도록 일부를 virtual 로 노출한다.
+    // 트리 파생(TTreeList)이 역할·요소 스냅샷·확장 동작을 확장할 수 있도록 일부를 virtual 로 노출한다.
     function  UIARole: TSCUIARole; virtual;
     function  UIAName: string;
     function  UIAValue: string;
@@ -4430,11 +4430,11 @@ uses
 {$ENDREGION}
 
 type
-  { TSCGridColors 를 배열처럼 훑기 위한 뷰. 멤버가 전부 TColor 라 메모리 배치가
+  { TGridColors 를 배열처럼 훑기 위한 뷰. 멤버가 전부 TColor 라 메모리 배치가
     TColor 배열과 같다 — 22개 멤버를 손으로 나열하지 않으려는 것이고, 멤버가
     바뀌면 아래 initialization 의 Assert 가 잡는다. }
-  TSCGridColorArray = array[0..SC_GRID_COLOR_COUNT - 1] of TColor;
-  PSCGridColorArray = ^TSCGridColorArray;
+  TGridColorArray = array[0..SC_GRID_COLOR_COUNT - 1] of TColor;
+  PSCGridColorArray = ^TGridColorArray;
 
 const
   { 셀 버튼 hover 전환용 부분 ID 인코딩 — (열, 행) 두 좌표를 정수 하나로 접는다.
@@ -4500,7 +4500,7 @@ begin
 end;
 
 type
-  TSCRowData = class
+  TRowData = class
     { 주의: TArray<string> 로 선언한다 — `array of string` 은 익명 동적 배열 타입이라
       Delphi 12 에서는 TArray<string> 과 별개 타입으로 취급되고, SetRowCells 의
       `Cells := Copy(AValues)` 가 E2010(Incompatible types) 로 막힌다. 13 은 이 대입을
@@ -4512,7 +4512,7 @@ type
       만들어 데이터 행 인덱스가 안정적이지만, InsertRow/DeleteRow 는 인덱스를 밀어
       (행, 열) 키 사전으로 들면 서식이 엉뚱한 행에 남는다. 여기 두면 둘 다 저절로 따라온다.
       비어 있으면 길이 0 으로 두어 서식 없는 행이 메모리를 쓰지 않게 한다. }
-    Styles: TArray<TSCGridCellStyle>;
+    Styles: TArray<TGridCellStyle>;
 
     { 셀에 딸린 바이너리와 디테일 펼침도 같은 까닭으로 여기 둔다 — (행, 열) 번호를 열쇠로 한 사전에 두면
       행을 끼우거나 지울 때 옆 행의 것이 된다. 비어 있으면 길이 0. }
@@ -4526,12 +4526,12 @@ type
   ///   행 값은 MoveNext 시점에 그리드에서 직접 읽는다 — gdmVirtual 대용량에서 O(1) 메모리.
   ///   주의: Export 는 동기 호출이므로 소스 수명 동안 그리드 인스턴스가 살아있음을 전제한다.
   /// </summary>
-  TSCGridExportSource = class(TInterfacedObject, ISCExportSource)
+  TGridExportSource = class(TInterfacedObject, ISCExportSource)
   private
     FColNames: TArray<string>;
     FDataRow: Integer;
-    FGrid: TSCCustomGrid;
-    FOptions: TSCGridExportOptions;
+    FGrid: TCustomGrid;
+    FOptions: TGridExportOptions;
     FRowCache: TArray<string>;
     FRowCached: Boolean;
     { 합계 행은 데이터가 끝난 <b>뒤</b> 한 번 더 나간다 — 그리드에 그런 '행' 이 없기 때문이다. }
@@ -4540,12 +4540,12 @@ type
     FVisCols: TArray<Integer>;
     procedure EnsureRowCache;
     { 지금 가리키는 행이 데이터가 아니면(그룹 머리글·소계) 그 종류. }
-    function  CurrentKind: TSCDisplayRowKind;
+    function  CurrentKind: TDisplayRowKind;
     procedure FillGroupHeaderCache;
     procedure FillGroupFooterCache;
     procedure FillTotalsCache;
   public
-    constructor Create(AGrid: TSCCustomGrid);
+    constructor Create(AGrid: TCustomGrid);
     function  ColumnCount: Integer;
     function  ColumnName(AIndex: Integer): string;
     function  ColumnType(AIndex: Integer): TSCExportColType;
@@ -4557,9 +4557,9 @@ type
 
 
 
-{$REGION 'TSCGridExportSource'}
+{$REGION 'TGridExportSource'}
 
-constructor TSCGridExportSource.Create(AGrid: TSCCustomGrid);
+constructor TGridExportSource.Create(AGrid: TCustomGrid);
 begin
   inherited Create;
 
@@ -4591,17 +4591,17 @@ begin
   SetLength(FRowCache, LN);
 end;
 
-function TSCGridExportSource.ColumnCount: Integer;
+function TGridExportSource.ColumnCount: Integer;
 begin
   Result := Length(FVisCols);
 end;
 
-function TSCGridExportSource.ColumnName(AIndex: Integer): string;
+function TGridExportSource.ColumnName(AIndex: Integer): string;
 begin
   Result := FColNames[AIndex];
 end;
 
-function TSCGridExportSource.ColumnType(AIndex: Integer): TSCExportColType;
+function TGridExportSource.ColumnType(AIndex: Integer): TSCExportColType;
 begin
   // 컬럼 타입을 넘겨야 JSON·SQL 이 숫자를 숫자로 쓴다 — 안 넘기면 전부 텍스트라 "id": "1" 이 나온다.
   // 라이터는 값이 정규 숫자 표기일 때만 숫자로 쓰므로('00123'·소계 글자는 글자로 남는다) 넘겨도 안전하다.
@@ -4619,7 +4619,7 @@ begin
   end;
 end;
 
-procedure TSCGridExportSource.EnsureRowCache;
+procedure TGridExportSource.EnsureRowCache;
 begin
   { 현재 행 값 지연 캐시 — Value/IsNull 이중 호출 시 GetCell 을 행당 1회로 제한 }
   if FRowCached then
@@ -4665,7 +4665,7 @@ begin
   FRowCached := True;
 end;
 
-procedure TSCGridExportSource.FillGroupHeaderCache;
+procedure TGridExportSource.FillGroupHeaderCache;
 begin
   for var C := 0 to High(FVisCols) do
   begin
@@ -4695,7 +4695,7 @@ begin
   end;
 end;
 
-procedure TSCGridExportSource.FillGroupFooterCache;
+procedure TGridExportSource.FillGroupFooterCache;
 begin
   var LGR := FGrid.GroupRowAt(FViewRow);
   var LAny := False;
@@ -4720,7 +4720,7 @@ begin
   end;
 end;
 
-procedure TSCGridExportSource.FillTotalsCache;
+procedure TGridExportSource.FillTotalsCache;
 begin
   for var C := 0 to High(FVisCols) do
   begin
@@ -4728,13 +4728,13 @@ begin
   end;
 end;
 
-function TSCGridExportSource.IsNull(AIndex: Integer): Boolean;
+function TGridExportSource.IsNull(AIndex: Integer): Boolean;
 begin
   EnsureRowCache;
   Result := FRowCache[AIndex] = SCNullMarker;
 end;
 
-function TSCGridExportSource.CurrentKind: TSCDisplayRowKind;
+function TGridExportSource.CurrentKind: TDisplayRowKind;
 begin
   Result := drData;
 
@@ -4744,7 +4744,7 @@ begin
   end;
 end;
 
-function TSCGridExportSource.MoveNext: Boolean;
+function TGridExportSource.MoveNext: Boolean;
 begin
   Inc(FViewRow);
 
@@ -4814,7 +4814,7 @@ begin
   end;
 end;
 
-procedure TSCGridExportSource.Reset;
+procedure TGridExportSource.Reset;
 begin
   FViewRow := -1;
   FDataRow := -1;
@@ -4822,7 +4822,7 @@ begin
   FTotalsDone := False;
 end;
 
-function TSCGridExportSource.Value(AIndex: Integer): string;
+function TGridExportSource.Value(AIndex: Integer): string;
 begin
   EnsureRowCache;
   { NULL 마커는 원문 노출 대신 빈 문자열 반환 — 라이터는 IsNull 을 먼저 보므로 안전 }
@@ -4838,9 +4838,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCIndicator'}
+{$REGION 'TIndicator'}
 
-constructor TSCIndicator.Create(AOwner: TPersistent);
+constructor TIndicator.Create(AOwner: TPersistent);
 begin
   inherited Create(AOwner);
 
@@ -4856,24 +4856,24 @@ begin
   FWidth := 40;
 end;
 
-destructor TSCIndicator.Destroy;
+destructor TIndicator.Destroy;
 begin
   FFont.Free;
 
   inherited;
 end;
 
-procedure TSCIndicator.Assign(ASource: TPersistent);
+procedure TIndicator.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCIndicator then
+  if ASource is TIndicator then
   begin
     BeginUpdate;
     try
-      FFont.Assign(TSCIndicator(ASource).Font);
-      FMode := TSCIndicator(ASource).Mode;
-      FNumberInterval := TSCIndicator(ASource).NumberInterval;
-      FNumberMode := TSCIndicator(ASource).NumberMode;
-      FWidth := TSCIndicator(ASource).Width;
+      FFont.Assign(TIndicator(ASource).Font);
+      FMode := TIndicator(ASource).Mode;
+      FNumberInterval := TIndicator(ASource).NumberInterval;
+      FNumberMode := TIndicator(ASource).NumberMode;
+      FWidth := TIndicator(ASource).Width;
     finally
       EndUpdate;
     end;
@@ -4882,12 +4882,12 @@ begin
     inherited;
 end;
 
-procedure TSCIndicator.FontChanged(Sender: TObject);
+procedure TIndicator.FontChanged(Sender: TObject);
 begin
   Changed;
 end;
 
-procedure TSCIndicator.SetMode(AValue: TSCIndicatorMode);
+procedure TIndicator.SetMode(AValue: TIndicatorMode);
 begin
   if FMode <> AValue then
   begin
@@ -4896,7 +4896,7 @@ begin
   end;
 end;
 
-procedure TSCIndicator.SetNumberInterval(AValue: Integer);
+procedure TIndicator.SetNumberInterval(AValue: Integer);
 begin
   if AValue < 1 then
   begin
@@ -4910,7 +4910,7 @@ begin
   end;
 end;
 
-procedure TSCIndicator.SetNumberMode(AValue: TSCIndicatorNumberMode);
+procedure TIndicator.SetNumberMode(AValue: TIndicatorNumberMode);
 begin
   if FNumberMode <> AValue then
   begin
@@ -4919,7 +4919,7 @@ begin
   end;
 end;
 
-procedure TSCIndicator.SetWidth(AValue: Integer);
+procedure TIndicator.SetWidth(AValue: Integer);
 begin
   if AValue < 20 then
   begin
@@ -4936,69 +4936,69 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCGridGrouping'}
-constructor TSCGridGrouping.Create(AGrid: TSCCustomGrid);
+{$REGION 'TGridGrouping'}
+constructor TGridGrouping.Create(AGrid: TCustomGrid);
 begin
   inherited Create(AGrid);
   FGrid := AGrid;
 end;
 
-function TSCGridGrouping.GetShowByBox: Boolean;
+function TGridGrouping.GetShowByBox: Boolean;
 begin
   Result := FGrid.FShowGroupByBox;
 end;
 
-function TSCGridGrouping.GetShowByBoxCloseButton: Boolean;
+function TGridGrouping.GetShowByBoxCloseButton: Boolean;
 begin
   Result := FGrid.FShowGroupByBoxClose;
 end;
 
-function TSCGridGrouping.GetShowMarkers: Boolean;
+function TGridGrouping.GetShowMarkers: Boolean;
 begin
   Result := FGrid.FShowGroupMarkers;
 end;
 
-function TSCGridGrouping.GetShowSummaries: Boolean;
+function TGridGrouping.GetShowSummaries: Boolean;
 begin
   Result := FGrid.FShowGroupSummaries;
 end;
 
-function TSCGridGrouping.GetStickyHeaders: Boolean;
+function TGridGrouping.GetStickyHeaders: Boolean;
 begin
   Result := FGrid.FStickyGroupHeaders;
 end;
 
-procedure TSCGridGrouping.SetShowByBox(const AValue: Boolean);
+procedure TGridGrouping.SetShowByBox(const AValue: Boolean);
 begin
   FGrid.SetShowGroupByBox(AValue);
 end;
 
-procedure TSCGridGrouping.SetShowByBoxCloseButton(const AValue: Boolean);
+procedure TGridGrouping.SetShowByBoxCloseButton(const AValue: Boolean);
 begin
   // 원 프로퍼티가 세터 없이 필드 직접 write 였으므로 무효화 없이 동작 보존한다.
   FGrid.FShowGroupByBoxClose := AValue;
 end;
 
-procedure TSCGridGrouping.SetShowMarkers(const AValue: Boolean);
+procedure TGridGrouping.SetShowMarkers(const AValue: Boolean);
 begin
   // 원 프로퍼티가 세터 없이 필드 직접 write 였으므로 무효화 없이 동작 보존한다.
   FGrid.FShowGroupMarkers := AValue;
 end;
 
-procedure TSCGridGrouping.SetShowSummaries(const AValue: Boolean);
+procedure TGridGrouping.SetShowSummaries(const AValue: Boolean);
 begin
   FGrid.SetShowGroupSummaries(AValue);
 end;
 
-procedure TSCGridGrouping.SetStickyHeaders(const AValue: Boolean);
+procedure TGridGrouping.SetStickyHeaders(const AValue: Boolean);
 begin
   // 원 프로퍼티가 세터 없이 필드 직접 write 였으므로 무효화 없이 동작 보존한다.
   FGrid.FStickyGroupHeaders := AValue;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCGridColumn'}
-constructor TSCGridColumn.Create(ACollection: TCollection);
+{$REGION 'TGridColumn'}
+constructor TGridColumn.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
 
@@ -5040,7 +5040,7 @@ begin
   FMinValue := 0;
 end;
 
-destructor TSCGridColumn.Destroy;
+destructor TGridColumn.Destroy;
 begin
   FLookupList.Free;
   FLookupIndex.Free;
@@ -5049,12 +5049,12 @@ begin
   inherited;
 end;
 
-procedure TSCGridColumn.LookupListChanged(ASender: TObject);
+procedure TGridColumn.LookupListChanged(ASender: TObject);
 begin
   FLookupIndexCount := -1;
 end;
 
-function TSCGridColumn.LookupIndexMode: string;
+function TGridColumn.LookupIndexMode: string;
 begin
   var LCaseSensitive := False;
   if FLookupList is TStringList then
@@ -5065,7 +5065,7 @@ begin
   Result := IntToStr(Ord(LCaseSensitive)) + IntToStr(Ord(FLookupList.UseLocale)) + FLookupList.NameValueSeparator;
 end;
 
-function TSCGridColumn.LookupIndexKey(const AName: string): string;
+function TGridColumn.LookupIndexKey(const AName: string): string;
 begin
   { IndexOfName 이 쓰는 TStringList.CompareStrings 와 같은 갈래로 접는다. }
   if (FLookupList is TStringList) and TStringList(FLookupList).CaseSensitive then
@@ -5083,7 +5083,7 @@ begin
   end;
 end;
 
-function TSCGridColumn.FindLookupDisplay(const AValue: string; out ADisplay: string): Boolean;
+function TGridColumn.FindLookupDisplay(const AValue: string; out ADisplay: string): Boolean;
 begin
   ADisplay := '';
 
@@ -5125,13 +5125,13 @@ begin
   end;
 end;
 
-procedure TSCGridColumn.Assign(ASource: TPersistent);
+procedure TGridColumn.Assign(ASource: TPersistent);
 var
-  LSrc: TSCGridColumn;
+  LSrc: TGridColumn;
 begin
-  if ASource is TSCGridColumn then
+  if ASource is TGridColumn then
   begin
-    LSrc := TSCGridColumn(ASource);
+    LSrc := TGridColumn(ASource);
     FAlignment := LSrc.FAlignment;
     FAutoMerge := LSrc.FAutoMerge;
     FCheckExclusive := LSrc.FCheckExclusive;
@@ -5177,9 +5177,9 @@ begin
     inherited;
 end;
 
-function TSCGridColumn.ToEditContext: TSCInplaceEditContext;
+function TGridColumn.ToEditContext: TInplaceEditContext;
 begin
-  Result := Default(TSCInplaceEditContext);
+  Result := Default(TInplaceEditContext);
 
   Result.Alignment := FAlignment;
   Result.ColumnType := FColumnType;
@@ -5194,7 +5194,7 @@ begin
   Result.PickList := FPickList;
 end;
 
-function TSCGridColumn.GetDisplayName: string;
+function TGridColumn.GetDisplayName: string;
 begin
   if FTitle <> '' then
     Result := FTitle
@@ -5202,7 +5202,7 @@ begin
     Result := inherited GetDisplayName;
 end;
 
-procedure TSCGridColumn.SetIndex(AValue: Integer);
+procedure TGridColumn.SetIndex(AValue: Integer);
 begin
   { 주의: 열의 자리를 바꾸는 길은 MoveColumn 하나여야 한다. Columns.Insert 나 Index 대입으로 자리만 바꾸면 셀 값·정렬·
     필터·그룹·변경 추적이 옛 번호에 남아 옆 열의 것이 된다. 여기로 온 자리 바꿈을 MoveColumn 으로 돌려보낸다
@@ -5220,15 +5220,15 @@ begin
   inherited SetIndex(AValue);
 end;
 
-function TSCGridColumn.GetGrid: TSCCustomGrid;
+function TGridColumn.GetGrid: TCustomGrid;
 begin
-  if (Collection <> nil) and (Collection is TSCGridColumns) then
-    Result := TSCCustomGrid(TOwnedCollection(Collection).Owner)
+  if (Collection <> nil) and (Collection is TGridColumns) then
+    Result := TCustomGrid(TOwnedCollection(Collection).Owner)
   else
     Result := nil;
 end;
 
-procedure TSCGridColumn.SetAlignment(AValue: TAlignment);
+procedure TGridColumn.SetAlignment(AValue: TAlignment);
 begin
   if FAlignment <> AValue then
   begin
@@ -5237,7 +5237,7 @@ begin
   end;
 end;
 
-procedure TSCGridColumn.SetSubTextColor(AValue: TColor);
+procedure TGridColumn.SetSubTextColor(AValue: TColor);
 begin
   if FSubTextColor <> AValue then
   begin
@@ -5246,7 +5246,7 @@ begin
   end;
 end;
 
-procedure TSCGridColumn.SetSubTextColumn(AValue: Integer);
+procedure TGridColumn.SetSubTextColumn(AValue: Integer);
 begin
   if AValue < -1 then
   begin
@@ -5262,7 +5262,7 @@ begin
   end;
 end;
 
-procedure TSCGridColumn.SetSubTextFontDelta(AValue: Integer);
+procedure TGridColumn.SetSubTextFontDelta(AValue: Integer);
 begin
   if FSubTextFontDelta <> AValue then
   begin
@@ -5271,7 +5271,7 @@ begin
   end;
 end;
 
-procedure TSCGridColumn.SetLookupList(AValue: TStrings);
+procedure TGridColumn.SetLookupList(AValue: TStrings);
 begin
   FLookupList.Assign(AValue);
   { 앱이 목록을 갈아 끼웠다 — 다음 조회에서 공급원 판정을 다시 한다.
@@ -5281,7 +5281,7 @@ begin
   FLookupOwned := False;
 end;
 
-procedure TSCGridColumn.SetLookupCursor(const AValue: ISCDataCursor);
+procedure TGridColumn.SetLookupCursor(const AValue: ISCDataCursor);
 begin
   if FLookupCursor = AValue then
   begin
@@ -5292,7 +5292,7 @@ begin
   InvalidateLookup;
 end;
 
-procedure TSCGridColumn.SetLookupDisplayField(const AValue: string);
+procedure TGridColumn.SetLookupDisplayField(const AValue: string);
 begin
   if FLookupDisplayField = AValue then
   begin
@@ -5303,7 +5303,7 @@ begin
   InvalidateLookup;
 end;
 
-procedure TSCGridColumn.SetLookupKeyField(const AValue: string);
+procedure TGridColumn.SetLookupKeyField(const AValue: string);
 begin
   if FLookupKeyField = AValue then
   begin
@@ -5314,7 +5314,7 @@ begin
   InvalidateLookup;
 end;
 
-procedure TSCGridColumn.InvalidateLookup;
+procedure TGridColumn.InvalidateLookup;
 begin
   { 주의: 우리가 채운 목록만 지운다 — 앱이 손수 넣은 것을 컴포넌트가 버리면 안 된다. }
   if FLookupOwned and Assigned(FLookupList) then
@@ -5330,18 +5330,18 @@ begin
   Changed(False);
 end;
 
-procedure TSCGridColumn.SetLookupLoaded(AOwned: Boolean);
+procedure TGridColumn.SetLookupLoaded(AOwned: Boolean);
 begin
   FLookupLoaded := True;
   FLookupOwned := AOwned;
 end;
 
-procedure TSCGridColumn.SetPickList(AValue: TStrings);
+procedure TGridColumn.SetPickList(AValue: TStrings);
 begin
   FPickList.Assign(AValue);
 end;
 
-procedure TSCGridColumn.SetColumnType(AValue: TSCColumnType);
+procedure TGridColumn.SetColumnType(AValue: TColumnType);
 begin
   if FColumnType <> AValue then
   begin
@@ -5363,7 +5363,7 @@ begin
   end;
 end;
 
-procedure TSCGridColumn.SetDataField(const AValue: string);
+procedure TGridColumn.SetDataField(const AValue: string);
 begin
   if FDataField = AValue then
   begin
@@ -5374,7 +5374,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCGridColumn.SetFooterFunction(AValue: TSCFooterFunction);
+procedure TGridColumn.SetFooterFunction(AValue: TFooterFunction);
 begin
   if FFooterFunction <> AValue then
   begin
@@ -5383,7 +5383,7 @@ begin
   end;
 end;
 
-procedure TSCGridColumn.SetAutoMerge(AValue: TSCGridAutoMerge);
+procedure TGridColumn.SetAutoMerge(AValue: TGridAutoMerge);
 begin
   if FAutoMerge <> AValue then
   begin
@@ -5392,7 +5392,7 @@ begin
   end;
 end;
 
-procedure TSCGridColumn.SetHeaderGroup(const AValue: string);
+procedure TGridColumn.SetHeaderGroup(const AValue: string);
 begin
   if FHeaderGroup <> AValue then
   begin
@@ -5401,7 +5401,7 @@ begin
   end;
 end;
 
-procedure TSCGridColumn.SetTitle(const AValue: string);
+procedure TGridColumn.SetTitle(const AValue: string);
 begin
   if FTitle <> AValue then
   begin
@@ -5410,7 +5410,7 @@ begin
   end;
 end;
 
-procedure TSCGridColumn.SetVisible(AValue: Boolean);
+procedure TGridColumn.SetVisible(AValue: Boolean);
 begin
   if FVisible <> AValue then
   begin
@@ -5419,7 +5419,7 @@ begin
   end;
 end;
 
-procedure TSCGridColumn.SetWidth(AValue: Integer);
+procedure TGridColumn.SetWidth(AValue: Integer);
 begin
   if AValue < FMinWidth then
     AValue := FMinWidth;
@@ -5433,26 +5433,26 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCGridColumns'}
+{$REGION 'TGridColumns'}
 
-constructor TSCGridColumns.Create(AOwner: TSCCustomGrid);
+constructor TGridColumns.Create(AOwner: TCustomGrid);
 begin
-  inherited Create(AOwner, TSCGridColumn);
+  inherited Create(AOwner, TGridColumn);
 end;
 
-function TSCGridColumns.Add: TSCGridColumn;
+function TGridColumns.Add: TGridColumn;
 begin
-  Result := TSCGridColumn(inherited Add);
+  Result := TGridColumn(inherited Add);
 end;
 
-function TSCGridColumns.AddColumn(const ATitle: string; AWidth: Integer): TSCGridColumn;
+function TGridColumns.AddColumn(const ATitle: string; AWidth: Integer): TGridColumn;
 begin
   Result := Add;
   Result.FTitle := ATitle;
   Result.FWidth := AWidth;
 end;
 
-function TSCGridColumns.AddColumn(const ATitle: string; AColumnType: TSCColumnType; AWidth: Integer): TSCGridColumn;
+function TGridColumns.AddColumn(const ATitle: string; AColumnType: TColumnType; AWidth: Integer): TGridColumn;
 begin
   Result := Add;
   Result.FTitle := ATitle;
@@ -5460,32 +5460,32 @@ begin
   Result.ColumnType := AColumnType;
 end;
 
-function TSCGridColumns.GetItem(AIndex: Integer): TSCGridColumn;
+function TGridColumns.GetItem(AIndex: Integer): TGridColumn;
 begin
-  Result := TSCGridColumn(inherited Items[AIndex]);
+  Result := TGridColumn(inherited Items[AIndex]);
 end;
 
-procedure TSCGridColumns.SetItem(AIndex: Integer; AValue: TSCGridColumn);
+procedure TGridColumns.SetItem(AIndex: Integer; AValue: TGridColumn);
 begin
   inherited Items[AIndex] := AValue;
 end;
 
-procedure TSCGridColumns.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
+procedure TGridColumns.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
 begin
   inherited Notify(AItem, AAction);
 
-  var LGrid := TSCCustomGrid(Owner);
-  if (LGrid <> nil) and (AItem is TSCGridColumn) then
+  var LGrid := TCustomGrid(Owner);
+  if (LGrid <> nil) and (AItem is TGridColumn) then
   begin
-    LGrid.ColumnNotify(TSCGridColumn(AItem), AAction);
+    LGrid.ColumnNotify(TGridColumn(AItem), AAction);
   end;
 end;
 
-procedure TSCGridColumns.Update(AItem: TCollectionItem);
+procedure TGridColumns.Update(AItem: TCollectionItem);
 var
-  LGrid: TSCCustomGrid;
+  LGrid: TCustomGrid;
 begin
-  LGrid := TSCCustomGrid(Owner);
+  LGrid := TCustomGrid(Owner);
   if LGrid <> nil then
   begin
     { 주의: 컬럼 폭·표시·순서가 바뀌면 배치 슬롯이 낡는다. 집계 대상(FooterFunction)도 여기로 온다. }
@@ -5508,26 +5508,26 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCGridRowList'}
-constructor TSCGridRowList.Create;
+{$REGION 'TGridRowList'}
+constructor TGridRowList.Create;
 begin
   FCounts := TDictionary<Integer, Integer>.Create;
   inherited Create;
 end;
 
-destructor TSCGridRowList.Destroy;
+destructor TGridRowList.Destroy;
 begin
   // 주의: inherited 가 Clear 하며 Notify 를 부르므로 개수표는 그 뒤에 푼다.
   inherited;
   FCounts.Free;
 end;
 
-function TSCGridRowList.Contains(const AValue: Integer): Boolean;
+function TGridRowList.Contains(const AValue: Integer): Boolean;
 begin
   Result := FCounts.ContainsKey(AValue);
 end;
 
-procedure TSCGridRowList.Notify(const AItem: Integer; AAction: TCollectionNotification);
+procedure TGridRowList.Notify(const AItem: Integer; AAction: TCollectionNotification);
 begin
   inherited;
 
@@ -5558,9 +5558,9 @@ begin
   end;
 end;
 {$ENDREGION}
-{$REGION 'TSCCustomGrid'}
+{$REGION 'TCustomGrid'}
 
-constructor TSCCustomGrid.Create(AOwner: TComponent);
+constructor TCustomGrid.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -5572,12 +5572,12 @@ begin
   FAutoFitMaxWidth := DefaultAutoFitMaxWidth;
   FAutoFitPadding := AUTOFIT_PAD_96;
   FCol := 0;
-  FColumns := TSCGridColumns.Create(Self);
-  FDetailColumns := TSCGridColumns.Create(Self);
+  FColumns := TGridColumns.Create(Self);
+  FDetailColumns := TGridColumns.Create(Self);
   FDetailIndent := 24;      // 96DPI 논리값
   FDetailRowHeight := 0;    // 0 = 마스터 행 높이와 동일
   FShowDetailHeader := True;
-  FStyleRules := TSCGridStyleRules.Create(Self);
+  FStyleRules := TGridStyleRules.Create(Self);
   FRuleStatsCache := TDictionary<Integer, TRuleStats>.Create;
   FFooterCache := TDictionary<Integer, string>.Create;
   FFooterCacheRows := -1;
@@ -5613,10 +5613,10 @@ begin
   ShowHint := True;
   ParentShowHint := False;
   FHoverHeaderCol := -1;
-  FIndicator := TSCIndicator.Create(Self);
+  FIndicator := TIndicator.Create(Self);
   FIndicator.OnChanged := IndicatorChanged;
-  FMerges := TList<TSCMergeRange>.Create;
-  FAutoMerges := TList<TSCMergeRange>.Create;
+  FMerges := TList<TMergeRange>.Create;
+  FAutoMerges := TList<TMergeRange>.Create;
   FNullStyle := nsHighlight;
   FOptions := [goColResize, goAlternateRows, goGridLines, goIndicator, goRowPointer];
   FRowResizable := True;
@@ -5639,22 +5639,22 @@ begin
     편집 가능한 그리드에서는 마지막 행을 편집할 때 가로바가 덮는 화면이 흔하다. }
   FHScrollBarStyle := sbsAuto;
   FVScrollBarStyle := sbsAuto;
-  FSelection := TSCGridSelection.Create;
-  FUndo := TSCGridUndoStack.Create;
-  FUndoBatch := TList<TSCGridCellEdit>.Create;
-  FUndoBatchSteps := TList<TSCGridUndoEntry>.Create;
+  FSelection := TGridSelection.Create;
+  FUndo := TGridUndoStack.Create;
+  FUndoBatch := TList<TGridCellEdit>.Create;
+  FUndoBatchSteps := TList<TGridUndoEntry>.Create;
   FUndoEnabled := True;
-  FSelectedRows := TSCGridRowList.Create;
-  FSortKeys := TList<TSCSortKey>.Create;
+  FSelectedRows := TGridRowList.Create;
+  FSortKeys := TList<TSortKey>.Create;
   FSortMap := TList<Integer>.Create;
-  FFilters := TObjectDictionary<Integer, TSCColumnFilter>.Create([doOwnsValues]);
+  FFilters := TObjectDictionary<Integer, TColumnFilter>.Create([doOwnsValues]);
   FFilterExprs := TDictionary<Integer, string>.Create;
   FFilterEditCol := -1;
   { 루트는 항상 그룹이다 — 자식이 없으면 "필터 없음". }
-  FFilterTree := TSCFilterNode.Create(fnkGroup);
+  FFilterTree := TFilterNode.Create(fnkGroup);
   FFilteredMap := TList<Integer>.Create;
   FGroupColumns := TList<Integer>.Create;
-  FDisplayRows := TList<TSCDisplayRow>.Create;
+  FDisplayRows := TList<TDisplayRow>.Create;
   FCollapsedGroups := TDictionary<string, Boolean>.Create;
   FGroupAggCache := TDictionary<string, string>.Create;
   FShowGroupSummaries := True;
@@ -5662,8 +5662,8 @@ begin
   FShowGroupMarkers := True;
   FShowGroupByBoxClose := False;
   FGroupByCloseHover := False;
-  FGrouping := TSCGridGrouping.Create(Self);
-  FCustomMenuItems := TSCGridMenuItems.Create(Self, TSCGridMenuItem);
+  FGrouping := TGridGrouping.Create(Self);
+  FCustomMenuItems := TGridMenuItems.Create(Self, TGridMenuItem);
   FDefaultPopupMenus := True;
   FImageCache := TDictionary<string, ID2D1Bitmap>.Create;
   FImageCacheGen := 0;
@@ -5685,19 +5685,19 @@ begin
   InitThemeColors(FTheme);
 end;
 
-{$REGION 'TSCGridEditors'}
+{$REGION 'TGridEditors'}
 
-class constructor TSCGridEditors.Create;
+class constructor TGridEditors.Create;
 begin
-  FItems := TDictionary<string, TSCGridEditorFactory>.Create;
+  FItems := TDictionary<string, TGridEditorFactory>.Create;
 end;
 
-class destructor TSCGridEditors.Destroy;
+class destructor TGridEditors.Destroy;
 begin
   FItems.Free;
 end;
 
-class procedure TSCGridEditors.Register(const AName: string; const AFactory: TSCGridEditorFactory);
+class procedure TGridEditors.Register(const AName: string; const AFactory: TGridEditorFactory);
 begin
   if (Trim(AName) = '') or not Assigned(AFactory) then
   begin
@@ -5707,26 +5707,26 @@ begin
   FItems.AddOrSetValue(LowerCase(Trim(AName)), AFactory);
 end;
 
-class procedure TSCGridEditors.Unregister(const AName: string);
+class procedure TGridEditors.Unregister(const AName: string);
 begin
   FItems.Remove(LowerCase(Trim(AName)));
 end;
 
-class function TSCGridEditors.Find(const AName: string; out AFactory: TSCGridEditorFactory): Boolean;
+class function TGridEditors.Find(const AName: string; out AFactory: TGridEditorFactory): Boolean;
 begin
   Result := FItems.TryGetValue(LowerCase(Trim(AName)), AFactory);
 end;
 
-class function TSCGridEditors.Names: TArray<string>;
+class function TGridEditors.Names: TArray<string>;
 begin
   Result := FItems.Keys.ToArray;
 end;
 
 {$ENDREGION}
 
-procedure TSCCustomGrid.CreateInplaceEditors;
+procedure TCustomGrid.CreateInplaceEditors;
 
-  procedure Wire(AEditor: TSCCustomEdit);
+  procedure Wire(AEditor: TCustomEdit);
   begin
     AEditor.Parent := Self;
     AEditor.Visible := False;
@@ -5742,7 +5742,7 @@ procedure TSCCustomGrid.CreateInplaceEditors;
   end;
 
 begin
-  for var LKind := Low(TSCEditorKind) to High(TSCEditorKind) do
+  for var LKind := Low(TEditorKind) to High(TEditorKind) do
   begin
     FInplaceEditors[LKind] := nil;
   end;
@@ -5757,32 +5757,32 @@ begin
   end;
 
   { 텍스트 }
-  var LText := TSCGridTextEdit.Create(Self);
+  var LText := TGridTextEdit.Create(Self);
   Wire(LText);
   LText.OnKeyPress := EditorKeyPress;   // ctNumber 숫자 필터
   FInplaceEditors[ekText] := LText;
 
   { 스핀 }
-  var LSpin := TSCGridSpinInplaceEdit.Create(Self);
+  var LSpin := TGridSpinInplaceEdit.Create(Self);
   Wire(LSpin);
   FInplaceEditors[ekSpin] := LSpin;
 
   { 콤보(자유입력) }
-  var LCombo := TSCGridComboInplaceEdit.Create(Self);
+  var LCombo := TGridComboInplaceEdit.Create(Self);
   Wire(LCombo);
   LCombo.SelectionOnly := False;
   LCombo.AutoFilter := False;   // 셀 기존값으로 드롭다운이 자동 필터링되면 전체 목록을 못 봄(구 TSCGridCombo 동작 복원)
   FInplaceEditors[ekCombo] := LCombo;
 
   { 드롭다운(선택 전용) }
-  var LDrop := TSCGridComboInplaceEdit.Create(Self);
+  var LDrop := TGridComboInplaceEdit.Create(Self);
   Wire(LDrop);
   LDrop.SelectionOnly := True;
   LDrop.AutoFilter := False;    // 선택 전용에서 기존값 일치 시 그 항목만 남아 변경 불가 → 필터 비활성
   FInplaceEditors[ekDropDown] := LDrop;
 
   { 날짜 }
-  var LDate := TSCGridDateInplaceEdit.Create(Self);
+  var LDate := TGridDateInplaceEdit.Create(Self);
   LDate.Parent := Self;
   LDate.Visible := False;
   LDate.ShowBorder := False;
@@ -5792,7 +5792,7 @@ begin
   FInplaceEditors[ekDate] := LDate;
 
   { 메모(셀 아래 팝업 — 테두리 유지) }
-  var LMemo := TSCGridMemoInplaceEdit.Create(Self);
+  var LMemo := TGridMemoInplaceEdit.Create(Self);
   LMemo.Parent := Self;
   LMemo.Visible := False;
   LMemo.ScrollBars := ssBoth;
@@ -5802,7 +5802,7 @@ begin
 
   { 주의: 디자인 화면에서는 Visible = False 여도 컨트롤이 보인다(VCL 은 csNoDesignVisible 이 없으면 숨김을 무시한다) —
     칸 편집기는 셀을 편집할 때만 쓰는 부품이라 폼 디자이너에 빈 상자·▾ 로 드러나지 않게 한다. }
-  for var LKind := Low(TSCEditorKind) to High(TSCEditorKind) do
+  for var LKind := Low(TEditorKind) to High(TEditorKind) do
   begin
     if Assigned(FInplaceEditors[LKind]) and ((FInplaceEditors[LKind] as TObject) is TControl) then
     begin
@@ -5812,7 +5812,7 @@ begin
   end;
 end;
 
-destructor TSCCustomGrid.Destroy;
+destructor TCustomGrid.Destroy;
 begin
   TSCCrashReport.Breadcrumb('Grid.Destroy begin rows=' + IntToStr(FRows.Count));
   FOnScrollEnd := nil;
@@ -5851,7 +5851,7 @@ begin
   FreeAndNil(FHeaderCheckCache);
   FreeAndNil(FGroupChildCounts);
   FActiveEditor := nil;
-  for var LKind := Low(TSCEditorKind) to High(TSCEditorKind) do
+  for var LKind := Low(TEditorKind) to High(TEditorKind) do
   begin
     FInplaceEditors[LKind] := nil;
   end;
@@ -5861,12 +5861,12 @@ begin
   inherited;
 end;
 
-procedure TSCCustomGrid.CloseEdit(AAccept: Boolean);
+procedure TCustomGrid.CloseEdit(AAccept: Boolean);
 begin
   HideEditor(AAccept);
 end;
 
-procedure TSCCustomGrid.AutoFitColumn(AColIndex: Integer);
+procedure TCustomGrid.AutoFitColumn(AColIndex: Integer);
 var
   LMaxW, LW, LRowCount: Integer;
 begin
@@ -5909,11 +5909,11 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.InferColumnType(AColIndex: Integer);
+procedure TCustomGrid.InferColumnType(AColIndex: Integer);
 const
   SAMPLE_LIMIT = 200;
 var
-  LCol: TSCGridColumn;
+  LCol: TGridColumn;
   LRowCount, LChecked, LNumeric, LDate, LBool: Integer;
   LDummyD: Double;
   LDummyDT: TDateTime;
@@ -5988,11 +5988,11 @@ begin
     LCol.ColumnType := ctBoolean;
 end;
 
-procedure TSCCustomGrid.InferTypeAndAutoFit(AColIndex: Integer);
+procedure TCustomGrid.InferTypeAndAutoFit(AColIndex: Integer);
 const
   SAMPLE_LIMIT = 200;
 var
-  LCol: TSCGridColumn;
+  LCol: TGridColumn;
   LRowCount, LChecked, LNumeric, LDate, LBool: Integer;
   LMaxW, LW: Integer;
   LDoInfer: Boolean;
@@ -6091,9 +6091,9 @@ begin
   Invalidate;
 end;
 
-function TSCCustomGrid.AddRow: Integer;
+function TCustomGrid.AddRow: Integer;
 var
-  LRow: TSCRowData;
+  LRow: TRowData;
 begin
   DataChanged;
 
@@ -6102,7 +6102,7 @@ begin
   if FDataMode <> gdmInternal then
     Exit(-1);
 
-  LRow := TSCRowData.Create;
+  LRow := TRowData.Create;
   LRow.RowHeight := 0;
   SetLength(LRow.Cells, FColumns.Count);
   FRows.Add(LRow);
@@ -6129,7 +6129,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.AddEditableRow: Integer;
+function TCustomGrid.AddEditableRow: Integer;
 begin
   if FDataMode <> gdmInternal then
   begin
@@ -6145,9 +6145,9 @@ begin
   Result := FRows.Count - 1;
 end;
 
-procedure TSCCustomGrid.SetRowCells(ARow: Integer; const AValues: TArray<string>);
+procedure TCustomGrid.SetRowCells(ARow: Integer; const AValues: TArray<string>);
 var
-  LRow: TSCRowData;
+  LRow: TRowData;
 begin
   DataChanged;
 
@@ -6163,7 +6163,7 @@ begin
   if (ARow < 0) or (ARow >= FRows.Count) then
     Exit;
 
-  LRow := TSCRowData(FRows[ARow]);
+  LRow := TRowData(FRows[ARow]);
 
   { 셀 단위 SetCell 반복과 정확히 동일한 최종 상태:
     - 인덱스 0..High(AValues) 는 AValues 값
@@ -6177,12 +6177,12 @@ begin
     InvalidateRow(ARow);
 end;
 
-procedure TSCCustomGrid.BeginUpdate;
+procedure TCustomGrid.BeginUpdate;
 begin
   Inc(FUpdateCount);
 end;
 
-function TSCCustomGrid.CanToggleCheck(ACol, ARow: Integer): Boolean;
+function TCustomGrid.CanToggleCheck(ACol, ARow: Integer): Boolean;
 begin
   Result := False;
 
@@ -6233,7 +6233,7 @@ begin
   Result := Enabled and not FColumns[ACol].ReadOnly;
 end;
 
-function TSCCustomGrid.CanCheckRow(ACol, ADataRow: Integer): Boolean;
+function TCustomGrid.CanCheckRow(ACol, ADataRow: Integer): Boolean;
 begin
   Result := True;
 
@@ -6243,7 +6243,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.CanEdit: Boolean;
+function TCustomGrid.CanEdit: Boolean;
 var
   LCanEdit: Boolean;
 begin
@@ -6286,7 +6286,7 @@ begin
   Result := LCanEdit;
 end;
 
-function TSCCustomGrid.CellRect(ACol, ARow: Integer): TRect;
+function TCustomGrid.CellRect(ACol, ARow: Integer): TRect;
 var
   LX, LY, LH: Integer;
 begin
@@ -6297,7 +6297,7 @@ begin
   LH := GetActualRowHeight(ARow) - PreviewBandHeight(ARow);
 
   var LW := Sc96(FColumns[ACol].Width);
-  var LSlot: TSCGridCellSlot;
+  var LSlot: TGridCellSlot;
 
   if SlotOfColumnInRow(ACol, ARow, LSlot) then
   begin
@@ -6322,13 +6322,13 @@ begin
   Result := Rect(LX, LY, LX + LW, LY + LH);
 
   { 머지 앵커이면 머지 영역 반환 }
-  var LMergeC: TSCMergeRange;
+  var LMergeC: TMergeRange;
   if (MergeCount > 0) and FindMerge(ACol, ARow, LMergeC) and
      (LMergeC.Col = ACol) and (LMergeC.Row = ARow) then
     Result := MergedCellRect(LMergeC);
 end;
 
-procedure TSCCustomGrid.Clear;
+procedure TCustomGrid.Clear;
 begin
   DataChanged;
 
@@ -6360,13 +6360,13 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.ClearMerges;
+procedure TCustomGrid.ClearMerges;
 begin
   FMerges.Clear;
   Invalidate;
 end;
 
-function TSCCustomGrid.ColAtX(AX: Integer): Integer;
+function TCustomGrid.ColAtX(AX: Integer): Integer;
 begin
   Result := -1;
 
@@ -6408,7 +6408,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.CellColAtPos(AX, AY: Integer): Integer;
+function TCustomGrid.CellColAtPos(AX, AY: Integer): Integer;
 begin
   var LLines := RowLineCount;
   if LLines <= 1 then
@@ -6446,11 +6446,11 @@ begin
   end;
 end;
 
-function TSCCustomGrid.NextCellCol(ACol, ADelta: Integer): Integer;
+function TCustomGrid.NextCellCol(ACol, ADelta: Integer): Integer;
 begin
   Result := ACol;
 
-  var LCur: TSCGridCellSlot;
+  var LCur: TGridCellSlot;
   if not SlotOfColumn(ACol, LCur) then
   begin
     { 슬롯이 없는 컬럼(숨김 등)은 옛 방식대로 인덱스로 움직인다. }
@@ -6506,11 +6506,11 @@ begin
   end;
 end;
 
-function TSCCustomGrid.NearestColInLine(ACol, ATargetLine: Integer): Integer;
+function TCustomGrid.NearestColInLine(ACol, ATargetLine: Integer): Integer;
 begin
   Result := -1;
 
-  var LCur: TSCGridCellSlot;
+  var LCur: TGridCellSlot;
   if not SlotOfColumn(ACol, LCur) then
   begin
     Exit;
@@ -6542,7 +6542,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.NextCellLine(ACol, ADelta: Integer; out ANewCol: Integer): Boolean;
+function TCustomGrid.NextCellLine(ACol, ADelta: Integer; out ANewCol: Integer): Boolean;
 begin
   Result := False;
   ANewCol := ACol;
@@ -6553,7 +6553,7 @@ begin
     Exit;
   end;
 
-  var LCur: TSCGridCellSlot;
+  var LCur: TGridCellSlot;
   if not SlotOfColumn(ACol, LCur) then
   begin
     Exit;
@@ -6584,22 +6584,22 @@ begin
   Result := True;
 end;
 
-function TSCCustomGrid.GetCellBoundingRect(ACol, ARow: Integer): TRect;
+function TCustomGrid.GetCellBoundingRect(ACol, ARow: Integer): TRect;
 begin
   Result := CellRect(ACol, ARow);
 end;
 
-function TSCCustomGrid.GetRowAt(AY: Integer): Integer;
+function TCustomGrid.GetRowAt(AY: Integer): Integer;
 begin
   Result := RowAtY(AY);
 end;
 
-function TSCCustomGrid.GetColAt(AX: Integer): Integer;
+function TCustomGrid.GetColAt(AX: Integer): Integer;
 begin
   Result := ColAtX(AX);
 end;
 
-function TSCCustomGrid.ColLeft(AColIndex: Integer): Integer;
+function TCustomGrid.ColLeft(AColIndex: Integer): Integer;
 var
   I: Integer;
 begin
@@ -6611,17 +6611,17 @@ begin
   end;
 end;
 
-function TSCCustomGrid.FooterValue(ACol: Integer): string;
+function TCustomGrid.FooterValue(ACol: Integer): string;
 begin
   Result := CalcFooterValue(ACol);
 end;
 
-procedure TSCCustomGrid.NotifyDataChanged;
+procedure TCustomGrid.NotifyDataChanged;
 begin
   DataChanged;
 end;
 
-function TSCCustomGrid.CalcFooterValue(ACol: Integer): string;
+function TCustomGrid.CalcFooterValue(ACol: Integer): string;
 begin
   if (FDataMode <> gdmInternal) and not FFooterCacheInVirtualMode then
   begin
@@ -6645,12 +6645,12 @@ begin
   FFooterCache.Add(ACol, Result);
 end;
 
-procedure TSCCustomGrid.DataChanged;
+procedure TCustomGrid.DataChanged;
 begin
   Inc(FDataStamp);
 end;
 
-function TSCCustomGrid.ComputeFooterValue(ACol: Integer): string;
+function TCustomGrid.ComputeFooterValue(ACol: Integer): string;
 var
   LCount, I, LRowCount: Integer;
   LSum, LVal: Double;
@@ -6716,7 +6716,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.FixedRowsTop: Integer;
+function TCustomGrid.FixedRowsTop: Integer;
 begin
   { 필터 행은 헤더 바로 아래에 붙는다 — 데이터 시작점을 그만큼 더 내린다. }
   if FShowHeader then
@@ -6725,7 +6725,7 @@ begin
     Result := GetExtraTopHeight;
 end;
 
-function TSCCustomGrid.EffectiveFixedRows: Integer;
+function TCustomGrid.EffectiveFixedRows: Integer;
 begin
   if (FFixedRows <= 0) or IsGrouped then
   begin
@@ -6741,7 +6741,7 @@ begin
   Result := Max(0, Min(FFixedRows, LDataRows));
 end;
 
-function TSCCustomGrid.FixedRowsHeight: Integer;
+function TCustomGrid.FixedRowsHeight: Integer;
 begin
   Result := 0;
   for var I := 0 to EffectiveFixedRows - 1 do
@@ -6750,17 +6750,17 @@ begin
   end;
 end;
 
-function TSCCustomGrid.FirstScrollRow: Integer;
+function TCustomGrid.FirstScrollRow: Integer;
 begin
   Result := Max(FTopRow, EffectiveFixedRows);
 end;
 
-function TSCCustomGrid.MergeCount: Integer;
+function TCustomGrid.MergeCount: Integer;
 begin
   Result := FMerges.Count + FAutoMerges.Count;
 end;
 
-function TSCCustomGrid.MergeItem(AIndex: Integer): TSCMergeRange;
+function TCustomGrid.MergeItem(AIndex: Integer): TMergeRange;
 begin
   if AIndex < FMerges.Count then
   begin
@@ -6772,7 +6772,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.HasAnyAutoMerge: Boolean;
+function TCustomGrid.HasAnyAutoMerge: Boolean;
 begin
   for var I := 0 to FColumns.Count - 1 do
   begin
@@ -6785,7 +6785,7 @@ begin
   Result := False;
 end;
 
-function TSCCustomGrid.LeftAutoMergeColumn(ACol: Integer): Integer;
+function TCustomGrid.LeftAutoMergeColumn(ACol: Integer): Integer;
 begin
   for var I := ACol - 1 downto 0 do
   begin
@@ -6798,7 +6798,7 @@ begin
   Result := -1;
 end;
 
-function TSCCustomGrid.AutoMergeEqual(ACol, ARow1, ARow2: Integer): Boolean;
+function TCustomGrid.AutoMergeEqual(ACol, ARow1, ARow2: Integer): Boolean;
 begin
   Result := False;
 
@@ -6828,7 +6828,7 @@ begin
   Result := True;
 end;
 
-procedure TSCCustomGrid.BuildAutoMergeBand(AFirst, ALast: Integer);
+procedure TCustomGrid.BuildAutoMergeBand(AFirst, ALast: Integer);
 begin
   if ALast < AFirst then
   begin
@@ -6861,7 +6861,7 @@ begin
 
       if (LLen >= 2) or LExtendsUp or LExtendsDown then
       begin
-        var LMerge: TSCMergeRange;
+        var LMerge: TMergeRange;
         LMerge.Col := LCol;
         LMerge.Row := LStart;
         LMerge.ColSpan := 1;
@@ -6874,7 +6874,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.RebuildAutoMerges;
+procedure TCustomGrid.RebuildAutoMerges;
 begin
   FAutoMerges.Clear;
 
@@ -6899,7 +6899,7 @@ begin
   BuildAutoMergeBand(LFirst, LLast);
 end;
 
-function TSCCustomGrid.DoValidateEdit(ACol, ADataRow: Integer; const AValue: string;
+function TCustomGrid.DoValidateEdit(ACol, ADataRow: Integer; const AValue: string;
   out AErrorText: string): Boolean;
 begin
   AErrorText := '';
@@ -6911,7 +6911,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.DoEditCommitted(ACol, ADataRow: Integer; const AOldValue, ANewValue: string);
+procedure TCustomGrid.DoEditCommitted(ACol, ADataRow: Integer; const AOldValue, ANewValue: string);
 begin
   if Assigned(FOnEditCommitted) then
   begin
@@ -6919,7 +6919,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.RefocusEditor;
+procedure TCustomGrid.RefocusEditor;
 begin
   { EditorExit(포커스 이탈) 안에서 불리면 SetFocus 가 다시 Exit 를 부를 수 있다 — 한 번만 되돌린다. }
   if FRefocusingEditor or (FActiveEditor = nil) then
@@ -6939,7 +6939,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.PaintEditError;
+procedure TCustomGrid.PaintEditError;
 begin
   if not FEditing or (FEditErrorText = '') or (D2D = nil) or
      (FEditCol < 0) or (FEditCol >= FColumns.Count) or (FEditRow < 0) then
@@ -6966,7 +6966,7 @@ begin
   D2D.DrawTextRect(LBox, FEditErrorText, taLeftJustify, clRed, 1.0, LPad);
 end;
 
-function TSCCustomGrid.FindAutoMerge(ACol, ARow: Integer; out AMerge: TSCMergeRange): Boolean;
+function TCustomGrid.FindAutoMerge(ACol, ARow: Integer; out AMerge: TMergeRange): Boolean;
 begin
   for var I := 0 to FAutoMerges.Count - 1 do
   begin
@@ -6982,7 +6982,7 @@ begin
   Result := False;
 end;
 
-function TSCCustomGrid.ContentTop: Integer;
+function TCustomGrid.ContentTop: Integer;
 begin
   { PERF: paint 프레임 캐시 — 프레임 내 불변 }
   if FPaintCacheValid then
@@ -6993,7 +6993,7 @@ begin
   Result := FixedRowsTop + FixedRowsHeight;
 end;
 
-function TSCCustomGrid.DataBottom: Integer;
+function TCustomGrid.DataBottom: Integer;
 begin
   { PERF: paint 프레임 캐시 — 프레임 내 불변 }
   if FPaintCacheValid then
@@ -7003,12 +7003,12 @@ begin
     FooterAreaHeight - GetEffectiveHScrollHeight;
 end;
 
-function TSCCustomGrid.VScrollW: Integer;
+function TCustomGrid.VScrollW: Integer;
 begin
-  Result := TSCScrollBarRenderer.BarThickness(CurrentPPI);
+  Result := TScrollBarRenderer.BarThickness(CurrentPPI);
 end;
 
-function TSCCustomGrid.DataRight: Integer;
+function TCustomGrid.DataRight: Integer;
 begin
   { sbsOverlay 는 콘텐츠 위에 떠서 그려지므로 너비를 차지하지 않는다. }
   if FVScrollBarStyle in [sbsNone, sbsOverlay] then
@@ -7020,7 +7020,7 @@ begin
     Result := ClientWidth - VScrollW;
 end;
 
-function TSCCustomGrid.VScrollBarLeft: Integer;
+function TCustomGrid.VScrollBarLeft: Integer;
 begin
   { overlay 모드에서 수직 스크롤바는 클라이언트 오른쪽 끝 VScrollW 폭에 그려진다.
     비-overlay 는 DataRight(= ClientWidth - VScrollW) 에서 시작. }
@@ -7033,11 +7033,11 @@ begin
     넓어진 쪽으로 옮기는 순간 접히지 않고, 거기서 누른 클릭도 셀로 새지 않는다. }
   if FVScrollHover or FVScrollDragging then
   begin
-    Result := System.Math.Min(Result, ClientWidth - TSCScrollBarRenderer.ExpandedThickness(CurrentPPI));
+    Result := System.Math.Min(Result, ClientWidth - TScrollBarRenderer.ExpandedThickness(CurrentPPI));
   end;
 end;
 
-procedure TSCCustomGrid.ScrollHorzTo(AValue: Integer);
+procedure TCustomGrid.ScrollHorzTo(AValue: Integer);
 begin
   var LMax := System.Math.Max(0, TotalColumnsWidth - (DataRight - IndicatorOffset));
   var LNew := EnsureRange(AValue, 0, LMax);
@@ -7049,7 +7049,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetHScrollBarStyle(AValue: TSCScrollBarStyle);
+procedure TCustomGrid.SetHScrollBarStyle(AValue: TScrollBarStyle);
 begin
   if FHScrollBarStyle = AValue then
   begin
@@ -7064,7 +7064,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.SetVScrollBarStyle(AValue: TSCScrollBarStyle);
+procedure TCustomGrid.SetVScrollBarStyle(AValue: TScrollBarStyle);
 begin
   if FVScrollBarStyle = AValue then
   begin
@@ -7079,9 +7079,9 @@ begin
   Invalidate;
 end;
 
-function TSCCustomGrid.VScrollBarState: TSCScrollBarState;
+function TCustomGrid.VScrollBarState: TScrollBarState;
 begin
-  Result := Default(TSCScrollBarState);
+  Result := Default(TScrollBarState);
 
   var LLeft := DataRight;
 
@@ -7105,9 +7105,9 @@ begin
   Result.ShowArrows := True;
 end;
 
-function TSCCustomGrid.HScrollBarState: TSCScrollBarState;
+function TCustomGrid.HScrollBarState: TScrollBarState;
 begin
-  Result := Default(TSCScrollBarState);
+  Result := Default(TScrollBarState);
 
   var LTop: Integer;
   var LBot: Integer;
@@ -7136,7 +7136,7 @@ begin
   Result.ShowArrows := True;
 end;
 
-function TSCCustomGrid.HScrollHitBounds(out ATop, ABot: Integer): Boolean;
+function TCustomGrid.HScrollHitBounds(out ATop, ABot: Integer): Boolean;
 begin
   { overlay/비overlay 공통으로 수평 스크롤바 띠의 Y 범위와 활성 여부를 반환.
     PaintHScrollBar 의 paint 좌표와 정확히 일치하도록 계산. }
@@ -7157,11 +7157,11 @@ begin
   { 세로바와 같은 까닭으로 확장 중에는 위쪽으로 넓어진 띠까지 판정한다. }
   if Result and (FHScrollHover or FHScrollDragging) then
   begin
-    ATop := System.Math.Min(ATop, ABot - TSCScrollBarRenderer.ExpandedThickness(CurrentPPI));
+    ATop := System.Math.Min(ATop, ABot - TScrollBarRenderer.ExpandedThickness(CurrentPPI));
   end;
 end;
 
-function TSCCustomGrid.GetEffectiveHScrollHeight: Integer;
+function TCustomGrid.GetEffectiveHScrollHeight: Integer;
 begin
   { sbsNone/sbsOverlay 는 높이를 차지하지 않는다(오버레이는 콘텐츠 위에 표시). }
   if FHScrollBarStyle in [sbsNone, sbsOverlay] then
@@ -7179,7 +7179,7 @@ begin
   Result := VScrollW;
 end;
 
-function TSCCustomGrid.FindMerge(ACol, ARow: Integer; out AMerge: TSCMergeRange): Boolean;
+function TCustomGrid.FindMerge(ACol, ARow: Integer; out AMerge: TMergeRange): Boolean;
 begin
   Result := False;
 
@@ -7190,7 +7190,7 @@ begin
 
   if LLines > 1 then
   begin
-    var LSlot: TSCGridCellSlot;
+    var LSlot: TGridCellSlot;
     if not SlotOfColumn(ACol, LSlot) then
     begin
       Exit;
@@ -7204,7 +7204,7 @@ begin
         Continue;
       end;
 
-      var LAnchor: TSCGridCellSlot;
+      var LAnchor: TGridCellSlot;
       if not SlotOfColumn(LM.Col, LAnchor) then
       begin
         Continue;
@@ -7251,7 +7251,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.IsCellSelected(ACol, ARow: Integer): Boolean;
+function TCustomGrid.IsCellSelected(ACol, ARow: Integer): Boolean;
 begin
   if FSelectionMode = smRow then
   begin
@@ -7267,12 +7267,12 @@ begin
   Result := FSelection.Contains(ACol, ARow);
 end;
 
-function TSCCustomGrid.IsRangeActiveCell(ACol, ARow: Integer): Boolean;
+function TCustomGrid.IsRangeActiveCell(ACol, ARow: Integer): Boolean;
 begin
   Result := IsRangeSelect and (ACol = FCol) and (ARow = FRow) and (FSelection.CellCount > 1);
 end;
 
-function TSCCustomGrid.MergeSpanWidth(const AMerge: TSCMergeRange): Integer;
+function TCustomGrid.MergeSpanWidth(const AMerge: TMergeRange): Integer;
 begin
   { 주의: 슬롯 폭을 쓴다. 다중 줄에서 마지막 컬럼은 남는 폭만큼 늘어나 있어 Columns[].Width 로
     더하면 머지 영역이 짧아진다. }
@@ -7285,7 +7285,7 @@ begin
       Continue;
     end;
 
-    var LCS: TSCGridCellSlot;
+    var LCS: TGridCellSlot;
     if SlotOfColumn(C, LCS) then
       Result := Result + LCS.Width
     else
@@ -7293,13 +7293,13 @@ begin
   end;
 end;
 
-function TSCCustomGrid.MergedCellRect(const AMerge: TSCMergeRange): TRect;
+function TCustomGrid.MergedCellRect(const AMerge: TMergeRange): TRect;
 var
   LX, LY, LW, LH: Integer;
 begin
   { X 좌표 — 주의: CellRect 와 같은 규칙을 써야 한다. 좌·우 고정을 여기서 빠뜨리면
     고정 컬럼이 머지 앵커일 때만 위치가 어긋난다(평소에는 멀쩡해 더 늦게 드러난다). }
-  var LSlot: TSCGridCellSlot;
+  var LSlot: TGridCellSlot;
   if SlotOfColumn(AMerge.Col, LSlot) then
     LX := SlotScreenX(LSlot)
   else
@@ -7315,7 +7315,7 @@ begin
     { 다중 줄 — RowSpan 은 행 안의 줄 수다. }
     var LRowH := GetActualRowHeight(AMerge.Row);
     var LAnchorLine := 0;
-    var LAnchorSlot: TSCGridCellSlot;
+    var LAnchorSlot: TGridCellSlot;
     if SlotOfColumn(AMerge.Col, LAnchorSlot) then
     begin
       LAnchorLine := LAnchorSlot.Line;
@@ -7336,12 +7336,12 @@ begin
   Result := Rect(LX, LY, LX + LW, LY + LH);
 end;
 
-function TSCCustomGrid.HasAnyCellStyle: Boolean;
+function TCustomGrid.HasAnyCellStyle: Boolean;
 begin
   Result := FHasCellStyles or Assigned(FOnGetCellStyle);
 end;
 
-class function TSCCustomGrid.ColumnLetter(AIndex: Integer): string;
+class function TCustomGrid.ColumnLetter(AIndex: Integer): string;
 begin
   Result := '';
 
@@ -7360,12 +7360,12 @@ begin
   until LN < 0;
 end;
 
-class function TSCCustomGrid.CellReference(ACol, ADataRow: Integer): string;
+class function TCustomGrid.CellReference(ACol, ADataRow: Integer): string;
 begin
   Result := ColumnLetter(ACol) + IntToStr(ADataRow + 1);
 end;
 
-procedure TSCCustomGrid.SetHeaderStyle(AValue: TSCGridHeaderStyle);
+procedure TCustomGrid.SetHeaderStyle(AValue: TGridHeaderStyle);
 begin
   if FHeaderStyle <> AValue then
   begin
@@ -7374,7 +7374,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetCellStyle(ACol, ADataRow: Integer; const AStyle: TSCGridCellStyle);
+procedure TCustomGrid.SetCellStyle(ACol, ADataRow: Integer; const AStyle: TGridCellStyle);
 begin
   { 가상 모드는 행 객체가 없다 — OnGetCellStyle 로 답해야 한다. }
   if FDataMode <> gdmInternal then
@@ -7387,7 +7387,7 @@ begin
     Exit;
   end;
 
-  var LRow := TSCRowData(FRows[ADataRow]);
+  var LRow := TRowData(FRows[ADataRow]);
 
   { 서식이 처음 붙는 행에서만 배열을 만든다 — 서식 없는 행은 0 바이트로 둔다. }
   if Length(LRow.Styles) <= ACol then
@@ -7410,7 +7410,7 @@ begin
   Invalidate;
 end;
 
-function TSCCustomGrid.GetCellStyle(ACol, ADataRow: Integer): TSCGridCellStyle;
+function TCustomGrid.GetCellStyle(ACol, ADataRow: Integer): TGridCellStyle;
 begin
   Result.Clear;
 
@@ -7424,27 +7424,27 @@ begin
     Exit;
   end;
 
-  var LRow := TSCRowData(FRows[ADataRow]);
+  var LRow := TRowData(FRows[ADataRow]);
   if ACol < Length(LRow.Styles) then
   begin
     Result := LRow.Styles[ACol];
   end;
 end;
 
-procedure TSCCustomGrid.ClearCellStyle(ACol, ADataRow: Integer);
+procedure TCustomGrid.ClearCellStyle(ACol, ADataRow: Integer);
 begin
-  var LEmpty: TSCGridCellStyle;
+  var LEmpty: TGridCellStyle;
   LEmpty.Clear;
   SetCellStyle(ACol, ADataRow, LEmpty);
 end;
 
-procedure TSCCustomGrid.ClearCellStyles;
+procedure TCustomGrid.ClearCellStyles;
 begin
   if FDataMode = gdmInternal then
   begin
     for var I := 0 to FRows.Count - 1 do
     begin
-      TSCRowData(FRows[I]).Styles := nil;
+      TRowData(FRows[I]).Styles := nil;
     end;
   end;
 
@@ -7453,7 +7453,7 @@ begin
   Invalidate;
 end;
 
-function TSCCustomGrid.EnumSelectedCells(AProc: TProc<Integer, Integer>): Integer;
+function TCustomGrid.EnumSelectedCells(AProc: TProc<Integer, Integer>): Integer;
 begin
   Result := 0;
 
@@ -7484,9 +7484,9 @@ begin
   end;
 end;
 
-function TSCCustomGrid.SetSelectionStyle(const AStyle: TSCGridCellStyle): Integer;
+function TCustomGrid.SetSelectionStyle(const AStyle: TGridCellStyle): Integer;
 var
-  LStyle: TSCGridCellStyle;   { 주의: 클로저가 캡처하므로 var 블록에 둔다(인라인 변수 캡처 금지) }
+  LStyle: TGridCellStyle;   { 주의: 클로저가 캡처하므로 var 블록에 둔다(인라인 변수 캡처 금지) }
 begin
   LStyle := AStyle;
 
@@ -7499,7 +7499,7 @@ begin
     end);
 end;
 
-function TSCCustomGrid.ClearSelectionStyle: Integer;
+function TCustomGrid.ClearSelectionStyle: Integer;
 begin
   Result := EnumSelectedCells(
     procedure(ACol, ADataRow: Integer)
@@ -7508,9 +7508,9 @@ begin
     end);
 end;
 
-procedure TSCCustomGrid.MergeCells(ACol, ARow, AColSpan, ARowSpan: Integer);
+procedure TCustomGrid.MergeCells(ACol, ARow, AColSpan, ARowSpan: Integer);
 var
-  LMerge: TSCMergeRange;
+  LMerge: TMergeRange;
 begin
   if (AColSpan < 1) or (ARowSpan < 1) then
     Exit;
@@ -7528,7 +7528,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.PaintMergedCells;
+procedure TCustomGrid.PaintMergedCells;
 var
   LRect: TRect;
   LDataRow: Integer;
@@ -7619,7 +7619,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.CanShowFillHandle: Boolean;
+function TCustomGrid.CanShowFillHandle: Boolean;
 begin
   Result := False;
 
@@ -7643,7 +7643,7 @@ begin
   Result := FSelection.RangeCount = 1;
 end;
 
-function TSCCustomGrid.FillHandleRect: TRect;
+function TCustomGrid.FillHandleRect: TRect;
 begin
   Result := TRect.Empty;
 
@@ -7676,7 +7676,7 @@ begin
     LCell.Right - 1 + LSize - LHalf, LCell.Bottom - 1 + LSize - LHalf);
 end;
 
-function TSCCustomGrid.FillTargetAt(AX, AY: Integer): TSCGridRange;
+function TCustomGrid.FillTargetAt(AX, AY: Integer): TGridRange;
 begin
   var LRow := RowAtY(AY);
   var LCol := CellColAtPos(AX, AY);
@@ -7731,12 +7731,12 @@ begin
 
   { 가로·세로를 함께 늘린다 — 원본과 지금 가리키는 칸을 모두 감싸는 사각형이다.
     엑셀은 축 하나로 잠그지만, 여기서는 대각선으로 끌어 한 번에 넓히는 쪽을 택했다. }
-  Result := TSCGridRange.Create(
+  Result := TGridRange.Create(
     System.Math.Min(FFillSource.Left, LCol), System.Math.Min(FFillSource.Top, LRow),
     System.Math.Max(FFillSource.Right, LCol), System.Math.Max(FFillSource.Bottom, LRow));
 end;
 
-procedure TSCCustomGrid.UpdateActiveDragTarget;
+procedure TCustomGrid.UpdateActiveDragTarget;
 begin
   if FCellDragging then
   begin
@@ -7760,7 +7760,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.DoFillRange(const ASource, ATarget: TSCGridRange; AShift: TShiftState);
+procedure TCustomGrid.DoFillRange(const ASource, ATarget: TGridRange; AShift: TShiftState);
 begin
   if not Assigned(FOnFillRange) then
   begin
@@ -7777,7 +7777,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.RecordUndo(ACol, ARow: Integer; const AOldValue, ANewValue: string);
+procedure TCustomGrid.RecordUndo(ACol, ARow: Integer; const AOldValue, ANewValue: string);
 begin
   if FUndoApplying or not FUndoEnabled or (FUndoBatchDepth = 0) then
   begin
@@ -7789,7 +7789,7 @@ begin
     Exit;
   end;
 
-  var LEdit: TSCGridCellEdit;
+  var LEdit: TGridCellEdit;
   LEdit.Col := ACol;
   LEdit.Row := ARow;
   LEdit.OldValue := AOldValue;
@@ -7799,7 +7799,7 @@ begin
   FUndoBatch.Add(LEdit);
 end;
 
-procedure TSCCustomGrid.BeginUndoBatch;
+procedure TCustomGrid.BeginUndoBatch;
 begin
   if not FUndoEnabled or (FDataMode <> gdmInternal) then
   begin
@@ -7815,7 +7815,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.EndUndoBatch;
+procedure TCustomGrid.EndUndoBatch;
 begin
   if FUndoBatchDepth = 0 then
   begin
@@ -7845,7 +7845,7 @@ begin
   end
   else
   begin
-    var LEntry := Default(TSCGridUndoEntry);
+    var LEntry := Default(TGridUndoEntry);
     LEntry.Kind := gukCompound;
     LEntry.Steps := FUndoBatchSteps.ToArray;
     FUndo.Push(LEntry);
@@ -7854,21 +7854,21 @@ begin
   FUndoBatchSteps.Clear;
 end;
 
-procedure TSCCustomGrid.FlushUndoCells;
+procedure TCustomGrid.FlushUndoCells;
 begin
   if FUndoBatch.Count = 0 then
   begin
     Exit;
   end;
 
-  var LEntry := Default(TSCGridUndoEntry);
+  var LEntry := Default(TGridUndoEntry);
   LEntry.Kind := gukCells;
   LEntry.Cells := FUndoBatch.ToArray;
   FUndoBatchSteps.Add(LEntry);
   FUndoBatch.Clear;
 end;
 
-procedure TSCCustomGrid.PushUndoEntry(const AEntry: TSCGridUndoEntry);
+procedure TCustomGrid.PushUndoEntry(const AEntry: TGridUndoEntry);
 begin
   if FUndoBatchDepth = 0 then
   begin
@@ -7883,7 +7883,7 @@ begin
   FUndoBatchSteps.Add(AEntry);
 end;
 
-procedure TSCCustomGrid.AddToSortMap(ADataRow, AViewIndex: Integer);
+procedure TCustomGrid.AddToSortMap(ADataRow, AViewIndex: Integer);
 begin
   var LPos := AViewIndex;
 
@@ -7905,9 +7905,9 @@ begin
   end;
 end;
 
-function TSCCustomGrid.SnapshotRow(ADataRow: Integer): TSCGridRowSnapshot;
+function TCustomGrid.SnapshotRow(ADataRow: Integer): TGridRowSnapshot;
 begin
-  Result := Default(TSCGridRowSnapshot);
+  Result := Default(TGridRowSnapshot);
   Result.Index := ADataRow;
   Result.ViewIndex := -1;
 
@@ -7916,7 +7916,7 @@ begin
     Exit;
   end;
 
-  var LRow := TSCRowData(FRows[ADataRow]);
+  var LRow := TRowData(FRows[ADataRow]);
   { 주의: 배열을 <b>복사</b>해 둔다 — 참조만 들고 있으면 행이 해제될 때 같이 사라진다. }
   Result.Cells := Copy(LRow.Cells);
   Result.Blobs := Copy(LRow.Blobs);
@@ -7935,7 +7935,7 @@ begin
   Result.TrackedInsert := Assigned(FChangeTracker) and (FChangeTracker.GetRowState(ADataRow) = rsInserted);
 end;
 
-procedure TSCCustomGrid.RestoreRow(const ASnapshot: TSCGridRowSnapshot);
+procedure TCustomGrid.RestoreRow(const ASnapshot: TGridRowSnapshot);
 begin
   DataChanged;
 
@@ -7954,7 +7954,7 @@ begin
 
   if (LIndex >= 0) and (LIndex < FRows.Count) then
   begin
-    var LRow := TSCRowData(FRows[LIndex]);
+    var LRow := TRowData(FRows[LIndex]);
     LRow.Cells := Copy(ASnapshot.Cells);
     LRow.Blobs := Copy(ASnapshot.Blobs);
     LRow.RowHeight := ASnapshot.RowHeight;
@@ -7966,7 +7966,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.RestoreRows(const ASnapshots: TArray<TSCGridRowSnapshot>);
+procedure TCustomGrid.RestoreRows(const ASnapshots: TArray<TGridRowSnapshot>);
 begin
   { 주의: 행마다 RestoreRow 를 부르면 FSortMap 전체 시프트·FRows.Insert·추적기 딕셔너리 재구성이
     행마다 돌아 k 행 되살리기가 O(k·n) 이다(10만 행 중 1만 행이 3.6초).
@@ -8026,7 +8026,7 @@ begin
     begin
       if (LSnapIdx >= 0) and (ASnapshots[LSnapIdx].Index = LDst) then
       begin
-        var LRow := TSCRowData.Create;
+        var LRow := TRowData.Create;
         LRow.Cells := Copy(ASnapshots[LSnapIdx].Cells);
         LRow.Blobs := Copy(ASnapshots[LSnapIdx].Blobs);
         LRow.RowHeight := ASnapshots[LSnapIdx].RowHeight;
@@ -8210,20 +8210,20 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.RecordRowsDeleted(const ARows: TArray<TSCGridRowSnapshot>);
+procedure TCustomGrid.RecordRowsDeleted(const ARows: TArray<TGridRowSnapshot>);
 begin
   if FUndoApplying or (not FUndoEnabled) or (FDataMode <> gdmInternal) then
   begin
     Exit;
   end;
 
-  var LEntry := Default(TSCGridUndoEntry);
+  var LEntry := Default(TGridUndoEntry);
   LEntry.Kind := gukRowsDeleted;
   LEntry.Rows := ARows;
   PushUndoEntry(LEntry);
 end;
 
-procedure TSCCustomGrid.RecordRowInserted(ADataRow: Integer);
+procedure TCustomGrid.RecordRowInserted(ADataRow: Integer);
 begin
   if FUndoApplying or (not FUndoEnabled) or (FDataMode <> gdmInternal) then
   begin
@@ -8245,27 +8245,27 @@ begin
     Exit;
   end;
 
-  var LEntry := Default(TSCGridUndoEntry);
+  var LEntry := Default(TGridUndoEntry);
   LEntry.Kind := gukRowsInserted;
   LEntry.Rows := [SnapshotRow(ADataRow)];
   PushUndoEntry(LEntry);
 end;
 
-procedure TSCCustomGrid.RecordRowMoved(AFrom, ATo: Integer);
+procedure TCustomGrid.RecordRowMoved(AFrom, ATo: Integer);
 begin
   if FUndoApplying or (not FUndoEnabled) or (FDataMode <> gdmInternal) then
   begin
     Exit;
   end;
 
-  var LEntry := Default(TSCGridUndoEntry);
+  var LEntry := Default(TGridUndoEntry);
   LEntry.Kind := gukRowMoved;
   LEntry.FromIndex := AFrom;
   LEntry.ToIndex := ATo;
   PushUndoEntry(LEntry);
 end;
 
-procedure TSCCustomGrid.ApplyUndoEntry(const AEntry: TSCGridUndoEntry; AUndoing: Boolean);
+procedure TCustomGrid.ApplyUndoEntry(const AEntry: TGridUndoEntry; AUndoing: Boolean);
 begin
   case AEntry.Kind of
     gukCompound:
@@ -8369,7 +8369,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.ApplyUndoCell(ACol, ARow: Integer; const AValue: string);
+procedure TCustomGrid.ApplyUndoCell(ACol, ARow: Integer; const AValue: string);
 begin
   { 주의: 추적기를 맞추지 않으면 되돌린 셀이 여전히 「수정됨」으로 남아 저장 때 UPDATE 가 나간다.
     원래 값으로 돌아가면 추적기가 알아서 항목을 지운다. }
@@ -8381,7 +8381,7 @@ begin
   SetCell(ACol, ARow, AValue);
 end;
 
-procedure TSCCustomGrid.ApplyUndoBlob(ACol, ARow: Integer; const AData: TBytes);
+procedure TCustomGrid.ApplyUndoBlob(ACol, ARow: Integer; const AData: TBytes);
 begin
   if (FDataMode <> gdmInternal) or (ARow < 0) or (ARow >= FRows.Count) or (ACol < 0) or
      (ACol >= FColumns.Count) then
@@ -8389,7 +8389,7 @@ begin
     Exit;
   end;
 
-  var LRow := TSCRowData(FRows[ARow]);
+  var LRow := TRowData(FRows[ARow]);
   if Length(LRow.Blobs) <= ACol then
   begin
     SetLength(LRow.Blobs, FColumns.Count);
@@ -8398,7 +8398,7 @@ begin
   LRow.Blobs[ACol] := AData;
 end;
 
-procedure TSCCustomGrid.ApplyUndoBatch(const ABatch: TSCGridUndoBatch; AUseOld: Boolean);
+procedure TCustomGrid.ApplyUndoBatch(const ABatch: TGridUndoBatch; AUseOld: Boolean);
 begin
   FUndoApplying := True;
   BeginUpdate;
@@ -8435,22 +8435,22 @@ begin
   end;
 end;
 
-function TSCCustomGrid.CanUndo: Boolean;
+function TCustomGrid.CanUndo: Boolean;
 begin
   Result := FUndoEnabled and (FDataMode = gdmInternal) and FUndo.CanUndo;
 end;
 
-function TSCCustomGrid.CanRedo: Boolean;
+function TCustomGrid.CanRedo: Boolean;
 begin
   Result := FUndoEnabled and (FDataMode = gdmInternal) and FUndo.CanRedo;
 end;
 
-procedure TSCCustomGrid.ClearUndo;
+procedure TCustomGrid.ClearUndo;
 begin
   FUndo.Clear;
 end;
 
-function TSCCustomGrid.Undo: Boolean;
+function TCustomGrid.Undo: Boolean;
 begin
   Result := False;
 
@@ -8464,7 +8464,7 @@ begin
     HideEditor(False);
   end;
 
-  var LEntry: TSCGridUndoEntry;
+  var LEntry: TGridUndoEntry;
 
   if not FUndo.PopUndo(LEntry) then
   begin
@@ -8476,17 +8476,17 @@ begin
   Result := True;
 end;
 
-procedure TSCCustomGrid.EditUndo;
+procedure TCustomGrid.EditUndo;
 begin
   Undo;
 end;
 
-procedure TSCCustomGrid.EditRedo;
+procedure TCustomGrid.EditRedo;
 begin
   Redo;
 end;
 
-function TSCCustomGrid.Redo: Boolean;
+function TCustomGrid.Redo: Boolean;
 begin
   Result := False;
 
@@ -8500,7 +8500,7 @@ begin
     HideEditor(False);
   end;
 
-  var LEntry: TSCGridUndoEntry;
+  var LEntry: TGridUndoEntry;
 
   if not FUndo.PopRedo(LEntry) then
   begin
@@ -8512,7 +8512,7 @@ begin
   Result := True;
 end;
 
-procedure TSCCustomGrid.PaintFillHandle;
+procedure TCustomGrid.PaintFillHandle;
 begin
   var LClip := Rect(0, FixedRowsTop, DataRight, DataBottom);
 
@@ -8550,7 +8550,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.PaintFixedSeparators(ATop, ABottom: Integer);
+procedure TCustomGrid.PaintFixedSeparators(ATop, ABottom: Integer);
 begin
   if ABottom <= ATop then
   begin
@@ -8571,7 +8571,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.PaintDetailRow(ARow, AY: Integer);
+procedure TCustomGrid.PaintDetailRow(ARow, AY: Integer);
 begin
   var LD := D2D;
   var LH := GetActualRowHeight(ARow);
@@ -8635,7 +8635,7 @@ begin
   LD.DrawHLine(0, LDR2, AY + LH - 1, FColors.GridLine);
 end;
 
-function TSCCustomGrid.DetailToggleRect(AVisualRow: Integer): TRect;
+function TCustomGrid.DetailToggleRect(AVisualRow: Integer): TRect;
 begin
   Result := TRect.Empty;
 
@@ -8659,7 +8659,7 @@ begin
   Result := Rect(LPad, LTop + (LH - LSize) div 2, LPad + LSize, LTop + (LH + LSize) div 2);
 end;
 
-function TSCCustomGrid.DetailToggleAt(AX, AY: Integer): Integer;
+function TCustomGrid.DetailToggleAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -8683,7 +8683,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.PaintFocusCell;
+procedure TCustomGrid.PaintFocusCell;
 begin
   { 앱이 테두리를 끈 표 — smRow 처럼 선택 배경만으로 「지금 이 줄」이 전해지는 자리다.
     주의: 색으로는 끌 수 없어서(선택된 줄에서는 SelectionFont 를 쓰므로 배경색과 맞추면
@@ -8789,7 +8789,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.FrameInset: Integer;
+function TCustomGrid.FrameInset: Integer;
 begin
   Result := 0;
 
@@ -8801,7 +8801,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.PaintSelectionBorder;
+procedure TCustomGrid.PaintSelectionBorder;
 begin
   if not IsRangeSelect then
   begin
@@ -8875,7 +8875,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetNullStyle(AValue: TSCNullStyle);
+procedure TCustomGrid.SetNullStyle(AValue: TNullStyle);
 begin
   if FNullStyle <> AValue then
   begin
@@ -8884,7 +8884,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.UnmergeCells(ACol, ARow: Integer);
+procedure TCustomGrid.UnmergeCells(ACol, ARow: Integer);
 begin
   for var I := FMerges.Count - 1 downto 0 do
   begin
@@ -8897,7 +8897,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.GroupedColumn(AIndex: Integer): Integer;
+function TCustomGrid.GroupedColumn(AIndex: Integer): Integer;
 begin
   if (AIndex < 0) or (AIndex >= FGroupColumns.Count) then
   begin
@@ -8914,7 +8914,7 @@ end;
 
 { 컬럼을 배치 저장에서 식별할 키. DataField 가 정본이고, 없으면 제목, 그것도 없으면
   위치로 떨어진다(위치 폴백은 컬럼 구성이 바뀌면 어긋날 수 있다 — DataField 를 권장). }
-function SCGridColumnKey(AColumn: TSCGridColumn; AIndex: Integer): string;
+function SCGridColumnKey(AColumn: TGridColumn; AIndex: Integer): string;
 begin
   if AColumn.DataField <> '' then
   begin
@@ -8931,7 +8931,7 @@ end;
 
 { 주의: 루프 안에서 만드는 클로저는 이 팩토리를 거친다 — 루프 변수를 직접 캡처하면 반복마다
   같은 슬롯을 공유해 마지막 컬럼 하나에만 붙는다(D13 캡처 함정). }
-function MakeColumnToggleProc(AColumn: TSCGridColumn): TSCMenuClickEvent;
+function MakeColumnToggleProc(AColumn: TGridColumn): TMenuClickEvent;
 begin
   Result :=
     procedure(ASender: TObject)
@@ -8940,7 +8940,7 @@ begin
     end;
 end;
 
-function TSCCustomGrid.SaveLayout: string;
+function TCustomGrid.SaveLayout: string;
 begin
   var LRoot := TJsonObject.Create;
   try
@@ -8987,7 +8987,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.LoadLayout(const AJson: string);
+procedure TCustomGrid.LoadLayout(const AJson: string);
 begin
   if Trim(AJson) = '' then
   begin
@@ -9129,9 +9129,9 @@ begin
             Continue;
           end;
 
-          var LKey: TSCSortKey;
+          var LKey: TSortKey;
           LKey.ColIndex := LIdx;
-          LKey.Order := TSCSortOrder(LObj.Int('order', Ord(soAscending)));
+          LKey.Order := TSortOrder(LObj.Int('order', Ord(soAscending)));
           FSortKeys.Add(LKey);
           FColumns[LIdx].FSortOrder := LKey.Order;
         end;
@@ -9152,7 +9152,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.ClearSorting;
+procedure TCustomGrid.ClearSorting;
 begin
   if FSortKeys.Count = 0 then
   begin
@@ -9175,9 +9175,9 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.SortByColumn(AColIndex: Integer; AOrder: TSCSortOrder);
+procedure TCustomGrid.SortByColumn(AColIndex: Integer; AOrder: TSortOrder);
 var
-  LKey: TSCSortKey;
+  LKey: TSortKey;
 begin
   FSortKeys.Clear;
   LKey.ColIndex := AColIndex;
@@ -9206,7 +9206,7 @@ end;
 
 type
   /// <summary>정렬 키 한 개의 행별 사전 추출값 — 인덱스 = 데이터 행.</summary>
-  TSCSortKeyColumn = record
+  TSortKeyColumn = record
     IsNumber: Boolean;
     Ascending: Boolean;
     Col: Integer;
@@ -9223,8 +9223,8 @@ type
 ///   한 번에 비교가 약 200만 번이다. 비교 결과는 셀을 직접 비교한 것과 <b>똑같이</b> 나오게
 ///   뽑으므로(같은 TryStrToFloat·같은 CompareText) 같은 정렬 알고리즘이면 순서도 같다.
 /// </remarks>
-function SCBuildSortKeyColumns(AGrid: TSCCustomGrid; const AKeys: TArray<TSCSortKey>;
-  AMap: TList<Integer>): TArray<TSCSortKeyColumn>;
+function SCBuildSortKeyColumns(AGrid: TCustomGrid; const AKeys: TArray<TSortKey>;
+  AMap: TList<Integer>): TArray<TSortKeyColumn>;
 begin
   var LSize := 0;
   for var I := 0 to AMap.Count - 1 do
@@ -9268,7 +9268,7 @@ begin
 end;
 
 /// <summary>사전 추출값으로 한 키를 비교합니다 — 방향(오름·내림)은 적용하지 않습니다.</summary>
-function SCCompareSortKey(const AKey: TSCSortKeyColumn; ALeft, ARight: Integer): Integer;
+function SCCompareSortKey(const AKey: TSortKeyColumn; ALeft, ARight: Integer): Integer;
 begin
   if AKey.IsNumber and AKey.HasNum[ALeft] and AKey.HasNum[ARight] then
   begin
@@ -9294,9 +9294,9 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.DoSort;
+procedure TCustomGrid.DoSort;
 var
-  LKeys: TArray<TSCSortKeyColumn>;
+  LKeys: TArray<TSortKeyColumn>;
   LComparer: IComparer<Integer>;
 begin
   { 행을 다른 방식으로 정렬하는 파생(트리)에게 먼저 묻는다 — CustomSort 참조. }
@@ -9389,8 +9389,8 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCColumnFilter'}
-constructor TSCColumnFilter.Create(AColIndex: Integer);
+{$REGION 'TColumnFilter'}
+constructor TColumnFilter.Create(AColIndex: Integer);
 begin
   inherited Create;
   ColIndex := AColIndex;
@@ -9398,18 +9398,18 @@ begin
   ExcludedValues := TDictionary<string, Boolean>.Create;
 end;
 
-destructor TSCColumnFilter.Destroy;
+destructor TColumnFilter.Destroy;
 begin
   ExcludedValues.Free;
   inherited;
 end;
 
-{ TSCCustomGrid - Filter methods }
+{ TCustomGrid - Filter methods }
 
 {$ENDREGION}
 
-{$REGION 'TSCCustomGrid'}
-function TSCCustomGrid.HasActiveFilters: Boolean;
+{$REGION 'TCustomGrid'}
+function TCustomGrid.HasActiveFilters: Boolean;
 begin
   { PERF: 캐시된 플래그 반환. GetRowCount 가 paint 당 수십~수백 번 호출하며
     이전엔 매번 FFilters.Values 를 선형 스캔했다. 플래그는 필터가 변경되는
@@ -9417,7 +9417,7 @@ begin
   Result := FHasActiveFilters;
 end;
 
-procedure TSCCustomGrid.UpdateActiveFiltersFlag;
+procedure TCustomGrid.UpdateActiveFiltersFlag;
 begin
   { FFilters 또는 개별 필터의 Active/ExcludedValues 가 변경되는 모든 지점에서 호출.
     HasActiveFilters 의 과거 선형 스캔 로직과 동일한 판정을 1회 수행해 캐싱. }
@@ -9454,7 +9454,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.ApplyFilters;
+procedure TCustomGrid.ApplyFilters;
 begin
   // 필터 기준 변경에 의한 재적용 — 맵 재구성 후 OnFilterChanged 를 통지한다.
   { 필터로 표시 집합·순서가 바뀌므로 뷰 인덱스 기반 선택을 정리(M3 — 필터 후 Ctrl+C 오행 방지). }
@@ -9468,7 +9468,7 @@ begin
     FOnFilterChanged(Self);
 end;
 
-procedure TSCCustomGrid.RebuildFilterMap;
+procedure TCustomGrid.RebuildFilterMap;
 var
   LTotalRows, I: Integer;
   LPass: Boolean;
@@ -9581,7 +9581,7 @@ begin
   Invalidate;
 end;
 
-function TSCCustomGrid.EvaluateFilterTreeRow(ARow: Integer): Boolean;
+function TCustomGrid.EvaluateFilterTreeRow(ARow: Integer): Boolean;
 begin
   EnsureFilterEvalProcs;
 
@@ -9598,7 +9598,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.EnsureFilterEvalProcs;
+procedure TCustomGrid.EnsureFilterEvalProcs;
 begin
   if Assigned(FFilterEvalValueProc) then
   begin
@@ -9626,13 +9626,13 @@ begin
     end;
 
   FFilterEvalKindProc :=
-    function(ACol: Integer): TSCFilterColumnKind
+    function(ACol: Integer): TFilterColumnKind
     begin
       Result := FilterColumnKind(ACol);
     end;
 end;
 
-function TSCCustomGrid.FilterColumnKind(ACol: Integer): TSCFilterColumnKind;
+function TCustomGrid.FilterColumnKind(ACol: Integer): TFilterColumnKind;
 begin
   Result := fckText;
 
@@ -9655,7 +9655,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.FilterColumnName(ACol: Integer): string;
+function TCustomGrid.FilterColumnName(ACol: Integer): string;
 begin
   Result := '';
 
@@ -9667,7 +9667,7 @@ begin
   Result := FColumns[ACol].Title;
 end;
 
-procedure TSCCustomGrid.ResetFilterTreeNodes;
+procedure TCustomGrid.ResetFilterTreeNodes;
 begin
   if not Assigned(FFilterTree) then
   begin
@@ -9681,13 +9681,13 @@ begin
   FFilterTree.GroupKind := fgkAnd;
 end;
 
-procedure TSCCustomGrid.SetColumnFilter(ACol: Integer; const AExcluded: TArray<string>);
+procedure TCustomGrid.SetColumnFilter(ACol: Integer; const AExcluded: TArray<string>);
 var
-  LFilter: TSCColumnFilter;
+  LFilter: TColumnFilter;
 begin
   if not FFilters.TryGetValue(ACol, LFilter) then
   begin
-    LFilter := TSCColumnFilter.Create(ACol);
+    LFilter := TColumnFilter.Create(ACol);
     FFilters.Add(ACol, LFilter);
   end;
 
@@ -9699,7 +9699,7 @@ begin
   ApplyFilters;
 end;
 
-procedure TSCCustomGrid.ClearFilter(ACol: Integer);
+procedure TCustomGrid.ClearFilter(ACol: Integer);
 begin
   var LChanged := FFilters.ContainsKey(ACol);
 
@@ -9722,7 +9722,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.ClearAllFilters;
+procedure TCustomGrid.ClearAllFilters;
 begin
   { 주의: 이름 그대로 세 필터를 모두 지운다 — 체크리스트만 지우고 나면 빌더 트리가 남아
     HasActiveFilters 는 True 인데 FFilteredMap 은 비어 있어 화면이 통째로 빈다.
@@ -9738,7 +9738,7 @@ begin
   ApplyFilters;
 end;
 
-procedure TSCCustomGrid.ClearFilterTree;
+procedure TCustomGrid.ClearFilterTree;
 begin
   if not Assigned(FFilterTree) then
   begin
@@ -9749,12 +9749,12 @@ begin
   ApplyFilters;
 end;
 
-function TSCCustomGrid.SaveFilterTree: string;
+function TCustomGrid.SaveFilterTree: string;
 begin
   Result := SCFilterNodeToJson(FFilterTree);
 end;
 
-procedure TSCCustomGrid.LoadFilterTree(const AJson: string);
+procedure TCustomGrid.LoadFilterTree(const AJson: string);
 begin
   { 주의: 임시 트리로 먼저 읽는다 — 실패했을 때 걸어 둔 필터가 날아가면 안 된다. }
   var LNew := SCFilterNodeFromJson(AJson);
@@ -9782,7 +9782,7 @@ begin
   ApplyFilters;
 end;
 
-function TSCCustomGrid.ShowFilterBuilder: Boolean;
+function TCustomGrid.ShowFilterBuilder: Boolean;
 begin
   var LNames := TStringList.Create;
   try
@@ -9793,7 +9793,7 @@ begin
     end;
 
     Result := SCEditFilterTree(FFilterTree, LNames,
-      function(ACol: Integer): TSCFilterColumnKind
+      function(ACol: Integer): TFilterColumnKind
       begin
         Result := FilterColumnKind(ACol);
       end,
@@ -9816,9 +9816,9 @@ begin
   end;
 end;
 
-function TSCCustomGrid.IsColumnFiltered(ACol: Integer): Boolean;
+function TCustomGrid.IsColumnFiltered(ACol: Integer): Boolean;
 var
-  LFilter: TSCColumnFilter;
+  LFilter: TColumnFilter;
 begin
   Result := FFilters.TryGetValue(ACol, LFilter) and LFilter.Active and (LFilter.ExcludedValues.Count > 0);
 
@@ -9832,13 +9832,13 @@ begin
   Result := Assigned(FFilterTree) and FFilterTree.UsesColumn(ACol);
 end;
 
-function TSCCustomGrid.GetDistinctValues(ACol: Integer): TArray<string>;
+function TCustomGrid.GetDistinctValues(ACol: Integer): TArray<string>;
 begin
   var LTruncated: Boolean;
   Result := GetDistinctValues(ACol, LTruncated);
 end;
 
-function TSCCustomGrid.GetDistinctValues(ACol: Integer; out ATruncated: Boolean): TArray<string>;
+function TCustomGrid.GetDistinctValues(ACol: Integer; out ATruncated: Boolean): TArray<string>;
 var
   LSet: TDictionary<string, Boolean>;
   LTotalRows, I: Integer;
@@ -9892,12 +9892,12 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.ShowFilterPopup(ACol: Integer; const AScreenPt: TPoint);
+procedure TCustomGrid.ShowFilterPopup(ACol: Integer; const AScreenPt: TPoint);
 var
   LValues: TArray<string>;
   LExcluded: TArray<string>;
-  LFilter: TSCColumnFilter;
-  LPopup: TSCGridFilterPopup;
+  LFilter: TColumnFilter;
+  LPopup: TGridFilterPopup;
 begin
   if FShowingFilterPopup then
     Exit;
@@ -9914,7 +9914,7 @@ begin
   if FFilters.TryGetValue(ACol, LFilter) and LFilter.Active then
     LExcluded := LFilter.ExcludedValues.Keys.ToArray;
 
-  LPopup := TSCGridFilterPopup.Create;
+  LPopup := TGridFilterPopup.Create;
   try
     { 콜백은 그리드(Self)를 참조로 캡처한다. 팝업이 열린 동안 호스트 폼이 닫히면
       해제된 그리드에서 SetColumnFilter/ClearFilter → ApplyFilters → Invalidate 가
@@ -9974,7 +9974,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.EnsureLookupLoaded(AColumn: TSCGridColumn);
+procedure TCustomGrid.EnsureLookupLoaded(AColumn: TGridColumn);
 begin
   if not Assigned(AColumn) or AColumn.LookupLoaded then
   begin
@@ -10020,8 +10020,8 @@ begin
   AColumn.SetLookupLoaded(False);
 end;
 
-function TSCCustomGrid.FormatDisplayValue(const AValue: string;
-  AColumn: TSCGridColumn; ADataRow: Integer = -1): string;
+function TCustomGrid.FormatDisplayValue(const AValue: string;
+  AColumn: TGridColumn; ADataRow: Integer = -1): string;
 var
   LFloat: Double;
 begin
@@ -10082,7 +10082,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.LoadLookupFromCursor(AColumn: TSCGridColumn);
+procedure TCustomGrid.LoadLookupFromCursor(AColumn: TGridColumn);
 const
   { 끝을 모르는 소스가 끝없이 흐를 때의 안전판. 넘으면 잘라내고 로그로 알린다. }
   MAX_LOOKUP_ROWS = 10000;
@@ -10188,7 +10188,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.EditorExit(Sender: TObject);
+procedure TCustomGrid.EditorExit(Sender: TObject);
 begin
   if not FEditing then
   begin
@@ -10213,12 +10213,12 @@ begin
   end;
 end;
 
-function TSCCustomGrid.EditorHasPopup: Boolean;
+function TCustomGrid.EditorHasPopup: Boolean;
 begin
   Result := (FActiveEditor <> nil) and FActiveEditor.IsModalActive;
 end;
 
-procedure TSCCustomGrid.MemoEditorKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+procedure TCustomGrid.MemoEditorKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   if EditorHasPopup then
   begin
@@ -10234,7 +10234,7 @@ begin
         HideEditor(True);
         Key := 0;
       end;
-      { 일반 Enter: 줄바꿈 — TSCMemo 기본 처리에 위임 }
+      { 일반 Enter: 줄바꿈 — TMemo 기본 처리에 위임 }
     end;
 
     VK_ESCAPE:
@@ -10246,7 +10246,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.EditorKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+procedure TCustomGrid.EditorKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   { 주의: 팝업이 열려 있으면 Enter·Esc 는 그 목록의 것이다. Key 를 건드리지 않고 넘겨
     편집기가 처리하게 둔다 — 여기서 삼키면 목록에서 아무것도 고를 수 없다. }
@@ -10383,7 +10383,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.EditorKeyPress(Sender: TObject; var Key: Char);
+procedure TCustomGrid.EditorKeyPress(Sender: TObject; var Key: Char);
 begin
   { 숫자 컬럼: 숫자/부호/소수점만 허용 }
   if (FEditCol >= 0) and (FEditCol < FColumns.Count) then
@@ -10398,7 +10398,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.EditorCommit;
+procedure TCustomGrid.EditorCommit;
 begin
   if not FEditing then
   begin
@@ -10423,7 +10423,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.EditorCancel;
+procedure TCustomGrid.EditorCancel;
 begin
   if not FEditing then
   begin
@@ -10433,7 +10433,7 @@ begin
   HideEditor(False);
 end;
 
-function TSCCustomGrid.ResolveInplaceEditor(ACol: Integer): ISCGridInplaceEditor;
+function TCustomGrid.ResolveInplaceEditor(ACol: Integer): ISCGridInplaceEditor;
 begin
   Result := nil;
   if (ACol < 0) or (ACol >= FColumns.Count) then
@@ -10451,8 +10451,8 @@ begin
     begin
       Result := nil;
 
-      var LFactory: TSCGridEditorFactory;
-      if TSCGridEditors.Find(LName, LFactory) then
+      var LFactory: TGridEditorFactory;
+      if TGridEditors.Find(LName, LFactory) then
       begin
         Result := LFactory(Self);
 
@@ -10481,7 +10481,7 @@ begin
   Result := FInplaceEditors[GetEffectiveEditorKind(ACol)];
 end;
 
-function TSCCustomGrid.GetEffectiveEditorKind(ACol: Integer): TSCEditorKind;
+function TCustomGrid.GetEffectiveEditorKind(ACol: Integer): TEditorKind;
 begin
   if (ACol < 0) or (ACol >= FColumns.Count) then
     Result := ekText
@@ -10495,7 +10495,7 @@ begin
     Result := ekText;
 end;
 
-procedure TSCCustomGrid.SetEditTracking(AValue: Boolean);
+procedure TCustomGrid.SetEditTracking(AValue: Boolean);
 begin
   if FEditTracking = AValue then
     Exit;
@@ -10504,7 +10504,7 @@ begin
   if AValue then
   begin
     if FChangeTracker = nil then
-      FChangeTracker := TSCChangeTracker.Create;
+      FChangeTracker := TChangeTracker.Create;
   end
   else
   begin
@@ -10512,7 +10512,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.ToggleBoolean;
+procedure TCustomGrid.ToggleBoolean;
 var
   LDataRow: Integer;
   LOldValue, LNewValue: string;
@@ -10601,9 +10601,9 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.InsertEditableRow(AIndex: Integer);
+procedure TCustomGrid.InsertEditableRow(AIndex: Integer);
 var
-  LRow: TSCRowData;
+  LRow: TRowData;
 begin
   DataChanged;
 
@@ -10623,7 +10623,7 @@ begin
   HideEditor(False);
 
   { 실제 행 추가 }
-  LRow := TSCRowData.Create;
+  LRow := TRowData.Create;
   LRow.RowHeight := 0;
   SetLength(LRow.Cells, FColumns.Count);
   FRows.Insert(AIndex, LRow);
@@ -10659,7 +10659,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.DeleteEditableRow(AIndex: Integer);
+procedure TCustomGrid.DeleteEditableRow(AIndex: Integer);
 begin
   if FChangeTracker = nil then
     Exit;
@@ -10680,7 +10680,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.UndeleteRow(AIndex: Integer);
+procedure TCustomGrid.UndeleteRow(AIndex: Integer);
 begin
   if FChangeTracker = nil then
     Exit;
@@ -10692,9 +10692,9 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.DiscardAllChanges;
+procedure TCustomGrid.DiscardAllChanges;
 var
-  LChanges: TArray<TSCCellChange>;
+  LChanges: TArray<TCellChange>;
   LInserted: TArray<Integer>;
   I: Integer;
 begin
@@ -10766,7 +10766,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.EndUpdate;
+procedure TCustomGrid.EndUpdate;
 begin
   Dec(FUpdateCount);
   if FUpdateCount <= 0 then
@@ -10798,7 +10798,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.InvalidateRow(ARow: Integer);
+procedure TCustomGrid.InvalidateRow(ARow: Integer);
 var
   LY, LH: Integer;
   LR: TRect;
@@ -10823,7 +10823,7 @@ begin
     InvalidateRect(Handle, @LR, False);
 end;
 
-procedure TSCCustomGrid.InvalidateCell(ACol, ARow: Integer);
+procedure TCustomGrid.InvalidateCell(ACol, ARow: Integer);
 var
   LR: TRect;
 begin
@@ -10854,7 +10854,7 @@ begin
     InvalidateRect(Handle, @LR, False);
 end;
 
-procedure TSCCustomGrid.InvalidateHeaderBand;
+procedure TCustomGrid.InvalidateHeaderBand;
 var
   LR: TRect;
 begin
@@ -10879,7 +10879,7 @@ begin
   InvalidateRect(Handle, @LR, False);
 end;
 
-procedure TSCCustomGrid.InvalidateHScrollBand;
+procedure TCustomGrid.InvalidateHScrollBand;
 var
   LR: TRect;
   LTop: Integer;
@@ -10904,11 +10904,11 @@ begin
   LTop := DataBottom + FooterAreaHeight;
   LR := Rect(0, LTop, DataRight, LTop + GetEffectiveHScrollHeight);
   // 확장된 띠는 위쪽 내용에 겹친다 — 접힐 때 그 자리도 다시 그려야 잔상이 남지 않는다.
-  LR.Top := System.Math.Min(LR.Top, LR.Bottom - TSCScrollBarRenderer.ExpandedThickness(CurrentPPI));
+  LR.Top := System.Math.Min(LR.Top, LR.Bottom - TScrollBarRenderer.ExpandedThickness(CurrentPPI));
   InvalidateRect(Handle, @LR, False);
 end;
 
-procedure TSCCustomGrid.InvalidateVScrollBand;
+procedure TCustomGrid.InvalidateVScrollBand;
 var
   LR: TRect;
 begin
@@ -10926,11 +10926,11 @@ begin
 
   LR := Rect(DataRight, 0, ClientWidth, DataBottom);
   // 확장된 띠는 왼쪽 내용에 겹친다 — 접힐 때 그 자리도 다시 그려야 잔상이 남지 않는다.
-  LR.Left := System.Math.Min(LR.Left, ClientWidth - TSCScrollBarRenderer.ExpandedThickness(CurrentPPI));
+  LR.Left := System.Math.Min(LR.Left, ClientWidth - TScrollBarRenderer.ExpandedThickness(CurrentPPI));
   InvalidateRect(Handle, @LR, False);
 end;
 
-function TSCCustomGrid.SubTextRowHeight: Integer;
+function TCustomGrid.SubTextRowHeight: Integer;
 begin
   Result := 0;
 
@@ -10945,7 +10945,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.CellTextAvailWidth(ACol, ARow: Integer): Integer;
+function TCustomGrid.CellTextAvailWidth(ACol, ARow: Integer): Integer;
 begin
   Result := 0;
   if (ACol < 0) or (ACol >= FColumns.Count) then
@@ -10957,7 +10957,7 @@ begin
   Result := Sc96(FColumns[ACol].Width) - 8;
 end;
 
-function TSCCustomGrid.CellTextLeft(ACol, ARow: Integer): Integer;
+function TCustomGrid.CellTextLeft(ACol, ARow: Integer): Integer;
 begin
   Result := 0;
   if (ACol < 0) or (ACol >= FColumns.Count) then
@@ -10969,7 +10969,7 @@ begin
   Result := CellRect(ACol, ARow).Left + 4;
 end;
 
-procedure TSCCustomGrid.ShowCellHintAt(ACol, ARow: Integer; const AText: string);
+procedure TCustomGrid.ShowCellHintAt(ACol, ARow: Integer; const AText: string);
 begin
   { 같은 셀·같은 글이면 그대로 둔다 — 매 마우스 이동마다 다시 띄우면 깜빡인다. }
   if (AText = FCellHintText) and (ACol = FCellHintCol) and (ARow = FHintRow) then
@@ -11015,7 +11015,7 @@ begin
   FCellHint.ActivateHint(LRect, AText);
 end;
 
-function TSCCustomGrid.TruncatedCellHint(ACol, ARow: Integer): string;
+function TCustomGrid.TruncatedCellHint(ACol, ARow: Integer): string;
 begin
   Result := '';
 
@@ -11099,13 +11099,13 @@ begin
   end;
 end;
 
-function TSCCustomGrid.GetActualRowHeight(ARow: Integer): Integer;
+function TCustomGrid.GetActualRowHeight(ARow: Integer): Integer;
 begin
   // 주의: 행 높이 프로퍼티는 96DPI 논리값이고 여기서 화면 px 로 올린다. 맨값을 쓰면
   //   고배율에서 글자만 커지고 행·머리글·열 폭은 96DPI 크기로 남는다(열 폭도 같은 규칙 — Sc96).
   if (FDataMode = gdmInternal) and (ARow >= 0) and (ARow < FRows.Count) then
   begin
-    Result := Sc96(TSCRowData(FRows[ARow]).RowHeight);
+    Result := Sc96(TRowData(FRows[ARow]).RowHeight);
     if Result <= 0 then
       Result := Sc96(FDefaultRowHeight);
   end
@@ -11148,7 +11148,7 @@ begin
   Inc(Result, PreviewBandHeight(ARow));
 end;
 
-function TSCCustomGrid.PreviewBandHeight(ARow: Integer): Integer;
+function TCustomGrid.PreviewBandHeight(ARow: Integer): Integer;
 begin
   Result := 0;
   if FRowPreviewHeight <= 0 then
@@ -11171,7 +11171,7 @@ begin
   Result := MulDiv(FRowPreviewHeight, FCurrentPPI, 96);
 end;
 
-function TSCCustomGrid.RowPreviewText(ARow: Integer): string;
+function TCustomGrid.RowPreviewText(ARow: Integer): string;
 begin
   Result := '';
   if not Assigned(FOnGetRowPreview) then
@@ -11188,9 +11188,9 @@ begin
   FOnGetRowPreview(Self, LDataRow, Result);
 end;
 
-function TSCCustomGrid.GetCell(ACol, ARow: Integer): string;
+function TCustomGrid.GetCell(ACol, ARow: Integer): string;
 var
-  LRow: TSCRowData;
+  LRow: TRowData;
 begin
   Result := '';
 
@@ -11205,13 +11205,13 @@ begin
 
   if (ARow >= 0) and (ARow < FRows.Count) then
   begin
-    LRow := TSCRowData(FRows[ARow]);
+    LRow := TRowData(FRows[ARow]);
     if (ACol >= 0) and (ACol < Length(LRow.Cells)) then
       Result := LRow.Cells[ACol];
   end;
 end;
 
-function TSCCustomGrid.DataRowCount: Integer;
+function TCustomGrid.DataRowCount: Integer;
 begin
   if FDataMode = gdmInternal then
   begin
@@ -11223,7 +11223,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.GetRowCount: Integer;
+function TCustomGrid.GetRowCount: Integer;
 begin
   if UseDisplayRows then
     Result := FDisplayRows.Count
@@ -11244,12 +11244,12 @@ begin
   end;
 end;
 
-function TSCCustomGrid.IsColumnDisplayed(ACol: Integer): Boolean;
+function TCustomGrid.IsColumnDisplayed(ACol: Integer): Boolean;
 begin
   Result := (ACol >= 0) and (ACol < FColumns.Count) and FColumns[ACol].Visible;
 end;
 
-function TSCCustomGrid.DisplayedColFrom(ACol, ADelta: Integer): Integer;
+function TCustomGrid.DisplayedColFrom(ACol, ADelta: Integer): Integer;
 begin
   { 주의: 키로 옮겨 가는 칸은 보이는 열이어야 한다. 숨긴 열에 서면 편집기가 옆 칸 자리에 뜨고, 친 값과 Delete 가
     보이지 않는 열에 써진다. }
@@ -11265,7 +11265,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SyncSelectionToCurrent;
+procedure TCustomGrid.SyncSelectionToCurrent;
 begin
   { 주의: 현재 칸을 코드로 옮기는 길(Row·Col 대입, 편집기 안의 Enter·Tab·방향키, 증분 검색)도 키보드 이동과 같은
     선택 상태를 남겨야 한다. 행 목록만 채우면 칸 모드에서 강조와 복사가 옛 칸에 남고(복사는 행 전체로 바뀐다),
@@ -11283,7 +11283,7 @@ begin
   else
   if (FCol >= 0) and (FCol < FColumns.Count) and (FRow >= 0) then
   begin
-    FSelection.SelectRange(TSCGridRange.Cell(FCol, FRow));
+    FSelection.SelectRange(TGridRange.Cell(FCol, FRow));
   end
   else
   begin
@@ -11294,7 +11294,7 @@ begin
   FSelAnchorRow := FRow;
 end;
 
-function TSCCustomGrid.FirstVisibleColumn: Integer;
+function TCustomGrid.FirstVisibleColumn: Integer;
 begin
   for var I := 0 to FColumns.Count - 1 do
   begin
@@ -11307,7 +11307,7 @@ begin
   Result := -1;
 end;
 
-function TSCCustomGrid.CanMoveRows: Boolean;
+function TCustomGrid.CanMoveRows: Boolean;
 begin
   { 화면 순서 = 저장 순서일 때만 옮긴다. 정렬·필터·그룹 중 하나라도 걸리면 두 순서가
     갈라져, 사용자가 놓은 자리와 실제로 들어가는 자리가 달라진다. }
@@ -11330,7 +11330,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.DoRowMoveRequest(AFrom, ATo: Integer; var AHandled: Boolean);
+procedure TCustomGrid.DoRowMoveRequest(AFrom, ATo: Integer; var AHandled: Boolean);
 begin
   if Assigned(FOnRowMoveRequest) then
   begin
@@ -11338,7 +11338,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.RowAtPos(AX, AY: Integer): Integer;
+function TCustomGrid.RowAtPos(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -11353,7 +11353,7 @@ begin
   Result := RowAtY(AY);
 end;
 
-function TSCCustomGrid.MoveRow(AFrom, ATo: Integer): Boolean;
+function TCustomGrid.MoveRow(AFrom, ATo: Integer): Boolean;
 begin
   DataChanged;
 
@@ -11390,7 +11390,7 @@ begin
   FRows.Move(AFrom, ATo);
   RecordRowMoved(AFrom, ATo);
 
-  // 변경 추적의 표시도 행을 따라 옮긴다(TSCChangeTracker.MoveRow 의 주의 참조).
+  // 변경 추적의 표시도 행을 따라 옮긴다(TChangeTracker.MoveRow 의 주의 참조).
   if FChangeTracker <> nil then
   begin
     FChangeTracker.MoveRow(AFrom, ATo);
@@ -11407,39 +11407,39 @@ begin
   Result := True;
 end;
 
-function TSCCustomGrid.NewItemRowEnabled: Boolean;
+function TCustomGrid.NewItemRowEnabled: Boolean;
 begin
   { 주의: 그룹 모드에서는 넣지 않는다 — 표시 행이 그룹 헤더·푸터와 섞여 있어 '맨 아래 한 줄'이
     어느 그룹에 속하는지 정할 수 없다. 가상 모드도 행을 그리드가 소유하지 않아 제외. }
   Result := FShowNewItemRow and (FDataMode = gdmInternal) and not IsGrouped;
 end;
 
-function TSCCustomGrid.IsNewItemRow(ARow: Integer): Boolean;
+function TCustomGrid.IsNewItemRow(ARow: Integer): Boolean;
 begin
   Result := NewItemRowEnabled and (ARow >= 0) and (ARow = GetRowCount - 1);
 end;
 
-procedure TSCCustomGrid.AddSelectedRange(ALeft, ATop, ARight, ABottom: Integer);
+procedure TCustomGrid.AddSelectedRange(ALeft, ATop, ARight, ABottom: Integer);
 begin
-  FSelection.AddRange(TSCGridRange.Create(ALeft, ATop, ARight, ABottom));
+  FSelection.AddRange(TGridRange.Create(ALeft, ATop, ARight, ABottom));
   Invalidate;
 
   DoSelectionChanged;
 end;
 
-function TSCCustomGrid.UseDisplayRows: Boolean;
+function TCustomGrid.UseDisplayRows: Boolean;
 begin
   { 그룹화든 마스터-디테일이든 화면 행이 데이터 행과 1:1 이 아니면 표시 행을 쓴다. }
   Result := IsGrouped or HasDetails;
 end;
 
-function TSCCustomGrid.DetailPathKey(AMasterDataRow: Integer): string;
+function TCustomGrid.DetailPathKey(AMasterDataRow: Integer): string;
 begin
   { 주의: 데이터 행 기준이다. 뷰 인덱스로 잡으면 정렬 한 번에 엉뚱한 행이 펼쳐진다. }
   Result := 'D:' + IntToStr(AMasterDataRow);
 end;
 
-function TSCCustomGrid.IsDetailExpanded(AMasterDataRow: Integer): Boolean;
+function TCustomGrid.IsDetailExpanded(AMasterDataRow: Integer): Boolean;
 begin
   { 주의: 그룹은 <b>접힌</b> 것을 사전에 담지만 디테일은 <b>펼친</b> 것을 담는다 —
     디테일은 닫혀 있는 것이 기본이라 담는 쪽을 뒤집는다. 같은 사전을 쓰되 키 접두어로 가른다. }
@@ -11448,14 +11448,14 @@ begin
   if FDataMode = gdmInternal then
   begin
     Result := (AMasterDataRow >= 0) and (AMasterDataRow < FRows.Count) and
-      TSCRowData(FRows[AMasterDataRow]).DetailExpanded;
+      TRowData(FRows[AMasterDataRow]).DetailExpanded;
     Exit;
   end;
 
   Result := FCollapsedGroups.ContainsKey(DetailPathKey(AMasterDataRow));
 end;
 
-function TSCCustomGrid.IsDetailRow(AVisualRow: Integer): Boolean;
+function TCustomGrid.IsDetailRow(AVisualRow: Integer): Boolean;
 begin
   Result := False;
 
@@ -11467,7 +11467,7 @@ begin
   Result := FDisplayRows[AVisualRow].Kind in [drDetailHeader, drDetail];
 end;
 
-procedure TSCCustomGrid.ToggleDetail(AMasterDataRow: Integer);
+procedure TCustomGrid.ToggleDetail(AMasterDataRow: Integer);
 begin
   if AMasterDataRow < 0 then
   begin
@@ -11481,7 +11481,7 @@ begin
       Exit;
     end;
 
-    var LMaster := TSCRowData(FRows[AMasterDataRow]);
+    var LMaster := TRowData(FRows[AMasterDataRow]);
     LMaster.DetailExpanded := not LMaster.DetailExpanded;
   end
   else
@@ -11503,7 +11503,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.AppendDetailRows(AMasterDataRow: Integer);
+procedure TCustomGrid.AppendDetailRows(AMasterDataRow: Integer);
 begin
   if not HasDetails or not IsDetailExpanded(AMasterDataRow) then
   begin
@@ -11519,7 +11519,7 @@ begin
 
   if FShowDetailHeader then
   begin
-    var LHdr := Default(TSCDisplayRow);
+    var LHdr := Default(TDisplayRow);
     LHdr.Kind := drDetailHeader;
     LHdr.DataRow := AMasterDataRow;
     LHdr.GroupCol := -1;
@@ -11529,7 +11529,7 @@ begin
 
   for var D := 0 to LCount - 1 do
   begin
-    var LDet := Default(TSCDisplayRow);
+    var LDet := Default(TDisplayRow);
     LDet.Kind := drDetail;
     LDet.DataRow := AMasterDataRow;
     LDet.GroupCol := -1;
@@ -11538,7 +11538,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.RebuildRows;
+procedure TCustomGrid.RebuildRows;
 begin
   DataChanged;
 
@@ -11570,7 +11570,7 @@ begin
   begin
     var LDataRow := FSortMap[I];
 
-    var LRow := Default(TSCDisplayRow);
+    var LRow := Default(TDisplayRow);
     LRow.Kind := drData;
     LRow.DataRow := LDataRow;
     LRow.GroupCol := -1;
@@ -11581,13 +11581,13 @@ begin
   end;
 end;
 
-function TSCCustomGrid.HasDetails: Boolean;
+function TCustomGrid.HasDetails: Boolean;
 begin
   { 주의: 스위치를 따로 두지 않는다 — 채울 사람이 없으면 펼칠 것도 없다. }
   Result := Assigned(FOnGetDetailCount) and (FDetailColumns.Count > 0);
 end;
 
-function TSCCustomGrid.DetailRowCount(AMasterDataRow: Integer): Integer;
+function TCustomGrid.DetailRowCount(AMasterDataRow: Integer): Integer;
 begin
   Result := 0;
 
@@ -11604,7 +11604,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.DetailCellText(AMasterDataRow, ADetailRow, ACol: Integer): string;
+function TCustomGrid.DetailCellText(AMasterDataRow, ADetailRow, ACol: Integer): string;
 begin
   Result := '';
 
@@ -11616,22 +11616,22 @@ begin
   FOnGetDetailText(Self, AMasterDataRow, ADetailRow, ACol, Result);
 end;
 
-function TSCCustomGrid.IsColumnsStored: Boolean;
+function TCustomGrid.IsColumnsStored: Boolean;
 begin
   Result := FColumns.Count > 0;
 end;
 
-function TSCCustomGrid.IsCustomMenuItemsStored: Boolean;
+function TCustomGrid.IsCustomMenuItemsStored: Boolean;
 begin
   Result := FCustomMenuItems.Count > 0;
 end;
 
-function TSCCustomGrid.IsDetailColumnsStored: Boolean;
+function TCustomGrid.IsDetailColumnsStored: Boolean;
 begin
   Result := FDetailColumns.Count > 0;
 end;
 
-function TSCCustomGrid.IsThemeStored: Boolean;
+function TCustomGrid.IsThemeStored: Boolean;
 begin
   if IsDarkTheme then
   begin
@@ -11643,7 +11643,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetDetailColumns(AValue: TSCGridColumns);
+procedure TCustomGrid.SetDetailColumns(AValue: TGridColumns);
 begin
   FDetailColumns.Assign(AValue);
   InvalidateCellSlots;
@@ -11653,7 +11653,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.SetDetailIndent(AValue: Integer);
+procedure TCustomGrid.SetDetailIndent(AValue: Integer);
 begin
   if FDetailIndent = AValue then
   begin
@@ -11665,7 +11665,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.SetDetailRowHeight(AValue: Integer);
+procedure TCustomGrid.SetDetailRowHeight(AValue: Integer);
 begin
   if FDetailRowHeight = AValue then
   begin
@@ -11676,7 +11676,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.SetShowDetailHeader(AValue: Boolean);
+procedure TCustomGrid.SetShowDetailHeader(AValue: Boolean);
 begin
   if FShowDetailHeader = AValue then
   begin
@@ -11689,7 +11689,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.SetOnGetDetailCount(AValue: TSCGridDetailCountEvent);
+procedure TCustomGrid.SetOnGetDetailCount(AValue: TGridDetailCountEvent);
 begin
   FOnGetDetailCount := AValue;
   InvalidateCellSlots;
@@ -11699,7 +11699,7 @@ begin
   Invalidate;
 end;
 
-function TSCCustomGrid.IsMultiSelect: Boolean;
+function TCustomGrid.IsMultiSelect: Boolean;
 begin
   case FSelectionMode of
     smRow:
@@ -11712,12 +11712,12 @@ begin
   end;
 end;
 
-function TSCCustomGrid.IsRangeSelect: Boolean;
+function TCustomGrid.IsRangeSelect: Boolean;
 begin
   Result := FSelectionMode = smRange;
 end;
 
-procedure TSCCustomGrid.SelectColumnRange(ACol: Integer; AShift: TShiftState);
+procedure TCustomGrid.SelectColumnRange(ACol: Integer; AShift: TShiftState);
 begin
   if (ACol < 0) or (ACol >= FColumns.Count) then
   begin
@@ -11735,12 +11735,12 @@ begin
 
   if IsRangeSelect and (ssShift in AShift) then
   begin
-    FSelection.SelectRange(TSCGridRange.Create(FSelAnchorCol, 0, ACol, LLastRow));
+    FSelection.SelectRange(TGridRange.Create(FSelAnchorCol, 0, ACol, LLastRow));
   end
   else
   if IsRangeSelect and (ssCtrl in AShift) then
   begin
-    var LColRange := TSCGridRange.Create(ACol, 0, ACol, LLastRow);
+    var LColRange := TGridRange.Create(ACol, 0, ACol, LLastRow);
 
     { 이미 통째로 들어 있으면 빼는 것이 자연스럽다(토글). }
     if FSelection.Contains(ACol, 0) and FSelection.Contains(ACol, LLastRow) then
@@ -11765,7 +11765,7 @@ begin
     end
     else
     begin
-      FSelection.SelectRange(TSCGridRange.Create(ACol, 0, ACol, LLastRow));
+      FSelection.SelectRange(TGridRange.Create(ACol, 0, ACol, LLastRow));
     end;
   end;
 
@@ -11777,7 +11777,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.GetSelectedCell(AIndex: Integer): TSCCellCoord;
+function TCustomGrid.GetSelectedCell(AIndex: Integer): TCellCoord;
 begin
   { 범위를 순서대로 훑어 AIndex 번째 셀을 찾는다. 반복 순회에는
     GetSelectedCellsSnapshot 이나 SelectedRanges 를 쓸 것. }
@@ -11794,51 +11794,51 @@ begin
         var LOffset := AIndex - LSeen;
         var LWidth := LR.Right - LR.Left + 1;
 
-        Exit(TSCCellCoord.Create(LR.Left + LOffset mod LWidth, LR.Top + LOffset div LWidth));
+        Exit(TCellCoord.Create(LR.Left + LOffset mod LWidth, LR.Top + LOffset div LWidth));
       end;
 
       LSeen := LSeen + LR.CellCount;
     end;
   end;
 
-  Result := TSCCellCoord.Create(-1, -1);
+  Result := TCellCoord.Create(-1, -1);
 end;
 
-function TSCCustomGrid.GetSelectedCellCount: Integer;
+function TCustomGrid.GetSelectedCellCount: Integer;
 begin
   Result := FSelection.CellCount;
 end;
 
-function TSCCustomGrid.GetSelectedCellsSnapshot: TArray<TSCCellCoord>;
+function TCustomGrid.GetSelectedCellsSnapshot: TArray<TCellCoord>;
 begin
   Result := FSelection.ToArray;
 end;
 
-function TSCCustomGrid.GetSelectedRange(AIndex: Integer): TSCGridRange;
+function TCustomGrid.GetSelectedRange(AIndex: Integer): TGridRange;
 begin
   Result := FSelection.Ranges[AIndex];
 end;
 
-function TSCCustomGrid.GetSelectedRangeCount: Integer;
+function TCustomGrid.GetSelectedRangeCount: Integer;
 begin
   Result := FSelection.RangeCount;
 end;
 
-function TSCCustomGrid.GetSelectionBounds: TSCGridRange;
+function TCustomGrid.GetSelectionBounds: TGridRange;
 begin
   Result := FSelection.Bounds;
 end;
 
-procedure TSCCustomGrid.SelectRange(ALeft, ATop, ARight, ABottom: Integer);
+procedure TCustomGrid.SelectRange(ALeft, ATop, ARight, ABottom: Integer);
 begin
   FSelectedRows.Clear;
-  FSelection.SelectRange(TSCGridRange.Create(ALeft, ATop, ARight, ABottom));
+  FSelection.SelectRange(TGridRange.Create(ALeft, ATop, ARight, ABottom));
   Invalidate;
 
   DoSelectionChanged;
 end;
 
-function TSCCustomGrid.GetSelectedRow(AIndex: Integer): Integer;
+function TCustomGrid.GetSelectedRow(AIndex: Integer): Integer;
 begin
   if (AIndex >= 0) and (AIndex < FSelectedRows.Count) then
     Result := FSelectedRows[AIndex]
@@ -11846,17 +11846,17 @@ begin
     Result := -1;
 end;
 
-function TSCCustomGrid.GetSelectedRowCount: Integer;
+function TCustomGrid.GetSelectedRowCount: Integer;
 begin
   Result := FSelectedRows.Count;
 end;
 
-function TSCCustomGrid.IsRowSelected(ARow: Integer): Boolean;
+function TCustomGrid.IsRowSelected(ARow: Integer): Boolean;
 begin
   Result := FSelectedRows.Contains(ARow);
 end;
 
-procedure TSCCustomGrid.SetRowSelected(ARow: Integer; AValue: Boolean);
+procedure TCustomGrid.SetRowSelected(ARow: Integer; AValue: Boolean);
 begin
   if (ARow < 0) or (ARow >= RowCount) then
   begin
@@ -11876,7 +11876,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.HideEditor(AAccept: Boolean);
+procedure TCustomGrid.HideEditor(AAccept: Boolean);
 var
   LDataRow: Integer;
   LOldValue, LNewValue: string;
@@ -11912,9 +11912,9 @@ begin
     var LPickedOther := False;
     if LAccepted and FEditInitialKnown and (LNewValue = FEditInitialValue) and
       (LCol < FColumns.Count) and (FColumns[LCol].LookupList.Count > 0) and
-      ((LEditor as TObject) is TSCGridComboInplaceEdit) then
+      ((LEditor as TObject) is TGridComboInplaceEdit) then
     begin
-      var LIndex := TSCGridComboInplaceEdit(LEditor as TObject).ItemIndex;
+      var LIndex := TGridComboInplaceEdit(LEditor as TObject).ItemIndex;
       LPickedOther := (LIndex >= 0) and (LIndex < FColumns[LCol].LookupList.Count) and
         (FColumns[LCol].LookupList.Names[LIndex] <> GetCell(LCol, MapRow(LViewRow)));
     end;
@@ -11936,9 +11936,9 @@ begin
         저장된다 — 목록에서 고른 <b>자리</b>를 먼저 본다. 목록은 대응표의 차례 그대로 채워진다. }
       var LPicked := -1;
       var LEditorObject := LEditor as TObject;
-      if LEditorObject is TSCGridComboInplaceEdit then
+      if LEditorObject is TGridComboInplaceEdit then
       begin
-        LPicked := TSCGridComboInplaceEdit(LEditorObject).ItemIndex;
+        LPicked := TGridComboInplaceEdit(LEditorObject).ItemIndex;
       end;
 
       if (LPicked >= 0) and (LPicked < LList.Count) and (LList.ValueFromIndex[LPicked] = LNewValue) then
@@ -12013,7 +12013,7 @@ begin
 
           { 주의: 자동 병합된 칸은 <b>범위의 모든 행</b>에 같은 값을 쓴다 — 앵커만 바꾸면 그 순간
             묶음이 갈라져 나머지 행이 옛 값으로 드러난다. 같은 실행취소 묶음에 넣는다. }
-          var LAuto: TSCMergeRange;
+          var LAuto: TMergeRange;
           if (FColumns[LCol].AutoMerge <> amNone) and FindAutoMerge(LCol, LViewRow, LAuto) then
           begin
             for var LRow := LAuto.Row to LAuto.Row + LAuto.RowSpan - 1 do
@@ -12073,7 +12073,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.InitThemeColors(ATheme: TSCGridTheme);
+procedure TCustomGrid.InitThemeColors(ATheme: TGridTheme);
 begin
   { 각 색상은 캐스케이드(부분 스타일)가 명시 지정했으면 그 값을, 아니면 기존과 똑같이
     ThemeColorOr(로드된 테마가 grid.*/scrollbar.* 토큰을 명시 정의했으면 그 값, 아니면
@@ -12173,14 +12173,14 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.InsertRow(AIndex: Integer);
+procedure TCustomGrid.InsertRow(AIndex: Integer);
 begin
   InsertRowAt(AIndex, -1);
 end;
 
-procedure TSCCustomGrid.InsertRowAt(AIndex, AViewIndex: Integer);
+procedure TCustomGrid.InsertRowAt(AIndex, AViewIndex: Integer);
 var
-  LRow: TSCRowData;
+  LRow: TRowData;
   I: Integer;
 begin
   DataChanged;
@@ -12197,7 +12197,7 @@ begin
     커밋 전에 편집을 먼저 종료한다(DeleteRow 와 동일 패턴, H1 계열). }
   HideEditor(False);
 
-  LRow := TSCRowData.Create;
+  LRow := TRowData.Create;
   SetLength(LRow.Cells, FColumns.Count);
   FRows.Insert(AIndex, LRow);
 
@@ -12247,7 +12247,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.FindSortKeyIndex(AColIndex: Integer): Integer;
+function TCustomGrid.FindSortKeyIndex(AColIndex: Integer): Integer;
 begin
   for var I := 0 to FSortKeys.Count - 1 do
   begin
@@ -12257,7 +12257,7 @@ begin
   Result := -1;
 end;
 
-function TSCCustomGrid.FindInsertCol(AX: Integer): Integer;
+function TCustomGrid.FindInsertCol(AX: Integer): Integer;
 var
   LX: Integer;
 begin
@@ -12275,7 +12275,7 @@ begin
   Result := FColumns.Count;
 end;
 
-function TSCCustomGrid.IsFixedCol(AColIndex: Integer): Boolean;
+function TCustomGrid.IsFixedCol(AColIndex: Integer): Boolean;
 var
   I, LCount: Integer;
 begin
@@ -12295,7 +12295,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.FixedRightStartIndex: Integer;
+function TCustomGrid.FixedRightStartIndex: Integer;
 var
   I, LCount, LVisible: Integer;
 begin
@@ -12334,7 +12334,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.FixedColsRightWidth: Integer;
+function TCustomGrid.FixedColsRightWidth: Integer;
 begin
   { PERF: paint 프레임 캐시 — 프레임 내 불변 }
   if FPaintCacheValid then
@@ -12352,7 +12352,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetFixedCols(AValue: Integer);
+procedure TCustomGrid.SetFixedCols(AValue: Integer);
 begin
   if FFixedCols = AValue then
   begin
@@ -12365,7 +12365,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.SetFixedRows(AValue: Integer);
+procedure TCustomGrid.SetFixedRows(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -12390,7 +12390,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.SetFixedColsRight(AValue: Integer);
+procedure TCustomGrid.SetFixedColsRight(AValue: Integer);
 begin
   if FFixedColsRight = AValue then
   begin
@@ -12403,7 +12403,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.BuildCellSlots(var ASlots: TArray<TSCGridCellSlot>);
+procedure TCustomGrid.BuildCellSlots(var ASlots: TArray<TGridCellSlot>);
 begin
   ASlots := nil;
 
@@ -12424,7 +12424,7 @@ begin
 
     Inc(LVisCount);
 
-    var LSlot := Default(TSCGridCellSlot);
+    var LSlot := Default(TGridCellSlot);
     LSlot.Col := I;
     LSlot.Line := 0;
     LSlot.LineSpan := 1;
@@ -12465,14 +12465,14 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.InvalidateCellSlots;
+procedure TCustomGrid.InvalidateCellSlots;
 begin
   { 주의: 한쪽만 비우면 갈라진다 — 디테일 컬럼도 같은 사건(컬럼 변경·DPI·고정)에 영향을 받는다. }
   FCellSlotsValid := False;
   FDetailSlotsValid := False;
 end;
 
-function TSCCustomGrid.CellSlots: TArray<TSCGridCellSlot>;
+function TCustomGrid.CellSlots: TArray<TGridCellSlot>;
 begin
   { 주의: 배율이 바뀌는 길(모니터 이동·시스템 배율 변경)이 여럿이고 전부가 무효화를 부르지는 않는다 —
     읽는 자리에서 배율을 대조해, 달라졌으면 디테일 쪽까지 함께 버린다. }
@@ -12491,8 +12491,8 @@ begin
   Result := FCellSlots;
 end;
 
-procedure TSCCustomGrid.SetRowCtxLine(var ACtx: TSCRowPaintCtx; ARowY, ARowHeight: Integer;
-  const ASlot: TSCGridCellSlot; AMultiLine: Boolean);
+procedure TCustomGrid.SetRowCtxLine(var ACtx: TRowPaintCtx; ARowY, ARowHeight: Integer;
+  const ASlot: TGridCellSlot; AMultiLine: Boolean);
 begin
   if not AMultiLine then
   begin
@@ -12510,7 +12510,7 @@ begin
   ACtx.Height := LH;
 end;
 
-procedure TSCCustomGrid.LineBounds(ARowHeight, ALine, ASpan: Integer;
+procedure TCustomGrid.LineBounds(ARowHeight, ALine, ASpan: Integer;
   out AOffset, AHeight: Integer);
 begin
   var LLines := RowLineCount;
@@ -12537,7 +12537,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.LineAtOffset(ARowHeight, AOffset: Integer): Integer;
+function TCustomGrid.LineAtOffset(ARowHeight, AOffset: Integer): Integer;
 begin
   var LLines := RowLineCount;
 
@@ -12562,29 +12562,29 @@ begin
   Result := LLines - 1;
 end;
 
-function TSCCustomGrid.RowLineCount: Integer;
+function TCustomGrid.RowLineCount: Integer;
 begin
   Result := 1;
 end;
 
-function TSCCustomGrid.HeaderTotalHeight: Integer;
+function TCustomGrid.HeaderTotalHeight: Integer;
 begin
   Result := Sc96(FHeaderHeight);
 end;
 
-function TSCCustomGrid.ColumnHeaderTop(ACol, ABandTop, AColTop: Integer): Integer;
+function TCustomGrid.ColumnHeaderTop(ACol, ABandTop, AColTop: Integer): Integer;
 begin
   { 평면 그리드의 HeaderGroup 은 <b>모든</b> 컬럼 위에 한 줄로 놓이므로 늘릴 이유가 없다. }
   Result := AColTop;
 end;
 
-function TSCCustomGrid.ColumnHeaderBottom(ACol, AColTop, AColBot: Integer): Integer;
+function TCustomGrid.ColumnHeaderBottom(ACol, AColTop, AColBot: Integer): Integer;
 begin
   { 평면 그리드는 컬럼 헤더가 한 줄뿐이라 헤더 바닥까지 쓴다. }
   Result := AColBot;
 end;
 
-function TSCCustomGrid.IsBandAreaPos(AX, AY: Integer): Boolean;
+function TCustomGrid.IsBandAreaPos(AX, AY: Integer): Boolean;
 begin
   Result := False;
 
@@ -12610,7 +12610,7 @@ begin
   Result := True;
 end;
 
-function TSCCustomGrid.HeaderBandsHeight: Integer;
+function TCustomGrid.HeaderBandsHeight: Integer;
 begin
   { 평면 그리드의 밴드는 HeaderGroup 한 줄뿐이고, 헤더 높이 <b>안에서</b> 절반을 쓴다
     (기존 동작 유지 — 헤더가 높아지지 않는다). }
@@ -12624,8 +12624,8 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.PaintHeaderBandArea(ATop, ABottom: Integer;
-  AKind: TSCGridFixedKind; ABaseX, AClipLeft, AClipRight: Integer);
+procedure TCustomGrid.PaintHeaderBandArea(ATop, ABottom: Integer;
+  AKind: TGridFixedKind; ABaseX, AClipLeft, AClipRight: Integer);
 var
   LRect: TRect;
 begin
@@ -12693,7 +12693,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.BuildDetailCellSlots(var ASlots: TArray<TSCGridCellSlot>);
+procedure TCustomGrid.BuildDetailCellSlots(var ASlots: TArray<TGridCellSlot>);
 begin
   ASlots := nil;
 
@@ -12706,7 +12706,7 @@ begin
       Continue;
     end;
 
-    var LSlot := Default(TSCGridCellSlot);
+    var LSlot := Default(TGridCellSlot);
     LSlot.Col := I;
     LSlot.Line := 0;
     LSlot.LineSpan := 1;
@@ -12719,7 +12719,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.DetailCellSlots: TArray<TSCGridCellSlot>;
+function TCustomGrid.DetailCellSlots: TArray<TGridCellSlot>;
 begin
   if FCellSlotsPPI <> FCurrentPPI then
   begin
@@ -12736,7 +12736,7 @@ begin
   Result := FDetailSlots;
 end;
 
-function TSCCustomGrid.SlotsForRow(AVisualRow: Integer): TArray<TSCGridCellSlot>;
+function TCustomGrid.SlotsForRow(AVisualRow: Integer): TArray<TGridCellSlot>;
 begin
   if IsDetailRow(AVisualRow) then
   begin
@@ -12746,8 +12746,8 @@ begin
   Result := CellSlots;
 end;
 
-function TSCCustomGrid.SlotOfColumnInRow(ACol, AVisualRow: Integer;
-  out ASlot: TSCGridCellSlot): Boolean;
+function TCustomGrid.SlotOfColumnInRow(ACol, AVisualRow: Integer;
+  out ASlot: TGridCellSlot): Boolean;
 begin
   Result := False;
 
@@ -12762,7 +12762,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.SlotOfColumn(ACol: Integer; out ASlot: TSCGridCellSlot): Boolean;
+function TCustomGrid.SlotOfColumn(ACol: Integer; out ASlot: TGridCellSlot): Boolean;
 begin
   Result := False;
 
@@ -12778,7 +12778,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.HasFixedSlots(AKind: TSCGridFixedKind): Boolean;
+function TCustomGrid.HasFixedSlots(AKind: TGridFixedKind): Boolean;
 begin
   for var LSlot in CellSlots do
   begin
@@ -12791,7 +12791,7 @@ begin
   Result := False;
 end;
 
-function TSCCustomGrid.HeaderColAtPos(AX, AY: Integer): Integer;
+function TCustomGrid.HeaderColAtPos(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -12824,11 +12824,11 @@ begin
   end;
 end;
 
-function TSCCustomGrid.HeaderColRect(ACol: Integer): TRect;
+function TCustomGrid.HeaderColRect(ACol: Integer): TRect;
 begin
   Result := TRect.Empty;
 
-  var LSlot: TSCGridCellSlot;
+  var LSlot: TGridCellSlot;
 
   if not SlotOfColumn(ACol, LSlot) then
   begin
@@ -12844,7 +12844,7 @@ begin
   Result := Rect(LX, LColTop, LX + LSlot.Width, LColBot);
 end;
 
-function TSCCustomGrid.SlotScreenX(const ASlot: TSCGridCellSlot): Integer;
+function TCustomGrid.SlotScreenX(const ASlot: TGridCellSlot): Integer;
 begin
   { 패스 기준점 + 슬롯 오프셋. 스크롤은 가운데 영역에만 적용된다. }
   case ASlot.Fixed of
@@ -12858,7 +12858,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.FixedColsWidth: Integer;
+function TCustomGrid.FixedColsWidth: Integer;
 begin
   { PERF: paint 프레임 캐시 — 프레임 내 불변 }
   if FPaintCacheValid then
@@ -12878,7 +12878,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.FooterAreaHeight: Integer;
+function TCustomGrid.FooterAreaHeight: Integer;
 begin
   if FShowFooter then
     Result := Sc96(FFooterHeight)
@@ -12886,7 +12886,7 @@ begin
     Result := 0;
 end;
 
-function TSCCustomGrid.HasHeaderGroups: Boolean;
+function TCustomGrid.HasHeaderGroups: Boolean;
 begin
   for var I := 0 to FColumns.Count - 1 do
   begin
@@ -12897,7 +12897,7 @@ begin
   Result := False;
 end;
 
-function TSCCustomGrid.IndicatorOffset: Integer;
+function TCustomGrid.IndicatorOffset: Integer;
 begin
   { PERF: paint 프레임 캐시 — 프레임 내 불변 }
   if FPaintCacheValid then
@@ -12909,9 +12909,9 @@ begin
     Result := 0;
 end;
 
-procedure TSCCustomGrid.MoveColumn(AFromIndex, AToIndex: Integer);
+procedure TCustomGrid.MoveColumn(AFromIndex, AToIndex: Integer);
 var
-  LRow: TSCRowData;
+  LRow: TRowData;
   LTemp: string;
 begin
   DataChanged;
@@ -12934,7 +12934,7 @@ begin
   begin
     for var I := 0 to FRows.Count - 1 do
     begin
-      LRow := TSCRowData(FRows[I]);
+      LRow := TRowData(FRows[I]);
 
       { 주의: 칸 배열이 열 수보다 짧을 수 있다(열을 늘린 뒤 아직 값을 넣지 않은 행). 그대로 두면 그 행은 옮기지 않고
         지나가, 끝에 더한 열을 가운데로 끼울 때 값이 옆 열에 남는다. 열 수에 맞춰 놓고 옮긴다. }
@@ -13026,7 +13026,7 @@ begin
     FCellBlobs.Clear;
     for var LPair in LBlobPairs do
     begin
-      var LCoord := TSCCellCoord.FromKey(LPair.Key);
+      var LCoord := TCellCoord.FromKey(LPair.Key);
       LCoord.Col := SCMovedColumnIndex(LCoord.Col, AFromIndex, AToIndex);
       FCellBlobs.AddOrSetValue(LCoord.ToKey, LPair.Value);
     end;
@@ -13145,7 +13145,7 @@ begin
   Invalidate;
 end;
 
-function TSCCustomGrid.PasteFromClipboard: Integer;
+function TCustomGrid.PasteFromClipboard: Integer;
 begin
   Result := 0;
 
@@ -13328,7 +13328,7 @@ begin
   TSCLog.Instance.Debug(SRes(@SGridPasteCellsChangedFormat, [Result]), 'GRID');
 end;
 
-function TSCCustomGrid.CellTransferText(ACol, ADataRow: Integer): string;
+function TCustomGrid.CellTransferText(ACol, ADataRow: Integer): string;
 begin
   Result := GetCell(ACol, ADataRow);
   if Result = SCNullMarker then
@@ -13348,7 +13348,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.ColumnsInScreenOrder: TArray<Integer>;
+function TCustomGrid.ColumnsInScreenOrder: TArray<Integer>;
 begin
   { 주의: 컬럼 인덱스 차례와 화면 차례는 다를 수 있다 — 밴드 그리드는 밴드를 왼쪽·오른쪽에 고정하거나 여러 줄로 놓아 인덱스가
     큰 열을 앞에 둔다. 복사·붙여넣기가 인덱스 차례로 열을 세면 붙인 값이 화면의 오른쪽 이웃이 아닌 엉뚱한 열에 들어간다.
@@ -13364,7 +13364,7 @@ begin
   TArray.Sort<Integer>(LOrder, TComparer<Integer>.Construct(
     function(const A, B: Integer): Integer
 
-      function Rank(AFixed: TSCGridFixedKind): Integer;
+      function Rank(AFixed: TGridFixedKind): Integer;
       begin
         case AFixed of
           gfkLeft:
@@ -13405,7 +13405,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.PastedToStored(ACol: Integer; const AText: string): string;
+function TCustomGrid.PastedToStored(ACol: Integer; const AText: string): string;
 begin
   Result := AText;
 
@@ -13432,7 +13432,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.EditCellValue(ACol, ADataRow: Integer; const AValue: string): Boolean;
+function TCustomGrid.EditCellValue(ACol, ADataRow: Integer; const AValue: string): Boolean;
 begin
   Result := False;
 
@@ -13499,7 +13499,7 @@ begin
   Result := True;
 end;
 
-procedure TSCCustomGrid.CopyToClipboard;
+procedure TCustomGrid.CopyToClipboard;
 
   { 주의: 붙여넣기는 따옴표를 푸는 TSV 로 읽는다(엑셀과 같다) — 탭·줄바꿈·따옴표가 든 값을 감싸지 않고 내보내면 여러
     줄 메모 하나가 다음 행을 덮어쓴다. 같은 규칙으로 쓴다. }
@@ -13610,7 +13610,7 @@ begin
   Put(LRows, False);
 end;
 
-procedure TSCCustomGrid.CMDialogKey(var AMsg: TCMDialogKey);
+procedure TCustomGrid.CMDialogKey(var AMsg: TCMDialogKey);
 begin
   { 주의: <b>포커스가 이 그리드(또는 그 셀 편집기) 안에 있을 때만</b> Enter 를 삼킨다.
     CM_DIALOGKEY 는 폼의 <b>모든</b> 자식에게 뿌려지므로, 조건 없이 삼키면 폼에 그리드가 하나만
@@ -13625,7 +13625,7 @@ begin
   inherited;
 end;
 
-procedure TSCCustomGrid.WndProc(var Message: TMessage);
+procedure TCustomGrid.WndProc(var Message: TMessage);
 var
   LKey: Word;
   LShift: TShiftState;
@@ -13646,7 +13646,7 @@ begin
   inherited;
 end;
 
-procedure TSCCustomGrid.CMMouseLeave(var AMsg: TMessage);
+procedure TCustomGrid.CMMouseLeave(var AMsg: TMessage);
 begin
   { 주의: <b>우리가 띄운 창은 우리가 감춘다</b> — <c>Application.CancelHint</c> 는 VCL 힌트만
     닫는다. 안 감추면 마우스가 그리드를 떠나도 툴팁이 화면에 남는다. }
@@ -13716,12 +13716,12 @@ begin
   inherited;
 end;
 
-procedure TSCCustomGrid.CreateParams(var Params: TCreateParams);
+procedure TCustomGrid.CreateParams(var Params: TCreateParams);
 begin
   inherited;
 end;
 
-procedure TSCCustomGrid.DblClick;
+procedure TCustomGrid.DblClick;
 var
   LPt: TPoint;
   LColX, I: Integer;
@@ -13782,7 +13782,7 @@ begin
   inherited;
 end;
 
-procedure TSCCustomGrid.DeleteRow(AIndex: Integer);
+procedure TCustomGrid.DeleteRow(AIndex: Integer);
 var
   LDataRow, I: Integer;
 begin
@@ -13859,7 +13859,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.DeleteCurrentRow: Boolean;
+function TCustomGrid.DeleteCurrentRow: Boolean;
 begin
   Result := False;
 
@@ -13881,7 +13881,7 @@ begin
   Result := True;
 end;
 
-procedure TSCCustomGrid.DeleteRows(const ADataRows: TArray<Integer>);
+procedure TCustomGrid.DeleteRows(const ADataRows: TArray<Integer>);
 begin
   if (FDataMode <> gdmInternal) or (Length(ADataRows) = 0) then
   begin
@@ -13900,7 +13900,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.NormalizeDeleteRows(const ADataRows: TArray<Integer>): TArray<Integer>;
+function TCustomGrid.NormalizeDeleteRows(const ADataRows: TArray<Integer>): TArray<Integer>;
 begin
   var LSorted := Copy(ADataRows);
   TArray.Sort<Integer>(LSorted);
@@ -13928,7 +13928,7 @@ begin
   SetLength(Result, LCount);
 end;
 
-procedure TSCCustomGrid.DeleteRowsCore(const ARows: TArray<Integer>);
+procedure TCustomGrid.DeleteRowsCore(const ARows: TArray<Integer>);
 begin
   { 주의: 행마다 DeleteRow 를 부르면 FSortMap.IndexOf·Remove·전체 시프트·FRows.Delete 가 행마다
     돌아 k 행 삭제가 O(k·n) 이다(10만 행 중 1만 행이 4.9초, 정렬 중 7.8초).
@@ -13978,15 +13978,15 @@ begin
     end;
   end;
 
-  var LSnaps: TArray<TSCGridRowSnapshot>;
+  var LSnaps: TArray<TGridRowSnapshot>;
   SetLength(LSnaps, Length(ARows));
   var LFenwick: TArray<Integer>;
   SetLength(LFenwick, FSortMap.Count + 1);
   for var K := High(ARows) downto 0 do
   begin
     var LIdx := ARows[K];
-    var LRow := TSCRowData(FRows[LIdx]);
-    var LSnap := Default(TSCGridRowSnapshot);
+    var LRow := TRowData(FRows[LIdx]);
+    var LSnap := Default(TGridRowSnapshot);
     LSnap.Index := LIdx;
     LSnap.Cells := Copy(LRow.Cells);
     // 바이너리도 함께 — 빠뜨리면 되돌렸을 때 표시 글자만 돌아오고 내용은 없다(한 행 삭제의 SnapshotRow 와 같아야 한다).
@@ -14134,7 +14134,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.SelectedDataRows: TArray<Integer>;
+function TCustomGrid.SelectedDataRows: TArray<Integer>;
 begin
   var LViewRows := TList<Integer>.Create;
   try
@@ -14181,20 +14181,20 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.DoEnter;
+procedure TCustomGrid.DoEnter;
 begin
   inherited;
   { 포커스 테두리/선택 강조(HideSelection) 갱신 }
   Invalidate;
 end;
 
-procedure TSCCustomGrid.DoExit;
+procedure TCustomGrid.DoExit;
 begin
   inherited;
   Invalidate;
 end;
 
-procedure TSCCustomGrid.WMGestureNotify(var AMsg: TMessage);
+procedure TCustomGrid.WMGestureNotify(var AMsg: TMessage);
 var
   LConfig: GESTURECONFIG;
 begin
@@ -14218,7 +14218,7 @@ begin
   AMsg.Result := 0;
 end;
 
-procedure TSCCustomGrid.WMGesture(var AMsg: TMessage);
+procedure TCustomGrid.WMGesture(var AMsg: TMessage);
 var
   LInfo: GESTUREINFO;
 begin
@@ -14289,7 +14289,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean;
+function TCustomGrid.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean;
 var
   LDelta: Integer;
 begin
@@ -14318,8 +14318,8 @@ begin
     SetTopRow(FTopRow + LDelta);
 end;
 
-{$REGION 'TSCGridMenuItem'}
-constructor TSCGridMenuItem.Create(ACollection: TCollection);
+{$REGION 'TGridMenuItem'}
+constructor TGridMenuItem.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
   FEnabled := True;
@@ -14327,22 +14327,22 @@ begin
   FTag := 0;
 end;
 
-procedure TSCGridMenuItem.Assign(ASource: TPersistent);
+procedure TGridMenuItem.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCGridMenuItem then
+  if ASource is TGridMenuItem then
   begin
-    FCaption := TSCGridMenuItem(ASource).FCaption;
-    FEnabled := TSCGridMenuItem(ASource).FEnabled;
-    FLocations := TSCGridMenuItem(ASource).FLocations;
-    FTag := TSCGridMenuItem(ASource).FTag;
-    FOnClick := TSCGridMenuItem(ASource).FOnClick;
+    FCaption := TGridMenuItem(ASource).FCaption;
+    FEnabled := TGridMenuItem(ASource).FEnabled;
+    FLocations := TGridMenuItem(ASource).FLocations;
+    FTag := TGridMenuItem(ASource).FTag;
+    FOnClick := TGridMenuItem(ASource).FOnClick;
     Exit;
   end;
 
   inherited Assign(ASource);
 end;
 
-function TSCGridMenuItem.GetDisplayName: string;
+function TGridMenuItem.GetDisplayName: string;
 begin
   if FCaption <> '' then
     Result := FCaption
@@ -14351,14 +14351,14 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCGridMenuItems'}
-function TSCGridMenuItems.Add: TSCGridMenuItem;
+{$REGION 'TGridMenuItems'}
+function TGridMenuItems.Add: TGridMenuItem;
 begin
-  Result := TSCGridMenuItem(inherited Add);
+  Result := TGridMenuItem(inherited Add);
 end;
 
-function TSCGridMenuItems.Add(const ACaption: string; AOnClick: TSCGridMenuClickEvent;
-  ALocations: TSCGridMenuLocations): TSCGridMenuItem;
+function TGridMenuItems.Add(const ACaption: string; AOnClick: TGridMenuClickEvent;
+  ALocations: TGridMenuLocations): TGridMenuItem;
 begin
   Result := Add;
   Result.Caption := ACaption;
@@ -14366,12 +14366,12 @@ begin
   Result.Locations := ALocations;
 end;
 
-function TSCGridMenuItems.GetItem(AIndex: Integer): TSCGridMenuItem;
+function TGridMenuItems.GetItem(AIndex: Integer): TGridMenuItem;
 begin
-  Result := TSCGridMenuItem(inherited Items[AIndex]);
+  Result := TGridMenuItem(inherited Items[AIndex]);
 end;
 
-procedure TSCGridMenuItems.SetItem(AIndex: Integer; AValue: TSCGridMenuItem);
+procedure TGridMenuItems.SetItem(AIndex: Integer; AValue: TGridMenuItem);
 begin
   inherited Items[AIndex] := AValue;
 end;
@@ -14381,7 +14381,7 @@ const
   // 그림 셀 비트맵 캐시의 상한(경로 수). 한 화면에 보이는 그림 칸보다 넉넉하게 잡는다.
   GRID_IMAGE_CACHE_MAX = 512;
 
-function TSCCustomGrid.GetImageBitmap(const APath: string): ID2D1Bitmap;
+function TCustomGrid.GetImageBitmap(const APath: string): ID2D1Bitmap;
 begin
   Result := nil;
   if (APath = '') or (D2D = nil) then
@@ -14414,19 +14414,19 @@ begin
   FImageCache.AddOrSetValue(APath, Result);
 end;
 
-procedure TSCCustomGrid.SetCellBlob(ACol, ARow: Integer; const AData: TBytes);
+procedure TCustomGrid.SetCellBlob(ACol, ARow: Integer; const AData: TBytes);
 begin
   if (ACol < 0) or (ACol >= FColumns.Count) then
     Exit;
 
-  { 주의: 내부 모드에서는 <b>행 객체</b>에 매단다(TSCRowData 의 설명 참조). 행 번호를 열쇠로 한 사전에 두면
+  { 주의: 내부 모드에서는 <b>행 객체</b>에 매단다(TRowData 의 설명 참조). 행 번호를 열쇠로 한 사전에 두면
     행을 끼우거나 지운 뒤 바이너리가 옆 행의 것이 된다. 가상 모드는 행의 정체를 앱이 쥐고 있어 사전에 둔다. }
   if FDataMode = gdmInternal then
   begin
     if (ARow < 0) or (ARow >= FRows.Count) then
       Exit;
 
-    var LRow := TSCRowData(FRows[ARow]);
+    var LRow := TRowData(FRows[ARow]);
 
     { 주의: 실행 취소에 <b>바이너리도</b> 남긴다. 글자((BLOB n bytes))만 남기면 되돌린 칸이 글자는 옛것인데
       바이너리는 새것이라, 저장하면 새 바이너리가 그대로 나간다. }
@@ -14461,7 +14461,7 @@ begin
 
       if FUndoEnabled and (not FUndoApplying) and (FUndoBatchDepth > 0) then
       begin
-        var LEdit: TSCGridCellEdit;
+        var LEdit: TGridCellEdit;
         LEdit.Col := ACol;
         LEdit.Row := ARow;
         LEdit.OldValue := LOldText;
@@ -14478,7 +14478,7 @@ begin
     Exit;
   end;
 
-  var LKey := TSCCellCoord.Create(ACol, ARow).ToKey;
+  var LKey := TCellCoord.Create(ACol, ARow).ToKey;
   if Length(AData) = 0 then
   begin
     FCellBlobs.Remove(LKey);
@@ -14490,35 +14490,35 @@ begin
   SetCell(ACol, ARow, Format('(BLOB %d bytes)', [Length(AData)]));
 end;
 
-function TSCCustomGrid.GetCellBlob(ACol, ARow: Integer): TBytes;
+function TCustomGrid.GetCellBlob(ACol, ARow: Integer): TBytes;
 begin
   if FDataMode = gdmInternal then
   begin
     Result := nil;
     if (ARow >= 0) and (ARow < FRows.Count) and (ACol >= 0) then
     begin
-      var LRow := TSCRowData(FRows[ARow]);
+      var LRow := TRowData(FRows[ARow]);
       if ACol < Length(LRow.Blobs) then
         Result := LRow.Blobs[ACol];
     end;
     Exit;
   end;
 
-  if not FCellBlobs.TryGetValue(TSCCellCoord.Create(ACol, ARow).ToKey, Result) then
+  if not FCellBlobs.TryGetValue(TCellCoord.Create(ACol, ARow).ToKey, Result) then
     SetLength(Result, 0);
 end;
 
-function TSCCustomGrid.HasCellBlob(ACol, ARow: Integer): Boolean;
+function TCustomGrid.HasCellBlob(ACol, ARow: Integer): Boolean;
 begin
   if FDataMode = gdmInternal then
   begin
     Exit(Length(GetCellBlob(ACol, ARow)) > 0);
   end;
 
-  Result := FCellBlobs.ContainsKey(TSCCellCoord.Create(ACol, ARow).ToKey);
+  Result := FCellBlobs.ContainsKey(TCellCoord.Create(ACol, ARow).ToKey);
 end;
 
-procedure TSCCustomGrid.OpenBlobViewer(ACol, ADataRow: Integer);
+procedure TCustomGrid.OpenBlobViewer(ACol, ADataRow: Integer);
 begin
   if (ACol < 0) or (ACol >= FColumns.Count) then
     Exit;
@@ -14575,12 +14575,12 @@ end;
 
 { Virtual extension points - base implementations }
 
-function TSCCustomGrid.GetExtraTopHeight: Integer;
+function TCustomGrid.GetExtraTopHeight: Integer;
 begin
   Result := GroupBoxHeight + FindPanelHeight;
 end;
 
-function TSCCustomGrid.FindPanelHeight: Integer;
+function TCustomGrid.FindPanelHeight: Integer;
 begin
   if FShowFindPanel then
   begin
@@ -14590,7 +14590,7 @@ begin
   Result := 0;
 end;
 
-function TSCCustomGrid.IsFindMatch(ACol, ARow: Integer): Boolean;
+function TCustomGrid.IsFindMatch(ACol, ARow: Integer): Boolean;
 begin
   if FFindText = '' then
   begin
@@ -14622,7 +14622,7 @@ begin
     FFindText);
 end;
 
-function TSCCustomGrid.FindStep(AForward: Boolean): Boolean;
+function TCustomGrid.FindStep(AForward: Boolean): Boolean;
 begin
   Result := False;
 
@@ -14694,17 +14694,17 @@ begin
   end;
 end;
 
-function TSCCustomGrid.FindNext: Boolean;
+function TCustomGrid.FindNext: Boolean;
 begin
   Result := FindStep(True);
 end;
 
-function TSCCustomGrid.FindPrevious: Boolean;
+function TCustomGrid.FindPrevious: Boolean;
 begin
   Result := FindStep(False);
 end;
 
-procedure TSCCustomGrid.UpdateFindMatchInfo;
+procedure TCustomGrid.UpdateFindMatchInfo;
 begin
   FFindMatchInfo := '';
   if FFindText = '' then
@@ -14769,7 +14769,7 @@ begin
   FFindMatchInfo := Format('%d / %d', [LCurrent, LCount]);
 end;
 
-function TSCCustomGrid.FilterRowHeight: Integer;
+function TCustomGrid.FilterRowHeight: Integer;
 begin
   if FShowFilterRow and FShowHeader then
   begin
@@ -14779,7 +14779,7 @@ begin
   Result := 0;
 end;
 
-function TSCCustomGrid.FilterPanelHeight: Integer;
+function TCustomGrid.FilterPanelHeight: Integer;
 begin
   { 조건이 없으면 자리를 차지하지 않는다 — 빈 띠가 늘 떠 있으면 눈에 거슬린다. }
   if FShowFilterPanel and (FilterSummary <> '') then
@@ -14790,8 +14790,8 @@ begin
   Result := 0;
 end;
 
-function TSCCustomGrid.MatchesFilterExpr(const AText, AExpr: string;
-  AColumnType: TSCColumnType): Boolean;
+function TCustomGrid.MatchesFilterExpr(const AText, AExpr: string;
+  AColumnType: TColumnType): Boolean;
 
   { 숫자로 못 읽으면 날짜로 한 번 더 본다 — ctDate 셀은 'yyyy-mm-dd hh:nn:ss' 같은 문자열로
     들어 있어 TryStrToFloat 만으로는 늘 실패한다(그러면 그 조건이 아무 행도 통과시키지 못한다).
@@ -14965,7 +14965,7 @@ begin
   Result := ContainsText(AText, LRest);
 end;
 
-function TSCCustomGrid.CellHighlightText(ACol: Integer): string;
+function TCustomGrid.CellHighlightText(ACol: Integer): string;
 begin
   { 찾기가 우선 — 지금 찾고 있는 것이 눈에 먼저 들어와야 한다. }
   if FFindText <> '' then
@@ -15016,7 +15016,7 @@ begin
   Result := LExpr;
 end;
 
-function TSCCustomGrid.FilterSummary: string;
+function TCustomGrid.FilterSummary: string;
 begin
   Result := '';
 
@@ -15065,7 +15065,7 @@ begin
   Result := Result + LTree;
 end;
 
-procedure TSCCustomGrid.AddColumnChooserMenu(AMenu: TObject);
+procedure TCustomGrid.AddColumnChooserMenu(AMenu: TObject);
 begin
   var LMenu := AMenu as TSCPopupMenu;
   if not Assigned(LMenu) or (FColumns.Count = 0) then
@@ -15091,7 +15091,7 @@ begin
   end;
 end;
 
-function TSCFooterFunctionHelper.ToString: string;
+function TFooterFunctionHelper.ToString: string;
 begin
   case Self of
     ffCount:
@@ -15110,7 +15110,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetShowNewItemRow(AValue: Boolean);
+procedure TCustomGrid.SetShowNewItemRow(AValue: Boolean);
 begin
   if FShowNewItemRow <> AValue then
   begin
@@ -15120,7 +15120,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetShowFooterFunction(AValue: Boolean);
+procedure TCustomGrid.SetShowFooterFunction(AValue: Boolean);
 begin
   if FShowFooterFunction <> AValue then
   begin
@@ -15129,7 +15129,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetShowFilterRow(AValue: Boolean);
+procedure TCustomGrid.SetShowFilterRow(AValue: Boolean);
 begin
   if FShowFilterRow = AValue then
   begin
@@ -15150,7 +15150,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.SetShowFilterPanel(AValue: Boolean);
+procedure TCustomGrid.SetShowFilterPanel(AValue: Boolean);
 begin
   if FShowFilterPanel = AValue then
   begin
@@ -15163,7 +15163,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.PaintFilterRow;
+procedure TCustomGrid.PaintFilterRow;
 begin
   var LH := FilterRowHeight;
   if LH <= 0 then
@@ -15245,7 +15245,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.PaintFilterPanel;
+procedure TCustomGrid.PaintFilterPanel;
 begin
   var LH := FilterPanelHeight;
   if LH <= 0 then
@@ -15280,7 +15280,7 @@ begin
     FilterSummary, taLeftJustify, FColors.NavBarText);
 end;
 
-procedure TSCCustomGrid.BeginFilterEdit(ACol: Integer);
+procedure TCustomGrid.BeginFilterEdit(ACol: Integer);
 begin
   if (ACol < 0) or (ACol >= FColumns.Count) or not FColumns[ACol].Filterable then
   begin
@@ -15344,7 +15344,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.EndFilterEdit(AAccept: Boolean);
+procedure TCustomGrid.EndFilterEdit(AAccept: Boolean);
 begin
   if not Assigned(FFilterEdit) or not TSCEdit(FFilterEdit).Visible then
   begin
@@ -15381,7 +15381,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.FilterEditKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
+procedure TCustomGrid.FilterEditKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
 begin
   case AKey of
     VK_RETURN:
@@ -15398,7 +15398,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.FilterEditChanged(ASender: TObject);
+procedure TCustomGrid.FilterEditChanged(ASender: TObject);
 begin
   if not Assigned(FFilterEdit) or (FFilterEditCol < 0) then
   begin
@@ -15430,17 +15430,17 @@ begin
   ApplyFilters;
 end;
 
-procedure TSCCustomGrid.FilterEditExit(ASender: TObject);
+procedure TCustomGrid.FilterEditExit(ASender: TObject);
 begin
   EndFilterEdit(True);
 end;
 
-procedure TSCCustomGrid.CMGridFilterEdit(var AMsg: TMessage);
+procedure TCustomGrid.CMGridFilterEdit(var AMsg: TMessage);
 begin
   BeginFilterEdit(AMsg.WParam);
 end;
 
-procedure TSCCustomGrid.PaintFindPanel;
+procedure TCustomGrid.PaintFindPanel;
 begin
   var LH := FindPanelHeight;
   if LH <= 0 then
@@ -15485,7 +15485,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.UpdateFindEditBounds;
+procedure TCustomGrid.UpdateFindEditBounds;
 begin
   if not FShowFindPanel then
   begin
@@ -15522,7 +15522,7 @@ begin
   TSCEdit(FFindEdit).Visible := True;
 end;
 
-procedure TSCCustomGrid.SetRowPreviewHeight(AValue: Integer);
+procedure TCustomGrid.SetRowPreviewHeight(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -15541,7 +15541,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.SetShowFindPanel(AValue: Boolean);
+procedure TCustomGrid.SetShowFindPanel(AValue: Boolean);
 begin
   if FShowFindPanel = AValue then
   begin
@@ -15563,7 +15563,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.SetFindText(const AValue: string);
+procedure TCustomGrid.SetFindText(const AValue: string);
 begin
   if FFindText = AValue then
   begin
@@ -15583,7 +15583,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.FindEditChanged(ASender: TObject);
+procedure TCustomGrid.FindEditChanged(ASender: TObject);
 begin
   if Assigned(FFindEdit) then
   begin
@@ -15593,7 +15593,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.FindEditKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
+procedure TCustomGrid.FindEditKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
 begin
   case AKey of
     VK_RETURN:
@@ -15632,7 +15632,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.ShowFind;
+procedure TCustomGrid.ShowFind;
 begin
   ShowFindPanel := True;
 
@@ -15643,7 +15643,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.HideFind;
+procedure TCustomGrid.HideFind;
 begin
   ShowFindPanel := False;
 
@@ -15653,17 +15653,17 @@ begin
   end;
 end;
 
-function TSCCustomGrid.GetExtraBottomHeight: Integer;
+function TCustomGrid.GetExtraBottomHeight: Integer;
 begin
   Result := 0;
 end;
 
-function TSCCustomGrid.Sc96(AValue: Integer): Integer;
+function TCustomGrid.Sc96(AValue: Integer): Integer;
 begin
   Result := MulDiv(AValue, FCurrentPPI, 96);
 end;
 
-function TSCCustomGrid.ColResizeEdgeAt(X, Y: Integer): Integer;
+function TCustomGrid.ColResizeEdgeAt(X, Y: Integer): Integer;
 begin
   Result := -1;
   if not (goColResize in FOptions) then
@@ -15689,7 +15689,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.CMDesignHitTest(var AMsg: TCMDesignHitTest);
+procedure TCustomGrid.CMDesignHitTest(var AMsg: TCMDesignHitTest);
 begin
   { 끄는 중(열 폭·열 순서)에는 계속 받는다 — 놓기(MouseUp)까지 그리드가 받아야 끝난다.
     열 경계는 단추를 누르지 않아도 받아 크기 조절 커서를 보인다. }
@@ -15703,7 +15703,7 @@ begin
   inherited;
 end;
 
-function TSCCustomGrid.DesignItemAt(AX, AY: Integer): TPersistent;
+function TCustomGrid.DesignItemAt(AX, AY: Integer): TPersistent;
 begin
   Result := nil;
 
@@ -15719,33 +15719,33 @@ begin
   end;
 end;
 
-function TSCCustomGrid.DesignOwnsMouse: Boolean;
+function TCustomGrid.DesignOwnsMouse: Boolean;
 begin
   Result := True;
 end;
 
-function TSCCustomGrid.ResizeHitZone: Integer;
+function TCustomGrid.ResizeHitZone: Integer;
 begin
   Result := Sc96(RESIZE_HIT_ZONE_96);
 end;
 
-function TSCCustomGrid.SortBtnW: Integer;
+function TCustomGrid.SortBtnW: Integer;
 begin
   Result := Sc96(SORT_BTN_W_96);
 end;
 
-function TSCCustomGrid.FilterBtnW: Integer;
+function TCustomGrid.FilterBtnW: Integer;
 begin
   Result := Sc96(FILTER_BTN_W_96);
 end;
 
-function TSCCustomGrid.HasFilterBtn(AColIndex: Integer): Boolean;
+function TCustomGrid.HasFilterBtn(AColIndex: Integer): Boolean;
 begin
   Result := (goFiltering in FOptions) and (AColIndex >= 0) and (AColIndex < FColumns.Count) and
     FColumns[AColIndex].Filterable;
 end;
 
-function TSCCustomGrid.SortBtnShift(AColIndex: Integer): Integer;
+function TCustomGrid.SortBtnShift(AColIndex: Integer): Integer;
 begin
   Result := 0;
   if HasFilterBtn(AColIndex) then
@@ -15754,12 +15754,12 @@ begin
   end;
 end;
 
-function TSCCustomGrid.ScaledAutoFitPadding: Integer;
+function TCustomGrid.ScaledAutoFitPadding: Integer;
 begin
   Result := Sc96(FAutoFitPadding);
 end;
 
-function TSCCustomGrid.GroupBoxHeight: Integer;
+function TCustomGrid.GroupBoxHeight: Integer;
 begin
   { 주의: CanGroup 을 함께 본다 — 못 하는 일에 자리를 내주면 사용자가 끌어다 놓고 기다린다. }
   if FShowGroupByBox and CanGroup then
@@ -15768,7 +15768,7 @@ begin
     Result := 0;
 end;
 
-procedure TSCCustomGrid.SetShowGroupByBox(AValue: Boolean);
+procedure TCustomGrid.SetShowGroupByBox(AValue: Boolean);
 begin
   if FShowGroupByBox = AValue then
     Exit;
@@ -15781,7 +15781,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.SetShowGroupSummaries(AValue: Boolean);
+procedure TCustomGrid.SetShowGroupSummaries(AValue: Boolean);
 begin
   if FShowGroupSummaries = AValue then
     Exit;
@@ -15794,7 +15794,7 @@ begin
   Invalidate;
 end;
 
-function TSCCustomGrid.GroupBoxChipHit(AX, AY: Integer; out AChipIndex: Integer;
+function TCustomGrid.GroupBoxChipHit(AX, AY: Integer; out AChipIndex: Integer;
   out AIsClose: Boolean): Boolean;
 begin
   Result := False;
@@ -15826,7 +15826,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.PaintGroupByBox;
+procedure TCustomGrid.PaintGroupByBox;
 begin
   var LH := GroupBoxHeight;
   if LH <= 0 then
@@ -15943,50 +15943,50 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.DoPaintExtraTop;
+procedure TCustomGrid.DoPaintExtraTop;
 begin
   { 기본 구현 없음 }
 end;
 
-procedure TSCCustomGrid.DoPaintExtraBottom;
+procedure TCustomGrid.DoPaintExtraBottom;
 begin
   { 기본 구현 없음 }
 end;
 
-function TSCCustomGrid.SelectionCoversWholeRow: Boolean;
+function TCustomGrid.SelectionCoversWholeRow: Boolean;
 begin
   { 그리드의 기본은 행 전체 강조 — 기존 동작 유지(회귀 0). }
   Result := True;
 end;
 
-function TSCCustomGrid.SelectionCoversColumn(ACol: Integer): Boolean;
+function TCustomGrid.SelectionCoversColumn(ACol: Integer): Boolean;
 begin
   Result := True;
 end;
 
-function TSCCustomGrid.DoExtraMouseDown(AButton: TMouseButton; AShift: TShiftState;
+function TCustomGrid.DoExtraMouseDown(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer): Boolean;
 begin
   Result := False;
 end;
 
-function TSCCustomGrid.DoExtraMouseMove(AShift: TShiftState; AX, AY: Integer): Boolean;
+function TCustomGrid.DoExtraMouseMove(AShift: TShiftState; AX, AY: Integer): Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCCustomGrid.DoExtraMouseUp(AButton: TMouseButton; AShift: TShiftState;
+procedure TCustomGrid.DoExtraMouseUp(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   { 기본 구현 없음 }
 end;
 
-procedure TSCCustomGrid.DoHeaderContextMenu(ACol: Integer; const AScreenPt: TPoint);
+procedure TCustomGrid.DoHeaderContextMenu(ACol: Integer; const AScreenPt: TPoint);
 begin
   ShowGridContextMenu(gmlHeader, ACol, -1, AScreenPt);
 end;
 
-procedure TSCCustomGrid.DoDataContextMenu(ARow: Integer; const AScreenPt: TPoint);
+procedure TCustomGrid.DoDataContextMenu(ARow: Integer; const AScreenPt: TPoint);
 begin
   var LDataRow := -1;
   if (ARow >= 0) and (not (IsGrouped and IsGroupRow(ARow))) then
@@ -15995,23 +15995,23 @@ begin
   ShowGridContextMenu(gmlBody, FCol, LDataRow, AScreenPt);
 end;
 
-procedure TSCCustomGrid.DoFooterContextMenu(ACol: Integer; const AScreenPt: TPoint);
+procedure TCustomGrid.DoFooterContextMenu(ACol: Integer; const AScreenPt: TPoint);
 begin
   ShowGridContextMenu(gmlFooter, ACol, -1, AScreenPt);
 end;
 
-procedure TSCCustomGrid.SetCustomMenuItems(AValue: TSCGridMenuItems);
+procedure TCustomGrid.SetCustomMenuItems(AValue: TGridMenuItems);
 begin
   FCustomMenuItems.Assign(AValue);
 end;
 
-procedure TSCCustomGrid.ShowGridContextMenu(ALocation: TSCGridMenuLocation;
+procedure TCustomGrid.ShowGridContextMenu(ALocation: TGridMenuLocation;
   ACol, ARow: Integer; const AScreenPt: TPoint);
 var
   LMenu: TSCPopupMenu;
 
   { 푸터 집계함수 항목 — 클로저는 파라미터(ACaption/AFunc) + 외부 파라미터(ACol)만 캡처 }
-  procedure AddFooterFunc(const ACaption: string; AFunc: TSCFooterFunction);
+  procedure AddFooterFunc(const ACaption: string; AFunc: TFooterFunction);
   begin
     var LItem := LMenu.AddItem(ACaption,
       procedure(Sender: TObject)
@@ -16028,7 +16028,7 @@ var
   end;
 
   { 사용자 지정 항목 — 클로저는 파라미터(AItem) + 외부 파라미터(ACol/ARow)만 캡처 }
-  procedure AddCustomEntry(AItem: TSCGridMenuItem);
+  procedure AddCustomEntry(AItem: TGridMenuItem);
   begin
     var LMI := LMenu.AddItem(AItem.Caption,
       procedure(Sender: TObject)
@@ -16225,7 +16225,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.ClearSelectionAndNotify;
+procedure TCustomGrid.ClearSelectionAndNotify;
 begin
   { 주의: 선택을 비웠으면 알린다. 화면 행 번호로 든 선택은 행이 지워지거나 옮겨지면 비울 수밖에 없는데,
     알리지 않으면 선택에 따라 단추를 켜고 끄는 앱에서 지운 뒤에도 단추가 켜진 채 남는다.
@@ -16249,7 +16249,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.DoSelectionChanged;
+procedure TCustomGrid.DoSelectionChanged;
 begin
   { 주의: 선택이 바뀐 것을 보조기술에 알린다 — 올리지 않으면 이전 항목을 계속 읽는다. }
   NotifyUIAEvent(UIA_SelectionItem_ElementSelectedEventId);
@@ -16261,7 +16261,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.ColumnNotify(AColumn: TSCGridColumn; AAction: TCollectionNotification);
+procedure TCustomGrid.ColumnNotify(AColumn: TGridColumn; AAction: TCollectionNotification);
 begin
   { 기반은 슬롯만 버린다 — 나란한 배열을 들고 있는 것은 파생이다. }
   InvalidateCellSlots;
@@ -16274,7 +16274,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.ColumnRemoving(AIndex: Integer);
+procedure TCustomGrid.ColumnRemoving(AIndex: Integer);
 
   { 지워지는 열을 가리키면 -1, 그 뒤의 열이면 한 칸 당긴 번호. }
   function Shifted(ACol: Integer): Integer;
@@ -16420,7 +16420,7 @@ begin
   begin
     for var I := 0 to FRows.Count - 1 do
     begin
-      var LRow := TSCRowData(FRows[I]);
+      var LRow := TRowData(FRows[I]);
       if Length(LRow.Cells) > AIndex then
       begin
         Delete(LRow.Cells, AIndex, 1);
@@ -16475,17 +16475,17 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.CustomSort(var AHandled: Boolean);
+procedure TCustomGrid.CustomSort(var AHandled: Boolean);
 begin
   // 기반은 정렬 맵으로 정렬한다.
 end;
 
-procedure TSCCustomGrid.DoThemeChanged;
+procedure TCustomGrid.DoThemeChanged;
 begin
   { 기본 구현 없음 — 서브클래스에서 추가 테마 처리 }
 end;
 
-procedure TSCCustomGrid.ThemeChanged;
+procedure TCustomGrid.ThemeChanged;
 begin
   { 전역 테마 변경 — gtDark/gtLight 를 전역 테마에 맞춰 갱신 후 색 재적용. }
   if IsDarkTheme then
@@ -16498,7 +16498,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TCustomGrid.KeyDown(var Key: Word; Shift: TShiftState);
 var
   LNewRow, LNewCol, LRowCount: Integer;
   LShift, LCtrl: Boolean;
@@ -16960,7 +16960,7 @@ begin
       // 행이나 열이 없으면 고를 칸이 없다(뒤집힌 경계는 범위가 「정규화」해 없는 칸을 골라 버린다).
       if (LRowCount > 0) and (FColumns.Count > 0) then
       begin
-        FSelection.SelectRange(TSCGridRange.Create(0, 0, FColumns.Count - 1, LRowCount - 1));
+        FSelection.SelectRange(TGridRange.Create(0, 0, FColumns.Count - 1, LRowCount - 1));
       end
       else
       begin
@@ -16987,7 +16987,7 @@ begin
       else
       begin
         { Shift+이동: 앵커 셀부터 목표 셀까지 사각 범위 선택 }
-        FSelection.SelectRange(TSCGridRange.Create(FSelAnchorCol, FSelAnchorRow, LNewCol, LNewRow));
+        FSelection.SelectRange(TGridRange.Create(FSelAnchorCol, FSelAnchorRow, LNewCol, LNewRow));
       end;
     end
     else
@@ -17000,7 +17000,7 @@ begin
         FSelectedRows.Add(LNewRow);
       end
       else
-        FSelection.SelectRange(TSCGridRange.Cell(LNewCol, LNewRow));
+        FSelection.SelectRange(TGridRange.Cell(LNewCol, LNewRow));
 
       FSelAnchorCol := LNewCol;
       FSelAnchorRow := LNewRow;
@@ -17033,7 +17033,7 @@ begin
   inherited;
 end;
 
-procedure TSCCustomGrid.LoadFromFile(const AFileName: string);
+procedure TCustomGrid.LoadFromFile(const AFileName: string);
 begin
   var LStream := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyWrite);
   try
@@ -17043,7 +17043,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.LoadFromStream(AStream: TStream);
+procedure TCustomGrid.LoadFromStream(AStream: TStream);
 begin
   var LBytes: TBytes;
   SetLength(LBytes, AStream.Size - AStream.Position);
@@ -17097,7 +17097,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.MapRow(AVisualRow: Integer): Integer;
+function TCustomGrid.MapRow(AVisualRow: Integer): Integer;
 begin
   if UseDisplayRows then
   begin
@@ -17123,12 +17123,12 @@ begin
   end;
 end;
 
-function TSCCustomGrid.VisualToDataRow(AVisualRow: Integer): Integer;
+function TCustomGrid.VisualToDataRow(AVisualRow: Integer): Integer;
 begin
   Result := MapRow(AVisualRow);
 end;
 
-procedure TSCCustomGrid.MakeCellVisible(ACol, AVisualRow: Integer);
+procedure TCustomGrid.MakeCellVisible(ACol, AVisualRow: Integer);
 begin
   var LRowCount := GetRowCount;
   if (AVisualRow < 0) or (AVisualRow >= LRowCount) then
@@ -17191,7 +17191,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+procedure TCustomGrid.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 var
   LCol, LRow, LDataRow, I: Integer;
   LRowCount: Integer;
@@ -17282,7 +17282,7 @@ begin
       { 주의: 판정을 렌더러에 맡긴다 — 그리는 쪽과 같은 기하를 써야 보이는 썸이 잡힌다. }
       var LVState := VScrollBarState;
 
-      case TSCScrollBarRenderer.HitTest(LVState, X, Y) of
+      case TScrollBarRenderer.HitTest(LVState, X, Y) of
         sbpThumb:
           begin
             FVScrollDragging := True;
@@ -17299,8 +17299,8 @@ begin
         sbpTrackBefore, sbpTrackAfter:
           begin
             { 클릭 지점이 썸 가운데가 되도록 옮긴다. }
-            var LThumb := TSCScrollBarRenderer.ThumbRect(LVState);
-            SetTopRow(TSCScrollBarRenderer.OffsetFromThumbPos(LVState, Y - LThumb.Height div 2) +
+            var LThumb := TScrollBarRenderer.ThumbRect(LVState);
+            SetTopRow(TScrollBarRenderer.OffsetFromThumbPos(LVState, Y - LThumb.Height div 2) +
               EffectiveFixedRows);
           end;
       end;
@@ -17322,7 +17322,7 @@ begin
       { 세로바와 같은 규칙 — 판정은 렌더러가 한다. }
       var LHState := HScrollBarState;
 
-      case TSCScrollBarRenderer.HitTest(LHState, X, Y) of
+      case TScrollBarRenderer.HitTest(LHState, X, Y) of
         sbpThumb:
           begin
             FHScrollDragging := True;
@@ -17338,8 +17338,8 @@ begin
 
         sbpTrackBefore, sbpTrackAfter:
           begin
-            var LHThumb := TSCScrollBarRenderer.ThumbRect(LHState);
-            ScrollHorzTo(TSCScrollBarRenderer.OffsetFromThumbPos(LHState,
+            var LHThumb := TScrollBarRenderer.ThumbRect(LHState);
+            ScrollHorzTo(TScrollBarRenderer.OffsetFromThumbPos(LHState,
               X - LHThumb.Width div 2));
           end;
       end;
@@ -17433,7 +17433,7 @@ begin
           end
           else
           begin
-            var LNewKey: TSCSortKey;
+            var LNewKey: TSortKey;
             LNewKey.ColIndex := LGroupCol;
             LNewKey.Order := soAscending;   { 정렬키 미존재 시 첫 클릭은 오름차순(관례) }
             FSortKeys.Add(LNewKey);
@@ -17524,13 +17524,13 @@ begin
 
         if IsRangeSelect and (ssShift in Shift) then
         begin
-          FSelection.SelectRange(TSCGridRange.Create(0, FSelAnchorRow, LLastCol, LRow));
+          FSelection.SelectRange(TGridRange.Create(0, FSelAnchorRow, LLastCol, LRow));
         end
         else
         if IsRangeSelect and (ssCtrl in Shift) then
         begin
           { Ctrl+클릭: 해당 행 토글 }
-          var LRowRange := TSCGridRange.Create(0, LRow, LLastCol, LRow);
+          var LRowRange := TGridRange.Create(0, LRow, LLastCol, LRow);
 
           if FSelection.Contains(0, LRow) then
           begin
@@ -17543,7 +17543,7 @@ begin
         end
         else
         begin
-          FSelection.SelectRange(TSCGridRange.Create(0, LRow, LLastCol, LRow));
+          FSelection.SelectRange(TGridRange.Create(0, LRow, LLastCol, LRow));
         end;
 
         FRow := LRow;
@@ -17724,7 +17724,7 @@ begin
             else
             if FSortKeys.Count < 3 then
             begin
-              var LKey: TSCSortKey;
+              var LKey: TSortKey;
               LKey.ColIndex := I;
               LKey.Order := soDescending;
               FSortKeys.Add(LKey);
@@ -17745,7 +17745,7 @@ begin
                     FColumns[FSortKeys[J].ColIndex].FSortOrder := soNone;
                   FSortKeys.Clear;
 
-                  var LKey: TSCSortKey;
+                  var LKey: TSortKey;
                   LKey.ColIndex := I;
                   LKey.Order := soAscending;
                   FSortKeys.Add(LKey);
@@ -17768,7 +17768,7 @@ begin
                 FColumns[FSortKeys[J].ColIndex].FSortOrder := soNone;
               FSortKeys.Clear;
 
-              var LKey: TSCSortKey;
+              var LKey: TSortKey;
               LKey.ColIndex := I;
               LKey.Order := soDescending;
               FSortKeys.Add(LKey);
@@ -17885,7 +17885,7 @@ begin
   { 머지 셀 클릭 → 앵커로 리다이렉트 }
   if (MergeCount > 0) and (LCol >= 0) and (LRow >= 0) then
   begin
-    var LMD: TSCMergeRange;
+    var LMD: TMergeRange;
     if FindMerge(LCol, LRow, LMD) then
     begin
       LCol := LMD.Col;
@@ -17967,16 +17967,16 @@ begin
         begin
           { 주의: 앵커는 FSelAnchor 다 — FRow/FCol 을 쓰면 드래그 뒤에 Shift+클릭할 때
             키보드와 기준이 어긋난다. }
-          FSelection.SelectRange(TSCGridRange.Create(FSelAnchorCol, FSelAnchorRow, LCol, LRow));
+          FSelection.SelectRange(TGridRange.Create(FSelAnchorCol, FSelAnchorRow, LCol, LRow));
         end
         else
         begin
-          FSelection.SelectRange(TSCGridRange.Cell(LCol, LRow));
+          FSelection.SelectRange(TGridRange.Cell(LCol, LRow));
         end;
       end
       else
       begin
-        FSelection.SelectRange(TSCGridRange.Cell(LCol, LRow));
+        FSelection.SelectRange(TGridRange.Cell(LCol, LRow));
       end;
     end;
   end;
@@ -18002,7 +18002,7 @@ begin
     { Ctrl 드래그면 기존 선택 위에 범위를 더한다 — 시작 시점에 정해 두어야
       드래그 도중 키를 떼도 성격이 바뀌지 않는다. }
     FCellDragAdditive := IsRangeSelect and (ssCtrl in Shift);
-    FCellDragLastRange := TSCGridRange.Empty;
+    FCellDragLastRange := TGridRange.Empty;
     FAutoEditPending := EffectiveAutoEdit(LCol);
   end;
 
@@ -18028,7 +18028,7 @@ begin
   inherited;
 end;
 
-procedure TSCCustomGrid.MouseMove(Shift: TShiftState; X, Y: Integer);
+procedure TCustomGrid.MouseMove(Shift: TShiftState; X, Y: Integer);
 var
   I: Integer;
   LX: Integer;
@@ -18073,11 +18073,11 @@ begin
     var LFixed := EffectiveFixedRows;
     LStartState.Offset := FVScrollDragStartTopRow - LFixed;
 
-    var LStartThumb := TSCScrollBarRenderer.ThumbRect(LStartState);
+    var LStartThumb := TScrollBarRenderer.ThumbRect(LStartState);
 
     if not LStartThumb.IsEmpty then
     begin
-      SetTopRow(TSCScrollBarRenderer.OffsetFromThumbPos(LVState,
+      SetTopRow(TScrollBarRenderer.OffsetFromThumbPos(LVState,
         LStartThumb.Top + (Y - FVScrollDragStartY)) + LFixed);
     end;
 
@@ -18092,11 +18092,11 @@ begin
     var LHStartState := LHState;
     LHStartState.Offset := FHScrollDragStartLeft;
 
-    var LHStartThumb := TSCScrollBarRenderer.ThumbRect(LHStartState);
+    var LHStartThumb := TScrollBarRenderer.ThumbRect(LHStartState);
 
     if not LHStartThumb.IsEmpty then
     begin
-      ScrollHorzTo(TSCScrollBarRenderer.OffsetFromThumbPos(LHState,
+      ScrollHorzTo(TScrollBarRenderer.OffsetFromThumbPos(LHState,
         LHStartThumb.Left + (X - FHScrollDragStartX)));
     end;
     inherited;
@@ -18340,7 +18340,7 @@ begin
     var LDragRow := RowAtY(Y);
     if (LDragRow >= 0) and (LDragRow < GetRowCount) then
     begin
-      FSelection.SelectRange(TSCGridRange.Create(0, FIndicatorDragAnchor,
+      FSelection.SelectRange(TGridRange.Create(0, FIndicatorDragAnchor,
         FColumns.Count - 1, LDragRow));
       FRow := LDragRow;
       Invalidate;
@@ -18538,7 +18538,7 @@ begin
   inherited;
 end;
 
-procedure TSCCustomGrid.CancelPointerTracking;
+procedure TCustomGrid.CancelPointerTracking;
 begin
   inherited;
 
@@ -18573,7 +18573,7 @@ begin
   StopAutoScrollTimer;
 end;
 
-procedure TSCCustomGrid.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+procedure TCustomGrid.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 begin
   DoExtraMouseUp(Button, Shift, X, Y);
 
@@ -18755,7 +18755,7 @@ begin
   inherited;
 end;
 
-procedure TSCCustomGrid.Paint;
+procedure TCustomGrid.Paint;
 var
   I, LY, LRow, LRowCount: Integer;
   LDR: Integer;
@@ -19073,7 +19073,7 @@ begin
   { 테두리 — goBorder 옵션이 있을 때만. 포커스 여부와 무관하게 색 고정(강조 안 함).
 
     주의: <b>이 컨트롤에는 <c>Border</c> 프로퍼티가 <u>없다</u></b>(쓰면 <c>E2003</c>).
-      <c>TSCCustomGrid</c> 는 <c>TSCCustomControl</c> 자손인데 그쪽에는
+      <c>TCustomGrid</c> 는 <c>TSCCustomControl</c> 자손인데 그쪽에는
       보더 설정이 없다 — 목록·메모가 쓰는 <c>Border.Visible</c> 은 여기 해당 사항이 없다.
     주의: 그래서 「<c>Border.Visible</c> 이 안 먹는 컨트롤」 목록에도 들어가지 않는다 —
       <b>없는 프로퍼티는 안 먹는 것이 아니다.</b>
@@ -19085,7 +19085,7 @@ begin
   end;
 
   { 주의: <b>가장자리 낱개</b>는 <c>goBorder</c> 와 따로 논다 — 한 변씩 고르고 싶을 때 쓴다.
-    (<see cref="BorderEdges"/> 의 설명 참조. <c>TSCBorderedControl</c> 과 같은 규칙이다.) }
+    (<see cref="BorderEdges"/> 의 설명 참조. <c>TBorderedControl</c> 과 같은 규칙이다.) }
   if (D2D <> nil) and (FBorderEdges <> []) then
   begin
     var LEdgeW: Single := System.Math.Max(1, MulDiv(1, FCurrentPPI, 96));
@@ -19122,9 +19122,9 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.BuildRuleStats(ARuleIndex: Integer; out AStats: TRuleStats);
+procedure TCustomGrid.BuildRuleStats(ARuleIndex: Integer; out AStats: TRuleStats);
 var
-  LRule: TSCGridStyleRule;
+  LRule: TGridStyleRule;
   LRowCount: Integer;
   I: Integer;
   LVal: string;
@@ -19199,7 +19199,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.GetRuleStats(ARuleIndex: Integer): TRuleStats;
+function TCustomGrid.GetRuleStats(ARuleIndex: Integer): TRuleStats;
 begin
   if not FRuleStatsCache.TryGetValue(ARuleIndex, Result) then
   begin
@@ -19208,7 +19208,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.InterpolateColor(AColor1, AColor2: TColor; AT: Double): TColor;
+function TCustomGrid.InterpolateColor(AColor1, AColor2: TColor; AT: Double): TColor;
 var
   LRgb1: COLORREF;
   LRgb2: COLORREF;
@@ -19224,11 +19224,11 @@ begin
   Result := Winapi.Windows.RGB(LR, LG, LB);
 end;
 
-function TSCCustomGrid.EvalDataBar(ACol, ADataRow: Integer;
+function TCustomGrid.EvalDataBar(ACol, ADataRow: Integer;
   out AFraction: Single; out ABarColor: TColor): Boolean;
 var
   I: Integer;
-  LRule: TSCGridStyleRule;
+  LRule: TGridStyleRule;
   LStats: TRuleStats;
   LVal: string;
   LNum: Double;
@@ -19288,14 +19288,14 @@ begin
   end;
 end;
 
-function TSCCustomGrid.ResolveCellStyle(ACol, ADataRow: Integer): TSCGridCellStyle;
+function TCustomGrid.ResolveCellStyle(ACol, ADataRow: Integer): TGridCellStyle;
 begin
   Result.Clear;
 
   if (FDataMode = gdmInternal) and (ADataRow >= 0) and (ADataRow < FRows.Count) and
      (ACol >= 0) then
   begin
-    var LRow := TSCRowData(FRows[ADataRow]);
+    var LRow := TRowData(FRows[ADataRow]);
     if ACol < Length(LRow.Styles) then
     begin
       Result := LRow.Styles[ACol];
@@ -19309,7 +19309,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.CellAlignment(ACol, ADataRow: Integer): TAlignment;
+function TCustomGrid.CellAlignment(ACol, ADataRow: Integer): TAlignment;
 begin
   Result := FColumns[ACol].Alignment;
 
@@ -19326,7 +19326,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.EvalCellStyle(ACol, ADataRow: Integer;
+function TCustomGrid.EvalCellStyle(ACol, ADataRow: Integer;
   out ABg, AFg: TColor; out AStyle: TFontStyles): Boolean;
 begin
   { 조건부 서식이 아래, 셀 지정이 위. }
@@ -19361,11 +19361,11 @@ begin
   Result := True;
 end;
 
-function TSCCustomGrid.EvalRuleStyle(ACol, ADataRow: Integer;
+function TCustomGrid.EvalRuleStyle(ACol, ADataRow: Integer;
   out ABg, AFg: TColor; out AStyle: TFontStyles): Boolean;
 var
   I: Integer;
-  LRule: TSCGridStyleRule;
+  LRule: TGridStyleRule;
   LTestVal: string;
   LNum: Double;
   LNum1: Double;
@@ -19620,7 +19620,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.PaintCell(ACol, ARow, AX, AY,
+procedure TCustomGrid.PaintCell(ACol, ARow, AX, AY,
   AW, AH: Integer);
 var
   LText: string;
@@ -19694,11 +19694,11 @@ begin
 
     if FColumns[ACol].CheckExclusive then
     begin
-      TSCGlyphs.DrawRadio(D2D, LBoxRect, LChecked, False, LCellEnabled, CurrentPPI);
+      TGlyphs.DrawRadio(D2D, LBoxRect, LChecked, False, LCellEnabled, CurrentPPI);
     end
     else
     begin
-      TSCGlyphs.DrawCheckBox(D2D, LBoxRect, LGlyphState, False, LCellEnabled, CurrentPPI);
+      TGlyphs.DrawCheckBox(D2D, LBoxRect, LGlyphState, False, LCellEnabled, CurrentPPI);
     end;
 
     Exit;
@@ -19922,7 +19922,7 @@ begin
       D2D.DrawTextRect(LMainRect, LText, LAlign, Canvas.Font.Color);
     end;
 
-    { 주의: 그리드에서 <c>Theme</c> 는 <b>프로퍼티</b>(TSCGridTheme)라 <c>Theme('...')</c> 로
+    { 주의: 그리드에서 <c>Theme</c> 는 <b>프로퍼티</b>(TGridTheme)라 <c>Theme('...')</c> 로
       토큰을 물을 수 없다 — 색은 그리드가 이미 들고 있는 집합에서 고른다.
       NullFont 는 "값이 아닌 보조 글자" 자리라 둘째 줄의 성격과 맞는다. }
     var LSubColor := FColumns[ACol].SubTextColor;
@@ -19963,7 +19963,7 @@ begin
   D2D.DrawTextRect(LRect, LText, LAlign, Canvas.Font.Color);
 end;
 
-procedure TSCCustomGrid.PaintFooterCell(ACol, AX, AWidth, ATop, ABottom: Integer);
+procedure TCustomGrid.PaintFooterCell(ACol, AX, AWidth, ATop, ABottom: Integer);
 begin
   var LD := D2D;
 
@@ -19996,11 +19996,11 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.PaintFooter;
+procedure TCustomGrid.PaintFooter;
 var
   LX, LW: Integer;
   LDR, LTop, LBot: Integer;
-  LD: TSCD2DCanvas;
+  LD: TD2DCanvas;
 begin
   if not FShowFooter then
     Exit;
@@ -20085,7 +20085,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.HeaderCheckState(ACol: Integer): Integer;
+function TCustomGrid.HeaderCheckState(ACol: Integer): Integer;
 begin
   { 주의: OnCanCheck 가 걸려 있으면 캐시하지 않는다 — 앱 상태에 따라 답이 바뀌어도 데이터
     스탬프는 오르지 않으므로 낡은 상태를 그리게 된다. 가상 모드도 데이터가 앱 쪽이라 같다. }
@@ -20111,7 +20111,7 @@ begin
   FHeaderCheckCache.Add(ACol, Result);
 end;
 
-function TSCCustomGrid.ComputeHeaderCheckState(ACol: Integer): Integer;
+function TCustomGrid.ComputeHeaderCheckState(ACol: Integer): Integer;
 begin
   Result := 0;
   var LTotal := GetRowCount;
@@ -20145,7 +20145,7 @@ begin
     Result := 1;
 end;
 
-procedure TSCCustomGrid.ToggleHeaderCheck(ACol: Integer);
+procedure TCustomGrid.ToggleHeaderCheck(ACol: Integer);
 begin
   { 라디오 열은 전체 선택이 뜻이 없다. }
   if FColumns[ACol].CheckExclusive then
@@ -20203,11 +20203,11 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.PaintHeaderCol(AColIndex, AX, ATop, ABot, AW, ATextY: Integer);
+procedure TCustomGrid.PaintHeaderCol(AColIndex, AX, ATop, ABot, AW, ATextY: Integer);
 var
   LTitle: string;
   LRect: TRect;
-  LD: TSCD2DCanvas;
+  LD: TD2DCanvas;
 begin
   LD := D2D;
 
@@ -20236,7 +20236,7 @@ begin
       LGlyphState := cgsIndeterminate;
     end;
 
-    TSCGlyphs.DrawCheckBox(LD, Rect(LBoxX, LBoxY, LBoxX + LBoxSize, LBoxY + LBoxSize),
+    TGlyphs.DrawCheckBox(LD, Rect(LBoxX, LBoxY, LBoxX + LBoxSize, LBoxY + LBoxSize),
       LGlyphState, AColIndex = FHoverHeaderCol, Enabled, CurrentPPI);
 
     Exit;
@@ -20356,7 +20356,7 @@ begin
     LD.DrawLine(AX, ATop, AX + AW - 1, ABot - 1, FColors.HeaderLine, 1.0, 1.0);
 end;
 
-procedure TSCCustomGrid.PaintHeader;
+procedure TCustomGrid.PaintHeader;
 var
   LX, LW: Integer;
   LDR, LTop, LBot, LTextY: Integer;
@@ -20492,7 +20492,7 @@ begin
   LD.DrawHLine(0, ClientWidth, LBot - 1, FColors.HeaderLine);
 end;
 
-procedure TSCCustomGrid.PaintDataCell(const ACtx: TSCRowPaintCtx;
+procedure TCustomGrid.PaintDataCell(const ACtx: TRowPaintCtx;
   ACol, AX, AWidth: Integer; AFillBg: Boolean);
 var
   LCondBg: TColor;
@@ -20582,14 +20582,14 @@ begin
     LD.DrawHLine(AX + Sc96(PAD_XS_96), AX + AWidth - Sc96(PAD_XS_96), LY + LH div 2, FColors.DeletedFont);
 end;
 
-procedure TSCCustomGrid.PaintRow(ARow, AY: Integer);
+procedure TCustomGrid.PaintRow(ARow, AY: Integer);
 var
   LX, LW, LH: Integer;
   LRowSelected: Boolean;
   LBgColor, LFontColor: TColor;
   LDR, LDataRow: Integer;
   LRowState: TSCRowState;
-  LD: TSCD2DCanvas;
+  LD: TD2DCanvas;
   LHasRowMerge: Boolean;
 begin
   { 디테일 제목·데이터 행: 컬럼이 다르므로 별도 렌더 후 즉시 반환 }
@@ -20705,7 +20705,7 @@ begin
   end;
 
   { 행 단위로 한 번만 계산해 세 패스가 공유한다. }
-  var LCtx := Default(TSCRowPaintCtx);
+  var LCtx := Default(TRowPaintCtx);
   LCtx.Row := ARow;
   LCtx.DataRow := LDataRow;
   LCtx.Y := AY;
@@ -20744,7 +20744,7 @@ begin
       Continue;
     end;
 
-    var LMerge: TSCMergeRange;
+    var LMerge: TMergeRange;
     if LHasRowMerge and FindMerge(LSlots[S].Col, ARow, LMerge) and
        ((LMerge.Col <> LSlots[S].Col) or (LMerge.Row <> ARow)) then
     begin
@@ -20772,7 +20772,7 @@ begin
       LX := LIndOfs + LSlots[S].X;
       LW := LSlots[S].Width;
 
-      var LMerge2: TSCMergeRange;
+      var LMerge2: TMergeRange;
       if LHasRowMerge and FindMerge(LSlots[S].Col, ARow, LMerge2) and
          ((LMerge2.Col <> LSlots[S].Col) or (LMerge2.Row <> ARow)) then
       begin
@@ -20801,7 +20801,7 @@ begin
       LX := LScrollAreaRight + LSlots[S].X;
       LW := LSlots[S].Width;
 
-      var LMerge3: TSCMergeRange;
+      var LMerge3: TMergeRange;
       if LHasRowMerge and FindMerge(LSlots[S].Col, ARow, LMerge3) and
          ((LMerge3.Col <> LSlots[S].Col) or (LMerge3.Row <> ARow)) then
       begin
@@ -20900,7 +20900,7 @@ begin
 
     if not LDetailToggle.IsEmpty then
     begin
-      TSCGlyphs.DrawExpand(LD, LDetailToggle, IsDetailExpanded(LDataRow), False,
+      TGlyphs.DrawExpand(LD, LDetailToggle, IsDetailExpanded(LDataRow), False,
         CurrentPPI, egkDefault, FColors.HeaderFont);
     end;
   end;
@@ -20923,7 +20923,7 @@ begin
     LD.DrawHLine(0, LDR, AY + LH + LPreviewH - 1, FColors.GridLine);
 end;
 
-procedure TSCCustomGrid.PaintSortIndicator(AX, AY: Integer; AOrder: TSCSortOrder);
+procedure TCustomGrid.PaintSortIndicator(AX, AY: Integer; AOrder: TSortOrder);
 begin
   { 캔버스 헬퍼로 그린다(DPI 스케일된다). DrawArrow 는 중심 좌표를 받으므로 기존 좌상단 기준(폭 8·높이 5)의 중심으로 옮긴다. }
   var LSize := MulDiv(4, FCurrentPPI, 96);
@@ -20936,9 +20936,9 @@ begin
   D2D.DrawArrow(AX + LSize, AY + LSize div 2, LDir, FColors.HeaderFont, LSize);
 end;
 
-procedure TSCCustomGrid.PaintHScrollBar;
+procedure TCustomGrid.PaintHScrollBar;
 var
-  LD: TSCD2DCanvas;
+  LD: TD2DCanvas;
   LLeft, LTop, LRight, LBot: Integer;
   LContentW, LVisibleW, LTrackW: Integer;
 begin
@@ -21004,7 +21004,7 @@ begin
     Exit;
 
   { 트랙+썸+화살표는 공용 렌더러에 위임. }
-  var LState := Default(TSCScrollBarState);
+  var LState := Default(TScrollBarState);
   LState.Orientation := sboHorizontal;
   LState.Bounds      := Rect(LLeft, LTop, LRight, LBot);
   LState.ContentSize := LContentW;
@@ -21017,14 +21017,14 @@ begin
   LState.HotArrow    := sbpNone;
   LState.ShowArrows  := True;
 
-  TSCScrollBarRenderer.Paint(LD, LState);
+  TScrollBarRenderer.Paint(LD, LState);
 end;
 
-procedure TSCCustomGrid.PaintVScrollBar;
+procedure TCustomGrid.PaintVScrollBar;
 var
   LDR, LNavY, LVScrollY, LVScrollH: Integer;
   LRowCount: Integer;
-  LD: TSCD2DCanvas;
+  LD: TD2DCanvas;
 begin
   LDR := DataRight;
   LNavY := DataBottom;
@@ -21076,7 +21076,7 @@ begin
 
     { 트랙+썸+화살표는 공용 렌더러에 위임. 행 단위 스크롤이므로
       행 수를 그대로 콘텐츠/뷰 길이로 넘긴다 — 픽셀 환산 없이 같은 비율이 나온다. }
-    var LState := Default(TSCScrollBarState);
+    var LState := Default(TScrollBarState);
     LState.Orientation := sboVertical;
     LState.Bounds      := Rect(LDR, ContentTop, ClientWidth, LNavY);
     LState.ContentSize := LRowCount;
@@ -21089,10 +21089,10 @@ begin
     LState.HotArrow    := sbpNone;
     LState.ShowArrows  := True;
 
-    TSCScrollBarRenderer.Paint(LD, LState);
+    TScrollBarRenderer.Paint(LD, LState);
 
     { 아래 마커들이 쓰는 썸 위치 — 공용 기하에서 다시 얻는다 }
-    var LThumbRect := TSCScrollBarRenderer.ThumbRect(LState);
+    var LThumbRect := TScrollBarRenderer.ThumbRect(LState);
 
     { 그룹 시작 위치 마커 — 그룹화 시 트랙에 레벨0 그룹 헤더 위치를 표시 }
     if FShowGroupMarkers and IsGrouped and (LRowCount > 0) then
@@ -21163,7 +21163,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.RefreshLookup(ACol: Integer);
+procedure TCustomGrid.RefreshLookup(ACol: Integer);
 begin
   if (ACol < 0) or (ACol >= FColumns.Count) then
   begin
@@ -21174,9 +21174,9 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.RefreshAllLookups;
+procedure TCustomGrid.RefreshAllLookups;
 begin
-  { 주의: 컬럼마다 Changed 가 나가면 TSCGridColumns.Update 가 컬럼 수만큼 돌아 슬롯·메트릭·
+  { 주의: 컬럼마다 Changed 가 나가면 TGridColumns.Update 가 컬럼 수만큼 돌아 슬롯·메트릭·
     스크롤바를 전부 다시 만든다. 컬렉션 갱신을 묶어 한 번으로 접는다. }
   FColumns.BeginUpdate;
   try
@@ -21191,7 +21191,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.Resize;
+procedure TCustomGrid.Resize;
 begin
   inherited;
   UpdateMetrics;
@@ -21201,7 +21201,7 @@ begin
     HideEditor(True);
 end;
 
-function TSCCustomGrid.RowAtY(AY: Integer): Integer;
+function TCustomGrid.RowAtY(AY: Integer): Integer;
 var
   LY, LH, LRowCount: Integer;
 begin
@@ -21249,7 +21249,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.RowTop(ARow: Integer): Integer;
+function TCustomGrid.RowTop(ARow: Integer): Integer;
 begin
   { 고정 행은 스크롤과 무관하게 띠 안의 제자리다. }
   if ARow < EffectiveFixedRows then
@@ -21266,7 +21266,7 @@ begin
     Result := Result + GetActualRowHeight(I);
 end;
 
-procedure TSCCustomGrid.SaveToFile(const AFileName: string);
+procedure TCustomGrid.SaveToFile(const AFileName: string);
 begin
   var LStream := TFileStream.Create(AFileName, fmCreate);
   try
@@ -21276,7 +21276,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SaveToStream(AStream: TStream);
+procedure TCustomGrid.SaveToStream(AStream: TStream);
 begin
   { 주의: 화면 행이 아니라 <b>모든 데이터 행</b>을 저장한다 — 화면 행으로 훑으면 필터에 걸린 행이 파일에서 사라지고,
     디테일·「새 항목」 행이 빈 행으로 들어가 다시 열 때마다 하나씩 는다. 값의 탭·줄바꿈·따옴표는 TSV 규칙으로
@@ -21316,14 +21316,14 @@ begin
   end;
 end;
 
-function TSCCustomGrid.BuildExportSource: ISCExportSource;
+function TCustomGrid.BuildExportSource: ISCExportSource;
 begin
   { 그리드를 직접 순회하는 라이브 커서 소스 — 전 행을 materialize 하지 않아
     gdmVirtual 대용량에서도 O(1) 메모리. 보이는 컬럼·그룹 헤더 제외 계약은 소스가 유지한다. }
-  Result := TSCGridExportSource.Create(Self);
+  Result := TGridExportSource.Create(Self);
 end;
 
-procedure TSCCustomGrid.ExportToCSV(const AFileName: string; ADelimiter: Char = ',');
+procedure TCustomGrid.ExportToCSV(const AFileName: string; ADelimiter: Char = ',');
 begin
   { FBExport 위임 — 인용/이스케이프/BOM 은 CSV 라이터가 처리 }
   var LOpts := TSCExportOptions.Default;
@@ -21331,7 +21331,7 @@ begin
   TSCDataExport.ExportFile(BuildExportSource, 'csv', AFileName, LOpts);
 end;
 
-procedure TSCCustomGrid.ExportToHtml(const AFileName: string; AApplyStyles: Boolean = True);
+procedure TCustomGrid.ExportToHtml(const AFileName: string; AApplyStyles: Boolean = True);
 var
   LSL: TStringList;
   I, R: Integer;
@@ -21446,7 +21446,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.ExportToXlsx(const AFileName: string; const ASheetName: string = 'Sheet1');
+procedure TCustomGrid.ExportToXlsx(const AFileName: string; const ASheetName: string = 'Sheet1');
 begin
   { FBExport 위임 — 시트생성·타입셀(왕복 숫자감지)·핸들수명은 xlsx 라이터가 처리 }
   var LOpts := TSCExportOptions.Default;
@@ -21454,7 +21454,7 @@ begin
   TSCDataExport.ExportFile(BuildExportSource, 'xlsx', AFileName, LOpts);
 end;
 
-function TSCCustomGrid.ImportFromXlsx(const AFileName: string; ASheetIndex: Integer = 0;
+function TCustomGrid.ImportFromXlsx(const AFileName: string; ASheetIndex: Integer = 0;
   AFirstRowIsHeader: Boolean = True): Integer;
 begin
   Result := 0;
@@ -21538,20 +21538,20 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.PrintPreview(const ATitle: string = '');
+procedure TCustomGrid.PrintPreview(const ATitle: string = '');
 begin
   if GetRowCount = 0 then
   begin
     Exit;
   end;
 
-  TSCPrintPreviewForm.Execute(Self as ISCPrintable, ATitle);
+  TPrintPreviewForm.Execute(Self as ISCPrintable, ATitle);
 end;
 
-function TSCCustomGrid.PreparePrint(const APage: TSCPrintPageInfo): Integer;
+function TCustomGrid.PreparePrint(const APage: TPrintPageInfo): Integer;
 begin
   Result := 0;
-  FPrintLayoutF := Default(TSCGridPrintLayoutF);
+  FPrintLayoutF := Default(TGridPrintLayoutF);
   FPrintTitle := APage.Title;
 
   { 보이는 컬럼 수집 }
@@ -21617,10 +21617,10 @@ begin
   Result := FPrintLayoutF.TotalPages;
 end;
 
-procedure TSCCustomGrid.PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+procedure TCustomGrid.PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 
   { 셀 하나 — 테두리를 긋고, 글자는 칸 안으로 잘라서 정렬해 찍는다.
-    TSCCanvasBase.DrawText 에는 사각형·생략부호가 없으므로 클립으로 넘침을 막는다. }
+    TCanvasBase.DrawText 에는 사각형·생략부호가 없으므로 클립으로 넘침을 막는다. }
   procedure DrawCell(const ARect: TRectF; const AText: string; AAlign: TAlignment;
     const AFill: TSCColor; AFilled: Boolean);
   begin
@@ -21757,19 +21757,19 @@ begin
     TSCColor.FromARGB($FF, 0, 0, 0), staRight);
 end;
 
-procedure TSCCustomGrid.Print(const ATitle: string = '');
+procedure TCustomGrid.Print(const ATitle: string = '');
 begin
   if GetRowCount = 0 then
   begin
     Exit;
   end;
 
-  var LOptions := TSCPrintOptions.Default;
+  var LOptions := TPrintOptions.Default;
   LOptions.Title := ATitle;
-  TSCPrintJob.Print(Self, LOptions);
+  TPrintJob.Print(Self, LOptions);
 end;
 
-procedure TSCCustomGrid.SelectAll;
+procedure TCustomGrid.SelectAll;
 var
   LRowCount: Integer;
 begin
@@ -21786,7 +21786,7 @@ begin
     // 행이나 열이 없으면 고를 칸이 없다(Ctrl+A 와 같다).
     if (LRowCount > 0) and (FColumns.Count > 0) then
     begin
-      FSelection.SelectRange(TSCGridRange.Create(0, 0, FColumns.Count - 1, LRowCount - 1));
+      FSelection.SelectRange(TGridRange.Create(0, 0, FColumns.Count - 1, LRowCount - 1));
     end
     else
     begin
@@ -21799,20 +21799,20 @@ begin
   DoSelectionChanged;
 end;
 
-procedure TSCCustomGrid.SetActualRowHeight(ARow, AValue: Integer);
+procedure TCustomGrid.SetActualRowHeight(ARow, AValue: Integer);
 begin
   if (FDataMode = gdmInternal) and (ARow >= 0) and (ARow < FRows.Count) then
   begin
     if AValue < 16 then
       AValue := 16;
-    TSCRowData(FRows[ARow]).RowHeight := AValue;
+    TRowData(FRows[ARow]).RowHeight := AValue;
 
     if FUpdateCount = 0 then
       Invalidate;
   end;
 end;
 
-procedure TSCCustomGrid.SetFooterHeight(AValue: Integer);
+procedure TCustomGrid.SetFooterHeight(AValue: Integer);
 begin
   if AValue < 16 then
     AValue := 16;
@@ -21825,7 +21825,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetHeaderHeight(AValue: Integer);
+procedure TCustomGrid.SetHeaderHeight(AValue: Integer);
 begin
   if AValue < 16 then
     AValue := 16;
@@ -21838,9 +21838,9 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetCell(ACol, ARow: Integer; const AValue: string);
+procedure TCustomGrid.SetCell(ACol, ARow: Integer; const AValue: string);
 var
-  LRow: TSCRowData;
+  LRow: TRowData;
 begin
   DataChanged;
 
@@ -21855,7 +21855,7 @@ begin
   if (ARow < 0) or (ARow >= FRows.Count) then
     Exit;
 
-  LRow := TSCRowData(FRows[ARow]);
+  LRow := TRowData(FRows[ARow]);
 
   if ACol >= Length(LRow.Cells) then
     SetLength(LRow.Cells, ACol + 1);
@@ -21918,7 +21918,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetCol(AValue: Integer);
+procedure TCustomGrid.SetCol(AValue: Integer);
 begin
   if AValue < 0 then
     AValue := 0;
@@ -21960,12 +21960,12 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetColumns(AValue: TSCGridColumns);
+procedure TCustomGrid.SetColumns(AValue: TGridColumns);
 begin
   FColumns.Assign(AValue);
 end;
 
-procedure TSCCustomGrid.SetDataMode(AValue: TSCGridDataMode);
+procedure TCustomGrid.SetDataMode(AValue: TGridDataMode);
 begin
   DataChanged;
 
@@ -21987,7 +21987,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetDefaultRowHeight(AValue: Integer);
+procedure TCustomGrid.SetDefaultRowHeight(AValue: Integer);
 begin
   if AValue < 16 then
     AValue := 16;
@@ -22000,12 +22000,12 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.IndicatorChanged(Sender: TObject);
+procedure TCustomGrid.IndicatorChanged(Sender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.SetBorderEdges(const AValue: TSCBorderEdges);
+procedure TCustomGrid.SetBorderEdges(const AValue: TBorderEdges);
 begin
   if FBorderEdges = AValue then
   begin
@@ -22016,7 +22016,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.SetOptions(AValue: TSCGridOptions);
+procedure TCustomGrid.SetOptions(AValue: TGridOptions);
 begin
   if FOptions <> AValue then
   begin
@@ -22030,7 +22030,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetSelectionMode(AValue: TSCSelectionMode);
+procedure TCustomGrid.SetSelectionMode(AValue: TSelectionMode);
 begin
   if FSelectionMode <> AValue then
   begin
@@ -22041,7 +22041,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetShowFooter(AValue: Boolean);
+procedure TCustomGrid.SetShowFooter(AValue: Boolean);
 begin
   if FShowFooter <> AValue then
   begin
@@ -22051,7 +22051,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetShowHeader(AValue: Boolean);
+procedure TCustomGrid.SetShowHeader(AValue: Boolean);
 begin
   if FShowHeader <> AValue then
   begin
@@ -22061,7 +22061,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetRow(AValue: Integer);
+procedure TCustomGrid.SetRow(AValue: Integer);
 var
   LRowCount: Integer;
 begin
@@ -22102,9 +22102,9 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetRowCount(AValue: Integer);
+procedure TCustomGrid.SetRowCount(AValue: Integer);
 var
-  LRow: TSCRowData;
+  LRow: TRowData;
 begin
   DataChanged;
 
@@ -22168,7 +22168,7 @@ begin
   begin
     while FRows.Count < AValue do
     begin
-      LRow := TSCRowData.Create;
+      LRow := TRowData.Create;
       SetLength(LRow.Cells, FColumns.Count);
       FRows.Add(LRow);
       FSortMap.Add(FRows.Count - 1);
@@ -22249,14 +22249,14 @@ begin
   end;
 end;
 
-function TSCCustomGrid.GetColors: TSCGridColors;
+function TCustomGrid.GetColors: TGridColors;
 begin
   { 값 복사로 돌려준다 — 필드를 노출하면 Grid.Colors.X := v 가 컴파일되고, 그 대입은
     SetColors 를 거치지 않아 다음 테마 변경 때 사라진다. }
   Result := FColors;
 end;
 
-procedure TSCCustomGrid.SetColors(const AValue: TSCGridColors);
+procedure TCustomGrid.SetColors(const AValue: TGridColors);
 begin
   { 대입값 중 '현재 테마가 계산해 준 값과 다른' 멤버만 앱이 일부러 바꾼 것으로 본다.
     이렇게 해야 흔한 관용구
@@ -22276,7 +22276,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.SetTheme(AValue: TSCGridTheme);
+procedure TCustomGrid.SetTheme(AValue: TGridTheme);
 begin
   if FTheme <> AValue then
   begin
@@ -22287,7 +22287,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetTopRow(AValue: Integer);
+procedure TCustomGrid.SetTopRow(AValue: Integer);
 var
   LMax, LRowCount, LY, LAvailH: Integer;
 begin
@@ -22342,7 +22342,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.PickImageFile;
+procedure TCustomGrid.PickImageFile;
 begin
   var LDataRow := MapRow(FRow);
   if LDataRow < 0 then
@@ -22387,12 +22387,12 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.ShowEditor;
+procedure TCustomGrid.ShowEditor;
 var
   LRect: TRect;
   LDataRow: Integer;
   LHandled: Boolean;
-  LEditorKind: TSCEditorKind;
+  LEditorKind: TEditorKind;
   LEditorText: string;
 begin
   if FEditing then
@@ -22547,20 +22547,20 @@ begin
   { Tab 이 「다음 칸」인 그리드에서는 편집기가 Tab 을 받는다. 그리드 밖으로 내보내는 설정(TabNavigatesOut)이면
     폼의 처리에 맡긴다 — 편집기가 포커스를 잃으며 편집이 확정되고 다음 컨트롤로 간다. }
   var LEditorObject := FActiveEditor as TObject;
-  if LEditorObject is TSCCustomEdit then
+  if LEditorObject is TCustomEdit then
   begin
     if FTabNavigatesOut then
     begin
-      TSCCustomEdit(LEditorObject).SpecialKeys := TSCCustomEdit(LEditorObject).SpecialKeys - [eskTab];
+      TCustomEdit(LEditorObject).SpecialKeys := TCustomEdit(LEditorObject).SpecialKeys - [eskTab];
     end
     else
     begin
-      TSCCustomEdit(LEditorObject).SpecialKeys := TSCCustomEdit(LEditorObject).SpecialKeys + [eskTab];
+      TCustomEdit(LEditorObject).SpecialKeys := TCustomEdit(LEditorObject).SpecialKeys + [eskTab];
     end;
   end;
 end;
 
-function TSCCustomGrid.TotalColumnsWidth: Integer;
+function TCustomGrid.TotalColumnsWidth: Integer;
 var
   LAutoCol: Integer;
   LFixedW, LAvailW: Integer;
@@ -22602,7 +22602,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.UpdateIndicatorOffset;
+procedure TCustomGrid.UpdateIndicatorOffset;
 var
   LMaxRow, LNeeded: Integer;
 begin
@@ -22624,7 +22624,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.UpdateMetrics;
+procedure TCustomGrid.UpdateMetrics;
 var
   LY, LRowCount: Integer;
 begin
@@ -22642,7 +22642,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.UpdateScrollBars;
+procedure TCustomGrid.UpdateScrollBars;
 var
   LTotalW, LVisibleW: Integer;
 begin
@@ -22705,7 +22705,7 @@ begin
     FScrollLeft := Max(0, LTotalW - LVisibleW);
 end;
 
-procedure TSCCustomGrid.IncrementalSearchChar(AChar: Char);
+procedure TCustomGrid.IncrementalSearchChar(AChar: Char);
 const
   { 이 시간(ms) 이 지나면 모아 둔 글자를 버린다 — 윈도우 목록·탐색기의 관용값. }
   INCSEARCH_RESET_MS = 1000;
@@ -22764,7 +22764,7 @@ begin
   Row := LFound;
 end;
 
-procedure TSCCustomGrid.WMChar(var Message: TWMChar);
+procedure TCustomGrid.WMChar(var Message: TWMChar);
 var
   LCh: Char;
 begin
@@ -22813,7 +22813,7 @@ begin
     if FEditing and (FActiveEditor <> nil) and
        (GetEffectiveEditorKind(FEditCol) in [ekText, ekSpin]) then
     begin
-      var LActiveCtrl := FActiveEditor as TSCCustomEdit;
+      var LActiveCtrl := FActiveEditor as TCustomEdit;
       LActiveCtrl.Text := '';
       LActiveCtrl.SelStart := 0;
       PostMessage(LActiveCtrl.Handle, WM_CHAR, Message.CharCode, Message.KeyData);
@@ -22823,7 +22823,7 @@ begin
     inherited;
 end;
 
-procedure TSCCustomGrid.WMGetDlgCode(var Message: TWMGetDlgCode);
+procedure TCustomGrid.WMGetDlgCode(var Message: TWMGetDlgCode);
 begin
   inherited;
   Message.Result := Message.Result or DLGC_WANTARROWS or DLGC_WANTCHARS or DLGC_WANTALLKEYS;
@@ -22831,13 +22831,13 @@ begin
     Message.Result := Message.Result or DLGC_WANTTAB;
 end;
 
-procedure TSCCustomGrid.WMGridShowEditor(var Message: TMessage);
+procedure TCustomGrid.WMGridShowEditor(var Message: TMessage);
 begin
   if not FEditing and CanEdit then
     ShowEditor;
 end;
 
-procedure TSCCustomGrid.WMTimer(var Message: TWMTimer);
+procedure TCustomGrid.WMTimer(var Message: TWMTimer);
 begin
   if Message.TimerID = AutoScrollTimerId then
   begin
@@ -22922,7 +22922,7 @@ begin
     inherited;
 end;
 
-procedure TSCCustomGrid.WMDestroy(var Message: TWMDestroy);
+procedure TCustomGrid.WMDestroy(var Message: TWMDestroy);
 begin
   { 창이 없어지면 타이머도 함께 죽는다 — 표식을 비워야 다음 Paint 가 다시 건다. }
   FLoadingTimer := 0;
@@ -22930,7 +22930,7 @@ begin
   inherited;
 end;
 
-procedure TSCCustomGrid.StartLoadingTimer;
+procedure TCustomGrid.StartLoadingTimer;
 begin
   if (FLoadingTimer = 0) and HandleAllocated then
   begin
@@ -22938,7 +22938,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.StopLoadingTimer;
+procedure TCustomGrid.StopLoadingTimer;
 begin
   if (FLoadingTimer <> 0) and HandleAllocated then
   begin
@@ -22948,7 +22948,7 @@ begin
   FLoadingTimer := 0;
 end;
 
-procedure TSCCustomGrid.SetLoading(AValue: Boolean);
+procedure TCustomGrid.SetLoading(AValue: Boolean);
 begin
   if FLoading = AValue then
   begin
@@ -22975,7 +22975,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.SetLoadingText(const AValue: string);
+procedure TCustomGrid.SetLoadingText(const AValue: string);
 begin
   if FLoadingText <> AValue then
   begin
@@ -22987,7 +22987,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetEmptyText(const AValue: string);
+procedure TCustomGrid.SetEmptyText(const AValue: string);
 begin
   if FEmptyText <> AValue then
   begin
@@ -22996,7 +22996,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SetShowEmptyText(AValue: Boolean);
+procedure TCustomGrid.SetShowEmptyText(AValue: Boolean);
 begin
   if FShowEmptyText <> AValue then
   begin
@@ -23005,7 +23005,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.PaintEmptyText;
+procedure TCustomGrid.PaintEmptyText;
 begin
   var LDataRows := GetRowCount;
   if NewItemRowEnabled then
@@ -23043,7 +23043,7 @@ begin
     taCenter, FColors.NullFont);
 end;
 
-procedure TSCCustomGrid.PaintLoadingOverlay;
+procedure TCustomGrid.PaintLoadingOverlay;
 begin
   if D2D = nil then
   begin
@@ -23085,7 +23085,7 @@ begin
     taCenter, FColors.FontColor);
 end;
 
-function TSCCustomGrid.EffectiveAutoEdit(ACol: Integer): Boolean;
+function TCustomGrid.EffectiveAutoEdit(ACol: Integer): Boolean;
 begin
   Result := FAutoEdit;
 
@@ -23101,13 +23101,13 @@ begin
   end;
 end;
 
-function TSCCustomGrid.IsCellFilled(ACol, AVisualRow: Integer): Boolean;
+function TCustomGrid.IsCellFilled(ACol, AVisualRow: Integer): Boolean;
 begin
   var LDataRow := MapRow(AVisualRow);
   Result := (LDataRow >= 0) and (GetCell(ACol, LDataRow) <> '');
 end;
 
-function TSCCustomGrid.BlockEdgeRow(ACol, ARow, ADir: Integer): Integer;
+function TCustomGrid.BlockEdgeRow(ACol, ARow, ADir: Integer): Integer;
 begin
   Result := ARow;
 
@@ -23155,7 +23155,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.BlockEdgeCol(ACol, ARow, ADir: Integer): Integer;
+function TCustomGrid.BlockEdgeCol(ACol, ARow, ADir: Integer): Integer;
 begin
   Result := ACol;
 
@@ -23219,14 +23219,14 @@ begin
   end;
 end;
 
-function TSCCustomGrid.CanMoveCurrentRow(ADelta: Integer): Boolean;
+function TCustomGrid.CanMoveCurrentRow(ADelta: Integer): Boolean;
 begin
   var LTarget := FRow + ADelta;
   Result := (ADelta <> 0) and CanMoveRows and (FRow >= 0) and (LTarget >= 0) and
     (LTarget < GetRowCount) and not IsNewItemRow(FRow) and not IsNewItemRow(LTarget);
 end;
 
-function TSCCustomGrid.MoveCurrentRow(ADelta: Integer): Boolean;
+function TCustomGrid.MoveCurrentRow(ADelta: Integer): Boolean;
 begin
   Result := False;
 
@@ -23261,7 +23261,7 @@ begin
   end
   else
   begin
-    FSelection.SelectRange(TSCGridRange.Cell(Max(0, FCol), LTarget));
+    FSelection.SelectRange(TGridRange.Cell(Max(0, FCol), LTarget));
   end;
 
   FSelAnchorCol := FCol;
@@ -23273,13 +23273,13 @@ begin
   Result := True;
 end;
 
-procedure TSCCustomGrid.StartAutoScrollTimer;
+procedure TCustomGrid.StartAutoScrollTimer;
 begin
   if FAutoScrollTimer = 0 then
     FAutoScrollTimer := SetTimer(Handle, AutoScrollTimerId, AutoScrollInterval, nil);
 end;
 
-procedure TSCCustomGrid.StopAutoScrollTimer;
+procedure TCustomGrid.StopAutoScrollTimer;
 begin
   { HandleAllocated 가드 — Destroy 경로에서 Handle 을 읽으면 죽어가는 컨트롤의
     윈도우 핸들이 HandleNeeded→CreateWnd 로 부활(resurrect)할 수 있다. }
@@ -23292,7 +23292,7 @@ begin
     FAutoScrollTimer := 0;
 end;
 
-procedure TSCCustomGrid.UpdateDragSelection;
+procedure TCustomGrid.UpdateDragSelection;
 var
   LDragRow, LDragCol: Integer;
   LRowCount: Integer;
@@ -23360,7 +23360,7 @@ begin
   else
   begin
     { 주의: Ctrl 드래그는 기존 선택에 더한다(불연속 범위). FCellDragAdditive 는 드래그 시작 때 정해진다. }
-    var LDragRange := TSCGridRange.Create(FCellDragAnchorCol, FCellDragAnchorRow,
+    var LDragRange := TGridRange.Create(FCellDragAnchorCol, FCellDragAnchorRow,
       LDragCol, LDragRow);
 
     if FCellDragAdditive then
@@ -23378,7 +23378,7 @@ begin
   DoSelectionChanged;
 end;
 
-function TSCCustomGrid.CompositionEditor: TWinControl;
+function TCustomGrid.CompositionEditor: TWinControl;
 begin
   Result := nil;
 
@@ -23388,12 +23388,12 @@ begin
   end;
 
   var LObject := FActiveEditor as TObject;
-  if not (LObject is TSCCustomEdit) then
+  if not (LObject is TCustomEdit) then
   begin
     Exit;
   end;
 
-  var LEdit := TSCCustomEdit(LObject);
+  var LEdit := TCustomEdit(LObject);
   if not LEdit.HandleAllocated then
   begin
     Exit;
@@ -23410,7 +23410,7 @@ begin
   Result := LEdit;
 end;
 
-function TSCCustomGrid.ForwardImeToEditor(var AMessage: TMessage): Boolean;
+function TCustomGrid.ForwardImeToEditor(var AMessage: TMessage): Boolean;
 begin
   { 주의: 한글 키 한 번이 만든 조합 메시지들(시작·조합 글자)은 <b>키를 받은 창</b>, 곧 그리드 앞으로 줄을 선다.
     시작 메시지에서 편집기를 열어 포커스를 옮겨도 뒤따르는 조합 글자 메시지는 여전히 그리드로 온다.
@@ -23424,7 +23424,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.WMIMEStartComposition(var Message: TMessage);
+procedure TCustomGrid.WMIMEStartComposition(var Message: TMessage);
 begin
   if FEditing then
   begin
@@ -23461,14 +23461,14 @@ begin
   { ekText/ekSpin: IME 조합 시작 시 기존 값을 지워 대체 입력 준비 }
   if GetEffectiveEditorKind(FEditCol) in [ekText, ekSpin] then
   begin
-    TSCCustomEdit(LEdit).Text := '';
-    TSCCustomEdit(LEdit).SelStart := 0;
+    TCustomEdit(LEdit).Text := '';
+    TCustomEdit(LEdit).SelStart := 0;
   end;
 
   Message.Result := SendMessage(LEdit.Handle, Message.Msg, Message.WParam, Message.LParam);
 end;
 
-procedure TSCCustomGrid.WMIMEComposition(var Message: TMessage);
+procedure TCustomGrid.WMIMEComposition(var Message: TMessage);
 begin
   if not ForwardImeToEditor(Message) then
   begin
@@ -23476,7 +23476,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.WMIMEEndComposition(var Message: TMessage);
+procedure TCustomGrid.WMIMEEndComposition(var Message: TMessage);
 begin
   if not ForwardImeToEditor(Message) then
   begin
@@ -23484,7 +23484,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.WMIMEChar(var Message: TMessage);
+procedure TCustomGrid.WMIMEChar(var Message: TMessage);
 begin
   if not ForwardImeToEditor(Message) then
   begin
@@ -23492,7 +23492,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.SettleEditorComposition(const AEditor: ISCGridInplaceEditor; AAccept: Boolean);
+procedure TCustomGrid.SettleEditorComposition(const AEditor: ISCGridInplaceEditor; AAccept: Boolean);
 begin
   if AEditor = nil then
   begin
@@ -23500,12 +23500,12 @@ begin
   end;
 
   var LObject := AEditor as TObject;
-  if not (LObject is TSCCustomEdit) then
+  if not (LObject is TCustomEdit) then
   begin
     Exit;
   end;
 
-  var LEdit := TSCCustomEdit(LObject);
+  var LEdit := TCustomEdit(LObject);
   if (not LEdit.HandleAllocated) or (not LEdit.ImeComposing) then
   begin
     Exit;
@@ -23525,69 +23525,69 @@ end;
 
 { Protected scroll state accessors }
 
-function TSCCustomGrid.GetScrollLeft: Integer;
+function TCustomGrid.GetScrollLeft: Integer;
 begin
   Result := FScrollLeft;
 end;
 
-procedure TSCCustomGrid.SetScrollLeftValue(AValue: Integer);
+procedure TCustomGrid.SetScrollLeftValue(AValue: Integer);
 begin
   FScrollLeft := AValue;
 end;
 
-function TSCCustomGrid.GetScrollDragging: Boolean;
+function TCustomGrid.GetScrollDragging: Boolean;
 begin
   Result := FScrollDragging;
 end;
 
-procedure TSCCustomGrid.SetScrollDragging(AValue: Boolean);
+procedure TCustomGrid.SetScrollDragging(AValue: Boolean);
 begin
   FScrollDragging := AValue;
 end;
 
-function TSCCustomGrid.GetScrollDragStartX: Integer;
+function TCustomGrid.GetScrollDragStartX: Integer;
 begin
   Result := FScrollDragStartX;
 end;
 
-procedure TSCCustomGrid.SetScrollDragStartX(AValue: Integer);
+procedure TCustomGrid.SetScrollDragStartX(AValue: Integer);
 begin
   FScrollDragStartX := AValue;
 end;
 
-function TSCCustomGrid.GetScrollDragStartLeft: Integer;
+function TCustomGrid.GetScrollDragStartLeft: Integer;
 begin
   Result := FScrollDragStartLeft;
 end;
 
-procedure TSCCustomGrid.SetScrollDragStartLeft(AValue: Integer);
+procedure TCustomGrid.SetScrollDragStartLeft(AValue: Integer);
 begin
   FScrollDragStartLeft := AValue;
 end;
 
-function TSCCustomGrid.GetTotalColumnsWidth: Integer;
+function TCustomGrid.GetTotalColumnsWidth: Integer;
 begin
   Result := TotalColumnsWidth;
 end;
 
-function TSCCustomGrid.GetIndicatorOffset: Integer;
+function TCustomGrid.GetIndicatorOffset: Integer;
 begin
   Result := IndicatorOffset;
 end;
 
-function TSCCustomGrid.GetDataRight: Integer;
+function TCustomGrid.GetDataRight: Integer;
 begin
   Result := DataRight;
 end;
 
-{$REGION 'TSCCustomGrid — Grouping'}
+{$REGION 'TCustomGrid — Grouping'}
 
-function TSCCustomGrid.IsGrouped: Boolean;
+function TCustomGrid.IsGrouped: Boolean;
 begin
   Result := (FDataMode = gdmInternal) and (FGroupColumns.Count > 0);
 end;
 
-function TSCCustomGrid.IsGroupRow(AVisualRow: Integer): Boolean;
+function TCustomGrid.IsGroupRow(AVisualRow: Integer): Boolean;
 begin
   { 그룹헤더·그룹푸터 모두 비데이터 행 — 선택/편집/내보내기 스킵 대상 }
   Result := IsGrouped
@@ -23596,21 +23596,21 @@ begin
     and (FDisplayRows[AVisualRow].Kind in [drGroupHeader, drGroupFooter]);
 end;
 
-function TSCCustomGrid.GroupRowAt(AVisualRow: Integer): TSCDisplayRow;
+function TCustomGrid.GroupRowAt(AVisualRow: Integer): TDisplayRow;
 begin
-  Result := Default(TSCDisplayRow);
+  Result := Default(TDisplayRow);
   if (AVisualRow >= 0) and (AVisualRow < FDisplayRows.Count) then
     Result := FDisplayRows[AVisualRow];
 end;
 
-function TSCCustomGrid.GetGroupedColumnCount: Integer;
+function TCustomGrid.GetGroupedColumnCount: Integer;
 begin
   Result := FGroupColumns.Count;
 end;
 
 { 그룹 요약 누적기 — BuildDisplayRows 내부 전용 }
 type
-  TSCGroupAggAcc = record
+  TGroupAggAcc = record
     Count: Integer;       // 그룹 내 데이터행 수
     NumCount: Integer;    // 숫자 변환 성공 셀 수
     Sum: Double;
@@ -23618,7 +23618,7 @@ type
     Max: Double;
   end;
 
-function TSCCustomGrid.GroupBuildSignature: string;
+function TCustomGrid.GroupBuildSignature: string;
 begin
   { 정렬·집계 결과를 좌우하는 것 중 데이터 스탬프가 모르는 것 — 그룹 열·정렬 키·요약 표시. }
   var LSB := TStringBuilder.Create;
@@ -23641,14 +23641,14 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.BuildDisplayRows;
+procedure TCustomGrid.BuildDisplayRows;
 var
-  LGroupCols: TList<TSCSortKey>;
+  LGroupCols: TList<TSortKey>;
   LChildCounts: TDictionary<string, Integer>;
   LComparer: IComparer<Integer>;
   LAggCols: TList<Integer>;
-  LAggs: TDictionary<string, TSCGroupAggAcc>;
-  LKeys: TArray<TSCSortKeyColumn>;
+  LAggs: TDictionary<string, TGroupAggAcc>;
+  LKeys: TArray<TSortKeyColumn>;
 begin
   DataChanged;
 
@@ -23659,12 +23659,12 @@ begin
   if FGroupColumns.Count = 0 then
     Exit;
 
-  LGroupCols := TList<TSCSortKey>.Create;
+  LGroupCols := TList<TSortKey>.Create;
   try
     { 그룹 컬럼(오름차순) + 기존 FSortKeys(그룹 컬럼과 중복 제외) 결합 }
     for var GC := 0 to FGroupColumns.Count - 1 do
     begin
-      var LKey: TSCSortKey;
+      var LKey: TSortKey;
       LKey.ColIndex := FGroupColumns[GC];
       LKey.Order := soAscending;
       LGroupCols.Add(LKey);
@@ -23723,7 +23723,7 @@ begin
     { 각 그룹 경로별 데이터행 수(ChildCount) + 그룹 요약 집계 사전 계산 }
     LChildCounts := FGroupChildCounts;
     LAggCols := TList<Integer>.Create;
-    LAggs := TDictionary<string, TSCGroupAggAcc>.Create;
+    LAggs := TDictionary<string, TGroupAggAcc>.Create;
     try
       { 요약 대상 컬럼 = FooterFunction<>ffNone 이고 그룹 기준 컬럼이 아닌 것 }
       if FShowGroupSummaries then
@@ -23756,7 +23756,7 @@ begin
           begin
             var LAggCol := LAggCols[AC];
             var LAggKey := LPath + #2 + IntToStr(LAggCol);
-            var LAcc: TSCGroupAggAcc;
+            var LAcc: TGroupAggAcc;
             if not LAggs.TryGetValue(LAggKey, LAcc) then
             begin
               { 첫 진입 — Min/Max 는 첫 숫자 셀(NumCount=0 분기)에서 실제값으로 설정되므로 0 으로 둔다 }
@@ -23799,7 +23799,7 @@ begin
         begin
           var LAggCol := LAggCols[AC];
           var LAggKey := LPathPair.Key + #2 + IntToStr(LAggCol);
-          var LAcc: TSCGroupAggAcc;
+          var LAcc: TGroupAggAcc;
           if not LAggs.TryGetValue(LAggKey, LAcc) then
             Continue;
 
@@ -23841,7 +23841,7 @@ begin
   EmitGroupDisplayRows;
 end;
 
-procedure TSCCustomGrid.EmitGroupDisplayRows;
+procedure TCustomGrid.EmitGroupDisplayRows;
 var
   LLastVals: TArray<string>;
 begin
@@ -23853,7 +23853,7 @@ begin
   end;
 
   { 데이터 행 레코드는 DataRow 만 다르다 — 루프 밖에서 한 번 초기화해 둔다. }
-  var LDataDR := Default(TSCDisplayRow);
+  var LDataDR := Default(TDisplayRow);
   LDataDR.Kind := drData;
   LDataDR.GroupCol := -1;
   LDataDR.DetailRow := -1;
@@ -23903,7 +23903,7 @@ begin
         while LOpenCount > LChangeFrom do
         begin
           Dec(LOpenCount);
-          var LFtr: TSCDisplayRow;
+          var LFtr: TDisplayRow;
           LFtr.Kind := drGroupFooter;
           LFtr.DataRow := -1;
           LFtr.Level := LOpenCount;
@@ -23934,7 +23934,7 @@ begin
             LPathKey := LPathKey + #1 + LPart;
         end;
 
-        var LHdrRow: TSCDisplayRow;
+        var LHdrRow: TDisplayRow;
         LHdrRow.Kind := drGroupHeader;
         LHdrRow.DataRow := -1;
         LHdrRow.Level := L;
@@ -23951,7 +23951,7 @@ begin
             자식이 없으므로 푸터를 헤더 직후 즉시 emit. }
           if LEmitFooters then
           begin
-            var LCFtr: TSCDisplayRow;
+            var LCFtr: TDisplayRow;
             LCFtr.Kind := drGroupFooter;
             LCFtr.DataRow := -1;
             LCFtr.Level := L;
@@ -23989,7 +23989,7 @@ begin
     while LOpenCount > 0 do
     begin
       Dec(LOpenCount);
-      var LFtr: TSCDisplayRow;
+      var LFtr: TDisplayRow;
       LFtr.Kind := drGroupFooter;
       LFtr.DataRow := -1;
       LFtr.Level := LOpenCount;
@@ -24002,7 +24002,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.ToggleGroupCollapse(const APathKey: string);
+procedure TCustomGrid.ToggleGroupCollapse(const APathKey: string);
 begin
   if FCollapsedGroups.ContainsKey(APathKey) then
     FCollapsedGroups.Remove(APathKey)
@@ -24041,7 +24041,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.PaintGroupHeaderRow(ARow, AY: Integer);
+procedure TCustomGrid.PaintGroupHeaderRow(ARow, AY: Integer);
 begin
   if (ARow < 0) or (ARow >= FDisplayRows.Count) then
     Exit;
@@ -24092,7 +24092,7 @@ begin
   LD.DrawTextRect(Rect(LTextX, AY, LDR - LPad, AY + LH), LText, taLeftJustify, FColors.HeaderFont);
 end;
 
-procedure TSCCustomGrid.PaintGroupFooterRow(ARow, AY: Integer);
+procedure TCustomGrid.PaintGroupFooterRow(ARow, AY: Integer);
 begin
   if (ARow < 0) or (ARow >= FDisplayRows.Count) then
     Exit;
@@ -24120,7 +24120,7 @@ begin
   PaintGroupSummaryCells(LGR.PathKey, AY);
 end;
 
-procedure TSCCustomGrid.PaintGroupSummaryCells(const APathKey: string; AY: Integer);
+procedure TCustomGrid.PaintGroupSummaryCells(const APathKey: string; AY: Integer);
 
   procedure PaintOne(ACol, AX, AWidth, AY, AHeight, APad: Integer);
   begin
@@ -24186,7 +24186,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGrid.PaintStickyGroupHeaders;
+procedure TCustomGrid.PaintStickyGroupHeaders;
 begin
   if not (FStickyGroupHeaders and IsGrouped) then
     Exit;
@@ -24314,7 +24314,7 @@ begin
   end;
 end;
 
-function TSCCustomGrid.GroupMarkerHintAt(AY: Integer): string;
+function TCustomGrid.GroupMarkerHintAt(AY: Integer): string;
 begin
   Result := '';
   if not (FShowGroupMarkers and IsGrouped) then
@@ -24361,13 +24361,13 @@ begin
     Result := LGR.GroupValue + '  (' + IntToStr(LGR.ChildCount) + ')';
 end;
 
-function TSCCustomGrid.CanGroup: Boolean;
+function TCustomGrid.CanGroup: Boolean;
 begin
   { 가상 모드는 행을 그리드가 소유하지 않는다 — 묶을 대상이 없다. }
   Result := FDataMode = gdmInternal;
 end;
 
-procedure TSCCustomGrid.GroupByColumn(AColIndex: Integer);
+procedure TCustomGrid.GroupByColumn(AColIndex: Integer);
 begin
   if not CanGroup then
     Exit;
@@ -24388,7 +24388,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.UngroupColumn(AColIndex: Integer);
+procedure TCustomGrid.UngroupColumn(AColIndex: Integer);
 begin
   if FGroupColumns.Remove(AColIndex) < 0 then
     Exit;
@@ -24402,7 +24402,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.ClearGrouping;
+procedure TCustomGrid.ClearGrouping;
 begin
   if FGroupColumns.Count = 0 then
     Exit;
@@ -24423,7 +24423,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.ExpandAllGroups;
+procedure TCustomGrid.ExpandAllGroups;
 begin
   if not IsGrouped then
     Exit;
@@ -24434,7 +24434,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGrid.CollapseAllGroups;
+procedure TCustomGrid.CollapseAllGroups;
 begin
   if not IsGrouped then
     Exit;
@@ -24644,11 +24644,11 @@ begin
     Result.Checked := SCGridIsChecked(LText);
   end;
   // 그리드 셀은 계층 트리의 최상위(플랫) 요소 — 프래그먼트 계층 Navigate 가 형제 인접·잎으로
-  // 동작하도록 ParentId=-1 로 명시(Default 는 0 이므로 반드시 설정). 트리 파생(TSCTreeList)은
+  // 동작하도록 ParentId=-1 로 명시(Default 는 0 이므로 반드시 설정). 트리 파생(TTreeList)은
   // override 에서 트리 메타를 보강한다.
   Result.ParentId := -1;
   // 그리드 셀은 트리 계층 미해당 → Level=-1(Default 는 0 이므로 반드시 설정, UIA Level 오노출 방지).
-  // 트리 파생(TSCTreeList)은 override 에서 실제 노드 Level 로 덮어쓴다.
+  // 트리 파생(TTreeList)은 override 에서 실제 노드 Level 로 덮어쓴다.
   Result.Level := -1;
   // 그리드 셀은 항상 활성으로 노출.
   Result.Enabled := True;
@@ -24809,7 +24809,7 @@ begin
         if FSelectionMode <> smRow then
         begin
           LCellSelected := ((FCol = LCol) and (FRow = LVisualRow)) or
-            LSelCellKeys.ContainsKey(TSCCellCoord.Create(LCol, LVisualRow).ToKey);
+            LSelCellKeys.ContainsKey(TCellCoord.Create(LCol, LVisualRow).ToKey);
         end
         else
         begin
@@ -24944,7 +24944,7 @@ begin
   end
   else
   begin
-    FSelection.AddRange(TSCGridRange.Cell(LCol, LRow));
+    FSelection.AddRange(TGridRange.Cell(LCol, LRow));
   end;
 
   Invalidate;
@@ -24972,7 +24972,7 @@ begin
   end
   else
   begin
-    FSelection.RemoveRange(TSCGridRange.Cell(LCol, LRow));
+    FSelection.RemoveRange(TGridRange.Cell(LCol, LRow));
     Result := (FRow <> LRow) or (FCol <> LCol);
   end;
 
@@ -25068,7 +25068,7 @@ begin
     Exit;
   end;
 
-  FSelection.SelectRange(TSCGridRange.Cell(LCol, LRow));
+  FSelection.SelectRange(TGridRange.Cell(LCol, LRow));
   Invalidate;
 end;
 
@@ -25392,34 +25392,34 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCCustomGrid (ISCEditTarget)'}
-function TSCCustomGrid.CanCut: Boolean;
+{$REGION 'TCustomGrid (ISCEditTarget)'}
+function TCustomGrid.CanCut: Boolean;
 begin
   { 잘라내기는 지우기까지다 — 편집이 막힌 그리드에서는 복사만 된다. }
   Result := CanCopy and CanEdit;
 end;
 
-function TSCCustomGrid.CanCopy: Boolean;
+function TCustomGrid.CanCopy: Boolean;
 begin
   Result := (FColumns.Count > 0) and (GetRowCount > 0);
 end;
 
-function TSCCustomGrid.CanPaste: Boolean;
+function TCustomGrid.CanPaste: Boolean;
 begin
   Result := CanEdit and Clipboard.HasFormat(CF_UNICODETEXT);
 end;
 
-function TSCCustomGrid.CanDelete: Boolean;
+function TCustomGrid.CanDelete: Boolean;
 begin
   Result := CanEdit and (SelectedRowCount > 0);
 end;
 
-function TSCCustomGrid.CanSelectAll: Boolean;
+function TCustomGrid.CanSelectAll: Boolean;
 begin
   Result := GetRowCount > 0;
 end;
 
-procedure TSCCustomGrid.EditCut;
+procedure TCustomGrid.EditCut;
 begin
   { 그리드에는 '잘라내기' 가 따로 없다 — 복사한 뒤 지운다(셀 편집기가 열려 있지 않을 때). }
   CopyToClipboard;
@@ -25472,17 +25472,17 @@ begin
   EditDelete;
 end;
 
-procedure TSCCustomGrid.EditCopy;
+procedure TCustomGrid.EditCopy;
 begin
   CopyToClipboard;
 end;
 
-procedure TSCCustomGrid.EditPaste;
+procedure TCustomGrid.EditPaste;
 begin
   PasteFromClipboard;
 end;
 
-procedure TSCCustomGrid.EditDelete;
+procedure TCustomGrid.EditDelete;
 begin
   { 선택된 행을 뒤에서부터 지운다 — 앞에서 지우면 남은 인덱스가 밀린다.
     각 삭제가 되돌리기에 남으므로 실수해도 복구된다. }
@@ -25497,19 +25497,19 @@ begin
   DeleteRows(SelectedDataRows);
 end;
 
-procedure TSCCustomGrid.EditSelectAll;
+procedure TCustomGrid.EditSelectAll;
 begin
   SelectAll;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCCustomGrid (ISCExportTarget)'}
-function TSCCustomGrid.CanExport(AFormat: TSCExportFormat): Boolean;
+{$REGION 'TCustomGrid (ISCExportTarget)'}
+function TCustomGrid.CanExport(AFormat: TExportFormat): Boolean;
 begin
   Result := (AFormat in [exCsv, exHtml, exXlsx]) and (GetRowCount > 0);
 end;
 
-procedure TSCCustomGrid.ExportFile(AFormat: TSCExportFormat; const AFileName: string);
+procedure TCustomGrid.ExportFile(AFormat: TExportFormat; const AFileName: string);
 begin
   case AFormat of
     exCsv:
@@ -25523,10 +25523,10 @@ end;
 {$ENDREGION}
 
 initialization
-  { TSCGridColors 를 TColor 배열로 훑는 코드(SetColors/InitThemeColors)가 성립하는지
+  { TGridColors 를 TColor 배열로 훑는 코드(SetColors/InitThemeColors)가 성립하는지
     확인한다. 멤버를 추가하고 SC_GRID_COLOR_COUNT 를 안 늘리면 여기서 걸린다 —
     안 걸리면 새 멤버가 조용히 오버라이드 대상에서 빠진다. }
-  Assert(SizeOf(TSCGridColors) = SC_GRID_COLOR_COUNT * SizeOf(TColor),
+  Assert(SizeOf(TGridColors) = SC_GRID_COLOR_COUNT * SizeOf(TColor),
     SRes(@SGridColorCountMismatch));
 
 

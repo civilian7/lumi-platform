@@ -32,22 +32,22 @@ uses
 
 type
   /// <summary>색 선택 대화상자.</summary>
-  TSCColorDialog = class(TSCDialog)
+  TColorDialog = class(TDialog)
   private
-    FBasicGrid: TSCSwatchGrid;
-    FCustomGrid: TSCSwatchGrid;
-    FField: TSCHueSatField;
-    FBar: TSCLuminanceBar;
+    FBasicGrid: TSwatchGrid;
+    FCustomGrid: TSwatchGrid;
+    FField: THueSatField;
+    FBar: TLuminanceBar;
     { 주의: <b>패널이 아니라 견본 격자(1×1)다.</b> <c>TSCPanel</c> 로 두면 색이 나오지 않는다 —
       <c>DrawContainerFrame</c> 이 <c>SCResolveColor(스타일.Bg, Color, …)</c> 로 배경을 푸는데
       <b>스타일시트의 배경이 <c>Color</c> 를 이겨서</b>, 색을 아무리 대입해도 늘 테마 배경
       (흰색)으로 칠해진다.
-      주의: <b><c>TSCPaintBox</c> 는 쓸 수 없다</b> — 그 유닛은 <c>FBControls.Widgets</c> 소속이라
+      주의: <b><c>TPaintBox</c> 는 쓸 수 없다</b> — 그 유닛은 <c>FBControls.Widgets</c> 소속이라
       <c>FBControls</c> 에서 참조하면 <c>E2199</c>(유닛이 두 패키지에 겹침)가 난다. 같은
       패키지의 견본 격자가 이미 단색 칸 하나를 정확히 그리므로 그것을 쓴다. }
-    FPreview: TSCSwatchGrid;
+    FPreview: TSwatchGrid;
     FBtnAdd: TSCButton;
-    FFooter: TSCDialogFooter;
+    FFooter: TDialogFooter;
 
     FEditHue: TSCEdit;
     FEditSat: TSCEdit;
@@ -79,7 +79,7 @@ type
     procedure DoHLSEdit(ASender: TObject);
     procedure DoRGBEdit(ASender: TObject);
     procedure DoAddCustom(ASender: TObject);
-    procedure DoFooterClick(AButton: TSCDialogButton);
+    procedure DoFooterClick(AButton: TDialogButton);
   protected
     procedure InitializeNewForm; override;
     procedure CreateControls; override;
@@ -137,9 +137,9 @@ const
     $00FFFFFF, $00E0E0E0, $00C0C0C0, $00A0A0A0, $00808080, $00505050, $00303030, $00000000
   );
 
-{ TSCColorDialog }
+{ TColorDialog }
 
-procedure TSCColorDialog.InitializeNewForm;
+procedure TColorDialog.InitializeNewForm;
 begin
   inherited;
 
@@ -150,14 +150,14 @@ end;
 
 { 주의: 화면은 여기서 짓는다 — <c>InitializeNewForm</c> 은 배율이 확정되기 전이다(그때 핸들이
   생기면 <c>CurrentPPI</c> 와 실제 스케일이 어긋난다). 여기서는 <c>Sc()</c> 가 정확하다. }
-procedure TSCColorDialog.CreateControls;
+procedure TColorDialog.CreateControls;
 begin
   inherited;
 
   BuildContent;
 end;
 
-procedure TSCColorDialog.BuildContent;
+procedure TColorDialog.BuildContent;
 
   function Sc(AValue: Integer): Integer;
   begin
@@ -197,7 +197,7 @@ begin
   MakeLabel(LBody, SLangDef('color.basic', '기본 색(&B):'), LX, LY, Sc(200));
   LY := LY + Sc(CLabelH + 4);
 
-  FBasicGrid := TSCSwatchGrid.Create(Self);
+  FBasicGrid := TSwatchGrid.Create(Self);
   FBasicGrid.Parent := LBody;
   FBasicGrid.SetGrid(8, 6);
   FBasicGrid.Colors := TArray<TColor>.Create(
@@ -223,7 +223,7 @@ begin
   MakeLabel(LBody, SLangDef('color.custom', '사용자 지정 색(&C):'), LX, LY, Sc(200));
   LY := LY + Sc(CLabelH + 4);
 
-  FCustomGrid := TSCSwatchGrid.Create(Self);
+  FCustomGrid := TSwatchGrid.Create(Self);
   FCustomGrid.Parent := LBody;
   FCustomGrid.SetGrid(8, 2);
   FCustomGrid.Left := LX;
@@ -254,12 +254,12 @@ begin
     Sc(CNumLblW) + Sc(CEditW);
   var LFieldW := Max(Sc(CFieldW), LNumbersW - Sc(CGap) - Sc(CBarW));
 
-  FField := TSCHueSatField.Create(Self);
+  FField := THueSatField.Create(Self);
   FField.Parent := LBody;
   FField.SetBounds(LRightX, LTop, LFieldW, Sc(CFieldH));
   FField.OnChange := DoFieldChange;
 
-  FBar := TSCLuminanceBar.Create(Self);
+  FBar := TLuminanceBar.Create(Self);
   FBar.Parent := LBody;
   FBar.SetBounds(LRightX + FField.Width + Sc(CGap), LTop, Sc(CBarW), Sc(CFieldH));
   FBar.OnChange := DoBarChange;
@@ -267,7 +267,7 @@ begin
   { ── 오른쪽 아래: 미리보기 + 숫자 ── }
   var LNumY := LTop + FField.Height + Sc(CGap);
 
-  FPreview := TSCSwatchGrid.Create(Self);
+  FPreview := TSwatchGrid.Create(Self);
   FPreview.Parent := LBody;
   FPreview.SetGrid(1, 1);
   { 주의: <c>SetGrid</c> 가 칸 수에 맞춰 크기를 다시 잡으므로 <b>그 뒤에</b> 자리를 지정한다. }
@@ -300,7 +300,7 @@ begin
   FEditBlue := MakeEdit(LBody, LVal2X, LNumY + Sc(CRowH * 2), DoRGBEdit);
 
   { ── 푸터 ── }
-  FFooter := TSCDialogFooter.Create(Self, [dbOK, dbCancel]);
+  FFooter := TDialogFooter.Create(Self, [dbOK, dbCancel]);
   FFooter.Parent := Self;
   FFooter.OnClick := DoFooterClick;
 
@@ -315,13 +315,13 @@ begin
   ClientHeight := LContentBottom + Sc(CPad) + FFooter.Height;
 end;
 
-function TSCColorDialog.ReadEdit(AEdit: TSCEdit; AMax: Integer; ADefault: Integer): Integer;
+function TColorDialog.ReadEdit(AEdit: TSCEdit; AMax: Integer; ADefault: Integer): Integer;
 begin
   Result := StrToIntDef(Trim(AEdit.Text), ADefault);
   Result := EnsureRange(Result, 0, AMax);
 end;
 
-procedure TSCColorDialog.SyncFromColor(AKeepHueSat: Boolean);
+procedure TColorDialog.SyncFromColor(AKeepHueSat: Boolean);
 begin
   if FUpdating then
   begin
@@ -367,9 +367,9 @@ begin
   end;
 end;
 
-procedure TSCColorDialog.SyncFromHLS;
+procedure TColorDialog.SyncFromHLS;
 begin
-  var LHLS: TSCHLS;
+  var LHLS: THLS;
   LHLS.Hue := FField.Hue;
   LHLS.Sat := FField.Sat;
   LHLS.Lum := FBar.Lum;
@@ -378,7 +378,7 @@ begin
   SyncFromColor(True);
 end;
 
-procedure TSCColorDialog.DoFieldChange(ASender: TObject);
+procedure TColorDialog.DoFieldChange(ASender: TObject);
 begin
   if FUpdating then
   begin
@@ -401,7 +401,7 @@ begin
   SyncFromHLS;
 end;
 
-procedure TSCColorDialog.DoBarChange(ASender: TObject);
+procedure TColorDialog.DoBarChange(ASender: TObject);
 begin
   if FUpdating then
   begin
@@ -411,7 +411,7 @@ begin
   SyncFromHLS;
 end;
 
-procedure TSCColorDialog.DoBasicChange(ASender: TObject);
+procedure TColorDialog.DoBasicChange(ASender: TObject);
 begin
   if FUpdating then
   begin
@@ -428,7 +428,7 @@ begin
   SyncFromColor;
 end;
 
-procedure TSCColorDialog.DoCustomChange(ASender: TObject);
+procedure TColorDialog.DoCustomChange(ASender: TObject);
 begin
   if FUpdating then
   begin
@@ -445,21 +445,21 @@ begin
   SyncFromColor;
 end;
 
-procedure TSCColorDialog.DoGridDblClick(ASender: TObject);
+procedure TColorDialog.DoGridDblClick(ASender: TObject);
 begin
   { 칸을 두 번 누르면 그대로 확정 — Windows 와 같다. }
   FConfirmed := True;
   ModalResult := mrOk;
 end;
 
-procedure TSCColorDialog.DoHLSEdit(ASender: TObject);
+procedure TColorDialog.DoHLSEdit(ASender: TObject);
 begin
   if FUpdating then
   begin
     Exit;
   end;
 
-  var LHLS: TSCHLS;
+  var LHLS: THLS;
   LHLS.Hue := ReadEdit(FEditHue, SC_HLS_HUE_MAX, FField.Hue);
   LHLS.Sat := ReadEdit(FEditSat, SC_HLS_MAX, FField.Sat);
   LHLS.Lum := ReadEdit(FEditLum, SC_HLS_MAX, FBar.Lum);
@@ -489,7 +489,7 @@ begin
   end;
 end;
 
-procedure TSCColorDialog.DoRGBEdit(ASender: TObject);
+procedure TColorDialog.DoRGBEdit(ASender: TObject);
 begin
   if FUpdating then
   begin
@@ -537,7 +537,7 @@ begin
   end;
 end;
 
-procedure TSCColorDialog.DoAddCustom(ASender: TObject);
+procedure TColorDialog.DoAddCustom(ASender: TObject);
 begin
   var LColors := PadCustom(FCustomGrid.Colors);
   LColors[FCustomNext] := FColor;
@@ -549,7 +549,7 @@ begin
   FCustomNext := (FCustomNext + 1) mod 16;
 end;
 
-procedure TSCColorDialog.DoFooterClick(AButton: TSCDialogButton);
+procedure TColorDialog.DoFooterClick(AButton: TDialogButton);
 begin
   FConfirmed := AButton = dbOK;
   if FConfirmed then
@@ -562,10 +562,10 @@ begin
   end;
 end;
 
-class function TSCColorDialog.Execute(var AColor: TColor;
+class function TColorDialog.Execute(var AColor: TColor;
   var ACustom: TArray<TColor>): Boolean;
 begin
-  var LDlg := TSCColorDialog.CreateNew(nil);
+  var LDlg := TColorDialog.CreateNew(nil);
   try
     LDlg.FColor := AColor;
 
@@ -589,7 +589,7 @@ begin
   end;
 end;
 
-class function TSCColorDialog.Execute(var AColor: TColor): Boolean;
+class function TColorDialog.Execute(var AColor: TColor): Boolean;
 begin
   var LCustom: TArray<TColor> := nil;
   Result := Execute(AColor, LCustom);

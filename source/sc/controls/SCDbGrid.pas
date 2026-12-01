@@ -2,8 +2,8 @@
 ///   <c>TDataSource</c> 바인딩 data-aware 그리드.
 /// </summary>
 /// <remarks>
-///   배선 자체는 <c>TSCGridDataBinder</c> 가 갖고 있다 — 이 클래스는 그리드 재정의를
-///   바인더로 넘기는 껍데기다. 밴드 그리드판(<c>TSCDbBandGrid</c>)이 같은 배선을
+///   배선 자체는 <c>TGridDataBinder</c> 가 갖고 있다 — 이 클래스는 그리드 재정의를
+///   바인더로 넘기는 껍데기다. 밴드 그리드판(<c>TDbBandGrid</c>)이 같은 배선을
 ///   나눠 쓰기 위해서다(상속 계보가 갈라져 있어 상속으로는 나눌 수 없다).
 /// </remarks>
 unit SCDbGrid;
@@ -23,8 +23,8 @@ uses
 
 type
   /// <summary>data-aware 그리드 동작 옵션. 정의는 <c>SCGridDataBinder</c> 에 있다.</summary>
-  TSCDbGridOption = SCGridDataBinder.TSCDbGridOption;
-  TSCDbGridOptions = SCGridDataBinder.TSCDbGridOptions;
+  TDbGridOption = SCGridDataBinder.TDbGridOption;
+  TDbGridOptions = SCGridDataBinder.TDbGridOptions;
 
   /// <summary>TDataSource 바인딩 data-aware 그리드.</summary>
   /// <remarks>
@@ -34,7 +34,7 @@ type
   ///   <b>전체가 아닌 일부만</b> 정렬된 결과가 나오고, 숫자·날짜 열도 텍스트로 비교된다
   ///   (1, 10, 2, 20, 3 …).
   ///   <para>정렬은 <b>데이터를 들고 있는 쪽</b>이 해야 한다. 기반의
-  ///   <see cref="TSCCustomGrid.OnSortRows"/> 로 통째로 넘기면 그리드는 다시 그리기만 한다 —
+  ///   <see cref="TCustomGrid.OnSortRows"/> 로 통째로 넘기면 그리드는 다시 그리기만 한다 —
   ///   <c>OnSortCompare</c>(쌍 단위)와 달리 그리드가 <c>GetCell</c> 을 한 번도 부르지 않는다.</para>
   ///   <para>주의: 어떤 방법으로 넘길지는 <b>앱이 정한다</b>. 클라이언트 데이터셋이면
   ///   <c>IndexFieldNames</c> 한 줄이면 되고, 서버 질의면 <c>ORDER BY</c> 를 바꿔 다시
@@ -45,7 +45,7 @@ type
   ///   grid.Options := grid.Options + [goSorting];
   ///   grid.OnSortRows := GridSortRows;
   ///
-  ///   procedure TForm1.GridSortRows(Sender: TObject; const AKeys: TArray&lt;TSCSortKey&gt;;
+  ///   procedure TForm1.GridSortRows(Sender: TObject; const AKeys: TArray&lt;TSortKey&gt;;
   ///     var AMap: TArray&lt;Integer&gt;; var AHandled: Boolean);
   ///   begin
   ///     if Length(AKeys) = 0 then
@@ -63,13 +63,13 @@ type
   ///   </code>
   /// </example>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbGrid = class(TSCGrid)
+  TDbGrid = class(TSCGrid)
   strict private
-    FBinder: TSCGridDataBinder;
+    FBinder: TGridDataBinder;
     function  GetDataSource: TDataSource;
-    function  GetDbOptions: TSCDbGridOptions;
+    function  GetDbOptions: TDbGridOptions;
     procedure SetDataSource(AValue: TDataSource);
-    procedure SetDbOptions(AValue: TSCDbGridOptions);
+    procedure SetDbOptions(AValue: TDbGridOptions);
   protected
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     /// <summary>
@@ -102,19 +102,19 @@ type
     ///   주의: 명령형 호출이다 — 대상 컬럼에 <c>LookupList</c> 가 이미 채워져 있어도 지우고
     ///   다시 물린다(그러지 않으면 우선순위상 그 목록이 이겨 커서를 영영 읽지 않는다).
     ///   주의: 목록은 처음 필요할 때 한 번만 읽는다 — 데이터셋이라면 <b>Open 한 뒤에</b> 이
-    ///   메서드를 부르거나, 나중에 열었다면 <see cref="TSCCustomGrid.RefreshLookup"/> 을 불러야 한다.
+    ///   메서드를 부르거나, 나중에 열었다면 <see cref="TCustomGrid.RefreshLookup"/> 을 불러야 한다.
     /// </remarks>
     procedure BindLookup(ACol: Integer; ADataSource: TDataSource;
       const AKeyField: string; const ADisplayField: string = '');
 
     /// <summary>데이터 배선. 커서 접근 등 세부가 필요할 때 쓴다.</summary>
-    property Binder: TSCGridDataBinder read FBinder;
+    property Binder: TGridDataBinder read FBinder;
   published
     /// <summary>바인딩할 TDataSource. 설정 시 데이터셋 레코드가 격자에 표시됩니다.</summary>
     property DataSource: TDataSource read GetDataSource write SetDataSource;
     /// <summary>data-aware 동작 옵션. (상속된 TSCGrid.Options 렌더링 옵션과 이름 충돌을
     ///   피하기 위해 DbOptions 로 명명.)</summary>
-    property DbOptions: TSCDbGridOptions read GetDbOptions write SetDbOptions
+    property DbOptions: TDbGridOptions read GetDbOptions write SetDbOptions
       default [dgEditing, dgConfirmDelete];
     /// <summary>행을 데이터셋에서 읽으므로 기본이 가상 모드다.</summary>
     property DataMode default gdmVirtual;
@@ -124,27 +124,27 @@ implementation
 
 {$REGION 'uses'}
 uses
-  { TSCDataSetCursor — 룩업 소스로 데이터셋을 감싸는 커서. }
+  { TDataSetCursor — 룩업 소스로 데이터셋을 감싸는 커서. }
   SCDataSetBinding;
 {$ENDREGION}
 
-{$REGION 'TSCDbGrid'}
+{$REGION 'TDbGrid'}
 
-constructor TSCDbGrid.Create(AOwner: TComponent);
+constructor TDbGrid.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FBinder := TSCGridDataBinder.Create(Self);
+  FBinder := TGridDataBinder.Create(Self);
 end;
 
-destructor TSCDbGrid.Destroy;
+destructor TDbGrid.Destroy;
 begin
   FreeAndNil(FBinder);
 
   inherited;
 end;
 
-procedure TSCDbGrid.BindLookup(ACol: Integer; ADataSource: TDataSource;
+procedure TDbGrid.BindLookup(ACol: Integer; ADataSource: TDataSource;
   const AKeyField: string; const ADisplayField: string);
 begin
   if (ACol < 0) or (ACol >= Columns.Count) then
@@ -156,7 +156,7 @@ begin
 
   if not Assigned(ADataSource) or not Assigned(ADataSource.DataSet) then
   begin
-    { 주의: 세 속성이 각자 Changed 를 내보내면 TSCGridColumns.Update 가 세 번 돈다. 묶어서 한 번으로. }
+    { 주의: 세 속성이 각자 Changed 를 내보내면 TGridColumns.Update 가 세 번 돈다. 묶어서 한 번으로. }
     Columns.BeginUpdate;
     try
       LColumn.LookupCursor := nil;
@@ -173,11 +173,11 @@ begin
     목록이 이긴다)에 막혀 커서를 영영 읽지 않고, 실패 신호도 남지 않는다. }
   LColumn.LookupList.Clear;
 
-  { 주의: 세 속성이 각자 Changed 를 내보내면 TSCGridColumns.Update 가 세 번 돈다. 묶어서 한 번으로. }
+  { 주의: 세 속성이 각자 Changed 를 내보내면 TGridColumns.Update 가 세 번 돈다. 묶어서 한 번으로. }
   Columns.BeginUpdate;
   try
     { 커서는 인터페이스라 컬럼이 붙들고 있는 동안 살아 있다 — 여기서 수명을 따로 관리하지 않는다. }
-    LColumn.LookupCursor := TSCDataSetCursor.Create(ADataSource.DataSet);
+    LColumn.LookupCursor := TDataSetCursor.Create(ADataSource.DataSet);
     LColumn.LookupKeyField := AKeyField;
     LColumn.LookupDisplayField := ADisplayField;
   finally
@@ -185,17 +185,17 @@ begin
   end;
 end;
 
-function TSCDbGrid.GetDataSource: TDataSource;
+function TDbGrid.GetDataSource: TDataSource;
 begin
   Result := FBinder.DataSource;
 end;
 
-function TSCDbGrid.GetDbOptions: TSCDbGridOptions;
+function TDbGrid.GetDbOptions: TDbGridOptions;
 begin
   Result := FBinder.Options;
 end;
 
-procedure TSCDbGrid.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TDbGrid.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   if FBinder.HandleKeyDown(Key, Shift) then
   begin
@@ -208,14 +208,14 @@ begin
   FBinder.SyncDataSetToRow;
 end;
 
-procedure TSCDbGrid.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDbGrid.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
   FBinder.SyncDataSetToRow;
 end;
 
-procedure TSCDbGrid.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDbGrid.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -223,7 +223,7 @@ begin
   FBinder.SyncDataSetToRow;
 end;
 
-procedure TSCDbGrid.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbGrid.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -233,7 +233,7 @@ begin
   end;
 end;
 
-procedure TSCDbGrid.Paint;
+procedure TDbGrid.Paint;
 begin
   var LWasReading: Boolean;
 
@@ -251,17 +251,17 @@ begin
   end;
 end;
 
-procedure TSCDbGrid.SetDataSource(AValue: TDataSource);
+procedure TDbGrid.SetDataSource(AValue: TDataSource);
 begin
   FBinder.DataSource := AValue;
 end;
 
-procedure TSCDbGrid.SetDbOptions(AValue: TSCDbGridOptions);
+procedure TDbGrid.SetDbOptions(AValue: TDbGridOptions);
 begin
   FBinder.Options := AValue;
 end;
 
-procedure TSCDbGrid.SetRow(AValue: Integer);
+procedure TDbGrid.SetRow(AValue: Integer);
 begin
   FBinder.BeforeRowChange;
 
@@ -272,7 +272,7 @@ begin
   FBinder.SyncDataSetToRow;
 end;
 
-function TSCDbGrid.UIACellEditable(const ARow, ACol: Integer): Boolean;
+function TDbGrid.UIACellEditable(const ARow, ACol: Integer): Boolean;
 begin
   // 그리드 공통 판정(goReadOnly·컬럼 ReadOnly·BLOB·삭제행 등)이 먼저.
   Result := inherited UIACellEditable(ARow, ACol);

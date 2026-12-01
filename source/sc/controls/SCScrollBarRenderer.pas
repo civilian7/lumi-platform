@@ -1,7 +1,7 @@
 ﻿/// <summary>
 ///   스크롤바의 <b>모양·기하·히트테스트 단일 출처(SSOT)</b>.
-///   상태를 갖지 않는 렌더러로, 호출자(스크롤 컨트롤러 / 독립 TSCScrollBar / 그리드 등
-///   자체 스크롤을 그리던 컨트롤)가 <see cref="TSCScrollBarState"/> 를 채워 넘기면
+///   상태를 갖지 않는 렌더러로, 호출자(스크롤 컨트롤러 / 독립 TScrollBar / 그리드 등
+///   자체 스크롤을 그리던 컨트롤)가 <see cref="TScrollBarState"/> 를 채워 넘기면
 ///   그리기와 좌표 계산을 모두 여기서 처리한다.
 /// </summary>
 /// <remarks>
@@ -15,7 +15,7 @@
 ///
 ///   주의: <b>자리를 차지하는 띠(<c>Bounds</c>)는 얇은 폭(<c>Width</c>=8)으로 고정</b>이고,
 ///   확장되면 <b>안쪽으로만</b> 확장 폭(<c>WidthExpanded</c>=17)까지 넓어져 내용 위에 겹친다
-///   (<see cref="TSCScrollBarRenderer.ActiveBounds"/>). 예약 폭이 변하지 않으므로 호버할 때마다
+///   (<see cref="TScrollBarRenderer.ActiveBounds"/>). 예약 폭이 변하지 않으므로 호버할 때마다
 ///   콘텐츠가 리플로우되지 않는다.
 /// </remarks>
 unit SCScrollBarRenderer;
@@ -35,13 +35,13 @@ uses
 
 type
   /// <summary>스크롤바 방향.</summary>
-  TSCSBOrientation = (
+  TSBOrientation = (
     sboVertical,
     sboHorizontal
   );
 
   /// <summary>스크롤바 구성 요소 — 히트테스트 결과.</summary>
-  TSCScrollBarPart = (
+  TScrollBarPart = (
     sbpNone,
     /// <summary>썸(드래그 손잡이).</summary>
     sbpThumb,
@@ -59,7 +59,7 @@ type
   ///   마커가 놓일 <b>레인</b>. 트랙 폭(가로바는 높이)을 나눠 서로 다른 의미의 마커가
   ///   겹치지 않게 한다(예: 왼쪽=검색 일치, 오른쪽=오류).
   /// </summary>
-  TSCScrollMarkLane = (
+  TScrollMarkLane = (
     smlFull,     // 트랙 전체 폭
     smlNear,     // 시작쪽 1/3 (세로바=왼쪽, 가로바=위쪽)
     smlCenter,   // 가운데 1/3
@@ -67,7 +67,7 @@ type
   );
 
   /// <summary>마커 모양.</summary>
-  TSCScrollMarkShape = (
+  TScrollMarkShape = (
     smsBar,      // 채운 사각형(기본)
     smsLine,     // 1px 선 — 위치만 표시
     smsDot       // 작은 원
@@ -82,7 +82,7 @@ type
   ///   현재 스크롤 위치와 무관하게 항상 콘텐츠 전체 대비 비율로 배치되므로,
   ///   호출자는 스크롤할 때마다 값을 다시 계산할 필요가 없다.
   /// </remarks>
-  TSCScrollMark = record
+  TScrollMark = record
     /// <summary>시작 위치(콘텐츠 좌표).</summary>
     StartPos: Integer;
     /// <summary>끝 위치(콘텐츠 좌표). StartPos 와 같으면 최소 두께로 그린다.</summary>
@@ -92,18 +92,18 @@ type
     /// <summary>불투명도(0~1).</summary>
     Alpha: Single;
     /// <summary>레인.</summary>
-    Lane: TSCScrollMarkLane;
+    Lane: TScrollMarkLane;
     /// <summary>모양.</summary>
-    Shape: TSCScrollMarkShape;
+    Shape: TScrollMarkShape;
   end;
 
   /// <summary>마커 배열.</summary>
-  TSCScrollMarks = TArray<TSCScrollMark>;
+  TScrollMarks = TArray<TScrollMark>;
 
   /// <summary>스크롤바 렌더 메트릭·알파의 <b>단일 출처</b>. 크기 값은 96 DPI 기준 논리값이므로
   ///   사용 시점에 <c>MulDiv(값, PPI, 96)</c> 으로 스케일한다.
   ///   값을 바꾸면 이 렌더러를 쓰는 모든 컨트롤의 모양이 함께 변한다 — 한쪽에만 복사하지 말 것.</summary>
-  TSCScrollBarMetrics = record
+  TScrollBarMetrics = record
   public
     const
       { 주의: 아래 수치는 눈대중이 아니라 실측값이다.
@@ -191,12 +191,12 @@ type
   end;
 
   /// <summary>렌더러에 넘기는 스크롤바 한 개의 상태 스냅샷.</summary>
-  TSCScrollBarState = record
+  TScrollBarState = record
     /// <summary>방향.</summary>
-    Orientation: TSCSBOrientation;
+    Orientation: TSBOrientation;
     /// <summary>자리를 차지하는 띠 영역(클라이언트 좌표, 컨트롤 오른쪽/아래 가장자리).
-    ///   보통 폭/높이가 <see cref="TSCScrollBarRenderer.BarThickness"/> 이다. 확장되면 렌더러가
-    ///   안쪽으로 넓혀 그린다(<see cref="TSCScrollBarRenderer.ActiveBounds"/>).</summary>
+    ///   보통 폭/높이가 <see cref="TScrollBarRenderer.BarThickness"/> 이다. 확장되면 렌더러가
+    ///   안쪽으로 넓혀 그린다(<see cref="TScrollBarRenderer.ActiveBounds"/>).</summary>
     Bounds: TRect;
     /// <summary>전체 콘텐츠 길이(스크롤 축 기준).</summary>
     ContentSize: Integer;
@@ -213,15 +213,15 @@ type
     /// <summary>썸을 드래그 중.</summary>
     Dragging: Boolean;
     /// <summary>현재 강조할 화살표(sbpArrowLess/sbpArrowMore). 그 외 값이면 강조 없음.</summary>
-    HotArrow: TSCScrollBarPart;
+    HotArrow: TScrollBarPart;
     /// <summary>확장 단계에서 화살표를 그릴지. False 면 화살표 없이 트랙+썸만.</summary>
     ShowArrows: Boolean;
     /// <summary>트랙에 겹쳐 그릴 위치 마커. 비어 있으면 아무것도 그리지 않는다.</summary>
-    Marks: TSCScrollMarks;
+    Marks: TScrollMarks;
   end;
 
   /// <summary>커스텀 드로잉이 끼어드는 시점.</summary>
-  TSCScrollMarkStage = (
+  TScrollMarkStage = (
     /// <summary>트랙·마커를 그린 뒤, 썸을 그리기 <b>전</b>. 썸에 가려도 되는 배경용.</summary>
     smgBeforeThumb,
     /// <summary>썸·화살표까지 다 그린 <b>뒤</b>(최상단). 강조·배지용.</summary>
@@ -230,17 +230,17 @@ type
 
   /// <summary>
   ///   스크롤바 커스텀 드로잉 콜백. 좌표 계산에 필요한 값은 모두 <c>AState</c> 에 있고,
-  ///   콘텐츠 좌표 → 픽셀 변환은 <see cref="TSCScrollBarRenderer.ContentToTrackPos"/> 를 쓴다.
+  ///   콘텐츠 좌표 → 픽셀 변환은 <see cref="TScrollBarRenderer.ContentToTrackPos"/> 를 쓴다.
   /// </summary>
   /// <param name="ASender">이벤트를 노출한 컨트롤.</param>
   /// <param name="AD2D">그릴 캔버스. 좌표는 <b>호스트 클라이언트 기준</b>이다.</param>
   /// <param name="AState">현재 스크롤바 상태(기하·오프셋·DPI).</param>
   /// <param name="AStage">호출 시점.</param>
-  TSCScrollMarkDrawEvent = procedure(ASender: TObject; AD2D: TSCD2DCanvas;
-    const AState: TSCScrollBarState; AStage: TSCScrollMarkStage) of object;
+  TScrollMarkDrawEvent = procedure(ASender: TObject; AD2D: TD2DCanvas;
+    const AState: TScrollBarState; AStage: TScrollMarkStage) of object;
 
   /// <summary>스크롤바 렌더러(무상태). 모든 메서드가 class 메서드다.</summary>
-  TSCScrollBarRenderer = class
+  TScrollBarRenderer = class
   public
     /// <summary>자리를 차지하는 띠 폭(px) — 레이아웃이 예약할 폭. 확장 여부와 무관하다.</summary>
     /// <param name="APPI">현재 DPI.</param>
@@ -260,7 +260,7 @@ type
     ///   그래야 넓어진 띠에서 마우스가 벗어나기 전까지 확장이 유지되고, 겹친 부분의 클릭이
     ///   내용으로 새지 않는다.
     /// </remarks>
-    class function ActiveBounds(const AState: TSCScrollBarState): TRect; static;
+    class function ActiveBounds(const AState: TScrollBarState): TRect; static;
     /// <summary>
     ///   화살표 버튼 하나가 <b>차지하는 길이</b>(띠 방향, px). ShowArrows 가 False 일 때만 0.
     /// </summary>
@@ -270,57 +270,57 @@ type
     ///   이렇게 해야 얇은 단계 ↔ 굵은 단계에서 <b>썸의 위치·길이가 변하지 않는다</b>
     ///   (확장 시에만 영역을 빼면 호버할 때마다 썸이 튄다).
     /// </remarks>
-    class function ArrowExtent(const AState: TSCScrollBarState): Integer; static;
+    class function ArrowExtent(const AState: TScrollBarState): Integer; static;
     /// <summary>화살표를 실제로 <b>그릴지</b> 여부(확장 단계 + ShowArrows).</summary>
-    class function ArrowsVisible(const AState: TSCScrollBarState): Boolean; static;
+    class function ArrowsVisible(const AState: TScrollBarState): Boolean; static;
     /// <summary>화살표 버튼 영역. 화살표가 없으면 빈 사각형.</summary>
     /// <param name="ALess">True 면 시작쪽(위/왼쪽), False 면 끝쪽(아래/오른쪽).</param>
-    class function ArrowRect(const AState: TSCScrollBarState; ALess: Boolean): TRect; static;
+    class function ArrowRect(const AState: TScrollBarState; ALess: Boolean): TRect; static;
     /// <summary>썸이 움직이는 트랙 영역(화살표를 제외한 구간).</summary>
-    class function TrackRect(const AState: TSCScrollBarState): TRect; static;
+    class function TrackRect(const AState: TScrollBarState): TRect; static;
     /// <summary>현재 오프셋에 해당하는 썸 영역.</summary>
-    class function ThumbRect(const AState: TSCScrollBarState): TRect; static;
+    class function ThumbRect(const AState: TScrollBarState): TRect; static;
     /// <summary>좌표가 어느 구성 요소에 있는지 판정한다.</summary>
-    class function HitTest(const AState: TSCScrollBarState; AX, AY: Integer): TSCScrollBarPart; static;
+    class function HitTest(const AState: TScrollBarState; AX, AY: Integer): TScrollBarPart; static;
     /// <summary>스크롤 가능 최대 오프셋.</summary>
-    class function MaxOffset(const AState: TSCScrollBarState): Integer; static;
+    class function MaxOffset(const AState: TScrollBarState): Integer; static;
     /// <summary>썸을 APos(띠 방향 좌표)로 끌었을 때의 오프셋.</summary>
-    class function OffsetFromThumbPos(const AState: TSCScrollBarState; APos: Integer): Integer; static;
+    class function OffsetFromThumbPos(const AState: TScrollBarState; APos: Integer): Integer; static;
     /// <summary>
     ///   콘텐츠 좌표를 트랙 위 픽셀 좌표로 옮긴다(개요 좌표계 — 콘텐츠 전체가 트랙 전체에 대응).
     /// </summary>
     /// <param name="AState">현재 상태.</param>
     /// <param name="APos">콘텐츠 좌표(스크롤 축).</param>
     /// <returns>세로바면 Y, 가로바면 X 픽셀 좌표. 콘텐츠가 없으면 트랙 시작점.</returns>
-    class function ContentToTrackPos(const AState: TSCScrollBarState; APos: Integer): Integer; static;
+    class function ContentToTrackPos(const AState: TScrollBarState; APos: Integer): Integer; static;
     /// <summary>마커 하나가 차지하는 사각형.</summary>
-    class function MarkRect(const AState: TSCScrollBarState; const AMark: TSCScrollMark): TRect; static;
+    class function MarkRect(const AState: TScrollBarState; const AMark: TScrollMark): TRect; static;
     /// <summary>상태에 담긴 마커를 모두 그린다. <c>Paint</c> 가 내부에서 호출한다.</summary>
-    class procedure PaintMarks(AD2D: TSCD2DCanvas; const AState: TSCScrollBarState); static;
+    class procedure PaintMarks(AD2D: TD2DCanvas; const AState: TScrollBarState); static;
     /// <summary>상태에 맞춰 스크롤바를 그린다.</summary>
     /// <param name="AD2D">캔버스.</param>
     /// <param name="AState">상태.</param>
     /// <param name="ASender">커스텀 드로잉 콜백에 넘길 Sender. 콜백이 없으면 무시된다.</param>
     /// <param name="AOnDraw">커스텀 드로잉 콜백. nil 이면 훅을 부르지 않는다.</param>
-    class procedure Paint(AD2D: TSCD2DCanvas; const AState: TSCScrollBarState;
-      ASender: TObject = nil; AOnDraw: TSCScrollMarkDrawEvent = nil); static;
+    class procedure Paint(AD2D: TD2DCanvas; const AState: TScrollBarState;
+      ASender: TObject = nil; AOnDraw: TScrollMarkDrawEvent = nil); static;
   end;
 
 implementation
 
-{$REGION 'TSCScrollBarRenderer'}
+{$REGION 'TScrollBarRenderer'}
 
-class function TSCScrollBarRenderer.BarThickness(APPI: Integer): Integer;
+class function TScrollBarRenderer.BarThickness(APPI: Integer): Integer;
 begin
-  Result := MulDiv(TSCScrollBarMetrics.Width, APPI, 96);
+  Result := MulDiv(TScrollBarMetrics.Width, APPI, 96);
 end;
 
-class function TSCScrollBarRenderer.ExpandedThickness(APPI: Integer): Integer;
+class function TScrollBarRenderer.ExpandedThickness(APPI: Integer): Integer;
 begin
-  Result := MulDiv(TSCScrollBarMetrics.WidthExpanded, APPI, 96);
+  Result := MulDiv(TScrollBarMetrics.WidthExpanded, APPI, 96);
 end;
 
-class function TSCScrollBarRenderer.ActiveBounds(const AState: TSCScrollBarState): TRect;
+class function TScrollBarRenderer.ActiveBounds(const AState: TScrollBarState): TRect;
 begin
   Result := AState.Bounds;
   if (not AState.Expanded) or Result.IsEmpty then
@@ -346,7 +346,7 @@ begin
   end;
 end;
 
-class function TSCScrollBarRenderer.ArrowExtent(const AState: TSCScrollBarState): Integer;
+class function TScrollBarRenderer.ArrowExtent(const AState: TScrollBarState): Integer;
 begin
   Result := 0;
   if not AState.ShowArrows then
@@ -356,7 +356,7 @@ begin
 
   // 주의: Expanded 를 보지 않는다 — 화살표를 감춰도 영역은 그대로 예약해야
   //   얇음↔굵음 전환에서 썸이 움직이지 않는다(Windows 동작과 동일).
-  Result := MulDiv(TSCScrollBarMetrics.ArrowSize, AState.PPI, 96);
+  Result := MulDiv(TScrollBarMetrics.ArrowSize, AState.PPI, 96);
 
   { 너무 짧은 스크롤바에서는 화살표를 포기한다 — 양끝 화살표 + 최소 썸이 들어갈 길이가
     안 되면 트랙이 0 이 되어 썸이 아예 사라진다. Windows 도 짧아지면 화살표를 없앤다. }
@@ -370,19 +370,19 @@ begin
     LBarLen := AState.Bounds.Width;
   end;
 
-  var LNeed := Result * 2 + MulDiv(TSCScrollBarMetrics.MinThumb, AState.PPI, 96);
+  var LNeed := Result * 2 + MulDiv(TScrollBarMetrics.MinThumb, AState.PPI, 96);
   if LBarLen < LNeed then
   begin
     Result := 0;
   end;
 end;
 
-class function TSCScrollBarRenderer.ArrowsVisible(const AState: TSCScrollBarState): Boolean;
+class function TScrollBarRenderer.ArrowsVisible(const AState: TScrollBarState): Boolean;
 begin
   Result := AState.ShowArrows and AState.Expanded;
 end;
 
-class function TSCScrollBarRenderer.ArrowRect(const AState: TSCScrollBarState; ALess: Boolean): TRect;
+class function TScrollBarRenderer.ArrowRect(const AState: TScrollBarState; ALess: Boolean): TRect;
 begin
   Result := TRect.Empty;
 
@@ -417,7 +417,7 @@ begin
   end;
 end;
 
-class function TSCScrollBarRenderer.TrackRect(const AState: TSCScrollBarState): TRect;
+class function TScrollBarRenderer.TrackRect(const AState: TScrollBarState): TRect;
 begin
   Result := ActiveBounds(AState);
 
@@ -439,12 +439,12 @@ begin
   end;
 end;
 
-class function TSCScrollBarRenderer.MaxOffset(const AState: TSCScrollBarState): Integer;
+class function TScrollBarRenderer.MaxOffset(const AState: TScrollBarState): Integer;
 begin
   Result := Max(0, AState.ContentSize - AState.ViewSize);
 end;
 
-class function TSCScrollBarRenderer.ThumbRect(const AState: TSCScrollBarState): TRect;
+class function TScrollBarRenderer.ThumbRect(const AState: TScrollBarState): TRect;
 begin
   Result := TRect.Empty;
 
@@ -454,14 +454,14 @@ begin
   end;
 
   var LTrack := TrackRect(AState);
-  var LInset := MulDiv(TSCScrollBarMetrics.ThumbInset, AState.PPI, 96);
-  var LMinThumb := MulDiv(TSCScrollBarMetrics.MinThumb, AState.PPI, 96);
+  var LInset := MulDiv(TScrollBarMetrics.ThumbInset, AState.PPI, 96);
+  var LMinThumb := MulDiv(TScrollBarMetrics.MinThumb, AState.PPI, 96);
 
   // 두께는 단계에 따라 다르다 — 지금 띠(ActiveBounds) 중앙에 정렬해 그린다.
-  var LThickLogical := TSCScrollBarMetrics.ThumbThin;
+  var LThickLogical := TScrollBarMetrics.ThumbThin;
   if AState.Expanded then
   begin
-    LThickLogical := TSCScrollBarMetrics.ThumbThick;
+    LThickLogical := TScrollBarMetrics.ThumbThick;
   end;
 
   var LThick := MulDiv(LThickLogical, AState.PPI, 96);
@@ -538,7 +538,7 @@ begin
   end;
 end;
 
-class function TSCScrollBarRenderer.OffsetFromThumbPos(const AState: TSCScrollBarState; APos: Integer): Integer;
+class function TScrollBarRenderer.OffsetFromThumbPos(const AState: TScrollBarState; APos: Integer): Integer;
 begin
   Result := 0;
 
@@ -549,7 +549,7 @@ begin
   end;
 
   var LTrack := TrackRect(AState);
-  var LInset := MulDiv(TSCScrollBarMetrics.ThumbInset, AState.PPI, 96);
+  var LInset := MulDiv(TScrollBarMetrics.ThumbInset, AState.PPI, 96);
   var LThumb := ThumbRect(AState);
 
   var LTrackLen: Integer;
@@ -578,7 +578,7 @@ begin
   Result := EnsureRange(MulDiv(LRel, LMax, LSpan), 0, LMax);
 end;
 
-class function TSCScrollBarRenderer.HitTest(const AState: TSCScrollBarState; AX, AY: Integer): TSCScrollBarPart;
+class function TScrollBarRenderer.HitTest(const AState: TScrollBarState; AX, AY: Integer): TScrollBarPart;
 begin
   Result := sbpNone;
 
@@ -643,7 +643,7 @@ begin
   Result := sbpTrackAfter;
 end;
 
-class function TSCScrollBarRenderer.ContentToTrackPos(const AState: TSCScrollBarState;
+class function TScrollBarRenderer.ContentToTrackPos(const AState: TScrollBarState;
   APos: Integer): Integer;
 begin
   var LTrack := TrackRect(AState);
@@ -665,15 +665,15 @@ begin
   Result := LStart + Round(EnsureRange(APos / AState.ContentSize, 0, 1) * LLen);
 end;
 
-class function TSCScrollBarRenderer.MarkRect(const AState: TSCScrollBarState;
-  const AMark: TSCScrollMark): TRect;
+class function TScrollBarRenderer.MarkRect(const AState: TScrollBarState;
+  const AMark: TScrollMark): TRect;
 begin
   var LTrack := TrackRect(AState);
   var LFrom := ContentToTrackPos(AState, Min(AMark.StartPos, AMark.EndPos));
   var LTo := ContentToTrackPos(AState, Max(AMark.StartPos, AMark.EndPos));
 
   { 아주 짧은 구간도 보이도록 최소 두께를 준다 — 한 줄짜리 마커가 사라지는 것을 막는다. }
-  var LMin := MulDiv(TSCScrollBarMetrics.MarkMinExtent, AState.PPI, 96);
+  var LMin := MulDiv(TScrollBarMetrics.MarkMinExtent, AState.PPI, 96);
   if LTo - LFrom < LMin then
   begin
     LTo := LFrom + LMin;
@@ -719,7 +719,7 @@ begin
   end;
 end;
 
-class procedure TSCScrollBarRenderer.PaintMarks(AD2D: TSCD2DCanvas; const AState: TSCScrollBarState);
+class procedure TScrollBarRenderer.PaintMarks(AD2D: TD2DCanvas; const AState: TScrollBarState);
 begin
   for var I := 0 to High(AState.Marks) do
   begin
@@ -766,18 +766,18 @@ begin
   end;
 end;
 
-class procedure TSCScrollBarRenderer.Paint(AD2D: TSCD2DCanvas; const AState: TSCScrollBarState;
-  ASender: TObject; AOnDraw: TSCScrollMarkDrawEvent);
+class procedure TScrollBarRenderer.Paint(AD2D: TD2DCanvas; const AState: TScrollBarState;
+  ASender: TObject; AOnDraw: TScrollMarkDrawEvent);
 
   { 화살표 글리프 — Windows 스크롤바와 동일하게 <b>꼭짓점이 평평한 사다리꼴</b>.
     한 점짜리 삼각형은 꼭짓점이 픽셀 경계에 걸려 한쪽에만 AA 가 생겨 기울어 보인다.
     ADir: 0=위,1=아래,2=왼쪽,3=오른쪽 }
   procedure DrawArrow(const ARect: TRect; ADir: Integer; AColor: TColor);
   begin
-    var LW := MulDiv(TSCScrollBarMetrics.ArrowGlyphW, AState.PPI, 96);
-    var LH := MulDiv(TSCScrollBarMetrics.ArrowGlyphH, AState.PPI, 96);
-    var LTip := MulDiv(TSCScrollBarMetrics.ArrowGlyphTip, AState.PPI, 96);
-    var LMargin := MulDiv(TSCScrollBarMetrics.ArrowGlyphMargin, AState.PPI, 96);
+    var LW := MulDiv(TScrollBarMetrics.ArrowGlyphW, AState.PPI, 96);
+    var LH := MulDiv(TScrollBarMetrics.ArrowGlyphH, AState.PPI, 96);
+    var LTip := MulDiv(TScrollBarMetrics.ArrowGlyphTip, AState.PPI, 96);
+    var LMargin := MulDiv(TScrollBarMetrics.ArrowGlyphMargin, AState.PPI, 96);
     var LCX := (ARect.Left + ARect.Right) div 2;
     var LCY := (ARect.Top + ARect.Bottom) div 2;
 
@@ -864,7 +864,7 @@ begin
   var LActive := ActiveBounds(AState);
   if (LActive.Width <> AState.Bounds.Width) or (LActive.Height <> AState.Bounds.Height) then
   begin
-    AD2D.FillRect(LActive, Theme('scrollbar.track'), TSCScrollBarMetrics.OverlayTrackAlpha);
+    AD2D.FillRect(LActive, Theme('scrollbar.track'), TScrollBarMetrics.OverlayTrackAlpha);
   end;
 
   { 위치 마커 — 트랙 위, 썸 아래. 개요(overview ruler) 좌표계라 스크롤 위치와 무관하다. }
@@ -878,9 +878,9 @@ begin
   { 썸 — 단계별로 두께·반경·색이 다르다.
     얇은 단계는 오버레이 힌트라 진하게, 확장 단계는 Windows 처럼 트랙 폭을 채우는
     중간 회색 사각형으로 그린다(같은 진한 색을 넓게 칠하면 지나치게 무겁다). }
-  var LRadiusLogical := TSCScrollBarMetrics.ThumbRadiusThin;
+  var LRadiusLogical := TScrollBarMetrics.ThumbRadiusThin;
   var LColor := Theme('scrollbar.thumb');
-  var LAlpha := TSCScrollBarMetrics.ThumbAlpha;
+  var LAlpha := TScrollBarMetrics.ThumbAlpha;
 
   { 확장 단계의 기본 색은 scrollbar.thumb.hover 다.
     Windows 실측(9.png)에서 확장된 스크롤바의 썸과 화살표가 <b>모두 #858585</b> 로 같고,
@@ -888,15 +888,15 @@ begin
     기본 토큰 scrollbar.thumb(#AEAEAE)은 그보다 밝아 확장 상태에 쓰면 실물보다 흐리다. }
   if AState.Expanded then
   begin
-    LRadiusLogical := TSCScrollBarMetrics.ThumbRadiusThick;
-    LAlpha := TSCScrollBarMetrics.ThumbExpandedAlpha;
+    LRadiusLogical := TScrollBarMetrics.ThumbRadiusThick;
+    LAlpha := TScrollBarMetrics.ThumbExpandedAlpha;
     LColor := Theme('scrollbar.thumb.hover');
   end;
 
   if AState.Dragging or AState.ThumbHot then
   begin
     LColor := Theme('scrollbar.thumb.hover');
-    LAlpha := TSCScrollBarMetrics.ThumbActiveAlpha;
+    LAlpha := TScrollBarMetrics.ThumbActiveAlpha;
   end;
 
   var LRadius := MulDiv(LRadiusLogical, AState.PPI, 96);

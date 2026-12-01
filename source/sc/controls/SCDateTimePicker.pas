@@ -21,7 +21,7 @@ uses
   SCDirect2D,
   SCTheme,
   SCPopupControl,
-  SCScrollController,   // TSCScrollRepeater — 스핀 버튼 연속 눌림
+  SCScrollController,   // TScrollRepeater — 스핀 버튼 연속 눌림
   SCUIAProvider,
   SCColor;
 {$ENDREGION}
@@ -40,14 +40,14 @@ const
 
 type
   /// <summary>날짜/시간 선택기 종류.</summary>
-  TSCDtKind = (
+  TDtKind = (
     dtkDate,
     dtkTime,
     dtkDateTime
   );
 
   /// <summary>세그먼트 종류.</summary>
-  TSCDtSegmentKind = (
+  TDtSegmentKind = (
     skYear,
     skMonth,
     skDay,
@@ -58,9 +58,9 @@ type
   );
 
   /// <summary>포맷 문자열 하나의 토큰(세그먼트) 정보를 담는 레코드.</summary>
-  TSCDtSegment = record
+  TDtSegment = record
     /// <summary>세그먼트 종류(년/월/일/시/분/초/리터럴).</summary>
-    Kind:  TSCDtSegmentKind;
+    Kind:  TDtSegmentKind;
     /// <summary>화면에 표시되는 텍스트 (zero-pad 포함).</summary>
     Text:  string;
     /// <summary>편집 가능한 최솟값. 리터럴이면 의미 없음.</summary>
@@ -78,10 +78,10 @@ type
   ///   ESC/외부 클릭으로 팝업을 닫습니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCDateTimePicker = class(TSCCustomControl, ISCAccessible, ISCErrorState, ISCValidatable)
+  TDateTimePicker = class(TSCCustomControl, ISCAccessible, ISCErrorState, ISCValidatable)
   private
     FAliveFlag:   PBoolean;          // ToggleDropdown 모달 루프 중 본체 파괴 감지용 스택 생존 플래그(nil=루프 밖)
-    FCalPopup:    TSCPopupControl;   // 달력 드롭다운 팝업 (ShowAt 블록 중에만 유효)
+    FCalPopup:    TPopupControl;   // 달력 드롭다운 팝업 (ShowAt 블록 중에만 유효)
     FDateTime:    TDateTime;
     { 값을 누가 대입했는가 — 아니면 생성자가 넣은 「지금」이라 .dfm 에 쓰지 않는다. }
     FDateTimeAssigned: Boolean;
@@ -91,15 +91,15 @@ type
     FFormat:      string;
     { 검증 — 사유가 있으면 테두리를 status.danger 로 그리고 힌트로 보인다. }
     FErrorText:   string;
-    FSavedHint:   TSCSavedHint;
-    FOnValidate:  TSCValidateInputEvent;
+    FSavedHint:   TSavedHint;
+    FOnValidate:  TValidateInputEvent;
   private
     { ISCErrorState · ISCValidatable 구현 — 인터페이스로만 불리므로 private 이면 된다. }
     procedure SetErrorText(const AValue: string);
     function  GetErrorText: string;
     function  ValidateInput(out AError: string): Boolean;
   private
-    FKind:        TSCDtKind;
+    FKind:        TDtKind;
     FMaxDate:     TDate;
     FPageStep:    Integer;
     FTabMovesSegments: Boolean;
@@ -107,8 +107,8 @@ type
     FOnChange:    TNotifyEvent;
     FReadOnly:    Boolean;
     FRepeatDir:   Integer;           // 반복 중 StepSegment 에 넘길 방향(+1/-1)
-    FRepeater:    TSCScrollRepeater; // 스핀 버튼 연속 눌림
-    FSegments:    TList<TSCDtSegment>;
+    FRepeater:    TScrollRepeater; // 스핀 버튼 연속 눌림
+    FSegments:    TList<TDtSegment>;
     FShowBorder:  Boolean;
     FShowSpinButtons: Boolean;
     /// <summary>마우스가 이 컨트롤 안에 있는지 — <b>호버 테두리</b>에 쓴다.</summary>
@@ -142,7 +142,7 @@ type
     procedure SetDate(AValue: TDate);
     procedure SetDateTime(AValue: TDateTime);
     procedure SetFormat(const AValue: string);
-    procedure SetKind(AValue: TSCDtKind);
+    procedure SetKind(AValue: TDtKind);
     procedure SetSegValue(AIdx: Integer; AValue: Word);
     procedure SetTime(AValue: TTime);
     procedure StepSegment(ADelta: Integer);
@@ -175,12 +175,12 @@ type
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
-    /// <summary>스핀/드롭다운 버튼 하나의 너비. TSCSpinEdit 과 같은 산식(높이의 절반 + 하한·상한).</summary>
+    /// <summary>스핀/드롭다운 버튼 하나의 너비. TSpinEdit 과 같은 산식(높이의 절반 + 하한·상한).</summary>
     function  ButtonWidth: Integer;
     /// <summary>우측 버튼 영역 전체 사각형.</summary>
     function  ButtonsRect: TRect;
     /// <summary>버튼 영역의 클릭 판정 사각형(device px). 그리기 영역(<see cref="ButtonsRect"/>)은
-    ///   그대로 두고 판정만 왼쪽으로 넓힌다(TSCSplitter.HotZone 과 같은 패턴). 버튼이 오른쪽
+    ///   그대로 두고 판정만 왼쪽으로 넓힌다(TSplitter.HotZone 과 같은 패턴). 버튼이 오른쪽
     ///   정렬이므로 왼쪽 변만 밀면 되고, 텍스트 영역 침범을 막으려 폭의 절반으로 클램프한다.</summary>
     function  ButtonsHitRect: TRect;
     /// <summary>구분선을 외곽 테두리 안쪽으로 들여 놓을 두께(px). 테두리 미표시면 0.</summary>
@@ -205,7 +205,7 @@ type
     procedure ClearValue(AUser: Boolean);
     /// <summary>OnChange 이벤트를 발생시킵니다.</summary>
     procedure DoChange; virtual;
-    procedure ApplyDensity(ADensity: TSCDensity); override;
+    procedure ApplyDensity(ADensity: TDensity); override;
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     procedure CreateParams(var AParams: TCreateParams); override;
     procedure DoEnter; override;
@@ -217,7 +217,7 @@ type
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure CMMouseEnter(var AMessage: TMessage); message CM_MOUSEENTER;
     procedure CMMouseLeave(var AMessage: TMessage); message CM_MOUSELEAVE;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
     function  WantKeyDlgCode: Word; override;
   public
@@ -226,7 +226,7 @@ type
 
     /// <summary>달력 드롭다운이 열려 있는지.</summary>
     /// <remarks>
-    ///   주의: 팝업이 열리면 <c>TSCPopupControl.ShowAt</c> 이 포커스를 그쪽으로 옮긴다. 이 컨트롤을
+    ///   주의: 팝업이 열리면 <c>TPopupControl.ShowAt</c> 이 포커스를 그쪽으로 옮긴다. 이 컨트롤을
     ///   호스팅하는 쪽(예: 그리드 인플레이스 편집)은 그 포커스 상실을 "편집 끝"으로 오해하지
     ///   않도록 이 값을 확인해야 한다.
     /// </remarks>
@@ -252,7 +252,7 @@ type
     ///   저장 시점 앱 규칙(<c>ISCValidatable</c>). 「시작일은 오늘 이후」 같은 것. <c>AError</c> 를 채우면
     ///   실패입니다. 날짜 선택기는 빈 값이 없으므로 <c>Required</c> 는 없습니다.
     /// </summary>
-    property OnValidate: TSCValidateInputEvent read FOnValidate write FOnValidate;
+    property OnValidate: TValidateInputEvent read FOnValidate write FOnValidate;
     /// <summary>날짜 부분. 시간은 기존 값을 유지합니다.</summary>
     /// <remarks><c>.dfm</c> 에는 쓰지 않는다 — <see cref="DateTime"/> 이 같은 값을 들고 있다.</remarks>
     property Date: TDate read GetDate write SetDate stored False;
@@ -260,7 +260,7 @@ type
     /// <remarks><c>.dfm</c> 에는 쓰지 않는다 — <see cref="DateTime"/> 이 같은 값을 들고 있다.</remarks>
     property Time: TTime read GetTime write SetTime stored False;
     /// <summary>날짜/시간/복합 종류. 변경 시 포맷과 버튼 구성이 갱신됩니다.</summary>
-    property Kind: TSCDtKind read FKind write SetKind default dtkDate;
+    property Kind: TDtKind read FKind write SetKind default dtkDate;
     /// <summary>표시 포맷. 빈 문자열이면 Kind에 따른 기본 포맷을 사용합니다.</summary>
     property Format: string read FFormat write SetFormat;
     /// <summary>최소 날짜. 0이면 제한 없음.</summary>
@@ -326,9 +326,9 @@ type
     (같은 저장소의 SCSearchBox·SCCaptionBar 도 같은 방식으로 부모 속성에 닿는다.) }
   TWinControlAccess = class(TWinControl);
 
-{$REGION 'TSCDateTimePicker'}
+{$REGION 'TDateTimePicker'}
 
-procedure TSCDateTimePicker.SetShowBorder(AValue: Boolean);
+procedure TDateTimePicker.SetShowBorder(AValue: Boolean);
 begin
   if FShowBorder <> AValue then
   begin
@@ -339,7 +339,7 @@ begin
   end;
 end;
 
-procedure TSCDateTimePicker.SetShowSpinButtons(AValue: Boolean);
+procedure TDateTimePicker.SetShowSpinButtons(AValue: Boolean);
 begin
   if FShowSpinButtons <> AValue then
   begin
@@ -350,11 +350,11 @@ begin
   end;
 end;
 
-constructor TSCDateTimePicker.Create(AOwner: TComponent);
+constructor TDateTimePicker.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FSegments    := TList<TSCDtSegment>.Create;
+  FSegments    := TList<TDtSegment>.Create;
   FKind        := dtkDate;
   FFormat      := '';
   FMinDate     := 0;
@@ -369,17 +369,17 @@ begin
   FCalPopup    := nil;
 
   { 스핀 버튼 연속 눌림 — 스크롤바 화살표·SCSpinEdit 과 같은 리피터를 재사용한다. }
-  FRepeater    := TSCScrollRepeater.Create(Self);
+  FRepeater    := TScrollRepeater.Create(Self);
   FRepeater.OnRepeat := DoSpinRepeat;
   TabStop      := True;
   Width        := 160;
-  Height       := SCControlHeight(csMedium, ScPPI);   // TSCCustomEdit 기본 높이와 동일하게(다른 에디터와 높이 일치)
+  Height       := SCControlHeight(csMedium, ScPPI);   // TCustomEdit 기본 높이와 동일하게(다른 에디터와 높이 일치)
   FDateTime    := System.SysUtils.Now;
   RebuildSegments;
   FFocusedSeg := FirstEditableSeg;
 end;
 
-destructor TSCDateTimePicker.Destroy;
+destructor TDateTimePicker.Destroy;
 begin
   { 타이머가 도는 중에 컨트롤이 사라지면 콜백이 죽은 객체를 건드린다 — 가장 먼저 멈춘다. }
   FreeAndNil(FRepeater);
@@ -402,7 +402,7 @@ end;
 
 // ── 내부 헬퍼 ──────────────────────────────────────────────────────────────
 
-function TSCDateTimePicker.DefaultFormat: string;
+function TDateTimePicker.DefaultFormat: string;
 begin
   case FKind of
     dtkDate:
@@ -424,7 +424,7 @@ begin
   end;
 end;
 
-function TSCDateTimePicker.EffectiveFormat: string;
+function TDateTimePicker.EffectiveFormat: string;
 begin
   if FFormat <> '' then
   begin
@@ -436,7 +436,7 @@ begin
   end;
 end;
 
-procedure TSCDateTimePicker.RebuildSegments;
+procedure TDateTimePicker.RebuildSegments;
 var
   LY:  Word;
   LMo: Word;
@@ -463,7 +463,7 @@ begin
       Inc(LRun);
     end;
 
-    var LSeg: TSCDtSegment;
+    var LSeg: TDtSegment;
     LSeg.Width := LRun;
     LSeg.Min   := 0;
     LSeg.Max   := 0;
@@ -535,12 +535,12 @@ begin
   end;
 end;
 
-procedure TSCDateTimePicker.Clear;
+procedure TDateTimePicker.Clear;
 begin
   ClearValue(False);
 end;
 
-procedure TSCDateTimePicker.ClearValue(AUser: Boolean);
+procedure TDateTimePicker.ClearValue(AUser: Boolean);
 begin
   if FIsEmpty then
   begin
@@ -563,7 +563,7 @@ begin
   end;
 end;
 
-function TSCDateTimePicker.FirstEditableSeg: Integer;
+function TDateTimePicker.FirstEditableSeg: Integer;
 begin
   Result := -1;
   for var I := 0 to FSegments.Count - 1 do
@@ -576,7 +576,7 @@ begin
   end;
 end;
 
-function TSCDateTimePicker.LastEditableSeg: Integer;
+function TDateTimePicker.LastEditableSeg: Integer;
 begin
   Result := -1;
   for var I := FSegments.Count - 1 downto 0 do
@@ -589,7 +589,7 @@ begin
   end;
 end;
 
-function TSCDateTimePicker.NextEditableSeg(AFromIdx: Integer): Integer;
+function TDateTimePicker.NextEditableSeg(AFromIdx: Integer): Integer;
 begin
   // 다음 편집 가능 세그먼트. 없으면 현재 인덱스 유지
   Result := AFromIdx;
@@ -603,7 +603,7 @@ begin
   end;
 end;
 
-function TSCDateTimePicker.PrevEditableSeg(AFromIdx: Integer): Integer;
+function TDateTimePicker.PrevEditableSeg(AFromIdx: Integer): Integer;
 begin
   // 이전 편집 가능 세그먼트. 없으면 현재 인덱스 유지
   Result := AFromIdx;
@@ -617,9 +617,9 @@ begin
   end;
 end;
 
-function TSCDateTimePicker.ButtonWidth: Integer;
+function TDateTimePicker.ButtonWidth: Integer;
 begin
-  { TSCSpinEdit.SpinButtonWidth 와 <b>같은 산식</b>을 쓴다 — 두 컨트롤을 폼에 나란히 놓았을 때
+  { TSpinEdit.SpinButtonWidth 와 <b>같은 산식</b>을 쓴다 — 두 컨트롤을 폼에 나란히 놓았을 때
     인라인 버튼 폭이 어긋나지 않아야 한다. 고정 폭(20px)이면 흔한 높이 26 에서 SpinEdit(16)
     보다 4px 넓어 보인다. 하한·상한의 근거는 SCBase 의 상수 주석 참조. }
   Result := EnsureRange(Height div 2,
@@ -627,7 +627,7 @@ begin
     MulDiv(SC_SPIN_BUTTON_MAX_W, CurrentPPI, 96));
 end;
 
-function TSCDateTimePicker.FrameInset: Integer;
+function TDateTimePicker.FrameInset: Integer;
 begin
   if not FShowBorder then
   begin
@@ -637,12 +637,12 @@ begin
   end;
 
   { 구분선이 외곽 테두리 선을 가로지르지 않도록 들여 놓을 두께.
-    TSCCustomEdit.FrameInset 과 같은 규칙 — 스타일이 지정한 테두리 두께를 따르므로
+    TCustomEdit.FrameInset 과 같은 규칙 — 스타일이 지정한 테두리 두께를 따르므로
     두꺼운 테두리 스타일이나 고DPI 에서도 침범하지 않는다. }
   Result := Ceil(SCPickFloat(ResolvedStyle(ssNormal).BorderWidth, 1.0));
 end;
 
-function TSCDateTimePicker.ButtonsRect: TRect;
+function TDateTimePicker.ButtonsRect: TRect;
 begin
   // 스핀(옵션) + 드롭다운(날짜 종류만) 버튼 수를 합산
   var LCount := 0;
@@ -659,7 +659,7 @@ begin
   Result := Rect(Width - LCount * ButtonWidth, 0, Width, Height);
 end;
 
-function TSCDateTimePicker.ButtonsHitRect: TRect;
+function TDateTimePicker.ButtonsHitRect: TRect;
 begin
   { 그리기 영역은 그대로 두고 판정만 왼쪽으로 넓힌다. 버튼은 오른쪽 정렬이므로
     왼쪽 변만 밀면 된다. 주의: 두 요구를 동시에 만족시킨다.
@@ -710,7 +710,7 @@ begin
   end;
 end;
 
-function TSCDateTimePicker.FieldRect: TRect;
+function TDateTimePicker.FieldRect: TRect;
 var
   LPadX: Integer;
 begin
@@ -719,7 +719,7 @@ begin
   Result := Rect(LPadX, 0, ButtonsRect.Left - LPadX, Height);
 end;
 
-function TSCDateTimePicker.SegmentRect(AIdx: Integer): TRect;
+function TDateTimePicker.SegmentRect(AIdx: Integer): TRect;
 var
   LFR: TRect;
   LX:  Integer;
@@ -743,7 +743,7 @@ begin
   Result := Rect(LX, LFR.Top, LX + LW, LFR.Bottom);
 end;
 
-function TSCDateTimePicker.ClampDateTime(AValue: TDateTime): TDateTime;
+function TDateTimePicker.ClampDateTime(AValue: TDateTime): TDateTime;
 var
   LDate: TDate;
   LTime: TTime;
@@ -763,7 +763,7 @@ begin
   end;
 end;
 
-procedure TSCDateTimePicker.ApplyDateTime(AValue: TDateTime; AUser: Boolean);
+procedure TDateTimePicker.ApplyDateTime(AValue: TDateTime; AUser: Boolean);
 begin
   FIsEmpty := False;
   FDateTime := ClampDateTime(AValue);
@@ -781,7 +781,7 @@ begin
   end;
 end;
 
-procedure TSCDateTimePicker.ApplyDensity(ADensity: TSCDensity);
+procedure TDateTimePicker.ApplyDensity(ADensity: TDensity);
 begin
   inherited;
 
@@ -813,7 +813,7 @@ begin
   end;
 end;
 
-procedure TSCDateTimePicker.DoChange;
+procedure TDateTimePicker.DoChange;
 begin
   if Assigned(FOnChange) then
   begin
@@ -821,16 +821,16 @@ begin
   end;
 end;
 
-function TSCDateTimePicker.IsDropdownOpen: Boolean;
+function TDateTimePicker.IsDropdownOpen: Boolean;
 begin
   { FCalPopup 은 ToggleDropdown 의 모달 루프 안에서만 유효하다. }
   Result := Assigned(FCalPopup);
 end;
 
-procedure TSCDateTimePicker.DoCalendarSelect(Sender: TObject);
+procedure TDateTimePicker.DoCalendarSelect(Sender: TObject);
 begin
   // 달력에서 날짜를 선택했을 때 호출됨. 기존 시간 성분을 유지한 채 날짜만 교체
-  var LCal := Sender as TSCMonthCalendar;
+  var LCal := Sender as TMonthCalendar;
   var LNew := System.DateUtils.EncodeDateTime(
     System.DateUtils.YearOf(LCal.Date),
     System.DateUtils.MonthOf(LCal.Date),
@@ -851,7 +851,7 @@ end;
 
 // ── 세그먼트 값 읽기/쓰기 ─────────────────────────────────────────────────
 
-function TSCDateTimePicker.SegValue(AIdx: Integer): Word;
+function TDateTimePicker.SegValue(AIdx: Integer): Word;
 var
   LY:  Word;
   LMo: Word;
@@ -900,7 +900,7 @@ begin
   end;
 end;
 
-procedure TSCDateTimePicker.SetSegValue(AIdx: Integer; AValue: Word);
+procedure TDateTimePicker.SetSegValue(AIdx: Integer; AValue: Word);
 var
   LY:  Word;
   LMo: Word;
@@ -956,7 +956,7 @@ end;
 
 // ── 증감 ─────────────────────────────────────────────────────────────────
 
-procedure TSCDateTimePicker.StepSegment(ADelta: Integer);
+procedure TDateTimePicker.StepSegment(ADelta: Integer);
 begin
   if FReadOnly then
   begin
@@ -997,7 +997,7 @@ begin
   SetSegValue(FFocusedSeg, Word(LV));
 end;
 
-procedure TSCDateTimePicker.ToggleDropdown;
+procedure TDateTimePicker.ToggleDropdown;
 begin
   // dtkTime 은 달력 없음
   if FKind = dtkTime then
@@ -1014,7 +1014,7 @@ begin
     Exit;
   end;
 
-  var LCal := TSCMonthCalendar.Create(nil);
+  var LCal := TMonthCalendar.Create(nil);
   try
     LCal.Width    := MulDiv(240, CurrentPPI, 96);
     { 그리드 220 + 하단 "오늘" 스트립. 스트립 높이를 빼먹으면 마지막 주가 눌린다. }
@@ -1026,7 +1026,7 @@ begin
 
     // 팝업 생성 — CreatePopup이 Parent/Align 을 설정해 LCal 을 호스팅함.
     // 지역 참조도 함께 보유 — 모달 루프 도중 Self 가 파괴돼도 팝업(Owner=nil)을 해제할 수 있도록.
-    var LPopup := TSCPopupControl.CreatePopup(LCal);
+    var LPopup := TPopupControl.CreatePopup(LCal);
     FCalPopup := LPopup;
 
     { ShowAt 은 자체 메시지 루프를 돈다. 그 도중 호스트 폼이 닫히면 본체(Self)가 파괴될 수
@@ -1059,7 +1059,7 @@ end;
 
 // ── 숫자 직접 입력 ────────────────────────────────────────────────────────
 
-procedure TSCDateTimePicker.TypeDigit(ACh: Char);
+procedure TDateTimePicker.TypeDigit(ACh: Char);
 begin
   if FFocusedSeg < 0 then
   begin
@@ -1103,40 +1103,40 @@ end;
 
 // ── Getter / Setter ────────────────────────────────────────────────────────
 
-function TSCDateTimePicker.GetDate: TDate;
+function TDateTimePicker.GetDate: TDate;
 begin
   Result := System.DateUtils.DateOf(FDateTime);
 end;
 
-function TSCDateTimePicker.GetTime: TTime;
+function TDateTimePicker.GetTime: TTime;
 begin
   Result := System.DateUtils.TimeOf(FDateTime);
 end;
 
-procedure TSCDateTimePicker.SetDate(AValue: TDate);
+procedure TDateTimePicker.SetDate(AValue: TDate);
 begin
   FDateTimeAssigned := True;
   ApplyDateTime(System.DateUtils.DateOf(AValue) + System.DateUtils.TimeOf(FDateTime), False);
 end;
 
-procedure TSCDateTimePicker.SetTime(AValue: TTime);
+procedure TDateTimePicker.SetTime(AValue: TTime);
 begin
   FDateTimeAssigned := True;
   ApplyDateTime(System.DateUtils.DateOf(FDateTime) + System.DateUtils.TimeOf(AValue), False);
 end;
 
-procedure TSCDateTimePicker.SetDateTime(AValue: TDateTime);
+procedure TDateTimePicker.SetDateTime(AValue: TDateTime);
 begin
   FDateTimeAssigned := True;
   ApplyDateTime(AValue, False);
 end;
 
-function TSCDateTimePicker.IsDateTimeStored: Boolean;
+function TDateTimePicker.IsDateTimeStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, not FDateTimeAssigned);
 end;
 
-procedure TSCDateTimePicker.SetKind(AValue: TSCDtKind);
+procedure TDateTimePicker.SetKind(AValue: TDtKind);
 begin
   if FKind <> AValue then
   begin
@@ -1147,7 +1147,7 @@ begin
   end;
 end;
 
-procedure TSCDateTimePicker.SetFormat(const AValue: string);
+procedure TDateTimePicker.SetFormat(const AValue: string);
 begin
   if FFormat <> AValue then
   begin
@@ -1160,7 +1160,7 @@ end;
 
 // ── 포커스 + 윈도우 스타일 ──────────────────────────────────────────────────
 
-procedure TSCDateTimePicker.CreateParams(var AParams: TCreateParams);
+procedure TDateTimePicker.CreateParams(var AParams: TCreateParams);
 begin
   inherited;
 
@@ -1168,7 +1168,7 @@ begin
   AParams.Style := AParams.Style or WS_TABSTOP;
 end;
 
-function TSCDateTimePicker.WantKeyDlgCode: Word;
+function TDateTimePicker.WantKeyDlgCode: Word;
 begin
   // 화살표 키와 문자 키를 이 컨트롤이 직접 받음 — 폼 포커스 네비게이션에 뺏기지 않도록
   Result := DLGC_WANTARROWS or DLGC_WANTCHARS;
@@ -1181,7 +1181,7 @@ begin
   end;
 end;
 
-procedure TSCDateTimePicker.DoEnter;
+procedure TDateTimePicker.DoEnter;
 begin
   inherited;
 
@@ -1207,7 +1207,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCDateTimePicker.DoExit;
+procedure TDateTimePicker.DoExit;
 begin
   inherited;
 
@@ -1218,7 +1218,7 @@ end;
 
 // ── 키보드 처리 ────────────────────────────────────────────────────────────
 
-procedure TSCDateTimePicker.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TDateTimePicker.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
 
@@ -1351,7 +1351,7 @@ begin
   end;
 end;
 
-procedure TSCDateTimePicker.KeyPress(var Key: Char);
+procedure TDateTimePicker.KeyPress(var Key: Char);
 begin
   inherited;
 
@@ -1369,7 +1369,7 @@ end;
 
 // ── 마우스 처리 ────────────────────────────────────────────────────────────
 
-function TSCDateTimePicker.ButtonPartAt(AX, AY: Integer): Integer;
+function TDateTimePicker.ButtonPartAt(AX, AY: Integer): Integer;
 begin
   Result := 0;
 
@@ -1419,7 +1419,7 @@ begin
   end;
 end;
 
-procedure TSCDateTimePicker.SetHotPart(AValue: Integer);
+procedure TDateTimePicker.SetHotPart(AValue: Integer);
 begin
   if FHotPart = AValue then
   begin
@@ -1430,14 +1430,14 @@ begin
   Invalidate;
 end;
 
-procedure TSCDateTimePicker.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TDateTimePicker.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
   SetHotPart(ButtonPartAt(AX, AY));
 end;
 
-procedure TSCDateTimePicker.CMMouseEnter(var AMessage: TMessage);
+procedure TDateTimePicker.CMMouseEnter(var AMessage: TMessage);
 begin
   inherited;
 
@@ -1448,7 +1448,7 @@ begin
   end;
 end;
 
-procedure TSCDateTimePicker.CMMouseLeave(var AMessage: TMessage);
+procedure TDateTimePicker.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
 
@@ -1461,7 +1461,7 @@ begin
   end;
 end;
 
-procedure TSCDateTimePicker.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDateTimePicker.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   { 버튼에서 손을 떼면 반복 종료. 커서가 버튼 밖에서 떼져도 반드시 멈춰야 하므로 좌표는 보지 않는다. }
   FRepeater.Stop;
@@ -1475,7 +1475,7 @@ begin
   inherited;
 end;
 
-procedure TSCDateTimePicker.DoSpinRepeat(ASender: TObject);
+procedure TDateTimePicker.DoSpinRepeat(ASender: TObject);
 begin
   { 읽기 전용으로 바뀌었거나 세그먼트 포커스를 잃었으면 반복을 멈춘다. }
   if FReadOnly then
@@ -1487,7 +1487,7 @@ begin
   StepSegment(FRepeatDir);
 end;
 
-procedure TSCDateTimePicker.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDateTimePicker.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1509,7 +1509,7 @@ begin
   if LPart in [1, 2] then
   begin
     { 상반부 = +1(↑), 하반부 = -1(↓). 누른 즉시 1회 반영하고 누르고 있는 동안 반복한다.
-      주의: 스크롤바 화살표·SCSpinEdit 과 같은 TSCScrollRepeater 를 재사용해 조작감을 맞춘다. }
+      주의: 스크롤바 화살표·SCSpinEdit 과 같은 TScrollRepeater 를 재사용해 조작감을 맞춘다. }
     FTypeBuf := '';
     if LPart = 1 then
     begin
@@ -1570,19 +1570,19 @@ end;
 
 // ── 레이아웃 + 렌더 ────────────────────────────────────────────────────────
 
-procedure TSCDateTimePicker.Resize;
+procedure TDateTimePicker.Resize;
 begin
   inherited;
   Invalidate;
 end;
 
-procedure TSCDateTimePicker.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TDateTimePicker.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
   Invalidate;
 end;
 
-procedure TSCDateTimePicker.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TDateTimePicker.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LRadius:      Integer;
   LBW:          Integer;
@@ -1597,7 +1597,7 @@ var
   { 버튼 칸 하나의 호버·눌림 배경 — 부분(part) 스타일 'button'. 칠할 색이 없으면 아무것도
     하지 않는다. }
   procedure PaintButtonBg(APart: Integer; const ARect: TRect; ARadius: Integer;
-    ACorners: TSCCornerFlags);
+    ACorners: TCornerFlags);
   begin
     var LPartState := ssNormal;
     if FPressedPart = APart then
@@ -1736,7 +1736,7 @@ begin
   { 4. 버튼 영역 구분선 + 스핀 화살표 + 드롭다운 화살표 — 부분(part) 스타일 'button'.
 
     화살표 규격(삼각형 밑변 8 / 높이 4, 96DPI)·중심 산정은 모두
-    TSCSpinEdit.PaintOverlay 와 같다 — 두 컨트롤을 나란히 놓았을 때 달라 보이면 안 된다. }
+    TSpinEdit.PaintOverlay 와 같다 — 두 컨트롤을 나란히 놓았을 때 달라 보이면 안 된다. }
   LInset    := FrameInset;
   LSpinLeft := LBR.Left;
   LMidY     := Height div 2;
@@ -1757,13 +1757,13 @@ begin
   end;
 
   { 호버/눌림 배경 — 글리프보다 먼저 깔아 화살표가 위에 얹히게 한다.
-    주의: TSCSpinEdit·TSCButtonEdit 과 같은 캔버스 메서드(FillRoundRectCorners)를 쓴다. }
+    주의: TSpinEdit·TButtonEdit 과 같은 캔버스 메서드(FillRoundRectCorners)를 쓴다. }
   var LRad := SCControlRadius(LStyle.Radius, CurrentPPI);
   if FShowSpinButtons then
   begin
     var LSpinBgRight := LSpinLeft + LBW;
-    var LTopCorner: TSCCornerFlags := [];
-    var LBotCorner: TSCCornerFlags := [];
+    var LTopCorner: TCornerFlags := [];
+    var LBotCorner: TCornerFlags := [];
     if FKind = dtkTime then
     begin
       { 스핀이 마지막 버튼이면 컨트롤 오른쪽 모서리에 접한다 }
@@ -1794,7 +1794,7 @@ begin
 
     D2D.DrawVLine(LSpinLeft, LInset, Height - LInset, LButtonBorderColor);
 
-    { 주의: 버튼 내부는 TSCSpinEdit 과 <b>같은 함수</b>를 거친다 — 손으로 삼각형을 찍으면
+    { 주의: 버튼 내부는 TSpinEdit 과 <b>같은 함수</b>를 거친다 — 손으로 삼각형을 찍으면
       한쪽만 손댔을 때 바로 어긋난다(실제로 그랬다). }
     D2D.DrawSpinButtons(Rect(LSpinLeft, LInset, LSpinRight, Height - LInset),
       LButtonGlyphColor, LButtonBorderColor, CurrentPPI);
@@ -1819,7 +1819,7 @@ begin
   end;
 end;
 
-procedure TSCDateTimePicker.SetErrorText(const AValue: string);
+procedure TDateTimePicker.SetErrorText(const AValue: string);
 begin
   if FErrorText = AValue then
   begin
@@ -1831,12 +1831,12 @@ begin
   Invalidate;
 end;
 
-function TSCDateTimePicker.GetErrorText: string;
+function TDateTimePicker.GetErrorText: string;
 begin
   Result := FErrorText;
 end;
 
-function TSCDateTimePicker.ValidateInput(out AError: string): Boolean;
+function TDateTimePicker.ValidateInput(out AError: string): Boolean;
 begin
   AError := '';
 
@@ -1850,9 +1850,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDateTimePicker UIA'}
+{$REGION 'TDateTimePicker UIA'}
 
-function TSCDateTimePicker.UIARole: TSCUIARole;
+function TDateTimePicker.UIARole: TSCUIARole;
 begin
   // 날짜 종류는 캘린더 드롭다운이 있어 콤보박스로, 시간 전용은 에디트로 노출.
   if FKind <> dtkTime then
@@ -1865,7 +1865,7 @@ begin
   end;
 end;
 
-function TSCDateTimePicker.UIAName: string;
+function TDateTimePicker.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -1874,7 +1874,7 @@ begin
   end;
 end;
 
-function TSCDateTimePicker.UIAValue: string;
+function TDateTimePicker.UIAValue: string;
 begin
   if FIsEmpty then
   begin
@@ -1885,7 +1885,7 @@ begin
   Result := System.SysUtils.FormatDateTime(EffectiveFormat, FDateTime);
 end;
 
-function TSCDateTimePicker.UIAPatterns: TSCUIAPatterns;
+function TDateTimePicker.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upValue];
   // 날짜 종류에만 캘린더 드롭다운 → ExpandCollapse 패턴 추가.
@@ -1895,32 +1895,32 @@ begin
   end;
 end;
 
-function TSCDateTimePicker.UIAEnabled: Boolean;
+function TDateTimePicker.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCDateTimePicker.UIAInvoke;
+procedure TDateTimePicker.UIAInvoke;
 begin
   // 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TSCDateTimePicker.UIAToggleState: TSCUIAToggle;
+function TDateTimePicker.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCDateTimePicker.UIAToggle;
+procedure TDateTimePicker.UIAToggle;
 begin
   // Toggle 패턴 미지원(no-op).
 end;
 
-function TSCDateTimePicker.UIAReadOnly: Boolean;
+function TDateTimePicker.UIAReadOnly: Boolean;
 begin
   Result := FReadOnly;
 end;
 
-procedure TSCDateTimePicker.UIASetValue(const AValue: string);
+procedure TDateTimePicker.UIASetValue(const AValue: string);
 begin
   // 읽기 전용이면 변경 불가.
   if FReadOnly then
@@ -1975,11 +1975,11 @@ begin
   end;
 end;
 
-function TSCDateTimePicker.UIAElements: TSCUIAElements;
+function TDateTimePicker.UIAElements: TSCUIAElements;
 const
   { 세그먼트 종류별 이름 — 화면에는 숫자만 보이므로 "무엇의 숫자인지"를 이름으로 준다.
     리터럴(구분자)은 요소로 내지 않는다. }
-  CSegNames: array[TSCDtSegmentKind] of PResStringRec =
+  CSegNames: array[TDtSegmentKind] of PResStringRec =
     (@SDateTimePickerSegYear, @SDateTimePickerSegMonth, @SDateTimePickerSegDay,
      @SDateTimePickerSegHour, @SDateTimePickerSegMinute, @SDateTimePickerSegSecond, nil);
 begin
@@ -2025,12 +2025,12 @@ begin
   end;
 end;
 
-procedure TSCDateTimePicker.UIAElementInvoke(const AId: Integer);
+procedure TDateTimePicker.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 항목 없음(no-op).
 end;
 
-procedure TSCDateTimePicker.UIAElementSelect(const AId: Integer);
+procedure TDateTimePicker.UIAElementSelect(const AId: Integer);
 begin
   { 주의: 세그먼트 클릭(MouseDown)과 같은 경로 — 포커스 칸을 옮기고 타이핑 버퍼를 비운다.
     버퍼를 안 비우면 이전 칸에서 치던 숫자가 새 칸에 이어 붙는다. }
@@ -2057,45 +2057,45 @@ begin
   end;
 end;
 
-procedure TSCDateTimePicker.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TDateTimePicker.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 내부 항목 없음(no-op).
 end;
 
-function TSCDateTimePicker.UIASelected: Boolean;
+function TDateTimePicker.UIASelected: Boolean;
 begin
   // 선택 항목형 컨트롤 아님.
   Result := False;
 end;
 
-procedure TSCDateTimePicker.UIASelectSelf;
+procedure TDateTimePicker.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCDateTimePicker.UIAElementToggle(const AId: Integer);
+procedure TDateTimePicker.UIAElementToggle(const AId: Integer);
 begin
   // 내부 항목 없음(no-op).
 end;
 
-function TSCDateTimePicker.UIARange: TSCUIARange;
+function TDateTimePicker.UIARange: TSCUIARange;
 begin
   // RangeValue 패턴 미지원 — 기본값 반환.
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCDateTimePicker.UIARangeSetValue(const AValue: Double);
+procedure TDateTimePicker.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원(no-op).
 end;
 
-function TSCDateTimePicker.UIAExpanded: Boolean;
+function TDateTimePicker.UIAExpanded: Boolean;
 begin
   // 캘린더 팝업은 모달 루프 중에만 FCalPopup 이 유효 → 그 여부가 확장 상태.
   Result := Assigned(FCalPopup);
 end;
 
-procedure TSCDateTimePicker.UIAExpandSelf(const AExpand: Boolean);
+procedure TDateTimePicker.UIAExpandSelf(const AExpand: Boolean);
 begin
   // 시간 전용은 드롭다운 없음.
   if FKind = dtkTime then
@@ -2114,7 +2114,7 @@ begin
   PostMessage(Handle, CM_SCUIA_EXPAND, WPARAM(Ord(AExpand)), 0);
 end;
 
-procedure TSCDateTimePicker.CMSCUIAExpand(var AMessage: TMessage);
+procedure TDateTimePicker.CMSCUIAExpand(var AMessage: TMessage);
 begin
   // UIAExpandSelf 가 PostMessage 로 위임한 지연 오픈/클로즈 처리(메인 스레드에서 실행).
   // ToggleDropdown 의 모달 루프는 메인 스레드 소유이므로 UIA 스레드와 무관하다.

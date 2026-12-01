@@ -78,7 +78,7 @@ type
   /// <summary>
   ///   패키지의 열린 인스턴스 수 — <b>모든 호스트(떠 있는 창 포함)</b>의 화면과, 그 패키지 코드를 쥔 점유를 센다.
   /// </summary>
-  /// <remarks>워크스페이스가 구현한다. 그 전에는 <c>SCUpdate.Packages.Forms</c> 의 <c>TSCFormManager</c> 판을 쓴다.</remarks>
+  /// <remarks>워크스페이스가 구현한다. 그 전에는 <c>SCUpdate.Packages.Forms</c> 의 <c>TFormManager</c> 판을 쓴다.</remarks>
   ISCPackageInstanceCounter = interface
     ['{4C8D61A7-0E52-4B0B-9C1D-7A3F2E9B6D11}']
     /// <summary>그 패키지의 열린 인스턴스 수.</summary>
@@ -356,7 +356,7 @@ type
     /// <summary>깔린 새 판을 다음 시작에 바꾸도록 미룬다([나중에]).</summary>
     procedure DeferToRestart(const APackageId: string);
     /// <summary>
-    ///   설치된 판의 BPL 경로 — 네트워크를 쓰지 않는다. <c>TSCFormManager.OnResolvePath</c> 에 꽂는다. 없으면 빈 문자열.
+    ///   설치된 판의 BPL 경로 — 네트워크를 쓰지 않는다. <c>TFormManager.OnResolvePath</c> 에 꽂는다. 없으면 빈 문자열.
     /// </summary>
     function  ResolveInstalled(const APackageId: string): string;
     /// <summary>서버에 매니페스트를 지금 묻는다(최소 간격 무시). 서버에 닿았으면 True.</summary>

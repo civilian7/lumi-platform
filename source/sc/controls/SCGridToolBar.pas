@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   TSCGridToolBar — TSCToolBar 를 상속한, TSCGrid 조작 전용 툴바.
+///   TGridToolBar — TToolBar 를 상속한, TSCGrid 조작 전용 툴바.
 ///   <c>Grid</c> 에 그리드를 지정하면 찾기·필터·복사·내보내기·인쇄·그룹 조작이 그 그리드를
 ///   대상으로 동작합니다. 버튼의 활성/체크 상태는 그리드 상태를 따라 자동으로 갱신됩니다.
 /// </summary>
@@ -24,7 +24,7 @@ uses
 
 type
   /// <summary>툴바 버튼(아이콘) 크기. small/medium/large = 16/24/32px(96DPI).</summary>
-  TSCGridButtonSize = (
+  TGridButtonSize = (
     gbsSmall,
     gbsMedium,
     gbsLarge
@@ -32,21 +32,21 @@ type
 
   /// <summary>TSCGrid 조작 툴바. Grid 를 지정하고 VisibleButtons 로 표시할 버튼을 고릅니다.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCGridToolBar = class(TSCToolBar, ISCCommandScope)
+  TGridToolBar = class(TToolBar, ISCCommandScope)
   private
-    FButtonSize: TSCGridButtonSize;
-    FCommandSet: TSCGridCommandSet;
-    FGrid: TSCCustomGrid;
-    FManager: TSCCommandManager;
-    FOwnedItems: TList<TSCToolItem>;
-    FVisibleButtons: TSCGridCommandKinds;
+    FButtonSize: TGridButtonSize;
+    FCommandSet: TGridCommandSet;
+    FGrid: TCustomGrid;
+    FManager: TCommandManager;
+    FOwnedItems: TList<TToolItem>;
+    FVisibleButtons: TGridCommandKinds;
 
     FLangObserver: Integer;
 
-    FOnAfterAddRow: TSCGridRowAddedEvent;
+    FOnAfterAddRow: TGridRowAddedEvent;
     FOnRefresh: TNotifyEvent;
     procedure ClearOwnedItems;
-    function  GetCommand(AKind: TSCGridCommandKind): TSCCommand;
+    function  GetCommand(AKind: TGridCommandKind): TSCCommand;
     /// <summary>드롭다운 하위 항목이 실행할 본문을 만든다.</summary>
     /// <remarks>
     ///   주의: 루프 안에서 선언한 변수를 클로저가 캡처하면 반복마다 <b>같은 슬롯</b>을 보아 마지막
@@ -57,11 +57,11 @@ type
     function  MakeCommandProc(ACommand: TSCCommand): TProc;
     procedure RebuildButtons;
     procedure RebuildCommands;
-    procedure SetButtonSize(AValue: TSCGridButtonSize);
-    procedure SetGrid(AValue: TSCCustomGrid);
-    procedure SetOnAfterAddRow(AValue: TSCGridRowAddedEvent);
+    procedure SetButtonSize(AValue: TGridButtonSize);
+    procedure SetGrid(AValue: TCustomGrid);
+    procedure SetOnAfterAddRow(AValue: TGridRowAddedEvent);
     procedure SetOnRefresh(AValue: TNotifyEvent);
-    procedure SetVisibleButtons(AValue: TSCGridCommandKinds);
+    procedure SetVisibleButtons(AValue: TGridCommandKinds);
   protected
     /// <summary>대상 그리드가 해제되면 참조를 정리합니다.</summary>
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
@@ -80,7 +80,7 @@ type
     ///   주의: 여기서 얻은 참조는 <see cref="Grid"/> 를 바꾸거나 nil 로 되돌리는 순간 <b>해제된다</b>
     ///   (명령 매니저가 소유한다). 메뉴 항목 등에 오래 보관하지 말고, 필요할 때마다 다시 얻어라.
     /// </remarks>
-    property Commands[AKind: TSCGridCommandKind]: TSCCommand read GetCommand;
+    property Commands[AKind: TGridCommandKind]: TSCCommand read GetCommand;
 
     /// <summary>
     ///   이 툴바가 보유한 명령 매니저를 알립니다(<c>ISCCommandScope</c>).
@@ -91,24 +91,24 @@ type
     ///   전역에도 없어 버튼이 빈 칸이 되고 클릭이 조용히 무시된다.
     /// </remarks>
     /// <returns>이 툴바 전용 명령 매니저.</returns>
-    function  CommandScope: TSCCommandManager;
+    function  CommandScope: TCommandManager;
   published
     /// <summary>이 툴바가 조작할 대상 그리드.</summary>
-    property Grid: TSCCustomGrid read FGrid write SetGrid;
+    property Grid: TCustomGrid read FGrid write SetGrid;
     /// <summary>표시할 버튼 집합. 기본은 자주 쓰는 것만입니다.</summary>
     /// <remarks>
     ///   행 편집 툴바로 쓰려면 <c>GRID_ROW_EDIT_COMMANDS</c>(행 추가·삭제·이동)를 넣습니다.
-    ///   버튼은 집합에 넣은 순서가 아니라 <c>TSCGridCommandKind</c> 순서로 놓입니다.
+    ///   버튼은 집합에 넣은 순서가 아니라 <c>TGridCommandKind</c> 순서로 놓입니다.
     /// </remarks>
-    property VisibleButtons: TSCGridCommandKinds read FVisibleButtons write SetVisibleButtons
+    property VisibleButtons: TGridCommandKinds read FVisibleButtons write SetVisibleButtons
       default [gcFind, gcFilterRow, gcClearFilter, gcCopy,
                gcExportCsv, gcPrint, gcExpandAll, gcCollapseAll, gcClearGroup];
     /// <summary>버튼(아이콘) 크기. 16/24/32px. 기본: gbsSmall(16).</summary>
     /// <remarks>
-    ///   주의: 기본이 16 인 이유는 <see cref="TSCToolBar"/> 의 기본 <c>IconSize</c> 가 16 이기
+    ///   주의: 기본이 16 인 이유는 <see cref="TToolBar"/> 의 기본 <c>IconSize</c> 가 16 이기
     ///   때문이다 — 한 화면에 다른 툴바와 나란히 놓였을 때 혼자 커 보이지 않아야 한다.
     /// </remarks>
-    property ButtonSize: TSCGridButtonSize read FButtonSize write SetButtonSize default gbsSmall;
+    property ButtonSize: TGridButtonSize read FButtonSize write SetButtonSize default gbsSmall;
     /// <summary>
     ///   행 추가 버튼이 행을 만든 직후 발생합니다. 넘어오는 행은 <b>데이터</b> 인덱스입니다.
     /// </summary>
@@ -116,7 +116,7 @@ type
     ///   기본값을 채우거나 커서를 새 행으로 옮길 때 씁니다. 버튼은 커서를 스스로 옮기지 않습니다 —
     ///   정렬·필터 중에는 데이터 행과 화면 행이 달라서입니다.
     /// </remarks>
-    property OnAfterAddRow: TSCGridRowAddedEvent read FOnAfterAddRow write SetOnAfterAddRow;
+    property OnAfterAddRow: TGridRowAddedEvent read FOnAfterAddRow write SetOnAfterAddRow;
     /// <summary>
     ///   데이터를 다시 읽어야 할 때 발생합니다. 연결하지 않으면 새로고침 버튼이 나타나지 않습니다.
     /// </summary>
@@ -140,23 +140,23 @@ const
   { 행 이동 넷은 한 묶음이다 — 그중 처음 보이는 것 앞에 구분선 하나. }
   MOVE_KINDS = [gcMoveRowUp, gcMoveRowDown, gcMoveRowFirst, gcMoveRowLast];
 
-{$REGION 'TSCGridToolBar'}
+{$REGION 'TGridToolBar'}
 
-constructor TSCGridToolBar.Create(AOwner: TComponent);
+constructor TGridToolBar.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
-  FOwnedItems := TList<TSCToolItem>.Create;
+  FOwnedItems := TList<TToolItem>.Create;
   FVisibleButtons := [gcFind, gcFilterRow, gcClearFilter, gcCopy,
     gcExportCsv, gcPrint, gcExpandAll, gcCollapseAll, gcClearGroup];
-  { 주의: TSCToolBar 의 기본 IconSize 와 같은 16 으로 둔다 — 24 로 두면 같은 화면의 다른 툴바보다
+  { 주의: TToolBar 의 기본 IconSize 와 같은 16 으로 둔다 — 24 로 두면 같은 화면의 다른 툴바보다
     1.5배로 보여 줄이 맞지 않는다. 크게 쓰려면 앱이 ButtonSize 를 올린다. }
   FButtonSize := gbsSmall;
   IconSize := 16;
 
   { 주의: 매니저는 자기 것을 든다 — 툴바마다 대상 그리드가 달라 같은 이름의 명령이 여럿 생긴다.
     생성자에서 스스로 Idle 훅에 등록되므로 상태 갱신은 매니저가 알아서 돌린다. }
-  FManager := TSCCommandManager.Create(Self);
+  FManager := TCommandManager.Create(Self);
 
   { 주의: 캡션은 명령 등록 시점에 한 번 정해지고 버튼은 그것을 복사해 간다 — 언어를 바꿔도
     스스로 바뀌지 않는다. 그리드 본체는 그릴 때마다 SLang 을 읽어 즉시 따라오는데
@@ -173,7 +173,7 @@ begin
     end);
 end;
 
-destructor TSCGridToolBar.Destroy;
+destructor TGridToolBar.Destroy;
 begin
   { 주의: 옵저버부터 끊는다 — 콜백이 이 인스턴스를 캡처하고 있어 남겨 두면 해제된 툴바를
     다시 그리려 든다. }
@@ -186,7 +186,7 @@ begin
   inherited;
 end;
 
-procedure TSCGridToolBar.ClearOwnedItems;
+procedure TGridToolBar.ClearOwnedItems;
 begin
   { 주의: Items.Clear 를 쓰면 앱이 AddButton 으로 얹은 버튼까지 날아간다 —
     우리가 만든 것만 지운다. }
@@ -198,12 +198,12 @@ begin
   FOwnedItems.Clear;
 end;
 
-function TSCGridToolBar.CommandScope: TSCCommandManager;
+function TGridToolBar.CommandScope: TCommandManager;
 begin
   Result := FManager;
 end;
 
-function TSCGridToolBar.GetCommand(AKind: TSCGridCommandKind): TSCCommand;
+function TGridToolBar.GetCommand(AKind: TGridCommandKind): TSCCommand;
 begin
   Result := nil;
 
@@ -213,7 +213,7 @@ begin
   end;
 end;
 
-procedure TSCGridToolBar.Loaded;
+procedure TGridToolBar.Loaded;
 begin
   inherited;
 
@@ -221,7 +221,7 @@ begin
   RebuildButtons;
 end;
 
-function TSCGridToolBar.MakeCommandProc(ACommand: TSCCommand): TProc;
+function TGridToolBar.MakeCommandProc(ACommand: TSCCommand): TProc;
 begin
   Result :=
     procedure
@@ -230,7 +230,7 @@ begin
     end;
 end;
 
-procedure TSCGridToolBar.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TGridToolBar.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited Notification(AComponent, AOperation);
 
@@ -242,7 +242,7 @@ begin
   end;
 end;
 
-procedure TSCGridToolBar.RebuildButtons;
+procedure TGridToolBar.RebuildButtons;
 begin
   { 주의: 디자인타임에는 버튼을 만들지 않는다 — Items 가 published 라 .dfm 에 저장되고, 실행 시
     스트리밍된 것 위에 다시 만들어 두 벌이 된다. csLoading 중에도 마찬가지다. }
@@ -264,7 +264,7 @@ begin
   var LExportAdded := False;
   var LMoveAdded := False;
 
-  for var LKind := Low(TSCGridCommandKind) to High(TSCGridCommandKind) do
+  for var LKind := Low(TGridCommandKind) to High(TGridCommandKind) do
   begin
     if not (LKind in FVisibleButtons) then
     begin
@@ -293,7 +293,7 @@ begin
 
       LExportAdded := True;
 
-      var LDrop := AddDropdown(TSCGridCommandSet.ExportGroupCaption);
+      var LDrop := AddDropdown(TGridCommandSet.ExportGroupCaption);
       LDrop.IconName := 'export';
       FOwnedItems.Add(LDrop);
 
@@ -325,7 +325,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCGridToolBar.RebuildCommands;
+procedure TGridToolBar.RebuildCommands;
 begin
   FreeAndNil(FCommandSet);
 
@@ -334,14 +334,14 @@ begin
     Exit;
   end;
 
-  FCommandSet := TSCGridCommandSet.Create(FGrid, FManager);
+  FCommandSet := TGridCommandSet.Create(FGrid, FManager);
   FCommandSet.OnRefresh := FOnRefresh;
   FCommandSet.OnAfterAddRow := FOnAfterAddRow;
 end;
 
-procedure TSCGridToolBar.SetButtonSize(AValue: TSCGridButtonSize);
+procedure TGridToolBar.SetButtonSize(AValue: TGridButtonSize);
 const
-  CSizePx: array[TSCGridButtonSize] of Integer = (16, 24, 32);
+  CSizePx: array[TGridButtonSize] of Integer = (16, 24, 32);
 begin
   if FButtonSize = AValue then
   begin
@@ -349,10 +349,10 @@ begin
   end;
 
   FButtonSize := AValue;
-  IconSize := CSizePx[AValue];   { TSCToolBar 가 Height 를 자동 조정 }
+  IconSize := CSizePx[AValue];   { TToolBar 가 Height 를 자동 조정 }
 end;
 
-procedure TSCGridToolBar.SetGrid(AValue: TSCCustomGrid);
+procedure TGridToolBar.SetGrid(AValue: TCustomGrid);
 begin
   if FGrid = AValue then
   begin
@@ -375,7 +375,7 @@ begin
   RebuildButtons;
 end;
 
-procedure TSCGridToolBar.SetOnAfterAddRow(AValue: TSCGridRowAddedEvent);
+procedure TGridToolBar.SetOnAfterAddRow(AValue: TGridRowAddedEvent);
 begin
   FOnAfterAddRow := AValue;
 
@@ -385,7 +385,7 @@ begin
   end;
 end;
 
-procedure TSCGridToolBar.SetOnRefresh(AValue: TNotifyEvent);
+procedure TGridToolBar.SetOnRefresh(AValue: TNotifyEvent);
 begin
   FOnRefresh := AValue;
 
@@ -395,7 +395,7 @@ begin
   end;
 end;
 
-procedure TSCGridToolBar.SetVisibleButtons(AValue: TSCGridCommandKinds);
+procedure TGridToolBar.SetVisibleButtons(AValue: TGridCommandKinds);
 begin
   if FVisibleButtons = AValue then
   begin

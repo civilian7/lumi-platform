@@ -18,18 +18,18 @@ uses
 
 type
   /// <summary>셀 좌표 (Col, Row).</summary>
-  TSCCellCoord = record
+  TCellCoord = record
     Col: Integer;
     Row: Integer;
-    class function Create(ACol, ARow: Integer): TSCCellCoord; static;
+    class function Create(ACol, ARow: Integer): TCellCoord; static;
     /// <summary>64비트 키의 상위 32비트에서 컬럼을, 하위 32비트에서 행을 복원한다.</summary>
-    class function FromKey(AKey: Int64): TSCCellCoord; static; inline;
+    class function FromKey(AKey: Int64): TCellCoord; static; inline;
     /// <summary>상위 32비트에 컬럼을, 하위 32비트에 행을 담은 키를 만든다.</summary>
     function ToKey: Int64; inline;
   end;
 
   /// <summary>사각 셀 범위. 네 경계 모두 <b>포함</b>이다(Right/Bottom 도 선택에 든다).</summary>
-  TSCGridRange = record
+  TGridRange = record
     Left: Integer;
     Top: Integer;
     Right: Integer;
@@ -41,17 +41,17 @@ type
     /// <param name="ARight">반대쪽 컬럼.</param>
     /// <param name="ABottom">반대쪽 행.</param>
     /// <returns>정규화된 범위.</returns>
-    class function Create(ALeft, ATop, ARight, ABottom: Integer): TSCGridRange; static;
+    class function Create(ALeft, ATop, ARight, ABottom: Integer): TGridRange; static;
 
     /// <summary>셀 하나짜리 범위.</summary>
     /// <param name="ACol">컬럼.</param>
     /// <param name="ARow">행.</param>
     /// <returns>1 × 1 범위.</returns>
-    class function Cell(ACol, ARow: Integer): TSCGridRange; static;
+    class function Cell(ACol, ARow: Integer): TGridRange; static;
 
     /// <summary>아무것도 담지 않은 범위.</summary>
     /// <returns>빈 범위.</returns>
-    class function Empty: TSCGridRange; static;
+    class function Empty: TGridRange; static;
 
     /// <summary>지정한 셀이 경계를 포함한 범위 안에 있으면 True 를 반환한다.</summary>
     function Contains(ACol, ARow: Integer): Boolean; inline;
@@ -59,7 +59,7 @@ type
     /// <remarks>주의: 좌우 경계가 뒤집혀 빈 범위여도 행이 위아래 경계 안에 있으면 True 를 반환한다.</remarks>
     function IntersectsRow(ARow: Integer): Boolean; inline;
     /// <summary>두 범위가 경계를 포함해 셀을 하나라도 공유하면 True 를 반환한다. 한쪽이라도 비어 있으면 False 다.</summary>
-    function Intersects(const AOther: TSCGridRange): Boolean;
+    function Intersects(const AOther: TGridRange): Boolean;
     /// <summary>오른쪽 경계가 왼쪽보다 작거나 아래쪽 경계가 위쪽보다 작으면 True 를 반환한다.</summary>
     function IsEmpty: Boolean; inline;
     /// <summary>경계를 포함한 사각 범위의 전체 셀 수를 반환한다. 빈 범위면 0 을 반환한다.</summary>
@@ -78,13 +78,13 @@ type
   ///   좌표는 <b>뷰 인덱스</b>다 — 정렬·필터가 바뀌면 의미가 달라지므로 그리드가 선택을
   ///   비운다. 데이터 인덱스가 아니다.
   /// </remarks>
-  TSCGridSelection = class
+  TGridSelection = class
   private
-    FRanges: TList<TSCGridRange>;
-    function  GetRange(AIndex: Integer): TSCGridRange;
+    FRanges: TList<TGridRange>;
+    function  GetRange(AIndex: Integer): TGridRange;
     function  GetRangeCount: Integer;
     /// 기존 범위 전체에서 ARange 가 덮는 부분을 잘라낸다.
-    procedure SubtractFromAll(const ARange: TSCGridRange);
+    procedure SubtractFromAll(const ARange: TGridRange);
     /// 인접·포함 관계인 범위를 합쳐 개수를 낮게 유지한다.
     procedure Coalesce;
   public
@@ -96,15 +96,15 @@ type
 
     /// <summary>기존 선택을 버리고 범위 하나만 선택한다.</summary>
     /// <param name="ARange">선택할 범위. 비어 있으면 선택만 지운다.</param>
-    procedure SelectRange(const ARange: TSCGridRange);
+    procedure SelectRange(const ARange: TGridRange);
 
     /// <summary>범위를 선택에 더한다. 겹치는 부분은 중복되지 않는다.</summary>
     /// <param name="ARange">더할 범위. 비어 있으면 아무 일도 하지 않는다.</param>
-    procedure AddRange(const ARange: TSCGridRange);
+    procedure AddRange(const ARange: TGridRange);
 
     /// <summary>범위를 선택에서 뺀다. 걸치는 범위는 최대 네 조각으로 쪼갠다.</summary>
     /// <param name="ARange">뺄 범위.</param>
-    procedure RemoveRange(const ARange: TSCGridRange);
+    procedure RemoveRange(const ARange: TGridRange);
 
     /// <summary>셀 하나를 선택/해제로 뒤집는다.</summary>
     /// <param name="ACol">컬럼.</param>
@@ -123,7 +123,7 @@ type
 
     /// <summary>선택 전체를 감싸는 최소 사각형.</summary>
     /// <returns>선택이 없으면 빈 범위.</returns>
-    function Bounds: TSCGridRange;
+    function Bounds: TGridRange;
 
     /// <summary>선택된 셀을 모두 좌표 배열로 펼친다.</summary>
     /// <remarks>
@@ -131,13 +131,13 @@ type
     ///   범위 단위로 처리할 수 있으면 <c>Ranges</c> 를 직접 도는 편이 낫다.
     /// </remarks>
     /// <returns>선택된 셀 좌표. 선택이 없으면 길이 0.</returns>
-    function ToArray: TArray<TSCCellCoord>;
+    function ToArray: TArray<TCellCoord>;
 
     /// <summary>선택을 이루는 사각 범위 수.</summary>
     property RangeCount: Integer read GetRangeCount;
 
     /// <summary>선택을 이루는 사각 범위.</summary>
-    property Ranges[AIndex: Integer]: TSCGridRange read GetRange;
+    property Ranges[AIndex: Integer]: TGridRange read GetRange;
   end;
 
 implementation
@@ -147,30 +147,30 @@ uses
   System.Math;
 {$ENDREGION}
 
-{$REGION 'TSCCellCoord'}
+{$REGION 'TCellCoord'}
 
-class function TSCCellCoord.Create(ACol, ARow: Integer): TSCCellCoord;
+class function TCellCoord.Create(ACol, ARow: Integer): TCellCoord;
 begin
   Result.Col := ACol;
   Result.Row := ARow;
 end;
 
-class function TSCCellCoord.FromKey(AKey: Int64): TSCCellCoord;
+class function TCellCoord.FromKey(AKey: Int64): TCellCoord;
 begin
   Result.Col := Integer(AKey shr 32);
   Result.Row := Integer(Cardinal(AKey));
 end;
 
-function TSCCellCoord.ToKey: Int64;
+function TCellCoord.ToKey: Int64;
 begin
   Result := (Int64(Col) shl 32) or Cardinal(Row);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCGridRange'}
+{$REGION 'TGridRange'}
 
-class function TSCGridRange.Cell(ACol, ARow: Integer): TSCGridRange;
+class function TGridRange.Cell(ACol, ARow: Integer): TGridRange;
 begin
   Result.Left := ACol;
   Result.Top := ARow;
@@ -178,7 +178,7 @@ begin
   Result.Bottom := ARow;
 end;
 
-class function TSCGridRange.Create(ALeft, ATop, ARight, ABottom: Integer): TSCGridRange;
+class function TGridRange.Create(ALeft, ATop, ARight, ABottom: Integer): TGridRange;
 begin
   Result.Left := System.Math.Min(ALeft, ARight);
   Result.Right := System.Math.Max(ALeft, ARight);
@@ -186,7 +186,7 @@ begin
   Result.Bottom := System.Math.Max(ATop, ABottom);
 end;
 
-class function TSCGridRange.Empty: TSCGridRange;
+class function TGridRange.Empty: TGridRange;
 begin
   { 좌 > 우 로 두어 IsEmpty 가 참이 되게 한다. }
   Result.Left := 0;
@@ -195,7 +195,7 @@ begin
   Result.Bottom := -1;
 end;
 
-function TSCGridRange.CellCount: Integer;
+function TGridRange.CellCount: Integer;
 begin
   if IsEmpty then
   begin
@@ -205,12 +205,12 @@ begin
   Result := (Right - Left + 1) * (Bottom - Top + 1);
 end;
 
-function TSCGridRange.Contains(ACol, ARow: Integer): Boolean;
+function TGridRange.Contains(ACol, ARow: Integer): Boolean;
 begin
   Result := (ACol >= Left) and (ACol <= Right) and (ARow >= Top) and (ARow <= Bottom);
 end;
 
-function TSCGridRange.Intersects(const AOther: TSCGridRange): Boolean;
+function TGridRange.Intersects(const AOther: TGridRange): Boolean;
 begin
   if IsEmpty or AOther.IsEmpty then
   begin
@@ -221,35 +221,35 @@ begin
     (AOther.Top <= Bottom) and (AOther.Bottom >= Top);
 end;
 
-function TSCGridRange.IntersectsRow(ARow: Integer): Boolean;
+function TGridRange.IntersectsRow(ARow: Integer): Boolean;
 begin
   Result := (ARow >= Top) and (ARow <= Bottom);
 end;
 
-function TSCGridRange.IsEmpty: Boolean;
+function TGridRange.IsEmpty: Boolean;
 begin
   Result := (Right < Left) or (Bottom < Top);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCGridSelection'}
+{$REGION 'TGridSelection'}
 
-constructor TSCGridSelection.Create;
+constructor TGridSelection.Create;
 begin
   inherited Create;
 
-  FRanges := TList<TSCGridRange>.Create;
+  FRanges := TList<TGridRange>.Create;
 end;
 
-destructor TSCGridSelection.Destroy;
+destructor TGridSelection.Destroy;
 begin
   FRanges.Free;
 
   inherited Destroy;
 end;
 
-procedure TSCGridSelection.AddRange(const ARange: TSCGridRange);
+procedure TGridSelection.AddRange(const ARange: TGridRange);
 begin
   if ARange.IsEmpty then
   begin
@@ -262,11 +262,11 @@ begin
   Coalesce;
 end;
 
-function TSCGridSelection.Bounds: TSCGridRange;
+function TGridSelection.Bounds: TGridRange;
 begin
   if FRanges.Count = 0 then
   begin
-    Exit(TSCGridRange.Empty);
+    Exit(TGridRange.Empty);
   end;
 
   Result := FRanges[0];
@@ -281,7 +281,7 @@ begin
   end;
 end;
 
-function TSCGridSelection.CellCount: Integer;
+function TGridSelection.CellCount: Integer;
 begin
   Result := 0;
 
@@ -291,12 +291,12 @@ begin
   end;
 end;
 
-procedure TSCGridSelection.Clear;
+procedure TGridSelection.Clear;
 begin
   FRanges.Clear;
 end;
 
-procedure TSCGridSelection.Coalesce;
+procedure TGridSelection.Coalesce;
 begin
   { 세로로 맞닿고 좌우가 같은 범위, 가로로 맞닿고 상하가 같은 범위를 합친다.
     쪼개기를 반복해도 범위 수가 늘어나기만 하는 것을 막는 최소한의 정리다. }
@@ -320,7 +320,7 @@ begin
 
         if LVertical or LHorizontal then
         begin
-          FRanges[I] := TSCGridRange.Create(
+          FRanges[I] := TGridRange.Create(
             System.Math.Min(LA.Left, LB.Left), System.Math.Min(LA.Top, LB.Top),
             System.Math.Max(LA.Right, LB.Right), System.Math.Max(LA.Bottom, LB.Bottom));
           FRanges.Delete(J);
@@ -338,7 +338,7 @@ begin
   end;
 end;
 
-function TSCGridSelection.Contains(ACol, ARow: Integer): Boolean;
+function TGridSelection.Contains(ACol, ARow: Integer): Boolean;
 begin
   for var I := 0 to FRanges.Count - 1 do
   begin
@@ -351,22 +351,22 @@ begin
   Result := False;
 end;
 
-function TSCGridSelection.GetRange(AIndex: Integer): TSCGridRange;
+function TGridSelection.GetRange(AIndex: Integer): TGridRange;
 begin
   if (AIndex < 0) or (AIndex >= FRanges.Count) then
   begin
-    Exit(TSCGridRange.Empty);
+    Exit(TGridRange.Empty);
   end;
 
   Result := FRanges[AIndex];
 end;
 
-function TSCGridSelection.GetRangeCount: Integer;
+function TGridSelection.GetRangeCount: Integer;
 begin
   Result := FRanges.Count;
 end;
 
-procedure TSCGridSelection.RemoveRange(const ARange: TSCGridRange);
+procedure TGridSelection.RemoveRange(const ARange: TGridRange);
 begin
   if ARange.IsEmpty then
   begin
@@ -377,7 +377,7 @@ begin
   Coalesce;
 end;
 
-procedure TSCGridSelection.SelectRange(const ARange: TSCGridRange);
+procedure TGridSelection.SelectRange(const ARange: TGridRange);
 begin
   FRanges.Clear;
 
@@ -387,7 +387,7 @@ begin
   end;
 end;
 
-procedure TSCGridSelection.SubtractFromAll(const ARange: TSCGridRange);
+procedure TGridSelection.SubtractFromAll(const ARange: TGridRange);
 begin
   { 걸치는 범위를 위/아래/왼/오 최대 네 조각으로 쪼갠다. 쪼갠 조각은 원본과 ARange 어디에도
     겹치지 않으므로 disjoint 불변식이 유지된다. }
@@ -405,13 +405,13 @@ begin
     { 위 조각 }
     if LR.Top < ARange.Top then
     begin
-      FRanges.Add(TSCGridRange.Create(LR.Left, LR.Top, LR.Right, ARange.Top - 1));
+      FRanges.Add(TGridRange.Create(LR.Left, LR.Top, LR.Right, ARange.Top - 1));
     end;
 
     { 아래 조각 }
     if LR.Bottom > ARange.Bottom then
     begin
-      FRanges.Add(TSCGridRange.Create(LR.Left, ARange.Bottom + 1, LR.Right, LR.Bottom));
+      FRanges.Add(TGridRange.Create(LR.Left, ARange.Bottom + 1, LR.Right, LR.Bottom));
     end;
 
     { 가운데 띠에서 왼쪽·오른쪽 조각 — 위/아래 조각과 겹치지 않도록 행을 좁힌다. }
@@ -422,18 +422,18 @@ begin
     begin
       if LR.Left < ARange.Left then
       begin
-        FRanges.Add(TSCGridRange.Create(LR.Left, LMidTop, ARange.Left - 1, LMidBottom));
+        FRanges.Add(TGridRange.Create(LR.Left, LMidTop, ARange.Left - 1, LMidBottom));
       end;
 
       if LR.Right > ARange.Right then
       begin
-        FRanges.Add(TSCGridRange.Create(ARange.Right + 1, LMidTop, LR.Right, LMidBottom));
+        FRanges.Add(TGridRange.Create(ARange.Right + 1, LMidTop, LR.Right, LMidBottom));
       end;
     end;
   end;
 end;
 
-function TSCGridSelection.ToArray: TArray<TSCCellCoord>;
+function TGridSelection.ToArray: TArray<TCellCoord>;
 begin
   SetLength(Result, CellCount);
   var LIndex := 0;
@@ -446,22 +446,22 @@ begin
     begin
       for var C := LR.Left to LR.Right do
       begin
-        Result[LIndex] := TSCCellCoord.Create(C, R);
+        Result[LIndex] := TCellCoord.Create(C, R);
         Inc(LIndex);
       end;
     end;
   end;
 end;
 
-procedure TSCGridSelection.ToggleCell(ACol, ARow: Integer);
+procedure TGridSelection.ToggleCell(ACol, ARow: Integer);
 begin
   if Contains(ACol, ARow) then
   begin
-    RemoveRange(TSCGridRange.Cell(ACol, ARow));
+    RemoveRange(TGridRange.Cell(ACol, ARow));
   end
   else
   begin
-    AddRange(TSCGridRange.Cell(ACol, ARow));
+    AddRange(TGridRange.Cell(ACol, ARow));
   end;
 end;
 

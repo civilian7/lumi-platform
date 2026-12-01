@@ -26,10 +26,10 @@ uses
 
 type
   /// <summary>
-  ///   D2D Hex 뷰어. TSCScrollControl 기반으로 스크롤/테마를 자동 지원합니다.
+  ///   D2D Hex 뷰어. TScrollControl 기반으로 스크롤/테마를 자동 지원합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCHexViewer = class(TSCScrollControl, ISCAccessible, ISCEditTarget)
+  THexViewer = class(TScrollControl, ISCAccessible, ISCEditTarget)
   private
     const BYTES_PER_LINE = 16;
     const ADDR_CHARS     = 8;
@@ -77,7 +77,7 @@ type
     /// <summary><see cref="Data"/> 를 <c>.dfm</c> 에 쓸지. 기본은 바이트가 있을 때.</summary>
     /// <returns>쓸 것이면 True.</returns>
     function  IsDataStored: Boolean; virtual;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>화살표·Page·Home/End 로 커서를 옮기고 Shift 로 선택을 늘린다.</summary>
     /// <remarks>
     ///   주의: <b><c>TabStop</c> 을 켰으면 키를 처리해야 한다.</b>
@@ -180,9 +180,9 @@ const
   PADDING_TOP_96  = 4;
   SEPARATOR_GAP_96 = 12;   { 컬럼 간 간격 }
 
-{$REGION 'TSCHexViewer'}
+{$REGION 'THexViewer'}
 
-constructor TSCHexViewer.Create(AOwner: TComponent);
+constructor THexViewer.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -200,19 +200,19 @@ begin
   FCharHeight := 16;
 end;
 
-procedure TSCHexViewer.DefineProperties(AFiler: TFiler);
+procedure THexViewer.DefineProperties(AFiler: TFiler);
 begin
   inherited;
 
   AFiler.DefineBinaryProperty('Data', ReadDataBytes, WriteDataBytes, IsDataStored);
 end;
 
-function TSCHexViewer.IsDataStored: Boolean;
+function THexViewer.IsDataStored: Boolean;
 begin
   Result := Length(FData) > 0;
 end;
 
-procedure TSCHexViewer.ReadDataBytes(AStream: TStream);
+procedure THexViewer.ReadDataBytes(AStream: TStream);
 begin
   var LBytes: TBytes;
   SetLength(LBytes, AStream.Size - AStream.Position);
@@ -224,7 +224,7 @@ begin
   SetData(LBytes);
 end;
 
-procedure TSCHexViewer.WriteDataBytes(AStream: TStream);
+procedure THexViewer.WriteDataBytes(AStream: TStream);
 begin
   if Length(FData) > 0 then
   begin
@@ -232,7 +232,7 @@ begin
   end;
 end;
 
-procedure TSCHexViewer.SetData(const AValue: TBytes);
+procedure THexViewer.SetData(const AValue: TBytes);
 begin
   FData := AValue;
   FSelStart := -1;
@@ -242,7 +242,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCHexViewer.UpdateMetrics;
+procedure THexViewer.UpdateMetrics;
 begin
   FLineCount := (Length(FData) + BYTES_PER_LINE - 1) div BYTES_PER_LINE;
   if FLineCount = 0 then
@@ -253,35 +253,35 @@ begin
   SetContentSize(LContentW, LContentH);
 end;
 
-procedure TSCHexViewer.Resize;
+procedure THexViewer.Resize;
 begin
   inherited;
 
   UpdateMetrics;
 end;
 
-function TSCHexViewer.ColAddr: Integer;
+function THexViewer.ColAddr: Integer;
 begin
   Result := Sc(PADDING_LEFT_96);
 end;
 
-function TSCHexViewer.ColHex: Integer;
+function THexViewer.ColHex: Integer;
 begin
   Result := ColAddr + (ADDR_CHARS + 2) * FCharWidth + Sc(SEPARATOR_GAP_96);
 end;
 
-function TSCHexViewer.HexWidth: Integer;
+function THexViewer.HexWidth: Integer;
 begin
   { "XX " * 16 + 그룹 간 추가 1문자 }
   Result := (BYTES_PER_LINE * 3 + GROUP_GAP) * FCharWidth;
 end;
 
-function TSCHexViewer.ColAscii: Integer;
+function THexViewer.ColAscii: Integer;
 begin
   Result := ColHex + HexWidth + Sc(SEPARATOR_GAP_96);
 end;
 
-function TSCHexViewer.ByteIndexAt(AX, AY: Integer): Integer;
+function THexViewer.ByteIndexAt(AX, AY: Integer): Integer;
 var
   LRow, LCol: Integer;
 begin
@@ -322,7 +322,7 @@ end;
 
 { ---- 마우스 ---- }
 
-function TSCHexViewer.VisibleLines: Integer;
+function THexViewer.VisibleLines: Integer;
 begin
   if FCharHeight <= 0 then
   begin
@@ -332,7 +332,7 @@ begin
   Result := Max(1, ContentRect.Height div FCharHeight);
 end;
 
-procedure TSCHexViewer.EnsureCursorVisible;
+procedure THexViewer.EnsureCursorVisible;
 begin
   if (FCharHeight <= 0) or (FSelEnd < 0) then
   begin
@@ -356,7 +356,7 @@ begin
   end;
 end;
 
-procedure TSCHexViewer.MoveCursor(AIndex: Integer; AExtend: Boolean);
+procedure THexViewer.MoveCursor(AIndex: Integer; AExtend: Boolean);
 begin
   if Length(FData) = 0 then
   begin
@@ -378,7 +378,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCHexViewer.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure THexViewer.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   if Length(FData) = 0 then
   begin
@@ -486,7 +486,7 @@ begin
   inherited KeyDown(AKey, AShift);
 end;
 
-procedure TSCHexViewer.WMGetDlgCode(var AMessage: TWMGetDlgCode);
+procedure THexViewer.WMGetDlgCode(var AMessage: TWMGetDlgCode);
 begin
   inherited;
 
@@ -494,7 +494,7 @@ begin
   AMessage.Result := AMessage.Result or DLGC_WANTARROWS;
 end;
 
-procedure TSCHexViewer.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure THexViewer.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -512,7 +512,7 @@ begin
   end;
 end;
 
-procedure TSCHexViewer.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure THexViewer.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -527,7 +527,7 @@ begin
   end;
 end;
 
-procedure TSCHexViewer.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure THexViewer.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -536,7 +536,7 @@ end;
 
 { ---- 렌더링 ---- }
 
-procedure TSCHexViewer.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure THexViewer.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LBg, LText, LAddr, LHex, LAscii, LSelBg, LSelText, LSep: TColor;
   LCR: TRect;
@@ -795,7 +795,7 @@ begin
   PaintScrollBars(D2D);
 end;
 
-procedure TSCHexViewer.ThemeChanged;
+procedure THexViewer.ThemeChanged;
 begin
   inherited;
 
@@ -804,7 +804,7 @@ end;
 
 { ---- 클립보드 ---- }
 
-procedure TSCHexViewer.SelectAll;
+procedure THexViewer.SelectAll;
 begin
   if Length(FData) > 0 then
   begin
@@ -814,7 +814,7 @@ begin
   end;
 end;
 
-procedure TSCHexViewer.CopyAsHex;
+procedure THexViewer.CopyAsHex;
 var
   LSB: TStringBuilder;
   LMin, LMax: Integer;
@@ -839,12 +839,12 @@ begin
   end;
 end;
 
-function TSCHexViewer.UIARole: TSCUIARole;
+function THexViewer.UIARole: TSCUIARole;
 begin
   Result := urText;
 end;
 
-function TSCHexViewer.UIAName: string;
+function THexViewer.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -861,7 +861,7 @@ end;
 ///   이 값을 요청할 때마다 그 비용을 다시 치른다. UIA 규약상으로도 Value 는 "지금 표시된 내용"이
 ///   자연스럽다 — 화면 밖 데이터는 Scroll 패턴(<c>upScroll</c>)으로 이동해 읽는다.
 /// </remarks>
-function TSCHexViewer.UIAValue: string;
+function THexViewer.UIAValue: string;
 begin
   Result := '';
 
@@ -931,92 +931,92 @@ begin
   end;
 end;
 
-function TSCHexViewer.UIAPatterns: TSCUIAPatterns;
+function THexViewer.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upValue, upScroll];
 end;
 
-function TSCHexViewer.UIAEnabled: Boolean;
+function THexViewer.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCHexViewer.UIAInvoke;
+procedure THexViewer.UIAInvoke;
 begin
   // Invoke 패턴 미지원(no-op).
 end;
 
-function TSCHexViewer.UIAToggleState: TSCUIAToggle;
+function THexViewer.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCHexViewer.UIAToggle;
+procedure THexViewer.UIAToggle;
 begin
   // Toggle 패턴 미지원(no-op).
 end;
 
-function TSCHexViewer.UIAReadOnly: Boolean;
+function THexViewer.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCHexViewer.UIASetValue(const AValue: string);
+procedure THexViewer.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원(no-op).
 end;
 
-function TSCHexViewer.UIAElements: TSCUIAElements;
+function THexViewer.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCHexViewer.UIAElementInvoke(const AId: Integer);
+procedure THexViewer.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCHexViewer.UIAElementSelect(const AId: Integer);
+procedure THexViewer.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCHexViewer.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure THexViewer.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCHexViewer.UIASelected: Boolean;
+function THexViewer.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCHexViewer.UIASelectSelf;
+procedure THexViewer.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCHexViewer.UIAElementToggle(const AId: Integer);
+procedure THexViewer.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCHexViewer.UIARange: TSCUIARange;
+function THexViewer.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCHexViewer.UIARangeSetValue(const AValue: Double);
+procedure THexViewer.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCHexViewer.UIAExpanded: Boolean;
+function THexViewer.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCHexViewer.UIAExpandSelf(const AExpand: Boolean);
+procedure THexViewer.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
@@ -1024,54 +1024,54 @@ end;
 {$ENDREGION}
 
 
-{$REGION 'TSCHexViewer (ISCEditTarget)'}
-function TSCHexViewer.CanCut: Boolean;
+{$REGION 'THexViewer (ISCEditTarget)'}
+function THexViewer.CanCut: Boolean;
 begin
   { 읽기 전용 — 잘라낼 수 없다. }
   Result := False;
 end;
 
-function TSCHexViewer.CanCopy: Boolean;
+function THexViewer.CanCopy: Boolean;
 begin
   Result := (FSelStart >= 0) and (FSelEnd >= 0);
 end;
 
-function TSCHexViewer.CanPaste: Boolean;
+function THexViewer.CanPaste: Boolean;
 begin
   Result := False;
 end;
 
-function TSCHexViewer.CanDelete: Boolean;
+function THexViewer.CanDelete: Boolean;
 begin
   Result := False;
 end;
 
-function TSCHexViewer.CanSelectAll: Boolean;
+function THexViewer.CanSelectAll: Boolean;
 begin
   Result := Length(FData) > 0;
 end;
 
-procedure TSCHexViewer.EditCut;
+procedure THexViewer.EditCut;
 begin
   { 읽기 전용 — 아무 일도 하지 않는다(CanCut 이 이미 False 다). }
 end;
 
-procedure TSCHexViewer.EditCopy;
+procedure THexViewer.EditCopy;
 begin
   CopyAsHex;
 end;
 
-procedure TSCHexViewer.EditPaste;
+procedure THexViewer.EditPaste;
 begin
   { 읽기 전용. }
 end;
 
-procedure TSCHexViewer.EditDelete;
+procedure THexViewer.EditDelete;
 begin
   { 읽기 전용. }
 end;
 
-procedure TSCHexViewer.EditSelectAll;
+procedure THexViewer.EditSelectAll;
 begin
   SelectAll;
 end;

@@ -1,7 +1,7 @@
 ﻿/// <summary>
 ///   툴바·상태바 공통 데이터 모델 및 레이아웃·페인트·히트테스트 엔진.
-///   TSCBarItem(TCollectionItem), TSCBarItems(TOwnedCollection),
-///   TSCCustomBar(TSCCustomControl)을 정의합니다.
+///   TBarItem(TCollectionItem), TBarItems(TOwnedCollection),
+///   TCustomBar(TSCCustomControl)을 정의합니다.
 /// </summary>
 unit SCBarBase;
 
@@ -47,7 +47,7 @@ type
   /// <summary>
   ///   바 아이템의 런타임 상태 플래그
   /// </summary>
-  TSCBarItemState = (
+  TBarItemState = (
     bisHot,
     bisPressed,
     bisChecked,
@@ -70,16 +70,16 @@ type
   /// <summary>
   ///   바 아이템 상태 집합
   /// </summary>
-  TSCBarItemStates = set of TSCBarItemState;
+  TBarItemStates = set of TBarItemState;
 
-  TSCBarItem = class;
-  TSCBarItems = class;
+  TBarItem = class;
+  TBarItems = class;
 
   /// <summary>
   ///   툴바·상태바 공통 아이템 기본 클래스.
   ///   CommandName이 지정된 경우 TSCCommandManager에서 Caption/Icon/Enabled를 해석합니다.
   /// </summary>
-  TSCBarItem = class(TCollectionItem)
+  TBarItem = class(TCollectionItem)
   private
     FAlign: TAlignment;
     FBounds: TRect;
@@ -93,7 +93,7 @@ type
     FImageIndex: Integer;
     FMarginY: Integer;
     FName: string;
-    FState: TSCBarItemStates;
+    FState: TBarItemStates;
     FTag: NativeInt;
     FVisible: Boolean;
     FWidth: Integer;
@@ -119,7 +119,7 @@ type
     /// </summary>
     /// <param name="AD2D">렌더링에 사용할 D2D 캔버스</param>
     /// <returns>계산된 너비(픽셀)</returns>
-    function  CalcWidth(AD2D: TSCD2DCanvas): Integer; virtual; abstract;
+    function  CalcWidth(AD2D: TD2DCanvas): Integer; virtual; abstract;
 
     /// <summary>툴팁 문자열을 세팅합니다.</summary>
     /// <param name="AValue">툴팁 문자열.</param>
@@ -134,7 +134,7 @@ type
     ///   D2D 캔버스에 아이템을 렌더링합니다.
     /// </summary>
     /// <param name="AD2D">렌더링에 사용할 D2D 캔버스</param>
-    procedure PaintTo(AD2D: TSCD2DCanvas); virtual; abstract;
+    procedure PaintTo(AD2D: TD2DCanvas); virtual; abstract;
   public
     constructor Create(ACollection: TCollection); override;
 
@@ -170,7 +170,7 @@ type
     /// <remarks>
     ///   <see cref="SCAutoDisableDeadItems"/> 가 켜졌을 때 활성 여부 판정에 쓴다.
     ///   베이스에는 클릭 수단이 없으므로 <c>CommandName</c> 해석 결과만 본다 —
-    ///   자체 핸들러를 갖는 파생(<c>TSCToolItem</c>)이 오버라이드해 채운다.
+    ///   자체 핸들러를 갖는 파생(<c>TToolItem</c>)이 오버라이드해 채운다.
     /// </remarks>
     function  HasExecutableTarget: Boolean; virtual;
 
@@ -219,7 +219,7 @@ type
     /// <summary>
     ///   런타임 상태 플래그 (Hot/Pressed/Checked/Disabled). 비publish 런타임 전용.
     /// </summary>
-    property State: TSCBarItemStates read FState write FState;
+    property State: TBarItemStates read FState write FState;
 
     /// <summary>
     ///   마지막으로 렌더링된 아이템 경계 사각형. 비publish 런타임 전용.
@@ -242,7 +242,7 @@ type
     /// <remarks>
     ///   해석 순서는 <b>이 아이템이 속한 폼의 스코프 우선 → 전역 폴백</b>입니다
     ///   (<c>SCResolveCommand</c>). 주의: 전역 싱글턴만 보면 같은 이름이라도
-    ///   액션(<c>TSCCommandAction</c>)과 툴바가 <b>서로 다른 명령</b>으로 풀립니다.
+    ///   액션(<c>TCommandAction</c>)과 툴바가 <b>서로 다른 명령</b>으로 풀립니다.
     /// </remarks>
     property CommandName: string read FCommandName write SetCommandName;
 
@@ -282,7 +282,7 @@ type
     /// </summary>
     property IconName: string read FIconName write SetIconName;
     /// <summary>
-    ///   소유 바의 <see cref="TSCCustomBar.Images"/> 아이콘 인덱스(-1=미지정).
+    ///   소유 바의 <see cref="TCustomBar.Images"/> 아이콘 인덱스(-1=미지정).
     ///   지정하면 <see cref="IconName"/> 보다 <b>우선</b>한다 — 공용 규칙
     ///   <c>SCItemIcon(Images, ImageIndex, IconName)</c> 과 동일.
     /// </summary>
@@ -325,12 +325,12 @@ type
   end;
 
   /// <summary>
-  ///   TSCBarItem 컬렉션.
+  ///   TBarItem 컬렉션.
   ///   하위 클래스가 구체 ItemClass를 생성자 인수로 전달합니다.
   /// </summary>
-  TSCBarItems = class(TSCOwnedCollection)
+  TBarItems = class(TSCOwnedCollection)
   private
-    function GetItem(AIndex: Integer): TSCBarItem;
+    function GetItem(AIndex: Integer): TBarItem;
   public
     /// <summary>컬렉션의 소유자가 컴포넌트이면 반환한다. 그 외에는 <c>nil</c>을 반환한다.</summary>
     function GetBarOwner: TComponent;
@@ -354,36 +354,36 @@ type
     ///   Name 속성으로 아이템을 찾습니다.
     /// </summary>
     /// <param name="AName">찾을 아이템의 Name 값</param>
-    /// <returns>일치하는 TSCBarItem. 없으면 nil.</returns>
-    function Find(const AName: string): TSCBarItem;
+    /// <returns>일치하는 TBarItem. 없으면 nil.</returns>
+    function Find(const AName: string): TBarItem;
 
     /// <summary>컬렉션에서 0부터 시작하는 인덱스로 바 아이템을 읽는다.</summary>
-    property Items[AIndex: Integer]: TSCBarItem read GetItem; default;
+    property Items[AIndex: Integer]: TBarItem read GetItem; default;
   end;
 
   /// <summary>
   ///   바 컨트롤 방향
   /// </summary>
-  TSCBarOrientation = (
+  TBarOrientation = (
     boHorizontal,
     boVertical
   );
 
-  TSCCustomBar = class;
+  TCustomBar = class;
 
   /// <summary>
   ///   바 안쪽 여백(Left/Top/Right/Bottom) 그룹 프로퍼티.
-  ///   값은 소유 바(TSCCustomBar)의 GetPad/SetPad 에 index(0~3)로 위임한다.
+  ///   값은 소유 바(TCustomBar)의 GetPad/SetPad 에 index(0~3)로 위임한다.
   /// </summary>
-  TSCBarPadding = class(TSCProperty)
+  TBarPadding = class(TSCProperty)
   private
-    FBar: TSCCustomBar;
+    FBar: TCustomBar;
     function  GetValue(AIndex: Integer): Integer;
     procedure SetValue(AIndex: Integer; AValue: Integer);
   public
     /// <summary>소유 바를 받아 생성한다.</summary>
     /// <param name="ABar">이 여백 그룹을 소유한 바 컨트롤.</param>
-    constructor Create(ABar: TSCCustomBar); reintroduce;
+    constructor Create(ABar: TCustomBar); reintroduce;
   published
     /// <summary>바 왼쪽 안쪽 여백(96DPI 논리 px, 기본 4 = 구 EDGE_PAD).</summary>
     property Left: Integer index 0 read GetValue write SetValue default 4;
@@ -416,44 +416,44 @@ type
   ///   경로다. 툴팁은 마우스가 <b>머물러야</b> 뜨고 HTML 카드로 그려지지만, 이 알림은
   ///   <b>지나가기만 해도</b> 즉시 오고 문자열 한 줄이다.
   /// </remarks>
-  TSCBarLongHintEvent = procedure(ASender: TObject; const AHint: string) of object;
+  TBarLongHintEvent = procedure(ASender: TObject; const AHint: string) of object;
 
   /// <summary>메뉴 항목을 가리킬 때 그 롱힌트를 받는 <b>전역</b> 통지.</summary>
   /// <remarks>
-  ///   주의: 메뉴는 왜 이벤트가 아니라 전역인가 — 드롭다운 창(<c>TSCPopupWindow</c>)은
+  ///   주의: 메뉴는 왜 이벤트가 아니라 전역인가 — 드롭다운 창(<c>TPopupWindow</c>)은
   ///   자유 함수(<c>ShowBarPopup</c>)가 그때그때 만들고 <b>서브메뉴가 또 자신을 만든다</b>.
   ///   콜백을 인자로 꿰면 그 경로 어딘가에서 반드시 빠지고, 빠진 자리는 「어떤 메뉴만
   ///   설명이 안 뜬다」로 나타나 원인을 찾기 어렵다. 어차피 화면에 떠 있는 메뉴 사슬은
   ///   하나뿐이고 받는 상태 표시줄도 하나다.
   ///   주의: 가리키는 것이 없으면 빈 문자열이 온다 — 그때 칸을 비우면 된다.
   /// </remarks>
-  TSCBarLongHintNotify = reference to procedure(const AHint: string);
+  TBarLongHintNotify = reference to procedure(const AHint: string);
 
 
   /// <summary>툴바와 상태바의 아이템 배치, D2D 그리기, 마우스 좌표에 따른 아이템 판정을 처리하는 공통 추상 컨트롤이다.</summary>
-  TSCCustomBar = class(TSCBorderedControl)
+  TCustomBar = class(TBorderedControl)
   private
-    FItems: TSCBarItems;
+    FItems: TBarItems;
     FItemSpacing: Integer;
     FLayoutDirty: Boolean;
-    FOrientation: TSCBarOrientation;
-    FHotItem: TSCBarItem;
+    FOrientation: TBarOrientation;
+    FHotItem: TBarItem;
     FPadBottom: Integer;
-    FImagesLink: TSCImageListLink;
-    FPadding: TSCBarPadding;
+    FImagesLink: TImageListLink;
+    FPadding: TBarPadding;
     FPadLeft: Integer;
     FPadRight: Integer;
     FPadTop: Integer;
-    FPressedItem: TSCBarItem;
+    FPressedItem: TBarItem;
     FShowFocusRect: Boolean;
     FStretchToParent: Boolean;
 
-    FOnLongHint: TSCBarLongHintEvent;
+    FOnLongHint: TBarLongHintEvent;
 
     function  GetPad(AIndex: Integer): Integer;
     procedure SetItemSpacing(AValue: Integer);
     procedure SetShowFocusRect(AValue: Boolean);
-    procedure SetOrientation(AValue: TSCBarOrientation);
+    procedure SetOrientation(AValue: TBarOrientation);
     procedure SetStretchToParent(AValue: Boolean);
     procedure SetPad(AIndex: Integer; AValue: Integer);
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
@@ -461,15 +461,15 @@ type
     { 주의: 키보드 포커스가 있는 항목. 파생(툴바)이 화살표로 옮기므로 protected 다.
       마우스 호버(FHotItem)와 <b>다른 뜻</b>이다 — 호버는 "가리키는 중", 포커스는
       "Enter 를 누르면 이것이 실행된다". }
-    FFocusItem: TSCBarItem;
+    FFocusItem: TBarItem;
     /// <summary>디자인 중 그 점의 항목(단추·패널).</summary>
     function  DesignItemAt(AX, AY: Integer): TPersistent; override;
     { 주의: 가리키는 항목을 바꾸는 <b>유일한 자리</b>. MouseMove·MouseUp·CMMouseLeave 가
       각자 FHotItem 을 건드리지 않고 이것을 부른다 — 같은 로직을 세 번 적으면 반드시 갈린다. }
-    procedure SetHotItem(AItem: TSCBarItem);
+    procedure SetHotItem(AItem: TBarItem);
     /// <summary>가리키는 항목이 바뀌었음을 알립니다(롱힌트).</summary>
     /// <param name="AItem">지금 가리키는 항목. 없으면 <c>nil</c>.</param>
-    procedure DoLongHint(AItem: TSCBarItem); virtual;
+    procedure DoLongHint(AItem: TBarItem); virtual;
     /// <summary>
     ///   아이템이 컬렉션에서 제거(삭제/추출)될 때 호출됩니다. 기본 구현은
     ///   FHotItem/FPressedItem 참조를 정리합니다. 서브클래스는 override 하여
@@ -477,13 +477,13 @@ type
     ///   반드시 inherited 를 호출해야 합니다.
     /// </summary>
     /// <param name="AItem">제거되는 아이템</param>
-    procedure ItemRemoved(AItem: TSCBarItem); virtual;
+    procedure ItemRemoved(AItem: TBarItem); virtual;
 
     /// <summary>
     ///   서브클래스가 구체 아이템 클래스를 결정하는 컬렉션 팩토리.
     /// </summary>
-    /// <returns>생성된 TSCBarItems 인스턴스</returns>
-    function  CreateItems: TSCBarItems; virtual; abstract;
+    /// <returns>생성된 TBarItems 인스턴스</returns>
+    function  CreateItems: TBarItems; virtual; abstract;
 
     /// <summary>
     ///   D2D 캔버스를 이용하여 아이템 Bounds를 계산합니다.
@@ -492,7 +492,7 @@ type
     /// <param name="AD2D">너비 계산에 사용할 D2D 캔버스</param>
     function  GetImages: TSCImageList;
     procedure SetImages(AValue: TSCImageList);
-    procedure DoItemLayout(AD2D: TSCD2DCanvas); virtual;
+    procedure DoItemLayout(AD2D: TD2DCanvas); virtual;
 
 
 
@@ -508,7 +508,7 @@ type
     /// </summary>
     /// <param name="AItem">검사할 아이템</param>
     /// <returns>AutoWidth이면 True</returns>
-    function  ItemAutoWidth(const AItem: TSCBarItem): Boolean; virtual;
+    function  ItemAutoWidth(const AItem: TBarItem): Boolean; virtual;
 
     /// <summary>
     ///   아이템이 <b>화면에 자리를 차지하는지</b>. 배치·그리기·히트테스트가 모두 이것으로 거른다.
@@ -518,16 +518,16 @@ type
     ///   (<c>Overflowed</c>)을 한 곳에서 판정한다 — 다섯 군데의 <c>Visible</c> 검사가
     ///   따로 놀면 접힌 아이템이 배치에서는 빠지고 히트테스트에는 남는 식으로 어긋난다.
     /// </remarks>
-    function  ItemShown(const AItem: TSCBarItem): Boolean;
+    function  ItemShown(const AItem: TBarItem): Boolean;
 
     /// <summary>
     ///   아이템의 접힘 상태를 세웁니다. 바 자신만 부릅니다.
     /// </summary>
     /// <remarks>
-    ///   주의: 필드가 <c>TSCBarItem</c> 의 private 이라 다른 유닛의 파생 바(예: 툴바)가 직접
+    ///   주의: 필드가 <c>TBarItem</c> 의 private 이라 다른 유닛의 파생 바(예: 툴바)가 직접
     ///   건드릴 수 없다. 같은 유닛에 있는 여기서 대신 세워 준다.
     /// </remarks>
-    procedure SetItemOverflowed(const AItem: TSCBarItem; AValue: Boolean);
+    procedure SetItemOverflowed(const AItem: TBarItem; AValue: Boolean);
 
     /// <summary>
     ///   지정 좌표에 있는 Visible 아이템을 반환합니다.
@@ -535,7 +535,7 @@ type
     /// <param name="AX">컨트롤 기준 X 좌표</param>
     /// <param name="AY">컨트롤 기준 Y 좌표</param>
     /// <returns>해당 아이템. 없으면 nil.</returns>
-    function  FindItemAt(AX, AY: Integer): TSCBarItem;
+    function  FindItemAt(AX, AY: Integer): TBarItem;
 
     /// <summary>가리키는 항목이 바뀔 때 그 항목의 <c>Hint</c> 를 알립니다.
     ///   상태 표시줄에 한 줄로 내라고 있는 것입니다.</summary>
@@ -544,21 +544,21 @@ type
     ///   가리키는 것이 없어지면 빈 문자열이 오므로 그때 칸을 비우면 된다.
     ///   주의: 아이콘만 있는 버튼은 <c>Hint</c> 를 반드시 채울 것 — 그것이 유일한 설명이다.
     /// </remarks>
-    property OnLongHint: TSCBarLongHintEvent read FOnLongHint write FOnLongHint;
+    property OnLongHint: TBarLongHintEvent read FOnLongHint write FOnLongHint;
 
     /// <summary>
-    ///   아이템 클릭을 처리합니다. CommandName이 있으면 TSCCommandManager.Execute를 호출합니다.
+    ///   아이템 클릭을 처리합니다. CommandName이 있으면 TCommandManager.Execute를 호출합니다.
     ///   서브클래스는 override 후 inherited를 호출하여 추가 처리를 수행합니다.
     /// </summary>
     /// <param name="AItem">클릭된 아이템</param>
-    procedure DispatchClick(const AItem: TSCBarItem); virtual;
+    procedure DispatchClick(const AItem: TBarItem); virtual;
 
     /// <summary>바가 <b>실제로 칠하는</b> 배경색 — 얹힌 투명 자식이 이것을 제 배경으로 쓴다.</summary>
     /// <returns>시트가 준 색, 없으면 <c>tab.bar</c>.</returns>
     /// <remarks>주의: <see cref="Paint"/> 와 <b>같은 식</b>이라야 한다 — 갈리면 바 위의 체크박스·
     ///   라벨만 색이 다른 네모로 뜬다.</remarks>
     function  PaintedBgColor: TColor; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -581,7 +581,7 @@ type
     ///   밝아져 어디를 가리키는지 보이는데, 그 위에 점선까지 얹으면 <b>한 번 쓴 뒤로
     ///   계속 남아</b> 지저분해 보인다.
     ///   <para>키보드만으로 쓰는 화면에서는 켜십시오.</para>
-    ///   <para>주의: 여기서는 <c>public</c> 이다 — 파생 클래스(<c>TSCToolBar</c>)가
+    ///   <para>주의: 여기서는 <c>public</c> 이다 — 파생 클래스(<c>TToolBar</c>)가
     ///   <c>published</c> 로 다시 올린다. 조상에서 올리면 이 조상을 쓰는 <b>모든</b> 바에
     ///   한꺼번에 나타나는데, 그것이 맞는지는 각 파생이 정할 일이다.</para>
     /// </remarks>
@@ -589,7 +589,7 @@ type
 
     /// <summary>
     ///   레이아웃을 무효화합니다. 다음 Paint 시 DoItemLayout이 재실행됩니다.
-    ///   (구 TSCToolBar.InvalidateLayout 과 동일하게 public — 소비자 코드가 직접 호출)
+    ///   (구 TToolBar.InvalidateLayout 과 동일하게 public — 소비자 코드가 직접 호출)
     /// </summary>
     procedure InvalidateLayout;
     /// <summary>글꼴·배율이 바뀌면 항목 폭을 다시 잰다.</summary>
@@ -603,12 +603,12 @@ type
     /// <summary>
     ///   바 아이템 컬렉션
     /// </summary>
-    property Items: TSCBarItems read FItems;
+    property Items: TBarItems read FItems;
 
     /// <summary>
     ///   바 방향 (가로/세로). 변경 시 레이아웃이 재계산됩니다.
     /// </summary>
-    property Orientation: TSCBarOrientation read FOrientation write SetOrientation;
+    property Orientation: TBarOrientation read FOrientation write SetOrientation;
 
     /// <summary>아이템 사이 기본 간격(96DPI 논리 px, 기본 2). 스페이서와 별개의 균일 간격.</summary>
     property ItemSpacing: Integer read FItemSpacing write SetItemSpacing default 2;
@@ -631,13 +631,13 @@ type
 
     /// <summary>
     ///   아이템 아이콘을 공급할 이미지 리스트. 지정하면 아이템의
-    ///   <see cref="TSCBarItem.ImageIndex"/> 로 아이콘을 찾고, 없거나 -1 이면
-    ///   <see cref="TSCBarItem.IconName"/>(전역 SVG 레지스트리)로 폴백한다.
-    ///   주의: <c>TSCCustomBar</c> 에 두었으므로 <b>툴바·메뉴바·상태바가 함께</b> 얻는다.
+    ///   <see cref="TBarItem.ImageIndex"/> 로 아이콘을 찾고, 없거나 -1 이면
+    ///   <see cref="TBarItem.IconName"/>(전역 SVG 레지스트리)로 폴백한다.
+    ///   주의: <c>TCustomBar</c> 에 두었으므로 <b>툴바·메뉴바·상태바가 함께</b> 얻는다.
     /// </summary>
     property Images: TSCImageList read GetImages write SetImages;
     /// <summary>아이템 배치에 적용하는 바의 상하좌우 안쪽 여백(96DPI 논리 픽셀)이다. 여백을 바꾸면 레이아웃을 다시 계산한다.</summary>
-    property Padding: TSCBarPadding read FPadding;
+    property Padding: TBarPadding read FPadding;
   end;
 
 /// <summary>힌트를 상태 표시줄에 낼 <b>한 줄 평문</b>으로 바꿉니다.</summary>
@@ -675,9 +675,9 @@ procedure SCCopyPublished(ADest, ASource: TPersistent);
 var
   /// <summary>메뉴 롱힌트 전역 통지. 앱이 한 번 걸어 둔다(<c>nil</c> 이면 아무 일도 없음).</summary>
   /// <remarks>주의: <c>var</c> 는 <b>type 블록 밖</b>에 둔다 — 안에 끼우면 그 자리에서 type
-  ///   섹션이 끝나 <c>TSCCustomBar</c> 의 전방 선언과 본선언이 다른 섹션으로 갈린다
+  ///   섹션이 끝나 <c>TCustomBar</c> 의 전방 선언과 본선언이 다른 섹션으로 갈린다
   ///   (E2086/E2004). </remarks>
-  SCBarLongHintNotify: TSCBarLongHintNotify = nil;
+  SCBarLongHintNotify: TBarLongHintNotify = nil;
 
 resourcestring
   SBarBaseCommandNotFoundClickIgnoredFormat = '명령 "%s" 를 찾지 못해 항목 "%s" 클릭이 무시되었습니다';
@@ -827,10 +827,10 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCBarItem'}
-procedure TSCBarItem.Assign(ASource: TPersistent);
+{$REGION 'TBarItem'}
+procedure TBarItem.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCBarItem then
+  if ASource is TBarItem then
   begin
     SCCopyPublished(Self, ASource);
     Exit;
@@ -839,7 +839,7 @@ begin
   inherited;
 end;
 
-constructor TSCBarItem.Create(ACollection: TCollection);
+constructor TBarItem.Create(ACollection: TCollection);
 begin
   inherited;
 
@@ -851,7 +851,7 @@ begin
   FMarginY := 0;
 end;
 
-function TSCBarItem.GetDisplayCaption: string;
+function TBarItem.GetDisplayCaption: string;
 begin
   if FCaption <> '' then
   begin
@@ -867,7 +867,7 @@ begin
   Result := '';
 end;
 
-function TSCBarItem.ResolveCommand: TSCCommand;
+function TBarItem.ResolveCommand: TSCCommand;
 begin
   Result := nil;
 
@@ -879,15 +879,15 @@ begin
   { 컬렉션의 소유자(= 바 컨트롤)에서 출발해 Owner 사슬을 거슬러 올라간다.
     주의: 소유자를 못 얻으면 전역만 본다 — 디자인타임·폼 스트리밍 중에는 사슬이 아직 없다. }
   var LOwner: TComponent := nil;
-  if Collection is TSCBarItems then
+  if Collection is TBarItems then
   begin
-    LOwner := TSCBarItems(Collection).GetBarOwner;
+    LOwner := TBarItems(Collection).GetBarOwner;
   end;
 
   Result := SCResolveCommand(LOwner, FCommandName);
 end;
 
-function TSCBarItem.GetDisplayVisible: Boolean;
+function TBarItem.GetDisplayVisible: Boolean;
 begin
   if not FVisible then
   begin
@@ -903,7 +903,7 @@ begin
   Result := True;
 end;
 
-function TSCBarItem.GetDisplayIcon: string;
+function TBarItem.GetDisplayIcon: string;
 begin
   if FIconName <> '' then
   begin
@@ -919,12 +919,12 @@ begin
   Result := ActionIconName;
 end;
 
-function TSCBarItem.ActionIconName: string;
+function TBarItem.ActionIconName: string;
 begin
   Result := '';
 end;
 
-function TSCBarItem.HasExecutableTarget: Boolean;
+function TBarItem.HasExecutableTarget: Boolean;
 begin
   { 베이스에는 클릭 핸들러가 없다 — 명령이 해석되는지만 본다.
     (인자 없는 함수는 Assigned 에 직접 넣을 수 없다 — 함수 포인터로 해석된다) }
@@ -932,7 +932,7 @@ begin
   Result := Assigned(LCmd);
 end;
 
-function TSCBarItem.GetDisplayEnabled: Boolean;
+function TBarItem.GetDisplayEnabled: Boolean;
 begin
   if not FEnabled then
   begin
@@ -956,23 +956,23 @@ begin
   Result := True;
 end;
 
-function TSCBarItem.IsDesigning: Boolean;
+function TBarItem.IsDesigning: Boolean;
 begin
   Result := False;
 
-  if not (Collection is TSCBarItems) then
+  if not (Collection is TBarItems) then
   begin
     Exit;
   end;
 
-  var LOwner := TSCBarItems(Collection).GetBarOwner;
+  var LOwner := TBarItems(Collection).GetBarOwner;
   Result := Assigned(LOwner) and (csDesigning in LOwner.ComponentState);
 end;
 
-function TSCBarItem.GetDisplayChecked: Boolean;
+function TBarItem.GetDisplayChecked: Boolean;
 begin
   { 베이스 아이템에는 체크 개념이 없다 — 명령이 있으면 그것만 본다.
-    자체 상태를 가진 파생(TSCToolItem)이 오버라이드해 폴백을 채운다. }
+    자체 상태를 가진 파생(TToolItem)이 오버라이드해 폴백을 채운다. }
   var LCmd := ResolveCommand;
   if Assigned(LCmd) then
   begin
@@ -982,7 +982,7 @@ begin
   Result := False;
 end;
 
-procedure TSCBarItem.SetDisplayChecked(AValue: Boolean);
+procedure TBarItem.SetDisplayChecked(AValue: Boolean);
 begin
   var LCmd := ResolveCommand;
   if Assigned(LCmd) then
@@ -991,7 +991,7 @@ begin
   end;
 end;
 
-procedure TSCBarItem.SetAlign(AValue: TAlignment);
+procedure TBarItem.SetAlign(AValue: TAlignment);
 begin
   if FAlign <> AValue then
   begin
@@ -1000,7 +1000,7 @@ begin
   end;
 end;
 
-procedure TSCBarItem.SetCaption(const AValue: string);
+procedure TBarItem.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -1009,7 +1009,7 @@ begin
   end;
 end;
 
-procedure TSCBarItem.SetCommandName(const AValue: string);
+procedure TBarItem.SetCommandName(const AValue: string);
 begin
   if FCommandName <> AValue then
   begin
@@ -1018,7 +1018,7 @@ begin
   end;
 end;
 
-procedure TSCBarItem.SetImageIndex(AValue: Integer);
+procedure TBarItem.SetImageIndex(AValue: Integer);
 begin
   if FImageIndex <> AValue then
   begin
@@ -1030,7 +1030,7 @@ begin
   end;
 end;
 
-procedure TSCBarItem.SetEnabled(AValue: Boolean);
+procedure TBarItem.SetEnabled(AValue: Boolean);
 begin
   if FEnabled <> AValue then
   begin
@@ -1039,7 +1039,7 @@ begin
   end;
 end;
 
-procedure TSCBarItem.SetHint(const AValue: string);
+procedure TBarItem.SetHint(const AValue: string);
 begin
   if FHint <> AValue then
   begin
@@ -1048,7 +1048,7 @@ begin
   end;
 end;
 
-procedure TSCBarItem.SetHintKey(const AValue: string);
+procedure TBarItem.SetHintKey(const AValue: string);
 begin
   if FHintKey <> AValue then
   begin
@@ -1057,7 +1057,7 @@ begin
   end;
 end;
 
-procedure TSCBarItem.SetIconName(const AValue: string);
+procedure TBarItem.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -1066,7 +1066,7 @@ begin
   end;
 end;
 
-procedure TSCBarItem.SetMarginY(AValue: Integer);
+procedure TBarItem.SetMarginY(AValue: Integer);
 begin
   if FMarginY <> AValue then
   begin
@@ -1075,7 +1075,7 @@ begin
   end;
 end;
 
-procedure TSCBarItem.SetName(const AValue: string);
+procedure TBarItem.SetName(const AValue: string);
 begin
   if FName <> AValue then
   begin
@@ -1084,7 +1084,7 @@ begin
   end;
 end;
 
-procedure TSCBarItem.SetVisible(AValue: Boolean);
+procedure TBarItem.SetVisible(AValue: Boolean);
 begin
   if FVisible <> AValue then
   begin
@@ -1093,7 +1093,7 @@ begin
   end;
 end;
 
-procedure TSCBarItem.SetWidth(AValue: Integer);
+procedure TBarItem.SetWidth(AValue: Integer);
 begin
   if FWidth <> AValue then
   begin
@@ -1104,14 +1104,14 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCBarItems'}
+{$REGION 'TBarItems'}
 
-constructor TSCBarItems.Create(AOwner: TPersistent; AItemClass: TCollectionItemClass);
+constructor TBarItems.Create(AOwner: TPersistent; AItemClass: TCollectionItemClass);
 begin
   inherited Create(AOwner, AItemClass);
 end;
 
-function TSCBarItems.Find(const AName: string): TSCBarItem;
+function TBarItems.Find(const AName: string): TBarItem;
 begin
   Result := nil;
 
@@ -1126,7 +1126,7 @@ begin
   end;
 end;
 
-function TSCBarItems.GetBarOwner: TComponent;
+function TBarItems.GetBarOwner: TComponent;
 begin
   Result := nil;
 
@@ -1136,12 +1136,12 @@ begin
   end;
 end;
 
-function TSCBarItems.GetItem(AIndex: Integer): TSCBarItem;
+function TBarItems.GetItem(AIndex: Integer): TBarItem;
 begin
-  Result := inherited Items[AIndex] as TSCBarItem;
+  Result := inherited Items[AIndex] as TBarItem;
 end;
 
-procedure TSCBarItems.Notify(Item: TCollectionItem; Action: TCollectionNotification);
+procedure TBarItems.Notify(Item: TCollectionItem; Action: TCollectionNotification);
 begin
   inherited;
 
@@ -1149,51 +1149,51 @@ begin
   // (OnClick 핸들러가 자기 아이템을 삭제하는 등으로 이후 stale 포인터 역참조 UAF 방지)
   if Action in [cnExtracting, cnDeleting] then
   begin
-    if GetOwner is TSCCustomBar then
+    if GetOwner is TCustomBar then
     begin
-      TSCCustomBar(GetOwner).ItemRemoved(TSCBarItem(Item));
+      TCustomBar(GetOwner).ItemRemoved(TBarItem(Item));
     end;
   end;
 end;
 
-procedure TSCBarItems.Update(Item: TCollectionItem);
+procedure TBarItems.Update(Item: TCollectionItem);
 begin
   inherited;
 
   // Caption/Dimmed 등 세터의 Changed 호출을 바 리페인트로 연결. Text 폭 변화 대비
   // 레이아웃도 갱신(고정폭 패널은 사실상 리페인트만 수행).
-  if GetOwner is TSCCustomBar then
+  if GetOwner is TCustomBar then
   begin
-    TSCCustomBar(GetOwner).InvalidateLayout;
+    TCustomBar(GetOwner).InvalidateLayout;
   end;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCBarPadding'}
+{$REGION 'TBarPadding'}
 
-constructor TSCBarPadding.Create(ABar: TSCCustomBar);
+constructor TBarPadding.Create(ABar: TCustomBar);
 begin
   inherited Create(ABar);
 
   FBar := ABar;
 end;
 
-function TSCBarPadding.GetValue(AIndex: Integer): Integer;
+function TBarPadding.GetValue(AIndex: Integer): Integer;
 begin
   Result := FBar.GetPad(AIndex);
 end;
 
-procedure TSCBarPadding.SetValue(AIndex: Integer; AValue: Integer);
+procedure TBarPadding.SetValue(AIndex: Integer; AValue: Integer);
 begin
   FBar.SetPad(AIndex, AValue);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCustomBar'}
+{$REGION 'TCustomBar'}
 
-constructor TSCCustomBar.Create(AOwner: TComponent);
+constructor TCustomBar.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1212,11 +1212,11 @@ begin
   FPadRight := 4;
   FPadBottom := 0;
 
-  FImagesLink := TSCImageListLink.Create(Self);
-  FPadding := TSCBarPadding.Create(Self);
+  FImagesLink := TImageListLink.Create(Self);
+  FPadding := TBarPadding.Create(Self);
 end;
 
-procedure TSCCustomBar.ItemRemoved(AItem: TSCBarItem);
+procedure TCustomBar.ItemRemoved(AItem: TBarItem);
 begin
   if FFocusItem = AItem then
   begin
@@ -1239,7 +1239,7 @@ begin
   end;
 end;
 
-destructor TSCCustomBar.Destroy;
+destructor TCustomBar.Destroy;
 begin
   FreeAndNil(FImagesLink);
   FreeAndNil(FPadding);
@@ -1248,7 +1248,7 @@ begin
   inherited;
 end;
 
-procedure TSCCustomBar.SetOrientation(AValue: TSCBarOrientation);
+procedure TCustomBar.SetOrientation(AValue: TBarOrientation);
 begin
   if FOrientation <> AValue then
   begin
@@ -1257,7 +1257,7 @@ begin
   end;
 end;
 
-procedure TSCCustomBar.SetStretchToParent(AValue: Boolean);
+procedure TCustomBar.SetStretchToParent(AValue: Boolean);
 begin
   if FStretchToParent = AValue then
   begin
@@ -1300,7 +1300,7 @@ begin
   end;
 end;
 
-procedure TSCCustomBar.SetShowFocusRect(AValue: Boolean);
+procedure TCustomBar.SetShowFocusRect(AValue: Boolean);
 begin
   if FShowFocusRect <> AValue then
   begin
@@ -1310,7 +1310,7 @@ begin
   end;
 end;
 
-procedure TSCCustomBar.SetItemSpacing(AValue: Integer);
+procedure TCustomBar.SetItemSpacing(AValue: Integer);
 begin
   if AValue < 0 then
     AValue := 0;
@@ -1322,7 +1322,7 @@ begin
   end;
 end;
 
-function TSCCustomBar.GetPad(AIndex: Integer): Integer;
+function TCustomBar.GetPad(AIndex: Integer): Integer;
 begin
   case AIndex of
     0: Result := FPadLeft;
@@ -1333,7 +1333,7 @@ begin
   end;
 end;
 
-procedure TSCCustomBar.SetPad(AIndex: Integer; AValue: Integer);
+procedure TCustomBar.SetPad(AIndex: Integer; AValue: Integer);
 begin
   if AValue < 0 then
     AValue := 0;
@@ -1362,31 +1362,31 @@ begin
   end;
 end;
 
-procedure TSCCustomBar.MetricsChanged;
+procedure TCustomBar.MetricsChanged;
 begin
   InvalidateLayout;
 
   inherited;
 end;
 
-procedure TSCCustomBar.InvalidateLayout;
+procedure TCustomBar.InvalidateLayout;
 begin
   FLayoutDirty := True;
   Invalidate;
 end;
 
-function TSCCustomBar.ItemAutoWidth(const AItem: TSCBarItem): Boolean;
+function TCustomBar.ItemAutoWidth(const AItem: TBarItem): Boolean;
 begin
   // 기본값 False — 상태바가 override하여 AutoWidth 패널을 처리함
   Result := False;
 end;
 
-function TSCCustomBar.ItemShown(const AItem: TSCBarItem): Boolean;
+function TCustomBar.ItemShown(const AItem: TBarItem): Boolean;
 begin
   Result := AItem.GetDisplayVisible and not AItem.FOverflowed;
 end;
 
-procedure TSCCustomBar.SetItemOverflowed(const AItem: TSCBarItem; AValue: Boolean);
+procedure TCustomBar.SetItemOverflowed(const AItem: TBarItem; AValue: Boolean);
 begin
   if Assigned(AItem) then
   begin
@@ -1394,12 +1394,12 @@ begin
   end;
 end;
 
-function TSCCustomBar.DesignItemAt(AX, AY: Integer): TPersistent;
+function TCustomBar.DesignItemAt(AX, AY: Integer): TPersistent;
 begin
   Result := FindItemAt(AX, AY);
 end;
 
-function TSCCustomBar.FindItemAt(AX, AY: Integer): TSCBarItem;
+function TCustomBar.FindItemAt(AX, AY: Integer): TBarItem;
 begin
   Result := nil;
 
@@ -1419,12 +1419,12 @@ begin
   end;
 end;
 
-function TSCCustomBar.GetContentIndent: Integer;
+function TCustomBar.GetContentIndent: Integer;
 begin
   Result := 0;
 end;
 
-procedure TSCCustomBar.DoItemLayout(AD2D: TSCD2DCanvas);
+procedure TCustomBar.DoItemLayout(AD2D: TD2DCanvas);
 var
   LHorz: Boolean;
   LGap: Integer;
@@ -1434,7 +1434,7 @@ var
   LCrossFar: Integer;
   LMainSize: Integer;
   LCrossSize: Integer;
-  LItem: TSCBarItem;
+  LItem: TBarItem;
   LSize: Integer;
   LFixedFwd: Integer;
   LFixedRight: Integer;
@@ -1447,7 +1447,7 @@ var
   LEndPos: Integer;
 
   // 아이템 주축 크기: Width>0 이면 고정(DPI 스케일), 아니면 CalcWidth.
-  function ItemMainSize(AItem: TSCBarItem): Integer;
+  function ItemMainSize(AItem: TBarItem): Integer;
   begin
     if AItem.FWidth > 0 then
       Result := MulDiv(AItem.FWidth, CurrentPPI, 96)
@@ -1456,7 +1456,7 @@ var
   end;
 
   // 주축 위치·크기 + 교차축(패딩+MarginY) 으로 Bounds 를 방향에 맞게 구성.
-  procedure PlaceItem(AItem: TSCBarItem; AMainStart, AMainSize: Integer);
+  procedure PlaceItem(AItem: TBarItem; AMainStart, AMainSize: Integer);
   var
     LMargin: Integer;
     LCrN: Integer;
@@ -1613,7 +1613,7 @@ begin
   end;
 end;
 
-procedure TSCCustomBar.DispatchClick(const AItem: TSCBarItem);
+procedure TCustomBar.DispatchClick(const AItem: TBarItem);
 begin
   if AItem.CommandName <> '' then
   begin
@@ -1638,18 +1638,18 @@ begin
   // 서브클래스가 OnExecute/토글 등 추가 처리 (override 후 inherited)
 end;
 
-function TSCCustomBar.GetImages: TSCImageList;
+function TCustomBar.GetImages: TSCImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TSCCustomBar.SetImages(AValue: TSCImageList);
+procedure TCustomBar.SetImages(AValue: TSCImageList);
 begin
   FImagesLink.Images := AValue;
   Invalidate;
 end;
 
-function TSCCustomBar.PaintedBgColor: TColor;
+function TCustomBar.PaintedBgColor: TColor;
 begin
   { 주의: <b><see cref="Paint"/> 가 <u>실제로 칠하는</u> 색을 돌려준다.</b> 조상의 기본은
     <c>Color</c> 인데 바는 그것을 쓰지 않고 <c>tab.bar</c> 를 칠한다 — 그래서 바 위에 얹은
@@ -1662,7 +1662,7 @@ begin
   end;
 end;
 
-procedure TSCCustomBar.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TCustomBar.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 주의: <b>글자를 재는 폰트와 그리는 폰트가 같아야 한다.</b> 여기서 폰트를 세우지 않으면
     캔버스가 만들어질 때의 기본값(system.font 9pt)으로 재고 그린다 — 컨트롤 Font 가 그보다
@@ -1710,14 +1710,14 @@ begin
   DrawBorderEdges;
 end;
 
-procedure TSCCustomBar.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TCustomBar.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
   SetHotItem(FindItemAt(AX, AY));
 end;
 
-procedure TSCCustomBar.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCustomBar.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1742,7 +1742,7 @@ begin
   end;
 end;
 
-procedure TSCCustomBar.CancelPointerTracking;
+procedure TCustomBar.CancelPointerTracking;
 begin
   inherited;
 
@@ -1755,7 +1755,7 @@ begin
   end;
 end;
 
-procedure TSCCustomBar.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCustomBar.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1788,7 +1788,7 @@ begin
   end;
 end;
 
-procedure TSCCustomBar.SetHotItem(AItem: TSCBarItem);
+procedure TCustomBar.SetHotItem(AItem: TBarItem);
 begin
   if FHotItem = AItem then
   begin
@@ -1818,7 +1818,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomBar.DoLongHint(AItem: TSCBarItem);
+procedure TCustomBar.DoLongHint(AItem: TBarItem);
 begin
   if not Assigned(FOnLongHint) then
   begin
@@ -1834,7 +1834,7 @@ begin
     FOnLongHint(Self, '');
 end;
 
-procedure TSCCustomBar.CMMouseLeave(var AMsg: TMessage);
+procedure TCustomBar.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1850,13 +1850,13 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomBar.Resize;
+procedure TCustomBar.Resize;
 begin
   inherited;
   InvalidateLayout;
 end;
 
-procedure TSCCustomBar.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TCustomBar.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   InvalidateLayout;
 

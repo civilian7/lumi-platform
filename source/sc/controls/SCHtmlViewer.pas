@@ -39,34 +39,34 @@ type
   ///   가려 막을 때가 그렇다). 세우지 않으면 핸들러가 한 일에 더해 뷰어가 <b>한 번 더</b>
   ///   연다.
   /// </remarks>
-  TSCHtmlLinkClickEvent = procedure(ASender: TObject; const AHref: string;
+  THtmlLinkClickEvent = procedure(ASender: TObject; const AHref: string;
     var ADone: Boolean) of object;
 
-  /// <summary><see cref="TSCHtmlLinkClickEvent"/> 와 같은 인자의 익명 메서드 — <see cref="SCEvent"/> 로 건다.</summary>
+  /// <summary><see cref="THtmlLinkClickEvent"/> 와 같은 인자의 익명 메서드 — <see cref="SCEvent"/> 로 건다.</summary>
   /// <param name="ASender">링크가 눌린 뷰어.</param>
   /// <param name="AHref"><c>&lt;a href&gt;</c> 에 적힌 주소.</param>
   /// <param name="ADone">
   ///   <c>True</c> 로 두면 뷰어의 기본 동작을 하지 않는다
-  ///   (<see cref="TSCHtmlLinkClickEvent"/> 의 설명 참조).
+  ///   (<see cref="THtmlLinkClickEvent"/> 의 설명 참조).
   /// </param>
-  TSCHtmlLinkClickProc = reference to procedure(ASender: TObject; const AHref: string;
+  THtmlLinkClickProc = reference to procedure(ASender: TObject; const AHref: string;
     var ADone: Boolean);
 
   /// <summary>
-  ///   D2D 기반 HTML/마크다운 문서 뷰어. TSCScrollControl 로 스크롤/테마 자동.
+  ///   D2D 기반 HTML/마크다운 문서 뷰어. TScrollControl 로 스크롤/테마 자동.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCHtmlViewer = class(TSCScrollControl, ISCAccessible, ISCEditTarget)
+  THtmlViewer = class(TScrollControl, ISCAccessible, ISCEditTarget)
   private
     FBasePath: string;
     FContentMarginX: Integer;
     FContentMarginY: Integer;
-    FBlocks: TArray<TSCHtmlBlock>;
+    FBlocks: TArray<THtmlBlock>;
     FHtml: string;
     FImgCache: TDictionary<string, ID2D1Bitmap>;
     FLastContentH: Integer;
     FLastDeviceGen: Cardinal;
-    FLinks: TList<TSCHtmlLinkHit>;
+    FLinks: TList<THtmlLinkHit>;
     FMonoFont: string;
     FOpenLinks: Boolean;
     FSelectable: Boolean;
@@ -84,10 +84,10 @@ type
       <c>MouseMove</c> 는 그때 한 번도 오지 않는다. }
     FAutoScroll: TTimer;
     { 마지막으로 그릴 때의 낱말 조각. 주의: <b>화면 좌표</b>라 스크롤하면 다시 채워진다. }
-    FWords: TList<TSCHtmlWordHit>;
+    FWords: TList<THtmlWordHit>;
 
-    FOnLinkClick: TSCHtmlLinkClickEvent;
-    function  DocColors: TSCHtmlDocColors;
+    FOnLinkClick: THtmlLinkClickEvent;
+    function  DocColors: THtmlDocColors;
     function  GetImage(const APath: string): ID2D1Bitmap;
     /// <summary>주어진 점 아래에 있는 링크의 주소.</summary>
     /// <param name="AX">클라이언트 X.</param>
@@ -101,7 +101,7 @@ type
     /// <summary>고른 범위를 앞뒤 정렬해 돌려준다. 고른 것이 없으면 <c>False</c>.</summary>
     function  SelRange(out AFromWord, AFromCaret, AToWord, AToCaret: Integer): Boolean;
     /// <summary>낱말의 <c>ACaret</c> 번째 글자 경계의 화면 X.</summary>
-    function  CaretX(const AWord: TSCHtmlWordHit; ACaret: Integer): Integer;
+    function  CaretX(const AWord: THtmlWordHit; ACaret: Integer): Integer;
     procedure SetSelectable(AValue: Boolean);
     procedure AutoScrollTick(ASender: TObject);
     procedure TrackSelection(AX, AY: Integer);
@@ -122,7 +122,7 @@ type
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState;
       AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure ThemeChanged; override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -263,19 +263,19 @@ type
     /// <summary>
     ///   본문의 링크가 눌렸다. <c>ADone := True</c> 로 기본 동작을 끌 수 있다.
     /// </summary>
-    property OnLinkClick: TSCHtmlLinkClickEvent read FOnLinkClick write FOnLinkClick;
+    property OnLinkClick: THtmlLinkClickEvent read FOnLinkClick write FOnLinkClick;
   end;
 
   /// <summary>
-  ///   구 이름. 새 코드는 <see cref="TSCHtmlViewer"/> 를 쓰세요.
+  ///   구 이름. 새 코드는 <see cref="THtmlViewer"/> 를 쓰세요.
   /// </summary>
-  TSCHtmlView = TSCHtmlViewer deprecated 'TSCHtmlViewer 로 개명됐습니다';
+  TSCHtmlView = THtmlViewer deprecated 'THtmlViewer 로 개명됐습니다';
 
-/// <summary>람다를 <see cref="TSCHtmlLinkClickEvent"/>(<c>OnLinkClick</c>) 로 바꾼다.</summary>
+/// <summary>람다를 <see cref="THtmlLinkClickEvent"/>(<c>OnLinkClick</c>) 로 바꾼다.</summary>
 /// <param name="AOwner">람다를 쥔 어댑터의 주인 — 보통 뷰어 자신. 주인이 해제될 때 람다도 풀린다.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
-function SCEvent(AOwner: TComponent; const AProc: TSCHtmlLinkClickProc): TSCHtmlLinkClickEvent; overload;
+function SCEvent(AOwner: TComponent; const AProc: THtmlLinkClickProc): THtmlLinkClickEvent; overload;
 
 implementation
 
@@ -296,42 +296,42 @@ uses
 {$ENDREGION}
 
 type
-  { 람다 하나를 쥐고 TSCHtmlLinkClickEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
-  TSCHtmlLinkClickAdapter = class(TComponent)
+  { 람다 하나를 쥐고 THtmlLinkClickEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
+  THtmlLinkClickAdapter = class(TComponent)
   public
-    Proc: TSCHtmlLinkClickProc;
+    Proc: THtmlLinkClickProc;
     procedure Invoke(ASender: TObject; const AHref: string; var ADone: Boolean);
   end;
 
-procedure TSCHtmlLinkClickAdapter.Invoke(ASender: TObject; const AHref: string; var ADone: Boolean);
+procedure THtmlLinkClickAdapter.Invoke(ASender: TObject; const AHref: string; var ADone: Boolean);
 begin
   // 주의: 지역 변수로 붙잡고 부른다 — 람다가 주인을 해제해도 도는 클로저는 산다.
   var LProc := Proc;
   LProc(ASender, AHref, ADone);
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCHtmlLinkClickProc): TSCHtmlLinkClickEvent;
+function SCEvent(AOwner: TComponent; const AProc: THtmlLinkClickProc): THtmlLinkClickEvent;
 begin
   Result := nil;
   if Assigned(AProc) then
   begin
     SCEventCheckOwner(AOwner);
-    var LAdapter := TSCHtmlLinkClickAdapter.Create(AOwner);
+    var LAdapter := THtmlLinkClickAdapter.Create(AOwner);
     LAdapter.Proc := AProc;
     Result := LAdapter.Invoke;
   end;
 end;
 
-function TSCHtmlViewer.IsFontStored: Boolean;
+function THtmlViewer.IsFontStored: Boolean;
 begin
   Result := not (SameText(Font.Name, SLang('system.font')) and (Font.Size = 11) and (Font.Style = [])
     and (Font.Color = clWindowText) and (Font.Charset = DEFAULT_CHARSET) and (Font.Pitch = TFontPitch.fpDefault));
 end;
 
-{ TSCHtmlViewer }
+{ THtmlViewer }
 
-{$REGION 'TSCHtmlViewer'}
-constructor TSCHtmlViewer.Create(AOwner: TComponent);
+{$REGION 'THtmlViewer'}
+constructor THtmlViewer.Create(AOwner: TComponent);
 begin
   inherited;
   ControlStyle := ControlStyle + [csOpaque];
@@ -346,8 +346,8 @@ begin
   FMonoFont := 'Consolas';
   FOpenLinks := True;
   FImgCache := TDictionary<string, ID2D1Bitmap>.Create;
-  FLinks := TList<TSCHtmlLinkHit>.Create;
-  FWords := TList<TSCHtmlWordHit>.Create;
+  FLinks := TList<THtmlLinkHit>.Create;
+  FWords := TList<THtmlWordHit>.Create;
   FAutoScroll := TTimer.Create(Self);
   FAutoScroll.Enabled := False;
   FAutoScroll.Interval := 50;
@@ -363,7 +363,7 @@ begin
   Height := 300;
 end;
 
-destructor TSCHtmlViewer.Destroy;
+destructor THtmlViewer.Destroy;
 begin
   FWords.Free;
   FLinks.Free;
@@ -371,7 +371,7 @@ begin
   inherited;
 end;
 
-function TSCHtmlViewer.LinkAt(AX, AY: Integer): string;
+function THtmlViewer.LinkAt(AX, AY: Integer): string;
 begin
   Result := '';
 
@@ -384,7 +384,7 @@ begin
   end;
 end;
 
-procedure TSCHtmlViewer.DoLinkClick(const AHref: string);
+procedure THtmlViewer.DoLinkClick(const AHref: string);
 begin
   var LDone := False;
 
@@ -404,7 +404,7 @@ begin
   SCUtils.SCShellExecute(AHref);
 end;
 
-procedure TSCHtmlViewer.MouseDown(AButton: TMouseButton; AShift: TShiftState;
+procedure THtmlViewer.MouseDown(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   inherited;
@@ -443,7 +443,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCHtmlViewer.MouseUp(AButton: TMouseButton; AShift: TShiftState;
+procedure THtmlViewer.MouseUp(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   inherited;
@@ -453,7 +453,7 @@ begin
 end;
 
 { 지금 커서 자리로 선택 끝을 옮긴다. 끌기 중과 자동 스크롤이 <b>같은 길</b>을 쓴다. }
-procedure TSCHtmlViewer.TrackSelection(AX, AY: Integer);
+procedure THtmlViewer.TrackSelection(AX, AY: Integer);
 begin
   var LCaret: Integer;
   var LNew := WordAt(AX, AY, LCaret);
@@ -467,7 +467,7 @@ end;
 
 { 주의: <b>넘어간 거리에 비례해</b> 굴린다 — 한 칸씩만 굴리면 긴 문서에서 끝까지 가는 데
   한참 걸리고, 크게 고정하면 조금만 넘겨도 훌쩍 지나간다. }
-procedure TSCHtmlViewer.AutoScrollTick(ASender: TObject);
+procedure THtmlViewer.AutoScrollTick(ASender: TObject);
 begin
   if not FSelecting then
   begin
@@ -512,7 +512,7 @@ end;
 
 { 주의: <b>고를 수 있는 컨트롤은 키를 받아야 한다.</b> <c>Ctrl+C</c> 는 편집기 밖에서도
   「복사」로 굳어 있어, 긁어 놓고 그것을 누르는 것이 사람의 기본 동작이다. }
-procedure TSCHtmlViewer.KeyDown(var Key: Word; Shift: TShiftState);
+procedure THtmlViewer.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
 
@@ -543,7 +543,7 @@ end;
 
   주의: <b>글자의 한가운데</b>를 넘으면 그 글자 뒤로 넘어간다 — 편집기가 캐럿을 놓는 규칙과
     같다. 왼쪽 끝을 기준으로 하면 글자를 고르려면 항상 한 칸 더 끌어야 한다. }
-function CaretIn(const AWord: TSCHtmlWordHit; AX: Integer): Integer;
+function CaretIn(const AWord: THtmlWordHit; AX: Integer): Integer;
 begin
   Result := 0;
 
@@ -564,7 +564,7 @@ begin
   end;
 end;
 
-function TSCHtmlViewer.WordAt(AX, AY: Integer; out ACaret: Integer): Integer;
+function THtmlViewer.WordAt(AX, AY: Integer; out ACaret: Integer): Integer;
 begin
   Result := -1;
   ACaret := 0;
@@ -604,7 +604,7 @@ begin
   end;
 end;
 
-function TSCHtmlViewer.CaretX(const AWord: TSCHtmlWordHit; ACaret: Integer): Integer;
+function THtmlViewer.CaretX(const AWord: THtmlWordHit; ACaret: Integer): Integer;
 begin
   if ACaret <= 0 then
   begin
@@ -619,7 +619,7 @@ begin
   Result := AWord.Stops[ACaret - 1];
 end;
 
-function TSCHtmlViewer.SelRange(out AFromWord, AFromCaret,
+function THtmlViewer.SelRange(out AFromWord, AFromCaret,
   AToWord, AToCaret: Integer): Boolean;
 begin
   Result := (FSelAnchor >= 0) and (FSelFocus >= 0);
@@ -646,7 +646,7 @@ begin
   end;
 end;
 
-procedure TSCHtmlViewer.SetSelectable(AValue: Boolean);
+procedure THtmlViewer.SetSelectable(AValue: Boolean);
 begin
   if FSelectable = AValue then
   begin
@@ -660,7 +660,7 @@ begin
   end;
 end;
 
-procedure TSCHtmlViewer.SelectAll;
+procedure THtmlViewer.SelectAll;
 begin
   if (not FSelectable) or (FWords.Count = 0) then
   begin
@@ -674,7 +674,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCHtmlViewer.SelectNone;
+procedure THtmlViewer.SelectNone;
 begin
   if (FSelAnchor < 0) and (FSelFocus < 0) then
   begin
@@ -688,7 +688,7 @@ begin
   Invalidate;
 end;
 
-function TSCHtmlViewer.SelectedText: string;
+function THtmlViewer.SelectedText: string;
 begin
   Result := '';
 
@@ -751,12 +751,12 @@ begin
   end;
 end;
 
-function TSCHtmlViewer.Text: string;
+function THtmlViewer.Text: string;
 begin
   Result := HtmlTextToPlain(FHtml);
 end;
 
-function TSCHtmlViewer.CopyToClipboard: Boolean;
+function THtmlViewer.CopyToClipboard: Boolean;
 begin
   var LText := SelectedText;
   if LText = '' then
@@ -771,7 +771,7 @@ begin
   end;
 end;
 
-procedure TSCHtmlViewer.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure THtmlViewer.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -809,7 +809,7 @@ begin
   end;
 end;
 
-function TSCHtmlViewer.GetImage(const APath: string): ID2D1Bitmap;
+function THtmlViewer.GetImage(const APath: string): ID2D1Bitmap;
 begin
   if FImgCache.TryGetValue(APath, Result) then
     Exit;
@@ -825,7 +825,7 @@ begin
   FImgCache.AddOrSetValue(APath, Result);   { nil 도 캐시 — 재시도 방지 }
 end;
 
-function TSCHtmlViewer.DocColors: TSCHtmlDocColors;
+function THtmlViewer.DocColors: THtmlDocColors;
 begin
   Result.Text      := Theme('text');
   Result.Secondary := Theme('text.secondary');
@@ -837,7 +837,7 @@ begin
   Result.Rule      := Theme('border');
 end;
 
-procedure TSCHtmlViewer.LoadFromStream(AStream: TStream; AAsMarkdown: Boolean);
+procedure THtmlViewer.LoadFromStream(AStream: TStream; AAsMarkdown: Boolean);
 var
   LSL: TStringList;
 begin
@@ -853,7 +853,7 @@ begin
   end;
 end;
 
-procedure TSCHtmlViewer.LoadFromFile(const AFileName: string; AAsMarkdown: Boolean);
+procedure THtmlViewer.LoadFromFile(const AFileName: string; AAsMarkdown: Boolean);
 begin
   var LStream := TFileStream.Create(AFileName, fmOpenRead or fmShareDenyWrite);
   try
@@ -863,7 +863,7 @@ begin
   end;
 end;
 
-procedure TSCHtmlViewer.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure THtmlViewer.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 둥근 모서리 바깥을 부모색으로 먼저 덮는다 — 안 덮으면 네 귀퉁이에 직전 내용이 남는다
     (스타일이 Radius 를 주지 않으면 각진 사각이라 아무 일도 없다). }
@@ -895,7 +895,7 @@ begin
     end;
 
   { 측정 — 폭(워드랩) 기준 전체 높이 산출 후 콘텐츠 크기 갱신 }
-  var LH := TSCHtmlRenderer.RenderDoc(D2D, FBlocks, LCR, 0, Font.Name, Font.Size,
+  var LH := THtmlRenderer.RenderDoc(D2D, FBlocks, LCR, 0, Font.Name, Font.Size,
     FMonoFont, LColors, True, LImgFn, FContentMarginX, FContentMarginY);
   if LH <> FLastContentH then
   begin
@@ -908,7 +908,7 @@ begin
   //   바뀌므로, 지우지 않고 쌓으면 옛 자리가 계속 눌린다.
   FLinks.Clear;
   FWords.Clear;
-  TSCHtmlRenderer.RenderDoc(D2D, FBlocks, LCR, ScrollTop, Font.Name, Font.Size,
+  THtmlRenderer.RenderDoc(D2D, FBlocks, LCR, ScrollTop, Font.Name, Font.Size,
     FMonoFont, LColors, False, LImgFn, FContentMarginX, FContentMarginY, FLinks,
     FWords);
 
@@ -1016,14 +1016,14 @@ begin
   PaintScrollBars(D2D);
 end;
 
-procedure TSCHtmlViewer.Reparse;
+procedure THtmlViewer.Reparse;
 begin
   FBlocks := HtmlParseDoc(FHtml, DocColors);
   FLastContentH := -1;
   Invalidate;
 end;
 
-procedure TSCHtmlViewer.SetContentMarginX(AValue: Integer);
+procedure THtmlViewer.SetContentMarginX(AValue: Integer);
 begin
   if FContentMarginX <> AValue then
   begin
@@ -1033,7 +1033,7 @@ begin
   end;
 end;
 
-procedure TSCHtmlViewer.SetContentMarginY(AValue: Integer);
+procedure THtmlViewer.SetContentMarginY(AValue: Integer);
 begin
   if FContentMarginY <> AValue then
   begin
@@ -1043,30 +1043,30 @@ begin
   end;
 end;
 
-procedure TSCHtmlViewer.SetHtml(const AValue: string);
+procedure THtmlViewer.SetHtml(const AValue: string);
 begin
   FHtml := AValue;
   Reparse;
 end;
 
-procedure TSCHtmlViewer.SetMarkdown(const AValue: string);
+procedure THtmlViewer.SetMarkdown(const AValue: string);
 begin
   FHtml := MarkdownToHtml(AValue);
   Reparse;
 end;
 
-procedure TSCHtmlViewer.ThemeChanged;
+procedure THtmlViewer.ThemeChanged;
 begin
   inherited;
   Reparse;   { 색상 토큰이 런에 박히므로 재파싱 }
 end;
 
-function TSCHtmlViewer.UIARole: TSCUIARole;
+function THtmlViewer.UIARole: TSCUIARole;
 begin
   Result := urDocument;
 end;
 
-function TSCHtmlViewer.UIAName: string;
+function THtmlViewer.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -1075,147 +1075,147 @@ begin
   end;
 end;
 
-function TSCHtmlViewer.UIAValue: string;
+function THtmlViewer.UIAValue: string;
 begin
   Result := FHtml;
 end;
 
-function TSCHtmlViewer.UIAPatterns: TSCUIAPatterns;
+function THtmlViewer.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upValue, upScroll];
 end;
 
-function TSCHtmlViewer.UIAEnabled: Boolean;
+function THtmlViewer.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCHtmlViewer.UIAInvoke;
+procedure THtmlViewer.UIAInvoke;
 begin
   // Invoke 패턴 미지원(no-op).
 end;
 
-function TSCHtmlViewer.UIAToggleState: TSCUIAToggle;
+function THtmlViewer.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCHtmlViewer.UIAToggle;
+procedure THtmlViewer.UIAToggle;
 begin
   // Toggle 패턴 미지원(no-op).
 end;
 
-function TSCHtmlViewer.UIAReadOnly: Boolean;
+function THtmlViewer.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCHtmlViewer.UIASetValue(const AValue: string);
+procedure THtmlViewer.UIASetValue(const AValue: string);
 begin
   // 읽기 전용 뷰어 — Value 설정 무시(no-op).
 end;
 
-function TSCHtmlViewer.UIAElements: TSCUIAElements;
+function THtmlViewer.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCHtmlViewer.UIAElementInvoke(const AId: Integer);
+procedure THtmlViewer.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCHtmlViewer.UIAElementSelect(const AId: Integer);
+procedure THtmlViewer.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCHtmlViewer.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure THtmlViewer.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCHtmlViewer.UIASelected: Boolean;
+function THtmlViewer.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCHtmlViewer.UIASelectSelf;
+procedure THtmlViewer.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCHtmlViewer.UIAElementToggle(const AId: Integer);
+procedure THtmlViewer.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCHtmlViewer.UIARange: TSCUIARange;
+function THtmlViewer.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCHtmlViewer.UIARangeSetValue(const AValue: Double);
+procedure THtmlViewer.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCHtmlViewer.UIAExpanded: Boolean;
+function THtmlViewer.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCHtmlViewer.UIAExpandSelf(const AExpand: Boolean);
+procedure THtmlViewer.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCHtmlViewer (ISCEditTarget)'}
-function TSCHtmlViewer.CanCut: Boolean;
+{$REGION 'THtmlViewer (ISCEditTarget)'}
+function THtmlViewer.CanCut: Boolean;
 begin
   Result := False;
 end;
 
-function TSCHtmlViewer.CanCopy: Boolean;
+function THtmlViewer.CanCopy: Boolean;
 begin
   Result := True;
 end;
 
-function TSCHtmlViewer.CanPaste: Boolean;
+function THtmlViewer.CanPaste: Boolean;
 begin
   Result := False;
 end;
 
-function TSCHtmlViewer.CanDelete: Boolean;
+function THtmlViewer.CanDelete: Boolean;
 begin
   Result := False;
 end;
 
-function TSCHtmlViewer.CanSelectAll: Boolean;
+function THtmlViewer.CanSelectAll: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCHtmlViewer.EditCut;
+procedure THtmlViewer.EditCut;
 begin
 end;
 
-procedure TSCHtmlViewer.EditCopy;
+procedure THtmlViewer.EditCopy;
 begin
   CopyToClipboard;
 end;
 
-procedure TSCHtmlViewer.EditPaste;
+procedure THtmlViewer.EditPaste;
 begin
 end;
 
-procedure TSCHtmlViewer.EditDelete;
+procedure THtmlViewer.EditDelete;
 begin
 end;
 
-procedure TSCHtmlViewer.EditSelectAll;
+procedure THtmlViewer.EditSelectAll;
 begin
   SelectAll;
 end;
@@ -1224,6 +1224,6 @@ end;
 initialization
   { 옛 이름으로 저장된 .dfm 도 그대로 읽히게 한다 — 클래스명이 스트림에 문자열로
     박히므로 별칭을 등록하지 않으면 EClassNotFound 로 폼이 뜨지 않는다. }
-  RegisterClassAlias(TSCHtmlViewer, 'TSCHtmlView');
+  RegisterClassAlias(THtmlViewer, 'TSCHtmlView');
 
 end.

@@ -5,7 +5,7 @@
   통째로 꺼야 한다. DevExpress BarManager 의
   Customize 가 하는 일을 같은 자리에 둔다.
 
-  주의: <b>저장 열쇠는 <c>TSCBarItem.Name</c> 이다 — 캡션이 아니다.</b> 캡션은 번역되고 문구가
+  주의: <b>저장 열쇠는 <c>TBarItem.Name</c> 이다 — 캡션이 아니다.</b> 캡션은 번역되고 문구가
   바뀐다. 이름이 없는 항목(구분선·간격)은 <b>목록에 내지 않는다</b> — 사용자가 고를 것도
   아니고 되돌릴 때 가릴 수도 없다(<c>SCBarContainer.SaveLayout</c> 과 같은 규칙).
 
@@ -22,7 +22,7 @@ interface
 uses
   System.Classes,
   Vcl.Controls,
-  SCBar,            { TSCToolBar · TSCToolItem }
+  SCBar,            { TToolBar · TToolItem }
   SCBarContainer,
   SCButtons,
   SCForm,
@@ -34,16 +34,16 @@ uses
 type
   /// <summary>도구 모음 사용자 지정 대화상자.</summary>
   /// <remarks>주의: <see cref="Execute"/> 로 띄웁니다 — 생성자를 직접 부르지 마십시오.</remarks>
-  TSCBarCustomizeDialog = class(TSCDialog)
+  TBarCustomizeDialog = class(TDialog)
   private
-    FContainer: TSCBarContainer;
-    FBandList: TSCListBox;
-    FItemList: TSCListBox;
+    FContainer: TBarContainer;
+    FBandList: TListBox;
+    FItemList: TListBox;
     FDownButton: TSCButton;
     FUpButton: TSCButton;
     /// <summary>목록을 채우는 중인가 — 그때 오는 신호는 사용자의 뜻이 아니다.</summary>
     FFilling: Boolean;
-    function  CurrentBar: TSCToolBar;
+    function  CurrentBar: TToolBar;
     procedure BandChecked(ASender: TObject; AIndex: Integer);
     procedure BandSelected(ASender: TObject; AIndex: Integer);
     procedure FillBands;
@@ -57,7 +57,7 @@ type
   public
     /// <summary>대화상자를 만듭니다. <see cref="Execute"/> 가 씁니다.</summary>
     /// <param name="AContainer">꾸밀 툴바 컨테이너.</param>
-    constructor CreateFor(AContainer: TSCBarContainer); reintroduce;
+    constructor CreateFor(AContainer: TBarContainer); reintroduce;
 
     /// <summary>사용자 지정 대화상자를 띄웁니다.</summary>
     /// <param name="AContainer">꾸밀 툴바 컨테이너. <c>nil</c> 이면 아무 일도 하지 않습니다.</param>
@@ -67,7 +67,7 @@ type
     ///   주의: <b>바꾼 것은 즉시 반영됩니다</b> — 닫기는 「끝냈다」는 뜻일 뿐 「적용」이 아닙니다.
     ///   그래서 <b>취소 단추를 두지 않습니다</b>: 되돌릴 길은 「기본값으로」입니다.
     /// </remarks>
-    class function Execute(AContainer: TSCBarContainer): Boolean;
+    class function Execute(AContainer: TBarContainer): Boolean;
   end;
 
 resourcestring
@@ -131,9 +131,9 @@ begin
   Result := HtmlTextToPlain(Result.Substring(0, LCut)).Trim;
 end;
 
-{$REGION 'TSCBarCustomizeDialog'}
+{$REGION 'TBarCustomizeDialog'}
 
-constructor TSCBarCustomizeDialog.CreateFor(AContainer: TSCBarContainer);
+constructor TBarCustomizeDialog.CreateFor(AContainer: TBarContainer);
 begin
   inherited CreateNew(nil);
 
@@ -147,7 +147,7 @@ begin
   SetTitle(SRes(@SBarCustomizeTitle));
 end;
 
-class function TSCBarCustomizeDialog.Execute(AContainer: TSCBarContainer): Boolean;
+class function TBarCustomizeDialog.Execute(AContainer: TBarContainer): Boolean;
 begin
   Result := False;
 
@@ -157,7 +157,7 @@ begin
   end;
 
   var LBefore := AContainer.SaveLayout;
-  var LForm := TSCBarCustomizeDialog.CreateFor(AContainer);
+  var LForm := TBarCustomizeDialog.CreateFor(AContainer);
   try
     LForm.ShowModal;
   finally
@@ -169,11 +169,11 @@ begin
   Result := AContainer.SaveLayout <> LBefore;
 end;
 
-procedure TSCBarCustomizeDialog.CreateControls;
+procedure TBarCustomizeDialog.CreateControls;
 begin
   { 주의: 단추 줄을 <b>먼저</b> 만든다 — 생성자가 alBottom 을 세우므로, 그 뒤에 만드는
     alClient 컨트롤이 남은 자리를 차지한다. 순서를 뒤집으면 본문이 푸터 자리까지 먹는다. }
-  var LFooter := TSCDialogFooter.Create(Self, [dbOK]);
+  var LFooter := TDialogFooter.Create(Self, [dbOK]);
   LFooter.Density := cdCompact;
   LFooter.BtnOK.Caption := SRes(@SCommonClose);
 
@@ -198,7 +198,7 @@ begin
   LLeftCap.AutoSize := False;
   LLeftCap.Height := ScaleValue(20);
 
-  FBandList := TSCListBox.Create(Self);
+  FBandList := TListBox.Create(Self);
   FBandList.Parent := LLeft;
   FBandList.Align := alClient;
   FBandList.ShowCheckBoxes := True;
@@ -252,7 +252,7 @@ begin
   LRightCap.AutoSize := False;
   LRightCap.Height := ScaleValue(20);
 
-  FItemList := TSCListBox.Create(Self);
+  FItemList := TListBox.Create(Self);
   FItemList.Parent := LRight;
   FItemList.Align := alClient;
   FItemList.ShowCheckBoxes := True;
@@ -270,7 +270,7 @@ begin
   FillBands;
 end;
 
-function TSCBarCustomizeDialog.CurrentBar: TSCToolBar;
+function TBarCustomizeDialog.CurrentBar: TToolBar;
 begin
   Result := nil;
 
@@ -281,7 +281,7 @@ begin
     Exit;
   end;
 
-  var LBand := TSCBarBand(FBandList.Items[LAt].Data);
+  var LBand := TBarBand(FBandList.Items[LAt].Data);
 
   if Assigned(LBand) then
   begin
@@ -289,7 +289,7 @@ begin
   end;
 end;
 
-procedure TSCBarCustomizeDialog.FillBands;
+procedure TBarCustomizeDialog.FillBands;
 begin
   FFilling := True;
   try
@@ -328,7 +328,7 @@ begin
   FillItems;
 end;
 
-procedure TSCBarCustomizeDialog.FillItems;
+procedure TBarCustomizeDialog.FillItems;
 begin
   FFilling := True;
   try
@@ -392,14 +392,14 @@ begin
   UpdateButtons;
 end;
 
-procedure TSCBarCustomizeDialog.BandChecked(ASender: TObject; AIndex: Integer);
+procedure TBarCustomizeDialog.BandChecked(ASender: TObject; AIndex: Integer);
 begin
   if FFilling or (AIndex < 0) or (AIndex >= FBandList.Items.Count) then
   begin
     Exit;
   end;
 
-  var LBand := TSCBarBand(FBandList.Items[AIndex].Data);
+  var LBand := TBarBand(FBandList.Items[AIndex].Data);
 
   if not Assigned(LBand) or not Assigned(LBand.Bar) then
   begin
@@ -410,7 +410,7 @@ begin
   FContainer.SetBandVisible(LBand.Bar, FBandList.Items[AIndex].Checked);
 end;
 
-procedure TSCBarCustomizeDialog.BandSelected(ASender: TObject; AIndex: Integer);
+procedure TBarCustomizeDialog.BandSelected(ASender: TObject; AIndex: Integer);
 begin
   if FFilling then
   begin
@@ -427,14 +427,14 @@ begin
   UpdateButtons;
 end;
 
-procedure TSCBarCustomizeDialog.ItemChecked(ASender: TObject; AIndex: Integer);
+procedure TBarCustomizeDialog.ItemChecked(ASender: TObject; AIndex: Integer);
 begin
   if FFilling or (AIndex < 0) or (AIndex >= FItemList.Items.Count) then
   begin
     Exit;
   end;
 
-  var LTool := TSCToolItem(FItemList.Items[AIndex].Data);
+  var LTool := TToolItem(FItemList.Items[AIndex].Data);
 
   if not Assigned(LTool) then
   begin
@@ -447,7 +447,7 @@ begin
   FContainer.Relayout;
 end;
 
-procedure TSCBarCustomizeDialog.MoveClick(ASender: TObject);
+procedure TBarCustomizeDialog.MoveClick(ASender: TObject);
 begin
   var LAt := FItemList.SelectedIndex;
 
@@ -456,7 +456,7 @@ begin
     Exit;
   end;
 
-  var LTool := TSCToolItem(FItemList.Items[LAt].Data);
+  var LTool := TToolItem(FItemList.Items[LAt].Data);
 
   if not Assigned(LTool) then
   begin
@@ -474,7 +474,7 @@ begin
   { 주의: <b>옮길 자리는 <u>이웃 항목의 실제 Index</u> 다</b> — 목록에는 이름 없는 항목
     (구분선·간격)이 빠져 있어, 목록의 칸 수와 컬렉션의 번호가 <b>같지 않다</b>.
     목록 번호로 옮기면 엉뚱한 자리로 간다. }
-  var LNeighbour := TSCToolItem(FItemList.Items[LNext].Data);
+  var LNeighbour := TToolItem(FItemList.Items[LNext].Data);
 
   if not Assigned(LNeighbour) then
   begin
@@ -489,13 +489,13 @@ begin
   UpdateButtons;
 end;
 
-procedure TSCBarCustomizeDialog.ResetClick(ASender: TObject);
+procedure TBarCustomizeDialog.ResetClick(ASender: TObject);
 begin
   FContainer.RestoreDefaultLayout;
   FillBands;
 end;
 
-procedure TSCBarCustomizeDialog.UpdateButtons;
+procedure TBarCustomizeDialog.UpdateButtons;
 begin
   var LAt := FItemList.SelectedIndex;
   var LCount := FItemList.Items.Count;

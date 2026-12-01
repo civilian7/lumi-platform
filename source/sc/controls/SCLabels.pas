@@ -1,4 +1,4 @@
-﻿{ SC 텍스트 라벨 — TSCLabel(그래픽 컨트롤)·TSCLinkLabel(윈도우드 컨트롤)과 필수 표시 위치 열거형. }
+﻿{ SC 텍스트 라벨 — TSCLabel(그래픽 컨트롤)·TLinkLabel(윈도우드 컨트롤)과 필수 표시 위치 열거형. }
 unit SCLabels;
 
 interface
@@ -13,7 +13,7 @@ uses
   SCBase,
   SCDirect2D,
   SCBlink,
-  SCCanvas,       { TSCVertAlign — Layout. 주의: Vcl.StdCtrls 의 TTextLayout 을 대신한다 }
+  SCCanvas,       { TVertAlign — Layout. 주의: Vcl.StdCtrls 의 TTextLayout 을 대신한다 }
   SCUIAProvider,
   SCUITypes;
 {$ENDREGION}
@@ -31,7 +31,7 @@ type
   ///   D2D 레이블 (TGraphicControl 기반, HWND 없음).
   ///   TLabel의 주요 기능 지원: Caption, Alignment, WordWrap, AutoSize, Layout, Transparent.
   /// </summary>
-  TSCRequiredPosition = (
+  TRequiredPosition = (
     rpLeftTop,
     rpRightTop
   );
@@ -42,7 +42,7 @@ type
   ///   자동 크기(<c>AutoSize</c>)로 라벨이 글자에 맞춰 커지는 상태에서도 넘칠 일이 없어
   ///   드러나지 않습니다 — 폭이 고정된 라벨(<c>Align</c>·<c>Anchors</c>·직접 지정)에서만 보입니다.
   /// </remarks>
-  TSCLabelEllipsis = (
+  TLabelEllipsis = (
     /// <summary>줄이지 않습니다. 넘치는 글자는 잘려 보입니다.</summary>
     leNone,
     /// <summary>뒤쪽을 '…' 로 줄입니다(기본).</summary>
@@ -58,15 +58,15 @@ type
   ///   <b>창을 갖는</b>(HWND) 라벨 계열의 공통 조상. 캡션·정렬·자동크기·다국어 키를 제공한다.
   /// </summary>
   /// <remarks>
-  ///   주의: <see cref="TSCCustomGraphicLabel"/> 과 <b>내용이 거의 같은 쌍둥이</b>다 — 라벨 계열은
+  ///   주의: <see cref="TCustomGraphicLabel"/> 과 <b>내용이 거의 같은 쌍둥이</b>다 — 라벨 계열은
   ///   창이 필요한 것(링크: <c>WM_GETOBJECT</c> 를 받아야 UIA 트리에 뜬다)과 창이 없어야 하는 것
   ///   (일반 라벨: 부모 배경이 비치는 진짜 투명)이 갈리는데, Delphi 는 단일 상속이라 두 갈래가
-  ///   조상을 공유할 수 없다. 같은 이유로 <c>TSCBorderedControl</c>/<c>TSCBorderedGraphicControl</c>
+  ///   조상을 공유할 수 없다. 같은 이유로 <c>TBorderedControl</c>/<c>TBorderedGraphicControl</c>
   ///   도 쌍으로 존재한다 — 그 선례를 따른다.
   ///   <para>필드를 <c>protected</c> 로 두는 것은 의도한 것이다. 자손(라벨 본체)이 렌더·측정에서
   ///   캡션을 자주 만지는데, 프로퍼티 경유로 바꾸면 얻는 것 없이 코드만 길어진다.</para>
   /// </remarks>
-  TSCCustomLabel = class(TSCCustomControl)
+  TCustomLabel = class(TSCCustomControl)
   protected
     FAlignment: TAlignment;
     FAutoSize: Boolean;
@@ -161,9 +161,9 @@ type
 
   /// <summary>
   ///   <b>창이 없는</b>(그래픽) 라벨 계열의 공통 조상. 멤버 구성은
-  ///   <see cref="TSCCustomLabel"/> 과 같다 — 갈라진 이유는 그쪽 설명을 참조.
+  ///   <see cref="TCustomLabel"/> 과 같다 — 갈라진 이유는 그쪽 설명을 참조.
   /// </summary>
-  TSCCustomGraphicLabel = class(TSCGraphicControl)
+  TCustomGraphicLabel = class(TSCGraphicControl)
   protected
     FAlignment: TAlignment;
     FAutoSize: Boolean;
@@ -184,9 +184,9 @@ type
     /// <summary>캡션이 바뀌면 캐시를 다시 뜨고 자동 크기·그림을 되맞춘다.</summary>
     procedure CMTextChanged(var AMsg: TMessage); message CM_TEXTCHANGED;
 
-    /// <summary><see cref="TSCCustomLabel.AdjustBounds"/> 와 같다.</summary>
+    /// <summary><see cref="TCustomLabel.AdjustBounds"/> 와 같다.</summary>
     procedure AdjustBounds; virtual;
-    /// <summary><see cref="TSCCustomLabel.AutoSizePadWidth"/> 와 같다.</summary>
+    /// <summary><see cref="TCustomLabel.AutoSizePadWidth"/> 와 같다.</summary>
     function  AutoSizePadWidth: Integer; virtual;
     /// <summary>부모가 붙은 뒤, 부모 없이 미뤄 둔 자동 크기 맞춤을 수행한다.</summary>
     procedure SetParent(AParent: TWinControl); override;
@@ -211,7 +211,7 @@ type
     ///   채우므로 버려도 잃는 것이 없다.
     /// </remarks>
     function  IsLabelCaptionStored: Boolean; virtual;
-    /// <summary><see cref="TSCCustomLabel.MeasureCaption"/> 와 같다.</summary>
+    /// <summary><see cref="TCustomLabel.MeasureCaption"/> 와 같다.</summary>
     function  MeasureCaption: string; virtual;
   public
     constructor Create(AOwner: TComponent); override;
@@ -247,16 +247,16 @@ type
   ///   (<c>TSCUIAProvider.AppendGraphicChildren</c>) — 그리드 셀과 같은 방식이다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCLabel = class(TSCCustomGraphicLabel, ISCAccessible, ISCBlinkable, ISCUIALabelFor)
+  TSCLabel = class(TCustomGraphicLabel, ISCAccessible, ISCBlinkable, ISCUIALabelFor)
   private
     FBlink: Boolean;
     FBlinkHidden: Boolean;
-    FEllipsis: TSCLabelEllipsis;
+    FEllipsis: TLabelEllipsis;
     FFocusControl: TWinControl;
     FColor: TColor;
-    FLayout: TSCVertAlign;
+    FLayout: TVertAlign;
     FRequired: Boolean;
-    FRequiredPosition: TSCRequiredPosition;
+    FRequiredPosition: TRequiredPosition;
     FShowAccelChar: Boolean;
     FTextColor: TColor;
     FTransparent: Boolean;
@@ -292,10 +292,10 @@ type
     procedure SetShowAccelChar(AValue: Boolean);
 
     procedure SetBlink(AValue: Boolean);
-    procedure SetEllipsis(AValue: TSCLabelEllipsis);
-    procedure SetLayout(AValue: TSCVertAlign);
+    procedure SetEllipsis(AValue: TLabelEllipsis);
+    procedure SetLayout(AValue: TVertAlign);
     procedure SetRequired(AValue: Boolean);
-    procedure SetRequiredPosition(AValue: TSCRequiredPosition);
+    procedure SetRequiredPosition(AValue: TRequiredPosition);
     procedure SetTransparent(AValue: Boolean);
     procedure SetUseHtml(AValue: Boolean);
     procedure SetWordWrap(AValue: Boolean);
@@ -368,12 +368,12 @@ type
     procedure UIAExpandSelf(const AExpand: Boolean);
 
   // 주의: 아래는 published 여야 한다 — public 이면 클래식 RTTI 가 없어 DFM 스트리밍이 안 되고,
-  // 폼 디자이너에서 Caption 을 지정한 TSCLabel(파생 TSCDbText 포함)이 EReadError 로 폼 생성에 실패한다.
+  // 폼 디자이너에서 Caption 을 지정한 TSCLabel(파생 TDbText 포함)이 EReadError 로 폼 생성에 실패한다.
   published
-    /// <summary>True 면 <see cref="TSCBlinkManager"/> 의 전역 공용 주기에 맞춰 캡션을 깜빡입니다.</summary>
+    /// <summary>True 면 <see cref="TBlinkManager"/> 의 전역 공용 주기에 맞춰 캡션을 깜빡입니다.</summary>
     /// <remarks>
-    ///   <para>개별 주기는 없다 — <c>TSCBlinkManager.Instance</c> 라는 <b>단일 전역 타이머</b>를
-    ///   공유하므로, 이 속성을 켠 여러 컨트롤(다른 <c>TSCLabel</c>, <c>TSCStatusPanel</c> 등)은
+    ///   <para>개별 주기는 없다 — <c>TBlinkManager.Instance</c> 라는 <b>단일 전역 타이머</b>를
+    ///   공유하므로, 이 속성을 켠 여러 컨트롤(다른 <c>TSCLabel</c>, <c>TStatusPanel</c> 등)은
     ///   전부 같은 박자로 위상이 어긋나지 않게 깜빡인다.</para>
     ///   <para>디자인타임(<c>csDesigning</c>)에는 값만 저장될 뿐 매니저에 등록하지 않는다 —
     ///   IDE 폼 디자이너 위에서 계속 깜빡이면 작업에 방해가 된다.</para>
@@ -388,10 +388,10 @@ type
     /// </summary>
     /// <remarks>
     ///   경로·URL 처럼 <b>끝이 중요한</b> 문자열은 <c>lePath</c> 로 두십시오 — 뒤쪽을 줄이면
-    ///   정작 봐야 할 파일명이 사라집니다. 자세한 것은 <see cref="TSCLabelEllipsis"/>.
+    ///   정작 봐야 할 파일명이 사라집니다. 자세한 것은 <see cref="TLabelEllipsis"/>.
     ///   주의: <c>WordWrap</c> 이 켜져 있으면 줄바꿈이 이겨 이 값은 쓰이지 않습니다.
     /// </remarks>
-    property Ellipsis: TSCLabelEllipsis read FEllipsis write SetEllipsis default leEnd;
+    property Ellipsis: TLabelEllipsis read FEllipsis write SetEllipsis default leEnd;
     property Enabled;
 
     /// <summary>
@@ -409,11 +409,11 @@ type
     property FocusControl: TWinControl read FFocusControl write SetFocusControl;
     property Font;
     /// <summary>캡션 세로 정렬(기본 가운데).</summary>
-    property Layout: TSCVertAlign read FLayout write SetLayout default svaCenter;
+    property Layout: TVertAlign read FLayout write SetLayout default svaCenter;
     /// <summary>True 면 필수 입력 항목임을 나타내는 별표(*)를 표시합니다. 색은 테마 토큰 'required.mark'.</summary>
     property Required: Boolean read FRequired write SetRequired default False;
     /// <summary>별표(*) 표시 위치 — 텍스트 기준 좌상단(rpLeftTop) 또는 우상단(rpRightTop). 기본 우상단.</summary>
-    property RequiredPosition: TSCRequiredPosition read FRequiredPosition write SetRequiredPosition default rpRightTop;
+    property RequiredPosition: TRequiredPosition read FRequiredPosition write SetRequiredPosition default rpRightTop;
 
     /// <summary>
     ///   True(기본)면 캡션의 <c>&amp;</c> 를 액셀러레이터로 해석합니다.
@@ -455,7 +455,7 @@ type
     ///   폭에 맞춰 여러 줄로 접을지(기본 False).
     /// </summary>
     /// <remarks>
-    ///   주의: 접으려면 <see cref="TSCCustomLabel.AutoSize"/> 를 <b>끄고</b> 폭을 고정해야 합니다 —
+    ///   주의: 접으려면 <see cref="TCustomLabel.AutoSize"/> 를 <b>끄고</b> 폭을 고정해야 합니다 —
     ///   AutoSize 가 켜져 있으면 컨트롤이 한 줄 길이로 늘어나 접힐 일이 없습니다.
     /// </remarks>
     property WordWrap: Boolean read FWordWrap write SetWordWrap default False;
@@ -469,7 +469,7 @@ type
   ///   하이퍼링크 역할이 없어 urButton 을 사용한다.</para>
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCLinkLabel = class(TSCCustomLabel, ISCAccessible)
+  TLinkLabel = class(TCustomLabel, ISCAccessible)
   private
     FHot: Boolean;
     FOnClick: TNotifyEvent;
@@ -480,7 +480,7 @@ type
   protected
     procedure Click; override;
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
@@ -513,7 +513,7 @@ type
   published
     /// <summary>연결할 표준 액션. 누르면 실행되고(주소가 있으면 그것도 연다) 캡션·활성·힌트가 액션을 따라간다.</summary>
     property Action;
-    { Alignment·AutoSize·Caption·LangKey 는 TSCCustomLabel 에서 온다.
+    { Alignment·AutoSize·Caption·LangKey 는 TCustomLabel 에서 온다.
       주의: AutoSize 는 이 컨트롤에서 특히 쓸모가 있다 — 기본 폭이 100 이라 켜지 않으면
       긴 캡션이 조용히 잘리는데, 링크는 문장에 끼워 넣느라 길이가 제각각이다. }
     /// <summary>
@@ -529,7 +529,7 @@ type
   end;
 
   /// <summary>도움말 라벨이 여는 대상의 종류.</summary>
-  TSCHelpKind = (
+  THelpKind = (
     /// <summary>주소를 기본 브라우저로(<c>URL</c>).</summary>
     hkUrl,
     /// <summary>로컬 파일을 연결된 앱으로(<c>FilePath</c> — PDF·HTML·MD 등. 상대 경로는 실행 파일 기준).</summary>
@@ -546,7 +546,7 @@ type
   /// <param name="AKind">열 종류.</param>
   /// <param name="ATarget">풀린 대상 — URL 이거나 절대 경로거나 주제 키.</param>
   /// <param name="ADone">앱이 처리했으면 True.</param>
-  TSCHelpOpenEvent = procedure(ASender: TObject; AKind: TSCHelpKind; const ATarget: string;
+  THelpOpenEvent = procedure(ASender: TObject; AKind: THelpKind; const ATarget: string;
     var ADone: Boolean) of object;
 
   /// <summary>
@@ -562,14 +562,14 @@ type
   ///   <para>캡션 기본값은 「도움말」. 비워 두면 <c>UIAName</c> 이 대상으로 떨어지므로 캡션을 둔다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCHelpLabel = class(TSCLinkLabel)
+  THelpLabel = class(TLinkLabel)
   private
     FBrowser: string;
     FFilePath: string;
-    FHelpKind: TSCHelpKind;
+    FHelpKind: THelpKind;
     FTopic: string;
 
-    FOnBeforeOpen: TSCHelpOpenEvent;
+    FOnBeforeOpen: THelpOpenEvent;
 
     /// <summary>종류에 따른 대상 — 상대 파일 경로는 실행 파일 폴더 기준 절대 경로로.</summary>
     function  ResolvedTarget: string;
@@ -586,11 +586,11 @@ type
     /// <summary><c>hkLocalFile</c>·<c>hkInternal</c> 의 파일. 상대 경로면 실행 파일 폴더 기준.</summary>
     property FilePath: string read FFilePath write FFilePath;
     /// <summary>여는 방식. 기본 <c>hkUrl</c>.</summary>
-    property HelpKind: TSCHelpKind read FHelpKind write FHelpKind default hkUrl;
+    property HelpKind: THelpKind read FHelpKind write FHelpKind default hkUrl;
     /// <summary><c>hkInternal</c> 의 주제 키 — 앱의 도움말 창이 해석한다.</summary>
     property Topic: string read FTopic write FTopic;
     /// <summary>열기 직전. <c>ADone := True</c> 면 컴포넌트는 손대지 않는다.</summary>
-    property OnBeforeOpen: TSCHelpOpenEvent read FOnBeforeOpen write FOnBeforeOpen;
+    property OnBeforeOpen: THelpOpenEvent read FOnBeforeOpen write FOnBeforeOpen;
   end;
 
 /// <summary>링크 라벨이 열어도 되는 주소인가 — 위험한 것만 막는다.</summary>
@@ -604,7 +604,7 @@ type
 function SCIsSafeLinkTarget(const AUrl: string): Boolean;
 
 resourcestring
-  SLabelsHelpKindInternalFormat = 'TSCHelpLabel(%s): hkInternal 은 앱이 OnBeforeOpen 에서 처리해야 합니다 — 대상 %s';
+  SLabelsHelpKindInternalFormat = 'THelpLabel(%s): hkInternal 은 앱이 OnBeforeOpen 에서 처리해야 합니다 — 대상 %s';
 
 implementation
 
@@ -691,9 +691,9 @@ begin
   end;
 end;
 
-{$REGION 'TSCCustomLabel'}
+{$REGION 'TCustomLabel'}
 
-constructor TSCCustomLabel.Create(AOwner: TComponent);
+constructor TCustomLabel.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -705,7 +705,7 @@ begin
   FAutoSize := True;
 end;
 
-procedure TSCCustomLabel.ApplyLanguage;
+procedure TCustomLabel.ApplyLanguage;
 begin
   inherited;
 
@@ -715,12 +715,12 @@ begin
   end;
 end;
 
-function TSCCustomLabel.MeasureCaption: string;
+function TCustomLabel.MeasureCaption: string;
 begin
   Result := FCaption;
 end;
 
-procedure TSCCustomLabel.AdjustBounds;
+procedure TCustomLabel.AdjustBounds;
 begin
   if not FAutoSize or (FCaption = '') then
   begin
@@ -730,7 +730,7 @@ begin
   var LText := MeasureCaption;
 
   { 폭은 창 없이도 되는 공용 D2D 측정으로 — 그리는 엔진과 같아야 잘리지 않는다
-    (그래픽 쌍둥이 TSCCustomGraphicLabel.AdjustBounds 의 주석 참조). }
+    (그래픽 쌍둥이 TCustomGraphicLabel.AdjustBounds 의 주석 참조). }
   var LWidth := D2DMeasureTextWidth(Font, LText, CurrentPPI);
   if LWidth <= 0 then
   begin
@@ -751,13 +751,13 @@ begin
   SetBounds(Left, Top, LWidth, LHeight);
 end;
 
-function TSCCustomLabel.AutoSizePadWidth: Integer;
+function TCustomLabel.AutoSizePadWidth: Integer;
 begin
   { DrawTextRect 기본 패딩(4)이 좌우 양쪽에 먹는다 + 반올림 여유 2. }
   Result := 2 * CLabelTextPad + 2;
 end;
 
-procedure TSCCustomLabel.CreateWnd;
+procedure TCustomLabel.CreateWnd;
 begin
   inherited;
 
@@ -765,7 +765,7 @@ begin
   AdjustBounds;
 end;
 
-procedure TSCCustomLabel.CMFontChanged(var AMsg: TMessage);
+procedure TCustomLabel.CMFontChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -773,7 +773,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomLabel.SetAlignment(AValue: TAlignment);
+procedure TCustomLabel.SetAlignment(AValue: TAlignment);
 begin
   if FAlignment <> AValue then
   begin
@@ -782,7 +782,7 @@ begin
   end;
 end;
 
-procedure TSCCustomLabel.SetAutoSz(AValue: Boolean);
+procedure TCustomLabel.SetAutoSz(AValue: Boolean);
 begin
   if FAutoSize <> AValue then
   begin
@@ -796,13 +796,13 @@ begin
   end;
 end;
 
-function TSCCustomLabel.SetDisplayText(const AValue: string): Boolean;
+function TCustomLabel.SetDisplayText(const AValue: string): Boolean;
 begin
   Caption := AValue;
   Result := True;
 end;
 
-procedure TSCCustomLabel.CMTextChanged(var AMsg: TMessage);
+procedure TCustomLabel.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -815,7 +815,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomLabel.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
+procedure TCustomLabel.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
 begin
   inherited;
 
@@ -831,12 +831,12 @@ begin
   end;
 end;
 
-function TSCCustomLabel.IsLabelCaptionStored: Boolean;
+function TCustomLabel.IsLabelCaptionStored: Boolean;
 begin
   Result := (FLangKey = '') or (csAncestor in ComponentState);
 end;
 
-procedure TSCCustomLabel.SetLangKey(const AValue: string);
+procedure TCustomLabel.SetLangKey(const AValue: string);
 begin
   FLangKey := AValue;
   ApplyLanguage;
@@ -844,9 +844,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCustomGraphicLabel'}
+{$REGION 'TCustomGraphicLabel'}
 
-constructor TSCCustomGraphicLabel.Create(AOwner: TComponent);
+constructor TCustomGraphicLabel.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -858,7 +858,7 @@ begin
   FAutoSize := True;
 end;
 
-procedure TSCCustomGraphicLabel.ApplyLanguage;
+procedure TCustomGraphicLabel.ApplyLanguage;
 begin
   inherited;
 
@@ -868,12 +868,12 @@ begin
   end;
 end;
 
-function TSCCustomGraphicLabel.MeasureCaption: string;
+function TCustomGraphicLabel.MeasureCaption: string;
 begin
   Result := FCaption;
 end;
 
-procedure TSCCustomGraphicLabel.AdjustBounds;
+procedure TCustomGraphicLabel.AdjustBounds;
 begin
   if not FAutoSize or (FCaption = '') then
   begin
@@ -929,13 +929,13 @@ begin
   SetBounds(Left, Top, LWidth, LHeight);
 end;
 
-function TSCCustomGraphicLabel.AutoSizePadWidth: Integer;
+function TCustomGraphicLabel.AutoSizePadWidth: Integer;
 begin
   { DrawTextRect 기본 패딩(4)이 좌우 양쪽에 먹는다 + 반올림 여유 2. }
   Result := 2 * CLabelTextPad + 2;
 end;
 
-procedure TSCCustomGraphicLabel.SetParent(AParent: TWinControl);
+procedure TCustomGraphicLabel.SetParent(AParent: TWinControl);
 begin
   inherited;
 
@@ -946,7 +946,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGraphicLabel.CMFontChanged(var AMsg: TMessage);
+procedure TCustomGraphicLabel.CMFontChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -954,7 +954,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGraphicLabel.SetAlignment(AValue: TAlignment);
+procedure TCustomGraphicLabel.SetAlignment(AValue: TAlignment);
 begin
   if FAlignment <> AValue then
   begin
@@ -963,7 +963,7 @@ begin
   end;
 end;
 
-procedure TSCCustomGraphicLabel.SetAutoSz(AValue: Boolean);
+procedure TCustomGraphicLabel.SetAutoSz(AValue: Boolean);
 begin
   if FAutoSize <> AValue then
   begin
@@ -977,13 +977,13 @@ begin
   end;
 end;
 
-function TSCCustomGraphicLabel.SetDisplayText(const AValue: string): Boolean;
+function TCustomGraphicLabel.SetDisplayText(const AValue: string): Boolean;
 begin
   Caption := AValue;
   Result := True;
 end;
 
-procedure TSCCustomGraphicLabel.CMTextChanged(var AMsg: TMessage);
+procedure TCustomGraphicLabel.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -996,7 +996,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomGraphicLabel.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
+procedure TCustomGraphicLabel.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
 begin
   inherited;
 
@@ -1012,12 +1012,12 @@ begin
   end;
 end;
 
-function TSCCustomGraphicLabel.IsLabelCaptionStored: Boolean;
+function TCustomGraphicLabel.IsLabelCaptionStored: Boolean;
 begin
   Result := (FLangKey = '') or (csAncestor in ComponentState);
 end;
 
-procedure TSCCustomGraphicLabel.SetLangKey(const AValue: string);
+procedure TCustomGraphicLabel.SetLangKey(const AValue: string);
 begin
   FLangKey := AValue;
   ApplyLanguage;
@@ -1047,9 +1047,9 @@ destructor TSCLabel.Destroy;
 begin
   { 매니저가 인터페이스를 계속 들고 있으면 이미 파괴된 객체의 BlinkTick 을 호출해 AV 가 난다 —
     TComponent 계열은 참조계수가 없으므로 반드시 여기서 직접 해제한다. }
-  if (TSCBlinkManager.Instance <> nil) and TSCBlinkManager.Instance.IsRegistered(Self) then
+  if (TBlinkManager.Instance <> nil) and TBlinkManager.Instance.IsRegistered(Self) then
   begin
-    TSCBlinkManager.Instance.Unregister(Self);
+    TBlinkManager.Instance.Unregister(Self);
   end;
 
   inherited;
@@ -1255,7 +1255,7 @@ begin
   if FWordWrap then
   begin
     { 주의: <b>부모 창을 기다리지 않는다</b> — 아래는 VCL <c>Canvas</c> 가 아니라 재기 전용
-      <c>TSCD2DCanvas</c>·<c>SCRichTextSize</c> 라 핸들이 필요 없다. 기다리게 두면 화면을
+      <c>TD2DCanvas</c>·<c>SCRichTextSize</c> 라 핸들이 필요 없다. 기다리게 두면 화면을
       짓는 동안(부모 핸들이 아직 없다) 높이가 잡히지 않아 <b>한 줄만 보인다</b>. }
     if Width <= 0 then
     begin
@@ -1264,7 +1264,7 @@ begin
 
     { 주의: <b>접힌 <u>뒤의</u> 높이를 잰다</b> — 글자 안의 <c>#10</c> 만 세면 자동 접힘이
       빠져, 글이 한 줄 늘거나 창이 좁아질 때 <b>마지막 줄이 잘린다</b>. Paint 시점의 엔진은
-      필요 없다 — <c>TSCD2DCanvas</c> 는 재기 전용으로 따로 만들 수 있고(<c>DrawTextRect</c> 와
+      필요 없다 — <c>TD2DCanvas</c> 는 재기 전용으로 따로 만들 수 있고(<c>DrawTextRect</c> 와
       같은 DirectWrite), HTML 은 <c>SCRichTextSize</c> 가 최대 폭을 받는다.
       주의: <b>폭은 건드리지 않는다</b> — 폭이 곧 줄을 접는 기준이다. VCL <c>TLabel</c> 도
       <c>WordWrap</c> 이면 높이만 맞춘다.
@@ -1287,7 +1287,7 @@ begin
     end
     else
     begin
-      var LD2D := TSCD2DCanvas.Create;
+      var LD2D := TD2DCanvas.Create;
       try
         LD2D.PPI := CurrentPPI;
         LD2D.SetFont(Font.Name, Font.Size, fsBold in Font.Style, fsItalic in Font.Style);
@@ -1355,18 +1355,18 @@ begin
     begin
       if FBlink then
       begin
-        if TSCBlinkManager.Instance <> nil then
+        if TBlinkManager.Instance <> nil then
         begin
-          TSCBlinkManager.Instance.Register(Self);
+          TBlinkManager.Instance.Register(Self);
         end;
       end
       else
       begin
         { Unregister 는 내부에서 BlinkTick(True) 를 호출해 보이는 상태로 되돌린다 —
           여기서 FBlinkHidden 을 별도로 복구할 필요가 없다는 그 사실에 의존한다. }
-        if (TSCBlinkManager.Instance <> nil) and TSCBlinkManager.Instance.IsRegistered(Self) then
+        if (TBlinkManager.Instance <> nil) and TBlinkManager.Instance.IsRegistered(Self) then
         begin
-          TSCBlinkManager.Instance.Unregister(Self);
+          TBlinkManager.Instance.Unregister(Self);
         end;
       end;
     end;
@@ -1375,7 +1375,7 @@ begin
   end;
 end;
 
-procedure TSCLabel.SetEllipsis(AValue: TSCLabelEllipsis);
+procedure TSCLabel.SetEllipsis(AValue: TLabelEllipsis);
 begin
   if FEllipsis <> AValue then
   begin
@@ -1384,7 +1384,7 @@ begin
   end;
 end;
 
-procedure TSCLabel.SetLayout(AValue: TSCVertAlign);
+procedure TSCLabel.SetLayout(AValue: TVertAlign);
 begin
   if FLayout <> AValue then
   begin
@@ -1404,7 +1404,7 @@ begin
   end;
 end;
 
-procedure TSCLabel.SetRequiredPosition(AValue: TSCRequiredPosition);
+procedure TSCLabel.SetRequiredPosition(AValue: TRequiredPosition);
 begin
   if FRequiredPosition <> AValue then
   begin
@@ -1794,9 +1794,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCLinkLabel'}
+{$REGION 'TLinkLabel'}
 
-constructor TSCLinkLabel.Create(AOwner: TComponent);
+constructor TLinkLabel.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1810,7 +1810,7 @@ begin
   Height := 17;
 end;
 
-procedure TSCLinkLabel.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TLinkLabel.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LColor: TColor;
 begin
@@ -1862,7 +1862,7 @@ begin
   end;
 end;
 
-procedure TSCLinkLabel.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TLinkLabel.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -1874,7 +1874,7 @@ begin
   end;
 end;
 
-procedure TSCLinkLabel.Click;
+procedure TLinkLabel.Click;
 begin
   { 주의: 문서대로 OnClick 을 먼저 부르고 주소도 연다 — 둘 중 하나만 하면 기록용으로 OnClick 을 단 앱에서 링크가
     더는 열리지 않았다. 열지 않으려면 URL 을 비운다. }
@@ -1886,7 +1886,7 @@ begin
   end;
 end;
 
-procedure TSCLinkLabel.CMMouseEnter(var AMsg: TMessage);
+procedure TLinkLabel.CMMouseEnter(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1895,7 +1895,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCLinkLabel.CMMouseLeave(var AMsg: TMessage);
+procedure TLinkLabel.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1904,13 +1904,13 @@ begin
   Invalidate;
 end;
 
-function TSCLinkLabel.UIARole: TSCUIARole;
+function TLinkLabel.UIARole: TSCUIARole;
 begin
   // TSCUIARole 에 하이퍼링크 역할이 없어 버튼으로 노출한다(클릭 가능 = Invoke).
   Result := urButton;
 end;
 
-function TSCLinkLabel.UIAName: string;
+function TLinkLabel.UIAName: string;
 begin
   Result := FCaption;
 
@@ -1930,22 +1930,22 @@ begin
   end;
 end;
 
-function TSCLinkLabel.UIAValue: string;
+function TLinkLabel.UIAValue: string;
 begin
   Result := FURL;
 end;
 
-function TSCLinkLabel.UIAPatterns: TSCUIAPatterns;
+function TLinkLabel.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upInvoke];
 end;
 
-function TSCLinkLabel.UIAEnabled: Boolean;
+function TLinkLabel.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCLinkLabel.UIAInvoke;
+procedure TLinkLabel.UIAInvoke;
 begin
   // 실제 클릭 경로(TControl.Click override)와 동일하게 디스패치.
   if Enabled then
@@ -1954,87 +1954,87 @@ begin
   end;
 end;
 
-function TSCLinkLabel.UIAToggleState: TSCUIAToggle;
+function TLinkLabel.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCLinkLabel.UIAToggle;
+procedure TLinkLabel.UIAToggle;
 begin
   // 링크는 Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCLinkLabel.UIAReadOnly: Boolean;
+function TLinkLabel.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCLinkLabel.UIASetValue(const AValue: string);
+procedure TLinkLabel.UIASetValue(const AValue: string);
 begin
   // 링크는 Value 패턴 쓰기 미지원 — 무동작.
 end;
 
-function TSCLinkLabel.UIAElements: TSCUIAElements;
+function TLinkLabel.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCLinkLabel.UIAElementInvoke(const AId: Integer);
+procedure TLinkLabel.UIAElementInvoke(const AId: Integer);
 begin
   // 단일요소 — 내부 요소 없음.
 end;
 
-procedure TSCLinkLabel.UIAElementSelect(const AId: Integer);
+procedure TLinkLabel.UIAElementSelect(const AId: Integer);
 begin
   // 단일요소 — 내부 요소 없음.
 end;
 
-procedure TSCLinkLabel.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TLinkLabel.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCLinkLabel.UIASelected: Boolean;
+function TLinkLabel.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCLinkLabel.UIASelectSelf;
+procedure TLinkLabel.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCLinkLabel.UIAElementToggle(const AId: Integer);
+procedure TLinkLabel.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCLinkLabel.UIARange: TSCUIARange;
+function TLinkLabel.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
   Result.ReadOnly := True;
 end;
 
-procedure TSCLinkLabel.UIARangeSetValue(const AValue: Double);
+procedure TLinkLabel.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCLinkLabel.UIAExpanded: Boolean;
+function TLinkLabel.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCLinkLabel.UIAExpandSelf(const AExpand: Boolean);
+procedure TLinkLabel.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCHelpLabel'}
+{$REGION 'THelpLabel'}
 
-constructor TSCHelpLabel.Create(AOwner: TComponent);
+constructor THelpLabel.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -2042,12 +2042,12 @@ begin
   Caption := SRes(@SCommonHelp);
 end;
 
-function TSCHelpLabel.IsLabelCaptionStored: Boolean;
+function THelpLabel.IsLabelCaptionStored: Boolean;
 begin
   Result := inherited IsLabelCaptionStored and ((Caption <> SRes(@SCommonHelp)) or (csAncestor in ComponentState));
 end;
 
-function TSCHelpLabel.ResolvedTarget: string;
+function THelpLabel.ResolvedTarget: string;
 begin
   case FHelpKind of
     hkUrl, hkExternalBrowser:
@@ -2074,7 +2074,7 @@ begin
   end;
 end;
 
-procedure TSCHelpLabel.Click;
+procedure THelpLabel.Click;
 begin
   var LTarget := ResolvedTarget;
 
@@ -2144,6 +2144,6 @@ initialization
 
     주의: <c>RegisterComponents</c>(디자인타임 팔레트 등록)는 <c>RegisterClass</c> 를 부르지
     않는다 — 팔레트에 있다고 <c>GetClass</c> 로 찾히지 않는다. }
-  RegisterClasses([TSCLabel, TSCLinkLabel, TSCHelpLabel]);
+  RegisterClasses([TSCLabel, TLinkLabel, THelpLabel]);
 
 end.

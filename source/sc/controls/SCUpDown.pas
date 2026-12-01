@@ -2,8 +2,8 @@
 ///   VCL <c>TUpDown</c> 대응 — 다른 컨트롤에 붙어 값을 올리고 내리는 화살표 단추.
 /// </summary>
 /// <remarks>
-///   주의: <see cref="TSCSpinEdit"/> 와 다르다. 그쪽은 입력칸과 화살표가 <b>한 몸</b>인 컨트롤이고,
-///   이것은 <b>남의 컨트롤에 붙는</b> 별도 컨트롤이다(<see cref="TSCUpDown.Associate"/>).
+///   주의: <see cref="TSpinEdit"/> 와 다르다. 그쪽은 입력칸과 화살표가 <b>한 몸</b>인 컨트롤이고,
+///   이것은 <b>남의 컨트롤에 붙는</b> 별도 컨트롤이다(<see cref="TUpDown.Associate"/>).
 ///   VCL 폼을 옮길 때 <c>TEdit</c>+<c>TUpDown</c> 짝을 그대로 유지해야 하는 자리를 위해 있다.
 /// </remarks>
 unit SCUpDown;
@@ -26,13 +26,13 @@ uses
 
 type
   /// <summary>눌린 단추 — VCL <c>TUDBtnType</c> 대응.</summary>
-  TSCUpDownButton = (
+  TUpDownButton = (
     udbPrev,
     udbNext
   );
 
   /// <summary>화살표 배치 방향.</summary>
-  TSCUpDownOrientation = (
+  TUpDownOrientation = (
     udoVertical,
     udoHorizontal
   );
@@ -40,7 +40,7 @@ type
   /// <summary>단추를 눌렀을 때 발생하는 이벤트.</summary>
   /// <param name="ASender">이 컨트롤.</param>
   /// <param name="AButton">눌린 단추(위/아래).</param>
-  TSCUpDownClickEvent = procedure(ASender: TObject; AButton: TSCUpDownButton) of object;
+  TUpDownClickEvent = procedure(ASender: TObject; AButton: TUpDownButton) of object;
 
   /// <summary>
   ///   값을 올리고 내리는 화살표 단추 쌍. 붙인 컨트롤(<see cref="Associate"/>)의
@@ -52,29 +52,29 @@ type
   ///   <para>주의: 붙인 컨트롤이 먼저 파괴돼도 안전하다 — <c>FreeNotification</c> 으로 참조를 끊는다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCUpDown = class(TSCCustomControl, ISCAccessible)
+  TUpDown = class(TSCCustomControl, ISCAccessible)
   private
     FAssociate: TWinControl;
-    FHotButton: TSCUpDownButton;
+    FHotButton: TUpDownButton;
     FHot: Boolean;
     FIncrement: Integer;
     FMax: Integer;
     FMin: Integer;
-    FOrientation: TSCUpDownOrientation;
+    FOrientation: TUpDownOrientation;
     FPosition: Integer;
     FWrap: Boolean;
 
     FOnChanging: TNotifyEvent;
-    FOnClick: TSCUpDownClickEvent;
+    FOnClick: TUpDownClickEvent;
 
-    function  ButtonAt(AX, AY: Integer): TSCUpDownButton;
+    function  ButtonAt(AX, AY: Integer): TUpDownButton;
     function  NextRect: TRect;
     function  PrevRect: TRect;
     procedure PushAssociate;
     procedure SetAssociate(AValue: TWinControl);
     procedure SetMax(AValue: Integer);
     procedure SetMin(AValue: Integer);
-    procedure SetOrientation(AValue: TSCUpDownOrientation);
+    procedure SetOrientation(AValue: TUpDownOrientation);
     procedure SetPosition(AValue: Integer);
     /// <summary>Associate 유무로 탭 스톱을 정한다(<see cref="SetAssociate"/> 주석 참조).</summary>
     procedure UpdateTabStop;
@@ -88,7 +88,7 @@ type
     ///   하면 프로퍼티가 어떤 순서로 들어오든 결과가 같다.
     /// </remarks>
     procedure Loaded; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>↑↓(가로면 ←→)·PgUp/PgDn 으로 값을 올리고 내린다. Home/End 는 양 끝으로 간다.</summary>
     /// <remarks>
     ///   주의: 마우스와 <b>같은 경로</b>(<see cref="Step"/>)를 탄다 — 키보드 전용 분기를 따로 두면
@@ -134,7 +134,7 @@ type
 
     /// <summary>값을 한 칸 올리거나 내립니다(범위·순환 규칙을 적용).</summary>
     /// <param name="AButton">올릴지 내릴지.</param>
-    procedure Step(AButton: TSCUpDownButton);
+    procedure Step(AButton: TUpDownButton);
   published
     /// <summary>
     ///   값을 함께 반영할 컨트롤. 텍스트를 가진 컨트롤이면 <see cref="Position"/> 을 씁니다.
@@ -151,7 +151,7 @@ type
     /// <summary>최솟값(기본 0).</summary>
     property Min: Integer read FMin write SetMin default 0;
     /// <summary>화살표 배치(세로/가로).</summary>
-    property Orientation: TSCUpDownOrientation read FOrientation write SetOrientation default udoVertical;
+    property Orientation: TUpDownOrientation read FOrientation write SetOrientation default udoVertical;
     /// <summary>현재 값. 범위를 벗어나면 잘립니다.</summary>
     property Position: Integer read FPosition write SetPosition default 0;
     /// <summary>끝에서 반대쪽으로 넘어갈지(기본 False).</summary>
@@ -166,7 +166,7 @@ type
     /// <summary>값이 바뀌기 직전 발생합니다.</summary>
     property OnChanging: TNotifyEvent read FOnChanging write FOnChanging;
     /// <summary>단추를 눌렀을 때 발생합니다.</summary>
-    property OnClick: TSCUpDownClickEvent read FOnClick write FOnClick;
+    property OnClick: TUpDownClickEvent read FOnClick write FOnClick;
   end;
 
 implementation
@@ -179,9 +179,9 @@ uses
   SCUIAutomation;   { UIA_RangeValueValuePropertyId }
 {$ENDREGION}
 
-{$REGION 'TSCUpDown'}
+{$REGION 'TUpDown'}
 
-constructor TSCUpDown.Create(AOwner: TComponent);
+constructor TUpDown.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -199,7 +199,7 @@ begin
   TabStop := True;
 end;
 
-function TSCUpDown.PrevRect: TRect;
+function TUpDown.PrevRect: TRect;
 begin
   { VCL 과 같은 뜻으로 맞춘다 — 세로면 '아래' 단추가 감소, 가로면 '왼쪽'이 감소. }
   if FOrientation = udoVertical then
@@ -212,7 +212,7 @@ begin
   end;
 end;
 
-function TSCUpDown.NextRect: TRect;
+function TUpDown.NextRect: TRect;
 begin
   if FOrientation = udoVertical then
   begin
@@ -224,7 +224,7 @@ begin
   end;
 end;
 
-function TSCUpDown.ButtonAt(AX, AY: Integer): TSCUpDownButton;
+function TUpDown.ButtonAt(AX, AY: Integer): TUpDownButton;
 begin
   if PtInRect(NextRect, Point(AX, AY)) then
   begin
@@ -236,7 +236,7 @@ begin
   end;
 end;
 
-procedure TSCUpDown.SetAssociate(AValue: TWinControl);
+procedure TUpDown.SetAssociate(AValue: TWinControl);
 begin
   if FAssociate = AValue then
   begin
@@ -259,7 +259,7 @@ begin
   end;
 end;
 
-procedure TSCUpDown.UpdateTabStop;
+procedure TUpDown.UpdateTabStop;
 begin
   { 주의: <b>키보드 진입점이 둘이면 안 된다.</b> VCL TUpDown 관례대로 Associate 를 붙이면
     그 편집칸이 진입점이다 — 편집칸 다음에 스피너가 또 서면 Tab 이 한 번 더 걸린다.
@@ -268,7 +268,7 @@ begin
   TabStop := not Assigned(FAssociate);
 end;
 
-procedure TSCUpDown.Loaded;
+procedure TUpDown.Loaded;
 begin
   inherited;
 
@@ -277,7 +277,7 @@ begin
   UpdateTabStop;
 end;
 
-procedure TSCUpDown.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TUpDown.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -288,7 +288,7 @@ begin
   end;
 end;
 
-procedure TSCUpDown.PushAssociate;
+procedure TUpDown.PushAssociate;
 begin
   if FAssociate = nil then
   begin
@@ -302,7 +302,7 @@ begin
   end;
 end;
 
-procedure TSCUpDown.SetPosition(AValue: Integer);
+procedure TUpDown.SetPosition(AValue: Integer);
 begin
   { 주의: .dfm 을 읽는 동안은 맞추지 않는다 — Min·Max·Position 이 어떤 차례로 오든 중간 상태(기본 0..100)로 잘려
     값이 바뀌고 변경 이벤트가 헛되이 돌았다. Loaded 가 한 번 맞춘다. }
@@ -331,7 +331,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCUpDown.SetMin(AValue: Integer);
+procedure TUpDown.SetMin(AValue: Integer);
 begin
   if FMin <> AValue then
   begin
@@ -340,7 +340,7 @@ begin
   end;
 end;
 
-procedure TSCUpDown.SetMax(AValue: Integer);
+procedure TUpDown.SetMax(AValue: Integer);
 begin
   if FMax <> AValue then
   begin
@@ -349,7 +349,7 @@ begin
   end;
 end;
 
-procedure TSCUpDown.SetOrientation(AValue: TSCUpDownOrientation);
+procedure TUpDown.SetOrientation(AValue: TUpDownOrientation);
 begin
   if FOrientation <> AValue then
   begin
@@ -358,7 +358,7 @@ begin
   end;
 end;
 
-procedure TSCUpDown.Step(AButton: TSCUpDownButton);
+procedure TUpDown.Step(AButton: TUpDownButton);
 var
   LNew: Integer;
 begin
@@ -412,12 +412,12 @@ begin
   end;
 end;
 
-function TSCUpDown.WantKeyDlgCode: Word;
+function TUpDown.WantKeyDlgCode: Word;
 begin
   Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
 end;
 
-procedure TSCUpDown.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TUpDown.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -454,7 +454,7 @@ begin
   end;
 end;
 
-procedure TSCUpDown.MouseDown(AButton: TMouseButton; AShift: TShiftState;
+procedure TUpDown.MouseDown(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   inherited;
@@ -467,7 +467,7 @@ begin
   Step(ButtonAt(AX, AY));
 end;
 
-procedure TSCUpDown.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TUpDown.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -480,7 +480,7 @@ begin
   end;
 end;
 
-procedure TSCUpDown.CMMouseLeave(var AMsg: TMessage);
+procedure TUpDown.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -491,7 +491,7 @@ begin
   end;
 end;
 
-procedure TSCUpDown.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TUpDown.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   D2D.Clear(Theme('bg.input'));
 
@@ -536,33 +536,33 @@ end;
 
 {$REGION 'ISCAccessible'}
 
-function TSCUpDown.UIARole: TSCUIARole;
+function TUpDown.UIARole: TSCUIARole;
 begin
   { 전용 역할이 없다 — 값을 올리고 내리는 성격이 가장 가까운 것은 슬라이더다. }
   Result := urSlider;
 end;
 
-function TSCUpDown.UIAName: string;
+function TUpDown.UIAName: string;
 begin
   Result := Name;
 end;
 
-function TSCUpDown.UIAValue: string;
+function TUpDown.UIAValue: string;
 begin
   Result := IntToStr(FPosition);
 end;
 
-function TSCUpDown.UIAPatterns: TSCUIAPatterns;
+function TUpDown.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upRangeValue];
 end;
 
-function TSCUpDown.UIAEnabled: Boolean;
+function TUpDown.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-function TSCUpDown.UIARange: TSCUIARange;
+function TUpDown.UIARange: TSCUIARange;
 begin
   Result.Min := FMin;
   Result.Max := FMax;
@@ -572,32 +572,32 @@ begin
   Result.ReadOnly := not Enabled;
 end;
 
-procedure TSCUpDown.UIARangeSetValue(const AValue: Double);
+procedure TUpDown.UIARangeSetValue(const AValue: Double);
 begin
   SetPosition(Round(AValue));
 end;
 
 { 아래는 이 컨트롤에 해당 없는 패턴 — 계약만 채운다. }
 
-procedure TSCUpDown.UIAInvoke;
+procedure TUpDown.UIAInvoke;
 begin
 end;
 
-function TSCUpDown.UIAToggleState: TSCUIAToggle;
+function TUpDown.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCUpDown.UIAToggle;
+procedure TUpDown.UIAToggle;
 begin
 end;
 
-function TSCUpDown.UIAReadOnly: Boolean;
+function TUpDown.UIAReadOnly: Boolean;
 begin
   Result := not Enabled;
 end;
 
-procedure TSCUpDown.UIASetValue(const AValue: string);
+procedure TUpDown.UIASetValue(const AValue: string);
 begin
   var LValue := 0;
   if TryStrToInt(AValue, LValue) then
@@ -606,42 +606,42 @@ begin
   end;
 end;
 
-function TSCUpDown.UIAElements: TSCUIAElements;
+function TUpDown.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCUpDown.UIAElementInvoke(const AId: Integer);
+procedure TUpDown.UIAElementInvoke(const AId: Integer);
 begin
 end;
 
-procedure TSCUpDown.UIAElementSelect(const AId: Integer);
+procedure TUpDown.UIAElementSelect(const AId: Integer);
 begin
 end;
 
-procedure TSCUpDown.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TUpDown.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
 end;
 
-function TSCUpDown.UIASelected: Boolean;
-begin
-  Result := False;
-end;
-
-procedure TSCUpDown.UIASelectSelf;
-begin
-end;
-
-procedure TSCUpDown.UIAElementToggle(const AId: Integer);
-begin
-end;
-
-function TSCUpDown.UIAExpanded: Boolean;
+function TUpDown.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCUpDown.UIAExpandSelf(const AExpand: Boolean);
+procedure TUpDown.UIASelectSelf;
+begin
+end;
+
+procedure TUpDown.UIAElementToggle(const AId: Integer);
+begin
+end;
+
+function TUpDown.UIAExpanded: Boolean;
+begin
+  Result := False;
+end;
+
+procedure TUpDown.UIAExpandSelf(const AExpand: Boolean);
 begin
 end;
 

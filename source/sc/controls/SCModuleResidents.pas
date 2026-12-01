@@ -4,7 +4,7 @@
 /// <remarks>
 ///   주의: 왜 — 런타임 패키지(dcc64 37.0)에서 업무 BPL 이 만든 폼을 닫지 않고
 ///   <c>UnloadPackage</c> 하면, 그 폼은 Application 이 소유한 채 남아 있다가 <b>프로세스 종료 때</b>
-///   소멸되며 언로드된 VMT 를 탄다(종료 코드 <c>0xC0000005</c>). <c>TSCModulePackage</c> 는 자기가
+///   소멸되며 언로드된 VMT 를 탄다(종료 코드 <c>0xC0000005</c>). <c>TModulePackage</c> 는 자기가
 ///   <c>CreateForm</c> 으로 만든 폼만 추적하므로, 업무 코드가 직접 만든 팝업·데이터모듈·프레임은 놓친다.
 ///
 ///   보는 곳: <c>Screen.Forms</c>, <c>Screen.DataModules</c>, <c>Application</c> 이 소유한 것, 그리고 그
@@ -31,7 +31,7 @@ uses
 
 type
   /// <summary>모듈 잔류물 검사·정리.</summary>
-  TSCModuleResidents = class sealed
+  TModuleResidents = class sealed
   public
     /// <summary>객체의 클래스가 그 모듈 안에 있는가.</summary>
     class function  InModule(AObject: TObject; AModule: HMODULE): Boolean; static;
@@ -62,13 +62,13 @@ uses
 resourcestring
   SModuleResidents_01 = 'SCModuleResidents: %s 를 내리기 전에 닫히지 않은 객체 %d 개를 해제했다: %s';
 
-class function TSCModuleResidents.InModule(AObject: TObject; AModule: HMODULE): Boolean;
+class function TModuleResidents.InModule(AObject: TObject; AModule: HMODULE): Boolean;
 begin
   Result := (AObject <> nil) and (AModule <> 0) and
     (FindHInstance(Pointer(AObject.ClassType)) = AModule);
 end;
 
-class function TSCModuleResidents.Describe(AComponent: TComponent): string;
+class function TModuleResidents.Describe(AComponent: TComponent): string;
 begin
   Result := AComponent.ClassName;
   if AComponent.Name <> '' then
@@ -77,7 +77,7 @@ begin
   end;
 end;
 
-class function TSCModuleResidents.Find(AModule: HMODULE): TArray<TComponent>;
+class function TModuleResidents.Find(AModule: HMODULE): TArray<TComponent>;
 var
   LFound: TList<TComponent>;
   LSeen: TDictionary<TComponent, Boolean>;
@@ -150,7 +150,7 @@ begin
   end;
 end;
 
-class function TSCModuleResidents.FreeAll(AModule: HMODULE; AMaxRounds: Integer): TArray<string>;
+class function TModuleResidents.FreeAll(AModule: HMODULE; AMaxRounds: Integer): TArray<string>;
 var
   LFreed: TList<string>;
 begin

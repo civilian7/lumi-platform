@@ -1,6 +1,6 @@
 ﻿unit SCEditMenu;
 
-// 편집 컨트롤(TSCEdit·TSCMemo 등)이 공유하는 표준 오른쪽 클릭 메뉴.
+// 편집 컨트롤(TSCEdit·TMemo 등)이 공유하는 표준 오른쪽 클릭 메뉴.
 //
 // 항목 구성·순서·캡션·아이콘·단축키 표기를 이 유닛 하나가 소유한다. 컨트롤은
 // "지금 무엇을 할 수 있는지"만 알려 주고 사용자가 고른 명령을 받아 실행한다.
@@ -23,7 +23,7 @@ resourcestring
 
 type
   /// <summary>표준 편집 메뉴가 제공하는 명령.</summary>
-  TSCEditMenuCommand = (
+  TEditMenuCommand = (
     /// <summary>마지막 편집을 되돌린다.</summary>
     emcUndo,
     /// <summary>선택 영역을 잘라내 클립보드에 넣는다.</summary>
@@ -43,10 +43,10 @@ type
   ///   주의: 여기 없는 명령도 <b>메뉴에는 남고 회색으로 보인다</b> — 항목이 나타났다
   ///   사라지면 자리가 매번 바뀌어 손이 위치를 기억하지 못한다. 윈도우 표준 동작이다.
   /// </remarks>
-  TSCEditMenuCommands = set of TSCEditMenuCommand;
+  TEditMenuCommands = set of TEditMenuCommand;
 
   /// <summary>메뉴에서 고른 명령을 실행하는 핸들러.</summary>
-  TSCEditMenuExecEvent = procedure(ACommand: TSCEditMenuCommand) of object;
+  TEditMenuExecEvent = procedure(ACommand: TEditMenuCommand) of object;
 
 /// <summary>표준 편집 메뉴를 화면 좌표에 띄웁니다.</summary>
 /// <param name="AScreenPos">메뉴 왼쪽 위 모서리가 놓일 <b>화면</b> 좌표.</param>
@@ -57,7 +57,7 @@ type
 ///   닫힌 <b>뒤에</b> 호출되므로, 안에서 다시 모달 창을 띄워도 안전합니다.
 /// </remarks>
 procedure SCShowEditMenu(const AScreenPos: TPoint;
-  const AEnabled: TSCEditMenuCommands; const AExec: TSCEditMenuExecEvent);
+  const AEnabled: TEditMenuCommands; const AExec: TEditMenuExecEvent);
 
 implementation
 
@@ -69,8 +69,8 @@ uses
 {$ENDREGION}
 
 { 항목 하나를 붙인다. 실행할 명령은 <b>Tag</b> 에 실어 두고 클릭 핸들러는 하나만 쓴다. }
-procedure AddEditCmd(AMenu: TSCPopupMenu; const AClick: TSCMenuClickEvent;
-  const AEnabled: TSCEditMenuCommands; ACommand: TSCEditMenuCommand;
+procedure AddEditCmd(AMenu: TSCPopupMenu; const AClick: TMenuClickEvent;
+  const AEnabled: TEditMenuCommands; ACommand: TEditMenuCommand;
   const ACaption, AShortcut, AIcon: string);
 begin
   var LItem := AMenu.AddItem(ACaption, AClick, AShortcut, AIcon);
@@ -79,11 +79,11 @@ begin
 end;
 
 procedure SCShowEditMenu(const AScreenPos: TPoint;
-  const AEnabled: TSCEditMenuCommands; const AExec: TSCEditMenuExecEvent);
+  const AEnabled: TEditMenuCommands; const AExec: TEditMenuExecEvent);
 var
   { 주의: 클로저가 캡처할 것은 var 블록에 둔다 — 인라인 변수는 캡처할 수 없다. }
-  LExec: TSCEditMenuExecEvent;
-  LClick: TSCMenuClickEvent;
+  LExec: TEditMenuExecEvent;
+  LClick: TMenuClickEvent;
 begin
   if not Assigned(AExec) then
   begin
@@ -100,7 +100,7 @@ begin
     begin
       if ASender is TSCMenuItem then
       begin
-        LExec(TSCEditMenuCommand(Integer(TSCMenuItem(ASender).Tag)));
+        LExec(TEditMenuCommand(Integer(TSCMenuItem(ASender).Tag)));
       end;
     end;
 

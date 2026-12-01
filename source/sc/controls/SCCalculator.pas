@@ -1,6 +1,6 @@
 ﻿/// <summary>
-///   계산기 판(<see cref="TSCCalculator"/>)과 그것을 드롭다운으로 단 숫자 입력 칸
-///   (<see cref="TSCCalcEdit"/>).
+///   계산기 판(<see cref="TCalculator"/>)과 그것을 드롭다운으로 단 숫자 입력 칸
+///   (<see cref="TCalcEdit"/>).
 /// </summary>
 /// <remarks>
 ///   주의: <b>판을 따로 둔 이유</b>: 폼에 그냥 얹어 쓸 자리가 있다(POS·정산 화면). 드롭다운
@@ -24,7 +24,7 @@ uses
   Vcl.Forms,
   SCButtonEdit,
   SCButtons,
-  SCDirect2D,       // 주의: SCCalcEngine 앞 — TSCClipKind 의 ck* 멤버가 TSCCalcKey 의 ck* 를 가린다
+  SCDirect2D,       // 주의: SCCalcEngine 앞 — TClipKind 의 ck* 멤버가 TCalcKey 의 ck* 를 가린다
   SCCalcEngine,
   SCLabels,
   SCPanel;
@@ -32,30 +32,30 @@ uses
 
 type
   /// <summary>
-  ///   계산기 판. 폼에 그냥 얹어도 되고, <see cref="TSCCalcEdit"/> 의 드롭다운으로도 쓰인다.
+  ///   계산기 판. 폼에 그냥 얹어도 되고, <see cref="TCalcEdit"/> 의 드롭다운으로도 쓰인다.
   /// </summary>
   /// <remarks>
   ///   주의: <c>ISCDropdownContent</c> 를 구현하므로 드롭다운에 얹으면 <b>열 때 현재 값을 받고
   ///   스스로 닫는다</b>. 얹지 않고 쓰면 그 계약은 잠자코 있는다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCCalculator = class(TSCPanel, ISCDropdownContent)
+  TCalculator = class(TSCPanel, ISCDropdownContent)
   private
     FButtons: TArray<TSCButton>;
     FDisplay: TSCLabel;
-    FEngine: TSCCalcEngine;
+    FEngine: TCalcEngine;
     FHost: ISCDropdownHost;
 
     FOnValueChanged: TNotifyEvent;
 
     function  GetDisplayText: string;
     function  GetValue: Double;
-    function  GetValueKind: TSCCalcValueKind;
+    function  GetValueKind: TCalcValueKind;
     procedure SetValue(const AValue: Double);
-    procedure SetValueKind(const AValue: TSCCalcValueKind);
+    procedure SetValueKind(const AValue: TCalcValueKind);
 
-    /// <summary>버튼 하나를 만든다. <c>Tag</c> 가 곧 <see cref="TSCCalcKey"/> 다.</summary>
-    function  AddKey(const ACaption: string; AKey: TSCCalcKey): TSCButton;
+    /// <summary>버튼 하나를 만든다. <c>Tag</c> 가 곧 <see cref="TCalcKey"/> 다.</summary>
+    function  AddKey(const ACaption: string; AKey: TCalcKey): TSCButton;
     procedure BuildKeys;
     procedure KeyClick(ASender: TObject);
     /// <summary>화면 글자와 유효 상태를 지금 엔진에 맞춘다.</summary>
@@ -68,7 +68,7 @@ type
     ///   전부 <c>TabStop = False</c> 라 포커스가 <b>이 컨테이너 자신</b>에 머물므로, 링이
     ///   없으면 화면이 전혀 바뀌지 않는다.
     /// </remarks>
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary><see cref="OnValueChanged"/> 를 발생시킵니다.</summary>
     procedure DoValueChanged; virtual;
     procedure KeyPress(var Key: Char); override;
@@ -85,7 +85,7 @@ type
 
     /// <summary>키 하나를 넣습니다(버튼을 누른 것과 같습니다).</summary>
     /// <param name="AKey">누를 키.</param>
-    procedure PressKey(AKey: TSCCalcKey);
+    procedure PressKey(AKey: TCalcKey);
 
     /// <summary>전부 지웁니다.</summary>
     procedure Clear;
@@ -100,7 +100,7 @@ type
     ///   값을 어떤 수로 다룰지. <c>cvkCurrency</c> 면 연산마다 소수 넷째 자리로 맞춰
     ///   <b>오차가 쌓이지 않습니다</b>.
     /// </summary>
-    property ValueKind: TSCCalcValueKind read GetValueKind write SetValueKind default cvkFloat;
+    property ValueKind: TCalcValueKind read GetValueKind write SetValueKind default cvkFloat;
 
     /// <summary>값이 바뀌었을 때 발생합니다.</summary>
     property OnValueChanged: TNotifyEvent read FOnValueChanged write FOnValueChanged;
@@ -120,23 +120,23 @@ type
   ///   먼저 성립해야 한다. 계산기로만 넣게 하면 키보드로 빠르게 치는 사람이 느려진다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCCalcEdit = class(TSCDropdownEdit)
+  TCalcEdit = class(TDropdownEdit)
   private
-    FCalculator: TSCCalculator;
+    FCalculator: TCalculator;
     { 생성자가 계산기 크기에서 정한 드롭다운 크기 — 이 값이면 .dfm 에 쓰지 않는다. }
     FDefaultDropdownHeight: Integer;
     FDefaultDropdownWidth: Integer;
     FDecimalPlaces: Integer;
     FMax: Double;
     FMin: Double;
-    FValueKind: TSCCalcValueKind;
+    FValueKind: TCalcValueKind;
 
     function  GetValue: Double;
     procedure SetDecimalPlaces(const AValue: Integer);
     procedure SetMax(const AValue: Double);
     procedure SetMin(const AValue: Double);
     procedure SetValue(const AValue: Double);
-    procedure SetValueKind(const AValue: TSCCalcValueKind);
+    procedure SetValueKind(const AValue: TCalcValueKind);
     function  IsDropdownHeightStored: Boolean;
     function  IsDropdownWidthStored: Boolean;
 
@@ -149,7 +149,7 @@ type
     constructor Create(AOwner: TComponent); override;
 
     /// <summary>드롭다운에 얹힌 계산기 판.</summary>
-    property Calculator: TSCCalculator read FCalculator;
+    property Calculator: TCalculator read FCalculator;
   published
     /// <summary>소수점 이하 자릿수. <c>cvkCurrency</c> 에서는 4를 넘지 못합니다.</summary>
     property DecimalPlaces: Integer read FDecimalPlaces write SetDecimalPlaces default 2;
@@ -173,7 +173,7 @@ type
     ///   <para>주의: 대신 나눗셈이 그 자리에서 잘린다(1÷3 = 0.3333). 일반 수치 계산에는
     ///   <c>cvkFloat</c> 를 쓴다.</para>
     /// </remarks>
-    property ValueKind: TSCCalcValueKind read FValueKind write SetValueKind default cvkFloat;
+    property ValueKind: TCalcValueKind read FValueKind write SetValueKind default cvkFloat;
     /// <summary>드롭다운 높이. 기본은 계산기가 바라는 높이 — 그대로면 <c>.dfm</c> 에 쓰지 않는다.</summary>
     property DropdownHeight stored IsDropdownHeightStored nodefault;
     /// <summary>드롭다운 폭. 기본은 계산기 폭 — 그대로면 <c>.dfm</c> 에 쓰지 않는다.</summary>
@@ -199,7 +199,7 @@ const
   KEY_ROWS = 5;
 
   /// <summary>자판 배열 — 왼쪽 위부터 행 우선. <c>ckNone</c> 은 빈칸이다.</summary>
-  KEY_LAYOUT: array[0..KEY_ROWS * KEY_COLS - 1] of TSCCalcKey = (
+  KEY_LAYOUT: array[0..KEY_ROWS * KEY_COLS - 1] of TCalcKey = (
     ckClear,      ckClearEntry, ckBack,    ckDiv,
     ck7,          ck8,          ck9,       ckMul,
     ck4,          ck5,          ck6,       ckSub,
@@ -208,7 +208,7 @@ const
   );
 
 /// <summary>키의 화면 글자.</summary>
-function KeyCaption(AKey: TSCCalcKey): string;
+function KeyCaption(AKey: TCalcKey): string;
 begin
   case AKey of
     ck0..ck9:
@@ -251,8 +251,8 @@ begin
   end;
 end;
 
-{$REGION 'TSCCalculator'}
-procedure TSCCalculator.DoPaintD2D(ACanvas: TSCD2DCanvas);
+{$REGION 'TCalculator'}
+procedure TCalculator.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   inherited DoPaintD2D(ACanvas);
 
@@ -266,11 +266,11 @@ begin
   ACanvas.DrawRect(ClientRect, Theme('border.focus'), 1.0, Sc(1.5));
 end;
 
-constructor TSCCalculator.Create(AOwner: TComponent);
+constructor TCalculator.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FEngine := TSCCalcEngine.Create;
+  FEngine := TCalcEngine.Create;
 
   { 키보드를 받아야 한다 — 드롭다운으로 열렸을 때 손이 자판에 있다. }
   TabStop := True;
@@ -279,7 +279,7 @@ begin
   Height := DropdownPreferredHeight;
 end;
 
-destructor TSCCalculator.Destroy;
+destructor TCalculator.Destroy;
 begin
   { 주의: 호스트 참조를 먼저 끊는다 — 드롭다운이 살아 있는 채로 내용이 사라지면
     닫히면서 죽은 인터페이스를 부른다. }
@@ -289,7 +289,7 @@ begin
   inherited;
 end;
 
-function TSCCalculator.AddKey(const ACaption: string; AKey: TSCCalcKey): TSCButton;
+function TCalculator.AddKey(const ACaption: string; AKey: TCalcKey): TSCButton;
 begin
   Result := TSCButton.Create(Self);
   Result.Parent := Self;              { 주의: Parent 먼저 — 핸들이 있어야 배치가 선다 }
@@ -303,7 +303,7 @@ begin
   FButtons := FButtons + [Result];
 end;
 
-procedure TSCCalculator.BuildKeys;
+procedure TCalculator.BuildKeys;
 begin
   if FDisplay <> nil then
   begin
@@ -328,14 +328,14 @@ begin
   SyncDisplay;
 end;
 
-procedure TSCCalculator.Clear;
+procedure TCalculator.Clear;
 begin
   FEngine.Reset;
   SyncDisplay;
   DoValueChanged;
 end;
 
-procedure TSCCalculator.CreateWnd;
+procedure TCalculator.CreateWnd;
 begin
   inherited;
 
@@ -344,7 +344,7 @@ begin
   Resize;
 end;
 
-procedure TSCCalculator.DoValueChanged;
+procedure TCalculator.DoValueChanged;
 begin
   if Assigned(FOnValueChanged) then
   begin
@@ -352,34 +352,34 @@ begin
   end;
 end;
 
-function TSCCalculator.DropdownPreferredHeight: Integer;
+function TCalculator.DropdownPreferredHeight: Integer;
 begin
   Result := ScaleValue(PAD * 2 + DISPLAY_H + KEY_GAP + KEY_ROWS * KEY_H + (KEY_ROWS - 1) * KEY_GAP);
 end;
 
-function TSCCalculator.GetDisplayText: string;
+function TCalculator.GetDisplayText: string;
 begin
   Result := FEngine.Display;
 end;
 
-function TSCCalculator.GetValue: Double;
+function TCalculator.GetValue: Double;
 begin
   Result := FEngine.Value;
 end;
 
-function TSCCalculator.GetValueKind: TSCCalcValueKind;
+function TCalculator.GetValueKind: TCalcValueKind;
 begin
   Result := FEngine.ValueKind;
 end;
 
-procedure TSCCalculator.KeyClick(ASender: TObject);
+procedure TCalculator.KeyClick(ASender: TObject);
 begin
   { 주의: 캡션이 아니라 <b>Tag</b> 로 판별한다 — 캡션은 소수점 기호처럼 지역 설정에 따라
     달라지고, 번역되면 비교가 조용히 깨진다. }
-  PressKey(TSCCalcKey((ASender as TSCButton).Tag));
+  PressKey(TCalcKey((ASender as TSCButton).Tag));
 end;
 
-procedure TSCCalculator.KeyPress(var Key: Char);
+procedure TCalculator.KeyPress(var Key: Char);
 begin
   if FEngine.PressChar(Key) then
   begin
@@ -395,14 +395,14 @@ begin
   inherited;
 end;
 
-procedure TSCCalculator.PrepareDropdown(const AValue: string);
+procedure TCalculator.PrepareDropdown(const AValue: string);
 begin
   { 열릴 때 에디트의 값을 이어받는다 — 다시 치게 하지 않는다. }
   FEngine.Value := StrToFloatDef(AValue, 0, System.SysUtils.FormatSettings);
   SyncDisplay;
 end;
 
-procedure TSCCalculator.PressKey(AKey: TSCCalcKey);
+procedure TCalculator.PressKey(AKey: TCalcKey);
 begin
   FEngine.Press(AKey);
   SyncDisplay;
@@ -415,7 +415,7 @@ begin
   end;
 end;
 
-procedure TSCCalculator.Resize;
+procedure TCalculator.Resize;
 begin
   inherited;
 
@@ -448,24 +448,24 @@ begin
   end;
 end;
 
-procedure TSCCalculator.SetDropdownHost(const AHost: ISCDropdownHost);
+procedure TCalculator.SetDropdownHost(const AHost: ISCDropdownHost);
 begin
   FHost := AHost;
 end;
 
-procedure TSCCalculator.SetValue(const AValue: Double);
+procedure TCalculator.SetValue(const AValue: Double);
 begin
   FEngine.Value := AValue;
   SyncDisplay;
 end;
 
-procedure TSCCalculator.SetValueKind(const AValue: TSCCalcValueKind);
+procedure TCalculator.SetValueKind(const AValue: TCalcValueKind);
 begin
   FEngine.ValueKind := AValue;
   SyncDisplay;
 end;
 
-procedure TSCCalculator.SyncDisplay;
+procedure TCalculator.SyncDisplay;
 begin
   if FDisplay = nil then
   begin
@@ -486,14 +486,14 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCCalcEdit'}
-constructor TSCCalcEdit.Create(AOwner: TComponent);
+{$REGION 'TCalcEdit'}
+constructor TCalcEdit.Create(AOwner: TComponent);
 begin
   inherited;
 
   FDecimalPlaces := 2;
 
-  FCalculator := TSCCalculator.Create(Self);
+  FCalculator := TCalculator.Create(Self);
   FCalculator.Visible := False;      { 드롭다운이 띄우기 전까지는 보이지 않는다 }
   DropdownControl := FCalculator;
   DropdownHeight := FCalculator.DropdownPreferredHeight;
@@ -502,28 +502,28 @@ begin
   FDefaultDropdownWidth := DropdownWidth;
 end;
 
-function TSCCalcEdit.IsDropdownHeightStored: Boolean;
+function TCalcEdit.IsDropdownHeightStored: Boolean;
 begin
   Result := (csAncestor in ComponentState) or (DropdownHeight <> FDefaultDropdownHeight);
 end;
 
-function TSCCalcEdit.IsDropdownWidthStored: Boolean;
+function TCalcEdit.IsDropdownWidthStored: Boolean;
 begin
   Result := (csAncestor in ComponentState) or (DropdownWidth <> FDefaultDropdownWidth);
 end;
 
-procedure TSCCalcEdit.DoExit;
+procedure TCalcEdit.DoExit;
 begin
   NormalizeText;
   inherited;
 end;
 
-function TSCCalcEdit.GetValue: Double;
+function TCalcEdit.GetValue: Double;
 begin
   Result := StrToFloatDef(Text, 0, System.SysUtils.FormatSettings);
 end;
 
-procedure TSCCalcEdit.KeyPress(var Key: Char);
+procedure TCalcEdit.KeyPress(var Key: Char);
 begin
   { 주의: 숫자 칸이라 <b>숫자·소수점·부호만</b> 받는다. 그 밖의 글자는 여기서 막는다 —
     막지 않으면 DoExit 에서 0 으로 바뀌어 <b>친 것이 사라진 것처럼</b> 보인다. }
@@ -538,7 +538,7 @@ begin
   inherited;
 end;
 
-procedure TSCCalcEdit.NormalizeText;
+procedure TCalcEdit.NormalizeText;
 begin
   if Text = '' then
   begin
@@ -561,7 +561,7 @@ begin
   Text := System.SysUtils.Format('%.*f', [FDecimalPlaces, LValue]);
 end;
 
-procedure TSCCalcEdit.SetDecimalPlaces(const AValue: Integer);
+procedure TCalcEdit.SetDecimalPlaces(const AValue: Integer);
 begin
   var LValue := EnsureRange(AValue, 0, 15);
 
@@ -580,25 +580,25 @@ begin
   NormalizeText;
 end;
 
-procedure TSCCalcEdit.SetMax(const AValue: Double);
+procedure TCalcEdit.SetMax(const AValue: Double);
 begin
   FMax := AValue;
   NormalizeText;
 end;
 
-procedure TSCCalcEdit.SetMin(const AValue: Double);
+procedure TCalcEdit.SetMin(const AValue: Double);
 begin
   FMin := AValue;
   NormalizeText;
 end;
 
-procedure TSCCalcEdit.SetValue(const AValue: Double);
+procedure TCalcEdit.SetValue(const AValue: Double);
 begin
   Text := System.SysUtils.Format('%.*f', [FDecimalPlaces, AValue]);
   NormalizeText;
 end;
 
-procedure TSCCalcEdit.SetValueKind(const AValue: TSCCalcValueKind);
+procedure TCalcEdit.SetValueKind(const AValue: TCalcValueKind);
 begin
   if FValueKind = AValue then
   begin

@@ -1,6 +1,6 @@
 ﻿/// <summary>
 ///   드롭다운 안에 놓을 <b>프레임의 베이스</b>. IDE 디자이너로 내용을 그려 놓고
-///   <c>TSCDropdownEdit.DropdownControl</c> 에 대입하면 됩니다.
+///   <c>TDropdownEdit.DropdownControl</c> 에 대입하면 됩니다.
 /// </summary>
 /// <remarks>
 ///   드롭다운 내용은 아무 <c>TWinControl</c> 이나 될 수 있습니다 — 이 베이스는 그중
@@ -44,7 +44,7 @@ uses
 
 type
   /// <summary>드롭다운 내용으로 쓰는 프레임의 베이스.</summary>
-  TSCDropdownFrame = class(TSCFrame, ISCDropdownContent)
+  TDropdownFrame = class(TSCFrame, ISCDropdownContent)
   private
     FHost: ISCDropdownHost;
     FValue: string;
@@ -84,23 +84,23 @@ type
 
 implementation
 
-{$REGION 'TSCDropdownFrame'}
-procedure TSCDropdownFrame.SetDropdownHost(const AHost: ISCDropdownHost);
+{$REGION 'TDropdownFrame'}
+procedure TDropdownFrame.SetDropdownHost(const AHost: ISCDropdownHost);
 begin
   FHost := AHost;
 end;
 
-procedure TSCDropdownFrame.PrepareDropdown(const AValue: string);
+procedure TDropdownFrame.PrepareDropdown(const AValue: string);
 begin
   FValue := AValue;
 end;
 
-function TSCDropdownFrame.DropdownPreferredHeight: Integer;
+function TDropdownFrame.DropdownPreferredHeight: Integer;
 begin
   Result := Height;
 end;
 
-procedure TSCDropdownFrame.Confirm(const AValue: string);
+procedure TDropdownFrame.Confirm(const AValue: string);
 begin
   if FHost = nil then
   begin
@@ -113,7 +113,7 @@ begin
   LHost.AcceptDropdownValue(AValue);
 end;
 
-procedure TSCDropdownFrame.Cancel;
+procedure TDropdownFrame.Cancel;
 begin
   if FHost = nil then
   begin

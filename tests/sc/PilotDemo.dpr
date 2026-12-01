@@ -1,6 +1,6 @@
-program PilotDemo;
+﻿program PilotDemo;
 
-{ Port pilot P1: SC controls (TSCBevel, TSCShape) on a platform form next to a
+{ Port pilot P1: SC controls (TBevel, TShape) on a platform form next to a
   platform TButton. Built with the SC port profile (Vcl.Controls / Vcl.Forms
   aliased to the SC adapters).
 
@@ -20,14 +20,14 @@ begin
   Form.Caption := 'SC port pilot';
   Form.SetBounds(100, 100, 420, 260);
 
-  var Bevel := TSCBevel.Create(Form);
+  var Bevel := TBevel.Create(Form);
   Bevel.Parent := Form;
   Bevel.SetBounds(16, 16, 380, 180);
 
-  var Shapes: array[0..2] of TSCShapeKind := [sckRoundRect, sckEllipse, sckTriangle];
+  var Shapes: array[0..2] of TShapeKind := [sckRoundRect, sckEllipse, sckTriangle];
   for var Index := 0 to High(Shapes) do
   begin
-    var Shape := TSCShape.Create(Form);
+    var Shape := TShape.Create(Form);
     Shape.Parent := Form;
     Shape.Shape := Shapes[Index];
     Shape.SetBounds(40 + Index * 120, 40, 90, 90);

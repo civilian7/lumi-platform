@@ -1,6 +1,6 @@
 ﻿/// <summary>
 ///   토스트 알림. 화면 우하단에 슬라이드업 스택으로 표시.
-///   Delphi 코드용: TSCToast.ShowInfo/Success/Warn/Error.
+///   Delphi 코드용: TToast.ShowInfo/Success/Warn/Error.
 ///   스크립트: global.toast (SCScript.ToastHost).
 /// </summary>
 unit SCToast;
@@ -19,13 +19,13 @@ uses
   Vcl.Controls,
   Vcl.Forms,
   Vcl.ExtCtrls,
-  SCDirect2D,   // TSCD2DCanvas — DrawImage 파라미터 타입이라 interface 절에 필요하다
+  SCDirect2D,   // TD2DCanvas — DrawImage 파라미터 타입이라 interface 절에 필요하다
   SCTheme;
 {$ENDREGION}
 
 type
   /// <summary>알림의 상태에 따라 테두리 색과 기본 글리프를 정하는 분류.</summary>
-  TSCToastKind = (
+  TToastKind = (
     tkInfo,
     tkSuccess,
     tkWarn,
@@ -33,7 +33,7 @@ type
   );
 
   /// <summary>토스트 스택이 붙는 화면 모서리.</summary>
-  TSCToastPosition = (
+  TToastPosition = (
     tpBottomRight,
     tpBottomLeft,
     tpBottomCenter,
@@ -43,19 +43,19 @@ type
   );
 
   /// <summary>토스트 윈도우의 표시 단계(등장 → 유지 → 사라짐).</summary>
-  TSCToastPhase = (
+  TToastPhase = (
     tphIn,
     tphShown,
     tphOut
   );
 
-  TSCToast = class;
+  TToast = class;
 
   /// <summary>
   ///   토스트 한 건의 내용. 필드가 늘어날 때마다 <c>Show</c> 오버로드가 불어나는 것을 막으려고
   ///   레코드로 묶었습니다. <c>Create</c> 로 만들고 필요한 필드만 덮어쓰십시오.
   /// </summary>
-  TSCToastInfo = record
+  TToastInfo = record
     /// <summary>본문. 폭에 맞춰 줄바꿈되고 높이는 자동으로 늘어납니다.</summary>
     Text: string;
 
@@ -105,19 +105,19 @@ type
     /// <remarks>시스템 알림처럼 "눌러서 해당 화면으로 이동" 하는 흐름에 씁니다.</remarks>
     OnClick: TProc;
 
-    Kind: TSCToastKind;
+    Kind: TToastKind;
 
     /// <summary>표시 시간(ms). 0 이하이면 사용자가 누를 때까지 남습니다.</summary>
     DurationMs: Integer;
 
     /// <summary>기본값(tkInfo · 3000ms)으로 채운 정보를 만듭니다.</summary>
-    class function Create(const AText: string): TSCToastInfo; static;
+    class function Create(const AText: string): TToastInfo; static;
   end;
 
   /// <summary>알림 한 건을 포커스를 빼앗지 않는 팝업으로 그리고, 등장과 퇴장 애니메이션을 처리한다.</summary>
-  TSCToastWindow = class(TForm)
+  TToastWindow = class(TForm)
   private
-    FInfo: TSCToastInfo;
+    FInfo: TToastInfo;
     { Info.Image 를 딱 한 번 디코드해 둔 결과. 디바이스에 묶이지 않는 순수 픽셀이라
       매 프레임 CreateBitmapFromBuffer 로 올려 그리면 된다(SVG 아이콘과 같은 방식). }
     FImageBuf: TArray<Cardinal>;
@@ -135,9 +135,9 @@ type
     FCloseHot: Boolean;
     FCloseRect: TRect;       // 닫기(✕) 히트 영역. 표시하지 않으면 빈 사각형
     FElapsedMs: Integer;     // 표시 후 경과(일시정지 중에는 늘지 않는다)
-    FManager: TSCToast;
+    FManager: TToast;
     FPaused: Boolean;
-    FPhase: TSCToastPhase;
+    FPhase: TToastPhase;
     FPPI: Integer;           // 이 토스트가 놓인 모니터의 DPI
     FSlideFrom: Integer;     // 등장 슬라이드 시작 오프셋(px, 부호 포함)
     FSlideOffset: Integer;   // 현재 오프셋
@@ -148,9 +148,9 @@ type
     ///   디코드해 둔 그림을 <paramref name="ADest"/> 에 <b>가운데 잘라</b> 그린다(cover).
     ///   비율을 유지하며 짧은 변을 채우고 넘치는 쪽을 잘라 낸다 — 늘어나 보이지 않게.
     /// </summary>
-    procedure DrawImage(AD2D: TSCD2DCanvas; const ADest: TRect);
+    procedure DrawImage(AD2D: TD2DCanvas; const ADest: TRect);
     /// <summary>픽셀 버퍼를 칸에 가운데 잘라(cover) 그린다.</summary>
-    procedure DrawBuffer(AD2D: TSCD2DCanvas; const ABuf: TArray<Cardinal>; AW, AH: Integer; const ADest: TRect);
+    procedure DrawBuffer(AD2D: TD2DCanvas; const ABuf: TArray<Cardinal>; AW, AH: Integer; const ADest: TRect);
     /// <summary>본문 아래 큰 그림의 높이 — 폭에 비율을 맞추고 상한을 둔다. 재기와 그리기가 같은 값을 쓴다.</summary>
     function  InlineImageHeight(AWidth: Integer): Integer;
     /// <summary>주소 링크에 보일 문구.</summary>
@@ -181,7 +181,7 @@ type
     procedure Paint; override;
   public
     /// <summary>알림 내용에 맞춰 투명한 팝업 창을 만들고 등장 애니메이션 타이머를 시작한다.</summary>
-    constructor CreateToast(AOwner: TComponent; const AInfo: TSCToastInfo);
+    constructor CreateToast(AOwner: TComponent; const AInfo: TToastInfo);
     destructor Destroy; override;
 
     /// <summary>스택이 정해 준 기준 위치를 기억하고 현재 슬라이드 오프셋을 얹어 배치한다.</summary>
@@ -197,17 +197,17 @@ type
     procedure SetFocus; override;
 
     /// <summary>이 창의 테두리 색과 기본 글리프를 정하는 알림 종류.</summary>
-    property ToastKind: TSCToastKind read FInfo.Kind;
+    property ToastKind: TToastKind read FInfo.Kind;
   end;
 
   /// <summary>앱 전체의 토스트 표시 설정과 화면에 뜬 알림 스택을 관리한다.</summary>
-  TSCToast = class(TInterfacedObject, IThemeObserver)
+  TToast = class(TInterfacedObject, IThemeObserver)
   strict private
-    class var FInstance: TSCToast;
+    class var FInstance: TToast;
     class var FCornerRadius: Integer;
     class var FMaxVisible: Integer;
     class var FPauseOnHover: Boolean;
-    class var FPosition: TSCToastPosition;
+    class var FPosition: TToastPosition;
     class var FScreenMargin: Integer;
     class var FShowCloseButton: Boolean;
     class var FShowProgress: Boolean;
@@ -218,8 +218,8 @@ type
     class constructor Create;
     class destructor Destroy;
   private
-    FWindows: TList<TSCToastWindow>;
-    procedure NotifyWindowDestroyed(AWindow: TSCToastWindow);
+    FWindows: TList<TToastWindow>;
+    procedure NotifyWindowDestroyed(AWindow: TToastWindow);
     procedure OnToastClose(Sender: TObject; var Action: TCloseAction);
     procedure RelayoutStack;
     { IThemeObserver — 싱글톤이라 ref-count 억제 }
@@ -239,7 +239,7 @@ type
       전부 96DPI 논리값이며 실제 표시 때 모니터 배율로 환산된다. }
 
     /// <summary>스택이 붙는 화면 모서리. 기본 우하단.</summary>
-    class property Position: TSCToastPosition read FPosition write FPosition;
+    class property Position: TToastPosition read FPosition write FPosition;
     /// <summary>토스트 폭(96DPI 논리 px). 기본 340.</summary>
     class property ToastWidth: Integer read FToastWidth write FToastWidth;
     /// <summary>화면 가장자리 여백(96DPI 논리 px). 기본 12.</summary>
@@ -264,9 +264,9 @@ type
     /// <summary>
     ///   제목·아이콘·동작 링크를 포함한 토스트를 띄웁니다.
     /// </summary>
-    class procedure Show(const AInfo: TSCToastInfo); overload;
+    class procedure Show(const AInfo: TToastInfo); overload;
     /// <summary>본문만 있는 토스트를 띄운다. 기본은 정보 알림이며, 표시 시간은 3000ms이다.</summary>
-    class procedure Show(const AText: string; AKind: TSCToastKind = tkInfo; ADurationMs: Integer = 3000); overload;
+    class procedure Show(const AText: string; AKind: TToastKind = tkInfo; ADurationMs: Integer = 3000); overload;
 
     /// <summary>
     ///   본문 오른쪽 아래에 누를 수 있는 링크를 단 토스트를 띄웁니다.
@@ -274,7 +274,7 @@ type
     /// </summary>
     /// <param name="AOnAction">링크를 누르면 실행됩니다. 실행 후 토스트가 닫힙니다.</param>
     class procedure ShowAction(const AText, AActionText: string; AOnAction: TProc;
-      AKind: TSCToastKind = tkInfo; ADurationMs: Integer = 6000);
+      AKind: TToastKind = tkInfo; ADurationMs: Integer = 6000);
     /// <summary>오류를 알리는 본문 토스트를 띄운다. 기본 표시 시간은 5000ms이다.</summary>
     class procedure ShowError(const AText: string; ADurationMs: Integer = 5000);
     /// <summary>일반 안내를 전하는 본문 토스트를 띄운다. 기본 표시 시간은 3000ms이다.</summary>
@@ -298,7 +298,7 @@ uses
   SCColor;
 {$ENDREGION}
 
-{ 전부 96DPI 기준 논리값 — 표시할 때 모니터 배율로 환산한다(TSCToastWindow.Sc). }
+{ 전부 96DPI 기준 논리값 — 표시할 때 모니터 배율로 환산한다(TToastWindow.Sc). }
 const
   TOAST_HEIGHT   = 60;   // 최소 높이. 본문이 길면 UpdateHeight 가 늘린다
   TOAST_ICON     = 20;   // SVG 아이콘 한 변
@@ -311,18 +311,18 @@ const
   FADE_STEP      = 25;
   MAX_ALPHA      = 240;
 
-{ TSCToastWindow }
+{ TToastWindow }
 
-{$REGION 'TSCToastWindow'}
-class function TSCToastInfo.Create(const AText: string): TSCToastInfo;
+{$REGION 'TToastWindow'}
+class function TToastInfo.Create(const AText: string): TToastInfo;
 begin
-  Result := Default(TSCToastInfo);
+  Result := Default(TToastInfo);
   Result.Text := AText;
   Result.Kind := tkInfo;
   Result.DurationMs := 3000;
 end;
 
-constructor TSCToastWindow.CreateToast(AOwner: TComponent; const AInfo: TSCToastInfo);
+constructor TToastWindow.CreateToast(AOwner: TComponent; const AInfo: TToastInfo);
 begin
   CreateNew(AOwner);
   FInfo := AInfo;
@@ -370,15 +370,15 @@ begin
     FPPI := LMon.PixelsPerInch;
   end;
 
-  Width := Sc(TSCToast.ToastWidth);
+  Width := Sc(TToast.ToastWidth);
   Height := Sc(TOAST_HEIGHT);
 
   FPhase := tphIn;
   UpdateHeight;
 
   { 등장 슬라이드 — 스택이 붙은 모서리 <b>바깥쪽</b>에서 밀려 들어온다. }
-  FSlideFrom := Sc(TSCToast.SlideDistance);
-  if TSCToast.Position in [tpTopRight, tpTopLeft, tpTopCenter] then
+  FSlideFrom := Sc(TToast.SlideDistance);
+  if TToast.Position in [tpTopRight, tpTopLeft, tpTopCenter] then
   begin
     FSlideFrom := -FSlideFrom;
   end;
@@ -391,12 +391,12 @@ begin
   FTimer.Enabled := True;
 end;
 
-function TSCToastWindow.Sc(AValue: Integer): Integer;
+function TToastWindow.Sc(AValue: Integer): Integer;
 begin
   Result := SCScale(AValue, FPPI);
 end;
 
-function TSCToastWindow.IconSlot: Integer;
+function TToastWindow.IconSlot: Integer;
 begin
   if FImageBuf <> nil then
   begin
@@ -407,7 +407,7 @@ begin
   Result := TOAST_ICON;
 end;
 
-procedure TSCToastWindow.DrawBuffer(AD2D: TSCD2DCanvas; const ABuf: TArray<Cardinal>; AW, AH: Integer; const ADest: TRect);
+procedure TToastWindow.DrawBuffer(AD2D: TD2DCanvas; const ABuf: TArray<Cardinal>; AW, AH: Integer; const ADest: TRect);
 begin
   if (ABuf = nil) or (AW <= 0) or (AH <= 0) then
   begin
@@ -436,12 +436,12 @@ begin
   end;
 end;
 
-procedure TSCToastWindow.DrawImage(AD2D: TSCD2DCanvas; const ADest: TRect);
+procedure TToastWindow.DrawImage(AD2D: TD2DCanvas; const ADest: TRect);
 begin
   DrawBuffer(AD2D, FImageBuf, FImageW, FImageH, ADest);
 end;
 
-function TSCToastWindow.InlineImageHeight(AWidth: Integer): Integer;
+function TToastWindow.InlineImageHeight(AWidth: Integer): Integer;
 begin
   Result := 0;
   if (FInlineBuf = nil) or (FInlineW <= 0) or (FInlineH <= 0) or (AWidth <= 0) then
@@ -452,7 +452,7 @@ begin
   Result := System.Math.Min(MulDiv(AWidth, FInlineH, FInlineW), Sc(TOAST_INLINE_MAX));
 end;
 
-function TSCToastWindow.UrlCaption: string;
+function TToastWindow.UrlCaption: string;
 begin
   Result := FInfo.UrlText;
   if Result = '' then
@@ -461,14 +461,14 @@ begin
   end;
 end;
 
-procedure TSCToastWindow.SetBasePos(ALeft, ATop: Integer);
+procedure TToastWindow.SetBasePos(ALeft, ATop: Integer);
 begin
   FBaseLeft := ALeft;
   FBaseTop := ATop;
   SetBounds(FBaseLeft, FBaseTop + FSlideOffset, Width, Height);
 end;
 
-procedure TSCToastWindow.SetFocus;
+procedure TToastWindow.SetFocus;
 begin
   if not SCCanTakeFocus(Self) then
   begin
@@ -478,14 +478,14 @@ begin
   inherited SetFocus;
 end;
 
-procedure TSCToastWindow.UpdateRegion;
+procedure TToastWindow.UpdateRegion;
 begin
   if not HandleAllocated then
   begin
     Exit;
   end;
 
-  var LRadius := Sc(TSCToast.CornerRadius);
+  var LRadius := Sc(TToast.CornerRadius);
   if LRadius <= 0 then
   begin
     SetWindowRgn(Handle, 0, True);
@@ -498,7 +498,7 @@ begin
   SetWindowRgn(Handle, LRgn, True);   { 영역 소유권은 OS 로 넘어간다 — DeleteObject 금지 }
 end;
 
-destructor TSCToastWindow.Destroy;
+destructor TToastWindow.Destroy;
 begin
   if FTimer <> nil then
   begin
@@ -518,14 +518,14 @@ begin
   end;
 end;
 
-procedure TSCToastWindow.CreateParams(var AParams: TCreateParams);
+procedure TToastWindow.CreateParams(var AParams: TCreateParams);
 begin
   inherited;
   AParams.ExStyle := AParams.ExStyle or WS_EX_TOOLWINDOW or WS_EX_NOACTIVATE;
   AParams.WndParent := 0;
 end;
 
-procedure TSCToastWindow.StartFadeOut;
+procedure TToastWindow.StartFadeOut;
 begin
   FPhase := tphOut;
   if FTimer <> nil then
@@ -536,7 +536,7 @@ end;
 
 { 한 타이머가 등장 애니·경과 시간·퇴장 애니를 모두 돌린다 — 경과를 틱으로 세야 남은 시간을
   알 수 있어 진행 띠와 일시정지가 가능하다. }
-procedure TSCToastWindow.DoTick(Sender: TObject);
+procedure TToastWindow.DoTick(Sender: TObject);
 begin
   case FPhase of
     tphIn:
@@ -577,7 +577,7 @@ begin
           Exit;
         end;
 
-        if TSCToast.ShowProgress then
+        if TToast.ShowProgress then
         begin
           Invalidate;   { 남은 시간 띠 갱신 }
         end;
@@ -598,7 +598,7 @@ begin
   end;
 end;
 
-procedure TSCToastWindow.WMMouseDown(var AMsg: TMessage);
+procedure TToastWindow.WMMouseDown(var AMsg: TMessage);
 begin
   var LPt := ScreenToClient(Mouse.CursorPos);
 
@@ -634,7 +634,7 @@ begin
   end;
 end;
 
-procedure TSCToastWindow.WMMouseMove(var AMsg: TWMMouseMove);
+procedure TToastWindow.WMMouseMove(var AMsg: TWMMouseMove);
 begin
   inherited;
 
@@ -653,19 +653,19 @@ begin
   end;
 end;
 
-procedure TSCToastWindow.CMMouseEnter(var AMsg: TMessage);
+procedure TToastWindow.CMMouseEnter(var AMsg: TMessage);
 begin
   inherited;
 
   { 읽는 중에 사라지지 않도록 남은 시간을 멈춘다(시스템 알림과 같은 동작). }
-  if TSCToast.PauseOnHover and (FPhase = tphShown) then
+  if TToast.PauseOnHover and (FPhase = tphShown) then
   begin
     FPaused := True;
     Invalidate;
   end;
 end;
 
-procedure TSCToastWindow.CMMouseLeave(var AMsg: TMessage);
+procedure TToastWindow.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -682,11 +682,11 @@ end;
 
 { 종류별 색·기본 글리프를 한 곳에서 정한다.
   주의: 색은 테마 토큰(status.*)에서 가져온다 — 하드코딩하면 <b>다크 테마에서 흰 상자</b>가 뜬다. }
-procedure TSCToastWindow.ResolveColors(out ABg, ABorder, AText: TColor; out AGlyph: string);
+procedure TToastWindow.ResolveColors(out ABg, ABorder, AText: TColor; out AGlyph: string);
 begin
   { 본문(부분 없음) — 타입 단위 캐스케이드 조회. Paint 마다 1회만 호출되므로(항목 루프 아님)
     핫패스 부담 없이 바로 써도 된다. }
-  var LBaseStyle := TSCStyleManager.Instance.Resolve(TSCToastWindow, '', ssNormal, nil, 0, '');
+  var LBaseStyle := TStyleManager.Instance.Resolve(TToastWindow, '', ssNormal, nil, 0, '');
   SCResolveColor(LBaseStyle.Bg, Theme('surface'), ABg);
   SCResolveColor(LBaseStyle.Fg, Theme('text'), AText);
 
@@ -695,28 +695,28 @@ begin
   case FInfo.Kind of
     tkSuccess:
       begin
-        SCResolveColor(TSCStyleManager.Instance.Resolve(TSCToastWindow, '', ssNormal, nil, 0, 'success').BorderColor,
+        SCResolveColor(TStyleManager.Instance.Resolve(TToastWindow, '', ssNormal, nil, 0, 'success').BorderColor,
           Theme('status.success'), ABorder);
         AGlyph := string(#$2713);
       end;
 
     tkWarn:
       begin
-        SCResolveColor(TSCStyleManager.Instance.Resolve(TSCToastWindow, '', ssNormal, nil, 0, 'warning').BorderColor,
+        SCResolveColor(TStyleManager.Instance.Resolve(TToastWindow, '', ssNormal, nil, 0, 'warning').BorderColor,
           Theme('status.warning'), ABorder);
         AGlyph := '!';
       end;
 
     tkError:
       begin
-        SCResolveColor(TSCStyleManager.Instance.Resolve(TSCToastWindow, '', ssNormal, nil, 0, 'danger').BorderColor,
+        SCResolveColor(TStyleManager.Instance.Resolve(TToastWindow, '', ssNormal, nil, 0, 'danger').BorderColor,
           Theme('status.danger'), ABorder);
         AGlyph := string(#$2715);
       end;
 
     else  // tkInfo
       begin
-        SCResolveColor(TSCStyleManager.Instance.Resolve(TSCToastWindow, '', ssNormal, nil, 0, 'info').BorderColor,
+        SCResolveColor(TStyleManager.Instance.Resolve(TToastWindow, '', ssNormal, nil, 0, 'info').BorderColor,
           Theme('accent'), ABorder);
         AGlyph := 'i';
       end;
@@ -724,9 +724,9 @@ begin
 end;
 
 { 본문 길이에 맞춰 높이를 늘린다 — 고정 60px 이면 두 줄만 되어도 잘려 읽히지 않았다. }
-procedure TSCToastWindow.UpdateHeight;
+procedure TToastWindow.UpdateHeight;
 begin
-  var LD2D := TSCD2DCanvas.Create;
+  var LD2D := TD2DCanvas.Create;
   LD2D.PPI := CurrentPPI;   { 주의: 재는 배율과 그리는 배율을 맞춘다 — 갈리면 상자가 글자보다 작게 잡힌다 }
   try
     if not LD2D.BeginDraw(Canvas.Handle, ClientRect) then
@@ -737,7 +737,7 @@ begin
     try
       var LTextLeft := Sc(TOAST_PADDING + IconSlot + 10);
       var LRightPad := Sc(TOAST_PADDING);
-      if TSCToast.ShowCloseButton then
+      if TToast.ShowCloseButton then
       begin
         Inc(LRightPad, Sc(TOAST_CLOSE + 6));   { 닫기 버튼 자리만큼 본문을 좁힌다 }
       end;
@@ -783,17 +783,17 @@ begin
   end;
 end;
 
-procedure TSCToastWindow.Paint;
+procedure TToastWindow.Paint;
 var
   LBgColor, LBorderColor, LTextColor: TColor;
   LGlyph: string;
   LRect: TRect;
-  LD2D: TSCD2DCanvas;
+  LD2D: TD2DCanvas;
 begin
   ResolveColors(LBgColor, LBorderColor, LTextColor, LGlyph);
 
   LRect := ClientRect;
-  LD2D := TSCD2DCanvas.Create;
+  LD2D := TD2DCanvas.Create;
   LD2D.PPI := CurrentPPI;   { 주의: 재는 배율과 그리는 배율을 맞춘다 — 갈리면 상자가 글자보다 작게 잡힌다 }
   try
     if not LD2D.BeginDraw(Canvas.Handle, LRect) then
@@ -804,9 +804,9 @@ begin
     { Windows 11 알림 모양 — 배경 + 중립색 1px 테두리. 종류는 아이콘 색으로만 알린다.
       주의: 왼쪽 색 띠·종류색 테두리를 쓰지 않는다. 모서리는 창 영역(UpdateRegion)이 이미 잘라 놨다. }
     var LFrameColor: TColor;
-    SCResolveColor(TSCStyleManager.Instance.Resolve(TSCToastWindow, '', ssNormal, nil, 0, '').BorderColor,
+    SCResolveColor(TStyleManager.Instance.Resolve(TToastWindow, '', ssNormal, nil, 0, '').BorderColor,
       Theme('border'), LFrameColor);
-    var LRadius := Sc(TSCToast.CornerRadius);
+    var LRadius := Sc(TToast.CornerRadius);
     if LRadius > 0 then
     begin
       LD2D.FillRoundRect(LRect, LRadius, LBgColor);
@@ -828,9 +828,9 @@ begin
       DrawImage(LD2D, Rect(LIconX, LIconY, LIconX + Sc(TOAST_IMAGE), LIconY + Sc(TOAST_IMAGE)));
     end
     else
-    if (FInfo.IconName <> '') and TSCSvgIconRegistry.Contains(FInfo.IconName) then
+    if (FInfo.IconName <> '') and TSvgIconRegistry.Contains(FInfo.IconName) then
     begin
-      TSCSvgIconRegistry.Draw(FInfo.IconName, LD2D, LIconX, LIconY, Sc(TOAST_ICON), LBorderColor);
+      TSvgIconRegistry.Draw(FInfo.IconName, LD2D, LIconX, LIconY, Sc(TOAST_ICON), LBorderColor);
     end
     else
     begin
@@ -847,7 +847,7 @@ begin
 
     { 닫기(✕) — 우상단. 본문은 아래에서 이 폭만큼 좁혀 그린다(UpdateHeight 와 같은 계산). }
     FCloseRect := Default(TRect);
-    if TSCToast.ShowCloseButton then
+    if TToast.ShowCloseButton then
     begin
       var LCloseSize := Sc(TOAST_CLOSE);
       FCloseRect := Rect(LRect.Right - Sc(TOAST_PADDING) - LCloseSize, Sc(TOAST_PADDING) - Sc(2),
@@ -889,7 +889,7 @@ begin
       var LUrlW := System.Math.Min(LD2D.TextWidth(UrlCaption), LTextRight - LTextLeft);
       FUrlRect := Rect(LTextLeft, LY, LTextLeft + LUrlW, LY + LUrlH);
       var LUrlFg: TColor;
-      SCResolveColor(TSCStyleManager.Instance.Resolve(TSCToastWindow, '', ssNormal, nil, 0, 'action').Fg,
+      SCResolveColor(TStyleManager.Instance.Resolve(TToastWindow, '', ssNormal, nil, 0, 'action').Fg,
         Theme('accent'), LUrlFg);
       LD2D.DrawTextRect(FUrlRect, UrlCaption, taLeftJustify, LUrlFg, 1.0, 0, True);
       if FUrlHot then
@@ -925,7 +925,7 @@ begin
       FActionRect := Rect(LTextRight - LLinkW, LY + Sc(6), LTextRight, LY + Sc(6) + LLinkH);
 
       var LActionFg: TColor;
-      SCResolveColor(TSCStyleManager.Instance.Resolve(TSCToastWindow, '', ssNormal, nil, 0, 'action').Fg,
+      SCResolveColor(TStyleManager.Instance.Resolve(TToastWindow, '', ssNormal, nil, 0, 'action').Fg,
         Theme('accent'), LActionFg);
       LD2D.DrawTextRect(FActionRect, FInfo.ActionText, taLeftJustify, LActionFg, 1.0, 0, False);
 
@@ -938,7 +938,7 @@ begin
 
     { 남은 시간 띠 — 하단에서 왼쪽으로 줄어든다. 일시정지(마우스 오버) 중에는 옅게 그려
       "멈춰 있다"는 것을 보인다. 무기한 토스트에는 나오지 않는다. }
-    if TSCToast.ShowProgress and (FInfo.DurationMs > 0) then
+    if TToast.ShowProgress and (FInfo.DurationMs > 0) then
     begin
       var LRemain := 1 - FElapsedMs / FInfo.DurationMs;
       if LRemain < 0 then
@@ -967,12 +967,12 @@ begin
   end;
 end;
 
-{ TSCToast }
+{ TToast }
 
 {$ENDREGION}
 
-{$REGION 'TSCToast'}
-class constructor TSCToast.Create;
+{$REGION 'TToast'}
+class constructor TToast.Create;
 begin
   FInstance := nil;
 
@@ -989,7 +989,7 @@ begin
   FToastWidth := 340;
 end;
 
-class destructor TSCToast.Destroy;
+class destructor TToast.Destroy;
 begin
   { finalization 단계엔 toast window 의 HWND 가 이미 OS 자동 destroy 됐을 수도.
     각 LW.Free 가 DestroyWindow ACCESS_DENIED → cascade 217. swallow. }
@@ -999,16 +999,16 @@ begin
   end;
 end;
 
-constructor TSCToast.CreateInstance;
+constructor TToast.CreateInstance;
 begin
   inherited Create;
-  FWindows := TList<TSCToastWindow>.Create;
+  FWindows := TList<TToastWindow>.Create;
   RegisterThemeObserver(Self);
 end;
 
-destructor TSCToast.Destroy;
+destructor TToast.Destroy;
 var
-  LSnapshot: TArray<TSCToastWindow>;
+  LSnapshot: TArray<TToastWindow>;
 begin
   { 주의: 소멸자다 — 여기서 예외가 새면 남은 정리가 통째로 건너뛰어진다.
     테마 옵저버 해제 실패는 그 자체로 할 수 있는 일이 없으므로 의도적으로 삼킨다. }
@@ -1019,7 +1019,7 @@ begin
   end;
 
   { caFree 로 예약됐지만 CM_RELEASE 가 디스패치되기 전 종료된 toast 윈도우를
-    강제 해제한다. LW.Free → TSCToastWindow.Destroy 가 NotifyWindowDestroyed 로
+    강제 해제한다. LW.Free → TToastWindow.Destroy 가 NotifyWindowDestroyed 로
     FWindows 를 수정하므로, 스냅샷을 떠서 순회하고 FWindows 는 먼저 nil 화한다. }
   if FWindows <> nil then
   begin
@@ -1048,7 +1048,7 @@ begin
   inherited;
 end;
 
-procedure TSCToast.ThemeChanged;
+procedure TToast.ThemeChanged;
 begin
   if FWindows = nil then
     Exit;
@@ -1058,17 +1058,17 @@ begin
       LW.Invalidate;
 end;
 
-function TSCToast._AddRef: Integer;
+function TToast._AddRef: Integer;
 begin
   Result := -1;
 end;
 
-function TSCToast._Release: Integer;
+function TToast._Release: Integer;
 begin
   Result := -1;
 end;
 
-procedure TSCToast.NotifyWindowDestroyed(AWindow: TSCToastWindow);
+procedure TToast.NotifyWindowDestroyed(AWindow: TToastWindow);
 begin
   { 윈도우가 실제로 해제되는 시점에만 추적 참조를 제거한다. caFree 로 예약된
     CM_RELEASE 가 디스패치되기 전 앱이 종료돼도 destructor 가 FWindows 에
@@ -1083,7 +1083,7 @@ begin
   end;
 end;
 
-procedure TSCToast.OnToastClose(Sender: TObject; var Action: TCloseAction);
+procedure TToast.OnToastClose(Sender: TObject; var Action: TCloseAction);
 begin
   { FWindows 에서 즉시 제거하지 않는다 — 윈도우는 caFree 로 나중에 해제되며
     그 시점에 NotifyWindowDestroyed 가 추적 참조를 정리한다. }
@@ -1091,7 +1091,7 @@ begin
   RelayoutStack;
 end;
 
-procedure TSCToast.RelayoutStack;
+procedure TToast.RelayoutStack;
 begin
   if (FWindows = nil) or (Screen.MonitorCount = 0) then
   begin
@@ -1157,19 +1157,19 @@ begin
   end;
 end;
 
-class procedure TSCToast.Show(const AText: string; AKind: TSCToastKind;
+class procedure TToast.Show(const AText: string; AKind: TToastKind;
   ADurationMs: Integer);
 begin
-  var LInfo := TSCToastInfo.Create(AText);
+  var LInfo := TToastInfo.Create(AText);
   LInfo.Kind := AKind;
   LInfo.DurationMs := ADurationMs;
   Show(LInfo);
 end;
 
-class procedure TSCToast.ShowAction(const AText, AActionText: string; AOnAction: TProc;
-  AKind: TSCToastKind; ADurationMs: Integer);
+class procedure TToast.ShowAction(const AText, AActionText: string; AOnAction: TProc;
+  AKind: TToastKind; ADurationMs: Integer);
 begin
-  var LInfo := TSCToastInfo.Create(AText);
+  var LInfo := TToastInfo.Create(AText);
   LInfo.ActionText := AActionText;
   LInfo.OnAction := AOnAction;
   LInfo.Kind := AKind;
@@ -1177,14 +1177,14 @@ begin
   Show(LInfo);
 end;
 
-class procedure TSCToast.Show(const AInfo: TSCToastInfo);
+class procedure TToast.Show(const AInfo: TToastInfo);
 var
-  LW: TSCToastWindow;
+  LW: TToastWindow;
 begin
   if FInstance = nil then
-    FInstance := TSCToast.CreateInstance;
+    FInstance := TToast.CreateInstance;
 
-  LW := TSCToastWindow.CreateToast(nil, AInfo);
+  LW := TToastWindow.CreateToast(nil, AInfo);
   LW.FManager := FInstance;
   LW.OnClose := FInstance.OnToastClose;
   FInstance.FWindows.Add(LW);
@@ -1230,27 +1230,27 @@ begin
     SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE);
 end;
 
-class procedure TSCToast.ShowInfo(const AText: string; ADurationMs: Integer);
+class procedure TToast.ShowInfo(const AText: string; ADurationMs: Integer);
 begin
   Show(AText, tkInfo, ADurationMs);
 end;
 
-class procedure TSCToast.ShowSuccess(const AText: string; ADurationMs: Integer);
+class procedure TToast.ShowSuccess(const AText: string; ADurationMs: Integer);
 begin
   Show(AText, tkSuccess, ADurationMs);
 end;
 
-class procedure TSCToast.ShowWarn(const AText: string; ADurationMs: Integer);
+class procedure TToast.ShowWarn(const AText: string; ADurationMs: Integer);
 begin
   Show(AText, tkWarn, ADurationMs);
 end;
 
-class procedure TSCToast.ShowError(const AText: string; ADurationMs: Integer);
+class procedure TToast.ShowError(const AText: string; ADurationMs: Integer);
 begin
   Show(AText, tkError, ADurationMs);
 end;
 
-class procedure TSCToast.ClearAll;
+class procedure TToast.ClearAll;
 begin
   if (FInstance = nil) or (FInstance.FWindows = nil) then
   begin

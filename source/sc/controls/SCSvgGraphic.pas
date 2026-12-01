@@ -22,7 +22,7 @@ uses
 
 type
   /// <summary>SVG XML 을 담아 표시 크기에 맞춰 벡터 렌더하는 TGraphic 구현.</summary>
-  TSCSvgGraphic = class(TGraphic)
+  TSvgGraphic = class(TGraphic)
   strict private
     FSvg: AnsiString;    // SVG XML (UTF-8)
     FWidth: Integer;
@@ -134,20 +134,20 @@ begin
   Result := LValue;
 end;
 
-destructor TSCSvgGraphic.Destroy;
+destructor TSvgGraphic.Destroy;
 begin
   FreeAndNil(FCacheBmp);
   inherited;
 end;
 
-procedure TSCSvgGraphic.InvalidateCache;
+procedure TSvgGraphic.InvalidateCache;
 begin
   FreeAndNil(FCacheBmp);
   FCacheW := 0;
   FCacheH := 0;
 end;
 
-procedure TSCSvgGraphic.ParseSize;
+procedure TSvgGraphic.ParseSize;
 begin
   FWidth := 0;
   FHeight := 0;
@@ -215,7 +215,7 @@ begin
   end;
 end;
 
-procedure TSCSvgGraphic.Draw(ACanvas: TCanvas; const ARect: TRect);
+procedure TSvgGraphic.Draw(ACanvas: TCanvas; const ARect: TRect);
 const
   MAX_RENDER_DIM = 4096;   // 렌더 버퍼 각 변 상한(px) — 무제한 요청 시 메모리 폭주 방지(8000×8000=256MB 급)
 begin
@@ -292,22 +292,22 @@ begin
   end;
 end;
 
-function TSCSvgGraphic.GetEmpty: Boolean;
+function TSvgGraphic.GetEmpty: Boolean;
 begin
   Result := FSvg = '';
 end;
 
-function TSCSvgGraphic.GetWidth: Integer;
+function TSvgGraphic.GetWidth: Integer;
 begin
   Result := FWidth;
 end;
 
-function TSCSvgGraphic.GetHeight: Integer;
+function TSvgGraphic.GetHeight: Integer;
 begin
   Result := FHeight;
 end;
 
-procedure TSCSvgGraphic.SetWidth(AValue: Integer);
+procedure TSvgGraphic.SetWidth(AValue: Integer);
 begin
   if AValue > 0 then
   begin
@@ -315,7 +315,7 @@ begin
   end;
 end;
 
-procedure TSCSvgGraphic.SetHeight(AValue: Integer);
+procedure TSvgGraphic.SetHeight(AValue: Integer);
 begin
   if AValue > 0 then
   begin
@@ -323,13 +323,13 @@ begin
   end;
 end;
 
-procedure TSCSvgGraphic.Assign(ASource: TPersistent);
+procedure TSvgGraphic.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCSvgGraphic then
+  if ASource is TSvgGraphic then
   begin
-    FSvg := TSCSvgGraphic(ASource).FSvg;
-    FWidth := TSCSvgGraphic(ASource).FWidth;
-    FHeight := TSCSvgGraphic(ASource).FHeight;
+    FSvg := TSvgGraphic(ASource).FSvg;
+    FWidth := TSvgGraphic(ASource).FWidth;
+    FHeight := TSvgGraphic(ASource).FHeight;
     InvalidateCache;   // SVG 데이터가 바뀌었으므로 렌더 캐시 무효화
     Changed(Self);
   end
@@ -339,7 +339,7 @@ begin
   end;
 end;
 
-procedure TSCSvgGraphic.LoadFromStream(AStream: TStream);
+procedure TSvgGraphic.LoadFromStream(AStream: TStream);
 begin
   var LSize := AStream.Size - AStream.Position;
   SetLength(FSvg, LSize);
@@ -359,7 +359,7 @@ begin
   Changed(Self);
 end;
 
-procedure TSCSvgGraphic.SaveToStream(AStream: TStream);
+procedure TSvgGraphic.SaveToStream(AStream: TStream);
 begin
   if FSvg <> '' then
   begin
@@ -367,12 +367,12 @@ begin
   end;
 end;
 
-procedure TSCSvgGraphic.LoadFromClipboardFormat(AFormat: Word; AData: THandle; APalette: HPALETTE);
+procedure TSvgGraphic.LoadFromClipboardFormat(AFormat: Word; AData: THandle; APalette: HPALETTE);
 begin
   // SVG 는 표준 클립보드 포맷이 없어 미지원(무시).
 end;
 
-procedure TSCSvgGraphic.SaveToClipboardFormat(var AFormat: Word; var AData: THandle; var APalette: HPALETTE);
+procedure TSvgGraphic.SaveToClipboardFormat(var AFormat: Word; var AData: THandle; var APalette: HPALETTE);
 begin
   // 미지원.
   AData := 0;
@@ -380,9 +380,9 @@ begin
 end;
 
 initialization
-  TPicture.RegisterFileFormat('svg', 'SVG 이미지', TSCSvgGraphic);
+  TPicture.RegisterFileFormat('svg', 'SVG 이미지', TSvgGraphic);
 
 finalization
-  TPicture.UnregisterGraphicClass(TSCSvgGraphic);
+  TPicture.UnregisterGraphicClass(TSvgGraphic);
 
 end.

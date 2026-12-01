@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   TSCMaskEdit — TSCCustomEdit 파생 네이티브 마스킹 에디터.
+///   TMaskEdit — TCustomEdit 파생 네이티브 마스킹 에디터.
 ///   VCL TMaskEdit 호환 EditMask 문법(L l A a C c 0 9 # \)을 슬롯 배열로 파싱하고,
 ///   FText 를 템플릿(리터럴+채움문자)으로 유지한다. 입력은 현재 캐럿 슬롯부터
 ///   리터럴을 자동 스킵하며 입력 슬롯을 overwrite 하는 방식(VCL 템플릿 overwrite).
@@ -18,7 +18,7 @@ uses
 
 type
   /// <summary>마스크 슬롯 종류. 입력 슬롯(필수/선택)과 리터럴을 구분한다.</summary>
-  TSCMaskKind = (
+  TMaskKind = (
     mkLiteral,      // 고정 리터럴 문자
     mkDigitReq,     // 0 — 필수 숫자
     mkDigitOpt,     // 9 — 선택 숫자
@@ -33,13 +33,13 @@ type
 
   /// <summary>마스크의 한 자리(슬롯) 정보.</summary>
   TMaskSlot = record
-    FKind: TSCMaskKind;
+    FKind: TMaskKind;
     FLiteral: Char;     // mkLiteral 일 때 표시 문자
     FRequired: Boolean; // 입력 슬롯이고 필수면 True
   end;
 
   /// <summary>마스크 종류 — 표준(VCL TMaskEdit 표기) 또는 정규식.</summary>
-  TSCMaskEditKind = (
+  TMaskEditKind = (
     /// <summary>VCL TMaskEdit 와 같은 슬롯 표기(0 9 L A …) — 자리가 고정된 입력.</summary>
     mekStandard,
     /// <summary>
@@ -53,15 +53,15 @@ type
   ///   입력 서식을 강제하는 편집기(전화번호·주민번호·날짜 등).
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCMaskEdit = class(TSCCustomEdit)
+  TMaskEdit = class(TCustomEdit)
   private
     FEditMask: string;
-    FMaskKind: TSCMaskEditKind;
-    FRegex: TSCRegexMask;
+    FMaskKind: TMaskEditKind;
+    FRegex: TRegexMask;
     FRegexError: string;
     FBlankChar: Char;                 // 채움문자(빈 입력슬롯 표시), 기본 '_'
     FSlots: TArray<TMaskSlot>;
-    procedure SetMaskKind(AValue: TSCMaskEditKind);
+    procedure SetMaskKind(AValue: TMaskEditKind);
     function  GetEditText: string;
     /// <summary>구분자 입력으로 현재 숫자 그룹을 오른쪽 정렬 마감하고 다음 그룹으로 이동.</summary>
     function  CommitDigitGroup(ASep: Char): Boolean;
@@ -71,7 +71,7 @@ type
     function  IsInputSlot(AIndex: Integer): Boolean;
     function  NextInputSlot(AFrom: Integer): Integer;
     function  PrevInputSlot(AFrom: Integer): Integer;
-    function  ValidateForSlot(AChar: Char; AKind: TSCMaskKind): Boolean;
+    function  ValidateForSlot(AChar: Char; AKind: TMaskKind): Boolean;
     procedure BuildTemplate;
     procedure SetEditMask(const AValue: string);
   protected
@@ -108,7 +108,7 @@ type
     /// <summary>
     ///   마스크 종류 — 표준(기본) 또는 정규식. 주의: EditMask 보다 먼저 선언한다 — DFM 에서 종류를 먼저 읽어야 식을 바르게 해석한다.
     /// </summary>
-    property MaskKind: TSCMaskEditKind read FMaskKind write SetMaskKind default mekStandard;
+    property MaskKind: TMaskEditKind read FMaskKind write SetMaskKind default mekStandard;
     { EditText 는 읽기 전용(마스크 적용 결과)이라 스트리밍 대상이 아니다 — public 유지. }
     /// <summary>
     ///   입력 서식 문자열. 비우면 보통 편집기와 같이 동작합니다.
@@ -138,21 +138,21 @@ resourcestring
 const
   DEFAULT_BLANK_CHAR = '_';
 
-{$REGION 'TSCMaskEdit'}
-constructor TSCMaskEdit.Create(AOwner: TComponent);
+{$REGION 'TMaskEdit'}
+constructor TMaskEdit.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
   FBlankChar := DEFAULT_BLANK_CHAR;
 end;
 
-destructor TSCMaskEdit.Destroy;
+destructor TMaskEdit.Destroy;
 begin
   FreeAndNil(FRegex);
   inherited;
 end;
 
-procedure TSCMaskEdit.SetMaskKind(AValue: TSCMaskEditKind);
+procedure TMaskEdit.SetMaskKind(AValue: TMaskEditKind);
 begin
   if FMaskKind = AValue then
   begin
@@ -173,17 +173,17 @@ begin
   SetEditMask(LMask);
 end;
 
-function TSCMaskEdit.IsRegexMasked: Boolean;
+function TMaskEdit.IsRegexMasked: Boolean;
 begin
   Result := (FMaskKind = mekRegex) and Assigned(FRegex);
 end;
 
-function TSCMaskEdit.IsRegexComplete: Boolean;
+function TMaskEdit.IsRegexComplete: Boolean;
 begin
   Result := not IsRegexMasked or (Text = '') or FRegex.IsComplete(Text);
 end;
 
-function TSCMaskEdit.ValidateInput(out AError: string): Boolean;
+function TMaskEdit.ValidateInput(out AError: string): Boolean;
 begin
   Result := inherited ValidateInput(AError);
   if not Result or (FMaskKind <> mekRegex) or (FEditMask = '') then
@@ -210,7 +210,7 @@ begin
   end;
 end;
 
-procedure TSCMaskEdit.SetEditMask(const AValue: string);
+procedure TMaskEdit.SetEditMask(const AValue: string);
 begin
   if FEditMask = AValue then
   begin
@@ -229,9 +229,9 @@ begin
     if AValue <> '' then
     begin
       try
-        FRegex := TSCRegexMask.Create(AValue);
+        FRegex := TRegexMask.Create(AValue);
       except
-        on E: ESCRegexMaskError do
+        on E: ERegexMaskError do
         begin
           FRegexError := E.Message;
         end;
@@ -348,7 +348,7 @@ begin
   BuildTemplate;
 end;
 
-procedure TSCMaskEdit.BuildTemplate;
+procedure TMaskEdit.BuildTemplate;
 begin
   var LSb := TStringBuilder.Create;
   try
@@ -387,12 +387,12 @@ begin
   SelStart := LFirst;
 end;
 
-function TSCMaskEdit.IsInputSlot(AIndex: Integer): Boolean;
+function TMaskEdit.IsInputSlot(AIndex: Integer): Boolean;
 begin
   Result := (AIndex >= 0) and (AIndex <= High(FSlots)) and (FSlots[AIndex].FKind <> mkLiteral);
 end;
 
-function TSCMaskEdit.NextInputSlot(AFrom: Integer): Integer;
+function TMaskEdit.NextInputSlot(AFrom: Integer): Integer;
 begin
   // 범위 가드: 음수 또는 배열 초과 시 안전 반환
   if (AFrom < 0) or (AFrom > High(FSlots)) then
@@ -417,7 +417,7 @@ begin
   end;
 end;
 
-function TSCMaskEdit.PrevInputSlot(AFrom: Integer): Integer;
+function TMaskEdit.PrevInputSlot(AFrom: Integer): Integer;
 begin
   // 범위 가드: 배열 초과 시 High(FSlots) 로 클램프, 음수는 즉시 -1 반환
   if AFrom < 0 then
@@ -440,7 +440,7 @@ begin
   Result := I;   // -1 이면 없음
 end;
 
-function TSCMaskEdit.ValidateForSlot(AChar: Char; AKind: TSCMaskKind): Boolean;
+function TMaskEdit.ValidateForSlot(AChar: Char; AKind: TMaskKind): Boolean;
 begin
   case AKind of
     mkDigitReq,
@@ -475,7 +475,7 @@ begin
 end;
 
 // APos 는 베이스의 캐럿 위치가 아니라 슬롯 인덱스(0-based)로 재해석한다.
-function TSCMaskEdit.ProcessChar(var AChar: Char; APos: Integer): Boolean;
+function TMaskEdit.ProcessChar(var AChar: Char; APos: Integer): Boolean;
 begin
   // 마스크 미설정 시 베이스 동작(NumbersOnly/CharCase) 그대로
   if not IsMasked then
@@ -494,7 +494,7 @@ begin
   Result := ValidateForSlot(AChar, FSlots[APos].FKind);
 end;
 
-procedure TSCMaskEdit.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TMaskEdit.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   if not IsMasked then
   begin
@@ -554,7 +554,7 @@ begin
 end;
 
 { 캐럿이 놓인 <b>숫자 그룹</b>(연속된 숫자 슬롯)의 범위를 구한다. 숫자 슬롯이 아니면 False. }
-function TSCMaskEdit.CurrentDigitGroup(out AFrom, ATo: Integer): Boolean;
+function TMaskEdit.CurrentDigitGroup(out AFrom, ATo: Integer): Boolean;
 begin
   Result := False;
 
@@ -585,7 +585,7 @@ begin
   Result := True;
 end;
 
-function TSCMaskEdit.IsDigitSlot(AIndex: Integer): Boolean;
+function TMaskEdit.IsDigitSlot(AIndex: Integer): Boolean;
 begin
   Result := (AIndex >= 0) and (AIndex <= High(FSlots)) and
     (FSlots[AIndex].FKind in [mkDigitReq, mkDigitOpt]);
@@ -596,7 +596,7 @@ end;
 
   이렇게 하지 않으면 '099.099.099.099' 같은 자리 고정 마스크에서 IP 를 넣을 때
   1 을 001 로 <b>세 자리를 다 쳐야</b> 한다(리뷰 66). 이제 "1.2.3.4" 로 입력된다. }
-function TSCMaskEdit.CommitDigitGroup(ASep: Char): Boolean;
+function TMaskEdit.CommitDigitGroup(ASep: Char): Boolean;
 begin
   Result := False;
 
@@ -667,7 +667,7 @@ begin
   Result := True;
 end;
 
-procedure TSCMaskEdit.KeyPress(var Key: Char);
+procedure TMaskEdit.KeyPress(var Key: Char);
 begin
   { 구분자를 치면 현재 숫자 그룹을 오른쪽 정렬로 마감하고 다음 그룹으로 넘어간다. }
   if IsMasked and not ReadOnly and (Key >= ' ') and CommitDigitGroup(Key) then
@@ -691,7 +691,7 @@ begin
   inherited KeyPress(Key);
 end;
 
-procedure TSCMaskEdit.MaskBackspace;
+procedure TMaskEdit.MaskBackspace;
 begin
   // 캐럿 이전 입력 슬롯을 찾아 채움문자로 되돌리고 캐럿을 그 슬롯으로 이동
   var LPrev := PrevInputSlot(SelStart - 1);
@@ -710,7 +710,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCMaskEdit.InsertText(const AStr: string);
+procedure TMaskEdit.InsertText(const AStr: string);
 begin
   if ReadOnly then
   begin
@@ -869,7 +869,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCMaskEdit.ValidateEdit;
+procedure TMaskEdit.ValidateEdit;
 begin
   if FMaskKind = mekRegex then
   begin
@@ -895,13 +895,13 @@ begin
   end;
 end;
 
-function TSCMaskEdit.IsMasked: Boolean;
+function TMaskEdit.IsMasked: Boolean;
 begin
   { 자리 틀(슬롯) 마스크만 — 정규식은 보통 편집처럼 움직이고 InsertText 에서 거른다. }
   Result := (FEditMask <> '') and (FMaskKind = mekStandard);
 end;
 
-function TSCMaskEdit.GetEditText: string;
+function TMaskEdit.GetEditText: string;
 begin
   if not IsMasked then
   begin

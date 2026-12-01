@@ -16,9 +16,9 @@ interface
 
 type
   /// <summary>마크다운 서식 갈래 — 굵게·제목·목록·인용 따위.</summary>
-  /// <remarks>주의: <b>두 화면이 같은 목록을 본다</b>: 위지윅(<c>TSCMarkdownEditor</c>)과 소스
+  /// <remarks>주의: <b>두 화면이 같은 목록을 본다</b>: 위지윅(<c>TMarkdownEditor</c>)과 소스
   ///   편집기(<c>TSCMarkdownSourceEditor</c>). 하나를 더하면 양쪽을 함께 봐야 한다.</remarks>
-  TSCMarkdownFormat = (
+  TMarkdownFormat = (
     mdfBold,
     mdfItalic,
     mdfStrike,
@@ -39,17 +39,17 @@ type
     mdfHorizontalRule
   );
 
-  /// <summary><see cref="TSCMarkdownFormat"/> → 프로토콜의 <c>format</c> 문자열.</summary>
-  TSCMarkdownFormatHelper = record helper for TSCMarkdownFormat
+  /// <summary><see cref="TMarkdownFormat"/> → 프로토콜의 <c>format</c> 문자열.</summary>
+  TMarkdownFormatHelper = record helper for TMarkdownFormat
     /// <summary>마크다운 서식에 해당하는 프로토콜의 <c>format</c> 값을 반환한다. 정의되지 않은 서식 값에는 빈 문자열을 반환한다.</summary>
     function ToString: string;
   end;
 
 implementation
 
-{$REGION 'TSCMarkdownFormatHelper'}
+{$REGION 'TMarkdownFormatHelper'}
 
-function TSCMarkdownFormatHelper.ToString: string;
+function TMarkdownFormatHelper.ToString: string;
 begin
   case Self of
     mdfBold: Result := 'bold';

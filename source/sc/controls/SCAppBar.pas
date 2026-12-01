@@ -6,8 +6,8 @@
 ///   <b>창 안쪽 도킹</b>(Visual Studio 식 패널·탭·자동숨김)이다. 여기서 다루는 것은
 ///   <b>셸에 대한 도킹</b>이라 완전히 다른 물건이고, 같은 이름을 쓰면 둘을 구분할 수 없다.
 ///
-///   두 클래스는 <b>공통 조상을 두지 않는다</b>. <see cref="TSCAppBarForm"/> 는 작업영역을
-///   빼앗고 <see cref="TSCDesktopForm"/> 은 빼앗지 않는데, 그 하나가 정반대라 공통 클래스를
+///   두 클래스는 <b>공통 조상을 두지 않는다</b>. <see cref="TAppBarForm"/> 는 작업영역을
+///   빼앗고 <see cref="TDesktopForm"/> 은 빼앗지 않는데, 그 하나가 정반대라 공통 클래스를
 ///   만들면 프로퍼티의 절반이 한쪽에서 뜻을 잃는다. 모니터·DPI 환산만 유닛 내부에서 나눠 쓴다.
 /// </remarks>
 unit SCAppBar;
@@ -33,7 +33,7 @@ const
   /// <summary>셸이 AppBar 알림(ABN_*)을 실어 보내는 콜백 메시지.</summary>
   /// <remarks>
   ///   주의: <c>SCForm</c> 의 <c>SC_WM_STARTUP</c>(WM_APP+1)과 겹치지 않게 WM_APP+2 를 쓴다.
-  ///   AppBar 폼은 <c>TSCFramelessForm</c> 파생이라 두 메시지를 <b>같은 창</b>이 받는다.
+  ///   AppBar 폼은 <c>TFramelessForm</c> 파생이라 두 메시지를 <b>같은 창</b>이 받는다.
   /// </remarks>
   SC_WM_APPBAR = WM_APP + 2;
 
@@ -47,7 +47,7 @@ const
   ABM_GETAUTOHIDEBAREX = $0000000C;
 
   /// <summary>
-  ///   <see cref="TSCDesktopForm.Opacity"/> 의 기본값 — 80%(204/255).
+  ///   <see cref="TDesktopForm.Opacity"/> 의 기본값 — 80%(204/255).
   /// </summary>
   /// <remarks>
   ///   불투명하게 두면 바탕화면에 얹힌 것이 아니라 <b>창이 하나 더 떠 있는 것</b>으로
@@ -57,7 +57,7 @@ const
 
 type
   /// <summary>AppBar 가 붙을 화면 가장자리.</summary>
-  TSCAppBarEdge = (
+  TAppBarEdge = (
     abeLeft,
     abeTop,
     abeRight,
@@ -65,7 +65,7 @@ type
   );
 
   /// <summary>AppBar 가 붙는 가장자리의 한글 이름과 셸의 ABE_* 값을 구하고, 가로 막대인지 판정한다.</summary>
-  TSCAppBarEdgeHelper = record helper for TSCAppBarEdge
+  TAppBarEdgeHelper = record helper for TAppBarEdge
     /// <summary>사람이 읽는 이름.</summary>
     function ToString: string;
     /// <summary>셸의 ABE_* 값으로 변환합니다.</summary>
@@ -92,7 +92,7 @@ type
   ///   시계·시스템 모니터처럼 늘 거기 있어야 하는 위젯이 아니라면, 창이 사라질 수 있는
   ///   길을 굳이 갈 이유가 없다.
   /// </remarks>
-  TSCDesktopLayer = (
+  TDesktopLayer = (
     /// <summary>
     ///   항상 맨 뒤 z-order. 공식 API 만 쓴다. 바탕화면 아이콘을 가리고,
     ///   「바탕화면 보기」를 하면 다른 창과 함께 숨는다.
@@ -106,17 +106,17 @@ type
   );
 
   /// <summary>바탕화면 폼이 놓일 층을 한글 이름으로 표시하는 헬퍼.</summary>
-  TSCDesktopLayerHelper = record helper for TSCDesktopLayer
+  TDesktopLayerHelper = record helper for TDesktopLayer
     /// <summary>맨 뒤 층이면 「항상 맨 뒤」, 아이콘 뒤 층이면 「아이콘 뒤」를 돌려준다.</summary>
     function ToString: string;
   end;
 
   /// <summary>사용자가 막대를 다른 가장자리로 옮겼을 때.</summary>
-  TSCAppBarEdgeEvent = procedure(ASender: TObject; ANewEdge: TSCAppBarEdge) of object;
+  TAppBarEdgeEvent = procedure(ASender: TObject; ANewEdge: TAppBarEdge) of object;
   /// <summary>전체화면 앱이 나타나거나(True) 사라졌을 때(False).</summary>
-  TSCAppBarFullScreenEvent = procedure(ASender: TObject; AActive: Boolean) of object;
+  TAppBarFullScreenEvent = procedure(ASender: TObject; AActive: Boolean) of object;
   /// <summary>요청한 층으로 갈 수 없어 되돌아갔을 때. AReason 은 한글 사유.</summary>
-  TSCDesktopFallbackEvent = procedure(ASender: TObject; const AReason: string) of object;
+  TDesktopFallbackEvent = procedure(ASender: TObject; const AReason: string) of object;
 
   /// <summary>
   ///   화면 가장자리에 붙어 <b>작업영역을 자기 몫만큼 가져가는</b> 폼(셸 AppBar).
@@ -138,13 +138,13 @@ type
   /// </remarks>
   /// <example>
   ///   <code>
-  ///   LBar := TSCAppBarForm.Create(Application);
+  ///   LBar := TAppBarForm.Create(Application);
   ///   LBar.Edge := abeLeft;
   ///   LBar.DockSize := 220;      // 96DPI 기준 논리 px
   ///   LBar.Show;                 // 표시되는 순간 등록·협상한다
   ///   </code>
   /// </example>
-  TSCAppBarForm = class(TSCFramelessForm)
+  TAppBarForm = class(TFramelessForm)
   private
     FAutoHide: Boolean;
     FAutoHideRegistered: Boolean;
@@ -159,9 +159,9 @@ type
     /// </remarks>
     FBarHandle: HWND;
     FDockSize: Integer;
-    FDragEdge: TSCAppBarEdge;
+    FDragEdge: TAppBarEdge;
     FDragging: Boolean;
-    FEdge: TSCAppBarEdge;
+    FEdge: TAppBarEdge;
     FInNegotiate: Boolean;
     FMaxDockSize: Integer;
     FMinDockSize: Integer;
@@ -171,8 +171,8 @@ type
     FTargetMonitor: Integer;
 
     FOnDockSizeChanged: TNotifyEvent;
-    FOnEdgeChanged: TSCAppBarEdgeEvent;
-    FOnFullScreenApp: TSCAppBarFullScreenEvent;
+    FOnEdgeChanged: TAppBarEdgeEvent;
+    FOnFullScreenApp: TAppBarFullScreenEvent;
     FOnAutoHideRejected: TNotifyEvent;
 
     /// <summary>대상 모니터의 화면 사각형(물리 픽셀). TargetMonitor 가 범위 밖이면 주 모니터.</summary>
@@ -184,12 +184,12 @@ type
     /// <summary>가장자리에 붙였을 때 차지하고 싶은 사각형(물리 픽셀).</summary>
     function  DesiredRect: TRect;
     /// <summary>커서 위치로 어느 가장자리에 놓으려는지 판정.</summary>
-    function  EdgeAtCursor: TSCAppBarEdge;
+    function  EdgeAtCursor: TAppBarEdge;
 
     procedure SetAutoHide(const AValue: Boolean);
     procedure SetDockSize(const AValue: Integer);
     procedure SetDragToEdge(const AValue: Boolean);
-    procedure SetEdge(const AValue: TSCAppBarEdge);
+    procedure SetEdge(const AValue: TAppBarEdge);
     procedure SetMaxDockSize(const AValue: Integer);
     procedure SetMinDockSize(const AValue: Integer);
     procedure SetResizable(const AValue: Boolean);
@@ -207,7 +207,7 @@ type
     procedure CreateParams(var Params: TCreateParams); override;
     procedure DoAutoHideRejected; virtual;
     procedure DoDockSizeChanged; virtual;
-    procedure DoEdgeChanged(ANewEdge: TSCAppBarEdge); virtual;
+    procedure DoEdgeChanged(ANewEdge: TAppBarEdge); virtual;
     procedure DoFullScreenApp(AActive: Boolean); virtual;
     procedure DoHide; override;
     procedure DoShow; override;
@@ -264,7 +264,7 @@ type
     /// <summary>
     ///   붙을 화면 가장자리. 바꾸면 즉시 다시 협상합니다.
     /// </summary>
-    property Edge: TSCAppBarEdge read FEdge write SetEdge default abeLeft;
+    property Edge: TAppBarEdge read FEdge write SetEdge default abeLeft;
 
     /// <summary>
     ///   막대의 두께 — 세로(좌·우)면 폭, 가로(위·아래)면 높이입니다.
@@ -298,9 +298,9 @@ type
     /// <summary>사용자가 두께를 바꿨습니다.</summary>
     property OnDockSizeChanged: TNotifyEvent read FOnDockSizeChanged write FOnDockSizeChanged;
     /// <summary>사용자가 막대를 다른 가장자리로 옮겼습니다.</summary>
-    property OnEdgeChanged: TSCAppBarEdgeEvent read FOnEdgeChanged write FOnEdgeChanged;
+    property OnEdgeChanged: TAppBarEdgeEvent read FOnEdgeChanged write FOnEdgeChanged;
     /// <summary>전체화면 앱이 나타나거나 사라졌습니다. 이때는 막대를 감추는 것이 관례입니다.</summary>
-    property OnFullScreenApp: TSCAppBarFullScreenEvent read FOnFullScreenApp write FOnFullScreenApp;
+    property OnFullScreenApp: TAppBarFullScreenEvent read FOnFullScreenApp write FOnFullScreenApp;
   end;
 
   /// <summary>
@@ -317,16 +317,16 @@ type
   ///   흔한 실패 모양이다. 셸이 되살아날 때 뿌리는 <c>TaskbarCreated</c> 등록 메시지를 받아
   ///   다시 붙인다.
   /// </remarks>
-  TSCDesktopForm = class(TSCFramelessForm)
+  TDesktopForm = class(TFramelessForm)
   private
     FClickThrough: Boolean;
-    FDesktopLayer: TSCDesktopLayer;
-    FEffectiveLayer: TSCDesktopLayer;
+    FDesktopLayer: TDesktopLayer;
+    FEffectiveLayer: TDesktopLayer;
     FOpacity: Byte;
     FTargetMonitor: Integer;
     FTaskbarCreatedMsg: UINT;
 
-    FOnLayerFallback: TSCDesktopFallbackEvent;
+    FOnLayerFallback: TDesktopFallbackEvent;
 
     /// <summary>벽지 위·아이콘 뒤에 있는 WorkerW 를 찾는다. 없으면 0.</summary>
     function  FindWallpaperWorkerW: HWND;
@@ -340,7 +340,7 @@ type
     procedure DetachFromDesktop(const AScreenRect: TRect);
 
     procedure SetClickThrough(const AValue: Boolean);
-    procedure SetDesktopLayer(const AValue: TSCDesktopLayer);
+    procedure SetDesktopLayer(const AValue: TDesktopLayer);
     procedure SetOpacity(const AValue: Byte);
     procedure SetTargetMonitor(const AValue: Integer);
 
@@ -351,7 +351,7 @@ type
     procedure CreateWnd; override;
     procedure DoLayerFallback(const AReason: string); virtual;
     /// <summary>
-    ///   기본값 설정. 주의: <see cref="TSCAppBarForm.InitializeNewForm"/> 와 같은 이유로
+    ///   기본값 설정. 주의: <see cref="TAppBarForm.InitializeNewForm"/> 와 같은 이유로
     ///   생성자가 아니라 여기다 — <c>CreateNew</c> 는 생성자를 거치지 않는다.
     /// </summary>
     procedure InitializeNewForm; override;
@@ -364,7 +364,7 @@ type
     /// <summary>
     ///   실제로 적용된 층. <see cref="DesktopLayer"/> 요청이 거부되면 이 값이 다릅니다.
     /// </summary>
-    property EffectiveLayer: TSCDesktopLayer read FEffectiveLayer;
+    property EffectiveLayer: TDesktopLayer read FEffectiveLayer;
   published
     /// <summary>
     ///   True 면 마우스가 폼을 통과해 뒤쪽(바탕화면)으로 갑니다. 보기만 하는 위젯에 씁니다.
@@ -374,7 +374,7 @@ type
     /// <summary>
     ///   어느 층에 붙일지. 기본값 <c>dlBottomMost</c> 는 공식 API 만 써서 안전합니다.
     /// </summary>
-    property DesktopLayer: TSCDesktopLayer read FDesktopLayer write SetDesktopLayer default dlBottomMost;
+    property DesktopLayer: TDesktopLayer read FDesktopLayer write SetDesktopLayer default dlBottomMost;
 
     /// <summary>
     ///   창 전체의 불투명도. 0 이면 완전히 투명하고 255 면 불투명합니다.
@@ -401,7 +401,7 @@ type
     property TargetMonitor: Integer read FTargetMonitor write SetTargetMonitor default -1;
 
     /// <summary>요청한 층으로 갈 수 없어 되돌아갔습니다.</summary>
-    property OnLayerFallback: TSCDesktopFallbackEvent read FOnLayerFallback write FOnLayerFallback;
+    property OnLayerFallback: TDesktopFallbackEvent read FOnLayerFallback write FOnLayerFallback;
   end;
 
 implementation
@@ -431,7 +431,7 @@ var
   /// <summary>
   ///   살아 있는 AppBar 인스턴스. finalization 이 마지막으로 등록을 걷는 안전망이다.
   /// </summary>
-  GLiveBars: TList<TSCAppBarForm> = nil;
+  GLiveBars: TList<TAppBarForm> = nil;
 
 /// <summary>
 ///   메인 폼의 소유 창에서 떼어 낸다. <c>CreateParams</c> 에서 <c>inherited</c> 뒤에 부른다.
@@ -454,7 +454,7 @@ type
   ///   <c>PopupChildren</c> 이 protected 라 남의 인스턴스에서는 못 읽는다. 이 유닛에서
   ///   파생을 선언해 두면 그 타입으로 캐스트해 닿을 수 있다.
   /// </summary>
-  TSCFormCracker = class(TCustomForm);
+  TFormCracker = class(TCustomForm);
 
 procedure DetachOwnerWindow(AForm: TCustomForm; var AParams: TCreateParams);
 begin
@@ -462,17 +462,17 @@ begin
 
   if Assigned(Application.MainForm) then
   begin
-    TSCFormCracker(Application.MainForm).PopupChildren.Remove(AForm);
+    TFormCracker(Application.MainForm).PopupChildren.Remove(AForm);
   end;
 end;
 
-{$REGION 'TSCAppBarEdgeHelper'}
-function TSCAppBarEdgeHelper.IsHorizontal: Boolean;
+{$REGION 'TAppBarEdgeHelper'}
+function TAppBarEdgeHelper.IsHorizontal: Boolean;
 begin
   Result := Self in [abeTop, abeBottom];
 end;
 
-function TSCAppBarEdgeHelper.ToABE: UINT;
+function TAppBarEdgeHelper.ToABE: UINT;
 begin
   case Self of
     abeLeft:
@@ -486,7 +486,7 @@ begin
   end;
 end;
 
-function TSCAppBarEdgeHelper.ToString: string;
+function TAppBarEdgeHelper.ToString: string;
 begin
   case Self of
     abeLeft:
@@ -501,8 +501,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCDesktopLayerHelper'}
-function TSCDesktopLayerHelper.ToString: string;
+{$REGION 'TDesktopLayerHelper'}
+function TDesktopLayerHelper.ToString: string;
 begin
   case Self of
     dlBottomMost:
@@ -513,8 +513,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCAppBarForm'}
-destructor TSCAppBarForm.Destroy;
+{$REGION 'TAppBarForm'}
+destructor TAppBarForm.Destroy;
 begin
   // 주의: 등록을 먼저 걷는다. inherited 가 핸들을 없앤 뒤에는 셸에 넘길 hWnd 가 사라져
   //   ABM_REMOVE 가 실패하고, 가져간 작업영역이 그대로 남는다.
@@ -528,7 +528,7 @@ begin
   inherited;
 end;
 
-procedure TSCAppBarForm.CreateParams(var Params: TCreateParams);
+procedure TAppBarForm.CreateParams(var Params: TCreateParams);
 begin
   inherited;
   // 작업표시줄에 항목을 만들지 않는다 — 막대는 창 목록에 낄 물건이 아니다.
@@ -538,7 +538,7 @@ begin
   DetachOwnerWindow(Self, Params);
 end;
 
-function TSCAppBarForm.DesiredRect: TRect;
+function TAppBarForm.DesiredRect: TRect;
 begin
   Result := TargetMonitorRect;
 
@@ -555,7 +555,7 @@ begin
   end;
 end;
 
-procedure TSCAppBarForm.DoAutoHideRejected;
+procedure TAppBarForm.DoAutoHideRejected;
 begin
   if Assigned(FOnAutoHideRejected) then
   begin
@@ -563,7 +563,7 @@ begin
   end;
 end;
 
-procedure TSCAppBarForm.DoDockSizeChanged;
+procedure TAppBarForm.DoDockSizeChanged;
 begin
   if Assigned(FOnDockSizeChanged) then
   begin
@@ -571,7 +571,7 @@ begin
   end;
 end;
 
-procedure TSCAppBarForm.DoEdgeChanged(ANewEdge: TSCAppBarEdge);
+procedure TAppBarForm.DoEdgeChanged(ANewEdge: TAppBarEdge);
 begin
   if Assigned(FOnEdgeChanged) then
   begin
@@ -579,7 +579,7 @@ begin
   end;
 end;
 
-procedure TSCAppBarForm.DoFullScreenApp(AActive: Boolean);
+procedure TAppBarForm.DoFullScreenApp(AActive: Boolean);
 begin
   if Assigned(FOnFullScreenApp) then
   begin
@@ -587,7 +587,7 @@ begin
   end;
 end;
 
-function TSCAppBarForm.DockSizePx: Integer;
+function TAppBarForm.DockSizePx: Integer;
 begin
   var LMon := TargetMonitorRect;
   var LMax := FMaxDockSize;
@@ -608,7 +608,7 @@ begin
   Result := MulDiv(LLogical, TargetMonitorDpi, 96);
 end;
 
-function TSCAppBarForm.EdgeAtCursor: TSCAppBarEdge;
+function TAppBarForm.EdgeAtCursor: TAppBarEdge;
 begin
   Result := FEdge;
 
@@ -664,7 +664,7 @@ begin
   end;
 end;
 
-procedure TSCAppBarForm.InitializeNewForm;
+procedure TAppBarForm.InitializeNewForm;
 begin
   FDockSize := 200;
   FDragToEdge := True;
@@ -690,7 +690,7 @@ begin
   end;
 end;
 
-function TSCAppBarForm.RegisterBar: Boolean;
+function TAppBarForm.RegisterBar: Boolean;
 begin
   Result := FRegistered;
   if FRegistered then
@@ -726,7 +726,7 @@ begin
   end;
 end;
 
-procedure TSCAppBarForm.Reposition;
+procedure TAppBarForm.Reposition;
 begin
   if (not FRegistered) or (not HandleAllocated) then
   begin
@@ -773,7 +773,7 @@ begin
   end;
 end;
 
-procedure TSCAppBarForm.SCWMAppBar(var AMessage: TMessage);
+procedure TAppBarForm.SCWMAppBar(var AMessage: TMessage);
 begin
   case AMessage.WParam of
     ABN_POSCHANGED:
@@ -796,7 +796,7 @@ begin
   AMessage.Result := 0;
 end;
 
-procedure TSCAppBarForm.SetAutoHide(const AValue: Boolean);
+procedure TAppBarForm.SetAutoHide(const AValue: Boolean);
 begin
   if FAutoHide = AValue then
   begin
@@ -807,7 +807,7 @@ begin
   UpdateAutoHide;
 end;
 
-procedure TSCAppBarForm.SetDockSize(const AValue: Integer);
+procedure TAppBarForm.SetDockSize(const AValue: Integer);
 begin
   var LValue := System.Math.Max(1, AValue);
   if FDockSize = LValue then
@@ -819,12 +819,12 @@ begin
   Reposition;
 end;
 
-procedure TSCAppBarForm.SetDragToEdge(const AValue: Boolean);
+procedure TAppBarForm.SetDragToEdge(const AValue: Boolean);
 begin
   FDragToEdge := AValue;
 end;
 
-procedure TSCAppBarForm.SetEdge(const AValue: TSCAppBarEdge);
+procedure TAppBarForm.SetEdge(const AValue: TAppBarEdge);
 begin
   if FEdge = AValue then
   begin
@@ -849,7 +849,7 @@ begin
   end;
 end;
 
-procedure TSCAppBarForm.SetMaxDockSize(const AValue: Integer);
+procedure TAppBarForm.SetMaxDockSize(const AValue: Integer);
 begin
   if FMaxDockSize = AValue then
   begin
@@ -860,7 +860,7 @@ begin
   Reposition;
 end;
 
-procedure TSCAppBarForm.SetMinDockSize(const AValue: Integer);
+procedure TAppBarForm.SetMinDockSize(const AValue: Integer);
 begin
   var LValue := System.Math.Max(1, AValue);
   if FMinDockSize = LValue then
@@ -872,12 +872,12 @@ begin
   Reposition;
 end;
 
-procedure TSCAppBarForm.SetResizable(const AValue: Boolean);
+procedure TAppBarForm.SetResizable(const AValue: Boolean);
 begin
   FResizable := AValue;
 end;
 
-procedure TSCAppBarForm.SetTargetMonitor(const AValue: Integer);
+procedure TAppBarForm.SetTargetMonitor(const AValue: Integer);
 begin
   if FTargetMonitor = AValue then
   begin
@@ -888,7 +888,7 @@ begin
   Reposition;
 end;
 
-function TSCAppBarForm.TargetMonitorDpi: Integer;
+function TAppBarForm.TargetMonitorDpi: Integer;
 begin
   Result := 96;
 
@@ -906,7 +906,7 @@ begin
   Result := Screen.Monitors[LIndex].PixelsPerInch;
 end;
 
-function TSCAppBarForm.TargetMonitorRect: TRect;
+function TAppBarForm.TargetMonitorRect: TRect;
 begin
   var LIndex := FTargetMonitor;
   if (LIndex < 0) or (LIndex >= Screen.MonitorCount) then
@@ -926,7 +926,7 @@ begin
   Result := Screen.Monitors[LIndex].BoundsRect;
 end;
 
-procedure TSCAppBarForm.UnregisterBar;
+procedure TAppBarForm.UnregisterBar;
 begin
   if not FRegistered then
   begin
@@ -952,7 +952,7 @@ begin
   FBarHandle := 0;
 end;
 
-procedure TSCAppBarForm.UpdateAutoHide;
+procedure TAppBarForm.UpdateAutoHide;
 begin
   // 등록 시점의 핸들을 쓴다 — 이유는 FBarHandle 참조. 아직 등록 전이면 할 일이 없다.
   if FBarHandle = 0 then
@@ -985,14 +985,14 @@ begin
   FAutoHideRegistered := FAutoHide and LOk;
 end;
 
-procedure TSCAppBarForm.DoHide;
+procedure TAppBarForm.DoHide;
 begin
   // 숨긴 막대가 작업영역을 계속 쥐고 있으면 안 된다.
   UnregisterBar;
   inherited;
 end;
 
-procedure TSCAppBarForm.DoShow;
+procedure TAppBarForm.DoShow;
 begin
   inherited;
 
@@ -1001,13 +1001,13 @@ begin
   RegisterBar;
 end;
 
-procedure TSCAppBarForm.WMDisplayChange(var AMessage: TMessage);
+procedure TAppBarForm.WMDisplayChange(var AMessage: TMessage);
 begin
   inherited;
   Reposition;
 end;
 
-procedure TSCAppBarForm.WMEndSession(var AMessage: TWMEndSession);
+procedure TAppBarForm.WMEndSession(var AMessage: TWMEndSession);
 begin
   // 주의: 로그오프·종료 경로. 여기서 안 걷으면 다음 세션의 작업영역이 줄어든 채로 시작한다.
   if AMessage.EndSession then
@@ -1018,7 +1018,7 @@ begin
   inherited;
 end;
 
-procedure TSCAppBarForm.WMExitSizeMove(var AMessage: TMessage);
+procedure TAppBarForm.WMExitSizeMove(var AMessage: TMessage);
 begin
   inherited;
 
@@ -1058,7 +1058,7 @@ begin
   Reposition;
 end;
 
-procedure TSCAppBarForm.WMMoving(var AMessage: TMessage);
+procedure TAppBarForm.WMMoving(var AMessage: TMessage);
 begin
   inherited;
 
@@ -1071,7 +1071,7 @@ begin
   FDragEdge := EdgeAtCursor;
 end;
 
-procedure TSCAppBarForm.WMNCHitTest(var AMessage: TWMNCHitTest);
+procedure TAppBarForm.WMNCHitTest(var AMessage: TWMNCHitTest);
 begin
   inherited;
 
@@ -1107,7 +1107,7 @@ begin
   end;
 end;
 
-procedure TSCAppBarForm.WMWindowPosChanged(var AMessage: TWMWindowPosChanged);
+procedure TAppBarForm.WMWindowPosChanged(var AMessage: TWMWindowPosChanged);
 begin
   inherited;
 
@@ -1121,8 +1121,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCDesktopForm'}
-procedure TSCDesktopForm.ApplyLayer;
+{$REGION 'TDesktopForm'}
+procedure TDesktopForm.ApplyLayer;
 begin
   if not HandleAllocated then
   begin
@@ -1182,7 +1182,7 @@ begin
   DetachFromDesktop(LRect);
 end;
 
-function TSCDesktopForm.ShowFlag: UINT;
+function TDesktopForm.ShowFlag: UINT;
 begin
   { 주의: 숨겨 둔 폼을 자리만 옮기며 보이게 하지 않는다 — 핸들이 생기거나 화면 구성이 바뀔 때마다 SWP_SHOWWINDOW 를 주면
     Visible 이 False 인 채 화면에 뜨고, 그 뒤의 Hide 는 값이 같다며 아무 일도 하지 않는다. }
@@ -1196,7 +1196,7 @@ begin
   end;
 end;
 
-procedure TSCDesktopForm.DetachFromDesktop(const AScreenRect: TRect);
+procedure TDesktopForm.DetachFromDesktop(const AScreenRect: TRect);
 begin
   // 자식으로 만들며 지웠던 스타일을 되돌린다 — 안 되돌리면 최상위로 나와도 그려지지 않는다.
   var LStyle := GetWindowLong(Handle, GWL_STYLE);
@@ -1210,7 +1210,7 @@ begin
     AScreenRect.Width, AScreenRect.Height, SWP_NOACTIVATE or ShowFlag);
 end;
 
-procedure TSCDesktopForm.CreateParams(var Params: TCreateParams);
+procedure TDesktopForm.CreateParams(var Params: TCreateParams);
 begin
   inherited;
 
@@ -1229,7 +1229,7 @@ begin
   DetachOwnerWindow(Self, Params);
 end;
 
-procedure TSCDesktopForm.ApplyOpacity;
+procedure TDesktopForm.ApplyOpacity;
 begin
   // 주의: <b>WS_EX_LAYERED 를 직접 달 수 없다.</b> <c>TCustomForm.CreateWindowHandle</c> 가
   //   창을 만들기 직전에 <c>ExStyle and not WS_EX_LAYERED</c> 로 <b>떼어낸다</b>
@@ -1246,14 +1246,14 @@ begin
   AlphaBlendValue := FOpacity;
 end;
 
-procedure TSCDesktopForm.CreateWnd;
+procedure TDesktopForm.CreateWnd;
 begin
   inherited;
   ApplyOpacity;
   ApplyLayer;
 end;
 
-procedure TSCDesktopForm.DoLayerFallback(const AReason: string);
+procedure TDesktopForm.DoLayerFallback(const AReason: string);
 begin
   if Assigned(FOnLayerFallback) then
   begin
@@ -1261,7 +1261,7 @@ begin
   end;
 end;
 
-function TSCDesktopForm.FindWallpaperWorkerW: HWND;
+function TDesktopForm.FindWallpaperWorkerW: HWND;
 begin
   Result := 0;
 
@@ -1337,7 +1337,7 @@ begin
   Result := LCandidate;
 end;
 
-procedure TSCDesktopForm.InitializeNewForm;
+procedure TDesktopForm.InitializeNewForm;
 begin
   FDesktopLayer := dlBottomMost;
   FEffectiveLayer := dlBottomMost;
@@ -1358,12 +1358,12 @@ begin
   end;
 end;
 
-procedure TSCDesktopForm.Reattach;
+procedure TDesktopForm.Reattach;
 begin
   ApplyLayer;
 end;
 
-procedure TSCDesktopForm.SetClickThrough(const AValue: Boolean);
+procedure TDesktopForm.SetClickThrough(const AValue: Boolean);
 begin
   if FClickThrough = AValue then
   begin
@@ -1377,7 +1377,7 @@ begin
   end;
 end;
 
-procedure TSCDesktopForm.SetDesktopLayer(const AValue: TSCDesktopLayer);
+procedure TDesktopForm.SetDesktopLayer(const AValue: TDesktopLayer);
 begin
   if FDesktopLayer = AValue then
   begin
@@ -1388,7 +1388,7 @@ begin
   ApplyLayer;
 end;
 
-procedure TSCDesktopForm.SetOpacity(const AValue: Byte);
+procedure TDesktopForm.SetOpacity(const AValue: Byte);
 begin
   if FOpacity = AValue then
   begin
@@ -1400,7 +1400,7 @@ begin
   ApplyOpacity;
 end;
 
-procedure TSCDesktopForm.SetTargetMonitor(const AValue: Integer);
+procedure TDesktopForm.SetTargetMonitor(const AValue: Integer);
 begin
   if FTargetMonitor = AValue then
   begin
@@ -1415,13 +1415,13 @@ begin
   end;
 end;
 
-procedure TSCDesktopForm.WMDisplayChange(var AMessage: TMessage);
+procedure TDesktopForm.WMDisplayChange(var AMessage: TMessage);
 begin
   inherited;
   ApplyLayer;
 end;
 
-procedure TSCDesktopForm.WMWindowPosChanging(var AMessage: TWMWindowPosChanging);
+procedure TDesktopForm.WMWindowPosChanging(var AMessage: TWMWindowPosChanging);
 begin
   inherited;
 
@@ -1433,7 +1433,7 @@ begin
   end;
 end;
 
-procedure TSCDesktopForm.WndProc(var AMessage: TMessage);
+procedure TDesktopForm.WndProc(var AMessage: TMessage);
 begin
   // 주의: 탐색기가 재시작되면 부모 WorkerW 가 사라져 이 창도 함께 없어진다. 셸이 되살아났다는
   //   신호를 받아 다시 붙인다 — 이것이 이 기법의 가장 흔한 실패 모양이다.
@@ -1447,7 +1447,7 @@ end;
 {$ENDREGION}
 
 initialization
-  GLiveBars := TList<TSCAppBarForm>.Create;
+  GLiveBars := TList<TAppBarForm>.Create;
 
 finalization
   // 주의: 마지막 안전망 — 예외로 소멸자를 못 탄 막대가 남아 있으면 여기서 걷는다.

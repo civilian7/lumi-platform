@@ -23,7 +23,7 @@ type
   /// <summary>
   ///   흐름 방향.
   /// </summary>
-  TSCFlowDirection = (
+  TFlowDirection = (
     fdLeftToRight,
     fdTopToBottom
   );
@@ -34,14 +34,14 @@ type
   ///   테두리(ShowBorder/BorderColor/CornerRadius/BorderEdges)는 base 에서 관리합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCFlowPanel = class(TSCCustomContainer)
+  TFlowPanel = class(TCustomContainer)
   private
     FAutoWrap: Boolean;
-    FFlowStyle: TSCFlowDirection;
+    FFlowStyle: TFlowDirection;
     FHSpacing: Integer;
     FVSpacing: Integer;
 
-    procedure SetFlowStyle(AValue: TSCFlowDirection);
+    procedure SetFlowStyle(AValue: TFlowDirection);
     procedure SetAutoWrap(AValue: Boolean);
     procedure SetHSpacing(AValue: Integer);
     procedure SetVSpacing(AValue: Integer);
@@ -88,7 +88,7 @@ type
     /// <summary>
     ///   흐름 방향 (기본 fdLeftToRight). 좌→우 행 우선 또는 상→하 열 우선.
     /// </summary>
-    property FlowStyle: TSCFlowDirection read FFlowStyle write SetFlowStyle default fdLeftToRight;
+    property FlowStyle: TFlowDirection read FFlowStyle write SetFlowStyle default fdLeftToRight;
     /// <summary>
     ///   자동 줄바꿈 여부 (기본 True). 자식이 경계를 넘으면 다음 행/열로 넘깁니다.
     /// </summary>
@@ -110,15 +110,15 @@ uses
   System.Math;
 {$ENDREGION}
 
-{$REGION 'TSCFlowPanel'}
+{$REGION 'TFlowPanel'}
 
-function TSCFlowPanel.IsPaddingStored: Boolean;
+function TFlowPanel.IsPaddingStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, (Padding.Left = 8) and (Padding.Top = 8) and
     (Padding.Right = 8) and (Padding.Bottom = 8));
 end;
 
-function TSCFlowPanel.ZeroPaddingSides: Integer;
+function TFlowPanel.ZeroPaddingSides: Integer;
 begin
   Result := 0;
   if Padding.Left = 0 then
@@ -131,7 +131,7 @@ begin
     Result := Result or 8;
 end;
 
-procedure TSCFlowPanel.DefineProperties(AFiler: TFiler);
+procedure TFlowPanel.DefineProperties(AFiler: TFiler);
 begin
   inherited;
 
@@ -139,7 +139,7 @@ begin
     IsPaddingStored and (ZeroPaddingSides <> 0));
 end;
 
-procedure TSCFlowPanel.ReadZeroPaddingSides(AReader: TReader);
+procedure TFlowPanel.ReadZeroPaddingSides(AReader: TReader);
 var
   LSides: Integer;
 begin
@@ -154,12 +154,12 @@ begin
     Padding.Bottom := 0;
 end;
 
-procedure TSCFlowPanel.WriteZeroPaddingSides(AWriter: TWriter);
+procedure TFlowPanel.WriteZeroPaddingSides(AWriter: TWriter);
 begin
   AWriter.WriteInteger(ZeroPaddingSides);
 end;
 
-constructor TSCFlowPanel.Create(AOwner: TComponent);
+constructor TFlowPanel.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -177,7 +177,7 @@ begin
   Height := 105;
 end;
 
-procedure TSCFlowPanel.AlignControls(AControl: TControl; var ARect: TRect);
+procedure TFlowPanel.AlignControls(AControl: TControl; var ARect: TRect);
 var
   LHS: Integer;
   LVS: Integer;
@@ -245,7 +245,7 @@ begin
   inherited;
 end;
 
-procedure TSCFlowPanel.SetFlowStyle(AValue: TSCFlowDirection);
+procedure TFlowPanel.SetFlowStyle(AValue: TFlowDirection);
 begin
   if FFlowStyle <> AValue then
   begin
@@ -254,7 +254,7 @@ begin
   end;
 end;
 
-procedure TSCFlowPanel.SetAutoWrap(AValue: Boolean);
+procedure TFlowPanel.SetAutoWrap(AValue: Boolean);
 begin
   if FAutoWrap <> AValue then
   begin
@@ -263,7 +263,7 @@ begin
   end;
 end;
 
-procedure TSCFlowPanel.SetHSpacing(AValue: Integer);
+procedure TFlowPanel.SetHSpacing(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -277,7 +277,7 @@ begin
   end;
 end;
 
-procedure TSCFlowPanel.SetVSpacing(AValue: Integer);
+procedure TFlowPanel.SetVSpacing(AValue: Integer);
 begin
   if AValue < 0 then
   begin

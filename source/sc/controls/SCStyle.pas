@@ -2,7 +2,7 @@
 ///   CSS-like 스타일 시스템 — 해석된 스타일 모델 + 값 파서.
 ///   TSCStyle 레코드로 컨트롤 상태별 시각 속성을 표현하고,
 ///   SCParseColorValue / SCMergeStyle 로 CSS 캐스케이드를 지원한다.
-///   TSCStyleSheet 로 CSS-like 텍스트를 파싱해 규칙 목록을 얻는다.
+///   TStyleSheet 로 CSS-like 텍스트를 파싱해 규칙 목록을 얻는다.
 /// </summary>
 unit SCStyle;
 
@@ -74,7 +74,7 @@ type
   end;
 
   /// <summary>단순 셀렉터 — 타입명·클래스·부분·상태의 조합.</summary>
-  TSCSelector = record
+  TSelector = record
     /// <summary>컨트롤 타입명(예: 'TSCButton'). '' = 임의 타입.</summary>
     TypeName: string;
     /// <summary>스타일 클래스명(예: 'primary'). '' = 임의 클래스.</summary>
@@ -90,19 +90,19 @@ type
   end;
 
   /// <summary>셀렉터 + 스타일 값 + 소스 순서를 담는 규칙.</summary>
-  TSCStyleRule = record
+  TStyleRule = record
     /// <summary>셀렉터.</summary>
-    Sel: TSCSelector;
+    Sel: TSelector;
     /// <summary>파싱된 스타일 값.</summary>
     Style: TSCStyle;
     /// <summary>소스 순서(동순위 tie-break용).</summary>
     Order: Integer;
   end;
 
-  /// <summary>CSS-like 텍스트를 파싱해 TSCStyleRule 목록을 관리하는 클래스.</summary>
-  TSCStyleSheet = class
+  /// <summary>CSS-like 텍스트를 파싱해 TStyleRule 목록을 관리하는 클래스.</summary>
+  TStyleSheet = class
   private
-    FRules: TList<TSCStyleRule>;
+    FRules: TList<TStyleRule>;
   public
     constructor Create;
     destructor Destroy; override;
@@ -110,7 +110,7 @@ type
     /// <param name="ACss">파싱할 CSS-like 텍스트.</param>
     procedure Parse(const ACss: string);
     /// <summary>파싱된 스타일 규칙 목록.</summary>
-    property Rules: TList<TSCStyleRule> read FRules;
+    property Rules: TList<TStyleRule> read FRules;
   end;
 
   /// <summary>
@@ -121,7 +121,7 @@ type
   ISCStyleScope = interface
     ['{3B1C8E5A-6D2F-4A7B-9C0E-5F8A1D2B3C4E}']
     /// <summary>폼-로컬 스타일시트. 미설정이면 nil.</summary>
-    function ScopeStyleSheet: TSCStyleSheet;
+    function ScopeStyleSheet: TStyleSheet;
     /// <summary>폼 시트 세대 카운터(변경 시 증가) — Resolve 캐시 키에 포함.</summary>
     function ScopeStyleGen: Integer;
   end;
@@ -132,7 +132,7 @@ type
   ///   호출될 때(즉 실제로 선택됐을 때)만 FPresetSheet.Parse 를 태우기 위해서다 —
   ///   등록만 해 두고 쓰지 않는 프리셋이 있어도 비용이 없다.
   /// </summary>
-  TSCPresetEntry = record
+  TPresetEntry = record
     /// <summary>사람이 읽는 표시 이름(예: 'Windows 11'). 선택 UI 용.</summary>
     DisplayName: string;
     /// <summary>프리셋의 원본 CSS-like 텍스트. ApplyPreset 이 FPresetSheet.Parse 에 그대로 넘긴다.</summary>
@@ -141,33 +141,33 @@ type
 
   /// <summary>
   ///   CSS-like 스타일 캐스케이드 매니저. 싱글톤.
-  ///   TSCStyleSheet 를 내부에 보유하며 셀렉터 특이도(Specificity) + 소스 순서로
+  ///   TStyleSheet 를 내부에 보유하며 셀렉터 특이도(Specificity) + 소스 순서로
   ///   병합된 TSCStyle 을 Resolve 하고 결과를 캐싱한다.
   /// </summary>
-  TSCStyleManager = class
+  TStyleManager = class
   strict private
-    class var FInstance: TSCStyleManager;
+    class var FInstance: TStyleManager;
     class destructor Destroy;
   private
     /// <summary>
     ///   내장 기본 시트(SCStyleDefaults.SCDefaultStyleSheetCss). 생성 시 1회 로드되고
     ///   이후 다시 채워지지 않는다 — FSheet(앱 전역 시트)와 별도 슬롯이라 앱이
-    ///   LoadFromText 로 FSheet 를 교체해도(TSCStyleSheet.Parse 는 FRules.Clear 로
+    ///   LoadFromText 로 FSheet 를 교체해도(TStyleSheet.Parse 는 FRules.Clear 로
     ///   기존 내용을 지운다) 기본값이 함께 지워지지 않는다.
     /// </summary>
-    FBaseSheet: TSCStyleSheet;
+    FBaseSheet: TStyleSheet;
     /// <summary>
     ///   프리셋 시트 — ApplyPreset 이 선택된 프리셋의 CSS 를 Parse 해 채운다.
     ///   Parse 는 FRules.Clear 로 시작하므로 ApplyPreset 을 다시 부르면(다른 프리셋으로
     ///   전환하든 같은 프리셋을 다시 적용하든) 이전 내용이 항상 먼저 지워진다 —
     ///   프리셋은 켜켜이 쌓이는 레이어가 아니라 서로 대체하는 대안이다.
     /// </summary>
-    FPresetSheet: TSCStyleSheet;
+    FPresetSheet: TStyleSheet;
     /// <summary>등록된 프리셋 레지스트리. 키 = 프리셋 이름. 내장·앱 프리셋을 구분하지 않는다.</summary>
-    FPresets: TDictionary<string, TSCPresetEntry>;
+    FPresets: TDictionary<string, TPresetEntry>;
     /// <summary>현재 적용된 프리셋 이름(빈 문자열 = 없음). 선택 UI 가 표시에 쓴다.</summary>
     FActivePreset: string;
-    FSheet: TSCStyleSheet;
+    FSheet: TStyleSheet;
     FCache: TDictionary<string, TSCStyle>;
     /// <summary>
     ///   ResolveCore 가 마지막으로 FCache 를 비웠을 때 관측한 ThemeGeneration.
@@ -201,18 +201,18 @@ type
     ///   normal 규칙 위에 무조건 덮어써 상태가 부분/클래스/타입보다 항상 강하다(구조적 보장).
     ///   더 파생된(깊이 작은) 타입이 우선.
     /// </summary>
-    function Specificity(const ASel: TSCSelector; const ATypeNames: TArray<string>; const AClassList: TArray<string>; const APart: string): Integer;
+    function Specificity(const ASel: TSelector; const ATypeNames: TArray<string>; const AClassList: TArray<string>; const APart: string): Integer;
     /// <summary>
     ///   주어진 시트의 매칭 규칙(normal + 상태)을 특이도+Order 순으로 ABase 에 병합한다.
     ///   전역 시트와 폼 스코프 시트 양쪽에서 재사용된다.
     /// </summary>
-    procedure MergeSheetInto(var ABase: TSCStyle; ASheet: TSCStyleSheet; const ATypeNames: TArray<string>; const AClassList: TArray<string>; AState: TSCStyleState; const APart: string);
+    procedure MergeSheetInto(var ABase: TSCStyle; ASheet: TStyleSheet; const ATypeNames: TArray<string>; const AClassList: TArray<string>; AState: TSCStyleState; const APart: string);
     /// <summary>
     ///   Resolve 의 공통 코어. 조상 타입명 배열을 받아 전역+스코프 시트를 캐스케이드 병합한다.
     ///   캐시 키는 타입명 배열을 '&gt;' 로 조인해 문자열 경로(단일명)와 충돌하지 않게 하고,
     ///   부분 이름(APart)도 별도 구획으로 포함해 부분끼리·부분과 클래스 이름이 겹쳐도 충돌하지 않는다.
     /// </summary>
-    function ResolveCore(const ATypeNames: TArray<string>; const AClasses: string; AState: TSCStyleState; AScopeSheet: TSCStyleSheet; AScopeGen: Integer; const APart: string): TSCStyle;
+    function ResolveCore(const ATypeNames: TArray<string>; const AClasses: string; AState: TSCStyleState; AScopeSheet: TStyleSheet; AScopeGen: Integer; const APart: string): TSCStyle;
   public
     /// <summary>
     ///   디자인타임 WYSIWYG 용 전역 스타일시트 경로(class var).
@@ -249,7 +249,7 @@ type
     destructor Destroy; override;
 
     /// <summary>전역 싱글톤 인스턴스(lazy 생성).</summary>
-    class function Instance: TSCStyleManager;
+    class function Instance: TStyleManager;
     /// <summary>
     ///   디자인 시점에 전역 스타일시트를 1회 로드한다(이미 로드면 즉시 반환).
     ///   경로 우선순위: DesignStyleSheetPath → 환경변수 SC_DESIGN_STYLESHEET →
@@ -284,7 +284,7 @@ type
     /// <param name="AScopeGen">폼 시트 세대 카운터(캐시 키 분리용).</param>
     /// <param name="APart">부분(part) 이름. '' 이면 컨트롤 프레임 자체(부분 없는 규칙만 매칭).</param>
     /// <returns>캐스케이드 병합된 TSCStyle.</returns>
-    function Resolve(const ATypeName, AClasses: string; AState: TSCStyleState; AScopeSheet: TSCStyleSheet = nil; AScopeGen: Integer = 0; const APart: string = ''): TSCStyle; overload;
+    function Resolve(const ATypeName, AClasses: string; AState: TSCStyleState; AScopeSheet: TStyleSheet = nil; AScopeGen: Integer = 0; const APart: string = ''): TSCStyle; overload;
     /// <summary>
     ///   클래스 기반(is-a) 캐스케이드 병합 스타일을 반환. AClass 의 조상 체인 전체를
     ///   타입 셀렉터 매칭에 사용해 부모 타입 셀렉터(예: TSCButton)가 서브클래스에도 적용된다.
@@ -297,7 +297,7 @@ type
     /// <param name="AScopeGen">폼 시트 세대 카운터(캐시 키 분리용).</param>
     /// <param name="APart">부분(part) 이름. '' 이면 컨트롤 프레임 자체(부분 없는 규칙만 매칭).</param>
     /// <returns>캐스케이드 병합된 TSCStyle.</returns>
-    function Resolve(AClass: TClass; const AClasses: string; AState: TSCStyleState; AScopeSheet: TSCStyleSheet = nil; AScopeGen: Integer = 0; const APart: string = ''): TSCStyle; overload;
+    function Resolve(AClass: TClass; const AClasses: string; AState: TSCStyleState; AScopeSheet: TStyleSheet = nil; AScopeGen: Integer = 0; const APart: string = ''): TSCStyle; overload;
 
     /// <summary>
     ///   이름 붙은 룩앤필 프리셋을 등록한다. 앱이 자기 프리셋을 추가할 수 있다.
@@ -457,14 +457,14 @@ uses
 
 type
   // CSS 명명색 항목. Value 는 TColor(0x00BBGGRR) 표기.
-  TSCNamedColor = record
+  TNamedColor = record
     Name: string;
     Value: TColor;
   end;
 
 const
   // CSS 명명색 실용 세트. 주의: TColor 는 0x00BBGGRR — 아래 값은 BGR 표기.
-  CNamedColors: array[0..16] of TSCNamedColor = (
+  CNamedColors: array[0..16] of TNamedColor = (
     (Name: 'black';   Value: $000000),
     (Name: 'white';   Value: $FFFFFF),
     (Name: 'red';     Value: $0000FF),
@@ -751,7 +751,7 @@ end;
 
 function SCPickColor(AStyle, ADefault: TColor): TColor;
 begin
-  { 주의: clDefault 도 미설정이다 — 컨트롤 속성의 기본값(예: TSCShape.FillColor = clDefault,
+  { 주의: clDefault 도 미설정이다 — 컨트롤 속성의 기본값(예: TShape.FillColor = clDefault,
     「테마 색」)이 그대로 넘어온다. 실제 색으로 쓰면 검정으로 칠해진다. }
   if (AStyle <> clNone) and (AStyle <> clDefault) then
   begin
@@ -1050,18 +1050,18 @@ begin
 end;
 
 // ---------------------------------------------------------------------------
-// TSCStyleSheet
+// TStyleSheet
 // ---------------------------------------------------------------------------
 
-{$REGION 'TSCStyleSheet'}
+{$REGION 'TStyleSheet'}
 
-constructor TSCStyleSheet.Create;
+constructor TStyleSheet.Create;
 begin
   inherited Create;
-  FRules := TList<TSCStyleRule>.Create;
+  FRules := TList<TStyleRule>.Create;
 end;
 
-destructor TSCStyleSheet.Destroy;
+destructor TStyleSheet.Destroy;
 begin
   FRules.Free;
   inherited Destroy;
@@ -1343,9 +1343,9 @@ begin
   end;
 end;
 
-// 단일 셀렉터 문자열(콤마 분리 전)을 TSCSelector 로 파싱한다.
+// 단일 셀렉터 문자열(콤마 분리 전)을 TSelector 로 파싱한다.
 // 복합 셀렉터(공백 포함)나 알 수 없는 상태는 AValid=False 반환.
-procedure ParseSelector(const ASel: string; out ASelector: TSCSelector; out AValid: Boolean);
+procedure ParseSelector(const ASel: string; out ASelector: TSelector; out AValid: Boolean);
 begin
   AValid := False;
   var LTrimmed := Trim(ASel);
@@ -1551,7 +1551,7 @@ begin
   AValid := True;
 end;
 
-procedure TSCStyleSheet.Parse(const ACss: string);
+procedure TStyleSheet.Parse(const ACss: string);
 begin
   FRules.Clear;
 
@@ -1649,7 +1649,7 @@ begin
 
     for var LSelStr in LSelectorList do
     begin
-      var LSelector: TSCSelector;
+      var LSelector: TSelector;
       var LValid: Boolean;
       ParseSelector(LSelStr, LSelector, LValid);
 
@@ -1658,7 +1658,7 @@ begin
         Continue;
       end;
 
-      var LRule: TSCStyleRule;
+      var LRule: TStyleRule;
       LRule.Sel   := LSelector;
       LRule.Style := LStyle;
       LRule.Order := LOrder;
@@ -1671,35 +1671,35 @@ end;
 {$ENDREGION}
 
 // ---------------------------------------------------------------------------
-// TSCStyleManager
+// TStyleManager
 // ---------------------------------------------------------------------------
 
-{$REGION 'TSCStyleManager'}
+{$REGION 'TStyleManager'}
 
-class destructor TSCStyleManager.Destroy;
+class destructor TStyleManager.Destroy;
 begin
   FInstance.Free;
 end;
 
-constructor TSCStyleManager.Create;
+constructor TStyleManager.Create;
 begin
   inherited Create;
 
   // 내장 기본 시트 — 별도 슬롯에 1회 로드. FSheet(앱 전역 시트)와 분리해 두어야
   // LoadFromText 가 FSheet 를 통째로 교체(Parse 는 FRules.Clear 로 시작)해도
   // 기본값이 함께 사라지지 않는다.
-  FBaseSheet := TSCStyleSheet.Create;
+  FBaseSheet := TStyleSheet.Create;
   FBaseSheet.Parse(SCDefaultStyleSheetCss);
 
   // 프리셋 시트 — ApplyPreset 이 호출되기 전까지는 비어 있다.
-  FPresetSheet := TSCStyleSheet.Create;
-  FPresets := TDictionary<string, TSCPresetEntry>.Create;
+  FPresetSheet := TStyleSheet.Create;
+  FPresets := TDictionary<string, TPresetEntry>.Create;
 
-  FSheet := TSCStyleSheet.Create;
+  FSheet := TStyleSheet.Create;
   FCache := TDictionary<string, TSCStyle>.Create;
 end;
 
-destructor TSCStyleManager.Destroy;
+destructor TStyleManager.Destroy;
 begin
   FBaseSheet.Free;
   FPresetSheet.Free;
@@ -1709,11 +1709,11 @@ begin
   inherited Destroy;
 end;
 
-class function TSCStyleManager.Instance: TSCStyleManager;
+class function TStyleManager.Instance: TStyleManager;
 begin
   if FInstance = nil then
   begin
-    FInstance := TSCStyleManager.Create;
+    FInstance := TStyleManager.Create;
 
     { 내장 프리셋 등록 — 앱이 쓰는 것과 똑같은 RegisterPreset 을 그대로 호출한다.
       주의: FInstance 를 먼저 대입한 뒤에 불러야 한다 — RegisterPreset 내부의 Instance 조회가
@@ -1728,9 +1728,9 @@ begin
   Result := FInstance;
 end;
 
-class procedure TSCStyleManager.RegisterPreset(const AName, ADisplayName, ACss: string);
+class procedure TStyleManager.RegisterPreset(const AName, ADisplayName, ACss: string);
 begin
-  var LEntry: TSCPresetEntry;
+  var LEntry: TPresetEntry;
   LEntry.DisplayName := ADisplayName;
   LEntry.Css := ACss;
 
@@ -1739,9 +1739,9 @@ begin
   Instance.FPresets.AddOrSetValue(AName, LEntry);
 end;
 
-class procedure TSCStyleManager.ApplyPreset(const AName: string);
+class procedure TStyleManager.ApplyPreset(const AName: string);
 begin
-  var LEntry: TSCPresetEntry;
+  var LEntry: TPresetEntry;
 
   if not Instance.FPresets.TryGetValue(AName, LEntry) then
   begin
@@ -1760,14 +1760,14 @@ begin
   Inc(Instance.FSheetGen);
 end;
 
-class function TSCStyleManager.PresetNames: TArray<string>;
+class function TStyleManager.PresetNames: TArray<string>;
 begin
   Result := Instance.FPresets.Keys.ToArray;
 end;
 
-class function TSCStyleManager.PresetDisplayName(const AName: string): string;
+class function TStyleManager.PresetDisplayName(const AName: string): string;
 begin
-  var LEntry: TSCPresetEntry;
+  var LEntry: TPresetEntry;
   if Instance.FPresets.TryGetValue(AName, LEntry) and (LEntry.DisplayName <> '') then
   begin
     Result := LEntry.DisplayName;
@@ -1777,12 +1777,12 @@ begin
   Result := AName;
 end;
 
-class function TSCStyleManager.ActivePreset: string;
+class function TStyleManager.ActivePreset: string;
 begin
   Result := Instance.FActivePreset;
 end;
 
-class procedure TSCStyleManager.ClearPreset;
+class procedure TStyleManager.ClearPreset;
 begin
   if Instance.FActivePreset = '' then
   begin
@@ -1796,7 +1796,7 @@ begin
   Inc(Instance.FSheetGen);
 end;
 
-procedure TSCStyleManager.LoadFromText(const ACss: string);
+procedure TStyleManager.LoadFromText(const ACss: string);
 begin
   FSheet.Parse(ACss);
   FCache.Clear;
@@ -1805,7 +1805,7 @@ begin
   Inc(FSheetGen);
 end;
 
-procedure TSCStyleManager.LoadFromFile(const APath: string);
+procedure TStyleManager.LoadFromFile(const APath: string);
 begin
   if not TFile.Exists(APath) then
   begin
@@ -1841,7 +1841,7 @@ begin
   end;
 end;
 
-procedure TSCStyleManager.EnsureDesignLoaded;
+procedure TStyleManager.EnsureDesignLoaded;
 begin
   // 이미 로드 시도했으면 재시도하지 않음(매 Paint 마다 호출되므로 1회로 제한)
   if FDesignLoaded then
@@ -1887,7 +1887,7 @@ begin
     LDensityName := ReadDesignSettingFromRegistry('DesignDensity');
   end;
 
-  var LDensity := TSCDensity.FromString(LDensityName);
+  var LDensity := TDensity.FromString(LDensityName);
   if LDensity <> cdDefault then
   begin
     SCControlDensity := LDensity;
@@ -1912,7 +1912,7 @@ begin
   end;
 end;
 
-procedure TSCStyleManager.ResetDesignLoaded;
+procedure TStyleManager.ResetDesignLoaded;
 begin
   FDesignLoaded := False;
   LoadFromText('');
@@ -1940,7 +1940,7 @@ end;
 // 셀렉터가 (조상 타입명 배열, AClassList, 부분 이름, 상태 무관)에 매칭되는지 판정.
 // 매칭이면 특이도(부분 +1500 + 클래스 +1000 + 타입 +(100-깊이)), 미매칭이면 -1.
 // ATypeNames 인덱스 0 = 실제 클래스 → 깊이가 작을수록 더 파생됨 → 우선순위 높음.
-function TSCStyleManager.Specificity(const ASel: TSCSelector;
+function TStyleManager.Specificity(const ASel: TSelector;
   const ATypeNames: TArray<string>; const AClassList: TArray<string>; const APart: string): Integer;
 begin
   // 부분(part) 격리 게이트: 요청된 부분(APart)과 셀렉터의 PartName 이 정확히 일치해야만
@@ -2030,7 +2030,7 @@ begin
   Result := string.Join(' ', LTokens);
 end;
 
-procedure TSCStyleManager.MergeSheetInto(var ABase: TSCStyle; ASheet: TSCStyleSheet;
+procedure TStyleManager.MergeSheetInto(var ABase: TSCStyle; ASheet: TStyleSheet;
   const ATypeNames: TArray<string>; const AClassList: TArray<string>; AState: TSCStyleState; const APart: string);
 begin
   if ASheet = nil then
@@ -2113,8 +2113,8 @@ begin
   end;
 end;
 
-function TSCStyleManager.ResolveCore(const ATypeNames: TArray<string>;
-  const AClasses: string; AState: TSCStyleState; AScopeSheet: TSCStyleSheet;
+function TStyleManager.ResolveCore(const ATypeNames: TArray<string>;
+  const AClasses: string; AState: TSCStyleState; AScopeSheet: TStyleSheet;
   AScopeGen: Integer; const APart: string): TSCStyle;
 begin
   { FCache 키에 ThemeGeneration 이 들어가므로, 테마를 전환할 때마다 이전 세대로 만든
@@ -2203,15 +2203,15 @@ begin
   FCache.Add(LKey, Result);
 end;
 
-function TSCStyleManager.Resolve(const ATypeName, AClasses: string;
-  AState: TSCStyleState; AScopeSheet: TSCStyleSheet; AScopeGen: Integer; const APart: string): TSCStyle;
+function TStyleManager.Resolve(const ATypeName, AClasses: string;
+  AState: TSCStyleState; AScopeSheet: TStyleSheet; AScopeGen: Integer; const APart: string): TSCStyle;
 begin
   // 문자열 오버로드 = 정확매칭(단일 원소 배열) — 기존 호출/테스트 호환.
   Result := ResolveCore([ATypeName], AClasses, AState, AScopeSheet, AScopeGen, APart);
 end;
 
-function TSCStyleManager.Resolve(AClass: TClass; const AClasses: string;
-  AState: TSCStyleState; AScopeSheet: TSCStyleSheet; AScopeGen: Integer; const APart: string): TSCStyle;
+function TStyleManager.Resolve(AClass: TClass; const AClasses: string;
+  AState: TSCStyleState; AScopeSheet: TStyleSheet; AScopeGen: Integer; const APart: string): TSCStyle;
 begin
   // 클래스 오버로드 = is-a 매칭(조상 체인 전체).
   Result := ResolveCore(BuildAncestorNames(AClass), AClasses, AState, AScopeSheet, AScopeGen, APart);
@@ -2229,11 +2229,11 @@ initialization
     begin
       if AName = '' then
       begin
-        TSCStyleManager.ClearPreset;
+        TStyleManager.ClearPreset;
       end
       else
       begin
-        TSCStyleManager.ApplyPreset(AName);
+        TStyleManager.ApplyPreset(AName);
       end;
     end;
 

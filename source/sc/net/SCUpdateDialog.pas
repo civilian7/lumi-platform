@@ -57,13 +57,13 @@ type
   end;
 
   /// <summary>업데이트 확인 창.</summary>
-  TSCUpdateDialog = class(TSCDialog)
+  TSCUpdateDialog = class(TDialog)
   private
     FBtnDownload: TSCButton;
     FInfo: TSCUpdateInfo;
     FLabelStatus: TSCLabel;
     FLive: ISCAliveToken;
-    FMemoNotes: TSCMemo;
+    FMemoNotes: TMemo;
     FSource: TSCUpdateSource;
     procedure DownloadClick(ASender: TObject);
     procedure ShowResult;
@@ -125,12 +125,12 @@ end;
 procedure TSCUpdateDialog.CreateControls;
 begin
   { 주의: 단추 줄을 먼저 — 생성자가 alBottom 을 세운다. }
-  var LFooter := TSCDialogFooter.Create(Self, [dbClose]);
+  var LFooter := TDialogFooter.Create(Self, [dbClose]);
   FBtnDownload := LFooter.AddLeftButton('내려받기 페이지 열기', DownloadClick);
   FBtnDownload.Visible := False;
 
   LFooter.OnClick := SCEvent(LFooter,
-    procedure(AButton: TSCDialogButton)
+    procedure(AButton: TDialogButton)
     begin
       ModalResult := mrCancel;
     end);
@@ -145,7 +145,7 @@ begin
   FLabelStatus.Caption := '새 판이 있는지 확인하는 중입니다…';
   Inc(LY, FLabelStatus.Height + Sc(GAP));
 
-  FMemoNotes := TSCMemo.Create(Self);
+  FMemoNotes := TMemo.Create(Self);
   FMemoNotes.Parent := ContentPanel;
   FMemoNotes.ReadOnly := True;
   FMemoNotes.Visible := False;
@@ -197,9 +197,9 @@ begin
   FBtnDownload.Visible := FInfo.ReleaseUrl <> '';
   { 주의: 단추를 보이거나 감춘 뒤에는 푸터에 다시 배치를 시켜야 한다 — 푸터는 자식의
     Visible 변화를 통지받지 못한다. }
-  if FBtnDownload.Parent is TSCDialogFooter then
+  if FBtnDownload.Parent is TDialogFooter then
   begin
-    TSCDialogFooter(FBtnDownload.Parent).Relayout;
+    TDialogFooter(FBtnDownload.Parent).Relayout;
   end;
 
   if FInfo.ReleaseNotes <> '' then

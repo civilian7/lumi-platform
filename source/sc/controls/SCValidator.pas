@@ -1,10 +1,10 @@
 ﻿unit SCValidator;
 
-// TSCValidator — 폼 입력을 저장 시점에 일괄 검증.
+// TValidator — 폼 입력을 저장 시점에 일괄 검증.
 //   · 선언 규칙: 컨트롤이 ISCValidatable 로 스스로 판정한다(TSCCustomForm.ValidateInputs 가 모은다).
 //   · 앱 규칙: Add 로 (조건, 메시지, 컨트롤) 룰을 누적하고 Execute 로 평가한다.
 // 실패한 칸 전부에 오류 테두리(ISCErrorState)를 세우고, 첫 실패 칸을 화면에 드러내
-// (숨은 탭 펼치기·스크롤) 포커스와 D2D 말풍선(TSCBalloonTip)을 준다.
+// (숨은 탭 펼치기·스크롤) 포커스와 D2D 말풍선(TBalloonTip)을 준다.
 
 interface
 
@@ -21,7 +21,7 @@ uses
 
 type
   /// <summary>입력 통과 여부를 판정하는 함수와 실패 시 표시할 사유, 대상 컨트롤, 포커스 이동 여부를 담는다.</summary>
-  TSCValidationRule = record
+  TValidationRule = record
     Cond: TFunc<Boolean>;
     Msg: string;
     Ctrl: TWinControl;
@@ -33,17 +33,17 @@ type
   end;
 
   /// <summary>선언 규칙에 걸린 칸 하나 — <see cref="SCCollectInputFailures"/> 의 결과 항목.</summary>
-  TSCValidationFailure = record
+  TValidationFailure = record
     /// <summary>실패한 컨트롤.</summary>
     Control: TWinControl;
     /// <summary>사용자에게 보일 사유(항목 이름 포함).</summary>
     Msg: string;
   end;
 
-  TSCValidator = class;
+  TValidator = class;
 
   /// <summary>코드 검증 — 실패면 False 와 함께 <paramref name="AError"/> 에 사유(항목 이름 없이)를 채운다.</summary>
-  TSCFieldCheck = reference to function(out AError: string): Boolean;
+  TFieldCheck = reference to function(out AError: string): Boolean;
 
   /// <summary>
   ///   한 칸에 붙이는 규칙 — <c>Validator.Field(eEnd).Required.After(eStart)</c> 처럼 잇는다.
@@ -53,29 +53,29 @@ type
   ///   <para>숨긴·막힌 칸의 규칙은 건너뛴다. <c>Required</c>·<c>RequiredIf</c> 말고는 빈 칸을 통과시킨다.</para>
   ///   <para>값은 칸의 published 속성으로 읽는다: <c>DateTime</c> → <c>Checked</c> → <c>Text</c> → <c>ItemIndex</c>.</para>
   /// </remarks>
-  TSCFieldRules = record
+  TFieldRules = record
   private
-    FValidator: TSCValidator;
+    FValidator: TValidator;
     FControl: TWinControl;
-    function Add(const ACond: TFunc<Boolean>; const AMsgOf: TFunc<string>; ARef: TWinControl): TSCFieldRules;
+    function Add(const ACond: TFunc<Boolean>; const AMsgOf: TFunc<string>; ARef: TWinControl): TFieldRules;
   public
     /// <summary>비어 있으면 실패. 체크 상자는 체크돼야, 목록은 하나를 골라야 통과.</summary>
-    function Required(const AMessage: string = ''): TSCFieldRules;
+    function Required(const AMessage: string = ''): TFieldRules;
     /// <summary>이름 붙은 규칙(<c>SCValidationRules</c> — <c>email</c>·<c>bizno</c>·<c>integer:1..100</c> …).</summary>
-    function Rule(const ARule: string): TSCFieldRules;
+    function Rule(const ARule: string): TFieldRules;
     /// <summary>값이 <paramref name="AOther"/> 와 같아야 한다(비밀번호 확인).</summary>
-    function SameAs(AOther: TWinControl; const AMessage: string = ''): TSCFieldRules;
+    function SameAs(AOther: TWinControl; const AMessage: string = ''): TFieldRules;
     /// <summary>값이 <paramref name="AOther"/> 보다 커야(날짜면 뒤여야) 한다. 둘 다 숫자·날짜로 읽힐 때만 본다.</summary>
-    function After(AOther: TWinControl; AAllowEqual: Boolean = False; const AMessage: string = ''): TSCFieldRules;
+    function After(AOther: TWinControl; AAllowEqual: Boolean = False; const AMessage: string = ''): TFieldRules;
     /// <summary><paramref name="AOther"/> 의 값이 <paramref name="AValue"/> 이면 필수.</summary>
-    function RequiredIf(AOther: TWinControl; const AValue: string; const AMessage: string = ''): TSCFieldRules;
+    function RequiredIf(AOther: TWinControl; const AValue: string; const AMessage: string = ''): TFieldRules;
     /// <summary>앱 조건. 판정은 검증할 때마다 한다.</summary>
-    function Check(const ACondition: TFunc<Boolean>; const AMessage: string): TSCFieldRules; overload;
+    function Check(const ACondition: TFunc<Boolean>; const AMessage: string): TFieldRules; overload;
     /// <summary>
     ///   코드 검증 — 사유를 판정하면서 정한다(「재고가 3개 남았습니다」). 사유 앞에 항목 이름이 붙는다.
     ///   빈 칸도 부른다.
     /// </summary>
-    function Check(const ACheck: TSCFieldCheck): TSCFieldRules; overload;
+    function Check(const ACheck: TFieldCheck): TFieldRules; overload;
   end;
 
   /// <summary>폼 입력 검증기. Add 로 룰을 누적하고 Execute 로 일괄 평가한다.</summary>
@@ -89,28 +89,28 @@ type
   ///   <para>선언 규칙(<c>Required</c>·<c>Pattern</c>·<c>OnValidate</c>)은 <c>TSCCustomForm.ValidateInputs</c>
   ///   가 모아 <see cref="AddFront"/> 로 앞에 세운다 — 앱 규칙보다 먼저 평가된다.</para>
   /// </remarks>
-  TSCValidator = class
+  TValidator = class
   strict private
     class constructor Create;
   private
-    FBalloon: TSCBalloonTip;
+    FBalloon: TBalloonTip;
     FFrontCount: Integer;
     { 지난 Execute 가 오류를 세운 컨트롤 — 다음 회차에 규칙 목록과 무관하게 지운다. }
     FMarked: TList<TWinControl>;
     { FMarked 의 컨트롤이 해제되면 목록에서 빼는 통지 수신자(검증기는 TComponent 가 아니다). }
     FNotifier: TComponent;
-    FRules: TList<TSCValidationRule>;
+    FRules: TList<TValidationRule>;
     { Field 로 선언한 규칙 — Execute 가 끝나도 남는다. }
-    FStanding: TList<TSCValidationRule>;
+    FStanding: TList<TValidationRule>;
 
     procedure AddRule(const ACond: TFunc<Boolean>; const AMessage: string; AControl: TWinControl;
       AMoveFocus: Boolean; AFront: Boolean);
     procedure AddStanding(AControl: TWinControl; const ACond: TFunc<Boolean>; const AMsgOf: TFunc<string>;
       ARef: TWinControl);
-    function  ActiveRules(AScope: TWinControl): TArray<TSCValidationRule>;
+    function  ActiveRules(AScope: TWinControl): TArray<TValidationRule>;
     procedure ClearMarks;
-    function  FindFailures(const ARules: TArray<TSCValidationRule>): TList<Integer>;
-    procedure PresentFirst(const ARule: TSCValidationRule);
+    function  FindFailures(const ARules: TArray<TValidationRule>): TList<Integer>;
+    procedure PresentFirst(const ARule: TValidationRule);
   public
     constructor Create;
     destructor Destroy; override;
@@ -129,7 +129,7 @@ type
     /// <summary>누적된 룰을 모두 제거합니다(Execute 가 끝에 자동 호출). <see cref="Field"/> 규칙은 남습니다.</summary>
     procedure Clear;
     /// <summary>칸에 규칙을 붙입니다 — <c>Field(eEnd).Required.After(eStart)</c>. 한 번 선언하면 남습니다.</summary>
-    function  Field(AControl: TWinControl): TSCFieldRules;
+    function  Field(AControl: TWinControl): TFieldRules;
     /// <summary><see cref="Field"/> 로 붙인 규칙을 모두 걷습니다.</summary>
     procedure ClearFields;
     /// <summary>
@@ -146,7 +146,7 @@ type
     ///   모든 검증 말풍선의 기본 스타일(전역). 한 번 지정하면 이후 모든 Execute 에 적용됩니다.
     ///   기본값은 SCDefaultBalloonStyle 입니다.
     /// </summary>
-    class var BalloonStyle: TSCBalloonStyle;
+    class var BalloonStyle: TBalloonStyle;
   end;
 
 /// <summary>
@@ -175,7 +175,7 @@ procedure SCEnsureControlVisible(AControl: TControl);
 /// <param name="ARoot">훑기 시작할 컨테이너.</param>
 /// <param name="AValidator">실패를 세우고 보여 줄 검증기.</param>
 /// <returns>전부 통과면 True.</returns>
-function SCValidateInputs(ARoot: TWinControl; AValidator: TSCValidator): Boolean;
+function SCValidateInputs(ARoot: TWinControl; AValidator: TValidator): Boolean;
 
 /// <summary>
 ///   <paramref name="ARoot"/> 아래의 <c>ISCValidatable</c> 컨트롤을 탭 순서로 판정만 해서 실패 목록을 돌려준다.
@@ -187,7 +187,7 @@ function SCValidateInputs(ARoot: TWinControl; AValidator: TSCValidator): Boolean
 /// </remarks>
 /// <param name="ARoot">훑기 시작할 컨테이너.</param>
 /// <returns>탭 순서의 실패 목록. 없으면 빈 배열.</returns>
-function SCCollectInputFailures(ARoot: TWinControl): TArray<TSCValidationFailure>;
+function SCCollectInputFailures(ARoot: TWinControl): TArray<TValidationFailure>;
 
 implementation
 
@@ -277,7 +277,7 @@ begin
   Result := True;
 end;
 
-function SCCollectInputFailures(ARoot: TWinControl): TArray<TSCValidationFailure>;
+function SCCollectInputFailures(ARoot: TWinControl): TArray<TValidationFailure>;
 begin
   Result := nil;
 
@@ -286,7 +286,7 @@ begin
     Exit;
   end;
 
-  var LFailures := TList<TSCValidationFailure>.Create;
+  var LFailures := TList<TValidationFailure>.Create;
   { 주의: LAll 은 TList 로 남는다 — VCL 의 TWinControl.GetTabOrderList(List: TList) 가 받는다. }
   var LAll := TList.Create;
   try
@@ -304,7 +304,7 @@ begin
       var LError: string;
       if not LTarget.ValidateInput(LError) then
       begin
-        var LFailure: TSCValidationFailure;
+        var LFailure: TValidationFailure;
         LFailure.Control := LCtrl;
         LFailure.Msg := LError;
         LFailures.Add(LFailure);
@@ -318,7 +318,7 @@ begin
   end;
 end;
 
-function SCValidateInputs(ARoot: TWinControl; AValidator: TSCValidator): Boolean;
+function SCValidateInputs(ARoot: TWinControl; AValidator: TValidator): Boolean;
 begin
   if not Assigned(ARoot) or not Assigned(AValidator) then
   begin
@@ -335,15 +335,15 @@ end;
 
 type
   { 표시한 컨트롤이 해제되면 검증기의 목록에서 뺀다. }
-  TSCValidatorNotifier = class(TComponent)
+  TValidatorNotifier = class(TComponent)
   public
     FMarked: TList<TWinControl>;
-    FStanding: TList<TSCValidationRule>;
+    FStanding: TList<TValidationRule>;
   protected
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
   end;
 
-procedure TSCValidatorNotifier.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TValidatorNotifier.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -460,26 +460,26 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCValidator'}
+{$REGION 'TValidator'}
 
-class constructor TSCValidator.Create;
+class constructor TValidator.Create;
 begin
   BalloonStyle := SCDefaultBalloonStyle;
 end;
 
-constructor TSCValidator.Create;
+constructor TValidator.Create;
 begin
   inherited Create;
 
-  FRules := TList<TSCValidationRule>.Create;
-  FStanding := TList<TSCValidationRule>.Create;
+  FRules := TList<TValidationRule>.Create;
+  FStanding := TList<TValidationRule>.Create;
   FMarked := TList<TWinControl>.Create;
-  FNotifier := TSCValidatorNotifier.Create(nil);
-  TSCValidatorNotifier(FNotifier).FMarked := FMarked;
-  TSCValidatorNotifier(FNotifier).FStanding := FStanding;
+  FNotifier := TValidatorNotifier.Create(nil);
+  TValidatorNotifier(FNotifier).FMarked := FMarked;
+  TValidatorNotifier(FNotifier).FStanding := FStanding;
 end;
 
-destructor TSCValidator.Destroy;
+destructor TValidator.Destroy;
 begin
   FRules.Free;
   // 통지를 먼저 끊는다 — 남은 표시 컨트롤의 FreeNotification 목록에서 빠진다.
@@ -491,10 +491,10 @@ begin
   inherited;
 end;
 
-procedure TSCValidator.AddRule(const ACond: TFunc<Boolean>; const AMessage: string; AControl: TWinControl;
+procedure TValidator.AddRule(const ACond: TFunc<Boolean>; const AMessage: string; AControl: TWinControl;
   AMoveFocus: Boolean; AFront: Boolean);
 var
-  LRule: TSCValidationRule;
+  LRule: TValidationRule;
 begin
   LRule.Cond      := ACond;
   LRule.Msg       := AMessage;
@@ -514,7 +514,7 @@ begin
   end;
 end;
 
-procedure TSCValidator.Add(const ACondition: Boolean; const AMessage: string; AControl: TWinControl;
+procedure TValidator.Add(const ACondition: Boolean; const AMessage: string; AControl: TWinControl;
   AMoveFocus: Boolean);
 var
   LValue: Boolean;
@@ -529,13 +529,13 @@ begin
     AMessage, AControl, AMoveFocus, False);
 end;
 
-procedure TSCValidator.Add(const ACondition: TFunc<Boolean>; const AMessage: string; AControl: TWinControl;
+procedure TValidator.Add(const ACondition: TFunc<Boolean>; const AMessage: string; AControl: TWinControl;
   AMoveFocus: Boolean);
 begin
   AddRule(ACondition, AMessage, AControl, AMoveFocus, False);
 end;
 
-procedure TSCValidator.AddFront(const AMessage: string; AControl: TWinControl);
+procedure TValidator.AddFront(const AMessage: string; AControl: TWinControl);
 begin
   AddRule(
     function: Boolean
@@ -545,18 +545,18 @@ begin
     AMessage, AControl, True, True);
 end;
 
-procedure TSCValidator.Clear;
+procedure TValidator.Clear;
 begin
   FRules.Clear;
   FFrontCount := 0;
 end;
 
-procedure TSCValidator.AddStanding(AControl: TWinControl; const ACond: TFunc<Boolean>; const AMsgOf: TFunc<string>;
+procedure TValidator.AddStanding(AControl: TWinControl; const ACond: TFunc<Boolean>; const AMsgOf: TFunc<string>;
   ARef: TWinControl);
 var
   LCtrl: TWinControl;
   LCond: TFunc<Boolean>;
-  LRule: TSCValidationRule;
+  LRule: TValidationRule;
 begin
   LCtrl := AControl;
   LCond := ACond;
@@ -579,22 +579,22 @@ begin
   end;
 end;
 
-function TSCValidator.Field(AControl: TWinControl): TSCFieldRules;
+function TValidator.Field(AControl: TWinControl): TFieldRules;
 begin
   Assert(Assigned(AControl));
   Result.FValidator := Self;
   Result.FControl := AControl;
 end;
 
-procedure TSCValidator.ClearFields;
+procedure TValidator.ClearFields;
 begin
   FStanding.Clear;
 end;
 
 { 평가 순서: 선언 규칙(앞) → Field 규칙 → Add 규칙. }
-function TSCValidator.ActiveRules(AScope: TWinControl): TArray<TSCValidationRule>;
+function TValidator.ActiveRules(AScope: TWinControl): TArray<TValidationRule>;
 begin
-  var LList := TList<TSCValidationRule>.Create;
+  var LList := TList<TValidationRule>.Create;
   try
     for var I := 0 to FFrontCount - 1 do
     begin
@@ -620,7 +620,7 @@ begin
   end;
 end;
 
-function RuleMessage(const ARule: TSCValidationRule): string;
+function RuleMessage(const ARule: TValidationRule): string;
 begin
   if Assigned(ARule.MsgOf) then
   begin
@@ -638,7 +638,7 @@ end;
 procedure SCSetControlError(AControl: TWinControl; const AMessage: string);
 begin
   { 주의: 클래스가 아니라 <b>인터페이스</b>로 판정한다. 그래야 메모처럼
-    TSCCustomEdit 계보 밖의 입력 컨트롤도 검증에 걸렸을 때 표시가 난다. }
+    TCustomEdit 계보 밖의 입력 컨트롤도 검증에 걸렸을 때 표시가 난다. }
   var LTarget: ISCErrorState;
   if Supports(AControl, ISCErrorState, LTarget) then
   begin
@@ -646,7 +646,7 @@ begin
   end;
 end;
 
-procedure TSCValidator.ClearMarks;
+procedure TValidator.ClearMarks;
 begin
   for var LCtrl in FMarked do
   begin
@@ -656,7 +656,7 @@ begin
   FMarked.Clear;
 end;
 
-function TSCValidator.FindFailures(const ARules: TArray<TSCValidationRule>): TList<Integer>;
+function TValidator.FindFailures(const ARules: TArray<TValidationRule>): TList<Integer>;
 begin
   Result := TList<Integer>.Create;
 
@@ -671,7 +671,7 @@ begin
   end;
 end;
 
-function TSCValidator.IsValid: Boolean;
+function TValidator.IsValid: Boolean;
 begin
   var LFailures := FindFailures(ActiveRules(nil));
   try
@@ -681,7 +681,7 @@ begin
   end;
 end;
 
-procedure TSCValidator.PresentFirst(const ARule: TSCValidationRule);
+procedure TValidator.PresentFirst(const ARule: TValidationRule);
 begin
   if Assigned(ARule.Ctrl) then
   begin
@@ -701,7 +701,7 @@ begin
 
     if FBalloon = nil then
     begin
-      FBalloon := TSCBalloonTip.Create;
+      FBalloon := TBalloonTip.Create;
     end;
 
     // 전역 BalloonStyle 을 말풍선에 적용한 뒤 표시
@@ -716,16 +716,16 @@ begin
   else
   begin
     // 컨트롤 없이 경고 메시지 다이얼로그 표시
-    TSCMessageDialog.Warning(RuleMessage(ARule));
+    TMessageDialog.Warning(RuleMessage(ARule));
   end;
 end;
 
-function TSCValidator.Execute: Boolean;
+function TValidator.Execute: Boolean;
 begin
   Result := Execute(nil);
 end;
 
-function TSCValidator.Execute(AScope: TWinControl): Boolean;
+function TValidator.Execute(AScope: TWinControl): Boolean;
 begin
   { 주의: 지난 회차의 오류 표시를 <b>규칙 목록과 무관하게</b> 전부 지운다. 이번 규칙의 컨트롤만 지우면
     상황에 따라 규칙을 다르게 더하는 폼에서 고쳐진 칸에 빨간 테두리가 남는다. }
@@ -769,14 +769,14 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCFieldRules'}
-function TSCFieldRules.Add(const ACond: TFunc<Boolean>; const AMsgOf: TFunc<string>; ARef: TWinControl): TSCFieldRules;
+{$REGION 'TFieldRules'}
+function TFieldRules.Add(const ACond: TFunc<Boolean>; const AMsgOf: TFunc<string>; ARef: TWinControl): TFieldRules;
 begin
   FValidator.AddStanding(FControl, ACond, AMsgOf, ARef);
   Result := Self;
 end;
 
-function TSCFieldRules.Required(const AMessage: string): TSCFieldRules;
+function TFieldRules.Required(const AMessage: string): TFieldRules;
 var
   LCtrl: TWinControl;
   LMsg: string;
@@ -801,7 +801,7 @@ begin
     end, nil);
 end;
 
-function TSCFieldRules.Rule(const ARule: string): TSCFieldRules;
+function TFieldRules.Rule(const ARule: string): TFieldRules;
 var
   LCtrl: TWinControl;
   LRule: string;
@@ -822,7 +822,7 @@ begin
     end, nil);
 end;
 
-function TSCFieldRules.SameAs(AOther: TWinControl; const AMessage: string): TSCFieldRules;
+function TFieldRules.SameAs(AOther: TWinControl; const AMessage: string): TFieldRules;
 var
   LCtrl, LOther: TWinControl;
   LMsg: string;
@@ -849,7 +849,7 @@ begin
     end, AOther);
 end;
 
-function TSCFieldRules.After(AOther: TWinControl; AAllowEqual: Boolean; const AMessage: string): TSCFieldRules;
+function TFieldRules.After(AOther: TWinControl; AAllowEqual: Boolean; const AMessage: string): TFieldRules;
 var
   LCtrl, LOther: TWinControl;
   LEqual: Boolean;
@@ -890,7 +890,7 @@ begin
     end, AOther);
 end;
 
-function TSCFieldRules.RequiredIf(AOther: TWinControl; const AValue: string; const AMessage: string): TSCFieldRules;
+function TFieldRules.RequiredIf(AOther: TWinControl; const AValue: string; const AMessage: string): TFieldRules;
 var
   LCtrl, LOther: TWinControl;
   LValue, LMsg: string;
@@ -917,10 +917,10 @@ begin
     end, AOther);
 end;
 
-function TSCFieldRules.Check(const ACheck: TSCFieldCheck): TSCFieldRules;
+function TFieldRules.Check(const ACheck: TFieldCheck): TFieldRules;
 var
   LCtrl: TWinControl;
-  LCheck: TSCFieldCheck;
+  LCheck: TFieldCheck;
   LError: string;
 begin
   LCtrl := FControl;
@@ -939,7 +939,7 @@ begin
     end, nil);
 end;
 
-function TSCFieldRules.Check(const ACondition: TFunc<Boolean>; const AMessage: string): TSCFieldRules;
+function TFieldRules.Check(const ACondition: TFunc<Boolean>; const AMessage: string): TFieldRules;
 var
   LMsg: string;
 begin

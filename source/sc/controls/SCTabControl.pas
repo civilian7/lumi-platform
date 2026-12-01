@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   D2D 탭 컨트롤(TSCTabControl) — 탭 헤더 + 단일 클라이언트 영역(TTabControl 대체) 단일 클래스 유닛.
+///   D2D 탭 컨트롤(TTabControl) — 탭 헤더 + 단일 클라이언트 영역(TTabControl 대체) 단일 클래스 유닛.
 /// </summary>
 unit SCTabControl;
 
@@ -25,7 +25,7 @@ type
   /// <param name="AIndex">닫으라고 지목된 탭(0부터).</param>
   /// <remarks>주의: 컨트롤은 <b>탭을 스스로 지우지 않는다</b> — 무엇을 닫을지·닫아도 되는지는
   ///   쓰는 쪽이 안다(첫 탭은 못 닫는다 같은 규칙). 핸들러가 <c>Tabs.Delete</c> 를 부른다.</remarks>
-  TSCTabCloseEvent = procedure(ASender: TObject; AIndex: Integer) of object;
+  TTabCloseEvent = procedure(ASender: TObject; AIndex: Integer) of object;
 
   /// <summary>탭 하나. <c>TSCItem</c> 에서 캡션·아이콘·색·활성·태그를 물려받는다.</summary>
   /// <remarks>
@@ -33,7 +33,7 @@ type
   ///   가능 여부를 <b>탭마다</b> 줄 수 있고, <c>TStrings.Objects[]</c> 를 태그 저장소로 쓰는
   ///   우회(<c>Tabs.AddObject</c>)가 필요 없다.
   /// </remarks>
-  TSCTabItem = class(TSCItem)
+  TTabItem = class(TSCItem)
   private
     FCanClose: Boolean;
     FHint: string;
@@ -45,7 +45,7 @@ type
     procedure Assign(ASource: TPersistent); override;
   published
     /// <summary>이 탭에 닫기 글리프를 보일지. <c>False</c> 면 컨트롤의
-    ///   <see cref="TSCTabControl.ShowCloseButton"/> 이 켜져 있어도 이 탭만 닫을 수 없다.</summary>
+    ///   <see cref="TTabControl.ShowCloseButton"/> 이 켜져 있어도 이 탭만 닫을 수 없다.</summary>
     /// <remarks>주의: "첫 탭은 못 닫는다" 같은 규칙을 쓰는 쪽이 이벤트에서 막지 않고
     ///   <b>데이터로</b> 표현할 수 있다.</remarks>
     property CanClose: Boolean read FCanClose write SetCanClose default True;
@@ -55,32 +55,32 @@ type
     /// <remarks>
     ///   주의: 숨은 탭은 <b>자리를 차지하지 않는다</b> — 빈 칸이 남지 않는다.
     ///   주의: 인덱스는 그대로다. <c>Tabs[2]</c> 는 두 번째 탭이 숨어도 여전히 같은 탭이고
-    ///   <see cref="TSCTabControl.TabIndex"/> 도 전체 기준이다. 보이는 것만 세거나
-    ///   훑으려면 <see cref="TSCTabControl.VisibleCount"/> ·
-    ///   <see cref="TSCTabControl.VisibleTabs"/> 를 쓴다.
+    ///   <see cref="TTabControl.TabIndex"/> 도 전체 기준이다. 보이는 것만 세거나
+    ///   훑으려면 <see cref="TTabControl.VisibleCount"/> ·
+    ///   <see cref="TTabControl.VisibleTabs"/> 를 쓴다.
     /// </remarks>
     property Visible: Boolean read FVisible write SetVisible default True;
   end;
 
   /// <summary>탭 목록.</summary>
-  TSCTabItems = class(TSCItems)
+  TTabItems = class(TItems)
   private
-    function  GetItem(AIndex: Integer): TSCTabItem;
+    function  GetItem(AIndex: Integer): TTabItem;
   public
     /// <summary>탭을 더한다.</summary>
     /// <param name="ACaption">탭에 보일 글자.</param>
     /// <param name="AIconName">SVG 아이콘 이름(<c>SvgIcons</c> 등록명). 비우면 아이콘 없음.</param>
     /// <returns>더해진 탭.</returns>
-    function  Add(const ACaption: string; const AIconName: string = ''): TSCTabItem; reintroduce;
+    function  Add(const ACaption: string; const AIconName: string = ''): TTabItem; reintroduce;
     /// <summary>그 자리의 탭(읽기 전용).</summary>
-    property  Items[AIndex: Integer]: TSCTabItem read GetItem; default;
+    property  Items[AIndex: Integer]: TTabItem read GetItem; default;
   end;
 
   /// <summary>
   ///   D2D 탭 컨트롤. 탭 헤더 + 단일 클라이언트 영역 (TTabControl 대체).
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCTabControl = class(TSCCustomControl, ISCAccessible)
+  TTabControl = class(TSCCustomControl, ISCAccessible)
   private
     FCloseHoverIndex: Integer;
     FHoverIndex: Integer;
@@ -88,12 +88,12 @@ type
     FShowFocusRect: Boolean;
     FTabHeight: Integer;
     FTabIndex: Integer;
-    FTabPosition: TSCTabPosition;
-    FTabStyle: TSCTabStyle;
-    FTabs: TSCTabItems;
+    FTabPosition: TTabPosition;
+    FTabStyle: TTabStyle;
+    FTabs: TTabItems;
 
     FOnChange: TNotifyEvent;
-    FOnCloseTab: TSCTabCloseEvent;
+    FOnCloseTab: TTabCloseEvent;
     procedure SetShowCloseButton(AValue: Boolean);
     procedure SetShowFocusRect(AValue: Boolean);
     procedure SetTabHeight(AValue: Integer);
@@ -103,7 +103,7 @@ type
     /// <summary>이 탭을 고를 수 있는지(보이고 <b>또</b> 켜져 있어야 한다).</summary>
     function  IsSelectable(AIndex: Integer): Boolean;
     function  GetVisibleCount: Integer;
-    function  GetVisibleTab(AIndex: Integer): TSCTabItem;
+    function  GetVisibleTab(AIndex: Integer): TTabItem;
     /// <summary>보이고 고를 수 있는 탭을 <c>AFrom</c> 에서 <c>ADelta</c> 방향으로 찾는다.</summary>
     /// <returns>찾은 전체 인덱스. 없으면 <c>AFrom</c> 그대로.</returns>
     function  NextSelectable(AFrom, ADelta: Integer): Integer;
@@ -117,7 +117,7 @@ type
     /// <summary>닫기 글리프를 <b>그리는</b> 사각형(탭 줄 좌표). 닫기가 꺼져 있으면 빈 사각형.</summary>
     function  CloseRect(AIndex: Integer): TRect;
     /// <summary>닫기 글리프가 <b>눌리는</b> 사각형(탭 줄 좌표). 왼쪽 띠에서만 <see cref="CloseRect"/> 와 다르다.</summary>
-    /// <remarks>주의: 왼쪽 띠는 탭 하나하나를 제자리에서 뒤집어 그린다(TSCTabStyleRenderer.BarMatrix 참조) —
+    /// <remarks>주의: 왼쪽 띠는 탭 하나하나를 제자리에서 뒤집어 그린다(TTabStyleRenderer.BarMatrix 참조) —
     ///   탭 안 오른쪽 끝의 글리프가 탭 줄 좌표에서는 왼쪽 끝에 보인다. 판정도 그 자리를 봐야 맞는다.</remarks>
     function  CloseHitRect(AIndex: Integer): TRect;
     /// <summary>좌표(탭 줄 좌표)가 어느 탭의 닫기 글리프 위인지. 아니면 -1.</summary>
@@ -136,11 +136,11 @@ type
     /// <summary>클라이언트 점이 탭 줄 띠 안인가. 안이면 <paramref name="ABar"/> 에 탭 줄 좌표를 준다.</summary>
     function  HitBar(AX, AY: Integer; out ABar: TPoint): Boolean;
     /// <summary>탭 줄 전체를 탭 줄 좌표로 그린다. 세로 띠면 <see cref="DoPaintD2D"/> 가 변환을 씌워 부른다.</summary>
-    procedure PaintTabBar(ACanvas: TSCD2DCanvas);
+    procedure PaintTabBar(ACanvas: TD2DCanvas);
     procedure SetTabIndex(AValue: Integer);
-    procedure SetTabPosition(AValue: TSCTabPosition);
-    procedure SetTabStyle(AValue: TSCTabStyle);
-    procedure SetTabs(AValue: TSCTabItems);
+    procedure SetTabPosition(AValue: TTabPosition);
+    procedure SetTabStyle(AValue: TTabStyle);
+    procedure SetTabs(AValue: TTabItems);
     procedure TabsChanged(Sender: TObject; AItem: TCollectionItem);
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
     function  IsTabsStored: Boolean;
@@ -197,7 +197,7 @@ type
     function  EffectiveTabHeight: Integer;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure ThemeChanged; override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -214,7 +214,7 @@ type
     ///   <c>Tabs[2]</c> 이면서 <c>VisibleTabs[1]</c> 이 된다. <see cref="TabIndex"/> 는
     ///   언제나 <c>Tabs</c> 기준이므로 둘을 섞어 쓰지 말 것.
     /// </remarks>
-    property VisibleTabs[AIndex: Integer]: TSCTabItem read GetVisibleTab;
+    property VisibleTabs[AIndex: Integer]: TTabItem read GetVisibleTab;
 
   published
     { 주의: Tabs 를 TabIndex 보다 <b>먼저</b> 선언한다. TabIndex 는 탭 개수로 클램프되므로,
@@ -225,25 +225,25 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: 이 컨트롤은 탭 <b>머리</b>만 그립니다 — 탭마다 다른 화면을 두려면
-    ///   <c>TSCPageControl</c> 을 쓰십시오.
+    ///   <c>TPageControl</c> 을 쓰십시오.
     /// </remarks>
-    property Tabs: TSCTabItems read FTabs write SetTabs stored IsTabsStored;
+    property Tabs: TTabItems read FTabs write SetTabs stored IsTabsStored;
     /// <summary>탭 바 높이(96DPI 논리 px, 기본 28). 실제 렌더는 현재 DPI 로 환산됩니다.</summary>
     property TabHeight: Integer read FTabHeight write SetTabHeight default 28;
     /// <summary>선택된 탭 인덱스(0부터). 탭이 없으면 -1.</summary>
     property TabIndex: Integer read FTabIndex write SetTabIndex default -1;
-    /// <summary>탭 줄을 어느 변에 둘지(기본 위). <c>TSCPageControl.TabPosition</c> 과 같은 값이다.</summary>
+    /// <summary>탭 줄을 어느 변에 둘지(기본 위). <c>TPageControl.TabPosition</c> 과 같은 값이다.</summary>
     /// <remarks>
     ///   주의: 왼쪽·오른쪽은 위쪽 탭 줄을 <b>그대로 돌려</b> 그린다 — 왼쪽은 −90도(글자는 아래→위),
     ///   오른쪽은 +90도(글자는 위→아래). 탭은 위에서 아래로 늘어서고, 키보드는 ↑↓ 도 받는다.
     ///   자식 컨트롤 자리(<c>AdjustClientRect</c>)도 그 변만큼 비켜 준다.
     /// </remarks>
-    property TabPosition: TSCTabPosition read FTabPosition write SetTabPosition default tpTop;
+    property TabPosition: TTabPosition read FTabPosition write SetTabPosition default tpTop;
     /// <summary>
     ///   탭 모양. <c>SCPageControl</c> 과 <b>같은 스타일 집합</b>을 쓴다
     ///   (리뷰 236 "탭 모양은 SCPageControl 과 동일"). 기본 <c>tsLine</c>.
     /// </summary>
-    property TabStyle: TSCTabStyle read FTabStyle write SetTabStyle default tsLine;
+    property TabStyle: TTabStyle read FTabStyle write SetTabStyle default tsLine;
 
     /// <summary>탭마다 오른쪽에 닫기(×) 글리프를 그립니다(기본 꺼짐).</summary>
     /// <remarks>
@@ -271,7 +271,7 @@ type
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
 
     /// <summary>닫기 글리프를 눌렀을 때 발생합니다(<see cref="ShowCloseButton"/> 이 켜져 있을 때만).</summary>
-    property OnCloseTab: TSCTabCloseEvent read FOnCloseTab write FOnCloseTab;
+    property OnCloseTab: TTabCloseEvent read FOnCloseTab write FOnCloseTab;
   end;
 
 implementation
@@ -293,9 +293,9 @@ const
   /// <summary>글자와 닫기 글리프 사이 간격(96DPI 논리 px).</summary>
   TC_CLOSE_GAP = 4;
 
-{$REGION 'TSCTabItem'}
+{$REGION 'TTabItem'}
 
-constructor TSCTabItem.Create(ACollection: TCollection);
+constructor TTabItem.Create(ACollection: TCollection);
 begin
   inherited;
 
@@ -303,20 +303,20 @@ begin
   FVisible := True;
 end;
 
-procedure TSCTabItem.Assign(ASource: TPersistent);
+procedure TTabItem.Assign(ASource: TPersistent);
 begin
   inherited;
 
-  if ASource is TSCTabItem then
+  if ASource is TTabItem then
   begin
-    FCanClose := TSCTabItem(ASource).FCanClose;
-    FHint := TSCTabItem(ASource).FHint;
-    FVisible := TSCTabItem(ASource).FVisible;
+    FCanClose := TTabItem(ASource).FCanClose;
+    FHint := TTabItem(ASource).FHint;
+    FVisible := TTabItem(ASource).FVisible;
     Changed(False);
   end;
 end;
 
-procedure TSCTabItem.SetCanClose(AValue: Boolean);
+procedure TTabItem.SetCanClose(AValue: Boolean);
 begin
   if FCanClose = AValue then
   begin
@@ -328,7 +328,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCTabItem.SetVisible(AValue: Boolean);
+procedure TTabItem.SetVisible(AValue: Boolean);
 begin
   if FVisible = AValue then
   begin
@@ -341,31 +341,31 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCTabItems'}
+{$REGION 'TTabItems'}
 
-function TSCTabItems.Add(const ACaption: string; const AIconName: string): TSCTabItem;
+function TTabItems.Add(const ACaption: string; const AIconName: string): TTabItem;
 begin
-  Result := TSCTabItem(inherited Add(ACaption, AIconName));
+  Result := TTabItem(inherited Add(ACaption, AIconName));
 end;
 
-function TSCTabItems.GetItem(AIndex: Integer): TSCTabItem;
+function TTabItems.GetItem(AIndex: Integer): TTabItem;
 begin
-  Result := TSCTabItem(inherited Items[AIndex]);
+  Result := TTabItem(inherited Items[AIndex]);
 end;
 
 {$ENDREGION}
 
-function TSCTabControl.IsTabsStored: Boolean;
+function TTabControl.IsTabsStored: Boolean;
 begin
   Result := Tabs.Count > 0;
 end;
 
-function TSCTabControl.CloseBoxSize: Integer;
+function TTabControl.CloseBoxSize: Integer;
 begin
   Result := MulDiv(TC_CLOSE_BOX, CurrentPPI, 96);
 end;
 
-function TSCTabControl.TabWidth(AIndex: Integer): Integer;
+function TTabControl.TabWidth(AIndex: Integer): Integer;
 begin
   Result := 0;
   if (AIndex < 0) or (AIndex >= FTabs.Count) then
@@ -381,13 +381,13 @@ begin
   end;
 end;
 
-function TSCTabControl.TabHasClose(AIndex: Integer): Boolean;
+function TTabControl.TabHasClose(AIndex: Integer): Boolean;
 begin
   Result := FShowCloseButton and (AIndex >= 0) and (AIndex < FTabs.Count)
     and FTabs[AIndex].CanClose;
 end;
 
-function TSCTabControl.CloseRect(AIndex: Integer): TRect;
+function TTabControl.CloseRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
   if not TabHasClose(AIndex) then
@@ -410,7 +410,7 @@ begin
   Result := Rect(LRight - LBox, LTop, LRight, LTop + LBox);
 end;
 
-function TSCTabControl.CloseAt(AX, AY: Integer): Integer;
+function TTabControl.CloseAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
   if not FShowCloseButton then
@@ -430,7 +430,7 @@ begin
   end;
 end;
 
-function TSCTabControl.CloseHitRect(AIndex: Integer): TRect;
+function TTabControl.CloseHitRect(AIndex: Integer): TRect;
 begin
   Result := CloseRect(AIndex);
   if (FTabPosition <> tpLeft) or Result.IsEmpty then
@@ -443,12 +443,12 @@ begin
   Result := Rect(LSum - Result.Right, Result.Top, LSum - Result.Left, Result.Bottom);
 end;
 
-function TSCTabControl.IsVerticalBar: Boolean;
+function TTabControl.IsVerticalBar: Boolean;
 begin
   Result := FTabPosition in [tpLeft, tpRight];
 end;
 
-function TSCTabControl.BarLength: Integer;
+function TTabControl.BarLength: Integer;
 begin
   if IsVerticalBar then
   begin
@@ -460,7 +460,7 @@ begin
   end;
 end;
 
-function TSCTabControl.BarTop: Integer;
+function TTabControl.BarTop: Integer;
 begin
   Result := 0;
   if FTabPosition = tpBottom then
@@ -469,9 +469,9 @@ begin
   end;
 end;
 
-function TSCTabControl.HitBar(AX, AY: Integer; out ABar: TPoint): Boolean;
+function TTabControl.HitBar(AX, AY: Integer; out ABar: TPoint): Boolean;
 begin
-  ABar := TSCTabStyleRenderer.ClientToBar(FTabPosition, Width, TPoint.Create(AX, AY));
+  ABar := TTabStyleRenderer.ClientToBar(FTabPosition, Width, TPoint.Create(AX, AY));
 
   { 주의: 위쪽은 y < 높이 만 본다 — 끌다가 위로 벗어난 좌표도 탭 줄로 친다. }
   if FTabPosition = tpTop then
@@ -484,7 +484,7 @@ begin
   end;
 end;
 
-procedure TSCTabControl.SetTabPosition(AValue: TSCTabPosition);
+procedure TTabControl.SetTabPosition(AValue: TTabPosition);
 begin
   if FTabPosition = AValue then
   begin
@@ -497,7 +497,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCTabControl.SetShowFocusRect(AValue: Boolean);
+procedure TTabControl.SetShowFocusRect(AValue: Boolean);
 begin
   if FShowFocusRect = AValue then
   begin
@@ -508,7 +508,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCTabControl.SetShowCloseButton(AValue: Boolean);
+procedure TTabControl.SetShowCloseButton(AValue: Boolean);
 begin
   if FShowCloseButton <> AValue then
   begin
@@ -518,9 +518,9 @@ begin
   end;
 end;
 
-{$REGION 'TSCTabControl'}
+{$REGION 'TTabControl'}
 
-procedure TSCTabControl.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TTabControl.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   { 주의: FTabHeight 는 <b>물리 픽셀</b>로 보관하므로 배율이 바뀌면 여기서 다시 잡아야 한다.
     안 하면 글자만 커지고 줄은 그대로여서 위아래가 잘린다 — 모니터 DPI 뿐 아니라
@@ -531,7 +531,7 @@ begin
   inherited;
 end;
 
-procedure TSCTabControl.SetTabHeight(AValue: Integer);
+procedure TTabControl.SetTabHeight(AValue: Integer);
 begin
   if FTabHeight <> AValue then
   begin
@@ -540,7 +540,7 @@ begin
   end;
 end;
 
-constructor TSCTabControl.Create(AOwner: TComponent);
+constructor TTabControl.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -550,7 +550,7 @@ begin
     스크린리더 사용자에게는 이 컨트롤이 없는 것과 같다. }
   TabStop := True;
 
-  FTabs := TSCTabItems.Create(Self, TSCTabItem);
+  FTabs := TTabItems.Create(Self, TTabItem);
   FTabs.OnChange := TabsChanged;
   FTabIndex := -1;
   FTabPosition := tpTop;
@@ -562,19 +562,19 @@ begin
   Height := 200;
 end;
 
-destructor TSCTabControl.Destroy;
+destructor TTabControl.Destroy;
 begin
   FTabs.Free;
 
   inherited;
 end;
 
-function TSCTabControl.EffectiveTabHeight: Integer;
+function TTabControl.EffectiveTabHeight: Integer;
 begin
   Result := MulDiv(FTabHeight, CurrentPPI, 96);
 end;
 
-procedure TSCTabControl.AdjustClientRect(var Rect: TRect);
+procedure TTabControl.AdjustClientRect(var Rect: TRect);
 begin
   inherited;
 
@@ -600,7 +600,7 @@ begin
   end;
 end;
 
-procedure TSCTabControl.SetTabStyle(AValue: TSCTabStyle);
+procedure TTabControl.SetTabStyle(AValue: TTabStyle);
 begin
   if FTabStyle = AValue then
   begin
@@ -611,7 +611,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCTabControl.SetTabIndex(AValue: Integer);
+procedure TTabControl.SetTabIndex(AValue: Integer);
 begin
   if AValue >= FTabs.Count then
     AValue := FTabs.Count - 1;
@@ -647,12 +647,12 @@ begin
   end;
 end;
 
-procedure TSCTabControl.SetTabs(AValue: TSCTabItems);
+procedure TTabControl.SetTabs(AValue: TTabItems);
 begin
   FTabs.Assign(AValue);
 end;
 
-procedure TSCTabControl.TabsChanged(Sender: TObject; AItem: TCollectionItem);
+procedure TTabControl.TabsChanged(Sender: TObject; AItem: TCollectionItem);
 begin
   if FTabIndex >= FTabs.Count then
   begin
@@ -678,13 +678,13 @@ begin
   Invalidate;
 end;
 
-function TSCTabControl.IsSelectable(AIndex: Integer): Boolean;
+function TTabControl.IsSelectable(AIndex: Integer): Boolean;
 begin
   Result := (AIndex >= 0) and (AIndex < FTabs.Count)
     and FTabs[AIndex].Visible and FTabs[AIndex].Enabled;
 end;
 
-function TSCTabControl.NextSelectable(AFrom, ADelta: Integer): Integer;
+function TTabControl.NextSelectable(AFrom, ADelta: Integer): Integer;
 begin
   Result := AFrom;
 
@@ -700,7 +700,7 @@ begin
   end;
 end;
 
-function TSCTabControl.GetVisibleCount: Integer;
+function TTabControl.GetVisibleCount: Integer;
 begin
   Result := 0;
   for var I := 0 to FTabs.Count - 1 do
@@ -712,7 +712,7 @@ begin
   end;
 end;
 
-function TSCTabControl.GetVisibleTab(AIndex: Integer): TSCTabItem;
+function TTabControl.GetVisibleTab(AIndex: Integer): TTabItem;
 begin
   Result := nil;
   if AIndex < 0 then
@@ -737,7 +737,7 @@ begin
   end;
 end;
 
-function TSCTabControl.DesignItemAt(AX, AY: Integer): TPersistent;
+function TTabControl.DesignItemAt(AX, AY: Integer): TPersistent;
 begin
   Result := nil;
 
@@ -754,7 +754,7 @@ begin
   end;
 end;
 
-procedure TSCTabControl.DesignItemClick(AItem: TPersistent);
+procedure TTabControl.DesignItemClick(AItem: TPersistent);
 begin
   var LIdx := TCollectionItem(AItem).Index;
   if LIdx <> FTabIndex then
@@ -764,7 +764,7 @@ begin
   end;
 end;
 
-function TSCTabControl.TabAtX(AX: Integer): Integer;
+function TTabControl.TabAtX(AX: Integer): Integer;
 begin
   Result := -1;
 
@@ -785,7 +785,7 @@ begin
   end;
 end;
 
-procedure TSCTabControl.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TTabControl.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 전체 배경 — 컨테이너(미지정 시 기존 Theme('bg') 폴백 = 회귀 0) }
   var LCtrlBg: TColor;
@@ -794,12 +794,12 @@ begin
     ACanvas.Clear(LCtrlBg);
   end;
 
-  { 주의: 세로 띠는 위쪽 탭 줄을 그대로 그리고 변환으로 돌려 얹는다 — TSCPageControl·자동 숨김 띠와 같은
+  { 주의: 세로 띠는 위쪽 탭 줄을 그대로 그리고 변환으로 돌려 얹는다 — TPageControl·자동 숨김 띠와 같은
     방식이다. 배치·판정도 같은 탭 줄 좌표(BarTabRect·HitBar)라 보이는 곳과 눌리는 곳이 갈리지 않는다. }
   var LRotated := IsVerticalBar;
   if LRotated then
   begin
-    ACanvas.PushTransform(TSCTabStyleRenderer.BarMatrix(FTabPosition, Width));
+    ACanvas.PushTransform(TTabStyleRenderer.BarMatrix(FTabPosition, Width));
   end;
 
   try
@@ -812,7 +812,7 @@ begin
   end;
 end;
 
-procedure TSCTabControl.PaintTabBar(ACanvas: TSCD2DCanvas);
+procedure TTabControl.PaintTabBar(ACanvas: TD2DCanvas);
 var
   LTabRect: TRect;
   LFg: TColor;
@@ -866,7 +866,7 @@ begin
     var LUnmirror := FTabPosition = tpLeft;
     if LUnmirror then
     begin
-      ACanvas.PushTransform(TSCTabStyleRenderer.UnmirrorMatrix(LTabRect.Left, LTabRect.Right));
+      ACanvas.PushTransform(TTabStyleRenderer.UnmirrorMatrix(LTabRect.Left, LTabRect.Right));
     end;
 
     { 글자색 폴백 산정(배경은 아래 공통 렌더러가 그린다) }
@@ -882,9 +882,9 @@ begin
 
     { 주의: 배경 모양은 SCTabStyleRenderer 가 단일 출처다 — SCPageControl 과 같은 스타일 집합을
       쓴다. }
-    var LShape := TSCTabStyleRenderer.DefaultParams(FTabStyle, LShapePos, Sc(1.0));
+    var LShape := TTabStyleRenderer.DefaultParams(FTabStyle, LShapePos, Sc(1.0));
     { 배경색은 hover 진행률만큼 흐른다(모양은 즉시 바뀐다 — 반쯤 그려진 탭은 없다). }
-    TSCTabStyleRenderer.PaintBackground(ACanvas, LTabRect, FTabStyle,
+    TTabStyleRenderer.PaintBackground(ACanvas, LTabRect, FTabStyle,
       LActive, I = FHoverIndex, LShape, HotPartStyle('tab', I, LActive));
 
     var LTabFg: TColor;
@@ -967,13 +967,13 @@ begin
   end;
 end;
 
-function TSCTabControl.WantKeyDlgCode: Word;
+function TTabControl.WantKeyDlgCode: Word;
 begin
   { 좌우 화살표를 대화상자가 포커스 이동에 쓰지 않고 이리로 넘기게 한다. }
   Result := DLGC_WANTARROWS;
 end;
 
-procedure TSCTabControl.DoEnter;
+procedure TTabControl.DoEnter;
 begin
   inherited;
 
@@ -981,14 +981,14 @@ begin
   Invalidate;
 end;
 
-procedure TSCTabControl.DoExit;
+procedure TTabControl.DoExit;
 begin
   inherited;
 
   Invalidate;
 end;
 
-procedure TSCTabControl.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TTabControl.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
 
@@ -1049,7 +1049,7 @@ begin
   TabIndex := LNew;
 end;
 
-procedure TSCTabControl.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TTabControl.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 var
   LIdx: Integer;
   LBar: TPoint;
@@ -1078,7 +1078,7 @@ begin
   inherited;
 end;
 
-procedure TSCTabControl.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TTabControl.MouseMove(AShift: TShiftState; AX, AY: Integer);
 var
   LNew: Integer;
   LBar: TPoint;
@@ -1111,7 +1111,7 @@ begin
   end;
 end;
 
-procedure TSCTabControl.CMMouseLeave(var AMsg: TMessage);
+procedure TTabControl.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1129,12 +1129,12 @@ begin
   end;
 end;
 
-procedure TSCTabControl.ThemeChanged;
+procedure TTabControl.ThemeChanged;
 begin
   Invalidate;
 end;
 
-function TSCTabControl.TabRect(AIndex: Integer): TRect;
+function TTabControl.TabRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
   var LBarRect := BarTabRect(AIndex);
@@ -1143,10 +1143,10 @@ begin
     Exit;
   end;
 
-  Result := TSCTabStyleRenderer.BarRectToClient(FTabPosition, Width, LBarRect);
+  Result := TTabStyleRenderer.BarRectToClient(FTabPosition, Width, LBarRect);
 end;
 
-function TSCTabControl.BarTabRect(AIndex: Integer): TRect;
+function TTabControl.BarTabRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
   if (AIndex < 0) or (AIndex >= FTabs.Count) then
@@ -1176,12 +1176,12 @@ begin
   Result := Rect(LX, BarTop, LX + LW, BarTop + EffectiveTabHeight);
 end;
 
-function TSCTabControl.UIARole: TSCUIARole;
+function TTabControl.UIARole: TSCUIARole;
 begin
   Result := urTab;
 end;
 
-function TSCTabControl.UIAName: string;
+function TTabControl.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -1190,53 +1190,53 @@ begin
   end;
 end;
 
-function TSCTabControl.UIAValue: string;
+function TTabControl.UIAValue: string;
 begin
   // 탭 컨트롤 자체는 단일 Value 를 갖지 않는다(선택된 탭 캡션은 항목 프래그먼트의 Name).
   Result := '';
 end;
 
-function TSCTabControl.UIASelectionKey: NativeInt;
+function TTabControl.UIASelectionKey: NativeInt;
 begin
   Result := FTabIndex;
 end;
 
-function TSCTabControl.UIAPatterns: TSCUIAPatterns;
+function TTabControl.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upSelection];
 end;
 
-function TSCTabControl.UIAEnabled: Boolean;
+function TTabControl.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCTabControl.UIAInvoke;
+procedure TTabControl.UIAInvoke;
 begin
   // 탭 컨트롤 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TSCTabControl.UIAToggleState: TSCUIAToggle;
+function TTabControl.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCTabControl.UIAToggle;
+procedure TTabControl.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCTabControl.UIAReadOnly: Boolean;
+function TTabControl.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCTabControl.UIASetValue(const AValue: string);
+procedure TTabControl.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCTabControl.UIAElements: TSCUIAElements;
+function TTabControl.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
 begin
@@ -1284,7 +1284,7 @@ begin
   end;
 end;
 
-procedure TSCTabControl.UIAElementInvoke(const AId: Integer);
+procedure TTabControl.UIAElementInvoke(const AId: Integer);
 begin
   // 탭 활성화: 선택과 동일(탭은 클릭 즉시 전환).
   if (AId < 0) or (AId >= FTabs.Count) then
@@ -1295,7 +1295,7 @@ begin
   TabIndex := AId;
 end;
 
-procedure TSCTabControl.UIAElementSelect(const AId: Integer);
+procedure TTabControl.UIAElementSelect(const AId: Integer);
 begin
   if (AId < 0) or (AId >= FTabs.Count) then
   begin
@@ -1305,45 +1305,45 @@ begin
   TabIndex := AId;
 end;
 
-procedure TSCTabControl.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TTabControl.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 탭 항목은 확장/축소 개념 없음(no-op).
 end;
 
-function TSCTabControl.UIASelected: Boolean;
+function TTabControl.UIASelected: Boolean;
 begin
   // 탭 컨트롤 루트는 선택 항목형 컨트롤 아님(Selection 컨테이너).
   Result := False;
 end;
 
-procedure TSCTabControl.UIASelectSelf;
+procedure TTabControl.UIASelectSelf;
 begin
   // no-op.
 end;
 
-procedure TSCTabControl.UIAElementToggle(const AId: Integer);
+procedure TTabControl.UIAElementToggle(const AId: Integer);
 begin
   // 탭 항목은 체크 토글 개념 없음(no-op).
 end;
 
-function TSCTabControl.UIARange: TSCUIARange;
+function TTabControl.UIARange: TSCUIARange;
 begin
   // 탭 컨트롤은 RangeValue 패턴 미지원(Selection 패턴 사용) — 기본값(전부 0) 반환.
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCTabControl.UIARangeSetValue(const AValue: Double);
+procedure TTabControl.UIARangeSetValue(const AValue: Double);
 begin
   // no-op.
 end;
 
-function TSCTabControl.UIAExpanded: Boolean;
+function TTabControl.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원(no-op).
   Result := False;
 end;
 
-procedure TSCTabControl.UIAExpandSelf(const AExpand: Boolean);
+procedure TTabControl.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

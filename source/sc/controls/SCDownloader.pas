@@ -20,17 +20,17 @@ resourcestring
 
 type
   /// <summary>다운로드 진행률 콜백. ATotalBytes=-1 이면 길이 미상.</summary>
-  TSCDownloadProgress = reference to procedure(ABytesReceived, ATotalBytes: Int64);
+  TDownloadProgress = reference to procedure(ABytesReceived, ATotalBytes: Int64);
 
   /// <summary>다운로드 결과.</summary>
-  TSCDownloadResult = (
+  TDownloadResult = (
     ddrCompleted,
     ddrCancelled,
     ddrFailed
   );
 
   /// <summary>범용 다운로드 엔진(정적 메서드).</summary>
-  TSCDownloader = class
+  TDownloader = class
   public
     /// <summary>파일 SHA256 hex(소문자). 파일이 없으면 빈 문자열.</summary>
     class function FileSha256(const AFilePath: string): string; static;
@@ -57,7 +57,7 @@ type
     ///   주의: HTTP 상태 코드는 더 이상 <c>AError</c> 에 실리지 않습니다(전송은 SCHttp 가 하고
     ///   성공 여부만 돌려줍니다). 사유 문자열에는 URL 이 들어갑니다.
     /// </remarks>
-    class function Download(const AUrl, ADestPath, AExpectedSha256: string; AOnProgress: TSCDownloadProgress; ACancel: PInteger; out AError: string): TSCDownloadResult; static;
+    class function Download(const AUrl, ADestPath, AExpectedSha256: string; AOnProgress: TDownloadProgress; ACancel: PInteger; out AError: string): TDownloadResult; static;
   end;
 
 implementation
@@ -84,8 +84,8 @@ uses
 // 이어받기 · Range · If-Range · 200 폴백 · 완료 시 rename 은 SCHttp 의
 // DownloadResumable 이 한다 — 이 유닛에서 다시 짜지 않는다.
 
-{$REGION 'TSCDownloader'}
-class function TSCDownloader.FileSha256(const AFilePath: string): string;
+{$REGION 'TDownloader'}
+class function TDownloader.FileSha256(const AFilePath: string): string;
 var
   LStream: TFileStream;
   LHash: THashSHA2;
@@ -111,11 +111,11 @@ begin
   end;
 end;
 
-class function TSCDownloader.Download(const AUrl, ADestPath, AExpectedSha256: string;
-  AOnProgress: TSCDownloadProgress; ACancel: PInteger;
-  out AError: string): TSCDownloadResult;
+class function TDownloader.Download(const AUrl, ADestPath, AExpectedSha256: string;
+  AOnProgress: TDownloadProgress; ACancel: PInteger;
+  out AError: string): TDownloadResult;
 var
-  LProgress: TSCDownloadProgress;   // 클로저가 캡처하므로 var 블록에 둔다
+  LProgress: TDownloadProgress;   // 클로저가 캡처하므로 var 블록에 둔다
 begin
   Result := ddrFailed;
   AError := '';

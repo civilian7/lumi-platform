@@ -1,8 +1,8 @@
 ﻿/// <summary>
 ///   Key-Value 리스트 에디터. 키 열은 읽기 전용이고 값 열만 인라인 편집한다.
 ///   파라미터 입력·설정 표 등에 쓴다.
-///   <see cref="TSCValueListEditor.ShowRowNumbers"/> 로 순번(#) 열을,
-///   <see cref="TSCValueListEditor.ShowClearButton"/> 로 값 지우기 버튼을 켤 수 있다
+///   <see cref="TValueListEditor.ShowRowNumbers"/> 로 순번(#) 열을,
+///   <see cref="TValueListEditor.ShowClearButton"/> 로 값 지우기 버튼을 켤 수 있다
 ///   (둘 다 기본 꺼짐).
 /// </summary>
 unit SCValueListEditor;
@@ -34,7 +34,7 @@ uses
 
 type
   /// <summary>값 열에서 쓸 인플레이스 편집기 종류.</summary>
-  TSCValueEditorKind = (
+  TValueEditorKind = (
     /// 자유 텍스트(기본).
     vekText,
     /// 드롭다운 + 자유 입력.
@@ -59,7 +59,7 @@ type
 function SCBooleanPartner(const AValue: string; out APartner: string): Boolean;
 
 type
-  TSCValueItems = class;
+  TValueItems = class;
 
   /// <summary>
   ///   값 목록의 한 행. 폼 디자이너의 컬렉션 편집기에서 만들고 고칠 수 있습니다.
@@ -68,15 +68,15 @@ type
   ///   주의: <c>record</c> 로 바꾸지 않는다 — 값 타입은 <c>.dfm</c> 에 실리지 않아 디자인타임에
   ///   행을 만들 방법이 없다. <c>TCollectionItem</c> 이라 스트리밍된다.
   /// </remarks>
-  TSCValueItem = class(TCollectionItem)
+  TValueItem = class(TCollectionItem)
   private
-    FEditorKind: TSCValueEditorKind;
+    FEditorKind: TValueEditorKind;
     FKey: string;
     FMaxValue: Integer;
     FMinValue: Integer;
     FPickList: string;
     FValue: string;
-    procedure SetEditorKind(AValue: TSCValueEditorKind);
+    procedure SetEditorKind(AValue: TValueEditorKind);
     procedure SetKey(const AValue: string);
     procedure SetPickList(const AValue: string);
     procedure SetValue(const AValue: string);
@@ -84,7 +84,7 @@ type
     function  GetDisplayName: string; override;
   published
     /// <summary>이 행의 편집기 종류. 기본 <c>vekText</c>.</summary>
-    property EditorKind: TSCValueEditorKind read FEditorKind write SetEditorKind default vekText;
+    property EditorKind: TValueEditorKind read FEditorKind write SetEditorKind default vekText;
     /// <summary>행 이름(왼쪽 칸).</summary>
     property Key: string read FKey write SetKey;
     /// <summary>스핀 상한(<c>vekSpin</c>). <c>MinValue</c> 와 같으면 제한 없음으로 본다.</summary>
@@ -98,10 +98,10 @@ type
   end;
 
   /// <summary>값 목록의 행 컬렉션.</summary>
-  TSCValueItems = class(TSCOwnedCollection)
+  TValueItems = class(TSCOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCValueItem;
-    procedure SetItem(AIndex: Integer; AValue: TSCValueItem);
+    function  GetItem(AIndex: Integer): TValueItem;
+    procedure SetItem(AIndex: Integer; AValue: TValueItem);
   protected
     { 주의: 항목이 부르는 <c>Changed</c> 를 <b>실제 다시 그리기로 잇는다</b>.
       이 재정의가 없어서 항목 값을 코드로 바꿔도 <b>화면은 그대로</b>였다 —
@@ -110,14 +110,14 @@ type
   public
     constructor Create(AOwner: TPersistent);
     /// <summary>빈 행을 추가합니다.</summary>
-    function  Add: TSCValueItem; overload;
+    function  Add: TValueItem; overload;
     /// <summary>이름·값을 지정해 행을 추가합니다.</summary>
-    function  Add(const AKey, AValue: string): TSCValueItem; overload;
+    function  Add(const AKey, AValue: string): TValueItem; overload;
     /// <summary>인덱스로 행에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCValueItem read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TValueItem read GetItem write SetItem; default;
   end;
 
-  TSCValueListEditChangeEvent = procedure(ASender: TObject; AIndex: Integer;
+  TValueListEditChangeEvent = procedure(ASender: TObject; AIndex: Integer;
     const AKey, AValue: string) of object;
 
   /// <summary>
@@ -125,7 +125,7 @@ type
   ///   자리에 씁니다.
   /// </summary>
   /// <remarks>
-  ///   행마다 편집기 종류(<see cref="TSCValueEditorKind"/>)를 따로 줄 수 있고, 지정하지
+  ///   행마다 편집기 종류(<see cref="TValueEditorKind"/>)를 따로 줄 수 있고, 지정하지
   ///   않으면 <c>AutoDetectEditor</c> 가 값 모양을 보고 고릅니다.
   /// </remarks>
   /// <example>
@@ -135,21 +135,21 @@ type
   ///   </code>
   /// </example>
   [ComponentPlatforms(pfidWindows)]
-  TSCValueListEditor = class(TSCCustomControl, ISCAccessible, ISCAccessibleEditable)
+  TValueListEditor = class(TSCCustomControl, ISCAccessible, ISCAccessibleEditable)
   private
     FAutoSelect: Boolean;
     FAutoDetectEditor: Boolean;
     FCheckedText: string;
-    FComboControl: TSCComboBox;
-    FDefaultEditorKind: TSCValueEditorKind;
+    FComboControl: TComboBox;
+    FDefaultEditorKind: TValueEditorKind;
     FEditControl: TSCEdit;
-    FSpinControl: TSCSpinEdit;
+    FSpinControl: TSpinEdit;
     FEditCol: Integer;
     FEditRow: Integer;
     FHoverRow: Integer;
-    FItems: TSCValueItems;
+    FItems: TValueItems;
     FKeyWidth: Integer;
-    FOnValueChanged: TSCValueListEditChangeEvent;
+    FOnValueChanged: TValueListEditChangeEvent;
     FReadOnly: Boolean;
     FRowHeight: Integer;
     FScrollHover: Boolean;   // 스크롤바 띠 위 호버 — 공용 규격의 확장(2단계) 조건
@@ -198,14 +198,14 @@ type
     /// <summary>현재 편집기의 텍스트.</summary>
     function  ActiveEditorText: string;
     /// <summary>행의 편집기 종류(범위 밖이면 기본값).</summary>
-    function  EditorKindOf(ARow: Integer): TSCValueEditorKind;
+    function  EditorKindOf(ARow: Integer): TValueEditorKind;
     /// <summary>값의 생김새로 편집기를 고른다. 고를 수 없으면 vekText.</summary>
-    function  DetectEditorKind(const AValue: string): TSCValueEditorKind;
+    function  DetectEditorKind(const AValue: string): TValueEditorKind;
     procedure SetAutoDetectEditor(AValue: Boolean);
     /// <summary>필요한 편집기를 만들고 공통 이벤트를 연결한다(지연 생성).</summary>
     procedure EnsureEditors;
-    procedure SetDefaultEditorKind(AValue: TSCValueEditorKind);
-    procedure SetItems(AValue: TSCValueItems);
+    procedure SetDefaultEditorKind(AValue: TValueEditorKind);
+    procedure SetItems(AValue: TValueItems);
     procedure UpdateScrollRange;
     function  IsKeyWidthStored: Boolean;
     function  IsRowHeightStored: Boolean;
@@ -217,7 +217,7 @@ type
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
 
     // ISCAccessible — UIA 키-값 데이터그리드(Grid FragmentRoot + 셀 프래그먼트) 노출.
@@ -258,7 +258,7 @@ type
     /// <param name="APickList"><c>;</c> 로 구분한 드롭다운 후보(콤보 계열만).</param>
     /// <param name="AMin">스핀 하한.</param>
     /// <param name="AMax">스핀 상한. <c>AMin</c> 과 같으면 제한 없음.</param>
-    procedure SetItemEditor(AIndex: Integer; AKind: TSCValueEditorKind;
+    procedure SetItemEditor(AIndex: Integer; AKind: TValueEditorKind;
       const APickList: string = ''; AMin: Integer = 0; AMax: Integer = 0);
     /// <summary>모든 행을 지우고 선택·스크롤을 초기화합니다.</summary>
     procedure Clear;
@@ -285,14 +285,14 @@ type
     property ItemCount: Integer read GetVisibleRowCount;
   published
     /// <summary>행 컬렉션. 폼 디자이너에서 이름·값·편집기 종류를 지정할 수 있습니다.</summary>
-    property Items: TSCValueItems read FItems write SetItems stored IsItemsStored;
+    property Items: TValueItems read FItems write SetItems stored IsItemsStored;
     /// <summary>
     ///   셀 편집을 시작하면(마우스 클릭·Enter·↑↓·Tab 이동) 인라인 편집기의 기존 텍스트를
     ///   전체 선택 상태로 둔다(기본 켬). 값을 통째로 바꿔 입력하는 경우가 많은 파라미터 표에서
     ///   바로 타이핑해 덮어쓸 수 있게 하는 것이 기본 동작이다.
     /// </summary>
     /// <remarks>
-    ///   내부 편집기(<see cref="TSCEdit"/>/<see cref="TSCComboBox"/>/<see cref="TSCSpinEdit"/>)
+    ///   내부 편집기(<see cref="TSCEdit"/>/<see cref="TComboBox"/>/<see cref="TSpinEdit"/>)
     ///   가 공통으로 갖는 <c>AutoSelect</c>(포커스 진입 시 SelectAll, <c>SCEdit.pas</c> 선례)에
     ///   그대로 위임한다 — 별도 렌더링·히트테스트를 새로 만들지 않는다.
     /// </remarks>
@@ -335,7 +335,7 @@ type
     /// <summary>
     ///   행마다 따로 지정하지 않았을 때 쓸 편집기 종류. 기본 <c>vekText</c>.
     /// </summary>
-    property DefaultEditorKind: TSCValueEditorKind read FDefaultEditorKind
+    property DefaultEditorKind: TValueEditorKind read FDefaultEditorKind
       write SetDefaultEditorKind default vekText;
     /// <summary>
     ///   행에 편집기를 지정하지 않았을 때 <b>값의 생김새로</b> 고를지 여부. 기본 False.
@@ -366,7 +366,7 @@ type
     /// <summary>
     ///   사용자 편집 후 값 확정 시 호출 (Enter/Tab/포커스 이탈).
     /// </summary>
-    property OnValueChanged: TSCValueListEditChangeEvent
+    property OnValueChanged: TValueListEditChangeEvent
       read FOnValueChanged write FOnValueChanged;
   end;
 
@@ -385,7 +385,7 @@ uses
 { 96DPI 기준 논리 기본값 상수 — 물리 픽셀 전환은 Create/ChangeScale 에서 수행 }
 const
   HEADER_H_BASE = 24;  // 헤더 높이 (96DPI 기준, 논리 픽셀)
-  // 스크롤바 폭은 공용 규격(TSCScrollBarRenderer.BarThickness)을 쓴다 — 자체 상수를 두지 않는다
+  // 스크롤바 폭은 공용 규격(TScrollBarRenderer.BarThickness)을 쓴다 — 자체 상수를 두지 않는다
   ROW_H_BASE    = 26;  // 행 높이 기본값 (96DPI 기준, 논리 픽셀)
   NUM_W_BASE    = 36;  // 순번(#) 열 폭 (96DPI 기준, 논리 픽셀) — ShowRowNumbers 일 때만
   KEY_W_BASE    = 150; // 키 열 너비 기본값 (96DPI 기준, 논리 픽셀)
@@ -453,25 +453,25 @@ begin
   end;
 end;
 
-{ TSCValueListEditor }
+{ TValueListEditor }
 
-{$REGION 'TSCValueListEditor'}
-function TSCValueListEditor.IsItemsStored: Boolean;
+{$REGION 'TValueListEditor'}
+function TValueListEditor.IsItemsStored: Boolean;
 begin
   Result := Items.Count > 0;
 end;
 
-function TSCValueListEditor.IsRowHeightStored: Boolean;
+function TValueListEditor.IsRowHeightStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FRowHeight = MulDiv(ROW_H_BASE, CurrentPPI, 96));
 end;
 
-function TSCValueListEditor.IsKeyWidthStored: Boolean;
+function TValueListEditor.IsKeyWidthStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FKeyWidth = MulDiv(KEY_W_BASE, CurrentPPI, 96));
 end;
 
-procedure TSCValueListEditor.SetSelectedRow(AValue: Integer);
+procedure TValueListEditor.SetSelectedRow(AValue: Integer);
 begin
   if FSelectedRow <> AValue then
   begin
@@ -487,7 +487,7 @@ begin
   end;
 end;
 
-procedure TSCValueListEditor.DoSelectionChanged;
+procedure TValueListEditor.DoSelectionChanged;
 begin
   { 주의: 선택이 바뀐 것을 보조기술에 알린다 — 올리지 않으면 이전 항목을 계속 읽는다. }
   NotifyUIAEvent(UIA_SelectionItem_ElementSelectedEventId);
@@ -498,7 +498,7 @@ begin
   end;
 end;
 
-function TSCValueListEditor.RowRect(ARow: Integer): TRect;
+function TValueListEditor.RowRect(ARow: Integer): TRect;
 begin
   Result := TRect.Empty;
   if (ARow < 0) or (ARow >= FItems.Count) or (FRowHeight <= 0) then
@@ -514,7 +514,7 @@ begin
   Result := Rect(0, LTop, ClientWidth, LTop + FRowHeight);
 end;
 
-function TSCValueListEditor.ValueRect(ARow: Integer): TRect;
+function TValueListEditor.ValueRect(ARow: Integer): TRect;
 begin
   Result := RowRect(ARow);
   if Result.IsEmpty then
@@ -525,7 +525,7 @@ begin
   Result.Left := NumWidth + FKeyWidth + 1;
 end;
 
-procedure TSCValueListEditor.SetKeyWidth(AValue: Integer);
+procedure TValueListEditor.SetKeyWidth(AValue: Integer);
 begin
   if FKeyWidth <> AValue then
   begin
@@ -534,7 +534,7 @@ begin
   end;
 end;
 
-procedure TSCValueListEditor.SetRowHeight(AValue: Integer);
+procedure TValueListEditor.SetRowHeight(AValue: Integer);
 begin
   if FRowHeight <> AValue then
   begin
@@ -543,12 +543,12 @@ begin
   end;
 end;
 
-function TSCValueListEditor.IsCheckedTextStored: Boolean;
+function TValueListEditor.IsCheckedTextStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FCheckedText = 'Yes');
 end;
 
-procedure TSCValueListEditor.SetCheckedText(const AValue: string);
+procedure TValueListEditor.SetCheckedText(const AValue: string);
 begin
   if FCheckedText <> AValue then
   begin
@@ -557,12 +557,12 @@ begin
   end;
 end;
 
-constructor TSCValueListEditor.Create(AOwner: TComponent);
+constructor TValueListEditor.Create(AOwner: TComponent);
 begin
   inherited;
   { 내부 FEditControl 이 TAB 순회에 포함되도록(WS_EX_CONTROLPARENT) }
   ControlStyle := ControlStyle + [csAcceptsControls];
-  FItems := TSCValueItems.Create(Self);
+  FItems := TValueItems.Create(Self);
 
   { 레이아웃 필드: 96DPI 기준 논리값을 현재 PPI 로 초기화 → 물리 픽셀로 보관.
     Paint/RowAtY/ShowEditor 는 이 값을 직접 사용 (re-MulDiv 없음). }
@@ -600,14 +600,14 @@ begin
   EnsureEditors;
 end;
 
-procedure TSCValueListEditor.EnsureEditors;
+procedure TValueListEditor.EnsureEditors;
 begin
   { 콤보·스핀은 쓸 때만 만든다 — 대부분의 행은 텍스트 편집기라 항상 만들면 낭비다.
     주의: Parent 를 가장 먼저 지정한다. 그러지 않으면 SetFocus/SetBounds 에서
     "Control has no parent window" 가 난다(CLAUDE.md GUI 규칙). }
   if not Assigned(FComboControl) then
   begin
-    FComboControl := TSCComboBox.Create(Self);
+    FComboControl := TComboBox.Create(Self);
     FComboControl.Parent := Self;
     FComboControl.Visible := False;
     FComboControl.Standalone := False;
@@ -619,7 +619,7 @@ begin
 
   if not Assigned(FSpinControl) then
   begin
-    FSpinControl := TSCSpinEdit.Create(Self);
+    FSpinControl := TSpinEdit.Create(Self);
     FSpinControl.Parent := Self;
     FSpinControl.Visible := False;
     FSpinControl.Standalone := False;
@@ -629,13 +629,13 @@ begin
   end;
 end;
 
-destructor TSCValueListEditor.Destroy;
+destructor TValueListEditor.Destroy;
 begin
   FItems.Free;
   inherited;
 end;
 
-procedure TSCValueListEditor.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TValueListEditor.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   { 물리 픽셀로 보관하는 레이아웃 필드를 새 배율에 맞게 재계산 }
   FKeyWidth  := MulDiv(FKeyWidth, M, D);
@@ -643,7 +643,7 @@ begin
   inherited;
 end;
 
-procedure TSCValueListEditor.CreateWnd;
+procedure TValueListEditor.CreateWnd;
 begin
   inherited;
   if FEditControl.Parent = nil then
@@ -656,9 +656,9 @@ begin
   FEditControl.SyncBaseFontSize;
 end;
 
-{$REGION 'TSCValueItem'}
+{$REGION 'TValueItem'}
 
-function TSCValueItem.GetDisplayName: string;
+function TValueItem.GetDisplayName: string;
 begin
   if FKey <> '' then
   begin
@@ -670,7 +670,7 @@ begin
   end;
 end;
 
-procedure TSCValueItem.SetEditorKind(AValue: TSCValueEditorKind);
+procedure TValueItem.SetEditorKind(AValue: TValueEditorKind);
 begin
   if FEditorKind <> AValue then
   begin
@@ -679,7 +679,7 @@ begin
   end;
 end;
 
-procedure TSCValueItem.SetKey(const AValue: string);
+procedure TValueItem.SetKey(const AValue: string);
 begin
   if FKey <> AValue then
   begin
@@ -688,7 +688,7 @@ begin
   end;
 end;
 
-procedure TSCValueItem.SetPickList(const AValue: string);
+procedure TValueItem.SetPickList(const AValue: string);
 begin
   if FPickList <> AValue then
   begin
@@ -697,7 +697,7 @@ begin
   end;
 end;
 
-procedure TSCValueItem.SetValue(const AValue: string);
+procedure TValueItem.SetValue(const AValue: string);
 begin
   if FValue <> AValue then
   begin
@@ -708,26 +708,26 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCValueItems'}
+{$REGION 'TValueItems'}
 
-constructor TSCValueItems.Create(AOwner: TPersistent);
+constructor TValueItems.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCValueItem);
+  inherited Create(AOwner, TValueItem);
 end;
 
-function TSCValueItems.Add: TSCValueItem;
+function TValueItems.Add: TValueItem;
 begin
-  Result := TSCValueItem(inherited Add);
+  Result := TValueItem(inherited Add);
 end;
 
-function TSCValueItems.Add(const AKey, AValue: string): TSCValueItem;
+function TValueItems.Add(const AKey, AValue: string): TValueItem;
 begin
   Result := Add;
   Result.Key := AKey;
   Result.Value := AValue;
 end;
 
-procedure TSCValueItems.Update(AItem: TCollectionItem);
+procedure TValueItems.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
@@ -738,25 +738,25 @@ begin
   end;
 end;
 
-function TSCValueItems.GetItem(AIndex: Integer): TSCValueItem;
+function TValueItems.GetItem(AIndex: Integer): TValueItem;
 begin
-  Result := TSCValueItem(inherited Items[AIndex]);
+  Result := TValueItem(inherited Items[AIndex]);
 end;
 
-procedure TSCValueItems.SetItem(AIndex: Integer; AValue: TSCValueItem);
+procedure TValueItems.SetItem(AIndex: Integer; AValue: TValueItem);
 begin
   inherited SetItem(AIndex, AValue);
 end;
 
 {$ENDREGION}
 
-procedure TSCValueListEditor.AddItem(const AKey, AValue: string);
+procedure TValueListEditor.AddItem(const AKey, AValue: string);
 begin
   FItems.Add(AKey, AValue);
   Invalidate;
 end;
 
-procedure TSCValueListEditor.Clear;
+procedure TValueListEditor.Clear;
 begin
   HideEditor;
   FItems.Clear;
@@ -765,7 +765,7 @@ begin
   Invalidate;
 end;
 
-function TSCValueListEditor.GetValue(AIndex: Integer): string;
+function TValueListEditor.GetValue(AIndex: Integer): string;
 begin
   if (AIndex >= 0) and (AIndex < FItems.Count) then
     Result := FItems[AIndex].Value
@@ -773,7 +773,7 @@ begin
     Result := '';
 end;
 
-procedure TSCValueListEditor.SetValue(AIndex: Integer; const AValue: string);
+procedure TValueListEditor.SetValue(AIndex: Integer; const AValue: string);
 begin
   if (AIndex >= 0) and (AIndex < FItems.Count) then
   begin
@@ -782,12 +782,12 @@ begin
   end;
 end;
 
-function TSCValueListEditor.GetVisibleRowCount: Integer;
+function TValueListEditor.GetVisibleRowCount: Integer;
 begin
   Result := FItems.Count;
 end;
 
-function TSCValueListEditor.NumWidth: Integer;
+function TValueListEditor.NumWidth: Integer;
 begin
   if FShowRowNumbers then
   begin
@@ -799,7 +799,7 @@ begin
   end;
 end;
 
-procedure TSCValueListEditor.SetAutoSelect(AValue: Boolean);
+procedure TValueListEditor.SetAutoSelect(AValue: Boolean);
 begin
   if FAutoSelect = AValue then
   begin
@@ -821,7 +821,7 @@ begin
   end;
 end;
 
-procedure TSCValueListEditor.SetShowClearButton(AValue: Boolean);
+procedure TValueListEditor.SetShowClearButton(AValue: Boolean);
 begin
   if FShowClearButton = AValue then
   begin
@@ -834,7 +834,7 @@ begin
   FEditControl.ShowClearButton := AValue;
 end;
 
-procedure TSCValueListEditor.SetShowRowNumbers(AValue: Boolean);
+procedure TValueListEditor.SetShowRowNumbers(AValue: Boolean);
 begin
   if FShowRowNumbers = AValue then
   begin
@@ -847,7 +847,7 @@ begin
   Invalidate;
 end;
 
-function TSCValueListEditor.RowAtY(AY: Integer): Integer;
+function TValueListEditor.RowAtY(AY: Integer): Integer;
 var
   LHeaderH: Integer;
 begin
@@ -863,7 +863,7 @@ begin
     Result := -1;
 end;
 
-procedure TSCValueListEditor.ShowEditor(ARow, ACol: Integer);
+procedure TValueListEditor.ShowEditor(ARow, ACol: Integer);
 var
   LY: Integer;
   LX: Integer;
@@ -892,7 +892,7 @@ begin
   FEditCol := ACol;
 
   LHeaderH := MulDiv(HEADER_H_BASE, CurrentPPI, 96);
-  LScrollW := TSCScrollBarRenderer.BarThickness(CurrentPPI);
+  LScrollW := TScrollBarRenderer.BarThickness(CurrentPPI);
 
   LY := LHeaderH + ARow * FRowHeight - FScrollPos;
   { 순번 열이 켜져 있으면 키 열이 그만큼 오른쪽으로 밀리므로 값 열 원점도 같이 밀린다. }
@@ -1023,7 +1023,7 @@ begin
   LCtl.SetFocus;
 end;
 
-function TSCValueListEditor.ActiveEditor: TWinControl;
+function TValueListEditor.ActiveEditor: TWinControl;
 begin
   Result := nil;
 
@@ -1043,7 +1043,7 @@ begin
   end;
 end;
 
-function TSCValueListEditor.ActiveEditorText: string;
+function TValueListEditor.ActiveEditorText: string;
 begin
   Result := '';
 
@@ -1064,7 +1064,7 @@ begin
   end;
 end;
 
-function TSCValueListEditor.EditorKindOf(ARow: Integer): TSCValueEditorKind;
+function TValueListEditor.EditorKindOf(ARow: Integer): TValueEditorKind;
 begin
   if (ARow < 0) or (ARow >= FItems.Count) then
   begin
@@ -1096,7 +1096,7 @@ begin
   Result := FDefaultEditorKind;
 end;
 
-function TSCValueListEditor.DetectEditorKind(const AValue: string): TSCValueEditorKind;
+function TValueListEditor.DetectEditorKind(const AValue: string): TValueEditorKind;
 begin
   Result := vekText;
 
@@ -1124,7 +1124,7 @@ begin
   end;
 end;
 
-procedure TSCValueListEditor.SetAutoDetectEditor(AValue: Boolean);
+procedure TValueListEditor.SetAutoDetectEditor(AValue: Boolean);
 begin
   if FAutoDetectEditor <> AValue then
   begin
@@ -1136,13 +1136,13 @@ begin
   end;
 end;
 
-procedure TSCValueListEditor.SetItems(AValue: TSCValueItems);
+procedure TValueListEditor.SetItems(AValue: TValueItems);
 begin
   FItems.Assign(AValue);
   Invalidate;
 end;
 
-procedure TSCValueListEditor.SetDefaultEditorKind(AValue: TSCValueEditorKind);
+procedure TValueListEditor.SetDefaultEditorKind(AValue: TValueEditorKind);
 begin
   if FDefaultEditorKind <> AValue then
   begin
@@ -1151,7 +1151,7 @@ begin
   end;
 end;
 
-procedure TSCValueListEditor.SetItemEditor(AIndex: Integer; AKind: TSCValueEditorKind;
+procedure TValueListEditor.SetItemEditor(AIndex: Integer; AKind: TValueEditorKind;
   const APickList: string; AMin, AMax: Integer);
 begin
   if (AIndex < 0) or (AIndex >= FItems.Count) then
@@ -1168,10 +1168,10 @@ begin
   Invalidate;
 end;
 
-function TSCValueListEditor.CommitValue(ARow: Integer; const AText: string;
+function TValueListEditor.CommitValue(ARow: Integer; const AText: string;
   AFireEvent: Boolean): Boolean;
 var
-  LItem: TSCValueItem;
+  LItem: TValueItem;
 begin
   Result := False;
   if (ARow < 0) or (ARow >= FItems.Count) then
@@ -1190,7 +1190,7 @@ begin
   end;
 end;
 
-procedure TSCValueListEditor.UIAElementSetValue(const AId: Integer; const AValue: string);
+procedure TValueListEditor.UIAElementSetValue(const AId: Integer; const AValue: string);
 begin
   if FReadOnly then
   begin
@@ -1213,7 +1213,7 @@ begin
   CommitValue(AId div 2, AValue, True);
 end;
 
-procedure TSCValueListEditor.HideEditor;
+procedure TValueListEditor.HideEditor;
 var
   LCommitRow: Integer;
   LChanged: Boolean;
@@ -1253,12 +1253,12 @@ begin
       FItems[LCommitRow].Key, FItems[LCommitRow].Value);
 end;
 
-procedure TSCValueListEditor.DoEditExit(Sender: TObject);
+procedure TValueListEditor.DoEditExit(Sender: TObject);
 begin
   HideEditor;
 end;
 
-procedure TSCValueListEditor.DoEditKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+procedure TValueListEditor.DoEditKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
   if Key = VK_RETURN then
   begin
@@ -1299,7 +1299,7 @@ begin
   end;
 end;
 
-procedure TSCValueListEditor.MouseDown(AButton: TMouseButton; AShift: TShiftState;
+procedure TValueListEditor.MouseDown(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 var
   LRow: Integer;
@@ -1318,7 +1318,7 @@ begin
   end;
 end;
 
-procedure TSCValueListEditor.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TValueListEditor.MouseMove(AShift: TShiftState; AX, AY: Integer);
 var
   LRow: Integer;
 begin
@@ -1333,10 +1333,10 @@ begin
 
   { 스크롤바 띠 호버 — 공용 규격의 2단계(트랙+화살표) 전환 조건.
     주의: 확장된 동안은 넓어진 띠로 잰다 — 얇은 띠로 재면 넓어진 쪽으로 옮기는 순간 접힌다. }
-  var LBarW := TSCScrollBarRenderer.BarThickness(CurrentPPI);
+  var LBarW := TScrollBarRenderer.BarThickness(CurrentPPI);
   if FScrollHover then
   begin
-    LBarW := TSCScrollBarRenderer.ExpandedThickness(CurrentPPI);
+    LBarW := TScrollBarRenderer.ExpandedThickness(CurrentPPI);
   end;
 
   var LOnBar := AX >= ClientWidth - LBarW;
@@ -1347,7 +1347,7 @@ begin
   end;
 end;
 
-procedure TSCValueListEditor.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TValueListEditor.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited;
   case Key of
@@ -1371,10 +1371,10 @@ begin
   end;
 end;
 
-function TSCValueListEditor.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer;
+function TValueListEditor.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer;
   MousePos: TPoint): Boolean;
 begin
-  { 표준 부호 규약(TSCScrollController.MouseWheel 과 동일):
+  { 표준 부호 규약(TScrollController.MouseWheel 과 동일):
     WheelDelta > 0 → 위로 스크롤 → FScrollPos 감소.
     WheelDelta < 0 → 아래로 스크롤 → FScrollPos 증가.
     한 노치(120단위)당 행 높이(FRowHeight)만큼 이동. }
@@ -1386,7 +1386,7 @@ begin
   Result := True;
 end;
 
-procedure TSCValueListEditor.UpdateScrollRange;
+procedure TValueListEditor.UpdateScrollRange;
 var
   LMax: Integer;
   LHeaderH: Integer;
@@ -1401,7 +1401,7 @@ begin
     FScrollPos := LMax;
 end;
 
-procedure TSCValueListEditor.Resize;
+procedure TValueListEditor.Resize;
 begin
   inherited;
   UpdateScrollRange;
@@ -1409,11 +1409,11 @@ begin
     ShowEditor(FEditRow, FEditCol);
 end;
 
-procedure TSCValueListEditor.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TValueListEditor.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   I: Integer;
   LY: Integer;
-  LItem: TSCValueItem;
+  LItem: TValueItem;
   LHeaderH: Integer;
   LScrollW: Integer;
 begin
@@ -1428,7 +1428,7 @@ begin
   LScrollW := 0;
   if FItems.Count * FRowHeight > ClientHeight - LHeaderH then
   begin
-    LScrollW := TSCScrollBarRenderer.BarThickness(CurrentPPI);
+    LScrollW := TScrollBarRenderer.BarThickness(CurrentPPI);
   end;
 
   { 콘텐츠 배경 box — 미지정 시 기존 Theme('bg') = 회귀 0. 부분(part) 스타일은 행 루프
@@ -1565,7 +1565,7 @@ begin
   var LViewH := ClientHeight - LHeaderH;
   if LTotalH > LViewH then
   begin
-    var LState := Default(TSCScrollBarState);
+    var LState := Default(TScrollBarState);
     LState.Orientation := sboVertical;
     LState.Bounds      := Rect(ClientWidth - LScrollW, LHeaderH, ClientWidth, ClientHeight);
     LState.ContentSize := LTotalH;
@@ -1578,20 +1578,20 @@ begin
     LState.HotArrow    := sbpNone;
     LState.ShowArrows  := True;
 
-    TSCScrollBarRenderer.Paint(D2D, LState);
+    TScrollBarRenderer.Paint(D2D, LState);
   end;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCValueListEditor UIA'}
-function TSCValueListEditor.UIARole: TSCUIARole;
+{$REGION 'TValueListEditor UIA'}
+function TValueListEditor.UIARole: TSCUIARole;
 begin
   // 키-값 2열 그리드로 노출.
   Result := urDataGrid;
 end;
 
-function TSCValueListEditor.UIAName: string;
+function TValueListEditor.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -1600,49 +1600,49 @@ begin
   end;
 end;
 
-function TSCValueListEditor.UIAValue: string;
+function TValueListEditor.UIAValue: string;
 begin
   // 그리드 자체는 단일 Value 를 갖지 않는다.
   Result := '';
 end;
 
-function TSCValueListEditor.UIAPatterns: TSCUIAPatterns;
+function TValueListEditor.UIAPatterns: TSCUIAPatterns;
 begin
   // 행 선택(UIAElementSelect+Selected 필드)이 이미 구현되어 있으므로 upSelection 도 광고.
   Result := [upGrid, upSelection];
 end;
 
-function TSCValueListEditor.UIAEnabled: Boolean;
+function TValueListEditor.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCValueListEditor.UIAInvoke;
+procedure TValueListEditor.UIAInvoke;
 begin
   // 그리드 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TSCValueListEditor.UIAToggleState: TSCUIAToggle;
+function TValueListEditor.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCValueListEditor.UIAToggle;
+procedure TValueListEditor.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCValueListEditor.UIAReadOnly: Boolean;
+function TValueListEditor.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCValueListEditor.UIASetValue(const AValue: string);
+procedure TValueListEditor.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCValueListEditor.UIAElements: TSCUIAElements;
+function TValueListEditor.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
   LHeaderH: Integer;
@@ -1657,7 +1657,7 @@ begin
   end;
 
   LHeaderH := MulDiv(HEADER_H_BASE, CurrentPPI, 96);
-  LScrollW := TSCScrollBarRenderer.BarThickness(CurrentPPI);
+  LScrollW := TScrollBarRenderer.BarThickness(CurrentPPI);
 
   LList := TList<TSCUIAElement>.Create;
   try
@@ -1716,12 +1716,12 @@ begin
   end;
 end;
 
-procedure TSCValueListEditor.UIAElementInvoke(const AId: Integer);
+procedure TValueListEditor.UIAElementInvoke(const AId: Integer);
 begin
   // 셀 자체 Invoke 대상 아님(no-op) — 선택은 UIAElementSelect.
 end;
 
-procedure TSCValueListEditor.UIAElementSelect(const AId: Integer);
+procedure TValueListEditor.UIAElementSelect(const AId: Integer);
 begin
   // 셀 Id → 행 인덱스(Id div 2). 해당 행을 선택한다.
   var LRow := AId div 2;
@@ -1734,45 +1734,45 @@ begin
   Invalidate;
 end;
 
-procedure TSCValueListEditor.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TValueListEditor.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 셀은 확장/축소 개념 없음(no-op).
 end;
 
-function TSCValueListEditor.UIASelected: Boolean;
+function TValueListEditor.UIASelected: Boolean;
 begin
   // 그리드 루트는 선택 항목형 컨트롤 아님.
   Result := False;
 end;
 
-procedure TSCValueListEditor.UIASelectSelf;
+procedure TValueListEditor.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCValueListEditor.UIAElementToggle(const AId: Integer);
+procedure TValueListEditor.UIAElementToggle(const AId: Integer);
 begin
   // 셀은 체크 토글 개념 없음(no-op).
 end;
 
-function TSCValueListEditor.UIARange: TSCUIARange;
+function TValueListEditor.UIARange: TSCUIARange;
 begin
   // RangeValue 패턴 미지원 — 기본값 반환.
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCValueListEditor.UIARangeSetValue(const AValue: Double);
+procedure TValueListEditor.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCValueListEditor.UIAExpanded: Boolean;
+function TValueListEditor.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원.
   Result := False;
 end;
 
-procedure TSCValueListEditor.UIAExpandSelf(const AExpand: Boolean);
+procedure TValueListEditor.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

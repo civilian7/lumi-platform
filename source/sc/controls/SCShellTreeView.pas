@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   TSCShellTreeView — TSCCustomTreeView 확장. 셸 폴더를 D2D 트리로 표시.
+///   TShellTreeView — TCustomTreeView 확장. 셸 폴더를 D2D 트리로 표시.
 ///   시스템 아이콘 표시, 폴더 지연 확장, 선택 변경 시 OnChange 발생.
 /// </summary>
 unit SCShellTreeView;
@@ -22,15 +22,15 @@ uses
 {$ENDREGION}
 
 type
-  TSCShellTreeView = class;
+  TShellTreeView = class;
 
   /// <summary>
   ///   바탕화면 루트 특수 노드(Linux/휴대기기/네트워크) 표시 여부 그룹 프로퍼티.
   ///   값은 소유 트리의 필드/세터에 위임한다.
   /// </summary>
-  TSCShellVisibility = class(TSCProperty)
+  TShellVisibility = class(TSCProperty)
   private
-    FTree: TSCShellTreeView;
+    FTree: TShellTreeView;
 
     function  GetShowLinux: Boolean;
     function  GetShowMobileDevices: Boolean;
@@ -39,7 +39,7 @@ type
     procedure SetShowMobileDevices(const AValue: Boolean);
     procedure SetShowNetwork(const AValue: Boolean);
   public
-    constructor Create(ATree: TSCShellTreeView); reintroduce;
+    constructor Create(ATree: TShellTreeView); reintroduce;
   published
     /// <summary>바탕화면 루트에서 Linux(WSL) 노드를 표시할지 여부. 기본 False.</summary>
     property ShowLinux: Boolean read GetShowLinux write SetShowLinux default False;
@@ -50,23 +50,23 @@ type
   end;
 
   /// <summary>
-  ///   셸 폴더 D2D 트리. TSCCustomTreeView 를 확장해 시스템 아이콘 표시와
+  ///   셸 폴더 D2D 트리. TCustomTreeView 를 확장해 시스템 아이콘 표시와
   ///   폴더 지연 확장을 제공한다. 선택 변경 시 OnChange 이벤트를 발생시키며,
-  ///   ShellList(TSCShellListView)가 연결돼 있으면 해당 리스트의 RootFolder 를
+  ///   ShellList(TShellListView)가 연결돼 있으면 해당 리스트의 RootFolder 를
   ///   선택된 경로로 자동 갱신한다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCShellTreeView = class(TSCCustomTreeView)
+  TShellTreeView = class(TCustomTreeView)
   private
     FAllowShellMenu: Boolean;
-    FIconCache: TSCShellIconCache;
+    FIconCache: TShellIconCache;
     FLastDeviceGen: Cardinal;
     FRootFolder: string;
-    FShellList: TSCShellListView;
+    FShellList: TShellListView;
     FShowLinux: Boolean;
     FShowMobileDevices: Boolean;
     FShowNetwork: Boolean;
-    FVisibility: TSCShellVisibility;
+    FVisibility: TShellVisibility;
     FAsyncLoad: Boolean;
     { 이 컨트롤이 아직 살아 있는가 — 워커의 결과가 돌아올 때 읽는다. }
     FAlive: ISCAliveToken;
@@ -80,19 +80,19 @@ type
     FOnChange: TNotifyEvent;
     FOnLoaded: TNotifyEvent;
 
-    function  AcceptDesktopNode(ANode: TSCShellNode): Boolean;
-    procedure FillRootNodes(AKids: TObjectList<TSCShellNode>);
+    function  AcceptDesktopNode(ANode: TShellNode): Boolean;
+    procedure FillRootNodes(AKids: TObjectList<TShellNode>);
     function  GetSelectedPath: string;
     procedure SetRootFolder(const AValue: string);
-    procedure SetShellList(AValue: TSCShellListView);
+    procedure SetShellList(AValue: TShellListView);
     procedure SetShowLinux(AValue: Boolean);
     procedure SetShowMobileDevices(AValue: Boolean);
     procedure SetShowNetwork(AValue: Boolean);
   protected
-    function  GetNodeHasChildren(ANode: TSCTreeNode): Boolean; override;
-    function  NodeIconBitmap(ANode: TSCTreeNode): ID2D1Bitmap; override;
-    procedure DoNodeClick(ANode: TSCTreeNode); override;
-    procedure DoNodeExpand(ANode: TSCTreeNode); override;
+    function  GetNodeHasChildren(ANode: TTreeNode): Boolean; override;
+    function  NodeIconBitmap(ANode: TTreeNode): ID2D1Bitmap; override;
+    procedure DoNodeClick(ANode: TTreeNode); override;
+    procedure DoNodeExpand(ANode: TTreeNode); override;
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
     /// <summary>
     ///   오른쪽 클릭 처리. <c>AllowShellMenu</c> 가 켜져 있고 선택 노드가 실제 경로이면
@@ -118,7 +118,7 @@ type
     /// <summary>현재 선택된 셸 노드의 파일 시스템 경로(읽기 전용). 선택 없으면 빈 문자열.</summary>
     property SelectedPath: string read GetSelectedPath;
     /// <summary>
-    ///   선택된 노드의 파일 시스템 경로 목록. <see cref="TSCCustomTreeView.MultiSelect"/> 가
+    ///   선택된 노드의 파일 시스템 경로 목록. <see cref="TCustomTreeView.MultiSelect"/> 가
     ///   False 면 원소가 최대 하나다(= <see cref="SelectedPath"/>).
     /// </summary>
     function  SelectedPaths: TArray<string>;
@@ -127,7 +127,7 @@ type
     /// <returns>찾아서 골랐으면 True. 트리에 없는 경로(네트워크·숨김 등)면 False.</returns>
     /// <remarks>
     ///   주의: <b><see cref="SelectedPath"/> 는 읽기 전용이다</b> — 「이 폴더를 골라 둔 채로 열어라」를
-    ///   할 방법이 없었다. 폴더 고르개(<c>TSCShellTreeComboBox</c>)는 열릴 때마다 <b>지금 폴더가
+    ///   할 방법이 없었다. 폴더 고르개(<c>TShellTreeComboBox</c>)는 열릴 때마다 <b>지금 폴더가
     ///   선택된 상태</b>여야 하므로 그 자리를 이 메서드가 채운다.
     ///   <para>주의: <b>펼치면서 읽는다</b> — 셸 트리는 펼칠 때 비로소 자식을 만드니, 위에서부터 한
     ///   겹씩 채우며 내려가야 다음 조각을 찾을 수 있다.</para>
@@ -164,7 +164,7 @@ type
     property Images;
     /// <summary>키보드로 노드를 옮기므로 기본으로 탭 정지점이다.</summary>
     property TabStop default True;
-    { 주의: 조상(TSCCustomTreeView)이 protected 로 선언한 것을 여기서 published 로 끌어올린다 —
+    { 주의: 조상(TCustomTreeView)이 protected 로 선언한 것을 여기서 published 로 끌어올린다 —
       protected 는 RTTI 가 없어 디자이너에서 만질 수 없고 .dfm 에 적으면 폼 로드가 실패한다. }
     property MultiSelect;
     /// <summary>트리에 표시할 루트 폴더 경로. 빈 문자열이면 바탕화면 루트(내 PC·네트워크 등).</summary>
@@ -176,13 +176,13 @@ type
     ///   전에 골라져 버린다.</remarks>
     property ToggleOnNodeClick;
     /// <summary>바탕화면 루트 특수 노드 표시 여부 그룹(ShowLinux/ShowMobileDevices/ShowNetwork).</summary>
-    property Visibility: TSCShellVisibility read FVisibility;
+    property Visibility: TShellVisibility read FVisibility;
     /// <summary>
-    ///   연결된 셸 리스트 컨트롤(TSCShellListView). 폴더 노드를 클릭하면
+    ///   연결된 셸 리스트 컨트롤(TShellListView). 폴더 노드를 클릭하면
     ///   해당 컨트롤의 RootFolder 를 선택된 경로로 갱신한다.
     ///   ShellList 해제 시 FreeNotification 으로 자동 nil 처리된다.
     /// </summary>
-    property ShellList: TSCShellListView read FShellList write SetShellList;
+    property ShellList: TShellListView read FShellList write SetShellList;
     /// <summary>선택된 노드가 변경될 때 발생합니다.</summary>
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
     property OnCheckClick;
@@ -198,58 +198,58 @@ uses
   SCDirect2D;
 {$ENDREGION}
 
-{$REGION 'TSCShellVisibility'}
-constructor TSCShellVisibility.Create(ATree: TSCShellTreeView);
+{$REGION 'TShellVisibility'}
+constructor TShellVisibility.Create(ATree: TShellTreeView);
 begin
   inherited Create(ATree);
   FTree := ATree;
 end;
 
-function TSCShellVisibility.GetShowLinux: Boolean;
+function TShellVisibility.GetShowLinux: Boolean;
 begin
   Result := FTree.FShowLinux;
 end;
 
-function TSCShellVisibility.GetShowMobileDevices: Boolean;
+function TShellVisibility.GetShowMobileDevices: Boolean;
 begin
   Result := FTree.FShowMobileDevices;
 end;
 
-function TSCShellVisibility.GetShowNetwork: Boolean;
+function TShellVisibility.GetShowNetwork: Boolean;
 begin
   Result := FTree.FShowNetwork;
 end;
 
-procedure TSCShellVisibility.SetShowLinux(const AValue: Boolean);
+procedure TShellVisibility.SetShowLinux(const AValue: Boolean);
 begin
   FTree.SetShowLinux(AValue);
 end;
 
-procedure TSCShellVisibility.SetShowMobileDevices(const AValue: Boolean);
+procedure TShellVisibility.SetShowMobileDevices(const AValue: Boolean);
 begin
   FTree.SetShowMobileDevices(AValue);
 end;
 
-procedure TSCShellVisibility.SetShowNetwork(const AValue: Boolean);
+procedure TShellVisibility.SetShowNetwork(const AValue: Boolean);
 begin
   FTree.SetShowNetwork(AValue);
 end;
 {$ENDREGION}
 
-{$REGION 'TSCShellTreeView'}
-constructor TSCShellTreeView.Create(AOwner: TComponent);
+{$REGION 'TShellTreeView'}
+constructor TShellTreeView.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FAsyncLoad := True;
   FAlive := TSCAsync.NewAliveToken;
-  FIconCache := TSCShellIconCache.Create;
+  FIconCache := TShellIconCache.Create;
   ShowHeader := False;
 
   // 평면 프로퍼티를 OI 에서 그룹핑하는 위임 서브객체. 값은 F필드/사설 세터에 위임한다.
-  FVisibility := TSCShellVisibility.Create(Self);
+  FVisibility := TShellVisibility.Create(Self);
 end;
 
-destructor TSCShellTreeView.Destroy;
+destructor TShellTreeView.Destroy;
 begin
   { 주의: 표식을 먼저 내린다 — 아직 돌고 있는 워커의 결과가 이 뒤에 도착해도 아무것도 만지지
     않는다. 토큰은 참조 카운트로 살아 있으므로 그 콜백이 안전하게 읽고 물러난다. }
@@ -267,7 +267,7 @@ begin
   inherited Destroy;
 end;
 
-procedure TSCShellTreeView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TShellTreeView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -287,7 +287,7 @@ begin
   SCShowShellContextMenu(Handle, LPath, LPt.X, LPt.Y);
 end;
 
-function TSCShellTreeView.CheckedPaths: TArray<string>;
+function TShellTreeView.CheckedPaths: TArray<string>;
 begin
   var LNodes := CheckedNodes;
   SetLength(Result, Length(LNodes));
@@ -295,9 +295,9 @@ begin
   var LCount := 0;
   for var LNode in LNodes do
   begin
-    if LNode.Data is TSCShellNode then
+    if LNode.Data is TShellNode then
     begin
-      Result[LCount] := TSCShellNode(LNode.Data).PathName;
+      Result[LCount] := TShellNode(LNode.Data).PathName;
       Inc(LCount);
     end;
   end;
@@ -306,7 +306,7 @@ begin
   SetLength(Result, LCount);
 end;
 
-function TSCShellTreeView.SelectedPaths: TArray<string>;
+function TShellTreeView.SelectedPaths: TArray<string>;
 begin
   var LNodes := SelectedNodes;
   SetLength(Result, Length(LNodes));
@@ -314,9 +314,9 @@ begin
   var LCount := 0;
   for var LNode in LNodes do
   begin
-    if LNode.Data is TSCShellNode then
+    if LNode.Data is TShellNode then
     begin
-      Result[LCount] := TSCShellNode(LNode.Data).PathName;
+      Result[LCount] := TShellNode(LNode.Data).PathName;
       Inc(LCount);
     end;
   end;
@@ -348,7 +348,7 @@ end;
 //
 // 주의: <b>빈 문자열만 보면 안 된다</b>. 「내 PC」의 경로는 <c>''</c> 가 아니라
 //   <c>::</c> 로 시작하는 CLSID 다. 빈 문자열만 통으로 치면
-//   <see cref="TSCShellTreeView.SelectPath"/> 는 <b>드라이브 안의 어떤 폴더도 찾지 못한다</b> —
+//   <see cref="TShellTreeView.SelectPath"/> 는 <b>드라이브 안의 어떤 폴더도 찾지 못한다</b> —
 //   첫 겹에서 「내 PC」를 열지 못하고 그대로 물러나기 때문이다.
 //
 // 주의: <b>이 주석을 중괄호로 감싸지 말 것</b> — CLSID 를 그대로 적으면 그 안의 닫는 중괄호가
@@ -358,7 +358,7 @@ begin
   Result := (APath = '') or APath.StartsWith('::');
 end;
 
-function TSCShellTreeView.SelectPath(const APath: string): Boolean;
+function TShellTreeView.SelectPath(const APath: string): Boolean;
 begin
   Result := False;
 
@@ -378,23 +378,23 @@ begin
 
   var LTarget := ExcludeTrailingPathDelimiter(APath);
   var LLevel := RootNodes;
-  var LFound: TSCTreeNode := nil;
+  var LFound: TTreeNode := nil;
 
   { 한 겹씩 내려간다. 각 겹에서 목표를 품은 노드를 찾고, 없으면 경로 없는 특별 노드를 열어 본다. }
   for var LDepth := 0 to 63 do
   begin
-    var LNext: TSCTreeNode := nil;
+    var LNext: TTreeNode := nil;
 
     for var I := 0 to LLevel.Count - 1 do
     begin
       var LNode := LLevel[I];
 
-      if not (LNode.Data is TSCShellNode) then
+      if not (LNode.Data is TShellNode) then
       begin
         Continue;
       end;
 
-      if PathIsWithin(LTarget, TSCShellNode(LNode.Data).PathName) then
+      if PathIsWithin(LTarget, TShellNode(LNode.Data).PathName) then
       begin
         LNext := LNode;
 
@@ -411,7 +411,7 @@ begin
       begin
         var LNode := LLevel[I];
 
-        if (LNode.Data is TSCShellNode) and IsShellContainer(TSCShellNode(LNode.Data).PathName) and
+        if (LNode.Data is TShellNode) and IsShellContainer(TShellNode(LNode.Data).PathName) and
           (LNode.Children.Count = 0) then
         begin
           DoNodeExpand(LNode);
@@ -435,8 +435,8 @@ begin
         begin
           var LChild := LNode.Children[J];
 
-          if (LChild.Data is TSCShellNode) and
-            PathIsWithin(LTarget, TSCShellNode(LChild.Data).PathName) then
+          if (LChild.Data is TShellNode) and
+            PathIsWithin(LTarget, TShellNode(LChild.Data).PathName) then
           begin
             LNext := LChild;
 
@@ -458,7 +458,7 @@ begin
 
     LFound := LNext;
 
-    if SameText(ExcludeTrailingPathDelimiter(TSCShellNode(LNext.Data).PathName), LTarget) then
+    if SameText(ExcludeTrailingPathDelimiter(TShellNode(LNext.Data).PathName), LTarget) then
     begin
       Break;
     end;
@@ -484,23 +484,23 @@ begin
   BuildFlatList;
   SelectNode(LFound);
 
-  Result := SameText(ExcludeTrailingPathDelimiter(TSCShellNode(LFound.Data).PathName), LTarget);
+  Result := SameText(ExcludeTrailingPathDelimiter(TShellNode(LFound.Data).PathName), LTarget);
 end;
 
-function TSCShellTreeView.GetSelectedPath: string;
+function TShellTreeView.GetSelectedPath: string;
 begin
   Result := '';
   var LNode := GetSelectedNode;
 
-  if (LNode <> nil) and (LNode.Data is TSCShellNode) then
+  if (LNode <> nil) and (LNode.Data is TShellNode) then
   begin
-    Result := TSCShellNode(LNode.Data).PathName;
+    Result := TShellNode(LNode.Data).PathName;
   end;
 end;
 
 // 바탕화면 루트의 자식 중 트리에 표시할지 여부(탐색기식 큐레이션).
 // 휴지통·제어판·즐겨찾기는 항상 숨기고, 네트워크/Linux/휴대기기는 옵션에 따른다.
-function TSCShellTreeView.AcceptDesktopNode(ANode: TSCShellNode): Boolean;
+function TShellTreeView.AcceptDesktopNode(ANode: TShellNode): Boolean;
 begin
   case ANode.SpecialKind of
     sikRecycleBin,
@@ -529,7 +529,7 @@ begin
   end;
 end;
 
-procedure TSCShellTreeView.SetRootFolder(const AValue: string);
+procedure TShellTreeView.SetRootFolder(const AValue: string);
 var
   { 완료 콜백이 캡처한다 — 인라인 변수는 캡처할 수 없다. }
   LGen: Integer;
@@ -569,7 +569,7 @@ begin
 
   FLoading := True;
   SCEnumShellChildrenAsync(AValue, False, FAlive,
-    procedure(AItems: TObjectList<TSCShellNode>)
+    procedure(AItems: TObjectList<TShellNode>)
     begin
       { 주의: 그 사이 더 새 요청이 있었다 — 늦게 온 옛 결과로 덮으면 화면이 뒤로 간다. }
       if LGen <> FLoadGen then
@@ -592,7 +592,7 @@ begin
     end);
 end;
 
-procedure TSCShellTreeView.DoLoaded;
+procedure TShellTreeView.DoLoaded;
 begin
   if Assigned(FOnLoaded) then
   begin
@@ -600,7 +600,7 @@ begin
   end;
 end;
 
-procedure TSCShellTreeView.FillRootNodes(AKids: TObjectList<TSCShellNode>);
+procedure TShellTreeView.FillRootNodes(AKids: TObjectList<TShellNode>);
 begin
   AKids.OwnsObjects := False;
 
@@ -622,7 +622,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCShellTreeView.SetShowLinux(AValue: Boolean);
+procedure TShellTreeView.SetShowLinux(AValue: Boolean);
 begin
   if FShowLinux = AValue then
   begin
@@ -637,7 +637,7 @@ begin
   end;
 end;
 
-procedure TSCShellTreeView.SetShowMobileDevices(AValue: Boolean);
+procedure TShellTreeView.SetShowMobileDevices(AValue: Boolean);
 begin
   if FShowMobileDevices = AValue then
   begin
@@ -652,7 +652,7 @@ begin
   end;
 end;
 
-procedure TSCShellTreeView.SetShowNetwork(AValue: Boolean);
+procedure TShellTreeView.SetShowNetwork(AValue: Boolean);
 begin
   if FShowNetwork = AValue then
   begin
@@ -667,7 +667,7 @@ begin
   end;
 end;
 
-procedure TSCShellTreeView.SetShellList(AValue: TSCShellListView);
+procedure TShellTreeView.SetShellList(AValue: TShellListView);
 begin
   if FShellList = AValue then
   begin
@@ -687,7 +687,7 @@ begin
   end;
 end;
 
-procedure TSCShellTreeView.Notification(AComponent: TComponent;
+procedure TShellTreeView.Notification(AComponent: TComponent;
   AOperation: TOperation);
 begin
   inherited Notification(AComponent, AOperation);
@@ -698,12 +698,12 @@ begin
   end;
 end;
 
-function TSCShellTreeView.GetNodeHasChildren(ANode: TSCTreeNode): Boolean;
+function TShellTreeView.GetNodeHasChildren(ANode: TTreeNode): Boolean;
 begin
-  Result := (ANode.Data is TSCShellNode) and TSCShellNode(ANode.Data).IsFolder;
+  Result := (ANode.Data is TShellNode) and TShellNode(ANode.Data).IsFolder;
 end;
 
-function TSCShellTreeView.NodeIconBitmap(ANode: TSCTreeNode): ID2D1Bitmap;
+function TShellTreeView.NodeIconBitmap(ANode: TTreeNode): ID2D1Bitmap;
 begin
   Result := nil;
 
@@ -715,16 +715,16 @@ begin
     FIconCache.Invalidate;
   end;
 
-  if (ANode.Data is TSCShellNode) and Assigned(D2D) then
+  if (ANode.Data is TShellNode) and Assigned(D2D) then
   begin
     Result := FIconCache.IconBitmap(
-      TSCShellNode(ANode.Data).SysIconIndex,
+      TShellNode(ANode.Data).SysIconIndex,
       MulDiv(16, CurrentPPI, 96),
       D2D);
   end;
 end;
 
-procedure TSCShellTreeView.DoNodeClick(ANode: TSCTreeNode);
+procedure TShellTreeView.DoNodeClick(ANode: TTreeNode);
 begin
   inherited DoNodeClick(ANode);
 
@@ -745,15 +745,15 @@ begin
   end;
 end;
 
-procedure TSCShellTreeView.DoNodeExpand(ANode: TSCTreeNode);
+procedure TShellTreeView.DoNodeExpand(ANode: TTreeNode);
 begin
   inherited DoNodeExpand(ANode);
 
-  if (ANode.Children.Count = 0) and (ANode.Data is TSCShellNode) then
+  if (ANode.Children.Count = 0) and (ANode.Data is TShellNode) then
   begin
     { 주의: 하위 폴더가 없는 폴더는 펼칠 때마다 자식이 0 이라 매번 디스크를 다시 읽는다(네트워크 폴더에서는
       펼침 단추를 누를 때마다 멈춘다). 한 번 읽은 폴더는 적어 두고 다시 읽지 않는다. 루트를 다시 채우면 지운다. }
-    var LPath := TSCShellNode(ANode.Data).PathName;
+    var LPath := TShellNode(ANode.Data).PathName;
     if FEnumerated = nil then
     begin
       FEnumerated := TDictionary<string, Boolean>.Create;

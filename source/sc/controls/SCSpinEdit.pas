@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   D2D 스핀 에디트(TSCSpinEdit) — 숫자 입력 + 위/아래 증감 버튼을 가진 단일 클래스 유닛.
+///   D2D 스핀 에디트(TSpinEdit) — 숫자 입력 + 위/아래 증감 버튼을 가진 단일 클래스 유닛.
 /// </summary>
 unit SCSpinEdit;
 
@@ -23,7 +23,7 @@ type
   ///   D2D 스핀 에디트. 숫자 입력 + ↑↓ 버튼.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCSpinEdit = class(TSCCustomEdit)
+  TSpinEdit = class(TCustomEdit)
   private
     FDecimalPlaces: Integer;
     FIncrement: Double;
@@ -33,7 +33,7 @@ type
     FHotPart: Integer;          // 스핀 버튼 호버 부위(0=없음, 1=위, 2=아래)
     FPressedPart: Integer;      // 스핀 버튼 눌림 부위(0=없음, 1=위, 2=아래)
     FRepeatDelta: Double;       // 반복 중 매 발화마다 더할 값(+Increment / -Increment)
-    FRepeater: TSCScrollRepeater;
+    FRepeater: TScrollRepeater;
     FValue: Double;
     FTypedPending: Boolean;   // 치는 동안 값이 바뀌었고 OnChange 를 아직 내지 않았다
 
@@ -80,7 +80,7 @@ type
     function  RightReservedWidth: Integer; override;
     function  SpinButtonWidth: Integer;
     /// <summary>스핀 버튼의 클릭 판정 폭(device px). 시각 폭(<see cref="SpinButtonWidth"/>)은
-    ///   그대로 두고 판정만 hit.min 까지 넓힌다(TSCSplitter.HotZone 과 같은 패턴). 텍스트 영역을
+    ///   그대로 두고 판정만 hit.min 까지 넓힌다(TSplitter.HotZone 과 같은 패턴). 텍스트 영역을
     ///   잡아먹지 않도록 컨트롤 폭의 절반으로 클램프한다.</summary>
     function  SpinHitWidth: Integer;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
@@ -89,7 +89,7 @@ type
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure CMMouseLeave(var AMessage: TMessage); message CM_MOUSELEAVE;
     function  DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean; override;
-    procedure PaintOverlay(AD2D: TSCD2DCanvas); override;
+    procedure PaintOverlay(AD2D: TD2DCanvas); override;
     function  ProcessChar(var AChar: Char; APos: Integer): Boolean; override;
     procedure ThemeChanged; override;
   public
@@ -170,7 +170,7 @@ uses
   SCColor;
 {$ENDREGION}
 
-{$REGION 'TSCSpinEdit'}
+{$REGION 'TSpinEdit'}
 
 const
   { 생성자 기본값 — 이 값이면 .dfm 에 쓰지 않는다. 실수는 default 를 달 수 없어 stored 로 가른다. }
@@ -178,7 +178,7 @@ const
   CSpinDefaultMax = 100;
   CSpinDefaultPageIncrement = 10;
 
-constructor TSCSpinEdit.Create(AOwner: TComponent);
+constructor TSpinEdit.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -196,33 +196,33 @@ begin
   ShowClearButton := False;   // published default 와 일치
 
   { 스핀 버튼 연속 눌림 — 스크롤바 화살표와 같은 리피터를 재사용한다. }
-  FRepeater := TSCScrollRepeater.Create(Self);
+  FRepeater := TScrollRepeater.Create(Self);
   FRepeater.OnRepeat := DoSpinRepeat;
 
   Text := '0';
 end;
 
-function TSCSpinEdit.IsTextStored: Boolean;
+function TSpinEdit.IsTextStored: Boolean;
 begin
   Result := False;
 end;
 
-function TSCSpinEdit.IsIncrementStored: Boolean;
+function TSpinEdit.IsIncrementStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FIncrement = CSpinDefaultIncrement);
 end;
 
-function TSCSpinEdit.IsMaxStored: Boolean;
+function TSpinEdit.IsMaxStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FMax = CSpinDefaultMax);
 end;
 
-function TSCSpinEdit.IsPageIncrementStored: Boolean;
+function TSpinEdit.IsPageIncrementStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FPageIncrement = CSpinDefaultPageIncrement);
 end;
 
-destructor TSCSpinEdit.Destroy;
+destructor TSpinEdit.Destroy;
 begin
   { 타이머가 도는 중에 컨트롤이 사라지면 콜백이 죽은 객체를 건드린다 — inherited 보다 먼저
     확실히 멈추고 해제한다. }
@@ -230,7 +230,7 @@ begin
   inherited;
 end;
 
-function TSCSpinEdit.ClearButtonOnLeft: Boolean;
+function TSpinEdit.ClearButtonOnLeft: Boolean;
 begin
   Result := True;
 end;
@@ -239,25 +239,25 @@ end;
 ///   지우기가 되돌릴 값. 0 이 [Min..Max] 밖이면 그 경계로 클램프한다 —
 ///   Min 이 10 인 컨트롤에서 "0 으로 지우기"는 성립하지 않으므로 Min(=10)이 된다.
 /// </summary>
-function TSCSpinEdit.ClearValue: Double;
+function TSpinEdit.ClearValue: Double;
 begin
   Result := EnsureRange(0, FMin, FMax);
 end;
 
-function TSCSpinEdit.CanShowClearButton: Boolean;
+function TSpinEdit.CanShowClearButton: Boolean;
 begin
   // 이미 지우기 기준값이면 숨긴다(눌러도 아무 일이 없는 버튼을 띄우지 않는다).
   Result := inherited CanShowClearButton and not SameValue(FValue, ClearValue);
 end;
 
-procedure TSCSpinEdit.Clear;
+procedure TSpinEdit.Clear;
 begin
   // 빈 문자열이 아니라 0(범위 밖이면 클램프)으로 되돌린다. SetValue 가 텍스트 동기화와
   // OnChange 통지까지 수행하므로 베이스 Clear(SetText('') + DoChange)는 호출하지 않는다.
   Value := ClearValue;
 end;
 
-function TSCSpinEdit.FormatValue: string;
+function TSpinEdit.FormatValue: string;
 begin
   if FDecimalPlaces <= 0 then
   begin
@@ -269,13 +269,13 @@ begin
   end;
 end;
 
-procedure TSCSpinEdit.SyncTextFromValue;
+procedure TSpinEdit.SyncTextFromValue;
 begin
   { SetText 호출 (캐럿·언두 초기화 포함). DoChange 는 호출하지 않음 — SetValue 가 직접 처리 }
   Text := FormatValue;
 end;
 
-procedure TSCSpinEdit.SetDecimalPlaces(AValue: Integer);
+procedure TSpinEdit.SetDecimalPlaces(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -302,7 +302,7 @@ begin
   end;
 end;
 
-procedure TSCSpinEdit.SetMax(AValue: Double);
+procedure TSpinEdit.SetMax(AValue: Double);
 begin
   if not SameValue(FMax, AValue) then
   begin
@@ -315,7 +315,7 @@ begin
   end;
 end;
 
-procedure TSCSpinEdit.SetMin(AValue: Double);
+procedure TSpinEdit.SetMin(AValue: Double);
 begin
   if not SameValue(FMin, AValue) then
   begin
@@ -328,12 +328,12 @@ begin
   end;
 end;
 
-function TSCSpinEdit.UIAPatterns: TSCUIAPatterns;
+function TSpinEdit.UIAPatterns: TSCUIAPatterns;
 begin
   Result := inherited UIAPatterns + [upRangeValue];
 end;
 
-function TSCSpinEdit.UIARange: TSCUIARange;
+function TSpinEdit.UIARange: TSCUIARange;
 begin
   Result.Value := FValue;
   Result.Min := FMin;
@@ -343,7 +343,7 @@ begin
   Result.ReadOnly := ReadOnly;
 end;
 
-procedure TSCSpinEdit.UIARangeSetValue(const AValue: Double);
+procedure TSpinEdit.UIARangeSetValue(const AValue: Double);
 begin
   if ReadOnly then
   begin
@@ -353,12 +353,12 @@ begin
   Value := AValue;   // SetValue 가 EnsureRange 로 Min/Max 클램프한다.
 end;
 
-procedure TSCSpinEdit.SyncValue(AValue: Double);
+procedure TSpinEdit.SyncValue(AValue: Double);
 begin
   FValue := EnsureRange(AValue, FMin, FMax);
 end;
 
-procedure TSCSpinEdit.SetValue(AValue: Double);
+procedure TSpinEdit.SetValue(AValue: Double);
 begin
   AValue := EnsureRange(AValue, FMin, FMax);
   if not SameValue(FValue, AValue) then
@@ -372,7 +372,7 @@ begin
   end;
 end;
 
-procedure TSCSpinEdit.DoChange;
+procedure TSpinEdit.DoChange;
 begin
   { 숫자 입력 중 키스트로크마다 OnChange 미발화 — SetValue 가 직접 처리.
     단 FModified 는 베이스와 동일하게 설정해 Modified 상태가 정상 추적되도록 함 }
@@ -395,7 +395,7 @@ begin
   end;
 end;
 
-procedure TSCSpinEdit.DoExit;
+procedure TSpinEdit.DoExit;
 var
   LVal: Double;
   LFS: TFormatSettings;
@@ -430,20 +430,20 @@ begin
   inherited;
 end;
 
-function TSCSpinEdit.SpinButtonWidth: Integer;
+function TSpinEdit.SpinButtonWidth: Integer;
 begin
   { 컨트롤 높이에 비례하되 <b>하한·상한</b>을 둔다(리뷰 69).
     높이의 절반만 쓰면 흔한 높이(26)에서 13px 이 되어 화살표가 좌우 여백 없이 답답하고,
     반대로 높이가 큰 컨트롤에서는 버튼만 과도하게 넓어진다.
     주의: 하한·상한은 SCBase 의 공용 표준(SC_SPIN_BUTTON_MIN_W/MAX_W)을 쓴다 —
-    TSCDateTimePicker 의 인라인 버튼과 폭을 맞추기 위함이다. 여기만 바꾸면 두 컨트롤을
+    TDateTimePicker 의 인라인 버튼과 폭을 맞추기 위함이다. 여기만 바꾸면 두 컨트롤을
     나란히 놓았을 때 어긋난다. }
   Result := EnsureRange(Height div 2,
     MulDiv(SC_SPIN_BUTTON_MIN_W, CurrentPPI, 96),
     MulDiv(SC_SPIN_BUTTON_MAX_W, CurrentPPI, 96));
 end;
 
-function TSCSpinEdit.SpinHitWidth: Integer;
+function TSpinEdit.SpinHitWidth: Integer;
 begin
   { 주의: <b>그려진 버튼이 곧 누를 수 있는 영역</b>이다.
 
@@ -453,23 +453,23 @@ begin
     마지막 자릿수 위다 — 숫자를 눌러 캐럿을 놓으려 하면 값이 증감했고, 숫자 위에
     마우스만 올려도 버튼에 호버 표시가 들어왔다.
 
-    주의: 넓히기(hit.min)는 <b>옆에 다른 조작 대상이 없을 때만</b> 옳다. TSCSplitter 에서
+    주의: 넓히기(hit.min)는 <b>옆에 다른 조작 대상이 없을 때만</b> 옳다. TSplitter 에서
       가져온 방식인데, 스플리터 옆은 빈 여백이고 여기 옆은 편집 가능한 텍스트다.
       경쟁하는 대상 위를 덮게 되면 넓히기가 양보해야 한다.
     주의: 'Width div 2' 클램프는 이 사고를 못 막았다 — 200px 컨트롤에서 상한이 100px 이라
       아무것도 자르지 않았다. 계산은 있었지만 실제로 작동한 적이 없다.
-    형제인 TSCDateTimePicker 는 텍스트 오른쪽 끝을 실측해 그 선을 넘지 않게 한다.
+    형제인 TDateTimePicker 는 텍스트 오른쪽 끝을 실측해 그 선을 넘지 않게 한다.
     여기서는 우측 정렬이라 텍스트가 늘 버튼에 붙으므로 넓힐 여지 자체가 없다. }
   Result := SpinButtonWidth;
 end;
 
-function TSCSpinEdit.RightReservedWidth: Integer;
+function TSpinEdit.RightReservedWidth: Integer;
 begin
   // 스핀 버튼 폭(높이의 절반)을 베이스가 텍스트 영역에서 제외한다
   Result := SpinButtonWidth;
 end;
 
-function TSCSpinEdit.ProcessChar(var AChar: Char; APos: Integer): Boolean;
+function TSpinEdit.ProcessChar(var AChar: Char; APos: Integer): Boolean;
 begin
   { 숫자 }
   if CharInSet(AChar, ['0'..'9']) then
@@ -495,11 +495,11 @@ begin
   Result := False;
 end;
 
-procedure TSCSpinEdit.PaintOverlay(AD2D: TSCD2DCanvas);
+procedure TSpinEdit.PaintOverlay(AD2D: TD2DCanvas);
 
   { 위/아래 칸의 호버·눌림 배경 — 부분(part) 스타일 'spinbutton'. 컨트롤 오른쪽 가장자리에
     접한 모서리만 둥글게 남긴다. }
-  procedure PaintPartBg(APart: Integer; const ARect: TRect; ACorners: TSCCornerFlags);
+  procedure PaintPartBg(APart: Integer; const ARect: TRect; ACorners: TCornerFlags);
   begin
     var LPartState := ssNormal;
     if FPressedPart = APart then
@@ -540,7 +540,7 @@ begin
   var LInset := FrameInset;
 
   { 호버/눌림 배경 — 글리프보다 먼저 깔아야 화살표가 위에 얹힌다.
-    주의: TSCButtonEdit 과 같은 캔버스 메서드(FillRoundRectCorners)를 쓴다. }
+    주의: TButtonEdit 과 같은 캔버스 메서드(FillRoundRectCorners)를 쓴다. }
   var LMidY := Height div 2;
   PaintPartBg(1, Rect(Width - LBtnW, LInset, Width - LInset, LMidY), [cfTopRight]);
   PaintPartBg(2, Rect(Width - LBtnW, LMidY, Width - LInset, Height - LInset), [cfBottomRight]);
@@ -555,19 +555,19 @@ begin
   { 텍스트 영역과 가르는 세로 구분선 — 이건 레이아웃이라 컨트롤이 직접 그린다 }
   AD2D.DrawVLine(Width - LBtnW, LInset, Height - LInset, LDividerColor);
 
-  { 버튼 내부(가로 구분선 + ▲▼)는 공용 글리프 렌더러에 맡긴다 — TSCDateTimePicker 와
+  { 버튼 내부(가로 구분선 + ▲▼)는 공용 글리프 렌더러에 맡긴다 — TDateTimePicker 와
     같은 함수를 거치므로 모양이 갈라질 수 없다. 오른쪽은 컨트롤 가장자리라 인셋을 뺀다. }
   AD2D.DrawSpinButtons(Rect(Width - LBtnW, LInset, Width - LInset, Height - LInset),
     LGlyphColor, LDividerColor, CurrentPPI);
 end;
 
-procedure TSCSpinEdit.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TSpinEdit.KeyDown(var Key: Word; Shift: TShiftState);
 var
   LVal: Double;
   LFS: TFormatSettings;
 begin
   { 스핀 전용 키는 inherited 전에 처리한다.
-    베이스 TSCCustomEdit.KeyDown 이 VK_HOME/VK_END 를 Key:=0 으로 소비하므로
+    베이스 TCustomEdit.KeyDown 이 VK_HOME/VK_END 를 Key:=0 으로 소비하므로
     inherited 를 먼저 호출하면 Min/Max 점프가 죽는다. }
   // 읽기 전용이면 값을 바꾸는 키를 받지 않는다(휠·보조기술 경로와 같은 규칙).
   if ReadOnly and (Key in [VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT]) then
@@ -609,7 +609,7 @@ begin
   inherited;
 end;
 
-procedure TSCSpinEdit.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TSpinEdit.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if (AButton = mbLeft) and (AX >= Width - SpinHitWidth) and not ReadOnly then
   begin
@@ -619,7 +619,7 @@ begin
     end;
 
     { 누른 즉시 1회 반영하고, 누르고 있는 동안 반복한다.
-      주의: 스크롤바 화살표에서 쓰는 TSCScrollRepeater 를 그대로 재사용한다 — 첫 발화 지연과
+      주의: 스크롤바 화살표에서 쓰는 TScrollRepeater 를 그대로 재사용한다 — 첫 발화 지연과
         반복 간격이 스크롤바와 같아 조작감이 일치한다. }
     if AY < Height div 2 then
     begin
@@ -642,7 +642,7 @@ begin
   end;
 end;
 
-procedure TSCSpinEdit.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TSpinEdit.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   { 버튼에서 손을 떼면 반복 종료. 커서가 버튼 밖으로 나간 뒤 떼도 반드시 멈춰야 하므로
     좌표를 보지 않고 무조건 멈춘다. }
@@ -657,7 +657,7 @@ begin
   inherited;
 end;
 
-function TSCSpinEdit.SpinPartAt(AX, AY: Integer): Integer;
+function TSpinEdit.SpinPartAt(AX, AY: Integer): Integer;
 begin
   Result := 0;
   if AX < Width - SpinHitWidth then
@@ -675,7 +675,7 @@ begin
   end;
 end;
 
-procedure TSCSpinEdit.SetHotPart(AValue: Integer);
+procedure TSpinEdit.SetHotPart(AValue: Integer);
 begin
   if FHotPart = AValue then
   begin
@@ -686,21 +686,21 @@ begin
   Invalidate;
 end;
 
-procedure TSCSpinEdit.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TSpinEdit.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
   SetHotPart(SpinPartAt(AX, AY));
 end;
 
-procedure TSCSpinEdit.CMMouseLeave(var AMessage: TMessage);
+procedure TSpinEdit.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
 
   SetHotPart(0);
 end;
 
-procedure TSCSpinEdit.DoSpinRepeat(ASender: TObject);
+procedure TSpinEdit.DoSpinRepeat(ASender: TObject);
 begin
   { 범위 끝에 닿으면 더 돌 이유가 없다 — SetValue 가 클램프하므로 값이 그대로면 멈춘다. }
   var LBefore := FValue;
@@ -712,11 +712,11 @@ begin
   end;
 end;
 
-function TSCSpinEdit.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
+function TSpinEdit.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean;
 begin
   { 주의: <b>포커스가 있을 때만 값을 바꾼다.</b> 커서만 얹고 굴렸는데 숫자가 바뀌면
     <b>바뀐 줄도 모르고</b> 지나간다 — 스크롤과 달리 되돌릴 단서가 화면에 안 남는다.
-    <c>TSCComboBox</c> 가 같은 이유로 같은 가드를 두고 있다(OS 관례이기도 하다). }
+    <c>TComboBox</c> 가 같은 이유로 같은 가드를 두고 있다(OS 관례이기도 하다). }
   if not Focused or ReadOnly or not Enabled then
   begin
     Exit(inherited DoMouseWheel(AShift, AWheelDelta, AMousePos));
@@ -733,7 +733,7 @@ begin
   end;
 end;
 
-procedure TSCSpinEdit.ThemeChanged;
+procedure TSpinEdit.ThemeChanged;
 begin
   inherited;
 end;

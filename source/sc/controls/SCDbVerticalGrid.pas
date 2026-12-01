@@ -4,7 +4,7 @@
 /// <remarks>
 ///   주의: 값 접근은 전부 <see cref="ISCDataCursor"/> 를 거친다. 스캔 규칙
 ///   (<c>DisableControls</c> · <c>RecNo</c> 복원 · 편집 중 이동 금지)이 어댑터 안에 있어
-///   이 컨트롤은 축만 신경 쓰면 된다. <c>TSCDbGrid</c> 와 같은 계약을 <b>축을 뒤집어</b>
+///   이 컨트롤은 축만 신경 쓰면 된다. <c>TDbGrid</c> 와 같은 계약을 <b>축을 뒤집어</b>
 ///   쓰는 것이 요점이다 — 계약이 첫 소비처에 물들지 않았다는 증거이기도 하다.
 ///
 ///   <para>레코드 <b>생성·삭제</b>는 계약에 넣지 않고 데이터셋을 직접 다룬다. 소스마다
@@ -26,12 +26,12 @@ uses
 {$ENDREGION}
 
 type
-  TSCDbVerticalGrid = class;
+  TDbVerticalGrid = class;
 
-  /// <summary>데이터셋 이벤트를 <see cref="TSCDbVerticalGrid"/> 로 위임하는 내부 링크.</summary>
-  TSCDbVertGridDataLink = class(TDataLink)
+  /// <summary>데이터셋 이벤트를 <see cref="TDbVerticalGrid"/> 로 위임하는 내부 링크.</summary>
+  TDbVertGridDataLink = class(TDataLink)
   strict private
-    FGrid: TSCDbVerticalGrid;
+    FGrid: TDbVerticalGrid;
   protected
     procedure ActiveChanged; override;
     procedure DataSetChanged; override;
@@ -41,18 +41,18 @@ type
   public
     /// <summary>링크를 만든다.</summary>
     /// <param name="AGrid">통지를 받을 그리드.</param>
-    constructor Create(AGrid: TSCDbVerticalGrid);
+    constructor Create(AGrid: TDbVerticalGrid);
   end;
 
   /// <summary>데이터셋에 바인딩되는 세로 그리드.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbVerticalGrid = class(TSCVerticalGrid)
+  TDbVerticalGrid = class(TVerticalGrid)
   strict private
     FAutoRows: Boolean;
     FCursor: ISCDataCursor;
     /// 커서가 만들어질 때의 데이터셋(바뀌면 커서를 다시 만든다)
     FCursorDataSet: TDataSet;
-    FDataLink: TSCDbVertGridDataLink;
+    FDataLink: TDbVertGridDataLink;
     /// <summary>
     ///   셀을 읽으려고 커서를 옮기는 중인지.
     /// </summary>
@@ -108,21 +108,21 @@ uses
   SCLog;
 {$ENDREGION}
 
-{$REGION 'TSCDbVertGridDataLink'}
+{$REGION 'TDbVertGridDataLink'}
 
-constructor TSCDbVertGridDataLink.Create(AGrid: TSCDbVerticalGrid);
+constructor TDbVertGridDataLink.Create(AGrid: TDbVerticalGrid);
 begin
   inherited Create;
 
   FGrid := AGrid;
 end;
 
-procedure TSCDbVertGridDataLink.ActiveChanged;
+procedure TDbVertGridDataLink.ActiveChanged;
 begin
   FGrid.DataLinkActiveChanged;
 end;
 
-procedure TSCDbVertGridDataLink.DataSetChanged;
+procedure TDbVertGridDataLink.DataSetChanged;
 begin
   if SCIsScanEcho(DataSet) then
   begin
@@ -132,33 +132,33 @@ begin
   FGrid.DataLinkChanged;
 end;
 
-procedure TSCDbVertGridDataLink.DataSetScrolled(ADistance: Integer);
+procedure TDbVertGridDataLink.DataSetScrolled(ADistance: Integer);
 begin
   FGrid.DataLinkScrolled;
 end;
 
-procedure TSCDbVertGridDataLink.LayoutChanged;
+procedure TDbVertGridDataLink.LayoutChanged;
 begin
   FGrid.DataLinkLayoutChanged;
 end;
 
-procedure TSCDbVertGridDataLink.RecordChanged(AField: TField);
+procedure TDbVertGridDataLink.RecordChanged(AField: TField);
 begin
   FGrid.DataLinkRecordChanged(AField);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbVerticalGrid'}
+{$REGION 'TDbVerticalGrid'}
 
-constructor TSCDbVerticalGrid.Create(AOwner: TComponent);
+constructor TDbVerticalGrid.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FDataLink := TSCDbVertGridDataLink.Create(Self);
+  FDataLink := TDbVertGridDataLink.Create(Self);
 end;
 
-destructor TSCDbVerticalGrid.Destroy;
+destructor TDbVerticalGrid.Destroy;
 begin
   { 커서를 먼저 놓는다 — 링크가 사라진 뒤에 커서가 데이터셋을 만지는 일이 없게. }
   ReleaseCursor;
@@ -168,13 +168,13 @@ begin
   inherited;
 end;
 
-procedure TSCDbVerticalGrid.ReleaseCursor;
+procedure TDbVerticalGrid.ReleaseCursor;
 begin
   FCursor := nil;
   FCursorDataSet := nil;
 end;
 
-function TSCDbVerticalGrid.Cursor: ISCDataCursor;
+function TDbVerticalGrid.Cursor: ISCDataCursor;
 begin
   var LDs := FDataLink.DataSet;
   if (LDs = nil) or not FDataLink.Active then
@@ -186,14 +186,14 @@ begin
     붙들고 있으므로 바뀌었으면 새로 만든다. }
   if (FCursor = nil) or (FCursorDataSet <> LDs) then
   begin
-    FCursor := TSCDataSetCursor.Create(LDs);
+    FCursor := TDataSetCursor.Create(LDs);
     FCursorDataSet := LDs;
   end;
 
   Result := FCursor;
 end;
 
-function TSCDbVerticalGrid.FieldIndexOfRow(ARow: Integer): Integer;
+function TDbVerticalGrid.FieldIndexOfRow(ARow: Integer): Integer;
 begin
   Result := -1;
 
@@ -212,7 +212,7 @@ begin
   Result := LCursor.IndexOfField(LRow.DataField);
 end;
 
-procedure TSCDbVerticalGrid.AutoCreateRows;
+procedure TDbVerticalGrid.AutoCreateRows;
 begin
   var LDs := FDataLink.DataSet;
   if LDs = nil then
@@ -240,8 +240,8 @@ begin
     var LRow := Rows.AddRow(LField.DisplayLabel, LField.FieldName);
     LRow.ReadOnly := LField.ReadOnly;
 
-    var LColumnType: TSCColumnType;
-    var LEditorKind: TSCEditorKind;
+    var LColumnType: TColumnType;
+    var LEditorKind: TEditorKind;
     MapFieldToEditor(LField, LColumnType, LEditorKind);
     LRow.ColumnType := LColumnType;
     LRow.EditorKind := LEditorKind;
@@ -263,7 +263,7 @@ begin
   end;
 end;
 
-procedure TSCDbVerticalGrid.RefreshRecordCount;
+procedure TDbVerticalGrid.RefreshRecordCount;
 begin
   { 단일 모드는 값 열이 언제나 하나다 — 레코드 수를 따라갈 이유가 없다. }
   if LayoutStyle = vlsSingleRecord then
@@ -282,7 +282,7 @@ begin
   RecordCount := LCursor.RecordCount;
 end;
 
-function TSCDbVerticalGrid.GetCellText(ARow, ARecord: Integer): string;
+function TDbVerticalGrid.GetCellText(ARow, ARecord: Integer): string;
 begin
   var LCursor := Cursor;
   if LCursor = nil then
@@ -328,7 +328,7 @@ begin
   end;
 end;
 
-procedure TSCDbVerticalGrid.SetCellText(ARow, ARecord: Integer; const AText: string);
+procedure TDbVerticalGrid.SetCellText(ARow, ARecord: Integer; const AText: string);
 begin
   var LCursor := Cursor;
   if LCursor = nil then
@@ -390,7 +390,7 @@ begin
   end;
 end;
 
-procedure TSCDbVerticalGrid.Paint;
+procedure TDbVerticalGrid.Paint;
 begin
   var LCursor := Cursor;
   if LCursor = nil then
@@ -412,7 +412,7 @@ begin
   end;
 end;
 
-procedure TSCDbVerticalGrid.DataLinkActiveChanged;
+procedure TDbVerticalGrid.DataLinkActiveChanged;
 begin
   if FDataLink.Active then
   begin
@@ -434,7 +434,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCDbVerticalGrid.DataLinkChanged;
+procedure TDbVerticalGrid.DataLinkChanged;
 begin
   if FReadingCells then
   begin
@@ -445,7 +445,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCDbVerticalGrid.DataLinkLayoutChanged;
+procedure TDbVerticalGrid.DataLinkLayoutChanged;
 begin
   if FReadingCells then
   begin
@@ -461,7 +461,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCDbVerticalGrid.DataLinkRecordChanged(AField: TField);
+procedure TDbVerticalGrid.DataLinkRecordChanged(AField: TField);
 begin
   if FReadingCells then
   begin
@@ -471,7 +471,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCDbVerticalGrid.DataLinkScrolled;
+procedure TDbVerticalGrid.DataLinkScrolled;
 begin
   if FReadingCells then
   begin
@@ -482,7 +482,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCDbVerticalGrid.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbVerticalGrid.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -492,12 +492,12 @@ begin
   end;
 end;
 
-function TSCDbVerticalGrid.GetDataSource: TDataSource;
+function TDbVerticalGrid.GetDataSource: TDataSource;
 begin
   Result := FDataLink.DataSource;
 end;
 
-procedure TSCDbVerticalGrid.SetDataSource(AValue: TDataSource);
+procedure TDbVerticalGrid.SetDataSource(AValue: TDataSource);
 begin
   { 소스가 갈리면 커서를 먼저 놓는다 — 어댑터가 옛 데이터셋을 붙들고 있게 두지 않는다. }
   ReleaseCursor;

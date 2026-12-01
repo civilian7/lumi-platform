@@ -3,9 +3,9 @@
 ///   단추를 누르면 달력이 떠서 범위를 고른다.
 /// </summary>
 /// <remarks>
-///   주의: <c>TSCDateTimePicker</c> 는 년·월·일 <b>세그먼트 편집기</b>라 값이 하나뿐이다 —
+///   주의: <c>TDateTimePicker</c> 는 년·월·일 <b>세그먼트 편집기</b>라 값이 하나뿐이다 —
 ///   기간을 얹으려면 세그먼트를 두 벌 두어야 해서 그쪽을 늘리지 않고 별도 컨트롤로 두었다.
-///   범위 선택 자체는 <c>TSCMonthCalendar.SelectMode = csmRange</c> 가 이미 하던 일이라
+///   범위 선택 자체는 <c>TMonthCalendar.SelectMode = csmRange</c> 가 이미 하던 일이라
 ///   이 컨트롤은 <b>그것을 담는 그릇</b>이다.
 ///   <para>조회 화면에서 "from ~ to" 를 컨트롤 두 개로 갈라 놓던 자리를 대신한다.</para>
 /// </remarks>
@@ -25,18 +25,18 @@ uses
 type
   /// <summary>기간이 바뀌었을 때 발생하는 이벤트.</summary>
   /// <param name="ASender">이벤트를 낸 컨트롤.</param>
-  TSCDateRangeEvent = procedure(ASender: TObject) of object;
+  TDateRangeEvent = procedure(ASender: TObject) of object;
 
   /// <summary>기간(시작~끝) 선택 컨트롤.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCDateRangePicker = class(TSCButtonEdit)
+  TDateRangePicker = class(TButtonEdit)
   private
     FAlive: ISCAliveToken;   { 팝업 루프가 도는 사이 자신이 파괴됐는지 알아보는 표식 }
     FEndDate: TDate;
     FSeparator: string;
     FStartDate: TDate;
 
-    FOnRangeChange: TSCDateRangeEvent;
+    FOnRangeChange: TDateRangeEvent;
     procedure DoButtonClick(ASender: TObject);
     procedure SetEndDate(AValue: TDate);
     procedure SetSeparator(const AValue: string);
@@ -74,7 +74,7 @@ type
     /// <summary>읽기 전용. 기본 True — 값은 달력으로만 고른다.</summary>
     property ReadOnly default True;
     /// <summary>기간이 바뀌었을 때 발생합니다(코드로 바꾼 경우에도 발생).</summary>
-    property OnRangeChange: TSCDateRangeEvent read FOnRangeChange write FOnRangeChange;
+    property OnRangeChange: TDateRangeEvent read FOnRangeChange write FOnRangeChange;
   end;
 
 implementation
@@ -90,7 +90,7 @@ uses
 {$ENDREGION}
 
 const
-  { 달력 팝업 크기(96DPI 논리값) — TSCDateTimePicker 가 쓰는 값과 같게 맞춘다. }
+  { 달력 팝업 크기(96DPI 논리값) — TDateTimePicker 가 쓰는 값과 같게 맞춘다. }
   DRP_CAL_W_96 = 240;
   DRP_CAL_H_96 = 250;
 
@@ -98,7 +98,7 @@ const
   { 두 날짜 사이 구분자의 기본값 — 이 값이면 .dfm 에 쓰지 않는다. }
   CDateRangeSeparator = ' ~ ';
 
-constructor TSCDateRangePicker.Create(AOwner: TComponent);
+constructor TDateRangePicker.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -117,7 +117,7 @@ begin
   UpdateText;
 end;
 
-destructor TSCDateRangePicker.Destroy;
+destructor TDateRangePicker.Destroy;
 begin
   if Assigned(FAlive) then
   begin
@@ -127,13 +127,13 @@ begin
   inherited;
 end;
 
-procedure TSCDateRangePicker.DoButtonClick(ASender: TObject);
+procedure TDateRangePicker.DoButtonClick(ASender: TObject);
 begin
   { 주의: <c>ShowAt</c> 은 제 메시지 루프를 돈다. 그 사이 호스트 폼이 닫히면 이 컨트롤이 파괴된다 —
     루프가 끝난 뒤에는 표식부터 보고, 죽었으면 자신의 어떤 것도 만지지 않는다.
     달력과 팝업은 소유자가 없는 지역 객체라 그대로 해제한다. }
   var LAlive := FAlive;
-  var LCal := TSCMonthCalendar.Create(nil);
+  var LCal := TMonthCalendar.Create(nil);
   try
     LCal.Width := MulDiv(DRP_CAL_W_96, CurrentPPI, 96);
     LCal.Height := MulDiv(DRP_CAL_H_96, CurrentPPI, 96);
@@ -148,7 +148,7 @@ begin
 
     { 고르는 동안에는 닫지 않는다 — 시작을 누르고 Shift+끝을 눌러야 범위가 완성되므로,
       첫 클릭에 닫히면 기간을 고를 방법이 없다. 팝업은 바깥 클릭·ESC 로 닫는다. }
-    var LPopup := TSCPopupControl.CreatePopup(LCal);
+    var LPopup := TPopupControl.CreatePopup(LCal);
     try
       var LPt := ClientToScreen(Point(0, Height));
       LPopup.AnchorHeight := Height;
@@ -186,7 +186,7 @@ begin
   end;
 end;
 
-procedure TSCDateRangePicker.DoRangeChange;
+procedure TDateRangePicker.DoRangeChange;
 begin
   if Assigned(FOnRangeChange) then
   begin
@@ -194,12 +194,12 @@ begin
   end;
 end;
 
-function TSCDateRangePicker.HasRange: Boolean;
+function TDateRangePicker.HasRange: Boolean;
 begin
   Result := (FStartDate > 0) or (FEndDate > 0);
 end;
 
-procedure TSCDateRangePicker.SetEndDate(AValue: TDate);
+procedure TDateRangePicker.SetEndDate(AValue: TDate);
 begin
   if (AValue > 0) and (FStartDate > 0) and (AValue < FStartDate) then
   begin
@@ -216,7 +216,7 @@ begin
   DoRangeChange;
 end;
 
-procedure TSCDateRangePicker.SetRange(AStart, AEnd: TDate);
+procedure TDateRangePicker.SetRange(AStart, AEnd: TDate);
 begin
   { 뒤집혀 들어오면 맞바꾼다 — 호출측이 순서를 헷갈렸다고 빈 기간을 돌려주지 않는다. }
   if (AStart > 0) and (AEnd > 0) and (AEnd < AStart) then
@@ -238,7 +238,7 @@ begin
   DoRangeChange;
 end;
 
-procedure TSCDateRangePicker.SetSeparator(const AValue: string);
+procedure TDateRangePicker.SetSeparator(const AValue: string);
 begin
   if FSeparator = AValue then
   begin
@@ -249,7 +249,7 @@ begin
   UpdateText;
 end;
 
-procedure TSCDateRangePicker.SetStartDate(AValue: TDate);
+procedure TDateRangePicker.SetStartDate(AValue: TDate);
 begin
   if (AValue > 0) and (FEndDate > 0) and (AValue > FEndDate) then
   begin
@@ -266,17 +266,17 @@ begin
   DoRangeChange;
 end;
 
-function TSCDateRangePicker.IsSeparatorStored: Boolean;
+function TDateRangePicker.IsSeparatorStored: Boolean;
 begin
   Result := (csAncestor in ComponentState) or (FSeparator <> CDateRangeSeparator);
 end;
 
-function TSCDateRangePicker.IsTextStored: Boolean;
+function TDateRangePicker.IsTextStored: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCDateRangePicker.UpdateText;
+procedure TDateRangePicker.UpdateText;
 begin
   if not HasRange then
   begin

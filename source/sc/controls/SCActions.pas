@@ -14,7 +14,7 @@
 ///   대상이 없거나 조건이 맞지 않으면 액션이 스스로 흐려지므로 사용자가 <c>OnUpdate</c> 를
 ///   쓸 필요가 없다.</para>
 ///
-///   <para>대상을 <b>고정</b>하고 싶으면 <see cref="TSCControlAction.Control"/> 에 컨트롤을
+///   <para>대상을 <b>고정</b>하고 싶으면 <see cref="TControlAction.Control"/> 에 컨트롤을
 ///   지정한다. 지정하면 포커스와 무관하게 그 컨트롤에만 적용된다.</para>
 /// </remarks>
 unit SCActions;
@@ -61,7 +61,7 @@ type
   ///   SC 컨트롤을 대상으로 하는 액션의 공통 베이스. 파생은 <see cref="TargetClass"/> 로
   ///   대상 클래스를 정하고 <see cref="ExecuteTarget"/> 만 구현하면 된다.
   /// </summary>
-  TSCControlAction = class(TCustomAction)
+  TControlAction = class(TCustomAction)
   private
     FControl: TControl;
     procedure SetControl(AValue: TControl);
@@ -99,15 +99,15 @@ type
   end;
 
   /// <summary>스크롤 컨트롤을 대상으로 하는 액션의 베이스.</summary>
-  TSCScrollAction = class(TSCControlAction)
+  TScrollAction = class(TControlAction)
   protected
     function TargetClass: TControlClass; override;
     /// <summary>대상 스크롤 컨트롤. 없으면 nil.</summary>
-    function ScrollTarget(ATarget: TObject): TSCScrollControl;
+    function ScrollTarget(ATarget: TObject): TScrollControl;
   end;
 
   /// <summary>맨 처음으로 스크롤한다.</summary>
-  TSCScrollHomeAction = class(TSCScrollAction)
+  TScrollHomeAction = class(TScrollAction)
   public
     constructor Create(AOwner: TComponent); override;
     /// <summary>대상 스크롤 컨트롤이 있으면 세로 스크롤을 맨 위로 옮긴다.</summary>
@@ -115,7 +115,7 @@ type
   end;
 
   /// <summary>맨 끝으로 스크롤한다.</summary>
-  TSCScrollEndAction = class(TSCScrollAction)
+  TScrollEndAction = class(TScrollAction)
   public
     constructor Create(AOwner: TComponent); override;
     /// <summary>대상 스크롤 컨트롤이 있으면 세로 스크롤을 맨 아래로 옮긴다.</summary>
@@ -123,7 +123,7 @@ type
   end;
 
   /// <summary>한 화면 위로 스크롤한다.</summary>
-  TSCScrollPageUpAction = class(TSCScrollAction)
+  TScrollPageUpAction = class(TScrollAction)
   public
     constructor Create(AOwner: TComponent); override;
     /// <summary>대상 스크롤 컨트롤이 있으면 컨트롤 높이만큼 위로 스크롤한다.</summary>
@@ -131,7 +131,7 @@ type
   end;
 
   /// <summary>한 화면 아래로 스크롤한다.</summary>
-  TSCScrollPageDownAction = class(TSCScrollAction)
+  TScrollPageDownAction = class(TScrollAction)
   public
     constructor Create(AOwner: TComponent); override;
     /// <summary>대상 스크롤 컨트롤이 있으면 컨트롤 높이만큼 아래로 스크롤한다.</summary>
@@ -139,7 +139,7 @@ type
   end;
 
   /// <summary>표준 편집 액션의 명령.</summary>
-  TSCEditCommand = (
+  TEditCommand = (
     ecNone,
     ecCut,
     ecCopy,
@@ -154,15 +154,15 @@ type
   ///   표준 편집(잘라내기·복사·붙여넣기·삭제·전체 선택·실행 취소·다시 실행)을 <see cref="Command"/> 하나로 고르는 액션.
   /// </summary>
   /// <remarks>
-  ///   <see cref="TSCControlAction.Control"/> 을 비워 두면 <b>지금 포커스를 가진</b> 편집 컨트롤(<c>ISCEditTarget</c> 를 구현한
+  ///   <see cref="TControlAction.Control"/> 을 비워 두면 <b>지금 포커스를 가진</b> 편집 컨트롤(<c>ISCEditTarget</c> 를 구현한
   ///   편집상자·메모·그리드·목록·트리·뷰어)에 적용된다. 포커스가 컨트롤 안쪽 자식에 있어도 그것을 품은 컨트롤을 찾는다.
   ///   <para>주의: 단축키를 기본으로 걸지 않는다 — 편집 컨트롤이 Ctrl+C·Ctrl+Z 를 자기 <c>KeyDown</c> 에서 이미 처리하므로,
   ///   액션에도 걸면 같은 키를 두 곳이 잡는다.</para>
   /// </remarks>
-  TSCEditAction = class(TSCControlAction)
+  TEditAction = class(TControlAction)
   private
-    FCommand: TSCEditCommand;
-    procedure SetCommand(AValue: TSCEditCommand);
+    FCommand: TEditCommand;
+    procedure SetCommand(AValue: TEditCommand);
     function  EditControl(ATarget: TObject): TControl;
   protected
     function TargetClass: TControlClass; override;
@@ -178,18 +178,18 @@ type
     /// <param name="ACommand">수행할 명령.</param>
     /// <param name="AControl">고정할 대상. <c>nil</c> 이면 포커스를 가진 편집 컨트롤.</param>
     /// <returns>만든 액션. 받는 쪽의 주인(폼)이 소유한다.</returns>
-    class function Bind(AClient: TObject; ACommand: TSCEditCommand;
-      AControl: TControl = nil): TSCEditAction; static;
+    class function Bind(AClient: TObject; ACommand: TEditCommand;
+      AControl: TControl = nil): TEditAction; static;
   published
     /// <summary>수행할 편집 명령. 고르면 캡션·힌트가 비어 있거나 기본값일 때 그 명령의 것으로 채워진다.</summary>
-    property Command: TSCEditCommand read FCommand write SetCommand default ecNone;
+    property Command: TEditCommand read FCommand write SetCommand default ecNone;
   end;
 
   /// <summary>
   ///   계약(인터페이스)을 구현한 컨트롤에 일을 시키는 액션의 바탕 — 컨트롤 종류를 모르고 계약만 본다.
   /// </summary>
-  /// <remarks><see cref="TSCControlAction.Control"/> 을 비워 두면 포커스를 가진 컨트롤에서 부모로 거슬러 올라가며 계약을 찾는다.</remarks>
-  TSCTargetAction = class(TSCControlAction)
+  /// <remarks><see cref="TControlAction.Control"/> 을 비워 두면 포커스를 가진 컨트롤에서 부모로 거슬러 올라가며 계약을 찾는다.</remarks>
+  TTargetAction = class(TControlAction)
   protected
     function TargetClass: TControlClass; override;
     /// <summary>대상이 구현해야 할 계약.</summary>
@@ -204,10 +204,10 @@ type
   end;
 
   /// <summary>보기 액션 — 확대·축소·맞춤, 모두 펼치기·접기, 새로 고침. 대상은 <c>ISCViewTarget</c>.</summary>
-  TSCViewAction = class(TSCTargetAction)
+  TViewAction = class(TTargetAction)
   private
-    FCommand: TSCViewCommand;
-    procedure SetCommand(AValue: TSCViewCommand);
+    FCommand: TViewCommand;
+    procedure SetCommand(AValue: TViewCommand);
   protected
     function TargetIID: TGUID; override;
     function HasCommand: Boolean; override;
@@ -215,23 +215,23 @@ type
     procedure UpdateTarget(Target: TObject); override;
     procedure ExecuteTarget(Target: TObject); override;
     /// <summary>명령의 기본 캡션.</summary>
-    class function CommandCaption(ACommand: TSCViewCommand): string; static;
+    class function CommandCaption(ACommand: TViewCommand): string; static;
     /// <summary>액션을 만들어 버튼·메뉴 항목에 잇는다.</summary>
     /// <param name="AClient">액션을 받을 쪽.</param>
     /// <param name="AControl">대상. nil 이면 포커스를 가진 컨트롤.</param>
     /// <param name="ACommand">명령.</param>
     class function Bind(AClient: TObject; AControl: TControl;
-      ACommand: TSCViewCommand): TSCViewAction; static;
+      ACommand: TViewCommand): TViewAction; static;
   published
     /// <summary>보기 명령. 고르면 캡션·힌트가 비어 있거나 기본값일 때 채워진다.</summary>
-    property Command: TSCViewCommand read FCommand write SetCommand default vwNone;
+    property Command: TViewCommand read FCommand write SetCommand default vwNone;
   end;
 
   /// <summary>이동 액션 — 처음·이전·다음·마지막, 뒤로·앞으로, 오늘. 대상은 <c>ISCNavigateTarget</c>.</summary>
-  TSCNavigateAction = class(TSCTargetAction)
+  TNavigateAction = class(TTargetAction)
   private
-    FCommand: TSCNavigateCommand;
-    procedure SetCommand(AValue: TSCNavigateCommand);
+    FCommand: TNavigateCommand;
+    procedure SetCommand(AValue: TNavigateCommand);
   protected
     function TargetIID: TGUID; override;
     function HasCommand: Boolean; override;
@@ -239,23 +239,23 @@ type
     procedure UpdateTarget(Target: TObject); override;
     procedure ExecuteTarget(Target: TObject); override;
     /// <summary>명령의 기본 캡션.</summary>
-    class function CommandCaption(ACommand: TSCNavigateCommand): string; static;
+    class function CommandCaption(ACommand: TNavigateCommand): string; static;
     /// <summary>액션을 만들어 버튼·메뉴 항목에 잇는다.</summary>
     /// <param name="AClient">액션을 받을 쪽.</param>
     /// <param name="AControl">대상. nil 이면 포커스를 가진 컨트롤.</param>
     /// <param name="ACommand">명령.</param>
     class function Bind(AClient: TObject; AControl: TControl;
-      ACommand: TSCNavigateCommand): TSCNavigateAction; static;
+      ACommand: TNavigateCommand): TNavigateAction; static;
   published
     /// <summary>이동 명령. 고르면 캡션·힌트가 비어 있거나 기본값일 때 채워진다.</summary>
-    property Command: TSCNavigateCommand read FCommand write SetCommand default nvNone;
+    property Command: TNavigateCommand read FCommand write SetCommand default nvNone;
   end;
 
   /// <summary>찾기 액션 — 찾기·다음 찾기·이전 찾기·바꾸기. 대상은 <c>ISCFindTarget</c>.</summary>
-  TSCFindAction = class(TSCTargetAction)
+  TFindAction = class(TTargetAction)
   private
-    FCommand: TSCFindCommand;
-    procedure SetCommand(AValue: TSCFindCommand);
+    FCommand: TFindCommand;
+    procedure SetCommand(AValue: TFindCommand);
   protected
     function TargetIID: TGUID; override;
     function HasCommand: Boolean; override;
@@ -263,24 +263,24 @@ type
     procedure UpdateTarget(Target: TObject); override;
     procedure ExecuteTarget(Target: TObject); override;
     /// <summary>명령의 기본 캡션.</summary>
-    class function CommandCaption(ACommand: TSCFindCommand): string; static;
+    class function CommandCaption(ACommand: TFindCommand): string; static;
     /// <summary>액션을 만들어 버튼·메뉴 항목에 잇는다.</summary>
     /// <param name="AClient">액션을 받을 쪽.</param>
     /// <param name="AControl">대상. nil 이면 포커스를 가진 컨트롤.</param>
     /// <param name="ACommand">명령.</param>
     class function Bind(AClient: TObject; AControl: TControl;
-      ACommand: TSCFindCommand): TSCFindAction; static;
+      ACommand: TFindCommand): TFindAction; static;
   published
     /// <summary>찾기 명령. 고르면 캡션·힌트가 비어 있거나 기본값일 때 채워진다.</summary>
-    property Command: TSCFindCommand read FCommand write SetCommand default fdNone;
+    property Command: TFindCommand read FCommand write SetCommand default fdNone;
   end;
 
   /// <summary>재생 액션 — 재생·일시 정지·전환·정지. 대상은 <c>ISCMediaTarget</c>(동영상·카메라·화이트보드 기록 재생).</summary>
-  TSCMediaAction = class(TSCTargetAction)
+  TMediaAction = class(TTargetAction)
   private
-    FCommand: TSCMediaCommand;
+    FCommand: TMediaCommand;
     FPlayer: TComponent;
-    procedure SetCommand(AValue: TSCMediaCommand);
+    procedure SetCommand(AValue: TMediaCommand);
     procedure SetPlayer(AValue: TComponent);
     function  MediaTarget(ATarget: TObject; out AMedia: ISCMediaTarget): Boolean;
   protected
@@ -292,16 +292,16 @@ type
     procedure UpdateTarget(Target: TObject); override;
     procedure ExecuteTarget(Target: TObject); override;
     /// <summary>명령의 기본 캡션.</summary>
-    class function CommandCaption(ACommand: TSCMediaCommand): string; static;
+    class function CommandCaption(ACommand: TMediaCommand): string; static;
     /// <summary>액션을 만들어 버튼·메뉴 항목에 잇는다.</summary>
     /// <param name="AClient">액션을 받을 쪽.</param>
     /// <param name="AControl">대상. nil 이면 포커스를 가진 컨트롤.</param>
     /// <param name="ACommand">명령.</param>
     class function Bind(AClient: TObject; AControl: TControl;
-      ACommand: TSCMediaCommand): TSCMediaAction; static;
+      ACommand: TMediaCommand): TMediaAction; static;
   published
     /// <summary>재생 명령. 고르면 캡션·힌트가 비어 있거나 기본값일 때 채워진다.</summary>
-    property Command: TSCMediaCommand read FCommand write SetCommand default mdNone;
+    property Command: TMediaCommand read FCommand write SetCommand default mdNone;
     /// <summary>화면이 없는 재생기(오디오 플레이어 등). 지정하면 Control·포커스보다 이것이 먼저다.</summary>
     /// <remarks>Control 은 컨트롤만 받으므로, 컴포넌트인 재생기는 이것으로 잇는다.</remarks>
     property Player: TComponent read FPlayer write SetPlayer;
@@ -311,11 +311,11 @@ type
   ///   내보내기 액션 — CSV·엑셀·HTML·PNG·SVG·JSON·마크다운. 대상은 <c>ISCExportTarget</c>.
   /// </summary>
   /// <remarks><see cref="FileName"/> 이 비어 있으면 저장 대화상자로 묻는다.</remarks>
-  TSCExportAction = class(TSCTargetAction)
+  TExportAction = class(TTargetAction)
   private
-    FCommand: TSCExportFormat;
+    FCommand: TExportFormat;
     FFileName: string;
-    procedure SetCommand(AValue: TSCExportFormat);
+    procedure SetCommand(AValue: TExportFormat);
   protected
     function TargetIID: TGUID; override;
     function HasCommand: Boolean; override;
@@ -323,26 +323,26 @@ type
     procedure UpdateTarget(Target: TObject); override;
     procedure ExecuteTarget(Target: TObject); override;
     /// <summary>형식의 기본 캡션.</summary>
-    class function CommandCaption(ACommand: TSCExportFormat): string; static;
+    class function CommandCaption(ACommand: TExportFormat): string; static;
     /// <summary>액션을 만들어 버튼·메뉴 항목에 잇는다.</summary>
     /// <param name="AClient">액션을 받을 쪽.</param>
     /// <param name="AControl">대상. nil 이면 포커스를 가진 컨트롤.</param>
     /// <param name="ACommand">형식.</param>
     class function Bind(AClient: TObject; AControl: TControl;
-      ACommand: TSCExportFormat): TSCExportAction; static;
+      ACommand: TExportFormat): TExportAction; static;
   published
     /// <summary>내보낼 형식. 고르면 캡션·힌트·아이콘이 비어 있거나 기본값일 때 채워진다.</summary>
-    property Command: TSCExportFormat read FCommand write SetCommand default exNone;
+    property Command: TExportFormat read FCommand write SetCommand default exNone;
     /// <summary>쓸 경로. 비우면 저장 대화상자로 묻는다.</summary>
     property FileName: string read FFileName write FFileName;
   end;
 
   /// <summary>내용 액션 — 지우기·회전·뒤집기. 대상은 <c>ISCContentTarget</c>.</summary>
-  TSCContentAction = class(TSCTargetAction)
+  TContentAction = class(TTargetAction)
   private
-    FCommand: TSCContentCommand;
+    FCommand: TContentCommand;
     FConfirmClear: Boolean;
-    procedure SetCommand(AValue: TSCContentCommand);
+    procedure SetCommand(AValue: TContentCommand);
   protected
     function TargetIID: TGUID; override;
     function HasCommand: Boolean; override;
@@ -351,22 +351,22 @@ type
     procedure UpdateTarget(Target: TObject); override;
     procedure ExecuteTarget(Target: TObject); override;
     /// <summary>명령의 기본 캡션.</summary>
-    class function CommandCaption(ACommand: TSCContentCommand): string; static;
+    class function CommandCaption(ACommand: TContentCommand): string; static;
     /// <summary>액션을 만들어 버튼·메뉴 항목에 잇는다.</summary>
     /// <param name="AClient">액션을 받을 쪽.</param>
     /// <param name="AControl">대상. nil 이면 포커스를 가진 컨트롤.</param>
     /// <param name="ACommand">명령.</param>
     class function Bind(AClient: TObject; AControl: TControl;
-      ACommand: TSCContentCommand): TSCContentAction; static;
+      ACommand: TContentCommand): TContentAction; static;
   published
     /// <summary>내용 명령. 고르면 캡션·힌트·아이콘이 비어 있거나 기본값일 때 채워진다.</summary>
-    property Command: TSCContentCommand read FCommand write SetCommand default ccNone;
+    property Command: TContentCommand read FCommand write SetCommand default ccNone;
     /// <summary>지우기 전에 묻는다(기본 켬). 기본 단추는 「아니오」다.</summary>
     property ConfirmClear: Boolean read FConfirmClear write FConfirmClear default True;
   end;
 
   /// <summary>인쇄 액션의 명령.</summary>
-  TSCPrintCommand = (
+  TPrintCommand = (
     prNone,
     prPrint,
     prPreview,
@@ -377,11 +377,11 @@ type
   ///   인쇄·미리보기·파일로 내보내기 액션. 대상은 <c>ISCPrintable</c> 을 구현한 컨트롤(그리드·목록·트리·간트·칸반·코드 편집기 …).
   /// </summary>
   /// <remarks>인쇄 권한·기관 도장은 인쇄 잡이 확정하므로 이 액션으로 내보내도 빠지지 않는다.</remarks>
-  TSCPrintAction = class(TSCTargetAction)
+  TPrintAction = class(TTargetAction)
   private
-    FCommand: TSCPrintCommand;
+    FCommand: TPrintCommand;
     FTitle: string;
-    procedure SetCommand(AValue: TSCPrintCommand);
+    procedure SetCommand(AValue: TPrintCommand);
     function  DocumentTitle(ATarget: TControl): string;
   protected
     function TargetIID: TGUID; override;
@@ -390,16 +390,16 @@ type
     procedure UpdateTarget(Target: TObject); override;
     procedure ExecuteTarget(Target: TObject); override;
     /// <summary>명령의 기본 캡션.</summary>
-    class function CommandCaption(ACommand: TSCPrintCommand): string; static;
+    class function CommandCaption(ACommand: TPrintCommand): string; static;
     /// <summary>액션을 만들어 버튼·메뉴 항목에 잇는다.</summary>
     /// <param name="AClient">액션을 받을 쪽.</param>
     /// <param name="AControl">대상. nil 이면 포커스를 가진 컨트롤.</param>
     /// <param name="ACommand">명령.</param>
     class function Bind(AClient: TObject; AControl: TControl;
-      ACommand: TSCPrintCommand): TSCPrintAction; static;
+      ACommand: TPrintCommand): TPrintAction; static;
   published
     /// <summary>인쇄 명령. 고르면 캡션·힌트가 비어 있거나 기본값일 때 채워진다.</summary>
-    property Command: TSCPrintCommand read FCommand write SetCommand default prNone;
+    property Command: TPrintCommand read FCommand write SetCommand default prNone;
     /// <summary>문서 제목. 비우면 대상이 놓인 폼의 캡션.</summary>
     property Title: string read FTitle write FTitle;
   end;
@@ -589,9 +589,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCControlAction'}
+{$REGION 'TControlAction'}
 
-procedure TSCControlAction.SetControl(AValue: TControl);
+procedure TControlAction.SetControl(AValue: TControl);
 begin
   if FControl = AValue then
   begin
@@ -612,7 +612,7 @@ begin
   end;
 end;
 
-procedure TSCControlAction.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TControlAction.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -622,7 +622,7 @@ begin
   end;
 end;
 
-function TSCControlAction.ResolveTarget(ATarget: TObject): TControl;
+function TControlAction.ResolveTarget(ATarget: TObject): TControl;
 begin
   Result := nil;
 
@@ -638,7 +638,7 @@ begin
   end;
 end;
 
-function TSCControlAction.HandlesTarget(Target: TObject): Boolean;
+function TControlAction.HandlesTarget(Target: TObject): Boolean;
 begin
   { 고정 대상이 있으면 후보와 무관하게 항상 처리한다 — 그래야 포커스가 다른 곳에 있어도
     툴바 버튼이 살아 있다. }
@@ -650,7 +650,7 @@ begin
   Result := (Target is TargetClass) and TControl(Target).Visible;
 end;
 
-procedure TSCControlAction.UpdateTarget(Target: TObject);
+procedure TControlAction.UpdateTarget(Target: TObject);
 begin
   { 대상이 없으면 스스로 흐려진다 — 사용자가 OnUpdate 를 쓸 필요가 없다. }
   Enabled := Assigned(ResolveTarget(Target));
@@ -659,7 +659,7 @@ end;
 {$ENDREGION}
 
 {$REGION '명령별 기본 아이콘'}
-function EditIcon(ACommand: TSCEditCommand): string;
+function EditIcon(ACommand: TEditCommand): string;
 begin
   case ACommand of
     ecCut:
@@ -681,7 +681,7 @@ begin
   end;
 end;
 
-function ViewIcon(ACommand: TSCViewCommand): string;
+function ViewIcon(ACommand: TViewCommand): string;
 begin
   case ACommand of
     vwZoomIn:
@@ -701,7 +701,7 @@ begin
   end;
 end;
 
-function NavigateIcon(ACommand: TSCNavigateCommand): string;
+function NavigateIcon(ACommand: TNavigateCommand): string;
 begin
   case ACommand of
     nvFirst:
@@ -723,7 +723,7 @@ begin
   end;
 end;
 
-function FindIcon(ACommand: TSCFindCommand): string;
+function FindIcon(ACommand: TFindCommand): string;
 begin
   case ACommand of
     fdFind:
@@ -739,7 +739,7 @@ begin
   end;
 end;
 
-function PrintIcon(ACommand: TSCPrintCommand): string;
+function PrintIcon(ACommand: TPrintCommand): string;
 begin
   case ACommand of
     prPrint:
@@ -753,7 +753,7 @@ begin
   end;
 end;
 
-function MediaIcon(ACommand: TSCMediaCommand): string;
+function MediaIcon(ACommand: TMediaCommand): string;
 begin
   case ACommand of
     mdPlay:
@@ -771,9 +771,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCEditAction'}
+{$REGION 'TEditAction'}
 
-function EditCaption(ACommand: TSCEditCommand): string;
+function EditCaption(ACommand: TEditCommand): string;
 begin
   case ACommand of
     ecCut: Result := SLangDef('action.edit.cut', '잘라내기');
@@ -788,12 +788,12 @@ begin
   end;
 end;
 
-function TSCEditAction.TargetClass: TControlClass;
+function TEditAction.TargetClass: TControlClass;
 begin
   Result := TWinControl;
 end;
 
-procedure TSCEditAction.SetCommand(AValue: TSCEditCommand);
+procedure TEditAction.SetCommand(AValue: TEditCommand);
 begin
   if FCommand = AValue then
   begin
@@ -807,7 +807,7 @@ begin
   SCApplyDefaultIcon(Self, LOldIcon, EditIcon(FCommand));
 end;
 
-function TSCEditAction.EditControl(ATarget: TObject): TControl;
+function TEditAction.EditControl(ATarget: TObject): TControl;
 begin
   { 고정 대상이 있으면 포커스와 무관하게 그것만 본다. }
   if Assigned(Control) then
@@ -828,12 +828,12 @@ begin
   Result := nil;
 end;
 
-function TSCEditAction.HandlesTarget(Target: TObject): Boolean;
+function TEditAction.HandlesTarget(Target: TObject): Boolean;
 begin
   Result := (FCommand <> ecNone) and Assigned(EditControl(Target));
 end;
 
-procedure TSCEditAction.UpdateTarget(Target: TObject);
+procedure TEditAction.UpdateTarget(Target: TObject);
 begin
   var LControl := EditControl(Target);
   var LEdit: ISCEditTarget;
@@ -857,7 +857,7 @@ begin
   end;
 end;
 
-procedure TSCEditAction.ExecuteTarget(Target: TObject);
+procedure TEditAction.ExecuteTarget(Target: TObject);
 begin
   var LControl := EditControl(Target);
   var LEdit: ISCEditTarget;
@@ -886,10 +886,10 @@ begin
   end;
 end;
 
-class function TSCEditAction.Bind(AClient: TObject; ACommand: TSCEditCommand;
-  AControl: TControl): TSCEditAction;
+class function TEditAction.Bind(AClient: TObject; ACommand: TEditCommand;
+  AControl: TControl): TEditAction;
 begin
-  Result := TSCEditAction.Create(SCActionOwner(AClient, AControl));
+  Result := TEditAction.Create(SCActionOwner(AClient, AControl));
   Result.Control := AControl;
   Result.Command := ACommand;
   SCLinkAction(AClient, Result);
@@ -897,14 +897,14 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCTargetAction'}
+{$REGION 'TTargetAction'}
 
-function TSCTargetAction.TargetClass: TControlClass;
+function TTargetAction.TargetClass: TControlClass;
 begin
   Result := TControl;
 end;
 
-function TSCTargetAction.FindTarget(ATarget: TObject): TControl;
+function TTargetAction.FindTarget(ATarget: TObject): TControl;
 begin
   { 고정 대상이 있으면 포커스와 무관하게 그것(과 그 부모)만 본다. }
   if Assigned(Control) then
@@ -919,16 +919,16 @@ begin
   end;
 end;
 
-function TSCTargetAction.HandlesTarget(Target: TObject): Boolean;
+function TTargetAction.HandlesTarget(Target: TObject): Boolean;
 begin
   Result := HasCommand and Assigned(FindTarget(Target));
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCViewAction'}
+{$REGION 'TViewAction'}
 
-class function TSCViewAction.CommandCaption(ACommand: TSCViewCommand): string;
+class function TViewAction.CommandCaption(ACommand: TViewCommand): string;
 begin
   case ACommand of
     vwZoomIn: Result := SLangDef('action.view.zoomin', '확대');
@@ -943,17 +943,17 @@ begin
   end;
 end;
 
-function TSCViewAction.TargetIID: TGUID;
+function TViewAction.TargetIID: TGUID;
 begin
   Result := ISCViewTarget;
 end;
 
-function TSCViewAction.HasCommand: Boolean;
+function TViewAction.HasCommand: Boolean;
 begin
   Result := FCommand <> vwNone;
 end;
 
-procedure TSCViewAction.SetCommand(AValue: TSCViewCommand);
+procedure TViewAction.SetCommand(AValue: TViewCommand);
 begin
   if FCommand = AValue then
   begin
@@ -967,13 +967,13 @@ begin
   SCApplyDefaultIcon(Self, LOldIcon, ViewIcon(FCommand));
 end;
 
-procedure TSCViewAction.UpdateTarget(Target: TObject);
+procedure TViewAction.UpdateTarget(Target: TObject);
 begin
   var LTarget: ISCViewTarget;
   Enabled := Supports(FindTarget(Target), ISCViewTarget, LTarget) and LTarget.CanView(FCommand);
 end;
 
-procedure TSCViewAction.ExecuteTarget(Target: TObject);
+procedure TViewAction.ExecuteTarget(Target: TObject);
 begin
   var LTarget: ISCViewTarget;
   if Supports(FindTarget(Target), ISCViewTarget, LTarget) and LTarget.CanView(FCommand) then
@@ -982,10 +982,10 @@ begin
   end;
 end;
 
-class function TSCViewAction.Bind(AClient: TObject; AControl: TControl;
-  ACommand: TSCViewCommand): TSCViewAction;
+class function TViewAction.Bind(AClient: TObject; AControl: TControl;
+  ACommand: TViewCommand): TViewAction;
 begin
-  Result := TSCViewAction.Create(SCActionOwner(AClient, AControl));
+  Result := TViewAction.Create(SCActionOwner(AClient, AControl));
   Result.Control := AControl;
   Result.Command := ACommand;
   SCLinkAction(AClient, Result);
@@ -993,9 +993,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCNavigateAction'}
+{$REGION 'TNavigateAction'}
 
-class function TSCNavigateAction.CommandCaption(ACommand: TSCNavigateCommand): string;
+class function TNavigateAction.CommandCaption(ACommand: TNavigateCommand): string;
 begin
   case ACommand of
     nvFirst: Result := SLangDef('action.nav.first', '처음');
@@ -1010,17 +1010,17 @@ begin
   end;
 end;
 
-function TSCNavigateAction.TargetIID: TGUID;
+function TNavigateAction.TargetIID: TGUID;
 begin
   Result := ISCNavigateTarget;
 end;
 
-function TSCNavigateAction.HasCommand: Boolean;
+function TNavigateAction.HasCommand: Boolean;
 begin
   Result := FCommand <> nvNone;
 end;
 
-procedure TSCNavigateAction.SetCommand(AValue: TSCNavigateCommand);
+procedure TNavigateAction.SetCommand(AValue: TNavigateCommand);
 begin
   if FCommand = AValue then
   begin
@@ -1034,13 +1034,13 @@ begin
   SCApplyDefaultIcon(Self, LOldIcon, NavigateIcon(FCommand));
 end;
 
-procedure TSCNavigateAction.UpdateTarget(Target: TObject);
+procedure TNavigateAction.UpdateTarget(Target: TObject);
 begin
   var LTarget: ISCNavigateTarget;
   Enabled := Supports(FindTarget(Target), ISCNavigateTarget, LTarget) and LTarget.CanNavigate(FCommand);
 end;
 
-procedure TSCNavigateAction.ExecuteTarget(Target: TObject);
+procedure TNavigateAction.ExecuteTarget(Target: TObject);
 begin
   var LTarget: ISCNavigateTarget;
   if Supports(FindTarget(Target), ISCNavigateTarget, LTarget) and LTarget.CanNavigate(FCommand) then
@@ -1049,10 +1049,10 @@ begin
   end;
 end;
 
-class function TSCNavigateAction.Bind(AClient: TObject; AControl: TControl;
-  ACommand: TSCNavigateCommand): TSCNavigateAction;
+class function TNavigateAction.Bind(AClient: TObject; AControl: TControl;
+  ACommand: TNavigateCommand): TNavigateAction;
 begin
-  Result := TSCNavigateAction.Create(SCActionOwner(AClient, AControl));
+  Result := TNavigateAction.Create(SCActionOwner(AClient, AControl));
   Result.Control := AControl;
   Result.Command := ACommand;
   SCLinkAction(AClient, Result);
@@ -1060,9 +1060,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCFindAction'}
+{$REGION 'TFindAction'}
 
-class function TSCFindAction.CommandCaption(ACommand: TSCFindCommand): string;
+class function TFindAction.CommandCaption(ACommand: TFindCommand): string;
 begin
   case ACommand of
     fdFind: Result := SLangDef('action.find.find', '찾기');
@@ -1074,17 +1074,17 @@ begin
   end;
 end;
 
-function TSCFindAction.TargetIID: TGUID;
+function TFindAction.TargetIID: TGUID;
 begin
   Result := ISCFindTarget;
 end;
 
-function TSCFindAction.HasCommand: Boolean;
+function TFindAction.HasCommand: Boolean;
 begin
   Result := FCommand <> fdNone;
 end;
 
-procedure TSCFindAction.SetCommand(AValue: TSCFindCommand);
+procedure TFindAction.SetCommand(AValue: TFindCommand);
 begin
   if FCommand = AValue then
   begin
@@ -1098,13 +1098,13 @@ begin
   SCApplyDefaultIcon(Self, LOldIcon, FindIcon(FCommand));
 end;
 
-procedure TSCFindAction.UpdateTarget(Target: TObject);
+procedure TFindAction.UpdateTarget(Target: TObject);
 begin
   var LTarget: ISCFindTarget;
   Enabled := Supports(FindTarget(Target), ISCFindTarget, LTarget) and LTarget.CanFind(FCommand);
 end;
 
-procedure TSCFindAction.ExecuteTarget(Target: TObject);
+procedure TFindAction.ExecuteTarget(Target: TObject);
 begin
   var LTarget: ISCFindTarget;
   if Supports(FindTarget(Target), ISCFindTarget, LTarget) and LTarget.CanFind(FCommand) then
@@ -1113,10 +1113,10 @@ begin
   end;
 end;
 
-class function TSCFindAction.Bind(AClient: TObject; AControl: TControl;
-  ACommand: TSCFindCommand): TSCFindAction;
+class function TFindAction.Bind(AClient: TObject; AControl: TControl;
+  ACommand: TFindCommand): TFindAction;
 begin
-  Result := TSCFindAction.Create(SCActionOwner(AClient, AControl));
+  Result := TFindAction.Create(SCActionOwner(AClient, AControl));
   Result.Control := AControl;
   Result.Command := ACommand;
   SCLinkAction(AClient, Result);
@@ -1124,9 +1124,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCMediaAction'}
+{$REGION 'TMediaAction'}
 
-class function TSCMediaAction.CommandCaption(ACommand: TSCMediaCommand): string;
+class function TMediaAction.CommandCaption(ACommand: TMediaCommand): string;
 begin
   case ACommand of
     mdPlay: Result := SLangDef('action.media.play', '재생');
@@ -1138,17 +1138,17 @@ begin
   end;
 end;
 
-function TSCMediaAction.TargetIID: TGUID;
+function TMediaAction.TargetIID: TGUID;
 begin
   Result := ISCMediaTarget;
 end;
 
-function TSCMediaAction.HasCommand: Boolean;
+function TMediaAction.HasCommand: Boolean;
 begin
   Result := FCommand <> mdNone;
 end;
 
-procedure TSCMediaAction.SetCommand(AValue: TSCMediaCommand);
+procedure TMediaAction.SetCommand(AValue: TMediaCommand);
 begin
   if FCommand = AValue then
   begin
@@ -1162,7 +1162,7 @@ begin
   SCApplyDefaultIcon(Self, LOldIcon, MediaIcon(FCommand));
 end;
 
-procedure TSCMediaAction.SetPlayer(AValue: TComponent);
+procedure TMediaAction.SetPlayer(AValue: TComponent);
 begin
   if FPlayer = AValue then
   begin
@@ -1182,7 +1182,7 @@ begin
   end;
 end;
 
-procedure TSCMediaAction.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TMediaAction.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -1192,7 +1192,7 @@ begin
   end;
 end;
 
-function TSCMediaAction.MediaTarget(ATarget: TObject; out AMedia: ISCMediaTarget): Boolean;
+function TMediaAction.MediaTarget(ATarget: TObject; out AMedia: ISCMediaTarget): Boolean;
 begin
   if Assigned(FPlayer) then
   begin
@@ -1202,19 +1202,19 @@ begin
   Result := Supports(FindTarget(ATarget), ISCMediaTarget, AMedia);
 end;
 
-function TSCMediaAction.HandlesTarget(Target: TObject): Boolean;
+function TMediaAction.HandlesTarget(Target: TObject): Boolean;
 begin
   var LTarget: ISCMediaTarget;
   Result := HasCommand and MediaTarget(Target, LTarget);
 end;
 
-procedure TSCMediaAction.UpdateTarget(Target: TObject);
+procedure TMediaAction.UpdateTarget(Target: TObject);
 begin
   var LTarget: ISCMediaTarget;
   Enabled := MediaTarget(Target, LTarget) and LTarget.CanMedia(FCommand);
 end;
 
-procedure TSCMediaAction.ExecuteTarget(Target: TObject);
+procedure TMediaAction.ExecuteTarget(Target: TObject);
 begin
   var LTarget: ISCMediaTarget;
   if MediaTarget(Target, LTarget) and LTarget.CanMedia(FCommand) then
@@ -1223,10 +1223,10 @@ begin
   end;
 end;
 
-class function TSCMediaAction.Bind(AClient: TObject; AControl: TControl;
-  ACommand: TSCMediaCommand): TSCMediaAction;
+class function TMediaAction.Bind(AClient: TObject; AControl: TControl;
+  ACommand: TMediaCommand): TMediaAction;
 begin
-  Result := TSCMediaAction.Create(SCActionOwner(AClient, AControl));
+  Result := TMediaAction.Create(SCActionOwner(AClient, AControl));
   Result.Control := AControl;
   Result.Command := ACommand;
   SCLinkAction(AClient, Result);
@@ -1234,9 +1234,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCExportAction'}
+{$REGION 'TExportAction'}
 
-function ExportIcon(ACommand: TSCExportFormat): string;
+function ExportIcon(ACommand: TExportFormat): string;
 begin
   case ACommand of
     exXlsx:
@@ -1251,7 +1251,7 @@ begin
 end;
 
 { 저장 대화상자의 필터와 기본 확장자. }
-procedure ExportDialogInfo(ACommand: TSCExportFormat; out AFilter, AExt: string);
+procedure ExportDialogInfo(ACommand: TExportFormat; out AFilter, AExt: string);
 begin
   case ACommand of
     exCsv:
@@ -1295,7 +1295,7 @@ begin
   end;
 end;
 
-class function TSCExportAction.CommandCaption(ACommand: TSCExportFormat): string;
+class function TExportAction.CommandCaption(ACommand: TExportFormat): string;
 begin
   case ACommand of
     exCsv: Result := SLangDef('action.export.csv', 'CSV로 내보내기');
@@ -1310,17 +1310,17 @@ begin
   end;
 end;
 
-function TSCExportAction.TargetIID: TGUID;
+function TExportAction.TargetIID: TGUID;
 begin
   Result := ISCExportTarget;
 end;
 
-function TSCExportAction.HasCommand: Boolean;
+function TExportAction.HasCommand: Boolean;
 begin
   Result := FCommand <> exNone;
 end;
 
-procedure TSCExportAction.SetCommand(AValue: TSCExportFormat);
+procedure TExportAction.SetCommand(AValue: TExportFormat);
 begin
   if FCommand = AValue then
   begin
@@ -1334,13 +1334,13 @@ begin
   SCApplyDefaultIcon(Self, LOldIcon, ExportIcon(FCommand));
 end;
 
-procedure TSCExportAction.UpdateTarget(Target: TObject);
+procedure TExportAction.UpdateTarget(Target: TObject);
 begin
   var LTarget: ISCExportTarget;
   Enabled := Supports(FindTarget(Target), ISCExportTarget, LTarget) and LTarget.CanExport(FCommand);
 end;
 
-procedure TSCExportAction.ExecuteTarget(Target: TObject);
+procedure TExportAction.ExecuteTarget(Target: TObject);
 begin
   var LTarget: ISCExportTarget;
   if not Supports(FindTarget(Target), ISCExportTarget, LTarget) or not LTarget.CanExport(FCommand) then
@@ -1373,10 +1373,10 @@ begin
   LTarget.ExportFile(FCommand, LFileName);
 end;
 
-class function TSCExportAction.Bind(AClient: TObject; AControl: TControl;
-  ACommand: TSCExportFormat): TSCExportAction;
+class function TExportAction.Bind(AClient: TObject; AControl: TControl;
+  ACommand: TExportFormat): TExportAction;
 begin
-  Result := TSCExportAction.Create(SCActionOwner(AClient, AControl));
+  Result := TExportAction.Create(SCActionOwner(AClient, AControl));
   Result.Control := AControl;
   Result.Command := ACommand;
   SCLinkAction(AClient, Result);
@@ -1384,9 +1384,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCContentAction'}
+{$REGION 'TContentAction'}
 
-function ContentIcon(ACommand: TSCContentCommand): string;
+function ContentIcon(ACommand: TContentCommand): string;
 begin
   case ACommand of
     ccClear:
@@ -1400,7 +1400,7 @@ begin
   end;
 end;
 
-class function TSCContentAction.CommandCaption(ACommand: TSCContentCommand): string;
+class function TContentAction.CommandCaption(ACommand: TContentCommand): string;
 begin
   case ACommand of
     ccClear: Result := SLangDef('action.content.clear', '지우기');
@@ -1413,24 +1413,24 @@ begin
   end;
 end;
 
-constructor TSCContentAction.Create(AOwner: TComponent);
+constructor TContentAction.Create(AOwner: TComponent);
 begin
   inherited;
 
   FConfirmClear := True;
 end;
 
-function TSCContentAction.TargetIID: TGUID;
+function TContentAction.TargetIID: TGUID;
 begin
   Result := ISCContentTarget;
 end;
 
-function TSCContentAction.HasCommand: Boolean;
+function TContentAction.HasCommand: Boolean;
 begin
   Result := FCommand <> ccNone;
 end;
 
-procedure TSCContentAction.SetCommand(AValue: TSCContentCommand);
+procedure TContentAction.SetCommand(AValue: TContentCommand);
 begin
   if FCommand = AValue then
   begin
@@ -1444,13 +1444,13 @@ begin
   SCApplyDefaultIcon(Self, LOldIcon, ContentIcon(FCommand));
 end;
 
-procedure TSCContentAction.UpdateTarget(Target: TObject);
+procedure TContentAction.UpdateTarget(Target: TObject);
 begin
   var LTarget: ISCContentTarget;
   Enabled := Supports(FindTarget(Target), ISCContentTarget, LTarget) and LTarget.CanContent(FCommand);
 end;
 
-procedure TSCContentAction.ExecuteTarget(Target: TObject);
+procedure TContentAction.ExecuteTarget(Target: TObject);
 begin
   var LTarget: ISCContentTarget;
   if not Supports(FindTarget(Target), ISCContentTarget, LTarget) or not LTarget.CanContent(FCommand) then
@@ -1468,10 +1468,10 @@ begin
   LTarget.ExecuteContent(FCommand);
 end;
 
-class function TSCContentAction.Bind(AClient: TObject; AControl: TControl;
-  ACommand: TSCContentCommand): TSCContentAction;
+class function TContentAction.Bind(AClient: TObject; AControl: TControl;
+  ACommand: TContentCommand): TContentAction;
 begin
-  Result := TSCContentAction.Create(SCActionOwner(AClient, AControl));
+  Result := TContentAction.Create(SCActionOwner(AClient, AControl));
   Result.Control := AControl;
   Result.Command := ACommand;
   SCLinkAction(AClient, Result);
@@ -1479,9 +1479,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCPrintAction'}
+{$REGION 'TPrintAction'}
 
-class function TSCPrintAction.CommandCaption(ACommand: TSCPrintCommand): string;
+class function TPrintAction.CommandCaption(ACommand: TPrintCommand): string;
 begin
   case ACommand of
     prPrint: Result := SLangDef('action.print.print', '인쇄');
@@ -1492,17 +1492,17 @@ begin
   end;
 end;
 
-function TSCPrintAction.TargetIID: TGUID;
+function TPrintAction.TargetIID: TGUID;
 begin
   Result := ISCPrintable;
 end;
 
-function TSCPrintAction.HasCommand: Boolean;
+function TPrintAction.HasCommand: Boolean;
 begin
   Result := FCommand <> prNone;
 end;
 
-procedure TSCPrintAction.SetCommand(AValue: TSCPrintCommand);
+procedure TPrintAction.SetCommand(AValue: TPrintCommand);
 begin
   if FCommand = AValue then
   begin
@@ -1516,7 +1516,7 @@ begin
   SCApplyDefaultIcon(Self, LOldIcon, PrintIcon(FCommand));
 end;
 
-function TSCPrintAction.DocumentTitle(ATarget: TControl): string;
+function TPrintAction.DocumentTitle(ATarget: TControl): string;
 begin
   Result := FTitle;
   if Result <> '' then
@@ -1531,12 +1531,12 @@ begin
   end;
 end;
 
-procedure TSCPrintAction.UpdateTarget(Target: TObject);
+procedure TPrintAction.UpdateTarget(Target: TObject);
 begin
   Enabled := HasCommand and Assigned(FindTarget(Target));
 end;
 
-procedure TSCPrintAction.ExecuteTarget(Target: TObject);
+procedure TPrintAction.ExecuteTarget(Target: TObject);
 begin
   var LControl := FindTarget(Target);
   var LDoc: ISCPrintable;
@@ -1545,20 +1545,20 @@ begin
     Exit;
   end;
 
-  var LOptions := TSCPrintOptions.Default;
+  var LOptions := TPrintOptions.Default;
   LOptions.Title := DocumentTitle(LControl);
 
   case FCommand of
-    prPrint: TSCPrintJob.Print(LDoc, LOptions);
-    prPreview: TSCPrintPreviewForm.Execute(LDoc, LOptions);
+    prPrint: TPrintJob.Print(LDoc, LOptions);
+    prPreview: TPrintPreviewForm.Execute(LDoc, LOptions);
     prExport: SCExportPrintable(LDoc, LOptions, Owner);
   end;
 end;
 
-class function TSCPrintAction.Bind(AClient: TObject; AControl: TControl;
-  ACommand: TSCPrintCommand): TSCPrintAction;
+class function TPrintAction.Bind(AClient: TObject; AControl: TControl;
+  ACommand: TPrintCommand): TPrintAction;
 begin
-  Result := TSCPrintAction.Create(SCActionOwner(AClient, AControl));
+  Result := TPrintAction.Create(SCActionOwner(AClient, AControl));
   Result.Control := AControl;
   Result.Command := ACommand;
   SCLinkAction(AClient, Result);
@@ -1566,26 +1566,26 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCScrollAction'}
+{$REGION 'TScrollAction'}
 
-function TSCScrollAction.TargetClass: TControlClass;
+function TScrollAction.TargetClass: TControlClass;
 begin
-  Result := TSCScrollControl;
+  Result := TScrollControl;
 end;
 
-function TSCScrollAction.ScrollTarget(ATarget: TObject): TSCScrollControl;
+function TScrollAction.ScrollTarget(ATarget: TObject): TScrollControl;
 begin
-  Result := TSCScrollControl(ResolveTarget(ATarget));
+  Result := TScrollControl(ResolveTarget(ATarget));
 end;
 
-constructor TSCScrollHomeAction.Create(AOwner: TComponent);
+constructor TScrollHomeAction.Create(AOwner: TComponent);
 begin
   inherited;
   Caption := SLangDef('action.scroll.home', '맨 처음으로');
   Hint := SLangDef('action.scroll.home.hint', '목록의 맨 처음으로 이동합니다');
 end;
 
-procedure TSCScrollHomeAction.ExecuteTarget(Target: TObject);
+procedure TScrollHomeAction.ExecuteTarget(Target: TObject);
 begin
   var LCtl := ScrollTarget(Target);
   if not Assigned(LCtl) then
@@ -1596,14 +1596,14 @@ begin
   LCtl.ScrollToHome;
 end;
 
-constructor TSCScrollEndAction.Create(AOwner: TComponent);
+constructor TScrollEndAction.Create(AOwner: TComponent);
 begin
   inherited;
   Caption := SLangDef('action.scroll.end', '맨 끝으로');
   Hint := SLangDef('action.scroll.end.hint', '목록의 맨 끝으로 이동합니다');
 end;
 
-procedure TSCScrollEndAction.ExecuteTarget(Target: TObject);
+procedure TScrollEndAction.ExecuteTarget(Target: TObject);
 begin
   var LCtl := ScrollTarget(Target);
   if not Assigned(LCtl) then
@@ -1614,7 +1614,7 @@ begin
   LCtl.ScrollToEnd;
 end;
 
-constructor TSCScrollPageUpAction.Create(AOwner: TComponent);
+constructor TScrollPageUpAction.Create(AOwner: TComponent);
 begin
   inherited;
   Caption := SLangDef('action.scroll.pageup', '이전 화면');
@@ -1623,11 +1623,11 @@ end;
 
 type
   { ScrollViewportRect(protected)를 읽는 접근자. }
-  TScrollViewportAccess = class(TSCScrollControl);
+  TScrollViewportAccess = class(TScrollControl);
 
 { 한 화면 넘김 양 — 내용이 보이는 높이. 주의: Height 가 아니다 — 테두리·머리글·가로 스크롤바가 들어 있어, 머리글이 있는
   그리드에서 그만큼의 행을 한 번도 보지 못하고 지나갔다. }
-function PageStep(ACtl: TSCScrollControl): Integer;
+function PageStep(ACtl: TScrollControl): Integer;
 begin
   Result := TScrollViewportAccess(ACtl).ScrollViewportRect.Height;
   if Result <= 0 then
@@ -1636,7 +1636,7 @@ begin
   end;
 end;
 
-procedure TSCScrollPageUpAction.ExecuteTarget(Target: TObject);
+procedure TScrollPageUpAction.ExecuteTarget(Target: TObject);
 begin
   var LCtl := ScrollTarget(Target);
   if not Assigned(LCtl) then
@@ -1647,14 +1647,14 @@ begin
   LCtl.ScrollToPos(LCtl.ScrollTop - PageStep(LCtl));
 end;
 
-constructor TSCScrollPageDownAction.Create(AOwner: TComponent);
+constructor TScrollPageDownAction.Create(AOwner: TComponent);
 begin
   inherited;
   Caption := SLangDef('action.scroll.pagedown', '다음 화면');
   Hint := SLangDef('action.scroll.pagedown.hint', '한 화면 아래로 이동합니다');
 end;
 
-procedure TSCScrollPageDownAction.ExecuteTarget(Target: TObject);
+procedure TScrollPageDownAction.ExecuteTarget(Target: TObject);
 begin
   var LCtl := ScrollTarget(Target);
   if not Assigned(LCtl) then

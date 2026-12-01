@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   <c>TSCCanvasBase</c> 의 SVG 백엔드 — 벡터 내보내기 전용. 모든 드로잉 호출을 SVG 마크업으로
+///   <c>TCanvasBase</c> 의 SVG 백엔드 — 벡터 내보내기 전용. 모든 드로잉 호출을 SVG 마크업으로
 ///   누적했다가 <c>AsSvg</c>/<c>SaveToFile</c> 로 문서를 얻는다. 렌더타깃이 없으므로 화면에는
 ///   그리지 않는다.
 /// </summary>
@@ -21,21 +21,21 @@ uses
 
 type
   /// <summary>
-  ///   SVG 마크업을 누적하는 <c>TSCCanvasBase</c> 구현. 같은 렌더링 코드로 화면(D2D)과
+  ///   SVG 마크업을 누적하는 <c>TCanvasBase</c> 구현. 같은 렌더링 코드로 화면(D2D)과
   ///   벡터 파일을 모두 낼 수 있게 한다.
   ///
-  ///   <para><b>마크업은 직접 만들지 않고 <see cref="TSCSvgBuilder"/> 에 위임한다</b> —
+  ///   <para><b>마크업은 직접 만들지 않고 <see cref="TSvgBuilder"/> 에 위임한다</b> —
   ///   숫자 서식(로케일 독립 소수점)·XML 이스케이프·<c>&lt;defs&gt;</c> 조립 규칙이 두 벌로
   ///   갈리지 않게 하기 위해서다.</para>
   ///
-  ///   <para><b>텍스트 측정은 DirectWrite</b>(<c>TSCD2DCanvas.MeasureText</c>)로 한다. GDI 근사
+  ///   <para><b>텍스트 측정은 DirectWrite</b>(<c>TD2DCanvas.MeasureText</c>)로 한다. GDI 근사
   ///   대신 래스터 백엔드와 <b>같은 엔진</b>을 쓰므로 화면과 SVG 의 글자 폭이 어긋나지 않는다
   ///   — 라벨 정렬·겹침 회피가 두 출력에서 같은 결과를 낸다. 측정에는 렌더타깃이 필요 없어
   ///   DC 바인딩 없이 동작한다.</para>
   /// </summary>
-  TSCSvgCanvas = class(TSCCanvasBase)
+  TSvgCanvas = class(TCanvasBase)
   private
-    FBuilder: TSCSvgBuilder;
+    FBuilder: TSvgBuilder;
     { 등록한 그림 — data URI 문자열로 들고 있다가 <image> 에 그대로 넣는다. }
     FImages: TStringList;
     FClipDepth: Integer;
@@ -46,16 +46,16 @@ type
     FFontSize: Single;
     FHeight: Integer;
     { 텍스트 측정 전용 D2D 캔버스 — 렌더타깃 없이 DirectWrite 레이아웃만 쓴다(클래스 주석 참조). }
-    FMeasurer: TSCD2DCanvas;
+    FMeasurer: TD2DCanvas;
     FPath: TStringBuilder;
     FWidth: Integer;
 
     { 현재 경로를 d 속성 문자열로. 비어 있으면 빈 문자열(호출부가 그리기를 건너뛴다). }
     function  PathData: string;
     { ARGB → SVG 색/불투명도를 담은 스타일. 채움용/스트로크용을 구분해서 만든다. }
-    function  FillStyle(const AColor: TSCColor): TSCSvgStyle;
+    function  FillStyle(const AColor: TSCColor): TSvgStyle;
     function  StrokeStyle(const AColor: TSCColor; AWidth: Single;
-      const ADashArray: string = ''): TSCSvgStyle;
+      const ADashArray: string = ''): TSvgStyle;
     function  ColorText(const AColor: TSCColor): string;
     { 2색 선형 그라디언트를 defs 에 등록하고 'url(#id)' 를 돌려준다. }
     function  GradientRef(const AColor1, AColor2: TSCColor; const ABounds: TRectF;
@@ -145,20 +145,20 @@ type
     /// <summary>현재 경로에 선 굵기의 배수로 지정한 대시 패턴을 적용한다. 패턴이 비어 있으면 실선으로 그린다.</summary>
     /// <remarks>주의: 대시 오프셋, 선 끝과 이음새 모양, 마이터 한계는 적용하지 않는다.</remarks>
     procedure StrokePathEx(const AColor: TSCColor; AWidth: Single;
-      const AStroke: TSCStrokeStyle); override;
+      const AStroke: TStrokeStyle); override;
     /// <summary>이후 그리기에 지정한 아핀 변환을 적용하는 SVG 그룹을 연다.</summary>
     /// <remarks>주의: 클립과 변환은 같은 그룹 스택을 쓰므로 연 순서의 역순으로 닫는다.</remarks>
-    procedure PushTransform(const AMatrix: TSCMatrix); overload; override;
+    procedure PushTransform(const AMatrix: TMatrix); overload; override;
     /// <summary><c>PopClip</c> 과 같이 가장 안쪽 SVG 그룹을 닫아 그 그룹의 적용 범위를 끝낸다.</summary>
     procedure PopTransform; override;
 
     /// <summary>픽셀 그리드를 셀당 <c>&lt;rect&gt;</c> 로 그린다. <c>ASmooth</c> 는 무시된다 —
     ///   SVG 에는 대응하는 최근접/보간 확대 개념이 없다.</summary>
     function  CreateImage(AWidth, AHeight: Integer; APixels: PByte; AStride: Integer;
-      AFormat: TSCCanvasPixelFormat): TSCCanvasImage; override;
+      AFormat: TCanvasPixelFormat): TCanvasImage; override;
     /// <summary>등록된 PNG 를 지정 사각형의 폭과 높이에 맞춰 삽입한다. 범위를 벗어난 핸들은 건너뛴다.</summary>
     /// <param name="ASmooth">False 면 SVG 의 <c>image-rendering</c> 을 <c>pixelated</c> 로, True 면 <c>auto</c> 로 지정한다.</param>
-    procedure DrawImage(AImage: TSCCanvasImage; const ARect: TRectF;
+    procedure DrawImage(AImage: TCanvasImage; const ARect: TRectF;
       AOpacity: Single = 1.0; ASmooth: Boolean = True); override;
     /// <summary>대상 사각형을 격자로 나누고 행 우선으로 받은 각 픽셀을 사각형으로 그린다.</summary>
     /// <remarks><c>ASmooth</c> 는 적용하지 않는다. 격자 크기가 양수가 아니거나 색 배열이 셀 수보다 짧으면 그리지 않는다.</remarks>
@@ -185,9 +185,9 @@ uses
   SCAtomicFile;
 {$ENDREGION}
 
-{$REGION 'TSCSvgCanvas'}
+{$REGION 'TSvgCanvas'}
 
-constructor TSCSvgCanvas.Create(AWidth, AHeight: Integer);
+constructor TSvgCanvas.Create(AWidth, AHeight: Integer);
 begin
   inherited Create;
 
@@ -195,13 +195,13 @@ begin
   FHeight := AHeight;
   FPath := TStringBuilder.Create;
   FImages := TStringList.Create;
-  FBuilder := TSCSvgBuilder.Create(AWidth, AHeight, Format('0 0 %d %d', [AWidth, AHeight]));
-  FMeasurer := TSCD2DCanvas.Create;
+  FBuilder := TSvgBuilder.Create(AWidth, AHeight, Format('0 0 %d %d', [AWidth, AHeight]));
+  FMeasurer := TD2DCanvas.Create;
   FFontFamily := 'Segoe UI';
   FFontSize := 9;
 end;
 
-destructor TSCSvgCanvas.Destroy;
+destructor TSvgCanvas.Destroy;
 begin
   FreeAndNil(FMeasurer);
   FreeAndNil(FBuilder);
@@ -211,7 +211,7 @@ begin
   inherited;
 end;
 
-procedure TSCSvgCanvas.AppendArc(ACx, ACy, AR, AStart, ASweep: Single);
+procedure TSvgCanvas.AppendArc(ACx, ACy, AR, AStart, ASweep: Single);
 begin
   var LSx := ACx + AR * Cos(AStart);
   var LSy := ACy + AR * Sin(AStart);
@@ -257,16 +257,16 @@ begin
     .Append(' ');
 end;
 
-function TSCSvgCanvas.AsSvg: string;
+function TSvgCanvas.AsSvg: string;
 begin
   Result := FBuilder.ToString;
 end;
 
-function TSCSvgCanvas.BeginDraw: Boolean;
+function TSvgCanvas.BeginDraw: Boolean;
 begin
   { 빌더에는 비우기 연산이 없으므로 새로 만든다 — 프레임마다 문서 하나. }
   FreeAndNil(FBuilder);
-  FBuilder := TSCSvgBuilder.Create(FWidth, FHeight, Format('0 0 %d %d', [FWidth, FHeight]));
+  FBuilder := TSvgBuilder.Create(FWidth, FHeight, Format('0 0 %d %d', [FWidth, FHeight]));
   FPath.Clear;
 
   // 새 문서에는 그림 정의가 아직 없다 — 처음 그릴 때 다시 싣는다(DrawImage 참조).
@@ -279,12 +279,12 @@ begin
   Result := True;
 end;
 
-procedure TSCSvgCanvas.BeginPath;
+procedure TSvgCanvas.BeginPath;
 begin
   FPath.Clear;
 end;
 
-procedure TSCSvgCanvas.BezierTo(ACX1, ACY1, ACX2, ACY2, AX, AY: Single);
+procedure TSvgCanvas.BezierTo(ACX1, ACY1, ACX2, ACY2, AX, AY: Single);
 begin
   FPath
     .Append('C ')
@@ -302,22 +302,22 @@ begin
     .Append(' ');
 end;
 
-procedure TSCSvgCanvas.Clear(const AColor: TSCColor);
+procedure TSvgCanvas.Clear(const AColor: TSCColor);
 begin
   FillRect(RectF(0, 0, FWidth, FHeight), AColor);
 end;
 
-procedure TSCSvgCanvas.ClosePath;
+procedure TSvgCanvas.ClosePath;
 begin
   FPath.Append('Z ');
 end;
 
-function TSCSvgCanvas.ColorText(const AColor: TSCColor): string;
+function TSvgCanvas.ColorText(const AColor: TSCColor): string;
 begin
   Result := Format('rgb(%d,%d,%d)', [AColor.R, AColor.G, AColor.B]);
 end;
 
-procedure TSCSvgCanvas.DrawLine(AX1, AY1, AX2, AY2: Single; const AColor: TSCColor; AWidth: Single);
+procedure TSvgCanvas.DrawLine(AX1, AY1, AX2, AY2: Single; const AColor: TSCColor; AWidth: Single);
 begin
   FBuilder.AddLine(AX1, AY1, AX2, AY2, StrokeStyle(AColor, AWidth));
 end;
@@ -428,8 +428,8 @@ begin
     LOut.Free;
   end;
 end;
-function TSCSvgCanvas.CreateImage(AWidth, AHeight: Integer; APixels: PByte;
-  AStride: Integer; AFormat: TSCCanvasPixelFormat): TSCCanvasImage;
+function TSvgCanvas.CreateImage(AWidth, AHeight: Integer; APixels: PByte;
+  AStride: Integer; AFormat: TCanvasPixelFormat): TCanvasImage;
 begin
   Result := 0;
 
@@ -525,7 +525,7 @@ begin
   Result := FImages.Count;
 end;
 
-procedure TSCSvgCanvas.DrawImage(AImage: TSCCanvasImage; const ARect: TRectF;
+procedure TSvgCanvas.DrawImage(AImage: TCanvasImage; const ARect: TRectF;
   AOpacity: Single; ASmooth: Boolean);
 begin
   if (AImage <= 0) or (AImage > FImages.Count) then
@@ -565,7 +565,7 @@ begin
     [ARect.Width, ARect.Height, ARect.Left, ARect.Top, LRender, LOpacity, LId, LId], TFormatSettings.Invariant));
 end;
 
-procedure TSCSvgCanvas.DrawPixels(const ARect: TRectF; const ARgba: TArray<TSCColor>; AGridW, AGridH: Integer; ASmooth: Boolean);
+procedure TSvgCanvas.DrawPixels(const ARect: TRectF; const ARgba: TArray<TSCColor>; AGridW, AGridH: Integer; ASmooth: Boolean);
 begin
   if (AGridW <= 0) or (AGridH <= 0) or (Length(ARgba) < AGridW * AGridH) then
   begin
@@ -586,9 +586,9 @@ begin
   end;
 end;
 
-procedure TSCSvgCanvas.DrawText(const AText: string; AX, AY: Single; const AColor: TSCColor; AAlign: TSCTextAlign; AAngle: Single);
+procedure TSvgCanvas.DrawText(const AText: string; AX, AY: Single; const AColor: TSCColor; AAlign: TSCTextAlign; AAngle: Single);
 const
-  ANCHORS: array[TSCTextAlign] of TSCSvgTextAnchor = (taStart, taMiddle, taEnd);
+  ANCHORS: array[TSCTextAlign] of TSvgTextAnchor = (taStart, taMiddle, taEnd);
 begin
   var LWeight := fwNormal;
   if FFontBold then
@@ -614,7 +614,7 @@ begin
   FBuilder.AddText(AX, AY, AText, FontPx, FillStyle(AColor), FFontFamily, ANCHORS[AAlign], LWeight, LStyle, sbTextBeforeEdge, LTransform);
 end;
 
-procedure TSCSvgCanvas.EndDraw;
+procedure TSvgCanvas.EndDraw;
 begin
   { D2D 의 클립 스택 방어와 같은 취지 — 짝이 안 맞는 PushClip 을 문서 끝에서 강제로 닫는다.
     닫지 않으면 <g> 가 열린 채 남아 문서 자체가 깨진다. }
@@ -625,12 +625,12 @@ begin
   end;
 end;
 
-procedure TSCSvgCanvas.FillCircle(ACX, ACY, AR: Single; const AColor: TSCColor);
+procedure TSvgCanvas.FillCircle(ACX, ACY, AR: Single; const AColor: TSCColor);
 begin
   FBuilder.AddCircle(ACX, ACY, AR, FillStyle(AColor));
 end;
 
-procedure TSCSvgCanvas.FillPath(const AColor: TSCColor);
+procedure TSvgCanvas.FillPath(const AColor: TSCColor);
 begin
   var LData := PathData;
   if LData = '' then
@@ -641,7 +641,7 @@ begin
   FBuilder.AddPath(LData, FillStyle(AColor));
 end;
 
-procedure TSCSvgCanvas.FillPathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF; AVertical: Boolean);
+procedure TSvgCanvas.FillPathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF; AVertical: Boolean);
 begin
   var LData := PathData;
   if LData = '' then
@@ -649,38 +649,38 @@ begin
     Exit;
   end;
 
-  var LStyle := TSCSvgStyle.Default;
+  var LStyle := TSvgStyle.Default;
   LStyle.Fill := GradientRef(AColor1, AColor2, ABounds, AVertical);
   FBuilder.AddPath(LData, LStyle);
 end;
 
-procedure TSCSvgCanvas.FillRect(const ARect: TRectF; const AColor: TSCColor);
+procedure TSvgCanvas.FillRect(const ARect: TRectF; const AColor: TSCColor);
 begin
   FBuilder.AddRect(ARect.Left, ARect.Top, ARect.Width, ARect.Height, FillStyle(AColor));
 end;
 
-procedure TSCSvgCanvas.FillRectGradient(const ARect: TRectF; const AColor1, AColor2: TSCColor; AVertical: Boolean);
+procedure TSvgCanvas.FillRectGradient(const ARect: TRectF; const AColor1, AColor2: TSCColor; AVertical: Boolean);
 begin
-  var LStyle := TSCSvgStyle.Default;
+  var LStyle := TSvgStyle.Default;
   LStyle.Fill := GradientRef(AColor1, AColor2, ARect, AVertical);
   FBuilder.AddRect(ARect.Left, ARect.Top, ARect.Width, ARect.Height, LStyle);
 end;
 
-function TSCSvgCanvas.FillStyle(const AColor: TSCColor): TSCSvgStyle;
+function TSvgCanvas.FillStyle(const AColor: TSCColor): TSvgStyle;
 begin
-  Result := TSCSvgStyle.Default;
+  Result := TSvgStyle.Default;
   Result.Fill := ColorText(AColor);
   Result.FillOpacity := AColor.AlphaF;
   Result.Stroke := '';
 end;
 
-function TSCSvgCanvas.FontPx: Single;
+function TSvgCanvas.FontPx: Single;
 begin
   { pt → px em 높이. D2D 백엔드가 IDWriteTextFormat 에 넘기는 환산과 같아야 글자 크기가 맞는다. }
   Result := FFontSize * 96 / 72;
 end;
 
-function TSCSvgCanvas.GradientRef(const AColor1, AColor2: TSCColor; const ABounds: TRectF; AVertical: Boolean): string;
+function TSvgCanvas.GradientRef(const AColor1, AColor2: TSCColor; const ABounds: TRectF; AVertical: Boolean): string;
 begin
   var LX1 := ABounds.Left;
   var LY1 := ABounds.Top;
@@ -696,29 +696,29 @@ begin
     감싸면 url(#url(#id)) 가 되어 뷰어가 그라디언트를 못 찾고 도형이 검게 칠해진다. }
   Result := FBuilder
     .AddLinearGradient(LX1, LY1, LX2, LY2, [
-      TSCSvgGradientStop.Create(0, ColorText(AColor1), AColor1.AlphaF),
-      TSCSvgGradientStop.Create(1, ColorText(AColor2), AColor2.AlphaF)]
+      TSvgGradientStop.Create(0, ColorText(AColor1), AColor1.AlphaF),
+      TSvgGradientStop.Create(1, ColorText(AColor2), AColor2.AlphaF)]
     );
 end;
 
-procedure TSCSvgCanvas.LineTo(AX, AY: Single);
+procedure TSvgCanvas.LineTo(AX, AY: Single);
 begin
   FPath.Append('L ').Append(SvgNum(AX)).Append(' ').Append(SvgNum(AY)).Append(' ');
 end;
 
-function TSCSvgCanvas.MeasureText(const AText: string): TSizeF;
+function TSvgCanvas.MeasureText(const AText: string): TSizeF;
 begin
   { 래스터 백엔드와 같은 DirectWrite 엔진 — 렌더타깃 없이 레이아웃만 만든다(클래스 주석 참조). }
   FMeasurer.SetFont(FFontFamily, FFontSize, FFontBold, FFontItalic);
   Result := FMeasurer.MeasureText(AText);
 end;
 
-procedure TSCSvgCanvas.MoveTo(AX, AY: Single);
+procedure TSvgCanvas.MoveTo(AX, AY: Single);
 begin
   FPath.Append('M ').Append(SvgNum(AX)).Append(' ').Append(SvgNum(AY)).Append(' ');
 end;
 
-procedure TSCSvgCanvas.PathArc(ACx, ACy, AR: Single; AStartRad, ASweepRad: Single);
+procedure TSvgCanvas.PathArc(ACx, ACy, AR: Single; AStartRad, ASweepRad: Single);
 begin
   { 완전한 원(|sweep|≥2π)은 SVG 호 1개로 표현할 수 없다(시작점=끝점이라 축퇴) — 반원 2개로 나눈다. }
   if Abs(ASweepRad) >= 2 * Pi - 1E-4 then
@@ -737,12 +737,12 @@ begin
   AppendArc(ACx, ACy, AR, AStartRad, ASweepRad);
 end;
 
-function TSCSvgCanvas.PathData: string;
+function TSvgCanvas.PathData: string;
 begin
   Result := FPath.ToString;
 end;
 
-procedure TSCSvgCanvas.PopClip;
+procedure TSvgCanvas.PopClip;
 begin
   if FClipDepth <= 0 then
   begin
@@ -753,7 +753,7 @@ begin
   Dec(FClipDepth);
 end;
 
-procedure TSCSvgCanvas.PushClip(const ARect: TRectF);
+procedure TSvgCanvas.PushClip(const ARect: TRectF);
 begin
   var LId := Format('clip%d', [FClipCounter]);
   Inc(FClipCounter);
@@ -766,7 +766,7 @@ begin
   Inc(FClipDepth);
 end;
 
-procedure TSCSvgCanvas.PushClipPath;
+procedure TSvgCanvas.PushClipPath;
 begin
   var LData := PathData;
 
@@ -791,9 +791,9 @@ begin
 end;
 
 { 주의: SVG 는 Y 가 아래로 가는 화면 좌표계라 PDF 와 달리 <b>켤레(뒤집기)가 필요 없다</b> —
-  matrix(a,b,c,d,e,f) 의 성분 순서도 TSCMatrix 와 그대로 같다.
+  matrix(a,b,c,d,e,f) 의 성분 순서도 TMatrix 와 그대로 같다.
   주의: 클립과 같은 <g> 스택을 쓴다(계약: 연 순서의 역순으로 닫을 것). }
-procedure TSCSvgCanvas.PushTransform(const AMatrix: TSCMatrix);
+procedure TSvgCanvas.PushTransform(const AMatrix: TMatrix);
 begin
   FBuilder.AddRaw(Format('  <g transform="matrix(%s,%s,%s,%s,%s,%s)">',
     [SvgNum(AMatrix.M11), SvgNum(AMatrix.M12), SvgNum(AMatrix.M21),
@@ -801,17 +801,17 @@ begin
   Inc(FClipDepth);
 end;
 
-procedure TSCSvgCanvas.PopTransform;
+procedure TSvgCanvas.PopTransform;
 begin
   PopClip;
 end;
 
-procedure TSCSvgCanvas.SaveToFile(const APath: string);
+procedure TSvgCanvas.SaveToFile(const APath: string);
 begin
   TSCAtomicFile.WriteAllText(APath, AsSvg, True);
 end;
 
-procedure TSCSvgCanvas.SetFont(const AFamily: string; ASize: Single; ABold: Boolean; AItalic: Boolean);
+procedure TSvgCanvas.SetFont(const AFamily: string; ASize: Single; ABold: Boolean; AItalic: Boolean);
 begin
   FFontFamily := AFamily;
   FFontSize := ASize;
@@ -819,27 +819,27 @@ begin
   FFontItalic := AItalic;
 end;
 
-function TSCSvgCanvas.FontFamily: string;
+function TSvgCanvas.FontFamily: string;
 begin
   Result := FFontFamily;
 end;
 
-function TSCSvgCanvas.FontSize: Single;
+function TSvgCanvas.FontSize: Single;
 begin
   Result := FFontSize;
 end;
 
-function TSCSvgCanvas.FontBold: Boolean;
+function TSvgCanvas.FontBold: Boolean;
 begin
   Result := FFontBold;
 end;
 
-function TSCSvgCanvas.FontItalic: Boolean;
+function TSvgCanvas.FontItalic: Boolean;
 begin
   Result := FFontItalic;
 end;
 
-procedure TSCSvgCanvas.StrokePath(const AColor: TSCColor; AWidth: Single);
+procedure TSvgCanvas.StrokePath(const AColor: TSCColor; AWidth: Single);
 begin
   var LData := PathData;
   if LData = '' then
@@ -850,7 +850,7 @@ begin
   FBuilder.AddPath(LData, StrokeStyle(AColor, AWidth));
 end;
 
-procedure TSCSvgCanvas.StrokePathDashed(const AColor: TSCColor; AWidth: Single; ADotted: Boolean);
+procedure TSvgCanvas.StrokePathDashed(const AColor: TSCColor; AWidth: Single; ADotted: Boolean);
 begin
   var LData := PathData;
   if LData = '' then
@@ -867,8 +867,8 @@ begin
   FBuilder.AddPath(LData, StrokeStyle(AColor, AWidth, LDashes));
 end;
 
-procedure TSCSvgCanvas.StrokePathEx(const AColor: TSCColor; AWidth: Single;
-  const AStroke: TSCStrokeStyle);
+procedure TSvgCanvas.StrokePathEx(const AColor: TSCColor; AWidth: Single;
+  const AStroke: TStrokeStyle);
 begin
   var LData := PathData;
   if LData = '' then
@@ -898,7 +898,7 @@ begin
   FBuilder.AddPath(LData, StrokeStyle(AColor, AWidth, LDashes));
 end;
 
-procedure TSCSvgCanvas.StrokePathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF; AVertical: Boolean; AWidth: Single);
+procedure TSvgCanvas.StrokePathGradient(const AColor1, AColor2: TSCColor; const ABounds: TRectF; AVertical: Boolean; AWidth: Single);
 begin
   var LData := PathData;
   if LData = '' then
@@ -906,22 +906,22 @@ begin
     Exit;
   end;
 
-  var LStyle := TSCSvgStyle.Default;
+  var LStyle := TSvgStyle.Default;
   LStyle.Fill := 'none';
   LStyle.Stroke := GradientRef(AColor1, AColor2, ABounds, AVertical);
   LStyle.StrokeWidth := AWidth;
   FBuilder.AddPath(LData, LStyle);
 end;
 
-procedure TSCSvgCanvas.StrokeRect(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
+procedure TSvgCanvas.StrokeRect(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
 begin
   FBuilder.AddRect(ARect.Left, ARect.Top, ARect.Width, ARect.Height,
     StrokeStyle(AColor, AWidth));
 end;
 
-function TSCSvgCanvas.StrokeStyle(const AColor: TSCColor; AWidth: Single; const ADashArray: string): TSCSvgStyle;
+function TSvgCanvas.StrokeStyle(const AColor: TSCColor; AWidth: Single; const ADashArray: string): TSvgStyle;
 begin
-  Result := TSCSvgStyle.Default;
+  Result := TSvgStyle.Default;
   Result.Fill := 'none';
   Result.Stroke := ColorText(AColor);
   Result.StrokeOpacity := AColor.AlphaF;

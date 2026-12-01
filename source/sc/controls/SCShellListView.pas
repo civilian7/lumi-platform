@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   TSCShellListView — TSCListView 확장. 셸 폴더 내용을 4모드로 표시.
+///   TShellListView — TListView 확장. 셸 폴더 내용을 4모드로 표시.
 ///   시스템 아이콘 캐시, 폴더 더블클릭 진입, PerMonitorV2 DPI 지원.
 /// </summary>
 unit SCShellListView;
@@ -21,14 +21,14 @@ uses
 type
   /// <summary>
   ///   셸 폴더 내용을 표시하는 D2D 리스트 컨트롤.
-  ///   TSCListView 를 확장해 시스템 아이콘 표시, 폴더 더블클릭 진입,
+  ///   TListView 를 확장해 시스템 아이콘 표시, 폴더 더블클릭 진입,
   ///   이름/크기/종류/수정일 4컬럼 상세 뷰를 제공한다.
   ///   RootFolder 가 변경되면 SCEnumShellChildren 으로 자식 항목을 열거한다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCShellListView = class(TSCListView)
+  TShellListView = class(TListView)
   private
-    FIconCache: TSCShellIconCache;
+    FIconCache: TShellIconCache;
     FLastDeviceGen: Cardinal;
     FAllowExecute: Boolean;
     FAllowShellMenu: Boolean;
@@ -50,7 +50,7 @@ type
     FLoading: Boolean;
     { 마지막으로 열거한 폴더의 항목 전부(걸러 낸 것 포함)와 그 폴더·조건. 필터만 바뀌면 디스크를 다시 읽지 않고
       이것을 다시 거른다. 아이템의 Data 는 여기 든 노드를 가리키기만 한다. }
-    FAllNodes: TObjectList<TSCShellNode>;
+    FAllNodes: TObjectList<TShellNode>;
     FNodesFolder: string;
     FNodesShowFiles: Boolean;
     FNodesValid: Boolean;
@@ -59,7 +59,7 @@ type
     FOnLoaded: TNotifyEvent;
 
     /// <summary>열거 결과를 아이템으로 옮긴다(동기·비동기 공통 경로).</summary>
-    procedure FillItems(AKids: TObjectList<TSCShellNode>);
+    procedure FillItems(AKids: TObjectList<TShellNode>);
     /// <summary>들고 있는 열거 결과를 지금의 필터로 걸러 아이템으로 낸다.</summary>
     procedure BuildItemsFromNodes;
     /// <summary>필터가 바뀌었다 — 열거 결과가 지금 폴더의 것이면 다시 거르기만 하고, 아니면 다시 읽는다.</summary>
@@ -273,9 +273,9 @@ begin
   end;
 end;
 
-{$REGION 'TSCShellListView'}
+{$REGION 'TShellListView'}
 
-constructor TSCShellListView.Create(AOwner: TComponent);
+constructor TShellListView.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -285,7 +285,7 @@ begin
   FParentIconIndex := -1;
   FAsyncLoad := True;
   FAlive := TSCAsync.NewAliveToken;
-  FIconCache := TSCShellIconCache.Create;
+  FIconCache := TShellIconCache.Create;
 
   { 컬럼 4개 추가 — 96DPI 기준 논리 픽셀, 렌더 시 MulDiv 로 DPI 스케일 }
   var LCol := Columns.Add;
@@ -306,7 +306,7 @@ begin
   LCol.Width   := 130;
 end;
 
-function TSCShellListView.IsColumnsStored: Boolean;
+function TShellListView.IsColumnsStored: Boolean;
 const
   CKeys: array[0..3] of string = ('shelllistview.col.name', 'shelllistview.col.size', 'shelllistview.col.type',
     'shelllistview.col.modified');
@@ -333,7 +333,7 @@ begin
   Result := SCStoredUnlessDefault(Self, LDefault);
 end;
 
-destructor TSCShellListView.Destroy;
+destructor TShellListView.Destroy;
 begin
   { 주의: 표식을 먼저 내린다 — 아직 돌고 있는 워커의 결과가 이 뒤에 도착해도 아무것도 만지지
     않는다. 토큰은 참조 카운트로 살아 있으므로 그 콜백이 안전하게 읽고 물러난다. }
@@ -345,7 +345,7 @@ begin
   FreeAndNil(FAllNodes);
 end;
 
-function TSCShellListView.MatchesMask(const AName: string): Boolean;
+function TShellListView.MatchesMask(const AName: string): Boolean;
 begin
   if FFileMask = '' then
   begin
@@ -375,7 +375,7 @@ begin
   Result := False;
 end;
 
-procedure TSCShellListView.ReloadItems;
+procedure TShellListView.ReloadItems;
 var
   { 완료 콜백이 캡처한다 — 인라인 변수는 캡처할 수 없다. }
   LGen: Integer;
@@ -415,7 +415,7 @@ begin
 
   FLoading := True;
   SCEnumShellChildrenAsync(FRootFolder, FShowFiles, FAlive,
-    procedure(AItems: TObjectList<TSCShellNode>)
+    procedure(AItems: TObjectList<TShellNode>)
     begin
       { 주의: 그 사이 더 새 요청이 있었다 — 늦게 온 옛 결과로 덮으면 화면이 뒤로 간다. }
       if LGen <> FLoadGen then
@@ -429,7 +429,7 @@ begin
     end);
 end;
 
-procedure TSCShellListView.DoLoaded;
+procedure TShellListView.DoLoaded;
 begin
   if Assigned(FOnLoaded) then
   begin
@@ -437,12 +437,12 @@ begin
   end;
 end;
 
-procedure TSCShellListView.FillItems(AKids: TObjectList<TSCShellNode>);
+procedure TShellListView.FillItems(AKids: TObjectList<TShellNode>);
 begin
   { 노드를 전부 넘겨받아 든다 — 걸러 낸 것도 버리지 않는다(필터가 바뀌면 다시 쓴다). }
   if FAllNodes = nil then
   begin
-    FAllNodes := TObjectList<TSCShellNode>.Create(True);
+    FAllNodes := TObjectList<TShellNode>.Create(True);
   end;
 
   AKids.OwnsObjects := False;
@@ -460,7 +460,7 @@ begin
   BuildItemsFromNodes;
 end;
 
-procedure TSCShellListView.RefilterItems;
+procedure TShellListView.RefilterItems;
 begin
   if csDestroying in ComponentState then
   begin
@@ -486,7 +486,7 @@ begin
   DoLoaded;
 end;
 
-procedure TSCShellListView.BuildItemsFromNodes;
+procedure TShellListView.BuildItemsFromNodes;
 begin
   BeginUpdate;   { 대량 추가 — 레이아웃 1회만(O(N²) 방지) }
   try
@@ -555,7 +555,7 @@ begin
   end;
 end;
 
-procedure TSCShellListView.SetRootFolder(const AValue: string);
+procedure TShellListView.SetRootFolder(const AValue: string);
 begin
   if csDestroying in ComponentState then
   begin
@@ -577,7 +577,7 @@ begin
   end;
 end;
 
-procedure TSCShellListView.SetFileMask(const AValue: string);
+procedure TShellListView.SetFileMask(const AValue: string);
 begin
   if FFileMask = AValue then
   begin
@@ -588,7 +588,7 @@ begin
   RefilterItems;
 end;
 
-procedure TSCShellListView.SetNameFilter(const AValue: string);
+procedure TShellListView.SetNameFilter(const AValue: string);
 begin
   if FNameFilter = AValue then
   begin
@@ -599,7 +599,7 @@ begin
   RefilterItems;
 end;
 
-procedure TSCShellListView.SetShowFolders(AValue: Boolean);
+procedure TShellListView.SetShowFolders(AValue: Boolean);
 begin
   if FShowFolders = AValue then
   begin
@@ -610,7 +610,7 @@ begin
   RefilterItems;
 end;
 
-procedure TSCShellListView.SetShowParentItem(AValue: Boolean);
+procedure TShellListView.SetShowParentItem(AValue: Boolean);
 begin
   if FShowParentItem = AValue then
   begin
@@ -621,14 +621,14 @@ begin
   RefilterItems;
 end;
 
-function TSCShellListView.HasParentFolder: Boolean;
+function TShellListView.HasParentFolder: Boolean;
 begin
   { 주의: 셸 네임스페이스에 물어야 한다 — 드라이브 루트('C:\')의 부모는 「내 PC」이지 없음이
     아니다. 경로 문자열을 자르는 옛 판정은 거기서 False 를 주어 <c>..</c> 줄을 내지 않았다. }
   Result := (FRootFolder <> '') and (SCShellParentOf(FRootFolder) <> '');
 end;
 
-procedure TSCShellListView.SetShowFiles(AValue: Boolean);
+procedure TShellListView.SetShowFiles(AValue: Boolean);
 begin
   if FShowFiles = AValue then
   begin
@@ -639,7 +639,7 @@ begin
   ReloadItems;
 end;
 
-function TSCShellListView.ItemIconBitmap(AIndex: Integer): ID2D1Bitmap;
+function TShellListView.ItemIconBitmap(AIndex: Integer): ID2D1Bitmap;
 begin
   Result := nil;
 
@@ -684,7 +684,7 @@ begin
     Exit;
   end;
 
-  if not (Items[AIndex].Data is TSCShellNode) then
+  if not (Items[AIndex].Data is TShellNode) then
   begin
     Exit;
   end;
@@ -697,12 +697,12 @@ begin
   end;
 
   Result := FIconCache.IconBitmap(
-    TSCShellNode(Items[AIndex].Data).SysIconIndex,
+    TShellNode(Items[AIndex].Data).SysIconIndex,
     MulDiv(LSize, CurrentPPI, 96),
     D2D);
 end;
 
-function TSCShellListView.SelectedPath: string;
+function TShellListView.SelectedPath: string;
 begin
   Result := '';
   if (SelectedIndex < 0) or (SelectedIndex >= Count) then
@@ -710,26 +710,26 @@ begin
     Exit;
   end;
 
-  if Items[SelectedIndex].Data is TSCShellNode then
+  if Items[SelectedIndex].Data is TShellNode then
   begin
-    Result := TSCShellNode(Items[SelectedIndex].Data).PathName;
+    Result := TShellNode(Items[SelectedIndex].Data).PathName;
   end;
 end;
 
-function TSCShellListView.SelectedPaths: TArray<string>;
+function TShellListView.SelectedPaths: TArray<string>;
 begin
   Result := [];
 
   for var I in SelectedIndices do
   begin
-    if Items[I].Data is TSCShellNode then
+    if Items[I].Data is TShellNode then
     begin
-      Result := Result + [TSCShellNode(Items[I].Data).PathName];
+      Result := Result + [TShellNode(Items[I].Data).PathName];
     end;
   end;
 end;
 
-procedure TSCShellListView.GoUp;
+procedure TShellListView.GoUp;
 begin
   if FRootFolder = '' then
   begin
@@ -743,12 +743,12 @@ begin
   RootFolder := SCShellParentOf(FRootFolder);
 end;
 
-procedure TSCShellListView.RefreshFolder;
+procedure TShellListView.RefreshFolder;
 begin
   ReloadItems;
 end;
 
-procedure TSCShellListView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TShellListView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -788,7 +788,7 @@ begin
   SCShowShellContextMenu(Handle, LPath, LPt.X, LPt.Y);
 end;
 
-procedure TSCShellListView.DblClick;
+procedure TShellListView.DblClick;
 begin
   if csDestroying in ComponentState then
   begin
@@ -800,7 +800,7 @@ begin
     <c>SelectedIndex = 0</c> 으로 보던 판은 선택이 그 줄에 있지 <b>않은</b> 순간(더블클릭의
     두 번째 누름에서 선택이 아직 옮겨지지 않은 경우 등)에 조용히 새어 나갔다. }
   if FHasParentRow and (SelectedIndex >= 0) and (SelectedIndex < Count) and
-    not (Items[SelectedIndex].Data is TSCShellNode) then
+    not (Items[SelectedIndex].Data is TShellNode) then
   begin
     GoUp;
 
@@ -811,9 +811,9 @@ begin
   begin
     var LItem := Items[SelectedIndex];
 
-    if LItem.Data is TSCShellNode then
+    if LItem.Data is TShellNode then
     begin
-      var LNode := TSCShellNode(LItem.Data);
+      var LNode := TShellNode(LItem.Data);
 
       if LNode.IsFolder then
       begin

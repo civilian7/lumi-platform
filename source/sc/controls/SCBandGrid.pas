@@ -7,7 +7,7 @@
 ///   렌더·히트테스트·좌표 계산은 기반 그리드가 슬롯 목록만 보고 처리하므로, 여기서 긴 렌더
 ///   함수를 복제하지 않는다.
 ///
-///   <para>주의: 밴드 정보를 <c>TSCGridColumn</c> 에 넣지 않고 이 클래스가 따로 들고 있는 이유는,
+///   <para>주의: 밴드 정보를 <c>TGridColumn</c> 에 넣지 않고 이 클래스가 따로 들고 있는 이유는,
 ///   평면 그리드를 쓰는 사람에게 아무 의미 없는 속성이 오브젝트 인스펙터와 <c>.dfm</c> 에
 ///   노출되지 않게 하기 위해서다.</para>
 ///
@@ -48,26 +48,26 @@ const
 
 type
   /// <summary>밴드를 어느 쪽에 고정할지.</summary>
-  TSCBandFixKind = (
+  TBandFixKind = (
     bfkNone,
     bfkLeft,
     bfkRight
   );
 
-  TSCBandGrid = class;
+  TBandGrid = class;
 
   /// <summary>컬럼을 묶는 밴드 하나. 다른 밴드의 자식이 될 수 있다.</summary>
-  TSCGridBand = class(TCollectionItem)
+  TGridBand = class(TCollectionItem)
   private
     FCaption: string;
     FCollapsed: Boolean;
-    FFixed: TSCBandFixKind;
+    FFixed: TBandFixKind;
     FLineCount: Integer;
     FParentIndex: Integer;
     FVisible: Boolean;
     procedure SetCaption(const AValue: string);
     procedure SetCollapsed(AValue: Boolean);
-    procedure SetFixed(AValue: TSCBandFixKind);
+    procedure SetFixed(AValue: TBandFixKind);
     procedure SetLineCount(AValue: Integer);
     procedure SetParentIndex(AValue: Integer);
     procedure SetVisible(AValue: Boolean);
@@ -99,7 +99,7 @@ type
     ///   바뀔 때마다 <c>FixedCols</c> 를 맞추는 일이 없도록 하려는 것입니다.
     ///   하위 밴드는 부모의 고정을 따릅니다.
     /// </remarks>
-    property Fixed: TSCBandFixKind read FFixed write SetFixed default bfkNone;
+    property Fixed: TBandFixKind read FFixed write SetFixed default bfkNone;
     /// <summary>이 밴드가 차지할 줄 수(기본 1). 2 이상이면 한 행이 여러 줄로 쌓입니다.</summary>
     property LineCount: Integer read FLineCount write SetLineCount default 1;
     /// <summary>부모 밴드 인덱스. -1 이면 최상위.</summary>
@@ -109,32 +109,32 @@ type
   end;
 
   /// <summary>밴드 컬렉션.</summary>
-  TSCGridBands = class(TSCOwnedCollection)
+  TGridBands = class(TSCOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCGridBand;
-    procedure SetItem(AIndex: Integer; AValue: TSCGridBand);
+    function  GetItem(AIndex: Integer): TGridBand;
+    procedure SetItem(AIndex: Integer; AValue: TGridBand);
   protected
     procedure Notify(AItem: TCollectionItem; AAction: TCollectionNotification); override;
     procedure Update(AItem: TCollectionItem); override;
   public
     /// <summary>컬렉션을 만든다.</summary>
     /// <param name="AOwner">소유 그리드.</param>
-    constructor Create(AOwner: TSCBandGrid);
+    constructor Create(AOwner: TBandGrid);
 
     /// <summary>빈 밴드를 추가한다.</summary>
-    function Add: TSCGridBand;
+    function Add: TGridBand;
     /// <summary>밴드를 추가한다.</summary>
     /// <param name="ACaption">헤더에 표시할 텍스트.</param>
     /// <param name="AParentIndex">부모 밴드 인덱스. -1 이면 최상위.</param>
     /// <returns>추가된 밴드.</returns>
-    function AddBand(const ACaption: string; AParentIndex: Integer = -1): TSCGridBand;
+    function AddBand(const ACaption: string; AParentIndex: Integer = -1): TGridBand;
 
     /// <summary>인덱스로 밴드에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCGridBand read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TGridBand read GetItem write SetItem; default;
   end;
 
   /// <summary>컬럼이 어느 밴드의 몇 번째 줄에 있는지.</summary>
-  TSCBandColumnInfo = record
+  TBandColumnInfo = record
     /// <summary>소속 밴드 인덱스. -1 이면 밴드 없음.</summary>
     BandIndex: Integer;
     /// <summary>밴드 안에서 몇 번째 줄인지. 기본 0.</summary>
@@ -143,12 +143,12 @@ type
 
   /// <summary>컬럼을 밴드로 묶는 그리드.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCBandGrid = class(TSCGrid)
+  TBandGrid = class(TSCGrid)
   strict private
-    FBands: TSCGridBands;
+    FBands: TGridBands;
     FBandRowHeight: Integer;
     /// <summary>컬럼 인덱스별 밴드 소속. 컬럼 수만큼 늘어난다.</summary>
-    FColumnInfo: TArray<TSCBandColumnInfo>;
+    FColumnInfo: TArray<TBandColumnInfo>;
     /// <summary><c>HeaderGroup</c> 에서 자동 변환한 밴드인지(사용자 정의와 구분).</summary>
     FAutoBands: Boolean;
 
@@ -170,7 +170,7 @@ type
     function  LineWeightSum(ACount: Integer): Integer;
     function  GetColumnLine(ACol: Integer): Integer;
     procedure SetBandRowHeight(AValue: Integer);
-    procedure SetBands(AValue: TSCGridBands);
+    procedure SetBands(AValue: TGridBands);
     procedure SetColumnBand(ACol: Integer; AValue: Integer);
     procedure SetColumnLine(ACol: Integer; AValue: Integer);
     /// <summary>컬럼 수에 맞춰 매핑 배열을 늘린다(새 칸은 밴드 없음).</summary>
@@ -205,10 +205,10 @@ type
     function  IsColumnCollapsedAway(ACol: Integer): Boolean;
     /// <summary>이 밴드에 적용되는 고정 방향. 조상 중 가장 바깥쪽 지정이 이긴다.</summary>
     /// <param name="ABandIndex">대상 밴드.</param>
-    function  BandFixKind(ABandIndex: Integer): TSCBandFixKind;
+    function  BandFixKind(ABandIndex: Integer): TBandFixKind;
     /// <summary>컬럼에 적용되는 고정 방향(밴드 기준). 밴드 고정이 없으면 <c>bfkNone</c>.</summary>
     /// <param name="ACol">컬럼 인덱스.</param>
-    function  ColumnFixKind(ACol: Integer): TSCBandFixKind;
+    function  ColumnFixKind(ACol: Integer): TBandFixKind;
     /// <summary>밴드 고정을 쓰는 밴드가 하나라도 있는지.</summary>
     function  HasBandFixing: Boolean;
     /// <summary>접을 만한 밴드인지 — 남는 칸 외에 감출 것이 있어야 글리프를 띄운다.</summary>
@@ -258,7 +258,7 @@ type
     procedure ColumnLineMetrics(ACol: Integer; out AStart, ASpan: Integer);
     /// <summary>다중 줄 배치를 만든다(<c>RowLineCount &gt; 1</c> 일 때만 쓴다).</summary>
     /// <param name="ASlots">채울 목록.</param>
-    procedure BuildMultiLineSlots(var ASlots: TArray<TSCGridCellSlot>);
+    procedure BuildMultiLineSlots(var ASlots: TArray<TGridCellSlot>);
     function  IsBandsStored: Boolean;
   protected
     /// <summary>
@@ -271,7 +271,7 @@ type
     function  HasColumnBands: Boolean;
     /// <summary>디자인 중 밴드 머리 → 그 밴드, 나머지는 열 머리글(상속).</summary>
     function  DesignItemAt(AX, AY: Integer): TPersistent; override;
-    procedure BuildCellSlots(var ASlots: TArray<TSCGridCellSlot>); override;
+    procedure BuildCellSlots(var ASlots: TArray<TGridCellSlot>); override;
     /// <summary>모든 밴드의 <c>LineCount</c> 중 최댓값. 밴드가 없으면 1.</summary>
     function  RowLineCount: Integer; override;
     function  HeaderTotalHeight: Integer; override;
@@ -279,7 +279,7 @@ type
     function  ColumnHeaderTop(ACol, ABandTop, AColTop: Integer): Integer; override;
     function  ColumnHeaderBottom(ACol, AColTop, AColBot: Integer): Integer; override;
     procedure PaintHeaderBandArea(ATop, ABottom: Integer;
-      AKind: TSCGridFixedKind; ABaseX, AClipLeft, AClipRight: Integer); override;
+      AKind: TGridFixedKind; ABaseX, AClipLeft, AClipRight: Integer); override;
   protected
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
@@ -295,7 +295,7 @@ type
     ///   <para><c>MoveColumn</c> 은 같은 위험을 알고 처리하고 있었는데 <b>추가·삭제만
     ///   빠져 있었다</b> — 통지가 오지 않아 손댈 자리조차 없었기 때문이다.</para>
     /// </remarks>
-    procedure ColumnNotify(AColumn: TSCGridColumn; AAction: TCollectionNotification); override;
+    procedure ColumnNotify(AColumn: TGridColumn; AAction: TCollectionNotification); override;
     /// <summary>
     ///   밴드가 접혔거나 숨겨져 <b>화면에서 빠진 컬럼</b>은 나오지 않는 것으로 본다.
     /// </summary>
@@ -359,7 +359,7 @@ type
     property ColumnLine[ACol: Integer]: Integer read GetColumnLine write SetColumnLine;
   published
     /// <summary>밴드 정의.</summary>
-    property Bands: TSCGridBands read FBands write SetBands stored IsBandsStored;
+    property Bands: TGridBands read FBands write SetBands stored IsBandsStored;
     /// <summary>
     ///   밴드 줄 하나의 높이(96DPI 논리값).
     /// </summary>
@@ -372,9 +372,9 @@ type
 
 implementation
 
-{$REGION 'TSCGridBand'}
+{$REGION 'TGridBand'}
 
-constructor TSCGridBand.Create(ACollection: TCollection);
+constructor TGridBand.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
 
@@ -383,11 +383,11 @@ begin
   FVisible := True;
 end;
 
-procedure TSCGridBand.Assign(ASource: TPersistent);
+procedure TGridBand.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCGridBand then
+  if ASource is TGridBand then
   begin
-    var LSrc := TSCGridBand(ASource);
+    var LSrc := TGridBand(ASource);
 
     FCaption := LSrc.FCaption;
     FLineCount := LSrc.FLineCount;
@@ -402,7 +402,7 @@ begin
   inherited;
 end;
 
-function TSCGridBand.GetDisplayName: string;
+function TGridBand.GetDisplayName: string;
 begin
   if FCaption <> '' then
   begin
@@ -412,15 +412,15 @@ begin
   Result := inherited GetDisplayName;
 end;
 
-procedure TSCGridBand.NotifyGrid;
+procedure TGridBand.NotifyGrid;
 begin
-  if (Collection <> nil) and (TSCGridBands(Collection).Owner is TSCBandGrid) then
+  if (Collection <> nil) and (TGridBands(Collection).Owner is TBandGrid) then
   begin
-    TSCBandGrid(TSCGridBands(Collection).Owner).BandsChanged;
+    TBandGrid(TGridBands(Collection).Owner).BandsChanged;
   end;
 end;
 
-procedure TSCGridBand.SetFixed(AValue: TSCBandFixKind);
+procedure TGridBand.SetFixed(AValue: TBandFixKind);
 begin
   if FFixed = AValue then
   begin
@@ -431,7 +431,7 @@ begin
   NotifyGrid;
 end;
 
-procedure TSCGridBand.SetCollapsed(AValue: Boolean);
+procedure TGridBand.SetCollapsed(AValue: Boolean);
 begin
   if FCollapsed = AValue then
   begin
@@ -442,7 +442,7 @@ begin
   NotifyGrid;
 end;
 
-procedure TSCGridBand.SetCaption(const AValue: string);
+procedure TGridBand.SetCaption(const AValue: string);
 begin
   if FCaption = AValue then
   begin
@@ -453,7 +453,7 @@ begin
   NotifyGrid;
 end;
 
-procedure TSCGridBand.SetLineCount(AValue: Integer);
+procedure TGridBand.SetLineCount(AValue: Integer);
 begin
   if AValue < 1 then
   begin
@@ -469,7 +469,7 @@ begin
   NotifyGrid;
 end;
 
-procedure TSCGridBand.SetParentIndex(AValue: Integer);
+procedure TGridBand.SetParentIndex(AValue: Integer);
 begin
   if AValue < -1 then
   begin
@@ -491,7 +491,7 @@ begin
   NotifyGrid;
 end;
 
-procedure TSCGridBand.SetVisible(AValue: Boolean);
+procedure TGridBand.SetVisible(AValue: Boolean);
 begin
   if FVisible = AValue then
   begin
@@ -504,48 +504,48 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCGridBands'}
+{$REGION 'TGridBands'}
 
-constructor TSCGridBands.Create(AOwner: TSCBandGrid);
+constructor TGridBands.Create(AOwner: TBandGrid);
 begin
-  inherited Create(AOwner, TSCGridBand);
+  inherited Create(AOwner, TGridBand);
 end;
 
-function TSCGridBands.Add: TSCGridBand;
+function TGridBands.Add: TGridBand;
 begin
-  Result := TSCGridBand(inherited Add);
+  Result := TGridBand(inherited Add);
 end;
 
-function TSCGridBands.AddBand(const ACaption: string; AParentIndex: Integer): TSCGridBand;
+function TGridBands.AddBand(const ACaption: string; AParentIndex: Integer): TGridBand;
 begin
   Result := Add;
   Result.Caption := ACaption;
   Result.ParentIndex := AParentIndex;
 end;
 
-function TSCGridBands.GetItem(AIndex: Integer): TSCGridBand;
+function TGridBands.GetItem(AIndex: Integer): TGridBand;
 begin
-  Result := TSCGridBand(inherited Items[AIndex]);
+  Result := TGridBand(inherited Items[AIndex]);
 end;
 
-procedure TSCGridBands.SetItem(AIndex: Integer; AValue: TSCGridBand);
+procedure TGridBands.SetItem(AIndex: Integer; AValue: TGridBand);
 begin
   inherited Items[AIndex] := AValue;
 end;
 
-procedure TSCGridBands.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
+procedure TGridBands.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
 begin
   { 주의: 컬럼의 소속 밴드와 밴드의 부모는 <b>밴드 번호</b>로 적혀 있다. 밴드가 빠질 때 그 번호들을 고치지 않으면
     뒤 밴드의 컬럼이 전부 한 칸 옆 밴드로 가고 자식 밴드가 엉뚱한 부모에 붙는다. 빠지는 밴드를 가리키던 것은
     「없음」(-1)으로, 그 뒤의 번호는 하나씩 당긴다. }
-  if (AAction = cnExtracting) and (Owner is TSCBandGrid) and
-     not (csDestroying in TSCBandGrid(Owner).ComponentState) then
+  if (AAction = cnExtracting) and (Owner is TBandGrid) and
+     not (csDestroying in TBandGrid(Owner).ComponentState) then
   begin
     var LGone := AItem.Index;
 
     for var I := 0 to Count - 1 do
     begin
-      var LBand := TSCGridBand(inherited Items[I]);
+      var LBand := TGridBand(inherited Items[I]);
       if LBand.FParentIndex = LGone then
       begin
         LBand.FParentIndex := -1;
@@ -557,32 +557,32 @@ begin
       end;
     end;
 
-    TSCBandGrid(Owner).BandRemoving(LGone);
+    TBandGrid(Owner).BandRemoving(LGone);
   end;
 
   inherited;
 end;
 
-procedure TSCGridBands.Update(AItem: TCollectionItem);
+procedure TGridBands.Update(AItem: TCollectionItem);
 begin
   inherited;
 
-  if Owner is TSCBandGrid then
+  if Owner is TBandGrid then
   begin
-    TSCBandGrid(Owner).BandsChanged;
+    TBandGrid(Owner).BandsChanged;
   end;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCBandGrid'}
+{$REGION 'TBandGrid'}
 
-function TSCBandGrid.IsBandsStored: Boolean;
+function TBandGrid.IsBandsStored: Boolean;
 begin
   Result := Bands.Count > 0;
 end;
 
-constructor TSCBandGrid.Create(AOwner: TComponent);
+constructor TBandGrid.Create(AOwner: TComponent);
 begin
   FBandDrag := -1;
   FBandDropTarget := -1;
@@ -590,17 +590,17 @@ begin
   inherited;
 
   FBandRowHeight := 24;
-  FBands := TSCGridBands.Create(Self);
+  FBands := TGridBands.Create(Self);
 end;
 
-destructor TSCBandGrid.Destroy;
+destructor TBandGrid.Destroy;
 begin
   FreeAndNil(FBands);
 
   inherited;
 end;
 
-procedure TSCBandGrid.BandsChanged;
+procedure TBandGrid.BandsChanged;
 begin
   { 주의: <b>파괴 중에는 다시 재지 않는다.</b> 이 함수는 컬럼 컬렉션의 <c>Notify</c> 를 타고도
     불리는데, 소멸자가 <c>FreeAndNil(FBands)</c> 를 한 <b>뒤</b> <c>inherited</c> 가 컬럼을
@@ -619,7 +619,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCBandGrid.EnsureColumnInfo;
+procedure TBandGrid.EnsureColumnInfo;
 begin
   var LOld := Length(FColumnInfo);
   if LOld >= Columns.Count then
@@ -635,13 +635,13 @@ begin
   end;
 end;
 
-procedure TSCBandGrid.DefineProperties(AFiler: TFiler);
+procedure TBandGrid.DefineProperties(AFiler: TFiler);
 begin
   inherited;
   AFiler.DefineProperty('ColumnBands', ReadColumnBands, WriteColumnBands, HasColumnBands);
 end;
 
-function TSCBandGrid.HasColumnBands: Boolean;
+function TBandGrid.HasColumnBands: Boolean;
 begin
   for var LInfo in FColumnInfo do
   begin
@@ -654,7 +654,7 @@ begin
   Result := False;
 end;
 
-procedure TSCBandGrid.WriteColumnBands(AWriter: TWriter);
+procedure TBandGrid.WriteColumnBands(AWriter: TWriter);
 begin
   EnsureColumnInfo;
   var SB := TStringBuilder.Create;
@@ -675,7 +675,7 @@ begin
   end;
 end;
 
-procedure TSCBandGrid.ReadColumnBands(AReader: TReader);
+procedure TBandGrid.ReadColumnBands(AReader: TReader);
 begin
   var LParts := string(AReader.ReadString).Split([';']);
   EnsureColumnInfo;
@@ -696,7 +696,7 @@ begin
   end;
 end;
 
-function TSCBandGrid.GetColumnBand(ACol: Integer): Integer;
+function TBandGrid.GetColumnBand(ACol: Integer): Integer;
 begin
   EnsureColumnInfo;
 
@@ -708,7 +708,7 @@ begin
   Result := FColumnInfo[ACol].BandIndex;
 end;
 
-procedure TSCBandGrid.SetColumnBand(ACol: Integer; AValue: Integer);
+procedure TBandGrid.SetColumnBand(ACol: Integer; AValue: Integer);
 begin
   EnsureColumnInfo;
 
@@ -726,7 +726,7 @@ begin
   BandsChanged;
 end;
 
-function TSCBandGrid.GetColumnLine(ACol: Integer): Integer;
+function TBandGrid.GetColumnLine(ACol: Integer): Integer;
 begin
   EnsureColumnInfo;
 
@@ -738,7 +738,7 @@ begin
   Result := FColumnInfo[ACol].LineIndex;
 end;
 
-procedure TSCBandGrid.SetColumnLine(ACol: Integer; AValue: Integer);
+procedure TBandGrid.SetColumnLine(ACol: Integer; AValue: Integer);
 begin
   EnsureColumnInfo;
 
@@ -761,7 +761,7 @@ begin
   BandsChanged;
 end;
 
-procedure TSCBandGrid.AutoConvertHeaderGroups;
+procedure TBandGrid.AutoConvertHeaderGroups;
 begin
   { 사용자가 밴드를 정의했으면 손대지 않는다. }
   if (FBands.Count > 0) and not FAutoBands then
@@ -773,7 +773,7 @@ begin
     그러지 않으면 접자마자(접기가 배치를 무효화한다) 도로 펴진다. }
   var LKeptCaptions: TArray<string>;
   var LKeptCollapsed: TArray<Boolean>;
-  var LKeptFixed: TArray<TSCBandFixKind>;
+  var LKeptFixed: TArray<TBandFixKind>;
   var LKeptVisible: TArray<Boolean>;
 
   if FAutoBands then
@@ -836,7 +836,7 @@ begin
   end;
 end;
 
-procedure TSCBandGrid.BandRemoving(ABandIndex: Integer);
+procedure TBandGrid.BandRemoving(ABandIndex: Integer);
 begin
   for var I := 0 to High(FColumnInfo) do
   begin
@@ -852,7 +852,7 @@ begin
   end;
 end;
 
-function TSCBandGrid.BandLevel(ABandIndex: Integer): Integer;
+function TBandGrid.BandLevel(ABandIndex: Integer): Integer;
 begin
   Result := -1;
   if (ABandIndex < 0) or (ABandIndex >= FBands.Count) then
@@ -880,7 +880,7 @@ begin
   end;
 end;
 
-function TSCBandGrid.BandDepth: Integer;
+function TBandGrid.BandDepth: Integer;
 begin
   Result := 0;
 
@@ -899,7 +899,7 @@ begin
   end;
 end;
 
-function TSCBandGrid.BandFixKind(ABandIndex: Integer): TSCBandFixKind;
+function TBandGrid.BandFixKind(ABandIndex: Integer): TBandFixKind;
 begin
   Result := bfkNone;
 
@@ -924,7 +924,7 @@ begin
   end;
 end;
 
-function TSCBandGrid.ColumnFixKind(ACol: Integer): TSCBandFixKind;
+function TBandGrid.ColumnFixKind(ACol: Integer): TBandFixKind;
 begin
   var LBand := GetColumnBand(ACol);
 
@@ -936,7 +936,7 @@ begin
   Result := BandFixKind(LBand);
 end;
 
-function TSCBandGrid.HasBandFixing: Boolean;
+function TBandGrid.HasBandFixing: Boolean;
 begin
   for var I := 0 to FBands.Count - 1 do
   begin
@@ -949,7 +949,7 @@ begin
   Result := False;
 end;
 
-function TSCBandGrid.GetLineWeight(ALine: Integer): Integer;
+function TBandGrid.GetLineWeight(ALine: Integer): Integer;
 begin
   if (ALine < 0) or (ALine > High(FLineWeights)) or (FLineWeights[ALine] <= 0) then
   begin
@@ -959,7 +959,7 @@ begin
   Result := FLineWeights[ALine];
 end;
 
-procedure TSCBandGrid.SetLineWeight(ALine, AValue: Integer);
+procedure TBandGrid.SetLineWeight(ALine, AValue: Integer);
 begin
   if ALine < 0 then
   begin
@@ -980,7 +980,7 @@ begin
   BandsChanged;
 end;
 
-function TSCBandGrid.LineWeightSum(ACount: Integer): Integer;
+function TBandGrid.LineWeightSum(ACount: Integer): Integer;
 begin
   Result := 0;
 
@@ -990,7 +990,7 @@ begin
   end;
 end;
 
-procedure TSCBandGrid.LineBounds(ARowHeight, ALine, ASpan: Integer;
+procedure TBandGrid.LineBounds(ARowHeight, ALine, ASpan: Integer;
   out AOffset, AHeight: Integer);
 begin
   var LLines := RowLineCount;
@@ -1017,7 +1017,7 @@ begin
   end;
 end;
 
-function TSCBandGrid.BandColumnRange(ABandIndex: Integer; out AFirst, ALast: Integer): Boolean;
+function TBandGrid.BandColumnRange(ABandIndex: Integer; out AFirst, ALast: Integer): Boolean;
 begin
   AFirst := -1;
   ALast := -1;
@@ -1077,7 +1077,7 @@ begin
   Result := AFirst >= 0;
 end;
 
-function TSCBandGrid.BandAtPos(AX, AY: Integer): Integer;
+function TBandGrid.BandAtPos(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -1110,7 +1110,7 @@ begin
   end;
 end;
 
-function TSCBandGrid.DesignItemAt(AX, AY: Integer): TPersistent;
+function TBandGrid.DesignItemAt(AX, AY: Integer): TPersistent;
 begin
   var LBand := BandAtPos(AX, AY);
   if (LBand >= 0) and (LBand < FBands.Count) then
@@ -1121,7 +1121,7 @@ begin
   Result := inherited DesignItemAt(AX, AY);
 end;
 
-function TSCBandGrid.SaveLayout: string;
+function TBandGrid.SaveLayout: string;
 begin
   var LRoot := TSCJsonHelper.TryParseObj(inherited SaveLayout);
   if LRoot = nil then
@@ -1155,7 +1155,7 @@ begin
   end;
 end;
 
-procedure TSCBandGrid.LoadLayout(const AJson: string);
+procedure TBandGrid.LoadLayout(const AJson: string);
 begin
   inherited LoadLayout(AJson);
 
@@ -1187,7 +1187,7 @@ begin
         var LItem := LBands.O[I];
         FBands[I].Collapsed := LItem.Bool('collapsed', FBands[I].Collapsed);
         FBands[I].Visible := LItem.Bool('visible', FBands[I].Visible);
-        FBands[I].Fixed := TSCBandFixKind(LItem.Int('fixed', Ord(FBands[I].Fixed)));
+        FBands[I].Fixed := TBandFixKind(LItem.Int('fixed', Ord(FBands[I].Fixed)));
       end;
     end;
 
@@ -1214,7 +1214,7 @@ begin
   end;
 end;
 
-function TSCBandGrid.IsColumnDisplayed(ACol: Integer): Boolean;
+function TBandGrid.IsColumnDisplayed(ACol: Integer): Boolean;
 begin
   Result := inherited IsColumnDisplayed(ACol);
   if not Result then
@@ -1231,7 +1231,7 @@ begin
   end;
 end;
 
-procedure TSCBandGrid.ColumnNotify(AColumn: TSCGridColumn; AAction: TCollectionNotification);
+procedure TBandGrid.ColumnNotify(AColumn: TGridColumn; AAction: TCollectionNotification);
 begin
   inherited ColumnNotify(AColumn, AAction);
 
@@ -1280,7 +1280,7 @@ begin
   BandsChanged;
 end;
 
-procedure TSCBandGrid.MoveColumn(AFromIndex, AToIndex: Integer);
+procedure TBandGrid.MoveColumn(AFromIndex, AToIndex: Integer);
 begin
   { 주의: 밴드 소속은 컬럼과 나란한 배열이라 같은 방식으로 섞어야 한다. 그러지 않으면
     컬럼을 옮길 때마다 소속이 엉뚱한 컬럼에 붙는다. }
@@ -1313,7 +1313,7 @@ begin
   BandsChanged;
 end;
 
-procedure TSCBandGrid.MoveBand(ASource, ATarget: Integer);
+procedure TBandGrid.MoveBand(ASource, ATarget: Integer);
 begin
   if (ASource = ATarget) or (ASource < 0) or (ATarget < 0) then
   begin
@@ -1373,7 +1373,7 @@ begin
   BandsChanged;
 end;
 
-procedure TSCBandGrid.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TBandGrid.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   if (FBandDrag >= 0) and (ssLeft in AShift) then
   begin
@@ -1407,7 +1407,7 @@ begin
   inherited MouseMove(AShift, AX, AY);
 end;
 
-procedure TSCBandGrid.CMMouseLeave(var AMsg: TMessage);
+procedure TBandGrid.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1418,7 +1418,7 @@ begin
   end;
 end;
 
-procedure TSCBandGrid.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TBandGrid.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if FBandDrag >= 0 then
   begin
@@ -1443,7 +1443,7 @@ begin
   inherited MouseUp(AButton, AShift, AX, AY);
 end;
 
-function TSCBandGrid.OuterCollapsedBand(ABandIndex: Integer): Integer;
+function TBandGrid.OuterCollapsedBand(ABandIndex: Integer): Integer;
 begin
   Result := -1;
 
@@ -1468,7 +1468,7 @@ begin
   end;
 end;
 
-function TSCBandGrid.FirstBandColumn(ABandIndex: Integer): Integer;
+function TBandGrid.FirstBandColumn(ABandIndex: Integer): Integer;
 begin
   Result := -1;
 
@@ -1520,7 +1520,7 @@ begin
   end;
 end;
 
-function TSCBandGrid.IsColumnCollapsedAway(ACol: Integer): Boolean;
+function TBandGrid.IsColumnCollapsedAway(ACol: Integer): Boolean;
 begin
   var LBand := GetColumnBand(ACol);
 
@@ -1540,7 +1540,7 @@ begin
   Result := ACol <> FirstBandColumn(LOuter);
 end;
 
-function TSCBandGrid.BandCanCollapse(ABandIndex: Integer): Boolean;
+function TBandGrid.BandCanCollapse(ABandIndex: Integer): Boolean;
 begin
   Result := False;
 
@@ -1598,7 +1598,7 @@ begin
   end;
 end;
 
-function TSCBandGrid.BandAtLevel(ACol, ALevel: Integer): Integer;
+function TBandGrid.BandAtLevel(ACol, ALevel: Integer): Integer;
 begin
   Result := GetColumnBand(ACol);
 
@@ -1621,7 +1621,7 @@ begin
   end;
 end;
 
-function TSCBandGrid.BandGlyphRect(const ABandRect: TRect): TRect;
+function TBandGrid.BandGlyphRect(const ABandRect: TRect): TRect;
 begin
   var LSize := MulDiv(BAND_GLYPH_SIZE_96, CurrentPPI, 96);
   var LPad := MulDiv(BAND_GLYPH_PAD_96, CurrentPPI, 96);
@@ -1636,7 +1636,7 @@ begin
   end;
 end;
 
-procedure TSCBandGrid.SetBandCollapsed(ABandIndex: Integer; ACollapsed: Boolean);
+procedure TBandGrid.SetBandCollapsed(ABandIndex: Integer; ACollapsed: Boolean);
 begin
   if (ABandIndex < 0) or (ABandIndex >= FBands.Count) then
   begin
@@ -1646,7 +1646,7 @@ begin
   FBands[ABandIndex].Collapsed := ACollapsed;
 end;
 
-function TSCBandGrid.BandGlyphAt(AX, AY: Integer): Integer;
+function TBandGrid.BandGlyphAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -1750,7 +1750,7 @@ begin
   end;
 end;
 
-procedure TSCBandGrid.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TBandGrid.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if AButton = mbLeft then
   begin
@@ -1778,7 +1778,7 @@ begin
   inherited MouseDown(AButton, AShift, AX, AY);
 end;
 
-function TSCBandGrid.IsBandHidden(ABandIndex: Integer): Boolean;
+function TBandGrid.IsBandHidden(ABandIndex: Integer): Boolean;
 begin
   Result := True;
   if (ABandIndex < 0) or (ABandIndex >= FBands.Count) then
@@ -1808,7 +1808,7 @@ begin
   Result := False;
 end;
 
-function TSCBandGrid.BandHasChildren(ABandIndex: Integer): Boolean;
+function TBandGrid.BandHasChildren(ABandIndex: Integer): Boolean;
 begin
   Result := False;
   if ABandIndex < 0 then
@@ -1825,7 +1825,7 @@ begin
   end;
 end;
 
-function TSCBandGrid.RowLineCount: Integer;
+function TBandGrid.RowLineCount: Integer;
 begin
   Result := 1;
 
@@ -1845,13 +1845,13 @@ begin
   end;
 end;
 
-function TSCBandGrid.LineHeight: Integer;
+function TBandGrid.LineHeight: Integer;
 begin
   // HeaderHeight 는 96DPI 논리값이다 — 한 줄 높이는 화면 px 로 쓴다.
   Result := MulDiv(HeaderHeight, CurrentPPI, 96);
 end;
 
-function TSCBandGrid.ColumnHeaderBottom(ACol, AColTop, AColBot: Integer): Integer;
+function TBandGrid.ColumnHeaderBottom(ACol, AColTop, AColBot: Integer): Integer;
 begin
   { 다중 줄이면 자기가 차지하는 줄 수만큼만 쓴다 — 그러지 않으면 위 줄 헤더가 아래를 덮는다. }
   if RowLineCount > 1 then
@@ -1866,7 +1866,7 @@ begin
   Result := AColBot;
 end;
 
-procedure TSCBandGrid.ColumnLineMetrics(ACol: Integer; out AStart, ASpan: Integer);
+procedure TBandGrid.ColumnLineMetrics(ACol: Integer; out AStart, ASpan: Integer);
 begin
   var LTotal := RowLineCount;
 
@@ -1916,14 +1916,14 @@ begin
   end;
 end;
 
-procedure TSCBandGrid.BuildMultiLineSlots(var ASlots: TArray<TSCGridCellSlot>);
+procedure TBandGrid.BuildMultiLineSlots(var ASlots: TArray<TGridCellSlot>);
 begin
   ASlots := nil;
 
   var LLines := RowLineCount;
 
   { 고정 종류마다 기준점이 다르므로 X 를 따로 누적한다(기반 구현과 같은 규약). }
-  var LOriginX: array[TSCBandFixKind] of Integer;
+  var LOriginX: array[TBandFixKind] of Integer;
   LOriginX[bfkNone] := 0;
   LOriginX[bfkLeft] := 0;
   LOriginX[bfkRight] := 0;
@@ -1950,7 +1950,7 @@ begin
     { 밴드 없는 컬럼은 한 칸을 세로로 다 쓴다 — 헤더가 밴드 영역까지 올라오는 것과 같은 취급. }
     if LBand < 0 then
     begin
-      var LSolo := Default(TSCGridCellSlot);
+      var LSolo := Default(TGridCellSlot);
       LSolo.Col := I;
       LSolo.Line := 0;
       LSolo.LineSpan := LLines;
@@ -2045,7 +2045,7 @@ begin
         LW := LBandW - LLineX[LStart];
       end;
 
-      var LSlot := Default(TSCGridCellSlot);
+      var LSlot := Default(TGridCellSlot);
       LSlot.Col := LCol;
       LSlot.Line := LStart;
       LSlot.LineSpan := LSpan;
@@ -2084,13 +2084,13 @@ begin
   end;
 end;
 
-procedure TSCBandGrid.BuildCellSlots(var ASlots: TArray<TSCGridCellSlot>);
+procedure TBandGrid.BuildCellSlots(var ASlots: TArray<TGridCellSlot>);
 begin
   AutoConvertHeaderGroups;
   EnsureColumnInfo;
 
   { 주의: 다중 줄은 배치가 통째로 다르다 — 컬럼 개수로 고정을 가르는 규칙은 줄이 섞이면
-    의미를 잃으므로 쓰지 않는다. 대신 밴드 단위 고정(TSCGridBand.Fixed)을 쓴다. }
+    의미를 잃으므로 쓰지 않는다. 대신 밴드 단위 고정(TGridBand.Fixed)을 쓴다. }
   if RowLineCount > 1 then
   begin
     BuildMultiLineSlots(ASlots);
@@ -2102,7 +2102,7 @@ begin
     숨긴 밴드의 컬럼만 빼면 기반 구현과 같다. }
   inherited BuildCellSlots(ASlots);
 
-  var LKept: TArray<TSCGridCellSlot>;
+  var LKept: TArray<TGridCellSlot>;
   for var S := 0 to High(ASlots) do
   begin
     var LBand := GetColumnBand(ASlots[S].Col);
@@ -2176,7 +2176,7 @@ begin
   ASlots := LKept;
 end;
 
-function TSCBandGrid.HeaderBandsHeight: Integer;
+function TBandGrid.HeaderBandsHeight: Integer;
 begin
   var LDepth := BandDepth;
   if LDepth = 0 then
@@ -2187,7 +2187,7 @@ begin
   Result := LDepth * MulDiv(FBandRowHeight, CurrentPPI, 96);
 end;
 
-function TSCBandGrid.ColumnHeaderTop(ACol, ABandTop, AColTop: Integer): Integer;
+function TBandGrid.ColumnHeaderTop(ACol, ABandTop, AColTop: Integer): Integer;
 begin
   { 주의: 밴드에 속하지 않은 컬럼은 밴드 영역까지 헤더를 끌어올린다. 그러지 않으면 그 컬럼 위에
     밴드 줄 수만큼 빈칸이 남아, 계층이 깊을수록 표가 비어 보인다. }
@@ -2209,7 +2209,7 @@ begin
   Result := AColTop;
 end;
 
-function TSCBandGrid.HeaderTotalHeight: Integer;
+function TBandGrid.HeaderTotalHeight: Integer;
 begin
   { 밴드 줄은 컬럼 헤더 <b>위에 더해진다</b> — 평면처럼 헤더 높이를 나눠 쓰지 않는다.
     계층이 깊어질수록 헤더가 그만큼 높아져야 밴드 캡션이 읽힌다.
@@ -2217,8 +2217,8 @@ begin
   Result := inherited HeaderTotalHeight * RowLineCount + HeaderBandsHeight;
 end;
 
-procedure TSCBandGrid.PaintHeaderBandArea(ATop, ABottom: Integer;
-  AKind: TSCGridFixedKind; ABaseX, AClipLeft, AClipRight: Integer);
+procedure TBandGrid.PaintHeaderBandArea(ATop, ABottom: Integer;
+  AKind: TGridFixedKind; ABaseX, AClipLeft, AClipRight: Integer);
 var
   LDepth: Integer;
   LRowH: Integer;
@@ -2273,7 +2273,7 @@ var
 
       if not LGlyph.IsEmpty then
       begin
-        TSCGlyphs.DrawExpand(D2D, LGlyph, not FBands[ABand].Collapsed, False, CurrentPPI,
+        TGlyphs.DrawExpand(D2D, LGlyph, not FBands[ABand].Collapsed, False, CurrentPPI,
           egkDefault, Colors.HeaderFont);
         LTextLeft := LGlyph.Right + MulDiv(2, CurrentPPI, 96);
       end;
@@ -2336,7 +2336,7 @@ begin
   end;
 end;
 
-procedure TSCBandGrid.SetBandRowHeight(AValue: Integer);
+procedure TBandGrid.SetBandRowHeight(AValue: Integer);
 begin
   if AValue < 1 then
   begin
@@ -2352,7 +2352,7 @@ begin
   BandsChanged;
 end;
 
-procedure TSCBandGrid.SetBands(AValue: TSCGridBands);
+procedure TBandGrid.SetBands(AValue: TGridBands);
 begin
   FBands.Assign(AValue);
 end;

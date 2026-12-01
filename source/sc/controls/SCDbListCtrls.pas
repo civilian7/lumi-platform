@@ -6,7 +6,7 @@
 ///   데이터셋이 열리거나 닫히거나 내용이 바뀔 때마다 다시 읽는다. 고른 항목과 데이터셋의 현재 레코드는
 ///   서로를 따라간다. 레코드를 고치는 길은 두지 않는다 — 읽기 전용 보기다.
 ///   <para>주의: 전 레코드를 <b>읽으려면 커서를 옮겨야 한다.</b> 옮기는 동안 같은 데이터 소스의 다른 컨트롤이
-///   따라오지 않게 막고 끝나면 제자리로 되돌리는 일은 <c>TSCDataSetCursor</c> 의 스캔 구간이 맡는다.
+///   따라오지 않게 막고 끝나면 제자리로 되돌리는 일은 <c>TDataSetCursor</c> 의 스캔 구간이 맡는다.
 ///   데이터셋의 <c>AfterScroll</c> 은 그 사이에도 레코드마다 발생한다.</para>
 ///   <para>주의: 편집·삽입 중에는 다시 읽지 않는다 — 커서를 옮기면 미완성 편집이 조기에 확정된다.
 ///   편집이 끝난 뒤의 통지에서 읽는다.</para>
@@ -36,11 +36,11 @@ type
   /// <summary>레코드를 읽어 항목을 다시 만들라는 요청.</summary>
   /// <param name="ACursor">스캔 구간이 열린 커서. 데이터셋이 닫혀 있으면 nil.</param>
   /// <param name="ACount">읽을 레코드 수. 닫혀 있으면 0.</param>
-  TSCDbListLoadEvent = procedure(const ACursor: ISCDataCursor; ACount: Integer) of object;
+  TDbListLoadEvent = procedure(const ACursor: ISCDataCursor; ACount: Integer) of object;
 
   /// <summary>컨트롤의 선택을 그 레코드로 옮기라는 요청.</summary>
   /// <param name="ARow">레코드 순번(0부터). 가리킬 레코드가 없으면 -1.</param>
-  TSCDbListRowEvent = procedure(ARow: Integer) of object;
+  TDbListRowEvent = procedure(ARow: Integer) of object;
 
   /// <summary>
   ///   레코드 목록 컨트롤 다섯이 함께 쓰는 데이터 링크 — 언제 다시 읽고 언제 선택을 맞출지를 한 곳에서 정한다.
@@ -49,15 +49,15 @@ type
   ///   주의: 스캔이 끝나며 나가는 「데이터셋이 바뀌었다」 통지는 메아리다. 그것에 다시 읽으면 읽기가 읽기를
   ///   불러 끝나지 않는다 — <c>SCIsScanEcho</c> 와 읽는 중 표시 둘로 걸러 낸다.
   /// </remarks>
-  TSCDbListLink = class(TDataLink)
+  TDbListLink = class(TDataLink)
   strict private
     FControl: TWinControl;
     FCursor: ISCDataCursor;
     FCursorDataSet: TDataSet;
     { 미뤄 둔 다시 읽기가 대기열에 있는가 — 소멸할 때 걷어 낼지를 이것으로 안다. }
     FDeferred: Boolean;
-    FOnLoad: TSCDbListLoadEvent;
-    FOnSelectRow: TSCDbListRowEvent;
+    FOnLoad: TDbListLoadEvent;
+    FOnSelectRow: TDbListRowEvent;
     { 지금 레코드를 읽는 중인가 — 그동안 오는 통지는 우리가 낸 것이다. }
     FReading: Boolean;
     { 읽어 둔 행의 지문(행 번호 → 지문), 마지막으로 읽었을 때의 레코드 수, 편집이 막 끝났다는 표시 —
@@ -86,7 +86,7 @@ type
     /// <param name="AControl">이 링크를 가진 컨트롤.</param>
     /// <param name="AOnLoad">항목을 다시 만드는 메서드.</param>
     /// <param name="AOnSelectRow">선택을 옮기는 메서드. 선택 개념이 없는 컨트롤은 nil.</param>
-    constructor Create(AControl: TWinControl; AOnLoad: TSCDbListLoadEvent; AOnSelectRow: TSCDbListRowEvent);
+    constructor Create(AControl: TWinControl; AOnLoad: TDbListLoadEvent; AOnSelectRow: TDbListRowEvent);
     /// <summary>대기열에 남은 다시 읽기를 걷어 내고 링크를 끊는다. 데이터셋은 건드리지 않는다.</summary>
     destructor Destroy; override;
 
@@ -142,12 +142,12 @@ type
   ///   항목 번호를 레코드 번호로 쓰면 정렬한 뒤 다른 레코드를 가리킨다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbListView = class(TSCListView)
+  TDbListView = class(TListView)
   strict private
     { 컬럼을 우리가 만들었을 때의 필드 구성. 비어 있으면 컬럼은 앱의 것이라 손대지 않는다. }
     FAutoColumnKey: string;
     FCaptionField: string;
-    FLink: TSCDbListLink;
+    FLink: TDbListLink;
     FSubItemFields: string;
     FUserOnSelect: TNotifyEvent;
     function  GetDataSource: TDataSource;
@@ -200,14 +200,14 @@ type
   ///   채운다 — 직접 적은 값은 필드 구성이 바뀔 때 덮인다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbCardView = class(TSCCardView)
+  TDbCardView = class(TCardView)
   strict private
     FCaptionField: string;
     FDataFields: string;
     { 줄 이름을 채웠을 때의 필드 구성 — 같으면 줄 이름을 다시 쓰지 않는다. }
     FLineKey: string;
-    FLink: TSCDbListLink;
-    FUserOnGetValue: TSCCardGetValueEvent;
+    FLink: TDbListLink;
+    FUserOnGetValue: TCardGetValueEvent;
     FValues: TArray<TArray<string>>;
     function  GetDataSource: TDataSource;
     function  GetRebuildCount: Integer;
@@ -251,7 +251,7 @@ type
     property SelectedIndex: Integer read GetSelectedIndex write SetSelectedIndex stored False;
 
     /// <summary>카드의 한 줄에 보일 값을 손볼 기회. <c>AValue</c> 에 필드의 표시 글자가 들어 있다.</summary>
-    property OnGetValue: TSCCardGetValueEvent read FUserOnGetValue write FUserOnGetValue;
+    property OnGetValue: TCardGetValueEvent read FUserOnGetValue write FUserOnGetValue;
   end;
 
   /// <summary>레코드 한 건이 썸네일 하나인 썸네일 뷰.</summary>
@@ -264,20 +264,20 @@ type
   ///   내용이 바뀐 것을 달리 알 길이 없다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbThumbView = class(TSCThumbView)
+  TDbThumbView = class(TThumbView)
   strict private
     FCaptionField: string;
     FImageField: string;
-    FItems: TArray<TSCThumbItem>;
-    FLink: TSCDbListLink;
+    FItems: TArray<TThumbItem>;
+    FLink: TDbListLink;
     FPathField: string;
     FSubCaptionField: string;
-    FUserOnGetItem: TSCThumbGetItemEvent;
-    FUserOnGetThumbnailData: TSCThumbDataEvent;
+    FUserOnGetItem: TThumbGetItemEvent;
+    FUserOnGetThumbnailData: TThumbDataEvent;
     FUserOnSelectionChange: TNotifyEvent;
     function  GetDataSource: TDataSource;
     function  GetRebuildCount: Integer;
-    procedure HandleGetItem(ASender: TObject; AIndex: Integer; var AItem: TSCThumbItem);
+    procedure HandleGetItem(ASender: TObject; AIndex: Integer; var AItem: TThumbItem);
     procedure HandleGetThumbnailData(ASender: TObject; const AKey: string; var AData: TBytes);
     procedure HandleSelectionChange(ASender: TObject);
     procedure LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
@@ -316,9 +316,9 @@ type
     property SubCaptionField: string read FSubCaptionField write SetSubCaptionField;
 
     /// <summary>항목을 손볼 기회. <c>AItem</c> 에 레코드에서 읽은 값이 들어 있다.</summary>
-    property OnGetItem: TSCThumbGetItemEvent read FUserOnGetItem write FUserOnGetItem;
+    property OnGetItem: TThumbGetItemEvent read FUserOnGetItem write FUserOnGetItem;
     /// <summary>그림 바이트를 손볼 기회. <c>AData</c> 에 <see cref="ImageField"/> 에서 읽은 바이트가 들어 있다.</summary>
-    property OnGetThumbnailData: TSCThumbDataEvent read FUserOnGetThumbnailData write FUserOnGetThumbnailData;
+    property OnGetThumbnailData: TThumbDataEvent read FUserOnGetThumbnailData write FUserOnGetThumbnailData;
     /// <summary>선택이 바뀐 뒤 발생한다. 그 전에 데이터셋이 고른 레코드로 옮겨져 있다.</summary>
     property OnSelectionChange: TNotifyEvent read FUserOnSelectionChange write FUserOnSelectionChange;
   end;
@@ -330,19 +330,19 @@ type
   ///   항목은 데이터셋의 레코드 차례대로 놓인다 — 시각 순으로 보이려면 데이터셋을 그렇게 정렬한다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbTimeLine = class(TSCTimeLine)
+  TDbTimeLine = class(TTimeLine)
   strict private
     FDescriptionField: string;
     FEndTimeField: string;
-    FItems: TArray<TSCTimelineItem>;
-    FLink: TSCDbListLink;
+    FItems: TArray<TTimelineItem>;
+    FLink: TDbListLink;
     FTimeField: string;
     FTitleField: string;
-    FUserOnGetItem: TSCTimelineGetItemEvent;
+    FUserOnGetItem: TTimelineGetItemEvent;
     function  GetDataSource: TDataSource;
     function  GetRebuildCount: Integer;
     function  GetSelectedIndex: Integer;
-    procedure HandleGetItem(ASender: TObject; AIndex: Integer; var AItem: TSCTimelineItem);
+    procedure HandleGetItem(ASender: TObject; AIndex: Integer; var AItem: TTimelineItem);
     procedure LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
     procedure SelectRow(ARow: Integer);
     procedure SetDataSource(AValue: TDataSource);
@@ -387,7 +387,7 @@ type
     property TitleField: string read FTitleField write SetTitleField;
 
     /// <summary>항목을 손볼 기회(색·아이콘 등). <c>AItem</c> 에 레코드에서 읽은 값이 들어 있다.</summary>
-    property OnGetItem: TSCTimelineGetItemEvent read FUserOnGetItem write FUserOnGetItem;
+    property OnGetItem: TTimelineGetItemEvent read FUserOnGetItem write FUserOnGetItem;
   end;
 
   /// <summary>한 숫자 필드의 값을 레코드 차례대로 계열 하나에 싣는 간이 차트.</summary>
@@ -398,10 +398,10 @@ type
   ///   데이터셋이 옮겨졌다고 차트에 표시되는 것은 없다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbMiniChart = class(TSCMiniChart)
+  TDbMiniChart = class(TMiniChart)
   strict private
     FCategoryField: string;
-    FLink: TSCDbListLink;
+    FLink: TDbListLink;
     FValueField: string;
     function  GetDataSource: TDataSource;
     function  GetRebuildCount: Integer;
@@ -467,10 +467,10 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbListLink'}
+{$REGION 'TDbListLink'}
 
-constructor TSCDbListLink.Create(AControl: TWinControl; AOnLoad: TSCDbListLoadEvent;
-  AOnSelectRow: TSCDbListRowEvent);
+constructor TDbListLink.Create(AControl: TWinControl; AOnLoad: TDbListLoadEvent;
+  AOnSelectRow: TDbListRowEvent);
 begin
   inherited Create;
 
@@ -480,7 +480,7 @@ begin
   FRowHashes := TDictionary<Integer, Cardinal>.Create;
 end;
 
-destructor TSCDbListLink.Destroy;
+destructor TDbListLink.Destroy;
 begin
   { 주의: 대기열에 남은 호출은 해제된 링크를 부른다 — 걷어 내고 간다. }
   if FDeferred then
@@ -494,17 +494,17 @@ begin
   inherited;
 end;
 
-function TSCDbListLink.Usable: Boolean;
+function TDbListLink.Usable: Boolean;
 begin
   Result := not (csDestroying in FControl.ComponentState);
 end;
 
-function TSCDbListLink.Cursor: ISCDataCursor;
+function TDbListLink.Cursor: ISCDataCursor;
 begin
   { 데이터셋이 바뀌면 커서도 새로 만든다 — 옛 데이터셋을 쥔 커서로 읽으면 닫힌 것을 훑는다. }
   if (FCursor = nil) or (FCursorDataSet <> DataSet) then
   begin
-    var LCursor := TSCDataSetCursor.Create(DataSet);
+    var LCursor := TDataSetCursor.Create(DataSet);
     LCursor.OnRowEntered := RowEntered;
     FCursor := LCursor;
     FCursorDataSet := DataSet;
@@ -513,12 +513,12 @@ begin
   Result := FCursor;
 end;
 
-procedure TSCDbListLink.ActiveChanged;
+procedure TDbListLink.ActiveChanged;
 begin
   Rebuild;
 end;
 
-procedure TSCDbListLink.DataSetChanged;
+procedure TDbListLink.DataSetChanged;
 begin
   if SCIsScanEcho(DataSet) then
   begin
@@ -566,7 +566,7 @@ begin
   SyncSelection;
 end;
 
-procedure TSCDbListLink.RowEntered(ARow: Integer);
+procedure TDbListLink.RowEntered(ARow: Integer);
 begin
   // 목록을 채우며 읽는 행의 지문을 적어 둔다(DataSetChanged 참조).
   if FReading and (DataSet <> nil) then
@@ -575,13 +575,13 @@ begin
   end;
 end;
 
-procedure TSCDbListLink.DataSetScrolled(ADistance: Integer);
+procedure TDbListLink.DataSetScrolled(ADistance: Integer);
 begin
   // 주의: 조상은 스크롤을 DataSetChanged 로 넘긴다 — 한 칸 옮길 때마다 전 레코드를 다시 읽게 된다.
   SyncSelection;
 end;
 
-procedure TSCDbListLink.EditingChanged;
+procedure TDbListLink.EditingChanged;
 begin
   // 편집이 끝났다(Post·Cancel) — 곧이어 오는 「바뀌었다」는 내용이 바뀐 것이다.
   if not Editing then
@@ -601,7 +601,7 @@ begin
   TThread.ForceQueue(nil, DeferredRebuild);
 end;
 
-procedure TSCDbListLink.DeferredRebuild;
+procedure TDbListLink.DeferredRebuild;
 begin
   FDeferred := False;
 
@@ -611,7 +611,7 @@ begin
   end;
 end;
 
-procedure TSCDbListLink.LayoutChanged;
+procedure TDbListLink.LayoutChanged;
 begin
   if FReading or FSyncing then
   begin
@@ -621,7 +621,7 @@ begin
   Rebuild;
 end;
 
-procedure TSCDbListLink.RecordChanged(AField: TField);
+procedure TDbListLink.RecordChanged(AField: TField);
 begin
   if FReading or FSyncing then
   begin
@@ -631,7 +631,7 @@ begin
   Rebuild;
 end;
 
-procedure TSCDbListLink.Rebuild;
+procedure TDbListLink.Rebuild;
 begin
   if FReading or not Usable or (csLoading in FControl.ComponentState) then
   begin
@@ -701,14 +701,14 @@ begin
   SyncSelection;
 end;
 
-function TSCDbListLink.SeekRow(ARow: Integer): Boolean;
+function TDbListLink.SeekRow(ARow: Integer): Boolean;
 begin
   var LCursor := Cursor;
   LCursor.MoveTo(ARow);
   Result := LCursor.RecNo = ARow;
 end;
 
-procedure TSCDbListLink.SyncSelection;
+procedure TDbListLink.SyncSelection;
 begin
   if FReading or FSyncing or not Usable or not Assigned(FOnSelectRow) then
   begin
@@ -736,7 +736,7 @@ begin
   end;
 end;
 
-procedure TSCDbListLink.UserSelected(ARow: Integer);
+procedure TDbListLink.UserSelected(ARow: Integer);
 begin
   if FReading or FSyncing or (ARow < 0) or not Usable then
   begin
@@ -770,7 +770,7 @@ begin
   end;
 end;
 
-function TSCDbListLink.FieldIndices(const ANames: TArray<string>): TArray<Integer>;
+function TDbListLink.FieldIndices(const ANames: TArray<string>): TArray<Integer>;
 begin
   SetLength(Result, Length(ANames));
 
@@ -781,7 +781,7 @@ begin
   end;
 end;
 
-function TSCDbListLink.FieldLabel(AFieldIndex: Integer; const AName: string): string;
+function TDbListLink.FieldLabel(AFieldIndex: Integer; const AName: string): string;
 begin
   Result := AName;
 
@@ -791,7 +791,7 @@ begin
   end;
 end;
 
-function TSCDbListLink.VisibleFieldNames: TArray<string>;
+function TDbListLink.VisibleFieldNames: TArray<string>;
 begin
   Result := nil;
 
@@ -809,7 +809,7 @@ begin
   end;
 end;
 
-function TSCDbListLink.CurrentDateTime(AFieldIndex: Integer): TDateTime;
+function TDbListLink.CurrentDateTime(AFieldIndex: Integer): TDateTime;
 begin
   Result := 0;
 
@@ -841,7 +841,7 @@ begin
   end;
 end;
 
-function TSCDbListLink.CurrentFloat(AFieldIndex: Integer): Double;
+function TDbListLink.CurrentFloat(AFieldIndex: Integer): Double;
 begin
   Result := 0;
 
@@ -872,7 +872,7 @@ begin
   end;
 end;
 
-function TSCDbListLink.ReadBytes(ARow: Integer; const AFieldName: string): TBytes;
+function TDbListLink.ReadBytes(ARow: Integer; const AFieldName: string): TBytes;
 begin
   Result := nil;
 
@@ -909,19 +909,19 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbListView'}
+{$REGION 'TDbListView'}
 
-constructor TSCDbListView.Create(AOwner: TComponent);
+constructor TDbListView.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FLink := TSCDbListLink.Create(Self, LoadRecords, SelectRow);
+  FLink := TDbListLink.Create(Self, LoadRecords, SelectRow);
 
   { 조상에는 선택이 바뀔 때 불리는 가상 메서드가 없다 — 이벤트 자리를 우리가 쓰고 앱의 핸들러는 뒤에 부른다. }
   inherited OnSelect := HandleSelect;
 end;
 
-destructor TSCDbListView.Destroy;
+destructor TDbListView.Destroy;
 begin
   { 주의: 조상보다 먼저 끊는다 — 해체 도중에 데이터셋 통지가 들어오면 반쯤 없어진 항목을 다시 만든다. }
   FreeAndNil(FLink);
@@ -929,7 +929,7 @@ begin
   inherited;
 end;
 
-procedure TSCDbListView.CreateWnd;
+procedure TDbListView.CreateWnd;
 begin
   inherited;
 
@@ -939,14 +939,14 @@ begin
   end;
 end;
 
-procedure TSCDbListView.Loaded;
+procedure TDbListView.Loaded;
 begin
   inherited;
 
   FLink.Rebuild;
 end;
 
-procedure TSCDbListView.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbListView.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -956,17 +956,17 @@ begin
   end;
 end;
 
-function TSCDbListView.GetDataSource: TDataSource;
+function TDbListView.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbListView.GetRebuildCount: Integer;
+function TDbListView.GetRebuildCount: Integer;
 begin
   Result := FLink.RebuildCount;
 end;
 
-procedure TSCDbListView.SetDataSource(AValue: TDataSource);
+procedure TDbListView.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 
@@ -976,7 +976,7 @@ begin
   end;
 end;
 
-procedure TSCDbListView.SetCaptionField(const AValue: string);
+procedure TDbListView.SetCaptionField(const AValue: string);
 begin
   if FCaptionField = AValue then
   begin
@@ -987,7 +987,7 @@ begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbListView.SetSubItemFields(const AValue: string);
+procedure TDbListView.SetSubItemFields(const AValue: string);
 begin
   if FSubItemFields = AValue then
   begin
@@ -998,12 +998,12 @@ begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbListView.ReloadRecords;
+procedure TDbListView.ReloadRecords;
 begin
   FLink.Rebuild;
 end;
 
-function TSCDbListView.RecordOfItem(AItemIndex: Integer): Integer;
+function TDbListView.RecordOfItem(AItemIndex: Integer): Integer;
 begin
   Result := -1;
 
@@ -1014,7 +1014,7 @@ begin
   end;
 end;
 
-function TSCDbListView.ItemOfRecord(ARow: Integer): Integer;
+function TDbListView.ItemOfRecord(ARow: Integer): Integer;
 begin
   Result := -1;
 
@@ -1038,7 +1038,7 @@ begin
   end;
 end;
 
-procedure TSCDbListView.HandleSelect(ASender: TObject);
+procedure TDbListView.HandleSelect(ASender: TObject);
 begin
   if FLink <> nil then
   begin
@@ -1051,12 +1051,12 @@ begin
   end;
 end;
 
-procedure TSCDbListView.SelectRow(ARow: Integer);
+procedure TDbListView.SelectRow(ARow: Integer);
 begin
   SelectedIndex := ItemOfRecord(ARow);
 end;
 
-procedure TSCDbListView.SyncColumns(const ANames: TArray<string>; const AIndices: TArray<Integer>);
+procedure TDbListView.SyncColumns(const ANames: TArray<string>; const AIndices: TArray<Integer>);
 begin
   // 앱이 만든 컬럼이 있으면 그대로 둔다.
   if (Columns.Count > 0) and (FAutoColumnKey = '') then
@@ -1092,7 +1092,7 @@ begin
   FAutoColumnKey := LKey;
 end;
 
-procedure TSCDbListView.LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
+procedure TDbListView.LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
 begin
   // 항목을 새로 넣으면 정렬이 풀린 순서가 된다 — 걸려 있던 정렬을 끝에서 다시 건다.
   var LSort := SortLevels;
@@ -1148,19 +1148,19 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbCardView'}
+{$REGION 'TDbCardView'}
 
-constructor TSCDbCardView.Create(AOwner: TComponent);
+constructor TDbCardView.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FLink := TSCDbListLink.Create(Self, LoadRecords, SelectRow);
+  FLink := TDbListLink.Create(Self, LoadRecords, SelectRow);
 
   // 카드의 값은 조상이 이벤트로만 묻는다 — 그 자리를 우리가 쓰고 앱의 핸들러는 뒤에 부른다.
   inherited OnGetValue := HandleGetValue;
 end;
 
-destructor TSCDbCardView.Destroy;
+destructor TDbCardView.Destroy;
 begin
   // 주의: 조상보다 먼저 끊는다 — 해체 도중의 데이터셋 통지가 카드를 다시 만들지 않게 한다.
   FreeAndNil(FLink);
@@ -1168,7 +1168,7 @@ begin
   inherited;
 end;
 
-procedure TSCDbCardView.CreateWnd;
+procedure TDbCardView.CreateWnd;
 begin
   inherited;
 
@@ -1178,14 +1178,14 @@ begin
   end;
 end;
 
-procedure TSCDbCardView.Loaded;
+procedure TDbCardView.Loaded;
 begin
   inherited;
 
   FLink.Rebuild;
 end;
 
-procedure TSCDbCardView.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbCardView.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -1195,22 +1195,22 @@ begin
   end;
 end;
 
-function TSCDbCardView.GetDataSource: TDataSource;
+function TDbCardView.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbCardView.GetRebuildCount: Integer;
+function TDbCardView.GetRebuildCount: Integer;
 begin
   Result := FLink.RebuildCount;
 end;
 
-function TSCDbCardView.GetSelectedIndex: Integer;
+function TDbCardView.GetSelectedIndex: Integer;
 begin
   Result := inherited SelectedIndex;
 end;
 
-procedure TSCDbCardView.SetDataSource(AValue: TDataSource);
+procedure TDbCardView.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 
@@ -1220,7 +1220,7 @@ begin
   end;
 end;
 
-procedure TSCDbCardView.SetCaptionField(const AValue: string);
+procedure TDbCardView.SetCaptionField(const AValue: string);
 begin
   if FCaptionField = AValue then
   begin
@@ -1231,7 +1231,7 @@ begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbCardView.SetDataFields(const AValue: string);
+procedure TDbCardView.SetDataFields(const AValue: string);
 begin
   if FDataFields = AValue then
   begin
@@ -1242,7 +1242,7 @@ begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbCardView.SetSelectedIndex(AValue: Integer);
+procedure TDbCardView.SetSelectedIndex(AValue: Integer);
 begin
   inherited SelectedIndex := AValue;
 
@@ -1252,12 +1252,12 @@ begin
   end;
 end;
 
-procedure TSCDbCardView.ReloadRecords;
+procedure TDbCardView.ReloadRecords;
 begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbCardView.UIAElementInvoke(const AId: Integer);
+procedure TDbCardView.UIAElementInvoke(const AId: Integer);
 begin
   inherited;
 
@@ -1268,7 +1268,7 @@ begin
   end;
 end;
 
-procedure TSCDbCardView.UIAElementSelect(const AId: Integer);
+procedure TDbCardView.UIAElementSelect(const AId: Integer);
 begin
   inherited;
 
@@ -1278,7 +1278,7 @@ begin
   end;
 end;
 
-procedure TSCDbCardView.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TDbCardView.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -1289,7 +1289,7 @@ begin
   end;
 end;
 
-procedure TSCDbCardView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDbCardView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1299,7 +1299,7 @@ begin
   end;
 end;
 
-procedure TSCDbCardView.HandleGetValue(ASender: TObject; ACardIndex, AFieldIndex: Integer; var AValue: string);
+procedure TDbCardView.HandleGetValue(ASender: TObject; ACardIndex, AFieldIndex: Integer; var AValue: string);
 begin
   if (ACardIndex >= 0) and (ACardIndex < Length(FValues)) and
      (AFieldIndex >= 0) and (AFieldIndex < Length(FValues[ACardIndex])) then
@@ -1313,12 +1313,12 @@ begin
   end;
 end;
 
-procedure TSCDbCardView.SelectRow(ARow: Integer);
+procedure TDbCardView.SelectRow(ARow: Integer);
 begin
   inherited SelectedIndex := ARow;
 end;
 
-procedure TSCDbCardView.LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
+procedure TDbCardView.LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
 begin
   var LValues: TArray<TArray<string>> := nil;
 
@@ -1385,13 +1385,13 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbThumbView'}
+{$REGION 'TDbThumbView'}
 
-constructor TSCDbThumbView.Create(AOwner: TComponent);
+constructor TDbThumbView.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FLink := TSCDbListLink.Create(Self, LoadRecords, SelectRow);
+  FLink := TDbListLink.Create(Self, LoadRecords, SelectRow);
 
   { 주의: 조상의 가상 모드로 항목을 공급한다. 항목을 조상에 넣어 두는 길은 통째로 비우는 것 말고는 고칠 방법이
     없어, 레코드 하나가 바뀔 때마다 스크롤이 맨 위로 가고 썸네일을 전부 다시 만든다. }
@@ -1400,7 +1400,7 @@ begin
   inherited OnSelectionChange := HandleSelectionChange;
 end;
 
-destructor TSCDbThumbView.Destroy;
+destructor TDbThumbView.Destroy;
 begin
   // 주의: 조상보다 먼저 끊는다 — 해체 도중의 데이터셋 통지가 항목을 다시 만들지 않게 한다.
   FreeAndNil(FLink);
@@ -1408,7 +1408,7 @@ begin
   inherited;
 end;
 
-procedure TSCDbThumbView.CreateWnd;
+procedure TDbThumbView.CreateWnd;
 begin
   inherited;
 
@@ -1418,14 +1418,14 @@ begin
   end;
 end;
 
-procedure TSCDbThumbView.Loaded;
+procedure TDbThumbView.Loaded;
 begin
   inherited;
 
   FLink.Rebuild;
 end;
 
-procedure TSCDbThumbView.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbThumbView.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -1435,17 +1435,17 @@ begin
   end;
 end;
 
-function TSCDbThumbView.GetDataSource: TDataSource;
+function TDbThumbView.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbThumbView.GetRebuildCount: Integer;
+function TDbThumbView.GetRebuildCount: Integer;
 begin
   Result := FLink.RebuildCount;
 end;
 
-procedure TSCDbThumbView.SetDataSource(AValue: TDataSource);
+procedure TDbThumbView.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 
@@ -1455,7 +1455,7 @@ begin
   end;
 end;
 
-procedure TSCDbThumbView.SetCaptionField(const AValue: string);
+procedure TDbThumbView.SetCaptionField(const AValue: string);
 begin
   if FCaptionField = AValue then
   begin
@@ -1466,7 +1466,7 @@ begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbThumbView.SetImageField(const AValue: string);
+procedure TDbThumbView.SetImageField(const AValue: string);
 begin
   if FImageField = AValue then
   begin
@@ -1477,7 +1477,7 @@ begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbThumbView.SetPathField(const AValue: string);
+procedure TDbThumbView.SetPathField(const AValue: string);
 begin
   if FPathField = AValue then
   begin
@@ -1488,7 +1488,7 @@ begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbThumbView.SetSubCaptionField(const AValue: string);
+procedure TDbThumbView.SetSubCaptionField(const AValue: string);
 begin
   if FSubCaptionField = AValue then
   begin
@@ -1499,12 +1499,12 @@ begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbThumbView.ReloadRecords;
+procedure TDbThumbView.ReloadRecords;
 begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbThumbView.HandleGetItem(ASender: TObject; AIndex: Integer; var AItem: TSCThumbItem);
+procedure TDbThumbView.HandleGetItem(ASender: TObject; AIndex: Integer; var AItem: TThumbItem);
 begin
   if (AIndex >= 0) and (AIndex < Length(FItems)) then
   begin
@@ -1517,7 +1517,7 @@ begin
   end;
 end;
 
-procedure TSCDbThumbView.HandleGetThumbnailData(ASender: TObject; const AKey: string; var AData: TBytes);
+procedure TDbThumbView.HandleGetThumbnailData(ASender: TObject; const AKey: string; var AData: TBytes);
 begin
   if (FLink <> nil) and (FImageField <> '') and AKey.StartsWith(CBlobKeyPrefix) then
   begin
@@ -1531,7 +1531,7 @@ begin
   end;
 end;
 
-procedure TSCDbThumbView.HandleSelectionChange(ASender: TObject);
+procedure TDbThumbView.HandleSelectionChange(ASender: TObject);
 begin
   if FLink <> nil then
   begin
@@ -1544,7 +1544,7 @@ begin
   end;
 end;
 
-procedure TSCDbThumbView.SelectRow(ARow: Integer);
+procedure TDbThumbView.SelectRow(ARow: Integer);
 begin
   if ARow >= Count then
   begin
@@ -1558,9 +1558,9 @@ begin
   end;
 end;
 
-procedure TSCDbThumbView.LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
+procedure TDbThumbView.LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
 begin
-  var LItems: TArray<TSCThumbItem> := nil;
+  var LItems: TArray<TThumbItem> := nil;
   var LBlob := False;
 
   if ACursor <> nil then
@@ -1573,7 +1573,7 @@ begin
     SetLength(LItems, ACount);
     for var LRow := 0 to ACount - 1 do
     begin
-      var LItem := Default(TSCThumbItem);
+      var LItem := Default(TThumbItem);
       LItem.Tag := LRow;
       LItem.Caption := ACursor.GetAsStringAt(LRow, LCaption);
       LItem.SubCaption := ACursor.GetAsStringAt(LRow, LSubCaption);
@@ -1618,20 +1618,20 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbTimeLine'}
+{$REGION 'TDbTimeLine'}
 
-constructor TSCDbTimeLine.Create(AOwner: TComponent);
+constructor TDbTimeLine.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FLink := TSCDbListLink.Create(Self, LoadRecords, SelectRow);
+  FLink := TDbListLink.Create(Self, LoadRecords, SelectRow);
 
   { 주의: 조상의 가상 모드로 항목을 공급한다 — 항목을 조상에 넣어 두면 다시 읽을 때마다 비워야 하고,
     비우면 스크롤이 맨 위로 돌아간다. }
   inherited OnGetItem := HandleGetItem;
 end;
 
-destructor TSCDbTimeLine.Destroy;
+destructor TDbTimeLine.Destroy;
 begin
   // 주의: 조상보다 먼저 끊는다 — 해체 도중의 데이터셋 통지가 항목을 다시 만들지 않게 한다.
   FreeAndNil(FLink);
@@ -1639,7 +1639,7 @@ begin
   inherited;
 end;
 
-procedure TSCDbTimeLine.CreateWnd;
+procedure TDbTimeLine.CreateWnd;
 begin
   inherited;
 
@@ -1649,14 +1649,14 @@ begin
   end;
 end;
 
-procedure TSCDbTimeLine.Loaded;
+procedure TDbTimeLine.Loaded;
 begin
   inherited;
 
   FLink.Rebuild;
 end;
 
-procedure TSCDbTimeLine.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbTimeLine.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -1666,22 +1666,22 @@ begin
   end;
 end;
 
-function TSCDbTimeLine.GetDataSource: TDataSource;
+function TDbTimeLine.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbTimeLine.GetRebuildCount: Integer;
+function TDbTimeLine.GetRebuildCount: Integer;
 begin
   Result := FLink.RebuildCount;
 end;
 
-function TSCDbTimeLine.GetSelectedIndex: Integer;
+function TDbTimeLine.GetSelectedIndex: Integer;
 begin
   Result := inherited SelectedIndex;
 end;
 
-procedure TSCDbTimeLine.SetDataSource(AValue: TDataSource);
+procedure TDbTimeLine.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 
@@ -1691,7 +1691,7 @@ begin
   end;
 end;
 
-procedure TSCDbTimeLine.SetDescriptionField(const AValue: string);
+procedure TDbTimeLine.SetDescriptionField(const AValue: string);
 begin
   if FDescriptionField = AValue then
   begin
@@ -1702,7 +1702,7 @@ begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbTimeLine.SetEndTimeField(const AValue: string);
+procedure TDbTimeLine.SetEndTimeField(const AValue: string);
 begin
   if FEndTimeField = AValue then
   begin
@@ -1713,7 +1713,7 @@ begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbTimeLine.SetTimeField(const AValue: string);
+procedure TDbTimeLine.SetTimeField(const AValue: string);
 begin
   if FTimeField = AValue then
   begin
@@ -1724,7 +1724,7 @@ begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbTimeLine.SetTitleField(const AValue: string);
+procedure TDbTimeLine.SetTitleField(const AValue: string);
 begin
   if FTitleField = AValue then
   begin
@@ -1735,7 +1735,7 @@ begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbTimeLine.SetSelectedIndex(AValue: Integer);
+procedure TDbTimeLine.SetSelectedIndex(AValue: Integer);
 begin
   // 조상의 세터는 위쪽 범위를 보지 않는다 — 없는 항목을 고른 채로 두지 않는다.
   if AValue >= Count then
@@ -1751,12 +1751,12 @@ begin
   end;
 end;
 
-procedure TSCDbTimeLine.ReloadRecords;
+procedure TDbTimeLine.ReloadRecords;
 begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbTimeLine.UIAElementInvoke(const AId: Integer);
+procedure TDbTimeLine.UIAElementInvoke(const AId: Integer);
 begin
   inherited;
 
@@ -1767,7 +1767,7 @@ begin
   end;
 end;
 
-procedure TSCDbTimeLine.UIAElementSelect(const AId: Integer);
+procedure TDbTimeLine.UIAElementSelect(const AId: Integer);
 begin
   inherited;
 
@@ -1777,7 +1777,7 @@ begin
   end;
 end;
 
-procedure TSCDbTimeLine.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TDbTimeLine.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -1788,7 +1788,7 @@ begin
   end;
 end;
 
-procedure TSCDbTimeLine.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TDbTimeLine.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1798,7 +1798,7 @@ begin
   end;
 end;
 
-procedure TSCDbTimeLine.HandleGetItem(ASender: TObject; AIndex: Integer; var AItem: TSCTimelineItem);
+procedure TDbTimeLine.HandleGetItem(ASender: TObject; AIndex: Integer; var AItem: TTimelineItem);
 begin
   if (AIndex >= 0) and (AIndex < Length(FItems)) then
   begin
@@ -1811,7 +1811,7 @@ begin
   end;
 end;
 
-procedure TSCDbTimeLine.SelectRow(ARow: Integer);
+procedure TDbTimeLine.SelectRow(ARow: Integer);
 begin
   if ARow >= Count then
   begin
@@ -1821,9 +1821,9 @@ begin
   inherited SelectedIndex := ARow;
 end;
 
-procedure TSCDbTimeLine.LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
+procedure TDbTimeLine.LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
 begin
-  var LItems: TArray<TSCTimelineItem> := nil;
+  var LItems: TArray<TTimelineItem> := nil;
 
   if ACursor <> nil then
   begin
@@ -1835,7 +1835,7 @@ begin
     SetLength(LItems, ACount);
     for var LRow := 0 to ACount - 1 do
     begin
-      var LItem := Default(TSCTimelineItem);
+      var LItem := Default(TTimelineItem);
       LItem.Tag := LRow;
 
       if FLink.SeekRow(LRow) then
@@ -1867,17 +1867,17 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbMiniChart'}
+{$REGION 'TDbMiniChart'}
 
-constructor TSCDbMiniChart.Create(AOwner: TComponent);
+constructor TDbMiniChart.Create(AOwner: TComponent);
 begin
   inherited;
 
   // 데이터셋의 현재 레코드를 차트에서 강조한다.
-  FLink := TSCDbListLink.Create(Self, LoadRecords, SelectRow);
+  FLink := TDbListLink.Create(Self, LoadRecords, SelectRow);
 end;
 
-destructor TSCDbMiniChart.Destroy;
+destructor TDbMiniChart.Destroy;
 begin
   // 주의: 조상보다 먼저 끊는다 — 해체 도중의 데이터셋 통지가 계열을 다시 채우지 않게 한다.
   FreeAndNil(FLink);
@@ -1885,12 +1885,12 @@ begin
   inherited;
 end;
 
-procedure TSCDbMiniChart.SelectRow(ARow: Integer);
+procedure TDbMiniChart.SelectRow(ARow: Integer);
 begin
   MarkedPoint := ARow;
 end;
 
-procedure TSCDbMiniChart.CreateWnd;
+procedure TDbMiniChart.CreateWnd;
 begin
   inherited;
 
@@ -1901,14 +1901,14 @@ begin
   end;
 end;
 
-procedure TSCDbMiniChart.Loaded;
+procedure TDbMiniChart.Loaded;
 begin
   inherited;
 
   FLink.Rebuild;
 end;
 
-procedure TSCDbMiniChart.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbMiniChart.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -1918,17 +1918,17 @@ begin
   end;
 end;
 
-function TSCDbMiniChart.GetDataSource: TDataSource;
+function TDbMiniChart.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbMiniChart.GetRebuildCount: Integer;
+function TDbMiniChart.GetRebuildCount: Integer;
 begin
   Result := FLink.RebuildCount;
 end;
 
-procedure TSCDbMiniChart.SetDataSource(AValue: TDataSource);
+procedure TDbMiniChart.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 
@@ -1938,7 +1938,7 @@ begin
   end;
 end;
 
-procedure TSCDbMiniChart.SetCategoryField(const AValue: string);
+procedure TDbMiniChart.SetCategoryField(const AValue: string);
 begin
   if FCategoryField = AValue then
   begin
@@ -1949,7 +1949,7 @@ begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbMiniChart.SetValueField(const AValue: string);
+procedure TDbMiniChart.SetValueField(const AValue: string);
 begin
   if FValueField = AValue then
   begin
@@ -1960,12 +1960,12 @@ begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbMiniChart.ReloadRecords;
+procedure TDbMiniChart.ReloadRecords;
 begin
   FLink.Rebuild;
 end;
 
-procedure TSCDbMiniChart.Click;
+procedure TDbMiniChart.Click;
 begin
   inherited;
 
@@ -1976,7 +1976,7 @@ begin
   end;
 end;
 
-procedure TSCDbMiniChart.LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
+procedure TDbMiniChart.LoadRecords(const ACursor: ISCDataCursor; ACount: Integer);
 begin
   var LValues: TArray<Double> := nil;
   var LCategories: TArray<string> := nil;

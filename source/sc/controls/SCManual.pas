@@ -28,7 +28,7 @@ type
   ///   주의: 런처(이 유닛)와 뷰어(<c>SCHelpViewer.exe</c>)가 같은 레코드를 쓰므로 <b>표현이
   ///   갈릴 수 없습니다</b>. 한쪽만 고쳐 조용히 어긋나는 것이 이런 짜임의 전형적 결함입니다.
   /// </remarks>
-  TSCManualRequest = record
+  TManualRequest = record
   private
     class function Unescape(const AText: string): string; static;
     class function Escape(const AText: string): string; static;
@@ -55,10 +55,10 @@ type
     Owner: UInt64;
 
     /// <summary>이 프로세스의 명령행에서 읽습니다.</summary>
-    class function FromCommandLine: TSCManualRequest; static;
+    class function FromCommandLine: TManualRequest; static;
 
     /// <summary>프로세스 간 메시지로 받은 문자열에서 읽습니다.</summary>
-    class function FromPayload(const APayload: string): TSCManualRequest; static;
+    class function FromPayload(const APayload: string): TManualRequest; static;
 
     /// <summary>프로세스 간 메시지로 보낼 문자열로 만듭니다.</summary>
     function ToPayload: string;
@@ -78,7 +78,7 @@ type
   end;
 
   /// <summary>사용자 설명서 진입점.</summary>
-  TSCManual = class
+  TManual = class
   strict private
     class var FBaseDir: string;
     class var FLang: string;
@@ -87,7 +87,7 @@ type
     class function GetBaseDir: string; static;
     class function GetLang: string; static;
     class function GetViewerPath: string; static;
-    class procedure Send(const ARequest: TSCManualRequest); static;
+    class procedure Send(const ARequest: TManualRequest); static;
   public
     /// <summary>설명서를 엽니다.</summary>
     /// <param name="AAnchor">
@@ -138,7 +138,7 @@ const
   /// <summary>뷰어 실행 파일 이름.</summary>
   /// <remarks>
   ///   주의: 제품 이름이 박힌 유일한 자리다. 다른 이름으로 배포하는 앱은
-  ///   <see cref="TSCManual.ViewerPath"/> 로 직접 지정하면 된다.
+  ///   <see cref="TManual.ViewerPath"/> 로 직접 지정하면 된다.
   /// </remarks>
   SC_MANUAL_VIEWER_EXE = 'LumiHelpViewer.exe';
 
@@ -210,7 +210,7 @@ begin
 
   { 주의: 설명서 폴더(BaseDir·Lang)가 바뀌면 다시 읽는다 — 한 번만 읽으면 실행 중 언어를 바꾼 뒤에도 처음 언어의 앵커를
     새 설명서에 넘겨, 문서 이름이 다른 언어에서는 매번 조용히 첫 장이 열렸다. }
-  var LDir := TPath.Combine(TSCManual.BaseDir, TSCManual.Lang);
+  var LDir := TPath.Combine(TManual.BaseDir, TManual.Lang);
   if not SameText(GFormAnchorsDir, LDir) then
   begin
     GFormAnchorsDir := LDir;
@@ -238,8 +238,8 @@ begin
   Result := GFormAnchors.Str(AFormClass, '');
 end;
 
-{$REGION 'TSCManualRequest'}
-class function TSCManualRequest.Escape(const AText: string): string;
+{$REGION 'TManualRequest'}
+class function TManualRequest.Escape(const AText: string): string;
 begin
   { 줄바꿈·칸 구분자만 피한다 — 값에 그것이 들어오면 요청이 쪼개진다. }
   Result := AText
@@ -249,7 +249,7 @@ begin
     .Replace(#10, '\n', [rfReplaceAll]);
 end;
 
-class function TSCManualRequest.Unescape(const AText: string): string;
+class function TManualRequest.Unescape(const AText: string): string;
 begin
   Result := '';
 
@@ -277,9 +277,9 @@ begin
   end;
 end;
 
-class function TSCManualRequest.FromCommandLine: TSCManualRequest;
+class function TManualRequest.FromCommandLine: TManualRequest;
 begin
-  Result := Default(TSCManualRequest);
+  Result := Default(TManualRequest);
 
   { 실행 인자 규약(SCCommandLine) — Windows 표준 나누기. 주의: FindCmdLineSwitch 는 «--이름=값» 을 읽지 못하고 조용히 False,
     ParamStr 는 따옴표·역슬래시를 표준과 다르게 나눈다. }
@@ -339,9 +339,9 @@ begin
   end;
 end;
 
-class function TSCManualRequest.FromPayload(const APayload: string): TSCManualRequest;
+class function TManualRequest.FromPayload(const APayload: string): TManualRequest;
 begin
-  Result := Default(TSCManualRequest);
+  Result := Default(TManualRequest);
 
   for var LPart in APayload.Split([PAYLOAD_SEP]) do
   begin
@@ -392,7 +392,7 @@ begin
   end;
 end;
 
-function TSCManualRequest.ToPayload: string;
+function TManualRequest.ToPayload: string;
 begin
   Result :=
     'dir=' + Escape(Dir) + PAYLOAD_SEP +
@@ -404,7 +404,7 @@ begin
     'owner=' + UIntToStr(Owner);
 end;
 
-function TSCManualRequest.ToCommandLine: string;
+function TManualRequest.ToCommandLine: string;
 begin
   { 주의: 값을 따옴표로 싼다 — 경로와 낱말에 <b>공백이 흔하다</b>. 싸지 않으면
     «--keyword=표 삽입» 이 두 인자로 쪼개져 뒷말이 조용히 사라진다. }
@@ -436,7 +436,7 @@ begin
   end;
 end;
 
-function TSCManualRequest.InstanceKey: string;
+function TManualRequest.InstanceKey: string;
 begin
   { FNV-1a 32비트 — 열쇠는 <b>구별</b>만 하면 되므로 짧고 값싼 것으로 충분하다.
     (암호용이 아니다. 경로 문자열을 창 클래스 이름에 그대로 쓸 수 없어 줄이는 것이다.) }
@@ -453,8 +453,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCManual'}
-class function TSCManual.GetBaseDir: string;
+{$REGION 'TManual'}
+class function TManual.GetBaseDir: string;
 begin
   if FBaseDir <> '' then
   begin
@@ -464,7 +464,7 @@ begin
   Result := TPath.Combine(TSCGlobal.Path['data'], 'manual');
 end;
 
-class function TSCManual.GetLang: string;
+class function TManual.GetLang: string;
 begin
   Result := FLang;
 
@@ -474,7 +474,7 @@ begin
   end;
 end;
 
-class function TSCManual.GetViewerPath: string;
+class function TManual.GetViewerPath: string;
 begin
   if FViewerPath <> '' then
   begin
@@ -507,7 +507,7 @@ end;
 
 { 요청을 뷰어에 넘긴다. 이미 그 설명서를 띄운 뷰어가 있으면 그 창에 보내고,
   없으면 새로 띄운다. 뷰어가 아예 없으면 기본 브라우저로 물러선다. }
-class procedure TSCManual.Send(const ARequest: TSCManualRequest);
+class procedure TManual.Send(const ARequest: TManualRequest);
 begin
   { ①이미 뜬 뷰어가 있나 — 창 클래스에 인스턴스 열쇠가 박혀 있어 정확히 그것만 찾는다. }
   var LClass := SC_MANUAL_IPC_CLASS_PREFIX + ARequest.InstanceKey;
@@ -577,13 +577,13 @@ begin
   Winapi.ShellAPI.ShellExecute(0, 'open', PChar(LPath), nil, nil, SW_SHOWNORMAL);
 end;
 
-class procedure TSCManual.Show(const AAnchor: string);
+class procedure TManual.Show(const AAnchor: string);
 begin
   { 주의: 여는 순간을 남긴다 — 「F1 을 눌렀는데 아무 일도 안 난다」를 신고받았을 때
     여기까지 왔는지 아닌지가 갈림길이고, 그것만 알아도 범위가 절반으로 준다. }
   TSCLog.Instance.Debug(SRes(@SManualOpenFormat, [AAnchor, BaseDir, Lang]), 'MANUAL');
 
-  var LRequest := Default(TSCManualRequest);
+  var LRequest := Default(TManualRequest);
 
   LRequest.Dir := BaseDir;
   LRequest.Lang := Lang;
@@ -601,11 +601,11 @@ begin
   Send(LRequest);
 end;
 
-class procedure TSCManual.ShowKeyword(const AKeyword: string);
+class procedure TManual.ShowKeyword(const AKeyword: string);
 begin
   TSCLog.Instance.Debug(SRes(@SManualFindFormat, [AKeyword]), 'MANUAL');
 
-  var LRequest := Default(TSCManualRequest);
+  var LRequest := Default(TManualRequest);
 
   LRequest.Dir := BaseDir;
   LRequest.Lang := Lang;
@@ -621,7 +621,7 @@ begin
   Send(LRequest);
 end;
 
-class procedure TSCManual.ShowForForm(AForm: TCustomForm);
+class procedure TManual.ShowForForm(AForm: TCustomForm);
 begin
   if not Assigned(AForm) then
   begin

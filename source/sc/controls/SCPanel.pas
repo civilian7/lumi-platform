@@ -31,20 +31,20 @@ const
   beRight  = SCBase.beRight;
 
 type
-  TSCPanelBorderEdge = SCBase.TSCBorderEdge;
-  TSCPanelBorderEdges = SCBase.TSCBorderEdges;
+  TPanelBorderEdge = SCBase.TBorderEdge;
+  TPanelBorderEdges = SCBase.TBorderEdges;
 
   /// <summary>
   ///   테마를 지원하는 경량 패널 컨트롤
   /// </summary>
   /// <summary>패널 위에 앱이 직접 그리는 이벤트.</summary>
   /// <remarks>
-  ///   코드로 람다를 걸 때는 <c>SCEvent</c>(<c>SCEvents.TSCD2DPaintProc</c>)로 감싸 <c>OnPaint</c> 에 건다.
+  ///   코드로 람다를 걸 때는 <c>SCEvent</c>(<c>SCEvents.TD2DPaintProc</c>)로 감싸 <c>OnPaint</c> 에 건다.
   /// </remarks>
-  TSCPanelPaintEvent = procedure(ASender: TObject; AD2D: TSCD2DCanvas) of object;
+  TPanelPaintEvent = procedure(ASender: TObject; AD2D: TD2DCanvas) of object;
 
   /// <summary>패널 캡션을 어디에 그릴지.</summary>
-  TSCPanelCaptionLayout = (
+  TPanelCaptionLayout = (
     /// 상단 띠(제목). 자식 컨트롤과 겹치지 않는다.
     pclTop,
     /// 클라이언트 영역 한가운데. 자식이 있으면 그 위에 겹친다.
@@ -52,34 +52,34 @@ type
   );
 
   /// <summary>
-  ///   TSCCustomContainer 를 상속하는 테마 패널.
+  ///   TCustomContainer 를 상속하는 테마 패널.
   ///   테두리(ShowBorder/BorderColor/BorderEdges/CornerRadius)는 base 에서 관리.
   ///   Caption/CaptionAlignment/UseThemeColor/OnPaint 는 패널 고유 기능으로 유지.
-  ///   BorderEdges 프로퍼티는 TSCPanelBorderEdges 타입으로 재노출(하위 호환).
+  ///   BorderEdges 프로퍼티는 TPanelBorderEdges 타입으로 재노출(하위 호환).
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCPanel = class(TSCCustomContainer)
+  TSCPanel = class(TCustomContainer)
   private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <see cref="CMTextChanged"/> 뿐. }
     FCaption: string;
     FCaptionAlignment: TAlignment;
-    FCaptionLayout: TSCPanelCaptionLayout;
+    FCaptionLayout: TPanelCaptionLayout;
     FUseThemeColor: Boolean;
 
-    FOnPaint: TSCPanelPaintEvent;
+    FOnPaint: TPanelPaintEvent;
 
     procedure CMTextChanged(var AMsg: TMessage); message CM_TEXTCHANGED;
     procedure SetCaptionAlignment(AValue: TAlignment);
-    procedure SetCaptionLayout(AValue: TSCPanelCaptionLayout);
+    procedure SetCaptionLayout(AValue: TPanelCaptionLayout);
     procedure SetUseThemeColor(AValue: Boolean);
     function  IsColorStored: Boolean;
     function  IsDoubleBufferedStored: Boolean;
   protected
     procedure CreateParams(var Params: TCreateParams); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure ThemeChanged; override;
 
-    // ISCAccessible — Caption 을 UIA Name 으로 노출(base TSCCustomContainer override).
+    // ISCAccessible — Caption 을 UIA Name 으로 노출(base TCustomContainer override).
     function UIAName: string; override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -90,7 +90,7 @@ type
     ///   <c>.dfm</c> 으로 흐르지도 않았습니다. 컴파일은 통과하고 코드로 걸면
     ///   동작하므로, 폼에 올려 지정할 때가 되어서야 "저장이 안 된다"로 드러납니다.
     /// </remarks>
-    property OnPaint: TSCPanelPaintEvent read FOnPaint write FOnPaint;
+    property OnPaint: TPanelPaintEvent read FOnPaint write FOnPaint;
     /// <summary>
     ///   패널 캡션. 설정하면 패널 내부에 텍스트를 표시합니다.
     /// </summary>
@@ -108,16 +108,16 @@ type
     ///   자식 컨트롤이 있을 때 캡션이 그 위에 겹쳐 찍혀 <b>글자가 두 벌로 보인다</b>.
     ///   패널의 캡션은 제목이므로 상단이 맞다. 가운데가 필요하면 <c>pclCenter</c>.
     /// </remarks>
-    property CaptionLayout: TSCPanelCaptionLayout read FCaptionLayout write SetCaptionLayout default pclTop;
+    property CaptionLayout: TPanelCaptionLayout read FCaptionLayout write SetCaptionLayout default pclTop;
     /// <summary>
     ///   True이면 SCTheme의 BG 색상을 자동 적용합니다.
     /// </summary>
     property UseThemeColor: Boolean read FUseThemeColor write SetUseThemeColor default True;
     /// <summary>
-    ///   개별 가장자리 테두리 표시. TSCPanelBorderEdges 타입으로 재노출(하위 호환).
-    ///   내부적으로 base TSCCustomContainer.BorderEdges(TSCBorderEdges)에 위임.
+    ///   개별 가장자리 테두리 표시. TPanelBorderEdges 타입으로 재노출(하위 호환).
+    ///   내부적으로 base TCustomContainer.BorderEdges(TBorderEdges)에 위임.
     /// </summary>
-    { BorderEdges 는 TSCBorderedControl 이 published 로 제공한다. }
+    { BorderEdges 는 TBorderedControl 이 published 로 제공한다. }
 
     property Align;
     property AlignWithMargins;
@@ -200,7 +200,7 @@ constructor TSCPanel.Create(AOwner: TComponent);
 begin
   inherited;
 
-  { base(TSCCustomContainer)가 csAcceptsControls 를 이미 추가하므로
+  { base(TCustomContainer)가 csAcceptsControls 를 이미 추가하므로
     여기서는 패널 고유 스타일만 추가 }
   ControlStyle := ControlStyle + [csCaptureMouse, csOpaque];
   FCaptionAlignment := taLeftJustify;
@@ -221,7 +221,7 @@ begin
   Params.Style := Params.Style or WS_CLIPCHILDREN;
 end;
 
-procedure TSCPanel.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSCPanel.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 배경 + 테두리 — base DrawContainerFrame 이 스타일시트 인식하여 처리 }
   DrawContainerFrame(D2D);
@@ -287,7 +287,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCPanel.SetCaptionLayout(AValue: TSCPanelCaptionLayout);
+procedure TSCPanel.SetCaptionLayout(AValue: TPanelCaptionLayout);
 begin
   if FCaptionLayout <> AValue then
   begin

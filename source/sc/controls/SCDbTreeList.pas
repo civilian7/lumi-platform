@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   TSCTreeList 에 TDataSource 바인딩을 추가한 data-aware 트리 리스트.
+///   TTreeList 에 TDataSource 바인딩을 추가한 data-aware 트리 리스트.
 ///   데이터셋을 훑어 노드 트리를 구축(자기참조 기본, 레벨 옵션)하고 각 노드에
 ///   레코드 위치(RecNo)를 보유해 셀을 읽는다. (v1은 읽기 전용 — 편집/삭제는 후속 작업)
 /// </summary>
@@ -21,60 +21,60 @@ uses
 {$ENDREGION}
 
 type
-  TSCDbTreeList = class;
+  TDbTreeList = class;
 
   /// <summary>계층 판별 방식.</summary>
-  TSCTreeListHierarchyMode = (
+  TTreeListHierarchyMode = (
     hmSelfRef,   // KeyField/ParentField 자기참조
     hmLevel      // LevelField 깊이 기반(데이터셋 순서 신뢰)
   );
 
   /// <summary>data-aware 트리 리스트 동작 옵션.</summary>
-  TSCDbTreeListOption = (
+  TDbTreeListOption = (
     dtEditing,
     dtConfirmDelete
   );
-  /// <summary><see cref="TSCDbTreeListOption"/> 의 집합.</summary>
-  TSCDbTreeListOptions = set of TSCDbTreeListOption;
+  /// <summary><see cref="TDbTreeListOption"/> 의 집합.</summary>
+  TDbTreeListOptions = set of TDbTreeListOption;
 
-  /// <summary>데이터셋 이벤트를 TSCDbTreeList 로 위임하는 내부 TDataLink.</summary>
-  TSCDbTreeListDataLink = class(TDataLink)
+  /// <summary>데이터셋 이벤트를 TDbTreeList 로 위임하는 내부 TDataLink.</summary>
+  TDbTreeListDataLink = class(TDataLink)
   strict private
-    FTreeList: TSCDbTreeList;
+    FTreeList: TDbTreeList;
   protected
     procedure ActiveChanged; override;
     procedure DataSetChanged; override;
     procedure DataSetScrolled(ADistance: Integer); override;
     procedure LayoutChanged; override;
   public
-    constructor Create(ATreeList: TSCDbTreeList);
+    constructor Create(ATreeList: TDbTreeList);
   end;
 
   /// <summary>TDataSource 바인딩 data-aware 트리 리스트.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbTreeList = class(TSCTreeList)
+  TDbTreeList = class(TTreeList)
   strict private
     FAutoColumns: Boolean;
     { 마지막 구축 때의 레코드 수(-1 = 구축 안 됨) — 달라지면 추가·삭제·필터로 구조가 바뀐 것이다. }
     FBuiltCount: Integer;
-    FDataLink: TSCDbTreeListDataLink;
-    FHierarchyMode: TSCTreeListHierarchyMode;
+    FDataLink: TDbTreeListDataLink;
+    FHierarchyMode: TTreeListHierarchyMode;
     FKeyField: string;
     FLevelField: string;
-    FNodeKeys: TDictionary<TSCTreeListNode, string>;   // 노드 → KeyField 값(재구축 시 상태 복원의 열쇠)
-    FOptions: TSCDbTreeListOptions;
+    FNodeKeys: TDictionary<TTreeListNode, string>;   // 노드 → KeyField 값(재구축 시 상태 복원의 열쇠)
+    FOptions: TDbTreeListOptions;
     FParentField: string;
     FRootValue: Variant;
     /// <summary>노드 하나를 만들어 Tag(RecNo)와 키(FNodeKeys)를 적는다.</summary>
-    function  AddNodeWithValues(AParent: TSCTreeListNode; const AValues: TArray<string>; ARecNo: Integer;
-      AHasKey: Boolean; const ANodeKey: string): TSCTreeListNode;
+    function  AddNodeWithValues(AParent: TTreeListNode; const AValues: TArray<string>; ARecNo: Integer;
+      AHasKey: Boolean; const ANodeKey: string): TTreeListNode;
     /// <summary>모든 노드를 전위 순서로 모은다 — 재귀가 아니라 깊은 사슬에서도 스택이 넘치지 않는다.</summary>
-    function  AllNodes: TArray<TSCTreeListNode>;
-    procedure AssignFieldFromText(AField: TField; AColumnType: TSCColumnType; const AText: string);
+    function  AllNodes: TArray<TTreeListNode>;
+    procedure AssignFieldFromText(AField: TField; AColumnType: TColumnType; const AText: string);
     procedure AutoCreateColumns;
     procedure BuildTree;
     /// <summary>데이터셋 커서를 그 노드의 레코드로 옮긴다. 찾지 못하면 False.</summary>
-    function  SeekNodeRecord(ANode: TSCTreeListNode): Boolean;
+    function  SeekNodeRecord(ANode: TTreeListNode): Boolean;
     procedure BuildTreeLevel;
     procedure BuildTreeSelfRef;
     /// <summary>펼쳐진(자식이 있는) 노드의 <see cref="KeyField"/> 값을 모은다.</summary>
@@ -104,8 +104,8 @@ type
     procedure DataLinkLayoutChanged; virtual;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
-    function  ReadCell(ANode: TSCTreeListNode; ACol: Integer): string; override;
-    procedure WriteCell(ANode: TSCTreeListNode; ACol: Integer; const AText: string); override;
+    function  ReadCell(ANode: TTreeListNode; ACol: Integer): string; override;
+    procedure WriteCell(ANode: TTreeListNode; ACol: Integer; const AText: string); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -132,9 +132,9 @@ type
     /// <summary>깊이 필드명(hmLevel).</summary>
     property LevelField: string read FLevelField write SetLevelField;
     /// <summary>계층 판별 방식.</summary>
-    property HierarchyMode: TSCTreeListHierarchyMode read FHierarchyMode write FHierarchyMode default hmSelfRef;
+    property HierarchyMode: TTreeListHierarchyMode read FHierarchyMode write FHierarchyMode default hmSelfRef;
     /// <summary>data-aware 동작 옵션(상속 Options 렌더 옵션과 이름 충돌 회피).</summary>
-    property DbOptions: TSCDbTreeListOptions read FOptions write FOptions default [dtEditing, dtConfirmDelete];
+    property DbOptions: TDbTreeListOptions read FOptions write FOptions default [dtEditing, dtConfirmDelete];
   end;
 
 implementation
@@ -142,7 +142,7 @@ implementation
 {$REGION 'uses'}
 uses
   SCDataSetBinding,
-  SCGlyphs,   // cgsChecked — 노드 체크 상태 판정(TSCCheckGlyphState)
+  SCGlyphs,   // cgsChecked — 노드 체크 상태 판정(TCheckGlyphState)
   SCLang,
   SCLog;
 {$ENDREGION}
@@ -150,7 +150,7 @@ uses
 {$REGION 'field mapping'}
 
 // 필드 타입 → 컬럼 타입/에디터 종류 매핑(자립 구현 — db 패키지 비의존, SCDbGrid.pas 와 동일).
-procedure MapFieldToColumn(const AField: TField; const AColumn: TSCGridColumn);
+procedure MapFieldToColumn(const AField: TField; const AColumn: TGridColumn);
 begin
   case AField.DataType of
     ftShortint, ftByte, ftSmallint, ftWord, ftInteger, ftLongWord, ftLargeint:
@@ -192,21 +192,21 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbTreeListDataLink'}
+{$REGION 'TDbTreeListDataLink'}
 
-constructor TSCDbTreeListDataLink.Create(ATreeList: TSCDbTreeList);
+constructor TDbTreeListDataLink.Create(ATreeList: TDbTreeList);
 begin
   inherited Create;
 
   FTreeList := ATreeList;
 end;
 
-procedure TSCDbTreeListDataLink.ActiveChanged;
+procedure TDbTreeListDataLink.ActiveChanged;
 begin
   FTreeList.DataLinkActiveChanged;
 end;
 
-procedure TSCDbTreeListDataLink.DataSetChanged;
+procedure TDbTreeListDataLink.DataSetChanged;
 begin
   if SCIsScanEcho(DataSet) then
   begin
@@ -216,22 +216,22 @@ begin
   FTreeList.DataLinkChanged;
 end;
 
-procedure TSCDbTreeListDataLink.DataSetScrolled(ADistance: Integer);
+procedure TDbTreeListDataLink.DataSetScrolled(ADistance: Integer);
 begin
   // 주의: 조상은 스크롤을 DataSetChanged 로 넘긴다 — 트리는 현재 레코드를 표시하지 않으므로
   //   커서가 움직였다고 다시 읽거나 그릴 것이 없다. 다른 그리드가 스크롤할 때마다 트리 전체를 그렸다.
 end;
 
-procedure TSCDbTreeListDataLink.LayoutChanged;
+procedure TDbTreeListDataLink.LayoutChanged;
 begin
   FTreeList.DataLinkLayoutChanged;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbTreeList'}
+{$REGION 'TDbTreeList'}
 
-constructor TSCDbTreeList.Create(AOwner: TComponent);
+constructor TDbTreeList.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -239,12 +239,12 @@ begin
   FOptions := [dtEditing, dtConfirmDelete];
   FRootValue := Null;
   FBuiltCount := -1;
-  FNodeKeys := TDictionary<TSCTreeListNode, string>.Create;
+  FNodeKeys := TDictionary<TTreeListNode, string>.Create;
 
-  FDataLink := TSCDbTreeListDataLink.Create(Self);
+  FDataLink := TDbTreeListDataLink.Create(Self);
 end;
 
-destructor TSCDbTreeList.Destroy;
+destructor TDbTreeList.Destroy;
 begin
   FreeAndNil(FDataLink);
   FreeAndNil(FNodeKeys);
@@ -252,8 +252,8 @@ begin
   inherited;
 end;
 
-function TSCDbTreeList.AddNodeWithValues(AParent: TSCTreeListNode; const AValues: TArray<string>;
-  ARecNo: Integer; AHasKey: Boolean; const ANodeKey: string): TSCTreeListNode;
+function TDbTreeList.AddNodeWithValues(AParent: TTreeListNode; const AValues: TArray<string>;
+  ARecNo: Integer; AHasKey: Boolean; const ANodeKey: string): TTreeListNode;
 begin
   if AParent = nil then
   begin
@@ -274,10 +274,10 @@ begin
   end;
 end;
 
-function TSCDbTreeList.AllNodes: TArray<TSCTreeListNode>;
+function TDbTreeList.AllNodes: TArray<TTreeListNode>;
 begin
-  var LResult := TList<TSCTreeListNode>.Create;
-  var LStack := TList<TSCTreeListNode>.Create;
+  var LResult := TList<TTreeListNode>.Create;
+  var LStack := TList<TTreeListNode>.Create;
   try
     for var I := Nodes.Roots.Count - 1 downto 0 do
     begin
@@ -302,7 +302,7 @@ begin
   end;
 end;
 
-function TSCDbTreeList.ResolveColumnFields: TArray<TField>;
+function TDbTreeList.ResolveColumnFields: TArray<TField>;
 begin
   var LDs := FDataLink.DataSet;
   SetLength(Result, Columns.Count);
@@ -316,7 +316,7 @@ begin
   end;
 end;
 
-function TSCDbTreeList.ReadRowValues(const AFields: TArray<TField>): TArray<string>;
+function TDbTreeList.ReadRowValues(const AFields: TArray<TField>): TArray<string>;
 begin
   SetLength(Result, Length(AFields));
   for var I := 0 to High(AFields) do
@@ -328,7 +328,7 @@ begin
   end;
 end;
 
-function TSCDbTreeList.CaptureKeys(AChecked: Boolean): TArray<string>;
+function TDbTreeList.CaptureKeys(AChecked: Boolean): TArray<string>;
 begin
   Result := nil;
   if FNodeKeys.Count = 0 then
@@ -363,7 +363,7 @@ begin
   end;
 end;
 
-function TSCDbTreeList.CaptureExpandedKeys: TArray<string>;
+function TDbTreeList.CaptureExpandedKeys: TArray<string>;
 begin
   Result := nil;
   if FNodeKeys.Count = 0 then
@@ -388,12 +388,12 @@ begin
   end;
 end;
 
-function TSCDbTreeList.CheckedKeys: TArray<string>;
+function TDbTreeList.CheckedKeys: TArray<string>;
 begin
   Result := CaptureKeys(True);
 end;
 
-procedure TSCDbTreeList.RestoreKeys(const ACheckedKeys, ASelectedKeys, AExpandedKeys: TArray<string>);
+procedure TDbTreeList.RestoreKeys(const ACheckedKeys, ASelectedKeys, AExpandedKeys: TArray<string>);
 begin
   if (Length(ACheckedKeys) = 0) and (Length(ASelectedKeys) = 0) and (Length(AExpandedKeys) = 0) then
   begin
@@ -465,7 +465,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCDbTreeList.AssignFieldFromText(AField: TField; AColumnType: TSCColumnType; const AText: string);
+procedure TDbTreeList.AssignFieldFromText(AField: TField; AColumnType: TColumnType; const AText: string);
 begin
   // ctBoolean 은 빈값을 NULL 이 아니라 False 로 저장(체크박스 미체크 = False).
   if AColumnType = ctBoolean then
@@ -497,7 +497,7 @@ begin
   end;
 end;
 
-procedure TSCDbTreeList.AutoCreateColumns;
+procedure TDbTreeList.AutoCreateColumns;
 begin
   var LDs := FDataLink.DataSet;
   if LDs = nil then
@@ -546,7 +546,7 @@ begin
   end;
 end;
 
-procedure TSCDbTreeList.BuildTree;
+procedure TDbTreeList.BuildTree;
 begin
   FBuiltCount := -1;
 
@@ -620,7 +620,7 @@ begin
   RestoreKeys(LCheckedKeys, LSelectedKeys, LExpandedKeys);
 end;
 
-procedure TSCDbTreeList.BuildTreeLevel;
+procedure TDbTreeList.BuildTreeLevel;
 begin
   var LDs := FDataLink.DataSet;
 
@@ -641,7 +641,7 @@ begin
     LKeyFld := LDs.FindField(FKeyField);
   end;
 
-  var LStack := TList<TSCTreeListNode>.Create;   // index = level
+  var LStack := TList<TTreeListNode>.Create;   // index = level
   try
     BeginUpdate;
     try
@@ -657,7 +657,7 @@ begin
           LLevel := 0;
         end;
 
-        var LParent: TSCTreeListNode := nil;
+        var LParent: TTreeListNode := nil;
         if (LLevel > 0) and (LLevel - 1 < LStack.Count) then
         begin
           LParent := LStack[LLevel - 1];
@@ -696,7 +696,7 @@ begin
   end;
 end;
 
-procedure TSCDbTreeList.BuildTreeSelfRef;
+procedure TDbTreeList.BuildTreeSelfRef;
 begin
   var LDs := FDataLink.DataSet;
 
@@ -798,7 +798,7 @@ begin
 
         { 루트마다 너비 우선으로 내려간다 — 재귀가 아니라 깊은 사슬에서도 스택이 넘치지 않는다. }
         var LQueueIdx := TList<Integer>.Create;
-        var LQueueNode := TList<TSCTreeListNode>.Create;
+        var LQueueNode := TList<TTreeListNode>.Create;
         try
           for var LRoot in LRoots do
           begin
@@ -861,7 +861,7 @@ begin
   end;
 end;
 
-procedure TSCDbTreeList.DataLinkActiveChanged;
+procedure TDbTreeList.DataLinkActiveChanged;
 begin
   if FDataLink.Active then
   begin
@@ -883,7 +883,7 @@ begin
   Invalidate;
 end;
 
-function TSCDbTreeList.SeekNodeRecord(ANode: TSCTreeListNode): Boolean;
+function TDbTreeList.SeekNodeRecord(ANode: TTreeListNode): Boolean;
 begin
   Result := False;
 
@@ -923,7 +923,7 @@ begin
   end;
 end;
 
-procedure TSCDbTreeList.DataLinkChanged;
+procedure TDbTreeList.DataLinkChanged;
 begin
   var LDs := FDataLink.DataSet;
 
@@ -946,7 +946,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCDbTreeList.DataLinkLayoutChanged;
+procedure TDbTreeList.DataLinkLayoutChanged;
 begin
   if FDataLink.Active then
   begin
@@ -957,13 +957,13 @@ begin
   Invalidate;
 end;
 
-function TSCDbTreeList.GetDataSource: TDataSource;
+function TDbTreeList.GetDataSource: TDataSource;
 begin
   Result := FDataLink.DataSource;
 end;
 
 
-procedure TSCDbTreeList.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TDbTreeList.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   var LDs := FDataLink.DataSet;
 
@@ -997,7 +997,7 @@ begin
   inherited;
 end;
 
-procedure TSCDbTreeList.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbTreeList.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -1007,7 +1007,7 @@ begin
   end;
 end;
 
-function TSCDbTreeList.ReadCell(ANode: TSCTreeListNode; ACol: Integer): string;
+function TDbTreeList.ReadCell(ANode: TTreeListNode; ACol: Integer): string;
 begin
   // ANode 가 nil 이면 inherited(ANode.Cells 접근)로 위임 시 AV 이므로 즉시 빈 문자열 반환.
   if ANode = nil then
@@ -1051,7 +1051,7 @@ begin
   Result := inherited ReadCell(ANode, ACol);
 end;
 
-procedure TSCDbTreeList.RefreshCurrentNode;
+procedure TDbTreeList.RefreshCurrentNode;
 begin
   var LDs := FDataLink.DataSet;
   if LDs.IsEmpty then
@@ -1075,12 +1075,12 @@ begin
   end;
 end;
 
-function TSCDbTreeList.IsRootValueStored: Boolean;
+function TDbTreeList.IsRootValueStored: Boolean;
 begin
   Result := not VarIsNull(FRootValue);
 end;
 
-procedure TSCDbTreeList.SetDataSource(AValue: TDataSource);
+procedure TDbTreeList.SetDataSource(AValue: TDataSource);
 begin
   FDataLink.DataSource := AValue;
 
@@ -1090,7 +1090,7 @@ begin
   end;
 end;
 
-procedure TSCDbTreeList.SetLevelField(const AValue: string);
+procedure TDbTreeList.SetLevelField(const AValue: string);
 begin
   if FLevelField = AValue then
   begin
@@ -1106,7 +1106,7 @@ begin
   end;
 end;
 
-procedure TSCDbTreeList.SetKeyField(const AValue: string);
+procedure TDbTreeList.SetKeyField(const AValue: string);
 begin
   if FKeyField = AValue then
   begin
@@ -1121,7 +1121,7 @@ begin
   end;
 end;
 
-procedure TSCDbTreeList.SetParentField(const AValue: string);
+procedure TDbTreeList.SetParentField(const AValue: string);
 begin
   if FParentField = AValue then
   begin
@@ -1136,7 +1136,7 @@ begin
   end;
 end;
 
-procedure TSCDbTreeList.WriteCell(ANode: TSCTreeListNode; ACol: Integer; const AText: string);
+procedure TDbTreeList.WriteCell(ANode: TTreeListNode; ACol: Integer; const AText: string);
 begin
   if not (dtEditing in FOptions) then
   begin

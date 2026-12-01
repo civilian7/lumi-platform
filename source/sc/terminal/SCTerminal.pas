@@ -463,9 +463,9 @@ type
     /// </summary>
     procedure ShowSearchDialog;
     /// <summary>찾기 명령을 할 수 있는가(ISCFindTarget).</summary>
-    function  CanFind(ACommand: TSCFindCommand): Boolean;
+    function  CanFind(ACommand: TFindCommand): Boolean;
     /// <summary>찾기 명령을 수행한다(ISCFindTarget).</summary>
-    procedure ExecuteFind(ACommand: TSCFindCommand);
+    procedure ExecuteFind(ACommand: TFindCommand);
     // ISCEditTarget — 복사만 한다(읽기 전용 표시). 나머지는 False 라 그 액션이 흐려진다.
     /// <summary>False — 잘라낼 수 없다.</summary>
     function  CanCut: Boolean;
@@ -3515,12 +3515,12 @@ end;
 {$ENDREGION}
 
 {$REGION 'TSCTerminal (찾기·복사)'}
-function TSCTerminal.CanFind(ACommand: TSCFindCommand): Boolean;
+function TSCTerminal.CanFind(ACommand: TFindCommand): Boolean;
 begin
   Result := ACommand = fdFind;
 end;
 
-procedure TSCTerminal.ExecuteFind(ACommand: TSCFindCommand);
+procedure TSCTerminal.ExecuteFind(ACommand: TFindCommand);
 begin
   if ACommand = fdFind then
   begin

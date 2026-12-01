@@ -1,6 +1,6 @@
 ﻿/// <summary>
-///   TSCSystemToast — 윈도우 <b>알림 센터</b>에 뜨는 시스템 토스트.
-///   띄울 수 없는 환경이면 앱 안에서 그리는 <see cref="SCToast.TSCToast"/> 로 되돌아갑니다.
+///   TSystemToast — 윈도우 <b>알림 센터</b>에 뜨는 시스템 토스트.
+///   띄울 수 없는 환경이면 앱 안에서 그리는 <see cref="SCToast.TToast"/> 로 되돌아갑니다.
 /// </summary>
 unit SCToast.Native;
 
@@ -15,7 +15,7 @@ uses
 
 type
   /// <summary>시스템 토스트를 띄우려 한 결과.</summary>
-  TSCSystemToastResult = (
+  TSystemToastResult = (
     /// <summary>알림 센터에 띄웠다.</summary>
     strShown,
     /// <summary>이 윈도우가 WinRT 알림을 지원하지 않는다.</summary>
@@ -46,14 +46,14 @@ type
   ///     편이 낫기 때문입니다.
   ///   </para>
   /// </remarks>
-  TSCSystemToast = class
+  TSystemToast = class
   strict private
     class var FAppUserModelId: string;
     class var FFallbackToAppToast: Boolean;
 
     class constructor Create;
   private
-    class function ShowNative(const ATitle, AText: string): TSCSystemToastResult; static;
+    class function ShowNative(const ATitle, AText: string): TSystemToastResult; static;
   public
     /// <summary>
     ///   이 프로세스의 AUMID 를 지정하고 윈도우에도 알립니다(<c>SetCurrentProcessExplicitAppUserModelID</c>).
@@ -66,7 +66,7 @@ type
     ///   지금 시스템 토스트를 띄울 수 있는지 확인합니다. 실제로 띄우지는 않습니다.
     /// </summary>
     /// <returns>띄울 수 있으면 <c>strShown</c>, 아니면 못 띄우는 사유.</returns>
-    class function CanShow: TSCSystemToastResult; static;
+    class function CanShow: TSystemToastResult; static;
 
     /// <summary>
     ///   시스템 토스트를 띄웁니다. 띄울 수 없고 <see cref="FallbackToAppToast"/> 가 켜져 있으면
@@ -77,7 +77,7 @@ type
     /// <param name="AKind">되돌아갔을 때 앱 안 토스트에 쓸 종류.</param>
     /// <returns>실제로 어떻게 처리됐는지. 되돌아간 경우에도 원래의 실패 사유를 돌려줍니다.</returns>
     class function Show(const ATitle, AText: string;
-      AKind: TSCToastKind = tkInfo): TSCSystemToastResult; static;
+      AKind: TToastKind = tkInfo): TSystemToastResult; static;
 
     /// <summary>
     ///   이 프로세스의 AUMID. <see cref="Register"/> 로 설정합니다.
@@ -132,14 +132,14 @@ begin
     .Replace('"', '&quot;', [rfReplaceAll]);
 end;
 
-{$REGION 'TSCSystemToast'}
+{$REGION 'TSystemToast'}
 
-class constructor TSCSystemToast.Create;
+class constructor TSystemToast.Create;
 begin
   FFallbackToAppToast := True;
 end;
 
-class procedure TSCSystemToast.Register(const AId: string);
+class procedure TSystemToast.Register(const AId: string);
 begin
   FAppUserModelId := AId;
 
@@ -156,7 +156,7 @@ begin
   end;
 end;
 
-class function TSCSystemToast.CanShow: TSCSystemToastResult;
+class function TSystemToast.CanShow: TSystemToastResult;
 var
   LStatics: IToastNotificationManagerStatics;
 begin
@@ -225,7 +225,7 @@ begin
   end;
 end;
 
-class function TSCSystemToast.ShowNative(const ATitle, AText: string): TSCSystemToastResult;
+class function TSystemToast.ShowNative(const ATitle, AText: string): TSystemToastResult;
 var
   LStatics: IToastNotificationManagerStatics;
   LFactory: IToastNotificationFactory;
@@ -332,8 +332,8 @@ begin
   end;
 end;
 
-class function TSCSystemToast.Show(const ATitle, AText: string;
-  AKind: TSCToastKind): TSCSystemToastResult;
+class function TSystemToast.Show(const ATitle, AText: string;
+  AKind: TToastKind): TSystemToastResult;
 begin
   Result := CanShow;
 
@@ -353,7 +353,7 @@ begin
     Exit;
   end;
 
-  var LInfo := TSCToastInfo.Create(AText);
+  var LInfo := TToastInfo.Create(AText);
   LInfo.Title := ATitle;
   LInfo.Kind := AKind;
 
@@ -365,13 +365,13 @@ begin
     TThread.Queue(nil,
       procedure
       begin
-        TSCToast.Show(LInfo);
+        TToast.Show(LInfo);
       end);
 
     Exit;
   end;
 
-  TSCToast.Show(LInfo);
+  TToast.Show(LInfo);
 end;
 
 {$ENDREGION}

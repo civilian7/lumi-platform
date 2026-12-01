@@ -52,12 +52,12 @@ type
   ///   (조상이 그 경로에서는 <c>OnClick</c> 을 내지 않는다).
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbUpDown = class(TSCUpDown)
+  TDbUpDown = class(TUpDown)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
-    FUserOnClick: TSCUpDownClickEvent;
+    FUserOnClick: TUpDownClickEvent;
     procedure DataChange(ASender: TObject);
     function  GetDataField: string;
     function  GetDataSource: TDataSource;
@@ -66,7 +66,7 @@ type
     procedure SetDataSource(AValue: TDataSource);
     procedure UpdateData(ASender: TObject);
     procedure UserChanged;
-    procedure InternalClick(ASender: TObject; AButton: TSCUpDownButton);
+    procedure InternalClick(ASender: TObject; AButton: TUpDownButton);
   protected
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
   public
@@ -86,7 +86,7 @@ type
     /// <summary>이을 데이터 소스.</summary>
     property DataSource: TDataSource read GetDataSource write SetDataSource;
     /// <summary>단추나 키로 값을 올리고 내렸을 때 발생한다.</summary>
-    property OnClick: TSCUpDownClickEvent read FUserOnClick write FUserOnClick;
+    property OnClick: TUpDownClickEvent read FUserOnClick write FUserOnClick;
   end;
 
   /// <summary>스크롤바. <c>Position</c> 을 정수 필드와 양방향으로 잇는다. 필드가 NULL 이면 <c>Min</c> 을 보인다.</summary>
@@ -95,9 +95,9 @@ type
   ///   편집으로 쳐서 필드에 쓴다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbScrollBar = class(TSCScrollBar)
+  TDbScrollBar = class(TScrollBar)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
     FUserOnChange: TNotifyEvent;
@@ -137,12 +137,12 @@ type
   ///   주의: 필드에 쓰는 것은 <b>확정한 값</b>뿐이다(목록에서 고르기·Enter·포커스 이동). 치는 도중의 글자는 쓰지 않는다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbFontComboBox = class(TSCFontComboBox)
+  TDbFontComboBox = class(TFontComboBox)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
-    FUserOnFontChange: TSCFontNameEvent;
+    FUserOnFontChange: TFontNameEvent;
     procedure DataChange(ASender: TObject);
     function  GetDataField: string;
     function  GetDataSource: TDataSource;
@@ -171,7 +171,7 @@ type
     /// <summary>이을 데이터 소스.</summary>
     property DataSource: TDataSource read GetDataSource write SetDataSource;
     /// <summary>사용자가 글꼴을 확정했을 때 발생한다.</summary>
-    property OnFontChange: TSCFontNameEvent read FUserOnFontChange write FUserOnFontChange;
+    property OnFontChange: TFontNameEvent read FUserOnFontChange write FUserOnFontChange;
   end;
 
   /// <summary>글꼴 크기 콤보. 크기(<c>SelectedSize</c>)를 실수 필드와 양방향으로 잇는다. 필드가 NULL 이면 칸을 비운다.</summary>
@@ -180,12 +180,12 @@ type
   ///   조상이 확정으로 치지 않으므로 필드에 가지 않는다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbFontSizeComboBox = class(TSCFontSizeComboBox)
+  TDbFontSizeComboBox = class(TFontSizeComboBox)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
-    FUserOnSizeChange: TSCFontSizeEvent;
+    FUserOnSizeChange: TFontSizeEvent;
     procedure DataChange(ASender: TObject);
     function  GetDataField: string;
     function  GetDataSource: TDataSource;
@@ -214,7 +214,7 @@ type
     /// <summary>이을 데이터 소스.</summary>
     property DataSource: TDataSource read GetDataSource write SetDataSource;
     /// <summary>사용자가 크기를 확정했을 때 발생한다.</summary>
-    property OnSizeChange: TSCFontSizeEvent read FUserOnSizeChange write FUserOnSizeChange;
+    property OnSizeChange: TFontSizeEvent read FUserOnSizeChange write FUserOnSizeChange;
   end;
 
   /// <summary>선모양 콤보. 고른 모양(<c>Kind</c>)의 서수를 정수 필드와 양방향으로 잇는다.</summary>
@@ -223,9 +223,9 @@ type
   ///   그대로 두면 앞 레코드의 모양이 이 레코드의 값처럼 보인다. 그 상태에서 <c>Kind</c> 는 <c>lskSolid</c> 를 돌려준다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbLineStyleComboBox = class(TSCLineStyleComboBox)
+  TDbLineStyleComboBox = class(TLineStyleComboBox)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
     FUserOnChange: TNotifyEvent;
@@ -267,9 +267,9 @@ type
   ///   주의: 필드가 NULL 이면 고른 것이 없는 상태(<c>ItemIndex = -1</c>)로 둔다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbLineWidthComboBox = class(TSCLineWidthComboBox)
+  TDbLineWidthComboBox = class(TLineWidthComboBox)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
     FUserOnChange: TNotifyEvent;
@@ -310,9 +310,9 @@ type
   ///   그 상태에서 <c>BrushStyle</c> 은 <c>bsSolid</c> 를 돌려준다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbBrushComboBox = class(TSCBrushComboBox)
+  TDbBrushComboBox = class(TBrushComboBox)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
     FUserOnChange: TNotifyEvent;
@@ -353,9 +353,9 @@ type
   ///   <c>Selected</c> 는 호출측에 맡긴다). <c>OnPick</c> 은 그 뒤에 그대로 발생한다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbColorPalette = class(TSCColorPalette)
+  TDbColorPalette = class(TColorPalette)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
     procedure DataChange(ASender: TObject);
@@ -390,14 +390,14 @@ type
   end;
 
   /// <summary>글꼴 스타일 단추 묶음. 켜진 속성(<c>Features</c>)을 비트마스크로 정수 필드와 양방향으로 잇는다. 필드가 NULL 이면 모두 끈다.</summary>
-  /// <remarks>비트 번호는 <c>Ord(TSCFontFeature)</c> 다 — 굵게 1, 기울임 2, 밑줄 4, 취소선 8, 위 첨자 16, 아래 첨자 32.</remarks>
+  /// <remarks>비트 번호는 <c>Ord(TFontFeature)</c> 다 — 굵게 1, 기울임 2, 밑줄 4, 취소선 8, 위 첨자 16, 아래 첨자 32.</remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbFontStyleGroup = class(TSCFontStyleGroup)
+  TDbFontStyleGroup = class(TFontStyleGroup)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
-    FUserOnFeatureToggle: TSCFontFeatureEvent;
+    FUserOnFeatureToggle: TFontFeatureEvent;
     procedure DataChange(ASender: TObject);
     function  GetDataField: string;
     function  GetDataSource: TDataSource;
@@ -406,7 +406,7 @@ type
     procedure SetDataSource(AValue: TDataSource);
     procedure UpdateData(ASender: TObject);
     procedure UserChanged;
-    procedure InternalFeatureToggle(ASender: TObject; AFeature: TSCFontFeature; AOn: Boolean);
+    procedure InternalFeatureToggle(ASender: TObject; AFeature: TFontFeature; AOn: Boolean);
   protected
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
   public
@@ -426,7 +426,7 @@ type
     /// <summary>이을 데이터 소스.</summary>
     property DataSource: TDataSource read GetDataSource write SetDataSource;
     /// <summary>사용자가 속성 단추를 켜고 껐을 때 발생한다.</summary>
-    property OnFeatureToggle: TSCFontFeatureEvent read FUserOnFeatureToggle write FUserOnFeatureToggle;
+    property OnFeatureToggle: TFontFeatureEvent read FUserOnFeatureToggle write FUserOnFeatureToggle;
   end;
 
   /// <summary>라디오 단추 하나. 필드 글자가 <c>ValueChecked</c> 와 같으면 켜지고, 누르면 <c>ValueChecked</c> 를 필드에 쓴다.</summary>
@@ -439,9 +439,9 @@ type
   ///   주의: 비교는 <b>대소문자를 가린다</b>.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbRadioButton = class(TSCRadioButton)
+  TDbRadioButton = class(TSCRadioButton)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
     FUserOnClick: TNotifyEvent;
@@ -488,12 +488,12 @@ type
   ///   주의: 32비트 정수 필드에는 31개, 64비트 필드에는 63개까지 담긴다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbCheckGroup = class(TSCCheckGroup)
+  TDbCheckGroup = class(TCheckGroup)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
-    FUserOnItemCheck: TSCCheckGroupItemEvent;
+    FUserOnItemCheck: TCheckGroupItemEvent;
     procedure DataChange(ASender: TObject);
     function  GetDataField: string;
     function  GetDataSource: TDataSource;
@@ -522,7 +522,7 @@ type
     /// <summary>이을 데이터 소스.</summary>
     property DataSource: TDataSource read GetDataSource write SetDataSource;
     /// <summary>항목 하나의 체크 상태가 바뀌면 발생한다(사용자 조작과 필드 변화 모두).</summary>
-    property OnItemCheck: TSCCheckGroupItemEvent read FUserOnItemCheck write FUserOnItemCheck;
+    property OnItemCheck: TCheckGroupItemEvent read FUserOnItemCheck write FUserOnItemCheck;
   end;
 
   /// <summary>체크 목록 드롭다운 단추. 체크한 항목의 캡션을 <c>Delimiter</c> 로 이어 문자열 필드와 양방향으로 잇는다. 필드가 NULL 이면 모두 끈다.</summary>
@@ -531,9 +531,9 @@ type
   ///   필드에서도 사라진다. 캡션에 <c>Delimiter</c> 글자가 들어 있으면 나뉘어 읽힌다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbDropDownCheckBoxButton = class(TSCDropDownCheckBoxButton)
+  TDbDropDownCheckBoxButton = class(TDropDownCheckBoxButton)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
     FDelimiter: Char;
@@ -548,7 +548,7 @@ type
   protected
     /// <summary>목록에서 체크가 바뀐 것을 필드에 옮긴 뒤 조상의 통지(<c>OnCheckChange</c>)를 낸다.</summary>
     /// <param name="AContent">열려 있는 드롭다운 내용.</param>
-    procedure DoContentPreview(AContent: TSCDropDownContent); override;
+    procedure DoContentPreview(AContent: TDropDownContent); override;
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
   public
     /// <summary>컨트롤을 만들고 데이터 연결을 준비한다.</summary>
@@ -579,13 +579,13 @@ type
   ///   주의: 잠긴 항목(<c>Locked</c>)도 필드 값을 따라 옮겨진다 — 잠금은 사용자 조작만 막는다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbDualListBox = class(TSCDualListBox)
+  TDbDualListBox = class(TDualListBox)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
     FDelimiter: Char;
-    FUserOnMove: TSCDualMoveEvent;
+    FUserOnMove: TDualMoveEvent;
     procedure DataChange(ASender: TObject);
     function  GetDataField: string;
     function  GetDataSource: TDataSource;
@@ -619,7 +619,7 @@ type
     /// <summary>필드 안에서 이름을 가르는 글자(기본 쉼표).</summary>
     property Delimiter: Char read FDelimiter write FDelimiter default ',';
     /// <summary>사용자가 항목을 옮길 때마다 발생한다.</summary>
-    property OnMove: TSCDualMoveEvent read FUserOnMove write FUserOnMove;
+    property OnMove: TDualMoveEvent read FUserOnMove write FUserOnMove;
   end;
 
   /// <summary>검색 상자. 글자를 문자열 필드와 양방향으로 잇는다. 필드가 NULL 이면 칸을 비운다.</summary>
@@ -628,9 +628,9 @@ type
   ///   아직 편집으로 잡히지 않아 필드에 가지 않는다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbSearchBox = class(TSCSearchBox)
+  TDbSearchBox = class(TSearchBox)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
     procedure DataChange(ASender: TObject);
@@ -667,9 +667,9 @@ type
   /// <summary>폴더 고르기 칸. 고른 경로(<c>Path</c>)를 문자열 필드와 양방향으로 잇는다. 필드가 NULL 이면 칸을 비운다.</summary>
   /// <remarks>필드의 경로가 지금 이 컴퓨터에 없어도 글자 그대로 보인다 — 있는지는 드롭다운을 열 때만 본다.</remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbShellTreeComboBox = class(TSCShellTreeComboBox)
+  TDbShellTreeComboBox = class(TShellTreeComboBox)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
     FUserOnChange: TNotifyEvent;
@@ -711,9 +711,9 @@ type
   ///   주의: 필드가 NULL 이거나 맞는 행이 없으면 고른 것이 없는 상태(<c>SelectedRow = -1</c>)가 되고 단추 글자를 비운다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbListButton = class(TSCListButton)
+  TDbListButton = class(TListButton)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
     FKeyColumn: Integer;
@@ -757,14 +757,14 @@ type
   ///   노드 글자만 담으면 가지가 달라도 이름이 같은 노드를 가르지 못해 경로를 담는다.
   ///   주의: 조상의 <c>SelectedNode</c> 는 드롭다운에서 고를 때만 바뀌고 밖에서 넣을 길이 없다. 그래서 이 클래스가
   ///   <c>SelectedNode</c> 를 <b>다시 선언</b>해 필드가 가리키는 노드를 돌려준다 — 변수를 조상 타입
-  ///   (<c>TSCDropDownTreeViewButton</c>)으로 잡고 읽으면 마지막으로 <b>드롭다운에서 고른</b> 노드가 나온다.
+  ///   (<c>TDropDownTreeViewButton</c>)으로 잡고 읽으면 마지막으로 <b>드롭다운에서 고른</b> 노드가 나온다.
   ///   주의: 필드가 NULL 이거나 경로에 맞는 노드가 없으면 <c>SelectedNode</c> 는 nil 이고 단추 글자를 비운다.
   ///   노드 글자에 <c>PathDelimiter</c> 가 들어 있으면 경로가 어긋난다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbDropDownTreeViewButton = class(TSCDropDownTreeViewButton)
+  TDbDropDownTreeViewButton = class(TDropDownTreeViewButton)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
     FNodePath: string;
@@ -778,10 +778,10 @@ type
     procedure SetDataSource(AValue: TDataSource);
     procedure UpdateData(ASender: TObject);
     procedure UserChanged;
-    function  FindNode(const APath: string): TSCTreeNode;
-    function  GetSelectedNode: TSCTreeNode;
+    function  FindNode(const APath: string): TTreeNode;
+    function  GetSelectedNode: TTreeNode;
     procedure InternalSelect(ASender: TObject);
-    function  PathOf(ANode: TSCTreeNode): string;
+    function  PathOf(ANode: TTreeNode): string;
   protected
     procedure Notification(AComponent: TComponent; AOperation: TOperation); override;
   public
@@ -797,7 +797,7 @@ type
     property Field: TField read GetField;
     /// <summary>필드가 가리키는(또는 방금 고른) 노드. 없으면 nil.</summary>
     /// <remarks>주의: 경로로 매번 찾는다 — 노드를 지우거나 이름을 바꾼 뒤에도 사라진 노드를 가리키지 않는다.</remarks>
-    property SelectedNode: TSCTreeNode read GetSelectedNode;
+    property SelectedNode: TTreeNode read GetSelectedNode;
     /// <summary>고른 노드의 경로. 필드에 담기는 값 그대로다.</summary>
     property SelectedPath: string read FNodePath;
   published
@@ -819,13 +819,13 @@ type
   ///   주의: 값에 줄바꿈이 들어 있으면 다음 줄이 다른 행으로 읽힌다. 이름에는 <c>=</c> 를 쓸 수 없다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbValueListEditor = class(TSCValueListEditor)
+  TDbValueListEditor = class(TValueListEditor)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     FUpdatingFromField: Boolean;
     FEnteringEdit: Boolean;
     FRowsFromField: Boolean;
-    FUserOnValueChanged: TSCValueListEditChangeEvent;
+    FUserOnValueChanged: TValueListEditChangeEvent;
     procedure DataChange(ASender: TObject);
     function  GetDataField: string;
     function  GetDataSource: TDataSource;
@@ -858,14 +858,14 @@ type
     /// <remarks>주의: 켜 두면 코드나 디자이너로 넣어 둔 행은 필드를 읽는 순간 지워진다.</remarks>
     property RowsFromField: Boolean read FRowsFromField write SetRowsFromField default False;
     /// <summary>사용자가 값을 고쳐 확정했을 때 발생한다.</summary>
-    property OnValueChanged: TSCValueListEditChangeEvent read FUserOnValueChanged write FUserOnValueChanged;
+    property OnValueChanged: TValueListEditChangeEvent read FUserOnValueChanged write FUserOnValueChanged;
   end;
 
   /// <summary>게이지. 숫자 필드의 값을 <c>Value</c> 로 <b>보여 주기만</b> 한다. 필드가 NULL 이면 <c>Minimum</c> 을 가리킨다.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbGauge = class(TSCGauge)
+  TDbGauge = class(TGauge)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     procedure DataChange(ASender: TObject);
     function  GetDataField: string;
     function  GetDataSource: TDataSource;
@@ -895,9 +895,9 @@ type
   /// <summary>바코드. 필드 값을 <c>Data</c> 로 인코딩해 <b>보여 주기만</b> 한다. 필드가 NULL 이면 <c>Data</c> 를 비운다.</summary>
   /// <remarks>규격에 맞지 않는 값은 예외가 아니라 조상의 <c>ErrorText</c> 로 드러난다.</remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbBarcode = class(TSCBarcode)
+  TDbBarcode = class(TBarcode)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     procedure DataChange(ASender: TObject);
     function  GetDataField: string;
     function  GetDataSource: TDataSource;
@@ -926,9 +926,9 @@ type
 
   /// <summary>흐르는 글자판. 문자열·메모 필드의 내용을 <c>Lines</c> 로 <b>보여 주기만</b> 한다. 필드가 NULL 이면 비운다.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCDbScrollText = class(TSCScrollText)
+  TDbScrollText = class(TScrollText)
   strict private
-    FLink: TSCDbFieldLink;
+    FLink: TDbFieldLink;
     procedure DataChange(ASender: TObject);
     function  GetDataField: string;
     function  GetDataSource: TDataSource;
@@ -986,9 +986,9 @@ begin
   Result := True;
 end;
 
-{$REGION 'TSCDbUpDown'}
+{$REGION 'TDbUpDown'}
 
-constructor TSCDbUpDown.Create(AOwner: TComponent);
+constructor TDbUpDown.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -997,7 +997,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbUpDown.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbUpDown.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1005,7 +1005,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbUpDown.DataChange(ASender: TObject);
+procedure TDbUpDown.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -1028,44 +1028,44 @@ begin
   end;
 end;
 
-function TSCDbUpDown.GetDataField: string;
+function TDbUpDown.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbUpDown.GetDataSource: TDataSource;
+function TDbUpDown.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbUpDown.GetField: TField;
+function TDbUpDown.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbUpDown.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbUpDown.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbUpDown.SetDataField(const AValue: string);
+procedure TDbUpDown.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbUpDown.SetDataSource(AValue: TDataSource);
+procedure TDbUpDown.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbUpDown.UpdateData(ASender: TObject);
+procedure TDbUpDown.UpdateData(ASender: TObject);
 begin
   FLink.Binding.SetAsInteger(Position);
 end;
 
-procedure TSCDbUpDown.UserChanged;
+procedure TDbUpDown.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -1093,7 +1093,7 @@ begin
   end;
 end;
 
-procedure TSCDbUpDown.InternalClick(ASender: TObject; AButton: TSCUpDownButton);
+procedure TDbUpDown.InternalClick(ASender: TObject; AButton: TUpDownButton);
 begin
   { 끝값에서 더 누르면 값은 그대로인데 이벤트는 온다 — 바뀐 것이 없으면 레코드를 편집 상태로 올리지 않는다. }
   if FLink.Binding.IsNull or (FLink.Binding.GetAsInteger <> Position) then
@@ -1109,9 +1109,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbScrollBar'}
+{$REGION 'TDbScrollBar'}
 
-constructor TSCDbScrollBar.Create(AOwner: TComponent);
+constructor TDbScrollBar.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1120,7 +1120,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbScrollBar.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbScrollBar.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1128,7 +1128,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbScrollBar.DataChange(ASender: TObject);
+procedure TDbScrollBar.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -1151,44 +1151,44 @@ begin
   end;
 end;
 
-function TSCDbScrollBar.GetDataField: string;
+function TDbScrollBar.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbScrollBar.GetDataSource: TDataSource;
+function TDbScrollBar.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbScrollBar.GetField: TField;
+function TDbScrollBar.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbScrollBar.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbScrollBar.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbScrollBar.SetDataField(const AValue: string);
+procedure TDbScrollBar.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbScrollBar.SetDataSource(AValue: TDataSource);
+procedure TDbScrollBar.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbScrollBar.UpdateData(ASender: TObject);
+procedure TDbScrollBar.UpdateData(ASender: TObject);
 begin
   FLink.Binding.SetAsInteger(Position);
 end;
 
-procedure TSCDbScrollBar.UserChanged;
+procedure TDbScrollBar.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -1216,7 +1216,7 @@ begin
   end;
 end;
 
-procedure TSCDbScrollBar.InternalOnChange(ASender: TObject);
+procedure TDbScrollBar.InternalOnChange(ASender: TObject);
 begin
   UserChanged;
 
@@ -1228,9 +1228,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbFontComboBox'}
+{$REGION 'TDbFontComboBox'}
 
-constructor TSCDbFontComboBox.Create(AOwner: TComponent);
+constructor TDbFontComboBox.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1239,7 +1239,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbFontComboBox.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbFontComboBox.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1247,7 +1247,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbFontComboBox.DataChange(ASender: TObject);
+procedure TDbFontComboBox.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -1270,44 +1270,44 @@ begin
   end;
 end;
 
-function TSCDbFontComboBox.GetDataField: string;
+function TDbFontComboBox.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbFontComboBox.GetDataSource: TDataSource;
+function TDbFontComboBox.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbFontComboBox.GetField: TField;
+function TDbFontComboBox.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbFontComboBox.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbFontComboBox.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbFontComboBox.SetDataField(const AValue: string);
+procedure TDbFontComboBox.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbFontComboBox.SetDataSource(AValue: TDataSource);
+procedure TDbFontComboBox.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbFontComboBox.UpdateData(ASender: TObject);
+procedure TDbFontComboBox.UpdateData(ASender: TObject);
 begin
   FLink.Binding.SetText(SelectedFont);
 end;
 
-procedure TSCDbFontComboBox.UserChanged;
+procedure TDbFontComboBox.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -1335,7 +1335,7 @@ begin
   end;
 end;
 
-procedure TSCDbFontComboBox.InternalFontChange(ASender: TObject; const AName: string);
+procedure TDbFontComboBox.InternalFontChange(ASender: TObject; const AName: string);
 begin
   UserChanged;
 
@@ -1347,9 +1347,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbFontSizeComboBox'}
+{$REGION 'TDbFontSizeComboBox'}
 
-constructor TSCDbFontSizeComboBox.Create(AOwner: TComponent);
+constructor TDbFontSizeComboBox.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1358,7 +1358,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbFontSizeComboBox.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbFontSizeComboBox.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1366,7 +1366,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbFontSizeComboBox.DataChange(ASender: TObject);
+procedure TDbFontSizeComboBox.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -1392,39 +1392,39 @@ begin
   end;
 end;
 
-function TSCDbFontSizeComboBox.GetDataField: string;
+function TDbFontSizeComboBox.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbFontSizeComboBox.GetDataSource: TDataSource;
+function TDbFontSizeComboBox.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbFontSizeComboBox.GetField: TField;
+function TDbFontSizeComboBox.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbFontSizeComboBox.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbFontSizeComboBox.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbFontSizeComboBox.SetDataField(const AValue: string);
+procedure TDbFontSizeComboBox.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbFontSizeComboBox.SetDataSource(AValue: TDataSource);
+procedure TDbFontSizeComboBox.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbFontSizeComboBox.UpdateData(ASender: TObject);
+procedure TDbFontSizeComboBox.UpdateData(ASender: TObject);
 begin
   if SelectedSize <= 0 then
   begin
@@ -1436,7 +1436,7 @@ begin
   end;
 end;
 
-procedure TSCDbFontSizeComboBox.UserChanged;
+procedure TDbFontSizeComboBox.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -1464,7 +1464,7 @@ begin
   end;
 end;
 
-procedure TSCDbFontSizeComboBox.InternalSizeChange(ASender: TObject; ASize: Double);
+procedure TDbFontSizeComboBox.InternalSizeChange(ASender: TObject; ASize: Double);
 begin
   UserChanged;
 
@@ -1476,9 +1476,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbLineStyleComboBox'}
+{$REGION 'TDbLineStyleComboBox'}
 
-constructor TSCDbLineStyleComboBox.Create(AOwner: TComponent);
+constructor TDbLineStyleComboBox.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1487,7 +1487,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbLineStyleComboBox.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbLineStyleComboBox.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1495,7 +1495,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbLineStyleComboBox.DataChange(ASender: TObject);
+procedure TDbLineStyleComboBox.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -1509,7 +1509,7 @@ begin
     if FLink.Binding.IsBound and not FLink.Binding.IsNull then
     begin
       var LValue := FLink.Binding.GetAsInteger;
-      if (LValue >= Ord(Low(TSCLineStyleKind))) and (LValue <= Ord(High(TSCLineStyleKind))) then
+      if (LValue >= Ord(Low(TLineStyleKind))) and (LValue <= Ord(High(TLineStyleKind))) then
       begin
         LIndex := Integer(LValue);
       end;
@@ -1521,39 +1521,39 @@ begin
   end;
 end;
 
-function TSCDbLineStyleComboBox.GetDataField: string;
+function TDbLineStyleComboBox.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbLineStyleComboBox.GetDataSource: TDataSource;
+function TDbLineStyleComboBox.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbLineStyleComboBox.GetField: TField;
+function TDbLineStyleComboBox.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbLineStyleComboBox.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbLineStyleComboBox.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbLineStyleComboBox.SetDataField(const AValue: string);
+procedure TDbLineStyleComboBox.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbLineStyleComboBox.SetDataSource(AValue: TDataSource);
+procedure TDbLineStyleComboBox.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbLineStyleComboBox.UpdateData(ASender: TObject);
+procedure TDbLineStyleComboBox.UpdateData(ASender: TObject);
 begin
   if ItemIndex < 0 then
   begin
@@ -1565,7 +1565,7 @@ begin
   end;
 end;
 
-procedure TSCDbLineStyleComboBox.UserChanged;
+procedure TDbLineStyleComboBox.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -1593,7 +1593,7 @@ begin
   end;
 end;
 
-procedure TSCDbLineStyleComboBox.InternalOnChange(ASender: TObject);
+procedure TDbLineStyleComboBox.InternalOnChange(ASender: TObject);
 begin
   UserChanged;
 
@@ -1605,9 +1605,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbLineWidthComboBox'}
+{$REGION 'TDbLineWidthComboBox'}
 
-constructor TSCDbLineWidthComboBox.Create(AOwner: TComponent);
+constructor TDbLineWidthComboBox.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1616,7 +1616,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbLineWidthComboBox.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbLineWidthComboBox.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1624,7 +1624,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbLineWidthComboBox.DataChange(ASender: TObject);
+procedure TDbLineWidthComboBox.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -1647,39 +1647,39 @@ begin
   end;
 end;
 
-function TSCDbLineWidthComboBox.GetDataField: string;
+function TDbLineWidthComboBox.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbLineWidthComboBox.GetDataSource: TDataSource;
+function TDbLineWidthComboBox.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbLineWidthComboBox.GetField: TField;
+function TDbLineWidthComboBox.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbLineWidthComboBox.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbLineWidthComboBox.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbLineWidthComboBox.SetDataField(const AValue: string);
+procedure TDbLineWidthComboBox.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbLineWidthComboBox.SetDataSource(AValue: TDataSource);
+procedure TDbLineWidthComboBox.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbLineWidthComboBox.UpdateData(ASender: TObject);
+procedure TDbLineWidthComboBox.UpdateData(ASender: TObject);
 begin
   if ItemIndex < 0 then
   begin
@@ -1691,7 +1691,7 @@ begin
   end;
 end;
 
-procedure TSCDbLineWidthComboBox.UserChanged;
+procedure TDbLineWidthComboBox.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -1719,7 +1719,7 @@ begin
   end;
 end;
 
-procedure TSCDbLineWidthComboBox.InternalOnChange(ASender: TObject);
+procedure TDbLineWidthComboBox.InternalOnChange(ASender: TObject);
 begin
   UserChanged;
 
@@ -1731,9 +1731,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbBrushComboBox'}
+{$REGION 'TDbBrushComboBox'}
 
-constructor TSCDbBrushComboBox.Create(AOwner: TComponent);
+constructor TDbBrushComboBox.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1742,7 +1742,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbBrushComboBox.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbBrushComboBox.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1750,7 +1750,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbBrushComboBox.DataChange(ASender: TObject);
+procedure TDbBrushComboBox.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -1780,39 +1780,39 @@ begin
   end;
 end;
 
-function TSCDbBrushComboBox.GetDataField: string;
+function TDbBrushComboBox.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbBrushComboBox.GetDataSource: TDataSource;
+function TDbBrushComboBox.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbBrushComboBox.GetField: TField;
+function TDbBrushComboBox.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbBrushComboBox.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbBrushComboBox.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbBrushComboBox.SetDataField(const AValue: string);
+procedure TDbBrushComboBox.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbBrushComboBox.SetDataSource(AValue: TDataSource);
+procedure TDbBrushComboBox.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbBrushComboBox.UpdateData(ASender: TObject);
+procedure TDbBrushComboBox.UpdateData(ASender: TObject);
 begin
   if ItemIndex < 0 then
   begin
@@ -1824,7 +1824,7 @@ begin
   end;
 end;
 
-procedure TSCDbBrushComboBox.UserChanged;
+procedure TDbBrushComboBox.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -1852,7 +1852,7 @@ begin
   end;
 end;
 
-procedure TSCDbBrushComboBox.InternalOnChange(ASender: TObject);
+procedure TDbBrushComboBox.InternalOnChange(ASender: TObject);
 begin
   UserChanged;
 
@@ -1864,16 +1864,16 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbColorPalette'}
+{$REGION 'TDbColorPalette'}
 
-constructor TSCDbColorPalette.Create(AOwner: TComponent);
+constructor TDbColorPalette.Create(AOwner: TComponent);
 begin
   inherited;
 
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbColorPalette.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbColorPalette.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -1881,7 +1881,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbColorPalette.DataChange(ASender: TObject);
+procedure TDbColorPalette.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -1904,39 +1904,39 @@ begin
   end;
 end;
 
-function TSCDbColorPalette.GetDataField: string;
+function TDbColorPalette.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbColorPalette.GetDataSource: TDataSource;
+function TDbColorPalette.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbColorPalette.GetField: TField;
+function TDbColorPalette.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbColorPalette.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbColorPalette.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbColorPalette.SetDataField(const AValue: string);
+procedure TDbColorPalette.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbColorPalette.SetDataSource(AValue: TDataSource);
+procedure TDbColorPalette.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbColorPalette.UpdateData(ASender: TObject);
+procedure TDbColorPalette.UpdateData(ASender: TObject);
 begin
   if Selected = clNone then
   begin
@@ -1948,7 +1948,7 @@ begin
   end;
 end;
 
-procedure TSCDbColorPalette.UserChanged;
+procedure TDbColorPalette.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -1976,7 +1976,7 @@ begin
   end;
 end;
 
-procedure TSCDbColorPalette.DoPick(AColor: TColor);
+procedure TDbColorPalette.DoPick(AColor: TColor);
 begin
   Selected := AColor;
   UserChanged;
@@ -1986,9 +1986,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbFontStyleGroup'}
+{$REGION 'TDbFontStyleGroup'}
 
-constructor TSCDbFontStyleGroup.Create(AOwner: TComponent);
+constructor TDbFontStyleGroup.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1997,7 +1997,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbFontStyleGroup.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbFontStyleGroup.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -2005,7 +2005,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbFontStyleGroup.DataChange(ASender: TObject);
+procedure TDbFontStyleGroup.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -2015,11 +2015,11 @@ begin
   // 필드 값을 화면에 옮기는 중임을 표시한다 — 그동안의 변화를 사용자 조작으로 보고 되쓰지 않게.
   FUpdatingFromField := True;
   try
-    var LFeatures: TSCFontFeatures := [];
+    var LFeatures: TFontFeatures := [];
     if FLink.Binding.IsBound and not FLink.Binding.IsNull then
     begin
       var LMask := FLink.Binding.GetAsInteger;
-      for var LFeature := Low(TSCFontFeature) to High(TSCFontFeature) do
+      for var LFeature := Low(TFontFeature) to High(TFontFeature) do
       begin
         if (LMask and (Int64(1) shl Ord(LFeature))) <> 0 then
         begin
@@ -2034,43 +2034,43 @@ begin
   end;
 end;
 
-function TSCDbFontStyleGroup.GetDataField: string;
+function TDbFontStyleGroup.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbFontStyleGroup.GetDataSource: TDataSource;
+function TDbFontStyleGroup.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbFontStyleGroup.GetField: TField;
+function TDbFontStyleGroup.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbFontStyleGroup.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbFontStyleGroup.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbFontStyleGroup.SetDataField(const AValue: string);
+procedure TDbFontStyleGroup.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbFontStyleGroup.SetDataSource(AValue: TDataSource);
+procedure TDbFontStyleGroup.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbFontStyleGroup.UpdateData(ASender: TObject);
+procedure TDbFontStyleGroup.UpdateData(ASender: TObject);
 begin
   var LMask: Int64 := 0;
   var LFeatures := Features;
-  for var LFeature := Low(TSCFontFeature) to High(TSCFontFeature) do
+  for var LFeature := Low(TFontFeature) to High(TFontFeature) do
   begin
     if LFeature in LFeatures then
     begin
@@ -2081,7 +2081,7 @@ begin
   FLink.Binding.SetAsInteger(LMask);
 end;
 
-procedure TSCDbFontStyleGroup.UserChanged;
+procedure TDbFontStyleGroup.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -2109,7 +2109,7 @@ begin
   end;
 end;
 
-procedure TSCDbFontStyleGroup.InternalFeatureToggle(ASender: TObject; AFeature: TSCFontFeature; AOn: Boolean);
+procedure TDbFontStyleGroup.InternalFeatureToggle(ASender: TObject; AFeature: TFontFeature; AOn: Boolean);
 begin
   UserChanged;
 
@@ -2121,9 +2121,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbRadioButton'}
+{$REGION 'TDbRadioButton'}
 
-constructor TSCDbRadioButton.Create(AOwner: TComponent);
+constructor TDbRadioButton.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -2132,7 +2132,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbRadioButton.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbRadioButton.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -2140,7 +2140,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbRadioButton.DataChange(ASender: TObject);
+procedure TDbRadioButton.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -2156,39 +2156,39 @@ begin
   end;
 end;
 
-function TSCDbRadioButton.GetDataField: string;
+function TDbRadioButton.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbRadioButton.GetDataSource: TDataSource;
+function TDbRadioButton.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbRadioButton.GetField: TField;
+function TDbRadioButton.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbRadioButton.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbRadioButton.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbRadioButton.SetDataField(const AValue: string);
+procedure TDbRadioButton.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbRadioButton.SetDataSource(AValue: TDataSource);
+procedure TDbRadioButton.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbRadioButton.UpdateData(ASender: TObject);
+procedure TDbRadioButton.UpdateData(ASender: TObject);
 begin
   // 꺼진 단추는 쓸 값이 없다 — 같은 필드의 켜진 단추가 쓴다.
   if Checked then
@@ -2197,7 +2197,7 @@ begin
   end;
 end;
 
-procedure TSCDbRadioButton.UserChanged;
+procedure TDbRadioButton.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -2228,7 +2228,7 @@ begin
   end;
 end;
 
-procedure TSCDbRadioButton.InternalClick(ASender: TObject);
+procedure TDbRadioButton.InternalClick(ASender: TObject);
 begin
   UserChanged;
 
@@ -2238,7 +2238,7 @@ begin
   end;
 end;
 
-procedure TSCDbRadioButton.RevertGroup;
+procedure TDbRadioButton.RevertGroup;
 begin
   DataChange(Self);
 
@@ -2252,18 +2252,18 @@ begin
   for var I := 0 to Parent.ControlCount - 1 do
   begin
     var LControl := Parent.Controls[I];
-    if (LControl <> Self) and (LControl is TSCDbRadioButton) and (TSCDbRadioButton(LControl).GroupIndex = GroupIndex) then
+    if (LControl <> Self) and (LControl is TDbRadioButton) and (TDbRadioButton(LControl).GroupIndex = GroupIndex) then
     begin
-      TSCDbRadioButton(LControl).DataChange(LControl);
+      TDbRadioButton(LControl).DataChange(LControl);
     end;
   end;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbCheckGroup'}
+{$REGION 'TDbCheckGroup'}
 
-constructor TSCDbCheckGroup.Create(AOwner: TComponent);
+constructor TDbCheckGroup.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -2272,7 +2272,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbCheckGroup.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbCheckGroup.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -2280,7 +2280,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbCheckGroup.DataChange(ASender: TObject);
+procedure TDbCheckGroup.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -2305,39 +2305,39 @@ begin
   end;
 end;
 
-function TSCDbCheckGroup.GetDataField: string;
+function TDbCheckGroup.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbCheckGroup.GetDataSource: TDataSource;
+function TDbCheckGroup.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbCheckGroup.GetField: TField;
+function TDbCheckGroup.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbCheckGroup.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbCheckGroup.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbCheckGroup.SetDataField(const AValue: string);
+procedure TDbCheckGroup.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbCheckGroup.SetDataSource(AValue: TDataSource);
+procedure TDbCheckGroup.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbCheckGroup.UpdateData(ASender: TObject);
+procedure TDbCheckGroup.UpdateData(ASender: TObject);
 begin
   var LMask: Int64 := 0;
   for var I := 0 to ItemList.Count - 1 do
@@ -2351,7 +2351,7 @@ begin
   FLink.Binding.SetAsInteger(LMask);
 end;
 
-procedure TSCDbCheckGroup.UserChanged;
+procedure TDbCheckGroup.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -2379,7 +2379,7 @@ begin
   end;
 end;
 
-procedure TSCDbCheckGroup.InternalItemCheck(ASender: TObject; AIndex: Integer);
+procedure TDbCheckGroup.InternalItemCheck(ASender: TObject; AIndex: Integer);
 begin
   UserChanged;
 
@@ -2391,9 +2391,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbDropDownCheckBoxButton'}
+{$REGION 'TDbDropDownCheckBoxButton'}
 
-constructor TSCDbDropDownCheckBoxButton.Create(AOwner: TComponent);
+constructor TDbDropDownCheckBoxButton.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -2402,7 +2402,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbDropDownCheckBoxButton.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbDropDownCheckBoxButton.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -2410,7 +2410,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbDropDownCheckBoxButton.DataChange(ASender: TObject);
+procedure TDbDropDownCheckBoxButton.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -2447,39 +2447,39 @@ begin
   end;
 end;
 
-function TSCDbDropDownCheckBoxButton.GetDataField: string;
+function TDbDropDownCheckBoxButton.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbDropDownCheckBoxButton.GetDataSource: TDataSource;
+function TDbDropDownCheckBoxButton.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbDropDownCheckBoxButton.GetField: TField;
+function TDbDropDownCheckBoxButton.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbDropDownCheckBoxButton.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbDropDownCheckBoxButton.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbDropDownCheckBoxButton.SetDataField(const AValue: string);
+procedure TDbDropDownCheckBoxButton.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbDropDownCheckBoxButton.SetDataSource(AValue: TDataSource);
+procedure TDbDropDownCheckBoxButton.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbDropDownCheckBoxButton.UpdateData(ASender: TObject);
+procedure TDbDropDownCheckBoxButton.UpdateData(ASender: TObject);
 begin
   var LText := string.Join(FDelimiter, CheckedCaptions);
   if LText = '' then
@@ -2492,7 +2492,7 @@ begin
   end;
 end;
 
-procedure TSCDbDropDownCheckBoxButton.UserChanged;
+procedure TDbDropDownCheckBoxButton.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -2520,7 +2520,7 @@ begin
   end;
 end;
 
-procedure TSCDbDropDownCheckBoxButton.DoContentPreview(AContent: TSCDropDownContent);
+procedure TDbDropDownCheckBoxButton.DoContentPreview(AContent: TDropDownContent);
 begin
   UserChanged;
 
@@ -2535,9 +2535,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbDualListBox'}
+{$REGION 'TDbDualListBox'}
 
-constructor TSCDbDualListBox.Create(AOwner: TComponent);
+constructor TDbDualListBox.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -2547,12 +2547,12 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-function TSCDbDualListBox.IsSelectedItemsStored: Boolean;
+function TDbDualListBox.IsSelectedItemsStored: Boolean;
 begin
   Result := (GetDataSource = nil) and inherited IsSelectedItemsStored;
 end;
 
-procedure TSCDbDualListBox.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbDualListBox.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -2560,7 +2560,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbDualListBox.DataChange(ASender: TObject);
+procedure TDbDualListBox.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -2611,39 +2611,39 @@ begin
   end;
 end;
 
-function TSCDbDualListBox.GetDataField: string;
+function TDbDualListBox.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbDualListBox.GetDataSource: TDataSource;
+function TDbDualListBox.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbDualListBox.GetField: TField;
+function TDbDualListBox.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbDualListBox.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbDualListBox.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbDualListBox.SetDataField(const AValue: string);
+procedure TDbDualListBox.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbDualListBox.SetDataSource(AValue: TDataSource);
+procedure TDbDualListBox.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbDualListBox.UpdateData(ASender: TObject);
+procedure TDbDualListBox.UpdateData(ASender: TObject);
 begin
   var LText := string.Join(FDelimiter, SelectedCaptions);
   if LText = '' then
@@ -2656,7 +2656,7 @@ begin
   end;
 end;
 
-procedure TSCDbDualListBox.UserChanged;
+procedure TDbDualListBox.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -2684,7 +2684,7 @@ begin
   end;
 end;
 
-procedure TSCDbDualListBox.InternalMove(ASender: TObject; AToSelected: Boolean);
+procedure TDbDualListBox.InternalMove(ASender: TObject; AToSelected: Boolean);
 begin
   UserChanged;
 
@@ -2696,16 +2696,16 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbSearchBox'}
+{$REGION 'TDbSearchBox'}
 
-constructor TSCDbSearchBox.Create(AOwner: TComponent);
+constructor TDbSearchBox.Create(AOwner: TComponent);
 begin
   inherited;
 
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbSearchBox.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbSearchBox.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -2713,7 +2713,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbSearchBox.DataChange(ASender: TObject);
+procedure TDbSearchBox.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -2736,44 +2736,44 @@ begin
   end;
 end;
 
-function TSCDbSearchBox.GetDataField: string;
+function TDbSearchBox.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbSearchBox.GetDataSource: TDataSource;
+function TDbSearchBox.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbSearchBox.GetField: TField;
+function TDbSearchBox.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbSearchBox.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbSearchBox.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbSearchBox.SetDataField(const AValue: string);
+procedure TDbSearchBox.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbSearchBox.SetDataSource(AValue: TDataSource);
+procedure TDbSearchBox.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbSearchBox.UpdateData(ASender: TObject);
+procedure TDbSearchBox.UpdateData(ASender: TObject);
 begin
   FLink.Binding.SetText(Text);
 end;
 
-procedure TSCDbSearchBox.UserChanged;
+procedure TDbSearchBox.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -2801,7 +2801,7 @@ begin
   end;
 end;
 
-procedure TSCDbSearchBox.DoTextChanged(const AText: string);
+procedure TDbSearchBox.DoTextChanged(const AText: string);
 begin
   UserChanged;
 
@@ -2810,9 +2810,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbShellTreeComboBox'}
+{$REGION 'TDbShellTreeComboBox'}
 
-constructor TSCDbShellTreeComboBox.Create(AOwner: TComponent);
+constructor TDbShellTreeComboBox.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -2821,7 +2821,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbShellTreeComboBox.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbShellTreeComboBox.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -2829,7 +2829,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbShellTreeComboBox.DataChange(ASender: TObject);
+procedure TDbShellTreeComboBox.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -2852,39 +2852,39 @@ begin
   end;
 end;
 
-function TSCDbShellTreeComboBox.GetDataField: string;
+function TDbShellTreeComboBox.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbShellTreeComboBox.GetDataSource: TDataSource;
+function TDbShellTreeComboBox.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbShellTreeComboBox.GetField: TField;
+function TDbShellTreeComboBox.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbShellTreeComboBox.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbShellTreeComboBox.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbShellTreeComboBox.SetDataField(const AValue: string);
+procedure TDbShellTreeComboBox.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbShellTreeComboBox.SetDataSource(AValue: TDataSource);
+procedure TDbShellTreeComboBox.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbShellTreeComboBox.UpdateData(ASender: TObject);
+procedure TDbShellTreeComboBox.UpdateData(ASender: TObject);
 begin
   if Path = '' then
   begin
@@ -2896,7 +2896,7 @@ begin
   end;
 end;
 
-procedure TSCDbShellTreeComboBox.UserChanged;
+procedure TDbShellTreeComboBox.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -2924,7 +2924,7 @@ begin
   end;
 end;
 
-procedure TSCDbShellTreeComboBox.InternalOnChange(ASender: TObject);
+procedure TDbShellTreeComboBox.InternalOnChange(ASender: TObject);
 begin
   UserChanged;
 
@@ -2936,9 +2936,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbListButton'}
+{$REGION 'TDbListButton'}
 
-constructor TSCDbListButton.Create(AOwner: TComponent);
+constructor TDbListButton.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -2947,7 +2947,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbListButton.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbListButton.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -2955,7 +2955,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbListButton.DataChange(ASender: TObject);
+procedure TDbListButton.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -2996,39 +2996,39 @@ begin
   end;
 end;
 
-function TSCDbListButton.GetDataField: string;
+function TDbListButton.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbListButton.GetDataSource: TDataSource;
+function TDbListButton.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbListButton.GetField: TField;
+function TDbListButton.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbListButton.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbListButton.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbListButton.SetDataField(const AValue: string);
+procedure TDbListButton.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbListButton.SetDataSource(AValue: TDataSource);
+procedure TDbListButton.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbListButton.UpdateData(ASender: TObject);
+procedure TDbListButton.UpdateData(ASender: TObject);
 begin
   var LRow := SelectedRow;
   if (LRow >= 0) and (LRow < Rows.Count) and (FKeyColumn >= 0) and (FKeyColumn < Length(Rows[LRow].Cells)) then
@@ -3041,7 +3041,7 @@ begin
   end;
 end;
 
-procedure TSCDbListButton.UserChanged;
+procedure TDbListButton.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -3069,7 +3069,7 @@ begin
   end;
 end;
 
-procedure TSCDbListButton.InternalSelect(ASender: TObject);
+procedure TDbListButton.InternalSelect(ASender: TObject);
 begin
   UserChanged;
 
@@ -3079,7 +3079,7 @@ begin
   end;
 end;
 
-function TSCDbListButton.KeyOfRow(ARow: Integer; const AKey: string): Boolean;
+function TDbListButton.KeyOfRow(ARow: Integer; const AKey: string): Boolean;
 begin
   var LCells := Rows[ARow].Cells;
   Result := (FKeyColumn >= 0) and (FKeyColumn < Length(LCells)) and (LCells[FKeyColumn] = AKey);
@@ -3087,9 +3087,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbDropDownTreeViewButton'}
+{$REGION 'TDbDropDownTreeViewButton'}
 
-constructor TSCDbDropDownTreeViewButton.Create(AOwner: TComponent);
+constructor TDbDropDownTreeViewButton.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -3099,7 +3099,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbDropDownTreeViewButton.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbDropDownTreeViewButton.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -3107,7 +3107,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbDropDownTreeViewButton.DataChange(ASender: TObject);
+procedure TDbDropDownTreeViewButton.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -3142,39 +3142,39 @@ begin
   end;
 end;
 
-function TSCDbDropDownTreeViewButton.GetDataField: string;
+function TDbDropDownTreeViewButton.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbDropDownTreeViewButton.GetDataSource: TDataSource;
+function TDbDropDownTreeViewButton.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbDropDownTreeViewButton.GetField: TField;
+function TDbDropDownTreeViewButton.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbDropDownTreeViewButton.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbDropDownTreeViewButton.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbDropDownTreeViewButton.SetDataField(const AValue: string);
+procedure TDbDropDownTreeViewButton.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbDropDownTreeViewButton.SetDataSource(AValue: TDataSource);
+procedure TDbDropDownTreeViewButton.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbDropDownTreeViewButton.UpdateData(ASender: TObject);
+procedure TDbDropDownTreeViewButton.UpdateData(ASender: TObject);
 begin
   if FNodePath = '' then
   begin
@@ -3186,7 +3186,7 @@ begin
   end;
 end;
 
-procedure TSCDbDropDownTreeViewButton.UserChanged;
+procedure TDbDropDownTreeViewButton.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -3214,7 +3214,7 @@ begin
   end;
 end;
 
-function TSCDbDropDownTreeViewButton.FindNode(const APath: string): TSCTreeNode;
+function TDbDropDownTreeViewButton.FindNode(const APath: string): TTreeNode;
 begin
   Result := nil;
   if APath = '' then
@@ -3225,7 +3225,7 @@ begin
   var LNodes := RootNodes;
   for var LName in APath.Split([FPathDelimiter]) do
   begin
-    var LFound: TSCTreeNode := nil;
+    var LFound: TTreeNode := nil;
     if LNodes <> nil then
     begin
       for var I := 0 to LNodes.Count - 1 do
@@ -3248,12 +3248,12 @@ begin
   end;
 end;
 
-function TSCDbDropDownTreeViewButton.GetSelectedNode: TSCTreeNode;
+function TDbDropDownTreeViewButton.GetSelectedNode: TTreeNode;
 begin
   Result := FindNode(FNodePath);
 end;
 
-procedure TSCDbDropDownTreeViewButton.InternalSelect(ASender: TObject);
+procedure TDbDropDownTreeViewButton.InternalSelect(ASender: TObject);
 begin
   var LNode := inherited SelectedNode;
   if LNode <> nil then
@@ -3269,7 +3269,7 @@ begin
   end;
 end;
 
-function TSCDbDropDownTreeViewButton.PathOf(ANode: TSCTreeNode): string;
+function TDbDropDownTreeViewButton.PathOf(ANode: TTreeNode): string;
 begin
   Result := ANode.Text;
 
@@ -3283,9 +3283,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbValueListEditor'}
+{$REGION 'TDbValueListEditor'}
 
-constructor TSCDbValueListEditor.Create(AOwner: TComponent);
+constructor TDbValueListEditor.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -3294,7 +3294,7 @@ begin
   FLink.Setup(Self, DataChange, UpdateData);
 end;
 
-procedure TSCDbValueListEditor.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbValueListEditor.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -3302,7 +3302,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbValueListEditor.DataChange(ASender: TObject);
+procedure TDbValueListEditor.DataChange(ASender: TObject);
 begin
   if FEnteringEdit then
   begin
@@ -3358,39 +3358,39 @@ begin
   end;
 end;
 
-function TSCDbValueListEditor.GetDataField: string;
+function TDbValueListEditor.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbValueListEditor.GetDataSource: TDataSource;
+function TDbValueListEditor.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbValueListEditor.GetField: TField;
+function TDbValueListEditor.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbValueListEditor.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbValueListEditor.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbValueListEditor.SetDataField(const AValue: string);
+procedure TDbValueListEditor.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbValueListEditor.SetDataSource(AValue: TDataSource);
+procedure TDbValueListEditor.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
-procedure TSCDbValueListEditor.UpdateData(ASender: TObject);
+procedure TDbValueListEditor.UpdateData(ASender: TObject);
 begin
   if Items.Count = 0 then
   begin
@@ -3413,7 +3413,7 @@ begin
   end;
 end;
 
-procedure TSCDbValueListEditor.UserChanged;
+procedure TDbValueListEditor.UserChanged;
 begin
   if FUpdatingFromField or not FLink.Binding.IsBound then
   begin
@@ -3441,7 +3441,7 @@ begin
   end;
 end;
 
-procedure TSCDbValueListEditor.InternalValueChanged(ASender: TObject; AIndex: Integer; const AKey, AValue: string);
+procedure TDbValueListEditor.InternalValueChanged(ASender: TObject; AIndex: Integer; const AKey, AValue: string);
 begin
   UserChanged;
 
@@ -3451,7 +3451,7 @@ begin
   end;
 end;
 
-procedure TSCDbValueListEditor.SetRowsFromField(AValue: Boolean);
+procedure TDbValueListEditor.SetRowsFromField(AValue: Boolean);
 begin
   if FRowsFromField = AValue then
   begin
@@ -3469,16 +3469,16 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbGauge'}
+{$REGION 'TDbGauge'}
 
-constructor TSCDbGauge.Create(AOwner: TComponent);
+constructor TDbGauge.Create(AOwner: TComponent);
 begin
   inherited;
 
   FLink.Setup(Self, DataChange, nil);
 end;
 
-procedure TSCDbGauge.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbGauge.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -3486,7 +3486,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbGauge.DataChange(ASender: TObject);
+procedure TDbGauge.DataChange(ASender: TObject);
 begin
   if FLink.Binding.IsBound and not FLink.Binding.IsNull then
   begin
@@ -3498,50 +3498,50 @@ begin
   end;
 end;
 
-function TSCDbGauge.GetDataField: string;
+function TDbGauge.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbGauge.GetDataSource: TDataSource;
+function TDbGauge.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbGauge.GetField: TField;
+function TDbGauge.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbGauge.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbGauge.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbGauge.SetDataField(const AValue: string);
+procedure TDbGauge.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbGauge.SetDataSource(AValue: TDataSource);
+procedure TDbGauge.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbBarcode'}
+{$REGION 'TDbBarcode'}
 
-constructor TSCDbBarcode.Create(AOwner: TComponent);
+constructor TDbBarcode.Create(AOwner: TComponent);
 begin
   inherited;
 
   FLink.Setup(Self, DataChange, nil);
 end;
 
-procedure TSCDbBarcode.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbBarcode.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -3549,7 +3549,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbBarcode.DataChange(ASender: TObject);
+procedure TDbBarcode.DataChange(ASender: TObject);
 begin
   if FLink.Binding.IsBound and not FLink.Binding.IsNull then
   begin
@@ -3561,50 +3561,50 @@ begin
   end;
 end;
 
-function TSCDbBarcode.GetDataField: string;
+function TDbBarcode.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbBarcode.GetDataSource: TDataSource;
+function TDbBarcode.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbBarcode.GetField: TField;
+function TDbBarcode.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbBarcode.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbBarcode.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbBarcode.SetDataField(const AValue: string);
+procedure TDbBarcode.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbBarcode.SetDataSource(AValue: TDataSource);
+procedure TDbBarcode.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCDbScrollText'}
+{$REGION 'TDbScrollText'}
 
-constructor TSCDbScrollText.Create(AOwner: TComponent);
+constructor TDbScrollText.Create(AOwner: TComponent);
 begin
   inherited;
 
   FLink.Setup(Self, DataChange, nil);
 end;
 
-procedure TSCDbScrollText.BindTo(const ABinding: ISCFieldBinding);
+procedure TDbScrollText.BindTo(const ABinding: ISCFieldBinding);
 begin
   FLink.SetExternalBinding(ABinding);
 
@@ -3612,7 +3612,7 @@ begin
   DataChange(Self);
 end;
 
-procedure TSCDbScrollText.DataChange(ASender: TObject);
+procedure TDbScrollText.DataChange(ASender: TObject);
 begin
   if FLink.Binding.IsBound and not FLink.Binding.IsNull then
   begin
@@ -3624,34 +3624,34 @@ begin
   end;
 end;
 
-function TSCDbScrollText.GetDataField: string;
+function TDbScrollText.GetDataField: string;
 begin
   Result := FLink.DataField;
 end;
 
-function TSCDbScrollText.GetDataSource: TDataSource;
+function TDbScrollText.GetDataSource: TDataSource;
 begin
   Result := FLink.DataSource;
 end;
 
-function TSCDbScrollText.GetField: TField;
+function TDbScrollText.GetField: TField;
 begin
   Result := FLink.Field;
 end;
 
-procedure TSCDbScrollText.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TDbScrollText.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
   FLink.Notify(AComponent, AOperation);
 end;
 
-procedure TSCDbScrollText.SetDataField(const AValue: string);
+procedure TDbScrollText.SetDataField(const AValue: string);
 begin
   FLink.DataField := AValue;
 end;
 
-procedure TSCDbScrollText.SetDataSource(AValue: TDataSource);
+procedure TDbScrollText.SetDataSource(AValue: TDataSource);
 begin
   FLink.DataSource := AValue;
 end;

@@ -25,7 +25,7 @@ uses
   SCDirect2D,
   SCGlyphs,
   SCImageList,
-  SCCanvas,        { TSCCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
+  SCCanvas,        { TCanvasBase — ISCPrintable.PrintPage 의 캔버스 }
   SCPrint,         { ISCPrintable — 인쇄 계약 }
   SCScrollControl,
   SCTheme,
@@ -43,7 +43,7 @@ type
   ///   것이고, 둘을 섞으면 머리글을 항목으로 착각해 엉뚱한 줄을 고르거나 지우게 된다 —
   ///   그래서 <b>행↔항목 변환을 이 목록 하나로</b> 모은다.
   /// </remarks>
-  TSCListViewRow = record
+  TListViewRow = record
     /// <summary>이 행이 그룹 머리글인가.</summary>
     IsHeader: Boolean;
     /// <summary>항목 행이면 <c>Items</c> 인덱스, 머리글이면 -1.</summary>
@@ -52,8 +52,8 @@ type
     GroupText: string;
   end;
 
-  /// <summary>TSCListView 의 표시 스타일.</summary>
-  TSCListViewStyle = (
+  /// <summary>TListView 의 표시 스타일.</summary>
+  TListViewStyle = (
     lvsLargeIcon,
     lvsSmallIcon,
     lvsList,
@@ -61,7 +61,7 @@ type
   );
 
   /// <summary>리스트 아이템 인덱스를 전달하는 이벤트 핸들러 타입.</summary>
-  TSCListItemEvent = procedure(ASender: TObject; AIndex: Integer) of object;
+  TListItemEvent = procedure(ASender: TObject; AIndex: Integer) of object;
 
   /// <summary>
   ///   상세(Report) 모드에서 셀 <b>글자</b>를 직접 그릴 때 쓰는 핸들러 타입.
@@ -69,15 +69,15 @@ type
   /// <remarks>
   ///   주의: 배경·교차행·선택/호버 강조·아이콘·격자선은 컨트롤이 <b>이미 그린 뒤</b>에 불립니다 —
   ///   앱은 글자만 얹으면 되고, <c>AHandled := True</c> 로 기본 글자 출력만 건너뜁니다.
-  ///   (항목 전체를 가져가는 <c>TSCListBox.OnDrawItem</c> 과 다른 지점입니다. 그쪽은
+  ///   (항목 전체를 가져가는 <c>TListBox.OnDrawItem</c> 과 다른 지점입니다. 그쪽은
   ///   <c>AHandled := True</c> 면 삭제 버튼까지 사라집니다.)
   /// </remarks>
-  TSCListViewDrawCellEvent = procedure(ASender: TObject; AD2D: TSCD2DCanvas;
+  TListViewDrawCellEvent = procedure(ASender: TObject; AD2D: TD2DCanvas;
     ARow, AColumn: Integer; const ARect: TRect; const AText: string;
     AAlignment: TAlignment; AColor: TColor; var AHandled: Boolean) of object;
 
   /// <summary>컬럼 정렬 방향. 헤더를 누를 때마다 오름 → 내림 → 없음 순으로 순환합니다.</summary>
-  TSCListSortDirection = (
+  TListSortDirection = (
     lsdNone,
     lsdAscending,
     lsdDescending
@@ -87,15 +87,15 @@ type
   ///   정렬 단계 하나. 여러 개를 쌓으면 <b>1순위 → 2순위</b> 순으로 비교합니다
   ///   (앞 단계 값이 같을 때만 다음 단계를 본다).
   /// </summary>
-  TSCListSortLevel = record
+  TListSortLevel = record
     Col: Integer;
-    Dir: TSCListSortDirection;
+    Dir: TListSortDirection;
   end;
 
   /// <summary>
-  ///   TSCListView 의 컬럼 정의. 상세(Report) 모드에서 헤더와 셀 너비를 결정합니다.
+  ///   TListView 의 컬럼 정의. 상세(Report) 모드에서 헤더와 셀 너비를 결정합니다.
   /// </summary>
-  TSCListColumn = class(TCollectionItem)
+  TListColumn = class(TCollectionItem)
   private
     FAlignment: TAlignment;
     FCaption: string;
@@ -118,32 +118,32 @@ type
   end;
 
   /// <summary>
-  ///   TSCListColumn 의 컬렉션. 디자인타임에서 컬럼을 추가/편집합니다.
+  ///   TListColumn 의 컬렉션. 디자인타임에서 컬럼을 추가/편집합니다.
   /// </summary>
-  TSCListColumns = class(TSCOwnedCollection)
+  TListColumns = class(TSCOwnedCollection)
   private
-    function  GetColumn(AIndex: Integer): TSCListColumn;
+    function  GetColumn(AIndex: Integer): TListColumn;
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
     constructor Create(AOwner: TPersistent);
     /// <summary>컬럼을 추가하고 반환합니다.</summary>
-    function  Add: TSCListColumn; overload;
+    function  Add: TListColumn; overload;
     /// <summary>제목·폭·정렬을 지정해 컬럼을 추가합니다(코드 조립용).</summary>
     /// <param name="ACaption">머리글 텍스트.</param>
     /// <param name="AWidth">컬럼 폭(96DPI 논리 px, 기본 80).</param>
     /// <param name="AAlignment">셀 정렬(기본 좌측).</param>
     /// <returns>추가된 컬럼.</returns>
     function  Add(const ACaption: string; AWidth: Integer = 80;
-      AAlignment: TAlignment = taLeftJustify): TSCListColumn; overload;
+      AAlignment: TAlignment = taLeftJustify): TListColumn; overload;
     /// <summary>인덱스로 컬럼에 접근합니다.</summary>
-    property Columns[AIndex: Integer]: TSCListColumn read GetColumn; default;
+    property Columns[AIndex: Integer]: TListColumn read GetColumn; default;
   end;
 
-  TSCListItems = class;
+  TListItems = class;
 
-  /// <summary>TSCListView 의 개별 아이템.</summary>
-  TSCListItem = class(TCollectionItem)
+  /// <summary>TListView 의 개별 아이템.</summary>
+  TListItem = class(TCollectionItem)
   private
     FCaption: string;
     FChecked: Boolean;
@@ -185,7 +185,7 @@ type
     /// </summary>
     property IconName: string read FIconName write SetIconName;
     /// <summary>
-    ///   체크 상태. <see cref="TSCListView.ShowCheckBoxes"/> 가 켜져 있을 때만 표시됩니다.
+    ///   체크 상태. <see cref="TListView.ShowCheckBoxes"/> 가 켜져 있을 때만 표시됩니다.
     /// </summary>
     property Checked: Boolean read FChecked write SetChecked default False;
 
@@ -194,7 +194,7 @@ type
     ///   선택 상태. 단일 선택에서도 유지되므로 그리기·조회는 항상 이 값을 본다.
     /// </summary>
     /// <remarks>
-    ///   직접 대입하지 말고 <see cref="TSCListView.SelectedIndex"/> 나
+    ///   직접 대입하지 말고 <see cref="TListView.SelectedIndex"/> 나
     ///   <c>SelectItem</c>/<c>ClearSelection</c> 를 쓴다 — 앵커·포커스와 어긋나지 않게.
     /// </remarks>
     property Selected: Boolean read FSelected write FSelected;
@@ -209,38 +209,38 @@ type
   end;
 
   /// <summary>
-  ///   <see cref="TSCListItem"/> 의 컬렉션. 폼 디자이너에서 항목을 만들고 편집할 수 있습니다.
+  ///   <see cref="TListItem"/> 의 컬렉션. 폼 디자이너에서 항목을 만들고 편집할 수 있습니다.
   /// </summary>
-  TSCListItems = class(TSCOwnedCollection)
+  TListItems = class(TSCOwnedCollection)
   public
     { 주의: TCollection 의 기본 열거자는 TCollectionItem 을 준다 — for-in 을 쓰려면
       타입이 실린 열거자가 필요하다. }
     type
       TEnumerator = record
       private
-        FCollection: TSCListItems;
+        FCollection: TListItems;
         FIndex: Integer;
-        function  GetCurrent: TSCListItem;
+        function  GetCurrent: TListItem;
       public
         function  MoveNext: Boolean;
         /// <summary>현재 항목.</summary>
-        property Current: TSCListItem read GetCurrent;
+        property Current: TListItem read GetCurrent;
       end;
   private
     { 체크된 항목 수 — 항목의 SetChecked·SetCollection 이 유지한다.
       주의: Paint 가 머리글 3-상태를 매번 물으므로 O(N) 순회를 없애려고 둔다. 경로가 둘뿐이라
       (체크 세터 · 컬렉션 출입) 추가·삭제·Clear·Assign 이 모두 여기로 모인다. }
     FCheckedCount: Integer;
-    function  GetItem(AIndex: Integer): TSCListItem;
-    procedure SetItem(AIndex: Integer; AValue: TSCListItem);
+    function  GetItem(AIndex: Integer): TListItem;
+    procedure SetItem(AIndex: Integer; AValue: TListItem);
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
     constructor Create(AOwner: TPersistent);
     /// <summary>빈 항목을 추가하고 반환합니다.</summary>
-    function  Add: TSCListItem; overload;
+    function  Add: TListItem; overload;
     /// <summary>캡션을 지정해 항목을 추가합니다(코드 조립용).</summary>
-    function  Add(const ACaption: string): TSCListItem; overload;
+    function  Add(const ACaption: string): TListItem; overload;
     /// <summary>
     ///   비교자로 항목 순서를 바꿉니다.
     /// </summary>
@@ -248,11 +248,11 @@ type
     ///   주의: <c>TCollection</c> 에는 정렬이 없다 — 사본을 정렬한 뒤 <c>Index</c> 를 다시 매긴다.
     ///   갱신 알림은 한 번만 나가도록 <c>BeginUpdate</c> 로 감싼다.
     /// </remarks>
-    procedure Sort(const AComparer: IComparer<TSCListItem>);
+    procedure Sort(const AComparer: IComparer<TListItem>);
     /// <summary>for-in 순회를 지원합니다.</summary>
     function  GetEnumerator: TEnumerator;
     /// <summary>인덱스로 항목에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCListItem read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TListItem read GetItem write SetItem; default;
   end;
 
   /// <summary>
@@ -260,7 +260,7 @@ type
   ///   전환합니다. 아이콘은 ItemIconBitmap 오버라이드로 제공합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCListView = class(TSCScrollControl, ISCAccessible, ISCAccessibleSelectionState,
+  TListView = class(TScrollControl, ISCAccessible, ISCAccessibleSelectionState,
     ISCPrintable, ISCEditTarget, ISCExportTarget)
   private
     { 96DPI 기준 논리 크기 상수 }
@@ -282,11 +282,11 @@ type
     function  IsColumnsStored: Boolean;
     function  IsItemsStored: Boolean;
   private
-    FColumns: TSCListColumns;
+    FColumns: TListColumns;
     FGridLines: Boolean;
     FHoverIndex: Integer;
-    FImagesLink: TSCImageListLink;
-    FItems: TSCListItems;
+    FImagesLink: TImageListLink;
+    FItems: TListItems;
     FResizeStartW: Integer;
     FResizeStartX: Integer;
     FResizingCol: Integer;
@@ -298,25 +298,25 @@ type
     FMultiSort: Boolean;
     { 주의: 정렬 상태의 단일 출처. 열·방향 필드를 따로 두면 다단계 정렬에서
       "지금 1순위가 뭐냐"를 두 곳에서 답하게 되어 어긋난다. 0번이 1순위다. }
-    FSortLevels: TArray<TSCListSortLevel>;
+    FSortLevels: TArray<TListSortLevel>;
     FUpdateCount: Integer;
     FShowRowNumbers: Boolean;
-    FViewStyle: TSCListViewStyle;
+    FViewStyle: TListViewStyle;
     { 그룹 머리글 — GroupColumn 이 -1 이 아니면 표시 행 목록을 따로 만든다.
       주의: -1(기본)이면 이 배열은 비어 있고, 행 = 항목 인덱스다. }
     FGroupColumn: Integer;
     FPrintRowsPerPage: Integer;   // PreparePrint 가 잰 값 — PrintPage 가 그대로 쓴다
-    FRows: TArray<TSCListViewRow>;
+    FRows: TArray<TListViewRow>;
 
-    FOnDrawCell: TSCListViewDrawCellEvent;
+    FOnDrawCell: TListViewDrawCellEvent;
     FAllowDragReorder: Boolean;
     FDragIndex: Integer;      // 끌고 있는 항목(-1=없음)
     FDropIndex: Integer;      // 삽입 표시 위치(-1=없음)
     FDragStartY: Integer;
     FIsDragging: Boolean;
 
-    FOnItemDblClick: TSCListItemEvent;
-    FOnItemMoved: TSCListItemEvent;
+    FOnItemDblClick: TListItemEvent;
+    FOnItemMoved: TListItemEvent;
     FOnSelect: TNotifyEvent;
 
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
@@ -327,9 +327,9 @@ type
     function  GetCellWidth: Integer;
     function  GetCount: Integer;
     function  GetSortColumn: Integer;
-    function  GetSortDirection: TSCListSortDirection;
+    function  GetSortDirection: TListSortDirection;
     function  SortLevelOf(ACol: Integer): Integer;
-    function  GetItem(AIndex: Integer): TSCListItem;
+    function  GetItem(AIndex: Integer): TListItem;
     function  GetLargeIconSize: Integer;
     function  GetRowHeight: Integer;
     function  GetTotalColWidth: Integer;
@@ -349,10 +349,10 @@ type
     function  CheckBoxRect(AIndex: Integer): TRect;
     function  CheckBoxWidth: Integer;
     function  HeaderCheckRect: TRect;
-    procedure SetColumns(AValue: TSCListColumns);
-    procedure SetItems(AValue: TSCListItems);
-    function  GetSelected: TSCListItem;
-    procedure SetSelected(AValue: TSCListItem);
+    procedure SetColumns(AValue: TListColumns);
+    procedure SetItems(AValue: TListItems);
+    function  GetSelected: TListItem;
+    procedure SetSelected(AValue: TListItem);
     procedure SetSelectedIndex(AValue: Integer);
     /// <summary>앵커부터 지정 항목까지를 선택 범위로 만든다(Shift 클릭·Shift 화살표).</summary>
     procedure ExtendSelectionTo(AIndex: Integer);
@@ -362,7 +362,7 @@ type
     procedure SetGridLines(AValue: Boolean);
     procedure SetImages(AValue: TSCImageList);
     procedure SetShowRowNumbers(AValue: Boolean);
-    procedure SetViewStyle(AValue: TSCListViewStyle);
+    procedure SetViewStyle(AValue: TListViewStyle);
     procedure SetGroupColumn(AValue: Integer);
     /// <summary>그룹 머리글을 섞은 표시 행 목록을 다시 만든다(GroupColumn 이 -1 이면 비운다).</summary>
     procedure RebuildRows;
@@ -440,7 +440,7 @@ type
 
     /// <summary><c>suRow</c> 일 때 한 걸음 = 한 행.</summary>
     function  ScrollRowHeight: Integer; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -471,8 +471,8 @@ type
 
     /// <summary>아이템을 추가합니다.</summary>
     /// <param name="ACaption">첫 번째 컬럼에 표시할 캡션.</param>
-    /// <returns>추가된 TSCListItem 인스턴스.</returns>
-    function  AddItem(const ACaption: string): TSCListItem;
+    /// <returns>추가된 TListItem 인스턴스.</returns>
+    function  AddItem(const ACaption: string): TListItem;
 
     /// <summary>대량 추가 시작 — EndUpdate 까지 레이아웃 재계산을 보류합니다(O(N²) 방지).</summary>
     procedure BeginUpdate;
@@ -508,9 +508,9 @@ type
 
     { ISCPrintable — 보이는 컬럼을 표로 인쇄한다(머리글은 페이지마다 반복). }
     /// <summary>지면에 맞춰 배치를 계산하고 총 페이지 수를 돌려줍니다.</summary>
-    function  PreparePrint(const APage: TSCPrintPageInfo): Integer;
+    function  PreparePrint(const APage: TPrintPageInfo): Integer;
     /// <summary>한 페이지를 그립니다.</summary>
-    procedure PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+    procedure PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 
     /// <summary>표시 행 수 — 그룹을 켜면 머리글이 섞여 항목 수보다 많습니다.</summary>
     function  RowCount: Integer;
@@ -550,9 +550,9 @@ type
     /// </remarks>
     procedure ExportToCSV(const AFileName: string; ADelimiter: Char = ',');
     /// <summary>이 형식으로 내보낼 수 있는가(ISCExportTarget).</summary>
-    function  CanExport(AFormat: TSCExportFormat): Boolean;
+    function  CanExport(AFormat: TExportFormat): Boolean;
     /// <summary>파일로 내보낸다(ISCExportTarget).</summary>
-    procedure ExportFile(AFormat: TSCExportFormat; const AFileName: string);
+    procedure ExportFile(AFormat: TExportFormat; const AFileName: string);
     /// <summary>고른 항목을 탭으로 구분해 클립보드에 넣습니다.</summary>
     /// <remarks>
     ///   주의: 탭 구분이라 스프레드시트에 그대로 붙는다. 고른 것이 없으면 아무 일도 하지 않는다
@@ -622,18 +622,18 @@ type
     property SortColumn: Integer read GetSortColumn;
 
     /// <summary>현재 1순위 정렬 방향.</summary>
-    property SortDirection: TSCListSortDirection read GetSortDirection;
+    property SortDirection: TListSortDirection read GetSortDirection;
 
     /// <summary>
     ///   현재 정렬 단계 목록(1순위부터). 비어 있으면 정렬이 없습니다.
     /// </summary>
-    function  SortLevels: TArray<TSCListSortLevel>;
+    function  SortLevels: TArray<TListSortLevel>;
 
     /// <summary>
     ///   정렬 단계를 직접 지정하고 다시 정렬합니다. 빈 배열을 주면 정렬을 해제해
     ///   추가된 순서로 되돌립니다.
     /// </summary>
-    procedure SetSortLevels(const ALevels: TArray<TSCListSortLevel>);
+    procedure SetSortLevels(const ALevels: TArray<TListSortLevel>);
   published
     /// <summary>
     ///   헤더를 눌러 <b>정렬</b>할 수 있는지(기본 True). 끄면 헤더 클릭이 아무 일도
@@ -656,16 +656,16 @@ type
     property MultiSort: Boolean read FMultiSort write FMultiSort default False;
 
     /// <summary>컬럼 컬렉션. 상세(Report) 모드에서 사용됩니다.</summary>
-    property Columns: TSCListColumns read FColumns write SetColumns stored IsColumnsStored;
+    property Columns: TListColumns read FColumns write SetColumns stored IsColumnsStored;
 
     /// <summary>항목 컬렉션. 폼 디자이너에서 항목을 만들고 편집할 수 있습니다.</summary>
-    property Items: TSCListItems read FItems write SetItems stored IsItemsStored;
+    property Items: TListItems read FItems write SetItems stored IsItemsStored;
 
     /// <summary>
     ///   항목 아이콘을 <c>ImageIndex</c> 로 가져올 SVG 이미지 리스트.
     /// </summary>
     /// <remarks>
-    ///   이 프로퍼티를 지정하면 <c>TSCListItem.ImageIndex</c> 의 아이콘이 상속 없이 나온다
+    ///   이 프로퍼티를 지정하면 <c>TListItem.ImageIndex</c> 의 아이콘이 상속 없이 나온다
     ///   (<c>ItemIconBitmap</c> 을 오버라이드할 필요가 없다).
     /// </remarks>
     property Images: TSCImageList read GetImages write SetImages;
@@ -698,7 +698,7 @@ type
     property ShowRowNumbers: Boolean read FShowRowNumbers write SetShowRowNumbers default False;
 
     /// <summary>표시 스타일. 기본값 lvsReport.</summary>
-    property ViewStyle: TSCListViewStyle read FViewStyle write SetViewStyle default lvsReport;
+    property ViewStyle: TListViewStyle read FViewStyle write SetViewStyle default lvsReport;
 
     /// <summary>
     ///   True(기본)면 가리키거나 포커스가 있을 때만 스크롤바를 그리고, False 면 내용이 넘치는
@@ -718,7 +718,7 @@ type
     ///   주의: 여러 개가 선택된 상태에서는 <b>첫 번째(포커스) 항목</b>만 돌려줍니다 —
     ///   전부 알아야 하면 <see cref="SelectedIndices"/> 를 쓰십시오.
     /// </remarks>
-    property Selected: TSCListItem read GetSelected write SetSelected;
+    property Selected: TListItem read GetSelected write SetSelected;
 
     /// <summary>
     ///   Ctrl·Shift 로 여러 항목을 고를 수 있는지(기본 False).
@@ -747,14 +747,14 @@ type
     /// </summary>
     /// <remarks>
     ///   검색어 강조처럼 셀 안에서 글자를 나눠 칠해야 할 때 씁니다 —
-    ///   <see cref="TSCD2DCanvas.DrawHighlightedText"/> 와 짝입니다.
-    ///   자세한 계약은 <see cref="TSCListViewDrawCellEvent"/>.
+    ///   <see cref="TD2DCanvas.DrawHighlightedText"/> 와 짝입니다.
+    ///   자세한 계약은 <see cref="TListViewDrawCellEvent"/>.
     /// </remarks>
-    property OnDrawCell: TSCListViewDrawCellEvent read FOnDrawCell write FOnDrawCell;
+    property OnDrawCell: TListViewDrawCellEvent read FOnDrawCell write FOnDrawCell;
     /// <summary>아이템 선택 시 발생합니다.</summary>
     property OnSelect: TNotifyEvent read FOnSelect write FOnSelect;
 
-    { 베이스(TSCScrollControl)가 들고 있는 빈 목록 안내를 디자이너에 노출한다. }
+    { 베이스(TScrollControl)가 들고 있는 빈 목록 안내를 디자이너에 노출한다. }
     property EmptyText;
     /// <summary>
     ///   끌어서 항목 순서를 바꿀 수 있게 합니다. 옮겨진 뒤 <see cref="OnItemMoved"/> 가
@@ -763,18 +763,18 @@ type
     /// <remarks>
     ///   주의: <b>보고서 보기(lvsReport)에서만</b> 동작하고, <b>그룹으로 묶인 상태에서는
     ///   동작하지 않습니다</b> — 그룹 사이로 끌면 어느 그룹에 넣으라는 것인지 정할 수
-    ///   없기 때문입니다(형제 <c>TSCListBox</c> 와 같은 규칙).
+    ///   없기 때문입니다(형제 <c>TListBox</c> 와 같은 규칙).
     ///   <para>주의: <b>정렬이 걸려 있으면 끌기를 받지 않습니다</b> — 옮겨도 다시 정렬하는
     ///   순간 되돌아가므로, 옮긴 것이 제자리로 튀는 것처럼 보입니다. 사용자가 순서를
     ///   정하게 하려면 정렬을 해제하십시오(머리글을 한 번 더 눌러 <c>lsdNone</c> 으로).</para>
     /// </remarks>
     property AllowDragReorder: Boolean read FAllowDragReorder write FAllowDragReorder default False;
     /// <summary>아이템 더블클릭 시 발생합니다.</summary>
-    property OnItemDblClick: TSCListItemEvent read FOnItemDblClick write FOnItemDblClick;
+    property OnItemDblClick: TListItemEvent read FOnItemDblClick write FOnItemDblClick;
     /// <summary>
     ///   사용자가 끌어서 항목을 옮긴 <b>뒤</b> 발생합니다. 인자는 <b>놓인 자리</b>입니다.
     /// </summary>
-    property OnItemMoved: TSCListItemEvent read FOnItemMoved write FOnItemMoved;
+    property OnItemMoved: TListItemEvent read FOnItemMoved write FOnItemMoved;
   end;
 
 implementation
@@ -786,16 +786,16 @@ uses
   SCStyle;
 {$ENDREGION}
 
-{$REGION 'TSCListColumn'}
+{$REGION 'TListColumn'}
 
-constructor TSCListColumn.Create(ACollection: TCollection);
+constructor TListColumn.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
   FAlignment := taLeftJustify;
   FWidth := 80;
 end;
 
-procedure TSCListColumn.SetAlignment(AValue: TAlignment);
+procedure TListColumn.SetAlignment(AValue: TAlignment);
 begin
   if FAlignment = AValue then
   begin
@@ -806,7 +806,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCListColumn.SetCaption(const AValue: string);
+procedure TListColumn.SetCaption(const AValue: string);
 begin
   if FCaption = AValue then
   begin
@@ -817,7 +817,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCListColumn.SetWidth(AValue: Integer);
+procedure TListColumn.SetWidth(AValue: Integer);
 begin
   if FWidth = AValue then
   begin
@@ -830,20 +830,20 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCListColumns'}
+{$REGION 'TListColumns'}
 
-constructor TSCListColumns.Create(AOwner: TPersistent);
+constructor TListColumns.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCListColumn);
+  inherited Create(AOwner, TListColumn);
 end;
 
-function TSCListColumns.Add: TSCListColumn;
+function TListColumns.Add: TListColumn;
 begin
-  Result := TSCListColumn(inherited Add);
+  Result := TListColumn(inherited Add);
 end;
 
-function TSCListColumns.Add(const ACaption: string; AWidth: Integer;
-  AAlignment: TAlignment): TSCListColumn;
+function TListColumns.Add(const ACaption: string; AWidth: Integer;
+  AAlignment: TAlignment): TListColumn;
 begin
   Result := Add;
   Result.Caption := ACaption;
@@ -851,27 +851,27 @@ begin
   Result.Alignment := AAlignment;
 end;
 
-function TSCListColumns.GetColumn(AIndex: Integer): TSCListColumn;
+function TListColumns.GetColumn(AIndex: Integer): TListColumn;
 begin
-  Result := TSCListColumn(Items[AIndex]);
+  Result := TListColumn(Items[AIndex]);
 end;
 
-procedure TSCListColumns.Update(AItem: TCollectionItem);
+procedure TListColumns.Update(AItem: TCollectionItem);
 begin
   inherited;
 
   { 같은 유닛 내이므로 private 멤버 UpdateLayout 에 직접 접근 가능 }
-  if GetOwner is TSCListView then
+  if GetOwner is TListView then
   begin
-    TSCListView(GetOwner).UpdateLayout;
+    TListView(GetOwner).UpdateLayout;
   end;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCListItem'}
+{$REGION 'TListItem'}
 
-constructor TSCListItem.Create(ACollection: TCollection);
+constructor TListItem.Create(ACollection: TCollection);
 begin
   inherited;
 
@@ -881,7 +881,7 @@ begin
   FSeq := Index;
 end;
 
-destructor TSCListItem.Destroy;
+destructor TListItem.Destroy;
 begin
   if FOwnsData then
   begin
@@ -892,7 +892,7 @@ begin
   inherited;
 end;
 
-function TSCListItem.GetDisplayName: string;
+function TListItem.GetDisplayName: string;
 begin
   if FCaption <> '' then
   begin
@@ -904,7 +904,7 @@ begin
   end;
 end;
 
-procedure TSCListItem.SetCaption(const AValue: string);
+procedure TListItem.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -913,21 +913,21 @@ begin
   end;
 end;
 
-procedure TSCListItem.SetChecked(AValue: Boolean);
+procedure TListItem.SetChecked(AValue: Boolean);
 begin
   if FChecked <> AValue then
   begin
     FChecked := AValue;
 
-    if Collection is TSCListItems then
+    if Collection is TListItems then
     begin
       if AValue then
       begin
-        Inc(TSCListItems(Collection).FCheckedCount);
+        Inc(TListItems(Collection).FCheckedCount);
       end
       else
       begin
-        Dec(TSCListItems(Collection).FCheckedCount);
+        Dec(TListItems(Collection).FCheckedCount);
       end;
     end;
 
@@ -935,24 +935,24 @@ begin
   end;
 end;
 
-procedure TSCListItem.SetCollection(AValue: TCollection);
+procedure TListItem.SetCollection(AValue: TCollection);
 begin
   // 주의: TCollectionItem 은 생성·해제·Clear 모두 이 자리를 지난다 — 여기서 빼고 더하면
   //   체크 수가 항목 집합과 어긋날 경로가 없다.
-  if FChecked and (Collection is TSCListItems) then
+  if FChecked and (Collection is TListItems) then
   begin
-    Dec(TSCListItems(Collection).FCheckedCount);
+    Dec(TListItems(Collection).FCheckedCount);
   end;
 
   inherited;
 
-  if FChecked and (Collection is TSCListItems) then
+  if FChecked and (Collection is TListItems) then
   begin
-    Inc(TSCListItems(Collection).FCheckedCount);
+    Inc(TListItems(Collection).FCheckedCount);
   end;
 end;
 
-procedure TSCListItem.SetIconName(const AValue: string);
+procedure TListItem.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -961,7 +961,7 @@ begin
   end;
 end;
 
-procedure TSCListItem.SetImageIndex(AValue: Integer);
+procedure TListItem.SetImageIndex(AValue: Integer);
 begin
   if FImageIndex <> AValue then
   begin
@@ -970,7 +970,7 @@ begin
   end;
 end;
 
-procedure TSCListItem.SetSubItems(AValue: TStrings);
+procedure TListItem.SetSubItems(AValue: TStrings);
 begin
   FSubItems.Assign(AValue);
   Changed(False);
@@ -978,65 +978,65 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCListItems'}
+{$REGION 'TListItems'}
 
-function TSCListItems.TEnumerator.GetCurrent: TSCListItem;
+function TListItems.TEnumerator.GetCurrent: TListItem;
 begin
   Result := FCollection[FIndex];
 end;
 
-function TSCListItems.TEnumerator.MoveNext: Boolean;
+function TListItems.TEnumerator.MoveNext: Boolean;
 begin
   Inc(FIndex);
   Result := FIndex < FCollection.Count;
 end;
 
-function TSCListItems.GetEnumerator: TEnumerator;
+function TListItems.GetEnumerator: TEnumerator;
 begin
   Result.FCollection := Self;
   Result.FIndex := -1;
 end;
 
-procedure TSCListItems.Update(AItem: TCollectionItem);
+procedure TListItems.Update(AItem: TCollectionItem);
 begin
   inherited;
 
   { 주의: 항목을 지우는 컨트롤 API 가 따로 없어 Items.Delete·Item.Free·Items.Clear 가 유일한 길이다. 그 변경을
     리스트뷰가 모르면 표시 행 목록이 옛 항목 번호를 든 채 남아, 그룹 표시 중에는 그릴 때마다 범위를 벗어난다.
     AItem 이 nil 이면 개수·순서가 바뀐 것이고, 아니면 그 항목의 속성만 바뀐 것이다. }
-  if Owner is TSCListView then
+  if Owner is TListView then
   begin
-    TSCListView(Owner).ItemsChanged(AItem = nil);
+    TListView(Owner).ItemsChanged(AItem = nil);
   end;
 end;
 
-constructor TSCListItems.Create(AOwner: TPersistent);
+constructor TListItems.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCListItem);
+  inherited Create(AOwner, TListItem);
 end;
 
-function TSCListItems.Add: TSCListItem;
+function TListItems.Add: TListItem;
 begin
-  Result := TSCListItem(inherited Add);
+  Result := TListItem(inherited Add);
 end;
 
-function TSCListItems.Add(const ACaption: string): TSCListItem;
+function TListItems.Add(const ACaption: string): TListItem;
 begin
   Result := Add;
   Result.Caption := ACaption;
 end;
 
-function TSCListItems.GetItem(AIndex: Integer): TSCListItem;
+function TListItems.GetItem(AIndex: Integer): TListItem;
 begin
-  Result := TSCListItem(inherited Items[AIndex]);
+  Result := TListItem(inherited Items[AIndex]);
 end;
 
-procedure TSCListItems.SetItem(AIndex: Integer; AValue: TSCListItem);
+procedure TListItems.SetItem(AIndex: Integer; AValue: TListItem);
 begin
   inherited SetItem(AIndex, AValue);
 end;
 
-procedure TSCListItems.Sort(const AComparer: IComparer<TSCListItem>);
+procedure TListItems.Sort(const AComparer: IComparer<TListItem>);
 begin
   if Count <= 1 then
   begin
@@ -1049,31 +1049,31 @@ begin
   inherited Sort(TComparer<TCollectionItem>.Construct(
     function(const ALeft, ARight: TCollectionItem): Integer
     begin
-      Result := LComparer.Compare(TSCListItem(ALeft), TSCListItem(ARight));
+      Result := LComparer.Compare(TListItem(ALeft), TListItem(ARight));
     end));
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCListView'}
+{$REGION 'TListView'}
 
-function TSCListView.IsItemsStored: Boolean;
+function TListView.IsItemsStored: Boolean;
 begin
   Result := Items.Count > 0;
 end;
 
-function TSCListView.IsColumnsStored: Boolean;
+function TListView.IsColumnsStored: Boolean;
 begin
   Result := Columns.Count > 0;
 end;
 
-constructor TSCListView.Create(AOwner: TComponent);
+constructor TListView.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FItems := TSCListItems.Create(Self);
-  FColumns := TSCListColumns.Create(Self);
-  FImagesLink := TSCImageListLink.Create(Self);
+  FItems := TListItems.Create(Self);
+  FColumns := TListColumns.Create(Self);
+  FImagesLink := TImageListLink.Create(Self);
   FGridLines := False;
   FViewStyle := lvsReport;
   FAllowDragReorder := False;
@@ -1093,7 +1093,7 @@ begin
   Height := 200;
 end;
 
-destructor TSCListView.Destroy;
+destructor TListView.Destroy;
 begin
   FreeAndNil(FImagesLink);
   FreeAndNil(FItems);
@@ -1101,7 +1101,7 @@ begin
   inherited;
 end;
 
-procedure TSCListView.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TListView.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -1112,7 +1112,7 @@ begin
   end;
 end;
 
-function TSCListView.AddItem(const ACaption: string): TSCListItem;
+function TListView.AddItem(const ACaption: string): TListItem;
 begin
   Result := nil;
 
@@ -1130,12 +1130,12 @@ begin
   end;
 end;
 
-procedure TSCListView.BeginUpdate;
+procedure TListView.BeginUpdate;
 begin
   Inc(FUpdateCount);
 end;
 
-procedure TSCListView.EndUpdate;
+procedure TListView.EndUpdate;
 begin
   if FUpdateCount > 0 then
   begin
@@ -1148,7 +1148,7 @@ begin
   end;
 end;
 
-procedure TSCListView.ClearItems;
+procedure TListView.ClearItems;
 begin
   if csDestroying in ComponentState then
   begin
@@ -1163,13 +1163,13 @@ begin
   UpdateLayout;
 end;
 
-procedure TSCListView.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TListView.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
   UpdateLayout;
 end;
 
-procedure TSCListView.CMMouseLeave(var AMsg: TMessage);
+procedure TListView.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1181,7 +1181,7 @@ begin
   end;
 end;
 
-function TSCListView.ColAtX(AX: Integer): Integer;
+function TListView.ColAtX(AX: Integer): Integer;
 begin
   Result := -1;
   { 주의: 행 번호 칸은 컬럼이 아니다 — 그 폭을 빼야 컬럼 좌표와 맞는다. }
@@ -1204,7 +1204,7 @@ end;
 
 // 헤더에서 AX(클라이언트 좌표) 근처에 '오른쪽 경계'가 있는 컬럼 인덱스를 반환(없으면 -1).
 // 컬럼 너비 드래그 리사이즈의 히트테스트에 사용한다.
-function TSCListView.HeaderDividerAtX(AX: Integer): Integer;
+function TListView.HeaderDividerAtX(AX: Integer): Integer;
 begin
   Result := -1;
   var LGrip := MulDiv(RESIZE_GRIP_LOGICAL, CurrentPPI, 96);
@@ -1222,7 +1222,7 @@ begin
   end;
 end;
 
-procedure TSCListView.DblClick;
+procedure TListView.DblClick;
 begin
   inherited;
 
@@ -1237,7 +1237,7 @@ begin
   end;
 end;
 
-procedure TSCListView.EnsureVisible(AIndex: Integer);
+procedure TListView.EnsureVisible(AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex >= FItems.Count) then
   begin
@@ -1320,7 +1320,7 @@ begin
   end;
 end;
 
-function TSCListView.GetCellColCount: Integer;
+function TListView.GetCellColCount: Integer;
 begin
   Result := 1;
 
@@ -1351,7 +1351,7 @@ begin
   end;
 end;
 
-function TSCListView.GetCellHeight: Integer;
+function TListView.GetCellHeight: Integer;
 begin
   case FViewStyle of
     lvsLargeIcon:
@@ -1365,7 +1365,7 @@ begin
   end;
 end;
 
-function TSCListView.GetCellRowsPerCol: Integer;
+function TListView.GetCellRowsPerCol: Integer;
 begin
   Result := 1;
 
@@ -1385,7 +1385,7 @@ begin
   end;
 end;
 
-function TSCListView.GetCellWidth: Integer;
+function TListView.GetCellWidth: Integer;
 begin
   case FViewStyle of
     lvsLargeIcon:
@@ -1404,13 +1404,13 @@ begin
   end;
 end;
 
-function TSCListView.GetCount: Integer;
+function TListView.GetCount: Integer;
 begin
   Result := FItems.Count;
 end;
 
 { 체크박스 칸 폭(체크박스 + 오른쪽 여백). ShowCheckBoxes 가 꺼져 있으면 0. }
-function TSCListView.CheckBoxWidth: Integer;
+function TListView.CheckBoxWidth: Integer;
 begin
   if not FShowCheckBoxes then
   begin
@@ -1421,7 +1421,7 @@ begin
 end;
 
 { 지정 행의 체크박스 사각(클라이언트 좌표). ShowCheckBoxes 가 꺼져 있으면 빈 사각. }
-function TSCListView.CheckBoxRect(AIndex: Integer): TRect;
+function TListView.CheckBoxRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
 
@@ -1445,7 +1445,7 @@ begin
 end;
 
 { 헤더의 전체선택 체크박스 사각. }
-function TSCListView.HeaderCheckRect: TRect;
+function TListView.HeaderCheckRect: TRect;
 begin
   Result := TRect.Empty;
 
@@ -1462,22 +1462,22 @@ begin
   Result := Rect(LX, (LHeaderH - LSize) div 2, LX + LSize, (LHeaderH + LSize) div 2);
 end;
 
-function TSCListView.AllChecked: Boolean;
+function TListView.AllChecked: Boolean;
 begin
   Result := (FItems.Count > 0) and (FItems.FCheckedCount = FItems.Count);
 end;
 
-function TSCListView.AnyChecked: Boolean;
+function TListView.AnyChecked: Boolean;
 begin
   Result := FItems.FCheckedCount > 0;
 end;
 
-function TSCListView.CheckedCount: Integer;
+function TListView.CheckedCount: Integer;
 begin
   Result := FItems.FCheckedCount;
 end;
 
-procedure TSCListView.CheckAll(AChecked: Boolean);
+procedure TListView.CheckAll(AChecked: Boolean);
 begin
   for var I := 0 to FItems.Count - 1 do
   begin
@@ -1487,7 +1487,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCListView.SetMultiSelect(AValue: Boolean);
+procedure TListView.SetMultiSelect(AValue: Boolean);
 begin
   if FMultiSelect = AValue then
   begin
@@ -1498,7 +1498,7 @@ begin
 
   { 주의: 끄는 순간 여러 개가 선택된 채로 남지 않게 한다 — 값만 바꾸고 두면 화면에는
     여러 줄이 선택돼 있는데 컨트롤은 단일선택이라고 믿는 어긋난 상태가 된다
-    (형제 TSCListBox·TSCThumbView 와 같은 규칙). }
+    (형제 TListBox·TThumbView 와 같은 규칙). }
   if not FMultiSelect then
   begin
     for var I := 0 to FItems.Count - 1 do
@@ -1513,7 +1513,7 @@ begin
   end;
 end;
 
-procedure TSCListView.SetShowCheckBoxes(AValue: Boolean);
+procedure TListView.SetShowCheckBoxes(AValue: Boolean);
 begin
   if FShowCheckBoxes <> AValue then
   begin
@@ -1523,7 +1523,7 @@ begin
   end;
 end;
 
-procedure TSCListView.AutoFitColumn(AIndex: Integer);
+procedure TListView.AutoFitColumn(AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex >= FColumns.Count) then
   begin
@@ -1603,7 +1603,7 @@ begin
   FColumns[AIndex].Width := LLogical;
 end;
 
-procedure TSCListView.AutoFitColumns;
+procedure TListView.AutoFitColumns;
 begin
   for var I := 0 to FColumns.Count - 1 do
   begin
@@ -1611,27 +1611,27 @@ begin
   end;
 end;
 
-function TSCListView.GetHeaderHeight: Integer;
+function TListView.GetHeaderHeight: Integer;
 begin
   Result := MulDiv(HEADER_HEIGHT_LOGICAL, CurrentPPI, 96);
 end;
 
-function TSCListView.GetItem(AIndex: Integer): TSCListItem;
+function TListView.GetItem(AIndex: Integer): TListItem;
 begin
   Result := FItems[AIndex];
 end;
 
-function TSCListView.GetLargeIconSize: Integer;
+function TListView.GetLargeIconSize: Integer;
 begin
   Result := MulDiv(LARGE_ICON_SIZE_LOGICAL, CurrentPPI, 96);
 end;
 
-function TSCListView.GetRowHeight: Integer;
+function TListView.GetRowHeight: Integer;
 begin
   Result := MulDiv(ROW_HEIGHT_LOGICAL, CurrentPPI, 96);
 end;
 
-function TSCListView.GetTotalColWidth: Integer;
+function TListView.GetTotalColWidth: Integer;
 begin
   Result := 0;
 
@@ -1641,7 +1641,7 @@ begin
   end;
 end;
 
-function TSCListView.IndexAt(AX, AY: Integer): Integer;
+function TListView.IndexAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -1709,7 +1709,7 @@ begin
   end;
 end;
 
-function TSCListView.IndexAtY(AY: Integer): Integer;
+function TListView.IndexAtY(AY: Integer): Integer;
 begin
   var LHeaderH := GetHeaderHeight;
 
@@ -1747,12 +1747,12 @@ begin
   Result := RowItemIndex(LRow);
 end;
 
-function TSCListView.ItemIconBitmap(AIndex: Integer): ID2D1Bitmap;
+function TListView.ItemIconBitmap(AIndex: Integer): ID2D1Bitmap;
 begin
   Result := nil;
 end;
 
-function TSCListView.ItemIconWidth(AIndex: Integer): Integer;
+function TListView.ItemIconWidth(AIndex: Integer): Integer;
 begin
   Result := 0;
   if (AIndex < 0) or (AIndex >= FItems.Count) then
@@ -1772,7 +1772,7 @@ begin
   Result := MulDiv(ICON_SIZE_LOGICAL + ICON_GAP_LOGICAL, CurrentPPI, 96);
 end;
 
-function TSCListView.DrawItemIcon(AIndex, AX, AY, ASize: Integer; AColor: TColor): Integer;
+function TListView.DrawItemIcon(AIndex, AX, AY, ASize: Integer; AColor: TColor): Integer;
 begin
   Result := 0;
   if (AIndex < 0) or (AIndex >= FItems.Count) then
@@ -1798,18 +1798,18 @@ begin
   Result := ASize;
 end;
 
-function TSCListView.GetImages: TSCImageList;
+function TListView.GetImages: TSCImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TSCListView.SetImages(AValue: TSCImageList);
+procedure TListView.SetImages(AValue: TSCImageList);
 begin
   FImagesLink.Images := AValue;
   Invalidate;
 end;
 
-procedure TSCListView.SetGridLines(AValue: Boolean);
+procedure TListView.SetGridLines(AValue: Boolean);
 begin
   if FGridLines = AValue then
   begin
@@ -1820,17 +1820,17 @@ begin
   Invalidate;
 end;
 
-function TSCListView.ArrowKeysMoveSelection: Boolean;
+function TListView.ArrowKeysMoveSelection: Boolean;
 begin
   Result := True;
 end;
 
-function TSCListView.ScrollRowHeight: Integer;
+function TListView.ScrollRowHeight: Integer;
 begin
   Result := GetRowHeight;
 end;
 
-function TSCListView.RowNumberGutter: Integer;
+function TListView.RowNumberGutter: Integer;
 begin
   Result := 0;
   if not FShowRowNumbers or (FViewStyle <> lvsReport) then
@@ -1843,7 +1843,7 @@ begin
   Result := MulDiv(10 + LDigits * 8, CurrentPPI, 96);
 end;
 
-procedure TSCListView.SetShowRowNumbers(AValue: Boolean);
+procedure TListView.SetShowRowNumbers(AValue: Boolean);
 begin
   if FShowRowNumbers = AValue then
   begin
@@ -1854,7 +1854,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCListView.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TListView.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -2028,7 +2028,7 @@ begin
   AKey := 0;
 end;
 
-procedure TSCListView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TListView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2112,7 +2112,7 @@ begin
             FSortLevels := nil;
           end;
 
-          var LNew := Default(TSCListSortLevel);
+          var LNew := Default(TListSortLevel);
           LNew.Col := LCol;
           LNew.Dir := lsdAscending;
           FSortLevels := FSortLevels + [LNew];
@@ -2168,7 +2168,7 @@ begin
     end;
 
     { 끌기 재배치 준비 — 실제 시작은 MouseMove 에서 임계값을 넘겨야 한다.
-      (클릭만 해도 끌기로 보면 선택이 흔들린다 — TSCListBox 와 같은 규칙) }
+      (클릭만 해도 끌기로 보면 선택이 흔들린다 — TListBox 와 같은 규칙) }
     if CanDragReorder then
     begin
       FDragIndex := LIdx;
@@ -2180,7 +2180,7 @@ begin
   end;
 end;
 
-procedure TSCListView.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TListView.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2264,7 +2264,7 @@ begin
   end;
 end;
 
-procedure TSCListView.CancelPointerTracking;
+procedure TListView.CancelPointerTracking;
 begin
   inherited;
 
@@ -2277,7 +2277,7 @@ begin
   end;
 end;
 
-procedure TSCListView.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TListView.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2317,7 +2317,7 @@ begin
   end;
 end;
 
-function TSCListView.CanDragReorder: Boolean;
+function TListView.CanDragReorder: Boolean;
 begin
   { 주의: 그룹으로 묶여 있으면 끌기를 받지 않는다 — 그룹 사이로 끌었을 때 어느 그룹에
     넣으라는 뜻인지 정할 수 없다. FRows 가 비어 있지 않으면 그룹 표시 중이다.
@@ -2329,7 +2329,7 @@ begin
     (Length(FRows) = 0) and (Length(FSortLevels) = 0);
 end;
 
-procedure TSCListView.MoveItem(AFrom, ATo: Integer);
+procedure TListView.MoveItem(AFrom, ATo: Integer);
 begin
   if (AFrom < 0) or (AFrom >= FItems.Count) or (AFrom = ATo) then
   begin
@@ -2347,13 +2347,13 @@ begin
   end;
 
   { 주의: TCollection 은 Index 대입으로 재배치한다 — Remove/Insert 를 쓰면 소유 목록이
-    항목을 해제해 옮기려던 것이 사라진다(TSCListBox 에서 겪은 함정과 같다). }
+    항목을 해제해 옮기려던 것이 사라진다(TListBox 에서 겪은 함정과 같다). }
   FItems[AFrom].Index := ATo;
   UpdateLayout;
   Invalidate;
 end;
 
-procedure TSCListView.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TListView.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 콘텐츠 배경 box — 미지정 시 기존 Theme('bg') = 회귀 0. 부분(part) 스타일은 뷰 모드
     분기 밖에서 1회만 해석(핫패스) — line/altrow/item(hover·selected)/header 를 여기서
@@ -2483,7 +2483,7 @@ begin
               LHdrState := cgsIndeterminate;
             end;
 
-            TSCGlyphs.DrawCheckBox(D2D, HeaderCheckRect, LHdrState, False, Enabled, CurrentPPI);
+            TGlyphs.DrawCheckBox(D2D, HeaderCheckRect, LHdrState, False, Enabled, CurrentPPI);
             LHdrTextLeft := LHX + LTextPad + CheckBoxWidth;
           end;
 
@@ -2639,7 +2639,7 @@ begin
                   LChkState := cgsChecked;
                 end;
 
-                TSCGlyphs.DrawCheckBox(D2D, LChkRect, LChkState, False, Enabled, CurrentPPI);
+                TGlyphs.DrawCheckBox(D2D, LChkRect, LChkState, False, Enabled, CurrentPPI);
                 LTextLeft := LCX + LTextPad + CheckBoxWidth;
               end;
 
@@ -2938,18 +2938,18 @@ begin
 
   PaintScrollBars(D2D);
 
-  { 주의: 베이스는 테두리를 저절로 그리지 않는다(TSCScrollControl 주석) — 이 호출이 없으면 <c>Border.Visible</c> 을
+  { 주의: 베이스는 테두리를 저절로 그리지 않는다(TScrollControl 주석) — 이 호출이 없으면 <c>Border.Visible</c> 을
     켜도 아무것도 보이지 않는다. 꺼져 있으면 아무 일도 하지 않는다. }
   DrawBorder;
 end;
 
-procedure TSCListView.Resize;
+procedure TListView.Resize;
 begin
   inherited;
   UpdateLayout;
 end;
 
-function TSCListView.ScrollViewportRect: TRect;
+function TListView.ScrollViewportRect: TRect;
 begin
   if FViewStyle = lvsReport then
   begin
@@ -2961,13 +2961,13 @@ begin
   end;
 end;
 
-procedure TSCListView.SetItems(AValue: TSCListItems);
+procedure TListView.SetItems(AValue: TListItems);
 begin
   FItems.Assign(AValue);
   UpdateLayout;
 end;
 
-procedure TSCListView.SetColumns(AValue: TSCListColumns);
+procedure TListView.SetColumns(AValue: TListColumns);
 begin
   if AValue = FColumns then
   begin
@@ -2978,7 +2978,7 @@ begin
   UpdateLayout;
 end;
 
-function TSCListView.DeleteSelected: Integer;
+function TListView.DeleteSelected: Integer;
 begin
   Result := 0;
 
@@ -3003,7 +3003,7 @@ begin
   end;
 end;
 
-procedure TSCListView.ClearSelection;
+procedure TListView.ClearSelection;
 begin
   for var LItem in FItems do
   begin
@@ -3013,7 +3013,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCListView.ExtendSelectionTo(AIndex: Integer);
+procedure TListView.ExtendSelectionTo(AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex >= FItems.Count) then
   begin
@@ -3054,7 +3054,7 @@ end;
 
 { 한 항목의 ACol 번째 컬럼 텍스트. 컬럼 0 은 Caption, 그 외는 SubItems[ACol-1] —
   렌더(PaintItem)와 정렬이 쓰는 규칙과 같다. }
-function SCListViewCellText(AItem: TSCListItem; ACol: Integer): string;
+function SCListViewCellText(AItem: TListItem; ACol: Integer): string;
 begin
   if ACol <= 0 then
   begin
@@ -3091,7 +3091,7 @@ begin
   Result := StringReplace(Result, '"', '&quot;', [rfReplaceAll]);
 end;
 
-function TSCListView.PreparePrint(const APage: TSCPrintPageInfo): Integer;
+function TListView.PreparePrint(const APage: TPrintPageInfo): Integer;
 const
   { 인쇄 줄 높이·글자 크기(논리 단위). 화면 DPI 와 무관하게 종이 기준으로 잡는다. }
   PRINT_ROW_H = 18;
@@ -3119,7 +3119,7 @@ begin
   Result := (RowCount + FPrintRowsPerPage - 1) div FPrintRowsPerPage;
 end;
 
-procedure TSCListView.PrintPage(ACanvas: TSCCanvasBase; const APage: TSCPrintPageInfo);
+procedure TListView.PrintPage(ACanvas: TCanvasBase; const APage: TPrintPageInfo);
 const
   PRINT_ROW_H = 18;
   PRINT_FONT_PT = 9;
@@ -3200,7 +3200,7 @@ begin
   end;
 end;
 
-function TSCListView.RowCount: Integer;
+function TListView.RowCount: Integer;
 begin
   if Length(FRows) > 0 then
   begin
@@ -3212,7 +3212,7 @@ begin
   end;
 end;
 
-function TSCListView.RowItemIndex(ARow: Integer): Integer;
+function TListView.RowItemIndex(ARow: Integer): Integer;
 begin
   if Length(FRows) = 0 then
   begin
@@ -3237,14 +3237,14 @@ begin
   Result := FRows[ARow].ItemIndex;
 end;
 
-function TSCListView.PreferredHeightFor(ARowCount: Integer): Integer;
+function TListView.PreferredHeightFor(ARowCount: Integer): Integer;
 begin
   { 주의: 테두리 몫까지 더한다 — 안 더하면 마지막 줄의 아래 선이 잘린다. }
   Result := GetHeaderHeight + Max(0, ARowCount) * GetRowHeight +
     (Height - ClientHeight) + 2;
 end;
 
-function TSCListView.ItemRow(AItemIndex: Integer): Integer;
+function TListView.ItemRow(AItemIndex: Integer): Integer;
 begin
   if Length(FRows) = 0 then
   begin
@@ -3271,7 +3271,7 @@ begin
   Result := -1;
 end;
 
-procedure TSCListView.RebuildRows;
+procedure TListView.RebuildRows;
 begin
   FRows := nil;
 
@@ -3281,7 +3281,7 @@ begin
     Exit;
   end;
 
-  var LRows: TArray<TSCListViewRow> := nil;
+  var LRows: TArray<TListViewRow> := nil;
   var LPrev := '';
   var LFirst := True;
 
@@ -3311,7 +3311,7 @@ begin
   FRows := LRows;
 end;
 
-procedure TSCListView.SetGroupColumn(AValue: Integer);
+procedure TListView.SetGroupColumn(AValue: Integer);
 begin
   if AValue < -1 then
   begin
@@ -3329,7 +3329,7 @@ begin
   Invalidate;
 end;
 
-function TSCListView.SaveLayout: string;
+function TListView.SaveLayout: string;
 begin
   var LRoot := TJsonObject.Create;
   try
@@ -3349,7 +3349,7 @@ begin
   end;
 end;
 
-procedure TSCListView.LoadLayout(const AJson: string);
+procedure TListView.LoadLayout(const AJson: string);
 begin
   if Trim(AJson) = '' then
   begin
@@ -3406,7 +3406,7 @@ begin
   end;
 end;
 
-procedure TSCListView.ExportToCSV(const AFileName: string; ADelimiter: Char);
+procedure TListView.ExportToCSV(const AFileName: string; ADelimiter: Char);
 var
   LSL: TStringList;
 begin
@@ -3450,7 +3450,7 @@ begin
   end;
 end;
 
-procedure TSCListView.ExportToHtml(const AFileName: string);
+procedure TListView.ExportToHtml(const AFileName: string);
 var
   LSB: TStringBuilder;
   LSL: TStringList;
@@ -3494,7 +3494,7 @@ begin
   end;
 end;
 
-procedure TSCListView.SelectAll;
+procedure TListView.SelectAll;
 begin
   if not FMultiSelect then
   begin
@@ -3509,7 +3509,7 @@ begin
   Invalidate;
 end;
 
-function TSCListView.SelectedCount: Integer;
+function TListView.SelectedCount: Integer;
 begin
   Result := 0;
 
@@ -3522,7 +3522,7 @@ begin
   end;
 end;
 
-function TSCListView.SelectedIndices: TArray<Integer>;
+function TListView.SelectedIndices: TArray<Integer>;
 begin
   // 한 번에 잡아 두고 채운다 — 하나씩 이어 붙이면 고른 수의 제곱만큼 복사한다.
   SetLength(Result, FItems.Count);
@@ -3540,7 +3540,7 @@ begin
   SetLength(Result, LCount);
 end;
 
-function TSCListView.GetSelected: TSCListItem;
+function TListView.GetSelected: TListItem;
 begin
   Result := nil;
   if (FSelectedIndex >= 0) and (FSelectedIndex < FItems.Count) then
@@ -3549,7 +3549,7 @@ begin
   end;
 end;
 
-procedure TSCListView.SetSelected(AValue: TSCListItem);
+procedure TListView.SetSelected(AValue: TListItem);
 begin
   if not Assigned(AValue) then
   begin
@@ -3561,7 +3561,7 @@ begin
   SetSelectedIndex(AValue.Index);
 end;
 
-procedure TSCListView.SetSelectedIndex(AValue: Integer);
+procedure TListView.SetSelectedIndex(AValue: Integer);
 begin
   { 범위 밖 인덱스를 그대로 저장하면 이후 DblClick/EnsureVisible/페인트가 무효 인덱스로 FItems 를
     접근해 EListError/AV. [-1, Count-1] 로 클램프한다. }
@@ -3600,7 +3600,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCListView.SetViewStyle(AValue: TSCListViewStyle);
+procedure TListView.SetViewStyle(AValue: TListViewStyle);
 begin
   if FViewStyle = AValue then
   begin
@@ -3613,7 +3613,7 @@ begin
   UpdateLayout;
 end;
 
-function TSCListView.GetSortColumn: Integer;
+function TListView.GetSortColumn: Integer;
 begin
   if Length(FSortLevels) = 0 then
   begin
@@ -3623,7 +3623,7 @@ begin
   Result := FSortLevels[0].Col;
 end;
 
-function TSCListView.GetSortDirection: TSCListSortDirection;
+function TListView.GetSortDirection: TListSortDirection;
 begin
   if Length(FSortLevels) = 0 then
   begin
@@ -3633,12 +3633,12 @@ begin
   Result := FSortLevels[0].Dir;
 end;
 
-function TSCListView.SortLevels: TArray<TSCListSortLevel>;
+function TListView.SortLevels: TArray<TListSortLevel>;
 begin
   Result := Copy(FSortLevels);
 end;
 
-procedure TSCListView.SetSortLevels(const ALevels: TArray<TSCListSortLevel>);
+procedure TListView.SetSortLevels(const ALevels: TArray<TListSortLevel>);
 begin
   FSortLevels := Copy(ALevels);
   SortItems;
@@ -3646,7 +3646,7 @@ begin
 end;
 
 { ACol 이 몇 번째 정렬 순위인지(0 = 1순위). 정렬 중이 아니면 -1. }
-function TSCListView.SortLevelOf(ACol: Integer): Integer;
+function TListView.SortLevelOf(ACol: Integer): Integer;
 begin
   for var I := 0 to High(FSortLevels) do
   begin
@@ -3660,7 +3660,7 @@ begin
 end;
 
 { 한 단계의 비교 — 컬럼 0 은 Caption, 그 외는 SubItems[col-1]. }
-function SCListCompareLevel(const A, B: TSCListItem; const ALevel: TSCListSortLevel): Integer;
+function SCListCompareLevel(const A, B: TListItem; const ALevel: TListSortLevel): Integer;
 var
   LTextA: string;
   LTextB: string;
@@ -3701,10 +3701,10 @@ begin
   end;
 end;
 
-procedure TSCListView.SortItems;
+procedure TListView.SortItems;
 var
-  LLevels: TArray<TSCListSortLevel>;
-  LSelected: TSCListItem;
+  LLevels: TArray<TListSortLevel>;
+  LSelected: TListItem;
 begin
   if FItems.Count <= 1 then
   begin
@@ -3723,7 +3723,7 @@ begin
   end;
 
   // Shift 범위의 기준점도 항목으로 붙잡는다 — 번호로 두면 정렬 뒤 Shift+클릭이 엉뚱한 항목에서 시작한다.
-  var LAnchor: TSCListItem := nil;
+  var LAnchor: TListItem := nil;
   if (FAnchorIndex >= 0) and (FAnchorIndex < FItems.Count) then
   begin
     LAnchor := FItems[FAnchorIndex];
@@ -3732,16 +3732,16 @@ begin
   if Length(LLevels) = 0 then
   begin
     { 주의: 정렬 없음 — 추가 순서(Seq)로 되돌린다. 이것이 3상태의 세 번째 상태다. }
-    FItems.Sort(TComparer<TSCListItem>.Construct(
-      function(const A, B: TSCListItem): Integer
+    FItems.Sort(TComparer<TListItem>.Construct(
+      function(const A, B: TListItem): Integer
       begin
         Result := A.Seq - B.Seq;
       end));
   end
   else
   begin
-    FItems.Sort(TComparer<TSCListItem>.Construct(
-      function(const A, B: TSCListItem): Integer
+    FItems.Sort(TComparer<TListItem>.Construct(
+      function(const A, B: TListItem): Integer
       begin
         { 앞 단계가 같을 때만 다음 단계를 본다. }
         for var I := 0 to High(LLevels) do
@@ -3770,7 +3770,7 @@ begin
   end;
 end;
 
-procedure TSCListView.ItemsChanged(AStructure: Boolean);
+procedure TListView.ItemsChanged(AStructure: Boolean);
 begin
   if csDestroying in ComponentState then
   begin
@@ -3822,7 +3822,7 @@ begin
   end;
 end;
 
-procedure TSCListView.UpdateLayout;
+procedure TListView.UpdateLayout;
 begin
   if csDestroying in ComponentState then
   begin
@@ -3891,7 +3891,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCListView.VisibleRange(out AFirst, ALast: Integer);
+procedure TListView.VisibleRange(out AFirst, ALast: Integer);
 begin
   AFirst := 0;
   ALast := FItems.Count - 1;
@@ -3970,12 +3970,12 @@ begin
   end;
 end;
 
-procedure TSCListView.WMGetDlgCode(var AMsg: TWMGetDlgCode);
+procedure TListView.WMGetDlgCode(var AMsg: TWMGetDlgCode);
 begin
   AMsg.Result := DLGC_WANTARROWS;
 end;
 
-function TSCListView.ItemClientRect(AIndex: Integer): TRect;
+function TListView.ItemClientRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
   if (AIndex < 0) or (AIndex >= FItems.Count) then
@@ -4025,12 +4025,12 @@ begin
   end;
 end;
 
-function TSCListView.UIARole: TSCUIARole;
+function TListView.UIARole: TSCUIARole;
 begin
   Result := urList;
 end;
 
-function TSCListView.UIAName: string;
+function TListView.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -4039,53 +4039,53 @@ begin
   end;
 end;
 
-function TSCListView.UIAValue: string;
+function TListView.UIAValue: string;
 begin
   // 리스트 자체는 단일 Value 를 갖지 않는다.
   Result := '';
 end;
 
-function TSCListView.UIASelectionKey: NativeInt;
+function TListView.UIASelectionKey: NativeInt;
 begin
   Result := FSelectedIndex;
 end;
 
-function TSCListView.UIAPatterns: TSCUIAPatterns;
+function TListView.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upSelection, upScroll];
 end;
 
-function TSCListView.UIAEnabled: Boolean;
+function TListView.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCListView.UIAInvoke;
+procedure TListView.UIAInvoke;
 begin
   // 리스트 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TSCListView.UIAToggleState: TSCUIAToggle;
+function TListView.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCListView.UIAToggle;
+procedure TListView.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCListView.UIAReadOnly: Boolean;
+function TListView.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCListView.UIASetValue(const AValue: string);
+procedure TListView.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCListView.UIASelectedElements: TSCUIAElements;
+function TListView.UIASelectedElements: TSCUIAElements;
 begin
   { 주의: UIAElements 는 뷰포트에 걸치는 항목만 담는다 — 선택 항목이 스크롤 밖이면
     GetSelection 이 "선택 없음"으로 읽힌다. 여기서는 화면 여부와 무관하게 낸다.
@@ -4127,7 +4127,7 @@ begin
   end;
 end;
 
-function TSCListView.UIAElements: TSCUIAElements;
+function TListView.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
   LFirst: Integer;
@@ -4191,7 +4191,7 @@ begin
   end;
 end;
 
-procedure TSCListView.UIAElementInvoke(const AId: Integer);
+procedure TListView.UIAElementInvoke(const AId: Integer);
 begin
   // 항목 활성화: 선택 후 더블클릭 이벤트 경로를 발생시킨다.
   if (AId < 0) or (AId >= FItems.Count) then
@@ -4206,7 +4206,7 @@ begin
   end;
 end;
 
-procedure TSCListView.UIAElementSelect(const AId: Integer);
+procedure TListView.UIAElementSelect(const AId: Integer);
 begin
   if (AId < 0) or (AId >= FItems.Count) then
   begin
@@ -4216,45 +4216,45 @@ begin
   SetSelectedIndex(AId);
 end;
 
-procedure TSCListView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TListView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 리스트 항목은 확장/축소 개념 없음(no-op).
 end;
 
-function TSCListView.UIASelected: Boolean;
+function TListView.UIASelected: Boolean;
 begin
   // 리스트 루트는 선택 항목형 컨트롤 아님(Selection 컨테이너).
   Result := False;
 end;
 
-procedure TSCListView.UIASelectSelf;
+procedure TListView.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCListView.UIAElementToggle(const AId: Integer);
+procedure TListView.UIAElementToggle(const AId: Integer);
 begin
   // 리스트 항목은 체크 토글 개념 없음(no-op).
 end;
 
-function TSCListView.UIARange: TSCUIARange;
+function TListView.UIARange: TSCUIARange;
 begin
   // 리스트뷰는 RangeValue 패턴 미지원(Selection 패턴 사용) — 기본값(전부 0) 반환.
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCListView.UIARangeSetValue(const AValue: Double);
+procedure TListView.UIARangeSetValue(const AValue: Double);
 begin
   // 리스트뷰는 RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCListView.UIAExpanded: Boolean;
+function TListView.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원(no-op).
   Result := False;
 end;
 
-procedure TSCListView.UIAExpandSelf(const AExpand: Boolean);
+procedure TListView.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
@@ -4262,8 +4262,8 @@ end;
 {$ENDREGION}
 
 
-{$REGION 'TSCListView (복사)'}
-procedure TSCListView.CopyToClipboard;
+{$REGION 'TListView (복사)'}
+procedure TListView.CopyToClipboard;
 begin
   var LIndices := SelectedIndices;
   if Length(LIndices) = 0 then
@@ -4309,65 +4309,65 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCListView (ISCEditTarget)'}
-function TSCListView.CanCut: Boolean;
+{$REGION 'TListView (ISCEditTarget)'}
+function TListView.CanCut: Boolean;
 begin
   Result := False;
 end;
 
-function TSCListView.CanCopy: Boolean;
+function TListView.CanCopy: Boolean;
 begin
   Result := SelectedCount > 0;
 end;
 
-function TSCListView.CanPaste: Boolean;
+function TListView.CanPaste: Boolean;
 begin
   Result := False;
 end;
 
-function TSCListView.CanDelete: Boolean;
+function TListView.CanDelete: Boolean;
 begin
   Result := False;
 end;
 
-function TSCListView.CanSelectAll: Boolean;
+function TListView.CanSelectAll: Boolean;
 begin
   Result := FItems.Count > 0;
 end;
 
-procedure TSCListView.EditCut;
+procedure TListView.EditCut;
 begin
   { 읽기 전용 — CanCut 이 이미 False 다. }
 end;
 
-procedure TSCListView.EditCopy;
+procedure TListView.EditCopy;
 begin
   CopyToClipboard;
 end;
 
-procedure TSCListView.EditPaste;
+procedure TListView.EditPaste;
 begin
   { 읽기 전용. }
 end;
 
-procedure TSCListView.EditDelete;
+procedure TListView.EditDelete;
 begin
   { 읽기 전용. }
 end;
 
-procedure TSCListView.EditSelectAll;
+procedure TListView.EditSelectAll;
 begin
   SelectAll;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCListView (ISCExportTarget)'}
-function TSCListView.CanExport(AFormat: TSCExportFormat): Boolean;
+{$REGION 'TListView (ISCExportTarget)'}
+function TListView.CanExport(AFormat: TExportFormat): Boolean;
 begin
   Result := AFormat in [exCsv, exHtml];
 end;
 
-procedure TSCListView.ExportFile(AFormat: TSCExportFormat; const AFileName: string);
+procedure TListView.ExportFile(AFormat: TExportFormat; const AFileName: string);
 begin
   case AFormat of
     exCsv:

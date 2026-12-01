@@ -1,4 +1,4 @@
-r'''gen-ide-menus: the IDE's main menu and tool bars, as Delphi 13's, from the
+﻿r'''gen-ide-menus: the IDE's main menu and tool bars, as Delphi 13's, from the
 table below -> IdeMenus.pas (Korean originals as resourcestrings, the menu
 table, command registration) and the English lines of data\lang\en\ide.lang.
 
@@ -320,9 +320,9 @@ type
 procedure RegisterIdeCommands(const AActionFor: TActionFor; const ANotYet: TNotYet; AOwner: Pointer);
 { The main menu from the table: each item runs its command by id, its
   shortcut always shown (built again on a language change). }
-procedure BuildIdeMenu(AMenu: TSCMenuBar);
+procedure BuildIdeMenu(AMenu: TMenuBar);
 { The tool bars' buttons in one bar, a gap between the groups. }
-procedure BuildIdeToolBar(ABar: TSCToolBar);
+procedure BuildIdeToolBar(ABar: TToolBar);
 { The command a key runs ('Ctrl+S'), or False. }
 function RunShortcut(const AShortcut: string): Boolean;
 { A menu caption without its access key: 'Open...' for '&Open...', '열기...' for '열기(&O)...' }
@@ -355,7 +355,7 @@ begin
     Result := procedure(ACall: TCommandCall) begin ANotYet(PlainCaption(SRes(ATitle))); end;
 end;
 
-function ClickOf(const AId: string): TSCMenuClickEvent;
+function ClickOf(const AId: string): TMenuClickEvent;
 begin
   Result := procedure(ASender: TObject) begin ExecuteCommand(AId); end;
 end;
@@ -376,7 +376,7 @@ begin
   end;
 end;
 
-procedure BuildIdeMenu(AMenu: TSCMenuBar);
+procedure BuildIdeMenu(AMenu: TMenuBar);
 begin
   AMenu.Items.Clear;
   { the open menu at each level }
@@ -402,7 +402,7 @@ begin
   end;
 end;
 
-procedure BuildIdeToolBar(ABar: TSCToolBar);
+procedure BuildIdeToolBar(ABar: TToolBar);
 begin
   ABar.Items.Clear;
   var LastBar := '';

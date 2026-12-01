@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   TSCDualListBox — 좌/우 두 목록 사이에서 항목을 옮기는 선택 컨트롤.
+///   TDualListBox — 좌/우 두 목록 사이에서 항목을 옮기는 선택 컨트롤.
 ///   "쓸 수 있는 것"과 "고른 것"을 나란히 두고 가운데 버튼으로 옮기는 고전적인 배치입니다.
 /// </summary>
 unit SCDualListBox;
@@ -29,7 +29,7 @@ type
   /// </summary>
   /// <param name="ASender">이벤트를 발생시킨 컨트롤.</param>
   /// <param name="AToSelected">True 면 선택 목록으로, False 면 사용 가능 목록으로 옮겨졌습니다.</param>
-  TSCDualMoveEvent = procedure(ASender: TObject; AToSelected: Boolean) of object;
+  TDualMoveEvent = procedure(ASender: TObject; AToSelected: Boolean) of object;
 
   /// <summary>
   ///   좌우 두 목록과 가운데 이동 버튼으로 구성된 선택 컨트롤.
@@ -43,15 +43,15 @@ type
   ///   따라서 "지금 무엇이 선택돼 있는가"의 답은 <see cref="Selected"/> 하나뿐입니다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCDualListBox = class(TSCCustomControl, ISCAccessible)
+  TDualListBox = class(TSCCustomControl, ISCAccessible)
   private
-    FAvailable: TSCListBox;
+    FAvailable: TListBox;
     FAvailableCaption: string;
     FBtnAdd: TSCButton;
     FBtnAddAll: TSCButton;
     FBtnRemove: TSCButton;
     FBtnRemoveAll: TSCButton;
-    FSelected: TSCListBox;
+    FSelected: TListBox;
     FSelectedCaption: string;
     FShowCaptions: Boolean;
     FShowCheckBoxes: Boolean;
@@ -67,7 +67,7 @@ type
     /// <summary>목록 상자 → 문자열 목록으로 옮겨 적는 중 — 그동안의 OnChange 는 되돌려 쓰지 않는다.</summary>
     FSyncingItems: Boolean;
 
-    FOnMove: TSCDualMoveEvent;
+    FOnMove: TDualMoveEvent;
     function  GetAvailableItems: TStrings;
     function  GetSelectedItems: TStrings;
     function  IsAvailableItemsStored: Boolean;
@@ -75,14 +75,14 @@ type
     procedure SetAvailableItems(AValue: TStrings);
     procedure SetSelectedItems(AValue: TStrings);
     /// <summary>목록 상자의 글자를 문자열 목록으로 옮겨 적는다.</summary>
-    procedure SnapshotItems(AList: TSCListBox; ATarget: TStringList);
+    procedure SnapshotItems(AList: TListBox; ATarget: TStringList);
     procedure SetAvailableCaption(const AValue: string);
     procedure SetSelectedCaption(const AValue: string);
 
     procedure AddAllClick(ASender: TObject);
     procedure AddClick(ASender: TObject);
     function  CaptionHeight: Integer;
-    procedure DoMove(AFrom, ATo: TSCListBox; AIndex: Integer; AToSelected: Boolean);
+    procedure DoMove(AFrom, ATo: TListBox; AIndex: Integer; AToSelected: Boolean);
     procedure LayoutChildren;
     /// <summary>어느 쪽 목록에서든 체크가 바뀌면 버튼 활성 상태를 다시 잡는다.</summary>
     procedure ListCheckClick(ASender: TObject; AIndex: Integer);
@@ -95,12 +95,12 @@ type
     procedure SetShowCaptions(AValue: Boolean);
     procedure SetShowCheckBoxes(AValue: Boolean);
     /// <summary>체크된 항목을 <b>전부</b> 옮긴다. 체크가 없으면 False(호출부가 선택 하나로 폴백).</summary>
-    function  MoveChecked(AFrom, ATo: TSCListBox; AToSelected: Boolean): Boolean;
+    function  MoveChecked(AFrom, ATo: TListBox; AToSelected: Boolean): Boolean;
     procedure UpdateButtons;
   protected
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     procedure DoAfterCreateWnd; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
 
     // ISCAccessible — 두 목록은 각자 컨트롤이므로 여기서는 그룹(Pane) 역할만 노출한다.
@@ -137,12 +137,12 @@ type
     /// </summary>
     /// <param name="ACaption">표시할 문구.</param>
     /// <returns>추가된 항목. 사용자 데이터를 붙이려면 <c>Data</c>/<c>Tag</c> 를 쓰십시오.</returns>
-    function  AddAvailable(const ACaption: string): TSCListItem;
+    function  AddAvailable(const ACaption: string): TListItem;
 
     /// <summary>
     ///   이미 고른 항목을 오른쪽 목록에 추가합니다(초기 선택 상태 구성용).
     /// </summary>
-    function  AddSelected(const ACaption: string): TSCListItem;
+    function  AddSelected(const ACaption: string): TListItem;
 
     /// <summary>양쪽 목록을 모두 비웁니다.</summary>
     procedure Clear;
@@ -166,10 +166,10 @@ type
     ///   주의: 목록의 <c>OnSelect</c>·<c>OnDblClickItem</c>·<c>OnCheckClick</c> 은 이 컨트롤이 쓴다 —
     ///   덮으면 더블클릭 옮기기와 단추 활성 판정이 멈춘다(<see cref="Selected"/> 도 같다).
     /// </remarks>
-    property Available: TSCListBox read FAvailable;
+    property Available: TListBox read FAvailable;
 
     /// <summary>오른쪽 — 고른 항목 목록(직접 조작 가능).</summary>
-    property Selected: TSCListBox read FSelected;
+    property Selected: TListBox read FSelected;
   published
     /// <summary>
     ///   왼쪽(고를 수 있는) 목록의 글자 — 한 줄에 한 항목. 디자이너에서 짜면 폼과 함께 저장된다.
@@ -193,7 +193,7 @@ type
     property ShowCaptions: Boolean read FShowCaptions write SetShowCaptions default True;
 
     /// <summary>항목이 옮겨질 때마다 발생합니다.</summary>
-    property OnMove: TSCDualMoveEvent read FOnMove write FOnMove;
+    property OnMove: TDualMoveEvent read FOnMove write FOnMove;
 
     property Align;
     property Anchors;
@@ -227,9 +227,9 @@ const
   DUAL_GAP         = 8;
   DUAL_CAPTION_H   = 20;
 
-{$REGION 'TSCDualListBox'}
+{$REGION 'TDualListBox'}
 
-procedure TSCDualListBox.SetAvailableCaption(const AValue: string);
+procedure TDualListBox.SetAvailableCaption(const AValue: string);
 begin
   if FAvailableCaption <> AValue then
   begin
@@ -238,7 +238,7 @@ begin
   end;
 end;
 
-procedure TSCDualListBox.SetSelectedCaption(const AValue: string);
+procedure TDualListBox.SetSelectedCaption(const AValue: string);
 begin
   if FSelectedCaption <> AValue then
   begin
@@ -247,7 +247,7 @@ begin
   end;
 end;
 
-constructor TSCDualListBox.Create(AOwner: TComponent);
+constructor TDualListBox.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -256,10 +256,10 @@ begin
   Height := 220;
 
   { 주의: VCL 컨트롤은 Create 직후 Parent 를 먼저 지정한다 — 핸들이 필요한 호출이 그 뒤에 온다. }
-  FAvailable := TSCListBox.Create(Self);
+  FAvailable := TListBox.Create(Self);
   FAvailable.Parent := Self;
 
-  FSelected := TSCListBox.Create(Self);
+  FSelected := TListBox.Create(Self);
   FSelected.Parent := Self;
 
   { 더블클릭으로도 옮긴다 — 버튼까지 마우스를 옮기지 않아도 되는 흔한 관례다. }
@@ -313,7 +313,7 @@ begin
   UpdateButtons;
 end;
 
-destructor TSCDualListBox.Destroy;
+destructor TDualListBox.Destroy;
 begin
   FreeAndNil(FAvailableItems);
   FreeAndNil(FSelectedItems);
@@ -321,7 +321,7 @@ begin
   inherited;
 end;
 
-procedure TSCDualListBox.SnapshotItems(AList: TSCListBox; ATarget: TStringList);
+procedure TDualListBox.SnapshotItems(AList: TListBox; ATarget: TStringList);
 begin
   FSyncingItems := True;
   try
@@ -340,39 +340,39 @@ begin
   end;
 end;
 
-function TSCDualListBox.GetAvailableItems: TStrings;
+function TDualListBox.GetAvailableItems: TStrings;
 begin
   SnapshotItems(FAvailable, FAvailableItems);
   Result := FAvailableItems;
 end;
 
-function TSCDualListBox.GetSelectedItems: TStrings;
+function TDualListBox.GetSelectedItems: TStrings;
 begin
   SnapshotItems(FSelected, FSelectedItems);
   Result := FSelectedItems;
 end;
 
-function TSCDualListBox.IsAvailableItemsStored: Boolean;
+function TDualListBox.IsAvailableItemsStored: Boolean;
 begin
   Result := FAvailable.Items.Count > 0;
 end;
 
-function TSCDualListBox.IsSelectedItemsStored: Boolean;
+function TDualListBox.IsSelectedItemsStored: Boolean;
 begin
   Result := FSelected.Items.Count > 0;
 end;
 
-procedure TSCDualListBox.SetAvailableItems(AValue: TStrings);
+procedure TDualListBox.SetAvailableItems(AValue: TStrings);
 begin
   FAvailableItems.Assign(AValue);
 end;
 
-procedure TSCDualListBox.SetSelectedItems(AValue: TStrings);
+procedure TDualListBox.SetSelectedItems(AValue: TStrings);
 begin
   FSelectedItems.Assign(AValue);
 end;
 
-procedure TSCDualListBox.ItemsTextChanged(ASender: TObject);
+procedure TDualListBox.ItemsTextChanged(ASender: TObject);
 begin
   if FSyncingItems then
   begin
@@ -398,7 +398,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCDualListBox.DoAfterCreateWnd;
+procedure TDualListBox.DoAfterCreateWnd;
 begin
   inherited;
 
@@ -406,7 +406,7 @@ begin
   LayoutChildren;
 end;
 
-function TSCDualListBox.CaptionHeight: Integer;
+function TDualListBox.CaptionHeight: Integer;
 begin
   if FShowCaptions then
   begin
@@ -418,7 +418,7 @@ begin
   end;
 end;
 
-procedure TSCDualListBox.LayoutChildren;
+procedure TDualListBox.LayoutChildren;
 begin
   if not Assigned(FAvailable) then
   begin
@@ -474,19 +474,19 @@ begin
   FBtnRemoveAll.SetBounds(LBtnX, LBtnY + (LBtnH + LBtnGap) * 3, LBtnW, LBtnH);
 end;
 
-procedure TSCDualListBox.Resize;
+procedure TDualListBox.Resize;
 begin
   inherited;
   LayoutChildren;
 end;
 
-procedure TSCDualListBox.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TDualListBox.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
   LayoutChildren;
 end;
 
-function TSCDualListBox.MoveChecked(AFrom, ATo: TSCListBox; AToSelected: Boolean): Boolean;
+function TDualListBox.MoveChecked(AFrom, ATo: TListBox; AToSelected: Boolean): Boolean;
 begin
   Result := False;
 
@@ -507,7 +507,7 @@ begin
   end;
 end;
 
-procedure TSCDualListBox.SetShowCheckBoxes(AValue: Boolean);
+procedure TDualListBox.SetShowCheckBoxes(AValue: Boolean);
 begin
   if FShowCheckBoxes = AValue then
   begin
@@ -519,7 +519,7 @@ begin
   FSelected.ShowCheckBoxes := AValue;
 end;
 
-procedure TSCDualListBox.SetShowCaptions(AValue: Boolean);
+procedure TDualListBox.SetShowCaptions(AValue: Boolean);
 begin
   if FShowCaptions = AValue then
   begin
@@ -532,7 +532,7 @@ begin
 end;
 
 { 버튼 활성 상태를 목록 내용에 맞춘다 — 빈 목록에서 누를 수 있는 버튼은 거짓말이다. }
-procedure TSCDualListBox.ListDblClickItem(ASender: TObject; AIndex: Integer);
+procedure TDualListBox.ListDblClickItem(ASender: TObject; AIndex: Integer);
 begin
   if ASender = FAvailable then
   begin
@@ -544,17 +544,17 @@ begin
   end;
 end;
 
-procedure TSCDualListBox.ListSelect(ASender: TObject; AIndex: Integer);
+procedure TDualListBox.ListSelect(ASender: TObject; AIndex: Integer);
 begin
   UpdateButtons;
 end;
 
-procedure TSCDualListBox.ListCheckClick(ASender: TObject; AIndex: Integer);
+procedure TDualListBox.ListCheckClick(ASender: TObject; AIndex: Integer);
 begin
   UpdateButtons;
 end;
 
-procedure TSCDualListBox.UpdateButtons;
+procedure TDualListBox.UpdateButtons;
 begin
   if not Assigned(FBtnAdd) then
   begin
@@ -576,7 +576,7 @@ begin
 end;
 
 { 항목 하나를 한쪽에서 떼어 다른 쪽에 붙인다. }
-procedure TSCDualListBox.DoMove(AFrom, ATo: TSCListBox; AIndex: Integer; AToSelected: Boolean);
+procedure TDualListBox.DoMove(AFrom, ATo: TListBox; AIndex: Integer; AToSelected: Boolean);
 begin
   if (AIndex < 0) or (AIndex >= AFrom.Items.Count) then
   begin
@@ -619,7 +619,7 @@ begin
   end;
 end;
 
-procedure TSCDualListBox.AddClick(ASender: TObject);
+procedure TDualListBox.AddClick(ASender: TObject);
 begin
   { '>' 는 체크한 것들을 옮긴다. 주의: 체크가 하나도 없으면 선택 항목 하나로 물러선다 —
     ShowCheckBoxes 는 기본이 꺼짐이라, 이 폴백이 없으면 체크 상자를 안 쓰는 목록에서
@@ -632,7 +632,7 @@ begin
   DoMove(FAvailable, FSelected, FAvailable.SelectedIndex, True);
 end;
 
-procedure TSCDualListBox.RemoveClick(ASender: TObject);
+procedure TDualListBox.RemoveClick(ASender: TObject);
 begin
   if MoveChecked(FSelected, FAvailable, False) then
   begin
@@ -642,7 +642,7 @@ begin
   DoMove(FSelected, FAvailable, FSelected.SelectedIndex, False);
 end;
 
-procedure TSCDualListBox.AddAllClick(ASender: TObject);
+procedure TDualListBox.AddAllClick(ASender: TObject);
 begin
   { 뒤에서부터 옮긴다 — 앞에서부터 빼면 인덱스가 밀려 건너뛴다.
     주의: 「남은 것이 없을 때까지」로 돌면 안 된다. 잠긴 항목은 옮겨지지 않아 개수가 줄지 않으므로 끝나지 않는다. }
@@ -652,7 +652,7 @@ begin
   end;
 end;
 
-procedure TSCDualListBox.RemoveAllClick(ASender: TObject);
+procedure TDualListBox.RemoveAllClick(ASender: TObject);
 begin
   for var I := FSelected.Items.Count - 1 downto 0 do
   begin
@@ -660,19 +660,19 @@ begin
   end;
 end;
 
-function TSCDualListBox.AddAvailable(const ACaption: string): TSCListItem;
+function TDualListBox.AddAvailable(const ACaption: string): TListItem;
 begin
   Result := FAvailable.Add(ACaption);
   UpdateButtons;
 end;
 
-function TSCDualListBox.AddSelected(const ACaption: string): TSCListItem;
+function TDualListBox.AddSelected(const ACaption: string): TListItem;
 begin
   Result := FSelected.Add(ACaption);
   UpdateButtons;
 end;
 
-procedure TSCDualListBox.Clear;
+procedure TDualListBox.Clear;
 begin
   FAvailable.Items.Clear;
   FSelected.Items.Clear;
@@ -682,7 +682,7 @@ begin
   Invalidate;
 end;
 
-function TSCDualListBox.SelectedCaptions: TArray<string>;
+function TDualListBox.SelectedCaptions: TArray<string>;
 begin
   SetLength(Result, FSelected.Items.Count);
   for var I := 0 to FSelected.Items.Count - 1 do
@@ -691,7 +691,7 @@ begin
   end;
 end;
 
-procedure TSCDualListBox.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TDualListBox.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 시트가 값을 주면 그것을, 없으면 기존 테마 토큰 그대로(무회귀). }
   var LBg: TColor;
@@ -729,12 +729,12 @@ begin
     Format('%s (%d)', [LRight, FSelected.Items.Count]), taLeftJustify, Theme('text.secondary'));
 end;
 
-function TSCDualListBox.UIARole: TSCUIARole;
+function TDualListBox.UIARole: TSCUIARole;
 begin
   Result := urPane;
 end;
 
-function TSCDualListBox.UIAName: string;
+function TDualListBox.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -743,99 +743,99 @@ begin
   end;
 end;
 
-function TSCDualListBox.UIAValue: string;
+function TDualListBox.UIAValue: string;
 begin
   Result := Format('%d / %d', [FSelected.Items.Count,
     FAvailable.Items.Count + FSelected.Items.Count]);
 end;
 
-function TSCDualListBox.UIAPatterns: TSCUIAPatterns;
+function TDualListBox.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upValue];
 end;
 
-function TSCDualListBox.UIAEnabled: Boolean;
+function TDualListBox.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCDualListBox.UIAInvoke;
+procedure TDualListBox.UIAInvoke;
 begin
   // 컨테이너 — Invoke 패턴 미지원(무동작).
 end;
 
-function TSCDualListBox.UIAToggleState: TSCUIAToggle;
+function TDualListBox.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCDualListBox.UIAToggle;
+procedure TDualListBox.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCDualListBox.UIAReadOnly: Boolean;
+function TDualListBox.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCDualListBox.UIASetValue(const AValue: string);
+procedure TDualListBox.UIASetValue(const AValue: string);
 begin
   // 읽기 전용 — 무동작.
 end;
 
-function TSCDualListBox.UIAElements: TSCUIAElements;
+function TDualListBox.UIAElements: TSCUIAElements;
 begin
   // 두 목록·버튼은 각자 윈도우 컨트롤이라 자체 프래그먼트로 노출된다.
   Result := nil;
 end;
 
-procedure TSCDualListBox.UIAElementInvoke(const AId: Integer);
+procedure TDualListBox.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCDualListBox.UIAElementSelect(const AId: Integer);
+procedure TDualListBox.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCDualListBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TDualListBox.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCDualListBox.UIASelected: Boolean;
+function TDualListBox.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCDualListBox.UIASelectSelf;
+procedure TDualListBox.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCDualListBox.UIAElementToggle(const AId: Integer);
+procedure TDualListBox.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCDualListBox.UIARange: TSCUIARange;
+function TDualListBox.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCDualListBox.UIARangeSetValue(const AValue: Double);
+procedure TDualListBox.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCDualListBox.UIAExpanded: Boolean;
+function TDualListBox.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCDualListBox.UIAExpandSelf(const AExpand: Boolean);
+procedure TDualListBox.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

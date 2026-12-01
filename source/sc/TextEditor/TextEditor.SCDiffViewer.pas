@@ -126,12 +126,12 @@ type
 
   /// <summary>두 편집기 사이의 연결 표시 칸. 좌우의 같은 변경 구간을 띠로 잇습니다.</summary>
   /// <remarks>배경을 칠한 뒤 <c>OnPaint</c> 를 부릅니다. 띠는 비교 화면이 그립니다.</remarks>
-  TSCDiffConnector = class(TSCPaintBox)
+  TSCDiffConnector = class(TPaintBox)
   private
     FOnLeave: TNotifyEvent;
     procedure CMMouseLeave(var AMessage: TMessage); message CM_MOUSELEAVE;
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     /// <summary>마우스가 칸을 벗어날 때 불립니다(<c>OnMouseLeave</c> 가 재노출돼 있지 않아 따로 둔다).</summary>
     property OnLeave: TNotifyEvent read FOnLeave write FOnLeave;
@@ -196,19 +196,19 @@ type
     FAlignedWidth: Integer;
     // 빗금 칸을 붙일 헌크 — 빈 줄 무시로 FHunks 에서 빠진 헌크도 든다(좌우 줄 맞춤은 무시와 상관없이 지킨다).
     FAlignHunks: TSCDiffHunks;
-    FAppSeparator: TSCToolSeparator;
-    FApplyAll: TSCBarDropdownItem;
-    FApplyAllLeft: TSCToolSubItem;
-    FApplyAllRight: TSCToolSubItem;
-    FApplySeparator: TSCToolSeparator;
+    FAppSeparator: TToolSeparator;
+    FApplyAll: TBarDropdownItem;
+    FApplyAllLeft: TToolSubItem;
+    FApplyAllRight: TToolSubItem;
+    FApplySeparator: TToolSeparator;
     FApplyTargets: TSCDiffSides;
     // 쪽마다 빈 칸(dpkBlank)이 붙은 줄과 그 행 수(X = 줄, Y = 행, 줄 순) — 줄 바꿈일 때만 찬다. TextTopY 가 쓴다.
     FBlankRows: array[TSCDiffSide] of TArray<TPoint>;
-    FBtnApplyLeft: TSCToolButton;
-    FBtnApplyRight: TSCToolButton;
-    FBtnHideUnchanged: TSCToolToggleButton;
-    FBtnNext: TSCToolButton;
-    FBtnPrev: TSCToolButton;
+    FBtnApplyLeft: TToolButton;
+    FBtnApplyRight: TToolButton;
+    FBtnHideUnchanged: TToolToggleButton;
+    FBtnNext: TToolButton;
+    FBtnPrev: TToolButton;
     FCaretEditor: TTextEditor;
     FConnector: TSCDiffConnector;
     FContextLines: Integer;
@@ -220,15 +220,15 @@ type
     FHunkMenu: TSCPopupMenu;
     FHotMove: Integer;
     FHunks: TSCDiffHunks;
-    FIgnore: TSCBarDropdownItem;
+    FIgnore: TBarDropdownItem;
     FIgnoreBlankLines: Boolean;
-    FIgnoreBlankLinesItem: TSCToolSubItem;
+    FIgnoreBlankLinesItem: TToolSubItem;
     FIgnoreCase: Boolean;
-    FIgnoreCaseItem: TSCToolSubItem;
+    FIgnoreCaseItem: TToolSubItem;
     FIgnoreTrailingWhitespace: Boolean;
-    FIgnoreTrailingWhitespaceItem: TSCToolSubItem;
+    FIgnoreTrailingWhitespaceItem: TToolSubItem;
     FIgnoreWhitespace: Boolean;
-    FIgnoreWhitespaceItem: TSCToolSubItem;
+    FIgnoreWhitespaceItem: TToolSubItem;
     FLeft: TTextEditor;
     FLeftKind: TArray<TSCDiffRowKind>;
     // 줄마다 그 줄이 든 옮겨진 덩어리(FMoves 인덱스, 없으면 -1).
@@ -242,7 +242,7 @@ type
     FNavLeftPos: TTextEditorTextPosition;
     FNavRightPos: TTextEditorTextPosition;
     FOriginalReadOnly: Boolean;
-    FOverview: TSCPaintBox;
+    FOverview: TPaintBox;
     FOverviewGrab: Integer;
     FPendingSides: TSCDiffSides;
     FPrevLeftCaretChanged: TTextEditorCaretChangedEvent;
@@ -274,15 +274,15 @@ type
     FShowApplyAll: Boolean;
     FShowHeader: Boolean;
     FSplitMoved: Boolean;
-    FSplitter: TSCSplitter;
-    FSummary: TSCToolText;
+    FSplitter: TSplitter;
+    FSummary: TToolText;
     FSyncing: Boolean;
     FTexts: array[TSCDiffSide] of TSideText;
     // SetTexts 마다 하나씩 는다 — 호스트 적용 핸들러가 글을 새로 실었는지 알아보는 표식.
     FTextsGen: Integer;
     FTitleLeft: TSCLabel;
     FTitleRight: TSCLabel;
-    FToolBar: TSCToolBar;
+    FToolBar: TToolBar;
     FUnchangedMenu: TSCPopupMenu;
     FWordWrap: Boolean;
     // 마지막으로 편집기에 붙인 줄 맞춤 칸 — 행 수 변화 알림에서 같은 칸이면 다시 걸지 않는다(되먹임 차단).
@@ -320,7 +320,7 @@ type
     procedure DoConnectorLeave(ASender: TObject);
     procedure DoConnectorMouseDown(ASender: TObject; AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
     procedure DoConnectorMouseMove(ASender: TObject; AShift: TShiftState; AX, AY: Integer);
-    procedure DoConnectorPaint(ASender: TObject; AD2D: TSCD2DCanvas);
+    procedure DoConnectorPaint(ASender: TObject; AD2D: TD2DCanvas);
     procedure DoEditorCaretChanged(const ASender: TObject; const AX, AY: Integer; const AOffset: Integer);
     procedure DoEditorChange(ASender: TObject);
     procedure DoEditorChangeScale(const ASender: TObject; const AMultiplier, ADivider: Integer;
@@ -336,7 +336,7 @@ type
       var AForeground: TColor; var ABackground: TColor);
     procedure DoOverviewMouseDown(ASender: TObject; AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
     procedure DoOverviewMouseMove(ASender: TObject; AShift: TShiftState; AX, AY: Integer);
-    procedure DoOverviewPaint(ASender: TObject; AD2D: TSCD2DCanvas);
+    procedure DoOverviewPaint(ASender: TObject; AD2D: TD2DCanvas);
     procedure DoRediffTimer(ASender: TObject);
     procedure DoSplitterMoved(ASender: TObject);
     procedure DoTokenAttribute(const ASender: TObject; const AText: string; const ALine: Integer; const AChar: Integer;
@@ -386,9 +386,9 @@ type
     function  NavigatedHunk: Integer;
     procedure NotifySetupEditors;
     function  OverviewViewport: TRect;
-    procedure PaintBand(ACanvas: TSCD2DCanvas; const AHunk: TSCDiffHunk; const ACurrent, AHot: Boolean);
-    procedure PaintHatch(ACanvas: TSCD2DCanvas; const ARect: TRect);
-    procedure PaintMoves(ACanvas: TSCD2DCanvas);
+    procedure PaintBand(ACanvas: TD2DCanvas; const AHunk: TSCDiffHunk; const ACurrent, AHot: Boolean);
+    procedure PaintHatch(ACanvas: TD2DCanvas; const ARect: TRect);
+    procedure PaintMoves(ACanvas: TD2DCanvas);
     procedure Rediff;
     procedure Refold(const AAnchor: TTextEditor);
     function  ReferenceLine(out AEditor: TTextEditor; out ALine: Integer): Boolean;
@@ -689,7 +689,7 @@ type
     /// <summary>머리 줄의 툴바 — 앱이 제 단추를 이어 붙이는 자리입니다.</summary>
     /// <remarks>앱 단추는 <c>AddButton</c> 으로 <b>기본 단추 뒤에</b> 붙입니다(구분선 하나가 이미 있습니다).
     ///   오른쪽 끝 정렬은 쓰지 않습니다.</remarks>
-    property HeaderToolBar: TSCToolBar read FToolBar;
+    property HeaderToolBar: TToolBar read FToolBar;
     /// <summary>원본을 싣는 왼쪽 편집기. 편집 가능 여부는 <c>OriginalReadOnly</c> 로 정합니다(기본 읽기 전용).</summary>
     /// <remarks>주의: <c>OnSetupEditor</c> 밖에서 <c>OnKeyDown</c>·<c>OnCaretChanged</c>·<c>OnMouseUp</c>·<c>OnFoldChanged</c>·
     ///   <c>OnChangeScale</c>·<c>OnChange</c>·<c>OnContextPopup</c>·<c>OnWrapChanged</c> 를 덮으면 F7 이동·현재 변경 추적·접힌 줄 펴기와 좌우 접기·
@@ -1536,9 +1536,9 @@ begin
   end;
 end;
 
-procedure TSCDiffConnector.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSCDiffConnector.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
-  // 주의: inherited 를 부르지 않는다 — TSCPaintBox 는 테마 bg 로 Clear 한 뒤 OnPaint 를 부르므로, 뒤에 칠하면 OnPaint
+  // 주의: inherited 를 부르지 않는다 — TPaintBox 는 테마 bg 로 Clear 한 뒤 OnPaint 를 부르므로, 뒤에 칠하면 OnPaint
   //   그림을 덮고 앞에 칠하면 Clear 가 지운다. 배경을 먼저 칠하고 OnPaint 를 직접 부른다.
   ACanvas.FillRect(ClientRect, Theme('bg.secondary'));
 
@@ -1579,7 +1579,7 @@ begin
   BuildHeader;
 
   // alLeft 끼리는 Left 좌표 순으로 놓이므로 만든 뒤 Left 를 차례로 준다.
-  FOverview := AddControl<TSCPaintBox>('pbOverview', '', alRight);
+  FOverview := AddControl<TPaintBox>('pbOverview', '', alRight);
   FOverview.OnPaint := DoOverviewPaint;
   FOverview.OnMouseDown := DoOverviewMouseDown;
   FOverview.OnMouseMove := DoOverviewMouseMove;
@@ -1588,7 +1588,7 @@ begin
   FLeft.Align := alLeft;
   FLeft.Left := 0;
 
-  FSplitter := AddControl<TSCSplitter>('splDiff', '', alLeft);
+  FSplitter := AddControl<TSplitter>('splDiff', '', alLeft);
   FSplitter.LinkedControl := FLeft;
   FSplitter.OnMoved := DoSplitterMoved;
   FSplitter.Left := FLeft.Left + FLeft.Width + 1;
@@ -1950,7 +1950,7 @@ begin
   FTitleRight.Ellipsis := lePath;
 
   // 명령이 위, 각 편집기의 제목이 그 아래 — 제목이 바로 밑의 편집기에 붙어 있어야 어느 쪽 제목인지 읽힌다.
-  FToolBar := FHeader.AddControl<TSCToolBar>('tbDiff', '', alTop);
+  FToolBar := FHeader.AddControl<TToolBar>('tbDiff', '', alTop);
 
   FBtnPrev := FToolBar.AddButton('arrow-up', PrevChange);
   FBtnPrev.Name := 'btnDiffPrev';
@@ -2595,7 +2595,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.DoConnectorPaint(ASender: TObject; AD2D: TSCD2DCanvas);
+procedure TSCDiffViewer.DoConnectorPaint(ASender: TObject; AD2D: TD2DCanvas);
 begin
   for var I := 0 to High(FHunks) do
   begin
@@ -3099,7 +3099,7 @@ begin
   end;
 end;
 
-procedure TSCDiffViewer.DoOverviewPaint(ASender: TObject; AD2D: TSCD2DCanvas);
+procedure TSCDiffViewer.DoOverviewPaint(ASender: TObject; AD2D: TD2DCanvas);
 begin
   AD2D.FillRect(FOverview.ClientRect, Theme('bg.secondary'));
 
@@ -4278,7 +4278,7 @@ begin
   Result := TRect.Create(0, LTop, FOverview.ClientWidth, LBottom);
 end;
 
-procedure TSCDiffViewer.PaintBand(ACanvas: TSCD2DCanvas; const AHunk: TSCDiffHunk; const ACurrent, AHot: Boolean);
+procedure TSCDiffViewer.PaintBand(ACanvas: TD2DCanvas; const AHunk: TSCDiffHunk; const ACurrent, AHot: Boolean);
 begin
   var LLeftTop: Integer;
   var LLeftBottom: Integer;
@@ -4328,7 +4328,7 @@ begin
   ACanvas.StrokePath(TSCColor.FromColor(SCColor.SCBlendColor(Theme('bg'), Theme(LKey), TEXT_TINT)), LStroke);
 end;
 
-procedure TSCDiffViewer.PaintHatch(ACanvas: TSCD2DCanvas; const ARect: TRect);
+procedure TSCDiffViewer.PaintHatch(ACanvas: TD2DCanvas; const ARect: TRect);
 begin
   ACanvas.FillRect(ARect, Theme('bg.secondary'));
   var LStep := Max(Sc(HATCH_STEP), 2);
@@ -4351,7 +4351,7 @@ end;
 
 // 옮겨진 덩어리 — 평소에는 연결 칸 양 가장자리의 가는 막대만, 캐럿이 든(또는 마우스가 올라간) 짝만 두 자리를
 //   점선 테두리로 잇는다. 모든 짝을 이으면 먼 자리끼리의 선이 헌크 띠를 가로질러 화면이 어지럽다.
-procedure TSCDiffViewer.PaintMoves(ACanvas: TSCD2DCanvas);
+procedure TSCDiffViewer.PaintMoves(ACanvas: TD2DCanvas);
 begin
   if Length(FMoves) = 0 then
   begin

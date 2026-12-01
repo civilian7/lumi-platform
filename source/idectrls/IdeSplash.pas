@@ -1,4 +1,4 @@
-unit IdeSplash;
+﻿unit IdeSplash;
 
 { lumiStudio's splash (Delphi's): the product's name and codename on a dark field, Seoul at the right -
   Namsan with its tower over the city at dusk, for the codename - the version and build under the name,
@@ -20,9 +20,9 @@ type
     FStatus: string;
     procedure SetStatus(const AValue: string);
     { Namsan, its tower and the city, in the 560 x 320 frame scaled by AUnit }
-    procedure PaintSeoul(ACanvas: TSCD2DCanvas; AUnit: Single);
+    procedure PaintSeoul(ACanvas: TD2DCanvas; AUnit: Single);
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
     property Title: string read FTitle write FTitle;
@@ -67,7 +67,7 @@ begin
     UpdateWindow(Handle);
 end;
 
-procedure TIdeSplash.PaintSeoul(ACanvas: TSCD2DCanvas; AUnit: Single);
+procedure TIdeSplash.PaintSeoul(ACanvas: TD2DCanvas; AUnit: Single);
 
   function At(AX, AY: Single): TPoint;
   begin
@@ -113,7 +113,7 @@ begin
   end;
 end;
 
-procedure TIdeSplash.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TIdeSplash.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var Unit_ := CurrentPPI / 96;
   var Margin := Round(40 * Unit_);

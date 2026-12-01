@@ -1,10 +1,10 @@
 ﻿/// <summary>
 ///   버튼이 포함된 에디트 컨트롤 모음.
-///   TSCButtonEdit: 여러 개의 SVG 아이콘 버튼을 에디트 내부에 직접 렌더링.
-///   TSCDropdownEdit: 드롭다운 버튼 + 팝업 컨트롤.
-///   TSCFileEdit: 파일 선택 다이얼로그 연동.
-///   TSCDirectoryEdit: 폴더 선택 다이얼로그 연동.
-///   TSCPasswordEdit: 눈 모양 버튼으로 마스킹 토글.
+///   TButtonEdit: 여러 개의 SVG 아이콘 버튼을 에디트 내부에 직접 렌더링.
+///   TDropdownEdit: 드롭다운 버튼 + 팝업 컨트롤.
+///   TFileEdit: 파일 선택 다이얼로그 연동.
+///   TDirectoryEdit: 폴더 선택 다이얼로그 연동.
+///   TPasswordEdit: 눈 모양 버튼으로 마스킹 토글.
 /// </summary>
 unit SCButtonEdit;
 
@@ -49,16 +49,16 @@ const
   CM_SCUIA_EXPAND = WM_APP + 221;
 
 type
-  TSCButtonEdit = class;
+  TButtonEdit = class;
   /// <summary>내장 버튼을 에디트의 어느 쪽에 붙일지.</summary>
-  TSCButtonPosition = (
+  TButtonPosition = (
     /// <summary>오른쪽 끝(기본).</summary>
     bpRight,
     /// <summary>왼쪽 끝.</summary>
     bpLeft
   );
 
-  PSCAliveNode = ^TSCAliveNode;
+  PSCAliveNode = ^TAliveNode;
   /// <summary>
   ///   ShowDropdown/파생 클래스의 블로킹 모달 프레임 생존 감시 노드.
   ///   재진입(AutoFilter type-ahead)으로 여러 모달 프레임이 스택에 중첩될 수 있으므로,
@@ -66,7 +66,7 @@ type
   ///   본체 파괴 시 소멸자가 체인 전체를 순회하며 모든 노드의 Alive 를 False 로 만들어,
   ///   각 프레임의 finally 가 이미 해제된 Self 필드에 접근하지 않도록 한다.
   /// </summary>
-  TSCAliveNode = record
+  TAliveNode = record
     Alive: Boolean;
     Prev: PSCAliveNode;
   end;
@@ -74,16 +74,16 @@ type
   /// <summary>
   ///   TSCButtonEdit의 개별 버튼. SVG 아이콘으로 표시됩니다.
   /// </summary>
-  TSCButtonEditItem = class(TCollectionItem)
+  TButtonEditItem = class(TCollectionItem)
   private
-    FActionLink: TSCItemActionLink;
+    FActionLink: TItemActionLink;
     FAccessibleName: string;
     FAutomationId: string;
     FBuiltIn: Boolean;
     FEnabled: Boolean;
     FHint: string;
     FIconName: string;
-    FPosition: TSCButtonPosition;
+    FPosition: TButtonPosition;
     FVisible: Boolean;
     FWidth: Integer;
 
@@ -91,7 +91,7 @@ type
 
     procedure SetEnabled(AValue: Boolean);
     procedure SetIconName(const AValue: string);
-    procedure SetPosition(AValue: TSCButtonPosition);
+    procedure SetPosition(AValue: TButtonPosition);
     procedure SetVisible(AValue: Boolean);
     procedure SetWidth(AValue: Integer);
     function  GetAction: TBasicAction;
@@ -113,7 +113,7 @@ type
     /// <summary>
     ///   소유자 TSCButtonEdit를 반환합니다.
     /// </summary>
-    function GetButtonEdit: TSCButtonEdit;
+    function GetButtonEdit: TButtonEdit;
 
     /// <summary>
     ///   생성자가 만든 버튼(드롭다운·찾아보기·눈 …)이면 True — <c>.dfm</c> 에 쓰지 않는다.
@@ -152,7 +152,7 @@ type
     /// <summary>버튼 아이콘의 SVG 레지스트리 이름(예: <c>'chevron-down'</c>).</summary>
     property IconName: string read FIconName write SetIconName;
     /// <summary>에디트의 어느 쪽에 붙일지(기본 오른쪽).</summary>
-    property Position: TSCButtonPosition read FPosition write SetPosition default bpRight;
+    property Position: TButtonPosition read FPosition write SetPosition default bpRight;
     /// <summary>False 면 버튼이 그려지지 않고 그만큼 텍스트 영역이 넓어집니다.</summary>
     property Visible: Boolean read FVisible write SetVisible default True;
     /// <summary>버튼 너비(96DPI 논리 px). 0(기본)이면 컨트롤 높이에 비례한 정사각으로
@@ -165,11 +165,11 @@ type
   end;
 
   /// <summary>
-  ///   TSCButtonEditItem 컬렉션.
+  ///   TButtonEditItem 컬렉션.
   /// </summary>
-  TSCButtonEditItems = class(TSCOwnedCollection)
+  TButtonEditItems = class(TSCOwnedCollection)
   private
-    function GetItem(AIndex: Integer): TSCButtonEditItem;
+    function GetItem(AIndex: Integer): TButtonEditItem;
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
@@ -183,31 +183,31 @@ type
     ///   좌/우 배치 (기본 bpRight)
     /// </param>
     /// <returns>추가된 버튼.</returns>
-    function Add(const AIconName: string; APosition: TSCButtonPosition = bpRight): TSCButtonEditItem;
+    function Add(const AIconName: string; APosition: TButtonPosition = bpRight): TButtonEditItem;
 
     /// <summary>인덱스로 버튼에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCButtonEditItem read GetItem; default;
+    property Items[AIndex: Integer]: TButtonEditItem read GetItem; default;
   end;
 
   /// <summary>
   ///   SVG 아이콘 버튼이 포함된 에디트 컨트롤.
-  ///   TSCCustomEdit 를 상속하며 버튼은 GetEditContentRect override 로 영역을 축소하고
+  ///   TCustomEdit 를 상속하며 버튼은 GetEditContentRect override 로 영역을 축소하고
   ///   PaintOverlay 에서 직접 렌더링합니다(베이스 D2D 세션 단일 사용).
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCButtonEdit = class(TSCCustomEdit)
+  TButtonEdit = class(TCustomEdit)
   private
-    FButtons: TSCButtonEditItems;
+    FButtons: TButtonEditItems;
     FHotIndex: Integer;
     FPressedIndex: Integer;
 
     /// <summary><c>.dfm</c> 에서 읽은 사용자 버튼 — <c>ReadState</c> 끝에서 붙인다.</summary>
-    FPendingUser: TSCButtonEditItems;
+    FPendingUser: TButtonEditItems;
 
     function  HitButton(AX, AY: Integer): Integer;
     function  HasUserButtons: Boolean;
     procedure ReadUserButtons(AReader: TReader);
-    procedure SetButtons(AValue: TSCButtonEditItems);
+    procedure SetButtons(AValue: TButtonEditItems);
     /// <summary>사용자 버튼의 값을 한 줄로 — 상속 폼에서 조상과 같은지 견줄 때 쓴다.</summary>
     function  UserButtonsSignature: string;
     procedure WMSize(var AMsg: TWMSize); message WM_SIZE;
@@ -255,10 +255,10 @@ type
     procedure ClickButton(AIndex: Integer);
     /// <summary>버튼의 실제 렌더/레이아웃 너비(device px)를 반환합니다. 항목 Width 가
     ///   0 이면 컨트롤 높이에 비례한 정사각, 0 보다 크면 그 값을 현재 DPI 로 스케일합니다.</summary>
-    function  EffectiveButtonWidth(AItem: TSCButtonEditItem): Integer;
+    function  EffectiveButtonWidth(AItem: TButtonEditItem): Integer;
     /// <summary>버튼 배경을 칠한다.</summary>
     /// <param name="AAlpha">불투명도(0~1). hover 전환 진행률을 넘기면 배경이 서서히 차오르고 빠진다.</param>
-    procedure FillButtonBg(const ARect: TRect; AIsRight: Boolean; AColor: TColor; AD2D: TSCD2DCanvas; AAlpha: Single = 1.0);
+    procedure FillButtonBg(const ARect: TRect; AIsRight: Boolean; AColor: TColor; AD2D: TD2DCanvas; AAlpha: Single = 1.0);
     function  GetEditContentRect: TRect; override;
     function  GetLeftButtonsWidth: Integer;
     function  GetRightButtonsWidth: Integer;
@@ -274,16 +274,16 @@ type
     ///   베이스 Paint 의 EndDraw 직전에 호출됩니다.
     ///   단일 D2D 세션 안에서 모든 버튼을 렌더링합니다.
     /// </summary>
-    procedure PaintOverlay(AD2D: TSCD2DCanvas); override;
+    procedure PaintOverlay(AD2D: TD2DCanvas); override;
     /// <summary>
     ///   개별 버튼을 렌더링합니다. AD2D는 컨트롤의 D2D 캔버스입니다.
     /// </summary>
-    procedure PaintButton(AIndex: Integer; const ARect: TRect; AD2D: TSCD2DCanvas); virtual;
+    procedure PaintButton(AIndex: Integer; const ARect: TRect; AD2D: TD2DCanvas); virtual;
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
     procedure ThemeChanged; override;
   public
     constructor Create(AOwner: TComponent); override;
-    /// <summary>생성자 사슬이 만든 버튼을 내장 버튼(<see cref="TSCButtonEditItem.BuiltIn"/>)으로 표시한다.</summary>
+    /// <summary>생성자 사슬이 만든 버튼을 내장 버튼(<see cref="TButtonEditItem.BuiltIn"/>)으로 표시한다.</summary>
     procedure AfterConstruction; override;
     destructor Destroy; override;
 
@@ -306,7 +306,7 @@ type
     ///   따로 쓴다(<see cref="DefineProperties"/>). published 인 것은 컬렉션 편집기에 보이게 하고, 옛 <c>.dfm</c> 의
     ///   빈 <c>Buttons = &lt;item end&gt;</c> 를 읽기 위해서다(<see cref="ReadState"/>).
     /// </remarks>
-    property Buttons: TSCButtonEditItems read FButtons write SetButtons stored False;
+    property Buttons: TButtonEditItems read FButtons write SetButtons stored False;
   end;
 
   /// <summary>드롭다운을 <b>여는 쪽</b>이 내용에게 건네는 통로.</summary>
@@ -343,7 +343,7 @@ type
   /// <summary>
   ///   드롭다운 버튼이 포함된 에디트.
   /// </summary>
-  TSCDropdownEdit = class(TSCButtonEdit, ISCDropdownHost)
+  TDropdownEdit = class(TButtonEdit, ISCDropdownHost)
   private
     FAliveChain: PSCAliveNode;   // ShowDropdown/파생 생존 감시 프레임 체인(head=최심 프레임). nil=감시 프레임 없음
     FDropdownControl: TWinControl;
@@ -362,7 +362,7 @@ type
     ///   반드시 finally 에서 EndAliveGuard(ANode) 로 짝을 맞춰 해제해야 합니다.
     /// </summary>
     /// <param name="ANode">호출자 스택에 선언한 생존 노드(프레임 수명 동안 유효해야 함)</param>
-    procedure BeginAliveGuard(var ANode: TSCAliveNode);
+    procedure BeginAliveGuard(var ANode: TAliveNode);
     /// <summary>
     ///   생존 감시 프레임을 종료합니다. Self 가 아직 살아 있으면(정상 복귀) 체인에서
     ///   노드를 제거하고 True 를 반환합니다. 프레임 실행 도중 Self 가 파괴됐으면 False —
@@ -370,16 +370,16 @@ type
     /// </summary>
     /// <param name="ANode">BeginAliveGuard 로 시작한 동일 노드</param>
     /// <returns>정상 복귀(Self 생존) 시 True, 파괴 시 False</returns>
-    function  EndAliveGuard(var ANode: TSCAliveNode): Boolean;
+    function  EndAliveGuard(var ANode: TAliveNode): Boolean;
     /// <summary>
     ///   드롭다운 팝업이 현재 열려 포커스가 그쪽으로 이전돼 있는지 여부.
-    ///   FDropdownControl 이 팝업(TSCPopupControl)에 호스팅 중이면 True — CloseDropdown 이
+    ///   FDropdownControl 이 팝업(TPopupControl)에 호스팅 중이면 True — CloseDropdown 이
     ///   쓰던 것과 동일한 판별 기준을 재사용한다(중복 로직 방지).
     /// </summary>
     function  IsDropdownOpen: Boolean;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
     procedure PaintButton(AIndex: Integer; const ARect: TRect;
-      AD2D: TSCD2DCanvas); override;
+      AD2D: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -399,7 +399,7 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: <see cref="DropdownWidth"/> 가 0(자동)일 때만 쓰인다 — 팝업 폭은 에디트 폭과 이 값 중 큰 쪽이다.
-    ///   에디트가 좁아도 항목이 잘리지 않게. 목록을 가진 파생(<c>TSCComboBox</c>)이 잰다.
+    ///   에디트가 좁아도 항목이 잘리지 않게. 목록을 가진 파생(<c>TComboBox</c>)이 잰다.
     /// </remarks>
     function DropdownContentWidth: Integer; virtual;
     /// <summary>ISCDropdownHost — 내용이 고른 값을 받아 확정하고 닫는다.</summary>
@@ -455,7 +455,7 @@ type
   ///   파일 선택 버튼이 포함된 에디트.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCFileEdit = class(TSCButtonEdit)
+  TFileEdit = class(TButtonEdit)
   private
     FDefaultExt: string;
     FDialogTitle: string;
@@ -492,7 +492,7 @@ type
   ///   폴더 선택 버튼이 포함된 에디트.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCDirectoryEdit = class(TSCButtonEdit)
+  TDirectoryEdit = class(TButtonEdit)
   private
     FDialogTitle: string;
     FOnDirectorySelected: TNotifyEvent;
@@ -516,7 +516,7 @@ type
   ///   비밀번호 에디트. 눈 모양 버튼으로 마스킹 토글.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCPasswordEdit = class(TSCButtonEdit)
+  TPasswordEdit = class(TButtonEdit)
   private
     FMasked: Boolean;
     FPlainText: string;
@@ -532,7 +532,7 @@ type
     /// <summary>언제나 False — 화면 버퍼는 가림 글자(●)라 <c>.dfm</c> 에 쓸 값이 아니다.</summary>
     /// <returns>False.</returns>
     function  IsTextStored: Boolean; override;
-    procedure PaintButton(AIndex: Integer; const ARect: TRect; AD2D: TSCD2DCanvas); override;
+    procedure PaintButton(AIndex: Integer; const ARect: TRect; AD2D: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
@@ -541,8 +541,8 @@ type
     /// <returns>항상 True.</returns>
     /// <remarks>
     ///   주의: 재정의하지 않으면 <b>비밀번호가 가려지지 않은 채 그대로 보인다</b>.
-    ///   조상 <c>TSCCustomEdit.SetDisplayText</c> 의 <c>Text := AValue</c> 는 그 스코프에서 보이는
-    ///   <c>TSCCustomEdit.Text</c>(=화면 버퍼)에 쓰는데, 이 칸은 그 프로퍼티를
+    ///   조상 <c>TCustomEdit.SetDisplayText</c> 의 <c>Text := AValue</c> 는 그 스코프에서 보이는
+    ///   <c>TCustomEdit.Text</c>(=화면 버퍼)에 쓰는데, 이 칸은 그 프로퍼티를
     ///   <see cref="Text"/>(<c>FPlainText</c>)로 <b>가리고</b> 화면에는 ● 를 채운다. 그래서 조상
     ///   경로로 들어온 글자는 ● 로 바뀌지 않고 <c>FPlainText</c> 도 비어 있어, <b>화면에는 평문이
     ///   보이는데 <c>Text</c> 는 빈</b> 어긋난 상태가 된다. 조상이 True 를 돌려주므로
@@ -589,8 +589,8 @@ const
   { 아이콘 크기 기준값 — 96DPI 논리 픽셀. 사용 시 MulDiv(ICON_SIZE_96, CurrentPPI, 96) }
   ICON_SIZE_96 = 14;
 
-{$REGION 'TSCButtonEditItem'}
-constructor TSCButtonEditItem.Create(ACollection: TCollection);
+{$REGION 'TButtonEditItem'}
+constructor TButtonEditItem.Create(ACollection: TCollection);
 begin
   inherited;
   FEnabled := True;
@@ -599,11 +599,11 @@ begin
   FPosition := bpRight;
 end;
 
-procedure TSCButtonEditItem.Assign(ASource: TPersistent);
+procedure TButtonEditItem.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCButtonEditItem then
+  if ASource is TButtonEditItem then
   begin
-    var LSrc := TSCButtonEditItem(ASource);
+    var LSrc := TButtonEditItem(ASource);
     FAccessibleName := LSrc.FAccessibleName;
     FAutomationId := LSrc.FAutomationId;
     FEnabled := LSrc.FEnabled;
@@ -621,7 +621,7 @@ begin
   end;
 end;
 
-function TSCButtonEditItem.GetDisplayName: string;
+function TButtonEditItem.GetDisplayName: string;
 begin
   Result := FIconName;
   if Result = '' then
@@ -630,15 +630,15 @@ begin
   end;
 end;
 
-function TSCButtonEditItem.GetButtonEdit: TSCButtonEdit;
+function TButtonEditItem.GetButtonEdit: TButtonEdit;
 begin
   if (Collection <> nil) and (Collection is TOwnedCollection) then
-    Result := TSCButtonEdit(TOwnedCollection(Collection).Owner)
+    Result := TButtonEdit(TOwnedCollection(Collection).Owner)
   else
     Result := nil;
 end;
 
-procedure TSCButtonEditItem.SetEnabled(AValue: Boolean);
+procedure TButtonEditItem.SetEnabled(AValue: Boolean);
 begin
   if FEnabled <> AValue then
   begin
@@ -647,7 +647,7 @@ begin
   end;
 end;
 
-procedure TSCButtonEditItem.SetIconName(const AValue: string);
+procedure TButtonEditItem.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -656,7 +656,7 @@ begin
   end;
 end;
 
-procedure TSCButtonEditItem.SetPosition(AValue: TSCButtonPosition);
+procedure TButtonEditItem.SetPosition(AValue: TButtonPosition);
 begin
   if FPosition <> AValue then
   begin
@@ -665,7 +665,7 @@ begin
   end;
 end;
 
-procedure TSCButtonEditItem.SetVisible(AValue: Boolean);
+procedure TButtonEditItem.SetVisible(AValue: Boolean);
 begin
   if FVisible <> AValue then
   begin
@@ -674,7 +674,7 @@ begin
   end;
 end;
 
-procedure TSCButtonEditItem.SetWidth(AValue: Integer);
+procedure TButtonEditItem.SetWidth(AValue: Integer);
 begin
   if FWidth <> AValue then
   begin
@@ -683,36 +683,36 @@ begin
   end;
 end;
 
-{ TSCButtonEditItems }
+{ TButtonEditItems }
 
 {$ENDREGION}
 
-{$REGION 'TSCButtonEditItems'}
-function TSCButtonEditItems.Add(const AIconName: string;
-  APosition: TSCButtonPosition): TSCButtonEditItem;
+{$REGION 'TButtonEditItems'}
+function TButtonEditItems.Add(const AIconName: string;
+  APosition: TButtonPosition): TButtonEditItem;
 begin
-  Result := TSCButtonEditItem(inherited Add);
+  Result := TButtonEditItem(inherited Add);
   Result.FIconName := AIconName;
   Result.FPosition := APosition;
 end;
 
-function TSCButtonEditItems.GetItem(AIndex: Integer): TSCButtonEditItem;
+function TButtonEditItems.GetItem(AIndex: Integer): TButtonEditItem;
 begin
-  Result := TSCButtonEditItem(inherited Items[AIndex]);
+  Result := TButtonEditItem(inherited Items[AIndex]);
 end;
 
-procedure TSCButtonEditItems.Update(AItem: TCollectionItem);
+procedure TButtonEditItems.Update(AItem: TCollectionItem);
 begin
-  if Owner is TSCButtonEdit then
-    TSCButtonEdit(Owner).ButtonsChanged;
+  if Owner is TButtonEdit then
+    TButtonEdit(Owner).ButtonsChanged;
 end;
 
-{ TSCButtonEdit }
+{ TButtonEdit }
 
 {$ENDREGION}
 
-{$REGION 'TSCButtonEdit'}
-constructor TSCButtonEdit.Create(AOwner: TComponent);
+{$REGION 'TButtonEdit'}
+constructor TButtonEdit.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -720,10 +720,10 @@ begin
   Height := SCControlHeight(csMedium, ScPPI);
   FHotIndex := -1;
   FPressedIndex := -1;
-  FButtons := TSCButtonEditItems.Create(Self, TSCButtonEditItem);
+  FButtons := TButtonEditItems.Create(Self, TButtonEditItem);
 end;
 
-procedure TSCButtonEdit.AfterConstruction;
+procedure TButtonEdit.AfterConstruction;
 begin
   inherited;
 
@@ -733,7 +733,7 @@ begin
   end;
 end;
 
-destructor TSCButtonEdit.Destroy;
+destructor TButtonEdit.Destroy;
 begin
   FreeAndNil(FPendingUser);
   FreeAndNil(FButtons);
@@ -742,30 +742,30 @@ begin
 end;
 
 { DFM 스트리밍용 Buttons 세터 — Assign 으로 컬렉션 내용을 복사한다. }
-procedure TSCButtonEdit.SetButtons(AValue: TSCButtonEditItems);
+procedure TButtonEdit.SetButtons(AValue: TButtonEditItems);
 begin
   FButtons.Assign(AValue);
 end;
 
 type
   { 생성자가 만든 버튼 하나의 사본 — ReadState 가 되살릴 때 쓴다. }
-  TSCButtonEditSnap = record
+  TButtonEditSnap = record
     ID: Integer;
     AccessibleName: string;
     AutomationId: string;
     Enabled: Boolean;
     Hint: string;
     IconName: string;
-    Position: TSCButtonPosition;
+    Position: TButtonPosition;
     Visible: Boolean;
     Width: Integer;
     BuiltIn: Boolean;
     OnClick: TNotifyEvent;
   end;
 
-procedure TSCButtonEdit.ReadState(AReader: TReader);
+procedure TButtonEdit.ReadState(AReader: TReader);
 var
-  LSnap: TArray<TSCButtonEditSnap>;
+  LSnap: TArray<TButtonEditSnap>;
 begin
   SetLength(LSnap, FButtons.Count);
   for var I := 0 to FButtons.Count - 1 do
@@ -839,7 +839,7 @@ begin
   end;
 end;
 
-function TSCButtonEdit.HasUserButtons: Boolean;
+function TButtonEdit.HasUserButtons: Boolean;
 begin
   Result := False;
   for var I := 0 to FButtons.Count - 1 do
@@ -851,7 +851,7 @@ begin
   end;
 end;
 
-function TSCButtonEdit.UserButtonsSignature: string;
+function TButtonEdit.UserButtonsSignature: string;
 begin
   Result := '';
   for var I := 0 to FButtons.Count - 1 do
@@ -868,13 +868,13 @@ begin
   end;
 end;
 
-procedure TSCButtonEdit.DefineProperties(AFiler: TFiler);
+procedure TButtonEdit.DefineProperties(AFiler: TFiler);
 
   function DoWrite: Boolean;
   begin
-    if AFiler.Ancestor is TSCButtonEdit then
+    if AFiler.Ancestor is TButtonEdit then
     begin
-      Result := UserButtonsSignature <> TSCButtonEdit(AFiler.Ancestor).UserButtonsSignature;
+      Result := UserButtonsSignature <> TButtonEdit(AFiler.Ancestor).UserButtonsSignature;
     end
     else
     begin
@@ -888,10 +888,10 @@ begin
   AFiler.DefineProperty('UserButtons', ReadUserButtons, WriteUserButtons, DoWrite);
 end;
 
-procedure TSCButtonEdit.ReadUserButtons(AReader: TReader);
+procedure TButtonEdit.ReadUserButtons(AReader: TReader);
 begin
   FreeAndNil(FPendingUser);
-  FPendingUser := TSCButtonEditItems.Create(Self, TSCButtonEditItem);
+  FPendingUser := TButtonEditItems.Create(Self, TButtonEditItem);
   AReader.ReadValue;
   AReader.ReadCollection(FPendingUser);
 
@@ -907,9 +907,9 @@ begin
   end;
 end;
 
-procedure TSCButtonEdit.WriteUserButtons(AWriter: TWriter);
+procedure TButtonEdit.WriteUserButtons(AWriter: TWriter);
 begin
-  var LUser := TSCButtonEditItems.Create(Self, TSCButtonEditItem);
+  var LUser := TButtonEditItems.Create(Self, TButtonEditItem);
   try
     for var I := 0 to FButtons.Count - 1 do
     begin
@@ -925,7 +925,7 @@ begin
   end;
 end;
 
-procedure TSCButtonEdit.ButtonsChanged;
+procedure TButtonEdit.ButtonsChanged;
 begin
   if HandleAllocated then
   begin
@@ -934,7 +934,7 @@ begin
   end;
 end;
 
-function TSCButtonEdit.EffectiveButtonWidth(AItem: TSCButtonEditItem): Integer;
+function TButtonEdit.EffectiveButtonWidth(AItem: TButtonEditItem): Integer;
 begin
   if AItem.FWidth > 0 then
   begin
@@ -948,8 +948,8 @@ begin
   end;
 end;
 
-procedure TSCButtonEdit.FillButtonBg(const ARect: TRect; AIsRight: Boolean;
-  AColor: TColor; AD2D: TSCD2DCanvas; AAlpha: Single);
+procedure TButtonEdit.FillButtonBg(const ARect: TRect; AIsRight: Boolean;
+  AColor: TColor; AD2D: TD2DCanvas; AAlpha: Single);
 begin
   { 버튼 배경이 외곽 테두리 선·둥근 모서리를 덮지 않도록 프레임 두께만큼 안쪽으로 들인다 }
   var LInset := FrameInset;
@@ -958,7 +958,7 @@ begin
   Dec(LFill.Bottom, LInset);
 
   { 컨트롤 가장자리에 접한 쪽 모서리만 둥글게 — 안쪽은 각져야 텍스트 영역과 이어져 보인다 }
-  var LCorners: TSCCornerFlags := [];
+  var LCorners: TCornerFlags := [];
   if AIsRight then
   begin
     Dec(LFill.Right, LInset);
@@ -981,7 +981,7 @@ begin
   AD2D.FillRoundRectCorners(LFill, FrameRadius, LCorners, AColor, AAlpha);
 end;
 
-function TSCButtonEdit.GetEditContentRect: TRect;
+function TButtonEdit.GetEditContentRect: TRect;
 begin
   // 베이스가 RightReservedWidth(우측 버튼)+Clear 까지 반영하므로 좌측 버튼만 추가 인셋
   Result := inherited GetEditContentRect;
@@ -990,12 +990,12 @@ end;
 
 { 주의: <b>단추 폭만</b> 뺀다 — 글자-단추 사이 여백까지 빼면 그만큼 <b>흰 띠</b>가 남는다.
   「테두리 안쪽에서 단추만 뺀 전부」가 이 칠의 뜻이다. }
-function TSCButtonEdit.SelectionRightEdge: Integer;
+function TButtonEdit.SelectionRightEdge: Integer;
 begin
   Result := Width - GetRightButtonsWidth;
 end;
 
-function TSCButtonEdit.RightReservedWidth: Integer;
+function TButtonEdit.RightReservedWidth: Integer;
 begin
   Result := GetRightButtonsWidth;
   if Result > 0 then
@@ -1004,7 +1004,7 @@ begin
   end;
 end;
 
-function TSCButtonEdit.GetLeftButtonsWidth: Integer;
+function TButtonEdit.GetLeftButtonsWidth: Integer;
 begin
   Result := 0;
   for var I := 0 to FButtons.Count - 1 do
@@ -1016,7 +1016,7 @@ begin
   end;
 end;
 
-function TSCButtonEdit.GetRightButtonsWidth: Integer;
+function TButtonEdit.GetRightButtonsWidth: Integer;
 begin
   Result := 0;
   for var I := 0 to FButtons.Count - 1 do
@@ -1028,7 +1028,7 @@ begin
   end;
 end;
 
-function TSCButtonEdit.ButtonRect(AIndex: Integer): TRect;
+function TButtonEdit.ButtonRect(AIndex: Integer): TRect;
 begin
   Result := TRect.Empty;
 
@@ -1076,7 +1076,7 @@ begin
   end;
 end;
 
-procedure TSCButtonEdit.ClickButton(AIndex: Integer);
+procedure TButtonEdit.ClickButton(AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex >= FButtons.Count) then
   begin
@@ -1092,7 +1092,7 @@ begin
   LItem.InvokeClick;
 end;
 
-function TSCButtonEdit.HitButton(AX, AY: Integer): Integer;
+function TButtonEdit.HitButton(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -1105,7 +1105,7 @@ begin
   end;
 end;
 
-procedure TSCButtonEdit.MouseDown(AButton: TMouseButton; AShift: TShiftState;
+procedure TButtonEdit.MouseDown(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   if AButton = mbLeft then
@@ -1122,7 +1122,7 @@ begin
   inherited;
 end;
 
-procedure TSCButtonEdit.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TButtonEdit.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   var LNewHot := HitButton(AX, AY);
   if LNewHot <> FHotIndex then
@@ -1135,7 +1135,7 @@ begin
   inherited;
 end;
 
-procedure TSCButtonEdit.MouseUp(AButton: TMouseButton; AShift: TShiftState;
+procedure TButtonEdit.MouseUp(AButton: TMouseButton; AShift: TShiftState;
   AX, AY: Integer);
 begin
   if (AButton = mbLeft) and (FPressedIndex >= 0) then
@@ -1156,7 +1156,7 @@ begin
   inherited;
 end;
 
-function TSCButtonEdit.UIAElements: TSCUIAElements;
+function TButtonEdit.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 
@@ -1208,12 +1208,12 @@ begin
   end;
 end;
 
-procedure TSCButtonEdit.UIAElementInvoke(const AId: Integer);
+procedure TButtonEdit.UIAElementInvoke(const AId: Integer);
 begin
   ClickButton(AId);   // 마우스 클릭과 동일 경로(가시·활성 검사 포함).
 end;
 
-procedure TSCButtonEdit.CMMouseLeave(var AMsg: TMessage);
+procedure TButtonEdit.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
   if FHotIndex >= 0 then
@@ -1224,7 +1224,7 @@ begin
   end;
 end;
 
-procedure TSCButtonEdit.PaintOverlay(AD2D: TSCD2DCanvas);
+procedure TButtonEdit.PaintOverlay(AD2D: TD2DCanvas);
 begin
   { 버튼이 없으면 즉시 반환 }
   if FButtons.Count = 0 then
@@ -1246,8 +1246,8 @@ begin
   end;
 end;
 
-procedure TSCButtonEdit.PaintButton(AIndex: Integer; const ARect: TRect;
-  AD2D: TSCD2DCanvas);
+procedure TButtonEdit.PaintButton(AIndex: Integer; const ARect: TRect;
+  AD2D: TD2DCanvas);
 begin
   var LItem := FButtons[AIndex];
   var LIsPressed := (AIndex = FPressedIndex) and LItem.FEnabled;
@@ -1312,13 +1312,13 @@ begin
   end;
 end;
 
-procedure TSCButtonEdit.ThemeChanged;
+procedure TButtonEdit.ThemeChanged;
 begin
   inherited;
   Invalidate;
 end;
 
-procedure TSCButtonEdit.WMSize(var AMsg: TWMSize);
+procedure TButtonEdit.WMSize(var AMsg: TWMSize);
 begin
   inherited;
 
@@ -1329,12 +1329,12 @@ begin
   end;
 end;
 
-{ TSCDropdownEdit }
+{ TDropdownEdit }
 
 {$ENDREGION}
 
-{$REGION 'TSCDropdownEdit'}
-constructor TSCDropdownEdit.Create(AOwner: TComponent);
+{$REGION 'TDropdownEdit'}
+constructor TDropdownEdit.Create(AOwner: TComponent);
 begin
   inherited;
   FDropdownHeight := 200;
@@ -1350,7 +1350,7 @@ begin
   LBtn.FAccessibleName := SLangDef('ui.expand', '확장');
 end;
 
-destructor TSCDropdownEdit.Destroy;
+destructor TDropdownEdit.Destroy;
 begin
   { ShowDropdown 모달 루프 도중 호스트 폼이 닫혀 본체가 파괴되면, 스택에 중첩된 모든
     생존 감시 프레임(재진입 type-ahead 로 다중 가능)의 노드를 순회하며 Alive 를 끈다 —
@@ -1365,14 +1365,14 @@ begin
   inherited;
 end;
 
-procedure TSCDropdownEdit.BeginAliveGuard(var ANode: TSCAliveNode);
+procedure TDropdownEdit.BeginAliveGuard(var ANode: TAliveNode);
 begin
   ANode.Alive := True;
   ANode.Prev := FAliveChain;
   FAliveChain := @ANode;
 end;
 
-function TSCDropdownEdit.EndAliveGuard(var ANode: TSCAliveNode): Boolean;
+function TDropdownEdit.EndAliveGuard(var ANode: TAliveNode): Boolean;
 begin
   Result := ANode.Alive;
   if Result then
@@ -1383,7 +1383,7 @@ begin
   end;
 end;
 
-procedure TSCDropdownEdit.CMSCUIAExpand(var AMessage: TMessage);
+procedure TDropdownEdit.CMSCUIAExpand(var AMessage: TMessage);
 begin
   // 메인 스레드의 정상 메시지 처리 문맥 — 여기서는 ShowDropdown 의 모달 루프에 들어가도 안전하다.
   if AMessage.WParam <> 0 then
@@ -1396,17 +1396,17 @@ begin
   end;
 end;
 
-function TSCDropdownEdit.UIAPatterns: TSCUIAPatterns;
+function TDropdownEdit.UIAPatterns: TSCUIAPatterns;
 begin
   Result := inherited UIAPatterns + [upExpandCollapse];
 end;
 
-function TSCDropdownEdit.UIAExpanded: Boolean;
+function TDropdownEdit.UIAExpanded: Boolean;
 begin
   Result := IsDropdownOpen;
 end;
 
-procedure TSCDropdownEdit.UIAExpandSelf(const AExpand: Boolean);
+procedure TDropdownEdit.UIAExpandSelf(const AExpand: Boolean);
 begin
   if not HandleAllocated then
   begin
@@ -1417,12 +1417,12 @@ begin
   PostMessage(Handle, CM_SCUIA_EXPAND, WPARAM(Ord(AExpand)), 0);
 end;
 
-procedure TSCDropdownEdit.DoDropdownClick(Sender: TObject);
+procedure TDropdownEdit.DoDropdownClick(Sender: TObject);
 begin
   ShowDropdown;
 end;
 
-procedure TSCDropdownEdit.SetDropdownControl(AValue: TWinControl);
+procedure TDropdownEdit.SetDropdownControl(AValue: TWinControl);
 begin
   if FDropdownControl = AValue then
   begin
@@ -1442,7 +1442,7 @@ begin
   end;
 end;
 
-procedure TSCDropdownEdit.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TDropdownEdit.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited;
 
@@ -1454,15 +1454,15 @@ begin
   end;
 end;
 
-procedure TSCDropdownEdit.PaintButton(AIndex: Integer; const ARect: TRect;
-  AD2D: TSCD2DCanvas);
+procedure TDropdownEdit.PaintButton(AIndex: Integer; const ARect: TRect;
+  AD2D: TD2DCanvas);
 begin
   if AIndex = 0 then
   begin
     var LItem := Buttons[0];
     var LIsPressed := (AIndex = FPressedIndex) and LItem.FEnabled;
 
-    { 배경·화살표 색 — 부분(part) 스타일 'button'(TSCButtonEdit 과 같은 이름·같은 토큰).
+    { 배경·화살표 색 — 부분(part) 스타일 'button'(TButtonEdit 과 같은 이름·같은 토큰).
       주의: hover 는 세기로 판정한다(위 DrawButton 과 같은 이유). 눌림은 즉시. }
     var LHoverT: Single := 0;
     if LItem.FEnabled then
@@ -1511,7 +1511,7 @@ begin
   end;
 end;
 
-procedure TSCDropdownEdit.ShowDropdown;
+procedure TDropdownEdit.ShowDropdown;
 begin
   if FDropdownControl = nil then
   begin
@@ -1564,13 +1564,13 @@ begin
     end;
   end;
 
-  var LPopup := TSCPopupControl.CreatePopup(nil);
+  var LPopup := TPopupControl.CreatePopup(nil);
 
   { ShowAt 은 자체 모달 루프(Application.HandleMessage)를 돈다. 그 도중 호스트 폼이
     닫히면 본체(Self)가 파괴될 수 있으므로 스택 지역 생존 노드로 감지한다.
     파괴되면 Self 필드(FDropdownControl)는 이미 해제됐으니 만지지 않는다.
     재진입(AutoFilter type-ahead)으로 프레임이 중첩돼도 소멸자가 체인 전체를 끈다. }
-  var LNode: TSCAliveNode;
+  var LNode: TAliveNode;
   BeginAliveGuard(LNode);
   try
     LPopup.Width := LPopupW;
@@ -1602,20 +1602,20 @@ begin
   end;
 end;
 
-function TSCDropdownEdit.DropdownContentWidth: Integer;
+function TDropdownEdit.DropdownContentWidth: Integer;
 begin
   Result := 0;
 end;
 
-procedure TSCDropdownEdit.CloseDropdown;
+procedure TDropdownEdit.CloseDropdown;
 begin
   if IsDropdownOpen then
   begin
-    TSCPopupControl(FDropdownControl.Parent).ClosePopup;
+    TPopupControl(FDropdownControl.Parent).ClosePopup;
   end;
 end;
 
-procedure TSCDropdownEdit.AcceptDropdownValue(const AValue: string);
+procedure TDropdownEdit.AcceptDropdownValue(const AValue: string);
 begin
   CloseDropdown;
 
@@ -1623,7 +1623,7 @@ begin
   SelectAll;
 end;
 
-procedure TSCDropdownEdit.SetDropdownHeight(AHeight: Integer);
+procedure TDropdownEdit.SetDropdownHeight(AHeight: Integer);
 begin
   if AHeight <= 0 then
   begin
@@ -1634,26 +1634,26 @@ begin
 
   if IsDropdownOpen then
   begin
-    TSCPopupControl(FDropdownControl.Parent).Height := AHeight;
+    TPopupControl(FDropdownControl.Parent).Height := AHeight;
   end;
 end;
 
-function TSCDropdownEdit.IsDropdownOpen: Boolean;
+function TDropdownEdit.IsDropdownOpen: Boolean;
 begin
   Result := (FDropdownControl <> nil) and (FDropdownControl.Parent <> nil)
-    and (FDropdownControl.Parent is TSCPopupControl);
+    and (FDropdownControl.Parent is TPopupControl);
 end;
 
-{ TSCFileEdit }
+{ TFileEdit }
 
 {$ENDREGION}
 
-{$REGION 'TSCFileEdit'}
+{$REGION 'TFileEdit'}
 const
   { 파일 에디트의 기본 필터 — 이 값이면 .dfm 에 쓰지 않는다. }
   CFileEditDefaultFilter = 'All Files (*.*)|*.*';
 
-constructor TSCFileEdit.Create(AOwner: TComponent);
+constructor TFileEdit.Create(AOwner: TComponent);
 begin
   inherited;
   FFilter := CFileEditDefaultFilter;
@@ -1664,7 +1664,7 @@ end;
 
 { 'Text (*.txt)|*.txt|All (*.*)|*.*' 형식의 VCL Filter 문자열을 IFileDialog 의
   FileTypes 컬렉션으로 옮긴다. 홀수 인덱스=표시명, 짝수=마스크 쌍이다. }
-function TSCFileEdit.IsFilterStored: Boolean;
+function TFileEdit.IsFilterStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FFilter = CFileEditDefaultFilter);
 end;
@@ -1688,7 +1688,7 @@ begin
   end;
 end;
 
-procedure TSCFileEdit.DoButtonClick(Sender: TObject);
+procedure TFileEdit.DoButtonClick(Sender: TObject);
 begin
   { 주의: TOpenDialog/TSaveDialog 가 아니라 TFileOpenDialog/TFileSaveDialog 를 직접 쓴다.
     TOpenDialog 는 조건이 어긋나면 조용히 <b>구형(Windows 3.x 형태)</b> 다이얼로그로
@@ -1747,12 +1747,12 @@ begin
   end;
 end;
 
-{ TSCDirectoryEdit }
+{ TDirectoryEdit }
 
 {$ENDREGION}
 
-{$REGION 'TSCDirectoryEdit'}
-constructor TSCDirectoryEdit.Create(AOwner: TComponent);
+{$REGION 'TDirectoryEdit'}
+constructor TDirectoryEdit.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1760,7 +1760,7 @@ begin
   LBtn.FOnClick := DoButtonClick;
 end;
 
-procedure TSCDirectoryEdit.DoButtonClick(Sender: TObject);
+procedure TDirectoryEdit.DoButtonClick(Sender: TObject);
 var
   LDir: string;
 begin
@@ -1780,12 +1780,12 @@ begin
   end;
 end;
 
-{ TSCPasswordEdit }
+{ TPasswordEdit }
 
 {$ENDREGION}
 
-{$REGION 'TSCPasswordEdit'}
-constructor TSCPasswordEdit.Create(AOwner: TComponent);
+{$REGION 'TPasswordEdit'}
+constructor TPasswordEdit.Create(AOwner: TComponent);
 begin
   inherited;
   FMasked := True;
@@ -1795,12 +1795,12 @@ begin
   LBtn.FOnClick := DoToggleMask;
 end;
 
-function TSCPasswordEdit.IsTextStored: Boolean;
+function TPasswordEdit.IsTextStored: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCPasswordEdit.DoChange;
+procedure TPasswordEdit.DoChange;
 begin
   { FSuppressChange 는 SyncMaskedDisplay 의 재귀 진입을 막기 위해 사용 }
   if FSuppressChange then
@@ -1901,7 +1901,7 @@ begin
   inherited;
 end;
 
-procedure TSCPasswordEdit.DoToggleMask(Sender: TObject);
+procedure TPasswordEdit.DoToggleMask(Sender: TObject);
 begin
   SetMasked(not FMasked);
 
@@ -1911,8 +1911,8 @@ begin
   end;
 end;
 
-procedure TSCPasswordEdit.PaintButton(AIndex: Integer; const ARect: TRect;
-  AD2D: TSCD2DCanvas);
+procedure TPasswordEdit.PaintButton(AIndex: Integer; const ARect: TRect;
+  AD2D: TD2DCanvas);
 begin
   if AIndex = 0 then
   begin
@@ -1936,7 +1936,7 @@ begin
     var LIsHot := (AIndex = FHotIndex) and Buttons[0].FEnabled;
     var LIsPressed := (AIndex = FPressedIndex) and Buttons[0].FEnabled;
 
-    { 배경 색 — 부분(part) 스타일 'button'(TSCButtonEdit 과 같은 이름·같은 토큰).
+    { 배경 색 — 부분(part) 스타일 'button'(TButtonEdit 과 같은 이름·같은 토큰).
       주의: hover 는 세기로 판정한다(위 두 곳과 같은 이유). 눌림은 즉시. }
     var LHoverT: Single := 0;
     if Buttons[0].FEnabled then
@@ -1998,7 +1998,7 @@ begin
   end;
 end;
 
-function TSCPasswordEdit.GetPassword: string;
+function TPasswordEdit.GetPassword: string;
 begin
   if FMasked then
   begin
@@ -2010,14 +2010,14 @@ begin
   end;
 end;
 
-function TSCPasswordEdit.SetDisplayText(const AValue: string): Boolean;
+function TPasswordEdit.SetDisplayText(const AValue: string): Boolean;
 begin
-  // 조상 판은 가려진 TSCCustomEdit.Text(화면 버퍼)에 쓴다 — 여기서는 평문 Text 가 보인다.
+  // 조상 판은 가려진 TCustomEdit.Text(화면 버퍼)에 쓴다 — 여기서는 평문 Text 가 보인다.
   Text := AValue;
   Result := True;
 end;
 
-procedure TSCPasswordEdit.SetPassword(const AValue: string);
+procedure TPasswordEdit.SetPassword(const AValue: string);
 begin
   FPlainText := AValue;
   if FMasked then
@@ -2035,7 +2035,7 @@ begin
   end;
 end;
 
-procedure TSCPasswordEdit.SyncMaskedDisplay;
+procedure TPasswordEdit.SyncMaskedDisplay;
 begin
   FSuppressChange := True;
   try
@@ -2046,7 +2046,7 @@ begin
   end;
 end;
 
-procedure TSCPasswordEdit.SetMasked(AValue: Boolean);
+procedure TPasswordEdit.SetMasked(AValue: Boolean);
 begin
   if FMasked <> AValue then
   begin
@@ -2071,13 +2071,13 @@ begin
   end;
 end;
 
-function TSCPasswordEdit.UIAValue: string;
+function TPasswordEdit.UIAValue: string;
 begin
   // 마스크 토글(눈 아이콘) 상태와 무관하게 실제 비밀번호는 절대 반환하지 않는다.
   Result := StringOfChar(#$25CF, Length(FPlainText));
 end;
 
-procedure TSCPasswordEdit.UIASetValue(const AValue: string);
+procedure TPasswordEdit.UIASetValue(const AValue: string);
 begin
   // 베이스 구현은 FText 를 직접 대입해 FPlainText 동기화를 우회하므로,
   // 여기서는 반드시 자체 Text(=SetPassword) 프로퍼티를 경유해야 한다.
@@ -2089,18 +2089,18 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCButtonEditItem (Action)'}
-function TSCButtonEditItem.GetAction: TBasicAction;
+{$REGION 'TButtonEditItem (Action)'}
+function TButtonEditItem.GetAction: TBasicAction;
 begin
   Result := SCItemGetAction(FActionLink);
 end;
 
-procedure TSCButtonEditItem.SetAction(AValue: TBasicAction);
+procedure TButtonEditItem.SetAction(AValue: TBasicAction);
 begin
   SCSetItemAction(FActionLink, Self, AValue, ActionChanged);
 end;
 
-procedure TSCButtonEditItem.ActionChanged;
+procedure TButtonEditItem.ActionChanged;
 begin
   if FActionLink = nil then
   begin
@@ -2118,12 +2118,12 @@ begin
   end;
 end;
 
-procedure TSCButtonEditItem.InvokeClick;
+procedure TButtonEditItem.InvokeClick;
 begin
   SCItemClick(FActionLink, Self, FOnClick);
 end;
 
-destructor TSCButtonEditItem.Destroy;
+destructor TButtonEditItem.Destroy;
 begin
   FreeAndNil(FActionLink);
 

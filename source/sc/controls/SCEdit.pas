@@ -1,11 +1,11 @@
 ﻿unit SCEdit;
 
-// TSCCustomEdit — D2D 직접 렌더링 단일라인 에디트 추상 베이스. ISCAccessible 을 구현해
+// TCustomEdit — D2D 직접 렌더링 단일라인 에디트 추상 베이스. ISCAccessible 을 구현해
 //   에디트 패밀리 전체(TSCEdit/MaskEdit/SpinEdit/ButtonEdit 계열 등)에 UIA Value/Edit
 //   시맨틱을 공통 제공한다(virtual 메서드 — 파생은 필요시 override 로 특수화).
-// TSCEdit — TSCCustomEdit 의 구체 파생(추가 동작 없음).
+// TSCEdit — TCustomEdit 의 구체 파생(추가 동작 없음).
 // 캐럿/선택/클립보드/한글 IME 인라인 조합/가로 스크롤/MaxLength/ReadOnly/
-// PasswordChar/Placeholder 지원. SC 공통 TSCCustomControl + TSCD2DCanvas + Theme 기반.
+// PasswordChar/Placeholder 지원. SC 공통 TSCCustomControl + TD2DCanvas + Theme 기반.
 
 interface
 
@@ -43,7 +43,7 @@ type
   ///   패키지가 상위를 끌어와 <b>패키지 계층이 뒤집힌다</b>(실제로 그렇게 만들었다가
   ///   "FBControls already contains unit 'SCHangul'" 로 빌드가 깨졌다).
   /// </remarks>
-  TSCVirtualKeyboardOptions = record
+  TVirtualKeyboardOptions = record
     /// <summary>입력 가능한 최대 문자 수. 0 이면 무제한.</summary>
     MaxLength: Integer;
     /// <summary>암호 문자. #0 이면 일반 표시.</summary>
@@ -58,8 +58,8 @@ type
 
   /// <summary>가상 키보드를 모달로 띄워 문자열을 편집하는 함수.</summary>
   /// <returns>확정하면 True 이고 <paramref name="AText"/> 가 갱신된다. 취소면 False.</returns>
-  TSCVirtualKeyboardShowProc = function(var AText: string;
-    const AOptions: TSCVirtualKeyboardOptions): Boolean;
+  TVirtualKeyboardShowProc = function(var AText: string;
+    const AOptions: TVirtualKeyboardOptions): Boolean;
 
 /// <summary>가상 키보드 구현을 등록한다. 키보드 유닛이 자기 <c>initialization</c> 에서 부른다.</summary>
 /// <param name="AProc">모달 키보드를 띄우는 함수. nil 이면 등록을 해제한다.</param>
@@ -69,11 +69,11 @@ type
 ///   대신 상위가 자기를 등록하고, 하위는 등록된 것이 있을 때만 쓴다.
 ///   등록이 없으면 <c>ShowKeyboard</c> 는 조용히 False 를 돌려준다.
 /// </remarks>
-procedure SCRegisterVirtualKeyboard(AProc: TSCVirtualKeyboardShowProc);
+procedure SCRegisterVirtualKeyboard(AProc: TVirtualKeyboardShowProc);
 
 type
   /// <summary>가상 키보드를 언제 띄울지.</summary>
-  TSCEditKeyboardMode = (
+  TEditKeyboardMode = (
     /// <summary>쓰지 않는다(기본). 기존 동작 그대로.</summary>
     ekmNone,
     /// <summary>컨트롤 안 키보드 버튼을 눌렀을 때만 띄운다.</summary>
@@ -90,7 +90,7 @@ type
   ///   추천 목록을 고르지 못하고 주문 단추로 갔다). 여기에 키를 넣으면 그 가로채기를 막고
   ///   <c>KeyDown</c> 까지 내려온다.
   /// </remarks>
-  TSCEditSpecialKey = (
+  TEditSpecialKey = (
     /// <summary>Enter 를 에디트가 처리한다(폼의 기본 단추로 보내지 않는다).</summary>
     eskReturn,
     /// <summary>Esc 를 에디트가 처리한다(폼의 취소 단추로 보내지 않는다).</summary>
@@ -98,8 +98,8 @@ type
     /// <summary>Tab 을 에디트가 처리한다(폼의 다음 컨트롤로 보내지 않는다) — 칸 편집기처럼 Tab 이 「다음 칸」인 자리.</summary>
     eskTab
   );
-  /// <summary>폼 대신 에디트가 직접 처리할 특수 키들(<see cref="TSCEditSpecialKey"/> 집합).</summary>
-  TSCEditSpecialKeys = set of TSCEditSpecialKey;
+  /// <summary>폼 대신 에디트가 직접 처리할 특수 키들(<see cref="TEditSpecialKey"/> 집합).</summary>
+  TEditSpecialKeys = set of TEditSpecialKey;
 
   /// <summary>입력 칸의 <b>앞뒤 공백</b>을 언제·어디까지 다듬을지.</summary>
   /// <remarks>
@@ -111,7 +111,7 @@ type
   ///   <para>주의: 기본은 <c>etrNone</c> — 동작을 바꾸지 않는다. 공백이 <b>뜻을 갖는</b> 칸
   ///   (서식 문자열·구분자 입력)이 있으므로 켜는 것은 쓰는 쪽이 정한다.</para>
   /// </remarks>
-  TSCEditTrim = (
+  TEditTrim = (
     /// <summary>다듬지 않는다(기본). 친 그대로 둔다.</summary>
     etrNone,
     /// <summary>앞쪽 공백만 뗀다.</summary>
@@ -132,10 +132,10 @@ type
   ///   <para>배경·글자색은 <b>테마</b>에서 옵니다. <c>Color</c>/<c>Font</c> 는 Win32 <c>TEdit</c>
   ///   호환으로 노출한 것입니다.</para>
   /// </remarks>
-  TSCCustomEdit = class(TSCCustomControl, ISCAccessible, ISCErrorState, ISCEditTarget, ISCUndoTarget, ISCValidatable)
+  TCustomEdit = class(TSCCustomControl, ISCAccessible, ISCErrorState, ISCEditTarget, ISCUndoTarget, ISCValidatable)
   private
     type
-      TSCEditUndoRec = record
+      TEditUndoRec = record
         FBefore: string;
         FCaretBefore: Integer;
       end;
@@ -153,7 +153,7 @@ type
     FPasswordChar: Char;      // #0=일반
 
     { 가상 키보드 }
-    FKeyboardMode: TSCEditKeyboardMode;
+    FKeyboardMode: TEditKeyboardMode;
     FKeyboardWidth: Integer;
     FKeyboardHeight: Integer;
     FKeyboardHover: Boolean;
@@ -173,7 +173,7 @@ type
     FPattern: string;         // 정규식. 비어 있지 않을 때만 본다
     FPatternError: string;    // Pattern 위반 사유. 비우면 기본 문구
     FRule: string;            // 이름 붙은 규칙(SCValidationRules). 비어 있지 않을 때만 본다
-    FOnValidate: TSCValidateInputEvent;
+    FOnValidate: TValidateInputEvent;
     FStandalone: Boolean;     // 독립 사용 시 외곽선 그림
     FBorderStyle: TSCBorderStyle;  // 외곽선 스타일(기본 sbsSolid)
     FMouseSel: Boolean;       // 마우스 드래그 선택 중
@@ -186,16 +186,16 @@ type
     FUIAValueLast: string;
     FRightMargin: Integer;    // 텍스트 우측 추가 여백(96DPI 논리값)
     FShowClearButton: Boolean;
-    FSpecialKeys: TSCEditSpecialKeys;   // 폼에 뺏기지 않고 직접 처리할 키(Enter·Esc)
-    FTrim: TSCEditTrim;        // 포커스를 잃을 때 앞뒤 공백을 어디까지 뗄지
+    FSpecialKeys: TEditSpecialKeys;   // 폼에 뺏기지 않고 직접 처리할 키(Enter·Esc)
+    FTrim: TEditTrim;        // 포커스를 잃을 때 앞뒤 공백을 어디까지 뗄지
     FAutoPopupMenu: Boolean;   // PopupMenu 미지정 시 표준 편집 메뉴를 띄울지
     FClearHover: Boolean;      // 마우스가 지우기(X) 버튼 위에 있는지 — 배경 hover 효과용
     FMouseInside: Boolean;     // 마우스가 컨트롤 영역 안에 있는지 — 지우기 버튼 표시 조건용
-    FBalloon: TSCBalloonTip;   // 필수 미입력 경고 말풍선(D2D 레이어드, 비침습)
+    FBalloon: TBalloonTip;   // 필수 미입력 경고 말풍선(D2D 레이어드, 비침습)
     FCharCase: TEditCharCase;
     FNumbersOnly: Boolean;
-    FUndoStack: TList<TSCEditUndoRec>;
-    FRedoStack: TList<TSCEditUndoRec>;
+    FUndoStack: TList<TEditUndoRec>;
+    FRedoStack: TList<TEditUndoRec>;
     FLastUndoWasSingleChar: Boolean;
     FLastUndoCaretAfter: Integer;
     FAlignment: TAlignment;
@@ -293,7 +293,7 @@ type
     procedure SetRightMargin(AValue: Integer);
     procedure SetAlignment(AValue: TAlignment);
     procedure SetShowClearButton(AValue: Boolean);
-    procedure SetKeyboardMode(AValue: TSCEditKeyboardMode);
+    procedure SetKeyboardMode(AValue: TEditKeyboardMode);
     procedure HideRequiredWarning;
     procedure WMGetDlgCode(var AMsg: TWMGetDlgCode); message WM_GETDLGCODE;
     procedure CMWantSpecialKey(var AMsg: TWMKey); message CM_WANTSPECIALKEY;
@@ -332,16 +332,16 @@ type
     /// <remarks>
     ///   파생이 명령을 빼거나 더할 때 override 한다(예: 값 기반 편집기에서 붙여넣기 금지).
     /// </remarks>
-    function  EditMenuCommands: TSCEditMenuCommands; virtual;
+    function  EditMenuCommands: TEditMenuCommands; virtual;
     /// <summary>표준 편집 메뉴에서 고른 명령을 실행한다.</summary>
-    procedure ExecEditMenuCommand(ACommand: TSCEditMenuCommand); virtual;
+    procedure ExecEditMenuCommand(ACommand: TEditMenuCommand); virtual;
 
     function  GetEditContentRect: TRect; virtual;   // 텍스트/캐럿 콘텐츠 영역 확장점
     /// <summary>지우기(X) 버튼의 사각형. 히트테스트·호버·렌더가 모두 이 하나를 쓴다.</summary>
     function  ClearButtonRect: TRect;
     /// <summary>
     ///   지우기(X) 버튼을 왼쪽에 배치할지 여부. 기본 False(우측).
-    ///   값이 우측 정렬인 파생(TSCSpinEdit 등)이 True 를 반환해 X 가 숫자를 가리지 않게 한다.
+    ///   값이 우측 정렬인 파생(TSpinEdit 등)이 True 를 반환해 X 가 숫자를 가리지 않게 한다.
     /// </summary>
     function  ClearButtonOnLeft: Boolean; virtual;
     /// <summary>가상 키보드 버튼을 지금 보여야 하는지.</summary>
@@ -380,7 +380,7 @@ type
     function  FrameRadius: Integer;
     /// <summary>DoPaintD2D 의 끝(프레임이 닫히기 직전)에 호출됩니다. 서브클래스가 같은 D2D 세션 안에서
     ///   버튼·스핀 등 오버레이를 그릴 때 override 하세요. 기본 구현은 아무 동작도 하지 않습니다.</summary>
-    procedure PaintOverlay(AD2D: TSCD2DCanvas); virtual;
+    procedure PaintOverlay(AD2D: TD2DCanvas); virtual;
     /// <summary>
     ///   선택 배경을 <b>글자 폭이 아니라 입력 칸 전체</b>에 칠할지. 기본 False.
     /// </summary>
@@ -429,14 +429,14 @@ type
     ///   언어를 바꿔도 그대로 남는다.
     /// </remarks>
     function  IsPlaceholderStored: Boolean;
-    procedure ApplyDensity(ADensity: TSCDensity); override;
+    procedure ApplyDensity(ADensity: TDensity); override;
     procedure ApplyLanguage; override;
     procedure CreateParams(var AParams: TCreateParams); override;
     procedure CreateWnd; override;
     procedure DestroyWnd; override;
     procedure DoEnter; override;
     procedure DoExit; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>현재 <see cref="ImeMode"/> 를 창에 적용한다(포커스 진입·레이아웃 변경 시).</summary>
     procedure ApplyImeMode;
     procedure SetImeMode(AValue: TSCImeMode);
@@ -497,7 +497,7 @@ type
     /// <summary>텍스트·캐럿이 실제로 그려지는 영역(컨트롤 로컬 좌표).</summary>
     /// <remarks>
     ///   주의: 이 에디트를 <b>품고 있는 컨트롤</b>이 같은 자리에 글자를 그려야 할 때 쓴다
-    ///   (예: TSCSearchBox 는 편집 중이 아닐 때 자기가 직접 그린다). 여백을 바깥에서
+    ///   (예: TSearchBox 는 편집 중이 아닐 때 자기가 직접 그린다). 여백을 바깥에서
     ///   다시 계산하면 밀도·DPI·버튼 유무가 바뀔 때 조용히 어긋난다.
     /// </remarks>
     function ContentRect: TRect;
@@ -507,7 +507,7 @@ type
     function TestTextLeft: Single;
 
     /// <summary>
-    ///   전체 텍스트를 지웁니다(SetText('') 와 동일). 값 기반 파생(TSCSpinEdit 등)은
+    ///   전체 텍스트를 지웁니다(SetText('') 와 동일). 값 기반 파생(TSpinEdit 등)은
     ///   "빈 문자열"이 유효한 상태가 아니므로 override 하여 기본값으로 되돌립니다.
     /// </summary>
     procedure Clear; virtual;
@@ -630,7 +630,7 @@ type
     ///   덮어쓸 위험이 생긴다. 얻는 것(액션 캡션·<c>AddControl</c> 경로)은 편집기에
     ///   쓰이지 않는 것들이라 값이 비용을 넘지 못한다.</para>
     ///   <para>대가는 알고 두는 것이다: <c>TControl(X).Text</c> 로는 이 글자를 읽거나
-    ///   쓸 수 없다. 반드시 <c>TSCCustomEdit.Text</c> 로 다룬다.</para>
+    ///   쓸 수 없다. 반드시 <c>TCustomEdit.Text</c> 로 다룬다.</para>
     /// </remarks>
     property Text: string read FText write SetText stored IsTextStored;
     /// <summary>True 면 읽기 전용 — 캐럿과 선택·복사는 되지만 입력·붙여넣기가 막힙니다.</summary>
@@ -649,7 +649,7 @@ type
     ///   바뀌고, 마우스를 올리면 이 문구가 힌트로 뜹니다.
     /// </summary>
     /// <remarks>
-    ///   주의: <b>상태가 화면에 남는다</b>는 것이 요점입니다. <c>TSCValidator</c> 의 말풍선은 한 번
+    ///   주의: <b>상태가 화면에 남는다</b>는 것이 요점입니다. <c>TValidator</c> 의 말풍선은 한 번
     ///   뜨고 사라져서, 사용자가 다른 칸을 보다가 돌아오면 <b>어느 칸이 문제였는지 알 수 없습니다</b>.
     ///   <para>지우는 것은 호출측 몫입니다 — 값이 고쳐졌다고 자동으로 비우지 않습니다.
     ///   대개 다시 검증할 때 통째로 비웠다가 실패한 칸에만 채웁니다.</para>
@@ -683,7 +683,7 @@ type
     ///   앱 규칙. 선언 규칙(<c>Required</c>·<c>MinLength</c>·<c>Pattern</c>)을 통과한 뒤에 불립니다.
     ///   <c>AError</c> 를 채우면 실패입니다.
     /// </summary>
-    property OnValidate: TSCValidateInputEvent read FOnValidate write FOnValidate;
+    property OnValidate: TValidateInputEvent read FOnValidate write FOnValidate;
     /// <summary>독립 사용 여부. True 면 자체 외곽선을 그립니다(컨테이너에 내장 시 False).</summary>
     property Standalone: Boolean read FStandalone write SetStandalone default True;
     /// <summary>텍스트 좌측 추가 여백(96DPI 기준 논리값). 화면에서는 현재 배율만큼 커집니다.</summary>
@@ -732,7 +732,7 @@ type
     ///   써야 하는 자리에 쓴다. 팝업이 떠 있는 동안만 Esc 를 가져가려면 열고 닫을 때
     ///   <c>eskEscape</c> 를 넣고 뺀다 — 늘 넣어 두면 대화상자를 Esc 로 닫지 못한다.
     /// </remarks>
-    property SpecialKeys: TSCEditSpecialKeys read FSpecialKeys write FSpecialKeys default [];
+    property SpecialKeys: TEditSpecialKeys read FSpecialKeys write FSpecialKeys default [];
     /// <summary>포커스를 잃을 때 앞뒤 공백을 어디까지 뗄지. 기본 <c>etrNone</c>(떼지 않음).</summary>
     /// <remarks>
     ///   주의: <b>치는 도중에는 손대지 않는다</b> — 커서가 튀고, 공백을 넣고 다음 글자를 치려던
@@ -741,7 +741,7 @@ type
     ///   <b>포커스를 옮길 때마다</b> 헛되이 울리지 않게.</para>
     ///   <para>주의: 공백이 <b>뜻을 갖는</b> 칸(구분자·서식 문자열 입력)이 있으므로 기본은 꺼짐이다.</para>
     /// </remarks>
-    property TrimMode: TSCEditTrim read FTrim write FTrim default etrNone;
+    property TrimMode: TEditTrim read FTrim write FTrim default etrNone;
     /// <summary>
     ///   오른쪽 클릭 시 표준 편집 메뉴(실행 취소·잘라내기·복사·붙여넣기·삭제·모두 선택)를
     ///   띄울지 여부. 기본 True.
@@ -756,13 +756,13 @@ type
     /// <summary>가상 키보드를 언제 띄울지. 기본 <c>ekmNone</c>(쓰지 않음).</summary>
     /// <remarks>
     ///   <para>물리 키보드가 없는 터치 단말·키오스크·POS 를 위한 것이다. 켜면
-    ///   <see cref="TSCVirtualKeyboard"/> 를 모달로 띄우고, Enter 로 확정한 값만
+    ///   <see cref="TVirtualKeyboard"/> 를 모달로 띄우고, Enter 로 확정한 값만
     ///   <c>Text</c> 에 반영한다(ESC 로 닫으면 원래 값이 유지된다).</para>
     ///
     ///   <para>주의: <c>ReadOnly</c> 이거나 비활성이면 열지 않는다 — 키보드로는 편집할 수 있는데
     ///   직접 입력은 막히는 모순을 만들지 않기 위해서다.</para>
     /// </remarks>
-    property KeyboardMode: TSCEditKeyboardMode read FKeyboardMode write SetKeyboardMode default ekmNone;
+    property KeyboardMode: TEditKeyboardMode read FKeyboardMode write SetKeyboardMode default ekmNone;
     /// <summary>가상 키보드 창의 폭(논리값). 0 이면 키보드 기본값.</summary>
     property KeyboardWidth: Integer read FKeyboardWidth write FKeyboardWidth default 0;
     /// <summary>가상 키보드 창의 높이(논리값). 0 이면 키보드 기본값.</summary>
@@ -787,10 +787,10 @@ type
   end;
 
   /// <summary>
-  ///   팔레트에 올라가는 한 줄 편집기. <see cref="TSCCustomEdit"/> 의 기능을 그대로 씁니다.
+  ///   팔레트에 올라가는 한 줄 편집기. <see cref="TCustomEdit"/> 의 기능을 그대로 씁니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCEdit = class(TSCCustomEdit)
+  TSCEdit = class(TCustomEdit)
   end;
 
 implementation
@@ -812,9 +812,9 @@ uses
 
 var
   { 등록된 가상 키보드 구현. 상위 패키지가 링크되면 채워지고, 아니면 nil 로 남는다. }
-  GVirtualKeyboardShow: TSCVirtualKeyboardShowProc = nil;
+  GVirtualKeyboardShow: TVirtualKeyboardShowProc = nil;
 
-procedure SCRegisterVirtualKeyboard(AProc: TSCVirtualKeyboardShowProc);
+procedure SCRegisterVirtualKeyboard(AProc: TVirtualKeyboardShowProc);
 begin
   GVirtualKeyboardShow := AProc;
 end;
@@ -824,14 +824,14 @@ const
   { 에디트가 태어나는 글자 크기(pt) — .dfm 으로 읽은 에디트가 쓰는 크기이기도 하다(ApplyDensity 참조). }
   CEditFontSize = 10;
 
-{$REGION 'TSCCustomEdit'}
-function TSCCustomEdit.SetDisplayText(const AValue: string): Boolean;
+{$REGION 'TCustomEdit'}
+function TCustomEdit.SetDisplayText(const AValue: string): Boolean;
 begin
   Text := AValue;
   Result := True;
 end;
 
-constructor TSCCustomEdit.Create(AOwner: TComponent);
+constructor TCustomEdit.Create(AOwner: TComponent);
 begin
   FAlive := TSCAsync.NewAliveToken;
   inherited Create(AOwner);
@@ -850,8 +850,8 @@ begin
   FBorderStyle := sbsSolid;
   FMaxLength := 0;
   FPasswordChar := #0;
-  FUndoStack := TList<TSCEditUndoRec>.Create;
-  FRedoStack := TList<TSCEditUndoRec>.Create;
+  FUndoStack := TList<TEditUndoRec>.Create;
+  FRedoStack := TList<TEditUndoRec>.Create;
   FLastUndoCaretAfter := -1;
   FHideSelection := True;
   FShowClearButton := True;
@@ -863,7 +863,7 @@ begin
   FKeyboardHeight := 0;
 end;
 
-destructor TSCCustomEdit.Destroy;
+destructor TCustomEdit.Destroy;
 begin
   FAlive.Alive := False;
 
@@ -879,21 +879,21 @@ begin
   inherited Destroy;
 end;
 
-procedure TSCCustomEdit.CreateParams(var AParams: TCreateParams);
+procedure TCustomEdit.CreateParams(var AParams: TCreateParams);
 begin
   inherited CreateParams(AParams);
 
   AParams.Style := AParams.Style or WS_TABSTOP;
 end;
 
-procedure TSCCustomEdit.CreateWnd;
+procedure TCustomEdit.CreateWnd;
 begin
   inherited CreateWnd;
 
   SetTimer(Handle, 1, 500, nil);
 end;
 
-procedure TSCCustomEdit.DestroyWnd;
+procedure TCustomEdit.DestroyWnd;
 begin
   KillTimer(Handle, 1);
   HideRequiredWarning;
@@ -904,7 +904,7 @@ begin
   inherited DestroyWnd;
 end;
 
-procedure TSCCustomEdit.ApplyDensity(ADensity: TSCDensity);
+procedure TCustomEdit.ApplyDensity(ADensity: TDensity);
 begin
   inherited;
 
@@ -946,19 +946,19 @@ begin
   end;
 end;
 
-function TSCCustomEdit.IsTextStored: Boolean;
+function TCustomEdit.IsTextStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FText = '');
 end;
 
-procedure TSCCustomEdit.AfterConstruction;
+procedure TCustomEdit.AfterConstruction;
 begin
   inherited;
 
   FDefaultPlaceholder := FPlaceholder;
 end;
 
-function TSCCustomEdit.IsPlaceholderStored: Boolean;
+function TCustomEdit.IsPlaceholderStored: Boolean;
 begin
   if FLangKey <> '' then
   begin
@@ -968,7 +968,7 @@ begin
   Result := SCStoredUnlessDefault(Self, FPlaceholder = FDefaultPlaceholder);
 end;
 
-procedure TSCCustomEdit.ApplyLanguage;
+procedure TCustomEdit.ApplyLanguage;
 begin
   inherited;
   if FLangKey <> '' then
@@ -977,7 +977,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.DoEnter;
+procedure TCustomEdit.DoEnter;
 begin
   inherited;
 
@@ -1022,7 +1022,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.DoExit;
+procedure TCustomEdit.DoExit;
 begin
   inherited;
 
@@ -1088,14 +1088,14 @@ begin
     검증은 제출(확인) 시점에 ShowRequiredWarning 을 명시 호출해 수행한다. 빈 필수 표시는 테두리색으로. }
 end;
 
-procedure TSCCustomEdit.ShowRequiredWarning;
+procedure TCustomEdit.ShowRequiredWarning;
 var
   LTopLeft: TPoint;
   LScreenRect: TRect;
 begin
   if FBalloon = nil then
   begin
-    FBalloon := TSCBalloonTip.Create;
+    FBalloon := TBalloonTip.Create;
   end;
 
   { 컨트롤 클라이언트 영역을 스크린 좌표 사각형으로 변환 — 말풍선 꼭지점이
@@ -1106,7 +1106,7 @@ begin
   FBalloon.Show(LScreenRect, SLangDef('input.required', '필수 입력 항목입니다.'), 1800);
 end;
 
-procedure TSCCustomEdit.HideRequiredWarning;
+procedure TCustomEdit.HideRequiredWarning;
 begin
   if FBalloon <> nil then
   begin
@@ -1114,7 +1114,7 @@ begin
   end;
 end;
 
-function TSCCustomEdit.GetEditContentRect: TRect;
+function TCustomEdit.GetEditContentRect: TRect;
 begin
   // 좌우 여백은 밀도를 따른다(SCControlPadding 은 이미 device px 를 반환하므로 다시 스케일하지 않는다).
   // embedded(그리드 셀 등) 모드는 셀 렌더와 맞추기 위해 좁은 패딩(논리 4px) 유지.
@@ -1147,7 +1147,7 @@ begin
   Dec(Result.Right, KeyboardButtonWidth);
 end;
 
-function TSCCustomEdit.FrameBorderWidth: Single;
+function TCustomEdit.FrameBorderWidth: Single;
 begin
   Result := 0;
   if not FStandalone then
@@ -1176,7 +1176,7 @@ begin
     LVisual.BorderWidth * CurrentPPI / 96);
 end;
 
-function TSCCustomEdit.FrameInset: Integer;
+function TCustomEdit.FrameInset: Integer;
 begin
   { 주의: 지금 그려지는 두께를 그대로 쓴다. ssNormal 의 두께(1px)로 고정하면
     포커스로 테두리가 2px 이 될 때 버튼 배경이 그 1px 을 덮는다(고DPI 에서도 같다 —
@@ -1184,7 +1184,7 @@ begin
   Result := Ceil(FrameBorderWidth);
 end;
 
-function TSCCustomEdit.FrameRadius: Integer;
+function TCustomEdit.FrameRadius: Integer;
 begin
   Result := 0;
   if not FStandalone then
@@ -1196,22 +1196,22 @@ begin
   Result := SCControlRadius(ResolvedStyle(ssNormal).Radius, CurrentPPI);
 end;
 
-function TSCCustomEdit.ContentRect: TRect;
+function TCustomEdit.ContentRect: TRect;
 begin
   Result := GetEditContentRect;
 end;
 
-function TSCCustomEdit.TestContentRect: TRect;
+function TCustomEdit.TestContentRect: TRect;
 begin
   Result := GetEditContentRect;
 end;
 
-function TSCCustomEdit.TestTextLeft: Single;
+function TCustomEdit.TestTextLeft: Single;
 begin
   Result := TextLeft;
 end;
 
-function TSCCustomEdit.ShownText: string;
+function TCustomEdit.ShownText: string;
 begin
   if FPasswordChar <> #0 then
   begin
@@ -1223,7 +1223,7 @@ begin
   end;
 end;
 
-function TSCCustomEdit.DisplayText: string;
+function TCustomEdit.DisplayText: string;
 begin
   var LShown := ShownText;
   if FImeComp = '' then
@@ -1236,12 +1236,12 @@ begin
   end;
 end;
 
-function TSCCustomEdit.DisplayCaret: Integer;
+function TCustomEdit.DisplayCaret: Integer;
 begin
   Result := FCaret + Length(FImeComp);
 end;
 
-function TSCCustomEdit.MeasureUpTo(const AStr: string; ACount: Integer): Single;
+function TCustomEdit.MeasureUpTo(const AStr: string; ACount: Integer): Single;
 begin
   if (D2D = nil) or (ACount <= 0) then
   begin
@@ -1263,18 +1263,18 @@ begin
   Result := D2D.TextPrefixWidth(AStr, ACount);
 end;
 
-function TSCCustomEdit.PrevCaretPos(APos: Integer): Integer;
+function TCustomEdit.PrevCaretPos(APos: Integer): Integer;
 begin
   { 판정은 SCBase 의 공용 함수에 둔다 — 같은 규칙을 SCMemo 도 쓴다(두 벌 금지). }
   Result := SCPrevTextPos(FText, APos);
 end;
 
-function TSCCustomEdit.NextCaretPos(APos: Integer): Integer;
+function TCustomEdit.NextCaretPos(APos: Integer): Integer;
 begin
   Result := SCNextTextPos(FText, APos);
 end;
 
-function TSCCustomEdit.TextLeft: Single;
+function TCustomEdit.TextLeft: Single;
 begin
   var LCR := GetEditContentRect;
   // 좌정렬: 기존 식 그대로(회귀 0)
@@ -1305,7 +1305,7 @@ begin
   end;
 end;
 
-function TSCCustomEdit.PosAtX(X: Single): Integer;
+function TCustomEdit.PosAtX(X: Single): Integer;
 begin
   var LShown := ShownText;
   var LLen := Length(LShown);
@@ -1340,7 +1340,7 @@ begin
   end;
 end;
 
-function TSCCustomEdit.SelLo: Integer;
+function TCustomEdit.SelLo: Integer;
 begin
   if FSelAnchor < 0 then
   begin
@@ -1352,7 +1352,7 @@ begin
   end;
 end;
 
-function TSCCustomEdit.SelHi: Integer;
+function TCustomEdit.SelHi: Integer;
 begin
   if FSelAnchor < 0 then
   begin
@@ -1364,17 +1364,17 @@ begin
   end;
 end;
 
-function TSCCustomEdit.HasSel: Boolean;
+function TCustomEdit.HasSel: Boolean;
 begin
   Result := (FSelAnchor >= 0) and (FSelAnchor <> FCaret);
 end;
 
-procedure TSCCustomEdit.ClearSelection;
+procedure TCustomEdit.ClearSelection;
 begin
   FSelAnchor := -1;
 end;
 
-procedure TSCCustomEdit.DeleteSelection;
+procedure TCustomEdit.DeleteSelection;
 begin
   if not HasSel then
   begin
@@ -1388,7 +1388,7 @@ begin
   ClearSelection;
 end;
 
-procedure TSCCustomEdit.InsertStr(const AStr: string);
+procedure TCustomEdit.InsertStr(const AStr: string);
 begin
   if IsReadOnly or (AStr = '') then
   begin
@@ -1445,7 +1445,7 @@ begin
   Invalidate;
 end;
 
-function TSCCustomEdit.ProcessChar(var AChar: Char; APos: Integer): Boolean;
+function TCustomEdit.ProcessChar(var AChar: Char; APos: Integer): Boolean;
 begin
   if FNumbersOnly and not CharInSet(AChar, ['0'..'9']) then
   begin
@@ -1460,7 +1460,7 @@ begin
   Result := True;
 end;
 
-procedure TSCCustomEdit.InsertText(const AStr: string);
+procedure TCustomEdit.InsertText(const AStr: string);
 begin
   if IsReadOnly then
   begin
@@ -1483,7 +1483,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.MoveCaret(ANew: Integer; AExtend: Boolean);
+procedure TCustomEdit.MoveCaret(ANew: Integer; AExtend: Boolean);
 begin
   var LPrevStart := GetSelStart;
   var LPrevLen := GetSelLength;
@@ -1510,7 +1510,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.EnsureCaretVisible;
+procedure TCustomEdit.EnsureCaretVisible;
 begin
   if D2D = nil then
   begin
@@ -1545,7 +1545,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.DoChange;
+procedure TCustomEdit.DoChange;
 begin
   FModified := True;
 
@@ -1553,7 +1553,7 @@ begin
     그대로</b>라, 이것을 보내지 않으면 스크린리더는 아무 일도 없었다고 여긴다.
     에이전트도 자기가 넣은 값이 들어갔는지 확인할 방법이 없다.
     주의: <b>여기가 텍스트 변경의 단일 관문</b>이라 에디트 패밀리 전체가 한 번에 얻는다.
-    주의: <see cref="UIAValue"/> 를 쓰는 것이 요점 — <c>TSCPasswordEdit</c> 처럼 값을
+    주의: <see cref="UIAValue"/> 를 쓰는 것이 요점 — <c>TPasswordEdit</c> 처럼 값을
     가려야 하는 파생이 그것을 재정의해 두었으므로 <b>가린 값이 그대로 반영된다</b>.
     Text 를 직접 보내면 비밀번호가 새어 나간다. }
   var LValue := UIAValue;
@@ -1569,7 +1569,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.DoSelect;
+procedure TCustomEdit.DoSelect;
 begin
   if Assigned(FOnSelect) then
   begin
@@ -1577,7 +1577,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.SelectAll;
+procedure TCustomEdit.SelectAll;
 begin
   FSelAnchor := 0;
   FCaret := Length(FText);
@@ -1586,7 +1586,7 @@ begin
   DoSelect;
 end;
 
-procedure TSCCustomEdit.CopyToClipboard;
+procedure TCustomEdit.CopyToClipboard;
 begin
   if HasSel and (FPasswordChar = #0) then
   begin
@@ -1594,7 +1594,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.CutToClipboard;
+procedure TCustomEdit.CutToClipboard;
 begin
   if IsReadOnly then
   begin
@@ -1612,7 +1612,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.PasteFromClipboard;
+procedure TCustomEdit.PasteFromClipboard;
 begin
   if not IsReadOnly and Clipboard.HasFormat(CF_UNICODETEXT) then
   begin
@@ -1620,12 +1620,12 @@ begin
   end;
 end;
 
-function TSCCustomEdit.IsReadOnly: Boolean;
+function TCustomEdit.IsReadOnly: Boolean;
 begin
   Result := FReadOnly;
 end;
 
-function TSCCustomEdit.EditMenuCommands: TSCEditMenuCommands;
+function TCustomEdit.EditMenuCommands: TEditMenuCommands;
 begin
   Result := [];
 
@@ -1663,7 +1663,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.ExecEditMenuCommand(ACommand: TSCEditMenuCommand);
+procedure TCustomEdit.ExecEditMenuCommand(ACommand: TEditMenuCommand);
 begin
   { 메뉴가 떠 있는 동안 포커스를 잃었으므로 되찾는다 — 선택 영역은 포커스가 있어야
     보이고(HideSelection), 사용자는 메뉴를 고른 뒤 이어서 입력하려 한다. }
@@ -1710,12 +1710,12 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.ShowEditMenu(const AScreenPos: TPoint);
+procedure TCustomEdit.ShowEditMenu(const AScreenPos: TPoint);
 begin
   SCShowEditMenu(AScreenPos, EditMenuCommands, ExecEditMenuCommand);
 end;
 
-procedure TSCCustomEdit.WMContextMenu(var AMsg: TWMContextMenu);
+procedure TCustomEdit.WMContextMenu(var AMsg: TWMContextMenu);
 begin
   { 앱이 지정한 PopupMenu·OnContextPopup 이 먼저다. 처리했으면 Result 가 0 이 아니다. }
   inherited;
@@ -1743,7 +1743,7 @@ begin
   AMsg.Result := 1;
 end;
 
-procedure TSCCustomEdit.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TCustomEdit.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   inherited KeyDown(Key, Shift);   // OnKeyDown 발생(호스트가 Enter/Esc 등 처리)
 
@@ -1848,7 +1848,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.KeyPress(var Key: Char);
+procedure TCustomEdit.KeyPress(var Key: Char);
 begin
   { 주의: 조상을 먼저 부른다 — OnKeyPress 는 거기서 나간다. 빠뜨리면 앱의 처리기가 한 번도 불리지 않는다
     (태그 입력의 구분 문자, 검색 상자의 Enter/Esc 처리가 그렇게 죽어 있었다). 처리기가 글자를 삼키면 #0 이 온다. }
@@ -1904,12 +1904,12 @@ begin
   Key := #0;   // 나머지 제어문자는 비프 방지용으로 소거
 end;
 
-procedure TSCCustomEdit.WMGetDlgCode(var AMsg: TWMGetDlgCode);
+procedure TCustomEdit.WMGetDlgCode(var AMsg: TWMGetDlgCode);
 begin
   AMsg.Result := DLGC_WANTARROWS or DLGC_WANTCHARS;
 end;
 
-procedure TSCCustomEdit.CMWantSpecialKey(var AMsg: TWMKey);
+procedure TCustomEdit.CMWantSpecialKey(var AMsg: TWMKey);
 begin
   inherited;
 
@@ -1942,7 +1942,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.WMSetFocus(var AMsg: TWMSetFocus);
+procedure TCustomEdit.WMSetFocus(var AMsg: TWMSetFocus);
 begin
   inherited;
 
@@ -1950,7 +1950,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomEdit.WMKillFocus(var AMsg: TWMKillFocus);
+procedure TCustomEdit.WMKillFocus(var AMsg: TWMKillFocus);
 begin
   inherited;
 
@@ -1958,7 +1958,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomEdit.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCustomEdit.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if (AButton = mbLeft) and CanShowClearButton then
   begin
@@ -2036,7 +2036,7 @@ begin
   MouseCapture := True;
 end;
 
-procedure TSCCustomEdit.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TCustomEdit.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2071,7 +2071,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TCustomEdit.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2099,7 +2099,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.WMLButtonDblClk(var AMsg: TWMLButtonDblClk);
+procedure TCustomEdit.WMLButtonDblClk(var AMsg: TWMLButtonDblClk);
 begin
   // 단어 선택(공백 기준)
   var LLen := Length(FText);
@@ -2131,7 +2131,7 @@ begin
   DblClick;
 end;
 
-procedure TSCCustomEdit.WMTimer(var AMsg: TWMTimer);
+procedure TCustomEdit.WMTimer(var AMsg: TWMTimer);
 begin
   if Focused then
   begin
@@ -2140,7 +2140,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.WMSize(var AMsg: TWMSize);
+procedure TCustomEdit.WMSize(var AMsg: TWMSize);
 begin
   inherited;
 
@@ -2148,7 +2148,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomEdit.CMMouseEnter(var AMsg: TMessage);
+procedure TCustomEdit.CMMouseEnter(var AMsg: TMessage);
 begin
   inherited;
 
@@ -2161,7 +2161,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.CMMouseLeave(var AMsg: TMessage);
+procedure TCustomEdit.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -2175,7 +2175,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TCustomEdit.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 상태 산정 — 비활성 > 포커스 > 일반 }
   var LState := ssNormal;
@@ -2491,23 +2491,23 @@ begin
   PaintOverlay(D2D);
 end;
 
-function TSCCustomEdit.SelectionFillsField: Boolean;
+function TCustomEdit.SelectionFillsField: Boolean;
 begin
   Result := False;
 end;
 
-function TSCCustomEdit.PaintsText: Boolean;
+function TCustomEdit.PaintsText: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCCustomEdit.PaintOverlay(AD2D: TSCD2DCanvas);
+procedure TCustomEdit.PaintOverlay(AD2D: TD2DCanvas);
 begin
   // 기본 구현: 아무 동작도 하지 않음. 서브클래스에서 override 해 오버레이 렌더링 구현
 end;
 
 {$REGION 'IME'}
-procedure TSCCustomEdit.ApplyImeMode;
+procedure TCustomEdit.ApplyImeMode;
 begin
   if not HandleAllocated or (FImeMode = imeDefault) then
   begin
@@ -2517,7 +2517,7 @@ begin
   SCImeApply(Handle, FImeMode, FImeSavedContext);
 end;
 
-procedure TSCCustomEdit.SetImeMode(AValue: TSCImeMode);
+procedure TCustomEdit.SetImeMode(AValue: TSCImeMode);
 begin
   if FImeMode = AValue then
   begin
@@ -2539,7 +2539,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.WMInputLangChange(var AMsg: TMessage);
+procedure TCustomEdit.WMInputLangChange(var AMsg: TMessage);
 begin
   inherited;
 
@@ -2549,12 +2549,12 @@ begin
   end;
 end;
 
-function TSCCustomEdit.GetImeStr(AType: DWORD): string;
+function TCustomEdit.GetImeStr(AType: DWORD): string;
 begin
   Result := SCImeGetString(Handle, AType);
 end;
 
-function TSCCustomEdit.TextLineHeight: Integer;
+function TCustomEdit.TextLineHeight: Integer;
 begin
   { 주의: D2D 는 첫 칠 전에는 없다. 그리고 IME 메시지는 칠하기 밖에서 온다 —
     즉 이 경로에서 D2D 가 nil 인 것은 예외가 아니라 <b>정상적인 상태</b>다.
@@ -2585,7 +2585,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.UpdateImePosition;
+procedure TCustomEdit.UpdateImePosition;
 begin
   { 주의: 그리기와 <b>같은</b> 높이를 써야 한다. 두 곳이 각자 재면 조합 중과 확정 후의
     세로 위치가 어긋나고, 그 차이가 곧 "글자가 튄다"로 보인다. }
@@ -2595,19 +2595,19 @@ begin
   SCImeSetCompositionPos(Handle, Point(LCx, (Height - LLineH) div 2), LLineH, ClientRect);
 end;
 
-function TSCCustomEdit.GetImeComposing: Boolean;
+function TCustomEdit.GetImeComposing: Boolean;
 begin
   Result := FImeComp <> '';
 end;
 
-function TSCCustomEdit.GetTextWithComposition: string;
+function TCustomEdit.GetTextWithComposition: string;
 begin
   { DisplayText 가 이미 '조합 문자열을 캐럿 위치에 끼운 표시용' 문자열을 만든다 —
     화면과 어긋나지 않도록 같은 것을 쓴다. }
   Result := DisplayText;
 end;
 
-procedure TSCCustomEdit.DoCompositionChange;
+procedure TCustomEdit.DoCompositionChange;
 begin
   if Assigned(FOnCompositionChange) then
   begin
@@ -2615,7 +2615,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.CancelComposition;
+procedure TCustomEdit.CancelComposition;
 begin
   { 주의: HandleAllocated 를 먼저 묻는다 — Handle 을 읽는 것만으로 <b>창이 만들어진다</b>.
     아직 Parent 가 없으면 거기서 EInvalidOperation 으로 죽는다. }
@@ -2634,7 +2634,7 @@ begin
   DoCompositionChange;
 end;
 
-procedure TSCCustomEdit.WMImeStartComposition(var AMsg: TMessage);
+procedure TCustomEdit.WMImeStartComposition(var AMsg: TMessage);
 begin
   FImeComp := '';
 
@@ -2651,7 +2651,7 @@ begin
   AMsg.Result := 0;    // 기본 조합 창 억제(인라인 직접 렌더링)
 end;
 
-procedure TSCCustomEdit.WMImeComposition(var AMsg: TMessage);
+procedure TCustomEdit.WMImeComposition(var AMsg: TMessage);
 begin
   if (AMsg.LParam and GCS_RESULTSTR) <> 0 then   // 확정 문자열 삽입
   begin
@@ -2679,7 +2679,7 @@ begin
   AMsg.Result := 0;
 end;
 
-procedure TSCCustomEdit.WMImeEndComposition(var AMsg: TMessage);
+procedure TCustomEdit.WMImeEndComposition(var AMsg: TMessage);
 begin
   { 주의: <b>END 를 RESULTSTR 보다 먼저 보내는 입력기가 있다.</b> 그런 입력기에서
     <c>TCustomTextEditor</c> 는 여기서 미확정 임시 텍스트를 지워야 한다 — 그쪽은 조합 글자를
@@ -2700,14 +2700,14 @@ begin
   AMsg.Result := 0;
 end;
 
-procedure TSCCustomEdit.WMImeChar(var AMsg: TMessage);
+procedure TCustomEdit.WMImeChar(var AMsg: TMessage);
 begin
   // 확정 문자는 GCS_RESULTSTR 에서 이미 삽입 → WM_CHAR 중복 생성 방지를 위해 소거
   AMsg.Result := 0;
 end;
 {$ENDREGION}
 
-procedure TSCCustomEdit.SetText(const AValue: string);
+procedure TCustomEdit.SetText(const AValue: string);
 begin
   if FText = AValue then
   begin
@@ -2740,7 +2740,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomEdit.SetReadOnly(AValue: Boolean);
+procedure TCustomEdit.SetReadOnly(AValue: Boolean);
 begin
   if FReadOnly <> AValue then
   begin
@@ -2749,7 +2749,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.SetPasswordChar(AValue: Char);
+procedure TCustomEdit.SetPasswordChar(AValue: Char);
 begin
   if FPasswordChar <> AValue then
   begin
@@ -2758,7 +2758,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.SetPlaceholder(const AValue: string);
+procedure TCustomEdit.SetPlaceholder(const AValue: string);
 begin
   if FPlaceholder <> AValue then
   begin
@@ -2767,12 +2767,12 @@ begin
   end;
 end;
 
-function TSCCustomEdit.GetSelStart: Integer;
+function TCustomEdit.GetSelStart: Integer;
 begin
   Result := SelLo;
 end;
 
-procedure TSCCustomEdit.SetSelStart(AValue: Integer);
+procedure TCustomEdit.SetSelStart(AValue: Integer);
 begin
   var LPrevStart := GetSelStart;
   FCaret := EnsureRange(AValue, 0, Length(FText));
@@ -2785,12 +2785,12 @@ begin
   end;
 end;
 
-function TSCCustomEdit.GetSelLength: Integer;
+function TCustomEdit.GetSelLength: Integer;
 begin
   Result := SelHi - SelLo;
 end;
 
-procedure TSCCustomEdit.SetSelLength(AValue: Integer);
+procedure TCustomEdit.SetSelLength(AValue: Integer);
 begin
   var LPrevStart := GetSelStart;
   var LPrevLen := GetSelLength;
@@ -2812,7 +2812,7 @@ begin
   end;
 end;
 
-function TSCCustomEdit.GetSelectedText: string;
+function TCustomEdit.GetSelectedText: string;
 begin
   if HasSel then
   begin
@@ -2824,21 +2824,21 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.Clear;
+procedure TCustomEdit.Clear;
 begin
   { 사용자 제스처(X 버튼 등) 경로 — 실행 취소에 남긴다. SetText 로 지우면 실행 취소 기록까지 사라져, 실수로 누른 X 를
     되돌릴 길이 없다. }
   ReplaceTextByUser('');
 end;
 
-procedure TSCCustomEdit.UpdateEditRect;
+procedure TCustomEdit.UpdateEditRect;
 begin
   // D2D 자체 레이아웃 — Win32 EM_SETRECT 불필요. 호환용.
   EnsureCaretVisible;
   Invalidate;
 end;
 
-procedure TSCCustomEdit.ReplaceTextByUser(const AValue: string);
+procedure TCustomEdit.ReplaceTextByUser(const AValue: string);
 begin
   if FText = AValue then
   begin
@@ -2855,9 +2855,9 @@ begin
   DoChange;
 end;
 
-procedure TSCCustomEdit.PushUndo(ALenInserted: Integer);
+procedure TCustomEdit.PushUndo(ALenInserted: Integer);
 var
-  LRec: TSCEditUndoRec;
+  LRec: TEditUndoRec;
 begin
   // 연속 단일문자 병합: 직전이 단일문자 그룹이고 이번도 단일문자이고 캐럿이 연속이면 skip
   if (ALenInserted = 1) and FLastUndoWasSingleChar and (FCaret = FLastUndoCaretAfter) then
@@ -2890,17 +2890,17 @@ begin
   end;
 end;
 
-function TSCCustomEdit.CanUndo: Boolean;
+function TCustomEdit.CanUndo: Boolean;
 begin
   Result := FUndoStack.Count > 0;
 end;
 
-function TSCCustomEdit.CanRedo: Boolean;
+function TCustomEdit.CanRedo: Boolean;
 begin
   Result := FRedoStack.Count > 0;
 end;
 
-procedure TSCCustomEdit.ClearUndo;
+procedure TCustomEdit.ClearUndo;
 begin
   FUndoStack.Clear;
   FRedoStack.Clear;
@@ -2908,10 +2908,10 @@ begin
   FLastUndoCaretAfter := -1;
 end;
 
-procedure TSCCustomEdit.Undo;
+procedure TCustomEdit.Undo;
 var
-  LCurrent: TSCEditUndoRec;
-  LPrev: TSCEditUndoRec;
+  LCurrent: TEditUndoRec;
+  LPrev: TEditUndoRec;
 begin
   // 읽기 전용 칸은 값을 바꾸지 않는다 — 단축키도 메뉴와 같다.
   if FReadOnly or (FUndoStack.Count = 0) then
@@ -2936,20 +2936,20 @@ begin
   DoChange;
 end;
 
-procedure TSCCustomEdit.EditUndo;
+procedure TCustomEdit.EditUndo;
 begin
   Undo;
 end;
 
-procedure TSCCustomEdit.EditRedo;
+procedure TCustomEdit.EditRedo;
 begin
   Redo;
 end;
 
-procedure TSCCustomEdit.Redo;
+procedure TCustomEdit.Redo;
 var
-  LCurrent: TSCEditUndoRec;
-  LNext: TSCEditUndoRec;
+  LCurrent: TEditUndoRec;
+  LNext: TEditUndoRec;
 begin
   if FReadOnly or (FRedoStack.Count = 0) then
   begin
@@ -2973,7 +2973,7 @@ begin
   DoChange;
 end;
 
-procedure TSCCustomEdit.SetLangKey(const AValue: string);
+procedure TCustomEdit.SetLangKey(const AValue: string);
 begin
   FLangKey := AValue;
   if FLangKey <> '' then
@@ -2982,12 +2982,12 @@ begin
   end;
 end;
 
-function TSCCustomEdit.GetErrorText: string;
+function TCustomEdit.GetErrorText: string;
 begin
   Result := FErrorText;
 end;
 
-procedure TSCCustomEdit.SetErrorText(const AValue: string);
+procedure TCustomEdit.SetErrorText(const AValue: string);
 begin
   if FErrorText = AValue then
   begin
@@ -3022,7 +3022,7 @@ begin
   Invalidate;
 end;
 
-function TSCCustomEdit.ValidationDisplayName: string;
+function TCustomEdit.ValidationDisplayName: string;
 begin
   { 이 칸을 가리키는 라벨이 이름의 원본이다 — 화면에 보이는 그 글자가 사용자가 아는 이름이다. }
   Result := TSCLabel.CaptionFor(Self);
@@ -3038,7 +3038,7 @@ begin
   end;
 end;
 
-function TSCCustomEdit.ValidateInput(out AError: string): Boolean;
+function TCustomEdit.ValidateInput(out AError: string): Boolean;
 
   function WithName(const AMessage: string): string;
   begin
@@ -3106,7 +3106,7 @@ begin
   Result := AError = '';
 end;
 
-procedure TSCCustomEdit.SetRequired(AValue: Boolean);
+procedure TCustomEdit.SetRequired(AValue: Boolean);
 begin
   if FRequired <> AValue then
   begin
@@ -3115,7 +3115,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.SetStandalone(AValue: Boolean);
+procedure TCustomEdit.SetStandalone(AValue: Boolean);
 begin
   if FStandalone <> AValue then
   begin
@@ -3124,7 +3124,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.SetBorderStyle(const AValue: TSCBorderStyle);
+procedure TCustomEdit.SetBorderStyle(const AValue: TSCBorderStyle);
 begin
   if FBorderStyle <> AValue then
   begin
@@ -3133,7 +3133,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.SetLeftMargin(AValue: Integer);
+procedure TCustomEdit.SetLeftMargin(AValue: Integer);
 begin
   if FLeftMargin <> AValue then
   begin
@@ -3143,7 +3143,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.SetRightMargin(AValue: Integer);
+procedure TCustomEdit.SetRightMargin(AValue: Integer);
 begin
   if FRightMargin <> AValue then
   begin
@@ -3153,7 +3153,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.SetAlignment(AValue: TAlignment);
+procedure TCustomEdit.SetAlignment(AValue: TAlignment);
 begin
   if FAlignment <> AValue then
   begin
@@ -3162,7 +3162,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.SetShowClearButton(AValue: Boolean);
+procedure TCustomEdit.SetShowClearButton(AValue: Boolean);
 begin
   if FShowClearButton <> AValue then
   begin
@@ -3171,34 +3171,34 @@ begin
   end;
 end;
 
-function TSCCustomEdit.CanShowClearButton: Boolean;
+function TCustomEdit.CanShowClearButton: Boolean;
 begin
   // 켜짐·텍스트 있음·읽기전용/비활성 아님 + 포커스 보유 또는 마우스 오버일 때만 표시
   Result := FShowClearButton and (FText <> '') and (not IsReadOnly) and Enabled and (Focused or FMouseInside);
 end;
 
-function TSCCustomEdit.ShowsSelectionBg: Boolean;
+function TCustomEdit.ShowsSelectionBg: Boolean;
 begin
   Result := True;
 end;
 
-function TSCCustomEdit.SelectionRightEdge: Integer;
+function TCustomEdit.SelectionRightEdge: Integer;
 begin
   Result := Width - RightReservedWidth;
 end;
 
-function TSCCustomEdit.RightReservedWidth: Integer;
+function TCustomEdit.RightReservedWidth: Integer;
 begin
   Result := 0;
 end;
 
-function TSCCustomEdit.ClearButtonOnLeft: Boolean;
+function TCustomEdit.ClearButtonOnLeft: Boolean;
 begin
   // 기본은 우측(텍스트가 좌측 정렬이므로 오른쪽 끝이 비어 있다).
   Result := False;
 end;
 
-function TSCCustomEdit.CanShowKeyboardButton: Boolean;
+function TCustomEdit.CanShowKeyboardButton: Boolean;
 begin
   { 지우기 버튼과 달리 <b>텍스트가 없어도</b> 보여야 한다 — 빈 칸에 입력하려고 누르는
     버튼이기 때문이다. 대신 편집할 수 없는 상태에서는 감춘다. }
@@ -3206,7 +3206,7 @@ begin
             (Focused or FMouseInside);
 end;
 
-function TSCCustomEdit.KeyboardButtonWidth: Integer;
+function TCustomEdit.KeyboardButtonWidth: Integer;
 begin
   Result := 0;
   if CanShowKeyboardButton then
@@ -3215,7 +3215,7 @@ begin
   end;
 end;
 
-function TSCCustomEdit.KeyboardButtonRect: TRect;
+function TCustomEdit.KeyboardButtonRect: TRect;
 begin
   var LGap := MulDiv(2, CurrentPPI, 96);
   var LW := MulDiv(CClearBtnW, CurrentPPI, 96);
@@ -3227,7 +3227,7 @@ begin
   Result := Rect(LRight - LW, 0, LRight, Height);
 end;
 
-function TSCCustomEdit.ShowKeyboard: Boolean;
+function TCustomEdit.ShowKeyboard: Boolean;
 begin
   Result := False;
   if IsReadOnly or (not Enabled) or FKeyboardShowing then
@@ -3247,7 +3247,7 @@ begin
 
   { 에디트의 제약을 그대로 옮긴다 — 키보드로는 넘겨 넣을 수 있는데 직접 입력은
     막히는 식으로 두 경로가 어긋나면 안 된다. }
-  var LOpt: TSCVirtualKeyboardOptions;
+  var LOpt: TVirtualKeyboardOptions;
   LOpt.MaxLength := FMaxLength;
   LOpt.PasswordChar := FPasswordChar;
   LOpt.NumbersOnly := FNumbersOnly;
@@ -3280,7 +3280,7 @@ begin
   end;
 end;
 
-procedure TSCCustomEdit.SetKeyboardMode(AValue: TSCEditKeyboardMode);
+procedure TCustomEdit.SetKeyboardMode(AValue: TEditKeyboardMode);
 begin
   if FKeyboardMode <> AValue then
   begin
@@ -3289,7 +3289,7 @@ begin
   end;
 end;
 
-function TSCCustomEdit.ClearButtonRect: TRect;
+function TCustomEdit.ClearButtonRect: TRect;
 begin
   var LGap := MulDiv(2, CurrentPPI, 96);   // 가장자리/버튼과의 작은 여백(96DPI 논리 2px)
   var LClearW := MulDiv(CClearBtnW, CurrentPPI, 96);
@@ -3307,13 +3307,13 @@ begin
   Result := Rect(LRight - LClearW, 0, LRight, Height);
 end;
 
-// ISCAccessible — 에디트 패밀리 공통 기본 구현. 파생(TSCPasswordEdit 등)이 필요시 override.
-function TSCCustomEdit.UIARole: TSCUIARole;
+// ISCAccessible — 에디트 패밀리 공통 기본 구현. 파생(TPasswordEdit 등)이 필요시 override.
+function TCustomEdit.UIARole: TSCUIARole;
 begin
   Result := urEdit;
 end;
 
-function TSCCustomEdit.UIAName: string;
+function TCustomEdit.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -3322,7 +3322,7 @@ begin
   end;
 end;
 
-function TSCCustomEdit.UIAValue: string;
+function TCustomEdit.UIAValue: string;
 begin
   // PasswordChar 설정 시 렌더는 마스킹되므로(ShownText 참조) UIA 값도 평문을 노출하지 않는다.
   if FPasswordChar <> #0 then
@@ -3335,37 +3335,37 @@ begin
   end;
 end;
 
-function TSCCustomEdit.UIAPatterns: TSCUIAPatterns;
+function TCustomEdit.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upValue];
 end;
 
-function TSCCustomEdit.UIAEnabled: Boolean;
+function TCustomEdit.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCCustomEdit.UIAInvoke;
+procedure TCustomEdit.UIAInvoke;
 begin
   // 에디트는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCCustomEdit.UIAToggleState: TSCUIAToggle;
+function TCustomEdit.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCCustomEdit.UIAToggle;
+procedure TCustomEdit.UIAToggle;
 begin
   // 에디트는 Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCCustomEdit.UIAReadOnly: Boolean;
+function TCustomEdit.UIAReadOnly: Boolean;
 begin
   Result := ReadOnly;
 end;
 
-procedure TSCCustomEdit.UIASetValue(const AValue: string);
+procedure TCustomEdit.UIASetValue(const AValue: string);
 begin
   if ReadOnly then
   begin
@@ -3387,109 +3387,109 @@ begin
   DoChange;
 end;
 
-function TSCCustomEdit.UIAElements: TSCUIAElements;
+function TCustomEdit.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCCustomEdit.UIAElementInvoke(const AId: Integer);
+procedure TCustomEdit.UIAElementInvoke(const AId: Integer);
 begin
   // 단일요소 — 내부 요소 없음.
 end;
 
-procedure TSCCustomEdit.UIAElementSelect(const AId: Integer);
+procedure TCustomEdit.UIAElementSelect(const AId: Integer);
 begin
   // 단일요소 — 내부 요소 없음.
 end;
 
-procedure TSCCustomEdit.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TCustomEdit.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCCustomEdit.UIASelected: Boolean;
+function TCustomEdit.UIASelected: Boolean;
 begin
   // 선택 항목형 컨트롤 아님.
   Result := False;
 end;
 
-procedure TSCCustomEdit.UIASelectSelf;
+procedure TCustomEdit.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCCustomEdit.UIAElementToggle(const AId: Integer);
+procedure TCustomEdit.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCCustomEdit.UIARange: TSCUIARange;
+function TCustomEdit.UIARange: TSCUIARange;
 begin
   // 에디트 계열은 RangeValue 패턴 미지원(Value 패턴 사용) — 기본값(전부 0) 반환.
-  // 숫자 범위를 갖는 파생(TSCSpinEdit 등)이 필요 시 override.
+  // 숫자 범위를 갖는 파생(TSpinEdit 등)이 필요 시 override.
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCCustomEdit.UIARangeSetValue(const AValue: Double);
+procedure TCustomEdit.UIARangeSetValue(const AValue: Double);
 begin
   // 에디트 계열은 RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCCustomEdit.UIAExpanded: Boolean;
+function TCustomEdit.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원(no-op). 드롭다운을 갖는 파생(TSCComboEdit 등)이 필요 시 override.
   Result := False;
 end;
 
-procedure TSCCustomEdit.UIAExpandSelf(const AExpand: Boolean);
+procedure TCustomEdit.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 {$ENDREGION}
 
-{$REGION 'TSCCustomEdit (ISCEditTarget)'}
-function TSCCustomEdit.CanCut: Boolean;
+{$REGION 'TCustomEdit (ISCEditTarget)'}
+function TCustomEdit.CanCut: Boolean;
 begin
   Result := CanCopy and not FReadOnly;
 end;
 
-function TSCCustomEdit.CanCopy: Boolean;
+function TCustomEdit.CanCopy: Boolean;
 begin
   Result := SelText <> '';
 end;
 
-function TSCCustomEdit.CanPaste: Boolean;
+function TCustomEdit.CanPaste: Boolean;
 begin
   { 클립보드에 글자가 있는지까지 본다 — 없는데 단추가 켜져 있으면 눌러도 아무 일이 없다. }
   Result := not FReadOnly and Clipboard.HasFormat(CF_UNICODETEXT);
 end;
 
-function TSCCustomEdit.CanDelete: Boolean;
+function TCustomEdit.CanDelete: Boolean;
 begin
   Result := (SelText <> '') and not FReadOnly;
 end;
 
-function TSCCustomEdit.CanSelectAll: Boolean;
+function TCustomEdit.CanSelectAll: Boolean;
 begin
   Result := FText <> '';
 end;
 
-procedure TSCCustomEdit.EditCut;
+procedure TCustomEdit.EditCut;
 begin
   CutToClipboard;
 end;
 
-procedure TSCCustomEdit.EditCopy;
+procedure TCustomEdit.EditCopy;
 begin
   CopyToClipboard;
 end;
 
-procedure TSCCustomEdit.EditPaste;
+procedure TCustomEdit.EditPaste;
 begin
   PasteFromClipboard;
 end;
 
-procedure TSCCustomEdit.EditDelete;
+procedure TCustomEdit.EditDelete;
 begin
   { 주의: DeleteSelection 만 부르면 안 된다 — 그것은 글만 지우는 내부 단계라, 실행 취소 기록·OnChange·다시 그리기가
     모두 빠진다(툴바의 「삭제」로 지운 값을 데이터 연결 칸이 모르고, 실행 취소도 안 된다). 잘라내기와 같은 순서를 밟는다. }
@@ -3505,7 +3505,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomEdit.EditSelectAll;
+procedure TCustomEdit.EditSelectAll;
 begin
   SelectAll;
 end;

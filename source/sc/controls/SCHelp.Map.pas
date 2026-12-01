@@ -43,7 +43,7 @@ type
   ///   <para>③ 같은 폼 <b>클래스</b>의 인스턴스가 둘 이상 열려 있으면 같은 <c>key</c> 가 여러 번
   ///   실린다(키는 클래스 기준이므로 중복이 정상이다). 읽는 쪽이 키로 합쳐야 한다.</para>
   /// </remarks>
-  TSCHelpMap = class
+  THelpMap = class
   public
     /// <summary>폼 하나만 JSON 파일로 내보냅니다.</summary>
     /// <param name="AForm">내보낼 폼. <c>nil</c> 이면 아무 일도 하지 않습니다.</param>
@@ -59,7 +59,7 @@ type
     /// </summary>
     /// <param name="AFileName">저장할 파일 경로.</param>
     /// <remarks>
-    ///   주의: <c>ExportToFile</c> 이 컨트롤 트리만 담는 까닭은 <c>TSCMenuItem</c>·<c>TSCToolItem</c>
+    ///   주의: <c>ExportToFile</c> 이 컨트롤 트리만 담는 까닭은 <c>TSCMenuItem</c>·<c>TToolItem</c>
     ///   이 컨트롤이 아니라 <b>컬렉션 항목</b>이라 어느 재귀에도 걸리지 않기 때문이다
     ///   (VCL 의 <c>UpdateActions</c> 가 이 항목들을 갱신하지 못하는 것과 같은 원인).
     ///   설명서의 뼈대는 「메뉴 경로 + 단축키」이므로 그것을 따로 훑는다.
@@ -296,7 +296,7 @@ end;
 { 메뉴 항목을 경로와 함께 평평하게 편다.
   설명서는 트리가 아니라 「파일 > 새 문서」라는 한 줄을 쓰므로, 읽는 쪽이 다시 이어붙이지
   않게 여기서 완성해 준다. }
-procedure SCHelpMapAddMenuItems(AArr: TJsonArray; AItems: TSCMenuItems; const APrefix: string);
+procedure SCHelpMapAddMenuItems(AArr: TJsonArray; AItems: TMenuItems; const APrefix: string);
 begin
   if not Assigned(AItems) then
   begin
@@ -354,7 +354,7 @@ begin
   end;
 end;
 
-procedure SCHelpMapAddToolItems(AArr: TJsonArray; ABar: TSCToolBar);
+procedure SCHelpMapAddToolItems(AArr: TJsonArray; ABar: TToolBar);
 begin
   if not Assigned(ABar) or not Assigned(ABar.Items) then
   begin
@@ -432,14 +432,14 @@ begin
   begin
     var LControl := AParent.Controls[I];
 
-    if LControl is TSCMenuBar then
+    if LControl is TMenuBar then
     begin
-      SCHelpMapAddMenuItems(AMenus, TSCMenuBar(LControl).Items, '');
+      SCHelpMapAddMenuItems(AMenus, TMenuBar(LControl).Items, '');
     end
     else
-    if LControl is TSCToolBar then
+    if LControl is TToolBar then
     begin
-      SCHelpMapAddToolItems(ATools, TSCToolBar(LControl));
+      SCHelpMapAddToolItems(ATools, TToolBar(LControl));
     end;
 
     if LControl is TWinControl then
@@ -449,8 +449,8 @@ begin
   end;
 end;
 
-{$REGION 'TSCHelpMap'}
-class procedure TSCHelpMap.ExportForm(AForm: TCustomForm; const AFileName: string);
+{$REGION 'THelpMap'}
+class procedure THelpMap.ExportForm(AForm: TCustomForm; const AFileName: string);
 begin
   if not Assigned(AForm) then
   begin
@@ -470,7 +470,7 @@ begin
   end;
 end;
 
-class procedure TSCHelpMap.ExportToFile(const AFileName: string);
+class procedure THelpMap.ExportToFile(const AFileName: string);
 begin
   var LRoot := TJsonObject.Create;
   try
@@ -489,7 +489,7 @@ begin
   end;
 end;
 
-class procedure TSCHelpMap.ExportUI(const AFileName: string);
+class procedure THelpMap.ExportUI(const AFileName: string);
 begin
   var LRoot := TJsonObject.Create;
   try

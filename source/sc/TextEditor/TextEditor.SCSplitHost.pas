@@ -70,7 +70,7 @@ type
     FOwnGroup: TSCSharedEditorGroup;
     FSplitEditor: TCustomTextEditor;
     FSplitMode: TSCEditorSplitMode;
-    FSplitter: TSCSplitter;
+    FSplitter: TSplitter;
     FUnsplitPending: Boolean;
 
     FOnCreateSplitEditor: TSCSplitEditorEvent;
@@ -169,8 +169,8 @@ const
 type
   TSplitEditorClass = class of TCustomTextEditor;
 
-  /// <summary>두 번 누름을 알리는 분할선 — <c>TSCSplitter</c> 는 <c>DblClick</c> 을 내놓지 않는다.</summary>
-  TSCSplitHostBar = class(TSCSplitter)
+  /// <summary>두 번 누름을 알리는 분할선 — <c>TSplitter</c> 는 <c>DblClick</c> 을 내놓지 않는다.</summary>
+  TSCSplitHostBar = class(TSplitter)
   private
     FOnDoubleClick: TNotifyEvent;
   protected

@@ -4,11 +4,11 @@
 /// </summary>
 /// <remarks>
 ///   <para>지금까지 명령은 코드로만 만들 수 있었습니다(<c>SCCmd('file.save')...</c>).
-///   <c>TSCCommandAction</c> 은 <b>이미 있는</b> 명령에 연결만 하므로, 디자이너만 쓰는 사람은
+///   <c>TCommandAction</c> 은 <b>이미 있는</b> 명령에 연결만 하므로, 디자이너만 쓰는 사람은
 ///   결국 코드를 열어야 했습니다. 이 컴포넌트가 그 구멍을 메웁니다 — 폼에 놓고 컬렉션에
 ///   항목을 추가하면 그것이 곧 명령이고, 툴바·메뉴는 <c>CommandName</c> 만 적으면 됩니다.</para>
 ///
-///   <para>주의: <b>등록 대상 스코프</b>는 <see cref="TSCCommandList.Scope"/> 로 정합니다. 기본은
+///   <para>주의: <b>등록 대상 스코프</b>는 <see cref="TCommandList.Scope"/> 로 정합니다. 기본은
 ///   <c>cskForm</c> — Owner 사슬에서 가장 가까운 <c>ISCCommandScope</c>(보통 <c>TSCForm</c>)를
 ///   찾아 거기에 넣습니다. 폼이 없으면 전역으로 폴백합니다.</para>
 ///
@@ -28,12 +28,12 @@ uses
 {$ENDREGION}
 
 type
-  TSCCommandList = class;
+  TCommandList = class;
 
   /// <summary>
   ///   명령 하나를 디자이너에서 기술하는 컬렉션 항목.
   /// </summary>
-  TSCCommandItem = class(TCollectionItem)
+  TCommandItem = class(TCollectionItem)
   private
     FCaption: string;
     FCategory: string;
@@ -52,7 +52,7 @@ type
 
     FOnExecute: TNotifyEvent;
     FOnUpdate: TNotifyEvent;
-    function  GetList: TSCCommandList;
+    function  GetList: TCommandList;
     procedure SetCaption(const AValue: string);
     procedure SetCategory(const AValue: string);
     procedure SetChecked(AValue: Boolean);
@@ -131,7 +131,7 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: <b>디자이너에서 상황에 따라 켜고 끄는 유일한 길</b>이다. 코드의
-    ///   <c>EnabledPredicate</c> 에 해당하는 자리로, <c>TSCCommandManager</c> 가 유휴
+    ///   <c>EnabledPredicate</c> 에 해당하는 자리로, <c>TCommandManager</c> 가 유휴
     ///   시점에 불러 준다 — 이것이 없으면 「선택이 있을 때만 활성」 같은 가장 흔한
     ///   요구가 곧바로 코드로 내려간다.
     ///   <para>여기서 오래 걸리는 일을 하지 말 것 — 유휴마다 돈다.</para>
@@ -140,15 +140,15 @@ type
   end;
 
   /// <summary>명령 항목 컬렉션.</summary>
-  TSCCommandItems = class(TSCOwnedCollection)
+  TCommandItems = class(TSCOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCCommandItem;
-    procedure SetItem(AIndex: Integer; const AValue: TSCCommandItem);
+    function  GetItem(AIndex: Integer): TCommandItem;
+    procedure SetItem(AIndex: Integer; const AValue: TCommandItem);
   protected
     /// <summary>항목이 사라지기 전에 그 항목이 심어 둔 명령을 걷는다.</summary>
     /// <remarks>
     ///   주의: <b>항목은 <c>Apply</c> 에서 자기 자신을 캡처한 클로저를 명령 매니저에 심는다.</b>
-    ///   목록 전체가 파괴될 때는 <c>TSCCommandList.Destroy</c> 가 그것을 걷었지만,
+    ///   목록 전체가 파괴될 때는 <c>TCommandList.Destroy</c> 가 그것을 걷었지만,
     ///   <b>항목 하나만 지우면</b> 아무도 걷지 않아 <b>해제된 항목을 캡처한 클로저가
     ///   명령에 남았다</b> — 그 명령을 실행하는 순간 해제된 메모리를 읽는다.
     ///   <para>소멸자의 주석이 위험을 정확히 적고 있었는데 <b>항목 단위 삭제</b>만
@@ -159,7 +159,7 @@ type
     procedure Notify(AItem: TCollectionItem; AAction: TCollectionNotification); override;
   public
     /// <summary>빈 항목을 추가합니다.</summary>
-    function  Add: TSCCommandItem; overload;
+    function  Add: TCommandItem; overload;
     /// <summary>
     ///   명령을 한 줄로 정의해 추가합니다 — 코드로 명령 세트를 조립할 때 쓴다.
     /// </summary>
@@ -170,21 +170,21 @@ type
     /// <param name="AIconName">SVG 아이콘 이름.</param>
     /// <returns>추가된 항목. 나머지 속성은 반환값에 이어서 설정하면 된다.</returns>
     /// <remarks>
-    ///   주의: <see cref="TSCCommandItem.Apply"/> 는 부르지 않는다 — 로드/일괄 설정이 끝난 뒤
-    ///   <see cref="TSCCommandList.ApplyAll"/> 이 한 번에 등록하는 흐름을 깨지 않기 위해서다.
+    ///   주의: <see cref="TCommandItem.Apply"/> 는 부르지 않는다 — 로드/일괄 설정이 끝난 뒤
+    ///   <see cref="TCommandList.ApplyAll"/> 이 한 번에 등록하는 흐름을 깨지 않기 위해서다.
     ///   런타임에 즉시 살리려면 반환된 항목의 <c>Apply</c> 를 직접 부른다.
     /// </remarks>
     function  Add(const ACommandName, ACaption: string; AOnExecute: TNotifyEvent = nil;
-      const AShortcut: string = ''; const AIconName: string = ''): TSCCommandItem; overload;
+      const AShortcut: string = ''; const AIconName: string = ''): TCommandItem; overload;
     /// <summary>이름으로 항목을 찾습니다. 없으면 nil.</summary>
-    function  Find(const AName: string): TSCCommandItem;
+    function  Find(const AName: string): TCommandItem;
 
     /// <summary>인덱스로 명령에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCCommandItem read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TCommandItem read GetItem write SetItem; default;
   end;
 
   /// <summary>명령을 등록할 스코프.</summary>
-  TSCCommandScopeKind = (
+  TCommandScopeKind = (
     /// <summary>Owner 사슬에서 찾은 폼 스코프(없으면 전역).</summary>
     cskForm,
     /// <summary>전역 스코프.</summary>
@@ -195,10 +195,10 @@ type
   ///   디자이너에 놓는 명령 목록. <c>TActionList</c> 자리를 대신합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCCommandList = class(TComponent)
+  TCommandList = class(TComponent)
   private
-    FItems: TSCCommandItems;
-    FScope: TSCCommandScopeKind;
+    FItems: TCommandItems;
+    FScope: TCommandScopeKind;
     FRegistered: TStringList;   { 우리가 <b>만든</b> 명령 — 해제할 때 매니저에서 지운다 }
     { 주의: 우리가 <b>핸들러를 심은</b> 명령. FRegistered 의 상위집합이다.
       명령이 이미 있으면(남이 만들었으면) 그것을 지울 수는 없지만, 거기에 심은
@@ -210,20 +210,20 @@ type
       <c>FOwner</c> 를 nil 로 만든다 — 그래서 우리 소멸자가 도는 시점엔 <c>Owner</c> 가
       이미 없고, <see cref="TargetManager"/> 의 사슬 탐색이 한 번도 돌지 못해 <b>전역</b>
       매니저로 폴백한다. 등록은 폼 스코프에, 해제는 전역에서 시도하니 찾지 못한다.
-      주의: 쓰기 전에 <see cref="SCCommand.TSCCommandManager.IsAlive"/> 로 살아 있는지 묻는다 —
+      주의: 쓰기 전에 <see cref="SCCommand.TCommandManager.IsAlive"/> 로 살아 있는지 묻는다 —
       매니저는 <c>TComponent</c> 가 아니라 해제 통지를 받을 수 없다. }
-    FUsedManager: TSCCommandManager;
-    procedure SetItems(const AValue: TSCCommandItems);
-    procedure SetScope(AValue: TSCCommandScopeKind);
+    FUsedManager: TCommandManager;
+    procedure SetItems(const AValue: TCommandItems);
+    procedure SetScope(AValue: TCommandScopeKind);
     function  IsItemsStored: Boolean;
   protected
     /// <summary>항목이 심어 둔 명령을 매니저에서 걷는다(항목이 사라질 때).</summary>
     /// <param name="AItem">사라지는 항목.</param>
     /// <summary>명령에 심어 둔 핸들러를 걷는다(명령 자체는 남긴다).</summary>
     /// <summary>해제할 때 쓸 매니저 — 등록에 쓴 것을 우선한다(사슬을 다시 타지 않는다).</summary>
-    function  EffectiveManager: TSCCommandManager;
+    function  EffectiveManager: TCommandManager;
     procedure UnhookCommand(const AName: string);
-    procedure UnregisterItem(AItem: TSCCommandItem); virtual;
+    procedure UnregisterItem(AItem: TCommandItem); virtual;
     procedure Loaded; override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -236,7 +236,7 @@ type
     ///   <c>cskForm</c> 이면 Owner 사슬에서 가장 가까운 <c>ISCCommandScope</c> 를 찾고,
     ///   없으면 전역으로 폴백합니다.
     /// </remarks>
-    function  TargetManager: TSCCommandManager;
+    function  TargetManager: TCommandManager;
 
     /// <summary>모든 항목을 명령으로 등록·갱신합니다.</summary>
     procedure ApplyAll;
@@ -245,16 +245,16 @@ type
     procedure Execute(const AName: string);
   published
     /// <summary>명령 목록.</summary>
-    property Items: TSCCommandItems read FItems write SetItems stored IsItemsStored;
+    property Items: TCommandItems read FItems write SetItems stored IsItemsStored;
     /// <summary>등록할 스코프. 기본 <c>cskForm</c>.</summary>
-    property Scope: TSCCommandScopeKind read FScope write SetScope default cskForm;
+    property Scope: TCommandScopeKind read FScope write SetScope default cskForm;
   end;
 
 implementation
 
-{$REGION 'TSCCommandItem'}
+{$REGION 'TCommandItem'}
 
-constructor TSCCommandItem.Create(ACollection: TCollection);
+constructor TCommandItem.Create(ACollection: TCollection);
 begin
   inherited;
 
@@ -264,17 +264,17 @@ begin
   FGroupIndex := 0;
 end;
 
-function TSCCommandItem.GetList: TSCCommandList;
+function TCommandItem.GetList: TCommandList;
 begin
   Result := nil;
 
-  if Assigned(Collection) and (Collection.Owner is TSCCommandList) then
+  if Assigned(Collection) and (Collection.Owner is TCommandList) then
   begin
-    Result := TSCCommandList(Collection.Owner);
+    Result := TCommandList(Collection.Owner);
   end;
 end;
 
-function TSCCommandItem.GetDisplayName: string;
+function TCommandItem.GetDisplayName: string;
 begin
   if FCommandName <> '' then
   begin
@@ -284,7 +284,7 @@ begin
   Result := inherited GetDisplayName;
 end;
 
-function TSCCommandItem.Command: TSCCommand;
+function TCommandItem.Command: TSCCommand;
 begin
   Result := nil;
 
@@ -303,7 +303,7 @@ begin
   Result := LMgr.Get(FCommandName);
 end;
 
-procedure TSCCommandItem.Apply;
+procedure TCommandItem.Apply;
 begin
   var LList := GetList;
   if not Assigned(LList) or (FCommandName = '') then
@@ -406,7 +406,7 @@ begin
   LCmd.Tag := FTag;
 
   { 주의: 이벤트는 매번 다시 감싼다 — 디자이너가 핸들러를 바꿔 달았을 수 있다.
-    Self 를 캡처하므로 이 항목이 사라지면 명령도 지워야 한다(TSCCommandList.Destroy). }
+    Self 를 캡처하므로 이 항목이 사라지면 명령도 지워야 한다(TCommandList.Destroy). }
   var LItem := Self;
   LCmd.OnExecute :=
     procedure
@@ -436,11 +436,11 @@ begin
     end;
 end;
 
-procedure TSCCommandItem.Assign(ASource: TPersistent);
+procedure TCommandItem.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCCommandItem then
+  if ASource is TCommandItem then
   begin
-    var LSrc := TSCCommandItem(ASource);
+    var LSrc := TCommandItem(ASource);
     FCommandName := LSrc.FCommandName;
     FCaption := LSrc.FCaption;
     FCategory := LSrc.FCategory;
@@ -465,7 +465,7 @@ begin
   inherited;
 end;
 
-procedure TSCCommandItem.SetCommandName(const AValue: string);
+procedure TCommandItem.SetCommandName(const AValue: string);
 begin
   if FCommandName = AValue then
   begin
@@ -477,7 +477,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCCommandItem.SetCaption(const AValue: string);
+procedure TCommandItem.SetCaption(const AValue: string);
 begin
   if FCaption = AValue then
   begin
@@ -489,7 +489,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCCommandItem.SetCategory(const AValue: string);
+procedure TCommandItem.SetCategory(const AValue: string);
 begin
   if FCategory = AValue then
   begin
@@ -501,7 +501,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCCommandItem.SetDisabledHint(const AValue: string);
+procedure TCommandItem.SetDisabledHint(const AValue: string);
 begin
   if FDisabledHint = AValue then
   begin
@@ -513,7 +513,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCCommandItem.SetGroupIndex(AValue: Integer);
+procedure TCommandItem.SetGroupIndex(AValue: Integer);
 begin
   if FGroupIndex = AValue then
   begin
@@ -525,7 +525,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCCommandItem.SetSecondaryShortcuts(const AValue: string);
+procedure TCommandItem.SetSecondaryShortcuts(const AValue: string);
 begin
   if FSecondaryShortcuts = AValue then
   begin
@@ -537,7 +537,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCCommandItem.SetHint(const AValue: string);
+procedure TCommandItem.SetHint(const AValue: string);
 begin
   if FHint = AValue then
   begin
@@ -549,7 +549,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCCommandItem.SetDescription(const AValue: string);
+procedure TCommandItem.SetDescription(const AValue: string);
 begin
   if FDescription = AValue then
   begin
@@ -561,7 +561,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCCommandItem.SetIconName(const AValue: string);
+procedure TCommandItem.SetIconName(const AValue: string);
 begin
   if FIconName = AValue then
   begin
@@ -573,7 +573,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCCommandItem.SetShortcut(const AValue: string);
+procedure TCommandItem.SetShortcut(const AValue: string);
 begin
   if FShortcut = AValue then
   begin
@@ -585,7 +585,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCCommandItem.SetEnabled(AValue: Boolean);
+procedure TCommandItem.SetEnabled(AValue: Boolean);
 begin
   if FEnabled = AValue then
   begin
@@ -597,7 +597,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCCommandItem.SetVisible(AValue: Boolean);
+procedure TCommandItem.SetVisible(AValue: Boolean);
 begin
   if FVisible = AValue then
   begin
@@ -609,7 +609,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCCommandItem.SetChecked(AValue: Boolean);
+procedure TCommandItem.SetChecked(AValue: Boolean);
 begin
   if FChecked = AValue then
   begin
@@ -623,15 +623,15 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCommandItems'}
+{$REGION 'TCommandItems'}
 
-function TSCCommandItems.Add: TSCCommandItem;
+function TCommandItems.Add: TCommandItem;
 begin
-  Result := TSCCommandItem(inherited Add);
+  Result := TCommandItem(inherited Add);
 end;
 
-function TSCCommandItems.Add(const ACommandName, ACaption: string; AOnExecute: TNotifyEvent;
-  const AShortcut, AIconName: string): TSCCommandItem;
+function TCommandItems.Add(const ACommandName, ACaption: string; AOnExecute: TNotifyEvent;
+  const AShortcut, AIconName: string): TCommandItem;
 begin
   Result := Add;
   { 주의: CommandName 을 <b>맨 나중에</b> 넣는다 — 그 순간 명령이 등록되므로, 앞서 넣으면 단축키·아이콘 없이 만들어진다. }
@@ -642,7 +642,7 @@ begin
   Result.CommandName := ACommandName;
 end;
 
-function TSCCommandItems.Find(const AName: string): TSCCommandItem;
+function TCommandItems.Find(const AName: string): TCommandItem;
 begin
   Result := nil;
 
@@ -655,51 +655,51 @@ begin
   end;
 end;
 
-procedure TSCCommandItems.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
+procedure TCommandItems.Notify(AItem: TCollectionItem; AAction: TCollectionNotification);
 begin
   { RTL 은 삭제 경로로 cnExtracting 을, 소유 해제에서 cnDeleting 을 보내므로 둘 다 본다. }
   if AAction in [cnDeleting, cnExtracting] then
   begin
     var LOwner := GetOwner;
-    if LOwner is TSCCommandList then
+    if LOwner is TCommandList then
     begin
-      TSCCommandList(LOwner).UnregisterItem(TSCCommandItem(AItem));
+      TCommandList(LOwner).UnregisterItem(TCommandItem(AItem));
     end;
   end;
 
   inherited Notify(AItem, AAction);
 end;
 
-function TSCCommandItems.GetItem(AIndex: Integer): TSCCommandItem;
+function TCommandItems.GetItem(AIndex: Integer): TCommandItem;
 begin
-  Result := TSCCommandItem(inherited Items[AIndex]);
+  Result := TCommandItem(inherited Items[AIndex]);
 end;
 
-procedure TSCCommandItems.SetItem(AIndex: Integer; const AValue: TSCCommandItem);
+procedure TCommandItems.SetItem(AIndex: Integer; const AValue: TCommandItem);
 begin
   inherited Items[AIndex] := AValue;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCCommandList'}
+{$REGION 'TCommandList'}
 
-function TSCCommandList.IsItemsStored: Boolean;
+function TCommandList.IsItemsStored: Boolean;
 begin
   Result := Items.Count > 0;
 end;
 
-constructor TSCCommandList.Create(AOwner: TComponent);
+constructor TCommandList.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FItems := TSCCommandItems.Create(Self, TSCCommandItem);
+  FItems := TCommandItems.Create(Self, TCommandItem);
   FRegistered := TStringList.Create;
   FHooked := TStringList.Create;
   FScope := cskForm;
 end;
 
-function TSCCommandList.EffectiveManager: TSCCommandManager;
+function TCommandList.EffectiveManager: TCommandManager;
 begin
   { 주의: 등록에 쓴 매니저를 우선한다. 소멸자에서는 Owner 가 이미 nil 이라(위 FUsedManager
     주석 참조) TargetManager 가 전역으로 폴백해 엉뚱한 곳에서 명령을 찾는다. }
@@ -712,7 +712,7 @@ begin
   Result := TargetManager;
 end;
 
-procedure TSCCommandList.UnhookCommand(const AName: string);
+procedure TCommandList.UnhookCommand(const AName: string);
 begin
   if AName = '' then
   begin
@@ -737,7 +737,7 @@ begin
   LCmd.OnUpdate := nil;
 end;
 
-procedure TSCCommandList.UnregisterItem(AItem: TSCCommandItem);
+procedure TCommandList.UnregisterItem(AItem: TCommandItem);
 begin
   if not Assigned(AItem) or (AItem.CommandName = '') then
   begin
@@ -778,7 +778,7 @@ begin
   FRegistered.Delete(LIndex);
 end;
 
-destructor TSCCommandList.Destroy;
+destructor TCommandList.Destroy;
 begin
   { 주의: <b>심은 것을 먼저 걷는다</b> — 순서가 중요하다. 아래에서 우리가 만든 명령은
     통째로 지우지만, <b>이미 있던 명령에 심은 핸들러</b>는 그 명령이 살아남으므로
@@ -809,7 +809,7 @@ begin
   inherited;
 end;
 
-procedure TSCCommandList.Loaded;
+procedure TCommandList.Loaded;
 begin
   inherited;
 
@@ -817,11 +817,11 @@ begin
   ApplyAll;
 end;
 
-function TSCCommandList.TargetManager: TSCCommandManager;
+function TCommandList.TargetManager: TCommandManager;
 begin
   if FScope = cskGlobal then
   begin
-    Exit(TSCCommandManager.Instance);
+    Exit(TCommandManager.Instance);
   end;
 
   { Owner 사슬에서 가장 가까운 스코프를 찾는다. }
@@ -841,10 +841,10 @@ begin
     LOwner := LOwner.Owner;
   end;
 
-  Result := TSCCommandManager.Instance;
+  Result := TCommandManager.Instance;
 end;
 
-procedure TSCCommandList.ApplyAll;
+procedure TCommandList.ApplyAll;
 begin
   for var I := 0 to FItems.Count - 1 do
   begin
@@ -852,7 +852,7 @@ begin
   end;
 end;
 
-procedure TSCCommandList.Execute(const AName: string);
+procedure TCommandList.Execute(const AName: string);
 begin
   var LMgr := TargetManager;
   if not Assigned(LMgr) then
@@ -863,12 +863,12 @@ begin
   LMgr.Execute(AName);
 end;
 
-procedure TSCCommandList.SetItems(const AValue: TSCCommandItems);
+procedure TCommandList.SetItems(const AValue: TCommandItems);
 begin
   FItems.Assign(AValue);
 end;
 
-procedure TSCCommandList.SetScope(AValue: TSCCommandScopeKind);
+procedure TCommandList.SetScope(AValue: TCommandScopeKind);
 begin
   if FScope = AValue then
   begin

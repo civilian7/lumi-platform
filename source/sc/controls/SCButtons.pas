@@ -37,7 +37,7 @@ type
   ///   UI Automation 트리에 아예 나타나지 않았다. 윈도우드로 전환하고 <see cref="ISCAccessible"/>
   ///   를 구현해 버튼(urButton + Invoke 패턴)으로 노출한다. TabStop 은 기본 False 를 유지하므로
   ///   클릭해도 포커스를 빼앗지 않는다(무포커스 동작 유지).</para></summary>
-  TSCFlatButton = class(TSCCustomControl, ISCAccessible)
+  TFlatButton = class(TSCCustomControl, ISCAccessible)
   private
     FHot: Boolean;
     FImageIndex: Integer;
@@ -58,7 +58,7 @@ type
     procedure DoClick; virtual;
     /// <summary>지금 "눌린" 모습으로 그려야 하는가. 기본은 마우스로 누르고 있는 동안만.</summary>
     /// <remarks>
-    ///   주의: 토글 버튼은 손을 떼도 눌린 채로 남아야 한다 — <see cref="TSCSpeedButton.Down"/> 이
+    ///   주의: 토글 버튼은 손을 떼도 눌린 채로 남아야 한다 — <see cref="TSpeedButton.Down"/> 이
     ///   이것을 넓힌다. 그리기·상태 해석이 모두 이 게터를 지나므로 한 곳만 넓히면 된다.
     /// </remarks>
     function  GetPressed: Boolean; virtual;
@@ -67,7 +67,7 @@ type
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>포커스가 있으면 안쪽에 점선 사각형을 그린다. 파생 Paint 가 끝에서 부른다.</summary>
     /// <remarks>
     ///   주의: <b>표시는 TSCButton 과 같아야 한다</b> — 컨트롤마다 다르면 그것부터 어색하다.
@@ -122,18 +122,18 @@ type
 
   /// <summary>포커스 가능 버튼 공통 베이스(TSCCustomControl 기반, TabStop).
   ///   상태·마우스·클릭 디스패치 제공. 파생이 Paint 로 렌더.</summary>
-  TSCButtonControl = class(TSCCustomControl)
+  TButtonControl = class(TSCCustomControl)
   private
     FHot: Boolean;
     FPressed: Boolean;
     FApplyingSize: Boolean;
-    FSize: TSCButtonSize;
+    FSize: TButtonSize;
 
     FOnClick: TNotifyEvent;
 
     procedure CMMouseEnter(var AMsg: TMessage); message CM_MOUSEENTER;
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
-    procedure SetSize(AValue: TSCButtonSize);
+    procedure SetSize(AValue: TButtonSize);
   protected
     function  ButtonState: TSCStyleState;
     procedure ApplySizeMetrics; virtual;
@@ -163,7 +163,7 @@ type
   published
     /// <summary>크기 프리셋. bsCustom(기본)은 직접 지정한 크기를 유지하고,
     ///   Small/Medium/Large 는 높이·폰트 메트릭을 적용합니다.</summary>
-    property Size: TSCButtonSize read FSize write SetSize default bsCustom;
+    property Size: TButtonSize read FSize write SetSize default bsCustom;
 
     /// <summary>버튼을 눌렀을 때 발생합니다(마우스·Space·Enter 모두 같은 경로).</summary>
     /// <remarks>
@@ -175,7 +175,7 @@ type
   end;
 
   /// <summary>자주 쓰는 버튼 종류 — Kind 설정 시 아이콘(SvgIcons)+캡션(SLang)을 공용 리소스에서 자동 채운다.</summary>
-  TSCButtonKind = (
+  TButtonKind = (
     bkNone,
     bkOK,
     bkCancel,
@@ -199,7 +199,7 @@ type
   ///   테마 적용 버튼. TSCCustomControl 기반 D2D 렌더링. VCL 스타일 간섭 없음.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCButton = class(TSCButtonControl, ISCAccessible, ISCUIAAccessKey)
+  TSCButton = class(TButtonControl, ISCAccessible, ISCUIAAccessKey)
   private
     FCancel: Boolean;
     { 주의: <c>Caption</c> 의 <b>캐시</b>다 — 여기에 직접 쓰지 마라. 값의 주인은
@@ -210,33 +210,33 @@ type
     FCommand: TSCCommand;
     FDefault: Boolean;
     FDescription: string;
-    FDisplay: TSCButtonDisplay;
+    FDisplay: TButtonDisplay;
     FIconName: string;
-    FIconPosition: TSCIconPosition;
+    FIconPosition: TIconPosition;
     FImageIndex: Integer;
     FImages: TSCImageList;
-    FKind: TSCButtonKind;
+    FKind: TButtonKind;
     FLangKey: string;
     FModalResult: TModalResult;
     FRadius: Integer;
     FValidates: Boolean;
-    FVariant: TSCButtonVariant;
+    FVariant: TButtonVariant;
 
     /// <summary>캡션이 넘치면 <c>PreferredWidth</c> 만큼 넓힌다(줄이지는 않는다).</summary>
     procedure FitCaptionWidth;
     procedure SetCommand(AValue: TSCCommand);
     procedure SetDefault(AValue: Boolean);
     procedure SetDescription(const AValue: string);
-    procedure SetDisplay(AValue: TSCButtonDisplay);
+    procedure SetDisplay(AValue: TButtonDisplay);
     procedure SetIconName(const AValue: string);
-    procedure SetIconPosition(AValue: TSCIconPosition);
+    procedure SetIconPosition(AValue: TIconPosition);
     procedure ImagesChanged(ASender: TObject);
     procedure SetImageIndex(AValue: Integer);
     procedure SetImages(AValue: TSCImageList);
-    procedure SetKind(AValue: TSCButtonKind);
+    procedure SetKind(AValue: TButtonKind);
     procedure SetLangKey(const AValue: string);
     procedure SetRadius(AValue: Integer);
-    procedure SetVariant(AValue: TSCButtonVariant);
+    procedure SetVariant(AValue: TButtonVariant);
     procedure CMDialogChar(var AMsg: TCMDialogChar); message CM_DIALOGCHAR;
     procedure CMDialogKey(var AMsg: TCMDialogKey); message CM_DIALOGKEY;
     /// <summary>캡션이 바뀌면 캐시를 다시 뜨고 폭·그림을 되맞춥니다.</summary>
@@ -263,7 +263,7 @@ type
     procedure Loaded; override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure ThemeChanged; override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -312,7 +312,7 @@ type
     ///   DFM 스트리밍 대상이 아니므로 public 으로 유지합니다(코드에서 대입).</summary>
     /// <remarks>
     ///   주의: 디자이너에서 묶으려면 이것 말고 <see cref="Action"/> 을 쓴다 —
-    ///   <c>TSCCommandAction</c>(<c>CommandName</c> 만 지정)을 폼에 놓고 연결하면 된다.
+    ///   <c>TCommandAction</c>(<c>CommandName</c> 만 지정)을 폼에 놓고 연결하면 된다.
     /// </remarks>
     property Command: TSCCommand read FCommand write SetCommand;
   published
@@ -322,7 +322,7 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: <b>SC 컨트롤은 지금까지 <c>Action</c> 을 published 하지 않았다</b> — VCL 액션도,
-    ///   <c>SCActions</c> 의 전용 액션도, <c>TSCCommandAction</c> 도 디자이너에서 버튼에
+    ///   <c>SCActions</c> 의 전용 액션도, <c>TCommandAction</c> 도 디자이너에서 버튼에
     ///   묶을 방법이 없었다.
     /// </remarks>
     property Action;
@@ -346,14 +346,14 @@ type
     /// <summary>캡션 아래 보조 설명(Display=bdIconTextDesc 에서 표시).</summary>
     property Description: string read FDescription write SetDescription;
     /// <summary>콘텐츠 표시 형태(기본 bdIconText; 아이콘 없으면 텍스트만).</summary>
-    property Display: TSCButtonDisplay read FDisplay write SetDisplay default bdIconText;
+    property Display: TButtonDisplay read FDisplay write SetDisplay default bdIconText;
     property Enabled;
     /// <summary>
     ///   아이콘의 SVG 레지스트리 이름. <see cref="ImageIndex"/> 가 유효하면 그쪽이 우선합니다.
     /// </summary>
     property IconName: string read FIconName write SetIconName;
     /// <summary>아이콘 위치(기본 ipLeft).</summary>
-    property IconPosition: TSCIconPosition read FIconPosition write SetIconPosition default ipLeft;
+    property IconPosition: TIconPosition read FIconPosition write SetIconPosition default ipLeft;
     /// <summary>SVG 이미지 리스트. 지정 + ImageIndex 유효 시 IconName 보다 우선해 그린다.</summary>
     property Images: TSCImageList read FImages write SetImages;
     /// <summary>Images 에서 그릴 항목 인덱스. -1 이면 미사용.</summary>
@@ -362,7 +362,7 @@ type
     ///   표준 버튼 종류(확인·취소·도움말 등). <c>bkNone</c>(기본)이 아니면 캡션·아이콘·
     ///   <see cref="ModalResult"/> 가 그 종류에 맞게 채워집니다.
     /// </summary>
-    property Kind: TSCButtonKind read FKind write SetKind default bkNone;
+    property Kind: TButtonKind read FKind write SetKind default bkNone;
     /// <summary>
     ///   다국어 리소스 키. 지정하면 캡션을 <c>SLang(LangKey)</c> 로 채우고 언어가 바뀔 때
     ///   자동으로 다시 읽습니다.
@@ -377,7 +377,7 @@ type
     ///   모두 돌지 않는다. 확인·저장 단추에 켠다.
     /// </summary>
     /// <remarks>
-    ///   폼 안 대화상자(<c>TSCInlineDialog</c>) 안의 단추면 그 대화상자의 칸만, 아니면 폼 전체를 본다.
+    ///   폼 안 대화상자(<c>TInlineDialog</c>) 안의 단추면 그 대화상자의 칸만, 아니면 폼 전체를 본다.
     ///   규칙은 칸(<c>Required</c>·<c>Rule</c>…)과 <c>Validator.Field</c> 에 둔다.
     /// </remarks>
     property Validates: Boolean read FValidates write FValidates default False;
@@ -386,14 +386,14 @@ type
     property TabOrder;
     property TabStop;
     /// <summary>의미별 색 변형(기본 bvDefault).</summary>
-    property Variant: TSCButtonVariant read FVariant write SetVariant default bvDefault;
+    property Variant: TButtonVariant read FVariant write SetVariant default bvDefault;
   end;
 
   /// <summary>
   ///   포커스를 받지 않는 플랫 버튼. 테마/다국어/SVG 아이콘 지원.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCSpeedButton = class(TSCFlatButton)
+  TSpeedButton = class(TFlatButton)
   private
     FAllowAllUp: Boolean;
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c> 이고 갱신은
@@ -418,7 +418,7 @@ type
     function  ButtonCaption: string; override;
     procedure DoClick; override;
     function  GetPressed: Boolean; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -430,8 +430,8 @@ type
     /// <param name="AValue">표시할 글자.</param>
     /// <returns>항상 True.</returns>
     /// <remarks>
-    ///   주의: 조상 <c>TSCFlatButton</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
-    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>ESCControlError</c> 를 낸다.
+    ///   주의: 조상 <c>TFlatButton</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
+    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
     /// <summary>
@@ -504,9 +504,9 @@ type
   ///   SVG 아이콘 전용 버튼. 포커스 없음. 아이콘 중앙 배치, 선택적 캡션.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCImageButton = class(TSCSpeedButton)
+  TImageButton = class(TSpeedButton)
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
   published
@@ -518,13 +518,13 @@ type
   ///   메뉴 버튼. 포커스 없음. 클릭 시 팝업 메뉴 표시.
   /// </summary>
   /// <remarks>
-  ///   구 이름은 TSCDropdownButton 이었으나, SCDropDownButton 유닛의
-  ///   TSCDropDownButton(대소문자만 다른 동일 식별자) 및 SCBar 의 동명 별칭과
+  ///   구 이름은 TDropDownButton 이었으나, SCDropDownButton 유닛의
+  ///   TDropDownButton(대소문자만 다른 동일 식별자) 및 SCBar 의 동명 별칭과
   ///   충돌해 개명했다. Delphi 식별자는 대소문자를 구분하지 않으므로 셋이
   ///   같은 이름으로 취급되어, uses 순서에 따라 다른 클래스로 해석됐다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCMenuButton = class(TSCSpeedButton)
+  TMenuButton = class(TSpeedButton)
   private
     FDropdownMenu: TSCPopupMenu;
     /// <summary>드롭다운이 떠 있는 동안 True. <see cref="UIAExpanded"/> 가 이것을 답한다.</summary>
@@ -535,7 +535,7 @@ type
   protected
     procedure DoClick; override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
@@ -543,14 +543,14 @@ type
     /// <summary>UIA 패턴 — Invoke + ExpandCollapse(드롭다운 메뉴).</summary>
     function  UIAPatterns: TSCUIAPatterns; override;
     /// <summary>드롭다운이 지금 떠 있는지.</summary>
-    /// <remarks>주의: 재정의하지 않으면 조상(<c>TSCFlatButton</c>)의 <b>항상 False</b> 가 답한다 —
+    /// <remarks>주의: 재정의하지 않으면 조상(<c>TFlatButton</c>)의 <b>항상 False</b> 가 답한다 —
     ///   ExpandCollapse 를 광고해 놓고 <b>열려도 "닫힘"이라 답하게</b> 된다.</remarks>
     function  UIAExpanded: Boolean; override;
     /// <summary>UIA ExpandCollapse — 확장 시 드롭다운 메뉴를 띄운다(축소는 no-op — 메뉴가 스스로 닫힌다).</summary>
     procedure UIAExpandSelf(const AExpand: Boolean); override;
   published
     /// <summary>
-    ///   연결할 표준 액션. 조상(<see cref="TSCSpeedButton"/>)이 캡션·활성·체크를 끌어옵니다.
+    ///   연결할 표준 액션. 조상(<see cref="TSpeedButton"/>)이 캡션·활성·체크를 끌어옵니다.
     /// </summary>
     /// <remarks>
     ///   주의: 재공개하지 않으면 조상이 <c>published</c> 해 두어도 <b>오브젝트 인스펙터에
@@ -567,7 +567,7 @@ type
   ///   토글 버튼 (On/Off 스위치). 테마 지원.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCToggleButton = class(TSCButtonControl, ISCAccessible)
+  TToggleButton = class(TButtonControl, ISCAccessible)
   private
     FChecked: Boolean;
     FLangKeyOff: string;
@@ -591,16 +591,16 @@ type
     /// <summary>언어가 바뀔 때 <c>LangKey</c> 로 캡션을 다시 읽습니다.</summary>
     procedure ApplyLanguage; override;
     procedure DoClick; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
     /// <summary>표시할 글자를 <b>받지 않습니다</b>.</summary>
     /// <param name="AValue">쓰이지 않습니다.</param>
-    /// <returns>항상 False — <c>AddControl</c> 이 <c>ESCControlError</c> 로 알립니다.</returns>
+    /// <returns>항상 False — <c>AddControl</c> 이 <c>EControlError</c> 로 알립니다.</returns>
     /// <remarks>
     ///   주의: 이 컨트롤은 <c>TextOn</c>/<c>TextOff</c> 를 그린다. 그런데 조상
-    ///   <c>TSCButtonControl.SetDisplayText</c> 는 <c>Caption</c> 에 쓰고
+    ///   <c>TButtonControl.SetDisplayText</c> 는 <c>Caption</c> 에 쓰고
     ///   <b>True 를 돌려주므로</b>, 재정의하지 않으면 <c>AddControl</c> 이 넘긴 글자가
     ///   <b>아무 데도 그려지지 않은 채 성공으로</b> 보고된다.
     ///   글자는 <c>TextOn</c>/<c>TextOff</c> 로 준다 — <c>AddControl</c> 에는 <c>''</c> 를 넘긴다.
@@ -665,7 +665,7 @@ type
   ///   스플릿 버튼. 왼쪽: 메인 액션, 오른쪽: 드롭다운 화살표 (보조 메뉴).
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCSplitButton = class(TSCSpeedButton)
+  TSplitButton = class(TSpeedButton)
   private
     FDropdownMenu: TSCPopupMenu;
     /// <summary>드롭다운이 떠 있는 동안 True. <see cref="UIAExpanded"/> 가 이것을 답한다.</summary>
@@ -680,7 +680,7 @@ type
     procedure DoClick; override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
@@ -688,7 +688,7 @@ type
     /// <summary>UIA 패턴 — Invoke + ExpandCollapse(보조 메뉴).</summary>
     function  UIAPatterns: TSCUIAPatterns; override;
     /// <summary>드롭다운이 지금 떠 있는지.</summary>
-    /// <remarks>주의: 재정의하지 않으면 조상(<c>TSCFlatButton</c>)의 <b>항상 False</b> 가 답한다 —
+    /// <remarks>주의: 재정의하지 않으면 조상(<c>TFlatButton</c>)의 <b>항상 False</b> 가 답한다 —
     ///   ExpandCollapse 를 광고해 놓고 <b>열려도 "닫힘"이라 답하게</b> 된다.</remarks>
     function  UIAExpanded: Boolean; override;
     /// <summary>UIA Invoke — 메인 액션(드롭다운 영역이 아닌 클릭)을 실행한다.</summary>
@@ -697,7 +697,7 @@ type
     procedure UIAExpandSelf(const AExpand: Boolean); override;
   published
     /// <summary>
-    ///   연결할 표준 액션. 조상(<see cref="TSCSpeedButton"/>)이 캡션·활성·체크를 끌어옵니다.
+    ///   연결할 표준 액션. 조상(<see cref="TSpeedButton"/>)이 캡션·활성·체크를 끌어옵니다.
     /// </summary>
     /// <remarks>
     ///   주의: 재공개하지 않으면 조상이 <c>published</c> 해 두어도 <b>오브젝트 인스펙터에
@@ -715,7 +715,7 @@ type
   ///   아이콘 + 텍스트 조합 버튼. Fluent UI 스타일. D2D 렌더링.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCIconButton = class(TSCFlatButton)
+  TIconButton = class(TFlatButton)
   private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <see cref="CMTextChanged"/> 뿐. }
     FCaption: string;
@@ -732,7 +732,7 @@ type
     /// <summary>액션의 아이콘(ImageName)을 IconName 으로 옮긴다 — 캡션·활성·힌트·표시는 TControl.ActionChange 가 처리한다.</summary>
     procedure ActionChange(Sender: TObject; CheckDefaults: Boolean); override;
     function  ButtonCaption: string; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
@@ -743,8 +743,8 @@ type
     /// <param name="AValue">표시할 글자.</param>
     /// <returns>항상 True.</returns>
     /// <remarks>
-    ///   주의: 조상 <c>TSCFlatButton</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
-    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>ESCControlError</c> 를 낸다.
+    ///   주의: 조상 <c>TFlatButton</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
+    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
     /// <summary>
@@ -772,12 +772,12 @@ type
     property IconSize: Integer read FIconSize write SetIconSize default 24;
   end;
 
-  TSCSegmentedButton = class;
+  TSegmentedButton = class;
 
   /// <summary>
   ///   세그먼트 버튼 항목
   /// </summary>
-  TSCSegmentItem = class(TCollectionItem)
+  TSegmentItem = class(TCollectionItem)
   private
     FCaption: string;
     FEnabled: Boolean;
@@ -801,7 +801,7 @@ type
     /// <summary>세그먼트 아이콘의 SVG 레지스트리 이름.</summary>
     property IconName: string read FIconName write SetIconName;
     /// <summary>
-    ///   <see cref="TSCSegmentedButton.Images"/> 의 아이콘 인덱스. −1(기본)이면
+    ///   <see cref="TSegmentedButton.Images"/> 의 아이콘 인덱스. −1(기본)이면
     ///   <see cref="IconName"/> 을 씁니다.
     /// </summary>
     property ImageIndex: Integer read FImageIndex write SetImageIndex default -1;
@@ -816,9 +816,9 @@ type
   /// <summary>
   ///   세그먼트 버튼 항목 컬렉션
   /// </summary>
-  TSCSegmentItems = class(TSCOwnedCollection)
+  TSegmentItems = class(TSCOwnedCollection)
   private
-    function GetItem(AIndex: Integer): TSCSegmentItem;
+    function GetItem(AIndex: Integer): TSegmentItem;
   protected
     { 주의: 항목이 부르는 <c>Changed</c> 를 <b>실제 다시 그리기로 잇는다</b>.
       이 재정의가 없어서 항목 값을 코드로 바꿔도 <b>화면은 그대로</b>였다 —
@@ -829,31 +829,31 @@ type
     /// <param name="ACaption">표시 텍스트.</param>
     /// <param name="AIconName">SVG 아이콘 이름(선택).</param>
     /// <returns>추가된 세그먼트.</returns>
-    function Add(const ACaption: string; const AIconName: string = ''): TSCSegmentItem;
+    function Add(const ACaption: string; const AIconName: string = ''): TSegmentItem;
 
     /// <summary>인덱스로 세그먼트에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCSegmentItem read GetItem; default;
+    property Items[AIndex: Integer]: TSegmentItem read GetItem; default;
   end;
 
   /// <summary>
   ///   세그먼트 버튼 그룹. 여러 항목 중 <b>하나</b>를 선택합니다.
   /// </summary>
   /// <remarks>
-  ///   주의: <see cref="TSCButtonGroup"/> 와의 구분(구조 검토 R1) — 이 컨트롤은
+  ///   주의: <see cref="TButtonGroup"/> 와의 구분(구조 검토 R1) — 이 컨트롤은
   ///   <b>단일 선택 전용</b>이고 항목이 한 줄로 붙어 한 덩어리처럼 보인다(iOS 세그먼티드 형).
-  ///   다중 토글·토글 없음 모드나 항목별 이벤트가 필요하면 <see cref="TSCButtonGroup"/> 를
+  ///   다중 토글·토글 없음 모드나 항목별 이벤트가 필요하면 <see cref="TButtonGroup"/> 를
   ///   쓴다 — <b>새 코드에는 그쪽을 권한다</b>(모드가 상위 집합이다).
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCSegmentedButton = class(TSCCustomControl, ISCAccessible)
+  TSegmentedButton = class(TSCCustomControl, ISCAccessible)
   private
     FApplyingSize: Boolean;
     FImages: TSCImageList;
-    FItems: TSCSegmentItems;
+    FItems: TSegmentItems;
     FHoverIndex: Integer;
     FPressedIndex: Integer;
     FSelectedIndex: Integer;
-    FSize: TSCButtonSize;
+    FSize: TButtonSize;
 
     FOnChange: TNotifyEvent;
 
@@ -862,9 +862,9 @@ type
     procedure FillSegment(AIndex: Integer; const ARect: TRect; AColor: TColor; AAlpha: Single;
       ARadius: Integer);
     procedure SetImages(AValue: TSCImageList);
-    procedure SetItems(AValue: TSCSegmentItems);
+    procedure SetItems(AValue: TSegmentItems);
     procedure SetSelectedIndex(AValue: Integer);
-    procedure SetSize(AValue: TSCButtonSize);
+    procedure SetSize(AValue: TButtonSize);
     function  IsItemsStored: Boolean;
   protected
     procedure ApplySizeMetrics;
@@ -880,7 +880,7 @@ type
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     // ISCAccessible — UIA 탭(세그먼트 = 상호 배타 탭 집합) 노출.
     function  UIARole: TSCUIARole;
@@ -914,7 +914,7 @@ type
 
   published
     /// <summary>세그먼트 항목. 디자이너 컬렉션 편집기로 편집합니다.</summary>
-    property Items: TSCSegmentItems read FItems write SetItems stored IsItemsStored;
+    property Items: TSegmentItems read FItems write SetItems stored IsItemsStored;
     /// <summary>선택된 항목 인덱스(기본 0 — 첫 항목). 없으면 −1.</summary>
     property SelectedIndex: Integer read FSelectedIndex write SetSelectedIndex default 0;
     /// <summary>
@@ -923,7 +923,7 @@ type
     /// </summary>
     property Images: TSCImageList read FImages write SetImages;
     /// <summary>크기 프리셋(기본 bsCustom). Small/Medium/Large 는 높이·폰트를 적용합니다.</summary>
-    property Size: TSCButtonSize read FSize write SetSize default bsCustom;
+    property Size: TButtonSize read FSize write SetSize default bsCustom;
 
     /// <summary>
     ///   선택이 바뀔 때 발생합니다. <see cref="SelectedIndex"/> 는 이미 새 값입니다.
@@ -932,7 +932,7 @@ type
   end;
 
   /// <summary>뱃지를 붙일 모서리.</summary>
-  TSCBadgeCorner = (
+  TBadgeCorner = (
     bacTopRight,
     bacTopLeft,
     bacBottomRight,
@@ -943,14 +943,14 @@ type
   ///   뱃지 — 알림 개수나 짧은 상태를 나타내는 작은 원형/필 컴포넌트. 테마를 따릅니다.
   /// </summary>
   /// <remarks>
-  ///   <see cref="TSCBadge.AttachTo"/> 로 다른 컨트롤에 붙이면 그 모서리에 <b>겹쳐</b>
+  ///   <see cref="TBadge.AttachTo"/> 로 다른 컨트롤에 붙이면 그 모서리에 <b>겹쳐</b>
   ///   자동 배치됩니다(대상과 같은 <c>Parent</c> 여야 합니다).
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCBadge = class(TSCCustomControl, ISCAccessible)
+  TBadge = class(TSCCustomControl, ISCAccessible)
   private
     FApplyingSize: Boolean;
-    FAttachCorner: TSCBadgeCorner;
+    FAttachCorner: TBadgeCorner;
     FAttachOffsetX: Integer;
     FAttachOffsetY: Integer;
     FAttachTo: TControl;
@@ -958,23 +958,23 @@ type
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <see cref="CMTextChanged"/> 뿐. }
     FCaption: string;
     FLangKey: string;
-    FSize: TSCButtonSize;
+    FSize: TButtonSize;
     FUseAccentColor: Boolean;
 
     procedure CMTextChanged(var AMsg: TMessage); message CM_TEXTCHANGED;
-    procedure SetAttachCorner(AValue: TSCBadgeCorner);
+    procedure SetAttachCorner(AValue: TBadgeCorner);
     procedure SetAttachOffsetX(AValue: Integer);
     procedure SetAttachOffsetY(AValue: Integer);
     procedure SetAttachTo(AValue: TControl);
     procedure SetBadgeColor(AValue: TColor);
     procedure SetLangKey(const AValue: string);
-    procedure SetSize(AValue: TSCButtonSize);
+    procedure SetSize(AValue: TButtonSize);
     procedure SetUseAccentColor(AValue: Boolean);
   protected
     procedure ApplyLanguage; override;
     procedure ApplySizeMetrics;
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>글꼴이 바뀌면 배지 크기를 다시 잡는다.</summary>
     /// <remarks>
     ///   주의: 배지의 폭·높이는 <b>글자에서 나온다</b>(<c>AutoSize</c> — 높이는 글꼴 높이,
@@ -989,7 +989,7 @@ type
     /// <returns>항상 True.</returns>
     /// <remarks>
     ///   주의: 조상 <c>TSCCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
-    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>ESCControlError</c> 를 낸다.
+    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
     /// <summary>
@@ -1042,7 +1042,7 @@ type
     /// </remarks>
     property AttachTo: TControl read FAttachTo write SetAttachTo;
     /// <summary>붙일 모서리. 기본 우상단.</summary>
-    property AttachCorner: TSCBadgeCorner read FAttachCorner write SetAttachCorner default bacTopRight;
+    property AttachCorner: TBadgeCorner read FAttachCorner write SetAttachCorner default bacTopRight;
     /// <summary>모서리에서 가로로 밀 거리(px). 양수면 바깥쪽.</summary>
     property AttachOffsetX: Integer read FAttachOffsetX write SetAttachOffsetX default 0;
     /// <summary>모서리에서 세로로 밀 거리(px). 양수면 바깥쪽.</summary>
@@ -1064,7 +1064,7 @@ type
     /// </summary>
     property UseAccentColor: Boolean read FUseAccentColor write SetUseAccentColor default True;
     /// <summary>크기 프리셋(기본 bsCustom). Small/Medium/Large는 폰트 크기를 적용합니다.</summary>
-    property Size: TSCButtonSize read FSize write SetSize default bsCustom;
+    property Size: TButtonSize read FSize write SetSize default bsCustom;
   end;
 
 var
@@ -1135,7 +1135,7 @@ uses
 
 var
   { SC 폼이 아닌 폼의 단추가 쓰는 검증기 — 말풍선을 쥐고 있어 바로 풀면 말풍선이 함께 사라진다. }
-  GButtonValidator: TSCValidator;
+  GButtonValidator: TValidator;
 
 function SCUniformButtonWidth(const AButtons: array of TSCButton;
   AMinWidth: Integer): Integer;
@@ -1240,9 +1240,9 @@ begin
   Result := BtnBgColor(AState = ssHover, AState = ssPressed, AState <> ssDisabled);
 end;
 
-{$REGION 'TSCSpeedButton'}
+{$REGION 'TSpeedButton'}
 
-constructor TSCSpeedButton.Create(AOwner: TComponent);
+constructor TSpeedButton.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1254,14 +1254,14 @@ begin
   Height := 24;
 end;
 
-destructor TSCSpeedButton.Destroy;
+destructor TSpeedButton.Destroy;
 begin
   FreeAndNil(FGlyph);
 
   inherited;
 end;
 
-procedure TSCSpeedButton.ApplyLanguage;
+procedure TSpeedButton.ApplyLanguage;
 begin
   if FLangKey <> '' then
   begin
@@ -1269,12 +1269,12 @@ begin
   end;
 end;
 
-function TSCSpeedButton.ButtonCaption: string;
+function TSpeedButton.ButtonCaption: string;
 begin
   Result := FCaption;
 end;
 
-function TSCSpeedButton.PreferredWidth: Integer;
+function TSpeedButton.PreferredWidth: Integer;
 const
   CPadH = 6;      { Paint 와 같은 값 — 여기서 어긋나면 잰 폭이 그리는 폭과 달라진다 }
   CIconGap = 4;
@@ -1285,11 +1285,11 @@ begin
     주의: 그래서 "캔버스가 없으면 현재 Width" 로 물러나는 경로가 <b>없다</b> — 처음에 Width 를
     넣어 두면 어느 경로로도 쓰이지 않는 죽은 대입이 된다(H2077). }
   var LCanvas := D2D;
-  var LTemp: TSCD2DCanvas := nil;
+  var LTemp: TD2DCanvas := nil;
   try
     if LCanvas = nil then
     begin
-      LTemp := TSCD2DCanvas.Create;
+      LTemp := TD2DCanvas.Create;
       LTemp.PPI := CurrentPPI;   { 주의: 재는 배율과 그리는 배율을 맞춘다 — 갈리면 상자가 글자보다 작게 잡힌다 }
       LCanvas := LTemp;
     end;
@@ -1328,7 +1328,7 @@ begin
   end;
 end;
 
-procedure TSCSpeedButton.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSpeedButton.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LBg, LFg: TColor;
   LX: Integer;
@@ -1352,7 +1352,7 @@ begin
   end;
 
   { 눌림/호버 오버레이 — 본체 배경(LStyle.Bg)과는 다른 두 번째 배경이라 전용 파트(::box)로
-    분리(TSCSwitch 선례와 동일 판단 — SCStyleDefaults.pas 46-50줄이 문서화한 함정).
+    분리(TSwitch 선례와 동일 판단 — SCStyleDefaults.pas 46-50줄이 문서화한 함정).
     본체에 bg 규칙을 걸면 오버레이까지 같은 색으로 덮여 호버·눌림 피드백이 사라진다.
     스타일 미지정 시 기존 LBg 그대로(회귀 0). }
   var LOverlayStyle := ResolvedPartStyle('box', ButtonState);
@@ -1424,7 +1424,7 @@ begin
   DrawFocusIndicator(ClientRect, LFg);
 end;
 
-procedure TSCToggleButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);
+procedure TToggleButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);
 begin
   inherited;
 
@@ -1438,7 +1438,7 @@ begin
   Checked := TCustomAction(Sender).Checked;
 end;
 
-procedure TSCSpeedButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);
+procedure TSpeedButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);
 begin
   inherited;
 
@@ -1460,7 +1460,7 @@ begin
   end;
 end;
 
-procedure TSCSpeedButton.DoClick;
+procedure TSpeedButton.DoClick;
 begin
   { 토글 그룹이면 누를 때마다 상태를 뒤집는다 — 표준 TSpeedButton 과 같은 규칙:
     안 눌려 있으면 누르고, 눌려 있으면 AllowAllUp 일 때만 푼다. }
@@ -1480,13 +1480,13 @@ begin
   inherited;
 end;
 
-function TSCSpeedButton.GetPressed: Boolean;
+function TSpeedButton.GetPressed: Boolean;
 begin
   { 토글로 눌린 상태도 "눌린 모습"이다 — 손을 떼도 유지된다. }
   Result := inherited or FDown;
 end;
 
-procedure TSCSpeedButton.SetDown(AValue: Boolean);
+procedure TSpeedButton.SetDown(AValue: Boolean);
 begin
   if FDown = AValue then
   begin
@@ -1502,9 +1502,9 @@ begin
     for var I := 0 to Parent.ControlCount - 1 do
     begin
       var LCtrl := Parent.Controls[I];
-      if (LCtrl <> Self) and (LCtrl is TSCSpeedButton) then
+      if (LCtrl <> Self) and (LCtrl is TSpeedButton) then
       begin
-        var LBtn := TSCSpeedButton(LCtrl);
+        var LBtn := TSpeedButton(LCtrl);
         if LBtn.FGroupIndex = FGroupIndex then
         begin
           { 주의: 필드에 직접 대입 — 세터를 타면 서로를 풀며 재귀한다. }
@@ -1518,7 +1518,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSpeedButton.CMTextChanged(var AMsg: TMessage);
+procedure TSpeedButton.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1526,20 +1526,20 @@ begin
   Invalidate;
 end;
 
-function TSCSpeedButton.SetDisplayText(const AValue: string): Boolean;
+function TSpeedButton.SetDisplayText(const AValue: string): Boolean;
 begin
   Caption := AValue;
   Result := True;
 end;
 
-procedure TSCSpeedButton.SetGlyph(AValue: TBitmap);
+procedure TSpeedButton.SetGlyph(AValue: TBitmap);
 begin
   { 값을 복사해 보관한다 — .dfm 스트리머가 넘겨 준 비트맵의 수명은 여기 있지 않다. }
   FGlyph.Assign(AValue);
   Invalidate;
 end;
 
-procedure TSCSpeedButton.SetIconName(const AValue: string);
+procedure TSpeedButton.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -1548,7 +1548,7 @@ begin
   end;
 end;
 
-procedure TSCSpeedButton.SetIconSize(AValue: Integer);
+procedure TSpeedButton.SetIconSize(AValue: Integer);
 begin
   if AValue < 8 then
     AValue := 8;
@@ -1560,7 +1560,7 @@ begin
   end;
 end;
 
-procedure TSCSpeedButton.SetLangKey(const AValue: string);
+procedure TSpeedButton.SetLangKey(const AValue: string);
 begin
   FLangKey := AValue;
   ApplyLanguage;
@@ -1568,9 +1568,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCImageButton'}
+{$REGION 'TImageButton'}
 
-constructor TSCImageButton.Create(AOwner: TComponent);
+constructor TImageButton.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1579,7 +1579,7 @@ begin
   Height := 32;
 end;
 
-procedure TSCImageButton.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TImageButton.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LBg, LFg: TColor;
   LIconX, LIconY: Integer;
@@ -1635,9 +1635,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCMenuButton'}
+{$REGION 'TMenuButton'}
 
-constructor TSCMenuButton.Create(AOwner: TComponent);
+constructor TMenuButton.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1645,7 +1645,7 @@ begin
   Height := 24;
 end;
 
-procedure TSCMenuButton.SetDropdownMenu(AValue: TSCPopupMenu);
+procedure TMenuButton.SetDropdownMenu(AValue: TSCPopupMenu);
 begin
   if FDropdownMenu = AValue then
   begin
@@ -1665,7 +1665,7 @@ begin
   end;
 end;
 
-procedure TSCMenuButton.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TMenuButton.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited;
 
@@ -1676,7 +1676,7 @@ begin
   end;
 end;
 
-procedure TSCMenuButton.DoClick;
+procedure TMenuButton.DoClick;
 begin
   { 드롭다운 메뉴가 있으면 팝업, 없으면 기본 OnClick }
   if Assigned(FDropdownMenu) then
@@ -1689,7 +1689,7 @@ begin
   end;
 end;
 
-procedure TSCMenuButton.ShowDropdown;
+procedure TMenuButton.ShowDropdown;
 begin
   if not Assigned(FDropdownMenu) then
   begin
@@ -1711,17 +1711,17 @@ begin
   end;
 end;
 
-function TSCMenuButton.UIAExpanded: Boolean;
+function TMenuButton.UIAExpanded: Boolean;
 begin
   Result := FDropdownOpen;
 end;
 
-function TSCMenuButton.UIAPatterns: TSCUIAPatterns;
+function TMenuButton.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upInvoke, upExpandCollapse];
 end;
 
-procedure TSCMenuButton.UIAExpandSelf(const AExpand: Boolean);
+procedure TMenuButton.UIAExpandSelf(const AExpand: Boolean);
 begin
   // 확장 = 드롭다운 열기(클릭과 동일 경로). 축소는 메뉴가 스스로 닫히므로 no-op.
   if AExpand and Enabled then
@@ -1730,7 +1730,7 @@ begin
   end;
 end;
 
-procedure TSCMenuButton.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TMenuButton.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LBg, LFg: TColor;
   LX: Integer;
@@ -1787,9 +1787,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCToggleButton'}
+{$REGION 'TToggleButton'}
 
-constructor TSCToggleButton.Create(AOwner: TComponent);
+constructor TToggleButton.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -1799,7 +1799,7 @@ begin
   Height := 28;
 end;
 
-procedure TSCToggleButton.ApplyLanguage;
+procedure TToggleButton.ApplyLanguage;
 begin
   if FLangKeyOn <> '' then
     FTextOn := SLang(FLangKeyOn);
@@ -1810,7 +1810,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCToggleButton.DoClick;
+procedure TToggleButton.DoClick;
 begin
   var LUIAOld := Ord(UIAToggleState);
   FChecked := not FChecked;
@@ -1824,19 +1824,19 @@ begin
   end;
 end;
 
-function TSCToggleButton.SetDisplayText(const AValue: string): Boolean;
+function TToggleButton.SetDisplayText(const AValue: string): Boolean;
 begin
   // 글자는 TextOn/TextOff 가 낸다 — 조상처럼 받은 척하지 않는다.
   Result := False;
 end;
 
-procedure TSCToggleButton.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TToggleButton.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LBg: TColor;
   LFg: TColor;
   LBorder: TColor;
   LText: string;
-  LD: TSCD2DCanvas;
+  LD: TD2DCanvas;
 begin
   LD := ACanvas;
 
@@ -1933,7 +1933,7 @@ begin
   end;
 end;
 
-procedure TSCToggleButton.SetChecked(AValue: Boolean);
+procedure TToggleButton.SetChecked(AValue: Boolean);
 begin
   if FChecked <> AValue then
   begin
@@ -1944,7 +1944,7 @@ begin
   end;
 end;
 
-procedure TSCToggleButton.SetTextOff(const AValue: string);
+procedure TToggleButton.SetTextOff(const AValue: string);
 begin
   if FTextOff <> AValue then
   begin
@@ -1953,7 +1953,7 @@ begin
   end;
 end;
 
-procedure TSCToggleButton.SetTextOn(const AValue: string);
+procedure TToggleButton.SetTextOn(const AValue: string);
 begin
   if FTextOn <> AValue then
   begin
@@ -1962,12 +1962,12 @@ begin
   end;
 end;
 
-function TSCToggleButton.UIARole: TSCUIARole;
+function TToggleButton.UIARole: TSCUIARole;
 begin
   Result := urButton;
 end;
 
-function TSCToggleButton.UIAName: string;
+function TToggleButton.UIAName: string;
 begin
   if FChecked then
   begin
@@ -1979,27 +1979,27 @@ begin
   end;
 end;
 
-function TSCToggleButton.UIAValue: string;
+function TToggleButton.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCToggleButton.UIAPatterns: TSCUIAPatterns;
+function TToggleButton.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upToggle];
 end;
 
-function TSCToggleButton.UIAEnabled: Boolean;
+function TToggleButton.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCToggleButton.UIAInvoke;
+procedure TToggleButton.UIAInvoke;
 begin
   // 토글 스위치는 Invoke 패턴 미지원(Toggle 로 노출) — 무동작.
 end;
 
-function TSCToggleButton.UIAToggleState: TSCUIAToggle;
+function TToggleButton.UIAToggleState: TSCUIAToggle;
 begin
   if FChecked then
   begin
@@ -2011,76 +2011,76 @@ begin
   end;
 end;
 
-procedure TSCToggleButton.UIAToggle;
+procedure TToggleButton.UIAToggle;
 begin
-  // 실제 클릭 경로(TSCButtonControl.MouseUp/KeyDown → DoClick)와 동일하게 디스패치.
+  // 실제 클릭 경로(TButtonControl.MouseUp/KeyDown → DoClick)와 동일하게 디스패치.
   if Enabled then
   begin
     DoClick;
   end;
 end;
 
-function TSCToggleButton.UIAReadOnly: Boolean;
+function TToggleButton.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCToggleButton.UIASetValue(const AValue: string);
+procedure TToggleButton.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원(Toggle 로 노출) — 무동작.
 end;
 
-function TSCToggleButton.UIAElements: TSCUIAElements;
+function TToggleButton.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCToggleButton.UIAElementInvoke(const AId: Integer);
+procedure TToggleButton.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCToggleButton.UIAElementSelect(const AId: Integer);
+procedure TToggleButton.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCToggleButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TToggleButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCToggleButton.UIASelected: Boolean;
+function TToggleButton.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCToggleButton.UIASelectSelf;
+procedure TToggleButton.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCToggleButton.UIAElementToggle(const AId: Integer);
+procedure TToggleButton.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCToggleButton.UIARange: TSCUIARange;
+function TToggleButton.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCToggleButton.UIARangeSetValue(const AValue: Double);
+procedure TToggleButton.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCToggleButton.UIAExpanded: Boolean;
+function TToggleButton.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCToggleButton.UIAExpandSelf(const AExpand: Boolean);
+procedure TToggleButton.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
@@ -2090,9 +2090,9 @@ const
 
 {$ENDREGION}
 
-{$REGION 'TSCSplitButton'}
+{$REGION 'TSplitButton'}
 
-constructor TSCSplitButton.Create(AOwner: TComponent);
+constructor TSplitButton.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -2101,13 +2101,13 @@ begin
   FHotZone := 0;
 end;
 
-function TSCSplitButton.DropdownLeft: Integer;
+function TSplitButton.DropdownLeft: Integer;
 begin
   { 주의: 그리기와 구역 히트 판정이 모두 이 값을 쓴다 — 96DPI 논리값이라 여기서 올려야 chevron 이 영역을 넘지 않는다. }
   Result := Width - Sc(CSplitDropW);
 end;
 
-procedure TSCSplitButton.SetDropdownMenu(AValue: TSCPopupMenu);
+procedure TSplitButton.SetDropdownMenu(AValue: TSCPopupMenu);
 begin
   if FDropdownMenu = AValue then
   begin
@@ -2127,7 +2127,7 @@ begin
   end;
 end;
 
-procedure TSCSplitButton.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TSplitButton.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited;
 
@@ -2138,7 +2138,7 @@ begin
   end;
 end;
 
-procedure TSCSplitButton.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TSplitButton.MouseMove(AShift: TShiftState; AX, AY: Integer);
 var
   LZone: Integer;
 begin
@@ -2156,7 +2156,7 @@ begin
   end;
 end;
 
-procedure TSCSplitButton.DoClick;
+procedure TSplitButton.DoClick;
 begin
   { 마지막 MouseMove 로 파악된 HotZone 기준으로 드롭다운/메인 분기 }
   if FHotZone = 2 then
@@ -2174,12 +2174,12 @@ begin
   end;
 end;
 
-function TSCSplitButton.UIAPatterns: TSCUIAPatterns;
+function TSplitButton.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upInvoke, upExpandCollapse];
 end;
 
-procedure TSCSplitButton.UIAInvoke;
+procedure TSplitButton.UIAInvoke;
 begin
   // Invoke = 메인 액션. DoClick 은 마우스 호버 존(FHotZone)에 따라 분기하므로
   // 그 상태에 의존하지 않도록 메인 액션 경로(베이스 DoClick = OnClick)를 직접 호출한다.
@@ -2189,7 +2189,7 @@ begin
   end;
 end;
 
-procedure TSCSplitButton.UIAExpandSelf(const AExpand: Boolean);
+procedure TSplitButton.UIAExpandSelf(const AExpand: Boolean);
 begin
   // 확장 = 보조 메뉴 열기. 축소는 메뉴가 스스로 닫히므로 no-op.
   if AExpand and Enabled and Assigned(FDropdownMenu) then
@@ -2198,7 +2198,7 @@ begin
   end;
 end;
 
-procedure TSCSplitButton.ShowDropdown;
+procedure TSplitButton.ShowDropdown;
 begin
   if not Assigned(FDropdownMenu) then
   begin
@@ -2220,12 +2220,12 @@ begin
   end;
 end;
 
-function TSCSplitButton.UIAExpanded: Boolean;
+function TSplitButton.UIAExpanded: Boolean;
 begin
   Result := FDropdownOpen;
 end;
 
-procedure TSCSplitButton.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSplitButton.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LFg: TColor;
   LDropLeft, LX: Integer;
@@ -2296,9 +2296,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCIconButton'}
+{$REGION 'TIconButton'}
 
-procedure TSCIconButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);
+procedure TIconButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);
 begin
   inherited;
 
@@ -2314,7 +2314,7 @@ begin
   end;
 end;
 
-procedure TSCIconButton.SetIconSize(AValue: Integer);
+procedure TIconButton.SetIconSize(AValue: Integer);
 begin
   if FIconSize <> AValue then
   begin
@@ -2323,7 +2323,7 @@ begin
   end;
 end;
 
-constructor TSCIconButton.Create(AOwner: TComponent);
+constructor TIconButton.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -2333,7 +2333,7 @@ begin
   Height := 48;
 end;
 
-procedure TSCIconButton.ApplyLanguage;
+procedure TIconButton.ApplyLanguage;
 begin
   if FLangKey <> '' then
   begin
@@ -2341,12 +2341,12 @@ begin
   end;
 end;
 
-function TSCIconButton.ButtonCaption: string;
+function TIconButton.ButtonCaption: string;
 begin
   Result := FCaption;
 end;
 
-procedure TSCIconButton.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TIconButton.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LBg, LFg: TColor;
   LTextLeft, LTextTop: Integer;
@@ -2370,7 +2370,7 @@ begin
   end;
 
   { 배경 오버레이 — 본체 배경(LStyle.Bg)과는 다른 두 번째 배경이라 전용 파트(::box)로
-    분리(TSCSwitch 선례와 동일 판단 — SCStyleDefaults.pas 46-50줄이 문서화한 함정).
+    분리(TSwitch 선례와 동일 판단 — SCStyleDefaults.pas 46-50줄이 문서화한 함정).
     본체에 bg 규칙을 걸면 오버레이까지 같은 색으로 덮여 호버·눌림 피드백이 사라진다.
     캡션 없으면 테두리 생략. 스타일 미지정 시 기존 LBg 그대로(회귀 0). }
   var LOverlayStyle := ResolvedPartStyle('box', ButtonState);
@@ -2401,7 +2401,7 @@ begin
   { 아이콘 }
   { SVG 아이콘 — Images/ImageIndex 우선, 미지정 시 IconName(레지스트리) }
   var LUseImages := Assigned(FImages) and FImages.IsValidIndex(FImageIndex);
-  var LNamedIcon: TSCSvgIcon := nil;
+  var LNamedIcon: TSvgIcon := nil;
   if not LUseImages and (FIconName <> '') then
   begin
     LNamedIcon := SvgIcons.Get(FIconName);
@@ -2471,7 +2471,7 @@ begin
   DrawFocusIndicator(ClientRect, LFg);
 end;
 
-procedure TSCIconButton.CMTextChanged(var AMsg: TMessage);
+procedure TIconButton.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -2479,13 +2479,13 @@ begin
   Invalidate;
 end;
 
-function TSCIconButton.SetDisplayText(const AValue: string): Boolean;
+function TIconButton.SetDisplayText(const AValue: string): Boolean;
 begin
   Caption := AValue;
   Result := True;
 end;
 
-procedure TSCIconButton.SetDescription(const AValue: string);
+procedure TIconButton.SetDescription(const AValue: string);
 begin
   if FDescription <> AValue then
   begin
@@ -2494,7 +2494,7 @@ begin
   end;
 end;
 
-procedure TSCIconButton.SetIconName(const AValue: string);
+procedure TIconButton.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -2505,9 +2505,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSegmentItem'}
+{$REGION 'TSegmentItem'}
 
-constructor TSCSegmentItem.Create(ACollection: TCollection);
+constructor TSegmentItem.Create(ACollection: TCollection);
 begin
   inherited;
 
@@ -2515,7 +2515,7 @@ begin
   FImageIndex := -1;
 end;
 
-procedure TSCSegmentItem.SetImageIndex(AValue: Integer);
+procedure TSegmentItem.SetImageIndex(AValue: Integer);
 begin
   if FImageIndex <> AValue then
   begin
@@ -2524,7 +2524,7 @@ begin
   end;
 end;
 
-procedure TSCSegmentItem.SetCaption(const AValue: string);
+procedure TSegmentItem.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -2533,7 +2533,7 @@ begin
   end;
 end;
 
-procedure TSCSegmentItem.SetEnabled(AValue: Boolean);
+procedure TSegmentItem.SetEnabled(AValue: Boolean);
 begin
   if FEnabled <> AValue then
   begin
@@ -2542,7 +2542,7 @@ begin
   end;
 end;
 
-procedure TSCSegmentItem.SetIconName(const AValue: string);
+procedure TSegmentItem.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -2551,7 +2551,7 @@ begin
   end;
 end;
 
-procedure TSCSegmentItem.SetWidth(AValue: Integer);
+procedure TSegmentItem.SetWidth(AValue: Integer);
 begin
   if AValue < 0 then
     AValue := 0;
@@ -2565,16 +2565,16 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSegmentItems'}
+{$REGION 'TSegmentItems'}
 
-function TSCSegmentItems.Add(const ACaption: string; const AIconName: string): TSCSegmentItem;
+function TSegmentItems.Add(const ACaption: string; const AIconName: string): TSegmentItem;
 begin
-  Result := TSCSegmentItem(inherited Add);
+  Result := TSegmentItem(inherited Add);
   Result.FCaption := ACaption;
   Result.FIconName := AIconName;
 end;
 
-procedure TSCSegmentItems.Update(AItem: TCollectionItem);
+procedure TSegmentItems.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
@@ -2586,21 +2586,21 @@ begin
   end;
 end;
 
-function TSCSegmentItems.GetItem(AIndex: Integer): TSCSegmentItem;
+function TSegmentItems.GetItem(AIndex: Integer): TSegmentItem;
 begin
-  Result := TSCSegmentItem(inherited Items[AIndex]);
+  Result := TSegmentItem(inherited Items[AIndex]);
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSegmentedButton'}
+{$REGION 'TSegmentedButton'}
 
-function TSCSegmentedButton.IsItemsStored: Boolean;
+function TSegmentedButton.IsItemsStored: Boolean;
 begin
   Result := Items.Count > 0;
 end;
 
-procedure TSCSegmentedButton.SetImages(AValue: TSCImageList);
+procedure TSegmentedButton.SetImages(AValue: TSCImageList);
 begin
   if FImages = AValue then
   begin
@@ -2611,19 +2611,19 @@ begin
   Invalidate;
 end;
 
-procedure TSCSegmentedButton.SetItems(AValue: TSCSegmentItems);
+procedure TSegmentedButton.SetItems(AValue: TSegmentItems);
 begin
   FItems.Assign(AValue);
 end;
 
-constructor TSCSegmentedButton.Create(AOwner: TComponent);
+constructor TSegmentedButton.Create(AOwner: TComponent);
 begin
   inherited;
 
   ControlStyle := ControlStyle + [csOpaque] - [csAcceptsControls];
   { 주의: upSelection 을 광고하므로 탭으로 닿아야 한다. }
   TabStop := True;
-  FItems := TSCSegmentItems.Create(Self, TSCSegmentItem);
+  FItems := TSegmentItems.Create(Self, TSegmentItem);
   FHoverIndex := -1;
   FPressedIndex := -1;
   FSelectedIndex := 0;
@@ -2631,14 +2631,14 @@ begin
   Height := 28;
 end;
 
-destructor TSCSegmentedButton.Destroy;
+destructor TSegmentedButton.Destroy;
 begin
   { 주의: TOwnedCollection 은 주인이 해제해 주지 않는다 — 여기서 풀지 않으면 인스턴스마다 샌다. }
   FreeAndNil(FItems);
   inherited;
 end;
 
-procedure TSCSegmentedButton.ApplySizeMetrics;
+procedure TSegmentedButton.ApplySizeMetrics;
 begin
   if FSize = bsCustom then
   begin
@@ -2655,7 +2655,7 @@ begin
   end;
 end;
 
-procedure TSCSegmentedButton.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TSegmentedButton.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   // DPI 자동 스케일 동안 SetBounds 가드의 Custom 강등 방지
   FApplyingSize := True;
@@ -2666,7 +2666,7 @@ begin
   end;
 end;
 
-function TSCSegmentedButton.ItemRect(AIndex: Integer): TRect;
+function TSegmentedButton.ItemRect(AIndex: Integer): TRect;
 var
   LCount, LFixedTotal, LAutoCount, LAutoW, LX: Integer;
 begin
@@ -2713,7 +2713,7 @@ begin
     Result := Rect(LX, 0, LX + LW, Height);
 end;
 
-procedure TSCSegmentedButton.FillSegment(AIndex: Integer; const ARect: TRect; AColor: TColor;
+procedure TSegmentedButton.FillSegment(AIndex: Integer; const ARect: TRect; AColor: TColor;
   AAlpha: Single; ARadius: Integer);
 begin
   { 세그먼트 채움 — 둥근 모서리는 양 끝에만: 첫 세그먼트=왼쪽, 마지막=오른쪽, 중간=각짐.
@@ -2774,7 +2774,7 @@ begin
   D2D.FillRect(ARect, AColor, AAlpha);
 end;
 
-procedure TSCSegmentedButton.CMMouseLeave(var AMsg: TMessage);
+procedure TSegmentedButton.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -2786,7 +2786,7 @@ begin
   end;
 end;
 
-procedure TSCSegmentedButton.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TSegmentedButton.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -2804,7 +2804,7 @@ begin
   end;
 end;
 
-procedure TSCSegmentedButton.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TSegmentedButton.MouseMove(AShift: TShiftState; AX, AY: Integer);
 var
   LNewHover: Integer;
 begin
@@ -2827,7 +2827,7 @@ begin
   end;
 end;
 
-procedure TSCSegmentedButton.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TSegmentedButton.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if (AButton = mbLeft) and (FPressedIndex >= 0) then
   begin
@@ -2848,11 +2848,11 @@ begin
   inherited;
 end;
 
-procedure TSCSegmentedButton.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSegmentedButton.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LR: TRect;
   LFg: TColor;
-  LItem: TSCSegmentItem;
+  LItem: TSegmentItem;
   LIconSize: Integer;
 begin
   { 주의: 아이콘·간격·구분선 여백은 96DPI 논리값이다. }
@@ -2957,7 +2957,7 @@ begin
   end;
 end;
 
-procedure TSCSegmentedButton.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
+procedure TSegmentedButton.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
 begin
   if (not FApplyingSize) and (FSize <> bsCustom) and (AHeight <> Height) then
   begin
@@ -2967,12 +2967,12 @@ begin
   inherited;
 end;
 
-function TSCSegmentedButton.WantKeyDlgCode: Word;
+function TSegmentedButton.WantKeyDlgCode: Word;
 begin
   Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
 end;
 
-procedure TSCSegmentedButton.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TSegmentedButton.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -3043,7 +3043,7 @@ begin
   end;
 end;
 
-procedure TSCSegmentedButton.SetSelectedIndex(AValue: Integer);
+procedure TSegmentedButton.SetSelectedIndex(AValue: Integer);
 begin
   if AValue < 0 then
     AValue := 0;
@@ -3058,7 +3058,7 @@ begin
   end;
 end;
 
-procedure TSCSegmentedButton.SetSize(AValue: TSCButtonSize);
+procedure TSegmentedButton.SetSize(AValue: TButtonSize);
 begin
   if FSize <> AValue then
   begin
@@ -3068,12 +3068,12 @@ begin
   end;
 end;
 
-function TSCSegmentedButton.UIARole: TSCUIARole;
+function TSegmentedButton.UIARole: TSCUIARole;
 begin
   Result := urTab;
 end;
 
-function TSCSegmentedButton.UIAName: string;
+function TSegmentedButton.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -3082,53 +3082,53 @@ begin
   end;
 end;
 
-function TSCSegmentedButton.UIAValue: string;
+function TSegmentedButton.UIAValue: string;
 begin
   // 세그먼트 그룹 자체는 단일 Value 를 갖지 않는다(선택은 항목 프래그먼트로 노출).
   Result := '';
 end;
 
-function TSCSegmentedButton.UIASelectionKey: NativeInt;
+function TSegmentedButton.UIASelectionKey: NativeInt;
 begin
   Result := FSelectedIndex;
 end;
 
-function TSCSegmentedButton.UIAPatterns: TSCUIAPatterns;
+function TSegmentedButton.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upSelection];
 end;
 
-function TSCSegmentedButton.UIAEnabled: Boolean;
+function TSegmentedButton.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCSegmentedButton.UIAInvoke;
+procedure TSegmentedButton.UIAInvoke;
 begin
   // 세그먼트 그룹 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TSCSegmentedButton.UIAToggleState: TSCUIAToggle;
+function TSegmentedButton.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCSegmentedButton.UIAToggle;
+procedure TSegmentedButton.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCSegmentedButton.UIAReadOnly: Boolean;
+function TSegmentedButton.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCSegmentedButton.UIASetValue(const AValue: string);
+procedure TSegmentedButton.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCSegmentedButton.UIAElements: TSCUIAElements;
+function TSegmentedButton.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
 begin
@@ -3170,7 +3170,7 @@ begin
   end;
 end;
 
-procedure TSCSegmentedButton.UIAElementInvoke(const AId: Integer);
+procedure TSegmentedButton.UIAElementInvoke(const AId: Integer);
 begin
   // 항목 활성화: 선택 후 OnChange 를 발생시킨다(실제 클릭 경로와 동일).
   if (AId < 0) or (AId >= FItems.Count) then
@@ -3194,66 +3194,66 @@ begin
   end;
 end;
 
-procedure TSCSegmentedButton.UIAElementSelect(const AId: Integer);
+procedure TSegmentedButton.UIAElementSelect(const AId: Integer);
 begin
   // Select() 경로도 Invoke() 와 동일하게 Enabled 가드 + OnChange 통지를 태운다
   // (SetSelectedIndex 직결 시 비활성 세그먼트도 선택되고 OnChange 가 유실되던 결함 수정).
   UIAElementInvoke(AId);
 end;
 
-procedure TSCSegmentedButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TSegmentedButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 세그먼트 항목은 확장/축소 개념 없음(no-op).
 end;
 
-function TSCSegmentedButton.UIASelected: Boolean;
+function TSegmentedButton.UIASelected: Boolean;
 begin
   // 세그먼트 그룹 루트는 선택 항목형 컨트롤 아님(Selection 컨테이너).
   Result := False;
 end;
 
-procedure TSCSegmentedButton.UIASelectSelf;
+procedure TSegmentedButton.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCSegmentedButton.UIAElementToggle(const AId: Integer);
+procedure TSegmentedButton.UIAElementToggle(const AId: Integer);
 begin
   // 세그먼트 항목은 체크 토글 개념 없음(no-op).
 end;
 
-function TSCSegmentedButton.UIARange: TSCUIARange;
+function TSegmentedButton.UIARange: TSCUIARange;
 begin
   // RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCSegmentedButton.UIARangeSetValue(const AValue: Double);
+procedure TSegmentedButton.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCSegmentedButton.UIAExpanded: Boolean;
+function TSegmentedButton.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원(no-op).
   Result := False;
 end;
 
-procedure TSCSegmentedButton.UIAExpandSelf(const AExpand: Boolean);
+procedure TSegmentedButton.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCBadge'}
+{$REGION 'TBadge'}
 
 const
   CBadgePadH = 6;
   CBadgePadV = 2;    // 96DPI 논리 px — 텍스트 높이에 더해질 상하 여백
   CBadgeMinW = 18;
 
-constructor TSCBadge.Create(AOwner: TComponent);
+constructor TBadge.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -3268,7 +3268,7 @@ begin
   Height := CBadgeMinW;
 end;
 
-procedure TSCBadge.ApplyLanguage;
+procedure TBadge.ApplyLanguage;
 begin
   if FLangKey <> '' then
   begin
@@ -3276,7 +3276,7 @@ begin
   end;
 end;
 
-procedure TSCBadge.ApplySizeMetrics;
+procedure TBadge.ApplySizeMetrics;
 begin
   if FSize = bsCustom then
   begin
@@ -3292,7 +3292,7 @@ begin
   end;
 end;
 
-procedure TSCBadge.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TBadge.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   // DPI 자동 스케일 동안 SetBounds 가드의 Custom 강등 방지
   FApplyingSize := True;
@@ -3306,7 +3306,7 @@ begin
   AutoSize;
 end;
 
-procedure TSCBadge.MetricsChanged;
+procedure TBadge.MetricsChanged;
 begin
   // 주의: 크기가 글자에서 나오므로 글꼴이 바뀌면 다시 잡아야 한다.
   AutoSize;
@@ -3314,7 +3314,7 @@ begin
   inherited;
 end;
 
-procedure TSCBadge.AutoSize;
+procedure TBadge.AutoSize;
 begin
   var LMin := MulDiv(CBadgeMinW, FCurrentPPI, 96);
   var LPadH := MulDiv(CBadgePadH, FCurrentPPI, 96);
@@ -3349,10 +3349,10 @@ begin
   end;
 end;
 
-procedure TSCBadge.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TBadge.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LBg, LFg: TColor;
-  LD: TSCD2DCanvas;
+  LD: TD2DCanvas;
 begin
   LD := ACanvas;
 
@@ -3418,7 +3418,7 @@ begin
   end;
 end;
 
-procedure TSCBadge.UpdateAttachPosition;
+procedure TBadge.UpdateAttachPosition;
 begin
   if (FAttachTo = nil) or (FAttachTo.Parent = nil) then
   begin
@@ -3474,7 +3474,7 @@ begin
   BringToFront;   { 대상 위에 얹혀야 보인다 }
 end;
 
-procedure TSCBadge.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TBadge.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -3485,7 +3485,7 @@ begin
   end;
 end;
 
-procedure TSCBadge.SetAttachCorner(AValue: TSCBadgeCorner);
+procedure TBadge.SetAttachCorner(AValue: TBadgeCorner);
 begin
   if FAttachCorner <> AValue then
   begin
@@ -3494,7 +3494,7 @@ begin
   end;
 end;
 
-procedure TSCBadge.SetAttachOffsetX(AValue: Integer);
+procedure TBadge.SetAttachOffsetX(AValue: Integer);
 begin
   if FAttachOffsetX <> AValue then
   begin
@@ -3503,7 +3503,7 @@ begin
   end;
 end;
 
-procedure TSCBadge.SetAttachOffsetY(AValue: Integer);
+procedure TBadge.SetAttachOffsetY(AValue: Integer);
 begin
   if FAttachOffsetY <> AValue then
   begin
@@ -3512,7 +3512,7 @@ begin
   end;
 end;
 
-procedure TSCBadge.SetAttachTo(AValue: TControl);
+procedure TBadge.SetAttachTo(AValue: TControl);
 begin
   if FAttachTo = AValue then
   begin
@@ -3534,7 +3534,7 @@ begin
   end;
 end;
 
-procedure TSCBadge.SetBadgeColor(AValue: TColor);
+procedure TBadge.SetBadgeColor(AValue: TColor);
 begin
   if FBadgeColor <> AValue then
   begin
@@ -3544,7 +3544,7 @@ begin
   end;
 end;
 
-procedure TSCBadge.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
+procedure TBadge.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
 begin
   // 주의: Badge 크기는 AutoSize 가 폰트 높이 + 여백으로 산출한다(최소 CBadgeMinW).
   // 사용자가 높이를 직접 바꾸면 Size 를 bsCustom 으로 강등해 자동 산출을 멈춘다.
@@ -3564,7 +3564,7 @@ begin
   end;
 end;
 
-procedure TSCBadge.CMTextChanged(var AMsg: TMessage);
+procedure TBadge.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -3573,19 +3573,19 @@ begin
   Invalidate;
 end;
 
-function TSCBadge.SetDisplayText(const AValue: string): Boolean;
+function TBadge.SetDisplayText(const AValue: string): Boolean;
 begin
   Caption := AValue;
   Result := True;
 end;
 
-procedure TSCBadge.SetLangKey(const AValue: string);
+procedure TBadge.SetLangKey(const AValue: string);
 begin
   FLangKey := AValue;
   ApplyLanguage;
 end;
 
-procedure TSCBadge.SetSize(AValue: TSCButtonSize);
+procedure TBadge.SetSize(AValue: TButtonSize);
 begin
   if FSize <> AValue then
   begin
@@ -3596,7 +3596,7 @@ begin
   end;
 end;
 
-procedure TSCBadge.SetUseAccentColor(AValue: Boolean);
+procedure TBadge.SetUseAccentColor(AValue: Boolean);
 begin
   if FUseAccentColor <> AValue then
   begin
@@ -3605,12 +3605,12 @@ begin
   end;
 end;
 
-function TSCBadge.UIARole: TSCUIARole;
+function TBadge.UIARole: TSCUIARole;
 begin
   Result := urText;
 end;
 
-function TSCBadge.UIAName: string;
+function TBadge.UIAName: string;
 begin
   Result := SCUIACaptionName(Caption);
   if Result = '' then
@@ -3623,106 +3623,106 @@ begin
   end;
 end;
 
-function TSCBadge.UIAValue: string;
+function TBadge.UIAValue: string;
 begin
   Result := Caption;
 end;
 
-function TSCBadge.UIAPatterns: TSCUIAPatterns;
+function TBadge.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCBadge.UIAEnabled: Boolean;
+function TBadge.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCBadge.UIAInvoke;
+procedure TBadge.UIAInvoke;
 begin
   // 뱃지는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCBadge.UIAToggleState: TSCUIAToggle;
+function TBadge.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCBadge.UIAToggle;
+procedure TBadge.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCBadge.UIAReadOnly: Boolean;
+function TBadge.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCBadge.UIASetValue(const AValue: string);
+procedure TBadge.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원(패턴 미광고) — 무동작.
 end;
 
-function TSCBadge.UIAElements: TSCUIAElements;
+function TBadge.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCBadge.UIAElementInvoke(const AId: Integer);
+procedure TBadge.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCBadge.UIAElementSelect(const AId: Integer);
+procedure TBadge.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCBadge.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TBadge.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCBadge.UIASelected: Boolean;
+function TBadge.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCBadge.UIASelectSelf;
+procedure TBadge.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCBadge.UIAElementToggle(const AId: Integer);
+procedure TBadge.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCBadge.UIARange: TSCUIARange;
+function TBadge.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCBadge.UIARangeSetValue(const AValue: Double);
+procedure TBadge.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCBadge.UIAExpanded: Boolean;
+function TBadge.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCBadge.UIAExpandSelf(const AExpand: Boolean);
+procedure TBadge.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCFlatButton'}
+{$REGION 'TFlatButton'}
 
-constructor TSCFlatButton.Create(AOwner: TComponent);
+constructor TFlatButton.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -3745,29 +3745,29 @@ begin
   Height := 28;
 end;
 
-destructor TSCFlatButton.Destroy;
+destructor TFlatButton.Destroy;
 begin
   SetImages(nil);   // 리스너 해제 + free-notification 제거
   inherited;
 end;
 
-function TSCFlatButton.ButtonCaption: string;
+function TFlatButton.ButtonCaption: string;
 begin
-  // 캡션이 없는 베이스 — 캡션을 갖는 파생(TSCSpeedButton/TSCIconButton)이 override 한다.
+  // 캡션이 없는 베이스 — 캡션을 갖는 파생(TSpeedButton/TIconButton)이 override 한다.
   Result := '';
 end;
 
-function TSCFlatButton.ButtonState: TSCStyleState;
+function TFlatButton.ButtonState: TSCStyleState;
 begin
   Result := ResolveButtonState(Enabled, Pressed, FHot);
 end;
 
-function TSCFlatButton.GetPressed: Boolean;
+function TFlatButton.GetPressed: Boolean;
 begin
   Result := FPressed;
 end;
 
-procedure TSCFlatButton.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TFlatButton.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -3778,7 +3778,7 @@ begin
   end;
 end;
 
-procedure TSCFlatButton.KeyUp(var AKey: Word; AShift: TShiftState);
+procedure TFlatButton.KeyUp(var AKey: Word; AShift: TShiftState);
 begin
   { 주의: 누른 상태를 먼저 풀고 나서 DoClick 한다 — 클릭 핸들러가 모달 창을 띄우면 그 뒤에
     오는 KeyUp 을 못 받아 버튼이 눌린 채로 굳는다. }
@@ -3797,7 +3797,7 @@ begin
   inherited;
 end;
 
-procedure TSCFlatButton.DrawFocusIndicator(const ARect: TRect; AFg: TColor);
+procedure TFlatButton.DrawFocusIndicator(const ARect: TRect; AFg: TColor);
 begin
   if not (Focused and Enabled) then
   begin
@@ -3809,19 +3809,19 @@ begin
     ARect.Right - LInset, ARect.Bottom - LInset), AFg, 0.55);
 end;
 
-procedure TSCFlatButton.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TFlatButton.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   // 윈도우드 컨트롤은 자기 배경을 스스로 칠해야 한다(csOpaque → VCL 이 배경을 지우지 않음).
   // 파생은 Paint 를 완전 재정의하므로 여기는 파생이 없을 때의 안전 폴백이다.
   D2D.Clear(ParentBgColor);
 end;
 
-procedure TSCFlatButton.ImagesChanged(ASender: TObject);
+procedure TFlatButton.ImagesChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCFlatButton.Notification(AComponent: TComponent; Operation: TOperation);
+procedure TFlatButton.Notification(AComponent: TComponent; Operation: TOperation);
 begin
   inherited;
   if (Operation = opRemove) and (AComponent = FImages) then
@@ -3834,7 +3834,7 @@ begin
   end;
 end;
 
-procedure TSCFlatButton.SetImages(AValue: TSCImageList);
+procedure TFlatButton.SetImages(AValue: TSCImageList);
 begin
   if FImages = AValue then
   begin
@@ -3858,7 +3858,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCFlatButton.SetImageIndex(AValue: Integer);
+procedure TFlatButton.SetImageIndex(AValue: Integer);
 begin
   if FImageIndex <> AValue then
   begin
@@ -3867,7 +3867,7 @@ begin
   end;
 end;
 
-procedure TSCFlatButton.CMMouseEnter(var AMsg: TMessage);
+procedure TFlatButton.CMMouseEnter(var AMsg: TMessage);
 begin
   inherited;
 
@@ -3876,7 +3876,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCFlatButton.CMMouseLeave(var AMsg: TMessage);
+procedure TFlatButton.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -3886,7 +3886,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCFlatButton.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TFlatButton.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if (AButton = mbLeft) and Enabled then
   begin
@@ -3898,7 +3898,7 @@ begin
   inherited;
 end;
 
-procedure TSCFlatButton.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TFlatButton.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if (AButton = mbLeft) and FPressed then
   begin
@@ -3915,18 +3915,18 @@ begin
   inherited;
 end;
 
-procedure TSCFlatButton.DoClick;
+procedure TFlatButton.DoClick;
 begin
   { 연결된 액션이 있으면 그것을 실행한다(SCDispatchClick 참조). }
   SCDispatchClick(Self, FOnClick);
 end;
 
-function TSCFlatButton.UIARole: TSCUIARole;
+function TFlatButton.UIARole: TSCUIARole;
 begin
   Result := urButton;
 end;
 
-function TSCFlatButton.UIAName: string;
+function TFlatButton.UIAName: string;
 begin
   // 아이콘 전용 툴바 버튼은 캡션이 없다 — Hint(툴팁) → 컴포넌트 Name 순으로 폴백해
   // 자동화가 지목할 이름을 항상 갖게 한다.
@@ -3943,22 +3943,22 @@ begin
   end;
 end;
 
-function TSCFlatButton.UIAValue: string;
+function TFlatButton.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCFlatButton.UIAPatterns: TSCUIAPatterns;
+function TFlatButton.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upInvoke];
 end;
 
-function TSCFlatButton.UIAEnabled: Boolean;
+function TFlatButton.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCFlatButton.UIAInvoke;
+procedure TFlatButton.UIAInvoke;
 begin
   // 실제 클릭 경로(MouseUp → DoClick)와 동일하게 디스패치.
   if Enabled then
@@ -3967,100 +3967,100 @@ begin
   end;
 end;
 
-function TSCFlatButton.UIAToggleState: TSCUIAToggle;
+function TFlatButton.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCFlatButton.UIAToggle;
+procedure TFlatButton.UIAToggle;
 begin
   // 버튼은 Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCFlatButton.UIAReadOnly: Boolean;
+function TFlatButton.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCFlatButton.UIASetValue(const AValue: string);
+procedure TFlatButton.UIASetValue(const AValue: string);
 begin
   // 버튼은 Value 패턴 미지원 — 무동작.
 end;
 
-function TSCFlatButton.UIAElements: TSCUIAElements;
+function TFlatButton.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCFlatButton.UIAElementInvoke(const AId: Integer);
+procedure TFlatButton.UIAElementInvoke(const AId: Integer);
 begin
   // 단일요소 — 내부 요소 없음.
 end;
 
-procedure TSCFlatButton.UIAElementSelect(const AId: Integer);
+procedure TFlatButton.UIAElementSelect(const AId: Integer);
 begin
   // 단일요소 — 내부 요소 없음.
 end;
 
-procedure TSCFlatButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TFlatButton.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCFlatButton.UIASelected: Boolean;
+function TFlatButton.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCFlatButton.UIASelectSelf;
+procedure TFlatButton.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCFlatButton.UIAElementToggle(const AId: Integer);
+procedure TFlatButton.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCFlatButton.UIARange: TSCUIARange;
+function TFlatButton.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
   Result.ReadOnly := True;
 end;
 
-procedure TSCFlatButton.UIARangeSetValue(const AValue: Double);
+procedure TFlatButton.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCFlatButton.UIAExpanded: Boolean;
+function TFlatButton.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCFlatButton.UIAExpandSelf(const AExpand: Boolean);
+procedure TFlatButton.UIAExpandSelf(const AExpand: Boolean);
 begin
   // 확장 개념 없음 — 드롭다운/스플릿 버튼이 override 한다.
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCButtonControl'}
+{$REGION 'TButtonControl'}
 
-function TSCButtonControl.SetDisplayText(const AValue: string): Boolean;
+function TButtonControl.SetDisplayText(const AValue: string): Boolean;
 begin
   Caption := AValue;
   Result := True;
 end;
 
-constructor TSCButtonControl.Create(AOwner: TComponent);
+constructor TButtonControl.Create(AOwner: TComponent);
 begin
   inherited;
 
   TabStop := True;
 end;
 
-procedure TSCButtonControl.ApplySizeMetrics;
+procedure TButtonControl.ApplySizeMetrics;
 begin
   if FSize = bsCustom then
   begin
@@ -4077,7 +4077,7 @@ begin
   end;
 end;
 
-procedure TSCButtonControl.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TButtonControl.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   // DPI 변경에 따른 VCL 자동 스케일링(자식 SetBounds 호출 포함) 동안에는
   // SetBounds 가드가 사용자 리사이즈로 오인해 Custom 으로 강등하지 않도록 가드한다.
@@ -4089,12 +4089,12 @@ begin
   end;
 end;
 
-function TSCButtonControl.ButtonState: TSCStyleState;
+function TButtonControl.ButtonState: TSCStyleState;
 begin
   Result := ResolveButtonState(Enabled, FPressed, FHot);
 end;
 
-procedure TSCButtonControl.CMMouseEnter(var AMsg: TMessage);
+procedure TButtonControl.CMMouseEnter(var AMsg: TMessage);
 begin
   inherited;
 
@@ -4103,7 +4103,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCButtonControl.CMMouseLeave(var AMsg: TMessage);
+procedure TButtonControl.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -4113,27 +4113,27 @@ begin
   Invalidate;
 end;
 
-procedure TSCButtonControl.DoClick;
+procedure TButtonControl.DoClick;
 begin
   { 연결된 액션이 있으면 그것을 실행한다(SCDispatchClick 참조). }
   SCDispatchClick(Self, FOnClick);
 end;
 
-procedure TSCButtonControl.DoEnter;
+procedure TButtonControl.DoEnter;
 begin
   inherited;
 
   Invalidate;
 end;
 
-procedure TSCButtonControl.DoExit;
+procedure TButtonControl.DoExit;
 begin
   inherited;
 
   Invalidate;
 end;
 
-procedure TSCButtonControl.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TButtonControl.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -4147,7 +4147,7 @@ begin
   end;
 end;
 
-procedure TSCButtonControl.KeyUp(var AKey: Word; AShift: TShiftState);
+procedure TButtonControl.KeyUp(var AKey: Word; AShift: TShiftState);
 begin
   if FPressed and ((AKey = VK_SPACE) or (AKey = VK_RETURN)) then
   begin
@@ -4164,7 +4164,7 @@ begin
   inherited;
 end;
 
-procedure TSCButtonControl.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TButtonControl.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if (AButton = mbLeft) and Enabled then
   begin
@@ -4176,7 +4176,7 @@ begin
   inherited;
 end;
 
-procedure TSCButtonControl.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TButtonControl.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if (AButton = mbLeft) and FPressed then
   begin
@@ -4193,7 +4193,7 @@ begin
   inherited;
 end;
 
-procedure TSCButtonControl.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
+procedure TButtonControl.SetBounds(ALeft, ATop, AWidth, AHeight: Integer);
 begin
   // 프리셋 적용 중이 아닌데 높이가 사용자에 의해 바뀌면 Custom 으로 전환
   if (not FApplyingSize) and (FSize <> bsCustom) and (AHeight <> Height) then
@@ -4204,7 +4204,7 @@ begin
   inherited;
 end;
 
-procedure TSCButtonControl.SetSize(AValue: TSCButtonSize);
+procedure TButtonControl.SetSize(AValue: TButtonSize);
 begin
   if FSize <> AValue then
   begin
@@ -4214,7 +4214,7 @@ begin
   end;
 end;
 
-procedure TSCButtonControl.WMGetDlgCode(var AMsg: TWMGetDlgCode);
+procedure TButtonControl.WMGetDlgCode(var AMsg: TWMGetDlgCode);
 begin
   AMsg.Result := DLGC_BUTTON;
 end;
@@ -4352,7 +4352,7 @@ begin
   end;
 end;
 
-procedure TSCButton.SetDisplay(AValue: TSCButtonDisplay);
+procedure TSCButton.SetDisplay(AValue: TButtonDisplay);
 begin
   if FDisplay <> AValue then
   begin
@@ -4364,7 +4364,7 @@ end;
 { 주의: 여기서 <c>&</c> 를 <b>미리 떼면</b> 안 된다.
   그러면 캔버스가 액셀러레이터 표시를 <b>볼 수 없어</b> 밑줄이 영영 그려지지 않는다 —
   Alt+C 는 듣는데(CMDialogChar 는 원문 FCaption 을 본다) 밑줄만 없는 상태가 된다.
-  '&' 해석은 <see cref="SCDirect2D.TSCD2DCanvas"/> 의 몫이다(StripAccelerator +
+  '&' 해석은 <see cref="SCDirect2D.TD2DCanvas"/> 의 몫이다(StripAccelerator +
   키보드 큐). 버튼은 원문을 그대로 넘긴다. }
 
 procedure TSCButton.ActionChange(Sender: TObject; CheckDefaults: Boolean);
@@ -4407,7 +4407,7 @@ begin
 end;
 
 type
-  TSCButtonKindInfo = record
+  TButtonKindInfo = record
     Icon: string;
     LangKey: string;
     Default: PResStringRec;     { 컴포넌트 내장 기본 캡션 — 앱이 LangKey 를 정의하면 그 값으로 오버라이드 }
@@ -4415,7 +4415,7 @@ type
   end;
 
 const
-  SC_BUTTON_KIND_INFO: array[TSCButtonKind] of TSCButtonKindInfo = (
+  SC_BUTTON_KIND_INFO: array[TButtonKind] of TButtonKindInfo = (
     (Icon: '';          LangKey: '';             Default: nil;                       DlgResult: mrNone),    // bkNone
     (Icon: 'check';     LangKey: 'btn.ok';       Default: @SButtonKindOkDefault;       DlgResult: mrOk),      // bkOK
     (Icon: 'close';     LangKey: 'btn.cancel';   Default: @SButtonKindCancelDefault;   DlgResult: mrCancel),  // bkCancel
@@ -4456,11 +4456,11 @@ begin
     no-op 이 됐다(밴드 버튼이 계속 잘렸다). 배치는 보통 표시 전에 하므로, 없으면 재기 전용
     캔버스를 만들어서라도 잰다. }
   var LCanvas := D2D;
-  var LTemp: TSCD2DCanvas := nil;
+  var LTemp: TD2DCanvas := nil;
   try
     if LCanvas = nil then
     begin
-      LTemp := TSCD2DCanvas.Create;
+      LTemp := TD2DCanvas.Create;
       LTemp.PPI := CurrentPPI;   { 주의: 재는 배율과 그리는 배율을 맞춘다 — 갈리면 상자가 글자보다 작게 잡힌다 }
       LCanvas := LTemp;
     end;
@@ -4516,7 +4516,7 @@ begin
 
   if GButtonValidator = nil then
   begin
-    GButtonValidator := TSCValidator.Create;
+    GButtonValidator := TValidator.Create;
   end;
 
   Result := SCValidateInputs(LRoot, GButtonValidator);
@@ -4547,7 +4547,7 @@ begin
 
     <c>inherited</c>(=<c>OnClick</c>) <b>뒤에</b> 세우면, 핸들러가 폼의
     <c>ModalResult</c> 를 <c>mrNone</c> 으로 되돌려도 <b>곧바로 덮여</b> 창이 닫힌다
-    (<see cref="TSCDialogFooter"/> 가 확인·취소에 ModalResult 를 기본으로 준다). }
+    (<see cref="TDialogFooter"/> 가 확인·취소에 ModalResult 를 기본으로 준다). }
   if FModalResult <> mrNone then
   begin
     { 폼 안 대화상자에 들어 있으면 그 대화상자가 결과를 받는다 — 폼이 아니라. }
@@ -4578,7 +4578,7 @@ begin
   end;
 end;
 
-procedure TSCButton.SetIconPosition(AValue: TSCIconPosition);
+procedure TSCButton.SetIconPosition(AValue: TIconPosition);
 begin
   if FIconPosition <> AValue then
   begin
@@ -4587,7 +4587,7 @@ begin
   end;
 end;
 
-procedure TSCButton.SetKind(AValue: TSCButtonKind);
+procedure TSCButton.SetKind(AValue: TButtonKind);
 begin
   if FKind = AValue then
   begin
@@ -4628,7 +4628,7 @@ begin
   end;
 end;
 
-procedure TSCButton.SetVariant(AValue: TSCButtonVariant);
+procedure TSCButton.SetVariant(AValue: TButtonVariant);
 begin
   if FVariant <> AValue then
   begin
@@ -4637,14 +4637,14 @@ begin
   end;
 end;
 
-procedure TSCButton.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSCButton.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 주의: <b>둥근 모서리 <u>바깥</u>을 먼저 부모색으로 지운다.</b>
     이 컨트롤은 윈도우드 + csOpaque 라 VCL 이 배경을 지워 주지 않고, 부모는
     WS_CLIPCHILDREN 이라 자식 자리를 칠하지 못한다(SCPanel.pas:172). 그래서 아래에서
     FillRoundRect 만 하면 <b>네 모서리 픽셀이 아무도 칠하지 않은 채</b> 남아, 직전
     내용이 비쳐 모서리가 지저분하게 보인다(C++ 갤러리에서 눈에 띄었다).
-    형제 격인 TSCFlatButton.Paint 는 처음부터 이렇게 지우고 있었다 — 여기만 빠져 있었다. }
+    형제 격인 TFlatButton.Paint 는 처음부터 이렇게 지우고 있었다 — 여기만 빠져 있었다. }
   D2D.Clear(ParentBgColor);
 
   var LRect := ClientRect;
@@ -4658,7 +4658,7 @@ begin
     <u>안내</u>이지 「이걸 누르라」는 <u>권유</u>가 아니다.
     주의: 그래서 <c>button.default.*</c> 토큰으로 그린다 — 옅은 강조 배경에 글자만 강조색이다.
     <c>Variant</c> 를 <b>직접</b> Primary 로 지정한 단추는 그대로 accent 로 남는다. }
-  var LColors: TSCButtonColors;
+  var LColors: TButtonColors;
 
   if FDefault and (LVariant = bvDefault) then
   begin
@@ -4673,7 +4673,7 @@ begin
     SCButtonColors 가 상태를 인자로 받으므로 이전 상태 색을 그대로 다시 얻을 수 있다. }
   if StateBlend < 1 then
   begin
-    var LPrevColors: TSCButtonColors;
+    var LPrevColors: TButtonColors;
 
     if FDefault and (LVariant = bvDefault) then
     begin
@@ -4753,7 +4753,7 @@ begin
     var LPad := Rect(LPadH, LPadV, LPadH, LPadV);
 
     { Images/ImageIndex 우선 — 유효하면 해당 아이콘을 SCDrawButtonContent 에 직접 전달 }
-    var LImgIcon: TSCSvgIcon := nil;
+    var LImgIcon: TSvgIcon := nil;
     if Assigned(FImages) and FImages.IsValidIndex(FImageIndex) then
     begin
       LImgIcon := FImages.GetIcon(FImageIndex);
@@ -4964,8 +4964,8 @@ initialization
     자세한 기전은 <c>SCLabels</c> 의 같은 자리 주석 참조.
     필드 없이 <c>.dfm</c> 에만 단추를 놓는 일은 실제로 생긴다.
     주의: <c>RegisterComponents</c>(팔레트)는 <c>RegisterClass</c> 를 부르지 않는다. }
-  RegisterClasses([TSCButton, TSCSpeedButton, TSCImageButton, TSCMenuButton,
-    TSCToggleButton, TSCSplitButton, TSCIconButton, TSCSegmentedButton, TSCBadge]);
+  RegisterClasses([TSCButton, TSpeedButton, TImageButton, TMenuButton,
+    TToggleButton, TSplitButton, TIconButton, TSegmentedButton, TBadge]);
 
 finalization
   FreeAndNil(GButtonValidator);

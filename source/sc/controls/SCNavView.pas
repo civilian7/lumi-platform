@@ -1,6 +1,6 @@
 ﻿/// <summary>
-///   사이드 네비게이션 컨트롤. TSCTreeView 를 대체할 목적의 "현재 위치" 기반 메뉴 네비게이션.
-///   선언적 항목 모델(<see cref="TSCNavItem"/>)을 D2D 로 렌더하며, 섹션 접기·배지·인라인 검색·
+///   사이드 네비게이션 컨트롤. TTreeView 를 대체할 목적의 "현재 위치" 기반 메뉴 네비게이션.
+///   선언적 항목 모델(<see cref="TNavItem"/>)을 D2D 로 렌더하며, 섹션 접기·배지·인라인 검색·
 ///   Compact·인텔리전트 스크롤·자체 리사이즈를 옵션 프로퍼티로 제공한다.
 /// </summary>
 unit SCNavView;
@@ -32,7 +32,7 @@ uses
   SCUIAProvider,
   SCBase,
   SCColor,
-  SCTheme;          { TSCDensity — Density 의 기본값(cdCompact) }
+  SCTheme;          { TDensity — Density 의 기본값(cdCompact) }
 {$ENDREGION}
 
 resourcestring
@@ -42,53 +42,53 @@ resourcestring
   SNavViewCollapseCaption = '축소';
 
 type
-  /// <summary><see cref="TSCNavView.LoadFromJSON"/> 이 입력 JSON 이 유효하지 않을 때(예: 최상위가
+  /// <summary><see cref="TNavView.LoadFromJSON"/> 이 입력 JSON 이 유효하지 않을 때(예: 최상위가
   ///   객체가 아님) 던지는 도메인 예외.</summary>
-  ESCNavViewError = class(Exception);
+  ENavViewError = class(Exception);
 
   /// <summary>내비게이션 헤더 배경의 모서리 모양.</summary>
-  TSCNavHeaderShape = (
+  TNavHeaderShape = (
     nhsSquare,     // 각진 사각
     nhsRoundTop    // 상단 좌우를 Border.CornerRadius 로 둥글게
   );
 
   /// <summary>사이드 네비게이션 항목의 종류.</summary>
-  TSCNavItemKind = (
+  TNavItemKind = (
     nikItem,           // 일반 항목(아이콘+라벨+배지, 서브 가능)
     nikGroupHeader,    // 섹션 헤더(클릭 불가, 접기/펼치기)
     nikSeparator       // 구분선
   );
 
-  /// <summary><see cref="TSCNavItemKind"/> ↔ JSON 문자열("item"/"group"/"separator") 상호 변환 헬퍼.
-  ///   <see cref="TSCNavView.LoadFromJSON"/> 이 사용한다.</summary>
-  TSCNavItemKindHelper = record helper for TSCNavItemKind
+  /// <summary><see cref="TNavItemKind"/> ↔ JSON 문자열("item"/"group"/"separator") 상호 변환 헬퍼.
+  ///   <see cref="TNavView.LoadFromJSON"/> 이 사용한다.</summary>
+  TNavItemKindHelper = record helper for TNavItemKind
     /// <summary>항목 종류를 JSON 문자열("item"/"group"/"separator")로 변환한다.</summary>
     function ToString: string;
     /// <summary>JSON 문자열을 항목 종류로 변환한다(대소문자 무시). "group"→nikGroupHeader,
     ///   "separator"→nikSeparator, 그 외(빈 문자열·미매칭 포함)는 기본값 nikItem 을 반환한다.</summary>
-    class function FromString(const AStr: string): TSCNavItemKind; static;
+    class function FromString(const AStr: string): TNavItemKind; static;
   end;
 
   /// <summary>사이드 네비게이션 전체 표시 모드(펼침/아이콘만/숨김-flyout).</summary>
-  TSCNavDisplayMode = (
+  TNavDisplayMode = (
     nvmExpanded,
     nvmCompact,
     nvmMinimal
   );
 
   /// <summary>
-  ///   <see cref="TSCNavItem"/> 을 코드에서 즉시 리터럴 배열로 구성하기 위한 선언적 값 레코드.
-  ///   <see cref="TSCNavView.SetItems"/>/<see cref="TSCNavView.SetFooterItems"/> 에 배열로 전달하면
-  ///   재귀적으로 <see cref="TSCNavItem"/> 트리(및 <see cref="SubItems"/> 를 통한 1단 서브)로
-  ///   변환된다. <b>주의</b>: 값 레코드를 제로 초기화(예: <c>var LDef: TSCNavItemDef;</c>)하면
+  ///   <see cref="TNavItem"/> 을 코드에서 즉시 리터럴 배열로 구성하기 위한 선언적 값 레코드.
+  ///   <see cref="TNavView.SetItems"/>/<see cref="TNavView.SetFooterItems"/> 에 배열로 전달하면
+  ///   재귀적으로 <see cref="TNavItem"/> 트리(및 <see cref="SubItems"/> 를 통한 1단 서브)로
+  ///   변환된다. <b>주의</b>: 값 레코드를 제로 초기화(예: <c>var LDef: TNavItemDef;</c>)하면
   ///   <see cref="Enabled"/>/<see cref="Visible"/> 이 모두 False 가 되는 함정이 있다 — 리터럴을
   ///   직접 채우기보다 <see cref="NavGroup"/>/<see cref="NavItem"/>/<see cref="NavSeparator"/>
   ///   팩토리 함수를 경유해 생성하는 것을 권장한다(둘 다 True 기본값을 보장한다).
   /// </summary>
-  TSCNavItemDef = record
+  TNavItemDef = record
     /// <summary>항목 종류(일반 항목/섹션 헤더/구분선).</summary>
-    Kind: TSCNavItemKind;
-    /// <summary>선택·식별자. <see cref="TSCNavView.SelectedKey"/> 가 가리키는 값.</summary>
+    Kind: TNavItemKind;
+    /// <summary>선택·식별자. <see cref="TNavView.SelectedKey"/> 가 가리키는 값.</summary>
     Key: string;
     /// <summary>항목 라벨 텍스트.</summary>
     Caption: string;
@@ -104,26 +104,26 @@ type
     Visible: Boolean;
     /// <summary>접힘 상태(기본 False=펼침). <see cref="Kind"/> 가 nikGroupHeader 이면 섹션 접힘을 뜻한다.</summary>
     Collapsed: Boolean;
-    /// <summary>서브 항목 정의 목록(inline/flyout 1단). <see cref="TSCNavView.SetItems"/> 가 재귀
-    ///   변환하여 <see cref="TSCNavItem.SubItems"/> 를 구성한다.</summary>
-    SubItems: TArray<TSCNavItemDef>;
-    /// <summary>사용자 정수 데이터(VCL 관례). <see cref="TSCNavView.DefToItem"/> 이 그대로
-    ///   <see cref="TSCNavItem.Tag"/> 로 옮긴다.</summary>
+    /// <summary>서브 항목 정의 목록(inline/flyout 1단). <see cref="TNavView.SetItems"/> 가 재귀
+    ///   변환하여 <see cref="TNavItem.SubItems"/> 를 구성한다.</summary>
+    SubItems: TArray<TNavItemDef>;
+    /// <summary>사용자 정수 데이터(VCL 관례). <see cref="TNavView.DefToItem"/> 이 그대로
+    ///   <see cref="TNavItem.Tag"/> 로 옮긴다.</summary>
     Tag: Integer;
-    /// <summary>사용자 JSON 데이터(비소유 참조). <see cref="TSCNavView.DefToItem"/> 이
-    ///   <see cref="TSCNavItem.UserData"/> 에 대입하면 그 setter 가 Clone 하므로, 여기 담긴
+    /// <summary>사용자 JSON 데이터(비소유 참조). <see cref="TNavView.DefToItem"/> 이
+    ///   <see cref="TNavItem.UserData"/> 에 대입하면 그 setter 가 Clone 하므로, 여기 담긴
     ///   원본 객체의 소유·해제 책임은 호출측에 그대로 남는다.</summary>
     UserData: TJsonObject;
   end;
 
-  TSCNavItems = class;
+  TNavItems = class;
 
   /// <summary>
   ///   사이드 네비게이션 항목(또는 섹션 헤더/구분선) 하나. 소유는 컨트롤
-  ///   (<see cref="TSCNavView.Items"/> / <see cref="TSCNavView.FooterItems"/>)이며, 트리 노드와
+  ///   (<see cref="TNavView.Items"/> / <see cref="TNavView.FooterItems"/>)이며, 트리 노드와
   ///   유사한 수명을 갖는다. <see cref="SubItems"/> 로 inline/flyout 1단 서브메뉴를 구성한다.
   /// </summary>
-  TSCNavItem = class(TCollectionItem)
+  TNavItem = class(TCollectionItem)
   private
     FBadge: string;
     FShortcut: string;
@@ -133,8 +133,8 @@ type
     FIconName: string;
     FImageIndex: Integer;
     FKey: string;
-    FKind: TSCNavItemKind;
-    FSubItems: TSCNavItems;
+    FKind: TNavItemKind;
+    FSubItems: TNavItems;
     FTag: Integer;
     FUserData: TJsonObject;
     FVisible: Boolean;
@@ -146,8 +146,8 @@ type
     procedure SetIconName(const AValue: string);
     procedure SetImageIndex(AValue: Integer);
     procedure SetKey(const AValue: string);
-    procedure SetKind(AValue: TSCNavItemKind);
-    procedure SetSubItems(AValue: TSCNavItems);
+    procedure SetKind(AValue: TNavItemKind);
+    procedure SetSubItems(AValue: TNavItems);
     procedure SetUserData(const AValue: TJsonObject);
     procedure SetVisible(AValue: Boolean);
   protected
@@ -164,7 +164,7 @@ type
     /// <param name="ACaption">서브 항목 라벨.</param>
     /// <param name="AIcon">서브 항목 아이콘 이름(선택, 기본 빈 문자열).</param>
     /// <returns>추가된 서브 항목.</returns>
-    function AddSub(const AKey, ACaption: string; const AIcon: string = ''): TSCNavItem;
+    function AddSub(const AKey, ACaption: string; const AIcon: string = ''): TNavItem;
 
     /// <summary>사용자 JSON 데이터. <b>설정 시 Clone 되어 항목이 독립적으로 소유</b>하며, 항목이
     ///   해제될 때 함께 해제된다. 읽어온 참조를 외부에서 <c>Free</c> 하지 말 것 — 소유권은 항상
@@ -186,15 +186,15 @@ type
     /// <summary>항목 아이콘 이름(SVG 레지스트리 키). <see cref="ImageIndex"/> 가 우선한다.</summary>
     property IconName: string read FIconName write SetIconName;
     /// <summary>
-    ///   <see cref="TSCNavView.Images"/> 의 아이콘 인덱스. -1(기본)이면 <see cref="IconName"/> 을 쓴다.
+    ///   <see cref="TNavView.Images"/> 의 아이콘 인덱스. -1(기본)이면 <see cref="IconName"/> 을 쓴다.
     /// </summary>
     property ImageIndex: Integer read FImageIndex write SetImageIndex default -1;
-    /// <summary>선택·식별자. <see cref="TSCNavView.SelectedKey"/> 가 가리키는 값.</summary>
+    /// <summary>선택·식별자. <see cref="TNavView.SelectedKey"/> 가 가리키는 값.</summary>
     property Key: string read FKey write SetKey;
     /// <summary>항목 종류(일반 항목/섹션 헤더/구분선).</summary>
-    property Kind: TSCNavItemKind read FKind write SetKind default nikItem;
+    property Kind: TNavItemKind read FKind write SetKind default nikItem;
     /// <summary>서브 항목 목록(inline/flyout 1단). 컨트롤이 소유·해제한다.</summary>
-    property SubItems: TSCNavItems read FSubItems write SetSubItems;
+    property SubItems: TNavItems read FSubItems write SetSubItems;
     /// <summary>사용자 정수 데이터(VCL 관례). 컨트롤은 이 값을 해석하지 않으며 호출측이 자유롭게 사용한다.</summary>
     property Tag: Integer read FTag write FTag default 0;
     /// <summary>항목 표시 여부.</summary>
@@ -202,9 +202,9 @@ type
   end;
 
   /// <summary>
-  ///   <see cref="TSCNavItem"/> 의 컬렉션. 폼 디자이너에서 항목을 만들고 편집할 수 있습니다.
+  ///   <see cref="TNavItem"/> 의 컬렉션. 폼 디자이너에서 항목을 만들고 편집할 수 있습니다.
   /// </summary>
-  TSCNavItems = class(TSCOwnedCollection)
+  TNavItems = class(TSCOwnedCollection)
   protected
     { 주의: 항목이 부르는 <c>Changed</c> 를 <b>실제 다시 그리기로 잇는다</b>.
       이 재정의가 없어서 항목 값을 코드로 바꿔도 <b>화면은 그대로</b>였다 —
@@ -216,67 +216,67 @@ type
     type
       TEnumerator = record
       private
-        FCollection: TSCNavItems;
+        FCollection: TNavItems;
         FIndex: Integer;
-        function  GetCurrent: TSCNavItem;
+        function  GetCurrent: TNavItem;
       public
         function  MoveNext: Boolean;
         /// <summary>현재 항목.</summary>
-        property Current: TSCNavItem read GetCurrent;
+        property Current: TNavItem read GetCurrent;
       end;
   private
-    function  GetItem(AIndex: Integer): TSCNavItem;
-    procedure SetItem(AIndex: Integer; AValue: TSCNavItem);
+    function  GetItem(AIndex: Integer): TNavItem;
+    procedure SetItem(AIndex: Integer; AValue: TNavItem);
   public
     constructor Create(AOwner: TPersistent);
     /// <summary>빈 항목을 추가합니다.</summary>
-    function  Add: TSCNavItem;
+    function  Add: TNavItem;
     /// <summary>for-in 순회를 지원합니다.</summary>
     function  GetEnumerator: TEnumerator;
     /// <summary>인덱스로 항목에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCNavItem read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TNavItem read GetItem write SetItem; default;
   end;
 
   /// <summary>항목 관련 이벤트(선택·클릭·그룹/서브 토글)의 공통 시그니처.</summary>
-  /// <param name="ASender">이벤트를 발생시킨 컨트롤(TSCNavView).</param>
+  /// <param name="ASender">이벤트를 발생시킨 컨트롤(TNavView).</param>
   /// <param name="AItem">이벤트 대상 항목.</param>
-  TSCNavItemEvent = procedure(ASender: TObject; AItem: TSCNavItem) of object;
+  TNavItemEvent = procedure(ASender: TObject; AItem: TNavItem) of object;
 
   /// <summary>
-  ///   평면화된 화면 표시 행 하나(항목 참조 + 계산된 위치/높이). <see cref="TSCNavView.Rebuild"/>
-  ///   가 생성해 <see cref="TSCNavView.Paint"/> 가 그대로 순회한다.
+  ///   평면화된 화면 표시 행 하나(항목 참조 + 계산된 위치/높이). <see cref="TNavView.Rebuild"/>
+  ///   가 생성해 <see cref="TNavView.Paint"/> 가 그대로 순회한다.
   /// </summary>
-  TSCNavVisualRow = record
+  TNavVisualRow = record
     /// <summary>이 행이 표시하는 항목(그룹 헤더·구분선·일반 항목 모두 가능). 소유는 컨트롤(Items/FooterItems).</summary>
-    Item: TSCNavItem;
+    Item: TNavItem;
     /// <summary>콘텐츠 좌표계에서 행 상단 Y(스크롤 오프셋 미반영, 현재 PPI 기준 device px).</summary>
     Y: Integer;
     /// <summary>행 높이(현재 PPI 기준 device px). 항목/그룹 헤더/구분선마다 다르다.</summary>
     H: Integer;
-    /// <summary>들여쓰기 깊이(0=최상위, 1=서브 항목). 애니(<see cref="TSCNavView.ComputeAnimBlock"/>)와
+    /// <summary>들여쓰기 깊이(0=최상위, 1=서브 항목). 애니(<see cref="TNavView.ComputeAnimBlock"/>)와
     ///   UIA(ParentId)가 이 값에 의존하므로 렌더 들여쓰기 조정 목적으로 바꾸지 않는다 — 렌더 들여쓰기는
     ///   <see cref="Indent"/> 를 사용한다.</summary>
     Depth: Integer;
     /// <summary>렌더 전용 들여쓰기 레벨. 그룹 헤더=0, 섹션(그룹 헤더 다음~다음 그룹 헤더 전) 안의
     ///   최상위 항목/구분선=1(그 서브 항목=2), 섹션 밖 최상위 항목=<see cref="Depth"/> 그대로(그
-    ///   서브 항목=1). <see cref="TSCNavView.PaintItemRow"/> 가 아이콘·텍스트·토글 X 좌표 계산에
+    ///   서브 항목=1). <see cref="TNavView.PaintItemRow"/> 가 아이콘·텍스트·토글 X 좌표 계산에
     ///   <see cref="Depth"/> 대신 이 값을 사용한다.</summary>
     Indent: Integer;
   end;
 
   /// <summary>
   ///   내비게이션 헤더(햄버거 버튼 + 인라인 검색창)의 스타일을 묶는 그룹 프로퍼티
-  ///   (TSCProperty 파생). TSCContentPanel 의 Title/Footer/Description 과 같은 패턴으로,
+  ///   (TSCProperty 파생). TContentPanel 의 Title/Footer/Description 과 같은 패턴으로,
   ///   Object Inspector 에서 Header.BgColor / Header.Height / ... 로 그룹핑된다.
   /// </summary>
-  TSCNavHeader = class(TSCProperty)
+  TNavHeader = class(TSCProperty)
   strict private
     FBgColor: TColor;
     FDividerColor: TColor;
     FHeight: Integer;
     FIconColor: TColor;
     FIconName: string;
-    FShape: TSCNavHeaderShape;
+    FShape: TNavHeaderShape;
     FShowDivider: Boolean;
     FShowHamburger: Boolean;
 
@@ -285,7 +285,7 @@ type
     procedure SetHeight(const AValue: Integer);
     procedure SetIconColor(const AValue: TColor);
     procedure SetIconName(const AValue: string);
-    procedure SetShape(const AValue: TSCNavHeaderShape);
+    procedure SetShape(const AValue: TNavHeaderShape);
     procedure SetShowDivider(const AValue: Boolean);
     procedure SetShowHamburger(const AValue: Boolean);
   public
@@ -304,7 +304,7 @@ type
     property IconName: string read FIconName write SetIconName;
     /// <summary>헤더 배경 모서리 모양. nhsRoundTop 이면 상단 좌우를 Border.CornerRadius 로
     ///   둥글게 채운다(리뷰 215: 헤더는 기본으로 좌우 모서리가 둥근 스타일). 기본 nhsRoundTop.</summary>
-    property Shape: TSCNavHeaderShape read FShape write SetShape default nhsRoundTop;
+    property Shape: TNavHeaderShape read FShape write SetShape default nhsRoundTop;
     /// <summary>헤더 하단 구분선 표시 여부. 기본 True.</summary>
     property ShowDivider: Boolean read FShowDivider write SetShowDivider default True;
     /// <summary>좌측 햄버거(Compact 토글) 버튼 표시 여부. 기본 True.</summary>
@@ -312,37 +312,37 @@ type
   end;
 
   /// <summary>
-  ///   사이드 네비게이션 컨트롤. TSCScrollControl 을 상속해 스크롤·테마·D2D 캔버스·UIA 뼈대를
-  ///   그대로 획득한다. TSCTreeView 의 "노드 선택"과 달리 "현재 위치"(SelectedKey) 를 유지하는
+  ///   사이드 네비게이션 컨트롤. TScrollControl 을 상속해 스크롤·테마·D2D 캔버스·UIA 뼈대를
+  ///   그대로 획득한다. TTreeView 의 "노드 선택"과 달리 "현재 위치"(SelectedKey) 를 유지하는
   ///   네비게이션 시맨틱을 갖는다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCNavView = class(TSCScrollControl, ISCAccessible, ISCViewTarget)
+  TNavView = class(TScrollControl, ISCAccessible, ISCViewTarget)
   private
-    FActiveFlyoutPopup: TObject;  // 현재 열린 서브 flyout 팝업(TSCPopupControl). nil=닫힘. TObject 로
+    FActiveFlyoutPopup: TObject;  // 현재 열린 서브 flyout 팝업(TPopupControl). nil=닫힘. TObject 로
                                    // 보관하는 이유는 SCPopupControl 이 implementation uses 에만 있기
                                    // 때문(interface 최소화) — 사용 시점에 캐스팅한다.
     FAnimateCollapse: Boolean;      // 그룹/서브 토글 시 reveal 애니메이션 사용 여부(기본 True)
-    FImagesLink: TSCImageListLink;  // Images 프로퍼티의 수명·통지 관리(다른 SC 컨트롤과 동일 패턴)
+    FImagesLink: TImageListLink;  // Images 프로퍼티의 수명·통지 관리(다른 SC 컨트롤과 동일 패턴)
     FAnimBlockH: Integer;           // 애니 대상 자식 블록의 전체 높이(콘텐츠 좌표, device px)
     FAnimBlockTop: Integer;         // 애니 대상 자식 블록의 시작 Y(콘텐츠 좌표, device px)
     FAnimExpandedContentH: Integer; // 애니 시작 시점의 "확장" 콘텐츠 전체 높이(콘텐츠 높이 트윈 기준값)
     FAnimExpanding: Boolean;        // True=펼침(progress 0→1), False=접힘(progress 1→0)
     FAnimIsGroupHeader: Boolean;    // 애니 대상이 그룹 헤더인지(True 면 OnDone 에서 DoGroupToggle 발생)
-    FAnimItem: TSCNavItem;          // 현재 애니메이션 중인 항목(비소유 참조). nil=애니 없음
+    FAnimItem: TNavItem;          // 현재 애니메이션 중인 항목(비소유 참조). nil=애니 없음
     FAnimProgress: Single;          // 자식 블록 reveal 진행률(0=완전 접힘, 1=완전 펼침)
     FCompactWidth: Integer;
     FIndent: Integer;
     FContextMenu: TSCPopupMenu;  // 우클릭 컨텍스트 메뉴(지연 생성, Owner=Self 로 자동 해제)
-    FDisplayMode: TSCNavDisplayMode;
+    FDisplayMode: TNavDisplayMode;
     FFlyoutAliveFlag: PBoolean;   // ShowSubFlyout 모달 루프 중 본체 파괴 감지용 스택 생존 플래그(nil=루프 밖)
     FFooterHeight: Integer;       // 하단 고정 Footer 스트립 전체 높이(device px, FVisualFooter 행 높이 합). Rebuild 가 계산
     FFooterHoverIndex: Integer;   // FVisualFooter 상의 현재 호버 행 인덱스(-1=없음). 본문 FHoverIndex 와 별개
-    FFooterItems: TSCNavItems;
-    FHeader: TSCNavHeader;        // 헤더 스타일 그룹 프로퍼티(배경/구분선/아이콘/모서리/높이)
+    FFooterItems: TNavItems;
+    FHeader: TNavHeader;        // 헤더 스타일 그룹 프로퍼티(배경/구분선/아이콘/모서리/높이)
     FHeaderHeight: Integer;
     FHoverIndex: Integer;
-    FItems: TSCNavItems;
+    FItems: TNavItems;
     FMaxWidth: Integer;
     FMinWidth: Integer;
     FResizable: Boolean;
@@ -354,7 +354,7 @@ type
     FScrollFrom: Integer;
     FScrollTo: Integer;
     FScrollHoldTimerId: NativeUInt;
-    FSearchBox: TSCSearchBox;      // 헤더 인라인 검색 자식 컨트롤(핸들 생성 후 DoAfterCreateWnd 가 생성)
+    FSearchBox: TSearchBox;      // 헤더 인라인 검색 자식 컨트롤(핸들 생성 후 DoAfterCreateWnd 가 생성)
     FSearchMinChars: Integer;
     FSearchText: string;
     FSelectedKey: string;
@@ -363,14 +363,14 @@ type
     FShowScrollDownArrow: Boolean;
     FShowScrollUpArrow: Boolean;
     FShowSearch: Boolean;
-    FVisual: TList<TSCNavVisualRow>;
+    FVisual: TList<TNavVisualRow>;
     FKeyIndex: Integer;   // 키보드 포커스가 있는 FVisual 행(-1 = 없음)
-    FVisualFooter: TList<TSCNavVisualRow>;  // 하단 고정 Footer 스트립 표시 행(스크롤 콘텐츠와 분리). Y 는 스트립 로컬 좌표(스트립 상단=0)
+    FVisualFooter: TList<TNavVisualRow>;  // 하단 고정 Footer 스트립 표시 행(스크롤 콘텐츠와 분리). Y 는 스트립 로컬 좌표(스트립 상단=0)
 
     FOnDisplayModeChange: TNotifyEvent;
-    FOnGroupToggle: TSCNavItemEvent;
-    FOnItemClick: TSCNavItemEvent;
-    FOnItemSelected: TSCNavItemEvent;
+    FOnGroupToggle: TNavItemEvent;
+    FOnItemClick: TNavItemEvent;
+    FOnItemSelected: TNavItemEvent;
     FOnWidthChanged: TNotifyEvent;
 
     /// <summary>reveal 애니메이션을 실제로 재생할 수 있는 상태인지 — <see cref="AnimateCollapse"/>=True
@@ -394,17 +394,17 @@ type
     /// <param name="ABlockTop">블록 시작 Y(콘텐츠 좌표, device px).</param>
     /// <param name="ABlockH">블록 전체 높이(device px). 대상 행이 없으면(모두 비표시 등) 0.</param>
     procedure ComputeAnimBlock(AIndex: Integer; out ABlockTop, ABlockH: Integer);
-    /// <summary><see cref="TSCNavItemDef"/> 하나(및 <see cref="TSCNavItemDef.SubItems"/> 를 재귀
-    ///   변환한 서브 항목들)를 새 <see cref="TSCNavItem"/> 인스턴스로 만든다. 소유권은 호출자로
+    /// <summary><see cref="TNavItemDef"/> 하나(및 <see cref="TNavItemDef.SubItems"/> 를 재귀
+    ///   변환한 서브 항목들)를 새 <see cref="TNavItem"/> 인스턴스로 만든다. 소유권은 호출자로
     ///   넘어간다(반환된 인스턴스를 목록에 Add 하지 않으면 호출자가 직접 해제해야 한다).</summary>
     /// <param name="ADef">변환할 항목 정의.</param>
     /// <returns>변환된 항목(서브 항목까지 채워진 상태). Kind/Key/Caption/IconName/Badge/Enabled/
     ///   Visible/Collapsed 를 모두 이관한다.</returns>
-    function  DefToItem(const ADef: TSCNavItemDef; ATarget: TSCNavItems): TSCNavItem;
-    procedure SetFooterItemsColl(AValue: TSCNavItems);
+    function  DefToItem(const ADef: TNavItemDef; ATarget: TNavItems): TNavItem;
+    procedure SetFooterItemsColl(AValue: TNavItems);
     function  IsItemsStored: Boolean;
     function  IsFooterItemsStored: Boolean;
-    procedure SetItemsColl(AValue: TSCNavItems);
+    procedure SetItemsColl(AValue: TNavItems);
     /// <summary>헤더 인라인 검색 자식(<see cref="FSearchBox"/>)의 <c>OnSearchKeyDown</c> 콜백 —
     ///   Enter 키에서 필터가 활성 중이면 첫 번째 매칭 리프 항목을 선택 처리한다(기존 pseudo-input
     ///   KeyDown 의 VK_RETURN 동작과 동일한 사용자 경험을 유지하기 위한 배선).</summary>
@@ -417,26 +417,26 @@ type
     /// <param name="AText">사용자가 입력해 디바운스된 검색 텍스트.</param>
     procedure DoSearchTextChanged(const AText: string);
     ///   없을 수 있어 첫 토글(<see cref="CanAnimateCollapse"/> 확인 이후) 시점에 지연 생성한다.</summary>
-    /// <summary>Key 로 <see cref="FItems"/> 트리(각 항목의 <see cref="TSCNavItem.SubItems"/> 까지
+    /// <summary>Key 로 <see cref="FItems"/> 트리(각 항목의 <see cref="TNavItem.SubItems"/> 까지
     ///   재귀적으로)를 순회해 일치하는 항목을 찾는다. 컨텍스트 메뉴가 현재 선택 노드
     ///   (<see cref="FSelectedKey"/>)를 항목으로 역매핑할 때 사용한다.</summary>
     /// <param name="AList">순회할 항목 목록(최초 호출은 <see cref="FItems"/>, 재귀 호출은 그 SubItems).</param>
     /// <param name="AKey">찾을 Key.</param>
     /// <returns>일치하는 항목. <paramref name="AKey"/> 가 빈 문자열이거나 찾지 못하면 nil.</returns>
-    function  FindItemByKey(AList: TSCNavItems; const AKey: string): TSCNavItem;
+    function  FindItemByKey(AList: TNavItems; const AKey: string): TNavItem;
     /// <summary>UIA 요소 Id(<see cref="UIAElements"/> 가 부여한 값)를 항목으로 역매핑한다. Id 공간은
     ///   0..<see cref="FVisual"/>.Count-1 이 본문, 그 다음이 <see cref="FVisualFooter"/> 순서다
     ///   (Footer 가 <see cref="FVisual"/> 에서 분리된 뒤에도 UIA Id 연속성을 유지하기 위함).</summary>
     /// <param name="AId">UIA 요소 Id.</param>
     /// <returns>해당 Id 의 항목. 범위를 벗어나면 nil.</returns>
-    function  ItemForUIAId(const AId: Integer): TSCNavItem;
+    function  ItemForUIAId(const AId: Integer): TNavItem;
     /// <summary><see cref="LoadFromJSON"/> 이 파싱한 JSON 배열(각 원소는 항목 객체)을 재귀적으로
-    ///   <see cref="TSCNavItem"/> 목록으로 변환해 <paramref name="ATarget"/> 에 추가한다. 각 원소의
-    ///   <c>items</c> 배열이 있으면 재귀 호출로 <see cref="TSCNavItem.SubItems"/> 까지 채운다.</summary>
+    ///   <see cref="TNavItem"/> 목록으로 변환해 <paramref name="ATarget"/> 에 추가한다. 각 원소의
+    ///   <c>items</c> 배열이 있으면 재귀 호출로 <see cref="TNavItem.SubItems"/> 까지 채운다.</summary>
     /// <param name="AArr">변환할 JSON 배열(각 원소는 <c>TJsonObject</c>).</param>
     /// <param name="ATarget">변환된 항목을 추가할 대상 목록(<see cref="FItems"/>/
-    ///   <see cref="FFooterItems"/> 또는 재귀 호출 시 부모 항목의 <see cref="TSCNavItem.SubItems"/>).</param>
-    procedure JsonToItems(AArr: TJsonArray; ATarget: TSCNavItems);
+    ///   <see cref="FFooterItems"/> 또는 재귀 호출 시 부모 항목의 <see cref="TNavItem.SubItems"/>).</param>
+    procedure JsonToItems(AArr: TJsonArray; ATarget: TNavItems);
     /// <summary>화살표 호버 연속 스크롤 타이머가 활성 중이면 정지하고 타이머 ID 를 0 으로 되돌린다.</summary>
     procedure KillScrollHoldTimer;
     /// <summary>헤더 인라인 검색 자식(<see cref="FSearchBox"/>)의 표시 여부·위치를 현재 헤더 상태
@@ -453,17 +453,17 @@ type
     ///   유지된다(부분 갱신 없음).</summary>
     /// <param name="ADoc">이미 파싱된 최상위 JSON 객체. nil 이면 아무 동작도 하지 않는다.</param>
     procedure LoadFromJsonObject(const ADoc: TJsonObject);
-    /// <summary><paramref name="AList"/>(및 각 항목의 <see cref="TSCNavItem.SubItems"/>)를 재귀적으로
-    ///   순회하며 그룹 헤더와 SubItems 를 가진 항목의 <see cref="TSCNavItem.Collapsed"/> 를
+    /// <summary><paramref name="AList"/>(및 각 항목의 <see cref="TNavItem.SubItems"/>)를 재귀적으로
+    ///   순회하며 그룹 헤더와 SubItems 를 가진 항목의 <see cref="TNavItem.Collapsed"/> 를
     ///   <paramref name="ACollapsed"/> 로 일괄 설정한다. <see cref="ExpandAll"/>/<see cref="CollapseAll"/>
     ///   이 공유하는 내부 헬퍼 — Rebuild 는 호출자가 한 번만 수행한다(재귀 도중 반복 호출 방지).</summary>
     /// <param name="AList">순회할 항목 목록.</param>
     /// <param name="ACollapsed">설정할 접힘 상태.</param>
-    procedure SetAllCollapsed(AList: TSCNavItems; ACollapsed: Boolean);
+    procedure SetAllCollapsed(AList: TNavItems; ACollapsed: Boolean);
     procedure SetAnimateCollapse(const AValue: Boolean);
     procedure SetCompactWidth(const AValue: Integer);
     procedure SetIndent(const AValue: Integer);
-    procedure SetDisplayMode(const AValue: TSCNavDisplayMode);
+    procedure SetDisplayMode(const AValue: TNavDisplayMode);
     procedure SetMaxWidth(const AValue: Integer);
     procedure SetMinWidth(const AValue: Integer);
     procedure SetResizable(const AValue: Boolean);
@@ -472,7 +472,7 @@ type
     procedure SetShowAccentBar(const AValue: Boolean);
     /// <summary>Header 그룹 프로퍼티 변경 콜백 — 색 변경은 재도색, 높이 변경은 레이아웃까지 갱신.</summary>
     procedure HeaderChanged(ASender: TObject);
-    procedure SetHeader(const AValue: TSCNavHeader);
+    procedure SetHeader(const AValue: TNavHeader);
     procedure SetShowHeader(const AValue: Boolean);
     procedure SetShowSearch(const AValue: Boolean);
     /// <summary>우클릭 컨텍스트 메뉴(<see cref="TSCPopupMenu"/> 재사용, <see cref="FContextMenu"/> 로
@@ -493,30 +493,30 @@ type
     /// <param name="AIndex"><see cref="FVisual"/> 상의 <paramref name="AItem"/> 행 인덱스.</param>
     /// <param name="AExpanding">True=펼침(progress 0→1), False=접힘(progress 1→0).</param>
     /// <param name="AIsGroupHeader">True 면 접힘 완료 시 <see cref="DoGroupToggle"/> 를 발생시킨다.</param>
-    procedure StartCollapseAnim(AItem: TSCNavItem; AIndex: Integer; AExpanding, AIsGroupHeader: Boolean);
+    procedure StartCollapseAnim(AItem: TNavItem; AIndex: Integer; AExpanding, AIsGroupHeader: Boolean);
     /// <summary>스크롤 화살표 클릭으로 시작하는 스무스 스크롤 애니메이션을 목표 위치로 시작한다.
     ///   진행 중이던 호버 연속 스크롤 타이머는 정지시킨다.</summary>
-    /// <param name="ATargetTop">목표 <see cref="TSCScrollControl.ScrollTop"/>(범위를 벗어나면 클램프).</param>
+    /// <param name="ATargetTop">목표 <see cref="TScrollControl.ScrollTop"/>(범위를 벗어나면 클램프).</param>
     procedure StartScrollAnim(ATargetTop: Integer);
     /// <summary>화살표 호버 연속 스크롤 타이머를 시작한다(이미 같은 방향으로 동작 중이면 무시).</summary>
     /// <param name="ATimerId">방향을 나타내는 타이머 ID(<c>NAV_TIMER_HOLD_UP</c>/<c>NAV_TIMER_HOLD_DOWN</c>).</param>
     procedure StartScrollHold(ATimerId: NativeUInt);
     /// <summary>그룹헤더/서브 보유 항목의 접힘 상태를 토글한다. <see cref="CanAnimateCollapse"/> 이면
     ///   자식 블록 reveal 애니메이션(<see cref="StartCollapseAnim"/>)으로, 아니면 즉시 Rebuild 로
-    ///   전환한다. 펼침은 <see cref="TSCNavItem.Collapsed"/> 를 즉시 False 로 반영(+그룹헤더면
+    ///   전환한다. 펼침은 <see cref="TNavItem.Collapsed"/> 를 즉시 False 로 반영(+그룹헤더면
     ///   <see cref="DoGroupToggle"/> 즉시 발생), 접힘은 애니 완료(OnDone) 시점에 True 로 확정한다.</summary>
     /// <param name="AItem">토글할 항목(그룹 헤더 또는 서브 보유 nikItem).</param>
     /// <param name="AIndex"><see cref="FVisual"/> 상의 <paramref name="AItem"/> 행 인덱스(호출 시점
     ///   기준 — 토글 전 항목보다 앞선 행은 바뀌지 않으므로 펼침 Rebuild 이후에도 유효하다).</param>
     /// <param name="AIsGroupHeader">True 면 접힘 확정 시 <see cref="DoGroupToggle"/> 를 발생시킨다
     ///   (서브 보유 nikItem 의 서브 목록 토글은 이 디스패처를 호출하지 않는다).</param>
-    procedure ToggleItemCollapse(AItem: TSCNavItem; AIndex: Integer; AIsGroupHeader: Boolean);
+    procedure ToggleItemCollapse(AItem: TNavItem; AIndex: Integer; AIsGroupHeader: Boolean);
     /// <summary>애니 진행 중(<see cref="FAnimItem"/>&lt;&gt;nil) 콘텐츠 전체 높이를 현재
-    ///   <see cref="FAnimProgress"/> 로 트윈해 <see cref="TSCScrollControl.SetContentSize"/> 에
+    ///   <see cref="FAnimProgress"/> 로 트윈해 <see cref="TScrollControl.SetContentSize"/> 에
     ///   반영한다 — 스크롤바/화살표가 자식 블록이 드러나는 만큼만 늘어나도록 맞춘다.</summary>
     procedure UpdateAnimContentSize;
     /// <summary>항목 아이콘을 그린다 — ImageIndex(Images) 가 있으면 그것을, 없으면 IconName 을 쓴다.</summary>
-    procedure DrawItemIcon(AItem: TSCNavItem; AD2D: TSCD2DCanvas;
+    procedure DrawItemIcon(AItem: TNavItem; AD2D: TD2DCanvas;
       AX, AY, ASize: Integer; AColor: TColor);
     function  GetImages: TSCImageList;
     procedure SetImages(AValue: TSCImageList);
@@ -549,7 +549,7 @@ type
     procedure DoExit; override;
 
     /// <summary>단일 리스트(Items 또는 FooterItems)를 순회하며 <paramref name="ATarget"/> 에 표시
-    ///   행을 덧붙인다. 접힌 섹션(<see cref="TSCNavItem.Collapsed"/>=True 인 nikGroupHeader) 아래
+    ///   행을 덧붙인다. 접힌 섹션(<see cref="TNavItem.Collapsed"/>=True 인 nikGroupHeader) 아래
     ///   항목은 제외하고, 열린(비접힘) 항목의 서브 항목은 깊이 1로 이어 붙인다. Footer(<paramref
     ///   name="AApplyFilter"/>=False 로 호출)는 검색 필터·reveal 애니와 무관하게 항상 전체가
     ///   표시돼야 하므로, 이 경우 <see cref="FSearchText"/>/<see cref="IsFilterActive"/> 를 무시한다
@@ -561,16 +561,16 @@ type
     ///   <see cref="FVisualFooter"/>.</param>
     /// <param name="AApplyFilter">True 면 <see cref="IsFilterActive"/> 인 경우 검색 필터를 적용한다.
     ///   Footer 호출은 항상 False.</param>
-    procedure AppendVisualList(AList: TSCNavItems; var AY: Integer; ATarget: TList<TSCNavVisualRow>; AApplyFilter: Boolean); virtual;
+    procedure AppendVisualList(AList: TNavItems; var AY: Integer; ATarget: TList<TNavVisualRow>; AApplyFilter: Boolean); virtual;
     /// <summary>항목 하나를 표시 행으로 만들어 <paramref name="ATarget"/> 에 추가하고
     ///   <paramref name="AY"/> 를 행 높이만큼 전진시킨다.</summary>
     /// <param name="AItem">표시 행으로 만들 항목.</param>
-    /// <param name="ADepth">들여쓰기 깊이(0=최상위, 1=서브 항목). 애니/UIA 계약 — <see cref="TSCNavVisualRow.Depth"/> 참조.</param>
-    /// <param name="AIndent">렌더 전용 들여쓰기 레벨. <see cref="TSCNavVisualRow.Indent"/> 참조.</param>
+    /// <param name="ADepth">들여쓰기 깊이(0=최상위, 1=서브 항목). 애니/UIA 계약 — <see cref="TNavVisualRow.Depth"/> 참조.</param>
+    /// <param name="AIndent">렌더 전용 들여쓰기 레벨. <see cref="TNavVisualRow.Indent"/> 참조.</param>
     /// <param name="AY">누적 Y 오프셋(참조로 전달, 행 높이만큼 증가).</param>
     /// <param name="ATarget">행을 추가할 대상 목록 — 본문은 <see cref="FVisual"/>, Footer 는
     ///   <see cref="FVisualFooter"/>.</param>
-    procedure AppendVisualRow(AItem: TSCNavItem; ADepth, AIndent: Integer; var AY: Integer; ATarget: TList<TSCNavVisualRow>); virtual;
+    procedure AppendVisualRow(AItem: TNavItem; ADepth, AIndent: Integer; var AY: Integer; ATarget: TList<TNavVisualRow>); virtual;
     /// <summary>DPI 배율 변경 시 자체 px 메트릭(헤더 높이·저장 폭)을 새 배율로 재계산한다.</summary>
     /// <param name="M">새 배율 분자.</param>
     /// <param name="D">새 배율 분모.</param>
@@ -588,26 +588,26 @@ type
     ///   <see cref="OnGroupToggle"/> 이벤트를 발생시킨다. 서브 보유 nikItem 의 서브 목록 토글은
     ///   이 디스패처를 호출하지 않는다.</summary>
     /// <param name="AItem">토글된 그룹 헤더 항목.</param>
-    procedure DoGroupToggle(AItem: TSCNavItem); virtual;
+    procedure DoGroupToggle(AItem: TNavItem); virtual;
     /// <summary>리프 항목(서브 없는 nikItem)이 클릭됐을 때 호출된다. 기본 구현은
     ///   <see cref="OnItemClick"/> 이벤트를 발생시킨다.</summary>
     /// <param name="AItem">클릭된 리프 항목.</param>
-    procedure DoItemClick(AItem: TSCNavItem); virtual;
+    procedure DoItemClick(AItem: TNavItem); virtual;
     /// <summary>리프 항목이 클릭으로 선택 처리될 때(이미 선택된 항목을 다시 클릭해도) 호출된다.
     ///   기본 구현은 <see cref="OnItemSelected"/> 이벤트를 발생시킨다.</summary>
     /// <param name="AItem">선택 처리된 리프 항목.</param>
-    procedure DoItemSelected(AItem: TSCNavItem); virtual;
+    procedure DoItemSelected(AItem: TNavItem); virtual;
     /// <summary>우측 리사이즈 그립 드래그가 끝나(<see cref="MouseUp"/>) 폭이 확정됐을 때 호출된다.
     ///   기본 구현은 <see cref="OnWidthChanged"/> 이벤트를 발생시킨다.</summary>
     procedure DoWidthChanged; virtual;
     /// <summary>헤더 표시 여부를 반영한 실제 헤더 높이(device px). <see cref="ShowHeader"/>=False 면 0.</summary>
     /// <returns>헤더 높이(device px). 헤더 숨김이면 0.</returns>
     function  EffectiveHeaderHeight: Integer; virtual;
-    /// <summary>Compact 서브 flyout 팝업(<see cref="TSCNavFlyoutContent"/>)에서 서브 항목이 클릭됐을
+    /// <summary>Compact 서브 flyout 팝업(<see cref="TNavFlyoutContent"/>)에서 서브 항목이 클릭됐을
     ///   때 호출된다. <see cref="SelectLeafItem"/> 로 선택 처리한 뒤 호스트 팝업을 닫는다.</summary>
-    /// <param name="ASender">클릭을 보고한 flyout 콘텐츠(TSCNavFlyoutContent).</param>
+    /// <param name="ASender">클릭을 보고한 flyout 콘텐츠(TNavFlyoutContent).</param>
     /// <param name="AItem">클릭된 서브 항목.</param>
-    procedure FlyoutItemPick(ASender: TObject; AItem: TSCNavItem);
+    procedure FlyoutItemPick(ASender: TObject; AItem: TNavItem);
     /// <summary><see cref="FooterStripRect"/> 좌표계 Y 좌표에 해당하는 <see cref="FVisualFooter"/>
     ///   행 인덱스. 헤더의 <see cref="RowIndexAtY"/> 와 대칭이지만 스크롤 오프셋을 더하지 않는다
     ///   (Footer 는 항상 고정 표시라 스크롤과 무관).</summary>
@@ -633,22 +633,22 @@ type
     function  IsFilterActive: Boolean; virtual;
     /// <summary>chevron/toggle 렌더가 사용할 "시각적" 펼침 상태 — <paramref name="AItem"/> 이 현재
     ///   접기/펼치기 reveal 애니메이션 대상(<see cref="FAnimItem"/>)이면 콘텐츠 reveal 과 같은 방향
-    ///   (<see cref="FAnimExpanding"/>)을 즉시 반영하고, 아니면 <see cref="TSCNavItem.Collapsed"/>
-    ///   를 그대로 반영한다. <see cref="TSCNavItem.Collapsed"/> 자체는 접힘 애니 동안 애니 완료
+    ///   (<see cref="FAnimExpanding"/>)을 즉시 반영하고, 아니면 <see cref="TNavItem.Collapsed"/>
+    ///   를 그대로 반영한다. <see cref="TNavItem.Collapsed"/> 자체는 접힘 애니 동안 애니 완료
     ///   (OnDone)까지 False 로 유지되므로(<see cref="FVisual"/> reveal 계산용) 이 값을 그대로 쓰면
     ///   접힘을 시작해도 chevron 이 애니 끝까지 펼침 방향을 가리키는 문제(콘텐츠와 인디케이터가
     ///   병렬이 아니라 순차로 보임)가 생긴다 — 렌더 전용으로 이 함수를 거쳐야 한다.</summary>
     /// <param name="AItem">펼침 상태를 조회할 항목(그룹 헤더 또는 서브 보유 nikItem).</param>
     /// <returns>True 면 펼침(아래 방향) chevron, False 면 접힘(오른쪽 방향) chevron.</returns>
-    function  IsVisuallyExpanded(AItem: TSCNavItem): Boolean; virtual;
+    function  IsVisuallyExpanded(AItem: TNavItem): Boolean; virtual;
     /// <summary>뷰포트 좌표계 Y 좌표(스크롤 오프셋 반영 전 — 클라이언트 좌표를 그대로 넘기면 내부에서
-    ///   <see cref="TSCScrollControl.ScrollTop"/> 을 더해 콘텐츠 좌표로 변환한다)에 해당하는 표시
+    ///   <see cref="TScrollControl.ScrollTop"/> 을 더해 콘텐츠 좌표로 변환한다)에 해당하는 표시
     ///   행의 항목을 반환한다. 히트테스트 준비용 헬퍼로, 그룹 헤더·구분선·일반 항목을 가리지 않고
-    ///   반환한다(호출자가 <see cref="TSCNavItem.Kind"/> 로 분기).</summary>
+    ///   반환한다(호출자가 <see cref="TNavItem.Kind"/> 로 분기).</summary>
     /// <param name="AY">클라이언트(뷰포트) Y 좌표.</param>
     /// <returns>해당 좌표의 항목. 빈 영역(행이 없는 위치)이면 nil.</returns>
-    function  ItemAtY(AY: Integer): TSCNavItem; virtual;
-    /// <summary>본문 항목 영역 클릭 처리. 그룹 헤더는 <see cref="TSCNavItem.Collapsed"/> 토글 +
+    function  ItemAtY(AY: Integer): TNavItem; virtual;
+    /// <summary>본문 항목 영역 클릭 처리. 그룹 헤더는 <see cref="TNavItem.Collapsed"/> 토글 +
     ///   <see cref="Rebuild"/> + <see cref="DoGroupToggle"/>, 서브 보유 nikItem 은 서브 열림/닫힘
     ///   토글 + <see cref="Rebuild"/>, 리프 nikItem 은 <see cref="SelectedKey"/> 갱신 +
     ///   <see cref="DoItemSelected"/> + <see cref="DoItemClick"/>. 구분선·비활성 항목은 무시한다.</summary>
@@ -666,7 +666,7 @@ type
     /// <summary>우측 리사이즈 그립 드래그 종료 처리. <see cref="MouseDown"/> 이 그립에서 드래그를
     ///   시작한 경우(<see cref="FResizing"/>=True)면 캡처를 해제하고 <see cref="FSavedWidth"/> 를
     ///   확정 폭으로 갱신한 뒤 <see cref="DoWidthChanged"/> 를 발생시킨다. 드래그 중이 아니면 베이스
-    ///   (<see cref="TSCScrollControl"/>) 동작을 그대로 따른다.</summary>
+    ///   (<see cref="TScrollControl"/>) 동작을 그대로 따른다.</summary>
     /// <param name="AButton">놓인 마우스 버튼.</param>
     /// <param name="AShift">함께 눌린 shift 상태.</param>
     /// <param name="AX">클라이언트 X 좌표.</param>
@@ -681,25 +681,25 @@ type
     /// <param name="AY">뷰포트 좌표계 행 상단 Y(스크롤 오프셋 반영 완료).</param>
     /// <param name="ASelected">이 항목이 현재 선택(<see cref="SelectedKey"/>) 인지.</param>
     /// <param name="AHoverAlpha">호버 세기(0~1). 전환 진행률을 넘기면 배경이 서서히 차오르고 빠진다.</param>
-    procedure PaintCompactItemRow(AD2D: TSCD2DCanvas; const ARow: TSCNavVisualRow; AY: Integer;
+    procedure PaintCompactItemRow(AD2D: TD2DCanvas; const ARow: TNavVisualRow; AY: Integer;
       ASelected: Boolean; AHoverAlpha: Single); virtual;
     /// <summary>하단 고정 Footer 스트립(<see cref="FooterStripRect"/>) 전체를 그린다 — 배경, 상단
     ///   구분선, <see cref="FVisualFooter"/> 각 행(그룹 헤더/구분선/일반 항목을 Kind 로 분기해
     ///   기존 Paint* 메서드에 위임). 스크롤·reveal 애니와 무관하게 항상 전체가 보인다.</summary>
     /// <param name="AD2D">현재 페인트 사이클의 D2D 캔버스.</param>
-    procedure PaintFooterStrip(AD2D: TSCD2DCanvas); virtual;
+    procedure PaintFooterStrip(AD2D: TD2DCanvas); virtual;
     /// <summary>섹션 헤더(nikGroupHeader) 행 하나를 그린다. 좌측 접기 chevron(Collapsed 상태에 따라
     ///   ▸/▾)과 대문자 변환된 작은 라벨을 담당한다. Compact 모드에서는 라벨 대신 얇은 구분선으로
     ///   축약한다.</summary>
     /// <param name="AD2D">현재 페인트 사이클의 D2D 캔버스.</param>
     /// <param name="ARow">그릴 표시 행(항목 참조 + 위치/높이).</param>
     /// <param name="AY">뷰포트 좌표계 행 상단 Y(스크롤 오프셋 반영 완료).</param>
-    procedure PaintGroupHeaderRow(AD2D: TSCD2DCanvas; const ARow: TSCNavVisualRow; AY: Integer); virtual;
+    procedure PaintGroupHeaderRow(AD2D: TD2DCanvas; const ARow: TNavVisualRow; AY: Integer); virtual;
     /// <summary>상단 고정 헤더([좌측 햄버거 버튼][나머지 검색창]) 를 그린다. 스크롤과 무관하게
     ///   항상 컨트롤 최상단에 그려진다.</summary>
     /// <param name="AD2D">현재 페인트 사이클의 D2D 캔버스.</param>
     /// <param name="ARect">헤더 전체 영역(클라이언트 좌표, Top=0).</param>
-    procedure PaintHeader(AD2D: TSCD2DCanvas; const ARect: TRect); virtual;
+    procedure PaintHeader(AD2D: TD2DCanvas; const ARect: TRect); virtual;
     /// <summary>일반 항목(nikItem) 행 하나를 그린다. 선택/호버 배경, 아이콘, 라벨, accent bar,
     ///   우측 배지(Badge), 서브 항목 보유 시 우측 서브 화살표를 담당한다.</summary>
     /// <param name="AD2D">현재 페인트 사이클의 D2D 캔버스.</param>
@@ -707,26 +707,26 @@ type
     /// <param name="AY">뷰포트 좌표계 행 상단 Y(스크롤 오프셋 반영 완료).</param>
     /// <param name="ASelected">이 항목이 현재 선택(<see cref="SelectedKey"/>) 인지.</param>
     /// <param name="AHoverAlpha">호버 세기(0~1). 전환 진행률을 넘기면 배경이 서서히 차오르고 빠진다.</param>
-    procedure PaintItemRow(AD2D: TSCD2DCanvas; const ARow: TSCNavVisualRow; AY: Integer; ASelected: Boolean; AHoverAlpha: Single); virtual;
+    procedure PaintItemRow(AD2D: TD2DCanvas; const ARow: TNavVisualRow; AY: Integer; ASelected: Boolean; AHoverAlpha: Single); virtual;
     /// <summary>상단/하단 인텔리전트 스크롤 화살표 하나를 그린다 — 그라디언트 페이드(뷰포트
     ///   가장자리는 불투명, 콘텐츠 방향은 투명) 위에 chevron 아이콘을 겹쳐 그린다.</summary>
     /// <param name="AD2D">현재 페인트 사이클의 D2D 캔버스.</param>
     /// <param name="ARect">화살표 존 영역(클라이언트 좌표). <see cref="ScrollArrowUpRect"/>/
     ///   <see cref="ScrollArrowDownRect"/> 참조.</param>
     /// <param name="AUp">True 면 상단(위쪽 화살표), False 면 하단(아래쪽 화살표).</param>
-    procedure PaintScrollArrow(AD2D: TSCD2DCanvas; const ARect: TRect; AUp: Boolean); virtual;
+    procedure PaintScrollArrow(AD2D: TD2DCanvas; const ARect: TRect; AUp: Boolean); virtual;
     /// <summary>구분선(nikSeparator) 행 하나를 그린다. 좌우 인셋을 둔 얇은 가로선.</summary>
     /// <param name="AD2D">현재 페인트 사이클의 D2D 캔버스.</param>
     /// <param name="ARow">그릴 표시 행(항목 참조 + 위치/높이).</param>
     /// <param name="AY">뷰포트 좌표계 행 상단 Y(스크롤 오프셋 반영 완료).</param>
-    procedure PaintSeparatorRow(AD2D: TSCD2DCanvas; const ARow: TSCNavVisualRow; AY: Integer); virtual;
+    procedure PaintSeparatorRow(AD2D: TD2DCanvas; const ARow: TNavVisualRow; AY: Integer); virtual;
     /// <summary>폭·높이 변경에 맞춰 콘텐츠 지오메트리와 스크롤 화살표 표시 상태를 다시
     ///   계산한다(<see cref="Rebuild"/> 위임). 헤더 높이가 고정이라 폭 변화 자체는 행 배치에
     ///   영향이 없지만, 뷰포트 높이 변화로 오버플로 상태가 바뀔 수 있어 재계산이 필요하다.</summary>
     procedure Resize; override;
     /// <summary>우측 리사이즈 그립의 히트테스트 영역(클라이언트 좌표, 세로 전체). <see cref="Resizable"/>
     ///   =False 이거나 <see cref="DisplayMode"/> 가 Expanded 가 아니면(Compact 등) 그립이 없으므로 빈
-    ///   사각형을 반환한다. 베이스(<see cref="TSCScrollControl"/>)의 세로 스크롤바 히트 영역(우측 약
+    ///   사각형을 반환한다. 베이스(<see cref="TScrollControl"/>)의 세로 스크롤바 히트 영역(우측 약
     ///   10px)과 물리적으로 겹치므로, <see cref="MouseDown"/>/<see cref="WMSetCursor"/> 는 반드시 이
     ///   영역을 베이스 처리보다 먼저 검사해 우선권을 준다.</summary>
     /// <returns>그립 영역(클라이언트 좌표). 비활성 조건이면 빈 사각형(모든 변 0).</returns>
@@ -734,11 +734,11 @@ type
     /// <summary>항목 종류별 행 높이(96DPI 기준값을 현재 PPI 로 스케일)를 반환한다.</summary>
     /// <param name="AKind">행 높이를 조회할 항목 종류.</param>
     /// <returns>현재 PPI 기준 행 높이(device px).</returns>
-    function  RowHeightFor(AKind: TSCNavItemKind): Integer; virtual;
+    function  RowHeightFor(AKind: TNavItemKind): Integer; virtual;
     /// <summary>
     ///   항목 하나의 행 높이. nil 이면 일반 항목 높이를 돌려준다.
     /// </summary>
-    function  RowHeightForItem(AItem: TSCNavItem): Integer; virtual;
+    function  RowHeightForItem(AItem: TNavItem): Integer; virtual;
     /// <summary><see cref="ItemAtY"/> 의 기반 헬퍼 — 좌표에 해당하는 <see cref="FVisual"/> 행
     ///   인덱스를 반환한다. Task 4(상호작용)가 그룹 헤더 토글과 리프 선택을 구분해야 할 때 항목
     ///   객체 대신 행 인덱스가 필요하므로 별도로 노출한다.</summary>
@@ -757,7 +757,7 @@ type
     function  ScrollArrowUpRect: TRect; virtual;
     /// <summary>스크롤 페이드 존이 가로로 덮을 우측 한계. 스크롤바 띠는 제외한다.</summary>
     function  ScrollArrowZoneRight: Integer;
-    /// <summary>베이스(<see cref="TSCScrollControl"/>)의 세로 스크롤바를 그릴 영역. 기본
+    /// <summary>베이스(<see cref="TScrollControl"/>)의 세로 스크롤바를 그릴 영역. 기본
     ///   (<see cref="ScrollViewportRect"/>)에서, 우측 리사이즈 그립(<see cref="ResizeGripRect"/>)이
     ///   활성 상태면 그 왼쪽까지로 우측을 좁혀 스크롤바 트랙이 그립과 겹치지 않게 한다.</summary>
     /// <returns>스크롤바 트랙 영역(클라이언트 좌표).</returns>
@@ -778,7 +778,7 @@ type
     /// <param name="AStartIndex">섹션 헤더 다음 인덱스(검사 시작 위치).</param>
     /// <param name="AFilterText">대소문자 무시 매칭에 쓸 검색어(이미 Trim 된 값을 전달).</param>
     /// <returns>섹션 안에 매칭 항목이 하나라도 있으면 True.</returns>
-    function  SectionHasMatch(AList: TSCNavItems; AStartIndex: Integer; const AFilterText: string): Boolean; virtual;
+    function  SectionHasMatch(AList: TNavItems; AStartIndex: Integer; const AFilterText: string): Boolean; virtual;
     /// <summary>리프 항목(서브 없는 nikItem)을 현재 위치로 선택 처리한다 — <see cref="SelectedKey"/>
     ///   갱신 + <see cref="DoItemSelected"/> + <see cref="DoItemClick"/> 발생. 인라인 검색 입력이
     ///   활성 중이거나 검색어가 남아 있으면 함께 종료한다(<see cref="SearchText"/> 초기화 +
@@ -786,12 +786,12 @@ type
     ///   위함이다. <see cref="MouseDown"/> 의 리프 클릭과 <see cref="DoSearchBoxKeyDown"/> 의 Enter 가
     ///   공유한다.</summary>
     /// <param name="AItem">선택 처리할 리프 항목.</param>
-    procedure SelectLeafItem(AItem: TSCNavItem); virtual;
+    procedure SelectLeafItem(AItem: TNavItem); virtual;
     /// <summary>
     ///   Compact(<see cref="DisplayMode"/>=nvmCompact) 모드에서 서브 보유 항목의 아이콘이 클릭됐을
     ///   때 그 우측(레일 우측 가장자리, 항목 행 Y 정렬)에 서브 목록 flyout 팝업을 띄운다.
-    ///   <see cref="TSCPopupControl"/>(borderless, 외부 클릭/Esc 시 자동 닫힘)에 서브 항목 렌더용
-    ///   콘텐츠(<see cref="TSCNavFlyoutContent"/>)를 호스팅하며, 자체 모달 루프(ShowAt)가 끝날 때까지
+    ///   <see cref="TPopupControl"/>(borderless, 외부 클릭/Esc 시 자동 닫힘)에 서브 항목 렌더용
+    ///   콘텐츠(<see cref="TNavFlyoutContent"/>)를 호스팅하며, 자체 모달 루프(ShowAt)가 끝날 때까지
     ///   블록한다. 화면 우측 공간이 부족하면 좌측으로 클램프한다. 모달 루프 도중 호스트 폼이 닫혀 이
     ///   컨트롤 자체가 파괴될 수 있으므로 스택 생존 플래그(<see cref="FFlyoutAliveFlag"/>)로 감지해
     ///   파괴된 경우 이후 필드 접근을 건너뛴다. 본문(<see cref="FVisual"/>)·Footer
@@ -800,7 +800,7 @@ type
     /// </summary>
     /// <param name="AItem">flyout 을 띄울 서브 보유 항목(nikItem, SubItems.Count&gt;0).</param>
     /// <param name="AItemTopY">항목 행 상단의 클라이언트(뷰포트) Y 좌표(스크롤 오프셋 반영 완료).</param>
-    procedure ShowSubFlyout(AItem: TSCNavItem; AItemTopY: Integer); virtual;
+    procedure ShowSubFlyout(AItem: TNavItem; AItemTopY: Integer); virtual;
 
     // ISCAccessible — 현재는 최소 구현(urTree 반환 등). 항목·섹션·선택의 완전한 UIA 트리 노출은
     // 후속 UIA 태스크에서 채운다.
@@ -826,7 +826,7 @@ type
     function  UIAExpanded: Boolean; virtual;
     procedure UIAExpandSelf(const AExpand: Boolean); virtual;
 
-    /// <summary>콘텐츠 오버플로 여부와 현재 <see cref="TSCScrollControl.ScrollTop"/> 을 기준으로
+    /// <summary>콘텐츠 오버플로 여부와 현재 <see cref="TScrollControl.ScrollTop"/> 을 기준으로
     ///   상·하 인텔리전트 스크롤 화살표의 표시 상태(<see cref="FShowScrollUpArrow"/>/
     ///   <see cref="FShowScrollDownArrow"/>)를 갱신한다. 콘텐츠가 뷰포트보다 클 때만 화살표
     ///   후보가 되며, 맨 위/맨 아래에서는 해당 방향 화살표를 숨긴다. 표시 상태가 실제로 바뀐
@@ -846,7 +846,7 @@ type
     ///   매번 다시 그리지 않도록).</summary>
     /// <param name="ACaption">섹션 헤더 라벨.</param>
     /// <returns>추가된 항목(Kind=nikGroupHeader).</returns>
-    function AddGroup(const ACaption: string): TSCNavItem;
+    function AddGroup(const ACaption: string): TNavItem;
     /// <summary>일반 항목을 상단 목록(<see cref="Items"/>) 끝에 추가한다. 표시 갱신은 별도로
     ///   <see cref="Rebuild"/> 를 호출해야 한다.</summary>
     /// <param name="AKey">선택·식별자.</param>
@@ -854,36 +854,36 @@ type
     /// <param name="AIcon">아이콘 이름(선택, 기본 빈 문자열).</param>
     /// <param name="ABadge">카운트/상태 배지 텍스트(선택, 기본 빈 문자열). 빈 문자열이면 배지 없음.</param>
     /// <returns>추가된 항목(Kind=nikItem).</returns>
-    function AddItem(const AKey, ACaption: string; const AIcon: string = ''; const ABadge: string = ''): TSCNavItem;
+    function AddItem(const AKey, ACaption: string; const AIcon: string = ''; const ABadge: string = ''): TNavItem;
     /// <summary>구분선을 상단 목록(<see cref="Items"/>) 끝에 추가한다. 표시 갱신은 별도로
     ///   <see cref="Rebuild"/> 를 호출해야 한다.</summary>
     /// <returns>추가된 항목(Kind=nikSeparator).</returns>
-    function AddSeparator: TSCNavItem;
+    function AddSeparator: TNavItem;
     /// <summary>
     ///   현재 <see cref="SearchText"/> 로 표시 목록을 다시 필터링한다. 검색어 Trim 길이가
     ///   <see cref="SearchMinChars"/> 이상이면 라벨(대소문자 무시)에 검색어를 포함하는 리프
     ///   항목만 표시하고, 매칭 리프를 가진 부모/섹션 헤더는 함께 표시하며 강제로 펼쳐 보인다.
-    ///   미만이면(또는 빈 문자열이면) 전체 항목을 <see cref="TSCNavItem.Collapsed"/> 상태 그대로
+    ///   미만이면(또는 빈 문자열이면) 전체 항목을 <see cref="TNavItem.Collapsed"/> 상태 그대로
     ///   표시한다. 내부적으로 <see cref="Rebuild"/> 를 호출하므로 다시 그려진다.
     /// </summary>
     procedure ApplyFilter;
     /// <summary>
-    ///   <see cref="Items"/> 트리(각 항목의 <see cref="TSCNavItem.SubItems"/> 까지 재귀적으로)의
+    ///   <see cref="Items"/> 트리(각 항목의 <see cref="TNavItem.SubItems"/> 까지 재귀적으로)의
     ///   모든 그룹 헤더와 SubItems 를 가진 항목을 즉시(애니메이션 없이) 접는다 — 개별 토글
     ///   (<see cref="ToggleItemCollapse"/>)의 reveal 애니메이션과 달리, 다수 노드에 동시 적용해도
     ///   애니메이션이 얽히지 않도록 <see cref="Rebuild"/> 로 한 번에 반영한다.
     /// </summary>
     procedure CollapseAll;
     /// <summary>
-    ///   <see cref="Items"/> 트리(각 항목의 <see cref="TSCNavItem.SubItems"/> 까지 재귀적으로)의
+    ///   <see cref="Items"/> 트리(각 항목의 <see cref="TNavItem.SubItems"/> 까지 재귀적으로)의
     ///   모든 그룹 헤더와 SubItems 를 가진 항목을 즉시(애니메이션 없이) 펼친다. <see cref="CollapseAll"/>
     ///   참조.
     /// </summary>
     procedure ExpandAll;
     /// <summary>보기 명령을 할 수 있는가(ISCViewTarget).</summary>
-    function  CanView(ACommand: TSCViewCommand): Boolean;
+    function  CanView(ACommand: TViewCommand): Boolean;
     /// <summary>보기 명령을 수행한다(ISCViewTarget).</summary>
-    procedure ExecuteView(ACommand: TSCViewCommand);
+    procedure ExecuteView(ACommand: TViewCommand);
     /// <summary>
     ///   JSON 문자열(<c>{ "items": [...], "footer": [...] }</c>)을 파싱해 상단 목록(<see cref="Items"/>)
     ///   과 하단 목록(<see cref="FooterItems"/>)을 통째로 교체한다. <see cref="SetItems"/>/
@@ -892,20 +892,20 @@ type
     ///   <c>kind</c>("item"/"group"/"separator")/<c>key</c>/<c>caption</c>/<c>icon</c>/<c>badge</c>/
     ///   <c>enabled</c>/<c>visible</c>/<c>collapsed</c>/<c>tag</c>/<c>userData</c>/<c>items</c>(서브,
     ///   재귀)를 읽는다. <c>enabled</c>/<c>visible</c> 은 키가 없으면 기본 True, <c>collapsed</c>/
-    ///   <c>tag</c> 는 없으면 각각 False/0, <c>userData</c> 는 없거나 null 이면 <see cref="TSCNavItem.UserData"/>
+    ///   <c>tag</c> 는 없으면 각각 False/0, <c>userData</c> 는 없거나 null 이면 <see cref="TNavItem.UserData"/>
     ///   를 설정하지 않는다(nil 유지). 파싱은 임시 목록에서 이루어지며, 성공한 경우에만 기존
     ///   <see cref="Items"/>/<see cref="FooterItems"/> 를 원자적으로 교체하고 <see cref="Rebuild"/>
     ///   를 호출한다 — 파싱 도중 예외가 발생하면 기존 목록은 그대로 유지된다(부분 갱신 없음).
     /// </summary>
     /// <param name="AJson">파싱할 JSON 문자열.</param>
-    /// <exception cref="ESCNavViewError">최상위 JSON 이 객체가 아니면 발생.</exception>
+    /// <exception cref="ENavViewError">최상위 JSON 이 객체가 아니면 발생.</exception>
     /// <exception cref="Exception">JSON 파싱에 실패하면 SCJson 이 던지는 예외가 그대로 전파된다.</exception>
     procedure LoadFromJSON(const AJson: string); overload;
     /// <summary>스트림에서 JSON 을 읽어 <see cref="LoadFromJSON"/>(string) 과 동일하게 처리한다(UTF-8,
     ///   BOM 유무 자동 판별). 원자적 교체·<see cref="Rebuild"/>·오류 처리 등 나머지 동작은 문자열
     ///   오버로드와 같다.</summary>
     /// <param name="AStream">JSON 을 읽을 스트림. 스트림의 수명은 호출자가 관리한다.</param>
-    /// <exception cref="ESCNavViewError">최상위 JSON 이 객체가 아니면 발생.</exception>
+    /// <exception cref="ENavViewError">최상위 JSON 이 객체가 아니면 발생.</exception>
     /// <exception cref="Exception">JSON 파싱에 실패하면 SCJson 이 던지는 예외가 그대로 전파된다.</exception>
     procedure LoadFromJSON(const AStream: TStream); overload;
     /// <summary>이미 파싱된 <see cref="TJsonObject"/> 를 그대로 사용해 <see cref="LoadFromJSON"/>(string)
@@ -920,7 +920,7 @@ type
     /// <summary>
     ///   <see cref="Items"/>(+<see cref="FooterItems"/>) 를 순회해 화면 표시용 평면 목록으로
     ///   펼친다. 접힌 섹션(Kind=nikGroupHeader 이고 Collapsed=True) 아래 항목은 제외하고, 접히지
-    ///   않은 항목의 서브 항목(<see cref="TSCNavItem.SubItems"/>)은 깊이 1로 이어 붙인다. 계산된
+    ///   않은 항목의 서브 항목(<see cref="TNavItem.SubItems"/>)은 깊이 1로 이어 붙인다. 계산된
     ///   전체 콘텐츠 높이를 베이스 스크롤 범위에 반영한다. 항목 추가/펼침/접힘/DisplayMode 변경
     ///   뒤에는 반드시 이 메서드를 호출해야 화면이 갱신된다.
     /// </summary>
@@ -928,17 +928,17 @@ type
     /// <summary>
     ///   하단 고정 목록(<see cref="FooterItems"/>)을 <paramref name="ADefs"/> 로 통째로 교체한다.
     ///   기존 <see cref="FooterItems"/> 는 모두 비운다(OwnsObjects=True 이므로 자동 해제되며 누수·
-    ///   이중 해제가 없다). 각 <see cref="TSCNavItemDef"/> 는 <see cref="TSCNavItemDef.SubItems"/>
+    ///   이중 해제가 없다). 각 <see cref="TNavItemDef"/> 는 <see cref="TNavItemDef.SubItems"/>
     ///   를 재귀적으로 변환해 서브 항목까지 구성한다. <see cref="SelectedKey"/> 는 그대로 유지되며
     ///   (새 목록에 해당 Key 가 없어도 값 자체는 건드리지 않는다), 마지막에 <see cref="Rebuild"/>
     ///   를 호출해 화면을 다시 그린다.
     /// </summary>
     /// <param name="ADefs">하단 목록을 구성할 항목 정의 배열(선언 순서대로 추가된다).</param>
-    procedure SetFooterItems(const ADefs: array of TSCNavItemDef);
+    procedure SetFooterItems(const ADefs: array of TNavItemDef);
     /// <summary>
     ///   상단 목록(<see cref="Items"/>)을 <paramref name="ADefs"/> 로 통째로 교체한다. 기존
     ///   <see cref="Items"/> 는 모두 비운다(OwnsObjects=True 이므로 자동 해제되며 누수·이중 해제가
-    ///   없다). 각 <see cref="TSCNavItemDef"/> 는 <see cref="TSCNavItemDef.SubItems"/> 를 재귀적으로
+    ///   없다). 각 <see cref="TNavItemDef"/> 는 <see cref="TNavItemDef.SubItems"/> 를 재귀적으로
     ///   변환해 서브 항목까지 구성한다(<see cref="AddSub"/> 로 하나씩 구성하는 것과 동등한 결과).
     ///   <see cref="SelectedKey"/> 는 그대로 유지되며(새 목록에 해당 Key 가 없어도 값 자체는 건드리지
     ///   않는다), 마지막에 <see cref="Rebuild"/> 를 호출해 화면을 다시 그린다. 코드형 구성
@@ -946,7 +946,7 @@ type
     ///   섞어 쓸 수 있다 — 이 메서드는 호출 시점의 <see cref="Items"/> 를 완전히 교체할 뿐이다.
     /// </summary>
     /// <param name="ADefs">상단 목록을 구성할 항목 정의 배열(선언 순서대로 추가된다).</param>
-    procedure SetItems(const ADefs: array of TSCNavItemDef);
+    procedure SetItems(const ADefs: array of TNavItemDef);
     /// <summary>전체 표시 모드를 Expanded↔Compact 로 전환한다(nvmMinimal 은 v1 범위 밖이라 대상이
     ///   아니다). Compact 진입 시 현재 폭을 저장했다가 Expanded 복귀 시 그 폭으로 되돌린다.
     ///   내부적으로 <see cref="DisplayMode"/> 를 변경하므로 <see cref="OnDisplayModeChange"/> 가
@@ -966,7 +966,7 @@ type
     /// <returns><see cref="LoadLayout"/> 에 그대로 되돌려 줄 수 있는 JSON. 설정 파일에 담아 두는 용도입니다.</returns>
     /// <remarks>
     ///   주의: 항목을 <b>캡션으로 식별하지 않습니다</b> — 번역되면 짝이 깨져 상태가 조용히 사라집니다.
-    ///   식별자는 <see cref="TSCNavItem.Key"/> 이며, <b>Key 가 빈 항목은 저장에서 빠집니다</b>.
+    ///   식별자는 <see cref="TNavItem.Key"/> 이며, <b>Key 가 빈 항목은 저장에서 빠집니다</b>.
     ///   서브 항목도 자기 Key 로 함께 담깁니다(중첩 구조가 아니라 평평한 목록이라, 항목을
     ///   다른 그룹으로 옮겨도 접힘 상태가 따라옵니다).
     /// </remarks>
@@ -981,8 +981,8 @@ type
     procedure LoadLayout(const AJson: string);
   published
     /// <summary>
-    ///   항목 아이콘을 <see cref="TSCNavItem.ImageIndex"/> 로 가져올 SVG 이미지 리스트.
-    ///   지정하지 않으면 항목은 <see cref="TSCNavItem.IconName"/>(전역 SVG 레지스트리)을 쓴다.
+    ///   항목 아이콘을 <see cref="TNavItem.ImageIndex"/> 로 가져올 SVG 이미지 리스트.
+    ///   지정하지 않으면 항목은 <see cref="TNavItem.IconName"/>(전역 SVG 레지스트리)을 쓴다.
     /// </summary>
     property Images: TSCImageList read GetImages write SetImages;
     /// <summary>
@@ -990,9 +990,9 @@ type
     ///   <see cref="AddSeparator"/>. 컨트롤이 소유·해제한다.
     /// </summary>
     /// <remarks>published 라 디자인 중에도 항목을 짜고 고를 수 있다.</remarks>
-    property Items: TSCNavItems read FItems write SetItemsColl stored IsItemsStored;
+    property Items: TNavItems read FItems write SetItemsColl stored IsItemsStored;
     /// <summary>하단 고정 항목 목록. Items 와 같은 선택 모델을 공유한다. 컨트롤이 소유·해제한다.</summary>
-    property FooterItems: TSCNavItems read FFooterItems write SetFooterItemsColl stored IsFooterItemsStored;
+    property FooterItems: TNavItems read FFooterItems write SetFooterItemsColl stored IsFooterItemsStored;
     /// <summary>헤더 검색 상자까지 촘촘하게 — 생성자가 정하는 기본 밀도다.</summary>
     property Density default cdCompact;
     /// <summary>키보드로 항목을 옮기므로 기본으로 탭 정지점이다.</summary>
@@ -1005,14 +1005,14 @@ type
     /// <summary>한 단계 들여쓰기 폭(96DPI 논리값) — 섹션 아래 항목과 하위 항목에 쓴다. 기본 10.</summary>
     property Indent: Integer read FIndent write SetIndent default 10;
     /// <summary>컨트롤 테두리(표시/색/두께/모양/모서리 반경). Visible 기본 False.
-    ///   TSCScrollControl 이 TSCBorderedControl 을 상속하면서 제공된다.</summary>
+    ///   TScrollControl 이 TBorderedControl 을 상속하면서 제공된다.</summary>
     property Border;
     /// <summary>헤더(햄버거+검색창) 영역의 스타일 그룹 — 배경/구분선/아이콘/모서리/높이.
-    ///   TSCContentPanel 의 Title/Footer 와 동일한 그룹 프로퍼티 패턴.</summary>
-    property Header: TSCNavHeader read FHeader write SetHeader;
+    ///   TContentPanel 의 Title/Footer 와 동일한 그룹 프로퍼티 패턴.</summary>
+    property Header: TNavHeader read FHeader write SetHeader;
     /// <summary>전체 펼침/축소 표시 모드. 초기 지정 + 런타임 읽기/쓰기. 기본 nvmExpanded. 값을 쓰면
     ///   Compact↔Expanded 전환 시 폭을 자동 조정하고(<see cref="ToggleCompact"/> 참조) 다시 그린다.</summary>
-    property DisplayMode: TSCNavDisplayMode read FDisplayMode write SetDisplayMode default nvmExpanded;
+    property DisplayMode: TNavDisplayMode read FDisplayMode write SetDisplayMode default nvmExpanded;
     /// <summary>리사이즈 최대 폭(96DPI 논리값). 기본 380.</summary>
     property MaxWidth: Integer read FMaxWidth write SetMaxWidth default 380;
     /// <summary>리사이즈 최소 폭(96DPI 논리값). 기본 170.</summary>
@@ -1033,33 +1033,33 @@ type
     property OnDisplayModeChange: TNotifyEvent read FOnDisplayModeChange write FOnDisplayModeChange;
     /// <summary>그룹 헤더가 클릭으로 접힘/펼침이 토글됐을 때 발생. 서브 보유 항목의 서브 목록
     ///   열림/닫힘 토글은 이 이벤트를 발생시키지 않는다.</summary>
-    property OnGroupToggle: TSCNavItemEvent read FOnGroupToggle write FOnGroupToggle;
+    property OnGroupToggle: TNavItemEvent read FOnGroupToggle write FOnGroupToggle;
     /// <summary>리프 항목이 클릭됐을 때 발생(선택 변경 여부와 무관하게 매 클릭마다).</summary>
-    property OnItemClick: TSCNavItemEvent read FOnItemClick write FOnItemClick;
+    property OnItemClick: TNavItemEvent read FOnItemClick write FOnItemClick;
     /// <summary>리프 항목이 클릭으로 선택 처리될 때 발생. 이미 선택된 항목을 다시 클릭해도
     ///   (<see cref="SelectedKey"/> 값이 같아도) 발생한다.</summary>
-    property OnItemSelected: TSCNavItemEvent read FOnItemSelected write FOnItemSelected;
+    property OnItemSelected: TNavItemEvent read FOnItemSelected write FOnItemSelected;
     /// <summary>우측 리사이즈 그립 드래그가 끝나(<see cref="MouseUp"/>) 폭이 확정됐을 때 발생.</summary>
     property OnWidthChanged: TNotifyEvent read FOnWidthChanged write FOnWidthChanged;
   end;
 
-  /// <summary>섹션 헤더 정의(Kind=nikGroupHeader)를 만든다. <see cref="TSCNavItemDef.Enabled"/>/
-  ///   <see cref="TSCNavItemDef.Visible"/> 을 True 로 보장한다(값 레코드 제로 초기화 함정 방지).</summary>
+  /// <summary>섹션 헤더 정의(Kind=nikGroupHeader)를 만든다. <see cref="TNavItemDef.Enabled"/>/
+  ///   <see cref="TNavItemDef.Visible"/> 을 True 로 보장한다(값 레코드 제로 초기화 함정 방지).</summary>
   /// <param name="ACaption">섹션 헤더 라벨.</param>
   /// <returns>구성된 항목 정의.</returns>
-  function NavGroup(const ACaption: string): TSCNavItemDef;
-  /// <summary>일반 항목 정의(Kind=nikItem)를 만든다. <see cref="TSCNavItemDef.Enabled"/>/
-  ///   <see cref="TSCNavItemDef.Visible"/> 을 True 로 보장한다(값 레코드 제로 초기화 함정 방지).
-  ///   서브 항목은 반환값의 <see cref="TSCNavItemDef.SubItems"/> 에 직접 배열을 대입해 채운다.</summary>
+  function NavGroup(const ACaption: string): TNavItemDef;
+  /// <summary>일반 항목 정의(Kind=nikItem)를 만든다. <see cref="TNavItemDef.Enabled"/>/
+  ///   <see cref="TNavItemDef.Visible"/> 을 True 로 보장한다(값 레코드 제로 초기화 함정 방지).
+  ///   서브 항목은 반환값의 <see cref="TNavItemDef.SubItems"/> 에 직접 배열을 대입해 채운다.</summary>
   /// <param name="AKey">선택·식별자.</param>
   /// <param name="ACaption">항목 라벨.</param>
   /// <param name="AIcon">아이콘 이름(선택, 기본 빈 문자열).</param>
   /// <param name="ABadge">카운트/상태 배지 텍스트(선택, 기본 빈 문자열).</param>
   /// <returns>구성된 항목 정의.</returns>
-  function NavItem(const AKey, ACaption: string; const AIcon: string = ''; const ABadge: string = ''): TSCNavItemDef;
+  function NavItem(const AKey, ACaption: string; const AIcon: string = ''; const ABadge: string = ''): TNavItemDef;
   /// <summary>구분선 정의(Kind=nikSeparator)를 만든다.</summary>
   /// <returns>구성된 항목 정의.</returns>
-  function NavSeparator: TSCNavItemDef;
+  function NavSeparator: TNavItemDef;
 
 implementation
 
@@ -1108,8 +1108,8 @@ const
   NAV_SEP_INSET = 12;            // 구분선 좌우 인셋 (96DPI 기준 px)
   NAV_HEADER_HEIGHT = SC_PANEL_HEADER_HEIGHT;   // 상단 헤더 높이 — 패널 제목 헤더 공용 표준(SCBase)
   NAV_HEADER_BTN_ICON_SIZE = 18; // 헤더 햄버거 버튼 아이콘 크기 (96DPI 기준 px)
-  NAV_SEARCH_MARGIN = 6;         // 헤더 내 검색창(자식 TSCSearchBox) 여백(햄버거·헤더 우측과의 간격) (96DPI 기준 px)
-  NAV_SEARCH_HEIGHT = 28;        // 헤더 내 검색창(자식 TSCSearchBox) 높이 (96DPI 기준 px)
+  NAV_SEARCH_MARGIN = 6;         // 헤더 내 검색창(자식 TSearchBox) 여백(햄버거·헤더 우측과의 간격) (96DPI 기준 px)
+  NAV_SEARCH_HEIGHT = 28;        // 헤더 내 검색창(자식 TSearchBox) 높이 (96DPI 기준 px)
   NAV_BADGE_DOT_SIZE = 8;        // Compact 모드 배지 점(dot) 지름 (96DPI 기준 px)
   NAV_RESIZE_GRIP_WIDTH = 6;     // 우측 리사이즈 그립 히트 폭 (96DPI 기준 px)
   NAV_RESIZE_BAR_WIDTH = 3;      // 리사이즈 드래그 중 강조 막대 두께 (96DPI 기준 px)
@@ -1128,18 +1128,18 @@ const
   NAV_TIMER_HOLD_UP = 1;           // WM_TIMER ID — 화살표 호버 유지 연속 스크롤(위)
   NAV_TIMER_HOLD_DOWN = 2;         // WM_TIMER ID — 화살표 호버 유지 연속 스크롤(아래)
 
-function NavGroup(const ACaption: string): TSCNavItemDef;
+function NavGroup(const ACaption: string): TNavItemDef;
 begin
-  Result := Default(TSCNavItemDef);
+  Result := Default(TNavItemDef);
   Result.Kind := nikGroupHeader;
   Result.Caption := ACaption;
   Result.Enabled := True;
   Result.Visible := True;
 end;
 
-function NavItem(const AKey, ACaption: string; const AIcon: string; const ABadge: string): TSCNavItemDef;
+function NavItem(const AKey, ACaption: string; const AIcon: string; const ABadge: string): TNavItemDef;
 begin
-  Result := Default(TSCNavItemDef);
+  Result := Default(TNavItemDef);
   Result.Kind := nikItem;
   Result.Key := AKey;
   Result.Caption := ACaption;
@@ -1149,15 +1149,15 @@ begin
   Result.Visible := True;
 end;
 
-function NavSeparator: TSCNavItemDef;
+function NavSeparator: TNavItemDef;
 begin
-  Result := Default(TSCNavItemDef);
+  Result := Default(TNavItemDef);
   Result.Kind := nikSeparator;
   Result.Enabled := True;
   Result.Visible := True;
 end;
 
-function TSCNavItemKindHelper.ToString: string;
+function TNavItemKindHelper.ToString: string;
 begin
   case Self of
     nikGroupHeader:
@@ -1175,7 +1175,7 @@ begin
   end;
 end;
 
-class function TSCNavItemKindHelper.FromString(const AStr: string): TSCNavItemKind;
+class function TNavItemKindHelper.FromString(const AStr: string): TNavItemKind;
 begin
   if SameText(AStr, 'group') then
   begin
@@ -1203,18 +1203,18 @@ begin
   Result := NAV_FOOTER_PART_BASE + AIndex;
 end;
 
-{$REGION 'TSCNavItem'}
-constructor TSCNavItem.Create(ACollection: TCollection);
+{$REGION 'TNavItem'}
+constructor TNavItem.Create(ACollection: TCollection);
 begin
   inherited;
 
-  FSubItems := TSCNavItems.Create(Self);
+  FSubItems := TNavItems.Create(Self);
   FEnabled := True;
   FVisible := True;
   FImageIndex := -1;   // -1 = 이미지 리스트 미사용(IconName 경로)
 end;
 
-destructor TSCNavItem.Destroy;
+destructor TNavItem.Destroy;
 begin
   FreeAndNil(FSubItems);
   FreeAndNil(FUserData);
@@ -1222,7 +1222,7 @@ begin
   inherited;
 end;
 
-function TSCNavItem.AddSub(const AKey, ACaption: string; const AIcon: string): TSCNavItem;
+function TNavItem.AddSub(const AKey, ACaption: string; const AIcon: string): TNavItem;
 begin
   Result := FSubItems.Add;
   Result.Key := AKey;
@@ -1231,7 +1231,7 @@ begin
   Result.Kind := nikItem;
 end;
 
-function TSCNavItem.GetDisplayName: string;
+function TNavItem.GetDisplayName: string;
 begin
   if FCaption <> '' then
   begin
@@ -1248,7 +1248,7 @@ begin
   end;
 end;
 
-procedure TSCNavItem.SetShortcut(const AValue: string);
+procedure TNavItem.SetShortcut(const AValue: string);
 begin
   if FShortcut <> AValue then
   begin
@@ -1257,7 +1257,7 @@ begin
   end;
 end;
 
-procedure TSCNavItem.SetBadge(const AValue: string);
+procedure TNavItem.SetBadge(const AValue: string);
 begin
   if FBadge <> AValue then
   begin
@@ -1266,7 +1266,7 @@ begin
   end;
 end;
 
-procedure TSCNavItem.SetCaption(const AValue: string);
+procedure TNavItem.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -1275,7 +1275,7 @@ begin
   end;
 end;
 
-procedure TSCNavItem.SetCollapsed(AValue: Boolean);
+procedure TNavItem.SetCollapsed(AValue: Boolean);
 begin
   if FCollapsed <> AValue then
   begin
@@ -1284,7 +1284,7 @@ begin
   end;
 end;
 
-procedure TSCNavItem.SetEnabled(AValue: Boolean);
+procedure TNavItem.SetEnabled(AValue: Boolean);
 begin
   if FEnabled <> AValue then
   begin
@@ -1293,7 +1293,7 @@ begin
   end;
 end;
 
-procedure TSCNavItem.SetIconName(const AValue: string);
+procedure TNavItem.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -1302,7 +1302,7 @@ begin
   end;
 end;
 
-procedure TSCNavItem.SetImageIndex(AValue: Integer);
+procedure TNavItem.SetImageIndex(AValue: Integer);
 begin
   if FImageIndex <> AValue then
   begin
@@ -1311,7 +1311,7 @@ begin
   end;
 end;
 
-procedure TSCNavItem.SetKey(const AValue: string);
+procedure TNavItem.SetKey(const AValue: string);
 begin
   if FKey <> AValue then
   begin
@@ -1320,7 +1320,7 @@ begin
   end;
 end;
 
-procedure TSCNavItem.SetKind(AValue: TSCNavItemKind);
+procedure TNavItem.SetKind(AValue: TNavItemKind);
 begin
   if FKind <> AValue then
   begin
@@ -1329,12 +1329,12 @@ begin
   end;
 end;
 
-procedure TSCNavItem.SetSubItems(AValue: TSCNavItems);
+procedure TNavItem.SetSubItems(AValue: TNavItems);
 begin
   FSubItems.Assign(AValue);
 end;
 
-procedure TSCNavItem.SetVisible(AValue: Boolean);
+procedure TNavItem.SetVisible(AValue: Boolean);
 begin
   if FVisible <> AValue then
   begin
@@ -1343,44 +1343,44 @@ begin
   end;
 end;
 
-{$REGION 'TSCNavItems'}
+{$REGION 'TNavItems'}
 
-function TSCNavItems.TEnumerator.GetCurrent: TSCNavItem;
+function TNavItems.TEnumerator.GetCurrent: TNavItem;
 begin
   Result := FCollection[FIndex];
 end;
 
-function TSCNavItems.TEnumerator.MoveNext: Boolean;
+function TNavItems.TEnumerator.MoveNext: Boolean;
 begin
   Inc(FIndex);
   Result := FIndex < FCollection.Count;
 end;
 
-constructor TSCNavItems.Create(AOwner: TPersistent);
+constructor TNavItems.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCNavItem);
+  inherited Create(AOwner, TNavItem);
 end;
 
-function TSCNavItems.Add: TSCNavItem;
+function TNavItems.Add: TNavItem;
 begin
-  Result := TSCNavItem(inherited Add);
+  Result := TNavItem(inherited Add);
 end;
 
-function TSCNavItems.GetEnumerator: TEnumerator;
+function TNavItems.GetEnumerator: TEnumerator;
 begin
   Result.FCollection := Self;
   Result.FIndex := -1;
 end;
 
-procedure TSCNavItems.Update(AItem: TCollectionItem);
+procedure TNavItems.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
   { 캡션·배지가 바뀌면 행 폭·높이가 달라질 수 있어 표시 목록부터 다시 만든다. }
   var LOwner := GetOwner;
-  if LOwner is TSCNavView then
+  if LOwner is TNavView then
   begin
-    TSCNavView(LOwner).Rebuild;
+    TNavView(LOwner).Rebuild;
   end
   else
   if LOwner is TControl then
@@ -1389,19 +1389,19 @@ begin
   end;
 end;
 
-function TSCNavItems.GetItem(AIndex: Integer): TSCNavItem;
+function TNavItems.GetItem(AIndex: Integer): TNavItem;
 begin
-  Result := TSCNavItem(inherited Items[AIndex]);
+  Result := TNavItem(inherited Items[AIndex]);
 end;
 
-procedure TSCNavItems.SetItem(AIndex: Integer; AValue: TSCNavItem);
+procedure TNavItems.SetItem(AIndex: Integer; AValue: TNavItem);
 begin
   inherited SetItem(AIndex, AValue);
 end;
 
 {$ENDREGION}
 
-procedure TSCNavItem.SetUserData(const AValue: TJsonObject);
+procedure TNavItem.SetUserData(const AValue: TJsonObject);
 begin
   if AValue = FUserData then
   begin
@@ -1419,27 +1419,27 @@ end;
 
 type
   /// <summary>
-  ///   Compact 모드 서브메뉴 flyout 팝업의 콘텐츠. <see cref="TSCNavView.ShowSubFlyout"/> 가
-  ///   <see cref="TSCPopupControl"/> 에 호스팅해 사용한다. 부모 항목(<see cref="ParentItem"/>)의
-  ///   <see cref="TSCNavItem.SubItems"/> 를 세로 목록(아이콘+라벨, 선택/호버 강조)으로 그리고,
+  ///   Compact 모드 서브메뉴 flyout 팝업의 콘텐츠. <see cref="TNavView.ShowSubFlyout"/> 가
+  ///   <see cref="TPopupControl"/> 에 호스팅해 사용한다. 부모 항목(<see cref="ParentItem"/>)의
+  ///   <see cref="TNavItem.SubItems"/> 를 세로 목록(아이콘+라벨, 선택/호버 강조)으로 그리고,
   ///   서브 항목 클릭 시 <see cref="OnItemPick"/> 을 발생시킨 뒤 스스로 호스트 팝업을 닫는다.
   ///   서브의 서브(2단 중첩)는 지원하지 않는다(spec 상 1단 서브만).
   /// </summary>
-  TSCNavFlyoutContent = class(TSCCustomControl)
+  TNavFlyoutContent = class(TSCCustomControl)
   private
     FHoverIndex: Integer;
     FImages: TSCImageList;      // 소유 NavView 의 Images(비소유 참조) — 아이콘 해석에만 쓴다
-    FParentItem: TSCNavItem;
+    FParentItem: TNavItem;
     FSelectedKey: string;
 
-    FOnItemPick: TSCNavItemEvent;
+    FOnItemPick: TNavItemEvent;
     /// <summary>헤더(부모 캡션) 행 높이(device px). 부모 캡션이 없으면 0.</summary>
     function  HeaderHeightPx: Integer;
     /// <summary>뷰포트 Y 좌표에 해당하는 <see cref="ParentItem"/>.SubItems 상의(가시 항목만 카운트한)
     ///   인덱스. 헤더 영역이거나 항목이 없는 위치면 -1.</summary>
     function  IndexAt(AY: Integer): Integer;
     /// <summary>뷰포트 Y 좌표에 해당하는 서브 항목. 없으면 nil.</summary>
-    function  ItemAt(AY: Integer): TSCNavItem;
+    function  ItemAt(AY: Integer): TNavItem;
     /// <summary>서브 항목 행 높이(device px). SCNavView 의 일반 항목 행과 동일 메트릭을 쓴다.</summary>
     function  RowHeightPx: Integer;
     /// <summary><see cref="ParentItem"/>.SubItems 중 Visible=True 인 항목 수.</summary>
@@ -1448,7 +1448,7 @@ type
   protected
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
@@ -1459,22 +1459,22 @@ type
 
     /// <summary>아이콘 해석에 쓸 이미지 리스트(소유 NavView 것을 그대로 받는다).</summary>
     property Images: TSCImageList read FImages write FImages;
-    property ParentItem: TSCNavItem read FParentItem write FParentItem;
-    /// <summary>선택 강조 표시에 쓸 SelectedKey 스냅샷(호스트 <see cref="TSCNavView.SelectedKey"/> 값 복사).</summary>
+    property ParentItem: TNavItem read FParentItem write FParentItem;
+    /// <summary>선택 강조 표시에 쓸 SelectedKey 스냅샷(호스트 <see cref="TNavView.SelectedKey"/> 값 복사).</summary>
     property SelectedKey: string read FSelectedKey write FSelectedKey;
     /// <summary>서브 항목이 클릭됐을 때 발생. 발생 직후 이 콘텐츠가 스스로 호스트 팝업을 닫는다.</summary>
-    property OnItemPick: TSCNavItemEvent read FOnItemPick write FOnItemPick;
+    property OnItemPick: TNavItemEvent read FOnItemPick write FOnItemPick;
   end;
 
-{$REGION 'TSCNavFlyoutContent'}
-constructor TSCNavFlyoutContent.Create(AOwner: TComponent);
+{$REGION 'TNavFlyoutContent'}
+constructor TNavFlyoutContent.Create(AOwner: TComponent);
 begin
   inherited;
 
   FHoverIndex := -1;
 end;
 
-function TSCNavFlyoutContent.HeaderHeightPx: Integer;
+function TNavFlyoutContent.HeaderHeightPx: Integer;
 begin
   Result := 0;
 
@@ -1484,12 +1484,12 @@ begin
   end;
 end;
 
-function TSCNavFlyoutContent.RowHeightPx: Integer;
+function TNavFlyoutContent.RowHeightPx: Integer;
 begin
   Result := MulDiv(NAV_ITEM_HEIGHT, CurrentPPI, 96);
 end;
 
-function TSCNavFlyoutContent.VisibleSubCount: Integer;
+function TNavFlyoutContent.VisibleSubCount: Integer;
 begin
   Result := 0;
 
@@ -1507,7 +1507,7 @@ begin
   end;
 end;
 
-function TSCNavFlyoutContent.IndexAt(AY: Integer): Integer;
+function TNavFlyoutContent.IndexAt(AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -1532,7 +1532,7 @@ begin
   Result := LIndex;
 end;
 
-function TSCNavFlyoutContent.ItemAt(AY: Integer): TSCNavItem;
+function TNavFlyoutContent.ItemAt(AY: Integer): TNavItem;
 begin
   Result := nil;
 
@@ -1560,7 +1560,7 @@ begin
   end;
 end;
 
-function TSCNavFlyoutContent.PreferredSize: TSize;
+function TNavFlyoutContent.PreferredSize: TSize;
 begin
   var LTextLeft := MulDiv(NAV_TEXT_LEFT, CurrentPPI, 96);
   var LIconSize := MulDiv(NAV_ICON_SIZE, CurrentPPI, 96);
@@ -1595,7 +1595,7 @@ begin
   Result.cy := HeaderHeightPx + VisibleSubCount * RowHeightPx + MulDiv(2, CurrentPPI, 96);
 end;
 
-procedure TSCNavFlyoutContent.CMMouseLeave(var AMsg: TMessage);
+procedure TNavFlyoutContent.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1606,7 +1606,7 @@ begin
   end;
 end;
 
-procedure TSCNavFlyoutContent.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TNavFlyoutContent.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1619,7 +1619,7 @@ begin
   end;
 end;
 
-procedure TSCNavFlyoutContent.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TNavFlyoutContent.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -1639,14 +1639,14 @@ begin
     FOnItemPick(Self, LItem);
   end;
 
-  // TSCDropDownContent.CloseDropDown 과 동일한 패턴 — 콘텐츠가 스스로 호스트 팝업을 닫는다.
-  if (Parent <> nil) and (Parent is TSCPopupControl) then
+  // TDropDownContent.CloseDropDown 과 동일한 패턴 — 콘텐츠가 스스로 호스트 팝업을 닫는다.
+  if (Parent <> nil) and (Parent is TPopupControl) then
   begin
-    TSCPopupControl(Parent).ClosePopup;
+    TPopupControl(Parent).ClosePopup;
   end;
 end;
 
-procedure TSCNavFlyoutContent.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TNavFlyoutContent.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var LBodyStyle := ResolvedStyle(ssNormal);
   var LBg: TColor;
@@ -1771,8 +1771,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCNavHeader'}
-constructor TSCNavHeader.Create(AOwner: TPersistent);
+{$REGION 'TNavHeader'}
+constructor TNavHeader.Create(AOwner: TPersistent);
 begin
   inherited Create(AOwner);
 
@@ -1786,11 +1786,11 @@ begin
   FShowHamburger := True;
 end;
 
-procedure TSCNavHeader.Assign(ASource: TPersistent);
+procedure TNavHeader.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCNavHeader then
+  if ASource is TNavHeader then
   begin
-    var LSrc := TSCNavHeader(ASource);
+    var LSrc := TNavHeader(ASource);
     FBgColor := LSrc.BgColor;
     FDividerColor := LSrc.DividerColor;
     FHeight := LSrc.Height;
@@ -1807,7 +1807,7 @@ begin
   inherited Assign(ASource);
 end;
 
-procedure TSCNavHeader.SetBgColor(const AValue: TColor);
+procedure TNavHeader.SetBgColor(const AValue: TColor);
 begin
   if FBgColor <> AValue then
   begin
@@ -1816,7 +1816,7 @@ begin
   end;
 end;
 
-procedure TSCNavHeader.SetDividerColor(const AValue: TColor);
+procedure TNavHeader.SetDividerColor(const AValue: TColor);
 begin
   if FDividerColor <> AValue then
   begin
@@ -1825,7 +1825,7 @@ begin
   end;
 end;
 
-procedure TSCNavHeader.SetHeight(const AValue: Integer);
+procedure TNavHeader.SetHeight(const AValue: Integer);
 begin
   var LValue := AValue;
   if LValue < 0 then
@@ -1840,7 +1840,7 @@ begin
   end;
 end;
 
-procedure TSCNavHeader.SetIconColor(const AValue: TColor);
+procedure TNavHeader.SetIconColor(const AValue: TColor);
 begin
   if FIconColor <> AValue then
   begin
@@ -1849,7 +1849,7 @@ begin
   end;
 end;
 
-procedure TSCNavHeader.SetIconName(const AValue: string);
+procedure TNavHeader.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -1858,7 +1858,7 @@ begin
   end;
 end;
 
-procedure TSCNavHeader.SetShape(const AValue: TSCNavHeaderShape);
+procedure TNavHeader.SetShape(const AValue: TNavHeaderShape);
 begin
   if FShape <> AValue then
   begin
@@ -1867,7 +1867,7 @@ begin
   end;
 end;
 
-procedure TSCNavHeader.SetShowDivider(const AValue: Boolean);
+procedure TNavHeader.SetShowDivider(const AValue: Boolean);
 begin
   if FShowDivider <> AValue then
   begin
@@ -1876,7 +1876,7 @@ begin
   end;
 end;
 
-procedure TSCNavHeader.SetShowHamburger(const AValue: Boolean);
+procedure TNavHeader.SetShowHamburger(const AValue: Boolean);
 begin
   if FShowHamburger <> AValue then
   begin
@@ -1886,8 +1886,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCNavView'}
-procedure TSCNavView.DrawItemIcon(AItem: TSCNavItem; AD2D: TSCD2DCanvas;
+{$REGION 'TNavView'}
+procedure TNavView.DrawItemIcon(AItem: TNavItem; AD2D: TD2DCanvas;
   AX, AY, ASize: Integer; AColor: TColor);
 begin
   { SCItemIcon 이 ImageIndex → IconName 순으로 해석한다(다른 SC 컨트롤과 동일 규칙). }
@@ -1901,17 +1901,17 @@ begin
   SvgIcons.Draw(AItem.IconName, AD2D, AX, AY, ASize, AColor);
 end;
 
-function TSCNavView.GetImages: TSCImageList;
+function TNavView.GetImages: TSCImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TSCNavView.SetImages(AValue: TSCImageList);
+procedure TNavView.SetImages(AValue: TSCImageList);
 begin
   FImagesLink.Images := AValue;
 end;
 
-procedure TSCNavView.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TNavView.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -1923,15 +1923,15 @@ begin
 
 end;
 
-constructor TSCNavView.Create(AOwner: TComponent);
+constructor TNavView.Create(AOwner: TComponent);
 begin
   inherited;
 
-  FImagesLink := TSCImageListLink.Create(Self);
-  FItems := TSCNavItems.Create(Self);
-  FFooterItems := TSCNavItems.Create(Self);
-  FVisual := TList<TSCNavVisualRow>.Create;
-  FVisualFooter := TList<TSCNavVisualRow>.Create;
+  FImagesLink := TImageListLink.Create(Self);
+  FItems := TNavItems.Create(Self);
+  FFooterItems := TNavItems.Create(Self);
+  FVisual := TList<TNavVisualRow>.Create;
+  FVisualFooter := TList<TNavVisualRow>.Create;
   FKeyIndex := -1;
 
   { 주의: 탐색 창을 <b>탭 순서에 넣는다</b>(베이스 기본은 False). 내비게이션은 앱의 주
@@ -1953,7 +1953,7 @@ begin
   FDisplayMode := nvmExpanded;
   FFooterHeight := 0;
   FFooterHoverIndex := -1;
-  FHeader := TSCNavHeader.Create(Self);
+  FHeader := TNavHeader.Create(Self);
   FHeader.OnChanged := HeaderChanged;
   FHeaderHeight := MulDiv(NAV_HEADER_HEIGHT, CurrentPPI, 96);
   FHoverIndex := -1;
@@ -1985,11 +1985,11 @@ begin
   Height := 400;
 end;
 
-destructor TSCNavView.Destroy;
+destructor TNavView.Destroy;
 begin
   // ShowSubFlyout 모달 루프(ShowAt) 도중 호스트 폼이 닫혀 이 컨트롤이 파괴되는 경우를 대비한
   // 생존 플래그 — 루프 복귀 후 이미 해제된 Self 필드를 만지지 않도록 여기서 끈다
-  // (TSCCustomDropDownButton.Destroy 와 동일한 방어 패턴).
+  // (TCustomDropDownButton.Destroy 와 동일한 방어 패턴).
   if FFlyoutAliveFlag <> nil then
   begin
     FFlyoutAliveFlag^ := False;
@@ -1999,7 +1999,7 @@ begin
   // 창이 화면에 남아 계속 메시지를 펌프한다. SetDisplayMode(Compact 이탈) 와 동일한 정리.
   if FActiveFlyoutPopup <> nil then
   begin
-    TSCPopupControl(FActiveFlyoutPopup).ClosePopup;
+    TPopupControl(FActiveFlyoutPopup).ClosePopup;
   end;
 
   // 핸들이 아직 유효할 때 타이머를 정리한다(컨트롤 파괴/폼 종료 시 안전).
@@ -2013,7 +2013,7 @@ begin
   // 콜백 재진입까지 방어하므로 순서 자체는 중요하지 않지만, FAnimItem 을 더 이상 참조하지
   // 않는 상태로 명시적으로 정리한다).
   { 진행 중인 애니메이션을 끊는다(엔진이 대상 파괴도 감시하지만 명시적으로). }
-  TSCAnimate.Stop(Self);
+  TAnimate.Stop(Self);
   FAnimItem := nil;
 
   { 주의: 컨트롤 행에 올린 자식을 <b>먼저</b> 놓아 준다. 두 가지를 동시에 막는다:
@@ -2032,13 +2032,13 @@ begin
   inherited;
 end;
 
-procedure TSCNavView.DoAfterCreateWnd;
+procedure TNavView.DoAfterCreateWnd;
 begin
   inherited;
 
   // 헤더 인라인 검색 자식 — 윈도우 핸들이 필요한 속성(SetFocus 등)을 다루므로 핸들 생성 후인
   // 여기서 만든다. Parent 를 Create 직후 가장 먼저 지정한다(동적 컨트롤 생성 규칙).
-  FSearchBox := TSCSearchBox.Create(Self);
+  FSearchBox := TSearchBox.Create(Self);
   FSearchBox.Parent := Self;
   FSearchBox.OnTextChanged := SCEvent(FSearchBox,
     procedure(ASender: TObject; const AText: string)
@@ -2046,21 +2046,21 @@ begin
       DoSearchTextChanged(AText);
     end);
   FSearchBox.OnSearchKeyDown := DoSearchBoxKeyDown;
-  // Placeholder/PlaceholderKey 는 지정하지 않는다 — TSCSearchBox 생성자 기본값(PlaceholderKey=
+  // Placeholder/PlaceholderKey 는 지정하지 않는다 — TSearchBox 생성자 기본값(PlaceholderKey=
   // 'nav.filter_hint')이 이미 SCTreeView 의 동일 목적 검색창과 같은 문구·언어 전환을 제공한다.
 
   LayoutSearchBox;
 end;
 
-function TSCNavView.AddGroup(const ACaption: string): TSCNavItem;
+function TNavView.AddGroup(const ACaption: string): TNavItem;
 begin
   Result := FItems.Add;
   Result.Caption := ACaption;
   Result.Kind := nikGroupHeader;
 end;
 
-function TSCNavView.AddItem(const AKey, ACaption: string; const AIcon: string;
-  const ABadge: string): TSCNavItem;
+function TNavView.AddItem(const AKey, ACaption: string; const AIcon: string;
+  const ABadge: string): TNavItem;
 begin
   Result := FItems.Add;
   Result.Key := AKey;
@@ -2070,14 +2070,14 @@ begin
   Result.Kind := nikItem;
 end;
 
-function TSCNavView.AddSeparator: TSCNavItem;
+function TNavView.AddSeparator: TNavItem;
 begin
   Result := FItems.Add;
   Result.Kind := nikSeparator;
 end;
 
-procedure TSCNavView.AppendVisualList(AList: TSCNavItems; var AY: Integer;
-  ATarget: TList<TSCNavVisualRow>; AApplyFilter: Boolean);
+procedure TNavView.AppendVisualList(AList: TNavItems; var AY: Integer;
+  ATarget: TList<TNavVisualRow>; AApplyFilter: Boolean);
 begin
   var LFilterActive := AApplyFilter and IsFilterActive;
   var LFilterText := Trim(FSearchText);
@@ -2201,7 +2201,7 @@ begin
   end;
 end;
 
-function TSCNavView.SectionHasMatch(AList: TSCNavItems; AStartIndex: Integer;
+function TNavView.SectionHasMatch(AList: TNavItems; AStartIndex: Integer;
   const AFilterText: string): Boolean;
 begin
   Result := False;
@@ -2242,10 +2242,10 @@ begin
   end;
 end;
 
-procedure TSCNavView.AppendVisualRow(AItem: TSCNavItem; ADepth, AIndent: Integer; var AY: Integer;
-  ATarget: TList<TSCNavVisualRow>);
+procedure TNavView.AppendVisualRow(AItem: TNavItem; ADepth, AIndent: Integer; var AY: Integer;
+  ATarget: TList<TNavVisualRow>);
 begin
-  var LRow: TSCNavVisualRow;
+  var LRow: TNavVisualRow;
   LRow.Item := AItem;
   LRow.Depth := ADepth;
   LRow.Indent := AIndent;
@@ -2256,12 +2256,12 @@ begin
   Inc(AY, LRow.H);
 end;
 
-function TSCNavView.DesignItemAt(AX, AY: Integer): TPersistent;
+function TNavView.DesignItemAt(AX, AY: Integer): TPersistent;
 begin
   Result := ItemAtY(AY);
 end;
 
-function TSCNavView.ItemAtY(AY: Integer): TSCNavItem;
+function TNavView.ItemAtY(AY: Integer): TNavItem;
 begin
   Result := nil;
 
@@ -2272,7 +2272,7 @@ begin
   end;
 end;
 
-function TSCNavView.RowIndexAtY(AY: Integer): Integer;
+function TNavView.RowIndexAtY(AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -2294,7 +2294,7 @@ begin
   end;
 end;
 
-function TSCNavView.RowHeightForItem(AItem: TSCNavItem): Integer;
+function TNavView.RowHeightForItem(AItem: TNavItem): Integer;
 begin
   if AItem = nil then
   begin
@@ -2305,7 +2305,7 @@ begin
   Result := RowHeightFor(AItem.Kind);
 end;
 
-function TSCNavView.RowHeightFor(AKind: TSCNavItemKind): Integer;
+function TNavView.RowHeightFor(AKind: TNavItemKind): Integer;
 begin
   case AKind of
     nikGroupHeader:
@@ -2322,7 +2322,7 @@ begin
   end;
 end;
 
-function TSCNavView.EffectiveHeaderHeight: Integer;
+function TNavView.EffectiveHeaderHeight: Integer;
 begin
   Result := 0;
   if not FShowHeader then
@@ -2341,7 +2341,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.HeaderChanged(ASender: TObject);
+procedure TNavView.HeaderChanged(ASender: TObject);
 begin
   { 색·아이콘 변경(pcRepaint)은 재도색만, 높이 변경(pcRelayout)은 뷰포트·검색창 재배치까지. }
   if (ASender is TSCProperty) and (TSCProperty(ASender).LastChange = pcRepaint) then
@@ -2356,17 +2356,17 @@ begin
   Invalidate;
 end;
 
-procedure TSCNavView.SetHeader(const AValue: TSCNavHeader);
+procedure TNavView.SetHeader(const AValue: TNavHeader);
 begin
   FHeader.Assign(AValue);
 end;
 
-procedure TSCNavView.FlyoutItemPick(ASender: TObject; AItem: TSCNavItem);
+procedure TNavView.FlyoutItemPick(ASender: TObject; AItem: TNavItem);
 begin
   SelectLeafItem(AItem);
 end;
 
-function TSCNavView.FooterRowIndexAtY(AY: Integer): Integer;
+function TNavView.FooterRowIndexAtY(AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -2388,20 +2388,20 @@ begin
   end;
 end;
 
-function TSCNavView.FooterStripRect: TRect;
+function TNavView.FooterStripRect: TRect;
 begin
   Result := ContentRect;
   Result.Top := Result.Bottom - FFooterHeight;
 end;
 
-function TSCNavView.HeaderHamburgerRect: TRect;
+function TNavView.HeaderHamburgerRect: TRect;
 begin
   var LSize := EffectiveHeaderHeight;
 
   Result := Rect(0, 0, LSize, LSize);
 end;
 
-function TSCNavView.HeaderSearchBoxRect: TRect;
+function TNavView.HeaderSearchBoxRect: TRect;
 begin
   Result := Rect(0, 0, 0, 0);
 
@@ -2428,7 +2428,7 @@ begin
   Result := Rect(LLeft, LTop, Width - LMargin, LTop + LSearchHeight);
 end;
 
-procedure TSCNavView.LayoutSearchBox;
+procedure TNavView.LayoutSearchBox;
 begin
   if not Assigned(FSearchBox) then
   begin
@@ -2451,12 +2451,12 @@ begin
   end;
 end;
 
-function TSCNavView.IsFilterActive: Boolean;
+function TNavView.IsFilterActive: Boolean;
 begin
   Result := Length(Trim(FSearchText)) >= FSearchMinChars;
 end;
 
-function TSCNavView.IsVisuallyExpanded(AItem: TSCNavItem): Boolean;
+function TNavView.IsVisuallyExpanded(AItem: TNavItem): Boolean;
 begin
   if FAnimItem = AItem then
   begin
@@ -2470,14 +2470,14 @@ begin
   end;
 end;
 
-function TSCNavView.ScrollViewportRect: TRect;
+function TNavView.ScrollViewportRect: TRect;
 begin
   Result := ContentRect;
   Result.Top := EffectiveHeaderHeight;
   Result.Bottom := Result.Bottom - FFooterHeight;
 end;
 
-function TSCNavView.ScrollArrowUpRect: TRect;
+function TNavView.ScrollArrowUpRect: TRect;
 begin
   var LArrowHeight := MulDiv(NAV_SCROLL_ARROW_HEIGHT, CurrentPPI, 96);
   var LTop := EffectiveHeaderHeight;
@@ -2485,7 +2485,7 @@ begin
   Result := Rect(0, LTop, ScrollArrowZoneRight, LTop + LArrowHeight);
 end;
 
-function TSCNavView.ScrollArrowDownRect: TRect;
+function TNavView.ScrollArrowDownRect: TRect;
 begin
   var LArrowHeight := MulDiv(NAV_SCROLL_ARROW_HEIGHT, CurrentPPI, 96);
   var LBottom := Height - FFooterHeight;
@@ -2493,7 +2493,7 @@ begin
   Result := Rect(0, LBottom - LArrowHeight, ScrollArrowZoneRight, LBottom);
 end;
 
-function TSCNavView.ScrollArrowZoneRight: Integer;
+function TNavView.ScrollArrowZoneRight: Integer;
 begin
   { 스크롤 페이드 존의 우측 한계 — 스크롤바 띠는 침범하지 않는다.
     페이드는 스크롤바보다 나중에 그려지므로 Width 까지 덮으면 스크롤바 상·하단
@@ -2507,14 +2507,14 @@ begin
 
   // 확장 폭으로 비켜 둔다 — 호버하면 띠가 안쪽으로 넓어지므로 얇은 폭만 비키면 넓어진
   // 띠의 화살표를 다시 덧칠한다.
-  Result := ScrollBarBoundsRect.Right - TSCScrollBarRenderer.ExpandedThickness(CurrentPPI);
+  Result := ScrollBarBoundsRect.Right - TScrollBarRenderer.ExpandedThickness(CurrentPPI);
   if Result < 0 then
   begin
     Result := 0;
   end;
 end;
 
-function TSCNavView.ScrollBarBoundsRect: TRect;
+function TNavView.ScrollBarBoundsRect: TRect;
 begin
   Result := ScrollViewportRect;
 
@@ -2527,14 +2527,14 @@ begin
   end;
 end;
 
-procedure TSCNavView.Scrolled;
+procedure TNavView.Scrolled;
 begin
   inherited;
 
   UpdateScrollArrows;
 end;
 
-procedure TSCNavView.UpdateScrollArrows;
+procedure TNavView.UpdateScrollArrows;
 begin
   if not HandleAllocated then
   begin
@@ -2573,14 +2573,14 @@ begin
   end;
 end;
 
-procedure TSCNavView.Rebuild;
+procedure TNavView.Rebuild;
 begin
   // 외부 트리거(SetItems/ApplyFilter/DisplayMode 변경/DPI 변경 등)로 진행 중이던 reveal 애니가
   // 무효화될 수 있다(FAnimItem 이 가리키던 항목이 해제되거나 FAnimBlockH/Top 이 옛 배치를 가리킴).
   // 안전하게 정지(콜백 없음)하고 애니 없이 이 Rebuild 결과로 확정한다.
   if FAnimItem <> nil then
   begin
-    TSCAnimate.Stop(Self);
+    TAnimate.Stop(Self);
 
     FAnimItem := nil;
   end;
@@ -2604,7 +2604,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCNavView.ApplyFilter;
+procedure TNavView.ApplyFilter;
 begin
   // 필터 상태(FSearchText/SearchMinChars)는 AppendVisualList 가 직접 참조하므로,
   // 여기서는 표시 목록을 다시 만드는 것으로 충분하다.
@@ -2612,7 +2612,7 @@ begin
 end;
 
 { 항목 트리를 평평하게 훑는다(자기 자신 → 서브 항목). Key 가 빈 항목은 건너뛴다. }
-procedure SCNavCollectCollapsed(AItems: TSCNavItems; AList: TJsonArray);
+procedure SCNavCollectCollapsed(AItems: TNavItems; AList: TJsonArray);
 begin
   if not Assigned(AItems) then
   begin
@@ -2632,7 +2632,7 @@ begin
 end;
 
 { 저장된 접힘 키 집합을 적용한다. 목록에 없으면 펼침 — 저장이 접힘만 담기 때문이다. }
-procedure SCNavApplyCollapsed(AItems: TSCNavItems; AKeys: TStringList);
+procedure SCNavApplyCollapsed(AItems: TNavItems; AKeys: TStringList);
 begin
   if not Assigned(AItems) then
   begin
@@ -2651,7 +2651,7 @@ begin
   end;
 end;
 
-function TSCNavView.SaveLayout: string;
+function TNavView.SaveLayout: string;
 begin
   { 주의: JSON 은 이 유닛이 이미 쓰는 SCJson 으로 다룬다 — System.JSON 을 함께 uses 하면
     TJsonObject 라는 <b>같은 이름</b>이 둘이 되어 나중에 적은 쪽이 앞의 것을 가린다. }
@@ -2672,7 +2672,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.LoadLayout(const AJson: string);
+procedure TNavView.LoadLayout(const AJson: string);
 begin
   if Trim(AJson) = '' then
   begin
@@ -2727,9 +2727,9 @@ begin
     if LRoot.Contains('mode') then
     begin
       var LMode := LRoot.I['mode'];
-      if (LMode >= Ord(Low(TSCNavDisplayMode))) and (LMode <= Ord(High(TSCNavDisplayMode))) then
+      if (LMode >= Ord(Low(TNavDisplayMode))) and (LMode <= Ord(High(TNavDisplayMode))) then
       begin
-        DisplayMode := TSCNavDisplayMode(LMode);
+        DisplayMode := TNavDisplayMode(LMode);
       end;
     end;
 
@@ -2744,7 +2744,7 @@ begin
   Rebuild;
 end;
 
-procedure TSCNavView.ToggleCompact;
+procedure TNavView.ToggleCompact;
 begin
   if FDisplayMode = nvmCompact then
   begin
@@ -2756,29 +2756,29 @@ begin
   end;
 end;
 
-procedure TSCNavView.SetFooterItemsColl(AValue: TSCNavItems);
+procedure TNavView.SetFooterItemsColl(AValue: TNavItems);
 begin
   FFooterItems.Assign(AValue);
   Rebuild;
 end;
 
-function TSCNavView.IsItemsStored: Boolean;
+function TNavView.IsItemsStored: Boolean;
 begin
   Result := FItems.Count > 0;
 end;
 
-function TSCNavView.IsFooterItemsStored: Boolean;
+function TNavView.IsFooterItemsStored: Boolean;
 begin
   Result := FFooterItems.Count > 0;
 end;
 
-procedure TSCNavView.SetItemsColl(AValue: TSCNavItems);
+procedure TNavView.SetItemsColl(AValue: TNavItems);
 begin
   FItems.Assign(AValue);
   Rebuild;
 end;
 
-function TSCNavView.DefToItem(const ADef: TSCNavItemDef; ATarget: TSCNavItems): TSCNavItem;
+function TNavView.DefToItem(const ADef: TNavItemDef; ATarget: TNavItems): TNavItem;
 begin
   Result := ATarget.Add;
   Result.Kind := ADef.Kind;
@@ -2799,7 +2799,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.SetFooterItems(const ADefs: array of TSCNavItemDef);
+procedure TNavView.SetFooterItems(const ADefs: array of TNavItemDef);
 begin
   FFooterItems.Clear;
 
@@ -2811,7 +2811,7 @@ begin
   Rebuild;
 end;
 
-procedure TSCNavView.SetItems(const ADefs: array of TSCNavItemDef);
+procedure TNavView.SetItems(const ADefs: array of TNavItemDef);
 begin
   FItems.Clear;
 
@@ -2823,7 +2823,7 @@ begin
   Rebuild;
 end;
 
-procedure TSCNavView.JsonToItems(AArr: TJsonArray; ATarget: TSCNavItems);
+procedure TNavView.JsonToItems(AArr: TJsonArray; ATarget: TNavItems);
 begin
   if not Assigned(AArr) then
   begin
@@ -2841,7 +2841,7 @@ begin
 
     var LItem := ATarget.Add;
     try
-      LItem.Kind := TSCNavItemKind.FromString(LObj.S['kind']);
+      LItem.Kind := TNavItemKind.FromString(LObj.S['kind']);
       LItem.Key := LObj.S['key'];
       LItem.Caption := LObj.S['caption'];
       LItem.IconName := LObj.S['icon'];
@@ -2886,7 +2886,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.LoadFromJsonObject(const ADoc: TJsonObject);
+procedure TNavView.LoadFromJsonObject(const ADoc: TJsonObject);
 begin
   if not Assigned(ADoc) then
   begin
@@ -2895,8 +2895,8 @@ begin
 
   { 파싱이 실패해도 화면 목록이 반쯤 바뀌어 있으면 안 된다 — 임시 컬렉션에 다 채운 뒤
     한 번에 옮긴다. 주인 없는(owner=nil) 컬렉션이라 폼 디자이너와 무관하다. }
-  var LNewItems := TSCNavItems.Create(nil);
-  var LNewFooter := TSCNavItems.Create(nil);
+  var LNewItems := TNavItems.Create(nil);
+  var LNewFooter := TNavItems.Create(nil);
   try
     if ADoc.Contains('items') then
     begin
@@ -2925,13 +2925,13 @@ begin
   Rebuild;
 end;
 
-procedure TSCNavView.LoadFromJSON(const AJson: string);
+procedure TNavView.LoadFromJSON(const AJson: string);
 begin
   var LBase := TJsonObject.Parse(AJson);
   try
     if not (LBase is TJsonObject) then
     begin
-      raise ESCNavViewError.Create(SRes(@SNavViewLoadFromJsonRootNotObject));
+      raise ENavViewError.Create(SRes(@SNavViewLoadFromJsonRootNotObject));
     end;
 
     LoadFromJsonObject(TJsonObject(LBase));
@@ -2940,13 +2940,13 @@ begin
   end;
 end;
 
-procedure TSCNavView.LoadFromJSON(const AStream: TStream);
+procedure TNavView.LoadFromJSON(const AStream: TStream);
 begin
   var LBase := TJsonObject.ParseFromStream(AStream);
   try
     if not (LBase is TJsonObject) then
     begin
-      raise ESCNavViewError.Create(SRes(@SNavViewLoadFromJsonRootNotObject));
+      raise ENavViewError.Create(SRes(@SNavViewLoadFromJsonRootNotObject));
     end;
 
     LoadFromJsonObject(TJsonObject(LBase));
@@ -2955,7 +2955,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.LoadFromJSON(const AJsonObject: TJsonObject);
+procedure TNavView.LoadFromJSON(const AJsonObject: TJsonObject);
 begin
   if not Assigned(AJsonObject) then
   begin
@@ -2965,12 +2965,12 @@ begin
   LoadFromJsonObject(AJsonObject);   // 호출측 소유 — Free 하지 않는다
 end;
 
-procedure TSCNavView.LoadFromJSONFile(const AFileName: string);
+procedure TNavView.LoadFromJSONFile(const AFileName: string);
 begin
   LoadFromJSON(TFile.ReadAllText(AFileName, TEncoding.UTF8));
 end;
 
-procedure TSCNavView.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TNavView.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   // 물리 픽셀로 보관하는 자체 메트릭을 새 배율로 재계산(CompactWidth/MinWidth/MaxWidth 는
   // 96DPI 논리값으로 보관되어 사용 시점에 MulDiv 하므로 여기서 재계산하지 않는다).
@@ -2990,7 +2990,7 @@ begin
   LayoutSearchBox;
 end;
 
-procedure TSCNavView.Resize;
+procedure TNavView.Resize;
 begin
   inherited;
 
@@ -3004,7 +3004,7 @@ begin
   Invalidate;
 end;
 
-function TSCNavView.ResizeGripRect: TRect;
+function TNavView.ResizeGripRect: TRect;
 begin
   Result := Rect(0, 0, 0, 0);
 
@@ -3018,7 +3018,7 @@ begin
   Result := Rect(Width - LGripWidth, 0, Width, Height);
 end;
 
-procedure TSCNavView.Paint;
+procedure TNavView.Paint;
 begin
   if csDestroying in ComponentState then
   begin
@@ -3035,7 +3035,7 @@ begin
 
       // 배경 — 라운드 테두리를 쓰면 배경도 라운드로 채운다. 사각으로 채우면 반지름
       // 바깥 모서리까지 nav.bg 가 덮어 둥근 테두리가 지워진 것처럼 보인다
-      // (TSCCustomContainer.DrawContainerFrame 과 동일한 처리).
+      // (TCustomContainer.DrawContainerFrame 과 동일한 처리).
       var LNavBT := BorderThickness;
       var LNavRadius := 0;
       if Border.Visible and (Border.Shape = bscRounded) then
@@ -3060,7 +3060,7 @@ begin
 
       { 주의: 모서리 정리에 PushLayer 를 쓰면 안 된다 — D2D 레이어는 알파를 가진 중간 표면이라
         그 안에 그려지는 ClearType 텍스트가 깨져 항목 글자가 통째로 바래 보인다
-        (SCDirect2D 의 TSCTextAntialias 주석 참조). 대신 콘텐츠를 다 그린 뒤
+        (SCDirect2D 의 TTextAntialias 주석 참조). 대신 콘텐츠를 다 그린 뒤
         모서리 사각만 다시 칠하는 방식을 쓴다(아래 RepaintRoundCorners). }
 
       var LEffHdr := EffectiveHeaderHeight;
@@ -3179,7 +3179,7 @@ begin
         D2D.PopClip;
       end;
 
-      // 세로 스크롤바(베이스 TSCScrollControl 오버레이, 오버플로 시에만·hover 시에만 표시)를 먼저
+      // 세로 스크롤바(베이스 TScrollControl 오버레이, 오버플로 시에만·hover 시에만 표시)를 먼저
       // 그리고, 상·하 인텔리전트 화살표는 그 위에 겹쳐 그린다 — 화살표 존(상·하 가장자리 폭 전체)과
       // 스크롤바 트랙(우측 세로)이 겹치는 구간에서는 화살표가 우선해 보조 인디케이터로 남는다.
       // 휠/드래그/키 스크롤 로직은 베이스 그대로이며 SetContentSize/MouseDown/MouseMove/
@@ -3255,7 +3255,7 @@ begin
 
 end;
 
-procedure TSCNavView.PaintCompactItemRow(AD2D: TSCD2DCanvas; const ARow: TSCNavVisualRow; AY: Integer;
+procedure TNavView.PaintCompactItemRow(AD2D: TD2DCanvas; const ARow: TNavVisualRow; AY: Integer;
   ASelected: Boolean; AHoverAlpha: Single);
 begin
   var LIconSize := MulDiv(NAV_ICON_SIZE, CurrentPPI, 96);
@@ -3321,7 +3321,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.PaintFooterStrip(AD2D: TSCD2DCanvas);
+procedure TNavView.PaintFooterStrip(AD2D: TD2DCanvas);
 begin
   var LRect := FooterStripRect;
   if LRect.Height <= 0 then
@@ -3363,7 +3363,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.PaintItemRow(AD2D: TSCD2DCanvas; const ARow: TSCNavVisualRow; AY: Integer;
+procedure TNavView.PaintItemRow(AD2D: TD2DCanvas; const ARow: TNavVisualRow; AY: Integer;
   ASelected: Boolean; AHoverAlpha: Single);
 begin
   // 방어적 가드 — Paint 는 Kind 별로 PaintGroupHeaderRow/PaintSeparatorRow/PaintItemRow 를
@@ -3448,7 +3448,7 @@ begin
     var LChevY := AY + (ARow.H - LChevSize) div 2;
 
     // 둘레 없는 꺾쇠를 글자색으로 — 원 테두리형은 메뉴 줄에서 흐려 잘 안 보인다.
-    TSCGlyphs.DrawExpand(AD2D, Rect(LChevX, LChevY, LChevX + LChevSize, LChevY + LChevSize),
+    TGlyphs.DrawExpand(AD2D, Rect(LChevX, LChevY, LChevX + LChevSize, LChevY + LChevSize),
       IsVisuallyExpanded(ARow.Item), False, CurrentPPI, egkChevron, LTextColor);
 
     LTextRight := LChevX - MulDiv(NAV_CHEV_GAP, CurrentPPI, 96);
@@ -3527,7 +3527,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.PaintGroupHeaderRow(AD2D: TSCD2DCanvas; const ARow: TSCNavVisualRow; AY: Integer);
+procedure TNavView.PaintGroupHeaderRow(AD2D: TD2DCanvas; const ARow: TNavVisualRow; AY: Integer);
 begin
   // Compact 모드는 라벨을 그릴 폭이 없으므로 얇은 구분선으로 축약한다(구분선 렌더와 동일 규칙).
   if FDisplayMode = nvmCompact then
@@ -3552,7 +3552,7 @@ begin
   var LToggleColor: TColor;
   SCResolveColor(ResolvedPartStyle('item', ssNormal).Fg, Theme('nav.item.fg'), LToggleColor);
   var LChevY := AY + (ARow.H - LChevSize) div 2;
-  TSCGlyphs.DrawExpand(AD2D, Rect(LTextLeft, LChevY, LTextLeft + LChevSize, LChevY + LChevSize),
+  TGlyphs.DrawExpand(AD2D, Rect(LTextLeft, LChevY, LTextLeft + LChevSize, LChevY + LChevSize),
     IsVisuallyExpanded(ARow.Item), False, CurrentPPI, egkChevron, LToggleColor);
 
   var LTextLeftX := LTextLeft + LChevSize + LChevGap;
@@ -3574,7 +3574,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.PaintHeader(AD2D: TSCD2DCanvas; const ARect: TRect);
+procedure TNavView.PaintHeader(AD2D: TD2DCanvas; const ARect: TRect);
 begin
   if ARect.Height <= 0 then
   begin
@@ -3653,11 +3653,11 @@ begin
     SvgIcons.Draw(LIconName, AD2D, LBtnIconX, LBtnIconY, LBtnIconSize, LIconCol);
   end;
 
-  // 검색창은 더 이상 여기서 그리지 않는다 — FSearchBox(TSCSearchBox 자식 컨트롤)가 자체적으로
+  // 검색창은 더 이상 여기서 그리지 않는다 — FSearchBox(TSearchBox 자식 컨트롤)가 자체적으로
   // 그리고(캐럿·클리어 버튼 포함) LayoutSearchBox 가 위치/표시를 관리한다.
 end;
 
-procedure TSCNavView.PaintSeparatorRow(AD2D: TSCD2DCanvas; const ARow: TSCNavVisualRow; AY: Integer);
+procedure TNavView.PaintSeparatorRow(AD2D: TD2DCanvas; const ARow: TNavVisualRow; AY: Integer);
 begin
   var LInset := MulDiv(NAV_SEP_INSET, CurrentPPI, 96);
   var LLineY := AY + ARow.H div 2;
@@ -3667,7 +3667,7 @@ begin
   AD2D.DrawHLine(LInset, Width - LInset, LLineY, LSepColor);
 end;
 
-procedure TSCNavView.PaintScrollArrow(AD2D: TSCD2DCanvas; const ARect: TRect; AUp: Boolean);
+procedure TNavView.PaintScrollArrow(AD2D: TD2DCanvas; const ARect: TRect; AUp: Boolean);
 begin
   var LBg: TColor;
   SCResolveColor(ResolvedStyle(ssNormal).Bg, Theme('nav.bg'), LBg);
@@ -3676,7 +3676,7 @@ begin
     통째로 바랜 것처럼 보인다. 존 앞 60% 는 거의 투명하게 두고
     가장자리 근처에서만 빠르게 불투명해지도록 중간 스톱을 넣는다. 가장자리도 완전
     불투명(1.0) 대신 NAV_SCROLL_FADE_MAX 로 낮춰 글자가 완전히 지워지지 않게 한다. }
-  var LStops: TArray<TSCGradientStop>;
+  var LStops: TArray<TGradientStop>;
   SetLength(LStops, 3);
   for var I := 0 to 2 do
   begin
@@ -3723,12 +3723,12 @@ begin
   end;
 end;
 
-procedure TSCNavView.SetAnimateCollapse(const AValue: Boolean);
+procedure TNavView.SetAnimateCollapse(const AValue: Boolean);
 begin
   FAnimateCollapse := AValue;
 end;
 
-procedure TSCNavView.SetIndent(const AValue: Integer);
+procedure TNavView.SetIndent(const AValue: Integer);
 begin
   if FIndent = AValue then
   begin
@@ -3739,7 +3739,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCNavView.SetCompactWidth(const AValue: Integer);
+procedure TNavView.SetCompactWidth(const AValue: Integer);
 begin
   if FCompactWidth = AValue then
   begin
@@ -3750,7 +3750,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCNavView.ClearSearchFilter;
+procedure TNavView.ClearSearchFilter;
 begin
   // 이미 필터가 비어 있으면 불필요한 Rebuild 를 피한다 — Compact/ShowSearch/ShowHeader 세 경로가
   // 모두 이 가드에 기대어 무조건 호출해도 안전하다.
@@ -3770,7 +3770,7 @@ begin
   Rebuild;
 end;
 
-procedure TSCNavView.SetDisplayMode(const AValue: TSCNavDisplayMode);
+procedure TNavView.SetDisplayMode(const AValue: TNavDisplayMode);
 begin
   if FDisplayMode = AValue then
   begin
@@ -3782,7 +3782,7 @@ begin
   // DisplayMode 를 바꾸는 경로까지 방어한다.)
   if (FDisplayMode = nvmCompact) and (FActiveFlyoutPopup <> nil) then
   begin
-    TSCPopupControl(FActiveFlyoutPopup).ClosePopup;
+    TPopupControl(FActiveFlyoutPopup).ClosePopup;
   end;
 
   // Compact 진입 시 현재 폭을 보관 — Expanded 복귀 시 이 폭으로 되돌린다.
@@ -3822,7 +3822,7 @@ begin
   DoDisplayModeChange;
 end;
 
-procedure TSCNavView.SetMaxWidth(const AValue: Integer);
+procedure TNavView.SetMaxWidth(const AValue: Integer);
 begin
   if FMaxWidth = AValue then
   begin
@@ -3833,7 +3833,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCNavView.SetMinWidth(const AValue: Integer);
+procedure TNavView.SetMinWidth(const AValue: Integer);
 begin
   if FMinWidth = AValue then
   begin
@@ -3844,7 +3844,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCNavView.SetResizable(const AValue: Boolean);
+procedure TNavView.SetResizable(const AValue: Boolean);
 begin
   if FResizable = AValue then
   begin
@@ -3855,7 +3855,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCNavView.DoSearchBoxKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
+procedure TNavView.DoSearchBoxKeyDown(ASender: TObject; var AKey: Word; AShift: TShiftState);
 begin
   if AKey <> VK_RETURN then
   begin
@@ -3891,13 +3891,13 @@ begin
   AKey := 0;
 end;
 
-procedure TSCNavView.DoSearchTextChanged(const AText: string);
+procedure TNavView.DoSearchTextChanged(const AText: string);
 begin
   FSearchText := AText;
   ApplyFilter;
 end;
 
-procedure TSCNavView.SetSearchText(const AValue: string);
+procedure TNavView.SetSearchText(const AValue: string);
 begin
   if FSearchText = AValue then
   begin
@@ -3917,7 +3917,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCNavView.SetSelectedKey(const AValue: string);
+procedure TNavView.SetSelectedKey(const AValue: string);
 begin
   if FSelectedKey = AValue then
   begin
@@ -3951,7 +3951,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCNavView.SetShowAccentBar(const AValue: Boolean);
+procedure TNavView.SetShowAccentBar(const AValue: Boolean);
 begin
   if FShowAccentBar = AValue then
   begin
@@ -3962,7 +3962,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCNavView.SetShowHeader(const AValue: Boolean);
+procedure TNavView.SetShowHeader(const AValue: Boolean);
 begin
   if FShowHeader = AValue then
   begin
@@ -3988,7 +3988,7 @@ begin
   LayoutSearchBox;
 end;
 
-procedure TSCNavView.SetShowSearch(const AValue: Boolean);
+procedure TNavView.SetShowSearch(const AValue: Boolean);
 begin
   if FShowSearch = AValue then
   begin
@@ -4008,7 +4008,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCNavView.DoDisplayModeChange;
+procedure TNavView.DoDisplayModeChange;
 begin
   if Assigned(FOnDisplayModeChange) then
   begin
@@ -4016,7 +4016,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.DoGroupToggle(AItem: TSCNavItem);
+procedure TNavView.DoGroupToggle(AItem: TNavItem);
 begin
   if Assigned(FOnGroupToggle) then
   begin
@@ -4024,7 +4024,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.DoItemClick(AItem: TSCNavItem);
+procedure TNavView.DoItemClick(AItem: TNavItem);
 begin
   if Assigned(FOnItemClick) then
   begin
@@ -4032,7 +4032,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.DoItemSelected(AItem: TSCNavItem);
+procedure TNavView.DoItemSelected(AItem: TNavItem);
 begin
   { 주의: 선택이 바뀐 것을 보조기술에 알린다 — 올리지 않으면 이전 항목을 계속 읽는다. }
   NotifyUIAEvent(UIA_SelectionItem_ElementSelectedEventId);
@@ -4043,7 +4043,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.DoWidthChanged;
+procedure TNavView.DoWidthChanged;
 begin
   if Assigned(FOnWidthChanged) then
   begin
@@ -4051,14 +4051,14 @@ begin
   end;
 end;
 
-function TSCNavView.CanAnimateCollapse: Boolean;
+function TNavView.CanAnimateCollapse: Boolean;
 begin
   // AnimateCollapse=False, 로딩 중(DFM 스트리밍), 핸들 미할당(아직 화면에 붙지 않은 동적 컨트롤)
   // 이면 애니메이션 없이 즉시 전환한다.
   Result := FAnimateCollapse and HandleAllocated and not (csLoading in ComponentState);
 end;
 
-function TSCNavView.ItemForUIAId(const AId: Integer): TSCNavItem;
+function TNavView.ItemForUIAId(const AId: Integer): TNavItem;
 begin
   Result := nil;
 
@@ -4073,7 +4073,7 @@ begin
   end;
 end;
 
-function TSCNavView.FindItemByKey(AList: TSCNavItems; const AKey: string): TSCNavItem;
+function TNavView.FindItemByKey(AList: TNavItems; const AKey: string): TNavItem;
 begin
   Result := nil;
 
@@ -4101,7 +4101,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.ComputeAnimBlock(AIndex: Integer; out ABlockTop, ABlockH: Integer);
+procedure TNavView.ComputeAnimBlock(AIndex: Integer; out ABlockTop, ABlockH: Integer);
 begin
   // 토글 대상의 Kind 에 따라 블록 경계가 다르다 — 그룹 헤더(nikGroupHeader)와 그 섹션에 속한
   // 행들은 모두 Depth 0 이라(섹션 소속은 Depth 가 아니라 AppendVisualList 의 LSectionCollapsed 로
@@ -4144,7 +4144,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.ToggleItemCollapse(AItem: TSCNavItem; AIndex: Integer; AIsGroupHeader: Boolean);
+procedure TNavView.ToggleItemCollapse(AItem: TNavItem; AIndex: Integer; AIsGroupHeader: Boolean);
 begin
   var LExpanding := AItem.Collapsed;
 
@@ -4179,7 +4179,7 @@ begin
   StartCollapseAnim(AItem, AIndex, LExpanding, AIsGroupHeader);
 end;
 
-procedure TSCNavView.SetAllCollapsed(AList: TSCNavItems; ACollapsed: Boolean);
+procedure TNavView.SetAllCollapsed(AList: TNavItems; ACollapsed: Boolean);
 begin
   for var LItem in AList do
   begin
@@ -4195,23 +4195,23 @@ begin
   end;
 end;
 
-procedure TSCNavView.CollapseAll;
+procedure TNavView.CollapseAll;
 begin
   SetAllCollapsed(FItems, True);
   Rebuild;
 end;
 
-procedure TSCNavView.ExpandAll;
+procedure TNavView.ExpandAll;
 begin
   SetAllCollapsed(FItems, False);
   Rebuild;
 end;
 
-procedure TSCNavView.StartCollapseAnim(AItem: TSCNavItem; AIndex: Integer; AExpanding, AIsGroupHeader: Boolean);
+procedure TNavView.StartCollapseAnim(AItem: TNavItem; AIndex: Integer; AExpanding, AIsGroupHeader: Boolean);
 begin
   // 진행 중이던 애니를 안전하게 정지(콜백 없음)한 뒤 새로 시작한다(점프는 감수 — MouseDown 이
   // 애니 진행 중 본문 클릭을 무시하므로 사용자 재토글로는 사실상 발생하지 않지만, 방어적으로 유지).
-  TSCAnimate.Stop(Self);
+  TAnimate.Stop(Self);
 
   FAnimItem := nil;
 
@@ -4257,7 +4257,7 @@ begin
   Invalidate;
 
   { 전역 엔진이 굴린다 — 컨트롤마다 타이머를 두지 않는다. }
-  TSCAnimate.Run(Self, 200, ekOutCubic,
+  TAnimate.Run(Self, 200, ekOutCubic,
     procedure(AEased: Single)
     begin
       if FAnimExpanding then
@@ -4297,7 +4297,7 @@ begin
     end);
 end;
 
-procedure TSCNavView.UpdateAnimContentSize;
+procedure TNavView.UpdateAnimContentSize;
 begin
   var LHiddenPx := FAnimBlockH - Round(FAnimProgress * FAnimBlockH);
 
@@ -4308,9 +4308,9 @@ begin
   UpdateScrollArrows;
 end;
 
-procedure TSCNavView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TNavView.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
-  // 우측 리사이즈 그립 — 베이스(TSCScrollControl)의 세로 스크롤바 히트 영역(우측 약 10px)과 같은
+  // 우측 리사이즈 그립 — 베이스(TScrollControl)의 세로 스크롤바 히트 영역(우측 약 10px)과 같은
   // 가장자리를 공유한다. inherited 호출(그 안에서 FScroll.MouseDown 이 스크롤바 트랙 처리로 새어
   // 나갈 수 있다)보다 먼저 그립 판정을 끝내고, 그립이면 여기서 종료한다(inherited 호출 전 Exit).
   if (AButton = mbLeft) and ResizeGripRect.Contains(Point(AX, AY)) then
@@ -4488,9 +4488,9 @@ begin
   SelectLeafItem(LItem);
 end;
 
-procedure TSCNavView.ShowContextMenu(AX, AY: Integer);
+procedure TNavView.ShowContextMenu(AX, AY: Integer);
 var
-  LNode: TSCNavItem;
+  LNode: TNavItem;
   LIsGroupHeader: Boolean;
 begin
   // TSCPopupMenu 인스턴스는 첫 우클릭에서 지연 생성해 Owner=Self 로 소유시킨다 — 컨트롤 소멸 시
@@ -4567,7 +4567,7 @@ begin
   FContextMenu.Popup(LScreenPt.X, LScreenPt.Y);
 end;
 
-procedure TSCNavView.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TNavView.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   // 리사이즈 드래그 중이면 그립 로직만 처리한다 — 베이스/화살표 호버/항목 호버 갱신은 건드리지 않는다.
   if FResizing then
@@ -4666,7 +4666,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TNavView.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if FResizing then
   begin
@@ -4690,7 +4690,7 @@ begin
   inherited;
 end;
 
-procedure TSCNavView.CMMouseLeave(var AMsg: TMessage);
+procedure TNavView.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -4712,7 +4712,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.KillScrollHoldTimer;
+procedure TNavView.KillScrollHoldTimer;
 begin
   if FScrollHoldTimerId = 0 then
   begin
@@ -4727,7 +4727,7 @@ begin
   FScrollHoldTimerId := 0;
 end;
 
-procedure TSCNavView.StartScrollHold(ATimerId: NativeUInt);
+procedure TNavView.StartScrollHold(ATimerId: NativeUInt);
 begin
   if FScrollHoldTimerId = ATimerId then
   begin
@@ -4741,7 +4741,7 @@ begin
   FScrollHoldTimerId := Winapi.Windows.SetTimer(Handle, ATimerId, NAV_SCROLL_HOLD_INTERVAL, nil);
 end;
 
-procedure TSCNavView.StartScrollAnim(ATargetTop: Integer);
+procedure TNavView.StartScrollAnim(ATargetTop: Integer);
 begin
   // 클릭 점프는 호버 연속 스크롤과 동시에 진행하지 않는다.
   KillScrollHoldTimer;
@@ -4776,7 +4776,7 @@ begin
     end);
 end;
 
-procedure TSCNavView.WMTimer(var AMsg: TWMTimer);
+procedure TNavView.WMTimer(var AMsg: TWMTimer);
 begin
   if csDestroying in ComponentState then
   begin
@@ -4805,7 +4805,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.SelectLeafItem(AItem: TSCNavItem);
+procedure TNavView.SelectLeafItem(AItem: TNavItem);
 begin
   { 주의: 「선택됨」 처리기가 내비 항목을 다시 짜면(작업 공간·권한 전환) AItem 은 해제된다. 열쇠를 적어 두고
     두 번째 이벤트 전에 그 열쇠로 다시 찾는다. }
@@ -4831,15 +4831,15 @@ begin
   end;
 end;
 
-procedure TSCNavView.ShowSubFlyout(AItem: TSCNavItem; AItemTopY: Integer);
+procedure TNavView.ShowSubFlyout(AItem: TNavItem; AItemTopY: Integer);
 begin
   if (AItem = nil) or (AItem.SubItems.Count = 0) then
   begin
     Exit;
   end;
 
-  var LContent := TSCNavFlyoutContent.Create(nil);
-  var LPopup: TSCPopupControl := nil;
+  var LContent := TNavFlyoutContent.Create(nil);
+  var LPopup: TPopupControl := nil;
   try
     LContent.Images := FImagesLink.Images;
     LContent.ParentItem := AItem;
@@ -4849,7 +4849,7 @@ begin
     var LSz := LContent.PreferredSize;
     LContent.SetBounds(0, 0, LSz.cx, LSz.cy);
 
-    LPopup := TSCPopupControl.CreatePopup(LContent);
+    LPopup := TPopupControl.CreatePopup(LContent);
 
     // 행 화면(screen) 좌표 — 호출자(MouseDown)가 이미 본문/Footer 구분에 맞게 계산한 클라이언트
     // Y 좌표를 그대로 스크린 변환한다. 레일 우측 가장자리(Width)에 붙이고, 행 상단 Y 에 맞춘다.
@@ -4867,7 +4867,7 @@ begin
 
     { ShowAt 은 자체 모달 루프(Application.HandleMessage)를 돈다. 그 도중 호스트 폼이 닫히면
       본체(Self)가 파괴될 수 있으므로 스택 지역 생존 플래그로 감지한다
-      (TSCCustomDropDownButton.DropDown 과 동일한 방어 패턴). 파괴된 경우 이후 Self 필드(FFlyoutAliveFlag
+      (TCustomDropDownButton.DropDown 과 동일한 방어 패턴). 파괴된 경우 이후 Self 필드(FFlyoutAliveFlag
       복원)는 만지지 않는다. LContent/LPopup(둘 다 Owner=nil)은 지역 참조이므로 Self 생존 여부와
       무관하게 항상 해제해 누수를 막는다. }
     var LPrevFlag := FFlyoutAliveFlag;
@@ -4891,7 +4891,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.WMGetDlgCode(var AMsg: TWMGetDlgCode);
+procedure TNavView.WMGetDlgCode(var AMsg: TWMGetDlgCode);
 begin
   inherited;
 
@@ -4900,7 +4900,7 @@ begin
   AMsg.Result := AMsg.Result or DLGC_WANTCHARS or DLGC_WANTARROWS;
 end;
 
-function TSCNavView.KeyRowSelectable(AIndex: Integer): Boolean;
+function TNavView.KeyRowSelectable(AIndex: Integer): Boolean;
 begin
   Result := False;
 
@@ -4913,7 +4913,7 @@ begin
   Result := Assigned(LItem) and (LItem.Kind <> nikSeparator) and LItem.Enabled;
 end;
 
-procedure TSCNavView.MoveKeyIndex(ADelta: Integer);
+procedure TNavView.MoveKeyIndex(ADelta: Integer);
 begin
   if (FVisual = nil) or (FVisual.Count = 0) then
   begin
@@ -5022,7 +5022,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCNavView.DoEnter;
+procedure TNavView.DoEnter;
 begin
   inherited;
 
@@ -5030,7 +5030,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCNavView.DoExit;
+procedure TNavView.DoExit;
 begin
   FKeyIndex := -1;
   Invalidate;
@@ -5038,7 +5038,7 @@ begin
   inherited;
 end;
 
-procedure TSCNavView.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TNavView.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   case Key of
     VK_DOWN:
@@ -5119,7 +5119,7 @@ begin
   inherited;
 end;
 
-procedure TSCNavView.CMCancelMode(var AMsg: TMessage);
+procedure TNavView.CMCancelMode(var AMsg: TMessage);
 begin
   inherited;
 
@@ -5142,7 +5142,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.WMCaptureChanged(var AMsg: TMessage);
+procedure TNavView.WMCaptureChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -5158,7 +5158,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.WMSetCursor(var AMsg: TWMSetCursor);
+procedure TNavView.WMSetCursor(var AMsg: TWMSetCursor);
 begin
   // 드래그 중이면 커서 위치와 무관하게 항상 리사이즈 커서를 유지한다.
   if FResizing or ((AMsg.HitTest = HTCLIENT) and ResizeGripRect.Contains(ScreenToClient(Mouse.CursorPos))) then
@@ -5171,14 +5171,14 @@ begin
   inherited;
 end;
 
-{$REGION 'TSCNavView (ISCAccessible)'}
-function TSCNavView.UIARole: TSCUIARole;
+{$REGION 'TNavView (ISCAccessible)'}
+function TNavView.UIARole: TSCUIARole;
 begin
-  // TSCTreeView 대체 목적 — 트리와 동일한 계층 네비게이션 역할로 노출한다.
+  // TTreeView 대체 목적 — 트리와 동일한 계층 네비게이션 역할로 노출한다.
   Result := urTree;
 end;
 
-function TSCNavView.UIAName: string;
+function TNavView.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -5187,57 +5187,57 @@ begin
   end;
 end;
 
-function TSCNavView.UIAValue: string;
+function TNavView.UIAValue: string;
 begin
   // 컨트롤 자체는 단일 Value 를 갖지 않는다(선택 위치는 요소 단위로 보고).
   Result := '';
 end;
 
-function TSCNavView.UIAPatterns: TSCUIAPatterns;
+function TNavView.UIAPatterns: TSCUIAPatterns;
 begin
   // 루트는 선택 컨테이너(Selection) + 스크롤 가능 — 개별 항목이 SelectionItem/ExpandCollapse/
-  // Invoke 를 갖는다(TSCCustomTreeView 관례와 동일). upScroll 은 베이스(TSCScrollControl) 의
+  // Invoke 를 갖는다(TCustomTreeView 관례와 동일). upScroll 은 베이스(TScrollControl) 의
   // ISCAccessibleScroll 구현이 GetScrollInfo 를 그대로 처리한다.
   Result := [upSelection, upScroll];
 end;
 
-function TSCNavView.UIAEnabled: Boolean;
+function TNavView.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCNavView.UIAInvoke;
+procedure TNavView.UIAInvoke;
 begin
   // no-op — 컨트롤 자체는 Invoke 대상 아님.
 end;
 
-function TSCNavView.UIAToggleState: TSCUIAToggle;
+function TNavView.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCNavView.UIAToggle;
+procedure TNavView.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCNavView.UIAReadOnly: Boolean;
+function TNavView.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCNavView.UIASetValue(const AValue: string);
+procedure TNavView.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCNavView.UIAElements: TSCUIAElements;
+function TNavView.UIAElements: TSCUIAElements;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 현재 표시 중인(FVisual/FVisualFooter) 행만
-  // 값복사 스냅샷으로 반환한다 — 접힌 섹션·서브는 Rebuild 가 애초에 걸러내므로(TSCCustomTreeView 의
+  // 값복사 스냅샷으로 반환한다 — 접힌 섹션·서브는 Rebuild 가 애초에 걸러내므로(TCustomTreeView 의
   // "가시 노드만" 관례와 동일) 별도 필터링이 필요 없다. Footer 는 스크롤 콘텐츠에서 분리됐지만 UIA
   // 에는 계속 노출한다 — Id 공간을 이어붙여(0..FVisual.Count-1 본문, 그 다음 Footer) 기존 "Id=인덱스"
-  // 관례(TSCCustomTreeView/TSCPageControl)를 유지한다(<see cref="ItemForUIAId"/> 참조). 구분선은
+  // 관례(TCustomTreeView/TPageControl)를 유지한다(<see cref="ItemForUIAId"/> 참조). 구분선은
   // 요소를 만들지 않지만 인덱스는 밀집 재번호 없이 그대로 두어(건너뛸 뿐) ParentId 참조가 항상
   // 유효하게 한다.
   Result := nil;
@@ -5394,13 +5394,13 @@ begin
   end;
 end;
 
-procedure TSCNavView.UIAElementInvoke(const AId: Integer);
+procedure TNavView.UIAElementInvoke(const AId: Integer);
 begin
-  // 활성화 — 선택/토글로 위임(TSCCustomTreeView 관례와 동일).
+  // 활성화 — 선택/토글로 위임(TCustomTreeView 관례와 동일).
   UIAElementSelect(AId);
 end;
 
-procedure TSCNavView.UIAElementSelect(const AId: Integer);
+procedure TNavView.UIAElementSelect(const AId: Integer);
 begin
   var LItem := ItemForUIAId(AId);
 
@@ -5433,7 +5433,7 @@ begin
   end;
 end;
 
-procedure TSCNavView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TNavView.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   var LItem := ItemForUIAId(AId);
 
@@ -5472,50 +5472,50 @@ begin
   end;
 end;
 
-function TSCNavView.UIASelected: Boolean;
+function TNavView.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCNavView.UIASelectSelf;
+procedure TNavView.UIASelectSelf;
 begin
   // no-op.
 end;
 
-procedure TSCNavView.UIAElementToggle(const AId: Integer);
+procedure TNavView.UIAElementToggle(const AId: Integer);
 begin
   // no-op.
 end;
 
-function TSCNavView.UIARange: TSCUIARange;
+function TNavView.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCNavView.UIARangeSetValue(const AValue: Double);
+procedure TNavView.UIARangeSetValue(const AValue: Double);
 begin
   // no-op.
 end;
 
-function TSCNavView.UIAExpanded: Boolean;
+function TNavView.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCNavView.UIAExpandSelf(const AExpand: Boolean);
+procedure TNavView.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 {$ENDREGION}
 {$ENDREGION}
 
-{$REGION 'TSCNavView (ISCViewTarget)'}
-function TSCNavView.CanView(ACommand: TSCViewCommand): Boolean;
+{$REGION 'TNavView (ISCViewTarget)'}
+function TNavView.CanView(ACommand: TViewCommand): Boolean;
 begin
   Result := ACommand in [vwExpandAll, vwCollapseAll];
 end;
 
-procedure TSCNavView.ExecuteView(ACommand: TSCViewCommand);
+procedure TNavView.ExecuteView(ACommand: TViewCommand);
 begin
   case ACommand of
     vwExpandAll:

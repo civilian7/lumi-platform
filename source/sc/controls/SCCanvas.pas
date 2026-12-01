@@ -360,14 +360,14 @@ type
   ///   DirectWrite 레이아웃 <b>객체</b>에 이미 쓰고 있다. 두 유닛을 함께 uses 하는 곳이
   ///   많아 충돌한다. 그래서 <c>TSCTextAlign</c>(가로)과 <b>짝</b>이 되는 이름을 골랐다.
   /// </remarks>
-  TSCVertAlign = (
+  TVertAlign = (
     svaTop,
     svaCenter,
     svaBottom
   );
 
   /// <summary>비트맵 브러시의 경계 밖 처리 방식.</summary>
-  TSCBitmapExtend = (
+  TBitmapExtend = (
     beClamp,
     beWrap,
     beMirror
@@ -376,10 +376,10 @@ type
   { ---- 그라디언트 정지점 · 글꼴 메트릭 ----
     주의: D2D 타입이 하나도 없는 순수 값이라 SCDirect2D 가 아니라 여기 둔다 — D2D 유닛에
     두면 이것을 주고받는 API 를 백엔드 중립 계약으로 올릴 수 없다
-    (올리면 SCCanvas 가 SCDirect2D 를 물어 순환). TSCStrokeStyle 과 같은 사정이다. }
+    (올리면 SCCanvas 가 SCDirect2D 를 물어 순환). TStrokeStyle 과 같은 사정이다. }
 
   /// <summary>그라디언트 색 정지점.</summary>
-  TSCGradientStop = record
+  TGradientStop = record
     /// <summary>정지점의 색상.</summary>
     Color: TColor;
     /// <summary>정지점의 알파값. 0.0(완전 투명) ~ 1.0(완전 불투명).</summary>
@@ -393,7 +393,7 @@ type
   ///   스케일한 것이므로 글리프 내용에 좌우되지 않는다('Ag' 같은 문자열을 레이아웃해
   ///   재는 방식과 다르다).
   /// </summary>
-  TSCFontMetrics = record
+  TFontMetrics = record
     /// <summary>베이스라인 위 상승 높이(px).</summary>
     Ascent: Single;
     /// <summary>베이스라인 아래 하강 깊이(px).</summary>
@@ -427,7 +427,7 @@ type
     값 타입이라, D2D 유닛에 두면 이것을 인자로 받는 그리기 API 를 백엔드 중립
     계약으로 올릴 수 없다 — 올리는 순간 SCCanvas 가 SCDirect2D 를 물어 순환이 된다. }
   /// <summary>선 끝 모양.</summary>
-  TSCCapStyle = (
+  TCapStyle = (
     csFlat,
     csSquare,
     csRound,
@@ -435,7 +435,7 @@ type
   );
 
   /// <summary>선 이음새 모양.</summary>
-  TSCLineJoin = (
+  TLineJoin = (
     ljMiter,
     ljBevel,
     ljRound
@@ -448,26 +448,26 @@ type
   ///   양 끝 모양을 선 시작 캡과 다르게 지정할 필요가 실제로 없어 필드를 늘리지 않은
   ///   의도적 선택이며 버그가 아니다.
   ///   <c>class operator Initialize</c> 가 <c>SCSolidStroke</c> 와 동일한 기본값(캡=csFlat,
-  ///   조인=ljMiter, MiterLimit=10)으로 초기화하므로 <c>var LS: TSCStrokeStyle;</c> 처럼 바로
+  ///   조인=ljMiter, MiterLimit=10)으로 초기화하므로 <c>var LS: TStrokeStyle;</c> 처럼 바로
   ///   선언해도 안전하지만, 대시 패턴까지 채우려면 <c>SCSolidStroke</c>/<c>SCDashStroke</c> 로
   ///   생성하는 것을 권장한다.
   /// </remarks>
-  TSCStrokeStyle = record
+  TStrokeStyle = record
     /// <summary>대시 온/오프 길이 배열(선 굵기의 배수). 비어 있으면 실선.</summary>
     DashPattern: TArray<Single>;
     /// <summary>대시 패턴의 시작 오프셋(선 굵기의 배수).</summary>
     DashOffset: Single;
     /// <summary>선의 시작 끝 모양.</summary>
-    StartCap: TSCCapStyle;
+    StartCap: TCapStyle;
     /// <summary>선의 끝 끝 모양.</summary>
-    EndCap: TSCCapStyle;
+    EndCap: TCapStyle;
     /// <summary>선분이 꺾이는 지점의 이음새 모양.</summary>
-    LineJoin: TSCLineJoin;
+    LineJoin: TLineJoin;
     /// <summary>ljMiter 일 때 뾰족함을 제한하는 배수.</summary>
     MiterLimit: Single;
     /// <summary>기본값(SCSolidStroke 와 동일)으로 초기화 — 초기화 없는 var 선언 시 MiterLimit
     /// 등 스칼라 필드가 쓰레기값으로 남아 CreateStrokeStyle 이 실패하는 문제(M-3)를 막는다.</summary>
-    class operator Initialize(out ADest: TSCStrokeStyle);
+    class operator Initialize(out ADest: TStrokeStyle);
   end;
   /// <summary>2×3 아핀 변환 행렬 — 이동·회전·확대의 공통 표현.</summary>
   /// <remarks>
@@ -478,7 +478,7 @@ type
   ///   <para>주의: <b>회전 방향은 화면 좌표계 기준 시계방향</b>이 양수다(y 축이 아래로 향하므로
   ///   수학 관례와 반대로 보인다). GDI 의 <c>lfEscapement</c> 는 반시계라 부호가 뒤집힌다.</para>
   /// </remarks>
-  TSCMatrix = record
+  TMatrix = record
     M11: Single;
     M12: Single;
     M21: Single;
@@ -487,18 +487,18 @@ type
     DY: Single;
 
     /// <summary>항등 행렬 — 아무것도 바꾸지 않는다.</summary>
-    class function Identity: TSCMatrix; static;
+    class function Identity: TMatrix; static;
     /// <summary>평행이동 행렬.</summary>
-    class function Translation(ADX, ADY: Single): TSCMatrix; static;
+    class function Translation(ADX, ADY: Single): TMatrix; static;
     /// <summary>원점(0,0) 기준 확대·축소 행렬.</summary>
-    class function Scaling(ASX, ASY: Single): TSCMatrix; static;
+    class function Scaling(ASX, ASY: Single): TMatrix; static;
     /// <summary>(ACX, ACY) 를 중심으로 도 단위 시계방향 회전 행렬.</summary>
-    class function Rotation(ADegrees, ACX, ACY: Single): TSCMatrix; static;
+    class function Rotation(ADegrees, ACX, ACY: Single): TMatrix; static;
 
     /// <summary>이 행렬을 먼저, <c>AOuter</c> 를 나중에 적용하는 합성 행렬.</summary>
     /// <remarks>주의: 순서가 곧 의미다 — <c>안쪽.Concat(바깥쪽)</c> 이라야 「중첩」이 된다.
     ///   뒤집으면 회전 중심이 엉뚱한 곳으로 간다.</remarks>
-    function Concat(const AOuter: TSCMatrix): TSCMatrix;
+    function Concat(const AOuter: TMatrix): TMatrix;
   end;
 
   /// <summary>
@@ -524,14 +524,14 @@ type
   ///   주의: <b>발급한 캔버스에서만 뜻이 있다.</b> 다른 캔버스에 넘기면 엉뚱한 그림이
   ///   그려지거나 아무것도 안 그려진다 — 값이 그냥 정수라 컴파일러가 못 막는다.
   /// </remarks>
-  TSCCanvasImage = type Integer;
+  TCanvasImage = type Integer;
 
   /// <summary>넘기는 화소가 메모리에 놓인 방식.</summary>
   /// <remarks>
   ///   주의: <b>윈도 비트맵은 BGR 이다.</b> RGB 로 알고 넘기면 빨강과 파랑이 맞바뀌는데,
   ///   그림이 그럴듯해 보여서 눈으로 잘 안 걸린다.
   /// </remarks>
-  TSCCanvasPixelFormat = (
+  TCanvasPixelFormat = (
     /// <summary>B,G,R,A 4바이트 — 윈도 <c>pf32bit</c> 와 <c>TSCColor</c> 배열이 이 순서다.</summary>
     /// <remarks>알파는 <b>곱하지 않은</b> 것으로 본다.</remarks>
     scpfBgra32,
@@ -563,7 +563,7 @@ type
     scpfBgrx32
   );
 
-  TSCCanvasBase = class;
+  TCanvasBase = class;
 
   /// <summary>글꼴에 얹는 꾸밈.</summary>
   TSCFontStyle = (
@@ -592,10 +592,10 @@ type
     상주 상태가 공짜로 따라온다. }
 
   /// <summary>캔버스에 상주하는 선 그리기 상태.</summary>
-  TSCCanvasPen = class(TObject)
+  TCanvasPen = class(TObject)
   private
     FColor: TColor;
-    FStroke: TSCStrokeStyle;
+    FStroke: TStrokeStyle;
     FVisible: Boolean;
     FWidth: Single;
   public
@@ -604,7 +604,7 @@ type
     /// <summary>선 색.</summary>
     property Color: TColor read FColor write FColor;
     /// <summary>선 모양(실선·대시·캡·조인). <see cref="SCSolidStroke"/>/<see cref="SCDashStroke"/> 로 만든다.</summary>
-    property Stroke: TSCStrokeStyle read FStroke write FStroke;
+    property Stroke: TStrokeStyle read FStroke write FStroke;
     /// <summary>False 면 선을 <b>긋지 않는다</b>(GDI 의 <c>psClear</c> 자리).</summary>
     property Visible: Boolean read FVisible write FVisible;
     /// <summary>선 굵기(px).</summary>
@@ -612,7 +612,7 @@ type
   end;
 
   /// <summary>캔버스에 상주하는 채우기 상태.</summary>
-  TSCCanvasBrush = class(TObject)
+  TCanvasBrush = class(TObject)
   private
     FColor: TColor;
     FVisible: Boolean;
@@ -627,11 +627,11 @@ type
 
   /// <summary>캔버스에 상주하는 글꼴 상태.</summary>
   /// <remarks>주의: 가족·크기·굵게·기울임은 <b>여기에 따로 담지 않는다</b> — 캔버스의
-  ///   <see cref="TSCCanvasBase.SetFont"/> 가 단일 원본이고 이 객체는 그것을 읽고 쓸 뿐이다.
+  ///   <see cref="TCanvasBase.SetFont"/> 가 단일 원본이고 이 객체는 그것을 읽고 쓸 뿐이다.
   ///   따로 담아 두면 <c>SetFont</c> 를 직접 부른 코드와 값이 갈라진다.</remarks>
-  TSCCanvasFont = class(TObject)
+  TCanvasFont = class(TObject)
   private
-    FCanvas: TSCCanvasBase;   { 소유자. 수명은 캔버스가 쥔다 }
+    FCanvas: TCanvasBase;   { 소유자. 수명은 캔버스가 쥔다 }
     FColor: TColor;
     FStrikeOut: Boolean;
     FUnderline: Boolean;
@@ -642,7 +642,7 @@ type
     procedure SetSize(const AValue: Single);
     procedure SetStyle(const AValue: TSCFontStyles);
   public
-    constructor Create(const ACanvas: TSCCanvasBase);
+    constructor Create(const ACanvas: TCanvasBase);
 
     /// <summary>글꼴 색. 인자 없는 <c>DrawText</c>/<c>TextOut</c> 이 이 색으로 쓴다.</summary>
     property Color: TColor read FColor write FColor;
@@ -653,7 +653,7 @@ type
     /// <summary>굵게·기울임·밑줄·취소선.</summary>
     /// <remarks>
     ///   <para>밑줄·취소선은 <c>SetFont</c> 계약 밖이라 여기에 담고, 글자를 쓸 때 글꼴이
-    ///   알려 준 위치·두께(<see cref="TSCFontMetrics"/>)로 직접 긋는다.</para>
+    ///   알려 준 위치·두께(<see cref="TFontMetrics"/>)로 직접 긋는다.</para>
     ///
     ///   <para>주의: <b>그래서 <c>SetFont</c> 는 굵게·기울임만 되돌리고 밑줄·취소선은 남긴다.</b>
     ///   비대칭이라 놓치기 쉽다 — 앞에서 밑줄을 켠 채 <c>SetFont</c> 로 글꼴만 바꾸면
@@ -663,8 +663,8 @@ type
     property Style: TSCFontStyles read GetStyle write SetStyle;
   end;
 
-  /// <summary><see cref="TSCCanvasBase.PushState"/> 가 담아 두는 상주 그리기 상태 한 벌.</summary>
-  TSCCanvasState = record
+  /// <summary><see cref="TCanvasBase.PushState"/> 가 담아 두는 상주 그리기 상태 한 벌.</summary>
+  TCanvasState = record
     BrushColor: TColor;
     BrushVisible: Boolean;
     FontColor: TColor;
@@ -673,21 +673,21 @@ type
     FontStyle: TSCFontStyles;
     PenColor: TColor;
     PenPos: TPoint;
-    PenStroke: TSCStrokeStyle;
+    PenStroke: TStrokeStyle;
     PenVisible: Boolean;
     PenWidth: Single;
   end;
 
   /// <summary>백엔드별 그리기 연산 위에 공통 편의 메서드와 펜·브러시·글꼴 상태를 제공하는 추상 캔버스.</summary>
-  TSCCanvasBase = class abstract
+  TCanvasBase = class abstract
   strict private
     class var FNextId: Cardinal;
   private
-    FBrush: TSCCanvasBrush;
-    FFont: TSCCanvasFont;
-    FPen: TSCCanvasPen;
+    FBrush: TCanvasBrush;
+    FFont: TCanvasFont;
+    FPen: TCanvasPen;
     FPenPos: TPoint;
-    FStateStack: TStack<TSCCanvasState>;
+    FStateStack: TStack<TCanvasState>;
     FId: Cardinal;
     procedure DrawBitmapBuffered(ABitmap: TBitmap; const ADest: TRect;
       ASmooth, AForceOpaque: Boolean);
@@ -713,11 +713,11 @@ type
       선언부 위쪽 「상주 그리기 상태」 주석 참조. 전부 아래 가상 메서드 위에 얹혀 있다. }
 
     /// <summary>상주 선 상태. <c>DrawRect</c>·<c>PenLineTo</c> 등 인자 없는 판이 이것을 읽는다.</summary>
-    property Pen: TSCCanvasPen read FPen;
+    property Pen: TCanvasPen read FPen;
     /// <summary>상주 채움 상태. <c>FillRect</c> 등 인자 없는 판이 이것을 읽는다.</summary>
-    property Brush: TSCCanvasBrush read FBrush;
+    property Brush: TCanvasBrush read FBrush;
     /// <summary>상주 글꼴 상태. <c>SetFont</c> 를 읽고 쓰는 창구이며 색·밑줄·취소선을 더 얹는다.</summary>
-    property Font: TSCCanvasFont read FFont;
+    property Font: TCanvasFont read FFont;
 
     /// <summary><see cref="Pen"/>·<see cref="Brush"/>·<see cref="Font"/> 와 펜 위치를 한 벌로
     ///   담아 둔다. <see cref="PopState"/> 로 되돌린다.</summary>
@@ -781,7 +781,7 @@ type
     function  TextExtent(const AText: string): TSize;
   public
     { 주의: 아래 메서드 중 일부에 붙은 overload 는 이 클래스 안에 동명 메서드가 있어서가 아니라,
-      구상 캔버스(TSCD2DCanvas)가 기존 정수/TColor 시그니처를 같은 이름으로 함께 갖기
+      구상 캔버스(TD2DCanvas)가 기존 정수/TColor 시그니처를 같은 이름으로 함께 갖기
       때문이다 — 델파이는 상속 경계를 넘어 오버로드하려면 베이스 쪽도 overload 여야 한다.
       이것이 없으면 구상 클래스의 기존 API 가 베이스 메서드를 '가리는'(hide) 것이 되어
       백엔드 중립 경로에서 호출되지 않는다. }
@@ -938,7 +938,7 @@ type
     ///
     ///   <para>주의: 실패해도 스택에는 쌓는다 — <see cref="PushClipPath"/> 와 같은 이유.</para>
     /// </remarks>
-    procedure PushTransform(const AMatrix: TSCMatrix); overload; virtual; abstract;
+    procedure PushTransform(const AMatrix: TMatrix); overload; virtual; abstract;
     /// <summary>가장 최근 <c>PushTransform</c> 을 되돌린다.</summary>
     procedure PopTransform; virtual; abstract;
 
@@ -984,14 +984,14 @@ type
     ///   <see cref="ReleaseImage"/> 로 놓는다.</para>
     /// </remarks>
     function  CreateImage(AWidth, AHeight: Integer; APixels: PByte; AStride: Integer;
-      AFormat: TSCCanvasPixelFormat): TSCCanvasImage; virtual; abstract;
+      AFormat: TCanvasPixelFormat): TCanvasImage; virtual; abstract;
 
     /// <summary>등록한 그림을 사각형에 맞춰 그린다.</summary>
     /// <param name="AImage"><see cref="CreateImage"/> 가 준 손잡이. 0 이면 아무것도 하지 않는다.</param>
     /// <param name="ARect">놓을 자리. 비율은 <b>맞추지 않는다</b> — 부르는 쪽이 정한다.</param>
     /// <param name="AOpacity">불투명도 0.0~1.0.</param>
     /// <param name="ASmooth">True 면 보간 확대, False 면 최근접.</param>
-    procedure DrawImage(AImage: TSCCanvasImage; const ARect: TRectF;
+    procedure DrawImage(AImage: TCanvasImage; const ARect: TRectF;
       AOpacity: Single = 1.0; ASmooth: Boolean = True); virtual; abstract;
 
     /// <summary>등록한 그림을 놓는다.</summary>
@@ -999,13 +999,13 @@ type
     ///   주의: <b>이미 문서에 실린 백엔드(PDF)는 아무것도 하지 않는다</b> — 실은 것을 되돌릴
     ///   방법이 없다. 그래서 기본 구현이 비어 있고, 부르는 쪽은 언제나 불러도 된다.
     /// </remarks>
-    procedure ReleaseImage(AImage: TSCCanvasImage); virtual;
+    procedure ReleaseImage(AImage: TCanvasImage); virtual;
 
     { ---- VCL 식 편의 계층 ----
 
       주의: <b>왜 이식 가능한 계약에 VCL 색·좌표가 섞여 있나</b> — 리포트 엔진의 그리기
-      코드가 <c>TSCD2DCanvas</c> 의 이 형태를 <b>211곳</b>에서 부른다. 그 계약을
-      <c>TSCCanvasBase</c> 로 넓히려면 둘 중 하나다: 호출부 211곳을 <c>TSCColor</c>·
+      코드가 <c>TD2DCanvas</c> 의 이 형태를 <b>211곳</b>에서 부른다. 그 계약을
+      <c>TCanvasBase</c> 로 넓히려면 둘 중 하나다: 호출부 211곳을 <c>TSCColor</c>·
       <c>TRectF</c> 로 손수 옮기거나, 이 계층을 여기 두거나.
       앞쪽은 그리기 코드에서 색·좌표를 211번 바꾸는 일이라 <b>그럴듯하지만 다른 그림</b>이
       나올 자리가 211개 생긴다 — 그것을 기계로 잡을 방법이 없다.
@@ -1121,13 +1121,13 @@ type
     ///   (D2D 는 네이티브). CSS 의 여러 색 그라디언트가 <b>두 색으로 보이면</b> 여기다.
     /// </remarks>
     procedure FillGradientRectPoints(const ARect: TRect;
-      const AStops: TArray<TSCGradientStop>; const AStart, AEnd: TPoint); virtual;
+      const AStops: TArray<TGradientStop>; const AStart, AEnd: TPoint); virtual;
 
     /// <summary>정지점 여럿의 방사형 그라디언트로 사각형을 채운다.</summary>
     /// <remarks>주의: 기반 구현은 <b>세로 두 색 선형</b>으로 근사한다 — 계약에 방사형이 없다.
     ///   모양이 중요한 백엔드는 <c>override</c> 한다.</remarks>
     procedure FillRadialGradientEx(const ARect: TRect;
-      const AStops: TArray<TSCGradientStop>; const ACenter: TPoint;
+      const AStops: TArray<TGradientStop>; const ACenter: TPoint;
       ARadiusX, ARadiusY: Single); virtual;
 
     /// <summary>등록한 그림을 <b>타일로 반복</b>해 사각형을 채운다.</summary>
@@ -1140,15 +1140,15 @@ type
     ///   백엔드는 <c>override</c> 한다.
     ///   주의: <b>타일 크기가 0 이면 무한 루프</b>가 된다 — 여기서 막는다.
     /// </remarks>
-    procedure FillRectImageTiled(const ARect: TRect; AImage: TSCCanvasImage;
-      const ATile: TRect; AExtendX: TSCBitmapExtend = beWrap;
-      AExtendY: TSCBitmapExtend = beWrap; AAlpha: Single = 1.0); virtual;
+    procedure FillRectImageTiled(const ARect: TRect; AImage: TCanvasImage;
+      const ATile: TRect; AExtendX: TBitmapExtend = beWrap;
+      AExtendY: TBitmapExtend = beWrap; AAlpha: Single = 1.0); virtual;
 
     /// <summary>현재 글꼴의 수직 메트릭(px).</summary>
     /// <remarks>주의: 기반 구현은 <see cref="MeasureText"/> 로 <b>어림한다</b> — 글꼴이 스스로
     ///   알려주는 값이 아니라 글자를 재어 나눈 값이다. 밑줄·취소선 위치가 미묘하게 다르다.
     ///   정확한 값이 있는 백엔드는 <c>override</c> 한다(D2D 는 DirectWrite 에서 받는다).</remarks>
-    function  GetFontMetrics: TSCFontMetrics; virtual;
+    function  GetFontMetrics: TFontMetrics; virtual;
 
     /// <summary>마지막 <see cref="SetFont"/> 의 글꼴 가족. 세운 적 없으면 빈 문자열.</summary>
     function  FontFamily: string; virtual;
@@ -1172,7 +1172,7 @@ type
     ///   선 모양이 달라지므로, 새 백엔드를 붙일 때 반드시 확인할 것.
     /// </remarks>
     procedure StrokePathEx(const AColor: TSCColor; AWidth: Single;
-      const AStroke: TSCStrokeStyle); virtual;
+      const AStroke: TStrokeStyle); virtual;
 
     /// <summary>선(VCL 색·정수 좌표).</summary>
     /// <remarks>주의: <b>0.5px 픽셀 중심 오프셋을 준다</b> — 정수 좌표 그대로 그리면 1px 선이
@@ -1181,13 +1181,13 @@ type
       AWidth: Single = 1.0); overload; virtual;
     /// <summary>대시/캡/조인을 지정해 선을 그린다.</summary>
     procedure DrawLineEx(AX1, AY1, AX2, AY2: Integer; AColor: TColor;
-      const AStroke: TSCStrokeStyle; AAlpha: Single = 1.0; AWidth: Single = 1.0); virtual;
+      const AStroke: TStrokeStyle; AAlpha: Single = 1.0; AWidth: Single = 1.0); virtual;
     /// <summary>대시/캡/조인을 지정해 사각형 외곽선을 그린다.</summary>
     procedure DrawRectEx(const ARect: TRect; AColor: TColor;
-      const AStroke: TSCStrokeStyle; AAlpha: Single = 1.0; AWidth: Single = 1.0); virtual;
+      const AStroke: TStrokeStyle; AAlpha: Single = 1.0; AWidth: Single = 1.0); virtual;
     /// <summary>대시/캡/조인을 지정해 둥근 사각형 외곽선을 그린다.</summary>
     procedure DrawRoundRectOutlineEx(const ARect: TRect; ARadius: Integer; AColor: TColor;
-      const AStroke: TSCStrokeStyle; AAlpha: Single = 1.0; AWidth: Single = 1.0); virtual;
+      const AStroke: TStrokeStyle; AAlpha: Single = 1.0; AWidth: Single = 1.0); virtual;
     /// <summary>타원 외곽선.</summary>
     procedure DrawEllipse(const ARect: TRect; AColor: TColor; AAlpha: Single = 1.0;
       AWidth: Single = 1.0); overload; virtual;
@@ -1274,9 +1274,9 @@ type
   end;
 
 /// <summary>기본 실선 스트로크(flat cap, miter join).</summary>
-function SCSolidStroke: TSCStrokeStyle;
+function SCSolidStroke: TStrokeStyle;
 /// <summary>대시 스트로크. ADashes 는 선/공백 길이를 선 굵기 배수로 번갈아 지정한다(예: [4, 4]).</summary>
-function SCDashStroke(const ADashes: array of Single): TSCStrokeStyle;
+function SCDashStroke(const ADashes: array of Single): TStrokeStyle;
 
 /// <summary>VCL <c>TColor</c> + 별도 알파를 ARGB 패킹으로 변환한다.
 ///   <para>두 색 모델의 <b>유일한 경계</b>이므로 여기만 정확하면 된다:</para>
@@ -1314,8 +1314,8 @@ uses
 {$ENDREGION}
 
 { 경로 헬퍼 — 선언 위치보다 앞에서 쓰이므로 여기에 forward 로 알린다. }
-procedure SCPathEllipse(ACanvas: TSCCanvasBase; const ARect: TRectF); forward;
-procedure SCPathRoundRect(ACanvas: TSCCanvasBase; const ARect: TRectF; ARadius: Single); forward;
+procedure SCPathEllipse(ACanvas: TCanvasBase; const ARect: TRectF); forward;
+procedure SCPathRoundRect(ACanvas: TCanvasBase; const ARect: TRectF; ARadius: Single); forward;
 
 const
   // WCAG 상 흑/백과의 대비가 같아지는 상대 휘도 분기점 sqrt(1.05*0.05)-0.05 ≈ 0.179.
@@ -1896,24 +1896,24 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCCanvasBase'}
+{$REGION 'TCanvasBase'}
 
 { ---- VCL 식 편의 계층 ----
   주의: 전부 <b>원시 명령으로 풀어</b> 둔다 — 백엔드마다 다시 짜지 않는다. }
 
-procedure TSCCanvasBase.DrawRect(const ARect: TRect; AColor: TColor;
+procedure TCanvasBase.DrawRect(const ARect: TRect; AColor: TColor;
   AAlpha, AWidth: Single);
 begin
   StrokeRect(TRectF(ARect), SCToArgb(AColor, AAlpha), AWidth);
 end;
 
-procedure TSCCanvasBase.DrawHLine(AX1, AX2, AY: Integer; AColor: TColor;
+procedure TCanvasBase.DrawHLine(AX1, AX2, AY: Integer; AColor: TColor;
   AAlpha, AWidth: Single);
 begin
   DrawLine(AX1, AY, AX2, AY, SCToArgb(AColor, AAlpha), AWidth);
 end;
 
-procedure TSCCanvasBase.DrawVLine(AX, AY1, AY2: Integer; AColor: TColor;
+procedure TCanvasBase.DrawVLine(AX, AY1, AY2: Integer; AColor: TColor;
   AAlpha, AWidth: Single);
 begin
   DrawLine(AX, AY1, AX, AY2, SCToArgb(AColor, AAlpha), AWidth);
@@ -1922,7 +1922,7 @@ end;
 { 타원 경로 — 4분원을 3차 베지어로 근사(최대 오차 0.03% 미만).
   주의: 채우기(FillEllipse)와 테두리(DrawEllipse)가 <b>같은</b> 헬퍼를 써야 두 모양이 겹친다.
   따로 만들면 한쪽만 고쳐지는 날 테두리가 채움 밖으로 삐져나온다. }
-procedure SCPathEllipse(ACanvas: TSCCanvasBase; const ARect: TRectF);
+procedure SCPathEllipse(ACanvas: TCanvasBase; const ARect: TRectF);
 begin
   var LCx := (ARect.Left + ARect.Right) / 2;
   var LCy := (ARect.Top + ARect.Bottom) / 2;
@@ -1941,7 +1941,7 @@ begin
 end;
 
 { 둥근 사각형 경로 — 채우기와 테두리가 같은 모양을 써야 어긋나지 않는다. }
-procedure SCPathRoundRect(ACanvas: TSCCanvasBase; const ARect: TRectF; ARadius: Single);
+procedure SCPathRoundRect(ACanvas: TCanvasBase; const ARect: TRectF; ARadius: Single);
 begin
   var LR := ARadius;
   if LR > ARect.Width / 2 then
@@ -1986,8 +1986,8 @@ begin
   ACanvas.ClosePath;
 end;
 
-{$REGION 'TSCStrokeStyle'}
-class operator TSCStrokeStyle.Initialize(out ADest: TSCStrokeStyle);
+{$REGION 'TStrokeStyle'}
+class operator TStrokeStyle.Initialize(out ADest: TStrokeStyle);
 begin
   { SCSolidStroke 와 동일한 기본값 — var 블록에서 초기화 없이 선언해도(M-3)
     MiterLimit 등이 쓰레기값으로 남지 않게 한다. }
@@ -1999,7 +1999,7 @@ begin
   ADest.MiterLimit := 10;
 end;
 
-function SCSolidStroke: TSCStrokeStyle;
+function SCSolidStroke: TStrokeStyle;
 begin
   Result.DashPattern := nil;
   Result.DashOffset := 0;
@@ -2009,7 +2009,7 @@ begin
   Result.MiterLimit := 10;
 end;
 
-function SCDashStroke(const ADashes: array of Single): TSCStrokeStyle;
+function SCDashStroke(const ADashes: array of Single): TStrokeStyle;
 begin
   Result := SCSolidStroke;
 
@@ -2021,8 +2021,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCMatrix'}
-class function TSCMatrix.Identity: TSCMatrix;
+{$REGION 'TMatrix'}
+class function TMatrix.Identity: TMatrix;
 begin
   Result.M11 := 1;
   Result.M12 := 0;
@@ -2032,21 +2032,21 @@ begin
   Result.DY := 0;
 end;
 
-class function TSCMatrix.Translation(ADX, ADY: Single): TSCMatrix;
+class function TMatrix.Translation(ADX, ADY: Single): TMatrix;
 begin
-  Result := TSCMatrix.Identity;
+  Result := TMatrix.Identity;
   Result.DX := ADX;
   Result.DY := ADY;
 end;
 
-class function TSCMatrix.Scaling(ASX, ASY: Single): TSCMatrix;
+class function TMatrix.Scaling(ASX, ASY: Single): TMatrix;
 begin
-  Result := TSCMatrix.Identity;
+  Result := TMatrix.Identity;
   Result.M11 := ASX;
   Result.M22 := ASY;
 end;
 
-class function TSCMatrix.Rotation(ADegrees, ACX, ACY: Single): TSCMatrix;
+class function TMatrix.Rotation(ADegrees, ACX, ACY: Single): TMatrix;
 begin
   var LRad := DegToRad(ADegrees);
   var LSin := Sin(LRad);
@@ -2062,7 +2062,7 @@ begin
   Result.DY := ACY - ACX * LSin - ACY * LCos;
 end;
 
-function TSCMatrix.Concat(const AOuter: TSCMatrix): TSCMatrix;
+function TMatrix.Concat(const AOuter: TMatrix): TMatrix;
 begin
   Result.M11 := M11 * AOuter.M11 + M12 * AOuter.M21;
   Result.M12 := M11 * AOuter.M12 + M12 * AOuter.M22;
@@ -2073,22 +2073,22 @@ begin
 end;
 {$ENDREGION}
 
-procedure TSCCanvasBase.RotateAround(ACX, ACY, ADegrees: Single);
+procedure TCanvasBase.RotateAround(ACX, ACY, ADegrees: Single);
 begin
-  PushTransform(TSCMatrix.Rotation(ADegrees, ACX, ACY));
+  PushTransform(TMatrix.Rotation(ADegrees, ACX, ACY));
 end;
 
-procedure TSCCanvasBase.TranslateBy(ADX, ADY: Single);
+procedure TCanvasBase.TranslateBy(ADX, ADY: Single);
 begin
-  PushTransform(TSCMatrix.Translation(ADX, ADY));
+  PushTransform(TMatrix.Translation(ADX, ADY));
 end;
 
-procedure TSCCanvasBase.ScaleBy(ASX, ASY: Single);
+procedure TCanvasBase.ScaleBy(ASX, ASY: Single);
 begin
-  PushTransform(TSCMatrix.Scaling(ASX, ASY));
+  PushTransform(TMatrix.Scaling(ASX, ASY));
 end;
 
-procedure TSCCanvasBase.PushClipRoundRect(const ARect: TRectF; ARadius: Single);
+procedure TCanvasBase.PushClipRoundRect(const ARect: TRectF; ARadius: Single);
 begin
   if ARadius <= 0 then
   begin
@@ -2102,7 +2102,7 @@ begin
   PushClipPath;
 end;
 
-procedure TSCCanvasBase.DrawTextRect(const ARect: TRect; const AText: string;
+procedure TCanvasBase.DrawTextRect(const ARect: TRect; const AText: string;
   AAlignment: TAlignment; AColor: TColor; AAlpha: Single; APadding: Integer;
   ATrimming: Boolean; AUnderline, AStrikeOut: Boolean);
 const
@@ -2220,12 +2220,12 @@ begin
   end;
 end;
 
-procedure TSCCanvasBase.FillRect(const ARect: TRect; AColor: TColor; AAlpha: Single);
+procedure TCanvasBase.FillRect(const ARect: TRect; AColor: TColor; AAlpha: Single);
 begin
   FillRect(TRectF(ARect), SCToArgb(AColor, AAlpha));
 end;
 
-procedure TSCCanvasBase.FillCircle(ACX, ACY, ARadius: Integer; AColor: TColor;
+procedure TCanvasBase.FillCircle(ACX, ACY, ARadius: Integer; AColor: TColor;
   AAlpha: Single);
 begin
   SCPathEllipse(Self, TRectF.Create(ACX - ARadius, ACY - ARadius,
@@ -2233,14 +2233,14 @@ begin
   FillPath(SCToArgb(AColor, AAlpha));
 end;
 
-procedure TSCCanvasBase.DrawText(const AText: string; AX, AY: Integer;
+procedure TCanvasBase.DrawText(const AText: string; AX, AY: Integer;
   AColor: TColor; AAlpha: Single);
 begin
   DrawText(AText, AX, AY, SCToArgb(AColor, AAlpha));
 end;
 
 { 정지점 배열의 처음·끝 색을 뽑는다. 비었으면 검정 두 개. }
-procedure EdgeStops(const AStops: TArray<TSCGradientStop>; out AFrom, ATo: TSCColor);
+procedure EdgeStops(const AStops: TArray<TGradientStop>; out AFrom, ATo: TSCColor);
 begin
   if Length(AStops) = 0 then
   begin
@@ -2254,8 +2254,8 @@ begin
   ATo := SCToArgb(AStops[High(AStops)].Color, AStops[High(AStops)].Alpha);
 end;
 
-procedure TSCCanvasBase.FillGradientRectPoints(const ARect: TRect;
-  const AStops: TArray<TSCGradientStop>; const AStart, AEnd: TPoint);
+procedure TCanvasBase.FillGradientRectPoints(const ARect: TRect;
+  const AStops: TArray<TGradientStop>; const AStart, AEnd: TPoint);
 begin
   var LFrom: TSCColor;
   var LTo: TSCColor;
@@ -2276,8 +2276,8 @@ begin
   FillRectGradient(TRectF(ARect), LFrom, LTo, LVertical);
 end;
 
-procedure TSCCanvasBase.FillRadialGradientEx(const ARect: TRect;
-  const AStops: TArray<TSCGradientStop>; const ACenter: TPoint;
+procedure TCanvasBase.FillRadialGradientEx(const ARect: TRect;
+  const AStops: TArray<TGradientStop>; const ACenter: TPoint;
   ARadiusX, ARadiusY: Single);
 begin
   var LFrom: TSCColor;
@@ -2288,8 +2288,8 @@ begin
   FillRectGradient(TRectF(ARect), LFrom, LTo, True);
 end;
 
-procedure TSCCanvasBase.FillRectImageTiled(const ARect: TRect; AImage: TSCCanvasImage;
-  const ATile: TRect; AExtendX, AExtendY: TSCBitmapExtend; AAlpha: Single);
+procedure TCanvasBase.FillRectImageTiled(const ARect: TRect; AImage: TCanvasImage;
+  const ATile: TRect; AExtendX, AExtendY: TBitmapExtend; AAlpha: Single);
 begin
   if (AImage = 0) or ARect.IsEmpty then
   begin
@@ -2350,14 +2350,14 @@ begin
   end;
 end;
 
-function TSCCanvasBase.GetFontMetrics: TSCFontMetrics;
+function TCanvasBase.GetFontMetrics: TFontMetrics;
 begin
   { 주의: 글꼴이 알려주는 값이 아니라 <b>글자를 재어 나눈</b> 어림이다(선언부 주의: 참조).
     'Ag' 는 상승부와 하강부를 모두 가진 가장 짧은 조합이다. }
   var LH := MeasureText('Ag').cy;
   var LX := MeasureText('x').cy;
 
-  Result := Default(TSCFontMetrics);
+  Result := Default(TFontMetrics);
   Result.Ascent := LH * 0.8;
   Result.Descent := LH * 0.2;
   Result.LineGap := 0;
@@ -2371,35 +2371,35 @@ begin
   Result.StrikethroughThickness := Result.UnderlineThickness;
 end;
 
-function TSCCanvasBase.FontFamily: string;
+function TCanvasBase.FontFamily: string;
 begin
   Result := '';
 end;
 
-function TSCCanvasBase.FontSize: Single;
+function TCanvasBase.FontSize: Single;
 begin
   Result := 0;
 end;
 
-procedure TSCCanvasBase.PushOpacity(AOpacity: Single);
+procedure TCanvasBase.PushOpacity(AOpacity: Single);
 begin
   { 레이어가 없는 백엔드는 투명도를 못 먹인다 — 그래도 클립 스택에는 쌓아 PopClip 과
     짝을 맞춘다(선언부 주의: 참조). 기반에는 스택이 없으므로 클립 없는 클립을 하나 민다. }
   PushClip(Rect(-MaxInt div 2, -MaxInt div 2, MaxInt div 2, MaxInt div 2));
 end;
 
-function TSCCanvasBase.FontBold: Boolean;
+function TCanvasBase.FontBold: Boolean;
 begin
   Result := False;
 end;
 
-function TSCCanvasBase.FontItalic: Boolean;
+function TCanvasBase.FontItalic: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCCanvasBase.StrokePathEx(const AColor: TSCColor; AWidth: Single;
-  const AStroke: TSCStrokeStyle);
+procedure TCanvasBase.StrokePathEx(const AColor: TSCColor; AWidth: Single;
+  const AStroke: TStrokeStyle);
 begin
   if Length(AStroke.DashPattern) = 0 then
   begin
@@ -2411,14 +2411,14 @@ begin
   StrokePathDashed(AColor, AWidth, AStroke.DashPattern[0] <= 1.5);
 end;
 
-procedure TSCCanvasBase.DrawLine(AX1, AY1, AX2, AY2: Integer; AColor: TColor;
+procedure TCanvasBase.DrawLine(AX1, AY1, AX2, AY2: Integer; AColor: TColor;
   AAlpha, AWidth: Single);
 begin
   DrawLine(AX1 + 0.5, AY1 + 0.5, AX2 + 0.5, AY2 + 0.5, SCToArgb(AColor, AAlpha), AWidth);
 end;
 
-procedure TSCCanvasBase.DrawLineEx(AX1, AY1, AX2, AY2: Integer; AColor: TColor;
-  const AStroke: TSCStrokeStyle; AAlpha, AWidth: Single);
+procedure TCanvasBase.DrawLineEx(AX1, AY1, AX2, AY2: Integer; AColor: TColor;
+  const AStroke: TStrokeStyle; AAlpha, AWidth: Single);
 begin
   { 주의: DrawLine 과 같은 0.5px 픽셀 중심 오프셋 — 안 주면 1px 선이 두 행에 걸쳐 흐려진다. }
   BeginPath;
@@ -2427,8 +2427,8 @@ begin
   StrokePathEx(SCToArgb(AColor, AAlpha), AWidth, AStroke);
 end;
 
-procedure TSCCanvasBase.DrawRectEx(const ARect: TRect; AColor: TColor;
-  const AStroke: TSCStrokeStyle; AAlpha, AWidth: Single);
+procedure TCanvasBase.DrawRectEx(const ARect: TRect; AColor: TColor;
+  const AStroke: TStrokeStyle; AAlpha, AWidth: Single);
 begin
   var LR := TRectF(ARect);
 
@@ -2441,78 +2441,78 @@ begin
   StrokePathEx(SCToArgb(AColor, AAlpha), AWidth, AStroke);
 end;
 
-procedure TSCCanvasBase.DrawRoundRectOutlineEx(const ARect: TRect; ARadius: Integer;
-  AColor: TColor; const AStroke: TSCStrokeStyle; AAlpha, AWidth: Single);
+procedure TCanvasBase.DrawRoundRectOutlineEx(const ARect: TRect; ARadius: Integer;
+  AColor: TColor; const AStroke: TStrokeStyle; AAlpha, AWidth: Single);
 begin
   { 채우기와 <b>같은</b> 경로 헬퍼를 쓴다 — 따로 만들면 모양이 미묘하게 어긋난다. }
   SCPathRoundRect(Self, TRectF(ARect), ARadius);
   StrokePathEx(SCToArgb(AColor, AAlpha), AWidth, AStroke);
 end;
 
-procedure TSCCanvasBase.DrawEllipse(const ARect: TRect; AColor: TColor;
+procedure TCanvasBase.DrawEllipse(const ARect: TRect; AColor: TColor;
   AAlpha, AWidth: Single);
 begin
   SCPathEllipse(Self, TRectF(ARect));
   StrokePath(SCToArgb(AColor, AAlpha), AWidth);
 end;
 
-procedure TSCCanvasBase.FillRoundRect(const ARect: TRect; ARadius: Integer;
+procedure TCanvasBase.FillRoundRect(const ARect: TRect; ARadius: Integer;
   AColor: TColor; AAlpha: Single);
 begin
   SCPathRoundRect(Self, TRectF(ARect), ARadius);
   FillPath(SCToArgb(AColor, AAlpha));
 end;
 
-procedure TSCCanvasBase.DrawRoundRectOutline(const ARect: TRect; ARadius: Integer;
+procedure TCanvasBase.DrawRoundRectOutline(const ARect: TRect; ARadius: Integer;
   AColor: TColor; AAlpha, AWidth: Single);
 begin
   SCPathRoundRect(Self, TRectF(ARect), ARadius);
   StrokePath(SCToArgb(AColor, AAlpha), AWidth);
 end;
 
-procedure TSCCanvasBase.FillEllipse(const ARect: TRect; AColor: TColor; AAlpha: Single);
+procedure TCanvasBase.FillEllipse(const ARect: TRect; AColor: TColor; AAlpha: Single);
 begin
   SCPathEllipse(Self, TRectF(ARect));
   FillPath(SCToArgb(AColor, AAlpha));
 end;
 
-procedure TSCCanvasBase.DrawRect(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
+procedure TCanvasBase.DrawRect(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
 begin
   StrokeRect(ARect, AColor, AWidth);
 end;
 
-procedure TSCCanvasBase.FillRoundRect(const ARect: TRectF; ARadius: Single; const AColor: TSCColor);
+procedure TCanvasBase.FillRoundRect(const ARect: TRectF; ARadius: Single; const AColor: TSCColor);
 begin
   SCPathRoundRect(Self, ARect, ARadius);
   FillPath(AColor);
 end;
 
-procedure TSCCanvasBase.DrawRoundRectOutline(const ARect: TRectF; ARadius: Single;
+procedure TCanvasBase.DrawRoundRectOutline(const ARect: TRectF; ARadius: Single;
   const AColor: TSCColor; AWidth: Single);
 begin
   SCPathRoundRect(Self, ARect, ARadius);
   StrokePath(AColor, AWidth);
 end;
 
-procedure TSCCanvasBase.FillEllipse(const ARect: TRectF; const AColor: TSCColor);
+procedure TCanvasBase.FillEllipse(const ARect: TRectF; const AColor: TSCColor);
 begin
   SCPathEllipse(Self, ARect);
   FillPath(AColor);
 end;
 
-procedure TSCCanvasBase.DrawEllipse(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
+procedure TCanvasBase.DrawEllipse(const ARect: TRectF; const AColor: TSCColor; AWidth: Single);
 begin
   SCPathEllipse(Self, ARect);
   StrokePath(AColor, AWidth);
 end;
 
-procedure TSCCanvasBase.FillGradientRect(const ARect: TRect; AFrom, ATo: TColor;
+procedure TCanvasBase.FillGradientRect(const ARect: TRect; AFrom, ATo: TColor;
   AVertical: Boolean; AAlpha: Single);
 begin
   FillRectGradient(TRectF(ARect), SCToArgb(AFrom, AAlpha), SCToArgb(ATo, AAlpha), AVertical);
 end;
 
-procedure TSCCanvasBase.FillPolygon(const APoints: array of TPoint; AColor: TColor;
+procedure TCanvasBase.FillPolygon(const APoints: array of TPoint; AColor: TColor;
   AAlpha: Single);
 begin
   if Length(APoints) < 3 then
@@ -2531,7 +2531,7 @@ begin
   FillPath(SCToArgb(AColor, AAlpha));
 end;
 
-procedure TSCCanvasBase.DrawPolygon(const APoints: array of TPoint; AColor: TColor;
+procedure TCanvasBase.DrawPolygon(const APoints: array of TPoint; AColor: TColor;
   AAlpha, AWidth: Single);
 begin
   if Length(APoints) < 2 then
@@ -2550,7 +2550,7 @@ begin
   StrokePath(SCToArgb(AColor, AAlpha), AWidth);
 end;
 
-procedure TSCCanvasBase.DrawArc(ACX, ACY, AR, AStartDeg, ASweepDeg: Single;
+procedure TCanvasBase.DrawArc(ACX, ACY, AR, AStartDeg, ASweepDeg: Single;
   AColor: TColor; AAlpha, AWidth: Single);
 begin
   BeginPath;
@@ -2563,7 +2563,7 @@ begin
   StrokePath(SCToArgb(AColor, AAlpha), AWidth);
 end;
 
-procedure TSCCanvasBase.DrawCheckmark(ACX, ACY, ASize: Integer; AColor: TColor;
+procedure TCanvasBase.DrawCheckmark(ACX, ACY, ASize: Integer; AColor: TColor;
   AAlpha, AStrokeWidth: Single);
 begin
   { 짧은 획 → 긴 획. 비율은 D2D 판과 같게 맞춘다. }
@@ -2576,7 +2576,7 @@ begin
   StrokePath(SCToArgb(AColor, AAlpha), AStrokeWidth);
 end;
 
-procedure TSCCanvasBase.DrawFocusRect(const ARect: TRect; AColor: TColor; AAlpha: Single);
+procedure TCanvasBase.DrawFocusRect(const ARect: TRect; AColor: TColor; AAlpha: Single);
 begin
   var LR := TRectF(ARect);
 
@@ -2591,7 +2591,7 @@ end;
 
 { TBitmap 을 BGRA 버퍼로 옮겨 한 번 등록하고 그린 뒤 놓는다.
   AForceOpaque 면 네 번째 바이트를 255 로 덮는다(GDI 가 그린 픽셀은 0 인 채 남는다). }
-procedure TSCCanvasBase.DrawBitmapBuffered(ABitmap: TBitmap; const ADest: TRect;
+procedure TCanvasBase.DrawBitmapBuffered(ABitmap: TBitmap; const ADest: TRect;
   ASmooth, AForceOpaque: Boolean);
 var
   LSrc: TBitmap;
@@ -2666,30 +2666,30 @@ begin
   end;
 end;
 
-procedure TSCCanvasBase.DrawBitmap(ABitmap: TBitmap; const ADest: TRect;
+procedure TCanvasBase.DrawBitmap(ABitmap: TBitmap; const ADest: TRect;
   ASmooth: Boolean);
 begin
   DrawBitmapBuffered(ABitmap, ADest, ASmooth, True);
 end;
 
-procedure TSCCanvasBase.DrawBitmapAlpha(ABitmap: TBitmap; const ADest: TRect;
+procedure TCanvasBase.DrawBitmapAlpha(ABitmap: TBitmap; const ADest: TRect;
   ASmooth: Boolean);
 begin
   DrawBitmapBuffered(ABitmap, ADest, ASmooth, False);
 end;
 
-function TSCCanvasBase.TextWidth(const AText: string): Integer;
+function TCanvasBase.TextWidth(const AText: string): Integer;
 begin
   { 주의: 올린다 — 내림하면 마지막 글자가 한 픽셀씩 잘린다. }
   Result := Ceil(MeasureText(AText).cx);
 end;
 
-function TSCCanvasBase.TextHeight(const AText: string): Integer;
+function TCanvasBase.TextHeight(const AText: string): Integer;
 begin
   Result := Ceil(MeasureText(AText).cy);
 end;
 
-function TSCCanvasBase.TextHeightForWidth(const AText: string; AMaxWidth: Integer): Integer;
+function TCanvasBase.TextHeightForWidth(const AText: string; AMaxWidth: Integer): Integer;
 begin
   var LLineH := Ceil(MeasureText('Ag').cy);
   if (AText = '') or (AMaxWidth <= 0) or (LLineH <= 0) then
@@ -2725,7 +2725,7 @@ begin
   Result := LLines * LLineH;
 end;
 
-function TSCCanvasBase.MeasureCharWidths(const AText: string): TArray<Single>;
+function TCanvasBase.MeasureCharWidths(const AText: string): TArray<Single>;
 begin
   var LLen := Length(AText);
   SetLength(Result, LLen);
@@ -2743,7 +2743,7 @@ begin
   end;
 end;
 
-function TSCCanvasBase.MeasureFitCount(const AText: string; const AMaxWidth: Single): Integer;
+function TCanvasBase.MeasureFitCount(const AText: string; const AMaxWidth: Single): Integer;
 begin
   Result := 0;
   if (AText = '') or (AMaxWidth <= 0) then
@@ -2763,20 +2763,20 @@ begin
   end;
 end;
 
-constructor TSCCanvasBase.Create;
+constructor TCanvasBase.Create;
 begin
   inherited Create;
 
   Inc(FNextId);
   FId := FNextId;
 
-  FPen := TSCCanvasPen.Create;
-  FBrush := TSCCanvasBrush.Create;
-  FFont := TSCCanvasFont.Create(Self);
-  FStateStack := TStack<TSCCanvasState>.Create;
+  FPen := TCanvasPen.Create;
+  FBrush := TCanvasBrush.Create;
+  FFont := TCanvasFont.Create(Self);
+  FStateStack := TStack<TCanvasState>.Create;
 end;
 
-destructor TSCCanvasBase.Destroy;
+destructor TCanvasBase.Destroy;
 begin
   FreeAndNil(FStateStack);
   FreeAndNil(FFont);
@@ -2786,9 +2786,9 @@ begin
   inherited Destroy;
 end;
 
-procedure TSCCanvasBase.PushState;
+procedure TCanvasBase.PushState;
 var
-  LState: TSCCanvasState;
+  LState: TCanvasState;
 begin
   LState.PenColor := FPen.Color;
   LState.PenStroke := FPen.Stroke;
@@ -2807,7 +2807,7 @@ begin
   FStateStack.Push(LState);
 end;
 
-procedure TSCCanvasBase.PopState;
+procedure TCanvasBase.PopState;
 begin
   if FStateStack.Count = 0 then
   begin
@@ -2838,19 +2838,19 @@ begin
   end;
 end;
 
-function TSCCanvasBase.StateDepth: Integer;
+function TCanvasBase.StateDepth: Integer;
 begin
   Result := FStateStack.Count;
 end;
 
 { ---- 상주 상태로 그리는 판 ---- }
 
-procedure TSCCanvasBase.PenMoveTo(AX, AY: Integer);
+procedure TCanvasBase.PenMoveTo(AX, AY: Integer);
 begin
   FPenPos := Point(AX, AY);
 end;
 
-procedure TSCCanvasBase.PenLineTo(AX, AY: Integer);
+procedure TCanvasBase.PenLineTo(AX, AY: Integer);
 begin
   if FPen.Visible then
   begin
@@ -2862,7 +2862,7 @@ begin
   FPenPos := Point(AX, AY);
 end;
 
-procedure TSCCanvasBase.FillRect(const ARect: TRect);
+procedure TCanvasBase.FillRect(const ARect: TRect);
 begin
   if not FBrush.Visible then
   begin
@@ -2872,7 +2872,7 @@ begin
   FillRect(ARect, FBrush.Color);
 end;
 
-procedure TSCCanvasBase.DrawRect(const ARect: TRect);
+procedure TCanvasBase.DrawRect(const ARect: TRect);
 begin
   if not FPen.Visible then
   begin
@@ -2882,13 +2882,13 @@ begin
   DrawRectEx(ARect, FPen.Color, FPen.Stroke, 1.0, FPen.Width);
 end;
 
-procedure TSCCanvasBase.PaintRect(const ARect: TRect);
+procedure TCanvasBase.PaintRect(const ARect: TRect);
 begin
   FillRect(ARect);
   DrawRect(ARect);
 end;
 
-procedure TSCCanvasBase.PaintEllipse(const ARect: TRect);
+procedure TCanvasBase.PaintEllipse(const ARect: TRect);
 begin
   if FBrush.Visible then
   begin
@@ -2908,11 +2908,11 @@ end;
     ① <b>대시가 꼭짓점마다 처음부터 다시 시작한다</b> — 굵기 1px 에서도 눈에 띈다.
        경로로 그으면 패턴이 도형을 따라 <b>이어진다</b>.
     ② 이음새(<c>LineJoin</c>·<c>MiterLimit</c>)가 적용될 자리가 없다 — 굵은 펜에서
-       모서리에 톱니가 생긴다. <c>TSCStrokeStyle</c> 이 그 값을 들고 있는데도 버려진다.
+       모서리에 톱니가 생긴다. <c>TStrokeStyle</c> 이 그 값을 들고 있는데도 버려진다.
     ③ 백엔드 호출이 1회가 아니라 N회가 된다.
   주의: <c>+0.5</c> 는 이 유닛의 정수 좌표 관례다(<c>DrawLineEx</c>·<c>DrawRectEx</c> 와 같다) —
   안 주면 1px 선이 두 행에 걸쳐 흐려진다. }
-procedure TSCCanvasBase.PathFromPoints(const APoints: array of TPoint; AClose: Boolean);
+procedure TCanvasBase.PathFromPoints(const APoints: array of TPoint; AClose: Boolean);
 begin
   BeginPath;
   MoveTo(APoints[0].X + 0.5, APoints[0].Y + 0.5);
@@ -2927,7 +2927,7 @@ begin
   end;
 end;
 
-procedure TSCCanvasBase.PaintPolygon(const APoints: array of TPoint);
+procedure TCanvasBase.PaintPolygon(const APoints: array of TPoint);
 begin
   if Length(APoints) < 2 then
   begin
@@ -2950,7 +2950,7 @@ begin
   StrokePathEx(SCToArgb(FPen.Color, 1.0), FPen.Width, FPen.Stroke);
 end;
 
-procedure TSCCanvasBase.PenPolyline(const APoints: array of TPoint);
+procedure TCanvasBase.PenPolyline(const APoints: array of TPoint);
 begin
   if (Length(APoints) < 2) or not FPen.Visible then
   begin
@@ -2963,7 +2963,7 @@ begin
   StrokePathEx(SCToArgb(FPen.Color, 1.0), FPen.Width, FPen.Stroke);
 end;
 
-procedure TSCCanvasBase.TextOut(AX, AY: Integer; const AText: string);
+procedure TCanvasBase.TextOut(AX, AY: Integer; const AText: string);
 begin
   if AText = '' then
   begin
@@ -2997,15 +2997,15 @@ begin
   end;
 end;
 
-function TSCCanvasBase.TextExtent(const AText: string): TSize;
+function TCanvasBase.TextExtent(const AText: string): TSize;
 begin
   var LMetrics := GetFontMetrics;
   Result.cx := Ceil(MeasureText(AText).cx);
   Result.cy := Ceil(LMetrics.Ascent + LMetrics.Descent);
 end;
 
-{$REGION 'TSCCanvasPen'}
-constructor TSCCanvasPen.Create;
+{$REGION 'TCanvasPen'}
+constructor TCanvasPen.Create;
 begin
   inherited Create;
 
@@ -3016,8 +3016,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCCanvasBrush'}
-constructor TSCCanvasBrush.Create;
+{$REGION 'TCanvasBrush'}
+constructor TCanvasBrush.Create;
 begin
   inherited Create;
 
@@ -3026,8 +3026,8 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCCanvasFont'}
-constructor TSCCanvasFont.Create(const ACanvas: TSCCanvasBase);
+{$REGION 'TCanvasFont'}
+constructor TCanvasFont.Create(const ACanvas: TCanvasBase);
 begin
   inherited Create;
 
@@ -3035,17 +3035,17 @@ begin
   FColor := clBlack;
 end;
 
-function TSCCanvasFont.GetName: string;
+function TCanvasFont.GetName: string;
 begin
   Result := FCanvas.FontFamily;
 end;
 
-function TSCCanvasFont.GetSize: Single;
+function TCanvasFont.GetSize: Single;
 begin
   Result := FCanvas.FontSize;
 end;
 
-function TSCCanvasFont.GetStyle: TSCFontStyles;
+function TCanvasFont.GetStyle: TSCFontStyles;
 begin
   Result := [];
 
@@ -3070,17 +3070,17 @@ begin
   end;
 end;
 
-procedure TSCCanvasFont.SetName(const AValue: string);
+procedure TCanvasFont.SetName(const AValue: string);
 begin
   FCanvas.SetFont(AValue, GetSize, FCanvas.FontBold, FCanvas.FontItalic);
 end;
 
-procedure TSCCanvasFont.SetSize(const AValue: Single);
+procedure TCanvasFont.SetSize(const AValue: Single);
 begin
   FCanvas.SetFont(GetName, AValue, FCanvas.FontBold, FCanvas.FontItalic);
 end;
 
-procedure TSCCanvasFont.SetStyle(const AValue: TSCFontStyles);
+procedure TCanvasFont.SetStyle(const AValue: TSCFontStyles);
 begin
   FUnderline := sfsUnderline in AValue;
   FStrikeOut := sfsStrikeOut in AValue;
@@ -3088,12 +3088,12 @@ begin
 end;
 {$ENDREGION}
 
-procedure TSCCanvasBase.ReleaseImage(AImage: TSCCanvasImage);
+procedure TCanvasBase.ReleaseImage(AImage: TCanvasImage);
 begin
   { 되돌릴 수 없는 백엔드(PDF·SVG)는 그대로 둔다 — 부르는 쪽은 언제나 불러도 된다. }
 end;
 
-procedure TSCCanvasBase.PathPolyline(const APts: TArray<TPointF>; ASmooth: Boolean);
+procedure TCanvasBase.PathPolyline(const APts: TArray<TPointF>; ASmooth: Boolean);
 begin
   var LN := Length(APts);
 
@@ -3130,7 +3130,7 @@ begin
   end;
 end;
 
-procedure TSCCanvasBase.PathArcBand(ACx, ACy, AOuter, AInner, AStartRad, ASweepRad: Single);
+procedure TCanvasBase.PathArcBand(ACx, ACy, AOuter, AInner, AStartRad, ASweepRad: Single);
 begin
   if (AOuter <= 0) or IsZero(ASweepRad) then
   begin

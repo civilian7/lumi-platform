@@ -6,7 +6,7 @@ interface
 
 uses
   Winapi.Messages, System.Classes, System.Types, Vcl.Controls, Vcl.Forms, TextEditor,
-  SCDirect2D   { TSCD2DCanvas — 화면 그리기는 D2D 로 통일한다(GDI 걷어내기) }
+  SCDirect2D   { TD2DCanvas — 화면 그리기는 D2D 로 통일한다(GDI 걷어내기) }
 {$IFDEF ALPHASKINS}
   , acSBUtils, sCommonData
 {$ENDIF};
@@ -26,7 +26,7 @@ type
     { 주의: <b>GDI 를 걷어낸 자리.</b> 차이 줄을 <c>MoveTo/LineTo</c> 로 긋고 <c>ExtTextOut</c> 으로
       배경을 칠했으며, <c>WMPaint</c> 에는 <b>자체 GDI 더블버퍼</b>까지 있었다 — D2D 는 스스로
       버퍼링하므로 그 층이 통째로 필요 없다. }
-    FD2D: TSCD2DCanvas;
+    FD2D: TD2DCanvas;
 {$IFDEF ALPHASKINS}
     FScrollWnd: TacScrollWnd;
     FSkinData: TsScrollWndData;
@@ -96,7 +96,7 @@ begin
   ControlStyle := ControlStyle + [csOpaque, csSetCaption, csNeedsBorderPaint];
   FSystemMetricsCYDRAG := GetSystemMetrics(SM_CYDRAG);
 
-  FD2D := TSCD2DCanvas.Create;
+  FD2D := TD2DCanvas.Create;
 end;
 
 procedure TTextEditorCompareScrollBar.CreateParams(var AParams: TCreateParams);

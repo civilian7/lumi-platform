@@ -2,7 +2,7 @@
 ///   <b>사용자가 런타임에 배치를 바꿀 수 있는</b> 격자 컨테이너.
 /// </summary>
 /// <remarks>
-///   <see cref="TSCGridPanel"/> 이 이미 하는 일(열·행 밴드, 셀 고정, 병합) 위에 두 가지를 얹는다 —
+///   <see cref="TGridPanel"/> 이 이미 하는 일(열·행 밴드, 셀 고정, 병합) 위에 두 가지를 얹는다 —
 ///   <b>편집 모드</b>에서 자식을 끌어 다른 칸으로 옮기는 것, 그리고 그 배치를 <b>저장·복원</b>하는 것.
 ///   <para>주의: DevExpress <c>LayoutControl</c> 이 채우던 자리다. 새로 만들지 않고 격자 패널을
 ///   상속한 이유는, 배치 계산·병합·밴드 크기 규칙이 이미 검증돼 있기 때문이다 —
@@ -29,23 +29,23 @@ uses
 {$ENDREGION}
 
 type
-  TSCLayoutPanel = class;
+  TLayoutPanel = class;
 
   /// <summary>
   ///   편집 모드에서 마우스를 받는 <b>투명 덮개</b>. 끌기 안내선도 여기에 그린다.
   /// </summary>
-  /// <remarks>주의: 따로 둔 이유는 <see cref="TSCLayoutPanel"/> 이 컨테이너라 자기 위의 클릭을
+  /// <remarks>주의: 따로 둔 이유는 <see cref="TLayoutPanel"/> 이 컨테이너라 자기 위의 클릭을
   ///   받지 못하기 때문이다 — 자식이 먼저 가져간다.</remarks>
-  TSCLayoutOverlay = class(TSCCustomControl)
+  TLayoutOverlay = class(TSCCustomControl)
   public
     destructor Destroy; override;
   private
-    FOwnerPanel: TSCLayoutPanel;
+    FOwnerPanel: TLayoutPanel;
     { 덮개를 띄우기 직전 떠 둔 패널 모습 — 덮개가 이것을 바탕으로 그린다. }
     FSnapshot: TBitmap;
   protected
     procedure CancelPointerTracking; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -53,13 +53,13 @@ type
 
   /// <summary>런타임 배치 편집이 가능한 격자 컨테이너.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCLayoutPanel = class(TSCGridPanel)
+  TLayoutPanel = class(TGridPanel)
   private
     FCustomizing: Boolean;
     FDragControl: TControl;
     FDropCol: Integer;
     FDropRow: Integer;
-    FOverlay: TSCLayoutOverlay;
+    FOverlay: TLayoutOverlay;
 
     FOnLayoutChanged: TNotifyEvent;
     procedure SetCustomizing(AValue: Boolean);
@@ -120,16 +120,16 @@ uses
   SCColor;
 {$ENDREGION}
 
-{$REGION 'TSCLayoutOverlay'}
+{$REGION 'TLayoutOverlay'}
 
-destructor TSCLayoutOverlay.Destroy;
+destructor TLayoutOverlay.Destroy;
 begin
   FSnapshot.Free;
 
   inherited;
 end;
 
-procedure TSCLayoutOverlay.CancelPointerTracking;
+procedure TLayoutOverlay.CancelPointerTracking;
 begin
   inherited;
 
@@ -144,7 +144,7 @@ begin
   end;
 end;
 
-procedure TSCLayoutOverlay.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TLayoutOverlay.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -160,7 +160,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCLayoutOverlay.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TLayoutOverlay.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -181,7 +181,7 @@ begin
   end;
 end;
 
-procedure TSCLayoutOverlay.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TLayoutOverlay.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -234,7 +234,7 @@ begin
   FOwnerPanel.DoLayoutChanged;
 end;
 
-procedure TSCLayoutOverlay.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TLayoutOverlay.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 덮개는 보이지 않아야 한다 — 덮기 직전 떠 둔 패널 모습을 바탕으로 깔고 안내선을 그린다.
     주의: 아무것도 칠하지 않으면 투명해지지 않는다 — 창 렌더타깃은 칠하지 않은 자리가 검게 남고, 형제 창은 서로를
@@ -269,9 +269,9 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCLayoutPanel'}
+{$REGION 'TLayoutPanel'}
 
-constructor TSCLayoutPanel.Create(AOwner: TComponent);
+constructor TLayoutPanel.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -280,7 +280,7 @@ begin
   FDropRow := -1;
 end;
 
-procedure TSCLayoutPanel.CellAt(AX, AY: Integer; out ACol, ARow: Integer);
+procedure TLayoutPanel.CellAt(AX, AY: Integer; out ACol, ARow: Integer);
 begin
   ACol := -1;
   ARow := -1;
@@ -301,7 +301,7 @@ begin
   end;
 end;
 
-function TSCLayoutPanel.ChildAt(AX, AY: Integer): TControl;
+function TLayoutPanel.ChildAt(AX, AY: Integer): TControl;
 begin
   Result := nil;
 
@@ -327,7 +327,7 @@ const
   { PrintWindow 플래그(Winapi.Windows 에 없다). }
   PW_RENDERFULLCONTENT = 2;
 
-function TSCLayoutPanel.CaptureClient(ATarget: Vcl.Graphics.TBitmap): Boolean;
+function TLayoutPanel.CaptureClient(ATarget: Vcl.Graphics.TBitmap): Boolean;
 begin
   { 주의: 최상위 창을 PrintWindow(PW_RENDERFULLCONTENT)로 떠서 이 패널 자리만 잘라 낸다 — 자식 창에 걸면 검은 화면이
     나온다. 그것이 거부되면(창이 화면 합성 대상이 아닐 때 등) 이 창의 DC 에서 바로 읽는다 — 화면 합성 아래에서는 창의
@@ -370,7 +370,7 @@ begin
   end;
 end;
 
-procedure TSCLayoutPanel.TakeOverlaySnapshot;
+procedure TLayoutPanel.TakeOverlaySnapshot;
 begin
   if (FOverlay = nil) or not HandleAllocated then
   begin
@@ -405,7 +405,7 @@ begin
   FOverlay.Invalidate;
 end;
 
-procedure TSCLayoutPanel.Resize;
+procedure TLayoutPanel.Resize;
 begin
   inherited;
 
@@ -416,7 +416,7 @@ begin
   end;
 end;
 
-procedure TSCLayoutPanel.DoLayoutChanged;
+procedure TLayoutPanel.DoLayoutChanged;
 begin
   if Assigned(FOnLayoutChanged) then
   begin
@@ -424,7 +424,7 @@ begin
   end;
 end;
 
-procedure TSCLayoutPanel.SetCustomizing(AValue: Boolean);
+procedure TLayoutPanel.SetCustomizing(AValue: Boolean);
 begin
   if FCustomizing = AValue then
   begin
@@ -437,7 +437,7 @@ begin
   begin
     if FOverlay = nil then
     begin
-      FOverlay := TSCLayoutOverlay.Create(Self);
+      FOverlay := TLayoutOverlay.Create(Self);
       FOverlay.Parent := Self;          // Parent 를 가장 먼저
       FOverlay.FOwnerPanel := Self;
       FOverlay.Align := alClient;
@@ -454,7 +454,7 @@ begin
   Invalidate;
 end;
 
-function TSCLayoutPanel.SaveLayout: string;
+function TLayoutPanel.SaveLayout: string;
 begin
   var LRoot := TJsonObject.Create;
   try
@@ -485,7 +485,7 @@ begin
   end;
 end;
 
-procedure TSCLayoutPanel.LoadLayout(const AJson: string);
+procedure TLayoutPanel.LoadLayout(const AJson: string);
 begin
   if Trim(AJson) = '' then
   begin

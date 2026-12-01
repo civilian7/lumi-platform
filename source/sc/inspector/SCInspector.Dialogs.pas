@@ -4,7 +4,7 @@
 ///   interface 는 인스펙터 컨트롤(SCInspector.pas)이나 에디터를 참조하지 않는다(순환 방지).
 ///   컬렉션 다이얼로그는 중첩 인스펙터(TSCObjectInspector)를 쓰지만 그 참조는 implementation
 ///   에만 둔다(interface 에 두면 Editors → Dialogs → SCInspector → Editors 순환).
-///   모든 폼은 .dfm 없이 코드로 컨트롤을 생성한다(TSCDialog + CreateNew).
+///   모든 폼은 .dfm 없이 코드로 컨트롤을 생성한다(TDialog + CreateNew).
 /// </summary>
 unit SCInspector.Dialogs;
 
@@ -40,11 +40,11 @@ type
   /// <summary>
   ///   TStrings 프로퍼티를 여러 줄 메모로 편집하는 다이얼로그.
   /// </summary>
-  TSCInspectorStringsDialog = class(TSCDialog)
+  TSCInspectorStringsDialog = class(TDialog)
   private
     FBtnCancel: TSCButton;
     FBtnOK: TSCButton;
-    FMemo: TSCMemo;
+    FMemo: TMemo;
     FPanelBody: TSCPanel;
     FPanelFooter: TSCPanel;
 
@@ -75,14 +75,14 @@ type
   ///   TGraphic(TBitmap/TIcon/TPngImage…) 프로퍼티를 미리보기·불러오기·저장·지우기로 편집하는
   ///   다이얼로그. 편집은 내부 작업 사본(TPicture)에서 이루어지며, 확인을 눌러야 대상에 반영된다.
   /// </summary>
-  TSCInspectorGraphicDialog = class(TSCDialog)
+  TSCInspectorGraphicDialog = class(TDialog)
   private
     FBtnCancel: TSCButton;
     FBtnClear: TSCButton;
     FBtnLoad: TSCButton;
     FBtnOK: TSCButton;
     FBtnSave: TSCButton;
-    FImage: TSCWicImageView;
+    FImage: TWicImageView;
     FPanelBody: TSCPanel;
     FPanelFooter: TSCPanel;
     FPicture: TPicture;
@@ -124,7 +124,7 @@ type
   ///   작업 사본을 안전하게 뜰 수 없기 때문이다(Delphi IDE 도 동일). 따라서 "취소" 가 없고
   ///   "닫기" 만 있으며, 승인(veto) 콜백은 다이얼로그를 열기 <b>전에</b> 한 번만 태운다.
   /// </summary>
-  TSCInspectorCollectionDialog = class(TSCDialog)
+  TSCInspectorCollectionDialog = class(TDialog)
   private
     FBtnAdd: TSCButton;
     FBtnClose: TSCButton;
@@ -133,7 +133,7 @@ type
     FBtnUp: TSCButton;
     FCollection: TCollection;
     FInspector: TComponent;   // 실제 타입은 TSCObjectInspector — 순환 참조를 피해 TComponent 로 보관
-    FList: TSCListBox;
+    FList: TListBox;
     FModified: Boolean;
     FPanelBody: TSCPanel;
     FPanelButtons: TSCPanel;
@@ -282,7 +282,7 @@ begin
   FPanelBody.Align := alClient;
   FPanelBody.Color := Theme('bg');
 
-  FMemo := TSCMemo.Create(Self);
+  FMemo := TMemo.Create(Self);
   FMemo.Parent := FPanelBody;
   FMemo.AlignWithMargins := True;
   FMemo.Margins.SetBounds(Sc(PAD), Sc(PAD), Sc(PAD), Sc(PAD));
@@ -439,7 +439,7 @@ begin
 
   // 주의: TSCImage(SCImageBox) 대신 WIC 로 그린다 — 그쪽은 sc_image.dll(8.8MB)로 디코딩해, 인스펙터를 쓰는
   //   앱이 그림 미리보기 하나 때문에 그 DLL 을 안고 갔다.
-  FImage := TSCWicImageView.Create(Self);
+  FImage := TWicImageView.Create(Self);
   FImage.Parent := FPanelBody;
   FImage.AlignWithMargins := True;
   FImage.Margins.SetBounds(Sc(PAD), Sc(PAD), Sc(PAD), Sc(PAD));
@@ -720,7 +720,7 @@ begin
   FBtnDown.TabOrder := 4;
   FBtnDown.OnClick := DoBtnClick;
 
-  FList := TSCListBox.Create(Self);
+  FList := TListBox.Create(Self);
   FList.Parent := FPanelLeft;
   FList.AlignWithMargins := True;
   FList.Margins.SetBounds(Sc(PAD), Sc(PAD), 0, 0);
@@ -733,7 +733,7 @@ begin
       SetInspectorTarget(AIndex);
       UpdateButtons;
     end);
-  // 주의: TSCListBox.KeyDown 은 화살표(VK_UP/VK_DOWN 등) 이동 시 FSelectedIndex 만 바꾸고
+  // 주의: TListBox.KeyDown 은 화살표(VK_UP/VK_DOWN 등) 이동 시 FSelectedIndex 만 바꾸고
   //   OnSelect 를 발화하지 않는다(마우스 클릭·VK_RETURN 경로에서만 발화) — 공용 컨트롤이라
   //   여기서 발화 여부를 바꾸면 다른 소비자(SCComboBox/SCBar/SCDbCtrls 등, OnSelect 에서
   //   팝업 닫기·DB 기록 등을 수행)가 키 반복마다 그 동작을 타는 회귀가 생긴다. 따라서 베이스는

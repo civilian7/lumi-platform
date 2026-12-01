@@ -27,7 +27,7 @@ uses
 
 type
   /// <summary>필터가 바뀌었을 때 발생하는 이벤트.</summary>
-  TSCFilterChangeEvent = procedure(ASender: TObject) of object;
+  TFilterChangeEvent = procedure(ASender: TObject) of object;
 
   /// <summary>
   ///   컬럼 하나의 값 종류(글자·숫자·날짜)를 알려 주는 이벤트.
@@ -36,12 +36,12 @@ type
   ///   지정하지 않으면 모든 컬럼을 글자로 보아 숫자·날짜 컬럼에도 글자 연산자가 나온다.
   ///   코드로 람다를 걸 때는 <see cref="SCEvent"/> 로 감싼다.
   /// </remarks>
-  TSCFilterColumnKindEvent = procedure(ASender: TObject; ACol: Integer;
-    var AKind: TSCFilterColumnKind) of object;
+  TFilterColumnKindEvent = procedure(ASender: TObject; ACol: Integer;
+    var AKind: TFilterColumnKind) of object;
 
-  /// <summary><see cref="TSCFilterColumnKindEvent"/> 와 같은 인자의 익명 메서드 — <see cref="SCEvent"/> 로 건다.</summary>
-  TSCFilterGetColumnKindProc = reference to procedure(ASender: TObject; ACol: Integer;
-    var AKind: TSCFilterColumnKind);
+  /// <summary><see cref="TFilterColumnKindEvent"/> 와 같은 인자의 익명 메서드 — <see cref="SCEvent"/> 로 건다.</summary>
+  TFilterGetColumnKindProc = reference to procedure(ASender: TObject; ACol: Integer;
+    var AKind: TFilterColumnKind);
 
   /// <summary>폼에 두는 필터 편집기.</summary>
   /// <remarks>
@@ -51,31 +51,31 @@ type
   ///   그것이 이 컨트롤의 존재 이유 전부다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCFilterEditor = class(TSCScrollControl, ISCAccessible)
+  TFilterEditor = class(TScrollControl, ISCAccessible)
   private
     FColumnNames: TStringList;
-    FRoot: TSCFilterNode;
+    FRoot: TFilterNode;
     FRowHeight: Integer;
 
-    FOnFilterChange: TSCFilterChangeEvent;
-    FOnGetColumnKind: TSCFilterColumnKindEvent;
+    FOnFilterChange: TFilterChangeEvent;
+    FOnGetColumnKind: TFilterColumnKindEvent;
     procedure ColumnNamesChanged(ASender: TObject);
     procedure SetColumnNames(AValue: TStringList);
     procedure SetRowHeight(AValue: Integer);
   protected
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     /// <summary>조건 트리를 한 줄씩 그린다(깊이만큼 들여쓴다).</summary>
-    procedure PaintNode(ANode: TSCFilterNode; ADepth: Integer; var AY: Integer);
+    procedure PaintNode(ANode: TFilterNode; ADepth: Integer; var AY: Integer);
     /// <summary>트리의 줄 수 — 콘텐츠 높이 계산용.</summary>
-    function  NodeLineCount(ANode: TSCFilterNode): Integer;
+    function  NodeLineCount(ANode: TFilterNode): Integer;
     /// <summary>한 줄에 적히는 글 — <b>그리기와 낭독이 같은 것을 쓴다</b>.</summary>
     /// <remarks>주의: 갈라 두면 화면과 낭독기가 <b>다른 조건</b>을 말하는 날이 온다.</remarks>
-    function  NodeText(ANode: TSCFilterNode): string;
+    function  NodeText(ANode: TFilterNode): string;
     /// <summary>필터가 바뀐 뒤 <see cref="OnFilterChange"/> 를 낸다.</summary>
     procedure DoFilterChange; virtual;
 
     procedure DblClick; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -118,7 +118,7 @@ type
     /// </summary>
     /// <remarks>그리드의 <c>FilterTree</c> 를 여기에 그대로 넘겨 쓰지 말 것 — 소유가 겹쳐
     ///   이중 해제가 난다. 값을 옮기려면 조건을 다시 만들어 넣는다.</remarks>
-    property Root: TSCFilterNode read FRoot;
+    property Root: TFilterNode read FRoot;
   published
     /// <summary>컬럼 이름 — 한 줄에 하나. 조건이 가리키는 컬럼 번호를 이 이름으로 보인다.</summary>
     property ColumnNames: TStringList read FColumnNames write SetColumnNames;
@@ -126,13 +126,13 @@ type
     property RowHeight: Integer read FRowHeight write SetRowHeight default 22;
 
     /// <summary>필터가 바뀌었을 때 발생합니다.</summary>
-    property OnFilterChange: TSCFilterChangeEvent read FOnFilterChange write FOnFilterChange;
+    property OnFilterChange: TFilterChangeEvent read FOnFilterChange write FOnFilterChange;
     /// <summary>
     ///   컬럼 하나의 값 종류(글자·숫자·날짜)를 알려 줍니다 — 디자이너에서 지정할 수 있습니다.
     /// </summary>
     /// <remarks>지정하지 않으면 모든 컬럼을 글자로 보아 숫자·날짜 컬럼에도 글자 연산자가 나옵니다.
     ///   람다로 주려면 <c>SCEvent</c> 로 감싼다.</remarks>
-    property OnGetColumnKind: TSCFilterColumnKindEvent read FOnGetColumnKind write FOnGetColumnKind;
+    property OnGetColumnKind: TFilterColumnKindEvent read FOnGetColumnKind write FOnGetColumnKind;
 
     property Align;
     property Anchors;
@@ -145,11 +145,11 @@ type
     property Width;
   end;
 
-/// <summary>람다를 <see cref="TSCFilterColumnKindEvent"/>(<c>OnGetColumnKind</c>) 로 바꾼다.</summary>
+/// <summary>람다를 <see cref="TFilterColumnKindEvent"/>(<c>OnGetColumnKind</c>) 로 바꾼다.</summary>
 /// <param name="AOwner">람다를 쥔 어댑터의 주인 — 보통 필터 편집기 자신. 주인이 해제될 때 람다도 풀린다.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
-function SCEvent(AOwner: TComponent; const AProc: TSCFilterGetColumnKindProc): TSCFilterColumnKindEvent; overload;
+function SCEvent(AOwner: TComponent; const AProc: TFilterGetColumnKindProc): TFilterColumnKindEvent; overload;
 
 implementation
 
@@ -163,33 +163,33 @@ uses
 {$ENDREGION}
 
 type
-  { 람다 하나를 쥐고 TSCFilterColumnKindEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
-  TSCFilterColumnKindAdapter = class(TComponent)
+  { 람다 하나를 쥐고 TFilterColumnKindEvent 로 내놓는 어댑터 — SCEvents.SCEvent 와 같은 짜임(주인과 함께 해제). }
+  TFilterColumnKindAdapter = class(TComponent)
   public
-    Proc: TSCFilterGetColumnKindProc;
-    procedure Invoke(ASender: TObject; ACol: Integer; var AKind: TSCFilterColumnKind);
+    Proc: TFilterGetColumnKindProc;
+    procedure Invoke(ASender: TObject; ACol: Integer; var AKind: TFilterColumnKind);
   end;
 
-procedure TSCFilterColumnKindAdapter.Invoke(ASender: TObject; ACol: Integer; var AKind: TSCFilterColumnKind);
+procedure TFilterColumnKindAdapter.Invoke(ASender: TObject; ACol: Integer; var AKind: TFilterColumnKind);
 begin
   // 주의: 지역 변수로 붙잡고 부른다 — 람다가 주인을 해제해도 도는 클로저는 산다.
   var LProc := Proc;
   LProc(ASender, ACol, AKind);
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCFilterGetColumnKindProc): TSCFilterColumnKindEvent;
+function SCEvent(AOwner: TComponent; const AProc: TFilterGetColumnKindProc): TFilterColumnKindEvent;
 begin
   Result := nil;
   if Assigned(AProc) then
   begin
     SCEventCheckOwner(AOwner);
-    var LAdapter := TSCFilterColumnKindAdapter.Create(AOwner);
+    var LAdapter := TFilterColumnKindAdapter.Create(AOwner);
     LAdapter.Proc := AProc;
     Result := LAdapter.Invoke;
   end;
 end;
 
-procedure TSCFilterEditor.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TFilterEditor.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   { FRowHeight 는 96DPI 기준 값이다 — 그릴 때 CurrentPPI 로 곱한다.
     주의: 개발자가 지정한 값도 앱 줌의 비율을 지켜 따라간다(상수로 되돌리지 않는다). }
@@ -203,7 +203,7 @@ begin
   inherited;
 end;
 
-constructor TSCFilterEditor.Create(AOwner: TComponent);
+constructor TFilterEditor.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -212,7 +212,7 @@ begin
   FColumnNames := TStringList.Create;
   FColumnNames.OnChange := ColumnNamesChanged;
 
-  FRoot := TSCFilterNode.Create(fnkGroup);
+  FRoot := TFilterNode.Create(fnkGroup);
   FRoot.GroupKind := fgkAnd;
   FRowHeight := 22;
 
@@ -224,7 +224,7 @@ begin
   Height := 200;
 end;
 
-destructor TSCFilterEditor.Destroy;
+destructor TFilterEditor.Destroy;
 begin
   inherited;
 
@@ -233,17 +233,17 @@ begin
   FreeAndNil(FColumnNames);
 end;
 
-procedure TSCFilterEditor.ColumnNamesChanged(ASender: TObject);
+procedure TFilterEditor.ColumnNamesChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCFilterEditor.SetColumnNames(AValue: TStringList);
+procedure TFilterEditor.SetColumnNames(AValue: TStringList);
 begin
   FColumnNames.Assign(AValue);
 end;
 
-procedure TSCFilterEditor.SetRowHeight(AValue: Integer);
+procedure TFilterEditor.SetRowHeight(AValue: Integer);
 begin
   if AValue < 12 then
   begin
@@ -257,7 +257,7 @@ begin
   end;
 end;
 
-procedure TSCFilterEditor.DoFilterChange;
+procedure TFilterEditor.DoFilterChange;
 begin
   if Assigned(FOnFilterChange) then
   begin
@@ -265,7 +265,7 @@ begin
   end;
 end;
 
-function TSCFilterEditor.NodeLineCount(ANode: TSCFilterNode): Integer;
+function TFilterEditor.NodeLineCount(ANode: TFilterNode): Integer;
 begin
   Result := 0;
   if ANode = nil then
@@ -280,7 +280,7 @@ begin
   end;
 end;
 
-function TSCFilterEditor.NodeText(ANode: TSCFilterNode): string;
+function TFilterEditor.NodeText(ANode: TFilterNode): string;
 begin
   Result := '';
   if ANode = nil then
@@ -320,22 +320,22 @@ begin
     end);
 end;
 
-procedure TSCFilterEditor.ClearFilter;
+procedure TFilterEditor.ClearFilter;
 begin
   FreeAndNil(FRoot);
-  FRoot := TSCFilterNode.Create(fnkGroup);
+  FRoot := TFilterNode.Create(fnkGroup);
   FRoot.GroupKind := fgkAnd;
 
   Invalidate;
   DoFilterChange;
 end;
 
-function TSCFilterEditor.EditFilter: Boolean;
+function TFilterEditor.EditFilter: Boolean;
 var
   { 주의: 익명 함수가 <b>캡처하는 변수는 인라인으로 선언하면 안 된다</b>(E2008) — var 블록에 둔다.
     아래 클로저가 이것을 붙들고 다이얼로그 안에서 불린다. }
-  LEvent: TSCFilterColumnKindEvent;
-  LGetKind: TSCFilterColumnKindProc;
+  LEvent: TFilterColumnKindEvent;
+  LGetKind: TFilterColumnKindProc;
 begin
   { 이벤트를 다이얼로그가 받는 함수꼴로 접어 넘긴다. }
   LEvent := FOnGetColumnKind;
@@ -343,7 +343,7 @@ begin
   if Assigned(LEvent) then
   begin
     LGetKind :=
-      function(ACol: Integer): TSCFilterColumnKind
+      function(ACol: Integer): TFilterColumnKind
       begin
         Result := fckText;
         LEvent(Self, ACol, Result);
@@ -354,7 +354,7 @@ begin
   begin
     { 지정하지 않았으면 전부 글자로 본다 — 연산자 목록이 글자용으로 나온다. }
     LGetKind :=
-      function(ACol: Integer): TSCFilterColumnKind
+      function(ACol: Integer): TFilterColumnKind
       begin
         Result := fckText;
       end;
@@ -369,14 +369,14 @@ begin
   end;
 end;
 
-procedure TSCFilterEditor.DblClick;
+procedure TFilterEditor.DblClick;
 begin
   inherited;
 
   EditFilter;
 end;
 
-procedure TSCFilterEditor.PaintNode(ANode: TSCFilterNode; ADepth: Integer; var AY: Integer);
+procedure TFilterEditor.PaintNode(ANode: TFilterNode; ADepth: Integer; var AY: Integer);
 begin
   if ANode = nil then
   begin
@@ -411,7 +411,7 @@ begin
   end;
 end;
 
-procedure TSCFilterEditor.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TFilterEditor.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   D2D.SetFont(Font.Name, Font.Size);
 
@@ -449,17 +449,17 @@ end;
 
 { ISCAccessible }
 
-function TSCFilterEditor.UIARole: TSCUIARole;
+function TFilterEditor.UIARole: TSCUIARole;
 begin
   Result := urTree;
 end;
 
-function TSCFilterEditor.UIAName: string;
+function TFilterEditor.UIAName: string;
 begin
   Result := Name;
 end;
 
-function TSCFilterEditor.UIAValue: string;
+function TFilterEditor.UIAValue: string;
 begin
   { 주의: <b>조건이 없다</b>는 것이 이 컨트롤에서 가장 중요한 한 가지다 — 빈 트리를 요소
     없음으로만 내면 낭독기는 <b>아무 말도 하지 않는다</b>(화면의 안내문과 같은 자리). }
@@ -472,43 +472,43 @@ begin
   Result := Format('조건 %d줄', [NodeLineCount(FRoot) - 1]);
 end;
 
-function TSCFilterEditor.UIAPatterns: TSCUIAPatterns;
+function TFilterEditor.UIAPatterns: TSCUIAPatterns;
 begin
   { 조건을 고치는 길은 편집 창 하나뿐이다(더블클릭과 같은 경로). }
   Result := [upInvoke, upScroll];
 end;
 
-function TSCFilterEditor.UIAEnabled: Boolean;
+function TFilterEditor.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCFilterEditor.UIAInvoke;
+procedure TFilterEditor.UIAInvoke;
 begin
   EditFilter;
 end;
 
-function TSCFilterEditor.UIAToggleState: TSCUIAToggle;
+function TFilterEditor.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCFilterEditor.UIAToggle;
+procedure TFilterEditor.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCFilterEditor.UIAReadOnly: Boolean;
+function TFilterEditor.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCFilterEditor.UIASetValue(const AValue: string);
+procedure TFilterEditor.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCFilterEditor.UIAElements: TSCUIAElements;
+function TFilterEditor.UIAElements: TSCUIAElements;
 var
   LRowH: Integer;
   LIndent: Integer;
@@ -517,7 +517,7 @@ var
 
   { 주의: 차례는 <b>Paint 의 깊이 우선 순회와 같다</b> — 갈리면 낭독기가 읽는 차례와
     화면에 놓인 차례가 어긋난다. Id 가 곧 줄 번호다. }
-  procedure Emit(ANode: TSCFilterNode; ADepth, AParentId: Integer);
+  procedure Emit(ANode: TFilterNode; ADepth, AParentId: Integer);
   begin
     if ANode = nil then
     begin
@@ -570,52 +570,52 @@ begin
   Emit(FRoot, 0, -1);
 end;
 
-procedure TSCFilterEditor.UIAElementInvoke(const AId: Integer);
+procedure TFilterEditor.UIAElementInvoke(const AId: Integer);
 begin
   // 줄 하나만 따로 고치는 길은 없다 — 편집은 컨트롤 수준의 Invoke 다.
 end;
 
-procedure TSCFilterEditor.UIAElementSelect(const AId: Integer);
+procedure TFilterEditor.UIAElementSelect(const AId: Integer);
 begin
   // 줄을 고르는 개념이 없다.
 end;
 
-procedure TSCFilterEditor.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TFilterEditor.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 트리는 늘 전부 펼쳐져 있다.
 end;
 
-function TSCFilterEditor.UIASelected: Boolean;
+function TFilterEditor.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCFilterEditor.UIASelectSelf;
+procedure TFilterEditor.UIASelectSelf;
 begin
   // no-op.
 end;
 
-procedure TSCFilterEditor.UIAElementToggle(const AId: Integer);
+procedure TFilterEditor.UIAElementToggle(const AId: Integer);
 begin
   // no-op.
 end;
 
-function TSCFilterEditor.UIARange: TSCUIARange;
+function TFilterEditor.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCFilterEditor.UIARangeSetValue(const AValue: Double);
+procedure TFilterEditor.UIARangeSetValue(const AValue: Double);
 begin
   // no-op.
 end;
 
-function TSCFilterEditor.UIAExpanded: Boolean;
+function TFilterEditor.UIAExpanded: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCFilterEditor.UIAExpandSelf(const AExpand: Boolean);
+procedure TFilterEditor.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

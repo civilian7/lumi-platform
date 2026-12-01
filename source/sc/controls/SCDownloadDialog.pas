@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   확정형(%/속도/ETA) 모달 다운로드 다이얼로그. 워커 스레드에서 TSCDownloader 를
+///   확정형(%/속도/ETA) 모달 다운로드 다이얼로그. 워커 스레드에서 TDownloader 를
 ///   구동하고, 진행률은 타이머 폴링으로 UI 에 반영한다(전역 Threading & UI 규칙:
 ///   UI 접근은 메인 스레드만 — 워커는 공유 필드만 갱신, 타이머가 읽어 그린다).
 ///   모달은 워커 완료(FDone) 시에만 닫히므로 다이얼로그가 워커보다 먼저 해제되지 않는다.
@@ -22,7 +22,7 @@ uses
 
 type
   /// <summary>모달 다운로드 다이얼로그.</summary>
-  TSCDownloadDialog = class(TSCDialog)
+  TDownloadDialog = class(TDialog)
   private
     const TIMER_ID = 1;
     const DLG_W = 400;
@@ -36,7 +36,7 @@ type
     FErr: string;
     FFraction: Double;        { 0..1 — 워커 갱신, 타이머 읽음 }
     FRecv: Int64;
-    FResult: Integer;         { Ord(TSCDownloadResult) }
+    FResult: Integer;         { Ord(TDownloadResult) }
     FStartTick: Cardinal;
     FStatLabel: TObject;      { TSCLabel — 속도/ETA }
     FTotal: Int64;
@@ -80,11 +80,11 @@ uses
   SCEvents;
 {$ENDREGION}
 
-{$REGION 'TSCDownloadDialog'}
+{$REGION 'TDownloadDialog'}
 
-class function TSCDownloadDialog.Execute(const ATitle, AUrl, ADestPath, AExpectedSha256: string; out AError: string): Boolean;
+class function TDownloadDialog.Execute(const ATitle, AUrl, ADestPath, AExpectedSha256: string; out AError: string): Boolean;
 var
-  LDlg: TSCDownloadDialog;
+  LDlg: TDownloadDialog;
   LBody: TSCPanel;
   LFileLbl: TSCLabel;
   LStatLbl: TSCLabel;
@@ -92,7 +92,7 @@ var
   LCancelBtn: TSCButton;
 begin
   AError := '';
-  LDlg := TSCDownloadDialog.CreateNew(Application);
+  LDlg := TDownloadDialog.CreateNew(Application);
   try
     { 주의: CreateNew 가 이미 화면 배율에 맞춰 둔 폼이다(TSCCustomForm.CreateNew) — 여기서 주는
       크기·좌표는 VCL 이 더 올려 주지 않으므로 96DPI 논리값을 Sc 로 올린다. }
@@ -120,7 +120,7 @@ begin
     LBar.SetBounds(LDlg.Sc(PAD), LDlg.Sc(PAD + 26), LDlg.Sc(DLG_W - PAD * 2), LDlg.Sc(BAR_H));
     LDlg.FBarPanel := LBar;
     LBar.OnPaint := SCEvent(LBar,
-      procedure(ASender: TObject; AD2D: TSCD2DCanvas)
+      procedure(ASender: TObject; AD2D: TD2DCanvas)
       var
         LW: Integer;
         LFill: Integer;
@@ -158,13 +158,13 @@ begin
       procedure
       var
         LErr: string;
-        LRes: TSCDownloadResult;
+        LRes: TDownloadResult;
       begin
         { Download 가 예외(디스크풀·연결끊김 등)를 던지면 완료로 오인되지 않게 기본 실패값을 먼저 둔다. }
         LDlg.FResult := -1;
         try
           try
-            LRes := TSCDownloader.Download(AUrl, ADestPath, AExpectedSha256,
+            LRes := TDownloader.Download(AUrl, ADestPath, AExpectedSha256,
               procedure(ABytesReceived, ATotalBytes: Int64)
               begin
                 LDlg.FRecv := ABytesReceived;
@@ -206,7 +206,7 @@ begin
   end;
 end;
 
-procedure TSCDownloadDialog.UpdateStatLabel;
+procedure TDownloadDialog.UpdateStatLabel;
 var
   LElapsed: Double;
   LSpeed: Double;
@@ -243,7 +243,7 @@ begin
   TSCLabel(FStatLabel).Caption := LMsg;
 end;
 
-procedure TSCDownloadDialog.WMTimer(var AMsg: TWMTimer);
+procedure TDownloadDialog.WMTimer(var AMsg: TWMTimer);
 begin
   if AMsg.TimerID <> TIMER_ID then
   begin
@@ -261,14 +261,14 @@ begin
     ModalResult := mrOk;
 end;
 
-procedure TSCDownloadDialog.CancelClick(ASender: TObject);
+procedure TDownloadDialog.CancelClick(ASender: TObject);
 begin
   InterlockedExchange(FCancel, 1);
   if FStatLabel <> nil then
     TSCLabel(FStatLabel).Caption := SLangDef('common.cancelling', '취소 중...');
 end;
 
-function TSCDownloadDialog.CloseQuery: Boolean;
+function TDownloadDialog.CloseQuery: Boolean;
 begin
   { 타이틀바 X / Alt+F4 로 다운로드 진행 중 닫으면 워커가 아직 LDlg 필드를 쓰는 중에 다이얼로그가
     Free 되어 UAF. 완료(FDone) 전에는 즉시 닫지 않고 취소만 신호한다. 워커 완료 시 WMTimer 가
@@ -288,7 +288,7 @@ begin
   Result := True;
 end;
 
-procedure TSCDownloadDialog.CMDialogKey(var AMsg: TCMDialogKey);
+procedure TDownloadDialog.CMDialogKey(var AMsg: TCMDialogKey);
 begin
   { ESC 가 모달을 즉시 닫지 않게 — 워커 취소만 신호하고 완료(WMTimer) 시 닫힌다 }
   if AMsg.CharCode = VK_ESCAPE then
@@ -301,7 +301,7 @@ begin
   inherited;
 end;
 
-procedure TSCDownloadDialog.CreateWnd;
+procedure TDownloadDialog.CreateWnd;
 begin
   inherited;
 
@@ -309,7 +309,7 @@ begin
   SetTimer(Handle, TIMER_ID, 100, nil);
 end;
 
-procedure TSCDownloadDialog.DestroyWnd;
+procedure TDownloadDialog.DestroyWnd;
 begin
   KillTimer(Handle, TIMER_ID);
 

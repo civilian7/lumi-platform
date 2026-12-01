@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   TSCScrollText — 전광판/마퀴 텍스트 컨트롤. 4방향 스크롤 + 속도·색 커스터마이즈.
+///   TScrollText — 전광판/마퀴 텍스트 컨트롤. 4방향 스크롤 + 속도·색 커스터마이즈.
 /// </summary>
 unit SCScrollText;
 
@@ -25,7 +25,7 @@ const
 
 type
   /// <summary>텍스트가 흐르는 방향.</summary>
-  TSCScrollTextDirection = (
+  TScrollTextDirection = (
     /// <summary>왼쪽에서 오른쪽으로.</summary>
     sdLeftToRight,
     /// <summary>오른쪽에서 왼쪽으로. 전광판의 기본 방향입니다.</summary>
@@ -71,12 +71,12 @@ type
   ///   즉시 계산하면 nil 역참조로 죽는다 — 그래서 "표시만" 하고 계산은 미룬다.</para>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCScrollText = class(TSCCustomControl, ISCAccessible)
+  TScrollText = class(TSCCustomControl, ISCAccessible)
   private
     FActive: Boolean;
     FAnimHandle: TSCAnimHandle;
     FBgColor: TColor;
-    FDirection: TSCScrollTextDirection;
+    FDirection: TScrollTextDirection;
     FGap: Integer;
     FLines: TStringList;
     FOffset: Single;
@@ -129,14 +129,14 @@ type
     procedure RestartAnimation;
     procedure SetActive(AValue: Boolean);
     procedure SetBgColor(AValue: TColor);
-    procedure SetDirection(AValue: TSCScrollTextDirection);
+    procedure SetDirection(AValue: TScrollTextDirection);
     procedure SetGap(AValue: Integer);
     procedure SetLines(const AValue: TStrings);
     procedure SetSpeed(AValue: Integer);
     procedure SetTextColor(AValue: TColor);
   protected
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -180,7 +180,7 @@ type
 
     /// <summary>텍스트가 흐르는 방향. 기본은 전광판의 통상 방향인 우→좌입니다.</summary>
     /// <remarks>바뀌면 이동 축과 주기 해석이 달라지므로 애니메이션을 처음부터 다시 겁니다.</remarks>
-    property Direction: TSCScrollTextDirection read FDirection write SetDirection default sdRightToLeft;
+    property Direction: TScrollTextDirection read FDirection write SetDirection default sdRightToLeft;
 
     /// <summary>반복 사이 간격(96DPI 기준 논리 픽셀). 0 이면 텍스트가 붙어서 흐릅니다.</summary>
     property Gap: Integer read FGap write SetGap default SC_SCROLLTEXT_DEFAULT_GAP;
@@ -206,7 +206,7 @@ type
     ///   글꼴 자체(이름·크기·굵기·기울임)는 상속받은 <c>Font</c> 를 그대로 쓴다. 다만 <b>색</b>은
     ///   <c>Font.Color</c> 를 보지 않는다 — 지정하면 <see cref="TextColor"/> 가 우선이고,
     ///   미지정(<c>clNone</c>)이면 <c>Font.Color</c> 가 아니라 테마 'text' 토큰으로 폴백한다
-    ///   (이 저장소의 다른 SC 컨트롤과 같은 관용구 — 예: TSCVirtualKeyboard.KeyTextColor).
+    ///   (이 저장소의 다른 SC 컨트롤과 같은 관용구 — 예: TVirtualKeyboard.KeyTextColor).
     /// </remarks>
     property TextColor: TColor read FTextColor write SetTextColor default clNone;
   end;
@@ -223,9 +223,9 @@ uses
   SCTheme;          { Theme }
 {$ENDREGION}
 
-{$REGION 'TSCScrollText'}
+{$REGION 'TScrollText'}
 
-constructor TSCScrollText.Create(AOwner: TComponent);
+constructor TScrollText.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -245,7 +245,7 @@ begin
   FTextColor := clNone;
 end;
 
-destructor TSCScrollText.Destroy;
+destructor TScrollText.Destroy;
 begin
   { 주의: 엔진에 유령 트랙을 남기지 않는다 — Self 가 해제된 뒤 콜백이 도는 사고를 막는다. }
   TSCAnimEngine.CancelFor(Self);
@@ -255,21 +255,21 @@ begin
   inherited;
 end;
 
-function TSCScrollText.BuildHorizontalText: string;
+function TScrollText.BuildHorizontalText: string;
 begin
   { 줄 사이는 공백 하나로 — 가로 마퀴는 한 줄로 흘러야 의미가 있다. }
   Result := StringReplace(FLines.Text, sLineBreak, ' ', [rfReplaceAll]);
   Result := Result.Trim;
 end;
 
-procedure TSCScrollText.CMFontChanged(var AMsg: TMessage);
+procedure TScrollText.CMFontChanged(var AMsg: TMessage);
 begin
   inherited;
 
   RequestRestart;
 end;
 
-procedure TSCScrollText.Resize;
+procedure TScrollText.Resize;
 begin
   inherited;
 
@@ -277,7 +277,7 @@ begin
   RequestRestart;
 end;
 
-function TSCScrollText.ComputeScaledPeriod: Single;
+function TScrollText.ComputeScaledPeriod: Single;
 begin
   Result := 0;
   if FLines.Count = 0 then
@@ -319,7 +319,7 @@ begin
   Result := Max(FLines.Count * LLineHeight + LScaledGap, ClientHeight);
 end;
 
-procedure TSCScrollText.DrawVerticalBlock(AOffsetY: Integer; ALineHeight: Single; ATextColor: TColor);
+procedure TScrollText.DrawVerticalBlock(AOffsetY: Integer; ALineHeight: Single; ATextColor: TColor);
 begin
   for var I := 0 to FLines.Count - 1 do
   begin
@@ -344,27 +344,27 @@ begin
   end;
 end;
 
-function TSCScrollText.EscapeAmp(const AText: string): string;
+function TScrollText.EscapeAmp(const AText: string): string;
 begin
   Result := StringReplace(AText, '&', '&&', [rfReplaceAll]);
 end;
 
-function TSCScrollText.GetLines: TStrings;
+function TScrollText.GetLines: TStrings;
 begin
   Result := FLines;
 end;
 
-function TSCScrollText.IsHorizontal: Boolean;
+function TScrollText.IsHorizontal: Boolean;
 begin
   Result := FDirection in [sdLeftToRight, sdRightToLeft];
 end;
 
-procedure TSCScrollText.LinesChanged(ASender: TObject);
+procedure TScrollText.LinesChanged(ASender: TObject);
 begin
   RequestRestart;
 end;
 
-procedure TSCScrollText.PaintHorizontal(ATextColor: TColor);
+procedure TScrollText.PaintHorizontal(ATextColor: TColor);
 begin
   var LText := BuildHorizontalText;
   if LText = '' then
@@ -389,7 +389,7 @@ begin
   D2D.DrawText(LEscaped, LPos2, LY, ATextColor);
 end;
 
-procedure TSCScrollText.PaintVertical(ATextColor: TColor);
+procedure TScrollText.PaintVertical(ATextColor: TColor);
 begin
   var LLineHeight := D2D.GetFontMetrics.LineHeight;
   if LLineHeight <= 0 then
@@ -410,7 +410,7 @@ begin
   DrawVerticalBlock(LPos2, LLineHeight, ATextColor);
 end;
 
-procedure TSCScrollText.RequestRestart;
+procedure TScrollText.RequestRestart;
 begin
   TSCAnimEngine.Cancel(FAnimHandle);
   FAnimHandle := 0;
@@ -423,7 +423,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCScrollText.RestartAnimation;
+procedure TScrollText.RestartAnimation;
 begin
   if not FPeriodDirty then
   begin
@@ -464,7 +464,7 @@ begin
   FRunning := FAnimHandle <> 0;
 end;
 
-procedure TSCScrollText.SetActive(AValue: Boolean);
+procedure TScrollText.SetActive(AValue: Boolean);
 begin
   if FActive <> AValue then
   begin
@@ -473,7 +473,7 @@ begin
   end;
 end;
 
-procedure TSCScrollText.SetBgColor(AValue: TColor);
+procedure TScrollText.SetBgColor(AValue: TColor);
 begin
   if FBgColor <> AValue then
   begin
@@ -482,7 +482,7 @@ begin
   end;
 end;
 
-procedure TSCScrollText.SetDirection(AValue: TSCScrollTextDirection);
+procedure TScrollText.SetDirection(AValue: TScrollTextDirection);
 begin
   if FDirection <> AValue then
   begin
@@ -491,7 +491,7 @@ begin
   end;
 end;
 
-procedure TSCScrollText.SetGap(AValue: Integer);
+procedure TScrollText.SetGap(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -505,13 +505,13 @@ begin
   end;
 end;
 
-procedure TSCScrollText.SetLines(const AValue: TStrings);
+procedure TScrollText.SetLines(const AValue: TStrings);
 begin
   { Assign 이 내부적으로 OnChange(LinesChanged)를 발화 → RequestRestart 까지 이어진다. }
   FLines.Assign(AValue);
 end;
 
-procedure TSCScrollText.SetSpeed(AValue: Integer);
+procedure TScrollText.SetSpeed(AValue: Integer);
 begin
   if FSpeed <> AValue then
   begin
@@ -520,7 +520,7 @@ begin
   end;
 end;
 
-procedure TSCScrollText.SetTextColor(AValue: TColor);
+procedure TScrollText.SetTextColor(AValue: TColor);
 begin
   if FTextColor <> AValue then
   begin
@@ -529,7 +529,7 @@ begin
   end;
 end;
 
-procedure TSCScrollText.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TScrollText.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
 
@@ -538,7 +538,7 @@ begin
   RequestRestart;
 end;
 
-procedure TSCScrollText.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TScrollText.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 주의: 주기 재계산은 D2D 가 확실히 유효한(BeginD2DPaint 성공) 이 시점에만 한다 — FPeriodDirty
     가 서 있지 않으면 RestartAnimation 은 즉시 반환하는 무동작이다. }
@@ -573,12 +573,12 @@ begin
   end;
 end;
 
-function TSCScrollText.UIARole: TSCUIARole;
+function TScrollText.UIARole: TSCUIARole;
 begin
   Result := urText;
 end;
 
-function TSCScrollText.UIAName: string;
+function TScrollText.UIAName: string;
 begin
   Result := TrimRight(FLines.Text);
 
@@ -593,99 +593,99 @@ begin
   end;
 end;
 
-function TSCScrollText.UIAValue: string;
+function TScrollText.UIAValue: string;
 begin
   Result := UIAName;
 end;
 
-function TSCScrollText.UIAPatterns: TSCUIAPatterns;
+function TScrollText.UIAPatterns: TSCUIAPatterns;
 begin
   // 패턴 없음 — 흐르는 텍스트는 조작 대상이 아니다. Name/Value 로 전체 내용을 읽는다.
   Result := [];
 end;
 
-function TSCScrollText.UIAEnabled: Boolean;
+function TScrollText.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCScrollText.UIAInvoke;
+procedure TScrollText.UIAInvoke;
 begin
   // Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCScrollText.UIAToggleState: TSCUIAToggle;
+function TScrollText.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCScrollText.UIAToggle;
+procedure TScrollText.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCScrollText.UIAReadOnly: Boolean;
+function TScrollText.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCScrollText.UIASetValue(const AValue: string);
+procedure TScrollText.UIASetValue(const AValue: string);
 begin
   // Value 패턴 쓰기 미지원 — 무동작.
 end;
 
-function TSCScrollText.UIAElements: TSCUIAElements;
+function TScrollText.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCScrollText.UIAElementInvoke(const AId: Integer);
+procedure TScrollText.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음 — 무동작.
 end;
 
-procedure TSCScrollText.UIAElementSelect(const AId: Integer);
+procedure TScrollText.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음 — 무동작.
 end;
 
-procedure TSCScrollText.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TScrollText.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 내부 요소 없음 — 무동작.
 end;
 
-function TSCScrollText.UIASelected: Boolean;
+function TScrollText.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCScrollText.UIASelectSelf;
+procedure TScrollText.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님 — 무동작.
 end;
 
-procedure TSCScrollText.UIAElementToggle(const AId: Integer);
+procedure TScrollText.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음 — 무동작.
 end;
 
-function TSCScrollText.UIARange: TSCUIARange;
+function TScrollText.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
   Result.ReadOnly := True;
 end;
 
-procedure TSCScrollText.UIARangeSetValue(const AValue: Double);
+procedure TScrollText.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCScrollText.UIAExpanded: Boolean;
+function TScrollText.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCScrollText.UIAExpandSelf(const AExpand: Boolean);
+procedure TScrollText.UIAExpandSelf(const AExpand: Boolean);
 begin
   // ExpandCollapse 패턴 미지원 — 무동작.
 end;

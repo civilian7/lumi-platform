@@ -1,5 +1,5 @@
 ﻿/// <summary>
-///   체크박스/라디오버튼/그룹박스/라디오그룹 — TSCRadioButtonGroup 이 TSCGroupBox 를 상속하며
+///   체크박스/라디오버튼/그룹박스/라디오그룹 — TRadioButtonGroup 이 TSCGroupBox 를 상속하며
 ///   TSCRadioButton 을 직접 관리하므로 네 클래스가 한 유닛을 공유한다.
 /// </summary>
 unit SCCheckControls;
@@ -32,21 +32,21 @@ type
   ///   테마 적용 체크박스. TSCCustomControl 기반 D2D 렌더링.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCCheckBox = class(TSCButtonControl, ISCAccessible, ISCErrorState, ISCValidatable)
+  TSCCheckBox = class(TButtonControl, ISCAccessible, ISCErrorState, ISCValidatable)
   private
     FAllowGrayed: Boolean;
     { 주의: <c>Caption</c> 의 <b>캐시</b>다 — 여기에 직접 쓰지 마라. 값의 주인은
       <c>TControl.Caption</c> 이고 갱신은 <see cref="CMTextChanged"/> 한 곳뿐이다.
       그리기 경로가 프레임마다 <c>WM_GETTEXT</c> 왕복을 하지 않게 두는 것이 전부다. }
     FCaption: string;
-    FFocusBorder: TSCBorder;
+    FFocusBorder: TBorder;
     FLangKey: string;
     FState: TCheckBoxState;
     { 검증 — Required 면 「동의」처럼 켜져 있어야 통과다. }
     FErrorText: string;
-    FSavedHint: TSCSavedHint;
+    FSavedHint: TSavedHint;
     FRequired: Boolean;
-    FOnValidate: TSCValidateInputEvent;
+    FOnValidate: TValidateInputEvent;
   private
     { ISCErrorState · ISCValidatable 구현 — 인터페이스로만 불리므로 private 이면 된다. }
     procedure SetErrorText(const AValue: string);
@@ -62,7 +62,7 @@ type
     function  GetShowFocusRect: Boolean;
     procedure SetChecked(AValue: Boolean);
     procedure SetState(AValue: TCheckBoxState);
-    procedure SetFocusBorder(const AValue: TSCBorder);
+    procedure SetFocusBorder(const AValue: TBorder);
     procedure SetLangKey(const AValue: string);
     procedure SetShowFocusRect(AValue: Boolean);
   protected
@@ -81,7 +81,7 @@ type
     procedure ActionChange(Sender: TObject; CheckDefaults: Boolean); override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure ThemeChanged; override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -146,7 +146,7 @@ type
     /// <summary>True 면 켜져 있어야 합니다 — 약관 동의처럼 확인이 필요한 항목. 저장 시점 검증에 걸립니다.</summary>
     property Required: Boolean read FRequired write FRequired default False;
     /// <summary>앱 규칙(<c>ISCValidatable</c>). <c>Required</c> 를 통과한 뒤 불리며 <c>AError</c> 를 채우면 실패입니다.</summary>
-    property OnValidate: TSCValidateInputEvent read FOnValidate write FOnValidate;
+    property OnValidate: TValidateInputEvent read FOnValidate write FOnValidate;
     property Enabled;
     /// <summary>
     ///   세 갈래 상태 — 해제 / 체크 / 부분 선택.
@@ -157,17 +157,17 @@ type
     /// </remarks>
     property State: TCheckBoxState read FState write SetState default cbUnchecked;
     /// <summary>
-    ///   포커스 표시 테두리(캡션 영역 외곽). <see cref="TSCBorder"/> 를 그대로 쓰므로
+    ///   포커스 표시 테두리(캡션 영역 외곽). <see cref="TBorder"/> 를 그대로 쓰므로
     ///   <b>보이기 여부·색·선 모양(11종)·굵기·모서리</b>를 모두 지정할 수 있다.
     ///   Color=clNone 이면 Theme('accent') 로 폴백한다.
-    ///   주의: 새 렌더러를 만들지 않고 기존 TSCBorder + SCRenderBorderStyle 을 재사용한다 —
+    ///   주의: 새 렌더러를 만들지 않고 기존 TBorder + SCRenderBorderStyle 을 재사용한다 —
     ///   TSCCheckBox 와 TSCRadioButton 이 같은 규격을 갖게 하기 위해서다.
     /// </summary>
     /// <remarks>
     ///   기본값은 <c>Visible = True</c> — Tab 으로 왔을 때 화면이 바뀌어야 한다.
     ///   끄려면 <c>FocusBorder.Visible := False</c>.
     /// </remarks>
-    property FocusBorder: TSCBorder read FFocusBorder write SetFocusBorder;
+    property FocusBorder: TBorder read FFocusBorder write SetFocusBorder;
     /// <summary>
     ///   다국어 리소스 키. 지정하면 캡션을 <c>SLang(LangKey)</c> 로 채우고 언어가 바뀔 때
     ///   자동으로 다시 읽습니다.
@@ -191,12 +191,12 @@ type
   ///   D2D 라디오버튼. 그룹 내 단일 선택.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCRadioButton = class(TSCButtonControl, ISCAccessible)
+  TSCRadioButton = class(TButtonControl, ISCAccessible)
   private
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <see cref="CMTextChanged"/> 뿐. }
     FCaption: string;
     FChecked: Boolean;
-    FFocusBorder: TSCBorder;
+    FFocusBorder: TBorder;
     FGroupIndex: Integer;
     FLangKey: string;
     FOnClick: TNotifyEvent;
@@ -205,7 +205,7 @@ type
     procedure FocusBorderChanged(ASender: TObject);
     function  GetShowFocusRect: Boolean;
     procedure SetChecked(AValue: Boolean);
-    procedure SetFocusBorder(const AValue: TSCBorder);
+    procedure SetFocusBorder(const AValue: TBorder);
     procedure SetLangKey(const AValue: string);
     procedure SetShowFocusRect(AValue: Boolean);
   protected
@@ -216,7 +216,7 @@ type
     procedure ActionChange(Sender: TObject; CheckDefaults: Boolean); override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure ThemeChanged; override;
   public
     constructor Create(AOwner: TComponent); override;
@@ -274,17 +274,17 @@ type
     property Checked: Boolean read FChecked write SetChecked default False;
     property Enabled;
     /// <summary>
-    ///   포커스 표시 테두리(캡션 영역 외곽). <see cref="TSCBorder"/> 를 그대로 쓰므로
+    ///   포커스 표시 테두리(캡션 영역 외곽). <see cref="TBorder"/> 를 그대로 쓰므로
     ///   <b>보이기 여부·색·선 모양(11종)·굵기·모서리</b>를 모두 지정할 수 있다.
     ///   Color=clNone 이면 Theme('accent') 로 폴백한다.
-    ///   주의: 새 렌더러를 만들지 않고 기존 TSCBorder + SCRenderBorderStyle 을 재사용한다 —
+    ///   주의: 새 렌더러를 만들지 않고 기존 TBorder + SCRenderBorderStyle 을 재사용한다 —
     ///   TSCCheckBox 와 TSCRadioButton 이 같은 규격을 갖게 하기 위해서다.
     /// </summary>
     /// <remarks>
     ///   기본값은 <c>Visible = True</c> — Tab 으로 왔을 때 화면이 바뀌어야 한다.
     ///   끄려면 <c>FocusBorder.Visible := False</c>.
     /// </remarks>
-    property FocusBorder: TSCBorder read FFocusBorder write SetFocusBorder;
+    property FocusBorder: TBorder read FFocusBorder write SetFocusBorder;
     /// <summary>
     ///   다국어 리소스 키. 지정하면 캡션을 <c>SLang(LangKey)</c> 로 채우고 언어가 바뀔 때
     ///   자동으로 다시 읽습니다.
@@ -312,7 +312,7 @@ type
   [ComponentPlatforms(pfidWindows)]
   TSCGroupBox = class(TSCCustomControl, ISCAccessible)
   private
-    FBorder: TSCBorder;
+    FBorder: TBorder;
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <see cref="CMTextChanged"/> 뿐. }
     FCaption: string;
     FCaptionAlignment: TAlignment;
@@ -322,13 +322,13 @@ type
     FHeaderFont: TFont;
     FHeaderHeight: Integer;
     FLangKey: string;
-    FTitleStyle: TSCGroupTitleStyle;
+    FTitleStyle: TGroupTitleStyle;
 
     procedure BorderChanged(ASender: TObject);
     procedure CMFontChanged(var AMsg: TMessage); message CM_FONTCHANGED;
     procedure CMTextChanged(var AMsg: TMessage); message CM_TEXTCHANGED;
     procedure RecalcCaptionHeight;
-    procedure SetBorder(const AValue: TSCBorder);
+    procedure SetBorder(const AValue: TBorder);
     procedure HeaderFontChanged(ASender: TObject);
     procedure SetCaptionAlignment(AValue: TAlignment);
     procedure ContentPaddingChanged(ASender: TObject);
@@ -341,9 +341,9 @@ type
     function  PaddingOf(AIndex: Integer): Integer;
     procedure SetContentPadding(const AValue: TSCPadding);
     procedure SetLangKey(const AValue: string);
-    procedure SetTitleStyle(AValue: TSCGroupTitleStyle);
+    procedure SetTitleStyle(AValue: TGroupTitleStyle);
     /// <summary>현재 상태를 공통 렌더러 파라미터로 옮긴다(색은 호출측이 덮어쓴다).</summary>
-    function  TitleParams: TSCGroupTitleParams;
+    function  TitleParams: TGroupTitleParams;
   protected
     procedure AdjustClientRect(var Rect: TRect); override;
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
@@ -353,9 +353,9 @@ type
     ///   놔둔 채 <b>테마색을 칠한다</b> — 그래서 override 하지 않으면 그룹박스 안의
     ///   에디터·콤보가 모서리 삼각형을 <b>엉뚱한 색</b>으로 메워 <b>라운드가 각져 보인다</b>.
     ///   반지름은 그대로라 <c>FrameRadius</c> 를 재도 값이 같아 <b>실측으로는 잡히지 않는다</b>
-    ///   — 목측으로만 드러난다(<c>TSCScrollBox</c> 도 같은 이유로 재정의한다).</remarks>
+    ///   — 목측으로만 드러난다(<c>TScrollBox</c> 도 같은 이유로 재정의한다).</remarks>
     function  PaintedBgColor: TColor; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
     procedure ThemeChanged; override;
   public
@@ -433,38 +433,38 @@ type
     ///   테두리가 없다 — 입력칸처럼 제 테두리를 가진 자식을 묶을 때(선이 두 겹이 되지 않고, 여러
     ///   그룹을 세로로 쌓아도 자식의 열이 맞는다). 그때는 <c>ContentPadding</c> 을 0 으로 두는 것이
     ///   보통이다.
-    ///   렌더는 <see cref="TSCGroupTitleRenderer"/> 가 담당하므로 TSCRadioButtonGroup 과 모양이 같다.
+    ///   렌더는 <see cref="TGroupTitleRenderer"/> 가 담당하므로 TRadioButtonGroup 과 모양이 같다.
     /// </summary>
-    property TitleStyle: TSCGroupTitleStyle read FTitleStyle write SetTitleStyle default gtsEmbedded;
+    property TitleStyle: TGroupTitleStyle read FTitleStyle write SetTitleStyle default gtsEmbedded;
     /// <summary>
     ///   테두리 서술자 — 표시 여부·모양(사각/둥근)·모서리 반지름·굵기·색·선 종류(실선/파선/점선/
-    ///   이중선/홈/그림자 …). 다른 SC 컨트롤의 <c>Border</c> 와 같은 <see cref="TSCBorder"/> 다.
+    ///   이중선/홈/그림자 …). 다른 SC 컨트롤의 <c>Border</c> 와 같은 <see cref="TBorder"/> 다.
     ///   <c>TitleStyle = gtsNone</c> + <c>Border.Style = sbsDashed</c> + <c>Border.Shape = bscRounded</c>
     ///   이면 제목 없는 둥근 점선 상자가 된다. <c>gtsEmbedded</c> 에서는 캡션이 윗선을 끊는 자리가
     ///   유지되고, <c>gtsDivider</c> 에서는 테두리를 그리지 않는다(<c>Visible</c> 과 무관).
     ///   색이 <c>clNone</c>(기본)이면 스타일시트·테마 <c>border</c> 를 따른다.
     /// </summary>
-    property Border: TSCBorder read FBorder write SetBorder;
+    property Border: TBorder read FBorder write SetBorder;
   end;
 
   /// <summary>
   ///   라디오 그룹. <see cref="TSCGroupBox"/> 안에 실제 <see cref="TSCRadioButton"/> 자식
-  ///   컨트롤을 만들어 배치·관리합니다. 항목은 아이콘을 가질 수 있는 컬렉션(<c>TSCItems</c>)이고,
+  ///   컨트롤을 만들어 배치·관리합니다. 항목은 아이콘을 가질 수 있는 컬렉션(<c>TItems</c>)이고,
   ///   선택 변경은 <c>OnChange</c> 로 알립니다.
   /// </summary>
   /// <remarks>
-  ///   주의: <c>SCRadioGroup.pas</c> 의 <c>TSCRadioGroup</c> 과 혼동하지 말 것 — 그쪽은 자식 컨트롤
+  ///   주의: <c>SCRadioGroup.pas</c> 의 <c>TRadioGroup</c> 과 혼동하지 말 것 — 그쪽은 자식 컨트롤
   ///   없이 D2D 로 항목을 직접 그리고 항목이 <c>TStrings</c>, 이벤트가 <c>OnClick</c> 이며
   ///   컴포넌트 팔레트에 등록된 쪽이다.
   ///   자식을 실제 컨트롤로 두어야 하거나 항목 아이콘이 필요하면 이 클래스를 쓴다.
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCRadioButtonGroup = class(TSCGroupBox, ISCAccessible)
+  TRadioButtonGroup = class(TSCGroupBox, ISCAccessible)
   private
     FButtons: TObjectList<TSCRadioButton>;
     FColumns: Integer;
     FItemIndex: Integer;
-    FItems: TSCItems;
+    FItems: TItems;
 
     FOnChange: TNotifyEvent;
 
@@ -472,7 +472,7 @@ type
     procedure ButtonClick(Sender: TObject);
     procedure ItemsChanged(Sender: TObject; AItem: TCollectionItem);
     procedure SetColumns(AValue: Integer);
-    procedure SetItems(AValue: TSCItems);
+    procedure SetItems(AValue: TItems);
     function  IsItemsStored: Boolean;
     procedure SetItemIndex(AValue: Integer);
     procedure UpdateButtons;
@@ -509,13 +509,13 @@ type
   published
     { 주의: Items 를 ItemIndex 보다 <b>먼저</b> 선언한다. ItemIndex 는 항목 수로 클램프되므로
       항목이 채워지기 전에 흐르면 잘린다(알파벳 순이면 반대가 되어 틀린다).
-      Items 는 TSCItems(TOwnedCollection)라 세터가 있어야 스트리밍된다. }
+      Items 는 TItems(TOwnedCollection)라 세터가 있어야 스트리밍된다. }
     /// <summary>선택 항목. 폼 디자이너의 컬렉션 편집기에서 편집합니다.</summary>
     /// <remarks>
     ///   주의: <c>.dfm</c> 은 선언 순서대로 읽으므로 이 프로퍼티는 <see cref="ItemIndex"/> <b>앞에</b>
     ///   선언돼야 합니다 — 항목이 채워지기 전에 인덱스가 흐르면 잘립니다.
     /// </remarks>
-    property Items: TSCItems read FItems write SetItems stored IsItemsStored;
+    property Items: TItems read FItems write SetItems stored IsItemsStored;
     /// <summary>컬럼 수(기본 1). 2 이상이면 항목을 가로로 나눠 배열합니다.</summary>
     property Columns: Integer read FColumns write SetColumns default 1;
     /// <summary>
@@ -571,7 +571,7 @@ begin
   Transparent := True;
 
   { 포커스 테두리 — <see cref="FocusBorder"/> 로 모양·표시 여부를 바꿀 수 있다. }
-  FFocusBorder := TSCBorder.Create(Self);
+  FFocusBorder := TBorder.Create(Self);
   { 주의: <b>키보드 포커스 표시는 기본으로 켠다</b>. 꺼 두면 Tab 으로 와도
     <b>화면이 한 점도 안 바뀌어</b> 「탭스톱이 안 된다」로 오해된다 — 포커스는 정상적으로
     오는데 보이지만 않는 것이다. 눈에 안 보이는 포커스는 키보드로 쓰는 사람에게 없는 것과 같다.
@@ -588,7 +588,7 @@ begin
   inherited;
 
   { inherited 소멸 중 FFocusBorder 접근 가능성에 대비해 inherited 이후에 해제한다
-    (TSCBorderedControl 과 같은 순서). }
+    (TBorderedControl 과 같은 순서). }
   FreeAndNil(FFocusBorder);
 end;
 
@@ -597,7 +597,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCheckBox.SetFocusBorder(const AValue: TSCBorder);
+procedure TSCCheckBox.SetFocusBorder(const AValue: TBorder);
 begin
   FFocusBorder.Assign(AValue);
 end;
@@ -710,7 +710,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCheckBox.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSCCheckBox.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LBoxX, LBoxY: Integer;
   LBoxRect, LTextRect: TRect;
@@ -784,7 +784,7 @@ begin
       LGlyphState := cgsIndeterminate;
   end;
 
-  TSCGlyphs.DrawCheckBox(D2D, LBoxRect, LGlyphState, Hot, Enabled, FCurrentPPI);
+  TGlyphs.DrawCheckBox(D2D, LBoxRect, LGlyphState, Hot, Enabled, FCurrentPPI);
 
   { 캡션 텍스트 — 폰트/색 스타일 적용(미지정 시 기존 유지) }
   if FCaption <> '' then
@@ -803,7 +803,7 @@ begin
   { 포커스 — 캡션이 있을 때만 텍스트 영역 외곽 표시. 캡션 없으면 박스만 강조. }
   if Focused and FFocusBorder.Visible then
   begin
-  { 포커스 테두리 — FocusBorder(TSCBorder)의 색·모양·굵기를 그대로 반영한다.
+  { 포커스 테두리 — FocusBorder(TBorder)의 색·모양·굵기를 그대로 반영한다.
     Color=clNone 이면 accent 폴백. 알파 0.85 는 기존 렌더값을 유지한 것. }
   var LFbCol := FFocusBorder.Color;
   if LFbCol = clNone then
@@ -893,7 +893,7 @@ begin
 
   if AButton = mbLeft then
   begin
-    { 포커스 이동은 베이스(TSCButtonControl→SCBase.MouseDown)가 처리 }
+    { 포커스 이동은 베이스(TButtonControl→SCBase.MouseDown)가 처리 }
     ToggleState;
     SCDispatchClick(Self, FOnClick);
   end;
@@ -1053,7 +1053,7 @@ begin
   Transparent := True;
 
   { 포커스 테두리 — <see cref="FocusBorder"/> 로 모양·표시 여부를 바꿀 수 있다. }
-  FFocusBorder := TSCBorder.Create(Self);
+  FFocusBorder := TBorder.Create(Self);
   { 주의: <b>키보드 포커스 표시는 기본으로 켠다</b>. 꺼 두면 Tab 으로 와도
     <b>화면이 한 점도 안 바뀌어</b> 「탭스톱이 안 된다」로 오해된다 — 포커스는 정상적으로
     오는데 보이지만 않는 것이다. 눈에 안 보이는 포커스는 키보드로 쓰는 사람에게 없는 것과 같다.
@@ -1086,7 +1086,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCRadioButton.SetFocusBorder(const AValue: TSCBorder);
+procedure TSCRadioButton.SetFocusBorder(const AValue: TBorder);
 begin
   FFocusBorder.Assign(AValue);
 end;
@@ -1162,7 +1162,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCRadioButton.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSCRadioButton.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LCX, LCY, LR: Integer;
   LTextRect: TRect;
@@ -1234,7 +1234,7 @@ begin
   LCY := Height div 2;
 
   { 주의: 글리프는 SCGlyphs 가 단일 출처다 — 체크박스와 같은 규칙(채움 + 흰 표식)을 따른다. }
-  TSCGlyphs.DrawRadio(D2D, Rect(LCX - LR, LCY - LR, LCX + LR, LCY + LR),
+  TGlyphs.DrawRadio(D2D, Rect(LCX - LR, LCY - LR, LCX + LR, LCY + LR),
     FChecked, Hot, Enabled, FCurrentPPI);
 
   { 캡션 텍스트 — 폰트/색 스타일 적용(미지정 시 기존 유지) }
@@ -1252,7 +1252,7 @@ begin
   end;
 
   { 포커스 }
-  { 포커스 테두리 — FocusBorder(TSCBorder)의 색·모양·굵기를 그대로 반영한다.
+  { 포커스 테두리 — FocusBorder(TBorder)의 색·모양·굵기를 그대로 반영한다.
     Color=clNone 이면 accent 폴백. 알파 0.85 는 기존 렌더값 유지. }
   if FFocusBorder.Visible and Focused then
   begin
@@ -1287,7 +1287,7 @@ begin
   inherited;
   if AButton = mbLeft then
   begin
-    { 포커스 이동은 베이스(TSCButtonControl→SCBase.MouseDown)가 처리 }
+    { 포커스 이동은 베이스(TButtonControl→SCBase.MouseDown)가 처리 }
     if not FChecked then
     begin
       Checked := True;
@@ -1448,7 +1448,7 @@ begin
   FTitleStyle := gtsEmbedded;
   { 테두리 서술자 — 기본은 기존 외형 그대로(1px 실선 사각, 테마색). 소유자별 기본값을 함께 세워
     디자이너가 손대지 않은 값이 .dfm 에 실리지 않게 한다. }
-  FBorder := TSCBorder.Create(Self);
+  FBorder := TBorder.Create(Self);
   FBorder.InitDefaults(True, bscRectangle, clNone, 0);
   FBorder.OnChange := BorderChanged;
   { RecalcCaptionHeight 가 단일 공식 원본 — Font.Height + 패딩을 DPI 반영해 계산 }
@@ -1470,7 +1470,7 @@ begin
 
   inherited;
 
-  { inherited 소멸 중 자식 파괴가 Paint 를 부를 수 있어 FBorder 는 그 뒤에 해제한다(TSCBorderedControl 과 같다). }
+  { inherited 소멸 중 자식 파괴가 Paint 를 부를 수 있어 FBorder 는 그 뒤에 해제한다(TBorderedControl 과 같다). }
   FreeAndNil(FBorder);
 end;
 
@@ -1487,7 +1487,7 @@ begin
   { 주의: <b>비울 높이는 <u>테두리 아래에 실제로 놓인 띠</u>만큼이다.</b> 방식과
     무관하게 <c>FCaptionHeight</c> 를 통째로 비우면 안 된다 — 전통 그룹 상자(<c>gtsEmbedded</c>)는
     캡션이 <b>테두리를 끊는</b> 모양이라 렌더러가 테두리를 <c>Top + 띠높이 div 2</c> 에서
-    시작한다(<c>TSCGroupTitleRenderer.PaintFrame</c>). 즉 띠의 절반은 테두리 <b>위</b>에
+    시작한다(<c>TGroupTitleRenderer.PaintFrame</c>). 즉 띠의 절반은 테두리 <b>위</b>에
     있는데 그만큼을 또 비우면 첫 항목이 띠 절반(≈10~12px)만큼 더 내려가 위쪽이 허전해 보인다.
     주의: <b>캡션이 없으면 띠도 없다.</b> 렌더러의 <c>BandHeight</c> 는 <c>Text = ''</c> 이거나
     <c>gtsNone</c> 이면 0 을 준다 — 글자와 무관하게 폰트 높이로 비우면 캡션 없는 그룹 상자도
@@ -1531,7 +1531,7 @@ begin
   end;
 end;
 
-procedure TSCGroupBox.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSCGroupBox.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 상태 산정 — 비활성 > 일반 }
   var LState := ssNormal;
@@ -1554,7 +1554,7 @@ begin
     LCaptionBg := LBgCol;
   end;
 
-  { 테두리 + 제목 — 공통 렌더러(TSCGroupTitleRenderer)에 위임한다. TSCRadioButtonGroup 과 같은
+  { 테두리 + 제목 — 공통 렌더러(TGroupTitleRenderer)에 위임한다. TRadioButtonGroup 과 같은
     코드를 쓰므로 두 컨트롤의 제목 모양이 어긋나지 않는다(A3 공통 규격). }
   var LParams := TitleParams;
   LParams.BgColor := LCaptionBg;
@@ -1578,7 +1578,7 @@ begin
     LParams.BorderColor := LBorderCol;   // gtsDivider 의 선·gtsHeaderBar 의 띠 밑선이 쓴다
     { 사각 테두리는 렌더러가 자리(gtsEmbedded 면 띠 중앙부터)만 주고, 그리기는 Border 서술자대로
       StyleDrawBorder 가 한다 — 파선·점선·둥근 모서리·이중선이 다른 컨트롤과 같은 규칙으로 나온다. }
-    var LFrame := TSCGroupTitleRenderer.FrameRect(D2D, ClientRect, LParams);
+    var LFrame := TGroupTitleRenderer.FrameRect(D2D, ClientRect, LParams);
     if FBorder.Visible and not LFrame.IsEmpty then
     begin
       var LRadius := 0;
@@ -1605,14 +1605,14 @@ begin
     if LTextDraw then
     begin
       LParams.TextColor := LTextCol;
-      TSCGroupTitleRenderer.PaintTitle(D2D, ClientRect, LParams);
+      TGroupTitleRenderer.PaintTitle(D2D, ClientRect, LParams);
     end;
   end;
 end;
 
-function TSCGroupBox.TitleParams: TSCGroupTitleParams;
+function TSCGroupBox.TitleParams: TGroupTitleParams;
 begin
-  Result := Default(TSCGroupTitleParams);
+  Result := Default(TGroupTitleParams);
   Result.Text := FCaption;
   Result.Style := FTitleStyle;
   Result.Alignment := FCaptionAlignment;
@@ -1705,12 +1705,12 @@ begin
   Invalidate;
 end;
 
-procedure TSCGroupBox.SetBorder(const AValue: TSCBorder);
+procedure TSCGroupBox.SetBorder(const AValue: TBorder);
 begin
   FBorder.Assign(AValue);
 end;
 
-procedure TSCGroupBox.SetTitleStyle(AValue: TSCGroupTitleStyle);
+procedure TSCGroupBox.SetTitleStyle(AValue: TGroupTitleStyle);
 begin
   if FTitleStyle <> AValue then
   begin
@@ -1928,22 +1928,22 @@ const
 
 {$ENDREGION}
 
-{$REGION 'TSCRadioButtonGroup'}
+{$REGION 'TRadioButtonGroup'}
 
-constructor TSCRadioButtonGroup.Create(AOwner: TComponent);
+constructor TRadioButtonGroup.Create(AOwner: TComponent);
 begin
   inherited;
 
   FButtons := TObjectList<TSCRadioButton>.Create(False);
   FColumns := 1;
   FItemIndex := -1;
-  FItems := TSCItems.Create(Self, TSCItem);
+  FItems := TItems.Create(Self, TSCItem);
   FItems.OnChange := ItemsChanged;
   Width := 200;
   Height := 100;
 end;
 
-destructor TSCRadioButtonGroup.Destroy;
+destructor TRadioButtonGroup.Destroy;
 begin
   FButtons.Free;
   FItems.Free;
@@ -1951,7 +1951,7 @@ begin
   inherited;
 end;
 
-procedure TSCRadioButtonGroup.SetColumns(AValue: Integer);
+procedure TRadioButtonGroup.SetColumns(AValue: Integer);
 begin
   if AValue < 1 then
     AValue := 1;
@@ -1965,17 +1965,17 @@ end;
 
 { DFM 스트리밍용 Items 세터 — Assign 으로 컬렉션 내용을 복사한다.
   세터가 없으면 TWriter 가 tkClass 프로퍼티를 읽기 전용으로 보고 건너뛴다. }
-function TSCRadioButtonGroup.IsItemsStored: Boolean;
+function TRadioButtonGroup.IsItemsStored: Boolean;
 begin
   Result := FItems.Count > 0;
 end;
 
-procedure TSCRadioButtonGroup.SetItems(AValue: TSCItems);
+procedure TRadioButtonGroup.SetItems(AValue: TItems);
 begin
   FItems.Assign(AValue);
 end;
 
-procedure TSCRadioButtonGroup.SetItemIndex(AValue: Integer);
+procedure TRadioButtonGroup.SetItemIndex(AValue: Integer);
 begin
   if AValue < -1 then
     AValue := -1;
@@ -1991,12 +1991,12 @@ begin
   end;
 end;
 
-procedure TSCRadioButtonGroup.ItemsChanged(Sender: TObject; AItem: TCollectionItem);
+procedure TRadioButtonGroup.ItemsChanged(Sender: TObject; AItem: TCollectionItem);
 begin
   UpdateButtons;
 end;
 
-procedure TSCRadioButtonGroup.UpdateButtons;
+procedure TRadioButtonGroup.UpdateButtons;
 var
   LBtn: TSCRadioButton;
 begin
@@ -2022,7 +2022,7 @@ begin
   ArrangeButtons;
 end;
 
-procedure TSCRadioButtonGroup.ArrangeButtons;
+procedure TRadioButtonGroup.ArrangeButtons;
 var
   LClientRect: TRect;
   LColW, LRow, LCol, LX, LY: Integer;
@@ -2064,7 +2064,7 @@ begin
   end;
 end;
 
-procedure TSCRadioButtonGroup.ButtonClick(Sender: TObject);
+procedure TRadioButtonGroup.ButtonClick(Sender: TObject);
 var
   LNewIndex: Integer;
 begin
@@ -2077,123 +2077,123 @@ begin
   end;
 end;
 
-procedure TSCRadioButtonGroup.Resize;
+procedure TRadioButtonGroup.Resize;
 begin
   inherited;
   ArrangeButtons;
 end;
 
-function TSCRadioButtonGroup.UIARole: TSCUIARole;
+function TRadioButtonGroup.UIARole: TSCUIARole;
 begin
   Result := urGroup;
 end;
 
-function TSCRadioButtonGroup.UIAName: string;
+function TRadioButtonGroup.UIAName: string;
 begin
   Result := SCUIACaptionName(Caption);
 end;
 
-function TSCRadioButtonGroup.UIAValue: string;
+function TRadioButtonGroup.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCRadioButtonGroup.UIASelectionKey: NativeInt;
+function TRadioButtonGroup.UIASelectionKey: NativeInt;
 begin
   Result := FItemIndex;
 end;
 
-function TSCRadioButtonGroup.UIAPatterns: TSCUIAPatterns;
+function TRadioButtonGroup.UIAPatterns: TSCUIAPatterns;
 begin
   // 그룹 컨테이너 자체는 패턴 없음 — 자식 라디오가 SelectionItem 을 노출한다.
   Result := [];
 end;
 
-function TSCRadioButtonGroup.UIAEnabled: Boolean;
+function TRadioButtonGroup.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCRadioButtonGroup.UIAInvoke;
+procedure TRadioButtonGroup.UIAInvoke;
 begin
   // 컨테이너 — Invoke 대상 아님(no-op).
 end;
 
-function TSCRadioButtonGroup.UIAToggleState: TSCUIAToggle;
+function TRadioButtonGroup.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCRadioButtonGroup.UIAToggle;
+procedure TRadioButtonGroup.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCRadioButtonGroup.UIAReadOnly: Boolean;
+function TRadioButtonGroup.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCRadioButtonGroup.UIASetValue(const AValue: string);
+procedure TRadioButtonGroup.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCRadioButtonGroup.UIAElements: TSCUIAElements;
+function TRadioButtonGroup.UIAElements: TSCUIAElements;
 begin
   // 자식 라디오버튼(TSCRadioButton)이 각자 프로바이더로 노출되므로 내부 요소 스냅샷 불요.
   Result := nil;
 end;
 
-procedure TSCRadioButtonGroup.UIAElementInvoke(const AId: Integer);
+procedure TRadioButtonGroup.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCRadioButtonGroup.UIAElementSelect(const AId: Integer);
+procedure TRadioButtonGroup.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCRadioButtonGroup.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TRadioButtonGroup.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCRadioButtonGroup.UIASelected: Boolean;
+function TRadioButtonGroup.UIASelected: Boolean;
 begin
   // 그룹 컨테이너는 선택 항목형 컨트롤 아님.
   Result := False;
 end;
 
-procedure TSCRadioButtonGroup.UIASelectSelf;
+procedure TRadioButtonGroup.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCRadioButtonGroup.UIAElementToggle(const AId: Integer);
+procedure TRadioButtonGroup.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCRadioButtonGroup.UIARange: TSCUIARange;
+function TRadioButtonGroup.UIARange: TSCUIARange;
 begin
   // 라디오 그룹은 RangeValue 패턴 미지원 — 기본값(전부 0) 반환.
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCRadioButtonGroup.UIARangeSetValue(const AValue: Double);
+procedure TRadioButtonGroup.UIARangeSetValue(const AValue: Double);
 begin
   // 라디오 그룹은 RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCRadioButtonGroup.UIAExpanded: Boolean;
+function TRadioButtonGroup.UIAExpanded: Boolean;
 begin
   // ExpandCollapse 패턴 미지원(no-op).
   Result := False;
 end;
 
-procedure TSCRadioButtonGroup.UIAExpandSelf(const AExpand: Boolean);
+procedure TRadioButtonGroup.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

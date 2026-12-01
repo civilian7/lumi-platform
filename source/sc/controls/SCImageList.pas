@@ -1,6 +1,6 @@
 ﻿/// <summary>
 ///   SVG 기반 이미지 리스트. VCL TImageList(래스터)의 SVG 대응 — 항목이 자체 SVG/path 를
-///   보유하고(DFM 저장), ImageIndex 로 조회·렌더한다. 렌더는 TSCSvgIcon(ThorVG→D2D 비트맵,
+///   보유하고(DFM 저장), ImageIndex 로 조회·렌더한다. 렌더는 TSvgIcon(ThorVG→D2D 비트맵,
 ///   버퍼 캐시)을 재사용한다.
 /// </summary>
 /// <remarks>
@@ -70,9 +70,9 @@ type
   ///   이미지 리스트의 한 항목. SvgText(풀 SVG, 다색) 또는 PathData(단일 path, 재색상) 중
   ///   하나로 SVG 를 정의한다. SvgText 가 우선.
   /// </summary>
-  TSCImageItem = class(TCollectionItem)
+  TImageItem = class(TCollectionItem)
   private
-    FIcon: TSCSvgIcon;   // 지연 생성 캐시
+    FIcon: TSvgIcon;   // 지연 생성 캐시
     FName: string;
     FPathData: string;
     FStrokeWidth: Single;
@@ -80,7 +80,7 @@ type
     FViewBoxH: Single;
     FViewBoxW: Single;
 
-    function  GetIcon: TSCSvgIcon;
+    function  GetIcon: TSvgIcon;
     procedure InvalidateIcon;
     procedure SetPathData(const AValue: string);
     procedure SetStrokeWidth(const AValue: Single);
@@ -95,8 +95,8 @@ type
 
     procedure Assign(ASource: TPersistent); override;
 
-    /// <summary>이 항목의 렌더용 TSCSvgIcon(지연 생성). 소스가 비어 있으면 nil.</summary>
-    property Icon: TSCSvgIcon read GetIcon;
+    /// <summary>이 항목의 렌더용 TSvgIcon(지연 생성). 소스가 비어 있으면 nil.</summary>
+    property Icon: TSvgIcon read GetIcon;
   published
     /// <summary>디자인타임 식별용 이름(선택). 렌더에는 영향 없음.</summary>
     property Name: string read FName write FName;
@@ -112,19 +112,19 @@ type
     property StrokeWidth: Single read FStrokeWidth write SetStrokeWidth;
   end;
 
-  /// <summary>TSCImageItem 컬렉션.</summary>
-  TSCImageCollection = class(TSCOwnedCollection)
+  /// <summary>TImageItem 컬렉션.</summary>
+  TImageCollection = class(TSCOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCImageItem;
-    procedure SetItem(AIndex: Integer; const AValue: TSCImageItem);
+    function  GetItem(AIndex: Integer): TImageItem;
+    procedure SetItem(AIndex: Integer; const AValue: TImageItem);
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
     constructor Create(AOwner: TPersistent);
     /// <summary>새 항목을 추가해 반환합니다.</summary>
-    function Add: TSCImageItem;
+    function Add: TImageItem;
     /// <summary>인덱스로 이미지에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCImageItem read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TImageItem read GetItem write SetItem; default;
   end;
 
   /// <summary>
@@ -136,11 +136,11 @@ type
   private
     FChangeListeners: TList<TNotifyEvent>;
     FColor: TColor;
-    FItems: TSCImageCollection;
+    FItems: TImageCollection;
     FSize: Integer;
 
     FOnChange: TNotifyEvent;
-    procedure SetItems(const AValue: TSCImageCollection);
+    procedure SetItems(const AValue: TImageCollection);
     function  IsItemsStored: Boolean;
   protected
     /// <summary>Items 변경 시 OnChange 및 등록된 모든 리스너를 호출합니다.</summary>
@@ -157,17 +157,17 @@ type
     /// <summary>항목 수.</summary>
     function Count: Integer;
     /// <summary>인덱스의 렌더용 아이콘. 범위 밖이거나 소스가 비면 nil.</summary>
-    function GetIcon(AIndex: Integer): TSCSvgIcon;
+    function GetIcon(AIndex: Integer): TSvgIcon;
     /// <summary>인덱스가 유효한 항목을 가리키는지.</summary>
     function IsValidIndex(AIndex: Integer): Boolean;
 
     /// <summary>기본 Size·Color 로 (AX,AY)에 그립니다.</summary>
-    procedure Draw(AD2D: TSCD2DCanvas; AIndex, AX, AY: Integer); overload;
+    procedure Draw(AD2D: TD2DCanvas; AIndex, AX, AY: Integer); overload;
     /// <summary>크기·색을 지정해 그립니다. PathData 항목만 색이 적용됩니다(풀 SVG 는 원본색).</summary>
-    procedure Draw(AD2D: TSCD2DCanvas; AIndex, AX, AY, ASize: Integer; AColor: TColor; AAlpha: Single = 1.0); overload;
+    procedure Draw(AD2D: TD2DCanvas; AIndex, AX, AY, ASize: Integer; AColor: TColor; AAlpha: Single = 1.0); overload;
   published
     /// <summary>이미지 항목 목록.</summary>
-    property Items: TSCImageCollection read FItems write SetItems stored IsItemsStored;
+    property Items: TImageCollection read FItems write SetItems stored IsItemsStored;
     /// <summary>기본 렌더 크기(픽셀). Draw 의 크기 미지정 오버로드에서 사용. 기본 16.</summary>
     property Size: Integer read FSize write FSize default 16;
     /// <summary>PathData 항목의 기본 렌더 색. 기본 clWindowText.</summary>
@@ -181,7 +181,7 @@ type
   ///   무효화)를 캡슐화한다. 컨트롤은 이 링크를 소유(Create/Free)하고, 자신의 Notification 을
   ///   HandleNotification 으로 포워딩하며, Images 프로퍼티를 링크에 위임하면 된다.
   /// </summary>
-  TSCImageListLink = class
+  TImageListLink = class
   private
     FControl: TControl;
     FImages: TSCImageList;
@@ -206,12 +206,12 @@ type
 ///   아이템 아이콘을 해석한다: AImages[AImageIndex] 가 유효하면 그 아이콘을, 아니면 AIconName 을
 ///   전역 레지스트리(SvgIcons)에서 찾는다. 둘 다 없으면 nil. 아이템 컨트롤의 아이콘 그리기 공통.
 /// </summary>
-function SCItemIcon(AImages: TSCImageList; AImageIndex: Integer; const AIconName: string): TSCSvgIcon;
+function SCItemIcon(AImages: TSCImageList; AImageIndex: Integer; const AIconName: string): TSvgIcon;
 
 implementation
 
-{$REGION 'TSCImageItem'}
-constructor TSCImageItem.Create(ACollection: TCollection);
+{$REGION 'TImageItem'}
+constructor TImageItem.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
   FViewBoxW := 24;
@@ -219,17 +219,17 @@ begin
   FStrokeWidth := 0;
 end;
 
-destructor TSCImageItem.Destroy;
+destructor TImageItem.Destroy;
 begin
   FreeAndNil(FIcon);
   inherited;
 end;
 
-procedure TSCImageItem.Assign(ASource: TPersistent);
+procedure TImageItem.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCImageItem then
+  if ASource is TImageItem then
   begin
-    var LSrc := TSCImageItem(ASource);
+    var LSrc := TImageItem(ASource);
     FName := LSrc.FName;
     FPathData := LSrc.FPathData;
     FSvgText := LSrc.FSvgText;
@@ -245,7 +245,7 @@ begin
   end;
 end;
 
-function TSCImageItem.GetDisplayName: string;
+function TImageItem.GetDisplayName: string;
 begin
   if FName <> '' then
   begin
@@ -257,30 +257,30 @@ begin
   end;
 end;
 
-procedure TSCImageItem.InvalidateIcon;
+procedure TImageItem.InvalidateIcon;
 begin
   FreeAndNil(FIcon);
 end;
 
-function TSCImageItem.GetIcon: TSCSvgIcon;
+function TImageItem.GetIcon: TSvgIcon;
 begin
   if FIcon = nil then
   begin
     if FSvgText <> '' then
     begin
-      FIcon := TSCSvgIcon.CreateFromSvg(FSvgText);
+      FIcon := TSvgIcon.CreateFromSvg(FSvgText);
     end
     else
     if FPathData <> '' then
     begin
-      FIcon := TSCSvgIcon.Create(FPathData, FViewBoxW, FViewBoxH, FStrokeWidth);
+      FIcon := TSvgIcon.Create(FPathData, FViewBoxW, FViewBoxH, FStrokeWidth);
     end;
   end;
 
   Result := FIcon;
 end;
 
-procedure TSCImageItem.SetPathData(const AValue: string);
+procedure TImageItem.SetPathData(const AValue: string);
 begin
   if FPathData = AValue then
   begin
@@ -292,7 +292,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCImageItem.SetSvgText(const AValue: string);
+procedure TImageItem.SetSvgText(const AValue: string);
 begin
   if FSvgText = AValue then
   begin
@@ -304,7 +304,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCImageItem.SetStrokeWidth(const AValue: Single);
+procedure TImageItem.SetStrokeWidth(const AValue: Single);
 begin
   if FStrokeWidth = AValue then
   begin
@@ -316,7 +316,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCImageItem.SetViewBoxW(const AValue: Single);
+procedure TImageItem.SetViewBoxW(const AValue: Single);
 begin
   if FViewBoxW = AValue then
   begin
@@ -328,7 +328,7 @@ begin
   Changed(False);
 end;
 
-procedure TSCImageItem.SetViewBoxH(const AValue: Single);
+procedure TImageItem.SetViewBoxH(const AValue: Single);
 begin
   if FViewBoxH = AValue then
   begin
@@ -341,28 +341,28 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCImageCollection'}
-constructor TSCImageCollection.Create(AOwner: TPersistent);
+{$REGION 'TImageCollection'}
+constructor TImageCollection.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCImageItem);
+  inherited Create(AOwner, TImageItem);
 end;
 
-function TSCImageCollection.Add: TSCImageItem;
+function TImageCollection.Add: TImageItem;
 begin
-  Result := TSCImageItem(inherited Add);
+  Result := TImageItem(inherited Add);
 end;
 
-function TSCImageCollection.GetItem(AIndex: Integer): TSCImageItem;
+function TImageCollection.GetItem(AIndex: Integer): TImageItem;
 begin
-  Result := TSCImageItem(inherited Items[AIndex]);
+  Result := TImageItem(inherited Items[AIndex]);
 end;
 
-procedure TSCImageCollection.SetItem(AIndex: Integer; const AValue: TSCImageItem);
+procedure TImageCollection.SetItem(AIndex: Integer; const AValue: TImageItem);
 begin
   inherited Items[AIndex] := AValue;
 end;
 
-procedure TSCImageCollection.Update(AItem: TCollectionItem);
+procedure TImageCollection.Update(AItem: TCollectionItem);
 begin
   inherited;
   if GetOwner is TSCImageList then
@@ -382,7 +382,7 @@ constructor TSCImageList.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
   FChangeListeners := TList<TNotifyEvent>.Create;
-  FItems := TSCImageCollection.Create(Self);
+  FItems := TImageCollection.Create(Self);
   FSize := 16;
   FColor := clWindowText;
 end;
@@ -441,7 +441,7 @@ begin
   Result := (AIndex >= 0) and (AIndex < FItems.Count);
 end;
 
-function TSCImageList.GetIcon(AIndex: Integer): TSCSvgIcon;
+function TSCImageList.GetIcon(AIndex: Integer): TSvgIcon;
 begin
   if IsValidIndex(AIndex) then
   begin
@@ -453,17 +453,17 @@ begin
   end;
 end;
 
-procedure TSCImageList.SetItems(const AValue: TSCImageCollection);
+procedure TSCImageList.SetItems(const AValue: TImageCollection);
 begin
   FItems.Assign(AValue);
 end;
 
-procedure TSCImageList.Draw(AD2D: TSCD2DCanvas; AIndex, AX, AY: Integer);
+procedure TSCImageList.Draw(AD2D: TD2DCanvas; AIndex, AX, AY: Integer);
 begin
   Draw(AD2D, AIndex, AX, AY, FSize, FColor, 1.0);
 end;
 
-procedure TSCImageList.Draw(AD2D: TSCD2DCanvas; AIndex, AX, AY, ASize: Integer; AColor: TColor; AAlpha: Single);
+procedure TSCImageList.Draw(AD2D: TD2DCanvas; AIndex, AX, AY, ASize: Integer; AColor: TColor; AAlpha: Single);
 begin
   var LIcon := GetIcon(AIndex);
   if LIcon <> nil then
@@ -473,20 +473,20 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCImageListLink'}
-constructor TSCImageListLink.Create(AControl: TControl);
+{$REGION 'TImageListLink'}
+constructor TImageListLink.Create(AControl: TControl);
 begin
   inherited Create;
   FControl := AControl;
 end;
 
-destructor TSCImageListLink.Destroy;
+destructor TImageListLink.Destroy;
 begin
   SetImages(nil);   // 구독/free-notification 해제
   inherited;
 end;
 
-procedure TSCImageListLink.ImagesChanged(ASender: TObject);
+procedure TImageListLink.ImagesChanged(ASender: TObject);
 begin
   if Assigned(FOnChange) then
   begin
@@ -499,7 +499,7 @@ begin
   end;
 end;
 
-procedure TSCImageListLink.SetImages(AValue: TSCImageList);
+procedure TImageListLink.SetImages(AValue: TSCImageList);
 begin
   if FImages = AValue then
   begin
@@ -531,7 +531,7 @@ begin
   end;
 end;
 
-procedure TSCImageListLink.HandleNotification(AComponent: TComponent; AOperation: TOperation);
+procedure TImageListLink.HandleNotification(AComponent: TComponent; AOperation: TOperation);
 begin
   if (AOperation = opRemove) and (AComponent = FImages) then
   begin
@@ -548,7 +548,7 @@ begin
 end;
 {$ENDREGION}
 
-function SCItemIcon(AImages: TSCImageList; AImageIndex: Integer; const AIconName: string): TSCSvgIcon;
+function SCItemIcon(AImages: TSCImageList; AImageIndex: Integer; const AIconName: string): TSvgIcon;
 begin
   if Assigned(AImages) and AImages.IsValidIndex(AImageIndex) then
   begin

@@ -27,7 +27,7 @@ uses
 
 type
   /// <summary>컨트롤을 코드로 다루다 계약이 어긋났을 때.</summary>
-  ESCControlError = class(Exception);
+  EControlError = class(Exception);
 
   /// <summary>
   ///   SC 컨트롤이 소유하는 항목 컬렉션의 공통 베이스.
@@ -47,7 +47,7 @@ type
   end;
 
   /// <summary>UIA 통지의 갈래.</summary>
-  TSCUIANotifyKind = (
+  TUIANotifyKind = (
     nkFocus,
     nkProperty,
     nkEvent,
@@ -55,7 +55,7 @@ type
   );
 
   /// <summary>통지가 실제로 나갔는지, 나가지 않았다면 왜인지.</summary>
-  TSCUIANotifyState = (
+  TUIANotifyState = (
     nsSent,
     nsSameValue,
     nsNoProvider,
@@ -69,9 +69,9 @@ type
   /// <param name="AOld">이전 값(속성일 때만 뜻이 있다).</param>
   /// <param name="ANew">새 값(속성일 때만 뜻이 있다).</param>
   /// <param name="AState">실제로 나갔는지, 아니면 어디서 걸렸는지.</param>
-  TSCUIANotifyLogProc = reference to procedure(AControl: TControl;
-    AKind: TSCUIANotifyKind; AId: Cardinal; const AOld, ANew: OleVariant;
-    AState: TSCUIANotifyState);
+  TUIANotifyLogProc = reference to procedure(AControl: TControl;
+    AKind: TUIANotifyKind; AId: Cardinal; const AOld, ANew: OleVariant;
+    AState: TUIANotifyState);
 
 var
   /// <summary>UIA 통지 계측 훅. 지정하면 <b>모든</b> SC 컨트롤의 통지가 여기로 먼저 들른다.</summary>
@@ -82,7 +82,7 @@ var
   ///   없이도 관문이 제대로 걸렸는지 확인하려면 이 구분이 있어야 한다.</para>
   ///   <para>어느 스레드에서든 불릴 수 있다. UI 를 건드린다면 <c>TThread.Queue</c> 로 넘길 것.</para>
   /// </remarks>
-  SCUIANotifyLog: TSCUIANotifyLogProc;
+  SCUIANotifyLog: TUIANotifyLogProc;
 
 type
   /// <summary>
@@ -111,8 +111,8 @@ type
   ///   입력 컨트롤이 <b>오류 상태</b>를 표시할 수 있음을 알리는 인터페이스.
   /// </summary>
   /// <remarks>
-  ///   주의: 검증기(<c>TSCValidator</c>)가 어느 컨트롤에 사유를 세울 수 있는지 <b>클래스로
-  ///   판정하는 것</b>을 대신한다. <c>if AControl is TSCCustomEdit</c> 로 가르면
+  ///   주의: 검증기(<c>TValidator</c>)가 어느 컨트롤에 사유를 세울 수 있는지 <b>클래스로
+  ///   판정하는 것</b>을 대신한다. <c>if AControl is TCustomEdit</c> 로 가르면
   ///   메모·태그 입력처럼 그 계보 밖의 컨트롤은 <b>검증에 걸려도 아무 표시가 나지 않는다</b> —
   ///   말풍선이 한 번 뜨고 사라지면 어느 칸이 문제였는지 알 수 없다.
   ///   새 입력 컨트롤은 이 인터페이스만 구현하면 검증기가 자동으로 알아본다.
@@ -145,12 +145,12 @@ type
   end;
 
   /// <summary>앱 규칙으로 값을 검증하는 이벤트. <c>AError</c> 를 채우면 실패.</summary>
-  TSCValidateInputEvent = procedure(Sender: TObject; var AError: string) of object;
+  TValidateInputEvent = procedure(Sender: TObject; var AError: string) of object;
 
   /// <summary>
   ///   오류 사유가 힌트를 덮어쓰는 동안 앱의 원래 힌트를 보관하는 자리. <see cref="SCApplyErrorHint"/> 와 짝.
   /// </summary>
-  TSCSavedHint = record
+  TSavedHint = record
     Hint: string;
     ShowHint: Boolean;
     Saved: Boolean;
@@ -167,7 +167,7 @@ type
 /// <param name="AControl">힌트를 바꿀 컨트롤.</param>
 /// <param name="AError">세울 사유. 빈 문자열이면 되돌린다.</param>
 /// <param name="ASaved">원래 힌트 보관소(컨트롤이 필드로 든다).</param>
-procedure SCApplyErrorHint(AControl: TControl; const AError: string; var ASaved: TSCSavedHint);
+procedure SCApplyErrorHint(AControl: TControl; const AError: string; var ASaved: TSavedHint);
 
 type
   /// <summary>
@@ -188,7 +188,7 @@ type
   /// <summary>
   ///   리사이즈 가능한 가장자리
   /// </summary>
-  TSCResizeEdge = (
+  TResizeEdge = (
     reLeft,
     reTop,
     reRight,
@@ -198,16 +198,16 @@ type
   /// <summary>
   ///   리사이즈 가능한 가장자리 집합
   /// </summary>
-  TSCResizeEdges = set of TSCResizeEdge;
+  TResizeEdges = set of TResizeEdge;
 
   /// <summary>보더 모양.</summary>
-  TSCBorderShape = (
+  TBorderShape = (
     bscRectangle,
     bscRounded
   );
 
   /// <summary>테두리를 개별로 켤 수 있는 가장자리.</summary>
-  TSCBorderEdge = (
+  TBorderEdge = (
     beTop,
     beBottom,
     beLeft,
@@ -215,15 +215,15 @@ type
   );
 
   /// <summary>
-  ///   개별 표시할 테두리 가장자리 집합. 빈 집합이면 <see cref="TSCBorder"/> 의
+  ///   개별 표시할 테두리 가장자리 집합. 빈 집합이면 <see cref="TBorder"/> 의
   ///   전체 테두리만 그린다.
   ///   보더를 갖는 모든 컨트롤(툴바 등 컨테이너가 아닌 것 포함)이 쓰도록
-  ///   <see cref="TSCBorderedControl"/> 에 둔다.
+  ///   <see cref="TBorderedControl"/> 에 둔다.
   /// </summary>
-  TSCBorderEdges = set of TSCBorderEdge;
+  TBorderEdges = set of TBorderEdge;
 
   /// <summary>보더 선 스타일(dot/dash 는 향후 D2D 스트로크 지원 시).</summary>
-  TSCBorderLineStyle = (
+  TBorderLineStyle = (
     blsSolid,
     blsDot,
     blsDash
@@ -248,7 +248,7 @@ type
   );
 
   /// <summary>TSCBorderStyle ↔ 문자열 변환 헬퍼.</summary>
-  TSCBorderStyleHelper = record helper for TSCBorderStyle
+  TBorderStyleHelper = record helper for TSCBorderStyle
     /// <summary>enum 값을 소문자 식별자 문자열로 변환합니다(예: sbsDashed → 'dashed').</summary>
     function ToString: string;
     /// <summary>문자열을 enum 값으로 파싱합니다. 매칭되지 않으면 sbsSolid 를 반환합니다.</summary>
@@ -259,26 +259,26 @@ type
   /// <summary>
   ///   컨트롤 보더 서술자(TPersistent 서브프로퍼티). 표시여부·모양·굵기·색·모서리를 지정한다.
   ///   Color=clNone 이면 렌더 시 Theme('border') 폴백 + 스타일시트 캐스케이드가 적용된다.
-  ///   TSCBorderedControl / TSCBorderedGraphicControl 이 소유하며, 변경 시 OnChange 로 소유 컨트롤을 갱신한다.
+  ///   TBorderedControl / TBorderedGraphicControl 이 소유하며, 변경 시 OnChange 로 소유 컨트롤을 갱신한다.
   /// </summary>
-  TSCBorder = class(TSCProperty)
+  TBorder = class(TSCProperty)
   strict private
     FColor: TColor;
     FCornerRadius: Integer;
     FDefColor: TColor;
     FDefCornerRadius: Integer;
-    FDefShape: TSCBorderShape;
+    FDefShape: TBorderShape;
     FDefStyle: TSCBorderStyle;
     FDefVisible: Boolean;
     FDefWidth: Integer;
-    FShape: TSCBorderShape;
+    FShape: TBorderShape;
     FStyle: TSCBorderStyle;
     FVisible: Boolean;
     FWidth: Integer;
 
     FOnChange: TNotifyEvent;
 
-    function  GetLineStyle: TSCBorderLineStyle;
+    function  GetLineStyle: TBorderLineStyle;
     function  IsColorStored: Boolean;
     function  IsCornerRadiusStored: Boolean;
     function  IsShapeStored: Boolean;
@@ -287,8 +287,8 @@ type
     function  IsWidthStored: Boolean;
     procedure SetColor(const AValue: TColor);
     procedure SetCornerRadius(const AValue: Integer);
-    procedure SetLineStyle(const AValue: TSCBorderLineStyle);
-    procedure SetShape(const AValue: TSCBorderShape);
+    procedure SetLineStyle(const AValue: TBorderLineStyle);
+    procedure SetShape(const AValue: TBorderShape);
     procedure SetStyle(const AValue: TSCBorderStyle);
     procedure SetVisible(const AValue: Boolean);
     procedure SetWidth(const AValue: Integer);
@@ -306,7 +306,7 @@ type
     /// <param name="AShape">모양 기본값</param>
     /// <param name="AColor">색 기본값</param>
     /// <param name="ACornerRadius">모서리 반지름 기본값(96DPI 논리값)</param>
-    procedure InitDefaults(AVisible: Boolean; AShape: TSCBorderShape; AColor: TColor; ACornerRadius: Integer);
+    procedure InitDefaults(AVisible: Boolean; AShape: TBorderShape; AColor: TColor; ACornerRadius: Integer);
 
     /// <summary>변경 통지(소유 컨트롤이 Invalidate/Realign).</summary>
     property OnChange: TNotifyEvent read FOnChange write FOnChange;
@@ -314,7 +314,7 @@ type
     /// <summary>보더 표시 여부(기본값은 소유 컨트롤이 InitDefaults 로 지정).</summary>
     property Visible: Boolean read FVisible write SetVisible stored IsVisibleStored;
     /// <summary>모양(사각/라운드).</summary>
-    property Shape: TSCBorderShape read FShape write SetShape stored IsShapeStored;
+    property Shape: TBorderShape read FShape write SetShape stored IsShapeStored;
     /// <summary>
     ///   보더 렌더 스타일. Shape/Width/Color/CornerRadius 와 직교 조합된다(기본 sbsSolid).
     ///   sbsSolid 는 기존 실선 렌더와 픽셀 동일하다. 세터는 OnChange 를 발화한다.
@@ -324,7 +324,7 @@ type
     ///   [Deprecated] Style 로 대체됨. 하위호환용으로 유지되며 Style 과 동기화된다
     ///   (blsDot↔sbsDotted, blsDash↔sbsDashed, 그 외 blsSolid). 저장은 Style 로 단일화된다.
     /// </summary>
-    property LineStyle: TSCBorderLineStyle read GetLineStyle write SetLineStyle stored False;
+    property LineStyle: TBorderLineStyle read GetLineStyle write SetLineStyle stored False;
     /// <summary>굵기(96DPI 논리값, 기본 1).</summary>
     property Width: Integer read FWidth write SetWidth stored IsWidthStored;
     /// <summary>색(clNone 이면 Theme('border') 폴백).</summary>
@@ -370,7 +370,7 @@ type
     { UIA 선택 동기화의 직전 키와 "한 번은 봤다" 표시. <see cref="UIASelectionKey"/> 참조. }
     FUIASelLast: NativeInt;
     FUIASelSeen: Boolean;
-    procedure LogUIANotify(AKind: TSCUIANotifyKind; AId: Cardinal; const AOld, ANew: OleVariant);
+    procedure LogUIANotify(AKind: TUIANotifyKind; AId: Cardinal; const AOld, ANew: OleVariant);
     procedure SyncUIASelection;
     procedure WMGetObject(var AMessage: TMessage); message WM_GETOBJECT;
     procedure WMNCHitTest(var AMessage: TWMNCHitTest); message WM_NCHITTEST;
@@ -392,15 +392,15 @@ type
     FHasGraphicChild: Boolean;
     FAutomationId: string;
     FBaseFontSize: Integer;
-    FD2DCanvas: TSCD2DCanvas;
+    FD2DCanvas: TD2DCanvas;
     { 받은 DC 가 이 창의 것이 아닌 프레임에서 빌려 쓰는 DC 캔버스와, 그동안 치워 둔 창 캔버스(BeginD2DPaint 참조). }
-    FForeignCanvas: TSCD2DCanvas;
-    FParkedCanvas: TSCD2DCanvas;
+    FForeignCanvas: TD2DCanvas;
+    FParkedCanvas: TD2DCanvas;
     /// <summary>업무상의 이름. 비면 자동 채우기 대상이 아니다 — AgentField 참조.</summary>
     FAgentField: string;
     /// <summary>채우는 쪽에게만 줄 부연. Hint 로 물러서지 않는다 — AgentHint 참조.</summary>
     FAgentHint: string;
-    FDensity: TSCDensity;
+    FDensity: TDensity;
     FUseTheme: Boolean;
     FDensityApplied: Boolean;
     FDensityExplicit: Boolean;
@@ -412,12 +412,12 @@ type
     FMinHeight: Integer;
     FMinWidth: Integer;
     FPartTrans: TSCPartTransition;   { 부분(항목·탭)별 hover 전환 진행률 }
-    FResizeDragEdge: TSCResizeEdge;
+    FResizeDragEdge: TResizeEdge;
     FResizeDragging: Boolean;
     FResizeDragOriginal: Integer;
     FResizeDragStart: Integer;
-    FResizeEdges: TSCResizeEdges;
-    FResolvedDensity: TSCDensity;
+    FResizeEdges: TResizeEdges;
+    FResolvedDensity: TDensity;
     FStateAnim: TSCAnimHandle;
     FStateBlend: Single;
     FStyleClass: string;
@@ -425,17 +425,17 @@ type
     FVisualState: TSCStyleState;
 
     { ResolvedStyle/ResolvedPartStyle 결과 캐시 — 키 = '상태|부분'.
-      TSCStyleManager.Resolve 는 호출마다 문자열 키를 만들어 딕셔너리를 조회하는데,
+      TStyleManager.Resolve 는 호출마다 문자열 키를 만들어 딕셔너리를 조회하는데,
       Paint 에서 여러 번 부르면 그 비용이 반복된다. 무효화는 스탬프(테마 세대·앱 시트
       세대·폼 스코프 시트·스코프 세대·StyleClass) 비교로 판정 — CachedResolvedStyle 참조. }
     FStyleCache: TDictionary<string, TSCStyle>;
     FStyleCacheThemeGen: Integer;
     FStyleCacheSheetGen: Integer;
-    FStyleCacheScopeSheet: TSCStyleSheet;
+    FStyleCacheScopeSheet: TStyleSheet;
     FStyleCacheScopeGen: Integer;
     FStyleCacheStyleClass: string;
 
-    FKeyBindings: TSCKeyBindings;   { 지연 생성 — 등록이 없으면 만들지 않는다 }
+    FKeyBindings: TKeyBindings;   { 지연 생성 — 등록이 없으면 만들지 않는다 }
     FOpacity: Byte;                 { 컨트롤 전체 불투명도(255=불투명) }
     FTransparent: Boolean;          { 배경을 부모 색으로 칠한다 — 아래 Transparent 참조 }
     FUpdateCount: Integer;          { >0 이면 갱신 잠금 — Invalidate 를 보류한다 }
@@ -443,19 +443,19 @@ type
     FInPaintWindow: Boolean;        { PaintWindow 안이다 — OnAfterPaint 를 이 프레임에 걸어도 된다 }
     FAfterPaintDone: Boolean;       { 이번 PaintWindow 에서 OnAfterPaint 가 같은 프레임에 돌았다 }
 
-    FOnBeforePaint: TSCPaintEvent;
-    FOnAfterPaint: TSCPaintEvent;
+    FOnBeforePaint: TPaintEvent;
+    FOnAfterPaint: TPaintEvent;
 
     function  CachedResolvedStyle(const APart: string; AState: TSCStyleState): TSCStyle;
-    function  EnsureStyleCacheFresh(out AScopeSheet: TSCStyleSheet; out AScopeGen: Integer): Boolean;
+    function  EnsureStyleCacheFresh(out AScopeSheet: TStyleSheet; out AScopeGen: Integer): Boolean;
     function  GetHotPart: Integer;
-    function  GetKeyBindings: TSCKeyBindings;
-    procedure SetDensity(const AValue: TSCDensity);
+    function  GetKeyBindings: TKeyBindings;
+    procedure SetDensity(const AValue: TDensity);
     procedure SetUseTheme(const AValue: Boolean);
     procedure SetOpacity(AValue: Byte);
     procedure SetTransparent(const AValue: Boolean);
 
-    function  HitTestEdge(AX, AY: Integer): TSCResizeEdge;
+    function  HitTestEdge(AX, AY: Integer): TResizeEdge;
     function  IsOnEdge(AX, AY: Integer): Boolean;
     procedure CancelResizeDrag;
     procedure SetStyleClass(const AValue: string);
@@ -470,7 +470,7 @@ type
     ///   주의: <b>남이 배달해 주기를 기다리지 않는다.</b> 폼이나 <c>Application</c> 훅으로
     ///     돌리는 길도 있지만, 그러면 <b>그 폼을 쓸 때만</b> 낫고 표준 <c>TForm</c> 에
     ///     얹는 순간 다시 죽는다. 휠은 이 컨트롤이 받을 입력이므로 <b>여기서 받는다</b>.
-    ///   주의: <b>조상에 두는 이유</b>: 스크롤하는 SC 컨트롤은 <c>TSCScrollControl</c> 파생만이
+    ///   주의: <b>조상에 두는 이유</b>: 스크롤하는 SC 컨트롤은 <c>TScrollControl</c> 파생만이
     ///     아니다 — 그리드·텍스트 뷰어·로그 뷰어·차트·지도는 제 스크롤(줌)을 스스로
     ///     다룬다. 조상에 한 번 두면
     ///     <c>DoMouseWheel</c> 을 구현한 컨트롤이 <b>전부</b> 살아난다.
@@ -670,7 +670,7 @@ type
     /// <returns>선택 인덱스·키·객체 포인터 등 <b>바뀌면 달라지는</b> 값. 선택이 없으면 -1 등 아무 값이나 좋다.</returns>
     /// <remarks>
     ///   주의: 선택 상태를 담은 필드에 대입하는 자리는 컨트롤마다 <b>열 곳 넘게 흩어져 있다</b>
-    ///   (<c>TSCListBox</c> 11곳·<c>TSCCustomTreeView</c> 12곳). 자리마다 통지를 얹으면
+    ///   (<c>TListBox</c> 11곳·<c>TCustomTreeView</c> 12곳). 자리마다 통지를 얹으면
     ///   반드시 빠뜨리므로, 대신 이 함수 하나만 재정의한다 — 베이스가
     ///   <see cref="Invalidate"/> 마다 값을 견주어 <b>달라졌을 때만</b> 이벤트를 올린다.
     ///   <para>주의: 선택이 바뀌면 반드시 다시 그린다는 전제에 기댄다. 다시 그리지 않는
@@ -710,7 +710,7 @@ type
     ///   <para>주의: <c>TSCGraphicControl.DoPaint</c> 와 이름을 달리한 까닭: 그쪽은 <b>스스로</b> 열고 닫는
     ///   약속이다. 같은 이름에 다른 약속을 얹으면 옮겨 적을 때 틀린다.</para>
     /// </remarks>
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); virtual;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); virtual;
     /// <summary>마우스 캡처를 잃었다 — 끌고 있던 것(항목·손잡이·경계)을 내린다.</summary>
     /// <remarks>
     ///   주의: 끌기 상태를 「버튼을 뗄 때」에만 풀면, 끄는 도중 Alt+Tab 하거나 처리기가 모달 창을 띄웠을 때 버튼 떼기가
@@ -743,7 +743,7 @@ type
     ///   바꿔 둔 채 <c>Invalidate</c> 가 돌면 엉뚱한 표면에 그린다. 반드시 페인트 밖에서
     ///   쓰고 <c>finally</c> 에서 즉시 되돌린다.</para>
     /// </remarks>
-    function SubstituteCanvas(ACanvas: TSCD2DCanvas): TSCD2DCanvas;
+    function SubstituteCanvas(ACanvas: TD2DCanvas): TD2DCanvas;
     procedure CreateParams(var Params: TCreateParams); override;
     procedure CreateWnd; override;
     /// <summary>창을 없앱니다 — 창 렌더타깃 캔버스는 옛 창에 묶여 있으므로 함께 버립니다.</summary>
@@ -909,7 +909,7 @@ type
     /// <summary>
     ///   ResolvedStyle/ResolvedPartStyle 캐시가 이번 호출에서 무효화됐는지(테마 세대·앱 시트
     ///   세대·폼 스코프 시트/세대·StyleClass 스탬프 중 하나라도 변경) 반환합니다.
-    ///   <see cref="TSCCustomGrid.InitThemeColors"/>·<see cref="TSCStatusBar.ThemeChanged"/> 처럼
+    ///   <see cref="TCustomGrid.InitThemeColors"/>·<see cref="TStatusBar.ThemeChanged"/> 처럼
     ///   해석 결과를 스스로 필드(FColors 등)에 캐시해 두는 서브클래스가, Paint 시점마다 그 캐시를
     ///   다시 채울지 판단할 때 씁니다. 새 비교 로직을 만들지 않고 <see cref="CachedResolvedStyle"/>
     ///   과 똑같은 판정을 재사용합니다 — 호출할 때마다 내부 스탬프를 최신으로 갱신하므로 안전합니다.
@@ -946,7 +946,7 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: 기본 구현은 <c>Color</c> 다. 하지만 <c>Color</c> 를 놔둔 채 테마색을 직접 칠하는
-    ///   컨테이너가 있다(예: <c>TSCScrollBox</c> 는 <c>Theme('bg')</c> 를 칠하면서 <c>Color</c> 는
+    ///   컨테이너가 있다(예: <c>TScrollBox</c> 는 <c>Theme('bg')</c> 를 칠하면서 <c>Color</c> 는
     ///   VCL 기본값 그대로였다). 그런 부모 위에 둥근 컨트롤을 올리면 모서리 삼각형만 엉뚱한
     ///   색으로 메워져 <b>모서리가 각지고 거칠어 보인다</b>. 직접 칠하는 컨테이너는 이걸 override 한다.
     /// </remarks>
@@ -957,7 +957,7 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: <b>한 색으로 답할 수 없는 컨테이너가 있다.</b> 칸마다 바탕이 다른 격자
-    ///   (<c>TSCGridPanel</c>)에서는 자식이 앉은 <b>칸의 색</b>이 그 자식 뒤의 색이다.
+    ///   (<c>TGridPanel</c>)에서는 자식이 앉은 <b>칸의 색</b>이 그 자식 뒤의 색이다.
     ///   그것을 모르면 둥근 컨트롤의 모서리 삼각형이 <b>패널 바탕색</b>으로 메워져,
     ///   짙은 칸 위에 얹은 단추의 네 귀퉁이만 밝게 뜬다.
     ///   <para>기본 구현은 <see cref="PaintedBgColor"/> 그대로다 — 자리를 가리지 않는
@@ -1000,7 +1000,7 @@ type
     /// <summary>
     ///   D2D 캔버스. InitD2D 호출 후 사용 가능합니다.
     /// </summary>
-    property D2D: TSCD2DCanvas read FD2DCanvas;
+    property D2D: TD2DCanvas read FD2DCanvas;
 
     /// <summary>
     ///   라이브러리가 마지막으로 정한 글자 크기(pt). 현재 <c>Font.Size</c> 가 이 값과
@@ -1018,7 +1018,7 @@ type
     ///   자기 크기를 바꾸지 않는다.
     /// </summary>
     /// <param name="ADensity">적용할 밀도. <c>cdDefault</c> 는 오지 않는다.</param>
-    procedure ApplyDensity(ADensity: TSCDensity); virtual;
+    procedure ApplyDensity(ADensity: TDensity); virtual;
     /// <summary>
     ///   VCL 배율 변경 훅. <c>isDpiChange=True</c>(실제 모니터 DPI 변경)면 <c>TFont.ScaleForDPI</c>
     ///   가 <c>Height</c> 와 <c>PixelsPerInch</c> 를 함께 바꿔 <c>Font.Size</c> 가 보존되므로
@@ -1043,7 +1043,7 @@ type
     ///   해석된 밀도(캐시). <c>Paint</c> 에서 부모 체인을 매번 타지 않으려고 저장해 둔다.
     ///   지정이 없으면 <c>cdNormal</c>.
     /// </summary>
-    property ResolvedDensity: TSCDensity read FResolvedDensity;
+    property ResolvedDensity: TDensity read FResolvedDensity;
     /// <summary>
     ///   부모(컨테이너) 배경색. 둥근모서리 컨트롤의 모서리 삼각형을 부모색으로
     ///   메워 흰 점이 비치는 D2D 아티팩트를 막는 데 사용. 없으면 Theme('bg').
@@ -1087,7 +1087,7 @@ type
     /// <param name="AW">폭. 96DPI 기준 논리값.</param>
     /// <param name="AH">높이. 96DPI 기준 논리값.</param>
     /// <returns>만들어진 컨트롤.</returns>
-    /// <exception cref="ESCControlError">
+    /// <exception cref="EControlError">
     ///   <c>AText</c> 를 넘겼는데 그 컨트롤이 글자를 받지 않는 경우.
     /// </exception>
     /// <exception cref="EComponentError">
@@ -1152,7 +1152,7 @@ type
     ///   스크린리더가 <b>없는 항목을 읽는다</b>. 필터가 걸리는 컨트롤에서 특히 크다.
     ///   <para>값 변경(<see cref="NotifyUIAProperty"/>)이 아니라 <b>구조</b> 변경이다 —
     ///   같은 항목의 캡션이 바뀐 것뿐이라면 이것을 부르지 않는다.</para>
-    ///   <para>주의: 다른 통지와 달리 <b>public</b> 이다 — 항목을 담는 컬렉션(<c>TSCItems</c>)이
+    ///   <para>주의: 다른 통지와 달리 <b>public</b> 이다 — 항목을 담는 컬렉션(<c>TItems</c>)이
     ///   바깥에서 부르고, 자기 목록을 직접 관리하는 앱도 쓸 수 있어야 한다.</para>
     /// </remarks>
     procedure NotifyUIAStructureChanged;
@@ -1182,7 +1182,7 @@ type
     ///   </code>
     ///   등록된 핸들러는 <c>KeyDown</c> 에서 <b>기본 처리보다 먼저</b> 검사된다.
     /// </remarks>
-    function AddKeyEvent(AKey: Word; AProc: TSCKeyProc;
+    function AddKeyEvent(AKey: Word; AProc: TKeyProc;
       AShift: TShiftState = []): TSCCustomControl;
     /// <summary>등록된 키 핸들러를 모두 지운다.</summary>
     procedure ClearKeyEvents;
@@ -1225,12 +1225,12 @@ type
     ///   모든 SC 컨트롤은 Paint 첫 줄에서 <c>BeginD2DPaint</c> 를 부르므로, 그 지점에
     ///   훅을 걸면 컨트롤을 고치지 않고도 전 컨트롤에 owner-draw 가 생긴다.
     /// </remarks>
-    property OnBeforePaint: TSCPaintEvent read FOnBeforePaint write FOnBeforePaint;
+    property OnBeforePaint: TPaintEvent read FOnBeforePaint write FOnBeforePaint;
     /// <summary>
     ///   컨트롤이 그리기를 마친 <b>뒤</b>에 호출된다. 기본 렌더 위에 덧그릴 때 쓴다.
     ///   <c>ADefaultDraw</c> 인자는 여기서는 의미가 없다.
     /// </summary>
-    property OnAfterPaint: TSCPaintEvent read FOnAfterPaint write FOnAfterPaint;
+    property OnAfterPaint: TPaintEvent read FOnAfterPaint write FOnAfterPaint;
 
     /// <summary>
     ///   IThemeable 구현. ThemeChanged를 호출합니다.
@@ -1269,7 +1269,7 @@ type
     /// <summary>
     ///   리사이즈 가능한 가장자리. 빈 집합이면 리사이즈 비활성.
     /// </summary>
-    property ResizeEdges: TSCResizeEdges read FResizeEdges write FResizeEdges;
+    property ResizeEdges: TResizeEdges read FResizeEdges write FResizeEdges;
     /// <summary>
     ///   CSS 스타일 클래스(공백 구분 다중). 변경 시 다시 그립니다.
     /// </summary>
@@ -1294,7 +1294,7 @@ type
     /// </remarks>
     procedure PropagateDensity;
     /// <summary>ISCDensityScope — 이 컨트롤이 지정한 밀도.</summary>
-    function  ScopeDensity: TSCDensity;
+    function  ScopeDensity: TDensity;
 
     /// <summary>
     ///   포커스를 준다. <b>포커스를 받을 수 없는 상태면 조용히 넘어간다</b> —
@@ -1420,11 +1420,11 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: <c>PushLayer</c> 로 알파를 주면 중간 표면이 생겨 그 안의 ClearType 텍스트가 깨진다.
-    ///   그래서 레이어가 아니라 <c>TSCD2DCanvas.GlobalAlpha</c>(브러시 알파에 곱)로 구현했다.
+    ///   그래서 레이어가 아니라 <c>TD2DCanvas.GlobalAlpha</c>(브러시 알파에 곱)로 구현했다.
     ///   <para>windowed 컨트롤이라 <b>부모가 비쳐 보이지는 않는다</b> — 자기 배경 위에서의
     ///   불투명도다. 부모 배경과 섞으려면 컨트롤이 배경을 <c>ParentBgColor</c> 로 칠하면 된다.</para>
     ///   <para>주의: <b>public 이 아니라 published 다</b> — RTTI 로 찾는 프로퍼티 애니메이션
-    ///   (<c>TSCAnimate.Byte_(Ctrl, 'Opacity', ...)</c>)과 디자이너 노출을 위해서다.
+    ///   (<c>TAnimate.Byte_(Ctrl, 'Opacity', ...)</c>)과 디자이너 노출을 위해서다.
     ///   기본값 255 라 값을 바꾸지 않으면 .dfm 에 기록되지 않는다.</para>
     /// </remarks>
     property Opacity: Byte read FOpacity write SetOpacity default 255;
@@ -1450,7 +1450,7 @@ type
     ///   이 컨트롤(과 자식)의 밀도. <c>cdDefault</c> 면 부모 스코프나 전역을 따른다.
     ///   패널·폼에 지정하면 그 안의 입력 컨트롤이 전부 따라온다.
     /// </summary>
-    property Density: TSCDensity read FDensity write SetDensity default cdDefault;
+    property Density: TDensity read FDensity write SetDensity default cdDefault;
 
     /// <summary>
     ///   이 컨트롤이 <b>테마 색을 따를지</b>. 기본 True.
@@ -1495,8 +1495,8 @@ type
     ///   <para>VCL <c>PopupMenu</c> 는 <c>TPopupMenu</c> 만 받으므로 SC 메뉴는 여기에 건다. <c>.dfm</c> 에 그대로 저장된다.</para>
     ///   <para>주의: 순서는 <c>OnContextPopup</c>(Handled 면 끝) → <c>ContextMenu</c> → VCL <c>PopupMenu</c> 다 — 둘 다 걸면
     ///   <c>ContextMenu</c> 만 뜬다.</para>
-    ///   <para>주의: 스스로 우클릭 메뉴를 띄우는 컨트롤(<c>TSCNavView</c> 항목·<c>TSCPageControl</c> 탭)에는 걸지 않는다 —
-    ///   그 컨트롤의 메뉴와 겹쳐 뜬다. <c>TSCRibbon</c> 은 이 메뉴가 걸려 있으면 자기 메뉴를 띄우지 않는다.</para>
+    ///   <para>주의: 스스로 우클릭 메뉴를 띄우는 컨트롤(<c>TNavView</c> 항목·<c>TPageControl</c> 탭)에는 걸지 않는다 —
+    ///   그 컨트롤의 메뉴와 겹쳐 뜬다. <c>TRibbon</c> 은 이 메뉴가 걸려 있으면 자기 메뉴를 띄우지 않는다.</para>
     ///   <para>주의: 이 메뉴 항목의 <c>Shortcut</c> 은 포커스가 이 컨트롤(또는 그 자손)에 있을 때만 키로 실행된다.</para>
     /// </remarks>
     property ContextMenu: TComponent read FContextMenu write SetContextMenu;
@@ -1535,7 +1535,7 @@ type
     FContextMenu: TComponent;
     FZoomFactor: Single;   { 앱 줌 누적 배율(1.0=없음) — Sc 가 함께 반영한다 }
     FAutomationId: string;
-    FD2DCanvas: TSCD2DCanvas;
+    FD2DCanvas: TD2DCanvas;
     FStyleClass: string;
     FTransparent: Boolean;
     FUseTheme: Boolean;
@@ -1546,7 +1546,7 @@ type
     FStyleCache: TDictionary<TSCStyleState, TSCStyle>;
     FStyleCacheThemeGen: Integer;
     FStyleCacheSheetGen: Integer;
-    FStyleCacheScopeSheet: TSCStyleSheet;
+    FStyleCacheScopeSheet: TStyleSheet;
     FStyleCacheScopeGen: Integer;
     FStyleCacheStyleClass: string;
 
@@ -1640,7 +1640,7 @@ type
     /// </summary>
     /// <param name="ACanvas">이미 열린 D2D 캔버스(<see cref="D2D"/> 와 같다).</param>
     /// <remarks>주의: <c>Exit</c> 로 일찍 나가도 된다 — 닫기는 베이스의 <c>finally</c> 가 한다.</remarks>
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); virtual;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); virtual;
     /// <summary>
     ///   <see cref="DoPaintD2D"/> 를 재정의했으면 프레임을 열어 그것을 부르고 반드시 닫는다. 아니면 <see cref="DoPaint"/>.
     /// </summary>
@@ -1681,7 +1681,7 @@ type
     /// </summary>
     /// <remarks>
     ///   주의: 기본 구현은 <c>Color</c> 다. 하지만 <c>Color</c> 를 놔둔 채 테마색을 직접 칠하는
-    ///   컨테이너가 있다(예: <c>TSCScrollBox</c> 는 <c>Theme('bg')</c> 를 칠하면서 <c>Color</c> 는
+    ///   컨테이너가 있다(예: <c>TScrollBox</c> 는 <c>Theme('bg')</c> 를 칠하면서 <c>Color</c> 는
     ///   VCL 기본값 그대로였다). 그런 부모 위에 둥근 컨트롤을 올리면 모서리 삼각형만 엉뚱한
     ///   색으로 메워져 <b>모서리가 각지고 거칠어 보인다</b>. 직접 칠하는 컨테이너는 이걸 override 한다.
     /// </remarks>
@@ -1706,7 +1706,7 @@ type
     /// <summary>
     ///   D2D 캔버스. BeginD2DPaint 후 사용.
     /// </summary>
-    property D2D: TSCD2DCanvas read FD2DCanvas;
+    property D2D: TD2DCanvas read FD2DCanvas;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -1780,8 +1780,8 @@ type
     ///   <para>VCL <c>PopupMenu</c> 는 <c>TPopupMenu</c> 만 받으므로 SC 메뉴는 여기에 건다. <c>.dfm</c> 에 그대로 저장된다.</para>
     ///   <para>주의: 순서는 <c>OnContextPopup</c>(Handled 면 끝) → <c>ContextMenu</c> → VCL <c>PopupMenu</c> 다 — 둘 다 걸면
     ///   <c>ContextMenu</c> 만 뜬다.</para>
-    ///   <para>주의: 스스로 우클릭 메뉴를 띄우는 컨트롤(<c>TSCNavView</c> 항목·<c>TSCPageControl</c> 탭)에는 걸지 않는다 —
-    ///   그 컨트롤의 메뉴와 겹쳐 뜬다. <c>TSCRibbon</c> 은 이 메뉴가 걸려 있으면 자기 메뉴를 띄우지 않는다.</para>
+    ///   <para>주의: 스스로 우클릭 메뉴를 띄우는 컨트롤(<c>TNavView</c> 항목·<c>TPageControl</c> 탭)에는 걸지 않는다 —
+    ///   그 컨트롤의 메뉴와 겹쳐 뜬다. <c>TRibbon</c> 은 이 메뉴가 걸려 있으면 자기 메뉴를 띄우지 않는다.</para>
     ///   <para>주의: 이 메뉴 항목의 <c>Shortcut</c> 은 포커스가 이 컨트롤(또는 그 자손)에 있을 때만 키로 실행된다.</para>
     /// </remarks>
     property ContextMenu: TComponent read FContextMenu write SetContextMenu;
@@ -1796,19 +1796,19 @@ type
   end;
 
   /// <summary>
-  ///   보더를 갖는 SC 윈도우 컨트롤 베이스. TSCBorder(테마·스타일시트 연동) + DrawBorder + 자식 인셋.
+  ///   보더를 갖는 SC 윈도우 컨트롤 베이스. TBorder(테마·스타일시트 연동) + DrawBorder + 자식 인셋.
   ///   보더가 필요한 컨트롤(컨테이너·카드·버튼류)이 상속한다. DrawBorder 는 각 컨트롤의 Paint 에서
   ///   BeginDraw 컨텍스트 내에 호출한다(자동 렌더 아님 — SC 컨트롤은 Paint 를 완전 재정의하므로).
   /// </summary>
-  TSCBorderedControl = class(TSCCustomControl)
+  TBorderedControl = class(TSCCustomControl)
   strict private
-    FBorder: TSCBorder;
-    FBorderEdges: TSCBorderEdges;
+    FBorder: TBorder;
+    FBorderEdges: TBorderEdges;
     FRoundRgnApplied: Boolean;
     FChildRgnHandles: TArray<HWND>;
     procedure BorderChanged(ASender: TObject);
-    procedure SetBorder(const AValue: TSCBorder);
-    procedure SetBorderEdges(const AValue: TSCBorderEdges);
+    procedure SetBorder(const AValue: TBorder);
+    procedure SetBorderEdges(const AValue: TBorderEdges);
     /// <summary>
     ///   둥근 테두리면 창 영역(window region)을 라운드 사각으로 잘라 <b>자식까지</b> 클리핑한다.
     ///   각진 테두리로 돌아가면 우리가 걸었던 영역만 해제한다.
@@ -1845,7 +1845,7 @@ type
     ///   거칠어 보이는 원인이 대개 이것이다.
     ///   <para>주의: <b>그래도 기본은 True 다.</b> 영역을 끄면 반지름 바깥의 모서리 삼각형에
     ///   <b>컨트롤 자신의 배경색</b>이 남는다 — 부모색으로 먼저 지우는 컨트롤만 꺼도 된다
-    ///   (<c>TSCCustomContainer.DrawContainerFrame</c> 이 <c>Clear(ParentBgColor)</c> 로
+    ///   (<c>TCustomContainer.DrawContainerFrame</c> 이 <c>Clear(ParentBgColor)</c> 로
     ///   그렇게 한다). 그 준비가 없는 컨트롤에서 끄면 모서리에 엉뚱한 색이 남는다.</para>
     ///   <para>주의: 자식 창 클리핑(<c>UpdateChildRegions</c>)은 <b>이것과 별개</b>다. 자식이
     ///   「창」이면 부모가 그 위에 그릴 수 없어 영역 말고는 길이 없다.</para>
@@ -1900,24 +1900,24 @@ type
     destructor Destroy; override;
   published
     /// <summary>보더 설정(표시/모양/굵기/색/모서리). 테마·스타일시트 연동.</summary>
-    property Border: TSCBorder read FBorder write SetBorder;
+    property Border: TBorder read FBorder write SetBorder;
     /// <summary>
     ///   개별로 켤 가장자리 집합(기본 빈 집합 = 사용 안 함). <see cref="Border"/> 의 전체
     ///   테두리와 <b>직교</b>한다 — 예: 툴바 하단에만 선을 두려면 <c>Border.Visible := False</c> 로
     ///   두고 <c>BorderEdges := [beBottom]</c>. 모서리 반경은 적용되지 않는다(단변 직선).
     /// </summary>
-    property BorderEdges: TSCBorderEdges read FBorderEdges write SetBorderEdges default [];
+    property BorderEdges: TBorderEdges read FBorderEdges write SetBorderEdges default [];
   end;
 
   /// <summary>
-  ///   보더를 갖는 SC 그래픽 컨트롤 베이스(HWND 없음). TSCBorder + DrawBorder.
+  ///   보더를 갖는 SC 그래픽 컨트롤 베이스(HWND 없음). TBorder + DrawBorder.
   ///   자식을 담지 않으므로 ClientRect 인셋은 없다. Transparent(TSCGraphicControl) 로 부모 투과 지원.
   /// </summary>
-  TSCBorderedGraphicControl = class(TSCGraphicControl)
+  TBorderedGraphicControl = class(TSCGraphicControl)
   strict private
-    FBorder: TSCBorder;
+    FBorder: TBorder;
     procedure BorderChanged(ASender: TObject);
-    procedure SetBorder(const AValue: TSCBorder);
+    procedure SetBorder(const AValue: TBorder);
   strict protected
     /// <summary>Border 를 ClientRect 에 그린다. 스타일시트+테마 캐스케이드. 하위 override 가능.</summary>
     procedure DrawBorder(AState: TSCStyleState = ssNormal); virtual;
@@ -1926,7 +1926,7 @@ type
     destructor Destroy; override;
   published
     /// <summary>보더 설정(표시/모양/굵기/색/모서리). 테마·스타일시트 연동.</summary>
-    property Border: TSCBorder read FBorder write SetBorder;
+    property Border: TBorder read FBorder write SetBorder;
   end;
 
 const
@@ -1939,7 +1939,7 @@ const
   ///   <b>컬럼 머리글</b> 표준 높이(96DPI 논리 px). 데이터 행 위에 얹히는 열 머리글 띠 전용입니다.
   /// </summary>
   /// <remarks>
-  ///   적용: <c>TSCGrid</c>(및 <c>TSCTreeList</c>) · <c>TSCListView</c> · <c>TSCListBox</c>.
+  ///   적용: <c>TSCGrid</c>(및 <c>TTreeList</c>) · <c>TListView</c> · <c>TListBox</c>.
   ///
   ///   주의: 값을 여기 한 곳에 둔다. 컨트롤마다 상수를 따로 가지면 나란히 놓았을 때
   ///   2px 씩 어긋난다.
@@ -1947,8 +1947,8 @@ const
   ///   주의: <b>패널 제목 헤더는 이 값이 아니라</b> <see cref="SC_PANEL_HEADER_HEIGHT"/> 를 쓴다 —
   ///   머리글 띠는 행과 같은 밀도여야 하고, 제목 헤더는 아이콘·검색창을 담아야 해서 성격이 다르다.
   ///
-  ///   주의: <b>일부러 맞추지 않은 것</b> — <c>TSCCustomTreeView</c> 30(검색 상자를 담는 스트립이라
-  ///   입력 컨트롤 높이에 종속) · <c>TSCLogViewer</c>(줄 높이 종속).
+  ///   주의: <b>일부러 맞추지 않은 것</b> — <c>TCustomTreeView</c> 30(검색 상자를 담는 스트립이라
+  ///   입력 컨트롤 높이에 종속) · <c>TLogViewer</c>(줄 높이 종속).
   /// </remarks>
   SC_HEADER_HEIGHT = 26;
 
@@ -1957,11 +1957,11 @@ const
   ///   캡션 띠의 공통 기본값입니다. 서로 다른 컨트롤을 나란히 놓아도 헤더 밑선이 한 줄로 맞습니다.
   /// </summary>
   /// <remarks>
-  ///   적용: <c>TSCNavView</c> · <c>TSCContentPanel</c>(제목 바) ·
-  ///   <c>TSCAccordion</c> · <c>TSCSplitPanel</c> · <c>TSCDockPanel</c> 캡션.
+  ///   적용: <c>TNavView</c> · <c>TContentPanel</c>(제목 바) ·
+  ///   <c>TAccordion</c> · <c>TSplitPanel</c> · <c>TDockPanel</c> 캡션.
   ///
-  ///   주의: 40 인 이유 — <c>TSCNavView</c> 헤더에 들어가는 검색창(28px)이 상하 6px 여백으로 딱 맞고,
-  ///   <c>TSCContentPanel</c> 이 폰트 기준으로 자동 계산하던 높이(12+글자높이+12 ≈ 39)와도
+  ///   주의: 40 인 이유 — <c>TNavView</c> 헤더에 들어가는 검색창(28px)이 상하 6px 여백으로 딱 맞고,
+  ///   <c>TContentPanel</c> 이 폰트 기준으로 자동 계산하던 높이(12+글자높이+12 ≈ 39)와도
   ///   거의 같아 기존 화면의 시각 변화가 가장 작다.
   /// </remarks>
   SC_PANEL_HEADER_HEIGHT = 40;
@@ -1971,7 +1971,7 @@ const
   ///   폭은 컨트롤 높이의 절반을 기준으로 하되 이 범위로 클램프합니다.
   /// </summary>
   /// <remarks>
-  ///   적용: <c>TSCSpinEdit</c> · <c>TSCDateTimePicker</c>.
+  ///   적용: <c>TSpinEdit</c> · <c>TDateTimePicker</c>.
   ///
   ///   주의: 하한이 필요한 이유 — 흔한 높이(26)에서 절반은 13px 이라 화살표가 좌우 여백 없이 답답하다.
   ///   주의: 상한이 필요한 이유 — 높이가 큰 컨트롤에서 버튼만 과도하게 넓어진다.
@@ -1995,7 +1995,7 @@ const
 /// <param name="APPI">현재 DPI. 논리 메트릭(파선 간격·이중선 간격·악센트바 폭 등) 스케일에 사용.</param>
 /// <param name="AFocused">포커스/활성 상태 여부. sbsFocusAccent 판정에 사용.</param>
 /// <param name="AAlpha">테두리 외곽선 알파(0.0~1.0). 기본 1.0. 카드 기본 외형은 0.5 로 그린다.</param>
-procedure SCRenderBorderStyle(AD2D: TSCD2DCanvas; const ARect: TRect; ABorderStyle: TSCBorderStyle;
+procedure SCRenderBorderStyle(AD2D: TD2DCanvas; const ARect: TRect; ABorderStyle: TSCBorderStyle;
   AColor: TColor; AWidth: Single; ARadius: Integer; APPI: Integer; AFocused: Boolean; AAlpha: Single = 1.0);
 
 /// <summary>
@@ -2004,7 +2004,7 @@ procedure SCRenderBorderStyle(AD2D: TSCD2DCanvas; const ARect: TRect; ABorderSty
 /// <remarks>
 ///   주의: <b>단축키를 보여 주는 자리는 전부 이것을 쓴다</b> — 메뉴·핫키 편집 칸·설정 콤보가
 ///   제각각 그리면 사용자가 <b>같은 것으로 못 읽는다</b>. 캡 자체는
-///   <c>TSCD2DCanvas.DrawKbdCap</c> 한 곳이 그리고, 이 함수는 <b>색만</b> 정한다 —
+///   <c>TD2DCanvas.DrawKbdCap</c> 한 곳이 그리고, 이 함수는 <b>색만</b> 정한다 —
 ///   캔버스는 테마를 모르므로 그 결정이 갈 곳이 없었고, 그래서 부르는 쪽마다 같은 식이
 ///   복사돼 있었다.
 ///   <para>주의: <b>바닥색은 부르는 쪽이 준다</b>(<paramref name="ABaseColor"/>) — 캡이 얹히는
@@ -2019,9 +2019,9 @@ procedure SCRenderBorderStyle(AD2D: TSCD2DCanvas; const ARect: TRect; ABorderSty
 /// <param name="ATextColor">글자색. <c>clNone</c>(기본)이면 <c>Theme('text')</c>.</param>
 /// <param name="AHeight">캡 높이(px). <b>0(기본)이면 표준 높이</b>(<c>AD2D.KbdCapHeight</c>).
 ///   주의: 줄 높이에 맞춰야 하는 자리(편집기 거터의 북마크 표식)에서만 값을 준다 — 까닭은
-///   <see cref="TSCD2DCanvas.DrawKbdCap"/> 의 같은 인자 설명에 있다.</param>
+///   <see cref="TD2DCanvas.DrawKbdCap"/> 의 같은 인자 설명에 있다.</param>
 /// <returns>그린 전체 너비(px). 빈 문자열이면 0.</returns>
-function SCDrawKbdShortcut(AD2D: TSCD2DCanvas; AX, AY: Integer; const AShortcut: string;
+function SCDrawKbdShortcut(AD2D: TD2DCanvas; AX, AY: Integer; const AShortcut: string;
   ABaseColor: TColor; ATextColor: TColor = clNone; AHeight: Integer = 0): Integer;
 
 /// <summary>
@@ -2073,13 +2073,13 @@ function SCSetFocus(AControl: TWinControl): Boolean;
 ///   <para>구분자(<c>\</c> <c>/</c>)가 없거나 마지막 조각조차 안 들어가면 빈 문자열을
 ///   돌려준다 — 가운데를 자를 근거가 없는 경우다.</para>
 /// </remarks>
-function SCPathEllipsisText(AD2D: TSCD2DCanvas; const AText: string;
+function SCPathEllipsisText(AD2D: TD2DCanvas; const AText: string;
   AMaxWidth: Integer): string;
 
 /// <summary>컨트롤 종류를 모르는 채 표시 글자를 넣는다.</summary>
 /// <param name="AControl">글자를 받을 컨트롤.</param>
 /// <param name="AText">넣을 글자. <b>빈 문자열이면 아무 일도 하지 않는다</b>.</param>
-/// <exception cref="ESCControlError">
+/// <exception cref="EControlError">
 ///   글자를 넘겼는데 그 컨트롤이 <c>SetDisplayText</c> 를 재정의하지 않은 경우.
 /// </exception>
 /// <remarks>
@@ -2127,11 +2127,11 @@ var
   /// </summary>
   /// <remarks>
   ///   DC 렌더타깃은 그릴 때마다 BeginDraw ≈1.5ms + EndDraw ≈1ms 를 고정으로 낸다 — 창 렌더타깃은
-  ///   그 고정비가 거의 없다(TSCListBox 그리기 2.8~3.4ms 대 0.6~0.7ms).
+  ///   그 고정비가 거의 없다(TListBox 그리기 2.8~3.4ms 대 0.6~0.7ms).
   ///   <para>창 없는 자식(라벨 등)을 품은 컨테이너는 켜져 있어도 DC 렌더타깃 + 더블 버퍼로 남는다
   ///   (<see cref="TSCCustomControl.WantsHwndCanvas"/>). 디자이너에서도 DC 다.</para>
   ///   <para>주의: <b>끄는 것이 맞는 경우</b>: 컨트롤을 VCL <c>PaintTo</c>·<c>WM_PRINTCLIENT</c> 로
-  ///   비트맵에 떠 내는 코드가 있을 때(빈 그림이 된다 — <c>TSCD2DBitmapCanvas</c> 로 그릴 것),
+  ///   비트맵에 떠 내는 코드가 있을 때(빈 그림이 된다 — <c>TD2DBitmapCanvas</c> 로 그릴 것),
   ///   <c>SC_USE_COMPOSITED</c>(폼의 <c>WS_EX_COMPOSITED</c>)를 켠 빌드.
   ///   <c>PrintWindow(PW_RENDERFULLCONTENT)</c> 캡처는 정상이다.</para>
   ///   <para>폼을 만들기 전에 정한다. 이미 그려진 컨트롤은 다음 그리기에서 옮겨 간다.</para>
@@ -2196,7 +2196,7 @@ type
   /// </summary>
   /// <param name="AForm">검사할 폼.</param>
   /// <returns>밴드 폭(px). 0 이면 이 폼은 대상이 아니다(최대화 상태·일반 폼 등).</returns>
-  TSCFramelessBandFunc = function(AForm: TCustomForm): Integer;
+  TFramelessBandFunc = function(AForm: TCustomForm): Integer;
 
 /// <summary>
 ///   프레임리스 폼이 자기 리사이즈 밴드 폭을 알려 주는 훅을 등록합니다.
@@ -2212,7 +2212,7 @@ type
 ///   있으면 히트 테스트를 그 자식이 처리하므로 <b>폼의 <c>WM_NCHITTEST</c> 가 아예 호출되지
 ///   않아</b> 리사이즈 코드가 도달하지 못했다. 자식이 가장자리에서 비켜 주어야 한다.</para>
 /// </remarks>
-procedure SCSetFramelessBandFunc(const AFunc: TSCFramelessBandFunc);
+procedure SCSetFramelessBandFunc(const AFunc: TFramelessBandFunc);
 
 /// <summary>
 ///   주어진 폼의 리사이즈 밴드 폭(px). 훅이 없거나 대상이 아니면 0.
@@ -2272,7 +2272,7 @@ function SCIsFontStored(AFont: TFont; AParentFont: Boolean; ABaseSize: Integer =
 function SCStoredUnlessDefault(AComponent: TComponent; AIsDefault: Boolean): Boolean;
 
 type
-  /// <summary>단추의 <c>ModalResult</c> 를 폼 대신 받는 자리 — 폼 안 대화상자(<c>TSCInlineDialog</c>)가 구현한다.</summary>
+  /// <summary>단추의 <c>ModalResult</c> 를 폼 대신 받는 자리 — 폼 안 대화상자(<c>TInlineDialog</c>)가 구현한다.</summary>
   /// <remarks>주의: 이것이 없으면 폼 안 대화상자의 「확인」이 폼의 <c>ModalResult</c> 를 세워, 폼이 모달 대화상자이면 그 창이 닫힌다.</remarks>
   ISCModalScope = interface
     ['{6F1E2B7A-4C3D-4E8F-9A1B-2C3D4E5F6A7B}']
@@ -2293,7 +2293,7 @@ type
   ///     <c>SetFocus</c> 는 그대로다.
   ///   주의: 델파이는 한 타입에 도우미를 하나만 쓴다 — <c>TWinControl</c> 도우미를 따로 만들면 이것이 가려진다.
   /// </remarks>
-  TSCWinControlFocusHelper = class helper for TWinControl
+  TWinControlFocusHelper = class helper for TWinControl
   public
     /// <summary>받을 수 있으면 포커스를 준다. 못 받으면 조용히 넘어간다.</summary>
     procedure SetFocus;
@@ -2311,7 +2311,7 @@ type
   /// <summary>
   ///   디자이너 갈고리 — 디자인 패키지가 채운다. 런타임 패키지는 <c>DesignIntf</c> 를 볼 수 없다.
   /// </summary>
-  TSCDesignHooks = record
+  TDesignHooks = record
     /// <summary>내부 요소(열·탭·단추 …)를 Object Inspector 에 올린다.</summary>
     Select: procedure(AControl: TControl; AItem: TPersistent);
     /// <summary>컴포넌트 편집기의 기본 동작(컴포넌트 더블클릭과 같다).</summary>
@@ -2320,7 +2320,7 @@ type
 
 var
   /// <summary>디자이너 갈고리. 디자인 패키지가 없으면 비어 있다(아무 일도 하지 않는다).</summary>
-  SCDesignHooks: TSCDesignHooks;
+  SCDesignHooks: TDesignHooks;
 
 /// <summary>내부 요소를 Object Inspector 에 올린다(디자인 중, 갈고리가 있을 때만).</summary>
 /// <param name="AControl">요소를 가진 컨트롤.</param>
@@ -2355,7 +2355,7 @@ uses
   {$IFDEF FPC}Winapi.D2D1,{$ENDIF}   { TD2D1Matrix3x2F — 공유 프레임의 원점 변환 }
   SCColor,      { TColorHelper.AdjustBrightness — SCDrawKbdShortcut 이 캡 배경을 뽑는다 }
   SCCrashReport,
-  SCD2DHwnd,    { TSCD2DHwndCanvas — SCUseHwndRenderTarget 가 켜지면 창 렌더타깃 }
+  SCD2DHwnd,    { TD2DHwndCanvas — SCUseHwndRenderTarget 가 켜지면 창 렌더타깃 }
   SCGlobal,
   SCHtmlText,   { HtmlTextToPlain — 아래 initialization 이 UIA 태그 제거기로 등록한다 }
   SCLang,
@@ -2365,7 +2365,7 @@ uses
 type
   { <c>TControl.Caption</c> 은 <c>protected</c> 라 밖에서 읽고 쓸 수 없다 — 파생 선언으로
     가시성을 연다(VCL 에서 오래 쓰는 수법). <see cref="SCApplyDisplayText"/> 가 쓴다. }
-  TSCCaptionAccess = class(TControl);
+  TCaptionAccess = class(TControl);
 
 {$REGION '휠 배달'}
 
@@ -2386,7 +2386,7 @@ type
 {$IFDEF FPC}
 { 플랫폼: 폼이 휠을 커서 아래 컨트롤로 보낸다(UI.Controls) — 배달 훅이 필요 없다. 부르는 자리는 그대로 둔다. }
 type
-  TSCWheelDelivery = class
+  TWheelDelivery = class
   public
     procedure Attach;
     procedure Detach;
@@ -2394,22 +2394,22 @@ type
   end;
 
 var
-  GWheelDelivery: TSCWheelDelivery = nil;
+  GWheelDelivery: TWheelDelivery = nil;
 
-procedure TSCWheelDelivery.Attach;
+procedure TWheelDelivery.Attach;
 begin
 end;
 
-procedure TSCWheelDelivery.Detach;
+procedure TWheelDelivery.Detach;
 begin
 end;
 
-procedure TSCWheelDelivery.Ensure;
+procedure TWheelDelivery.Ensure;
 begin
 end;
 {$ELSE}
 type
-  TSCWheelDelivery = class
+  TWheelDelivery = class
   private
     FPrev: TMessageEvent;
     FRefs: Integer;
@@ -2422,9 +2422,9 @@ type
   end;
 
 var
-  GWheelDelivery: TSCWheelDelivery = nil;
+  GWheelDelivery: TWheelDelivery = nil;
 
-procedure TSCWheelDelivery.Attach;
+procedure TWheelDelivery.Attach;
 begin
   Inc(FRefs);
   if FRefs = 1 then
@@ -2434,7 +2434,7 @@ begin
   end;
 end;
 
-procedure TSCWheelDelivery.Ensure;
+procedure TWheelDelivery.Ensure;
 begin
   { 주의: Application.OnMessage 는 자리가 하나다. 폼에 TApplicationEvents 를 올리거나 앱이 처리기를 대입하면
     우리 것이 조용히 밀려나 커서 아래 컨트롤로의 휠 배달이 죽는다. 밀려났으면 그 처리기를 앞에 두고 다시 건다. }
@@ -2445,7 +2445,7 @@ begin
   end;
 end;
 
-procedure TSCWheelDelivery.Detach;
+procedure TWheelDelivery.Detach;
 begin
   if FRefs <= 0 then
   begin
@@ -2466,7 +2466,7 @@ begin
   end;
 end;
 
-procedure TSCWheelDelivery.AppMessage(var AMsg: TMsg; var AHandled: Boolean);
+procedure TWheelDelivery.AppMessage(var AMsg: TMsg; var AHandled: Boolean);
 begin
   if Assigned(FPrev) then
   begin
@@ -2535,7 +2535,7 @@ end;
 {$ENDREGION}
 
 
-procedure SCApplyErrorHint(AControl: TControl; const AError: string; var ASaved: TSCSavedHint);
+procedure SCApplyErrorHint(AControl: TControl; const AError: string; var ASaved: TSavedHint);
 begin
   if not Assigned(AControl) then
   begin
@@ -2629,7 +2629,7 @@ type
   { 주의: AlphaBlend/AlphaBlendValue 는 TCustomForm 에서 protected 이고 TForm 에서만 published 된다.
     팝업 창들은 TForm 이 아니라 TCustomForm 을 직접 상속하므로(디자이너 폼이 아니다)
     같은 유닛의 파생 선언을 거쳐 접근한다 — 널리 쓰이는 관용구다. }
-  TSCFormAlphaAccess = class(TCustomForm);
+  TFormAlphaAccess = class(TCustomForm);
 
 /// <summary>이 창을 페이드로 띄울지 — 애니메이션이 꺼져 있거나 시간이 0 이면 하지 않는다.</summary>
 function CanFadePopup(AForm: TCustomForm): Boolean;
@@ -2662,8 +2662,8 @@ begin
     Exit;
   end;
 
-  TSCFormAlphaAccess(AForm).AlphaBlend := True;
-  TSCFormAlphaAccess(AForm).AlphaBlendValue := 0;
+  TFormAlphaAccess(AForm).AlphaBlend := True;
+  TFormAlphaAccess(AForm).AlphaBlendValue := 0;
 end;
 
 procedure SCFadeInPopupRun(AForm: TCustomForm);
@@ -2682,7 +2682,7 @@ begin
   TSCAnimEngine.Start(AForm, SCPopupFadeMs, ekOutQuad,
     procedure(AProgress: Single)
     begin
-      TSCFormAlphaAccess(LForm).AlphaBlendValue := Round(255 * AProgress);
+      TFormAlphaAccess(LForm).AlphaBlendValue := Round(255 * AProgress);
     end,
     nil, 0, False);
 end;
@@ -2694,9 +2694,9 @@ end;
 var
   { 프레임리스 폼의 리사이즈 밴드 폭 공급자. SCForm 의 initialization 이 등록한다 —
     이 유닛은 SCForm 을 알지 않는다(SCSetFramelessBandFunc 의 remarks 참조). }
-  GFramelessBandFunc: TSCFramelessBandFunc = nil;
+  GFramelessBandFunc: TFramelessBandFunc = nil;
 
-procedure SCSetFramelessBandFunc(const AFunc: TSCFramelessBandFunc);
+procedure SCSetFramelessBandFunc(const AFunc: TFramelessBandFunc);
 begin
   GFramelessBandFunc := AFunc;
 end;
@@ -2713,8 +2713,8 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCBorderStyleHelper'}
-function TSCBorderStyleHelper.ToString: string;
+{$REGION 'TBorderStyleHelper'}
+function TBorderStyleHelper.ToString: string;
 begin
   case Self of
     sbsNone:
@@ -2744,7 +2744,7 @@ begin
   end;
 end;
 
-class function TSCBorderStyleHelper.FromString(const AStr: string): TSCBorderStyle;
+class function TBorderStyleHelper.FromString(const AStr: string): TSCBorderStyle;
 begin
   var LKey := LowerCase(Trim(AStr));
 
@@ -2807,7 +2807,7 @@ end;
 { 보더 스타일별 D2D 렌더 — TSCCustomControl/TSCGraphicControl 의 두 StyleDrawBorder 가 공유한다.
   AColor/AWidth/ARadius 는 이미 해석·DPI 스케일된 값이며, 논리 메트릭(dash 간격·이중선 간격·
   악센트바 폭·섀도 오프셋 등)만 여기서 APPI 로 스케일한다. AFocused 는 sbsFocusAccent 판정용. }
-procedure SCRenderBorderStyle(AD2D: TSCD2DCanvas; const ARect: TRect; ABorderStyle: TSCBorderStyle;
+procedure SCRenderBorderStyle(AD2D: TD2DCanvas; const ARect: TRect; ABorderStyle: TSCBorderStyle;
   AColor: TColor; AWidth: Single; ARadius: Integer; APPI: Integer; AFocused: Boolean; AAlpha: Single = 1.0);
 
   function LScale(AValue: Integer): Integer;
@@ -3014,7 +3014,7 @@ begin
   end;
 end;
 
-function SCDrawKbdShortcut(AD2D: TSCD2DCanvas; AX, AY: Integer; const AShortcut: string;
+function SCDrawKbdShortcut(AD2D: TD2DCanvas; AX, AY: Integer; const AShortcut: string;
   ABaseColor: TColor; ATextColor: TColor = clNone; AHeight: Integer = 0): Integer;
 const
   { 바닥에서 틀 밝기 — 96DPI 와 무관한 색 값이다. 밝은 테마는 어둡게, 어두운 테마는
@@ -3087,7 +3087,7 @@ begin
   Result := AValue * APPI / 96;
 end;
 
-function SCPathEllipsisText(AD2D: TSCD2DCanvas; const AText: string;
+function SCPathEllipsisText(AD2D: TD2DCanvas; const AText: string;
   AMaxWidth: Integer): string;
 const
   CEllipsis = '…';
@@ -3171,9 +3171,9 @@ begin
         게이트도 잡지 못한다.
       주의: <b>이름과 같을 때만</b> 지운다 — 부르는 쪽이 그 전에 일부러 넣어 둔 캡션은 남긴다. }
     if (csSetCaption in AControl.ControlStyle) and (AControl.Name <> '') and
-      SameText(TSCCaptionAccess(AControl).Caption, AControl.Name) then
+      SameText(TCaptionAccess(AControl).Caption, AControl.Name) then
     begin
-      TSCCaptionAccess(AControl).Caption := '';
+      TCaptionAccess(AControl).Caption := '';
     end;
 
     Exit;
@@ -3192,7 +3192,7 @@ begin
 
   if not LTaken then
   begin
-    raise ESCControlError.CreateFmt(
+    raise EControlError.CreateFmt(
       SRes(@SBaseDisplayTextNotAcceptedFormat),
       [AControl.ClassName]);
   end;
@@ -3383,9 +3383,9 @@ begin
     FInPaintWindow := False;
 
     { 걸어 둔 것이 불리지 않았으면 다음 프레임(측정용 BeginD2DPaint 따위)에 새지 않게 걷는다. }
-    if Assigned(FD2DCanvas) and (FD2DCanvas is TSCD2DCanvas) then
+    if Assigned(FD2DCanvas) and (FD2DCanvas is TD2DCanvas) then
     begin
-      TSCD2DCanvas(FD2DCanvas).BeforeEndDraw := nil;
+      TD2DCanvas(FD2DCanvas).BeforeEndDraw := nil;
     end;
   end;
 
@@ -3410,17 +3410,17 @@ begin
   end;
 end;
 
-function TSCCustomControl.GetKeyBindings: TSCKeyBindings;
+function TSCCustomControl.GetKeyBindings: TKeyBindings;
 begin
   if not Assigned(FKeyBindings) then
   begin
-    FKeyBindings := TSCKeyBindings.Create;
+    FKeyBindings := TKeyBindings.Create;
   end;
 
   Result := FKeyBindings;
 end;
 
-function TSCCustomControl.AddKeyEvent(AKey: Word; AProc: TSCKeyProc;
+function TSCCustomControl.AddKeyEvent(AKey: Word; AProc: TKeyProc;
   AShift: TShiftState): TSCCustomControl;
 begin
   GetKeyBindings.Add(AKey, AProc, AShift);
@@ -3471,7 +3471,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCCustomControl.LogUIANotify(AKind: TSCUIANotifyKind; AId: Cardinal;
+procedure TSCCustomControl.LogUIANotify(AKind: TUIANotifyKind; AId: Cardinal;
   const AOld, ANew: OleVariant);
 begin
   var LProc := SCUIANotifyLog;
@@ -3619,7 +3619,7 @@ begin
   { 주의: 첫 SC 컨트롤이 만들어질 때 한 번만 건다(참조 셈). SC 컨트롤이 없는 앱은 지불하지 않는다. }
   if not Assigned(GWheelDelivery) then
   begin
-    GWheelDelivery := TSCWheelDelivery.Create;
+    GWheelDelivery := TWheelDelivery.Create;
   end;
 
   GWheelDelivery.Attach;
@@ -3737,7 +3737,7 @@ begin
   end;
 end;
 
-function TSCCustomControl.SubstituteCanvas(ACanvas: TSCD2DCanvas): TSCD2DCanvas;
+function TSCCustomControl.SubstituteCanvas(ACanvas: TD2DCanvas): TD2DCanvas;
 begin
   Result := FD2DCanvas;
   FD2DCanvas := ACanvas;
@@ -3761,7 +3761,7 @@ begin
 
   if FD2DCanvas = nil then
   begin
-    FD2DCanvas := TSCD2DCanvas.Create;
+    FD2DCanvas := TD2DCanvas.Create;
   end;
 
   var LBase: TD2D1Matrix3x2F;
@@ -3805,25 +3805,25 @@ end;
     Exit;
 
   { 창 렌더타깃으로 옮긴다 — 재기만 하던 DC 캔버스(창이 생기기 전에 만든 것)이거나,
-    스위치를 켜기 전에 만든 것. 주의: 정확히 TSCD2DCanvas 일 때만 바꾼다: SubstituteCanvas 로
+    스위치를 켜기 전에 만든 것. 주의: 정확히 TD2DCanvas 일 때만 바꾼다: SubstituteCanvas 로
     끼워 둔 남의 캔버스(인쇄·내보내기)를 여기서 풀어 버리면 안 된다. }
   // 앞 프레임이 닫히지 않고 끝났으면(예외 등) 빌려 쓴 캔버스가 그대로다 — 제자리로 돌려 놓고 시작한다.
   RestoreParkedCanvas;
 
   var LWantHwnd := WantsHwndCanvas;
-  if LWantHwnd and (FD2DCanvas <> nil) and (FD2DCanvas.ClassType = TSCD2DCanvas) then
+  if LWantHwnd and (FD2DCanvas <> nil) and (FD2DCanvas.ClassType = TD2DCanvas) then
   begin
     FreeAndNil(FD2DCanvas);
   end
   else
-  if not LWantHwnd and (FD2DCanvas is TSCD2DHwndCanvas) then
+  if not LWantHwnd and (FD2DCanvas is TD2DHwndCanvas) then
   begin
     // 창 캔버스로 그리다가 라벨 같은 창 없는 자식이 들어왔다 — DC 캔버스로 되돌린다.
     FreeAndNil(FD2DCanvas);
   end;
 
   InitD2D;
-  var LHwndCanvas := FD2DCanvas is TSCD2DHwndCanvas;
+  var LHwndCanvas := FD2DCanvas is TD2DHwndCanvas;
 
   { 주의: 창 렌더타깃은 <b>자기 창에만</b> 그린다. 그런데 그리라고 받은 DC 가 이 창의 것이 아닐 때가 있다 —
     자식의 바탕을 부모에게 그려 달라는 요청(WM_PRINTCLIENT: 테마 체크박스·그룹박스·프레임의 ParentBackground),
@@ -3833,7 +3833,7 @@ end;
   begin
     if FForeignCanvas = nil then
     begin
-      FForeignCanvas := TSCD2DCanvas.Create;
+      FForeignCanvas := TD2DCanvas.Create;
     end;
 
     FParkedCanvas := FD2DCanvas;
@@ -3863,7 +3863,7 @@ end;
 
   if LBegun then
   begin
-    // 장치를 잃어 프레임이 버려지면 다시 그리게 한다(TSCD2DCanvas.OnFrameLost 참조).
+    // 장치를 잃어 프레임이 버려지면 다시 그리게 한다(TD2DCanvas.OnFrameLost 참조).
     FD2DCanvas.OnFrameLost := HandleFrameLost;
 
     { 배율 + 글꼴 — 재는 경로와 같은 준비를 쓴다(PrepareCanvasFont 주석 참조). }
@@ -3909,9 +3909,9 @@ end;
 
   { 덧그리기를 이 프레임의 끝에 건다(PaintWindow 주석). 주의: PaintWindow 안에서만 — 이 함수는
     측정 경로에서도 불리는데, 거기서 덧그리기가 돌면 그리지도 않는 프레임에 사용자 코드가 돈다. }
-  if FInPaintWindow and Assigned(FOnAfterPaint) and (FD2DCanvas is TSCD2DCanvas) then
+  if FInPaintWindow and Assigned(FOnAfterPaint) and (FD2DCanvas is TD2DCanvas) then
   begin
-    TSCD2DCanvas(FD2DCanvas).BeforeEndDraw :=
+    TD2DCanvas(FD2DCanvas).BeforeEndDraw :=
       procedure
       begin
         if not Assigned(FOnAfterPaint) or (csDestroying in ComponentState) then
@@ -3953,19 +3953,19 @@ end;
 end;
 {$ENDIF}
 
-procedure TSCCustomControl.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSCCustomControl.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 재정의한 컨트롤만 그린다 — 베이스는 그릴 것이 없다. }
 end;
 
 type
-  TSCD2DPaintHook = procedure(ACanvas: TSCD2DCanvas) of object;
+  TD2DPaintHook = procedure(ACanvas: TD2DCanvas) of object;
 
 procedure TSCCustomControl.Paint;
 begin
   { 주의: <b>DoPaintD2D 를 재정의한 컨트롤에서만</b> 프레임을 연다. 안 그러면 Paint 를 직접 재정의하고
     맨 앞에서 inherited 를 부르는 기존 컨트롤이 빈 프레임을 한 번 내보내 깜빡인다. }
-  var LHook: TSCD2DPaintHook := DoPaintD2D;
+  var LHook: TD2DPaintHook := DoPaintD2D;
 
   if TMethod(LHook).Code = @TSCCustomControl.DoPaintD2D then
   begin
@@ -4037,7 +4037,7 @@ begin
   { 주의: 창이 다시 만들어지면(RecreateWnd) 핸들이 바뀐다 — 옛 창에 묶인 렌더타깃에 그리면
     아무것도 보이지 않는다. 다음 그리기의 InitD2D 가 새 창으로 다시 만든다. }
   RestoreParkedCanvas;
-  if FD2DCanvas is TSCD2DHwndCanvas then
+  if FD2DCanvas is TD2DHwndCanvas then
   begin
     FreeAndNil(FD2DCanvas);
   end;
@@ -4050,7 +4050,7 @@ begin
   { 서브클래스에서 오버라이드 — TWinControl 자식 생성 등 }
 end;
 
-function TSCCustomControl.HitTestEdge(AX, AY: Integer): TSCResizeEdge;
+function TSCCustomControl.HitTestEdge(AX, AY: Integer): TResizeEdge;
 begin
   { 주의: 히트 폭은 96DPI 논리값이다 — IsOnEdge 와 같은 Sc() 로 올린다. }
   var LZone := Sc(CResizeHitZone);
@@ -4097,11 +4097,11 @@ begin
     창 캔버스로 바꾼다. }
   if WantsHwndCanvas and HandleAllocated then
   begin
-    FD2DCanvas := TSCD2DHwndCanvas.Create(Handle);
+    FD2DCanvas := TD2DHwndCanvas.Create(Handle);
   end
   else
   begin
-    FD2DCanvas := TSCD2DCanvas.Create;
+    FD2DCanvas := TD2DCanvas.Create;
   end;
 
   PrepareCanvasFont;
@@ -4133,7 +4133,7 @@ begin
   if AText = '' then
     Exit(0);
 
-  { 주의: <b>재려고 캔버스를 만들지 않는다.</b> <c>TSCD2DCanvas</c> 하나가 <b>70ms</b> 다
+  { 주의: <b>재려고 캔버스를 만들지 않는다.</b> <c>TD2DCanvas</c> 하나가 <b>70ms</b> 다
     (D2D DC 렌더타깃을 만든다). 아직 한 번도 그리지 않은 컨트롤이
     글자를 재려고 그 값을 치르면, 화면에 나오기도 <b>전에</b> 기동이 그만큼 늦어진다.
     그리기용 캔버스가 이미 있으면 그것으로 재고(같은 준비를 거쳐야 잰 값과 그린 값이 맞는다),
@@ -4202,7 +4202,7 @@ begin
   if AText = '' then
     Exit(0);
 
-  { 주의: <b>재려고 캔버스를 만들지 않는다.</b> <c>TSCD2DCanvas</c> 하나가 <b>70ms</b> 다
+  { 주의: <b>재려고 캔버스를 만들지 않는다.</b> <c>TD2DCanvas</c> 하나가 <b>70ms</b> 다
     (D2D DC 렌더타깃을 만든다). 아직 한 번도 그리지 않은 컨트롤이
     글자를 재려고 그 값을 치르면, 화면에 나오기도 <b>전에</b> 기동이 그만큼 늦어진다.
     그리기용 캔버스가 이미 있으면 그것으로 재고(같은 준비를 거쳐야 잰 값과 그린 값이 맞는다),
@@ -4342,11 +4342,11 @@ end;
 
 type
   { ActionLink(protected)를 읽는 접근자. }
-  TSCClickControlAccess = class(TControl);
+  TClickControlAccess = class(TControl);
 
 procedure SCDispatchClick(AControl: TControl; const AHandler: TNotifyEvent);
 begin
-  var LLink := TSCClickControlAccess(AControl).ActionLink;
+  var LLink := TClickControlAccess(AControl).ActionLink;
   var LAction := AControl.Action;
 
   { 처리기가 따로 달려 있으면(액션의 OnExecute 가 아닌 것) 그것이 이긴다 — TControl.Click 과 같은 규칙. }
@@ -4787,7 +4787,7 @@ begin
   Result := (csAncestor in AComponent.ComponentState) or not AIsDefault;
 end;
 
-procedure TSCWinControlFocusHelper.SetFocus;
+procedure TWinControlFocusHelper.SetFocus;
 begin
   if SCCanTakeFocus(Self) then
   begin
@@ -4867,7 +4867,7 @@ begin
     CancelPointerTracking;
   end;
 
-  // 마우스가 들어올 때 휠 배달이 아직 걸려 있는지 본다(TSCWheelDelivery.Ensure 참조).
+  // 마우스가 들어올 때 휠 배달이 아직 걸려 있는지 본다(TWheelDelivery.Ensure 참조).
   if (AMessage.Msg = CM_MOUSEENTER) and Assigned(GWheelDelivery) then
   begin
     GWheelDelivery.Ensure;
@@ -4954,7 +4954,7 @@ begin
   inherited;
 end;
 
-function TSCCustomControl.EnsureStyleCacheFresh(out AScopeSheet: TSCStyleSheet; out AScopeGen: Integer): Boolean;
+function TSCCustomControl.EnsureStyleCacheFresh(out AScopeSheet: TStyleSheet; out AScopeGen: Integer): Boolean;
 begin
   // 부모 폼이 ISCStyleScope 면 폼-로컬 시트를 전역 위에 캐스케이드(폼 우선)
   var LScope := ScOwningStyleForm(Self);
@@ -4968,18 +4968,18 @@ begin
   end;
 
   var LThemeGen := ThemeGeneration;
-  var LSheetGen := TSCStyleManager.Instance.SheetGeneration;
+  var LSheetGen := TStyleManager.Instance.SheetGeneration;
 
   { 무효화 판정 — 스탬프(테마 세대·앱 시트 세대·폼 스코프 시트·스코프 세대·StyleClass)가
     마지막 캐시 시점과 하나라도 다르면 전체를 비우고 다시 채운다. 이 다섯 값의 조합이
     ResolvedStyle 이 바뀔 수 있는 원인 전부다 — 테마 변경(ThemeChanged), 앱 시트
-    재로드(TSCStyleManager.LoadFromText → SheetGeneration 증가), StyleClass 변경.
+    재로드(TStyleManager.LoadFromText → SheetGeneration 증가), StyleClass 변경.
     주의: 스코프 시트/세대도 넣었다 — 폼-로컬 CSS 가 다시 로드되거나(ScopeStyleGen 증가) 컨트롤이
     다른 폼으로 재부모(reparent)되면(ScopeStyleSheet 포인터가 바뀜) 위 세 트리거만으로는
     잡히지 않는다. 여기서 값 비교가 아니라 "스탬프 전체 비교"로 처리하므로 ThemeChanged 를
-    override 하고 inherited 를 안 부르는 서브클래스(실제로 존재 — TSCButton/TSCTabControl 등)가
+    override 하고 inherited 를 안 부르는 서브클래스(실제로 존재 — TSCButton/TTabControl 등)가
     있어도 안전하다: 캐시 클리어를 가상 메서드 체인에 맡기지 않고, 조회 시점마다 직접 비교한다.
-    주의: StyleCacheStampChanged(FColors 캐시를 스스로 들고 있는 TSCGrid/TSCStatusBar 등이 재사용)도
+    주의: StyleCacheStampChanged(FColors 캐시를 스스로 들고 있는 TSCGrid/TStatusBar 등이 재사용)도
     바로 이 판정을 그대로 타므로, 무효화 조건이 두 곳에서 따로 정의되지 않는다. }
   Result := (FStyleCacheThemeGen <> LThemeGen) or (FStyleCacheSheetGen <> LSheetGen) or
      (FStyleCacheScopeSheet <> AScopeSheet) or (FStyleCacheScopeGen <> AScopeGen) or
@@ -5025,10 +5025,10 @@ begin
   // 런타임에는 호출되지 않아 회귀가 없다.
   if csDesigning in ComponentState then
   begin
-    TSCStyleManager.Instance.EnsureDesignLoaded;
+    TStyleManager.Instance.EnsureDesignLoaded;
   end;
 
-  var LScopeSheet: TSCStyleSheet;
+  var LScopeSheet: TStyleSheet;
   var LScopeGen: Integer;
 
   EnsureStyleCacheFresh(LScopeSheet, LScopeGen);
@@ -5043,12 +5043,12 @@ begin
 
   if LScopeSheet <> nil then
   begin
-    Result := TSCStyleManager.Instance.Resolve(ClassType, FStyleClass, AState,
+    Result := TStyleManager.Instance.Resolve(ClassType, FStyleClass, AState,
       LScopeSheet, LScopeGen, APart);
   end
   else
   begin
-    Result := TSCStyleManager.Instance.Resolve(ClassType, FStyleClass, AState, nil, 0, APart);
+    Result := TStyleManager.Instance.Resolve(ClassType, FStyleClass, AState, nil, 0, APart);
   end;
 
   FStyleCache.Add(LKey, Result);
@@ -5277,7 +5277,7 @@ end;
 
 function TSCCustomControl.StyleCacheStampChanged: Boolean;
 begin
-  var LScopeSheet: TSCStyleSheet;
+  var LScopeSheet: TStyleSheet;
   var LScopeGen: Integer;
 
   Result := EnsureStyleCacheFresh(LScopeSheet, LScopeGen);
@@ -5336,7 +5336,7 @@ end;
 
 type
   // 부모 컨트롤의 protected Color 에 접근하기 위한 캐스트 액세서.
-  TSCColorAccess = class(TControl);
+  TColorAccess = class(TControl);
 
 function TSCCustomControl.PaintedBgColor: TColor;
 begin
@@ -5368,14 +5368,14 @@ begin
   if Parent <> nil then
   begin
     { 주의: 부모가 SC 컨트롤이면 <b>실제로 칠하는 색</b>을 묻는다. Color 프로퍼티만 읽으면,
-      Color 를 놔둔 채 테마색을 칠하는 컨테이너(TSCScrollBox 등) 위에서 모서리가 어긋난다. }
+      Color 를 놔둔 채 테마색을 칠하는 컨테이너(TScrollBox 등) 위에서 모서리가 어긋난다. }
     if Parent is TSCCustomControl then
     begin
       Result := TSCCustomControl(Parent).PaintedBgColorFor(Self);
     end
     else
     begin
-      Result := TSCColorAccess(Parent).Color;
+      Result := TColorAccess(Parent).Color;
     end;
   end;
 
@@ -5565,7 +5565,7 @@ begin
   end;
 end;
 
-procedure TSCCustomControl.ApplyDensity(ADensity: TSCDensity);
+procedure TSCCustomControl.ApplyDensity(ADensity: TDensity);
 begin
   // 기본은 무시. 입력 컨트롤이 override 한다.
 end;
@@ -5633,12 +5633,12 @@ begin
   end;
 end;
 
-function TSCCustomControl.ScopeDensity: TSCDensity;
+function TSCCustomControl.ScopeDensity: TDensity;
 begin
   Result := FDensity;
 end;
 
-procedure TSCCustomControl.SetDensity(const AValue: TSCDensity);
+procedure TSCCustomControl.SetDensity(const AValue: TDensity);
 begin
   if FDensity = AValue then
   begin
@@ -5872,12 +5872,12 @@ begin
   // 런타임에는 호출되지 않아 회귀가 없다.
   if csDesigning in ComponentState then
   begin
-    TSCStyleManager.Instance.EnsureDesignLoaded;
+    TStyleManager.Instance.EnsureDesignLoaded;
   end;
 
   // 부모 폼이 ISCStyleScope 면 폼-로컬 시트를 전역 위에 캐스케이드(폼 우선)
   var LScope := ScOwningStyleForm(Self);
-  var LScopeSheet: TSCStyleSheet := nil;
+  var LScopeSheet: TStyleSheet := nil;
   var LScopeGen := 0;
 
   if LScope <> nil then
@@ -5887,7 +5887,7 @@ begin
   end;
 
   var LThemeGen := ThemeGeneration;
-  var LSheetGen := TSCStyleManager.Instance.SheetGeneration;
+  var LSheetGen := TStyleManager.Instance.SheetGeneration;
 
   // 무효화 판정 — TSCCustomControl.CachedResolvedStyle 과 동일한 스탬프 비교(그쪽 주석 참조).
   if (FStyleCacheThemeGen <> LThemeGen) or (FStyleCacheSheetGen <> LSheetGen) or
@@ -5910,11 +5910,11 @@ begin
 
   if LScope <> nil then
   begin
-    Result := TSCStyleManager.Instance.Resolve(ClassType, FStyleClass, AState, LScopeSheet, LScopeGen);
+    Result := TStyleManager.Instance.Resolve(ClassType, FStyleClass, AState, LScopeSheet, LScopeGen);
   end
   else
   begin
-    Result := TSCStyleManager.Instance.Resolve(ClassType, FStyleClass, AState);
+    Result := TStyleManager.Instance.Resolve(ClassType, FStyleClass, AState);
   end;
 
   FStyleCache.Add(AState, Result);
@@ -6001,7 +6001,7 @@ begin
   if Parent <> nil then
   begin
     { 주의: 부모가 SC 컨트롤이면 <b>실제로 칠하는 색</b>을 묻는다. Color 프로퍼티만 읽으면,
-      Color 를 놔둔 채 테마색을 칠하는 컨테이너(TSCScrollBox 등) 위에서 모서리가 어긋난다. }
+      Color 를 놔둔 채 테마색을 칠하는 컨테이너(TScrollBox 등) 위에서 모서리가 어긋난다. }
     { 부모는 항상 windowed 컨트롤이므로 TSCCustomControl 로 본다(그래픽 컨트롤은 부모가 못 된다). }
     if Parent is TSCCustomControl then
     begin
@@ -6009,7 +6009,7 @@ begin
     end
     else
     begin
-      Result := TSCColorAccess(Parent).Color;
+      Result := TColorAccess(Parent).Color;
     end;
   end;
 
@@ -6072,7 +6072,7 @@ begin
   if LTarget = nil then
     Exit;
   if FD2DCanvas = nil then
-    FD2DCanvas := TSCD2DCanvas.Create;
+    FD2DCanvas := TD2DCanvas.Create;
   var LBase: TD2D1Matrix3x2F;
   LTarget.GetTransform(LBase);
   FD2DCanvas.AttachSharedFrame(LTarget, LBase);
@@ -6086,7 +6086,7 @@ begin
     Exit;
 
   if FD2DCanvas = nil then
-    FD2DCanvas := TSCD2DCanvas.Create;
+    FD2DCanvas := TD2DCanvas.Create;
 
   { 배율 + 글꼴 — 재는 경로와 같은 준비를 쓴다(PrepareCanvasFont 주석 참조). }
   PrepareCanvasFont;
@@ -6134,7 +6134,7 @@ begin
   end;
 end;
 
-procedure TSCGraphicControl.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSCGraphicControl.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 재정의한 컨트롤만 그린다 — 베이스는 그릴 것이 없다. }
 end;
@@ -6142,7 +6142,7 @@ end;
 procedure TSCGraphicControl.Paint;
 begin
   { 주의: DoPaintD2D 를 재정의하지 않은 컨트롤은 DoPaint(스스로 열고 닫는 약속)로 간다. }
-  var LHook: TSCD2DPaintHook := DoPaintD2D;
+  var LHook: TD2DPaintHook := DoPaintD2D;
 
   if TMethod(LHook).Code = @TSCGraphicControl.DoPaintD2D then
   begin
@@ -6187,8 +6187,8 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCBorder'}
-constructor TSCBorder.Create(AOwner: TPersistent);
+{$REGION 'TBorder'}
+constructor TBorder.Create(AOwner: TPersistent);
 begin
   inherited Create(AOwner);
   { 현재값과 기본값(FDef*)을 함께 초기화 — stored 판정은 F <> FDef 비교 }
@@ -6206,7 +6206,7 @@ begin
   FDefWidth := 1;
 end;
 
-procedure TSCBorder.Changed;
+procedure TBorder.Changed;
 begin
   if Assigned(FOnChange) then
   begin
@@ -6214,12 +6214,12 @@ begin
   end;
 end;
 
-procedure TSCBorder.Assign(ASource: TPersistent);
+procedure TBorder.Assign(ASource: TPersistent);
 begin
-  if ASource is TSCBorder then
+  if ASource is TBorder then
   begin
     { FDef* 는 복사하지 않는다 — 소유 컨트롤별 기본값(stored 판정 기준)을 유지 }
-    var LSrc := TSCBorder(ASource);
+    var LSrc := TBorder(ASource);
     FColor := LSrc.FColor;
     FCornerRadius := LSrc.FCornerRadius;
     FShape := LSrc.FShape;
@@ -6234,7 +6234,7 @@ begin
   end;
 end;
 
-procedure TSCBorder.InitDefaults(AVisible: Boolean; AShape: TSCBorderShape; AColor: TColor; ACornerRadius: Integer);
+procedure TBorder.InitDefaults(AVisible: Boolean; AShape: TBorderShape; AColor: TColor; ACornerRadius: Integer);
 begin
   { 소유 컨트롤 생성자 전용 — 현재값과 기본값을 함께 설정해 dfm stored 판정 기준을 맞춘다.
     OnChange 는 발화하지 않는다(생성 중 Realign/Invalidate 불필요). Width/LineStyle 은 유지. }
@@ -6248,7 +6248,7 @@ begin
   FDefCornerRadius := ACornerRadius;
 end;
 
-function TSCBorder.GetLineStyle: TSCBorderLineStyle;
+function TBorder.GetLineStyle: TBorderLineStyle;
 begin
   { 하위호환 — Style 에서 역산. dashed/dotted 만 대응, 그 외는 solid. }
   case FStyle of
@@ -6261,37 +6261,37 @@ begin
   end;
 end;
 
-function TSCBorder.IsColorStored: Boolean;
+function TBorder.IsColorStored: Boolean;
 begin
   Result := FColor <> FDefColor;
 end;
 
-function TSCBorder.IsCornerRadiusStored: Boolean;
+function TBorder.IsCornerRadiusStored: Boolean;
 begin
   Result := FCornerRadius <> FDefCornerRadius;
 end;
 
-function TSCBorder.IsShapeStored: Boolean;
+function TBorder.IsShapeStored: Boolean;
 begin
   Result := FShape <> FDefShape;
 end;
 
-function TSCBorder.IsStyleStored: Boolean;
+function TBorder.IsStyleStored: Boolean;
 begin
   Result := FStyle <> FDefStyle;
 end;
 
-function TSCBorder.IsVisibleStored: Boolean;
+function TBorder.IsVisibleStored: Boolean;
 begin
   Result := FVisible <> FDefVisible;
 end;
 
-function TSCBorder.IsWidthStored: Boolean;
+function TBorder.IsWidthStored: Boolean;
 begin
   Result := FWidth <> FDefWidth;
 end;
 
-procedure TSCBorder.SetColor(const AValue: TColor);
+procedure TBorder.SetColor(const AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -6300,7 +6300,7 @@ begin
   end;
 end;
 
-procedure TSCBorder.SetCornerRadius(const AValue: Integer);
+procedure TBorder.SetCornerRadius(const AValue: Integer);
 begin
   var LVal := AValue;
   if LVal < 0 then
@@ -6315,7 +6315,7 @@ begin
   end;
 end;
 
-procedure TSCBorder.SetLineStyle(const AValue: TSCBorderLineStyle);
+procedure TBorder.SetLineStyle(const AValue: TBorderLineStyle);
 begin
   { 하위호환 — LineStyle 설정을 Style 로 매핑(구 dfm 자연 마이그레이션).
     blsSolid 는 현재 Style 이 파선/점선일 때만 sbsSolid 로 되돌리고, 그 외 스타일은 보존한다. }
@@ -6336,7 +6336,7 @@ begin
   SetStyle(LNew);
 end;
 
-procedure TSCBorder.SetShape(const AValue: TSCBorderShape);
+procedure TBorder.SetShape(const AValue: TBorderShape);
 begin
   if FShape <> AValue then
   begin
@@ -6345,7 +6345,7 @@ begin
   end;
 end;
 
-procedure TSCBorder.SetStyle(const AValue: TSCBorderStyle);
+procedure TBorder.SetStyle(const AValue: TSCBorderStyle);
 begin
   if FStyle <> AValue then
   begin
@@ -6354,7 +6354,7 @@ begin
   end;
 end;
 
-procedure TSCBorder.SetVisible(const AValue: Boolean);
+procedure TBorder.SetVisible(const AValue: Boolean);
 begin
   if FVisible <> AValue then
   begin
@@ -6363,7 +6363,7 @@ begin
   end;
 end;
 
-procedure TSCBorder.SetWidth(const AValue: Integer);
+procedure TBorder.SetWidth(const AValue: Integer);
 begin
   var LVal := AValue;
   if LVal < 0 then
@@ -6379,15 +6379,15 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCBorderedControl'}
-constructor TSCBorderedControl.Create(AOwner: TComponent);
+{$REGION 'TBorderedControl'}
+constructor TBorderedControl.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  FBorder := TSCBorder.Create(Self);
+  FBorder := TBorder.Create(Self);
   FBorder.OnChange := BorderChanged;
 end;
 
-destructor TSCBorderedControl.Destroy;
+destructor TBorderedControl.Destroy;
 begin
   inherited;
 
@@ -6396,12 +6396,12 @@ begin
   FreeAndNil(FBorder);
 end;
 
-procedure TSCBorderedControl.SetBorder(const AValue: TSCBorder);
+procedure TBorderedControl.SetBorder(const AValue: TBorder);
 begin
   FBorder.Assign(AValue);
 end;
 
-procedure TSCBorderedControl.BorderChanged(ASender: TObject);
+procedure TBorderedControl.BorderChanged(ASender: TObject);
 begin
   { 두께/표시 변경이 AdjustClientRect 에 반영되도록 자식 재배치 후 다시 그림 }
   Realign;
@@ -6412,7 +6412,7 @@ begin
   Invalidate;
 end;
 
-function TSCBorderedControl.BorderThickness: Integer;
+function TBorderedControl.BorderThickness: Integer;
 begin
   Result := 0;
 
@@ -6428,7 +6428,7 @@ begin
   end;
 end;
 
-procedure TSCBorderedControl.AdjustClientRect(var Rect: TRect);
+procedure TBorderedControl.AdjustClientRect(var Rect: TRect);
 begin
   inherited AdjustClientRect(Rect);
 
@@ -6442,7 +6442,7 @@ begin
     창 영역으로 잘라낸다. 반지름만큼 물리면 네 변에 배경 띠가 생긴다. }
 end;
 
-procedure TSCBorderedControl.CreateWnd;
+procedure TBorderedControl.CreateWnd;
 begin
   inherited;
   UpdateRoundRegion;
@@ -6453,14 +6453,14 @@ begin
   UpdateChildRegions;
 end;
 
-procedure TSCBorderedControl.Resize;
+procedure TBorderedControl.Resize;
 begin
   inherited;
   UpdateRoundRegion;
   UpdateChildRegions;
 end;
 
-procedure TSCBorderedControl.AlignControls(AControl: TControl; var Rect: TRect);
+procedure TBorderedControl.AlignControls(AControl: TControl; var Rect: TRect);
 begin
   inherited;
 
@@ -6468,7 +6468,7 @@ begin
   UpdateChildRegions;
 end;
 
-procedure TSCBorderedControl.UpdateChildRegions;
+procedure TBorderedControl.UpdateChildRegions;
 begin
   if not HandleAllocated then
   begin
@@ -6531,12 +6531,12 @@ begin
   FChildRgnHandles := LApplied;
 end;
 
-function TSCBorderedControl.UseRoundRegion: Boolean;
+function TBorderedControl.UseRoundRegion: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCBorderedControl.UpdateRoundRegion;
+procedure TBorderedControl.UpdateRoundRegion;
 begin
   if not HandleAllocated then
   begin
@@ -6570,7 +6570,7 @@ begin
   FRoundRgnApplied := True;
 end;
 
-procedure TSCBorderedControl.DrawBorder(AState: TSCStyleState);
+procedure TBorderedControl.DrawBorder(AState: TSCStyleState);
 begin
   { 소멸 경로에서 FBorder 해제 후 호출될 수 있으므로 가드 }
   if not Assigned(FBorder) then
@@ -6605,7 +6605,7 @@ begin
   StyleDrawBorder(LRect, ResolvedStyle(AState), LDef, LW, LRadius, FBorder.Style);
 end;
 
-procedure TSCBorderedControl.SetBorderEdges(const AValue: TSCBorderEdges);
+procedure TBorderedControl.SetBorderEdges(const AValue: TBorderEdges);
 begin
   if FBorderEdges = AValue then
   begin
@@ -6616,7 +6616,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCBorderedControl.DrawBorderEdgeLines(const AColor: TColor; AWidth: Single);
+procedure TBorderedControl.DrawBorderEdgeLines(const AColor: TColor; AWidth: Single);
 begin
   if FBorderEdges = [] then
   begin
@@ -6659,7 +6659,7 @@ begin
   end;
 end;
 
-procedure TSCBorderedControl.DrawBorderEdges;
+procedure TBorderedControl.DrawBorderEdges;
 begin
   if (FBorderEdges = []) or (not Assigned(FBorder)) then
   begin
@@ -6675,7 +6675,7 @@ begin
   DrawBorderEdgeLines(LColor, MulDiv(FBorder.Width, CurrentPPI, 96));
 end;
 
-function TSCBorderedControl.HasVisibleBorder: Boolean;
+function TBorderedControl.HasVisibleBorder: Boolean;
 begin
   if FBorderEdges <> [] then
   begin
@@ -6685,7 +6685,7 @@ begin
   Result := Assigned(FBorder) and FBorder.Visible and (FBorder.Style <> sbsNone);
 end;
 
-procedure TSCBorderedControl.DrawFocusBorder(const ARect: TRect; AColor: TColor; AAlpha: Single);
+procedure TBorderedControl.DrawFocusBorder(const ARect: TRect; AColor: TColor; AAlpha: Single);
 begin
   { 주의: 테두리가 없는 컨트롤에는 그리지 않는다 — 선언부의 설명 참조. }
   if not HasVisibleBorder then
@@ -6702,15 +6702,15 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCBorderedGraphicControl'}
-constructor TSCBorderedGraphicControl.Create(AOwner: TComponent);
+{$REGION 'TBorderedGraphicControl'}
+constructor TBorderedGraphicControl.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  FBorder := TSCBorder.Create(Self);
+  FBorder := TBorder.Create(Self);
   FBorder.OnChange := BorderChanged;
 end;
 
-destructor TSCBorderedGraphicControl.Destroy;
+destructor TBorderedGraphicControl.Destroy;
 begin
   inherited;
 
@@ -6718,17 +6718,17 @@ begin
   FreeAndNil(FBorder);
 end;
 
-procedure TSCBorderedGraphicControl.SetBorder(const AValue: TSCBorder);
+procedure TBorderedGraphicControl.SetBorder(const AValue: TBorder);
 begin
   FBorder.Assign(AValue);
 end;
 
-procedure TSCBorderedGraphicControl.BorderChanged(ASender: TObject);
+procedure TBorderedGraphicControl.BorderChanged(ASender: TObject);
 begin
   Invalidate;
 end;
 
-procedure TSCBorderedGraphicControl.DrawBorder(AState: TSCStyleState);
+procedure TBorderedGraphicControl.DrawBorder(AState: TSCStyleState);
 begin
   { 소멸 경로에서 FBorder 해제 후 호출될 수 있으므로 가드 }
   if not Assigned(FBorder) then

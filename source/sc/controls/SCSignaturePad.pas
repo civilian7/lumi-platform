@@ -1,7 +1,7 @@
 ﻿/// <summary>
 ///   서명패드. 마우스나 펜으로 서명을 받아 <b>획(stroke) 단위 벡터</b>로 보관합니다.
-///   저장·복원(<see cref="TSCSignaturePad.SaveToStream"/>)과 이미지 내보내기
-///   (<see cref="TSCSignaturePad.SaveToSvg"/> · <see cref="TSCSignaturePad.SaveToBitmap"/>)를
+///   저장·복원(<see cref="TSignaturePad.SaveToStream"/>)과 이미지 내보내기
+///   (<see cref="TSignaturePad.SaveToSvg"/> · <see cref="TSignaturePad.SaveToBitmap"/>)를
 ///   제공합니다.
 /// </summary>
 unit SCSignaturePad;
@@ -33,7 +33,7 @@ type
   ///   주의: 물리 픽셀이 아니라 <b>논리 좌표</b>로 담는다 — 그래야 DPI 가 다른 화면에서
   ///   되살리거나 다른 크기로 내보낼 때 서명이 그대로 재현된다.
   /// </remarks>
-  TSCInkPoint = record
+  TInkPoint = record
     X: Single;
     Y: Single;
     /// <summary>이 점에서의 선 굵기(논리 px). 속도가 빠를수록 얇다.</summary>
@@ -41,7 +41,7 @@ type
   end;
 
   /// <summary>획 하나 — 펜을 누른 채 이어 그린 점들.</summary>
-  TSCInkStroke = TArray<TSCInkPoint>;
+  TInkStroke = TArray<TInkPoint>;
 
   /// <summary>
   ///   마우스·펜으로 서명을 받는 패드.
@@ -53,7 +53,7 @@ type
   ///   <b>속도</b>로 굵기를 바꿔 잉크에 가까운 모양을 냅니다(<see cref="VariableWidth"/>).
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCSignaturePad = class(TSCCustomControl, ISCAccessible, ISCUndoTarget, ISCContentTarget)
+  TSignaturePad = class(TSCCustomControl, ISCAccessible, ISCUndoTarget, ISCContentTarget)
   private
     { 96DPI 논리 기준값 — 쓸 때 CurrentPPI 로 스케일한다. }
     const CGuideMarginLogical = 16;
@@ -64,8 +64,8 @@ type
     const CMinSignHLogical    = 90;
     function  IsPenWidthStored: Boolean;
   private
-    FStrokes: TArray<TSCInkStroke>;
-    FCurrent: TSCInkStroke;
+    FStrokes: TArray<TInkStroke>;
+    FCurrent: TInkStroke;
     FDrawing: Boolean;
     FLastX: Single;
     FLastY: Single;
@@ -101,7 +101,7 @@ type
     /// <summary>두 점 사이 거리로 굵기를 정한다(빠를수록 얇게).</summary>
     function  WidthForSpeed(ADistance: Single): Single;
     /// <summary>획 하나를 지금 캔버스에 그린다.</summary>
-    procedure DrawStroke(const AStroke: TSCInkStroke; AColor: TColor; AScale, AOffsetX, AOffsetY: Single);
+    procedure DrawStroke(const AStroke: TInkStroke; AColor: TColor; AScale, AOffsetX, AOffsetY: Single);
     procedure SetGuideText(const AValue: string);
     procedure SetPenColor(AValue: TColor);
     procedure SetPenWidth(AValue: Single);
@@ -114,7 +114,7 @@ type
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
 
     // ISCAccessible — 그림 입력이라 값 대신 "서명 있음/없음"을 이름으로 알린다.
     function  UIARole: TSCUIARole;
@@ -144,9 +144,9 @@ type
     /// <summary>서명을 모두 지웁니다.</summary>
     procedure Clear;
     /// <summary>내용 명령을 할 수 있는가(ISCContentTarget).</summary>
-    function  CanContent(ACommand: TSCContentCommand): Boolean;
+    function  CanContent(ACommand: TContentCommand): Boolean;
     /// <summary>내용 명령을 수행한다(ISCContentTarget).</summary>
-    procedure ExecuteContent(ACommand: TSCContentCommand);
+    procedure ExecuteContent(ACommand: TContentCommand);
     /// <summary>마지막 획 하나를 취소합니다(Ctrl+Z 와 같은 동작).</summary>
     procedure Undo;
     /// <summary>True — 획 기록을 밖에 드러내지 않으므로 늘 살려 둔다. 지울 획이 없으면 되돌리기는 아무것도 하지 않는다(ISCUndoTarget).</summary>
@@ -205,7 +205,7 @@ type
     procedure SaveToBitmap(ABitmap: TBitmap; AWidth: Integer = 0; AHeight: Integer = 0);
 
     /// <summary>획 목록(읽기 전용 스냅샷). 호스트가 직접 저장할 때 씁니다.</summary>
-    function  Strokes: TArray<TSCInkStroke>;
+    function  Strokes: TArray<TInkStroke>;
   published
     /// <summary>
     ///   안내 문구. 서명이 <b>비어 있을 때만</b> 가운데에 흐리게 나옵니다.
@@ -285,14 +285,14 @@ const
   SIGN_MAGIC: array [0 .. 3] of AnsiChar = ('S', 'C', 'S', 'G');
   SIGN_VERSION = 1;
 
-{$REGION 'TSCSignaturePad'}
+{$REGION 'TSignaturePad'}
 
-function TSCSignaturePad.IsPenWidthStored: Boolean;
+function TSignaturePad.IsPenWidthStored: Boolean;
 begin
   Result := Abs(FPenWidth - 2) > 1E-6;
 end;
 
-constructor TSCSignaturePad.Create(AOwner: TComponent);
+constructor TSignaturePad.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -312,7 +312,7 @@ begin
   Height := 140;
 end;
 
-procedure TSCSignaturePad.Clear;
+procedure TSignaturePad.Clear;
 begin
   if Length(FStrokes) = 0 then
   begin
@@ -331,7 +331,7 @@ begin
   DoChange;
 end;
 
-procedure TSCSignaturePad.Undo;
+procedure TSignaturePad.Undo;
 begin
   if Length(FStrokes) = 0 then
   begin
@@ -343,23 +343,23 @@ begin
   DoChange;
 end;
 
-function TSCSignaturePad.IsEmpty: Boolean;
+function TSignaturePad.IsEmpty: Boolean;
 begin
   Result := Length(FStrokes) = 0;
 end;
 
-function TSCSignaturePad.StrokeCount: Integer;
+function TSignaturePad.StrokeCount: Integer;
 begin
   Result := Length(FStrokes);
 end;
 
-function TSCSignaturePad.Strokes: TArray<TSCInkStroke>;
+function TSignaturePad.Strokes: TArray<TInkStroke>;
 begin
   { 얕은 복사면 충분하다 — 동적 배열은 값 의미라 호출자가 원소를 바꿔도 원본이 안 바뀐다. }
   Result := Copy(FStrokes);
 end;
 
-procedure TSCSignaturePad.DoChange;
+procedure TSignaturePad.DoChange;
 begin
   if Assigned(FOnChange) then
   begin
@@ -367,12 +367,12 @@ begin
   end;
 end;
 
-function TSCSignaturePad.GuideLineY: Integer;
+function TSignaturePad.GuideLineY: Integer;
 begin
   Result := ClientHeight - MulDiv(CGuideBottomLogical, CurrentPPI, 96);
 end;
 
-procedure TSCSignaturePad.SourceSize(out AW, AH: Single);
+procedure TSignaturePad.SourceSize(out AW, AH: Single);
 begin
   AW := FSourceW;
   AH := FSourceH;
@@ -386,7 +386,7 @@ begin
   end;
 end;
 
-procedure TSCSignaturePad.InkTransform(out AScale, AOffsetX, AOffsetY: Single);
+procedure TSignaturePad.InkTransform(out AScale, AOffsetX, AOffsetY: Single);
 begin
   AScale := 1.0;
   AOffsetX := 0.0;
@@ -412,7 +412,7 @@ begin
   AOffsetY := (LH - LSrcH * AScale) / 2;
 end;
 
-procedure TSCSignaturePad.RebakeToCurrent;
+procedure TSignaturePad.RebakeToCurrent;
 begin
   var LScale: Single;
   var LOfsX: Single;
@@ -444,14 +444,14 @@ begin
   FSourceH := 0;
 end;
 
-function TSCSignaturePad.IsTooSmallToSign: Boolean;
+function TSignaturePad.IsTooSmallToSign: Boolean;
 begin
   var LScale := CurrentPPI / 96;
   Result := (ClientWidth / LScale < CMinSignWLogical) or
     (ClientHeight / LScale < CMinSignHLogical);
 end;
 
-function TSCSignaturePad.ExpandButtonRect: TRect;
+function TSignaturePad.ExpandButtonRect: TRect;
 begin
   Result := TRect.Empty;
   if not FShowExpandButton then
@@ -466,7 +466,7 @@ begin
   Result := Rect(ClientWidth - LPad - LSize, LPad, ClientWidth - LPad, LPad + LSize);
 end;
 
-procedure TSCSignaturePad.SetShowExpandButton(AValue: Boolean);
+procedure TSignaturePad.SetShowExpandButton(AValue: Boolean);
 begin
   if FShowExpandButton = AValue then
   begin
@@ -477,12 +477,12 @@ begin
   Invalidate;
 end;
 
-function TSCSignaturePad.EditInPopup: Boolean;
+function TSignaturePad.EditInPopup: Boolean;
 begin
-  Result := TSCSignatureDialog.Execute(Self);
+  Result := TSignatureDialog.Execute(Self);
 end;
 
-function TSCSignaturePad.WidthForSpeed(ADistance: Single): Single;
+function TSignaturePad.WidthForSpeed(ADistance: Single): Single;
 begin
   if not FVariableWidth then
   begin
@@ -504,7 +504,7 @@ begin
   end;
 end;
 
-procedure TSCSignaturePad.DrawStroke(const AStroke: TSCInkStroke; AColor: TColor;
+procedure TSignaturePad.DrawStroke(const AStroke: TInkStroke; AColor: TColor;
   AScale, AOffsetX, AOffsetY: Single);
 begin
   if Length(AStroke) = 0 then
@@ -536,7 +536,7 @@ begin
   end;
 end;
 
-procedure TSCSignaturePad.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSignaturePad.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   var LState := ssNormal;
   if not Enabled then
@@ -639,7 +639,7 @@ begin
   end;
 end;
 
-procedure TSCSignaturePad.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TSignaturePad.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -693,7 +693,7 @@ begin
   end;
 end;
 
-procedure TSCSignaturePad.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TSignaturePad.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -740,7 +740,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSignaturePad.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TSignaturePad.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -770,7 +770,7 @@ begin
   DoChange;
 end;
 
-procedure TSCSignaturePad.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TSignaturePad.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -795,7 +795,7 @@ begin
   end;
 end;
 
-procedure TSCSignaturePad.CMMouseLeave(var AMsg: TMessage);
+procedure TSignaturePad.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -806,12 +806,12 @@ begin
   end;
 end;
 
-procedure TSCSignaturePad.WMGetDlgCode(var AMsg: TWMGetDlgCode);
+procedure TSignaturePad.WMGetDlgCode(var AMsg: TWMGetDlgCode);
 begin
   AMsg.Result := DLGC_WANTCHARS;
 end;
 
-procedure TSCSignaturePad.SetGuideText(const AValue: string);
+procedure TSignaturePad.SetGuideText(const AValue: string);
 begin
   if FGuideText = AValue then
   begin
@@ -822,7 +822,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSignaturePad.SetPenColor(AValue: TColor);
+procedure TSignaturePad.SetPenColor(AValue: TColor);
 begin
   if FPenColor = AValue then
   begin
@@ -833,7 +833,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSignaturePad.SetPenWidth(AValue: Single);
+procedure TSignaturePad.SetPenWidth(AValue: Single);
 begin
   if AValue < 0.5 then
   begin
@@ -849,7 +849,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSignaturePad.SetShowGuideLine(AValue: Boolean);
+procedure TSignaturePad.SetShowGuideLine(AValue: Boolean);
 begin
   if FShowGuideLine = AValue then
   begin
@@ -860,7 +860,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCSignaturePad.SaveToStream(AStream: TStream);
+procedure TSignaturePad.SaveToStream(AStream: TStream);
 begin
   AStream.WriteBuffer(SIGN_MAGIC, SizeOf(SIGN_MAGIC));
 
@@ -887,12 +887,12 @@ begin
 
     if LPts > 0 then
     begin
-      AStream.WriteBuffer(FStrokes[I][0], LPts * SizeOf(TSCInkPoint));
+      AStream.WriteBuffer(FStrokes[I][0], LPts * SizeOf(TInkPoint));
     end;
   end;
 end;
 
-procedure TSCSignaturePad.LoadFromStream(AStream: TStream);
+procedure TSignaturePad.LoadFromStream(AStream: TStream);
 begin
   var LMagic: array [0 .. 3] of AnsiChar;
   AStream.ReadBuffer(LMagic, SizeOf(LMagic));
@@ -926,7 +926,7 @@ begin
     raise EReadError.Create('서명 데이터가 손상됐습니다(획 수가 음수).');
   end;
 
-  var LNew: TArray<TSCInkStroke>;
+  var LNew: TArray<TInkStroke>;
   SetLength(LNew, LCount);
 
   for var I := 0 to LCount - 1 do
@@ -934,7 +934,7 @@ begin
     var LPts: Int32 := 0;
     AStream.ReadBuffer(LPts, SizeOf(LPts));
 
-    if (LPts < 0) or (Int64(LPts) * SizeOf(TSCInkPoint) > AStream.Size - AStream.Position) then
+    if (LPts < 0) or (Int64(LPts) * SizeOf(TInkPoint) > AStream.Size - AStream.Position) then
     begin
       raise EReadError.Create('서명 데이터가 손상됐습니다(점 수가 음수).');
     end;
@@ -942,7 +942,7 @@ begin
     SetLength(LNew[I], LPts);
     if LPts > 0 then
     begin
-      AStream.ReadBuffer(LNew[I][0], LPts * SizeOf(TSCInkPoint));
+      AStream.ReadBuffer(LNew[I][0], LPts * SizeOf(TInkPoint));
     end;
   end;
 
@@ -960,7 +960,7 @@ begin
   DoChange;
 end;
 
-procedure TSCSignaturePad.SaveToSvg(const AFileName: string);
+procedure TSignaturePad.SaveToSvg(const AFileName: string);
 begin
   { 주의: 담긴 좌표가 곧 원본 칸 좌표다 — viewBox 를 지금 칸 크기로 잡으면 큰 창에서 받은
     서명이 잘린다. }
@@ -1026,7 +1026,7 @@ begin
   end;
 end;
 
-procedure TSCSignaturePad.SaveToBitmap(ABitmap: TBitmap; AWidth, AHeight: Integer);
+procedure TSignaturePad.SaveToBitmap(ABitmap: TBitmap; AWidth, AHeight: Integer);
 begin
   if not Assigned(ABitmap) then
   begin
@@ -1071,7 +1071,7 @@ begin
 
   { 주의: 출력 비트맵의 DC 에 D2D 로 곧장 그린다 — 안티에일리어싱이 기본이라
     4배로 그린 뒤 HALFTONE 으로 줄일 필요가 없다. }
-  var LCanvas := TSCD2DCanvas.Create;
+  var LCanvas := TD2DCanvas.Create;
   LCanvas.PPI := CurrentPPI;   { 주의: 재는 배율과 그리는 배율을 맞춘다 — 갈리면 상자가 글자보다 작게 잡힌다 }
   try
     if not LCanvas.BeginDraw(ABitmap.Canvas.Handle, Rect(0, 0, AWidth, AHeight)) then
@@ -1112,12 +1112,12 @@ end;
 
 {$REGION 'ISCAccessible'}
 
-function TSCSignaturePad.UIARole: TSCUIARole;
+function TSignaturePad.UIARole: TSCUIARole;
 begin
   Result := urImage;
 end;
 
-function TSCSignaturePad.UIAName: string;
+function TSignaturePad.UIAName: string;
 begin
   Result := FGuideText;
   if Result = '' then
@@ -1126,7 +1126,7 @@ begin
   end;
 end;
 
-function TSCSignaturePad.UIAValue: string;
+function TSignaturePad.UIAValue: string;
 begin
   { 그림이라 읽을 값이 없다 — 서명이 들어왔는지만 알린다. }
   if IsEmpty then
@@ -1139,83 +1139,83 @@ begin
   end;
 end;
 
-function TSCSignaturePad.UIAPatterns: TSCUIAPatterns;
+function TSignaturePad.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCSignaturePad.UIAEnabled: Boolean;
+function TSignaturePad.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCSignaturePad.UIAInvoke;
+procedure TSignaturePad.UIAInvoke;
 begin
 end;
 
-function TSCSignaturePad.UIAToggleState: TSCUIAToggle;
+function TSignaturePad.UIAToggleState: TSCUIAToggle;
 begin
   Result := utIndeterminate;
 end;
 
-procedure TSCSignaturePad.UIAToggle;
+procedure TSignaturePad.UIAToggle;
 begin
 end;
 
-function TSCSignaturePad.UIAReadOnly: Boolean;
+function TSignaturePad.UIAReadOnly: Boolean;
 begin
   Result := FReadOnly;
 end;
 
-procedure TSCSignaturePad.UIASetValue(const AValue: string);
+procedure TSignaturePad.UIASetValue(const AValue: string);
 begin
 end;
 
-function TSCSignaturePad.UIAElements: TSCUIAElements;
+function TSignaturePad.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCSignaturePad.UIAElementInvoke(const AId: Integer);
+procedure TSignaturePad.UIAElementInvoke(const AId: Integer);
 begin
 end;
 
-procedure TSCSignaturePad.UIAElementSelect(const AId: Integer);
+procedure TSignaturePad.UIAElementSelect(const AId: Integer);
 begin
 end;
 
-procedure TSCSignaturePad.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TSignaturePad.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
 end;
 
-function TSCSignaturePad.UIASelected: Boolean;
+function TSignaturePad.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSignaturePad.UIASelectSelf;
+procedure TSignaturePad.UIASelectSelf;
 begin
 end;
 
-procedure TSCSignaturePad.UIAElementToggle(const AId: Integer);
+procedure TSignaturePad.UIAElementToggle(const AId: Integer);
 begin
 end;
 
-function TSCSignaturePad.UIARange: TSCUIARange;
+function TSignaturePad.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCSignaturePad.UIARangeSetValue(const AValue: Double);
+procedure TSignaturePad.UIARangeSetValue(const AValue: Double);
 begin
 end;
 
-function TSCSignaturePad.UIAExpanded: Boolean;
+function TSignaturePad.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSignaturePad.UIAExpandSelf(const AExpand: Boolean);
+procedure TSignaturePad.UIAExpandSelf(const AExpand: Boolean);
 begin
 end;
 
@@ -1223,34 +1223,34 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCSignaturePad (ISCUndoTarget)'}
-function TSCSignaturePad.CanUndo: Boolean;
+{$REGION 'TSignaturePad (ISCUndoTarget)'}
+function TSignaturePad.CanUndo: Boolean;
 begin
   Result := True;
 end;
 
-function TSCSignaturePad.CanRedo: Boolean;
+function TSignaturePad.CanRedo: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCSignaturePad.EditUndo;
+procedure TSignaturePad.EditUndo;
 begin
   Undo;
 end;
 
-procedure TSCSignaturePad.EditRedo;
+procedure TSignaturePad.EditRedo;
 begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCSignaturePad (ISCContentTarget)'}
-function TSCSignaturePad.CanContent(ACommand: TSCContentCommand): Boolean;
+{$REGION 'TSignaturePad (ISCContentTarget)'}
+function TSignaturePad.CanContent(ACommand: TContentCommand): Boolean;
 begin
   Result := (ACommand = ccClear) and (True);
 end;
 
-procedure TSCSignaturePad.ExecuteContent(ACommand: TSCContentCommand);
+procedure TSignaturePad.ExecuteContent(ACommand: TContentCommand);
 begin
   if ACommand = ccClear then
   begin

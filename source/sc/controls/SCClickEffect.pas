@@ -24,11 +24,11 @@ type
   /// <summary>
   ///   클릭 리플 효과를 화면에 표시하는 투명 오버레이
   /// </summary>
-  TSCClickOverlay = class
+  TClickOverlay = class
   private
-    class var FInstance: TSCClickOverlay;
+    class var FInstance: TClickOverlay;
   private
-    FGhost: TSCGhostWindow;
+    FGhost: TGhostWindow;
     FTimer: UINT_PTR;
     FClickX: Integer;
     FClickY: Integer;
@@ -55,7 +55,7 @@ type
     property RippleMaxRadius: Integer read FRippleMaxRadius write FRippleMaxRadius;
 
     /// <summary>공유 오버레이가 없으면 생성하고, 그 인스턴스를 반환합니다.</summary>
-    class function Instance: TSCClickOverlay;
+    class function Instance: TClickOverlay;
     /// <summary>공유 오버레이를 해제하고 실행 중인 애니메이션 타이머를 중지합니다.</summary>
     class procedure ReleaseInstance;
   end;
@@ -82,26 +82,26 @@ const
 
 procedure TimerCallback(AWnd: HWND; AMsg: UINT; AIdEvent: UINT_PTR; ATick: DWORD); stdcall;
 begin
-  if TSCClickOverlay.FInstance <> nil then
-    TSCClickOverlay.FInstance.UpdateOverlay;
+  if TClickOverlay.FInstance <> nil then
+    TClickOverlay.FInstance.UpdateOverlay;
 end;
 
-{$REGION 'TSCClickOverlay'}
+{$REGION 'TClickOverlay'}
 
-class function TSCClickOverlay.Instance: TSCClickOverlay;
+class function TClickOverlay.Instance: TClickOverlay;
 begin
   if FInstance = nil then
-    FInstance := TSCClickOverlay.Create;
+    FInstance := TClickOverlay.Create;
 
   Result := FInstance;
 end;
 
-class procedure TSCClickOverlay.ReleaseInstance;
+class procedure TClickOverlay.ReleaseInstance;
 begin
   FreeAndNil(FInstance);
 end;
 
-constructor TSCClickOverlay.Create;
+constructor TClickOverlay.Create;
 begin
   inherited Create;
 
@@ -112,7 +112,7 @@ begin
   FPPI := 96;
 end;
 
-destructor TSCClickOverlay.Destroy;
+destructor TClickOverlay.Destroy;
 begin
   DestroyOverlay;
   if FInstance = Self then
@@ -121,7 +121,7 @@ begin
   inherited;
 end;
 
-procedure TSCClickOverlay.DestroyOverlay;
+procedure TClickOverlay.DestroyOverlay;
 begin
   if FTimer <> 0 then
   begin
@@ -132,7 +132,7 @@ begin
   FreeAndNil(FGhost);
 end;
 
-procedure TSCClickOverlay.ShowRipple(AScreenX, AScreenY: Integer);
+procedure TClickOverlay.ShowRipple(AScreenX, AScreenY: Integer);
 begin
   FClickX := AScreenX;
   FClickY := AScreenY;
@@ -150,7 +150,7 @@ begin
   if not Assigned(FGhost) then
   begin
     { 소유 창이 없다 — 화면 전역 오버레이라 어느 창에도 매이지 않는다. }
-    FGhost := TSCGhostWindow.Create(0);
+    FGhost := TGhostWindow.Create(0);
   end;
 
   UpdateOverlay;
@@ -166,7 +166,7 @@ begin
   end;
 end;
 
-procedure TSCClickOverlay.UpdateOverlay;
+procedure TClickOverlay.UpdateOverlay;
 var
   { 주의: Render 의 익명 메서드가 캡처한다 — 인라인 변수를 캡처하면 컴파일되지 않는다. }
   LAlpha: Single;
@@ -191,7 +191,7 @@ begin
   { 주의: 6,400 픽셀을 프레임마다 손으로 칠하던 것이 원 하나가 됐다 — 게다가 D2D 는
     가장자리를 안티에일리어싱하므로 고리가 계단으로 보이지 않는다. }
   FGhost.Render(LSize, LSize,
-    procedure(AD2D: TSCD2DCanvas)
+    procedure(AD2D: TD2DCanvas)
     begin
       if LRadius >= 1 then
       begin
@@ -254,7 +254,7 @@ begin
   SendInput(2, LInput[0], SizeOf(TInput));
 
   if AWithRipple then
-    TSCClickOverlay.Instance.ShowRipple(AScreenX, AScreenY);
+    TClickOverlay.Instance.ShowRipple(AScreenX, AScreenY);
 end;
 
 {$ENDREGION}
@@ -263,6 +263,6 @@ initialization
 
 finalization
   { 싱글톤 오버레이를 유닛 종료 시 해제 — 안 하면 프로세스 종료까지 누수(폼/비트맵/타이머 포함). }
-  TSCClickOverlay.ReleaseInstance;
+  TClickOverlay.ReleaseInstance;
 
 end.

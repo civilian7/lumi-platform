@@ -27,9 +27,9 @@ type
   ///   값 필드 설정 다이얼로그 폼. <see cref="EditPivotValueField"/> 파사드를 통해서만
   ///   쓴다 — 폼 클래스 자체는 공개돼 있지만 호출부는 파사드만 쓴다.
   /// </summary>
-  TSCPivotValueDlgForm = class(TSCDialog)
-    FCboAggregate: TSCComboBox;
-    FCboShowAs: TSCComboBox;
+  TPivotValueDlgForm = class(TDialog)
+    FCboAggregate: TComboBox;
+    FCboShowAs: TComboBox;
     FEdtCaption: TSCEdit;
     FEdtFormat: TSCEdit;
     FLblField: TSCLabel;
@@ -69,7 +69,7 @@ type
 /// <returns>사용자가 확인을 눌렀으면 <c>True</c>.</returns>
 /// <remarks>
 ///   브리프 원안은 <c>function EditPivotValueField(AField: TSCPivotField): Boolean;</c> 였으나,
-///   집계 종류 변경 여부를 호출부(<c>TSCPivotFieldList</c>)가 알아야 <c>pukCube</c>/<c>pukLayout</c>
+///   집계 종류 변경 여부를 호출부(<c>TPivotFieldList</c>)가 알아야 <c>pukCube</c>/<c>pukLayout</c>
 ///   을 정확히 가릴 수 있어 <c>out AAggregateChanged</c> 를 추가했다.
 /// </remarks>
 function EditPivotValueField(AField: TSCPivotField; out AAggregateChanged: Boolean): Boolean;
@@ -94,7 +94,7 @@ begin
     Exit;
   end;
 
-  var LDlg := TSCPivotValueDlgForm.Create(nil);
+  var LDlg := TPivotValueDlgForm.Create(nil);
   try
     LDlg.LoadFrom(AField);
     Result := LDlg.ShowModal = mrOk;
@@ -109,8 +109,8 @@ begin
   end;
 end;
 
-{$REGION 'TSCPivotValueDlgForm'}
-constructor TSCPivotValueDlgForm.Create(AOwner: TComponent);
+{$REGION 'TPivotValueDlgForm'}
+constructor TPivotValueDlgForm.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -119,10 +119,10 @@ begin
   ContentPadding := 0;
   FPnlContent.Parent := ContentPanel;
 
-  var LFooter := TSCDialogFooter.Create(Self, [dbOK, dbCancel]);
+  var LFooter := TDialogFooter.Create(Self, [dbOK, dbCancel]);
   LFooter.Parent := ContentPanel;
   LFooter.OnClick := SCEvent(LFooter,
-    procedure(AButton: TSCDialogButton)
+    procedure(AButton: TDialogButton)
     begin
       case AButton of
         dbOK:
@@ -139,7 +139,7 @@ begin
   FillCombos;
 end;
 
-function TSCPivotValueDlgForm.AggregateFromIndex(AIndex: Integer): TSCPivotAggregate;
+function TPivotValueDlgForm.AggregateFromIndex(AIndex: Integer): TSCPivotAggregate;
 begin
   case AIndex of
     0:
@@ -169,7 +169,7 @@ begin
   end;
 end;
 
-procedure TSCPivotValueDlgForm.FillCombos;
+procedure TPivotValueDlgForm.FillCombos;
 begin
   FCboAggregate.ClearItems;
   FCboAggregate.AddItem(SLang('pivot.agg.sum'), '');
@@ -187,7 +187,7 @@ begin
   FCboShowAs.AddItem(SLang('pivot.showas.rank'), '');
 end;
 
-function TSCPivotValueDlgForm.IndexFromAggregate(AAggregate: TSCPivotAggregate): Integer;
+function TPivotValueDlgForm.IndexFromAggregate(AAggregate: TSCPivotAggregate): Integer;
 begin
   case AAggregate of
     pvgSum:
@@ -217,7 +217,7 @@ begin
   end;
 end;
 
-function TSCPivotValueDlgForm.IndexFromShowAs(AShowAs: TSCPivotShowAs): Integer;
+function TPivotValueDlgForm.IndexFromShowAs(AShowAs: TSCPivotShowAs): Integer;
 begin
   case AShowAs of
     psNormal:
@@ -251,7 +251,7 @@ begin
   end;
 end;
 
-procedure TSCPivotValueDlgForm.LoadFrom(AField: TSCPivotField);
+procedure TPivotValueDlgForm.LoadFrom(AField: TSCPivotField);
 begin
   FLblField.Caption := SLang('pivot.valuedlg.sourcefield') + ' ' + AField.FieldName;
   FEdtCaption.Text := AField.Caption;
@@ -260,7 +260,7 @@ begin
   FEdtFormat.Text := AField.DisplayFormat;
 end;
 
-procedure TSCPivotValueDlgForm.SaveTo(AField: TSCPivotField);
+procedure TPivotValueDlgForm.SaveTo(AField: TSCPivotField);
 begin
   { 비워 두면 자동(DisplayCaption 이 FieldName 폴백) — 지운 경우도 그대로 빈 문자열 저장. }
   AField.Caption := FEdtCaption.Text.Trim;
@@ -270,7 +270,7 @@ begin
   AField.DisplayFormat := FEdtFormat.Text;
 end;
 
-function TSCPivotValueDlgForm.ShowAsFromIndex(AIndex: Integer): TSCPivotShowAs;
+function TPivotValueDlgForm.ShowAsFromIndex(AIndex: Integer): TSCPivotShowAs;
 begin
   case AIndex of
     0:

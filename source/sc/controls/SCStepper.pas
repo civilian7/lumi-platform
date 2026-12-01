@@ -1,13 +1,13 @@
 ﻿/// <summary>
-///   숫자 증감 컨트롤 <c>TSCStepper</c>. 왼쪽 <b>−</b> 버튼 · 가운데 숫자 · 오른쪽 <b>+</b> 버튼
+///   숫자 증감 컨트롤 <c>TStepper</c>. 왼쪽 <b>−</b> 버튼 · 가운데 숫자 · 오른쪽 <b>+</b> 버튼
 ///   한 덩어리로, 숫자는 <b>읽기 전용</b>이고 버튼(또는 키보드·휠)으로만 바뀝니다.
 /// </summary>
 /// <remarks>
-///   <see cref="TSCSpinEdit"/> 와의 구분 — 스핀에디트는 <b>타이핑도 되는 입력 필드</b>다.
+///   <see cref="TSpinEdit"/> 와의 구분 — 스핀에디트는 <b>타이핑도 되는 입력 필드</b>다.
 ///   이쪽은 값을 <b>보여주고 버튼으로만 바꾸는</b> 표시형 컨트롤이라, 잘못된 문자열을 걸러낼
 ///   일이 없고 항상 유효한 값만 갖는다(수량 선택·확대 배율 등).
 ///
-///   모양은 <see cref="TSCSegmentedButton"/> 관용구를 따른다 — 바깥 양끝만 둥글고 가운데
+///   모양은 <see cref="TSegmentedButton"/> 관용구를 따른다 — 바깥 양끝만 둥글고 가운데
 ///   경계는 각지다. 반지름은 스타일(캐스케이드)에서 오고 높이 절반으로 잘라 캡슐까지만 허용한다.
 /// </remarks>
 unit SCStepper;
@@ -33,7 +33,7 @@ uses
 
 type
   /// <summary>스테퍼의 어느 부분인지.</summary>
-  TSCStepperPart = (
+  TStepperPart = (
     sspNone,
     sspDown,    /// 왼쪽 − 버튼
     sspValue,   /// 가운데 숫자 영역
@@ -44,7 +44,7 @@ type
   ///   숫자 증감 컨트롤. 값은 읽기 전용이며 버튼·키보드·휠로만 바뀝니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCStepper = class(TSCCustomControl, ISCAccessible)
+  TStepper = class(TSCCustomControl, ISCAccessible)
   private
     { 96DPI 기준 논리 상수 }
     const CDefaultHeight = 32;
@@ -58,11 +58,11 @@ type
   private
     FButtonWidth: Integer;       // 96DPI 논리값. 0 = 자동(높이와 같게)
     FDecimals: Integer;
-    FHot: TSCStepperPart;
+    FHot: TStepperPart;
     FIncrement: Double;
     FMax: Double;
     FMin: Double;
-    FPressed: TSCStepperPart;
+    FPressed: TStepperPart;
     FRepeating: Boolean;
     FShowValueBorder: Boolean;
     FValue: Double;
@@ -77,9 +77,9 @@ type
     /// <summary>바깥 모서리 반지름(물리 px). 높이 절반을 넘지 않는다.</summary>
     function  CornerRadius: Integer;
     /// <summary>지정 부분의 사각형.</summary>
-    function  PartRect(APart: TSCStepperPart): TRect;
+    function  PartRect(APart: TStepperPart): TRect;
     /// <summary>좌표가 어느 부분인지.</summary>
-    function  PartAt(AX, AY: Integer): TSCStepperPart;
+    function  PartAt(AX, AY: Integer): TStepperPart;
     /// <summary>한쪽 끝만 둥근 채움(가운데 경계는 각지게).</summary>
     procedure FillEnd(const ARect: TRect; AColor: TColor; AAlpha: Single; ALeftRound: Boolean);
     /// <summary>반복 타이머를 켠다(첫 지연 후 빠른 반복).</summary>
@@ -103,7 +103,7 @@ type
     function  Normalize(const AValue: Double): Double;
     /// <summary>변경 이벤트를 발생시킨다(가상 — 파생이 후처리할 수 있게).</summary>
     procedure DoChange; virtual;
-    procedure ApplyDensity(ADensity: TSCDensity); override;
+    procedure ApplyDensity(ADensity: TDensity); override;
     procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     procedure CreateParams(var AParams: TCreateParams); override;
     function  DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer; AMousePos: TPoint): Boolean; override;
@@ -112,7 +112,7 @@ type
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure CancelPointerTracking; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     function  WantKeyDlgCode: Word; override;
 
     // ISCAccessible — 값 범위를 가진 컨트롤이라 RangeValue 패턴으로 노출한다.
@@ -215,19 +215,19 @@ uses
   SCUIAutomation;   { UIA_RangeValueValuePropertyId }
 {$ENDREGION}
 
-{$REGION 'TSCStepper'}
+{$REGION 'TStepper'}
 
-function TSCStepper.IsMaxStored: Boolean;
+function TStepper.IsMaxStored: Boolean;
 begin
   Result := Abs(FMax - 100) > 1E-9;
 end;
 
-function TSCStepper.IsIncrementStored: Boolean;
+function TStepper.IsIncrementStored: Boolean;
 begin
   Result := Abs(FIncrement - 1) > 1E-9;
 end;
 
-constructor TSCStepper.Create(AOwner: TComponent);
+constructor TStepper.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -249,14 +249,14 @@ begin
   Height := SCControlHeight(csMedium, ScPPI);
 end;
 
-destructor TSCStepper.Destroy;
+destructor TStepper.Destroy;
 begin
   { 핸들이 살아 있을 때 타이머를 거둔다 — 파괴 후 WM_TIMER 가 오면 죽은 Self 를 만진다. }
   StopRepeat;
   inherited;
 end;
 
-procedure TSCStepper.CreateParams(var AParams: TCreateParams);
+procedure TStepper.CreateParams(var AParams: TCreateParams);
 begin
   inherited;
 
@@ -264,12 +264,12 @@ begin
   AParams.Style := AParams.Style or WS_CLIPCHILDREN;
 end;
 
-function TSCStepper.Scaled(AValue: Integer): Integer;
+function TStepper.Scaled(AValue: Integer): Integer;
 begin
   Result := MulDiv(AValue, CurrentPPI, 96);
 end;
 
-function TSCStepper.ButtonWidthPx: Integer;
+function TStepper.ButtonWidthPx: Integer;
 begin
   if FButtonWidth > 0 then
   begin
@@ -293,7 +293,7 @@ begin
   end;
 end;
 
-function TSCStepper.CornerRadius: Integer;
+function TStepper.CornerRadius: Integer;
 begin
   Result := SCControlRadius(ResolvedStyle(ssNormal).Radius, CurrentPPI);
 
@@ -310,7 +310,7 @@ begin
   end;
 end;
 
-function TSCStepper.PartRect(APart: TSCStepperPart): TRect;
+function TStepper.PartRect(APart: TStepperPart): TRect;
 begin
   var LBtn := ButtonWidthPx;
 
@@ -334,7 +334,7 @@ begin
   end;
 end;
 
-function TSCStepper.PartAt(AX, AY: Integer): TSCStepperPart;
+function TStepper.PartAt(AX, AY: Integer): TStepperPart;
 begin
   Result := sspNone;
   if (AY < 0) or (AY >= Height) then
@@ -358,7 +358,7 @@ begin
   end;
 end;
 
-procedure TSCStepper.FillEnd(const ARect: TRect; AColor: TColor; AAlpha: Single;
+procedure TStepper.FillEnd(const ARect: TRect; AColor: TColor; AAlpha: Single;
   ALeftRound: Boolean);
 begin
   var LRadius := CornerRadius;
@@ -388,7 +388,7 @@ begin
   D2D.PopClip;
 end;
 
-function TSCStepper.Normalize(const AValue: Double): Double;
+function TStepper.Normalize(const AValue: Double): Double;
 begin
   Result := AValue;
 
@@ -413,7 +413,7 @@ begin
   end;
 end;
 
-function TSCStepper.DisplayText: string;
+function TStepper.DisplayText: string;
 begin
   if FValueFormat <> '' then
   begin
@@ -430,17 +430,17 @@ begin
   Result := FormatFloat('0.' + StringOfChar('0', FDecimals), FValue);
 end;
 
-procedure TSCStepper.StepUp;
+procedure TStepper.StepUp;
 begin
   Value := StepTarget(1);
 end;
 
-procedure TSCStepper.StepDown;
+procedure TStepper.StepDown;
 begin
   Value := StepTarget(-1);
 end;
 
-function TSCStepper.StepTarget(ADirection: Integer): Double;
+function TStepper.StepTarget(ADirection: Integer): Double;
 begin
   Result := Normalize(FValue + ADirection * FIncrement);
 
@@ -452,7 +452,7 @@ begin
   end;
 end;
 
-procedure TSCStepper.DoChange;
+procedure TStepper.DoChange;
 begin
   if Assigned(FOnChange) then
   begin
@@ -460,7 +460,7 @@ begin
   end;
 end;
 
-procedure TSCStepper.StartRepeat;
+procedure TStepper.StartRepeat;
 begin
   if not HandleAllocated then
   begin
@@ -471,7 +471,7 @@ begin
   Winapi.Windows.SetTimer(Handle, CTimerId, CRepeatDelay, nil);
 end;
 
-procedure TSCStepper.StopRepeat;
+procedure TStepper.StopRepeat;
 begin
   // 타이머는 창에 걸려 있다 — 창이 없으면 끌 타이머도 없지만, 반복 상태는 내린다.
   FRepeating := False;
@@ -482,7 +482,7 @@ begin
   end;
 end;
 
-procedure TSCStepper.WMTimer(var AMessage: TWMTimer);
+procedure TStepper.WMTimer(var AMessage: TWMTimer);
 begin
   inherited;
 
@@ -514,7 +514,7 @@ begin
   end;
 end;
 
-procedure TSCStepper.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TStepper.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -550,7 +550,7 @@ begin
   StartRepeat;
 end;
 
-procedure TSCStepper.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TStepper.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -577,7 +577,7 @@ begin
   end;
 end;
 
-procedure TSCStepper.CancelPointerTracking;
+procedure TStepper.CancelPointerTracking;
 begin
   inherited;
 
@@ -591,7 +591,7 @@ begin
   end;
 end;
 
-procedure TSCStepper.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TStepper.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -604,7 +604,7 @@ begin
   end;
 end;
 
-procedure TSCStepper.CMMouseLeave(var AMessage: TMessage);
+procedure TStepper.CMMouseLeave(var AMessage: TMessage);
 begin
   inherited;
 
@@ -618,11 +618,11 @@ begin
   end;
 end;
 
-function TSCStepper.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
+function TStepper.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;
   AMousePos: TPoint): Boolean;
 begin
   { 주의: <b>포커스가 있을 때만 값을 바꾼다</b> — 커서만 얹고 굴렸는데 값이 바뀌면 사고다.
-    <c>TSCComboBox</c>·<c>TSCSpinEdit</c> 와 같은 규칙이다. }
+    <c>TComboBox</c>·<c>TSpinEdit</c> 와 같은 규칙이다. }
   if not Focused or not Enabled then
   begin
     Exit(inherited DoMouseWheel(AShift, AWheelDelta, AMousePos));
@@ -640,13 +640,13 @@ begin
   end;
 end;
 
-function TSCStepper.WantKeyDlgCode: Word;
+function TStepper.WantKeyDlgCode: Word;
 begin
   { 화살표·Home/End 를 우리가 받는다 — 안 그러면 다이얼로그가 포커스 이동으로 먹는다. }
   Result := DLGC_WANTARROWS;
 end;
 
-procedure TSCStepper.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TStepper.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -689,7 +689,7 @@ begin
   end;
 end;
 
-procedure TSCStepper.ApplyDensity(ADensity: TSCDensity);
+procedure TStepper.ApplyDensity(ADensity: TDensity);
 begin
   inherited;
 
@@ -697,7 +697,7 @@ begin
   Height := SCControlHeight(SCDensityToSize(ADensity), ScPPI);
 end;
 
-procedure TSCStepper.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+procedure TStepper.ChangeScale(M, D: Integer; isDpiChange: Boolean);
 begin
   inherited;
 
@@ -705,7 +705,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCStepper.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TStepper.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 상태별 스타일은 루프 밖에서 한 번씩만 해석한다(부분 3개 × 상태 3개를 매번 조회하지 않는다). }
   var LNormal := ResolvedStyle(ssNormal);
@@ -858,7 +858,7 @@ begin
   end;
 end;
 
-procedure TSCStepper.SetButtonWidth(AValue: Integer);
+procedure TStepper.SetButtonWidth(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -874,7 +874,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCStepper.SetDecimals(AValue: Integer);
+procedure TStepper.SetDecimals(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -899,7 +899,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCStepper.SetIncrement(const AValue: Double);
+procedure TStepper.SetIncrement(const AValue: Double);
 begin
   var LNew := AValue;
   if LNew <= 0 then
@@ -915,7 +915,7 @@ begin
   FIncrement := LNew;
 end;
 
-procedure TSCStepper.SetMax(const AValue: Double);
+procedure TStepper.SetMax(const AValue: Double);
 begin
   if SameValue(FMax, AValue) then
   begin
@@ -927,7 +927,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCStepper.SetMin(const AValue: Double);
+procedure TStepper.SetMin(const AValue: Double);
 begin
   if SameValue(FMin, AValue) then
   begin
@@ -939,7 +939,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCStepper.SetShowValueBorder(AValue: Boolean);
+procedure TStepper.SetShowValueBorder(AValue: Boolean);
 begin
   if FShowValueBorder = AValue then
   begin
@@ -950,7 +950,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCStepper.SetValue(const AValue: Double);
+procedure TStepper.SetValue(const AValue: Double);
 begin
   var LNew := Normalize(AValue);
   if SameValue(FValue, LNew) then
@@ -968,7 +968,7 @@ begin
   DoChange;
 end;
 
-procedure TSCStepper.SetValueFormat(const AValue: string);
+procedure TStepper.SetValueFormat(const AValue: string);
 begin
   if FValueFormat = AValue then
   begin
@@ -979,13 +979,13 @@ begin
   Invalidate;
 end;
 
-function TSCStepper.UIARole: TSCUIARole;
+function TStepper.UIARole: TSCUIARole;
 begin
   { 전용 spinner 역할이 없다 — 범위 값을 가진 컨트롤이라 urSlider 가 가장 가깝다. }
   Result := urSlider;
 end;
 
-function TSCStepper.UIAName: string;
+function TStepper.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -994,45 +994,45 @@ begin
   end;
 end;
 
-function TSCStepper.UIAValue: string;
+function TStepper.UIAValue: string;
 begin
   Result := DisplayText;
 end;
 
-function TSCStepper.UIAPatterns: TSCUIAPatterns;
+function TStepper.UIAPatterns: TSCUIAPatterns;
 begin
   { 주의: RangeValue 만 내면 값을 읽지 못하는 소비자가 많다 — 스크린 리더 일부와 UIA 자동화의
-    GetValue 경로는 ValuePattern 만 본다. TSCSlider 도 같은 이유로 둘을 함께 노출한다. }
+    GetValue 경로는 ValuePattern 만 본다. TSlider 도 같은 이유로 둘을 함께 노출한다. }
   Result := [upRangeValue, upValue];
 end;
 
-function TSCStepper.UIAEnabled: Boolean;
+function TStepper.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCStepper.UIAInvoke;
+procedure TStepper.UIAInvoke;
 begin
   // 값 컨트롤이라 Invoke 대상이 아니다(no-op).
 end;
 
-function TSCStepper.UIAToggleState: TSCUIAToggle;
+function TStepper.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCStepper.UIAToggle;
+procedure TStepper.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCStepper.UIAReadOnly: Boolean;
+function TStepper.UIAReadOnly: Boolean;
 begin
   { 타이핑은 못 하지만 RangeValue 로는 설정할 수 있다 — 자동화가 값을 넣을 수 있어야 한다. }
   Result := not Enabled;
 end;
 
-procedure TSCStepper.UIASetValue(const AValue: string);
+procedure TStepper.UIASetValue(const AValue: string);
 begin
   var LNum: Double;
   if TryStrToFloat(AValue, LNum) then
@@ -1041,44 +1041,44 @@ begin
   end;
 end;
 
-function TSCStepper.UIAElements: TSCUIAElements;
+function TStepper.UIAElements: TSCUIAElements;
 begin
   { 버튼을 별도 프래그먼트로 내지 않는다 — RangeValue 로 값을 직접 바꿀 수 있으므로
     자동화가 버튼을 찾을 필요가 없고, 죽은 요소를 늘리지 않는다. }
   Result := nil;
 end;
 
-procedure TSCStepper.UIAElementInvoke(const AId: Integer);
+procedure TStepper.UIAElementInvoke(const AId: Integer);
 begin
   // no-op.
 end;
 
-procedure TSCStepper.UIAElementSelect(const AId: Integer);
+procedure TStepper.UIAElementSelect(const AId: Integer);
 begin
   // no-op.
 end;
 
-procedure TSCStepper.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TStepper.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // no-op.
 end;
 
-function TSCStepper.UIASelected: Boolean;
+function TStepper.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCStepper.UIASelectSelf;
+procedure TStepper.UIASelectSelf;
 begin
   // no-op.
 end;
 
-procedure TSCStepper.UIAElementToggle(const AId: Integer);
+procedure TStepper.UIAElementToggle(const AId: Integer);
 begin
   // no-op.
 end;
 
-function TSCStepper.UIARange: TSCUIARange;
+function TStepper.UIARange: TSCUIARange;
 begin
   Result.Value := FValue;
   Result.Min := FMin;
@@ -1088,17 +1088,17 @@ begin
   Result.ReadOnly := not Enabled;
 end;
 
-procedure TSCStepper.UIARangeSetValue(const AValue: Double);
+procedure TStepper.UIARangeSetValue(const AValue: Double);
 begin
   Value := AValue;
 end;
 
-function TSCStepper.UIAExpanded: Boolean;
+function TStepper.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCStepper.UIAExpandSelf(const AExpand: Boolean);
+procedure TStepper.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

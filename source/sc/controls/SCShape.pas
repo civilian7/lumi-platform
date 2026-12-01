@@ -26,7 +26,7 @@ type
   ///   주의: <b>사각형·둥근사각형에만 적용된다.</b> 타원·다각형은 D2D 쪽에 파선 외곽선을
   ///   그리는 길이 없어 실선으로 그려진다 — 조용히 무시되는 것이 아니라 여기 적어 둔다.
   /// </remarks>
-  TSCShapeLineStyle = (
+  TShapeLineStyle = (
     slsSolid,
     slsDash,
     slsDot
@@ -35,7 +35,7 @@ type
   /// <summary>
   ///   도형 종류.
   /// </summary>
-  TSCShapeKind = (
+  TShapeKind = (
     sckRectangle,
     sckSquare,
     sckRoundRect,
@@ -61,12 +61,12 @@ type
   ///   Fill+Stroke를 D2D로 렌더링합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCShape = class(TSCCustomControl, ISCAccessible)
+  TShape = class(TSCCustomControl, ISCAccessible)
   private
-    FShape: TSCShapeKind;
+    FShape: TShapeKind;
     FFillColor: TColor;
     FLineColor: TColor;
-    FLineStyle: TSCShapeLineStyle;
+    FLineStyle: TShapeLineStyle;
     FLineWidth: Integer;
     FCornerRadius: Integer;
 
@@ -77,14 +77,14 @@ type
     /// <param name="AStrokeWidth">외곽선 굵기(획이 밖으로 나가지 않게 안으로 들이는 데 쓴다).</param>
     /// <returns>꼭짓점 배열. 다각형이 아닌 도형이면 빈 배열.</returns>
     function  PolygonOf(const ARect: TRect; AStrokeWidth: Single): TArray<TPoint>;
-    procedure SetShape(AValue: TSCShapeKind);
+    procedure SetShape(AValue: TShapeKind);
     procedure SetFillColor(AValue: TColor);
     procedure SetLineColor(AValue: TColor);
-    procedure SetLineStyle(AValue: TSCShapeLineStyle);
+    procedure SetLineStyle(AValue: TShapeLineStyle);
     procedure SetLineWidth(AValue: Integer);
     procedure SetCornerRadius(AValue: Integer);
   protected
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
 
@@ -131,13 +131,13 @@ type
     property OnMouseMove;
     property OnMouseUp;
     /// <summary>도형 종류 (기본 sckRectangle).</summary>
-    property Shape: TSCShapeKind read FShape write SetShape default sckRectangle;
+    property Shape: TShapeKind read FShape write SetShape default sckRectangle;
     /// <summary>채우기 색상 (clDefault → Theme('bg.input')).</summary>
     property FillColor: TColor read FFillColor write SetFillColor default clDefault;
     /// <summary>외곽선 색상 (clDefault → Theme('border'), clNone → 생략).</summary>
     property LineColor: TColor read FLineColor write SetLineColor default clDefault;
-    /// <summary>외곽선 선 종류(기본 실선). 자세한 것은 <see cref="TSCShapeLineStyle"/>.</summary>
-    property LineStyle: TSCShapeLineStyle read FLineStyle write SetLineStyle default slsSolid;
+    /// <summary>외곽선 선 종류(기본 실선). 자세한 것은 <see cref="TShapeLineStyle"/>.</summary>
+    property LineStyle: TShapeLineStyle read FLineStyle write SetLineStyle default slsSolid;
     /// <summary>외곽선 두께 96DPI 논리값.</summary>
     property LineWidth: Integer read FLineWidth write SetLineWidth default 1;
     /// <summary>둥근 모서리 반경 96DPI 논리값 (RoundRect/RoundSquare 전용).</summary>
@@ -154,9 +154,9 @@ uses
   SCTheme;
 {$ENDREGION}
 
-{$REGION 'TSCShape'}
+{$REGION 'TShape'}
 
-constructor TSCShape.Create(AOwner: TComponent);
+constructor TShape.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -171,7 +171,7 @@ begin
   Height := 65;
 end;
 
-procedure TSCShape.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TShape.DoPaintD2D(ACanvas: TD2DCanvas);
 var
   LFillColor: TColor;
   LLineColor: TColor;
@@ -264,7 +264,7 @@ begin
   end;
 end;
 
-function TSCShape.PolygonOf(const ARect: TRect; AStrokeWidth: Single): TArray<TPoint>;
+function TShape.PolygonOf(const ARect: TRect; AStrokeWidth: Single): TArray<TPoint>;
 begin
   Result := nil;
 
@@ -344,7 +344,7 @@ begin
   end;
 end;
 
-procedure TSCShape.SetShape(AValue: TSCShapeKind);
+procedure TShape.SetShape(AValue: TShapeKind);
 begin
   if FShape <> AValue then
   begin
@@ -353,7 +353,7 @@ begin
   end;
 end;
 
-procedure TSCShape.SetFillColor(AValue: TColor);
+procedure TShape.SetFillColor(AValue: TColor);
 begin
   if FFillColor <> AValue then
   begin
@@ -362,7 +362,7 @@ begin
   end;
 end;
 
-procedure TSCShape.SetLineColor(AValue: TColor);
+procedure TShape.SetLineColor(AValue: TColor);
 begin
   if FLineColor <> AValue then
   begin
@@ -371,7 +371,7 @@ begin
   end;
 end;
 
-procedure TSCShape.SetLineStyle(AValue: TSCShapeLineStyle);
+procedure TShape.SetLineStyle(AValue: TShapeLineStyle);
 begin
   if FLineStyle <> AValue then
   begin
@@ -380,7 +380,7 @@ begin
   end;
 end;
 
-procedure TSCShape.SetLineWidth(AValue: Integer);
+procedure TShape.SetLineWidth(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -394,7 +394,7 @@ begin
   end;
 end;
 
-procedure TSCShape.SetCornerRadius(AValue: Integer);
+procedure TShape.SetCornerRadius(AValue: Integer);
 begin
   if AValue < 0 then
   begin
@@ -408,12 +408,12 @@ begin
   end;
 end;
 
-function TSCShape.UIARole: TSCUIARole;
+function TShape.UIARole: TSCUIARole;
 begin
   Result := urPane;
 end;
 
-function TSCShape.UIAName: string;
+function TShape.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -422,97 +422,97 @@ begin
   end;
 end;
 
-function TSCShape.UIAValue: string;
+function TShape.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCShape.UIAPatterns: TSCUIAPatterns;
+function TShape.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [];
 end;
 
-function TSCShape.UIAEnabled: Boolean;
+function TShape.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCShape.UIAInvoke;
+procedure TShape.UIAInvoke;
 begin
   // 장식용 도형 — Invoke 패턴 미지원(무동작).
 end;
 
-function TSCShape.UIAToggleState: TSCUIAToggle;
+function TShape.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCShape.UIAToggle;
+procedure TShape.UIAToggle;
 begin
   // Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCShape.UIAReadOnly: Boolean;
+function TShape.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCShape.UIASetValue(const AValue: string);
+procedure TShape.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TSCShape.UIAElements: TSCUIAElements;
+function TShape.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCShape.UIAElementInvoke(const AId: Integer);
+procedure TShape.UIAElementInvoke(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCShape.UIAElementSelect(const AId: Integer);
+procedure TShape.UIAElementSelect(const AId: Integer);
 begin
   // 내부 요소 없음(no-op).
 end;
 
-procedure TSCShape.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TShape.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCShape.UIASelected: Boolean;
+function TShape.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCShape.UIASelectSelf;
+procedure TShape.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCShape.UIAElementToggle(const AId: Integer);
+procedure TShape.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCShape.UIARange: TSCUIARange;
+function TShape.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCShape.UIARangeSetValue(const AValue: Double);
+procedure TShape.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCShape.UIAExpanded: Boolean;
+function TShape.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCShape.UIAExpandSelf(const AExpand: Boolean);
+procedure TShape.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

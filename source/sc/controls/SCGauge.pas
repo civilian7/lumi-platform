@@ -29,14 +29,14 @@ uses
 
 type
   /// <summary>눈금판을 무엇으로 그릴지.</summary>
-  TSCGaugeFace = (
+  TGaugeFace = (
     /// <summary>
     ///   내장 렌더 — 베젤·눈금·눈금 라벨·구간색을 직접 그린다.
     ///   <c>Minimum</c>/<c>Maximum</c> 과 테마를 그대로 따른다.
     /// </summary>
     gfBuiltin,
     /// <summary>
-    ///   <see cref="TSCGauge.FaceSvg"/> 의 아트워크를 그린다. 장식적인 계기판용.
+    ///   <see cref="TGauge.FaceSvg"/> 의 아트워크를 그린다. 장식적인 계기판용.
     /// </summary>
     /// <remarks>
     ///   주의: 그림이 고정이라 <c>Minimum</c>/<c>Maximum</c> 을 바꿔도 그림 속 숫자는 그대로다.
@@ -46,7 +46,7 @@ type
   );
 
   /// <summary>바늘 모양.</summary>
-  TSCGaugeNeedle = (
+  TGaugeNeedle = (
     /// <summary>뿌리가 넓고 끝이 뾰족한 바늘(기본).</summary>
     gnTaper,
     /// <summary>굵기가 일정한 직선.</summary>
@@ -58,7 +58,7 @@ type
   );
 
   /// <summary>눈금판 안에서 글자를 세로 어디에 둘지.</summary>
-  TSCGaugeTextPos = (
+  TGaugeTextPos = (
     /// <summary>
     ///   상황에 맞게 자동으로 정한다. <b>바늘도 중심 캡도 없으면 정중앙</b>,
     ///   있으면 중심을 피해 아래쪽(수치)·위쪽(캡션) 빈자리에 둔다.
@@ -74,10 +74,10 @@ type
     gtpBottom
   );
 
-  TSCGauge = class;
+  TGauge = class;
 
   /// <summary>눈금판 위에 색으로 표시할 값 구간(예: 경고 영역).</summary>
-  TSCGaugeRange = class(TCollectionItem)
+  TGaugeRange = class(TCollectionItem)
   private
     FColor: TColor;
     FEndValue: Double;
@@ -102,10 +102,10 @@ type
   end;
 
   /// <summary>값 구간 목록.</summary>
-  TSCGaugeRanges = class(TSCOwnedCollection)
+  TGaugeRanges = class(TSCOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCGaugeRange;
-    procedure SetItem(AIndex: Integer; AValue: TSCGaugeRange);
+    function  GetItem(AIndex: Integer): TGaugeRange;
+    procedure SetItem(AIndex: Integer; AValue: TGaugeRange);
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
@@ -116,10 +116,10 @@ type
     /// <param name="AEnd">끝 값.</param>
     /// <param name="AColor">구간 색.</param>
     /// <returns>추가된 구간.</returns>
-    function Add(AStart, AEnd: Double; AColor: TColor): TSCGaugeRange; overload;
+    function Add(AStart, AEnd: Double; AColor: TColor): TGaugeRange; overload;
 
     /// <summary>인덱스로 구간에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCGaugeRange read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TGaugeRange read GetItem write SetItem; default;
   end;
 
   /// <summary>
@@ -138,7 +138,7 @@ type
   ///   </code>
   /// </remarks>
   [ComponentPlatforms(pfidWindows)]
-  TSCGauge = class(TSCCustomControl, ISCAccessible)
+  TGauge = class(TSCCustomControl, ISCAccessible)
   private
     FAnimateValue: Boolean;
     FAnimationMs: Integer;
@@ -147,18 +147,18 @@ type
     { 주의: <c>Caption</c> 의 캐시 — 주인은 <c>TControl.Caption</c>, 갱신은 <c>CMTextChanged</c> 뿐. }
     FCaption: string;
     FCaptionOffset: Integer;
-    FCaptionPosition: TSCGaugeTextPos;
-    FFace: TSCGaugeFace;
+    FCaptionPosition: TGaugeTextPos;
+    FFace: TGaugeFace;
     FFaceSvg: TStrings;
     FMajorTicks: Integer;
     FMaximum: Double;
     FMinimum: Double;
     FMinorTicks: Integer;
-    FNeedle: TSCGaugeNeedle;
+    FNeedle: TGaugeNeedle;
     FNeedleColor: TColor;
     FNeedleLength: Integer;
     FNeedleWidth: Integer;
-    FRanges: TSCGaugeRanges;
+    FRanges: TGaugeRanges;
     FRangeThickness: Integer;
     FShowTrack: Boolean;
     FTrackColor: TColor;
@@ -177,7 +177,7 @@ type
     FValueFormat: string;
     FValueText: string;
     FValueOffset: Integer;
-    FValuePosition: TSCGaugeTextPos;
+    FValuePosition: TGaugeTextPos;
 
     { --- 정면 캐시 --- }
     FFaceBitmap: ID2D1Bitmap;
@@ -197,18 +197,18 @@ type
     procedure SetCapColor(AValue: TColor);
     procedure SetCapRadius(AValue: Integer);
     procedure SetCaptionOffset(AValue: Integer);
-    procedure SetCaptionPosition(AValue: TSCGaugeTextPos);
-    procedure SetFace(AValue: TSCGaugeFace);
+    procedure SetCaptionPosition(AValue: TGaugeTextPos);
+    procedure SetFace(AValue: TGaugeFace);
     procedure SetFaceSvg(AValue: TStrings);
     procedure SetMajorTicks(AValue: Integer);
     procedure SetMaximum(AValue: Double);
     procedure SetMinimum(AValue: Double);
     procedure SetMinorTicks(AValue: Integer);
-    procedure SetNeedle(AValue: TSCGaugeNeedle);
+    procedure SetNeedle(AValue: TGaugeNeedle);
     procedure SetNeedleColor(AValue: TColor);
     procedure SetNeedleLength(AValue: Integer);
     procedure SetNeedleWidth(AValue: Integer);
-    procedure SetRanges(AValue: TSCGaugeRanges);
+    procedure SetRanges(AValue: TGaugeRanges);
     procedure SetRangeThickness(AValue: Integer);
     procedure SetShowTrack(AValue: Boolean);
     procedure SetTrackColor(AValue: TColor);
@@ -226,7 +226,7 @@ type
     procedure SetValueFontSize(AValue: Integer);
     procedure SetValueFormat(const AValue: string);
     procedure SetValueOffset(AValue: Integer);
-    procedure SetValuePosition(AValue: TSCGaugeTextPos);
+    procedure SetValuePosition(AValue: TGaugeTextPos);
     procedure SetValueText(const AValue: string);
 
     /// <summary>
@@ -235,7 +235,7 @@ type
     /// <param name="APos">지정된 위치.</param>
     /// <param name="AIsValue">수치면 True, 캡션이면 False.</param>
     /// <returns><c>gtpAuto</c> 가 아닌 구체적인 위치.</returns>
-    function  ResolveTextPos(APos: TSCGaugeTextPos; AIsValue: Boolean): TSCGaugeTextPos;
+    function  ResolveTextPos(APos: TGaugeTextPos; AIsValue: Boolean): TGaugeTextPos;
     /// <summary>
     ///   글자 블록을 그릴 위쪽 좌표. 다이얼을 벗어나지 않게 가둔다.
     /// </summary>
@@ -244,7 +244,7 @@ type
     /// <param name="AOffsetPct">반지름 대비 추가 이동(%). 음수면 위로.</param>
     /// <param name="AHeight">글자 높이.</param>
     /// <returns>그리기 Y 좌표.</returns>
-    function  TextBlockTop(const ADial: TRect; APos: TSCGaugeTextPos;
+    function  TextBlockTop(const ADial: TRect; APos: TGaugeTextPos;
       AOffsetPct: Integer; AHeight: Single): Integer;
 
     /// <summary>정면 비트맵이 최신인지 확인하고, 아니면 다시 굽는다.</summary>
@@ -264,7 +264,7 @@ type
     function  IsValueFormatStored: Boolean;
   protected
     procedure Resize; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>최대값 0 을 따로 싣는다 — 실수 속성의 0 은 .dfm 에 쓰이지 않아 생성자의 100 으로 돌아온다.</summary>
     procedure DefineProperties(AFiler: TFiler); override;
   public
@@ -285,7 +285,7 @@ type
     /// <returns>항상 True.</returns>
     /// <remarks>
     ///   주의: 조상 <c>TSCCustomControl</c> 은 글자를 받지 않는다고 답한다 — 재정의하지 않으면
-    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>ESCControlError</c> 를 낸다.
+    ///   <c>AddControl</c> 이 「글자를 받지 않는다」며 <c>EControlError</c> 를 낸다.
     /// </remarks>
     function  SetDisplayText(const AValue: string): Boolean; override;
     /// <summary>값을 즉시(애니메이션 없이) 옮긴다.</summary>
@@ -341,9 +341,9 @@ type
     /// <summary>캡션 위치를 반지름 대비 %만큼 더 옮긴다. 음수면 위로. 기본 0.</summary>
     property CaptionOffset: Integer read FCaptionOffset write SetCaptionOffset default 0;
     /// <summary>캡션의 세로 위치. 기본 자동.</summary>
-    property CaptionPosition: TSCGaugeTextPos read FCaptionPosition write SetCaptionPosition default gtpAuto;
+    property CaptionPosition: TGaugeTextPos read FCaptionPosition write SetCaptionPosition default gtpAuto;
     /// <summary>눈금판을 무엇으로 그릴지.</summary>
-    property Face: TSCGaugeFace read FFace write SetFace default gfBuiltin;
+    property Face: TGaugeFace read FFace write SetFace default gfBuiltin;
     /// <summary>
     ///   <c>Face = gfSvg</c> 일 때 그릴 SVG 문서. 다이얼 사각형에 맞춰 늘려 그린다.
     /// </summary>
@@ -357,7 +357,7 @@ type
     /// <summary>큰 눈금 사이에 넣을 작은 눈금 개수. 0 이면 그리지 않는다. 기본 4.</summary>
     property MinorTicks: Integer read FMinorTicks write SetMinorTicks default 4;
     /// <summary>바늘 모양.</summary>
-    property Needle: TSCGaugeNeedle read FNeedle write SetNeedle default gnTaper;
+    property Needle: TGaugeNeedle read FNeedle write SetNeedle default gnTaper;
     /// <summary>바늘 색. <c>clNone</c> 이면 테마의 강조색.</summary>
     property NeedleColor: TColor read FNeedleColor write SetNeedleColor default clNone;
     /// <summary>바늘 길이(다이얼 반지름 대비 %). 기본 78.</summary>
@@ -365,7 +365,7 @@ type
     /// <summary>바늘 뿌리 두께(96DPI 논리값). 기본 6.</summary>
     property NeedleWidth: Integer read FNeedleWidth write SetNeedleWidth default 6;
     /// <summary>색으로 표시할 값 구간들.</summary>
-    property Ranges: TSCGaugeRanges read FRanges write SetRanges stored IsRangesStored;
+    property Ranges: TGaugeRanges read FRanges write SetRanges stored IsRangesStored;
     /// <summary>구간 띠의 두께(96DPI 논리값). 기본 8.</summary>
     property RangeThickness: Integer read FRangeThickness write SetRangeThickness default 8;
 
@@ -448,7 +448,7 @@ type
     /// <summary>
     ///   수치의 세로 위치. 기본 자동 — <b>바늘도 캡도 없으면 정중앙</b>, 있으면 아래쪽.
     /// </summary>
-    property ValuePosition: TSCGaugeTextPos read FValuePosition write SetValuePosition default gtpAuto;
+    property ValuePosition: TGaugeTextPos read FValuePosition write SetValuePosition default gtpAuto;
 
     /// <summary><see cref="Value"/> 가 바뀐 뒤 발생한다(애니메이션 시작 시점).</summary>
     property OnValueChanged: TNotifyEvent read FOnValueChanged write FOnValueChanged;
@@ -493,23 +493,23 @@ const
   CLABEL_GAP = 6;        // 눈금선과 숫자 사이 간격
   CNEEDLE_TAIL = 12;     // 바늘 뒤쪽으로 나오는 길이(반지름 대비 %)
 
-{$REGION 'TSCGaugeRange'}
-constructor TSCGaugeRange.Create(ACollection: TCollection);
+{$REGION 'TGaugeRange'}
+constructor TGaugeRange.Create(ACollection: TCollection);
 begin
   inherited Create(ACollection);
 
   FColor := clNone;
 end;
 
-procedure TSCGaugeRange.Assign(ASource: TPersistent);
+procedure TGaugeRange.Assign(ASource: TPersistent);
 begin
-  if not (ASource is TSCGaugeRange) then
+  if not (ASource is TGaugeRange) then
   begin
     inherited Assign(ASource);
     Exit;
   end;
 
-  var LSrc := TSCGaugeRange(ASource);
+  var LSrc := TGaugeRange(ASource);
   FColor := LSrc.FColor;
   FEndValue := LSrc.FEndValue;
   FStartValue := LSrc.FStartValue;
@@ -517,12 +517,12 @@ begin
   Changed(False);
 end;
 
-function TSCGaugeRange.GetDisplayName: string;
+function TGaugeRange.GetDisplayName: string;
 begin
   Result := Format('%g ~ %g', [FStartValue, FEndValue]);
 end;
 
-procedure TSCGaugeRange.SetColor(AValue: TColor);
+procedure TGaugeRange.SetColor(AValue: TColor);
 begin
   if FColor <> AValue then
   begin
@@ -531,7 +531,7 @@ begin
   end;
 end;
 
-procedure TSCGaugeRange.SetEndValue(AValue: Double);
+procedure TGaugeRange.SetEndValue(AValue: Double);
 begin
   if not SameValue(FEndValue, AValue) then
   begin
@@ -540,7 +540,7 @@ begin
   end;
 end;
 
-procedure TSCGaugeRange.SetStartValue(AValue: Double);
+procedure TGaugeRange.SetStartValue(AValue: Double);
 begin
   if not SameValue(FStartValue, AValue) then
   begin
@@ -550,15 +550,15 @@ begin
 end;
 {$ENDREGION}
 
-{$REGION 'TSCGaugeRanges'}
-constructor TSCGaugeRanges.Create(AOwner: TPersistent);
+{$REGION 'TGaugeRanges'}
+constructor TGaugeRanges.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCGaugeRange);
+  inherited Create(AOwner, TGaugeRange);
 end;
 
-function TSCGaugeRanges.Add(AStart, AEnd: Double; AColor: TColor): TSCGaugeRange;
+function TGaugeRanges.Add(AStart, AEnd: Double; AColor: TColor): TGaugeRange;
 begin
-  Result := TSCGaugeRange(inherited Add);
+  Result := TGaugeRange(inherited Add);
 
   BeginUpdate;
   try
@@ -570,50 +570,50 @@ begin
   end;
 end;
 
-function TSCGaugeRanges.GetItem(AIndex: Integer): TSCGaugeRange;
+function TGaugeRanges.GetItem(AIndex: Integer): TGaugeRange;
 begin
-  Result := TSCGaugeRange(inherited Items[AIndex]);
+  Result := TGaugeRange(inherited Items[AIndex]);
 end;
 
-procedure TSCGaugeRanges.SetItem(AIndex: Integer; AValue: TSCGaugeRange);
+procedure TGaugeRanges.SetItem(AIndex: Integer; AValue: TGaugeRange);
 begin
   inherited Items[AIndex] := AValue;
 end;
 
-procedure TSCGaugeRanges.Update(AItem: TCollectionItem);
+procedure TGaugeRanges.Update(AItem: TCollectionItem);
 begin
   inherited Update(AItem);
 
   { 구간은 정면의 일부다 — 바뀌면 눈금판을 다시 구워야 한다. }
-  if Owner is TSCGauge then
+  if Owner is TGauge then
   begin
-    TSCGauge(Owner).InvalidateFace;
+    TGauge(Owner).InvalidateFace;
   end;
 end;
 {$ENDREGION}
 
-{$REGION 'TSCGauge'}
-function TSCGauge.IsValueFormatStored: Boolean;
+{$REGION 'TGauge'}
+function TGauge.IsValueFormatStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FValueFormat = '%.0f');
 end;
 
-function TSCGauge.IsTickLabelFormatStored: Boolean;
+function TGauge.IsTickLabelFormatStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FTickLabelFormat = '%g');
 end;
 
-function TSCGauge.IsMaximumStored: Boolean;
+function TGauge.IsMaximumStored: Boolean;
 begin
   Result := Abs(FMaximum - 100) > 1E-9;
 end;
 
-function TSCGauge.IsRangesStored: Boolean;
+function TGauge.IsRangesStored: Boolean;
 begin
   Result := Ranges.Count > 0;
 end;
 
-constructor TSCGauge.Create(AOwner: TComponent);
+constructor TGauge.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
 
@@ -645,7 +645,7 @@ begin
   FValueColor := clNone;
   FValueFormat := '%.0f';
 
-  FRanges := TSCGaugeRanges.Create(Self);
+  FRanges := TGaugeRanges.Create(Self);
 
   var LSvg := TStringList.Create;
   LSvg.OnChange := FaceSvgChanged;
@@ -655,7 +655,7 @@ begin
   Height := 200;
 end;
 
-destructor TSCGauge.Destroy;
+destructor TGauge.Destroy;
 begin
   FFaceBitmap := nil;
   FreeAndNil(FRanges);
@@ -664,13 +664,13 @@ begin
   inherited Destroy;
 end;
 
-function TSCGauge.ScF(AValue: Single): Single;
+function TGauge.ScF(AValue: Single): Single;
 begin
   // 주의: Sc 와 같은 식이어야 한다 — 앱 줌이 빠지면 글자 배치(Sc)와 캡·눈금 그림(ScF)이 어긋난다.
   Result := Sc(AValue);
 end;
 
-procedure TSCGauge.DefineProperties(AFiler: TFiler);
+procedure TGauge.DefineProperties(AFiler: TFiler);
 begin
   inherited DefineProperties(AFiler);
 
@@ -678,7 +678,7 @@ begin
   AFiler.DefineProperty('MaximumIsZero', ReadMaximumIsZero, WriteMaximumIsZero, FMaximum = 0);
 end;
 
-procedure TSCGauge.ReadMaximumIsZero(AReader: TReader);
+procedure TGauge.ReadMaximumIsZero(AReader: TReader);
 begin
   if AReader.ReadBoolean then
   begin
@@ -686,12 +686,12 @@ begin
   end;
 end;
 
-procedure TSCGauge.WriteMaximumIsZero(AWriter: TWriter);
+procedure TGauge.WriteMaximumIsZero(AWriter: TWriter);
 begin
   AWriter.WriteBoolean(True);
 end;
 
-procedure TSCGauge.CMFontChanged(var AMessage: TMessage);
+procedure TGauge.CMFontChanged(var AMessage: TMessage);
 begin
   inherited;
 
@@ -699,18 +699,18 @@ begin
   InvalidateFace;
 end;
 
-procedure TSCGauge.InvalidateFace;
+procedure TGauge.InvalidateFace;
 begin
   FFaceDirty := True;
   Invalidate;
 end;
 
-procedure TSCGauge.FaceSvgChanged(ASender: TObject);
+procedure TGauge.FaceSvgChanged(ASender: TObject);
 begin
   InvalidateFace;
 end;
 
-procedure TSCGauge.ApplyTheme;
+procedure TGauge.ApplyTheme;
 begin
   inherited ApplyTheme;
 
@@ -718,7 +718,7 @@ begin
   InvalidateFace;
 end;
 
-procedure TSCGauge.Resize;
+procedure TGauge.Resize;
 begin
   inherited Resize;
 
@@ -731,13 +731,13 @@ end;
   값이 바늘 그림 안에만 있으면 자동화·화면 리더가 읽을 수 없다.
   구간(Ranges)은 읽기 전용 텍스트 요소로 함께 낸다. }
 
-function TSCGauge.UIARole: TSCUIARole;
+function TGauge.UIARole: TSCUIARole;
 begin
   { 읽기 전용 계기 — 진행률 표시기가 UIA 에서 가장 가까운 역할이다. }
   Result := urProgressBar;
 end;
 
-function TSCGauge.UIAName: string;
+function TGauge.UIAName: string;
 begin
   Result := FCaption;
 
@@ -752,7 +752,7 @@ begin
   end;
 end;
 
-function TSCGauge.UIAValue: string;
+function TGauge.UIAValue: string;
 begin
   { 화면에 적히는 것과 같은 문구로 — 단위까지 붙여 준다. }
   Result := Format(FValueFormat, [FValue]);
@@ -763,53 +763,53 @@ begin
   end;
 end;
 
-function TSCGauge.UIAPatterns: TSCUIAPatterns;
+function TGauge.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upValue, upRangeValue];
 end;
 
-function TSCGauge.UIAEnabled: Boolean;
+function TGauge.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCGauge.UIAInvoke;
+procedure TGauge.UIAInvoke;
 begin
   { 계기는 Invoke 대상이 아니다. }
 end;
 
-function TSCGauge.UIAToggleState: TSCUIAToggle;
+function TGauge.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCGauge.UIAToggle;
+procedure TGauge.UIAToggle;
 begin
   { 토글 없음. }
 end;
 
-function TSCGauge.UIAReadOnly: Boolean;
+function TGauge.UIAReadOnly: Boolean;
 begin
   { 주의: 표시용 계기다 — 자동화가 값을 밀어 넣지 못하게 한다. }
   Result := True;
 end;
 
-procedure TSCGauge.UIASetValue(const AValue: string);
+procedure TGauge.UIASetValue(const AValue: string);
 begin
   { 읽기 전용 — 값 쓰기 미지원. }
 end;
 
-function TSCGauge.UIASelected: Boolean;
+function TGauge.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCGauge.UIASelectSelf;
+procedure TGauge.UIASelectSelf;
 begin
   { 선택 항목이 아니다. }
 end;
 
-function TSCGauge.UIARange: TSCUIARange;
+function TGauge.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
   Result.Value := FValue;
@@ -835,27 +835,27 @@ begin
   end;
 end;
 
-procedure TSCGauge.UIARangeSetValue(const AValue: Double);
+procedure TGauge.UIARangeSetValue(const AValue: Double);
 begin
   { 읽기 전용 — 무시한다. }
 end;
 
-function TSCGauge.UIAExpanded: Boolean;
+function TGauge.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCGauge.UIAExpandSelf(const AExpand: Boolean);
+procedure TGauge.UIAExpandSelf(const AExpand: Boolean);
 begin
   { 확장/축소 없음. }
 end;
 
-function TSCGauge.UIACanSelectMultiple: Boolean;
+function TGauge.UIACanSelectMultiple: Boolean;
 begin
   Result := False;
 end;
 
-function TSCGauge.UIAElements: TSCUIAElements;
+function TGauge.UIAElements: TSCUIAElements;
 begin
   { 색 구간을 읽기 전용 텍스트로 낸다 — '정상/주의/위험' 같은 띠가 그림으로만
     있으면 지금 값이 어느 구간인지 자동화가 알 수 없다. }
@@ -899,27 +899,27 @@ begin
   end;
 end;
 
-procedure TSCGauge.UIAElementInvoke(const AId: Integer);
+procedure TGauge.UIAElementInvoke(const AId: Integer);
 begin
   { 구간은 읽기 전용 — Invoke 없음. }
 end;
 
-procedure TSCGauge.UIAElementSelect(const AId: Integer);
+procedure TGauge.UIAElementSelect(const AId: Integer);
 begin
   { 선택 없음. }
 end;
 
-procedure TSCGauge.UIAElementToggle(const AId: Integer);
+procedure TGauge.UIAElementToggle(const AId: Integer);
 begin
   { 토글 없음. }
 end;
 
-procedure TSCGauge.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TGauge.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   { 확장/축소 없음. }
 end;
 
-function TSCGauge.DialRect: TRect;
+function TGauge.DialRect: TRect;
 begin
   var LPad := Sc(CPAD);
   var LSize := Min(Width, Height) - LPad * 2;
@@ -936,7 +936,7 @@ begin
     (Height - LSize) div 2 + LSize);
 end;
 
-function TSCGauge.ValueToAngle(AValue: Double): Double;
+function TGauge.ValueToAngle(AValue: Double): Double;
 begin
   var LRange := FMaximum - FMinimum;
 
@@ -950,7 +950,7 @@ begin
   Result := FStartAngle + LNorm * FSweepAngle;
 end;
 
-procedure TSCGauge.PaintFace;
+procedure TGauge.PaintFace;
 begin
   var LDial: TRect := DialRect;
   var LCX := (LDial.Left + LDial.Right) / 2;
@@ -1124,7 +1124,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.PaintNeedle;
+procedure TGauge.PaintNeedle;
 begin
   if FNeedle = gnNone then
   begin
@@ -1213,7 +1213,7 @@ begin
   end;
 end;
 
-function TSCGauge.ResolveTextPos(APos: TSCGaugeTextPos; AIsValue: Boolean): TSCGaugeTextPos;
+function TGauge.ResolveTextPos(APos: TGaugeTextPos; AIsValue: Boolean): TGaugeTextPos;
 begin
   Result := APos;
 
@@ -1240,7 +1240,7 @@ begin
   end;
 end;
 
-function TSCGauge.TextBlockTop(const ADial: TRect; APos: TSCGaugeTextPos;
+function TGauge.TextBlockTop(const ADial: TRect; APos: TGaugeTextPos;
   AOffsetPct: Integer; AHeight: Single): Integer;
 begin
   var LCY := (ADial.Top + ADial.Bottom) / 2;
@@ -1280,7 +1280,7 @@ begin
     Max(ADial.Top + Sc(2), ADial.Bottom - Round(AHeight) - Sc(2)));
 end;
 
-procedure TSCGauge.PaintTexts;
+procedure TGauge.PaintTexts;
 begin
   if not FShowValue and (FCaption = '') then
   begin
@@ -1358,7 +1358,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.EnsureFaceBitmap;
+procedure TGauge.EnsureFaceBitmap;
 begin
   if not Assigned(D2D) then
   begin
@@ -1402,7 +1402,7 @@ begin
   FFaceDirty := False;
 end;
 
-procedure TSCGauge.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TGauge.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 주의: 계기판 그림은 둥글어 네 귀퉁이가 비어 있다 — 바탕을 먼저 칠한다. 창 렌더타깃은 칠하지 않은 자리를 투명으로
     내보내 <b>검게</b> 보인다. 앱이 Color 를 바꿨으면 그 색, 아니면 테마 바탕이다. }
@@ -1432,12 +1432,12 @@ begin
   { 주의: BeginD2DPaint 로 연 배치는 반드시 EndDraw 로 닫는다 — 안 닫으면 아무것도 나오지 않는다. }
 end;
 
-procedure TSCGauge.SetValueNow(AValue: Double);
+procedure TGauge.SetValueNow(AValue: Double);
 begin
   var LClamped := EnsureRange(AValue, Min(FMinimum, FMaximum), Max(FMinimum, FMaximum));
 
   { 돌던 애니메이션을 세운다 — 게이지는 바늘 하나만 움직이므로 전부 세워도 안전하다. }
-  TSCAnimate.Stop(Self);
+  TAnimate.Stop(Self);
 
   FValue := LClamped;
   FDisplayValue := LClamped;
@@ -1449,7 +1449,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetValue(AValue: Double);
+procedure TGauge.SetValue(AValue: Double);
 { 주의: 익명 메서드가 캡처할 변수는 반드시 var 블록에 둔다 — 인라인 변수를 클로저가
   캡처하면 컴파일되지 않는다. 값을 복사해 두는 이유는 따로 있다: 애니메이션이
   도는 도중에 Value 가 또 바뀌어도 이번 구간의 시작·끝이 흔들리지 않게 하려는 것. }
@@ -1465,7 +1465,7 @@ begin
   end;
 
   { 이전 애니메이션이 남아 있으면 두 개가 겹쳐 바늘이 떤다. }
-  TSCAnimate.Stop(Self);
+  TAnimate.Stop(Self);
 
   LFrom := FDisplayValue;
   LTo := LClamped;
@@ -1483,7 +1483,7 @@ begin
   end
   else
   begin
-    TSCAnimate.Run(Self, FAnimationMs, ekOutCubic,
+    TAnimate.Run(Self, FAnimationMs, ekOutCubic,
       procedure(AProgress: Single)
       begin
         FDisplayValue := LFrom + (LTo - LFrom) * AProgress;
@@ -1502,12 +1502,12 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetAnimationMs(AValue: Integer);
+procedure TGauge.SetAnimationMs(AValue: Integer);
 begin
   FAnimationMs := Max(0, AValue);
 end;
 
-procedure TSCGauge.SetCapColor(AValue: TColor);
+procedure TGauge.SetCapColor(AValue: TColor);
 begin
   if FCapColor <> AValue then
   begin
@@ -1516,7 +1516,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetCapRadius(AValue: Integer);
+procedure TGauge.SetCapRadius(AValue: Integer);
 begin
   var LClamped := Max(0, AValue);
 
@@ -1527,13 +1527,13 @@ begin
   end;
 end;
 
-function TSCGauge.SetDisplayText(const AValue: string): Boolean;
+function TGauge.SetDisplayText(const AValue: string): Boolean;
 begin
   Caption := AValue;
   Result := True;
 end;
 
-procedure TSCGauge.CMTextChanged(var AMsg: TMessage);
+procedure TGauge.CMTextChanged(var AMsg: TMessage);
 begin
   inherited;
 
@@ -1541,7 +1541,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCGauge.SetFace(AValue: TSCGaugeFace);
+procedure TGauge.SetFace(AValue: TGaugeFace);
 begin
   if FFace <> AValue then
   begin
@@ -1550,12 +1550,12 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetFaceSvg(AValue: TStrings);
+procedure TGauge.SetFaceSvg(AValue: TStrings);
 begin
   FFaceSvg.Assign(AValue);
 end;
 
-procedure TSCGauge.SetMajorTicks(AValue: Integer);
+procedure TGauge.SetMajorTicks(AValue: Integer);
 begin
   // 0 은 「눈금 없음」이다(PaintFace 가 그렇게 그린다).
   var LClamped := EnsureRange(AValue, 0, 100);
@@ -1567,33 +1567,33 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetMaximum(AValue: Double);
+procedure TGauge.SetMaximum(AValue: Double);
 begin
   if not SameValue(FMaximum, AValue) then
   begin
     FMaximum := AValue;
     // 도는 바늘 애니메이션을 멈춘다 — 그대로 두면 잘린 값 대신 옛 목표값까지 가서 범위 밖을 가리켰다.
-    TSCAnimate.Stop(Self);
+    TAnimate.Stop(Self);
     FValue := EnsureRange(FValue, Min(FMinimum, FMaximum), Max(FMinimum, FMaximum));
     FDisplayValue := FValue;
     InvalidateFace;
   end;
 end;
 
-procedure TSCGauge.SetMinimum(AValue: Double);
+procedure TGauge.SetMinimum(AValue: Double);
 begin
   if not SameValue(FMinimum, AValue) then
   begin
     FMinimum := AValue;
     // 도는 바늘 애니메이션을 멈춘다 — 그대로 두면 잘린 값 대신 옛 목표값까지 가서 범위 밖을 가리켰다.
-    TSCAnimate.Stop(Self);
+    TAnimate.Stop(Self);
     FValue := EnsureRange(FValue, Min(FMinimum, FMaximum), Max(FMinimum, FMaximum));
     FDisplayValue := FValue;
     InvalidateFace;
   end;
 end;
 
-procedure TSCGauge.SetMinorTicks(AValue: Integer);
+procedure TGauge.SetMinorTicks(AValue: Integer);
 begin
   var LClamped := EnsureRange(AValue, 0, 20);
 
@@ -1604,7 +1604,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetNeedle(AValue: TSCGaugeNeedle);
+procedure TGauge.SetNeedle(AValue: TGaugeNeedle);
 begin
   if FNeedle <> AValue then
   begin
@@ -1613,7 +1613,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetNeedleColor(AValue: TColor);
+procedure TGauge.SetNeedleColor(AValue: TColor);
 begin
   if FNeedleColor <> AValue then
   begin
@@ -1622,7 +1622,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetNeedleLength(AValue: Integer);
+procedure TGauge.SetNeedleLength(AValue: Integer);
 begin
   var LClamped := EnsureRange(AValue, 5, 100);
 
@@ -1633,7 +1633,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetNeedleWidth(AValue: Integer);
+procedure TGauge.SetNeedleWidth(AValue: Integer);
 begin
   var LClamped := EnsureRange(AValue, 1, 40);
 
@@ -1644,12 +1644,12 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetRanges(AValue: TSCGaugeRanges);
+procedure TGauge.SetRanges(AValue: TGaugeRanges);
 begin
   FRanges.Assign(AValue);
 end;
 
-procedure TSCGauge.SetRangeThickness(AValue: Integer);
+procedure TGauge.SetRangeThickness(AValue: Integer);
 begin
   var LClamped := Max(0, AValue);
 
@@ -1660,7 +1660,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetShowTrack(AValue: Boolean);
+procedure TGauge.SetShowTrack(AValue: Boolean);
 begin
   if FShowTrack <> AValue then
   begin
@@ -1669,7 +1669,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetTrackColor(AValue: TColor);
+procedure TGauge.SetTrackColor(AValue: TColor);
 begin
   if FTrackColor <> AValue then
   begin
@@ -1678,7 +1678,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetRoundCaps(AValue: Boolean);
+procedure TGauge.SetRoundCaps(AValue: Boolean);
 begin
   if FRoundCaps <> AValue then
   begin
@@ -1687,7 +1687,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetGlowIntensity(AValue: Single);
+procedure TGauge.SetGlowIntensity(AValue: Single);
 begin
   var LClamped := AValue;
   if LClamped < 0 then
@@ -1707,7 +1707,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetShowBezel(AValue: Boolean);
+procedure TGauge.SetShowBezel(AValue: Boolean);
 begin
   if FShowBezel <> AValue then
   begin
@@ -1716,7 +1716,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetShowTickLabels(AValue: Boolean);
+procedure TGauge.SetShowTickLabels(AValue: Boolean);
 begin
   if FShowTickLabels <> AValue then
   begin
@@ -1725,7 +1725,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetShowValue(AValue: Boolean);
+procedure TGauge.SetShowValue(AValue: Boolean);
 begin
   if FShowValue <> AValue then
   begin
@@ -1734,7 +1734,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetStartAngle(AValue: Integer);
+procedure TGauge.SetStartAngle(AValue: Integer);
 begin
   if FStartAngle <> AValue then
   begin
@@ -1743,7 +1743,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetSweepAngle(AValue: Integer);
+procedure TGauge.SetSweepAngle(AValue: Integer);
 begin
   var LClamped := EnsureRange(AValue, 10, 360);
 
@@ -1754,7 +1754,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetTickLabelFormat(const AValue: string);
+procedure TGauge.SetTickLabelFormat(const AValue: string);
 begin
   if FTickLabelFormat <> AValue then
   begin
@@ -1763,7 +1763,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetUnits(const AValue: string);
+procedure TGauge.SetUnits(const AValue: string);
 begin
   if FUnits <> AValue then
   begin
@@ -1772,7 +1772,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetCaptionOffset(AValue: Integer);
+procedure TGauge.SetCaptionOffset(AValue: Integer);
 begin
   var LClamped := EnsureRange(AValue, -100, 100);
 
@@ -1783,7 +1783,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetCaptionPosition(AValue: TSCGaugeTextPos);
+procedure TGauge.SetCaptionPosition(AValue: TGaugeTextPos);
 begin
   if FCaptionPosition <> AValue then
   begin
@@ -1792,7 +1792,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetValueOffset(AValue: Integer);
+procedure TGauge.SetValueOffset(AValue: Integer);
 begin
   var LClamped := EnsureRange(AValue, -100, 100);
 
@@ -1803,7 +1803,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetValuePosition(AValue: TSCGaugeTextPos);
+procedure TGauge.SetValuePosition(AValue: TGaugeTextPos);
 begin
   if FValuePosition <> AValue then
   begin
@@ -1812,7 +1812,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetValueColor(AValue: TColor);
+procedure TGauge.SetValueColor(AValue: TColor);
 begin
   if FValueColor <> AValue then
   begin
@@ -1821,7 +1821,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetValueText(const AValue: string);
+procedure TGauge.SetValueText(const AValue: string);
 begin
   if FValueText <> AValue then
   begin
@@ -1830,7 +1830,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetValueFontSize(AValue: Integer);
+procedure TGauge.SetValueFontSize(AValue: Integer);
 begin
   var LClamped := EnsureRange(AValue, 0, 200);
 
@@ -1841,7 +1841,7 @@ begin
   end;
 end;
 
-procedure TSCGauge.SetValueFormat(const AValue: string);
+procedure TGauge.SetValueFormat(const AValue: string);
 begin
   if FValueFormat <> AValue then
   begin

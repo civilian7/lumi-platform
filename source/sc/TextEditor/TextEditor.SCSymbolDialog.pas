@@ -6,7 +6,7 @@
   주의: 찾는 칸은 걷어냈다(LumiMD 사용자 지시 2026-09-23 — 삽입 창에서 효용이 낮다). 사전의
   찾을 말(<c>SCSymbolMatch</c>)은 다른 쓰임을 위해 남아 있다.
 
-  주의: <b>격자를 새로 그린다.</b> <c>TSCSwatchGrid</c> 는 색 배열 전용이고 스크롤이 없다. 여기는
+  주의: <b>격자를 새로 그린다.</b> <c>TSwatchGrid</c> 는 색 배열 전용이고 스크롤이 없다. 여기는
   646개를 담아야 하므로 스크롤·거르기·글자 그리기가 필요하다 — 다만 칸 계산(CellRect/IndexAt)과
   <b>호버 자리와 키보드 자리를 따로 두는</b> 짜임은 그것을 그대로 따랐다.
 
@@ -68,7 +68,7 @@ type
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure Resize; override;
     /// <summary>화살표를 격자가 받는다.</summary>
     /// <remarks>주의: 없으면 VCL 이 화살표를 <b>포커스 이동</b>(대화상자 키)으로 먹어 <c>KeyDown</c> 까지
@@ -107,16 +107,16 @@ type
   end;
 
   /// <summary>이모지·기호를 골라 넣는 대화상자.</summary>
-  TSCSymbolDialog = class(TSCDialog)
+  TSCSymbolDialog = class(TDialog)
   private
-    FGroups: TSCListBox;
+    FGroups: TListBox;
     FGrid: TSCSymbolGrid;
-    FBar: TSCScrollBar;
+    FBar: TScrollBar;
     { 담은 것 — 푸터 왼쪽의 편집 칸. 「무엇을 골랐는지」가 눈에 보여야 여러 개를 담을 마음이 든다.
       주의: <b>손으로 고칠 수 있다</b>(사용자 지시 2026-09-23 — 「하나 빼기」 단추 대신 칸에서 직접 지운다).
       그래서 넣을 글은 이 칸의 <b>글자 그대로</b>다. }
     FBasket: TSCEdit;
-    FFooter: TSCDialogFooter;
+    FFooter: TDialogFooter;
 
     { 주의: <b>담아 두었다 한꺼번에 넣는다.</b> 이모지는 <c>✅ ⚠️ 📌</c> 처럼 여러 개를 잇달아
       넣는 일이 잦은데, 하나 고를 때마다 창이 닫히면 <b>같은 창을 서너 번 다시 열어야</b> 한다
@@ -144,7 +144,7 @@ type
     { 담은 것을 하나 더한다(같은 글자를 거듭 담는 것도 허용 — 「✅✅」 를 적고 싶을 수 있다). }
     procedure PickCurrent;
     procedure DoBasketChange(ASender: TObject);
-    procedure DoFooterClick(AButton: TSCDialogButton);
+    procedure DoFooterClick(AButton: TDialogButton);
   protected
     procedure InitializeNewForm; override;
     procedure CreateControls; override;
@@ -528,7 +528,7 @@ begin
     Hint := LHint;
 
     { 주의: 힌트를 <b>지금</b> 새로 띄우게 한다. 칸 사이를 옮겨 다닐 때 창이 이미 떠 있으면
-      VCL 은 글만 바뀐 것을 알아채지 못하고 옛 글을 계속 보인다(TSCTabSet 과 같은 자리). }
+      VCL 은 글만 바뀐 것을 알아채지 못하고 옛 글을 계속 보인다(TTabSet 과 같은 자리). }
     Application.CancelHint;
   end;
 
@@ -536,7 +536,7 @@ begin
     그 뒤로 부모 설정을 따라가지 않는다. 힌트가 비면 VCL 이 알아서 안 띄운다. }
 end;
 
-procedure TSCSymbolGrid.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TSCSymbolGrid.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   D2D.Clear(Theme('control.bg'));
 
@@ -619,7 +619,7 @@ begin
     채운다 — 격자가 남는 자리를 먹는다.
     주의: <b>푸터를 먼저 세운다</b> — alBottom 이 자리를 잡은 뒤라야 본문(alClient)이 남은 자리를
     차지한다(C:\works\CLAUDE.md). }
-  FFooter := TSCDialogFooter.Create(Self, [dbOK, dbCancel]);
+  FFooter := TDialogFooter.Create(Self, [dbOK, dbCancel]);
   FFooter.Parent := Self;
   { 주의: 단추 글자는 표준(확인·취소) 그대로 둔다(LumiMD 사용자 지시 2026-09-23 — 창마다 이름을
     짓지 않는다). }
@@ -642,7 +642,7 @@ begin
   { ── 가운데: 분류 목록 · 격자 · 스크롤바 ──
     주의: 분류 목록은 코드 조각·클립아트 창과 같은 폭·같은 모양이다 — 맨 위가 「전체」, 한 번
     누르면 거른다. }
-  FGroups := LBody.AddControl<TSCListBox>('lstGroups', '', alLeft);
+  FGroups := LBody.AddControl<TListBox>('lstGroups', '', alLeft);
   FGroups.Width := Sc(CListW);
   FGroups.AlignWithMargins := True;
   FGroups.Margins.SetBounds(0, 0, Sc(CGap), 0);
@@ -671,11 +671,11 @@ begin
 
   { 주의: <b>격자와 스크롤바를 테두리 있는 판 하나에 담는다</b>(사용자 지적 2026-09-23 — 왼쪽 목록은
     테두리가 있는데 격자만 없어 경계가 흐렸다). 격자에 직접 그리면 스크롤바가 테두리 <b>밖</b>에
-    남는다. 판의 테두리 두께만큼 자식이 안으로 들어간다(<c>TSCBorderedControl.AdjustClientRect</c>). }
+    남는다. 판의 테두리 두께만큼 자식이 안으로 들어간다(<c>TBorderedControl.AdjustClientRect</c>). }
   var LGridBox := LBody.AddControl<TSCPanel>('pnlGrid', '', alClient);
   LGridBox.Border.Visible := True;
 
-  FBar := LGridBox.AddControl<TSCScrollBar>('sbSymbols', '', alRight);
+  FBar := LGridBox.AddControl<TScrollBar>('sbSymbols', '', alRight);
   FBar.Kind := sbkVertical;
   FBar.Width := Sc(CBarW);
   FBar.OnChange := DoBarChange;
@@ -835,7 +835,7 @@ begin
   FFooter.BtnOK.Enabled := FBasket.Text <> '';
 end;
 
-procedure TSCSymbolDialog.DoFooterClick(AButton: TSCDialogButton);
+procedure TSCSymbolDialog.DoFooterClick(AButton: TDialogButton);
 begin
   if AButton <> dbOK then
   begin

@@ -27,14 +27,14 @@ type
   ///   주의: 기본 <c>ksNone</c> 이면 <b>아무것도 그리지 않는다</b>. 이 값이 곧 기능 스위치다 —
   ///   따로 켜고 끄는 값을 두면 「켰는데 안 보인다」가 나올 자리가 하나 더 생긴다.
   /// </remarks>
-  TSCKeyStatus = (
+  TKeyStatus = (
     ksNone,
     ksRegistered,
     ksUnregistered
   );
 
   /// <summary>받아 주지 않을 조합 하나.</summary>
-  TSCRejectedKey = class(TCollectionItem)
+  TRejectedKey = class(TCollectionItem)
   private
     FShortcut: string;
     procedure SetShortcut(const AValue: string);
@@ -45,32 +45,32 @@ type
     /// <remarks>
     ///   주의: <b>컨트롤이 만드는 것과 <u>같은 표기</u></b>여야 한다 — 수식자는
     ///   <c>Ctrl+Shift+Alt</c> 순, 키 이름은 <c>Pause</c>·<c>ScrollLock</c>·<c>PageDown</c> 처럼
-    ///   <see cref="TSCKeyCaptureEdit.Shortcut"/> 이 내놓는 그대로.
+    ///   <see cref="TKeyCaptureEdit.Shortcut"/> 이 내놓는 그대로.
     ///   주의: <b>틀린 표기는 조용히 아무것도 막지 않는다</b> — 넣은 뒤 실제로 눌러 확인할 것.
     /// </remarks>
     property Shortcut: string read FShortcut write SetShortcut;
   end;
 
   /// <summary>받아 주지 않을 조합의 목록.</summary>
-  TSCRejectedKeys = class(TOwnedCollection)
+  TRejectedKeys = class(TOwnedCollection)
   private
-    function  GetItem(AIndex: Integer): TSCRejectedKey;
-    procedure SetItem(AIndex: Integer; AValue: TSCRejectedKey);
+    function  GetItem(AIndex: Integer): TRejectedKey;
+    procedure SetItem(AIndex: Integer; AValue: TRejectedKey);
   public
     constructor Create(AOwner: TPersistent);
 
     /// <summary>조합 하나를 더합니다.</summary>
-    function  Add(const AShortcut: string): TSCRejectedKey; reintroduce;
+    function  Add(const AShortcut: string): TRejectedKey; reintroduce;
     /// <summary>그 조합이 목록에 있는지(대소문자 무시).</summary>
     function  Contains(const AShortcut: string): Boolean;
 
     /// <summary>그 자리의 조합. 대입하면 내용을 복사한다(<c>Assign</c>).</summary>
-    property Items[AIndex: Integer]: TSCRejectedKey read GetItem write SetItem; default;
+    property Items[AIndex: Integer]: TRejectedKey read GetItem write SetItem; default;
   end;
 
   /// <summary>단축키 조합을 캡처해 문자열로 표시하는 입력 컨트롤.</summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCKeyCaptureEdit = class(TSCCustomControl, ISCAccessible)
+  TKeyCaptureEdit = class(TSCCustomControl, ISCAccessible)
   private
     FBorderStyle: TSCBorderStyle;  // 외곽선 스타일(기본 sbsSolid)
     { 지우기 단추의 자리. 주의: <b>그릴 때 정해 놓고 누를 때 쓴다</b> — 폭이 밀도·DPI·배지
@@ -83,13 +83,13 @@ type
     FCapturing: Boolean;
     FEmptyText: string;
     { 받아 주지 않을 조합. 기본은 <c>Tab</c>·<c>Shift+Tab</c>. }
-    FRejected: TSCRejectedKeys;
+    FRejected: TRejectedKeys;
     FHot: Boolean;
     FPrevShortcut: string;
     FPromptText: string;
     FRegisteredText: string;
     FShortcut: string;
-    FStatus: TSCKeyStatus;
+    FStatus: TKeyStatus;
     FUnregisteredText: string;
 
     FOnChange: TNotifyEvent;
@@ -107,7 +107,7 @@ type
     procedure DoChange;
     procedure SetBorderStyle(const AValue: TSCBorderStyle);
     procedure SetEmptyText(const AValue: string);
-    procedure SetRejectedKeys(AValue: TSCRejectedKeys);
+    procedure SetRejectedKeys(AValue: TRejectedKeys);
     { 생성자 값이면 .dfm 에 쓰지 않는다 — 글은 화면 문구, 목록은 Tab·Shift+Tab 기본값이다. }
     function  IsEmptyTextStored: Boolean;
     function  IsRejectedKeysStored: Boolean;
@@ -116,19 +116,19 @@ type
     function  TabIsFree: Boolean;
     procedure SetShortcut(const AValue: string);
     procedure SetShowClear(const AValue: Boolean);
-    procedure SetStatus(const AValue: TSCKeyStatus);
+    procedure SetStatus(const AValue: TKeyStatus);
     procedure SetStatusText(AIndex: Integer; const AValue: string);
     procedure StartCapture;
     function  StatusCaption: string;
     procedure StopCapture(ACommit: Boolean);
   protected
-    procedure ApplyDensity(ADensity: TSCDensity); override;
+    procedure ApplyDensity(ADensity: TDensity); override;
     procedure DoEnter; override;
     procedure DoExit; override;
     procedure KeyDown(var Key: Word; Shift: TShiftState); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
     procedure MouseMove(AShift: TShiftState; AX, AY: Integer); override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -186,7 +186,7 @@ type
     ///   주의: 배지가 차지한 만큼 <b>단축키 글자 자리가 줄어든다</b>. 짧은 문자열이라
     ///   보통 남지만, 아주 좁은 칸에서는 글자가 <c>…</c> 로 줄 수 있다.
     /// </remarks>
-    property Status: TSCKeyStatus read FStatus write SetStatus default ksNone;
+    property Status: TKeyStatus read FStatus write SetStatus default ksNone;
     /// <summary>등록됨 배지의 글. 비우면 배지를 그리지 않습니다.</summary>
     /// <remarks>주의: 번역은 앱이 넣는다 — <see cref="PromptText"/> 와 같은 규약이다.</remarks>
     property RegisteredText: string index 0 read FRegisteredText write SetStatusText stored IsStatusTextStored;
@@ -233,7 +233,7 @@ type
     ///   (<c>Ctrl+Alt+Del</c>·<c>Win+L</c>). 그때는 <b>왜 안 되는지</b>를 화면에서
     ///   미리 막아 주는 셈이라, 눌러 보고 실패하는 것보다 낫다.
     /// </remarks>
-    property RejectedKeys: TSCRejectedKeys read FRejected write SetRejectedKeys stored IsRejectedKeysStored;
+    property RejectedKeys: TRejectedKeys read FRejected write SetRejectedKeys stored IsRejectedKeysStored;
   end;
 
 implementation
@@ -353,7 +353,7 @@ begin
   end;
 end;
 
-constructor TSCKeyCaptureEdit.Create(AOwner: TComponent);
+constructor TKeyCaptureEdit.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -365,7 +365,7 @@ begin
   FEmptyText := CDefaultEmptyText;
 
   { 주의: <b>이동을 막지 않는 것이 기본값이다</b> — 위 <c>RejectedKeys</c> 주석 참조. }
-  FRejected := TSCRejectedKeys.Create(Self);
+  FRejected := TRejectedKeys.Create(Self);
   FRejected.Add(CDefaultRejected0);
   FRejected.Add(CDefaultRejected1);
   FRegisteredText := CDefaultRegisteredText;
@@ -375,9 +375,9 @@ begin
   TabStop := True;
 end;
 
-{$REGION 'TSCRejectedKey / TSCRejectedKeys'}
+{$REGION 'TRejectedKey / TRejectedKeys'}
 
-procedure TSCRejectedKey.SetShortcut(const AValue: string);
+procedure TRejectedKey.SetShortcut(const AValue: string);
 begin
   if FShortcut <> AValue then
   begin
@@ -386,9 +386,9 @@ begin
   end;
 end;
 
-function TSCRejectedKey.GetDisplayName: string;
+function TRejectedKey.GetDisplayName: string;
 begin
-  { 주의: 디자이너 목록에 <b>조합 그대로</b> 보인다 — 「0 - TSCRejectedKey」 보다 낫다. }
+  { 주의: 디자이너 목록에 <b>조합 그대로</b> 보인다 — 「0 - TRejectedKey」 보다 낫다. }
   Result := FShortcut;
   if Result = '' then
   begin
@@ -396,28 +396,28 @@ begin
   end;
 end;
 
-constructor TSCRejectedKeys.Create(AOwner: TPersistent);
+constructor TRejectedKeys.Create(AOwner: TPersistent);
 begin
-  inherited Create(AOwner, TSCRejectedKey);
+  inherited Create(AOwner, TRejectedKey);
 end;
 
-function TSCRejectedKeys.GetItem(AIndex: Integer): TSCRejectedKey;
+function TRejectedKeys.GetItem(AIndex: Integer): TRejectedKey;
 begin
-  Result := TSCRejectedKey(inherited Items[AIndex]);
+  Result := TRejectedKey(inherited Items[AIndex]);
 end;
 
-procedure TSCRejectedKeys.SetItem(AIndex: Integer; AValue: TSCRejectedKey);
+procedure TRejectedKeys.SetItem(AIndex: Integer; AValue: TRejectedKey);
 begin
   inherited Items[AIndex] := AValue;
 end;
 
-function TSCRejectedKeys.Add(const AShortcut: string): TSCRejectedKey;
+function TRejectedKeys.Add(const AShortcut: string): TRejectedKey;
 begin
-  Result := TSCRejectedKey(inherited Add);
+  Result := TRejectedKey(inherited Add);
   Result.Shortcut := AShortcut;
 end;
 
-function TSCRejectedKeys.Contains(const AShortcut: string): Boolean;
+function TRejectedKeys.Contains(const AShortcut: string): Boolean;
 begin
   Result := False;
 
@@ -437,14 +437,14 @@ end;
 
 {$ENDREGION}
 
-destructor TSCKeyCaptureEdit.Destroy;
+destructor TKeyCaptureEdit.Destroy;
 begin
   FRejected.Free;
 
   inherited;
 end;
 
-procedure TSCKeyCaptureEdit.CMMouseEnter(var AMsg: TMessage);
+procedure TKeyCaptureEdit.CMMouseEnter(var AMsg: TMessage);
 begin
   inherited;
 
@@ -453,7 +453,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCKeyCaptureEdit.CMMouseLeave(var AMsg: TMessage);
+procedure TKeyCaptureEdit.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -462,7 +462,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCKeyCaptureEdit.WMGetDlgCode(var AMsg: TMessage);
+procedure TKeyCaptureEdit.WMGetDlgCode(var AMsg: TMessage);
 begin
   inherited;
 
@@ -490,7 +490,7 @@ begin
   end;
 end;
 
-function TSCKeyCaptureEdit.BuildShortcut(AKey: Word; AShift: TShiftState): string;
+function TKeyCaptureEdit.BuildShortcut(AKey: Word; AShift: TShiftState): string;
 begin
   var LName := KeyName(AKey);
   if LName = '' then
@@ -511,7 +511,7 @@ begin
   Result := Result + LName;
 end;
 
-procedure TSCKeyCaptureEdit.DoChange;
+procedure TKeyCaptureEdit.DoChange;
 begin
   { 주의: 단축키를 새로 잡아도 포커스는 이 컨트롤에 그대로 있다. }
   NotifyUIAProperty(UIA_ValueValuePropertyId, FUIAValueLast, UIAValue);
@@ -521,7 +521,7 @@ begin
     FOnChange(Self);
 end;
 
-procedure TSCKeyCaptureEdit.SetBorderStyle(const AValue: TSCBorderStyle);
+procedure TKeyCaptureEdit.SetBorderStyle(const AValue: TSCBorderStyle);
 begin
   if FBorderStyle <> AValue then
   begin
@@ -530,12 +530,12 @@ begin
   end;
 end;
 
-function TSCKeyCaptureEdit.IsEmptyTextStored: Boolean;
+function TKeyCaptureEdit.IsEmptyTextStored: Boolean;
 begin
   Result := SCStoredUnlessDefault(Self, FEmptyText = CDefaultEmptyText);
 end;
 
-function TSCKeyCaptureEdit.IsStatusTextStored(AIndex: Integer): Boolean;
+function TKeyCaptureEdit.IsStatusTextStored(AIndex: Integer): Boolean;
 begin
   if AIndex = 0 then
   begin
@@ -547,7 +547,7 @@ begin
   end;
 end;
 
-function TSCKeyCaptureEdit.IsRejectedKeysStored: Boolean;
+function TKeyCaptureEdit.IsRejectedKeysStored: Boolean;
 begin
   { 주의: 다 비운 목록은 기본값이 아니다 — 써야 다시 읽을 때 생성자의 Tab·Shift+Tab 이 지워진다. }
   var LDefault := (FRejected.Count = 2) and SameText(FRejected[0].Shortcut, CDefaultRejected0) and
@@ -555,7 +555,7 @@ begin
   Result := SCStoredUnlessDefault(Self, LDefault);
 end;
 
-procedure TSCKeyCaptureEdit.SetRejectedKeys(AValue: TSCRejectedKeys);
+procedure TKeyCaptureEdit.SetRejectedKeys(AValue: TRejectedKeys);
 begin
   FRejected.Assign(AValue);
 end;
@@ -563,12 +563,12 @@ end;
 { 주의: <b>Tab 을 이동으로 넘길 것인가.</b> 둘 중 하나라도 거부 목록에 있으면 이 컨트롤은
   Tab 을 <b>아예 요청하지 않는다</b> — 요청해 놓고 골라 받을 수가 없기 때문이다
   (<c>WM_GETDLGCODE</c> 는 키 하나가 아니라 <b>부류</b>로 답한다). }
-function TSCKeyCaptureEdit.TabIsFree: Boolean;
+function TKeyCaptureEdit.TabIsFree: Boolean;
 begin
   Result := FRejected.Contains('Tab') or FRejected.Contains('Shift+Tab');
 end;
 
-procedure TSCKeyCaptureEdit.SetEmptyText(const AValue: string);
+procedure TKeyCaptureEdit.SetEmptyText(const AValue: string);
 begin
   if FEmptyText = AValue then
   begin
@@ -582,7 +582,7 @@ begin
   end;
 end;
 
-procedure TSCKeyCaptureEdit.SetShowClear(const AValue: Boolean);
+procedure TKeyCaptureEdit.SetShowClear(const AValue: Boolean);
 begin
   if FShowClear <> AValue then
   begin
@@ -592,7 +592,7 @@ begin
   end;
 end;
 
-procedure TSCKeyCaptureEdit.SetStatus(const AValue: TSCKeyStatus);
+procedure TKeyCaptureEdit.SetStatus(const AValue: TKeyStatus);
 begin
   if FStatus <> AValue then
   begin
@@ -602,7 +602,7 @@ begin
 end;
 
 { <c>index</c> 로 두 프로퍼티가 한 세터를 쓴다 — 하는 일이 같다. }
-procedure TSCKeyCaptureEdit.SetStatusText(AIndex: Integer; const AValue: string);
+procedure TKeyCaptureEdit.SetStatusText(AIndex: Integer; const AValue: string);
 begin
   if AIndex = 0 then
   begin
@@ -629,7 +629,7 @@ begin
   end;
 end;
 
-function TSCKeyCaptureEdit.StatusCaption: string;
+function TKeyCaptureEdit.StatusCaption: string;
 begin
   case FStatus of
     ksRegistered:   Result := FRegisteredText;
@@ -639,7 +639,7 @@ begin
   end;
 end;
 
-procedure TSCKeyCaptureEdit.SetShortcut(const AValue: string);
+procedure TKeyCaptureEdit.SetShortcut(const AValue: string);
 begin
   if FShortcut <> AValue then
   begin
@@ -648,7 +648,7 @@ begin
   end;
 end;
 
-procedure TSCKeyCaptureEdit.StartCapture;
+procedure TKeyCaptureEdit.StartCapture;
 begin
   if FCapturing then
   begin
@@ -660,7 +660,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCKeyCaptureEdit.StopCapture(ACommit: Boolean);
+procedure TKeyCaptureEdit.StopCapture(ACommit: Boolean);
 begin
   if not FCapturing then
   begin
@@ -674,7 +674,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCKeyCaptureEdit.ApplyDensity(ADensity: TSCDensity);
+procedure TKeyCaptureEdit.ApplyDensity(ADensity: TDensity);
 begin
   inherited;
 
@@ -706,19 +706,19 @@ begin
   end;
 end;
 
-procedure TSCKeyCaptureEdit.DoEnter;
+procedure TKeyCaptureEdit.DoEnter;
 begin
   inherited;
   StartCapture;
 end;
 
-procedure TSCKeyCaptureEdit.DoExit;
+procedure TKeyCaptureEdit.DoExit;
 begin
   inherited;
   StopCapture(False);
 end;
 
-function TSCKeyCaptureEdit.CaptureFirst(var AMsg: TWMKeyDown): Boolean;
+function TKeyCaptureEdit.CaptureFirst(var AMsg: TWMKeyDown): Boolean;
 begin
   Result := False;
   if not FCapturing then
@@ -738,7 +738,7 @@ begin
   Result := True;
 end;
 
-procedure TSCKeyCaptureEdit.CNKeyDown(var AMsg: TWMKeyDown);
+procedure TKeyCaptureEdit.CNKeyDown(var AMsg: TWMKeyDown);
 begin
   { 주의: VCL 은 KeyDown 보다 먼저(CN_KEYDOWN 의 IsMenuKey) 폼의 단축키를 찾는다 — 그대로 두면 앱에 이미 걸린 조합(Ctrl+S)을
     잡으려는 순간 그 명령이 실행되고 캡처는 일어나지 않는다. 잡는 중에는 Ctrl·Alt 조합을 여기서 받아 끝낸다. }
@@ -748,7 +748,7 @@ begin
   end;
 end;
 
-procedure TSCKeyCaptureEdit.CNSysKeyDown(var AMsg: TWMKeyDown);
+procedure TKeyCaptureEdit.CNSysKeyDown(var AMsg: TWMKeyDown);
 begin
   if not CaptureFirst(AMsg) then
   begin
@@ -756,7 +756,7 @@ begin
   end;
 end;
 
-procedure TSCKeyCaptureEdit.WMSysChar(var AMsg: TWMSysChar);
+procedure TKeyCaptureEdit.WMSysChar(var AMsg: TWMSysChar);
 begin
   // 잡는 중의 Alt+글자는 메뉴 가속키 찾기·경고음으로 이어지지 않게 삼킨다.
   if FCapturing then
@@ -768,7 +768,7 @@ begin
   inherited;
 end;
 
-procedure TSCKeyCaptureEdit.KeyDown(var Key: Word; Shift: TShiftState);
+procedure TKeyCaptureEdit.KeyDown(var Key: Word; Shift: TShiftState);
 begin
   if not FCapturing then
   begin
@@ -834,7 +834,7 @@ begin
   Key := 0;
 end;
 
-procedure TSCKeyCaptureEdit.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TKeyCaptureEdit.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -846,7 +846,7 @@ begin
   end;
 end;
 
-procedure TSCKeyCaptureEdit.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TKeyCaptureEdit.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   inherited;
 
@@ -875,7 +875,7 @@ begin
   end;
 end;
 
-procedure TSCKeyCaptureEdit.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TKeyCaptureEdit.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 상태 산정 — 비활성 > 캡처(포커스) > 호버 > 일반 }
   var LState := ssNormal;
@@ -1111,12 +1111,12 @@ begin
   end;
 end;
 
-function TSCKeyCaptureEdit.UIARole: TSCUIARole;
+function TKeyCaptureEdit.UIARole: TSCUIARole;
 begin
   Result := urEdit;
 end;
 
-function TSCKeyCaptureEdit.UIAName: string;
+function TKeyCaptureEdit.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -1125,7 +1125,7 @@ begin
   end;
 end;
 
-function TSCKeyCaptureEdit.UIAValue: string;
+function TKeyCaptureEdit.UIAValue: string;
 begin
   Result := FShortcut;
 
@@ -1146,37 +1146,37 @@ begin
   end;
 end;
 
-function TSCKeyCaptureEdit.UIAPatterns: TSCUIAPatterns;
+function TKeyCaptureEdit.UIAPatterns: TSCUIAPatterns;
 begin
   Result := [upValue];
 end;
 
-function TSCKeyCaptureEdit.UIAEnabled: Boolean;
+function TKeyCaptureEdit.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCKeyCaptureEdit.UIAInvoke;
+procedure TKeyCaptureEdit.UIAInvoke;
 begin
   // Invoke 패턴 미지원(Value 로 노출) — 무동작.
 end;
 
-function TSCKeyCaptureEdit.UIAToggleState: TSCUIAToggle;
+function TKeyCaptureEdit.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCKeyCaptureEdit.UIAToggle;
+procedure TKeyCaptureEdit.UIAToggle;
 begin
   // Toggle 패턴 미지원(no-op).
 end;
 
-function TSCKeyCaptureEdit.UIAReadOnly: Boolean;
+function TKeyCaptureEdit.UIAReadOnly: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCKeyCaptureEdit.UIASetValue(const AValue: string);
+procedure TKeyCaptureEdit.UIASetValue(const AValue: string);
 begin
   // 실제 캡처 커밋 경로(KeyDown)와 동일하게 값 변경 후 DoChange 를 호출해 OnChange 를 통지한다
   // (Shortcut 대입만으로는 SetShortcut 이 Invalidate 만 수행 — OnChange 미발생 결함 수정).
@@ -1184,57 +1184,57 @@ begin
   DoChange;
 end;
 
-function TSCKeyCaptureEdit.UIAElements: TSCUIAElements;
+function TKeyCaptureEdit.UIAElements: TSCUIAElements;
 begin
   Result := nil;
 end;
 
-procedure TSCKeyCaptureEdit.UIAElementInvoke(const AId: Integer);
+procedure TKeyCaptureEdit.UIAElementInvoke(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCKeyCaptureEdit.UIAElementSelect(const AId: Integer);
+procedure TKeyCaptureEdit.UIAElementSelect(const AId: Integer);
 begin
   // 단일 요소 — 내부 요소 없음.
 end;
 
-procedure TSCKeyCaptureEdit.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TKeyCaptureEdit.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 단일요소 — 확장/축소 개념 없음(no-op).
 end;
 
-function TSCKeyCaptureEdit.UIASelected: Boolean;
+function TKeyCaptureEdit.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCKeyCaptureEdit.UIASelectSelf;
+procedure TKeyCaptureEdit.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCKeyCaptureEdit.UIAElementToggle(const AId: Integer);
+procedure TKeyCaptureEdit.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCKeyCaptureEdit.UIARange: TSCUIARange;
+function TKeyCaptureEdit.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCKeyCaptureEdit.UIARangeSetValue(const AValue: Double);
+procedure TKeyCaptureEdit.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCKeyCaptureEdit.UIAExpanded: Boolean;
+function TKeyCaptureEdit.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCKeyCaptureEdit.UIAExpandSelf(const AExpand: Boolean);
+procedure TKeyCaptureEdit.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

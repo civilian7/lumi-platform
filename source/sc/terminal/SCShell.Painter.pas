@@ -1,11 +1,11 @@
 ﻿{ ============================================================================
   SCShell.Painter — Cell-grid painter (back buffer based).
 
-  텍스트는 Direct2D/DirectWrite(TSCD2DCanvas)로 그린다. GDI ExtTextOut 은 컬러 이모지
+  텍스트는 Direct2D/DirectWrite(TD2DCanvas)로 그린다. GDI ExtTextOut 은 컬러 이모지
   글리프(COLR/CBDT)를 그리지 못해 이모지 자리가 빈칸이 됐다 — DirectWrite 는 컬러 글리프와
   폰트 폴백을 지원한다.
 
-  구조는 그대로다: TBitmap 백버퍼에 그리고 BlitTo 로 컨트롤에 옮긴다. TSCD2DCanvas 가
+  구조는 그대로다: TBitmap 백버퍼에 그리고 BlitTo 로 컨트롤에 옮긴다. TD2DCanvas 가
   ID2D1DCRenderTarget 기반이라 백버퍼의 HDC 에 그대로 바인딩할 수 있다.
   ============================================================================ }
 unit SCShell.Painter;
@@ -75,7 +75,7 @@ type
     FBackBuffer: TBitmap;
     FCols: Integer;
     FRows: Integer;
-    FD2D: TSCD2DCanvas;   // 텍스트 렌더(DirectWrite) — 컬러 이모지·폰트 폴백
+    FD2D: TD2DCanvas;   // 텍스트 렌더(DirectWrite) — 컬러 이모지·폰트 폴백
     procedure RecreateBuffer;
     /// <summary>현재 폰트를 D2D 캔버스에 적용한다(굵기 지정).</summary>
     procedure ApplyD2DFont(ABold: Boolean);
@@ -177,7 +177,7 @@ begin
   FColors := TRataColors.Create;
   FBackBuffer := TBitmap.Create;
   FBackBuffer.PixelFormat := pf32bit;
-  FD2D := TSCD2DCanvas.Create;
+  FD2D := TD2DCanvas.Create;
   MeasureCell;
 end;
 
@@ -370,7 +370,7 @@ begin
 
   LDC := FBackBuffer.Canvas.Handle;
 
-  // 백버퍼 HDC 에 D2D 렌더타깃을 바인딩한다(TSCD2DCanvas 는 ID2D1DCRenderTarget 기반).
+  // 백버퍼 HDC 에 D2D 렌더타깃을 바인딩한다(TD2DCanvas 는 ID2D1DCRenderTarget 기반).
   if not FD2D.BeginDraw(LDC, Rect(0, 0, FBackBuffer.Width, FBackBuffer.Height)) then
   begin
     Exit;   // 디바이스 로스 — 다음 프레임에서 렌더타깃이 재생성된다.

@@ -23,12 +23,12 @@ uses
 {$ENDREGION}
 
 type
-  TSCButtonGroup = class;
+  TButtonGroup = class;
 
   /// <summary>
   ///   버튼 그룹 동작 모드
   /// </summary>
-  TSCButtonGroupMode = (
+  TButtonGroupMode = (
     bgmActions,      // 독립 액션 — 선택 상태 없음, 각자 OnItemClick
     bgmSingleToggle, // 단일 선택 토글
     bgmMultiToggle   // 다중 선택 토글
@@ -37,7 +37,7 @@ type
   /// <summary>
   ///   버튼 그룹 방향
   /// </summary>
-  TSCButtonGroupOrientation = (
+  TButtonGroupOrientation = (
     bgoHorizontal,
     bgoVertical
   );
@@ -45,7 +45,7 @@ type
   /// <summary>
   ///   버튼 그룹 항목
   /// </summary>
-  TSCButtonGroupItem = class(TCollectionItem)
+  TButtonGroupItem = class(TCollectionItem)
   private
     FCaption: string;
     FDown: Boolean;
@@ -80,7 +80,7 @@ type
     ///   SVG 아이콘 이름. ImageIndex 가 유효하면 그쪽이 우선.
     /// </summary>
     property IconName: string read FIconName write SetIconName;
-    /// <summary>TSCButtonGroup.Images 의 아이콘 인덱스. -1(기본)이면 IconName 을 쓴다.</summary>
+    /// <summary>TButtonGroup.Images 의 아이콘 인덱스. -1(기본)이면 IconName 을 쓴다.</summary>
     property ImageIndex: Integer read FImageIndex write SetImageIndex default -1;
     /// <summary>
     ///   사용자 정의 태그
@@ -91,46 +91,46 @@ type
   /// <summary>
   ///   버튼 그룹 항목 컬렉션
   /// </summary>
-  TSCButtonGroupItems = class(TSCOwnedCollection)
+  TButtonGroupItems = class(TSCOwnedCollection)
   private
-    function GetItem(AIndex: Integer): TSCButtonGroupItem;
+    function GetItem(AIndex: Integer): TButtonGroupItem;
   protected
     procedure Update(AItem: TCollectionItem); override;
   public
     /// <summary>
     ///   항목을 추가합니다.
     /// </summary>
-    function Add(const ACaption: string; const AIconName: string = ''): TSCButtonGroupItem;
+    function Add(const ACaption: string; const AIconName: string = ''): TButtonGroupItem;
 
     /// <summary>인덱스로 버튼에 접근합니다.</summary>
-    property Items[AIndex: Integer]: TSCButtonGroupItem read GetItem; default;
+    property Items[AIndex: Integer]: TButtonGroupItem read GetItem; default;
   end;
 
   /// <summary>
   ///   항목 클릭 이벤트
   /// </summary>
-  TSCButtonGroupClickEvent = procedure(ASender: TObject; AIndex: Integer;
-    AItem: TSCButtonGroupItem) of object;
+  TButtonGroupClickEvent = procedure(ASender: TObject; AIndex: Integer;
+    AItem: TButtonGroupItem) of object;
 
   /// <summary>
   ///   테마 적용 버튼 그룹. 모드에 따라 독립 액션/단일 토글/다중 토글로 동작합니다.
   /// </summary>
   [ComponentPlatforms(pfidWindows)]
-  TSCButtonGroup = class(TSCCustomControl, ISCAccessible, ISCAccessibleMultiSelect)
+  TButtonGroup = class(TSCCustomControl, ISCAccessible, ISCAccessibleMultiSelect)
   private
     FCornerRadius: Integer;
     /// <summary>키보드 커서 항목(-1 = 없음). 마우스 호버(FHoverIndex)와 다른 개념이다.</summary>
     FFocusIndex: Integer;
     FHoverIndex: Integer;
-    FImagesLink: TSCImageListLink;
-    FItems: TSCButtonGroupItems;
-    FMode: TSCButtonGroupMode;
-    FOrientation: TSCButtonGroupOrientation;
+    FImagesLink: TImageListLink;
+    FItems: TButtonGroupItems;
+    FMode: TButtonGroupMode;
+    FOrientation: TButtonGroupOrientation;
     FPressedIndex: Integer;
     FRoundedEnds: Boolean;
 
     FOnChange: TNotifyEvent;
-    FOnItemClick: TSCButtonGroupClickEvent;
+    FOnItemClick: TButtonGroupClickEvent;
 
     procedure CMMouseLeave(var AMsg: TMessage); message CM_MOUSELEAVE;
     procedure FillRoundedEndRect(const ARect: TRect; ARoundTL, ARoundTR, ARoundBR, ARoundBL: Boolean; AColor: TColor; AAlpha: Single = 1.0);
@@ -140,11 +140,11 @@ type
     function  IndexAt(AX, AY: Integer): Integer;
     procedure SetCornerRadius(AValue: Integer);
     procedure SetImages(AValue: TSCImageList);
-    procedure SetItems(AValue: TSCButtonGroupItems);
+    procedure SetItems(AValue: TButtonGroupItems);
     procedure ReadNoItems(AReader: TReader);
     procedure WriteNoItems(AWriter: TWriter);
-    procedure SetMode(AValue: TSCButtonGroupMode);
-    procedure SetOrientation(AValue: TSCButtonGroupOrientation);
+    procedure SetMode(AValue: TButtonGroupMode);
+    procedure SetOrientation(AValue: TButtonGroupOrientation);
     procedure SetRoundedEnds(AValue: Boolean);
     procedure ToggleItem(AIndex: Integer);
   protected
@@ -164,7 +164,7 @@ type
     function  IsItemsStored: Boolean; virtual;
     /// <summary>디자인 중 그 점의 단추.</summary>
     function  DesignItemAt(AX, AY: Integer): TPersistent; override;
-    procedure DoPaintD2D(ACanvas: TSCD2DCanvas); override;
+    procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     /// <summary>화살표로 항목을 옮기고 Space/Enter 로 실행·토글한다.</summary>
     procedure KeyDown(var AKey: Word; AShift: TShiftState); override;
     function  WantKeyDlgCode: Word; override;
@@ -225,15 +225,15 @@ type
     ///   (SReadOnlyProperty) 로 실패한다(System.Classes.TReader.ReadProperty).
     ///   TCollection 은 TPersistent 라 이 예외에 걸린다.
     /// </remarks>
-    property Items: TSCButtonGroupItems read FItems write SetItems stored IsItemsStored;
+    property Items: TButtonGroupItems read FItems write SetItems stored IsItemsStored;
     /// <summary>
     ///   동작 모드
     /// </summary>
-    property Mode: TSCButtonGroupMode read FMode write SetMode default bgmActions;
+    property Mode: TButtonGroupMode read FMode write SetMode default bgmActions;
     /// <summary>
     ///   배치 방향
     /// </summary>
-    property Orientation: TSCButtonGroupOrientation read FOrientation write SetOrientation default bgoHorizontal;
+    property Orientation: TButtonGroupOrientation read FOrientation write SetOrientation default bgoHorizontal;
     /// <summary>탭으로 닿아야 하므로 기본으로 탭 정지점이다(생성자 참조).</summary>
     property TabStop default True;
 
@@ -244,7 +244,7 @@ type
     /// <summary>
     ///   항목 클릭 시 발생
     /// </summary>
-    property OnItemClick: TSCButtonGroupClickEvent read FOnItemClick write FOnItemClick;
+    property OnItemClick: TButtonGroupClickEvent read FOnItemClick write FOnItemClick;
   end;
 
 implementation
@@ -265,9 +265,9 @@ const
   CIconGap = 6;
   CPadH = 12;
 
-{$REGION 'TSCButtonGroupItem'}
+{$REGION 'TButtonGroupItem'}
 
-constructor TSCButtonGroupItem.Create(ACollection: TCollection);
+constructor TButtonGroupItem.Create(ACollection: TCollection);
 begin
   inherited;
 
@@ -275,7 +275,7 @@ begin
   FImageIndex := -1;
 end;
 
-function TSCButtonGroupItem.GetDisplayName: string;
+function TButtonGroupItem.GetDisplayName: string;
 begin
   if FCaption <> '' then
     Result := FCaption
@@ -283,7 +283,7 @@ begin
     Result := inherited GetDisplayName;
 end;
 
-procedure TSCButtonGroupItem.SetCaption(const AValue: string);
+procedure TButtonGroupItem.SetCaption(const AValue: string);
 begin
   if FCaption <> AValue then
   begin
@@ -292,7 +292,7 @@ begin
   end;
 end;
 
-procedure TSCButtonGroupItem.SetDown(AValue: Boolean);
+procedure TButtonGroupItem.SetDown(AValue: Boolean);
 begin
   if FDown <> AValue then
   begin
@@ -301,7 +301,7 @@ begin
   end;
 end;
 
-procedure TSCButtonGroupItem.SetEnabled(AValue: Boolean);
+procedure TButtonGroupItem.SetEnabled(AValue: Boolean);
 begin
   if FEnabled <> AValue then
   begin
@@ -310,7 +310,7 @@ begin
   end;
 end;
 
-procedure TSCButtonGroupItem.SetIconName(const AValue: string);
+procedure TButtonGroupItem.SetIconName(const AValue: string);
 begin
   if FIconName <> AValue then
   begin
@@ -319,7 +319,7 @@ begin
   end;
 end;
 
-procedure TSCButtonGroupItem.SetImageIndex(AValue: Integer);
+procedure TButtonGroupItem.SetImageIndex(AValue: Integer);
 begin
   if FImageIndex <> AValue then
   begin
@@ -330,34 +330,34 @@ end;
 
 {$ENDREGION}
 
-{$REGION 'TSCButtonGroupItems'}
+{$REGION 'TButtonGroupItems'}
 
-function TSCButtonGroupItems.Add(const ACaption: string; const AIconName: string): TSCButtonGroupItem;
+function TButtonGroupItems.Add(const ACaption: string; const AIconName: string): TButtonGroupItem;
 begin
-  Result := TSCButtonGroupItem(inherited Add);
+  Result := TButtonGroupItem(inherited Add);
   Result.FCaption := ACaption;
   Result.FIconName := AIconName;
   Changed;
 end;
 
-function TSCButtonGroupItems.GetItem(AIndex: Integer): TSCButtonGroupItem;
+function TButtonGroupItems.GetItem(AIndex: Integer): TButtonGroupItem;
 begin
-  Result := TSCButtonGroupItem(inherited Items[AIndex]);
+  Result := TButtonGroupItem(inherited Items[AIndex]);
 end;
 
-procedure TSCButtonGroupItems.Update(AItem: TCollectionItem);
+procedure TButtonGroupItems.Update(AItem: TCollectionItem);
 begin
   inherited;
 
-  if GetOwner is TSCButtonGroup then
-    TSCButtonGroup(GetOwner).ItemsChanged;
+  if GetOwner is TButtonGroup then
+    TButtonGroup(GetOwner).ItemsChanged;
 end;
 
 {$ENDREGION}
 
-{$REGION 'TSCButtonGroup'}
+{$REGION 'TButtonGroup'}
 
-constructor TSCButtonGroup.Create(AOwner: TComponent);
+constructor TButtonGroup.Create(AOwner: TComponent);
 begin
   inherited;
 
@@ -367,8 +367,8 @@ begin
   TabStop := True;
   FFocusIndex := -1;
   FHoverIndex := -1;
-  FImagesLink := TSCImageListLink.Create(Self);
-  FItems := TSCButtonGroupItems.Create(Self, TSCButtonGroupItem);
+  FImagesLink := TImageListLink.Create(Self);
+  FItems := TButtonGroupItems.Create(Self, TButtonGroupItem);
   FMode := bgmActions;
   FOrientation := bgoHorizontal;
   FPressedIndex := -1;
@@ -377,41 +377,41 @@ begin
   Height := 30;
 end;
 
-destructor TSCButtonGroup.Destroy;
+destructor TButtonGroup.Destroy;
 begin
   FItems.Free;
   FreeAndNil(FImagesLink);
   inherited;
 end;
 
-function TSCButtonGroup.GetImages: TSCImageList;
+function TButtonGroup.GetImages: TSCImageList;
 begin
   Result := FImagesLink.Images;
 end;
 
-procedure TSCButtonGroup.SetImages(AValue: TSCImageList);
+procedure TButtonGroup.SetImages(AValue: TSCImageList);
 begin
   FImagesLink.Images := AValue;
 end;
 
-procedure TSCButtonGroup.DefineProperties(AFiler: TFiler);
+procedure TButtonGroup.DefineProperties(AFiler: TFiler);
 begin
   inherited;
 
   AFiler.DefineProperty('NoItems', ReadNoItems, WriteNoItems, HasDefaultItems and (FItems.Count = 0));
 end;
 
-function TSCButtonGroup.HasDefaultItems: Boolean;
+function TButtonGroup.HasDefaultItems: Boolean;
 begin
   Result := False;
 end;
 
-function TSCButtonGroup.IsItemsStored: Boolean;
+function TButtonGroup.IsItemsStored: Boolean;
 begin
   Result := FItems.Count > 0;
 end;
 
-procedure TSCButtonGroup.ReadNoItems(AReader: TReader);
+procedure TButtonGroup.ReadNoItems(AReader: TReader);
 begin
   if AReader.ReadBoolean then
   begin
@@ -419,17 +419,17 @@ begin
   end;
 end;
 
-procedure TSCButtonGroup.WriteNoItems(AWriter: TWriter);
+procedure TButtonGroup.WriteNoItems(AWriter: TWriter);
 begin
   AWriter.WriteBoolean(True);
 end;
 
-procedure TSCButtonGroup.SetItems(AValue: TSCButtonGroupItems);
+procedure TButtonGroup.SetItems(AValue: TButtonGroupItems);
 begin
   FItems.Assign(AValue);
 end;
 
-procedure TSCButtonGroup.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TButtonGroup.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
   if Assigned(FImagesLink) then
@@ -438,7 +438,7 @@ begin
   end;
 end;
 
-procedure TSCButtonGroup.CMMouseLeave(var AMsg: TMessage);
+procedure TButtonGroup.CMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -449,7 +449,7 @@ begin
   end;
 end;
 
-function TSCButtonGroup.ItemRect(AIndex: Integer): TRect;
+function TButtonGroup.ItemRect(AIndex: Integer): TRect;
 begin
   var LCount := FItems.Count;
   if LCount = 0 then
@@ -479,13 +479,13 @@ begin
   end;
 end;
 
-procedure TSCButtonGroup.ItemsChanged;
+procedure TButtonGroup.ItemsChanged;
 begin
   FHoverIndex := -1;
   Invalidate;
 end;
 
-function TSCButtonGroup.DesignItemAt(AX, AY: Integer): TPersistent;
+function TButtonGroup.DesignItemAt(AX, AY: Integer): TPersistent;
 begin
   Result := nil;
 
@@ -496,7 +496,7 @@ begin
   end;
 end;
 
-function TSCButtonGroup.IndexAt(AX, AY: Integer): Integer;
+function TButtonGroup.IndexAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
 
@@ -507,7 +507,7 @@ begin
   end;
 end;
 
-procedure TSCButtonGroup.FillRoundedEndRect(const ARect: TRect; ARoundTL, ARoundTR, ARoundBR, ARoundBL: Boolean; AColor: TColor; AAlpha: Single);
+procedure TButtonGroup.FillRoundedEndRect(const ARect: TRect; ARoundTL, ARoundTR, ARoundBR, ARoundBL: Boolean; AColor: TColor; AAlpha: Single);
 { 지정한 모서리만 둥글게 처리한 채운 사각형을 D2D PathGeometry로 렌더링합니다.
   BeginFigure → 모서리 순회(직선 또는 호) → EndFigure(Closed) 패턴을 사용합니다. }
 var
@@ -518,7 +518,7 @@ var
   LArc: TD2D1ArcSegment;
   L, T, R, B: Single;
 begin
-  LFactory := TSCD2DCanvas.D2DFactory;
+  LFactory := TD2DCanvas.D2DFactory;
   if LFactory = nil then
   begin
     { 팩토리가 없으면 단순 사각형으로 폴백 }
@@ -623,7 +623,7 @@ begin
   D2D.FillGeometry(LGeometry, AColor, AAlpha);
 end;
 
-procedure TSCButtonGroup.SetCornerRadius(AValue: Integer);
+procedure TButtonGroup.SetCornerRadius(AValue: Integer);
 begin
   if FCornerRadius <> AValue then
   begin
@@ -632,7 +632,7 @@ begin
   end;
 end;
 
-procedure TSCButtonGroup.SetMode(AValue: TSCButtonGroupMode);
+procedure TButtonGroup.SetMode(AValue: TButtonGroupMode);
 begin
   if FMode <> AValue then
   begin
@@ -641,7 +641,7 @@ begin
   end;
 end;
 
-procedure TSCButtonGroup.SetOrientation(AValue: TSCButtonGroupOrientation);
+procedure TButtonGroup.SetOrientation(AValue: TButtonGroupOrientation);
 begin
   if FOrientation <> AValue then
   begin
@@ -650,7 +650,7 @@ begin
   end;
 end;
 
-procedure TSCButtonGroup.SetRoundedEnds(AValue: Boolean);
+procedure TButtonGroup.SetRoundedEnds(AValue: Boolean);
 begin
   if FRoundedEnds <> AValue then
   begin
@@ -659,7 +659,7 @@ begin
   end;
 end;
 
-procedure TSCButtonGroup.ToggleItem(AIndex: Integer);
+procedure TButtonGroup.ToggleItem(AIndex: Integer);
 begin
   case FMode of
     bgmSingleToggle:
@@ -678,12 +678,12 @@ begin
     FOnChange(Self);
 end;
 
-function TSCButtonGroup.WantKeyDlgCode: Word;
+function TButtonGroup.WantKeyDlgCode: Word;
 begin
   Result := inherited WantKeyDlgCode or DLGC_WANTARROWS;
 end;
 
-procedure TSCButtonGroup.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TButtonGroup.KeyDown(var AKey: Word; AShift: TShiftState);
 begin
   inherited;
 
@@ -748,7 +748,7 @@ begin
   end;
 end;
 
-procedure TSCButtonGroup.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TButtonGroup.MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if AButton = mbLeft then
   begin
@@ -766,7 +766,7 @@ begin
   inherited;
 end;
 
-procedure TSCButtonGroup.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TButtonGroup.MouseMove(AShift: TShiftState; AX, AY: Integer);
 begin
   var LIdx := IndexAt(AX, AY);
   if LIdx <> FHoverIndex then
@@ -778,7 +778,7 @@ begin
   inherited;
 end;
 
-procedure TSCButtonGroup.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TButtonGroup.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 begin
   if AButton = mbLeft then
   begin
@@ -801,7 +801,7 @@ begin
   inherited;
 end;
 
-procedure TSCButtonGroup.DoPaintD2D(ACanvas: TSCD2DCanvas);
+procedure TButtonGroup.DoPaintD2D(ACanvas: TD2DCanvas);
 begin
   { 컨트롤 box 는 ssNormal, down(선택) 항목은 ssSelected 로 1회씩 해석(루프 밖 — 핫패스).
     disabled/pressed/hover 도 같은 관례로 추가 — 기존엔 selected 만 캐스케이드를 탔다. }
@@ -938,7 +938,7 @@ begin
     { 아이콘 + 텍스트 (가운데 정렬) }
     var LContentW: Integer;
     { 아이콘 — Images/ImageIndex 우선, 미지정 시 IconName(레지스트리) }
-    var LIcon: TSCSvgIcon := SCItemIcon(FImagesLink.Images, LItem.ImageIndex, LItem.IconName);
+    var LIcon: TSvgIcon := SCItemIcon(FImagesLink.Images, LItem.ImageIndex, LItem.IconName);
     var LHasIcon := LIcon <> nil;
 
     var LTextW := 0;
@@ -985,12 +985,12 @@ begin
     D2D.DrawRoundRectOutline(ClientRect, SCControlRadius(-1, CurrentPPI), LBorder, 0.6);
 end;
 
-function TSCButtonGroup.UIARole: TSCUIARole;
+function TButtonGroup.UIARole: TSCUIARole;
 begin
   Result := urGroup;
 end;
 
-function TSCButtonGroup.UIAName: string;
+function TButtonGroup.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -999,12 +999,12 @@ begin
   end;
 end;
 
-function TSCButtonGroup.UIAValue: string;
+function TButtonGroup.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCButtonGroup.UIAPatterns: TSCUIAPatterns;
+function TButtonGroup.UIAPatterns: TSCUIAPatterns;
 begin
   // 토글 모드(단일/다중)는 선택 컨테이너로 광고. 액션 모드는 선택 개념이 없어 패턴 없음.
   if FMode = bgmActions then
@@ -1017,42 +1017,42 @@ begin
   end;
 end;
 
-function TSCButtonGroup.UIAEnabled: Boolean;
+function TButtonGroup.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCButtonGroup.UIAInvoke;
+procedure TButtonGroup.UIAInvoke;
 begin
   // 버튼 그룹 자체는 Invoke 패턴 미지원 — 무동작.
 end;
 
-function TSCButtonGroup.UIAToggleState: TSCUIAToggle;
+function TButtonGroup.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCButtonGroup.UIAToggle;
+procedure TButtonGroup.UIAToggle;
 begin
   // 버튼 그룹 자체는 Toggle 패턴 미지원 — 무동작.
 end;
 
-function TSCButtonGroup.UIAReadOnly: Boolean;
+function TButtonGroup.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCButtonGroup.UIASetValue(const AValue: string);
+procedure TButtonGroup.UIASetValue(const AValue: string);
 begin
   // Value 패턴 미지원 — 무동작.
 end;
 
-function TSCButtonGroup.UIAElements: TSCUIAElements;
+function TButtonGroup.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
 begin
   // 프로바이더가 메인 스레드에서 호출한다(VCL 접근 안전). 값복사 스냅샷을 반환한다.
-  // 세그먼트는 각자 컨트롤이 아닌 커스텀 페인트 항목이라 TSCSegmentedButton 과 동일한
+  // 세그먼트는 각자 컨트롤이 아닌 커스텀 페인트 항목이라 TSegmentedButton 과 동일한
   // 방식(항목별 프래그먼트)으로 노출한다.
   Result := nil;
   if FItems.Count = 0 then
@@ -1103,7 +1103,7 @@ begin
   end;
 end;
 
-procedure TSCButtonGroup.UIAElementInvoke(const AId: Integer);
+procedure TButtonGroup.UIAElementInvoke(const AId: Integer);
 begin
   // 실제 클릭 경로(MouseUp)와 동일하게 처리: 토글 모드는 ToggleItem, 항상 OnItemClick 통지.
   if (AId < 0) or (AId >= FItems.Count) then
@@ -1127,53 +1127,53 @@ begin
   end;
 end;
 
-procedure TSCButtonGroup.UIAElementSelect(const AId: Integer);
+procedure TButtonGroup.UIAElementSelect(const AId: Integer);
 begin
   // Select() 도 Invoke() 와 동일한 실경로(Enabled 가드 + ToggleItem + OnItemClick 통지)를 태운다.
   UIAElementInvoke(AId);
 end;
 
-procedure TSCButtonGroup.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TButtonGroup.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // 확장/축소 개념 없음(no-op).
 end;
 
-function TSCButtonGroup.UIASelected: Boolean;
+function TButtonGroup.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCButtonGroup.UIASelectSelf;
+procedure TButtonGroup.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCButtonGroup.UIAElementToggle(const AId: Integer);
+procedure TButtonGroup.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 내부 요소 없음(no-op).
 end;
 
-function TSCButtonGroup.UIARange: TSCUIARange;
+function TButtonGroup.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCButtonGroup.UIARangeSetValue(const AValue: Double);
+procedure TButtonGroup.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원 — 무동작.
 end;
 
-function TSCButtonGroup.UIAExpanded: Boolean;
+function TButtonGroup.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCButtonGroup.UIAExpandSelf(const AExpand: Boolean);
+procedure TButtonGroup.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;
 
-function TSCButtonGroup.UIACanSelectMultiple: Boolean;
+function TButtonGroup.UIACanSelectMultiple: Boolean;
 begin
   Result := FMode = bgmMultiToggle;
 end;

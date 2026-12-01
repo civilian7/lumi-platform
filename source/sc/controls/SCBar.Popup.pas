@@ -106,26 +106,26 @@ type
   /// <summary>
   ///   팝업 메뉴 윈도우 (borderless form)
   /// </summary>
-  TSCPopupWindow = class(TCustomForm, ISCAccessible, ISCDensityScope)
+  TPopupWindow = class(TCustomForm, ISCAccessible, ISCDensityScope)
   private
     FZoom: Single;   { 여는 쪽의 앱 줌 배율 — CreatePopup 이 받는다 }
     /// <summary>96DPI 논리값을 이 팝업의 배율(DPI + 앱 줌)로 올린다.</summary>
     function Sc(AValue: Integer): Integer;
   strict private
-    // UIA 루트 프로바이더 — TSCPopupWindow 는 TSCCustomControl 이 아닌 TCustomForm 직접
+    // UIA 루트 프로바이더 — TPopupWindow 는 TSCCustomControl 이 아닌 TCustomForm 직접
     // 상속이라 TSCCustomControl.WMGetObject 자동 인프라가 없다. SCBase.TSCCustomControl /
     // SCTerminal 과 동일한 WM_GETOBJECT 처리 + 수명관리 패턴을 이 유닛에 직접 복제한다.
     // UIA 루트 프로바이더 호스팅(생성·수명·해제) — TSCUIAHost 가 전담한다.
     FUIAHost: TSCUIAHost;
     procedure WMGetObject(var AMessage: TMessage); message WM_GETOBJECT;
   private
-    FD2D: TSCD2DCanvas;
-    FItems: TSCMenuItems;
+    FD2D: TD2DCanvas;
+    FItems: TMenuItems;
     { 항목 목록의 주인 컴포넌트와, 주인이 먼저 해제됐을 때 대신 가리키는 빈 목록(Notification 참조). }
     FItemsOwner: TComponent;
-    FOrphanItems: TSCMenuItems;
+    FOrphanItems: TMenuItems;
     FItemsDetached: Boolean;    // 닫히면서 앱의 항목과 인연을 끊었다 — 그 뒤로 FItems 를 읽지 않는다
-    FToolItems: TSCMenuItems;   // 위쪽 툴바 줄(없으면 nil 또는 빈 목록)
+    FToolItems: TMenuItems;   // 위쪽 툴바 줄(없으면 nil 또는 빈 목록)
     FToolHotIndex: Integer;
     FOwnsItems: Boolean;
     FHotIndex: Integer;
@@ -133,7 +133,7 @@ type
       부분 전환(ChangeHotPart/PartHoverAlpha)을 물려받지 못해 상태를 직접 든다. }
     FHotTrans: TSCPartTransition;
     FOpeningSubmenu: Boolean;
-    FSubWindow: TSCPopupWindow;
+    FSubWindow: TPopupWindow;
     FSubMenuTimer: NativeUInt;
     FPendingSubmenuIndex: Integer;
     FClosing: Boolean;
@@ -172,12 +172,12 @@ type
     ///   촘촘한 목록인데 컨트롤만 기본 밀도(10pt·32px)로 앉으면 글자가 혼자 커 보인다.
     /// </summary>
     /// <returns>언제나 <c>cdCompact</c>.</returns>
-    function  ScopeDensity: TSCDensity;
+    function  ScopeDensity: TDensity;
   public
     /// <summary>
     ///   위쪽 툴바 줄 항목을 지정하고 창 치수를 다시 계산합니다. <c>ShowAt</c> 전에 부릅니다.
     /// </summary>
-    procedure SetToolbarItems(AItems: TSCMenuItems);
+    procedure SetToolbarItems(AItems: TMenuItems);
   private
     /// <summary>
     ///   강조 항목을 바꾼다. 마우스뿐 아니라 <b>키보드 탐색·니모닉 검색</b>으로도 옮겨지므로,
@@ -238,7 +238,7 @@ type
     ///   주의: <b>팝업은 별도 창이라 폼의 <c>ScaleBy</c>(줌)가 닿지 않는다</b> — 여는 쪽이
     ///   자기 배율을 넘겨 줘야 글자와 줄 높이가 본체와 같은 크기로 나온다.
     /// </param>
-    constructor CreatePopup(AItems: TSCMenuItems; AZoom: Single = 1);
+    constructor CreatePopup(AItems: TMenuItems; AZoom: Single = 1);
     destructor Destroy; override;
 
     procedure ClosePopup;
@@ -253,7 +253,7 @@ type
   end;
 
 var
-  GActivePopups: TList<TSCPopupWindow>;
+  GActivePopups: TList<TPopupWindow>;
   { 메뉴 네비 키 엣지 추적(전역) — 팝업이 전환(닫고 새로 열림)돼도 유지되어야
     키를 누르고 있는 동안 새 팝업에서 재발동(연타)되지 않는다. 키를 떼면
     GetAsyncKeyState 가 0 이 되어 해제된다. }
@@ -274,7 +274,7 @@ begin
   if LMenu.Items.Count = 0 then
     Exit;
 
-  var LWnd := TSCPopupWindow.CreatePopup(LMenu.Items, AZoom);
+  var LWnd := TPopupWindow.CreatePopup(LMenu.Items, AZoom);
   try
     { 툴바 줄은 치수 계산 전에 넘겨야 한다 — CreatePopup 이 이미 Width/Height 를 잡았으므로
       여기서 다시 계산한다. }
@@ -287,16 +287,16 @@ end;
 
 procedure ShowBarPopupItems(AItems: TObject; AX, AY: Integer; AZoom: Single);
 var
-  LItems: TSCMenuItems;
+  LItems: TMenuItems;
 begin
   if AItems = nil then
     Exit;
 
-  LItems := TSCMenuItems(AItems);
+  LItems := TMenuItems(AItems);
   if LItems.Count = 0 then
     Exit;
 
-  var LWnd := TSCPopupWindow.CreatePopup(LItems, AZoom);
+  var LWnd := TPopupWindow.CreatePopup(LItems, AZoom);
   try
     LWnd.ShowAt(AX, AY);
   finally
@@ -329,7 +329,7 @@ begin
   end;
 end;
 
-{$REGION 'TSCPopupWindow'}
+{$REGION 'TPopupWindow'}
 const
   CScrollArrowH = 16;
 
@@ -347,12 +347,12 @@ const
   CBarPopupToolTextPad   = 10;
   CBarPopupToolSepW      = 9;
 
-function TSCPopupWindow.Sc(AValue: Integer): Integer;
+function TPopupWindow.Sc(AValue: Integer): Integer;
 begin
   Result := Round(AValue * CurrentPPI / 96 * FZoom);
 end;
 
-constructor TSCPopupWindow.CreatePopup(AItems: TSCMenuItems; AZoom: Single);
+constructor TPopupWindow.CreatePopup(AItems: TMenuItems; AZoom: Single);
 begin
   inherited CreateNew(nil);
 
@@ -438,7 +438,7 @@ begin
   Height := FTotalHeight;
 end;
 
-procedure TSCPopupWindow.SetHotIndex(AValue: Integer);
+procedure TPopupWindow.SetHotIndex(AValue: Integer);
 begin
   if FHotIndex = AValue then
   begin
@@ -469,7 +469,7 @@ end;
     (그러지 않으면 비활성 항목이 많은 메뉴에서 설명이 거의 뜨지 않아 배선이 죽은 것으로
      오인하기 쉽다.)
   주의: 구분선·컨트롤 줄은 설명할 것이 없으므로 비운다. }
-procedure TSCPopupWindow.NotifyLongHint(AIndex: Integer);
+procedure TPopupWindow.NotifyLongHint(AIndex: Integer);
 begin
   if not Assigned(SCBarLongHintNotify) then
   begin
@@ -483,7 +483,7 @@ begin
     SCBarLongHintNotify('');
 end;
 
-destructor TSCPopupWindow.Destroy;
+destructor TPopupWindow.Destroy;
 begin
   { 주의: 닫히면 설명도 사라져야 한다 — 안 그러면 없어진 메뉴의 설명이 상태 표시줄에 남는다. }
   if Assigned(SCBarLongHintNotify) then
@@ -507,7 +507,7 @@ begin
   inherited;
 end;
 
-procedure TSCPopupWindow.WMGetObject(var AMessage: TMessage);
+procedure TPopupWindow.WMGetObject(var AMessage: TMessage);
 begin
   // 소멸 중 가드·루트 판별·프로바이더 생성은 전부 TSCUIAHost 안에 있다.
   if not FUIAHost.HandleGetObject(Self, AMessage) then
@@ -516,7 +516,7 @@ begin
   end;
 end;
 
-procedure TSCPopupWindow.CreateParams(var AParams: TCreateParams);
+procedure TPopupWindow.CreateParams(var AParams: TCreateParams);
 begin
   inherited;
 
@@ -530,7 +530,7 @@ begin
   AParams.WindowClass.Style := AParams.WindowClass.Style or CS_DROPSHADOW;
 end;
 
-function TSCPopupWindow.CalcMenuWidth: Integer;
+function TPopupWindow.CalcMenuWidth: Integer;
 begin
   var LMaxCaption := Sc(60);
   var LMaxShortcut := 0;
@@ -572,7 +572,7 @@ begin
 
   FMaxShortcutWidth := LMaxShortcut;
 
-  { 주의: 여백은 TSCBarRenderer.DrawMenuItem 이 캔버스 배율(ScPx)로 올려 쓰는 값과 같아야 한다 —
+  { 주의: 여백은 TBarRenderer.DrawMenuItem 이 캔버스 배율(ScPx)로 올려 쓰는 값과 같아야 한다 —
     한쪽만 올리면 고배율에서 캡션이 말줄임되거나 키 캡이 캡션과 겹친다. }
   Result := Sc(CBarMenuGutterWidth) + Sc(6) + LMaxCaption;
   if LMaxShortcut > 0 then
@@ -605,7 +605,7 @@ end;
 
 { 이 팝업에 <b>글자를 내는 항목</b>이 하나라도 있는가 — 거터(아이콘·체크 자리)를 비워 둘지
   정한다. 컨트롤 줄만 있으면 맞출 상대가 없으므로 들여쓰지 않는다. }
-function TSCPopupWindow.HasCaptionItems: Boolean;
+function TPopupWindow.HasCaptionItems: Boolean;
 begin
   Result := False;
 
@@ -623,7 +623,7 @@ begin
   end;
 end;
 
-function TSCPopupWindow.IsVisibleItem(AIndex: Integer): Boolean;
+function TPopupWindow.IsVisibleItem(AIndex: Integer): Boolean;
 begin
   if not FItems[AIndex].Visible then
     Exit(False);
@@ -645,7 +645,7 @@ end;
 
 { 툴바 줄에 캡션이 붙은 항목이 하나라도 있는가 — 있으면 줄 전체가 "아이콘 위 · 글자 아래"
   형태가 된다(한 줄 안에서 어떤 버튼은 크고 어떤 버튼은 작으면 줄이 어그러진다). }
-function TSCPopupWindow.ToolbarHasCaptions: Boolean;
+function TPopupWindow.ToolbarHasCaptions: Boolean;
 begin
   Result := False;
 
@@ -664,7 +664,7 @@ begin
 end;
 
 { 툴바 줄 높이 — 항목이 없으면 0(줄 자체가 없다). }
-function TSCPopupWindow.ToolbarHeight: Integer;
+function TPopupWindow.ToolbarHeight: Integer;
 begin
   if not (Assigned(FToolItems) and (FToolItems.Count > 0)) then
   begin
@@ -681,7 +681,7 @@ begin
   end;
 end;
 
-function TSCPopupWindow.CalcMenuHeight: Integer;
+function TPopupWindow.CalcMenuHeight: Integer;
 begin
   { 주의: 위아래 여백은 DoLayout 과 <b>같은 상수</b>를 써야 한다.
     값이 다르면 창이 콘텐츠보다 커져 마지막 항목 아래에 빈 띠가 남는다. }
@@ -698,7 +698,7 @@ begin
   Result := Result + Sc(CBarPopupPadV);
 end;
 
-procedure TSCPopupWindow.DoLayout;
+procedure TPopupWindow.DoLayout;
 var
   LY, LH, LTop: Integer;
   LItem: TSCMenuItem;
@@ -787,7 +787,7 @@ begin
   end;
 end;
 
-function TSCPopupWindow.MenuRowHeight(AItem: TSCMenuItem): Integer;
+function TPopupWindow.MenuRowHeight(AItem: TSCMenuItem): Integer;
 begin
   if AItem.IsSeparator then
   begin
@@ -808,7 +808,7 @@ begin
   end;
 end;
 
-function TSCPopupWindow.ControlRowHeight(AItem: TSCMenuItem): Integer;
+function TPopupWindow.ControlRowHeight(AItem: TSCMenuItem): Integer;
 begin
   if AItem.ControlHeight > 0 then
   begin
@@ -826,14 +826,14 @@ begin
   Result := Sc(CBarMenuItemHeight);
 end;
 
-function TSCPopupWindow.ScopeDensity: TSCDensity;
+function TPopupWindow.ScopeDensity: TDensity;
 begin
   { 주의: 밀도 해석은 부모 체인을 타고 올라온다(SCResolveDensity) — 컨트롤이 이 창을 부모로
     잡는 순간(SetParent → UpdateDensity) 여기 값이 적용돼 높이 24 · 글자 9pt 가 된다. }
   Result := cdCompact;
 end;
 
-procedure TSCPopupWindow.Notification(AComponent: TComponent; AOperation: TOperation);
+procedure TPopupWindow.Notification(AComponent: TComponent; AOperation: TOperation);
 begin
   inherited;
 
@@ -847,7 +847,7 @@ begin
     begin
       if FOrphanItems = nil then
       begin
-        FOrphanItems := TSCMenuItems.Create(nil);
+        FOrphanItems := TMenuItems.Create(nil);
       end;
 
       FItems := FOrphanItems;
@@ -874,7 +874,7 @@ begin
   end;
 end;
 
-procedure TSCPopupWindow.AdoptHostedControls;
+procedure TPopupWindow.AdoptHostedControls;
 begin
   if FItems = nil then
   begin
@@ -892,7 +892,7 @@ begin
   end;
 end;
 
-procedure TSCPopupWindow.ReleaseHostedControls;
+procedure TPopupWindow.ReleaseHostedControls;
 begin
   { 주의: 팝업 창은 열 때마다 만들고 닫을 때 파괴된다. VCL 은 파괴되는 부모가 자식 컨트롤을
     <b>소유와 무관하게</b> 함께 해제하므로, 놓아 주지 않으면 앱의 콤보가 통째로 사라진다. }
@@ -912,7 +912,7 @@ begin
   end;
 end;
 
-procedure TSCPopupWindow.DoScroll(ADelta: Integer);
+procedure TPopupWindow.DoScroll(ADelta: Integer);
 var
   LMaxScroll: Integer;
 begin
@@ -932,10 +932,10 @@ begin
 end;
 
 { 위쪽 툴바 줄 — 아이콘 버튼 + 아래 구분선.
-  주의: 타입 단위 캐스케이드 조회(TSCStyleManager.Resolve(AClass, ...))는 인스턴스 캐시가 없다
+  주의: 타입 단위 캐스케이드 조회(TStyleManager.Resolve(AClass, ...))는 인스턴스 캐시가 없다
     (TSCCustomControl 의 CachedResolvedStyle 과 달리). 항목 루프 안에서 매번 부르면 딕셔너리
     조회가 항목 수만큼 쌓이므로, 상태별로 루프 밖에서 1회씩만 해석해 재사용한다. }
-procedure TSCPopupWindow.DrawToolbarStrip;
+procedure TPopupWindow.DrawToolbarStrip;
 begin
   var LH := ToolbarHeight;
   if LH = 0 then
@@ -943,12 +943,12 @@ begin
     Exit;
   end;
 
-  var LNormalStyle := TSCStyleManager.Instance.Resolve(TSCPopupWindow, '', ssNormal, nil, 0, 'button');
-  var LDisabledStyle := TSCStyleManager.Instance.Resolve(TSCPopupWindow, '', ssDisabled, nil, 0, 'button');
+  var LNormalStyle := TStyleManager.Instance.Resolve(TPopupWindow, '', ssNormal, nil, 0, 'button');
+  var LDisabledStyle := TStyleManager.Instance.Resolve(TPopupWindow, '', ssDisabled, nil, 0, 'button');
 
   var LHasCaption := ToolbarHasCaptions;
 
-  var LDividerStyle := TSCStyleManager.Instance.Resolve(TSCPopupWindow, '', ssNormal, nil, 0, 'separator');
+  var LDividerStyle := TStyleManager.Instance.Resolve(TPopupWindow, '', ssNormal, nil, 0, 'separator');
   var LDividerColor: TColor;
   SCResolveColor(LDividerStyle.BorderColor, Theme('border'), LDividerColor);
 
@@ -964,12 +964,12 @@ begin
       Continue;
     end;
 
-    // 주의: 호버 배경은 메뉴 항목 줄과 **같은 색·같은 세기**로 그린다(TSCBarRenderer 한 곳에
+    // 주의: 호버 배경은 메뉴 항목 줄과 **같은 색·같은 세기**로 그린다(TBarRenderer 한 곳에
     // 값이 있다). 스타일 매니저에서 따로 풀어 쓰면 팔레트에 따라 팝업 배경과
     // 거의 같은 색이 나와 호버가 켜져도 아무 일도 안 일어나는 것처럼 보인다.
     if T = FToolHotIndex then
     begin
-      FD2D.FillRoundRect(LR, Sc(4), TSCBarRenderer.MenuHoverColor, 0.8);
+      FD2D.FillRoundRect(LR, Sc(4), TBarRenderer.MenuHoverColor, 0.8);
     end;
 
     var LColor: TColor;
@@ -994,7 +994,7 @@ begin
         LIconY := LR.Top + Sc(CBarPopupToolPad) div 2;
       end;
 
-      TSCSvgIconRegistry.Draw(LItem.IconName, FD2D,
+      TSvgIconRegistry.Draw(LItem.IconName, FD2D,
         LR.Left + (LR.Width - LSize) div 2, LIconY, LSize, LColor);
     end;
 
@@ -1010,7 +1010,7 @@ begin
   FD2D.DrawHLine(1, ClientWidth - 1, LH - 1, LDividerColor);
 end;
 
-procedure TSCPopupWindow.SetToolbarItems(AItems: TSCMenuItems);
+procedure TPopupWindow.SetToolbarItems(AItems: TMenuItems);
 begin
   FToolItems := AItems;
 
@@ -1051,7 +1051,7 @@ begin
   Height := FTotalHeight;
 end;
 
-function TSCPopupWindow.FindToolItemAt(AX, AY: Integer): Integer;
+function TPopupWindow.FindToolItemAt(AX, AY: Integer): Integer;
 begin
   Result := -1;
   if ToolbarHeight = 0 then
@@ -1075,7 +1075,7 @@ begin
   end;
 end;
 
-function TSCPopupWindow.FindItemAt(AX, AY: Integer): Integer;
+function TPopupWindow.FindItemAt(AX, AY: Integer): Integer;
 begin
   { 주의: 툴바 줄 안이면 메뉴 항목이 아니다. 스크롤로 항목 Bounds 가 위로 올라오면
     툴바 아래에 가려진 항목이 히트될 수 있다. }
@@ -1096,7 +1096,7 @@ begin
   Result := -1;
 end;
 
-procedure TSCPopupWindow.ShowAt(AX, AY: Integer);
+procedure TPopupWindow.ShowAt(AX, AY: Integer);
 var
   LMonitor: TMonitor;
 
@@ -1193,7 +1193,7 @@ begin
   Top := AY;
 
   if GActivePopups = nil then
-    GActivePopups := TList<TSCPopupWindow>.Create;
+    GActivePopups := TList<TPopupWindow>.Create;
 
   GActivePopups.Add(Self);
 
@@ -1355,7 +1355,7 @@ begin
   end;
 end;
 
-procedure TSCPopupWindow.SetFocus;
+procedure TPopupWindow.SetFocus;
 begin
   if not SCCanTakeFocus(Self) then
   begin
@@ -1365,7 +1365,7 @@ begin
   inherited SetFocus;
 end;
 
-procedure TSCPopupWindow.ClosePopup;
+procedure TPopupWindow.ClosePopup;
 begin
   { 재진입 방지 — CloseAllBarPopups 루프 + CloseSubmenu 연쇄에서
     동일 인스턴스가 두 번 진입할 수 있음 }
@@ -1404,16 +1404,16 @@ begin
 end;
 
 { 이 팝업이 다른 팝업에서 열린 하위 메뉴인가 — 열린 팝업 목록의 첫 번째(맨 위 팝업)가 아니면 하위 메뉴다. }
-function TSCPopupWindow.IsSubmenu: Boolean;
+function TPopupWindow.IsSubmenu: Boolean;
 begin
   Result := (GActivePopups <> nil) and (GActivePopups.IndexOf(Self) > 0);
 end;
 
-procedure TSCPopupWindow.OpenSubmenu(AIndex: Integer);
+procedure TPopupWindow.OpenSubmenu(AIndex: Integer);
 var
   LItem: TSCMenuItem;
   LPt: TPoint;
-  LSub: TSCPopupWindow;
+  LSub: TPopupWindow;
 begin
   { 재진입 차단 — 자식 ShowAt 의 중첩 메시지 루프 중에 부모의 submenu 타이머가
     다시 OpenSubmenu 를 호출하면, CloseSubmenu 가 콜 스택에 살아있는 자식을
@@ -1433,7 +1433,7 @@ begin
   try
     CloseSubmenu;
 
-    LSub := TSCPopupWindow.CreatePopup(LItem.Items, FZoom);
+    LSub := TPopupWindow.CreatePopup(LItem.Items, FZoom);
     FSubWindow := LSub;
     { 서브메뉴를 아이템 상단보다 약간 위에 배치 — 마우스가 대각선으로
       이동할 때 서브메뉴 영역 밖으로 벗어나는 것을 방지 }
@@ -1452,7 +1452,7 @@ begin
   end;
 end;
 
-procedure TSCPopupWindow.CloseSubmenu;
+procedure TPopupWindow.CloseSubmenu;
 begin
   var LSub := FSubWindow;
   if LSub = nil then
@@ -1482,13 +1482,13 @@ begin
   LSub.Free;
 end;
 
-procedure TSCPopupWindow.Paint;
+procedure TPopupWindow.Paint;
 var
   LItem: TSCMenuItem;
 begin
 
   if FD2D = nil then
-    FD2D := TSCD2DCanvas.Create;
+    FD2D := TD2DCanvas.Create;
     { 주의: 재는 배율과 그리는 배율을 맞춘다 — 갈리면 상자가 글자보다 작게 잡힌다.
       줌은 치수에만 준다(글꼴은 Font.Size 를 이미 줌만큼 키워 두었다). }
     FD2D.PPI := CurrentPPI;
@@ -1499,7 +1499,7 @@ begin
     try
       FD2D.SetFont(Font.Name, Font.Size);
 
-      TSCBarRenderer.DrawMenuBg(FD2D, ClientRect);
+      TBarRenderer.DrawMenuBg(FD2D, ClientRect);
 
       DrawToolbarStrip;
 
@@ -1515,8 +1515,8 @@ begin
       FD2D.PushClip(Rect(0, LClipTop, ClientWidth, LClipBottom));
 
       { 항목 아이콘색 — 상태별로 루프 밖에서 1회씩만 해석해 재사용(DrawToolbarStrip 과 동일 이유). }
-      var LItemNormalStyle := TSCStyleManager.Instance.Resolve(TSCPopupWindow, '', ssNormal, nil, 0, 'item');
-      var LItemDisabledStyle := TSCStyleManager.Instance.Resolve(TSCPopupWindow, '', ssDisabled, nil, 0, 'item');
+      var LItemNormalStyle := TStyleManager.Instance.Resolve(TPopupWindow, '', ssNormal, nil, 0, 'item');
+      var LItemDisabledStyle := TStyleManager.Instance.Resolve(TPopupWindow, '', ssDisabled, nil, 0, 'item');
 
       for var I := 0 to FItems.Count - 1 do
       begin
@@ -1558,7 +1558,7 @@ begin
           Continue;
         end;
 
-        TSCBarRenderer.DrawMenuItem(FD2D, LItem.Bounds, LItem.State,
+        TBarRenderer.DrawMenuItem(FD2D, LItem.Bounds, LItem.State,
           LItem.Caption, LItem.Shortcut,
           LItem.HasChildren, LItem.IsSeparator, FMaxShortcutWidth, CurrentPPI,
           FHotTrans.AlphaOf(I), LItem.SubCaption);
@@ -1609,7 +1609,7 @@ begin
       if FNeedScroll then
       begin
         var LArrCX := ClientWidth div 2;
-        var LScrollStyle := TSCStyleManager.Instance.Resolve(TSCPopupWindow, '', ssNormal, nil, 0, 'scrollbar');
+        var LScrollStyle := TStyleManager.Instance.Resolve(TPopupWindow, '', ssNormal, nil, 0, 'scrollbar');
         var LScrollBg: TColor;
         SCResolveColor(LScrollStyle.Bg, Theme('bg'), LScrollBg);
         var LScrollFg: TColor;
@@ -1635,7 +1635,7 @@ begin
   end;
 end;
 
-procedure TSCPopupWindow.MouseMove(AShift: TShiftState; AX, AY: Integer);
+procedure TPopupWindow.MouseMove(AShift: TShiftState; AX, AY: Integer);
 var
   LNewHot: Integer;
 begin
@@ -1764,11 +1764,11 @@ begin
   NotifyLongHint(LHintIndex);
 end;
 
-procedure TSCPopupWindow.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
+procedure TPopupWindow.MouseUp(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer);
 var
   LIndex: Integer;
   LItem: TSCMenuItem;
-  LOnClick: TSCMenuClickEvent;
+  LOnClick: TMenuClickEvent;
 begin
   inherited;
   if AButton = mbLeft then
@@ -1846,7 +1846,7 @@ begin
   end;
 end;
 
-procedure TSCPopupWindow.KeyDown(var AKey: Word; AShift: TShiftState);
+procedure TPopupWindow.KeyDown(var AKey: Word; AShift: TShiftState);
 var
   I: Integer;
   LItem: TSCMenuItem;
@@ -2148,7 +2148,7 @@ begin
   end;
 end;
 
-function TSCPopupWindow.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;  AMousePos: TPoint): Boolean;
+function TPopupWindow.DoMouseWheel(AShift: TShiftState; AWheelDelta: Integer;  AMousePos: TPoint): Boolean;
 begin
   Result := True;
 
@@ -2165,7 +2165,7 @@ end;
   창을 벗어나면 마지막으로 지나간 버튼이 계속 밝은 채로 남는다(그 자리를 누르면 뭔가
   될 것처럼 보인다). 메뉴 항목 hot 은 서브메뉴가 열려 있는 동안 유지돼야 하므로 건드리지
   않는다. }
-procedure TSCPopupWindow.WMMouseLeave(var AMsg: TMessage);
+procedure TPopupWindow.WMMouseLeave(var AMsg: TMessage);
 begin
   inherited;
 
@@ -2176,7 +2176,7 @@ begin
   end;
 end;
 
-procedure TSCPopupWindow.WMTimer(var AMsg: TWMTimer);
+procedure TPopupWindow.WMTimer(var AMsg: TWMTimer);
 begin
   if AMsg.TimerID = 1 then
   begin
@@ -2209,7 +2209,7 @@ begin
   end;
 end;
 
-procedure TSCPopupWindow.WMDpiChanged(var AMsg: TWMDpi);
+procedure TPopupWindow.WMDpiChanged(var AMsg: TWMDpi);
 begin
   inherited;
 
@@ -2252,7 +2252,7 @@ begin
   Invalidate;
 end;
 
-procedure TSCPopupWindow.WMActivate(var AMsg: TWMActivate);
+procedure TPopupWindow.WMActivate(var AMsg: TWMActivate);
 begin
   inherited;
 
@@ -2263,9 +2263,9 @@ begin
       Exit;
 
     { 주의: AddControl 로 얹은 컨트롤이 자기 드롭다운(콤보 목록·달력·색 팔레트)을 여는 중이면
-      무시한다. 그 창은 TSCPopupControl 로 뜨면서 포그라운드를 가져가고, 그러면 이 창에
+      무시한다. 그 창은 TPopupControl 로 뜨면서 포그라운드를 가져가고, 그러면 이 창에
       WA_INACTIVE 가 온다 — 여기서 닫아 버리면 메뉴가 사라지고 드롭다운만 남는다.
-      드롭다운이 닫힐 때 TSCPopupControl 이 포그라운드를 이 창으로 돌려준다. }
+      드롭다운이 닫힐 때 TPopupControl 이 포그라운드를 이 창으로 돌려준다. }
     if HasActivePopupControl then
       Exit;
 
@@ -2281,7 +2281,7 @@ begin
   end;
 end;
 
-procedure TSCPopupWindow.CMSCUIAExpand(var AMsg: TMessage);
+procedure TPopupWindow.CMSCUIAExpand(var AMsg: TMessage);
 begin
   // UIAElementInvoke 가 PostMessage 로 위임한 지연 서브메뉴 오픈(메인 스레드에서 실행).
   // OpenSubmenu 의 중첩 모달 루프는 메인 스레드 소유이므로 UIA 호출 스레드와 무관하다.
@@ -2300,15 +2300,15 @@ begin
 end;
 
 { ---- ISCAccessible — 팝업 메뉴(urMenu). 항목은 urMenuItem 으로 노출하고 Invoke 로
-  실행한다(서브메뉴는 열릴 때 그 자체가 별도 TSCPopupWindow=별도 Menu 로 접근 가능해지므로,
+  실행한다(서브메뉴는 열릴 때 그 자체가 별도 TPopupWindow=별도 Menu 로 접근 가능해지므로,
   이번 범위에서는 서브메뉴 보유 항목에 별도 ExpandCollapse 패턴을 달지 않는다). }
 
-function TSCPopupWindow.UIARole: TSCUIARole;
+function TPopupWindow.UIARole: TSCUIARole;
 begin
   Result := urMenu;
 end;
 
-function TSCPopupWindow.UIAName: string;
+function TPopupWindow.UIAName: string;
 begin
   Result := Hint;
   if Result = '' then
@@ -2317,48 +2317,48 @@ begin
   end;
 end;
 
-function TSCPopupWindow.UIAValue: string;
+function TPopupWindow.UIAValue: string;
 begin
   Result := '';
 end;
 
-function TSCPopupWindow.UIAPatterns: TSCUIAPatterns;
+function TPopupWindow.UIAPatterns: TSCUIAPatterns;
 begin
   // 메뉴 루트 자체는 선택형 컨테이너가 아니다(항목이 Invoke 로 실행됨) — 패턴 없음.
   Result := [];
 end;
 
-function TSCPopupWindow.UIAEnabled: Boolean;
+function TPopupWindow.UIAEnabled: Boolean;
 begin
   Result := Enabled;
 end;
 
-procedure TSCPopupWindow.UIAInvoke;
+procedure TPopupWindow.UIAInvoke;
 begin
   // 메뉴 루트는 Invoke 대상 아님(no-op).
 end;
 
-function TSCPopupWindow.UIAToggleState: TSCUIAToggle;
+function TPopupWindow.UIAToggleState: TSCUIAToggle;
 begin
   Result := utOff;
 end;
 
-procedure TSCPopupWindow.UIAToggle;
+procedure TPopupWindow.UIAToggle;
 begin
   // no-op.
 end;
 
-function TSCPopupWindow.UIAReadOnly: Boolean;
+function TPopupWindow.UIAReadOnly: Boolean;
 begin
   Result := True;
 end;
 
-procedure TSCPopupWindow.UIASetValue(const AValue: string);
+procedure TPopupWindow.UIASetValue(const AValue: string);
 begin
   // no-op.
 end;
 
-function TSCPopupWindow.UIAElements: TSCUIAElements;
+function TPopupWindow.UIAElements: TSCUIAElements;
 var
   LList: TList<TSCUIAElement>;
 begin
@@ -2405,7 +2405,7 @@ begin
   end;
 end;
 
-procedure TSCPopupWindow.UIAElementInvoke(const AId: Integer);
+procedure TPopupWindow.UIAElementInvoke(const AId: Integer);
 begin
   if (AId < 0) or (AId >= FItems.Count) then
   begin
@@ -2446,7 +2446,7 @@ begin
   end;
 end;
 
-procedure TSCPopupWindow.UIAElementSelect(const AId: Integer);
+procedure TPopupWindow.UIAElementSelect(const AId: Integer);
 begin
   if (AId < 0) or (AId >= FItems.Count) then
   begin
@@ -2462,42 +2462,42 @@ begin
   Invalidate;
 end;
 
-procedure TSCPopupWindow.UIAElementExpand(const AId: Integer; AExpand: Boolean);
+procedure TPopupWindow.UIAElementExpand(const AId: Integer; AExpand: Boolean);
 begin
   // ExpandCollapse 패턴 미광고(이번 범위 밖) — no-op.
 end;
 
-function TSCPopupWindow.UIASelected: Boolean;
+function TPopupWindow.UIASelected: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCPopupWindow.UIASelectSelf;
+procedure TPopupWindow.UIASelectSelf;
 begin
   // 선택 항목형 컨트롤 아님(no-op).
 end;
 
-procedure TSCPopupWindow.UIAElementToggle(const AId: Integer);
+procedure TPopupWindow.UIAElementToggle(const AId: Integer);
 begin
   // 토글 가능한 항목 없음(no-op).
 end;
 
-function TSCPopupWindow.UIARange: TSCUIARange;
+function TPopupWindow.UIARange: TSCUIARange;
 begin
   Result := Default(TSCUIARange);
 end;
 
-procedure TSCPopupWindow.UIARangeSetValue(const AValue: Double);
+procedure TPopupWindow.UIARangeSetValue(const AValue: Double);
 begin
   // RangeValue 패턴 미지원(no-op).
 end;
 
-function TSCPopupWindow.UIAExpanded: Boolean;
+function TPopupWindow.UIAExpanded: Boolean;
 begin
   Result := False;
 end;
 
-procedure TSCPopupWindow.UIAExpandSelf(const AExpand: Boolean);
+procedure TPopupWindow.UIAExpandSelf(const AExpand: Boolean);
 begin
   // no-op.
 end;

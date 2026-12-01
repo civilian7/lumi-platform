@@ -28,7 +28,7 @@ uses
 
 type
   /// <summary>익명 메서드 형태의 알림 핸들러. <c>TNotifyEvent</c> 와 같은 인자를 받는다.</summary>
-  TSCNotifyProc = reference to procedure(ASender: TObject);
+  TNotifyProc = reference to procedure(ASender: TObject);
 
   /// <summary>
   ///   키 입력 핸들러(익명 메서드). <c>AHandled</c> 를 True 로 두면 컨트롤의 기본 처리를 막는다.
@@ -36,7 +36,7 @@ type
   /// <param name="ASender">키를 받은 컨트롤.</param>
   /// <param name="AShift">동시에 눌린 보조키.</param>
   /// <param name="AHandled">처리했으면 True 로 설정(기본 False).</param>
-  TSCKeyProc = reference to procedure(ASender: TObject; AShift: TShiftState;
+  TKeyProc = reference to procedure(ASender: TObject; AShift: TShiftState;
     var AHandled: Boolean);
 
   /// <summary>
@@ -46,26 +46,26 @@ type
   /// <param name="ASender">그리는 컨트롤.</param>
   /// <param name="AD2D">그릴 캔버스. 이미 BeginDraw 된 상태다.</param>
   /// <param name="ADefaultDraw">False 로 두면 기본 렌더 생략(기본 True).</param>
-  TSCPaintEvent = procedure(ASender: TObject; AD2D: TSCD2DCanvas;
+  TPaintEvent = procedure(ASender: TObject; AD2D: TD2DCanvas;
     var ADefaultDraw: Boolean) of object;
 
   /// <summary>키 조합 하나에 대한 등록 항목.</summary>
-  TSCKeyBinding = record
+  TKeyBinding = record
     /// <summary>가상 키 코드(VK_*).</summary>
     Key: Word;
     /// <summary>필요한 보조키 조합. 빈 집합이면 보조키 없이 눌렀을 때만 일치한다.</summary>
     Shift: TShiftState;
     /// <summary>실행할 핸들러.</summary>
-    Proc: TSCKeyProc;
+    Proc: TKeyProc;
   end;
 
   /// <summary>
   ///   키 조합 → 핸들러 등록 목록. 컨트롤이 하나 들고 있으면
   ///   <c>AddKeyEvent</c> 체이닝과 디스패치를 여기서 처리한다(리뷰 30-36).
   /// </summary>
-  TSCKeyBindings = class
+  TKeyBindings = class
   private
-    FItems: TArray<TSCKeyBinding>;
+    FItems: TArray<TKeyBinding>;
   public
     /// <summary>
     ///   키 조합에 핸들러를 등록한다. 같은 조합을 다시 등록하면 <b>덮어쓴다</b>.
@@ -75,8 +75,8 @@ type
     /// <param name="AProc">실행할 핸들러. nil 이면 등록을 해제한다.</param>
     /// <param name="AShift">필요한 보조키 조합. 기본은 없음.</param>
     /// <returns>체이닝용 자기 자신.</returns>
-    function Add(AKey: Word; AProc: TSCKeyProc;
-      AShift: TShiftState = []): TSCKeyBindings;
+    function Add(AKey: Word; AProc: TKeyProc;
+      AShift: TShiftState = []): TKeyBindings;
     /// <summary>등록을 모두 지운다.</summary>
     procedure Clear;
     /// <summary>
@@ -92,35 +92,35 @@ type
   end;
 
   /// <summary><c>TKeyEvent</c>(OnKeyDown·OnKeyUp) 와 같은 인자의 익명 메서드.</summary>
-  TSCKeyEventProc = reference to procedure(Sender: TObject; var Key: Word; Shift: TShiftState);
+  TKeyEventProc = reference to procedure(Sender: TObject; var Key: Word; Shift: TShiftState);
   /// <summary><c>TKeyPressEvent</c>(OnKeyPress) 와 같은 인자의 익명 메서드.</summary>
-  TSCKeyPressProc = reference to procedure(Sender: TObject; var Key: Char);
+  TKeyPressProc = reference to procedure(Sender: TObject; var Key: Char);
   /// <summary><c>TMouseEvent</c>(OnMouseDown·OnMouseUp) 와 같은 인자의 익명 메서드.</summary>
-  TSCMouseProc = reference to procedure(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+  TMouseProc = reference to procedure(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
   /// <summary><c>TMouseMoveEvent</c>(OnMouseMove) 와 같은 인자의 익명 메서드.</summary>
-  TSCMouseMoveProc = reference to procedure(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+  TMouseMoveProc = reference to procedure(Sender: TObject; Shift: TShiftState; X, Y: Integer);
 
   /// <summary>
   ///   보낸 이와 번호 하나를 넘기는 이벤트 — 목록의 항목 선택·탭 전환처럼 「몇 번째」만 알리는 자리.
   /// </summary>
   /// <remarks>
-  ///   인자가 같은 컨트롤별 이벤트 타입(<c>TSCListBoxItemEvent</c>·<c>TSCPageTabChangeEvent</c> 등)에 그대로
+  ///   인자가 같은 컨트롤별 이벤트 타입(<c>TListBoxItemEvent</c>·<c>TPageTabChangeEvent</c> 등)에 그대로
   ///   대입된다 — 메서드 포인터는 인자가 같으면 타입 이름이 달라도 호환된다.
   /// </remarks>
-  TSCIndexEvent = procedure(Sender: TObject; AIndex: Integer) of object;
-  /// <summary><see cref="TSCIndexEvent"/> 와 같은 인자의 익명 메서드.</summary>
-  TSCIndexProc = reference to procedure(Sender: TObject; AIndex: Integer);
+  TIndexEvent = procedure(Sender: TObject; AIndex: Integer) of object;
+  /// <summary><see cref="TIndexEvent"/> 와 같은 인자의 익명 메서드.</summary>
+  TIndexProc = reference to procedure(Sender: TObject; AIndex: Integer);
 
   /// <summary>
   ///   D2D 캔버스에 그리는 이벤트 — 패널·페인트박스·스크롤박스의 <c>OnPaint</c> 꼴.
   /// </summary>
   /// <remarks>
-  ///   인자가 같은 컨트롤별 그리기 이벤트(<c>TSCPanelPaintEvent</c>·<c>TSCPaintBoxPaintEvent</c>·
-  ///   <c>TSCScrollBoxPaintEvent</c>)에 그대로 대입된다.
+  ///   인자가 같은 컨트롤별 그리기 이벤트(<c>TPanelPaintEvent</c>·<c>TPaintBoxPaintEvent</c>·
+  ///   <c>TScrollBoxPaintEvent</c>)에 그대로 대입된다.
   /// </remarks>
-  TSCD2DPaintEvent = procedure(Sender: TObject; AD2D: TSCD2DCanvas) of object;
-  /// <summary><see cref="TSCD2DPaintEvent"/> 와 같은 인자의 익명 메서드.</summary>
-  TSCD2DPaintProc = reference to procedure(Sender: TObject; AD2D: TSCD2DCanvas);
+  TD2DPaintEvent = procedure(Sender: TObject; AD2D: TD2DCanvas) of object;
+  /// <summary><see cref="TD2DPaintEvent"/> 와 같은 인자의 익명 메서드.</summary>
+  TD2DPaintProc = reference to procedure(Sender: TObject; AD2D: TD2DCanvas);
 
 /// <summary>람다를 <c>TNotifyEvent</c> 로 바꾼다 — 핸들러 메서드를 따로 선언하지 않고 이벤트에 건다.</summary>
 /// <param name="AOwner">람다를 쥔 어댑터의 주인. 주인이 해제될 때 람다도 풀린다 — 보통 이벤트를 가진 컨트롤 자신이나 폼.</param>
@@ -145,37 +145,37 @@ type
 ///     end);
 ///   </code>
 /// </example>
-function SCEvent(AOwner: TComponent; const AProc: TSCNotifyProc): TNotifyEvent; overload;
+function SCEvent(AOwner: TComponent; const AProc: TNotifyProc): TNotifyEvent; overload;
 /// <summary>람다를 <c>TKeyEvent</c>(OnKeyDown·OnKeyUp) 로 바꾼다. 수명 규칙은 TNotifyEvent 판과 같다.</summary>
 /// <param name="AOwner">어댑터의 주인.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
-function SCEvent(AOwner: TComponent; const AProc: TSCKeyEventProc): TKeyEvent; overload;
+function SCEvent(AOwner: TComponent; const AProc: TKeyEventProc): TKeyEvent; overload;
 /// <summary>람다를 <c>TKeyPressEvent</c>(OnKeyPress) 로 바꾼다.</summary>
 /// <param name="AOwner">어댑터의 주인.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
-function SCEvent(AOwner: TComponent; const AProc: TSCKeyPressProc): TKeyPressEvent; overload;
+function SCEvent(AOwner: TComponent; const AProc: TKeyPressProc): TKeyPressEvent; overload;
 /// <summary>람다를 <c>TMouseEvent</c>(OnMouseDown·OnMouseUp) 로 바꾼다.</summary>
 /// <param name="AOwner">어댑터의 주인.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
-function SCEvent(AOwner: TComponent; const AProc: TSCMouseProc): TMouseEvent; overload;
+function SCEvent(AOwner: TComponent; const AProc: TMouseProc): TMouseEvent; overload;
 /// <summary>람다를 <c>TMouseMoveEvent</c>(OnMouseMove) 로 바꾼다.</summary>
 /// <param name="AOwner">어댑터의 주인.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
-function SCEvent(AOwner: TComponent; const AProc: TSCMouseMoveProc): TMouseMoveEvent; overload;
-/// <summary>람다를 <see cref="TSCIndexEvent"/>(목록 선택·탭 전환 등) 로 바꾼다.</summary>
+function SCEvent(AOwner: TComponent; const AProc: TMouseMoveProc): TMouseMoveEvent; overload;
+/// <summary>람다를 <see cref="TIndexEvent"/>(목록 선택·탭 전환 등) 로 바꾼다.</summary>
 /// <param name="AOwner">어댑터의 주인.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
-function SCEvent(AOwner: TComponent; const AProc: TSCIndexProc): TSCIndexEvent; overload;
-/// <summary>람다를 <see cref="TSCD2DPaintEvent"/>(패널·페인트박스의 그리기) 로 바꾼다.</summary>
+function SCEvent(AOwner: TComponent; const AProc: TIndexProc): TIndexEvent; overload;
+/// <summary>람다를 <see cref="TD2DPaintEvent"/>(패널·페인트박스의 그리기) 로 바꾼다.</summary>
 /// <param name="AOwner">어댑터의 주인.</param>
 /// <param name="AProc">부를 람다.</param>
 /// <returns>이벤트 프로퍼티에 대입할 메서드 포인터.</returns>
-function SCEvent(AOwner: TComponent; const AProc: TSCD2DPaintProc): TSCD2DPaintEvent; overload;
+function SCEvent(AOwner: TComponent; const AProc: TD2DPaintProc): TD2DPaintEvent; overload;
 
 /// <summary>
 ///   <see cref="SCEvent"/> 어댑터의 주인을 검사한다 — 다른 유닛이 자기 이벤트 타입의 <c>SCEvent</c> 오버로드를
@@ -191,65 +191,65 @@ type
   { 람다 하나를 쥐고 이벤트 메서드로 내놓는 어댑터. 주인의 소유 목록에 들어가 주인과 함께 해제된다.
     주의: 람다는 평범한 필드에 둔다 — BPL 확장 잔여물 검사(SCPlugin.BplCheck)가 컴포넌트 필드의 익명 메서드는 보지만
     레코드·배열 안은 보지 못한다. }
-  TSCEventAdapter = class(TComponent)
+  TEventAdapter = class(TComponent)
   public
-    NotifyProc: TSCNotifyProc;
-    KeyProc: TSCKeyEventProc;
-    KeyPressProc: TSCKeyPressProc;
-    MouseProc: TSCMouseProc;
-    MouseMoveProc: TSCMouseMoveProc;
-    IndexProc: TSCIndexProc;
-    PaintProc: TSCD2DPaintProc;
+    NotifyProc: TNotifyProc;
+    KeyProc: TKeyEventProc;
+    KeyPressProc: TKeyPressProc;
+    MouseProc: TMouseProc;
+    MouseMoveProc: TMouseMoveProc;
+    IndexProc: TIndexProc;
+    PaintProc: TD2DPaintProc;
     procedure Notify(Sender: TObject);
     procedure Key(Sender: TObject; var AKey: Word; Shift: TShiftState);
     procedure KeyPress(Sender: TObject; var AKey: Char);
     procedure Mouse(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure MouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure Index(Sender: TObject; AIndex: Integer);
-    procedure Paint(Sender: TObject; AD2D: TSCD2DCanvas);
+    procedure Paint(Sender: TObject; AD2D: TD2DCanvas);
   end;
 
-{$REGION 'TSCEventAdapter'}
+{$REGION 'TEventAdapter'}
 
 { 주의: 부르는 동안 지역 변수로 붙잡는다 — 람다가 주인을 해제해 어댑터가 함께 사라져도 도는 클로저는 산다. }
 
-procedure TSCEventAdapter.Notify(Sender: TObject);
+procedure TEventAdapter.Notify(Sender: TObject);
 begin
   var LProc := NotifyProc;
   LProc(Sender);
 end;
 
-procedure TSCEventAdapter.Key(Sender: TObject; var AKey: Word; Shift: TShiftState);
+procedure TEventAdapter.Key(Sender: TObject; var AKey: Word; Shift: TShiftState);
 begin
   var LProc := KeyProc;
   LProc(Sender, AKey, Shift);
 end;
 
-procedure TSCEventAdapter.KeyPress(Sender: TObject; var AKey: Char);
+procedure TEventAdapter.KeyPress(Sender: TObject; var AKey: Char);
 begin
   var LProc := KeyPressProc;
   LProc(Sender, AKey);
 end;
 
-procedure TSCEventAdapter.Mouse(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+procedure TEventAdapter.Mouse(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
 begin
   var LProc := MouseProc;
   LProc(Sender, Button, Shift, X, Y);
 end;
 
-procedure TSCEventAdapter.MouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+procedure TEventAdapter.MouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
 begin
   var LProc := MouseMoveProc;
   LProc(Sender, Shift, X, Y);
 end;
 
-procedure TSCEventAdapter.Index(Sender: TObject; AIndex: Integer);
+procedure TEventAdapter.Index(Sender: TObject; AIndex: Integer);
 begin
   var LProc := IndexProc;
   LProc(Sender, AIndex);
 end;
 
-procedure TSCEventAdapter.Paint(Sender: TObject; AD2D: TSCD2DCanvas);
+procedure TEventAdapter.Paint(Sender: TObject; AD2D: TD2DCanvas);
 begin
   var LProc := PaintProc;
   LProc(Sender, AD2D);
@@ -265,13 +265,13 @@ begin
   end;
 end;
 
-function NewAdapter(AOwner: TComponent): TSCEventAdapter;
+function NewAdapter(AOwner: TComponent): TEventAdapter;
 begin
   SCEventCheckOwner(AOwner);
-  Result := TSCEventAdapter.Create(AOwner);
+  Result := TEventAdapter.Create(AOwner);
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCNotifyProc): TNotifyEvent;
+function SCEvent(AOwner: TComponent; const AProc: TNotifyProc): TNotifyEvent;
 begin
   Result := nil;
   if Assigned(AProc) then
@@ -282,7 +282,7 @@ begin
   end;
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCKeyEventProc): TKeyEvent;
+function SCEvent(AOwner: TComponent; const AProc: TKeyEventProc): TKeyEvent;
 begin
   Result := nil;
   if Assigned(AProc) then
@@ -293,7 +293,7 @@ begin
   end;
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCKeyPressProc): TKeyPressEvent;
+function SCEvent(AOwner: TComponent; const AProc: TKeyPressProc): TKeyPressEvent;
 begin
   Result := nil;
   if Assigned(AProc) then
@@ -304,7 +304,7 @@ begin
   end;
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCMouseProc): TMouseEvent;
+function SCEvent(AOwner: TComponent; const AProc: TMouseProc): TMouseEvent;
 begin
   Result := nil;
   if Assigned(AProc) then
@@ -315,7 +315,7 @@ begin
   end;
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCMouseMoveProc): TMouseMoveEvent;
+function SCEvent(AOwner: TComponent; const AProc: TMouseMoveProc): TMouseMoveEvent;
 begin
   Result := nil;
   if Assigned(AProc) then
@@ -326,7 +326,7 @@ begin
   end;
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCIndexProc): TSCIndexEvent;
+function SCEvent(AOwner: TComponent; const AProc: TIndexProc): TIndexEvent;
 begin
   Result := nil;
   if Assigned(AProc) then
@@ -337,7 +337,7 @@ begin
   end;
 end;
 
-function SCEvent(AOwner: TComponent; const AProc: TSCD2DPaintProc): TSCD2DPaintEvent;
+function SCEvent(AOwner: TComponent; const AProc: TD2DPaintProc): TD2DPaintEvent;
 begin
   Result := nil;
   if Assigned(AProc) then
@@ -348,10 +348,10 @@ begin
   end;
 end;
 
-{$REGION 'TSCKeyBindings'}
+{$REGION 'TKeyBindings'}
 
-function TSCKeyBindings.Add(AKey: Word; AProc: TSCKeyProc;
-  AShift: TShiftState): TSCKeyBindings;
+function TKeyBindings.Add(AKey: Word; AProc: TKeyProc;
+  AShift: TShiftState): TKeyBindings;
 begin
   Result := Self;
 
@@ -385,17 +385,17 @@ begin
   FItems[High(FItems)].Proc := AProc;
 end;
 
-procedure TSCKeyBindings.Clear;
+procedure TKeyBindings.Clear;
 begin
   FItems := [];
 end;
 
-function TSCKeyBindings.Count: Integer;
+function TKeyBindings.Count: Integer;
 begin
   Result := Length(FItems);
 end;
 
-function TSCKeyBindings.HandleKey(ASender: TObject; AKey: Word;
+function TKeyBindings.HandleKey(ASender: TObject; AKey: Word;
   AShift: TShiftState): Boolean;
 begin
   Result := False;

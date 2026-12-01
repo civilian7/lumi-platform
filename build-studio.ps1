@@ -109,6 +109,9 @@ if ($Studio) {
   $Bin = Join-Path $Root 'bin'
   New-Item -ItemType Directory -Force $Bin | Out-Null
   Copy-Item $exe (Join-Path $Bin 'lumiStudio.exe') -Force
+  # its line information (the error window's call stack): beside it, as its .gnu_debuglink names it
+  $dbg = [IO.Path]::ChangeExtension($exe, '.dbg')
+  if (Test-Path $dbg) { Copy-Item $dbg (Join-Path $Bin 'lumiStudio.dbg') -Force }
   # bin is the IDE's home: its own packages go there (the platform's and the native libraries the SC
   # packages load are put there by lumi lib)
   if ($Packages) { Copy-Item (Join-Path $Out '*.fpl') $Bin -Force }

@@ -522,6 +522,8 @@ type
     function GitSwitch(const ABranch: string; ANew: Boolean = False): Boolean;
     { git pull / git push of the current branch (the user's remote, as configured); the output into the log }
     procedure GitPullPush(APush: Boolean);
+    { git blame of AFile's line ALine (1-based): 'hash author date: summary' ('' when it has none - not committed) }
+    function GitBlameLine(const AFile: string; ALine: Integer): string;
     procedure GitListDblClick(ASender: TObject; AIndex: Integer);
     procedure GitCommitClick(ASender: TObject);
     procedure GitRefreshClick(ASender: TObject);
@@ -1456,6 +1458,16 @@ begin
         Exit;
       AddToDo(Text);
     end, 'editor', '', '', '{"type":"object","properties":{"text":{"type":"string"}}}', Self);
+  RegisterCommand('git.blameLine', function: string begin Result := SRes(@SGitBlame); end,
+    procedure(ACall: TCommandCall)
+    begin
+      if (ActiveEditor = nil) or (Tabs.ActivePage = nil) then
+        Exit;
+      var Said := GitBlameLine(Tabs.ActivePage.Hint, ActiveEditor.TextPosition.Line + 1);
+      ACall.Result := Said;
+      if Said <> '' then
+        Log(Said);
+    end, 'git', '', '', '', Self);
   RegisterCommand('editor.foldAll', function: string begin Result := SRes(@SMenuFoldAll); end,
     procedure(ACall: TCommandCall)
     begin
@@ -3973,7 +3985,7 @@ begin
       'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '<', '-',
     '>' + SRes(@SMenuFolding), 'editor.foldAll', 'editor.unfoldAll', '<', '-',
     'edit.cut', 'edit.copy', 'edit.paste', '-',
-    'edit.duplicateLine', '-'];
+    'edit.duplicateLine', 'git.blameLine', '-'];
   { Toggle Bookmarks > and Goto Bookmarks >: 0 to 9 (Ctrl+Shift+digit, Ctrl+digit in the editor) }
   for var Kind in ['toggle', 'goto'] do
   begin
@@ -11620,6 +11632,30 @@ begin
   GitRefresh;
 end;
 
+function TIdeShell.GitBlameLine(const AFile: string; ALine: Integer): string;
+begin
+  Result := '';
+  var Output: string;
+  if not GitRun(['blame', '--porcelain', '-L', IntToStr(ALine) + ',' + IntToStr(ALine), '--', GitRelative(AFile)], Output) then
+    Exit;
+  var Hash := '';
+  var Author := '';
+  var When := '';
+  var Summary := '';
+  for var Line in Output.Replace(#13, '').Split([#10]) do
+    if Hash = '' then
+      Hash := Copy(Line, 1, 8)
+    else if Line.StartsWith('author ') then
+      Author := Copy(Line, 8, MaxInt)
+    else if Line.StartsWith('author-time ') then
+      When := FormatDateTime('yyyy-mm-dd hh:nn', EncodeDate(1970, 1, 1) + StrToInt64Def(Copy(Line, 13, MaxInt), 0) / 86400) + ' UTC'
+    else if Line.StartsWith('summary ') then
+      Summary := Copy(Line, 9, MaxInt);
+  if (Hash = '') or Hash.StartsWith('00000000') then
+    Exit;
+  Result := Format('%s %s %s: %s', [Hash, Author, When, Summary]);
+end;
+
 procedure TIdeShell.GitPullPush(APush: Boolean);
 begin
   var Output: string;
@@ -13150,6 +13186,9 @@ begin
         Shell.GitRefresh;
       end;
       Check('git: changed lines in the margin', MarkedRight, 'editor ' + BoolToStr(Assigned(MarginEditor), True));
+      { blame: the first line of the committed unit has the test's commit }
+      var Blamed := Shell.GitBlameLine(MainFile, 1);
+      Check('git: blame a line', Blamed.Contains('lumi') and Blamed.EndsWith('first'), Blamed);
       { branches: a new one made and switched to, then back }
       var BranchBefore := Trim(Shell.GitBranch.Split([' ', '['])[0]);
       var MadeBranch := Shell.GitSwitch('menu-test', True);

@@ -88,6 +88,9 @@ resourcestring
   SCloning = 'git clone %s';
   SDiagramClasses = '클래스';
   SDiagramUnits = '유닛';
+  SPromptClassName = '클래스 이름';
+  SPromptPalettePage = '팔레트 페이지';
+  SPromptAncestor = '상위 형식';
   SUpdateLatest = '최신 버전입니다(%s).';
   SUpdateAvailable = '새 버전 %s 이 있습니다(지금 %s).';
   SUpdateFailed = '업데이트를 확인하지 못했습니다: %s';
@@ -107,7 +110,6 @@ resourcestring
   SPromptInterfaceName = '인터페이스 이름';
   SMoveMemberOverride = '%s 은(는) override 라 상위 클래스로 올릴 수 없습니다';
   SMoveMemberNoTarget = '%s 을(를) 옮길 클래스가 이 유닛에 없습니다';
-  SPromptClassName = '클래스 이름';
   SPromptParameters = '매개변수';
   SChangeParamsNoDefault = '새 매개변수 %s 에 기본값이 없어 호출을 고칠 수 없습니다';
   SPromptTargetUnit = '옮길 유닛';
@@ -298,7 +300,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..263] of TSCResStringItem = (
+  IdeStringItems: array[0..265] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -371,6 +373,9 @@ const
     (Res: @SCloning; Name: 'SCloning'),
     (Res: @SDiagramClasses; Name: 'SDiagramClasses'),
     (Res: @SDiagramUnits; Name: 'SDiagramUnits'),
+    (Res: @SPromptClassName; Name: 'SPromptClassName'),
+    (Res: @SPromptPalettePage; Name: 'SPromptPalettePage'),
+    (Res: @SPromptAncestor; Name: 'SPromptAncestor'),
     (Res: @SUpdateLatest; Name: 'SUpdateLatest'),
     (Res: @SUpdateAvailable; Name: 'SUpdateAvailable'),
     (Res: @SUpdateFailed; Name: 'SUpdateFailed'),
@@ -390,7 +395,6 @@ const
     (Res: @SPromptInterfaceName; Name: 'SPromptInterfaceName'),
     (Res: @SMoveMemberOverride; Name: 'SMoveMemberOverride'),
     (Res: @SMoveMemberNoTarget; Name: 'SMoveMemberNoTarget'),
-    (Res: @SPromptClassName; Name: 'SPromptClassName'),
     (Res: @SPromptParameters; Name: 'SPromptParameters'),
     (Res: @SChangeParamsNoDefault; Name: 'SChangeParamsNoDefault'),
     (Res: @SPromptTargetUnit; Name: 'SPromptTargetUnit'),

@@ -1485,7 +1485,8 @@ var
 begin
   Main := ProjectDir + JStr(Project, 'main');
   OutputExe := OutDir + ChangeFileExt(ExtractFileName(Main), '.exe');
-  { a library (an IDE plugin, say) makes a .dll }
+  { a library (an IDE plugin, say) makes a .dll; a package (a .dpk: components for the IDE) a .fpl }
+  var IsPackage := False;
   var MainText := TStringList.Create;
   try
     MainText.LoadFromFile(Main, TEncoding.UTF8);
@@ -1493,6 +1494,11 @@ begin
       if LowerCase(Trim(MainLine)).StartsWith('library ') then
       begin
         OutputExe := OutDir + ChangeFileExt(ExtractFileName(Main), '.dll');
+        Break;
+      end
+      else if LowerCase(Trim(MainLine)).StartsWith('package ') then
+      begin
+        IsPackage := True;
         Break;
       end
       else if LowerCase(Trim(MainLine)).StartsWith('program ') then
@@ -1505,15 +1511,74 @@ begin
     Exit(False);
   if not LibReady then
     Exit(False);
+  { its file carries the platform's version (package.inc's LIBSUFFIX): name100.fpl }
+  if IsPackage then
+    OutputExe := OutDir + FplName(ChangeFileExt(ExtractFileName(Main), ''));
   PrepareDcu(ProjectPaths);
   if not PrepareResources(ProjectPaths) then
     Exit(False);
+  { a package: its units first, in one run (the compiler stops on a package whose units it has not compiled -
+    internal error 2026032615; build-studio does the same) }
+  if IsPackage and not SyntaxOnly then
+  begin
+    var PackageText := '';
+    with TStringList.Create do
+    try
+      LoadFromFile(Main, TEncoding.UTF8);
+      PackageText := Text;
+    finally
+      Free;
+    end;
+    var Lower := LowerCase(PackageText);
+    var At := Pos('contains', Lower);
+    var Contained: TArray<string> := nil;
+    if At > 0 then
+      for var Part in Copy(PackageText, At + 8, Pos(';', PackageText, At) - At - 8).Split([',']) do
+      begin
+        { a unit name, maybe "in 'file'" after it }
+        var Name := Trim(Part);
+        if Pos(' ', Name) > 0 then
+          Name := Copy(Name, 1, Pos(' ', Name) - 1);
+        if Name <> '' then
+          Contained := Contained + [Name];
+      end;
+    if Length(Contained) > 0 then
+    begin
+      var Driver := DcuDir + 'lumi_package_units.pas';
+      with TStringList.Create do
+      try
+        Text := 'unit lumi_package_units;' + LineEnding + LineEnding + 'interface' + LineEnding + LineEnding + 'uses' + LineEnding +
+          '  ' + string.Join(', ', Contained) + ';' + LineEnding + LineEnding + 'implementation' + LineEnding + LineEnding + 'end.';
+        SaveToFile(Driver, TEncoding.UTF8);
+      finally
+        Free;
+      end;
+      Say('  compile the package''s units');
+      { as a package's units: against the library's units, not linked to its packages (requires does that) }
+      if not Compile(Driver, ['-Fu' + LibDir], DcuDir, DcuDir, ProjectPaths, False) then
+        Exit(False);
+    end;
+  end;
   Say('  compile ' + ExtractFileName(Main));
   var Compiled: Boolean;
   StreamCompiler := ProgressMode;
   try
     if SyntaxOnly then
-      Compiled := Compile(Main, ['-Cn'], OutDir, DcuDir, ProjectPaths, True)
+      Compiled := Compile(Main, ['-Cn'], OutDir, DcuDir, ProjectPaths, not IsPackage)
+    else if IsPackage then
+    begin
+      { made beside its units, then moved out: with -FE elsewhere the compiler does not find the units' objects
+        (docs\compiler-backlog.md) }
+      Compiled := Compile(Main, ['-Fu' + LibDir], DcuDir, DcuDir, ProjectPaths, False);
+      if Compiled then
+      begin
+        ForceDirectories(OutDir);
+        DeleteFile(OutputExe);
+        Compiled := RenameFile(DcuDir + ExtractFileName(OutputExe), OutputExe);
+        if not Compiled then
+          AddDiag(Main, 0, 0, 'error', 'LUMI0002', 'no ' + DcuDir + ExtractFileName(OutputExe));
+      end;
+    end
     else
       { the resources' unit, when there is one, is in out\dcu }
       Compiled := Compile(Main, if FileExists(DcuDir + 'LumiResources.pas') then ['-Fu' + DcuDir] else [], OutDir, DcuDir,

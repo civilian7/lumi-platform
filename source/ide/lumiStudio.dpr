@@ -590,6 +590,17 @@ type
     { File > Save Project As: the project's files (not its build output, lib, .git) copied into AFolder, which
       is opened then; '' or why not }
     function SaveProjectAs(const AFolder: string): string;
+    { File > New > Package: a package project (lumi.json, PackageN.dpk requiring rtl, rtlwin, ui) in a new
+      folder under AParent; the folder }
+    function NewPackageIn(const AParent: string): string;
+    { the active project's package (its main a .dpk), or '' }
+    function ActivePackageFile: string;
+    { a unit into a package's contains (from another folder: that folder into the project's paths); False when
+      it is there already or the package cannot be read }
+    function AddUnitToPackage(const APackageFile, AUnitFile: string): Boolean;
+    { Component > New Component: a unit with AClassName descending from AAncestor, registered on APage by its
+      Register (Delphi's), in AFolder; the unit's file }
+    function NewComponentUnit(AAncestor: TClass; const AClassName, APage, AFolder: string): string;
     { the model view's Mermaid text: the project's classes, or its units and their uses }
     function ModelSource(AUnits: Boolean): string;
     { it drawn (on a worker thread) into the model view; the engine missing: its words in the messages }
@@ -2607,6 +2618,87 @@ begin
   else if AId = 'run.pause' then Result := procedure begin if DebugRunning and not DebugPaused then DebugSend('{"cmd":"pause"}'); end
   else if AId = 'run.toggleBreakpoint' then Result := procedure begin ToggleBreakpoint; end
   else if AId = 'help.contents' then Result := procedure begin ShowHelp; end
+  { File > New > Package: beside the open project, in its group (Delphi adds it to the project group) }
+  else if AId = 'file.new.package' then
+    Result := procedure
+      begin
+        var Parent := '';
+        if FFolder <> '' then
+          Parent := ExtractFileDir(FFolder)
+        else
+        begin
+          var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+          try
+            FolderDialog.Options := [fdoPickFolders];
+            if FolderDialog.Execute(Handle) then
+              Parent := FolderDialog.FileName;
+          finally
+            FolderDialog.Free;
+          end;
+        end;
+        if Parent = '' then
+          Exit;
+        var Folder := NewPackageIn(Parent);
+        if FFolder = '' then
+          OpenFolder(Folder)
+        else
+          AddProjectToGroup(Folder);
+        OpenFile(TPath.Combine(Folder, ExtractFileName(Folder) + '.dpk'));
+      end
+  else if AId = 'component.new' then
+    Result := procedure
+      begin
+        if FFolder = '' then
+          Exit;
+        var Classes_ := Palette.AllClasses;
+        var Names: TArray<string> := nil;
+        for var Each in Classes_ do
+          Names := Names + [Each.ClassName + '  (' + Each.UnitName + ')'];
+        var Chosen := ChooseFrom(SRes(@SPromptAncestor), Names);
+        if (Chosen < 0) or (Chosen > High(Classes_)) then
+          Exit;
+        var ClassName_ := 'TMy' + Copy(Classes_[Chosen].ClassName, 2, MaxInt);
+        var Page := 'Samples';
+        if not SCInputQuery(PlainCaption(SRes(@SCmdComponentNew)), SRes(@SPromptClassName), ClassName_) or not IsValidIdent(ClassName_) then
+          Exit;
+        if not SCInputQuery(PlainCaption(SRes(@SCmdComponentNew)), SRes(@SPromptPalettePage), Page) or (Trim(Page) = '') then
+          Exit;
+        var UnitFile := NewComponentUnit(Classes_[Chosen], ClassName_, Trim(Page), FFolder);
+        if ActivePackageFile <> '' then
+          AddUnitToPackage(ActivePackageFile, UnitFile);
+        FillProjectTree;
+        OpenFile(UnitFile);
+      end
+  { Component > Install Component: a unit into a package - the active one, else one of the group's }
+  else if AId = 'component.install' then
+    Result := procedure
+      begin
+        var Package := ActivePackageFile;
+        if Package = '' then
+        begin
+          var Packages: TArray<string> := nil;
+          for var Project in GroupProjects do
+            for var Found in TDirectory.GetFiles(Project, '*.dpk') do
+              Packages := Packages + [Found];
+          if Packages = nil then
+            Exit;
+          var Chosen := if Length(Packages) = 1 then 0 else ChooseFrom(PlainCaption(SRes(@SCmdComponentInstall)), Packages);
+          if (Chosen < 0) or (Chosen > High(Packages)) then
+            Exit;
+          Package := Packages[Chosen];
+        end;
+        var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+        try
+          FileDialog.Filter := 'Pascal (*.pas)|*.pas';
+          if FileDialog.Execute(Handle) and AddUnitToPackage(Package, FileDialog.FileName) then
+          begin
+            FillProjectTree;
+            OpenFile(Package);
+          end;
+        finally
+          FileDialog.Free;
+        end;
+      end
   { Delphi's Getting Started is its welcome page's }
   else if AId = 'help.gettingStarted' then Result := procedure begin ShowWelcome; end
   else if AId = 'help.whatsNew' then
@@ -12925,6 +13017,110 @@ begin
     end).Start;
 end;
 
+function TIdeShell.NewPackageIn(const AParent: string): string;
+begin
+  var Number := 1;
+  while DirectoryExists(TPath.Combine(AParent, 'Package' + IntToStr(Number))) do
+    Inc(Number);
+  var Name := 'Package' + IntToStr(Number);
+  Result := TPath.Combine(AParent, Name);
+  ForceDirectories(Result);
+  TFile.WriteAllText(TPath.Combine(Result, 'lumi.json'), '{ "main": "' + Name + '.dpk" }' + sLineBreak, TEncoding.UTF8);
+  TFile.WriteAllText(TPath.Combine(Result, Name + '.dpk'), 'package ' + Name + ';' + sLineBreak + sLineBreak + '{$I package.inc}' +
+    sLineBreak + sLineBreak + 'requires' + sLineBreak + '  rtl,' + sLineBreak + '  rtlwin,' + sLineBreak + '  ui;' + sLineBreak +
+    sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
+end;
+
+function TIdeShell.ActivePackageFile: string;
+begin
+  Result := ProjectMainFile;
+  if not SameText(ExtractFileExt(Result), '.dpk') then
+    Result := '';
+end;
+
+function TIdeShell.AddUnitToPackage(const APackageFile, AUnitFile: string): Boolean;
+begin
+  Result := False;
+  if not FileExists(APackageFile) then
+    Exit;
+  var Text := TFile.ReadAllText(APackageFile, TEncoding.UTF8);
+  var UnitName := ChangeFileExt(ExtractFileName(AUnitFile), '');
+  var Entry := UnitName;
+  var Lower := LowerCase(Text);
+  var Contains := Pos('contains', Lower);
+  if Contains > 0 then
+  begin
+    var Close := Pos(';', Text, Contains);
+    if Close = 0 then
+      Exit;
+    for var Part in Copy(Text, Contains + 8, Close - Contains - 8).Split([',']) do
+      if SameText(Trim(Part).Split([' '])[0], UnitName) then
+        Exit;
+    Insert(',' + sLineBreak + '  ' + Entry, Text, Close);
+  end
+  else
+  begin
+    { no contains yet: before the closing end. }
+    var Final := Lower.LastIndexOf('end.');
+    if Final < 0 then
+      Exit;
+    Insert('contains' + sLineBreak + '  ' + Entry + ';' + sLineBreak + sLineBreak, Text, Final + 1);
+  end;
+  var Open := EditorForFile(APackageFile);
+  if Assigned(Open) then
+    Open.Text := Text;
+  TFile.WriteAllText(APackageFile, Text, TEncoding.UTF8);
+  { a unit from another folder: that folder on the package project's unit path (lumi.json "paths" - a package's
+    contains takes names only) }
+  var PackageDir := ExtractFilePath(ExpandFileName(APackageFile));
+  var UnitDir := ExtractFilePath(ExpandFileName(AUnitFile));
+  var ProjectFile := PackageDir + 'lumi.json';
+  if not SameText(UnitDir, PackageDir) and FileExists(ProjectFile) then
+  begin
+    var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+    if Assigned(Doc) then
+    try
+      var Relative := ExcludeTrailingPathDelimiter(ExtractRelativePath(PackageDir, UnitDir));
+      var Paths := Doc.A['paths'];
+      var Listed := False;
+      for var Index := 0 to Paths.Count - 1 do
+        if SameText(ExcludeTrailingPathDelimiter(Paths.S[Index]), Relative) then
+          Listed := True;
+      if not Listed then
+      begin
+        Paths.Add(Relative);
+        TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
+      end;
+    finally
+      Doc.Free;
+    end;
+  end;
+  Result := True;
+end;
+
+function TIdeShell.NewComponentUnit(AAncestor: TClass; const AClassName, APage, AFolder: string): string;
+begin
+  var UnitName := Copy(AClassName, 2, MaxInt);
+  if UnitName = '' then
+    UnitName := AClassName;
+  Result := TPath.Combine(AFolder, UnitName + '.pas');
+  var Number := 1;
+  while FileExists(Result) do
+  begin
+    Inc(Number);
+    Result := TPath.Combine(AFolder, UnitName + IntToStr(Number) + '.pas');
+  end;
+  UnitName := ChangeFileExt(ExtractFileName(Result), '');
+  var AncestorUnit := AAncestor.UnitName;
+  var UsesList := if SameText(AncestorUnit, 'Classes') then 'Classes' else 'Classes, ' + AncestorUnit;
+  TFile.WriteAllText(Result, 'unit ' + UnitName + ';' + sLineBreak + sLineBreak + 'interface' + sLineBreak + sLineBreak + 'uses' + sLineBreak +
+    '  ' + UsesList + ';' + sLineBreak + sLineBreak + 'type' + sLineBreak + '  ' + AClassName + ' = class(' + AAncestor.ClassName + ')' +
+    sLineBreak + '  private' + sLineBreak + sLineBreak + '  protected' + sLineBreak + sLineBreak + '  public' + sLineBreak + sLineBreak +
+    '  published' + sLineBreak + sLineBreak + '  end;' + sLineBreak + sLineBreak + 'procedure Register;' + sLineBreak + sLineBreak +
+    'implementation' + sLineBreak + sLineBreak + 'procedure Register;' + sLineBreak + 'begin' + sLineBreak + '  RegisterComponents(''' +
+    APage + ''', [' + AClassName + ']);' + sLineBreak + 'end;' + sLineBreak + sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
+end;
+
 function TIdeShell.SaveProjectAs(const AFolder: string): string;
 begin
   Result := '';
@@ -15928,6 +16124,40 @@ begin
       Check('help: declaration comments', (BraceDoc = 'a box' + sLineBreak + 'of things') and
         (XmlDoc = 'The count.' + sLineBreak + 'A: the first') and (AfterDoc = 'its size') and (NoDoc = ''),
         Format('[%s] [%s] [%s] [%s]', [BraceDoc, XmlDoc, AfterDoc, NoDoc]).Replace(sLineBreak, '|'));
+      { File > New > Package, Component > New Component, Install Component: a package made, a component unit made
+        and put into it, a unit from elsewhere added (Name in 'path'), the package built by lumi into its .fpl }
+      try
+        var PackageRoot := TPath.Combine(TPath.GetTempPath, 'lumi-newpkg-' + IntToStr(GetCurrentProcessId));
+        ForceDirectories(PackageRoot);
+        var PackageFolder := Shell.NewPackageIn(PackageRoot);
+        var PackageFile := TPath.Combine(PackageFolder, ExtractFileName(PackageFolder) + '.dpk');
+        var ComponentFile := Shell.NewComponentUnit(UI.StdCtrls.TButton, 'TMyLamp', 'Samples', PackageFolder);
+        var ComponentAdded := Shell.AddUnitToPackage(PackageFile, ComponentFile);
+        var PackageAddedTwice := Shell.AddUnitToPackage(PackageFile, ComponentFile);
+        ForceDirectories(TPath.Combine(PackageRoot, 'shared'));
+        TFile.WriteAllText(TPath.Combine(PackageRoot, 'shared\Helpers.pas'), 'unit Helpers;' + sLineBreak + 'interface' + sLineBreak +
+          'implementation' + sLineBreak + 'end.', TEncoding.UTF8);
+        var OtherAdded := Shell.AddUnitToPackage(PackageFile, TPath.Combine(PackageRoot, 'shared\Helpers.pas'));
+        var PackageText := TFile.ReadAllText(PackageFile, TEncoding.UTF8);
+        var PackagePaths := TFile.ReadAllText(TPath.Combine(PackageFolder, 'lumi.json'), TEncoding.UTF8);
+        var BuildReport := '';
+        var PackageBuild := '';
+        var PackageExit := 0;
+        var PackageLumi := GetEnvironmentVariable('LUMI');
+        if PackageLumi = '' then
+          PackageLumi := 'E:\ide\platform\bin\lumi.exe';
+        RunCommandInDir(PackageFolder, PackageLumi, ['build'], PackageBuild, PackageExit, [poNoConsole, poStderrToOutPut]);
+        BuildReport := Copy(PackageBuild, Max(1, Length(PackageBuild) - 300), 300);
+        var PackageBuilt := FileExists(TPath.Combine(PackageFolder, 'out\' + ExtractFileName(PackageFolder) + '100.fpl'));
+        RunCommand('cmd', ['/c', 'rmdir', '/s', '/q', PackageRoot], PackageBuild, [poNoConsole]);
+        Check('new package, new component, install component', ComponentAdded and not PackageAddedTwice and OtherAdded and
+          PackageText.Contains('contains' + sLineBreak + '  MyLamp,' + sLineBreak + '  Helpers;') and
+          PackagePaths.Contains('shared') and PackageBuilt,
+          PackageText.Replace(sLineBreak, ' ') + ' | ' + BuildReport);
+      except
+        on E: Exception do
+          Check('new package, new component, install component', False, E.ClassName + ': ' + E.Message);
+      end;
       { Save Project As: not into the project's own folder (nor one inside it); the new commands there }
       var IntoItself := Shell.SaveProjectAs(Shell.FFolder + '\copy');
       Check('save project as, getting started, what''s new, trace to next line', (IntoItself <> '') and

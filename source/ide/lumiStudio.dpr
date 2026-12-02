@@ -2874,6 +2874,32 @@ begin
 end;
 
 { a release tag ("v0.2.0") newer than ACurrent ("0.1.0"): its numbers compared in turn }
+{ the release's file to install: a setup .exe, else another .exe, else a .zip (its name and its download address); none: '' }
+function PickUpdateAsset(ARelease: TJsonObject; out AName, AUrl: string): Boolean;
+begin
+  AName := '';
+  AUrl := '';
+  Result := False;
+  if (ARelease = nil) or not ARelease.Contains('assets') then
+    Exit;
+  var Assets := ARelease.A['assets'];
+  var Best := 0;
+  for var Index := 0 to Assets.Count - 1 do
+  begin
+    var Asset := Assets.O[Index];
+    var Name := LowerCase(Asset.S['name']);
+    var Rank := if Name.EndsWith('.exe') and Name.Contains('setup') then 3 else if Name.EndsWith('.exe') then 2
+      else if Name.EndsWith('.zip') then 1 else 0;
+    if Rank > Best then
+    begin
+      Best := Rank;
+      AName := Asset.S['name'];
+      AUrl := Asset.S['browser_download_url'];
+    end;
+  end;
+  Result := (Best > 0) and (AUrl <> '');
+end;
+
 function VersionNewer(const ATag, ACurrent: string): Boolean;
 begin
   Result := False;
@@ -3133,7 +3159,44 @@ begin
           end;
           try
             var Tag := Release.S['tag_name'];
-            if VersionNewer(Tag, IdeVersion) then
+            var AssetName, AssetUrl: string;
+            if VersionNewer(Tag, IdeVersion) and PickUpdateAsset(Release, AssetName, AssetUrl) then
+            begin
+              { asked first: then into %TEMP%\lumi-update; an installer runs (asked again, the IDE closes), a zip's folder opens }
+              if UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateDownload), [Tag, IdeVersion, AssetName]), mkConfirmation,
+                [mbnYes, mbnNo]) <> IDYES then
+                Exit;
+              var Folder := TPath.Combine(TPath.GetTempPath, 'lumi-update');
+              ForceDirectories(Folder);
+              var Target := TPath.Combine(Folder, ExtractFileName(AssetName));
+              var Stream := TFileStream.Create(Target, fmCreate);
+              var Status := 0;
+              try
+                Status := TSCHttpClient.New.GetTo(AssetUrl, Stream);
+              finally
+                Stream.Free;
+              end;
+              if (Status < 200) or (Status >= 300) then
+              begin
+                SysUtils.DeleteFile(Target);
+                UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['HTTP ' + IntToStr(Status)]));
+                Exit;
+              end;
+              if LowerCase(ExtractFileExt(Target)) = '.exe' then
+              begin
+                if UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateRunInstaller), [AssetName]), mkConfirmation, [mbnYes, mbnNo]) = IDYES then
+                begin
+                  ShellExecuteW(0, 'open', PWideChar(UnicodeString(Target)), nil, nil, SW_SHOWNORMAL);
+                  Close;
+                end;
+              end
+              else
+              begin
+                UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateDownloaded), [AssetName]));
+                ShellExecuteW(0, 'open', 'explorer.exe', PWideChar(UnicodeString('/select,"' + Target + '"')), nil, SW_SHOWNORMAL);
+              end;
+            end
+            else if VersionNewer(Tag, IdeVersion) then
               UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateAvailable), [Tag, IdeVersion]) + sLineBreak + Release.S['html_url'])
             else
               UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateLatest), [IdeVersion]));
@@ -21539,6 +21602,20 @@ begin
         System.SysUtils.DeleteFile(HierarchyFile);
         Check('type and call hierarchy', (TypeLines = 'TAnimal>TDog>TPuppy>') and (CallLines = 'Bark<Walk<Park<') and
           (CalleeLines = 'Park>Walk>Bark>') and Shell.HierarchyCallees, TypeLines + ' / ' + CallLines + ' / ' + CalleeLines);
+        { the update's file: a setup .exe before a zip and others; none fitting: no download }
+        var UpdateRelease := ParseJsonObject('{"tag_name":"v0.2.0","assets":[{"name":"notes.txt","browser_download_url":"u1"},' +
+          '{"name":"lumiStudio-0.2.0.zip","browser_download_url":"u2"},{"name":"lumiStudio-0.2.0-setup.exe","browser_download_url":"u3"}]}');
+        var NoAssets := ParseJsonObject('{"tag_name":"v0.2.0","assets":[{"name":"notes.txt","browser_download_url":"u1"}]}');
+        try
+          var PickedName, PickedUrl, NoneName, NoneUrl: string;
+          var Picked := PickUpdateAsset(UpdateRelease, PickedName, PickedUrl);
+          var NonePicked := PickUpdateAsset(NoAssets, NoneName, NoneUrl);
+          Check('update download: the asset', Picked and (PickedName = 'lumiStudio-0.2.0-setup.exe') and (PickedUrl = 'u3') and
+            not NonePicked, PickedName + ' ' + PickedUrl);
+        finally
+          UpdateRelease.Free;
+          NoAssets.Free;
+        end;
         { the debugger's visualizers: a date, a colour by its name, a system colour, another as $ }
         Check('debugger visualizers', VisualizedValue('TDateTime', '45351.5').Contains(DateToStr(45351.5)) and
           VisualizedValue('TDateTime', '45351.5').EndsWith('(45351.5)') and (VisualizedValue('TColor', '255') = 'clRed') and

@@ -149,6 +149,9 @@ resourcestring
   SUpdateLatest = '최신 버전입니다(%s).';
   SUpdateAvailable = '새 버전 %s 이 있습니다(지금 %s).';
   SUpdateFailed = '업데이트를 확인하지 못했습니다: %s';
+  SUpdateDownload = '새 버전 %s 이 있습니다(지금 %s). %s 을(를) 내려받을까요?';
+  SUpdateRunInstaller = '%s 을(를) 내려받았습니다. 설치 프로그램을 실행할까요? lumiStudio 가 닫힙니다.';
+  SUpdateDownloaded = '%s 을(를) 내려받았습니다.';
   SGitMessage = '커밋 메시지';
   SGitCommitted = '커밋함: %s';
   SOptionsShowNonVisual = '비시각 컴포넌트 표시(&N)';
@@ -411,7 +414,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..376] of TSCResStringItem = (
+  IdeStringItems: array[0..379] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -545,6 +548,9 @@ const
     (Res: @SUpdateLatest; Name: 'SUpdateLatest'),
     (Res: @SUpdateAvailable; Name: 'SUpdateAvailable'),
     (Res: @SUpdateFailed; Name: 'SUpdateFailed'),
+    (Res: @SUpdateDownload; Name: 'SUpdateDownload'),
+    (Res: @SUpdateRunInstaller; Name: 'SUpdateRunInstaller'),
+    (Res: @SUpdateDownloaded; Name: 'SUpdateDownloaded'),
     (Res: @SGitMessage; Name: 'SGitMessage'),
     (Res: @SGitCommitted; Name: 'SGitCommitted'),
     (Res: @SOptionsShowNonVisual; Name: 'SOptionsShowNonVisual'),

@@ -149,7 +149,7 @@ function ComponentsWithoutField(AForm: TComponent): TStringArray;
 implementation
 
 uses
-  UI.Graphics;
+  UI.Graphics, Win32.System.Memory;
 
 const
   { the form file format this parser reads (the file's first line: format 1) }
@@ -2582,10 +2582,37 @@ end;
 var
   I: Integer;
 
+{ a package going (UnloadPackage): its classes off the palette's list and its form definitions dropped - they
+  point into its image (an IDE's Install Packages removes one this way) }
+function InModule(APointer: Pointer; AModule: HMODULE): Boolean;
+var
+  Info: MEMORY_BASIC_INFORMATION;
+begin
+  if VirtualQuery(APointer, @Info, SizeOf(Info)) <> SizeOf(Info) then
+    Exit(True);
+  Result := (HMODULE(Info.AllocationBase) = AModule) or (Info.State <> MEM_COMMIT);
+end;
+
+procedure FormFileModuleUnload(AModule: HMODULE);
+begin
+  if Assigned(GFormClasses) then
+    for var Index := GFormClasses.Count - 1 downto 0 do
+      if InModule(GFormClasses[Index], AModule) then
+        GFormClasses.Delete(Index);
+  for var Index := GDefs.Count - 1 downto 0 do
+    if InModule(TFormDef(GDefs[Index]).FormClass, AModule) then
+    begin
+      TFormDef(GDefs[Index]).Free;
+      GDefs.Delete(Index);
+    end;
+end;
+
 initialization
   GDefs := TList.Create;
+  AddModuleUnloadProc(FormFileModuleUnload);
 
 finalization
+  RemoveModuleUnloadProc(FormFileModuleUnload);
   for I := 0 to GDefs.Count - 1 do
     TFormDef(GDefs[I]).Free;
   GDefs.Free;

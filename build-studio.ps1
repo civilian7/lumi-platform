@@ -114,7 +114,19 @@ if ($Studio) {
   if (Test-Path $dbg) { Copy-Item $dbg (Join-Path $Bin 'lumiStudio.dbg') -Force }
   # bin is the IDE's home: its own packages go there (the platform's and the native libraries the SC
   # packages load are put there by lumi lib)
-  if ($Packages) { Copy-Item (Join-Path $Out '*.fpl') $Bin -Force }
+  if ($Packages) {
+    Copy-Item (Join-Path $Out '*.fpl') $Bin -Force
+    # the self-test's package for Component > Install Packages (tests\designpkg): built into out\designpkg,
+    # never into bin (it is installed from there and removed again)
+    $testPkg = Join-Path $Root 'out\designpkg'
+    if (Test-Path $testPkg) { Remove-Item $testPkg -Recurse -Force }
+    New-Item -ItemType Directory -Force $testPkg | Out-Null
+    $pkgArgs = @('-n', "@$(Join-Path $lib 'base.cfg')", "@$(Join-Path $Root 'platform.cfg')", "@$(Join-Path $lib 'packages.cfg')",
+      "-Fu$(Join-Path $Root 'tests\designpkg')", "-Fu$lib", "-Fi$(Join-Path $Root 'source')", "-FU$testPkg", "-FE$testPkg", '-vq')
+    $pkgLog = @(& $Ppc @pkgArgs (Join-Path $Root 'tests\designpkg\CheckLamp.pas') 2>&1) +
+      @(& $Ppc @pkgArgs '-WB170000000' '-Xg' (Join-Path $Root 'tests\designpkg\checkpkg.dpk') 2>&1)
+    if ($pkgLog | Select-String -Pattern '(Error|Fatal):') { $pkgLog | Select-String -Pattern '(Error|Fatal):' | Select-Object -First 5 | ForEach-Object { "designpkg: $($_.Line)" } }
+  }
   Copy-Item (Join-Path $Root 'third_party\win64\*.dll') $Bin -Force
   Install-RuntimeData $Bin
   "built: $(Join-Path $Bin 'lumiStudio.exe')"

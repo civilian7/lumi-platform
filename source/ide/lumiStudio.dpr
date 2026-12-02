@@ -28,7 +28,7 @@ uses
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
+  Win32.System.Memory, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
@@ -65,6 +65,8 @@ type
     PaletteUsage, PaletteRecent, PaletteFavorites, PaletteHidden: string;
     { the keymap: '' Delphi's (the default), 'visualStudio' }
     Keymap: string;
+    { the installed design packages (Component > Install Packages): their files, ';' between }
+    Packages: string;
     { the tool bar's buttons left out: ids, "bar:<name>" for a whole bar (comma separated) }
     HiddenTools: string;
     class function Defaults: TIdeOptions; static;
@@ -171,6 +173,22 @@ const
   IdeReleasesUrl = 'https://api.github.com/repos/civilian7/lumi-platform/releases/latest';
 
 type
+  { a package's REGPROCS export: its units' Register procedures (Delphi's install step runs them) }
+  TRegProc = record
+    Proc: procedure;
+    UnitName: PShortString;
+  end;
+  PRegProcs = ^TRegProcs;
+  TRegProcs = record
+    Count: PtrUInt;
+    Procs: array[1..MaxInt div SizeOf(TRegProc)] of TRegProc;
+  end;
+  { an installed design package }
+  TInstalledPackage = record
+    FileName: string;
+    Handle: HMODULE;
+  end;
+
   { the self-test's frame and a form it is placed on: the frame's own file read where it is placed }
   TCheckFrame = class(UI.ExtCtrls.TFrame)
   published
@@ -883,6 +901,14 @@ type
     procedure PaletteTemplate(ASender: TObject; const AName: string);
     { the templates in TemplatesFolder onto the palette }
     procedure LoadComponentTemplates;
+    { Component > Install Packages (Delphi's): a package loaded - its units' initialization registers their
+      components, its Register procedures run - and the palette made again; '' or the error }
+    function InstallDesignPackage(const AFileName: string): string;
+    { a package taken out again: its components off the palette, the package unloaded; False while an open
+      form uses one of them (Delphi refuses then too) }
+    function UninstallDesignPackage(const AFileName: string): Boolean;
+    { the installed packages into the options (kept for the next start) }
+    procedure SaveInstalledPackages;
     { Project > Add to Repository (Delphi's Object Repository): a form's unit and .form file copied to
       RepositoryFolder\<title>; False when there is no such unit }
     function AddToRepository(const AFormFile, ATitle: string): Boolean;
@@ -969,6 +995,8 @@ type
     GroupProjects: TArray<string>;
     { where the component templates are kept (one <name>.form each): the IDE's settings folder }
     TemplatesFolder: string;
+    { the design packages installed now }
+    InstalledPackages: TArray<TInstalledPackage>;
     { the object repository's folder (an item: a folder with a unit and its .form): the IDE's settings folder }
     RepositoryFolder: string;
     { the panels' own menu items, by panel id }
@@ -2645,6 +2673,37 @@ begin
         if SCInputQuery(PlainCaption(SRes(@SCmdProjectAddToRepository)), SRes(@SPromptRepositoryTitle), Title) then
           AddToRepository(FormFile, Title);
       end
+  else if AId = 'component.installPackages' then
+    Result := procedure
+      begin
+        var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+        try
+          FileDialog.Filter := 'lumi packages (*.fpl)|*.fpl';
+          if FileDialog.Execute(Handle) then
+          begin
+            var Failure := InstallDesignPackage(FileDialog.FileName);
+            if Failure <> '' then
+              UI.Dialogs.ShowMessageBox(Failure)
+            else
+              SaveInstalledPackages;
+          end;
+        finally
+          FileDialog.Free;
+        end;
+      end
+  { the installed packages: the one chosen is removed }
+  else if AId = 'tools.packageManager' then
+    Result := procedure
+      begin
+        var Names: TArray<string> := nil;
+        for var Installed in InstalledPackages do
+          Names := Names + [Installed.FileName];
+        if Names = nil then
+          Exit;
+        var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdToolsPackageManager)), Names);
+        if (Chosen >= 0) and (Chosen <= High(Names)) and UninstallDesignPackage(Names[Chosen]) then
+          SaveInstalledPackages;
+      end
   else if AId = 'component.createTemplate' then
     Result := procedure
       begin
@@ -4266,7 +4325,7 @@ end;
 function TIdeOptions.ToJson: string;
 begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
-    'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap,
+    'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
     'hiddenTools', HiddenTools]);
   try
     Result := Doc.ToJSON(False);
@@ -4301,6 +4360,7 @@ begin
       Result.PaletteFavorites := Doc.S['paletteFavorites'];
       Result.PaletteHidden := Doc.S['paletteHidden'];
       Result.Keymap := Doc.S['keymap'];
+      Result.Packages := Doc.S['packages'];
     if Doc.Contains('hiddenTools') then
       Result.HiddenTools := Doc.S['hiddenTools'];
   finally
@@ -5449,6 +5509,10 @@ begin
   Palette.HiddenText := Options.PaletteHidden;
   if Options.Keymap <> '' then
     ApplyKeymap(Options.Keymap);
+  { the packages installed before (a test run has no options: none) }
+  for var PackageFile in Options.Packages.Split([';']) do
+    if (PackageFile <> '') and FileExists(PackageFile) then
+      InstallDesignPackage(PackageFile);
   Palette.Sort := TIdePaletteSort(Options.PaletteSort);
 end;
 
@@ -7366,6 +7430,88 @@ begin
   finally
     Renamer.Free;
   end;
+end;
+
+{ a Register procedure's RegisterComponents: onto the palette's list, on that page }
+procedure IdeRegisterComponents(const APage: string; AComponentClasses: array of TComponentClass);
+begin
+  for var ComponentClass in AComponentClasses do
+    { the page's text may live in the package: copied }
+    RegisterFormClasses([TPersistentClass(ComponentClass)], Copy(APage, 1, MaxInt));
+end;
+
+function TIdeShell.InstallDesignPackage(const AFileName: string): string;
+begin
+  Result := '';
+  for var Installed in InstalledPackages do
+    if SameText(Installed.FileName, AFileName) then
+      Exit;
+  var Package := Default(TInstalledPackage);
+  Package.FileName := AFileName;
+  try
+    Package.Handle := LoadPackage(AFileName);
+  except
+    on E: Exception do
+      Exit(E.Message);
+  end;
+  var Table := PRegProcs(GetProcAddress(Package.Handle, 'REGPROCS'));
+  if Assigned(Table) then
+  begin
+    var Before := Classes.RegisterComponentsProc;
+    Classes.RegisterComponentsProc := IdeRegisterComponents;
+    try
+      for var Index := 1 to Table^.Count do
+        if Assigned(Table^.Procs[Index].Proc) then
+          Table^.Procs[Index].Proc();
+    finally
+      Classes.RegisterComponentsProc := Before;
+    end;
+  end;
+  InstalledPackages := InstalledPackages + [Package];
+  FillPalette;
+end;
+
+{ the module a class's code is in }
+function ModuleOfClass(AClass: TClass): HMODULE;
+var
+  Info: Win32.System.Memory.MEMORY_BASIC_INFORMATION;
+begin
+  Result := 0;
+  if Win32.System.Memory.VirtualQuery(Pointer(AClass), @Info, SizeOf(Info)) = SizeOf(Info) then
+    Result := HMODULE(Info.AllocationBase);
+end;
+
+function TIdeShell.UninstallDesignPackage(const AFileName: string): Boolean;
+begin
+  Result := False;
+  var At := -1;
+  for var Index := 0 to High(InstalledPackages) do
+    if SameText(InstalledPackages[Index].FileName, AFileName) then
+      At := Index;
+  if At < 0 then
+    Exit;
+  var Handle := InstalledPackages[At].Handle;
+  { not while a form being designed has one of its components }
+  for var Open in Designs do
+    for var Index := 0 to Open.Surface.ComponentCount - 1 do
+      if ModuleOfClass(Open.Surface.Components[Index].ClassType) = Handle then
+        Exit;
+  Palette.SetClasses(nil, nil, nil);
+  if Inspector.Component <> nil then
+    Inspector.Component := nil;
+  UnloadPackage(Handle);
+  Delete(InstalledPackages, At, 1);
+  FillPalette;
+  Result := True;
+end;
+
+procedure TIdeShell.SaveInstalledPackages;
+begin
+  var Files: TArray<string> := nil;
+  for var Installed in InstalledPackages do
+    Files := Files + [Installed.FileName];
+  Options.Packages := string.Join(';', Files);
+  SaveOptions;
 end;
 
 procedure TIdeShell.LoadComponentTemplates;
@@ -14897,6 +15043,34 @@ begin
         ExecuteCommand('file.close');
       end;
       TDirectory.Delete(Shell.RepositoryFolder, True);
+      { Component > Install Packages: tests\designpkg's package (built beside by build-studio) - its component on
+        the palette's Samples page, its Register run; removed again: off the palette }
+      { the platform's out\designpkg, found up from the program's folder (bin, or a pilot's run folder) }
+      var CheckPackage := '';
+      var SearchFolder := ExcludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0)));
+      while (CheckPackage = '') and (SearchFolder <> '') do
+      begin
+        if FileExists(SearchFolder + '\out\designpkg\checkpkg100.fpl') then
+          CheckPackage := SearchFolder + '\out\designpkg\checkpkg100.fpl';
+        var Parent := ExcludeTrailingPathDelimiter(ExtractFilePath(SearchFolder));
+        if Parent = SearchFolder then
+          Break;
+        SearchFolder := Parent;
+      end;
+      if FileExists(CheckPackage) then
+      begin
+        var InstallFailure := Shell.InstallDesignPackage(CheckPackage);
+        var LampOnPalette := string.Join(',', Shell.Palette.VisibleNames).Contains('TCheckLamp');
+        var LampClass := GetClass('TCheckLamp');
+        var Installed := Length(Shell.InstalledPackages);
+        var Removed := Shell.UninstallDesignPackage(CheckPackage);
+        Check('install packages', (InstallFailure = '') and LampOnPalette and Assigned(LampClass) and (Installed = 1) and Removed and
+          (Length(Shell.InstalledPackages) = 0) and not string.Join(',', Shell.Palette.VisibleNames).Contains('TCheckLamp') and
+          (GetClass('TCheckLamp') = nil), InstallFailure + Format(' palette %s removed %s', [BoolToStr(LampOnPalette, True),
+          BoolToStr(Removed, True)]));
+      end
+      else
+        Check('install packages', False, 'no out\designpkg\checkpkg100.fpl above ' + ParamStr(0));
       { closed again: the form's steps below count the open designs }
       if Assigned(FrameDesign) then
       begin

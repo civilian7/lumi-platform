@@ -1,0 +1,15 @@
+package checkpkg;
+
+{ The IDE's self-test of Component > Install Packages: a run-time and design-time package with one
+  component (TCheckLamp on the Samples page), installed and then removed again. }
+{$I package.inc}
+
+requires
+  rtl,
+  rtlwin,
+  ui;
+
+contains
+  CheckLamp;
+
+end.

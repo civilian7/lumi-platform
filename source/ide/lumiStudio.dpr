@@ -100,6 +100,10 @@ type
     { the IDE's own font (its panels, menus' owner): empty and 0 for the default }
     UIFont: string;
     UIFontSize: Integer;
+    { the dock: the bottom group under the side ones too (Delphi's Dock Bottom (Full Width)); the tabs' side of the left,
+      right and bottom groups ('top', 'bottom', 'left', 'right'; empty for the top) }
+    BottomFullWidth: Boolean;
+    LeftTabs, RightTabs, BottomTabs: string;
     AutoCompletion: Boolean;
     { what nothing uses (the compiler's hints: local variables, private members, local routines, units of uses) drawn
       faded, not underlined }
@@ -321,6 +325,10 @@ type
     function NewPanel(const AId: string; AContent: TControl; AHost: TDockHost): TDockPanel;
     { the panel with the keyboard focus: its caption in the accent colour (Delphi's active window title); the others plain }
     procedure HighlightFocusedPanel;
+    { Options' dock settings: the bottom group's width, each group's tab side }
+    procedure ApplyDockOptions;
+    { the tab side menu item's action (made here: a loop's closures would share its variable) }
+    function TabSideHandler(AHost: TDockHost; const ASide: string): TMenuClickEvent;
     { the dock a panel is in (left, right, bottom), or nil }
     function HostOfPanel(const AId: string): TDockHost;
     { a panel moved to another dock, beside what is there (tabbed) or alone }
@@ -5483,6 +5491,10 @@ begin
   Result.EditorFontSize := 9;
   Result.UIFont := '';
   Result.UIFontSize := 0;
+  Result.BottomFullWidth := False;
+  Result.LeftTabs := '';
+  Result.RightTabs := '';
+  Result.BottomTabs := '';
   Result.TabWidth := 2;
   Result.AutoCompletion := True;
   Result.FadeUnused := True;
@@ -5501,7 +5513,7 @@ function TIdeOptions.ToJson: string;
 begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
     'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
-    'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'tabWidth', TabWidth,
+    'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'bottomFullWidth', BottomFullWidth, 'leftTabs', LeftTabs, 'rightTabs', RightTabs, 'bottomTabs', BottomTabs, 'tabWidth', TabWidth,
     'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'theme', Theme, 'windowPlace', WindowPlace]);
   try
     Result := Doc.ToJSON(False);
@@ -5547,6 +5559,14 @@ begin
       Result.UIFont := Doc.S['uiFont'];
     if Doc.Contains('uiFontSize') then
       Result.UIFontSize := EnsureRange(Doc.I['uiFontSize'], 0, 24);
+    if Doc.Contains('bottomFullWidth') then
+      Result.BottomFullWidth := Doc.B['bottomFullWidth'];
+    if Doc.Contains('leftTabs') then
+      Result.LeftTabs := Doc.S['leftTabs'];
+    if Doc.Contains('rightTabs') then
+      Result.RightTabs := Doc.S['rightTabs'];
+    if Doc.Contains('bottomTabs') then
+      Result.BottomTabs := Doc.S['bottomTabs'];
     if Doc.Contains('tabWidth') then
       Result.TabWidth := EnsureRange(Doc.I['tabWidth'], 1, 16);
     if Doc.Contains('autoCompletion') then
@@ -7201,8 +7221,59 @@ begin
   AEditor.CompletionProposal.Trigger.Active := Options.AutoCompletion;
 end;
 
+function TabSideOf(const AName: string): TTabPosition;
+begin
+  Result := if AName = 'bottom' then tpBottom else if AName = 'left' then tpLeft else if AName = 'right' then tpRight else tpTop;
+end;
+
+procedure TIdeShell.ApplyDockOptions;
+begin
+  { full width: in the window, under the side groups, over the status bar - the children align in their order, so it
+    goes before the side groups, right after the status bar }
+  var WantedParent: TWinControl := if Options.BottomFullWidth then TWinControl(Self) else TWinControl(EditorArea);
+  if BottomDock.Parent <> WantedParent then
+  begin
+    BottomDock.Parent := WantedParent;
+    if Options.BottomFullWidth then
+    begin
+      BottomDock.SendToBack;
+      StatusBar.SendToBack;
+    end
+    else
+    begin
+      { the editor area's first and lowest: at its bottom, the editor bar over it }
+      BottomDock.SendToBack;
+      BottomDock.Top := EditorArea.ClientHeight;
+      EditorBar.Top := BottomDock.Top - 1;
+    end;
+  end;
+  if LeftDock.Docking.TabPosition <> TabSideOf(Options.LeftTabs) then
+    LeftDock.Docking.TabPosition := TabSideOf(Options.LeftTabs);
+  if RightDock.Docking.TabPosition <> TabSideOf(Options.RightTabs) then
+    RightDock.Docking.TabPosition := TabSideOf(Options.RightTabs);
+  if BottomDock.Docking.TabPosition <> TabSideOf(Options.BottomTabs) then
+    BottomDock.Docking.TabPosition := TabSideOf(Options.BottomTabs);
+end;
+
+function TIdeShell.TabSideHandler(AHost: TDockHost; const ASide: string): TMenuClickEvent;
+begin
+  Result := procedure(ASender: TObject)
+    begin
+      var Side := if ASide = 'top' then '' else ASide;
+      if AHost = LeftDock then
+        Options.LeftTabs := Side
+      else if AHost = RightDock then
+        Options.RightTabs := Side
+      else
+        Options.BottomTabs := Side;
+      ApplyDockOptions;
+      SaveOptions;
+    end;
+end;
+
 procedure TIdeShell.ApplyOptions;
 begin
+  ApplyDockOptions;
   { the IDE's font: the panels' (the file tree's as it started) }
   if DefaultUIFont = '' then
   begin
@@ -8736,6 +8807,29 @@ begin
     Holder.At := AScreenPos;
     if Index <= 3 then
       Docking.AddItem(Titles[Index], Holder.Click)
+    else if Index = 4 then
+    begin
+      { Delphi's Dock Bottom (Full Width), and the tabs' side, before Auto Hide }
+      var FullWidth := Docking.AddItem(SRes(@SDockBottomFullWidth), procedure(ASender: TObject)
+        begin
+          Options.BottomFullWidth := not Options.BottomFullWidth;
+          if Options.BottomFullWidth and (HostOfPanel(PanelPopupFor) <> BottomDock) then
+            MoveDockPanel(PanelPopupFor, BottomDock);
+          ApplyDockOptions;
+          SaveOptions;
+        end);
+      FullWidth.Checked := Options.BottomFullWidth and (Host = BottomDock);
+      var TabsMenu := Popup.AddSubmenu(SRes(@SDockTabs));
+      var Current := if Host = LeftDock then Options.LeftTabs else if Host = RightDock then Options.RightTabs else Options.BottomTabs;
+      for var Side in ['top', 'bottom', 'left', 'right'] do
+      begin
+        var Item := TabsMenu.AddItem(SRes(if Side = 'top' then @SDockTabsTop else if Side = 'bottom' then @SDockTabsBottom
+          else if Side = 'left' then @SDockTabsLeft else @SDockTabsRight), TabSideHandler(Host, Side));
+        Item.RadioItem := True;
+        Item.Checked := (Current = Side) or ((Current = '') and (Side = 'top'));
+      end;
+      Popup.AddItem(Titles[Index], Holder.Click);
+    end
     else
       Popup.AddItem(Titles[Index], Holder.Click);
   end;
@@ -18958,6 +19052,27 @@ begin
       Shell.RestoreWindowPlace(PlaceBefore);
       Check('window place kept', (PlaceBefore <> '') and (Shell.WindowPlaceText = PlaceBefore) and
         (TIdeOptions.FromJson('{"windowPlace":"1,2,3,4,0"}').WindowPlace = '1,2,3,4,0'), PlaceBefore + ' / ' + Shell.WindowPlaceText);
+      { the dock's options: the bottom group full width (under the side groups), the bottom tabs at the bottom; back again }
+      var EditorWidth := Shell.BottomDock.Width;
+      Shell.Options.BottomFullWidth := True;
+      Shell.Options.BottomTabs := 'bottom';
+      Shell.ApplyDockOptions;
+      Pump;
+      var FullWidthNow := (Shell.BottomDock.Parent = Shell) and (Shell.BottomDock.Width > EditorWidth) and
+        (Shell.LeftDock.BoundsRect.Bottom <= Shell.BottomDock.Top + 1);
+      var TabsBottom := Shell.BottomDock.Docking.TabPosition = tpBottom;
+      var FullWidthInfo := Format('parent %s bounds %d,%d,%d,%d left %d,%d', [BoolToStr(Shell.BottomDock.Parent = Shell, True),
+        Shell.BottomDock.Left, Shell.BottomDock.Top, Shell.BottomDock.Width, Shell.BottomDock.Height, Shell.LeftDock.Top,
+        Shell.LeftDock.Height]);
+      Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'fullwidth.bmp');
+      Shell.Options.BottomFullWidth := False;
+      Shell.Options.BottomTabs := '';
+      Shell.ApplyDockOptions;
+      Pump;
+      Check('dock: full width and tab side', FullWidthNow and TabsBottom and (Shell.BottomDock.Parent = Shell.EditorArea) and
+        (Shell.BottomDock.Width = EditorWidth) and (Shell.BottomDock.Docking.TabPosition = tpTop) and
+        (Shell.EditorBar.Top < Shell.BottomDock.Top), Format('%s %s %d %d', [BoolToStr(FullWidthNow, True),
+        BoolToStr(TabsBottom, True), EditorWidth, Shell.BottomDock.Width]) + ' ' + FullWidthInfo + Format(' after: in area %s tabs %d bar %d dock %d', [BoolToStr(Shell.BottomDock.Parent = Shell.EditorArea, True), Ord(Shell.BottomDock.Docking.TabPosition), Shell.EditorBar.Top, Shell.BottomDock.Top]));
       { the focused panel's caption in the accent colour: the file tree focused, then the error list }
       Shell.ShowDockPanel('files');
       Pump;

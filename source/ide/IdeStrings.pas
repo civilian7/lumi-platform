@@ -77,6 +77,12 @@ resourcestring
   SMetricsRoutine = '%s — 복잡도 %d, 중첩 %d, %d줄(코드 %d, 주석 %d), 매개변수 %d, 볼륨 %d, 난이도 %.1f, 유지보수성 %d';
   SMetricsOutsideOnly = '한도를 넘는 것만(&O)';
   SMetricsExport = 'CSV로 내보내기(&E)...';
+  SDockBottomFullWidth = '아래에 도킹(전체 폭)(&W)';
+  SDockTabs = '탭(&T)';
+  SDockTabsTop = '위(&T)';
+  SDockTabsBottom = '아래(&B)';
+  SDockTabsLeft = '왼쪽(&L)';
+  SDockTabsRight = '오른쪽(&R)';
   SPromptFileName = '이름';
   SDeclarationNotFound = '선언을 찾지 못했습니다';
   SParameterHint = '매개변수 힌트';
@@ -391,7 +397,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..356] of TSCResStringItem = (
+  IdeStringItems: array[0..362] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -453,6 +459,12 @@ const
     (Res: @SMetricsRoutine; Name: 'SMetricsRoutine'),
     (Res: @SMetricsOutsideOnly; Name: 'SMetricsOutsideOnly'),
     (Res: @SMetricsExport; Name: 'SMetricsExport'),
+    (Res: @SDockBottomFullWidth; Name: 'SDockBottomFullWidth'),
+    (Res: @SDockTabs; Name: 'SDockTabs'),
+    (Res: @SDockTabsTop; Name: 'SDockTabsTop'),
+    (Res: @SDockTabsBottom; Name: 'SDockTabsBottom'),
+    (Res: @SDockTabsLeft; Name: 'SDockTabsLeft'),
+    (Res: @SDockTabsRight; Name: 'SDockTabsRight'),
     (Res: @SPromptFileName; Name: 'SPromptFileName'),
     (Res: @SDeclarationNotFound; Name: 'SDeclarationNotFound'),
     (Res: @SParameterHint; Name: 'SParameterHint'),

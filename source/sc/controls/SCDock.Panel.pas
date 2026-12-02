@@ -83,6 +83,7 @@ type
     FPanelId: string;
     FPinned: Boolean;
     FPressed: TDockPanelHit;
+    FActiveCaption: Boolean;
     FShowCaption: Boolean;
     FShowCloseButton: Boolean;
     FShowDockButton: Boolean;
@@ -130,6 +131,7 @@ type
     procedure SetMovable(AValue: Boolean);
     procedure SetPinned(AValue: Boolean);
     procedure SetShowCaption(AValue: Boolean);
+    procedure SetActiveCaption(AValue: Boolean);
     procedure SetTitle(const AValue: string);
     /// <summary>호버 중인 캡션 단추에 맞춰 툴팁을 건다(단추 밖이면 지운다).</summary>
     procedure UpdateButtonHint;
@@ -214,6 +216,11 @@ type
     property Pinned: Boolean read FPinned write SetPinned default True;
     /// <summary>캡션바 표시 여부. 탭 존에 들어가면 사이트가 이를 끈다(탭이 제목을 대신).</summary>
     property ShowCaption: Boolean read FShowCaption write SetShowCaption default True;
+    /// <summary>
+    ///   포커스를 가진 패널의 캡션 — 강조색 바탕에 흰 글자(델파이의 활성 창 제목). 앱이 포커스를 보고 켠다.
+    ///   캐스케이드나 CaptionColor 가 바탕을 정했으면 그것이 이긴다.
+    /// </summary>
+    property ActiveCaption: Boolean read FActiveCaption write SetActiveCaption default False;
     /// <summary>
     ///   캡션의 <b>닫기 버튼</b> 표시 여부(기본 True).
     /// </summary>
@@ -632,6 +639,15 @@ begin
 
   FPinned := AValue;
   Invalidate;
+end;
+
+procedure TDockPanel.SetActiveCaption(AValue: Boolean);
+begin
+  if FActiveCaption <> AValue then
+  begin
+    FActiveCaption := AValue;
+    Invalidate;
+  end;
 end;
 
 procedure TDockPanel.SetShowCaption(AValue: Boolean);
@@ -1165,6 +1181,11 @@ procedure TDockPanel.DoPaintD2D(ACanvas: TD2DCanvas);
     begin
       LColorDefault := Theme('text');
     end;
+    { the active caption's accent: white glyphs }
+    if FActiveCaption and (FCaptionColor = clNone) then
+    begin
+      LColorDefault := TColor($FFFFFF);
+    end;
 
     var LColor: TColor;
     SCResolveColor(LBtnStyle.Fg, LColorDefault, LColor);
@@ -1203,7 +1224,7 @@ begin
   begin
     { 주의: 캡션 기본색은 dock.caption.bg 다 — tab.active(라이트에서 흰색)는 콘텐츠(흰 바탕)와
       같은 색이라 제목 띠가 사라져 패널 경계가 읽히지 않는다. }
-    LCapBg := Theme('dock.caption.bg');
+    LCapBg := if FActiveCaption then Theme('accent') else Theme('dock.caption.bg');
   end;
 
   D2D.FillRect(LCap, LCapBg, LCapBgAlpha);
@@ -1223,7 +1244,7 @@ begin
   var LCapFg := SCPickColor(LHeaderStyle.Fg, FCaptionFontColor);
   if LCapFg = clNone then
   begin
-    LCapFg := Theme('text');
+    LCapFg := if FActiveCaption and (LCapBg = Theme('accent')) then TColor($FFFFFF) else Theme('text');
   end;
 
   var LTitleLeft := LCap.Left + Scaled(8);

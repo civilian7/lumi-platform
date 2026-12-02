@@ -319,6 +319,8 @@ type
     procedure ErrorDblClick(ASender: TObject; AIndex: Integer);
     procedure ShellKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     function NewPanel(const AId: string; AContent: TControl; AHost: TDockHost): TDockPanel;
+    { the panel with the keyboard focus: its caption in the accent colour (Delphi's active window title); the others plain }
+    procedure HighlightFocusedPanel;
     { the dock a panel is in (left, right, bottom), or nil }
     function HostOfPanel(const AId: string): TDockHost;
     { a panel moved to another dock, beside what is there (tabbed) or alone }
@@ -2545,6 +2547,7 @@ begin
   WatchProgram;
   { the dock makes tab groups as panels move: they get the IDE's look too }
   ApplyTabLook(Self);
+  HighlightFocusedPanel;
   PlaceDesigns;
   { a unit in front: its structure (read again when it changed) }
   if (ActiveDesign = nil) and Assigned(ActiveEditor) then
@@ -8040,6 +8043,33 @@ begin
   finally
     Dialog.Free;
   end;
+end;
+
+{ a control (or one inside it) with this window; the controls', not the windows' tree - a panel's content need not be
+  its window's child }
+function HoldsWindow(AControl: TControl; AWindow: HWND): Boolean;
+begin
+  Result := False;
+  if not (AControl is TWinControl) then
+    Exit;
+  var Holder := TWinControl(AControl);
+  if Holder.HandleAllocated and (Holder.Handle = AWindow) then
+    Exit(True);
+  for var Index := 0 to Holder.ControlCount - 1 do
+    if HoldsWindow(Holder.Controls[Index], AWindow) then
+      Exit(True);
+end;
+
+procedure TIdeShell.HighlightFocusedPanel;
+begin
+  var Focused := Winapi.Windows.GetFocus;
+  for var Host in [LeftDock, RightDock, BottomDock] do
+    for var Index := 0 to Host.Docking.PanelCount - 1 do
+    begin
+      var Panel := Host.Docking.Panels[Index];
+      var Has := (Focused <> 0) and Panel.Visible and HoldsWindow(Panel, Focused);
+      Panel.ActiveCaption := Has;
+    end;
 end;
 
 function TIdeShell.HostOfPanel(const AId: string): TDockHost;
@@ -18832,6 +18862,23 @@ begin
       Shell.RestoreWindowPlace(PlaceBefore);
       Check('window place kept', (PlaceBefore <> '') and (Shell.WindowPlaceText = PlaceBefore) and
         (TIdeOptions.FromJson('{"windowPlace":"1,2,3,4,0"}').WindowPlace = '1,2,3,4,0'), PlaceBefore + ' / ' + Shell.WindowPlaceText);
+      { the focused panel's caption in the accent colour: the file tree focused, then the error list }
+      Shell.ShowDockPanel('files');
+      Pump;
+      Shell.FileTree.SetFocus;
+      if Winapi.Windows.GetFocus <> Shell.FileTree.Handle then
+        Winapi.Windows.SetFocus(Shell.FileTree.Handle);
+      Shell.HighlightFocusedPanel;
+      var FilesPanel := Shell.FileTree.Parent;
+      while Assigned(FilesPanel) and not (FilesPanel is TDockPanel) do
+        FilesPanel := FilesPanel.Parent;
+      var FilesActive := Assigned(FilesPanel) and TDockPanel(FilesPanel).ActiveCaption;
+      var OthersPlain := True;
+      for var Host in [Shell.LeftDock, Shell.RightDock, Shell.BottomDock] do
+        for var Index := 0 to Host.Docking.PanelCount - 1 do
+          if (Host.Docking.Panels[Index] <> FilesPanel) and Host.Docking.Panels[Index].ActiveCaption then
+            OthersPlain := False;
+      Check('active panel caption', FilesActive and OthersPlain, BoolToStr(Assigned(FilesPanel), True));
       { Tools > Options > Theme > the IDE's font: the panels take it, its picture (out: uifont.bmp), then the default again }
       var FontBefore := Shell.FileTree.Font.Name;
       { the designed form's own controls keep theirs }

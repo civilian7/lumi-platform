@@ -28,7 +28,7 @@ uses
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
+  Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
@@ -617,6 +617,9 @@ type
     { the data windows declared in the project's forms (Name: TDataWindow with its Url and Columns) }
     function ProjectDataSources: TArray<TDataSource>;
     procedure RefreshDataExplorer;
+    { Project > Deployment: what a built program needs beside it - its folder's files (not the compiler's
+      units), the packages it imports (and theirs) and the native libraries they load, from the IDE's bin }
+    function DeploymentFiles(const AProgram: string): TArray<string>;
     { a resource's rows: GET on a worker thread, the JSON shown below the tree }
     procedure ShowDataRows(const AUrl: string);
     procedure DebugStop;
@@ -2746,6 +2749,38 @@ begin
           end;
         finally
           FolderDialog.Free;
+        end;
+      end
+  { Project > Deployment: built, then what it needs copied into a folder chosen (Delphi's Deployment Manager
+    deploys the same: the program, its run-time packages, its files) }
+  else if AId = 'project.deployment' then
+    Result := procedure
+      begin
+        SaveAll;
+        BuildProject;
+        if not LastBuildOk or (LastOutput = '') then
+          Exit;
+        var Needed := DeploymentFiles(LastOutput);
+        var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+        var Target := '';
+        try
+          FolderDialog.Options := [fdoPickFolders];
+          if FolderDialog.Execute(Handle) then
+            Target := IncludeTrailingPathDelimiter(FolderDialog.FileName);
+        finally
+          FolderDialog.Free;
+        end;
+        if Target = '' then
+          Exit;
+        var OwnFolder := ExtractFilePath(ExpandFileName(LastOutput));
+        for var FileName in Needed do
+        begin
+          { the program's folder keeps its layout; the IDE's modules go beside the program }
+          var Relative := if SameText(Copy(FileName, 1, Length(OwnFolder)), OwnFolder) then Copy(FileName, Length(OwnFolder) + 1, MaxInt)
+            else ExtractFileName(FileName);
+          ForceDirectories(ExtractFilePath(Target + Relative));
+          TFile.Copy(FileName, Target + Relative, True);
+          Log(Target + Relative);
         end;
       end
   else if AId = 'view.dataExplorer' then Result := procedure begin RefreshDataExplorer; ShowDockPanel('dataExplorer'); end
@@ -13223,6 +13258,57 @@ begin
   end;
 end;
 
+function TIdeShell.DeploymentFiles(const AProgram: string): TArray<string>;
+begin
+  Result := nil;
+  if not FileExists(AProgram) then
+    Exit;
+  { the platform's bin (lumi's: the packages and native libraries programs run on) }
+  var Lumi := GetEnvironmentVariable('LUMI');
+  if Lumi = '' then
+    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  var Bin := ExtractFilePath(Lumi);
+  var Seen := TStringList.Create;
+  try
+    Seen.CaseSensitive := False;
+    { the program's own folder: itself, its forms and data (out\dcu is the compiler's) }
+    var OwnFolder := ExtractFilePath(ExpandFileName(AProgram));
+    for var FileName in TDirectory.GetFiles(OwnFolder, '*', TSearchOption.soAllDirectories) do
+      if not Copy(FileName, Length(OwnFolder) + 1, MaxInt).StartsWith('dcu\', True) and
+        not SameText(ExtractFileExt(FileName), '.dbg') then
+      begin
+        Seen.Add(ExtractFileName(FileName));
+        Result := Result + [FileName];
+      end;
+    { the modules it imports from bin, theirs after them; a native library a module names in its code
+      (loaded when needed, sc_http.dll) }
+    var Natives := TDirectory.GetFiles(Bin, '*.dll');
+    var Queue: TArray<string> := [AProgram];
+    while Length(Queue) > 0 do
+    begin
+      var Module := Queue[0];
+      Delete(Queue, 0, 1);
+      var Wanted: TArray<string> := nil;
+      for var Import in ReadImports(Module) do
+        Wanted := Wanted + [Import.Module];
+      var Bytes := TFile.ReadAllBytes(Module);
+      var Content := LowerCase(TEncoding.ANSI.GetString(Bytes)) + LowerCase(TEncoding.Unicode.GetString(Bytes));
+      for var Native in Natives do
+        if Pos(LowerCase(ExtractFileName(Native)), Content) > 0 then
+          Wanted := Wanted + [ExtractFileName(Native)];
+      for var Name in Wanted do
+        if (Seen.IndexOf(Name) < 0) and FileExists(Bin + Name) then
+        begin
+          Seen.Add(Name);
+          Result := Result + [Bin + Name];
+          Queue := Queue + [Bin + Name];
+        end;
+    end;
+  finally
+    Seen.Free;
+  end;
+end;
+
 procedure TIdeShell.RefreshDataExplorer;
 begin
   DataTree.RootNodes.Clear;
@@ -16295,6 +16381,18 @@ begin
       Check('save project as, getting started, what''s new, trace to next line', (IntoItself <> '') and
         FindCommand('file.saveProjectAs').IsEnabled and FindCommand('help.gettingStarted').IsEnabled and
         FindCommand('help.whatsNew').IsEnabled and FindCommand('run.traceToNextLine').IsEnabled, IntoItself);
+      { Project > Deployment: what the IDE itself needs (it is a program on packages too) - its packages and
+        theirs, the native library its HTTP client loads }
+      var IdeNeeds := '';
+      try
+        for var Needed in Shell.DeploymentFiles(ParamStr(0)) do
+          IdeNeeds := IdeNeeds + ExtractFileName(Needed) + ' ';
+      except
+        on E: Exception do
+          IdeNeeds := E.ClassName + ': ' + E.Message;
+      end;
+      Check('deployment', IdeNeeds.Contains('rtl100.fpl') and IdeNeeds.Contains('ui100.fpl') and IdeNeeds.Contains('sceditor100.fpl') and
+        IdeNeeds.Contains('sc_http.dll') and not IdeNeeds.Contains('kernel32'), IdeNeeds);
       { View > Data Explorer: a data window put into a form file of the project - its resource and columns in the tree }
       var DataForm := TPath.Combine(Shell.FFolder, 'DataCheck.form');
       TFile.WriteAllText(DataForm, 'format 1' + sLineBreak + sLineBreak + 'form DataCheck: TForm {' + sLineBreak +

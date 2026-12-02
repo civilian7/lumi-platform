@@ -21,6 +21,8 @@ if (-not $Out) { $Out = if ($Studio) { Join-Path $Root 'lib\win64\studio' } else
 
 $roots = @('vclcompat', 'net', 'ui', 'data', 'rtl', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
 $roots += Get-ChildItem (Join-Path $Root 'source\sc') -Directory | Where-Object { $_.Name -notin 'lang' } | ForEach-Object FullName
+# the tools' shared units the IDE uses too (LumiPe: a program's imports, for Project > Deployment)
+$roots += Join-Path $Root 'tools\common'
 $dirs = foreach ($r in $roots) {
   $r
   # source\rtl\fpc and source\rtl\win32: the FPC units and the Windows API bindings are built by lumi lib
@@ -39,6 +41,7 @@ if ($Packages) {
   $Ppc = Join-Path $Toolchain 'bin\x86_64-win64\ppcx64.exe'
   $pkgRoots = @('vclcompat', 'rtl\winapi', 'ToolsAPI', 'design', 'idectrls', 'insight', 'ide') | ForEach-Object { Join-Path $Root "source\$_" }
   $pkgRoots += Get-ChildItem (Join-Path $Root 'source\sc') -Directory | Where-Object { $_.Name -notin 'lang' } | ForEach-Object FullName
+  $pkgRoots += Join-Path $Root 'tools\common'
   $pkgPaths = foreach ($r in $pkgRoots) {
     $r
     Get-ChildItem $r -Recurse -Directory | Where-Object { $_.FullName -notmatch '\\(Highlighters|res|lang|data|tools)(\\|$)' } | ForEach-Object FullName

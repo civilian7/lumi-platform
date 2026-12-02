@@ -35,6 +35,11 @@ uses
   SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector;
 
 type
+  { a data window of the project's forms (View > Data Explorer): its form file, name, resource and columns }
+  TDataSource = record
+    FileName, Name, Url, Columns: string;
+  end;
+
   { a running program (Run > Attach to Process) }
   TRunningProgram = record
     Id: Cardinal;
@@ -444,6 +449,10 @@ type
     DiagramImage: TSCImage;
     DiagramUnits: Boolean;
     DiagramSource: string;
+    { View > Data Explorer: the project's data windows (their REST resources); a resource's rows below }
+    DataPanel: TSCPanel;
+    DataTree: TTreeView;
+    DataRows: TMemo;
     HelpView: TMarkdownViewer;
     GitList: TListBox;
     GitPaths: TArray<string>;
@@ -605,6 +614,11 @@ type
     function ModelSource(AUnits: Boolean): string;
     { it drawn (on a worker thread) into the model view; the engine missing: its words in the messages }
     procedure RefreshModelView;
+    { the data windows declared in the project's forms (Name: TDataWindow with its Url and Columns) }
+    function ProjectDataSources: TArray<TDataSource>;
+    procedure RefreshDataExplorer;
+    { a resource's rows: GET on a worker thread, the JSON shown below the tree }
+    procedure ShowDataRows(const AUrl: string);
     procedure DebugStop;
     procedure ToggleBreakpoint;
     function HasBreakpoint(const AFile: string; ALine: Integer): Boolean;
@@ -1435,6 +1449,17 @@ begin
   DiagramImage.Parent := DiagramPanel;
   DiagramImage.Align := alClient;
   NewPanel('modelView', DiagramPanel, BottomDock);
+  DataPanel := TSCPanel.Create(Self);
+  DataRows := TMemo.Create(DataPanel);
+  DataRows.Parent := DataPanel;
+  DataRows.Align := alBottom;
+  DataRows.Height := 220;
+  DataRows.ReadOnly := True;
+  DataTree := TTreeView.Create(DataPanel);
+  DataTree.Parent := DataPanel;
+  DataTree.Align := alClient;
+  DataTree.OnNodeDblClick := procedure(ANode: TTreeNode) begin if Assigned(ANode) then ShowDataRows(ANode.Hint); end;
+  NewPanel('dataExplorer', DataPanel, RightDock);
   SetPanelMenu('assistant', procedure(APopup: TSCPopupMenu)
     begin
       APopup.AddItem(SRes(@SAssistantNew), procedure(ASender: TObject)
@@ -1525,6 +1550,7 @@ begin
   { the file explorer: a tab beside the project manager (Delphi keeps such views together) }
   RightDock.Docking.DockPanel('project', daCenter, 'files');
   RightDock.Docking.DockPanel('project', daCenter, 'dependencies');
+  RightDock.Docking.DockPanel('project', daCenter, 'dataExplorer');
   RightDock.Docking.DockPanel('palette', daCenter, 'positioner');
   { the palette stays in front (the positioner is a tab behind it) }
   RightDock.Docking.ShowPanel('palette');
@@ -2172,6 +2198,7 @@ begin
     else if Panel.PanelId = 'assistant' then Panel.Title := PlainCaption(SRes(@SCmdViewAssistant))
     else if Panel.PanelId = 'help' then Panel.Title := PlainCaption(SRes(@SCmdHelpContents))
     else if Panel.PanelId = 'modelView' then Panel.Title := PlainCaption(SRes(@SCmdViewModelView))
+    else if Panel.PanelId = 'dataExplorer' then Panel.Title := PlainCaption(SRes(@SCmdViewDataExplorer))
     else if Panel.PanelId = 'todo' then Panel.Title := PlainCaption(SRes(@SCmdViewToDoList))
     else if Panel.PanelId = 'events' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugEventLog))
     else if Panel.PanelId = 'threads' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugThreads))
@@ -2721,6 +2748,7 @@ begin
           FolderDialog.Free;
         end;
       end
+  else if AId = 'view.dataExplorer' then Result := procedure begin RefreshDataExplorer; ShowDockPanel('dataExplorer'); end
   else if AId = 'view.modelView' then Result := procedure begin ShowBottomPanel('modelView'); RefreshModelView; end
   else if AId = 'file.openFromVersionControl' then
     Result := procedure
@@ -13147,6 +13175,110 @@ begin
   OpenFolder(ExcludeTrailingPathDelimiter(Target));
 end;
 
+{ a form file's value text: Url = "http://..." -> http://... }
+function FormValueText(const ALine: string): string;
+begin
+  Result := Trim(Copy(ALine, Pos('=', ALine) + 1, MaxInt));
+  if (Length(Result) >= 2) and (Result[1] = '"') and (Result[Length(Result)] = '"') then
+    Result := Copy(Result, 2, Length(Result) - 2).Replace('\"', '"');
+end;
+
+function TIdeShell.ProjectDataSources: TArray<TDataSource>;
+begin
+  Result := nil;
+  if FFolder = '' then
+    Exit;
+  for var FileName in SearchFiles('*.form', FFolder) do
+  begin
+    var Lines: TArray<string>;
+    try
+      Lines := TFile.ReadAllLines(FileName, TEncoding.UTF8);
+    except
+      Continue;
+    end;
+    var Index := 0;
+    while Index <= High(Lines) do
+    begin
+      var Text := Trim(Lines[Index]);
+      { Customers: TDataWindow {  - its values to the closing brace }
+      if Text.EndsWith('{') and Text.Contains(': TDataWindow') then
+      begin
+        var Source := Default(TDataSource);
+        Source.FileName := FileName;
+        Source.Name := Trim(Copy(Text, 1, Pos(':', Text) - 1));
+        Inc(Index);
+        while (Index <= High(Lines)) and (Trim(Lines[Index]) <> '}') do
+        begin
+          var Value := Trim(Lines[Index]);
+          if Value.StartsWith('Url ') or Value.StartsWith('Url=') then
+            Source.Url := FormValueText(Value)
+          else if Value.StartsWith('Columns ') or Value.StartsWith('Columns=') then
+            Source.Columns := FormValueText(Value);
+          Inc(Index);
+        end;
+        Result := Result + [Source];
+      end;
+      Inc(Index);
+    end;
+  end;
+end;
+
+procedure TIdeShell.RefreshDataExplorer;
+begin
+  DataTree.RootNodes.Clear;
+  for var Source in ProjectDataSources do
+  begin
+    var Node := TTreeNode(DataTree.RootNodes.Add);
+    Node.Text := ChangeFileExt(ExtractFileName(Source.FileName), '') + '.' + Source.Name;
+    Node.Hint := Source.Url;
+    var UrlNode := Node.AddChild(Source.Url);
+    UrlNode.Hint := Source.Url;
+    { field:title:width[:ro] }
+    for var Column in Source.Columns.Split([';'], TStringSplitOptions.ExcludeEmpty) do
+    begin
+      var Parts := Trim(Column).Split([':']);
+      if Length(Parts) = 0 then
+        Continue;
+      var ColumnNode := Node.AddChild(Parts[0] + (if Length(Parts) > 1 then '  ' + Parts[1] else ''));
+      ColumnNode.Hint := Source.Url;
+    end;
+  end;
+end;
+
+procedure TIdeShell.ShowDataRows(const AUrl: string);
+begin
+  if AUrl = '' then
+    Exit;
+  DataRows.Text := 'GET ' + AUrl;
+  var Shell := Self;
+  TThread.CreateAnonymousThread(procedure
+    begin
+      var Shown := '';
+      try
+        var Client := TSCHttpClient.New;
+        Client.SetTimeouts(5000, 10000, 30000);
+        var Response := Client.NewRequest.Method(hmGet).Url(AUrl).Send;
+        Shown := Format('HTTP %d', [Response.StatusCode]) + sLineBreak;
+        var Parsed := TJsonBaseObject.Parse(Response.Body);
+        if Assigned(Parsed) then
+        try
+          Shown := Shown + Parsed.ToJSON(False);
+        finally
+          Parsed.Free;
+        end
+        else
+          Shown := Shown + Response.Body;
+      except
+        on E: Exception do
+          Shown := E.Message;
+      end;
+      UI.Forms.Queue(procedure
+        begin
+          Shell.DataRows.Text := Shown;
+        end);
+    end).Start;
+end;
+
 function TIdeShell.ShowHelp: Boolean;
 begin
   Result := False;
@@ -16111,9 +16243,9 @@ begin
       MenuEditor.Lines.Encoding := EncodingBefore;
       MenuEditor.Modified := False;
       Check('editor: encoding', (EncodedAs = 'UTF-16 LE') and EncodingTitle.StartsWith(#$2713), EncodedAs + ' / ' + EncodingTitle);
-      { the main menu greys a command the IDE does not do yet (CPU window: done; Data Explorer: not yet) }
-      Check('menus: not yet done is grey', FindCommand('view.debug.cpu').IsEnabled and not FindCommand('view.dataExplorer').IsEnabled,
-        BoolToStr(FindCommand('view.dataExplorer').IsEnabled, True));
+      { the main menu greys a command the IDE does not do yet (CPU window: done; New Edit Window: not yet) }
+      Check('menus: not yet done is grey', FindCommand('view.debug.cpu').IsEnabled and not FindCommand('view.newEditWindow').IsEnabled,
+        BoolToStr(FindCommand('view.newEditWindow').IsEnabled, True));
       { Help (F1): a declaration's comment - over it (braces, //, ///  with XML tags), after it on its line, none }
       var DocLines: TArray<string> := ['type', '  { a box', '    of things }', '  [Weak]', '  TBox = class', '  /// <summary>The count.</summary>',
         '  /// <param name="A">the first</param>', '  function Count(A: Integer): Integer;', '  Size: Integer; // its size', '  Plain: Integer;'];
@@ -16163,6 +16295,24 @@ begin
       Check('save project as, getting started, what''s new, trace to next line', (IntoItself <> '') and
         FindCommand('file.saveProjectAs').IsEnabled and FindCommand('help.gettingStarted').IsEnabled and
         FindCommand('help.whatsNew').IsEnabled and FindCommand('run.traceToNextLine').IsEnabled, IntoItself);
+      { View > Data Explorer: a data window put into a form file of the project - its resource and columns in the tree }
+      var DataForm := TPath.Combine(Shell.FFolder, 'DataCheck.form');
+      TFile.WriteAllText(DataForm, 'format 1' + sLineBreak + sLineBreak + 'form DataCheck: TForm {' + sLineBreak +
+        '  Customers: TDataWindow {' + sLineBreak + '    Url = "http://127.0.0.1:1/customers"' + sLineBreak +
+        '    Columns = "id:번호:60:ro; name:이름:150"' + sLineBreak + '  }' + sLineBreak + '}' + sLineBreak, TEncoding.UTF8);
+      ExecuteCommand('view.dataExplorer');
+      var DataNodes := '';
+      for var Index := 0 to Shell.DataTree.RootNodes.Count - 1 do
+      begin
+        var DataRoot := TTreeNode(Shell.DataTree.RootNodes.Items[Index]);
+        DataNodes := DataNodes + DataRoot.Text + '[' + DataRoot.Hint + ']';
+        for var Child := 0 to DataRoot.Children.Count - 1 do
+          DataNodes := DataNodes + ' ' + TTreeNode(DataRoot.Children.Items[Child]).Text;
+      end;
+      SysUtils.DeleteFile(DataForm);
+      Shell.ShowDockPanel('project');
+      Check('data explorer', DataNodes.Contains('DataCheck.Customers[http://127.0.0.1:1/customers]') and DataNodes.Contains('id  번호') and
+        DataNodes.Contains('name  이름'), DataNodes);
       { View > Model View: the project's classes (Shapes' TShape and its heirs) and units in Mermaid's words,
         drawn by the engine when it is there (third_party\win64\sc_mermaid.dll) }
       var ClassText := Shell.ModelSource(False);

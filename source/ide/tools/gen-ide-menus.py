@@ -5,7 +5,7 @@ table, command registration) and the English lines of data\lang\en\ide.lang.
   python -I gen-ide-menus.py
 
 Table lines: indent (2 spaces a level) + id | Korean | English | shortcut.
-A line '-' is a separator. A line with children is a (sub)menu: its id
+A line '-' is a separator (in TOOLBARS, a '-' button). A line with children is a (sub)menu: its id
 names the menu, not a command. Captions mark their access key with & -
 Korean ones as (&F) after the word, as Windows' Korean menus do.
 '''
@@ -13,7 +13,7 @@ Korean ones as (&F) after the word, as Windows' Korean menus do.
 import re
 from pathlib import Path
 
-MENU = r'''
+MENU = r"""
 file|파일(&F)|&File|
   file.new|새로 만들기(&N)|&New|
     file.new.vclApp|VCL 폼 애플리케이션 - Delphi|Windows VCL Application - Delphi|
@@ -34,10 +34,12 @@ file|파일(&F)|&File|
   file.saveAs|다른 이름으로 저장(&A)...|Save &As...|
   file.saveProjectAs|프로젝트를 다른 이름으로 저장(&E)...|Sav&e Project As...|
   file.saveAll|모두 저장(&L)|Save A&ll|Shift+Ctrl+S
+  -
   file.close|닫기(&C)|&Close|
   file.closeAll|모두 닫기(&E)|Close All|
   -
   file.useUnit|유닛 사용(&U)...|&Use Unit...|Alt+F11
+  -
   file.print|인쇄(&P)...|&Print...|
   -
   file.exit|끝내기(&X)|E&xit|
@@ -51,53 +53,69 @@ edit|편집(&E)|&Edit|
   edit.delete|삭제(&D)|&Delete|Del
   edit.selectAll|모두 선택(&L)|Se&lect All|Ctrl+A
   -
+  edit.formatSource|소스 서식 정리(&M)|For&mat Source|Ctrl+D
+  -
   edit.alignToGrid|격자에 맞추기(&G)|Align to &Grid|
-  edit.bringToFront|맨 앞으로(&F)|Bring to &Front|
-  edit.sendToBack|맨 뒤로(&B)|Send to &Back|
   edit.align|정렬(&I)...|Al&ign...|
   edit.size|크기(&S)...|&Size...|
   edit.scale|배율(&E)...|Scal&e...|
-  edit.tabOrder|탭 순서(&O)...|Tab &Order...|
-  edit.creationOrder|생성 순서(&N)...|Creatio&n Order...|
+  -
+  edit.bringToFront|맨 앞으로(&F)|Bring to &Front|
+  edit.sendToBack|맨 뒤로(&B)|Send to &Back|
   edit.flipChildren|자식 뒤집기(&H)|Flip C&hildren|
     edit.flipChildren.all|모두(&A)|&All|
     edit.flipChildren.selected|선택한 것(&S)|&Selected|
-  edit.lockControls|컨트롤 잠그기(&K)|Loc&k Controls|
   -
-  edit.formatSource|소스 서식 정리(&M)|For&mat Source|Ctrl+D
+  edit.tabOrder|탭 순서(&O)...|Tab &Order...|
+  edit.creationOrder|생성 순서(&N)...|Creatio&n Order...|
+  -
+  edit.lockControls|컨트롤 잠그기(&K)|Loc&k Controls|
 search|검색(&S)|&Search|
   search.find|찾기(&F)...|&Find...|Ctrl+F
-  search.findInFiles|파일에서 찾기(&I)...|Find &in Files...|Shift+Ctrl+F
-  search.replace|바꾸기(&R)...|&Replace...|Ctrl+R
   search.again|다음 찾기(&S)|&Search Again|F3
   search.incremental|증분 검색(&N)|I&ncremental Search|Ctrl+E
+  search.replace|바꾸기(&R)...|&Replace...|Ctrl+R
+  -
+  search.findInFiles|파일에서 찾기(&I)...|Find &in Files...|Shift+Ctrl+F
   -
   search.goToLine|줄 번호로 이동(&G)...|&Go to Line Number...|Alt+G
+  -
   search.findClass|클래스 찾기(&C)...|Find &Class...|Ctrl+Alt+A
+  search.findSymbol|기호 찾기(&Y)...|Find S&ymbol...|
+  search.browseSymbol|기호 탐색(&B)...|&Browse Symbol...|
+  -
   search.findOriginalSymbol|원래 기호 찾기(&O)|Find &Original Symbol|
   search.findReferences|참조 찾기(&E)|Find R&eferences|Shift+Ctrl+Enter
   search.findLocalReferences|지역 참조 찾기(&L)|Find &Local References|Shift+Ctrl+Alt+Enter
-  search.findSymbol|기호 찾기(&Y)...|Find S&ymbol...|
-  search.browseSymbol|기호 탐색(&B)...|&Browse Symbol...|
+  -
+  search.callHierarchy|호출 계층(&H)|Call &Hierarchy|Shift+Ctrl+Alt+H
+  search.typeHierarchy|형 계층(&Y)|T&ype Hierarchy|
 view|보기(&V)|&View|
   view.projects|프로젝트(&P)|&Projects|Ctrl+Alt+F11
   view.objectInspector|객체 인스펙터(&O)|&Object Inspector|F11
   view.structure|구조(&S)|&Structure|Shift+Alt+F11
   view.toolPalette|도구 팔레트(&T)|&Tool Palette|Ctrl+Alt+P
   view.messages|메시지(&M)|&Messages|
-  view.toDoList|할 일 목록(&D)|To-&Do List|
-  view.classExplorer|클래스 탐색기(&C)|&Class Explorer|
-  view.dataExplorer|데이터 탐색기(&A)|D&ata Explorer|
-  view.testExplorer|테스트 탐색기(&X)|Test E&xplorer|
-  view.findResults|찾기 결과(&R)|Find &Results|
-  view.bookmarks|책갈피(&K)|Boo&kmarks|
-  view.welcomePage|시작 페이지(&W)|&Welcome Page|
-  view.terminal|터미널(&L)|Termina&l|
   -
-  view.toggleFormUnit|폼/유닛 전환(&G)|Toggle Form/&Unit|F12
-  view.units|유닛(&U)...|&Units...|Ctrl+F12
-  view.forms|폼(&F)...|&Forms...|Shift+F12
-  -
+  view.codeWindows|코드 창(&C)|&Code Windows|
+    view.classExplorer|클래스 탐색기(&C)|&Class Explorer|
+    view.fileExplorer|파일 탐색기(&I)|F&ile Explorer|
+    view.modelView|모델 뷰|Model View|
+    -
+    view.unitDependencies|유닛 의존(&U)|&Unit Dependencies|
+    view.codeMetrics|코드 지표(&M)|Code &Metrics|
+  view.lists|목록(&L)|&Lists|
+    view.toDoList|할 일 목록(&D)|To-&Do List|
+    view.bookmarks|책갈피(&K)|Boo&kmarks|
+    view.findResults|찾기 결과(&R)|Find &Results|
+  view.toolWindows|도구 창(&D)|Tool Win&dows|
+    view.dataExplorer|데이터 탐색기(&A)|D&ata Explorer|
+    view.testExplorer|테스트 탐색기(&X)|Test E&xplorer|
+    -
+    view.gitHistory|Git 기록(&G)|&Git History|
+    view.terminal|터미널(&L)|Termina&l|
+    -
+    view.assistant|AI 도우미(&I)|AI &Assistant|
   view.debugWindows|디버그 창(&B)|De&bug Windows|
     view.debug.breakpoints|중단점(&B)|&Breakpoints|Ctrl+Alt+B
     view.debug.callStack|호출 스택(&C)|&Call Stack|Ctrl+Alt+S
@@ -108,7 +126,23 @@ view|보기(&V)|&View|
     view.debug.eventLog|이벤트 로그(&E)|&Event Log|Ctrl+Alt+V
     view.debug.memoryLeaks|메모리 누수(&K)|Memory Lea&ks|
     view.debug.cpu|CPU 창(&P)|CPU Windows|Ctrl+Alt+C
-  view.toolbars|도구 막대(&B)|Tool&bars|
+  -
+  view.toggleFormUnit|폼/유닛 전환(&G)|To&ggle Form/Unit|F12
+  view.units|유닛(&U)...|&Units...|Ctrl+F12
+  view.forms|폼(&F)...|&Forms...|Shift+F12
+  -
+  view.editor|편집기(&E)|&Editor|
+    view.zoomIn|확대(&I)|Zoom &In|
+    view.zoomOut|축소(&O)|Zoom &Out|
+    view.zoomReset|원래 크기(&Z)|Reset &Zoom|
+    -
+    view.wordWrap|자동 줄 바꿈(&W)|&Word Wrap|
+    view.minimap|미니맵(&M)|&Minimap|
+    view.stickyScroll|고정 스크롤(&S)|&Sticky Scroll|
+    -
+    view.codeLens|코드 렌즈(&L)|Code &Lens|
+    view.parameterNames|매개변수 이름 힌트(&P)|&Parameter Name Hints|
+  view.toolbars|도구 막대(&R)|Toolba&rs|
     view.toolbars.standard|표준(&S)|&Standard|
     view.toolbars.debug|디버그(&D)|&Debug|
     view.toolbars.view|보기(&V)|&View|
@@ -120,53 +154,84 @@ view|보기(&V)|&View|
     view.desktops.save|데스크톱 저장(&S)...|&Save Desktop...|
     view.desktops.delete|데스크톱 삭제(&L)...|De&lete Desktop...|
   -
-  view.windowList|창 목록(&I)...|W&indow List...|Alt+0
-  view.newEditWindow|새 편집 창(&N)|&New Edit Window|
+  view.welcomePage|시작 페이지(&W)|&Welcome Page|
 refactor|리팩터링(&R)|&Refactor|
   refactor.rename|이름 바꾸기(&R)...|&Rename...|Shift+Ctrl+E
-  refactor.declareVariable|변수 선언(&V)...|Declare &Variable...|Shift+Ctrl+V
-  refactor.declareField|필드 선언(&F)...|Declare &Field...|Shift+Ctrl+D
-  refactor.extractMethod|메서드 추출(&M)...|Extract &Method...|Shift+Ctrl+M
-  refactor.extractResourceString|리소스 문자열 추출(&S)...|Extract Resource &String...|Shift+Ctrl+L
-  refactor.changeParams|매개변수 변경(&P)...|Change &Params...|
-  refactor.safeDelete|안전 삭제(&D)...|Safe &Delete...|
-  refactor.inlineVariable|변수 인라인(&I)...|&Inline Variable...|
-  refactor.introduceVariable|변수 도입(&T)...|Introduce Varia&ble...|
-  refactor.introduceField|필드 도입(&L)...|Introduce Fie&ld...|
-  -
-  refactor.pullMembersUp|멤버를 위로 올리기(&U)...|Pull Members &Up...|
-  refactor.pushMembersDown|멤버를 아래로 내리기(&N)...|Push Members Dow&n...|
-  refactor.extractSuperclass|상위 클래스 추출(&E)...|&Extract Superclass...|
-  refactor.extractInterface|인터페이스 추출(&X)...|E&xtract Interface...|
+  refactor.renameUnit|유닛 이름 바꾸기(&T)...|Rename Uni&t...|
   refactor.move|옮기기(&O)...|M&ove...|
   -
+  refactor.declare|선언(&D)|&Declare|
+    refactor.declareVariable|변수 선언(&V)...|Declare &Variable...|Shift+Ctrl+V
+    refactor.declareField|필드 선언(&F)...|Declare &Field...|Shift+Ctrl+D
+    -
+    refactor.introduceVariable|변수 도입(&T)...|Introduce Varia&ble...|
+    refactor.introduceField|필드 도입(&L)...|Introduce Fie&ld...|
+    -
+    refactor.inlineVariable|변수 인라인(&I)...|&Inline Variable...|
+  refactor.extract|추출(&X)|E&xtract|
+    refactor.extractMethod|메서드 추출(&M)...|Extract &Method...|Shift+Ctrl+M
+    refactor.extractConstant|상수 추출(&O)...|Extract C&onstant...|
+    refactor.extractResourceString|리소스 문자열 추출(&S)...|Extract Resource &String...|Shift+Ctrl+L
+  refactor.signature|시그니처(&G)|Si&gnature|
+    refactor.changeParams|매개변수 변경(&P)...|Change &Params...|
+    refactor.constParameters|const 매개변수(&A)|Const Par&ameters|
+    -
+    refactor.encapsulateField|필드 캡슐화(&E)|Encapsulate Fi&eld|
+    -
+    refactor.safeDelete|안전 삭제(&D)...|Safe &Delete...|
+  refactor.convert|코드 변환(&C)|&Convert Code|
+    refactor.convertToFormat|Format 으로 바꾸기(&M)|Convert to For&mat|
+    refactor.completeCase|Case 완성(&C)|Complete &Case|
+    refactor.removeWith|With 제거(&W)|Remove &With|
+    -
+    refactor.syncEdit|동기 편집(&Y)|S&ync Edit|Shift+Ctrl+J
+  refactor.hierarchy|클래스 계층(&H)|Class &Hierarchy|
+    refactor.pullMembersUp|멤버를 위로 올리기(&U)...|Pull Members &Up...|
+    refactor.pushMembersDown|멤버를 아래로 내리기(&N)...|Push Members Dow&n...|
+    -
+    refactor.extractSuperclass|상위 클래스 추출(&E)...|&Extract Superclass...|
+    refactor.extractInterface|인터페이스 추출(&X)...|E&xtract Interface...|
+  -
+  refactor.cleanUses|uses 정리(&U)...|Clean &Uses...|
   refactor.findUnit|유닛 찾기(&A)...|Find Unit...|Shift+Ctrl+A
 project|프로젝트(&P)|&Project|
   project.add|프로젝트에 추가(&A)...|&Add to Project...|Shift+F11
   project.remove|프로젝트에서 제거(&R)...|&Remove from Project...|
-  project.addToRepository|저장소에 추가(&E)...|Add to R&epository...|
   project.viewSource|소스 보기(&V)|&View Source|
-  project.languages|언어(&L)|&Languages|
-    project.languages.add|추가(&A)...|&Add...|
-    project.languages.remove|제거(&R)...|&Remove...|
-    project.languages.update|언어 파일 갱신(&U)|&Update Language Files|
+  -
+  project.group.add|기존 프로젝트 추가(&X)...|Add E&xisting Project...|
+  project.group.open|프로젝트 그룹 열기(&G)...|Open Project &Group...|
+  project.group.activate|활성화(&T)|Ac&tivate|
   -
   project.compile|컴파일(&C)|&Compile|Ctrl+F9
   project.build|빌드(&B)|&Build|Shift+F9
   project.syntaxCheck|구문 검사(&S)|&Syntax Check|
-  project.information|정보(&I)|&Information|
+  -
   project.compileAll|모든 프로젝트 컴파일(&M)|Co&mpile All Projects|
   project.buildAll|모든 프로젝트 빌드(&U)|B&uild All Projects|
   -
-  project.deployment|배포(&D)|&Deployment|
+  project.information|정보(&I)|&Information|
+  -
   project.resources|리소스와 이미지(&G)...|Resources and Ima&ges...|
+  project.languages|언어(&L)|&Languages|
+    project.languages.add|추가(&A)...|&Add...|
+    project.languages.remove|제거(&R)...|&Remove...|
+    project.languages.update|언어 파일 갱신(&U)|&Update Language Files|
+  project.deployment|배포(&D)|&Deployment|
+  project.addToRepository|저장소에 추가(&E)...|Add to R&epository...|
+  -
   project.options|옵션(&O)...|&Options...|Shift+Ctrl+F11
 run|실행(&R)|&Run|
   run.run|실행(&R)|&Run|F9
   run.withoutDebugging|디버깅 없이 실행(&W)|Run &Without Debugging|Shift+Ctrl+F9
+  -
   run.runTests|테스트 실행(&E)|Run T&ests|Ctrl+Alt+F9
+  run.profile|프로파일러로 실행(&F)|Run with Pro&filer|
+  -
   run.parameters|매개변수(&P)...|&Parameters...|
+  -
   run.attach|프로세스에 연결(&A)...|&Attach to Process...|
+  run.detach|프로그램에서 분리(&H)|Detac&h From Program|
   -
   run.stepOver|한 줄씩 실행(&S)|&Step Over|F8
   run.traceInto|안으로 들어가기(&T)|&Trace Into|F7
@@ -174,12 +239,14 @@ run|실행(&R)|&Run|
   run.toCursor|커서까지 실행(&C)|Run to &Cursor|F4
   run.untilReturn|반환할 때까지 실행(&U)|Run &Until Return|Shift+F8
   run.showExecutionPoint|실행 지점 보기(&X)|Show E&xecution Point|
+  -
   run.pause|일시 정지(&U)|Program Pa&use|
   run.reset|프로그램 재설정(&E)|Program R&eset|Ctrl+F2
   -
   run.inspect|검사(&I)...|&Inspect...|
   run.evaluate|평가/수정(&V)...|E&valuate/Modify...|Ctrl+F7
   run.addWatch|조사식 추가(&W)...|Add &Watch...|Ctrl+F5
+  -
   run.addBreakpoint|중단점 추가(&B)|Add &Breakpoint|
     run.addBreakpoint.source|소스 중단점(&S)...|&Source Breakpoint...|
     run.addBreakpoint.address|주소 중단점(&A)...|&Address Breakpoint...|
@@ -197,31 +264,231 @@ tools|도구(&T)|&Tools|
   tools.language|언어(&L)|&Language|
     tools.language.korean|한국어(&K)|&Korean|
     tools.language.english|English(&E)|&English|
+  tools.keymap|키맵(&K)|&Keymap|
+    tools.keymap.default|기본(델파이)(&D)|&Default (Delphi)|
+    tools.keymap.visualStudio|Visual Studio(&V)|&Visual Studio|
   -
   tools.packageManager|패키지 관리자(&G)...|Packa&ge Manager...|
   tools.templateLibraries|템플릿 라이브러리(&L)...|Template &Libraries...|
-  tools.historyManager|이력 관리자(&H)|&History Manager|
   -
   tools.configureTools|도구 구성(&C)...|&Configure Tools...|
 window|창(&W)|&Window|
+  view.newEditWindow|새 편집 창(&E)|New &Edit Window|
+  -
   window.next|다음 창(&N)|&Next Window|Alt+End
   window.list|창 목록(&L)...|Window &List...|Alt+0
 help|도움말(&H)|&Help|
   help.contents|도움말(&H)|RAD Studio &Help|F1
+  -
   help.gettingStarted|시작하기(&G)|&Getting Started|
   help.whatsNew|새 기능(&W)|&What's New|
   -
   help.checkUpdates|업데이트 확인(&U)...|Check for &Updates...|
   help.about|정보(&A)...|&About...|
-'''
+"""
 
-TOOLBARS = r'''
-standard|file.new.other:file-new|file.open:file-open|file.save:file-save|file.saveAll:save-all|file.openProject:folder-open|project.add:add|project.remove:trash
-view|view.units:code|view.forms:layout|view.toggleFormUnit:tab-next|file.new.form:file-template
-debug|run.run:play|run.withoutDebugging:play-all|run.pause:pause|run.reset:stop|run.traceInto:arrow-down|run.stepOver:next|view.terminal:terminal
+TOOLBARS = r"""
+standard|file.new.other:file-new|file.open:file-open|file.openProject:folder-open|-|file.save:file-save|file.saveAll:save-all|-|project.add:add|project.remove:trash
+view|view.units:code|view.forms:layout|view.toggleFormUnit:tab-next|-|file.new.form:file-template
+debug|run.run:play|run.withoutDebugging:play-all|-|run.pause:pause|run.reset:stop|-|run.traceInto:arrow-down|run.stepOver:next|-|view.terminal:terminal
 desktop|view.desktops.default:layout|view.desktops.debug:bug|view.desktops.save:file-saveas
-align|designer.align.lefts:align-left|designer.align.centers:align-center-h|designer.align.centerAcross:center-horizontal|designer.align.spaceAcross:align-distribute|designer.align.rights:align-right|designer.align.tops:align-top|designer.align.middles:align-center-v|designer.align.centerDown:center-vertical|designer.align.spaceDown:align-distribute|designer.align.bottoms:align-bottom
-'''
+align|designer.align.lefts:align-left|designer.align.centers:align-center-h|designer.align.rights:align-right|-|designer.align.tops:align-top|designer.align.middles:align-center-v|designer.align.bottoms:align-bottom|-|designer.align.centerAcross:center-horizontal|designer.align.centerDown:center-vertical|-|designer.align.spaceAcross:align-distribute|designer.align.spaceDown:align-distribute
+"""
+
+# the unit around the tables, as it is
+HEADER = r"""unit IdeMenus;
+
+{ GENERATED by tools\gen-ide-menus.py - edit the table there.
+
+  The IDE's main menu and tool bars, as Delphi 13's. Every item is a command
+  of UI.Commands (the IDE's open API): the menu, the tool bars and other
+  programs run it by id. A command the IDE cannot do yet is there all the
+  same: it says so in the output. Korean originals here, English in
+  data\lang\en\ide.lang. }
+
+interface
+
+uses
+  SysUtils, Classes, SCLang, SCBar, UI.Commands;
+
+"""
+
+TYPES = r"""type
+  TMenuEntry = record
+    Level: Integer;
+    { '-': a separator }
+    Id: string;
+    Title: PResStringRec;
+    Shortcut: string;
+    { a (sub)menu: its items follow, one level deeper }
+    IsMenu: Boolean;
+  end;
+
+  TToolEntry = record
+    Bar, Id, Icon: string;
+  end;
+
+const
+"""
+
+CODE = r"""
+type
+  { what the IDE does for a command (nil: not yet) }
+  TCommandAction = reference to procedure;
+  TActionFor = reference to function(const AId: string): TCommandAction;
+  TNotYet = reference to procedure(const ATitle: string);
+
+{ Every menu command into UI.Commands: its title (the current language), its
+  shortcut, its handler (AActionFor's, or ANotYet). AOwner: the IDE's. }
+procedure RegisterIdeCommands(const AActionFor: TActionFor; const ANotYet: TNotYet; AOwner: Pointer);
+{ The main menu from the table: each item runs its command by id, its
+  shortcut always shown (built again on a language change). }
+procedure BuildIdeMenu(AMenu: TMenuBar);
+{ the icon a command has on the tool bars ('' none): the menus show it in their icon column, as Delphi's }
+function IconOfCommand(const AId: string): string;
+{ The tool bars' buttons in one bar, a gap between the groups. }
+{ AHidden: the buttons left out, comma separated - a command's id, or "bar:<name>" for a whole bar
+  (standard, view, debug, ...) }
+procedure BuildIdeToolBar(ABar: TToolBar; const AHidden: string = '');
+{ The command a key runs ('Ctrl+S'), or False. }
+function RunShortcut(const AShortcut: string): Boolean;
+{ A menu caption without its access key: 'Open...' for '&Open...', '열기...' for '열기(&O)...' }
+function PlainCaption(const ACaption: string): string;
+
+implementation
+
+function PlainCaption(const ACaption: string): string;
+begin
+  Result := ACaption;
+  var At := Pos('(&', Result);
+  if (At > 0) and (At + 3 <= Length(Result)) and (Result[At + 3] = ')') then
+    Delete(Result, At, 4)
+  else
+    Result := Result.Replace('&', '');
+end;
+
+{ The closures are made in functions of their own: one made in a loop body
+  would share the loop's variables with every other (the last entry's). }
+function TitleOf(ATitle: PResStringRec): TCommandText;
+begin
+  Result := function: string begin Result := PlainCaption(SRes(ATitle)); end;
+end;
+
+function HandlerOf(const AAction: TCommandAction; const ANotYet: TNotYet; ATitle: PResStringRec): TCommandHandler;
+begin
+  if Assigned(AAction) then
+    Result := procedure(ACall: TCommandCall) begin AAction(); end
+  else
+    Result := procedure(ACall: TCommandCall) begin ANotYet(PlainCaption(SRes(ATitle))); end;
+end;
+
+function NotDoneYet: TCommandEnabled;
+begin
+  Result := function: Boolean begin Result := False; end;
+end;
+
+function ClickOf(const AId: string): TMenuClickEvent;
+begin
+  Result := procedure(ASender: TObject) begin ExecuteCommand(AId); end;
+end;
+
+function ButtonClickOf(const AId: string): TProc;
+begin
+  Result := procedure begin ExecuteCommand(AId); end;
+end;
+
+procedure RegisterIdeCommands(const AActionFor: TActionFor; const ANotYet: TNotYet; AOwner: Pointer);
+begin
+  for var Entry in MenuEntries do
+  begin
+    if (Entry.Id = '-') or Entry.IsMenu then
+      Continue;
+    var Action := AActionFor(Entry.Id);
+    var Command := RegisterCommand(Entry.Id, TitleOf(Entry.Title), HandlerOf(Action, ANotYet, Entry.Title),
+      Copy(Entry.Id, 1, Pos('.', Entry.Id) - 1), Entry.Shortcut, '', '', AOwner);
+    { a command the IDE does not do yet: grey in the menus (Delphi greys what cannot run) }
+    if not Assigned(Action) then
+      Command.Enabled := NotDoneYet;
+  end;
+end;
+
+function IconOfCommand(const AId: string): string;
+begin
+  Result := '';
+  for var Tool in ToolEntries do
+    if Tool.Id = AId then
+      Exit(Tool.Icon);
+end;
+
+procedure BuildIdeMenu(AMenu: TMenuBar);
+begin
+  AMenu.Items.Clear;
+  { the open menu at each level }
+  var Open: array[0..7] of TSCMenuItem;
+  for var Entry in MenuEntries do
+  begin
+    if Entry.Level = 0 then
+    begin
+      Open[0] := AMenu.Items.Add;
+      Open[0].Caption := SRes(Entry.Title);
+      Continue;
+    end;
+    var Parent := Open[Entry.Level - 1];
+    if Entry.Id = '-' then
+    begin
+      Parent.AddSeparator;
+      Continue;
+    end;
+    if Entry.IsMenu then
+      Open[Entry.Level] := Parent.AddItem(SRes(Entry.Title), nil)
+    else
+      { the command's key now (a keymap may have changed it), else the table's }
+    begin
+      var Item := Parent.AddItem(SRes(Entry.Title), ClickOf(Entry.Id), if Assigned(FindCommand(Entry.Id)) then
+        FindCommand(Entry.Id).Shortcut else Entry.Shortcut, IconOfCommand(Entry.Id));
+      Item.Enabled := not Assigned(FindCommand(Entry.Id)) or FindCommand(Entry.Id).IsEnabled;
+    end;
+  end;
+end;
+
+procedure BuildIdeToolBar(ABar: TToolBar; const AHidden: string);
+begin
+  ABar.Items.Clear;
+  var Hidden := ',' + LowerCase(AHidden) + ',';
+  var LastBar := '';
+  { a group's separator ('-' in a bar) only between buttons shown: made when the next one comes }
+  var GroupEnded := False;
+  for var Tool in ToolEntries do
+  begin
+    if Pos(',bar:' + LowerCase(Tool.Bar) + ',', Hidden) > 0 then
+      Continue;
+    if Tool.Id = '-' then
+    begin
+      GroupEnded := Tool.Bar = LastBar;
+      Continue;
+    end;
+    if Pos(',' + LowerCase(Tool.Id) + ',', Hidden) > 0 then
+      Continue;
+    if ((LastBar <> '') and (Tool.Bar <> LastBar)) or GroupEnded then
+      ABar.AddSeparator;
+    GroupEnded := False;
+    LastBar := Tool.Bar;
+    var Command := FindCommand(Tool.Id);
+    var Button := ABar.AddButton(Tool.Icon, ButtonClickOf(Tool.Id));
+    if Assigned(Command) then
+      Button.Hint := Command.TitleText + (if Command.Shortcut <> '' then ' (' + Command.Shortcut + ')' else '');
+  end;
+end;
+
+function RunShortcut(const AShortcut: string): Boolean;
+begin
+  var Command := CommandForShortcut(AShortcut);
+  Result := Assigned(Command);
+  if Result then
+    ExecuteCommand(Command.Id);
+end;
+
+"""
 
 
 def resource_name(command_id):
@@ -255,44 +522,14 @@ def main():
     for index, (level, command_id, *_rest) in enumerate(entries):
         if command_id != '-' and index + 1 < len(entries) and entries[index + 1][0] > level:
             parents.add(command_id)
-    lines = []
-    lines.append('unit IdeMenus;')
-    lines.append('')
-    lines.append('{ GENERATED by tools\\gen-ide-menus.py - edit the table there.')
-    lines.append('')
-    lines.append('  The IDE\'s main menu and tool bars, as Delphi 13\'s. Every item is a command')
-    lines.append('  of UI.Commands (the IDE\'s open API): the menu, the tool bars and other')
-    lines.append('  programs run it by id. A command the IDE cannot do yet is there all the')
-    lines.append('  same: it says so in the output. Korean originals here, English in')
-    lines.append('  data\\lang\\en\\ide.lang. }')
-    lines.append('')
-    lines.append('interface')
-    lines.append('')
-    lines.append('uses')
-    lines.append('  SysUtils, Classes, SCLang, SCBar, UI.Commands;')
-    lines.append('')
-    lines.append('resourcestring')
+    names = [resource_name(c) for _l, c, _k, _e, _s in entries if c != '-']
+    assert len(names) == len(set(names)), 'an id twice'
+    out = [HEADER + 'resourcestring']
     for level, command_id, korean, english, shortcut in entries:
         if command_id != '-':
-            lines.append(f'  {resource_name(command_id)} = {pascal_string(korean)};')
-    lines.append('')
-    lines.append('type')
-    lines.append('  TMenuEntry = record')
-    lines.append('    Level: Integer;')
-    lines.append("    { '-': a separator }")
-    lines.append('    Id: string;')
-    lines.append('    Title: PResStringRec;')
-    lines.append('    Shortcut: string;')
-    lines.append('    { a (sub)menu: its items follow, one level deeper }')
-    lines.append('    IsMenu: Boolean;')
-    lines.append('  end;')
-    lines.append('')
-    lines.append('  TToolEntry = record')
-    lines.append('    Bar, Id, Icon: string;')
-    lines.append('  end;')
-    lines.append('')
-    lines.append('const')
-    lines.append(f'  MenuEntries: array[0..{len(entries) - 1}] of TMenuEntry = (')
+            out.append(f'  {resource_name(command_id)} = {pascal_string(korean)};')
+    out.append('')
+    out.append(TYPES + f'  MenuEntries: array[0..{len(entries) - 1}] of TMenuEntry = (')
     rows = []
     for level, command_id, korean, english, shortcut in entries:
         if command_id == '-':
@@ -300,152 +537,38 @@ def main():
         else:
             rows.append(f"    (Level: {level}; Id: {pascal_string(command_id)}; Title: @{resource_name(command_id)}; "
                         f"Shortcut: {pascal_string(shortcut)}; IsMenu: {'True' if command_id in parents else 'False'})")
-    lines.append(',\n'.join(rows) + ');')
+    out.append(',\n'.join(rows) + ');')
     tools = []
     for raw in TOOLBARS.strip().splitlines():
         bar, *buttons = raw.split('|')
         for button in buttons:
-            command_id, icon = button.split(':')
+            command_id, icon = ('-', '') if button == '-' else button.split(':')
             tools.append((bar, command_id, icon))
-    lines.append('')
-    lines.append(f'  ToolEntries: array[0..{len(tools) - 1}] of TToolEntry = (')
-    lines.append(',\n'.join(f"    (Bar: {pascal_string(bar)}; Id: {pascal_string(command_id)}; Icon: {pascal_string(icon)})"
-                            for bar, command_id, icon in tools) + ');')
-    lines.append('''
-type
-  { what the IDE does for a command (nil: not yet) }
-  TCommandAction = reference to procedure;
-  TActionFor = reference to function(const AId: string): TCommandAction;
-  TNotYet = reference to procedure(const ATitle: string);
-
-{ Every menu command into UI.Commands: its title (the current language), its
-  shortcut, its handler (AActionFor's, or ANotYet). AOwner: the IDE's. }
-procedure RegisterIdeCommands(const AActionFor: TActionFor; const ANotYet: TNotYet; AOwner: Pointer);
-{ The main menu from the table: each item runs its command by id, its
-  shortcut always shown (built again on a language change). }
-procedure BuildIdeMenu(AMenu: TMenuBar);
-{ The tool bars' buttons in one bar, a gap between the groups. }
-procedure BuildIdeToolBar(ABar: TToolBar);
-{ The command a key runs ('Ctrl+S'), or False. }
-function RunShortcut(const AShortcut: string): Boolean;
-{ A menu caption without its access key: 'Open...' for '&Open...', '열기...' for '열기(&O)...' }
-function PlainCaption(const ACaption: string): string;
-
-implementation
-
-function PlainCaption(const ACaption: string): string;
-begin
-  Result := ACaption;
-  var At := Pos('(&', Result);
-  if (At > 0) and (At + 3 <= Length(Result)) and (Result[At + 3] = ')') then
-    Delete(Result, At, 4)
-  else
-    Result := Result.Replace('&', '');
-end;
-
-{ The closures are made in functions of their own: one made in a loop body
-  would share the loop's variables with every other (the last entry's). }
-function TitleOf(ATitle: PResStringRec): TCommandText;
-begin
-  Result := function: string begin Result := PlainCaption(SRes(ATitle)); end;
-end;
-
-function HandlerOf(const AAction: TCommandAction; const ANotYet: TNotYet; ATitle: PResStringRec): TCommandHandler;
-begin
-  if Assigned(AAction) then
-    Result := procedure(ACall: TCommandCall) begin AAction(); end
-  else
-    Result := procedure(ACall: TCommandCall) begin ANotYet(PlainCaption(SRes(ATitle))); end;
-end;
-
-function ClickOf(const AId: string): TMenuClickEvent;
-begin
-  Result := procedure(ASender: TObject) begin ExecuteCommand(AId); end;
-end;
-
-function ButtonClickOf(const AId: string): TProc;
-begin
-  Result := procedure begin ExecuteCommand(AId); end;
-end;
-
-procedure RegisterIdeCommands(const AActionFor: TActionFor; const ANotYet: TNotYet; AOwner: Pointer);
-begin
-  for var Entry in MenuEntries do
-  begin
-    if (Entry.Id = '-') or Entry.IsMenu then
-      Continue;
-    RegisterCommand(Entry.Id, TitleOf(Entry.Title), HandlerOf(AActionFor(Entry.Id), ANotYet, Entry.Title),
-      Copy(Entry.Id, 1, Pos('.', Entry.Id) - 1), Entry.Shortcut, '', '', AOwner);
-  end;
-end;
-
-procedure BuildIdeMenu(AMenu: TMenuBar);
-begin
-  AMenu.Items.Clear;
-  { the open menu at each level }
-  var Open: array[0..7] of TSCMenuItem;
-  for var Entry in MenuEntries do
-  begin
-    if Entry.Level = 0 then
-    begin
-      Open[0] := AMenu.Items.Add;
-      Open[0].Caption := SRes(Entry.Title);
-      Continue;
-    end;
-    var Parent := Open[Entry.Level - 1];
-    if Entry.Id = '-' then
-    begin
-      Parent.AddSeparator;
-      Continue;
-    end;
-    if Entry.IsMenu then
-      Open[Entry.Level] := Parent.AddItem(SRes(Entry.Title), nil)
-    else
-      Parent.AddItem(SRes(Entry.Title), ClickOf(Entry.Id), Entry.Shortcut);
-  end;
-end;
-
-procedure BuildIdeToolBar(ABar: TToolBar);
-begin
-  ABar.Items.Clear;
-  var LastBar := '';
-  for var Tool in ToolEntries do
-  begin
-    if (LastBar <> '') and (Tool.Bar <> LastBar) then
-      ABar.AddSeparator;
-    LastBar := Tool.Bar;
-    var Command := FindCommand(Tool.Id);
-    var Button := ABar.AddButton(Tool.Icon, ButtonClickOf(Tool.Id));
-    if Assigned(Command) then
-      Button.Hint := Command.TitleText + (if Command.Shortcut <> '' then ' (' + Command.Shortcut + ')' else '');
-  end;
-end;
-
-function RunShortcut(const AShortcut: string): Boolean;
-begin
-  var Command := CommandForShortcut(AShortcut);
-  Result := Assigned(Command);
-  if Result then
-    ExecuteCommand(Command.Id);
-end;
-
-@@REGISTER@@end.''')
-    names = [resource_name(c) for _l, c, _k, _e, _s in entries if c != '-']
-    register = ['const', f'  IdeMenuItems: array[0..{len(names) - 1}] of TSCResStringItem = (']
-    register.append(',\n'.join(f"    (Res: @{n}; Name: '{n}')" for n in names) + ');')
-    register += ['', 'initialization', "  SCRegisterResStrings('IdeMenus', IdeMenuItems);", '', '']
-    lines[-1] = lines[-1].replace('@@REGISTER@@', '\n'.join(register))
-    (here / 'IdeMenus.pas').write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
-    # English lines in data\\lang\\en\\ide.lang (replace the generated block)
+    out.append('')
+    out.append(f'  ToolEntries: array[0..{len(tools) - 1}] of TToolEntry = (')
+    out.append(',\n'.join(f"    (Bar: {pascal_string(bar)}; Id: {pascal_string(command_id)}; Icon: {pascal_string(icon)})"
+                          for bar, command_id, icon in tools) + ');')
+    out.append(CODE + 'const')
+    out.append(f'  IdeMenuItems: array[0..{len(names) - 1}] of TSCResStringItem = (')
+    out.append(',\n'.join(f"    (Res: @{n}; Name: '{n}')" for n in names) + ');')
+    out.append('')
+    out.append('initialization')
+    out.append("  SCRegisterResStrings('IdeMenus', IdeMenuItems);")
+    out.append('')
+    out.append('end.')
+    (here / 'IdeMenus.pas').write_text('\n'.join(out) + '\n', encoding='utf-8-sig', newline='\n')
+    # English lines in data\lang\en\ide.lang (replace the generated block)
     lang = here / 'data' / 'lang' / 'en' / 'ide.lang'
-    text = lang.read_text(encoding='utf-8') if lang.exists() else ''
+    text = lang.read_text(encoding='utf-8-sig') if lang.exists() else ''
     begin, end = '# --- IdeMenus (generated) ---', '# --- end IdeMenus ---'
+    tail = ''
     if begin in text:
-        text = text[:text.index(begin)] + text[text.index(end) + len(end):].lstrip('\n')
+        tail = text[text.index(end) + len(end):]
+        text = text[:text.index(begin)]
     block = [begin] + [f'IdeMenus.{resource_name(command_id)}={english}' for _l, command_id, _k, english, _s in entries
                        if command_id != '-'] + [end]
-    text = text.rstrip('\n') + '\n' + '\n'.join(block) + '\n'
-    lang.write_text(text, encoding='utf-8', newline='\n')
+    text = text + '\n'.join(block) + tail
+    lang.write_text(text, encoding='utf-8-sig' if False else 'utf-8', newline='\n')
     print(f'IdeMenus.pas: {len(entries)} entries, {len(tools)} tool buttons')
 
 

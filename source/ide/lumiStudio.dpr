@@ -1019,6 +1019,8 @@ type
     { Window: its commands, then the open tabs (numbered, the one in front checked) - made as it opens }
     procedure WindowMenuPopup(Sender: TObject);
     function WindowMenuItem: TSCMenuItem;
+    { how many items the Window menu has of its own (the tabs come after them) }
+    function WindowOwnItems: Integer;
     { the File > Reopen item of the main menu (nil before the menu is made) }
     function ReopenMenuItem: TSCMenuItem;
     { Project > Add to Project (Shift+F11): files copied into the project's folder (a lumi project is its folder) }
@@ -3193,7 +3195,7 @@ begin
             Current := Index;
         Tabs.ActivePage := Tabs.Pages[(Current + 1) mod Tabs.PageCount];
       end
-  else if (AId = 'window.list') or (AId = 'view.windowList') then
+  else if AId = 'window.list' then
     Result := procedure
       begin
         var Captions: TArray<string> := nil;
@@ -3939,18 +3941,25 @@ begin
       Exit(Menu.Items[Index]);
 end;
 
+function TIdeShell.WindowOwnItems: Integer;
+begin
+  { the main menu's entries under Window (IdeMenus), their separators too }
+  Result := 0;
+  var Inside := False;
+  for var Entry in MenuEntries do
+    if Entry.Level = 0 then
+      Inside := Entry.Id = 'window'
+    else if Inside and (Entry.Level = 1) then
+      Inc(Result);
+end;
+
 procedure TIdeShell.WindowMenuPopup(Sender: TObject);
 begin
   var Item := WindowMenuItem;
   if Item = nil then
     Exit;
-  { the menu's own commands stay (Next Window, Window List); the tabs after them are made again }
-  var Own := 0;
-  for var Index := 0 to Item.Items.Count - 1 do
-    if Item.Items[Index].Caption = '-' then
-      Break
-    else
-      Inc(Own);
+  { the menu's own commands stay (New Edit Window, Next Window, Window List); the tabs after them are made again }
+  var Own := WindowOwnItems;
   while Item.Items.Count > Own do
     Item.Items.Delete(Item.Items.Count - 1);
   if Tabs.PageCount = 0 then
@@ -21294,7 +21303,7 @@ begin
         end;
       Check('window menu: the open tabs', Assigned(Shell.Tabs.ActivePage) and
         WindowChecked.EndsWith(' ' + StringReplace(Shell.Tabs.ActivePage.Caption, '&', '&&', [rfReplaceAll])) and
-        (Length(WindowTabs.Split(['|'], TStringSplitOptions.ExcludeEmpty)) = 3 + Shell.Tabs.PageCount), WindowTabs);
+        (Length(WindowTabs.Split(['|'], TStringSplitOptions.ExcludeEmpty)) = Shell.WindowOwnItems + 1 + Shell.Tabs.PageCount), WindowTabs);
       { the status bars' menus: their groups (the editor's: 4 separators, Encoding > among them; the window's: Copy first) }
       var EditorStatusPopup := Shell.EditorStatusMenu;
       var MainStatusPopup := Shell.MainStatusMenu;

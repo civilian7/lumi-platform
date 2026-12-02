@@ -45,32 +45,32 @@ resourcestring
   SCmdEditPaste = '붙여넣기(&P)';
   SCmdEditDelete = '삭제(&D)';
   SCmdEditSelectAll = '모두 선택(&L)';
+  SCmdEditFormatSource = '소스 서식 정리(&M)';
   SCmdEditAlignToGrid = '격자에 맞추기(&G)';
-  SCmdEditBringToFront = '맨 앞으로(&F)';
-  SCmdEditSendToBack = '맨 뒤로(&B)';
   SCmdEditAlign = '정렬(&I)...';
   SCmdEditSize = '크기(&S)...';
   SCmdEditScale = '배율(&E)...';
-  SCmdEditTabOrder = '탭 순서(&O)...';
-  SCmdEditCreationOrder = '생성 순서(&N)...';
+  SCmdEditBringToFront = '맨 앞으로(&F)';
+  SCmdEditSendToBack = '맨 뒤로(&B)';
   SCmdEditFlipChildren = '자식 뒤집기(&H)';
   SCmdEditFlipChildrenAll = '모두(&A)';
   SCmdEditFlipChildrenSelected = '선택한 것(&S)';
+  SCmdEditTabOrder = '탭 순서(&O)...';
+  SCmdEditCreationOrder = '생성 순서(&N)...';
   SCmdEditLockControls = '컨트롤 잠그기(&K)';
-  SCmdEditFormatSource = '소스 서식 정리(&M)';
   SCmdSearch = '검색(&S)';
   SCmdSearchFind = '찾기(&F)...';
-  SCmdSearchFindInFiles = '파일에서 찾기(&I)...';
-  SCmdSearchReplace = '바꾸기(&R)...';
   SCmdSearchAgain = '다음 찾기(&S)';
   SCmdSearchIncremental = '증분 검색(&N)';
+  SCmdSearchReplace = '바꾸기(&R)...';
+  SCmdSearchFindInFiles = '파일에서 찾기(&I)...';
   SCmdSearchGoToLine = '줄 번호로 이동(&G)...';
   SCmdSearchFindClass = '클래스 찾기(&C)...';
+  SCmdSearchFindSymbol = '기호 찾기(&Y)...';
+  SCmdSearchBrowseSymbol = '기호 탐색(&B)...';
   SCmdSearchFindOriginalSymbol = '원래 기호 찾기(&O)';
   SCmdSearchFindReferences = '참조 찾기(&E)';
   SCmdSearchFindLocalReferences = '지역 참조 찾기(&L)';
-  SCmdSearchFindSymbol = '기호 찾기(&Y)...';
-  SCmdSearchBrowseSymbol = '기호 탐색(&B)...';
   SCmdSearchCallHierarchy = '호출 계층(&H)';
   SCmdSearchTypeHierarchy = '형 계층(&Y)';
   SCmdView = '보기(&V)';
@@ -79,44 +79,23 @@ resourcestring
   SCmdViewStructure = '구조(&S)';
   SCmdViewToolPalette = '도구 팔레트(&T)';
   SCmdViewMessages = '메시지(&M)';
-  SCmdViewToDoList = '할 일 목록(&D)';
+  SCmdViewCodeWindows = '코드 창(&C)';
   SCmdViewClassExplorer = '클래스 탐색기(&C)';
   SCmdViewFileExplorer = '파일 탐색기(&I)';
-  SCmdViewGitHistory = 'Git 기록(&G)';
-  SCmdViewCodeMetrics = '코드 지표(&M)';
-  SCmdViewUnitDependencies = '유닛 의존(&U)';
   SCmdViewModelView = '모델 뷰';
+  SCmdViewUnitDependencies = '유닛 의존(&U)';
+  SCmdViewCodeMetrics = '코드 지표(&M)';
+  SCmdViewLists = '목록(&L)';
+  SCmdViewToDoList = '할 일 목록(&D)';
+  SCmdViewBookmarks = '책갈피(&K)';
+  SCmdViewFindResults = '찾기 결과(&R)';
+  SCmdViewToolWindows = '도구 창(&D)';
   SCmdViewDataExplorer = '데이터 탐색기(&A)';
   SCmdViewTestExplorer = '테스트 탐색기(&X)';
-  SCmdViewFindResults = '찾기 결과(&R)';
-  SCmdViewBookmarks = '책갈피(&K)';
-  SCmdViewWelcomePage = '시작 페이지(&W)';
+  SCmdViewGitHistory = 'Git 기록(&G)';
   SCmdViewTerminal = '터미널(&L)';
-  SCmdViewZoomIn = '확대(&I)';
-  SCmdViewZoomOut = '축소(&O)';
-  SCmdViewZoomReset = '원래 크기(&Z)';
-  SCmdViewMinimap = '미니맵(&M)';
   SCmdViewAssistant = 'AI 도우미(&I)';
-  SCmdViewWordWrap = '자동 줄 바꿈(&W)';
-  SCmdViewCodeLens = '코드 렌즈(&L)';
-  SCmdViewParameterNames = '매개변수 이름 힌트(&P)';
-  SCmdViewStickyScroll = '고정 스크롤(&S)';
-  SCmdToolsKeymap = '키맵(&K)';
-  SCmdToolsKeymapDefault = '기본(델파이)(&D)';
-  SCmdToolsKeymapVisualStudio = 'Visual Studio(&V)';
-  SCmdViewToggleFormUnit = '폼/유닛 전환(&G)';
-  SCmdViewUnits = '유닛(&U)...';
-  SCmdViewForms = '폼(&F)...';
   SCmdViewDebugWindows = '디버그 창(&B)';
-  SCmdRefactorHierarchy = '클래스 계층(&H)';
-  SCmdRefactorConvert = '코드 변환(&C)';
-  SCmdRefactorSignature = '시그니처(&G)';
-  SCmdRefactorExtract = '추출(&X)';
-  SCmdRefactorDeclare = '선언(&D)';
-  SCmdViewToolWindows = '도구 창(&D)';
-  SCmdViewLists = '목록(&L)';
-  SCmdViewCodeWindows = '코드 창(&C)';
-  SCmdViewEditor = '편집기(&E)';
   SCmdViewDebugBreakpoints = '중단점(&B)';
   SCmdViewDebugCallStack = '호출 스택(&C)';
   SCmdViewDebugWatches = '조사식(&W)';
@@ -126,6 +105,18 @@ resourcestring
   SCmdViewDebugEventLog = '이벤트 로그(&E)';
   SCmdViewDebugMemoryLeaks = '메모리 누수(&K)';
   SCmdViewDebugCpu = 'CPU 창(&P)';
+  SCmdViewToggleFormUnit = '폼/유닛 전환(&G)';
+  SCmdViewUnits = '유닛(&U)...';
+  SCmdViewForms = '폼(&F)...';
+  SCmdViewEditor = '편집기(&E)';
+  SCmdViewZoomIn = '확대(&I)';
+  SCmdViewZoomOut = '축소(&O)';
+  SCmdViewZoomReset = '원래 크기(&Z)';
+  SCmdViewWordWrap = '자동 줄 바꿈(&W)';
+  SCmdViewMinimap = '미니맵(&M)';
+  SCmdViewStickyScroll = '고정 스크롤(&S)';
+  SCmdViewCodeLens = '코드 렌즈(&L)';
+  SCmdViewParameterNames = '매개변수 이름 힌트(&P)';
   SCmdViewToolbars = '도구 막대(&R)';
   SCmdViewToolbarsStandard = '표준(&S)';
   SCmdViewToolbarsDebug = '디버그(&D)';
@@ -137,59 +128,63 @@ resourcestring
   SCmdViewDesktopsDebug = '디버그 레이아웃(&B)';
   SCmdViewDesktopsSave = '데스크톱 저장(&S)...';
   SCmdViewDesktopsDelete = '데스크톱 삭제(&L)...';
-  SCmdViewWindowList = '창 목록(&I)...';
-  SCmdViewNewEditWindow = '새 편집 창(&N)';
+  SCmdViewWelcomePage = '시작 페이지(&W)';
   SCmdRefactor = '리팩터링(&R)';
   SCmdRefactorRename = '이름 바꾸기(&R)...';
+  SCmdRefactorRenameUnit = '유닛 이름 바꾸기(&T)...';
+  SCmdRefactorMove = '옮기기(&O)...';
+  SCmdRefactorDeclare = '선언(&D)';
   SCmdRefactorDeclareVariable = '변수 선언(&V)...';
   SCmdRefactorDeclareField = '필드 선언(&F)...';
-  SCmdRefactorExtractMethod = '메서드 추출(&M)...';
-  SCmdRefactorExtractResourceString = '리소스 문자열 추출(&S)...';
-  SCmdRefactorExtractConstant = '상수 추출(&O)...';
-  SCmdRefactorEncapsulateField = '필드 캡슐화(&E)';
-  SCmdRefactorRenameUnit = '유닛 이름 바꾸기(&T)...';
-  SCmdRefactorConvertToFormat = 'Format 으로 바꾸기(&M)';
-  SCmdRefactorConstParameters = 'const 매개변수(&A)';
-  SCmdRefactorSyncEdit = '동기 편집(&Y)';
-  SCmdRefactorCleanUses = 'uses 정리(&U)...';
-  SCmdRefactorCompleteCase = 'Case 완성(&C)';
-  SCmdRefactorRemoveWith = 'With 제거(&W)';
-  SCmdRefactorChangeParams = '매개변수 변경(&P)...';
-  SCmdRefactorSafeDelete = '안전 삭제(&D)...';
-  SCmdRefactorInlineVariable = '변수 인라인(&I)...';
   SCmdRefactorIntroduceVariable = '변수 도입(&T)...';
   SCmdRefactorIntroduceField = '필드 도입(&L)...';
+  SCmdRefactorInlineVariable = '변수 인라인(&I)...';
+  SCmdRefactorExtract = '추출(&X)';
+  SCmdRefactorExtractMethod = '메서드 추출(&M)...';
+  SCmdRefactorExtractConstant = '상수 추출(&O)...';
+  SCmdRefactorExtractResourceString = '리소스 문자열 추출(&S)...';
+  SCmdRefactorSignature = '시그니처(&G)';
+  SCmdRefactorChangeParams = '매개변수 변경(&P)...';
+  SCmdRefactorConstParameters = 'const 매개변수(&A)';
+  SCmdRefactorEncapsulateField = '필드 캡슐화(&E)';
+  SCmdRefactorSafeDelete = '안전 삭제(&D)...';
+  SCmdRefactorConvert = '코드 변환(&C)';
+  SCmdRefactorConvertToFormat = 'Format 으로 바꾸기(&M)';
+  SCmdRefactorCompleteCase = 'Case 완성(&C)';
+  SCmdRefactorRemoveWith = 'With 제거(&W)';
+  SCmdRefactorSyncEdit = '동기 편집(&Y)';
+  SCmdRefactorHierarchy = '클래스 계층(&H)';
   SCmdRefactorPullMembersUp = '멤버를 위로 올리기(&U)...';
   SCmdRefactorPushMembersDown = '멤버를 아래로 내리기(&N)...';
   SCmdRefactorExtractSuperclass = '상위 클래스 추출(&E)...';
   SCmdRefactorExtractInterface = '인터페이스 추출(&X)...';
-  SCmdRefactorMove = '옮기기(&O)...';
+  SCmdRefactorCleanUses = 'uses 정리(&U)...';
   SCmdRefactorFindUnit = '유닛 찾기(&A)...';
   SCmdProject = '프로젝트(&P)';
   SCmdProjectAdd = '프로젝트에 추가(&A)...';
   SCmdProjectRemove = '프로젝트에서 제거(&R)...';
+  SCmdProjectViewSource = '소스 보기(&V)';
   SCmdProjectGroupAdd = '기존 프로젝트 추가(&X)...';
   SCmdProjectGroupOpen = '프로젝트 그룹 열기(&G)...';
   SCmdProjectGroupActivate = '활성화(&T)';
-  SCmdProjectAddToRepository = '저장소에 추가(&E)...';
-  SCmdProjectViewSource = '소스 보기(&V)';
+  SCmdProjectCompile = '컴파일(&C)';
+  SCmdProjectBuild = '빌드(&B)';
+  SCmdProjectSyntaxCheck = '구문 검사(&S)';
+  SCmdProjectCompileAll = '모든 프로젝트 컴파일(&M)';
+  SCmdProjectBuildAll = '모든 프로젝트 빌드(&U)';
+  SCmdProjectInformation = '정보(&I)';
+  SCmdProjectResources = '리소스와 이미지(&G)...';
   SCmdProjectLanguages = '언어(&L)';
   SCmdProjectLanguagesAdd = '추가(&A)...';
   SCmdProjectLanguagesRemove = '제거(&R)...';
   SCmdProjectLanguagesUpdate = '언어 파일 갱신(&U)';
-  SCmdProjectCompile = '컴파일(&C)';
-  SCmdProjectBuild = '빌드(&B)';
-  SCmdProjectSyntaxCheck = '구문 검사(&S)';
-  SCmdProjectInformation = '정보(&I)';
-  SCmdProjectCompileAll = '모든 프로젝트 컴파일(&M)';
-  SCmdProjectBuildAll = '모든 프로젝트 빌드(&U)';
   SCmdProjectDeployment = '배포(&D)';
-  SCmdProjectResources = '리소스와 이미지(&G)...';
+  SCmdProjectAddToRepository = '저장소에 추가(&E)...';
   SCmdProjectOptions = '옵션(&O)...';
   SCmdRun = '실행(&R)';
   SCmdRunRun = '실행(&R)';
   SCmdRunWithoutDebugging = '디버깅 없이 실행(&W)';
-  SCmdRunTests = '테스트 실행(&E)';
+  SCmdRunRunTests = '테스트 실행(&E)';
   SCmdRunProfile = '프로파일러로 실행(&F)';
   SCmdRunParameters = '매개변수(&P)...';
   SCmdRunAttach = '프로세스에 연결(&A)...';
@@ -221,11 +216,14 @@ resourcestring
   SCmdToolsLanguage = '언어(&L)';
   SCmdToolsLanguageKorean = '한국어(&K)';
   SCmdToolsLanguageEnglish = 'English(&E)';
+  SCmdToolsKeymap = '키맵(&K)';
+  SCmdToolsKeymapDefault = '기본(델파이)(&D)';
+  SCmdToolsKeymapVisualStudio = 'Visual Studio(&V)';
   SCmdToolsPackageManager = '패키지 관리자(&G)...';
   SCmdToolsTemplateLibraries = '템플릿 라이브러리(&L)...';
-  SCmdToolsHistoryManager = '이력 관리자(&H)';
   SCmdToolsConfigureTools = '도구 구성(&C)...';
   SCmdWindow = '창(&W)';
+  SCmdViewNewEditWindow = '새 편집 창(&E)';
   SCmdWindowNext = '다음 창(&N)';
   SCmdWindowList = '창 목록(&L)...';
   SCmdHelp = '도움말(&H)';
@@ -289,40 +287,40 @@ const
     (Level: 1; Id: 'edit.copy'; Title: @SCmdEditCopy; Shortcut: 'Ctrl+C'; IsMenu: False),
     (Level: 1; Id: 'edit.paste'; Title: @SCmdEditPaste; Shortcut: 'Ctrl+V'; IsMenu: False),
     (Level: 1; Id: 'edit.delete'; Title: @SCmdEditDelete; Shortcut: 'Del'; IsMenu: False),
-    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.selectAll'; Title: @SCmdEditSelectAll; Shortcut: 'Ctrl+A'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'edit.alignToGrid'; Title: @SCmdEditAlignToGrid; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'edit.bringToFront'; Title: @SCmdEditBringToFront; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'edit.sendToBack'; Title: @SCmdEditSendToBack; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'edit.formatSource'; Title: @SCmdEditFormatSource; Shortcut: 'Ctrl+D'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'edit.alignToGrid'; Title: @SCmdEditAlignToGrid; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.align'; Title: @SCmdEditAlign; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.size'; Title: @SCmdEditSize; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.scale'; Title: @SCmdEditScale; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'edit.tabOrder'; Title: @SCmdEditTabOrder; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'edit.creationOrder'; Title: @SCmdEditCreationOrder; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'edit.bringToFront'; Title: @SCmdEditBringToFront; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'edit.sendToBack'; Title: @SCmdEditSendToBack; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.flipChildren'; Title: @SCmdEditFlipChildren; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'edit.flipChildren.all'; Title: @SCmdEditFlipChildrenAll; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'edit.flipChildren.selected'; Title: @SCmdEditFlipChildrenSelected; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'edit.lockControls'; Title: @SCmdEditLockControls; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'edit.tabOrder'; Title: @SCmdEditTabOrder; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'edit.creationOrder'; Title: @SCmdEditCreationOrder; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'edit.formatSource'; Title: @SCmdEditFormatSource; Shortcut: 'Ctrl+D'; IsMenu: False),
+    (Level: 1; Id: 'edit.lockControls'; Title: @SCmdEditLockControls; Shortcut: ''; IsMenu: False),
     (Level: 0; Id: 'search'; Title: @SCmdSearch; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'search.find'; Title: @SCmdSearchFind; Shortcut: 'Ctrl+F'; IsMenu: False),
-    (Level: 1; Id: 'search.findInFiles'; Title: @SCmdSearchFindInFiles; Shortcut: 'Shift+Ctrl+F'; IsMenu: False),
-    (Level: 1; Id: 'search.replace'; Title: @SCmdSearchReplace; Shortcut: 'Ctrl+R'; IsMenu: False),
     (Level: 1; Id: 'search.again'; Title: @SCmdSearchAgain; Shortcut: 'F3'; IsMenu: False),
     (Level: 1; Id: 'search.incremental'; Title: @SCmdSearchIncremental; Shortcut: 'Ctrl+E'; IsMenu: False),
+    (Level: 1; Id: 'search.replace'; Title: @SCmdSearchReplace; Shortcut: 'Ctrl+R'; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'search.findInFiles'; Title: @SCmdSearchFindInFiles; Shortcut: 'Shift+Ctrl+F'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.goToLine'; Title: @SCmdSearchGoToLine; Shortcut: 'Alt+G'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.findClass'; Title: @SCmdSearchFindClass; Shortcut: 'Ctrl+Alt+A'; IsMenu: False),
     (Level: 1; Id: 'search.findSymbol'; Title: @SCmdSearchFindSymbol; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.browseSymbol'; Title: @SCmdSearchBrowseSymbol; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'search.findOriginalSymbol'; Title: @SCmdSearchFindOriginalSymbol; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'search.findOriginalSymbol'; Title: @SCmdSearchFindOriginalSymbol; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.findReferences'; Title: @SCmdSearchFindReferences; Shortcut: 'Shift+Ctrl+Enter'; IsMenu: False),
     (Level: 1; Id: 'search.findLocalReferences'; Title: @SCmdSearchFindLocalReferences; Shortcut: 'Shift+Ctrl+Alt+Enter'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
@@ -393,9 +391,6 @@ const
     (Level: 2; Id: 'view.desktops.delete'; Title: @SCmdViewDesktopsDelete; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.welcomePage'; Title: @SCmdViewWelcomePage; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.windowList'; Title: @SCmdViewWindowList; Shortcut: 'Alt+0'; IsMenu: False),
-    (Level: 1; Id: 'view.newEditWindow'; Title: @SCmdViewNewEditWindow; Shortcut: ''; IsMenu: False),
     (Level: 0; Id: 'refactor'; Title: @SCmdRefactor; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'refactor.rename'; Title: @SCmdRefactorRename; Shortcut: 'Shift+Ctrl+E'; IsMenu: False),
     (Level: 1; Id: 'refactor.renameUnit'; Title: @SCmdRefactorRenameUnit; Shortcut: ''; IsMenu: False),
@@ -438,11 +433,6 @@ const
     (Level: 0; Id: 'project'; Title: @SCmdProject; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'project.add'; Title: @SCmdProjectAdd; Shortcut: 'Shift+F11'; IsMenu: False),
     (Level: 1; Id: 'project.remove'; Title: @SCmdProjectRemove; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'project.languages'; Title: @SCmdProjectLanguages; Shortcut: ''; IsMenu: True),
-    (Level: 2; Id: 'project.languages.add'; Title: @SCmdProjectLanguagesAdd; Shortcut: ''; IsMenu: False),
-    (Level: 2; Id: 'project.languages.remove'; Title: @SCmdProjectLanguagesRemove; Shortcut: ''; IsMenu: False),
-    (Level: 2; Id: 'project.languages.update'; Title: @SCmdProjectLanguagesUpdate; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'project.addToRepository'; Title: @SCmdProjectAddToRepository; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.viewSource'; Title: @SCmdProjectViewSource; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.group.add'; Title: @SCmdProjectGroupAdd; Shortcut: ''; IsMenu: False),
@@ -452,20 +442,26 @@ const
     (Level: 1; Id: 'project.compile'; Title: @SCmdProjectCompile; Shortcut: 'Ctrl+F9'; IsMenu: False),
     (Level: 1; Id: 'project.build'; Title: @SCmdProjectBuild; Shortcut: 'Shift+F9'; IsMenu: False),
     (Level: 1; Id: 'project.syntaxCheck'; Title: @SCmdProjectSyntaxCheck; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'project.information'; Title: @SCmdProjectInformation; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.compileAll'; Title: @SCmdProjectCompileAll; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.buildAll'; Title: @SCmdProjectBuildAll; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'project.deployment'; Title: @SCmdProjectDeployment; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.information'; Title: @SCmdProjectInformation; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.resources'; Title: @SCmdProjectResources; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.languages'; Title: @SCmdProjectLanguages; Shortcut: ''; IsMenu: True),
+    (Level: 2; Id: 'project.languages.add'; Title: @SCmdProjectLanguagesAdd; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'project.languages.remove'; Title: @SCmdProjectLanguagesRemove; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'project.languages.update'; Title: @SCmdProjectLanguagesUpdate; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.deployment'; Title: @SCmdProjectDeployment; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.addToRepository'; Title: @SCmdProjectAddToRepository; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.options'; Title: @SCmdProjectOptions; Shortcut: 'Shift+Ctrl+F11'; IsMenu: False),
     (Level: 0; Id: 'run'; Title: @SCmdRun; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'run.run'; Title: @SCmdRunRun; Shortcut: 'F9'; IsMenu: False),
     (Level: 1; Id: 'run.withoutDebugging'; Title: @SCmdRunWithoutDebugging; Shortcut: 'Shift+Ctrl+F9'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'run.runTests'; Title: @SCmdRunTests; Shortcut: 'Ctrl+Alt+F9'; IsMenu: False),
+    (Level: 1; Id: 'run.runTests'; Title: @SCmdRunRunTests; Shortcut: 'Ctrl+Alt+F9'; IsMenu: False),
     (Level: 1; Id: 'run.profile'; Title: @SCmdRunProfile; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.parameters'; Title: @SCmdRunParameters; Shortcut: ''; IsMenu: False),
@@ -513,6 +509,8 @@ const
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'tools.configureTools'; Title: @SCmdToolsConfigureTools; Shortcut: ''; IsMenu: False),
     (Level: 0; Id: 'window'; Title: @SCmdWindow; Shortcut: ''; IsMenu: True),
+    (Level: 1; Id: 'view.newEditWindow'; Title: @SCmdViewNewEditWindow; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'window.next'; Title: @SCmdWindowNext; Shortcut: 'Alt+End'; IsMenu: False),
     (Level: 1; Id: 'window.list'; Title: @SCmdWindowList; Shortcut: 'Alt+0'; IsMenu: False),
     (Level: 0; Id: 'help'; Title: @SCmdHelp; Shortcut: ''; IsMenu: True),
@@ -723,7 +721,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..219] of TSCResStringItem = (
+  IdeMenuItems: array[0..217] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -755,32 +753,32 @@ const
     (Res: @SCmdEditPaste; Name: 'SCmdEditPaste'),
     (Res: @SCmdEditDelete; Name: 'SCmdEditDelete'),
     (Res: @SCmdEditSelectAll; Name: 'SCmdEditSelectAll'),
+    (Res: @SCmdEditFormatSource; Name: 'SCmdEditFormatSource'),
     (Res: @SCmdEditAlignToGrid; Name: 'SCmdEditAlignToGrid'),
-    (Res: @SCmdEditBringToFront; Name: 'SCmdEditBringToFront'),
-    (Res: @SCmdEditSendToBack; Name: 'SCmdEditSendToBack'),
     (Res: @SCmdEditAlign; Name: 'SCmdEditAlign'),
     (Res: @SCmdEditSize; Name: 'SCmdEditSize'),
     (Res: @SCmdEditScale; Name: 'SCmdEditScale'),
-    (Res: @SCmdEditTabOrder; Name: 'SCmdEditTabOrder'),
-    (Res: @SCmdEditCreationOrder; Name: 'SCmdEditCreationOrder'),
+    (Res: @SCmdEditBringToFront; Name: 'SCmdEditBringToFront'),
+    (Res: @SCmdEditSendToBack; Name: 'SCmdEditSendToBack'),
     (Res: @SCmdEditFlipChildren; Name: 'SCmdEditFlipChildren'),
     (Res: @SCmdEditFlipChildrenAll; Name: 'SCmdEditFlipChildrenAll'),
     (Res: @SCmdEditFlipChildrenSelected; Name: 'SCmdEditFlipChildrenSelected'),
+    (Res: @SCmdEditTabOrder; Name: 'SCmdEditTabOrder'),
+    (Res: @SCmdEditCreationOrder; Name: 'SCmdEditCreationOrder'),
     (Res: @SCmdEditLockControls; Name: 'SCmdEditLockControls'),
-    (Res: @SCmdEditFormatSource; Name: 'SCmdEditFormatSource'),
     (Res: @SCmdSearch; Name: 'SCmdSearch'),
     (Res: @SCmdSearchFind; Name: 'SCmdSearchFind'),
-    (Res: @SCmdSearchFindInFiles; Name: 'SCmdSearchFindInFiles'),
-    (Res: @SCmdSearchReplace; Name: 'SCmdSearchReplace'),
     (Res: @SCmdSearchAgain; Name: 'SCmdSearchAgain'),
     (Res: @SCmdSearchIncremental; Name: 'SCmdSearchIncremental'),
+    (Res: @SCmdSearchReplace; Name: 'SCmdSearchReplace'),
+    (Res: @SCmdSearchFindInFiles; Name: 'SCmdSearchFindInFiles'),
     (Res: @SCmdSearchGoToLine; Name: 'SCmdSearchGoToLine'),
     (Res: @SCmdSearchFindClass; Name: 'SCmdSearchFindClass'),
+    (Res: @SCmdSearchFindSymbol; Name: 'SCmdSearchFindSymbol'),
+    (Res: @SCmdSearchBrowseSymbol; Name: 'SCmdSearchBrowseSymbol'),
     (Res: @SCmdSearchFindOriginalSymbol; Name: 'SCmdSearchFindOriginalSymbol'),
     (Res: @SCmdSearchFindReferences; Name: 'SCmdSearchFindReferences'),
     (Res: @SCmdSearchFindLocalReferences; Name: 'SCmdSearchFindLocalReferences'),
-    (Res: @SCmdSearchFindSymbol; Name: 'SCmdSearchFindSymbol'),
-    (Res: @SCmdSearchBrowseSymbol; Name: 'SCmdSearchBrowseSymbol'),
     (Res: @SCmdSearchCallHierarchy; Name: 'SCmdSearchCallHierarchy'),
     (Res: @SCmdSearchTypeHierarchy; Name: 'SCmdSearchTypeHierarchy'),
     (Res: @SCmdView; Name: 'SCmdView'),
@@ -789,44 +787,23 @@ const
     (Res: @SCmdViewStructure; Name: 'SCmdViewStructure'),
     (Res: @SCmdViewToolPalette; Name: 'SCmdViewToolPalette'),
     (Res: @SCmdViewMessages; Name: 'SCmdViewMessages'),
-    (Res: @SCmdViewToDoList; Name: 'SCmdViewToDoList'),
+    (Res: @SCmdViewCodeWindows; Name: 'SCmdViewCodeWindows'),
     (Res: @SCmdViewClassExplorer; Name: 'SCmdViewClassExplorer'),
     (Res: @SCmdViewFileExplorer; Name: 'SCmdViewFileExplorer'),
-    (Res: @SCmdViewGitHistory; Name: 'SCmdViewGitHistory'),
-    (Res: @SCmdViewCodeMetrics; Name: 'SCmdViewCodeMetrics'),
-    (Res: @SCmdViewUnitDependencies; Name: 'SCmdViewUnitDependencies'),
     (Res: @SCmdViewModelView; Name: 'SCmdViewModelView'),
+    (Res: @SCmdViewUnitDependencies; Name: 'SCmdViewUnitDependencies'),
+    (Res: @SCmdViewCodeMetrics; Name: 'SCmdViewCodeMetrics'),
+    (Res: @SCmdViewLists; Name: 'SCmdViewLists'),
+    (Res: @SCmdViewToDoList; Name: 'SCmdViewToDoList'),
+    (Res: @SCmdViewBookmarks; Name: 'SCmdViewBookmarks'),
+    (Res: @SCmdViewFindResults; Name: 'SCmdViewFindResults'),
+    (Res: @SCmdViewToolWindows; Name: 'SCmdViewToolWindows'),
     (Res: @SCmdViewDataExplorer; Name: 'SCmdViewDataExplorer'),
     (Res: @SCmdViewTestExplorer; Name: 'SCmdViewTestExplorer'),
-    (Res: @SCmdViewFindResults; Name: 'SCmdViewFindResults'),
-    (Res: @SCmdViewBookmarks; Name: 'SCmdViewBookmarks'),
-    (Res: @SCmdViewWelcomePage; Name: 'SCmdViewWelcomePage'),
+    (Res: @SCmdViewGitHistory; Name: 'SCmdViewGitHistory'),
     (Res: @SCmdViewTerminal; Name: 'SCmdViewTerminal'),
-    (Res: @SCmdViewZoomIn; Name: 'SCmdViewZoomIn'),
-    (Res: @SCmdViewZoomOut; Name: 'SCmdViewZoomOut'),
-    (Res: @SCmdViewZoomReset; Name: 'SCmdViewZoomReset'),
-    (Res: @SCmdViewMinimap; Name: 'SCmdViewMinimap'),
     (Res: @SCmdViewAssistant; Name: 'SCmdViewAssistant'),
-    (Res: @SCmdViewWordWrap; Name: 'SCmdViewWordWrap'),
-    (Res: @SCmdViewCodeLens; Name: 'SCmdViewCodeLens'),
-    (Res: @SCmdViewParameterNames; Name: 'SCmdViewParameterNames'),
-    (Res: @SCmdViewStickyScroll; Name: 'SCmdViewStickyScroll'),
-    (Res: @SCmdToolsKeymap; Name: 'SCmdToolsKeymap'),
-    (Res: @SCmdToolsKeymapDefault; Name: 'SCmdToolsKeymapDefault'),
-    (Res: @SCmdToolsKeymapVisualStudio; Name: 'SCmdToolsKeymapVisualStudio'),
-    (Res: @SCmdViewToggleFormUnit; Name: 'SCmdViewToggleFormUnit'),
-    (Res: @SCmdViewUnits; Name: 'SCmdViewUnits'),
-    (Res: @SCmdViewForms; Name: 'SCmdViewForms'),
     (Res: @SCmdViewDebugWindows; Name: 'SCmdViewDebugWindows'),
-    (Res: @SCmdRefactorHierarchy; Name: 'SCmdRefactorHierarchy'),
-    (Res: @SCmdRefactorConvert; Name: 'SCmdRefactorConvert'),
-    (Res: @SCmdRefactorSignature; Name: 'SCmdRefactorSignature'),
-    (Res: @SCmdRefactorExtract; Name: 'SCmdRefactorExtract'),
-    (Res: @SCmdRefactorDeclare; Name: 'SCmdRefactorDeclare'),
-    (Res: @SCmdViewToolWindows; Name: 'SCmdViewToolWindows'),
-    (Res: @SCmdViewLists; Name: 'SCmdViewLists'),
-    (Res: @SCmdViewCodeWindows; Name: 'SCmdViewCodeWindows'),
-    (Res: @SCmdViewEditor; Name: 'SCmdViewEditor'),
     (Res: @SCmdViewDebugBreakpoints; Name: 'SCmdViewDebugBreakpoints'),
     (Res: @SCmdViewDebugCallStack; Name: 'SCmdViewDebugCallStack'),
     (Res: @SCmdViewDebugWatches; Name: 'SCmdViewDebugWatches'),
@@ -836,6 +813,18 @@ const
     (Res: @SCmdViewDebugEventLog; Name: 'SCmdViewDebugEventLog'),
     (Res: @SCmdViewDebugMemoryLeaks; Name: 'SCmdViewDebugMemoryLeaks'),
     (Res: @SCmdViewDebugCpu; Name: 'SCmdViewDebugCpu'),
+    (Res: @SCmdViewToggleFormUnit; Name: 'SCmdViewToggleFormUnit'),
+    (Res: @SCmdViewUnits; Name: 'SCmdViewUnits'),
+    (Res: @SCmdViewForms; Name: 'SCmdViewForms'),
+    (Res: @SCmdViewEditor; Name: 'SCmdViewEditor'),
+    (Res: @SCmdViewZoomIn; Name: 'SCmdViewZoomIn'),
+    (Res: @SCmdViewZoomOut; Name: 'SCmdViewZoomOut'),
+    (Res: @SCmdViewZoomReset; Name: 'SCmdViewZoomReset'),
+    (Res: @SCmdViewWordWrap; Name: 'SCmdViewWordWrap'),
+    (Res: @SCmdViewMinimap; Name: 'SCmdViewMinimap'),
+    (Res: @SCmdViewStickyScroll; Name: 'SCmdViewStickyScroll'),
+    (Res: @SCmdViewCodeLens; Name: 'SCmdViewCodeLens'),
+    (Res: @SCmdViewParameterNames; Name: 'SCmdViewParameterNames'),
     (Res: @SCmdViewToolbars; Name: 'SCmdViewToolbars'),
     (Res: @SCmdViewToolbarsStandard; Name: 'SCmdViewToolbarsStandard'),
     (Res: @SCmdViewToolbarsDebug; Name: 'SCmdViewToolbarsDebug'),
@@ -847,59 +836,63 @@ const
     (Res: @SCmdViewDesktopsDebug; Name: 'SCmdViewDesktopsDebug'),
     (Res: @SCmdViewDesktopsSave; Name: 'SCmdViewDesktopsSave'),
     (Res: @SCmdViewDesktopsDelete; Name: 'SCmdViewDesktopsDelete'),
-    (Res: @SCmdViewWindowList; Name: 'SCmdViewWindowList'),
-    (Res: @SCmdViewNewEditWindow; Name: 'SCmdViewNewEditWindow'),
+    (Res: @SCmdViewWelcomePage; Name: 'SCmdViewWelcomePage'),
     (Res: @SCmdRefactor; Name: 'SCmdRefactor'),
     (Res: @SCmdRefactorRename; Name: 'SCmdRefactorRename'),
+    (Res: @SCmdRefactorRenameUnit; Name: 'SCmdRefactorRenameUnit'),
+    (Res: @SCmdRefactorMove; Name: 'SCmdRefactorMove'),
+    (Res: @SCmdRefactorDeclare; Name: 'SCmdRefactorDeclare'),
     (Res: @SCmdRefactorDeclareVariable; Name: 'SCmdRefactorDeclareVariable'),
     (Res: @SCmdRefactorDeclareField; Name: 'SCmdRefactorDeclareField'),
-    (Res: @SCmdRefactorExtractMethod; Name: 'SCmdRefactorExtractMethod'),
-    (Res: @SCmdRefactorExtractResourceString; Name: 'SCmdRefactorExtractResourceString'),
-    (Res: @SCmdRefactorExtractConstant; Name: 'SCmdRefactorExtractConstant'),
-    (Res: @SCmdRefactorEncapsulateField; Name: 'SCmdRefactorEncapsulateField'),
-    (Res: @SCmdRefactorRenameUnit; Name: 'SCmdRefactorRenameUnit'),
-    (Res: @SCmdRefactorConvertToFormat; Name: 'SCmdRefactorConvertToFormat'),
-    (Res: @SCmdRefactorConstParameters; Name: 'SCmdRefactorConstParameters'),
-    (Res: @SCmdRefactorSyncEdit; Name: 'SCmdRefactorSyncEdit'),
-    (Res: @SCmdRefactorCleanUses; Name: 'SCmdRefactorCleanUses'),
-    (Res: @SCmdRefactorCompleteCase; Name: 'SCmdRefactorCompleteCase'),
-    (Res: @SCmdRefactorRemoveWith; Name: 'SCmdRefactorRemoveWith'),
-    (Res: @SCmdRefactorChangeParams; Name: 'SCmdRefactorChangeParams'),
-    (Res: @SCmdRefactorSafeDelete; Name: 'SCmdRefactorSafeDelete'),
-    (Res: @SCmdRefactorInlineVariable; Name: 'SCmdRefactorInlineVariable'),
     (Res: @SCmdRefactorIntroduceVariable; Name: 'SCmdRefactorIntroduceVariable'),
     (Res: @SCmdRefactorIntroduceField; Name: 'SCmdRefactorIntroduceField'),
+    (Res: @SCmdRefactorInlineVariable; Name: 'SCmdRefactorInlineVariable'),
+    (Res: @SCmdRefactorExtract; Name: 'SCmdRefactorExtract'),
+    (Res: @SCmdRefactorExtractMethod; Name: 'SCmdRefactorExtractMethod'),
+    (Res: @SCmdRefactorExtractConstant; Name: 'SCmdRefactorExtractConstant'),
+    (Res: @SCmdRefactorExtractResourceString; Name: 'SCmdRefactorExtractResourceString'),
+    (Res: @SCmdRefactorSignature; Name: 'SCmdRefactorSignature'),
+    (Res: @SCmdRefactorChangeParams; Name: 'SCmdRefactorChangeParams'),
+    (Res: @SCmdRefactorConstParameters; Name: 'SCmdRefactorConstParameters'),
+    (Res: @SCmdRefactorEncapsulateField; Name: 'SCmdRefactorEncapsulateField'),
+    (Res: @SCmdRefactorSafeDelete; Name: 'SCmdRefactorSafeDelete'),
+    (Res: @SCmdRefactorConvert; Name: 'SCmdRefactorConvert'),
+    (Res: @SCmdRefactorConvertToFormat; Name: 'SCmdRefactorConvertToFormat'),
+    (Res: @SCmdRefactorCompleteCase; Name: 'SCmdRefactorCompleteCase'),
+    (Res: @SCmdRefactorRemoveWith; Name: 'SCmdRefactorRemoveWith'),
+    (Res: @SCmdRefactorSyncEdit; Name: 'SCmdRefactorSyncEdit'),
+    (Res: @SCmdRefactorHierarchy; Name: 'SCmdRefactorHierarchy'),
     (Res: @SCmdRefactorPullMembersUp; Name: 'SCmdRefactorPullMembersUp'),
     (Res: @SCmdRefactorPushMembersDown; Name: 'SCmdRefactorPushMembersDown'),
     (Res: @SCmdRefactorExtractSuperclass; Name: 'SCmdRefactorExtractSuperclass'),
     (Res: @SCmdRefactorExtractInterface; Name: 'SCmdRefactorExtractInterface'),
-    (Res: @SCmdRefactorMove; Name: 'SCmdRefactorMove'),
+    (Res: @SCmdRefactorCleanUses; Name: 'SCmdRefactorCleanUses'),
     (Res: @SCmdRefactorFindUnit; Name: 'SCmdRefactorFindUnit'),
     (Res: @SCmdProject; Name: 'SCmdProject'),
     (Res: @SCmdProjectAdd; Name: 'SCmdProjectAdd'),
     (Res: @SCmdProjectRemove; Name: 'SCmdProjectRemove'),
+    (Res: @SCmdProjectViewSource; Name: 'SCmdProjectViewSource'),
     (Res: @SCmdProjectGroupAdd; Name: 'SCmdProjectGroupAdd'),
     (Res: @SCmdProjectGroupOpen; Name: 'SCmdProjectGroupOpen'),
     (Res: @SCmdProjectGroupActivate; Name: 'SCmdProjectGroupActivate'),
-    (Res: @SCmdProjectAddToRepository; Name: 'SCmdProjectAddToRepository'),
-    (Res: @SCmdProjectViewSource; Name: 'SCmdProjectViewSource'),
+    (Res: @SCmdProjectCompile; Name: 'SCmdProjectCompile'),
+    (Res: @SCmdProjectBuild; Name: 'SCmdProjectBuild'),
+    (Res: @SCmdProjectSyntaxCheck; Name: 'SCmdProjectSyntaxCheck'),
+    (Res: @SCmdProjectCompileAll; Name: 'SCmdProjectCompileAll'),
+    (Res: @SCmdProjectBuildAll; Name: 'SCmdProjectBuildAll'),
+    (Res: @SCmdProjectInformation; Name: 'SCmdProjectInformation'),
+    (Res: @SCmdProjectResources; Name: 'SCmdProjectResources'),
     (Res: @SCmdProjectLanguages; Name: 'SCmdProjectLanguages'),
     (Res: @SCmdProjectLanguagesAdd; Name: 'SCmdProjectLanguagesAdd'),
     (Res: @SCmdProjectLanguagesRemove; Name: 'SCmdProjectLanguagesRemove'),
     (Res: @SCmdProjectLanguagesUpdate; Name: 'SCmdProjectLanguagesUpdate'),
-    (Res: @SCmdProjectCompile; Name: 'SCmdProjectCompile'),
-    (Res: @SCmdProjectBuild; Name: 'SCmdProjectBuild'),
-    (Res: @SCmdProjectSyntaxCheck; Name: 'SCmdProjectSyntaxCheck'),
-    (Res: @SCmdProjectInformation; Name: 'SCmdProjectInformation'),
-    (Res: @SCmdProjectCompileAll; Name: 'SCmdProjectCompileAll'),
-    (Res: @SCmdProjectBuildAll; Name: 'SCmdProjectBuildAll'),
     (Res: @SCmdProjectDeployment; Name: 'SCmdProjectDeployment'),
-    (Res: @SCmdProjectResources; Name: 'SCmdProjectResources'),
+    (Res: @SCmdProjectAddToRepository; Name: 'SCmdProjectAddToRepository'),
     (Res: @SCmdProjectOptions; Name: 'SCmdProjectOptions'),
     (Res: @SCmdRun; Name: 'SCmdRun'),
     (Res: @SCmdRunRun; Name: 'SCmdRunRun'),
     (Res: @SCmdRunWithoutDebugging; Name: 'SCmdRunWithoutDebugging'),
-    (Res: @SCmdRunTests; Name: 'SCmdRunTests'),
+    (Res: @SCmdRunRunTests; Name: 'SCmdRunRunTests'),
     (Res: @SCmdRunProfile; Name: 'SCmdRunProfile'),
     (Res: @SCmdRunParameters; Name: 'SCmdRunParameters'),
     (Res: @SCmdRunAttach; Name: 'SCmdRunAttach'),
@@ -931,11 +924,14 @@ const
     (Res: @SCmdToolsLanguage; Name: 'SCmdToolsLanguage'),
     (Res: @SCmdToolsLanguageKorean; Name: 'SCmdToolsLanguageKorean'),
     (Res: @SCmdToolsLanguageEnglish; Name: 'SCmdToolsLanguageEnglish'),
+    (Res: @SCmdToolsKeymap; Name: 'SCmdToolsKeymap'),
+    (Res: @SCmdToolsKeymapDefault; Name: 'SCmdToolsKeymapDefault'),
+    (Res: @SCmdToolsKeymapVisualStudio; Name: 'SCmdToolsKeymapVisualStudio'),
     (Res: @SCmdToolsPackageManager; Name: 'SCmdToolsPackageManager'),
     (Res: @SCmdToolsTemplateLibraries; Name: 'SCmdToolsTemplateLibraries'),
-    (Res: @SCmdToolsHistoryManager; Name: 'SCmdToolsHistoryManager'),
     (Res: @SCmdToolsConfigureTools; Name: 'SCmdToolsConfigureTools'),
     (Res: @SCmdWindow; Name: 'SCmdWindow'),
+    (Res: @SCmdViewNewEditWindow; Name: 'SCmdViewNewEditWindow'),
     (Res: @SCmdWindowNext; Name: 'SCmdWindowNext'),
     (Res: @SCmdWindowList; Name: 'SCmdWindowList'),
     (Res: @SCmdHelp; Name: 'SCmdHelp'),

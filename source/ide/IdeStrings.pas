@@ -98,6 +98,12 @@ resourcestring
   SGitMessage = '커밋 메시지';
   SGitCommitted = '커밋함: %s';
   SOptionsShowNonVisual = '비시각 컴포넌트 표시(&N)';
+  SOptionsEditor = '편집기';
+  SOptionsEditorFont = '편집기 글꼴(&F)';
+  SOptionsEditorFontSize = '크기(&S)';
+  SOptionsTabWidth = '탭 간격(&T)';
+  SOptionsAutoCompletion = '자동 코드 완성(&A)';
+  SOptionsTheme = '테마';
   SHideNonVisual = '비시각 컴포넌트 숨기기';
   SPromptMethodName = '메서드 이름';
   SExtractMethodExit = '선택한 줄에 Exit 나 Result 가 있어 메서드로 추출할 수 없습니다';
@@ -301,7 +307,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..266] of TSCResStringItem = (
+  IdeStringItems: array[0..272] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -384,6 +390,12 @@ const
     (Res: @SGitMessage; Name: 'SGitMessage'),
     (Res: @SGitCommitted; Name: 'SGitCommitted'),
     (Res: @SOptionsShowNonVisual; Name: 'SOptionsShowNonVisual'),
+    (Res: @SOptionsEditor; Name: 'SOptionsEditor'),
+    (Res: @SOptionsEditorFont; Name: 'SOptionsEditorFont'),
+    (Res: @SOptionsEditorFontSize; Name: 'SOptionsEditorFontSize'),
+    (Res: @SOptionsTabWidth; Name: 'SOptionsTabWidth'),
+    (Res: @SOptionsAutoCompletion; Name: 'SOptionsAutoCompletion'),
+    (Res: @SOptionsTheme; Name: 'SOptionsTheme'),
     (Res: @SHideNonVisual; Name: 'SHideNonVisual'),
     (Res: @SPromptMethodName; Name: 'SPromptMethodName'),
     (Res: @SExtractMethodExit; Name: 'SExtractMethodExit'),

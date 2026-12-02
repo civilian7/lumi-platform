@@ -26,9 +26,9 @@
 uses
   SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCTheme, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
+  Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
@@ -92,6 +92,15 @@ type
     Packages: string;
     { the tool bar's buttons left out: ids, "bar:<name>" for a whole bar (comma separated) }
     HiddenTools: string;
+    { the code editor (Tools > Options > Editor): its font, the tab width, completion after a dot by itself }
+    EditorFont: string;
+    EditorFontSize, TabWidth: Integer;
+    AutoCompletion: Boolean;
+    { the IDE's colours (Tools > Options > Theme, Delphi's Theme Manager): 'light' or 'dark' (SC's themes) }
+    Theme: string;
+    { the main window's place when it closed: left, top, right, bottom of its normal place and 1 when it was
+      maximized ('' the first time) }
+    WindowPlace: string;
     class function Defaults: TIdeOptions; static;
     function ToJson: string;
     class function FromJson(const AJson: string): TIdeOptions; static;
@@ -886,6 +895,7 @@ type
     { the commands' shortcuts as the keymap has them (Tools > Keymap): Delphi's are kept to go back to }
     procedure ApplyKeymap(const AKeymap: string);
     procedure ApplyOptions;
+    procedure ApplyEditorOptions(AEditor: TSCCodeEditor);
     procedure OptionsDialog;
     { Project | Options: lumi.json's program, unit paths and unit scopes (other keys kept) }
     function ReadProjectSetting(const AFolder, AName: string): string;
@@ -1044,6 +1054,9 @@ type
       (a test) returns the dialog without showing it }
     function ConfigurePalette(AShow: Boolean = True): Vcl.Forms.TForm;
     procedure KeepPaletteUsage;
+    { the main window's place into the options, and back at the start (on a monitor that is there) }
+    function WindowPlaceText: string;
+    procedure RestoreWindowPlace(const APlace: string);
     { the error list's title with its counts (errors, warnings) when there are any }
     function ErrorsTitle: string;
     procedure ToggleHiddenTool(const AId: string);
@@ -4287,8 +4300,42 @@ begin
 end;
 
 { what the palette learned (its counts, the recent ones), for the next start }
+function TIdeShell.WindowPlaceText: string;
+begin
+  Result := '';
+  if not HandleAllocated then
+    Exit;
+  var Placement: Win32.UI.WindowsAndMessaging.WINDOWPLACEMENT;
+  Placement.length := SizeOf(Placement);
+  if not Win32.UI.WindowsAndMessaging.GetWindowPlacement(Handle, Placement) then
+    Exit;
+  with Placement.rcNormalPosition do
+    Result := Format('%d,%d,%d,%d,%d', [Left, Top, Right, Bottom, Ord(Placement.showCmd = SW_SHOWMAXIMIZED)]);
+end;
+
+procedure TIdeShell.RestoreWindowPlace(const APlace: string);
+begin
+  var Parts := APlace.Split([',']);
+  if Length(Parts) <> 5 then
+    Exit;
+  var Place := Rect(StrToIntDef(Parts[0], 0), StrToIntDef(Parts[1], 0), StrToIntDef(Parts[2], 0), StrToIntDef(Parts[3], 0));
+  { not off every monitor (one unplugged since), and not too small to see }
+  if (Place.Width < 200) or (Place.Height < 150) or (Win32.Graphics.Gdi.MonitorFromRect(Place, Win32.Graphics.Gdi.MONITOR_DEFAULTTONULL) = 0) then
+    Exit;
+  var Placement: Win32.UI.WindowsAndMessaging.WINDOWPLACEMENT;
+  Placement.length := SizeOf(Placement);
+  Win32.UI.WindowsAndMessaging.GetWindowPlacement(Handle, Placement);
+  Placement.rcNormalPosition := Place;
+  Placement.showCmd := if Parts[4] = '1' then SW_SHOWMAXIMIZED else SW_SHOWNORMAL;
+  Win32.UI.WindowsAndMessaging.SetWindowPlacement(Handle, Placement);
+end;
+
 procedure TIdeShell.KeepPaletteUsage;
 begin
+  { the window's place too: its last state for the next start }
+  var Place := WindowPlaceText;
+  if Place <> '' then
+    Options.WindowPlace := Place;
   Options.PaletteUsage := Palette.UsageText;
   Options.PaletteRecent := Palette.RecentText;
   Options.PaletteFavorites := Palette.FavoritesText;
@@ -4760,13 +4807,19 @@ begin
   Result.SnapLines := True;
   Result.ShowNonVisual := True;
   Result.CloseOnSuccess := True;
+  Result.EditorFont := 'Courier New';
+  Result.EditorFontSize := 9;
+  Result.TabWidth := 2;
+  Result.AutoCompletion := True;
+  Result.Theme := 'light';
 end;
 
 function TIdeOptions.ToJson: string;
 begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
     'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
-    'hiddenTools', HiddenTools]);
+    'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'tabWidth', TabWidth,
+    'autoCompletion', AutoCompletion, 'theme', Theme, 'windowPlace', WindowPlace]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -4803,6 +4856,18 @@ begin
       Result.Packages := Doc.S['packages'];
     if Doc.Contains('hiddenTools') then
       Result.HiddenTools := Doc.S['hiddenTools'];
+    if Doc.Contains('editorFont') and (Doc.S['editorFont'] <> '') then
+      Result.EditorFont := Doc.S['editorFont'];
+    if Doc.Contains('editorFontSize') then
+      Result.EditorFontSize := EnsureRange(Doc.I['editorFontSize'], 6, 48);
+    if Doc.Contains('tabWidth') then
+      Result.TabWidth := EnsureRange(Doc.I['tabWidth'], 1, 16);
+    if Doc.Contains('autoCompletion') then
+      Result.AutoCompletion := Doc.B['autoCompletion'];
+    if Doc.Contains('windowPlace') then
+      Result.WindowPlace := Doc.S['windowPlace'];
+    if Doc.Contains('theme') then
+      Result.Theme := if SameText(Doc.S['theme'], 'dark') then 'dark' else 'light';
   finally
     Doc.Free;
   end;
@@ -5954,6 +6019,12 @@ begin
     if (PackageFile <> '') and FileExists(PackageFile) then
       InstallDesignPackage(PackageFile);
   Palette.Sort := TIdePaletteSort(Options.PaletteSort);
+  { the theme chosen before }
+  if Options.Theme = 'dark' then
+    SCTheme.SetTheme(ttDark);
+  { where the window was }
+  if Options.WindowPlace <> '' then
+    RestoreWindowPlace(Options.WindowPlace);
 end;
 
 procedure TIdeShell.SaveOptions;
@@ -5964,8 +6035,21 @@ begin
   TFile.WriteAllText(OptionsFile, Options.ToJson, TEncoding.UTF8);
 end;
 
+procedure TIdeShell.ApplyEditorOptions(AEditor: TSCCodeEditor);
+begin
+  AEditor.Fonts.Text.Name := Options.EditorFont;
+  AEditor.Fonts.Text.Size := Options.EditorFontSize;
+  AEditor.Tabs.Width := Options.TabWidth;
+  AEditor.CompletionProposal.Trigger.Active := Options.AutoCompletion;
+end;
+
 procedure TIdeShell.ApplyOptions;
 begin
+  if (Options.Theme = 'dark') <> SCTheme.IsDarkTheme then
+    SCTheme.SetTheme(if Options.Theme = 'dark' then ttDark else ttLight);
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+      ApplyEditorOptions(TSCCodeEditor(Tabs.Pages[Index].Controls[0]));
   for var Open in Designs do
   begin
     Open.Designer.Grid := Options.GridSize;
@@ -6003,7 +6087,7 @@ begin
     Holder.Tree.Parent := Dialog;
     Holder.Tree.Align := alLeft;
     Holder.Tree.Width := 180;
-    var Titles := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage)];
+    var Titles := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage), SRes(@SOptionsEditor), SRes(@SOptionsTheme)];
     for var Index := 0 to High(Titles) do
     begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
@@ -6045,9 +6129,53 @@ begin
     var Language := RadioGroupOf(Dialog, SRes(@SOptionsLanguage), ['한국어', 'English'], 16, 220);
     Language.Parent := Holder.Pages[1];
     Language.ItemIndex := if CurrentLangCode = 'en' then 1 else 0;
+    { Editor: its font and size, the tab width, completion after a dot }
+    var FontLabel := TSCLabel.Create(Dialog);
+    FontLabel.Parent := Holder.Pages[2];
+    FontLabel.Caption := SRes(@SOptionsEditorFont);
+    FontLabel.SetBounds(16, 16, 200, 20);
+    var FontBox := TSCEdit.Create(Dialog);
+    FontBox.Parent := Holder.Pages[2];
+    FontBox.Text := Options.EditorFont;
+    FontBox.SetBounds(16, 38, 220, 28);
+    var SizeLabel := TSCLabel.Create(Dialog);
+    SizeLabel.Parent := Holder.Pages[2];
+    SizeLabel.Caption := SRes(@SOptionsEditorFontSize);
+    SizeLabel.SetBounds(250, 16, 100, 20);
+    var SizeBox := TSpinEdit.Create(Dialog);
+    SizeBox.Parent := Holder.Pages[2];
+    SizeBox.Min := 6;
+    SizeBox.Max := 48;
+    SizeBox.Value := Options.EditorFontSize;
+    SizeBox.SetBounds(250, 38, 100, 28);
+    var TabLabel := TSCLabel.Create(Dialog);
+    TabLabel.Parent := Holder.Pages[2];
+    TabLabel.Caption := SRes(@SOptionsTabWidth);
+    TabLabel.SetBounds(16, 78, 200, 20);
+    var TabBox := TSpinEdit.Create(Dialog);
+    TabBox.Parent := Holder.Pages[2];
+    TabBox.Min := 1;
+    TabBox.Max := 16;
+    TabBox.Value := Options.TabWidth;
+    TabBox.SetBounds(16, 100, 100, 28);
+    var AutoBox := TSCCheckBox.Create(Dialog);
+    AutoBox.Parent := Holder.Pages[2];
+    AutoBox.Caption := SRes(@SOptionsAutoCompletion);
+    AutoBox.Checked := Options.AutoCompletion;
+    AutoBox.SetBounds(16, 144, 300, 24);
+    { Theme: SC's light and dark }
+    var ThemeChoice := RadioGroupOf(Dialog, SRes(@SOptionsTheme), ['Light', 'Dark'], 16, 220);
+    ThemeChoice.Parent := Holder.Pages[3];
+    ThemeChoice.ItemIndex := if Options.Theme = 'dark' then 1 else 0;
     Holder.Tree.OnSelectionChange := Holder.TreeSelected;
     if Dialog.ShowModal <> mrOk then
       Exit;
+    Options.Theme := if ThemeChoice.ItemIndex = 1 then 'dark' else 'light';
+    if Trim(FontBox.Text) <> '' then
+      Options.EditorFont := Trim(FontBox.Text);
+    Options.EditorFontSize := Round(SizeBox.Value);
+    Options.TabWidth := Round(TabBox.Value);
+    Options.AutoCompletion := AutoBox.Checked;
     Options.GridSize := Round(Grid.Value);
     Options.ShowGrid := ShowGrid.Checked;
     Options.SnapLines := Snap.Checked;
@@ -8534,6 +8662,7 @@ begin
   Result.OnContextPopup := EditorContextPopup;
   Result.MinimapVisible := EditorsMinimap;
   Result.WordWrapActive := EditorsWordWrap;
+  ApplyEditorOptions(Result);
   RefreshCodeLens(Result, AFileName);
   RefreshParameterHints(Result, AFileName);
   ApplyStickyScroll(Result);
@@ -16016,6 +16145,22 @@ begin
       var Design := if Length(Shell.Designs) = 1 then Shell.Designs[0] else nil;
       { the picture of the design (out: design.bmp) }
       Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'design.bmp');
+      { the main window's place: read, then put back the same way }
+      var PlaceBefore := Shell.WindowPlaceText;
+      Shell.RestoreWindowPlace(PlaceBefore);
+      Check('window place kept', (PlaceBefore <> '') and (Shell.WindowPlaceText = PlaceBefore) and
+        (TIdeOptions.FromJson('{"windowPlace":"1,2,3,4,0"}').WindowPlace = '1,2,3,4,0'), PlaceBefore + ' / ' + Shell.WindowPlaceText);
+      { Tools > Options > Theme: dark, its picture (out: dark.bmp), then light again }
+      Shell.Options.Theme := 'dark';
+      Shell.ApplyOptions;
+      Pump;
+      var WentDark := SCTheme.IsDarkTheme;
+      Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'dark.bmp');
+      Shell.Options.Theme := 'light';
+      Shell.ApplyOptions;
+      Pump;
+      Check('theme: dark and back', WentDark and not SCTheme.IsDarkTheme and
+        (TIdeOptions.FromJson('{"theme":"dark"}').Theme = 'dark'), BoolToStr(WentDark, True));
       { the designer zoomed (Ctrl+wheel) on a form without a window: drawn magnified, and a control is found where
         it is shown (out: design-zoom.bmp) }
       if Assigned(Design) and (Design.Surface.ChildCount > 0) then
@@ -16605,6 +16750,22 @@ begin
         Primary.Modified := False;
       end;
       Check('new edit window', SharedOk and FindCommand('view.newEditWindow').IsEnabled, SharedText);
+      { Tools > Options > Editor: the open editors take the font, its size, the tab width and the completion after
+        a dot; kept in the options' JSON }
+      var KeptOptions := Shell.Options;
+      Shell.Options.EditorFont := 'Consolas';
+      Shell.Options.EditorFontSize := 13;
+      Shell.Options.TabWidth := 4;
+      Shell.Options.AutoCompletion := True;
+      Shell.ApplyOptions;
+      var OptionsEditor := Shell.ActiveEditor;
+      var EditorTook := Assigned(OptionsEditor) and (OptionsEditor.Fonts.Text.Name = 'Consolas') and (OptionsEditor.Fonts.Text.Size = 13) and
+        (OptionsEditor.Tabs.Width = 4) and OptionsEditor.CompletionProposal.Trigger.Active;
+      var RoundTrip := TIdeOptions.FromJson(Shell.Options.ToJson);
+      Shell.Options := KeptOptions;
+      Shell.ApplyOptions;
+      Check('editor options', EditorTook and (RoundTrip.EditorFont = 'Consolas') and (RoundTrip.EditorFontSize = 13) and
+        (RoundTrip.TabWidth = 4) and RoundTrip.AutoCompletion, BoolToStr(EditorTook, True));
       { File > New > Customize: a chosen repository item in the New menu, its command making it }
       Shell.NewMenuItems := ['CheckItem'];
       Shell.BuildMenu;

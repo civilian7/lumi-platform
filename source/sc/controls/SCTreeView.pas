@@ -4685,7 +4685,9 @@ begin
       if not SCResolveColor(LStyle.Bg, SC_STYLE_TRANSPARENT, LBgCol) then
       begin
         LBgCol := Color;
-        if (LBgCol = clNone) or (LBgCol = clDefault) then
+        { [platform] clWindow and clBtnFace (the defaults, a parent's colour taken over) are the theme's background too - the
+          light theme's is white as well, the dark one's is not: a tree left at clWindow stayed white }
+        if (LBgCol = clNone) or (LBgCol = clDefault) or (LBgCol = clWindow) or (LBgCol = clBtnFace) then
         begin
           LBgCol := Theme('bg');
         end;

@@ -6125,6 +6125,18 @@ begin
   LLocalX := LBar.X;
   LLocalY := LBar.Y - LTabBarTop;
 
+  { [platform] 가운데 단추: 그 탭을 닫는다(브라우저·VS·델파이처럼). 닫기 단추와 같은 길(CloseTab) — 고정 탭·
+    OnBeforeTabClose 판정을 그대로 거친다. 닫기 단추가 없는 탭은 닫지 않는다. }
+  if AButton = mbMiddle then
+  begin
+    LTabIdx := HitTestTab(LLocalX, LLocalY);
+    if (LTabIdx >= 0) and ShouldShowCloseButton(LTabIdx) then
+    begin
+      CloseTab(LTabIdx);
+    end;
+    Exit;
+  end;
+
   { 우클릭 컨텍스트 메뉴 }
   if AButton = mbRight then
   begin

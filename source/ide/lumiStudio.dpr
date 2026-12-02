@@ -97,6 +97,9 @@ type
     { the code editor (Tools > Options > Editor): its font, the tab width, completion after a dot by itself }
     EditorFont: string;
     EditorFontSize, TabWidth: Integer;
+    { the IDE's own font (its panels, menus' owner): empty and 0 for the default }
+    UIFont: string;
+    UIFontSize: Integer;
     AutoCompletion: Boolean;
     { what nothing uses (the compiler's hints: local variables, private members, local routines, units of uses) drawn
       faded, not underlined }
@@ -384,6 +387,9 @@ type
     ClassTree: TTreeView;
     { Call Hierarchy / Type Hierarchy (d7studio's views): one tree, filled by the last of the two asked }
     HierarchyTree: TTreeView;
+    { the IDE's font as it started (Options' empty font and size go back to it) }
+    DefaultUIFont, AppliedUIFont: string;
+    DefaultUIFontSize, AppliedUIFontSize: Integer;
     { Peek Definition: the declaration under a line of an editor, in its code (a view zone): the file, its line, the
       lines shown }
     PeekHost: TSCCodeEditor;
@@ -5376,6 +5382,8 @@ begin
   Result.CloseOnSuccess := True;
   Result.EditorFont := 'Courier New';
   Result.EditorFontSize := 9;
+  Result.UIFont := '';
+  Result.UIFontSize := 0;
   Result.TabWidth := 2;
   Result.AutoCompletion := True;
   Result.FadeUnused := True;
@@ -5394,7 +5402,7 @@ function TIdeOptions.ToJson: string;
 begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
     'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
-    'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'tabWidth', TabWidth,
+    'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'tabWidth', TabWidth,
     'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'theme', Theme, 'windowPlace', WindowPlace]);
   try
     Result := Doc.ToJSON(False);
@@ -5436,6 +5444,10 @@ begin
       Result.EditorFont := Doc.S['editorFont'];
     if Doc.Contains('editorFontSize') then
       Result.EditorFontSize := EnsureRange(Doc.I['editorFontSize'], 6, 48);
+    if Doc.Contains('uiFont') then
+      Result.UIFont := Doc.S['uiFont'];
+    if Doc.Contains('uiFontSize') then
+      Result.UIFontSize := EnsureRange(Doc.I['uiFontSize'], 0, 24);
     if Doc.Contains('tabWidth') then
       Result.TabWidth := EnsureRange(Doc.I['tabWidth'], 1, 16);
     if Doc.Contains('autoCompletion') then
@@ -7092,6 +7104,48 @@ end;
 
 procedure TIdeShell.ApplyOptions;
 begin
+  { the IDE's font: the panels' (the file tree's as it started) }
+  if DefaultUIFont = '' then
+  begin
+    DefaultUIFont := FileTree.Font.Name;
+    DefaultUIFontSize := FileTree.Font.Size;
+    AppliedUIFont := DefaultUIFont;
+    AppliedUIFontSize := DefaultUIFontSize;
+  end;
+  var WantedFont := if Options.UIFont <> '' then Options.UIFont else DefaultUIFont;
+  var WantedSize := if Options.UIFontSize > 0 then Options.UIFontSize else DefaultUIFontSize;
+  if not SameText(AppliedUIFont, WantedFont) or (AppliedUIFontSize <> WantedSize) then
+  begin
+    { the controls with the window's font follow it (the SC ones do not take their parent's); a font of their own stays -
+      the code editors', the bold headers' }
+    var OldName := AppliedUIFont;
+    var OldSize := AppliedUIFontSize;
+    var Follow: TProc<TWinControl>;
+    Follow := procedure(AParent: TWinControl)
+      begin
+        for var Index := 0 to AParent.ControlCount - 1 do
+        begin
+          var Child := AParent.Controls[Index];
+          { a form being designed: the user's, as it is }
+          var Designed := False;
+          for var Open in Designs do
+            Designed := Designed or (TObject(Child) = TObject(Open.Surface));
+          if Designed then
+            Continue;
+          if not (Child is TSCCodeEditor) and SameText(Child.Font.Name, OldName) and (Child.Font.Size = OldSize) then
+          begin
+            Child.Font.Name := WantedFont;
+            Child.Font.Size := WantedSize;
+          end;
+          if Child is TWinControl then
+            Follow(TWinControl(Child));
+        end;
+      end;
+    Follow(Self);
+    Follow := nil;
+    AppliedUIFont := WantedFont;
+    AppliedUIFontSize := WantedSize;
+  end;
   if (Options.Theme = 'dark') <> SCTheme.IsDarkTheme then
     SCTheme.SetTheme(if Options.Theme = 'dark' then ttDark else ttLight);
   for var Index := 0 to Tabs.PageCount - 1 do
@@ -7269,6 +7323,25 @@ begin
     var ThemeChoice := RadioGroupOf(Dialog, SRes(@SOptionsTheme), ['Light', 'Dark'], 16, 220);
     ThemeChoice.Parent := Holder.Pages[3];
     ThemeChoice.ItemIndex := if Options.Theme = 'dark' then 1 else 0;
+    { the IDE's font (empty: the default) }
+    var UIFontLabel := TSCLabel.Create(Dialog);
+    UIFontLabel.Parent := Holder.Pages[3];
+    UIFontLabel.Caption := SRes(@SOptionsUIFont);
+    UIFontLabel.SetBounds(252, 16, 200, 20);
+    var UIFontBox := TSCEdit.Create(Dialog);
+    UIFontBox.Parent := Holder.Pages[3];
+    UIFontBox.Text := Options.UIFont;
+    UIFontBox.SetBounds(252, 38, 200, 28);
+    var UISizeLabel := TSCLabel.Create(Dialog);
+    UISizeLabel.Parent := Holder.Pages[3];
+    UISizeLabel.Caption := SRes(@SOptionsUIFontSize);
+    UISizeLabel.SetBounds(252, 74, 100, 20);
+    var UISizeBox := TSpinEdit.Create(Dialog);
+    UISizeBox.Parent := Holder.Pages[3];
+    UISizeBox.Min := 0;
+    UISizeBox.Max := 24;
+    UISizeBox.Value := Options.UIFontSize;
+    UISizeBox.SetBounds(252, 96, 100, 28);
     { Formatter: Insight.Format's options, the sample formatted with them as they change }
     var Formatter := TFormatPage.Create(Dialog);
     var FormatPage := Holder.Pages[4];
@@ -7338,6 +7411,8 @@ begin
     Options.FormatKeywords := case Formatter.Keywords.ItemIndex of 1: 'lower'; 2: 'upper'; else '';
     Options.FormatOnSave := SaveFormatBox.Checked;
     Options.Theme := if ThemeChoice.ItemIndex = 1 then 'dark' else 'light';
+    Options.UIFont := Trim(UIFontBox.Text);
+    Options.UIFontSize := Round(UISizeBox.Value);
     if Trim(FontBox.Text) <> '' then
       Options.EditorFont := Trim(FontBox.Text);
     Options.EditorFontSize := Round(SizeBox.Value);
@@ -18757,6 +18832,26 @@ begin
       Shell.RestoreWindowPlace(PlaceBefore);
       Check('window place kept', (PlaceBefore <> '') and (Shell.WindowPlaceText = PlaceBefore) and
         (TIdeOptions.FromJson('{"windowPlace":"1,2,3,4,0"}').WindowPlace = '1,2,3,4,0'), PlaceBefore + ' / ' + Shell.WindowPlaceText);
+      { Tools > Options > Theme > the IDE's font: the panels take it, its picture (out: uifont.bmp), then the default again }
+      var FontBefore := Shell.FileTree.Font.Name;
+      { the designed form's own controls keep theirs }
+      var DesignedFont := '';
+      if (Length(Shell.Designs) > 0) and (Shell.Designs[0].Surface.ControlCount > 0) then
+        DesignedFont := Shell.Designs[0].Surface.Controls[0].Font.Name;
+      Shell.Options.UIFont := 'Consolas';
+      Shell.Options.UIFontSize := 11;
+      Shell.ApplyOptions;
+      Pump;
+      var PanelFont := Shell.FileTree.Font.Name;
+      var PanelSize := Shell.FileTree.Font.Size;
+      var DesignedKept := (DesignedFont = '') or (Shell.Designs[0].Surface.Controls[0].Font.Name = DesignedFont);
+      Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'uifont.bmp');
+      Shell.Options.UIFont := '';
+      Shell.Options.UIFontSize := 0;
+      Shell.ApplyOptions;
+      Pump;
+      Check('ui font', DesignedKept and (DesignedFont <> '') and (PanelFont = 'Consolas') and (PanelSize = 11) and (Shell.FileTree.Font.Name = FontBefore) and (Shell.Errors.Font.Name = FontBefore) and
+        (TIdeOptions.FromJson('{"uiFont":"Arial","uiFontSize":10}').UIFont = 'Arial'), PanelFont + ' ' + IntToStr(PanelSize) + ' designed ' + DesignedFont + ' ' + BoolToStr(DesignedKept, True));
       { Tools > Options > Theme: dark, its picture (out: dark.bmp), then light again }
       Shell.Options.Theme := 'dark';
       Shell.ApplyOptions;

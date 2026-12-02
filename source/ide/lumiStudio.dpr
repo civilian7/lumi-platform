@@ -106,6 +106,8 @@ type
     LeftTabs, RightTabs, BottomTabs: string;
     { the file explorer: the folders pinned beside the project's (';' between them), its Show switches, Follow the Editor }
     FilesPinned: string;
+    { Install Packages' unchecked packages: listed, not loaded (';' between them) }
+    DisabledPackages: string;
     FilesSourceOnly, FilesBuildOutput, FilesHidden, FilesFollow: Boolean;
     AutoCompletion: Boolean;
     { what nothing uses (the compiler's hints: local variables, private members, local routines, units of uses) drawn
@@ -1199,6 +1201,10 @@ type
     { a package taken out again: its components off the palette, the package unloaded; False while an open
       form uses one of them (Delphi refuses then too) }
     function UninstallDesignPackage(const AFileName: string): Boolean;
+    { Component > Install Packages (Delphi's): the packages with their check boxes, Add..., Remove, Show in Folder }
+    procedure InstallPackagesDialog;
+    { the list as the dialog leaves it: the checked loaded, the others unloaded and remembered as off; the failures' text }
+    function ApplyPackageList(const AFiles: TArray<string>; const AEnabled: TArray<Boolean>): string;
     { the installed packages into the options (kept for the next start) }
     procedure SaveInstalledPackages;
     { Project > Add to Repository (Delphi's Object Repository): a form's unit and .form file copied to
@@ -3560,37 +3566,9 @@ begin
         if AssistantInput.CanFocus then
           AssistantInput.SetFocus;
       end
-  else if AId = 'component.installPackages' then
-    Result := procedure
-      begin
-        var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
-        try
-          FileDialog.Filter := 'lumi packages (*.fpl)|*.fpl';
-          if FileDialog.Execute(Handle) then
-          begin
-            var Failure := InstallDesignPackage(FileDialog.FileName);
-            if Failure <> '' then
-              UI.Dialogs.ShowMessageBox(Failure)
-            else
-              SaveInstalledPackages;
-          end;
-        finally
-          FileDialog.Free;
-        end;
-      end
-  { the installed packages: the one chosen is removed }
-  else if AId = 'tools.packageManager' then
-    Result := procedure
-      begin
-        var Names: TArray<string> := nil;
-        for var Installed in InstalledPackages do
-          Names := Names + [Installed.FileName];
-        if Names = nil then
-          Exit;
-        var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdToolsPackageManager)), Names);
-        if (Chosen >= 0) and (Chosen <= High(Names)) and UninstallDesignPackage(Names[Chosen]) then
-          SaveInstalledPackages;
-      end
+  { Delphi's Install Packages: the list, each one on or off, Add, Remove (the package manager too) }
+  else if (AId = 'component.installPackages') or (AId = 'tools.packageManager') then
+    Result := procedure begin InstallPackagesDialog; end
   else if AId = 'component.createTemplate' then
     Result := procedure
       begin
@@ -5706,6 +5684,7 @@ begin
   Result.RightTabs := '';
   Result.BottomTabs := '';
   Result.FilesPinned := '';
+  Result.DisabledPackages := '';
   Result.FilesSourceOnly := False;
   Result.FilesBuildOutput := False;
   Result.FilesHidden := False;
@@ -5728,7 +5707,7 @@ function TIdeOptions.ToJson: string;
 begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
     'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
-    'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'bottomFullWidth', BottomFullWidth, 'leftTabs', LeftTabs, 'rightTabs', RightTabs, 'bottomTabs', BottomTabs, 'filesPinned', FilesPinned, 'filesSourceOnly', FilesSourceOnly, 'filesBuildOutput', FilesBuildOutput, 'filesHidden', FilesHidden, 'filesFollow', FilesFollow, 'tabWidth', TabWidth,
+    'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'bottomFullWidth', BottomFullWidth, 'leftTabs', LeftTabs, 'rightTabs', RightTabs, 'bottomTabs', BottomTabs, 'filesPinned', FilesPinned, 'disabledPackages', DisabledPackages, 'filesSourceOnly', FilesSourceOnly, 'filesBuildOutput', FilesBuildOutput, 'filesHidden', FilesHidden, 'filesFollow', FilesFollow, 'tabWidth', TabWidth,
     'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'theme', Theme, 'windowPlace', WindowPlace]);
   try
     Result := Doc.ToJSON(False);
@@ -5784,6 +5763,8 @@ begin
       Result.BottomTabs := Doc.S['bottomTabs'];
     if Doc.Contains('filesPinned') then
       Result.FilesPinned := Doc.S['filesPinned'];
+    if Doc.Contains('disabledPackages') then
+      Result.DisabledPackages := Doc.S['disabledPackages'];
     if Doc.Contains('filesSourceOnly') then
       Result.FilesSourceOnly := Doc.B['filesSourceOnly'];
     if Doc.Contains('filesBuildOutput') then
@@ -10284,6 +10265,110 @@ begin
   Delete(InstalledPackages, At, 1);
   FillPalette;
   Result := True;
+end;
+
+function TIdeShell.ApplyPackageList(const AFiles: TArray<string>; const AEnabled: TArray<Boolean>): string;
+begin
+  Result := '';
+  { gone from the list or unchecked: unloaded }
+  for var Installed in Copy(InstalledPackages) do
+  begin
+    var Wanted := False;
+    for var Index := 0 to High(AFiles) do
+      if SameText(AFiles[Index], Installed.FileName) and AEnabled[Index] then
+        Wanted := True;
+    if not Wanted and not UninstallDesignPackage(Installed.FileName) then
+      Result := Result + Format(SRes(@SPackagesInUse), [ExtractFileName(Installed.FileName)]) + sLineBreak;
+  end;
+  { checked: loaded }
+  var Disabled: TArray<string> := nil;
+  for var Index := 0 to High(AFiles) do
+    if AEnabled[Index] then
+    begin
+      var Failure := InstallDesignPackage(AFiles[Index]);
+      if Failure <> '' then
+        Result := Result + ExtractFileName(AFiles[Index]) + ': ' + Failure + sLineBreak;
+    end
+    else
+      Disabled := Disabled + [AFiles[Index]];
+  Options.DisabledPackages := string.Join(';', Disabled);
+  SaveInstalledPackages;
+end;
+
+procedure TIdeShell.InstallPackagesDialog;
+begin
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdComponentInstallPackages)), 560, 400);
+  try
+    var Paths: TArray<string> := nil;
+    var List := TListBox.Create(Dialog);
+    List.Parent := Dialog;
+    List.ShowCheckBoxes := True;
+    List.SetBounds(12, 12, 420, 300);
+    var AddRow: TProc<string, Boolean> := procedure(AFile: string; AChecked: Boolean)
+      begin
+        Paths := Paths + [AFile];
+        List.Items.Add(ExtractFileName(AFile) + '   ' + ExtractFileDir(AFile));
+        List.Items[List.Items.Count - 1].Checked := AChecked;
+      end;
+    for var Installed in InstalledPackages do
+      AddRow(Installed.FileName, True);
+    for var Off in Options.DisabledPackages.Split([';']) do
+      if Off <> '' then
+        AddRow(Off, False);
+    var Add := TSCButton.Create(Dialog);
+    Add.Parent := Dialog;
+    Add.Caption := SRes(@SToolAdd);
+    Add.SetBounds(444, 12, 100, 28);
+    Add.OnClick := ToolButtonHandler(procedure
+      begin
+        var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+        try
+          FileDialog.Filter := 'lumi packages (*.fpl)|*.fpl';
+          if FileDialog.Execute(Handle) then
+          begin
+            for var Known in Paths do
+              if SameText(Known, FileDialog.FileName) then
+                Exit;
+            AddRow(FileDialog.FileName, True);
+          end;
+        finally
+          FileDialog.Free;
+        end;
+      end);
+    var Remove := TSCButton.Create(Dialog);
+    Remove.Parent := Dialog;
+    Remove.Caption := SRes(@SToolRemove);
+    Remove.SetBounds(444, 46, 100, 28);
+    Remove.OnClick := ToolButtonHandler(procedure
+      begin
+        var At := List.SelectedIndex;
+        if (At < 0) or (At > High(Paths)) then
+          Exit;
+        Delete(Paths, At, 1);
+        List.Items.Delete(At);
+      end);
+    var ShowIt := TSCButton.Create(Dialog);
+    ShowIt.Parent := Dialog;
+    ShowIt.Caption := PlainCaption(SRes(@SPackagesShowInFolder));
+    ShowIt.SetBounds(444, 80, 100, 28);
+    ShowIt.OnClick := ToolButtonHandler(procedure
+      begin
+        var At := List.SelectedIndex;
+        if (At >= 0) and (At <= High(Paths)) then
+          ShellExecuteW(0, 'open', 'explorer.exe', PWideChar(UnicodeString('/select,"' + Paths[At] + '"')), nil, SW_SHOWNORMAL);
+      end);
+    DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    var Enabled: TArray<Boolean> := nil;
+    for var Index := 0 to High(Paths) do
+      Enabled := Enabled + [List.Items[Index].Checked];
+    var Failures := ApplyPackageList(Paths, Enabled);
+    if Failures <> '' then
+      UI.Dialogs.ShowMessageBox(Failures.TrimRight);
+  finally
+    Dialog.Free;
+  end;
 end;
 
 procedure TIdeShell.SaveInstalledPackages;
@@ -20258,6 +20343,12 @@ begin
         var LampOnPalette := string.Join(',', Shell.Palette.VisibleNames).Contains('TCheckLamp');
         var LampClass := GetClass('TCheckLamp');
         var Installed := Length(Shell.InstalledPackages);
+        { Install Packages unchecked: unloaded, remembered off; checked again: loaded, nothing off }
+        var OffFailures := Shell.ApplyPackageList([CheckPackage], [False]);
+        var OffListed := Shell.Options.DisabledPackages.Contains(CheckPackage) and (Length(Shell.InstalledPackages) = 0);
+        var OnFailures := Shell.ApplyPackageList([CheckPackage], [True]);
+        Check('install packages: off and on', (OffFailures = '') and OffListed and (OnFailures = '') and
+          (Shell.Options.DisabledPackages = '') and (Length(Shell.InstalledPackages) = 1), OffFailures + ' / ' + OnFailures);
         var Removed := Shell.UninstallDesignPackage(CheckPackage);
         Check('install packages', (InstallFailure = '') and LampOnPalette and Assigned(LampClass) and (Installed = 1) and Removed and
           (Length(Shell.InstalledPackages) = 0) and not string.Join(',', Shell.Palette.VisibleNames).Contains('TCheckLamp') and

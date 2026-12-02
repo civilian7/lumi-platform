@@ -95,6 +95,8 @@ resourcestring
   SFilesPin = '폴더 고정(&P)...';
   SFilesUnpin = '고정 풀기(&U)';
   SFilesFollow = '편집기 따라가기(&W)';
+  SPackagesShowInFolder = '폴더에서 보기(&S)';
+  SPackagesInUse = '디자인 중인 폼이 쓰고 있어 내리지 못했습니다: %s';
   SPromptFileName = '이름';
   SDeclarationNotFound = '선언을 찾지 못했습니다';
   SParameterHint = '매개변수 힌트';
@@ -409,7 +411,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..374] of TSCResStringItem = (
+  IdeStringItems: array[0..376] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -489,6 +491,8 @@ const
     (Res: @SFilesPin; Name: 'SFilesPin'),
     (Res: @SFilesUnpin; Name: 'SFilesUnpin'),
     (Res: @SFilesFollow; Name: 'SFilesFollow'),
+    (Res: @SPackagesShowInFolder; Name: 'SPackagesShowInFolder'),
+    (Res: @SPackagesInUse; Name: 'SPackagesInUse'),
     (Res: @SPromptFileName; Name: 'SPromptFileName'),
     (Res: @SDeclarationNotFound; Name: 'SDeclarationNotFound'),
     (Res: @SParameterHint; Name: 'SParameterHint'),

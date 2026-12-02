@@ -28,7 +28,7 @@ uses
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCTheme, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi,
+  Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, TextEditor.CodeFolding.Ranges,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
@@ -1183,6 +1183,11 @@ type
     { the active editor's unit: what Delphi's structure view shows for code }
     procedure RefreshCodeStructure;
     procedure MarkStructure(ALine: Integer; ANode: TTreeNode);
+    { Delphi's fold commands: 'current' (the innermost block the caret is in), 'uncurrent', 'methods' (the
+      routines' bodies), 'types' (their declarations), 'regions' ($REGION) }
+    procedure FoldCommand(const AWhat: string);
+    { the selected lines (none: the caret's and the next) joined into one, or sorted (a selection only) - one undo }
+    procedure LinesCommand(const AWhat: string);
     procedure FollowCaretInStructure;
     { a code node: its line in the editor }
     procedure GoToStructureNode(ANode: TTreeNode);
@@ -1969,6 +1974,20 @@ begin
       if Assigned(ActiveEditor) then
         ActiveEditor.FoldAll;
     end, 'editor', '', '', '', Self);
+  RegisterCommand('editor.foldCurrent', function: string begin Result := SRes(@SMenuFoldCurrent); end,
+    procedure(ACall: TCommandCall) begin FoldCommand('current'); end, 'editor', '', '', '', Self);
+  RegisterCommand('editor.unfoldCurrent', function: string begin Result := SRes(@SMenuUnfoldCurrent); end,
+    procedure(ACall: TCommandCall) begin FoldCommand('uncurrent'); end, 'editor', '', '', '', Self);
+  RegisterCommand('editor.foldMethods', function: string begin Result := SRes(@SMenuFoldMethods); end,
+    procedure(ACall: TCommandCall) begin FoldCommand('methods'); end, 'editor', '', '', '', Self);
+  RegisterCommand('editor.foldTypes', function: string begin Result := SRes(@SMenuFoldTypes); end,
+    procedure(ACall: TCommandCall) begin FoldCommand('types'); end, 'editor', '', '', '', Self);
+  RegisterCommand('editor.foldRegions', function: string begin Result := SRes(@SMenuFoldRegions); end,
+    procedure(ACall: TCommandCall) begin FoldCommand('regions'); end, 'editor', '', '', '', Self);
+  RegisterCommand('editor.joinLines', function: string begin Result := SRes(@SEditJoinLines); end,
+    procedure(ACall: TCommandCall) begin LinesCommand('join'); end, 'editor', '', '', '', Self);
+  RegisterCommand('editor.sortLines', function: string begin Result := SRes(@SEditSortLines); end,
+    procedure(ACall: TCommandCall) begin LinesCommand('sort'); end, 'editor', '', '', '', Self);
   RegisterCommand('editor.unfoldAll', function: string begin Result := SRes(@SMenuUnfoldAll); end,
     procedure(ACall: TCommandCall)
     begin
@@ -5446,7 +5465,8 @@ begin
       'refactor.move', 'refactor.pullMembersUp', 'refactor.pushMembersDown', '<',
     '>' + SRes(@SMenuSurround), 'edit.surround.begin', 'edit.surround.tryFinally', 'edit.surround.tryExcept',
       'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '<', '-',
-    '>' + SRes(@SMenuFolding), 'editor.foldAll', 'editor.unfoldAll', '<', '-',
+    '>' + SRes(@SMenuFolding), 'editor.foldCurrent', 'editor.unfoldCurrent', '-', 'editor.foldMethods', 'editor.foldTypes',
+    'editor.foldRegions', '-', 'editor.foldAll', 'editor.unfoldAll', '<', '-',
     'edit.cut', 'edit.copy', 'edit.paste', '-',
     'edit.duplicateLine', 'git.blameLine', '-',
     '>' + SRes(@SMenuEncoding), 'editor.encoding.utf8', 'editor.encoding.utf8bom', 'editor.encoding.utf16le',
@@ -7711,6 +7731,142 @@ begin
   UsesNode.Expanded := False;
   TypesNode.Expanded := True;
   RoutinesNode.Expanded := True;
+end;
+
+procedure TIdeShell.LinesCommand(const AWhat: string);
+begin
+  var Editor := ActiveEditor;
+  if Editor = nil then
+    Exit;
+  var First, Last: Integer;
+  if Editor.SelectionAvailable then
+  begin
+    First := Min(Editor.SelectionStartPosition.Line, Editor.SelectionEndPosition.Line);
+    Last := Max(Editor.SelectionStartPosition.Line, Editor.SelectionEndPosition.Line);
+    { a selection ending at a line's start does not take that line }
+    var Ending := if Editor.SelectionEndPosition.Line >= Editor.SelectionStartPosition.Line then Editor.SelectionEndPosition
+      else Editor.SelectionStartPosition;
+    if (Last > First) and (Ending.Char <= 1) then
+      Dec(Last);
+  end
+  else
+  begin
+    if AWhat = 'sort' then
+      Exit;
+    First := Editor.TextPosition.Line;
+    Last := First + 1;
+  end;
+  Last := Min(Last, Editor.Lines.Count - 1);
+  if Last <= First then
+    Exit;
+  var Lines := TStringList.Create;
+  try
+    for var Index := First to Last do
+      Lines.Add(Editor.Lines[Index]);
+    var Text := '';
+    if AWhat = 'join' then
+    begin
+      Text := TrimRight(Lines[0]);
+      for var Index := 1 to Lines.Count - 1 do
+        if Trim(Lines[Index]) <> '' then
+          Text := Text + (if Text = '' then '' else ' ') + Trim(Lines[Index]);
+    end
+    else
+    begin
+      Lines.Sort;
+      Text := string.Join(sLineBreak, Lines.ToStringArray);
+    end;
+    Editor.SelectionStartPosition := GetPosition(1, First);
+    Editor.SelectionEndPosition := GetPosition(Length(Editor.Lines[Last]) + 1, Last);
+    Editor.SelectedText := Text;
+  finally
+    Lines.Free;
+  end;
+end;
+
+procedure TIdeShell.FoldCommand(const AWhat: string);
+var
+  Editor: TSCCodeEditor;
+
+  { the fold range that starts on a declaration's line, else the first one after it that starts on a "begin"
+    (a routine's body, after its local declarations) - its first line, 0 when there is none }
+  function RangeLineOf(ALine: Integer): Integer;
+  begin
+    Result := 0;
+    var Ranges := Editor.AllCodeFoldingRanges;
+    var After := 0;
+    for var Index := 0 to Ranges.AllCount - 1 do
+    begin
+      var Range := Ranges[Index];
+      if (Range = nil) or not Range.Collapsable then
+        Continue;
+      if Range.FromLine = ALine then
+        Exit(ALine);
+      if (Range.FromLine > ALine) and ((After = 0) or (Range.FromLine < After)) and (Range.FromLine <= Editor.Lines.Count) and
+        Trim(Editor.Lines[Range.FromLine - 1]).ToLower.StartsWith('begin') then
+        After := Range.FromLine;
+    end;
+    Result := After;
+  end;
+
+  procedure Fold(ALine: Integer);
+  begin
+    if ALine > 0 then
+      Editor.CollapseAll(ALine, ALine);
+  end;
+
+begin
+  Editor := ActiveEditor;
+  if (Editor = nil) or not Editor.FoldingExists then
+    Exit;
+  var Ranges := Editor.AllCodeFoldingRanges;
+  var CaretLine := Editor.TextPosition.Line + 1;
+  if (AWhat = 'current') or (AWhat = 'uncurrent') then
+  begin
+    { the innermost: the latest start among the blocks around the caret (an unfold: a folded one) }
+    var Best: TTextEditorCodeFoldingRange := nil;
+    for var Index := 0 to Ranges.AllCount - 1 do
+    begin
+      var Range := Ranges[Index];
+      if (Range = nil) or not Range.Collapsable or (Range.FromLine > CaretLine) or (Range.ToLine < CaretLine) then
+        Continue;
+      if (AWhat = 'uncurrent') and not Range.Collapsed then
+        Continue;
+      if (Best = nil) or (Range.FromLine > Best.FromLine) then
+        Best := Range;
+    end;
+    if Best = nil then
+      Exit;
+    if AWhat = 'current' then
+    begin
+      Editor.CollapseAll(Best.FromLine, Best.FromLine);
+      { the caret on the folded line (Delphi's), not pushed past the hidden ones }
+      Editor.TextPosition := GetPosition(1, Best.FromLine - 1);
+    end
+    else
+      Editor.ExpandAll(Best.FromLine, Best.FromLine);
+  end
+  else if AWhat = 'regions' then
+  begin
+    for var Index := 0 to Ranges.AllCount - 1 do
+      if Assigned(Ranges[Index]) and (Ranges[Index].FromLine <= Editor.Lines.Count) and
+        Trim(Editor.Lines[Ranges[Index].FromLine - 1]).ToUpper.StartsWith('{$REGION') then
+        Fold(Ranges[Index].FromLine);
+  end
+  else
+  begin
+    var Outline := Outlines.Outline(Tabs.ActivePage.Hint, Editor.Text);
+    if AWhat = 'types' then
+    begin
+      for var TypeNode in Outline.Types do
+        Fold(RangeLineOf(TypeNode.Line));
+    end
+    else
+      for var Index := 0 to Outline.Root.Count - 1 do
+        if (Outline.Root[Index].Kind = okRoutine) and ((Outline.UnitKind <> 'unit') or Outline.Root[Index].InImplementation) then
+          Fold(RangeLineOf(Outline.Root[Index].Line));
+  end;
+  Editor.Invalidate;
 end;
 
 procedure TIdeShell.MarkStructure(ALine: Integer; ANode: TTreeNode);
@@ -16675,6 +16831,46 @@ begin
         Check('structure goes to the line', ShapesEditor.TextPosition.Line = ShapeNode.Children[0].Tag - 1,
           Format('line %d, node %d', [ShapesEditor.TextPosition.Line + 1, ShapeNode.Children[0].Tag]));
       end;
+      { the fold commands: the methods' bodies folded (the class's declaration not), then all open again; the
+        current block around the caret }
+      var ShapesFoldRanges := '';
+      for var RangeIndex := 0 to ShapesEditor.AllCodeFoldingRanges.AllCount - 1 do
+        if Assigned(ShapesEditor.AllCodeFoldingRanges[RangeIndex]) then
+          ShapesFoldRanges := ShapesFoldRanges + Format('%d-%d ', [ShapesEditor.AllCodeFoldingRanges[RangeIndex].FromLine,
+            ShapesEditor.AllCodeFoldingRanges[RangeIndex].ToLine]);
+      ExecuteCommand('editor.foldMethods');
+      var FoldedLines := '';
+      for var RangeIndex := 0 to ShapesEditor.AllCodeFoldingRanges.AllCount - 1 do
+        if Assigned(ShapesEditor.AllCodeFoldingRanges[RangeIndex]) and ShapesEditor.AllCodeFoldingRanges[RangeIndex].Collapsed then
+          FoldedLines := FoldedLines + IntToStr(ShapesEditor.AllCodeFoldingRanges[RangeIndex].FromLine) + ' ';
+      ExecuteCommand('editor.unfoldAll');
+      ShapesEditor.TextPosition := GetPosition(1, 22);
+      ExecuteCommand('editor.foldCurrent');
+      var CurrentFolded := '';
+      for var RangeIndex := 0 to ShapesEditor.AllCodeFoldingRanges.AllCount - 1 do
+        if Assigned(ShapesEditor.AllCodeFoldingRanges[RangeIndex]) and ShapesEditor.AllCodeFoldingRanges[RangeIndex].Collapsed then
+          CurrentFolded := CurrentFolded + IntToStr(ShapesEditor.AllCodeFoldingRanges[RangeIndex].FromLine) + ' ';
+      var CaretAfterFold := ShapesEditor.TextPosition.Line + 1;
+      ExecuteCommand('editor.unfoldCurrent');
+      var StillFolded := False;
+      for var RangeIndex := 0 to ShapesEditor.AllCodeFoldingRanges.AllCount - 1 do
+        if Assigned(ShapesEditor.AllCodeFoldingRanges[RangeIndex]) and ShapesEditor.AllCodeFoldingRanges[RangeIndex].Collapsed then
+          StillFolded := True;
+      Check('fold commands', (FoldedLines <> '') and not FoldedLines.Contains('9 ') and (CurrentFolded <> '') and not StillFolded,
+        'ranges ' + ShapesFoldRanges + '/ methods ' + FoldedLines + '/ current ' + CurrentFolded + '/ caret ' + IntToStr(CaretAfterFold));
+      { join and sort lines: the uses' two lines sorted, then joined; undone back }
+      var LinesBefore := ShapesEditor.Text;
+      ShapesEditor.SelectionStartPosition := GetPosition(1, 8);
+      ShapesEditor.SelectionEndPosition := GetPosition(1, 11);
+      ExecuteCommand('editor.sortLines');
+      var SortedLines := ShapesEditor.Lines[8] + '|' + ShapesEditor.Lines[9] + '|' + ShapesEditor.Lines[10];
+      ShapesEditor.SelectionStartPosition := GetPosition(1, 8);
+      ShapesEditor.SelectionEndPosition := GetPosition(1, 10);
+      ExecuteCommand('editor.joinLines');
+      var JoinedLine := ShapesEditor.Lines[8];
+      ShapesEditor.Text := LinesBefore;
+      Check('join and sort lines', (SortedLines = '    procedure Draw;|  end;|  TShape = class') and
+        (JoinedLine = '    procedure Draw; end;'), SortedLines + ' / ' + JoinedLine);
       { the structure follows the caret: in TShape.Draw's body its method under the class, in Area's body Area }
       ShapesEditor.TextPosition := GetPosition(1, 18);
       Shell.FollowCaretInStructure;

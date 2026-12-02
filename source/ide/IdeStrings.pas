@@ -213,6 +213,13 @@ resourcestring
   SMenuFolding = '코드 접기(&F)';
   SMenuFoldAll = '모두 접기(&A)';
   SMenuUnfoldAll = '모두 펼치기(&N)';
+  SMenuFoldCurrent = '현재 블록 접기(&C)';
+  SMenuUnfoldCurrent = '현재 블록 펼치기(&U)';
+  SMenuFoldMethods = '메서드 접기(&M)';
+  SMenuFoldTypes = '형 접기(&T)';
+  SMenuFoldRegions = '영역 접기(&R)';
+  SEditJoinLines = '줄 합치기';
+  SEditSortLines = '줄 정렬';
   SMenuAddToDo = '할 일 추가(&T)...';
   SMenuEditItem = '편집(&E)...';
   SPromptToDo = '할 일:';
@@ -307,7 +314,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..272] of TSCResStringItem = (
+  IdeStringItems: array[0..279] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -505,6 +512,13 @@ const
     (Res: @SMenuFolding; Name: 'SMenuFolding'),
     (Res: @SMenuFoldAll; Name: 'SMenuFoldAll'),
     (Res: @SMenuUnfoldAll; Name: 'SMenuUnfoldAll'),
+    (Res: @SMenuFoldCurrent; Name: 'SMenuFoldCurrent'),
+    (Res: @SMenuUnfoldCurrent; Name: 'SMenuUnfoldCurrent'),
+    (Res: @SMenuFoldMethods; Name: 'SMenuFoldMethods'),
+    (Res: @SMenuFoldTypes; Name: 'SMenuFoldTypes'),
+    (Res: @SMenuFoldRegions; Name: 'SMenuFoldRegions'),
+    (Res: @SEditJoinLines; Name: 'SEditJoinLines'),
+    (Res: @SEditSortLines; Name: 'SEditSortLines'),
     (Res: @SMenuAddToDo; Name: 'SMenuAddToDo'),
     (Res: @SMenuEditItem; Name: 'SMenuEditItem'),
     (Res: @SPromptToDo; Name: 'SPromptToDo'),

@@ -369,6 +369,7 @@ type
       StartCol: Integer;  // 0-base 시작 컬럼
       EndCol: Integer;    // 0-base 끝 컬럼(배타)
       Color: TColor;
+      Fade: Boolean;      // 물결 대신 글자를 흐리게(안 쓰는 코드) — 배경색을 반투명하게 덮는다
     end;
 
     TTextEditorZoom = record
@@ -1550,7 +1551,7 @@ type
     /// <param name="AStartCol">0-base 시작 컬럼</param>
     /// <param name="AEndCol">0-base 끝 컬럼(배타)</param>
     /// <param name="AColor">물결 색</param>
-    procedure AddDiagnostic(const ALine0, AStartCol, AEndCol: Integer; const AColor: TColor);
+    procedure AddDiagnostic(const ALine0, AStartCol, AEndCol: Integer; const AColor: TColor; const AFade: Boolean = False);
     procedure AddKeyCommand(const ACommand: TTextEditorCommand; const AShift: TShiftState; const AKey: Word; const ASecondaryShift: TShiftState = []; const ASecondaryKey: Word = 0);
     procedure AddKeyDownHandler(AHandler: TKeyEvent);
     procedure AddKeyPressHandler(AHandler: TTextEditorKeyPressWEvent);
@@ -1668,6 +1669,7 @@ type
     procedure ClearDiagnostics;
     { [platform] how many wavy underlines are loaded (an IDE's Error Insight, tests) }
     function DiagnosticCount: Integer;
+    function DiagnosticItem(const AIndex: Integer): TTextEditorDiagnostic;
     procedure ClearHighlightLine;
     procedure ClearMarks;
     procedure ClearMatchingPair;
@@ -21747,6 +21749,14 @@ begin
               var LWaveX1 := LRowX0 + LOffsets[LCol1];
               var LWaveX2 := LRowX0 + LOffsets[LCol2];
 
+              { 안 쓰는 코드: 글자를 흐리게 — 글자를 그린 뒤 배경색을 반만 덮는다(토큰 색은 그대로).
+                줄 상자 안이라 다음 줄에 지워지지 않는다(물결과 달리 바로 그린다). }
+              if LDiag.Fade then
+              begin
+                D2D.FillRect(Rect(LWaveX1, LY, LWaveX2, LY + LLineHeight), FColors.EditorBackground, 0.5);
+                Continue;
+              end;
+
               { 주의: <b>「글자 밑」을 줄 높이로 가늠하지 않는다.</b> 줄 높이는 PaintHelper 의 GDI
                   <c>tmHeight</c> 인데 글자는 <c>FD2DRenderer</c>(DirectWrite)가 그린다 — 자가 둘이라
                   값이 어긋난다. 예전 코드가 <c>LY + LLineHeight - 2</c>(=13) 에 그었는데 잉크는
@@ -24981,7 +24991,7 @@ begin
   HideCaret;
 end;
 
-procedure TCustomTextEditor.AddDiagnostic(const ALine0, AStartCol, AEndCol: Integer; const AColor: TColor);
+procedure TCustomTextEditor.AddDiagnostic(const ALine0, AStartCol, AEndCol: Integer; const AColor: TColor; const AFade: Boolean);
 var
   LDiagnostic: TTextEditorDiagnostic;
 begin
@@ -24989,6 +24999,7 @@ begin
   LDiagnostic.StartCol := AStartCol;
   LDiagnostic.EndCol := AEndCol;
   LDiagnostic.Color := AColor;
+  LDiagnostic.Fade := AFade;
 
   FDiagnostics.Add(LDiagnostic);
   Invalidate;
@@ -25320,6 +25331,11 @@ procedure TCustomTextEditor.ClearBookmarks;
 begin
   while FBookmarkList.Count > 0 do
     DeleteBookmark(FBookmarkList[0]);
+end;
+
+function TCustomTextEditor.DiagnosticItem(const AIndex: Integer): TTextEditorDiagnostic;
+begin
+  Result := FDiagnostics[AIndex];
 end;
 
 function TCustomTextEditor.DiagnosticCount: Integer;

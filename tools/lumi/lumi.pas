@@ -404,6 +404,12 @@ begin
       { a local variable declared and not used, or set and never read: the editor greys it (Delphi's) }
       else if Msg.StartsWith('Hint: (5025)') or Msg.StartsWith('Note: (5025)') or Msg.StartsWith('Note: (5027)') or Msg.StartsWith('Hint: (5027)') then
         Kind := 'hint'
+      { a local routine, type or constant nothing uses, a private field never used or only set, a private method never
+        called: faded too }
+      else if Msg.StartsWith('Hint: (5028)') or Msg.StartsWith('Note: (5029)') or Msg.StartsWith('Note: (5030)') or
+        Msg.StartsWith('Note: (5031)') or Msg.StartsWith('Hint: (5029)') or Msg.StartsWith('Hint: (5030)') or
+        Msg.StartsWith('Hint: (5031)') then
+        Kind := 'hint'
       else Continue;
       Msg := Copy(Msg, Pos(': ', Msg) + 2, MaxInt);
       I := P1 + 1;
@@ -438,6 +444,9 @@ begin
       end;
       if Kind = 'hint' then
       begin
+        { the project's own code: not the toolchain's units (its memory manager, named without a folder) }
+        if not FileExists(F) then
+          Continue;
         AddDiag(F, Line, Col, 'hint', 'LUMI0011', Msg);
         Continue;
       end;

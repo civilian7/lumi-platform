@@ -96,6 +96,9 @@ type
     EditorFont: string;
     EditorFontSize, TabWidth: Integer;
     AutoCompletion: Boolean;
+    { what nothing uses (the compiler's hints: local variables, private members, local routines, units of uses) drawn
+      faded, not underlined }
+    FadeUnused: Boolean;
     { the IDE's colours (Tools > Options > Theme, Delphi's Theme Manager): 'light' or 'dark' (SC's themes) }
     Theme: string;
     { the main window's place when it closed: left, top, right, bottom of its normal place and 1 when it was
@@ -4989,6 +4992,7 @@ begin
   Result.EditorFontSize := 9;
   Result.TabWidth := 2;
   Result.AutoCompletion := True;
+  Result.FadeUnused := True;
   Result.Theme := 'light';
 end;
 
@@ -4997,7 +5001,7 @@ begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
     'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
     'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'tabWidth', TabWidth,
-    'autoCompletion', AutoCompletion, 'theme', Theme, 'windowPlace', WindowPlace]);
+    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'theme', Theme, 'windowPlace', WindowPlace]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -5042,6 +5046,8 @@ begin
       Result.TabWidth := EnsureRange(Doc.I['tabWidth'], 1, 16);
     if Doc.Contains('autoCompletion') then
       Result.AutoCompletion := Doc.B['autoCompletion'];
+    if Doc.Contains('fadeUnused') then
+      Result.FadeUnused := Doc.B['fadeUnused'];
     if Doc.Contains('windowPlace') then
       Result.WindowPlace := Doc.S['windowPlace'];
     if Doc.Contains('theme') then
@@ -6342,6 +6348,11 @@ begin
     AutoBox.Caption := SRes(@SOptionsAutoCompletion);
     AutoBox.Checked := Options.AutoCompletion;
     AutoBox.SetBounds(16, 144, 300, 24);
+    var FadeBox := TSCCheckBox.Create(Dialog);
+    FadeBox.Parent := Holder.Pages[2];
+    FadeBox.Caption := SRes(@SOptionsFadeUnused);
+    FadeBox.Checked := Options.FadeUnused;
+    FadeBox.SetBounds(16, 172, 300, 24);
     { Theme: SC's light and dark }
     var ThemeChoice := RadioGroupOf(Dialog, SRes(@SOptionsTheme), ['Light', 'Dark'], 16, 220);
     ThemeChoice.Parent := Holder.Pages[3];
@@ -6355,6 +6366,7 @@ begin
     Options.EditorFontSize := Round(SizeBox.Value);
     Options.TabWidth := Round(TabBox.Value);
     Options.AutoCompletion := AutoBox.Checked;
+    Options.FadeUnused := FadeBox.Checked;
     Options.GridSize := Round(Grid.Value);
     Options.ShowGrid := ShowGrid.Checked;
     Options.SnapLines := Snap.Checked;
@@ -16494,8 +16506,31 @@ begin
         Inc(EndCol);
       if EndCol = StartCol then
         EndCol := Min(StartCol + 1, Max(Length(LineText), StartCol + 1));
+      { what nothing uses (a hint, a unit of uses): faded - a declaration of that name alone, its whole line }
+      var Faded := Options.FadeUnused and (IsHint or Diagnostic.Message.Contains(' is not used here'));
+      if Faded and IsHint then
+      begin
+        var Name := Copy(LineText, StartCol + 1, EndCol - StartCol);
+        var Declared := Trim(LineText);
+        var Lowered := LowerCase(Declared);
+        for var Keyword in ['procedure ', 'function ', 'constructor ', 'destructor ', 'property ', 'class procedure ',
+          'class function ', 'const ', 'type ', 'var '] do
+          if Lowered.StartsWith(Keyword) then
+          begin
+            Declared := TrimLeft(Copy(Declared, Length(Keyword) + 1, MaxInt));
+            Break;
+          end;
+        { the line declares this name and no other: "Name: T;", "procedure Name(...);" }
+        var AfterName := TrimLeft(Copy(Declared, Length(Name) + 1, MaxInt));
+        if (Name <> '') and SameText(Copy(Declared, 1, Length(Name)), Name) and (AfterName <> '') and
+          CharInSet(AfterName[1], [':', '(', ';', '=']) then
+        begin
+          StartCol := Length(LineText) - Length(TrimLeft(LineText));
+          EndCol := Length(TrimRight(LineText));
+        end;
+      end;
       Editor.AddDiagnostic(Line0, StartCol, EndCol, if IsError then TColor($2020E0) else if IsHint then TColor($A0A0A0)
-        else TColor($00A5FF));
+        else TColor($00A5FF), Faded);
     end;
   end;
 end;
@@ -19318,7 +19353,14 @@ begin
       { a hint (lumi's unused local variable, LUMI0011): marked too (grey), not counted as an error }
       Synthetic.Severity := 'hint';
       Shell.MarkDiagnostics([Synthetic]);
-      var HintMarked := (Shell.EditorForFile(MainFile).DiagnosticCount = 1) and (Shell.InsightErrors = 0);
+      var HintMarked := (Shell.EditorForFile(MainFile).DiagnosticCount = 1) and (Shell.InsightErrors = 0) and
+        Shell.EditorForFile(MainFile).DiagnosticItem(0).Fade;
+      { faded only while the option is on: off, the grey underline again }
+      Shell.Options.FadeUnused := False;
+      Shell.MarkDiagnostics([Synthetic]);
+      HintMarked := HintMarked and (Shell.EditorForFile(MainFile).DiagnosticCount = 1) and
+        not Shell.EditorForFile(MainFile).DiagnosticItem(0).Fade;
+      Shell.Options.FadeUnused := True;
       Shell.MarkDiagnostics([]);
       Check('error insight', Underlined and HintMarked and (Shell.EditorForFile(MainFile).DiagnosticCount = 0),
         BoolToStr(HintMarked, True));

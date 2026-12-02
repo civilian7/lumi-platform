@@ -86,6 +86,7 @@ IdeStrings.SOptionsEditorFont=Editor &font
 IdeStrings.SOptionsEditorFontSize=&Size
 IdeStrings.SOptionsTabWidth=&Tab width
 IdeStrings.SOptionsAutoCompletion=&Auto invoke code completion
+IdeStrings.SOptionsFadeUnused=Fade &unused code
 IdeStrings.SOptionsTheme=Theme
 IdeStrings.SHideNonVisual=Hide Non-Visual Components
 IdeStrings.SPromptMethodName=Method name

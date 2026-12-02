@@ -114,6 +114,8 @@ type
     ///   있지만 줄 끝은 없다. 한 칸에 몰아 담으면 어느 한쪽이 잘린다.</remarks>
     Title: string;
     Severity: TEditorMarkerSeverity;
+    /// <summary>안 쓰는 코드: 물결 대신 글자를 흐리게 그린다.</summary>
+    Faded: Boolean;
   end;
 
   /// <summary>린트 한 판 — 글을 받아 마커를 낸다.</summary>
@@ -351,6 +353,11 @@ type
     FLineEndHitLine: Integer;
     FLineEndHitRect: TRect;
     FOnLineEndClick: TSCLineEndClickEvent;
+    { 거터 전구: 캐럿 줄에 빠른 수정이 있으면 표시 칸에 그리고(누를 자리), 누르면 알린다 }
+    FOnLightBulbClick: TNotifyEvent;
+    FBulbLine: Integer;
+    FBulbRect: TRect;
+    FQuickFixHint: string;
     FOnLineEndText: TSCLineEndTextEvent;
 
     // --- 자동 완성 ---
@@ -789,6 +796,8 @@ type
     /// <param name="AChar">칸(1부터 — <c>TextPosition.Char</c>). 문제 범위의 바로 뒤 칸도 받는다(방금 친 낱말 끝).</param>
     /// <returns>수정들. 없으면 빈 배열.</returns>
     function  MarkerFixesAt(const ALine, AChar: Integer): TArray<TEditorMarkerFix>;
+    /// <summary>그 줄(0부터)에 걸린 문제들의 빠른 수정 — 칸은 보지 않는다(거터 전구).</summary>
+    function  LineMarkerFixes(const ALine: Integer): TArray<TEditorMarkerFix>;
     /// <summary>빠른 수정 하나를 적용한다 — 실행 취소 한 번으로 되돌릴 수 있다.</summary>
     /// <param name="AFix">적용할 수정. 범위가 문서 밖이면 아무것도 하지 않는다.</param>
     procedure ApplyMarkerFix(const AFix: TEditorMarkerFix);
@@ -941,6 +950,10 @@ type
     property OnLineChangeHint: TSCLineChangeHintEvent read FOnLineChangeHint write FOnLineChangeHint;
     /// <summary>호스트의 줄 끝 글(<see cref="OnLineEndText"/>)을 눌렀다. 주의: 편집기의 누름 처리는 건너뛴다.</summary>
     property OnLineEndClick: TSCLineEndClickEvent read FOnLineEndClick write FOnLineEndClick;
+    /// <summary>거터 전구를 눌렀다 — 있으면 캐럿 줄에 빠른 수정이 있을 때 전구를 그린다.</summary>
+    property OnLightBulbClick: TNotifyEvent read FOnLightBulbClick write FOnLightBulbClick;
+    /// <summary>문제 툴팁 끝의 빠른 수정 안내 — 비면 기본(SQuickFixHint). 호스트의 단축키를 적는다.</summary>
+    property QuickFixHint: string read FQuickFixHint write FQuickFixHint;
     /// <summary>줄 끝에 흐린 글로 붙일 말을 묻는다(blame 따위).</summary>
     /// <remarks>
     ///   주의: <b>문제 표시가 이긴다</b> — 그 줄에 줄 끝 문제 글이 있으면 묻지 않는다. 고칠 것이 먼저다.
@@ -1159,6 +1172,7 @@ begin
   FLintEnabled := True;
   FLintAlive   := TSCAsync.NewAliveToken;
   FGutterIssueIcons := True;
+  FBulbLine := -1;
   FIssueInlineMessage := True;
 
   { 주의: 기본은 <b>내장 창</b>이다 — 앱이 아무것도 하지 않아도 찾기가 선다. }
@@ -2866,6 +2880,15 @@ begin
       Exit;
     end;
 
+    { 전구: 마지막으로 그린 자리, 캐럿이 그 줄에 있을 때만 }
+    if Assigned(FOnLightBulbClick) and (FBulbLine >= 0) and (FBulbLine = TextPosition.Line) and
+      PtInRect(FBulbRect, Point(X, Y)) then
+    begin
+      FOnLightBulbClick(Self);
+
+      Exit;
+    end;
+
     { 주의: 자리는 마지막으로 그린 때의 것이다 — 캐럿이 다른 줄로 갔으면 그 글은 이미 지워졌으므로 받지 않는다. }
     if Assigned(FOnLineEndClick) and (FLineEndHitLine >= 0) and (FLineEndHitLine = TextPosition.Line) and
       PtInRect(FLineEndHitRect, Point(X, Y)) then
@@ -3160,6 +3183,31 @@ const
   DOT_MIN = 3;
 begin
   inherited;
+
+  { 전구: 캐럿 줄에 고칠 수 있는 문제가 있으면 점 대신 — 노란 알과 회색 받침, 누를 자리를 적어 둔다 }
+  if (ALine - 1 = TextPosition.Line) then
+  begin
+    FBulbLine := -1;
+    var LFixable := False;
+    var LList: TList<TEditorMarker>;
+    if Assigned(FOnLightBulbClick) and FMarkers.TryGetValue(ALine - 1, LList) then
+      for var LMarker in LList do
+        if Length(LMarker.Fixes) > 0 then
+          LFixable := True;
+    if LFixable then
+    begin
+      var LSize := Min(ARect.Height - 2, Max(ARect.Width - 2, MulDiv(8, CurrentPPI, 96)));
+      var LLeft := ARect.Left + 1;
+      var LTop := ARect.Top + (ARect.Height - LSize) div 2;
+      var LBulb := (LSize * 2) div 3;
+      D2D.FillCircle(LLeft + LSize div 2, LTop + LBulb div 2 + 1, LBulb div 2 + 1, TColor($00C8F0));
+      D2D.FillRect(Rect(LLeft + LSize div 2 - LBulb div 4, LTop + LBulb, LLeft + LSize div 2 + LBulb div 4 + 1, LTop + LSize),
+        TColor($808080));
+      FBulbLine := ALine - 1;
+      FBulbRect := Rect(ARect.Left, ARect.Top, ARect.Right, ARect.Bottom);
+      Exit;
+    end;
+  end;
 
   if not FGutterIssueIcons or (FMarkers.Count = 0) then
   begin
@@ -3469,10 +3517,19 @@ begin
       Result := Result + LMarker.Message;
       if Length(LMarker.Fixes) > 0 then
       begin
-        Result := Result + '<br><i>' + SQuickFixHint + '</i>';
+        Result := Result + '<br><i>' + (if FQuickFixHint <> '' then FQuickFixHint else SQuickFixHint) + '</i>';
       end;
     end;
   end;
+end;
+
+function TSCCodeEditor.LineMarkerFixes(const ALine: Integer): TArray<TEditorMarkerFix>;
+begin
+  Result := nil;
+  var LList: TList<TEditorMarker>;
+  if FMarkers.TryGetValue(ALine, LList) then
+    for var LMarker in LList do
+      Result := Result + LMarker.Fixes;
 end;
 
 function TSCCodeEditor.MarkerFixesAt(const ALine, AChar: Integer): TArray<TEditorMarkerFix>;
@@ -3706,7 +3763,7 @@ begin
       if LLine0 = LMarker.Range.EndLine - 1 then
         LEndCol := LMarker.Range.EndColumn - 1;
 
-      AddDiagnostic(LLine0, LStartCol, LEndCol, LWaveColor);
+      AddDiagnostic(LLine0, LStartCol, LEndCol, LWaveColor, LMarker.Faded);
     end;
   end;
 

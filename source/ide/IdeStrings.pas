@@ -105,6 +105,13 @@ resourcestring
   SOptionsAutoCompletion = '자동 코드 완성(&A)';
   SOptionsFadeUnused = '안 쓰는 코드 흐리게(&U)';
   SOptionsInspections = '코드 검사(&I)';
+  SFixRemoveUnit = '%s 을(를) uses 에서 지우기';
+  SFixRemoveAllUnits = '안 쓰는 유닛 모두 지우기';
+  SFixRemoveDeclaration = '선언 지우기';
+  SFixBoolean = 'Boolean 그대로 쓰기';
+  SFixFree = 'Free 로 바꾸기';
+  SFixCreate = '%s.Create 로 만들기';
+  SFixRemoveStatement = '문장 지우기';
   SOptionsTheme = '테마';
   SHideNonVisual = '비시각 컴포넌트 숨기기';
   SPromptMethodName = '메서드 이름';
@@ -331,7 +338,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..296] of TSCResStringItem = (
+  IdeStringItems: array[0..303] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -421,6 +428,13 @@ const
     (Res: @SOptionsAutoCompletion; Name: 'SOptionsAutoCompletion'),
     (Res: @SOptionsFadeUnused; Name: 'SOptionsFadeUnused'),
     (Res: @SOptionsInspections; Name: 'SOptionsInspections'),
+    (Res: @SFixRemoveUnit; Name: 'SFixRemoveUnit'),
+    (Res: @SFixRemoveAllUnits; Name: 'SFixRemoveAllUnits'),
+    (Res: @SFixRemoveDeclaration; Name: 'SFixRemoveDeclaration'),
+    (Res: @SFixBoolean; Name: 'SFixBoolean'),
+    (Res: @SFixFree; Name: 'SFixFree'),
+    (Res: @SFixCreate; Name: 'SFixCreate'),
+    (Res: @SFixRemoveStatement; Name: 'SFixRemoveStatement'),
     (Res: @SOptionsTheme; Name: 'SOptionsTheme'),
     (Res: @SHideNonVisual; Name: 'SHideNonVisual'),
     (Res: @SPromptMethodName; Name: 'SPromptMethodName'),

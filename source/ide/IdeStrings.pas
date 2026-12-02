@@ -169,6 +169,8 @@ resourcestring
   SFixFree = 'Free 로 바꾸기';
   SFixCreate = '%s.Create 로 만들기';
   SFixRemoveStatement = '문장 지우기';
+  SFixInsert = '%s 넣기';
+  SFixSimilarName = '%s 로 고치기';
   SRefactorings = '리팩터링';
   SRefactorApply = '적용(&A)';
   SRefactorDiscard = '버리기(&D)';
@@ -431,7 +433,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..396] of TSCResStringItem = (
+  IdeStringItems: array[0..398] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -585,6 +587,8 @@ const
     (Res: @SFixFree; Name: 'SFixFree'),
     (Res: @SFixCreate; Name: 'SFixCreate'),
     (Res: @SFixRemoveStatement; Name: 'SFixRemoveStatement'),
+    (Res: @SFixInsert; Name: 'SFixInsert'),
+    (Res: @SFixSimilarName; Name: 'SFixSimilarName'),
     (Res: @SRefactorings; Name: 'SRefactorings'),
     (Res: @SRefactorApply; Name: 'SRefactorApply'),
     (Res: @SRefactorDiscard; Name: 'SRefactorDiscard'),

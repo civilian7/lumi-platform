@@ -15734,6 +15734,14 @@ begin
       MarkerFixes := MarkerFixes + [Fix];
   end;
   var Fixes := if MarkerFixes = nil then QuickFixes(Editor) else nil;
+  { an unknown name (its fixes declare it): the units that declare it as well }
+  var Unknown := False;
+  for var Fix in MarkerFixes do
+    Unknown := Unknown or Fix.NewText.StartsWith(#1'var:');
+  if Unknown then
+    for var Fix in QuickFixes(Editor) do
+      if Fix.StartsWith('uses:') then
+        Fixes := Fixes + [Fix];
   if (Fixes = nil) and (MarkerFixes = nil) then
     Exit;
   var Popup := TSCPopupMenu.Create(Self);
@@ -19505,11 +19513,105 @@ begin
   Result.NewText := AText;
 end;
 
+{ how many edits (a character put, removed, changed, two swapped) make A into B, without regard to case }
+function EditDistance(const A, B: string): Integer;
+begin
+  var Left := LowerCase(A);
+  var Right := LowerCase(B);
+  var Rows: TArray<TArray<Integer>>;
+  SetLength(Rows, Length(Left) + 1, Length(Right) + 1);
+  for var I := 0 to Length(Left) do
+    Rows[I][0] := I;
+  for var J := 0 to Length(Right) do
+    Rows[0][J] := J;
+  for var I := 1 to Length(Left) do
+    for var J := 1 to Length(Right) do
+    begin
+      var Cost := if Left[I] = Right[J] then 0 else 1;
+      Rows[I][J] := Min(Min(Rows[I - 1][J] + 1, Rows[I][J - 1] + 1), Rows[I - 1][J - 1] + Cost);
+      if (I > 1) and (J > 1) and (Left[I] = Right[J - 1]) and (Left[I - 1] = Right[J]) then
+        Rows[I][J] := Min(Rows[I][J], Rows[I - 2][J - 2] + 1);
+    end;
+  Result := Rows[Length(Left)][Length(Right)];
+end;
+
+{ the names in AText near AName (a typing slip: one edit, two for a longer name), the nearest first, three at most }
+function SimilarNames(const AText, AName: string): TArray<string>;
+begin
+  Result := nil;
+  var Limit := if Length(AName) <= 4 then 1 else 2;
+  var Seen := TStringList.Create;
+  try
+    Seen.CaseSensitive := False;
+    Seen.Sorted := True;
+    Seen.Duplicates := dupIgnore;
+    for var Token in Tokenize(AText) do
+      if (Token.Kind = tkIdentifier) and not SameText(Token.Text, AName) and not IsReservedWord(Token.Text) then
+        Seen.Add(Token.Text);
+    var Found: TArray<string> := nil;
+    for var Distance := 1 to Limit do
+      for var Candidate in Seen do
+        if (Length(Found) < 3) and (EditDistance(Candidate, AName) = Distance) then
+          Found := Found + [Candidate];
+    Result := Found;
+  finally
+    Seen.Free;
+  end;
+end;
+
 function TIdeShell.DiagnosticFixes(AEditor: TSCCodeEditor; const ADiagnostic: TDiagnostic; ALine0, AColumn0: Integer;
   ASole: Boolean): TArray<TEditorMarkerFix>;
 begin
   Result := nil;
   var LineText := AEditor.Lines[ALine0];
+  { the compiler's: a missing ; then do of - put after the code before the token it found (the line above when that
+    token starts its line; not after a // comment) }
+  var Message_ := ADiagnostic.Message;
+  var ExpectedAt := Pos('" expected but ', Message_);
+  var SyntaxAt := Pos('Syntax error, "', Message_);
+  if (SyntaxAt > 0) and (ExpectedAt > SyntaxAt) then
+  begin
+    var WantedAt := SyntaxAt + Length('Syntax error, "');
+    var Wanted := UpperCase(Copy(Message_, WantedAt, ExpectedAt - WantedAt));
+    var Inserted := if Wanted = ';' then ';' else if (Wanted = 'THEN') or (Wanted = 'DO') or (Wanted = 'OF') then
+      ' ' + LowerCase(Wanted) else '';
+    if Inserted = '' then
+      Exit;
+    var AtLine := ALine0;
+    var AtColumn := Min(AColumn0, Length(LineText));
+    if Trim(Copy(LineText, 1, AtColumn)) = '' then
+    begin
+      AtLine := ALine0 - 1;
+      while (AtLine >= 0) and (Trim(AEditor.Lines[AtLine]) = '') do
+        Dec(AtLine);
+      if (AtLine < 0) or AEditor.Lines[AtLine].Contains('//') then
+        Exit;
+      AtColumn := Length(TrimRight(AEditor.Lines[AtLine]));
+    end
+    else
+      while (AtColumn > 0) and (LineText[AtColumn] = ' ') do
+        Dec(AtColumn);
+    Exit([TextFix(Format(SRes(@SFixInsert), [Trim(Inserted)]), AtLine, AtColumn + 1, AtColumn + 1, Inserted)]);
+  end;
+  { an unknown name: the names like it in the unit (a typing slip), then declare it }
+  var UnknownAt := Pos('Identifier not found "', Message_);
+  if UnknownAt > 0 then
+  begin
+    var Name := Copy(Message_, UnknownAt + Length('Identifier not found "'), MaxInt);
+    Name := Copy(Name, 1, Pos('"', Name) - 1);
+    if not IsValidIdent(Name) or not SameText(Copy(LineText, AColumn0 + 1, Length(Name)), Name) then
+      Exit;
+    for var Similar in SimilarNames(AEditor.Text, Name) do
+      Result := Result + [TextFix(Format(SRes(@SFixSimilarName), [Similar]), ALine0, AColumn0 + 1,
+        AColumn0 + 1 + Length(Name), Similar)];
+    var Place := IntToStr(ALine0) + ':' + IntToStr(AColumn0);
+    Result := Result + [IdeFix(PlainCaption(SRes(@SCmdRefactorDeclareVariable)), 'var:' + Place),
+      IdeFix(PlainCaption(SRes(@SCmdRefactorDeclareField)), 'field:' + Place)];
+    Exit;
+  end;
+  { a method declared without its body: Complete Class }
+  if Message_.Contains('Forward declaration not solved') then
+    Exit([IdeFix(PlainCaption(SRes(@SCompleteClass)), 'complete:' + IntToStr(ALine0))]);
   { an unused unit: it, or every unused one }
   if ADiagnostic.Message.StartsWith('unit ') and ADiagnostic.Message.Contains(' is not used here') then
   begin
@@ -19623,6 +19725,21 @@ begin
   begin
     AEditor.TextPosition := GetPosition(1, StrToIntDef(Copy(Id, 6, MaxInt), 0));
     RemoveWith(AEditor);
+  end
+  else if Id.StartsWith('var:') or Id.StartsWith('field:') then
+  begin
+    { the name's place (line:column, from 0), then Declare Variable or Field }
+    var Place := Copy(Id, Pos(':', Id) + 1, MaxInt).Split([':']);
+    if Length(Place) = 2 then
+    begin
+      AEditor.TextPosition := GetPosition(StrToIntDef(Place[1], 0) + 1, StrToIntDef(Place[0], 0));
+      DeclareCommand(Id.StartsWith('field:'));
+    end;
+  end
+  else if Id.StartsWith('complete:') then
+  begin
+    AEditor.TextPosition := GetPosition(1, StrToIntDef(Copy(Id, 10, MaxInt), 0));
+    CompleteClass(AEditor);
   end;
 end;
 
@@ -23000,6 +23117,46 @@ begin
       if Assigned(FixKeptPage) then
         Shell.Tabs.ActivePage := FixKeptPage;
       SysUtils.DeleteFile(FixFile);
+      { the compiler's errors' quick fixes: ; then do put after the code before, a mistyped name to the near one, a
+        method without its body completed }
+      var CompilerFixFile := ExtractFilePath(MainFile) + 'CompilerFixes.pas';
+      TFile.WriteAllText(CompilerFixFile, string.Join(sLineBreak, ['unit CompilerFixes;', 'interface', 'type',
+        '  TThing = class', '    procedure Run;', '    procedure Missing;', '  end;', 'implementation',
+        'procedure TThing.Run;', 'var', '  Counter: Integer;', 'begin', '  Counter := 3', '  Countr := 4;',
+        '  if Counter > 0', '    Counter := 2;', '  while Counter > 0 Counter := 1;', 'end;', 'end.']), TEncoding.UTF8);
+      var CompilerFixPage := Shell.Tabs.ActivePage;
+      var CompilerFixEditor := Shell.OpenFile(CompilerFixFile);
+      var CompilerFixTitles := '';
+      { from the last line up: each fix's lines stay where they were }
+      for var FixProbe in [TArray<string>.Create('17', '21', '(2003) Syntax error, "DO" expected but "identifier COUNTER" found'),
+        TArray<string>.Create('16', '5', '(2003) Syntax error, "THEN" expected but "identifier COUNTER" found'),
+        TArray<string>.Create('14', '3', '(5000) Identifier not found "Countr"'),
+        TArray<string>.Create('14', '3', '(2003) Syntax error, ";" expected but "identifier COUNTR" found'),
+        TArray<string>.Create('6', '15', '(5005) Forward declaration not solved "Missing;"')] do
+      begin
+        var Diagnostic := Default(TDiagnostic);
+        Diagnostic.Line := StrToInt(FixProbe[0]);
+        Diagnostic.Column := StrToInt(FixProbe[1]);
+        Diagnostic.Severity := 'error';
+        Diagnostic.Code := 'FPC';
+        Diagnostic.Message := FixProbe[2];
+        var ProbeFixes := Shell.DiagnosticFixes(CompilerFixEditor, Diagnostic, Diagnostic.Line - 1, Diagnostic.Column - 1, False);
+        if Length(ProbeFixes) > 0 then
+        begin
+          CompilerFixTitles := CompilerFixTitles + ProbeFixes[0].Title + '; ';
+          Shell.ApplyEditorFix(CompilerFixEditor, ProbeFixes[0]);
+        end;
+      end;
+      var CompilerFixed := CompilerFixEditor.Text.Replace(sLineBreak, ' | ');
+      CompilerFixEditor.Modified := False;
+      ExecuteCommand('file.close');
+      if Assigned(CompilerFixPage) then
+        Shell.Tabs.ActivePage := CompilerFixPage;
+      SysUtils.DeleteFile(CompilerFixFile);
+      Check('compiler error quick fixes', CompilerFixed.Contains('  Counter := 3; |   Counter := 4; |   if Counter > 0 then |') and
+        CompilerFixed.Contains('while Counter > 0 do Counter := 1;') and CompilerFixed.Contains('procedure TThing.Missing;') and
+        (Length(SimilarNames('Alpha Beta Alphx', 'Alpah')) = 2) and (EditDistance('Countr', 'Counter') = 1),
+        CompilerFixTitles + '/ ' + CompilerFixed);
       Check('inspection quick fixes', InspectionFixed.Contains('  if B then |') and InspectionFixed.Contains('  if not B then |') and
         InspectionFixed.Contains('O.Free;') and InspectionFixed.Contains('raise EAbort.Create(O);') and not InspectionFixed.Contains('X := X'),
         FixTitles + '/ ' + InspectionFixed);

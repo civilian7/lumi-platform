@@ -799,6 +799,11 @@ type
     function DesktopText: string;
     procedure ApplyDesktop(const AText: string);
     function DesktopFolder: string;
+    { the saved desktops (View > Desktops lists them, commands view.desktops.item.1 .. 20; not Last, the one the IDE
+      keeps for itself), and Delete Desktop }
+    function SavedDesktops: TArray<string>;
+    procedure DeleteDesktop(const AName: string);
+    procedure DeleteDesktopsDialog;
     procedure SaveDesktop(const AName: string);
     function LoadDesktop(const AName: string): Boolean;
     { Move: the global routine at the caret into ATargetFile (declared in its interface, its body before the
@@ -1170,8 +1175,15 @@ type
     { the structure shows code (the active unit's uses, types, routines) or a design }
     StructureIsCode: Boolean;
     StructureSignature: string;
+    { the code structure's nodes by the line each starts on (a method's body: its node under the class), for the
+      structure view following the caret (Delphi's); the caret line it followed last }
+    StructureMarkLines: TArray<Integer>;
+    StructureMarkNodes: TArray<TTreeNode>;
+    StructureFollowed: Integer;
     { the active editor's unit: what Delphi's structure view shows for code }
     procedure RefreshCodeStructure;
+    procedure MarkStructure(ALine: Integer; ANode: TTreeNode);
+    procedure FollowCaretInStructure;
     { a code node: its line in the editor }
     procedure GoToStructureNode(ANode: TTreeNode);
     procedure SaveAll;
@@ -1754,6 +1766,25 @@ begin
   Result := procedure(ACall: TCommandCall) begin AShell.RunExternalTool(AIndex); end;
 end;
 
+function DesktopItemTitle(AShell: TIdeShell; AIndex: Integer): TCommandText;
+begin
+  Result := function: string
+    begin
+      var Names := AShell.SavedDesktops;
+      Result := if AIndex <= High(Names) then Names[AIndex] else '';
+    end;
+end;
+
+function DesktopItemRun(AShell: TIdeShell; AIndex: Integer): TCommandHandler;
+begin
+  Result := procedure(ACall: TCommandCall)
+    begin
+      var Names := AShell.SavedDesktops;
+      if AIndex <= High(Names) then
+        AShell.LoadDesktop(Names[AIndex]);
+    end;
+end;
+
 function NewMenuItemTitle(AShell: TIdeShell; AIndex: Integer): TCommandText;
 begin
   Result := function: string
@@ -1961,6 +1992,10 @@ begin
   for var Number := 1 to 20 do
     RegisterCommand('tools.external.' + IntToStr(Number), ExternalToolTitle(Self, Number - 1), ExternalToolRun(Self, Number - 1),
       'tools', '', '', '', Self);
+  { the saved desktops in View > Desktops }
+  for var Number := 1 to 20 do
+    RegisterCommand('view.desktops.item.' + IntToStr(Number), DesktopItemTitle(Self, Number - 1), DesktopItemRun(Self, Number - 1),
+      'view', '', '', '', Self);
   { the repository items put into File > New (Customize) }
   for var Number := 1 to 20 do
     RegisterCommand('file.new.item.' + IntToStr(Number), NewMenuItemTitle(Self, Number - 1), NewMenuItemRun(Self, Number - 1),
@@ -2227,7 +2262,10 @@ begin
   PlaceDesigns;
   { a unit in front: its structure (read again when it changed) }
   if (ActiveDesign = nil) and Assigned(ActiveEditor) then
+  begin
     RefreshCodeStructure;
+    FollowCaretInStructure;
+  end;
   var Editor := ActiveEditor;
   if Assigned(Editor) and Assigned(NavBarOf(Editor)) then
     UpdateNavBar(NavBarOf(Editor));
@@ -2328,6 +2366,20 @@ begin
     for var Index := 0 to Min(High(ExternalTools), 19) do
       Menu.Items[8].AddItem(ExternalTools[Index].Title, MenuClickOf('tools.external.' + IntToStr(Index + 1)), '');
   end;
+  { the saved desktops at the Desktops menu's top (Delphi's: chosen there) }
+  var Desktops := SavedDesktops;
+  if Length(Desktops) > 0 then
+    for var Index := 0 to Menu.Items.Count - 1 do
+      for var ItemIndex := 0 to Menu.Items[Index].Items.Count - 1 do
+      begin
+        var Item := Menu.Items[Index].Items[ItemIndex];
+        if PlainCaption(Item.Caption) = PlainCaption(SRes(@SCmdViewDesktops)) then
+        begin
+          Item.AddSeparator;
+          for var Number := 0 to Min(High(Desktops), 19) do
+            Item.AddItem(Desktops[Number], MenuClickOf('view.desktops.item.' + IntToStr(Number + 1)), '');
+        end;
+      end;
   { the repository items chosen in File > New > Customize, at the New menu's end (Delphi's) }
   if (Length(NewMenuItems) > 0) and (Menu.Items.Count > 0) then
     for var ItemIndex := 0 to Menu.Items[0].Items.Count - 1 do
@@ -3064,8 +3116,12 @@ begin
     begin
       var Name := 'Debug';
       if SCInputQuery(PlainCaption(SRes(@SCmdViewDesktopsSave)), SRes(@SPromptDesktopName), Name) then
+      begin
         SaveDesktop(Name);
+        BuildMenu;
+      end;
     end
+  else if AId = 'view.desktops.delete' then Result := procedure begin DeleteDesktopsDialog; end
   else if AId = 'refactor.extractSuperclass' then
     Result := procedure
     begin
@@ -7532,6 +7588,8 @@ procedure TIdeShell.RefreshStructure;
 begin
   StructureIsCode := False;
   StructureSignature := '';
+  StructureMarkLines := nil;
+  StructureMarkNodes := nil;
   Structure.RootNodes.Clear;
   if LastDesign = nil then
     Exit;
@@ -7553,6 +7611,9 @@ begin
     Exit;
   StructureSignature := Signature;
   StructureIsCode := True;
+  StructureMarkLines := nil;
+  StructureMarkNodes := nil;
+  StructureFollowed := -1;
   Structure.RootNodes.Clear;
   { the code insight's outline of the editor's text (the cache parses it only when it changed) }
   var Outline := Outlines.Outline(Tabs.ActivePage.Hint, Editor.Text);
@@ -7581,12 +7642,17 @@ begin
     begin
       var Node := TypesNode.AddChild(TypeNode.Name, TypeNode.Detail);
       Node.Tag := TypeNode.Line;
+      MarkStructure(TypeNode.Line, Node);
       ClassNodes.AddObject(TypeNode.Name, Node);
       for var Index := 0 to TypeNode.Count - 1 do
       begin
         var Member := TypeNode[Index];
         if Member.Kind in [okField, okMethod, okProperty, okEnumValue, okConst] then
-          Node.AddChild(Member.Name, Member.Detail).Tag := Member.Line;
+        begin
+          var MemberNode := Node.AddChild(Member.Name, Member.Detail);
+          MemberNode.Tag := Member.Line;
+          MarkStructure(Member.Line, MemberNode);
+        end;
       end;
     end;
     for var Index := 0 to Outline.Root.Count - 1 do
@@ -7604,7 +7670,18 @@ begin
           one of a class declared elsewhere: under the class's name in the routines }
         var Owner := Copy(Routine.Name, 1, Dot - 1);
         if ClassNodes.IndexOf(Owner) >= 0 then
+        begin
+          { its body: the method's node under the class }
+          var ClassNode := TTreeNode(ClassNodes.Objects[ClassNodes.IndexOf(Owner)]);
+          var MethodName := Copy(Routine.Name, Dot + 1, MaxInt);
+          for var Child := 0 to ClassNode.Children.Count - 1 do
+            if SameText(ClassNode.Children[Child].Text, MethodName) then
+            begin
+              MarkStructure(Routine.Line, ClassNode.Children[Child]);
+              Break;
+            end;
           Continue;
+        end;
         var OwnerKey := 'body:' + Owner;
         var OwnerIndex := ClassNodes.IndexOf(OwnerKey);
         var OwnerNode: TTreeNode;
@@ -7615,11 +7692,17 @@ begin
           OwnerNode := RoutinesNode.AddChild(Owner);
           ClassNodes.AddObject(OwnerKey, OwnerNode);
         end;
-        OwnerNode.AddChild(Copy(Routine.Name, Dot + 1, MaxInt), Routine.Detail).Tag := Routine.Line;
+        var MethodNode := OwnerNode.AddChild(Copy(Routine.Name, Dot + 1, MaxInt), Routine.Detail);
+        MethodNode.Tag := Routine.Line;
+        MarkStructure(Routine.Line, MethodNode);
         OwnerNode.Expanded := True;
       end
       else
-        RoutinesNode.AddChild(Routine.Name, Routine.Detail).Tag := Routine.Line;
+      begin
+        var RoutineNode := RoutinesNode.AddChild(Routine.Name, Routine.Detail);
+        RoutineNode.Tag := Routine.Line;
+        MarkStructure(Routine.Line, RoutineNode);
+      end;
     end;
   finally
     ClassNodes.Free;
@@ -7628,6 +7711,50 @@ begin
   UsesNode.Expanded := False;
   TypesNode.Expanded := True;
   RoutinesNode.Expanded := True;
+end;
+
+procedure TIdeShell.MarkStructure(ALine: Integer; ANode: TTreeNode);
+begin
+  if ALine <= 0 then
+    Exit;
+  StructureMarkLines := StructureMarkLines + [ALine];
+  StructureMarkNodes := StructureMarkNodes + [ANode];
+end;
+
+{ the node the caret is in (the last one starting on or before its line) selected, its parents opened; not while
+  the structure view has the focus (it is being used) }
+procedure TIdeShell.FollowCaretInStructure;
+begin
+  var Editor := ActiveEditor;
+  if not StructureIsCode or (Editor = nil) or Structure.Focused then
+    Exit;
+  var CaretLine := Editor.TextPosition.Line + 1;
+  if CaretLine = StructureFollowed then
+    Exit;
+  StructureFollowed := CaretLine;
+  var Best := -1;
+  for var Index := 0 to High(StructureMarkLines) do
+    if (StructureMarkLines[Index] <= CaretLine) and ((Best < 0) or (StructureMarkLines[Index] >= StructureMarkLines[Best])) then
+      Best := Index;
+  if Best < 0 then
+    Exit;
+  var Node := StructureMarkNodes[Best];
+  if Structure.SelectedNode = Node then
+    Exit;
+  var Opened := False;
+  var Parent := Node.Parent;
+  while Assigned(Parent) do
+  begin
+    if not Parent.Expanded then
+    begin
+      Parent.Expanded := True;
+      Opened := True;
+    end;
+    Parent := Parent.Parent;
+  end;
+  if Opened then
+    Structure.BuildFlatList;
+  Structure.SelectNode(Node);
 end;
 
 procedure TIdeShell.GoToStructureNode(ANode: TTreeNode);
@@ -12536,6 +12663,55 @@ begin
   TFile.WriteAllText(DesktopFolder + Trim(AName) + '.json', DesktopText, TEncoding.UTF8);
 end;
 
+function TIdeShell.SavedDesktops: TArray<string>;
+begin
+  Result := nil;
+  if not DirectoryExists(DesktopFolder) then
+    Exit;
+  var Names := TStringList.Create;
+  try
+    Names.Sorted := True;
+    for var FileName in TDirectory.GetFiles(DesktopFolder, '*.json') do
+    begin
+      var Name := ChangeFileExt(ExtractFileName(FileName), '');
+      if not SameText(Name, 'Last') then
+        Names.Add(Name);
+    end;
+    Result := Names.ToStringArray;
+  finally
+    Names.Free;
+  end;
+end;
+
+procedure TIdeShell.DeleteDesktop(const AName: string);
+begin
+  if (Trim(AName) <> '') and not SameText(Trim(AName), 'Last') then
+    SysUtils.DeleteFile(DesktopFolder + Trim(AName) + '.json');
+end;
+
+procedure TIdeShell.DeleteDesktopsDialog;
+begin
+  var Names := SavedDesktops;
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdViewDesktopsDelete)), 320, 360);
+  try
+    var Boxes := TListBox.Create(Dialog);
+    Boxes.Parent := Dialog;
+    Boxes.Align := alClient;
+    Boxes.ShowCheckBoxes := True;
+    for var Name in Names do
+      Boxes.Items.Add(Name);
+    DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    for var Index := 0 to High(Names) do
+      if Boxes.Items[Index].Checked then
+        DeleteDesktop(Names[Index]);
+    BuildMenu;
+  finally
+    Dialog.Free;
+  end;
+end;
+
 function TIdeShell.LoadDesktop(const AName: string): Boolean;
 begin
   var FileName := DesktopFolder + Trim(AName) + '.json';
@@ -16316,6 +16492,23 @@ begin
       var Design := if Length(Shell.Designs) = 1 then Shell.Designs[0] else nil;
       { the picture of the design (out: design.bmp) }
       Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'design.bmp');
+      { View > Desktops: a saved one is listed (in the menu too) and deleted }
+      var DeskName := 'selftest-' + IntToStr(GetTickCount64);
+      ForceDirectories(Shell.DesktopFolder);
+      TFile.WriteAllText(Shell.DesktopFolder + DeskName + '.json', Shell.DesktopText, TEncoding.UTF8);
+      Shell.BuildMenu;
+      var DeskListed := IsListed(DeskName, Shell.SavedDesktops) and not IsListed('Last', Shell.SavedDesktops);
+      var DeskInMenu := False;
+      for var MenuIndex := 0 to Shell.Menu.Items.Count - 1 do
+        for var ItemIndex := 0 to Shell.Menu.Items[MenuIndex].Items.Count - 1 do
+          if PlainCaption(Shell.Menu.Items[MenuIndex].Items[ItemIndex].Caption) = PlainCaption(SRes(@SCmdViewDesktops)) then
+            for var SubIndex := 0 to Shell.Menu.Items[MenuIndex].Items[ItemIndex].Items.Count - 1 do
+              if Shell.Menu.Items[MenuIndex].Items[ItemIndex].Items[SubIndex].Caption = DeskName then
+                DeskInMenu := True;
+      Shell.DeleteDesktop(DeskName);
+      Shell.BuildMenu;
+      Check('desktops: listed and deleted', DeskListed and DeskInMenu and not IsListed(DeskName, Shell.SavedDesktops) and
+        not FileExists(Shell.DesktopFolder + DeskName + '.json'), BoolToStr(DeskListed, True) + ' ' + BoolToStr(DeskInMenu, True));
       { the main window's place: read, then put back the same way }
       var PlaceBefore := Shell.WindowPlaceText;
       Shell.RestoreWindowPlace(PlaceBefore);
@@ -16482,6 +16675,14 @@ begin
         Check('structure goes to the line', ShapesEditor.TextPosition.Line = ShapeNode.Children[0].Tag - 1,
           Format('line %d, node %d', [ShapesEditor.TextPosition.Line + 1, ShapeNode.Children[0].Tag]));
       end;
+      { the structure follows the caret: in TShape.Draw's body its method under the class, in Area's body Area }
+      ShapesEditor.TextPosition := GetPosition(1, 18);
+      Shell.FollowCaretInStructure;
+      var InDraw := if Assigned(Shell.Structure.SelectedNode) then Shell.Structure.SelectedNode.Text else '';
+      ShapesEditor.TextPosition := GetPosition(1, 22);
+      Shell.FollowCaretInStructure;
+      var InArea := if Assigned(Shell.Structure.SelectedNode) then Shell.Structure.SelectedNode.Text else '';
+      Check('structure follows the caret', (InDraw = 'Draw') and (InArea = 'Area'), InDraw + ' / ' + InArea);
       { tool bars: the debug bar hidden - its buttons gone - and shown again }
       var ButtonsBefore := Shell.Tools.Items.Count;
       ExecuteCommand('view.toolbars.debug');

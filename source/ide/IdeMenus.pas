@@ -124,6 +124,7 @@ resourcestring
   SCmdViewDesktopsDefault = '기본 레이아웃(&D)';
   SCmdViewDesktopsDebug = '디버그 레이아웃(&B)';
   SCmdViewDesktopsSave = '데스크톱 저장(&S)...';
+  SCmdViewDesktopsDelete = '데스크톱 삭제(&L)...';
   SCmdViewWindowList = '창 목록(&I)...';
   SCmdViewNewEditWindow = '새 편집 창(&N)';
   SCmdRefactor = '리팩터링(&R)';
@@ -236,7 +237,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..225] of TMenuEntry = (
+  MenuEntries: array[0..226] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -355,6 +356,7 @@ const
     (Level: 2; Id: 'view.desktops.default'; Title: @SCmdViewDesktopsDefault; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.desktops.debug'; Title: @SCmdViewDesktopsDebug; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.desktops.save'; Title: @SCmdViewDesktopsSave; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.desktops.delete'; Title: @SCmdViewDesktopsDelete; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.windowList'; Title: @SCmdViewWindowList; Shortcut: 'Alt+0'; IsMenu: False),
     (Level: 1; Id: 'view.newEditWindow'; Title: @SCmdViewNewEditWindow; Shortcut: ''; IsMenu: False),
@@ -644,7 +646,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..204] of TSCResStringItem = (
+  IdeMenuItems: array[0..205] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -755,6 +757,7 @@ const
     (Res: @SCmdViewDesktopsDefault; Name: 'SCmdViewDesktopsDefault'),
     (Res: @SCmdViewDesktopsDebug; Name: 'SCmdViewDesktopsDebug'),
     (Res: @SCmdViewDesktopsSave; Name: 'SCmdViewDesktopsSave'),
+    (Res: @SCmdViewDesktopsDelete; Name: 'SCmdViewDesktopsDelete'),
     (Res: @SCmdViewWindowList; Name: 'SCmdViewWindowList'),
     (Res: @SCmdViewNewEditWindow; Name: 'SCmdViewNewEditWindow'),
     (Res: @SCmdRefactor; Name: 'SCmdRefactor'),

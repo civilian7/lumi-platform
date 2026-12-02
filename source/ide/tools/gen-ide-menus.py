@@ -116,6 +116,7 @@ view|보기(&V)|&View|
     view.desktops.default|기본 레이아웃(&D)|&Default Layout|
     view.desktops.debug|디버그 레이아웃(&B)|De&bug Layout|
     view.desktops.save|데스크톱 저장(&S)...|&Save Desktop...|
+    view.desktops.delete|데스크톱 삭제(&L)...|De&lete Desktop...|
   -
   view.windowList|창 목록(&I)...|W&indow List...|Alt+0
   view.newEditWindow|새 편집 창(&N)|&New Edit Window|

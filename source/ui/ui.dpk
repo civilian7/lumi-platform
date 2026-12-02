@@ -1,6 +1,7 @@
 package ui;
 
-{ UI foundation: windowless controls, forms, form files. }
+{ UI foundation: windowless controls, forms, form files; SCLang - screen text in language files
+  (data\lang\<code>\*.lang), an application's resource strings and the IDE's. }
 {$RUNONLY}
 {$I package.inc}
 
@@ -9,6 +10,7 @@ requires
   rtlwin;
 
 contains
+  SCLang,
   UI.Styles,
   UI.Rtti,
   UI.CommandLine,

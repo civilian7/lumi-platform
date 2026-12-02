@@ -1322,7 +1322,7 @@ end;
 
 { The files a form file names with file("...") go beside the program, at the
   same path below it: UI.FormFile reads them from there, and the form check
-  reports the ones that are missing (LUMI1013). }
+  reports the ones that are missing (LUMI1013). The project's language files too. }
 procedure CopyFormFiles;
 var
   D, Text, Rel, Source, Target: string;
@@ -1361,6 +1361,32 @@ begin
       end;
   finally
     L.Free;
+  end;
+  { the language files (data\lang\<code>\*.lang, the IDE's Project > Languages) beside the program, where
+    SCLang reads them }
+  var LangDir := ProjectDir + 'data\lang\';
+  if DirectoryExists(LangDir) then
+  begin
+    var Folder: TSearchRec;
+    if FindFirst(LangDir + '*', faDirectory, Folder) = 0 then
+    try
+      repeat
+        if ((Folder.Attr and faDirectory) = 0) or (Folder.Name = '.') or (Folder.Name = '..') then
+          Continue;
+        var Found: TSearchRec;
+        if FindFirst(LangDir + Folder.Name + '\*.lang', faAnyFile, Found) = 0 then
+        try
+          ForceDirectories(OutDir + 'data\lang\' + Folder.Name);
+          repeat
+            CopyFile(PChar(LangDir + Folder.Name + '\' + Found.Name), PChar(OutDir + 'data\lang\' + Folder.Name + '\' + Found.Name), False);
+          until FindNext(Found) <> 0;
+        finally
+          FindClose(Found);
+        end;
+      until FindNext(Folder) <> 0;
+    finally
+      FindClose(Folder);
+    end;
   end;
 end;
 

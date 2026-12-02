@@ -40,6 +40,11 @@ type
     FileName, Name, Url, Columns: string;
   end;
 
+  { a resource string of the project's units (Project > Languages): the unit, its name and the text compiled in }
+  TProjectResString = record
+    UnitName, Name, Text: string;
+  end;
+
   { a running program (Run > Attach to Process) }
   TRunningProgram = record
     Id: Cardinal;
@@ -620,6 +625,16 @@ type
     { Project > Deployment: what a built program needs beside it - its folder's files (not the compiler's
       units), the packages it imports (and theirs) and the native libraries they load, from the IDE's bin }
     function DeploymentFiles(const AProgram: string): TArray<string>;
+    { Project > Languages (Delphi's resource DLLs, here SCLang's language files): the resource strings of the
+      project's units' interfaces; the languages in data\lang\<code>; adding one writes its file (each string
+      with the text compiled in, for the translator) and ProjectLanguages.pas, which registers the strings
+      (the main file uses it); updating adds the strings new since, keeping what is translated }
+    function ProjectResourceStrings: TArray<TProjectResString>;
+    function ProjectLanguageCodes: TArray<string>;
+    function ProjectLanguageFile(const ACode: string): string;
+    procedure UpdateProjectLanguages;
+    function AddProjectLanguage(const ACode: string): Boolean;
+    function RemoveProjectLanguage(const ACode: string): Boolean;
     { a resource's rows: GET on a worker thread, the JSON shown below the tree }
     procedure ShowDataRows(const AUrl: string);
     procedure DebugStop;
@@ -2794,6 +2809,24 @@ begin
           Log(Target + Relative);
         end;
       end
+  else if AId = 'project.languages.add' then
+    Result := procedure
+      begin
+        var Code := '';
+        if SCInputQuery(PlainCaption(SRes(@SCmdProjectLanguagesAdd)), SRes(@SPromptLanguageCode), Code) and AddProjectLanguage(Code) then
+          OpenFile(ProjectLanguageFile(Trim(Code)));
+      end
+  else if AId = 'project.languages.remove' then
+    Result := procedure
+      begin
+        var Codes := ProjectLanguageCodes;
+        var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdProjectLanguagesRemove)), Codes);
+        if (Chosen >= 0) and (Chosen <= High(Codes)) and
+          (MessageBoxW(Handle, PWideChar(UnicodeString(PlainCaption(SRes(@SCmdProjectLanguagesRemove)) + ' ' + Codes[Chosen])),
+            PWideChar(UnicodeString(SRes(@SShellCaption))), MB_YESNO or MB_ICONQUESTION) = IDYES) then
+          RemoveProjectLanguage(Codes[Chosen]);
+      end
+  else if AId = 'project.languages.update' then Result := procedure begin UpdateProjectLanguages; end
   else if AId = 'tools.templateLibraries' then Result := procedure begin TemplateLibrariesDialog; end
   else if AId = 'view.dataExplorer' then Result := procedure begin RefreshDataExplorer; ShowDockPanel('dataExplorer'); end
   else if AId = 'view.modelView' then Result := procedure begin ShowBottomPanel('modelView'); RefreshModelView; end
@@ -13408,6 +13441,216 @@ begin
   end;
 end;
 
+{ a Pascal string literal from AText's first quote: 'it''s' + more -> it's (the first part only) }
+function PascalLiteralText(const AText: string): string;
+begin
+  Result := '';
+  var Index := Pos('''', AText);
+  if Index = 0 then
+    Exit;
+  Inc(Index);
+  while Index <= Length(AText) do
+  begin
+    if AText[Index] = '''' then
+    begin
+      if (Index < Length(AText)) and (AText[Index + 1] = '''') then
+      begin
+        Result := Result + '''';
+        Inc(Index, 2);
+        Continue;
+      end;
+      Break;
+    end;
+    Result := Result + AText[Index];
+    Inc(Index);
+  end;
+end;
+
+function TIdeShell.ProjectResourceStrings: TArray<TProjectResString>;
+const
+  Ends: array[0..9] of string = ('const', 'type', 'var', 'threadvar', 'function', 'procedure', 'implementation', 'uses', 'class',
+    'constructor');
+begin
+  Result := nil;
+  if FFolder = '' then
+    Exit;
+  for var FileName in SearchFiles('*.pas', FFolder) do
+  begin
+    var UnitName := ChangeFileExt(ExtractFileName(FileName), '');
+    if SameText(UnitName, 'ProjectLanguages') then
+      Continue;
+    var Lines: TArray<string>;
+    try
+      Lines := TFile.ReadAllLines(FileName, TEncoding.UTF8);
+    except
+      Continue;
+    end;
+    { the interface's resourcestring sections (an implementation's strings cannot be named from another unit) }
+    var InSection := False;
+    for var Line in Lines do
+    begin
+      var Text := Trim(Line);
+      var Word := LowerCase(Text);
+      if Word = 'implementation' then
+        Break;
+      if Word = 'resourcestring' then
+      begin
+        InSection := True;
+        Continue;
+      end;
+      if not InSection or (Text = '') or Text.StartsWith('//') or Text.StartsWith('{') then
+        Continue;
+      var Ended := False;
+      for var Keyword in Ends do
+        if (Word = Keyword) or Word.StartsWith(Keyword + ' ') then
+          Ended := True;
+      if Ended then
+      begin
+        InSection := False;
+        Continue;
+      end;
+      var Equal := Pos('=', Text);
+      if (Equal > 1) and IsValidIdent(Trim(Copy(Text, 1, Equal - 1))) and (Pos('''', Text) > Equal) then
+      begin
+        var Item := Default(TProjectResString);
+        Item.UnitName := UnitName;
+        Item.Name := Trim(Copy(Text, 1, Equal - 1));
+        Item.Text := PascalLiteralText(Copy(Text, Equal + 1, MaxInt));
+        Result := Result + [Item];
+      end;
+    end;
+  end;
+end;
+
+function TIdeShell.ProjectLanguageCodes: TArray<string>;
+begin
+  Result := nil;
+  var Root := TPath.Combine(FFolder, 'data\lang');
+  if (FFolder <> '') and DirectoryExists(Root) then
+    for var Folder in TDirectory.GetDirectories(Root) do
+      Result := Result + [ExtractFileName(Folder)];
+end;
+
+function TIdeShell.ProjectLanguageFile(const ACode: string): string;
+begin
+  var Main := ProjectMainFile;
+  var Name := if Main <> '' then ChangeFileExt(ExtractFileName(Main), '') else ExtractFileName(ExcludeTrailingPathDelimiter(FFolder));
+  Result := TPath.Combine(TPath.Combine(TPath.Combine(FFolder, 'data\lang'), ACode), Name + '.lang');
+end;
+
+procedure TIdeShell.UpdateProjectLanguages;
+begin
+  var Strings := ProjectResourceStrings;
+  { each language's file: what is translated kept, the strings new since with the text compiled in }
+  for var Code in ProjectLanguageCodes do
+  begin
+    var LangFile := ProjectLanguageFile(Code);
+    var Known := TStringList.Create;
+    try
+      Known.NameValueSeparator := '=';
+      if FileExists(LangFile) then
+        for var Line in TFile.ReadAllLines(LangFile, TEncoding.UTF8) do
+          if (Pos('=', Line) > 1) and not Line.StartsWith('@') and not Line.StartsWith('#') then
+            Known.Values[Copy(Line, 1, Pos('=', Line) - 1)] := Copy(Line, Pos('=', Line) + 1, MaxInt);
+      var Written: TArray<string> := ['@lang=' + Code];
+      for var Item in Strings do
+      begin
+        var Key := Item.UnitName + '.' + Item.Name;
+        var Index := Known.IndexOfName(Key);
+        Written := Written + [Key + '=' + (if Index >= 0 then Known.ValueFromIndex[Index] else Item.Text)];
+      end;
+      var Open := EditorForFile(LangFile);
+      if Assigned(Open) then
+        Open.Text := string.Join(sLineBreak, Written) + sLineBreak;
+      TFile.WriteAllLines(LangFile, Written, TEncoding.UTF8);
+    finally
+      Known.Free;
+    end;
+  end;
+  { ProjectLanguages.pas: the strings registered by unit (SCLang finds them by Unit.Name in the files) }
+  var Units: TArray<string> := nil;
+  for var Item in Strings do
+    if not IsListed(Item.UnitName, Units) then
+      Units := Units + [Item.UnitName];
+  var Code := TStringList.Create;
+  try
+    Code.Add('unit ProjectLanguages;');
+    Code.Add('');
+    Code.Add('{ Made by lumiStudio (Project > Languages, Update Language Files makes it again): the project''s resource');
+    Code.Add('  strings registered with SCLang, which reads them from data\lang\<code>\*.lang beside the program.');
+    Code.Add('  SRes(@SName) is a string in the language chosen: TSCLang.Instance.Change(SCResolveLanguage(''auto'')). }');
+    Code.Add('');
+    Code.Add('interface');
+    Code.Add('');
+    Code.Add('implementation');
+    Code.Add('');
+    Code.Add('uses');
+    Code.Add('  ' + string.Join(', ', ['SCLang'] + Units) + ';');
+    for var UnitName in Units do
+    begin
+      var Entries: TArray<string> := nil;
+      for var Item in Strings do
+        if Item.UnitName = UnitName then
+          Entries := Entries + [Format('    (Res: @%s.%s; Name: ''%s'')', [Item.UnitName, Item.Name, Item.Name])];
+      Code.Add('');
+      Code.Add('const');
+      Code.Add(Format('  %sItems: array[0..%d] of TSCResStringItem = (', [UnitName.Replace('.', '_'), High(Entries)]));
+      Code.Add(string.Join(',' + sLineBreak, Entries) + ');');
+    end;
+    Code.Add('');
+    Code.Add('initialization');
+    for var UnitName in Units do
+      Code.Add(Format('  SCRegisterResStrings(''%s'', %sItems);', [UnitName, UnitName.Replace('.', '_')]));
+    Code.Add('end.');
+    var UnitFile := TPath.Combine(FFolder, 'ProjectLanguages.pas');
+    var Open := EditorForFile(UnitFile);
+    if Assigned(Open) then
+      Open.Text := Code.Text;
+    TFile.WriteAllText(UnitFile, Code.Text, TEncoding.UTF8);
+  finally
+    Code.Free;
+  end;
+  { the main file uses it (linked in, its initialization run) }
+  var Main := ProjectMainFile;
+  if FileExists(Main) then
+  begin
+    var Editor := EditorForFile(Main);
+    if Editor = nil then
+      Editor := OpenFile(Main);
+    if Assigned(Editor) and AddUsesUnit(Editor, 'ProjectLanguages') then
+      SaveAll;
+  end;
+end;
+
+function TIdeShell.AddProjectLanguage(const ACode: string): Boolean;
+begin
+  Result := False;
+  var Code := Trim(ACode);
+  if (FFolder = '') or (Code = '') or (Pos('\', Code) > 0) or (Pos('/', Code) > 0) or (Pos('.', Code) > 0) or
+    IsListed(Code, ProjectLanguageCodes) then
+    Exit;
+  ForceDirectories(ExtractFilePath(ProjectLanguageFile(Code)));
+  UpdateProjectLanguages;
+  Result := FileExists(ProjectLanguageFile(Code));
+end;
+
+function TIdeShell.RemoveProjectLanguage(const ACode: string): Boolean;
+begin
+  Result := False;
+  if (FFolder = '') or not IsListed(ACode, ProjectLanguageCodes) then
+    Exit;
+  var Folder := ExtractFilePath(ProjectLanguageFile(ACode));
+  var Open := EditorForFile(ProjectLanguageFile(ACode));
+  if Assigned(Open) then
+  begin
+    Open.Modified := False;
+    Tabs.ActivePage := Open.Parent as TPageTabSheet;
+    CloseActive;
+  end;
+  TDirectory.Delete(Folder, True);
+  Result := not DirectoryExists(Folder);
+end;
+
 procedure TIdeShell.RefreshDataExplorer;
 begin
   DataTree.RootNodes.Clear;
@@ -16169,6 +16412,30 @@ begin
         Shell.Tabs.ActivePage := UsedDesign.Page;
         ExecuteCommand('file.close');
       end;
+      { Project > Languages: a unit's resource strings into en's file and the registering unit; the project built
+        with it; a translation kept by an update that adds a new string; the language removed }
+      var LangUnit := ExtractFilePath(MainFile) + 'Greeting.pas';
+      TFile.WriteAllText(LangUnit, 'unit Greeting;' + sLineBreak + sLineBreak + 'interface' + sLineBreak + sLineBreak +
+        'resourcestring' + sLineBreak + '  SHello = ''안녕''''하세요'';' + sLineBreak + sLineBreak + 'implementation' + sLineBreak +
+        sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
+      var LanguageAdded := Shell.AddProjectLanguage('en');
+      var EnFile := Shell.ProjectLanguageFile('en');
+      var EnText := if FileExists(EnFile) then TFile.ReadAllText(EnFile, TEncoding.UTF8) else '';
+      Shell.BuildProject;
+      var LanguageBuilt := Shell.LastBuildOk;
+      var BuiltLang := FileExists(TPath.Combine(ExtractFilePath(Shell.LastOutput), 'data\lang\en\' + ExtractFileName(EnFile)));
+      TFile.WriteAllText(EnFile, EnText.Replace('Greeting.SHello=안녕''하세요', 'Greeting.SHello=Hello'), TEncoding.UTF8);
+      TFile.WriteAllText(LangUnit, TFile.ReadAllText(LangUnit, TEncoding.UTF8).Replace('resourcestring' + sLineBreak,
+        'resourcestring' + sLineBreak + '  SBye = ''잘 가요'';' + sLineBreak), TEncoding.UTF8);
+      Shell.UpdateProjectLanguages;
+      var Updated := TFile.ReadAllText(EnFile, TEncoding.UTF8);
+      var LanguageRemoved := Shell.RemoveProjectLanguage('en');
+      var MainUses := TFile.ReadAllText(Shell.ProjectMainFile, TEncoding.UTF8).Contains('ProjectLanguages');
+      Check('project languages', LanguageAdded and EnText.Contains('@lang=en') and EnText.Contains('Greeting.SHello=안녕''하세요') and
+        LanguageBuilt and BuiltLang and Updated.Contains('Greeting.SHello=Hello') and Updated.Contains('Greeting.SBye=잘 가요') and
+        LanguageRemoved and not DirectoryExists(ExtractFilePath(EnFile)) and MainUses,
+        Format('added %s built %s copied %s removed %s uses %s | ', [BoolToStr(LanguageAdded, True), BoolToStr(LanguageBuilt, True),
+          BoolToStr(BuiltLang, True), BoolToStr(LanguageRemoved, True), BoolToStr(MainUses, True)]) + Updated.Replace(sLineBreak, ' / '));
       { Tools > Template Libraries: a library folder's item listed after the user's and found there }
       var LibraryFolder := TPath.Combine(ExtractFilePath(MainFile), 'library-check');
       ForceDirectories(TPath.Combine(LibraryFolder, 'TeamItem'));

@@ -65,7 +65,6 @@ contains
   SCItems,
   SCKeymap,
   SCLabels,
-  SCLang,
   SCLink,
   SCPalette,
   SCPanel,

@@ -164,7 +164,7 @@ resourcestring
   SCmdProjectLanguages = '언어(&L)';
   SCmdProjectLanguagesAdd = '추가(&A)...';
   SCmdProjectLanguagesRemove = '제거(&R)...';
-  SCmdProjectLanguagesUpdate = '리소스 DLL 갱신(&U)';
+  SCmdProjectLanguagesUpdate = '언어 파일 갱신(&U)';
   SCmdProjectCompile = '컴파일(&C)';
   SCmdProjectBuild = '빌드(&B)';
   SCmdProjectSyntaxCheck = '구문 검사(&S)';

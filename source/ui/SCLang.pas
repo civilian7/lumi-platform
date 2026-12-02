@@ -8,14 +8,16 @@ interface
 
 {$REGION 'uses'}
 uses
-  System.SysUtils,
-  System.Classes,
+  { [platform] the plain names (a ui unit; the IDE's profile maps System.* onto them as well) }
+  SysUtils,
+  Classes,
   System.IOUtils,
-  System.SyncObjs,
-  Winapi.Windows,
-  System.Math,
-  System.Generics.Collections,
-  System.Generics.Defaults;
+  SyncObjs,
+  Win32.Globalization,
+  Win32.UI.WindowsAndMessaging,
+  Math,
+  Generics.Collections,
+  Generics.Defaults;
 {$ENDREGION}
 
 type
@@ -330,10 +332,10 @@ begin
   { UI 글꼴은 OS 가 이미 정해 두었다 — 한국어 Windows 면 맑은 고딕, 영어면 Segoe UI.
     번역 파일에 적어 두는 것보다 이쪽이 정확하다. }
   var LFont := '';
-  var LMetrics: TNonClientMetrics;
+  var LMetrics: NONCLIENTMETRICSW;
   FillChar(LMetrics, SizeOf(LMetrics), 0);
   LMetrics.cbSize := SizeOf(LMetrics);
-  if SystemParametersInfo(SPI_GETNONCLIENTMETRICS, SizeOf(LMetrics), @LMetrics, 0) then
+  if SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, SizeOf(LMetrics), @LMetrics, 0) then
   begin
     LFont := LMetrics.lfMessageFont.lfFaceName;
   end;

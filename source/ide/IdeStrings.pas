@@ -90,6 +90,7 @@ resourcestring
   SDiagramUnits = '유닛';
   SPromptClassName = '클래스 이름';
   SPromptPalettePage = '팔레트 페이지';
+  SPromptLanguageCode = '언어 코드(en, ja, zh-CN ...):';
   SPromptAncestor = '상위 형식';
   SUpdateLatest = '최신 버전입니다(%s).';
   SUpdateAvailable = '새 버전 %s 이 있습니다(지금 %s).';
@@ -300,7 +301,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..265] of TSCResStringItem = (
+  IdeStringItems: array[0..266] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -375,6 +376,7 @@ const
     (Res: @SDiagramUnits; Name: 'SDiagramUnits'),
     (Res: @SPromptClassName; Name: 'SPromptClassName'),
     (Res: @SPromptPalettePage; Name: 'SPromptPalettePage'),
+    (Res: @SPromptLanguageCode; Name: 'SPromptLanguageCode'),
     (Res: @SPromptAncestor; Name: 'SPromptAncestor'),
     (Res: @SUpdateLatest; Name: 'SUpdateLatest'),
     (Res: @SUpdateAvailable; Name: 'SUpdateAvailable'),

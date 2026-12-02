@@ -26,7 +26,7 @@
 uses
   SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
   Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -43,6 +43,13 @@ type
   { a resource string of the project's units (Project > Languages): the unit, its name and the text compiled in }
   TProjectResString = record
     UnitName, Name, Text: string;
+  end;
+
+  { View > New Edit Window: a window of its own on an open file's text, freed when it is closed }
+  TEditWindow = class(Vcl.Forms.TForm)
+  public
+    View: TSCCodeEditor;
+    procedure WindowClose(ASender: TObject; var AAction: TCloseAction);
   end;
 
   { a running program (Run > Attach to Process) }
@@ -1024,6 +1031,12 @@ type
     procedure LoadTemplateLibraries;
     procedure SaveTemplateLibraries;
     procedure TemplateLibrariesDialog;
+    procedure LoadNewMenuItems;
+    procedure SaveNewMenuItems;
+    procedure CustomizeNewMenu;
+    { View > New Edit Window: the file's buffer shared (TSCSharedEditorGroup, owned by the editor - the window
+      too, so both go with the file's tab); scrolling, caret and selection the window's own }
+    function NewEditWindow(AEditor: TSCCodeEditor): TEditWindow;
     { a repository item copied into the project under a free name (its unit, class and form renamed), added
       to the program and opened in the designer; nil when there is no such item or no project }
     function UseRepositoryItem(const ATitle: string): TDesign;
@@ -1111,6 +1124,9 @@ type
     RepositoryFolder: string;
     { Tools > Template Libraries: more folders of repository items (a team's shared folder), after the user's own }
     TemplateLibraries: TArray<string>;
+    { File > New > Customize: the repository items the File > New menu offers (commands file.new.item.1 .. 20);
+      new-menu.txt beside the recent files }
+    NewMenuItems: TArray<string>;
     { the panels' own menu items, by panel id }
     PanelMenuIds: TArray<string>;
     PanelMenuBuilds: TArray<TPanelMenuBuild>;
@@ -1566,6 +1582,7 @@ begin
   begin
     LoadComponentTemplates;
     LoadTemplateLibraries;
+    LoadNewMenuItems;
   end;
 
   { Delphi's layout: left the structure over the object inspector, the editors
@@ -1707,6 +1724,23 @@ end;
 function ExternalToolRun(AShell: TIdeShell; AIndex: Integer): TCommandHandler;
 begin
   Result := procedure(ACall: TCommandCall) begin AShell.RunExternalTool(AIndex); end;
+end;
+
+function NewMenuItemTitle(AShell: TIdeShell; AIndex: Integer): TCommandText;
+begin
+  Result := function: string
+    begin
+      Result := if AIndex <= High(AShell.NewMenuItems) then AShell.NewMenuItems[AIndex] else '';
+    end;
+end;
+
+function NewMenuItemRun(AShell: TIdeShell; AIndex: Integer): TCommandHandler;
+begin
+  Result := procedure(ACall: TCommandCall)
+    begin
+      if AIndex <= High(AShell.NewMenuItems) then
+        AShell.UseRepositoryItem(AShell.NewMenuItems[AIndex]);
+    end;
 end;
 
 function ToolButtonHandler(const AAction: TProc): TNotifyEvent;
@@ -1899,6 +1933,10 @@ begin
   for var Number := 1 to 20 do
     RegisterCommand('tools.external.' + IntToStr(Number), ExternalToolTitle(Self, Number - 1), ExternalToolRun(Self, Number - 1),
       'tools', '', '', '', Self);
+  { the repository items put into File > New (Customize) }
+  for var Number := 1 to 20 do
+    RegisterCommand('file.new.item.' + IntToStr(Number), NewMenuItemTitle(Self, Number - 1), NewMenuItemRun(Self, Number - 1),
+      'file', '', '', '', Self);
   RegisterCommand('edit.quickFix', function: string begin Result := SRes(@SQuickFix); end,
     procedure(ACall: TCommandCall) begin QuickFixCommand; end, 'edit', 'Alt+Enter', '', '', Self);
   RegisterCommand('edit.macro.record', function: string begin Result := SRes(@SMacroRecord); end,
@@ -2262,6 +2300,19 @@ begin
     for var Index := 0 to Min(High(ExternalTools), 19) do
       Menu.Items[8].AddItem(ExternalTools[Index].Title, MenuClickOf('tools.external.' + IntToStr(Index + 1)), '');
   end;
+  { the repository items chosen in File > New > Customize, at the New menu's end (Delphi's) }
+  if (Length(NewMenuItems) > 0) and (Menu.Items.Count > 0) then
+    for var ItemIndex := 0 to Menu.Items[0].Items.Count - 1 do
+    begin
+      var Item := Menu.Items[0].Items[ItemIndex];
+      if PlainCaption(Item.Caption) = PlainCaption(SRes(@SCmdFileNew)) then
+      begin
+        Item.AddSeparator;
+        for var Index := 0 to Min(High(NewMenuItems), 19) do
+          Item.AddItem(NewMenuItems[Index], MenuClickOf('file.new.item.' + IntToStr(Index + 1)), '');
+        Break;
+      end;
+    end;
   for var Index := 0 to Menu.Items.Count - 1 do
     for var ItemIndex := 0 to Menu.Items[Index].Items.Count - 1 do
     begin
@@ -2827,6 +2878,14 @@ begin
           RemoveProjectLanguage(Codes[Chosen]);
       end
   else if AId = 'project.languages.update' then Result := procedure begin UpdateProjectLanguages; end
+  else if AId = 'view.newEditWindow' then
+    Result := procedure
+      begin
+        var Window := NewEditWindow(ActiveEditor);
+        if Assigned(Window) then
+          Window.Show;
+      end
+  else if AId = 'file.new.customize' then Result := procedure begin CustomizeNewMenu; end
   else if AId = 'tools.templateLibraries' then Result := procedure begin TemplateLibrariesDialog; end
   else if AId = 'view.dataExplorer' then Result := procedure begin RefreshDataExplorer; ShowDockPanel('dataExplorer'); end
   else if AId = 'view.modelView' then Result := procedure begin ShowBottomPanel('modelView'); RefreshModelView; end
@@ -7808,6 +7867,81 @@ procedure TIdeShell.SaveTemplateLibraries;
 begin
   ForceDirectories(ExtractFilePath(RecentFile));
   TFile.WriteAllLines(ExtractFilePath(RecentFile) + 'template-libraries.txt', TemplateLibraries, TEncoding.UTF8);
+end;
+
+procedure TEditWindow.WindowClose(ASender: TObject; var AAction: TCloseAction);
+begin
+  AAction := caFree;
+end;
+
+function TIdeShell.NewEditWindow(AEditor: TSCCodeEditor): TEditWindow;
+begin
+  Result := nil;
+  if AEditor = nil then
+    Exit;
+  var Group: TSCSharedEditorGroup := nil;
+  for var Index := 0 to AEditor.ComponentCount - 1 do
+    if AEditor.Components[Index] is TSCSharedEditorGroup then
+      Group := TSCSharedEditorGroup(AEditor.Components[Index]);
+  if Group = nil then
+  begin
+    Group := TSCSharedEditorGroup.Create(AEditor);
+    Group.Primary := AEditor;
+  end;
+  Result := TEditWindow.CreateNew(AEditor);
+  Result.Caption := ExtractFileName((AEditor.Parent as TPageTabSheet).Hint);
+  Result.Position := poOwnerFormCenter;
+  Result.SetBounds(0, 0, 900, 640);
+  Result.OnClose := Result.WindowClose;
+  Result.View := TSCCodeEditor.Create(Result);
+  Result.View.Parent := Result;
+  Result.View.Align := alClient;
+  Result.View.AssignEditorSettings(AEditor);
+  Group.AddView(Result.View);
+  Result.View.TextPosition := AEditor.TextPosition;
+end;
+
+procedure TIdeShell.LoadNewMenuItems;
+begin
+  NewMenuItems := nil;
+  var ListFile := ExtractFilePath(RecentFile) + 'new-menu.txt';
+  if FileExists(ListFile) then
+    for var Line in TFile.ReadAllLines(ListFile, TEncoding.UTF8) do
+      if Trim(Line) <> '' then
+        NewMenuItems := NewMenuItems + [Trim(Line)];
+end;
+
+procedure TIdeShell.SaveNewMenuItems;
+begin
+  if UI.Forms.Application.Unattended then
+    Exit;
+  ForceDirectories(ExtractFilePath(RecentFile));
+  TFile.WriteAllLines(ExtractFilePath(RecentFile) + 'new-menu.txt', NewMenuItems, TEncoding.UTF8);
+end;
+
+procedure TIdeShell.CustomizeNewMenu;
+begin
+  var Items := RepositoryItems;
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdFileNewCustomize)), 320, 360);
+  try
+    var Boxes := TListBox.Create(Dialog);
+    Boxes.Parent := Dialog;
+    Boxes.Align := alClient;
+    Boxes.ShowCheckBoxes := True;
+    for var Title in Items do
+      Boxes.Items.Add(Title).Checked := IsListed(Title, NewMenuItems);
+    DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    NewMenuItems := nil;
+    for var Index := 0 to High(Items) do
+      if Boxes.Items[Index].Checked then
+        NewMenuItems := NewMenuItems + [Items[Index]];
+    SaveNewMenuItems;
+    BuildMenu;
+  finally
+    Dialog.Free;
+  end;
 end;
 
 procedure TIdeShell.TemplateLibrariesDialog;
@@ -16445,6 +16579,38 @@ begin
       var LibraryItemFolder := Shell.RepositoryItemFolder('TeamItem');
       Shell.TemplateLibraries := nil;
       TDirectory.Delete(LibraryFolder, True);
+      { View > New Edit Window: typing in the window changes the file's editor (one buffer); closing the tab's
+        editor takes the window with it }
+      var SharedOk := False;
+      var SharedText := '';
+      if Assigned(Shell.ActiveEditor) then
+      begin
+        var Primary := Shell.ActiveEditor;
+        var Before := Primary.Text;
+        var Window := Shell.NewEditWindow(Primary);
+        InsertText(Window.View, GetPosition(1, 0), '{shared}');
+        SharedText := Copy(Primary.Text, 1, 20);
+        var BackInWindow := Window.View.Text.StartsWith('{shared}');
+        InsertText(Primary, GetPosition(1, 0), '{both}');
+        SharedOk := SharedText.StartsWith('{shared}') and BackInWindow and Window.View.Text.StartsWith('{both}{shared}');
+        Window.Free;
+        Primary.Text := Before;
+        Primary.Modified := False;
+      end;
+      Check('new edit window', SharedOk and FindCommand('view.newEditWindow').IsEnabled, SharedText);
+      { File > New > Customize: a chosen repository item in the New menu, its command making it }
+      Shell.NewMenuItems := ['CheckItem'];
+      Shell.BuildMenu;
+      var NewMenuCaptions := '';
+      for var ItemIndex := 0 to Shell.Menu.Items[0].Items.Count - 1 do
+        if PlainCaption(Shell.Menu.Items[0].Items[ItemIndex].Caption) = PlainCaption(SRes(@SCmdFileNew)) then
+          for var Sub := 0 to Shell.Menu.Items[0].Items[ItemIndex].Items.Count - 1 do
+            NewMenuCaptions := NewMenuCaptions + Shell.Menu.Items[0].Items[ItemIndex].Items[Sub].Caption + '|';
+      var ItemCommandTitle := FindCommand('file.new.item.1').TitleText;
+      Shell.NewMenuItems := nil;
+      Shell.BuildMenu;
+      Check('file new customize', NewMenuCaptions.EndsWith('|CheckItem|') and (ItemCommandTitle = 'CheckItem') and
+        FindCommand('file.new.customize').IsEnabled, NewMenuCaptions + ' ' + ItemCommandTitle);
       Check('template libraries', (LibraryItems = 'CheckItem,TeamItem') and SameText(LibraryItemFolder, TPath.Combine(LibraryFolder, 'TeamItem')) and
         FindCommand('tools.templateLibraries').IsEnabled, LibraryItems + ' ' + LibraryItemFolder);
       TDirectory.Delete(Shell.RepositoryFolder, True);
@@ -16706,9 +16872,9 @@ begin
       MenuEditor.Lines.Encoding := EncodingBefore;
       MenuEditor.Modified := False;
       Check('editor: encoding', (EncodedAs = 'UTF-16 LE') and EncodingTitle.StartsWith(#$2713), EncodedAs + ' / ' + EncodingTitle);
-      { the main menu greys a command the IDE does not do yet (CPU window: done; New Edit Window: not yet) }
-      Check('menus: not yet done is grey', FindCommand('view.debug.cpu').IsEnabled and not FindCommand('view.newEditWindow').IsEnabled,
-        BoolToStr(FindCommand('view.newEditWindow').IsEnabled, True));
+      { the main menu greys a command the IDE does not do (CPU window: done; Import Component: put off) }
+      Check('menus: not yet done is grey', FindCommand('view.debug.cpu').IsEnabled and not FindCommand('component.import').IsEnabled,
+        BoolToStr(FindCommand('component.import').IsEnabled, True));
       { Help (F1): a declaration's comment - over it (braces, //, ///  with XML tags), after it on its line, none }
       var DocLines: TArray<string> := ['type', '  { a box', '    of things }', '  [Weak]', '  TBox = class', '  /// <summary>The count.</summary>',
         '  /// <param name="A">the first</param>', '  function Count(A: Integer): Integer;', '  Size: Integer; // its size', '  Plain: Integer;'];

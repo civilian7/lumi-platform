@@ -17,7 +17,6 @@ MENU = r'''
 file|파일(&F)|&File|
   file.new|새로 만들기(&N)|&New|
     file.new.vclApp|VCL 폼 애플리케이션 - Delphi|Windows VCL Application - Delphi|
-    file.new.multiDevice|멀티 디바이스 애플리케이션 - Delphi|Multi-Device Application - Delphi|
     file.new.package|패키지 - Delphi|Package - Delphi|
     file.new.unit|유닛 - Delphi|Unit - Delphi|
     file.new.form|폼 - Delphi|Form - Delphi|
@@ -147,7 +146,7 @@ project|프로젝트(&P)|&Project|
   project.languages|언어(&L)|&Languages|
     project.languages.add|추가(&A)...|&Add...|
     project.languages.remove|제거(&R)...|&Remove...|
-    project.languages.update|리소스 DLL 갱신(&U)|&Update Resource DLLs|
+    project.languages.update|언어 파일 갱신(&U)|&Update Language Files|
   -
   project.compile|컴파일(&C)|&Compile|Ctrl+F9
   project.build|빌드(&B)|&Build|Shift+F9
@@ -196,7 +195,6 @@ tools|도구(&T)|&Tools|
     tools.language.english|English(&E)|&English|
   -
   tools.packageManager|패키지 관리자(&G)...|Packa&ge Manager...|
-  tools.managePlatforms|플랫폼 관리(&M)...|&Manage Platforms...|
   tools.templateLibraries|템플릿 라이브러리(&L)...|Template &Libraries...|
   tools.historyManager|이력 관리자(&H)|&History Manager|
   -

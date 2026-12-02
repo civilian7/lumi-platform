@@ -17,7 +17,6 @@ resourcestring
   SCmdFile = '파일(&F)';
   SCmdFileNew = '새로 만들기(&N)';
   SCmdFileNewVclApp = 'VCL 폼 애플리케이션 - Delphi';
-  SCmdFileNewMultiDevice = '멀티 디바이스 애플리케이션 - Delphi';
   SCmdFileNewPackage = '패키지 - Delphi';
   SCmdFileNewUnit = '유닛 - Delphi';
   SCmdFileNewForm = '폼 - Delphi';
@@ -208,7 +207,6 @@ resourcestring
   SCmdToolsLanguageKorean = '한국어(&K)';
   SCmdToolsLanguageEnglish = 'English(&E)';
   SCmdToolsPackageManager = '패키지 관리자(&G)...';
-  SCmdToolsManagePlatforms = '플랫폼 관리(&M)...';
   SCmdToolsTemplateLibraries = '템플릿 라이브러리(&L)...';
   SCmdToolsHistoryManager = '이력 관리자(&H)';
   SCmdToolsConfigureTools = '도구 구성(&C)...';
@@ -238,11 +236,10 @@ type
   end;
 
 const
-  MenuEntries: array[0..227] of TMenuEntry = (
+  MenuEntries: array[0..225] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
-    (Level: 2; Id: 'file.new.multiDevice'; Title: @SCmdFileNewMultiDevice; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'file.new.package'; Title: @SCmdFileNewPackage; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'file.new.unit'; Title: @SCmdFileNewUnit; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'file.new.form'; Title: @SCmdFileNewForm; Shortcut: ''; IsMenu: False),
@@ -453,7 +450,6 @@ const
     (Level: 2; Id: 'tools.keymap.visualStudio'; Title: @SCmdToolsKeymapVisualStudio; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'tools.packageManager'; Title: @SCmdToolsPackageManager; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'tools.managePlatforms'; Title: @SCmdToolsManagePlatforms; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'tools.templateLibraries'; Title: @SCmdToolsTemplateLibraries; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'tools.configureTools'; Title: @SCmdToolsConfigureTools; Shortcut: ''; IsMenu: False),
@@ -645,11 +641,10 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..206] of TSCResStringItem = (
+  IdeMenuItems: array[0..204] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
-    (Res: @SCmdFileNewMultiDevice; Name: 'SCmdFileNewMultiDevice'),
     (Res: @SCmdFileNewPackage; Name: 'SCmdFileNewPackage'),
     (Res: @SCmdFileNewUnit; Name: 'SCmdFileNewUnit'),
     (Res: @SCmdFileNewForm; Name: 'SCmdFileNewForm'),
@@ -840,7 +835,6 @@ const
     (Res: @SCmdToolsLanguageKorean; Name: 'SCmdToolsLanguageKorean'),
     (Res: @SCmdToolsLanguageEnglish; Name: 'SCmdToolsLanguageEnglish'),
     (Res: @SCmdToolsPackageManager; Name: 'SCmdToolsPackageManager'),
-    (Res: @SCmdToolsManagePlatforms; Name: 'SCmdToolsManagePlatforms'),
     (Res: @SCmdToolsTemplateLibraries; Name: 'SCmdToolsTemplateLibraries'),
     (Res: @SCmdToolsHistoryManager; Name: 'SCmdToolsHistoryManager'),
     (Res: @SCmdToolsConfigureTools; Name: 'SCmdToolsConfigureTools'),

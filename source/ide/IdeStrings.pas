@@ -112,6 +112,10 @@ resourcestring
   SFixFree = 'Free 로 바꾸기';
   SFixCreate = '%s.Create 로 만들기';
   SFixRemoveStatement = '문장 지우기';
+  SRefactorings = '리팩터링';
+  SRefactorApply = '적용(&A)';
+  SRefactorDiscard = '버리기(&D)';
+  SRefactorApplied = '바꿈: %d개';
   SOptionsTheme = '테마';
   SHideNonVisual = '비시각 컴포넌트 숨기기';
   SPromptMethodName = '메서드 이름';
@@ -338,7 +342,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..303] of TSCResStringItem = (
+  IdeStringItems: array[0..307] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -435,6 +439,10 @@ const
     (Res: @SFixFree; Name: 'SFixFree'),
     (Res: @SFixCreate; Name: 'SFixCreate'),
     (Res: @SFixRemoveStatement; Name: 'SFixRemoveStatement'),
+    (Res: @SRefactorings; Name: 'SRefactorings'),
+    (Res: @SRefactorApply; Name: 'SRefactorApply'),
+    (Res: @SRefactorDiscard; Name: 'SRefactorDiscard'),
+    (Res: @SRefactorApplied; Name: 'SRefactorApplied'),
     (Res: @SOptionsTheme; Name: 'SOptionsTheme'),
     (Res: @SHideNonVisual; Name: 'SHideNonVisual'),
     (Res: @SPromptMethodName; Name: 'SPromptMethodName'),

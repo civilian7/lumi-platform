@@ -251,6 +251,13 @@ type
   end;
 
   { a place rename changes: the file, the line and column (from 1) of the name, the line's text }
+  { a change waiting in Refactorings (Replace in Files): a line of a file, as it is and as it becomes }
+  TPendingEdit = record
+    FileName: string;
+    Line0: Integer;
+    OldText, NewText: string;
+  end;
+
   TRenameSpot = record
     FileName: string;
     Line, Column: Integer;
@@ -397,6 +404,9 @@ type
     InspectedCount: Integer;
     { Find in Files: its results (a panel under the editor, as Delphi's Search Results) }
     SearchResults: TListBox;
+    { Refactorings: the changes waiting, a box each, nothing changed before Apply }
+    PendingTree: TTreeView;
+    PendingEdits: TArray<TPendingEdit>;
     FoundAt: TArray<TDiagnostic>;
     { the bookmarks of the open files (Ctrl+Shift+digit), a panel beside Search Results }
     Bookmarks: TListBox;
@@ -936,6 +946,13 @@ type
     { the same files with AText (or the pattern) replaced: open ones in their editors (to save or undo),
       the others on disk; the count of lines changed, listed in Search Results }
     function ReplaceInFiles(const AText, AReplacement, AMasks, AFolder: string; ACaseSensitive, ARegex: Boolean): Integer;
+    { the changes in Refactorings: shown (each checked), made (the checked ones: an open file's in its editor, one undo
+      step), dropped }
+    procedure ShowPendingEdits(const AEdits: TArray<TPendingEdit>; const AFolder: string);
+    function ApplyPendingEdits: Integer;
+    procedure DiscardPendingEdits;
+    procedure PendingApplyClick(ASender: TObject);
+    procedure PendingNodeDblClick(ANode: TTreeNode);
     { the files under AFolder matching AMasks, compiler output left out }
     function SearchFiles(const AMasks, AFolder: string): TArray<string>;
     { the bookmarks panel filled again and brought forward; the count }
@@ -1548,6 +1565,29 @@ begin
   GitList.ShowCheckBoxes := True;
   GitList.OnDblClickItem := GitListDblClick;
   NewPanel('changes', GitPanel, BottomDock);
+  var PendingPanel := TSCPanel.Create(Self);
+  var PendingBar := TSCPanel.Create(PendingPanel);
+  PendingBar.Parent := PendingPanel;
+  PendingBar.Align := alTop;
+  PendingBar.Height := 32;
+  var ApplyButton := TSCButton.Create(PendingBar);
+  ApplyButton.Parent := PendingBar;
+  ApplyButton.Caption := SRes(@SRefactorApply);
+  ApplyButton.SetBounds(4, 3, 96, 26);
+  ApplyButton.OnClick := PendingApplyClick;
+  PendingTree := TTreeView.Create(PendingPanel);
+  PendingTree.Parent := PendingPanel;
+  PendingTree.Align := alClient;
+  PendingTree.ShowCheckBoxes := True;
+  PendingTree.OnNodeDblClick := PendingNodeDblClick;
+  NewPanel('refactorings', PendingPanel, BottomDock);
+  SetPanelMenu('refactorings', procedure(APopup: TSCPopupMenu)
+    begin
+      APopup.AddItem(SRes(@SRefactorApply), procedure(ASender: TObject) begin ApplyPendingEdits; end).Enabled :=
+        Length(PendingEdits) > 0;
+      APopup.AddItem(SRes(@SRefactorDiscard), procedure(ASender: TObject) begin DiscardPendingEdits; end).Enabled :=
+        Length(PendingEdits) > 0;
+    end);
   Assistant := TIdeAssistant.Create;
   AssistantPanel := TSCPanel.Create(Self);
   AssistantInput := TSCEdit.Create(AssistantPanel);
@@ -1719,6 +1759,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'errors');
   BottomDock.Docking.DockPanel('output', daCenter, 'terminal');
   BottomDock.Docking.DockPanel('output', daCenter, 'search');
+  BottomDock.Docking.DockPanel('output', daCenter, 'refactorings');
   BottomDock.Docking.DockPanel('output', daCenter, 'bookmarks');
   BottomDock.Docking.DockPanel('output', daCenter, 'callstack');
   BottomDock.Docking.DockPanel('output', daCenter, 'locals');
@@ -2436,6 +2477,7 @@ begin
     else if Panel.PanelId = 'output' then Panel.Title := SRes(@SPanelOutput)
     else if Panel.PanelId = 'errors' then Panel.Title := ErrorsTitle
     else if Panel.PanelId = 'search' then Panel.Title := SRes(@SPanelSearchResults)
+    else if Panel.PanelId = 'refactorings' then Panel.Title := SRes(@SRefactorings)
     else if Panel.PanelId = 'bookmarks' then Panel.Title := PlainCaption(SRes(@SCmdViewBookmarks))
     else if Panel.PanelId = 'callstack' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugCallStack))
     else if Panel.PanelId = 'locals' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugLocalVariables))
@@ -6053,17 +6095,16 @@ end;
 
 function TIdeShell.ReplaceInFiles(const AText, AReplacement, AMasks, AFolder: string; ACaseSensitive, ARegex: Boolean): Integer;
 begin
-  FoundAt := nil;
-  SearchResults.Items.Clear;
   Result := 0;
   if AText = '' then
     Exit;
+  { the changes wait in Refactorings (d7studio's): a box each, Apply makes the checked ones }
+  var Edits: TArray<TPendingEdit> := nil;
   for var FileName in SearchFiles(AMasks, AFolder) do
   begin
     var Lines := TStringList.Create;
     try
       Lines.Text := UnitText(FileName);
-      var Changed := False;
       for var LineIndex := 0 to Lines.Count - 1 do
       begin
         if FoundIn(Lines[LineIndex], AText, ACaseSensitive, ARegex) = 0 then
@@ -6071,25 +6112,91 @@ begin
         var NewLine := ReplacedIn(Lines[LineIndex], AText, AReplacement, ACaseSensitive, ARegex);
         if NewLine = Lines[LineIndex] then
           Continue;
-        Lines[LineIndex] := NewLine;
-        Changed := True;
-        Inc(Result);
-        var Found := Default(TDiagnostic);
-        Found.FileName := FileName;
-        Found.Line := LineIndex + 1;
-        Found.Column := 1;
-        Found.Message := Trim(NewLine);
-        FoundAt := FoundAt + [Found];
-        SearchResults.Items.Add(Format('%s(%d): %s', [ExtractRelativePath(IncludeTrailingPathDelimiter(AFolder), FileName),
-          LineIndex + 1, Trim(NewLine)]));
+        var Edit: TPendingEdit;
+        Edit.FileName := FileName;
+        Edit.Line0 := LineIndex;
+        Edit.OldText := Lines[LineIndex];
+        Edit.NewText := NewLine;
+        Edits := Edits + [Edit];
       end;
+    finally
+      Lines.Free;
+    end;
+  end;
+  Result := Length(Edits);
+  ShowPendingEdits(Edits, AFolder);
+end;
+
+procedure TIdeShell.ShowPendingEdits(const AEdits: TArray<TPendingEdit>; const AFolder: string);
+begin
+  PendingEdits := AEdits;
+  PendingTree.RootNodes.Clear;
+  var FileNode: TTreeNode := nil;
+  for var Index := 0 to High(AEdits) do
+  begin
+    var Edit := AEdits[Index];
+    if (FileNode = nil) or not SameText(FileNode.Hint, Edit.FileName) then
+    begin
+      FileNode := TTreeNode(PendingTree.RootNodes.Add);
+      FileNode.Text := if AFolder <> '' then ExtractRelativePath(IncludeTrailingPathDelimiter(AFolder), Edit.FileName)
+        else ExtractFileName(Edit.FileName);
+      FileNode.Hint := Edit.FileName;
+      FileNode.Checked := True;
+      FileNode.Expanded := True;
+    end;
+    var EditNode := FileNode.AddChild(Format('(%d) %s', [Edit.Line0 + 1, Trim(Edit.NewText)]));
+    EditNode.SubText := Trim(Edit.OldText);
+    EditNode.Tag := Index;
+    EditNode.Checked := True;
+  end;
+  PendingTree.Invalidate;
+  if Length(AEdits) > 0 then
+    ShowBottomPanel('refactorings');
+end;
+
+function TIdeShell.ApplyPendingEdits: Integer;
+begin
+  Result := 0;
+  { the checked lines, a file at a time (a file's box sets its lines' boxes) }
+  var Wanted: TArray<Boolean> := nil;
+  SetLength(Wanted, Length(PendingEdits));
+  for var FileIndex := 0 to PendingTree.RootNodes.Count - 1 do
+  begin
+    var FileNode := TTreeNode(PendingTree.RootNodes[FileIndex]);
+    for var Child := 0 to FileNode.Children.Count - 1 do
+    begin
+      var EditNode := FileNode.Children[Child];
+      if (EditNode.Tag >= 0) and (EditNode.Tag < Length(Wanted)) then
+        Wanted[EditNode.Tag] := EditNode.Checked;
+    end;
+  end;
+  var Done: TArray<string> := nil;
+  for var Index := 0 to High(PendingEdits) do
+  begin
+    var FileName := PendingEdits[Index].FileName;
+    var Seen := False;
+    for var Have in Done do
+      Seen := Seen or SameText(Have, FileName);
+    if Seen then
+      Continue;
+    Done := Done + [FileName];
+    var Lines := TStringList.Create;
+    try
+      Lines.Text := UnitText(FileName);
+      var Changed := False;
+      for var Other := Index to High(PendingEdits) do
+        if Wanted[Other] and SameText(PendingEdits[Other].FileName, FileName) and (PendingEdits[Other].Line0 < Lines.Count) and
+          (Lines[PendingEdits[Other].Line0] = PendingEdits[Other].OldText) then
+        begin
+          Lines[PendingEdits[Other].Line0] := PendingEdits[Other].NewText;
+          Changed := True;
+          Inc(Result);
+        end;
       if not Changed then
         Continue;
       var Editor := EditorForFile(FileName);
       if Assigned(Editor) then
-      begin
-        ReplaceEditorText(Editor, Lines.Text);
-      end
+        ReplaceEditorText(Editor, Lines.Text)
       else
       begin
         Lines.WriteBOM := False;
@@ -6099,7 +6206,33 @@ begin
       Lines.Free;
     end;
   end;
-  ShowBottomPanel('search');
+  Log(SRes(@SRefactorApplied, [Result]));
+  DiscardPendingEdits;
+end;
+
+procedure TIdeShell.DiscardPendingEdits;
+begin
+  PendingEdits := nil;
+  PendingTree.RootNodes.Clear;
+  PendingTree.Invalidate;
+end;
+
+procedure TIdeShell.PendingApplyClick(ASender: TObject);
+begin
+  ApplyPendingEdits;
+end;
+
+procedure TIdeShell.PendingNodeDblClick(ANode: TTreeNode);
+begin
+  if (ANode = nil) or (ANode.Parent = nil) or (ANode.Tag < 0) or (ANode.Tag > High(PendingEdits)) then
+    Exit;
+  var Edit := PendingEdits[ANode.Tag];
+  RecordPlace;
+  var Editor := OpenFile(Edit.FileName);
+  if Editor = nil then
+    Exit;
+  Editor.TextPosition := GetPosition(1, Edit.Line0);
+  Editor.SetFocus;
 end;
 
 function TIdeShell.FindInFiles(const AText, AMasks, AFolder: string; ACaseSensitive: Boolean; ARegex: Boolean): Integer;
@@ -11344,11 +11477,15 @@ begin
     NewName.Parent := Dialog;
     NewName.Text := OldName;
     NewName.SetBounds(12, 34, 520, 28);
+    { a box per place: one left out keeps the old name }
     var List := TListBox.Create(Dialog);
     List.Parent := Dialog;
     List.SetBounds(12, 72, 520, 250);
+    List.ShowCheckBoxes := True;
     for var Spot in Spots do
       List.Items.Add(Format('%s(%d): %s', [ExtractFileName(Spot.FileName), Spot.Line, Spot.Text]));
+    for var SpotIndex := 0 to List.Items.Count - 1 do
+      List.Items[SpotIndex].Checked := True;
     Dialog.ActiveControl := NewName;
     DialogButtons(Dialog);
     if Dialog.ShowModal <> mrOk then
@@ -11356,7 +11493,11 @@ begin
     var Wanted := Trim(NewName.Text);
     if not IsValidIdent(Wanted) or SameText(Wanted, OldName) and (Wanted = OldName) then
       Exit;
-    var Changed := ApplyRename(Spots, OldName, Wanted, FormHandler);
+    var Chosen: TArray<TRenameSpot> := nil;
+    for var SpotIndex := 0 to High(Spots) do
+      if (SpotIndex >= List.Items.Count) or List.Items[SpotIndex].Checked then
+        Chosen := Chosen + [Spots[SpotIndex]];
+    var Changed := ApplyRename(Chosen, OldName, Wanted, FormHandler);
     Log(SRes(@SRenamed, [OldName, Wanted, Changed]));
   finally
     Dialog.Free;
@@ -19070,12 +19211,20 @@ begin
       var PatternCount := Shell.FindInFiles('T[A-Z]\w+1\b', '*.pas', ExtractFilePath(MainFile), True, True);
       var Scratch := TPath.Combine(RunDir, 'lumi-replace-' + IntToStr(GetCurrentProcessId));
       ForceDirectories(Scratch);
-      TFile.WriteAllText(TPath.Combine(Scratch, 'A.pas'), 'Old1 := Old2;'#10'keep'#10, TEncoding.UTF8);
+      TFile.WriteAllText(TPath.Combine(Scratch, 'A.pas'), 'Old1 := Old2;'#10'keep'#10'Old3;'#10, TEncoding.UTF8);
       var ReplacedCount := Shell.ReplaceInFiles('Old(\d)', 'New$1', '*.pas', Scratch, True, True);
+      { nothing changed before Apply; the second line's box cleared: it stays }
+      var BeforeApply := TFile.ReadAllText(TPath.Combine(Scratch, 'A.pas'), TEncoding.UTF8);
+      var PendingShown := Shell.PendingTree.RootNodes.Count;
+      if (PendingShown = 1) and (TTreeNode(Shell.PendingTree.RootNodes[0]).Children.Count = 2) then
+        TTreeNode(Shell.PendingTree.RootNodes[0]).Children[1].Checked := False;
+      var AppliedCount := Shell.ApplyPendingEdits;
       var ReplacedText := TFile.ReadAllText(TPath.Combine(Scratch, 'A.pas'), TEncoding.UTF8);
       TDirectory.Delete(Scratch, True);
-      Check('find/replace in files', (PatternCount >= 2) and (ReplacedCount = 1) and ReplacedText.StartsWith('New1 := New2;'),
-        IntToStr(PatternCount) + ' ' + IntToStr(ReplacedCount) + ' ' + ReplacedText);
+      Check('find/replace in files', (PatternCount >= 2) and (ReplacedCount = 2) and BeforeApply.StartsWith('Old1') and
+        (AppliedCount = 1) and ReplacedText.StartsWith('New1 := New2;') and ReplacedText.Contains('Old3;') and
+        (Length(Shell.PendingEdits) = 0), IntToStr(PatternCount) + ' ' + IntToStr(ReplacedCount) + ' ' + IntToStr(AppliedCount) + ' ' +
+        ReplacedText);
       { the Align tool bar: its ten commands are there, titled }
       var AlignTitles := 0;
       for var AlignId in ['lefts', 'centers', 'centerAcross', 'spaceAcross', 'rights', 'tops', 'middles', 'centerDown', 'spaceDown', 'bottoms'] do

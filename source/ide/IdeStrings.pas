@@ -279,6 +279,7 @@ resourcestring
   SMenuSurround = '둘러싸기(&W)';
   SMenuViewSource = '소스 보기(&V)';
   SMenuCopyItem = '복사(&C)';
+  SStringsVisualizer = 'TStrings 시각화기(&V)...';
   SMenuCopyAll = '모두 복사(&A)';
   SMenuClearList = '지우기(&L)';
   SMenuOpenItem = '열기(&O)';
@@ -433,7 +434,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..398] of TSCResStringItem = (
+  IdeStringItems: array[0..399] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -697,6 +698,7 @@ const
     (Res: @SMenuSurround; Name: 'SMenuSurround'),
     (Res: @SMenuViewSource; Name: 'SMenuViewSource'),
     (Res: @SMenuCopyItem; Name: 'SMenuCopyItem'),
+    (Res: @SStringsVisualizer; Name: 'SStringsVisualizer'),
     (Res: @SMenuCopyAll; Name: 'SMenuCopyAll'),
     (Res: @SMenuClearList; Name: 'SMenuClearList'),
     (Res: @SMenuOpenItem; Name: 'SMenuOpenItem'),

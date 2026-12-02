@@ -262,6 +262,7 @@ IdeStrings.SMenuGoTo=Go &To
 IdeStrings.SMenuSurround=Surround &With
 IdeStrings.SMenuViewSource=&View Source
 IdeStrings.SMenuCopyItem=&Copy
+IdeStrings.SStringsVisualizer=TStrings &Visualizer...
 IdeStrings.SMenuCopyAll=Copy &All
 IdeStrings.SMenuClearList=C&lear
 IdeStrings.SMenuOpenItem=&Open

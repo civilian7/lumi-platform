@@ -40,6 +40,8 @@ uses
 { the formatter's options and a file's text (defined with Options > Formatter's page) }
 function FormatOptionsToJson(const AOptions: TFormatOptions): string; forward;
 function FormatOptionsFromJson(const AJson: string; var AOptions: TFormatOptions): Boolean; forward;
+{ a debugger value shown as a string list (the TStrings Visualizer offered) }
+function IsStringListValue(const AText: string): Boolean; forward;
 
 type
   { a data window of the project's forms (View > Data Explorer): its form file, name, resource and columns }
@@ -863,6 +865,8 @@ type
     { a variables tree's node: its members under it (once, or again with AReload), a placeholder child until then }
     procedure DebugNodeExpand(ANode: TTreeNode);
     procedure LoadDebugMembers(ANode: TTreeNode; AReload: Boolean);
+    { the debugger's TStrings Visualizer (Delphi's): a string list's strings in a window of their own }
+    procedure ShowStringsVisualizer(const AExpression: string);
     procedure SetDebugNodeValue(ANode: TTreeNode; const AName, AExpression, AValue: string; AExpandable: Boolean;
       const AType: string = '');
     { the debugger's members answer (its items), nil when there is none; the caller frees it }
@@ -9759,6 +9763,11 @@ begin
           if Assigned(LocalVariables.SelectedNode) then
             AddWatch(LocalVariables.SelectedNode.Hint);
         end).Enabled := Assigned(Node) and (Node.Hint <> '');
+      APopup.AddItem(SRes(@SStringsVisualizer), procedure(ASender: TObject)
+        begin
+          if Assigned(LocalVariables.SelectedNode) then
+            ShowStringsVisualizer(LocalVariables.SelectedNode.Hint);
+        end).Enabled := Assigned(Node) and (Node.Hint <> '') and IsStringListValue(Node.Text);
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
           if Assigned(LocalVariables.SelectedNode) then
@@ -9790,6 +9799,12 @@ begin
           RefreshWatches;
         end).Enabled := WatchExpressions.Count > 0;
       APopup.AddSeparator;
+      APopup.AddItem(SRes(@SStringsVisualizer), procedure(ASender: TObject)
+        begin
+          if Assigned(Watches.SelectedNode) then
+            ShowStringsVisualizer(Watches.SelectedNode.Hint);
+        end).Enabled := Assigned(Watches.SelectedNode) and (Watches.SelectedNode.Hint <> '') and
+          IsStringListValue(Watches.SelectedNode.Text);
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
           if Assigned(Watches.SelectedNode) then
@@ -18044,6 +18059,63 @@ begin
     Doc.Free;
 end;
 
+{ a value shown as a string list (lumidbg's visualizer: TStringList(Count: ...)) }
+function IsStringListValue(const AText: string): Boolean;
+begin
+  Result := AText.Contains('StringList(Count: ') or AText.Contains('Strings(Count: ');
+end;
+
+{ a string list's strings from lumidbg's members (its [0], [1], ... first, quoted): their text }
+function VisualizedStrings(const AMembersJson: string): TArray<string>;
+begin
+  Result := nil;
+  var Doc := ParseJsonObject(AMembersJson);
+  if Doc = nil then
+    Exit;
+  try
+    var Items := Doc.A['items'];
+    for var Index := 0 to Items.Count - 1 do
+    begin
+      var Item := Items.O[Index];
+      if not Item.S['name'].StartsWith('[') or not SameText(Item.S['type'], 'string') then
+        Break;
+      var Value := Item.S['value'];
+      if (Length(Value) >= 2) and Value.StartsWith('''') and Value.EndsWith('''') then
+        Value := Copy(Value, 2, Length(Value) - 2).Replace('''''', '''');
+      Result := Result + [Value];
+    end;
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeShell.ShowStringsVisualizer(const AExpression: string);
+begin
+  var Members := DebugMembers(AExpression);
+  if Members = nil then
+    Exit;
+  var Strings: TArray<string>;
+  try
+    Strings := VisualizedStrings(Members.ToJSON(False));
+  finally
+    Members.Free;
+  end;
+  var Dialog := ModalDialog(PlainCaption(SRes(@SStringsVisualizer)) + ': ' + AExpression, 520, 420);
+  try
+    Dialog.BorderStyle := bsSizeable;
+    var Shown := TMemo.Create(Dialog);
+    Shown.Parent := Dialog;
+    Shown.Align := alClient;
+    Shown.ReadOnly := True;
+    Shown.ScrollBars := ssBoth;
+    Shown.WordWrap := False;
+    Shown.Text := string.Join(sLineBreak, Strings);
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
+  end;
+end;
+
 procedure TIdeShell.LoadDebugMembers(ANode: TTreeNode; AReload: Boolean);
 begin
   { read already (no placeholder): only again when asked }
@@ -22774,6 +22846,13 @@ begin
         var PackageSource := PackageSourceFile(ExtractFilePath(ParamStr(0)) + 'rtl100.fpl',
           '..\..\source\rtl\fpc\rtl\objpas\classes\lists.inc');
         Check('leak report: a package frame''s source', FileExists(PackageSource) and PackageSource.EndsWith('lists.inc'), PackageSource);
+        { the TStrings Visualizer: lumidbg's members of a string list - its strings (quotes doubled inside), not its
+          fields; which values it is offered for }
+        var VisualStrings := VisualizedStrings('{"items":[{"name":"[0]","type":"string","value":"''alpha''"},' +
+          '{"name":"[1]","type":"string","value":"''it''''s''"},{"name":"FCOUNT","type":"LongInt","value":"2"}]}');
+        Check('debugger: the TStrings visualizer', (Length(VisualStrings) = 2) and (VisualStrings[0] = 'alpha') and
+          (VisualStrings[1] = 'it''s') and IsStringListValue('Lines = TStringList(Count: 2; ''a'', ''b'')') and
+          not IsStringListValue('Count = 2'), string.Join('|', VisualStrings));
         { the debugger's visualizers: a date, a colour by its name, a system colour, another as $ }
         Check('debugger visualizers', VisualizedValue('TDateTime', '45351.5').Contains(DateToStr(45351.5)) and
           VisualizedValue('TDateTime', '45351.5').EndsWith('(45351.5)') and (VisualizedValue('TColor', '255') = 'clRed') and

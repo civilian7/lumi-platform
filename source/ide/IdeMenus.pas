@@ -215,6 +215,9 @@ resourcestring
   SCmdComponentInstallPackages = '패키지 설치(&P)...';
   SCmdTools = '도구(&T)';
   SCmdToolsOptions = '옵션(&O)...';
+  SCmdToolsEditorOptions = '편집기 옵션(&E)...';
+  SCmdToolsDebuggerOptions = '디버거 옵션(&B)...';
+  SCmdToolsFormatterOptions = '서식기 옵션(&F)...';
   SCmdToolsLanguage = '언어(&L)';
   SCmdToolsLanguageKorean = '한국어(&K)';
   SCmdToolsLanguageEnglish = 'English(&E)';
@@ -252,7 +255,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..274] of TMenuEntry = (
+  MenuEntries: array[0..277] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -502,6 +505,9 @@ const
     (Level: 1; Id: 'component.installPackages'; Title: @SCmdComponentInstallPackages; Shortcut: ''; IsMenu: False),
     (Level: 0; Id: 'tools'; Title: @SCmdTools; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'tools.options'; Title: @SCmdToolsOptions; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'tools.editorOptions'; Title: @SCmdToolsEditorOptions; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'tools.debuggerOptions'; Title: @SCmdToolsDebuggerOptions; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'tools.formatterOptions'; Title: @SCmdToolsFormatterOptions; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'tools.language'; Title: @SCmdToolsLanguage; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'tools.language.korean'; Title: @SCmdToolsLanguageKorean; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'tools.language.english'; Title: @SCmdToolsLanguageEnglish; Shortcut: ''; IsMenu: False),
@@ -728,7 +734,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..220] of TSCResStringItem = (
+  IdeMenuItems: array[0..223] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -930,6 +936,9 @@ const
     (Res: @SCmdComponentInstallPackages; Name: 'SCmdComponentInstallPackages'),
     (Res: @SCmdTools; Name: 'SCmdTools'),
     (Res: @SCmdToolsOptions; Name: 'SCmdToolsOptions'),
+    (Res: @SCmdToolsEditorOptions; Name: 'SCmdToolsEditorOptions'),
+    (Res: @SCmdToolsDebuggerOptions; Name: 'SCmdToolsDebuggerOptions'),
+    (Res: @SCmdToolsFormatterOptions; Name: 'SCmdToolsFormatterOptions'),
     (Res: @SCmdToolsLanguage; Name: 'SCmdToolsLanguage'),
     (Res: @SCmdToolsLanguageKorean; Name: 'SCmdToolsLanguageKorean'),
     (Res: @SCmdToolsLanguageEnglish; Name: 'SCmdToolsLanguageEnglish'),

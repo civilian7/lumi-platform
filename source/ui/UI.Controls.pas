@@ -1508,9 +1508,19 @@ end;
 
 procedure TWinControl.DiscardTarget;
 begin
-  if Assigned(FCanvas) then
-    FCanvas.Detach;
-  FTarget := nil;
+  { after the GPU's device was lost (EndDraw: D2DERR_RECREATE_TARGET) a display driver can fail while the old
+    target is released (seen: nvwgf2umx.dll, an access violation) - the dead target is let go unreleased then, a
+    new one is made at the next paint, the program goes on }
+  try
+    if Assigned(FCanvas) then
+      FCanvas.Detach;
+  except
+  end;
+  try
+    FTarget := nil;
+  except
+    Pointer(FTarget) := nil;
+  end;
 end;
 
 procedure TWinControl.Render;

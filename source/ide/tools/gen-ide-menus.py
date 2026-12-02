@@ -263,6 +263,9 @@ component|컴포넌트(&C)|&Component|
   component.installPackages|패키지 설치(&P)...|Install &Packages...|
 tools|도구(&T)|&Tools|
   tools.options|옵션(&O)...|&Options...|
+  tools.editorOptions|편집기 옵션(&E)...|&Editor Options...|
+  tools.debuggerOptions|디버거 옵션(&B)...|De&bugger Options...|
+  tools.formatterOptions|서식기 옵션(&F)...|&Formatter Options...|
   tools.language|언어(&L)|&Language|
     tools.language.korean|한국어(&K)|&Korean|
     tools.language.english|English(&E)|&English|

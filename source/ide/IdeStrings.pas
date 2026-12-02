@@ -384,7 +384,7 @@ resourcestring
   SLogLanguage = '언어: %s';
   STitleSearch = '명령 찾기';
   SImportDelphiNone = '설치된 델파이 설정을 찾지 못했습니다(HKEY_CURRENT_USER\Software\Embarcadero\BDS).';
-  SImportDelphiFrom = '델파이 %s 의 설정에서 가져올 것';
+  SImportDelphiFrom = '델파이(BDS %s)의 설정에서 가져올 것';
   SImportDelphiEditor = '편집기: 글꼴 %s %d, 탭 간격 %d';
   SImportDelphiDesigner = '폼 디자이너: 격자 %d, 격자 표시 %s, 스냅 선 %s, 비시각 컴포넌트 %s';
   SImportDelphiTheme = '테마: %s, 화면 글꼴 %s %d';
@@ -392,7 +392,7 @@ resourcestring
   SImportDelphiProjects = '최근 프로젝트 %d개';
   SImportDelphiOn = '켬';
   SImportDelphiOff = '끔';
-  SImportDelphiDone = '델파이 %s 의 설정을 가져왔습니다.';
+  SImportDelphiDone = '델파이(BDS %s)의 설정을 가져왔습니다.';
   SNotices = '알림';
   SNoticesNone = '알림 없음';
   SNoticesClear = '모두 지우기(&C)';

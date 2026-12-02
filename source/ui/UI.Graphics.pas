@@ -295,9 +295,11 @@ end;
 
 procedure TCanvas.Detach;
 begin
-  FBrush := nil;
-  FDotBrush := nil;
-  FTarget := nil;
+  { each let go on its own: a driver failing on one release (a lost device) leaves none of them behind to be
+    released again }
+  try FBrush := nil; except Pointer(FBrush) := nil; end;
+  try FDotBrush := nil; except Pointer(FDotBrush) := nil; end;
+  try FTarget := nil; except Pointer(FTarget) := nil; end;
 end;
 
 procedure TCanvas.SetOrigin(X, Y: Single);

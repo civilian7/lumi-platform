@@ -2222,9 +2222,69 @@ begin
   Result := CreateActCtxW(Context);
 end;
 
+var
+  { the call stack the error window shows, in a box of its own that scrolls (a task dialog's own text grows
+    with it, past the screen) }
+  GErrorFramesText: UnicodeString;
+  GErrorFramesBox: HWND;
+  GErrorFramesFont: HFONT;
+
+{ the call stack's box below the task dialog's own content: the window made taller by its height }
+procedure AddErrorFramesBox(ADialog: HWND);
+begin
+  var Dpi := GetDpiForWindow(ADialog);
+  if Dpi = 0 then
+    Dpi := 96;
+  var Margin := 12 * Integer(Dpi) div 96;
+  var BoxHeight := 220 * Integer(Dpi) div 96;
+  var Client: TRect;
+  GetClientRect(ADialog, Client);
+  var Outer: TRect;
+  GetWindowRect(ADialog, Outer);
+  SetWindowPos(ADialog, 0, 0, 0, Outer.Right - Outer.Left, Outer.Bottom - Outer.Top + BoxHeight + Margin,
+    SWP_NOMOVE or SWP_NOZORDER or SWP_NOACTIVATE);
+  if GErrorFramesBox = 0 then
+  begin
+    GErrorFramesBox := CreateWindowExW(WS_EX_CLIENTEDGE, 'EDIT', PWideChar(GErrorFramesText),
+      WINDOW_STYLE(Cardinal(WS_CHILD) or Cardinal(WS_VISIBLE) or Cardinal(WS_VSCROLL) or Cardinal(WS_HSCROLL) or
+      ES_MULTILINE or ES_READONLY or ES_AUTOHSCROLL), Margin, Client.Bottom, Client.Right - 2 * Margin, BoxHeight,
+      ADialog, 0, HInstance, nil);
+    var Metrics := Default(NONCLIENTMETRICSW);
+    Metrics.cbSize := SizeOf(Metrics);
+    if SystemParametersInfoForDpi(Cardinal(SPI_GETNONCLIENTMETRICS), SizeOf(Metrics), @Metrics, 0, Dpi) then
+    begin
+      GErrorFramesFont := CreateFontIndirectW(Metrics.lfMessageFont);
+      SendMessageW(GErrorFramesBox, WM_SETFONT, WPARAM(GErrorFramesFont), 1);
+    end;
+  end
+  else
+  begin
+    SetWindowPos(GErrorFramesBox, 0, Margin, Client.Bottom, Client.Right - 2 * Margin, BoxHeight,
+      SWP_NOZORDER or SWP_NOACTIVATE);
+    ShowWindow(GErrorFramesBox, SW_SHOW);
+  end;
+end;
+
 function ErrorDialogCallback(AHwnd: HWND; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; ARefData: NativeInt): HRESULT; stdcall;
 begin
   Result := S_OK;
+  { the call stack's box: there while the details are open (the dialog sizes itself again on the toggle) }
+  if AMsg = Cardinal(TDN_CREATED) then
+    AddErrorFramesBox(AHwnd)
+  else if AMsg = Cardinal(TDN_EXPANDO_BUTTON_CLICKED) then
+  begin
+    if AWParam <> 0 then
+      AddErrorFramesBox(AHwnd)
+    else if GErrorFramesBox <> 0 then
+      ShowWindow(GErrorFramesBox, SW_HIDE);
+  end
+  else if AMsg = Cardinal(TDN_DESTROYED) then
+  begin
+    GErrorFramesBox := 0;
+    if GErrorFramesFont <> 0 then
+      DeleteObject(GErrorFramesFont);
+    GErrorFramesFont := 0;
+  end;
   if (AMsg = Cardinal(TDN_BUTTON_CLICKED)) and (AWParam = ErrorCopyButton) then
   begin
     try
@@ -2336,7 +2396,10 @@ begin
     var WideTitle := UnicodeString(Title);
     var WideCause := UnicodeString(Cause);
     var WideWhere := UnicodeString(Where);
-    var WideDetails := UnicodeString(Kind + sLineBreak + sLineBreak + Frames.Text);
+    { the exception in the details' text, its call stack in the box below (scrolls) }
+    var WideDetails := UnicodeString(Kind);
+    GErrorFramesText := UnicodeString(Frames.Text.TrimRight);
+    GErrorFramesBox := 0;
     var WideExpand := UnicodeString(SErrorDetails);
     var Config := Default(TASKDIALOGCONFIG);
     Config.cbSize := SizeOf(Config);

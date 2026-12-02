@@ -1157,7 +1157,8 @@ type
     procedure ApplyKeymap(const AKeymap: string);
     procedure ApplyOptions;
     procedure ApplyEditorOptions(AEditor: TSCCodeEditor);
-    procedure OptionsDialog;
+    { Tools > Options (APage: the page shown first - Editor 2, Formatter 4, Debugger 5: d7studio's commands) }
+    procedure OptionsDialog(APage: Integer = 0);
     { Project | Options: lumi.json's program, unit paths and unit scopes (other keys kept) }
     function ReadProjectSetting(const AFolder, AName: string): string;
     procedure WriteProjectSettings(const AFolder, AMain, APaths, AScopes: string);
@@ -2370,6 +2371,15 @@ begin
         end;
       end;
     end, 'debug', '', '', '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"},"condition":{"type":"string"}},"required":["path","line"]}', Self);
+  { a stopped program's string list in the TStrings visualizer (the locals' and watches' menu item) }
+  RegisterCommand('debug.visualize', function: string begin Result := SRes(@SStringsVisualizer); end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Strings: TArray<string>;
+      if not DebugStrings(ACall.ArgText('expression'), Strings) then
+        raise Exception.Create('not a string list, or no program stopped');
+      ShowStringsVisualizer(ACall.ArgText('expression'));
+    end, 'debug', '', '', '{"type":"object","properties":{"expression":{"type":"string"}},"required":["expression"]}', Self);
   { one registration per slot (a closure in the loop would share one variable: every command the last slot) }
   for var Slot := 0 to 9 do
     RegisterBookmarkCommands(Slot);
@@ -3913,6 +3923,9 @@ begin
   else if AId = 'view.toggleFormUnit' then Result := procedure begin ToggleFormUnit; end
   else if AId = 'project.options' then Result := procedure begin ProjectOptionsDialog; end
   else if AId = 'tools.options' then Result := procedure begin OptionsDialog; end
+  else if AId = 'tools.editorOptions' then Result := procedure begin OptionsDialog(2); end
+  else if AId = 'tools.formatterOptions' then Result := procedure begin OptionsDialog(4); end
+  else if AId = 'tools.debuggerOptions' then Result := procedure begin OptionsDialog(5); end
   else if AId = 'tools.configureTools' then Result := procedure begin ConfigureToolsDialog; end
   else if AId = 'project.resources' then Result := procedure begin ResourcesDialog; end
   else if AId = 'tools.language.korean' then Result := procedure begin SetLanguage('ko'); end
@@ -4227,7 +4240,9 @@ begin
     var Texts := [SRes(@SImportDelphiEditor, [Settings.EditorFont, Settings.EditorFontSize, Settings.TabWidth]),
       SRes(@SImportDelphiDesigner, [Settings.GridSize, YesNo(Settings.ShowGrid), YesNo(Settings.Guidelines),
         YesNo(Settings.ShowNonVisual)]),
-      SRes(@SImportDelphiTheme, [Settings.Theme, Settings.UIFont, Settings.UIFontSize]),
+      { the theme as the Options page names it }
+      SRes(@SImportDelphiTheme, [if Settings.Theme = 'dark' then 'Dark' else if Settings.Theme = 'light' then 'Light' else '-',
+        Settings.UIFont, Settings.UIFontSize]),
       SRes(@SImportDelphiTools, [Length(Settings.Tools)]),
       SRes(@SImportDelphiProjects, [Length(Settings.Projects)])];
     var Boxes: TArray<TSCCheckBox> := nil;
@@ -8575,7 +8590,7 @@ begin
   end;
 end;
 
-procedure TIdeShell.OptionsDialog;
+procedure TIdeShell.OptionsDialog(APage: Integer);
 begin
   var Dialog := ModalDialog(PlainCaption(SRes(@SCmdToolsOptions)), 760, 440);
   try
@@ -8804,6 +8819,11 @@ begin
     IgnoredBox.SetBounds(16, 70, 300, 200);
     IgnoredBox.Text := string.Join(sLineBreak, Options.IgnoredExceptions.Split([';'], TStringSplitOptions.ExcludeEmpty));
     Holder.Tree.OnSelectionChange := Holder.TreeSelected;
+    if (APage > 0) and (APage < Holder.Tree.RootNodes.Count) then
+    begin
+      Holder.Tree.SelectNode(TTreeNode(Holder.Tree.RootNodes[APage]));
+      Holder.TreeSelected(nil);
+    end;
     if Dialog.ShowModal <> mrOk then
       Exit;
     Options.NotifyExceptions := NotifyBox.Checked;
@@ -10289,7 +10309,8 @@ begin
     end
     else
     begin
-      Inspector.Component := ActiveEditor;
+      { Delphi's: the code of a form - the inspector keeps the form's selection }
+      Inspector.Component := Design.Designer.ComponentOf(Design.Designer.Selected);
       StructureSignature := '';
       RefreshCodeStructure;
       if Assigned(ActiveEditor) and ActiveEditor.CanFocus then
@@ -11876,7 +11897,9 @@ begin
   end;
   Tabs.ActivePage := Page;
   PlaceDesigns;
-  Inspector.Component := Result;
+  { Delphi's: a unit's code has nothing to inspect (the editor is the IDE's own control) }
+  if DesignOnPage(Page) = nil then
+    Inspector.Component := nil;
   Log(SRes(@SLogOpen, [ExtractFileName(AFileName)]));
 end;
 
@@ -13827,7 +13850,7 @@ begin
   var Unused := UnusedUnits(Editor);
   if Length(Unused) = 0 then
   begin
-    Log(PlainCaption(SRes(@SCmdRefactorCleanUses)) + ': 0');
+    Log(PlainCaption(SRes(@SCmdRefactorCleanUses)).Replace('...', '') + ': 0');
     Exit;
   end;
   { Delphi's: the ones to take out, each with a box (all checked) }
@@ -18342,7 +18365,7 @@ begin
   var Strings: TArray<string>;
   if not DebugStrings(AExpression, Strings) then
     Exit;
-  var Dialog := ModalDialog(PlainCaption(SRes(@SStringsVisualizer)) + ': ' + AExpression, 520, 420);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SStringsVisualizer)).Replace('...', '') + ': ' + AExpression, 520, 420);
   try
     Dialog.BorderStyle := bsSizeable;
     var Shown := TMemo.Create(Dialog);
@@ -20864,7 +20887,7 @@ begin
       Pump;
       Check('build passes', Shell.LastBuildOk and (Length(Shell.FDiagnostics) = 0),
         Format('ok=%s diagnostics=%d', [BoolToStr(Shell.LastBuildOk, True), Length(Shell.FDiagnostics)]));
-      Check('inspector', Shell.Inspector.Component = Editor, 'inspects the active editor');
+      Check('inspector', Shell.Inspector.Component = nil, 'a unit''s code: nothing inspected (Delphi''s)');
 
       { both first languages: the titles follow a change at once }
       Shell.SetLanguage('ko');
@@ -21020,11 +21043,20 @@ begin
       Check('tool bar', Shell.Tools.Items.Count >= 18, 'buttons=' + IntToStr(Shell.Tools.Items.Count));
       Check('commands', (Length(CommandIds) > 150) and (ExecuteCommand('refactor.rename') = 'null'),
         IntToStr(Length(CommandIds)) + ' commands');
-      var KoreanItem := Shell.Menu.Items[8].Items[1].Items[0];
+      { Tools > Language > Korean: the Tools menu's first submenu (its items may move; the menu is made again
+        on a language change, found again after) }
+      var LanguageMenu := function: TSCMenuItem
+        begin
+          Result := Shell.Menu.Items[8].Items[0];
+          for var ToolIndex := Shell.Menu.Items[8].Items.Count - 1 downto 0 do
+            if Shell.Menu.Items[8].Items[ToolIndex].Items.Count > 0 then
+              Result := Shell.Menu.Items[8].Items[ToolIndex];
+        end;
+      var KoreanItem := LanguageMenu().Items[0];
       KoreanItem.ClickHandler()(KoreanItem);
       Pump;
       Check('language menu', (Shell.Menu.Items[0].Caption = '파일(&F)') and (Shell.Panels[0].Title = '프로젝트') and
-        Shell.Menu.Items[8].Items[1].Items[0].Checked, 'first menu="' + Shell.Menu.Items[0].Caption + '"');
+        LanguageMenu().Items[0].Checked, 'first menu="' + Shell.Menu.Items[0].Caption + '"');
 
       { a form file opens in the designer (its base form from the folder); the
         inspector follows the selection; a move saved is one line of the file }

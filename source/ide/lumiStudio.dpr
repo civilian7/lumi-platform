@@ -475,6 +475,12 @@ type
     { View > Data Explorer: the project's data windows (their REST resources); a resource's rows below }
     DataPanel: TSCPanel;
     DataTree: TTreeView;
+    TestTree: TTreeView;
+    { the tests found ("unit|class|method"), their results ("Class.Method=status|ms|message"), the test project
+      (empty: the group's first program that uses LumiTests) }
+    TestsFound: TArray<string>;
+    TestResults: TStringList;
+    TestFolder: string;
     DataRows: TMemo;
     HelpView: TMarkdownViewer;
     GitList: TListBox;
@@ -640,6 +646,18 @@ type
     { the data windows declared in the project's forms (Name: TDataWindow with its Url and Columns) }
     function ProjectDataSources: TArray<TDataSource>;
     procedure RefreshDataExplorer;
+    { the Test Explorer (d7studio's; Delphi has TestInsight): the tests of the test project - a program of the group
+      that uses LumiTests (the testing package: fpcunit's TTestCase) - by unit and class, their last results; built
+      and asked (--list) to refresh, run all, the failed ones or the chosen ones (--only) }
+    function TestProjectFolder: string;
+    function BuildTestProgram(const AFolder: string; out AProgram: string): Boolean;
+    function TestProgramLines(const AProgram: string; const AArgs: TArray<string>): TArray<string>;
+    procedure RefreshTests;
+    procedure RunTests(const AOnly: string);
+    procedure FillTestTree;
+    procedure OpenTest(ANode: TTreeNode);
+    function FailedTestNames: string;
+    function SelectedTestNames: string;
     { Project > Deployment: what a built program needs beside it - its folder's files (not the compiler's
       units), the packages it imports (and theirs) and the native libraries they load, from the IDE's bin }
     function DeploymentFiles(const AProgram: string): TArray<string>;
@@ -1547,6 +1565,27 @@ begin
   DataTree.Align := alClient;
   DataTree.OnNodeDblClick := procedure(ANode: TTreeNode) begin if Assigned(ANode) then ShowDataRows(ANode.Hint); end;
   NewPanel('dataExplorer', DataPanel, RightDock);
+  TestTree := TTreeView.Create(Self);
+  TestTree.OnNodeDblClick := OpenTest;
+  NewPanel('tests', TestTree, RightDock);
+  TestResults := TStringList.Create;
+  { Test Explorer: Run All, Run Failed, Run Selected, Refresh }
+  SetPanelMenu('tests', procedure(APopup: TSCPopupMenu)
+    begin
+      APopup.AddItem(SRes(@STestsRunAll), procedure(ASender: TObject) begin RunTests(''); end);
+      APopup.AddItem(SRes(@STestsRunFailed), procedure(ASender: TObject)
+        begin
+          if FailedTestNames <> '' then
+            RunTests(FailedTestNames);
+        end).Enabled := FailedTestNames <> '';
+      APopup.AddItem(SRes(@STestsRunSelected), procedure(ASender: TObject)
+        begin
+          if SelectedTestNames <> '' then
+            RunTests(SelectedTestNames);
+        end).Enabled := SelectedTestNames <> '';
+      APopup.AddSeparator;
+      APopup.AddItem(SRes(@STestsRefresh), procedure(ASender: TObject) begin RefreshTests; end);
+    end);
   SetPanelMenu('assistant', procedure(APopup: TSCPopupMenu)
     begin
       APopup.AddItem(SRes(@SAssistantNew), procedure(ASender: TObject)
@@ -1642,6 +1681,7 @@ begin
   RightDock.Docking.DockPanel('project', daCenter, 'files');
   RightDock.Docking.DockPanel('project', daCenter, 'dependencies');
   RightDock.Docking.DockPanel('project', daCenter, 'dataExplorer');
+  RightDock.Docking.DockPanel('project', daCenter, 'tests');
   RightDock.Docking.DockPanel('palette', daCenter, 'positioner');
   { the palette stays in front (the positioner is a tab behind it) }
   RightDock.Docking.ShowPanel('palette');
@@ -2351,6 +2391,7 @@ begin
     else if Panel.PanelId = 'help' then Panel.Title := PlainCaption(SRes(@SCmdHelpContents))
     else if Panel.PanelId = 'modelView' then Panel.Title := PlainCaption(SRes(@SCmdViewModelView))
     else if Panel.PanelId = 'dataExplorer' then Panel.Title := PlainCaption(SRes(@SCmdViewDataExplorer))
+    else if Panel.PanelId = 'tests' then Panel.Title := PlainCaption(SRes(@SCmdViewTestExplorer))
     else if Panel.PanelId = 'todo' then Panel.Title := PlainCaption(SRes(@SCmdViewToDoList))
     else if Panel.PanelId = 'events' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugEventLog))
     else if Panel.PanelId = 'threads' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugThreads))
@@ -2987,6 +3028,8 @@ begin
   else if AId = 'file.new.customize' then Result := procedure begin CustomizeNewMenu; end
   else if AId = 'tools.templateLibraries' then Result := procedure begin TemplateLibrariesDialog; end
   else if AId = 'view.dataExplorer' then Result := procedure begin RefreshDataExplorer; ShowDockPanel('dataExplorer'); end
+  else if AId = 'view.testExplorer' then Result := procedure begin ShowDockPanel('tests'); if Length(TestsFound) = 0 then RefreshTests; end
+  else if AId = 'run.runTests' then Result := procedure begin ShowDockPanel('tests'); RunTests(''); end
   else if AId = 'view.modelView' then Result := procedure begin ShowBottomPanel('modelView'); RefreshModelView; end
   else if AId = 'file.openFromVersionControl' then
     Result := procedure
@@ -14280,6 +14323,251 @@ begin
   Result := not DirectoryExists(Folder);
 end;
 
+function TIdeShell.TestProjectFolder: string;
+begin
+  if (TestFolder <> '') and DirectoryExists(TestFolder) then
+    Exit(TestFolder);
+  Result := '';
+  var Projects := [FFolder] + GroupProjects;
+  for var Project in Projects do
+  begin
+    if (Project = '') or not FileExists(TPath.Combine(Project, 'lumi.json')) then
+      Continue;
+    var Config := ParseJsonObject(TFile.ReadAllText(TPath.Combine(Project, 'lumi.json'), TEncoding.UTF8));
+    if Config = nil then
+      Continue;
+    try
+      var Main := TPath.Combine(Project, Config.S['main']);
+      if (Config.S['main'] <> '') and FileExists(Main) and TFile.ReadAllText(Main).ToLower.Contains('lumitests') then
+        Exit(Project);
+    finally
+      Config.Free;
+    end;
+  end;
+end;
+
+function TIdeShell.BuildTestProgram(const AFolder: string; out AProgram: string): Boolean;
+begin
+  AProgram := '';
+  var Lumi := GetEnvironmentVariable('LUMI');
+  if Lumi = '' then
+    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  var Report := '';
+  RunCommand(Lumi, ['build', AFolder, '--json'], Report, [poNoConsole]);
+  Result := False;
+  var Start := Pos('{', Report);
+  if Start > 0 then
+  begin
+    var Root := ParseJsonObject(Copy(Report, Start, MaxInt));
+    if Assigned(Root) then
+    try
+      Result := Root.B['ok'];
+      AProgram := Root.S['output'];
+    finally
+      Root.Free;
+    end;
+  end;
+  { a build that failed: its errors in the error list, as a build's }
+  if not Result then
+  begin
+    var KeptOutput := LastOutput;
+    ApplyBuildReport(Report);
+    LastOutput := KeptOutput;
+  end;
+end;
+
+function TIdeShell.TestProgramLines(const AProgram: string; const AArgs: TArray<string>): TArray<string>;
+begin
+  var Output := '';
+  RunCommand(AProgram, AArgs, Output, [poNoConsole]);
+  Result := nil;
+  for var Line in Output.Split([#10]) do
+    if Trim(Line).StartsWith('{') then
+      Result := Result + [Trim(Line)];
+end;
+
+procedure TIdeShell.RefreshTests;
+begin
+  var Folder := TestProjectFolder;
+  if Folder = '' then
+  begin
+    Log(SRes(@STestsNoProject));
+    TestsFound := nil;
+    FillTestTree;
+    Exit;
+  end;
+  var TestProgram: string;
+  if not BuildTestProgram(Folder, TestProgram) then
+    Exit;
+  TestsFound := nil;
+  for var Line in TestProgramLines(TestProgram, ['--list']) do
+  begin
+    var Event := ParseJsonObject(Line);
+    if Event = nil then
+      Continue;
+    try
+      if Event.S['event'] = 'found' then
+        TestsFound := TestsFound + [Event.S['unit'] + '|' + Event.S['class'] + '|' + Event.S['method']];
+    finally
+      Event.Free;
+    end;
+  end;
+  FillTestTree;
+end;
+
+procedure TIdeShell.RunTests(const AOnly: string);
+begin
+  var Folder := TestProjectFolder;
+  if Folder = '' then
+  begin
+    Log(SRes(@STestsNoProject));
+    Exit;
+  end;
+  var TestProgram: string;
+  if not BuildTestProgram(Folder, TestProgram) then
+    Exit;
+  var Args: TArray<string> := nil;
+  if AOnly <> '' then
+    Args := ['--only=' + AOnly];
+  var Found: TArray<string> := nil;
+  for var Line in TestProgramLines(TestProgram, Args) do
+  begin
+    var Event := ParseJsonObject(Line);
+    if Event = nil then
+      Continue;
+    try
+      if Event.S['event'] = 'test' then
+      begin
+        var Name := Event.S['class'] + '.' + Event.S['method'];
+        TestResults.Values[Name] := Event.S['status'] + '|' + IntToStr(Event.I['ms']) + '|' + Event.S['message'].Replace(#10, ' ');
+        Found := Found + [Event.S['unit'] + '|' + Event.S['class'] + '|' + Event.S['method']];
+      end
+      else if Event.S['event'] = 'done' then
+        Log(SRes(@STestsSummary, [Event.I['run'], Event.I['failed'], Event.I['errors']]));
+    finally
+      Event.Free;
+    end;
+  end;
+  { the tests it ran are there even before a refresh }
+  for var Test in Found do
+    if not IsListed(Test, TestsFound) then
+      TestsFound := TestsFound + [Test];
+  FillTestTree;
+end;
+
+procedure TIdeShell.FillTestTree;
+begin
+  TestTree.RootNodes.Clear;
+  var Units := TStringList.Create;
+  try
+    for var Test in TestsFound do
+    begin
+      var Parts := Test.Split(['|']);
+      if Length(Parts) <> 3 then
+        Continue;
+      var UnitIndex := Units.IndexOf(Parts[0]);
+      var UnitNode: TTreeNode;
+      if UnitIndex >= 0 then
+        UnitNode := TTreeNode(Units.Objects[UnitIndex])
+      else
+      begin
+        UnitNode := TTreeNode(TestTree.RootNodes.Add);
+        UnitNode.Text := Parts[0];
+        UnitNode.Expanded := True;
+        Units.AddObject(Parts[0], UnitNode);
+      end;
+      var ClassNode: TTreeNode := nil;
+      for var Index := 0 to UnitNode.Children.Count - 1 do
+        if UnitNode.Children[Index].Hint = Parts[1] then
+          ClassNode := UnitNode.Children[Index];
+      if ClassNode = nil then
+      begin
+        ClassNode := UnitNode.AddChild(Parts[1]);
+        ClassNode.Hint := Parts[1];
+        ClassNode.Expanded := True;
+      end;
+      var MethodNode := ClassNode.AddChild(Parts[2]);
+      MethodNode.Hint := Parts[1] + '.' + Parts[2];
+      { its last result: passed (ms), or what failed }
+      var Result_ := TestResults.Values[MethodNode.Hint];
+      if Result_ <> '' then
+      begin
+        var Fields := Result_.Split(['|'], 3);
+        var Status := Fields[0];
+        var Said := if Status = 'pass' then SRes(@STestPassed) else if Status = 'fail' then SRes(@STestFailed)
+          else if Status = 'error' then SRes(@STestError) else SRes(@STestIgnored);
+        Said := Said + ' (' + Fields[1] + ' ms)';
+        if (Length(Fields) > 2) and (Fields[2] <> '') then
+          Said := Said + ' ' + Fields[2];
+        MethodNode.SubText := Said;
+        if (Status = 'fail') or (Status = 'error') then
+        begin
+          ClassNode.Bold := True;
+          UnitNode.Bold := True;
+        end;
+      end;
+    end;
+  finally
+    Units.Free;
+  end;
+  TestTree.BuildFlatList;
+  TestTree.Invalidate;
+end;
+
+function TIdeShell.FailedTestNames: string;
+begin
+  Result := '';
+  for var Index := 0 to TestResults.Count - 1 do
+    if TestResults.ValueFromIndex[Index].StartsWith('fail|') or TestResults.ValueFromIndex[Index].StartsWith('error|') then
+      Result := Result + (if Result = '' then '' else ',') + TestResults.Names[Index];
+end;
+
+function TIdeShell.SelectedTestNames: string;
+begin
+  Result := '';
+  var Node := TestTree.SelectedNode;
+  if Node = nil then
+    Exit;
+  { a test or a class by its hint; a unit: its classes }
+  if Node.Hint <> '' then
+    Exit(Node.Hint);
+  for var Index := 0 to Node.Children.Count - 1 do
+    Result := Result + (if Result = '' then '' else ',') + Node.Children[Index].Hint;
+end;
+
+{ a test's method (or a class's declaration) in its unit }
+procedure TIdeShell.OpenTest(ANode: TTreeNode);
+begin
+  if (ANode = nil) or (ANode.Hint = '') then
+    Exit;
+  var UnitNode := ANode;
+  while Assigned(UnitNode.Parent) do
+    UnitNode := UnitNode.Parent;
+  var Folder := TestProjectFolder;
+  if Folder = '' then
+    Exit;
+  var Files := SearchFiles(UnitNode.Text + '.pas', Folder);
+  if Length(Files) = 0 then
+    Exit;
+  var Editor := OpenFile(Files[0]);
+  if Editor = nil then
+    Exit;
+  var Outline := Outlines.Outline(Files[0], Editor.Text);
+  var Line := 0;
+  for var Index := 0 to Outline.Root.Count - 1 do
+    if (Outline.Root[Index].Kind = okRoutine) and SameText(Outline.Root[Index].Name, ANode.Hint) then
+      Line := Outline.Root[Index].Line;
+  if Line = 0 then
+    for var TypeNode in Outline.Types do
+      if SameText(TypeNode.Name, ANode.Hint) then
+        Line := TypeNode.Line;
+  if Line > 0 then
+  begin
+    Editor.TextPosition := GetPosition(1, Line - 1);
+    Editor.SetFocus;
+  end;
+end;
+
 procedure TIdeShell.RefreshDataExplorer;
 begin
   DataTree.RootNodes.Clear;
@@ -18916,6 +19204,51 @@ begin
       ExecuteCommand('file.close');
       for var Made in ['Form1.pas', 'Form1.form', 'Unit1.pas'] do
         SysUtils.DeleteFile(ExtractFilePath(MainFile) + Made);
+      { the Test Explorer: a test project (LumiTests and a TTestCase with a pass, a failure and an error) listed,
+        run, its failed ones run again; a double click goes to the method }
+      var TestProject := TPath.Combine(RunDir, 'lumi-tests-' + IntToStr(GetTickCount64));
+      ForceDirectories(TestProject);
+      TFile.WriteAllText(TPath.Combine(TestProject, 'lumi.json'), '{ "main": "CalcTestProject.dpr", "paths": ["."] }');
+      TFile.WriteAllText(TPath.Combine(TestProject, 'CalcTestProject.dpr'), 'program CalcTestProject;' + sLineBreak +
+        '{$APPTYPE CONSOLE}' + sLineBreak + 'uses' + sLineBreak + '  LumiTests, CalcTests;' + sLineBreak + 'begin' + sLineBreak +
+        '  RunTests;' + sLineBreak + 'end.' + sLineBreak);
+      TFile.WriteAllText(TPath.Combine(TestProject, 'CalcTests.pas'), 'unit CalcTests;' + sLineBreak + 'interface' + sLineBreak +
+        'uses' + sLineBreak + '  SysUtils, fpcunit, testregistry;' + sLineBreak + 'type' + sLineBreak + '  TCalcTests = class(TTestCase)' +
+        sLineBreak + '  published' + sLineBreak + '    procedure TestAdd;' + sLineBreak + '    procedure TestWrong;' + sLineBreak +
+        '    procedure TestRaises;' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak +
+        'procedure TCalcTests.TestAdd;' + sLineBreak + 'begin' + sLineBreak + '  CheckEquals(4, 2 + 2);' + sLineBreak + 'end;' + sLineBreak +
+        'procedure TCalcTests.TestWrong;' + sLineBreak + 'begin' + sLineBreak + '  CheckEquals(3, 2 + 2);' + sLineBreak + 'end;' + sLineBreak +
+        'procedure TCalcTests.TestRaises;' + sLineBreak + 'begin' + sLineBreak + '  raise Exception.Create(''boom'');' + sLineBreak +
+        'end;' + sLineBreak + 'initialization' + sLineBreak + '  RegisterTest(TCalcTests);' + sLineBreak + 'end.' + sLineBreak);
+      Shell.TestFolder := TestProject;
+      Shell.RefreshTests;
+      var TestsListed := Length(Shell.TestsFound);
+      ExecuteCommand('run.runTests');
+      var TestsShown := '';
+      if Shell.TestTree.RootNodes.Count > 0 then
+      begin
+        var TestClassNode := Shell.TestTree.RootNodes[0].Children[0];
+        for var TestIndex := 0 to TestClassNode.Children.Count - 1 do
+          TestsShown := TestsShown + TestClassNode.Children[TestIndex].Text + ':' + TestClassNode.Children[TestIndex].SubText.Split([' '])[0] + ' ';
+      end;
+      var FailedNames := Shell.FailedTestNames;
+      Shell.TestResults.Clear;
+      Shell.RunTests(FailedNames);
+      var RerunCount := Shell.TestResults.Count;
+      var PageBeforeTests := Shell.Tabs.ActivePage;
+      Shell.OpenTest(Shell.TestTree.RootNodes[0].Children[0].Children[1]);
+      var OpenedLine := if Assigned(Shell.ActiveEditor) then Shell.ActiveEditor.Lines[Shell.ActiveEditor.TextPosition.Line] else '';
+      ExecuteCommand('file.close');
+      if Assigned(PageBeforeTests) then
+        Shell.Tabs.ActivePage := PageBeforeTests;
+      Pump;
+      Shell.TestFolder := '';
+      Shell.ShowDockPanel('project');
+      RemoveTree(TestProject);
+      Check('test explorer', (TestsListed = 3) and (TestsShown = Format('TestAdd:%s TestWrong:%s TestRaises:%s ',
+        [SRes(@STestPassed), SRes(@STestFailed), SRes(@STestError)])) and (FailedNames = 'TCalcTests.TestWrong,TCalcTests.TestRaises') and
+        (RerunCount = 2) and (OpenedLine = 'procedure TCalcTests.TestWrong;'),
+        Format('listed %d, %s, failed %s, rerun %d, opened "%s"', [TestsListed, TestsShown, FailedNames, RerunCount, OpenedLine]));
       { the inspector shows the design's edit while the screenshot paints (its events once faulted it) }
       if Length(Shell.Designs) > 0 then
         Shell.Inspector.Component := Shell.Designs[0].Surface.FindComponent('NameEdit');

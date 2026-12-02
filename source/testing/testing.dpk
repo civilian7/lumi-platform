@@ -1,0 +1,19 @@
+package testing;
+
+{ Unit tests: FPC's fpcunit (DUnit's interface: TTestCase, published test methods, Check*, RegisterTest) and the
+  platform's runner (LumiTests.RunTests: JSON lines for the IDE's Test Explorer). A test program uses it like any
+  other platform package; an application that has no tests does not load it. }
+{$RUNONLY}
+{$I package.inc}
+
+requires
+  rtl;
+
+contains
+  testutils,
+  fpcunit,
+  testdecorator,
+  testregistry,
+  LumiTests;
+
+end.

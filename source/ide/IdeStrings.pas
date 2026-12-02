@@ -220,6 +220,16 @@ resourcestring
   SMenuFoldRegions = '영역 접기(&R)';
   SEditJoinLines = '줄 합치기';
   SEditSortLines = '줄 정렬';
+  STestsRunAll = '모두 실행(&A)';
+  STestsRunFailed = '실패한 것 실행(&F)';
+  STestsRunSelected = '선택한 것 실행(&R)';
+  STestsRefresh = '새로 고침(&H)';
+  STestPassed = '통과';
+  STestFailed = '실패';
+  STestError = '오류';
+  STestIgnored = '건너뜀';
+  STestsSummary = '테스트: %d개 실행, 실패 %d, 오류 %d';
+  STestsNoProject = '테스트 프로젝트가 없습니다(LumiTests 를 쓰는 프로그램)';
   SMenuAddToDo = '할 일 추가(&T)...';
   SMenuEditItem = '편집(&E)...';
   SPromptToDo = '할 일:';
@@ -314,7 +324,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..279] of TSCResStringItem = (
+  IdeStringItems: array[0..289] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -519,6 +529,16 @@ const
     (Res: @SMenuFoldRegions; Name: 'SMenuFoldRegions'),
     (Res: @SEditJoinLines; Name: 'SEditJoinLines'),
     (Res: @SEditSortLines; Name: 'SEditSortLines'),
+    (Res: @STestsRunAll; Name: 'STestsRunAll'),
+    (Res: @STestsRunFailed; Name: 'STestsRunFailed'),
+    (Res: @STestsRunSelected; Name: 'STestsRunSelected'),
+    (Res: @STestsRefresh; Name: 'STestsRefresh'),
+    (Res: @STestPassed; Name: 'STestPassed'),
+    (Res: @STestFailed; Name: 'STestFailed'),
+    (Res: @STestError; Name: 'STestError'),
+    (Res: @STestIgnored; Name: 'STestIgnored'),
+    (Res: @STestsSummary; Name: 'STestsSummary'),
+    (Res: @STestsNoProject; Name: 'STestsNoProject'),
     (Res: @SMenuAddToDo; Name: 'SMenuAddToDo'),
     (Res: @SMenuEditItem; Name: 'SMenuEditItem'),
     (Res: @SPromptToDo; Name: 'SPromptToDo'),

@@ -88,6 +88,7 @@ view|보기(&V)|&View|
   view.toDoList|할 일 목록(&D)|To-&Do List|
   view.classExplorer|클래스 탐색기(&C)|&Class Explorer|
   view.dataExplorer|데이터 탐색기(&A)|D&ata Explorer|
+  view.testExplorer|테스트 탐색기(&X)|Test E&xplorer|
   view.findResults|찾기 결과(&R)|Find &Results|
   view.bookmarks|책갈피(&K)|Boo&kmarks|
   view.welcomePage|시작 페이지(&W)|&Welcome Page|
@@ -162,6 +163,7 @@ project|프로젝트(&P)|&Project|
 run|실행(&R)|&Run|
   run.run|실행(&R)|&Run|F9
   run.withoutDebugging|디버깅 없이 실행(&W)|Run &Without Debugging|Shift+Ctrl+F9
+  run.runTests|테스트 실행(&E)|Run T&ests|Ctrl+Alt+F9
   run.parameters|매개변수(&P)...|&Parameters...|
   run.attach|프로세스에 연결(&A)...|&Attach to Process...|
   -

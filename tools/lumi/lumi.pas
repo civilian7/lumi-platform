@@ -52,7 +52,8 @@ type
 
 const
   { the platform's run-time packages, in dependency order }
-  PlatformPackages: array[0..3] of string = ('rtlwin', 'rtl', 'ui', 'data');
+  { testing: unit tests (fpcunit and the platform's runner) - only a test program loads it }
+  PlatformPackages: array[0..4] of string = ('rtlwin', 'rtl', 'ui', 'data', 'testing');
   { design-time packages: loaded by a design host (IDE, lumidesign), never
     copied next to an application }
   DesignPackages: array[0..0] of string = ('dclui');
@@ -810,7 +811,7 @@ end;
 
 function BuildLib: Boolean;
 var
-  UIDir, DataDir, RtlDir, Win32Dir, DesignDir, ToolsApiDir, NetDir, WinDir, P, Src: string;
+  UIDir, DataDir, RtlDir, Win32Dir, DesignDir, ToolsApiDir, NetDir, WinDir, TestingDir, P, Src: string;
   U: string;
   All: TStringArray;
   Index: TStringList;
@@ -824,13 +825,14 @@ begin
   DesignDir := PlatformDir + 'source\design';
   ToolsApiDir := PlatformDir + 'source\ToolsAPI';
   NetDir := PlatformDir + 'source\net';
+  TestingDir := PlatformDir + 'source\testing';
   { the Delphi-named Windows units (Winapi.*), all in one folder }
   WinDir := PlatformDir + 'source\rtl\winapi';
   ForceDirectories(LibDir);
   ForceDirectories(RedistDir);
   ClearDir(LibDir);
   ClearDir(RedistDir);
-  Say('  lib: rtlwin, rtl, ui, data -> ' + LibDir);
+  Say('  lib: rtlwin, rtl, ui, data, testing -> ' + LibDir);
   { first the FPC units the platform builds itself (source\rtl\fpc) with the Windows API bindings
     (source\rtl\win32) they call through winrtl }
   Result := BuildFpcRtl;
@@ -867,6 +869,13 @@ begin
     Result := Compile(DataDir + '\Lumi.pas', [], LibDir, LibDir, [DataDir, UIDir, LibDir], False);
   if Result then
     Result := Compile(DataDir + '\data.dpk', ['-WB130000000', '-Xg'], LibDir, LibDir, [DataDir, UIDir, LibDir], False);
+  { unit tests: fpcunit's units (source\testing, in FPC's own modes) and the runner, then their package }
+  for U in PackageUnits(TestingDir + '\testing.dpk') do
+    if Result then
+      Result := Compile(TestingDir + '\' + U + IfThen(FileExists(TestingDir + '\' + U + '.pp'), '.pp', '.pas'), [],
+        LibDir, LibDir, [TestingDir, LibDir], False);
+  if Result then
+    Result := Compile(TestingDir + '\testing.dpk', ['-WB138000000', '-Xg'], LibDir, LibDir, [TestingDir, LibDir], False);
   { design time: registration for the IDE's palette }
   if Result then
     Result := Compile(DesignDir + '\UI.Icons.pas', [], LibDir, LibDir, [DesignDir, LibDir], False);

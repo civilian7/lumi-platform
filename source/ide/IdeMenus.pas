@@ -86,6 +86,7 @@ resourcestring
   SCmdViewUnitDependencies = '유닛 의존(&U)';
   SCmdViewModelView = '모델 뷰';
   SCmdViewDataExplorer = '데이터 탐색기(&A)';
+  SCmdViewTestExplorer = '테스트 탐색기(&X)';
   SCmdViewFindResults = '찾기 결과(&R)';
   SCmdViewBookmarks = '책갈피(&K)';
   SCmdViewWelcomePage = '시작 페이지(&W)';
@@ -177,6 +178,7 @@ resourcestring
   SCmdRun = '실행(&R)';
   SCmdRunRun = '실행(&R)';
   SCmdRunWithoutDebugging = '디버깅 없이 실행(&W)';
+  SCmdRunTests = '테스트 실행(&E)';
   SCmdRunParameters = '매개변수(&P)...';
   SCmdRunAttach = '프로세스에 연결(&A)...';
   SCmdRunDetach = '프로그램에서 분리(&H)';
@@ -237,7 +239,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..226] of TMenuEntry = (
+  MenuEntries: array[0..228] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -318,6 +320,7 @@ const
     (Level: 1; Id: 'view.unitDependencies'; Title: @SCmdViewUnitDependencies; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.modelView'; Title: @SCmdViewModelView; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.dataExplorer'; Title: @SCmdViewDataExplorer; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'view.testExplorer'; Title: @SCmdViewTestExplorer; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.findResults'; Title: @SCmdViewFindResults; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.bookmarks'; Title: @SCmdViewBookmarks; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.welcomePage'; Title: @SCmdViewWelcomePage; Shortcut: ''; IsMenu: False),
@@ -414,6 +417,7 @@ const
     (Level: 0; Id: 'run'; Title: @SCmdRun; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'run.run'; Title: @SCmdRunRun; Shortcut: 'F9'; IsMenu: False),
     (Level: 1; Id: 'run.withoutDebugging'; Title: @SCmdRunWithoutDebugging; Shortcut: 'Shift+Ctrl+F9'; IsMenu: False),
+    (Level: 1; Id: 'run.runTests'; Title: @SCmdRunTests; Shortcut: 'Ctrl+Alt+F9'; IsMenu: False),
     (Level: 1; Id: 'run.parameters'; Title: @SCmdRunParameters; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.attach'; Title: @SCmdRunAttach; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.detach'; Title: @SCmdRunDetach; Shortcut: ''; IsMenu: False),
@@ -646,7 +650,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..205] of TSCResStringItem = (
+  IdeMenuItems: array[0..207] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -719,6 +723,7 @@ const
     (Res: @SCmdViewUnitDependencies; Name: 'SCmdViewUnitDependencies'),
     (Res: @SCmdViewModelView; Name: 'SCmdViewModelView'),
     (Res: @SCmdViewDataExplorer; Name: 'SCmdViewDataExplorer'),
+    (Res: @SCmdViewTestExplorer; Name: 'SCmdViewTestExplorer'),
     (Res: @SCmdViewFindResults; Name: 'SCmdViewFindResults'),
     (Res: @SCmdViewBookmarks; Name: 'SCmdViewBookmarks'),
     (Res: @SCmdViewWelcomePage; Name: 'SCmdViewWelcomePage'),
@@ -810,6 +815,7 @@ const
     (Res: @SCmdRun; Name: 'SCmdRun'),
     (Res: @SCmdRunRun; Name: 'SCmdRunRun'),
     (Res: @SCmdRunWithoutDebugging; Name: 'SCmdRunWithoutDebugging'),
+    (Res: @SCmdRunTests; Name: 'SCmdRunTests'),
     (Res: @SCmdRunParameters; Name: 'SCmdRunParameters'),
     (Res: @SCmdRunAttach; Name: 'SCmdRunAttach'),
     (Res: @SCmdRunDetach; Name: 'SCmdRunDetach'),

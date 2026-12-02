@@ -28,7 +28,7 @@ uses
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
+  Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, Insight.Docs, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
@@ -434,6 +434,10 @@ type
     AssistantInput: TSCEdit;
     Assistant: TIdeAssistant;
     AssistantBusy: Boolean;
+    { Help (F1): the name under the caret - its declaration and the comment over it; the viewer (a web view)
+      made in its panel the first time it is needed }
+    HelpHost: TSCPanel;
+    HelpView: TMarkdownViewer;
     GitList: TListBox;
     GitPaths: TArray<string>;
     GitCodes: TArray<string>;
@@ -568,6 +572,14 @@ type
     { Run > Attach to Process: the programs this user runs (but the IDE), the one chosen under the debugger }
     function RunningPrograms: TArray<TRunningProgram>;
     procedure DebugAttach;
+    { File > Open From Version Control: a repository cloned into a folder under AParent (its name from the URL);
+      '' or git's words when it failed - AFolder the clone }
+    function CloneRepository(const AUrl, AParent: string; out AFolder: string): string;
+    { the comment written over a declaration (Insight.Docs), from its editor when it is open }
+    function CommentAt(const AFileName: string; ALine: Integer): string;
+    { Help > Help (F1): the name under the caret in the help panel - its declaration, its comment, where it is;
+      else the platform's documents to choose from (docs\*.md); False when there was nothing to show }
+    function ShowHelp: Boolean;
     procedure DebugStop;
     procedure ToggleBreakpoint;
     function HasBreakpoint(const AFile: string; ALine: Integer): Boolean;
@@ -1377,6 +1389,8 @@ begin
   AssistantLog.Align := alClient;
   AssistantLog.ReadOnly := True;
   NewPanel('assistant', AssistantPanel, BottomDock);
+  HelpHost := TSCPanel.Create(Self);
+  NewPanel('help', HelpHost, BottomDock);
   SetPanelMenu('assistant', procedure(APopup: TSCPopupMenu)
     begin
       APopup.AddItem(SRes(@SAssistantNew), procedure(ASender: TObject)
@@ -1489,6 +1503,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'hierarchy');
   BottomDock.Docking.DockPanel('output', daCenter, 'cpu');
   BottomDock.Docking.DockPanel('output', daCenter, 'assistant');
+  BottomDock.Docking.DockPanel('output', daCenter, 'help');
   LeftDock.Docking.Relayout;
   RightDock.Docking.Relayout;
   BottomDock.Docking.Relayout;
@@ -2110,6 +2125,7 @@ begin
     else if Panel.PanelId = 'breakpoints' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugBreakpoints))
     else if Panel.PanelId = 'changes' then Panel.Title := SRes(@SGitChanges)
     else if Panel.PanelId = 'assistant' then Panel.Title := PlainCaption(SRes(@SCmdViewAssistant))
+    else if Panel.PanelId = 'help' then Panel.Title := PlainCaption(SRes(@SCmdHelpContents))
     else if Panel.PanelId = 'todo' then Panel.Title := PlainCaption(SRes(@SCmdViewToDoList))
     else if Panel.PanelId = 'events' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugEventLog))
     else if Panel.PanelId = 'threads' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugThreads))
@@ -2555,6 +2571,44 @@ begin
     end
   else if AId = 'run.pause' then Result := procedure begin if DebugRunning and not DebugPaused then DebugSend('{"cmd":"pause"}'); end
   else if AId = 'run.toggleBreakpoint' then Result := procedure begin ToggleBreakpoint; end
+  else if AId = 'help.contents' then Result := procedure begin ShowHelp; end
+  else if AId = 'file.openFromVersionControl' then
+    Result := procedure
+      begin
+        var Url := '';
+        if not SCInputQuery(PlainCaption(SRes(@SCmdFileOpenFromVersionControl)), SRes(@SPromptCloneUrl), Url) or (Trim(Url) = '') then
+          Exit;
+        var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+        var Parent := '';
+        try
+          FolderDialog.Options := [fdoPickFolders];
+          if FolderDialog.Execute(Handle) then
+            Parent := FolderDialog.FileName;
+        finally
+          FolderDialog.Free;
+        end;
+        if Parent = '' then
+          Exit;
+        Url := Trim(Url);
+        Log(SRes(@SCloning, [Url]));
+        { the clone on a worker thread (a large one takes a while); the folder opened when it is there }
+        var Shell := Self;
+        TThread.CreateAnonymousThread(procedure
+          begin
+            var Folder := '';
+            var Failure := Shell.CloneRepository(Url, Parent, Folder);
+            UI.Forms.Queue(procedure
+              begin
+                if Failure <> '' then
+                begin
+                  Shell.Log(Failure);
+                  UI.Dialogs.ShowMessageBox(Failure, mkError);
+                end
+                else
+                  Shell.OpenFolder(Folder);
+              end);
+          end).Start;
+      end
   else if AId = 'run.attach' then Result := procedure begin DebugAttach; end
   else if AId = 'run.detach' then Result := procedure begin if DebugRunning then DebugSend('{"cmd":"detach"}'); end
   else if AId = 'run.reset' then Result := procedure begin if DebugRunning then DebugStop else ResetProgram; end
@@ -9105,7 +9159,12 @@ begin
   { a member: its type's name in front }
   if (Node.Kind in [okMethod, okProperty, okField]) and Assigned(Node.Parent) and (Node.Parent.Kind in [okClass, okRecord, okInterface]) then
     Head := Head.Replace(' ' + Node.Name, ' ' + Node.Parent.Name + '.' + Node.Name);
-  Result := Head + sLineBreak + ExtractFileName(Target) + ' (' + IntToStr(Line) + ')';
+  { its comment (Help Insight), a long one cut }
+  var Comment := CommentAt(Target, Line);
+  if Length(Comment) > 800 then
+    Comment := Copy(Comment, 1, 800) + '...';
+  Result := Head + sLineBreak + (if Comment <> '' then Comment + sLineBreak else '') + ExtractFileName(Target) + ' (' +
+    IntToStr(Line) + ')';
 end;
 
 procedure TIdeShell.EditorHoverInfo(ASender: TObject; const APosition: TTextEditorTextPosition; AProbe: Boolean; var AInfo: string);
@@ -12698,6 +12757,87 @@ begin
   end;
 end;
 
+function TIdeShell.CommentAt(const AFileName: string; ALine: Integer): string;
+begin
+  Result := '';
+  var Lines: TArray<string> := nil;
+  var Open := EditorForFile(AFileName);
+  if Assigned(Open) then
+    Lines := Open.Text.Replace(#13#10, #10).Split([#10])
+  else if FileExists(AFileName) then
+    try
+      Lines := TFile.ReadAllLines(AFileName, TEncoding.UTF8);
+    except
+      Exit;
+    end;
+  Result := DeclarationComment(Lines, ALine);
+end;
+
+function TIdeShell.ShowHelp: Boolean;
+begin
+  Result := False;
+  var Editor := ActiveEditor;
+  if Assigned(Editor) then
+  begin
+    var Tip := DeclarationTip(Editor, Editor.TextPosition);
+    if Tip <> '' then
+    begin
+      { the tip's first line is the declaration, its last where it is; the comment between }
+      var Parts := Tip.Split([sLineBreak]);
+      var Markdown := '```pascal' + sLineBreak + Parts[0] + sLineBreak + '```' + sLineBreak + sLineBreak;
+      for var Index := 1 to High(Parts) - 1 do
+        Markdown := Markdown + Parts[Index] + sLineBreak;
+      Markdown := Markdown + sLineBreak + '*' + Parts[High(Parts)] + '*' + sLineBreak;
+      ShowBottomPanel('help');
+      if HelpView = nil then
+      begin
+        HelpView := TMarkdownViewer.Create(HelpHost);
+        HelpView.Parent := HelpHost;
+        HelpView.Align := alClient;
+      end;
+      HelpView.Markdown := Markdown;
+      Exit(True);
+    end;
+  end;
+  { the platform's documents: from the IDE's folder up }
+  var Root := ExtractFilePath(ParamStr(0));
+  while (Length(Root) > 3) and not DirectoryExists(Root + 'docs') do
+    Root := ExtractFilePath(ExcludeTrailingPathDelimiter(Root));
+  if not DirectoryExists(Root + 'docs') then
+    Exit;
+  var Documents := TDirectory.GetFiles(Root + 'docs', '*.md');
+  var Names: TArray<string> := nil;
+  for var Document in Documents do
+    Names := Names + [ExtractFileName(Document)];
+  var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdHelpContents)), Names);
+  if (Chosen >= 0) and (Chosen <= High(Documents)) then
+  begin
+    OpenFile(Documents[Chosen]);
+    Result := True;
+  end;
+end;
+
+function TIdeShell.CloneRepository(const AUrl, AParent: string; out AFolder: string): string;
+begin
+  { https://host/owner/name.git, git@host:owner/name, a local path: its last part without .git }
+  var Name := AUrl.TrimRight(['/', '\']);
+  var Cut := Name.LastIndexOfAny(['/', '\', ':']);
+  if Cut >= 0 then
+    Name := Copy(Name, Cut + 2, MaxInt);
+  if Name.EndsWith('.git', True) then
+    Name := Copy(Name, 1, Length(Name) - 4);
+  if Name = '' then
+    Name := 'repository';
+  AFolder := IncludeTrailingPathDelimiter(AParent) + Name;
+  var Output := '';
+  var ExitStatus := 0;
+  if (RunCommandInDir(AParent, 'git', ['clone', '--', AUrl, AFolder], Output, ExitStatus, [poNoConsole, poStderrToOutPut]) = 0) and
+    (ExitStatus = 0) then
+    Result := ''
+  else
+    Result := if Trim(Output) = '' then 'git clone ' + AUrl else Trim(Output);
+end;
+
 procedure TIdeShell.DebugAttach;
 begin
   if DebugRunning then
@@ -15600,6 +15740,32 @@ begin
       { the main menu greys a command the IDE does not do yet (CPU window: done; Data Explorer: not yet) }
       Check('menus: not yet done is grey', FindCommand('view.debug.cpu').IsEnabled and not FindCommand('view.dataExplorer').IsEnabled,
         BoolToStr(FindCommand('view.dataExplorer').IsEnabled, True));
+      { Help (F1): a declaration's comment - over it (braces, //, ///  with XML tags), after it on its line, none }
+      var DocLines: TArray<string> := ['type', '  { a box', '    of things }', '  [Weak]', '  TBox = class', '  /// <summary>The count.</summary>',
+        '  /// <param name="A">the first</param>', '  function Count(A: Integer): Integer;', '  Size: Integer; // its size', '  Plain: Integer;'];
+      var BraceDoc := DeclarationComment(DocLines, 5);
+      var XmlDoc := DeclarationComment(DocLines, 8);
+      var AfterDoc := DeclarationComment(DocLines, 9);
+      var NoDoc := DeclarationComment(DocLines, 10);
+      Check('help: declaration comments', (BraceDoc = 'a box' + sLineBreak + 'of things') and
+        (XmlDoc = 'The count.' + sLineBreak + 'A: the first') and (AfterDoc = 'its size') and (NoDoc = ''),
+        Format('[%s] [%s] [%s] [%s]', [BraceDoc, XmlDoc, AfterDoc, NoDoc]).Replace(sLineBreak, '|'));
+      { File > Open From Version Control: a repository (a local one made here) cloned beside it, its file there }
+      var CloneRoot := TPath.Combine(TPath.GetTempPath, 'lumi-clone-' + IntToStr(GetCurrentProcessId));
+      ForceDirectories(CloneRoot + '\origin');
+      TFile.WriteAllText(CloneRoot + '\origin\Hello.pas', 'unit Hello;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + 'end.');
+      var GitOut := '';
+      RunCommandInDir(CloneRoot + '\origin', 'git', ['init', '-q'], GitOut, [poNoConsole, poStderrToOutPut]);
+      RunCommandInDir(CloneRoot + '\origin', 'git', ['add', '.'], GitOut, [poNoConsole, poStderrToOutPut]);
+      RunCommandInDir(CloneRoot + '\origin', 'git', ['-c', 'user.name=check', '-c', 'user.email=check@localhost', 'commit', '-q', '-m', 'one'],
+        GitOut, [poNoConsole, poStderrToOutPut]);
+      ForceDirectories(CloneRoot + '\into');
+      var ClonedFolder := '';
+      var CloneFailure := Shell.CloneRepository(CloneRoot + '\origin', CloneRoot + '\into', ClonedFolder);
+      var Cloned := FileExists(ClonedFolder + '\Hello.pas');
+      var BadFailure := Shell.CloneRepository(CloneRoot + '\nothing-here', CloneRoot + '\into', ClonedFolder);
+      RunCommand('cmd', ['/c', 'rmdir', '/s', '/q', CloneRoot], GitOut, [poNoConsole]);
+      Check('open from version control', (CloneFailure = '') and Cloned and (BadFailure <> ''), CloneFailure + ' / ' + BadFailure);
       { Run > Attach to Process: the programs running, this user's (the IDE not among them) }
       var Running := Shell.RunningPrograms;
       var RunningNames := '';
@@ -15756,6 +15922,9 @@ begin
       { the right button on the project tree (a message to the IDE's window): the project manager's menu }
       var TreeMenuFor := '';
       var TreeMenuFirst := '';
+      { a menu an earlier step left open (the changes panel's, now and then) is not this one }
+      CloseAllBarPopups;
+      Pump;
       UI.Forms.Queue(procedure
         begin
           if HasActivePopup and Assigned(Shell.PanelPopup) then

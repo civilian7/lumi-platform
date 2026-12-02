@@ -763,7 +763,8 @@ type
     { a variables tree's node: its members under it (once, or again with AReload), a placeholder child until then }
     procedure DebugNodeExpand(ANode: TTreeNode);
     procedure LoadDebugMembers(ANode: TTreeNode; AReload: Boolean);
-    procedure SetDebugNodeValue(ANode: TTreeNode; const AName, AExpression, AValue: string; AExpandable: Boolean);
+    procedure SetDebugNodeValue(ANode: TTreeNode; const AName, AExpression, AValue: string; AExpandable: Boolean;
+      const AType: string = '');
     { the debugger's members answer (its items), nil when there is none; the caller frees it }
     function DebugMembers(const AExpression: string): TJsonObject;
     { the opened nodes' expressions, to open them again after the next stop }
@@ -16106,7 +16107,7 @@ begin
         begin
           var Variable := Variables.O[Index];
           SetDebugNodeValue(TTreeNode(LocalVariables.RootNodes.Add), Variable.S['name'], Variable.S['name'], Variable.S['value'],
-            Variable.Contains('expandable') and Variable.B['expandable']);
+            Variable.Contains('expandable') and Variable.B['expandable'], Variable.S['type']);
         end;
         OpenAgain(LocalVariables.RootNodes, Opened);
       finally
@@ -16127,7 +16128,7 @@ begin
         begin
           var Node := Watches.RootNodes[Index];
           SetDebugNodeValue(Node, WatchExpressions[Index], WatchExpressions[Index], Text,
-            Event.B['ok'] and Event.Contains('expandable') and Event.B['expandable']);
+            Event.B['ok'] and Event.Contains('expandable') and Event.B['expandable'], if Event.B['ok'] then Event.S['type'] else '');
           { an opened watch: its members again (they may have changed) }
           if Node.Expanded then
             LoadDebugMembers(Node, True);
@@ -16328,9 +16329,50 @@ end;
 const
   DebugPlaceholder = '...';
 
-procedure TIdeShell.SetDebugNodeValue(ANode: TTreeNode; const AName, AExpression, AValue: string; AExpandable: Boolean);
+{ the debugger's visualizers: a value as its type reads best - a TDateTime, TDate or TTime as a date and time (Windows'
+  formats, the number after it), a TColor by its name or as $00BBGGRR; others as they are }
+function VisualizedValue(const AType, AValue: string): string;
+const
+  ColorNames: array[0..21] of record Value: Int64; Name: string; end = (
+    (Value: $000000; Name: 'clBlack'), (Value: $000080; Name: 'clMaroon'), (Value: $008000; Name: 'clGreen'),
+    (Value: $008080; Name: 'clOlive'), (Value: $800000; Name: 'clNavy'), (Value: $800080; Name: 'clPurple'),
+    (Value: $808000; Name: 'clTeal'), (Value: $808080; Name: 'clGray'), (Value: $C0C0C0; Name: 'clSilver'),
+    (Value: $0000FF; Name: 'clRed'), (Value: $00FF00; Name: 'clLime'), (Value: $00FFFF; Name: 'clYellow'),
+    (Value: $FF0000; Name: 'clBlue'), (Value: $FF00FF; Name: 'clFuchsia'), (Value: $FFFF00; Name: 'clAqua'),
+    (Value: $FFFFFF; Name: 'clWhite'), (Value: $1FFFFFFF; Name: 'clNone'), (Value: $20000000; Name: 'clDefault'),
+    (Value: $FF00000F; Name: 'clBtnFace'), (Value: $FF000005; Name: 'clWindow'), (Value: $FF000008; Name: 'clWindowText'),
+    (Value: $FF00000D; Name: 'clHighlight'));
 begin
-  ANode.Text := AName + ' = ' + AValue;
+  Result := AValue;
+  var Kind := LowerCase(Trim(AType));
+  if (Kind = 'tdatetime') or (Kind = 'tdate') or (Kind = 'ttime') then
+  begin
+    var Invariant := TFormatSettings.Invariant;
+    var Number: Double;
+    if not TryStrToFloat(Trim(AValue), Number, Invariant) then
+      Exit;
+    var Shown := if Kind = 'tdate' then DateToStr(Number) else if Kind = 'ttime' then TimeToStr(Number) else DateTimeToStr(Number);
+    Result := Shown + ' (' + AValue + ')';
+  end
+  else if Kind = 'tcolor' then
+  begin
+    var Number: Int64;
+    if not TryStrToInt64(Trim(AValue), Number) then
+      Exit;
+    { a negative Integer: the system colours' $FF0000xx }
+    if Number < 0 then
+      Number := Number and $FFFFFFFF;
+    for var Named in ColorNames do
+      if Named.Value = Number then
+        Exit(Named.Name);
+    Result := '$' + IntToHex(Number, 8);
+  end;
+end;
+
+procedure TIdeShell.SetDebugNodeValue(ANode: TTreeNode; const AName, AExpression, AValue: string; AExpandable: Boolean;
+  const AType: string);
+begin
+  ANode.Text := AName + ' = ' + VisualizedValue(AType, AValue);
   ANode.Hint := AExpression;
   if not AExpandable then
     ANode.Children.Clear
@@ -16373,7 +16415,7 @@ begin
       for var Index := 0 to Items.Count - 1 do
       begin
         var Item := Items.O[Index];
-        SetDebugNodeValue(ANode.AddChild(''), Item.S['name'], Item.S['expr'], Item.S['value'], Item.B['expandable']);
+        SetDebugNodeValue(ANode.AddChild(''), Item.S['name'], Item.S['expr'], Item.S['value'], Item.B['expandable'], Item.S['type']);
       end;
       OpenAgain(ANode.Children, Opened);
     finally
@@ -20640,6 +20682,11 @@ begin
         System.SysUtils.DeleteFile(HierarchyFile);
         Check('type and call hierarchy', (TypeLines = 'TAnimal>TDog>TPuppy>') and (CallLines = 'Bark<Walk<Park<') and
           (CalleeLines = 'Park>Walk>Bark>') and Shell.HierarchyCallees, TypeLines + ' / ' + CallLines + ' / ' + CalleeLines);
+        { the debugger's visualizers: a date, a colour by its name, a system colour, another as $ }
+        Check('debugger visualizers', VisualizedValue('TDateTime', '45351.5').Contains(DateToStr(45351.5)) and
+          VisualizedValue('TDateTime', '45351.5').EndsWith('(45351.5)') and (VisualizedValue('TColor', '255') = 'clRed') and
+          (VisualizedValue('TColor', '-16777201') = 'clBtnFace') and (VisualizedValue('TColor', '8421631') = '$008080FF') and
+          (VisualizedValue('Integer', '7') = '7'), VisualizedValue('TDateTime', '45351.5') + ' ' + VisualizedValue('TColor', '8421631'));
         { Find Symbol's matching: the name's humps, the start before the inside, the case typed first }
         Check('symbol matching', (NameMatchScore('TMF', 'TMainForm') >= 0) and (NameMatchScore('TMaFo', 'TMainForm') >= 0) and
           (NameMatchScore('MF', 'MainForm') >= 0) and (NameMatchScore('b1c', 'TMainForm.Button1Click') >= 0) and

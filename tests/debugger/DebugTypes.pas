@@ -33,7 +33,9 @@ var
   Numbers: array[0..2] of Integer;
   Letter: Char;
   List: array of Integer;
+  When: TDateTime;
 begin
+  When := 45351.5;
   Count := 3;
   Ratio := 1.5;
   Flag := True;

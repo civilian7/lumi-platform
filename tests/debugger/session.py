@@ -131,6 +131,8 @@ expected = {'Count': '3', 'Ratio': '1.5', 'Flag': 'True', 'Name': "'Seoul'", 'Ki
             'List': '(5, 6)'}
 wrong = {k: shown.get(k) for k, v in expected.items() if shown.get(k) != v}
 check(not wrong, 'debugger: locals of each kind', (wrong, shown))
+when = next((v for v in shown_full if v['name'] == 'When'), {})
+check(when.get('type') == 'TDateTime' and when.get('value') == '45351.5', 'debugger: a TDateTime with its type name (the visualizer)', when)
 results = {}
 for expr in ('Counter', 'Box.Title', 'Point.Y', 'Numbers[2]', 'Total', 'Nothing', 'List[1]'):
     send({'cmd': 'eval', 'expr': expr, 'id': expr})

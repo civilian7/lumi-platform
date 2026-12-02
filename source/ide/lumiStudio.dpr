@@ -883,6 +883,14 @@ type
     procedure PaletteTemplate(ASender: TObject; const AName: string);
     { the templates in TemplatesFolder onto the palette }
     procedure LoadComponentTemplates;
+    { Project > Add to Repository (Delphi's Object Repository): a form's unit and .form file copied to
+      RepositoryFolder\<title>; False when there is no such unit }
+    function AddToRepository(const AFormFile, ATitle: string): Boolean;
+    { the repository's items (their titles) }
+    function RepositoryItems: TArray<string>;
+    { a repository item copied into the project under a free name (its unit, class and form renamed), added
+      to the program and opened in the designer; nil when there is no such item or no project }
+    function UseRepositoryItem(const ATitle: string): TDesign;
     { Delphi's Configure Palette: every component with a box, the unchecked ones off the palette; AShow False
       (a test) returns the dialog without showing it }
     function ConfigurePalette(AShow: Boolean = True): Vcl.Forms.TForm;
@@ -961,6 +969,8 @@ type
     GroupProjects: TArray<string>;
     { where the component templates are kept (one <name>.form each): the IDE's settings folder }
     TemplatesFolder: string;
+    { the object repository's folder (an item: a folder with a unit and its .form): the IDE's settings folder }
+    RepositoryFolder: string;
     { the panels' own menu items, by panel id }
     PanelMenuIds: TArray<string>;
     PanelMenuBuilds: TArray<TPanelMenuBuild>;
@@ -1357,6 +1367,7 @@ begin
   Structure.OnSelectionChange := StructureSelected;
   FillPalette;
   TemplatesFolder := ExtractFilePath(RecentFile) + 'templates';
+  RepositoryFolder := ExtractFilePath(RecentFile) + 'repository';
   { a test run starts without the user's templates (as without their options) }
   if not UI.Forms.Application.Unattended then
     LoadComponentTemplates;
@@ -2261,9 +2272,14 @@ begin
         var Titles: TArray<string> := nil;
         for var Id in Ids do
           Titles := Titles + [PlainCaption(FindCommand(Id).TitleText)];
+        { the object repository's items after the IDE's own }
+        var Items := RepositoryItems;
+        Titles := Titles + Items;
         var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdFileNewOther)), Titles);
         if (Chosen >= 0) and (Chosen <= High(Ids)) then
-          ExecuteCommand(Ids[Chosen]);
+          ExecuteCommand(Ids[Chosen])
+        else if (Chosen > High(Ids)) and (Chosen - Length(Ids) <= High(Items)) then
+          UseRepositoryItem(Items[Chosen - Length(Ids)]);
       end
   { the project group (Delphi's .groupproj) }
   else if AId = 'project.group.add' then
@@ -2617,6 +2633,18 @@ begin
   else if AId = 'file.new.unit' then Result := procedure begin NewUnit; end
   else if (AId = 'file.new.form') or (AId = 'file.new.vclApp') then Result := procedure begin NewForm; end
   else if AId = 'file.new.frame' then Result := procedure begin NewFrame; end
+  else if AId = 'project.addToRepository' then
+    Result := procedure
+      begin
+        { the shown form, else the unit of the shown tab when it has one }
+        var FormFile := if Assigned(ActiveDesign) then ActiveDesign.FileName else
+          if Assigned(Tabs.ActivePage) and (Tabs.ActivePage.Hint <> '') then ChangeFileExt(Tabs.ActivePage.Hint, '.form') else '';
+        if not FileExists(FormFile) then
+          Exit;
+        var Title := ChangeFileExt(ExtractFileName(FormFile), '');
+        if SCInputQuery(PlainCaption(SRes(@SCmdProjectAddToRepository)), SRes(@SPromptRepositoryTitle), Title) then
+          AddToRepository(FormFile, Title);
+      end
   else if AId = 'component.createTemplate' then
     Result := procedure
       begin
@@ -7278,6 +7306,66 @@ begin
   end;
   APopup.AddSeparator;
   APopup.AddItem(SRes(@SMenuConfigurePalette), procedure(ASender: TObject) begin ConfigurePalette; end);
+end;
+
+function TIdeShell.AddToRepository(const AFormFile, ATitle: string): Boolean;
+begin
+  Result := False;
+  var UnitFile := ChangeFileExt(AFormFile, '.pas');
+  if (Trim(ATitle) = '') or not FileExists(AFormFile) or not FileExists(UnitFile) then
+    Exit;
+  var Target := TPath.Combine(RepositoryFolder, Trim(ATitle));
+  ForceDirectories(Target);
+  TFile.Copy(UnitFile, TPath.Combine(Target, ExtractFileName(UnitFile)), True);
+  TFile.Copy(AFormFile, TPath.Combine(Target, ExtractFileName(AFormFile)), True);
+  Result := True;
+end;
+
+function TIdeShell.RepositoryItems: TArray<string>;
+begin
+  Result := nil;
+  if DirectoryExists(RepositoryFolder) then
+    for var Folder in TDirectory.GetDirectories(RepositoryFolder) do
+      if Length(TDirectory.GetFiles(Folder, '*.form')) > 0 then
+        Result := Result + [ExtractFileName(Folder)];
+end;
+
+function TIdeShell.UseRepositoryItem(const ATitle: string): TDesign;
+begin
+  Result := nil;
+  var Source := TPath.Combine(RepositoryFolder, ATitle);
+  if (FFolder = '') or not DirectoryExists(Source) then
+    Exit;
+  var Forms := TDirectory.GetFiles(Source, '*.form');
+  if Length(Forms) = 0 then
+    Exit;
+  var OldName := ChangeFileExt(ExtractFileName(Forms[0]), '');
+  var OldUnit := ChangeFileExt(Forms[0], '.pas');
+  if not FileExists(OldUnit) then
+    Exit;
+  { its name without the number ("Form1" -> "Form"), the project's next free one }
+  var Prefix := OldName;
+  while (Prefix <> '') and CharInSet(Prefix[Length(Prefix)], ['0'..'9']) do
+    Delete(Prefix, Length(Prefix), 1);
+  if Prefix = '' then
+    Prefix := 'Unit';
+  var NewName := FreeName(Prefix, '.pas');
+  { the unit, the class, the form and what is named after them (Form1Def, 'Form1.form'): renamed as a word
+    and as the start of one }
+  var Renamer := TRegExpr.Create('\b(T?)' + OldName + '([^0-9]|$)');
+  try
+    var UnitText := Renamer.Replace(TFile.ReadAllText(OldUnit, TEncoding.UTF8), '$1' + NewName + '$2', True);
+    var FormText := Renamer.Replace(TFile.ReadAllText(Forms[0], TEncoding.UTF8), '$1' + NewName + '$2', True);
+    var Folder := IncludeTrailingPathDelimiter(FFolder);
+    TFile.WriteAllText(Folder + NewName + '.pas', UnitText, TEncoding.UTF8);
+    TFile.WriteAllText(Folder + NewName + '.form', FormText, TEncoding.UTF8);
+    AddToProgram(NewName);
+    OpenFolder(FFolder);
+    OpenFile(Folder + NewName + '.pas');
+    Result := OpenDesign(Folder + NewName + '.form');
+  finally
+    Renamer.Free;
+  end;
 end;
 
 procedure TIdeShell.LoadComponentTemplates;
@@ -14788,6 +14876,27 @@ begin
       finally
         FrameHost.Free;
       end;
+      { Project > Add to Repository, then the item from New Items: copied in as Form2 (unit, class and form
+        renamed), added to the program, and the project still checks; the test's own repository, removed after }
+      Shell.RepositoryFolder := TPath.Combine(ExtractFilePath(MainFile), 'repository-check');
+      var AddedToRepository := Shell.AddToRepository(ExtractFilePath(MainFile) + 'Form1.form', 'CheckItem');
+      var RepositoryListed := string.Join(',', Shell.RepositoryItems) = 'CheckItem';
+      var UsedDesign := Shell.UseRepositoryItem('CheckItem');
+      var UsedUnit := if FileExists(ExtractFilePath(MainFile) + 'Form2.pas') then
+        TFile.ReadAllText(ExtractFilePath(MainFile) + 'Form2.pas', TEncoding.UTF8) else '';
+      Shell.BuildProject('check');
+      var UsedBuilt := Shell.LastBuildOk;
+      Check('object repository', AddedToRepository and RepositoryListed and Assigned(UsedDesign) and
+        (UsedDesign.Designed.FormClassName = 'TForm2') and UsedUnit.Contains('unit Form2;') and
+        UsedUnit.Contains('TForm2 = class(TForm)') and UsedUnit.Contains('Form2Def') and not UsedUnit.Contains('Form1') and UsedBuilt,
+        Format('added %s listed %s built %s', [BoolToStr(AddedToRepository, True), BoolToStr(RepositoryListed, True),
+          BoolToStr(UsedBuilt, True)]) + ' ' + Copy(UsedUnit.Replace(#10, ' / '), 1, 200));
+      if Assigned(UsedDesign) then
+      begin
+        Shell.Tabs.ActivePage := UsedDesign.Page;
+        ExecuteCommand('file.close');
+      end;
+      TDirectory.Delete(Shell.RepositoryFolder, True);
       { closed again: the form's steps below count the open designs }
       if Assigned(FrameDesign) then
       begin

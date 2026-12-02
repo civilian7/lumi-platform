@@ -79,6 +79,7 @@ resourcestring
   SCodeLensReferences = '참조 %d개';
   SPromptRunParameters = '명령줄 인자';
   SPromptTemplateName = '템플릿 이름';
+  SPromptRepositoryTitle = '제목';
   SUpdateLatest = '최신 버전입니다(%s).';
   SUpdateAvailable = '새 버전 %s 이 있습니다(지금 %s).';
   SUpdateFailed = '업데이트를 확인하지 못했습니다: %s';
@@ -289,7 +290,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..254] of TSCResStringItem = (
+  IdeStringItems: array[0..255] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -353,6 +354,7 @@ const
     (Res: @SCodeLensReferences; Name: 'SCodeLensReferences'),
     (Res: @SPromptRunParameters; Name: 'SPromptRunParameters'),
     (Res: @SPromptTemplateName; Name: 'SPromptTemplateName'),
+    (Res: @SPromptRepositoryTitle; Name: 'SPromptRepositoryTitle'),
     (Res: @SUpdateLatest; Name: 'SUpdateLatest'),
     (Res: @SUpdateAvailable; Name: 'SUpdateAvailable'),
     (Res: @SUpdateFailed; Name: 'SUpdateFailed'),

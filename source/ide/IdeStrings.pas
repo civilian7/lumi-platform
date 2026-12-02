@@ -72,8 +72,8 @@ resourcestring
   SProjectLeakReport = '종료할 때 메모리 누수 보고';
   SOptionsUIFont = '화면 글꼴';
   SOptionsUIFontSize = '크기';
-  SMetricsUnit = '%s — %d줄, 루틴 %d, 복잡도 합 %d, 유지보수성 평균 %d';
-  SMetricsClass = '%s — 메서드 %d, WMC %d, 최대 복잡도 %d';
+  SMetricsUnit = '%s — %d줄, 루틴 %d, 복잡도 합 %d, 유지보수성 평균 %d, 사용 %d, 사용됨 %d';
+  SMetricsClass = '%s — 메서드 %d, WMC %d, 최대 복잡도 %d, 상속 깊이 %d, 자식 %d';
   SMetricsRoutine = '%s — 복잡도 %d, 중첩 %d, %d줄(코드 %d, 주석 %d), 매개변수 %d, 볼륨 %d, 난이도 %.1f, 유지보수성 %d';
   SMetricsOutsideOnly = '한도를 넘는 것만(&O)';
   SMetricsExport = 'CSV로 내보내기(&E)...';

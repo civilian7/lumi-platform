@@ -4133,11 +4133,32 @@ begin
   MetricsRows := ['unit,class,routine,line,lines,code lines,comment lines,parameters,complexity,nesting,' +
     'halstead length,halstead vocabulary,halstead volume,halstead difficulty,halstead effort,maintainability'];
   MetricsTree.RootNodes.BeginUpdate;
+  var ClassBases := TStringList.Create;
+  var UnitUses := TStringList.Create;
   try
     MetricsTree.RootNodes.Clear;
     if FFolder = '' then
       Exit;
-    for var FileName in SearchFiles('*.pas;*.dpr', FFolder) do
+    { the project's classes and their first base (lower case), its units' used units (',a,b,') }
+    var AllFiles := SearchFiles('*.pas;*.dpr', FFolder);
+    for var FileName in AllFiles do
+    begin
+      var Outline := Outlines.Outline(FileName, UnitText(FileName));
+      for var TypeNode in Outline.Types do
+        if TypeNode.Kind = okClass then
+        begin
+          var Detail := TypeNode.Detail;
+          var Base := 'tobject';
+          if (Pos('(', Detail) > 0) and (Pos(')', Detail) > Pos('(', Detail)) then
+            Base := LowerCase(Trim(Copy(Detail, Pos('(', Detail) + 1, Pos(')', Detail) - Pos('(', Detail) - 1).Split([','])[0]));
+          ClassBases.Values[LowerCase(TypeNode.Name)] := Base;
+        end;
+      var Used := ',';
+      for var UsedUnit in Outline.UsedUnits do
+        Used := Used + LowerCase(UsedUnit) + ',';
+      UnitUses.Values[LowerCase(ChangeFileExt(ExtractFileName(FileName), ''))] := Used;
+    end;
+    for var FileName in AllFiles do
     begin
       var Lines := UnitText(FileName).Replace(#13#10, #10).Split([#10]);
       var Outline := Outlines.Outline(FileName, string.Join(#10, Lines));
@@ -4188,8 +4209,15 @@ begin
       if Shown = 0 then
         Continue;
       var UnitNode := TTreeNode(MetricsTree.RootNodes.Add);
+      { coupling: the units it uses, the project's units that use it }
+      var OwnName := LowerCase(UnitName);
+      var UsesCount := Length(UnitUses.Values[OwnName].Split([','], TStringSplitOptions.ExcludeEmpty));
+      var UsedBy := 0;
+      for var Index := 0 to UnitUses.Count - 1 do
+        if (UnitUses.Names[Index] <> OwnName) and UnitUses.ValueFromIndex[Index].Contains(',' + OwnName + ',') then
+          Inc(UsedBy);
       UnitNode.Text := Format(SRes(@SMetricsUnit), [ExtractFileName(FileName), Length(Lines), Length(Measured), TotalComplexity,
-        TotalMaintainability div Length(Measured)]);
+        TotalMaintainability div Length(Measured), UsesCount, UsedBy]);
       UnitNode.Hint := FileName;
       UnitNode.Tag := 1;
       { the classes in the order their most complex method comes }
@@ -4217,7 +4245,23 @@ begin
                   Inc(Weighted, Other.Values.Complexity);
                   Highest := Max(Highest, Other.Values.Complexity);
                 end;
-              Parent := UnitNode.AddChild(Format(SRes(@SMetricsClass), [Item.ClassName, Methods, Weighted, Highest]));
+              { inheritance: the steps to a base outside the project (it counts one: TObject's place), the project's classes
+                whose first base it is }
+              var Depth := 0;
+              var Current := LowerCase(Item.ClassName);
+              while (ClassBases.IndexOfName(Current) >= 0) and (Depth < 32) do
+              begin
+                Inc(Depth);
+                Current := ClassBases.Values[Current];
+              end;
+              if Current <> 'tobject' then
+                Inc(Depth);
+              var Children := 0;
+              for var Index := 0 to ClassBases.Count - 1 do
+                if ClassBases.ValueFromIndex[Index] = LowerCase(Item.ClassName) then
+                  Inc(Children);
+              Parent := UnitNode.AddChild(Format(SRes(@SMetricsClass), [Item.ClassName, Methods, Weighted, Highest, Depth,
+                Children]));
               Parent.Hint := FileName;
               Parent.Tag := Item.Line;
               ClassNodes.AddObject(LowerCase(Item.ClassName), Parent);
@@ -4242,6 +4286,8 @@ begin
       end;
     end;
   finally
+    ClassBases.Free;
+    UnitUses.Free;
     MetricsTree.RootNodes.EndUpdate;
   end;
 end;
@@ -19651,6 +19697,20 @@ begin
         DependencyText := DependencyText + TTreeNode(Shell.DependencyTree.RootNodes.Items[Index]).Text + ' ';
       Check('code metrics and dependencies', (Shell.MetricsTree.RootNodes.Count > 0) and (Length(Shell.MetricsRows) > 1) and
         (Pos('Shapes', DependencyText) > 0), IntToStr(Shell.MetricsTree.RootNodes.Count) + ' / ' + DependencyText);
+      { the class row: its inheritance depth and children; the unit row: its uses and users }
+      var MetricsText := '';
+      for var Index := 0 to Shell.MetricsTree.RootNodes.Count - 1 do
+      begin
+        var UnitRow := Shell.MetricsTree.RootNodes[Index];
+        MetricsText := MetricsText + UnitRow.Text + ' | ';
+        for var Child := 0 to UnitRow.Children.Count - 1 do
+          MetricsText := MetricsText + UnitRow.Children[Child].Text + ' | ';
+      end;
+      { TShape = class: depth 1 (TObject's child), no children; Shapes uses SysUtils and Classes, no unit uses it }
+      var UnitParts := Format(SRes(@SMetricsUnit), ['Shapes.pas', 0, 0, 0, 0, 2, 0]).Split([', ']);
+      var UnitTail := UnitParts[High(UnitParts) - 1] + ', ' + UnitParts[High(UnitParts)];
+      Check('code metrics: inheritance and coupling', MetricsText.Contains(Format(SRes(@SMetricsClass), ['TShape', 1, 1, 1, 1, 0])) and
+        MetricsText.Contains(UnitTail + ' | '), MetricsText);
       { its picture (out: metrics.bmp): the tree opened, then the error list in front again }
       Shell.MetricsTree.ExpandAll;
       Shell.ShowBottomPanel('metrics');

@@ -464,7 +464,7 @@ const
     (Level: 1; Id: 'help.checkUpdates'; Title: @SCmdHelpCheckUpdates; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'help.about'; Title: @SCmdHelpAbout; Shortcut: ''; IsMenu: False));
 
-  ToolEntries: array[0..27] of TToolEntry = (
+  ToolEntries: array[0..30] of TToolEntry = (
     (Bar: 'standard'; Id: 'file.new.other'; Icon: 'file-new'),
     (Bar: 'standard'; Id: 'file.open'; Icon: 'file-open'),
     (Bar: 'standard'; Id: 'file.save'; Icon: 'file-save'),
@@ -483,6 +483,9 @@ const
     (Bar: 'debug'; Id: 'run.traceInto'; Icon: 'arrow-down'),
     (Bar: 'debug'; Id: 'run.stepOver'; Icon: 'next'),
     (Bar: 'debug'; Id: 'view.terminal'; Icon: 'terminal'),
+    (Bar: 'desktop'; Id: 'view.desktops.default'; Icon: 'layout'),
+    (Bar: 'desktop'; Id: 'view.desktops.debug'; Icon: 'bug'),
+    (Bar: 'desktop'; Id: 'view.desktops.save'; Icon: 'file-saveas'),
     (Bar: 'align'; Id: 'designer.align.lefts'; Icon: 'align-left'),
     (Bar: 'align'; Id: 'designer.align.centers'; Icon: 'align-center-h'),
     (Bar: 'align'; Id: 'designer.align.centerAcross'; Icon: 'center-horizontal'),

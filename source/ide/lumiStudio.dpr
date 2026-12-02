@@ -2408,7 +2408,7 @@ begin
   Handled := True;
   var Popup := TSCPopupMenu.Create(Self);
   var Hidden := ',' + LowerCase(Options.HiddenTools) + ',';
-  for var Bar in ['standard', 'view', 'debug'] do
+  for var Bar in ['standard', 'view', 'debug', 'desktop'] do
   begin
     var Id := 'view.toolbars.' + Bar;
     var Command := FindCommand(Id);
@@ -3005,6 +3005,8 @@ begin
   else if AId = 'view.toolbars.standard' then Result := procedure begin ToggleHiddenTool('bar:standard'); end
   else if AId = 'view.toolbars.view' then Result := procedure begin ToggleHiddenTool('bar:view'); end
   else if AId = 'view.toolbars.debug' then Result := procedure begin ToggleHiddenTool('bar:debug'); end
+  { Delphi's Desktop bar: the layouts (default, debug) and saving one }
+  else if AId = 'view.toolbars.desktop' then Result := procedure begin ToggleHiddenTool('bar:desktop'); end
   else if AId = 'view.toolbars.customize' then Result := procedure begin CustomizeToolBar; end
   else if AId = 'view.projects' then Result := procedure begin ShowDockPanel('project'); end
   else if AId = 'view.fileExplorer' then Result := procedure begin RefreshFileExplorer; ShowDockPanel('files'); end
@@ -16169,8 +16171,13 @@ begin
       ExecuteCommand('view.toolbars.debug');
       var ButtonsHidden := Shell.Tools.Items.Count;
       ExecuteCommand('view.toolbars.debug');
-      Check('tool bars', (ButtonsHidden < ButtonsBefore) and (Shell.Tools.Items.Count = ButtonsBefore) and (Shell.Options.HiddenTools = ''),
-        Format('%d -> %d -> %d', [ButtonsBefore, ButtonsHidden, Shell.Tools.Items.Count]));
+      { the desktop bar (its three: default, debug, save desktop, and its separator) the same }
+      ExecuteCommand('view.toolbars.desktop');
+      var DesktopHidden := Shell.Tools.Items.Count;
+      ExecuteCommand('view.toolbars.desktop');
+      Check('tool bars', (ButtonsHidden < ButtonsBefore) and (DesktopHidden = ButtonsBefore - 4) and
+        (Shell.Tools.Items.Count = ButtonsBefore) and (Shell.Options.HiddenTools = ''),
+        Format('%d -> %d / %d -> %d', [ButtonsBefore, ButtonsHidden, DesktopHidden, Shell.Tools.Items.Count]));
       { the palette has the non-visual ones too: TTimer on the System page }
       Check('palette: non-visual components', Pos('TTimer', string.Join(',', Shell.Palette.VisibleNames)) > 0,
         string.Join(',', Shell.Palette.VisibleNames));
@@ -16799,6 +16806,9 @@ begin
       var EditorMenuHasCut := False;
       var EditorMenuCaptions := '';
       var MenuEditor := Shell.OpenFile(ChangeFileExt(NewDesign.FileName, '.pas'));
+      { a panel menu left open by the loop above would be the active one when this one is looked at }
+      CloseAllBarPopups;
+      Pump;
       UI.Forms.Queue(procedure
         begin
           if HasActivePopup and Assigned(Shell.EditorPopup) then

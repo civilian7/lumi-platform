@@ -82,6 +82,7 @@ resourcestring
   SCmdViewToDoList = '할 일 목록(&D)';
   SCmdViewClassExplorer = '클래스 탐색기(&C)';
   SCmdViewFileExplorer = '파일 탐색기(&I)';
+  SCmdViewGitHistory = 'Git 기록(&G)';
   SCmdViewCodeMetrics = '코드 지표(&M)';
   SCmdViewUnitDependencies = '유닛 의존(&U)';
   SCmdViewModelView = '모델 뷰';
@@ -240,7 +241,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..229] of TMenuEntry = (
+  MenuEntries: array[0..230] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -317,6 +318,7 @@ const
     (Level: 1; Id: 'view.toDoList'; Title: @SCmdViewToDoList; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.classExplorer'; Title: @SCmdViewClassExplorer; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.fileExplorer'; Title: @SCmdViewFileExplorer; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'view.gitHistory'; Title: @SCmdViewGitHistory; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.codeMetrics'; Title: @SCmdViewCodeMetrics; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.unitDependencies'; Title: @SCmdViewUnitDependencies; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.modelView'; Title: @SCmdViewModelView; Shortcut: ''; IsMenu: False),
@@ -652,7 +654,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..208] of TSCResStringItem = (
+  IdeMenuItems: array[0..209] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -721,6 +723,7 @@ const
     (Res: @SCmdViewToDoList; Name: 'SCmdViewToDoList'),
     (Res: @SCmdViewClassExplorer; Name: 'SCmdViewClassExplorer'),
     (Res: @SCmdViewFileExplorer; Name: 'SCmdViewFileExplorer'),
+    (Res: @SCmdViewGitHistory; Name: 'SCmdViewGitHistory'),
     (Res: @SCmdViewCodeMetrics; Name: 'SCmdViewCodeMetrics'),
     (Res: @SCmdViewUnitDependencies; Name: 'SCmdViewUnitDependencies'),
     (Res: @SCmdViewModelView; Name: 'SCmdViewModelView'),

@@ -541,6 +541,10 @@ type
     DataRows: TMemo;
     HelpView: TMarkdownViewer;
     GitList: TListBox;
+    { Git History: the commits (of the repository, or of a file), each "hash date author subject" }
+    GitHistoryList: TListBox;
+    GitHistoryHashes: TArray<string>;
+    GitHistoryFile: string;
     GitPaths: TArray<string>;
     GitCodes: TArray<string>;
     GitRoot: string;
@@ -787,6 +791,10 @@ type
     { git blame of AFile's line ALine (1-based): 'hash author date: summary' ('' when it has none - not committed) }
     function GitBlameLine(const AFile: string; ALine: Integer): string;
     procedure GitListDblClick(ASender: TObject; AIndex: Integer);
+    { the commits (AFile's only when given), the newest first, 200 at most; a commit's changes in a diff tab }
+    procedure RefreshGitHistory(const AFile: string = '');
+    procedure GitShowCommit(AIndex: Integer);
+    procedure GitHistoryDblClick(ASender: TObject; AIndex: Integer);
     procedure GitCommitClick(ASender: TObject);
     procedure GitRefreshClick(ASender: TObject);
     { Delphi's Find Symbol (Ctrl+T): the project's types, routines and members in one list ("TX.Member",
@@ -1629,6 +1637,32 @@ begin
   GitList.ShowCheckBoxes := True;
   GitList.OnDblClickItem := GitListDblClick;
   NewPanel('changes', GitPanel, BottomDock);
+  GitHistoryList := TListBox.Create(Self);
+  GitHistoryList.OnDblClickItem := GitHistoryDblClick;
+  NewPanel('gitHistory', GitHistoryList, BottomDock);
+  SetPanelMenu('gitHistory', procedure(APopup: TSCPopupMenu)
+    begin
+      var At := GitHistoryList.SelectedIndex;
+      APopup.AddItem(SRes(@SGitShowCommit), procedure(ASender: TObject) begin GitShowCommit(GitHistoryList.SelectedIndex); end).Enabled :=
+        At >= 0;
+      APopup.AddItem(SRes(@SGitCopyHash), procedure(ASender: TObject)
+        begin
+          if (GitHistoryList.SelectedIndex >= 0) and (GitHistoryList.SelectedIndex <= High(GitHistoryHashes)) then
+            UI.Clipboard.Clipboard.AsText := GitHistoryHashes[GitHistoryList.SelectedIndex];
+        end).Enabled := At >= 0;
+      APopup.AddSeparator;
+      var ForFile := APopup.AddItem(SRes(@SGitFileHistory), procedure(ASender: TObject)
+        begin
+          if Tabs.ActivePage <> nil then
+            RefreshGitHistory(Tabs.ActivePage.Hint);
+        end);
+      ForFile.RadioItem := True;
+      ForFile.Checked := GitHistoryFile <> '';
+      ForFile.Enabled := Tabs.ActivePage <> nil;
+      var ForAll := APopup.AddItem(SRes(@SGitAllHistory), procedure(ASender: TObject) begin RefreshGitHistory; end);
+      ForAll.RadioItem := True;
+      ForAll.Checked := GitHistoryFile = '';
+    end);
   var PendingPanel := TSCPanel.Create(Self);
   var PendingBar := TSCPanel.Create(PendingPanel);
   PendingBar.Parent := PendingPanel;
@@ -1850,6 +1884,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'watches');
   BottomDock.Docking.DockPanel('output', daCenter, 'breakpoints');
   BottomDock.Docking.DockPanel('output', daCenter, 'changes');
+  BottomDock.Docking.DockPanel('output', daCenter, 'gitHistory');
   BottomDock.Docking.DockPanel('output', daCenter, 'todo');
   BottomDock.Docking.DockPanel('output', daCenter, 'events');
   BottomDock.Docking.DockPanel('output', daCenter, 'threads');
@@ -2570,6 +2605,7 @@ begin
     else if Panel.PanelId = 'watches' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugWatches))
     else if Panel.PanelId = 'breakpoints' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugBreakpoints))
     else if Panel.PanelId = 'changes' then Panel.Title := SRes(@SGitChanges)
+    else if Panel.PanelId = 'gitHistory' then Panel.Title := PlainCaption(SRes(@SCmdViewGitHistory))
     else if Panel.PanelId = 'assistant' then Panel.Title := PlainCaption(SRes(@SCmdViewAssistant))
     else if Panel.PanelId = 'help' then Panel.Title := PlainCaption(SRes(@SCmdHelpContents))
     else if Panel.PanelId = 'modelView' then Panel.Title := PlainCaption(SRes(@SCmdViewModelView))
@@ -3345,6 +3381,7 @@ begin
   else if AId = 'view.debug.threads' then Result := procedure begin ShowBottomPanel('threads'); end
   else if AId = 'view.debug.modules' then Result := procedure begin ShowBottomPanel('modules'); end
   else if AId = 'view.debug.memoryLeaks' then Result := procedure begin ShowBottomPanel('leaks'); end
+  else if AId = 'view.gitHistory' then Result := procedure begin RefreshGitHistory; ShowBottomPanel('gitHistory'); end
   else if AId = 'view.toDoList' then Result := procedure begin RefreshToDo; ShowBottomPanel('todo'); end
   else if AId = 'view.desktops.default' then Result := procedure begin ApplyDesktop(DefaultDesktop); end
   else if AId = 'view.desktops.debug' then
@@ -16626,6 +16663,59 @@ begin
 end;
 
 { the file's change against the last commit (a new file: all of it), in a .diff tab }
+procedure TIdeShell.RefreshGitHistory(const AFile: string);
+begin
+  GitHistoryFile := AFile;
+  GitHistoryHashes := nil;
+  GitHistoryList.Items.BeginUpdate;
+  try
+    GitHistoryList.Items.Clear;
+    var Output: string;
+    var Arguments: TArray<string> := ['log', '-n', '200', '--date=short', '--format=%h%x09%ad%x09%an%x09%s'];
+    if AFile <> '' then
+      Arguments := Arguments + ['--follow', '--', GitRelative(AFile)];
+    if not GitRun(Arguments, Output) then
+      Exit;
+    for var Line in Output.Replace(#13#10, #10).Split([#10]) do
+    begin
+      var Parts := Line.Split([#9]);
+      if Length(Parts) < 4 then
+        Continue;
+      GitHistoryHashes := GitHistoryHashes + [Parts[0]];
+      GitHistoryList.Items.Add(Format('%s  %s  %s  %s', [Parts[0], Parts[1], Parts[2], Parts[3]]));
+    end;
+  finally
+    GitHistoryList.Items.EndUpdate;
+  end;
+end;
+
+procedure TIdeShell.GitShowCommit(AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex > High(GitHistoryHashes)) then
+    Exit;
+  var Output: string;
+  var Arguments: TArray<string> := ['show', '--stat', '--patch', GitHistoryHashes[AIndex]];
+  if GitHistoryFile <> '' then
+    Arguments := Arguments + ['--', GitRelative(GitHistoryFile)];
+  if not GitRun(Arguments, Output) then
+    Exit;
+  var Folder := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP')) + 'lumi-diff';
+  ForceDirectories(Folder);
+  var DiffFile := IncludeTrailingPathDelimiter(Folder) + GitHistoryHashes[AIndex] + '.diff';
+  TFile.WriteAllText(DiffFile, Output, TEncoding.UTF8);
+  var Editor := OpenFile(DiffFile);
+  if Assigned(Editor) then
+  begin
+    Editor.Text := Output;
+    Editor.ReadOnly := True;
+  end;
+end;
+
+procedure TIdeShell.GitHistoryDblClick(ASender: TObject; AIndex: Integer);
+begin
+  GitShowCommit(AIndex);
+end;
+
 procedure TIdeShell.GitShowDiff(AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex > High(GitPaths)) then
@@ -18955,6 +19045,18 @@ begin
       { blame: the first line of the committed unit has the test's commit }
       var Blamed := Shell.GitBlameLine(MainFile, 1);
       Check('git: blame a line', Blamed.Contains('lumi') and Blamed.EndsWith('first'), Blamed);
+      { history: the commit, of the repository and of the main file; its changes in a diff tab }
+      Shell.RefreshGitHistory;
+      var AllHistory := Shell.GitHistoryList.Items.Count;
+      var FirstRow := if AllHistory > 0 then Shell.GitHistoryList.Items[0].Caption else '';
+      Shell.RefreshGitHistory(MainFile);
+      var FileHistory := Shell.GitHistoryList.Items.Count;
+      Shell.GitShowCommit(0);
+      var CommitTab := Assigned(Shell.Tabs.ActivePage) and Shell.Tabs.ActivePage.Hint.EndsWith('.diff');
+      if CommitTab then
+        Shell.CloseActive;
+      Check('git: history', (AllHistory = 1) and (FileHistory = 1) and FirstRow.EndsWith('first') and FirstRow.Contains('lumi') and CommitTab,
+        Format('%d %d %s', [AllHistory, FileHistory, FirstRow]));
       { branches: a new one made and switched to, then back }
       var BranchBefore := Trim(Shell.GitBranch.Split([' ', '['])[0]);
       var MadeBranch := Shell.GitSwitch('menu-test', True);

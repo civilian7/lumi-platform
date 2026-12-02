@@ -65,6 +65,10 @@ resourcestring
   SFilesCommandPrompt = '명령 프롬프트(&C)';
   SFilesFindInFolder = '폴더에서 찾기(&I)...';
   SFilesLocate = '활성 파일 찾기(&L)';
+  SGitShowCommit = '변경 보기(&S)';
+  SGitCopyHash = '해시 복사(&H)';
+  SGitFileHistory = '활성 파일의 기록(&F)';
+  SGitAllHistory = '전체 기록(&A)';
   SPromptFileName = '이름';
   SDeclarationNotFound = '선언을 찾지 못했습니다';
   SParameterHint = '매개변수 힌트';
@@ -379,7 +383,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..344] of TSCResStringItem = (
+  IdeStringItems: array[0..348] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -429,6 +433,10 @@ const
     (Res: @SFilesCommandPrompt; Name: 'SFilesCommandPrompt'),
     (Res: @SFilesFindInFolder; Name: 'SFilesFindInFolder'),
     (Res: @SFilesLocate; Name: 'SFilesLocate'),
+    (Res: @SGitShowCommit; Name: 'SGitShowCommit'),
+    (Res: @SGitCopyHash; Name: 'SGitCopyHash'),
+    (Res: @SGitFileHistory; Name: 'SGitFileHistory'),
+    (Res: @SGitAllHistory; Name: 'SGitAllHistory'),
     (Res: @SPromptFileName; Name: 'SPromptFileName'),
     (Res: @SDeclarationNotFound; Name: 'SDeclarationNotFound'),
     (Res: @SParameterHint; Name: 'SParameterHint'),

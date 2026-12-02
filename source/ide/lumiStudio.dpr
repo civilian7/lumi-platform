@@ -28,7 +28,7 @@ uses
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, Insight.Metrics, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCTheme, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCDirect2D,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, TextEditor.CodeFolding.Ranges,
+  Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, TextEditor.CodeFolding.Ranges,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
@@ -426,6 +426,10 @@ type
     FindInFilesFolder: string;
     { the tab Follow the Editor followed last }
     FollowedPage: TObject;
+    { the project folder's changes on the disk (made, renamed, deleted): the file explorer again, a moment after }
+    FilesWatch: THandle;
+    FilesWatchFolder: string;
+    FilesWatchDue: UInt64;
     { the Tools menu's programs (%LOCALAPPDATA%\Lumi\lumiStudio\tools.json) }
     ExternalTools: TArray<TExternalTool>;
     { code metrics: each routine's lines and decisions (most complex first); the units' uses among themselves }
@@ -1265,6 +1269,10 @@ type
     procedure FilesLocate(AQuiet: Boolean = False);
     procedure FilesPin(const AFolder: string);
     procedure FilesUnpin(const AFolder: string);
+    { the file explorer read again with its opened folders and selection as they were }
+    procedure RefreshFileExplorerKeeping;
+    { from the status timer: the watch on the project folder, a change - the file explorer again }
+    procedure WatchProjectFiles;
     { a dock panel shown wherever it is (closed or hidden: back), and in front }
     procedure ShowDockPanel(const AId: string);
     { the kind of a name in this editor's unit and the units it knows: 't', 'r', 'f' or #0 }
@@ -2599,6 +2607,7 @@ begin
   { the dock makes tab groups as panels move: they get the IDE's look too }
   ApplyTabLook(Self);
   HighlightFocusedPanel;
+  WatchProjectFiles;
   { Follow the Editor: another tab in front - its file selected in the file explorer }
   if Options.FilesFollow and (Tabs.ActivePage <> FollowedPage) then
   begin
@@ -4635,6 +4644,66 @@ begin
   Operation.fFlags := FOF_ALLOWUNDO or FOF_NOCONFIRMATION;
   SHFileOperationW(Operation);
   RefreshFileExplorer;
+end;
+
+procedure TIdeShell.RefreshFileExplorerKeeping;
+begin
+  var Opened := TStringList.Create;
+  try
+    KeepOpened(FileTree.RootNodes, Opened);
+    var Selected := FileNodePath(FileTree.SelectedNode);
+    RefreshFileExplorer;
+    var Reopen: TProc<TTreeNodes> := nil;
+    var Found: TTreeNode := nil;
+    Reopen := procedure(ANodes: TTreeNodes)
+      begin
+        for var Index := 0 to ANodes.Count - 1 do
+        begin
+          var Node := ANodes[Index];
+          if (Selected <> '') and SameText(Node.Hint, Selected) then
+            Found := Node;
+          if Opened.IndexOf(Node.Hint) >= 0 then
+          begin
+            Node.Expanded := True;
+            Reopen(Node.Children);
+          end;
+        end;
+      end;
+    Reopen(FileTree.RootNodes);
+    Reopen := nil;
+    if Assigned(Found) then
+      FileTree.SelectNode(Found);
+    FileTree.Invalidate;
+  finally
+    Opened.Free;
+  end;
+end;
+
+procedure TIdeShell.WatchProjectFiles;
+begin
+  if not SameText(FilesWatchFolder, FFolder) then
+  begin
+    if (FilesWatch <> 0) and (FilesWatch <> INVALID_HANDLE_VALUE) then
+      Win32.Storage.FileSystem.FindCloseChangeNotification(FilesWatch);
+    FilesWatch := 0;
+    FilesWatchFolder := FFolder;
+    if (FFolder <> '') and DirectoryExists(FFolder) then
+      FilesWatch := Win32.Storage.FileSystem.FindFirstChangeNotificationW(PChar(FFolder), True,
+        Win32.Storage.FileSystem.FILE_NOTIFY_CHANGE_FILE_NAME or Win32.Storage.FileSystem.FILE_NOTIFY_CHANGE_DIR_NAME);
+  end;
+  if (FilesWatch = 0) or (FilesWatch = INVALID_HANDLE_VALUE) then
+    Exit;
+  { signalled: again, and the explorer a moment later (a build or a save makes several changes) }
+  if Cardinal(Win32.System.Threading.WaitForSingleObject(FilesWatch, 0)) = 0 then
+  begin
+    Win32.Storage.FileSystem.FindNextChangeNotification(FilesWatch);
+    FilesWatchDue := GetTickCount64 + 400;
+  end;
+  if (FilesWatchDue <> 0) and (GetTickCount64 >= FilesWatchDue) then
+  begin
+    FilesWatchDue := 0;
+    RefreshFileExplorerKeeping;
+  end;
 end;
 
 procedure TIdeShell.FilesPin(const AFolder: string);
@@ -19677,6 +19746,24 @@ begin
       TDirectory.Delete(PinFolder, True);
       Check('file explorer: pinned folders and Show', (RootsPinned = 2) and (PinnedFiles = 2) and (SourceOnlyFiles = 1) and
         (RootsAfter = 1), Format('%d %d %d %d', [RootsPinned, PinnedFiles, SourceOnlyFiles, RootsAfter]));
+      { a file made on the disk: the explorer shows it once the watch sees it (no refresh asked for) }
+      Shell.RefreshFileExplorer;
+      Shell.WatchProjectFiles;
+      var MadeFile := TPath.Combine(Shell.FFolder, 'MadeOnDisk.txt');
+      TFile.WriteAllText(MadeFile, 'x');
+      var SeenMade := False;
+      var WaitUntil := GetTickCount64 + 5000;
+      while not SeenMade and (GetTickCount64 < WaitUntil) do
+      begin
+        Sleep(50);
+        Shell.WatchProjectFiles;
+        if Shell.FileTree.RootNodes.Count > 0 then
+          for var Index := 0 to Shell.FileTree.RootNodes[0].Children.Count - 1 do
+            if SameText(Shell.FileTree.RootNodes[0].Children[Index].Hint, MadeFile) then
+              SeenMade := True;
+      end;
+      SysUtils.DeleteFile(MadeFile);
+      Check('file explorer: changes on the disk', SeenMade, '');
       { its filter: Hello's files only; cleared: all again }
       Shell.FileFilter.Text := 'hello';
       Shell.RefreshFileExplorer;

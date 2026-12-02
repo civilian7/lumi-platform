@@ -154,6 +154,9 @@ resourcestring
   SCmdProject = '프로젝트(&P)';
   SCmdProjectAdd = '프로젝트에 추가(&A)...';
   SCmdProjectRemove = '프로젝트에서 제거(&R)...';
+  SCmdProjectGroupAdd = '기존 프로젝트 추가(&X)...';
+  SCmdProjectGroupOpen = '프로젝트 그룹 열기(&G)...';
+  SCmdProjectGroupActivate = '활성화(&T)';
   SCmdProjectAddToRepository = '저장소에 추가(&E)...';
   SCmdProjectViewSource = '소스 보기(&V)';
   SCmdProjectLanguages = '언어(&L)';
@@ -232,7 +235,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..221] of TMenuEntry = (
+  MenuEntries: array[0..224] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -384,6 +387,9 @@ const
     (Level: 0; Id: 'project'; Title: @SCmdProject; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'project.add'; Title: @SCmdProjectAdd; Shortcut: 'Shift+F11'; IsMenu: False),
     (Level: 1; Id: 'project.remove'; Title: @SCmdProjectRemove; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.group.add'; Title: @SCmdProjectGroupAdd; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.group.open'; Title: @SCmdProjectGroupOpen; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.group.activate'; Title: @SCmdProjectGroupActivate; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.addToRepository'; Title: @SCmdProjectAddToRepository; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.viewSource'; Title: @SCmdProjectViewSource; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.languages'; Title: @SCmdProjectLanguages; Shortcut: ''; IsMenu: True),
@@ -633,7 +639,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..200] of TSCResStringItem = (
+  IdeMenuItems: array[0..203] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -774,6 +780,9 @@ const
     (Res: @SCmdProject; Name: 'SCmdProject'),
     (Res: @SCmdProjectAdd; Name: 'SCmdProjectAdd'),
     (Res: @SCmdProjectRemove; Name: 'SCmdProjectRemove'),
+    (Res: @SCmdProjectGroupAdd; Name: 'SCmdProjectGroupAdd'),
+    (Res: @SCmdProjectGroupOpen; Name: 'SCmdProjectGroupOpen'),
+    (Res: @SCmdProjectGroupActivate; Name: 'SCmdProjectGroupActivate'),
     (Res: @SCmdProjectAddToRepository; Name: 'SCmdProjectAddToRepository'),
     (Res: @SCmdProjectViewSource; Name: 'SCmdProjectViewSource'),
     (Res: @SCmdProjectLanguages; Name: 'SCmdProjectLanguages'),

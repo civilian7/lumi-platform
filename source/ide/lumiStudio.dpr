@@ -669,6 +669,16 @@ type
     procedure AddToProgram(const AUnitName: string);
     { lumi.json's main: the program file ('' without a project) }
     function ProjectMainFile: string;
+    procedure SaveGroup;
+    procedure OpenGroup(const AGroupFile: string);
+    { a project folder (one with lumi.json) into the group - a group beside it made first when there is none }
+    function AddProjectToGroup(const AFolder: string): Boolean;
+    { a project out of the group (its files stay) }
+    function RemoveProjectFromGroup(const AFolder: string): Boolean;
+    { the project tree: the group, its projects, the active one's files; without a group the project's files }
+    procedure FillProjectTree;
+    { the project tree's selected project folder ('' none) }
+    function SelectedProjectFolder: string;
     { the File > New commands the IDE does (New Items lists them) }
     function NewItemIds: TArray<string>;
     { Run > Parameters: the program's command line, kept in lumi.json ("runParameters") }
@@ -926,6 +936,9 @@ type
     EditorsParameterNames: Boolean;
     { View > Sticky Scroll: the headers of the scopes the top line is in, kept over the editor }
     EditorsStickyScroll: Boolean;
+    { the project group (Delphi's .groupproj): a .lumigroup file listing project folders (relative to it); '' none }
+    GroupFile: string;
+    GroupProjects: TArray<string>;
     { the panels' own menu items, by panel id }
     PanelMenuIds: TArray<string>;
     PanelMenuBuilds: TArray<TPanelMenuBuild>;
@@ -2150,10 +2163,24 @@ begin
   else if AId = 'file.exit' then Result := procedure begin Close; end
   else if AId = 'project.information' then Result := procedure begin ProjectInformationDialog; end
   else if AId = 'project.syntaxCheck' then Result := procedure begin SaveAll; BuildProject('check'); end
-  else if (AId = 'project.compile') or (AId = 'project.build') or (AId = 'project.compileAll') or
-    (AId = 'project.buildAll') then
-    { one project (no project groups yet): all of them is this one }
+  else if (AId = 'project.compile') or (AId = 'project.build') then
     Result := procedure begin SaveAll; BuildProject; end
+  { every project of the group in turn (no group: the one), stopping at the first that fails; the active one again }
+  else if (AId = 'project.compileAll') or (AId = 'project.buildAll') then
+    Result := procedure
+      begin
+        SaveAll;
+        var Active := FFolder;
+        var Projects := if Length(GroupProjects) > 0 then GroupProjects else [FFolder];
+        for var Project in Projects do
+        begin
+          FFolder := Project;
+          BuildProject;
+          if not LastBuildOk then
+            Break;
+        end;
+        FFolder := Active;
+      end
   { Delphi's Find References (Shift+Ctrl+Enter): the name at the caret as a whole word in the project's sources and
     forms, into Search Results; Find Local References: the same in the file in front }
   else if (AId = 'search.findReferences') or (AId = 'search.findLocalReferences') then
@@ -2210,6 +2237,47 @@ begin
         var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdFileNewOther)), Titles);
         if (Chosen >= 0) and (Chosen <= High(Ids)) then
           ExecuteCommand(Ids[Chosen]);
+      end
+  { the project group (Delphi's .groupproj) }
+  else if AId = 'project.group.add' then
+    Result := procedure
+      begin
+        var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+        try
+          FolderDialog.Options := FolderDialog.Options + [fdoPickFolders];
+          if FolderDialog.Execute(Handle) then
+            AddProjectToGroup(FolderDialog.FileName);
+        finally
+          FolderDialog.Free;
+        end;
+      end
+  else if AId = 'project.group.open' then
+    Result := procedure
+      begin
+        var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+        try
+          FileDialog.Filter := 'Project group (*.lumigroup)|*.lumigroup';
+          if FileDialog.Execute(Handle) then
+            OpenGroup(FileDialog.FileName);
+        finally
+          FileDialog.Free;
+        end;
+      end
+  else if AId = 'project.group.activate' then
+    Result := procedure
+      begin
+        if SelectedProjectFolder <> '' then
+          OpenFolder(SelectedProjectFolder);
+      end
+  { the user's decision (2026-12-02): Remove from Project is the group's - the selected project out of it }
+  else if AId = 'project.remove' then
+    Result := procedure
+      begin
+        var Folder := SelectedProjectFolder;
+        if (Folder = '') and (GroupFile <> '') then
+          Folder := FFolder;
+        if Folder <> '' then
+          RemoveProjectFromGroup(Folder);
       end
   else if AId = 'project.add' then
     Result := procedure
@@ -3962,23 +4030,145 @@ procedure TIdeShell.OpenFolder(const AFolder: string);
 begin
   FFolder := ExcludeTrailingPathDelimiter(AFolder);
   AddRecent(FFolder);
-  Tree.RootNodes.Clear;
-  var Root := TTreeNode(Tree.RootNodes.Add);
-  Root.Text := ExtractFileName(FFolder);
-  { the sources only, as Delphi's project manager: no compiler output }
-  for var FileName in TDirectory.GetFiles(FFolder) do
-  begin
-    var Extension := LowerCase(ExtractFileExt(FileName));
-    if not ((Extension = '.pas') or (Extension = '.dpr') or (Extension = '.dpk') or (Extension = '.inc') or
-      (Extension = '.form') or (Extension = '.css') or SameText(ExtractFileName(FileName), 'lumi.json')) then
-      Continue;
-    var Node := Root.AddChild(ExtractFileName(FileName));
-    Node.Hint := FileName;
-  end;
-  Root.Expanded := True;
+  FillProjectTree;
   GitRefresh;
   Log(SRes(@SLogFolder, [FFolder]));
   UpdateChrome;
+end;
+
+procedure TIdeShell.FillProjectTree;
+
+  { a project folder's sources under ANode (the project manager's: no compiler output) }
+  procedure AddSources(ANode: TTreeNode; const AFolder: string);
+  begin
+    if not DirectoryExists(AFolder) then
+      Exit;
+    for var FileName in TDirectory.GetFiles(AFolder) do
+    begin
+      var Extension := LowerCase(ExtractFileExt(FileName));
+      if not ((Extension = '.pas') or (Extension = '.dpr') or (Extension = '.dpk') or (Extension = '.inc') or
+        (Extension = '.form') or (Extension = '.css') or SameText(ExtractFileName(FileName), 'lumi.json')) then
+        Continue;
+      var Node := ANode.AddChild(ExtractFileName(FileName));
+      Node.Hint := FileName;
+    end;
+  end;
+
+begin
+  Tree.RootNodes.Clear;
+  if GroupFile = '' then
+  begin
+    if FFolder = '' then
+      Exit;
+    var Root := TTreeNode(Tree.RootNodes.Add);
+    Root.Text := ExtractFileName(FFolder);
+    AddSources(Root, FFolder);
+    Root.Expanded := True;
+    Exit;
+  end;
+  { Delphi's: the group, then each project (the active one bold, its files open) }
+  var GroupNode := TTreeNode(Tree.RootNodes.Add);
+  GroupNode.Text := ChangeFileExt(ExtractFileName(GroupFile), '');
+  GroupNode.Hint := GroupFile;
+  for var Project in GroupProjects do
+  begin
+    var ProjectNode := GroupNode.AddChild(ExtractFileName(Project));
+    ProjectNode.Hint := Project;
+    var Active := SameText(ExcludeTrailingPathDelimiter(Project), FFolder);
+    ProjectNode.Bold := Active;
+    AddSources(ProjectNode, Project);
+    ProjectNode.Expanded := Active;
+  end;
+  GroupNode.Expanded := True;
+end;
+
+procedure TIdeShell.SaveGroup;
+begin
+  if GroupFile = '' then
+    Exit;
+  var Doc := TJsonObject.Create;
+  try
+    var List := Doc.A['projects'];
+    for var Project in GroupProjects do
+      List.Add(ExtractRelativePath(ExtractFilePath(GroupFile), IncludeTrailingPathDelimiter(Project)).TrimRight(['\']));
+    TFile.WriteAllText(GroupFile, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeShell.OpenGroup(const AGroupFile: string);
+begin
+  var Doc := ParseJsonObject(TFile.ReadAllText(AGroupFile, TEncoding.UTF8));
+  if Doc = nil then
+    Exit;
+  try
+    GroupFile := AGroupFile;
+    GroupProjects := nil;
+    var List := Doc.A['projects'];
+    for var Index := 0 to List.Count - 1 do
+      GroupProjects := GroupProjects + [ExcludeTrailingPathDelimiter(ExpandFileName(TPath.Combine(ExtractFilePath(AGroupFile),
+        List.S[Index])))];
+  finally
+    Doc.Free;
+  end;
+  { the first project active }
+  if Length(GroupProjects) > 0 then
+    OpenFolder(GroupProjects[0])
+  else
+    FillProjectTree;
+end;
+
+function TIdeShell.AddProjectToGroup(const AFolder: string): Boolean;
+begin
+  Result := False;
+  var Folder := ExcludeTrailingPathDelimiter(AFolder);
+  if not FileExists(TPath.Combine(Folder, 'lumi.json')) then
+    Exit;
+  { no group yet: one beside the open project (its parent folder, named after it) holding the open project first }
+  if GroupFile = '' then
+  begin
+    if FFolder = '' then
+      Exit;
+    var Parent := ExtractFileDir(FFolder);
+    GroupFile := TPath.Combine(Parent, ExtractFileName(Parent) + '.lumigroup');
+    GroupProjects := [FFolder];
+  end;
+  for var Project in GroupProjects do
+    if SameText(Project, Folder) then
+      Exit;
+  GroupProjects := GroupProjects + [Folder];
+  SaveGroup;
+  FillProjectTree;
+  Result := True;
+end;
+
+function TIdeShell.RemoveProjectFromGroup(const AFolder: string): Boolean;
+begin
+  Result := False;
+  var Kept: TArray<string> := nil;
+  for var Project in GroupProjects do
+    if SameText(Project, ExcludeTrailingPathDelimiter(AFolder)) then
+      Result := True
+    else
+      Kept := Kept + [Project];
+  if not Result then
+    Exit;
+  GroupProjects := Kept;
+  SaveGroup;
+  { the active one gone: the first left becomes it }
+  if SameText(ExcludeTrailingPathDelimiter(AFolder), FFolder) and (Length(GroupProjects) > 0) then
+    OpenFolder(GroupProjects[0])
+  else
+    FillProjectTree;
+end;
+
+function TIdeShell.SelectedProjectFolder: string;
+begin
+  Result := '';
+  var Node := Tree.SelectedNode;
+  if Assigned(Node) and DirectoryExists(Node.Hint) then
+    Result := Node.Hint;
 end;
 
 type
@@ -6040,7 +6230,8 @@ end;
 
 procedure TIdeShell.SetListPanelMenus;
 begin
-  SetTreePanelMenu('project', Tree, TreeNodeDblClick, ['project.add', 'project.remove', '-', 'project.compile',
+  SetTreePanelMenu('project', Tree, TreeNodeDblClick, ['project.group.add', 'project.group.activate', '-',
+    'project.add', 'project.remove', '-', 'project.compileAll', 'project.buildAll', '-', 'project.compile',
     'project.build', 'project.syntaxCheck', '-', 'project.viewSource', 'project.options', '-', 'file.saveAll']);
   SetTreePanelMenu('files', FileTree, FileTreeDblClick, ['project.add']);
   SetTreePanelMenu('dependencies', DependencyTree, FileTreeDblClick);
@@ -13568,6 +13759,12 @@ end;
 
 procedure TIdeShell.TreeNodeDblClick(ANode: TTreeNode);
 begin
+  { a project of the group: it becomes the active one (Delphi's) }
+  if Assigned(ANode) and (GroupFile <> '') and DirectoryExists(ANode.Hint) then
+  begin
+    OpenFolder(ANode.Hint);
+    Exit;
+  end;
   if Assigned(ANode) and (ANode.Hint <> '') and FileExists(ANode.Hint) then
     OpenFile(ANode.Hint);
 end;
@@ -14611,6 +14808,29 @@ begin
       var NewIds := string.Join(',', Shell.NewItemIds);
       Check('new items', NewIds.Contains('file.new.form') and NewIds.Contains('file.new.unit') and NewIds.Contains('file.new.vclApp'),
         NewIds);
+      { a project group: a second project added (the group made beside the first), activated, built all, then
+        taken out again }
+      var SecondProject := TPath.Combine(ExtractFileDir(Shell.FFolder), 'second-project');
+      ForceDirectories(SecondProject);
+      TFile.WriteAllText(TPath.Combine(SecondProject, 'lumi.json'), '{ "main": "Second.dpr" }');
+      TFile.WriteAllText(TPath.Combine(SecondProject, 'Second.dpr'), 'program Second;' + sLineBreak + 'begin' + sLineBreak + 'end.');
+      var FirstProject := Shell.FFolder;
+      var GroupAdded := Shell.AddProjectToGroup(SecondProject);
+      var GroupMade := FileExists(Shell.GroupFile) and (Length(Shell.GroupProjects) = 2);
+      var GroupTree := (Shell.Tree.RootNodes.Count = 1) and (TTreeNode(Shell.Tree.RootNodes.Items[0]).Children.Count = 2);
+      Shell.OpenFolder(SecondProject);
+      var Activated := SameText(Shell.FFolder, SecondProject);
+      Shell.OpenFolder(FirstProject);
+      var GroupRemoved := Shell.RemoveProjectFromGroup(SecondProject) and (Length(Shell.GroupProjects) = 1);
+      var GroupFileMade := Shell.GroupFile;
+      Shell.GroupFile := '';
+      Shell.GroupProjects := nil;
+      Shell.OpenFolder(FirstProject);
+      System.SysUtils.DeleteFile(GroupFileMade);
+      TDirectory.Delete(SecondProject, True);
+      Check('project group', GroupAdded and GroupMade and GroupTree and Activated and GroupRemoved,
+        Format('%s %s %s %s %s', [BoolToStr(GroupAdded, True), BoolToStr(GroupMade, True), BoolToStr(GroupTree, True),
+          BoolToStr(Activated, True), BoolToStr(GroupRemoved, True)]));
       { File > Reopen: the recent projects (a test run keeps none: the empty item) }
       Shell.ReopenMenuPopup(nil);
       var ReopenItems := if Assigned(Shell.ReopenMenuItem) then Shell.ReopenMenuItem.Items.Count else -1;

@@ -401,6 +401,10 @@ type
     Positioner: TFormPositioner;
     { the project folder as it is on disk (every file but .git and the build output), double click: open }
     FileTree: TTreeView;
+    { the file explorer's filter: a part of the names shown }
+    FileFilter: TSCEdit;
+    { Find in Files' folder when not the project's (the file explorer's Find in Folder) }
+    FindInFilesFolder: string;
     { the Tools menu's programs (%LOCALAPPDATA%\Lumi\lumiStudio\tools.json) }
     ExternalTools: TArray<TExternalTool>;
     { code metrics: each routine's lines and decisions (most complex first); the units' uses among themselves }
@@ -1214,6 +1218,14 @@ type
     procedure MetricsDblClick(ASender: TObject; AIndex: Integer);
     procedure RefreshDependencies;
     procedure FileTreeDblClick(ANode: TTreeNode);
+    procedure FileFilterChange(Sender: TObject);
+    { the file explorer's commands on its selected node: a file or folder made in it, renamed (a unit through Rename
+      Unit), moved to the Recycle Bin; Explorer and a command prompt there; Find in Files in it; the active file }
+    function FileNodePath(ANode: TTreeNode): string;
+    procedure FilesNew(AFolder: Boolean);
+    procedure FilesRename;
+    procedure FilesDelete;
+    procedure FilesLocate;
     { a dock panel shown wherever it is (closed or hidden: back), and in front }
     procedure ShowDockPanel(const AId: string);
     { the kind of a name in this editor's unit and the units it knows: 't', 'r', 'f' or #0 }
@@ -1769,9 +1781,16 @@ begin
       end;
     end;
   NewPanel('positioner', Positioner, RightDock);
-  FileTree := TTreeView.Create(Self);
+  var FilesPanel := TSCPanel.Create(Self);
+  FileFilter := TSCEdit.Create(FilesPanel);
+  FileFilter.Parent := FilesPanel;
+  FileFilter.Align := alTop;
+  FileFilter.OnChange := FileFilterChange;
+  FileTree := TTreeView.Create(FilesPanel);
+  FileTree.Parent := FilesPanel;
+  FileTree.Align := alClient;
   FileTree.OnNodeDblClick := FileTreeDblClick;
-  NewPanel('files', FileTree, RightDock);
+  NewPanel('files', FilesPanel, RightDock);
   MetricsList := TListBox.Create(Self);
   MetricsList.OnDblClickItem := MetricsDblClick;
   NewPanel('metrics', MetricsList, BottomDock);
@@ -4260,8 +4279,13 @@ end;
 
 procedure TIdeShell.RefreshFileExplorer;
 
-  procedure AddFolder(AParent: TTreeNode; const AFolder: string; ADepth: Integer; var ACount: Integer);
+var
+  Filter: string;
+
+  { a folder's node with what passes the filter in it (a folder whose name passes: all of it); False: none passed }
+  function AddFolder(AParent: TTreeNode; const AFolder: string; ADepth: Integer; var ACount: Integer; AAll: Boolean): Boolean;
   begin
+    Result := False;
     if (ADepth > 8) or (ACount > 3000) then
       Exit;
     for var Folder in TDirectory.GetDirectories(AFolder) do
@@ -4270,14 +4294,26 @@ procedure TIdeShell.RefreshFileExplorer;
       if SameText(Name, '.git') or SameText(Name, 'out') then
         Continue;
       var Node := AParent.AddChild(Name);
-      Node.Hint := '';
-      AddFolder(Node, Folder, ADepth + 1, ACount);
+      { a folder's own path in the tag-less hint's place: its children tell it apart from a file by DirectoryExists }
+      Node.Hint := Folder;
+      var Whole := AAll or (Filter = '') or Name.ToLower.Contains(Filter);
+      if AddFolder(Node, Folder, ADepth + 1, ACount, Whole) or Whole then
+      begin
+        Result := True;
+        if Filter <> '' then
+          Node.Expanded := True;
+      end
+      else
+        AParent.Children.Delete(AParent.Children.Count - 1);
     end;
     for var FileName in TDirectory.GetFiles(AFolder) do
     begin
+      if not AAll and (Filter <> '') and not ExtractFileName(FileName).ToLower.Contains(Filter) then
+        Continue;
       Inc(ACount);
       var Node := AParent.AddChild(ExtractFileName(FileName));
       Node.Hint := FileName;
+      Result := True;
     end;
   end;
 
@@ -4285,11 +4321,134 @@ begin
   FileTree.RootNodes.Clear;
   if (FFolder = '') or not DirectoryExists(FFolder) then
     Exit;
+  Filter := Trim(FileFilter.Text).ToLower;
   var Root := TTreeNode(FileTree.RootNodes.Add);
   Root.Text := ExtractFileName(FFolder);
+  Root.Hint := FFolder;
   var Count := 0;
-  AddFolder(Root, FFolder, 0, Count);
+  AddFolder(Root, FFolder, 0, Count, False);
   Root.Expanded := True;
+  FileTree.Invalidate;
+end;
+
+procedure TIdeShell.FileFilterChange(Sender: TObject);
+begin
+  RefreshFileExplorer;
+end;
+
+function TIdeShell.FileNodePath(ANode: TTreeNode): string;
+begin
+  Result := if Assigned(ANode) then ANode.Hint else '';
+end;
+
+procedure TIdeShell.FilesNew(AFolder: Boolean);
+begin
+  var Selected := FileNodePath(FileTree.SelectedNode);
+  var Folder := if DirectoryExists(Selected) then Selected else if Selected <> '' then ExtractFileDir(Selected) else FFolder;
+  if Folder = '' then
+    Exit;
+  var Name := '';
+  if not SCInputQuery(PlainCaption(SRes(if AFolder then @SFilesNewFolder else @SFilesNewFile)), SRes(@SPromptFileName), Name) or
+    (Trim(Name) = '') then
+    Exit;
+  var Target := TPath.Combine(Folder, Trim(Name));
+  if FileExists(Target) or DirectoryExists(Target) then
+    Exit;
+  if AFolder then
+    ForceDirectories(Target)
+  else
+  begin
+    TFile.WriteAllText(Target, '');
+    OpenFile(Target);
+  end;
+  RefreshFileExplorer;
+end;
+
+procedure TIdeShell.FilesRename;
+begin
+  var Path := FileNodePath(FileTree.SelectedNode);
+  if (Path = '') or SameText(ExcludeTrailingPathDelimiter(Path), ExcludeTrailingPathDelimiter(FFolder)) then
+    Exit;
+  { a unit: Rename Unit (its uses clauses with it) }
+  if SameText(ExtractFileExt(Path), '.pas') then
+  begin
+    var NewUnit := ChangeFileExt(ExtractFileName(Path), '');
+    if SCInputQuery(PlainCaption(SRes(@SCmdRefactorRenameUnit)), SRes(@SPromptUnitName), NewUnit) and (Trim(NewUnit) <> '') then
+      RenameUnit(Path, Trim(NewUnit));
+    RefreshFileExplorer;
+    Exit;
+  end;
+  var NewName := ExtractFileName(ExcludeTrailingPathDelimiter(Path));
+  if not SCInputQuery(PlainCaption(SRes(@SFilesRename)), SRes(@SPromptFileName), NewName) or (Trim(NewName) = '') then
+    Exit;
+  var Target := TPath.Combine(ExtractFileDir(ExcludeTrailingPathDelimiter(Path)), Trim(NewName));
+  if FileExists(Target) or DirectoryExists(Target) then
+    Exit;
+  { an open file: its tab follows }
+  var Editor := EditorForFile(Path);
+  if RenameFile(Path, Target) and Assigned(Editor) then
+    for var Index := 0 to Tabs.PageCount - 1 do
+      if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] = Editor) then
+      begin
+        Tabs.Pages[Index].Hint := Target;
+        Tabs.Pages[Index].Caption := ExtractFileName(Target);
+      end;
+  RefreshFileExplorer;
+end;
+
+procedure TIdeShell.FilesDelete;
+begin
+  var Path := ExcludeTrailingPathDelimiter(FileNodePath(FileTree.SelectedNode));
+  if (Path = '') or SameText(Path, ExcludeTrailingPathDelimiter(FFolder)) or not (FileExists(Path) or DirectoryExists(Path)) then
+    Exit;
+  if UI.Dialogs.ShowMessageBox(Format(SRes(@SFilesDeleteAsk), [ExtractFileName(Path)]), mkConfirmation, [mbnYes, mbnNo]) <> IDYES then
+    Exit;
+  { to the Recycle Bin (the name twice zero-ended) }
+  var From := Path + #0#0;
+  var Operation := Default(SHFILEOPSTRUCTW);
+  Operation.hwnd := Handle;
+  Operation.wFunc := FO_DELETE;
+  Operation.pFrom := PWideChar(From);
+  Operation.fFlags := FOF_ALLOWUNDO or FOF_NOCONFIRMATION;
+  SHFileOperationW(Operation);
+  RefreshFileExplorer;
+end;
+
+procedure TIdeShell.FilesLocate;
+begin
+  if Tabs.ActivePage = nil then
+    Exit;
+  var Wanted := Tabs.ActivePage.Hint;
+  if FileFilter.Text <> '' then
+    FileFilter.Text := '';
+  RefreshFileExplorer;
+  ShowDockPanel('files');
+  var Search: TFunc<TTreeNode, TTreeNode> := nil;
+  Search := function(ANode: TTreeNode): TTreeNode
+    begin
+      Result := nil;
+      if SameText(ANode.Hint, Wanted) then
+        Exit(ANode);
+      for var Index := 0 to ANode.Children.Count - 1 do
+      begin
+        Result := Search(ANode.Children[Index]);
+        if Assigned(Result) then
+        begin
+          ANode.Expanded := True;
+          Exit;
+        end;
+      end;
+    end;
+  for var Index := 0 to FileTree.RootNodes.Count - 1 do
+  begin
+    var Found := Search(TTreeNode(FileTree.RootNodes[Index]));
+    if Assigned(Found) then
+    begin
+      FileTree.SelectNode(Found);
+      FileTree.Invalidate;
+      Exit;
+    end;
+  end;
 end;
 
 procedure TIdeShell.FileTreeDblClick(ANode: TTreeNode);
@@ -6825,9 +6984,11 @@ begin
     if Dialog.ShowModal <> mrOk then
       Exit;
     if Replacing.Checked then
-      ReplaceInFiles(Text.Text, Replacement.Text, Masks.Text, FFolder, CaseSensitive.Checked, Regex.Checked)
+      ReplaceInFiles(Text.Text, Replacement.Text, Masks.Text, if FindInFilesFolder <> '' then FindInFilesFolder else FFolder,
+        CaseSensitive.Checked, Regex.Checked)
     else
-      FindInFiles(Text.Text, Masks.Text, FFolder, CaseSensitive.Checked, Regex.Checked);
+      FindInFiles(Text.Text, Masks.Text, if FindInFilesFolder <> '' then FindInFilesFolder else FFolder, CaseSensitive.Checked,
+        Regex.Checked);
   finally
     Dialog.Free;
   end;
@@ -7894,6 +8055,39 @@ begin
     'project.add', 'project.remove', '-', 'project.compileAll', 'project.buildAll', '-', 'project.compile',
     'project.build', 'project.syntaxCheck', '-', 'project.viewSource', 'project.options', '-', 'file.saveAll']);
   SetTreePanelMenu('files', FileTree, FileTreeDblClick, ['project.add']);
+  { the file explorer's own items, then the tree's (open, copy path, add to the project) }
+  var FilesMenu := PanelMenuBuilds[High(PanelMenuBuilds)];
+  SetPanelMenu('files', procedure(APopup: TSCPopupMenu)
+    begin
+      var Path := FileNodePath(FileTree.SelectedNode);
+      var Folder := if DirectoryExists(Path) then Path else if Path <> '' then ExtractFileDir(Path) else FFolder;
+      FilesMenu(APopup);
+      APopup.AddSeparator;
+      APopup.AddItem(SRes(@SFilesNewFile), procedure(ASender: TObject) begin FilesNew(False); end).Enabled := FFolder <> '';
+      APopup.AddItem(SRes(@SFilesNewFolder), procedure(ASender: TObject) begin FilesNew(True); end).Enabled := FFolder <> '';
+      APopup.AddItem(SRes(@SFilesRename), procedure(ASender: TObject) begin FilesRename; end).Enabled := Path <> '';
+      APopup.AddItem(SRes(@SFilesDelete), procedure(ASender: TObject) begin FilesDelete; end).Enabled := Path <> '';
+      APopup.AddSeparator;
+      APopup.AddItem(SRes(@SFilesExplorer), procedure(ASender: TObject)
+        begin
+          if FileExists(Path) then
+            ShellExecuteW(0, 'open', 'explorer.exe', PWideChar(UnicodeString('/select,"' + Path + '"')), nil, SW_SHOWNORMAL)
+          else if Folder <> '' then
+            ShellExecuteW(0, 'open', PWideChar(UnicodeString(Folder)), nil, nil, SW_SHOWNORMAL);
+        end).Enabled := Folder <> '';
+      APopup.AddItem(SRes(@SFilesCommandPrompt), procedure(ASender: TObject)
+        begin
+          ShellExecuteW(0, 'open', 'cmd.exe', nil, PWideChar(UnicodeString(Folder)), SW_SHOWNORMAL);
+        end).Enabled := Folder <> '';
+      APopup.AddItem(SRes(@SFilesFindInFolder), procedure(ASender: TObject)
+        begin
+          FindInFilesFolder := Folder;
+          FindInFilesDialog;
+          FindInFilesFolder := '';
+        end).Enabled := Folder <> '';
+      APopup.AddSeparator;
+      APopup.AddItem(SRes(@SFilesLocate), procedure(ASender: TObject) begin FilesLocate; end).Enabled := Tabs.ActivePage <> nil;
+    end);
   SetTreePanelMenu('dependencies', DependencyTree, FileTreeDblClick);
   SetTreePanelMenu('classes', ClassTree, ClassTreeDblClick);
   { the structure view (Delphi's Object TreeView on a form: the selection is the designer's) - its edit commands too }
@@ -18687,6 +18881,16 @@ begin
           FilesShown := FilesShown + TTreeNode(FilesRoot.Children.Items[Index]).Text + ' ';
       end;
       Check('file explorer', (Pos('Hello.pas', FilesShown) > 0) and (Pos('.git', FilesShown) = 0), FilesShown);
+      { its filter: Hello's files only; cleared: all again }
+      Shell.FileFilter.Text := 'hello';
+      Shell.RefreshFileExplorer;
+      var FilteredShown := '';
+      if Shell.FileTree.RootNodes.Count > 0 then
+        for var Index := 0 to TTreeNode(Shell.FileTree.RootNodes.Items[0]).Children.Count - 1 do
+          FilteredShown := FilteredShown + TTreeNode(TTreeNode(Shell.FileTree.RootNodes.Items[0]).Children.Items[Index]).Text + ' ';
+      Shell.FileFilter.Text := '';
+      Shell.RefreshFileExplorer;
+      Check('file explorer filter', FilteredShown.Contains('Hello.pas') and not FilteredShown.Contains('lumi.json'), FilteredShown);
       { the view menu's panels: the project manager closed, then back }
       Shell.RightDock.Docking.SetCollapsed('project', True);
       ExecuteCommand('view.projects');

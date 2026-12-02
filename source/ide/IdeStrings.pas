@@ -56,6 +56,16 @@ resourcestring
   SInspectFormat = 'Format 인자 수';
   SInspectResult = 'Result 를 정하지 않는 함수';
   SInspectInherited = 'inherited 없는 재정의';
+  SFilesNewFile = '새 파일(&N)...';
+  SFilesNewFolder = '새 폴더(&F)...';
+  SFilesRename = '이름 바꾸기(&M)...';
+  SFilesDelete = '지우기(&D)';
+  SFilesDeleteAsk = '%s 을(를) 휴지통으로 옮길까요?';
+  SFilesExplorer = '탐색기에서 열기(&E)';
+  SFilesCommandPrompt = '명령 프롬프트(&C)';
+  SFilesFindInFolder = '폴더에서 찾기(&I)...';
+  SFilesLocate = '활성 파일 찾기(&L)';
+  SPromptFileName = '이름';
   SDeclarationNotFound = '선언을 찾지 못했습니다';
   SParameterHint = '매개변수 힌트';
   SUnitAdded = 'uses 에 %s 추가';
@@ -369,7 +379,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..334] of TSCResStringItem = (
+  IdeStringItems: array[0..344] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -410,6 +420,16 @@ const
     (Res: @SInspectFormat; Name: 'SInspectFormat'),
     (Res: @SInspectResult; Name: 'SInspectResult'),
     (Res: @SInspectInherited; Name: 'SInspectInherited'),
+    (Res: @SFilesNewFile; Name: 'SFilesNewFile'),
+    (Res: @SFilesNewFolder; Name: 'SFilesNewFolder'),
+    (Res: @SFilesRename; Name: 'SFilesRename'),
+    (Res: @SFilesDelete; Name: 'SFilesDelete'),
+    (Res: @SFilesDeleteAsk; Name: 'SFilesDeleteAsk'),
+    (Res: @SFilesExplorer; Name: 'SFilesExplorer'),
+    (Res: @SFilesCommandPrompt; Name: 'SFilesCommandPrompt'),
+    (Res: @SFilesFindInFolder; Name: 'SFilesFindInFolder'),
+    (Res: @SFilesLocate; Name: 'SFilesLocate'),
+    (Res: @SPromptFileName; Name: 'SPromptFileName'),
     (Res: @SDeclarationNotFound; Name: 'SDeclarationNotFound'),
     (Res: @SParameterHint; Name: 'SParameterHint'),
     (Res: @SUnitAdded; Name: 'SUnitAdded'),

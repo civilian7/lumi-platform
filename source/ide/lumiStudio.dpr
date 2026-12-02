@@ -387,6 +387,10 @@ type
     { Peek Definition: the declaration under a line of an editor, in its code (a view zone): the file, its line, the
       lines shown }
     PeekHost: TSCCodeEditor;
+    { the name at the caret whose places are marked, in which editor (marked again only when it changes) }
+    NameSpotsEditor: TSCCodeEditor;
+    NameSpotsWord: string;
+    NameSpotsLength: Integer;
     PeekLine0, PeekTargetLine: Integer;
     PeekFile: string;
     PeekLines: TArray<string>;
@@ -1059,6 +1063,11 @@ type
     function OverrideMarks(AEditor: TSCCodeEditor; const AFileName: string): TArray<TOverrideMark>;
     { Peek Definition (Alt+F12): the declaration of the name at the caret under its line, again or Esc closes it }
     procedure PeekDefinition;
+    { the places of the name at the caret (outside strings and comments), and the scroll bar's marks: those places,
+      the breakpoints, the line it stopped on }
+    procedure EditorCaretChanged(const ASender: TObject; const X, Y: Integer; const AOffset: Integer);
+    procedure RefreshNameSpots(AEditor: TSCCodeEditor; AForce: Boolean = False);
+    procedure RefreshOverviewMarks(AEditor: TSCCodeEditor; const AFileName: string);
     procedure ClosePeek;
     procedure AddPeekZone(AEditor: TSCCodeEditor);
     procedure RefreshOverrideMarks(AEditor: TSCCodeEditor; const AFileName: string);
@@ -6123,6 +6132,79 @@ begin
   end;
 end;
 
+procedure TIdeShell.EditorCaretChanged(const ASender: TObject; const X, Y: Integer; const AOffset: Integer);
+begin
+  if ASender is TSCCodeEditor then
+    RefreshNameSpots(TSCCodeEditor(ASender));
+end;
+
+procedure TIdeShell.RefreshNameSpots(AEditor: TSCCodeEditor; AForce: Boolean);
+begin
+  if AEditor = nil then
+    Exit;
+  var Word := AEditor.WordAtTextPosition(AEditor.TextPosition);
+  if not IsValidIdent(Word) or IsReservedWord(Word) then
+    Word := '';
+  var Text := AEditor.Text;
+  if not AForce and (AEditor = NameSpotsEditor) and SameText(Word, NameSpotsWord) and (Length(Text) = NameSpotsLength) then
+    Exit;
+  NameSpotsEditor := AEditor;
+  NameSpotsWord := Word;
+  NameSpotsLength := Length(Text);
+  var Spots: TArray<TRect> := nil;
+  var FileName := '';
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] = AEditor) then
+      FileName := Tabs.Pages[Index].Hint;
+  var IsPascal := ',.pas,.dpr,.dpk,.inc,.lpr,.pp,'.Contains(',' + LowerCase(ExtractFileExt(FileName)) + ',');
+  { a name twice at least; Pascal's names (the case does not count), not its reserved words' }
+  if IsPascal and (Word <> '') and (Length(Text) < 2000000) then
+  begin
+    var Lower := LowerCase(Word);
+    for var Token in Tokenize(Text) do
+    begin
+      if Token.Kind = tkEnd then
+        Break;
+      if (Token.Kind = tkIdentifier) and (Token.Lower = Lower) then
+        Spots := Spots + [Rect(Token.Column, Token.Line - 1, Token.Column + Length(Token.Text), Token.Line - 1)];
+    end;
+    if Length(Spots) < 2 then
+      Spots := nil;
+  end;
+  AEditor.SetNameSpots(Spots);
+  RefreshOverviewMarks(AEditor, FileName);
+end;
+
+procedure TIdeShell.RefreshOverviewMarks(AEditor: TSCCodeEditor; const AFileName: string);
+begin
+  if AEditor = nil then
+    Exit;
+  var Marks: TArray<TEditorOverviewMark> := nil;
+  var Mark: TEditorOverviewMark;
+  if AEditor = NameSpotsEditor then
+    for var Spot in AEditor.NameSpots do
+    begin
+      Mark.Line := Spot.Top;
+      Mark.Color := System.UITypes.TColor($C09060);
+      Marks := Marks + [Mark];
+    end;
+  var Prefix := LowerCase(AFileName) + '|';
+  for var Key in DebugBreakpoints do
+    if Key.StartsWith(Prefix) then
+    begin
+      Mark.Line := StrToIntDef(Copy(Key, Length(Prefix) + 1, MaxInt), 1) - 1;
+      Mark.Color := System.UITypes.TColor($3030C8);
+      Marks := Marks + [Mark];
+    end;
+  if DebugPaused and SameText(AFileName, ExecutionFile) and (ExecutionLine > 0) then
+  begin
+    Mark.Line := ExecutionLine - 1;
+    Mark.Color := System.UITypes.TColor($B0582A);
+    Marks := Marks + [Mark];
+  end;
+  AEditor.OverviewMarks := Marks;
+end;
+
 procedure TIdeShell.PeekDefinition;
 begin
   var Editor := ActiveEditor;
@@ -9756,6 +9838,7 @@ begin
   Result.OnChange := EditorChanged;
   Result.OnHoverInfo := EditorHoverInfo;
   Result.OnLightBulbClick := EditorLightBulbClick;
+  Result.OnCaretChanged := EditorCaretChanged;
   Result.QuickFixHint := PlainCaption(SRes(@SQuickFix)) + ': Alt+Enter';
   Result.OnCompletionProposalInserted := CompletionInserted;
   Result.OnCustomLineColors := EditorLineColors;
@@ -16141,6 +16224,10 @@ end;
 
 procedure TIdeShell.RefreshBreakpointList;
 begin
+  { the breakpoints on the editors' scroll bars }
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+      RefreshOverviewMarks(TSCCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
   BreakpointList.Items.BeginUpdate;
   try
     BreakpointList.Items.Clear;
@@ -20224,6 +20311,18 @@ begin
           Shell.Tabs.ActivePage := PageBeforePeek;
         RenameEditor.Text := TextBeforeMarks;
         Shell.RefreshOverrideMarks(RenameEditor, ShapesName);
+        { the places of the name at the caret: Speak three times (not in a string or a comment) }
+        RenameEditor.Text := 'unit Shapes;' + #10 + 'interface' + #10 + 'procedure Speak;' + #10 + 'implementation' + #10 +
+          'procedure Speak;' + #10 + 'begin' + #10 + '  Speak; // Speak' + #10 + '  Log(''Speak'');' + #10 + 'end;' + #10 + 'end.';
+        RenameEditor.TextPosition := GetPosition(12, 2);
+        Shell.RefreshNameSpots(RenameEditor, True);
+        var NameSpotCount := Length(RenameEditor.NameSpots);
+        var NameMarkCount := Length(RenameEditor.OverviewMarks);
+        RenameEditor.TextPosition := GetPosition(1, 0);
+        Shell.RefreshNameSpots(RenameEditor, True);
+        Check('same name places', (NameSpotCount = 3) and (NameMarkCount >= 3) and (Length(RenameEditor.NameSpots) = 0),
+          Format('%d %d', [NameSpotCount, NameMarkCount]));
+        RenameEditor.Text := TextBeforeMarks;
         Check('peek definition', PeekedHost and PeekClosed and (PeekedLines = '    procedure Speak;'), PeekedLines);
         Check('override marks', (MarkText = '4v 10v 7^ 13^ ') and (GlyphCount = 4) and GlyphHint.Contains('TDog.Speak') and
           (Length(RenameEditor.LineGlyphs) = 0), MarkText + ' ' + IntToStr(GlyphCount) + ' ' + GlyphHint);

@@ -449,6 +449,8 @@ type
     FMatchingPair: TTextEditorMatchingPair;
     FMatchingPairs: TTextEditorMatchingPairs;
     FLinkWord: TTextEditorLinkWord;
+    { [SC] 같은 이름의 자리들 — Top = 줄(0부터), Left·Right = 칸(1부터, Right 는 포함하지 않음) }
+    FNameSpots: TArray<TRect>;
     FMaxLength: Integer;
     FMinimap: TTextEditorMinimap;
     FMinimapHelper: TTextEditorMinimapHelper;
@@ -1462,6 +1464,9 @@ type
     procedure SetLinkWord(const ALine, AStartChar, AEndChar: Integer);
     /// <summary>링크 표시를 지웁니다(<c>Ctrl</c> 을 떼거나 낱말 밖으로 나갔을 때).</summary>
     procedure ClearLinkWord;
+    /// <summary>[SC] 같은 이름의 자리들을 옅게 칠한다(캐럿의 이름) — Top = 줄(0부터), Left·Right = 칸(1부터, Right 제외). 빈 배열이면 지운다.</summary>
+    procedure SetNameSpots(const ASpots: TArray<TRect>);
+    function NameSpots: TArray<TRect>;
     /// <summary>지금 링크로 표시된 낱말이 있는지.</summary>
     function  HasLinkWord: Boolean;
     function IsMultiEditCaretFound(const ALine: Integer): Boolean;
@@ -6859,6 +6864,22 @@ begin
 
   Invalidate;
   UpdateMouseCursor;
+end;
+
+procedure TCustomTextEditor.SetNameSpots(const ASpots: TArray<TRect>);
+begin
+  if (Length(ASpots) = 0) and (Length(FNameSpots) = 0) then
+  begin
+    Exit;
+  end;
+
+  FNameSpots := Copy(ASpots);
+  Invalidate;
+end;
+
+function TCustomTextEditor.NameSpots: TArray<TRect>;
+begin
+  Result := FNameSpots;
 end;
 
 procedure TCustomTextEditor.ClearLinkWord;
@@ -21336,6 +21357,24 @@ begin
                       LsbFill);
                 end;
               end;
+
+            { [SC] 같은 이름의 자리: 검색 강조색을 옅게 }
+            for var LSpot in FNameSpots do
+            begin
+              if LSpot.Top <> LIndex then
+              begin
+                Continue;
+              end;
+
+              var LNsS := EnsureRange(LSpot.Left - 1, LSegStart, LSegEnd);
+              var LNsE := EnsureRange(LSpot.Right - 1, LSegStart, LSegEnd);
+
+              if LNsE > LNsS then
+              begin
+                D2D.FillRect(Rect(LRowX0 + LOffsets[LNsS], LY, LRowX0 + LOffsets[LNsE], LY + LLineHeight),
+                  FColors.SearchHighlighterBackground, 0.45);
+              end;
+            end;
 
             { 링크 낱말 밑줄 — 호스트가 <c>SetLinkWord</c> 로 지목한 「뛸 수 있는 자리」다.
               주의: <b>글자 색은 건드리지 않는다.</b> 색까지 바꾸면 구문 강조가 그 낱말에서만 끊겨

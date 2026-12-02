@@ -112,6 +112,12 @@ type
     Hint: string;
   end;
 
+  /// <summary>스크롤 막대의 호스트 표식 — 줄(0부터)과 색(중단점, 실행 자리, 이름의 자리).</summary>
+  TEditorOverviewMark = record
+    Line: Integer;
+    Color: TColor;
+  end;
+
   TEditorMarker = record
     Range: TEditorRange;
     /// <summary>이 문제를 고치는 방법들 — 비어 있으면 빠른 수정이 없다.</summary>
@@ -372,6 +378,7 @@ type
     FOnLineEndText: TSCLineEndTextEvent;
     { 줄 표식: 표식들, 그린 칸의 가로 자리(맞히기가 읽는다), 툴팁이 가리키는 줄(-1 = 없음) }
     FLineGlyphs: TArray<TEditorLineGlyph>;
+    FOverviewMarks: TArray<TEditorOverviewMark>;
     FGlyphLeft, FGlyphRight: Integer;
     FGlyphHintLine: Integer;
     FOnLineGlyphClick: TSCLineGlyphClickEvent;
@@ -808,6 +815,7 @@ type
     function LineGlyphAt(const X, Y: Integer): Integer;
     function UpdateGlyphHint(const X, Y: Integer): Boolean;
     procedure SetLineGlyphs(const AGlyphs: TArray<TEditorLineGlyph>);
+    procedure SetOverviewMarks(const AMarks: TArray<TEditorOverviewMark>);
 
     // ---- Markers ----
     procedure SetMarkers(const AMarkers: TArray<TEditorMarker>);
@@ -976,6 +984,8 @@ type
     property QuickFixHint: string read FQuickFixHint write FQuickFixHint;
     /// <summary>거터 표시 칸의 줄 표식(재정의 표시). 문제 점이 있는 줄에서는 점이 이긴다. 빈 배열이면 지운다.</summary>
     property LineGlyphs: TArray<TEditorLineGlyph> read FLineGlyphs write SetLineGlyphs;
+    /// <summary>스크롤 막대에 찍을 호스트 표식(문제 표식 밑에). 빈 배열이면 지운다.</summary>
+    property OverviewMarks: TArray<TEditorOverviewMark> read FOverviewMarks write SetOverviewMarks;
     /// <summary>줄 표식을 눌렀다. 주의: 편집기의 누름 처리는 건너뛴다.</summary>
     property OnLineGlyphClick: TSCLineGlyphClickEvent read FOnLineGlyphClick write FOnLineGlyphClick;
     /// <summary>줄 끝에 흐린 글로 붙일 말을 묻는다(blame 따위).</summary>
@@ -2731,12 +2741,27 @@ const
 begin
   inherited;
 
+  var LThick := Max(MulDiv(MARK_H_96, CurrentPPI, 96), 2);
+
+  { 호스트 표식: 오른쪽 레인, 문제 표식보다 먼저(밑에) }
+  if (Length(FOverviewMarks) > 0) and not ATrack.IsEmpty and (Lines.Count > 0) then
+  begin
+    var LHostLane := ScrollBarOverviewLane(ABarRect);
+
+    if LHostLane.Width >= 1 then
+    begin
+      for var LMark in FOverviewMarks do
+      begin
+        var LMarkY := ScrollBarBookmarkY(ATrack, LMark.Line);
+        D2D.FillRect(Rect(LHostLane.Left, LMarkY, LHostLane.Right, LMarkY + LThick), LMark.Color);
+      end;
+    end;
+  end;
+
   if not FGutterIssueIcons or (FMarkers.Count = 0) or ATrack.IsEmpty or (Lines.Count < 1) then
   begin
     Exit;
   end;
-
-  var LThick := Max(MulDiv(MARK_H_96, CurrentPPI, 96), 2);
 
   { 주의: <b>오른쪽 레인에 찍는다 — 왼쪽은 북마크가 쓴다.</b> 같은 자리에 얹으면 <b>둘 중 하나가
     덮인다</b>(처음에 그렇게 짰다가 프로브로 잡았다). VS Code 의 오버뷰 룰러도 표식 종류마다
@@ -2947,6 +2972,17 @@ begin
   Hint := FLineGlyphs[LineGlyphIndex(LLine)].Hint;
   ShowHint := Hint <> '';
   Application.CancelHint;
+end;
+
+procedure TSCCodeEditor.SetOverviewMarks(const AMarks: TArray<TEditorOverviewMark>);
+begin
+  if (Length(AMarks) = 0) and (Length(FOverviewMarks) = 0) then
+  begin
+    Exit;
+  end;
+
+  FOverviewMarks := Copy(AMarks);
+  Invalidate;
 end;
 
 procedure TSCCodeEditor.SetLineGlyphs(const AGlyphs: TArray<TEditorLineGlyph>);

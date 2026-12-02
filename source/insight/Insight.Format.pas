@@ -22,6 +22,9 @@ type
   end;
 
 { AText formatted (its line breaks as CRLF), with the default options or AOptions }
+{ is AWord one of Pascal's reserved words (not a directive) }
+function IsReservedWord(const AWord: string): Boolean;
+
 function FormatPascal(const AText: string): string; overload;
 function FormatPascal(const AText: string; const AOptions: TFormatOptions): string; overload;
 
@@ -317,6 +320,11 @@ const
     'except|exports|file|finalization|finally|for|function|goto|if|implementation|in|inherited|initialization|inline|' +
     'interface|is|label|library|mod|nil|not|object|of|or|packed|procedure|program|property|raise|record|repeat|' +
     'resourcestring|set|shl|shr|string|then|threadvar|to|try|type|unit|until|uses|var|while|with|xor|';
+
+function IsReservedWord(const AWord: string): Boolean;
+begin
+  Result := ReservedWords.Contains('|' + LowerCase(AWord) + '|');
+end;
 
 { the reserved words in the case asked: the same length, so the tokens' places stay; not after a dot or & (a name) }
 function CasedKeywords(const AText: string; ACase: TKeywordCase): string;

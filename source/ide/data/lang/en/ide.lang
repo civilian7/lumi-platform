@@ -26,6 +26,7 @@ IdeStrings.SInsightComponent=Component
 IdeStrings.SCodeTemplates=Code Templates
 IdeStrings.SStatusErrors=%d errors
 IdeStrings.SInsightSetting=Setting
+IdeStrings.SPeekDefinition=Peek Definition
 IdeStrings.SFindDeclaration=Find Declaration
 IdeStrings.SDeclarationNotFound=Declaration not found
 IdeStrings.SParameterHint=Parameter Hint

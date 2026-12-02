@@ -44,6 +44,7 @@ resourcestring
   SStatusErrors = '오류 %d';
   SInsightSetting = '설정';
   SFindDeclaration = '선언 찾기';
+  SPeekDefinition = '정의 엿보기';
   SDeclarationNotFound = '선언을 찾지 못했습니다';
   SParameterHint = '매개변수 힌트';
   SUnitAdded = 'uses 에 %s 추가';
@@ -357,7 +358,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..322] of TSCResStringItem = (
+  IdeStringItems: array[0..323] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -386,6 +387,7 @@ const
     (Res: @SStatusErrors; Name: 'SStatusErrors'),
     (Res: @SInsightSetting; Name: 'SInsightSetting'),
     (Res: @SFindDeclaration; Name: 'SFindDeclaration'),
+    (Res: @SPeekDefinition; Name: 'SPeekDefinition'),
     (Res: @SDeclarationNotFound; Name: 'SDeclarationNotFound'),
     (Res: @SParameterHint; Name: 'SParameterHint'),
     (Res: @SUnitAdded; Name: 'SUnitAdded'),

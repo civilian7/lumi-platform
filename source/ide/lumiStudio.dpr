@@ -26,7 +26,7 @@
 uses
   SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCTheme, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCTheme, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCDirect2D,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
   Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, TextEditor.CodeFolding.Ranges,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -382,6 +382,12 @@ type
     ClassTree: TTreeView;
     { Call Hierarchy / Type Hierarchy (d7studio's views): one tree, filled by the last of the two asked }
     HierarchyTree: TTreeView;
+    { Peek Definition: the declaration under a line of an editor, in its code (a view zone): the file, its line, the
+      lines shown }
+    PeekHost: TSCCodeEditor;
+    PeekLine0, PeekTargetLine: Integer;
+    PeekFile: string;
+    PeekLines: TArray<string>;
     { what the call hierarchy shows: the routine, callers or callees (its panel's menu switches) }
     HierarchyRoutine: string;
     HierarchyCallees: Boolean;
@@ -1045,6 +1051,10 @@ type
     { the override marks: the methods of the file's classes that override an ancestor's or a descendant overrides, at
       their declarations and implementations; a click: a menu to each of them and the type hierarchy }
     function OverrideMarks(AEditor: TSCCodeEditor; const AFileName: string): TArray<TOverrideMark>;
+    { Peek Definition (Alt+F12): the declaration of the name at the caret under its line, again or Esc closes it }
+    procedure PeekDefinition;
+    procedure ClosePeek;
+    procedure AddPeekZone(AEditor: TSCCodeEditor);
     procedure RefreshOverrideMarks(AEditor: TSCCodeEditor; const AFileName: string);
     procedure OverrideMarkClick(ASender: TObject; ALine: Integer; const AScreenPoint: TPoint);
     { the hints at the end of each line that calls one of the project's routines: "Name(A, B)" - its parameters'
@@ -2408,6 +2418,8 @@ begin
     procedure(ACall: TCommandCall) begin NavigateHistory(1); end, 'editor', 'Alt+Right', '', '', Self);
   RegisterCommand('editor.findDeclaration', function: string begin Result := SRes(@SFindDeclaration); end,
     procedure(ACall: TCommandCall) begin GoToDeclaration; end, 'editor', 'Alt+Up', '', '', Self);
+  RegisterCommand('editor.peekDefinition', function: string begin Result := SRes(@SPeekDefinition); end,
+    procedure(ACall: TCommandCall) begin PeekDefinition; end, 'editor', 'Alt+F12', '', '', Self);
   RegisterCommand('editor.codeTemplate', function: string begin Result := SRes(@SCodeTemplates); end,
     procedure(ACall: TCommandCall) begin CodeTemplateCommand; end, 'editor', 'Ctrl+J', '', '', Self);
   RegisterCommand('ide.insight', function: string begin Result := SRes(@SInsightTitle); end,
@@ -5726,7 +5738,7 @@ begin
   if DebugRunning then
     Result := ['run.toggleBreakpoint', 'run.toCursor', 'run.inspect', 'run.evaluate', 'run.addWatch', '-'];
   Result := Result + ['edit.quickFix',
-    '>' + SRes(@SMenuGoTo), 'editor.findDeclaration', 'search.findReferences', 'search.findLocalReferences',
+    '>' + SRes(@SMenuGoTo), 'editor.findDeclaration', 'editor.peekDefinition', 'search.findReferences', 'search.findLocalReferences',
       'search.callHierarchy', 'search.typeHierarchy',
       'editor.back', 'editor.forward', '<', '-',
     'file.close', 'search.browseSymbol', 'editor.completeClass', 'editor.addToDo', 'edit.formatSource',
@@ -6102,12 +6114,90 @@ begin
   end;
 end;
 
+procedure TIdeShell.PeekDefinition;
+begin
+  var Editor := ActiveEditor;
+  if (Editor = nil) or (Tabs.ActivePage = nil) then
+    Exit;
+  { again on its line: closed }
+  if (PeekHost = Editor) and (PeekLine0 = Editor.TextPosition.Line + 1) then
+  begin
+    ClosePeek;
+    Exit;
+  end;
+  var Target: string;
+  var Line, Column: Integer;
+  var Node: TOutlineNode;
+  if not DeclarationAt(Editor, Editor.TextPosition, Target, Line, Column, Node) then
+    Exit;
+  var Lines := UnitText(Target).Replace(#13#10, #10).Split([#10]);
+  { a routine or a type to its end; a declaration without a body to the next blank line or a lesser indentation; 15
+    lines at most }
+  var LastLine := Line;
+  if Assigned(Node) and (Node.EndLine > Line) then
+    LastLine := Node.EndLine
+  else if Line <= Length(Lines) then
+  begin
+    var Indent := Length(Lines[Line - 1]) - Length(TrimLeft(Lines[Line - 1]));
+    while (LastLine < Length(Lines)) and (LastLine < Line + 7) and (Trim(Lines[LastLine]) <> '') and
+      (Length(Lines[LastLine]) - Length(TrimLeft(Lines[LastLine])) >= Indent) do
+      Inc(LastLine);
+  end;
+  LastLine := Min(Min(LastLine, Line + 14), Length(Lines));
+  var Shown: TArray<string> := nil;
+  for var Index := Line - 1 to LastLine - 1 do
+    Shown := Shown + [Lines[Index].Replace(#9, '  ')];
+  if Length(Shown) = 0 then
+    Exit;
+  ClosePeek;
+  PeekHost := Editor;
+  PeekLine0 := Editor.TextPosition.Line + 1;
+  PeekFile := Target;
+  PeekTargetLine := Line;
+  PeekLines := Shown;
+  RefreshCodeLens(Editor, Tabs.ActivePage.Hint);
+end;
+
+procedure TIdeShell.ClosePeek;
+begin
+  var Host := PeekHost;
+  PeekHost := nil;
+  PeekLines := nil;
+  if Host = nil then
+    Exit;
+  for var Index := 0 to Tabs.PageCount - 1 do
+    if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] = Host) then
+      RefreshCodeLens(Host, Tabs.Pages[Index].Hint);
+end;
+
+procedure TIdeShell.AddPeekZone(AEditor: TSCCodeEditor);
+begin
+  var Header := ExtractFileName(PeekFile) + ' (' + IntToStr(PeekTargetLine) + ')';
+  var Shown := PeekLines;
+  var Background := AEditor.Colors.LeftMarginBackground;
+  var Foreground := AEditor.Colors.EditorForeground;
+  AEditor.AddD2DViewZonePainter(PeekLine0, Length(Shown) + 1, 8, procedure(ACanvas: TD2DCanvas; const ARect: TRect)
+    begin
+      var Row := (ARect.Height - 8) div (Length(Shown) + 1);
+      ACanvas.FillRect(ARect, Background);
+      ACanvas.FillRect(Rect(ARect.Left, ARect.Top + 1, ARect.Right, ARect.Top + 3), System.UITypes.TColor($C07830));
+      ACanvas.FillRect(Rect(ARect.Left, ARect.Bottom - 3, ARect.Right, ARect.Bottom - 1), System.UITypes.TColor($C07830));
+      ACanvas.DrawTextRect(Rect(ARect.Left, ARect.Top + 4, ARect.Right, ARect.Top + 4 + Row), Header, taLeftJustify,
+        System.UITypes.TColor($A05000));
+      for var Index := 0 to High(Shown) do
+        ACanvas.DrawTextRect(Rect(ARect.Left, ARect.Top + 4 + Row * (Index + 1), ARect.Right, ARect.Top + 4 + Row * (Index + 2)),
+          Shown[Index], taLeftJustify, Foreground);
+    end);
+end;
+
 procedure TIdeShell.RefreshCodeLens(AEditor: TSCCodeEditor; const AFileName: string);
 begin
   RefreshOverrideMarks(AEditor, AFileName);
   if AEditor = nil then
     Exit;
   AEditor.ClearD2DViewZones;
+  if (AEditor = PeekHost) and (Length(PeekLines) > 0) then
+    AddPeekZone(AEditor);
   if not EditorsCodeLens or not ',.pas,.dpr,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
     Exit;
   var Sources := ProjectSources;
@@ -17062,6 +17152,9 @@ begin
   if not (Sender is TSCCodeEditor) then
     Exit;
   var Editor := TSCCodeEditor(Sender);
+  { Esc: a peeked declaration closed }
+  if (Key = VK_ESCAPE) and (Editor = PeekHost) then
+    ClosePeek;
   if (Key = VK_RETURN) and (Shift = []) then
     CompleteBlockEnd(Editor);
   { the parameter hint: shown after ( or , in a call, gone after ) or Esc }
@@ -20058,6 +20151,28 @@ begin
         var GlyphHint := if GlyphCount > 0 then RenameEditor.LineGlyphs[0].Hint else '';
         RenameEditor.Text := TextBeforeMarks;
         Shell.RefreshOverrideMarks(RenameEditor, ShapesName);
+        { Peek Definition: TDog.Speak's declaration under the caret's line, in a view zone; again: closed }
+        RenameEditor.Text := 'unit Shapes;' + #10 + 'interface' + #10 + 'type' + #10 + '  TDog = class' + #10 +
+          '    procedure Speak;' + #10 + '  end;' + #10 + 'implementation' + #10 + 'procedure TDog.Speak;' + #10 + 'begin' + #10 +
+          '  Speak;' + #10 + 'end;' + #10 + 'end.';
+        var PageBeforePeek := Shell.Tabs.ActivePage;
+        var PeekTab := -1;
+        for var TabIndex := 0 to Shell.Tabs.PageCount - 1 do
+          if (Shell.Tabs.Pages[TabIndex].ControlCount > 0) and (Shell.Tabs.Pages[TabIndex].Controls[0] = RenameEditor) then
+            PeekTab := TabIndex;
+        if PeekTab >= 0 then
+          Shell.Tabs.ActivePage := Shell.Tabs.Pages[PeekTab];
+        RenameEditor.TextPosition := GetPosition(3, 9);
+        Shell.PeekDefinition;
+        var PeekedLines := string.Join('|', Shell.PeekLines);
+        var PeekedHost := Shell.PeekHost = RenameEditor;
+        Shell.PeekDefinition;
+        var PeekClosed := Shell.PeekHost = nil;
+        if Assigned(PageBeforePeek) then
+          Shell.Tabs.ActivePage := PageBeforePeek;
+        RenameEditor.Text := TextBeforeMarks;
+        Shell.RefreshOverrideMarks(RenameEditor, ShapesName);
+        Check('peek definition', PeekedHost and PeekClosed and (PeekedLines = '    procedure Speak;'), PeekedLines);
         Check('override marks', (MarkText = '4v 10v 7^ 13^ ') and (GlyphCount = 4) and GlyphHint.Contains('TDog.Speak') and
           (Length(RenameEditor.LineGlyphs) = 0), MarkText + ' ' + IntToStr(GlyphCount) + ' ' + GlyphHint);
         { remove with: the members of the subject's type get "Box." before them }

@@ -297,6 +297,8 @@ begin
     $28: Name := 'Down';
     $2D: Name := 'Ins';
     { the punctuation keys menus name: Ctrl+. (IDE Insight), Ctrl+/ (comment) }
+    $BA: Name := ';';
+    $BB: Name := '=';
     $BC: Name := ',';
     $BD: Name := '-';
     $BE: Name := '.';

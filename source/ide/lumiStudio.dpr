@@ -571,6 +571,11 @@ type
     DebugValues: TStringList;
     DebugSerial: Integer;
     LastDebugError: string;
+    { Expand Selection's steps (the ranges before each, offsets in the text with LF line ends) for Shrink Selection,
+      in this editor while the selection is the last step's }
+    ExpandHistory: TArray<TPoint>;
+    ExpandEditor: TSCCodeEditor;
+    ExpandLast: TPoint;
     { the last exception lumidbg told of: a language exception's class and message ('' another's) }
     LastExceptionClass, LastExceptionMessage: string;
     { the breakpoints' conditions ("file|line=condition"), the Breakpoints panel; F4 before the program runs }
@@ -870,6 +875,9 @@ type
     procedure WatchNodeDblClick(ANode: TTreeNode);
     { a variables tree's node: its members under it (once, or again with AReload), a placeholder child until then }
     procedure DebugNodeExpand(ANode: TTreeNode);
+    { Edit > Selection: Expand Selection (Shift+Alt+=), Shrink Selection (Shift+Alt+-) }
+    procedure ExpandSelection(AEditor: TSCCodeEditor);
+    procedure ShrinkSelection(AEditor: TSCCodeEditor);
     procedure LoadDebugMembers(ANode: TTreeNode; AReload: Boolean);
     { the debugger's TStrings Visualizer (Delphi's): a string list's strings in a window of their own }
     procedure ShowStringsVisualizer(const AExpression: string);
@@ -2468,6 +2476,11 @@ begin
       if Assigned(ActiveEditor) and not ActiveEditor.MacroIsEmpty then
         ActiveEditor.MacroPlay;
     end, 'edit', '', '', '', Self);
+  { Expand Selection, Shrink Selection (d7studio's keys) }
+  RegisterCommand('edit.expandSelection', function: string begin Result := SRes(@SExpandSelection); end,
+    procedure(ACall: TCommandCall) begin ExpandSelection(ActiveEditor); end, 'edit', 'Shift+Alt+=', '', '', Self);
+  RegisterCommand('edit.shrinkSelection', function: string begin Result := SRes(@SShrinkSelection); end,
+    procedure(ACall: TCommandCall) begin ShrinkSelection(ActiveEditor); end, 'edit', 'Shift+Alt+-', '', '', Self);
   { several carets (Edit > Selection): the next place of the selected text, all of them, a caret above or below }
   RegisterCommand('edit.selectNextOccurrence', function: string begin Result := SRes(@SSelectNextOccurrence); end,
     procedure(ACall: TCommandCall) begin if Assigned(ActiveEditor) then ActiveEditor.SelectNextOccurrence; end, 'edit',
@@ -6749,7 +6762,7 @@ begin
       'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '<',
     'editor.completeClass', 'edit.formatSource', '-',
     'edit.cut', 'edit.copy', 'edit.paste', '-',
-    '>' + SRes(@SMenuSelection), 'edit.selectNextOccurrence', 'edit.selectAllOccurrences', '-', 'edit.addCaretAbove',
+    '>' + SRes(@SMenuSelection), 'edit.expandSelection', 'edit.shrinkSelection', '-', 'edit.selectNextOccurrence', 'edit.selectAllOccurrences', '-', 'edit.addCaretAbove',
       'edit.addCaretBelow', '<',
     'edit.duplicateLine', '-',
     '>' + SRes(@SMenuFolding), 'editor.foldCurrent', 'editor.unfoldCurrent', '-', 'editor.foldMethods', 'editor.foldTypes',
@@ -19652,6 +19665,209 @@ begin
   Result.NewText := AText;
 end;
 
+{ Expand Selection: the smallest range around AStart..AStop (offsets in AText, its line ends LF) that is larger -
+  a word, a dotted name, a bracket's inside then the bracket, the lines, a block's inside then the block (begin, try,
+  case, asm, record, class ... end; repeat ... until), a routine or a type, the whole text; False: none larger }
+function ExpandedRange(const AText: string; AStart, AStop: Integer; out ANewStart, ANewStop: Integer): Boolean;
+var
+  BestStart, BestStop: Integer;
+
+  procedure Consider(AFrom, ATo: Integer);
+  begin
+    if (AFrom <= AStart) and (ATo >= AStop) and (ATo - AFrom > AStop - AStart) and
+      ((BestStart < 0) or (ATo - AFrom < BestStop - BestStart)) then
+    begin
+      BestStart := AFrom;
+      BestStop := ATo;
+    end;
+  end;
+
+  function LineStart(AOffset: Integer): Integer;
+  begin
+    Result := Min(AOffset, Length(AText));
+    while (Result > 0) and (AText[Result] <> #10) do
+      Dec(Result);
+  end;
+
+  function LineStop(AOffset: Integer): Integer;
+  begin
+    Result := Max(AOffset, 0);
+    while (Result < Length(AText)) and (AText[Result + 1] <> #10) do
+      Inc(Result);
+  end;
+
+  { a whole line's offsets from its number (from 1) }
+  function NthLineStart(ALine: Integer): Integer;
+  begin
+    Result := 0;
+    var Line := 1;
+    while (Line < ALine) and (Result < Length(AText)) do
+    begin
+      if AText[Result + 1] = #10 then
+        Inc(Line);
+      Inc(Result);
+    end;
+  end;
+
+begin
+  BestStart := -1;
+  BestStop := -1;
+  var Tokens := Tokenize(AText);
+  var Count := Length(Tokens) - 1;
+  var Brackets: TArray<Integer> := nil;
+  var Blocks: TArray<Integer> := nil;
+  for var Index := 0 to Count - 1 do
+  begin
+    var Token := Tokens[Index];
+    var TokenStop := Token.Offset + Length(Token.Text);
+    Consider(Token.Offset, TokenStop);
+    { a dotted name from here }
+    if Token.Kind = tkIdentifier then
+    begin
+      var Last := Index;
+      while (Last + 2 < Count) and (Tokens[Last + 1].Text = '.') and (Tokens[Last + 2].Kind = tkIdentifier) do
+        Inc(Last, 2);
+      if Last > Index then
+        Consider(Token.Offset, Tokens[Last].Offset + Length(Tokens[Last].Text));
+    end;
+    { brackets: their inside, then them }
+    if (Token.Kind = tkSymbol) and ((Token.Text = '(') or (Token.Text = '[')) then
+      Brackets := Brackets + [Index]
+    else if (Token.Kind = tkSymbol) and ((Token.Text = ')') or (Token.Text = ']')) and (Brackets <> nil) then
+    begin
+      var Open := Brackets[High(Brackets)];
+      SetLength(Brackets, Length(Brackets) - 1);
+      if Index > Open + 1 then
+        Consider(Tokens[Open + 1].Offset, Tokens[Index - 1].Offset + Length(Tokens[Index - 1].Text));
+      Consider(Tokens[Open].Offset, TokenStop);
+    end;
+    { blocks: their inside, then them (with the ; after their end) }
+    if Token.Kind = tkIdentifier then
+    begin
+      var Word := Token.Lower;
+      var Opens := (Word = 'begin') or (Word = 'try') or (Word = 'case') or (Word = 'asm') or (Word = 'record') or
+        (Word = 'repeat') or ((Word = 'class') and (Index > 0) and (Tokens[Index - 1].Text = '=') and
+        (Tokens[Index + 1].Text <> ';') and not SameText(Tokens[Index + 1].Text, 'of'));
+      if Opens then
+        Blocks := Blocks + [Index]
+      else if ((Word = 'end') or (Word = 'until')) and (Blocks <> nil) then
+      begin
+        var Open := Blocks[High(Blocks)];
+        SetLength(Blocks, Length(Blocks) - 1);
+        var Close := Index;
+        { until: its condition up to the ; }
+        if Word = 'until' then
+          while (Close + 1 < Count) and (Tokens[Close + 1].Text <> ';') do
+            Inc(Close);
+        if Index > Open + 1 then
+          Consider(Tokens[Open + 1].Offset, Tokens[Index - 1].Offset + Length(Tokens[Index - 1].Text));
+        var Stop := Tokens[Close].Offset + Length(Tokens[Close].Text);
+        if (Close + 1 < Count) and (Tokens[Close + 1].Text = ';') then
+          Stop := Tokens[Close + 1].Offset + 1;
+        Consider(Tokens[Open].Offset, Stop);
+      end;
+    end;
+  end;
+  { the lines (without the blanks around them) }
+  var First := LineStart(AStart);
+  var LastStop := LineStop(AStop);
+  while (First < LastStop) and CharInSet(AText[First + 1], [' ', #9, #10]) do
+    Inc(First);
+  while (LastStop > First) and CharInSet(AText[LastStop], [' ', #9, #13]) do
+    Dec(LastStop);
+  Consider(First, LastStop);
+  { the routines and types: their whole lines }
+  var Outline := ParseOutline(AText);
+  try
+    for var Index := 0 to Outline.Root.Count - 1 do
+      if Outline.Root[Index].EndLine >= Outline.Root[Index].Line then
+        Consider(NthLineStart(Outline.Root[Index].Line), LineStop(NthLineStart(Outline.Root[Index].EndLine)));
+    for var TypeNode in Outline.Types do
+      if TypeNode.EndLine >= TypeNode.Line then
+        Consider(NthLineStart(TypeNode.Line), LineStop(NthLineStart(TypeNode.EndLine)));
+  finally
+    Outline.Free;
+  end;
+  Consider(0, Length(AText));
+  Result := BestStart >= 0;
+  ANewStart := BestStart;
+  ANewStop := BestStop;
+end;
+
+{ an editor position (Char from 1, Line from 0) as an offset in its text with LF line ends, and back }
+function EditorOffset(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition): Integer;
+begin
+  Result := 0;
+  for var Line := 0 to Min(APosition.Line, AEditor.Lines.Count) - 1 do
+    Inc(Result, Length(AEditor.Lines[Line]) + 1);
+  Inc(Result, APosition.Char - 1);
+end;
+
+function EditorPosition(AEditor: TSCCodeEditor; AOffset: Integer): TTextEditorTextPosition;
+begin
+  var Line := 0;
+  var Left := AOffset;
+  while (Line < AEditor.Lines.Count - 1) and (Left > Length(AEditor.Lines[Line])) do
+  begin
+    Dec(Left, Length(AEditor.Lines[Line]) + 1);
+    Inc(Line);
+  end;
+  Result := GetPosition(Left + 1, Line);
+end;
+
+procedure TIdeShell.ExpandSelection(AEditor: TSCCodeEditor);
+begin
+  if AEditor = nil then
+    Exit;
+  var Start, Stop: Integer;
+  if AEditor.SelectionAvailable then
+  begin
+    Start := EditorOffset(AEditor, AEditor.SelectionStartPosition);
+    Stop := EditorOffset(AEditor, AEditor.SelectionEndPosition);
+  end
+  else
+  begin
+    Start := EditorOffset(AEditor, AEditor.TextPosition);
+    Stop := Start;
+  end;
+  var NewStart, NewStop: Integer;
+  if not ExpandedRange(AEditor.Text.Replace(#13#10, #10), Start, Stop, NewStart, NewStop) then
+    Exit;
+  { a step after the last: kept for Shrink Selection; another selection starts again }
+  if (ExpandEditor <> AEditor) or (ExpandLast <> Point(Start, Stop)) then
+    ExpandHistory := nil;
+  ExpandHistory := ExpandHistory + [Point(Start, Stop)];
+  ExpandEditor := AEditor;
+  ExpandLast := Point(NewStart, NewStop);
+  AEditor.SelectionStartPosition := EditorPosition(AEditor, NewStart);
+  AEditor.SelectionEndPosition := EditorPosition(AEditor, NewStop);
+end;
+
+procedure TIdeShell.ShrinkSelection(AEditor: TSCCodeEditor);
+begin
+  if (AEditor = nil) or (AEditor <> ExpandEditor) or (ExpandHistory = nil) then
+    Exit;
+  { only while the selection is Expand Selection's last }
+  var Start := if AEditor.SelectionAvailable then EditorOffset(AEditor, AEditor.SelectionStartPosition)
+    else EditorOffset(AEditor, AEditor.TextPosition);
+  var Stop := if AEditor.SelectionAvailable then EditorOffset(AEditor, AEditor.SelectionEndPosition) else Start;
+  if Point(Start, Stop) <> ExpandLast then
+  begin
+    ExpandHistory := nil;
+    Exit;
+  end;
+  var Before := ExpandHistory[High(ExpandHistory)];
+  SetLength(ExpandHistory, Length(ExpandHistory) - 1);
+  ExpandLast := Before;
+  if Before.X = Before.Y then
+    AEditor.TextPosition := EditorPosition(AEditor, Before.X)
+  else
+  begin
+    AEditor.SelectionStartPosition := EditorPosition(AEditor, Before.X);
+    AEditor.SelectionEndPosition := EditorPosition(AEditor, Before.Y);
+  end;
+end;
+
 { how many edits (a character put, removed, changed, two swapped) make A into B, without regard to case }
 function EditDistance(const A, B: string): Integer;
 begin
@@ -20309,6 +20525,8 @@ begin
     VK_RETURN: Name := 'Enter';
     VK_DELETE: Name := 'Del';
     VK_END: Name := 'End';
+    $BA: Name := ';';
+    $BB: Name := '=';
     $BC: Name := ',';
     $BD: Name := '-';
     $BE: Name := '.';
@@ -23332,6 +23550,45 @@ begin
       if Assigned(CompilerFixPage) then
         Shell.Tabs.ActivePage := CompilerFixPage;
       SysUtils.DeleteFile(CompilerFixFile);
+      { Expand Selection: from a caret in an argument - it, the arguments, the brackets, the line, the block, the
+        routine, the whole text; from a name in a dotted one - the dotted name first; Shrink Selection back }
+      var ExpandText := 'unit E;' + #10 + 'implementation' + #10 + 'procedure P;' + #10 + 'begin' + #10 +
+        '  Foo.Bar(Alpha, B);' + #10 + 'end;' + #10 + 'end.';
+      var ExpandSteps := '';
+      var StepStart := ExpandText.IndexOf('Alpha') + 2;
+      var StepStop := StepStart;
+      var NextStart, NextStop: Integer;
+      while ExpandedRange(ExpandText, StepStart, StepStop, NextStart, NextStop) do
+      begin
+        ExpandSteps := ExpandSteps + '[' + Copy(ExpandText, NextStart + 1, NextStop - NextStart).Replace(#10, '/') + ']';
+        StepStart := NextStart;
+        StepStop := NextStop;
+      end;
+      var DottedStart: Integer := ExpandText.IndexOf('Bar') + 1;
+      var DottedStop: Integer;
+      var DottedOk := ExpandedRange(ExpandText, DottedStart, DottedStart, DottedStart, DottedStop) and
+        ExpandedRange(ExpandText, DottedStart, DottedStop, DottedStart, DottedStop) and
+        (Copy(ExpandText, DottedStart + 1, DottedStop - DottedStart) = 'Foo.Bar');
+      var ExpandFile := ExtractFilePath(MainFile) + 'ExpandSelection.pas';
+      TFile.WriteAllText(ExpandFile, ExpandText.Replace(#10, sLineBreak), TEncoding.UTF8);
+      var ExpandPage := Shell.Tabs.ActivePage;
+      var ExpandEditor := Shell.OpenFile(ExpandFile);
+      ExpandEditor.TextPosition := GetPosition(12, 4);
+      ExecuteCommand('edit.expandSelection');
+      ExecuteCommand('edit.expandSelection');
+      var SelectionExpanded := ExpandEditor.SelectedText;
+      ExecuteCommand('edit.shrinkSelection');
+      var Shrunk := ExpandEditor.SelectedText;
+      ExpandEditor.Modified := False;
+      ExecuteCommand('file.close');
+      if Assigned(ExpandPage) then
+        Shell.Tabs.ActivePage := ExpandPage;
+      SysUtils.DeleteFile(ExpandFile);
+      Check('expand and shrink selection', (ExpandSteps = '[Alpha][Alpha, B][(Alpha, B)][Foo.Bar(Alpha, B);]' +
+        '[begin/  Foo.Bar(Alpha, B);/end;][procedure P;/begin/  Foo.Bar(Alpha, B);/end;]' +
+        '[unit E;/implementation/procedure P;/begin/  Foo.Bar(Alpha, B);/end;/end.]') and DottedOk and
+        (SelectionExpanded = 'Alpha, B') and (Shrunk = 'Alpha') and (KeyShortcutText($BB, True, False, True) = 'Shift+Alt+='),
+        ExpandSteps + ' / ' + SelectionExpanded + ' / ' + Shrunk);
       Check('compiler error quick fixes', CompilerFixed.Contains('  Counter := 3; |   Counter := 4; |   if Counter > 0 then |') and
         CompilerFixed.Contains('while Counter > 0 do Counter := 1;') and CompilerFixed.Contains('procedure TThing.Missing;') and
         (Length(SimilarNames('Alpha Beta Alphx', 'Alpah')) = 2) and (EditDistance('Countr', 'Counter') = 1),

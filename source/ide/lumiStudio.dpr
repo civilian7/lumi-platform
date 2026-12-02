@@ -26,7 +26,7 @@
 uses
   SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
-  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCTheme, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCDirect2D,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, Insight.Metrics, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCTheme, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCDirect2D,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
   Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, TextEditor.CodeFolding.Ranges,
   { SC's own screen text in the current language: the packages' resourcestring
@@ -416,8 +416,10 @@ type
     { the Tools menu's programs (%LOCALAPPDATA%\Lumi\lumiStudio\tools.json) }
     ExternalTools: TArray<TExternalTool>;
     { code metrics: each routine's lines and decisions (most complex first); the units' uses among themselves }
-    MetricsList: TListBox;
-    MetricsPlaces: TArray<TCodePlace>;
+    MetricsTree: TTreeView;
+    { the CSV rows of the last measure (Export), only what breaks a limit when MetricsOutsideOnly }
+    MetricsRows: TArray<string>;
+    MetricsOutsideOnly: Boolean;
     DependencyTree: TTreeView;
     { Delphi's Event Log: what the debugger told (start, stops, exceptions, output, the end), timed }
     EventLog: TListBox;
@@ -1235,7 +1237,7 @@ type
     function ResourceFor(const AFolder, AFileName: string): TProjectResource;
     procedure ResourcesDialog;
     procedure RefreshMetrics;
-    procedure MetricsDblClick(ASender: TObject; AIndex: Integer);
+    procedure ExportMetrics;
     procedure RefreshDependencies;
     procedure FileTreeDblClick(ANode: TTreeNode);
     procedure FileFilterChange(Sender: TObject);
@@ -1837,9 +1839,20 @@ begin
   FileTree.Align := alClient;
   FileTree.OnNodeDblClick := FileTreeDblClick;
   NewPanel('files', FilesPanel, RightDock);
-  MetricsList := TListBox.Create(Self);
-  MetricsList.OnDblClickItem := MetricsDblClick;
-  NewPanel('metrics', MetricsList, BottomDock);
+  MetricsTree := TTreeView.Create(Self);
+  MetricsTree.OnNodeDblClick := ClassTreeDblClick;
+  NewPanel('metrics', MetricsTree, BottomDock);
+  SetPanelMenu('metrics', procedure(APopup: TSCPopupMenu)
+    begin
+      var Outside := APopup.AddItem(SRes(@SMetricsOutsideOnly), procedure(ASender: TObject)
+        begin
+          MetricsOutsideOnly := not MetricsOutsideOnly;
+          RefreshMetrics;
+        end);
+      Outside.Checked := MetricsOutsideOnly;
+      APopup.AddItem(SRes(@SMetricsExport), procedure(ASender: TObject) begin ExportMetrics; end).Enabled :=
+        Length(MetricsRows) > 1;
+    end);
   DependencyTree := TTreeView.Create(Self);
   DependencyTree.OnNodeDblClick := FileTreeDblClick;
   NewPanel('dependencies', DependencyTree, RightDock);
@@ -4051,20 +4064,31 @@ begin
       Inc(Result);
 end;
 
+{ Project > Metrics, as RAD Studio's QA Metrics: a unit (its lines, routines, complexity, average maintainability), its
+  classes (methods, weighted methods - WMC -, the most complex) and their routines (Insight.Metrics' values), the
+  routines without a class under the unit; the worst first. A double click opens the code. }
 procedure TIdeShell.RefreshMetrics;
 type
-  TRow = record
-    Text: string;
-    Complexity: Integer;
-    Place: TCodePlace;
+  TMeasured = record
+    Name, ClassName: string;
+    Line: Integer;
+    Values: TRoutineMetrics;
   end;
 begin
-  var Rows: TArray<TRow> := nil;
-  if FFolder <> '' then
+  var Limits := TMetricLimits.Default;
+  var Invariant := TFormatSettings.Invariant;
+  MetricsRows := ['unit,class,routine,line,lines,code lines,comment lines,parameters,complexity,nesting,' +
+    'halstead length,halstead vocabulary,halstead volume,halstead difficulty,halstead effort,maintainability'];
+  MetricsTree.RootNodes.BeginUpdate;
+  try
+    MetricsTree.RootNodes.Clear;
+    if FFolder = '' then
+      Exit;
     for var FileName in SearchFiles('*.pas;*.dpr', FFolder) do
     begin
       var Lines := UnitText(FileName).Replace(#13#10, #10).Split([#10]);
       var Outline := Outlines.Outline(FileName, string.Join(#10, Lines));
+      var Measured: TArray<TMeasured> := nil;
       for var Index := 0 to Outline.Root.Count - 1 do
       begin
         var Body := Outline.Root[Index];
@@ -4073,44 +4097,116 @@ begin
         var Text := '';
         for var LineIndex := Body.Line - 1 to Min(Body.EndLine - 1, High(Lines)) do
           Text := Text + Lines[LineIndex] + #10;
-        var Row: TRow;
-        Row.Complexity := RoutineComplexity(Text);
-        Row.Text := Format('%3d   %4d   %s.%s', [Row.Complexity, Body.EndLine - Body.Line + 1, ChangeFileExt(ExtractFileName(FileName), ''),
-          Body.Name]);
-        Row.Place.FileName := FileName;
-        Row.Place.Line := Body.Line;
-        Row.Place.Column := 1;
-        Rows := Rows + [Row];
+        var Item: TMeasured;
+        Item.Name := Body.Name;
+        Item.ClassName := if Body.Name.Contains('.') then Copy(Body.Name, 1, Body.Name.LastIndexOf('.')) else '';
+        Item.Line := Body.Line;
+        Item.Values := MeasureRoutine(Text);
+        Measured := Measured + [Item];
+      end;
+      if Measured = nil then
+        Continue;
+      { the most complex first }
+      for var Outer := 1 to High(Measured) do
+        for var Inner := Outer downto 1 do
+        begin
+          if Measured[Inner].Values.Complexity <= Measured[Inner - 1].Values.Complexity then
+            Break;
+          var Swap := Measured[Inner];
+          Measured[Inner] := Measured[Inner - 1];
+          Measured[Inner - 1] := Swap;
+        end;
+      var UnitName := ChangeFileExt(ExtractFileName(FileName), '');
+      var TotalComplexity := 0;
+      var TotalMaintainability := 0;
+      var Shown := 0;
+      for var Item in Measured do
+      begin
+        Inc(TotalComplexity, Item.Values.Complexity);
+        Inc(TotalMaintainability, Item.Values.Maintainability);
+        MetricsRows := MetricsRows + [Format('%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%s,%s,%d', [UnitName, Item.ClassName,
+          Item.Name, Item.Line, Item.Values.Lines, Item.Values.CodeLines, Item.Values.CommentLines, Item.Values.Parameters,
+          Item.Values.Complexity, Item.Values.Nesting, Item.Values.Length, Item.Values.Vocabulary,
+          FormatFloat('0.0', Item.Values.Volume, Invariant), FormatFloat('0.0', Item.Values.Difficulty, Invariant),
+          FormatFloat('0', Item.Values.Effort, Invariant), Item.Values.Maintainability])];
+        if not MetricsOutsideOnly or OutsideLimits(Item.Values, Limits) then
+          Inc(Shown);
+      end;
+      if Shown = 0 then
+        Continue;
+      var UnitNode := TTreeNode(MetricsTree.RootNodes.Add);
+      UnitNode.Text := Format(SRes(@SMetricsUnit), [ExtractFileName(FileName), Length(Lines), Length(Measured), TotalComplexity,
+        TotalMaintainability div Length(Measured)]);
+      UnitNode.Hint := FileName;
+      UnitNode.Tag := 1;
+      { the classes in the order their most complex method comes }
+      var ClassNodes := TStringList.Create;
+      try
+        for var Item in Measured do
+        begin
+          if MetricsOutsideOnly and not OutsideLimits(Item.Values, Limits) then
+            Continue;
+          var Parent := UnitNode;
+          if Item.ClassName <> '' then
+          begin
+            var Known := ClassNodes.IndexOf(LowerCase(Item.ClassName));
+            if Known >= 0 then
+              Parent := TTreeNode(ClassNodes.Objects[Known])
+            else
+            begin
+              var Methods := 0;
+              var Weighted := 0;
+              var Highest := 0;
+              for var Other in Measured do
+                if SameText(Other.ClassName, Item.ClassName) then
+                begin
+                  Inc(Methods);
+                  Inc(Weighted, Other.Values.Complexity);
+                  Highest := Max(Highest, Other.Values.Complexity);
+                end;
+              Parent := UnitNode.AddChild(Format(SRes(@SMetricsClass), [Item.ClassName, Methods, Weighted, Highest]));
+              Parent.Hint := FileName;
+              Parent.Tag := Item.Line;
+              ClassNodes.AddObject(LowerCase(Item.ClassName), Parent);
+            end;
+          end;
+          var Shown_ := Item.Name.Substring(if Item.ClassName <> '' then Item.ClassName.Length + 1 else 0);
+          var Node := Parent.AddChild(Format(SRes(@SMetricsRoutine), [Shown_, Item.Values.Complexity, Item.Values.Nesting,
+            Item.Values.Lines, Item.Values.CodeLines, Item.Values.CommentLines, Item.Values.Parameters,
+            Round(Item.Values.Volume), Item.Values.Difficulty, Item.Values.Maintainability]));
+          Node.Hint := FileName;
+          Node.Tag := Item.Line;
+          { past a limit: bold, its class and unit too }
+          if OutsideLimits(Item.Values, Limits) then
+          begin
+            Node.Bold := True;
+            Parent.Bold := True;
+            UnitNode.Bold := True;
+          end;
+        end;
+      finally
+        ClassNodes.Free;
       end;
     end;
-  { the most complex first, then the longest }
-  for var Outer := 1 to High(Rows) do
-    for var Inner := Outer downto 1 do
-    begin
-      if Rows[Inner].Complexity <= Rows[Inner - 1].Complexity then
-        Break;
-      var Swap := Rows[Inner];
-      Rows[Inner] := Rows[Inner - 1];
-      Rows[Inner - 1] := Swap;
-    end;
-  MetricsPlaces := nil;
-  MetricsList.Items.BeginUpdate;
-  try
-    MetricsList.Items.Clear;
-    for var Row in Rows do
-    begin
-      MetricsList.Items.Add(Row.Text);
-      MetricsPlaces := MetricsPlaces + [Row.Place];
-    end;
   finally
-    MetricsList.Items.EndUpdate;
+    MetricsTree.RootNodes.EndUpdate;
   end;
 end;
 
-procedure TIdeShell.MetricsDblClick(ASender: TObject; AIndex: Integer);
+procedure TIdeShell.ExportMetrics;
 begin
-  if (AIndex >= 0) and (AIndex <= High(MetricsPlaces)) then
-    GoToPlace(MetricsPlaces[AIndex]);
+  if Length(MetricsRows) <= 1 then
+    Exit;
+  var SaveDialog := UI.Dialogs.TFileSaveDialog.Create(nil);
+  try
+    SaveDialog.DefaultExt := 'csv';
+    SaveDialog.Filter := 'CSV (*.csv)|*.csv';
+    if not SaveDialog.Execute(Handle) then
+      Exit;
+    TFile.WriteAllText(SaveDialog.FileName, string.Join(sLineBreak, MetricsRows) + sLineBreak, TEncoding.UTF8);
+  finally
+    SaveDialog.Free;
+  end;
 end;
 
 procedure TIdeShell.RefreshDependencies;
@@ -19172,8 +19268,25 @@ begin
       var DependencyText := '';
       for var Index := 0 to Shell.DependencyTree.RootNodes.Count - 1 do
         DependencyText := DependencyText + TTreeNode(Shell.DependencyTree.RootNodes.Items[Index]).Text + ' ';
-      Check('code metrics and dependencies', (Shell.MetricsList.Items.Count > 0) and (Pos('Shapes', DependencyText) > 0),
-        IntToStr(Shell.MetricsList.Items.Count) + ' / ' + DependencyText);
+      Check('code metrics and dependencies', (Shell.MetricsTree.RootNodes.Count > 0) and (Length(Shell.MetricsRows) > 1) and
+        (Pos('Shapes', DependencyText) > 0), IntToStr(Shell.MetricsTree.RootNodes.Count) + ' / ' + DependencyText);
+      { its picture (out: metrics.bmp): the tree opened, then the error list in front again }
+      Shell.MetricsTree.ExpandAll;
+      Shell.ShowBottomPanel('metrics');
+      Pump;
+      Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'metrics.bmp');
+      Shell.ShowBottomPanel('errors');
+      { a routine's measures: its parameters, nesting, Halstead's counts; a long nested one is outside the limits }
+      var Measured := MeasureRoutine('function Twice(const A, B: Integer; C: string): Integer;' + #10 + 'begin' + #10 +
+        '  // twice' + #10 + '  if A > 0 then' + #10 + '  begin' + #10 + '    Result := A * 2;' + #10 + '  end' + #10 + '  else' + #10 +
+        '    Result := B;' + #10 + 'end;');
+      Check('code metrics: a routine', (Measured.Parameters = 3) and (Measured.Nesting = 1) and (Measured.Complexity = 2) and
+        (Measured.CommentLines = 1) and (Measured.Lines = 10) and (Measured.CodeLines = 9) and (Measured.DistinctOperands > 3) and
+        (Measured.Volume > 0) and (Measured.Maintainability > 0) and (Measured.Maintainability <= 100) and
+        not OutsideLimits(Measured, TMetricLimits.Default),
+        Format('params %d nesting %d cc %d comments %d lines %d code %d n2 %d V %.1f MI %d', [Measured.Parameters,
+        Measured.Nesting, Measured.Complexity, Measured.CommentLines, Measured.Lines, Measured.CodeLines,
+        Measured.DistinctOperands, Measured.Volume, Measured.Maintainability]));
       { resources: a file added as one, written into lumi.json and read back }
       var LogoFile := TPath.Combine(Project, 'logo.ico');
       TFile.WriteAllText(LogoFile, 'x');

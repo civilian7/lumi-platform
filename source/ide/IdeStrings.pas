@@ -72,6 +72,11 @@ resourcestring
   SProjectLeakReport = '종료할 때 메모리 누수 보고';
   SOptionsUIFont = '화면 글꼴';
   SOptionsUIFontSize = '크기';
+  SMetricsUnit = '%s — %d줄, 루틴 %d, 복잡도 합 %d, 유지보수성 평균 %d';
+  SMetricsClass = '%s — 메서드 %d, WMC %d, 최대 복잡도 %d';
+  SMetricsRoutine = '%s — 복잡도 %d, 중첩 %d, %d줄(코드 %d, 주석 %d), 매개변수 %d, 볼륨 %d, 난이도 %.1f, 유지보수성 %d';
+  SMetricsOutsideOnly = '한도를 넘는 것만(&O)';
+  SMetricsExport = 'CSV로 내보내기(&E)...';
   SPromptFileName = '이름';
   SDeclarationNotFound = '선언을 찾지 못했습니다';
   SParameterHint = '매개변수 힌트';
@@ -386,7 +391,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..351] of TSCResStringItem = (
+  IdeStringItems: array[0..356] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -443,6 +448,11 @@ const
     (Res: @SProjectLeakReport; Name: 'SProjectLeakReport'),
     (Res: @SOptionsUIFont; Name: 'SOptionsUIFont'),
     (Res: @SOptionsUIFontSize; Name: 'SOptionsUIFontSize'),
+    (Res: @SMetricsUnit; Name: 'SMetricsUnit'),
+    (Res: @SMetricsClass; Name: 'SMetricsClass'),
+    (Res: @SMetricsRoutine; Name: 'SMetricsRoutine'),
+    (Res: @SMetricsOutsideOnly; Name: 'SMetricsOutsideOnly'),
+    (Res: @SMetricsExport; Name: 'SMetricsExport'),
     (Res: @SPromptFileName; Name: 'SPromptFileName'),
     (Res: @SDeclarationNotFound; Name: 'SDeclarationNotFound'),
     (Res: @SParameterHint; Name: 'SParameterHint'),

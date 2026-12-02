@@ -28,7 +28,7 @@ uses
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  Win32.System.Memory, IdeAssistant, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
+  Win32.System.Memory, IdeAssistant, Insight.Syntax, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
@@ -382,6 +382,11 @@ type
     InsightTimer: UI.Timers.TTimer;
     InsightRunning: Boolean;
     InsightErrors: Integer;
+    { the last check's diagnostics (lumi check, a build) with the folder they name files in and where that
+      is, and the quick syntax check's of the edited units (Insight.Syntax: at once, without the compiler) }
+    CheckedDiagnostics: TArray<TDiagnostic>;
+    CheckedFrom, CheckedTo: string;
+    QuickDiagnostics: TArray<TDiagnostic>;
     { the code insight's outlines of the open and the project's units (parsed again only when changed) }
     Outlines: TOutlineCache;
     { the parameter hint over the caret }
@@ -465,6 +470,10 @@ type
       amber) - after a build, and after typing stops (a check of the project with the unsaved texts, in a
       copy of the folder, beside the IDE); AFrom..ATo maps a copy's paths back to the project's }
     procedure MarkDiagnostics(const ADiagnostics: TArray<TDiagnostic>; const AFrom: string = ''; const ATo: string = '');
+    { the marks again: the last check's and the quick ones (a line the check marked is not marked twice) }
+    procedure ShowDiagnostics;
+    { an editor's text through the quick syntax check (a Pascal source); its marks shown }
+    procedure QuickCheck(AEditor: TSCCodeEditor; const AFileName: string);
     procedure EditorChanged(Sender: TObject);
     procedure InsightTick(Sender: TObject);
     function InsightShadow: string;
@@ -14051,6 +14060,56 @@ end;
 
 procedure TIdeShell.MarkDiagnostics(const ADiagnostics: TArray<TDiagnostic>; const AFrom, ATo: string);
 begin
+  CheckedDiagnostics := ADiagnostics;
+  CheckedFrom := AFrom;
+  CheckedTo := ATo;
+  ShowDiagnostics;
+end;
+
+procedure TIdeShell.QuickCheck(AEditor: TSCCodeEditor; const AFileName: string);
+begin
+  var Kept: TArray<TDiagnostic> := nil;
+  for var Diagnostic in QuickDiagnostics do
+    if not SameText(Diagnostic.FileName, AFileName) then
+      Kept := Kept + [Diagnostic];
+  var Extension := LowerCase(ExtractFileExt(AFileName));
+  if (Extension = '.pas') or (Extension = '.dpr') or (Extension = '.dpk') or (Extension = '.pp') or (Extension = '.lpr') then
+    for var Found in QuickSyntaxErrors(AEditor.Text) do
+    begin
+      var Diagnostic: TDiagnostic;
+      Diagnostic.FileName := AFileName;
+      Diagnostic.Line := Found.Line;
+      Diagnostic.Column := Found.Column;
+      Diagnostic.Severity := 'error';
+      Diagnostic.Message := Found.Message;
+      Kept := Kept + [Diagnostic];
+    end;
+  QuickDiagnostics := Kept;
+  ShowDiagnostics;
+end;
+
+procedure TIdeShell.ShowDiagnostics;
+begin
+  { the check's files where they are, then the quick marks on lines it has not marked }
+  var ADiagnostics: TArray<TDiagnostic> := nil;
+  for var Diagnostic in CheckedDiagnostics do
+  begin
+    var Mapped := Diagnostic;
+    if (CheckedFrom <> '') and SameText(Copy(Mapped.FileName, 1, Length(CheckedFrom)), CheckedFrom) then
+      Mapped.FileName := CheckedTo + Copy(Mapped.FileName, Length(CheckedFrom) + 1, MaxInt);
+    ADiagnostics := ADiagnostics + [Mapped];
+  end;
+  for var Quick in QuickDiagnostics do
+  begin
+    var Marked := False;
+    for var Diagnostic in ADiagnostics do
+      if (Diagnostic.Line = Quick.Line) and SameText(ExpandFileName(Diagnostic.FileName), ExpandFileName(Quick.FileName)) then
+        Marked := True;
+    if not Marked then
+      ADiagnostics := ADiagnostics + [Quick];
+  end;
+  var AFrom := '';
+  var ATo := '';
   InsightErrors := 0;
   for var Index := 0 to Tabs.PageCount - 1 do
   begin
@@ -14105,7 +14164,7 @@ begin
   { the names' kinds are made again at the next paint }
   NameKindsEditor := nil;
   { typing: the check waits until it stops }
-  if Assigned(InsightTimer) and HasProject and (Sender is TSCCodeEditor) then
+  if Assigned(InsightTimer) and (Sender is TSCCodeEditor) then
   begin
     InsightTimer.Enabled := False;
     InsightTimer.Enabled := True;
@@ -14120,6 +14179,10 @@ end;
 procedure TIdeShell.InsightTick(Sender: TObject);
 begin
   InsightTimer.Enabled := False;
+  { the active unit's sure mistakes at once; the compiler's check (a project's) after }
+  var Active := ActiveEditor;
+  if Assigned(Active) and Assigned(Tabs.ActivePage) then
+    QuickCheck(Active, Tabs.ActivePage.Hint);
   if InsightRunning or not HasProject then
     Exit;
   InsightRunning := True;
@@ -16433,6 +16496,49 @@ begin
       Shell.MarkDiagnostics([]);
       Check('error insight', Underlined and HintMarked and (Shell.EditorForFile(MainFile).DiagnosticCount = 0),
         BoolToStr(HintMarked, True));
+      { Error Insight without the compiler: the quick syntax check of the text - a begin without its end, a
+        string cut by its line's end, an end without a block; none in a good unit (nor in this IDE's own
+        sources: a false mark there is a bug) }
+      var QuickFound := function(const AText: string): string
+        begin
+          Result := '';
+          for var Found in QuickSyntaxErrors(AText) do
+            Result := Result + Format('%d:%d %s;', [Found.Line, Found.Column, Found.Message]);
+        end;
+      var GoodUnit := 'unit A;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak + '  TA = class(TObject)' + sLineBreak +
+        '    procedure P;' + sLineBreak + '  end;' + sLineBreak + '  TB = class;' + sLineBreak + '  TR = record case Integer of 0: (X: Integer); end;' +
+        sLineBreak + 'implementation' + sLineBreak + 'procedure TA.P;' + sLineBreak + 'begin' + sLineBreak +
+        '  var S := case 1 of 1: ''a'' else ''b'';' + sLineBreak + '  try repeat until True; finally end;' + sLineBreak + 'end;' + sLineBreak + 'end.';
+      var QuickGood := QuickFound(GoodUnit);
+      var QuickNoEnd := QuickFound(GoodUnit.Replace('  try repeat', '  begin try repeat'));
+      var QuickString := QuickFound(GoodUnit.Replace('''a''', '''a'));
+      var QuickStray := QuickFound('unit A;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + 'end;' + sLineBreak + 'end.');
+      var QuickBracket := QuickFound(GoodUnit.Replace('(X: Integer)', '(X: Integer'));
+      { Delphi's forms: a keyword as a name (&End, function Match), a type helper, the branches one build takes,
+        a try expression, a unit's begin as its initialization }
+      var QuickDelphi := QuickFound('unit B;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak + '  I = interface' + sLineBreak +
+        '    function &End: Integer;' + sLineBreak + '    function Match: Integer;' + sLineBreak + '  end;' + sLineBreak +
+        '  H = type helper for Integer' + sLineBreak + '    procedure P;' + sLineBreak + '  end;' + sLineBreak + 'implementation' + sLineBreak +
+        'procedure H.P;' + sLineBreak + 'begin' + sLineBreak + '{$IFDEF NEVER}' + sLineBreak + '  if True then begin' + sLineBreak + '{$ELSE}' +
+        sLineBreak + '  begin' + sLineBreak + '{$ENDIF}' + sLineBreak + '  end;' + sLineBreak + '  if not (try True except False) then;' + sLineBreak +
+        'end;' + sLineBreak + 'begin' + sLineBreak + 'end.');
+      var OwnSources := '';
+      { the sources from the exe's folder up (bin, or a pilot's copy under out) }
+      var SourceRoot := ExtractFilePath(ParamStr(0));
+      while (Length(SourceRoot) > 3) and not DirectoryExists(SourceRoot + 'source\insight') do
+        SourceRoot := ExtractFilePath(ExcludeTrailingPathDelimiter(SourceRoot));
+      var OwnFiles: TArray<string> := if DirectoryExists(SourceRoot + 'source\insight') then
+        TDirectory.GetFiles(SourceRoot + 'source\insight', '*.pas') else ['missing source\insight'];
+      for var OwnFile in OwnFiles do
+        if not FileExists(OwnFile) then
+          OwnSources := OwnSources + OwnFile
+        else if QuickFound(TFile.ReadAllText(OwnFile)) <> '' then
+          OwnSources := OwnSources + ExtractFileName(OwnFile) + ' ' + QuickFound(TFile.ReadAllText(OwnFile));
+      Check('quick syntax check', (QuickGood = '') and QuickNoEnd.Contains('"begin" without its end') and
+        QuickString.Contains('string not closed') and QuickStray.StartsWith('4:1 "end" without a block') and
+        QuickBracket.Contains('"(" not closed') and (QuickDelphi = '') and (OwnSources = ''),
+        Format('good [%s] noend [%s] string [%s] stray [%s] bracket [%s] delphi [%s] own [%s]', [QuickGood, QuickNoEnd, QuickString, QuickStray,
+          QuickBracket, QuickDelphi, OwnSources]));
       { code templates: forb typed, Ctrl+J - the loop with the caret after "to " }
       var TemplateEditor := Shell.EditorForFile(MainFile);
       if Assigned(TemplateEditor) then

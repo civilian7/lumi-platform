@@ -6388,6 +6388,15 @@ begin
       Mark.Color := System.UITypes.TColor($C09060);
       Marks := Marks + [Mark];
     end;
+  { the changed lines (the margin's marks): a run once, at its first line }
+  for var Line := 0 to AEditor.Lines.Count - 1 do
+    if (AEditor.Lines.LineState[Line] <> lsNone) and ((Line = 0) or (AEditor.Lines.LineState[Line - 1] = lsNone)) then
+    begin
+      Mark.Line := Line;
+      Mark.Color := if AEditor.Lines.LineState[Line] = lsModified then System.UITypes.TColor($30B0E0)
+        else System.UITypes.TColor($40A040);
+      Marks := Marks + [Mark];
+    end;
   var Prefix := LowerCase(AFileName) + '|';
   for var Key in DebugBreakpoints do
     if Key.StartsWith(Prefix) then
@@ -16749,6 +16758,8 @@ begin
       AEditor.Lines.LineState[Index] := lsModified;
   end;
   AEditor.Invalidate;
+  { on the scroll bar too }
+  RefreshOverviewMarks(AEditor, AFileName);
 end;
 
 { a path as git takes it from the project folder (where it runs): relative, with / }
@@ -16757,7 +16768,6 @@ begin
   Result := ExtractRelativePath(IncludeTrailingPathDelimiter(FFolder), APath).Replace('\', '/');
 end;
 
-{ the file's change against the last commit (a new file: all of it), in a .diff tab }
 procedure TIdeShell.RefreshGitHistory(const AFile: string);
 begin
   GitHistoryFile := AFile;
@@ -16811,6 +16821,7 @@ begin
   GitShowCommit(AIndex);
 end;
 
+{ the file's change against the last commit (a new file: all of it), in a .diff tab }
 procedure TIdeShell.GitShowDiff(AIndex: Integer);
 begin
   if (AIndex < 0) or (AIndex > High(GitPaths)) then
@@ -19135,6 +19146,7 @@ begin
       { a line added after the commit and saved: only it is marked in the margin }
       var MarginEditor := Shell.EditorForFile(MainFile);
       var MarkedRight := False;
+      var MarginMarks := '';
       if Assigned(MarginEditor) then
       begin
         MarginEditor.Lines.Add('// changed');
@@ -19142,11 +19154,24 @@ begin
         Shell.GitRefresh;
         var Last := MarginEditor.Lines.Count - 1;
         MarkedRight := (MarginEditor.Lines.LineState[Last] = lsModified) and (MarginEditor.Lines.LineState[0] = lsNone);
+        { the changed line on the scroll bar too }
+        var OverviewHasIt := False;
+        for var Mark in MarginEditor.OverviewMarks do
+        begin
+          { at the first line of the changed run that ends with it }
+          var RunStart := Last;
+          while (RunStart > 0) and (MarginEditor.Lines.LineState[RunStart - 1] <> lsNone) do
+            Dec(RunStart);
+          OverviewHasIt := OverviewHasIt or (Mark.Line = RunStart);
+          MarginMarks := MarginMarks + IntToStr(Mark.Line) + ' ';
+        end;
+        MarginMarks := MarginMarks + '/ last ' + IntToStr(Last);
+        MarkedRight := MarkedRight and OverviewHasIt;
         MarginEditor.Lines.Delete(Last);
         MarginEditor.SaveToFile(MainFile);
         Shell.GitRefresh;
       end;
-      Check('git: changed lines in the margin', MarkedRight, 'editor ' + BoolToStr(Assigned(MarginEditor), True));
+      Check('git: changed lines in the margin', MarkedRight, 'editor ' + BoolToStr(Assigned(MarginEditor), True) + ' ' + MarginMarks);
       { blame: the first line of the committed unit has the test's commit }
       var Blamed := Shell.GitBlameLine(MainFile, 1);
       Check('git: blame a line', Blamed.Contains('lumi') and Blamed.EndsWith('first'), Blamed);

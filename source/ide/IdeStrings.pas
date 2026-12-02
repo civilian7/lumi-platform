@@ -86,6 +86,8 @@ resourcestring
   SAssistantNew = '새 대화(&N)';
   SPromptCloneUrl = 'URL';
   SCloning = 'git clone %s';
+  SDiagramClasses = '클래스';
+  SDiagramUnits = '유닛';
   SUpdateLatest = '최신 버전입니다(%s).';
   SUpdateAvailable = '새 버전 %s 이 있습니다(지금 %s).';
   SUpdateFailed = '업데이트를 확인하지 못했습니다: %s';
@@ -296,7 +298,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..261] of TSCResStringItem = (
+  IdeStringItems: array[0..263] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -367,6 +369,8 @@ const
     (Res: @SAssistantNew; Name: 'SAssistantNew'),
     (Res: @SPromptCloneUrl; Name: 'SPromptCloneUrl'),
     (Res: @SCloning; Name: 'SCloning'),
+    (Res: @SDiagramClasses; Name: 'SDiagramClasses'),
+    (Res: @SDiagramUnits; Name: 'SDiagramUnits'),
     (Res: @SUpdateLatest; Name: 'SUpdateLatest'),
     (Res: @SUpdateAvailable; Name: 'SUpdateAvailable'),
     (Res: @SUpdateFailed; Name: 'SUpdateFailed'),

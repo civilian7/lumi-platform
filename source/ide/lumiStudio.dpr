@@ -28,7 +28,7 @@ uses
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, Insight.Docs, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
+  Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
@@ -437,6 +437,11 @@ type
     { Help (F1): the name under the caret - its declaration and the comment over it; the viewer (a web view)
       made in its panel the first time it is needed }
     HelpHost: TSCPanel;
+    { View > Model View: the project's classes or units drawn (Mermaid); the text drawn last }
+    DiagramPanel: TSCPanel;
+    DiagramImage: TSCImage;
+    DiagramUnits: Boolean;
+    DiagramSource: string;
     HelpView: TMarkdownViewer;
     GitList: TListBox;
     GitPaths: TArray<string>;
@@ -580,6 +585,10 @@ type
     { Help > Help (F1): the name under the caret in the help panel - its declaration, its comment, where it is;
       else the platform's documents to choose from (docs\*.md); False when there was nothing to show }
     function ShowHelp: Boolean;
+    { the model view's Mermaid text: the project's classes, or its units and their uses }
+    function ModelSource(AUnits: Boolean): string;
+    { it drawn (on a worker thread) into the model view; the engine missing: its words in the messages }
+    procedure RefreshModelView;
     procedure DebugStop;
     procedure ToggleBreakpoint;
     function HasBreakpoint(const AFile: string; ALine: Integer): Boolean;
@@ -1391,6 +1400,25 @@ begin
   NewPanel('assistant', AssistantPanel, BottomDock);
   HelpHost := TSCPanel.Create(Self);
   NewPanel('help', HelpHost, BottomDock);
+  DiagramPanel := TSCPanel.Create(Self);
+  var DiagramBar := TSCPanel.Create(DiagramPanel);
+  DiagramBar.Parent := DiagramPanel;
+  DiagramBar.Align := alTop;
+  DiagramBar.Height := 32;
+  var ClassesButton := TSCButton.Create(DiagramBar);
+  ClassesButton.Parent := DiagramBar;
+  ClassesButton.Caption := SRes(@SDiagramClasses);
+  ClassesButton.SetBounds(4, 3, 96, 26);
+  ClassesButton.OnClick := procedure(ASender: TObject) begin DiagramUnits := False; RefreshModelView; end;
+  var UnitsButton := TSCButton.Create(DiagramBar);
+  UnitsButton.Parent := DiagramBar;
+  UnitsButton.Caption := SRes(@SDiagramUnits);
+  UnitsButton.SetBounds(104, 3, 96, 26);
+  UnitsButton.OnClick := procedure(ASender: TObject) begin DiagramUnits := True; RefreshModelView; end;
+  DiagramImage := TSCImage.Create(DiagramPanel);
+  DiagramImage.Parent := DiagramPanel;
+  DiagramImage.Align := alClient;
+  NewPanel('modelView', DiagramPanel, BottomDock);
   SetPanelMenu('assistant', procedure(APopup: TSCPopupMenu)
     begin
       APopup.AddItem(SRes(@SAssistantNew), procedure(ASender: TObject)
@@ -1504,6 +1532,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'cpu');
   BottomDock.Docking.DockPanel('output', daCenter, 'assistant');
   BottomDock.Docking.DockPanel('output', daCenter, 'help');
+  BottomDock.Docking.DockPanel('output', daCenter, 'modelView');
   LeftDock.Docking.Relayout;
   RightDock.Docking.Relayout;
   BottomDock.Docking.Relayout;
@@ -2126,6 +2155,7 @@ begin
     else if Panel.PanelId = 'changes' then Panel.Title := SRes(@SGitChanges)
     else if Panel.PanelId = 'assistant' then Panel.Title := PlainCaption(SRes(@SCmdViewAssistant))
     else if Panel.PanelId = 'help' then Panel.Title := PlainCaption(SRes(@SCmdHelpContents))
+    else if Panel.PanelId = 'modelView' then Panel.Title := PlainCaption(SRes(@SCmdViewModelView))
     else if Panel.PanelId = 'todo' then Panel.Title := PlainCaption(SRes(@SCmdViewToDoList))
     else if Panel.PanelId = 'events' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugEventLog))
     else if Panel.PanelId = 'threads' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugThreads))
@@ -2572,6 +2602,7 @@ begin
   else if AId = 'run.pause' then Result := procedure begin if DebugRunning and not DebugPaused then DebugSend('{"cmd":"pause"}'); end
   else if AId = 'run.toggleBreakpoint' then Result := procedure begin ToggleBreakpoint; end
   else if AId = 'help.contents' then Result := procedure begin ShowHelp; end
+  else if AId = 'view.modelView' then Result := procedure begin ShowBottomPanel('modelView'); RefreshModelView; end
   else if AId = 'file.openFromVersionControl' then
     Result := procedure
       begin
@@ -12773,6 +12804,100 @@ begin
   Result := DeclarationComment(Lines, ALine);
 end;
 
+function TIdeShell.ModelSource(AUnits: Boolean): string;
+begin
+  Result := '';
+  if FFolder = '' then
+    Exit;
+  var Files := SearchFiles('*.pas;*.dpr', FFolder);
+  if not AUnits then
+  begin
+    var Parsed: TArray<TOutline> := nil;
+    for var FileName in Files do
+      Parsed := Parsed + [Outlines.Outline(FileName, UnitText(FileName))];
+    Exit(ClassDiagramSource(Parsed));
+  end;
+  var Names: TArray<string> := nil;
+  for var FileName in Files do
+    Names := Names + [ChangeFileExt(ExtractFileName(FileName), '')];
+  var UsesList: TArray<TArray<string>> := nil;
+  for var FileName in Files do
+  begin
+    var Own: TArray<string> := nil;
+    for var Used in Outlines.Outline(FileName, UnitText(FileName)).UsedUnits do
+      for var Name in Names do
+        if SameText(Name, Used) then
+          Own := Own + [Name];
+    UsesList := UsesList + [Own];
+  end;
+  Result := UnitGraphSource(Names, UsesList);
+end;
+
+{ a drawing's pixels (32 bits, top row first) as a BMP file in a stream }
+function PixelsAsBitmap(AWidth, AHeight: Integer; const APixels: TArray<Cardinal>): TMemoryStream;
+var
+  FileHeader: Winapi.Windows.BITMAPFILEHEADER;
+  InfoHeader: Winapi.Windows.BITMAPINFOHEADER;
+begin
+  Result := TMemoryStream.Create;
+  FillChar(FileHeader, SizeOf(FileHeader), 0);
+  FillChar(InfoHeader, SizeOf(InfoHeader), 0);
+  InfoHeader.biSize := SizeOf(InfoHeader);
+  InfoHeader.biWidth := AWidth;
+  InfoHeader.biHeight := -AHeight;
+  InfoHeader.biPlanes := 1;
+  InfoHeader.biBitCount := 32;
+  InfoHeader.biCompression := BI_RGB;
+  FileHeader.bfType := $4D42;
+  FileHeader.bfOffBits := SizeOf(FileHeader) + SizeOf(InfoHeader);
+  FileHeader.bfSize := FileHeader.bfOffBits + Cardinal(AWidth * AHeight * 4);
+  Result.WriteBuffer(FileHeader, SizeOf(FileHeader));
+  Result.WriteBuffer(InfoHeader, SizeOf(InfoHeader));
+  if Length(APixels) > 0 then
+    Result.WriteBuffer(APixels[0], Length(APixels) * 4);
+  Result.Position := 0;
+end;
+
+procedure TIdeShell.RefreshModelView;
+begin
+  var Source := ModelSource(DiagramUnits);
+  DiagramSource := Source;
+  if Source = '' then
+    Exit;
+  if not TMermaid.Available then
+  begin
+    Log(TMermaid.LoadError);
+    Exit;
+  end;
+  var Shell := Self;
+  var Scale: Single := GetDpiForWindow(Handle) / 96;
+  TThread.CreateAnonymousThread(procedure
+    begin
+      var Options := TMermaidOptions.Default;
+      { an opaque white page: the pixels are premultiplied, a BMP keeps no alpha }
+      Options.Background := '#FFFFFF';
+      Options.Scale := Scale;
+      var Image := TMermaid.Render(Source, Options);
+      UI.Forms.Queue(procedure
+        begin
+          { a newer drawing asked for meanwhile: this one is old }
+          if Shell.DiagramSource <> Source then
+            Exit;
+          if Image.Status <> smsOk then
+          begin
+            Shell.Log(Image.Message);
+            Exit;
+          end;
+          var Stream := PixelsAsBitmap(Image.Width, Image.Height, Image.Pixels);
+          try
+            Shell.DiagramImage.LoadFromStream(Stream);
+          finally
+            Stream.Free;
+          end;
+        end);
+    end).Start;
+end;
+
 function TIdeShell.ShowHelp: Boolean;
 begin
   Result := False;
@@ -15750,6 +15875,35 @@ begin
       Check('help: declaration comments', (BraceDoc = 'a box' + sLineBreak + 'of things') and
         (XmlDoc = 'The count.' + sLineBreak + 'A: the first') and (AfterDoc = 'its size') and (NoDoc = ''),
         Format('[%s] [%s] [%s] [%s]', [BraceDoc, XmlDoc, AfterDoc, NoDoc]).Replace(sLineBreak, '|'));
+      { View > Model View: the project's classes (Shapes' TShape and its heirs) and units in Mermaid's words,
+        drawn by the engine when it is there (third_party\win64\sc_mermaid.dll) }
+      var ClassText := Shell.ModelSource(False);
+      var UnitText_ := Shell.ModelSource(True);
+      var Drawn := 'no engine';
+      if TMermaid.Available then
+      begin
+        var Picture := TMermaid.Render(ClassText, TMermaidOptions.Default);
+        Drawn := if (Picture.Status = smsOk) and (Picture.Width > 0) then 'drawn' else 'not drawn: ' + Picture.Message;
+        { into the panel's picture as the view does it (a BMP of the pixels) }
+        if Picture.Status = smsOk then
+        begin
+          var PictureStream := PixelsAsBitmap(Picture.Width, Picture.Height, Picture.Pixels);
+          try
+            Shell.DiagramImage.LoadFromStream(PictureStream);
+          finally
+            PictureStream.Free;
+          end;
+          if (Shell.DiagramImage.ImageWidth <> Picture.Width) or (Shell.DiagramImage.ImageHeight <> Picture.Height) then
+            Drawn := Format('shown %dx%d, drawn %dx%d', [Shell.DiagramImage.ImageWidth, Shell.DiagramImage.ImageHeight,
+              Picture.Width, Picture.Height]);
+        end;
+        var UnitPicture := TMermaid.Render(UnitText_, TMermaidOptions.Default);
+        if UnitPicture.Status <> smsOk then
+          Drawn := Drawn + ', units not drawn: ' + UnitPicture.Message;
+      end;
+      Check('model view', ClassText.StartsWith('classDiagram') and ClassText.Contains('class TShape') and
+        UnitText_.StartsWith('flowchart') and UnitText_.Contains('Shapes') and (Drawn = 'drawn'),
+        Drawn + ' | ' + Copy(ClassText, 1, 300).Replace(sLineBreak, ' '));
       { File > Open From Version Control: a repository (a local one made here) cloned beside it, its file there }
       var CloneRoot := TPath.Combine(TPath.GetTempPath, 'lumi-clone-' + IntToStr(GetCurrentProcessId));
       ForceDirectories(CloneRoot + '\origin');

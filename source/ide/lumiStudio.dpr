@@ -28,7 +28,7 @@ uses
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, TypInfo,
+  UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
@@ -684,6 +684,10 @@ type
     procedure BuildToolBar;
     procedure ChooseFolder;
     procedure ChooseFile;
+    { the message loop's look at each message: WM_DROPFILES on the IDE's window }
+    procedure ApplicationMessage(var Msg: Win32.UI.WindowsAndMessaging.MSG; var Handled: Boolean);
+    { dropped files at a point on the screen: over the project manager into the project, else opened }
+    procedure DropFiles(const AFiles: TArray<string>; const AScreenPoint: TPoint);
     { File > Reopen: filled with the recent projects as it opens (Delphi's) }
     procedure ReopenMenuPopup(Sender: TObject);
     { the File > Reopen item of the main menu (nil before the menu is made) }
@@ -1347,6 +1351,9 @@ begin
   ApplyTabLook(Self);
   ApplyLanguage;
   RegisterLanguageObserver(ApplyLanguage);
+  { files dragged in from Explorer (WM_DROPFILES): onto the project manager added to the project, elsewhere opened }
+  Win32.UI.Shell.DragAcceptFiles(Handle, True);
+  UI.Forms.Application.OnMessage := ApplicationMessage;
 end;
 
 function TIdeShell.DiagnosticsDoc: TJsonArray;
@@ -2638,6 +2645,40 @@ begin
   end;
   if not Result then
     ReplaceEditorText(AEditor, ABefore);
+end;
+
+procedure TIdeShell.ApplicationMessage(var Msg: Win32.UI.WindowsAndMessaging.MSG; var Handled: Boolean);
+begin
+  if (Msg.message <> WM_DROPFILES) or (Msg.hwnd <> Handle) then
+    Exit;
+  Handled := True;
+  var Drop := Win32.UI.Shell.HDROP(Msg.wParam);
+  var Files: TArray<string> := nil;
+  var Count := Win32.UI.Shell.DragQueryFileW(Drop, $FFFFFFFF, nil, 0);
+  for var Index := 0 to Integer(Count) - 1 do
+  begin
+    var Buffer: array[0..MAX_PATH] of WideChar;
+    if Win32.UI.Shell.DragQueryFileW(Drop, Index, @Buffer[0], MAX_PATH) > 0 then
+      Files := Files + [string(PWideChar(@Buffer[0]))];
+  end;
+  var At: TPoint;
+  Win32.UI.Shell.DragQueryPoint(Drop, At);
+  Win32.UI.Shell.DragFinish(Drop);
+  Winapi.Windows.ClientToScreen(Handle, At);
+  DropFiles(Files, At);
+end;
+
+procedure TIdeShell.DropFiles(const AFiles: TArray<string>; const AScreenPoint: TPoint);
+begin
+  var OnTree := Tree.ScreenToPixels(AScreenPoint);
+  var TreeScale := UI.Controls.TControl(Tree).WindowControl.Scale;
+  if (FFolder <> '') and (OnTree.X >= 0) and (OnTree.Y >= 0) and (OnTree.X < Round(Tree.Width * TreeScale)) and
+    (OnTree.Y < Round(Tree.Height * TreeScale)) and Tree.Visible then
+    AddFilesToProject(AFiles)
+  else
+    for var FileName in AFiles do
+      if FileExists(FileName) then
+        OpenFile(FileName);
 end;
 
 function TIdeShell.ReopenMenuItem: TSCMenuItem;
@@ -14525,6 +14566,14 @@ begin
       System.SysUtils.DeleteFile(TPath.Combine(Shell.FFolder, 'AddedUnit.pas'));
       System.SysUtils.DeleteFile(AddSource);
       Shell.OpenFolder(Shell.FFolder);
+      { dropped from Explorer onto the project manager: into the project }
+      TFile.WriteAllText(AddSource, 'unit AddedUnit;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak + 'end.');
+      Shell.DropFiles([AddSource], Shell.Tree.PixelsToScreen(Point(10, 10)));
+      var DroppedThere := FileExists(TPath.Combine(Shell.FFolder, 'AddedUnit.pas'));
+      System.SysUtils.DeleteFile(TPath.Combine(Shell.FFolder, 'AddedUnit.pas'));
+      System.SysUtils.DeleteFile(AddSource);
+      Shell.OpenFolder(Shell.FFolder);
+      Check('drop files on the project manager', DroppedThere, '');
       Check('file reopen, add to project', (ReopenItems >= 1) and (AddedFirst = 1) and (AddedAgain = 0) and AddedThere,
         Format('reopen %d, added %d then %d', [ReopenItems, AddedFirst, AddedAgain]));
       { Run > Parameters: kept in lumi.json, split as a command line }

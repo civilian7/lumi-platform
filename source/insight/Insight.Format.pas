@@ -3,25 +3,47 @@ unit Insight.Format;
 { lumiStudio's source formatter (Delphi's Format Source, Ctrl+D), the cautious part of it: rules that only touch
   white space, never what a line means - trailing white space, tabs in the indentation, runs of blank lines, a
   space after a comma and around := (outside strings and comments), one line break at the end. Then the
-  statement blocks' indentation (Reindent): a begin, try, case, match, repeat or asm block's body two spaces in from the
+  statement blocks' indentation (Reindent): a begin, try, case, match, repeat or asm block's body a step (two spaces) in from the
   line that opens it, moved as a whole (what is inside keeps its own shape - continuation lines, comments), its
   end, until, except or finally under that line. Line breaks are left as they are. }
 
 interface
 
-{ AText formatted (its line breaks as CRLF) }
-function FormatPascal(const AText: string): string;
+type
+  { how it formats (Tools > Options > Formatter): the indentation's step (a tab in it and a block's body), how many
+    blank lines may follow one another, a space after a comma and around :=, reserved words' case }
+  TKeywordCase = (kcAsIs, kcLower, kcUpper);
+  TFormatOptions = record
+    IndentSize: Integer;
+    MaxBlankLines: Integer;
+    SpaceAfterComma, SpaceAroundAssign: Boolean;
+    KeywordCase: TKeywordCase;
+    class function Default: TFormatOptions; static;
+  end;
+
+{ AText formatted (its line breaks as CRLF), with the default options or AOptions }
+function FormatPascal(const AText: string): string; overload;
+function FormatPascal(const AText: string; const AOptions: TFormatOptions): string; overload;
 
 implementation
 
 uses
   SysUtils, Math, Insight.Lexer;
 
+class function TFormatOptions.Default: TFormatOptions;
+begin
+  Result.IndentSize := 2;
+  Result.MaxBlankLines := 1;
+  Result.SpaceAfterComma := True;
+  Result.SpaceAroundAssign := True;
+  Result.KeywordCase := kcAsIs;
+end;
+
 type
   TCommentState = (csCode, csBrace, csParen);
 
 { one line's code parts spaced: AState carries a brace or paren-star comment across lines }
-function SpaceLine(const ALine: string; var AState: TCommentState): string;
+function SpaceLine(const ALine: string; var AState: TCommentState; const AOptions: TFormatOptions): string;
 begin
   Result := '';
   var At := 1;
@@ -91,7 +113,7 @@ begin
       Inc(At, 2);
       Continue;
     end;
-    if (Ch = ':') and (At < Length(ALine)) and (ALine[At + 1] = '=') then
+    if AOptions.SpaceAroundAssign and (Ch = ':') and (At < Length(ALine)) and (ALine[At + 1] = '=') then
     begin
       { one space on each side }
       { at the line's start the indentation stays }
@@ -101,7 +123,7 @@ begin
         Inc(At);
       Continue;
     end;
-    if Ch = ',' then
+    if AOptions.SpaceAfterComma and (Ch = ',') then
     begin
       Result := (if Trim(Result) = '' then Result else Result.TrimRight) + ',';
       Inc(At);
@@ -140,7 +162,7 @@ end;
 
 { the shift for a body line of the innermost block: a statement block's is decided by its first code line,
   a declaration's body (record, class) moves with what holds it }
-function BodyShift(var AFrames: TArray<TFrame>; AIndent: Integer; AHasCode: Boolean): Integer;
+function BodyShift(var AFrames: TArray<TFrame>; AIndent: Integer; AHasCode: Boolean; AStep: Integer): Integer;
 begin
   if Length(AFrames) = 0 then
     Exit(0);
@@ -156,7 +178,7 @@ begin
   begin
     if not AHasCode then
       Exit(Outer);
-    var Inset := if AFrames[Top].IsCase and (AIndent = AFrames[Top].WrittenIndent) then 0 else 2;
+    var Inset := if AFrames[Top].IsCase and (AIndent = AFrames[Top].WrittenIndent) then 0 else AStep;
     AFrames[Top].Shift := AFrames[Top].OpenIndent + Inset - AIndent;
     AFrames[Top].ShiftKnown := True;
   end;
@@ -190,7 +212,7 @@ begin
 end;
 
 { the statement blocks' bodies two spaces in from their opening line, their closing words under it }
-function Reindent(const ALines: TArray<string>): TArray<string>;
+function Reindent(const ALines: TArray<string>; AStep: Integer): TArray<string>;
 begin
   Result := Copy(ALines);
   var Tokens := Tokenize(string.Join(#10, ALines));
@@ -245,7 +267,7 @@ begin
         { a compiler directive stays where it is }
         NewIndent := Indent
       else
-        NewIndent := Max(0, Indent + BodyShift(Frames, Indent, HasCode));
+        NewIndent := Max(0, Indent + BodyShift(Frames, Indent, HasCode, AStep));
       Result[LineIndex] := StringOfChar(' ', NewIndent) + TrimLeft(Line);
     end;
     { the line's tokens open and close blocks }
@@ -289,8 +311,45 @@ begin
   end;
 end;
 
+{ the reserved words (not the directives, which are names too: a field may be called Index or Name) }
+const
+  ReservedWords = '|and|array|as|asm|begin|case|class|const|constructor|destructor|dispinterface|div|do|downto|else|end|' +
+    'except|exports|file|finalization|finally|for|function|goto|if|implementation|in|inherited|initialization|inline|' +
+    'interface|is|label|library|mod|nil|not|object|of|or|packed|procedure|program|property|raise|record|repeat|' +
+    'resourcestring|set|shl|shr|string|then|threadvar|to|try|type|unit|until|uses|var|while|with|xor|';
+
+{ the reserved words in the case asked: the same length, so the tokens' places stay; not after a dot or & (a name) }
+function CasedKeywords(const AText: string; ACase: TKeywordCase): string;
+begin
+  Result := AText;
+  if ACase = kcAsIs then
+    Exit;
+  var Tokens := Tokenize(AText);
+  for var Index := 0 to High(Tokens) do
+  begin
+    var Token := Tokens[Index];
+    if Token.Kind = tkEnd then
+      Break;
+    if (Token.Kind <> tkIdentifier) or not ReservedWords.Contains('|' + Token.Lower + '|') then
+      Continue;
+    if (Index > 0) and Tokens[Index - 1].IsWord('.') then
+      Continue;
+    if (Token.Offset > 0) and (AText[Token.Offset] = '&') then
+      Continue;
+    var Cased := if ACase = kcLower then LowerCase(Token.Text) else UpperCase(Token.Text);
+    for var Ch := 1 to Length(Cased) do
+      Result[Token.Offset + Ch] := Cased[Ch];
+  end;
+end;
+
 function FormatPascal(const AText: string): string;
 begin
+  Result := FormatPascal(AText, TFormatOptions.Default);
+end;
+
+function FormatPascal(const AText: string; const AOptions: TFormatOptions): string;
+begin
+  var Step := EnsureRange(AOptions.IndentSize, 1, 8);
   var Lines := AText.Replace(#13#10, #10).Replace(#13, #10).Split([#10]);
   var Output: TArray<string> := nil;
   var State := csCode;
@@ -305,17 +364,17 @@ begin
     begin
       while (Lead <= Length(Text)) and CharInSet(Text[Lead], [' ', #9]) do
       begin
-        Inc(Indent, if Text[Lead] = #9 then 2 else 1);
+        Inc(Indent, if Text[Lead] = #9 then Step else 1);
         Inc(Lead);
       end;
       Text := StringOfChar(' ', Indent) + Copy(Text, Lead, MaxInt);
     end;
-    Text := SpaceLine(Text, State).TrimRight;
-    { one blank line at most }
+    Text := SpaceLine(Text, State, AOptions).TrimRight;
+    { so many blank lines at most }
     if Text = '' then
     begin
       Inc(BlankRun);
-      if BlankRun > 1 then
+      if BlankRun > Max(0, AOptions.MaxBlankLines) then
         Continue;
     end
     else
@@ -325,8 +384,8 @@ begin
   { no blank lines at the end }
   while (Length(Output) > 0) and (Output[High(Output)] = '') do
     SetLength(Output, Length(Output) - 1);
-  Output := Reindent(Output);
-  Result := string.Join(#13#10, Output) + #13#10;
+  Output := Reindent(Output, Step);
+  Result := CasedKeywords(string.Join(#13#10, Output) + #13#10, AOptions.KeywordCase);
 end;
 
 end.

@@ -103,12 +103,19 @@ type
     FadeUnused: Boolean;
     { code that compiles but is likely wrong (Insight.Inspections): warnings as it is typed }
     Inspections: Boolean;
+    { the formatter (Insight.Format's options): its step, blank lines, spaces, reserved words' case ('', 'lower',
+      'upper'); a Pascal file formatted when it is saved }
+    FormatIndent, FormatBlankLines: Integer;
+    FormatCommaSpace, FormatAssignSpace: Boolean;
+    FormatKeywords: string;
+    FormatOnSave: Boolean;
     { the IDE's colours (Tools > Options > Theme, Delphi's Theme Manager): 'light' or 'dark' (SC's themes) }
     Theme: string;
     { the main window's place when it closed: left, top, right, bottom of its normal place and 1 when it was
       maximized ('' the first time) }
     WindowPlace: string;
     class function Defaults: TIdeOptions; static;
+    function FormatOptions: TFormatOptions;
     function ToJson: string;
     class function FromJson(const AJson: string): TIdeOptions; static;
   end;
@@ -1253,6 +1260,8 @@ type
     { a code node: its line in the editor }
     procedure GoToStructureNode(ANode: TTreeNode);
     procedure SaveAll;
+    { Options > Formatter > Format on save: a Pascal file formatted before it is written }
+    procedure FormatOnSave(AEditor: TSCCodeEditor; const AFileName: string);
     { what the IDE does for a menu command (nil: not yet) }
     function ActionFor(const AId: string): TCommandAction;
     { the lines a change makes: the ones it takes away (-) and puts (+), with their line numbers (a refactoring's
@@ -3464,7 +3473,7 @@ begin
         if (Editor = nil) or (Tabs.ActivePage = nil) or not ',.pas,.dpr,.dpk,.inc,.lpr,.pp,'.Contains(
           ',' + LowerCase(ExtractFileExt(Tabs.ActivePage.Hint)) + ',') then
           Exit;
-        var Formatted := FormatPascal(Editor.Text);
+        var Formatted := FormatPascal(Editor.Text, Options.FormatOptions);
         if Formatted.Replace(#13#10, #10).TrimRight = Editor.Text.Replace(#13#10, #10).TrimRight then
           Exit;
         var Caret := Editor.TextPosition;
@@ -3677,12 +3686,25 @@ begin
   end;
 end;
 
+procedure TIdeShell.FormatOnSave(AEditor: TSCCodeEditor; const AFileName: string);
+begin
+  if not Options.FormatOnSave or not ',.pas,.dpr,.dpk,.inc,.lpr,.pp,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
+    Exit;
+  var Formatted := FormatPascal(AEditor.Text, Options.FormatOptions);
+  if Formatted.Replace(#13#10, #10).TrimRight = AEditor.Text.Replace(#13#10, #10).TrimRight then
+    Exit;
+  var Caret := AEditor.TextPosition;
+  ReplaceEditorText(AEditor, Formatted.TrimRight([#13, #10]));
+  AEditor.TextPosition := Caret;
+end;
+
 procedure TIdeShell.SaveAll;
 begin
   for var Index := 0 to Tabs.PageCount - 1 do
     if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
     begin
       RemoveEmptyHandlers(TSCCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
+      FormatOnSave(TSCCodeEditor(Tabs.Pages[Index].Controls[0]), Tabs.Pages[Index].Hint);
       TSCCodeEditor(Tabs.Pages[Index].Controls[0]).SaveToFile(Tabs.Pages[Index].Hint);
       Log(SRes(@SLogSave, [ExtractFileName(Tabs.Pages[Index].Hint)]));
     end;
@@ -5032,6 +5054,16 @@ begin
   end;
 end;
 
+function TIdeOptions.FormatOptions: TFormatOptions;
+begin
+  Result := TFormatOptions.Default;
+  Result.IndentSize := FormatIndent;
+  Result.MaxBlankLines := FormatBlankLines;
+  Result.SpaceAfterComma := FormatCommaSpace;
+  Result.SpaceAroundAssign := FormatAssignSpace;
+  Result.KeywordCase := if FormatKeywords = 'lower' then kcLower else if FormatKeywords = 'upper' then kcUpper else kcAsIs;
+end;
+
 class function TIdeOptions.Defaults: TIdeOptions;
 begin
   Result.GridSize := 4;
@@ -5045,6 +5077,12 @@ begin
   Result.AutoCompletion := True;
   Result.FadeUnused := True;
   Result.Inspections := True;
+  Result.FormatIndent := 2;
+  Result.FormatBlankLines := 1;
+  Result.FormatCommaSpace := True;
+  Result.FormatAssignSpace := True;
+  Result.FormatKeywords := '';
+  Result.FormatOnSave := False;
   Result.Theme := 'light';
 end;
 
@@ -5053,7 +5091,7 @@ begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
     'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
     'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'tabWidth', TabWidth,
-    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'theme', Theme, 'windowPlace', WindowPlace]);
+    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'theme', Theme, 'windowPlace', WindowPlace]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -5102,6 +5140,18 @@ begin
       Result.FadeUnused := Doc.B['fadeUnused'];
     if Doc.Contains('inspections') then
       Result.Inspections := Doc.B['inspections'];
+    if Doc.Contains('formatIndent') then
+      Result.FormatIndent := EnsureRange(Doc.I['formatIndent'], 1, 8);
+    if Doc.Contains('formatBlankLines') then
+      Result.FormatBlankLines := EnsureRange(Doc.I['formatBlankLines'], 0, 9);
+    if Doc.Contains('formatCommaSpace') then
+      Result.FormatCommaSpace := Doc.B['formatCommaSpace'];
+    if Doc.Contains('formatAssignSpace') then
+      Result.FormatAssignSpace := Doc.B['formatAssignSpace'];
+    if Doc.Contains('formatKeywords') then
+      Result.FormatKeywords := Doc.S['formatKeywords'];
+    if Doc.Contains('formatOnSave') then
+      Result.FormatOnSave := Doc.B['formatOnSave'];
     if Doc.Contains('windowPlace') then
       Result.WindowPlace := Doc.S['windowPlace'];
     if Doc.Contains('theme') then
@@ -6407,9 +6457,41 @@ begin
     Pages[Index].Visible := Assigned(Node) and (Node.Hint = IntToStr(Index));
 end;
 
+type
+  { Options > Formatter: its controls, the preview formatted again as they change }
+  TFormatPage = class(TComponent)
+  public
+    Indent, BlankLines: TSpinEdit;
+    CommaSpace, AssignSpace: TSCCheckBox;
+    Keywords: TRadioGroup;
+    Preview: TMemo;
+    function Chosen: TFormatOptions;
+    procedure Changed(Sender: TObject);
+  end;
+
+const
+  FormatSample = 'procedure TShape.Draw(ACanvas:TCanvas;AColor :TColor);' + #10 + 'var' + #10 + #9 + 'I:Integer;' + #10 + 'BEGIN' + #10 +
+    'for I:=0 to Count-1 do' + #10 + 'begin' + #10 + 'ACanvas.Pen.Color:=AColor;' + #10 + 'Paint(ACanvas,I,True);' + #10 +
+    'end;' + #10#10#10 + 'if Visible then Exit;' + #10 + 'End;';
+
+function TFormatPage.Chosen: TFormatOptions;
+begin
+  Result := TFormatOptions.Default;
+  Result.IndentSize := Round(Indent.Value);
+  Result.MaxBlankLines := Round(BlankLines.Value);
+  Result.SpaceAfterComma := CommaSpace.Checked;
+  Result.SpaceAroundAssign := AssignSpace.Checked;
+  Result.KeywordCase := TKeywordCase(Max(0, Keywords.ItemIndex));
+end;
+
+procedure TFormatPage.Changed(Sender: TObject);
+begin
+  Preview.Text := FormatPascal(FormatSample, Chosen).TrimRight([#13, #10]);
+end;
+
 procedure TIdeShell.OptionsDialog;
 begin
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdToolsOptions)), 620, 420);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdToolsOptions)), 760, 440);
   try
     var Holder := TOptionsPages.Create(Dialog);
     DialogButtons(Dialog);
@@ -6417,7 +6499,8 @@ begin
     Holder.Tree.Parent := Dialog;
     Holder.Tree.Align := alLeft;
     Holder.Tree.Width := 180;
-    var Titles := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage), SRes(@SOptionsEditor), SRes(@SOptionsTheme)];
+    var Titles := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage), SRes(@SOptionsEditor), SRes(@SOptionsTheme),
+      SRes(@SOptionsFormatter)];
     for var Index := 0 to High(Titles) do
     begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
@@ -6507,9 +6590,74 @@ begin
     var ThemeChoice := RadioGroupOf(Dialog, SRes(@SOptionsTheme), ['Light', 'Dark'], 16, 220);
     ThemeChoice.Parent := Holder.Pages[3];
     ThemeChoice.ItemIndex := if Options.Theme = 'dark' then 1 else 0;
+    { Formatter: Insight.Format's options, the sample formatted with them as they change }
+    var Formatter := TFormatPage.Create(Dialog);
+    var FormatPage := Holder.Pages[4];
+    var IndentLabel := TSCLabel.Create(Dialog);
+    IndentLabel.Parent := FormatPage;
+    IndentLabel.Caption := SRes(@SFormatIndent);
+    IndentLabel.SetBounds(16, 12, 170, 20);
+    Formatter.Indent := TSpinEdit.Create(Dialog);
+    Formatter.Indent.Parent := FormatPage;
+    Formatter.Indent.Min := 1;
+    Formatter.Indent.Max := 8;
+    Formatter.Indent.Value := Options.FormatIndent;
+    Formatter.Indent.SetBounds(190, 8, 80, 28);
+    var BlankLabel := TSCLabel.Create(Dialog);
+    BlankLabel.Parent := FormatPage;
+    BlankLabel.Caption := SRes(@SFormatBlankLines);
+    BlankLabel.SetBounds(16, 46, 170, 20);
+    Formatter.BlankLines := TSpinEdit.Create(Dialog);
+    Formatter.BlankLines.Parent := FormatPage;
+    Formatter.BlankLines.Min := 0;
+    Formatter.BlankLines.Max := 9;
+    Formatter.BlankLines.Value := Options.FormatBlankLines;
+    Formatter.BlankLines.SetBounds(190, 42, 80, 28);
+    Formatter.CommaSpace := TSCCheckBox.Create(Dialog);
+    Formatter.CommaSpace.Parent := FormatPage;
+    Formatter.CommaSpace.Caption := SRes(@SFormatCommaSpace);
+    Formatter.CommaSpace.Checked := Options.FormatCommaSpace;
+    Formatter.CommaSpace.SetBounds(16, 78, 250, 24);
+    Formatter.AssignSpace := TSCCheckBox.Create(Dialog);
+    Formatter.AssignSpace.Parent := FormatPage;
+    Formatter.AssignSpace.Caption := SRes(@SFormatAssignSpace);
+    Formatter.AssignSpace.Checked := Options.FormatAssignSpace;
+    Formatter.AssignSpace.SetBounds(16, 104, 250, 24);
+    Formatter.Keywords := RadioGroupOf(Dialog, SRes(@SFormatKeywords), [SRes(@SFormatKeywordsAsIs), SRes(@SFormatKeywordsLower),
+      SRes(@SFormatKeywordsUpper)], 16, 250);
+    Formatter.Keywords.Parent := FormatPage;
+    Formatter.Keywords.SetBounds(16, 132, 250, 100);
+    Formatter.Keywords.ItemIndex := if Options.FormatKeywords = 'lower' then 1 else if Options.FormatKeywords = 'upper' then 2 else 0;
+    var SaveFormatBox := TSCCheckBox.Create(Dialog);
+    SaveFormatBox.Parent := FormatPage;
+    SaveFormatBox.Caption := SRes(@SFormatOnSave);
+    SaveFormatBox.Checked := Options.FormatOnSave;
+    SaveFormatBox.SetBounds(16, 240, 250, 24);
+    var PreviewLabel := TSCLabel.Create(Dialog);
+    PreviewLabel.Parent := FormatPage;
+    PreviewLabel.Caption := SRes(@SFormatPreview);
+    PreviewLabel.SetBounds(280, 12, 140, 20);
+    Formatter.Preview := TMemo.Create(Dialog);
+    Formatter.Preview.Parent := FormatPage;
+    Formatter.Preview.ReadOnly := True;
+    Formatter.Preview.Font.Name := 'Consolas';
+    Formatter.Preview.SetBounds(280, 34, 280, 300);
+    Formatter.Preview.Anchors := [akLeft, akTop, akRight, akBottom];
+    Formatter.Indent.OnChange := Formatter.Changed;
+    Formatter.BlankLines.OnChange := Formatter.Changed;
+    Formatter.CommaSpace.OnClick := Formatter.Changed;
+    Formatter.AssignSpace.OnClick := Formatter.Changed;
+    Formatter.Keywords.OnClick := Formatter.Changed;
+    Formatter.Changed(nil);
     Holder.Tree.OnSelectionChange := Holder.TreeSelected;
     if Dialog.ShowModal <> mrOk then
       Exit;
+    Options.FormatIndent := Round(Formatter.Indent.Value);
+    Options.FormatBlankLines := Round(Formatter.BlankLines.Value);
+    Options.FormatCommaSpace := Formatter.CommaSpace.Checked;
+    Options.FormatAssignSpace := Formatter.AssignSpace.Checked;
+    Options.FormatKeywords := case Formatter.Keywords.ItemIndex of 1: 'lower'; 2: 'upper'; else '';
+    Options.FormatOnSave := SaveFormatBox.Checked;
     Options.Theme := if ThemeChoice.ItemIndex = 1 then 'dark' else 'light';
     if Trim(FontBox.Text) <> '' then
       Options.EditorFont := Trim(FontBox.Text);
@@ -9292,6 +9440,7 @@ begin
     SaveDesign(Design);
   if not Assigned(Editor) then
     Exit;
+  FormatOnSave(Editor, Tabs.ActivePage.Hint);
   Editor.SaveToFile(Tabs.ActivePage.Hint);
   { the counts again (the saved code is what they count) }
   RefreshCodeLens(Editor, Tabs.ActivePage.Hint);
@@ -18847,6 +18996,16 @@ begin
       Check('view: minimap and word wrap', ViewOn and not MenuEditor.MinimapVisible and not MenuEditor.WordWrapActive,
         BoolToStr(ViewOn, True));
       { Format Source: white space only (strings and comments as they were) }
+      { the formatter's options: a step of 4, no blank lines, no space after commas, reserved words in lower case }
+      var FormatChoice := TFormatOptions.Default;
+      FormatChoice.IndentSize := 4;
+      FormatChoice.MaxBlankLines := 0;
+      FormatChoice.SpaceAfterComma := False;
+      FormatChoice.KeywordCase := kcLower;
+      var FormattedWithOptions := FormatPascal('procedure P;' + #10 + 'BEGIN' + #10 + 'if A then' + #10 + 'Begin' + #10 + 'X(A, B);' +
+        #10#10 + 'end;' + #10 + 'END;', FormatChoice).Replace(#13#10, '|');
+      Check('formatter options', FormattedWithOptions = 'procedure P;|begin|    if A then|    begin|        X(A, B);|    end;|end;|',
+        FormattedWithOptions);
       var FormattedSample := FormatPascal('begin' + #10 + #9 + 'A:=B ,C;' + #10#10#10 + '  X(''a,b'',C);  ' + #10 + 'end.');
       Check('format source', FormattedSample = 'begin' + #13#10 + '  A := B, C;' + #13#10 + #13#10 + '  X(''a,b'', C);' + #13#10 +
         'end.' + #13#10, FormattedSample.Replace(#13#10, '|'));

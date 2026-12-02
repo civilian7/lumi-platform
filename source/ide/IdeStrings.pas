@@ -116,6 +116,17 @@ resourcestring
   SRefactorApply = '적용(&A)';
   SRefactorDiscard = '버리기(&D)';
   SRefactorApplied = '바꿈: %d개';
+  SOptionsFormatter = '서식기';
+  SFormatIndent = '들여쓰기 칸 수';
+  SFormatBlankLines = '이어지는 빈 줄 최대';
+  SFormatCommaSpace = '쉼표 뒤 공백';
+  SFormatAssignSpace = ':= 앞뒤 공백';
+  SFormatKeywords = '예약어';
+  SFormatKeywordsAsIs = '그대로';
+  SFormatKeywordsLower = '소문자';
+  SFormatKeywordsUpper = '대문자';
+  SFormatOnSave = '저장할 때 서식(&S)';
+  SFormatPreview = '미리보기';
   SOptionsTheme = '테마';
   SHideNonVisual = '비시각 컴포넌트 숨기기';
   SPromptMethodName = '메서드 이름';
@@ -342,7 +353,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..307] of TSCResStringItem = (
+  IdeStringItems: array[0..318] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -443,6 +454,17 @@ const
     (Res: @SRefactorApply; Name: 'SRefactorApply'),
     (Res: @SRefactorDiscard; Name: 'SRefactorDiscard'),
     (Res: @SRefactorApplied; Name: 'SRefactorApplied'),
+    (Res: @SOptionsFormatter; Name: 'SOptionsFormatter'),
+    (Res: @SFormatIndent; Name: 'SFormatIndent'),
+    (Res: @SFormatBlankLines; Name: 'SFormatBlankLines'),
+    (Res: @SFormatCommaSpace; Name: 'SFormatCommaSpace'),
+    (Res: @SFormatAssignSpace; Name: 'SFormatAssignSpace'),
+    (Res: @SFormatKeywords; Name: 'SFormatKeywords'),
+    (Res: @SFormatKeywordsAsIs; Name: 'SFormatKeywordsAsIs'),
+    (Res: @SFormatKeywordsLower; Name: 'SFormatKeywordsLower'),
+    (Res: @SFormatKeywordsUpper; Name: 'SFormatKeywordsUpper'),
+    (Res: @SFormatOnSave; Name: 'SFormatOnSave'),
+    (Res: @SFormatPreview; Name: 'SFormatPreview'),
     (Res: @SOptionsTheme; Name: 'SOptionsTheme'),
     (Res: @SHideNonVisual; Name: 'SHideNonVisual'),
     (Res: @SPromptMethodName; Name: 'SPromptMethodName'),

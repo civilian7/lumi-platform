@@ -99,6 +99,17 @@ IdeStrings.SRefactorings=Refactorings
 IdeStrings.SRefactorApply=&Apply
 IdeStrings.SRefactorDiscard=&Discard
 IdeStrings.SRefactorApplied=Changed: %d
+IdeStrings.SOptionsFormatter=Formatter
+IdeStrings.SFormatIndent=Indentation
+IdeStrings.SFormatBlankLines=Blank lines in a row at most
+IdeStrings.SFormatCommaSpace=Space after a comma
+IdeStrings.SFormatAssignSpace=Spaces around :=
+IdeStrings.SFormatKeywords=Reserved words
+IdeStrings.SFormatKeywordsAsIs=As they are
+IdeStrings.SFormatKeywordsLower=Lower case
+IdeStrings.SFormatKeywordsUpper=Upper case
+IdeStrings.SFormatOnSave=Format on &save
+IdeStrings.SFormatPreview=Preview
 IdeStrings.SOptionsTheme=Theme
 IdeStrings.SHideNonVisual=Hide Non-Visual Components
 IdeStrings.SPromptMethodName=Method name

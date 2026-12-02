@@ -21,6 +21,9 @@ procedure ShowTypes;
 
 implementation
 
+uses
+  Classes, Variants;
+
 procedure ShowTypes;
 var
   Count: Integer;
@@ -34,7 +37,22 @@ var
   Letter: Char;
   List: array of Integer;
   When: TDateTime;
+  { the visualizers' }
+  Strings: TStringList;
+  Items: TList;
+  Owner: TComponent;
+  Value, Text, Nothing_: Variant;
 begin
+  Strings := TStringList.Create;
+  Strings.Add('alpha');
+  Strings.Add('beta');
+  Items := TList.Create;
+  Items.Add(nil);
+  Owner := TComponent.Create(nil);
+  Owner.Name := 'Main';
+  Value := 42;
+  Text := 'hi';
+  Nothing_ := Null;
   When := 45351.5;
   Count := 3;
   Ratio := 1.5;
@@ -55,6 +73,9 @@ begin
   List[1] := 6;
   Inc(Counter);
   Box.Free;
+  Strings.Free;
+  Items.Free;
+  Owner.Free;
 end;
 
 end.

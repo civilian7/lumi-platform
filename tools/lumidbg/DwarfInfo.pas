@@ -70,6 +70,17 @@ type
     function ElementsText(AElement: Integer; AStride: Int64; AAddress: UInt64; ACount: Int64; ADepth: Integer): string;
     function DisplayName(AVariable, ARoutine: Integer): string;
     function Member(AType: Integer; const AName: string; out AMember: Integer): Boolean;
+    { a field of a class or a record, an inherited one too: its entry and its offset in the object }
+    function FieldAt(AType: Integer; const AName: string; out AMember: Integer; out AOffset: Int64): Boolean;
+    { the class or one it inherits from is AName }
+    function InheritsFrom_(AClass: Integer; const AName: string): Boolean;
+    { a TStringList's strings (the first 100; ACount all of them); False: not a string list }
+    function StringListItems(AClass: Integer; AAddress: UInt64; out AItems: TArray<string>; out ACount: Int64): Boolean;
+    { the visualizers: an object as it reads best - a string list's count and strings, a list's count, a component's
+      name; '' none }
+    function ObjectSummary(AClass: Integer; AAddress: UInt64): string;
+    { a Variant by its kind: its value (a string quoted), Unassigned, Null }
+    function VariantText(AAddress: UInt64): string;
 
   public
     constructor Create(ALines: TLineTable; ARead: TReadMemory);
@@ -663,6 +674,8 @@ begin
   while (Named >= 0) and (FEntries[Named].Tag in [TagTypedef, TagConst, TagVolatile]) do
   begin
     var Upper := UpperCase(FEntries[Named].Name);
+    if (Upper = 'VARIANT') or (Upper = 'OLEVARIANT') then
+      Exit(VariantText(AAddress));
     if (Upper = 'ANSISTRING') or (Upper = 'UNICODESTRING') or (Upper = 'WIDESTRING') or (Upper = 'RAWBYTESTRING') or
       (Upper = 'UTF8STRING') or (Upper = 'STRING') then
     begin
@@ -771,6 +784,10 @@ begin
           if ReadUnsigned(Target, 8, Vmt) and ReadUnsigned(Vmt + 24, 8, NameAt) and (NameAt <> 0) and FRead(NameAt, @Length_, 1) and
             (Length_ > 0) then
             ClassName_ := ReadText(NameAt + 1, 1, Length_);
+          { the visualizers: a string list, a list, a component }
+          var Summary := ObjectSummary(Pointee, Target);
+          if Summary <> '' then
+            Exit(ClassName_ + '(' + Summary + ')');
           if ADepth > 0 then
             Exit(ClassName_ + '($' + IntToHex(Target, 8) + ')');
           Exit(ClassName_ + FieldsText(Pointee, Target, ADepth));
@@ -1186,7 +1203,7 @@ begin
   begin
     var Upper := UpperCase(FEntries[Named].Name);
     if (Upper = 'ANSISTRING') or (Upper = 'UNICODESTRING') or (Upper = 'WIDESTRING') or (Upper = 'RAWBYTESTRING') or
-      (Upper = 'UTF8STRING') or (Upper = 'STRING') then
+      (Upper = 'UTF8STRING') or (Upper = 'STRING') or (Upper = 'VARIANT') or (Upper = 'OLEVARIANT') then
       Exit;
     Named := TypeIndex(Named);
   end;
@@ -1295,7 +1312,22 @@ begin
             end;
           end
           else
+          begin
+            { a string list: its strings first }
+            var Strings: TArray<string>;
+            var Count: Int64;
+            if StringListItems(Pointee, Target, Strings, Count) then
+              for var Index := 0 to High(Strings) do
+              begin
+                var Item := Default(TVariable);
+                Item.Name := '[' + IntToStr(Index) + ']';
+                Item.Expression := Expression + '[' + IntToStr(Index) + ']';
+                Item.TypeName := 'string';
+                Item.Value := Strings[Index];
+                Items := Items + [Item];
+              end;
             AddFields(Pointee, Target);
+          end;
         end;
     end;
   end;
@@ -1409,6 +1441,236 @@ begin
     Exit;
   end;
   Result := True;
+end;
+
+function TDebugInfo.FieldAt(AType: Integer; const AName: string; out AMember: Integer; out AOffset: Int64): Boolean;
+begin
+  AOffset := 0;
+  AMember := -1;
+  if AType < 0 then
+    Exit(False);
+  if Member(AType, AName, AMember) then
+  begin
+    AOffset := FEntries[AMember].MemberOffset;
+    Exit(True);
+  end;
+  Result := False;
+  var Child := FEntries[AType].FirstChild;
+  while Child >= 0 do
+  begin
+    if FEntries[Child].Tag = TagInheritance then
+    begin
+      var Inner: Int64;
+      if FieldAt(Resolved(TypeIndex(Child)), AName, AMember, Inner) then
+      begin
+        AOffset := FEntries[Child].MemberOffset + Inner;
+        Exit(True);
+      end;
+    end;
+    Child := FEntries[Child].NextSibling;
+  end;
+end;
+
+function TDebugInfo.InheritsFrom_(AClass: Integer; const AName: string): Boolean;
+begin
+  if AClass < 0 then
+    Exit(False);
+  if SameText(FEntries[AClass].Name, AName) then
+    Exit(True);
+  Result := False;
+  var Child := FEntries[AClass].FirstChild;
+  while Child >= 0 do
+  begin
+    if (FEntries[Child].Tag = TagInheritance) and InheritsFrom_(Resolved(TypeIndex(Child)), AName) then
+      Exit(True);
+    Child := FEntries[Child].NextSibling;
+  end;
+end;
+
+function TDebugInfo.StringListItems(AClass: Integer; AAddress: UInt64; out AItems: TArray<string>; out ACount: Int64): Boolean;
+begin
+  AItems := nil;
+  ACount := 0;
+  Result := False;
+  var ListField, CountField: Integer;
+  var ListOffset, CountOffset: Int64;
+  if not InheritsFrom_(AClass, 'TStringList') or not FieldAt(AClass, 'FLIST', ListField, ListOffset) or
+    not FieldAt(AClass, 'FCOUNT', CountField, CountOffset) then
+    Exit;
+  { FList: a pointer to an array of (FString, FObject) }
+  var ListType := Resolved(TypeIndex(ListField));
+  if (ListType < 0) or (FEntries[ListType].Tag <> TagPointer) then
+    Exit;
+  var ArrayType := Resolved(TypeIndex(ListType));
+  if (ArrayType < 0) or (FEntries[ArrayType].Tag <> TagArray) then
+    Exit;
+  var ItemType := Resolved(TypeIndex(ArrayType));
+  var StringField: Integer;
+  if not Member(ItemType, 'FSTRING', StringField) then
+    Exit;
+  var Count: UInt64;
+  var ListAt: UInt64;
+  if not ReadUnsigned(AAddress + UInt64(CountOffset), Max(1, Min(8, SizeOf_(TypeIndex(CountField)))), Count) or
+    not ReadUnsigned(AAddress + UInt64(ListOffset), 8, ListAt) then
+    Exit;
+  var Stride, Lower, Upper: Int64;
+  ArrayShape(ArrayType, Stride, Lower, Upper);
+  if Stride <= 0 then
+    Stride := 16;
+  ACount := Int64(Count);
+  if (ListAt = 0) or (ACount < 0) then
+    ACount := 0;
+  for var Index := 0 to Min(ACount, 100) - 1 do
+    AItems := AItems + [ValueText(TypeIndex(StringField), ListAt + UInt64(Index * Stride) +
+      UInt64(FEntries[StringField].MemberOffset), 1)];
+  Result := True;
+end;
+
+function TDebugInfo.ObjectSummary(AClass: Integer; AAddress: UInt64): string;
+
+  { an integer field's value as text; '' none }
+  function IntegerField(AType: Integer; AAt: UInt64; const AName: string): string;
+  begin
+    var Field: Integer;
+    var Offset: Int64;
+    Result := '';
+    if FieldAt(AType, AName, Field, Offset) then
+    begin
+      var Kind := Resolved(TypeIndex(Field));
+      if (Kind >= 0) and (FEntries[Kind].Tag = TagBase) and (FEntries[Kind].Encoding in [5, 7, 13]) then
+        Result := ValueText(TypeIndex(Field), AAt + UInt64(Offset), 1);
+    end;
+  end;
+
+begin
+  Result := '';
+  var Strings: TArray<string>;
+  var Count: Int64;
+  if StringListItems(AClass, AAddress, Strings, Count) then
+  begin
+    Result := 'Count: ' + IntToStr(Count);
+    if Strings <> nil then
+      Result := Result + '; ' + string.Join(', ', Strings) + (if Count > Length(Strings) then ', ...' else '');
+    Exit;
+  end;
+  { TFPList: its count; TList: its TFPList's }
+  if InheritsFrom_(AClass, 'TFPList') then
+    Exit(if IntegerField(AClass, AAddress, 'FCOUNT') <> '' then 'Count: ' + IntegerField(AClass, AAddress, 'FCOUNT') else '');
+  if InheritsFrom_(AClass, 'TList') then
+  begin
+    var Field: Integer;
+    var Offset: Int64;
+    var Inner: UInt64;
+    if FieldAt(AClass, 'FLIST', Field, Offset) and ReadUnsigned(AAddress + UInt64(Offset), 8, Inner) then
+    begin
+      if Inner = 0 then
+        Exit('Count: 0');
+      var InnerType := Resolved(TypeIndex(Field));
+      if (InnerType >= 0) and (FEntries[InnerType].Tag = TagPointer) then
+        InnerType := Resolved(TypeIndex(InnerType));
+      var Counted := IntegerField(InnerType, Inner, 'FCOUNT');
+      if Counted <> '' then
+        Exit('Count: ' + Counted);
+    end;
+  end;
+  { a component: its name }
+  if InheritsFrom_(AClass, 'TComponent') then
+  begin
+    var Field: Integer;
+    var Offset: Int64;
+    if FieldAt(AClass, 'FNAME', Field, Offset) then
+      Exit('Name: ' + ValueText(TypeIndex(Field), AAddress + UInt64(Offset), 1));
+  end;
+  { another counted one (a collection, a generic list): its count }
+  var Counted := IntegerField(AClass, AAddress, 'FCOUNT');
+  if Counted <> '' then
+    Result := 'Count: ' + Counted;
+end;
+
+function TDebugInfo.VariantText(AAddress: UInt64): string;
+const
+  VarEmpty = 0; VarNull = 1; VarSmallint = 2; VarInteger = 3; VarSingle = 4; VarDouble = 5; VarCurrency = 6;
+  VarDate = 7; VarOleStr = 8; VarDispatch = 9; VarError = 10; VarBoolean = 11; VarUnknown = 13; VarShortInt = 16;
+  VarByte = 17; VarWord = 18; VarLongWord = 19; VarInt64 = 20; VarQWord = 21; VarString = $100; VarUString = $102;
+  VarArray = $2000; VarByRef = $4000;
+begin
+  var Kind: UInt64;
+  var At := AAddress + 8;
+  if not ReadUnsigned(AAddress, 2, Kind) then
+    Exit('?');
+  if Kind and VarArray <> 0 then
+    Exit('array');
+  if Kind and VarByRef <> 0 then
+  begin
+    { the value elsewhere: its address in the data }
+    if not ReadUnsigned(AAddress + 8, 8, At) then
+      Exit('?');
+    Kind := Kind and not VarByRef;
+  end;
+  var Raw: UInt64;
+  if not ReadUnsigned(At, 8, Raw) then
+    Exit('?');
+  case Kind of
+    VarEmpty:
+      Result := 'Unassigned';
+    VarNull:
+      Result := 'Null';
+    VarSmallint:
+      Result := IntToStr(SmallInt(Raw and $FFFF));
+    VarInteger, VarError:
+      Result := IntToStr(Integer(Raw and $FFFFFFFF));
+    VarSingle:
+      begin
+        var Single_: Single;
+        Move(Raw, Single_, 4);
+        Result := FloatToStr(Single_);
+      end;
+    VarDouble, VarDate:
+      begin
+        var Double_: Double;
+        Move(Raw, Double_, 8);
+        Result := FloatToStr(Double_);
+      end;
+    VarCurrency:
+      Result := FloatToStr(Int64(Raw) / 10000);
+    VarBoolean:
+      Result := if Raw and $FFFF <> 0 then 'True' else 'False';
+    VarShortInt:
+      Result := IntToStr(ShortInt(Raw and $FF));
+    VarByte:
+      Result := IntToStr(Raw and $FF);
+    VarWord:
+      Result := IntToStr(Raw and $FFFF);
+    VarLongWord:
+      Result := IntToStr(Raw and $FFFFFFFF);
+    VarInt64:
+      Result := IntToStr(Int64(Raw));
+    VarQWord:
+      Result := UIntToStr(Raw);
+    VarOleStr:
+      begin
+        { a BSTR: its byte length just before it }
+        if Raw = 0 then
+          Exit('''''');
+        var Bytes: UInt64;
+        if not ReadUnsigned(Raw - 4, 4, Bytes) then
+          Exit('?');
+        Result := Quoted(ReadText(Raw, 2, Int64(Bytes div 2)));
+      end;
+    VarString, VarUString:
+      begin
+        if Raw = 0 then
+          Exit('''''');
+        var Size: UInt64;
+        if not ReadUnsigned(Raw - 8, 8, Size) then
+          Exit('?');
+        Result := Quoted(ReadText(Raw, if Kind = VarString then 1 else 2, Int64(Size)));
+      end;
+    VarDispatch, VarUnknown:
+      Result := if Raw = 0 then 'nil' else '$' + IntToHex(Raw, 16);
+  else
+    Result := '$' + IntToHex(Raw, 16) + ' (' + IntToStr(Kind) + ')';
+  end;
 end;
 
 end.

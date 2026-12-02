@@ -154,6 +154,15 @@ check(members.get('Point') == [('X', 'Point.X', '10'), ('Y', 'Point.Y', '20')] a
       members.get('List') == [('[0]', 'List[0]', '5'), ('[1]', 'List[1]', '6')] and members.get('Count') == [] and
       expandable.get('Point') and expandable.get('Box') and expandable.get('List') and not expandable.get('Count') and
       not expandable.get('Name'), 'debugger: members (the variables trees)', (members, expandable))
+# the visualizers: a string list's count and strings (its strings first among its members), a list's count, a
+# component's name, a Variant's value by its kind (not expandable)
+send({'cmd': 'members', 'expr': 'Strings', 'id': 'Strings'})
+string_items = [(m['name'], m['value']) for m in ((wait('members') or {}).get('items') or [])[:2]]
+visualized = {k: shown.get(k) for k in ('Strings', 'Items', 'Owner', 'Value', 'Text', 'Nothing_')}
+check(visualized == {'Strings': "TStringList(Count: 2; 'alpha', 'beta')", 'Items': 'TList(Count: 1)',
+                     'Owner': "TComponent(Name: 'Main')", 'Value': '42', 'Text': "'hi'", 'Nothing_': 'Null'} and
+      string_items == [('[0]', "'alpha'"), ('[1]', "'beta'")] and not expandable.get('Value'),
+      'debugger: visualizers (a string list, a list, a component, a Variant)', (visualized, string_items))
 changed = {}
 for expr, value in (('Count', '9'), ('Kind', 'ckBlue'), ('Flag', 'False'), ('Ratio', '2.25'), ('Name', "'x'")):
     send({'cmd': 'set', 'expr': expr, 'value': value, 'id': expr})

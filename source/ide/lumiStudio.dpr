@@ -28,13 +28,19 @@ uses
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  Win32.System.Memory, IdeAssistant, Insight.Syntax, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
+  Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
   SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector;
 
 type
+  { a running program (Run > Attach to Process) }
+  TRunningProgram = record
+    Id: Cardinal;
+    FileName: string;
+  end;
+
   TDiagnostic = record
     FileName: string;
     Line, Column: Integer;
@@ -557,6 +563,11 @@ type
     procedure DebugSend(const AJson: string);
     procedure DebugWatch(const AExpression: string);
     procedure DebugStep(AInto: Boolean);
+    { the debugger (lumidbg) with these arguments - run <exe> or attach <id> - its events read }
+    procedure StartDebugger(const AArguments: TArray<string>; const AProgram: string);
+    { Run > Attach to Process: the programs this user runs (but the IDE), the one chosen under the debugger }
+    function RunningPrograms: TArray<TRunningProgram>;
+    procedure DebugAttach;
     procedure DebugStop;
     procedure ToggleBreakpoint;
     function HasBreakpoint(const AFile: string; ALine: Integer): Boolean;
@@ -2544,6 +2555,8 @@ begin
     end
   else if AId = 'run.pause' then Result := procedure begin if DebugRunning and not DebugPaused then DebugSend('{"cmd":"pause"}'); end
   else if AId = 'run.toggleBreakpoint' then Result := procedure begin ToggleBreakpoint; end
+  else if AId = 'run.attach' then Result := procedure begin DebugAttach; end
+  else if AId = 'run.detach' then Result := procedure begin if DebugRunning then DebugSend('{"cmd":"detach"}'); end
   else if AId = 'run.reset' then Result := procedure begin if DebugRunning then DebugStop else ResetProgram; end
   { Edit: the active editor (Delete on a design deletes its selection) }
   else if AId = 'edit.alignToGrid' then Result := procedure begin if Assigned(ActiveDesign) then ActiveDesign.Designer.AlignSelectionToGrid; end
@@ -12587,6 +12600,12 @@ begin
   end;
   if not LastBuildOk or (LastOutput = '') then
     Exit;
+  { the program's own arguments after it (lumidbg run <program> <arguments>) }
+  StartDebugger(['run', LastOutput] + SplitArguments(RunParameters), LastOutput);
+end;
+
+procedure TIdeShell.StartDebugger(const AArguments: TArray<string>; const AProgram: string);
+begin
   var Lumi := GetEnvironmentVariable('LUMI');
   if Lumi = '' then
     Lumi := 'E:\ide\platform\bin\lumi.exe';
@@ -12595,10 +12614,7 @@ begin
   Debugger.Executable := ExtractFilePath(Lumi) + 'lumidbg.exe';
   ThreadList.Items.Clear;
   ModuleList.Items.Clear;
-  Debugger.Parameters.Add('run');
-  Debugger.Parameters.Add(LastOutput);
-  { the program's own arguments after it (lumidbg run <program> <arguments>) }
-  for var Argument in SplitArguments(RunParameters) do
+  for var Argument in AArguments do
     Debugger.Parameters.Add(Argument);
   Debugger.Options := [poUsePipes, poNoConsole];
   Debugger.Execute;
@@ -12635,7 +12651,65 @@ begin
         end;
       end;
     end).Start;
-  Log(SRes(@SDebugStarted, [ExtractFileName(LastOutput)]));
+  Log(SRes(@SDebugStarted, [ExtractFileName(AProgram)]));
+end;
+
+{ kernel32's process list (psapi's, in kernel32 since Windows 7) }
+function K32EnumProcesses(lpidProcess: PCardinal; cb: Cardinal; out lpcbNeeded: Cardinal): BOOL; stdcall;
+  external 'kernel32.dll' name 'K32EnumProcesses';
+
+function TIdeShell.RunningPrograms: TArray<TRunningProgram>;
+begin
+  Result := nil;
+  var Ids: array[0..4095] of Cardinal;
+  var Needed: Cardinal := 0;
+  if not K32EnumProcesses(@Ids[0], SizeOf(Ids), Needed) then
+    Exit;
+  for var Index := 0 to Integer(Needed div SizeOf(Cardinal)) - 1 do
+  begin
+    if (Ids[Index] = 0) or (Ids[Index] = GetCurrentProcessId) then
+      Continue;
+    { the ones this user may look into: their program file }
+    var Handle := Win32.System.Threading.OpenProcess(Win32.System.Threading.PROCESS_QUERY_LIMITED_INFORMATION, False, Ids[Index]);
+    if Handle = 0 then
+      Continue;
+    var Buffer: array[0..1023] of WideChar;
+    var Size: Cardinal := Length(Buffer);
+    if Win32.System.Threading.QueryFullProcessImageNameW(Handle, Win32.System.Threading.PROCESS_NAME_WIN32, @Buffer[0], @Size) then
+    begin
+      var Running: TRunningProgram;
+      Running.Id := Ids[Index];
+      Running.FileName := string(PWideChar(@Buffer[0]));
+      Result := Result + [Running];
+    end;
+    CloseHandle(Handle);
+  end;
+  { by name (a short list: inserted in order) }
+  for var Index := 1 to High(Result) do
+  begin
+    var Moving := Result[Index];
+    var At := Index;
+    while (At > 0) and (CompareText(ExtractFileName(Result[At - 1].FileName), ExtractFileName(Moving.FileName)) > 0) do
+    begin
+      Result[At] := Result[At - 1];
+      Dec(At);
+    end;
+    Result[At] := Moving;
+  end;
+end;
+
+procedure TIdeShell.DebugAttach;
+begin
+  if DebugRunning then
+    Exit;
+  var Programs := RunningPrograms;
+  var Names: TArray<string> := nil;
+  for var Running in Programs do
+    Names := Names + [Format('%s (%d)  %s', [ExtractFileName(Running.FileName), Running.Id, ExtractFilePath(Running.FileName)])];
+  var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdRunAttach)), Names);
+  if (Chosen < 0) or (Chosen > High(Programs)) then
+    Exit;
+  StartDebugger(['attach', IntToStr(Programs[Chosen].Id)], Programs[Chosen].FileName);
 end;
 
 procedure TIdeShell.DebugStep(AInto: Boolean);
@@ -15523,9 +15597,21 @@ begin
       MenuEditor.Lines.Encoding := EncodingBefore;
       MenuEditor.Modified := False;
       Check('editor: encoding', (EncodedAs = 'UTF-16 LE') and EncodingTitle.StartsWith(#$2713), EncodedAs + ' / ' + EncodingTitle);
-      { the main menu greys a command the IDE does not do yet (CPU window: done; Attach: not yet) }
-      Check('menus: not yet done is grey', FindCommand('view.debug.cpu').IsEnabled and not FindCommand('run.attach').IsEnabled,
-        BoolToStr(FindCommand('run.attach').IsEnabled, True));
+      { the main menu greys a command the IDE does not do yet (CPU window: done; Data Explorer: not yet) }
+      Check('menus: not yet done is grey', FindCommand('view.debug.cpu').IsEnabled and not FindCommand('view.dataExplorer').IsEnabled,
+        BoolToStr(FindCommand('view.dataExplorer').IsEnabled, True));
+      { Run > Attach to Process: the programs running, this user's (the IDE not among them) }
+      var Running := Shell.RunningPrograms;
+      var RunningNames := '';
+      var SelfListed := False;
+      for var Each in Running do
+      begin
+        RunningNames := RunningNames + ExtractFileName(Each.FileName) + ' ';
+        if Each.Id = GetCurrentProcessId then
+          SelfListed := True;
+      end;
+      Check('attach: running programs', (Length(Running) > 3) and not SelfListed and RunningNames.ToLower.Contains('explorer.exe'),
+        Format('%d programs', [Length(Running)]));
       { Tools > Keymap: Visual Studio's keys (F5 runs, F9 a breakpoint), then Delphi's back }
       ExecuteCommand('tools.keymap.visualStudio');
       var VsRun := FindCommand('run.run').Shortcut;

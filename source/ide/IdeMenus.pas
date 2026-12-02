@@ -178,6 +178,7 @@ resourcestring
   SCmdRunWithoutDebugging = '디버깅 없이 실행(&W)';
   SCmdRunParameters = '매개변수(&P)...';
   SCmdRunAttach = '프로세스에 연결(&A)...';
+  SCmdRunDetach = '프로그램에서 분리(&H)';
   SCmdRunStepOver = '한 줄씩 실행(&S)';
   SCmdRunTraceInto = '안으로 들어가기(&T)';
   SCmdRunTraceToNextLine = '다음 소스 줄까지(&N)';
@@ -236,7 +237,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..225] of TMenuEntry = (
+  MenuEntries: array[0..226] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -414,6 +415,7 @@ const
     (Level: 1; Id: 'run.withoutDebugging'; Title: @SCmdRunWithoutDebugging; Shortcut: 'Shift+Ctrl+F9'; IsMenu: False),
     (Level: 1; Id: 'run.parameters'; Title: @SCmdRunParameters; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.attach'; Title: @SCmdRunAttach; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'run.detach'; Title: @SCmdRunDetach; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.stepOver'; Title: @SCmdRunStepOver; Shortcut: 'F8'; IsMenu: False),
     (Level: 1; Id: 'run.traceInto'; Title: @SCmdRunTraceInto; Shortcut: 'F7'; IsMenu: False),
@@ -641,7 +643,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..204] of TSCResStringItem = (
+  IdeMenuItems: array[0..205] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -806,6 +808,7 @@ const
     (Res: @SCmdRunWithoutDebugging; Name: 'SCmdRunWithoutDebugging'),
     (Res: @SCmdRunParameters; Name: 'SCmdRunParameters'),
     (Res: @SCmdRunAttach; Name: 'SCmdRunAttach'),
+    (Res: @SCmdRunDetach; Name: 'SCmdRunDetach'),
     (Res: @SCmdRunStepOver; Name: 'SCmdRunStepOver'),
     (Res: @SCmdRunTraceInto; Name: 'SCmdRunTraceInto'),
     (Res: @SCmdRunTraceToNextLine; Name: 'SCmdRunTraceToNextLine'),

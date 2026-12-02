@@ -424,6 +424,7 @@ IdeMenus.SCmdRunRun=&Run
 IdeMenus.SCmdRunWithoutDebugging=Run &Without Debugging
 IdeMenus.SCmdRunParameters=&Parameters...
 IdeMenus.SCmdRunAttach=&Attach to Process...
+IdeMenus.SCmdRunDetach=Detac&h From Program
 IdeMenus.SCmdRunStepOver=&Step Over
 IdeMenus.SCmdRunTraceInto=&Trace Into
 IdeMenus.SCmdRunTraceToNextLine=Trace to &Next Source Line

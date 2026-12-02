@@ -5,6 +5,8 @@ program lumidbg;
     lumidbg lines <exe> [file:line]   the line table: a line's addresses, or a summary
     lumidbg run <exe> [args...]       the program under the debugger; commands on stdin, events on stdout,
                                       one JSON object a line
+    lumidbg attach <process id>       a running program (Run | Attach to Process): the same commands and
+                                      events (no output: its stdout is its own); {"cmd":"detach"} leaves it running
 
   Commands: {"cmd":"break","file":"X.pas","line":12}  {"cmd":"clear","file":..,"line":..}  {"cmd":"continue"}
             {"cmd":"next"} (step over)  {"cmd":"step"} (step into)  {"cmd":"stack"}  {"cmd":"locals","frame":0}
@@ -23,6 +25,12 @@ program lumidbg;
 
 uses
   Windows, SysUtils, Classes, Math, SyncObjs, Generics.Collections, fpjson, jsonparser, DwarfLines, DwarfInfo;
+
+{ kernel32's, not in the Windows unit }
+function QueryFullProcessImageNameW(hProcess: THandle; dwFlags: DWORD; lpExeName: PWideChar;
+  var lpdwSize: DWORD): BOOL; stdcall; external 'kernel32' name 'QueryFullProcessImageNameW';
+function DebugActiveProcessStop(dwProcessId: DWORD): BOOL; stdcall; external 'kernel32' name 'DebugActiveProcessStop';
+function DebugSetProcessKillOnExit(KillOnExit: BOOL): BOOL; stdcall; external 'kernel32' name 'DebugSetProcessKillOnExit';
 
 type
   TBreakpoint = record
@@ -938,6 +946,36 @@ begin
         DebugBreakProcess(Process);
       end;
     end
+    else if Name = 'detach' then
+    begin
+      { the program goes on without the debugger: breakpoints out (their bytes back), the stopped thread resumed }
+      for var Breakpoint in Breakpoints do
+      begin
+        var Done: PtrUInt := 0;
+        var Original := Breakpoint.Original;
+        WriteProcessMemory(Process, Pointer(PtrUInt(Breakpoint.Address)), @Original, 1, Done);
+      end;
+      Breakpoints.Clear;
+      RearmAddress := 0;
+      { no single step left armed: without the debugger it would be an exception of its own }
+      for var Thread in Threads.Values do
+      begin
+        var Context := ThreadContext(Thread);
+        if (Context^.EFlags and $100) <> 0 then
+        begin
+          Context^.EFlags := Context^.EFlags and not Cardinal($100);
+          SetContext(Thread, Context);
+        end;
+      end;
+      if Stopped then
+      begin
+        Stopped := False;
+        Resume(StopThread, DBG_CONTINUE);
+      end;
+      DebugActiveProcessStop(ProcessId);
+      Emit(TJSONObject.Create(['event', 'exited', 'code', 0, 'detached', True]));
+      Finished := True;
+    end
     else if Name = 'stop' then
     begin
       TerminateProcess(Process, 1);
@@ -1210,6 +1248,41 @@ begin
   DebugLoop;
 end;
 
+procedure AttachProgram;
+begin
+  ProcessId := StrToIntDef(ParamStr(2), 0);
+  { its program file: the line information }
+  var Exe := '';
+  var Handle := OpenProcess($1000 { PROCESS_QUERY_LIMITED_INFORMATION }, False, ProcessId);
+  if Handle <> 0 then
+  begin
+    var Buffer: array[0..1023] of WideChar;
+    var Size: DWORD := Length(Buffer);
+    if QueryFullProcessImageNameW(Handle, 0, @Buffer[0], Size) then
+      Exe := string(PWideChar(@Buffer[0]));
+    CloseHandle(Handle);
+  end;
+  if Exe = '' then
+  begin
+    EmitError('no process ' + ParamStr(2));
+    ExitCode := 1;
+    Exit;
+  end;
+  if not Lines.LoadFromFile(Exe) then
+    EmitError('no line information in ' + Exe + ' (build with "debugInfo": true)');
+  if not DebugActiveProcess(ProcessId) then
+  begin
+    EmitError('cannot attach to ' + ParamStr(2) + ': ' + SysErrorMessage(GetLastError));
+    ExitCode := 1;
+    Exit;
+  end;
+  { the debugger's end is not the program's }
+  DebugSetProcessKillOnExit(False);
+  var Reader := TCommandReader.Create(False);
+  Reader.FreeOnTerminate := True;
+  DebugLoop;
+end;
+
 procedure ShowLines;
 begin
   var Exe := ExpandFileName(ParamStr(2));
@@ -1264,9 +1337,11 @@ begin
       ShowLines
     else if (ParamCount >= 2) and (ParamStr(1) = 'run') then
       RunProgram
+    else if (ParamCount >= 2) and (ParamStr(1) = 'attach') then
+      AttachProgram
     else
     begin
-      WriteLn('usage: lumidbg lines <exe> [file:line] | lumidbg run <exe> [args...]');
+      WriteLn('usage: lumidbg lines <exe> [file:line] | lumidbg run <exe> [args...] | lumidbg attach <process id>');
       ExitCode := 2;
     end;
   finally

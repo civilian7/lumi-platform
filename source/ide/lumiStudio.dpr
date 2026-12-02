@@ -6267,6 +6267,9 @@ begin
   var Shown := PeekLines;
   var Background := AEditor.Colors.LeftMarginBackground;
   var Foreground := AEditor.Colors.EditorForeground;
+  { the code in the editor's font }
+  var CodeFont := AEditor.Fonts.Text.Name;
+  var CodeSize := AEditor.Fonts.Text.Size;
   AEditor.AddD2DViewZonePainter(PeekLine0, Length(Shown) + 1, 8, procedure(ACanvas: TD2DCanvas; const ARect: TRect)
     begin
       var Row := (ARect.Height - 8) div (Length(Shown) + 1);
@@ -6275,9 +6278,13 @@ begin
       ACanvas.FillRect(Rect(ARect.Left, ARect.Bottom - 3, ARect.Right, ARect.Bottom - 1), System.UITypes.TColor($C07830));
       ACanvas.DrawTextRect(Rect(ARect.Left, ARect.Top + 4, ARect.Right, ARect.Top + 4 + Row), Header, taLeftJustify,
         System.UITypes.TColor($A05000));
+      var FontBefore := ACanvas.Font.Name;
+      var SizeBefore := ACanvas.Font.Size;
+      ACanvas.SetFont(CodeFont, CodeSize);
       for var Index := 0 to High(Shown) do
         ACanvas.DrawTextRect(Rect(ARect.Left, ARect.Top + 4 + Row * (Index + 1), ARect.Right, ARect.Top + 4 + Row * (Index + 2)),
           Shown[Index], taLeftJustify, Foreground);
+      ACanvas.SetFont(FontBefore, SizeBefore);
     end);
 end;
 
@@ -20286,6 +20293,15 @@ begin
           MarkText := MarkText + IntToStr(Mark.Line0) + (if Length(Mark.Overrides) > 0 then '^' else '') +
             (if Length(Mark.Overridden) > 0 then 'v' else '') + ' ';
         Shell.RefreshOverrideMarks(RenameEditor, ShapesName);
+        { a picture: the marks in the gutter }
+        var PageBeforeMarks := Shell.Tabs.ActivePage;
+        for var TabIndex := 0 to Shell.Tabs.PageCount - 1 do
+          if (Shell.Tabs.Pages[TabIndex].ControlCount > 0) and (Shell.Tabs.Pages[TabIndex].Controls[0] = RenameEditor) then
+            Shell.Tabs.ActivePage := Shell.Tabs.Pages[TabIndex];
+        Pump;
+        Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'override.bmp');
+        if Assigned(PageBeforeMarks) then
+          Shell.Tabs.ActivePage := PageBeforeMarks;
         var GlyphCount := Length(RenameEditor.LineGlyphs);
         var GlyphHint := if GlyphCount > 0 then RenameEditor.LineGlyphs[0].Hint else '';
         RenameEditor.Text := TextBeforeMarks;
@@ -20303,6 +20319,10 @@ begin
           Shell.Tabs.ActivePage := Shell.Tabs.Pages[PeekTab];
         RenameEditor.TextPosition := GetPosition(3, 9);
         Shell.PeekDefinition;
+        { a picture: the peeked declaration, the name's places }
+        Shell.RefreshNameSpots(RenameEditor, True);
+        Pump;
+        Shell.SaveScreenshot(ExtractFilePath(ExpandFileName(ParamStr(1))) + 'peek.bmp');
         var PeekedLines := string.Join('|', Shell.PeekLines);
         var PeekedHost := Shell.PeekHost = RenameEditor;
         Shell.PeekDefinition;

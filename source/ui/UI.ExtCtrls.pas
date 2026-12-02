@@ -39,6 +39,20 @@ type
     property ShowCaption default False;
   end;
 
+  { Data Module: non-visual components (connections, timers, actions) made once, apart from the forms (Delphi's
+    TDataModule) - a class of its own with its .form file, applied as it is created; Width and Height are the
+    designer's (its surface's size), nothing shows. No controls on it. }
+  TDataModule = class(TComponent)
+  private
+    FWidth, FHeight: Integer;
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure AfterConstruction; override;
+  published
+    property Width: Integer read FWidth write FWidth default 320;
+    property Height: Integer read FHeight write FHeight default 240;
+  end;
+
 implementation
 
 uses
@@ -88,6 +102,20 @@ begin
   SetBounds(0, 0, 320, 240);
 end;
 
+constructor TDataModule.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  FWidth := 320;
+  FHeight := 240;
+end;
+
+procedure TDataModule.AfterConstruction;
+begin
+  inherited AfterConstruction;
+  { its .form file, if one is registered for its class }
+  LoadRegisteredForm(Self);
+end;
+
 procedure TFrame.AfterConstruction;
 begin
   inherited AfterConstruction;
@@ -100,6 +128,6 @@ function TPanel.AutomationName: string; begin Result := Caption; end;
 
 initialization
   RegisterFormClasses([TPanel], 'Standard');
-  RegisterFormClasses([TFrame]);
+  RegisterFormClasses([TFrame, TDataModule]);
 
 end.

@@ -21,6 +21,7 @@ file|파일(&F)|&File|
     file.new.unit|유닛 - Delphi|Unit - Delphi|
     file.new.form|폼 - Delphi|Form - Delphi|
     file.new.frame|프레임 - Delphi|Frame - Delphi|
+    file.new.dataModule|데이터 모듈 - Delphi|Data Module - Delphi|
     -
     file.new.other|기타(&O)...|&Other...|
     file.new.customize|사용자 지정(&C)...|&Customize...|

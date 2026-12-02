@@ -21,6 +21,7 @@ resourcestring
   SCmdFileNewUnit = '유닛 - Delphi';
   SCmdFileNewForm = '폼 - Delphi';
   SCmdFileNewFrame = '프레임 - Delphi';
+  SCmdFileNewDataModule = '데이터 모듈 - Delphi';
   SCmdFileNewOther = '기타(&O)...';
   SCmdFileNewCustomize = '사용자 지정(&C)...';
   SCmdFileOpen = '열기(&O)...';
@@ -250,7 +251,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..271] of TMenuEntry = (
+  MenuEntries: array[0..272] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -258,6 +259,7 @@ const
     (Level: 2; Id: 'file.new.unit'; Title: @SCmdFileNewUnit; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'file.new.form'; Title: @SCmdFileNewForm; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'file.new.frame'; Title: @SCmdFileNewFrame; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'file.new.dataModule'; Title: @SCmdFileNewDataModule; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'file.new.other'; Title: @SCmdFileNewOther; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'file.new.customize'; Title: @SCmdFileNewCustomize; Shortcut: ''; IsMenu: False),
@@ -723,7 +725,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..218] of TSCResStringItem = (
+  IdeMenuItems: array[0..219] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -731,6 +733,7 @@ const
     (Res: @SCmdFileNewUnit; Name: 'SCmdFileNewUnit'),
     (Res: @SCmdFileNewForm; Name: 'SCmdFileNewForm'),
     (Res: @SCmdFileNewFrame; Name: 'SCmdFileNewFrame'),
+    (Res: @SCmdFileNewDataModule; Name: 'SCmdFileNewDataModule'),
     (Res: @SCmdFileNewOther; Name: 'SCmdFileNewOther'),
     (Res: @SCmdFileNewCustomize; Name: 'SCmdFileNewCustomize'),
     (Res: @SCmdFileOpen; Name: 'SCmdFileOpen'),

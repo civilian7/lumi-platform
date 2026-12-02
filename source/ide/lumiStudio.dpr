@@ -170,6 +170,8 @@ type
       around the surface (the form at its own size). A control, not a window: the form is drawn by the IDE's
       window, so menus, lists and hints drop over it (GPUI's way) }
     Backdrop: TDesignBackdrop;
+    { a data module's design: no controls on it (its unit's class is a TDataModule) }
+    IsDataModule: Boolean;
     destructor Destroy; override;
   end;
 
@@ -1037,6 +1039,9 @@ type
     procedure SaveActiveAs;
     procedure NewUnit;
     procedure NewForm;
+    { File > New > Data Module: a TDataModule unit and its .form file, opened in the designer (non-visual
+      components only) }
+    procedure NewDataModule;
     { File > New > Frame: a TFrame unit and its .form file, opened in the designer }
     procedure NewFrame;
     function FreeName(const APrefix, AExtension: string): string;
@@ -3757,6 +3762,7 @@ begin
   else if AId = 'file.new.unit' then Result := procedure begin NewUnit; end
   else if (AId = 'file.new.form') or (AId = 'file.new.vclApp') then Result := procedure begin NewForm; end
   else if AId = 'file.new.frame' then Result := procedure begin NewFrame; end
+  else if AId = 'file.new.dataModule' then Result := procedure begin NewDataModule; end
   else if AId = 'project.addToRepository' then
     Result := procedure
       begin
@@ -10055,6 +10061,8 @@ begin
   Backdrop.Parent := Page;
   Result.Surface.Parent := Backdrop;
   Result.Designed := TDesignedForm.Create(Result.Surface, Text, ExtractFileName(AFileName), BaseTexts);
+  Result.IsDataModule := FileExists(UnitFile) and
+    LowerCase(TFile.ReadAllText(UnitFile, TEncoding.UTF8)).Replace(' ', '').Contains('=class(tdatamodule)');
   { in from the tab's corner, under the title bar the backdrop draws (pixels of the host window) }
   Result.Backdrop.PlaceSurface;
   for var Diag in Result.Designed.Diagnostics do
@@ -10186,7 +10194,7 @@ begin
     { controls and the non-visual components (TTimer: a tile on the form), not forms }
     if ComponentClass.InheritsFrom(TComponent) and not ComponentClass.InheritsFrom(UI.Forms.TForm) and
       { a bare frame is an empty panel: a frame is placed by its own class }
-      (ComponentClass <> UI.ExtCtrls.TFrame) then
+      (ComponentClass <> UI.ExtCtrls.TFrame) and not ComponentClass.InheritsFrom(UI.ExtCtrls.TDataModule) then
       Classes := Classes + [TClass(ComponentClass)];
   Palette.SetClasses(Classes, function(AClass: TClass): string begin Result := FormClassCategory(AClass); end,
     function(AClass: TClass): string begin Result := FormClassIcon(AClass); end);
@@ -10195,6 +10203,9 @@ end;
 procedure TIdeShell.PalettePlace(ASender: TObject; AClass: TClass);
 begin
   if (LastDesign = nil) or not Assigned(AClass) or not AClass.InheritsFrom(TComponent) then
+    Exit;
+  { a data module holds non-visual components only (Delphi's) }
+  if LastDesign.IsDataModule and AClass.InheritsFrom(UI.Controls.TControl) then
     Exit;
   LastDesign.Designer.PlaceClass := nil;
   if AClass.InheritsFrom(UI.Controls.TControl) then
@@ -11460,7 +11471,7 @@ begin
       Break;
     end;
   end;
-  if Design = nil then
+  if (Design = nil) or (Design.IsDataModule and AClass.InheritsFrom(UI.Controls.TControl)) then
     Exit;
   Design.Designer.PlaceClass := nil;
   if AClass.InheritsFrom(UI.Controls.TControl) then
@@ -11502,6 +11513,8 @@ end;
 procedure TIdeShell.PalettePick(ASender: TObject; AClass: TClass);
 begin
   if (LastDesign = nil) or not Assigned(AClass) or not AClass.InheritsFrom(TComponent) then
+    Exit;
+  if LastDesign.IsDataModule and AClass.InheritsFrom(UI.Controls.TControl) then
     Exit;
   { a control, or a non-visual component (a tile on the form) }
   LastDesign.Designer.PlaceClass := TComponentClass(AClass);
@@ -12257,7 +12270,7 @@ end;
 function TIdeShell.NewItemIds: TArray<string>;
 begin
   Result := nil;
-  for var Id in ['file.new.vclApp', 'file.new.form', 'file.new.unit', 'file.new.frame', 'file.new.package', 'file.new.testProject',
+  for var Id in ['file.new.vclApp', 'file.new.form', 'file.new.unit', 'file.new.frame', 'file.new.dataModule', 'file.new.package', 'file.new.testProject',
     'file.new.testCase'] do
     if Assigned(FindCommand(Id)) and Assigned(ActionFor(Id)) then
       Result := Result + [Id];
@@ -12463,6 +12476,29 @@ begin
   TFile.WriteAllText(Folder + Name + '.form',
     'format 1' + #10#10 + 'form ' + Name + ': T' + Name + ' {' + #10 + '  Caption = "' + Name + '"' + #10 +
     '  Width = 640' + #10 + '  Height = 480' + #10 + '}' + #10, TEncoding.UTF8);
+  AddToProgram(Name);
+  OpenFolder(FFolder);
+  OpenFile(Folder + Name + '.pas');
+  OpenDesign(Folder + Name + '.form');
+end;
+
+procedure TIdeShell.NewDataModule;
+begin
+  var Name := FreeName('DataModule', '.pas');
+  var Folder := IncludeTrailingPathDelimiter(FFolder);
+  TFile.WriteAllText(Folder + Name + '.pas',
+    'unit ' + Name + ';' + sLineBreak + sLineBreak +
+    'interface' + sLineBreak + sLineBreak +
+    'uses' + sLineBreak + '  Classes, UI.ExtCtrls, UI.FormFile;' + sLineBreak + sLineBreak +
+    'type' + sLineBreak + '  T' + Name + ' = class(TDataModule)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
+    'var' + sLineBreak + '  ' + Name + 'Instance: T' + Name + ';' + sLineBreak + sLineBreak +
+    'implementation' + sLineBreak + sLineBreak +
+    '{$embedstr ' + Name + 'Def ''' + Name + '.form''}' + sLineBreak + sLineBreak +
+    'initialization' + sLineBreak + '  RegisterFormDef(T' + Name + ', ' + Name + 'Def, ''' + Name + '.form'');' + sLineBreak + sLineBreak +
+    'end.' + sLineBreak, TEncoding.UTF8);
+  TFile.WriteAllText(Folder + Name + '.form',
+    'format 1' + #10#10 + 'form ' + Name + ': T' + Name + ' {' + #10 +
+    '  Width = 320' + #10 + '  Height = 240' + #10 + '}' + #10, TEncoding.UTF8);
   AddToProgram(Name);
   OpenFolder(FFolder);
   OpenFile(Folder + Name + '.pas');
@@ -21756,6 +21792,37 @@ begin
       Check('new frame', Assigned(FrameDesign) and (FrameDesign.Designed.FormClassName = 'TFrame1') and
         FrameUnitText.Contains('= class(TFrame)') and Shell.LastBuildOk,
         if Assigned(FrameDesign) then FrameDesign.FileName + ' built=' + BoolToStr(Shell.LastBuildOk, True) else 'no design');
+      { File > New > Data Module: a TDataModule unit and its form file, in the designer - a timer goes on it, a
+        button does not; the project still checks (the data module's file against its class) }
+      ExecuteCommand('file.new.dataModule');
+      var ModuleDesign := Shell.ActiveDesign;
+      var ModuleUnitText := if FileExists(ExtractFilePath(MainFile) + 'DataModule1.pas') then
+        TFile.ReadAllText(ExtractFilePath(MainFile) + 'DataModule1.pas', TEncoding.UTF8) else '';
+      var ModuleComponents := -1;
+      var ModuleIsData := Assigned(ModuleDesign) and ModuleDesign.IsDataModule and
+        (ModuleDesign.Designed.FormClassName = 'TDataModule1');
+      var ModuleTimer := False;
+      if Assigned(ModuleDesign) then
+      begin
+        var ComponentsBefore := ModuleDesign.Surface.ComponentCount;
+        Shell.PalettePlace(nil, UI.StdCtrls.TButton);
+        var AfterButton := ModuleDesign.Surface.ComponentCount;
+        Shell.PalettePlace(nil, UI.Timers.TTimer);
+        ModuleTimer := ModuleDesign.Surface.ComponentCount = AfterButton + 1;
+        ModuleComponents := AfterButton - ComponentsBefore;
+        Shell.SaveDesign(ModuleDesign);
+        { closed again (the tests after count the designs open) }
+        Shell.Tabs.ActivePage := ModuleDesign.Page;
+        ExecuteCommand('file.close');
+      end;
+      Shell.BuildProject('check');
+      var PaletteHasModule := False;
+      for var PaletteClass in Shell.Palette.AllClasses do
+        PaletteHasModule := PaletteHasModule or PaletteClass.InheritsFrom(UI.ExtCtrls.TDataModule);
+      Check('new data module', ModuleIsData and ModuleUnitText.Contains('= class(TDataModule)') and
+        (ModuleComponents = 0) and ModuleTimer and Shell.LastBuildOk and not PaletteHasModule,
+        Format('design %s, button %d, timer %s, built %s', [BoolToStr(Assigned(ModuleDesign), True), ModuleComponents,
+        BoolToStr(ModuleTimer, True), BoolToStr(Shell.LastBuildOk, True)]));
       { a frame placed on a form: its own file makes its components (owned by it), the form's file places it }
       RegisterFormDef(TCheckFrame, 'format 1' + #10 + 'form CheckFrame: TCheckFrame {' + #10 + '  Width = 200' + #10 +
         '  FrameEdit: TEdit {' + #10 + '    Left = 4' + #10 + '  }' + #10 + '}' + #10, 'CheckFrame.form');

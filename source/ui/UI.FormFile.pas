@@ -1447,6 +1447,9 @@ begin
   D.Text := DecodeEmbedded(AEmbedded);
   D.FileName := AFileName;
   GDefs.Add(D);
+  { a frame's class is named by the form files it is placed on: found by its name }
+  if AClass.InheritsFrom(TPersistent) and (GetClass(AClass.ClassName) = nil) then
+    RegisterClass(TPersistentClass(AClass));
 end;
 
 { a form and its bases: the base form files first, the class's own last }

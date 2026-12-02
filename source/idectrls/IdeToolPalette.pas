@@ -26,16 +26,22 @@ type
   TIdePaletteMenuEvent = procedure(ASender: TObject; AX, AY: Integer) of object;
   { a component dragged out of the palette and let go at a screen point }
   TIdePaletteDropEvent = procedure(ASender: TObject; AClass: TClass; const AScreenPoint: TPoint) of object;
+  { a component template chosen to be placed (Delphi's Templates page) }
+  TIdePaletteTemplateEvent = procedure(ASender: TObject; const AName: string) of object;
 
   TIdeToolPalette = class(TScrollControl)
   public const
     { Delphi's name for it }
     FavoritesPage = 'Favorites';
+    { the component templates' page (Delphi's), last }
+    TemplatesPage = 'Templates';
   private type
     TRow = record
       IsPage: Boolean;
       Page: string;
       ItemClass: TClass;
+      { a component template's row: its name (ItemClass nil) }
+      Template: string;
     end;
   private
     FClasses: TArray<TClass>;
@@ -45,6 +51,8 @@ type
     FCounts: TStringList;         // class name=times used
     FFavorites: TStringList;      // class names the user marked (Delphi's Favorites page, first)
     FHidden: TStringList;         // class names taken off the palette (Configure Palette)
+    FTemplates: TStringList;      // the component templates' names (Component > Create Component Template)
+    FOnTemplate: TIdePaletteTemplateEvent;
     FOnMenu: TIdePaletteMenuEvent;
     { a drag out of the palette: the row pressed, where, and whether it moved far enough to be one }
     FPressedRow: Integer;
@@ -79,6 +87,9 @@ type
     procedure SelectRow(AIndex: Integer);
     procedure RevealRow(AIndex: Integer);
     function GetSelectedClass: TClass;
+    function GetSelectedTemplate: string;
+    function GetTemplateNames: TArray<string>;
+    procedure SetTemplateNames(const AValue: TArray<string>);
   protected
     procedure DoPaintD2D(ACanvas: TD2DCanvas); override;
     procedure MouseDown(AButton: TMouseButton; AShift: TShiftState; AX, AY: Integer); override;
@@ -114,6 +125,12 @@ type
     property Filter: string read FFilter write SetFilter;
     property Sort: TIdePaletteSort read FSort write SetSort;
     property SelectedClass: TClass read GetSelectedClass;
+    { the chosen row's component template ('' when it is not one) }
+    property SelectedTemplate: string read GetSelectedTemplate;
+    { the component templates, on the Templates page by name }
+    property TemplateNames: TArray<string> read GetTemplateNames write SetTemplateNames;
+    { a template double clicked (or Enter): to be placed on the form }
+    property OnTemplate: TIdePaletteTemplateEvent read FOnTemplate write FOnTemplate;
     property OnPick: TIdePaletteClassEvent read FOnPick write FOnPick;
     property OnPlace: TIdePaletteClassEvent read FOnPlace write FOnPlace;
     { a right click: the palette's own menu (its sort), at the click in screen coordinates }
@@ -175,6 +192,7 @@ begin
   FCounts := TStringList.Create;
   FFavorites := TStringList.Create;
   FHidden := TStringList.Create;
+  FTemplates := TStringList.Create;
   FIcons := TObjectDictionary<TClass, TSvgIcon>.Create([doOwnsValues]);
   FSelected := -1;
 end;
@@ -187,6 +205,7 @@ begin
   FRecent.Free;
   FFavorites.Free;
   FHidden.Free;
+  FTemplates.Free;
   FIcons.Free;
   inherited Destroy;
 end;
@@ -377,6 +396,14 @@ begin
       AddClass(ItemClass);
     for var ItemClass in Ordered(Containing) do
       AddClass(ItemClass);
+    for var Name in FTemplates do
+      if Pos(LowerCase(FFilter), LowerCase(Name)) > 0 then
+      begin
+        var TemplateRow := Default(TRow);
+        TemplateRow.Template := Name;
+        TemplateRow.Page := TemplatesPage;
+        FRows := FRows + [TemplateRow];
+      end;
   end
   else
   begin
@@ -414,11 +441,26 @@ begin
       for var ItemClass in Ordered(OnPage) do
         AddClass(ItemClass);
     end;
+    if FTemplates.Count > 0 then
+    begin
+      var Row := Default(TRow);
+      Row.IsPage := True;
+      Row.Page := TemplatesPage;
+      FRows := FRows + [Row];
+      if FFolded.IndexOf(TemplatesPage) < 0 then
+        for var Name in FTemplates do
+        begin
+          var TemplateRow := Default(TRow);
+          TemplateRow.Template := Name;
+          TemplateRow.Page := TemplatesPage;
+          FRows := FRows + [TemplateRow];
+        end;
+    end;
   end;
   { the same component stays selected; else the first component }
   FSelected := -1;
   for var Index := 0 to High(FRows) do
-    if not FRows[Index].IsPage and ((FRows[Index].ItemClass = Keep) or ((Keep = nil) and (FFilter <> ''))) then
+    if not FRows[Index].IsPage and (FRows[Index].ItemClass <> nil) and ((FRows[Index].ItemClass = Keep) or ((Keep = nil) and (FFilter <> ''))) then
     begin
       FSelected := Index;
       Break;
@@ -437,6 +479,8 @@ begin
   for var Page in FPages do
     if not Page.StartsWith(#1) then
       Result := Result + [Page];
+  if FTemplates.Count > 0 then
+    Result := Result + [TemplatesPage];
 end;
 
 procedure TIdeToolPalette.JumpToPage(const APage: string);
@@ -513,11 +557,31 @@ begin
   Rebuild;
 end;
 
+function TIdeToolPalette.GetSelectedTemplate: string;
+begin
+  Result := if (FSelected >= 0) and (FSelected <= High(FRows)) then FRows[FSelected].Template else '';
+end;
+
+function TIdeToolPalette.GetTemplateNames: TArray<string>;
+begin
+  Result := nil;
+  for var Name in FTemplates do
+    Result := Result + [Name];
+end;
+
+procedure TIdeToolPalette.SetTemplateNames(const AValue: TArray<string>);
+begin
+  FTemplates.Clear;
+  for var Name in AValue do
+    FTemplates.Add(Name);
+  Rebuild;
+end;
+
 function TIdeToolPalette.VisibleNames: TArray<string>;
 begin
   Result := nil;
   for var Row in FRows do
-    Result := Result + [if Row.IsPage then '[' + Row.Page + ']' else Row.ItemClass.ClassName];
+    Result := Result + [if Row.IsPage then '[' + Row.Page + ']' else if Row.Template <> '' then Row.Template else Row.ItemClass.ClassName];
 end;
 
 procedure TIdeToolPalette.FoldPage(const APage: string; AFolded: Boolean);
@@ -646,7 +710,7 @@ begin
   if Index < 0 then
     Exit;
   FSelected := Index;
-  FPressedRow := if FRows[Index].IsPage then -1 else Index;
+  FPressedRow := if FRows[Index].IsPage or (FRows[Index].Template <> '') then -1 else Index;
   FPressX := AX;
   FPressY := AY;
   FDragging := False;
@@ -656,7 +720,7 @@ begin
   else
   begin
     Invalidate;
-    if Assigned(FOnPick) then
+    if Assigned(FOnPick) and (FRows[Index].ItemClass <> nil) then
       FOnPick(Self, FRows[Index].ItemClass);
   end;
 end;
@@ -697,7 +761,9 @@ begin
   begin
     Used(Picked);
     FOnPlace(Self, Picked);
-  end;
+  end
+  else if (GetSelectedTemplate <> '') and Assigned(FOnTemplate) then
+    FOnTemplate(Self, GetSelectedTemplate);
 end;
 
 procedure TIdeToolPalette.KeyDown(var AKey: Word; AShift: TShiftState);
@@ -724,7 +790,9 @@ begin
         begin
           Used(Picked);
           FOnPlace(Self, Picked);
-        end;
+        end
+        else if (GetSelectedTemplate <> '') and Assigned(FOnTemplate) then
+          FOnTemplate(Self, GetSelectedTemplate);
       end;
     VK_ESCAPE:
       if FFilter <> '' then
@@ -788,10 +856,10 @@ begin
       begin
         { a component: its icon (SVG, in the text colour) or a letter tile, its name (bold when used lately) }
         var ItemClass := FRows[Index].ItemClass;
-        var Name := ItemClass.ClassName;
+        var Name := if ItemClass = nil then FRows[Index].Template else ItemClass.ClassName;
         var TileLeft := Pad + Tile;
         var TileTop := Top + (Row - Tile) div 2;
-        var Icon := IconFor(ItemClass);
+        var Icon: TSvgIcon := if ItemClass = nil then nil else IconFor(ItemClass);
         if Assigned(Icon) then
           Icon.Draw(ACanvas, TileLeft, TileTop, Tile, TextColor)
         else

@@ -61,6 +61,7 @@ IdeStrings.SMenuEncoding=E&ncoding
 IdeStrings.SPromptStyle=Declarations (one a line)
 IdeStrings.SCodeLensReferences=%d references
 IdeStrings.SPromptRunParameters=Command line arguments
+IdeStrings.SPromptTemplateName=Template name
 IdeStrings.SUpdateLatest=You have the latest version (%s).
 IdeStrings.SUpdateAvailable=Version %s is out (you have %s).
 IdeStrings.SUpdateFailed=Could not check for updates: %s

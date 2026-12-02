@@ -171,6 +171,16 @@ const
   IdeReleasesUrl = 'https://api.github.com/repos/civilian7/lumi-platform/releases/latest';
 
 type
+  { the self-test's frame and a form it is placed on: the frame's own file read where it is placed }
+  TCheckFrame = class(UI.ExtCtrls.TFrame)
+  published
+    FrameEdit: UI.StdCtrls.TEdit;
+  end;
+  TCheckFrameHost = class(UI.Forms.TForm)
+  published
+    PlacedFrame: TCheckFrame;
+  end;
+
   { a source file and its text }
   TSourceText = record
     FileName, Text: string;
@@ -664,6 +674,8 @@ type
     procedure SaveActiveAs;
     procedure NewUnit;
     procedure NewForm;
+    { File > New > Frame: a TFrame unit and its .form file, opened in the designer }
+    procedure NewFrame;
     function FreeName(const APrefix, AExtension: string): string;
     { Delphi adds a new form to the project: the program's uses (and its form check) }
     procedure AddToProgram(const AUnitName: string);
@@ -863,6 +875,14 @@ type
       there that takes others, else the form) }
     procedure PaletteDrop(ASender: TObject; AClass: TClass; const AScreenPoint: TPoint);
     procedure BuildPaletteMenu(APopup: TSCPopupMenu);
+    { Component > Create Component Template (Delphi's): the design's selection, as form text, kept under a name
+      in TemplatesFolder and shown on the palette's Templates page; False when nothing is selected }
+    function CreateComponentTemplate(ADesign: TDesign; const AName: string): Boolean;
+    { a template placed on the design (as a paste); False when there is no such template or no design }
+    function PlaceComponentTemplate(ADesign: TDesign; const AName: string): Boolean;
+    procedure PaletteTemplate(ASender: TObject; const AName: string);
+    { the templates in TemplatesFolder onto the palette }
+    procedure LoadComponentTemplates;
     { Delphi's Configure Palette: every component with a box, the unchecked ones off the palette; AShow False
       (a test) returns the dialog without showing it }
     function ConfigurePalette(AShow: Boolean = True): Vcl.Forms.TForm;
@@ -939,6 +959,8 @@ type
     { the project group (Delphi's .groupproj): a .lumigroup file listing project folders (relative to it); '' none }
     GroupFile: string;
     GroupProjects: TArray<string>;
+    { where the component templates are kept (one <name>.form each): the IDE's settings folder }
+    TemplatesFolder: string;
     { the panels' own menu items, by panel id }
     PanelMenuIds: TArray<string>;
     PanelMenuBuilds: TArray<TPanelMenuBuild>;
@@ -1324,6 +1346,7 @@ begin
   Palette.OnPick := PalettePick;
   Palette.OnMenu := PaletteMenu;
   Palette.OnDrop := PaletteDrop;
+  Palette.OnTemplate := PaletteTemplate;
   SetListPanelMenus;
   SetPanelMenu('palette', procedure(APopup: TSCPopupMenu)
     begin
@@ -1333,6 +1356,10 @@ begin
   Inspector.OnGetEditorClass := InspectorEditorClass;
   Structure.OnSelectionChange := StructureSelected;
   FillPalette;
+  TemplatesFolder := ExtractFilePath(RecentFile) + 'templates';
+  { a test run starts without the user's templates (as without their options) }
+  if not UI.Forms.Application.Unattended then
+    LoadComponentTemplates;
 
   { Delphi's layout: left the structure over the object inspector, the editors
     in the middle, right the projects over the tool palette, the messages below }
@@ -2589,6 +2616,16 @@ begin
   else if AId = 'file.saveAs' then Result := procedure begin SaveActiveAs; end
   else if AId = 'file.new.unit' then Result := procedure begin NewUnit; end
   else if (AId = 'file.new.form') or (AId = 'file.new.vclApp') then Result := procedure begin NewForm; end
+  else if AId = 'file.new.frame' then Result := procedure begin NewFrame; end
+  else if AId = 'component.createTemplate' then
+    Result := procedure
+      begin
+        if (ActiveDesign = nil) or (ActiveDesign.Designer.Selected = nil) then
+          Exit;
+        var TemplateName := ActiveDesign.Designer.Selected.ClassName + 'Template';
+        if SCInputQuery(PlainCaption(SRes(@SCmdComponentCreateTemplate)), SRes(@SPromptTemplateName), TemplateName) then
+          CreateComponentTemplate(ActiveDesign, TemplateName);
+      end
   else if AId = 'view.debug.callStack' then Result := procedure begin ShowBottomPanel('callstack'); end
   else if AId = 'view.debug.localVariables' then Result := procedure begin ShowBottomPanel('locals'); end
   else if AId = 'view.debug.watches' then Result := procedure begin ShowBottomPanel('watches'); end
@@ -6766,7 +6803,9 @@ begin
   var Classes: TArray<TClass>;
   for var ComponentClass in RegisteredFormClasses do
     { controls and the non-visual components (TTimer: a tile on the form), not forms }
-    if ComponentClass.InheritsFrom(TComponent) and not ComponentClass.InheritsFrom(UI.Forms.TForm) then
+    if ComponentClass.InheritsFrom(TComponent) and not ComponentClass.InheritsFrom(UI.Forms.TForm) and
+      { a bare frame is an empty panel: a frame is placed by its own class }
+      (ComponentClass <> UI.ExtCtrls.TFrame) then
       Classes := Classes + [TClass(ComponentClass)];
   Palette.SetClasses(Classes, function(AClass: TClass): string begin Result := FormClassCategory(AClass); end,
     function(AClass: TClass): string begin Result := FormClassIcon(AClass); end);
@@ -7223,8 +7262,71 @@ begin
     Holder.Sort := TIdePaletteSort(Index);
     Sorting.AddItem((if Ord(Palette.Sort) = Index then #$2713 + ' ' else '    ') + Titles[Index], Holder.Click);
   end;
+  { a component template: placed, or deleted (its file) }
+  var Template := Palette.SelectedTemplate;
+  if Template <> '' then
+  begin
+    APopup.AddItem(SRes(@SMenuAddToForm), procedure(ASender: TObject)
+      begin
+        PlaceComponentTemplate(LastDesign, Template);
+      end).Enabled := Assigned(LastDesign);
+    APopup.AddItem(SRes(@SMenuDeleteItem), procedure(ASender: TObject)
+      begin
+        System.SysUtils.DeleteFile(TPath.Combine(TemplatesFolder, Template + '.form'));
+        LoadComponentTemplates;
+      end);
+  end;
   APopup.AddSeparator;
   APopup.AddItem(SRes(@SMenuConfigurePalette), procedure(ASender: TObject) begin ConfigurePalette; end);
+end;
+
+procedure TIdeShell.LoadComponentTemplates;
+begin
+  var Names: TArray<string> := nil;
+  if DirectoryExists(TemplatesFolder) then
+    for var FileName in TDirectory.GetFiles(TemplatesFolder, '*.form') do
+      Names := Names + [ChangeFileExt(ExtractFileName(FileName), '')];
+  Palette.TemplateNames := Names;
+end;
+
+function TIdeShell.CreateComponentTemplate(ADesign: TDesign; const AName: string): Boolean;
+begin
+  Result := False;
+  var Design := ADesign;
+  if (Design = nil) or (Trim(AName) = '') then
+    Exit;
+  var Text := Design.Designer.SelectionText;
+  if Text = '' then
+    Exit;
+  { the event links stay behind: their handlers are in this form's unit, not in the one it is placed on }
+  var Kept: TArray<string> := nil;
+  for var Line in Text.Replace(#13#10, #10).Split([#10]) do
+  begin
+    var Trimmed := Trim(Line);
+    var At := Pos('=', Trimmed);
+    var IsEvent := Trimmed.StartsWith('On') and (At > 0) and IsValidIdent(Trim(Copy(Trimmed, 1, At - 1))) and
+      IsValidIdent(Trim(Copy(Trimmed, At + 1, MaxInt)));
+    if not IsEvent then
+      Kept := Kept + [Line];
+  end;
+  ForceDirectories(TemplatesFolder);
+  TFile.WriteAllText(TPath.Combine(TemplatesFolder, Trim(AName) + '.form'), string.Join(#10, Kept), TEncoding.UTF8);
+  LoadComponentTemplates;
+  Result := True;
+end;
+
+function TIdeShell.PlaceComponentTemplate(ADesign: TDesign; const AName: string): Boolean;
+begin
+  Result := False;
+  var FileName := TPath.Combine(TemplatesFolder, AName + '.form');
+  if (ADesign = nil) or not FileExists(FileName) then
+    Exit;
+  Result := ADesign.Designer.PasteText(TFile.ReadAllText(FileName, TEncoding.UTF8));
+end;
+
+procedure TIdeShell.PaletteTemplate(ASender: TObject; const AName: string);
+begin
+  PlaceComponentTemplate(LastDesign, AName);
 end;
 
 procedure TIdeShell.PaletteDrop(ASender: TObject; AClass: TClass; const AScreenPoint: TPoint);
@@ -8249,6 +8351,29 @@ begin
   OpenFile(Folder + Name + '.pas');
   OpenDesign(Folder + Name + '.form');
 end;
+
+procedure TIdeShell.NewFrame;
+begin
+  var Name := FreeName('Frame', '.pas');
+  var Folder := IncludeTrailingPathDelimiter(FFolder);
+  TFile.WriteAllText(Folder + Name + '.pas',
+    'unit ' + Name + ';' + sLineBreak + sLineBreak +
+    'interface' + sLineBreak + sLineBreak +
+    'uses' + sLineBreak + '  Classes, UI.ExtCtrls, UI.StdCtrls, UI.FormFile;' + sLineBreak + sLineBreak +
+    'type' + sLineBreak + '  T' + Name + ' = class(TFrame)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
+    'implementation' + sLineBreak + sLineBreak +
+    '{$embedstr ' + Name + 'Def ''' + Name + '.form''}' + sLineBreak + sLineBreak +
+    'initialization' + sLineBreak + '  RegisterFormDef(T' + Name + ', ' + Name + 'Def, ''' + Name + '.form'');' + sLineBreak + sLineBreak +
+    'end.' + sLineBreak, TEncoding.UTF8);
+  TFile.WriteAllText(Folder + Name + '.form',
+    'format 1' + #10#10 + 'form ' + Name + ': T' + Name + ' {' + #10 +
+    '  Width = 320' + #10 + '  Height = 240' + #10 + '}' + #10, TEncoding.UTF8);
+  AddToProgram(Name);
+  OpenFolder(FFolder);
+  OpenFile(Folder + Name + '.pas');
+  OpenDesign(Folder + Name + '.form');
+end;
+
 function TIdeShell.KnownOutlines(AEditor: TSCCodeEditor): TArray<TOutline>;
 begin
   Result := nil;
@@ -14640,6 +14765,36 @@ begin
         FileExists(ExtractFilePath(MainFile) + 'Form1.pas') and (NewDesign.Designed.FormClassName = 'TForm1') and
         (NewDesign.Surface.Caption = 'Form1'),
         if Assigned(NewDesign) then NewDesign.FileName + ' caption=' + NewDesign.Surface.Caption else 'no design');
+      { File > New > Frame: a TFrame unit and its form file, in the designer; the project still checks }
+      ExecuteCommand('file.new.frame');
+      var FrameDesign := Shell.ActiveDesign;
+      var FrameUnitText := if FileExists(ExtractFilePath(MainFile) + 'Frame1.pas') then
+        TFile.ReadAllText(ExtractFilePath(MainFile) + 'Frame1.pas', TEncoding.UTF8) else '';
+      Shell.BuildProject('check');
+      Check('new frame', Assigned(FrameDesign) and (FrameDesign.Designed.FormClassName = 'TFrame1') and
+        FrameUnitText.Contains('= class(TFrame)') and Shell.LastBuildOk,
+        if Assigned(FrameDesign) then FrameDesign.FileName + ' built=' + BoolToStr(Shell.LastBuildOk, True) else 'no design');
+      { a frame placed on a form: its own file makes its components (owned by it), the form's file places it }
+      RegisterFormDef(TCheckFrame, 'format 1' + #10 + 'form CheckFrame: TCheckFrame {' + #10 + '  Width = 200' + #10 +
+        '  FrameEdit: TEdit {' + #10 + '    Left = 4' + #10 + '  }' + #10 + '}' + #10, 'CheckFrame.form');
+      RegisterFormDef(TCheckFrameHost, 'format 1' + #10 + 'form CheckFrameHost: TCheckFrameHost {' + #10 +
+        '  PlacedFrame: TCheckFrame {' + #10 + '    Left = 10' + #10 + '  }' + #10 + '}' + #10, 'CheckFrameHost.form');
+      var FrameHost := TCheckFrameHost.Create(nil);
+      try
+        var PlacedFrame := FrameHost.PlacedFrame;
+        Check('frame placed on a form', Assigned(PlacedFrame) and (PlacedFrame.Left = 10) and (PlacedFrame.Width = 200) and
+          Assigned(PlacedFrame.FrameEdit) and (PlacedFrame.FrameEdit.Owner = PlacedFrame) and (PlacedFrame.FrameEdit.Parent = PlacedFrame) and
+          (PlacedFrame.FrameEdit.Left = 4), if Assigned(PlacedFrame) then Format('left %d width %d', [PlacedFrame.Left, PlacedFrame.Width]) else 'none');
+      finally
+        FrameHost.Free;
+      end;
+      { closed again: the form's steps below count the open designs }
+      if Assigned(FrameDesign) then
+      begin
+        Shell.Tabs.ActivePage := FrameDesign.Page;
+        ExecuteCommand('file.close');
+      end;
+      Shell.Tabs.ActivePage := NewDesign.Page;
       { double click on a button: OnClick's handler in the unit and the form file, and it builds }
       var ButtonName := ExecuteCommand('designer.add', '{"class":"TButton","x":16,"y":16}');
       Shell.DesignDefaultAction(NewDesign.Designer);
@@ -14655,6 +14810,29 @@ begin
       var RedoneUnit := Shell.UnitText(ExtractFilePath(MainFile) + 'Form1.pas');
       Check('undo with the code', not UndoneUnit.Contains('Button1Click') and SameCode(RedoneUnit, FormUnit) and
         (NewDesign.Designed.Events.Values['Button1.OnClick'] = 'Button1Click'), UndoneUnit.Replace(#10, ' / '));
+      { Component > Create Component Template: the button (its event link left behind) onto the Templates page,
+        then placed back on the form as a paste; the test's own folder, removed after }
+      Shell.TemplatesFolder := TPath.Combine(ExtractFilePath(MainFile), 'templates-check');
+      var ButtonControl := NewDesign.Surface.FindComponent('Button1');
+      if ButtonControl is UI.Controls.TControl then
+        NewDesign.Designer.Select(UI.Controls.TControl(ButtonControl));
+      var TemplateMade := Shell.CreateComponentTemplate(NewDesign, 'CheckTemplate');
+      var TemplateText := if FileExists(TPath.Combine(Shell.TemplatesFolder, 'CheckTemplate.form')) then
+        TFile.ReadAllText(TPath.Combine(Shell.TemplatesFolder, 'CheckTemplate.form'), TEncoding.UTF8) else '';
+      var TemplateShown := string.Join(',', Shell.Palette.VisibleNames).Contains('[Templates],CheckTemplate');
+      var ComponentsBefore := NewDesign.Surface.ComponentCount;
+      var TemplatePlaced := Shell.PlaceComponentTemplate(NewDesign, 'CheckTemplate');
+      var ComponentsAfter := NewDesign.Surface.ComponentCount;
+      { the placed copy taken out again: the steps below know the form with one button }
+      NewDesign.Designer.DeleteSelected;
+      var ComponentsAgain := NewDesign.Surface.ComponentCount;
+      TDirectory.Delete(Shell.TemplatesFolder, True);
+      Shell.LoadComponentTemplates;
+      Check('component template', TemplateMade and TemplateShown and TemplatePlaced and (ComponentsAfter = ComponentsBefore + 1) and (ComponentsAgain = ComponentsBefore) and
+        TemplateText.Contains('TButton') and not TemplateText.Contains('OnClick') and
+        not string.Join(',', Shell.Palette.VisibleNames).Contains('[Templates]'),
+        Format('made %s shown %s placed %s, %d -> %d', [BoolToStr(TemplateMade, True), BoolToStr(TemplateShown, True),
+          BoolToStr(TemplatePlaced, True), ComponentsBefore, ComponentsAfter]));
       { a statement in the body (the caret's line), so saving keeps the handler }
       Shell.ActiveEditor.Lines[Shell.ActiveEditor.TextPosition.Line] := '  Close;';
       Shell.SaveAll;

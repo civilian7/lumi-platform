@@ -28,6 +28,17 @@ type
     property ShowCaption: Boolean read FShowCaption write SetShowCaption default True;
   end;
 
+  { Frame: a part of a form made once and placed on many (Delphi's TFrame) - a class of its own with its
+    .form file, which is applied as it is created, as a form's is. Placed on a form, its components are
+    its own (owned by it), not the form's. CSS: type selector Frame. }
+  TFrame = class(TPanel)
+  public
+    constructor Create(AOwner: TComponent); override;
+    procedure AfterConstruction; override;
+  published
+    property ShowCaption default False;
+  end;
+
 implementation
 
 uses
@@ -70,10 +81,25 @@ begin
     ACanvas.DrawText(FCaption, Style.Padding, 0, Width - 2 * Style.Padding, Height, Style);
 end;
 
+constructor TFrame.Create(AOwner: TComponent);
+begin
+  inherited Create(AOwner);
+  ShowCaption := False;
+  SetBounds(0, 0, 320, 240);
+end;
+
+procedure TFrame.AfterConstruction;
+begin
+  inherited AfterConstruction;
+  { its .form file, if one is registered for its class (the constructor's values first, the file over them) }
+  LoadRegisteredForm(Self);
+end;
+
 function TPanel.AutomationKind: TAutomationKind; begin Result := akPane; end;
 function TPanel.AutomationName: string; begin Result := Caption; end;
 
 initialization
   RegisterFormClasses([TPanel], 'Standard');
+  RegisterFormClasses([TFrame]);
 
 end.

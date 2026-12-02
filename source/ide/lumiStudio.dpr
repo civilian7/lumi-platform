@@ -128,6 +128,8 @@ type
     FormatOnSave: Boolean;
     { the IDE's colours (Tools > Options > Theme, Delphi's Theme Manager): 'light' or 'dark' (SC's themes) }
     Theme: string;
+    { the IDE's language (Tools > Language, the caption bar's button): 'ko', 'en'; '' the system's }
+    Language: string;
     { the main window's place when it closed: left, top, right, bottom of its normal place and 1 when it was
       maximized ('' the first time) }
     WindowPlace: string;
@@ -5557,6 +5559,9 @@ end;
 procedure TIdeShell.SetLanguage(const ACode: string);
 begin
   ChangeLanguage(ACode);
+  { kept for the next start }
+  Options.Language := ACode;
+  SaveOptions;
   Log(SRes(@SLogLanguage, [ACode]));
 end;
 
@@ -5996,6 +6001,8 @@ end;
 
 class function TIdeOptions.Defaults: TIdeOptions;
 begin
+  { every field from nothing: a record result may hold what the caller's variable held }
+  Result := Default(TIdeOptions);
   Result.GridSize := 4;
   Result.ShowGrid := True;
   Result.SnapLines := True;
@@ -6034,7 +6041,7 @@ begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
     'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
     'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'bottomFullWidth', BottomFullWidth, 'leftTabs', LeftTabs, 'rightTabs', RightTabs, 'bottomTabs', BottomTabs, 'filesPinned', FilesPinned, 'disabledPackages', DisabledPackages, 'filesSourceOnly', FilesSourceOnly, 'filesBuildOutput', FilesBuildOutput, 'filesHidden', FilesHidden, 'filesFollow', FilesFollow, 'tabWidth', TabWidth,
-    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'theme', Theme, 'windowPlace', WindowPlace]);
+    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'theme', Theme, 'language', Language, 'windowPlace', WindowPlace]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -6125,6 +6132,8 @@ begin
       Result.WindowPlace := Doc.S['windowPlace'];
     if Doc.Contains('theme') then
       Result.Theme := if SameText(Doc.S['theme'], 'dark') then 'dark' else 'light';
+    if Doc.Contains('language') then
+      Result.Language := LowerCase(Trim(Doc.S['language']));
   finally
     Doc.Free;
   end;
@@ -7986,6 +7995,9 @@ begin
   Options := TIdeOptions.Defaults;
   if not UI.Forms.Application.Unattended and FileExists(OptionsFile) then
     Options := TIdeOptions.FromJson(TFile.ReadAllText(OptionsFile, TEncoding.UTF8));
+  { the language chosen last time (PILOT_LANG, a test's, first) }
+  if (Options.Language <> '') and (GetEnvironmentVariable('PILOT_LANG') = '') and (Options.Language <> CurrentLangCode) then
+    ChangeLanguage(Options.Language);
   { what the palette learned before }
   Palette.UsageText := Options.PaletteUsage;
   Palette.RecentText := Options.PaletteRecent;
@@ -20273,6 +20285,11 @@ begin
       Pump;
       Check('theme: dark and back', WentDark and not SCTheme.IsDarkTheme and
         (TIdeOptions.FromJson('{"theme":"dark"}').Theme = 'dark'), BoolToStr(WentDark, True));
+      { the language in the options (the next start's): written, read back; the system's when none }
+      var LanguageOptions := TIdeOptions.Defaults;
+      LanguageOptions.Language := 'en';
+      Check('options: the language kept', (TIdeOptions.FromJson(LanguageOptions.ToJson).Language = 'en') and
+        (TIdeOptions.FromJson('{}').Language = ''), LanguageOptions.ToJson);
       { the designer zoomed (Ctrl+wheel) on a form without a window: drawn magnified, and a control is found where
         it is shown (out: design-zoom.bmp) }
       if Assigned(Design) and (Design.Surface.ChildCount > 0) then

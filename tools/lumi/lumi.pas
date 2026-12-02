@@ -1629,7 +1629,17 @@ begin
   if not CheckPackageImports(OutputExe, RuntimeDir) then
     Exit(False);
   CopyFormFiles;
-  if ProjectHasForms then
+  { a test program (LumiTests.RunTests) is not an application: an application's units on its path do not make it
+    answer --formcheck }
+  var MainSourceLines := TStringList.Create;
+  var IsTestProgram := False;
+  try
+    MainSourceLines.LoadFromFile(Main);
+    IsTestProgram := Pos('lumitests', LowerCase(MainSourceLines.Text)) > 0;
+  finally
+    MainSourceLines.Free;
+  end;
+  if ProjectHasForms and not IsTestProgram then
   begin
     Say('  check forms');
     Result := FormCheck;

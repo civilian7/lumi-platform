@@ -650,6 +650,11 @@ type
       that uses LumiTests (the testing package: fpcunit's TTestCase) - by unit and class, their last results; built
       and asked (--list) to refresh, run all, the failed ones or the chosen ones (--only) }
     function TestProjectFolder: string;
+    { File > New > Other: a test project beside the project (its units on the path), a test case for a unit (a
+      test a public method of its first class - or a routine of its interface - SetUp making the object), put into
+      the test program's uses; the new unit's file }
+    function NewTestProjectIn(const AParent, ATested: string): string;
+    function NewTestCase(const AUnitFile, ATestFolder: string): string;
     function BuildTestProgram(const AFolder: string; out AProgram: string): Boolean;
     function TestProgramLines(const AProgram: string; const AArgs: TArray<string>): TArray<string>;
     procedure RefreshTests;
@@ -2024,6 +2029,31 @@ begin
     procedure(ACall: TCommandCall) begin FoldCommand('types'); end, 'editor', '', '', '', Self);
   RegisterCommand('editor.foldRegions', function: string begin Result := SRes(@SMenuFoldRegions); end,
     procedure(ACall: TCommandCall) begin FoldCommand('regions'); end, 'editor', '', '', '', Self);
+  RegisterCommand('file.new.testProject', function: string begin Result := SRes(@SNewTestProject); end,
+    procedure(ACall: TCommandCall)
+    begin
+      if FFolder = '' then
+        Exit;
+      var Folder := NewTestProjectIn(ExtractFileDir(FFolder), FFolder);
+      AddProjectToGroup(Folder);
+      OpenFile(TPath.Combine(Folder, ExtractFileName(Folder) + '.dpr'));
+    end, 'file', '', '', '', Self);
+  RegisterCommand('file.new.testCase', function: string begin Result := SRes(@SNewTestCase); end,
+    procedure(ACall: TCommandCall)
+    begin
+      if (ActiveEditor = nil) or (Tabs.ActivePage = nil) or (FFolder = '') then
+        Exit;
+      var UnitFile := Tabs.ActivePage.Hint;
+      var Folder := TestProjectFolder;
+      if Folder = '' then
+      begin
+        Folder := NewTestProjectIn(ExtractFileDir(FFolder), FFolder);
+        AddProjectToGroup(Folder);
+      end;
+      var Made := NewTestCase(UnitFile, Folder);
+      if Made <> '' then
+        OpenFile(Made);
+    end, 'file', '', '', '', Self);
   RegisterCommand('editor.joinLines', function: string begin Result := SRes(@SEditJoinLines); end,
     procedure(ACall: TCommandCall) begin LinesCommand('join'); end, 'editor', '', '', '', Self);
   RegisterCommand('editor.sortLines', function: string begin Result := SRes(@SEditSortLines); end,
@@ -9578,7 +9608,8 @@ end;
 function TIdeShell.NewItemIds: TArray<string>;
 begin
   Result := nil;
-  for var Id in ['file.new.vclApp', 'file.new.form', 'file.new.unit', 'file.new.frame', 'file.new.package'] do
+  for var Id in ['file.new.vclApp', 'file.new.form', 'file.new.unit', 'file.new.frame', 'file.new.package', 'file.new.testProject',
+    'file.new.testCase'] do
     if Assigned(FindCommand(Id)) and Assigned(ActionFor(Id)) then
       Result := Result + [Id];
 end;
@@ -14343,6 +14374,100 @@ begin
     finally
       Config.Free;
     end;
+  end;
+end;
+
+function TIdeShell.NewTestProjectIn(const AParent, ATested: string): string;
+begin
+  var Number := 1;
+  while DirectoryExists(TPath.Combine(AParent, 'TestProject' + IntToStr(Number))) do
+    Inc(Number);
+  var Name := 'TestProject' + IntToStr(Number);
+  Result := TPath.Combine(AParent, Name);
+  ForceDirectories(Result);
+  var Paths := '"."';
+  if ATested <> '' then
+    Paths := Paths + ', ' + JsonQuote(ExcludeTrailingPathDelimiter(ExtractRelativePath(IncludeTrailingPathDelimiter(Result),
+      IncludeTrailingPathDelimiter(ATested))));
+  TFile.WriteAllText(TPath.Combine(Result, 'lumi.json'), '{ "main": "' + Name + '.dpr", "paths": [' + Paths + '] }' + sLineBreak,
+    TEncoding.UTF8);
+  TFile.WriteAllText(TPath.Combine(Result, Name + '.dpr'), 'program ' + Name + ';' + sLineBreak + sLineBreak + '{$APPTYPE CONSOLE}' +
+    sLineBreak + sLineBreak + 'uses' + sLineBreak + '  LumiTests;' + sLineBreak + sLineBreak + 'begin' + sLineBreak + '  RunTests;' +
+    sLineBreak + 'end.' + sLineBreak, TEncoding.UTF8);
+end;
+
+function TIdeShell.NewTestCase(const AUnitFile, ATestFolder: string): string;
+begin
+  Result := '';
+  if not FileExists(AUnitFile) or (ATestFolder = '') then
+    Exit;
+  var Outline := Outlines.Outline(AUnitFile, TFile.ReadAllText(AUnitFile));
+  if Outline.UnitKind <> 'unit' then
+    Exit;
+  var TestedUnit := ChangeFileExt(ExtractFileName(AUnitFile), '');
+  var TestUnit := TestedUnit + 'Tests';
+  { the first class, its public methods (not the constructors and destructors) }
+  var Tested := '';
+  var Methods: TArray<string> := nil;
+  for var TypeNode in Outline.Types do
+    if (Tested = '') and (TypeNode.Kind = okClass) then
+    begin
+      Tested := TypeNode.Name;
+      for var Index := 0 to TypeNode.Count - 1 do
+        if (TypeNode[Index].Kind = okMethod) and (TypeNode[Index].Visibility in [vNone, vPublic, vPublished]) and
+          not SameText(TypeNode[Index].Name, 'Create') and not SameText(TypeNode[Index].Name, 'Destroy') and
+          not IsListed(TypeNode[Index].Name, Methods) then
+          Methods := Methods + [TypeNode[Index].Name];
+    end;
+  { no class: the routines of its interface }
+  if Tested = '' then
+    for var Index := 0 to Outline.Root.Count - 1 do
+      if (Outline.Root[Index].Kind = okRoutine) and not Outline.Root[Index].InImplementation and
+        not IsListed(Outline.Root[Index].Name, Methods) then
+        Methods := Methods + [Outline.Root[Index].Name];
+  var TestClass := 'T' + (if Tested <> '' then Copy(Tested, 2, MaxInt) else TestedUnit) + 'Tests';
+  var Text := TStringBuilder.Create;
+  try
+    Text.AppendLine('unit ' + TestUnit + ';').AppendLine.AppendLine('interface').AppendLine.AppendLine('uses');
+    Text.AppendLine('  SysUtils, fpcunit, testregistry, ' + TestedUnit + ';').AppendLine.AppendLine('type');
+    Text.AppendLine('  ' + TestClass + ' = class(TTestCase)');
+    if Tested <> '' then
+    begin
+      Text.AppendLine('  private').AppendLine('    FTested: ' + Tested + ';').AppendLine('  protected');
+      Text.AppendLine('    procedure SetUp; override;').AppendLine('    procedure TearDown; override;');
+    end;
+    Text.AppendLine('  published');
+    for var Method in Methods do
+      Text.AppendLine('    procedure Test' + Method + ';');
+    Text.AppendLine('  end;').AppendLine.AppendLine('implementation').AppendLine;
+    if Tested <> '' then
+    begin
+      Text.AppendLine('procedure ' + TestClass + '.SetUp;').AppendLine('begin').AppendLine('  FTested := ' + Tested + '.Create;');
+      Text.AppendLine('end;').AppendLine.AppendLine('procedure ' + TestClass + '.TearDown;').AppendLine('begin');
+      Text.AppendLine('  FTested.Free;').AppendLine('end;').AppendLine;
+    end;
+    for var Method in Methods do
+      Text.AppendLine('procedure ' + TestClass + '.Test' + Method + ';').AppendLine('begin').AppendLine('end;').AppendLine;
+    Text.AppendLine('initialization').AppendLine('  RegisterTest(' + TestClass + ');').AppendLine('end.');
+    Result := TPath.Combine(ATestFolder, TestUnit + '.pas');
+    TFile.WriteAllText(Result, Text.ToString, TEncoding.UTF8);
+  finally
+    Text.Free;
+  end;
+  { into the test program's uses }
+  var Config := ParseJsonObject(TFile.ReadAllText(TPath.Combine(ATestFolder, 'lumi.json'), TEncoding.UTF8));
+  if Config = nil then
+    Exit;
+  try
+    var Main := TPath.Combine(ATestFolder, Config.S['main']);
+    if FileExists(Main) then
+    begin
+      var MainEditor := OpenFile(Main);
+      if Assigned(MainEditor) and AddUsesUnit(MainEditor, TestUnit) then
+        MainEditor.SaveToFile(Main);
+    end;
+  finally
+    Config.Free;
   end;
 end;
 
@@ -19242,8 +19367,36 @@ begin
       if Assigned(PageBeforeTests) then
         Shell.Tabs.ActivePage := PageBeforeTests;
       Pump;
+      { File > New > Test Case: Shapes' first class tested (its method Draw), in the test program's uses; it builds and
+        lists the new test with the others }
+      var ShapesFolder := ExtractFilePath(MainFile);
+      var CaseFolder := Shell.NewTestProjectIn(TestProject, ShapesFolder);
+      var CaseFile := Shell.NewTestCase(TPath.Combine(ShapesFolder, 'Shapes.pas'), CaseFolder);
+      var CaseText := if FileExists(CaseFile) then TFile.ReadAllText(CaseFile) else '';
+      var CaseMain := TFile.ReadAllText(TPath.Combine(CaseFolder, ExtractFileName(CaseFolder) + '.dpr'));
+      Shell.TestFolder := CaseFolder;
+      Shell.RefreshTests;
+      var CaseListed := string.Join(',', Shell.TestsFound);
+      for var CaseIndex := Shell.Tabs.PageCount - 1 downto 0 do
+        if SameText(ExtractFilePath(Shell.Tabs.Pages[CaseIndex].Hint), IncludeTrailingPathDelimiter(CaseFolder)) then
+        begin
+          Shell.Tabs.ActivePage := Shell.Tabs.Pages[CaseIndex];
+          ExecuteCommand('file.close');
+        end;
+      Check('new test case', CaseText.Contains('TShapeTests = class(TTestCase)') and CaseText.Contains('procedure TestDraw;') and
+        CaseText.Contains('FTested := TShape.Create;') and CaseMain.Contains('ShapesTests') and
+        (CaseListed = 'ShapesTests|TShapeTests|TestDraw'), CaseListed + ' / ' + CaseMain.Replace(sLineBreak, ' ') + ' / ' +
+        TFile.ReadAllText(TPath.Combine(CaseFolder, 'lumi.json')) + ' / ' + (if Shell.Errors.Items.Count > 0 then Shell.Errors.Items[0].Caption else '') + ' / ' +
+        Copy(Shell.Output.Text, Max(1, Length(Shell.Output.Text) - 400), 400).Replace(sLineBreak, ' | '));
       Shell.TestFolder := '';
       Shell.ShowDockPanel('project');
+      { Error Insight's check of the files these opened ends before its copy goes }
+      var InsightUntil := GetTickCount64 + 20000;
+      while Shell.InsightRunning and (GetTickCount64 < InsightUntil) do
+      begin
+        Application.ProcessMessages;
+        Sleep(20);
+      end;
       RemoveTree(TestProject);
       Check('test explorer', (TestsListed = 3) and (TestsShown = Format('TestAdd:%s TestWrong:%s TestRaises:%s ',
         [SRes(@STestPassed), SRes(@STestFailed), SRes(@STestError)])) and (FailedNames = 'TCalcTests.TestWrong,TCalcTests.TestRaises') and

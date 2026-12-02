@@ -28,7 +28,7 @@ uses
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
+  UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
@@ -163,6 +163,14 @@ type
   end;
 
   { a place in the code: back / forward, the symbols' list }
+const
+  { the IDE's version (SemVer, from 0.1.0 - the user's decision 2026-12-02): About shows it, Check for Updates
+    compares it with the latest GitHub release's tag (vX.Y.Z) }
+  IdeVersion = '0.1.0';
+  { where its releases are }
+  IdeReleasesUrl = 'https://api.github.com/repos/civilian7/lumi-platform/releases/latest';
+
+type
   { a source file and its text }
   TSourceText = record
     FileName, Text: string;
@@ -2114,6 +2122,21 @@ begin
   Popup.Popup(At.X, At.Y);
 end;
 
+{ a release tag ("v0.2.0") newer than ACurrent ("0.1.0"): its numbers compared in turn }
+function VersionNewer(const ATag, ACurrent: string): Boolean;
+begin
+  Result := False;
+  var Theirs := ATag.TrimLeft(['v', 'V']).Split(['.', '-']);
+  var Ours := ACurrent.TrimLeft(['v', 'V']).Split(['.', '-']);
+  for var Index := 0 to 2 do
+  begin
+    var Their := if Index <= High(Theirs) then StrToIntDef(Theirs[Index], 0) else 0;
+    var Our := if Index <= High(Ours) then StrToIntDef(Ours[Index], 0) else 0;
+    if Their <> Our then
+      Exit(Their > Our);
+  end;
+end;
+
 { the editor's whole text replaced as one undo step (below) }
 procedure ReplaceEditorText(AEditor: TSCCodeEditor; const AText: string); forward;
 
@@ -2280,11 +2303,42 @@ begin
           Tabs.ActivePage := Tabs.Pages[Chosen];
       end
   { About: the program, its file and when it was built (no version scheme yet) }
+  { Check for Updates: the latest GitHub release's tag against IdeVersion (the user asks: the one time it goes out) }
+  else if AId = 'help.checkUpdates' then
+    Result := procedure
+      begin
+        try
+          var Response := TSCHttpClient.New.Get(IdeReleasesUrl);
+          if not Response.IsSuccess then
+          begin
+            UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['HTTP ' + IntToStr(Response.StatusCode)]));
+            Exit;
+          end;
+          var Release := ParseJsonObject(Response.Body);
+          if Release = nil then
+          begin
+            UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), ['JSON']));
+            Exit;
+          end;
+          try
+            var Tag := Release.S['tag_name'];
+            if VersionNewer(Tag, IdeVersion) then
+              UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateAvailable), [Tag, IdeVersion]) + sLineBreak + Release.S['html_url'])
+            else
+              UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateLatest), [IdeVersion]));
+          finally
+            Release.Free;
+          end;
+        except
+          on E: Exception do
+            UI.Dialogs.ShowMessageBox(Format(SRes(@SUpdateFailed), [E.Message]));
+        end;
+      end
   else if AId = 'help.about' then
     Result := procedure
       begin
         var Built := FormatDateTime('yyyy-mm-dd hh:nn', TFile.GetLastWriteTime(ParamStr(0)));
-        UI.Dialogs.ShowMessageBox('lumiStudio' + sLineBreak + sLineBreak + ParamStr(0) + sLineBreak + Built);
+        UI.Dialogs.ShowMessageBox('lumiStudio ' + IdeVersion + sLineBreak + sLineBreak + ParamStr(0) + sLineBreak + Built);
       end
   else if AId = 'run.run' then
     { Delphi's F9: under the debugger (paused: on) }
@@ -14550,6 +14604,9 @@ begin
       Check('keymap', (VsRun = 'F5') and Assigned(VsByF9) and (VsByF9.Id = 'run.toggleBreakpoint') and
         (FindCommand('run.run').Shortcut = 'F9') and (CommandForShortcut('F9').Id = 'run.run'),
         VsRun + ' / ' + FindCommand('run.run').Shortcut);
+      { Check for Updates: a release tag against the IDE's version }
+      Check('version compare', VersionNewer('v0.2.0', IdeVersion) and not VersionNewer('v0.1.0', '0.1.0') and
+        VersionNewer('v0.10.0', '0.9.1') and not VersionNewer('v0.9.9', '0.10.0'), IdeVersion);
       { New Items: the new kinds the IDE makes }
       var NewIds := string.Join(',', Shell.NewItemIds);
       Check('new items', NewIds.Contains('file.new.form') and NewIds.Contains('file.new.unit') and NewIds.Contains('file.new.vclApp'),

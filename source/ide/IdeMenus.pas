@@ -94,6 +94,7 @@ resourcestring
   SCmdViewZoomOut = '축소(&O)';
   SCmdViewZoomReset = '원래 크기(&Z)';
   SCmdViewMinimap = '미니맵(&M)';
+  SCmdViewAssistant = 'AI 도우미(&I)';
   SCmdViewWordWrap = '자동 줄 바꿈(&W)';
   SCmdViewCodeLens = '코드 렌즈(&L)';
   SCmdViewParameterNames = '매개변수 이름 힌트(&P)';
@@ -235,7 +236,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..224] of TMenuEntry = (
+  MenuEntries: array[0..225] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -329,6 +330,7 @@ const
     (Level: 1; Id: 'view.zoomOut'; Title: @SCmdViewZoomOut; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.zoomReset'; Title: @SCmdViewZoomReset; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.minimap'; Title: @SCmdViewMinimap; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'view.assistant'; Title: @SCmdViewAssistant; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.wordWrap'; Title: @SCmdViewWordWrap; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.codeLens'; Title: @SCmdViewCodeLens; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.parameterNames'; Title: @SCmdViewParameterNames; Shortcut: ''; IsMenu: False),
@@ -639,7 +641,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..203] of TSCResStringItem = (
+  IdeMenuItems: array[0..204] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -720,6 +722,7 @@ const
     (Res: @SCmdViewZoomOut; Name: 'SCmdViewZoomOut'),
     (Res: @SCmdViewZoomReset; Name: 'SCmdViewZoomReset'),
     (Res: @SCmdViewMinimap; Name: 'SCmdViewMinimap'),
+    (Res: @SCmdViewAssistant; Name: 'SCmdViewAssistant'),
     (Res: @SCmdViewWordWrap; Name: 'SCmdViewWordWrap'),
     (Res: @SCmdViewCodeLens; Name: 'SCmdViewCodeLens'),
     (Res: @SCmdViewParameterNames; Name: 'SCmdViewParameterNames'),

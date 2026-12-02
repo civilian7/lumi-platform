@@ -28,7 +28,7 @@ uses
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  Win32.System.Memory, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
+  Win32.System.Memory, IdeAssistant, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
@@ -417,6 +417,12 @@ type
     { git (status, diff, commit): the changes panel (checked files are committed), the repository's root, the
       branch in the status bar; nothing when the project is not in a repository }
     GitPanel: TSCPanel;
+    { View > AI Assistant: the conversation (read only) over the line typed into; a request on its way: Busy }
+    AssistantPanel: TSCPanel;
+    AssistantLog: TMemo;
+    AssistantInput: TSCEdit;
+    Assistant: TIdeAssistant;
+    AssistantBusy: Boolean;
     GitList: TListBox;
     GitPaths: TArray<string>;
     GitCodes: TArray<string>;
@@ -901,6 +907,15 @@ type
     procedure PaletteTemplate(ASender: TObject; const AName: string);
     { the templates in TemplatesFolder onto the palette }
     procedure LoadComponentTemplates;
+    { the AI assistant: a line sent (Enter), the turn run on a worker thread - the tools and what it shows on
+      this one }
+    procedure AssistantKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure AssistantSend(const AText: string);
+    procedure AssistantShow(const AKind, AText: string);
+    { a tool the assistant calls: list_commands, or run_command - a command that changes something only when
+      AApprove says yes (the user, asked) }
+    function AssistantRunTool(const AName: string; AInput: TJsonObject; out AIsError: Boolean;
+      const AApprove: TFunc<string, Boolean>): string;
     { Component > Install Packages (Delphi's): a package loaded - its units' initialization registers their
       components, its Register procedures run - and the palette made again; '' or the error }
     function InstallDesignPackage(const AFileName: string): string;
@@ -1331,6 +1346,27 @@ begin
   GitList.ShowCheckBoxes := True;
   GitList.OnDblClickItem := GitListDblClick;
   NewPanel('changes', GitPanel, BottomDock);
+  Assistant := TIdeAssistant.Create;
+  AssistantPanel := TSCPanel.Create(Self);
+  AssistantInput := TSCEdit.Create(AssistantPanel);
+  AssistantInput.Parent := AssistantPanel;
+  AssistantInput.Align := alBottom;
+  AssistantInput.OnKeyDown := AssistantKeyDown;
+  AssistantLog := TMemo.Create(AssistantPanel);
+  AssistantLog.Parent := AssistantPanel;
+  AssistantLog.Align := alClient;
+  AssistantLog.ReadOnly := True;
+  NewPanel('assistant', AssistantPanel, BottomDock);
+  SetPanelMenu('assistant', procedure(APopup: TSCPopupMenu)
+    begin
+      APopup.AddItem(SRes(@SAssistantNew), procedure(ASender: TObject)
+        begin
+          if AssistantBusy then
+            Exit;
+          Assistant.Clear;
+          AssistantLog.Text := '';
+        end).Enabled := not AssistantBusy;
+    end);
   ToDoList := TListBox.Create(Self);
   ToDoList.OnDblClickItem := ToDoDblClick;
   NewPanel('todo', ToDoList, BottomDock);
@@ -1432,6 +1468,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'metrics');
   BottomDock.Docking.DockPanel('output', daCenter, 'hierarchy');
   BottomDock.Docking.DockPanel('output', daCenter, 'cpu');
+  BottomDock.Docking.DockPanel('output', daCenter, 'assistant');
   LeftDock.Docking.Relayout;
   RightDock.Docking.Relayout;
   BottomDock.Docking.Relayout;
@@ -2052,6 +2089,7 @@ begin
     else if Panel.PanelId = 'watches' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugWatches))
     else if Panel.PanelId = 'breakpoints' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugBreakpoints))
     else if Panel.PanelId = 'changes' then Panel.Title := SRes(@SGitChanges)
+    else if Panel.PanelId = 'assistant' then Panel.Title := PlainCaption(SRes(@SCmdViewAssistant))
     else if Panel.PanelId = 'todo' then Panel.Title := PlainCaption(SRes(@SCmdViewToDoList))
     else if Panel.PanelId = 'events' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugEventLog))
     else if Panel.PanelId = 'threads' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugThreads))
@@ -2672,6 +2710,13 @@ begin
         var Title := ChangeFileExt(ExtractFileName(FormFile), '');
         if SCInputQuery(PlainCaption(SRes(@SCmdProjectAddToRepository)), SRes(@SPromptRepositoryTitle), Title) then
           AddToRepository(FormFile, Title);
+      end
+  else if AId = 'view.assistant' then
+    Result := procedure
+      begin
+        ShowBottomPanel('assistant');
+        if AssistantInput.CanFocus then
+          AssistantInput.SetFocus;
       end
   else if AId = 'component.installPackages' then
     Result := procedure
@@ -7512,6 +7557,120 @@ begin
     Files := Files + [Installed.FileName];
   Options.Packages := string.Join(';', Files);
   SaveOptions;
+end;
+
+procedure TIdeShell.AssistantShow(const AKind, AText: string);
+begin
+  if AKind = 'done' then
+    Exit;
+  var Shown := if AKind = 'text' then AText else if AKind = 'tool' then '> ' + AText else
+    if AKind = 'result' then '  ' + Copy(AText, 1, 400).Replace(#10, ' ') else '! ' + AText;
+  AssistantLog.Text := AssistantLog.Text + Shown + sLineBreak;
+end;
+
+{ the commands that only read: run without asking }
+function ReadOnlyCommand(const AId: string): Boolean;
+begin
+  Result := (AId = 'ide.state') or (AId = 'editor.text') or (AId = 'designer.state') or (AId = 'designer.formText') or
+    (AId = 'debug.state') or (AId = 'git.status') or (AId = 'messages.list') or (AId = 'ide.insight');
+end;
+
+function TIdeShell.AssistantRunTool(const AName: string; AInput: TJsonObject; out AIsError: Boolean;
+  const AApprove: TFunc<string, Boolean>): string;
+begin
+  AIsError := False;
+  if AName = 'list_commands' then
+    Exit(CommandsJson);
+  if AName <> 'run_command' then
+  begin
+    AIsError := True;
+    Exit('no tool ' + AName);
+  end;
+  var Id := AInput.S['id'];
+  var Params := if AInput.Contains('params') and (AInput.Types['params'] = jdtObject) then AInput.O['params'].ToJSON(True) else '';
+  if FindCommand(Id) = nil then
+  begin
+    AIsError := True;
+    Exit('no command ' + Id);
+  end;
+  if not ReadOnlyCommand(Id) and not AApprove(Id + ' ' + Params) then
+  begin
+    AIsError := True;
+    Exit(SRes(@SAssistantDeclined));
+  end;
+  Result := ExecuteCommand(Id, Params);
+end;
+
+procedure TIdeShell.AssistantKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if (Key <> VK_RETURN) or (Trim(AssistantInput.Text) = '') or AssistantBusy then
+    Exit;
+  Key := 0;
+  var Text := Trim(AssistantInput.Text);
+  AssistantInput.Text := '';
+  AssistantSend(Text);
+end;
+
+procedure TIdeShell.AssistantSend(const AText: string);
+begin
+  var Key := GetEnvironmentVariable('ANTHROPIC_API_KEY');
+  var Token := GetEnvironmentVariable('ANTHROPIC_AUTH_TOKEN');
+  if (Key = '') and (Token = '') then
+  begin
+    AssistantShow('error', SRes(@SAssistantNoKey));
+    Exit;
+  end;
+  AssistantBusy := True;
+  AssistantShow('text', '>> ' + AText);
+  var Engine := Assistant;
+  var Shell := Self;
+  { the turn on a worker thread: the request waits there; the tools and the log on this one }
+  TThread.CreateAnonymousThread(procedure
+    begin
+      try
+        Engine.Ask(AText,
+          function(const ABody: string; out AStatus: Integer; out AError: string): string
+          begin
+            AStatus := 0;
+            AError := '';
+            Result := '';
+            try
+              var Client := TSCHttpClient.New;
+              Client.SetTimeouts(15000, 60000, 600000);
+              var Request := Client.NewRequest.Method(hmPost).Url(AssistantApiUrl).ContentType('application/json')
+                .Header('anthropic-version', AssistantApiVersion).Header('anthropic-beta', AssistantBeta);
+              Request := if Key <> '' then Request.Header('x-api-key', Key) else Request.Bearer(Token);
+              var Response := Request.Body(ABody).Send;
+              AStatus := Response.StatusCode;
+              Result := Response.Body;
+            except
+              on E: Exception do
+                AError := E.Message;
+            end;
+          end,
+          function(const AName: string; AInput: TJsonObject; out AIsError: Boolean): string
+          begin
+            var Output := '';
+            var Failed := False;
+            TThread.Synchronize(nil, procedure
+              begin
+                Output := Shell.AssistantRunTool(AName, AInput, Failed, function(ACall: string): Boolean
+                  begin
+                    Result := UI.Dialogs.ShowMessageBox(Format(SRes(@SAssistantApprove), [sLineBreak, ACall, sLineBreak + sLineBreak]),
+                      mkConfirmation, [mbnYes, mbnNo]) = IDYES;
+                  end);
+              end);
+            AIsError := Failed;
+            Result := Output;
+          end,
+          procedure(const AKind, AText: string)
+          begin
+            TThread.Synchronize(nil, procedure begin Shell.AssistantShow(AKind, AText); end);
+          end);
+      finally
+        TThread.Synchronize(nil, procedure begin Shell.AssistantBusy := False; end);
+      end;
+    end).Start;
 end;
 
 procedure TIdeShell.LoadComponentTemplates;
@@ -15071,6 +15230,56 @@ begin
       end
       else
         Check('install packages', False, 'no out\designpkg\checkpkg100.fpl above ' + ParamStr(0));
+      { View > AI Assistant: the tool loop against a stand-in for the API (no request goes out) - a run_command
+        of ide.state (read only: no approval) answered with its result, then the words; a command that changes
+        something declined by the user: is_error back to the model }
+      var AssistantCheck := TIdeAssistant.Create;
+      try
+        var Bodies: TArray<string> := nil;
+        var ShownKinds: TArray<string> := nil;
+        var Approvals := 0;
+        var Replies: TArray<string> := [
+          '{"type":"message","role":"assistant","stop_reason":"tool_use","content":[{"type":"thinking","thinking":"","signature":"s1"},' +
+            '{"type":"tool_use","id":"toolu_1","name":"run_command","input":{"id":"ide.state"}},' +
+            '{"type":"tool_use","id":"toolu_2","name":"run_command","input":{"id":"ide.build"}}]}',
+          '{"type":"message","role":"assistant","stop_reason":"end_turn","content":[{"type":"text","text":"Done."}]}'];
+        { made out here: a closure made inside another that captures what the outer one captured stops the
+          compiler (internal error 2022011001 - docs\compiler-backlog.md) }
+        var Decline: TFunc<string, Boolean> := function(ACall: string): Boolean
+          begin
+            Inc(Approvals);
+            Result := False;
+          end;
+        var StopReason := AssistantCheck.Ask('What is open?',
+          function(const ABody: string; out AStatus: Integer; out AError: string): string
+          begin
+            AError := '';
+            AStatus := 200;
+            Bodies := Bodies + [ABody];
+            Result := Replies[Length(Bodies) - 1];
+          end,
+          function(const AName: string; AInput: TJsonObject; out AIsError: Boolean): string
+          begin
+            Result := Shell.AssistantRunTool(AName, AInput, AIsError, Decline);
+          end,
+          procedure(const AKind, AText: string)
+          begin
+            ShownKinds := ShownKinds + [AKind];
+          end);
+        var Second := if Length(Bodies) = 2 then Bodies[1] else '';
+        var Messages := AssistantCheck.Messages;
+        var ToolResults := if Messages.Count >= 3 then Messages.O[2].A['content'] else nil;
+        Check('ai assistant', (StopReason = 'end_turn') and (Length(Bodies) = 2) and (Messages.Count = 4) and
+          Bodies[0].Contains('"model":"claude-opus-5-5"') and Bodies[0].Contains('"run_command"') and
+          { the thinking block given back unchanged }
+          Second.Contains('"signature":"s1"') and Assigned(ToolResults) and (ToolResults.Count = 2) and
+          ToolResults.O[0].S['content'].Contains('"files"') and not ToolResults.O[0].B['is_error'] and
+          ToolResults.O[1].B['is_error'] and (Approvals = 1) and (string.Join(',', ShownKinds) = 'tool,result,tool,result,text,done'),
+          Format('%s bodies %d messages %d approvals %d shown %s', [StopReason, Length(Bodies), Messages.Count, Approvals,
+            string.Join(',', ShownKinds)]));
+      finally
+        AssistantCheck.Free;
+      end;
       { closed again: the form's steps below count the open designs }
       if Assigned(FrameDesign) then
       begin

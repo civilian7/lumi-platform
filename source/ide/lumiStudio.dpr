@@ -1003,6 +1003,12 @@ type
     function AddToRepository(const AFormFile, ATitle: string): Boolean;
     { the repository's items (their titles) }
     function RepositoryItems: TArray<string>;
+    { the folder of a repository item: the user's repository first, then the template libraries in order }
+    function RepositoryItemFolder(const ATitle: string): string;
+    { the template libraries' list (template-libraries.txt beside the recent files, a folder a line) }
+    procedure LoadTemplateLibraries;
+    procedure SaveTemplateLibraries;
+    procedure TemplateLibrariesDialog;
     { a repository item copied into the project under a free name (its unit, class and form renamed), added
       to the program and opened in the designer; nil when there is no such item or no project }
     function UseRepositoryItem(const ATitle: string): TDesign;
@@ -1088,6 +1094,8 @@ type
     InstalledPackages: TArray<TInstalledPackage>;
     { the object repository's folder (an item: a folder with a unit and its .form): the IDE's settings folder }
     RepositoryFolder: string;
+    { Tools > Template Libraries: more folders of repository items (a team's shared folder), after the user's own }
+    TemplateLibraries: TArray<string>;
     { the panels' own menu items, by panel id }
     PanelMenuIds: TArray<string>;
     PanelMenuBuilds: TArray<TPanelMenuBuild>;
@@ -1540,7 +1548,10 @@ begin
   RepositoryFolder := ExtractFilePath(RecentFile) + 'repository';
   { a test run starts without the user's templates (as without their options) }
   if not UI.Forms.Application.Unattended then
+  begin
     LoadComponentTemplates;
+    LoadTemplateLibraries;
+  end;
 
   { Delphi's layout: left the structure over the object inspector, the editors
     in the middle, right the projects over the tool palette, the messages below }
@@ -2783,6 +2794,7 @@ begin
           Log(Target + Relative);
         end;
       end
+  else if AId = 'tools.templateLibraries' then Result := procedure begin TemplateLibrariesDialog; end
   else if AId = 'view.dataExplorer' then Result := procedure begin RefreshDataExplorer; ShowDockPanel('dataExplorer'); end
   else if AId = 'view.modelView' then Result := procedure begin ShowBottomPanel('modelView'); RefreshModelView; end
   else if AId = 'file.openFromVersionControl' then
@@ -7719,20 +7731,107 @@ begin
   Result := True;
 end;
 
+{ AText in AList, case ignored }
+function IsListed(const AText: string; const AList: TArray<string>): Boolean;
+begin
+  for var Item in AList do
+    if SameText(Item, AText) then
+      Exit(True);
+  Result := False;
+end;
+
 function TIdeShell.RepositoryItems: TArray<string>;
 begin
   Result := nil;
-  if DirectoryExists(RepositoryFolder) then
-    for var Folder in TDirectory.GetDirectories(RepositoryFolder) do
-      if Length(TDirectory.GetFiles(Folder, '*.form')) > 0 then
-        Result := Result + [ExtractFileName(Folder)];
+  for var Library_ in [RepositoryFolder] + TemplateLibraries do
+    if DirectoryExists(Library_) then
+      for var Folder in TDirectory.GetDirectories(Library_) do
+        if (Length(TDirectory.GetFiles(Folder, '*.form')) > 0) and not IsListed(ExtractFileName(Folder), Result) then
+          Result := Result + [ExtractFileName(Folder)];
+end;
+
+function TIdeShell.RepositoryItemFolder(const ATitle: string): string;
+begin
+  for var Library_ in [RepositoryFolder] + TemplateLibraries do
+  begin
+    Result := TPath.Combine(Library_, ATitle);
+    if (Library_ <> '') and DirectoryExists(Result) then
+      Exit;
+  end;
+  Result := '';
+end;
+
+procedure TIdeShell.LoadTemplateLibraries;
+begin
+  TemplateLibraries := nil;
+  var ListFile := ExtractFilePath(RecentFile) + 'template-libraries.txt';
+  if FileExists(ListFile) then
+    for var Line in TFile.ReadAllLines(ListFile, TEncoding.UTF8) do
+      if Trim(Line) <> '' then
+        TemplateLibraries := TemplateLibraries + [Trim(Line)];
+end;
+
+procedure TIdeShell.SaveTemplateLibraries;
+begin
+  ForceDirectories(ExtractFilePath(RecentFile));
+  TFile.WriteAllLines(ExtractFilePath(RecentFile) + 'template-libraries.txt', TemplateLibraries, TEncoding.UTF8);
+end;
+
+procedure TIdeShell.TemplateLibrariesDialog;
+begin
+  var Folders := Copy(TemplateLibraries);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdToolsTemplateLibraries)), 560, 400);
+  try
+    var List := TListBox.Create(Dialog);
+    List.Parent := Dialog;
+    List.SetBounds(12, 12, 532, 300);
+    for var Folder in Folders do
+      List.Items.Add(Folder);
+    var Add := TSCButton.Create(Dialog);
+    Add.Parent := Dialog;
+    Add.Caption := SRes(@SToolAdd);
+    Add.SetBounds(12, 320, 96, 28);
+    Add.OnClick := ToolButtonHandler(procedure
+      begin
+        var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+        try
+          FolderDialog.Options := [fdoPickFolders];
+          if FolderDialog.Execute(Dialog.Handle) and not IsListed(FolderDialog.FileName, Folders) then
+          begin
+            Folders := Folders + [FolderDialog.FileName];
+            List.Items.Add(FolderDialog.FileName);
+          end;
+        finally
+          FolderDialog.Free;
+        end;
+      end);
+    var Remove := TSCButton.Create(Dialog);
+    Remove.Parent := Dialog;
+    Remove.Caption := SRes(@SToolRemove);
+    Remove.SetBounds(116, 320, 96, 28);
+    Remove.OnClick := ToolButtonHandler(procedure
+      begin
+        var Index := List.SelectedIndex;
+        if (Index < 0) or (Index > High(Folders)) then
+          Exit;
+        Delete(Folders, Index, 1);
+        List.Items.Delete(Index);
+      end);
+    DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    TemplateLibraries := Folders;
+    SaveTemplateLibraries;
+  finally
+    Dialog.Free;
+  end;
 end;
 
 function TIdeShell.UseRepositoryItem(const ATitle: string): TDesign;
 begin
   Result := nil;
-  var Source := TPath.Combine(RepositoryFolder, ATitle);
-  if (FFolder = '') or not DirectoryExists(Source) then
+  var Source := RepositoryItemFolder(ATitle);
+  if (FFolder = '') or (Source = '') then
     Exit;
   var Forms := TDirectory.GetFiles(Source, '*.form');
   if Length(Forms) = 0 then
@@ -16070,6 +16169,17 @@ begin
         Shell.Tabs.ActivePage := UsedDesign.Page;
         ExecuteCommand('file.close');
       end;
+      { Tools > Template Libraries: a library folder's item listed after the user's and found there }
+      var LibraryFolder := TPath.Combine(ExtractFilePath(MainFile), 'library-check');
+      ForceDirectories(TPath.Combine(LibraryFolder, 'TeamItem'));
+      TFile.Copy(ExtractFilePath(MainFile) + 'Form1.form', TPath.Combine(LibraryFolder, 'TeamItem\Form1.form'), True);
+      Shell.TemplateLibraries := [LibraryFolder];
+      var LibraryItems := string.Join(',', Shell.RepositoryItems);
+      var LibraryItemFolder := Shell.RepositoryItemFolder('TeamItem');
+      Shell.TemplateLibraries := nil;
+      TDirectory.Delete(LibraryFolder, True);
+      Check('template libraries', (LibraryItems = 'CheckItem,TeamItem') and SameText(LibraryItemFolder, TPath.Combine(LibraryFolder, 'TeamItem')) and
+        FindCommand('tools.templateLibraries').IsEnabled, LibraryItems + ' ' + LibraryItemFolder);
       TDirectory.Delete(Shell.RepositoryFolder, True);
       { Component > Install Packages: tests\designpkg's package (built beside by build-studio) - its component on
         the palette's Samples page, its Register run; removed again: off the palette }

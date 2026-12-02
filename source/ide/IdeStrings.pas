@@ -313,6 +313,10 @@ resourcestring
   SLeakBlock = '메모리 블록';
   STestsRunFailed = '실패한 것 실행(&F)';
   STestsRunSelected = '선택한 것 실행(&R)';
+  STestsDebugSelected = '선택한 것 디버그(&D)';
+  STestsCoverage = '커버리지와 함께 모두 실행(&C)';
+  STestsCoverageClear = '커버리지 지우기(&L)';
+  SCoverageFile = '커버리지: %s %d/%d줄(%d%%)';
   STestsRefresh = '새로 고침(&H)';
   STestPassed = '통과';
   STestFailed = '실패';
@@ -414,7 +418,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..379] of TSCResStringItem = (
+  IdeStringItems: array[0..383] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -712,6 +716,10 @@ const
     (Res: @SLeakBlock; Name: 'SLeakBlock'),
     (Res: @STestsRunFailed; Name: 'STestsRunFailed'),
     (Res: @STestsRunSelected; Name: 'STestsRunSelected'),
+    (Res: @STestsDebugSelected; Name: 'STestsDebugSelected'),
+    (Res: @STestsCoverage; Name: 'STestsCoverage'),
+    (Res: @STestsCoverageClear; Name: 'STestsCoverageClear'),
+    (Res: @SCoverageFile; Name: 'SCoverageFile'),
     (Res: @STestsRefresh; Name: 'STestsRefresh'),
     (Res: @STestPassed; Name: 'STestPassed'),
     (Res: @STestFailed; Name: 'STestFailed'),

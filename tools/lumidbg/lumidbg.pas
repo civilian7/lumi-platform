@@ -1,4 +1,4 @@
-program lumidbg;
+﻿program lumidbg;
 
 (* The platform's debugger (Win64), for the IDE and the command line alike.
 
@@ -105,6 +105,11 @@ var
   { the breakpoint stepped over (its int3 written back after one instruction) }
   RearmAddress: UInt64;
   Finished: Boolean;
+  { lumidbg cover: the folders whose files are measured (lower case, with a trailing \), the lines with code
+    ("file|line", the file as the line table names it) and the ones that ran }
+  CoverFolders: TArray<string>;
+  CoverLines, CoverHits: TStringList;
+  CoverProgram: string;
   { the program's main thread (a pause shows its stack, not the break-in thread's) }
   MainThreadId: Cardinal;
   PauseAsked: Boolean;
@@ -1022,6 +1027,70 @@ begin
   end;
 end;
 
+{ every statement line of the covered folders' files: a one-time breakpoint (it is gone after its first run) }
+procedure ArmCoverage;
+begin
+  var Folder := ExtractFilePath(CoverProgram);
+  for var Row in Lines.Rows do
+  begin
+    if not Row.IsStatement or Row.EndSequence or (Row.FileIndex < 0) then
+      Continue;
+    var Name := Lines.Files[Row.FileIndex];
+    var Full := LowerCase(ExpandFileName(if ExtractFileDrive(Name) <> '' then Name else Folder + Name));
+    { the RTL's files name no folder: not the program's (only a file that is there) }
+    if (CoverLines.IndexOf(Full + '|' + IntToStr(Row.Line)) < 0) and not FileExists(Full) then
+      Continue;
+    var Wanted := False;
+    for var Covered in CoverFolders do
+      if Full.StartsWith(Covered) then
+        Wanted := True;
+    if not Wanted then
+      Continue;
+    var Key := Full + '|' + IntToStr(Row.Line);
+    if CoverLines.IndexOf(Key) < 0 then
+      CoverLines.Add(Key);
+    Arm(UInt64(Int64(Row.Address) + LoadOffset), Full, Row.Line, True);
+  end;
+end;
+
+{ at the end: each covered file's lines with code and the ones that ran }
+procedure EmitCoverage;
+begin
+  var Files := TStringList.Create;
+  try
+    Files.Sorted := True;
+    Files.Duplicates := dupIgnore;
+    for var Key in CoverLines do
+      Files.Add(Copy(Key, 1, LastDelimiter('|', Key) - 1));
+    for var FileName in Files do
+    begin
+      var Numbers := TList<Integer>.Create;
+      var All := TJSONArray.Create;
+      var Ran := TJSONArray.Create;
+      try
+        for var Key in CoverLines do
+          if SameText(Copy(Key, 1, LastDelimiter('|', Key) - 1), FileName) then
+            Numbers.Add(StrToIntDef(Copy(Key, LastDelimiter('|', Key) + 1, MaxInt), 0));
+        Numbers.Sort;
+        for var Line in Numbers do
+        begin
+          All.Add(Line);
+          if CoverHits.IndexOf(FileName + '|' + IntToStr(Line)) >= 0 then
+            Ran.Add(Line);
+        end;
+      finally
+        Numbers.Free;
+      end;
+      var Event := TJSONObject.Create(['event', 'coverage', 'file', FileName]);
+      Event.Add('lines', All);
+      Event.Add('hit', Ran);
+      Emit(Event);
+    end;
+  finally
+    Files.Free;
+  end;
+end;
+
 procedure DebugLoop;
 begin
   var Event: TDebugEvent;
@@ -1116,6 +1185,13 @@ begin
             begin
               { the loader's breakpoint: the program is ready - its breakpoints may be set now }
               SystemBreak := False;
+              if Length(CoverFolders) > 0 then
+              begin
+                { measuring: no one sets breakpoints, it runs on }
+                ArmCoverage;
+                Resume(Event.dwThreadId, DBG_CONTINUE);
+                Continue;
+              end;
               Emit(TJSONObject.Create(['event', 'ready']));
               Stopped := True;
               Continue;
@@ -1141,6 +1217,12 @@ begin
               Context^.Rip := Address;
               SetContext(Thread, Context);
               WriteByte(Address, Breakpoint.Original);
+              if (Length(CoverFolders) > 0) and Breakpoint.Temporary then
+              begin
+                var Key := Breakpoint.File_ + '|' + IntToStr(Breakpoint.Line);
+                if CoverHits.IndexOf(Key) < 0 then
+                  CoverHits.Add(Key);
+              end;
               if Breakpoint.Temporary then
                 Breakpoints.Delete(Index)
               else
@@ -1213,7 +1295,8 @@ begin
             Emit(TJSONObject.Create(['event', 'exception', 'code', '$' + IntToHex(Code, 8), 'address', '$' + IntToHex(Address, 16),
               'firstChance', Event.Exception.dwFirstChance <> 0]));
             Status := DBG_EXCEPTION_NOT_HANDLED;
-            if (Event.Exception.dwFirstChance <> 0) and not Notice then
+            { measuring: nothing stops it (a test's exception goes to its handler) }
+            if (Event.Exception.dwFirstChance <> 0) and not Notice and (Length(CoverFolders) = 0) then
             begin
               EmitStopped('exception', Address);
               ResumeStatus := DBG_EXCEPTION_NOT_HANDLED;
@@ -1223,6 +1306,8 @@ begin
         end;
       EXIT_PROCESS_DEBUG_EVENT:
         begin
+          if Length(CoverFolders) > 0 then
+            EmitCoverage;
           Emit(TJSONObject.Create(['event', 'exited', 'code', Integer(Event.ExitProcess.dwExitCode)]));
           Finished := True;
         end;
@@ -1231,13 +1316,13 @@ begin
   end;
 end;
 
-procedure RunProgram;
+procedure RunProgram(AFirst: Integer = 2);
 begin
-  var Exe := ExpandFileName(ParamStr(2));
+  var Exe := ExpandFileName(ParamStr(AFirst));
   if not Lines.LoadFromFile(Exe) then
     EmitError('no line information in ' + Exe + ' (build with "debugInfo": true)');
   var CommandLine := '"' + Exe + '"';
-  for var Index := 3 to ParamCount do
+  for var Index := AFirst + 1 to ParamCount do
     CommandLine := CommandLine + ' "' + ParamStr(Index) + '"';
   { its stdout and stderr: a pipe of its own (the debugger's stdout carries only events) }
   var Security: TSecurityAttributes;
@@ -1270,11 +1355,21 @@ begin
   CloseHandle(PipeWrite);
   var OutputReader := TOutputReader.Create(True);
   OutputReader.Pipe := PipeRead;
-  OutputReader.FreeOnTerminate := True;
+  { measuring: its output read to the end before the coverage (the thread waited for) }
+  OutputReader.FreeOnTerminate := Length(CoverFolders) = 0;
   OutputReader.Start;
-  var Reader := TCommandReader.Create(False);
-  Reader.FreeOnTerminate := True;
+  { measuring takes no commands (its stdin may be closed: a reader would stop it) }
+  if Length(CoverFolders) = 0 then
+  begin
+    var Reader := TCommandReader.Create(False);
+    Reader.FreeOnTerminate := True;
+  end;
   DebugLoop;
+  if Length(CoverFolders) > 0 then
+  begin
+    OutputReader.WaitFor;
+    OutputReader.Free;
+  end;
 end;
 
 procedure AttachProgram;
@@ -1433,6 +1528,20 @@ begin
       ShowWhere
     else if (ParamCount >= 2) and (ParamStr(1) = 'run') then
       RunProgram
+    else if (ParamCount >= 3) and (ParamStr(1) = 'cover') then
+    begin
+      { lumidbg cover <folder;folder...> <program> <arguments>: run to its end, each line of those folders' files that
+        ran (coverage events before exited) }
+      CoverLines := TStringList.Create;
+      CoverLines.Sorted := True;
+      CoverHits := TStringList.Create;
+      CoverHits.Sorted := True;
+      for var Folder in ParamStr(2).Split([';']) do
+        if Folder <> '' then
+          CoverFolders := CoverFolders + [LowerCase(IncludeTrailingPathDelimiter(ExpandFileName(Folder)))];
+      CoverProgram := ExpandFileName(ParamStr(3));
+      RunProgram(3);
+    end
     else if (ParamCount >= 2) and (ParamStr(1) = 'attach') then
       AttachProgram
     else

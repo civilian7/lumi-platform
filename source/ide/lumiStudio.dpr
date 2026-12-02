@@ -566,6 +566,8 @@ type
       (empty: the group's first program that uses LumiTests) }
     TestsFound: TArray<string>;
     TestResults: TStringList;
+    { the last coverage run's lines: "file|line:h" (ran) or ":m" (did not), the file in lower case; sorted }
+    CoverageLines: TStringList;
     TestFolder: string;
     DataRows: TMemo;
     HelpView: TMarkdownViewer;
@@ -747,10 +749,17 @@ type
       the test program's uses; the new unit's file }
     function NewTestProjectIn(const AParent, ATested: string): string;
     function NewTestCase(const AUnitFile, ATestFolder: string): string;
-    function BuildTestProgram(const AFolder: string; out AProgram: string): Boolean;
+    function BuildTestProgram(const AFolder: string; out AProgram: string; ADebug: Boolean = False): Boolean;
     function TestProgramLines(const AProgram: string; const AArgs: TArray<string>): TArray<string>;
     procedure RefreshTests;
     procedure RunTests(const AOnly: string);
+    { the test program's JSON lines: the results in the tree, the summary in the log }
+    procedure ApplyTestOutput(const ALines: TArray<string>);
+    { all tests under lumidbg cover: the results, and each line of the project's files that ran or did not (the
+      editor's line colours, a summary per file in the log) }
+    procedure RunTestsCovered;
+    { the tests named (all: '') under the debugger: its breakpoints stop them }
+    procedure DebugTest(const AOnly: string);
     procedure FillTestTree;
     procedure OpenTest(ANode: TTreeNode);
     function FailedTestNames: string;
@@ -1778,6 +1787,8 @@ begin
   TestTree.OnNodeDblClick := OpenTest;
   NewPanel('tests', TestTree, RightDock);
   TestResults := TStringList.Create;
+  CoverageLines := TStringList.Create;
+  CoverageLines.Sorted := True;
   { Test Explorer: Run All, Run Failed, Run Selected, Refresh }
   SetPanelMenu('tests', procedure(APopup: TSCPopupMenu)
     begin
@@ -1792,6 +1803,19 @@ begin
           if SelectedTestNames <> '' then
             RunTests(SelectedTestNames);
         end).Enabled := SelectedTestNames <> '';
+      APopup.AddItem(SRes(@STestsDebugSelected), procedure(ASender: TObject)
+        begin
+          if SelectedTestNames <> '' then
+            DebugTest(SelectedTestNames);
+        end).Enabled := (SelectedTestNames <> '') and not DebugRunning;
+      APopup.AddSeparator;
+      APopup.AddItem(SRes(@STestsCoverage), procedure(ASender: TObject) begin RunTestsCovered; end);
+      APopup.AddItem(SRes(@STestsCoverageClear), procedure(ASender: TObject)
+        begin
+          CoverageLines.Clear;
+          for var Index := 0 to Tabs.PageCount - 1 do
+            Tabs.Pages[Index].Invalidate;
+        end).Enabled := CoverageLines.Count > 0;
       APopup.AddSeparator;
       APopup.AddItem(SRes(@STestsRefresh), procedure(ASender: TObject) begin RefreshTests; end);
     end);
@@ -16323,14 +16347,17 @@ begin
   end;
 end;
 
-function TIdeShell.BuildTestProgram(const AFolder: string; out AProgram: string): Boolean;
+function TIdeShell.BuildTestProgram(const AFolder: string; out AProgram: string; ADebug: Boolean): Boolean;
 begin
   AProgram := '';
   var Lumi := GetEnvironmentVariable('LUMI');
   if Lumi = '' then
     Lumi := 'E:\ide\platform\bin\lumi.exe';
   var Report := '';
-  RunCommand(Lumi, ['build', AFolder, '--json'], Report, [poNoConsole]);
+  var Args: TArray<string> := ['build', AFolder, '--json'];
+  if ADebug then
+    Args := Args + ['--debug'];
+  RunCommand(Lumi, Args, Report, [poNoConsole]);
   Result := False;
   var Start := Pos('{', Report);
   if Start > 0 then
@@ -16406,8 +16433,13 @@ begin
   var Args: TArray<string> := nil;
   if AOnly <> '' then
     Args := ['--only=' + AOnly];
+  ApplyTestOutput(TestProgramLines(TestProgram, Args));
+end;
+
+procedure TIdeShell.ApplyTestOutput(const ALines: TArray<string>);
+begin
   var Found: TArray<string> := nil;
-  for var Line in TestProgramLines(TestProgram, Args) do
+  for var Line in ALines do
   begin
     var Event := ParseJsonObject(Line);
     if Event = nil then
@@ -16430,6 +16462,89 @@ begin
     if not IsListed(Test, TestsFound) then
       TestsFound := TestsFound + [Test];
   FillTestTree;
+end;
+
+procedure TIdeShell.RunTestsCovered;
+begin
+  var Folder := TestProjectFolder;
+  if Folder = '' then
+  begin
+    Log(SRes(@STestsNoProject));
+    Exit;
+  end;
+  var TestProgram: string;
+  if not BuildTestProgram(Folder, TestProgram, True) then
+    Exit;
+  { measured: the project's folders and the test project's }
+  var Folders: TArray<string> := nil;
+  for var Candidate in [FFolder] + GroupProjects + [Folder] do
+    if (Candidate <> '') and not IsListed(Candidate, Folders) then
+      Folders := Folders + [Candidate];
+  var Lumi := GetEnvironmentVariable('LUMI');
+  if Lumi = '' then
+    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  var Answer := '';
+  RunCommand(ExtractFilePath(Lumi) + 'lumidbg.exe', ['cover', string.Join(';', Folders), TestProgram], Answer, [poNoConsole]);
+  var Output := '';
+  CoverageLines.Clear;
+  for var Line in Answer.Split([#10]) do
+  begin
+    var Event := ParseJsonObject(Trim(Line));
+    if Event = nil then
+      Continue;
+    try
+      if Event.S['event'] = 'output' then
+        Output := Output + Event.S['text']
+      else if Event.S['event'] = 'coverage' then
+      begin
+        var FileName := LowerCase(Event.S['file']);
+        var Ran := ',';
+        for var Index := 0 to Event.A['hit'].Count - 1 do
+          Ran := Ran + IntToStr(Event.A['hit'].I[Index]) + ',';
+        var Total := Event.A['lines'].Count;
+        var Hits := 0;
+        for var Index := 0 to Total - 1 do
+        begin
+          var Number := IntToStr(Event.A['lines'].I[Index]);
+          var Hit := Ran.Contains(',' + Number + ',');
+          if Hit then
+            Inc(Hits);
+          CoverageLines.Add(FileName + '|' + Number + (if Hit then ':h' else ':m'));
+        end;
+        if Total > 0 then
+          Log(SRes(@SCoverageFile, [ExtractFileName(Event.S['file']), Hits, Total, Hits * 100 div Total]));
+      end;
+    finally
+      Event.Free;
+    end;
+  end;
+  var TestLines: TArray<string> := nil;
+  for var Line in Output.Split([#10]) do
+    if Trim(Line).StartsWith('{') then
+      TestLines := TestLines + [Trim(Line)];
+  ApplyTestOutput(TestLines);
+  for var Index := 0 to Tabs.PageCount - 1 do
+    Tabs.Pages[Index].Invalidate;
+end;
+
+procedure TIdeShell.DebugTest(const AOnly: string);
+begin
+  if DebugRunning then
+    Exit;
+  var Folder := TestProjectFolder;
+  if Folder = '' then
+  begin
+    Log(SRes(@STestsNoProject));
+    Exit;
+  end;
+  SaveAll;
+  var TestProgram: string;
+  if not BuildTestProgram(Folder, TestProgram, True) then
+    Exit;
+  var Args: TArray<string> := ['run', TestProgram];
+  if AOnly <> '' then
+    Args := Args + ['--only=' + AOnly];
+  StartDebugger(Args, TestProgram);
 end;
 
 procedure TIdeShell.FillTestTree;
@@ -16973,6 +17088,21 @@ begin
       ABackground := System.UITypes.TColor($3030C8)
     else
       ABackground := System.UITypes.TColor($909090);
+  end
+  { the last coverage run: the lines that ran green, the ones that did not red }
+  else if CoverageLines.Count > 0 then
+  begin
+    var Key := LowerCase(FileName) + '|' + IntToStr(ALine + 1);
+    if CoverageLines.IndexOf(Key + ':h') >= 0 then
+    begin
+      AUseColors := True;
+      ABackground := System.UITypes.TColor($DCF2DC);
+    end
+    else if CoverageLines.IndexOf(Key + ':m') >= 0 then
+    begin
+      AUseColors := True;
+      ABackground := System.UITypes.TColor($DCDCF8);
+    end;
   end;
 end;
 
@@ -22222,6 +22352,53 @@ begin
       if Assigned(PageBeforeTests) then
         Shell.Tabs.ActivePage := PageBeforeTests;
       Pump;
+      { coverage: a unit the program uses with a routine run and one not; its lines green and red, the results in the tree }
+      TFile.WriteAllText(TPath.Combine(TestProject, 'CalcCore.pas'), 'unit CalcCore;' + sLineBreak + 'interface' + sLineBreak +
+        'function Twice(A: Integer): Integer;' + sLineBreak + 'function Never(A: Integer): Integer;' + sLineBreak + 'implementation' +
+        sLineBreak + 'function Twice(A: Integer): Integer;' + sLineBreak + 'begin' + sLineBreak + '  Result := A * 2;' + sLineBreak +
+        'end;' + sLineBreak + 'function Never(A: Integer): Integer;' + sLineBreak + 'begin' + sLineBreak + '  Result := -A;' + sLineBreak +
+        'end;' + sLineBreak + 'end.' + sLineBreak);
+      TFile.WriteAllText(TPath.Combine(TestProject, 'CalcTestProject.dpr'), 'program CalcTestProject;' + sLineBreak +
+        '{$APPTYPE CONSOLE}' + sLineBreak + 'uses' + sLineBreak + '  LumiTests, CalcTests, CalcCore;' + sLineBreak + 'begin' + sLineBreak +
+        '  if Twice(1) = 2 then' + sLineBreak + '    RunTests;' + sLineBreak + 'end.' + sLineBreak);
+      Shell.TestResults.Clear;
+      Shell.RunTestsCovered;
+      var CoreFile := LowerCase(TPath.Combine(TestProject, 'CalcCore.pas'));
+      Check('tests: coverage', (Shell.CoverageLines.IndexOf(CoreFile + '|8:h') >= 0) and
+        (Shell.CoverageLines.IndexOf(CoreFile + '|12:m') >= 0) and (Shell.TestResults.Count = 3),
+        IntToStr(Shell.TestResults.Count) + ' ' + Shell.CoverageLines.CommaText);
+      Shell.CoverageLines.Clear;
+      { a test under the debugger: a breakpoint in TestWrong stops it, then it runs to its end }
+      Shell.OpenTest(Shell.TestTree.RootNodes[0].Children[0].Children[1]);
+      var TestEditor := Shell.ActiveEditor;
+      var TestBreakLine := if Assigned(TestEditor) then TestEditor.TextPosition.Line + 1 else 0;
+      Shell.ToggleBreakpoint;
+      Shell.DebugTest('TCalcTests.TestWrong');
+      var TestDebugUntil := GetTickCount64 + 30000;
+      while not Shell.DebugPaused and Shell.DebugRunning and (GetTickCount64 < TestDebugUntil) do
+      begin
+        Application.ProcessMessages;
+        Sleep(20);
+      end;
+      var TestStoppedFile := Shell.ExecutionFile;
+      var TestStoppedLine := Shell.ExecutionLine;
+      { on to its end: the failed check's exception stops it too (as Delphi does) - on again }
+      while Shell.DebugRunning and (GetTickCount64 < TestDebugUntil + 10000) do
+      begin
+        if Shell.DebugPaused then
+          ExecuteCommand('run.run');
+        Application.ProcessMessages;
+        Sleep(20);
+      end;
+      Shell.DebugTick(nil);
+      Shell.ToggleBreakpoint;
+      ExecuteCommand('file.close');
+      if Assigned(PageBeforeTests) then
+        Shell.Tabs.ActivePage := PageBeforeTests;
+      Pump;
+      Check('tests: debug a test', SameText(ExtractFileName(TestStoppedFile), 'CalcTests.pas') and
+        (TestStoppedLine >= TestBreakLine) and (TestStoppedLine <= TestBreakLine + 3) and not Shell.DebugRunning,
+        Format('%s %d (breakpoint %d)', [TestStoppedFile, TestStoppedLine, TestBreakLine]));
       { Memory Leaks: a program that leaks a TList and a block, run: the report in the view, the TList made on its
         line 10 }
       var LeakFolder := TPath.Combine(TestProject, 'Leaky');

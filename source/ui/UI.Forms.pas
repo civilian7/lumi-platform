@@ -855,6 +855,10 @@ begin
     WC.lpfnWndProc := Win32.UI.WindowsAndMessaging.WNDPROC(@FormWndProc);
     WC.hInstance := HInstance;
     WC.hCursor := LoadCursorW(0, IDC_ARROW);
+    { the program's icon (Delphi's MAINICON): the title bar's and the taskbar's; none - Windows' own }
+    WC.hIcon := LoadIconW(HInstance, 'MAINICON');
+    WC.hIconSm := HICON(LoadImageW(HInstance, 'MAINICON', IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
+      GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR));
     WC.lpszClassName := FormWindowClass;
     if RegisterClassExW(WC) = 0 then
       RaiseLastOSError;

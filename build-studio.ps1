@@ -33,6 +33,13 @@ $dirs = foreach ($r in $roots) {
 # a fresh folder each time: an old ppu of the pinned memory manager crashes the compiler
 if (Test-Path $Out) { Remove-Item $Out -Recurse -Force }
 New-Item -ItemType Directory -Force $Out | Out-Null
+# lumiStudio's icon (MAINICON, source\ide\lumiStudio.ico): its .rc made a .res by the
+# toolchain's fpcres beside it (the compiler finds a {$R} file only by its source; *.res is ignored by git)
+if ([IO.Path]::GetFileNameWithoutExtension($Program) -eq 'lumiStudio') {
+  $fpcres = Join-Path $Toolchain 'bin\x86_64-win64\fpcres.exe'
+  & $fpcres (Join-Path $Root 'source\ide\lumiStudio.rc') -of res -o (Join-Path $Root 'source\ide\lumiStudio.res') | Out-Null
+  if (-not (Test-Path (Join-Path $Root 'source\ide\lumiStudio.res'))) { throw 'lumiStudio.res was not made' }
+}
 $paths = $dirs | ForEach-Object { "-Fu$_"; "-Fi$_" }
 $profile = Get-Content (Join-Path $Root 'source\vclcompat\vclcompat.cfg') | Where-Object { $_ -and -not $_.StartsWith('#') }
 if ($Packages) {

@@ -108,6 +108,15 @@ resourcestring
   SCmdViewUnits = '유닛(&U)...';
   SCmdViewForms = '폼(&F)...';
   SCmdViewDebugWindows = '디버그 창(&B)';
+  SCmdRefactorHierarchy = '클래스 계층(&H)';
+  SCmdRefactorConvert = '코드 변환(&C)';
+  SCmdRefactorSignature = '시그니처(&G)';
+  SCmdRefactorExtract = '추출(&X)';
+  SCmdRefactorDeclare = '선언(&D)';
+  SCmdViewToolWindows = '도구 창(&D)';
+  SCmdViewLists = '목록(&L)';
+  SCmdViewCodeWindows = '코드 창(&C)';
+  SCmdViewEditor = '편집기(&E)';
   SCmdViewDebugBreakpoints = '중단점(&B)';
   SCmdViewDebugCallStack = '호출 스택(&C)';
   SCmdViewDebugWatches = '조사식(&W)';
@@ -117,7 +126,7 @@ resourcestring
   SCmdViewDebugEventLog = '이벤트 로그(&E)';
   SCmdViewDebugMemoryLeaks = '메모리 누수(&K)';
   SCmdViewDebugCpu = 'CPU 창(&P)';
-  SCmdViewToolbars = '도구 막대(&B)';
+  SCmdViewToolbars = '도구 막대(&R)';
   SCmdViewToolbarsStandard = '표준(&S)';
   SCmdViewToolbarsDebug = '디버그(&D)';
   SCmdViewToolbarsView = '보기(&V)';
@@ -181,6 +190,7 @@ resourcestring
   SCmdRunRun = '실행(&R)';
   SCmdRunWithoutDebugging = '디버깅 없이 실행(&W)';
   SCmdRunTests = '테스트 실행(&E)';
+  SCmdRunProfile = '프로파일러로 실행(&F)';
   SCmdRunParameters = '매개변수(&P)...';
   SCmdRunAttach = '프로세스에 연결(&A)...';
   SCmdRunDetach = '프로그램에서 분리(&H)';
@@ -241,7 +251,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..230] of TMenuEntry = (
+  MenuEntries: array[0..270] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -262,10 +272,12 @@ const
     (Level: 1; Id: 'file.saveAs'; Title: @SCmdFileSaveAs; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'file.saveProjectAs'; Title: @SCmdFileSaveProjectAs; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'file.saveAll'; Title: @SCmdFileSaveAll; Shortcut: 'Shift+Ctrl+S'; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'file.close'; Title: @SCmdFileClose; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'file.closeAll'; Title: @SCmdFileCloseAll; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'file.useUnit'; Title: @SCmdFileUseUnit; Shortcut: 'Alt+F11'; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'file.print'; Title: @SCmdFilePrint; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'file.exit'; Title: @SCmdFileExit; Shortcut: ''; IsMenu: False),
@@ -277,19 +289,23 @@ const
     (Level: 1; Id: 'edit.copy'; Title: @SCmdEditCopy; Shortcut: 'Ctrl+C'; IsMenu: False),
     (Level: 1; Id: 'edit.paste'; Title: @SCmdEditPaste; Shortcut: 'Ctrl+V'; IsMenu: False),
     (Level: 1; Id: 'edit.delete'; Title: @SCmdEditDelete; Shortcut: 'Del'; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.selectAll'; Title: @SCmdEditSelectAll; Shortcut: 'Ctrl+A'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.alignToGrid'; Title: @SCmdEditAlignToGrid; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.bringToFront'; Title: @SCmdEditBringToFront; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.sendToBack'; Title: @SCmdEditSendToBack; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.align'; Title: @SCmdEditAlign; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.size'; Title: @SCmdEditSize; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.scale'; Title: @SCmdEditScale; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.tabOrder'; Title: @SCmdEditTabOrder; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.creationOrder'; Title: @SCmdEditCreationOrder; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.flipChildren'; Title: @SCmdEditFlipChildren; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'edit.flipChildren.all'; Title: @SCmdEditFlipChildrenAll; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'edit.flipChildren.selected'; Title: @SCmdEditFlipChildrenSelected; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.lockControls'; Title: @SCmdEditLockControls; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'edit.formatSource'; Title: @SCmdEditFormatSource; Shortcut: 'Ctrl+D'; IsMenu: False),
@@ -301,12 +317,15 @@ const
     (Level: 1; Id: 'search.incremental'; Title: @SCmdSearchIncremental; Shortcut: 'Ctrl+E'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.goToLine'; Title: @SCmdSearchGoToLine; Shortcut: 'Alt+G'; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.findClass'; Title: @SCmdSearchFindClass; Shortcut: 'Ctrl+Alt+A'; IsMenu: False),
-    (Level: 1; Id: 'search.findOriginalSymbol'; Title: @SCmdSearchFindOriginalSymbol; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'search.findReferences'; Title: @SCmdSearchFindReferences; Shortcut: 'Shift+Ctrl+Enter'; IsMenu: False),
-    (Level: 1; Id: 'search.findLocalReferences'; Title: @SCmdSearchFindLocalReferences; Shortcut: 'Shift+Ctrl+Alt+Enter'; IsMenu: False),
     (Level: 1; Id: 'search.findSymbol'; Title: @SCmdSearchFindSymbol; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.browseSymbol'; Title: @SCmdSearchBrowseSymbol; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'search.findOriginalSymbol'; Title: @SCmdSearchFindOriginalSymbol; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'search.findReferences'; Title: @SCmdSearchFindReferences; Shortcut: 'Shift+Ctrl+Enter'; IsMenu: False),
+    (Level: 1; Id: 'search.findLocalReferences'; Title: @SCmdSearchFindLocalReferences; Shortcut: 'Shift+Ctrl+Alt+Enter'; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'search.callHierarchy'; Title: @SCmdSearchCallHierarchy; Shortcut: 'Shift+Ctrl+Alt+H'; IsMenu: False),
     (Level: 1; Id: 'search.typeHierarchy'; Title: @SCmdSearchTypeHierarchy; Shortcut: ''; IsMenu: False),
     (Level: 0; Id: 'view'; Title: @SCmdView; Shortcut: ''; IsMenu: True),
@@ -315,34 +334,26 @@ const
     (Level: 1; Id: 'view.structure'; Title: @SCmdViewStructure; Shortcut: 'Shift+Alt+F11'; IsMenu: False),
     (Level: 1; Id: 'view.toolPalette'; Title: @SCmdViewToolPalette; Shortcut: 'Ctrl+Alt+P'; IsMenu: False),
     (Level: 1; Id: 'view.messages'; Title: @SCmdViewMessages; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.toDoList'; Title: @SCmdViewToDoList; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.classExplorer'; Title: @SCmdViewClassExplorer; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.fileExplorer'; Title: @SCmdViewFileExplorer; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.gitHistory'; Title: @SCmdViewGitHistory; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.codeMetrics'; Title: @SCmdViewCodeMetrics; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.unitDependencies'; Title: @SCmdViewUnitDependencies; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.modelView'; Title: @SCmdViewModelView; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.dataExplorer'; Title: @SCmdViewDataExplorer; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.testExplorer'; Title: @SCmdViewTestExplorer; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.findResults'; Title: @SCmdViewFindResults; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.bookmarks'; Title: @SCmdViewBookmarks; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.welcomePage'; Title: @SCmdViewWelcomePage; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.terminal'; Title: @SCmdViewTerminal; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.toggleFormUnit'; Title: @SCmdViewToggleFormUnit; Shortcut: 'F12'; IsMenu: False),
-    (Level: 1; Id: 'view.units'; Title: @SCmdViewUnits; Shortcut: 'Ctrl+F12'; IsMenu: False),
-    (Level: 1; Id: 'view.forms'; Title: @SCmdViewForms; Shortcut: 'Shift+F12'; IsMenu: False),
-    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.zoomIn'; Title: @SCmdViewZoomIn; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.zoomOut'; Title: @SCmdViewZoomOut; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.zoomReset'; Title: @SCmdViewZoomReset; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.minimap'; Title: @SCmdViewMinimap; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.assistant'; Title: @SCmdViewAssistant; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.wordWrap'; Title: @SCmdViewWordWrap; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.codeLens'; Title: @SCmdViewCodeLens; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.parameterNames'; Title: @SCmdViewParameterNames; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'view.stickyScroll'; Title: @SCmdViewStickyScroll; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'view.codeWindows'; Title: @SCmdViewCodeWindows; Shortcut: ''; IsMenu: True),
+    (Level: 2; Id: 'view.classExplorer'; Title: @SCmdViewClassExplorer; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.fileExplorer'; Title: @SCmdViewFileExplorer; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.modelView'; Title: @SCmdViewModelView; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.unitDependencies'; Title: @SCmdViewUnitDependencies; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.codeMetrics'; Title: @SCmdViewCodeMetrics; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'view.lists'; Title: @SCmdViewLists; Shortcut: ''; IsMenu: True),
+    (Level: 2; Id: 'view.toDoList'; Title: @SCmdViewToDoList; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.bookmarks'; Title: @SCmdViewBookmarks; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.findResults'; Title: @SCmdViewFindResults; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'view.toolWindows'; Title: @SCmdViewToolWindows; Shortcut: ''; IsMenu: True),
+    (Level: 2; Id: 'view.dataExplorer'; Title: @SCmdViewDataExplorer; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.testExplorer'; Title: @SCmdViewTestExplorer; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.gitHistory'; Title: @SCmdViewGitHistory; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.terminal'; Title: @SCmdViewTerminal; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.assistant'; Title: @SCmdViewAssistant; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.debugWindows'; Title: @SCmdViewDebugWindows; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'view.debug.breakpoints'; Title: @SCmdViewDebugBreakpoints; Shortcut: 'Ctrl+Alt+B'; IsMenu: False),
     (Level: 2; Id: 'view.debug.callStack'; Title: @SCmdViewDebugCallStack; Shortcut: 'Ctrl+Alt+S'; IsMenu: False),
@@ -353,6 +364,22 @@ const
     (Level: 2; Id: 'view.debug.eventLog'; Title: @SCmdViewDebugEventLog; Shortcut: 'Ctrl+Alt+V'; IsMenu: False),
     (Level: 2; Id: 'view.debug.memoryLeaks'; Title: @SCmdViewDebugMemoryLeaks; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.debug.cpu'; Title: @SCmdViewDebugCpu; Shortcut: 'Ctrl+Alt+C'; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'view.toggleFormUnit'; Title: @SCmdViewToggleFormUnit; Shortcut: 'F12'; IsMenu: False),
+    (Level: 1; Id: 'view.units'; Title: @SCmdViewUnits; Shortcut: 'Ctrl+F12'; IsMenu: False),
+    (Level: 1; Id: 'view.forms'; Title: @SCmdViewForms; Shortcut: 'Shift+F12'; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'view.editor'; Title: @SCmdViewEditor; Shortcut: ''; IsMenu: True),
+    (Level: 2; Id: 'view.zoomIn'; Title: @SCmdViewZoomIn; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.zoomOut'; Title: @SCmdViewZoomOut; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.zoomReset'; Title: @SCmdViewZoomReset; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.wordWrap'; Title: @SCmdViewWordWrap; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.minimap'; Title: @SCmdViewMinimap; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.stickyScroll'; Title: @SCmdViewStickyScroll; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.codeLens'; Title: @SCmdViewCodeLens; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'view.parameterNames'; Title: @SCmdViewParameterNames; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.toolbars'; Title: @SCmdViewToolbars; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'view.toolbars.standard'; Title: @SCmdViewToolbarsStandard; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.toolbars.debug'; Title: @SCmdViewToolbarsDebug; Shortcut: ''; IsMenu: False),
@@ -365,64 +392,84 @@ const
     (Level: 2; Id: 'view.desktops.save'; Title: @SCmdViewDesktopsSave; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.desktops.delete'; Title: @SCmdViewDesktopsDelete; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'view.welcomePage'; Title: @SCmdViewWelcomePage; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'view.windowList'; Title: @SCmdViewWindowList; Shortcut: 'Alt+0'; IsMenu: False),
     (Level: 1; Id: 'view.newEditWindow'; Title: @SCmdViewNewEditWindow; Shortcut: ''; IsMenu: False),
     (Level: 0; Id: 'refactor'; Title: @SCmdRefactor; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'refactor.rename'; Title: @SCmdRefactorRename; Shortcut: 'Shift+Ctrl+E'; IsMenu: False),
     (Level: 1; Id: 'refactor.renameUnit'; Title: @SCmdRefactorRenameUnit; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'refactor.declareVariable'; Title: @SCmdRefactorDeclareVariable; Shortcut: 'Shift+Ctrl+V'; IsMenu: False),
-    (Level: 1; Id: 'refactor.declareField'; Title: @SCmdRefactorDeclareField; Shortcut: 'Shift+Ctrl+D'; IsMenu: False),
-    (Level: 1; Id: 'refactor.extractMethod'; Title: @SCmdRefactorExtractMethod; Shortcut: 'Shift+Ctrl+M'; IsMenu: False),
-    (Level: 1; Id: 'refactor.extractResourceString'; Title: @SCmdRefactorExtractResourceString; Shortcut: 'Shift+Ctrl+L'; IsMenu: False),
-    (Level: 1; Id: 'refactor.extractConstant'; Title: @SCmdRefactorExtractConstant; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'refactor.encapsulateField'; Title: @SCmdRefactorEncapsulateField; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'refactor.convertToFormat'; Title: @SCmdRefactorConvertToFormat; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'refactor.constParameters'; Title: @SCmdRefactorConstParameters; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'refactor.syncEdit'; Title: @SCmdRefactorSyncEdit; Shortcut: 'Shift+Ctrl+J'; IsMenu: False),
-    (Level: 1; Id: 'refactor.cleanUses'; Title: @SCmdRefactorCleanUses; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'refactor.completeCase'; Title: @SCmdRefactorCompleteCase; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'refactor.removeWith'; Title: @SCmdRefactorRemoveWith; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'refactor.changeParams'; Title: @SCmdRefactorChangeParams; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'refactor.safeDelete'; Title: @SCmdRefactorSafeDelete; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'refactor.inlineVariable'; Title: @SCmdRefactorInlineVariable; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'refactor.introduceVariable'; Title: @SCmdRefactorIntroduceVariable; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'refactor.introduceField'; Title: @SCmdRefactorIntroduceField; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'refactor.pullMembersUp'; Title: @SCmdRefactorPullMembersUp; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'refactor.pushMembersDown'; Title: @SCmdRefactorPushMembersDown; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'refactor.extractSuperclass'; Title: @SCmdRefactorExtractSuperclass; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'refactor.extractInterface'; Title: @SCmdRefactorExtractInterface; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'refactor.move'; Title: @SCmdRefactorMove; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'refactor.declare'; Title: @SCmdRefactorDeclare; Shortcut: ''; IsMenu: True),
+    (Level: 2; Id: 'refactor.declareVariable'; Title: @SCmdRefactorDeclareVariable; Shortcut: 'Shift+Ctrl+V'; IsMenu: False),
+    (Level: 2; Id: 'refactor.declareField'; Title: @SCmdRefactorDeclareField; Shortcut: 'Shift+Ctrl+D'; IsMenu: False),
+    (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'refactor.introduceVariable'; Title: @SCmdRefactorIntroduceVariable; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'refactor.introduceField'; Title: @SCmdRefactorIntroduceField; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'refactor.inlineVariable'; Title: @SCmdRefactorInlineVariable; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'refactor.extract'; Title: @SCmdRefactorExtract; Shortcut: ''; IsMenu: True),
+    (Level: 2; Id: 'refactor.extractMethod'; Title: @SCmdRefactorExtractMethod; Shortcut: 'Shift+Ctrl+M'; IsMenu: False),
+    (Level: 2; Id: 'refactor.extractConstant'; Title: @SCmdRefactorExtractConstant; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'refactor.extractResourceString'; Title: @SCmdRefactorExtractResourceString; Shortcut: 'Shift+Ctrl+L'; IsMenu: False),
+    (Level: 1; Id: 'refactor.signature'; Title: @SCmdRefactorSignature; Shortcut: ''; IsMenu: True),
+    (Level: 2; Id: 'refactor.changeParams'; Title: @SCmdRefactorChangeParams; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'refactor.constParameters'; Title: @SCmdRefactorConstParameters; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'refactor.encapsulateField'; Title: @SCmdRefactorEncapsulateField; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'refactor.safeDelete'; Title: @SCmdRefactorSafeDelete; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'refactor.convert'; Title: @SCmdRefactorConvert; Shortcut: ''; IsMenu: True),
+    (Level: 2; Id: 'refactor.convertToFormat'; Title: @SCmdRefactorConvertToFormat; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'refactor.completeCase'; Title: @SCmdRefactorCompleteCase; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'refactor.removeWith'; Title: @SCmdRefactorRemoveWith; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'refactor.syncEdit'; Title: @SCmdRefactorSyncEdit; Shortcut: 'Shift+Ctrl+J'; IsMenu: False),
+    (Level: 1; Id: 'refactor.hierarchy'; Title: @SCmdRefactorHierarchy; Shortcut: ''; IsMenu: True),
+    (Level: 2; Id: 'refactor.pullMembersUp'; Title: @SCmdRefactorPullMembersUp; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'refactor.pushMembersDown'; Title: @SCmdRefactorPushMembersDown; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'refactor.extractSuperclass'; Title: @SCmdRefactorExtractSuperclass; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'refactor.extractInterface'; Title: @SCmdRefactorExtractInterface; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'refactor.cleanUses'; Title: @SCmdRefactorCleanUses; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'refactor.findUnit'; Title: @SCmdRefactorFindUnit; Shortcut: 'Shift+Ctrl+A'; IsMenu: False),
     (Level: 0; Id: 'project'; Title: @SCmdProject; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'project.add'; Title: @SCmdProjectAdd; Shortcut: 'Shift+F11'; IsMenu: False),
     (Level: 1; Id: 'project.remove'; Title: @SCmdProjectRemove; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'project.group.add'; Title: @SCmdProjectGroupAdd; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'project.group.open'; Title: @SCmdProjectGroupOpen; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'project.group.activate'; Title: @SCmdProjectGroupActivate; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'project.addToRepository'; Title: @SCmdProjectAddToRepository; Shortcut: ''; IsMenu: False),
-    (Level: 1; Id: 'project.viewSource'; Title: @SCmdProjectViewSource; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.languages'; Title: @SCmdProjectLanguages; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'project.languages.add'; Title: @SCmdProjectLanguagesAdd; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'project.languages.remove'; Title: @SCmdProjectLanguagesRemove; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'project.languages.update'; Title: @SCmdProjectLanguagesUpdate; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.addToRepository'; Title: @SCmdProjectAddToRepository; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.viewSource'; Title: @SCmdProjectViewSource; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.group.add'; Title: @SCmdProjectGroupAdd; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.group.open'; Title: @SCmdProjectGroupOpen; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.group.activate'; Title: @SCmdProjectGroupActivate; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.compile'; Title: @SCmdProjectCompile; Shortcut: 'Ctrl+F9'; IsMenu: False),
     (Level: 1; Id: 'project.build'; Title: @SCmdProjectBuild; Shortcut: 'Shift+F9'; IsMenu: False),
     (Level: 1; Id: 'project.syntaxCheck'; Title: @SCmdProjectSyntaxCheck; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.information'; Title: @SCmdProjectInformation; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.compileAll'; Title: @SCmdProjectCompileAll; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.buildAll'; Title: @SCmdProjectBuildAll; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.deployment'; Title: @SCmdProjectDeployment; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.resources'; Title: @SCmdProjectResources; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.options'; Title: @SCmdProjectOptions; Shortcut: 'Shift+Ctrl+F11'; IsMenu: False),
     (Level: 0; Id: 'run'; Title: @SCmdRun; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'run.run'; Title: @SCmdRunRun; Shortcut: 'F9'; IsMenu: False),
     (Level: 1; Id: 'run.withoutDebugging'; Title: @SCmdRunWithoutDebugging; Shortcut: 'Shift+Ctrl+F9'; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.runTests'; Title: @SCmdRunTests; Shortcut: 'Ctrl+Alt+F9'; IsMenu: False),
+    (Level: 1; Id: 'run.profile'; Title: @SCmdRunProfile; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.parameters'; Title: @SCmdRunParameters; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.attach'; Title: @SCmdRunAttach; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.detach'; Title: @SCmdRunDetach; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
@@ -432,12 +479,14 @@ const
     (Level: 1; Id: 'run.toCursor'; Title: @SCmdRunToCursor; Shortcut: 'F4'; IsMenu: False),
     (Level: 1; Id: 'run.untilReturn'; Title: @SCmdRunUntilReturn; Shortcut: 'Shift+F8'; IsMenu: False),
     (Level: 1; Id: 'run.showExecutionPoint'; Title: @SCmdRunShowExecutionPoint; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.pause'; Title: @SCmdRunPause; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.reset'; Title: @SCmdRunReset; Shortcut: 'Ctrl+F2'; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.inspect'; Title: @SCmdRunInspect; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.evaluate'; Title: @SCmdRunEvaluate; Shortcut: 'Ctrl+F7'; IsMenu: False),
     (Level: 1; Id: 'run.addWatch'; Title: @SCmdRunAddWatch; Shortcut: 'Ctrl+F5'; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.addBreakpoint'; Title: @SCmdRunAddBreakpoint; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'run.addBreakpoint.source'; Title: @SCmdRunAddBreakpointSource; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'run.addBreakpoint.address'; Title: @SCmdRunAddBreakpointAddress; Shortcut: ''; IsMenu: False),
@@ -468,44 +517,54 @@ const
     (Level: 1; Id: 'window.list'; Title: @SCmdWindowList; Shortcut: 'Alt+0'; IsMenu: False),
     (Level: 0; Id: 'help'; Title: @SCmdHelp; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'help.contents'; Title: @SCmdHelpContents; Shortcut: 'F1'; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'help.gettingStarted'; Title: @SCmdHelpGettingStarted; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'help.whatsNew'; Title: @SCmdHelpWhatsNew; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'help.checkUpdates'; Title: @SCmdHelpCheckUpdates; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'help.about'; Title: @SCmdHelpAbout; Shortcut: ''; IsMenu: False));
 
-  ToolEntries: array[0..30] of TToolEntry = (
+  ToolEntries: array[0..39] of TToolEntry = (
     (Bar: 'standard'; Id: 'file.new.other'; Icon: 'file-new'),
     (Bar: 'standard'; Id: 'file.open'; Icon: 'file-open'),
+    (Bar: 'standard'; Id: 'file.openProject'; Icon: 'folder-open'),
+    (Bar: 'standard'; Id: '-'; Icon: ''),
     (Bar: 'standard'; Id: 'file.save'; Icon: 'file-save'),
     (Bar: 'standard'; Id: 'file.saveAll'; Icon: 'save-all'),
-    (Bar: 'standard'; Id: 'file.openProject'; Icon: 'folder-open'),
+    (Bar: 'standard'; Id: '-'; Icon: ''),
     (Bar: 'standard'; Id: 'project.add'; Icon: 'add'),
     (Bar: 'standard'; Id: 'project.remove'; Icon: 'trash'),
     (Bar: 'view'; Id: 'view.units'; Icon: 'code'),
     (Bar: 'view'; Id: 'view.forms'; Icon: 'layout'),
     (Bar: 'view'; Id: 'view.toggleFormUnit'; Icon: 'tab-next'),
+    (Bar: 'view'; Id: '-'; Icon: ''),
     (Bar: 'view'; Id: 'file.new.form'; Icon: 'file-template'),
     (Bar: 'debug'; Id: 'run.run'; Icon: 'play'),
     (Bar: 'debug'; Id: 'run.withoutDebugging'; Icon: 'play-all'),
+    (Bar: 'debug'; Id: '-'; Icon: ''),
     (Bar: 'debug'; Id: 'run.pause'; Icon: 'pause'),
     (Bar: 'debug'; Id: 'run.reset'; Icon: 'stop'),
+    (Bar: 'debug'; Id: '-'; Icon: ''),
     (Bar: 'debug'; Id: 'run.traceInto'; Icon: 'arrow-down'),
     (Bar: 'debug'; Id: 'run.stepOver'; Icon: 'next'),
+    (Bar: 'debug'; Id: '-'; Icon: ''),
     (Bar: 'debug'; Id: 'view.terminal'; Icon: 'terminal'),
     (Bar: 'desktop'; Id: 'view.desktops.default'; Icon: 'layout'),
     (Bar: 'desktop'; Id: 'view.desktops.debug'; Icon: 'bug'),
     (Bar: 'desktop'; Id: 'view.desktops.save'; Icon: 'file-saveas'),
     (Bar: 'align'; Id: 'designer.align.lefts'; Icon: 'align-left'),
     (Bar: 'align'; Id: 'designer.align.centers'; Icon: 'align-center-h'),
-    (Bar: 'align'; Id: 'designer.align.centerAcross'; Icon: 'center-horizontal'),
-    (Bar: 'align'; Id: 'designer.align.spaceAcross'; Icon: 'align-distribute'),
     (Bar: 'align'; Id: 'designer.align.rights'; Icon: 'align-right'),
+    (Bar: 'align'; Id: '-'; Icon: ''),
     (Bar: 'align'; Id: 'designer.align.tops'; Icon: 'align-top'),
     (Bar: 'align'; Id: 'designer.align.middles'; Icon: 'align-center-v'),
+    (Bar: 'align'; Id: 'designer.align.bottoms'; Icon: 'align-bottom'),
+    (Bar: 'align'; Id: '-'; Icon: ''),
+    (Bar: 'align'; Id: 'designer.align.centerAcross'; Icon: 'center-horizontal'),
     (Bar: 'align'; Id: 'designer.align.centerDown'; Icon: 'center-vertical'),
-    (Bar: 'align'; Id: 'designer.align.spaceDown'; Icon: 'align-distribute'),
-    (Bar: 'align'; Id: 'designer.align.bottoms'; Icon: 'align-bottom'));
+    (Bar: 'align'; Id: '-'; Icon: ''),
+    (Bar: 'align'; Id: 'designer.align.spaceAcross'; Icon: 'align-distribute'),
+    (Bar: 'align'; Id: 'designer.align.spaceDown'; Icon: 'align-distribute'));
 
 type
   { what the IDE does for a command (nil: not yet) }
@@ -631,12 +690,22 @@ begin
   ABar.Items.Clear;
   var Hidden := ',' + LowerCase(AHidden) + ',';
   var LastBar := '';
+  { a group's separator ('-' in a bar) only between buttons shown: made when the next one comes }
+  var GroupEnded := False;
   for var Tool in ToolEntries do
   begin
-    if (Pos(',' + LowerCase(Tool.Id) + ',', Hidden) > 0) or (Pos(',bar:' + LowerCase(Tool.Bar) + ',', Hidden) > 0) then
+    if Pos(',bar:' + LowerCase(Tool.Bar) + ',', Hidden) > 0 then
       Continue;
-    if (LastBar <> '') and (Tool.Bar <> LastBar) then
+    if Tool.Id = '-' then
+    begin
+      GroupEnded := Tool.Bar = LastBar;
+      Continue;
+    end;
+    if Pos(',' + LowerCase(Tool.Id) + ',', Hidden) > 0 then
+      Continue;
+    if ((LastBar <> '') and (Tool.Bar <> LastBar)) or GroupEnded then
       ABar.AddSeparator;
+    GroupEnded := False;
     LastBar := Tool.Bar;
     var Command := FindCommand(Tool.Id);
     var Button := ABar.AddButton(Tool.Icon, ButtonClickOf(Tool.Id));
@@ -654,7 +723,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..209] of TSCResStringItem = (
+  IdeMenuItems: array[0..219] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -749,6 +818,15 @@ const
     (Res: @SCmdViewUnits; Name: 'SCmdViewUnits'),
     (Res: @SCmdViewForms; Name: 'SCmdViewForms'),
     (Res: @SCmdViewDebugWindows; Name: 'SCmdViewDebugWindows'),
+    (Res: @SCmdRefactorHierarchy; Name: 'SCmdRefactorHierarchy'),
+    (Res: @SCmdRefactorConvert; Name: 'SCmdRefactorConvert'),
+    (Res: @SCmdRefactorSignature; Name: 'SCmdRefactorSignature'),
+    (Res: @SCmdRefactorExtract; Name: 'SCmdRefactorExtract'),
+    (Res: @SCmdRefactorDeclare; Name: 'SCmdRefactorDeclare'),
+    (Res: @SCmdViewToolWindows; Name: 'SCmdViewToolWindows'),
+    (Res: @SCmdViewLists; Name: 'SCmdViewLists'),
+    (Res: @SCmdViewCodeWindows; Name: 'SCmdViewCodeWindows'),
+    (Res: @SCmdViewEditor; Name: 'SCmdViewEditor'),
     (Res: @SCmdViewDebugBreakpoints; Name: 'SCmdViewDebugBreakpoints'),
     (Res: @SCmdViewDebugCallStack; Name: 'SCmdViewDebugCallStack'),
     (Res: @SCmdViewDebugWatches; Name: 'SCmdViewDebugWatches'),
@@ -822,6 +900,7 @@ const
     (Res: @SCmdRunRun; Name: 'SCmdRunRun'),
     (Res: @SCmdRunWithoutDebugging; Name: 'SCmdRunWithoutDebugging'),
     (Res: @SCmdRunTests; Name: 'SCmdRunTests'),
+    (Res: @SCmdRunProfile; Name: 'SCmdRunProfile'),
     (Res: @SCmdRunParameters; Name: 'SCmdRunParameters'),
     (Res: @SCmdRunAttach; Name: 'SCmdRunAttach'),
     (Res: @SCmdRunDetach; Name: 'SCmdRunDetach'),

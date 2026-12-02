@@ -110,6 +110,10 @@ var
   CoverFolders: TArray<string>;
   CoverLines, CoverHits: TStringList;
   CoverProgram: string;
+  { lumidbg profile: the main thread's instruction pointer, sampled about every millisecond (address: samples) }
+  Profiling: Boolean;
+  ProfileSamples: TDictionary<UInt64, Integer>;
+  ProfileTotal: Integer;
   { the program's main thread (a pause shows its stack, not the break-in thread's) }
   MainThreadId: Cardinal;
   PauseAsked: Boolean;
@@ -1091,6 +1095,108 @@ begin
   end;
 end;
 
+function timeBeginPeriod(APeriod: Cardinal): Cardinal; stdcall; external 'winmm.dll';
+
+{ measuring (coverage or a profile): it runs on its own - nothing stops it }
+function Measuring: Boolean;
+begin
+  Result := (Length(CoverFolders) > 0) or Profiling;
+end;
+
+{ one sample: the main thread held a moment, where it is }
+procedure SampleProfile;
+begin
+  if MainThread = 0 then
+    Exit;
+  if SuspendThread(MainThread) = Cardinal(-1) then
+    Exit;
+  try
+    var Context := ThreadContext(MainThread);
+    if Context^.Rip <> 0 then
+    begin
+      var Count := 0;
+      ProfileSamples.TryGetValue(Context^.Rip, Count);
+      ProfileSamples.AddOrSetValue(Context^.Rip, Count + 1);
+      Inc(ProfileTotal);
+    end;
+  finally
+    ResumeThread(MainThread);
+  end;
+end;
+
+{ at the end: the routines and the lines with the most samples (the program's routines by name, a package's code by
+  its file), the most first, then the total }
+procedure EmitProfile;
+begin
+  EnsureVariables;
+  var Routines := TDictionary<string, Integer>.Create;
+  var Places := TDictionary<string, Integer>.Create;
+  var Order := TStringList.Create;
+  try
+    for var Pair in ProfileSamples do
+    begin
+      var FileName := '';
+      var Line := 0;
+      var HasLine := LineAtAny(Pair.Key, FileName, Line);
+      var Routine := Variables.RoutineAt(Pair.Key);
+      var Key: string;
+      if Routine >= 0 then
+      begin
+        var StartFile := '';
+        var StartLine := 0;
+        if not LineAtAny(Variables.RoutineStart(Routine), StartFile, StartLine) then
+          StartFile := FileName;
+        Key := Variables.RoutineName(Routine) + #9 + StartFile + #9 + IntToStr(StartLine);
+      end
+      else if HasLine then
+        Key := ExtractFileName(FileName) + #9 + FileName + #9 + '0'
+      else
+        Key := '?' + #9 + '' + #9 + '0';
+      var Count := 0;
+      Routines.TryGetValue(Key, Count);
+      Routines.AddOrSetValue(Key, Count + Pair.Value);
+      if HasLine then
+      begin
+        var PlaceKey := FileName + #9 + IntToStr(Line);
+        Count := 0;
+        Places.TryGetValue(PlaceKey, Count);
+        Places.AddOrSetValue(PlaceKey, Count + Pair.Value);
+      end;
+    end;
+    for var Pair in Routines do
+      Order.Add(Format('%.10d', [Pair.Value]) + #9 + 'routine' + #9 + Pair.Key);
+    for var Pair in Places do
+      Order.Add(Format('%.10d', [Pair.Value]) + #9 + 'line' + #9 + Pair.Key);
+    Order.Sort;
+    var Shown := 0;
+    for var Index := Order.Count - 1 downto 0 do
+    begin
+      var Parts := Order[Index].Split([#9]);
+      var Event := TJSONObject.Create(['event', 'profile', 'kind', Parts[1], 'samples', StrToInt(Parts[0])]);
+      if Parts[1] = 'routine' then
+      begin
+        Event.Add('name', Parts[2]);
+        Event.Add('file', Parts[3]);
+        Event.Add('line', StrToIntDef(Parts[4], 0));
+      end
+      else
+      begin
+        Event.Add('file', Parts[2]);
+        Event.Add('line', StrToIntDef(Parts[3], 0));
+      end;
+      Emit(Event);
+      Inc(Shown);
+      if Shown >= 400 then
+        Break;
+    end;
+    Emit(TJSONObject.Create(['event', 'profile', 'kind', 'total', 'samples', ProfileTotal]));
+  finally
+    Order.Free;
+    Places.Free;
+    Routines.Free;
+  end;
+end;
+
 procedure DebugLoop;
 begin
   var Event: TDebugEvent;
@@ -1103,8 +1209,12 @@ begin
       Sleep(5);
       Continue;
     end;
-    if not WaitForDebugEvent(Event, 50) then
+    if not WaitForDebugEvent(Event, if Profiling then 1 else 50) then
+    begin
+      if Profiling and not SystemBreak then
+        SampleProfile;
       Continue;
+    end;
     var Status: Cardinal := DBG_CONTINUE;
     StopThread := Event.dwThreadId;
     case Event.dwDebugEventCode of
@@ -1185,10 +1295,11 @@ begin
             begin
               { the loader's breakpoint: the program is ready - its breakpoints may be set now }
               SystemBreak := False;
-              if Length(CoverFolders) > 0 then
+              if Measuring then
               begin
                 { measuring: no one sets breakpoints, it runs on }
-                ArmCoverage;
+                if Length(CoverFolders) > 0 then
+                  ArmCoverage;
                 Resume(Event.dwThreadId, DBG_CONTINUE);
                 Continue;
               end;
@@ -1296,7 +1407,7 @@ begin
               'firstChance', Event.Exception.dwFirstChance <> 0]));
             Status := DBG_EXCEPTION_NOT_HANDLED;
             { measuring: nothing stops it (a test's exception goes to its handler) }
-            if (Event.Exception.dwFirstChance <> 0) and not Notice and (Length(CoverFolders) = 0) then
+            if (Event.Exception.dwFirstChance <> 0) and not Notice and not Measuring then
             begin
               EmitStopped('exception', Address);
               ResumeStatus := DBG_EXCEPTION_NOT_HANDLED;
@@ -1308,6 +1419,8 @@ begin
         begin
           if Length(CoverFolders) > 0 then
             EmitCoverage;
+          if Profiling then
+            EmitProfile;
           Emit(TJSONObject.Create(['event', 'exited', 'code', Integer(Event.ExitProcess.dwExitCode)]));
           Finished := True;
         end;
@@ -1356,7 +1469,7 @@ begin
   var OutputReader := TOutputReader.Create(True);
   OutputReader.Pipe := PipeRead;
   { measuring: its output read to the end before the coverage (the thread waited for) }
-  OutputReader.FreeOnTerminate := Length(CoverFolders) = 0;
+  OutputReader.FreeOnTerminate := not Measuring;
   OutputReader.Start;
   { measuring takes no commands (its stdin may be closed: a reader would stop it) }
   if Length(CoverFolders) = 0 then
@@ -1365,7 +1478,7 @@ begin
     Reader.FreeOnTerminate := True;
   end;
   DebugLoop;
-  if Length(CoverFolders) > 0 then
+  if Measuring then
   begin
     OutputReader.WaitFor;
     OutputReader.Free;
@@ -1528,6 +1641,15 @@ begin
       ShowWhere
     else if (ParamCount >= 2) and (ParamStr(1) = 'run') then
       RunProgram
+    else if (ParamCount >= 2) and (ParamStr(1) = 'profile') then
+    begin
+      { lumidbg profile <program> <arguments>: run to its end (or "stop"), the sampled routines and lines (profile
+        events before exited) }
+      Profiling := True;
+      ProfileSamples := TDictionary<UInt64, Integer>.Create;
+      timeBeginPeriod(1);
+      RunProgram;
+    end
     else if (ParamCount >= 3) and (ParamStr(1) = 'cover') then
     begin
       { lumidbg cover <folder;folder...> <program> <arguments>: run to its end, each line of those folders' files that

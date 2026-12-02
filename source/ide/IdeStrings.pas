@@ -375,6 +375,8 @@ resourcestring
   SPanelTerminal = '터미널';
   SPanelStructure = '구조';
   SPanelPalette = '도구 팔레트';
+  SPanelProfiler = '프로파일러';
+  SProfileRoutine = '%s — %.1f%%(표본 %d)';
   SLogNotYet = '%s: 아직 지원하지 않습니다';
   SStatusModified = '수정됨';
   SStatusInsert = '삽입';
@@ -418,7 +420,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..383] of TSCResStringItem = (
+  IdeStringItems: array[0..385] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -790,6 +792,8 @@ const
     (Res: @SLogTerminalMissing; Name: 'SLogTerminalMissing'),
     (Res: @SPanelStructure; Name: 'SPanelStructure'),
     (Res: @SPanelPalette; Name: 'SPanelPalette'),
+    (Res: @SPanelProfiler; Name: 'SPanelProfiler'),
+    (Res: @SProfileRoutine; Name: 'SProfileRoutine'),
     (Res: @SLogNotYet; Name: 'SLogNotYet'),
     (Res: @SStatusModified; Name: 'SStatusModified'),
     (Res: @SStatusInsert; Name: 'SStatusInsert'),

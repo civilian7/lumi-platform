@@ -23,6 +23,9 @@
 
   LUMI names lumi.exe (default: E:\ide\platform\bin\lumi.exe). }
 
+{ the icon (MAINICON): build-studio.ps1 makes lumiStudio.res from lumiStudio.rc }
+{$R lumiStudio.res}
+
 uses
   SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
@@ -436,6 +439,10 @@ type
     ExternalTools: TArray<TExternalTool>;
     { code metrics: each routine's lines and decisions (most complex first); the units' uses among themselves }
     MetricsTree: TTreeView;
+    { Run with Profiler: the sampled routines (their lines under them); the run's profile events until its total }
+    ProfileTree: TTreeView;
+    ProfileEvents: TStringList;
+    ProfiledProgram: string;
     { the CSV rows of the last measure (Export), only what breaks a limit when MetricsOutsideOnly }
     MetricsRows: TArray<string>;
     MetricsOutsideOnly: Boolean;
@@ -566,6 +573,8 @@ type
       (empty: the group's first program that uses LumiTests) }
     TestsFound: TArray<string>;
     TestResults: TStringList;
+    { the status bar's last menu }
+    StatusPopup: TSCPopupMenu;
     { the last coverage run's lines: "file|line:h" (ran) or ":m" (did not), the file in lower case; sorted }
     CoverageLines: TStringList;
     TestFolder: string;
@@ -1007,6 +1016,9 @@ type
     procedure DropFiles(const AFiles: TArray<string>; const AScreenPoint: TPoint);
     { File > Reopen: filled with the recent projects as it opens (Delphi's) }
     procedure ReopenMenuPopup(Sender: TObject);
+    { Window: its commands, then the open tabs (numbered, the one in front checked) - made as it opens }
+    procedure WindowMenuPopup(Sender: TObject);
+    function WindowMenuItem: TSCMenuItem;
     { the File > Reopen item of the main menu (nil before the menu is made) }
     function ReopenMenuItem: TSCMenuItem;
     { Project > Add to Project (Shift+F11): files copied into the project's folder (a lumi project is its folder) }
@@ -1104,6 +1116,12 @@ type
       is debugged }
     function EditorMenuLayout: TArray<string>;
     procedure EditorContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
+    { the status bars' menus: the editor's line (Go to Line | Insert, Overwrite | Encoding > | zoom | wrap, minimap),
+      the window's (Copy | Branches >, Pull, Push | Git History, Refresh) }
+    procedure AddBranchMenu(APopup: TSCPopupMenu);
+    function EditorStatusMenu: TSCPopupMenu;
+    function MainStatusMenu: TSCPopupMenu;
+    procedure StatusContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
     procedure TabMenuPopup(Sender: TObject);
     { the open editors get the View menu's minimap and word wrap }
     procedure ApplyEditorView;
@@ -1269,6 +1287,12 @@ type
     function ResourceFor(const AFolder, AFileName: string): TProjectResource;
     procedure ResourcesDialog;
     procedure RefreshMetrics;
+    { the program under lumidbg profile (its arguments after it): the routines it spent its time in, at its end }
+    procedure ProfileProgram(const AProgram: string; const AArguments: TArray<string>);
+    { the profile events gathered: the tree, the routines by samples, each one's hottest lines under it }
+    procedure ShowProfile;
+    { Run > Run with Profiler: the project built with debug information, then profiled with its parameters }
+    procedure ProfileRun;
     procedure ExportMetrics;
     procedure RefreshDependencies;
     procedure FileTreeDblClick(ANode: TTreeNode);
@@ -1530,6 +1554,7 @@ begin
   MessagePanel.AutoWidth := True;
   var GitBranchPanel := StatusBar.Panels.Add('git');
   GitBranchPanel.MinWidth := 120;
+  StatusBar.OnContextPopup := StatusContextPopup;
   Outlines := TOutlineCache.Create;
   InsightTimer := UI.Timers.TTimer.Create(Self);
   InsightTimer.Interval := 1500;
@@ -1575,6 +1600,7 @@ begin
   EditorStatus.Parent := EditorBar;
   EditorStatus.Align := alClient;
   EditorStatus.SizeGrip := False;
+  EditorStatus.OnContextPopup := StatusContextPopup;
   var PositionPanel := EditorStatus.Panels.Add('position');
   PositionPanel.MinWidth := 90;
   var InsertPanel := EditorStatus.Panels.Add('insert');
@@ -1897,6 +1923,10 @@ begin
   MetricsTree := TTreeView.Create(Self);
   MetricsTree.OnNodeDblClick := ClassTreeDblClick;
   NewPanel('metrics', MetricsTree, BottomDock);
+  ProfileTree := TTreeView.Create(Self);
+  ProfileTree.OnNodeDblClick := ClassTreeDblClick;
+  ProfileEvents := TStringList.Create;
+  NewPanel('profiler', ProfileTree, BottomDock);
   SetPanelMenu('metrics', procedure(APopup: TSCPopupMenu)
     begin
       var Outside := APopup.AddItem(SRes(@SMetricsOutsideOnly), procedure(ASender: TObject)
@@ -1971,6 +2001,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'modules');
   BottomDock.Docking.DockPanel('output', daCenter, 'leaks');
   BottomDock.Docking.DockPanel('output', daCenter, 'metrics');
+  BottomDock.Docking.DockPanel('output', daCenter, 'profiler');
   BottomDock.Docking.DockPanel('output', daCenter, 'hierarchy');
   BottomDock.Docking.DockPanel('output', daCenter, 'cpu');
   BottomDock.Docking.DockPanel('output', daCenter, 'assistant');
@@ -2731,6 +2762,7 @@ begin
     else if Panel.PanelId = 'hierarchy' then Panel.Title := PlainCaption(SRes(@SCmdSearchCallHierarchy)).Replace('(&H)', '')
     else if Panel.PanelId = 'files' then Panel.Title := PlainCaption(SRes(@SCmdViewFileExplorer))
     else if Panel.PanelId = 'metrics' then Panel.Title := PlainCaption(SRes(@SCmdViewCodeMetrics))
+    else if Panel.PanelId = 'profiler' then Panel.Title := SRes(@SPanelProfiler)
     else if Panel.PanelId = 'dependencies' then Panel.Title := PlainCaption(SRes(@SCmdViewUnitDependencies))
     else if Panel.PanelId = 'terminal' then Panel.Title := SRes(@SPanelTerminal)
     else if Panel.PanelId = 'structure' then Panel.Title := SRes(@SPanelStructure)
@@ -2747,6 +2779,8 @@ begin
   { File > Reopen: the recent projects, made as the menu opens }
   if Assigned(ReopenMenuItem) then
     ReopenMenuItem.OnPopup := ReopenMenuPopup;
+  if Assigned(WindowMenuItem) then
+    WindowMenuItem.OnPopup := WindowMenuPopup;
   AddPluginMenuItems;
   { the configured tools at the Tools menu's end (Delphi's), commands tools.external.1 .. 20 }
   if (Length(ExternalTools) > 0) and (Menu.Items.Count > 8) then
@@ -2828,8 +2862,14 @@ begin
     List.SetBounds(12, 12, 336, 380);
     List.ShowCheckBoxes := True;
     var Hidden := ',' + LowerCase(Options.HiddenTools) + ',';
-    for var Tool in ToolEntries do
+    { the buttons (not the groups' separators), in the list's order }
+    var Listed: TArray<Integer> := nil;
+    for var Index := 0 to High(ToolEntries) do
+      if ToolEntries[Index].Id <> '-' then
+        Listed := Listed + [Index];
+    for var Index in Listed do
     begin
+      var Tool := ToolEntries[Index];
       var Command := FindCommand(Tool.Id);
       var Title := if Assigned(Command) then Command.TitleText else Tool.Id;
       List.Items.Add(Title).Checked := Pos(',' + LowerCase(Tool.Id) + ',', Hidden) = 0;
@@ -2844,9 +2884,9 @@ begin
       for var Index := Items.Count - 1 downto 0 do
         if not Items[Index].StartsWith('bar:') then
           Items.Delete(Index);
-      for var Index := 0 to High(ToolEntries) do
+      for var Index := 0 to High(Listed) do
         if (Index < List.Items.Count) and not List.Items[Index].Checked then
-          Items.Add(ToolEntries[Index].Id);
+          Items.Add(ToolEntries[Listed[Index]].Id);
       Options.HiddenTools := Items.CommaText;
     finally
       Items.Free;
@@ -3421,6 +3461,7 @@ begin
   else if AId = 'tools.templateLibraries' then Result := procedure begin TemplateLibrariesDialog; end
   else if AId = 'view.dataExplorer' then Result := procedure begin RefreshDataExplorer; ShowDockPanel('dataExplorer'); end
   else if AId = 'view.testExplorer' then Result := procedure begin ShowDockPanel('tests'); if Length(TestsFound) = 0 then RefreshTests; end
+  else if AId = 'run.profile' then Result := procedure begin ProfileRun; end
   else if AId = 'run.runTests' then Result := procedure begin ShowDockPanel('tests'); RunTests(''); end
   else if AId = 'view.modelView' then Result := procedure begin ShowBottomPanel('modelView'); RefreshModelView; end
   else if AId = 'file.openFromVersionControl' then
@@ -3890,6 +3931,46 @@ begin
       Exit(FileMenu.Items[Index]);
 end;
 
+function TIdeShell.WindowMenuItem: TSCMenuItem;
+begin
+  Result := nil;
+  for var Index := 0 to Menu.Items.Count - 1 do
+    if PlainCaption(Menu.Items[Index].Caption) = PlainCaption(SRes(@SCmdWindow)) then
+      Exit(Menu.Items[Index]);
+end;
+
+procedure TIdeShell.WindowMenuPopup(Sender: TObject);
+begin
+  var Item := WindowMenuItem;
+  if Item = nil then
+    Exit;
+  { the menu's own commands stay (Next Window, Window List); the tabs after them are made again }
+  var Own := 0;
+  for var Index := 0 to Item.Items.Count - 1 do
+    if Item.Items[Index].Caption = '-' then
+      Break
+    else
+      Inc(Own);
+  while Item.Items.Count > Own do
+    Item.Items.Delete(Item.Items.Count - 1);
+  if Tabs.PageCount = 0 then
+    Exit;
+  Item.AddSeparator;
+  for var PageIndex := 0 to Tabs.PageCount - 1 do
+  begin
+    var Page := Tabs.Pages[PageIndex];
+    var Title := StringReplace(Page.Caption, '&', '&&', [rfReplaceAll]);
+    if PageIndex < 9 then
+      Title := '&' + IntToStr(PageIndex + 1) + ' ' + Title;
+    var Chosen := Item.AddItem(Title, ClickWithObject(Page, procedure(AChosen: TObject)
+      begin
+        Tabs.ActivePage := TPageTabSheet(AChosen);
+      end));
+    Chosen.RadioItem := True;
+    Chosen.Checked := Page = Tabs.ActivePage;
+  end;
+end;
+
 procedure TIdeShell.ReopenMenuPopup(Sender: TObject);
 begin
   var Item := ReopenMenuItem;
@@ -4185,6 +4266,112 @@ end;
 { Project > Metrics, as RAD Studio's QA Metrics: a unit (its lines, routines, complexity, average maintainability), its
   classes (methods, weighted methods - WMC -, the most complex) and their routines (Insight.Metrics' values), the
   routines without a class under the unit; the worst first. A double click opens the code. }
+procedure TIdeShell.ProfileProgram(const AProgram: string; const AArguments: TArray<string>);
+begin
+  if DebugRunning then
+    Exit;
+  ProfileEvents.Clear;
+  ProfiledProgram := AProgram;
+  ProfileTree.RootNodes.Clear;
+  ProfileTree.Invalidate;
+  ShowBottomPanel('profiler');
+  StartDebugger(['profile', AProgram] + AArguments, AProgram);
+end;
+
+procedure TIdeShell.ShowProfile;
+begin
+  { a file as the debug information names it: beside the program, else in the project by its name }
+  var Located := function(const AName: string): string
+    begin
+      Result := '';
+      if AName = '' then
+        Exit;
+      Result := ExpandFileName(ExtractFilePath(ProfiledProgram) + AName);
+      if not FileExists(Result) and (FFolder <> '') and FileExists(TPath.Combine(FFolder, ExtractFileName(AName))) then
+        Result := TPath.Combine(FFolder, ExtractFileName(AName));
+    end;
+  var Total := 0;
+  for var Line in ProfileEvents do
+  begin
+    var Event := ParseJsonObject(Line);
+    if Event = nil then
+      Continue;
+    try
+      if Event.S['kind'] = 'total' then
+        Total := Event.I['samples'];
+    finally
+      Event.Free;
+    end;
+  end;
+  ProfileTree.RootNodes.BeginUpdate;
+  try
+    ProfileTree.RootNodes.Clear;
+    if Total = 0 then
+      Exit;
+    { the routines, the most first (as sent) }
+    for var Line in ProfileEvents do
+    begin
+      var Event := ParseJsonObject(Line);
+      if Event = nil then
+        Continue;
+      try
+        if Event.S['kind'] = 'routine' then
+        begin
+          var Node := TTreeNode(ProfileTree.RootNodes.Add);
+          Node.Text := Format(SRes(@SProfileRoutine), [Event.S['name'], Event.I['samples'] * 100.0 / Total, Event.I['samples']]);
+          Node.Hint := Located(Event.S['file']);
+          Node.Tag := Event.I['line'];
+          if Node.Hint <> '' then
+            Node.SubText := ExtractFileName(Node.Hint) + '(' + IntToStr(Node.Tag) + ')';
+        end;
+      finally
+        Event.Free;
+      end;
+    end;
+    { each line under the routine it is in: the same file, the nearest start above it }
+    for var Line in ProfileEvents do
+    begin
+      var Event := ParseJsonObject(Line);
+      if Event = nil then
+        Continue;
+      try
+        if Event.S['kind'] = 'line' then
+        begin
+          var FileName := Located(Event.S['file']);
+          var Owner: TTreeNode := nil;
+          for var Index := 0 to ProfileTree.RootNodes.Count - 1 do
+          begin
+            var Candidate := ProfileTree.RootNodes[Index];
+            if SameText(Candidate.Hint, FileName) and (Candidate.Tag <= Event.I['line']) and
+              ((Owner = nil) or (Candidate.Tag > Owner.Tag)) then
+              Owner := Candidate;
+          end;
+          if Owner = nil then
+            Continue;
+          var Child := Owner.AddChild(ExtractFileName(FileName) + '(' + IntToStr(Event.I['line']) + ') — ' +
+            FormatFloat('0.0', Event.I['samples'] * 100.0 / Total) + '%');
+          Child.Hint := FileName;
+          Child.Tag := Event.I['line'];
+          if FileExists(FileName) then
+          begin
+            var Source := TFile.ReadAllLines(FileName);
+            if (Child.Tag >= 1) and (Child.Tag <= Length(Source)) then
+              Child.SubText := Trim(Source[Child.Tag - 1]);
+          end;
+        end;
+      finally
+        Event.Free;
+      end;
+    end;
+    if ProfileTree.RootNodes.Count > 0 then
+      ProfileTree.RootNodes[0].Expanded := True;
+  finally
+    ProfileTree.RootNodes.EndUpdate;
+  end;
+  ProfileTree.BuildFlatList;
+  ProfileTree.Invalidate;
+end;
+
 procedure TIdeShell.RefreshMetrics;
 type
   TMeasured = record
@@ -6379,28 +6566,29 @@ begin
   Result := nil;
   if DebugRunning then
     Result := ['run.toggleBreakpoint', 'run.toCursor', 'run.inspect', 'run.evaluate', 'run.addWatch', '-'];
-  Result := Result + ['edit.quickFix',
-    '>' + SRes(@SMenuGoTo), 'editor.findDeclaration', 'editor.peekDefinition', 'search.findReferences', 'search.findLocalReferences',
-      'search.callHierarchy', 'search.typeHierarchy',
-      'editor.back', 'editor.forward', '<', '-',
-    'file.close', 'search.browseSymbol', 'editor.completeClass', 'editor.addToDo', 'edit.formatSource',
-    '>' + SRes(@SCmdRefactor), 'refactor.rename', '-', 'refactor.declareVariable', 'refactor.declareField',
-      'refactor.findUnit', 'refactor.renameUnit', 'refactor.cleanUses', '-', 'refactor.extractMethod', 'refactor.introduceVariable', 'refactor.inlineVariable',
-      'refactor.introduceField', 'refactor.extractResourceString', 'refactor.extractConstant',
-      'refactor.encapsulateField', 'refactor.convertToFormat', 'refactor.constParameters', 'refactor.completeCase',
-      'refactor.removeWith',
-      'refactor.syncEdit', 'refactor.changeParams', '-', 'refactor.safeDelete',
-      'refactor.move', 'refactor.pullMembersUp', 'refactor.pushMembersDown', '<',
-    '>' + SRes(@SMenuSurround), 'edit.surround.begin', 'edit.surround.tryFinally', 'edit.surround.tryExcept',
-      'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '<', '-',
-    '>' + SRes(@SMenuFolding), 'editor.foldCurrent', 'editor.unfoldCurrent', '-', 'editor.foldMethods', 'editor.foldTypes',
-    'editor.foldRegions', '-', 'editor.foldAll', 'editor.unfoldAll', '<', '-',
+  Result := Result + ['edit.quickFix', '-',
+    '>' + SRes(@SMenuGoTo), 'editor.findDeclaration', 'editor.peekDefinition', '-', 'search.findReferences',
+      'search.findLocalReferences', '-', 'search.callHierarchy', 'search.typeHierarchy', '-', 'editor.back', 'editor.forward', '<',
+    'search.browseSymbol', '-',
+    '>' + SRes(@SCmdRefactor), 'refactor.rename', 'refactor.renameUnit', 'refactor.move', '-',
+      'refactor.declareVariable', 'refactor.declareField', 'refactor.introduceVariable', 'refactor.introduceField',
+      'refactor.inlineVariable', '-',
+      'refactor.extractMethod', 'refactor.extractConstant', 'refactor.extractResourceString', '-',
+      'refactor.encapsulateField', 'refactor.changeParams', 'refactor.constParameters', 'refactor.safeDelete', '-',
+      'refactor.convertToFormat', 'refactor.completeCase', 'refactor.removeWith', 'refactor.syncEdit', '-',
+      'refactor.pullMembersUp', 'refactor.pushMembersDown', '-', 'refactor.cleanUses', 'refactor.findUnit', '<',
+    '>' + SRes(@SMenuSurround), 'edit.surround.begin', '-', 'edit.surround.tryFinally', 'edit.surround.tryExcept', '-',
+      'edit.surround.if', 'edit.surround.for', 'edit.surround.while', '<',
+    'editor.completeClass', 'edit.formatSource', '-',
     'edit.cut', 'edit.copy', 'edit.paste', '-',
     '>' + SRes(@SMenuSelection), 'edit.selectNextOccurrence', 'edit.selectAllOccurrences', '-', 'edit.addCaretAbove',
       'edit.addCaretBelow', '<',
-    'edit.duplicateLine', 'git.blameLine', '-',
-    '>' + SRes(@SMenuEncoding), 'editor.encoding.utf8', 'editor.encoding.utf8bom', 'editor.encoding.utf16le',
-      'editor.encoding.utf16be', 'editor.encoding.ansi', '<', '-'];
+    'edit.duplicateLine', '-',
+    '>' + SRes(@SMenuFolding), 'editor.foldCurrent', 'editor.unfoldCurrent', '-', 'editor.foldMethods', 'editor.foldTypes',
+    'editor.foldRegions', '-', 'editor.foldAll', 'editor.unfoldAll', '<', '-',
+    'editor.addToDo', 'git.blameLine', '-',
+    '>' + SRes(@SMenuEncoding), 'editor.encoding.utf8', 'editor.encoding.utf8bom', '-', 'editor.encoding.utf16le',
+      'editor.encoding.utf16be', '-', 'editor.encoding.ansi', '<', '-'];
   { Toggle Bookmarks > and Goto Bookmarks >: 0 to 9 (Ctrl+Shift+digit, Ctrl+digit in the editor) }
   for var Kind in ['toggle', 'goto'] do
   begin
@@ -6413,7 +6601,7 @@ begin
   if not DebugRunning then
     Result := Result + ['>' + SRes(@SCmdRun), 'run.toggleBreakpoint', 'run.toCursor', 'run.inspect',
       'run.evaluate', 'run.addWatch', '<', '-'];
-  Result := Result + ['view.toggleFormUnit', '-', 'tools.options'];
+  Result := Result + ['view.toggleFormUnit', 'file.close', '-', 'tools.options'];
 end;
 
 procedure TIdeShell.ZoomActive(AStep: Integer);
@@ -7001,6 +7189,83 @@ begin
   end;
 end;
 
+procedure TIdeShell.AddBranchMenu(APopup: TSCPopupMenu);
+begin
+  { Branches >: the local ones (the current checked), New Branch; then Pull, Push }
+  var Branching := APopup.AddSubmenu(SRes(@SGitBranches));
+  var Current := Trim(GitBranch.Split([' ', '['])[0]);
+  for var BranchName in GitBranches do
+  begin
+    Branching.AddItem((if SameText(BranchName, Current) then #$2713 + ' ' else '    ') + BranchName,
+      ClickWith(BranchName, procedure(AName: string) begin GitSwitch(AName); end));
+  end;
+  Branching.AddSeparator;
+  Branching.AddItem(SRes(@SGitNewBranch), procedure(ASender: TObject)
+    begin
+      var Name := '';
+      if SCInputQuery(PlainCaption(SRes(@SGitNewBranch)), SRes(@SGitBranchName), Name) then
+        GitSwitch(Name, True);
+    end);
+  APopup.AddItem(SRes(@SGitPull), procedure(ASender: TObject) begin GitPullPush(False); end);
+  APopup.AddItem(SRes(@SGitPush), procedure(ASender: TObject) begin GitPullPush(True); end);
+end;
+
+function TIdeShell.EditorStatusMenu: TSCPopupMenu;
+begin
+  Result := TSCPopupMenu.Create(Self);
+  var Editor := ActiveEditor;
+  AddCommandItems(Result, ['search.goToLine']);
+  Result.AddSeparator;
+  { Insert / Overwrite: the one in use checked }
+  var Inserting := Result.AddItem(SRes(@SStatusInsert), procedure(ASender: TObject)
+    begin
+      if Assigned(ActiveEditor) then
+        ActiveEditor.OvertypeMode := omInsert;
+    end);
+  Inserting.RadioItem := True;
+  Inserting.Checked := Assigned(Editor) and (Editor.OvertypeMode <> omOverwrite);
+  Inserting.Enabled := Assigned(Editor);
+  var Overwriting := Result.AddItem(SRes(@SStatusOverwrite), procedure(ASender: TObject)
+    begin
+      if Assigned(ActiveEditor) then
+        ActiveEditor.OvertypeMode := omOverwrite;
+    end);
+  Overwriting.RadioItem := True;
+  Overwriting.Checked := Assigned(Editor) and (Editor.OvertypeMode = omOverwrite);
+  Overwriting.Enabled := Assigned(Editor);
+  Result.AddSeparator;
+  AddCommandItems(Result, ['>' + SRes(@SMenuEncoding), 'editor.encoding.utf8', 'editor.encoding.utf8bom', '-',
+    'editor.encoding.utf16le', 'editor.encoding.utf16be', '-', 'editor.encoding.ansi', '<', '-',
+    'view.zoomIn', 'view.zoomOut', 'view.zoomReset', '-', 'view.wordWrap', 'view.minimap']);
+end;
+
+function TIdeShell.MainStatusMenu: TSCPopupMenu;
+begin
+  Result := TSCPopupMenu.Create(Self);
+  Result.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
+    begin
+      UI.Clipboard.Clipboard.AsText := StatusBar.Panels[0].Text;
+    end).Enabled := StatusBar.Panels[0].Text <> '';
+  if GitRoot = '' then
+    Exit;
+  Result.AddSeparator;
+  AddBranchMenu(Result);
+  Result.AddSeparator;
+  AddCommandItems(Result, ['view.gitHistory']);
+  Result.AddItem(SRes(@SGitRefresh), GitRefreshClick);
+end;
+
+procedure TIdeShell.StatusContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
+begin
+  Handled := True;
+  var At := Mouse.CursorPos;
+  if (MousePos.X = -1) and (MousePos.Y = -1) and (Sender is TControl) then
+    At := TControl(Sender).ClientToScreen(Point(8, 8));
+  FreeAndNil(StatusPopup);
+  StatusPopup := if Sender = EditorStatus then EditorStatusMenu else MainStatusMenu;
+  StatusPopup.Popup(At.X, At.Y);
+end;
+
 procedure TIdeShell.EditorContextPopup(Sender: TObject; MousePos: TPoint; var Handled: Boolean);
 begin
   Handled := True;
@@ -7022,9 +7287,10 @@ begin
   if Assigned(Design) and Assigned(Design.Designer.Selected) and (Design.Designer.Selected <> Design.Surface) then
     Result := Result + ['>' + SRes(@SMenuControl), 'edit.bringToFront', 'edit.sendToBack', '<'];
   Result := Result + ['-',
-    '>' + SRes(@SMenuPosition), 'edit.alignToGrid', 'edit.align', 'edit.size', 'edit.scale', '<',
-    '>' + SRes(@SCmdEditFlipChildren), 'edit.flipChildren.all', 'edit.flipChildren.selected', '<',
-    'edit.tabOrder', 'edit.creationOrder', 'edit.lockControls', 'designer.hideNonVisual', 'designer.revertToInherited', '-', 'designer.viewAsText'];
+    '>' + SRes(@SMenuPosition), 'edit.alignToGrid', '-', 'edit.align', 'edit.size', 'edit.scale', '<',
+    '>' + SRes(@SCmdEditFlipChildren), 'edit.flipChildren.all', 'edit.flipChildren.selected', '<', '-',
+    'edit.tabOrder', 'edit.creationOrder', '-', 'edit.lockControls', 'designer.hideNonVisual', '-',
+    'designer.revertToInherited', '-', 'designer.viewAsText'];
 end;
 
 function TIdeShell.DesignVerbs(ADesign: TDesign): TArray<string>;
@@ -8943,23 +9209,7 @@ begin
         end).Enabled := GitList.Items.Count > 0;
       APopup.AddItem(SRes(@SGitCommit), GitCommitClick).Enabled := Length(GitPaths) > 0;
       APopup.AddSeparator;
-      { Branches >: the local ones (the current checked), New Branch }
-      var Branching := APopup.AddSubmenu(SRes(@SGitBranches));
-      var Current := Trim(GitBranch.Split([' ', '['])[0]);
-      for var BranchName in GitBranches do
-      begin
-        Branching.AddItem((if SameText(BranchName, Current) then #$2713 + ' ' else '    ') + BranchName,
-          ClickWith(BranchName, procedure(AName: string) begin GitSwitch(AName); end));
-      end;
-      Branching.AddSeparator;
-      Branching.AddItem(SRes(@SGitNewBranch), procedure(ASender: TObject)
-        begin
-          var Name := '';
-          if SCInputQuery(PlainCaption(SRes(@SGitNewBranch)), SRes(@SGitBranchName), Name) then
-            GitSwitch(Name, True);
-        end);
-      APopup.AddItem(SRes(@SGitPull), procedure(ASender: TObject) begin GitPullPush(False); end);
-      APopup.AddItem(SRes(@SGitPush), procedure(ASender: TObject) begin GitPullPush(True); end);
+      AddBranchMenu(APopup);
       APopup.AddSeparator;
       APopup.AddItem(SRes(@SGitRefresh), GitRefreshClick);
     end);
@@ -9073,6 +9323,7 @@ begin
           Place.Column := 1;
           GoToPlace(Place);
         end).Enabled := At >= 0;
+      APopup.AddSeparator;
       APopup.AddItem(SRes(@SMenuDeleteItem), procedure(ASender: TObject)
         begin
           var Index := BreakpointList.SelectedIndex;
@@ -9093,6 +9344,7 @@ begin
       APopup.AddSeparator;
       AddCommandItems(APopup, ['>' + PlainCaption(SRes(@SCmdRunAddBreakpoint)), 'run.addBreakpoint.source',
         'run.addBreakpoint.address', 'run.addBreakpoint.data', '<']);
+      APopup.AddSeparator;
       APopup.AddItem(SRes(@SMenuEnableAll), procedure(ASender: TObject)
         begin
           for var Index := 0 to DebugBreakpoints.Count - 1 do
@@ -9153,7 +9405,11 @@ begin
       Holder.Target := Targets[Index];
     Holder.At := AScreenPos;
     if Index <= 3 then
-      Docking.AddItem(Titles[Index], Holder.Click)
+    begin
+      if Index = 3 then
+        Docking.AddSeparator;
+      Docking.AddItem(Titles[Index], Holder.Click);
+    end
     else if Index = 4 then
     begin
       { Delphi's Dock Bottom (Full Width), and the tabs' side, before Auto Hide }
@@ -9178,7 +9434,10 @@ begin
       Popup.AddItem(Titles[Index], Holder.Click);
     end
     else
+    begin
+      Popup.AddSeparator;
       Popup.AddItem(Titles[Index], Holder.Click);
+    end;
   end;
   Popup.Popup(AScreenPos.X, AScreenPos.Y);
 end;
@@ -15554,6 +15813,21 @@ begin
   Editor.Invalidate;
 end;
 
+procedure TIdeShell.ProfileRun;
+begin
+  if DebugRunning then
+    Exit;
+  SaveAll;
+  BuildForDebugging := True;
+  try
+    BuildProject;
+  finally
+    BuildForDebugging := False;
+  end;
+  if LastBuildOk and (LastOutput <> '') then
+    ProfileProgram(LastOutput, SplitArguments(RunParameters));
+end;
+
 procedure TIdeShell.DebugRun;
 begin
   { paused: on }
@@ -17020,6 +17294,12 @@ begin
       Log(SRes(@SDebugException, [Event.S['code'], Event.S['address']]))
     else if Kind = 'error' then
       Log(Event.S['message'])
+    else if Kind = 'profile' then
+    begin
+      ProfileEvents.Add(ALine);
+      if Event.S['kind'] = 'total' then
+        ShowProfile;
+    end
     else if Kind = 'exited' then
     begin
       DebugPaused := False;
@@ -20999,6 +21279,39 @@ begin
       Check('project group', GroupAdded and GroupMade and GroupTree and Activated and GroupRemoved,
         Format('%s %s %s %s %s', [BoolToStr(GroupAdded, True), BoolToStr(GroupMade, True), BoolToStr(GroupTree, True),
           BoolToStr(Activated, True), BoolToStr(GroupRemoved, True)]));
+      { Window: the open tabs after its commands, the one in front checked; again: not twice }
+      Shell.WindowMenuPopup(nil);
+      Shell.WindowMenuPopup(nil);
+      var WindowTabs := '';
+      var WindowChecked := '';
+      if Assigned(Shell.WindowMenuItem) then
+        for var Index := 0 to Shell.WindowMenuItem.Items.Count - 1 do
+        begin
+          var WindowItem := Shell.WindowMenuItem.Items[Index];
+          WindowTabs := WindowTabs + PlainCaption(WindowItem.Caption) + '|';
+          if WindowItem.Checked then
+            WindowChecked := WindowItem.Caption;
+        end;
+      Check('window menu: the open tabs', Assigned(Shell.Tabs.ActivePage) and
+        WindowChecked.EndsWith(' ' + StringReplace(Shell.Tabs.ActivePage.Caption, '&', '&&', [rfReplaceAll])) and
+        (Length(WindowTabs.Split(['|'], TStringSplitOptions.ExcludeEmpty)) = 3 + Shell.Tabs.PageCount), WindowTabs);
+      { the status bars' menus: their groups (the editor's: 4 separators, Encoding > among them; the window's: Copy first) }
+      var EditorStatusPopup := Shell.EditorStatusMenu;
+      var MainStatusPopup := Shell.MainStatusMenu;
+      var StatusSeparators := 0;
+      var StatusEncoding := False;
+      for var Index := 0 to EditorStatusPopup.Items.Count - 1 do
+      begin
+        if EditorStatusPopup.Items[Index].Caption = '-' then
+          Inc(StatusSeparators);
+        if EditorStatusPopup.Items[Index].Caption = SRes(@SMenuEncoding) then
+          StatusEncoding := EditorStatusPopup.Items[Index].Items.Count = 7;
+      end;
+      Check('status bar menus', (StatusSeparators = 4) and StatusEncoding and
+        (MainStatusPopup.Items[0].Caption = SRes(@SMenuCopyItem)),
+        Format('%d %s %s', [StatusSeparators, BoolToStr(StatusEncoding, True), MainStatusPopup.Items[0].Caption]));
+      EditorStatusPopup.Free;
+      MainStatusPopup.Free;
       { File > Reopen: the recent projects (a test run keeps none: the empty item) }
       Shell.ReopenMenuPopup(nil);
       var ReopenItems := if Assigned(Shell.ReopenMenuItem) then Shell.ReopenMenuItem.Items.Count else -1;
@@ -22431,6 +22744,39 @@ begin
       end;
       Check('memory leaks', LeakBuilt and LeakShown.Contains('Leaky.dpr(10) Kept := TList.Create;') and
         LeakShown.Contains('Leaky.dpr(11)') and not FileExists(ExtractFilePath(LeakExe) + 'leaks.json'), LeakShown);
+      { Run with Profiler: a program that spends its time in Slow - first in the profile, its loop line under it }
+      var BusyFolder := TPath.Combine(TestProject, 'Busy');
+      ForceDirectories(BusyFolder);
+      TFile.WriteAllText(TPath.Combine(BusyFolder, 'lumi.json'), '{ "main": "Busy.dpr", "paths": ["."], "debugInfo": true }');
+      TFile.WriteAllText(TPath.Combine(BusyFolder, 'Busy.dpr'), 'program Busy;' + sLineBreak + '{$APPTYPE CONSOLE}' + sLineBreak +
+        sLineBreak + 'function Slow(N: Integer): Int64;' + sLineBreak + 'begin' + sLineBreak + '  Result := 0;' + sLineBreak +
+        '  for var I := 1 to N do' + sLineBreak + '    Result := Result + I mod 7;' + sLineBreak + 'end;' + sLineBreak + sLineBreak +
+        'begin' + sLineBreak + '  var Total: Int64 := 0;' + sLineBreak + '  for var Round := 1 to 10 do' + sLineBreak +
+        '    Total := Total + Slow(10000000);' + sLineBreak + '  WriteLn(Total);' + sLineBreak + 'end.' + sLineBreak);
+      var BusyExe: string;
+      var BusyBuilt := Shell.BuildTestProgram(BusyFolder, BusyExe, True);
+      var ProfileText := '';
+      if BusyBuilt then
+      begin
+        Shell.ProfileProgram(BusyExe, []);
+        var ProfileUntil := GetTickCount64 + 60000;
+        while Shell.DebugRunning and (GetTickCount64 < ProfileUntil) do
+        begin
+          Shell.DebugTick(nil);
+          Application.ProcessMessages;
+          Sleep(20);
+        end;
+        Shell.DebugTick(nil);
+        if Shell.ProfileTree.RootNodes.Count > 0 then
+        begin
+          var Hottest := Shell.ProfileTree.RootNodes[0];
+          ProfileText := Hottest.Text + ' | ' + Hottest.SubText;
+          if Hottest.Children.Count > 0 then
+            ProfileText := ProfileText + ' | ' + Hottest.Children[0].Text + ' ' + Hottest.Children[0].SubText;
+        end;
+      end;
+      Check('profiler: the hottest routine and line', BusyBuilt and ProfileText.StartsWith('Slow ') and
+        ProfileText.Contains('Busy.dpr(8)') and ProfileText.Contains('Result := Result + I mod 7;'), ProfileText);
       { File > New > Test Case: Shapes' first class tested (its method Draw), in the test program's uses; it builds and
         lists the new test with the others }
       var ShapesFolder := ExtractFilePath(MainFile);

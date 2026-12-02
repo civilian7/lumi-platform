@@ -223,6 +223,7 @@ resourcestring
   SCmdToolsKeymapVisualStudio = 'Visual Studio(&V)';
   SCmdToolsPackageManager = '패키지 관리자(&G)...';
   SCmdToolsTemplateLibraries = '템플릿 라이브러리(&L)...';
+  SCmdToolsImportDelphiSettings = '델파이 설정 가져오기(&D)...';
   SCmdToolsConfigureTools = '도구 구성(&C)...';
   SCmdWindow = '창(&W)';
   SCmdViewNewEditWindow = '새 편집 창(&E)';
@@ -251,7 +252,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..272] of TMenuEntry = (
+  MenuEntries: array[0..274] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -511,6 +512,8 @@ const
     (Level: 1; Id: 'tools.packageManager'; Title: @SCmdToolsPackageManager; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'tools.templateLibraries'; Title: @SCmdToolsTemplateLibraries; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'tools.importDelphiSettings'; Title: @SCmdToolsImportDelphiSettings; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'tools.configureTools'; Title: @SCmdToolsConfigureTools; Shortcut: ''; IsMenu: False),
     (Level: 0; Id: 'window'; Title: @SCmdWindow; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'view.newEditWindow'; Title: @SCmdViewNewEditWindow; Shortcut: ''; IsMenu: False),
@@ -725,7 +728,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..219] of TSCResStringItem = (
+  IdeMenuItems: array[0..220] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -935,6 +938,7 @@ const
     (Res: @SCmdToolsKeymapVisualStudio; Name: 'SCmdToolsKeymapVisualStudio'),
     (Res: @SCmdToolsPackageManager; Name: 'SCmdToolsPackageManager'),
     (Res: @SCmdToolsTemplateLibraries; Name: 'SCmdToolsTemplateLibraries'),
+    (Res: @SCmdToolsImportDelphiSettings; Name: 'SCmdToolsImportDelphiSettings'),
     (Res: @SCmdToolsConfigureTools; Name: 'SCmdToolsConfigureTools'),
     (Res: @SCmdWindow; Name: 'SCmdWindow'),
     (Res: @SCmdViewNewEditWindow; Name: 'SCmdViewNewEditWindow'),

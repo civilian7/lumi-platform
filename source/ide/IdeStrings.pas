@@ -383,6 +383,16 @@ resourcestring
   SLogBuildUnreadable = '빌드 결과를 읽지 못했습니다: %s';
   SLogLanguage = '언어: %s';
   STitleSearch = '명령 찾기';
+  SImportDelphiNone = '설치된 델파이 설정을 찾지 못했습니다(HKEY_CURRENT_USER\Software\Embarcadero\BDS).';
+  SImportDelphiFrom = '델파이 %s 의 설정에서 가져올 것';
+  SImportDelphiEditor = '편집기: 글꼴 %s %d, 탭 간격 %d';
+  SImportDelphiDesigner = '폼 디자이너: 격자 %d, 격자 표시 %s, 스냅 선 %s, 비시각 컴포넌트 %s';
+  SImportDelphiTheme = '테마: %s, 화면 글꼴 %s %d';
+  SImportDelphiTools = '도구 메뉴 항목 %d개';
+  SImportDelphiProjects = '최근 프로젝트 %d개';
+  SImportDelphiOn = '켬';
+  SImportDelphiOff = '끔';
+  SImportDelphiDone = '델파이 %s 의 설정을 가져왔습니다.';
   SNotices = '알림';
   SNoticesNone = '알림 없음';
   SNoticesClear = '모두 지우기(&C)';
@@ -441,7 +451,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..406] of TSCResStringItem = (
+  IdeStringItems: array[0..416] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -809,6 +819,16 @@ const
     (Res: @SLogBuildUnreadable; Name: 'SLogBuildUnreadable'),
     (Res: @SLogLanguage; Name: 'SLogLanguage'),
     (Res: @STitleSearch; Name: 'STitleSearch'),
+    (Res: @SImportDelphiNone; Name: 'SImportDelphiNone'),
+    (Res: @SImportDelphiFrom; Name: 'SImportDelphiFrom'),
+    (Res: @SImportDelphiEditor; Name: 'SImportDelphiEditor'),
+    (Res: @SImportDelphiDesigner; Name: 'SImportDelphiDesigner'),
+    (Res: @SImportDelphiTheme; Name: 'SImportDelphiTheme'),
+    (Res: @SImportDelphiTools; Name: 'SImportDelphiTools'),
+    (Res: @SImportDelphiProjects; Name: 'SImportDelphiProjects'),
+    (Res: @SImportDelphiOn; Name: 'SImportDelphiOn'),
+    (Res: @SImportDelphiOff; Name: 'SImportDelphiOff'),
+    (Res: @SImportDelphiDone; Name: 'SImportDelphiDone'),
     (Res: @SNotices; Name: 'SNotices'),
     (Res: @SNoticesNone; Name: 'SNoticesNone'),
     (Res: @SNoticesClear; Name: 'SNoticesClear'),

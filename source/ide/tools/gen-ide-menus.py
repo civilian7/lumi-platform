@@ -273,6 +273,8 @@ tools|도구(&T)|&Tools|
   tools.packageManager|패키지 관리자(&G)...|Packa&ge Manager...|
   tools.templateLibraries|템플릿 라이브러리(&L)...|Template &Libraries...|
   -
+  tools.importDelphiSettings|델파이 설정 가져오기(&D)...|Import &Delphi Settings...|
+  -
   tools.configureTools|도구 구성(&C)...|&Configure Tools...|
 window|창(&W)|&Window|
   view.newEditWindow|새 편집 창(&E)|New &Edit Window|

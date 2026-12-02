@@ -31,7 +31,7 @@ uses
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, Insight.Metrics, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCTheme, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCDirect2D,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, TextEditor.CodeFolding.Ranges,
+  Win32.System.Memory, Win32.System.Threading, IdeDelphiSettings, IdeAssistant, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, TextEditor.CodeFolding.Ranges,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
@@ -626,6 +626,10 @@ type
     procedure BuildTitleBar;
     { the caption bar's colours (the IDE's theme), its buttons' icons, texts and hints }
     procedure UpdateTitleBar;
+    { Tools > Import Delphi Settings: an installed Delphi's settings lumiStudio has too, the parts checked }
+    procedure ImportDelphiSettings;
+    { AParts: editor, designer, theme, tools, recent projects }
+    procedure ApplyDelphiSettings(const ASettings: TDelphiSettings; const AParts: TArray<Boolean>);
     { the formatter's options for a file: a project's .formatter.json (in its folder or above, up to the
       project's), else Tools > Options' }
     function FormatOptionsFor(const AFileName: string): TFormatOptions;
@@ -3853,6 +3857,7 @@ begin
   else if AId = 'view.zoomOut' then Result := procedure begin ZoomActive(-1); end
   else if AId = 'view.zoomReset' then Result := procedure begin ZoomActive(0); end
   { Delphi's Format Source (Ctrl+D): the Pascal file in front, white space only (Insight.Format), one undo step }
+  else if AId = 'tools.importDelphiSettings' then Result := procedure begin ImportDelphiSettings; end
   else if AId = 'project.formatSources' then
     Result := procedure begin if FFolder <> '' then FormatSources(FFolder, True); end
   else if AId = 'edit.formatSource' then
@@ -4124,6 +4129,127 @@ begin
       OpenFile(FileDialog.FileName);
   finally
     FileDialog.Free;
+  end;
+end;
+
+{ Delphi's settings over the options (the parts asked for, what Delphi had set) }
+procedure DelphiOverOptions(const ASettings: TDelphiSettings; const AParts: TArray<Boolean>; var AOptions: TIdeOptions);
+begin
+  if AParts[0] then
+  begin
+    if ASettings.EditorFont <> '' then
+      AOptions.EditorFont := ASettings.EditorFont;
+    if ASettings.EditorFontSize > 0 then
+      AOptions.EditorFontSize := ASettings.EditorFontSize;
+    if ASettings.TabWidth > 0 then
+      AOptions.TabWidth := ASettings.TabWidth;
+  end;
+  if AParts[1] then
+  begin
+    if ASettings.GridSize > 0 then
+      AOptions.GridSize := ASettings.GridSize;
+    if ASettings.ShowGrid <> '' then
+      AOptions.ShowGrid := ASettings.ShowGrid = 'True';
+    if ASettings.Guidelines <> '' then
+      AOptions.SnapLines := ASettings.Guidelines = 'True';
+    if ASettings.ShowNonVisual <> '' then
+      AOptions.ShowNonVisual := ASettings.ShowNonVisual = 'True';
+  end;
+  if AParts[2] then
+  begin
+    if ASettings.Theme <> '' then
+      AOptions.Theme := ASettings.Theme;
+    if ASettings.UIFont <> '' then
+      AOptions.UIFont := ASettings.UIFont;
+    if ASettings.UIFontSize > 0 then
+      AOptions.UIFontSize := ASettings.UIFontSize;
+  end;
+end;
+
+procedure TIdeShell.ApplyDelphiSettings(const ASettings: TDelphiSettings; const AParts: TArray<Boolean>);
+begin
+  DelphiOverOptions(ASettings, AParts, Options);
+  { the Tools menu: Delphi's items not there yet (by title) }
+  if AParts[3] then
+  begin
+    for var Tool in ASettings.Tools do
+    begin
+      var Known := False;
+      for var Have in ExternalTools do
+        Known := Known or SameText(Have.Title, Tool.Title);
+      if not Known then
+      begin
+        var Added := Default(TExternalTool);
+        Added.Title := Tool.Title;
+        Added.Program_ := Tool.Path;
+        Added.Parameters := Tool.Params;
+        ExternalTools := ExternalTools + [Added];
+      end;
+    end;
+    SaveExternalTools;
+  end;
+  { the recent projects: their folders (the latest first stays first) }
+  if AParts[4] then
+    for var Index := High(ASettings.Projects) downto 0 do
+      if DirectoryExists(ExtractFilePath(ASettings.Projects[Index])) then
+        AddRecent(ExcludeTrailingPathDelimiter(ExtractFilePath(ASettings.Projects[Index])));
+  SaveOptions;
+  ApplyOptions;
+  if Options.Theme <> (if SCTheme.IsDarkTheme then 'dark' else 'light') then
+    ApplyColorScheme;
+  Log(SRes(@SImportDelphiDone, [ASettings.Version]));
+end;
+
+procedure TIdeShell.ImportDelphiSettings;
+begin
+  var Source := TRegistryValues.Create;
+  var Settings: TDelphiSettings;
+  try
+    Settings := ReadDelphiSettings(Source);
+  finally
+    Source.Free;
+  end;
+  if Settings.Version = '' then
+  begin
+    Log(SRes(@SImportDelphiNone));
+    Exit;
+  end;
+  var YesNo := function(const AFlag: string): string
+    begin
+      Result := if AFlag = 'True' then SRes(@SImportDelphiOn) else if AFlag = 'False' then SRes(@SImportDelphiOff) else '-';
+    end;
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdToolsImportDelphiSettings)), 560, 300);
+  try
+    var Heading := TSCLabel.Create(Dialog);
+    Heading.Parent := Dialog;
+    Heading.Caption := SRes(@SImportDelphiFrom, [Settings.Version]);
+    Heading.SetBounds(16, 12, 520, 20);
+    var Texts := [SRes(@SImportDelphiEditor, [Settings.EditorFont, Settings.EditorFontSize, Settings.TabWidth]),
+      SRes(@SImportDelphiDesigner, [Settings.GridSize, YesNo(Settings.ShowGrid), YesNo(Settings.Guidelines),
+        YesNo(Settings.ShowNonVisual)]),
+      SRes(@SImportDelphiTheme, [Settings.Theme, Settings.UIFont, Settings.UIFontSize]),
+      SRes(@SImportDelphiTools, [Length(Settings.Tools)]),
+      SRes(@SImportDelphiProjects, [Length(Settings.Projects)])];
+    var Boxes: TArray<TSCCheckBox> := nil;
+    for var Index := 0 to High(Texts) do
+    begin
+      var Box := TSCCheckBox.Create(Dialog);
+      Box.Parent := Dialog;
+      Box.Caption := Texts[Index];
+      Box.SetBounds(16, 44 + Index * 30, 520, 24);
+      { what Delphi has: checked; an empty list: not }
+      Box.Checked := not (((Index = 3) and (Settings.Tools = nil)) or ((Index = 4) and (Settings.Projects = nil)));
+      Boxes := Boxes + [Box];
+    end;
+    DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    var Parts: TArray<Boolean> := nil;
+    for var Box in Boxes do
+      Parts := Parts + [Box.Checked];
+    ApplyDelphiSettings(Settings, Parts);
+  finally
+    Dialog.Free;
   end;
 end;
 
@@ -21083,6 +21209,43 @@ begin
       Check('debugger: language exceptions to stop at', StopsRight and not ExceptionsBack.NotifyExceptions and
         (ExceptionsBack.IgnoredExceptions = 'EAbort;EMine') and TIdeOptions.FromJson('{}').NotifyExceptions and
         (TIdeOptions.FromJson('{}').IgnoredExceptions = 'EAbort'), ExceptionOptions.ToJson);
+      { Import Delphi Settings: the newest BDS key's values (a test's lines, Delphi 13's names) - the editor's font,
+        size, Pascal tab width, the designer's, the theme, the user's own tools (not Delphi's @(IDE, ...)), the
+        closed projects; over the options only the parts asked for }
+      var DelphiValues := TListValues.Create([
+        DelphiRoot + '\23.0\Editor\Options|Editor Font=Old',
+        DelphiRoot + '\37.0\Editor\Options|Editor Font=D2Coding',
+        DelphiRoot + '\37.0\Editor\Options|Font Size=11',
+        DelphiRoot + '\37.0\Editor\Source Options\Borland.EditOptions.Pascal|Tab Stops=3 5',
+        DelphiRoot + '\37.0\Form Design|Grid Size X=8',
+        DelphiRoot + '\37.0\Form Design|Display Grid=False',
+        DelphiRoot + '\37.0\Form Design|Use Designer Guidelines=True',
+        DelphiRoot + '\37.0\Theme|Theme=Dark',
+        DelphiRoot + '\37.0\Transfer\@(IDE, sRSConsole)|Title=@(IDE, sRSConsole)',
+        DelphiRoot + '\37.0\Transfer\@(IDE, sRSConsole)|Path=rsconsole.exe',
+        DelphiRoot + '\37.0\Transfer\Mine|Title=My Tool',
+        DelphiRoot + '\37.0\Transfer\Mine|Path=C:\Tools\mine.exe',
+        DelphiRoot + '\37.0\Closed Projects|File_0=TProjectModule,''C:\Work\App\App.dproj'',0',
+        DelphiRoot + '\37.0\Closed Projects|File_1=TProjectModule,''D:\Other\Other.dproj'',0']);
+      var FromDelphi: TDelphiSettings;
+      try
+        FromDelphi := ReadDelphiSettings(DelphiValues);
+      finally
+        DelphiValues.Free;
+      end;
+      var EmptyValues := TListValues.Create([]);
+      var NoDelphi := ReadDelphiSettings(EmptyValues);
+      EmptyValues.Free;
+      var DelphiOptions := TIdeOptions.Defaults;
+      DelphiOverOptions(FromDelphi, [True, True, False, False, False], DelphiOptions);
+      Check('import Delphi settings', (FromDelphi.Version = '37.0') and (FromDelphi.EditorFont = 'D2Coding') and
+        (FromDelphi.TabWidth = 3) and (Length(FromDelphi.Tools) = 1) and (FromDelphi.Tools[0].Path = 'C:\Tools\mine.exe') and
+        (Length(FromDelphi.Projects) = 2) and (FromDelphi.Projects[1] = 'D:\Other\Other.dproj') and
+        (FromDelphi.Theme = 'dark') and (DelphiOptions.EditorFont = 'D2Coding') and (DelphiOptions.EditorFontSize = 11) and
+        (DelphiOptions.TabWidth = 3) and (DelphiOptions.GridSize = 8) and not DelphiOptions.ShowGrid and
+        (DelphiOptions.Theme = 'light') and (NoDelphi.Version = ''),
+        Format('%s %s %d tools %d projects %d', [FromDelphi.Version, FromDelphi.EditorFont, FromDelphi.TabWidth,
+        Length(FromDelphi.Tools), Length(FromDelphi.Projects)]));
       { the language in the options (the next start's): written, read back; the system's when none }
       var LanguageOptions := TIdeOptions.Defaults;
       LanguageOptions.Language := 'en';

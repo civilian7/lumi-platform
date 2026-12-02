@@ -39,6 +39,9 @@ type
 
   TVariable = record
     Name, TypeName, Value: string;
+    { Members: the member's whole expression (Box.Size.Width, List[2]) and whether it has members of its own }
+    Expression: string;
+    Expandable: Boolean;
   end;
 
   TDebugInfo = class
@@ -79,6 +82,12 @@ type
     function Locals(AAddress: UInt64; const ARegisters: TRegisters): TArray<TVariable>;
     { a name, then ".Field" and "[Index]" parts: the routine's own variables first, then the globals (this
       routine's unit first) }
+    { the members of a value (the debugger's trees: Local Variables, Watches): a record's or an object's fields
+      (inherited ones first, not TObject's), an array's elements (the first 100) }
+    function Members(const AExpression: string; AAddress: UInt64; const ARegisters: TRegisters; out AItems: TArray<TVariable>;
+      out AError: string): Boolean;
+    { a value of this type has members (a record, an object that is not nil, an array that is not empty) }
+    function HasMembers(AType: Integer; AAddress: UInt64): Boolean;
     function Evaluate(const AExpression: string; AAddress: UInt64; const ARegisters: TRegisters; out AVariable: TVariable;
       out AError: string): Boolean;
     function TypeName(AType: Integer): string;
@@ -947,11 +956,14 @@ begin
   var Routine := RoutineAt(AAddress);
   for var Variable in VariablesOf(Routine) do
   begin
-    var Item: TVariable;
+    var Item := Default(TVariable);
     Item.Name := DisplayName(Variable, Routine);
+    Item.Expression := Item.Name;
     Item.TypeName := TypeName(TypeIndex(Variable));
     var At: UInt64;
-    Item.Value := if LocationOf(FEntries[Variable].Location, ARegisters, At) then ValueText(TypeIndex(Variable), At, 0) else '?';
+    var Located := LocationOf(FEntries[Variable].Location, ARegisters, At);
+    Item.Value := if Located then ValueText(TypeIndex(Variable), At, 0) else '?';
+    Item.Expandable := Located and HasMembers(TypeIndex(Variable), At);
     Result := Result + [Item];
   end;
 end;
@@ -1160,7 +1172,134 @@ begin
   begin
     AVariable.TypeName := TypeName(Kind);
     AVariable.Value := ValueText(Kind, At, 0);
+    AVariable.Expression := AVariable.Name;
+    AVariable.Expandable := HasMembers(Kind, At);
   end;
+end;
+
+function TDebugInfo.HasMembers(AType: Integer; AAddress: UInt64): Boolean;
+begin
+  Result := False;
+  { strings are values, not arrays }
+  var Named := AType;
+  while (Named >= 0) and (FEntries[Named].Tag in [TagTypedef, TagConst, TagVolatile]) do
+  begin
+    var Upper := UpperCase(FEntries[Named].Name);
+    if (Upper = 'ANSISTRING') or (Upper = 'UNICODESTRING') or (Upper = 'WIDESTRING') or (Upper = 'RAWBYTESTRING') or
+      (Upper = 'UTF8STRING') or (Upper = 'STRING') then
+      Exit;
+    Named := TypeIndex(Named);
+  end;
+  var Kind := Resolved(AType);
+  if Kind < 0 then
+    Exit;
+  case FEntries[Kind].Tag of
+    TagStructure, TagClass:
+      Result := FEntries[Kind].FirstChild >= 0;
+    TagArray:
+      begin
+        var Stride, Lower, Upper: Int64;
+        ArrayShape(Kind, Stride, Lower, Upper);
+        Result := Upper >= Lower;
+      end;
+    TagPointer:
+      begin
+        var Target: UInt64;
+        if not ReadUnsigned(AAddress, 8, Target) or (Target = 0) then
+          Exit;
+        var Pointee := Resolved(TypeIndex(Kind));
+        Result := IsDynamicArray(Kind) or ((Pointee >= 0) and (FEntries[Pointee].Tag = TagClass));
+      end;
+  end;
+end;
+
+function TDebugInfo.Members(const AExpression: string; AAddress: UInt64; const ARegisters: TRegisters; out AItems: TArray<TVariable>;
+  out AError: string): Boolean;
+var
+  Items: TArray<TVariable>;
+  Expression: string;
+
+  procedure AddMember(AType: Integer; AAt: UInt64; const AName, AExpression_: string);
+  begin
+    var Item := Default(TVariable);
+    Item.Name := AName;
+    Item.Expression := AExpression_;
+    Item.TypeName := TypeName(AType);
+    Item.Value := ValueText(AType, AAt, 0);
+    Item.Expandable := HasMembers(AType, AAt);
+    Items := Items + [Item];
+  end;
+
+  procedure AddFields(AStructure: Integer; AAt: UInt64);
+  begin
+    var Child := FEntries[AStructure].FirstChild;
+    while Child >= 0 do
+    begin
+      var Entry := FEntries[Child];
+      if Entry.Tag = TagInheritance then
+      begin
+        var Base := Resolved(TypeIndex(Child));
+        if (Base >= 0) and not SameText(FEntries[Base].Name, 'TObject') then
+          AddFields(Base, AAt + UInt64(Entry.MemberOffset));
+      end
+      else if (Entry.Tag = TagMember) and (Entry.Name <> '') and not Entry.Name.StartsWith('_') then
+        AddMember(TypeIndex(Child), AAt + UInt64(Entry.MemberOffset), Spelled(Entry.Name), Expression + '.' + Spelled(Entry.Name));
+      Child := Entry.NextSibling;
+    end;
+  end;
+
+  procedure AddElements(AElement: Integer; AStride, ALower, ACount: Int64; AAt: UInt64);
+  begin
+    if AStride <= 0 then
+      Exit;
+    for var Index := 0 to Min(ACount, 100) - 1 do
+      AddMember(AElement, AAt + UInt64(Index * AStride), '[' + IntToStr(ALower + Index) + ']',
+        Expression + '[' + IntToStr(ALower + Index) + ']');
+  end;
+
+begin
+  Items := nil;
+  Expression := Trim(AExpression);
+  var At: UInt64;
+  var Kind: Integer;
+  Result := Locate(AExpression, AAddress, ARegisters, At, Kind, AError);
+  AItems := nil;
+  if not Result then
+    Exit;
+  if HasMembers(Kind, At) then
+  begin
+    var Resolved_ := Resolved(Kind);
+    var Entry := FEntries[Resolved_];
+    case Entry.Tag of
+      TagStructure, TagClass:
+        AddFields(Resolved_, At);
+      TagArray:
+        begin
+          var Stride, Lower, Upper: Int64;
+          ArrayShape(Resolved_, Stride, Lower, Upper);
+          AddElements(TypeIndex(Resolved_), Stride, Lower, Upper - Lower + 1, At);
+        end;
+      TagPointer:
+        begin
+          var Target: UInt64;
+          ReadUnsigned(At, 8, Target);
+          var Pointee := Resolved(TypeIndex(Resolved_));
+          if IsDynamicArray(Resolved_) then
+          begin
+            var High_: UInt64;
+            if ReadUnsigned(Target - 8, 8, High_) then
+            begin
+              var Stride, Lower, Upper: Int64;
+              ArrayShape(Pointee, Stride, Lower, Upper);
+              AddElements(TypeIndex(Pointee), Stride, 0, Int64(High_) + 1, Target);
+            end;
+          end
+          else
+            AddFields(Pointee, Target);
+        end;
+    end;
+  end;
+  AItems := Items;
 end;
 
 function TDebugInfo.SizeOf_(AType: Integer): Integer;

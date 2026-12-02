@@ -124,7 +124,8 @@ send({'cmd': 'continue'})
 at_types = wait('stopped')
 check(at_types and at_types.get('line') == types_line, 'debugger: stops in another unit', at_types)
 send({'cmd': 'locals'})
-shown = {v['name']: v['value'] for v in (wait('locals') or {}).get('variables', [])}
+shown_full = (wait('locals') or {}).get('variables', [])
+shown = {v['name']: v['value'] for v in shown_full}
 expected = {'Count': '3', 'Ratio': '1.5', 'Flag': 'True', 'Name': "'Seoul'", 'Kind': 'ckGreen', 'Point': '(X: 10; Y: 20)',
             'Box': "TBox(Width: 7; Title: 'box')", 'Numbers': '(1, 2, 3)', 'Letter': "'L'",
             'List': '(5, 6)'}
@@ -138,6 +139,19 @@ for expr in ('Counter', 'Box.Title', 'Point.Y', 'Numbers[2]', 'Total', 'Nothing'
 check(results.get('Counter') == '41' and results.get('Box.Title') == "'box'" and results.get('Point.Y') == '20' and
       results.get('Numbers[2]') == '3' and results.get('Total') == '7' and str(results.get('Nothing')).startswith('error:') and results.get('List[1]') == '6',
       'debugger: evaluates names, fields, elements, globals of other units', results)
+# the trees: a record's fields, an object's, a static and a dynamic array's elements, each with its expression
+members = {}
+for expr in ('Point', 'Box', 'Numbers', 'List', 'Count'):
+    send({'cmd': 'members', 'expr': expr, 'id': expr})
+    answer = wait('members')
+    members[expr] = [(m['name'], m['expr'], m['value']) for m in (answer or {}).get('items', [])] if answer and answer.get('ok') else 'error'
+expandable = {v['name']: v.get('expandable') for v in (shown_full or [])}
+check(members.get('Point') == [('X', 'Point.X', '10'), ('Y', 'Point.Y', '20')] and
+      members.get('Box') == [('Width', 'Box.Width', '7'), ('Title', 'Box.Title', "'box'")] and
+      members.get('Numbers') == [('[0]', 'Numbers[0]', '1'), ('[1]', 'Numbers[1]', '2'), ('[2]', 'Numbers[2]', '3')] and
+      members.get('List') == [('[0]', 'List[0]', '5'), ('[1]', 'List[1]', '6')] and members.get('Count') == [] and
+      expandable.get('Point') and expandable.get('Box') and expandable.get('List') and not expandable.get('Count') and
+      not expandable.get('Name'), 'debugger: members (the variables trees)', (members, expandable))
 changed = {}
 for expr, value in (('Count', '9'), ('Kind', 'ckBlue'), ('Flag', 'False'), ('Ratio', '2.25'), ('Name', "'x'")):
     send({'cmd': 'set', 'expr': expr, 'value': value, 'id': expr})

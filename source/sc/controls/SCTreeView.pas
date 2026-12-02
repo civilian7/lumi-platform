@@ -348,6 +348,7 @@ type
     FOnCheckClick: TTreeNodeEvent;
     FOnNodeContextMenu: TTreeNodeContextMenuEvent;
     FOnNodeDblClick: TTreeNodeEvent;
+    FOnNodeExpand: TTreeNodeEvent;
     FOnNodeDelete: TTreeNodeEvent;
     FOnNodeEdited: TTreeNodeEvent;
     FOnNodeSelected: TTreeNodeEvent;
@@ -860,6 +861,9 @@ type
     property OnCheckClick: TTreeNodeEvent read FOnCheckClick write FOnCheckClick;
     property OnNodeContextMenu: TTreeNodeContextMenuEvent read FOnNodeContextMenu write FOnNodeContextMenu;
     property OnNodeDblClick: TTreeNodeEvent read FOnNodeDblClick write FOnNodeDblClick;
+    /// <summary>[platform] 노드가 펼쳐질 때(마우스·키보드·코드의 펼침 명령) — 자식을 그때 채우는 지연 로딩용.
+    ///   여기서 바꾼 자식은 곧바로 표시 목록에 들어간다(호출 뒤 BuildFlatList).</summary>
+    property OnNodeExpand: TTreeNodeEvent read FOnNodeExpand write FOnNodeExpand;
     /// <summary>노드에서 Delete 키를 눌렀을 때 발생(선택 노드가 인자).</summary>
     property OnNodeDelete: TTreeNodeEvent read FOnNodeDelete write FOnNodeDelete;
     /// <summary>노드 이름이 인플레이스 편집으로 <b>실제로 바뀐 뒤</b> 발생(취소·무변경이면 발생하지 않음).</summary>
@@ -1146,6 +1150,7 @@ type
     property OnNodeCanDrop;
     property OnNodeContextMenu;
     property OnNodeDblClick;
+    property OnNodeExpand;
     property OnNodeDelete;
     property OnNodeEdited;
     property OnNodeMoved;
@@ -3710,6 +3715,8 @@ end;
 procedure TCustomTreeView.DoNodeExpand(ANode: TTreeNode);
 begin
   { 서브클래스 오버라이드: 지연 로딩 등 }
+  if Assigned(FOnNodeExpand) then
+    FOnNodeExpand(ANode);
 end;
 
 { ---- Mouse ---- }

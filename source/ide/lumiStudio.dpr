@@ -440,9 +440,11 @@ type
     BuildForDebugging: Boolean;
     CallStack: TListBox;
     CallStackPlaces: TArray<TCodePlace>;
-    { Local Variables and Watches ("name = value" lines), the answers to evaluations by their ids }
-    LocalVariables: TListBox;
-    Watches: TListBox;
+    { Local Variables and Watches: trees of "name = value" (Delphi's), a node's Hint its expression; a record, an
+      object or an array opens to its members (the debugger's members command, when it is opened). The answers to
+      evaluations by their ids }
+    LocalVariables: TTreeView;
+    Watches: TTreeView;
     WatchExpressions: TStringList;
     DebugValues: TStringList;
     DebugSerial: Integer;
@@ -671,6 +673,17 @@ type
     procedure RefreshWatches;
     procedure AddWatch(const AExpression: string);
     procedure WatchDblClick(ASender: TObject; AIndex: Integer);
+    procedure WatchNodeDblClick(ANode: TTreeNode);
+    { a variables tree's node: its members under it (once, or again with AReload), a placeholder child until then }
+    procedure DebugNodeExpand(ANode: TTreeNode);
+    procedure LoadDebugMembers(ANode: TTreeNode; AReload: Boolean);
+    procedure SetDebugNodeValue(ANode: TTreeNode; const AName, AExpression, AValue: string; AExpandable: Boolean);
+    { the debugger's members answer (its items), nil when there is none; the caller frees it }
+    function DebugMembers(const AExpression: string): TJsonObject;
+    { the opened nodes' expressions, to open them again after the next stop }
+    procedure KeepOpened(ANodes: TTreeNodes; AOpened: TStringList);
+    procedure OpenAgain(ANodes: TTreeNodes; AOpened: TStringList);
+    function WatchIndexOf(ANode: TTreeNode): Integer;
     function ExpressionAtCaret: string;
     function BreakpointCommand(const AKey: string): string;
     procedure RefreshBreakpointList;
@@ -1437,10 +1450,12 @@ begin
   CallStack := TListBox.Create(Self);
   CallStack.OnDblClickItem := CallStackDblClick;
   NewPanel('callstack', CallStack, BottomDock);
-  LocalVariables := TListBox.Create(Self);
+  LocalVariables := TTreeView.Create(Self);
+  LocalVariables.OnNodeExpand := DebugNodeExpand;
   NewPanel('locals', LocalVariables, BottomDock);
-  Watches := TListBox.Create(Self);
-  Watches.OnDblClickItem := WatchDblClick;
+  Watches := TTreeView.Create(Self);
+  Watches.OnNodeExpand := DebugNodeExpand;
+  Watches.OnNodeDblClick := WatchNodeDblClick;
   NewPanel('watches', Watches, BottomDock);
   WatchExpressions := TStringList.Create;
   BreakpointConditions := TStringList.Create;
@@ -2012,11 +2027,11 @@ begin
       for var Key in DebugBreakpoints do
         Points.Add(Key);
       var LocalLines := TJsonArray.Create;
-      for var Index := 0 to LocalVariables.Items.Count - 1 do
-        LocalLines.Add(LocalVariables.Items[Index].Caption);
+      for var Index := 0 to LocalVariables.RootNodes.Count - 1 do
+        LocalLines.Add(LocalVariables.RootNodes[Index].Text);
       var WatchLines := TJsonArray.Create;
-      for var Index := 0 to Watches.Items.Count - 1 do
-        WatchLines.Add(Watches.Items[Index].Caption);
+      for var Index := 0 to Watches.RootNodes.Count - 1 do
+        WatchLines.Add(Watches.RootNodes[Index].Text);
       ACall.ResultDoc := JsonObjectOf(['running', DebugRunning, 'paused', DebugPaused, 'file', ExecutionFile, 'line', ExecutionLine,
         'breakpoints', Points, 'locals', LocalLines, 'watches', WatchLines]);
     end, 'debug', '', '', '', Self);
@@ -7136,22 +7151,39 @@ begin
     end);
   SetListPanelMenu('events', EventLog, nil, True);
   SetListPanelMenu('callstack', CallStack, CallStackDblClick, False, ['run.inspect']);
-  SetListPanelMenu('locals', LocalVariables, nil, False, ['run.inspect', 'run.evaluate']);
+  { Local Variables: Inspect, Evaluate, the selected one as a watch, Copy }
+  SetPanelMenu('locals', procedure(APopup: TSCPopupMenu)
+    begin
+      AddCommandItems(APopup, ['run.inspect', 'run.evaluate']);
+      APopup.AddSeparator;
+      var Node := LocalVariables.SelectedNode;
+      APopup.AddItem(PlainCaption(SRes(@SCmdRunAddWatch)), procedure(ASender: TObject)
+        begin
+          if Assigned(LocalVariables.SelectedNode) then
+            AddWatch(LocalVariables.SelectedNode.Hint);
+        end).Enabled := Assigned(Node) and (Node.Hint <> '');
+      APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
+        begin
+          if Assigned(LocalVariables.SelectedNode) then
+            UI.Clipboard.Clipboard.AsText := LocalVariables.SelectedNode.Text;
+        end).Enabled := Assigned(Node);
+    end);
   { Watches (d7studio's WatchPopup): Edit Watch, Add Watch, Delete, Delete All, Copy }
   SetPanelMenu('watches', procedure(APopup: TSCPopupMenu)
     begin
-      var At := Watches.SelectedIndex;
+      var At := WatchIndexOf(Watches.SelectedNode);
       APopup.AddItem(SRes(@SMenuEditWatch), procedure(ASender: TObject)
         begin
-          WatchDblClick(Watches, Watches.SelectedIndex);
+          WatchDblClick(Watches, WatchIndexOf(Watches.SelectedNode));
         end).Enabled := At >= 0;
       AddCommandItems(APopup, ['run.addWatch']);
       APopup.AddSeparator;
       APopup.AddItem(SRes(@SMenuDeleteItem), procedure(ASender: TObject)
         begin
-          if (Watches.SelectedIndex >= 0) and (Watches.SelectedIndex < WatchExpressions.Count) then
+          var Index := WatchIndexOf(Watches.SelectedNode);
+          if (Index >= 0) and (Index < WatchExpressions.Count) then
           begin
-            WatchExpressions.Delete(Watches.SelectedIndex);
+            WatchExpressions.Delete(Index);
             RefreshWatches;
           end;
         end).Enabled := At >= 0;
@@ -7163,9 +7195,9 @@ begin
       APopup.AddSeparator;
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
-          if Watches.SelectedIndex >= 0 then
-            UI.Clipboard.Clipboard.AsText := Watches.Items[Watches.SelectedIndex].Caption;
-        end).Enabled := At >= 0;
+          if Assigned(Watches.SelectedNode) then
+            UI.Clipboard.Clipboard.AsText := Watches.SelectedNode.Text;
+        end).Enabled := Assigned(Watches.SelectedNode);
     end);
   { Breakpoints (d7studio's BreakItemPopup and BreakPopup): View Source, Delete, Properties (the condition), Add >,
     Delete All }
@@ -14199,16 +14231,26 @@ begin
     end
     else if Kind = 'locals' then
     begin
-      LocalVariables.Items.BeginUpdate;
+      { the ones opened before open again (the same routine, the next stop) }
+      var Opened := TStringList.Create;
       try
-        LocalVariables.Items.Clear;
+        KeepOpened(LocalVariables.RootNodes, Opened);
+        LocalVariables.RootNodes.Clear;
         var Variables := Event.A['variables'];
         for var Index := 0 to Variables.Count - 1 do
-          LocalVariables.Items.Add(Variables.O[Index].S['name'] + ' = ' + Variables.O[Index].S['value']);
+        begin
+          var Variable := Variables.O[Index];
+          SetDebugNodeValue(TTreeNode(LocalVariables.RootNodes.Add), Variable.S['name'], Variable.S['name'], Variable.S['value'],
+            Variable.Contains('expandable') and Variable.B['expandable']);
+        end;
+        OpenAgain(LocalVariables.RootNodes, Opened);
       finally
-        LocalVariables.Items.EndUpdate;
+        Opened.Free;
       end;
+      LocalVariables.Invalidate;
     end
+    else if Kind = 'members' then
+      DebugValues.Add(Event.S['id'] + '=' + ALine)
     else if Kind = 'value' then
     begin
       var Id := Event.S['id'];
@@ -14216,8 +14258,16 @@ begin
       if Id.StartsWith('watch:') then
       begin
         var Index := StrToIntDef(Copy(Id, 7, MaxInt), -1);
-        if (Index >= 0) and (Index < WatchExpressions.Count) and (Index < Watches.Items.Count) then
-          Watches.Items[Index].Caption := WatchExpressions[Index] + ' = ' + Text;
+        if (Index >= 0) and (Index < WatchExpressions.Count) and (Index < Watches.RootNodes.Count) then
+        begin
+          var Node := Watches.RootNodes[Index];
+          SetDebugNodeValue(Node, WatchExpressions[Index], WatchExpressions[Index], Text,
+            Event.B['ok'] and Event.Contains('expandable') and Event.B['expandable']);
+          { an opened watch: its members again (they may have changed) }
+          if Node.Expanded then
+            LoadDebugMembers(Node, True);
+          Watches.Invalidate;
+        end;
       end
       else
         DebugValues.Add(Id + '=' + Text);
@@ -14259,7 +14309,8 @@ begin
       DebugPaused := False;
       ExecutionFile := '';
       CallStack.Items.Clear;
-      LocalVariables.Items.Clear;
+      LocalVariables.RootNodes.Clear;
+      LocalVariables.Invalidate;
       RefreshWatches;
       Log(SRes(@SLogRunEnded, [ExtractFileName(LastOutput), Event.I['code']]));
       for var Index := 0 to Tabs.PageCount - 1 do
@@ -14369,15 +14420,133 @@ procedure TIdeShell.RefreshWatches;
 begin
   for var Index := 0 to WatchExpressions.Count - 1 do
   begin
-    if Index < Watches.Items.Count then
-      Watches.Items[Index].Caption := WatchExpressions[Index]
-    else
-      Watches.Items.Add(WatchExpressions[Index]);
+    var Node := if Index < Watches.RootNodes.Count then Watches.RootNodes[Index] else TTreeNode(Watches.RootNodes.Add);
+    { a new expression in this place: its old members go }
+    if Node.Hint <> WatchExpressions[Index] then
+    begin
+      Node.Children.Clear;
+      Node.Expanded := False;
+    end;
+    Node.Text := WatchExpressions[Index];
+    Node.Hint := WatchExpressions[Index];
     if DebugPaused then
-      DebugSend('{"cmd":"eval","expr":' + JsonQuote(WatchExpressions[Index]) + ',"id":"watch:' + IntToStr(Index) + '"}');
+      DebugSend('{"cmd":"eval","expr":' + JsonQuote(WatchExpressions[Index]) + ',"id":"watch:' + IntToStr(Index) + '"}')
+    else
+      Node.Children.Clear;
   end;
-  while Watches.Items.Count > WatchExpressions.Count do
-    Watches.Items.Delete(Watches.Items.Count - 1);
+  while Watches.RootNodes.Count > WatchExpressions.Count do
+    Watches.RootNodes.Delete(Watches.RootNodes.Count - 1);
+  Watches.Invalidate;
+end;
+
+function TIdeShell.WatchIndexOf(ANode: TTreeNode): Integer;
+begin
+  Result := -1;
+  if ANode = nil then
+    Exit;
+  while Assigned(ANode.Parent) do
+    ANode := ANode.Parent;
+  for var Index := 0 to Watches.RootNodes.Count - 1 do
+    if Watches.RootNodes[Index] = ANode then
+      Exit(Index);
+end;
+
+procedure TIdeShell.WatchNodeDblClick(ANode: TTreeNode);
+begin
+  { a watch itself (not one of its members): its expression }
+  if Assigned(ANode) and (ANode.Parent = nil) then
+    WatchDblClick(Watches, WatchIndexOf(ANode));
+end;
+
+{ the placeholder child: a node that has members shows its expander before they are read }
+const
+  DebugPlaceholder = '...';
+
+procedure TIdeShell.SetDebugNodeValue(ANode: TTreeNode; const AName, AExpression, AValue: string; AExpandable: Boolean);
+begin
+  ANode.Text := AName + ' = ' + AValue;
+  ANode.Hint := AExpression;
+  if not AExpandable then
+    ANode.Children.Clear
+  else if ANode.Children.Count = 0 then
+    ANode.AddChild(DebugPlaceholder);
+end;
+
+function TIdeShell.DebugMembers(const AExpression: string): TJsonObject;
+begin
+  Result := nil;
+  if not DebugRunning or not DebugPaused or (Trim(AExpression) = '') then
+    Exit;
+  Inc(DebugSerial);
+  var Id := 'members:' + IntToStr(DebugSerial);
+  var Answer := DebugAnswer('{"cmd":"members","expr":' + JsonQuote(AExpression) + ',"id":"' + Id + '"}', Id);
+  var Doc := ParseJsonObject(Answer);
+  if Doc = nil then
+    Exit;
+  if Doc.B['ok'] and Doc.Contains('items') then
+    Result := Doc
+  else
+    Doc.Free;
+end;
+
+procedure TIdeShell.LoadDebugMembers(ANode: TTreeNode; AReload: Boolean);
+begin
+  { read already (no placeholder): only again when asked }
+  var Placeholder := (ANode.Children.Count = 1) and (ANode.Children[0].Hint = '') and (ANode.Children[0].Text = DebugPlaceholder);
+  if not Placeholder and not AReload then
+    Exit;
+  var Answer := DebugMembers(ANode.Hint);
+  if Answer = nil then
+    Exit;
+  try
+    var Items := Answer.A['items'];
+    var Opened := TStringList.Create;
+    try
+      KeepOpened(ANode.Children, Opened);
+      ANode.Children.Clear;
+      for var Index := 0 to Items.Count - 1 do
+      begin
+        var Item := Items.O[Index];
+        SetDebugNodeValue(ANode.AddChild(''), Item.S['name'], Item.S['expr'], Item.S['value'], Item.B['expandable']);
+      end;
+      OpenAgain(ANode.Children, Opened);
+    finally
+      Opened.Free;
+    end;
+  finally
+    Answer.Free;
+  end;
+end;
+
+procedure TIdeShell.DebugNodeExpand(ANode: TTreeNode);
+begin
+  LoadDebugMembers(ANode, False);
+end;
+
+procedure TIdeShell.KeepOpened(ANodes: TTreeNodes; AOpened: TStringList);
+begin
+  for var Index := 0 to ANodes.Count - 1 do
+    if ANodes[Index].Expanded and (ANodes[Index].Hint <> '') then
+    begin
+      AOpened.Add(ANodes[Index].Hint);
+      KeepOpened(ANodes[Index].Children, AOpened);
+    end;
+end;
+
+procedure TIdeShell.OpenAgain(ANodes: TTreeNodes; AOpened: TStringList);
+begin
+  if AOpened.Count = 0 then
+    Exit;
+  for var Index := 0 to ANodes.Count - 1 do
+  begin
+    var Node := ANodes[Index];
+    if (Node.Hint <> '') and (AOpened.IndexOf(Node.Hint) >= 0) and (Node.Children.Count > 0) then
+    begin
+      LoadDebugMembers(Node, False);
+      Node.Expanded := True;
+      OpenAgain(Node.Children, AOpened);
+    end;
+  end;
 end;
 
 procedure TIdeShell.AddWatch(const AExpression: string);
@@ -15961,9 +16130,11 @@ begin
       Check('error list counts', (Shell.ErrorsTitle <> SRes(@SPanelErrors)) and (Pos(SRes(@SPanelErrors), Shell.ErrorsTitle) = 1), Shell.ErrorsTitle);
 
       { the fix, saved, and the build passes }
-      Editor.Text := 'program Hello;' + sLineBreak + sLineBreak + 'const' + sLineBreak +
-        '  Greeting = ''안녕하세요'';' + sLineBreak + sLineBreak + 'begin' + sLineBreak +
-        '  WriteLn(Greeting);' + sLineBreak + 'end.' + sLineBreak;
+      Editor.Text := 'program Hello;' + sLineBreak + sLineBreak + 'type' + sLineBreak +
+        '  TPair = record Left, Right: Integer; end;' + sLineBreak + sLineBreak + 'const' + sLineBreak +
+        '  Greeting = ''안녕하세요'';' + sLineBreak + sLineBreak + 'var' + sLineBreak +
+        '  Pair: TPair = (Left: 1; Right: 2);' + sLineBreak + sLineBreak + 'begin' + sLineBreak +
+        '  Pair.Left := Pair.Left + 1;' + sLineBreak + '  WriteLn(Greeting);' + sLineBreak + 'end.' + sLineBreak;
       Shell.SaveActive;
       Shell.BuildProject;
       Pump;
@@ -16537,6 +16708,24 @@ begin
           Copy(CpuText, 1, 200));
         var Answer := Shell.DebugEvaluate('Greeting');
         Check('debugger evaluates', Answer <> '', 'no answer');
+        { Watches as a tree: a record's watch opens to its fields }
+        Shell.AddWatch('Pair');
+        var PairNode := Shell.Watches.RootNodes[Shell.Watches.RootNodes.Count - 1];
+        var WatchUntil := GetTickCount64 + 5000;
+        while not PairNode.Text.Contains('=') and (GetTickCount64 < WatchUntil) do
+        begin
+          Shell.DebugTick(nil);
+          Application.ProcessMessages;
+          Sleep(20);
+        end;
+        PairNode.Expanded := True;
+        Shell.DebugNodeExpand(PairNode);
+        var PairFields := '';
+        for var FieldIndex := 0 to PairNode.Children.Count - 1 do
+          PairFields := PairFields + PairNode.Children[FieldIndex].Text + '|';
+        Check('debugger: watches as a tree', PairFields = 'Left = 2|Right = 2|', PairNode.Text + ' / ' + PairFields);
+        Shell.WatchExpressions.Delete(Shell.WatchExpressions.Count - 1);
+        Shell.RefreshWatches;
         ExecuteCommand('run.run');
         while Shell.DebugRunning and (GetTickCount64 < DebugUntil + 10000) do
         begin

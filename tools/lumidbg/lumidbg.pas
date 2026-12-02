@@ -10,7 +10,7 @@ program lumidbg;
 
   Commands: {"cmd":"break","file":"X.pas","line":12}  {"cmd":"clear","file":..,"line":..}  {"cmd":"continue"}
             {"cmd":"next"} (step over)  {"cmd":"step"} (step into)  {"cmd":"stack"}  {"cmd":"locals","frame":0}
-            {"cmd":"eval","expr":"Box.Title","frame":0,"id":..}  {"cmd":"runto","file":..,"line":..}
+            {"cmd":"eval","expr":"Box.Title","frame":0,"id":..}  {"cmd":"members","expr":"Box","frame":0,"id":..}  {"cmd":"runto","file":..,"line":..}
             {"cmd":"set","expr":"Count","value":"5","id":..}  {"cmd":"out"}
             {"cmd":"watch","expr":"Counter"} (a data breakpoint: stops after a write)
             {"cmd":"break","file":..,"line":..,"condition":"Count > 2"}  {"cmd":"pause"}  {"cmd":"stop"}
@@ -714,10 +714,30 @@ begin
   begin
     Routine := Variables.RoutineName(Variables.RoutineAt(Registers[16]));
     for var Item in Variables.Locals(Registers[16], Registers) do
-      List.Add(TJSONObject.Create(['name', Item.Name, 'type', Item.TypeName, 'value', Item.Value]));
+      List.Add(TJSONObject.Create(['name', Item.Name, 'type', Item.TypeName, 'value', Item.Value, 'expandable', Item.Expandable]));
   end;
   var Event := TJSONObject.Create(['event', 'locals', 'frame', AFrame, 'routine', Routine]);
   Event.Add('variables', List);
+  Emit(Event);
+end;
+
+{ a value's members (a record's or object's fields, an array's elements): event members with items of name,
+  expr (to evaluate or expand further), type, value and expandable }
+procedure EmitMembers(const AExpression: string; AFrame: Integer; const AId: string);
+begin
+  EnsureVariables;
+  var Registers: TRegisters;
+  var Items: TArray<TVariable>;
+  var Error := 'no frame';
+  var Ok := FrameRegisters(AFrame, Registers) and Variables.Members(AExpression, Registers[16], Registers, Items, Error);
+  var Event := TJSONObject.Create(['event', 'members', 'expr', AExpression, 'id', AId, 'ok', Ok]);
+  var List := TJSONArray.Create;
+  for var Item in Items do
+    List.Add(TJSONObject.Create(['name', Item.Name, 'expr', Item.Expression, 'type', Item.TypeName, 'value', Item.Value,
+      'expandable', Item.Expandable]));
+  Event.Add('items', List);
+  if not Ok then
+    Event.Add('error', Error);
   Emit(Event);
 end;
 
@@ -733,6 +753,7 @@ begin
   begin
     Event.Add('value', Item.Value);
     Event.Add('type', Item.TypeName);
+    Event.Add('expandable', Item.Expandable);
   end
   else
     Event.Add('error', Error);
@@ -929,6 +950,14 @@ begin
     else if Name = 'locals' then
     begin
       if Stopped then EmitLocals(Command.Get('frame', 0));
+    end
+    else if Name = 'members' then
+    begin
+      if Stopped then
+        EmitMembers(Command.Get('expr', ''), Command.Get('frame', 0), Command.Get('id', ''))
+      else
+        Emit(TJSONObject.Create(['event', 'members', 'expr', Command.Get('expr', ''), 'id', Command.Get('id', ''), 'ok', False,
+          'error', 'running']));
     end
     else if Name = 'eval' then
     begin

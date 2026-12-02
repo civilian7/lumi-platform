@@ -132,6 +132,10 @@ type
     FormatCommaSpace, FormatAssignSpace: Boolean;
     FormatKeywords: string;
     FormatOnSave: Boolean;
+    { the debugger (Tools > Options > Debugger, Delphi's Language Exceptions): stop at a language exception; the
+      exception classes it runs on past ('EAbort;EMine') }
+    NotifyExceptions: Boolean;
+    IgnoredExceptions: string;
     { the IDE's colours (Tools > Options > Theme, Delphi's Theme Manager): 'light' or 'dark' (SC's themes) }
     Theme: string;
     { the IDE's language (Tools > Language, the caption bar's button): 'ko', 'en'; '' the system's }
@@ -567,6 +571,8 @@ type
     DebugValues: TStringList;
     DebugSerial: Integer;
     LastDebugError: string;
+    { the last exception lumidbg told of: a language exception's class and message ('' another's) }
+    LastExceptionClass, LastExceptionMessage: string;
     { the breakpoints' conditions ("file|line=condition"), the Breakpoints panel; F4 before the program runs }
     BreakpointConditions: TStringList;
     { the breakpoints switched off ("file|line"): kept in the list, not given to the debugger }
@@ -867,6 +873,8 @@ type
     procedure LoadDebugMembers(ANode: TTreeNode; AReload: Boolean);
     { the debugger's TStrings Visualizer (Delphi's): a string list's strings in a window of their own }
     procedure ShowStringsVisualizer(const AExpression: string);
+    { a string list's strings from the paused program (the visualizer's); False: no answer }
+    function DebugStrings(const AExpression: string; out AStrings: TArray<string>): Boolean;
     procedure SetDebugNodeValue(ANode: TTreeNode; const AName, AExpression, AValue: string; AExpandable: Boolean;
       const AType: string = '');
     { the debugger's members answer (its items), nil when there is none; the caller frees it }
@@ -6126,6 +6134,8 @@ begin
   Result.FormatAssignSpace := True;
   Result.FormatKeywords := '';
   Result.FormatOnSave := False;
+  Result.NotifyExceptions := True;
+  Result.IgnoredExceptions := 'EAbort';
   Result.Theme := 'light';
 end;
 
@@ -6134,7 +6144,7 @@ begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
     'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
     'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'bottomFullWidth', BottomFullWidth, 'leftTabs', LeftTabs, 'rightTabs', RightTabs, 'bottomTabs', BottomTabs, 'filesPinned', FilesPinned, 'disabledPackages', DisabledPackages, 'filesSourceOnly', FilesSourceOnly, 'filesBuildOutput', FilesBuildOutput, 'filesHidden', FilesHidden, 'filesFollow', FilesFollow, 'tabWidth', TabWidth,
-    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'theme', Theme, 'language', Language, 'windowPlace', WindowPlace]);
+    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'notifyExceptions', NotifyExceptions, 'ignoredExceptions', IgnoredExceptions, 'theme', Theme, 'language', Language, 'windowPlace', WindowPlace]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -6221,6 +6231,10 @@ begin
       Result.FormatKeywords := Doc.S['formatKeywords'];
     if Doc.Contains('formatOnSave') then
       Result.FormatOnSave := Doc.B['formatOnSave'];
+    if Doc.Contains('notifyExceptions') then
+      Result.NotifyExceptions := Doc.B['notifyExceptions'];
+    if Doc.Contains('ignoredExceptions') then
+      Result.IgnoredExceptions := Doc.S['ignoredExceptions'];
     if Doc.Contains('windowPlace') then
       Result.WindowPlace := Doc.S['windowPlace'];
     if Doc.Contains('theme') then
@@ -8427,7 +8441,7 @@ begin
     Holder.Tree.Align := alLeft;
     Holder.Tree.Width := 180;
     var Titles := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage), SRes(@SOptionsEditor), SRes(@SOptionsTheme),
-      SRes(@SOptionsFormatter)];
+      SRes(@SOptionsFormatter), SRes(@SOptionsDebugger)];
     for var Index := 0 to High(Titles) do
     begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
@@ -8629,9 +8643,27 @@ begin
     ExportButton.SetBounds(144, 308, 122, 28);
     ExportButton.OnClick := Formatter.ExportClick;
     Formatter.Changed(nil);
+    { Debugger: Delphi's Language Exceptions - notify on them, the types to ignore (one a line) }
+    var DebuggerPage := Holder.Pages[5];
+    var NotifyBox := TSCCheckBox.Create(Dialog);
+    NotifyBox.Parent := DebuggerPage;
+    NotifyBox.Caption := SRes(@SOptionsNotifyExceptions);
+    NotifyBox.Checked := Options.NotifyExceptions;
+    NotifyBox.SetBounds(16, 12, 400, 24);
+    var IgnoredLabel := TSCLabel.Create(Dialog);
+    IgnoredLabel.Parent := DebuggerPage;
+    IgnoredLabel.Caption := SRes(@SOptionsIgnoredExceptions);
+    IgnoredLabel.SetBounds(16, 48, 300, 20);
+    var IgnoredBox := TMemo.Create(Dialog);
+    IgnoredBox.Parent := DebuggerPage;
+    IgnoredBox.SetBounds(16, 70, 300, 200);
+    IgnoredBox.Text := string.Join(sLineBreak, Options.IgnoredExceptions.Split([';'], TStringSplitOptions.ExcludeEmpty));
     Holder.Tree.OnSelectionChange := Holder.TreeSelected;
     if Dialog.ShowModal <> mrOk then
       Exit;
+    Options.NotifyExceptions := NotifyBox.Checked;
+    Options.IgnoredExceptions := string.Join(';', IgnoredBox.Text.Split([';', ',', ' ', #13, #10],
+      TStringSplitOptions.ExcludeEmpty));
     Options.FormatIndent := Round(Formatter.Indent.Value);
     Options.FormatBlankLines := Round(Formatter.BlankLines.Value);
     Options.FormatCommaSpace := Formatter.CommaSpace.Checked;
@@ -17635,6 +17667,20 @@ end;
 { below, with the debugger's trees }
 function VisualizedValue(const AType, AValue: string): string; forward;
 
+{ does the debugger stop at this exception (Tools > Options > Debugger): not a language exception's (no class) -
+  always; a language exception's - when they are notified of and its class is not one to ignore }
+function ExceptionStops(const AOptions: TIdeOptions; const AClass: string): Boolean;
+begin
+  if Trim(AClass) = '' then
+    Exit(True);
+  if not AOptions.NotifyExceptions then
+    Exit(False);
+  for var Ignored in AOptions.IgnoredExceptions.Split([';', ',', ' ', #13, #10], TStringSplitOptions.ExcludeEmpty) do
+    if SameText(Trim(Ignored), Trim(AClass)) then
+      Exit(False);
+  Result := True;
+end;
+
 procedure TIdeShell.DebugEvent(const ALine: string);
 begin
   var Event := ParseJsonObject(ALine);
@@ -17667,6 +17713,12 @@ begin
       else
         DebugSend('{"cmd":"continue"}');
       PendingRunTo := '';
+    end
+    else if (Kind = 'stopped') and (Event.S['reason'] = 'exception') and not ExceptionStops(Options, LastExceptionClass) then
+    begin
+      { an exception not to stop at (its class ignored, or language exceptions not notified): on to the program }
+      Log(SRes(@SDebugExceptionIgnored, [LastExceptionClass]));
+      DebugSend('{"cmd":"continue"}');
     end
     else if Kind = 'stopped' then
     begin
@@ -17808,7 +17860,14 @@ begin
     else if Kind = 'output' then
       Log(TrimRight(Event.S['text']))
     else if Kind = 'exception' then
-      Log(SRes(@SDebugException, [Event.S['code'], Event.S['address']]))
+    begin
+      LastExceptionClass := Event.S['class'];
+      LastExceptionMessage := Event.S['message'];
+      if LastExceptionClass <> '' then
+        Log(SRes(@SDebugLanguageException, [LastExceptionClass, LastExceptionMessage]))
+      else
+        Log(SRes(@SDebugException, [Event.S['code'], Event.S['address']]));
+    end
     else if Kind = 'error' then
       Log(Event.S['message'])
     else if Kind = 'profile' then
@@ -18089,17 +18148,25 @@ begin
   end;
 end;
 
-procedure TIdeShell.ShowStringsVisualizer(const AExpression: string);
+function TIdeShell.DebugStrings(const AExpression: string; out AStrings: TArray<string>): Boolean;
 begin
+  AStrings := nil;
   var Members := DebugMembers(AExpression);
-  if Members = nil then
+  Result := Members <> nil;
+  if not Result then
     Exit;
-  var Strings: TArray<string>;
   try
-    Strings := VisualizedStrings(Members.ToJSON(False));
+    AStrings := VisualizedStrings(Members.ToJSON(False));
   finally
     Members.Free;
   end;
+end;
+
+procedure TIdeShell.ShowStringsVisualizer(const AExpression: string);
+begin
+  var Strings: TArray<string>;
+  if not DebugStrings(AExpression, Strings) then
+    Exit;
   var Dialog := ModalDialog(PlainCaption(SRes(@SStringsVisualizer)) + ': ' + AExpression, 520, 420);
   try
     Dialog.BorderStyle := bsSizeable;
@@ -20403,11 +20470,15 @@ begin
       Check('error list counts', (Shell.ErrorsTitle <> SRes(@SPanelErrors)) and (Pos(SRes(@SPanelErrors), Shell.ErrorsTitle) = 1), Shell.ErrorsTitle);
 
       { the fix, saved, and the build passes }
-      Editor.Text := 'program Hello;' + sLineBreak + sLineBreak + 'type' + sLineBreak +
+      Editor.Text := 'program Hello;' + sLineBreak + sLineBreak + 'uses' + sLineBreak + '  SysUtils, Classes;' + sLineBreak +
+        sLineBreak + 'type' + sLineBreak +
         '  TPair = record Left, Right: Integer; end;' + sLineBreak + sLineBreak + 'const' + sLineBreak +
         '  Greeting = ''안녕하세요'';' + sLineBreak + sLineBreak + 'var' + sLineBreak +
-        '  Pair: TPair = (Left: 1; Right: 2);' + sLineBreak + sLineBreak + 'begin' + sLineBreak +
-        '  Pair.Left := Pair.Left + 1;' + sLineBreak + '  WriteLn(Greeting);' + sLineBreak + 'end.' + sLineBreak;
+        '  Pair: TPair = (Left: 1; Right: 2);' + sLineBreak + '  Lines: TStringList;' + sLineBreak + sLineBreak +
+        'begin' + sLineBreak + '  Pair.Left := Pair.Left + 1;' + sLineBreak + '  Lines := TStringList.Create;' +
+        sLineBreak + '  Lines.Add(''alpha'');' + sLineBreak + '  Lines.Add(''it''''s'');' + sLineBreak +
+        '  try raise EAbort.Create(''ignored''); except ExitCode := 0; end;' + sLineBreak +
+        '  WriteLn(Greeting);' + sLineBreak + '  Lines.Free;' + sLineBreak + 'end.' + sLineBreak;
       Shell.SaveActive;
       Shell.BuildProject;
       Pump;
@@ -20746,6 +20817,18 @@ begin
         (ProjectIndent = 4) and (Length(Counts) = 3) and (Counts[0] = 1) and (Counts[1] = 1) and (Counts[2] = 0) and
         MessyAfter.Contains('    I := 1;'), Format('%s %s indent %d counts %d %d %d', [BoolToStr(CheckedOk, True),
         BoolToStr(JsonOk, True), ProjectIndent, Counts[0], Counts[1], Counts[2]]));
+      { the debugger's language exceptions: another's always stops, an ignored class does not (any case), none when
+        not notified; the options kept }
+      var ExceptionOptions := TIdeOptions.Defaults;
+      ExceptionOptions.IgnoredExceptions := 'EAbort;EMine';
+      var StopsRight := ExceptionStops(ExceptionOptions, '') and ExceptionStops(ExceptionOptions, 'Exception') and
+        not ExceptionStops(ExceptionOptions, 'eabort') and not ExceptionStops(ExceptionOptions, 'EMine');
+      ExceptionOptions.NotifyExceptions := False;
+      StopsRight := StopsRight and not ExceptionStops(ExceptionOptions, 'Exception') and ExceptionStops(ExceptionOptions, '');
+      var ExceptionsBack := TIdeOptions.FromJson(ExceptionOptions.ToJson);
+      Check('debugger: language exceptions to stop at', StopsRight and not ExceptionsBack.NotifyExceptions and
+        (ExceptionsBack.IgnoredExceptions = 'EAbort;EMine') and TIdeOptions.FromJson('{}').NotifyExceptions and
+        (TIdeOptions.FromJson('{}').IgnoredExceptions = 'EAbort'), ExceptionOptions.ToJson);
       { the language in the options (the next start's): written, read back; the system's when none }
       var LanguageOptions := TIdeOptions.Defaults;
       LanguageOptions.Language := 'en';
@@ -21309,6 +21392,23 @@ begin
         for var FieldIndex := 0 to PairNode.Children.Count - 1 do
           PairFields := PairFields + PairNode.Children[FieldIndex].Text + '|';
         Check('debugger: watches as a tree', PairFields = 'Left = 2|Right = 2|', PairNode.Text + ' / ' + PairFields);
+        { the TStrings Visualizer on the paused program: the watch shows the list, the visualizer gets its strings }
+        Shell.AddWatch('Lines');
+        var LinesNode := Shell.Watches.RootNodes[Shell.Watches.RootNodes.Count - 1];
+        var LinesUntil := GetTickCount64 + 5000;
+        while not LinesNode.Text.Contains('=') and (GetTickCount64 < LinesUntil) do
+        begin
+          Shell.DebugTick(nil);
+          Application.ProcessMessages;
+          Sleep(20);
+        end;
+        var LiveStrings: TArray<string>;
+        var LiveAnswered := Shell.DebugStrings('Lines', LiveStrings);
+        Check('debugger: an ignored exception (EAbort) runs on to the breakpoint', Shell.LastExceptionClass = 'EAbort',
+          Shell.LastExceptionClass + ' ' + Shell.LastExceptionMessage);
+        Check('debugger: the TStrings visualizer on a running program', IsStringListValue(LinesNode.Text) and LiveAnswered and
+          (string.Join('|', LiveStrings) = 'alpha|it''s'), LinesNode.Text + ' / ' + string.Join('|', LiveStrings));
+        Shell.WatchExpressions.Delete(Shell.WatchExpressions.Count - 1);
         Shell.WatchExpressions.Delete(Shell.WatchExpressions.Count - 1);
         Shell.RefreshWatches;
         ExecuteCommand('run.run');
@@ -23106,7 +23206,7 @@ begin
         RenameEditor.Text := SavedRename;
       end;
       { Error Insight: a diagnostic in the open unit is a wavy underline there (and counted) }
-      var Synthetic: TDiagnostic;
+      var Synthetic := Default(TDiagnostic);
       Synthetic.FileName := MainFile;
       Synthetic.Line := 1;
       Synthetic.Column := 1;
@@ -23242,7 +23342,7 @@ begin
       Check('code inspections', (InspectedKinds = 'result inherited boolean empty self with destroy except finallyExit format raiseCast ') and
         (InspectedGood = 0), InspectedKinds + '/ ' + IntToStr(InspectedGood));
       Check('error insight', Underlined and HintMarked and (Shell.EditorForFile(MainFile).DiagnosticCount = 0),
-        BoolToStr(HintMarked, True));
+        BoolToStr(Underlined, True) + ' ' + BoolToStr(HintMarked, True) + ' ' + IntToStr(Shell.EditorForFile(MainFile).DiagnosticCount));
       { Error Insight without the compiler: the quick syntax check of the text - a begin without its end, a
         string cut by its line's end, an end without a block; none in a good unit (nor in this IDE's own
         sources: a false mark there is a bug) }

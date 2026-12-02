@@ -176,6 +176,11 @@ resourcestring
   SRefactorDiscard = '버리기(&D)';
   SRefactorApplied = '바꿈: %d개';
   SOptionsFormatter = '서식기';
+  SOptionsDebugger = '디버거';
+  SOptionsNotifyExceptions = '언어 예외 알림(&N)';
+  SOptionsIgnoredExceptions = '무시할 예외 형식(&I)';
+  SDebugLanguageException = '%s 예외: %s';
+  SDebugExceptionIgnored = '예외를 무시하고 계속합니다: %s';
   SFormatIndent = '들여쓰기 칸 수';
   SFormatBlankLines = '이어지는 빈 줄 최대';
   SFormatCommaSpace = '쉼표 뒤 공백';
@@ -434,7 +439,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..399] of TSCResStringItem = (
+  IdeStringItems: array[0..404] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -595,6 +600,11 @@ const
     (Res: @SRefactorDiscard; Name: 'SRefactorDiscard'),
     (Res: @SRefactorApplied; Name: 'SRefactorApplied'),
     (Res: @SOptionsFormatter; Name: 'SOptionsFormatter'),
+    (Res: @SOptionsDebugger; Name: 'SOptionsDebugger'),
+    (Res: @SOptionsNotifyExceptions; Name: 'SOptionsNotifyExceptions'),
+    (Res: @SOptionsIgnoredExceptions; Name: 'SOptionsIgnoredExceptions'),
+    (Res: @SDebugLanguageException; Name: 'SDebugLanguageException'),
+    (Res: @SDebugExceptionIgnored; Name: 'SDebugExceptionIgnored'),
     (Res: @SFormatIndent; Name: 'SFormatIndent'),
     (Res: @SFormatBlankLines; Name: 'SFormatBlankLines'),
     (Res: @SFormatCommaSpace; Name: 'SFormatCommaSpace'),

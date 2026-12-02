@@ -94,6 +94,9 @@ check(over_call and over_call.get('line') in (19, 20), 'debugger: a step over a 
 send({'cmd': 'continue'})
 raised = wait('stopped')
 check(raised and raised.get('reason') == 'exception', 'debugger: stops at an exception', raised)
+# the language exception's class and message (the event before the stop)
+told = next((e for e in reversed(log) if isinstance(e, dict) and e.get('event') == 'exception'), {})
+check(told.get('class') == 'Exception' and told.get('message') == 'on purpose', "debugger: a language exception's class and message", told)
 send({'cmd': 'stack'})
 raised_stack = wait('stack')
 raised_lines = [f.get('line') for f in (raised_stack or {}).get('frames', []) if f.get('known') and f.get('file', '').endswith('Debuggee.pas')]

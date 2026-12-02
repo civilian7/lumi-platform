@@ -229,6 +229,57 @@ begin
   Result := WriteProcessMemory(Process, Pointer(AAddress), ABuffer, ASize, Done) and (Done = PtrUInt(ASize));
 end;
 
+{ an FPC language exception (raise): the object is the record's second parameter - its class (the VMT's name, 3
+  pointers in) and its message (Exception's first field: a string - element size and length in its header) }
+function LanguageException(const ARecord: TExceptionRecord; out AClass, AMessage: string): Boolean;
+begin
+  AClass := '';
+  AMessage := '';
+  Result := (ARecord.ExceptionCode = $E0465043) and (ARecord.NumberParameters >= 2);
+  if not Result then
+    Exit;
+  var Instance := UInt64(ARecord.ExceptionInformation[1]);
+  var Vmt := ReadQWord(Instance);
+  var NameAt := if Vmt <> 0 then ReadQWord(Vmt + 24) else 0;
+  if NameAt <> 0 then
+  begin
+    var Length_ := ReadByte(NameAt);
+    var Name: ShortString;
+    if (Length_ > 0) and ReadMemory(NameAt, @Name[0], Length_ + 1) then
+      AClass := string(Name);
+  end;
+  { the message: Exception's first field (8 in, or 16 where the compiler keeps a hidden field before the fields) -
+    the first that is a string by its header (element size 1 or 2, a sane length) }
+  for var Offset in [8, 16] do
+  begin
+    var Text := ReadQWord(Instance + UInt64(Offset));
+    if Text = 0 then
+      Continue;
+    var ElementSize: Word := 0;
+    if not ReadMemory(Text - 14, @ElementSize, 2) or not (ElementSize in [1, 2]) then
+      Continue;
+    var Count := Int64(ReadQWord(Text - 8));
+    if (Count <= 0) or (Count > 1 shl 20) then
+      Continue;
+    Count := Min(Count, 1024);
+    if ElementSize = 2 then
+    begin
+      var Wide: UnicodeString;
+      SetLength(Wide, Count);
+      if ReadMemory(Text, @Wide[1], Count * 2) then
+        AMessage := Wide;
+    end
+    else
+    begin
+      var Bytes: RawByteString;
+      SetLength(Bytes, Count);
+      if ReadMemory(Text, @Bytes[1], Count) then
+        AMessage := UTF8ToString(Bytes);
+    end;
+    Break;
+  end;
+end;
+
 procedure WriteByte(AAddress: UInt64; AValue: Byte);
 begin
   var Done: PtrUInt := 0;
@@ -1403,8 +1454,11 @@ begin
             { the program's own exception: told; a first chance one of the program's (not the system's notices)
               stops it, as Delphi does - "continue" then passes it to the program (its handlers, or its end) }
             var Notice := (Code = $406D1388) or (Code = $40010006) or (Code = $4001000A) or (Code = $E06D7363);
+            { a language exception's class and message (the IDE's notification and its types to ignore) }
+            var ClassName_, Message_: string;
+            LanguageException(Event.Exception.ExceptionRecord, ClassName_, Message_);
             Emit(TJSONObject.Create(['event', 'exception', 'code', '$' + IntToHex(Code, 8), 'address', '$' + IntToHex(Address, 16),
-              'firstChance', Event.Exception.dwFirstChance <> 0]));
+              'firstChance', Event.Exception.dwFirstChance <> 0, 'class', ClassName_, 'message', Message_]));
             Status := DBG_EXCEPTION_NOT_HANDLED;
             { measuring: nothing stops it (a test's exception goes to its handler) }
             if (Event.Exception.dwFirstChance <> 0) and not Notice and not Measuring then

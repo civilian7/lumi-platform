@@ -1030,6 +1030,9 @@ type
     { the compiler options in lumi.json: "defines" (';'-separated here), "optimize", "debugInfo" }
     function ReadProjectFlag(const AFolder, AName: string): Boolean;
     procedure WriteCompilerOptions(const AFolder, ADefines: string; AOptimize, ADebugInfo: Boolean);
+    { the project's leak report on exit (lumi.json "leakReport", on unless false) }
+    function LeakReportWanted(const AFolder: string): Boolean;
+    procedure WriteLeakReportWanted(const AFolder: string; AWanted: Boolean);
     { Delphi's Project | Information: the project's source lines and units, the last build's state and
       program size; as name/value lines (for the dialog and for tests) }
     function ProjectInformation: TArray<string>;
@@ -7424,6 +7427,46 @@ begin
   end;
 end;
 
+function TIdeShell.LeakReportWanted(const AFolder: string): Boolean;
+begin
+  Result := True;
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  if not FileExists(ProjectFile) then
+    Exit;
+  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Exit;
+  try
+    Result := not Doc.Contains('leakReport') or Doc.B['leakReport'];
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeShell.WriteLeakReportWanted(const AFolder: string; AWanted: Boolean);
+begin
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var Doc: TJsonObject := nil;
+  if FileExists(ProjectFile) then
+    Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Doc := TJsonObject.Create;
+  try
+    { on is the default: left out }
+    if AWanted then
+    begin
+      if not Doc.Contains('leakReport') then
+        Exit;
+      Doc.Remove('leakReport');
+    end
+    else
+      Doc.B['leakReport'] := False;
+    TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
+end;
+
 procedure TIdeShell.WriteCompilerOptions(const AFolder, ADefines: string; AOptimize, ADebugInfo: Boolean);
 begin
   var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
@@ -7619,12 +7662,18 @@ begin
     DebugInfo.Caption := SRes(@SProjectDebugInfo);
     DebugInfo.Checked := ReadProjectFlag(FFolder, 'debugInfo');
     DebugInfo.SetBounds(240, 246, 220, 24);
+    var LeakBox := TSCCheckBox.Create(Dialog);
+    LeakBox.Parent := Dialog;
+    LeakBox.Caption := SRes(@SProjectLeakReport);
+    LeakBox.Checked := LeakReportWanted(FFolder);
+    LeakBox.SetBounds(12, 276, 440, 24);
     Dialog.ActiveControl := Edits[0];
     DialogButtons(Dialog);
     if Dialog.ShowModal = mrOk then
     begin
       WriteProjectSettings(FFolder, Edits[0].Text, Edits[1].Text, Edits[2].Text);
       WriteCompilerOptions(FFolder, Defines.Text, Optimize.Checked, DebugInfo.Checked);
+      WriteLeakReportWanted(FFolder, LeakBox.Checked);
     end;
   finally
     Dialog.Free;
@@ -18084,7 +18133,7 @@ procedure TIdeShell.StartLeakReport(const AProgram: string);
 begin
   LeakProgram := '';
   LeakReport := '';
-  if (AProgram = '') or not FileExists(AProgram) then
+  if (AProgram = '') or not FileExists(AProgram) or ((FFolder <> '') and not LeakReportWanted(FFolder)) then
     Exit;
   LeakProgram := AProgram;
   LeakReport := ExtractFilePath(AProgram) + 'leaks.json';
@@ -18971,6 +19020,16 @@ begin
           FilesShown := FilesShown + TTreeNode(FilesRoot.Children.Items[Index]).Text + ' ';
       end;
       Check('file explorer', (Pos('Hello.pas', FilesShown) > 0) and (Pos('.git', FilesShown) = 0), FilesShown);
+      { the project's leak report: on by default, off in lumi.json, then on again (the key gone) }
+      var LeakOnBefore := Shell.LeakReportWanted(Shell.FFolder);
+      Shell.WriteLeakReportWanted(Shell.FFolder, False);
+      var LeakOff := not Shell.LeakReportWanted(Shell.FFolder);
+      Shell.StartLeakReport(ParamStr(0));
+      var LeakSkipped := Shell.LeakProgram = '';
+      Shell.StopLeakReport;
+      Shell.WriteLeakReportWanted(Shell.FFolder, True);
+      var LeakKeyGone := not TFile.ReadAllText(TPath.Combine(Shell.FFolder, 'lumi.json')).Contains('leakReport');
+      Check('leak report option', LeakOnBefore and LeakOff and LeakSkipped and LeakKeyGone and Shell.LeakReportWanted(Shell.FFolder), '');
       { its filter: Hello's files only; cleared: all again }
       Shell.FileFilter.Text := 'hello';
       Shell.RefreshFileExplorer;

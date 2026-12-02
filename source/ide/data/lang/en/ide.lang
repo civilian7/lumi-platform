@@ -51,6 +51,7 @@ IdeStrings.SGitShowCommit=&Show Changes
 IdeStrings.SGitCopyHash=Copy &Hash
 IdeStrings.SGitFileHistory=Active &File
 IdeStrings.SGitAllHistory=&All
+IdeStrings.SProjectLeakReport=Report memory leaks on exit
 IdeStrings.SPromptFileName=Name
 IdeStrings.SFindDeclaration=Find Declaration
 IdeStrings.SDeclarationNotFound=Declaration not found

@@ -69,6 +69,7 @@ resourcestring
   SGitCopyHash = '해시 복사(&H)';
   SGitFileHistory = '활성 파일의 기록(&F)';
   SGitAllHistory = '전체 기록(&A)';
+  SProjectLeakReport = '종료할 때 메모리 누수 보고';
   SPromptFileName = '이름';
   SDeclarationNotFound = '선언을 찾지 못했습니다';
   SParameterHint = '매개변수 힌트';
@@ -383,7 +384,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..348] of TSCResStringItem = (
+  IdeStringItems: array[0..349] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -437,6 +438,7 @@ const
     (Res: @SGitCopyHash; Name: 'SGitCopyHash'),
     (Res: @SGitFileHistory; Name: 'SGitFileHistory'),
     (Res: @SGitAllHistory; Name: 'SGitAllHistory'),
+    (Res: @SProjectLeakReport; Name: 'SProjectLeakReport'),
     (Res: @SPromptFileName; Name: 'SPromptFileName'),
     (Res: @SDeclarationNotFound; Name: 'SDeclarationNotFound'),
     (Res: @SParameterHint; Name: 'SParameterHint'),

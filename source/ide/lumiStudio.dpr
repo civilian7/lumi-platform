@@ -15995,6 +15995,9 @@ begin
     end;
 end;
 
+{ below, with the debugger's trees }
+function VisualizedValue(const AType, AValue: string): string; forward;
+
 procedure TIdeShell.DebugEvent(const ALine: string);
 begin
   var Event := ParseJsonObject(ALine);
@@ -16136,7 +16139,8 @@ begin
         end;
       end
       else
-        DebugValues.Add(Id + '=' + Text);
+        { the value tip's and Evaluate's: through the visualizers too }
+        DebugValues.Add(Id + '=' + (if Event.B['ok'] then VisualizedValue(Event.S['type'], Text) else Text));
     end
     else if Kind = 'thread' then
     begin

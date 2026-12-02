@@ -129,6 +129,8 @@ resourcestring
   SFormatPreview = '미리보기';
   SHierarchyCallers = '호출하는 쪽(&R)';
   SHierarchyCallees = '호출되는 쪽(&E)';
+  SOverridesMethod = '재정의: %s';
+  SOverriddenIn = '재정의한 곳: %s';
   SOptionsTheme = '테마';
   SHideNonVisual = '비시각 컴포넌트 숨기기';
   SPromptMethodName = '메서드 이름';
@@ -355,7 +357,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..320] of TSCResStringItem = (
+  IdeStringItems: array[0..322] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -469,6 +471,8 @@ const
     (Res: @SFormatPreview; Name: 'SFormatPreview'),
     (Res: @SHierarchyCallers; Name: 'SHierarchyCallers'),
     (Res: @SHierarchyCallees; Name: 'SHierarchyCallees'),
+    (Res: @SOverridesMethod; Name: 'SOverridesMethod'),
+    (Res: @SOverriddenIn; Name: 'SOverriddenIn'),
     (Res: @SOptionsTheme; Name: 'SOptionsTheme'),
     (Res: @SHideNonVisual; Name: 'SHideNonVisual'),
     (Res: @SPromptMethodName; Name: 'SPromptMethodName'),

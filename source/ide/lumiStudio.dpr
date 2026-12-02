@@ -265,6 +265,15 @@ type
     OldText, NewText: string;
   end;
 
+  { a method's overrides at a line of a file (the gutter's override marks): the ancestors' methods it overrides, the
+    descendants' that override it }
+  TOverrideMark = record
+    Line0: Integer;
+    TypeName: string;
+    Overrides, Overridden: TArray<string>;
+    OverridePlaces, OverriddenPlaces: TArray<TCodePlace>;
+  end;
+
   TRenameSpot = record
     FileName: string;
     Line, Column: Integer;
@@ -1033,6 +1042,11 @@ type
     { Code Lens over each routine of AEditor's unit: "N references" (whole-word uses of its name in the project's
       sources, its headers not counted), a click finds them; cleared when the view is off }
     procedure RefreshCodeLens(AEditor: TSCCodeEditor; const AFileName: string);
+    { the override marks: the methods of the file's classes that override an ancestor's or a descendant overrides, at
+      their declarations and implementations; a click: a menu to each of them and the type hierarchy }
+    function OverrideMarks(AEditor: TSCCodeEditor; const AFileName: string): TArray<TOverrideMark>;
+    procedure RefreshOverrideMarks(AEditor: TSCCodeEditor; const AFileName: string);
+    procedure OverrideMarkClick(ASender: TObject; ALine: Integer; const AScreenPoint: TPoint);
     { the hints at the end of each line that calls one of the project's routines: "Name(A, B)" - its parameters'
       names; cleared when the view is off }
     procedure RefreshParameterHints(AEditor: TSCCodeEditor; const AFileName: string);
@@ -5897,8 +5911,200 @@ begin
     Sticky.Free;
 end;
 
+function TIdeShell.OverrideMarks(AEditor: TSCCodeEditor; const AFileName: string): TArray<TOverrideMark>;
+type
+  TMethodAt = record
+    TypeName, Name: string;
+    IsOverride: Boolean;
+    Place: TCodePlace;
+  end;
+begin
+  Result := nil;
+  if not ',.pas,.dpr,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
+    Exit;
+  { the classes of the project (this file as it is in its editor): each one's first base, its methods }
+  var TypeNames, TypeBases: TArray<string>;
+  var Methods: TArray<TMethodAt> := nil;
+  var Sources := ProjectSources;
+  var Seen := False;
+  for var Index := 0 to High(Sources) do
+    if SameText(Sources[Index].FileName, AFileName) then
+    begin
+      Sources[Index].Text := AEditor.Text;
+      Seen := True;
+    end;
+  if not Seen then
+  begin
+    var Own: TSourceText;
+    Own.FileName := AFileName;
+    Own.Text := AEditor.Text;
+    Sources := Sources + [Own];
+  end;
+  for var Source in Sources do
+  begin
+    var Lines := Source.Text.Replace(#13#10, #10).Split([#10]);
+    var Outline := Outlines.Outline(Source.FileName, Source.Text);
+    for var TypeNode in Outline.Types do
+    begin
+      var Detail := TypeNode.Detail;
+      var Base := '';
+      if (Pos('(', Detail) > 0) and (Pos(')', Detail) > Pos('(', Detail)) then
+        Base := Trim(Copy(Detail, Pos('(', Detail) + 1, Pos(')', Detail) - Pos('(', Detail) - 1).Split([','])[0]);
+      TypeNames := TypeNames + [TypeNode.Name];
+      TypeBases := TypeBases + [Base];
+      for var Member := 0 to TypeNode.Count - 1 do
+        if TypeNode[Member].Kind = okMethod then
+        begin
+          var Method: TMethodAt;
+          Method.TypeName := TypeNode.Name;
+          Method.Name := TypeNode[Member].Name;
+          var Heading := if (TypeNode[Member].Line >= 1) and (TypeNode[Member].Line <= Length(Lines)) then
+            LowerCase(Lines[TypeNode[Member].Line - 1]) else '';
+          Method.IsOverride := Heading.Contains('override;') or Heading.Contains('override ');
+          Method.Place.FileName := Source.FileName;
+          Method.Place.Line := TypeNode[Member].Line;
+          Method.Place.Column := TypeNode[Member].Column;
+          Methods := Methods + [Method];
+        end;
+    end;
+  end;
+  var BaseOf := function(const AType: string): string
+    begin
+      Result := '';
+      for var Index := 0 to High(TypeNames) do
+        if SameText(TypeNames[Index], AType) then
+          Exit(TypeBases[Index]);
+    end;
+  var MethodOf := function(const AType, AName: string): Integer
+    begin
+      Result := -1;
+      for var Index := 0 to High(Methods) do
+        if SameText(Methods[Index].TypeName, AType) and SameText(Methods[Index].Name, AName) then
+          Exit(Index);
+    end;
+  { does AType descend from AAncestor (through the first bases) }
+  var Descends := function(const AType, AAncestor: string): Boolean
+    begin
+      Result := False;
+      var Current := BaseOf(AType);
+      for var Depth := 1 to 16 do
+      begin
+        if Current = '' then
+          Exit;
+        if SameText(Current, AAncestor) then
+          Exit(True);
+        Current := BaseOf(Current);
+      end;
+    end;
+  var Outline := Outlines.Outline(AFileName, AEditor.Text);
+  for var Method in Methods do
+  begin
+    if not SameText(Method.Place.FileName, AFileName) then
+      Continue;
+    var Mark := Default(TOverrideMark);
+    Mark.TypeName := Method.TypeName;
+    { the ancestor's that it overrides: the nearest one that declares it }
+    if Method.IsOverride then
+    begin
+      var Current := BaseOf(Method.TypeName);
+      for var Depth := 1 to 16 do
+      begin
+        if Current = '' then
+          Break;
+        var At := MethodOf(Current, Method.Name);
+        if At >= 0 then
+        begin
+          Mark.Overrides := [Methods[At].TypeName + '.' + Methods[At].Name];
+          Mark.OverridePlaces := [Methods[At].Place];
+          Break;
+        end;
+        Current := BaseOf(Current);
+      end;
+    end;
+    { the descendants' that override it }
+    for var Other in Methods do
+      if Other.IsOverride and SameText(Other.Name, Method.Name) and Descends(Other.TypeName, Method.TypeName) then
+      begin
+        Mark.Overridden := Mark.Overridden + [Other.TypeName + '.' + Other.Name];
+        Mark.OverriddenPlaces := Mark.OverriddenPlaces + [Other.Place];
+      end;
+    if (Length(Mark.Overrides) = 0) and (Length(Mark.Overridden) = 0) then
+      Continue;
+    { at the declaration and at the implementation }
+    Mark.Line0 := Method.Place.Line - 1;
+    Result := Result + [Mark];
+    for var Index := 0 to Outline.Root.Count - 1 do
+      if (Outline.Root[Index].Kind = okRoutine) and SameText(Outline.Root[Index].Name, Method.TypeName + '.' + Method.Name) then
+      begin
+        Mark.Line0 := Outline.Root[Index].Line - 1;
+        Result := Result + [Mark];
+      end;
+  end;
+end;
+
+procedure TIdeShell.RefreshOverrideMarks(AEditor: TSCCodeEditor; const AFileName: string);
+begin
+  if AEditor = nil then
+    Exit;
+  var Glyphs: TArray<TEditorLineGlyph> := nil;
+  for var Mark in OverrideMarks(AEditor, AFileName) do
+  begin
+    var Glyph: TEditorLineGlyph;
+    Glyph.Line := Mark.Line0;
+    Glyph.Overrides := Length(Mark.Overrides) > 0;
+    Glyph.Overridden := Length(Mark.Overridden) > 0;
+    var Hints: TArray<string> := nil;
+    if Glyph.Overrides then
+      Hints := Hints + [Format(SRes(@SOverridesMethod), [string.Join(', ', Mark.Overrides)])];
+    if Glyph.Overridden then
+      Hints := Hints + [Format(SRes(@SOverriddenIn), [string.Join(', ', Mark.Overridden)])];
+    Glyph.Hint := string.Join(sLineBreak, Hints);
+    Glyphs := Glyphs + [Glyph];
+  end;
+  AEditor.LineGlyphs := Glyphs;
+  AEditor.OnLineGlyphClick := OverrideMarkClick;
+end;
+
+{ a menu item's going to APlace (made from an argument: a closure in a loop would share the loop's variable) }
+function GoToPlaceHandler(AShell: TIdeShell; const APlace: TCodePlace): TMenuClickEvent;
+begin
+  Result := procedure(AItem: TObject)
+    begin
+      AShell.RecordPlace;
+      AShell.GoToPlace(APlace);
+    end;
+end;
+
+procedure TIdeShell.OverrideMarkClick(ASender: TObject; ALine: Integer; const AScreenPoint: TPoint);
+begin
+  if not (ASender is TSCCodeEditor) or (Tabs.ActivePage = nil) then
+    Exit;
+  var Editor := TSCCodeEditor(ASender);
+  var FileName := Tabs.ActivePage.Hint;
+  for var Mark in OverrideMarks(Editor, FileName) do
+  begin
+    if Mark.Line0 <> ALine then
+      Continue;
+    var Popup := TSCPopupMenu.Create(Self);
+    var Titles := Mark.Overrides + Mark.Overridden;
+    var Places := Mark.OverridePlaces + Mark.OverriddenPlaces;
+    for var Index := 0 to High(Titles) do
+      Popup.AddItem(Titles[Index], GoToPlaceHandler(Self, Places[Index]));
+    Popup.AddSeparator;
+    var TypeName := Mark.TypeName;
+    Popup.AddItem(SRes(@SCmdSearchTypeHierarchy), procedure(AItem: TObject)
+      begin
+        ShowTypeHierarchy(TypeName);
+        ShowBottomPanel('hierarchy');
+      end);
+    Popup.Popup(AScreenPoint.X, AScreenPoint.Y);
+    Exit;
+  end;
+end;
+
 procedure TIdeShell.RefreshCodeLens(AEditor: TSCCodeEditor; const AFileName: string);
 begin
+  RefreshOverrideMarks(AEditor, AFileName);
   if AEditor = nil then
     Exit;
   AEditor.ClearD2DViewZones;
@@ -19835,6 +20041,25 @@ begin
           (NameMatchScore('MF', 'MainForm') >= 0) and (NameMatchScore('b1c', 'TMainForm.Button1Click') >= 0) and
           (NameMatchScore('XY', 'TMainForm') < 0) and (NameMatchScore('Main', 'MainForm') < NameMatchScore('Main', 'TMainForm')) and
           (NameMatchScore('Form', 'TForm') < NameMatchScore('form', 'TForm')), IntToStr(NameMatchScore('TMF', 'TMainForm')));
+        { override marks: the ancestor's method (overridden: down) and the descendant's (overrides: up), each at its
+          declaration and its implementation }
+        var TextBeforeMarks := RenameEditor.Text;
+        RenameEditor.Text := 'unit Shapes;' + #10 + 'interface' + #10 + 'type' + #10 + '  TAnimal = class' + #10 +
+          '    procedure Speak; virtual;' + #10 + '  end;' + #10 + '  TDog = class(TAnimal)' + #10 + '    procedure Speak; override;' + #10 +
+          '  end;' + #10 + 'implementation' + #10 + 'procedure TAnimal.Speak;' + #10 + 'begin' + #10 + 'end;' + #10 +
+          'procedure TDog.Speak;' + #10 + 'begin' + #10 + 'end;' + #10 + 'end.';
+        var ShapesName := ExtractFilePath(MainFile) + 'Shapes.pas';
+        var MarkText := '';
+        for var Mark in Shell.OverrideMarks(RenameEditor, ShapesName) do
+          MarkText := MarkText + IntToStr(Mark.Line0) + (if Length(Mark.Overrides) > 0 then '^' else '') +
+            (if Length(Mark.Overridden) > 0 then 'v' else '') + ' ';
+        Shell.RefreshOverrideMarks(RenameEditor, ShapesName);
+        var GlyphCount := Length(RenameEditor.LineGlyphs);
+        var GlyphHint := if GlyphCount > 0 then RenameEditor.LineGlyphs[0].Hint else '';
+        RenameEditor.Text := TextBeforeMarks;
+        Shell.RefreshOverrideMarks(RenameEditor, ShapesName);
+        Check('override marks', (MarkText = '4v 10v 7^ 13^ ') and (GlyphCount = 4) and GlyphHint.Contains('TDog.Speak') and
+          (Length(RenameEditor.LineGlyphs) = 0), MarkText + ' ' + IntToStr(GlyphCount) + ' ' + GlyphHint);
         { remove with: the members of the subject's type get "Box." before them }
         RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
           '  TBox = class' + sLineBreak + '    Width: Integer;' + sLineBreak + '    procedure Draw;' + sLineBreak + '  end;' +

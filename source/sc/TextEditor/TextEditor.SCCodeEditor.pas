@@ -103,6 +103,15 @@ type
     NewText: string;
   end;
 
+  /// <summary>거터 표시 칸의 줄 표식 — 재정의 표시(위: 조상 것을 재정의, 아래: 후손이 재정의).</summary>
+  TEditorLineGlyph = record
+    /// <summary>줄(0부터).</summary>
+    Line: Integer;
+    Overrides, Overridden: Boolean;
+    /// <summary>표식 위에 쉬면 보일 글.</summary>
+    Hint: string;
+  end;
+
   TEditorMarker = record
     Range: TEditorRange;
     /// <summary>이 문제를 고치는 방법들 — 비어 있으면 빠른 수정이 없다.</summary>
@@ -250,6 +259,8 @@ type
   /// <param name="AIndex"><c>LineChanges</c> 의 차례.</param>
   /// <param name="AScreenPoint">누른 화면 좌표 — 메뉴를 띄울 자리.</param>
   TSCLineChangeClickEvent = procedure(ASender: TObject; AIndex: Integer; const AScreenPoint: TPoint) of object;
+  /// <summary>줄 표식을 눌렀다 — 줄은 0부터.</summary>
+  TSCLineGlyphClickEvent = procedure(ASender: TObject; ALine: Integer; const AScreenPoint: TPoint) of object;
 
   /// <summary>변경 줄 표시 위에 마우스가 머물렀다 — 띄울 말을 묻는다(비우면 띄우지 않는다).</summary>
   TSCLineChangeHintEvent = procedure(ASender: TObject; AIndex: Integer; var AHint: string) of object;
@@ -359,6 +370,11 @@ type
     FBulbRect: TRect;
     FQuickFixHint: string;
     FOnLineEndText: TSCLineEndTextEvent;
+    { 줄 표식: 표식들, 그린 칸의 가로 자리(맞히기가 읽는다), 툴팁이 가리키는 줄(-1 = 없음) }
+    FLineGlyphs: TArray<TEditorLineGlyph>;
+    FGlyphLeft, FGlyphRight: Integer;
+    FGlyphHintLine: Integer;
+    FOnLineGlyphClick: TSCLineGlyphClickEvent;
 
     // --- 자동 완성 ---
     FOnComplete: TSCCompleteProc;
@@ -788,6 +804,10 @@ type
     procedure UIARangeSetValue(const AValue: Double);
     function  UIAExpanded: Boolean;
     procedure UIAExpandSelf(const AExpand: Boolean);
+    function LineGlyphIndex(const ALine: Integer): Integer;
+    function LineGlyphAt(const X, Y: Integer): Integer;
+    function UpdateGlyphHint(const X, Y: Integer): Boolean;
+    procedure SetLineGlyphs(const AGlyphs: TArray<TEditorLineGlyph>);
 
     // ---- Markers ----
     procedure SetMarkers(const AMarkers: TArray<TEditorMarker>);
@@ -954,6 +974,10 @@ type
     property OnLightBulbClick: TNotifyEvent read FOnLightBulbClick write FOnLightBulbClick;
     /// <summary>문제 툴팁 끝의 빠른 수정 안내 — 비면 기본(SQuickFixHint). 호스트의 단축키를 적는다.</summary>
     property QuickFixHint: string read FQuickFixHint write FQuickFixHint;
+    /// <summary>거터 표시 칸의 줄 표식(재정의 표시). 문제 점이 있는 줄에서는 점이 이긴다. 빈 배열이면 지운다.</summary>
+    property LineGlyphs: TArray<TEditorLineGlyph> read FLineGlyphs write SetLineGlyphs;
+    /// <summary>줄 표식을 눌렀다. 주의: 편집기의 누름 처리는 건너뛴다.</summary>
+    property OnLineGlyphClick: TSCLineGlyphClickEvent read FOnLineGlyphClick write FOnLineGlyphClick;
     /// <summary>줄 끝에 흐린 글로 붙일 말을 묻는다(blame 따위).</summary>
     /// <remarks>
     ///   주의: <b>문제 표시가 이긴다</b> — 그 줄에 줄 끝 문제 글이 있으면 묻지 않는다. 고칠 것이 먼저다.
@@ -1173,6 +1197,7 @@ begin
   FLintAlive   := TSCAsync.NewAliveToken;
   FGutterIssueIcons := True;
   FBulbLine := -1;
+  FGlyphHintLine := -1;
   FIssueInlineMessage := True;
 
   { 주의: 기본은 <b>내장 창</b>이다 — 앱이 아무것도 하지 않아도 찾기가 선다. }
@@ -2856,10 +2881,79 @@ procedure TSCCodeEditor.MouseMove(AShift: TShiftState; X, Y: Integer);
 begin
   inherited;
 
-  if not UpdateLineChangeHint(X, Y) then
+  if not UpdateGlyphHint(X, Y) and not UpdateLineChangeHint(X, Y) then
   begin
     UpdateOverviewHint(X, Y);
   end;
+end;
+
+function TSCCodeEditor.LineGlyphIndex(const ALine: Integer): Integer;
+begin
+  for var LIndex := 0 to High(FLineGlyphs) do
+  begin
+    if FLineGlyphs[LIndex].Line = ALine then
+    begin
+      Exit(LIndex);
+    end;
+  end;
+
+  Result := -1;
+end;
+
+{ 그 자리(거터 표시 칸)에 표식이 있는 줄(0부터), 없으면 -1 — 칸의 가로 자리는 마지막으로 그린 때의 것 }
+function TSCCodeEditor.LineGlyphAt(const X, Y: Integer): Integer;
+begin
+  Result := -1;
+
+  if (Length(FLineGlyphs) = 0) or (FGlyphRight <= FGlyphLeft) or (X < FGlyphLeft) or (X >= FGlyphRight) then
+  begin
+    Exit;
+  end;
+
+  var LLine := PixelsToTextPosition(FGlyphRight + 1, Y).Line;
+
+  if LineGlyphIndex(LLine) >= 0 then
+  begin
+    Result := LLine;
+  end;
+end;
+
+function TSCCodeEditor.UpdateGlyphHint(const X, Y: Integer): Boolean;
+begin
+  var LLine := LineGlyphAt(X, Y);
+  Result := LLine >= 0;
+
+  { 같은 표식 위에서는 아무것도 하지 않는다(UpdateLineChangeHint 와 같다) }
+  if LLine = FGlyphHintLine then
+  begin
+    Exit;
+  end;
+
+  var LWasShown := FGlyphHintLine >= 0;
+  FGlyphHintLine := LLine;
+
+  if LLine < 0 then
+  begin
+    if LWasShown then
+    begin
+      Hint := '';
+      ShowHint := False;
+      Application.CancelHint;
+    end;
+
+    Exit;
+  end;
+
+  Hint := FLineGlyphs[LineGlyphIndex(LLine)].Hint;
+  ShowHint := Hint <> '';
+  Application.CancelHint;
+end;
+
+procedure TSCCodeEditor.SetLineGlyphs(const AGlyphs: TArray<TEditorLineGlyph>);
+begin
+  FLineGlyphs := Copy(AGlyphs);
+  FGlyphHintLine := -1;
+  Invalidate;
 end;
 
 procedure TSCCodeEditor.MouseDown(AButton: TMouseButton; AShift: TShiftState; X, Y: Integer);
@@ -2878,6 +2972,18 @@ begin
       FOnLineChangeClick(Self, LIndex, ClientToScreen(Point(X, Y)));
 
       Exit;
+    end;
+
+    { 줄 표식(재정의) }
+    if Assigned(FOnLineGlyphClick) then
+    begin
+      var LGlyphLine := LineGlyphAt(X, Y);
+      if LGlyphLine >= 0 then
+      begin
+        FOnLineGlyphClick(Self, LGlyphLine, ClientToScreen(Point(X, Y)));
+
+        Exit;
+      end;
     end;
 
     { 전구: 마지막으로 그린 자리, 캐럿이 그 줄에 있을 때만 }
@@ -3205,6 +3311,34 @@ begin
         TColor($808080));
       FBulbLine := ALine - 1;
       FBulbRect := Rect(ARect.Left, ARect.Top, ARect.Right, ARect.Bottom);
+      Exit;
+    end;
+  end;
+
+  { 줄 표식(재정의): 문제 점이 없는 줄에 — 위 삼각형은 조상 것을 재정의, 아래는 후손이 재정의 }
+  var LGlyph := LineGlyphIndex(ALine - 1);
+  if LGlyph >= 0 then
+  begin
+    FGlyphLeft := ARect.Left;
+    FGlyphRight := ARect.Right;
+    var LDotted: TEditorMarkerSeverity;
+    if not (FGutterIssueIcons and (FMarkers.Count > 0) and LineWorstSeverity(ALine, LDotted)) then
+    begin
+      var LSize := Min(ARect.Height - 2, Max(ARect.Width - 2, MulDiv(8, CurrentPPI, 96)));
+      var LMid := ARect.Left + 1 + LSize div 2;
+      var LTop := ARect.Top + (ARect.Height - LSize) div 2;
+      var LHalf := LSize div 2;
+      var LBoth := FLineGlyphs[LGlyph].Overrides and FLineGlyphs[LGlyph].Overridden;
+      if FLineGlyphs[LGlyph].Overrides then
+      begin
+        var LBottom := if LBoth then LTop + LHalf else LTop + LSize;
+        D2D.FillPolygon([Point(LMid, LTop), Point(LMid + LHalf, LBottom), Point(LMid - LHalf, LBottom)], TColor($C07830));
+      end;
+      if FLineGlyphs[LGlyph].Overridden then
+      begin
+        var LUpper := if LBoth then LTop + LHalf + 1 else LTop;
+        D2D.FillPolygon([Point(LMid - LHalf, LUpper), Point(LMid + LHalf, LUpper), Point(LMid, LTop + LSize)], TColor($3C9A3C));
+      end;
       Exit;
     end;
   end;

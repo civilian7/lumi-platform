@@ -19,6 +19,12 @@ type
 { AText's sure mistakes, in text order (the first of each kind is enough to show where) }
 function QuickSyntaxErrors(const AText: string): TArray<TSyntaxError>;
 
+{ the tokens one build compiles: the branches of $IFDEF and the like it takes (no directives) }
+function ActiveBranches(const ATokens: TArray<TToken>): TArray<TToken>;
+
+{ "(case X of ... end)": a case expression in brackets written with its end }
+function BracketedCaseHasEnd(const ATokens: TArray<TToken>; AAt: Integer): Boolean;
+
 implementation
 
 function SyntaxError(ALine, AColumn: Integer; const AMessage: string): TSyntaxError;

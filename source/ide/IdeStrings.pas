@@ -104,6 +104,7 @@ resourcestring
   SOptionsTabWidth = '탭 간격(&T)';
   SOptionsAutoCompletion = '자동 코드 완성(&A)';
   SOptionsFadeUnused = '안 쓰는 코드 흐리게(&U)';
+  SOptionsInspections = '코드 검사(&I)';
   SOptionsTheme = '테마';
   SHideNonVisual = '비시각 컴포넌트 숨기기';
   SPromptMethodName = '메서드 이름';
@@ -330,7 +331,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..295] of TSCResStringItem = (
+  IdeStringItems: array[0..296] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -419,6 +420,7 @@ const
     (Res: @SOptionsTabWidth; Name: 'SOptionsTabWidth'),
     (Res: @SOptionsAutoCompletion; Name: 'SOptionsAutoCompletion'),
     (Res: @SOptionsFadeUnused; Name: 'SOptionsFadeUnused'),
+    (Res: @SOptionsInspections; Name: 'SOptionsInspections'),
     (Res: @SOptionsTheme; Name: 'SOptionsTheme'),
     (Res: @SHideNonVisual; Name: 'SHideNonVisual'),
     (Res: @SPromptMethodName; Name: 'SPromptMethodName'),

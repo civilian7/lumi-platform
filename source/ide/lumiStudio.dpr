@@ -28,7 +28,7 @@ uses
   SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
   SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCTheme, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands,
   IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
-  Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, TextEditor.CodeFolding.Ranges,
+  Win32.System.Memory, Win32.System.Threading, IdeAssistant, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, TextEditor.CodeFolding.Ranges,
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
@@ -61,6 +61,13 @@ type
   TDiagnostic = record
     FileName: string;
     Line, Column: Integer;
+    Severity, Message: string;
+  end;
+
+  { a diagnostic marked in an editor: its line (from 0), columns (from 0, the end not in it) and message }
+  TShownMark = record
+    Editor: TObject;
+    Line0, StartCol, EndCol: Integer;
     Severity, Message: string;
   end;
 
@@ -99,6 +106,8 @@ type
     { what nothing uses (the compiler's hints: local variables, private members, local routines, units of uses) drawn
       faded, not underlined }
     FadeUnused: Boolean;
+    { code that compiles but is likely wrong (Insight.Inspections): warnings as it is typed }
+    Inspections: Boolean;
     { the IDE's colours (Tools > Options > Theme, Delphi's Theme Manager): 'light' or 'dark' (SC's themes) }
     Theme: string;
     { the main window's place when it closed: left, top, right, bottom of its normal place and 1 when it was
@@ -424,6 +433,8 @@ type
     CheckedDiagnostics: TArray<TDiagnostic>;
     CheckedFrom, CheckedTo: string;
     QuickDiagnostics: TArray<TDiagnostic>;
+    { the marks in the editors and what they say (the mouse over one shows it) }
+    ShownMarks: TArray<TShownMark>;
     { the code insight's outlines of the open and the project's units (parsed again only when changed) }
     Outlines: TOutlineCache;
     { the parameter hint over the caret }
@@ -4993,6 +5004,7 @@ begin
   Result.TabWidth := 2;
   Result.AutoCompletion := True;
   Result.FadeUnused := True;
+  Result.Inspections := True;
   Result.Theme := 'light';
 end;
 
@@ -5001,7 +5013,7 @@ begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
     'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
     'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'tabWidth', TabWidth,
-    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'theme', Theme, 'windowPlace', WindowPlace]);
+    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'theme', Theme, 'windowPlace', WindowPlace]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -5048,6 +5060,8 @@ begin
       Result.AutoCompletion := Doc.B['autoCompletion'];
     if Doc.Contains('fadeUnused') then
       Result.FadeUnused := Doc.B['fadeUnused'];
+    if Doc.Contains('inspections') then
+      Result.Inspections := Doc.B['inspections'];
     if Doc.Contains('windowPlace') then
       Result.WindowPlace := Doc.S['windowPlace'];
     if Doc.Contains('theme') then
@@ -6353,6 +6367,11 @@ begin
     FadeBox.Caption := SRes(@SOptionsFadeUnused);
     FadeBox.Checked := Options.FadeUnused;
     FadeBox.SetBounds(16, 172, 300, 24);
+    var InspectBox := TSCCheckBox.Create(Dialog);
+    InspectBox.Parent := Holder.Pages[2];
+    InspectBox.Caption := SRes(@SOptionsInspections);
+    InspectBox.Checked := Options.Inspections;
+    InspectBox.SetBounds(16, 200, 300, 24);
     { Theme: SC's light and dark }
     var ThemeChoice := RadioGroupOf(Dialog, SRes(@SOptionsTheme), ['Light', 'Dark'], 16, 220);
     ThemeChoice.Parent := Holder.Pages[3];
@@ -6367,6 +6386,7 @@ begin
     Options.TabWidth := Round(TabBox.Value);
     Options.AutoCompletion := AutoBox.Checked;
     Options.FadeUnused := FadeBox.Checked;
+    Options.Inspections := InspectBox.Checked;
     Options.GridSize := Round(Grid.Value);
     Options.ShowGrid := ShowGrid.Checked;
     Options.SnapLines := Snap.Checked;
@@ -10212,6 +10232,15 @@ begin
     end;
   end;
   AInfo := DeclarationTip(TSCCodeEditor(ASender), APosition);
+  { a mark there: what it says first (the positions' characters count from 1) }
+  for var Mark in ShownMarks do
+    if (Mark.Editor = ASender) and (Mark.Line0 = APosition.Line) and (APosition.Char > Mark.StartCol) and
+      (APosition.Char <= Mark.EndCol) then
+    begin
+      var Said := '[' + UpperCase(Copy(Mark.Severity, 1, 1)) + Copy(Mark.Severity, 2, MaxInt) + '] ' + Mark.Message;
+      AInfo := if AInfo <> '' then Said + sLineBreak + sLineBreak + AInfo else Said;
+      Break;
+    end;
 end;
 
 function TIdeShell.DeclarationAt(AEditor: TSCCodeEditor; const APosition: TTextEditorTextPosition; out ATargetFile: string;
@@ -16444,6 +16473,18 @@ begin
       Diagnostic.Message := Found.Message;
       Kept := Kept + [Diagnostic];
     end;
+  if Options.Inspections and ((Extension = '.pas') or (Extension = '.dpr') or (Extension = '.dpk') or (Extension = '.pp') or
+    (Extension = '.lpr')) then
+    for var Inspection in CodeInspections(AEditor.Text) do
+    begin
+      var Diagnostic: TDiagnostic;
+      Diagnostic.FileName := AFileName;
+      Diagnostic.Line := Inspection.Line;
+      Diagnostic.Column := Inspection.Column;
+      Diagnostic.Severity := 'warning';
+      Diagnostic.Message := Inspection.Message;
+      Kept := Kept + [Diagnostic];
+    end;
   QuickDiagnostics := Kept;
   ShowDiagnostics;
 end;
@@ -16471,6 +16512,7 @@ begin
   var AFrom := '';
   var ATo := '';
   InsightErrors := 0;
+  ShownMarks := nil;
   for var Index := 0 to Tabs.PageCount - 1 do
   begin
     var Page := Tabs.Pages[Index];
@@ -16531,6 +16573,14 @@ begin
       end;
       Editor.AddDiagnostic(Line0, StartCol, EndCol, if IsError then TColor($2020E0) else if IsHint then TColor($A0A0A0)
         else TColor($00A5FF), Faded);
+      var Mark: TShownMark;
+      Mark.Editor := Editor;
+      Mark.Line0 := Line0;
+      Mark.StartCol := StartCol;
+      Mark.EndCol := EndCol;
+      Mark.Severity := Diagnostic.Severity;
+      Mark.Message := Diagnostic.Message;
+      ShownMarks := ShownMarks + [Mark];
     end;
   end;
 end;
@@ -19362,6 +19412,24 @@ begin
         not Shell.EditorForFile(MainFile).DiagnosticItem(0).Fade;
       Shell.Options.FadeUnused := True;
       Shell.MarkDiagnostics([]);
+      { inspections: each kind once in a unit that has them, none in a good one }
+      var InspectedKinds := '';
+      for var Inspection in CodeInspections('unit A;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+        'uses SysUtils;' + sLineBreak + 'type' + sLineBreak + '  TA = class' + sLineBreak + '    function F: Integer;' + sLineBreak +
+        '    destructor Destroy; override;' + sLineBreak + '  end;' + sLineBreak +
+        'function TA.F: Integer;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+        'destructor TA.Destroy;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
+        'procedure P(B: Boolean; O: TObject; X: Integer);' + sLineBreak + 'begin' + sLineBreak +
+        '  if B = True then ;' + sLineBreak + '  X := X;' + sLineBreak + '  with O do Free;' + sLineBreak + '  O.Destroy;' + sLineBreak +
+        '  try except end;' + sLineBreak + '  try finally Exit; end;' + sLineBreak +
+        '  WriteLn(Format(''%d %s'', [X]));' + sLineBreak + '  raise EAbort(O);' + sLineBreak + 'end;' + sLineBreak + 'end.') do
+        InspectedKinds := InspectedKinds + Inspection.Kind + ' ';
+      var InspectedGood := Length(CodeInspections('unit A;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
+        'function F(B: Boolean; const S: string): Integer;' + sLineBreak + 'begin' + sLineBreak + '  Result := 0;' + sLineBreak +
+        '  if B then Result := Length(Format(''%d%% %s'', [1, S]));' + sLineBreak + '  try Result := 1; finally Result := 2; end;' + sLineBreak +
+        'end;' + sLineBreak + 'end.'));
+      Check('code inspections', (InspectedKinds = 'result inherited boolean empty self with destroy except finallyExit format raiseCast ') and
+        (InspectedGood = 0), InspectedKinds + '/ ' + IntToStr(InspectedGood));
       Check('error insight', Underlined and HintMarked and (Shell.EditorForFile(MainFile).DiagnosticCount = 0),
         BoolToStr(HintMarked, True));
       { Error Insight without the compiler: the quick syntax check of the text - a begin without its end, a

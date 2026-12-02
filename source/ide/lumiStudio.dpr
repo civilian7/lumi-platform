@@ -37,6 +37,10 @@ uses
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
   SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector;
 
+{ the formatter's options and a file's text (defined with Options > Formatter's page) }
+function FormatOptionsToJson(const AOptions: TFormatOptions): string; forward;
+function FormatOptionsFromJson(const AJson: string; var AOptions: TFormatOptions): Boolean; forward;
+
 type
   { a data window of the project's forms (View > Data Explorer): its form file, name, resource and columns }
   TDataSource = record
@@ -607,6 +611,12 @@ type
     procedure BuildTitleBar;
     { the caption bar's colours (the IDE's theme), its buttons' icons, texts and hints }
     procedure UpdateTitleBar;
+    { the formatter's options for a file: a project's .formatter.json (in its folder or above, up to the
+      project's), else Tools > Options' }
+    function FormatOptionsFor(const AFileName: string): TFormatOptions;
+    { Project > Format Project Sources: every source in AFolder formatted (an open one in its editor, the others on
+      disk - AAsk: asked first); [changed, unchanged, skipped - the code would have changed] }
+    function FormatSources(const AFolder: string; AAsk: Boolean): TArray<Integer>;
     { the theme (Options.Theme) as the platform's colour scheme: the SC controls follow it (SCPlatformTheme), the
       platform's (the caption bar) too - set on SC alone, the next style change took it back }
     procedure ApplyColorScheme;
@@ -3812,6 +3822,8 @@ begin
   else if AId = 'view.zoomOut' then Result := procedure begin ZoomActive(-1); end
   else if AId = 'view.zoomReset' then Result := procedure begin ZoomActive(0); end
   { Delphi's Format Source (Ctrl+D): the Pascal file in front, white space only (Insight.Format), one undo step }
+  else if AId = 'project.formatSources' then
+    Result := procedure begin if FFolder <> '' then FormatSources(FFolder, True); end
   else if AId = 'edit.formatSource' then
     Result := procedure
       begin
@@ -3819,7 +3831,12 @@ begin
         if (Editor = nil) or (Tabs.ActivePage = nil) or not ',.pas,.dpr,.dpk,.inc,.lpr,.pp,'.Contains(
           ',' + LowerCase(ExtractFileExt(Tabs.ActivePage.Hint)) + ',') then
           Exit;
-        var Formatted := FormatPascal(Editor.Text, Options.FormatOptions);
+        var Formatted: string;
+        if not FormatPascalChecked(Editor.Text, FormatOptionsFor(Tabs.ActivePage.Hint), Formatted) then
+        begin
+          Log(SRes(@SFormatUnsafe, [ExtractFileName(Tabs.ActivePage.Hint)]));
+          Exit;
+        end;
         if Formatted.Replace(#13#10, #10).TrimRight = Editor.Text.Replace(#13#10, #10).TrimRight then
           Exit;
         var Caret := Editor.TextPosition;
@@ -4079,11 +4096,83 @@ begin
   end;
 end;
 
+function TIdeShell.FormatOptionsFor(const AFileName: string): TFormatOptions;
+begin
+  Result := Options.FormatOptions;
+  { a project's own: .formatter.json in the file's folder or one above it, up to the project's }
+  var Folder := ExtractFilePath(ExpandFileName(AFileName));
+  { inside the project: up to its folder; else the file's folder only }
+  var Project := if FFolder <> '' then IncludeTrailingPathDelimiter(ExpandFileName(FFolder)) else '';
+  var Top := if (Project <> '') and SameText(Copy(Folder, 1, Length(Project)), Project) then Project else Folder;
+  while (Folder <> '') and SameText(Copy(Folder, 1, Length(Top)), Top) do
+  begin
+    var Settings := Folder + '.formatter.json';
+    if FileExists(Settings) then
+    begin
+      FormatOptionsFromJson(TFile.ReadAllText(Settings, TEncoding.UTF8), Result);
+      Exit;
+    end;
+    var Parent := ExtractFilePath(ExcludeTrailingPathDelimiter(Folder));
+    if SameText(Parent, Folder) then
+      Break;
+    Folder := Parent;
+  end;
+end;
+
+function TIdeShell.FormatSources(const AFolder: string; AAsk: Boolean): TArray<Integer>;
+begin
+  Result := [0, 0, 0];
+  var Sources := SearchFiles('*.pas;*.dpr;*.dpk;*.inc', AFolder);
+  if Sources = nil then
+    Exit;
+  if AAsk and (UI.Dialogs.ShowMessageBox(SRes(@SFormatProjectConfirm, [Length(Sources)]), mkConfirmation,
+    [mbnYes, mbnNo]) <> IDYES) then
+    Exit;
+  for var FileName in Sources do
+  begin
+    var Editor := EditorForFile(FileName);
+    var Before := if Assigned(Editor) then Editor.Text else UnitText(FileName);
+    var Formatted: string;
+    if not FormatPascalChecked(Before, FormatOptionsFor(FileName), Formatted) then
+    begin
+      Inc(Result[2]);
+      Log(SRes(@SFormatUnsafe, [ExtractFileName(FileName)]));
+      Continue;
+    end;
+    if Formatted.Replace(#13#10, #10).TrimRight = Before.Replace(#13#10, #10).TrimRight then
+    begin
+      Inc(Result[1]);
+      Continue;
+    end;
+    Inc(Result[0]);
+    if Assigned(Editor) then
+      { open: in the editor (undone there, saved with it) }
+      ReplaceEditorText(Editor, Formatted.TrimRight([#13, #10]))
+    else
+    begin
+      { on disk: its byte order mark kept }
+      var HadMark := False;
+      var Head := TFile.ReadAllBytes(FileName);
+      HadMark := (Length(Head) >= 3) and (Head[0] = $EF) and (Head[1] = $BB) and (Head[2] = $BF);
+      if HadMark then
+        TFile.WriteAllText(FileName, Formatted, TEncoding.UTF8)
+      else
+        TFile.WriteAllText(FileName, Formatted, TUTF8Encoding.Create(False));
+    end;
+  end;
+  Log(SRes(@SFormatProjectDone, [Result[0], Result[1], Result[2]]));
+end;
+
 procedure TIdeShell.FormatOnSave(AEditor: TSCCodeEditor; const AFileName: string);
 begin
   if not Options.FormatOnSave or not ',.pas,.dpr,.dpk,.inc,.lpr,.pp,'.Contains(',' + LowerCase(ExtractFileExt(AFileName)) + ',') then
     Exit;
-  var Formatted := FormatPascal(AEditor.Text, Options.FormatOptions);
+  var Formatted: string;
+  if not FormatPascalChecked(AEditor.Text, FormatOptionsFor(AFileName), Formatted) then
+  begin
+    Log(SRes(@SFormatUnsafe, [ExtractFileName(AFileName)]));
+    Exit;
+  end;
   if Formatted.Replace(#13#10, #10).TrimRight = AEditor.Text.Replace(#13#10, #10).TrimRight then
     Exit;
   var Caret := AEditor.TextPosition;
@@ -8163,16 +8252,70 @@ begin
     Pages[Index].Visible := Assigned(Node) and (Node.Hint = IntToStr(Index));
 end;
 
+const
+  KeywordCaseNames: array[TKeywordCase] of string = ('', 'lower', 'upper');
+
+{ the formatter's options as a file's text (a profile, a project's .formatter.json) }
+function FormatOptionsToJson(const AOptions: TFormatOptions): string;
+begin
+  var Doc := JsonObjectOf(['indentSize', AOptions.IndentSize, 'maxBlankLines', AOptions.MaxBlankLines,
+    'spaceAfterComma', AOptions.SpaceAfterComma, 'spaceAroundAssign', AOptions.SpaceAroundAssign,
+    'keywordCase', KeywordCaseNames[AOptions.KeywordCase]]);
+  try
+    Result := Doc.ToJSON(False);
+  finally
+    Doc.Free;
+  end;
+end;
+
+{ AJson's options over AOptions (the ones it has); False: not a JSON object }
+function FormatOptionsFromJson(const AJson: string; var AOptions: TFormatOptions): Boolean;
+begin
+  var Doc := ParseJsonObject(AJson);
+  Result := Doc <> nil;
+  if not Result then
+    Exit;
+  try
+    if Doc.Contains('indentSize') then
+      AOptions.IndentSize := EnsureRange(Doc.I['indentSize'], 1, 8);
+    if Doc.Contains('maxBlankLines') then
+      AOptions.MaxBlankLines := EnsureRange(Doc.I['maxBlankLines'], 0, 9);
+    if Doc.Contains('spaceAfterComma') then
+      AOptions.SpaceAfterComma := Doc.B['spaceAfterComma'];
+    if Doc.Contains('spaceAroundAssign') then
+      AOptions.SpaceAroundAssign := Doc.B['spaceAroundAssign'];
+    if Doc.Contains('keywordCase') then
+      AOptions.KeywordCase := if SameText(Doc.S['keywordCase'], 'lower') then kcLower
+        else if SameText(Doc.S['keywordCase'], 'upper') then kcUpper else kcAsIs;
+  finally
+    Doc.Free;
+  end;
+end;
+
+{ the folder of the formatter's profiles (one .json each, its name the profile's) }
+function FormatProfilesFolder: string;
+begin
+  Result := IncludeTrailingPathDelimiter(GetEnvironmentVariable('LOCALAPPDATA')) + 'Lumi\lumiStudio\formatter\';
+end;
+
 type
-  { Options > Formatter: its controls, the preview formatted again as they change }
+  { Options > Formatter: its controls, the preview formatted again as they change; the profiles (Default, the
+    saved ones), import and export }
   TFormatPage = class(TComponent)
   public
     Indent, BlankLines: TSpinEdit;
     CommaSpace, AssignSpace: TSCCheckBox;
     Keywords: TRadioGroup;
     Preview: TMemo;
+    Profile: TComboBox;
+    Window: HWND;
     function Chosen: TFormatOptions;
+    procedure Show(const AOptions: TFormatOptions);
     procedure Changed(Sender: TObject);
+    procedure FillProfiles(const ASelect: string);
+    procedure ProfileChange(Sender: TObject);
+    procedure ImportClick(Sender: TObject);
+    procedure ExportClick(Sender: TObject);
   end;
 
 const
@@ -8193,6 +8336,80 @@ end;
 procedure TFormatPage.Changed(Sender: TObject);
 begin
   Preview.Text := FormatPascal(FormatSample, Chosen).TrimRight([#13, #10]);
+end;
+
+procedure TFormatPage.Show(const AOptions: TFormatOptions);
+begin
+  Indent.Value := AOptions.IndentSize;
+  BlankLines.Value := AOptions.MaxBlankLines;
+  CommaSpace.Checked := AOptions.SpaceAfterComma;
+  AssignSpace.Checked := AOptions.SpaceAroundAssign;
+  Keywords.ItemIndex := Ord(AOptions.KeywordCase);
+  Changed(nil);
+end;
+
+procedure TFormatPage.FillProfiles(const ASelect: string);
+begin
+  Profile.Items.Clear;
+  Profile.Items.Add(SRes(@SFormatProfileDefault));
+  if DirectoryExists(FormatProfilesFolder) then
+    for var FileName in TDirectory.GetFiles(FormatProfilesFolder, '*.json') do
+      Profile.Items.Add(ChangeFileExt(ExtractFileName(FileName), ''));
+  Profile.ItemIndex := Max(0, Profile.Items.IndexOf(ASelect));
+end;
+
+procedure TFormatPage.ProfileChange(Sender: TObject);
+begin
+  var Options := TFormatOptions.Default;
+  if Profile.ItemIndex > 0 then
+  begin
+    var FileName := FormatProfilesFolder + Profile.Items[Profile.ItemIndex] + '.json';
+    if FileExists(FileName) then
+      FormatOptionsFromJson(TFile.ReadAllText(FileName, TEncoding.UTF8), Options);
+  end;
+  Show(Options);
+end;
+
+procedure TFormatPage.ImportClick(Sender: TObject);
+begin
+  var FileDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+  try
+    FileDialog.Filter := 'Formatter (*.json)|*.json';
+    if not FileDialog.Execute(Window) then
+      Exit;
+    var Options := TFormatOptions.Default;
+    if not FormatOptionsFromJson(TFile.ReadAllText(FileDialog.FileName, TEncoding.UTF8), Options) then
+      Exit;
+    { kept as a profile of its own name (a project's .formatter.json: the folder's) }
+    var Name := ChangeFileExt(ExtractFileName(FileDialog.FileName), '');
+    if (Name = '') or (Name = '.formatter') then
+      Name := ExtractFileName(ExcludeTrailingPathDelimiter(ExtractFilePath(FileDialog.FileName)));
+    ForceDirectories(FormatProfilesFolder);
+    TFile.WriteAllText(FormatProfilesFolder + Name + '.json', FormatOptionsToJson(Options), TEncoding.UTF8);
+    FillProfiles(Name);
+    Show(Options);
+  finally
+    FileDialog.Free;
+  end;
+end;
+
+procedure TFormatPage.ExportClick(Sender: TObject);
+begin
+  var SaveDialog := UI.Dialogs.TFileSaveDialog.Create(nil);
+  try
+    SaveDialog.DefaultExt := 'json';
+    SaveDialog.Filter := 'Formatter (*.json)|*.json';
+    ForceDirectories(FormatProfilesFolder);
+    SaveDialog.InitialDir := FormatProfilesFolder;
+    if not SaveDialog.Execute(Window) then
+      Exit;
+    TFile.WriteAllText(SaveDialog.FileName, FormatOptionsToJson(Chosen), TEncoding.UTF8);
+    { saved among the profiles: one of them now }
+    if SameText(ExtractFilePath(ExpandFileName(SaveDialog.FileName)), FormatProfilesFolder) then
+      FillProfiles(ChangeFileExt(ExtractFileName(SaveDialog.FileName), ''));
+  finally
+    SaveDialog.Free;
+  end;
 end;
 
 procedure TIdeShell.OptionsDialog;
@@ -8385,6 +8602,28 @@ begin
     Formatter.CommaSpace.OnClick := Formatter.Changed;
     Formatter.AssignSpace.OnClick := Formatter.Changed;
     Formatter.Keywords.OnClick := Formatter.Changed;
+    { the profiles: Default and the saved ones; import, export (a profile, a project's .formatter.json) }
+    Formatter.Window := Dialog.Handle;
+    var ProfileLabel := TSCLabel.Create(Dialog);
+    ProfileLabel.Parent := FormatPage;
+    ProfileLabel.Caption := SRes(@SFormatProfile);
+    ProfileLabel.SetBounds(16, 278, 60, 20);
+    Formatter.Profile := TComboBox.Create(Dialog);
+    Formatter.Profile.Parent := FormatPage;
+    Formatter.Profile.SetBounds(80, 274, 186, 28);
+    Formatter.FillProfiles('');
+    Formatter.Profile.ItemIndex := -1;
+    Formatter.Profile.OnChange := Formatter.ProfileChange;
+    var ImportButton := TSCButton.Create(Dialog);
+    ImportButton.Parent := FormatPage;
+    ImportButton.Caption := SRes(@SFormatImport);
+    ImportButton.SetBounds(16, 308, 122, 28);
+    ImportButton.OnClick := Formatter.ImportClick;
+    var ExportButton := TSCButton.Create(Dialog);
+    ExportButton.Parent := FormatPage;
+    ExportButton.Caption := SRes(@SFormatExport);
+    ExportButton.SetBounds(144, 308, 122, 28);
+    ExportButton.OnClick := Formatter.ExportClick;
     Formatter.Changed(nil);
     Holder.Tree.OnSelectionChange := Holder.TreeSelected;
     if Dialog.ShowModal <> mrOk then
@@ -20285,6 +20524,39 @@ begin
       Pump;
       Check('theme: dark and back', WentDark and not SCTheme.IsDarkTheme and
         (TIdeOptions.FromJson('{"theme":"dark"}').Theme = 'dark'), BoolToStr(WentDark, True));
+      { the formatter: the token check (a changed word, a removed one: not the same code), the options' file (a
+        profile, a project's), a project's .formatter.json over Tools > Options', Format Project Sources in a
+        folder (one source changed, one already formatted, one whose code would change - none here) }
+      var FormatSafe: string;
+      var CheckedOk := FormatPascalChecked(FormatSample, TFormatOptions.Default, FormatSafe) and
+        (FormatSafe <> FormatSample) and SameTokens('Begin A:=B; End;', 'begin A := b; end;') and
+        not SameTokens('a := b;', 'a := c;') and not SameTokens('a := b;', 'a := b; c;');
+      var FormatRoundTrip := TFormatOptions.Default;
+      FormatRoundTrip.IndentSize := 4;
+      FormatRoundTrip.KeywordCase := kcUpper;
+      FormatRoundTrip.SpaceAfterComma := False;
+      var FormatReadBack := TFormatOptions.Default;
+      var JsonOk := FormatOptionsFromJson(FormatOptionsToJson(FormatRoundTrip), FormatReadBack) and (FormatReadBack.IndentSize = 4) and
+        (FormatReadBack.KeywordCase = kcUpper) and not FormatReadBack.SpaceAfterComma and
+        not FormatOptionsFromJson('not json', FormatReadBack);
+      var FormatFolder := TPath.Combine(ExtractFilePath(ExpandFileName(ParamStr(1))), 'formatsources');
+      if DirectoryExists(FormatFolder) then
+        TDirectory.Delete(FormatFolder, True);
+      ForceDirectories(FormatFolder);
+      TFile.WriteAllText(TPath.Combine(FormatFolder, 'Messy.pas'), 'unit Messy;' + #13#10 + 'interface' + #13#10 +
+        'implementation' + #13#10 + 'procedure P;' + #13#10 + 'var' + #13#10 + 'I:Integer;' + #13#10 + 'begin' +
+        #13#10 + 'I:=1;' + #13#10 + 'end;' + #13#10 + 'end.' + #13#10, TUTF8Encoding.Create(False));
+      TFile.WriteAllText(TPath.Combine(FormatFolder, 'Tidy.pas'), FormatPascal('unit Tidy;' + #10 + 'interface' + #10 +
+        'implementation' + #10 + 'end.', TFormatOptions.Default), TUTF8Encoding.Create(False));
+      TFile.WriteAllText(TPath.Combine(FormatFolder, '.formatter.json'), '{"indentSize":4}', TUTF8Encoding.Create(False));
+      var ProjectIndent := Shell.FormatOptionsFor(TPath.Combine(FormatFolder, 'Messy.pas')).IndentSize;
+      var Counts := Shell.FormatSources(FormatFolder, False);
+      var MessyAfter := TFile.ReadAllText(TPath.Combine(FormatFolder, 'Messy.pas'));
+      TDirectory.Delete(FormatFolder, True);
+      Check('formatter: the token check, profiles, a project''s options, format project sources', CheckedOk and JsonOk and
+        (ProjectIndent = 4) and (Length(Counts) = 3) and (Counts[0] = 1) and (Counts[1] = 1) and (Counts[2] = 0) and
+        MessyAfter.Contains('    I := 1;'), Format('%s %s indent %d counts %d %d %d', [BoolToStr(CheckedOk, True),
+        BoolToStr(JsonOk, True), ProjectIndent, Counts[0], Counts[1], Counts[2]]));
       { the language in the options (the next start's): written, read back; the system's when none }
       var LanguageOptions := TIdeOptions.Defaults;
       LanguageOptions.Language := 'en';

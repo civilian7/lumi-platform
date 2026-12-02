@@ -28,6 +28,13 @@ function IsReservedWord(const AWord: string): Boolean;
 function FormatPascal(const AText: string): string; overload;
 function FormatPascal(const AText: string; const AOptions: TFormatOptions): string; overload;
 
+{ do ABefore and AAfter have the same code: their tokens one by one (words in any case - reserved words' case is
+  the formatter's to change; comments and spaces not counted) }
+function SameTokens(const ABefore, AAfter: string): Boolean;
+{ AText formatted (AFormatted), only when the code stays the same (SameTokens): False - the formatter would have
+  changed the code, AFormatted is AText }
+function FormatPascalChecked(const AText: string; const AOptions: TFormatOptions; out AFormatted: string): Boolean;
+
 implementation
 
 uses
@@ -394,6 +401,35 @@ begin
     SetLength(Output, Length(Output) - 1);
   Output := Reindent(Output, Step);
   Result := CasedKeywords(string.Join(#13#10, Output) + #13#10, AOptions.KeywordCase);
+end;
+
+function SameTokens(const ABefore, AAfter: string): Boolean;
+begin
+  var Before := Tokenize(ABefore);
+  var After := Tokenize(AAfter);
+  if Length(Before) <> Length(After) then
+    Exit(False);
+  for var Index := 0 to High(Before) do
+  begin
+    if Before[Index].Kind <> After[Index].Kind then
+      Exit(False);
+    if Before[Index].Kind = tkIdentifier then
+    begin
+      if Before[Index].Lower <> After[Index].Lower then
+        Exit(False);
+    end
+    else if Before[Index].Text <> After[Index].Text then
+      Exit(False);
+  end;
+  Result := True;
+end;
+
+function FormatPascalChecked(const AText: string; const AOptions: TFormatOptions; out AFormatted: string): Boolean;
+begin
+  AFormatted := FormatPascal(AText, AOptions);
+  Result := SameTokens(AText, AFormatted);
+  if not Result then
+    AFormatted := AText;
 end;
 
 end.

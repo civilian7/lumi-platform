@@ -210,6 +210,7 @@ project|프로젝트(&P)|&Project|
   project.compileAll|모든 프로젝트 컴파일(&M)|Co&mpile All Projects|
   project.buildAll|모든 프로젝트 빌드(&U)|B&uild All Projects|
   -
+  project.formatSources|소스 서식 정리(&F)|&Format Project Sources|
   project.information|정보(&I)|&Information|
   -
   project.resources|리소스와 이미지(&G)...|Resources and Ima&ges...|

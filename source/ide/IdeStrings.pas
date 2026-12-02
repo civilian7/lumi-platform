@@ -83,6 +83,11 @@ resourcestring
   SDockTabsBottom = '아래(&B)';
   SDockTabsLeft = '왼쪽(&L)';
   SDockTabsRight = '오른쪽(&R)';
+  SMenuSelection = '선택(&E)';
+  SSelectNextOccurrence = '다음 같은 것 선택(&N)';
+  SSelectAllOccurrences = '같은 것 모두 선택(&A)';
+  SAddCaretAbove = '위에 캐럿 추가(&U)';
+  SAddCaretBelow = '아래에 캐럿 추가(&D)';
   SPromptFileName = '이름';
   SDeclarationNotFound = '선언을 찾지 못했습니다';
   SParameterHint = '매개변수 힌트';
@@ -397,7 +402,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..362] of TSCResStringItem = (
+  IdeStringItems: array[0..367] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -465,6 +470,11 @@ const
     (Res: @SDockTabsBottom; Name: 'SDockTabsBottom'),
     (Res: @SDockTabsLeft; Name: 'SDockTabsLeft'),
     (Res: @SDockTabsRight; Name: 'SDockTabsRight'),
+    (Res: @SMenuSelection; Name: 'SMenuSelection'),
+    (Res: @SSelectNextOccurrence; Name: 'SSelectNextOccurrence'),
+    (Res: @SSelectAllOccurrences; Name: 'SSelectAllOccurrences'),
+    (Res: @SAddCaretAbove; Name: 'SAddCaretAbove'),
+    (Res: @SAddCaretBelow; Name: 'SAddCaretBelow'),
     (Res: @SPromptFileName; Name: 'SPromptFileName'),
     (Res: @SDeclarationNotFound; Name: 'SDeclarationNotFound'),
     (Res: @SParameterHint; Name: 'SParameterHint'),

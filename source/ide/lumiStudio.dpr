@@ -2322,6 +2322,27 @@ begin
       if Assigned(ActiveEditor) and not ActiveEditor.MacroIsEmpty then
         ActiveEditor.MacroPlay;
     end, 'edit', '', '', '', Self);
+  { several carets (Edit > Selection): the next place of the selected text, all of them, a caret above or below }
+  RegisterCommand('edit.selectNextOccurrence', function: string begin Result := SRes(@SSelectNextOccurrence); end,
+    procedure(ACall: TCommandCall) begin if Assigned(ActiveEditor) then ActiveEditor.SelectNextOccurrence; end, 'edit',
+    'Shift+Alt+.', '', '', Self);
+  RegisterCommand('edit.selectAllOccurrences', function: string begin Result := SRes(@SSelectAllOccurrences); end,
+    procedure(ACall: TCommandCall)
+    begin
+      if Assigned(ActiveEditor) then
+      begin
+        { from no selection: the word first, then all its places }
+        if not ActiveEditor.SelectionAvailable and (ActiveEditor.MultiCaretCount = 0) then
+          ActiveEditor.SelectNextOccurrence;
+        ActiveEditor.SelectNextOccurrence(True);
+      end;
+    end, 'edit', 'Shift+Alt+;', '', '', Self);
+  RegisterCommand('edit.addCaretAbove', function: string begin Result := SRes(@SAddCaretAbove); end,
+    procedure(ACall: TCommandCall) begin if Assigned(ActiveEditor) then ActiveEditor.AddCaretVertically(False); end, 'edit',
+    'Ctrl+Alt+Up', '', '', Self);
+  RegisterCommand('edit.addCaretBelow', function: string begin Result := SRes(@SAddCaretBelow); end,
+    procedure(ACall: TCommandCall) begin if Assigned(ActiveEditor) then ActiveEditor.AddCaretVertically(True); end, 'edit',
+    'Ctrl+Alt+Down', '', '', Self);
   RegisterCommand('edit.duplicateLine', function: string begin Result := SRes(@SDuplicateLine); end,
     procedure(ACall: TCommandCall) begin DuplicateLine(ActiveEditor); end, 'edit', 'Shift+Alt+D', '', '', Self);
   RegisterCommand('edit.surround.begin', function: string begin Result := SRes(@SSurroundWith) + ' begin..end'; end,
@@ -6103,6 +6124,8 @@ begin
     '>' + SRes(@SMenuFolding), 'editor.foldCurrent', 'editor.unfoldCurrent', '-', 'editor.foldMethods', 'editor.foldTypes',
     'editor.foldRegions', '-', 'editor.foldAll', 'editor.unfoldAll', '<', '-',
     'edit.cut', 'edit.copy', 'edit.paste', '-',
+    '>' + SRes(@SMenuSelection), 'edit.selectNextOccurrence', 'edit.selectAllOccurrences', '-', 'edit.addCaretAbove',
+      'edit.addCaretBelow', '<',
     'edit.duplicateLine', 'git.blameLine', '-',
     '>' + SRes(@SMenuEncoding), 'editor.encoding.utf8', 'editor.encoding.utf8bom', 'editor.encoding.utf16le',
       'editor.encoding.utf16be', 'editor.encoding.ansi', '<', '-'];
@@ -7246,6 +7269,9 @@ begin
       BottomDock.Top := EditorArea.ClientHeight;
       EditorBar.Top := BottomDock.Top - 1;
     end;
+    { at once (the next paint would too, later) }
+    Realign;
+    EditorArea.Realign;
   end;
   if LeftDock.Docking.TabPosition <> TabSideOf(Options.LeftTabs) then
     LeftDock.Docking.TabPosition := TabSideOf(Options.LeftTabs);
@@ -19052,6 +19078,39 @@ begin
       Shell.RestoreWindowPlace(PlaceBefore);
       Check('window place kept', (PlaceBefore <> '') and (Shell.WindowPlaceText = PlaceBefore) and
         (TIdeOptions.FromJson('{"windowPlace":"1,2,3,4,0"}').WindowPlace = '1,2,3,4,0'), PlaceBefore + ' / ' + Shell.WindowPlaceText);
+      { several carets: the word at the caret, its next place, all of them; typing replaces each; carets above and below }
+      { (the tab in front comes back after it: the designer's checks below want theirs) }
+      var PageBeforeCarets := Shell.Tabs.ActivePage;
+      var CaretEditor := Shell.OpenFile(TPath.Combine(Shell.FFolder, 'Hello.pas'));
+      if Assigned(CaretEditor) then
+      begin
+        var CaretTextBefore := CaretEditor.Text;
+        CaretEditor.Text := 'var Alpha, Beta: Integer;' + sLineBreak + 'begin' + sLineBreak + '  Alpha := Beta + Alpha;' + sLineBreak + 'end.';
+        CaretEditor.TextPosition := GetPosition(6, 0);
+        CaretEditor.SelectNextOccurrence;
+        var WordPicked := CaretEditor.SelectedText;
+        CaretEditor.SelectNextOccurrence;
+        var AfterNext := CaretEditor.MultiCaretCount;
+        CaretEditor.SelectNextOccurrence(True);
+        var AfterAll := CaretEditor.MultiCaretCount;
+        CaretEditor.CommandProcessor(TKeyCommands.Char, 'X', nil);
+        var Typed := CaretEditor.Text;
+        CaretEditor.ClearMultiCarets;
+        CaretEditor.TextPosition := GetPosition(1, 1);
+        CaretEditor.AddCaretVertically(True);
+        var Vertical := CaretEditor.MultiCaretCount;
+        CaretEditor.ClearMultiCarets;
+        CaretEditor.Text := CaretTextBefore;
+        CaretEditor.Modified := False;
+        Check('several carets: next and all occurrences', (WordPicked = 'Alpha') and (AfterNext = 2) and (AfterAll = 3) and
+          Typed.Contains('var X, Beta') and Typed.Contains('X := Beta + X;') and (Vertical = 2),
+          Format('%s %d %d %d / %s', [WordPicked, AfterNext, AfterAll, Vertical, Typed.Replace(sLineBreak, ' | ')]));
+      end
+      else
+        Check('several carets: next and all occurrences', False, 'no editor');
+      if Assigned(PageBeforeCarets) then
+        Shell.Tabs.ActivePage := PageBeforeCarets;
+      Pump;
       { the dock's options: the bottom group full width (under the side groups), the bottom tabs at the bottom; back again }
       var EditorWidth := Shell.BottomDock.Width;
       Shell.Options.BottomFullWidth := True;

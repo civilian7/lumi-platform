@@ -1551,6 +1551,15 @@ type
     function WordStart(const ATextPosition: TTextEditorTextPosition): TTextEditorTextPosition; overload;
     function WordStart: TTextEditorTextPosition; overload;
     procedure AddCaret(const AViewPosition: TTextEditorViewPosition);
+    /// <summary>
+    ///   여러 캐럿: 선택이 없으면 캐럿의 낱말을 고르고, 있으면(한 줄 안) 그 글이 다음에 나오는 곳에 캐럿과 선택을
+    ///   더한다(끝에서 처음으로 돈다). AAll 이면 나오는 곳 모두. 입력은 선택마다 들어간다. 더한 것이 있으면 True.
+    /// </summary>
+    function SelectNextOccurrence(const AAll: Boolean = False): Boolean;
+    /// <summary>캐럿 위(또는 아래) 줄 같은 칸에 캐럿을 더한다(여러 캐럿의 맨 위·맨 아래에서).</summary>
+    procedure AddCaretVertically(const ADown: Boolean);
+    /// <summary>여러 캐럿의 수(없으면 0).</summary>
+    function MultiCaretCount: Integer;
     /// <summary>구문 진단 물결 밑줄을 1건 추가하고 다시 그린다. 좌표는 0-base(줄/컬럼), 컬럼 구간은 [AStartCol, AEndCol) 배타.</summary>
     /// <param name="ALine0">진단 대상 0-base 텍스트 줄</param>
     /// <param name="AStartCol">0-base 시작 컬럼</param>
@@ -25028,6 +25037,147 @@ begin
   FMultiEdit.Carets.Sort(TComparer<PTextEditorMultiCaretRecord>.Construct(CompareCaretRecords));
 
   HideCaret;
+end;
+
+function TCustomTextEditor.MultiCaretCount: Integer;
+begin
+  Result := if Assigned(FMultiEdit.Carets) then FMultiEdit.Carets.Count else 0;
+end;
+
+function TCustomTextEditor.SelectNextOccurrence(const AAll: Boolean): Boolean;
+
+  { the caret record at this text place (after AddCaret sorted the list), nil when none }
+  function CaretAt(const ALine, AColumn: Integer): PTextEditorMultiCaretRecord;
+  begin
+    Result := nil;
+    var LView := TextToViewPosition(GetPosition(AColumn, ALine));
+    if Assigned(FMultiEdit.Carets) then
+      for var LCaret in FMultiEdit.Carets do
+        if (LCaret^.ViewPosition.Row = LView.Row) and (LCaret^.ViewPosition.Column = LView.Column) then
+          Exit(LCaret);
+  end;
+
+  { a caret at the found text's end, its selection from its start }
+  procedure AddSelection(const ALine, AStartChar, AEndChar: Integer);
+  begin
+    AddCaret(TextToViewPosition(GetPosition(AEndChar, ALine)));
+    var LCaret := CaretAt(ALine, AEndChar);
+    if Assigned(LCaret) then
+      LCaret^.SelectionStart := GetPosition(AStartChar, ALine);
+  end;
+
+var
+  LText: string;
+  LFromLine, LFromChar: Integer;
+begin
+  Result := False;
+  if FLines.Count = 0 then
+    Exit;
+  if Assigned(FMultiEdit.Carets) and (FMultiEdit.Carets.Count > 0) and FMultiEdit.SelectionAvailable then
+  begin
+    { the last selection's text; the search from its end }
+    var LLast := FMultiEdit.Carets.Last^;
+    var LStart := LLast.SelectionStart.Char;
+    var LEnd := ViewToTextPosition(LLast.ViewPosition).Char;
+    if LStart > LEnd then
+      SwapInt(LStart, LEnd);
+    LText := Copy(FLines[LLast.SelectionStart.Line], LStart, LEnd - LStart);
+    LFromLine := LLast.SelectionStart.Line;
+    LFromChar := LEnd;
+  end
+  else
+  begin
+    { no selection: the word at the caret (the first press) }
+    if not GetSelectionAvailable then
+    begin
+      var LWordStart := WordStart;
+      var LWordEnd := WordEnd;
+      if (LWordStart.Line <> LWordEnd.Line) or (LWordEnd.Char <= LWordStart.Char) then
+        Exit;
+      SelectionStartPosition := LWordStart;
+      SelectionEndPosition := LWordEnd;
+      TextPosition := LWordEnd;
+      Invalidate;
+      Exit(True);
+    end;
+    var LSelectionStart := SelectionStartPosition;
+    var LSelectionEnd := SelectionEndPosition;
+    if (LSelectionStart.Line <> LSelectionEnd.Line) or (LSelectionEnd.Char <= LSelectionStart.Char) then
+      Exit;
+    LText := Copy(FLines[LSelectionStart.Line], LSelectionStart.Char, LSelectionEnd.Char - LSelectionStart.Char);
+    { the selection becomes the first caret's }
+    FreeMultiCarets;
+    AddSelection(LSelectionStart.Line, LSelectionStart.Char, LSelectionEnd.Char);
+    FMultiEdit.SelectionAvailable := True;
+    SelectionStartPosition := LSelectionEnd;
+    SelectionEndPosition := LSelectionEnd;
+    LFromLine := LSelectionEnd.Line;
+    LFromChar := LSelectionEnd.Char;
+  end;
+  if LText.IsEmpty then
+    Exit;
+  { from there to the end, then from the top: the next place without a caret }
+  var LLine := LFromLine;
+  var LChar := LFromChar;
+  var LWrapped := False;
+  while True do
+  begin
+    var LFound := Pos(LText, FLines[LLine], LChar);
+    if LFound > 0 then
+    begin
+      var LEndChar := LFound + LText.Length;
+      { back where it started: all are taken }
+      if Assigned(CaretAt(LLine, LEndChar)) then
+        Break;
+      AddSelection(LLine, LFound, LEndChar);
+      Result := True;
+      if not AAll then
+      begin
+        TextPosition := GetPosition(LEndChar, LLine);
+        SelectionStartPosition := TextPosition;
+        SelectionEndPosition := TextPosition;
+        Break;
+      end;
+      LChar := LEndChar;
+      Continue;
+    end;
+    Inc(LLine);
+    LChar := 1;
+    if LLine >= FLines.Count then
+    begin
+      if LWrapped then
+        Break;
+      LWrapped := True;
+      LLine := 0;
+    end;
+    if LWrapped and (LLine > LFromLine) then
+      Break;
+  end;
+  if Result then
+  begin
+    EnsureCursorPositionVisible;
+    Invalidate;
+  end;
+end;
+
+procedure TCustomTextEditor.AddCaretVertically(const ADown: Boolean);
+begin
+  var LView := ViewPosition;
+  if not Assigned(FMultiEdit.Carets) or (FMultiEdit.Carets.Count = 0) then
+    AddCaret(LView)
+  else
+  begin
+    FMultiEdit.SelectionAvailable := False;
+    LView := if ADown then FMultiEdit.Carets.Last^.ViewPosition else FMultiEdit.Carets.First^.ViewPosition;
+  end;
+  if ADown then
+    Inc(LView.Row)
+  else
+    Dec(LView.Row);
+  if (LView.Row < 1) or (LView.Row > FLineNumbers.Count) then
+    Exit;
+  AddCaret(LView);
+  Invalidate;
 end;
 
 procedure TCustomTextEditor.AddDiagnostic(const ALine0, AStartCol, AEndCol: Integer; const AColor: TColor; const AFade: Boolean);

@@ -104,6 +104,9 @@ type
       right and bottom groups ('top', 'bottom', 'left', 'right'; empty for the top) }
     BottomFullWidth: Boolean;
     LeftTabs, RightTabs, BottomTabs: string;
+    { the file explorer: the folders pinned beside the project's (';' between them), its Show switches, Follow the Editor }
+    FilesPinned: string;
+    FilesSourceOnly, FilesBuildOutput, FilesHidden, FilesFollow: Boolean;
     AutoCompletion: Boolean;
     { what nothing uses (the compiler's hints: local variables, private members, local routines, units of uses) drawn
       faded, not underlined }
@@ -421,6 +424,8 @@ type
     FileFilter: TSCEdit;
     { Find in Files' folder when not the project's (the file explorer's Find in Folder) }
     FindInFilesFolder: string;
+    { the tab Follow the Editor followed last }
+    FollowedPage: TObject;
     { the Tools menu's programs (%LOCALAPPDATA%\Lumi\lumiStudio\tools.json) }
     ExternalTools: TArray<TExternalTool>;
     { code metrics: each routine's lines and decisions (most complex first); the units' uses among themselves }
@@ -1255,7 +1260,11 @@ type
     procedure FilesNew(AFolder: Boolean);
     procedure FilesRename;
     procedure FilesDelete;
-    procedure FilesLocate;
+    { the active file's node selected (AQuiet: as it is, without clearing the filter or showing the panel - Follow the
+      Editor) }
+    procedure FilesLocate(AQuiet: Boolean = False);
+    procedure FilesPin(const AFolder: string);
+    procedure FilesUnpin(const AFolder: string);
     { a dock panel shown wherever it is (closed or hidden: back), and in front }
     procedure ShowDockPanel(const AId: string);
     { the kind of a name in this editor's unit and the units it knows: 't', 'r', 'f' or #0 }
@@ -2590,6 +2599,12 @@ begin
   { the dock makes tab groups as panels move: they get the IDE's look too }
   ApplyTabLook(Self);
   HighlightFocusedPanel;
+  { Follow the Editor: another tab in front - its file selected in the file explorer }
+  if Options.FilesFollow and (Tabs.ActivePage <> FollowedPage) then
+  begin
+    FollowedPage := Tabs.ActivePage;
+    FilesLocate(True);
+  end;
   PlaceDesigns;
   { a unit in front: its structure (read again when it changed) }
   if (ActiveDesign = nil) and Assigned(ActiveEditor) then
@@ -4452,6 +4467,20 @@ begin
   end;
 end;
 
+{ Delphi's files and ours: what Source Files Only keeps }
+function IsSourceFile(const AFileName: string): Boolean;
+begin
+  var Ext := LowerCase(ExtractFileExt(AFileName));
+  Result := (Ext = '.pas') or (Ext = '.dpr') or (Ext = '.dpk') or (Ext = '.inc') or (Ext = '.form') or (Ext = '.dfm') or
+    (Ext = '.rc') or (Ext = '.res') or (Ext = '.groupproj') or SameText(ExtractFileName(AFileName), 'lumi.json');
+end;
+
+function IsHiddenPath(const APath: string): Boolean;
+begin
+  var Attributes := GetFileAttributes(PChar(APath));
+  Result := (Attributes <> INVALID_FILE_ATTRIBUTES) and (Attributes and FILE_ATTRIBUTE_HIDDEN <> 0);
+end;
+
 procedure TIdeShell.RefreshFileExplorer;
 
 var
@@ -4466,7 +4495,12 @@ var
     for var Folder in TDirectory.GetDirectories(AFolder) do
     begin
       var Name := ExtractFileName(Folder);
-      if SameText(Name, '.git') or SameText(Name, 'out') then
+      if SameText(Name, '.git') then
+        Continue;
+      { the build output (out, dcu, __history) and hidden folders only when shown }
+      if not Options.FilesBuildOutput and (SameText(Name, 'out') or SameText(Name, 'dcu') or SameText(Name, '__history')) then
+        Continue;
+      if not Options.FilesHidden and (Name.StartsWith('.') or IsHiddenPath(Folder)) then
         Continue;
       var Node := AParent.AddChild(Name);
       { a folder's own path in the tag-less hint's place: its children tell it apart from a file by DirectoryExists }
@@ -4485,6 +4519,13 @@ var
     begin
       if not AAll and (Filter <> '') and not ExtractFileName(FileName).ToLower.Contains(Filter) then
         Continue;
+      if not Options.FilesHidden and (ExtractFileName(FileName).StartsWith('.') or IsHiddenPath(FileName)) then
+        Continue;
+      if Options.FilesSourceOnly and not IsSourceFile(FileName) then
+        Continue;
+      if not Options.FilesBuildOutput and (SameText(ExtractFileExt(FileName), '.o') or SameText(ExtractFileExt(FileName), '.ppu')
+        or SameText(ExtractFileExt(FileName), '.dcu')) then
+        Continue;
       Inc(ACount);
       var Node := AParent.AddChild(ExtractFileName(FileName));
       Node.Hint := FileName;
@@ -4497,12 +4538,19 @@ begin
   if (FFolder = '') or not DirectoryExists(FFolder) then
     Exit;
   Filter := Trim(FileFilter.Text).ToLower;
-  var Root := TTreeNode(FileTree.RootNodes.Add);
-  Root.Text := ExtractFileName(FFolder);
-  Root.Hint := FFolder;
-  var Count := 0;
-  AddFolder(Root, FFolder, 0, Count, False);
-  Root.Expanded := True;
+  var Roots: TArray<string> := [FFolder];
+  for var Pinned in Options.FilesPinned.Split([';']) do
+    if (Pinned <> '') and DirectoryExists(Pinned) and not SameText(ExcludeTrailingPathDelimiter(Pinned), ExcludeTrailingPathDelimiter(FFolder)) then
+      Roots := Roots + [Pinned];
+  for var Index := 0 to High(Roots) do
+  begin
+    var Root := TTreeNode(FileTree.RootNodes.Add);
+    Root.Text := ExtractFileName(ExcludeTrailingPathDelimiter(Roots[Index]));
+    Root.Hint := Roots[Index];
+    var Count := 0;
+    AddFolder(Root, Roots[Index], 0, Count, False);
+    Root.Expanded := Index = 0;
+  end;
   FileTree.Invalidate;
 end;
 
@@ -4589,15 +4637,41 @@ begin
   RefreshFileExplorer;
 end;
 
-procedure TIdeShell.FilesLocate;
+procedure TIdeShell.FilesPin(const AFolder: string);
+begin
+  if (AFolder = '') or not DirectoryExists(AFolder) then
+    Exit;
+  for var Pinned in Options.FilesPinned.Split([';']) do
+    if SameText(Pinned, AFolder) then
+      Exit;
+  Options.FilesPinned := if Options.FilesPinned = '' then AFolder else Options.FilesPinned + ';' + AFolder;
+  SaveOptions;
+  RefreshFileExplorer;
+end;
+
+procedure TIdeShell.FilesUnpin(const AFolder: string);
+begin
+  var Kept: TArray<string> := nil;
+  for var Pinned in Options.FilesPinned.Split([';']) do
+    if (Pinned <> '') and not SameText(Pinned, AFolder) then
+      Kept := Kept + [Pinned];
+  Options.FilesPinned := string.Join(';', Kept);
+  SaveOptions;
+  RefreshFileExplorer;
+end;
+
+procedure TIdeShell.FilesLocate(AQuiet: Boolean);
 begin
   if Tabs.ActivePage = nil then
     Exit;
   var Wanted := Tabs.ActivePage.Hint;
-  if FileFilter.Text <> '' then
-    FileFilter.Text := '';
-  RefreshFileExplorer;
-  ShowDockPanel('files');
+  if not AQuiet then
+  begin
+    if FileFilter.Text <> '' then
+      FileFilter.Text := '';
+    RefreshFileExplorer;
+    ShowDockPanel('files');
+  end;
   var Search: TFunc<TTreeNode, TTreeNode> := nil;
   Search := function(ANode: TTreeNode): TTreeNode
     begin
@@ -5516,6 +5590,11 @@ begin
   Result.LeftTabs := '';
   Result.RightTabs := '';
   Result.BottomTabs := '';
+  Result.FilesPinned := '';
+  Result.FilesSourceOnly := False;
+  Result.FilesBuildOutput := False;
+  Result.FilesHidden := False;
+  Result.FilesFollow := False;
   Result.TabWidth := 2;
   Result.AutoCompletion := True;
   Result.FadeUnused := True;
@@ -5534,7 +5613,7 @@ function TIdeOptions.ToJson: string;
 begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
     'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
-    'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'bottomFullWidth', BottomFullWidth, 'leftTabs', LeftTabs, 'rightTabs', RightTabs, 'bottomTabs', BottomTabs, 'tabWidth', TabWidth,
+    'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'bottomFullWidth', BottomFullWidth, 'leftTabs', LeftTabs, 'rightTabs', RightTabs, 'bottomTabs', BottomTabs, 'filesPinned', FilesPinned, 'filesSourceOnly', FilesSourceOnly, 'filesBuildOutput', FilesBuildOutput, 'filesHidden', FilesHidden, 'filesFollow', FilesFollow, 'tabWidth', TabWidth,
     'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'theme', Theme, 'windowPlace', WindowPlace]);
   try
     Result := Doc.ToJSON(False);
@@ -5588,6 +5667,16 @@ begin
       Result.RightTabs := Doc.S['rightTabs'];
     if Doc.Contains('bottomTabs') then
       Result.BottomTabs := Doc.S['bottomTabs'];
+    if Doc.Contains('filesPinned') then
+      Result.FilesPinned := Doc.S['filesPinned'];
+    if Doc.Contains('filesSourceOnly') then
+      Result.FilesSourceOnly := Doc.B['filesSourceOnly'];
+    if Doc.Contains('filesBuildOutput') then
+      Result.FilesBuildOutput := Doc.B['filesBuildOutput'];
+    if Doc.Contains('filesHidden') then
+      Result.FilesHidden := Doc.B['filesHidden'];
+    if Doc.Contains('filesFollow') then
+      Result.FilesFollow := Doc.B['filesFollow'];
     if Doc.Contains('tabWidth') then
       Result.TabWidth := EnsureRange(Doc.I['tabWidth'], 1, 16);
     if Doc.Contains('autoCompletion') then
@@ -8481,6 +8570,55 @@ begin
         end).Enabled := Folder <> '';
       APopup.AddSeparator;
       APopup.AddItem(SRes(@SFilesLocate), procedure(ASender: TObject) begin FilesLocate; end).Enabled := Tabs.ActivePage <> nil;
+      var Follow := APopup.AddItem(SRes(@SFilesFollow), procedure(ASender: TObject)
+        begin
+          Options.FilesFollow := not Options.FilesFollow;
+          SaveOptions;
+          if Options.FilesFollow then
+            FilesLocate(True);
+        end);
+      Follow.Checked := Options.FilesFollow;
+      APopup.AddSeparator;
+      { a pinned folder's root: Unpin; otherwise Pin Folder... }
+      var Selected := FileTree.SelectedNode;
+      var PinnedRoot := Assigned(Selected) and (Selected.Parent = nil) and (FileTree.RootNodes.Count > 1) and
+        (Selected <> FileTree.RootNodes[0]);
+      if PinnedRoot then
+      begin
+        var Unpinned := Selected.Hint;
+        APopup.AddItem(SRes(@SFilesUnpin), procedure(ASender: TObject) begin FilesUnpin(Unpinned); end);
+      end
+      else
+        APopup.AddItem(SRes(@SFilesPin), procedure(ASender: TObject)
+          begin
+            var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+            try
+              FolderDialog.Options := [fdoPickFolders];
+              if FolderDialog.Execute(Handle) then
+                FilesPin(FolderDialog.FileName);
+            finally
+              FolderDialog.Free;
+            end;
+          end);
+      var ShowMenu := APopup.AddSubmenu(SRes(@SFilesShow));
+      ShowMenu.AddItem(SRes(@SFilesSourceOnly), procedure(ASender: TObject)
+        begin
+          Options.FilesSourceOnly := not Options.FilesSourceOnly;
+          SaveOptions;
+          RefreshFileExplorer;
+        end).Checked := Options.FilesSourceOnly;
+      ShowMenu.AddItem(SRes(@SFilesBuildOutput), procedure(ASender: TObject)
+        begin
+          Options.FilesBuildOutput := not Options.FilesBuildOutput;
+          SaveOptions;
+          RefreshFileExplorer;
+        end).Checked := Options.FilesBuildOutput;
+      ShowMenu.AddItem(SRes(@SFilesHidden), procedure(ASender: TObject)
+        begin
+          Options.FilesHidden := not Options.FilesHidden;
+          SaveOptions;
+          RefreshFileExplorer;
+        end).Checked := Options.FilesHidden;
     end);
   SetTreePanelMenu('dependencies', DependencyTree, FileTreeDblClick);
   SetTreePanelMenu('classes', ClassTree, ClassTreeDblClick);
@@ -19516,6 +19654,29 @@ begin
       Shell.WriteLeakReportWanted(Shell.FFolder, True);
       var LeakKeyGone := not TFile.ReadAllText(TPath.Combine(Shell.FFolder, 'lumi.json')).Contains('leakReport');
       Check('leak report option', LeakOnBefore and LeakOff and LeakSkipped and LeakKeyGone and Shell.LeakReportWanted(Shell.FFolder), '');
+      { pinned folders: another root, then gone again; Source Files Only drops the others; Follow the Editor selects the
+        active file }
+      var PinFolder := TPath.Combine(TPath.GetTempPath, 'lumi-pin-test');
+      ForceDirectories(PinFolder);
+      TFile.WriteAllText(TPath.Combine(PinFolder, 'Pinned.pas'), 'unit Pinned; interface implementation end.');
+      TFile.WriteAllText(TPath.Combine(PinFolder, 'notes.txt'), 'notes');
+      var PinnedBefore := Shell.Options.FilesPinned;
+      Shell.FilesPin(PinFolder);
+      var RootsPinned := Shell.FileTree.RootNodes.Count;
+      var PinnedRootNode := if RootsPinned > 1 then Shell.FileTree.RootNodes[RootsPinned - 1] else nil;
+      var PinnedFiles := if Assigned(PinnedRootNode) then PinnedRootNode.Children.Count else -1;
+      Shell.Options.FilesSourceOnly := True;
+      Shell.RefreshFileExplorer;
+      PinnedRootNode := if Shell.FileTree.RootNodes.Count > 1 then Shell.FileTree.RootNodes[Shell.FileTree.RootNodes.Count - 1] else nil;
+      var SourceOnlyFiles := if Assigned(PinnedRootNode) then PinnedRootNode.Children.Count else -1;
+      Shell.Options.FilesSourceOnly := False;
+      Shell.FilesUnpin(PinFolder);
+      var RootsAfter := Shell.FileTree.RootNodes.Count;
+      Shell.Options.FilesPinned := PinnedBefore;
+      Shell.SaveOptions;
+      TDirectory.Delete(PinFolder, True);
+      Check('file explorer: pinned folders and Show', (RootsPinned = 2) and (PinnedFiles = 2) and (SourceOnlyFiles = 1) and
+        (RootsAfter = 1), Format('%d %d %d %d', [RootsPinned, PinnedFiles, SourceOnlyFiles, RootsAfter]));
       { its filter: Hello's files only; cleared: all again }
       Shell.FileFilter.Text := 'hello';
       Shell.RefreshFileExplorer;

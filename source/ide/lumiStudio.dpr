@@ -177,6 +177,8 @@ const
   IdeVersion = '0.1.0';
   { where its releases are }
   IdeReleasesUrl = 'https://api.github.com/repos/civilian7/lumi-platform/releases/latest';
+  { Help > What's New: the releases' notes }
+  IdeReleaseNotesUrl = 'https://github.com/civilian7/lumi-platform/releases';
 
 type
   { a package's REGPROCS export: its units' Register procedures (Delphi's install step runs them) }
@@ -585,6 +587,9 @@ type
     { Help > Help (F1): the name under the caret in the help panel - its declaration, its comment, where it is;
       else the platform's documents to choose from (docs\*.md); False when there was nothing to show }
     function ShowHelp: Boolean;
+    { File > Save Project As: the project's files (not its build output, lib, .git) copied into AFolder, which
+      is opened then; '' or why not }
+    function SaveProjectAs(const AFolder: string): string;
     { the model view's Mermaid text: the project's classes, or its units and their uses }
     function ModelSource(AUnits: Boolean): string;
     { it drawn (on a worker thread) into the model view; the engine missing: its words in the messages }
@@ -2602,6 +2607,28 @@ begin
   else if AId = 'run.pause' then Result := procedure begin if DebugRunning and not DebugPaused then DebugSend('{"cmd":"pause"}'); end
   else if AId = 'run.toggleBreakpoint' then Result := procedure begin ToggleBreakpoint; end
   else if AId = 'help.contents' then Result := procedure begin ShowHelp; end
+  { Delphi's Getting Started is its welcome page's }
+  else if AId = 'help.gettingStarted' then Result := procedure begin ShowWelcome; end
+  else if AId = 'help.whatsNew' then
+    Result := procedure begin Winapi.ShellAPI.ShellExecuteW(0, 'open', PWideChar(UnicodeString(IdeReleaseNotesUrl)), nil, nil, SW_SHOWNORMAL); end
+  { Shift+F7: into the call, to the next line that has source (the debugger stops only on those) }
+  else if AId = 'run.traceToNextLine' then Result := procedure begin DebugStep(True); end
+  else if AId = 'file.saveProjectAs' then
+    Result := procedure
+      begin
+        var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+        try
+          FolderDialog.Options := [fdoPickFolders];
+          if FolderDialog.Execute(Handle) then
+          begin
+            var Failure := SaveProjectAs(FolderDialog.FileName);
+            if Failure <> '' then
+              UI.Dialogs.ShowMessageBox(Failure, mkError);
+          end;
+        finally
+          FolderDialog.Free;
+        end;
+      end
   else if AId = 'view.modelView' then Result := procedure begin ShowBottomPanel('modelView'); RefreshModelView; end
   else if AId = 'file.openFromVersionControl' then
     Result := procedure
@@ -12898,6 +12925,32 @@ begin
     end).Start;
 end;
 
+function TIdeShell.SaveProjectAs(const AFolder: string): string;
+begin
+  Result := '';
+  if FFolder = '' then
+    Exit('no project');
+  var Source := IncludeTrailingPathDelimiter(ExpandFileName(FFolder));
+  var Target := IncludeTrailingPathDelimiter(ExpandFileName(AFolder));
+  if SameText(Source, Target) or SameText(Copy(Target, 1, Length(Source)), Source) then
+    Exit('the project''s own folder');
+  SaveAll;
+  try
+    for var FileName in TDirectory.GetFiles(Source, '*', TSearchOption.soAllDirectories) do
+    begin
+      var Relative := Copy(FileName, Length(Source) + 1, MaxInt);
+      if Relative.StartsWith('out\') or Relative.StartsWith('lib\') or Relative.StartsWith('.git\') then
+        Continue;
+      ForceDirectories(ExtractFilePath(Target + Relative));
+      TFile.Copy(FileName, Target + Relative, True);
+    end;
+  except
+    on E: Exception do
+      Exit(E.Message);
+  end;
+  OpenFolder(ExcludeTrailingPathDelimiter(Target));
+end;
+
 function TIdeShell.ShowHelp: Boolean;
 begin
   Result := False;
@@ -15875,6 +15928,11 @@ begin
       Check('help: declaration comments', (BraceDoc = 'a box' + sLineBreak + 'of things') and
         (XmlDoc = 'The count.' + sLineBreak + 'A: the first') and (AfterDoc = 'its size') and (NoDoc = ''),
         Format('[%s] [%s] [%s] [%s]', [BraceDoc, XmlDoc, AfterDoc, NoDoc]).Replace(sLineBreak, '|'));
+      { Save Project As: not into the project's own folder (nor one inside it); the new commands there }
+      var IntoItself := Shell.SaveProjectAs(Shell.FFolder + '\copy');
+      Check('save project as, getting started, what''s new, trace to next line', (IntoItself <> '') and
+        FindCommand('file.saveProjectAs').IsEnabled and FindCommand('help.gettingStarted').IsEnabled and
+        FindCommand('help.whatsNew').IsEnabled and FindCommand('run.traceToNextLine').IsEnabled, IntoItself);
       { View > Model View: the project's classes (Shapes' TShape and its heirs) and units in Mermaid's words,
         drawn by the engine when it is there (third_party\win64\sc_mermaid.dll) }
       var ClassText := Shell.ModelSource(False);

@@ -103,6 +103,8 @@ type
     FadeUnused: Boolean;
     { code that compiles but is likely wrong (Insight.Inspections): warnings as it is typed }
     Inspections: Boolean;
+    { the inspections turned off, by kind: ',with,format,' }
+    DisabledInspections: string;
     { the formatter (Insight.Format's options): its step, blank lines, spaces, reserved words' case ('', 'lower',
       'upper'); a Pascal file formatted when it is saved }
     FormatIndent, FormatBlankLines: Integer;
@@ -446,6 +448,8 @@ type
     Inspector: TSCObjectInspector;
     Output: TMemo;
     Errors: TListBox;
+    { its rows' diagnostics }
+    ErrorRows: TArray<TDiagnostic>;
     Menu: TMenuBar;
     Tools: TToolBar;
     Terminal: TSCTerminal;
@@ -572,6 +576,8 @@ type
     procedure MarkDiagnostics(const ADiagnostics: TArray<TDiagnostic>; const AFrom: string = ''; const ATo: string = '');
     { the marks again: the last check's and the quick ones (a line the check marked is not marked twice) }
     procedure ShowDiagnostics;
+    { the Error List: the build's diagnostics, then the quick ones }
+    procedure RefillErrors;
     { an editor's text through the quick syntax check (a Pascal source); its marks shown }
     procedure QuickCheck(AEditor: TSCCodeEditor; const AFileName: string);
     procedure EditorChanged(Sender: TObject);
@@ -5165,6 +5171,7 @@ begin
   Result.AutoCompletion := True;
   Result.FadeUnused := True;
   Result.Inspections := True;
+  Result.DisabledInspections := '';
   Result.FormatIndent := 2;
   Result.FormatBlankLines := 1;
   Result.FormatCommaSpace := True;
@@ -5179,7 +5186,7 @@ begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
     'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
     'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'tabWidth', TabWidth,
-    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'theme', Theme, 'windowPlace', WindowPlace]);
+    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'theme', Theme, 'windowPlace', WindowPlace]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -5228,6 +5235,8 @@ begin
       Result.FadeUnused := Doc.B['fadeUnused'];
     if Doc.Contains('inspections') then
       Result.Inspections := Doc.B['inspections'];
+    if Doc.Contains('disabledInspections') then
+      Result.DisabledInspections := Doc.S['disabledInspections'];
     if Doc.Contains('formatIndent') then
       Result.FormatIndent := EnsureRange(Doc.I['formatIndent'], 1, 8);
     if Doc.Contains('formatBlankLines') then
@@ -6944,6 +6953,18 @@ begin
     InspectBox.Caption := SRes(@SOptionsInspections);
     InspectBox.Checked := Options.Inspections;
     InspectBox.SetBounds(16, 200, 300, 24);
+    { the inspections each on or off }
+    var InspectionKinds: TArray<string> := ['with', 'except', 'finallyExit', 'destroy', 'boolean', 'empty', 'raiseCast', 'self', 'format', 'result', 'inherited'];
+    var InspectionTitles: TArray<string> := [SRes(@SInspectWith), SRes(@SInspectExcept), SRes(@SInspectFinallyExit), SRes(@SInspectDestroy), SRes(@SInspectBoolean), SRes(@SInspectEmpty), SRes(@SInspectRaiseCast), SRes(@SInspectSelf), SRes(@SInspectFormat), SRes(@SInspectResult), SRes(@SInspectInherited)];
+    var KindList := TListBox.Create(Dialog);
+    KindList.Parent := Holder.Pages[2];
+    KindList.ShowCheckBoxes := True;
+    KindList.SetBounds(36, 228, 300, 150);
+    for var KindIndex := 0 to High(InspectionKinds) do
+    begin
+      KindList.Items.Add(InspectionTitles[KindIndex]);
+      KindList.Items[KindIndex].Checked := not Options.DisabledInspections.Contains(',' + InspectionKinds[KindIndex] + ',');
+    end;
     { Theme: SC's light and dark }
     var ThemeChoice := RadioGroupOf(Dialog, SRes(@SOptionsTheme), ['Light', 'Dark'], 16, 220);
     ThemeChoice.Parent := Holder.Pages[3];
@@ -7024,6 +7045,11 @@ begin
     Options.AutoCompletion := AutoBox.Checked;
     Options.FadeUnused := FadeBox.Checked;
     Options.Inspections := InspectBox.Checked;
+    var Disabled := '';
+    for var KindIndex := 0 to High(InspectionKinds) do
+      if not KindList.Items[KindIndex].Checked then
+        Disabled := Disabled + ',' + InspectionKinds[KindIndex];
+    Options.DisabledInspections := if Disabled <> '' then Disabled + ',' else '';
     Options.GridSize := Round(Grid.Value);
     Options.ShowGrid := ShowGrid.Checked;
     Options.SnapLines := Snap.Checked;
@@ -10160,14 +10186,13 @@ begin
       Diagnostic.Message := Item.S['message'];
       Diagnostic.Code := Item.S['code'];
       FDiagnostics := FDiagnostics + [Diagnostic];
-      Errors.Items.Add(Format('%s(%d,%d) %s: %s', [ExtractFileName(Diagnostic.FileName), Diagnostic.Line,
-        Diagnostic.Column, Diagnostic.Severity, Diagnostic.Message]));
     end;
   finally
     Root.Free;
   end;
   Log(if LastBuildOk then SRes(@SLogBuildOk) else SRes(@SLogBuildFailed, [Length(FDiagnostics)]));
   MarkDiagnostics(FDiagnostics);
+  RefillErrors;
   { the error list's tab: its counts }
   var ErrorsHost := HostOfPanel('errors');
   if Assigned(ErrorsHost) then
@@ -17195,6 +17220,8 @@ begin
     (Extension = '.lpr')) then
     for var Inspection in CodeInspections(AEditor.Text) do
     begin
+      if Options.DisabledInspections.Contains(',' + Inspection.Kind + ',') then
+        Continue;
       var Diagnostic: TDiagnostic;
       Diagnostic.FileName := AFileName;
       Diagnostic.Line := Inspection.Line;
@@ -17206,6 +17233,31 @@ begin
     end;
   QuickDiagnostics := Kept;
   ShowDiagnostics;
+  RefillErrors;
+end;
+
+procedure TIdeShell.RefillErrors;
+begin
+  { the build's, then the open files' quick ones (Error Insight, inspections) on lines the build has not marked }
+  ErrorRows := FDiagnostics;
+  for var Quick in QuickDiagnostics do
+  begin
+    var Marked := False;
+    for var Diagnostic in FDiagnostics do
+      if (Diagnostic.Line = Quick.Line) and SameText(ExpandFileName(Diagnostic.FileName), ExpandFileName(Quick.FileName)) then
+        Marked := True;
+    if not Marked then
+      ErrorRows := ErrorRows + [Quick];
+  end;
+  Errors.Items.BeginUpdate;
+  try
+    Errors.Items.Clear;
+    for var Diagnostic in ErrorRows do
+      Errors.Items.Add(Format('%s(%d,%d) %s: %s', [ExtractFileName(Diagnostic.FileName), Diagnostic.Line, Diagnostic.Column,
+        Diagnostic.Severity, Diagnostic.Message]));
+  finally
+    Errors.Items.EndUpdate;
+  end;
 end;
 
 procedure TIdeShell.ShowDiagnostics;
@@ -17793,9 +17845,9 @@ end;
 
 procedure TIdeShell.GoToDiagnostic(AIndex: Integer);
 begin
-  if (AIndex < 0) or (AIndex >= Length(FDiagnostics)) then
+  if (AIndex < 0) or (AIndex >= Length(ErrorRows)) then
     Exit;
-  var Diagnostic := FDiagnostics[AIndex];
+  var Diagnostic := ErrorRows[AIndex];
   RecordPlace;
   var Editor := OpenFile(Diagnostic.FileName);
   { diagnostics count lines from 1, the editor from 0; columns from 1 in both }
@@ -18021,8 +18073,8 @@ begin
       Shell.SaveActive;
       Shell.BuildProject;
       Pump;
-      Check('build passes', Shell.LastBuildOk and (Shell.Errors.Items.Count = 0),
-        Format('ok=%s diagnostics=%d', [BoolToStr(Shell.LastBuildOk, True), Shell.Errors.Items.Count]));
+      Check('build passes', Shell.LastBuildOk and (Length(Shell.FDiagnostics) = 0),
+        Format('ok=%s diagnostics=%d', [BoolToStr(Shell.LastBuildOk, True), Length(Shell.FDiagnostics)]));
       Check('inspector', Shell.Inspector.Component = Editor, 'inspects the active editor');
 
       { both first languages: the titles follow a change at once }
@@ -20385,6 +20437,34 @@ begin
         '  try except end;' + sLineBreak + '  try finally Exit; end;' + sLineBreak +
         '  WriteLn(Format(''%d %s'', [X]));' + sLineBreak + '  raise EAbort(O);' + sLineBreak + 'end;' + sLineBreak + 'end.') do
         InspectedKinds := InspectedKinds + Inspection.Kind + ' ';
+      { inspections in the Error List, one kind turned off }
+      var InspectQuickFile := TPath.Combine(Shell.FFolder, 'InspectRows.pas');
+      TFile.WriteAllText(InspectQuickFile, 'unit InspectRows;' + #10 + 'interface' + #10 + 'implementation' + #10 + 'procedure P(A: Boolean);' +
+        #10 + 'begin' + #10 + '  if A = True then' + #10 + '    A := A;' + #10 + 'end;' + #10 + 'end.' + #10, TEncoding.UTF8);
+      var InspectQuickEditor := TSCCodeEditor.Create(nil);
+      try
+        InspectQuickEditor.Text := TFile.ReadAllText(InspectQuickFile);
+        var DisabledBefore := Shell.Options.DisabledInspections;
+        Shell.QuickCheck(InspectQuickEditor, InspectQuickFile);
+        var RowsBoth := 0;
+        for var Row in Shell.ErrorRows do
+          if SameText(Row.FileName, InspectQuickFile) then
+            Inc(RowsBoth);
+        Shell.Options.DisabledInspections := ',self,';
+        Shell.QuickCheck(InspectQuickEditor, InspectQuickFile);
+        var RowsOne := 0;
+        for var Row in Shell.ErrorRows do
+          if SameText(Row.FileName, InspectQuickFile) then
+            Inc(RowsOne);
+        Shell.Options.DisabledInspections := DisabledBefore;
+        InspectQuickEditor.Text := '';
+        Shell.QuickCheck(InspectQuickEditor, InspectQuickFile);
+        Check('inspections in the error list', (RowsBoth = 2) and (RowsOne = 1) and (Shell.Errors.Items.Count = Length(Shell.ErrorRows)),
+          Format('%d %d', [RowsBoth, RowsOne]));
+      finally
+        InspectQuickEditor.Free;
+        System.SysUtils.DeleteFile(InspectQuickFile);
+      end;
       var InspectedGood := Length(CodeInspections('unit A;' + sLineBreak + 'interface' + sLineBreak + 'implementation' + sLineBreak +
         'function F(B: Boolean; const S: string): Integer;' + sLineBreak + 'begin' + sLineBreak + '  Result := 0;' + sLineBreak +
         '  if B then Result := Length(Format(''%d%% %s'', [1, S]));' + sLineBreak + '  try Result := 1; finally Result := 2; end;' + sLineBreak +

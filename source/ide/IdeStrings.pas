@@ -45,6 +45,17 @@ resourcestring
   SInsightSetting = '설정';
   SFindDeclaration = '선언 찾기';
   SPeekDefinition = '정의 엿보기';
+  SInspectWith = 'with 문';
+  SInspectExcept = '빈 except 블록';
+  SInspectFinallyExit = 'finally 안의 Exit';
+  SInspectDestroy = 'Destroy 직접 호출';
+  SInspectBoolean = 'Boolean 을 True/False 와 비교';
+  SInspectEmpty = '빈 문장';
+  SInspectRaiseCast = '형 변환을 raise';
+  SInspectSelf = '자기 자신에 대입';
+  SInspectFormat = 'Format 인자 수';
+  SInspectResult = 'Result 를 정하지 않는 함수';
+  SInspectInherited = 'inherited 없는 재정의';
   SDeclarationNotFound = '선언을 찾지 못했습니다';
   SParameterHint = '매개변수 힌트';
   SUnitAdded = 'uses 에 %s 추가';
@@ -358,7 +369,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..323] of TSCResStringItem = (
+  IdeStringItems: array[0..334] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -388,6 +399,17 @@ const
     (Res: @SInsightSetting; Name: 'SInsightSetting'),
     (Res: @SFindDeclaration; Name: 'SFindDeclaration'),
     (Res: @SPeekDefinition; Name: 'SPeekDefinition'),
+    (Res: @SInspectWith; Name: 'SInspectWith'),
+    (Res: @SInspectExcept; Name: 'SInspectExcept'),
+    (Res: @SInspectFinallyExit; Name: 'SInspectFinallyExit'),
+    (Res: @SInspectDestroy; Name: 'SInspectDestroy'),
+    (Res: @SInspectBoolean; Name: 'SInspectBoolean'),
+    (Res: @SInspectEmpty; Name: 'SInspectEmpty'),
+    (Res: @SInspectRaiseCast; Name: 'SInspectRaiseCast'),
+    (Res: @SInspectSelf; Name: 'SInspectSelf'),
+    (Res: @SInspectFormat; Name: 'SInspectFormat'),
+    (Res: @SInspectResult; Name: 'SInspectResult'),
+    (Res: @SInspectInherited; Name: 'SInspectInherited'),
     (Res: @SDeclarationNotFound; Name: 'SDeclarationNotFound'),
     (Res: @SParameterHint; Name: 'SParameterHint'),
     (Res: @SUnitAdded; Name: 'SUnitAdded'),

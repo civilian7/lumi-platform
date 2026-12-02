@@ -8,12 +8,14 @@ package rtlwin;
   the Windows units of FPC and their Delphi-named wrappers the compatibility
   code still uses (windows, messages, Winapi.Windows). Another system gets a
   package of its own (rtl<system>), and the rtl above it stays the
-  same source.
+  same source. leaktrack first: the memory leak report (LUMI_LEAKS), started
+  right after System and ended right before it.
   Run-only. }
 {$RUNONLY}
 {$I package.inc}
 
 contains
+  leaktrack,
   sharedtypes,
   {$I win32\win32.inc},
   winrtl,

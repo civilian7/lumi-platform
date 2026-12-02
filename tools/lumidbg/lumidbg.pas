@@ -1344,6 +1344,34 @@ begin
       'imageBase', '$' + IntToHex(Lines.ImageBase, 16)]));
 end;
 
+{ lumidbg where <exe> <offset>...: the source line of each return address in the program (an offset from its image,
+  hexadecimal - the memory leak report's stacks) - the call's line, the address before it }
+procedure ShowWhere;
+begin
+  var Exe := ExpandFileName(ParamStr(2));
+  if not Lines.LoadFromFile(Exe) then
+  begin
+    EmitError('no line information in ' + Exe);
+    ExitCode := 1;
+    Exit;
+  end;
+  for var Index := 3 to ParamCount do
+  begin
+    var Offset := StrToInt64Def('$' + ParamStr(Index), -1);
+    if Offset <= 0 then
+      Continue;
+    var FileName: string;
+    var Line: Integer;
+    var Event := TJSONObject.Create(['event', 'where', 'offset', ParamStr(Index)]);
+    if Lines.LineOf(Lines.ImageBase + UInt64(Offset) - 1, FileName, Line) then
+    begin
+      Event.Add('file', FileName);
+      Event.Add('line', Line);
+    end;
+    Emit(Event);
+  end;
+end;
+
 begin
   { the debugged program uses the packages and native libraries of bin (this tool's folder) }
   SetEnvironmentVariableW('PATH', PWideChar(UnicodeString(ExtractFilePath(ParamStr(0)) + ';' + GetEnvironmentVariable('PATH'))));
@@ -1364,13 +1392,15 @@ begin
   try
     if (ParamCount >= 2) and (ParamStr(1) = 'lines') then
       ShowLines
+    else if (ParamCount >= 2) and (ParamStr(1) = 'where') then
+      ShowWhere
     else if (ParamCount >= 2) and (ParamStr(1) = 'run') then
       RunProgram
     else if (ParamCount >= 2) and (ParamStr(1) = 'attach') then
       AttachProgram
     else
     begin
-      WriteLn('usage: lumidbg lines <exe> [file:line] | lumidbg run <exe> [args...] | lumidbg attach <process id>');
+      WriteLn('usage: lumidbg lines <exe> [file:line] | lumidbg where <exe> <offset>... | lumidbg run <exe> [args...] | lumidbg attach <process id>');
       ExitCode := 2;
     end;
   finally

@@ -476,6 +476,9 @@ type
     DataPanel: TSCPanel;
     DataTree: TTreeView;
     TestTree: TTreeView;
+    { Memory Leaks: the last run's report (the program and its file) }
+    LeakTree: TTreeView;
+    LeakProgram, LeakReport: string;
     { the tests found ("unit|class|method"), their results ("Class.Method=status|ms|message"), the test project
       (empty: the group's first program that uses LumiTests) }
     TestsFound: TArray<string>;
@@ -868,6 +871,12 @@ type
     procedure SetRunParameters(const AText: string);
     procedure ResetProgram;
     procedure WatchProgram;
+    { the memory leak report of a program the IDE runs: the RTL's (leaktrack) when LUMI_LEAKS names a file - set
+      while it starts, read when it ended, into Memory Leaks (each kind of block, the lines that made it) }
+    procedure StartLeakReport(const AProgram: string);
+    procedure StopLeakReport;
+    procedure ShowLeaks;
+    procedure LeakNodeDblClick(ANode: TTreeNode);
     procedure UpdateStatus(Sender: TObject);
     { a development tool's tabs: flat and low (SC's default is a business application's) }
     procedure ApplyTabLook(AParent: TWinControl);
@@ -1610,6 +1619,9 @@ begin
   NewPanel('threads', ThreadList, BottomDock);
   ModuleList := TListBox.Create(Self);
   NewPanel('modules', ModuleList, BottomDock);
+  LeakTree := TTreeView.Create(Self);
+  LeakTree.OnNodeDblClick := LeakNodeDblClick;
+  NewPanel('leaks', LeakTree, BottomDock);
   CpuList := TListBox.Create(Self);
   CpuList.Font.Name := 'Consolas';
   NewPanel('cpu', CpuList, BottomDock);
@@ -1705,6 +1717,7 @@ begin
   BottomDock.Docking.DockPanel('output', daCenter, 'events');
   BottomDock.Docking.DockPanel('output', daCenter, 'threads');
   BottomDock.Docking.DockPanel('output', daCenter, 'modules');
+  BottomDock.Docking.DockPanel('output', daCenter, 'leaks');
   BottomDock.Docking.DockPanel('output', daCenter, 'metrics');
   BottomDock.Docking.DockPanel('output', daCenter, 'hierarchy');
   BottomDock.Docking.DockPanel('output', daCenter, 'cpu');
@@ -2426,6 +2439,7 @@ begin
     else if Panel.PanelId = 'events' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugEventLog))
     else if Panel.PanelId = 'threads' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugThreads))
     else if Panel.PanelId = 'modules' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugModules))
+    else if Panel.PanelId = 'leaks' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugMemoryLeaks))
     else if Panel.PanelId = 'cpu' then Panel.Title := PlainCaption(SRes(@SCmdViewDebugCpu))
     else if Panel.PanelId = 'classes' then Panel.Title := PlainCaption(SRes(@SCmdViewClassExplorer))
     else if Panel.PanelId = 'positioner' then Panel.Title := SRes(@SPanelPositioner)
@@ -3190,6 +3204,7 @@ begin
   else if AId = 'view.debug.eventLog' then Result := procedure begin ShowBottomPanel('events'); end
   else if AId = 'view.debug.threads' then Result := procedure begin ShowBottomPanel('threads'); end
   else if AId = 'view.debug.modules' then Result := procedure begin ShowBottomPanel('modules'); end
+  else if AId = 'view.debug.memoryLeaks' then Result := procedure begin ShowBottomPanel('leaks'); end
   else if AId = 'view.toDoList' then Result := procedure begin RefreshToDo; ShowBottomPanel('todo'); end
   else if AId = 'view.desktops.default' then Result := procedure begin ApplyDesktop(DefaultDesktop); end
   else if AId = 'view.desktops.debug' then
@@ -13724,7 +13739,12 @@ begin
   for var Argument in AArguments do
     Debugger.Parameters.Add(Argument);
   Debugger.Options := [poUsePipes, poNoConsole];
-  Debugger.Execute;
+  StartLeakReport(AProgram);
+  try
+    Debugger.Execute;
+  finally
+    StopLeakReport;
+  end;
   { its events, line by line, to the timer }
   var Source := Debugger;
   var Events := DebugEvents;
@@ -15060,6 +15080,7 @@ begin
       Log(SRes(@SLogRunEnded, [ExtractFileName(LastOutput), Event.I['code']]));
       for var Index := 0 to Tabs.PageCount - 1 do
         Tabs.Pages[Index].Invalidate;
+      ShowLeaks;
     end;
   finally
     Event.Free;
@@ -16628,7 +16649,12 @@ begin
     Running.Parameters.Add(Argument);
   Running.CurrentDirectory := ExtractFilePath(LastOutput);
   Running.Options := [];
-  Running.Execute;
+  StartLeakReport(LastOutput);
+  try
+    Running.Execute;
+  finally
+    StopLeakReport;
+  end;
   LastRunExitCode := -1;
   Log(SRes(@SLogRun, [ExtractFileName(LastOutput)]));
 end;
@@ -16650,7 +16676,149 @@ begin
     LastRunExitCode := Running.ExitCode;
     Log(SRes(@SLogRunEnded, [ExtractFileName(LastOutput), LastRunExitCode]));
     FreeAndNil(Running);
+    ShowLeaks;
   end;
+end;
+
+procedure TIdeShell.StartLeakReport(const AProgram: string);
+begin
+  LeakProgram := '';
+  LeakReport := '';
+  if (AProgram = '') or not FileExists(AProgram) then
+    Exit;
+  LeakProgram := AProgram;
+  LeakReport := ExtractFilePath(AProgram) + 'leaks.json';
+  SysUtils.DeleteFile(LeakReport);
+  { the started program inherits it (the IDE's own report started with the IDE) }
+  SetEnvironmentVariableW('LUMI_LEAKS', PWideChar(UnicodeString(LeakReport)));
+end;
+
+procedure TIdeShell.StopLeakReport;
+begin
+  { nothing else the IDE starts (the compiler, a terminal) gets it }
+  SetEnvironmentVariableW('LUMI_LEAKS', nil);
+end;
+
+procedure TIdeShell.ShowLeaks;
+begin
+  if (LeakReport = '') or not FileExists(LeakReport) then
+    Exit;
+  var Report := TStringList.Create;
+  var Groups: TArray<TJsonObject> := nil;
+  var Where := TStringList.Create;
+  try
+    Report.LoadFromFile(LeakReport, TEncoding.UTF8);
+    SysUtils.DeleteFile(LeakReport);
+    var Done: TJsonObject := nil;
+    var ProgramName := ExtractFileName(LeakProgram);
+    var Offsets: TArray<string> := nil;
+    for var Line in Report do
+    begin
+      var Item := ParseJsonObject(Line);
+      if Item = nil then
+        Continue;
+      Groups := Groups + [Item];
+      if Item.S['kind'] = 'done' then
+        Done := Item
+      else
+        for var Index := 0 to Item.A['stack'].Count - 1 do
+        begin
+          var Frame := Item.A['stack'].S[Index];
+          if SameText(Copy(Frame, 1, Length(ProgramName) + 1), ProgramName + '+') then
+            Offsets := Offsets + [Copy(Frame, Length(ProgramName) + 2, MaxInt)];
+        end;
+    end;
+    { the program's return addresses: their lines, from its debug information (lumidbg where) }
+    if Length(Offsets) > 0 then
+    begin
+      var Lumi := GetEnvironmentVariable('LUMI');
+      if Lumi = '' then
+        Lumi := 'E:\ide\platform\bin\lumi.exe';
+      var Answer := '';
+      RunCommand(ExtractFilePath(Lumi) + 'lumidbg.exe', ['where', LeakProgram] + Offsets, Answer, [poNoConsole]);
+      for var Line in Answer.Split([#10]) do
+      begin
+        var Event := ParseJsonObject(Trim(Line));
+        if Event = nil then
+          Continue;
+        try
+          if Event.Contains('file') then
+          begin
+            var FileName := ExpandFileName(ExtractFilePath(LeakProgram) + Event.S['file']);
+            if not FileExists(FileName) and (FFolder <> '') then
+              FileName := TPath.Combine(FFolder, ExtractFileName(Event.S['file']));
+            Where.Values[UpperCase(Event.S['offset'])] := FileName + '|' + IntToStr(Event.I['line']);
+          end;
+        finally
+          Event.Free;
+        end;
+      end;
+    end;
+    LeakTree.RootNodes.Clear;
+    for var Item in Groups do
+    begin
+      if Item.S['kind'] = 'done' then
+        Continue;
+      var Name := Item.S['name'];
+      if Item.S['kind'] = 'block' then
+        Name := SRes(@SLeakBlock);
+      var Group := TTreeNode(LeakTree.RootNodes.Add);
+      Group.Text := SRes(@SLeakGroup, [Name, Item.I['count'], Item.L['bytes']]);
+      if Item.Contains('sample') then
+        Group.SubText := '''' + Item.S['sample'] + '''';
+      { its stack: the program's frames as file(line) and the line's text, the packages' as they are }
+      for var Index := 0 to Item.A['stack'].Count - 1 do
+      begin
+        var Frame := Item.A['stack'].S[Index];
+        var Place := '';
+        if SameText(Copy(Frame, 1, Length(ProgramName) + 1), ProgramName + '+') then
+          Place := Where.Values[UpperCase(Copy(Frame, Length(ProgramName) + 2, MaxInt))];
+        var FrameNode := Group.AddChild(Frame);
+        if Place <> '' then
+        begin
+          var Parts := Place.Split(['|']);
+          var LineNumber := StrToIntDef(Parts[1], 0);
+          FrameNode.Text := ExtractFileName(Parts[0]) + '(' + Parts[1] + ')';
+          FrameNode.Hint := Place;
+          if FileExists(Parts[0]) then
+          begin
+            var Source := TFile.ReadAllLines(Parts[0]);
+            if (LineNumber >= 1) and (LineNumber <= Length(Source)) then
+              FrameNode.SubText := Trim(Source[LineNumber - 1]);
+          end;
+          { the first of the program's frames: where it was made }
+          if not Group.Expanded then
+            Group.Expanded := True;
+        end;
+      end;
+    end;
+    LeakTree.Invalidate;
+    if Assigned(Done) and (Done.I['count'] > 0) then
+    begin
+      Log(SRes(@SLeaksFound, [Done.I['count'], Done.L['bytes']]));
+      ShowBottomPanel('leaks');
+    end;
+  finally
+    Where.Free;
+    for var Item in Groups do
+      Item.Free;
+    Report.Free;
+  end;
+end;
+
+procedure TIdeShell.LeakNodeDblClick(ANode: TTreeNode);
+begin
+  if (ANode = nil) or (ANode.Hint = '') then
+    Exit;
+  var Parts := ANode.Hint.Split(['|']);
+  if (Length(Parts) <> 2) or not FileExists(Parts[0]) then
+    Exit;
+  RecordPlace;
+  var Editor := OpenFile(Parts[0]);
+  if Editor = nil then
+    Exit;
+  Editor.TextPosition := GetPosition(1, StrToIntDef(Parts[1], 1) - 1);
+  Editor.SetFocus;
 end;
 
 procedure TIdeShell.GoToDiagnostic(AIndex: Integer);
@@ -19367,6 +19535,38 @@ begin
       if Assigned(PageBeforeTests) then
         Shell.Tabs.ActivePage := PageBeforeTests;
       Pump;
+      { Memory Leaks: a program that leaks a TList and a block, run: the report in the view, the TList made on its
+        line 10 }
+      var LeakFolder := TPath.Combine(TestProject, 'Leaky');
+      ForceDirectories(LeakFolder);
+      TFile.WriteAllText(TPath.Combine(LeakFolder, 'lumi.json'), '{ "main": "Leaky.dpr", "paths": ["."], "debugInfo": true }');
+      TFile.WriteAllText(TPath.Combine(LeakFolder, 'Leaky.dpr'), 'program Leaky;' + sLineBreak + sLineBreak + 'uses Classes;' + sLineBreak +
+        sLineBreak + 'var' + sLineBreak + '  Kept: TList;' + sLineBreak + '  Block: PInteger;' + sLineBreak + sLineBreak + 'begin' +
+        sLineBreak + '  Kept := TList.Create;' + sLineBreak + '  New(Block);' + sLineBreak + 'end.' + sLineBreak);
+      var LeakExe := '';
+      var LeakBuilt := Shell.BuildTestProgram(LeakFolder, LeakExe);
+      var LeakKeptOutput := Shell.LastOutput;
+      Shell.LastOutput := LeakExe;
+      Shell.RunProgram;
+      var LeakUntil := GetTickCount64 + 30000;
+      while Assigned(Shell.Running) and (GetTickCount64 < LeakUntil) do
+      begin
+        Application.ProcessMessages;
+        Shell.WatchProgram;
+        Sleep(20);
+      end;
+      Shell.LastOutput := LeakKeptOutput;
+      var LeakShown := '';
+      for var LeakIndex := 0 to Shell.LeakTree.RootNodes.Count - 1 do
+      begin
+        var LeakGroup := TTreeNode(Shell.LeakTree.RootNodes[LeakIndex]);
+        LeakShown := LeakShown + LeakGroup.Text + ' [';
+        for var FrameIndex := 0 to LeakGroup.Children.Count - 1 do
+          LeakShown := LeakShown + LeakGroup.Children[FrameIndex].Text + ' ' + LeakGroup.Children[FrameIndex].SubText + '; ';
+        LeakShown := LeakShown + '] ';
+      end;
+      Check('memory leaks', LeakBuilt and LeakShown.Contains('Leaky.dpr(10) Kept := TList.Create;') and
+        LeakShown.Contains('Leaky.dpr(11)') and not FileExists(ExtractFilePath(LeakExe) + 'leaks.json'), LeakShown);
       { File > New > Test Case: Shapes' first class tested (its method Draw), in the test program's uses; it builds and
         lists the new test with the others }
       var ShapesFolder := ExtractFilePath(MainFile);

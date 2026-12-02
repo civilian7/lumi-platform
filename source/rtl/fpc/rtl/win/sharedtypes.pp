@@ -139,6 +139,11 @@ function IsRectEmpty(const Rect : TRect) : Boolean;
 
 implementation
 
+{ the memory leak report: started by the first unit the RTL rests on (a package's unit starts only when one uses
+  it), so before the rest of the RTL, and ended after it }
+uses
+  leaktrack;
+
 function IsRectEmpty(const Rect : TRect) : Boolean;
 begin
   IsRectEmpty:=(Rect.Right<=Rect.Left) or (Rect.Bottom<=Rect.Top);

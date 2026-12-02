@@ -114,6 +114,7 @@ resourcestring
   SCmdViewDebugThreads = '스레드(&T)';
   SCmdViewDebugModules = '모듈(&M)';
   SCmdViewDebugEventLog = '이벤트 로그(&E)';
+  SCmdViewDebugMemoryLeaks = '메모리 누수(&K)';
   SCmdViewDebugCpu = 'CPU 창(&P)';
   SCmdViewToolbars = '도구 막대(&B)';
   SCmdViewToolbarsStandard = '표준(&S)';
@@ -239,7 +240,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..228] of TMenuEntry = (
+  MenuEntries: array[0..229] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -348,6 +349,7 @@ const
     (Level: 2; Id: 'view.debug.threads'; Title: @SCmdViewDebugThreads; Shortcut: 'Ctrl+Alt+T'; IsMenu: False),
     (Level: 2; Id: 'view.debug.modules'; Title: @SCmdViewDebugModules; Shortcut: 'Ctrl+Alt+M'; IsMenu: False),
     (Level: 2; Id: 'view.debug.eventLog'; Title: @SCmdViewDebugEventLog; Shortcut: 'Ctrl+Alt+V'; IsMenu: False),
+    (Level: 2; Id: 'view.debug.memoryLeaks'; Title: @SCmdViewDebugMemoryLeaks; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'view.debug.cpu'; Title: @SCmdViewDebugCpu; Shortcut: 'Ctrl+Alt+C'; IsMenu: False),
     (Level: 1; Id: 'view.toolbars'; Title: @SCmdViewToolbars; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'view.toolbars.standard'; Title: @SCmdViewToolbarsStandard; Shortcut: ''; IsMenu: False),
@@ -650,7 +652,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..207] of TSCResStringItem = (
+  IdeMenuItems: array[0..208] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -751,6 +753,7 @@ const
     (Res: @SCmdViewDebugThreads; Name: 'SCmdViewDebugThreads'),
     (Res: @SCmdViewDebugModules; Name: 'SCmdViewDebugModules'),
     (Res: @SCmdViewDebugEventLog; Name: 'SCmdViewDebugEventLog'),
+    (Res: @SCmdViewDebugMemoryLeaks; Name: 'SCmdViewDebugMemoryLeaks'),
     (Res: @SCmdViewDebugCpu; Name: 'SCmdViewDebugCpu'),
     (Res: @SCmdViewToolbars; Name: 'SCmdViewToolbars'),
     (Res: @SCmdViewToolbarsStandard; Name: 'SCmdViewToolbarsStandard'),

@@ -223,6 +223,9 @@ resourcestring
   STestsRunAll = '모두 실행(&A)';
   SNewTestProject = '테스트 프로젝트';
   SNewTestCase = '테스트 케이스';
+  SLeaksFound = '메모리 누수: %d개, %d바이트';
+  SLeakGroup = '%s: %d개, %d바이트';
+  SLeakBlock = '메모리 블록';
   STestsRunFailed = '실패한 것 실행(&F)';
   STestsRunSelected = '선택한 것 실행(&R)';
   STestsRefresh = '새로 고침(&H)';
@@ -326,7 +329,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..291] of TSCResStringItem = (
+  IdeStringItems: array[0..294] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -534,6 +537,9 @@ const
     (Res: @STestsRunAll; Name: 'STestsRunAll'),
     (Res: @SNewTestProject; Name: 'SNewTestProject'),
     (Res: @SNewTestCase; Name: 'SNewTestCase'),
+    (Res: @SLeaksFound; Name: 'SLeaksFound'),
+    (Res: @SLeakGroup; Name: 'SLeakGroup'),
+    (Res: @SLeakBlock; Name: 'SLeakBlock'),
     (Res: @STestsRunFailed; Name: 'STestsRunFailed'),
     (Res: @STestsRunSelected; Name: 'STestsRunSelected'),
     (Res: @STestsRefresh; Name: 'STestsRefresh'),

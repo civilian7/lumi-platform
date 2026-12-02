@@ -373,6 +373,9 @@ type
     ClassTree: TTreeView;
     { Call Hierarchy / Type Hierarchy (d7studio's views): one tree, filled by the last of the two asked }
     HierarchyTree: TTreeView;
+    { what the call hierarchy shows: the routine, callers or callees (its panel's menu switches) }
+    HierarchyRoutine: string;
+    HierarchyCallees: Boolean;
     { Delphi's Form Positioner: where the form in front will appear on the screen }
     Positioner: TFormPositioner;
     { the project folder as it is on disk (every file but .git and the build output), double click: open }
@@ -1185,7 +1188,8 @@ type
     { the project's sources: (file, text), an open one's text as typed }
     function ProjectSources: TArray<TSourceText>;
     { the routines that call AName (the last part of a qualified one), and theirs, three deep: the hierarchy tree }
-    procedure ShowCallHierarchy(const AName: string);
+    { the routines that call AName and those that call them, or (ACallees) the ones it calls and they call }
+    procedure ShowCallHierarchy(const AName: string; ACallees: Boolean = False);
     { AName's ancestors down to it, then the types derived from it (the project's classes and interfaces) }
     procedure ShowTypeHierarchy(const AName: string);
     procedure ToDoDblClick(ASender: TObject; AIndex: Integer);
@@ -1703,6 +1707,19 @@ begin
   HierarchyTree := TTreeView.Create(Self);
   HierarchyTree.OnNodeDblClick := ClassTreeDblClick;
   NewPanel('hierarchy', HierarchyTree, BottomDock);
+  { the call hierarchy's two ways: callers, callees }
+  SetPanelMenu('hierarchy', procedure(APopup: TSCPopupMenu)
+    begin
+      if HierarchyRoutine = '' then
+        Exit;
+      var Callers := APopup.AddItem(SRes(@SHierarchyCallers), procedure(ASender: TObject) begin ShowCallHierarchy(HierarchyRoutine); end);
+      Callers.RadioItem := True;
+      Callers.Checked := not HierarchyCallees;
+      var Callees := APopup.AddItem(SRes(@SHierarchyCallees),
+        procedure(ASender: TObject) begin ShowCallHierarchy(HierarchyRoutine, True); end);
+      Callees.RadioItem := True;
+      Callees.Checked := HierarchyCallees;
+    end);
   Positioner := TFormPositioner.Create(Self);
   Positioner.OnChanged := procedure(ASender: TObject)
     begin
@@ -4337,7 +4354,7 @@ begin
   end;
 end;
 
-procedure TIdeShell.ShowCallHierarchy(const AName: string);
+procedure TIdeShell.ShowCallHierarchy(const AName: string; ACallees: Boolean);
 var
   Sources: TArray<TSourceText>;
   Visited: TStringList;
@@ -4371,8 +4388,50 @@ var
     end;
   end;
 
+  { the routines AName's body calls: of the project's routines, each named in it }
+  procedure AddCallees(AParent: TTreeNode; const ACaller: string; ADepth: Integer);
+  begin
+    if ADepth > 3 then
+      Exit;
+    var Caller := LastNamePart(ACaller);
+    for var Source in Sources do
+    begin
+      var Lines := Source.Text.Replace(#13#10, #10).Split([#10]);
+      var Outline := Outlines.Outline(Source.FileName, Source.Text);
+      for var Index := 0 to Outline.Root.Count - 1 do
+      begin
+        var Routine := Outline.Root[Index];
+        if (Routine.Kind <> okRoutine) or (Routine.EndLine <= Routine.Line) or not SameText(LastNamePart(Routine.Name), Caller) then
+          Continue;
+        for var Other in Sources do
+        begin
+          var OtherOutline := Outlines.Outline(Other.FileName, Other.Text);
+          for var OtherIndex := 0 to OtherOutline.Root.Count - 1 do
+          begin
+            var Called := OtherOutline.Root[OtherIndex];
+            { each routine once (an implementation, not a unit's interface heading) }
+            if (Called.Kind <> okRoutine) or (Called.EndLine <= Called.Line) or SameText(LastNamePart(Called.Name), Caller) or
+              not BodyCalls(Lines, Routine.Line, Routine.EndLine, LastNamePart(Called.Name)) then
+              Continue;
+            var Node := AParent.AddChild(Called.Name + '   ' + ExtractFileName(Other.FileName) + '(' + IntToStr(Called.Line) + ')');
+            Node.Hint := Other.FileName;
+            Node.Tag := Called.Line;
+            Node.Expanded := True;
+            if Visited.IndexOf(Called.Name) < 0 then
+            begin
+              Visited.Add(Called.Name);
+              AddCallees(Node, Called.Name, ADepth + 1);
+            end;
+          end;
+        end;
+      end;
+    end;
+  end;
+
 begin
   HierarchyTree.RootNodes.Clear;
+  HierarchyRoutine := AName;
+  HierarchyCallees := ACallees;
   if AName = '' then
     Exit;
   Sources := ProjectSources;
@@ -4382,7 +4441,10 @@ begin
     var Root := TTreeNode(HierarchyTree.RootNodes.Add);
     Root.Text := AName;
     Visited.Add(AName);
-    AddCallers(Root, AName, 1);
+    if ACallees then
+      AddCallees(Root, AName, 1)
+    else
+      AddCallers(Root, AName, 1);
     Root.Expanded := True;
   finally
     Visited.Free;
@@ -16391,6 +16453,49 @@ begin
 end;
 
 { Delphi's list dialogs filter as you type: part of the name, or a mask with * and ? }
+{ how well a typed text names AName (Find Symbol): -1 not at all, lower is better - at its start, inside it, by the
+  name's humps (TMF and TMaFo find TMainForm, MF MainForm; all in lower case, a letter a hump), each before the same in
+  another case than typed }
+function NameMatchScore(const APattern, AName: string): Integer;
+
+  function IsHump(AAt: Integer): Boolean;
+  begin
+    Result := (AAt = 1) or CharInSet(AName[AAt], ['A'..'Z']) or CharInSet(AName[AAt - 1], ['_', '.', ' ']) or
+      (CharInSet(AName[AAt], ['0'..'9']) and not CharInSet(AName[AAt - 1], ['0'..'9']));
+  end;
+
+  { the parts from APart on, each at a hump from AFrom on }
+  function HumpsMatch(const AParts: TArray<string>; APart, AFrom: Integer): Boolean;
+  begin
+    if APart > High(AParts) then
+      Exit(True);
+    for var At := AFrom to Length(AName) - Length(AParts[APart]) + 1 do
+      if IsHump(At) and SameText(Copy(AName, At, Length(AParts[APart])), AParts[APart]) and
+        HumpsMatch(AParts, APart + 1, At + Length(AParts[APart])) then
+        Exit(True);
+    Result := False;
+  end;
+
+begin
+  if APattern = '' then
+    Exit(0);
+  var OtherCase := if Pos(APattern, AName) > 0 then 0 else 1;
+  var At := Pos(LowerCase(APattern), LowerCase(AName));
+  if At = 1 then
+    Exit(OtherCase);
+  if At > 1 then
+    Exit(2 + OtherCase);
+  { a part from each capital typed }
+  var AllLower := APattern = LowerCase(APattern);
+  var Parts: TArray<string> := nil;
+  for var Ch in APattern do
+    if (Length(Parts) = 0) or AllLower or CharInSet(Ch, ['A'..'Z']) then
+      Parts := Parts + [string(Ch)]
+    else
+      Parts[High(Parts)] := Parts[High(Parts)] + Ch;
+  Result := if HumpsMatch(Parts, 0, 1) then 4 + (if AllLower then 1 else 0) else -1;
+end;
+
 procedure TListChoice.Refill;
 begin
   var Mask := Trim(Filter.Text);
@@ -16398,17 +16503,25 @@ begin
   try
     List.Items.Clear;
     Shown := nil;
+    { the best matches first (a stable order among the same) }
+    var Scores: TArray<Integer> := nil;
     for var Index := 0 to High(Names) do
     begin
       var Name := ExtractFileName(Names[Index]);
-      var Passes := (Mask = '') or
-        (if (Pos('*', Mask) > 0) or (Pos('?', Mask) > 0) then MatchesMask(Name, Mask) else Pos(LowerCase(Mask), LowerCase(Name)) > 0);
-      if Passes then
-      begin
-        List.Items.Add(Name);
-        Shown := Shown + [Index];
-      end;
+      { a symbol's name, not its unit after it }
+      var Named := if Pos('  - ', Name) > 0 then Copy(Name, 1, Pos('  - ', Name) - 1) else Name;
+      var Score := if (Pos('*', Mask) > 0) or (Pos('?', Mask) > 0) then (if MatchesMask(Name, Mask) then 0 else -1)
+        else NameMatchScore(Mask, Named);
+      if Score < 0 then
+        Continue;
+      var Place := Length(Shown);
+      while (Place > 0) and (Scores[Place - 1] > Score) do
+        Dec(Place);
+      Insert(Index, Shown, Place);
+      Insert(Score, Scores, Place);
     end;
+    for var Index in Shown do
+      List.Items.Add(ExtractFileName(Names[Index]));
   finally
     List.Items.EndUpdate;
   end;
@@ -19681,6 +19794,7 @@ begin
           'begin' + sLineBreak + 'end;' + sLineBreak + 'procedure Walk;' + sLineBreak + 'begin' + sLineBreak + '  Bark;' + sLineBreak +
           'end;' + sLineBreak + 'procedure Park;' + sLineBreak + 'begin' + sLineBreak + '  Walk;' + sLineBreak + 'end;' + sLineBreak + 'end.');
         Shell.ShowTypeHierarchy('TDog');
+        Shell.HierarchyRoutine := '';
         var TypeLines := '';
         if Shell.HierarchyTree.RootNodes.Count > 0 then
         begin
@@ -19702,9 +19816,25 @@ begin
             CallNode := if CallNode.Children.Count > 0 then TTreeNode(CallNode.Children.Items[0]) else nil;
           end;
         end;
+        Shell.ShowCallHierarchy('Park', True);
+        var CalleeLines := '';
+        if Shell.HierarchyTree.RootNodes.Count > 0 then
+        begin
+          var CalleeNode := TTreeNode(Shell.HierarchyTree.RootNodes.Items[0]);
+          while Assigned(CalleeNode) do
+          begin
+            CalleeLines := CalleeLines + Copy(CalleeNode.Text, 1, Pos(' ', CalleeNode.Text + ' ') - 1) + '>';
+            CalleeNode := if CalleeNode.Children.Count > 0 then TTreeNode(CalleeNode.Children.Items[0]) else nil;
+          end;
+        end;
         System.SysUtils.DeleteFile(HierarchyFile);
-        Check('type and call hierarchy', (TypeLines = 'TAnimal>TDog>TPuppy>') and (CallLines = 'Bark<Walk<Park<'),
-          TypeLines + ' / ' + CallLines);
+        Check('type and call hierarchy', (TypeLines = 'TAnimal>TDog>TPuppy>') and (CallLines = 'Bark<Walk<Park<') and
+          (CalleeLines = 'Park>Walk>Bark>') and Shell.HierarchyCallees, TypeLines + ' / ' + CallLines + ' / ' + CalleeLines);
+        { Find Symbol's matching: the name's humps, the start before the inside, the case typed first }
+        Check('symbol matching', (NameMatchScore('TMF', 'TMainForm') >= 0) and (NameMatchScore('TMaFo', 'TMainForm') >= 0) and
+          (NameMatchScore('MF', 'MainForm') >= 0) and (NameMatchScore('b1c', 'TMainForm.Button1Click') >= 0) and
+          (NameMatchScore('XY', 'TMainForm') < 0) and (NameMatchScore('Main', 'MainForm') < NameMatchScore('Main', 'TMainForm')) and
+          (NameMatchScore('Form', 'TForm') < NameMatchScore('form', 'TForm')), IntToStr(NameMatchScore('TMF', 'TMainForm')));
         { remove with: the members of the subject's type get "Box." before them }
         RenameEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
           '  TBox = class' + sLineBreak + '    Width: Integer;' + sLineBreak + '    procedure Draw;' + sLineBreak + '  end;' +

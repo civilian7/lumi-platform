@@ -127,6 +127,8 @@ resourcestring
   SFormatKeywordsUpper = '대문자';
   SFormatOnSave = '저장할 때 서식(&S)';
   SFormatPreview = '미리보기';
+  SHierarchyCallers = '호출하는 쪽(&R)';
+  SHierarchyCallees = '호출되는 쪽(&E)';
   SOptionsTheme = '테마';
   SHideNonVisual = '비시각 컴포넌트 숨기기';
   SPromptMethodName = '메서드 이름';
@@ -353,7 +355,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..318] of TSCResStringItem = (
+  IdeStringItems: array[0..320] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -465,6 +467,8 @@ const
     (Res: @SFormatKeywordsUpper; Name: 'SFormatKeywordsUpper'),
     (Res: @SFormatOnSave; Name: 'SFormatOnSave'),
     (Res: @SFormatPreview; Name: 'SFormatPreview'),
+    (Res: @SHierarchyCallers; Name: 'SHierarchyCallers'),
+    (Res: @SHierarchyCallees; Name: 'SHierarchyCallees'),
     (Res: @SOptionsTheme; Name: 'SOptionsTheme'),
     (Res: @SHideNonVisual; Name: 'SHideNonVisual'),
     (Res: @SPromptMethodName; Name: 'SPromptMethodName'),

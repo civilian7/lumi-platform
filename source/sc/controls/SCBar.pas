@@ -5562,6 +5562,9 @@ begin
       <b>그 자리에서 실행</b>되어 지연이 되지 않는다). 그 사이 Bar 자체가 먼저 파괴되면
       호스팅 자식은 컴포넌트 소유권 자동 해제로 이미 사라졌을 수 있으므로, FAliveToken
       으로 확인 후에만 Free 한다(이중 해제 방지). }
+  { ⋯ 아이템이 지워지면(Items.Clear 로 다시 채울 때) 잊는다 — 다음 배치가 해제된 아이템을 쓰지 않게 }
+  if AItem = FOverflowItem then
+    FOverflowItem := nil;
   if (AItem is TToolItem) and Assigned(TToolItem(AItem).FControl) then
   begin
     LControl := TToolItem(AItem).FControl;

@@ -9,3 +9,19 @@
 
 /* the platform's own controls (UI.*): square too */
 Button, Edit, GroupBox, CheckBox::box { border-radius: 0; }
+
+/* the caption bar's buttons (lumiStudio's TIdeTitleTool): flat, a shade under the mouse; the command search a box.
+   Their colours: the bar's variables (--text, --border), set from the IDE's theme */
+Button.title-tool {
+  background-color: transparent;
+  border-width: 0;
+  padding: 8px;
+  font-size: 12px;
+  color: var(--text);
+}
+Button.title-tool:hover { background-color: rgb(128 128 128 / 18%); }
+Button.title-tool:active { background-color: rgb(128 128 128 / 30%); }
+Button.title-search {
+  border-width: 1px;
+  border-color: var(--border);
+}

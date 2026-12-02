@@ -323,6 +323,26 @@ type
   { a dock panel's own items in its menu (the docking items come after them) }
   TPanelMenuBuild = reference to procedure(APopup: TSCPopupMenu);
 
+  { the IDE's caption bar (UI.Forms' own title bar, the window's top): the caption on the left, the IDE's buttons
+    (command search, notifications, language, theme) to the left of the window buttons }
+  TIdeTitleBar = class(UI.Forms.TTitleBar)
+  protected
+    procedure LayoutChildren; override;
+    procedure Paint(ACanvas: UI.Graphics.TCanvas); override;
+  public
+    { left to right }
+    Tools: TArray<UI.Controls.TControl>;
+  end;
+
+  { a button of the caption bar (the platform's, styled by CSS: Button.title-tool in data\ide.css): an icon of
+    Segoe Fluent Icons, a text, or the text with the icon after it }
+  TIdeTitleTool = class(UI.StdCtrls.TButton)
+  protected
+    procedure Paint(ACanvas: UI.Graphics.TCanvas); override;
+  public
+    Glyph: string;
+  end;
+
   TIdeShell = class(Vcl.Forms.TForm)
   private
     FFolder: string;
@@ -575,6 +595,27 @@ type
     TestResults: TStringList;
     { the status bar's last menu }
     StatusPopup: TSCPopupMenu;
+    { the caption bar and its buttons }
+    TitleBar: TIdeTitleBar;
+    TitleSearch, TitleNotices, TitleLanguage, TitleTheme: TIdeTitleTool;
+    NoticePopup: TSCPopupMenu;
+    { what the IDE told (a build's, the tests' end), the newest last: 'hh:nn  text'; how many are not seen yet }
+    Notices: TArray<string>;
+    UnreadNotices: Integer;
+    procedure BuildTitleBar;
+    { the caption bar's colours (the IDE's theme), its buttons' icons, texts and hints }
+    procedure UpdateTitleBar;
+    { the theme (Options.Theme) as the platform's colour scheme: the SC controls follow it (SCPlatformTheme), the
+      platform's (the caption bar) too - set on SC alone, the next style change took it back }
+    procedure ApplyColorScheme;
+    procedure Notify(const AText: string);
+    { the notices, the newest first (one shows the messages), and Clear All }
+    function NoticeMenu: TSCPopupMenu;
+    procedure NoticesClick(Sender: TObject);
+    procedure TitleSearchClick(Sender: TObject);
+    procedure LanguageToggleClick(Sender: TObject);
+    procedure ThemeToggleClick(Sender: TObject);
+  public
     { the last coverage run's lines: "file|line:h" (ran) or ":m" (did not), the file in lower case; sorted }
     CoverageLines: TStringList;
     TestFolder: string;
@@ -1535,6 +1576,7 @@ begin
   KeyPreview := True;
   OnKeyDown := ShellKeyDown;
 
+  BuildTitleBar;
   Menu := TMenuBar.Create(Self);
   Menu.Parent := Self;
   Menu.Align := alTop;
@@ -2729,6 +2771,7 @@ end;
 procedure TIdeShell.ApplyLanguage;
 begin
   Caption := SRes(@SShellCaption);
+  UpdateTitleBar;
   if Assigned(WelcomeTab) then
   begin
     WelcomeTab.Caption := SRes(@SWelcomeTab);
@@ -7248,6 +7291,194 @@ begin
     'view.zoomIn', 'view.zoomOut', 'view.zoomReset', '-', 'view.wordWrap', 'view.minimap']);
 end;
 
+procedure TIdeTitleBar.LayoutChildren;
+begin
+  inherited LayoutChildren;
+  { the window buttons placed (not yet while the bar is made): the tools end a gap before them }
+  if Button(cbMinimize) = nil then
+    Exit;
+  var X := Button(cbMinimize).Left - 8;
+  for var Index := High(Tools) downto 0 do
+  begin
+    var Tool := Tools[Index];
+    X := X - Tool.Width;
+    Tool.SetBounds(X, Round((Height - Tool.Height) / 2), Tool.Width, Tool.Height);
+    X := X - 2;
+  end;
+end;
+
+procedure TIdeTitleBar.Paint(ACanvas: UI.Graphics.TCanvas);
+begin
+  var BarStyle := ComputedStyle;
+  ACanvas.PaintBox(0, 0, Width, Height, BarStyle);
+  var Form := UI.Forms.GetParentForm(Self);
+  if Form = nil then
+    Exit;
+  { the caption up to the tools }
+  var CaptionStyle := ComputedStyle('caption');
+  var Right := if Length(Tools) > 0 then Tools[0].Left else Button(cbMinimize).Left;
+  var TextWidth := Right - 2 * CaptionStyle.Padding;
+  if TextWidth > 0 then
+    ACanvas.DrawText(Form.Caption, CaptionStyle.Padding, 0, TextWidth, Height, CaptionStyle);
+end;
+
+procedure TIdeTitleTool.Paint(ACanvas: UI.Graphics.TCanvas);
+const
+  GlyphWidth = 16;
+begin
+  var TextStyle := ComputedStyle;
+  ACanvas.PaintBox(0, 0, Width, Height, TextStyle);
+  var GlyphStyle := TextStyle;
+  GlyphStyle.FontFamily := 'Segoe Fluent Icons, Segoe MDL2 Assets';
+  GlyphStyle.TextAlign := txCenter;
+  if Glyph = '' then
+  begin
+    TextStyle.TextAlign := txCenter;
+    ACanvas.DrawText(Caption, 0, 0, Width, Height, TextStyle);
+  end
+  else if Caption = '' then
+    ACanvas.DrawText(Glyph, 0, 0, Width, Height, GlyphStyle)
+  else
+  begin
+    { the text, the icon at the right end }
+    TextStyle.TextAlign := txStart;
+    var Pad := TextStyle.Padding;
+    ACanvas.DrawText(Caption, Pad, 0, Width - 2 * Pad - GlyphWidth, Height, TextStyle);
+    ACanvas.DrawText(Glyph, Width - Pad - GlyphWidth, 0, GlyphWidth, Height, GlyphStyle);
+  end;
+end;
+
+procedure TIdeShell.BuildTitleBar;
+
+  function ToolButton(AWidth: Integer; const AGlyph: string; AClick: TNotifyEvent): TIdeTitleTool;
+  begin
+    Result := TIdeTitleTool.Create(Self);
+    Result.Parent := TitleBar;
+    Result.StyleClass := 'title-tool';
+    Result.Glyph := AGlyph;
+    Result.TabStop := True;
+    Result.SetBounds(0, 0, AWidth, 26);
+    Result.OnClick := AClick;
+    TitleBar.Tools := TitleBar.Tools + [Result];
+  end;
+
+begin
+  TitleBar := TIdeTitleBar.Create(Self);
+  TitleBar.Name := 'TitleBar';
+  TitleBar.Parent := Self;
+  { IDE Insight (Ctrl+.) as a search box }
+  { Segoe Fluent Icons: Search, Ringer, (the theme's in UpdateTitleBar) }
+  TitleSearch := ToolButton(200, #$E721, TitleSearchClick);
+  TitleSearch.Name := 'TitleSearch';
+  TitleSearch.StyleClass := 'title-tool title-search';
+  TitleNotices := ToolButton(32, #$EA8F, NoticesClick);
+  TitleNotices.Name := 'TitleNotices';
+  TitleLanguage := ToolButton(32, '', LanguageToggleClick);
+  TitleLanguage.Name := 'TitleLanguage';
+  TitleLanguage.Caption := '가A';
+  TitleTheme := ToolButton(32, '', ThemeToggleClick);
+  TitleTheme.Name := 'TitleTheme';
+  { the window's frame again: the top is the bar's now }
+  if HandleAllocated then
+    SetWindowPos(Handle, 0, 0, 0, 0, 0, SWP_FRAMECHANGED or SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE);
+  UpdateTitleBar;
+end;
+
+procedure TIdeShell.ApplyColorScheme;
+begin
+  var Scheme := if Options.Theme = 'dark' then csDark else csLight;
+  if UI.Forms.Application.ColorScheme <> Scheme then
+    UI.Forms.Application.ColorScheme := Scheme;
+  if (Options.Theme = 'dark') <> SCTheme.IsDarkTheme then
+    SCTheme.SetTheme(if Options.Theme = 'dark' then ttDark else ttLight);
+end;
+
+procedure TIdeShell.UpdateTitleBar;
+
+  function Css(AColor: TColor): string;
+  begin
+    var Rgb := Cardinal(AColor);
+    Result := Format('#%.2x%.2x%.2x', [Rgb and $FF, (Rgb shr 8) and $FF, (Rgb shr 16) and $FF]);
+  end;
+
+begin
+  if TitleBar = nil then
+    Exit;
+  { the menu bar's colours: the bar and the menu one band }
+  var Back := Css(SCTheme.Theme('caption.bg'));
+  var Fore := Css(SCTheme.Theme('text'));
+  { its buttons' colours too (the variables they use) }
+  TitleBar.Style := 'background-color: ' + Back + '; color: ' + Fore + '; --face: ' + Back + '; --text: ' + Fore +
+    '; --border: ' + Css(SCTheme.Theme('border'));
+  TitleSearch.Caption := SRes(@STitleSearch) + '   Ctrl+.';
+  TitleSearch.Hint := PlainCaption(SRes(@SInsightTitle)) + ' (Ctrl+.)';
+  TitleNotices.Hint := SRes(@SNotices);
+  TitleNotices.Caption := if UnreadNotices > 0 then IntToStr(UnreadNotices) else '';
+  TitleNotices.Width := if UnreadNotices > 0 then 48 else 32;
+  TitleLanguage.Hint := PlainCaption(SRes(@SCmdToolsLanguage)) + ': ' + (if CurrentLangCode = 'en' then 'English' else '한국어');
+  { the theme it changes to }
+  { Brightness, QuietHours }
+  TitleTheme.Glyph := if Options.Theme = 'dark' then #$E706 else #$E708;
+  TitleTheme.Hint := PlainCaption(SRes(@SOptionsTheme)) + ': ' + (if Options.Theme = 'dark' then 'Light' else 'Dark');
+  TitleBar.LayoutChildren;
+  TitleBar.Invalidate;
+end;
+
+procedure TIdeShell.Notify(const AText: string);
+begin
+  Notices := Notices + [FormatDateTime('hh:nn', Now) + '  ' + AText];
+  { the newest 50 }
+  if Length(Notices) > 50 then
+    Delete(Notices, 0, Length(Notices) - 50);
+  Inc(UnreadNotices);
+  UpdateTitleBar;
+end;
+
+function TIdeShell.NoticeMenu: TSCPopupMenu;
+begin
+  Result := TSCPopupMenu.Create(Self);
+  if Notices = nil then
+  begin
+    Result.AddItem(SRes(@SNoticesNone)).Enabled := False;
+    Exit;
+  end;
+  for var Index := High(Notices) downto 0 do
+    Result.AddItem(Notices[Index], procedure(ASender: TObject) begin ExecuteCommand('view.messages'); end);
+  Result.AddSeparator;
+  Result.AddItem(SRes(@SNoticesClear), procedure(ASender: TObject)
+    begin
+      Notices := nil;
+      UpdateTitleBar;
+    end);
+end;
+
+procedure TIdeShell.NoticesClick(Sender: TObject);
+begin
+  FreeAndNil(NoticePopup);
+  NoticePopup := NoticeMenu;
+  UnreadNotices := 0;
+  UpdateTitleBar;
+  var At := TitleNotices.ClientToScreen(Point(0, Round(TitleNotices.Height)));
+  NoticePopup.Popup(At.X, At.Y);
+end;
+
+procedure TIdeShell.TitleSearchClick(Sender: TObject);
+begin
+  ShowInsight;
+end;
+
+procedure TIdeShell.LanguageToggleClick(Sender: TObject);
+begin
+  SetLanguage(if CurrentLangCode = 'en' then 'ko' else 'en');
+end;
+
+procedure TIdeShell.ThemeToggleClick(Sender: TObject);
+begin
+  Options.Theme := if Options.Theme = 'dark' then 'light' else 'dark';
+  SaveOptions;
+  ApplyOptions;
+end;
+
 function TIdeShell.MainStatusMenu: TSCPopupMenu;
 begin
   Result := TSCPopupMenu.Create(Self);
@@ -7768,8 +7999,7 @@ begin
       InstallDesignPackage(PackageFile);
   Palette.Sort := TIdePaletteSort(Options.PaletteSort);
   { the theme chosen before }
-  if Options.Theme = 'dark' then
-    SCTheme.SetTheme(ttDark);
+  ApplyColorScheme;
   { where the window was }
   if Options.WindowPlace <> '' then
     RestoreWindowPlace(Options.WindowPlace);
@@ -7889,8 +8119,8 @@ begin
     AppliedUIFont := WantedFont;
     AppliedUIFontSize := WantedSize;
   end;
-  if (Options.Theme = 'dark') <> SCTheme.IsDarkTheme then
-    SCTheme.SetTheme(if Options.Theme = 'dark' then ttDark else ttLight);
+  ApplyColorScheme;
+  UpdateTitleBar;
   for var Index := 0 to Tabs.PageCount - 1 do
     if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
       ApplyEditorOptions(TSCCodeEditor(Tabs.Pages[Index].Controls[0]));
@@ -11585,6 +11815,7 @@ begin
     Root.Free;
   end;
   Log(if LastBuildOk then SRes(@SLogBuildOk) else SRes(@SLogBuildFailed, [Length(FDiagnostics)]));
+  Notify(if LastBuildOk then SRes(@SLogBuildOk) else SRes(@SLogBuildFailed, [Length(FDiagnostics)]));
   MarkDiagnostics(FDiagnostics);
   RefillErrors;
   { the error list's tab: its counts }
@@ -16735,7 +16966,10 @@ begin
         Found := Found + [Event.S['unit'] + '|' + Event.S['class'] + '|' + Event.S['method']];
       end
       else if Event.S['event'] = 'done' then
+      begin
         Log(SRes(@STestsSummary, [Event.I['run'], Event.I['failed'], Event.I['errors']]));
+        Notify(SRes(@STestsSummary, [Event.I['run'], Event.I['failed'], Event.I['errors']]));
+      end;
     finally
       Event.Free;
     end;
@@ -21321,6 +21555,29 @@ begin
         Format('%d %s %s', [StatusSeparators, BoolToStr(StatusEncoding, True), MainStatusPopup.Items[0].Caption]));
       EditorStatusPopup.Free;
       MainStatusPopup.Free;
+      { the caption bar: the window's top, its buttons before the window buttons; a notice counted, then seen; the
+        theme button changes the theme (and back) }
+      var CaptionBar := Shell.TitleBar;
+      var BarOrder := Assigned(CaptionBar) and (CaptionBar.Top = 0) and (Shell.TitleSearch.Left < Shell.TitleNotices.Left) and
+        (Shell.TitleNotices.Left < Shell.TitleLanguage.Left) and (Shell.TitleLanguage.Left < Shell.TitleTheme.Left) and
+        (Shell.TitleTheme.Left + Shell.TitleTheme.Width <= CaptionBar.Button(cbMinimize).Left);
+      var BarHits := Assigned(CaptionBar) and (CaptionBar.HitTest(Shell.TitleSearch.Left + 10, 16) = HTCLIENT) and
+        (CaptionBar.HitTest(Shell.TitleSearch.Left - 20, 16) = HTCAPTION);
+      Shell.Notices := nil;
+      Shell.UnreadNotices := 0;
+      Shell.Notify('self-test');
+      var NoticeCounted := (Shell.UnreadNotices = 1) and (Shell.TitleNotices.Caption = '1');
+      var NoticeMenu := Shell.NoticeMenu;
+      var NoticeListed := (NoticeMenu.Items.Count = 3) and NoticeMenu.Items[0].Caption.EndsWith('self-test');
+      NoticeMenu.Free;
+      var ThemeBefore := Shell.Options.Theme;
+      Shell.ThemeToggleClick(nil);
+      var ThemeFlipped := (Shell.Options.Theme <> ThemeBefore) and (SCTheme.IsDarkTheme = (Shell.Options.Theme = 'dark')) and
+        (Shell.TitleTheme.Glyph = (if Shell.Options.Theme = 'dark' then #$E706 else #$E708));
+      Shell.ThemeToggleClick(nil);
+      Check('caption bar: its buttons, notices, theme', BarOrder and BarHits and NoticeCounted and NoticeListed and
+        ThemeFlipped and (Shell.Options.Theme = ThemeBefore), Format('%s %s %s %s %s', [BoolToStr(BarOrder, True),
+        BoolToStr(BarHits, True), BoolToStr(NoticeCounted, True), BoolToStr(NoticeListed, True), BoolToStr(ThemeFlipped, True)]));
       { File > Reopen: the recent projects (a test run keeps none: the empty item) }
       Shell.ReopenMenuPopup(nil);
       var ReopenItems := if Assigned(Shell.ReopenMenuItem) then Shell.ReopenMenuItem.Items.Count else -1;

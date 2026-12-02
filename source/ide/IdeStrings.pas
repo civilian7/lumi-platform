@@ -372,6 +372,10 @@ resourcestring
   SLogBuildFailed = '빌드 실패: 진단 %d개';
   SLogBuildUnreadable = '빌드 결과를 읽지 못했습니다: %s';
   SLogLanguage = '언어: %s';
+  STitleSearch = '명령 찾기';
+  SNotices = '알림';
+  SNoticesNone = '알림 없음';
+  SNoticesClear = '모두 지우기(&C)';
   SPanelTerminal = '터미널';
   SPanelStructure = '구조';
   SPanelPalette = '도구 팔레트';
@@ -420,7 +424,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..385] of TSCResStringItem = (
+  IdeStringItems: array[0..389] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -777,6 +781,10 @@ const
     (Res: @SLogBuildFailed; Name: 'SLogBuildFailed'),
     (Res: @SLogBuildUnreadable; Name: 'SLogBuildUnreadable'),
     (Res: @SLogLanguage; Name: 'SLogLanguage'),
+    (Res: @STitleSearch; Name: 'STitleSearch'),
+    (Res: @SNotices; Name: 'SNotices'),
+    (Res: @SNoticesNone; Name: 'SNoticesNone'),
+    (Res: @SNoticesClear; Name: 'SNoticesClear'),
     (Res: @SPanelTerminal; Name: 'SPanelTerminal'),
     (Res: @SMenuFile; Name: 'SMenuFile'),
     (Res: @SMenuOpenFolder; Name: 'SMenuOpenFolder'),

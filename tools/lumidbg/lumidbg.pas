@@ -1345,30 +1345,67 @@ begin
 end;
 
 { lumidbg where <exe> <offset>...: the source line of each return address in the program (an offset from its image,
-  hexadecimal - the memory leak report's stacks) - the call's line, the address before it }
+  hexadecimal - the memory leak report's stacks) - the call's line, the address before it. An argument
+  <module>+<offset> is a package's (rtl100.fpl+2766B): its line table from its .dbg, the module found beside the
+  program or this tool (bin); its event has the module's path too }
 procedure ShowWhere;
 begin
   var Exe := ExpandFileName(ParamStr(2));
-  if not Lines.LoadFromFile(Exe) then
-  begin
-    EmitError('no line information in ' + Exe);
-    ExitCode := 1;
-    Exit;
-  end;
-  for var Index := 3 to ParamCount do
-  begin
-    var Offset := StrToInt64Def('$' + ParamStr(Index), -1);
-    if Offset <= 0 then
-      Continue;
-    var FileName: string;
-    var Line: Integer;
-    var Event := TJSONObject.Create(['event', 'where', 'offset', ParamStr(Index)]);
-    if Lines.LineOf(Lines.ImageBase + UInt64(Offset) - 1, FileName, Line) then
+  var ExeLines := Lines.LoadFromFile(Exe);
+  var Tables := TDictionary<string, TLineTable>.Create;
+  try
+    for var Index := 3 to ParamCount do
     begin
-      Event.Add('file', FileName);
-      Event.Add('line', Line);
+      var Argument := ParamStr(Index);
+      var Table: TLineTable := if ExeLines then Lines else nil;
+      var ModulePath := '';
+      var OffsetText := Argument;
+      var Plus := Pos('+', Argument);
+      if Plus > 0 then
+      begin
+        var ModuleName := Copy(Argument, 1, Plus - 1);
+        OffsetText := Copy(Argument, Plus + 1, MaxInt);
+        ModulePath := ExtractFilePath(Exe) + ModuleName;
+        if not FileExists(ModulePath) then
+          ModulePath := ExtractFilePath(ParamStr(0)) + ModuleName;
+        if not Tables.TryGetValue(LowerCase(ModulePath), Table) then
+        begin
+          Table := TLineTable.Create;
+          var Source := ChangeFileExt(ModulePath, '.dbg');
+          if not FileExists(Source) then
+            Source := ModulePath;
+          if not FileExists(Source) or not Table.LoadFromFile(Source) then
+            FreeAndNil(Table);
+          Tables.Add(LowerCase(ModulePath), Table);
+        end;
+      end;
+      var Offset := StrToInt64Def('$' + OffsetText, -1);
+      if (Offset <= 0) or (Table = nil) then
+      begin
+        Emit(TJSONObject.Create(['event', 'where', 'offset', Argument]));
+        Continue;
+      end;
+      var FileName: string;
+      var Line: Integer;
+      var Event := TJSONObject.Create(['event', 'where', 'offset', Argument]);
+      if ModulePath <> '' then
+        Event.Add('module', ModulePath);
+      if Table.LineOf(Table.ImageBase + UInt64(Offset) - 1, FileName, Line) then
+      begin
+        Event.Add('file', FileName);
+        Event.Add('line', Line);
+      end;
+      Emit(Event);
     end;
-    Emit(Event);
+    if not ExeLines and (Tables.Count = 0) then
+    begin
+      EmitError('no line information in ' + Exe);
+      ExitCode := 1;
+    end;
+  finally
+    for var Table in Tables.Values do
+      Table.Free;
+    Tables.Free;
   end;
 end;
 

@@ -18927,6 +18927,37 @@ begin
   SetEnvironmentVariableW('LUMI_LEAKS', nil);
 end;
 
+{ a package's source file as its debug information names it (relative to where it was built): found in the platform's
+  source folder (beside the package's bin) by its path's end; not found - the name as given }
+function PackageSourceFile(const AModule, AFile: string): string;
+begin
+  Result := AFile;
+  { the nearest folder up from the package's with a source folder (bin's parent; a pilot's run folder is deeper) }
+  var Root := '';
+  var Folder := ExcludeTrailingPathDelimiter(ExtractFilePath(ExpandFileName(AModule)));
+  for var Depth := 1 to 8 do
+  begin
+    if DirectoryExists(Folder + '\source\rtl') then
+    begin
+      Root := Folder + '\source';
+      Break;
+    end;
+    var Parent := ExcludeTrailingPathDelimiter(ExtractFilePath(Folder));
+    if (Parent = Folder) or (Parent = '') then
+      Break;
+    Folder := Parent;
+  end;
+  if Root = '' then
+    Exit;
+  { its path without the leading ..\ steps: the end a match must have }
+  var Tail := AFile.Replace('/', '\');
+  while Tail.StartsWith('..\') or Tail.StartsWith('.\') do
+    Tail := Copy(Tail, Pos('\', Tail) + 1, MaxInt);
+  for var Candidate in TDirectory.GetFiles(Root, ExtractFileName(Tail), TSearchOption.soAllDirectories) do
+    if Candidate.ToLower.EndsWith('\' + Tail.ToLower) then
+      Exit(Candidate);
+end;
+
 procedure TIdeShell.ShowLeaks;
 begin
   if (LeakReport = '') or not FileExists(LeakReport) then
@@ -18953,7 +18984,10 @@ begin
         begin
           var Frame := Item.A['stack'].S[Index];
           if SameText(Copy(Frame, 1, Length(ProgramName) + 1), ProgramName + '+') then
-            Offsets := Offsets + [Copy(Frame, Length(ProgramName) + 2, MaxInt)];
+            Offsets := Offsets + [Copy(Frame, Length(ProgramName) + 2, MaxInt)]
+          { a package's: as it is (lumidbg reads the package's .dbg) }
+          else if Frame.ToLower.Contains('.fpl+') then
+            Offsets := Offsets + [Frame];
         end;
     end;
     { the program's return addresses: their lines, from its debug information (lumidbg where) }
@@ -18970,7 +19004,10 @@ begin
         if Event = nil then
           Continue;
         try
-          if Event.Contains('file') then
+          if Event.Contains('file') and Event.Contains('module') then
+            Where.Values[UpperCase(Event.S['offset'])] := PackageSourceFile(Event.S['module'], Event.S['file']) + '|' +
+              IntToStr(Event.I['line'])
+          else if Event.Contains('file') then
           begin
             var FileName := ExpandFileName(ExtractFilePath(LeakProgram) + Event.S['file']);
             if not FileExists(FileName) and (FFolder <> '') then
@@ -19000,7 +19037,9 @@ begin
         var Frame := Item.A['stack'].S[Index];
         var Place := '';
         if SameText(Copy(Frame, 1, Length(ProgramName) + 1), ProgramName + '+') then
-          Place := Where.Values[UpperCase(Copy(Frame, Length(ProgramName) + 2, MaxInt))];
+          Place := Where.Values[UpperCase(Copy(Frame, Length(ProgramName) + 2, MaxInt))]
+        else
+          Place := Where.Values[UpperCase(Frame)];
         var FrameNode := Group.AddChild(Frame);
         if Place <> '' then
         begin
@@ -21616,6 +21655,10 @@ begin
           UpdateRelease.Free;
           NoAssets.Free;
         end;
+        { a package's frame in the leak report: its source in the platform's source folder }
+        var PackageSource := PackageSourceFile(ExtractFilePath(ParamStr(0)) + 'rtl100.fpl',
+          '..\..\source\rtl\fpc\rtl\objpas\classes\lists.inc');
+        Check('leak report: a package frame''s source', FileExists(PackageSource) and PackageSource.EndsWith('lists.inc'), PackageSource);
         { the debugger's visualizers: a date, a colour by its name, a system colour, another as $ }
         Check('debugger visualizers', VisualizedValue('TDateTime', '45351.5').Contains(DateToStr(45351.5)) and
           VisualizedValue('TDateTime', '45351.5').EndsWith('(45351.5)') and (VisualizedValue('TColor', '255') = 'clRed') and

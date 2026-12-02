@@ -15172,6 +15172,15 @@ begin
       var FormattedSample := FormatPascal('begin' + #10 + #9 + 'A:=B ,C;' + #10#10#10 + '  X(''a,b'',C);  ' + #10 + 'end.');
       Check('format source', FormattedSample = 'begin' + #13#10 + '  A := B, C;' + #13#10 + #13#10 + '  X(''a,b'', C);' + #13#10 +
         'end.' + #13#10, FormattedSample.Replace(#13#10, '|'));
+      { and the blocks' indentation: a body two in from its opening line (moved whole), the closing words under
+        it; a case expression has no end; a record keeps its shape; a leading comma keeps its indentation }
+      var Reindented := FormatPascal('procedure P;' + #10 + 'begin' + #10 + '      if A then' + #10 + '      begin' + #10 +
+        '  B;' + #10 + '    C(1,' + #10 + '      2);' + #10 + '          end;' + #10 + '      try' + #10 + '  X := case Y of 1: 2; else 3;' + #10 +
+        '  finally' + #10 + '  Z;' + #10 + '    end;' + #10 + 'end;' + #10 + 'uses A' + #10 + '  , B;');
+      var ReindentWanted := 'procedure P;|begin|  if A then|  begin|    B;|      C(1,|        2);|  end;|' +
+        '  try|    X := case Y of 1: 2; else 3;|  finally|    Z;|  end;|end;|uses A|  , B;|';
+      Check('format source: indentation', Reindented = ReindentWanted.Replace('|', #13#10),
+        Reindented.Replace(#13#10, '|'));
       { the error window's call stack: file, line and routine from the debug information - the program's, a
         package's by the routine it exports there (packages do not link with -gw yet - compiler backlog) }
       var PlaceInProgram := ErrorPlace(@TIdeShell.ZoomActive);

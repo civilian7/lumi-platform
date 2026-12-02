@@ -2,8 +2,10 @@ unit Insight.Format;
 
 { lumiStudio's source formatter (Delphi's Format Source, Ctrl+D), the cautious part of it: rules that only touch
   white space, never what a line means - trailing white space, tabs in the indentation, runs of blank lines, a
-  space after a comma and around := (outside strings and comments), one line break at the end. Line breaks and
-  indentation levels are left as they are. }
+  space after a comma and around := (outside strings and comments), one line break at the end. Then the
+  statement blocks' indentation (Reindent): a begin, try, case, match, repeat or asm block's body two spaces in from the
+  line that opens it, moved as a whole (what is inside keeps its own shape - continuation lines, comments), its
+  end, until, except or finally under that line. Line breaks are left as they are. }
 
 interface
 
@@ -13,7 +15,7 @@ function FormatPascal(const AText: string): string;
 implementation
 
 uses
-  SysUtils;
+  SysUtils, Math, Insight.Lexer;
 
 type
   TCommentState = (csCode, csBrace, csParen);
@@ -92,7 +94,8 @@ begin
     if (Ch = ':') and (At < Length(ALine)) and (ALine[At + 1] = '=') then
     begin
       { one space on each side }
-      Result := Result.TrimRight + ' := ';
+      { at the line's start the indentation stays }
+      Result := (if Trim(Result) = '' then Result else Result.TrimRight + ' ') + ':= ';
       Inc(At, 2);
       while (At <= Length(ALine)) and (ALine[At] = ' ') do
         Inc(At);
@@ -100,7 +103,7 @@ begin
     end;
     if Ch = ',' then
     begin
-      Result := Result.TrimRight + ',';
+      Result := (if Trim(Result) = '' then Result else Result.TrimRight) + ',';
       Inc(At);
       { a space before what follows on the line }
       if (At <= Length(ALine)) and (ALine[At] <> ' ') then
@@ -109,6 +112,180 @@ begin
     end;
     Result := Result + Ch;
     Inc(At);
+  end;
+end;
+
+type
+  TFrameKind = (fkStatement, fkDeclaration);
+  { an open block while reindenting }
+  TFrame = record
+    Kind: TFrameKind;
+    { the opening line's indentation, as it is now }
+    OpenIndent: Integer;
+    { as it was written (a case's labels at its own column are kept so: a style of its own) }
+    WrittenIndent: Integer;
+    IsCase: Boolean;
+    { the shift of the body's lines (known from its first line with code) }
+    Shift: Integer;
+    ShiftKnown: Boolean;
+    IsRecord: Boolean;
+  end;
+
+function IndentOf(const ALine: string): Integer;
+begin
+  Result := 0;
+  while (Result < Length(ALine)) and (ALine[Result + 1] = ' ') do
+    Inc(Result);
+end;
+
+{ the shift for a body line of the innermost block: a statement block's is decided by its first code line,
+  a declaration's body (record, class) moves with what holds it }
+function BodyShift(var AFrames: TArray<TFrame>; AIndent: Integer; AHasCode: Boolean): Integer;
+begin
+  if Length(AFrames) = 0 then
+    Exit(0);
+  var Top := High(AFrames);
+  var Outer := if Top > 0 then AFrames[Top - 1].Shift else 0;
+  if AFrames[Top].Kind = fkDeclaration then
+  begin
+    AFrames[Top].Shift := Outer;
+    AFrames[Top].ShiftKnown := True;
+    Exit(Outer);
+  end;
+  if not AFrames[Top].ShiftKnown then
+  begin
+    if not AHasCode then
+      Exit(Outer);
+    var Inset := if AFrames[Top].IsCase and (AIndent = AFrames[Top].WrittenIndent) then 0 else 2;
+    AFrames[Top].Shift := AFrames[Top].OpenIndent + Inset - AIndent;
+    AFrames[Top].ShiftKnown := True;
+  end;
+  Result := AFrames[Top].Shift;
+end;
+
+{ a type with a body from the token at AAt (class, object, interface after "=" or "packed"): not "class of",
+  not a forward "class;" or "class(TBase);" }
+function TypeHasBody(const ATokens: TArray<TToken>; AAt: Integer): Boolean;
+begin
+  var Ahead := AAt + 1;
+  if (Ahead <= High(ATokens)) and ATokens[Ahead].IsWord('(') then
+  begin
+    var Depth := 0;
+    while Ahead <= High(ATokens) do
+    begin
+      if ATokens[Ahead].IsWord('(') then
+        Inc(Depth)
+      else if ATokens[Ahead].IsWord(')') then
+      begin
+        Dec(Depth);
+        if Depth = 0 then
+          Break;
+      end;
+      Inc(Ahead);
+    end;
+    Inc(Ahead);
+  end;
+  Result := (Ahead <= High(ATokens)) and (ATokens[Ahead].Kind <> tkEnd) and not ATokens[Ahead].IsWord(';') and
+    not ATokens[Ahead].IsWord('of');
+end;
+
+{ the statement blocks' bodies two spaces in from their opening line, their closing words under it }
+function Reindent(const ALines: TArray<string>): TArray<string>;
+begin
+  Result := Copy(ALines);
+  var Tokens := Tokenize(string.Join(#10, ALines));
+  { each line's first token; the lines inside a multi-line string are left alone }
+  var FirstToken: TArray<Integer>;
+  var Frozen: TArray<Boolean>;
+  SetLength(FirstToken, Length(ALines));
+  SetLength(Frozen, Length(ALines));
+  for var Index := 0 to High(FirstToken) do
+    FirstToken[Index] := -1;
+  for var Index := 0 to High(Tokens) do
+  begin
+    var Token := Tokens[Index];
+    if Token.Kind = tkEnd then
+      Break;
+    var LineIndex := Token.Line - 1;
+    if (LineIndex < 0) or (LineIndex > High(FirstToken)) then
+      Continue;
+    if FirstToken[LineIndex] < 0 then
+      FirstToken[LineIndex] := Index;
+    if Token.Kind = tkString then
+    begin
+      var Spans := 0;
+      for var Ch in Token.Text do
+        if Ch = #10 then
+          Inc(Spans);
+      for var Inner := LineIndex + 1 to Min(LineIndex + Spans, High(Frozen)) do
+        Frozen[Inner] := True;
+    end;
+  end;
+  var Frames: TArray<TFrame> := nil;
+  var TokenAt := 0;
+  for var LineIndex := 0 to High(ALines) do
+  begin
+    var Line := ALines[LineIndex];
+    var HasCode := (FirstToken[LineIndex] >= 0) and not Frozen[LineIndex];
+    var NewIndent := IndentOf(Line);
+    var WrittenIndent := NewIndent;
+    if not Frozen[LineIndex] and (Trim(Line) <> '') then
+    begin
+      var Indent := NewIndent;
+      var First := if HasCode then Tokens[FirstToken[LineIndex]] else Default(TToken);
+      if HasCode and (Length(Frames) > 0) and (Frames[High(Frames)].Kind = fkStatement) and
+        (First.IsWord('end') or First.IsWord('until') or First.IsWord('except') or First.IsWord('finally')) then
+      begin
+        { a closing word: under its block's opening line; after except or finally the body is found again }
+        NewIndent := Frames[High(Frames)].OpenIndent;
+        if First.IsWord('except') or First.IsWord('finally') then
+          Frames[High(Frames)].ShiftKnown := False;
+      end
+      else if HasCode and (First.Kind = tkDirective) then
+        { a compiler directive stays where it is }
+        NewIndent := Indent
+      else
+        NewIndent := Max(0, Indent + BodyShift(Frames, Indent, HasCode));
+      Result[LineIndex] := StringOfChar(' ', NewIndent) + TrimLeft(Line);
+    end;
+    { the line's tokens open and close blocks }
+    while (TokenAt <= High(Tokens)) and (Tokens[TokenAt].Kind <> tkEnd) and (Tokens[TokenAt].Line - 1 <= LineIndex) do
+    begin
+      var Token := Tokens[TokenAt];
+      var Before := if TokenAt > 0 then Tokens[TokenAt - 1] else Default(TToken);
+      var Opens := False;
+      var Frame := Default(TFrame);
+      Frame.Kind := fkStatement;
+      Frame.OpenIndent := NewIndent;
+      Frame.WrittenIndent := WrittenIndent;
+      if Token.IsWord('begin') or Token.IsWord('try') or Token.IsWord('repeat') or Token.IsWord('asm') then
+        Opens := True
+      else if Token.IsWord('case') or Token.IsWord('match') then
+        { a record's variant part has no end of its own }
+      begin
+        { nor a case expression (X := case ... of ... else ...;) }
+        Opens := not ((Length(Frames) > 0) and Frames[High(Frames)].IsRecord) and not (Before.IsWord(':=') or
+          Before.IsWord('(') or Before.IsWord(',') or Before.IsWord('=') or Before.IsWord('exit'));
+        Frame.IsCase := True;
+      end
+      else if Token.IsWord('record') then
+      begin
+        Opens := True;
+        Frame.Kind := fkDeclaration;
+        Frame.IsRecord := True;
+      end
+      else if (Token.IsWord('class') or Token.IsWord('object') or Token.IsWord('interface') or
+        Token.IsWord('dispinterface')) and (Before.IsWord('=') or Before.IsWord('packed')) then
+      begin
+        Opens := TypeHasBody(Tokens, TokenAt);
+        Frame.Kind := fkDeclaration;
+      end
+      else if (Token.IsWord('end') or Token.IsWord('until')) and (Length(Frames) > 0) then
+        SetLength(Frames, Length(Frames) - 1);
+      if Opens then
+        Frames := Frames + [Frame];
+      Inc(TokenAt);
+    end;
   end;
 end;
 
@@ -148,6 +325,7 @@ begin
   { no blank lines at the end }
   while (Length(Output) > 0) and (Output[High(Output)] = '') do
     SetLength(Output, Length(Output) - 1);
+  Output := Reindent(Output);
   Result := string.Join(#13#10, Output) + #13#10;
 end;
 

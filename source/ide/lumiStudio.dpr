@@ -701,6 +701,12 @@ type
     ModuleBreakpoints: TStringList;
     { the watches switched off (their expressions): not evaluated, shown <disabled> (Delphi's Disable Watch) }
     DisabledWatches: TStringList;
+    { Delphi's watch groups: a watch's group (expression=group; none: the first tab), the tabs under the list, and
+      which watch each shown row is (the list shows the chosen group's) }
+    WatchGroups: TStringList;
+    WatchTabs: TTabSet;
+    WatchPanel: TSCPanel;
+    WatchRows: TArray<Integer>;
     { the debugged program's threads' names (id=name; Delphi's Threads window shows them) }
     ThreadNames: TStringList;
     { the project's breakpoints and watches being read back: not written meanwhile }
@@ -1431,6 +1437,11 @@ type
     procedure SetModuleBreakpoint(const AModule: string; AOn: Boolean);
     { a watch on or off (Delphi's Enable Watch / Disable Watch) }
     procedure SetWatchEnabled(const AExpression: string; AEnabled: Boolean);
+    { the group the chosen tab shows ('' the first) }
+    function CurrentWatchGroup: string;
+    procedure WatchTabChange(Sender: TObject; ANewIndex: Integer; var AAllow: Boolean);
+    { a watch into a group ('' the first) }
+    procedure MoveWatchToGroup(const AExpression, AGroup: string);
     { the project's breakpoints (with their properties, on or off) and watches as JSON, and back (Delphi keeps
       them in the project's desktop file) }
     function DesktopJson: string;
@@ -1956,10 +1967,22 @@ begin
   LocalVariables := TTreeView.Create(Self);
   LocalVariables.OnNodeExpand := DebugNodeExpand;
   NewPanel('locals', LocalVariables, BottomDock);
-  Watches := TTreeView.Create(Self);
+  WatchPanel := TSCPanel.Create(Self);
+  WatchTabs := TTabSet.Create(WatchPanel);
+  WatchTabs.Parent := WatchPanel;
+  WatchTabs.Align := alBottom;
+  WatchTabs.Height := 24;
+  WatchTabs.Position := tbpBottom;
+  WatchTabs.Items.Add(SRes(@SWatchGroupDefault));
+  WatchTabs.TabIndex := 0;
+  WatchTabs.OnChange := WatchTabChange;
+  Watches := TTreeView.Create(WatchPanel);
+  Watches.Parent := WatchPanel;
+  Watches.Align := alClient;
   Watches.OnNodeExpand := DebugNodeExpand;
   Watches.OnNodeDblClick := WatchNodeDblClick;
-  NewPanel('watches', Watches, BottomDock);
+  NewPanel('watches', WatchPanel, BottomDock);
+  WatchGroups := TStringList.Create;
   WatchExpressions := TStringList.Create;
   BreakpointConditions := TStringList.Create;
   BreakpointExtras := TStringList.Create;
@@ -11746,6 +11769,12 @@ begin
           RefreshWatches;
         end).Enabled := DisabledWatches.Count < WatchExpressions.Count;
       APopup.AddSeparator;
+      APopup.AddItem(SRes(@SWatchMoveToGroup), procedure(ASender: TObject)
+        begin
+          var Group := WatchGroups.Values[Chosen];
+          if SCInputQuery(PlainCaption(SRes(@SWatchMoveToGroup)), SRes(@SPromptWatchGroup), Group) then
+            MoveWatchToGroup(Chosen, if SameText(Trim(Group), SRes(@SWatchGroupDefault)) then '' else Group);
+        end).Enabled := Chosen <> '';
       { Break When Changed: a data breakpoint on it (the program paused: its address known) }
       APopup.AddItem(SRes(@SWatchBreakWhenChanged), procedure(ASender: TObject)
         begin
@@ -20015,10 +20044,14 @@ begin
       if Id.StartsWith('watch:') then
       begin
         var Index := StrToIntDef(Copy(Id, 7, MaxInt), -1);
-        if (Index >= 0) and (Index < WatchExpressions.Count) and (Index < Watches.RootNodes.Count) and
+        var Row := -1;
+        for var RowIndex := 0 to High(WatchRows) do
+          if WatchRows[RowIndex] = Index then
+            Row := RowIndex;
+        if (Index >= 0) and (Index < WatchExpressions.Count) and (Row >= 0) and (Row < Watches.RootNodes.Count) and
           (DisabledWatches.IndexOf(WatchExpressions[Index]) < 0) then
         begin
-          var Node := Watches.RootNodes[Index];
+          var Node := Watches.RootNodes[Row];
           SetDebugNodeValue(Node, WatchExpressions[Index], WatchExpressions[Index], Text,
             Event.B['ok'] and Event.Contains('expandable') and Event.B['expandable'], if Event.B['ok'] then Event.S['type'] else '');
           { an opened watch: its members again (they may have changed) }
@@ -20215,11 +20248,61 @@ begin
   end;
 end;
 
+function TIdeShell.CurrentWatchGroup: string;
+begin
+  Result := if (WatchTabs.TabIndex > 0) and (WatchTabs.TabIndex < WatchTabs.Items.Count) then
+    WatchTabs.Items[WatchTabs.TabIndex].Caption else '';
+end;
+
+procedure TIdeShell.WatchTabChange(Sender: TObject; ANewIndex: Integer; var AAllow: Boolean);
+begin
+  { the rows rebuilt once the tab is chosen }
+  UI.Forms.Queue(procedure begin RefreshWatches; end);
+end;
+
+procedure TIdeShell.MoveWatchToGroup(const AExpression, AGroup: string);
+begin
+  if WatchExpressions.IndexOf(AExpression) < 0 then
+    Exit;
+  WatchGroups.Values[AExpression] := Trim(AGroup);
+  RefreshWatches;
+end;
+
 procedure TIdeShell.RefreshWatches;
 begin
-  for var Index := 0 to WatchExpressions.Count - 1 do
+  { the groups' tabs: the first, then each group named (the chosen one kept) }
+  var Chosen := CurrentWatchGroup;
+  var Names: TArray<string> := [SRes(@SWatchGroupDefault)];
+  for var Expression in WatchExpressions do
   begin
-    var Node := if Index < Watches.RootNodes.Count then Watches.RootNodes[Index] else TTreeNode(Watches.RootNodes.Add);
+    var Group := WatchGroups.Values[Expression];
+    if (Group <> '') and not IsListed(Group, Names) then
+      Names := Names + [Group];
+  end;
+  var SameTabs := WatchTabs.Items.Count = Length(Names);
+  if SameTabs then
+    for var Index := 0 to High(Names) do
+      SameTabs := SameTabs and (WatchTabs.Items[Index].Caption = Names[Index]);
+  if not SameTabs then
+  begin
+    WatchTabs.Items.Clear;
+    for var Name in Names do
+      WatchTabs.Items.Add(Name);
+    var Back := 0;
+    for var Index := 1 to High(Names) do
+      if SameText(Names[Index], Chosen) then
+        Back := Index;
+    WatchTabs.TabIndex := Back;
+  end;
+  Chosen := CurrentWatchGroup;
+  WatchRows := nil;
+  for var Index := 0 to WatchExpressions.Count - 1 do
+    if SameText(WatchGroups.Values[WatchExpressions[Index]], Chosen) then
+      WatchRows := WatchRows + [Index];
+  for var Row := 0 to High(WatchRows) do
+  begin
+    var Index := WatchRows[Row];
+    var Node := if Row < Watches.RootNodes.Count then Watches.RootNodes[Row] else TTreeNode(Watches.RootNodes.Add);
     { a new expression in this place: its old members go }
     if Node.Hint <> WatchExpressions[Index] then
     begin
@@ -20239,8 +20322,12 @@ begin
     else
       Node.Children.Clear;
   end;
-  while Watches.RootNodes.Count > WatchExpressions.Count do
+  while Watches.RootNodes.Count > Length(WatchRows) do
     Watches.RootNodes.Delete(Watches.RootNodes.Count - 1);
+  { the groups of watches no longer listed }
+  for var Index := WatchGroups.Count - 1 downto 0 do
+    if WatchExpressions.IndexOf(WatchGroups.Names[Index]) < 0 then
+      WatchGroups.Delete(Index);
   { the switched-off ones still listed }
   for var Index := DisabledWatches.Count - 1 downto 0 do
     if WatchExpressions.IndexOf(DisabledWatches[Index]) < 0 then
@@ -20257,8 +20344,8 @@ begin
   while Assigned(ANode.Parent) do
     ANode := ANode.Parent;
   for var Index := 0 to Watches.RootNodes.Count - 1 do
-    if Watches.RootNodes[Index] = ANode then
-      Exit(Index);
+    if (Watches.RootNodes[Index] = ANode) and (Index <= High(WatchRows)) then
+      Exit(WatchRows[Index]);
 end;
 
 procedure TIdeShell.WatchNodeDblClick(ANode: TTreeNode);
@@ -20470,6 +20557,8 @@ begin
   if Trim(AExpression) = '' then
     Exit;
   WatchExpressions.Add(Trim(AExpression));
+  if CurrentWatchGroup <> '' then
+    WatchGroups.Values[Trim(AExpression)] := CurrentWatchGroup;
   RefreshWatches;
   ShowBottomPanel('watches');
 end;
@@ -20773,7 +20862,12 @@ begin
   var Disabled := TJsonArray.Create;
   for var Expression in DisabledWatches do
     Disabled.Add(Expression);
-  var Doc := JsonObjectOf(['breakpoints', Points, 'watches', WatchList, 'moduleBreakpoints', Modules, 'disabledWatches', Disabled]);
+  var Groups := TJsonObject.Create;
+  for var Index := 0 to WatchGroups.Count - 1 do
+    if WatchGroups.ValueFromIndex[Index] <> '' then
+      Groups.S[WatchGroups.Names[Index]] := WatchGroups.ValueFromIndex[Index];
+  var Doc := JsonObjectOf(['breakpoints', Points, 'watches', WatchList, 'moduleBreakpoints', Modules, 'disabledWatches', Disabled,
+    'watchGroups', Groups]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -20795,6 +20889,10 @@ begin
     WatchExpressions.Clear;
     ModuleBreakpoints.Clear;
     DisabledWatches.Clear;
+    WatchGroups.Clear;
+    if Doc.Contains('watchGroups') then
+      for var Index := 0 to Doc.O['watchGroups'].Count - 1 do
+        WatchGroups.Values[Doc.O['watchGroups'].Names[Index]] := Doc.O['watchGroups'].S[Doc.O['watchGroups'].Names[Index]];
     if Doc.Contains('disabledWatches') then
       for var Index := 0 to Doc.A['disabledWatches'].Count - 1 do
         DisabledWatches.Add(Doc.A['disabledWatches'].S[Index]);
@@ -25760,6 +25858,21 @@ begin
       Shell.SetWatchEnabled('MenuTestWatch', True);
       Check('watches: switched off, kept, on again', OffText.EndsWith(SRes(@SWatchDisabled)) and KeptOff and
         (Shell.DisabledWatches.Count = 0), OffText);
+      { a group: its own tab, the first tab no longer shows it; kept with the project }
+      Shell.MoveWatchToGroup('MenuTestWatch', 'g2');
+      var GroupTabs := Shell.WatchTabs.Items.Count;
+      var FirstRows := Shell.Watches.RootNodes.Count;
+      var GroupDesktop := Shell.DesktopJson;
+      Shell.ApplyDesktopJson(GroupDesktop);
+      Shell.WatchTabs.TabIndex := 1;
+      Shell.RefreshWatches;
+      var GroupRows := Shell.Watches.RootNodes.Count;
+      var GroupRowIs := (GroupRows = 1) and (Shell.WatchIndexOf(Shell.Watches.RootNodes[0]) = Shell.WatchExpressions.IndexOf('MenuTestWatch'));
+      Shell.WatchTabs.TabIndex := 0;
+      Shell.MoveWatchToGroup('MenuTestWatch', '');
+      Check('watches: a group''s tab', (GroupTabs = 2) and (FirstRows = WatchesBefore) and GroupRowIs and
+        (Shell.WatchTabs.Items.Count = 1) and (Shell.Watches.RootNodes.Count = WatchesBefore + 1),
+        Format('tabs %d, first %d of %d, group %d', [GroupTabs, FirstRows, WatchesBefore, GroupRows]));
       Shell.WatchExpressions.Delete(Shell.WatchExpressions.IndexOf('MenuTestWatch'));
       Shell.RefreshWatches;
       Check('watches: a line''s name and value', (WatchLineName('Box.Title = ''a = b''') = 'Box.Title') and

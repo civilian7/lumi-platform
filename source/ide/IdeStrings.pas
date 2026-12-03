@@ -472,6 +472,9 @@ resourcestring
   SWatchCopyValue = '조사식 값 복사(&V)';
   SWatchBreakWhenChanged = '바뀌면 중단(&C)';
   SWatchDisabled = '<사용 안 함>';
+  SWatchGroupDefault = '조사식';
+  SWatchMoveToGroup = '조사식 그룹으로 옮기기(&M)...';
+  SPromptWatchGroup = '그룹 이름';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -550,7 +553,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..515] of TSCResStringItem = (
+  IdeStringItems: array[0..518] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1007,6 +1010,9 @@ const
     (Res: @SWatchCopyValue; Name: 'SWatchCopyValue'),
     (Res: @SWatchBreakWhenChanged; Name: 'SWatchBreakWhenChanged'),
     (Res: @SWatchDisabled; Name: 'SWatchDisabled'),
+    (Res: @SWatchGroupDefault; Name: 'SWatchGroupDefault'),
+    (Res: @SWatchMoveToGroup; Name: 'SWatchMoveToGroup'),
+    (Res: @SPromptWatchGroup; Name: 'SPromptWatchGroup'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

@@ -6,7 +6,7 @@
 interface
 
 uses
-  IdeShell, IdeTypes, IdeOptions, IdeCommands;
+  IdeShell, IdeTypes, IdeOptions, IdeCommands, IdeDebugger;
 
 { the checks on the built IDE; the program ends with 1 when one failed }
 procedure RunSelfTest(AShell: TIdeShell);
@@ -1111,102 +1111,102 @@ begin
       var PageBeforeDebug := Shell.Tabs.ActivePage;
       Shell.Tabs.ActivePage := HelloEditor.Parent as TPageTabSheet;
       HelloEditor.TextPosition := GetPosition(1, WriteLine);
-      Shell.ToggleBreakpoint;
+      Shell.Debugging.ToggleBreakpoint;
       ExecuteCommand('run.run');
       var DebugUntil := GetTickCount64 + 30000;
-      while not Shell.DebugPaused and Shell.DebugRunning and (GetTickCount64 < DebugUntil) do
+      while not Shell.Debugging.DebugPaused and Shell.Debugging.DebugRunning and (GetTickCount64 < DebugUntil) do
       begin
         Application.ProcessMessages;
         Sleep(20);
       end;
-      var StoppedAt := Shell.ExecutionLine;
+      var StoppedAt := Shell.Debugging.ExecutionLine;
       var StackShown := False;
       var StackUntil := GetTickCount64 + 5000;
-      while (Shell.CallStack.Items.Count = 0) and (GetTickCount64 < StackUntil) do
+      while (Shell.Debugging.CallStack.Items.Count = 0) and (GetTickCount64 < StackUntil) do
       begin
         Application.ProcessMessages;
         Sleep(20);
       end;
       { Delphi's call stack: the routine's whole name, then its file and line }
-      var FirstFrame := if Shell.CallStack.Items.Count > 0 then Shell.CallStack.Items[0].Caption else '';
+      var FirstFrame := if Shell.Debugging.CallStack.Items.Count > 0 then Shell.Debugging.CallStack.Items[0].Caption else '';
       { Threads: the stopped one marked current (Delphi) }
       var CurrentMarked := False;
-      for var ThreadIndex := 0 to Shell.ThreadList.Items.Count - 1 do
-        CurrentMarked := CurrentMarked or Shell.ThreadList.Items[ThreadIndex].Caption.EndsWith('*');
-      Check('debugger: the current thread marked', CurrentMarked, IntToStr(Shell.ThreadList.Items.Count));
+      for var ThreadIndex := 0 to Shell.Debugging.ThreadList.Items.Count - 1 do
+        CurrentMarked := CurrentMarked or Shell.Debugging.ThreadList.Items[ThreadIndex].Caption.EndsWith('*');
+      Check('debugger: the current thread marked', CurrentMarked, IntToStr(Shell.Debugging.ThreadList.Items.Count));
       { a line's id back from it, with a name and the mark }
-      Shell.ThreadNames.Values['77'] := 'worker';
-      var NamedLine := Shell.ThreadLine('77', True);
-      Shell.ThreadNames.Values['77'] := '';
-      Check('debugger: a thread''s name in its line', (NamedLine = '77  worker  *') and (Shell.ThreadLineId(NamedLine) = '77'), NamedLine);
+      Shell.Debugging.ThreadNames.Values['77'] := 'worker';
+      var NamedLine := Shell.Debugging.ThreadLine('77', True);
+      Shell.Debugging.ThreadNames.Values['77'] := '';
+      Check('debugger: a thread''s name in its line', (NamedLine = '77  worker  *') and (Shell.Debugging.ThreadLineId(NamedLine) = '77'), NamedLine);
       StackShown := not FirstFrame.StartsWith('$') and (Pos('.', FirstFrame) > 1) and (Pos('  ', FirstFrame) > 0) and
         FirstFrame.EndsWith(')');
       { the CPU window: registers (RIP among them), the code bytes, the stack }
       var CpuUntil := GetTickCount64 + 5000;
-      while (Shell.CpuList.Items.Count = 0) and (GetTickCount64 < CpuUntil) do
+      while (Shell.Debugging.CpuList.Items.Count = 0) and (GetTickCount64 < CpuUntil) do
       begin
         Application.ProcessMessages;
         Sleep(20);
       end;
       var CpuText := '';
-      for var CpuIndex := 0 to Shell.CpuList.Items.Count - 1 do
-        CpuText := CpuText + Shell.CpuList.Items[CpuIndex].Caption + '|';
-      Check('debugger: CPU window', CpuText.Contains('RIP') and CpuText.Contains('RSP') and (Shell.CpuList.Items.Count > 10),
+      for var CpuIndex := 0 to Shell.Debugging.CpuList.Items.Count - 1 do
+        CpuText := CpuText + Shell.Debugging.CpuList.Items[CpuIndex].Caption + '|';
+      Check('debugger: CPU window', CpuText.Contains('RIP') and CpuText.Contains('RSP') and (Shell.Debugging.CpuList.Items.Count > 10),
         Copy(CpuText, 1, 200));
-      var Answer := Shell.DebugEvaluate('Greeting');
+      var Answer := Shell.Debugging.DebugEvaluate('Greeting');
       Check('debugger evaluates', Answer <> '', 'no answer');
       { Watches as a tree: a record's watch opens to its fields }
-      Shell.AddWatch('Pair');
-      var PairNode := Shell.Watches.RootNodes[Shell.Watches.RootNodes.Count - 1];
+      Shell.Debugging.AddWatch('Pair');
+      var PairNode := Shell.Debugging.Watches.RootNodes[Shell.Debugging.Watches.RootNodes.Count - 1];
       var WatchUntil := GetTickCount64 + 5000;
       while not PairNode.Text.Contains('=') and (GetTickCount64 < WatchUntil) do
       begin
-        Shell.DebugTick(nil);
+        Shell.Debugging.DebugTick(nil);
         Application.ProcessMessages;
         Sleep(20);
       end;
       PairNode.Expanded := True;
-      Shell.DebugNodeExpand(PairNode);
+      Shell.Debugging.DebugNodeExpand(PairNode);
       var PairFields := '';
       for var FieldIndex := 0 to PairNode.Children.Count - 1 do
         PairFields := PairFields + PairNode.Children[FieldIndex].Text + '|';
       Check('debugger: watches as a tree', PairFields = 'Left = 2|Right = 2|', PairNode.Text + ' / ' + PairFields);
       { the TStrings Visualizer on the paused program: the watch shows the list, the visualizer gets its strings }
-      Shell.AddWatch('Lines');
-      var LinesNode := Shell.Watches.RootNodes[Shell.Watches.RootNodes.Count - 1];
+      Shell.Debugging.AddWatch('Lines');
+      var LinesNode := Shell.Debugging.Watches.RootNodes[Shell.Debugging.Watches.RootNodes.Count - 1];
       var LinesUntil := GetTickCount64 + 5000;
       while not LinesNode.Text.Contains('=') and (GetTickCount64 < LinesUntil) do
       begin
-        Shell.DebugTick(nil);
+        Shell.Debugging.DebugTick(nil);
         Application.ProcessMessages;
         Sleep(20);
       end;
       var LiveStrings: TArray<string>;
-      var LiveAnswered := Shell.DebugStrings('Lines', LiveStrings);
-      Check('debugger: an ignored exception (EAbort) runs on to the breakpoint', Shell.LastExceptionClass = 'EAbort',
-        Shell.LastExceptionClass + ' ' + Shell.LastExceptionMessage);
+      var LiveAnswered := Shell.Debugging.DebugStrings('Lines', LiveStrings);
+      Check('debugger: an ignored exception (EAbort) runs on to the breakpoint', Shell.Debugging.LastExceptionClass = 'EAbort',
+        Shell.Debugging.LastExceptionClass + ' ' + Shell.Debugging.LastExceptionMessage);
       Check('debugger: the TStrings visualizer on a running program', IsStringListValue(LinesNode.Text) and LiveAnswered and
         (string.Join('|', LiveStrings) = 'alpha|it''s'), LinesNode.Text + ' / ' + string.Join('|', LiveStrings));
-      Shell.WatchExpressions.Delete(Shell.WatchExpressions.Count - 1);
-      Shell.WatchExpressions.Delete(Shell.WatchExpressions.Count - 1);
-      Shell.RefreshWatches;
+      Shell.Debugging.WatchExpressions.Delete(Shell.Debugging.WatchExpressions.Count - 1);
+      Shell.Debugging.WatchExpressions.Delete(Shell.Debugging.WatchExpressions.Count - 1);
+      Shell.Debugging.RefreshWatches;
       ExecuteCommand('run.run');
-      while Shell.DebugRunning and (GetTickCount64 < DebugUntil + 10000) do
+      while Shell.Debugging.DebugRunning and (GetTickCount64 < DebugUntil + 10000) do
       begin
         Application.ProcessMessages;
         Sleep(20);
       end;
-      Shell.DebugTick(nil);
-      Check('debugger events', Shell.LastDebugError = '', Shell.LastDebugError);
+      Shell.Debugging.DebugTick(nil);
+      Check('debugger events', Shell.Debugging.LastDebugError = '', Shell.Debugging.LastDebugError);
       var LoggedStop := False;
-      for var Index := 0 to Shell.EventLog.Items.Count - 1 do
-        if Pos('stopped breakpoint', Shell.EventLog.Items[Index].Caption) > 0 then
+      for var Index := 0 to Shell.Debugging.EventLog.Items.Count - 1 do
+        if Pos('stopped breakpoint', Shell.Debugging.EventLog.Items[Index].Caption) > 0 then
           LoggedStop := True;
-      Check('debugger event log', LoggedStop and (Shell.EventLog.Items.Count >= 3), IntToStr(Shell.EventLog.Items.Count));
-      Check('debugger modules', Shell.ModuleList.Items.Count >= 3, IntToStr(Shell.ModuleList.Items.Count));
-      Check('debugger in the IDE', (WriteLine >= 0) and (StoppedAt = WriteLine + 1) and StackShown and not Shell.DebugRunning,
-        Format('line %d, stopped %d, stack %s (%s), running %s', [WriteLine + 1, StoppedAt, BoolToStr(StackShown, True), FirstFrame, BoolToStr(Shell.DebugRunning, True)]));
-      Shell.ToggleBreakpoint;
+      Check('debugger event log', LoggedStop and (Shell.Debugging.EventLog.Items.Count >= 3), IntToStr(Shell.Debugging.EventLog.Items.Count));
+      Check('debugger modules', Shell.Debugging.ModuleList.Items.Count >= 3, IntToStr(Shell.Debugging.ModuleList.Items.Count));
+      Check('debugger in the IDE', (WriteLine >= 0) and (StoppedAt = WriteLine + 1) and StackShown and not Shell.Debugging.DebugRunning,
+        Format('line %d, stopped %d, stack %s (%s), running %s', [WriteLine + 1, StoppedAt, BoolToStr(StackShown, True), FirstFrame, BoolToStr(Shell.Debugging.DebugRunning, True)]));
+      Shell.Debugging.ToggleBreakpoint;
       Shell.Tabs.ActivePage := PageBeforeDebug;
       Shell.EditorTabChanged(Shell.Tabs, 0);
     end;
@@ -1625,21 +1625,21 @@ begin
       BoolToStr(PageListed, True) + ' ' + BoolToStr(ComponentsLeft, True));
     { Options > Event Log: a kind left out not logged, the length kept; Symbol Tables: lumidbg's environment }
     var KeptDebugOptions := Shell.Options;
-    var KeptEvents := Shell.EventLog.Items.Count;
+    var KeptEvents := Shell.Debugging.EventLog.Items.Count;
     Shell.Options.HiddenEvents := 'thread';
-    Shell.DebugEvent('{"event":"thread","text":"left out"}');
-    var ThreadLeftOut := Shell.EventLog.Items.Count = KeptEvents;
+    Shell.Debugging.DebugEvent('{"event":"thread","text":"left out"}');
+    var ThreadLeftOut := Shell.Debugging.EventLog.Items.Count = KeptEvents;
     Shell.Options.EventLength := 2;
     for var EventIndex := 1 to 4 do
-      Shell.DebugEvent('{"event":"output","text":"line ' + IntToStr(EventIndex) + '"}');
-    var LengthKept := (Shell.EventLog.Items.Count = 2) and Shell.EventLog.Items[1].Caption.EndsWith('line 4');
+      Shell.Debugging.DebugEvent('{"event":"output","text":"line ' + IntToStr(EventIndex) + '"}');
+    var LengthKept := (Shell.Debugging.EventLog.Items.Count = 2) and Shell.Debugging.EventLog.Items[1].Caption.EndsWith('line 4');
     Shell.Options.LoadAllSymbols := False;
     Shell.Options.SymbolPath := 'C:\Symbols';
-    Shell.ApplyDebuggerEnvironment;
+    Shell.Debugging.ApplyDebuggerEnvironment;
     var SymbolsSet := (GetEnvironmentVariable('LUMIDBG_MODULE_SYMBOLS') = '0') and (GetEnvironmentVariable('LUMIDBG_SYMBOLS') = 'C:\Symbols');
     Shell.Options := KeptDebugOptions;
-    Shell.ApplyDebuggerEnvironment;
-    Shell.EventLog.Items.Clear;
+    Shell.Debugging.ApplyDebuggerEnvironment;
+    Shell.Debugging.EventLog.Items.Clear;
     Check('debugger options: event log, symbols', ThreadLeftOut and LengthKept and SymbolsSet,
       Format('thread %s length %s symbols %s', [BoolToStr(ThreadLeftOut, True), BoolToStr(LengthKept, True), BoolToStr(SymbolsSet, True)]));
     { Tools > Repository: an item of its own renamed, then deleted (CheckItem is the later checks') }
@@ -2501,36 +2501,36 @@ begin
     Check('dock: drag a panel to another dock', MovedLeft and (Shell.HostOfPanel('todo') = Shell.BottomDock),
       BoolToStr(MovedLeft, True));
     { the breakpoints menu's Delete: off the list }
-    var BreakpointsBefore := Shell.DebugBreakpoints.Count;
-    Shell.DebugBreakpoints.Add('menu-test.pas|3');
-    Shell.RefreshBreakpointList;
-    var ListedWithIt := Shell.BreakpointList.Items.Count;
-    Shell.SetBreakpointEnabled('menu-test.pas|3', False);
-    var SwitchedOff := not Shell.BreakpointEnabled('menu-test.pas|3') and not Shell.BreakpointList.Items[ListedWithIt - 1].Checked;
-    Shell.SetBreakpointEnabled('menu-test.pas|3', True);
-    Check('breakpoints menu: switched off and on', SwitchedOff and Shell.BreakpointEnabled('menu-test.pas|3') and
-      Shell.BreakpointList.Items[ListedWithIt - 1].Checked, BoolToStr(SwitchedOff, True));
+    var BreakpointsBefore := Shell.Debugging.DebugBreakpoints.Count;
+    Shell.Debugging.DebugBreakpoints.Add('menu-test.pas|3');
+    Shell.Debugging.RefreshBreakpointList;
+    var ListedWithIt := Shell.Debugging.BreakpointList.Items.Count;
+    Shell.Debugging.SetBreakpointEnabled('menu-test.pas|3', False);
+    var SwitchedOff := not Shell.Debugging.BreakpointEnabled('menu-test.pas|3') and not Shell.Debugging.BreakpointList.Items[ListedWithIt - 1].Checked;
+    Shell.Debugging.SetBreakpointEnabled('menu-test.pas|3', True);
+    Check('breakpoints menu: switched off and on', SwitchedOff and Shell.Debugging.BreakpointEnabled('menu-test.pas|3') and
+      Shell.Debugging.BreakpointList.Items[ListedWithIt - 1].Checked, BoolToStr(SwitchedOff, True));
     { its properties (Delphi's): sent to the debugger, a group switched off, kept with the project and read back }
-    Shell.BreakpointConditions.Values['menu-test.pas|3'] := 'Count > 1';
-    Shell.BreakpointExtras.Values['menu-test.pas|3'] := '{"passCount":3,"group":"g1","break":false,"log":"here","eval":"Count"}';
-    var SentCommand := Shell.BreakpointCommand('menu-test.pas|3');
+    Shell.Debugging.BreakpointConditions.Values['menu-test.pas|3'] := 'Count > 1';
+    Shell.Debugging.BreakpointExtras.Values['menu-test.pas|3'] := '{"passCount":3,"group":"g1","break":false,"log":"here","eval":"Count"}';
+    var SentCommand := Shell.Debugging.BreakpointCommand('menu-test.pas|3');
     Check('breakpoint properties: sent', SentCommand.Contains('"passCount":3') and SentCommand.Contains('"break":false') and
       SentCommand.Contains('"log":"here"') and SentCommand.Contains('"eval":"Count"') and SentCommand.Contains('"condition":"Count > 1"'), SentCommand);
-    Shell.SetBreakpointGroupEnabled('G1', False);
-    var GroupOff := not Shell.BreakpointEnabled('menu-test.pas|3');
-    Shell.SetBreakpointGroupEnabled('g1', True);
-    Check('breakpoint properties: a group off and on', GroupOff and Shell.BreakpointEnabled('menu-test.pas|3'), BoolToStr(GroupOff, True));
-    Shell.SetModuleBreakpoint('C:\Windows\System32\imm32.dll', True);
+    Shell.Debugging.SetBreakpointGroupEnabled('G1', False);
+    var GroupOff := not Shell.Debugging.BreakpointEnabled('menu-test.pas|3');
+    Shell.Debugging.SetBreakpointGroupEnabled('g1', True);
+    Check('breakpoint properties: a group off and on', GroupOff and Shell.Debugging.BreakpointEnabled('menu-test.pas|3'), BoolToStr(GroupOff, True));
+    Shell.Debugging.SetModuleBreakpoint('C:\Windows\System32\imm32.dll', True);
     var Desktop := Shell.DesktopJson;
     Shell.ApplyDesktopJson(Desktop);
-    Check('module load breakpoint: kept and read back', (Shell.ModuleBreakpoints.Count = 1) and
-      (Shell.ModuleBreakpoints[0] = 'imm32.dll') and Desktop.Contains('"moduleBreakpoints"'), Shell.ModuleBreakpoints.CommaText);
-    Shell.SetModuleBreakpoint('IMM32.DLL', False);
-    Check('module load breakpoint: off', Shell.ModuleBreakpoints.Count = 0, Shell.ModuleBreakpoints.CommaText);
-    Shell.SetModuleBreakpoint('imm32.dll', True);
+    Check('module load breakpoint: kept and read back', (Shell.Debugging.ModuleBreakpoints.Count = 1) and
+      (Shell.Debugging.ModuleBreakpoints[0] = 'imm32.dll') and Desktop.Contains('"moduleBreakpoints"'), Shell.Debugging.ModuleBreakpoints.CommaText);
+    Shell.Debugging.SetModuleBreakpoint('IMM32.DLL', False);
+    Check('module load breakpoint: off', Shell.Debugging.ModuleBreakpoints.Count = 0, Shell.Debugging.ModuleBreakpoints.CommaText);
+    Shell.Debugging.SetModuleBreakpoint('imm32.dll', True);
     Check('breakpoint properties: kept and read back', (Shell.DesktopJson = Desktop) and
-      (Shell.DebugBreakpoints.IndexOf('menu-test.pas|3') >= 0) and (Shell.BreakpointCommand('menu-test.pas|3') = SentCommand), Desktop);
-    Shell.SetModuleBreakpoint('imm32.dll', False);
+      (Shell.Debugging.DebugBreakpoints.IndexOf('menu-test.pas|3') >= 0) and (Shell.Debugging.BreakpointCommand('menu-test.pas|3') = SentCommand), Desktop);
+    Shell.Debugging.SetModuleBreakpoint('imm32.dll', False);
     { Additional Message Info: a compiler message number's explanation }
     var Explained5027 := Shell.MessageExplanation('5027');
     Check('message info: an explanation', Explained5027.Contains('assigned') and not Explained5027.Contains('\var'), Explained5027 + ' count=' + IntToStr(Shell.MessageExplanations.Count));
@@ -2538,12 +2538,12 @@ begin
     var FoundSource := Shell.FindSourceFile('Insight.Outline.pas', '');
     Check('open file at cursor: a platform unit', FoundSource.EndsWith('Insight.Outline.pas'), FoundSource);
     { the Event Log's comment, then Clear All Messages }
-    var EventsBefore := Shell.EventLog.Items.Count;
+    var EventsBefore := Shell.Debugging.EventLog.Items.Count;
     Shell.AddEventComment('marked');
-    var EventCommented := (Shell.EventLog.Items.Count = EventsBefore + 1) and
-      Shell.EventLog.Items[Shell.EventLog.Items.Count - 1].Caption.EndsWith('// marked');
-    Shell.EventLog.Items.Delete(Shell.EventLog.Items.Count - 1);
-    Check('event log: add comment', EventCommented, IntToStr(Shell.EventLog.Items.Count));
+    var EventCommented := (Shell.Debugging.EventLog.Items.Count = EventsBefore + 1) and
+      Shell.Debugging.EventLog.Items[Shell.Debugging.EventLog.Items.Count - 1].Caption.EndsWith('// marked');
+    Shell.Debugging.EventLog.Items.Delete(Shell.Debugging.EventLog.Items.Count - 1);
+    Check('event log: add comment', EventCommented, IntToStr(Shell.Debugging.EventLog.Items.Count));
     { a Markdown preview's links: a page beside the document, a wiki name, a web address (none) }
     var LinkFile := Shell.MarkdownLinkFile('docs/guide.md#start', 'file', 'C:\work\README.md');
     var WikiFile := Shell.MarkdownLinkFile('Notes', 'wiki', 'C:\work\README.md');
@@ -2594,46 +2594,46 @@ begin
     { Debug spawned processes: the option reaches the debugger's environment }
     var ChildrenWas := Shell.Options.DebugChildren;
     Shell.Options.DebugChildren := True;
-    Shell.ApplyDebuggerEnvironment;
+    Shell.Debugging.ApplyDebuggerEnvironment;
     var ChildrenOn := GetEnvironmentVariable('LUMIDBG_CHILDREN') = '1';
     Shell.Options.DebugChildren := ChildrenWas;
-    Shell.ApplyDebuggerEnvironment;
+    Shell.Debugging.ApplyDebuggerEnvironment;
     Check('debugger: spawned processes option', ChildrenOn and (GetEnvironmentVariable('LUMIDBG_CHILDREN') = (if ChildrenWas then '1' else '0')),
       GetEnvironmentVariable('LUMIDBG_CHILDREN'));
     { a watch switched off: shown <disabled>, kept with the project; a line's name and value }
-    var WatchesBefore := Shell.WatchExpressions.Count;
-    Shell.WatchExpressions.Add('MenuTestWatch');
-    Shell.SetWatchEnabled('MenuTestWatch', False);
-    var OffText := Shell.Watches.RootNodes[WatchesBefore].Text;
+    var WatchesBefore := Shell.Debugging.WatchExpressions.Count;
+    Shell.Debugging.WatchExpressions.Add('MenuTestWatch');
+    Shell.Debugging.SetWatchEnabled('MenuTestWatch', False);
+    var OffText := Shell.Debugging.Watches.RootNodes[WatchesBefore].Text;
     var WatchDesktop := Shell.DesktopJson;
     Shell.ApplyDesktopJson(WatchDesktop);
-    var KeptOff := Shell.DisabledWatches.IndexOf('MenuTestWatch') >= 0;
-    Shell.SetWatchEnabled('MenuTestWatch', True);
+    var KeptOff := Shell.Debugging.DisabledWatches.IndexOf('MenuTestWatch') >= 0;
+    Shell.Debugging.SetWatchEnabled('MenuTestWatch', True);
     Check('watches: switched off, kept, on again', OffText.EndsWith(SRes(@SWatchDisabled)) and KeptOff and
-      (Shell.DisabledWatches.Count = 0), OffText);
+      (Shell.Debugging.DisabledWatches.Count = 0), OffText);
     { a group: its own tab, the first tab no longer shows it; kept with the project }
-    Shell.MoveWatchToGroup('MenuTestWatch', 'g2');
-    var GroupTabs := Shell.WatchTabs.Items.Count;
-    var FirstRows := Shell.Watches.RootNodes.Count;
+    Shell.Debugging.MoveWatchToGroup('MenuTestWatch', 'g2');
+    var GroupTabs := Shell.Debugging.WatchTabs.Items.Count;
+    var FirstRows := Shell.Debugging.Watches.RootNodes.Count;
     var GroupDesktop := Shell.DesktopJson;
     Shell.ApplyDesktopJson(GroupDesktop);
-    Shell.WatchTabs.TabIndex := 1;
-    Shell.RefreshWatches;
-    var GroupRows := Shell.Watches.RootNodes.Count;
-    var GroupRowIs := (GroupRows = 1) and (Shell.WatchIndexOf(Shell.Watches.RootNodes[0]) = Shell.WatchExpressions.IndexOf('MenuTestWatch'));
-    Shell.WatchTabs.TabIndex := 0;
-    Shell.MoveWatchToGroup('MenuTestWatch', '');
+    Shell.Debugging.WatchTabs.TabIndex := 1;
+    Shell.Debugging.RefreshWatches;
+    var GroupRows := Shell.Debugging.Watches.RootNodes.Count;
+    var GroupRowIs := (GroupRows = 1) and (Shell.Debugging.WatchIndexOf(Shell.Debugging.Watches.RootNodes[0]) = Shell.Debugging.WatchExpressions.IndexOf('MenuTestWatch'));
+    Shell.Debugging.WatchTabs.TabIndex := 0;
+    Shell.Debugging.MoveWatchToGroup('MenuTestWatch', '');
     Check('watches: a group''s tab', (GroupTabs = 2) and (FirstRows = WatchesBefore) and GroupRowIs and
-      (Shell.WatchTabs.Items.Count = 1) and (Shell.Watches.RootNodes.Count = WatchesBefore + 1),
+      (Shell.Debugging.WatchTabs.Items.Count = 1) and (Shell.Debugging.Watches.RootNodes.Count = WatchesBefore + 1),
       Format('tabs %d, first %d of %d, group %d', [GroupTabs, FirstRows, WatchesBefore, GroupRows]));
-    Shell.WatchExpressions.Delete(Shell.WatchExpressions.IndexOf('MenuTestWatch'));
-    Shell.RefreshWatches;
+    Shell.Debugging.WatchExpressions.Delete(Shell.Debugging.WatchExpressions.IndexOf('MenuTestWatch'));
+    Shell.Debugging.RefreshWatches;
     Check('watches: a line''s name and value', (WatchLineName('Box.Title = ''a = b''') = 'Box.Title') and
       (WatchLineValue('Box.Title = ''a = b''') = '''a = b''') and (WatchLineValue('Nothing') = ''), WatchLineValue('Box.Title = ''a = b'''));
-    Shell.DeleteBreakpoints(['menu-test.pas|3']);
+    Shell.Debugging.DeleteBreakpoints(['menu-test.pas|3']);
     Check('breakpoints menu: delete', (ListedWithIt = BreakpointsBefore + 1) and
-      (Shell.DebugBreakpoints.Count = BreakpointsBefore) and (Shell.BreakpointList.Items.Count = BreakpointsBefore),
-      Format('%d, listed %d, then %d', [BreakpointsBefore, ListedWithIt, Shell.BreakpointList.Items.Count]));
+      (Shell.Debugging.DebugBreakpoints.Count = BreakpointsBefore) and (Shell.Debugging.BreakpointList.Items.Count = BreakpointsBefore),
+      Format('%d, listed %d, then %d', [BreakpointsBefore, ListedWithIt, Shell.Debugging.BreakpointList.Items.Count]));
     Check('panel menus: own items, then docking', (Length(PanelMenuSeen) = 4) and
       (PanelMenuSeen[2] = 'terminal|' + SRes(@SMenuCopyItem) + '|' + SRes(@SDockClose)) and
       (PanelMenuSeen[3] = 'changes|' + SRes(@SMenuShowDiff) + '|' + SRes(@SDockClose)) and
@@ -3890,32 +3890,32 @@ begin
     Shell.OpenTest(Shell.TestTree.RootNodes[0].Children[0].Children[1]);
     var TestEditor := Shell.ActiveEditor;
     var TestBreakLine := if Assigned(TestEditor) then TestEditor.TextPosition.Line + 1 else 0;
-    Shell.ToggleBreakpoint;
+    Shell.Debugging.ToggleBreakpoint;
     Shell.DebugTest('TCalcTests.TestWrong');
     var TestDebugUntil := GetTickCount64 + 30000;
-    while not Shell.DebugPaused and Shell.DebugRunning and (GetTickCount64 < TestDebugUntil) do
+    while not Shell.Debugging.DebugPaused and Shell.Debugging.DebugRunning and (GetTickCount64 < TestDebugUntil) do
     begin
       Application.ProcessMessages;
       Sleep(20);
     end;
-    var TestStoppedFile := Shell.ExecutionFile;
-    var TestStoppedLine := Shell.ExecutionLine;
+    var TestStoppedFile := Shell.Debugging.ExecutionFile;
+    var TestStoppedLine := Shell.Debugging.ExecutionLine;
     { on to its end: the failed check's exception stops it too (as Delphi does) - on again }
-    while Shell.DebugRunning and (GetTickCount64 < TestDebugUntil + 10000) do
+    while Shell.Debugging.DebugRunning and (GetTickCount64 < TestDebugUntil + 10000) do
     begin
-      if Shell.DebugPaused then
+      if Shell.Debugging.DebugPaused then
         ExecuteCommand('run.run');
       Application.ProcessMessages;
       Sleep(20);
     end;
-    Shell.DebugTick(nil);
-    Shell.ToggleBreakpoint;
+    Shell.Debugging.DebugTick(nil);
+    Shell.Debugging.ToggleBreakpoint;
     ExecuteCommand('file.close');
     if Assigned(PageBeforeTests) then
       Shell.Tabs.ActivePage := PageBeforeTests;
     Pump;
     Check('tests: debug a test', SameText(ExtractFileName(TestStoppedFile), 'CalcTests.pas') and
-      (TestStoppedLine >= TestBreakLine) and (TestStoppedLine <= TestBreakLine + 3) and not Shell.DebugRunning,
+      (TestStoppedLine >= TestBreakLine) and (TestStoppedLine <= TestBreakLine + 3) and not Shell.Debugging.DebugRunning,
       Format('%s %d (breakpoint %d)', [TestStoppedFile, TestStoppedLine, TestBreakLine]));
     { Memory Leaks: a program that leaks a TList and a block, run: the report in the view, the TList made on its
       line 10 }
@@ -3965,13 +3965,13 @@ begin
     begin
       Shell.ProfileProgram(BusyExe, []);
       var ProfileUntil := GetTickCount64 + 60000;
-      while Shell.DebugRunning and (GetTickCount64 < ProfileUntil) do
+      while Shell.Debugging.DebugRunning and (GetTickCount64 < ProfileUntil) do
       begin
-        Shell.DebugTick(nil);
+        Shell.Debugging.DebugTick(nil);
         Application.ProcessMessages;
         Sleep(20);
       end;
-      Shell.DebugTick(nil);
+      Shell.Debugging.DebugTick(nil);
       if Shell.ProfileTree.RootNodes.Count > 0 then
       begin
         var Hottest := Shell.ProfileTree.RootNodes[0];

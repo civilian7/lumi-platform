@@ -1,0 +1,1264 @@
+﻿unit IdeDebugger;
+
+{ the debugger (lumidbg) and its windows: breakpoints, call stack, locals, watches, threads, modules, CPU, the event log - moved out of TIdeShell }
+
+interface
+
+uses
+  SCDock.Manager, SCMarkdownViewer, SysUtils, Classes, IOUtils, Winapi.ShellAPI, Math, System.UITypes, SCTabStyleRenderer, Process, Winapi.Windows, Messages, Vcl.Forms, Vcl.Controls,
+  SCBase, SCJson, SCTreeView, SCMemo, SCListBox, SCPageControl, SCDock.Types, SCDock.Layout,
+  SCDock.Panel, SCDock.Host, SCDock.Splitter, SCPanel, SCComboBox, SCEdit, SCRadioGroup, SCButtons, SCSpinEdit, SCLabels, SCCheckControls, SCRangeControls, SCHintWindow, RegExpr, Masks, IdeToolPalette, IdeDesignArea, IdeWelcomePage, IdeSplash, IdeFormPositioner, Insight.Lexer, Insight.Outline, Insight.Format, Insight.Metrics, SCTabSet, SCInspector, SCInspector.Editors, SCInspector.Types, SCInspector.Rtti, SCLang, SCTheme, SCBar, SCTerminal, UI.Dialogs, TextEditor.SCCodeEditor, TextEditor.SCFindDialog, TextEditor.SCSharedEditors, TextEditor.SCStickyScroll, TextEditor.Types, TextEditor.Utils, TextEditor.KeyCommands, SCDirect2D,
+  IdeStrings, IdeMenus, UI.Commands, SCActionTargets, SCInputDialog, UI.Styles, UI.Graphics, UI.Forms, UI.StdCtrls, UI.ExtCtrls, UI.Icons, UI.Grids, UI.FormFile, UI.Designer, UI.Timers, SCStatusBar, SCBar.Popup, SCPopupControl,
+  Win32.System.Memory, Win32.System.Threading, IdeDelphiSettings, Insight.Syntax, Insight.Inspections, Insight.Docs, Insight.Diagram, SCMermaid, SCImageBox, LumiPe, UI.CommandServer, UI.IdeServices, UI.Clipboard, Net.Json, SCHttp.Client, TypInfo, Win32.UI.Shell, Win32.Storage.FileSystem, Win32.UI.WindowsAndMessaging, Win32.Graphics.Gdi, TextEditor.CodeFolding.Ranges,
+  { SC's own screen text in the current language: the packages' resourcestring
+    registrations (a package build links them; a static program names them) }
+  SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
+  SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector,
+  IdeTypes, IdeOptions, IdeCommands;
+
+type
+  TIdeDebugger = class
+  public
+    { the IDE's main window (a TIdeShell: Shell, in this unit's implementation) }
+    ShellForm: Vcl.Forms.TForm;
+    { Delphi's Event Log: what the debugger told (start, stops, exceptions, output, the end), timed }
+    EventLog: TListBox;
+    { the debugged program's threads (ids) and modules (paths, load addresses) }
+    ThreadList, ModuleList: TListBox;
+    { Delphi's CPU window (its registers, the code bytes at RIP, the stack - no disassembly yet) }
+    CpuList: TListBox;
+    { the debugger (bin\lumidbg): its process, the events its reader thread hands over, the breakpoints
+      ("file|line", the file in lower case), where it stopped }
+    Debugger: TProcess;
+    DebugEvents: TThreadList;
+    DebugTimer: UI.Timers.TTimer;
+    DebugBreakpoints: TStringList;
+    DebugPaused: Boolean;
+    { the call stack's frame chosen (0 the innermost): locals, watches and evaluation are its (Delphi) }
+    DebugFrame: Integer;
+    ExecutionFile: string;
+    ExecutionLine: Integer;
+    CallStack: TListBox;
+    CallStackPlaces: TArray<TCodePlace>;
+    { Local Variables and Watches: trees of "name = value" (Delphi's), a node's Hint its expression; a record, an
+      object or an array opens to its members (the debugger's members command, when it is opened). The answers to
+      evaluations by their ids }
+    LocalVariables: TTreeView;
+    Watches: TTreeView;
+    WatchExpressions: TStringList;
+    DebugValues: TStringList;
+    DebugSerial: Integer;
+    LastDebugError: string;
+    { the last exception lumidbg told of: a language exception's class and message ('' another's) }
+    LastExceptionClass, LastExceptionMessage: string;
+    { the breakpoints' conditions ("file|line=condition"), the Breakpoints panel; F4 before the program runs }
+    BreakpointConditions: TStringList;
+    { a breakpoint's other properties (Delphi's): its key = a JSON object - passCount, group, break, log, eval }
+    BreakpointExtras: TStringList;
+    { module load breakpoints: the modules' file names (Delphi's; kept with the project's breakpoints) }
+    ModuleBreakpoints: TStringList;
+    { the watches switched off (their expressions): not evaluated, shown <disabled> (Delphi's Disable Watch) }
+    DisabledWatches: TStringList;
+    { Delphi's watch groups: a watch's group (expression=group; none: the first tab), the tabs under the list, and
+      which watch each shown row is (the list shows the chosen group's) }
+    WatchGroups: TStringList;
+    WatchTabs: TTabSet;
+    WatchPanel: TSCPanel;
+    WatchRows: TArray<Integer>;
+    { the debugged program's threads' names (id=name; Delphi's Threads window shows them) }
+    ThreadNames: TStringList;
+    { the breakpoints switched off ("file|line"): kept in the list, not given to the debugger }
+    DisabledBreakpoints: TStringList;
+    BreakpointList: TListBox;
+    PendingRunTo: string;
+    constructor Create(AShell: Vcl.Forms.TForm);
+    { breakpoints ("file|line") removed: from the debugger too while a program runs }
+    procedure DeleteBreakpoints(const AKeys: TArray<string>);
+    function BreakpointEnabled(const AKey: string): Boolean;
+    { a breakpoint switched on or off (Delphi's Enabled): the debugger told while a program runs }
+    procedure SetBreakpointEnabled(const AKey: string; AEnabled: Boolean);
+    procedure BreakpointCheckClick(ASender: TObject; AIndex: Integer);
+    { Delphi's debugging: F9 runs under the debugger (built with line information), F5 a breakpoint on the
+      caret's line, F7 / F8 a step into / over, Ctrl+F2 the end; the line it stopped on and the breakpoints in
+      color, the call stack in its panel, the program's output in the messages }
+    procedure DebugRun;
+    procedure DebugSend(const AJson: string);
+    procedure DebugWatch(const AExpression: string);
+    procedure DebugStep(AInto: Boolean);
+    { the debugger (lumidbg) with these arguments - run <exe> or attach <id> - its events read }
+    procedure StartDebugger(const AArguments: TArray<string>; const AProgram: string);
+    procedure DebugAttach;
+    procedure DebugStop;
+    procedure ToggleBreakpoint;
+    function HasBreakpoint(const AFile: string; ALine: Integer): Boolean;
+    procedure DebugTick(Sender: TObject);
+    procedure DebugEvent(const ALine: string);
+    { Options > Symbol Tables for lumidbg (it inherits the IDE's environment) }
+    procedure ApplyDebuggerEnvironment;
+    procedure CallStackDblClick(ASender: TObject; AIndex: Integer);
+    { a frame chosen: the Local Variables window shows its (Delphi) }
+    procedure CallStackSelect(ASender: TObject; AIndex: Integer);
+    { a thread chosen while the program is stopped: the current one (Delphi's Threads window) - its call stack,
+      locals and watches }
+    procedure ThreadSelect(ASender: TObject; AIndex: Integer);
+    { the Threads window's lines: the current thread marked }
+    procedure MarkCurrentThread(AThread: Cardinal);
+    { a Threads line: its id, its name, '*' on the current one; and its id back }
+    function ThreadLine(const AId: string; ACurrent: Boolean): string;
+    function ThreadLineId(const ALine: string): string;
+    function DebugRunning: Boolean;
+    { an expression's value in the paused program ("" running; the error's text when it has none), waiting
+      for the debugger's answer up to a second }
+    function DebugEvaluate(const AExpression: string): string;
+    { "Name := value" (Delphi's Modify): the value read back, or the error; the panels refreshed }
+    function DebugAssign(const AExpression, AValue: string): string;
+    function DebugAnswer(const ACommand, AId: string): string;
+    procedure RefreshWatches;
+    procedure AddWatch(const AExpression: string);
+    procedure WatchDblClick(ASender: TObject; AIndex: Integer);
+    procedure WatchNodeDblClick(ANode: TTreeNode);
+    { a variables tree's node: its members under it (once, or again with AReload), a placeholder child until then }
+    procedure DebugNodeExpand(ANode: TTreeNode);
+    procedure LoadDebugMembers(ANode: TTreeNode; AReload: Boolean);
+    { the debugger's TStrings Visualizer (Delphi's): a string list's strings in a window of their own }
+    procedure ShowStringsVisualizer(const AExpression: string);
+    { a string list's strings from the paused program (the visualizer's); False: no answer }
+    function DebugStrings(const AExpression: string; out AStrings: TArray<string>): Boolean;
+    procedure SetDebugNodeValue(ANode: TTreeNode; const AName, AExpression, AValue: string; AExpandable: Boolean;
+      const AType: string = '');
+    { the debugger's members answer (its items), nil when there is none; the caller frees it }
+    function DebugMembers(const AExpression: string): TJsonObject;
+    function WatchIndexOf(ANode: TTreeNode): Integer;
+    function BreakpointCommand(const AKey: string): string;
+    procedure RefreshBreakpointList;
+    procedure BreakpointDblClick(ASender: TObject; AIndex: Integer);
+    { the CPU window from the debugger's cpu event: registers two a line, the code bytes at RIP, the stack }
+    procedure FillCpu(AEvent: TJsonObject);
+    { a breakpoint's properties (Delphi's): its extras' object (the caller frees it), one of them set }
+    function BreakpointExtra(const AKey: string): TJsonObject;
+    { the breakpoint properties dialog: condition, pass count, group, break, log message, eval expression }
+    function BreakpointPropertiesDialog(const AKey: string): Boolean;
+    { the breakpoints of a group, all on or off (Delphi's Enable Group / Disable Group) }
+    procedure SetBreakpointGroupEnabled(const AGroup: string; AEnabled: Boolean);
+    { a module load breakpoint on or off (the debugger told when it runs) }
+    procedure SetModuleBreakpoint(const AModule: string; AOn: Boolean);
+    { a watch on or off (Delphi's Enable Watch / Disable Watch) }
+    procedure SetWatchEnabled(const AExpression: string; AEnabled: Boolean);
+    { the group the chosen tab shows ('' the first) }
+    function CurrentWatchGroup: string;
+    procedure WatchTabChange(Sender: TObject; ANewIndex: Integer; var AAllow: Boolean);
+    { a watch into a group ('' the first) }
+    procedure MoveWatchToGroup(const AExpression, AGroup: string);
+  end;
+
+implementation
+
+uses
+  IdeShell;
+
+{ the placeholder child: a node that has members shows its expander before they are read }
+const
+  DebugPlaceholder = '...';
+
+type
+  { the main window as what it is (the interface cannot name TIdeShell: IdeShell uses this unit there) }
+  TIdeDebuggerShell = class helper for TIdeDebugger
+    function Shell: TIdeShell; inline;
+  end;
+
+function TIdeDebuggerShell.Shell: TIdeShell;
+begin
+  Result := TIdeShell(ShellForm);
+end;
+
+constructor TIdeDebugger.Create(AShell: Vcl.Forms.TForm);
+begin
+  inherited Create;
+  ShellForm := AShell;
+end;
+
+procedure TIdeDebugger.FillCpu(AEvent: TJsonObject);
+begin
+  CpuList.Items.BeginUpdate;
+  try
+    CpuList.Items.Clear;
+    var Registers := AEvent.O['registers'];
+    var Names: TArray<string> := ['rax', 'rbx', 'rcx', 'rdx', 'rsi', 'rdi', 'rbp', 'rsp', 'r8', 'r9', 'r10', 'r11', 'r12',
+      'r13', 'r14', 'r15', 'rip', 'eflags'];
+    var Index := 0;
+    while Index <= High(Names) do
+    begin
+      var Line := Format('%-6s %s', [UpperCase(Names[Index]), Registers.S[Names[Index]]]);
+      if Index + 1 <= High(Names) then
+        Line := Line + Format('    %-6s %s', [UpperCase(Names[Index + 1]), Registers.S[Names[Index + 1]]]);
+      CpuList.Items.Add(Line);
+      Inc(Index, 2);
+    end;
+    CpuList.Items.Add('');
+    CpuList.Items.Add(Registers.S['rip'] + ': ' + AEvent.S['code']);
+    CpuList.Items.Add('');
+    var Stack := AEvent.A['stack'];
+    for var Slot := 0 to Stack.Count - 1 do
+      CpuList.Items.Add(Stack.S[Slot]);
+  finally
+    CpuList.Items.EndUpdate;
+  end;
+end;
+
+function TIdeDebugger.DebugRunning: Boolean;
+begin
+  Result := Assigned(Debugger) and Debugger.Running;
+end;
+
+procedure TIdeDebugger.DebugSend(const AJson: string);
+begin
+  if not DebugRunning then
+    Exit;
+  var Line := UTF8Encode(AJson + #10);
+  Debugger.Input.Write(Line[1], Length(Line));
+end;
+
+function TIdeDebugger.HasBreakpoint(const AFile: string; ALine: Integer): Boolean;
+begin
+  Result := DebugBreakpoints.IndexOf(LowerCase(AFile) + '|' + IntToStr(ALine)) >= 0;
+end;
+
+procedure TIdeDebugger.DebugWatch(const AExpression: string);
+begin
+  DebugSend('{"cmd":"watch","expr":' + JsonQuote(AExpression) + '}');
+end;
+
+procedure TIdeDebugger.ToggleBreakpoint;
+begin
+  var Editor := Shell.ActiveEditor;
+  if (Editor = nil) or (Shell.Tabs.ActivePage = nil) then
+    Exit;
+  var FileName := Shell.Tabs.ActivePage.Hint;
+  var Line := Editor.TextPosition.Line + 1;
+  var Key := LowerCase(FileName) + '|' + IntToStr(Line);
+  var Index := DebugBreakpoints.IndexOf(Key);
+  if Index >= 0 then
+  begin
+    DebugBreakpoints.Delete(Index);
+    BreakpointConditions.Values[Key] := '';
+    BreakpointExtras.Values[Key] := '';
+    DebugSend('{"cmd":"clear","file":' + JsonQuote(ExtractFileName(FileName)) + ',"line":' + IntToStr(Line) + '}');
+  end
+  else
+  begin
+    DebugBreakpoints.Add(Key);
+    DebugSend(BreakpointCommand(Key));
+  end;
+  RefreshBreakpointList;
+  Editor.Invalidate;
+end;
+
+procedure TIdeDebugger.DebugRun;
+begin
+  { paused: on }
+  if DebugRunning then
+  begin
+    if DebugPaused then
+    begin
+      DebugPaused := False;
+      ExecutionFile := '';
+      DebugSend('{"cmd":"continue"}');
+      for var Index := 0 to Shell.Tabs.PageCount - 1 do
+        Shell.Tabs.Pages[Index].Invalidate;
+    end;
+    Exit;
+  end;
+  Shell.SaveAll;
+  Shell.BuildForDebugging := True;
+  try
+    Shell.BuildProject;
+  finally
+    Shell.BuildForDebugging := False;
+  end;
+  if not Shell.LastBuildOk or (Shell.LastOutput = '') then
+    Exit;
+  { the program's own arguments after it (lumidbg run <program> <arguments>) }
+  StartDebugger(['run', Shell.LastOutput] + SplitArguments(Shell.RunParameters), Shell.LastOutput);
+end;
+
+procedure TIdeDebugger.ApplyDebuggerEnvironment;
+begin
+  var SymbolsFlag: string := if Shell.Options.LoadAllSymbols then '1' else '0';
+  SetEnvironmentVariable('LUMIDBG_MODULE_SYMBOLS', PChar(SymbolsFlag));
+  SetEnvironmentVariable('LUMIDBG_SYMBOLS', PChar(Shell.Options.SymbolPath));
+  var ChildrenFlag: string := if Shell.Options.DebugChildren then '1' else '0';
+  SetEnvironmentVariable('LUMIDBG_CHILDREN', PChar(ChildrenFlag));
+end;
+
+procedure TIdeDebugger.StartDebugger(const AArguments: TArray<string>; const AProgram: string);
+begin
+  if Shell.Options.EventClearOnRun and Assigned(EventLog) then
+    EventLog.Items.Clear;
+  ApplyDebuggerEnvironment;
+  var Lumi := GetEnvironmentVariable('LUMI');
+  if Lumi = '' then
+    Lumi := 'E:\ide\platform\bin\lumi.exe';
+  FreeAndNil(Debugger);
+  Debugger := TProcess.Create(nil);
+  Debugger.Executable := ExtractFilePath(Lumi) + 'lumidbg.exe';
+  ThreadList.Items.Clear;
+  ThreadNames.Clear;
+  ModuleList.Items.Clear;
+  for var Argument in AArguments do
+    Debugger.Parameters.Add(Argument);
+  Debugger.Options := [poUsePipes, poNoConsole];
+  Shell.StartLeakReport(AProgram);
+  try
+    Debugger.Execute;
+  finally
+    Shell.StopLeakReport;
+  end;
+  { its events, line by line, to the timer }
+  var Source := Debugger;
+  var Events := DebugEvents;
+  TThread.CreateAnonymousThread(
+    procedure
+    begin
+      var Pending: RawByteString := '';
+      var Chunk: array[0..4095] of Byte;
+      while True do
+      begin
+        var Count := Source.Output.Read(Chunk, SizeOf(Chunk));
+        if Count <= 0 then
+          Break;
+        var Part: RawByteString;
+        SetString(Part, PAnsiChar(@Chunk[0]), Count);
+        Pending := Pending + Part;
+        while Pos(#10, Pending) > 0 do
+        begin
+          var Line := UTF8Decode(TrimRight(Copy(Pending, 1, Pos(#10, Pending) - 1)));
+          Delete(Pending, 1, Pos(#10, Pending));
+          { a heap string of its own (NewStr gives nil for an empty one) }
+          var Item: PString;
+          New(Item);
+          Item^ := Line;
+          var List := Events.LockList;
+          try
+            List.Add(Item);
+          finally
+            Events.UnlockList;
+          end;
+        end;
+      end;
+    end).Start;
+  Shell.Log(SRes(@SDebugStarted, [ExtractFileName(AProgram)]));
+end;
+
+procedure TIdeDebugger.DebugAttach;
+begin
+  if DebugRunning then
+    Exit;
+  var Programs := Shell.RunningPrograms;
+  var Names: TArray<string> := nil;
+  for var Running in Programs do
+    Names := Names + [Format('%s (%d)  %s', [ExtractFileName(Running.FileName), Running.Id, ExtractFilePath(Running.FileName)])];
+  var Chosen := Shell.ChooseFrom(PlainCaption(SRes(@SCmdRunAttach)), Names);
+  if (Chosen < 0) or (Chosen > High(Programs)) then
+    Exit;
+  StartDebugger(['attach', IntToStr(Programs[Chosen].Id)], Programs[Chosen].FileName);
+end;
+
+procedure TIdeDebugger.DebugStep(AInto: Boolean);
+begin
+  if not DebugRunning then
+  begin
+    DebugRun;
+    Exit;
+  end;
+  if DebugPaused then
+  begin
+    DebugPaused := False;
+    DebugSend(if AInto then '{"cmd":"step"}' else '{"cmd":"next"}');
+  end;
+end;
+
+procedure TIdeDebugger.DebugStop;
+begin
+  if DebugRunning then
+    DebugSend('{"cmd":"stop"}');
+end;
+
+procedure TIdeDebugger.DebugTick(Sender: TObject);
+begin
+  var Lines: TArray<string> := nil;
+  var List := DebugEvents.LockList;
+  try
+    for var Index := 0 to List.Count - 1 do
+    begin
+      Lines := Lines + [PString(List[Index])^];
+      Dispose(PString(List[Index]));
+    end;
+    List.Clear;
+  finally
+    DebugEvents.UnlockList;
+  end;
+  for var Line in Lines do
+    try
+      DebugEvent(Line);
+    except
+      on E: Exception do
+      begin
+        LastDebugError := E.ClassName + ': ' + E.Message + ' (' + Copy(Line, 1, 80) + ')';
+        Shell.Log(LastDebugError);
+      end;
+    end;
+end;
+
+procedure TIdeDebugger.DebugEvent(const ALine: string);
+begin
+  var Event := ParseJsonObject(ALine);
+  if Event = nil then
+    Exit;
+  try
+    var Kind := Event.S['event'];
+    { the event log: its time and what it said (stack and value answers are the panels') }
+    { the kind's messages (Options > Event Log): breakpoints, the process, threads, modules, the output }
+    var Category := if (Kind = 'breakpoint') or (Kind = 'stopped') or (Kind = 'where') or (Kind = 'log') then 'breakpoints'
+      else if (Kind = 'started') or (Kind = 'ready') or (Kind = 'exited') or (Kind = 'error') or (Kind = 'exception') or (Kind = 'process') then 'process'
+      else if Kind = 'thread' then 'thread' else if Kind = 'module' then 'module' else if Kind = 'output' then 'output' else '';
+    var Logged := (Category = '') or (Pos(',' + Category + ',', ',' + Shell.Options.HiddenEvents + ',') = 0);
+    if Assigned(EventLog) and Logged and (Kind <> 'stack') and (Kind <> 'value') and (Kind <> 'locals') then
+    begin
+      var Said := Kind;
+      if Event.Contains('reason') then
+        Said := Said + ' ' + Event.S['reason'];
+      if Event.Contains('file') and (Event.S['file'] <> '') then
+        Said := Said + Format(' %s(%d)', [ExtractFileName(Event.S['file']), Event.I['line']]);
+      if Event.Contains('code') then
+        Said := Said + ' ' + Event.S['code'];
+      if Event.Contains('text') then
+        Said := Said + ' ' + Trim(Event.S['text']);
+      { a child process: its id, what happened, its program }
+      if Kind = 'process' then
+        Said := Said + Format(' %d %s %s', [Event.I['id'], Event.S['state'], ExtractFileName(Event.S['path'])]).TrimRight;
+      if Event.Contains('value') and (Kind = 'log') then
+        Said := Said + ' ' + Event.S['value'];
+      EventLog.Items.Add(FormatDateTime('hh:nn:ss.zzz', Now) + '  ' + Said);
+      { its length: the oldest go }
+      if Shell.Options.EventLength > 0 then
+        while EventLog.Items.Count > Shell.Options.EventLength do
+          EventLog.Items.Delete(0);
+    end;
+    if Kind = 'ready' then
+    begin
+      { the breakpoints, then on }
+      for var Key in DebugBreakpoints do
+        if BreakpointEnabled(Key) then
+          DebugSend(BreakpointCommand(Key));
+      for var Module in ModuleBreakpoints do
+        DebugSend('{"cmd":"modulebreak","name":' + JsonQuote(Module) + '}');
+      if PendingRunTo <> '' then
+        DebugSend(PendingRunTo)
+      else
+        DebugSend('{"cmd":"continue"}');
+      PendingRunTo := '';
+    end
+    else if (Kind = 'stopped') and (Event.S['reason'] = 'exception') and not ExceptionStops(Shell.Options, LastExceptionClass) then
+    begin
+      { an exception not to stop at (its class ignored, or language exceptions not notified): on to the program }
+      Shell.Log(SRes(@SDebugExceptionIgnored, [LastExceptionClass]));
+      DebugSend('{"cmd":"continue"}');
+    end
+    else if Kind = 'current' then
+      MarkCurrentThread(Event.I['thread'])
+    else if Kind = 'stopped' then
+    begin
+      DebugFrame := 0;
+      if Event.Contains('thread') then
+        MarkCurrentThread(Event.I['thread']);
+      DebugPaused := True;
+      if Event.S['reason'] = 'exception' then
+        Shell.Log(SRes(@SDebugStoppedException))
+      else if Event.S['reason'] = 'pause' then
+        Shell.Log(SRes(@SDebugPaused));
+      ExecutionLine := Event.I['line'];
+      ExecutionFile := Event.S['file'];
+      { the unit: the project's file of that name (the line table may hold another path) }
+      var Found := ExecutionFile;
+      for var Candidate in Shell.SearchFiles('*.pas;*.dpr', Shell.FFolder) do
+        if SameText(ExtractFileName(Candidate), ExtractFileName(ExecutionFile)) then
+          Found := Candidate;
+      ExecutionFile := Found;
+      if FileExists(Found) and (ExecutionLine > 0) then
+      begin
+        var Editor := Shell.OpenFile(Found);
+        if Assigned(Editor) then
+        begin
+          Editor.TextPosition := GetPosition(1, ExecutionLine - 1);
+          Editor.Invalidate;
+        end;
+      end;
+      DebugSend('{"cmd":"stack"}');
+      DebugSend('{"cmd":"locals"}');
+      DebugSend('{"cmd":"cpu"}');
+      RefreshWatches;
+      Shell.Log(SRes(@SDebugStopped, [ExtractFileName(Found), ExecutionLine]));
+    end
+    else if Kind = 'cpu' then
+      FillCpu(Event)
+    else if Kind = 'stack' then
+    begin
+      CallStack.Items.Clear;
+      CallStackPlaces := nil;
+      var Frames := Event.A['frames'];
+      for var Index := 0 to Frames.Count - 1 do
+      begin
+        var Frame := Frames.O[Index];
+        var Place: TCodePlace;
+        Place.FileName := Frame.S['file'];
+        Place.Line := Frame.I['line'];
+        Place.Column := 1;
+        for var Candidate in Shell.SearchFiles('*.pas;*.dpr', Shell.FFolder) do
+          if SameText(ExtractFileName(Candidate), ExtractFileName(Place.FileName)) then
+            Place.FileName := Candidate;
+        CallStackPlaces := CallStackPlaces + [Place];
+        var Shown := if Frame.S['routine'] <> '' then Frame.S['routine']
+          else if Frame.S['module'] <> '' then Frame.S['module'] + '+' + Frame.S['offset'] else Frame.S['address'];
+        { the arguments' values (Delphi's Unit1.TForm1.Button1Click($2D51E80)) }
+        if Frame.Contains('arguments') and (Frame.A['arguments'].Count > 0) then
+        begin
+          var Values: TArray<string> := nil;
+          for var ArgumentIndex := 0 to Frame.A['arguments'].Count - 1 do
+            Values := Values + [Frame.A['arguments'].O[ArgumentIndex].S['value']];
+          Shown := Shown + '(' + string.Join(', ', Values) + ')';
+        end;
+        if Frame.B['known'] then
+          Shown := Shown + Format('  %s(%d)', [ExtractFileName(Place.FileName), Place.Line]);
+        CallStack.Items.Add(Shown);
+      end;
+      { stopped where the project has no source (an exception in the RTL, a pause): its first frame in the project }
+      if DebugPaused and not FileExists(ExecutionFile) then
+        for var Place in CallStackPlaces do
+          if FileExists(Place.FileName) and SameText(Copy(Place.FileName, 1, Length(Shell.FFolder)), Shell.FFolder) and (Place.Line > 0) then
+          begin
+            ExecutionFile := Place.FileName;
+            ExecutionLine := Place.Line;
+            var Editor := Shell.OpenFile(Place.FileName);
+            if Assigned(Editor) then
+            begin
+              Editor.TextPosition := GetPosition(1, Place.Line - 1);
+              Editor.Invalidate;
+            end;
+            Break;
+          end;
+      Shell.ShowBottomPanel('callstack');
+    end
+    else if Kind = 'locals' then
+    begin
+      { the ones opened before open again (the same routine, the next stop) }
+      var Opened := TStringList.Create;
+      try
+        Shell.KeepOpened(LocalVariables.RootNodes, Opened);
+        LocalVariables.RootNodes.Clear;
+        var Variables := Event.A['variables'];
+        for var Index := 0 to Variables.Count - 1 do
+        begin
+          var Variable := Variables.O[Index];
+          SetDebugNodeValue(TTreeNode(LocalVariables.RootNodes.Add), Variable.S['name'], Variable.S['name'], Variable.S['value'],
+            Variable.Contains('expandable') and Variable.B['expandable'], Variable.S['type']);
+        end;
+        Shell.OpenAgain(LocalVariables.RootNodes, Opened);
+      finally
+        Opened.Free;
+      end;
+      LocalVariables.Invalidate;
+    end
+    else if Kind = 'members' then
+      DebugValues.Add(Event.S['id'] + '=' + ALine)
+    else if Kind = 'value' then
+    begin
+      var Id := Event.S['id'];
+      var Text := if Event.B['ok'] then Event.S['value'] else Event.S['error'];
+      if Id.StartsWith('watch:') then
+      begin
+        var Index := StrToIntDef(Copy(Id, 7, MaxInt), -1);
+        var Row := -1;
+        for var RowIndex := 0 to High(WatchRows) do
+          if WatchRows[RowIndex] = Index then
+            Row := RowIndex;
+        if (Index >= 0) and (Index < WatchExpressions.Count) and (Row >= 0) and (Row < Watches.RootNodes.Count) and
+          (DisabledWatches.IndexOf(WatchExpressions[Index]) < 0) then
+        begin
+          var Node := Watches.RootNodes[Row];
+          SetDebugNodeValue(Node, WatchExpressions[Index], WatchExpressions[Index], Text,
+            Event.B['ok'] and Event.Contains('expandable') and Event.B['expandable'], if Event.B['ok'] then Event.S['type'] else '');
+          { an opened watch: its members again (they may have changed) }
+          if Node.Expanded then
+            LoadDebugMembers(Node, True);
+          Watches.Invalidate;
+        end;
+      end
+      else
+        { the value tip's and Evaluate's: through the visualizers too }
+        DebugValues.Add(Id + '=' + (if Event.B['ok'] then VisualizedValue(Event.S['type'], Text) else Text));
+    end
+    else if Kind = 'thread' then
+    begin
+      var Line := Event.S['id'];
+      var At := -1;
+      for var Index := 0 to ThreadList.Items.Count - 1 do
+        if ThreadLineId(ThreadList.Items[Index].Caption) = Line then
+          At := Index;
+      if Event.S['state'] = 'exited' then
+      begin
+        if At >= 0 then
+          ThreadList.Items.Delete(At);
+        ThreadNames.Values[Line] := '';
+      end
+      else if At < 0 then
+        ThreadList.Items.Add(ThreadLine(Line, False));
+    end
+    else if Kind = 'threadname' then
+    begin
+      { its name in its line (the current mark kept) }
+      var Named := Event.S['id'];
+      ThreadNames.Values[Named] := Event.S['name'];
+      for var Index := 0 to ThreadList.Items.Count - 1 do
+        if ThreadLineId(ThreadList.Items[Index].Caption) = Named then
+          ThreadList.Items[Index].Caption := ThreadLine(Named, ThreadList.Items[Index].Caption.EndsWith('*'));
+      ThreadList.Invalidate;
+    end
+    else if Kind = 'watch' then
+    begin
+      if Event.Contains('error') then
+        Shell.Log(Event.S['expr'] + ': ' + Event.S['error']);
+    end
+    else if Kind = 'module' then
+      ModuleList.Items.Add(Event.S['base'] + '   ' + Event.S['path'])
+    else if Kind = 'ready' then
+    begin
+      { a new run: the lists start empty (its main thread and image come before) }
+    end
+    else if Kind = 'output' then
+      Shell.Log(TrimRight(Event.S['text']))
+    else if Kind = 'exception' then
+    begin
+      LastExceptionClass := Event.S['class'];
+      LastExceptionMessage := Event.S['message'];
+      if LastExceptionClass <> '' then
+        Shell.Log(SRes(@SDebugLanguageException, [LastExceptionClass, LastExceptionMessage]))
+      else
+        Shell.Log(SRes(@SDebugException, [Event.S['code'], Event.S['address']]));
+    end
+    else if Kind = 'error' then
+      Shell.Log(Event.S['message'])
+    else if Kind = 'profile' then
+    begin
+      Shell.ProfileEvents.Add(ALine);
+      if Event.S['kind'] = 'total' then
+        Shell.ShowProfile;
+    end
+    else if Kind = 'exited' then
+    begin
+      DebugPaused := False;
+      ExecutionFile := '';
+      CallStack.Items.Clear;
+      LocalVariables.RootNodes.Clear;
+      LocalVariables.Invalidate;
+      RefreshWatches;
+      Shell.Log(SRes(@SLogRunEnded, [ExtractFileName(Shell.LastOutput), Event.I['code']]));
+      for var Index := 0 to Shell.Tabs.PageCount - 1 do
+        Shell.Tabs.Pages[Index].Invalidate;
+      Shell.ShowLeaks;
+    end;
+  finally
+    Event.Free;
+  end;
+end;
+
+function TIdeDebugger.DebugEvaluate(const AExpression: string): string;
+begin
+  Result := '';
+  if not DebugRunning or not DebugPaused or (Trim(AExpression) = '') then
+    Exit;
+  Inc(DebugSerial);
+  var Id := 'eval:' + IntToStr(DebugSerial);
+  Result := DebugAnswer('{"cmd":"eval","expr":' + JsonQuote(AExpression) + ',"frame":' + IntToStr(DebugFrame) + ',"id":"' + Id + '"}', Id);
+end;
+
+function TIdeDebugger.DebugAssign(const AExpression, AValue: string): string;
+begin
+  Result := '';
+  if not DebugRunning or not DebugPaused or (Trim(AExpression) = '') then
+    Exit;
+  Inc(DebugSerial);
+  var Id := 'eval:' + IntToStr(DebugSerial);
+  Result := DebugAnswer('{"cmd":"set","expr":' + JsonQuote(Trim(AExpression)) + ',"value":' + JsonQuote(Trim(AValue)) + ',"frame":' + IntToStr(DebugFrame) + ',"id":"' + Id + '"}', Id);
+  DebugSend('{"cmd":"locals","frame":' + IntToStr(DebugFrame) + '}');
+  RefreshWatches;
+end;
+
+{ a command whose answer is a "value" event with this id, waited for up to a second }
+function TIdeDebugger.DebugAnswer(const ACommand, AId: string): string;
+begin
+  Result := '';
+  var Id := AId;
+  DebugSend(ACommand);
+  var Until_ := GetTickCount64 + 1000;
+  while (DebugValues.IndexOfName(Id) < 0) and DebugRunning and (GetTickCount64 < Until_) do
+  begin
+    Sleep(5);
+    DebugTick(nil);
+  end;
+  var Answer := DebugValues.IndexOfName(Id);
+  if Answer >= 0 then
+  begin
+    Result := DebugValues.ValueFromIndex[Answer];
+    DebugValues.Delete(Answer);
+  end;
+end;
+
+function TIdeDebugger.CurrentWatchGroup: string;
+begin
+  Result := if (WatchTabs.TabIndex > 0) and (WatchTabs.TabIndex < WatchTabs.Items.Count) then
+    WatchTabs.Items[WatchTabs.TabIndex].Caption else '';
+end;
+
+procedure TIdeDebugger.WatchTabChange(Sender: TObject; ANewIndex: Integer; var AAllow: Boolean);
+begin
+  { the rows rebuilt once the tab is chosen }
+  UI.Forms.Queue(procedure begin RefreshWatches; end);
+end;
+
+procedure TIdeDebugger.MoveWatchToGroup(const AExpression, AGroup: string);
+begin
+  if WatchExpressions.IndexOf(AExpression) < 0 then
+    Exit;
+  WatchGroups.Values[AExpression] := Trim(AGroup);
+  RefreshWatches;
+end;
+
+procedure TIdeDebugger.RefreshWatches;
+begin
+  { the groups' tabs: the first, then each group named (the chosen one kept) }
+  var Chosen := CurrentWatchGroup;
+  var Names: TArray<string> := [SRes(@SWatchGroupDefault)];
+  for var Expression in WatchExpressions do
+  begin
+    var Group := WatchGroups.Values[Expression];
+    if (Group <> '') and not IsListed(Group, Names) then
+      Names := Names + [Group];
+  end;
+  var SameTabs := WatchTabs.Items.Count = Length(Names);
+  if SameTabs then
+    for var Index := 0 to High(Names) do
+      SameTabs := SameTabs and (WatchTabs.Items[Index].Caption = Names[Index]);
+  if not SameTabs then
+  begin
+    WatchTabs.Items.Clear;
+    for var Name in Names do
+      WatchTabs.Items.Add(Name);
+    var Back := 0;
+    for var Index := 1 to High(Names) do
+      if SameText(Names[Index], Chosen) then
+        Back := Index;
+    WatchTabs.TabIndex := Back;
+  end;
+  Chosen := CurrentWatchGroup;
+  WatchRows := nil;
+  for var Index := 0 to WatchExpressions.Count - 1 do
+    if SameText(WatchGroups.Values[WatchExpressions[Index]], Chosen) then
+      WatchRows := WatchRows + [Index];
+  for var Row := 0 to High(WatchRows) do
+  begin
+    var Index := WatchRows[Row];
+    var Node := if Row < Watches.RootNodes.Count then Watches.RootNodes[Row] else TTreeNode(Watches.RootNodes.Add);
+    { a new expression in this place: its old members go }
+    if Node.Hint <> WatchExpressions[Index] then
+    begin
+      Node.Children.Clear;
+      Node.Expanded := False;
+    end;
+    Node.Text := WatchExpressions[Index];
+    Node.Hint := WatchExpressions[Index];
+    if DisabledWatches.IndexOf(WatchExpressions[Index]) >= 0 then
+    begin
+      Node.Text := WatchExpressions[Index] + ' = ' + SRes(@SWatchDisabled);
+      Node.Children.Clear;
+    end
+    else if DebugPaused then
+      DebugSend('{"cmd":"eval","expr":' + JsonQuote(WatchExpressions[Index]) + ',"frame":' + IntToStr(DebugFrame) +
+        ',"id":"watch:' + IntToStr(Index) + '"}')
+    else
+      Node.Children.Clear;
+  end;
+  while Watches.RootNodes.Count > Length(WatchRows) do
+    Watches.RootNodes.Delete(Watches.RootNodes.Count - 1);
+  { the groups of watches no longer listed }
+  for var Index := WatchGroups.Count - 1 downto 0 do
+    if WatchExpressions.IndexOf(WatchGroups.Names[Index]) < 0 then
+      WatchGroups.Delete(Index);
+  { the switched-off ones still listed }
+  for var Index := DisabledWatches.Count - 1 downto 0 do
+    if WatchExpressions.IndexOf(DisabledWatches[Index]) < 0 then
+      DisabledWatches.Delete(Index);
+  Watches.Invalidate;
+  Shell.SaveProjectDesktop;
+end;
+
+function TIdeDebugger.WatchIndexOf(ANode: TTreeNode): Integer;
+begin
+  Result := -1;
+  if ANode = nil then
+    Exit;
+  while Assigned(ANode.Parent) do
+    ANode := ANode.Parent;
+  for var Index := 0 to Watches.RootNodes.Count - 1 do
+    if (Watches.RootNodes[Index] = ANode) and (Index <= High(WatchRows)) then
+      Exit(WatchRows[Index]);
+end;
+
+procedure TIdeDebugger.WatchNodeDblClick(ANode: TTreeNode);
+begin
+  { a watch itself (not one of its members): its expression }
+  if Assigned(ANode) and (ANode.Parent = nil) then
+    WatchDblClick(Watches, WatchIndexOf(ANode));
+end;
+
+procedure TIdeDebugger.SetDebugNodeValue(ANode: TTreeNode; const AName, AExpression, AValue: string; AExpandable: Boolean;
+  const AType: string);
+begin
+  ANode.Text := AName + ' = ' + VisualizedValue(AType, AValue);
+  ANode.Hint := AExpression;
+  if not AExpandable then
+    ANode.Children.Clear
+  else if ANode.Children.Count = 0 then
+    ANode.AddChild(DebugPlaceholder);
+end;
+
+function TIdeDebugger.DebugMembers(const AExpression: string): TJsonObject;
+begin
+  Result := nil;
+  if not DebugRunning or not DebugPaused or (Trim(AExpression) = '') then
+    Exit;
+  Inc(DebugSerial);
+  var Id := 'members:' + IntToStr(DebugSerial);
+  var Answer := DebugAnswer('{"cmd":"members","expr":' + JsonQuote(AExpression) + ',"frame":' + IntToStr(DebugFrame) + ',"id":"' + Id + '"}', Id);
+  var Doc := ParseJsonObject(Answer);
+  if Doc = nil then
+    Exit;
+  if Doc.B['ok'] and Doc.Contains('items') then
+    Result := Doc
+  else
+    Doc.Free;
+end;
+
+function TIdeDebugger.DebugStrings(const AExpression: string; out AStrings: TArray<string>): Boolean;
+begin
+  AStrings := nil;
+  var Members := DebugMembers(AExpression);
+  Result := Members <> nil;
+  if not Result then
+    Exit;
+  try
+    AStrings := VisualizedStrings(Members.ToJSON(False));
+  finally
+    Members.Free;
+  end;
+end;
+
+procedure TIdeDebugger.ShowStringsVisualizer(const AExpression: string);
+begin
+  var Strings: TArray<string>;
+  if not DebugStrings(AExpression, Strings) then
+    Exit;
+  var Dialog := Shell.ModalDialog(PlainCaption(SRes(@SStringsVisualizer)).Replace('...', '') + ': ' + AExpression, 520, 420);
+  try
+    Dialog.BorderStyle := bsSizeable;
+    var Shown := TMemo.Create(Dialog);
+    Shown.Parent := Dialog;
+    Shown.Align := alClient;
+    Shown.ReadOnly := True;
+    Shown.ScrollBars := ssBoth;
+    Shown.WordWrap := False;
+    Shown.Text := string.Join(sLineBreak, Strings);
+    Dialog.ShowModal;
+  finally
+    Dialog.Free;
+  end;
+end;
+
+procedure TIdeDebugger.LoadDebugMembers(ANode: TTreeNode; AReload: Boolean);
+begin
+  { read already (no placeholder): only again when asked }
+  var Placeholder := (ANode.Children.Count = 1) and (ANode.Children[0].Hint = '') and (ANode.Children[0].Text = DebugPlaceholder);
+  if not Placeholder and not AReload then
+    Exit;
+  var Answer := DebugMembers(ANode.Hint);
+  if Answer = nil then
+    Exit;
+  try
+    var Items := Answer.A['items'];
+    var Opened := TStringList.Create;
+    try
+      Shell.KeepOpened(ANode.Children, Opened);
+      ANode.Children.Clear;
+      for var Index := 0 to Items.Count - 1 do
+      begin
+        var Item := Items.O[Index];
+        SetDebugNodeValue(ANode.AddChild(''), Item.S['name'], Item.S['expr'], Item.S['value'], Item.B['expandable'], Item.S['type']);
+      end;
+      Shell.OpenAgain(ANode.Children, Opened);
+    finally
+      Opened.Free;
+    end;
+  finally
+    Answer.Free;
+  end;
+end;
+
+procedure TIdeDebugger.DebugNodeExpand(ANode: TTreeNode);
+begin
+  LoadDebugMembers(ANode, False);
+end;
+
+procedure TIdeDebugger.AddWatch(const AExpression: string);
+begin
+  if Trim(AExpression) = '' then
+    Exit;
+  WatchExpressions.Add(Trim(AExpression));
+  if CurrentWatchGroup <> '' then
+    WatchGroups.Values[Trim(AExpression)] := CurrentWatchGroup;
+  RefreshWatches;
+  Shell.ShowBottomPanel('watches');
+end;
+
+{ a watch's expression changed (empty: the watch removed) }
+procedure TIdeDebugger.WatchDblClick(ASender: TObject; AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex >= WatchExpressions.Count) then
+    Exit;
+  var Expression := WatchExpressions[AIndex];
+  if not SCInputQuery(PlainCaption(SRes(@SCmdRunAddWatch)), SRes(@SPromptExpression), Expression) then
+    Exit;
+  if Trim(Expression) = '' then
+    WatchExpressions.Delete(AIndex)
+  else
+    WatchExpressions[AIndex] := Trim(Expression);
+  RefreshWatches;
+end;
+
+{ the debugger's break command for "file|line" (with its condition) }
+function TIdeDebugger.BreakpointCommand(const AKey: string): string;
+begin
+  var Bar := Pos('|', AKey);
+  Result := '{"cmd":"break","file":' + JsonQuote(ExtractFileName(Copy(AKey, 1, Bar - 1))) + ',"line":' + Copy(AKey, Bar + 1, MaxInt);
+  var Condition := BreakpointConditions.Values[AKey];
+  if Condition <> '' then
+    Result := Result + ',"condition":' + JsonQuote(Condition);
+  var Extra := BreakpointExtra(AKey);
+  try
+    if Extra.I['passCount'] > 0 then
+      Result := Result + ',"passCount":' + IntToStr(Extra.I['passCount']);
+    if Extra.Contains('break') and not Extra.B['break'] then
+      Result := Result + ',"break":false';
+    if Extra.S['log'] <> '' then
+      Result := Result + ',"log":' + JsonQuote(Extra.S['log']);
+    if Extra.S['eval'] <> '' then
+      Result := Result + ',"eval":' + JsonQuote(Extra.S['eval']);
+  finally
+    Extra.Free;
+  end;
+  Result := Result + '}';
+end;
+
+function TIdeDebugger.BreakpointEnabled(const AKey: string): Boolean;
+begin
+  Result := DisabledBreakpoints.IndexOf(AKey) < 0;
+end;
+
+procedure TIdeDebugger.SetBreakpointEnabled(const AKey: string; AEnabled: Boolean);
+begin
+  if (DebugBreakpoints.IndexOf(AKey) < 0) or (BreakpointEnabled(AKey) = AEnabled) then
+    Exit;
+  if AEnabled then
+    DisabledBreakpoints.Delete(DisabledBreakpoints.IndexOf(AKey))
+  else
+    DisabledBreakpoints.Add(AKey);
+  if DebugRunning then
+  begin
+    var Bar := Pos('|', AKey);
+    if AEnabled then
+      DebugSend(BreakpointCommand(AKey))
+    else
+      DebugSend('{"cmd":"clear","file":' + JsonQuote(ExtractFileName(Copy(AKey, 1, Bar - 1))) + ',"line":' +
+        Copy(AKey, Bar + 1, MaxInt) + '}');
+  end;
+  RefreshBreakpointList;
+  for var Index := 0 to Shell.Tabs.PageCount - 1 do
+    if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+      Shell.Tabs.Pages[Index].Controls[0].Invalidate;
+end;
+
+procedure TIdeDebugger.BreakpointCheckClick(ASender: TObject; AIndex: Integer);
+begin
+  if (AIndex >= 0) and (AIndex < DebugBreakpoints.Count) then
+    SetBreakpointEnabled(DebugBreakpoints[AIndex], BreakpointList.Items[AIndex].Checked);
+end;
+
+procedure TIdeDebugger.DeleteBreakpoints(const AKeys: TArray<string>);
+begin
+  for var Key in AKeys do
+  begin
+    var Index := DebugBreakpoints.IndexOf(Key);
+    if Index < 0 then
+      Continue;
+    DebugBreakpoints.Delete(Index);
+    if DisabledBreakpoints.IndexOf(Key) >= 0 then
+      DisabledBreakpoints.Delete(DisabledBreakpoints.IndexOf(Key));
+    BreakpointConditions.Values[Key] := '';
+    BreakpointExtras.Values[Key] := '';
+    if DebugRunning then
+    begin
+      var Bar := Pos('|', Key);
+      DebugSend('{"cmd":"clear","file":' + JsonQuote(ExtractFileName(Copy(Key, 1, Bar - 1))) + ',"line":' +
+        Copy(Key, Bar + 1, MaxInt) + '}');
+    end;
+  end;
+  RefreshBreakpointList;
+  { the gutter marks }
+  for var Index := 0 to Shell.Tabs.PageCount - 1 do
+    if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+      Shell.Tabs.Pages[Index].Controls[0].Invalidate;
+end;
+
+procedure TIdeDebugger.RefreshBreakpointList;
+begin
+  { the breakpoints on the editors' scroll bars }
+  for var Index := 0 to Shell.Tabs.PageCount - 1 do
+    if (Shell.Tabs.Pages[Index].ControlCount > 0) and (Shell.Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+      Shell.RefreshOverviewMarks(TSCCodeEditor(Shell.Tabs.Pages[Index].Controls[0]), Shell.Tabs.Pages[Index].Hint);
+  BreakpointList.Items.BeginUpdate;
+  try
+    BreakpointList.Items.Clear;
+    for var Key in DebugBreakpoints do
+    begin
+      var Bar := Pos('|', Key);
+      var Text := Format('%s(%s)', [ExtractFileName(Copy(Key, 1, Bar - 1)), Copy(Key, Bar + 1, MaxInt)]);
+      var Condition := BreakpointConditions.Values[Key];
+      if Condition <> '' then
+        Text := Text + '   ' + Condition;
+      var Extra := BreakpointExtra(Key);
+      try
+        if Extra.I['passCount'] > 0 then
+          Text := Text + '   ' + SRes(@SBreakpointPassCount) + ' ' + IntToStr(Extra.I['passCount']);
+        if Extra.S['group'] <> '' then
+          Text := Text + '   [' + Extra.S['group'] + ']';
+        if Extra.S['log'] <> '' then
+          Text := Text + '   ' + SRes(@SBreakpointLogMessage) + ': ' + Extra.S['log'];
+        if Extra.S['eval'] <> '' then
+          Text := Text + '   ' + SRes(@SBreakpointEvalExpression) + ': ' + Extra.S['eval'];
+        if Extra.Contains('break') and not Extra.B['break'] then
+          Text := Text + '   (' + SRes(@SBreakpointBreak) + ' -)';
+      finally
+        Extra.Free;
+      end;
+      BreakpointList.Items.Add(Text).Checked := BreakpointEnabled(Key);
+    end;
+  finally
+    BreakpointList.Items.EndUpdate;
+  end;
+  Shell.SaveProjectDesktop;
+end;
+
+{ a breakpoint's condition (empty: none), sent again when the program runs }
+procedure TIdeDebugger.BreakpointDblClick(ASender: TObject; AIndex: Integer);
+begin
+  if (AIndex < 0) or (AIndex >= DebugBreakpoints.Count) then
+    Exit;
+  var Key := DebugBreakpoints[AIndex];
+  if not BreakpointPropertiesDialog(Key) then
+    Exit;
+  if DebugRunning then
+  begin
+    var Bar := Pos('|', Key);
+    DebugSend('{"cmd":"clear","file":' + JsonQuote(ExtractFileName(Copy(Key, 1, Bar - 1))) + ',"line":' + Copy(Key, Bar + 1, MaxInt) + '}');
+    DebugSend(BreakpointCommand(Key));
+  end;
+  RefreshBreakpointList;
+end;
+
+function TIdeDebugger.BreakpointExtra(const AKey: string): TJsonObject;
+begin
+  Result := ParseJsonObject(BreakpointExtras.Values[AKey]);
+  if Result = nil then
+    Result := TJsonObject.Create;
+end;
+
+function TIdeDebugger.BreakpointPropertiesDialog(const AKey: string): Boolean;
+begin
+  Result := False;
+  var Extra := BreakpointExtra(AKey);
+  var Dialog := Shell.ModalDialog(SRes(@SBreakpointProperties), 460, 410);
+  try
+    var Bar := Pos('|', AKey);
+    var Place := TSCLabel.Create(Dialog);
+    Place.Parent := Dialog;
+    Place.Caption := Format('%s(%s)', [ExtractFileName(Copy(AKey, 1, Bar - 1)), Copy(AKey, Bar + 1, MaxInt)]);
+    Place.SetBounds(16, 12, 420, 20);
+    var Top := 40;
+    var AddEdit := function(const ACaption, AText: string): TSCEdit
+      begin
+        var Caption := TSCLabel.Create(Dialog);
+        Caption.Parent := Dialog;
+        Caption.Caption := ACaption;
+        Caption.SetBounds(16, Top + 4, 120, 20);
+        Result := TSCEdit.Create(Dialog);
+        Result.Parent := Dialog;
+        Result.Text := AText;
+        Result.SetBounds(140, Top, 296, 28);
+        Top := Top + 38;
+      end;
+    var ConditionBox := AddEdit(SRes(@SPromptCondition), BreakpointConditions.Values[AKey]);
+    var PassLabel := TSCLabel.Create(Dialog);
+    PassLabel.Parent := Dialog;
+    PassLabel.Caption := SRes(@SBreakpointPassCount);
+    PassLabel.SetBounds(16, Top + 4, 120, 20);
+    var PassBox := TSpinEdit.Create(Dialog);
+    PassBox.Parent := Dialog;
+    PassBox.Min := 0;
+    PassBox.Max := 1000000;
+    PassBox.Value := Extra.I['passCount'];
+    PassBox.SetBounds(140, Top, 120, 28);
+    Top := Top + 38;
+    var GroupBox := AddEdit(SRes(@SBreakpointGroup), Extra.S['group']);
+    var BreakBox := TSCCheckBox.Create(Dialog);
+    BreakBox.Parent := Dialog;
+    BreakBox.Caption := SRes(@SBreakpointBreak);
+    BreakBox.Checked := not Extra.Contains('break') or Extra.B['break'];
+    BreakBox.SetBounds(140, Top, 296, 24);
+    Top := Top + 34;
+    var LogBox := AddEdit(SRes(@SBreakpointLogMessage), Extra.S['log']);
+    var EvalBox := AddEdit(SRes(@SBreakpointEvalExpression), Extra.S['eval']);
+    Shell.DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    BreakpointConditions.Values[AKey] := Trim(ConditionBox.Text);
+    var Changed := TJsonObject.Create;
+    try
+      if Round(PassBox.Value) > 0 then
+        Changed.I['passCount'] := Round(PassBox.Value);
+      if Trim(GroupBox.Text) <> '' then
+        Changed.S['group'] := Trim(GroupBox.Text);
+      if not BreakBox.Checked then
+        Changed.B['break'] := False;
+      if Trim(LogBox.Text) <> '' then
+        Changed.S['log'] := Trim(LogBox.Text);
+      if Trim(EvalBox.Text) <> '' then
+        Changed.S['eval'] := Trim(EvalBox.Text);
+      BreakpointExtras.Values[AKey] := if Changed.Count > 0 then Changed.ToJSON(True) else '';
+    finally
+      Changed.Free;
+    end;
+    Result := True;
+  finally
+    Dialog.Free;
+    Extra.Free;
+  end;
+end;
+
+procedure TIdeDebugger.SetWatchEnabled(const AExpression: string; AEnabled: Boolean);
+begin
+  var At := DisabledWatches.IndexOf(AExpression);
+  if AEnabled and (At >= 0) then
+    DisabledWatches.Delete(At)
+  else if not AEnabled and (At < 0) and (WatchExpressions.IndexOf(AExpression) >= 0) then
+    DisabledWatches.Add(AExpression);
+  RefreshWatches;
+end;
+
+procedure TIdeDebugger.SetModuleBreakpoint(const AModule: string; AOn: Boolean);
+begin
+  var Module := ExtractFileName(Trim(AModule));
+  if Module = '' then
+    Exit;
+  var At := ModuleBreakpoints.IndexOf(Module);
+  if AOn and (At < 0) then
+    ModuleBreakpoints.Add(Module)
+  else if not AOn and (At >= 0) then
+    ModuleBreakpoints.Delete(At);
+  if DebugRunning then
+    DebugSend('{"cmd":"modulebreak","name":' + JsonQuote(Module) + ',"on":' + LowerCase(BoolToStr(AOn, True)) + '}');
+  Shell.SaveProjectDesktop;
+end;
+
+procedure TIdeDebugger.SetBreakpointGroupEnabled(const AGroup: string; AEnabled: Boolean);
+begin
+  if AGroup = '' then
+    Exit;
+  for var Index := 0 to DebugBreakpoints.Count - 1 do
+  begin
+    var Extra := BreakpointExtra(DebugBreakpoints[Index]);
+    try
+      if SameText(Extra.S['group'], AGroup) then
+        SetBreakpointEnabled(DebugBreakpoints[Index], AEnabled);
+    finally
+      Extra.Free;
+    end;
+  end;
+end;
+
+procedure TIdeDebugger.CallStackDblClick(ASender: TObject; AIndex: Integer);
+begin
+  if (AIndex >= 0) and (AIndex <= High(CallStackPlaces)) and FileExists(CallStackPlaces[AIndex].FileName) then
+    Shell.GoToPlace(CallStackPlaces[AIndex]);
+end;
+
+procedure TIdeDebugger.ThreadSelect(ASender: TObject; AIndex: Integer);
+begin
+  if not DebugPaused or (AIndex < 0) or (AIndex >= ThreadList.Items.Count) then
+    Exit;
+  { the line: its id, then '  *' on the current one }
+  var Id := StrToIntDef(ThreadLineId(ThreadList.Items[AIndex].Caption), 0);
+  if Id = 0 then
+    Exit;
+  DebugFrame := 0;
+  DebugSend('{"cmd":"thread","id":' + IntToStr(Id) + '}');
+  DebugSend('{"cmd":"stack"}');
+  DebugSend('{"cmd":"locals"}');
+  RefreshWatches;
+end;
+
+function TIdeDebugger.ThreadLine(const AId: string; ACurrent: Boolean): string;
+begin
+  Result := AId;
+  if ThreadNames.Values[AId] <> '' then
+    Result := Result + '  ' + ThreadNames.Values[AId];
+  if ACurrent then
+    Result := Result + '  *';
+end;
+
+function TIdeDebugger.ThreadLineId(const ALine: string): string;
+begin
+  var At := Pos(' ', ALine);
+  Result := if At > 0 then Copy(ALine, 1, At - 1) else Trim(ALine);
+end;
+
+procedure TIdeDebugger.MarkCurrentThread(AThread: Cardinal);
+begin
+  for var Index := 0 to ThreadList.Items.Count - 1 do
+  begin
+    var Id := ThreadLineId(ThreadList.Items[Index].Caption);
+    var Wanted := ThreadLine(Id, Id = IntToStr(AThread));
+    if ThreadList.Items[Index].Caption <> Wanted then
+      ThreadList.Items[Index].Caption := Wanted;
+  end;
+  ThreadList.Invalidate;
+end;
+
+procedure TIdeDebugger.CallStackSelect(ASender: TObject; AIndex: Integer);
+begin
+  if DebugPaused and (AIndex >= 0) then
+  begin
+    DebugFrame := AIndex;
+    DebugSend('{"cmd":"locals","frame":' + IntToStr(AIndex) + '}');
+    RefreshWatches;
+  end;
+end;
+
+end.

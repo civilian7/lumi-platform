@@ -458,6 +458,14 @@ resourcestring
   SOptionsLoadAllSymbols = '모든 기호 읽기';
   SOptionsSymbolPath = '디버그 기호 찾는 경로';
   SCallStackViewLocals = '지역 변수 보기(&L)';
+  SBreakpointProperties = '중단점 속성';
+  SBreakpointPassCount = '통과 횟수';
+  SBreakpointGroup = '그룹';
+  SBreakpointBreak = '멈춤';
+  SBreakpointLogMessage = '메시지 기록';
+  SBreakpointEvalExpression = '식 평가';
+  SMenuEnableGroup = '그룹 켜기(&G)';
+  SMenuDisableGroup = '그룹 끄기(&R)';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -536,7 +544,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..501] of TSCResStringItem = (
+  IdeStringItems: array[0..509] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -979,6 +987,14 @@ const
     (Res: @SOptionsLoadAllSymbols; Name: 'SOptionsLoadAllSymbols'),
     (Res: @SOptionsSymbolPath; Name: 'SOptionsSymbolPath'),
     (Res: @SCallStackViewLocals; Name: 'SCallStackViewLocals'),
+    (Res: @SBreakpointProperties; Name: 'SBreakpointProperties'),
+    (Res: @SBreakpointPassCount; Name: 'SBreakpointPassCount'),
+    (Res: @SBreakpointGroup; Name: 'SBreakpointGroup'),
+    (Res: @SBreakpointBreak; Name: 'SBreakpointBreak'),
+    (Res: @SBreakpointLogMessage; Name: 'SBreakpointLogMessage'),
+    (Res: @SBreakpointEvalExpression; Name: 'SBreakpointEvalExpression'),
+    (Res: @SMenuEnableGroup; Name: 'SMenuEnableGroup'),
+    (Res: @SMenuDisableGroup; Name: 'SMenuDisableGroup'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

@@ -695,6 +695,10 @@ type
     LastExceptionClass, LastExceptionMessage: string;
     { the breakpoints' conditions ("file|line=condition"), the Breakpoints panel; F4 before the program runs }
     BreakpointConditions: TStringList;
+    { a breakpoint's other properties (Delphi's): its key = a JSON object - passCount, group, break, log, eval }
+    BreakpointExtras: TStringList;
+    { the project's breakpoints and watches being read back: not written meanwhile }
+    LoadingDesktop: Boolean;
     { the breakpoints switched off ("file|line"): kept in the list, not given to the debugger }
     DisabledBreakpoints: TStringList;
     BreakpointList: TListBox;
@@ -1408,6 +1412,20 @@ type
     function TabStops(AParent: UI.Controls.TControl): TArray<UI.Controls.TControl>;
     procedure ApplyTabOrder(const AOrder: TArray<UI.Controls.TControl>);
     function ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.Forms.TForm;
+    { a breakpoint's properties (Delphi's): its extras' object (the caller frees it), one of them set }
+    function BreakpointExtra(const AKey: string): TJsonObject;
+    { the breakpoint properties dialog: condition, pass count, group, break, log message, eval expression }
+    function BreakpointPropertiesDialog(const AKey: string): Boolean;
+    { the breakpoints of a group, all on or off (Delphi's Enable Group / Disable Group) }
+    procedure SetBreakpointGroupEnabled(const AGroup: string; AEnabled: Boolean);
+    { the project's breakpoints (with their properties, on or off) and watches as JSON, and back (Delphi keeps
+      them in the project's desktop file) }
+    function DesktopJson: string;
+    procedure ApplyDesktopJson(const AText: string);
+    { where they are kept: the IDE's folder, one file a project }
+    function ProjectDesktopFile: string;
+    procedure SaveProjectDesktop;
+    procedure LoadProjectDesktop;
     procedure DialogButtons(ADialog: Vcl.Forms.TForm);
     { the design on a tab, in front or not }
     function DesignOnPage(APage: TPageTabSheet): TDesign;
@@ -1931,6 +1949,7 @@ begin
   NewPanel('watches', Watches, BottomDock);
   WatchExpressions := TStringList.Create;
   BreakpointConditions := TStringList.Create;
+  BreakpointExtras := TStringList.Create;
   DisabledBreakpoints := TStringList.Create;
   BreakpointList := TListBox.Create(Self);
   BreakpointList.OnDblClickItem := BreakpointDblClick;
@@ -6463,6 +6482,7 @@ procedure TIdeShell.OpenFolder(const AFolder: string);
 begin
   FFolder := ExcludeTrailingPathDelimiter(AFolder);
   AddRecent(FFolder);
+  LoadProjectDesktop;
   FillProjectTree;
   GitRefresh;
   Log(SRes(@SLogFolder, [FFolder]));
@@ -11702,6 +11722,22 @@ begin
       APopup.AddSeparator;
       AddCommandItems(APopup, ['>' + PlainCaption(SRes(@SCmdRunAddBreakpoint)), 'run.addBreakpoint.source',
         'run.addBreakpoint.address', 'run.addBreakpoint.data', '<']);
+      { the chosen one's group, all its breakpoints on or off }
+      var Group := '';
+      if (At >= 0) and (At < DebugBreakpoints.Count) then
+      begin
+        var Extra := BreakpointExtra(DebugBreakpoints[At]);
+        Group := Extra.S['group'];
+        Extra.Free;
+      end;
+      APopup.AddItem(SRes(@SMenuEnableGroup), procedure(ASender: TObject)
+        begin
+          SetBreakpointGroupEnabled(Group, True);
+        end).Enabled := Group <> '';
+      APopup.AddItem(SRes(@SMenuDisableGroup), procedure(ASender: TObject)
+        begin
+          SetBreakpointGroupEnabled(Group, False);
+        end).Enabled := Group <> '';
       APopup.AddSeparator;
       APopup.AddItem(SRes(@SMenuEnableAll), procedure(ASender: TObject)
         begin
@@ -18376,6 +18412,7 @@ begin
   begin
     DebugBreakpoints.Delete(Index);
     BreakpointConditions.Values[Key] := '';
+    BreakpointExtras.Values[Key] := '';
     DebugSend('{"cmd":"clear","file":' + JsonQuote(ExtractFileName(FileName)) + ',"line":' + IntToStr(Line) + '}');
   end
   else
@@ -19730,7 +19767,7 @@ begin
     var Kind := Event.S['event'];
     { the event log: its time and what it said (stack and value answers are the panels') }
     { the kind's messages (Options > Event Log): breakpoints, the process, threads, modules, the output }
-    var Category := if (Kind = 'breakpoint') or (Kind = 'stopped') or (Kind = 'where') then 'breakpoints'
+    var Category := if (Kind = 'breakpoint') or (Kind = 'stopped') or (Kind = 'where') or (Kind = 'log') then 'breakpoints'
       else if (Kind = 'started') or (Kind = 'ready') or (Kind = 'exited') or (Kind = 'error') or (Kind = 'exception') then 'process'
       else if Kind = 'thread' then 'thread' else if Kind = 'module' then 'module' else if Kind = 'output' then 'output' else '';
     var Logged := (Category = '') or (Pos(',' + Category + ',', ',' + Options.HiddenEvents + ',') = 0);
@@ -19745,6 +19782,8 @@ begin
         Said := Said + ' ' + Event.S['code'];
       if Event.Contains('text') then
         Said := Said + ' ' + Trim(Event.S['text']);
+      if Event.Contains('value') and (Kind = 'log') then
+        Said := Said + ' ' + Event.S['value'];
       EventLog.Items.Add(FormatDateTime('hh:nn:ss.zzz', Now) + '  ' + Said);
       { its length: the oldest go }
       if Options.EventLength > 0 then
@@ -20092,6 +20131,7 @@ begin
   while Watches.RootNodes.Count > WatchExpressions.Count do
     Watches.RootNodes.Delete(Watches.RootNodes.Count - 1);
   Watches.Invalidate;
+  SaveProjectDesktop;
 end;
 
 function TIdeShell.WatchIndexOf(ANode: TTreeNode): Integer;
@@ -20342,6 +20382,19 @@ begin
   var Condition := BreakpointConditions.Values[AKey];
   if Condition <> '' then
     Result := Result + ',"condition":' + JsonQuote(Condition);
+  var Extra := BreakpointExtra(AKey);
+  try
+    if Extra.I['passCount'] > 0 then
+      Result := Result + ',"passCount":' + IntToStr(Extra.I['passCount']);
+    if Extra.Contains('break') and not Extra.B['break'] then
+      Result := Result + ',"break":false';
+    if Extra.S['log'] <> '' then
+      Result := Result + ',"log":' + JsonQuote(Extra.S['log']);
+    if Extra.S['eval'] <> '' then
+      Result := Result + ',"eval":' + JsonQuote(Extra.S['eval']);
+  finally
+    Extra.Free;
+  end;
   Result := Result + '}';
 end;
 
@@ -20390,6 +20443,7 @@ begin
     if DisabledBreakpoints.IndexOf(Key) >= 0 then
       DisabledBreakpoints.Delete(DisabledBreakpoints.IndexOf(Key));
     BreakpointConditions.Values[Key] := '';
+    BreakpointExtras.Values[Key] := '';
     if DebugRunning then
     begin
       var Bar := Pos('|', Key);
@@ -20420,11 +20474,27 @@ begin
       var Condition := BreakpointConditions.Values[Key];
       if Condition <> '' then
         Text := Text + '   ' + Condition;
+      var Extra := BreakpointExtra(Key);
+      try
+        if Extra.I['passCount'] > 0 then
+          Text := Text + '   ' + SRes(@SBreakpointPassCount) + ' ' + IntToStr(Extra.I['passCount']);
+        if Extra.S['group'] <> '' then
+          Text := Text + '   [' + Extra.S['group'] + ']';
+        if Extra.S['log'] <> '' then
+          Text := Text + '   ' + SRes(@SBreakpointLogMessage) + ': ' + Extra.S['log'];
+        if Extra.S['eval'] <> '' then
+          Text := Text + '   ' + SRes(@SBreakpointEvalExpression) + ': ' + Extra.S['eval'];
+        if Extra.Contains('break') and not Extra.B['break'] then
+          Text := Text + '   (' + SRes(@SBreakpointBreak) + ' -)';
+      finally
+        Extra.Free;
+      end;
       BreakpointList.Items.Add(Text).Checked := BreakpointEnabled(Key);
     end;
   finally
     BreakpointList.Items.EndUpdate;
   end;
+  SaveProjectDesktop;
 end;
 
 { a breakpoint's condition (empty: none), sent again when the program runs }
@@ -20433,10 +20503,8 @@ begin
   if (AIndex < 0) or (AIndex >= DebugBreakpoints.Count) then
     Exit;
   var Key := DebugBreakpoints[AIndex];
-  var Condition := BreakpointConditions.Values[Key];
-  if not SCInputQuery(PlainCaption(SRes(@SCmdViewDebugBreakpoints)), SRes(@SPromptCondition), Condition) then
+  if not BreakpointPropertiesDialog(Key) then
     Exit;
-  BreakpointConditions.Values[Key] := Trim(Condition);
   if DebugRunning then
   begin
     var Bar := Pos('|', Key);
@@ -20444,6 +20512,213 @@ begin
     DebugSend(BreakpointCommand(Key));
   end;
   RefreshBreakpointList;
+end;
+
+function TIdeShell.BreakpointExtra(const AKey: string): TJsonObject;
+begin
+  Result := ParseJsonObject(BreakpointExtras.Values[AKey]);
+  if Result = nil then
+    Result := TJsonObject.Create;
+end;
+
+function TIdeShell.BreakpointPropertiesDialog(const AKey: string): Boolean;
+begin
+  Result := False;
+  var Extra := BreakpointExtra(AKey);
+  var Dialog := ModalDialog(SRes(@SBreakpointProperties), 460, 410);
+  try
+    var Bar := Pos('|', AKey);
+    var Place := TSCLabel.Create(Dialog);
+    Place.Parent := Dialog;
+    Place.Caption := Format('%s(%s)', [ExtractFileName(Copy(AKey, 1, Bar - 1)), Copy(AKey, Bar + 1, MaxInt)]);
+    Place.SetBounds(16, 12, 420, 20);
+    var Top := 40;
+    var AddEdit := function(const ACaption, AText: string): TSCEdit
+      begin
+        var Caption := TSCLabel.Create(Dialog);
+        Caption.Parent := Dialog;
+        Caption.Caption := ACaption;
+        Caption.SetBounds(16, Top + 4, 120, 20);
+        Result := TSCEdit.Create(Dialog);
+        Result.Parent := Dialog;
+        Result.Text := AText;
+        Result.SetBounds(140, Top, 296, 28);
+        Top := Top + 38;
+      end;
+    var ConditionBox := AddEdit(SRes(@SPromptCondition), BreakpointConditions.Values[AKey]);
+    var PassLabel := TSCLabel.Create(Dialog);
+    PassLabel.Parent := Dialog;
+    PassLabel.Caption := SRes(@SBreakpointPassCount);
+    PassLabel.SetBounds(16, Top + 4, 120, 20);
+    var PassBox := TSpinEdit.Create(Dialog);
+    PassBox.Parent := Dialog;
+    PassBox.Min := 0;
+    PassBox.Max := 1000000;
+    PassBox.Value := Extra.I['passCount'];
+    PassBox.SetBounds(140, Top, 120, 28);
+    Top := Top + 38;
+    var GroupBox := AddEdit(SRes(@SBreakpointGroup), Extra.S['group']);
+    var BreakBox := TSCCheckBox.Create(Dialog);
+    BreakBox.Parent := Dialog;
+    BreakBox.Caption := SRes(@SBreakpointBreak);
+    BreakBox.Checked := not Extra.Contains('break') or Extra.B['break'];
+    BreakBox.SetBounds(140, Top, 296, 24);
+    Top := Top + 34;
+    var LogBox := AddEdit(SRes(@SBreakpointLogMessage), Extra.S['log']);
+    var EvalBox := AddEdit(SRes(@SBreakpointEvalExpression), Extra.S['eval']);
+    DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    BreakpointConditions.Values[AKey] := Trim(ConditionBox.Text);
+    var Changed := TJsonObject.Create;
+    try
+      if Round(PassBox.Value) > 0 then
+        Changed.I['passCount'] := Round(PassBox.Value);
+      if Trim(GroupBox.Text) <> '' then
+        Changed.S['group'] := Trim(GroupBox.Text);
+      if not BreakBox.Checked then
+        Changed.B['break'] := False;
+      if Trim(LogBox.Text) <> '' then
+        Changed.S['log'] := Trim(LogBox.Text);
+      if Trim(EvalBox.Text) <> '' then
+        Changed.S['eval'] := Trim(EvalBox.Text);
+      BreakpointExtras.Values[AKey] := if Changed.Count > 0 then Changed.ToJSON(True) else '';
+    finally
+      Changed.Free;
+    end;
+    Result := True;
+  finally
+    Dialog.Free;
+    Extra.Free;
+  end;
+end;
+
+procedure TIdeShell.SetBreakpointGroupEnabled(const AGroup: string; AEnabled: Boolean);
+begin
+  if AGroup = '' then
+    Exit;
+  for var Index := 0 to DebugBreakpoints.Count - 1 do
+  begin
+    var Extra := BreakpointExtra(DebugBreakpoints[Index]);
+    try
+      if SameText(Extra.S['group'], AGroup) then
+        SetBreakpointEnabled(DebugBreakpoints[Index], AEnabled);
+    finally
+      Extra.Free;
+    end;
+  end;
+end;
+
+function TIdeShell.DesktopJson: string;
+begin
+  var Points := TJsonArray.Create;
+  for var Key in DebugBreakpoints do
+  begin
+    var Bar := Pos('|', Key);
+    var Item := BreakpointExtra(Key);
+    Item.S['file'] := Copy(Key, 1, Bar - 1);
+    Item.I['line'] := StrToIntDef(Copy(Key, Bar + 1, MaxInt), 0);
+    if BreakpointConditions.Values[Key] <> '' then
+      Item.S['condition'] := BreakpointConditions.Values[Key];
+    if not BreakpointEnabled(Key) then
+      Item.B['enabled'] := False;
+    Points.Add(Item);
+  end;
+  var WatchList := TJsonArray.Create;
+  for var Expression in WatchExpressions do
+    WatchList.Add(Expression);
+  var Doc := JsonObjectOf(['breakpoints', Points, 'watches', WatchList]);
+  try
+    Result := Doc.ToJSON(False);
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeShell.ApplyDesktopJson(const AText: string);
+begin
+  var Doc := ParseJsonObject(AText);
+  if Doc = nil then
+    Exit;
+  LoadingDesktop := True;
+  try
+    DebugBreakpoints.Clear;
+    DisabledBreakpoints.Clear;
+    BreakpointConditions.Clear;
+    BreakpointExtras.Clear;
+    WatchExpressions.Clear;
+    if Doc.Contains('breakpoints') then
+      for var Index := 0 to Doc.A['breakpoints'].Count - 1 do
+      begin
+        var Item := Doc.A['breakpoints'].O[Index];
+        if (Item.S['file'] = '') or (Item.I['line'] <= 0) then
+          Continue;
+        var Key := LowerCase(Item.S['file']) + '|' + IntToStr(Item.I['line']);
+        DebugBreakpoints.Add(Key);
+        if Item.S['condition'] <> '' then
+          BreakpointConditions.Values[Key] := Item.S['condition'];
+        if Item.Contains('enabled') and not Item.B['enabled'] then
+          DisabledBreakpoints.Add(Key);
+        var Extra := TJsonObject.Create;
+        try
+          for var Name in ['passCount', 'group', 'break', 'log', 'eval'] do
+            if Item.Contains(Name) then
+              case Item.Types[Name] of
+                jdtInt, jdtLong: Extra.I[Name] := Item.I[Name];
+                jdtBool: Extra.B[Name] := Item.B[Name];
+              else
+                Extra.S[Name] := Item.S[Name];
+              end;
+          if Extra.Count > 0 then
+            BreakpointExtras.Values[Key] := Extra.ToJSON(True);
+        finally
+          Extra.Free;
+        end;
+      end;
+    if Doc.Contains('watches') then
+      for var Index := 0 to Doc.A['watches'].Count - 1 do
+        if Doc.A['watches'].S[Index] <> '' then
+          WatchExpressions.Add(Doc.A['watches'].S[Index]);
+    RefreshBreakpointList;
+    RefreshWatches;
+    for var Index := 0 to Tabs.PageCount - 1 do
+      if (Tabs.Pages[Index].ControlCount > 0) and (Tabs.Pages[Index].Controls[0] is TSCCodeEditor) then
+        Tabs.Pages[Index].Controls[0].Invalidate;
+  finally
+    LoadingDesktop := False;
+    Doc.Free;
+  end;
+end;
+
+function TIdeShell.ProjectDesktopFile: string;
+begin
+  { the folder's name and a hash of its whole path (FNV-1a): one file a project, none in the project's folder }
+  var Hash: Cardinal := 2166136261;
+  for var Letter in LowerCase(FFolder) do
+    Hash := (Hash xor Ord(Letter)) * 16777619;
+  Result := ExtractFilePath(RecentFile) + 'desktops' + ExtractFileName(FFolder) + '-' + IntToHex(Hash, 8) + '.json';
+end;
+
+procedure TIdeShell.SaveProjectDesktop;
+begin
+  if LoadingDesktop or UI.Forms.Application.Unattended or (FFolder = '') then
+    Exit;
+  try
+    ForceDirectories(ExtractFilePath(ProjectDesktopFile));
+    TFile.WriteAllText(ProjectDesktopFile, DesktopJson, TEncoding.UTF8);
+  except
+    { a desktop not written is not worth a message }
+  end;
+end;
+
+procedure TIdeShell.LoadProjectDesktop;
+begin
+  if UI.Forms.Application.Unattended or (FFolder = '') then
+    Exit;
+  if FileExists(ProjectDesktopFile) then
+    ApplyDesktopJson(TFile.ReadAllText(ProjectDesktopFile, TEncoding.UTF8))
+  else
+    ApplyDesktopJson('{}');
 end;
 
 function TIdeShell.GitRun(const AArguments: array of string; out AOutput: string): Boolean;
@@ -25278,6 +25553,20 @@ begin
       Shell.SetBreakpointEnabled('menu-test.pas|3', True);
       Check('breakpoints menu: switched off and on', SwitchedOff and Shell.BreakpointEnabled('menu-test.pas|3') and
         Shell.BreakpointList.Items[ListedWithIt - 1].Checked, BoolToStr(SwitchedOff, True));
+      { its properties (Delphi's): sent to the debugger, a group switched off, kept with the project and read back }
+      Shell.BreakpointConditions.Values['menu-test.pas|3'] := 'Count > 1';
+      Shell.BreakpointExtras.Values['menu-test.pas|3'] := '{"passCount":3,"group":"g1","break":false,"log":"here","eval":"Count"}';
+      var SentCommand := Shell.BreakpointCommand('menu-test.pas|3');
+      Check('breakpoint properties: sent', SentCommand.Contains('"passCount":3') and SentCommand.Contains('"break":false') and
+        SentCommand.Contains('"log":"here"') and SentCommand.Contains('"eval":"Count"') and SentCommand.Contains('"condition":"Count > 1"'), SentCommand);
+      Shell.SetBreakpointGroupEnabled('G1', False);
+      var GroupOff := not Shell.BreakpointEnabled('menu-test.pas|3');
+      Shell.SetBreakpointGroupEnabled('g1', True);
+      Check('breakpoint properties: a group off and on', GroupOff and Shell.BreakpointEnabled('menu-test.pas|3'), BoolToStr(GroupOff, True));
+      var Desktop := Shell.DesktopJson;
+      Shell.ApplyDesktopJson(Desktop);
+      Check('breakpoint properties: kept and read back', (Shell.DesktopJson = Desktop) and
+        (Shell.DebugBreakpoints.IndexOf('menu-test.pas|3') >= 0) and (Shell.BreakpointCommand('menu-test.pas|3') = SentCommand), Desktop);
       Shell.DeleteBreakpoints(['menu-test.pas|3']);
       Check('breakpoints menu: delete', (ListedWithIt = BreakpointsBefore + 1) and
         (Shell.DebugBreakpoints.Count = BreakpointsBefore) and (Shell.BreakpointList.Items.Count = BreakpointsBefore),

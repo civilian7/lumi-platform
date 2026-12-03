@@ -43,6 +43,11 @@ type
     RunTo: Boolean;
     { stop only when it holds ("Count > 2", "Name = 'x'", "Flag") }
     Condition: string;
+    { Delphi's breakpoint properties: it acts from its PassCount-th pass on (the condition holding); NoBreak: it
+      does not stop; LogText and EvalText (its value): written to the event log (event log) }
+    PassCount, Hits: Integer;
+    NoBreak: Boolean;
+    LogText, EvalText: string;
   end;
 
   TStepMode = (smNone, smOver, smInto);
@@ -352,7 +357,8 @@ begin
 end;
 
 { the file:line's statement addresses, loaded; the line they are on }
-procedure SetBreakpoint(const AFile: string; ALine: Integer; const ACondition: string = '');
+procedure SetBreakpoint(const AFile: string; ALine: Integer; const ACondition: string = ''; APassCount: Integer = 0;
+  ANoBreak: Boolean = False; const ALog: string = ''; const AEval: string = '');
 begin
   var Actual: Integer;
   var Addresses := Lines.AddressesOf(AFile, ALine, Actual);
@@ -366,6 +372,11 @@ begin
     begin
       var Breakpoint := Breakpoints[Index];
       Breakpoint.Condition := ACondition;
+      Breakpoint.PassCount := APassCount;
+      Breakpoint.Hits := 0;
+      Breakpoint.NoBreak := ANoBreak;
+      Breakpoint.LogText := ALog;
+      Breakpoint.EvalText := AEval;
       Breakpoints[Index] := Breakpoint;
     end;
   end;
@@ -927,6 +938,24 @@ begin
   Emit(Event);
 end;
 
+{ a breakpoint's actions that are not a stop: its message, its expression's value (the stopped thread's frame) }
+procedure EmitBreakpointLog(const ABreakpoint: TBreakpoint);
+begin
+  var Event := TJSONObject.Create(['event', 'log', 'file', ABreakpoint.File_, 'line', ABreakpoint.Line, 'text', ABreakpoint.LogText]);
+  if ABreakpoint.EvalText <> '' then
+  begin
+    EnsureVariables;
+    var Registers: TRegisters;
+    var Item: TVariable;
+    var Error := 'no frame';
+    if FrameRegisters(0, Registers) and Variables.Evaluate(ABreakpoint.EvalText, Registers[16], Registers, Item, Error) then
+      Event.Add('value', ABreakpoint.EvalText + ' = ' + Item.Value)
+    else
+      Event.Add('value', ABreakpoint.EvalText + ': ' + Error);
+  end;
+  Emit(Event);
+end;
+
 procedure EmitValue(const AExpression: string; AFrame: Integer; const AId: string);
 begin
   EnsureVariables;
@@ -1002,7 +1031,8 @@ begin
   try
     var Name := Command.Get('cmd', '');
     if Name = 'break' then
-      SetBreakpoint(Command.Get('file', ''), Command.Get('line', 0), Command.Get('condition', ''))
+      SetBreakpoint(Command.Get('file', ''), Command.Get('line', 0), Command.Get('condition', ''), Command.Get('passCount', 0),
+        not Command.Get('break', True), Command.Get('log', ''), Command.Get('eval', ''))
     else if Name = 'set' then
     begin
       { a new value; the answer as for eval (the value read back) }
@@ -1541,8 +1571,19 @@ begin
                 StopThread := Event.dwThreadId;
                 if (Breakpoint.Condition = '') or ConditionHolds(Breakpoint.Condition) then
                 begin
-                  EmitStopped('breakpoint', Address);
-                  Continue;
+                  { its pass count: it acts from that pass on }
+                  Inc(Breakpoint.Hits);
+                  Breakpoints[Index] := Breakpoint;
+                  if Breakpoint.Hits >= Breakpoint.PassCount then
+                  begin
+                    if (Breakpoint.LogText <> '') or (Breakpoint.EvalText <> '') then
+                      EmitBreakpointLog(Breakpoint);
+                    if not Breakpoint.NoBreak then
+                    begin
+                      EmitStopped('breakpoint', Address);
+                      Continue;
+                    end;
+                  end;
                 end;
               end;
             end;

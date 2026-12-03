@@ -80,6 +80,8 @@
     FOnKeyDown: TKeyEvent;
     FOnKeyUp: TKeyEvent;
     FOnKeyPress: TKeyPressEvent;
+    { a message Perform sent reached DefaultHandler: no handler of the control's took it (ImeMessage) }
+    FDefaultReached: Boolean;
     FOnEnter: TNotifyEvent;
     FOnExit: TNotifyEvent;
     FOnResize: TNotifyEvent;
@@ -200,6 +202,9 @@
     { VCL: keys arrive as WM_KEYDOWN / WM_SYSKEYDOWN / WM_KEYUP - a control's own
       handler (the terminal's) comes first; these defaults call KeyDown / KeyUp }
     function KeyMessage(AMsg: Cardinal; AWParam: NativeUInt; ALParam: NativeInt): Boolean; override;
+    { an input method message to the control's own handler (an edit's in-place composition); not taken when
+      it has none - the window's default composition goes on }
+    function ImeMessage(AMsg: Cardinal; AWParam: NativeUInt; ALParam: NativeInt; out AResult: NativeInt): Boolean; override;
     procedure WMKeyDown(var Message: TWMKeyDown); message WM_KEYDOWN;
     procedure WMSysKeyDown(var Message: TWMKeyDown); message WM_SYSKEYDOWN;
     procedure WMKeyUp(var Message: TWMKeyUp); message WM_KEYUP;
@@ -652,6 +657,13 @@ begin
   var Handled := Perform(AMsg, AWParam, ALParam);
   { WM_SYSKEYDOWN a control did not take goes on to the window (Alt+F4, menus) }
   Result := (AMsg <> WM_SYSKEYDOWN) or (Handled <> 0);
+end;
+
+function SC_SURFACE_CLASS.ImeMessage(AMsg: Cardinal; AWParam: NativeUInt; ALParam: NativeInt; out AResult: NativeInt): Boolean;
+begin
+  FDefaultReached := False;
+  AResult := Perform(AMsg, AWParam, ALParam);
+  Result := not FDefaultReached;
 end;
 
 procedure SC_SURFACE_CLASS.WMKeyDown(var Message: TWMKeyDown);

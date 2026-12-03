@@ -148,8 +148,18 @@ implementation
 
 {$REGION 'uses'}
 uses
-  System.SysUtils;
+  System.SysUtils,
+  SCPlatformControls;
 {$ENDREGION}
+
+{ the window the input method works with: a control without a window of its own takes its keys through the one
+  drawing it (its Handle is a message-only window) }
+function ImeWindow(AHandle: HWND): HWND;
+begin
+  var Unused := Point(0, 0);
+  Result := KeyWindowOf(AHandle, Unused);
+end;
+
 
 {$REGION 'TImeModeHelper'}
 
@@ -198,6 +208,7 @@ end;
 /// <summary>변환 상태의 NATIVE 비트를 켜거나 끈다.</summary>
 procedure SetNativeBit(AHandle: HWND; AOn: Boolean);
 begin
+  AHandle := ImeWindow(AHandle);
   var LImc := ImmGetContext(AHandle);
   if LImc = 0 then
   begin
@@ -240,6 +251,7 @@ end;
 
 procedure SCImeApply(AHandle: HWND; AMode: TSCImeMode; var ASavedContext: HIMC);
 begin
+  AHandle := ImeWindow(AHandle);
   if AHandle = 0 then
   begin
     Exit;
@@ -280,6 +292,7 @@ end;
 
 procedure SCImeRestore(AHandle: HWND; var ASavedContext: HIMC);
 begin
+  AHandle := ImeWindow(AHandle);
   if (AHandle = 0) or (ASavedContext = 0) then
   begin
     Exit;
@@ -289,8 +302,27 @@ begin
   ASavedContext := 0;
 end;
 
+procedure SetCompositionPosAt(AHandle: HWND; const ACaret: TPoint; ALineHeight: Integer; const AClient: TRect); forward;
+
 procedure SCImeSetCompositionPos(AHandle: HWND; const ACaret: TPoint;
   ALineHeight: Integer; const AClient: TRect);
+begin
+  { a control without a window: the caret and its client area as the drawing window's pixels }
+  var LCaretAt := ACaret;
+  var LTopLeft := AClient.TopLeft;
+  var LBottomRight := AClient.BottomRight;
+  var LLineEnd := Point(ACaret.X, ACaret.Y + ALineHeight);
+  var LWindow := KeyWindowOf(AHandle, LCaretAt);
+  if LWindow <> AHandle then
+  begin
+    KeyWindowOf(AHandle, LTopLeft);
+    KeyWindowOf(AHandle, LBottomRight);
+    KeyWindowOf(AHandle, LLineEnd);
+  end;
+  SetCompositionPosAt(LWindow, LCaretAt, LLineEnd.Y - LCaretAt.Y, Rect(LTopLeft, LBottomRight));
+end;
+
+procedure SetCompositionPosAt(AHandle: HWND; const ACaret: TPoint; ALineHeight: Integer; const AClient: TRect);
 begin
   if AHandle = 0 then
   begin
@@ -327,6 +359,7 @@ end;
 
 function SCImeGetString(AHandle: HWND; AType: DWORD): string;
 begin
+  AHandle := ImeWindow(AHandle);
   Result := '';
 
   if AHandle = 0 then
@@ -359,6 +392,7 @@ end;
 procedure SCImeSetCompositionFont(AHandle: HWND; const AFamily: string;
   AHeightPx: Integer; ABold, AItalic: Boolean);
 begin
+  AHandle := ImeWindow(AHandle);
   if AHandle = 0 then
   begin
     Exit;
@@ -410,6 +444,7 @@ end;
 /// <summary>조합에 알림 한 건을 보낸다. 취소·확정의 공통부.</summary>
 procedure NotifyComposition(AHandle: HWND; AIndex: DWORD);
 begin
+  AHandle := ImeWindow(AHandle);
   if AHandle = 0 then
   begin
     Exit;

@@ -22,7 +22,10 @@ proc = subprocess.Popen([os.path.join(bindir, 'lumiStudio.exe')], cwd=root, env=
 
 
 def unwrap(text):
-    value = json.loads(text)
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return text
     return value['result'] if isinstance(value, dict) and 'result' in value else value
 
 
@@ -54,8 +57,37 @@ class NotInFront(Exception):
 
 def ensure_front():
     """Real input only into the IDE: stop when another window is in front (a chat would get the keys)"""
-    if user32.GetForegroundWindow() != hwnd:
-        raise NotInFront('the IDE is not the foreground window - nothing typed')
+    front = user32.GetForegroundWindow()
+    if front != hwnd:
+        title = ctypes.create_unicode_buffer(128)
+        user32.GetWindowTextW(front, title, 128)
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(front, ctypes.byref(owner))
+        name = ctypes.create_unicode_buffer(128)
+        user32.GetClassNameW(front, name, 128)
+        r = wintypes.RECT()
+        user32.GetWindowRect(front, ctypes.byref(r))
+        raise NotInFront('the IDE is not the foreground window (%s %r visible=%s rect=%d,%d,%d,%d, %s) - nothing typed' % (
+            name.value, title.value, bool(user32.IsWindowVisible(front)), r.left, r.top, r.right, r.bottom, "the IDE's own" if owner.value == proc.pid else 'another program'))
+
+
+class GUITHREADINFO(ctypes.Structure):
+    _fields_ = [('cbSize', wintypes.DWORD), ('flags', wintypes.DWORD), ('hwndActive', wintypes.HWND),
+                ('hwndFocus', wintypes.HWND), ('hwndCapture', wintypes.HWND), ('hwndMenuOwner', wintypes.HWND),
+                ('hwndMoveSize', wintypes.HWND), ('hwndCaret', wintypes.HWND), ('rcCaret', wintypes.RECT)]
+
+
+def os_focus():
+    """the window Windows sends the keys to: its class, title, and whether it is the IDE's main window"""
+    info = GUITHREADINFO()
+    info.cbSize = ctypes.sizeof(info)
+    thread = user32.GetWindowThreadProcessId(hwnd, None)
+    user32.GetGUIThreadInfo(thread, ctypes.byref(info))
+    name = ctypes.create_unicode_buffer(128)
+    user32.GetClassNameW(info.hwndFocus, name, 128)
+    title = ctypes.create_unicode_buffer(128)
+    user32.GetWindowTextW(info.hwndFocus, title, 128)
+    return '%s %r main=%s' % (name.value, title.value, info.hwndFocus == hwnd)
 
 
 def key(vk, up=False):
@@ -77,7 +109,7 @@ def press(vk, *mods):
 
 def type_text(text):
     for ch in text:
-        press(ord(ch.upper()))
+        press(0xBF if ch == '/' else ord(ch.upper()))
 
 
 def shot(name, hwnd):
@@ -91,15 +123,14 @@ def shot(name, hwnd):
 
 
 def hint_value(component):
+    """the component's Hint in the form text (lumi .form: Name: TClass { Prop = value }), None when not set"""
     text = unwrap(call('designer.formText'))
-    if isinstance(text, dict):
-        text = text.get('text', '')
     inside, value = False, None
     for line in str(text).splitlines():
         s = line.strip()
-        if s.lower().startswith('object ' + component.lower() + ':'):
+        if s.startswith(component + ':') and s.endswith('{'):
             inside = True
-        elif inside and s.startswith('object '):
+        elif inside and (s == '}' or s.endswith('{')):
             break
         elif inside and s.startswith('Hint = '):
             value = s[len('Hint = '):]
@@ -129,13 +160,22 @@ try:
     target = next(c['name'] for c in components if c['class'] in ('TEdit', 'TButton', 'TLabel'))
     print('component', target, call('designer.select', 'name=' + target)[:80])
     time.sleep(1)
-    user32.ShowWindow(hwnd, 3)  # maximized: nothing of another program over the inspector
-    user32.SetForegroundWindow(hwnd)
-    time.sleep(0.8)
+    # a background process may not take the foreground: minimized and back maximized, the IDE comes to the front
+    # (nothing of another program over the inspector)
+    for _ in range(3):
+        user32.ShowWindow(hwnd, 6)  # SW_MINIMIZE
+        time.sleep(0.4)
+        user32.ShowWindow(hwnd, 3)  # SW_MAXIMIZE
+        user32.SetForegroundWindow(hwnd)
+        time.sleep(0.8)
+        if user32.GetForegroundWindow() == hwnd:
+            break
     ensure_front()
 
     def click_hint():
         cell = unwrap(call('inspector.valueRect', 'name=Hint'))
+        if not isinstance(cell, dict):
+            raise NotInFront('no Hint row: %s (inspector on %s)' % (cell, unwrap(call('designer.state')).get('selected')))
         x, y = cell['x'] + cell['width'] // 3, cell['y'] + cell['height'] // 2
         user32.SetCursorPos(x, y)
         time.sleep(0.3)
@@ -146,8 +186,25 @@ try:
         time.sleep(0.05)
         user32.mouse_event(0x4, 0, 0, 0, 0)
         time.sleep(0.6)
+        focused = unwrap(call('ide.state')).get('focused', '')
+        print('clicked', cell, 'at', x, y, 'focus', focused, 'windows focus', os_focus())
+        # typing only into a text box: else Ctrl+A and Del would be the designer's (every component deleted)
+        if 'Edit' not in focused:
+            raise NotInFront('the click did not open the value for typing (focus: %s) - nothing typed' % focused)
 
     steps = []
+    if '--trace' in sys.argv:
+        click_hint()
+        for name, keys in [('q', (0x51,)), ('Backspace', (0x08,)), ('w', (0x57,)), ('e', (0x45,)),
+                           ('Home', (0x24,)), ('Del', (0x2E,)), ('Ctrl+A', (0x41, 0x11)), ('x', (0x58,)),
+                           ('Ctrl+Z', (0x5A, 0x11))]:
+            press(*keys)
+            time.sleep(0.3)
+            state = unwrap(call('ide.state'))
+            print('%-10s focus %s text %r selected %s' % (name, state.get('focused'), state.get('focusedText'),
+                  unwrap(call('designer.state')).get('selected')))
+        press(0x1B)
+        raise SystemExit
     click_hint()
     press(0x41, 0x11)  # Ctrl+A: the old value all
     type_text('abc')
@@ -160,6 +217,7 @@ try:
     press(0x0D)  # Enter
     time.sleep(0.5)
     steps.append(('abc, Backspace, Home, Del', hint_value(target), "'b'"))
+    print(steps[-1])
     alive = target in call('designer.state')
     steps.append(('component kept after Del', alive, True))
     click_hint()
@@ -173,10 +231,7 @@ try:
     # Korean through the IME: Hangul mode on the window's input context, 2-beolsik g k s -> 한
     click_hint()
     press(0x41, 0x11)
-    context = imm32.ImmGetContext(hwnd)
-    imm32.ImmSetOpenStatus(context, True)
-    imm32.ImmSetConversionStatus(context, 1, 0)  # IME_CMODE_NATIVE (Hangul)
-    imm32.ImmReleaseContext(hwnd, context)
+    press(0x15)  # the Hangul key: Korean input (another process cannot set the IDE's IME mode)
     time.sleep(0.3)
     type_text('gks')
     shot('4-composing', hwnd)
@@ -185,11 +240,28 @@ try:
     shot('5-korean', hwnd)
     press(0x0D)
     time.sleep(0.5)
-    context = imm32.ImmGetContext(hwnd)
-    imm32.ImmSetConversionStatus(context, 0, 0)
-    imm32.ImmReleaseContext(hwnd, context)
+    press(0x15)  # back to the mode it was in
     steps.append(('Korean gks rmf Backspace', hint_value(target), "'한그' (composition ㄹ taken back)"))
     shot('6-end', hwnd)
+    # the code editor: Korean composed in place there too (it gets the input method's messages the same way)
+    call('view.toggleFormUnit')
+    time.sleep(1.5)
+    focused = unwrap(call('ide.state')).get('focused', '')
+    if 'CodeEditor' not in focused:
+        raise NotInFront('the code editor is not focused (%s) - nothing typed' % focused)
+    shot('6b-code-view', hwnd)
+    print('after the code view: in front', unwrap(call('ide.state')).get('foreground'))
+    press(0x23, 0x11)  # Ctrl+End
+    press(0x0D)
+    type_text('//')  # '/' is VK_OEM_2 - typed below
+    press(0x15)
+    type_text('gks')
+    shot('7-editor-composing', hwnd)
+    press(0x15)
+    time.sleep(0.5)
+    editor = unwrap(call('editor.text'))
+    text = editor.get('text', '') if isinstance(editor, dict) else str(editor)
+    steps.append(('code editor Korean', text.rstrip()[-4:], "'//한' at the end"))
     for name, got, wanted in steps:
         print('%-28s got %r  wanted %s' % (name, got, wanted))
 finally:

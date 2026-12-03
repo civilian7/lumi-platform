@@ -169,6 +169,10 @@ type
       KeyUp: True when the control took it (a control that routes messages its
       own way). The base takes nothing. }
     function KeyMessage(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): Boolean; virtual;
+    { an input method message (WM_IME_STARTCOMPOSITION, _COMPOSITION, _ENDCOMPOSITION) for a control
+      that composes in place itself: True when it took it (AResult its answer); the base takes none - the
+      window's default composition window shows it }
+    function ImeMessage(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; out AResult: LRESULT): Boolean; virtual;
     function WantKeys: TWantKeys; virtual;
     { The context menu key or a right click (X, Y in the control; -1, -1 from
       the keyboard). AHandled := True stops it; else the parent is asked. }
@@ -1018,6 +1022,11 @@ procedure TControl.DoubleClick(X, Y: Single); begin end;
 procedure TControl.KeyDown(var AKey: Word; AShift: TShiftState); begin end;
 procedure TControl.KeyChar(AChar: WideChar); begin end;
 function TControl.KeyMessage(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): Boolean; begin Result := False; end;
+function TControl.ImeMessage(AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM; out AResult: LRESULT): Boolean;
+begin
+  AResult := 0;
+  Result := False;
+end;
 procedure TControl.KeyUp(var AKey: Word; AShift: TShiftState); begin end;
 procedure TControl.MouseEnter; begin end;
 function TControl.WantKeys: TWantKeys; begin Result := []; end;
@@ -2027,6 +2036,12 @@ begin
         if Pressed <> #0 then
           FFocused.KeyChar(WideChar(Pressed));
       end;
+    WM_IME_STARTCOMPOSITION, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION:
+      { the focused control without a window of its own composes in place (SC's edits, the code editor):
+        else Windows' composition window at the window's corner. Not WM_IME_CHAR: a control that composes
+        takes the result itself (no WM_IME_CHAR follows); one sent alone (an on-screen keyboard) becomes
+        WM_CHAR by the window's default }
+      AHandled := Assigned(FFocused) and (FFocused <> Self) and FFocused.ImeMessage(AMsg, AWParam, ALParam, Result);
     WM_TIMER:
       if Assigned(FFocused) then
         FFocused.Tick;

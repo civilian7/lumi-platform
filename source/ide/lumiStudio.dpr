@@ -379,6 +379,9 @@ type
     procedure TreeNodeDblClick(ANode: TTreeNode);
     procedure ErrorDblClick(ASender: TObject; AIndex: Integer);
     procedure ShellKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    { a focused text box's own editing keys, before the menu bar takes them for its items }
+    procedure ShellShortCut(var Msg: TWMKey; var Handled: Boolean);
+    function TextBoxFocused: Boolean;
     function NewPanel(const AId: string; AContent: TControl; AHost: TDockHost): TDockPanel;
     { the panel with the keyboard focus: its caption in the accent colour (Delphi's active window title); the others plain }
     procedure HighlightFocusedPanel;
@@ -1648,6 +1651,7 @@ begin
   SetBounds(40, 40, 1100, 700);
   KeyPreview := True;
   OnKeyDown := ShellKeyDown;
+  OnShortCut := ShellShortCut;
 
   BuildTitleBar;
   Menu := TMenuBar.Create(Self);
@@ -2333,6 +2337,28 @@ begin
     end, 'editor', '', '', '', Self);
 end;
 
+{ the window in front: the IDE's ('main'), else the control whose window it is (an SC control's message or popup
+  window: its class), else '' - another program's }
+function ForegroundOwner: string;
+begin
+  var Front := GetForegroundWindow;
+  if Front = UI.Forms.Application.MainForm.Handle then
+    Exit('main');
+  var Process: DWORD := 0;
+  GetWindowThreadProcessId(Front, @Process);
+  if Process <> GetCurrentProcessId then
+    Exit('');
+  var Name: array[0..63] of WideChar;
+  GetClassNameW(Front, @Name[0], Length(Name));
+  Result := string(PWideChar(@Name[0]));
+  if Result = 'SC.ControlMessageWindow' then
+  begin
+    var Owner := TObject(GetWindowLongPtrW(Front, GWLP_USERDATA));
+    if Owner is UI.Controls.TControl then
+      Result := Result + ' of ' + Owner.ClassName + ' ' + UI.Controls.TControl(Owner).Name;
+  end;
+end;
+
 procedure TIdeShell.RegisterApiCommands;
 begin
   RegisterCommand('ide.state', function: string begin Result := 'IDE state'; end,
@@ -2344,8 +2370,12 @@ begin
       for var Open in Designs do
         Files.Add(Open.FileName);
       var Active := if Assigned(Tabs.ActivePage) then Tabs.ActivePage.Hint else '';
+      { the control with the keyboard focus (its class and name): where typing goes }
+      var Focused := UI.Controls.TWinControl(Self).FocusedControl;
       ACall.ResultDoc := JsonObjectOf(['folder', FFolder, 'files', Files, 'active', Active, 'language', CurrentLangCode,
-        'lastBuildOk', LastBuildOk]);
+        'lastBuildOk', LastBuildOk, 'focused', if Assigned(Focused) then string(Focused.ClassName) + ' ' + Focused.Name
+        else '', 'focusedText', if Focused is SCEdit.TCustomEdit then SCEdit.TCustomEdit(Focused).Text else '',
+        'foreground', ForegroundOwner]);
     end, 'ide', '', '', '', Self);
   RegisterCommand('ide.openFolder', function: string begin Result := 'Open folder'; end,
     procedure(ACall: TCommandCall) begin OpenFolder(ACall.ArgText('path')); end, 'ide', '', '',
@@ -9654,29 +9684,25 @@ begin
   end;
 end;
 
-{ a control (or one inside it) with this window; the controls', not the windows' tree - a panel's content need not be
-  its window's child }
-function HoldsWindow(AControl: TControl; AWindow: HWND): Boolean;
-begin
-  Result := False;
-  if not (AControl is TWinControl) then
-    Exit;
-  var Holder := TWinControl(AControl);
-  if Holder.HandleAllocated and (Holder.Handle = AWindow) then
-    Exit(True);
-  for var Index := 0 to Holder.ControlCount - 1 do
-    if HoldsWindow(Holder.Controls[Index], AWindow) then
-      Exit(True);
-end;
-
 procedure TIdeShell.HighlightFocusedPanel;
 begin
-  var Focused := Winapi.Windows.GetFocus;
+  { the panel holding the focused control (the IDE's own focus: its controls have no windows - Win32's focus is
+    the IDE's window) }
+  var Focused := UI.Controls.TWinControl(Self).FocusedControl;
   for var Host in [LeftDock, RightDock, BottomDock] do
     for var Index := 0 to Host.Docking.PanelCount - 1 do
     begin
       var Panel := Host.Docking.Panels[Index];
-      var Has := (Focused <> 0) and Panel.Visible and HoldsWindow(Panel, Focused);
+      var Has := False;
+      if Panel.Visible then
+      begin
+        var Inside := Focused;
+        while Assigned(Inside) and not Has do
+        begin
+          Has := Inside = UI.Controls.TControl(Panel);
+          Inside := Inside.Parent;
+        end;
+      end;
       Panel.ActiveCaption := Has;
     end;
 end;
@@ -21012,6 +21038,12 @@ begin
 end;
 
 { a key as the menus write it: Shift+Ctrl+Alt+<key> }
+{ a key a text box edits with (its own, not the IDE's shortcut while it is focused) }
+function IsTextEditingKey(const AText: string): Boolean;
+begin
+  Result := (AText <> '') and (Pos('|' + AText + '|', '|Del|Ctrl+Z|Shift+Ctrl+Z|Ctrl+X|Ctrl+C|Ctrl+V|Ctrl+A|') > 0);
+end;
+
 function ShortcutText(AKey: Word; AShift: TShiftState): string;
 begin
   var Name := '';
@@ -21041,15 +21073,36 @@ procedure TIdeShell.ShellKeyDown(Sender: TObject; var Key: Word; Shift: TShiftSt
 begin
   { the command whose shortcut the key is }
   var Text := ShortcutText(Key, Shift * [ssShift, ssCtrl, ssAlt]);
-  { a text box focused (the inspector's value, a search box, a dialog's field, the terminal) keeps its editing
-    keys: Del and Ctrl+Z/X/C/V/A are its own there, not the form designer's (Del deleted the selected
-    component) or the code editor's }
-  var Focused := UI.Controls.TWinControl(Self).FocusedControl;
-  if ((Focused is SCEdit.TCustomEdit) or (Focused is SCMemo.TMemo) or (Focused is TSCTerminal)) and
-    (Text <> '') and (Pos('|' + Text + '|', '|Del|Ctrl+Z|Shift+Ctrl+Z|Ctrl+X|Ctrl+C|Ctrl+V|Ctrl+A|') > 0) then
+  if TextBoxFocused and IsTextEditingKey(Text) then
     Exit;
   if (Text <> '') and RunShortcut(Text) then
     Key := 0;
+end;
+
+function TIdeShell.TextBoxFocused: Boolean;
+begin
+  var Focused := UI.Controls.TWinControl(Self).FocusedControl;
+  Result := (Focused is SCEdit.TCustomEdit) or (Focused is SCMemo.TMemo) or (Focused is TSCTerminal);
+end;
+
+procedure TIdeShell.ShellShortCut(var Msg: TWMKey; var Handled: Boolean);
+begin
+  { a text box focused (the inspector's value, a search box, a dialog's field, the terminal) keeps its editing
+    keys: Del and Ctrl+Z/X/C/V/A are its own there, not Edit > Delete's and the rest (the menu bar takes a
+    shortcut before any control - Del deleted the component selected on the form, Ctrl+A selected them all) }
+  if not TextBoxFocused then
+    Exit;
+  var Shift: TShiftState := [];
+  if GetKeyState(VK_SHIFT) < 0 then
+    Include(Shift, ssShift);
+  if GetKeyState(VK_CONTROL) < 0 then
+    Include(Shift, ssCtrl);
+  if (Msg.Msg = WM_SYSKEYDOWN) or (GetKeyState(VK_MENU) < 0) then
+    Include(Shift, ssAlt);
+  if not IsTextEditingKey(ShortcutText(Msg.CharCode, Shift)) then
+    Exit;
+  UI.Controls.TWinControl(Self).FocusedControl.Perform(WM_KEYDOWN, Msg.CharCode, Msg.KeyData);
+  Handled := True;
 end;
 {$I PilotTrace.inc}
 
@@ -21469,8 +21522,6 @@ begin
       Shell.ShowDockPanel('files');
       Pump;
       Shell.FileTree.SetFocus;
-      if Winapi.Windows.GetFocus <> Shell.FileTree.Handle then
-        Winapi.Windows.SetFocus(Shell.FileTree.Handle);
       Shell.HighlightFocusedPanel;
       var FilesPanel := Shell.FileTree.Parent;
       while Assigned(FilesPanel) and not (FilesPanel is TDockPanel) do
@@ -21660,8 +21711,10 @@ begin
             SendMessage(Shell.Handle, WM_CHAR, 8, 1);
             SendMessage(Shell.Handle, WM_KEYUP, VK_BACK, 1);
             SCEdit.TCustomEdit(ValueBox).SelStart := 0;
-            SendMessage(Shell.Handle, WM_KEYDOWN, VK_DELETE, 1);
-            SendMessage(Shell.Handle, WM_KEYUP, VK_DELETE, 1);
+            { posted: through the message loop, where the menu bar takes a shortcut before any control }
+            PostMessage(Shell.Handle, WM_KEYDOWN, VK_DELETE, 1);
+            PostMessage(Shell.Handle, WM_KEYUP, VK_DELETE, 1);
+            Pump;
             TypedValue := SCEdit.TCustomEdit(ValueBox).Text;
           end
           else

@@ -672,6 +672,11 @@ var
   { the class Application shows hints with }
   HintWindowClass: THintWindowClass = THintWindow;
 
+{ the window a control without one of its own takes its keys and input method through (the window drawing it),
+  APoint (the control's, logical) made that window's pixels; AHandle itself, APoint as it is, for a real window -
+  SCIme's: a windowless control's Handle is a message-only window the input method never talks to }
+function KeyWindowOf(AHandle: HWND; var APoint: TPoint): HWND;
+
 { the VCL's message helpers over a TMessage }
 function SendControlMessage(AControl: UI.Controls.TControl; AMsg: Cardinal; AWParam: WPARAM = 0; ALParam: LPARAM = 0): LRESULT;
 
@@ -685,6 +690,28 @@ const
 
 var
   UtilityClassRegistered: Boolean;
+
+function KeyWindowOf(AHandle: HWND; var APoint: TPoint): HWND;
+begin
+  Result := AHandle;
+  if AHandle = 0 then
+    Exit;
+  var Name: array[0..63] of WideChar;
+  if (GetClassNameW(AHandle, @Name[0], Length(Name)) = 0) or (string(PWideChar(@Name[0])) <> UtilityWindowClass) or
+    (GetWindowLongPtrW(AHandle, GWL_STYLE) and WS_POPUP <> 0) then
+    Exit;
+  var Control := UI.Controls.TControl(GetWindowLongPtrW(AHandle, GWLP_USERDATA));
+  if Control = nil then
+    Exit;
+  var Window := Control.WindowControl;
+  if (Window = nil) or (Window.Handle = 0) then
+    Exit;
+  var Scale := Window.Scale;
+  var OnScreen := Control.PixelsToScreen(Point(Round(APoint.X * Scale), Round(APoint.Y * Scale)));
+  ScreenToClient(Window.Handle, OnScreen);
+  APoint := OnScreen;
+  Result := Window.Handle;
+end;
 
 { ---- TMargins / TPadding ---- }
 
@@ -1661,11 +1688,36 @@ end;
 
 { ---- the message window ---- }
 
+var
+  { UtilityWindowProc focusing a control: its own SetFocus may call Win32's again }
+  RedirectingFocus: Boolean;
+
 function UtilityWindowProc(AWindow: HWND; AMsg: Cardinal; AWParam: WPARAM; ALParam: LPARAM): LRESULT; stdcall;
 var
   Message: TMessage;
 begin
   var Control := TCustomControl(GetWindowLongPtrW(AWindow, GWLP_USERDATA));
+  { Win32's SetFocus on the Handle of a control drawn in another window (VCL code does it - the code editor's
+    SetFocus, the grid's, the terminal's): this hidden window became the active one, the IDE's window losing its
+    keys and shortcuts until a click. The keys go to the window drawing the control, the control focused in it }
+  if (AMsg = WM_SETFOCUS) and Assigned(Control) and not IsWindowVisible(AWindow) then
+  begin
+    var Host := UI.Controls.TControl(Control).WindowControl;
+    if Assigned(Host) and (Host.Handle <> 0) and (Host.Handle <> AWindow) then
+    begin
+      Winapi.Windows.SetFocus(Host.Handle);
+      if not RedirectingFocus and (Host.FocusedControl <> UI.Controls.TControl(Control)) then
+      begin
+        RedirectingFocus := True;
+        try
+          UI.Controls.TControl(Control).SetFocus;
+        finally
+          RedirectingFocus := False;
+        end;
+      end;
+      Exit(0);
+    end;
+  end;
   if Assigned(Control) then
   begin
     Message.Msg := AMsg;
@@ -1948,6 +2000,8 @@ end;
 
 procedure TCustomControl.DefaultHandler(var Message);
 begin
+  { no handler of the control's took it (ImeMessage asks) }
+  FDefaultReached := True;
   with TMessage(Message) do
     if (FUtilityWindow <> 0) and (Msg < CM_BASE) then
       Result := DefWindowProcW(FUtilityWindow, Msg, WParam, LParam);

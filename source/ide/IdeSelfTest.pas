@@ -6,7 +6,7 @@
 interface
 
 uses
-  IdeShell;
+  IdeShell, IdeTypes, IdeOptions;
 
 { the checks on the built IDE; the program ends with 1 when one failed }
 procedure RunSelfTest(AShell: TIdeShell);

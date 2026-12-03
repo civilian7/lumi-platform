@@ -14,190 +14,19 @@ uses
   { SC's own screen text in the current language: the packages' resourcestring
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
-  SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector;
+  SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector,
+  IdeTypes, IdeOptions;
 
-{ the formatter's options and a file's text (defined with Options > Formatter's page) }
-function FormatOptionsToJson(const AOptions: TFormatOptions): string;
-function FormatOptionsFromJson(const AJson: string; var AOptions: TFormatOptions): Boolean;
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
 function IsStringListValue(const AText: string): Boolean;
 
 type
-  { a data window of the project's forms (View > Data Explorer): its form file, name, resource and columns }
-  TDataSource = record
-    FileName, Name, Url, Columns: string;
-  end;
-
-  { a resource string of the project's units (Project > Languages): the unit, its name and the text compiled in }
-  TProjectResString = record
-    UnitName, Name, Text: string;
-  end;
 
   { View > New Edit Window: a window of its own on an open file's text, freed when it is closed }
   TEditWindow = class(Vcl.Forms.TForm)
   public
     View: TSCCodeEditor;
     procedure WindowClose(ASender: TObject; var AAction: TCloseAction);
-  end;
-
-  { a running program (Run > Attach to Process) }
-  TRunningProgram = record
-    Id: Cardinal;
-    FileName: string;
-  end;
-
-  TDiagnostic = record
-    FileName: string;
-    Line, Column: Integer;
-    Severity, Message: string;
-    { lumi's code (LUMI0010 ...), an inspection's kind (Insight.Inspections) }
-    Code: string;
-  end;
-
-  { Tools | Options: what the user sets for the IDE (%LOCALAPPDATA%\Lumi\lumiStudio\options.json) }
-  { Delphi's Configure Tools: an external program the Tools menu runs }
-  TExternalTool = record
-    Title, Program_, Parameters: string;
-  end;
-
-  { a lumi.json resource (Delphi's Resources and Images): its file (from the project), name and type }
-  TProjectResource = record
-    FileName, Name, Kind: string;
-  end;
-
-  TIdeOptions = record
-    GridSize: Integer;
-    ShowGrid: Boolean;
-    SnapLines: Boolean;
-    { the Compiling window closes by itself when the build succeeded (Delphi's option) }
-    CloseOnSuccess: Boolean;
-    { the designer shows the non-visual components (Delphi's option) }
-    ShowNonVisual: Boolean;
-    { the palette's sort (TIdePaletteSort) and what was used: its counts and the recent ones }
-    PaletteSort: Integer;
-    PaletteUsage, PaletteRecent, PaletteFavorites, PaletteHidden: string;
-    { the keymap: '' Delphi's (the default), 'visualStudio' }
-    Keymap: string;
-    { the installed design packages (Component > Install Packages): their files, ';' between }
-    Packages: string;
-    { the tool bar's buttons left out: ids, "bar:<name>" for a whole bar (comma separated) }
-    HiddenTools: string;
-    { View > Desktops > Set Startup Desktop: the saved desktop the IDE starts with ('' the last session's) }
-    StartupDesktop: string;
-    { View > Desktops > Set Debug Desktop: the desktop Debug Layout puts back ('': the one named Debug) }
-    DebugDesktop: string;
-    { Tools > Options > Compiling and Running: the Compiling window (off: the build runs without it) }
-    ShowBuildProgress: Boolean;
-    { Tools > Options > Environment Variables (Delphi's user overrides): NAME=value lines, given to the programs
-      run and debugged }
-    EnvironmentOverrides: string;
-    { Tools > Options > Code Insight: the completion's delay after a dot (ms), the parameter hint after ( and , }
-    CompletionDelay: Integer;
-    AutoParameterHints: Boolean;
-    { Tools > Options > Object Inspector (Delphi's): the instance list, the status bar, the grid, the gutter, hints }
-    InspectorInstances, InspectorStatusBar, InspectorGridLines, InspectorGutter, InspectorHints: Boolean;
-    { Tools > Options > Autorecover (Delphi's): unsaved edits kept every AutoRecoverMinutes, offered back after a
-      start that followed no normal close }
-    AutoRecover: Boolean;
-    AutoRecoverMinutes: Integer;
-    { Tools > Options > Editor Display (Delphi's Editor > Display and Source Options): the Tab key's spaces, the smart
-      tab, the cursor past a line's end, the right margin and its column, the current line's highlight }
-    EditorTabsToSpaces, EditorSmartTabs, EditorPastEndOfLine, EditorRightMargin, EditorActiveLine: Boolean;
-    EditorRightMarginColumn: Integer;
-    { Tools > Options > IDE Environment (Delphi's): the Welcome Page at startup, the Reopen menu's length }
-    WelcomeAtStart: Boolean;
-    RecentCount: Integer;
-    { Tools > Options > Line Endings (Delphi's): the files the IDE makes ('crlf', 'lf'); a file whose lines end in
-      different ways made the same (its most common one) when it is opened }
-    NewLineEnding: string;
-    UnifyLineEndings: Boolean;
-    { Tools > Options > Source Options (Delphi's Editor > Language > Source Options): a language's own tab width and
-      tab character, "Pascal=2,spaces;CSS=4,tabs" (a language not listed: the editor's) }
-    LanguageTabs: string;
-    { Tools > Options > Search: what Search > Find starts with in an editor (its dialog changes them for that editor) }
-    SearchCase, SearchWholeWords, SearchWrap, SearchHighlight: Boolean;
-    { Tools > Options > Status Bar: the editor's status bar parts left out (their names, ',' around each: ',zoom,') }
-    HiddenStatusParts: string;
-    { Tools > Options > Zen Mode (Delphi's): what View > Zen Mode hides besides the panels, the window maximized }
-    ZenHideMenu, ZenHideTools, ZenHideStatus, ZenMaximize: Boolean;
-    { Tools > Options > IDE Insight: the kinds left out (',files,'), the ones chosen last first, those last ('|') }
-    HiddenInsight: string;
-    InsightRecentFirst: Boolean;
-    InsightRecent: string;
-    { Tools > Options > Event Log (Delphi's Debugger > Event Log): cleared on run, its length (0 unlimited), the
-      kinds left out (',thread,module,') }
-    EventClearOnRun: Boolean;
-    EventLength: Integer;
-    HiddenEvents: string;
-    { Tools > Options > Visualizers: the TStrings visualizer offered }
-    StringsVisualizer: Boolean;
-    { Tools > Options > Symbol Tables: the packages' line information read too, the folders their .dbg files are in }
-    LoadAllSymbols: Boolean;
-    SymbolPath: string;
-    { File > Open Favorite: project folders, '|' between them }
-    FavoriteProjects: string;
-    { the code editor (Tools > Options > Editor): its font, the tab width, completion after a dot by itself }
-    EditorFont: string;
-    EditorFontSize, TabWidth: Integer;
-    { the IDE's own font (its panels, menus' owner): empty and 0 for the default }
-    UIFont: string;
-    UIFontSize: Integer;
-    { the dock: the bottom group under the side ones too (Delphi's Dock Bottom (Full Width)); the tabs' side of the left,
-      right and bottom groups ('top', 'bottom', 'left', 'right'; empty for the top) }
-    BottomFullWidth: Boolean;
-    LeftTabs, RightTabs, BottomTabs: string;
-    { the file explorer: the folders pinned beside the project's (';' between them), its Show switches, Follow the Editor }
-    FilesPinned: string;
-    { Install Packages' unchecked packages: listed, not loaded (';' between them) }
-    DisabledPackages: string;
-    FilesSourceOnly, FilesBuildOutput, FilesHidden, FilesFollow: Boolean;
-    AutoCompletion: Boolean;
-    { what nothing uses (the compiler's hints: local variables, private members, local routines, units of uses) drawn
-      faded, not underlined }
-    FadeUnused: Boolean;
-    { code that compiles but is likely wrong (Insight.Inspections): warnings as it is typed }
-    Inspections: Boolean;
-    { the inspections turned off, by kind: ',with,format,' }
-    DisabledInspections: string;
-    { the formatter (Insight.Format's options): its step, blank lines, spaces, reserved words' case ('', 'lower',
-      'upper'); a Pascal file formatted when it is saved }
-    FormatIndent, FormatBlankLines: Integer;
-    FormatCommaSpace, FormatAssignSpace: Boolean;
-    FormatKeywords: string;
-    FormatOnSave: Boolean;
-    { the debugger (Tools > Options > Debugger, Delphi's Language Exceptions): stop at a language exception; the
-      exception classes it runs on past ('EAbort;EMine') }
-    NotifyExceptions: Boolean;
-    { Delphi's Debug spawned processes: the processes the program starts are debugged too (LUMIDBG_CHILDREN) }
-    DebugChildren: Boolean;
-    IgnoredExceptions: string;
-    { the IDE's colours (Tools > Options > Theme, Delphi's Theme Manager): 'light' or 'dark' (SC's themes) }
-    Theme: string;
-    { the IDE's language (Tools > Language, the caption bar's button): 'ko', 'en'; '' the system's }
-    Language: string;
-    { the main window's place when it closed: left, top, right, bottom of its normal place and 1 when it was
-      maximized ('' the first time) }
-    WindowPlace: string;
-    class function Defaults: TIdeOptions; static;
-    function FormatOptions: TFormatOptions;
-    function ToJson: string;
-    class function FromJson(const AJson: string): TIdeOptions; static;
-  end;
-
-  { Project > Options' compiler, hints and linker pages (Delphi's): lumi.json's keys lumi build reads - "optimization"
-    0..4, the run-time checks, "assertions", "hideHints", "hideWarnings", "disabledMessages", "mapFile",
-    "stripSymbols", "stackSize" (bytes) }
-  TProjectDetails = record
-    { the defines (';' between them; a build configuration's are added to the project's) and debug information }
-    Defines: string;
-    DebugInfo: Boolean;
-    Optimization: Integer;
-    RangeChecks, OverflowChecks, IOChecks, StackChecks, Assertions: Boolean;
-    HideHints, HideWarnings: Boolean;
-    { the message numbers, ';' between them }
-    DisabledMessages: string;
-    MapFile, StripSymbols: Boolean;
-    StackSize: Integer;
   end;
 
   { a form file open in the designer: a window of its own (Delphi 7's floating designer) }
@@ -259,20 +88,6 @@ type
     procedure ExecuteVerb(AIndex: Integer); override;
   end;
 
-  { a code template (Delphi's live templates, Ctrl+J): its keyword, what it is, its text ('|' the caret) }
-  TCodeTemplate = record
-    Name: string;
-    Description: string;
-    Text: string;
-  end;
-
-  { what the code insight resolves names in: a text's lines and the outlines it can see (its own first) - an
-    editor's, or a file's that is not open (rename looks through them all) }
-  TCodeContext = record
-    Lines: TArray<string>;
-    Known: TArray<TOutline>;
-  end;
-
   { Delphi's navigation bar over a unit's editor: its types on the left, the chosen type's members (its
     methods' bodies first) or the unit's routines on the right; the caret's place shown, a choice jumps }
   TNavBar = class(TComponent)
@@ -327,47 +142,6 @@ type
   TCheckFrameHost = class(UI.Forms.TForm)
   published
     PlacedFrame: TCheckFrame;
-  end;
-
-  { a source file and its text }
-  TSourceText = record
-    FileName, Text: string;
-  end;
-
-  TCodePlace = record
-    FileName: string;
-    Line, Column: Integer;
-  end;
-
-  { a place rename changes: the file, the line and column (from 1) of the name, the line's text }
-  { a change waiting in Refactorings (Replace in Files): a line of a file, as it is and as it becomes }
-  TPendingEdit = record
-    FileName: string;
-    Line0: Integer;
-    OldText, NewText: string;
-  end;
-
-  { a method's overrides at a line of a file (the gutter's override marks): the ancestors' methods it overrides, the
-    descendants' that override it }
-  TOverrideMark = record
-    Line0: Integer;
-    TypeName: string;
-    Overrides, Overridden: TArray<string>;
-    OverridePlaces, OverriddenPlaces: TArray<TCodePlace>;
-  end;
-
-  TRenameSpot = record
-    FileName: string;
-    Line, Column: Integer;
-    Text: string;
-  end;
-
-  { IDE Insight's entries: what is shown, and what choosing it does }
-  TInsightKind = (ikCommand, ikFile, ikComponent, ikSetting, ikRecent);
-  TInsightEntry = record
-    Text: string;
-    Kind: TInsightKind;
-    Value: string;
   end;
 
   { a list to choose from (View | Units, Forms): double click or Enter chooses, Esc cancels }
@@ -6718,7 +6492,6 @@ begin
   UpdateChrome;
 end;
 
-
 procedure TIdeShell.FillProjectTree;
 
   { a project folder's sources under ANode (the project manager's: no compiler output), as Delphi's: the program
@@ -7012,287 +6785,6 @@ begin
     Result := FindDockSplitter(Child);
     if Assigned(Result) then
       Exit;
-  end;
-end;
-
-function TIdeOptions.FormatOptions: TFormatOptions;
-begin
-  Result := TFormatOptions.Default;
-  Result.IndentSize := FormatIndent;
-  Result.MaxBlankLines := FormatBlankLines;
-  Result.SpaceAfterComma := FormatCommaSpace;
-  Result.SpaceAroundAssign := FormatAssignSpace;
-  Result.KeywordCase := if FormatKeywords = 'lower' then kcLower else if FormatKeywords = 'upper' then kcUpper else kcAsIs;
-end;
-
-class function TIdeOptions.Defaults: TIdeOptions;
-begin
-  { every field from nothing: a record result may hold what the caller's variable held }
-  Result := Default(TIdeOptions);
-  Result.GridSize := 4;
-  Result.ShowGrid := True;
-  Result.SnapLines := True;
-  Result.ShowNonVisual := True;
-  Result.CloseOnSuccess := True;
-  Result.EditorFont := 'Courier New';
-  Result.EditorFontSize := 9;
-  Result.UIFont := '';
-  Result.UIFontSize := 0;
-  Result.BottomFullWidth := False;
-  Result.LeftTabs := '';
-  Result.RightTabs := '';
-  Result.BottomTabs := '';
-  Result.FilesPinned := '';
-  Result.DisabledPackages := '';
-  Result.FilesSourceOnly := False;
-  Result.FilesBuildOutput := False;
-  Result.FilesHidden := False;
-  Result.FilesFollow := False;
-  Result.TabWidth := 2;
-  Result.AutoCompletion := True;
-  Result.ShowBuildProgress := True;
-  Result.CompletionDelay := 300;
-  Result.AutoParameterHints := True;
-  Result.InspectorInstances := True;
-  Result.AutoRecover := True;
-  Result.EditorTabsToSpaces := True;
-  Result.EditorRightMargin := True;
-  Result.EditorRightMarginColumn := 80;
-  Result.EditorActiveLine := True;
-  Result.WelcomeAtStart := True;
-  Result.RecentCount := 10;
-  Result.NewLineEnding := 'crlf';
-  Result.SearchWrap := True;
-  Result.ZenHideTools := True;
-  Result.ZenHideStatus := True;
-  Result.InsightRecentFirst := True;
-  Result.EventClearOnRun := True;
-  Result.StringsVisualizer := True;
-  Result.LoadAllSymbols := True;
-  Result.SearchHighlight := True;
-  Result.AutoRecoverMinutes := 5;
-  Result.InspectorGridLines := True;
-  Result.InspectorGutter := True;
-  Result.FadeUnused := True;
-  Result.Inspections := True;
-  Result.DisabledInspections := '';
-  Result.FormatIndent := 2;
-  Result.FormatBlankLines := 1;
-  Result.FormatCommaSpace := True;
-  Result.FormatAssignSpace := True;
-  Result.FormatKeywords := '';
-  Result.FormatOnSave := False;
-  Result.NotifyExceptions := True;
-  Result.IgnoredExceptions := 'EAbort';
-  Result.Theme := 'light';
-end;
-
-function TIdeOptions.ToJson: string;
-begin
-  var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
-    'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
-    'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'bottomFullWidth', BottomFullWidth, 'leftTabs', LeftTabs, 'rightTabs', RightTabs, 'bottomTabs', BottomTabs, 'filesPinned', FilesPinned, 'disabledPackages', DisabledPackages, 'filesSourceOnly', FilesSourceOnly, 'filesBuildOutput', FilesBuildOutput, 'filesHidden', FilesHidden, 'filesFollow', FilesFollow, 'tabWidth', TabWidth,
-    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'notifyExceptions', NotifyExceptions, 'debugChildren', DebugChildren, 'ignoredExceptions', IgnoredExceptions, 'theme', Theme, 'language', Language, 'windowPlace', WindowPlace, 'startupDesktop', StartupDesktop, 'debugDesktop', DebugDesktop,
-    'favoriteProjects', FavoriteProjects, 'showBuildProgress', ShowBuildProgress, 'environmentOverrides',
-    EnvironmentOverrides, 'completionDelay', CompletionDelay, 'autoParameterHints', AutoParameterHints,
-    'inspectorInstances', InspectorInstances, 'inspectorStatusBar', InspectorStatusBar, 'inspectorGridLines',
-    InspectorGridLines, 'inspectorGutter', InspectorGutter, 'inspectorHints', InspectorHints, 'autoRecover', AutoRecover,
-    'autoRecoverMinutes', AutoRecoverMinutes, 'editorTabsToSpaces', EditorTabsToSpaces, 'editorSmartTabs', EditorSmartTabs,
-    'editorPastEndOfLine', EditorPastEndOfLine, 'editorRightMargin', EditorRightMargin, 'editorRightMarginColumn',
-    EditorRightMarginColumn, 'editorActiveLine', EditorActiveLine, 'welcomeAtStart', WelcomeAtStart, 'recentCount',
-    RecentCount, 'newLineEnding', NewLineEnding, 'unifyLineEndings', UnifyLineEndings, 'languageTabs', LanguageTabs,
-    'searchCase', SearchCase, 'searchWholeWords', SearchWholeWords, 'searchWrap', SearchWrap, 'searchHighlight',
-    SearchHighlight, 'hiddenStatusParts', HiddenStatusParts, 'zenHideMenu', ZenHideMenu, 'zenHideTools', ZenHideTools,
-    'zenHideStatus', ZenHideStatus, 'zenMaximize', ZenMaximize, 'hiddenInsight', HiddenInsight, 'insightRecentFirst',
-    InsightRecentFirst, 'insightRecent', InsightRecent, 'eventClearOnRun', EventClearOnRun, 'eventLength', EventLength,
-    'hiddenEvents', HiddenEvents, 'stringsVisualizer', StringsVisualizer, 'loadAllSymbols', LoadAllSymbols, 'symbolPath',
-    SymbolPath]);
-  try
-    Result := Doc.ToJSON(False);
-  finally
-    Doc.Free;
-  end;
-end;
-
-class function TIdeOptions.FromJson(const AJson: string): TIdeOptions;
-begin
-  Result := TIdeOptions.Defaults;
-  var Doc := ParseJsonObject(AJson);
-  if Doc = nil then
-    Exit;
-  try
-    if Doc.Contains('gridSize') then
-      Result.GridSize := EnsureRange(Doc.I['gridSize'], 2, 32);
-    if Doc.Contains('showGrid') then
-      Result.ShowGrid := Doc.B['showGrid'];
-    if Doc.Contains('snapLines') then
-      Result.SnapLines := Doc.B['snapLines'];
-    if Doc.Contains('closeOnSuccess') then
-      Result.CloseOnSuccess := Doc.B['closeOnSuccess'];
-    if Doc.Contains('showNonVisual') then
-      Result.ShowNonVisual := Doc.B['showNonVisual'];
-    if Doc.Contains('paletteSort') then
-      Result.PaletteSort := EnsureRange(Doc.I['paletteSort'], 0, Ord(High(TIdePaletteSort)));
-    if Doc.Contains('paletteUsage') then
-      Result.PaletteUsage := Doc.S['paletteUsage'];
-    if Doc.Contains('paletteRecent') then
-      Result.PaletteRecent := Doc.S['paletteRecent'];
-    if Doc.Contains('startupDesktop') then
-      Result.StartupDesktop := Doc.S['startupDesktop'];
-    if Doc.Contains('debugDesktop') then
-      Result.DebugDesktop := Doc.S['debugDesktop'];
-    if Doc.Contains('favoriteProjects') then
-      Result.FavoriteProjects := Doc.S['favoriteProjects'];
-      Result.PaletteFavorites := Doc.S['paletteFavorites'];
-      Result.PaletteHidden := Doc.S['paletteHidden'];
-      Result.Keymap := Doc.S['keymap'];
-      Result.Packages := Doc.S['packages'];
-    if Doc.Contains('hiddenTools') then
-      Result.HiddenTools := Doc.S['hiddenTools'];
-    if Doc.Contains('editorFont') and (Doc.S['editorFont'] <> '') then
-      Result.EditorFont := Doc.S['editorFont'];
-    if Doc.Contains('editorFontSize') then
-      Result.EditorFontSize := EnsureRange(Doc.I['editorFontSize'], 6, 48);
-    if Doc.Contains('uiFont') then
-      Result.UIFont := Doc.S['uiFont'];
-    if Doc.Contains('uiFontSize') then
-      Result.UIFontSize := EnsureRange(Doc.I['uiFontSize'], 0, 24);
-    if Doc.Contains('bottomFullWidth') then
-      Result.BottomFullWidth := Doc.B['bottomFullWidth'];
-    if Doc.Contains('leftTabs') then
-      Result.LeftTabs := Doc.S['leftTabs'];
-    if Doc.Contains('rightTabs') then
-      Result.RightTabs := Doc.S['rightTabs'];
-    if Doc.Contains('bottomTabs') then
-      Result.BottomTabs := Doc.S['bottomTabs'];
-    if Doc.Contains('filesPinned') then
-      Result.FilesPinned := Doc.S['filesPinned'];
-    if Doc.Contains('disabledPackages') then
-      Result.DisabledPackages := Doc.S['disabledPackages'];
-    if Doc.Contains('filesSourceOnly') then
-      Result.FilesSourceOnly := Doc.B['filesSourceOnly'];
-    if Doc.Contains('filesBuildOutput') then
-      Result.FilesBuildOutput := Doc.B['filesBuildOutput'];
-    if Doc.Contains('filesHidden') then
-      Result.FilesHidden := Doc.B['filesHidden'];
-    if Doc.Contains('filesFollow') then
-      Result.FilesFollow := Doc.B['filesFollow'];
-    if Doc.Contains('tabWidth') then
-      Result.TabWidth := EnsureRange(Doc.I['tabWidth'], 1, 16);
-    if Doc.Contains('autoCompletion') then
-      Result.AutoCompletion := Doc.B['autoCompletion'];
-    if Doc.Contains('showBuildProgress') then
-      Result.ShowBuildProgress := Doc.B['showBuildProgress'];
-    if Doc.Contains('environmentOverrides') then
-      Result.EnvironmentOverrides := Doc.S['environmentOverrides'];
-    if Doc.Contains('completionDelay') then
-      Result.CompletionDelay := EnsureRange(Doc.I['completionDelay'], 0, 5000);
-    if Doc.Contains('autoParameterHints') then
-      Result.AutoParameterHints := Doc.B['autoParameterHints'];
-    if Doc.Contains('inspectorInstances') then
-      Result.InspectorInstances := Doc.B['inspectorInstances'];
-    if Doc.Contains('autoRecover') then
-      Result.AutoRecover := Doc.B['autoRecover'];
-    if Doc.Contains('editorTabsToSpaces') then
-      Result.EditorTabsToSpaces := Doc.B['editorTabsToSpaces'];
-    if Doc.Contains('editorSmartTabs') then
-      Result.EditorSmartTabs := Doc.B['editorSmartTabs'];
-    if Doc.Contains('editorPastEndOfLine') then
-      Result.EditorPastEndOfLine := Doc.B['editorPastEndOfLine'];
-    if Doc.Contains('editorRightMargin') then
-      Result.EditorRightMargin := Doc.B['editorRightMargin'];
-    if Doc.Contains('editorRightMarginColumn') then
-      Result.EditorRightMarginColumn := EnsureRange(Doc.I['editorRightMarginColumn'], 20, 400);
-    if Doc.Contains('editorActiveLine') then
-      Result.EditorActiveLine := Doc.B['editorActiveLine'];
-    if Doc.Contains('welcomeAtStart') then
-      Result.WelcomeAtStart := Doc.B['welcomeAtStart'];
-    if Doc.Contains('recentCount') then
-      Result.RecentCount := EnsureRange(Doc.I['recentCount'], 1, 30);
-    if Doc.Contains('newLineEnding') then
-      Result.NewLineEnding := if SameText(Doc.S['newLineEnding'], 'lf') then 'lf' else 'crlf';
-    if Doc.Contains('unifyLineEndings') then
-      Result.UnifyLineEndings := Doc.B['unifyLineEndings'];
-    if Doc.Contains('languageTabs') then
-      Result.LanguageTabs := Doc.S['languageTabs'];
-    if Doc.Contains('searchCase') then
-      Result.SearchCase := Doc.B['searchCase'];
-    if Doc.Contains('searchWholeWords') then
-      Result.SearchWholeWords := Doc.B['searchWholeWords'];
-    if Doc.Contains('searchWrap') then
-      Result.SearchWrap := Doc.B['searchWrap'];
-    if Doc.Contains('searchHighlight') then
-      Result.SearchHighlight := Doc.B['searchHighlight'];
-    if Doc.Contains('hiddenStatusParts') then
-      Result.HiddenStatusParts := Doc.S['hiddenStatusParts'];
-    if Doc.Contains('zenHideMenu') then
-      Result.ZenHideMenu := Doc.B['zenHideMenu'];
-    if Doc.Contains('zenHideTools') then
-      Result.ZenHideTools := Doc.B['zenHideTools'];
-    if Doc.Contains('zenHideStatus') then
-      Result.ZenHideStatus := Doc.B['zenHideStatus'];
-    if Doc.Contains('zenMaximize') then
-      Result.ZenMaximize := Doc.B['zenMaximize'];
-    if Doc.Contains('hiddenInsight') then
-      Result.HiddenInsight := Doc.S['hiddenInsight'];
-    if Doc.Contains('insightRecentFirst') then
-      Result.InsightRecentFirst := Doc.B['insightRecentFirst'];
-    if Doc.Contains('insightRecent') then
-      Result.InsightRecent := Doc.S['insightRecent'];
-    if Doc.Contains('eventClearOnRun') then
-      Result.EventClearOnRun := Doc.B['eventClearOnRun'];
-    if Doc.Contains('eventLength') then
-      Result.EventLength := EnsureRange(Doc.I['eventLength'], 0, 100000);
-    if Doc.Contains('hiddenEvents') then
-      Result.HiddenEvents := Doc.S['hiddenEvents'];
-    if Doc.Contains('stringsVisualizer') then
-      Result.StringsVisualizer := Doc.B['stringsVisualizer'];
-    if Doc.Contains('loadAllSymbols') then
-      Result.LoadAllSymbols := Doc.B['loadAllSymbols'];
-    if Doc.Contains('symbolPath') then
-      Result.SymbolPath := Doc.S['symbolPath'];
-    if Doc.Contains('autoRecoverMinutes') then
-      Result.AutoRecoverMinutes := EnsureRange(Doc.I['autoRecoverMinutes'], 1, 120);
-    if Doc.Contains('inspectorStatusBar') then
-      Result.InspectorStatusBar := Doc.B['inspectorStatusBar'];
-    if Doc.Contains('inspectorGridLines') then
-      Result.InspectorGridLines := Doc.B['inspectorGridLines'];
-    if Doc.Contains('inspectorGutter') then
-      Result.InspectorGutter := Doc.B['inspectorGutter'];
-    if Doc.Contains('inspectorHints') then
-      Result.InspectorHints := Doc.B['inspectorHints'];
-    if Doc.Contains('fadeUnused') then
-      Result.FadeUnused := Doc.B['fadeUnused'];
-    if Doc.Contains('inspections') then
-      Result.Inspections := Doc.B['inspections'];
-    if Doc.Contains('disabledInspections') then
-      Result.DisabledInspections := Doc.S['disabledInspections'];
-    if Doc.Contains('formatIndent') then
-      Result.FormatIndent := EnsureRange(Doc.I['formatIndent'], 1, 8);
-    if Doc.Contains('formatBlankLines') then
-      Result.FormatBlankLines := EnsureRange(Doc.I['formatBlankLines'], 0, 9);
-    if Doc.Contains('formatCommaSpace') then
-      Result.FormatCommaSpace := Doc.B['formatCommaSpace'];
-    if Doc.Contains('formatAssignSpace') then
-      Result.FormatAssignSpace := Doc.B['formatAssignSpace'];
-    if Doc.Contains('formatKeywords') then
-      Result.FormatKeywords := Doc.S['formatKeywords'];
-    if Doc.Contains('formatOnSave') then
-      Result.FormatOnSave := Doc.B['formatOnSave'];
-    if Doc.Contains('notifyExceptions') then
-      Result.NotifyExceptions := Doc.B['notifyExceptions'];
-    if Doc.Contains('debugChildren') then
-      Result.DebugChildren := Doc.B['debugChildren'];
-    if Doc.Contains('ignoredExceptions') then
-      Result.IgnoredExceptions := Doc.S['ignoredExceptions'];
-    if Doc.Contains('windowPlace') then
-      Result.WindowPlace := Doc.S['windowPlace'];
-    if Doc.Contains('theme') then
-      Result.Theme := if SameText(Doc.S['theme'], 'dark') then 'dark' else 'light';
-    if Doc.Contains('language') then
-      Result.Language := LowerCase(Trim(Doc.S['language']));
-  finally
-    Doc.Free;
   end;
 end;
 
@@ -9643,46 +9135,6 @@ begin
     Pages[Index].Visible := Assigned(Node) and (Node.Hint = IntToStr(Index));
 end;
 
-const
-  KeywordCaseNames: array[TKeywordCase] of string = ('', 'lower', 'upper');
-
-{ the formatter's options as a file's text (a profile, a project's .formatter.json) }
-function FormatOptionsToJson(const AOptions: TFormatOptions): string;
-begin
-  var Doc := JsonObjectOf(['indentSize', AOptions.IndentSize, 'maxBlankLines', AOptions.MaxBlankLines,
-    'spaceAfterComma', AOptions.SpaceAfterComma, 'spaceAroundAssign', AOptions.SpaceAroundAssign,
-    'keywordCase', KeywordCaseNames[AOptions.KeywordCase]]);
-  try
-    Result := Doc.ToJSON(False);
-  finally
-    Doc.Free;
-  end;
-end;
-
-{ AJson's options over AOptions (the ones it has); False: not a JSON object }
-function FormatOptionsFromJson(const AJson: string; var AOptions: TFormatOptions): Boolean;
-begin
-  var Doc := ParseJsonObject(AJson);
-  Result := Doc <> nil;
-  if not Result then
-    Exit;
-  try
-    if Doc.Contains('indentSize') then
-      AOptions.IndentSize := EnsureRange(Doc.I['indentSize'], 1, 8);
-    if Doc.Contains('maxBlankLines') then
-      AOptions.MaxBlankLines := EnsureRange(Doc.I['maxBlankLines'], 0, 9);
-    if Doc.Contains('spaceAfterComma') then
-      AOptions.SpaceAfterComma := Doc.B['spaceAfterComma'];
-    if Doc.Contains('spaceAroundAssign') then
-      AOptions.SpaceAroundAssign := Doc.B['spaceAroundAssign'];
-    if Doc.Contains('keywordCase') then
-      AOptions.KeywordCase := if SameText(Doc.S['keywordCase'], 'lower') then kcLower
-        else if SameText(Doc.S['keywordCase'], 'upper') then kcUpper else kcAsIs;
-  finally
-    Doc.Free;
-  end;
-end;
-
 { the folder of the formatter's profiles (one .json each, its name the profile's) }
 function FormatProfilesFolder: string;
 begin
@@ -9708,7 +9160,6 @@ type
     procedure ImportClick(Sender: TObject);
     procedure ExportClick(Sender: TObject);
   end;
-
 
 function TFormatPage.Chosen: TFormatOptions;
 begin

@@ -1,0 +1,120 @@
+﻿unit IdeTypes;
+
+{ lumiStudio's plain records: what the shell passes around (diagnostics, places in the code, the project's
+  parts) - moved out of IdeShell }
+
+interface
+
+uses
+  Insight.Outline;
+
+type
+  { a data window of the project's forms (View > Data Explorer): its form file, name, resource and columns }
+  TDataSource = record
+    FileName, Name, Url, Columns: string;
+  end;
+
+  { a resource string of the project's units (Project > Languages): the unit, its name and the text compiled in }
+  TProjectResString = record
+    UnitName, Name, Text: string;
+  end;
+
+  { a running program (Run > Attach to Process) }
+  TRunningProgram = record
+    Id: Cardinal;
+    FileName: string;
+  end;
+
+  TDiagnostic = record
+    FileName: string;
+    Line, Column: Integer;
+    Severity, Message: string;
+    { lumi's code (LUMI0010 ...), an inspection's kind (Insight.Inspections) }
+    Code: string;
+  end;
+
+  { Delphi's Configure Tools: an external program the Tools menu runs }
+  TExternalTool = record
+    Title, Program_, Parameters: string;
+  end;
+
+  { a lumi.json resource (Delphi's Resources and Images): its file (from the project), name and type }
+  TProjectResource = record
+    FileName, Name, Kind: string;
+  end;
+
+  { Project > Options' compiler, hints and linker pages (Delphi's): lumi.json's keys lumi build reads - "optimization"
+    0..4, the run-time checks, "assertions", "hideHints", "hideWarnings", "disabledMessages", "mapFile",
+    "stripSymbols", "stackSize" (bytes) }
+  TProjectDetails = record
+    { the defines (';' between them; a build configuration's are added to the project's) and debug information }
+    Defines: string;
+    DebugInfo: Boolean;
+    Optimization: Integer;
+    RangeChecks, OverflowChecks, IOChecks, StackChecks, Assertions: Boolean;
+    HideHints, HideWarnings: Boolean;
+    { the message numbers, ';' between them }
+    DisabledMessages: string;
+    MapFile, StripSymbols: Boolean;
+    StackSize: Integer;
+  end;
+
+  { a code template (Delphi's live templates, Ctrl+J): its keyword, what it is, its text ('|' the caret) }
+  TCodeTemplate = record
+    Name: string;
+    Description: string;
+    Text: string;
+  end;
+
+  { what the code insight resolves names in: a text's lines and the outlines it can see (its own first) - an
+    editor's, or a file's that is not open (rename looks through them all) }
+  TCodeContext = record
+    Lines: TArray<string>;
+    Known: TArray<TOutline>;
+  end;
+
+  { a source file and its text }
+  TSourceText = record
+    FileName, Text: string;
+  end;
+
+  TCodePlace = record
+    FileName: string;
+    Line, Column: Integer;
+  end;
+
+  { a place rename changes: the file, the line and column (from 1) of the name, the line's text }
+  { a change waiting in Refactorings (Replace in Files): a line of a file, as it is and as it becomes }
+  TPendingEdit = record
+    FileName: string;
+    Line0: Integer;
+    OldText, NewText: string;
+  end;
+
+  { a method's overrides at a line of a file (the gutter's override marks): the ancestors' methods it overrides, the
+    descendants' that override it }
+  TOverrideMark = record
+    Line0: Integer;
+    TypeName: string;
+    Overrides, Overridden: TArray<string>;
+    OverridePlaces, OverriddenPlaces: TArray<TCodePlace>;
+  end;
+
+  TRenameSpot = record
+    FileName: string;
+    Line, Column: Integer;
+    Text: string;
+  end;
+
+  { IDE Insight's entries: what is shown, and what choosing it does }
+  TInsightKind = (ikCommand, ikFile, ikComponent, ikSetting, ikRecent);
+
+  TInsightEntry = record
+    Text: string;
+    Kind: TInsightKind;
+    Value: string;
+  end;
+
+implementation
+
+end.

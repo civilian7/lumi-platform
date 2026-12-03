@@ -486,6 +486,9 @@ resourcestring
   SMenuToggleFold = '접기 토글(&G)';
   SMenuFoldUnit = '유닛 접기(&U)';
   SMenuFoldNested = '중첩 루틴 접기(&N)';
+  SEventAddComment = '설명 넣기(&M)...';
+  SPromptEventComment = '설명';
+  SClearAllMessages = '모든 메시지 지우기(&L)';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -564,7 +567,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..529] of TSCResStringItem = (
+  IdeStringItems: array[0..532] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -1035,6 +1038,9 @@ const
     (Res: @SMenuToggleFold; Name: 'SMenuToggleFold'),
     (Res: @SMenuFoldUnit; Name: 'SMenuFoldUnit'),
     (Res: @SMenuFoldNested; Name: 'SMenuFoldNested'),
+    (Res: @SEventAddComment; Name: 'SEventAddComment'),
+    (Res: @SPromptEventComment; Name: 'SPromptEventComment'),
+    (Res: @SClearAllMessages; Name: 'SClearAllMessages'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

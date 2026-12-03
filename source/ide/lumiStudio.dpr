@@ -1444,6 +1444,13 @@ type
     { Help > About (Delphi's): the splash's picture with the version, then what this IDE is made of - its
       program, its build, the packages it loaded - to read or copy }
     procedure AboutDialog;
+    { Delphi's Messages > Clear All Messages: the build's messages, the search results, the message information,
+      the output }
+    procedure ClearAllMessages;
+    { the Event Log's Add Comment (d7studio's): the user's line among the events }
+    procedure AddEventComment(const AText: string);
+    { Additional Message Info as text: each message, its explanation indented; AOnlySelected: the chosen message's }
+    function MessageInfoText(AOnlySelected: Boolean): string;
     { Help > Create Bug Report: the About text, Windows' version and the newest of the error windows' log
       (%LOCALAPPDATA%\Lumi\lumiStudio\errors.log, UI.Forms) as bugreport.txt beside it, opened in the editor;
       the file's name }
@@ -7511,6 +7518,43 @@ begin
     Editor.LoadFromFile(Result);
 end;
 
+procedure TIdeShell.ClearAllMessages;
+begin
+  Errors.Items.Clear;
+  SearchResults.Items.Clear;
+  Output.Clear;
+  if Assigned(MessageInfoTree) then
+  begin
+    MessageInfoTree.RootNodes.Clear;
+    MessageInfoTree.Invalidate;
+  end;
+end;
+
+procedure TIdeShell.AddEventComment(const AText: string);
+begin
+  if Trim(AText) = '' then
+    Exit;
+  EventLog.Items.Add(FormatDateTime('hh:nn:ss.zzz', Now) + '  // ' + Trim(AText));
+  EventLog.SelectedIndex := EventLog.Items.Count - 1;
+end;
+
+function TIdeShell.MessageInfoText(AOnlySelected: Boolean): string;
+begin
+  var Lines: TArray<string> := nil;
+  if Assigned(MessageInfoTree) then
+    for var Index := 0 to MessageInfoTree.RootNodes.Count - 1 do
+    begin
+      var Node := TTreeNode(MessageInfoTree.RootNodes[Index]);
+      if AOnlySelected and (MessageInfoTree.SelectedNode <> Node) and
+        ((MessageInfoTree.SelectedNode = nil) or (MessageInfoTree.SelectedNode.Parent <> Node)) then
+        Continue;
+      Lines := Lines + [Node.Text];
+      for var Child := 0 to Node.Children.Count - 1 do
+        Lines := Lines + ['    ' + TTreeNode(Node.Children[Child]).Text];
+    end;
+  Result := string.Join(sLineBreak, Lines);
+end;
+
 procedure TIdeShell.AboutDialog;
 begin
   var Dialog := ModalDialog(PlainCaption(SRes(@SCmdHelpAbout)), 576, 600);
@@ -11755,6 +11799,25 @@ begin
           ExecuteCommand('edit.quickFix');
         end).Enabled := Errors.SelectedIndex >= 0;
       ErrorsMenu(APopup);
+      APopup.AddItem(SRes(@SClearAllMessages), procedure(ASender: TObject) begin ClearAllMessages; end);
+    end);
+  { Additional Message Info: copy the message, copy them all, clear }
+  SetPanelMenu('messageInfo', procedure(APopup: TSCPopupMenu)
+    begin
+      APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
+        begin
+          UI.Clipboard.Clipboard.AsText := MessageInfoText(True);
+        end).Enabled := Assigned(MessageInfoTree) and Assigned(MessageInfoTree.SelectedNode);
+      APopup.AddItem(SRes(@SMenuCopyAll), procedure(ASender: TObject)
+        begin
+          UI.Clipboard.Clipboard.AsText := MessageInfoText(False);
+        end);
+      APopup.AddSeparator;
+      APopup.AddItem(SRes(@SMenuClearList), procedure(ASender: TObject)
+        begin
+          MessageInfoTree.RootNodes.Clear;
+          MessageInfoTree.Invalidate;
+        end);
     end);
   SetListPanelMenu('search', SearchResults, SearchResultDblClick, True);
   { Bookmarks (d7studio's BookmarkPopup): Go To, Delete, Delete All, Copy }
@@ -11876,6 +11939,18 @@ begin
         end).Enabled := At >= 0;
     end);
   SetListPanelMenu('events', EventLog, nil, True);
+  var EventsMenu := PanelMenuBuilds[High(PanelMenuBuilds)];
+  SetPanelMenu('events', procedure(APopup: TSCPopupMenu)
+    begin
+      APopup.AddItem(SRes(@SEventAddComment), procedure(ASender: TObject)
+        begin
+          var Comment := '';
+          if SCInputQuery(PlainCaption(SRes(@SEventAddComment)), SRes(@SPromptEventComment), Comment) then
+            AddEventComment(Comment);
+        end);
+      APopup.AddSeparator;
+      EventsMenu(APopup);
+    end);
   SetListPanelMenu('modules', ModuleList, nil, False);
   var ModulesMenu := PanelMenuBuilds[High(PanelMenuBuilds)];
   SetPanelMenu('modules', procedure(APopup: TSCPopupMenu)
@@ -26298,6 +26373,13 @@ begin
       { Find source file: a unit of the platform's sources by its name }
       var FoundSource := Shell.FindSourceFile('Insight.Outline.pas', '');
       Check('open file at cursor: a platform unit', FoundSource.EndsWith('Insight.Outline.pas'), FoundSource);
+      { the Event Log's comment, then Clear All Messages }
+      var EventsBefore := Shell.EventLog.Items.Count;
+      Shell.AddEventComment('marked');
+      var EventCommented := (Shell.EventLog.Items.Count = EventsBefore + 1) and
+        Shell.EventLog.Items[Shell.EventLog.Items.Count - 1].Caption.EndsWith('// marked');
+      Shell.EventLog.Items.Delete(Shell.EventLog.Items.Count - 1);
+      Check('event log: add comment', EventCommented, IntToStr(Shell.EventLog.Items.Count));
       { Create Bug Report: the About text and Windows' version }
       var Report := Shell.BugReportText;
       Check('bug report: about and windows', Report.Contains(IdeVersion) and Report.Contains('Windows 10.0.'),

@@ -536,6 +536,7 @@ IdeStrings.SAskSave=Save changes to %s?
 IdeMenus.SCmdFile=&File
 IdeMenus.SCmdFileNew=&New
 IdeMenus.SCmdFileNewVclApp=Windows VCL Application - Delphi
+IdeMenus.SCmdFileNewConsoleApp=Console Application - Delphi
 IdeMenus.SCmdFileNewPackage=Package - Delphi
 IdeMenus.SCmdFileNewUnit=Unit - Delphi
 IdeMenus.SCmdFileNewForm=Form - Delphi

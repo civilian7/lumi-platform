@@ -17,6 +17,7 @@ MENU = r"""
 file|파일(&F)|&File|
   file.new|새로 만들기(&N)|&New|
     file.new.vclApp|VCL 폼 애플리케이션 - Delphi|Windows VCL Application - Delphi|
+    file.new.consoleApp|콘솔 애플리케이션 - Delphi|Console Application - Delphi|
     file.new.package|패키지 - Delphi|Package - Delphi|
     file.new.unit|유닛 - Delphi|Unit - Delphi|
     file.new.form|폼 - Delphi|Form - Delphi|

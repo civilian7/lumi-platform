@@ -1205,6 +1205,9 @@ type
       open one (asked for when none is open) - its lumi.json, its program and a first form; in the group with the
       open project, then the active one }
     procedure NewVclApplication;
+    function NewConsoleApplication: string;
+    { a new project's parent folder: the open project's, else the one the user picks ('' none) }
+    function NewProjectParent: string;
     { Project > Clean (AUnitsOnly: Clear Unit Cache): the project's build output (out\, its units out\dcu\) deleted }
     procedure CleanProject(AUnitsOnly: Boolean);
     { Search > Go to Implementation: the declaration of the name at the caret, then its body when it has one }
@@ -1444,6 +1447,11 @@ type
     { Help > About (Delphi's): the splash's picture with the version, then what this IDE is made of - its
       program, its build, the packages it loaded - to read or copy }
     procedure AboutDialog;
+    { a Markdown preview's link: a web address in the browser, a file or a wiki page (beside the document) in the
+      editor }
+    procedure MarkdownLinkClick(ASender: TObject; const AHref, AKind: string; ACtrl: Boolean);
+    { the file a preview's link names, from the document AFromFile ('' a web address or none) }
+    function MarkdownLinkFile(const AHref, AKind, AFromFile: string): string;
     { Delphi's Messages > Clear All Messages: the build's messages, the search results, the message information,
       the output }
     procedure ClearAllMessages;
@@ -4198,6 +4206,7 @@ begin
   else if AId = 'file.new.unit' then Result := procedure begin NewUnit; end
   else if AId = 'file.new.form' then Result := procedure begin NewForm; end
   else if (AId = 'file.new.vclApp') or (AId = 'project.addNewProject') then Result := procedure begin NewVclApplication; end
+  else if AId = 'file.new.consoleApp' then Result := procedure begin NewConsoleApplication; end
   else if AId = 'project.clean' then Result := procedure begin CleanProject(False); end
   else if AId = 'project.clearUnitCache' then Result := procedure begin CleanProject(True); end
   else if AId = 'search.goToDefinition' then Result := procedure begin GoToDeclaration; end
@@ -7553,6 +7562,38 @@ begin
         Lines := Lines + ['    ' + TTreeNode(Node.Children[Child]).Text];
     end;
   Result := string.Join(sLineBreak, Lines);
+end;
+
+function TIdeShell.MarkdownLinkFile(const AHref, AKind, AFromFile: string): string;
+begin
+  Result := '';
+  var Target := AHref;
+  if Pos('#', Target) > 0 then
+    Target := Copy(Target, 1, Pos('#', Target) - 1);
+  if (AKind = 'external') or (Target = '') or (Pos('://', Target) > 0) then
+    Exit;
+  Target := Target.Replace('/', PathDelim);
+  if (AKind = 'wiki') and (ExtractFileExt(Target) = '') then
+    Target := Target + '.md';
+  Result := ExpandFileName(TPath.Combine(ExtractFilePath(AFromFile), Target));
+end;
+
+procedure TIdeShell.MarkdownLinkClick(ASender: TObject; const AHref, AKind: string; ACtrl: Boolean);
+begin
+  { the document: the preview's page's file }
+  var FromFile := '';
+  if (ASender is UI.Controls.TControl) and Assigned(UI.Controls.TControl(ASender).Parent) then
+    FromFile := UI.Controls.TControl(ASender).Parent.Hint;
+  var Target := MarkdownLinkFile(AHref, AKind, FromFile);
+  if Target = '' then
+  begin
+    if Pos('://', AHref) > 0 then
+      Winapi.ShellAPI.ShellExecuteW(0, 'open', PWideChar(UnicodeString(AHref)), nil, nil, SW_SHOWNORMAL);
+  end
+  else if FileExists(Target) then
+    OpenFile(Target)
+  else
+    Log(Format(SRes(@SFileAtCursorNotFound), [Target]));
 end;
 
 procedure TIdeShell.AboutDialog;
@@ -14084,6 +14125,7 @@ begin
     Preview.Width := 420;
     Preview.Markdown := Result.Text;
     Preview.Name := 'MarkdownPreview';
+    Preview.OnLinkClick := MarkdownLinkClick;
   end;
   if SameText(ExtractFileExt(AFileName), '.pas') or SameText(ExtractFileExt(AFileName), '.dpr') then
     Result.OnCustomTokenAttribute := EditorTokenColor;
@@ -14635,7 +14677,7 @@ end;
 function TIdeShell.NewItemIds: TArray<string>;
 begin
   Result := nil;
-  for var Id in ['file.new.vclApp', 'file.new.form', 'file.new.unit', 'file.new.frame', 'file.new.dataModule', 'file.new.package', 'file.new.testProject',
+  for var Id in ['file.new.vclApp', 'file.new.consoleApp', 'file.new.form', 'file.new.unit', 'file.new.frame', 'file.new.dataModule', 'file.new.package', 'file.new.testProject',
     'file.new.testCase'] do
     if Assigned(FindCommand(Id)) and Assigned(ActionFor(Id)) then
       Result := Result + [Id];
@@ -14860,6 +14902,48 @@ begin
   OpenFolder(FFolder);
   OpenFile(Folder + Name + '.pas');
   OpenDesign(Folder + Name + '.form');
+end;
+
+{ File > New > Console Application (Delphi's): a new project beside the open one - a console program that
+  reports an exception it lets out }
+function TIdeShell.NewConsoleApplication: string;
+begin
+  Result := '';
+  var Parent := NewProjectParent;
+  if Parent = '' then
+    Exit;
+  var Number := 1;
+  while DirectoryExists(TPath.Combine(Parent, 'Project' + IntToStr(Number))) do
+    Inc(Number);
+  var Name := 'Project' + IntToStr(Number);
+  var Folder := TPath.Combine(Parent, Name);
+  ForceDirectories(Folder);
+  TFile.WriteAllText(TPath.Combine(Folder, 'lumi.json'), NewProjectSettings(Name + '.dpr') + sLineBreak, TEncoding.UTF8);
+  Result := TPath.Combine(Folder, Name + '.dpr');
+  WriteSourceFile(Result,
+    'program ' + Name + ';' + sLineBreak + sLineBreak + '{$APPTYPE CONSOLE}' + sLineBreak + sLineBreak +
+    'uses' + sLineBreak + '  SysUtils;' + sLineBreak + sLineBreak +
+    'begin' + sLineBreak + '  try' + sLineBreak + sLineBreak + '  except' + sLineBreak + '    on E: Exception do' + sLineBreak +
+    '      Writeln(E.ClassName, '': '', E.Message);' + sLineBreak + '  end;' + sLineBreak + 'end.' + sLineBreak);
+  if FFolder <> '' then
+    AddProjectToGroup(Folder);
+  OpenFolder(Folder);
+  OpenFile(Result);
+end;
+
+function TIdeShell.NewProjectParent: string;
+begin
+  Result := '';
+  if FFolder <> '' then
+    Exit(ExtractFileDir(ExcludeTrailingPathDelimiter(FFolder)));
+  var FolderDialog := UI.Dialogs.TFileOpenDialog.Create(nil);
+  try
+    FolderDialog.Options := [fdoPickFolders];
+    if FolderDialog.Execute(Handle) then
+      Result := FolderDialog.FileName;
+  finally
+    FolderDialog.Free;
+  end;
 end;
 
 procedure TIdeShell.NewVclApplication;
@@ -26380,6 +26464,11 @@ begin
         Shell.EventLog.Items[Shell.EventLog.Items.Count - 1].Caption.EndsWith('// marked');
       Shell.EventLog.Items.Delete(Shell.EventLog.Items.Count - 1);
       Check('event log: add comment', EventCommented, IntToStr(Shell.EventLog.Items.Count));
+      { a Markdown preview's links: a page beside the document, a wiki name, a web address (none) }
+      var LinkFile := Shell.MarkdownLinkFile('docs/guide.md#start', 'file', 'C:\work\README.md');
+      var WikiFile := Shell.MarkdownLinkFile('Notes', 'wiki', 'C:\work\README.md');
+      Check('markdown preview: links', SameText(LinkFile, 'C:\work\docs\guide.md') and SameText(WikiFile, 'C:\work\Notes.md') and
+        (Shell.MarkdownLinkFile('https://example.com', 'external', 'C:\work\README.md') = ''), LinkFile + ' / ' + WikiFile);
       { Create Bug Report: the About text and Windows' version }
       var Report := Shell.BugReportText;
       Check('bug report: about and windows', Report.Contains(IdeVersion) and Report.Contains('Windows 10.0.'),

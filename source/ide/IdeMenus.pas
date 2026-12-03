@@ -17,6 +17,7 @@ resourcestring
   SCmdFile = '파일(&F)';
   SCmdFileNew = '새로 만들기(&N)';
   SCmdFileNewVclApp = 'VCL 폼 애플리케이션 - Delphi';
+  SCmdFileNewConsoleApp = '콘솔 애플리케이션 - Delphi';
   SCmdFileNewPackage = '패키지 - Delphi';
   SCmdFileNewUnit = '유닛 - Delphi';
   SCmdFileNewForm = '폼 - Delphi';
@@ -274,10 +275,11 @@ type
   end;
 
 const
-  MenuEntries: array[0..297] of TMenuEntry = (
+  MenuEntries: array[0..298] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'file.new.consoleApp'; Title: @SCmdFileNewConsoleApp; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'file.new.package'; Title: @SCmdFileNewPackage; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'file.new.unit'; Title: @SCmdFileNewUnit; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'file.new.form'; Title: @SCmdFileNewForm; Shortcut: ''; IsMenu: False),
@@ -773,10 +775,11 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..242] of TSCResStringItem = (
+  IdeMenuItems: array[0..243] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
+    (Res: @SCmdFileNewConsoleApp; Name: 'SCmdFileNewConsoleApp'),
     (Res: @SCmdFileNewPackage; Name: 'SCmdFileNewPackage'),
     (Res: @SCmdFileNewUnit; Name: 'SCmdFileNewUnit'),
     (Res: @SCmdFileNewForm; Name: 'SCmdFileNewForm'),

@@ -6,7 +6,7 @@
 interface
 
 uses
-  IdeShell, IdeTypes, IdeOptions, IdeCommands, IdeDebugger;
+  IdeShell, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests;
 
 { the checks on the built IDE; the program ends with 1 when one failed }
 procedure RunSelfTest(AShell: TIdeShell);
@@ -2566,21 +2566,21 @@ begin
       ReopenEditor.Free;
     end;
     { the test at the caret: its method's, else its class's }
-    var KeptTests := Shell.TestsFound;
+    var KeptTests := Shell.Testing.TestsFound;
     var CaretTestEditor := TSCCodeEditor.Create(nil);
     try
       CaretTestEditor.Visible := False;
       CaretTestEditor.Parent := Shell;
       CaretTestEditor.Text := 'procedure TShapeTests.TestArea;' + sLineBreak + 'begin' + sLineBreak + 'end;' + sLineBreak +
         'procedure TShapeTests.Helper;' + sLineBreak + 'begin' + sLineBreak + 'end;';
-      Shell.TestsFound := ['ShapeTests|TShapeTests|TestArea'];
+      Shell.Testing.TestsFound := ['ShapeTests|TShapeTests|TestArea'];
       CaretTestEditor.TextPosition := GetPosition(1, 1);
-      var InMethod := Shell.TestAtCaret(CaretTestEditor);
+      var InMethod := Shell.Testing.TestAtCaret(CaretTestEditor);
       CaretTestEditor.TextPosition := GetPosition(1, 5);
-      var InHelper := Shell.TestAtCaret(CaretTestEditor);
+      var InHelper := Shell.Testing.TestAtCaret(CaretTestEditor);
       Check('test at caret', (InMethod = 'TShapeTests.TestArea') and (InHelper = 'TShapeTests'), InMethod + ' / ' + InHelper);
     finally
-      Shell.TestsFound := KeptTests;
+      Shell.Testing.TestsFound := KeptTests;
       CaretTestEditor.Free;
     end;
     { Create Bug Report: the About text and Windows' version }
@@ -3848,23 +3848,23 @@ begin
       'procedure TCalcTests.TestWrong;' + sLineBreak + 'begin' + sLineBreak + '  CheckEquals(3, 2 + 2);' + sLineBreak + 'end;' + sLineBreak +
       'procedure TCalcTests.TestRaises;' + sLineBreak + 'begin' + sLineBreak + '  raise Exception.Create(''boom'');' + sLineBreak +
       'end;' + sLineBreak + 'initialization' + sLineBreak + '  RegisterTest(TCalcTests);' + sLineBreak + 'end.' + sLineBreak);
-    Shell.TestFolder := TestProject;
-    Shell.RefreshTests;
-    var TestsListed := Length(Shell.TestsFound);
+    Shell.Testing.TestFolder := TestProject;
+    Shell.Testing.RefreshTests;
+    var TestsListed := Length(Shell.Testing.TestsFound);
     ExecuteCommand('run.runTests');
     var TestsShown := '';
-    if Shell.TestTree.RootNodes.Count > 0 then
+    if Shell.Testing.TestTree.RootNodes.Count > 0 then
     begin
-      var TestClassNode := Shell.TestTree.RootNodes[0].Children[0];
+      var TestClassNode := Shell.Testing.TestTree.RootNodes[0].Children[0];
       for var TestIndex := 0 to TestClassNode.Children.Count - 1 do
         TestsShown := TestsShown + TestClassNode.Children[TestIndex].Text + ':' + TestClassNode.Children[TestIndex].SubText.Split([' '])[0] + ' ';
     end;
-    var FailedNames := Shell.FailedTestNames;
-    Shell.TestResults.Clear;
-    Shell.RunTests(FailedNames);
-    var RerunCount := Shell.TestResults.Count;
+    var FailedNames := Shell.Testing.FailedTestNames;
+    Shell.Testing.TestResults.Clear;
+    Shell.Testing.RunTests(FailedNames);
+    var RerunCount := Shell.Testing.TestResults.Count;
     var PageBeforeTests := Shell.Tabs.ActivePage;
-    Shell.OpenTest(Shell.TestTree.RootNodes[0].Children[0].Children[1]);
+    Shell.Testing.OpenTest(Shell.Testing.TestTree.RootNodes[0].Children[0].Children[1]);
     var OpenedLine := if Assigned(Shell.ActiveEditor) then Shell.ActiveEditor.Lines[Shell.ActiveEditor.TextPosition.Line] else '';
     ExecuteCommand('file.close');
     if Assigned(PageBeforeTests) then
@@ -3879,19 +3879,19 @@ begin
     TFile.WriteAllText(TPath.Combine(TestProject, 'CalcTestProject.dpr'), 'program CalcTestProject;' + sLineBreak +
       '{$APPTYPE CONSOLE}' + sLineBreak + 'uses' + sLineBreak + '  LumiTests, CalcTests, CalcCore;' + sLineBreak + 'begin' + sLineBreak +
       '  if Twice(1) = 2 then' + sLineBreak + '    RunTests;' + sLineBreak + 'end.' + sLineBreak);
-    Shell.TestResults.Clear;
-    Shell.RunTestsCovered;
+    Shell.Testing.TestResults.Clear;
+    Shell.Testing.RunTestsCovered;
     var CoreFile := LowerCase(TPath.Combine(TestProject, 'CalcCore.pas'));
-    Check('tests: coverage', (Shell.CoverageLines.IndexOf(CoreFile + '|8:h') >= 0) and
-      (Shell.CoverageLines.IndexOf(CoreFile + '|12:m') >= 0) and (Shell.TestResults.Count = 3),
-      IntToStr(Shell.TestResults.Count) + ' ' + Shell.CoverageLines.CommaText);
-    Shell.CoverageLines.Clear;
+    Check('tests: coverage', (Shell.Testing.CoverageLines.IndexOf(CoreFile + '|8:h') >= 0) and
+      (Shell.Testing.CoverageLines.IndexOf(CoreFile + '|12:m') >= 0) and (Shell.Testing.TestResults.Count = 3),
+      IntToStr(Shell.Testing.TestResults.Count) + ' ' + Shell.Testing.CoverageLines.CommaText);
+    Shell.Testing.CoverageLines.Clear;
     { a test under the debugger: a breakpoint in TestWrong stops it, then it runs to its end }
-    Shell.OpenTest(Shell.TestTree.RootNodes[0].Children[0].Children[1]);
+    Shell.Testing.OpenTest(Shell.Testing.TestTree.RootNodes[0].Children[0].Children[1]);
     var TestEditor := Shell.ActiveEditor;
     var TestBreakLine := if Assigned(TestEditor) then TestEditor.TextPosition.Line + 1 else 0;
     Shell.Debugging.ToggleBreakpoint;
-    Shell.DebugTest('TCalcTests.TestWrong');
+    Shell.Testing.DebugTest('TCalcTests.TestWrong');
     var TestDebugUntil := GetTickCount64 + 30000;
     while not Shell.Debugging.DebugPaused and Shell.Debugging.DebugRunning and (GetTickCount64 < TestDebugUntil) do
     begin
@@ -3926,7 +3926,7 @@ begin
       sLineBreak + 'var' + sLineBreak + '  Kept: TList;' + sLineBreak + '  Block: PInteger;' + sLineBreak + sLineBreak + 'begin' +
       sLineBreak + '  Kept := TList.Create;' + sLineBreak + '  New(Block);' + sLineBreak + 'end.' + sLineBreak);
     var LeakExe := '';
-    var LeakBuilt := Shell.BuildTestProgram(LeakFolder, LeakExe);
+    var LeakBuilt := Shell.Testing.BuildTestProgram(LeakFolder, LeakExe);
     var LeakKeptOutput := Shell.LastOutput;
     Shell.LastOutput := LeakExe;
     Shell.RunProgram;
@@ -3959,7 +3959,7 @@ begin
       'begin' + sLineBreak + '  var Total: Int64 := 0;' + sLineBreak + '  for var Round := 1 to 10 do' + sLineBreak +
       '    Total := Total + Slow(10000000);' + sLineBreak + '  WriteLn(Total);' + sLineBreak + 'end.' + sLineBreak);
     var BusyExe: string;
-    var BusyBuilt := Shell.BuildTestProgram(BusyFolder, BusyExe, True);
+    var BusyBuilt := Shell.Testing.BuildTestProgram(BusyFolder, BusyExe, True);
     var ProfileText := '';
     if BusyBuilt then
     begin
@@ -3985,13 +3985,13 @@ begin
     { File > New > Test Case: Shapes' first class tested (its method Draw), in the test program's uses; it builds and
       lists the new test with the others }
     var ShapesFolder := ExtractFilePath(MainFile);
-    var CaseFolder := Shell.NewTestProjectIn(TestProject, ShapesFolder);
-    var CaseFile := Shell.NewTestCase(TPath.Combine(ShapesFolder, 'Shapes.pas'), CaseFolder);
+    var CaseFolder := Shell.Testing.NewTestProjectIn(TestProject, ShapesFolder);
+    var CaseFile := Shell.Testing.NewTestCase(TPath.Combine(ShapesFolder, 'Shapes.pas'), CaseFolder);
     var CaseText := if FileExists(CaseFile) then TFile.ReadAllText(CaseFile) else '';
     var CaseMain := TFile.ReadAllText(TPath.Combine(CaseFolder, ExtractFileName(CaseFolder) + '.dpr'));
-    Shell.TestFolder := CaseFolder;
-    Shell.RefreshTests;
-    var CaseListed := string.Join(',', Shell.TestsFound);
+    Shell.Testing.TestFolder := CaseFolder;
+    Shell.Testing.RefreshTests;
+    var CaseListed := string.Join(',', Shell.Testing.TestsFound);
     for var CaseIndex := Shell.Tabs.PageCount - 1 downto 0 do
       if SameText(ExtractFilePath(Shell.Tabs.Pages[CaseIndex].Hint), IncludeTrailingPathDelimiter(CaseFolder)) then
       begin
@@ -4003,7 +4003,7 @@ begin
       (CaseListed = 'ShapesTests|TShapeTests|TestDraw'), CaseListed + ' / ' + CaseMain.Replace(sLineBreak, ' ') + ' / ' +
       TFile.ReadAllText(TPath.Combine(CaseFolder, 'lumi.json')) + ' / ' + (if Shell.Errors.Items.Count > 0 then Shell.Errors.Items[0].Caption else '') + ' / ' +
       Copy(Shell.Output.Text, Max(1, Length(Shell.Output.Text) - 400), 400).Replace(sLineBreak, ' | '));
-    Shell.TestFolder := '';
+    Shell.Testing.TestFolder := '';
     Shell.ShowDockPanel('project');
     { Error Insight's check of the files these opened ends before its copy goes }
     var InsightUntil := GetTickCount64 + 20000;

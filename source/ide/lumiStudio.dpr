@@ -115,6 +115,14 @@ type
     AutoParameterHints: Boolean;
     { Tools > Options > Object Inspector (Delphi's): the instance list, the status bar, the grid, the gutter, hints }
     InspectorInstances, InspectorStatusBar, InspectorGridLines, InspectorGutter, InspectorHints: Boolean;
+    { Tools > Options > Autorecover (Delphi's): unsaved edits kept every AutoRecoverMinutes, offered back after a
+      start that followed no normal close }
+    AutoRecover: Boolean;
+    AutoRecoverMinutes: Integer;
+    { Tools > Options > Editor Display (Delphi's Editor > Display and Source Options): the Tab key's spaces, the smart
+      tab, the cursor past a line's end, the right margin and its column, the current line's highlight }
+    EditorTabsToSpaces, EditorSmartTabs, EditorPastEndOfLine, EditorRightMargin, EditorActiveLine: Boolean;
+    EditorRightMarginColumn: Integer;
     { File > Open Favorite: project folders, '|' between them }
     FavoriteProjects: string;
     { the code editor (Tools > Options > Editor): its font, the tab width, completion after a dot by itself }
@@ -387,6 +395,14 @@ type
     { Project > Options for a project folder (or the defaults' folder) }
     procedure ProjectOptionsDialogFor(const AFolder, ACaption: string);
     procedure DefaultProjectOptionsDialog;
+    { the unsaved edits (code editors, forms) as recover.json's text: "files", each a file and its text; '' when none }
+    function RecoveryText: string;
+    procedure SaveRecovery;
+    { the edits of recover.json put back (files opened, their text the kept one, modified); the count }
+    function RestoreRecovery(const AText: string): Integer;
+    { at the start: recover.json there - asked, put back or not, then removed }
+    procedure OfferRecovery;
+    procedure RemoveRecovery;
     { a new project's lumi.json: the default options with its main file }
     function NewProjectSettings(const AMain: string): string;
     { the active project after the ones it needs (Compile, Build) }
@@ -1498,6 +1514,9 @@ type
     RepositoryFolder: string;
     { Project > Default Options: a lumi.json there, a new project's settings (all but its main file) }
     DefaultProjectFolder: string;
+    { Autorecover: recover.json there (the unsaved edits: file, text); gone when the IDE closes normally }
+    AutoRecoverFolder: string;
+    NextRecoverSave: UInt64;
     { Tools > Template Libraries: more folders of repository items (a team's shared folder), after the user's own }
     TemplateLibraries: TArray<string>;
     { File > New > Customize: the repository items the File > New menu offers (commands file.new.item.1 .. 20);
@@ -2097,6 +2116,7 @@ begin
   TemplatesFolder := ExtractFilePath(RecentFile) + 'templates';
   RepositoryFolder := ExtractFilePath(RecentFile) + 'repository';
   DefaultProjectFolder := ExtractFilePath(RecentFile) + 'defaultproject';
+  AutoRecoverFolder := ExtractFilePath(RecentFile) + 'autorecover';
   { a test run starts without the user's templates (as without their options) }
   if not UI.Forms.Application.Unattended then
   begin
@@ -2426,7 +2446,8 @@ begin
       if Editor = nil then
         raise Exception.Create('no editor open');
       Editor.Text := ACall.ArgText('text');
-      { as typing: Error Insight checks it after the pause }
+      { as typing: not saved (Autorecover keeps it), Error Insight checks it after the pause }
+      Editor.Modified := True;
       EditorChanged(Editor);
     end, 'editor', '', '', '{"type":"object","properties":{"path":{"type":"string"},"text":{"type":"string"}},"required":["text"]}', Self);
   { the debugger through the open API (as F5 / F9 do it) }
@@ -2868,6 +2889,17 @@ end;
 procedure TIdeShell.UpdateStatus(Sender: TObject);
 begin
   WatchProgram;
+  { Autorecover: the unsaved edits kept every few minutes (not in a test run: the user's folder) }
+  if Options.AutoRecover and not UI.Forms.Application.Unattended then
+  begin
+    if NextRecoverSave = 0 then
+      NextRecoverSave := GetTickCount64 + UInt64(Max(1, Options.AutoRecoverMinutes)) * 60000
+    else if GetTickCount64 >= NextRecoverSave then
+    begin
+      NextRecoverSave := 0;
+      SaveRecovery;
+    end;
+  end;
   { the dock makes tab groups as panels move: they get the IDE's look too }
   ApplyTabLook(Self);
   HighlightFocusedPanel;
@@ -6581,6 +6613,12 @@ begin
   Result.CompletionDelay := 300;
   Result.AutoParameterHints := True;
   Result.InspectorInstances := True;
+  Result.AutoRecover := True;
+  Result.EditorTabsToSpaces := True;
+  Result.EditorRightMargin := True;
+  Result.EditorRightMarginColumn := 80;
+  Result.EditorActiveLine := True;
+  Result.AutoRecoverMinutes := 5;
   Result.InspectorGridLines := True;
   Result.InspectorGutter := True;
   Result.FadeUnused := True;
@@ -6606,7 +6644,10 @@ begin
     'favoriteProjects', FavoriteProjects, 'showBuildProgress', ShowBuildProgress, 'environmentOverrides',
     EnvironmentOverrides, 'completionDelay', CompletionDelay, 'autoParameterHints', AutoParameterHints,
     'inspectorInstances', InspectorInstances, 'inspectorStatusBar', InspectorStatusBar, 'inspectorGridLines',
-    InspectorGridLines, 'inspectorGutter', InspectorGutter, 'inspectorHints', InspectorHints]);
+    InspectorGridLines, 'inspectorGutter', InspectorGutter, 'inspectorHints', InspectorHints, 'autoRecover', AutoRecover,
+    'autoRecoverMinutes', AutoRecoverMinutes, 'editorTabsToSpaces', EditorTabsToSpaces, 'editorSmartTabs', EditorSmartTabs,
+    'editorPastEndOfLine', EditorPastEndOfLine, 'editorRightMargin', EditorRightMargin, 'editorRightMarginColumn',
+    EditorRightMarginColumn, 'editorActiveLine', EditorActiveLine]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -6689,6 +6730,22 @@ begin
       Result.AutoParameterHints := Doc.B['autoParameterHints'];
     if Doc.Contains('inspectorInstances') then
       Result.InspectorInstances := Doc.B['inspectorInstances'];
+    if Doc.Contains('autoRecover') then
+      Result.AutoRecover := Doc.B['autoRecover'];
+    if Doc.Contains('editorTabsToSpaces') then
+      Result.EditorTabsToSpaces := Doc.B['editorTabsToSpaces'];
+    if Doc.Contains('editorSmartTabs') then
+      Result.EditorSmartTabs := Doc.B['editorSmartTabs'];
+    if Doc.Contains('editorPastEndOfLine') then
+      Result.EditorPastEndOfLine := Doc.B['editorPastEndOfLine'];
+    if Doc.Contains('editorRightMargin') then
+      Result.EditorRightMargin := Doc.B['editorRightMargin'];
+    if Doc.Contains('editorRightMarginColumn') then
+      Result.EditorRightMarginColumn := EnsureRange(Doc.I['editorRightMarginColumn'], 20, 400);
+    if Doc.Contains('editorActiveLine') then
+      Result.EditorActiveLine := Doc.B['editorActiveLine'];
+    if Doc.Contains('autoRecoverMinutes') then
+      Result.AutoRecoverMinutes := EnsureRange(Doc.I['autoRecoverMinutes'], 1, 120);
     if Doc.Contains('inspectorStatusBar') then
       Result.InspectorStatusBar := Doc.B['inspectorStatusBar'];
     if Doc.Contains('inspectorGridLines') then
@@ -8623,6 +8680,19 @@ begin
   AEditor.Tabs.Width := Options.TabWidth;
   AEditor.CompletionProposal.Trigger.Active := Options.AutoCompletion;
   AEditor.CompletionProposal.Trigger.Interval := Options.CompletionDelay;
+  var TabOptions := AEditor.Tabs.Options - [toTabsToSpaces, toPreviousLineIndent];
+  if Options.EditorTabsToSpaces then
+    Include(TabOptions, toTabsToSpaces);
+  if Options.EditorSmartTabs then
+    Include(TabOptions, toPreviousLineIndent);
+  AEditor.Tabs.Options := TabOptions;
+  var ScrollOptions := AEditor.Scroll.Options - [soPastEndOfLine];
+  if Options.EditorPastEndOfLine then
+    Include(ScrollOptions, soPastEndOfLine);
+  AEditor.Scroll.Options := ScrollOptions;
+  AEditor.RightMargin.Position := Options.EditorRightMarginColumn;
+  AEditor.RightMargin.Visible := Options.EditorRightMargin;
+  AEditor.ActiveLine.Visible := Options.EditorActiveLine;
 end;
 
 function TabSideOf(const AName: string): TTabPosition;
@@ -8933,7 +9003,7 @@ begin
     Holder.Tree.Width := 180;
     var Titles := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage), SRes(@SOptionsEditor), SRes(@SOptionsTheme),
       SRes(@SOptionsFormatter), SRes(@SOptionsDebugger), SRes(@SOptionsCompiling), SRes(@SOptionsEnvironment),
-      SRes(@SOptionsCodeInsight), SRes(@SOptionsInspector)];
+      SRes(@SOptionsCodeInsight), SRes(@SOptionsInspector), SRes(@SOptionsAutoRecover), SRes(@SOptionsEditorDisplay)];
     for var Index := 0 to High(Titles) do
     begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
@@ -9201,6 +9271,47 @@ begin
       Box.SetBounds(16, 12 + BoxIndex * 28, 400, 24);
       InspectorBoxes := InspectorBoxes + [Box];
     end;
+    { Autorecover }
+    var RecoverBox := TSCCheckBox.Create(Dialog);
+    RecoverBox.Parent := Holder.Pages[10];
+    RecoverBox.Caption := SRes(@SOptionsAutoRecoverEnabled);
+    RecoverBox.Checked := Options.AutoRecover;
+    RecoverBox.SetBounds(16, 16, 400, 24);
+    var MinutesLabel := TSCLabel.Create(Dialog);
+    MinutesLabel.Parent := Holder.Pages[10];
+    MinutesLabel.Caption := SRes(@SOptionsAutoRecoverMinutes);
+    MinutesLabel.SetBounds(16, 52, 200, 20);
+    var MinutesBox := TSpinEdit.Create(Dialog);
+    MinutesBox.Parent := Holder.Pages[10];
+    MinutesBox.Min := 1;
+    MinutesBox.Max := 120;
+    MinutesBox.Value := Options.AutoRecoverMinutes;
+    MinutesBox.SetBounds(16, 74, 120, 28);
+    { Editor Display }
+    var DisplayBoxes: TArray<TSCCheckBox> := nil;
+    var DisplayTitles := [SRes(@SOptionsTabsToSpaces), SRes(@SOptionsSmartTabs), SRes(@SOptionsPastEndOfLine),
+      SRes(@SOptionsActiveLine), SRes(@SOptionsRightMargin)];
+    var DisplayValues := [Options.EditorTabsToSpaces, Options.EditorSmartTabs, Options.EditorPastEndOfLine,
+      Options.EditorActiveLine, Options.EditorRightMargin];
+    for var BoxIndex := 0 to High(DisplayTitles) do
+    begin
+      var Box := TSCCheckBox.Create(Dialog);
+      Box.Parent := Holder.Pages[11];
+      Box.Caption := DisplayTitles[BoxIndex];
+      Box.Checked := DisplayValues[BoxIndex];
+      Box.SetBounds(16, 12 + BoxIndex * 28, 400, 24);
+      DisplayBoxes := DisplayBoxes + [Box];
+    end;
+    var MarginLabel := TSCLabel.Create(Dialog);
+    MarginLabel.Parent := Holder.Pages[11];
+    MarginLabel.Caption := SRes(@SOptionsRightMarginColumn);
+    MarginLabel.SetBounds(16, 160, 200, 20);
+    var MarginBox := TSpinEdit.Create(Dialog);
+    MarginBox.Parent := Holder.Pages[11];
+    MarginBox.Min := 20;
+    MarginBox.Max := 400;
+    MarginBox.Value := Options.EditorRightMarginColumn;
+    MarginBox.SetBounds(16, 182, 120, 28);
     Holder.Tree.OnSelectionChange := Holder.TreeSelected;
     if (APage > 0) and (APage < Holder.Tree.RootNodes.Count) then
     begin
@@ -9216,6 +9327,14 @@ begin
     Options.InspectorGridLines := InspectorBoxes[2].Checked;
     Options.InspectorGutter := InspectorBoxes[3].Checked;
     Options.InspectorHints := InspectorBoxes[4].Checked;
+    Options.AutoRecover := RecoverBox.Checked;
+    Options.AutoRecoverMinutes := Round(MinutesBox.Value);
+    Options.EditorTabsToSpaces := DisplayBoxes[0].Checked;
+    Options.EditorSmartTabs := DisplayBoxes[1].Checked;
+    Options.EditorPastEndOfLine := DisplayBoxes[2].Checked;
+    Options.EditorActiveLine := DisplayBoxes[3].Checked;
+    Options.EditorRightMargin := DisplayBoxes[4].Checked;
+    Options.EditorRightMarginColumn := Round(MarginBox.Value);
     Options.CloseOnSuccess := CloseBox.Checked;
     Options.EnvironmentOverrides := string.Join(#10, OverridesBox.Text.Split([#13, #10], TStringSplitOptions.ExcludeEmpty));
     Options.CompletionDelay := Round(DelayBox.Value);
@@ -9535,6 +9654,111 @@ procedure TIdeShell.DefaultProjectOptionsDialog;
 begin
   ForceDirectories(DefaultProjectFolder);
   ProjectOptionsDialogFor(DefaultProjectFolder, PlainCaption(SRes(@SCmdProjectDefaultOptions)));
+end;
+
+function TIdeShell.RecoveryText: string;
+begin
+  var List := TJsonArray.Create;
+  var Root := JsonObjectOf(['files', List]);
+  try
+    for var Index := 0 to Tabs.PageCount - 1 do
+    begin
+      var Page := Tabs.Pages[Index];
+      if (Page.Hint = '') or (Page.ControlCount = 0) or not (Page.Controls[0] is TSCCodeEditor) then
+        Continue;
+      var Editor := TSCCodeEditor(Page.Controls[0]);
+      if Editor.Modified then
+        List.Add(JsonObjectOf(['file', Page.Hint, 'text', Editor.Text]));
+    end;
+    for var Open in Designs do
+      if Open.Modified then
+        List.Add(JsonObjectOf(['file', Open.FileName, 'text', Open.Designer.Save]));
+    Result := if List.Count = 0 then '' else Root.ToJSON(False);
+  finally
+    Root.Free;
+  end;
+end;
+
+procedure TIdeShell.SaveRecovery;
+begin
+  var Text := RecoveryText;
+  var RecoverFile := TPath.Combine(AutoRecoverFolder, 'recover.json');
+  if Text = '' then
+  begin
+    RemoveRecovery;
+    Exit;
+  end;
+  try
+    ForceDirectories(AutoRecoverFolder);
+    TFile.WriteAllText(RecoverFile, Text, TEncoding.UTF8);
+  except
+    on E: Exception do
+      Log(E.Message);
+  end;
+end;
+
+procedure TIdeShell.RemoveRecovery;
+begin
+  var RecoverFile := TPath.Combine(AutoRecoverFolder, 'recover.json');
+  if FileExists(RecoverFile) then
+    System.SysUtils.DeleteFile(RecoverFile);
+end;
+
+function TIdeShell.RestoreRecovery(const AText: string): Integer;
+begin
+  Result := 0;
+  var Root := ParseJsonObject(AText);
+  if Root = nil then
+    Exit;
+  try
+    var List := Root.A['files'];
+    for var Index := 0 to List.Count - 1 do
+    begin
+      var FileName := List.O[Index].S['file'];
+      var Text := List.O[Index].S['text'];
+      if FileName = '' then
+        Continue;
+      if SameText(ExtractFileExt(FileName), '.form') then
+      begin
+        if not FileExists(FileName) then
+          Continue;
+        var Design := OpenDesign(FileName);
+        if Design = nil then
+          Continue;
+        RemakeDesign(Design, Text);
+      end
+      else
+      begin
+        var Editor := if FileExists(FileName) then OpenFile(FileName) else nil;
+        if Editor = nil then
+          Continue;
+        ReplaceEditorText(Editor, Text);
+        Editor.Modified := True;
+      end;
+      Log(SRes(@SLogRecovered, [FileName]));
+      Inc(Result);
+    end;
+  finally
+    Root.Free;
+  end;
+end;
+
+procedure TIdeShell.OfferRecovery;
+begin
+  { no one to ask (an unattended run): the kept edits stay for the next start }
+  if UI.Forms.Application.Unattended then
+    Exit;
+  var RecoverFile := TPath.Combine(AutoRecoverFolder, 'recover.json');
+  if not FileExists(RecoverFile) then
+    Exit;
+  var Text := TFile.ReadAllText(RecoverFile, TEncoding.UTF8);
+  var Root := ParseJsonObject(Text);
+  var Count := if Assigned(Root) then Root.A['files'].Count else 0;
+  Root.Free;
+  if (Count > 0) and (MessageBoxW(Handle, PWideChar(UnicodeString(SRes(@SAskRecover, [Count]))),
+    PWideChar(UnicodeString(SRes(@SShellCaption))), MB_YESNO or MB_ICONQUESTION) = IDYES) then
+    RestoreRecovery(Text);
+  RemoveRecovery;
 end;
 
 function TIdeShell.NewProjectSettings(const AMain: string): string;
@@ -23021,6 +23245,43 @@ begin
       var EditorMenuHasCut := False;
       var EditorMenuCaptions := '';
       var MenuEditor := Shell.OpenFile(ChangeFileExt(NewDesign.FileName, '.pas'));
+      { Tools > Options > Editor Display: an editor takes them }
+      var KeptDisplay := Shell.Options;
+      Shell.Options.EditorTabsToSpaces := False;
+      Shell.Options.EditorSmartTabs := True;
+      Shell.Options.EditorPastEndOfLine := True;
+      Shell.Options.EditorRightMargin := True;
+      Shell.Options.EditorRightMarginColumn := 100;
+      Shell.Options.EditorActiveLine := False;
+      Shell.ApplyEditorOptions(MenuEditor);
+      var DisplayTaken := not (toTabsToSpaces in MenuEditor.Tabs.Options) and (toPreviousLineIndent in MenuEditor.Tabs.Options) and
+        (soPastEndOfLine in MenuEditor.Scroll.Options) and MenuEditor.RightMargin.Visible and
+        (MenuEditor.RightMargin.Position = 100) and not MenuEditor.ActiveLine.Visible;
+      Shell.Options := KeptDisplay;
+      Shell.ApplyEditorOptions(MenuEditor);
+      var DisplayBack := (toTabsToSpaces in MenuEditor.Tabs.Options) and (MenuEditor.RightMargin.Position = 80) and
+        MenuEditor.ActiveLine.Visible;
+      Check('options: editor display', DisplayTaken and DisplayBack, BoolToStr(DisplayTaken, True) + ' ' +
+        BoolToStr(DisplayBack, True));
+      { Autorecover: the unsaved edit kept, the text back, put back from the kept text }
+      var MenuEditorText := MenuEditor.Text;
+      var MenuEditorModified := MenuEditor.Modified;
+      ReplaceEditorText(MenuEditor, MenuEditorText + '// recovered' + sLineBreak);
+      MenuEditor.Modified := True;
+      var Kept := Shell.RecoveryText;
+      ReplaceEditorText(MenuEditor, MenuEditorText);
+      MenuEditor.Modified := False;
+      { only this file's (a form remade would leave the test's design behind) }
+      var OnlyThis := JsonObjectOf(['files', JsonArrayOf([JsonObjectOf(['file', ChangeFileExt(NewDesign.FileName,
+        '.pas'), 'text', MenuEditorText + '// recovered' + sLineBreak])])]);
+      var OnlyThisText := OnlyThis.ToJSON(False);
+      OnlyThis.Free;
+      var RecoveredCount := Shell.RestoreRecovery(OnlyThisText);
+      var Recovered := MenuEditor.Text.Contains('// recovered') and MenuEditor.Modified;
+      ReplaceEditorText(MenuEditor, MenuEditorText);
+      MenuEditor.Modified := MenuEditorModified;
+      Check('autorecover', Kept.Contains('// recovered') and (RecoveredCount = 1) and Recovered,
+        Format('%d %s', [RecoveredCount, BoolToStr(Recovered, True)]));
       { a panel menu left open by the loop above would be the active one when this one is looked at }
       CloseAllBarPopups;
       Pump;
@@ -23446,9 +23707,20 @@ begin
       { the right button on the project tree (a message to the IDE's window): the project manager's menu }
       var TreeMenuFor := '';
       var TreeMenuFirst := '';
-      { a menu an earlier step left open (the changes panel's, now and then) is not this one }
-      CloseAllBarPopups;
-      Pump;
+      { a menu an earlier step left open (the changes panel's, now and then) is not this one: every menu closed (one
+        closing goes on a few messages), the last panel menu's record cleared }
+      var OpenBefore := 0;
+      for var Round_ := 1 to 20 do
+      begin
+        CloseAllBarPopups;
+        Pump;
+        if not HasActivePopup then
+          Break;
+        Inc(OpenBefore);
+        Sleep(20);
+      end;
+      FreeAndNil(Shell.PanelPopup);
+      Shell.PanelPopupFor := '';
       UI.Forms.Queue(procedure
         begin
           if HasActivePopup and Assigned(Shell.PanelPopup) then
@@ -23465,6 +23737,16 @@ begin
       SendMessage(Shell.Handle, WM_RBUTTONDOWN, MK_RBUTTON, TreeParam);
       SendMessage(Shell.Handle, WM_RBUTTONUP, 0, TreeParam);
       Pump;
+      for var Round_ := 1 to 20 do
+      begin
+        CloseAllBarPopups;
+        Pump;
+        if not HasActivePopup then
+          Break;
+        Sleep(20);
+      end;
+      FreeAndNil(Shell.PanelPopup);
+      Shell.PanelPopupFor := '';
       var InspectorMenuFor := '';
       UI.Forms.Queue(procedure
         begin
@@ -23534,7 +23816,8 @@ begin
       Check('palette menu on the right button (on its release)', PaletteMenuFor = 'palette|' + SRes(@SMenuAddToForm),
         PaletteMenuFor);
       Check('project manager menu on the right button', (TreeMenuFor = 'project') and
-        (TreeMenuFirst = SRes(@SMenuOpenItem)), TreeMenuFor + ' ' + TreeMenuFirst);
+        (TreeMenuFirst = SRes(@SMenuOpenItem)), TreeMenuFor + ' ' + TreeMenuFirst + Format(' (menus open before: %d)',
+        [OpenBefore]));
       { the tab menu's Pages >: one item per open file }
       Shell.TabMenuPopup(nil);
       { each item its own page (not all the last one) }
@@ -24951,6 +25234,8 @@ begin
     Shell.OpenFolder(ParamStr(1))
   else if not Shell.RestoreSession then
     Shell.OpenFolder(GetCurrentDir);
+  { the edits a crash left (Autorecover): offered back }
+  Shell.OfferRecovery;
   { Delphi opens with its Welcome Page in front }
   Shell.ShowWelcome;
   { other programs reach the IDE: a named pipe and local HTTP, found through
@@ -24973,6 +25258,9 @@ begin
     read-only files, and the folders piled up in the temporary folder) }
   if DirectoryExists(Shell.InsightShadow) then
     RemoveTree(Shell.InsightShadow);
+  { a normal close: nothing to recover (an unattended run's leaves the user's kept edits) }
+  if not Application.Unattended then
+    Shell.RemoveRecovery;
   { the folder and the open files, the docks' layout, for the next start }
   Shell.SaveSession;
   Shell.SaveDesktop('Last');

@@ -389,6 +389,18 @@ resourcestring
   SOptionsInspectorGridLines = '배경 격자 그리기';
   SOptionsInspectorGutter = '거터 보이기';
   SOptionsInspectorHints = '항목 힌트 보이기';
+  SOptionsAutoRecover = '자동 복구';
+  SOptionsAutoRecoverEnabled = '저장하지 않은 편집 자동 보관';
+  SOptionsAutoRecoverMinutes = '보관 간격(분)';
+  SAskRecover = '지난번에 IDE 가 정상적으로 끝나지 않았습니다. 저장하지 않은 편집 %d개를 복구할까요?';
+  SLogRecovered = '복구함: %s';
+  SOptionsEditorDisplay = '편집기 표시';
+  SOptionsTabsToSpaces = 'Tab 키로 공백 넣기';
+  SOptionsSmartTabs = '스마트 탭(앞 줄 들여쓰기에 맞춤)';
+  SOptionsPastEndOfLine = '줄 끝 너머로 커서 이동';
+  SOptionsRightMargin = '오른쪽 여백 보이기';
+  SOptionsRightMarginColumn = '오른쪽 여백 위치';
+  SOptionsActiveLine = '현재 줄 강조';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -467,7 +479,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..432] of TSCResStringItem = (
+  IdeStringItems: array[0..444] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -841,6 +853,18 @@ const
     (Res: @SOptionsInspectorGridLines; Name: 'SOptionsInspectorGridLines'),
     (Res: @SOptionsInspectorGutter; Name: 'SOptionsInspectorGutter'),
     (Res: @SOptionsInspectorHints; Name: 'SOptionsInspectorHints'),
+    (Res: @SOptionsAutoRecover; Name: 'SOptionsAutoRecover'),
+    (Res: @SOptionsAutoRecoverEnabled; Name: 'SOptionsAutoRecoverEnabled'),
+    (Res: @SOptionsAutoRecoverMinutes; Name: 'SOptionsAutoRecoverMinutes'),
+    (Res: @SAskRecover; Name: 'SAskRecover'),
+    (Res: @SLogRecovered; Name: 'SLogRecovered'),
+    (Res: @SOptionsEditorDisplay; Name: 'SOptionsEditorDisplay'),
+    (Res: @SOptionsTabsToSpaces; Name: 'SOptionsTabsToSpaces'),
+    (Res: @SOptionsSmartTabs; Name: 'SOptionsSmartTabs'),
+    (Res: @SOptionsPastEndOfLine; Name: 'SOptionsPastEndOfLine'),
+    (Res: @SOptionsRightMargin; Name: 'SOptionsRightMargin'),
+    (Res: @SOptionsRightMarginColumn; Name: 'SOptionsRightMarginColumn'),
+    (Res: @SOptionsActiveLine; Name: 'SOptionsActiveLine'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

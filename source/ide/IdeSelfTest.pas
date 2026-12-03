@@ -6,7 +6,7 @@
 interface
 
 uses
-  IdeShell, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages;
+  IdeShell, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp;
 
 { the checks on the built IDE; the program ends with 1 when one failed }
 procedure RunSelfTest(AShell: TIdeShell);
@@ -2584,11 +2584,11 @@ begin
       CaretTestEditor.Free;
     end;
     { Create Bug Report: the About text and Windows' version }
-    var Report := Shell.BugReportText;
+    var Report := Shell.HelpArea.BugReportText;
     Check('bug report: about and windows', Report.Contains(IdeVersion) and Report.Contains('Windows 10.0.'),
       Copy(Report, 1, 200).Replace(sLineBreak, ' | '));
     { About: the version, the program, the packages it loaded }
-    var About := Shell.AboutText;
+    var About := Shell.HelpArea.AboutText;
     Check('about: version and packages', About.Contains(IdeVersion) and About.Contains(ParamStr(0)) and
       About.Contains('rtl100.fpl') and About.Contains('ui100.fpl'), About.Replace(sLineBreak, ' | '));
     { Debug spawned processes: the option reaches the debugger's environment }

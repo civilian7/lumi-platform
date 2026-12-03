@@ -15,7 +15,7 @@ uses
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
   SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector,
-  IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages;
+  IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages, IdeHelp;
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
 function IsStringListValue(const AText: string): Boolean;
@@ -188,6 +188,8 @@ type
 
   TIdeShell = class(Vcl.Forms.TForm)
   public
+    { help: the help panel (F1 on a word, the platform's documents), About, Create Bug Report }
+    HelpArea: TIdeHelp;
     { the Messages window: the build's and the checks' diagnostics, Additional Message Info (the compiler's explanations), event comments }
     MessageArea: TIdeMessages;
     { the desktops (View > Desktops): the docks' layouts saved by name, the startup and debug ones, a project's breakpoints and watches with it, Zen Mode }
@@ -415,9 +417,6 @@ type
     ExpandLast: TPoint;
     { View > AI Assistant: the claude CLI started in the terminal (it reaches the IDE through lumi mcp) }
     AssistantStarted: Boolean;
-    { Help (F1): the name under the caret - its declaration and the comment over it; the viewer (a web view)
-      made in its panel the first time it is needed }
-    HelpHost: TSCPanel;
     { View > Model View: the project's classes or units drawn (Mermaid); the text drawn last }
     DiagramPanel: TSCPanel;
     DiagramImage: TSCImage;
@@ -463,7 +462,6 @@ type
     procedure ThemeToggleClick(Sender: TObject);
   public
     DataRows: TMemo;
-    HelpView: TMarkdownViewer;
     History: TArray<TCodePlace>;
     HistoryIndex: Integer;
     LastBuildOk: Boolean;
@@ -594,9 +592,6 @@ type
     function RunningPrograms: TArray<TRunningProgram>;
     { the comment written over a declaration (Insight.Docs), from its editor when it is open }
     function CommentAt(const AFileName: string; ALine: Integer): string;
-    { Help > Help (F1): the name under the caret in the help panel - its declaration, its comment, where it is;
-      else the platform's documents to choose from (docs\*.md); False when there was nothing to show }
-    function ShowHelp: Boolean;
     { File > Save Project As: the project's files (not its build output, lib, .git) copied into AFolder, which
       is opened then; '' or why not }
     function SaveProjectAs(const AFolder: string): string;
@@ -996,23 +991,14 @@ type
     function TabStops(AParent: UI.Controls.TControl): TArray<UI.Controls.TControl>;
     procedure ApplyTabOrder(const AOrder: TArray<UI.Controls.TControl>);
     function ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.Forms.TForm;
-    { Help > About (Delphi's): the splash's picture with the version, then what this IDE is made of - its
-      program, its build, the packages it loaded - to read or copy }
-    procedure AboutDialog;
     { a Markdown preview's link: a web address in the browser, a file or a wiki page (beside the document) in the
       editor }
     procedure MarkdownLinkClick(ASender: TObject; const AHref, AKind: string; ACtrl: Boolean);
     { the file a preview's link names, from the document AFromFile ('' a web address or none) }
     function MarkdownLinkFile(const AHref, AKind, AFromFile: string): string;
-    { Help > Create Bug Report: the About text, Windows' version and the newest of the error windows' log
-      (%LOCALAPPDATA%\Lumi\lumiStudio\errors.log, UI.Forms) as bugreport.txt beside it, opened in the editor;
-      the file's name }
-    function CreateBugReport: string;
-    function BugReportText: string;
     { Search > Find Error (Delphi's): a run-time error's address in the program last built - its source line
       (lumidbg where); false: none found }
     function FindErrorAt(const AAddress: string): Boolean;
-    function AboutText: string;
     procedure DialogButtons(ADialog: Vcl.Forms.TForm);
     { the design on a tab, in front or not }
     function DesignOnPage(APage: TPageTabSheet): TDesign;
@@ -1286,6 +1272,7 @@ const
     'end;' + #10#10#10 + 'if Visible then Exit;' + #10 + 'End;';
 
 { used by lumiStudio.dpr's start and self-check too }
+function ToolButtonHandler(const AAction: TProc): TNotifyEvent;
 function ClickWith(const AValue: string; const AAction: TProc<string>): TMenuClickEvent;
 function JsonQuote(const AText: string): string;
 function EditDistance(const A, B: string): Integer;
@@ -1425,6 +1412,7 @@ end;
 
 procedure TIdeShell.Build;
 begin
+  HelpArea := TIdeHelp.Create(Self);
   MessageArea := TIdeMessages.Create(Self);
   Desktops := TIdeDesktops.Create(Self);
   Git := TIdeGit.Create(Self);
@@ -1692,8 +1680,8 @@ begin
       APopup.AddItem(SRes(@SRefactorDiscard), procedure(ASender: TObject) begin DiscardPendingEdits; end).Enabled :=
         Length(PendingEdits) > 0;
     end);
-  HelpHost := TSCPanel.Create(Self);
-  NewPanel('help', HelpHost, BottomDock);
+  HelpArea.HelpHost := TSCPanel.Create(Self);
+  NewPanel('help', HelpArea.HelpHost, BottomDock);
   DiagramPanel := TSCPanel.Create(Self);
   var DiagramBar := TSCPanel.Create(DiagramPanel);
   DiagramBar.Parent := DiagramPanel;
@@ -3420,8 +3408,8 @@ begin
       Log(Format(SRes(@SFindErrorNotFound), [Trim(Address)]));
   end);
 
-  Router.Route('help.bugReport', procedure begin CreateBugReport; end);
-  Router.Route('help.about', procedure begin AboutDialog; end);
+  Router.Route('help.bugReport', procedure begin HelpArea.CreateBugReport; end);
+  Router.Route('help.about', procedure begin HelpArea.AboutDialog; end);
 
   { Delphi's F9: under the debugger (paused: on) }
   Router.Route('run.run', procedure begin Debugging.DebugRun; end);
@@ -3448,7 +3436,7 @@ begin
 
   Router.Route('run.pause', procedure begin if Debugging.DebugRunning and not Debugging.DebugPaused then Debugging.DebugSend('{"cmd":"pause"}'); end);
   Router.Route('run.toggleBreakpoint', procedure begin Debugging.ToggleBreakpoint; end);
-  Router.Route('help.contents', procedure begin ShowHelp; end);
+  Router.Route('help.contents', procedure begin HelpArea.ShowHelp; end);
 
   { File > New > Package: beside the open project, in its group (Delphi adds it to the project group) }
   Router.Route('file.new.package', procedure
@@ -6607,6 +6595,7 @@ begin
   Git.Free;
   Desktops.Free;
   MessageArea.Free;
+  HelpArea.Free;
   inherited Destroy;
 end;
 
@@ -6798,36 +6787,6 @@ begin
     ActiveDesign.Designer.Modified;
 end;
 
-function TIdeShell.AboutText: string;
-begin
-  var Built := FormatDateTime('yyyy-mm-dd hh:nn', TFile.GetLastWriteTime(ParamStr(0)));
-  var Lines: TArray<string> := [ProductName + ' ' + IdeVersion + ' (' + ProductCodename + ')', Format(SRes(@SSplashBuild), [Built]),
-    ParamStr(0), '', SRes(@SAboutLoadedPackages)];
-  { the packages beside the IDE that it has loaded (the rtl, ui and the design packages), then the installed ones }
-  var Loaded := TStringList.Create;
-  try
-    Loaded.Sorted := True;
-    { the packages are beside the IDE or on the PATH (a test run's IDE uses bin's): each name loaded, once }
-    Loaded.Duplicates := dupIgnore;
-    var Folders: TArray<string> := [ExtractFilePath(ParamStr(0))];
-    for var Folder in GetEnvironmentVariable('PATH').Split([';']) do
-      if (Trim(Folder) <> '') and DirectoryExists(Trim(Folder)) then
-        Folders := Folders + [Trim(Folder)];
-    for var Folder in Folders do
-      for var FileName in TDirectory.GetFiles(Folder, '*.fpl') do
-        if GetModuleHandle(PChar(ExtractFileName(FileName))) <> 0 then
-          Loaded.Add('  ' + ExtractFileName(FileName));
-    for var Name in Loaded do
-      Lines := Lines + [Name];
-  finally
-    Loaded.Free;
-  end;
-  for var Installed in InstalledPackages do
-    if Installed.Handle <> 0 then
-      Lines := Lines + ['  ' + Installed.FileName];
-  Result := string.Join(sLineBreak, Lines);
-end;
-
 function TIdeShell.FindErrorAt(const AAddress: string): Boolean;
 begin
   Result := False;
@@ -6861,53 +6820,6 @@ begin
   end;
 end;
 
-function TIdeShell.BugReportText: string;
-type
-  TVersionInfo = record
-    Size, Major, Minor, Build, Platform_: Cardinal;
-    ServicePack: array[0..127] of WideChar;
-    Rest: array[0..7] of Byte;
-  end;
-  TRtlGetVersion = function(var AInfo: TVersionInfo): Integer; stdcall;
-begin
-  { Windows' own version (RtlGetVersion: GetVersionEx answers what the manifest claims) }
-  var Windows_ := '';
-  var GetVersion := TRtlGetVersion(GetProcAddress(GetModuleHandle('ntdll.dll'), 'RtlGetVersion'));
-  if Assigned(GetVersion) then
-  begin
-    var Info := Default(TVersionInfo);
-    Info.Size := SizeOf(Info);
-    if GetVersion(Info) = 0 then
-      Windows_ := Format('Windows %d.%d.%d', [Info.Major, Info.Minor, Info.Build]);
-  end;
-  Result := AboutText + sLineBreak + sLineBreak + Windows_ + sLineBreak;
-  { the error log's newest part: it keeps the last 200 KB, a report the last 20 }
-  var ErrorLog := IncludeTrailingPathDelimiter(GetEnvironmentVariable('LOCALAPPDATA')) + 'Lumi\lumiStudio\errors.log';
-  if FileExists(ErrorLog) then
-  begin
-    var Logged := TFile.ReadAllText(ErrorLog, TEncoding.UTF8);
-    if Length(Logged) > 20000 then
-    begin
-      Logged := Copy(Logged, Length(Logged) - 20000 + 1, MaxInt);
-      var Entry := Pos('---- ', Logged);
-      if Entry > 0 then
-        Logged := Copy(Logged, Entry, MaxInt);
-    end;
-    Result := Result + sLineBreak + '---- errors.log' + sLineBreak + Logged;
-  end;
-end;
-
-function TIdeShell.CreateBugReport: string;
-begin
-  Result := IncludeTrailingPathDelimiter(GetEnvironmentVariable('LOCALAPPDATA')) + 'Lumi\lumiStudio\bugreport.txt';
-  ForceDirectories(ExtractFilePath(Result));
-  TFile.WriteAllText(Result, BugReportText, TEncoding.UTF8);
-  { a tab that shows it already: read again }
-  var Editor := OpenFile(Result);
-  if Assigned(Editor) then
-    Editor.LoadFromFile(Result);
-end;
-
 function TIdeShell.MarkdownLinkFile(const AHref, AKind, AFromFile: string): string;
 begin
   Result := '';
@@ -6938,51 +6850,6 @@ begin
     OpenFile(Target)
   else
     Log(Format(SRes(@SFileAtCursorNotFound), [Target]));
-end;
-
-procedure TIdeShell.AboutDialog;
-begin
-  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdHelpAbout)), 576, 600);
-  try
-    { the client: the splash's 560 x 320 picture over the information }
-    Dialog.ClientWidth := 560;
-    var Picture := TIdeSplash.Create(Dialog);
-    Picture.Parent := Dialog;
-    Picture.Align := alTop;
-    Picture.Height := 320;
-    Picture.Title := ProductName;
-    Picture.Codename := ProductCodename;
-    Picture.Detail := IdeVersion + '  ' + Format(SRes(@SSplashBuild),
-      [FormatDateTime('yyyy-mm-dd', FileDateToDateTime(FileAge(ParamStr(0))))]);
-    var Info := TMemo.Create(Dialog);
-    Info.Parent := Dialog;
-    Info.Align := alClient;
-    Info.ReadOnly := True;
-    Info.Text := AboutText;
-    { Copy at the left (the information as text, for a report), OK at the right }
-    var Bar := TSCPanel.Create(Dialog);
-    Bar.Parent := Dialog;
-    Bar.Align := alBottom;
-    Bar.Height := 44;
-    var CopyButton := TSCButton.Create(Dialog);
-    CopyButton.Parent := Bar;
-    CopyButton.Caption := SRes(@SAboutCopy);
-    CopyButton.SetBounds(12, 8, 96, 28);
-    CopyButton.OnClick := ToolButtonHandler(procedure
-      begin
-        UI.Clipboard.Clipboard.AsText := AboutText;
-      end);
-    var Ok := TSCButton.Create(Dialog);
-    Ok.Parent := Bar;
-    Ok.Caption := SRes(@SDialogOk);
-    Ok.ModalResult := mrOk;
-    Ok.Default := True;
-    Ok.Cancel := True;
-    Ok.SetBounds(Dialog.ClientWidth - 96, 8, 84, 28);
-    Dialog.ShowModal;
-  finally
-    Dialog.Free;
-  end;
 end;
 
 function TIdeShell.ModalDialog(const ACaption: string; AWidth, AHeight: Integer): Vcl.Forms.TForm;
@@ -18739,50 +18606,6 @@ begin
           Shell.DataRows.Text := Shown;
         end);
     end).Start;
-end;
-
-function TIdeShell.ShowHelp: Boolean;
-begin
-  Result := False;
-  var Editor := ActiveEditor;
-  if Assigned(Editor) then
-  begin
-    var Tip := DeclarationTip(Editor, Editor.TextPosition);
-    if Tip <> '' then
-    begin
-      { the tip's first line is the declaration, its last where it is; the comment between }
-      var Parts := Tip.Split([sLineBreak]);
-      var Markdown := '```pascal' + sLineBreak + Parts[0] + sLineBreak + '```' + sLineBreak + sLineBreak;
-      for var Index := 1 to High(Parts) - 1 do
-        Markdown := Markdown + Parts[Index] + sLineBreak;
-      Markdown := Markdown + sLineBreak + '*' + Parts[High(Parts)] + '*' + sLineBreak;
-      ShowBottomPanel('help');
-      if HelpView = nil then
-      begin
-        HelpView := TMarkdownViewer.Create(HelpHost);
-        HelpView.Parent := HelpHost;
-        HelpView.Align := alClient;
-      end;
-      HelpView.Markdown := Markdown;
-      Exit(True);
-    end;
-  end;
-  { the platform's documents: from the IDE's folder up }
-  var Root := ExtractFilePath(ParamStr(0));
-  while (Length(Root) > 3) and not DirectoryExists(Root + 'docs') do
-    Root := ExtractFilePath(ExcludeTrailingPathDelimiter(Root));
-  if not DirectoryExists(Root + 'docs') then
-    Exit;
-  var Documents := TDirectory.GetFiles(Root + 'docs', '*.md');
-  var Names: TArray<string> := nil;
-  for var Document in Documents do
-    Names := Names + [ExtractFileName(Document)];
-  var Chosen := ChooseFrom(PlainCaption(SRes(@SCmdHelpContents)), Names);
-  if (Chosen >= 0) and (Chosen <= High(Documents)) then
-  begin
-    OpenFile(Documents[Chosen]);
-    Result := True;
-  end;
 end;
 
 { below, with the debugger's trees }

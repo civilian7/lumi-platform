@@ -10820,7 +10820,7 @@ begin
   LR := Rect(0, LY, ClientWidth, LY + LH);
 
   if HandleAllocated then
-    InvalidateRect(Handle, @LR, False);
+    Invalidate;  { the control's own: Handle is a message-only window (windowless SC), InvalidateRect on it paints nothing }
 end;
 
 procedure TCustomGrid.InvalidateCell(ACol, ARow: Integer);
@@ -10851,7 +10851,7 @@ begin
   end;
 
   if HandleAllocated then
-    InvalidateRect(Handle, @LR, False);
+    Invalidate;  { the control's own: Handle is a message-only window (windowless SC), InvalidateRect on it paints nothing }
 end;
 
 procedure TCustomGrid.InvalidateHeaderBand;
@@ -10876,7 +10876,7 @@ begin
   end;
 
   LR := Rect(0, GetExtraTopHeight, ClientWidth, GetExtraTopHeight + HeaderTotalHeight);
-  InvalidateRect(Handle, @LR, False);
+  Invalidate;  { the control's own: Handle is a message-only window (windowless SC), InvalidateRect on it paints nothing }
 end;
 
 procedure TCustomGrid.InvalidateHScrollBand;
@@ -10905,7 +10905,7 @@ begin
   LR := Rect(0, LTop, DataRight, LTop + GetEffectiveHScrollHeight);
   // 확장된 띠는 위쪽 내용에 겹친다 — 접힐 때 그 자리도 다시 그려야 잔상이 남지 않는다.
   LR.Top := System.Math.Min(LR.Top, LR.Bottom - TScrollBarRenderer.ExpandedThickness(CurrentPPI));
-  InvalidateRect(Handle, @LR, False);
+  Invalidate;  { the control's own: Handle is a message-only window (windowless SC), InvalidateRect on it paints nothing }
 end;
 
 procedure TCustomGrid.InvalidateVScrollBand;
@@ -10927,7 +10927,7 @@ begin
   LR := Rect(DataRight, 0, ClientWidth, DataBottom);
   // 확장된 띠는 왼쪽 내용에 겹친다 — 접힐 때 그 자리도 다시 그려야 잔상이 남지 않는다.
   LR.Left := System.Math.Min(LR.Left, ClientWidth - TScrollBarRenderer.ExpandedThickness(CurrentPPI));
-  InvalidateRect(Handle, @LR, False);
+  Invalidate;  { the control's own: Handle is a message-only window (windowless SC), InvalidateRect on it paints nothing }
 end;
 
 function TCustomGrid.SubTextRowHeight: Integer;
@@ -22915,7 +22915,7 @@ begin
     { 회전 표시 자리만 다시 그린다 — 전체를 다시 그리면 큰 그리드에서 70ms 마다 전부 칠한다. }
     if not FLoadingSpinnerRect.IsEmpty then
     begin
-      InvalidateRect(Handle, @FLoadingSpinnerRect, False);
+      Invalidate;  { the control's own: Handle is a message-only window (windowless SC), InvalidateRect on it paints nothing }
     end;
   end
   else

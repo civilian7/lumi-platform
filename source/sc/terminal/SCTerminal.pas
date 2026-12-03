@@ -1801,7 +1801,7 @@ begin
   var LRect := RataCursorRect(EffectiveCursorStyle, FLastCursorX, FLastCursorY,
     FPainter.CellW, FPainter.CellH);
 
-  InvalidateRect(Handle, @LRect, False);
+  Invalidate;  { the control's own: Handle is a message-only window (windowless SC), InvalidateRect on it paints nothing }
 end;
 
 procedure TSCTerminal.WMGetDlgCode(var AMessage: TWMGetDlgCode);

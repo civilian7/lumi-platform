@@ -425,6 +425,10 @@ resourcestring
   SProjectMapFile = '맵 파일';
   SProjectStripSymbols = '기호 제거';
   SProjectStackSize = '스택 크기(KB)';
+  SProjectConfiguration = '빌드 구성';
+  SProjectConfigurationBase = '기본(모든 구성)';
+  SLogConfiguration = '빌드 구성: %s';
+  SRepositoryAskDelete = '저장소 항목 %s 을(를) 지울까요?';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -503,7 +507,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..468] of TSCResStringItem = (
+  IdeStringItems: array[0..472] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -913,6 +917,10 @@ const
     (Res: @SProjectMapFile; Name: 'SProjectMapFile'),
     (Res: @SProjectStripSymbols; Name: 'SProjectStripSymbols'),
     (Res: @SProjectStackSize; Name: 'SProjectStackSize'),
+    (Res: @SProjectConfiguration; Name: 'SProjectConfiguration'),
+    (Res: @SProjectConfigurationBase; Name: 'SProjectConfigurationBase'),
+    (Res: @SLogConfiguration; Name: 'SLogConfiguration'),
+    (Res: @SRepositoryAskDelete; Name: 'SRepositoryAskDelete'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

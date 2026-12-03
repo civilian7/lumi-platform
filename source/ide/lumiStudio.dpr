@@ -178,6 +178,9 @@ type
     0..4, the run-time checks, "assertions", "hideHints", "hideWarnings", "disabledMessages", "mapFile",
     "stripSymbols", "stackSize" (bytes) }
   TProjectDetails = record
+    { the defines (';' between them; a build configuration's are added to the project's) and debug information }
+    Defines: string;
+    DebugInfo: Boolean;
     Optimization: Integer;
     RangeChecks, OverflowChecks, IOChecks, StackChecks, Assertions: Boolean;
     HideHints, HideWarnings: Boolean;
@@ -397,6 +400,7 @@ type
 
   { the inspector's rows and in-place editing (protected in SC): the open API's inspector.valueRect, the self-test }
   TInspectorAccess = class(TSCObjectInspector);
+  TTreeAccess = class(TTreeView);
 
   TIdeShell = class(Vcl.Forms.TForm)
   private
@@ -410,8 +414,17 @@ type
     procedure ProjectDependenciesDialog;
     { Project > Options for a project folder (or the defaults' folder) }
     procedure ProjectOptionsDialogFor(const AFolder, ACaption: string; APage: Integer = 0);
-    function ReadProjectDetails(const AFolder: string): TProjectDetails;
-    procedure WriteProjectDetails(const AFolder: string; const ADetails: TProjectDetails);
+    { the project's (AConfig '') or a build configuration's (its keys over the project's) }
+    function ReadProjectDetails(const AFolder: string; const AConfig: string = ''): TProjectDetails;
+    { the project's, or a build configuration's: every key written (a configuration's false overrides the project's
+      true) }
+    procedure WriteProjectDetails(const AFolder: string; const ADetails: TProjectDetails; const AConfig: string = '');
+    { Delphi's build configurations: lumi.json "configurations", the active one "configuration" ('' none) }
+    function ProjectConfigurations(const AFolder: string): TArray<string>;
+    function ActiveConfiguration(const AFolder: string): string;
+    { the active one set (Debug and Release made first when the project has none) }
+    procedure SetActiveConfiguration(const AFolder, AName: string);
+    procedure UpdateConfigurationMenu;
     procedure DefaultProjectOptionsDialog;
     { the unsaved edits (code editors, forms) as recover.json's text: "files", each a file and its text; '' when none }
     function RecoveryText: string;
@@ -1351,6 +1364,8 @@ type
     { another editor tab: its design shows or hides at once }
     procedure EditorTabChanged(ASender: TObject; ATabIndex: Integer);
     procedure ToggleFormUnit;
+    { the tab's form shown as text (Alt+F12) and in front of its code: the design side, as Delphi's }
+    function FormTextShowing: Boolean;
     procedure SaveDesign(ADesign: TDesign);
     procedure DesignSelected(Sender: TObject);
     procedure DesignChanged(Sender: TObject);
@@ -1405,6 +1420,11 @@ type
     function AddToRepository(const AFormFile, ATitle: string): Boolean;
     { the repository's items (their titles) }
     function RepositoryItems: TArray<string>;
+    { Tools > Repository (Delphi's): the IDE's own repository items (not the template libraries'), renamed or deleted
+      when the dialog is closed with OK }
+    procedure RepositoryDialog;
+    { the items' changes: AOld[i] renamed AItems[i]; an empty name deletes it }
+    procedure ApplyRepositoryChanges(const AOld, AItems: TArray<string>);
     { the folder of a repository item: the user's repository first, then the template libraries in order }
     function RepositoryItemFolder(const ATitle: string): string;
     { the template libraries' list (template-libraries.txt beside the recent files, a folder a line) }
@@ -1688,9 +1708,9 @@ begin
     Exit;
   case ANewIndex of
     { Code, Design: the unit and its form (F12) }
-    0: if Assigned(ActiveDesign) then ToggleFormUnit;
+    0: if Assigned(ActiveDesign) or FormTextShowing then ToggleFormUnit;
     1:
-      if ActiveDesign = nil then
+      if (ActiveDesign = nil) and not FormTextShowing then
       begin
         AAllow := Assigned(DesignOnPage(Tabs.ActivePage)) or
           (Assigned(Tabs.ActivePage) and FileExists(ChangeFileExt(Tabs.ActivePage.Hint, '.form')));
@@ -2732,6 +2752,25 @@ begin
         'modified', Design.Modified]);
     end, 'designer', '', '', '', Self);
   { a property row's value cell on the screen (pixels), scrolled into view: where a test clicks and types }
+  { a project tree row's place on the screen (real input: the click on it), by its text }
+  RegisterCommand('project.nodeRect', function: string begin Result := 'Project tree row'; end,
+    procedure(ACall: TCommandCall)
+    begin
+      var Access := TTreeAccess(Tree);
+      var Wanted := ACall.ArgText('name');
+      var Nodes := Access.GetDisplayNodes;
+      for var Index := 0 to Nodes.Count - 1 do
+        if SameText(Nodes[Index].Text, Wanted) then
+        begin
+          var Row := Access.NodeRowRect(Index);
+          var Scale := UI.Controls.TControl(Tree).WindowControl.Scale;
+          var TopLeft := UI.Controls.TControl(Tree).PixelsToScreen(Point(Round(Row.Left * Scale), Round(Row.Top * Scale)));
+          ACall.ResultDoc := JsonObjectOf(['x', TopLeft.X, 'y', TopLeft.Y, 'width', Round(Row.Width * Scale),
+            'height', Round(Row.Height * Scale), 'selected', Tree.SelectedNode = Nodes[Index]]);
+          Exit;
+        end;
+      raise Exception.CreateFmt('no row %s in the project tree', [Wanted]);
+    end, 'view', '', '', '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}', Self);
   RegisterCommand('inspector.valueRect', function: string begin Result := 'Inspector value cell'; end,
     procedure(ACall: TCommandCall)
     begin
@@ -2972,7 +3011,7 @@ begin
       Page.Modified := Dirty;
   end;
   { Code or Design, as the tab in front }
-  var ViewIndex := if Assigned(ActiveDesign) then 1 else 0;
+  var ViewIndex := if Assigned(ActiveDesign) or FormTextShowing then 1 else 0;
   if ViewTabs.TabIndex <> ViewIndex then
   begin
     SyncingViewTabs := True;
@@ -3089,6 +3128,7 @@ begin
         Item.Items[1].Checked := CurrentLangCode = 'en';
       end;
     end;
+  UpdateConfigurationMenu;
 end;
 
 procedure TIdeShell.BuildToolBar;
@@ -3723,6 +3763,7 @@ begin
       end
   else if AId = 'file.new.customize' then Result := procedure begin CustomizeNewMenu; end
   else if AId = 'tools.templateLibraries' then Result := procedure begin TemplateLibrariesDialog; end
+  else if AId = 'tools.repository' then Result := procedure begin RepositoryDialog; end
   else if AId = 'view.dataExplorer' then Result := procedure begin RefreshDataExplorer; ShowDockPanel('dataExplorer'); end
   else if AId = 'view.testExplorer' then Result := procedure begin ShowDockPanel('tests'); if Length(TestsFound) = 0 then RefreshTests; end
   else if AId = 'run.profile' then Result := procedure begin ProfileRun; end
@@ -4093,6 +4134,12 @@ begin
   else if AId = 'view.toggleFormUnit' then Result := procedure begin ToggleFormUnit; end
   else if AId = 'project.options' then Result := procedure begin ProjectOptionsDialog; end
   else if AId = 'project.defaultOptions' then Result := procedure begin DefaultProjectOptionsDialog; end
+  else if (AId = 'project.configuration.debug') or (AId = 'project.configuration.release') then
+    Result := procedure
+      begin
+        if FFolder <> '' then
+          SetActiveConfiguration(FFolder, if AId = 'project.configuration.debug' then 'Debug' else 'Release');
+      end
   else if AId = 'tools.options' then Result := procedure begin OptionsDialog; end
   else if AId = 'tools.editorOptions' then Result := procedure begin OptionsDialog(2); end
   else if AId = 'tools.formatterOptions' then Result := procedure begin OptionsDialog(4); end
@@ -6333,22 +6380,58 @@ begin
   UpdateChrome;
 end;
 
+{ AText in AList, case ignored - defined further down }
+function IsListed(const AText: string; const AList: TArray<string>): Boolean; forward;
+
 procedure TIdeShell.FillProjectTree;
 
-  { a project folder's sources under ANode (the project manager's: no compiler output) }
+  { a project folder's sources under ANode (the project manager's: no compiler output), as Delphi's: the program
+    first, then the units with each one's form under it, the forms without a unit, the other files }
   procedure AddSources(ANode: TTreeNode; const AFolder: string);
   begin
     if not DirectoryExists(AFolder) then
       Exit;
+    var Programs, Units, Forms, Others: TArray<string>;
+    { the program (lumi.json "main", a .dpr or a .pas) is the project itself: Project > View Source }
+    var MainName := ReadProjectSetting(AFolder, 'main');
     for var FileName in TDirectory.GetFiles(AFolder) do
     begin
-      var Extension := LowerCase(ExtractFileExt(FileName));
-      if not ((Extension = '.pas') or (Extension = '.dpr') or (Extension = '.dpk') or (Extension = '.inc') or
-        (Extension = '.form') or (Extension = '.css') or SameText(ExtractFileName(FileName), 'lumi.json')) then
+      if (MainName <> '') and SameText(ExtractFileName(FileName), ExtractFileName(MainName)) then
         Continue;
-      var Node := ANode.AddChild(ExtractFileName(FileName));
-      Node.Hint := FileName;
+      var Extension := LowerCase(ExtractFileExt(FileName));
+      if (Extension = '.dpr') or (Extension = '.dpk') then
+        Programs := Programs + [FileName]
+      else if Extension = '.pas' then
+        Units := Units + [FileName]
+      else if Extension = '.form' then
+        Forms := Forms + [FileName]
+      { lumi.json is the project itself (Delphi's .dproj is not listed either) }
+      else if (Extension = '.inc') or (Extension = '.css') then
+        Others := Others + [FileName];
     end;
+    var Add := function(AParent: TTreeNode; const AFileName: string): TTreeNode
+      begin
+        Result := AParent.AddChild(ExtractFileName(AFileName));
+        Result.Hint := AFileName;
+      end;
+    { the program is the project itself: Project > View Source (Delphi's) }
+    var Paired: TArray<string> := nil;
+    for var FileName in Units do
+    begin
+      var UnitNode := Add(ANode, FileName);
+      var FormFile := ChangeFileExt(FileName, '.form');
+      if FileExists(FormFile) then
+      begin
+        Add(UnitNode, FormFile);
+        Paired := Paired + [FormFile];
+        UnitNode.Expanded := False;
+      end;
+    end;
+    for var FileName in Forms do
+      if not IsListed(FileName, Paired) then
+        Add(ANode, FileName);
+    for var FileName in Others do
+      Add(ANode, FileName);
   end;
 
 begin
@@ -9836,27 +9919,138 @@ begin
     Doc.S['main'] := AMain;
     if not Doc.Contains('paths') then
       Doc.A['paths'].Add('.');
+    { Delphi's new project: Debug and Release, Debug active }
+    if not Doc.Contains('configurations') then
+    begin
+      var Debug := Doc.O['configurations'].O['Debug'];
+      Debug.A['defines'].Add('DEBUG');
+      Debug.I['optimization'] := 0;
+      Debug.B['optimize'] := False;
+      Debug.B['debugInfo'] := True;
+      Debug.B['assertions'] := True;
+      var Release := Doc.O['configurations'].O['Release'];
+      Release.A['defines'].Add('RELEASE');
+      Release.I['optimization'] := 2;
+      Release.B['optimize'] := True;
+      Release.B['debugInfo'] := False;
+      Release.B['assertions'] := False;
+      Doc.S['configuration'] := 'Debug';
+    end;
     Result := Doc.ToJSON(False);
   finally
     Doc.Free;
   end;
 end;
 
-function TIdeShell.ReadProjectDetails(const AFolder: string): TProjectDetails;
+type
+  { Project > Options' compiler, hints and linker controls, and the values of each build configuration (0 the
+    project's own): the configuration chosen above the pages shows its values, the one left keeps what was typed }
+  TProjectOptionsState = class(TComponent)
+  public
+    Configs: TComboBox;
+    Names: TArray<string>;
+    Values, Initial: TArray<TProjectDetails>;
+    Shown: Integer;
+    Defines, Messages: TSCEdit;
+    Level: TComboBox;
+    DebugInfo, Assertions, RangeBox, OverflowBox, IOBox, StackBox, HintsBox, WarningsBox, MapBox, StripBox: TSCCheckBox;
+    StackSize: TSpinEdit;
+    procedure Fill(const ADetails: TProjectDetails);
+    function Harvest: TProjectDetails;
+    procedure ConfigChange(Sender: TObject);
+  end;
+
+procedure TProjectOptionsState.Fill(const ADetails: TProjectDetails);
+begin
+  Defines.Text := ADetails.Defines;
+  Level.ItemIndex := ADetails.Optimization;
+  DebugInfo.Checked := ADetails.DebugInfo;
+  Assertions.Checked := ADetails.Assertions;
+  RangeBox.Checked := ADetails.RangeChecks;
+  OverflowBox.Checked := ADetails.OverflowChecks;
+  IOBox.Checked := ADetails.IOChecks;
+  StackBox.Checked := ADetails.StackChecks;
+  HintsBox.Checked := not ADetails.HideHints;
+  WarningsBox.Checked := not ADetails.HideWarnings;
+  Messages.Text := ADetails.DisabledMessages;
+  MapBox.Checked := ADetails.MapFile;
+  StripBox.Checked := ADetails.StripSymbols;
+  StackSize.Value := ADetails.StackSize div 1024;
+end;
+
+function TProjectOptionsState.Harvest: TProjectDetails;
+begin
+  Result.Defines := Trim(Defines.Text);
+  Result.Optimization := Max(0, Level.ItemIndex);
+  Result.DebugInfo := DebugInfo.Checked;
+  Result.Assertions := Assertions.Checked;
+  Result.RangeChecks := RangeBox.Checked;
+  Result.OverflowChecks := OverflowBox.Checked;
+  Result.IOChecks := IOBox.Checked;
+  Result.StackChecks := StackBox.Checked;
+  Result.HideHints := not HintsBox.Checked;
+  Result.HideWarnings := not WarningsBox.Checked;
+  Result.DisabledMessages := Trim(Messages.Text);
+  Result.MapFile := MapBox.Checked;
+  Result.StripSymbols := StripBox.Checked;
+  Result.StackSize := Round(StackSize.Value) * 1024;
+end;
+
+procedure TProjectOptionsState.ConfigChange(Sender: TObject);
+begin
+  if (Configs.ItemIndex < 0) or (Configs.ItemIndex = Shown) then
+    Exit;
+  Values[Shown] := Harvest;
+  Shown := Configs.ItemIndex;
+  Fill(Values[Shown]);
+end;
+
+{ the same values (a configuration written only when it is there already or was changed) }
+function SameDetails(const A, B: TProjectDetails): Boolean;
+begin
+  Result := (A.Defines = B.Defines) and (A.DebugInfo = B.DebugInfo) and (A.Optimization = B.Optimization) and
+    (A.RangeChecks = B.RangeChecks) and (A.OverflowChecks = B.OverflowChecks) and (A.IOChecks = B.IOChecks) and
+    (A.StackChecks = B.StackChecks) and (A.Assertions = B.Assertions) and (A.HideHints = B.HideHints) and
+    (A.HideWarnings = B.HideWarnings) and (A.DisabledMessages = B.DisabledMessages) and (A.MapFile = B.MapFile) and
+    (A.StripSymbols = B.StripSymbols) and (A.StackSize = B.StackSize);
+end;
+
+function TIdeShell.ReadProjectDetails(const AFolder: string; const AConfig: string): TProjectDetails;
 begin
   Result := Default(TProjectDetails);
   var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
   if not FileExists(ProjectFile) then
     Exit;
-  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
-  if Doc = nil then
+  var Root := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Root = nil then
     Exit;
   try
+    { a configuration's keys over the project's: the lookups go to it first }
+    var Config: TJsonObject := nil;
+    if (AConfig <> '') and Root.Contains('configurations') and Root.O['configurations'].Contains(AConfig) then
+      Config := Root.O['configurations'].O[AConfig];
+    var Has := function(const AName: string): Boolean
+      begin
+        Result := (Assigned(Config) and Config.Contains(AName)) or Root.Contains(AName);
+      end;
+    var Doc := function(const AName: string): TJsonObject
+      begin
+        Result := if Assigned(Config) and Config.Contains(AName) then Config else Root;
+      end;
     var Flag := function(const AName: string): Boolean
       begin
-        Result := Doc.Contains(AName) and Doc.B[AName];
+        Result := Has(AName) and Doc(AName).B[AName];
       end;
-    Result.Optimization := if Doc.Contains('optimization') then EnsureRange(Doc.I['optimization'], 0, 4)
+    { the defines: the project's, or only the configuration's own (they are added to the project's) }
+    var DefinesFrom: TJsonObject := if AConfig = '' then Root else Config;
+    if Assigned(DefinesFrom) and DefinesFrom.Contains('defines') then
+    begin
+      var Items := DefinesFrom.A['defines'];
+      for var Index := 0 to Items.Count - 1 do
+        Result.Defines := Result.Defines + (if Index > 0 then ';' else '') + Items.S[Index];
+    end;
+    Result.DebugInfo := Flag('debugInfo');
+    Result.Optimization := if Has('optimization') then EnsureRange(Doc('optimization').I['optimization'], 0, 4)
       else if Flag('optimize') then 2 else 0;
     Result.RangeChecks := Flag('rangeChecks');
     Result.OverflowChecks := Flag('overflowChecks');
@@ -9865,44 +10059,134 @@ begin
     Result.Assertions := Flag('assertions');
     Result.HideHints := Flag('hideHints');
     Result.HideWarnings := Flag('hideWarnings');
-    if Doc.Contains('disabledMessages') then
+    if Has('disabledMessages') then
     begin
-      var Items := Doc.A['disabledMessages'];
+      var Items := Doc('disabledMessages').A['disabledMessages'];
       for var Index := 0 to Items.Count - 1 do
         Result.DisabledMessages := Result.DisabledMessages + (if Index > 0 then ';' else '') + Items.S[Index];
     end;
     Result.MapFile := Flag('mapFile');
     Result.StripSymbols := Flag('stripSymbols');
-    Result.StackSize := if Doc.Contains('stackSize') then Max(0, Doc.I['stackSize']) else 0;
+    Result.StackSize := if Has('stackSize') then Max(0, Doc('stackSize').I['stackSize']) else 0;
   finally
-    Doc.Free;
+    Root.Free;
   end;
 end;
 
-procedure TIdeShell.WriteProjectDetails(const AFolder: string; const ADetails: TProjectDetails);
+function TIdeShell.ProjectConfigurations(const AFolder: string): TArray<string>;
+begin
+  Result := nil;
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  if not FileExists(ProjectFile) then
+    Exit;
+  var Root := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Root = nil then
+    Exit;
+  try
+    if Root.Contains('configurations') then
+      for var Index := 0 to Root.O['configurations'].Count - 1 do
+        Result := Result + [Root.O['configurations'].Names[Index]];
+  finally
+    Root.Free;
+  end;
+end;
+
+function TIdeShell.ActiveConfiguration(const AFolder: string): string;
+begin
+  Result := ReadProjectSetting(AFolder, 'configuration');
+end;
+
+procedure TIdeShell.SetActiveConfiguration(const AFolder, AName: string);
 begin
   var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
-  var Doc: TJsonObject := nil;
-  if FileExists(ProjectFile) then
-    Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if not FileExists(ProjectFile) then
+    Exit;
+  { Delphi's two, made from the project's own: Debug (no optimization, debug information, assertions, DEBUG) and
+    Release (optimized, RELEASE) }
+  if Length(ProjectConfigurations(AFolder)) = 0 then
+  begin
+    var Base := ReadProjectDetails(AFolder);
+    var Debug := Base;
+    Debug.Defines := 'DEBUG';
+    Debug.Optimization := 0;
+    Debug.DebugInfo := True;
+    Debug.Assertions := True;
+    WriteProjectDetails(AFolder, Debug, 'Debug');
+    var Release := Base;
+    Release.Defines := 'RELEASE';
+    Release.Optimization := 2;
+    Release.DebugInfo := False;
+    Release.Assertions := False;
+    WriteProjectDetails(AFolder, Release, 'Release');
+  end;
+  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
   if Doc = nil then
-    Doc := TJsonObject.Create;
+    Exit;
   try
-    { false and 0 are the defaults: left out }
+    Doc.S['configuration'] := AName;
+    TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
+  Log(SRes(@SLogConfiguration, [AName]));
+  UpdateConfigurationMenu;
+end;
+
+procedure TIdeShell.UpdateConfigurationMenu;
+begin
+  var Active := if FFolder <> '' then ActiveConfiguration(FFolder) else '';
+  for var Index := 0 to Menu.Items.Count - 1 do
+    for var ItemIndex := 0 to Menu.Items[Index].Items.Count - 1 do
+    begin
+      var Item := Menu.Items[Index].Items[ItemIndex];
+      if PlainCaption(Item.Caption) = PlainCaption(SRes(@SCmdProjectConfiguration)) then
+        for var SubIndex := 0 to Item.Items.Count - 1 do
+          Item.Items[SubIndex].Checked := SameText(PlainCaption(Item.Items[SubIndex].Caption), Active);
+    end;
+end;
+
+procedure TIdeShell.WriteProjectDetails(const AFolder: string; const ADetails: TProjectDetails; const AConfig: string);
+begin
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var Root: TJsonObject := nil;
+  if FileExists(ProjectFile) then
+    Root := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Root = nil then
+    Root := TJsonObject.Create;
+  try
+    var Doc := if AConfig = '' then Root else Root.O['configurations'].O[AConfig];
+    var Explicit := AConfig <> '';
+    { the project's: false and 0 are the defaults, left out; a configuration's: every key (its false is meant) }
     var SetFlag := procedure(const AName: string; AValue: Boolean)
       begin
-        if AValue then
-          Doc.B[AName] := True
+        if AValue or Explicit then
+          Doc.B[AName] := AValue
         else if Doc.Contains(AName) then
           Doc.Remove(AName);
       end;
     var SetNumber := procedure(const AName: string; AValue: Integer)
       begin
-        if AValue > 0 then
+        if (AValue > 0) or Explicit then
           Doc.I[AName] := AValue
         else if Doc.Contains(AName) then
           Doc.Remove(AName);
       end;
+    var SetList := procedure(const AName, AText: string)
+      begin
+        var Items := AText.Split([';', ',', ' '], TStringSplitOptions.ExcludeEmpty);
+        if (Length(Items) = 0) and not Explicit then
+        begin
+          if Doc.Contains(AName) then
+            Doc.Remove(AName);
+          Exit;
+        end;
+        var List := Doc.A[AName];
+        List.Clear;
+        for var Item in Items do
+          List.Add(Trim(Item));
+      end;
+    SetList('defines', ADetails.Defines);
+    SetFlag('debugInfo', ADetails.DebugInfo);
     SetNumber('optimization', ADetails.Optimization);
     { the old switch (-O2) follows: lumi build reads "optimization" first }
     SetFlag('optimize', ADetails.Optimization > 0);
@@ -9913,25 +10197,13 @@ begin
     SetFlag('assertions', ADetails.Assertions);
     SetFlag('hideHints', ADetails.HideHints);
     SetFlag('hideWarnings', ADetails.HideWarnings);
-    var Numbers := ADetails.DisabledMessages.Split([';', ',', ' '], TStringSplitOptions.ExcludeEmpty);
-    if Length(Numbers) = 0 then
-    begin
-      if Doc.Contains('disabledMessages') then
-        Doc.Remove('disabledMessages');
-    end
-    else
-    begin
-      var List := Doc.A['disabledMessages'];
-      List.Clear;
-      for var Number in Numbers do
-        List.Add(Trim(Number));
-    end;
+    SetList('disabledMessages', ADetails.DisabledMessages);
     SetFlag('mapFile', ADetails.MapFile);
     SetFlag('stripSymbols', ADetails.StripSymbols);
     SetNumber('stackSize', ADetails.StackSize);
-    TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
+    TFile.WriteAllText(ProjectFile, Root.ToJSON(False), TEncoding.UTF8);
   finally
-    Doc.Free;
+    Root.Free;
   end;
 end;
 
@@ -9961,7 +10233,29 @@ begin
       Page.Visible := Index = 0;
       Holder.Pages := Holder.Pages + [Page];
     end;
-    var Details := ReadProjectDetails(AFolder);
+    { the build configuration whose values the compiler, hints and linker pages show (Delphi's Target) }
+    var State := TProjectOptionsState.Create(Dialog);
+    var ConfigBar := TSCPanel.Create(Dialog);
+    ConfigBar.Parent := Dialog;
+    ConfigBar.Align := alTop;
+    ConfigBar.Height := 44;
+    var ConfigLabel := TSCLabel.Create(Dialog);
+    ConfigLabel.Parent := ConfigBar;
+    ConfigLabel.Caption := SRes(@SProjectConfiguration);
+    ConfigLabel.SetBounds(16, 14, 100, 20);
+    State.Configs := TComboBox.Create(Dialog);
+    State.Configs.Parent := ConfigBar;
+    State.Configs.SetBounds(120, 9, 240, 28);
+    State.Names := [''] + ProjectConfigurations(AFolder);
+    if Length(State.Names) = 1 then
+      State.Names := State.Names + ['Debug', 'Release'];
+    for var Name in State.Names do
+    begin
+      State.Configs.Items.Add(if Name = '' then SRes(@SProjectConfigurationBase) else Name);
+      State.Values := State.Values + [ReadProjectDetails(AFolder, Name)];
+    end;
+    State.Initial := Copy(State.Values);
+    var Details := State.Values[0];
     var LabelOn := procedure(APage: TSCPanel; const ACaption: string; ATop: Integer)
       begin
         var Caption := TSCLabel.Create(Dialog);
@@ -9996,7 +10290,7 @@ begin
     LabelOn(Holder.Pages[1], SRes(@SProjectDefines), 12);
     var Defines := TSCEdit.Create(Dialog);
     Defines.Parent := Holder.Pages[1];
-    Defines.Text := ReadProjectSetting(AFolder, 'defines');
+    Defines.Text := Details.Defines;
     Defines.SetBounds(16, 34, 460, 28);
     LabelOn(Holder.Pages[1], SRes(@SProjectOptimizationLevel), 74);
     var Level := TComboBox.Create(Dialog);
@@ -10006,7 +10300,7 @@ begin
     for var Number := 1 to 4 do
       Level.Items.Add(IntToStr(Number));
     Level.ItemIndex := Details.Optimization;
-    var DebugInfo := BoxOn(Holder.Pages[1], SRes(@SProjectDebugInfo), ReadProjectFlag(AFolder, 'debugInfo'), 16, 136);
+    var DebugInfo := BoxOn(Holder.Pages[1], SRes(@SProjectDebugInfo), Details.DebugInfo, 16, 136);
     var Assertions := BoxOn(Holder.Pages[1], SRes(@SProjectAssertions), Details.Assertions, 16, 164);
     LabelOn(Holder.Pages[1], SRes(@SProjectRuntimeChecks), 200);
     var RangeBox := BoxOn(Holder.Pages[1], SRes(@SProjectRangeChecks), Details.RangeChecks, 28, 224);
@@ -10033,6 +10327,29 @@ begin
     StackSizeBox.SetBounds(16, 102, 160, 28);
     { Run }
     var LeakBox := BoxOn(Holder.Pages[4], SRes(@SProjectLeakReport), LeakReportWanted(AFolder), 16, 12);
+    State.Defines := Defines;
+    State.Messages := MessagesBox;
+    State.Level := Level;
+    State.DebugInfo := DebugInfo;
+    State.Assertions := Assertions;
+    State.RangeBox := RangeBox;
+    State.OverflowBox := OverflowBox;
+    State.IOBox := IOBox;
+    State.StackBox := StackBox;
+    State.HintsBox := HintsBox;
+    State.WarningsBox := WarningsBox;
+    State.MapBox := MapBox;
+    State.StripBox := StripBox;
+    State.StackSize := StackSizeBox;
+    { the active configuration's values first (Delphi's) }
+    var ActiveName := ActiveConfiguration(AFolder);
+    State.Shown := 0;
+    for var Index := 1 to High(State.Names) do
+      if SameText(State.Names[Index], ActiveName) then
+        State.Shown := Index;
+    State.Configs.ItemIndex := State.Shown;
+    State.Fill(State.Values[State.Shown]);
+    State.Configs.OnChange := State.ConfigChange;
     Holder.Tree.OnSelectionChange := Holder.TreeSelected;
     if (APage > 0) and (APage < Holder.Tree.RootNodes.Count) then
     begin
@@ -10043,21 +10360,20 @@ begin
     if Dialog.ShowModal = mrOk then
     begin
       WriteProjectSettings(AFolder, Edits[0].Text, Edits[1].Text, Edits[2].Text);
-      WriteCompilerOptions(AFolder, Defines.Text, Level.ItemIndex > 0, DebugInfo.Checked);
       WriteLeakReportWanted(AFolder, LeakBox.Checked);
-      Details.Optimization := Max(0, Level.ItemIndex);
-      Details.Assertions := Assertions.Checked;
-      Details.RangeChecks := RangeBox.Checked;
-      Details.OverflowChecks := OverflowBox.Checked;
-      Details.IOChecks := IOBox.Checked;
-      Details.StackChecks := StackBox.Checked;
-      Details.HideHints := not HintsBox.Checked;
-      Details.HideWarnings := not WarningsBox.Checked;
-      Details.DisabledMessages := Trim(MessagesBox.Text);
-      Details.MapFile := MapBox.Checked;
-      Details.StripSymbols := StripBox.Checked;
-      Details.StackSize := Round(StackSizeBox.Value) * 1024;
-      WriteProjectDetails(AFolder, Details);
+      State.Values[State.Shown] := State.Harvest;
+      WriteProjectDetails(AFolder, State.Values[0]);
+      { a configuration: written when the project has it or its values were changed }
+      var Existing := ProjectConfigurations(AFolder);
+      for var Index := 1 to High(State.Names) do
+      begin
+        var Listed := False;
+        for var Name in Existing do
+          if SameText(Name, State.Names[Index]) then
+            Listed := True;
+        if Listed or not SameDetails(State.Values[Index], State.Initial[Index]) then
+          WriteProjectDetails(AFolder, State.Values[Index], State.Names[Index]);
+      end;
     end;
   finally
     Dialog.Free;
@@ -11165,10 +11481,39 @@ begin
 end;
 
 { F12: from a unit to its form file (X.pas -> X.form) and back }
+function TIdeShell.FormTextShowing: Boolean;
+begin
+  var Design := DesignOnPage(Tabs.ActivePage);
+  Result := Assigned(Design) and Assigned(Design.TextEditor) and Design.TextEditor.Visible;
+end;
+
 procedure TIdeShell.ToggleFormUnit;
 begin
   { the tab's design: in front or behind its code, on the same tab }
   var Design := DesignOnPage(Tabs.ActivePage);
+  { the form as text: it and the code in turn (Delphi's F12), the design made again only by Alt+F12 }
+  if Assigned(Design) and Assigned(Design.TextEditor) then
+  begin
+    if Design.TextEditor.Visible then
+    begin
+      Design.TextEditor.Visible := False;
+      StructureSignature := '';
+      RefreshCodeStructure;
+      if Assigned(ActiveEditor) and ActiveEditor.CanFocus then
+        ActiveEditor.SetFocus;
+    end
+    else
+    begin
+      Design.TextEditor.Visible := True;
+      Design.TextEditor.BringToFront;
+      if Design.TextEditor.CanFocus then
+        Design.TextEditor.SetFocus;
+    end;
+    UpdateChrome;
+    { the Code / Design tabs below as the side in front }
+    UpdateStatus(nil);
+    Exit;
+  end;
   if Assigned(Design) then
   begin
     if Design.Showing and (ActiveEditor = nil) then
@@ -11930,6 +12275,92 @@ begin
       for var Folder in TDirectory.GetDirectories(Library_) do
         if (Length(TDirectory.GetFiles(Folder, '*.form')) > 0) and not IsListed(ExtractFileName(Folder), Result) then
           Result := Result + [ExtractFileName(Folder)];
+end;
+
+procedure TIdeShell.ApplyRepositoryChanges(const AOld, AItems: TArray<string>);
+begin
+  for var Index := 0 to Min(High(AOld), High(AItems)) do
+  begin
+    var Folder := TPath.Combine(RepositoryFolder, AOld[Index]);
+    if not DirectoryExists(Folder) then
+      Continue;
+    if AItems[Index] = '' then
+      TDirectory.Delete(Folder, True)
+    else if not SameText(AItems[Index], AOld[Index]) then
+      TDirectory.Move(Folder, TPath.Combine(RepositoryFolder, AItems[Index]));
+  end;
+end;
+
+procedure TIdeShell.RepositoryDialog;
+begin
+  var Old: TArray<string> := nil;
+  if DirectoryExists(RepositoryFolder) then
+    for var Folder in TDirectory.GetDirectories(RepositoryFolder) do
+      if Length(TDirectory.GetFiles(Folder, '*.form')) > 0 then
+        Old := Old + [ExtractFileName(Folder)];
+  var Items := Copy(Old);
+  var Dialog := ModalDialog(PlainCaption(SRes(@SCmdToolsRepository)), 480, 400);
+  try
+    var List := TListBox.Create(Dialog);
+    List.Parent := Dialog;
+    List.SetBounds(12, 12, 452, 300);
+    for var Item in Items do
+      List.Items.Add(Item);
+    { the list's rows: the items not deleted, in order }
+    var RowItem := function(ARow: Integer): Integer
+      begin
+        Result := -1;
+        for var Index := 0 to High(Items) do
+          if Items[Index] <> '' then
+          begin
+            if ARow = 0 then
+              Exit(Index);
+            Dec(ARow);
+          end;
+      end;
+    var Rename := TSCButton.Create(Dialog);
+    Rename.Parent := Dialog;
+    Rename.Caption := SRes(@SFilesRename);
+    Rename.SetBounds(12, 320, 140, 28);
+    Rename.OnClick := ToolButtonHandler(procedure
+      begin
+        var Index := RowItem(List.SelectedIndex);
+        if Index < 0 then
+          Exit;
+        var Name := Items[Index];
+        if not SCInputQuery(PlainCaption(SRes(@SFilesRename)), SRes(@SRenameNewName), Name) then
+          Exit;
+        Name := Trim(Name);
+        { a folder's name, not one the list has already }
+        if (Name = '') or (Name.IndexOfAny(['\', '/', ':', '*', '?', '"', '<', '>', '|']) >= 0) or
+          (not SameText(Name, Items[Index]) and IsListed(Name, Items)) then
+          Exit;
+        Items[Index] := Name;
+        List.Items[List.SelectedIndex].Caption := Name;
+      end);
+    var Remove := TSCButton.Create(Dialog);
+    Remove.Parent := Dialog;
+    Remove.Caption := SRes(@SToolRemove);
+    Remove.SetBounds(160, 320, 96, 28);
+    Remove.OnClick := ToolButtonHandler(procedure
+      begin
+        var Row := List.SelectedIndex;
+        var Index := RowItem(Row);
+        if Index < 0 then
+          Exit;
+        if MessageBoxW(Dialog.Handle, PWideChar(UnicodeString(SRes(@SRepositoryAskDelete, [Items[Index]]))),
+          PWideChar(UnicodeString(SRes(@SShellCaption))), MB_YESNO or MB_ICONQUESTION) <> IDYES then
+          Exit;
+        Items[Index] := '';
+        List.Items.Delete(Row);
+      end);
+    DialogButtons(Dialog);
+    if Dialog.ShowModal <> mrOk then
+      Exit;
+    ApplyRepositoryChanges(Old, Items);
+  finally
+    Dialog.Free;
+  end;
 end;
 
 function TIdeShell.RepositoryItemFolder(const ATitle: string): string;
@@ -13411,6 +13842,14 @@ begin
     Result := Result + [Current];
 end;
 
+{ a uses clause, a unit on each line (the IDE's own code) }
+function UsesClause(const AUnits: array of string): string;
+begin
+  Result := 'uses';
+  for var Index := 0 to High(AUnits) do
+    Result := Result + sLineBreak + '  ' + AUnits[Index] + (if Index < High(AUnits) then ',' else ';');
+end;
+
 procedure TIdeShell.AddToProgram(const AUnitName: string);
 begin
   var ProjectFile := IncludeTrailingPathDelimiter(FFolder) + 'lumi.json';
@@ -13452,16 +13891,23 @@ begin
       for var Index := UsesLine to Lines.Count - 1 do
         if Pos(';', Lines[Index]) > 0 then
         begin
+          { each one on a line of its own, indented as the last one }
           var At := Pos(';', Lines[Index]);
-          Lines[Index] := Copy(Lines[Index], 1, At - 1) + ', ' + string.Join(', ', Needed) + Copy(Lines[Index], At, MaxInt);
+          var Indent := if Index > UsesLine then Copy(Lines[Index], 1, Length(Lines[Index]) - Length(TrimLeft(Lines[Index])))
+            else '  ';
+          var Tail := Copy(Lines[Index], At, MaxInt);
+          Lines[Index] := Copy(Lines[Index], 1, At - 1) + ',';
+          for var Added := 0 to High(Needed) do
+            Lines.Insert(Index + 1 + Added, Indent + Needed[Added] + (if Added < High(Needed) then ',' else Tail));
           Break;
         end;
     end
     else if ProgramLine >= 0 then
     begin
       Lines.Insert(ProgramLine + 1, '');
-      Lines.Insert(ProgramLine + 2, 'uses');
-      Lines.Insert(ProgramLine + 3, '  ' + string.Join(', ', Needed) + ';');
+      var Clause := UsesClause(Needed).Split([sLineBreak]);
+      for var Added := 0 to High(Clause) do
+        Lines.Insert(ProgramLine + 2 + Added, Clause[Added]);
     end;
     { the form check first thing in the program's block (its last "begin") }
     if not Text.Contains('handleformcheck') then
@@ -13491,7 +13937,7 @@ begin
   TFile.WriteAllText(Folder + Name + '.pas',
     'unit ' + Name + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
-    'uses' + sLineBreak + '  Classes, UI.Forms, UI.StdCtrls, UI.FormFile;' + sLineBreak + sLineBreak +
+    UsesClause(['Classes', 'UI.Forms', 'UI.StdCtrls', 'UI.FormFile']) + sLineBreak + sLineBreak +
     'type' + sLineBreak + '  T' + Name + ' = class(TForm)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
     'var' + sLineBreak + '  ' + Name + 'Instance: T' + Name + ';' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak +
@@ -13609,7 +14055,7 @@ begin
   TFile.WriteAllText(Folder + Name + '.pas',
     'unit ' + Name + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
-    'uses' + sLineBreak + '  Classes, UI.ExtCtrls, UI.FormFile;' + sLineBreak + sLineBreak +
+    UsesClause(['Classes', 'UI.ExtCtrls', 'UI.FormFile']) + sLineBreak + sLineBreak +
     'type' + sLineBreak + '  T' + Name + ' = class(TDataModule)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
     'var' + sLineBreak + '  ' + Name + 'Instance: T' + Name + ';' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak +
@@ -13632,7 +14078,7 @@ begin
   TFile.WriteAllText(Folder + Name + '.pas',
     'unit ' + Name + ';' + sLineBreak + sLineBreak +
     'interface' + sLineBreak + sLineBreak +
-    'uses' + sLineBreak + '  Classes, UI.ExtCtrls, UI.StdCtrls, UI.FormFile;' + sLineBreak + sLineBreak +
+    UsesClause(['Classes', 'UI.ExtCtrls', 'UI.StdCtrls', 'UI.FormFile']) + sLineBreak + sLineBreak +
     'type' + sLineBreak + '  T' + Name + ' = class(TFrame)' + sLineBreak + '  published' + sLineBreak + '  end;' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak +
     '{$embedstr ' + Name + 'Def ''' + Name + '.form''}' + sLineBreak + sLineBreak +
@@ -14874,7 +15320,8 @@ begin
         if InAt > 0 then
           After := InAt + Length(Last.Detail);
       end;
-      InsertText(AEditor, GetPosition(After, Last.Line - 1), ', ' + AUnit);
+      { on a line of its own, indented as the last one }
+      InsertText(AEditor, GetPosition(After, Last.Line - 1), ',' + sLineBreak + StringOfChar(' ', Max(Last.Column - 1, 2)) + AUnit);
       AEditor.TextPosition := Caret;
     end
     else
@@ -17875,9 +18322,11 @@ begin
   end;
   UnitName := ChangeFileExt(ExtractFileName(Result), '');
   var AncestorUnit := AAncestor.UnitName;
-  var UsesList := if SameText(AncestorUnit, 'Classes') then 'Classes' else 'Classes, ' + AncestorUnit;
-  TFile.WriteAllText(Result, 'unit ' + UnitName + ';' + sLineBreak + sLineBreak + 'interface' + sLineBreak + sLineBreak + 'uses' + sLineBreak +
-    '  ' + UsesList + ';' + sLineBreak + sLineBreak + 'type' + sLineBreak + '  ' + AClassName + ' = class(' + AAncestor.ClassName + ')' +
+  var UsesList: TArray<string> := ['Classes'];
+  if not SameText(AncestorUnit, 'Classes') then
+    UsesList := UsesList + [AncestorUnit];
+  TFile.WriteAllText(Result, 'unit ' + UnitName + ';' + sLineBreak + sLineBreak + 'interface' + sLineBreak + sLineBreak +
+    UsesClause(UsesList) + sLineBreak + sLineBreak + 'type' + sLineBreak + '  ' + AClassName + ' = class(' + AAncestor.ClassName + ')' +
     sLineBreak + '  private' + sLineBreak + sLineBreak + '  protected' + sLineBreak + sLineBreak + '  public' + sLineBreak + sLineBreak +
     '  published' + sLineBreak + sLineBreak + '  end;' + sLineBreak + sLineBreak + 'procedure Register;' + sLineBreak + sLineBreak +
     'implementation' + sLineBreak + sLineBreak + 'procedure Register;' + sLineBreak + 'begin' + sLineBreak + '  RegisterComponents(''' +
@@ -19632,19 +20081,23 @@ begin
     GitList.Items.EndUpdate;
   end;
   { the project tree: the code as the file's badge }
-  if Tree.RootNodes.Count > 0 then
-  begin
-    var Root := TTreeNode(Tree.RootNodes.Items[0]);
-    for var Index := 0 to Root.Children.Count - 1 do
+  { every file's node, a form under its unit too }
+  var MarkNodes: TProc<TTreeNode>;
+  MarkNodes := procedure(AParent: TTreeNode)
     begin
-      var Node := TTreeNode(Root.Children.Items[Index]);
-      var Code := '';
-      for var Changed := 0 to High(GitPaths) do
-        if SameText(GitPaths[Changed], Node.Hint) then
-          Code := GitCodes[Changed];
-      Node.Badge := Code;
+      for var Index := 0 to AParent.Children.Count - 1 do
+      begin
+        var Node := TTreeNode(AParent.Children.Items[Index]);
+        var Code := '';
+        for var Changed := 0 to High(GitPaths) do
+          if SameText(GitPaths[Changed], Node.Hint) then
+            Code := GitCodes[Changed];
+        Node.Badge := Code;
+        MarkNodes(Node);
+      end;
     end;
-  end;
+  if Tree.RootNodes.Count > 0 then
+    MarkNodes(TTreeNode(Tree.RootNodes.Items[0]));
   var Panel := StatusBar.Panels.Find('git');
   if Assigned(Panel) then
     Panel.Text := GitBranch;
@@ -21858,19 +22311,16 @@ begin
       Shell.OpenFolder(Project);
       Pump;
       var Root := TTreeNode(Shell.Tree.RootNodes.Items[0]);
-      Check('project', Root.Children.Count = 2, 'files=' + IntToStr(Root.Children.Count));
+      { nothing listed: Hello.pas is the program (Project > View Source), lumi.json the project itself }
+      Check('project', Root.Children.Count = 0, 'files=' + IntToStr(Root.Children.Count));
 
-      { the user's double click on Hello.pas }
-      var MainNode: TTreeNode := nil;
-      for var Index := 0 to Root.Children.Count - 1 do
-        if Root.Children.Items[Index].Text = 'Hello.pas' then
-          MainNode := Root.Children.Items[Index];
-      Shell.TreeNodeDblClick(MainNode);
+      { the program: Project > View Source (Delphi's; it is not in the tree) }
+      ExecuteCommand('project.viewSource');
       Pump;
       var Editor := Shell.ActiveEditor;
       Check('open', Assigned(Editor) and (Editor.Lines.Count >= 5),
         if Assigned(Editor) then 'lines=' + IntToStr(Editor.Lines.Count) else 'no editor');
-      Shell.TreeNodeDblClick(MainNode);
+      ExecuteCommand('project.viewSource');
       Pump;
       Check('one tab', Shell.Tabs.PageCount = 1, 'tabs=' + IntToStr(Shell.Tabs.PageCount));
 
@@ -23127,6 +23577,28 @@ begin
         DetailsBack.HideHints and (DetailsBack.DisabledMessages = '5025;5027') and DetailsBack.MapFile and
         not Cleared.Contains('optimization') and not Cleared.Contains('"optimize"') and not Cleared.Contains('rangeChecks'),
         DetailsText);
+      { build configurations (Delphi's Debug and Release): made from the project's, each one's keys over it, the active
+        one set; a configuration's false written (it overrides the project's true) }
+      var ConfigFolder := TPath.Combine(ExtractFilePath(MainFile), 'configurations-check');
+      ForceDirectories(ConfigFolder);
+      TFile.WriteAllText(TPath.Combine(ConfigFolder, 'lumi.json'), '{ "main": "P.dpr", "rangeChecks": true, "defines": ["BASE"] }',
+        TEncoding.UTF8);
+      Shell.SetActiveConfiguration(ConfigFolder, 'Release');
+      var MadeConfigs := string.Join(',', Shell.ProjectConfigurations(ConfigFolder));
+      var ReleaseDetails := Shell.ReadProjectDetails(ConfigFolder, 'Release');
+      var DebugDetails := Shell.ReadProjectDetails(ConfigFolder, 'Debug');
+      var NoRange := ReleaseDetails;
+      NoRange.RangeChecks := False;
+      Shell.WriteProjectDetails(ConfigFolder, NoRange, 'Release');
+      var ReleaseAfter := Shell.ReadProjectDetails(ConfigFolder, 'Release');
+      var BaseAfter := Shell.ReadProjectDetails(ConfigFolder);
+      var ActiveAfter := Shell.ActiveConfiguration(ConfigFolder);
+      TDirectory.Delete(ConfigFolder, True);
+      Check('build configurations', (MadeConfigs = 'Debug,Release') and (ActiveAfter = 'Release') and
+        (ReleaseDetails.Optimization = 2) and not ReleaseDetails.DebugInfo and ReleaseDetails.RangeChecks and
+        (ReleaseDetails.Defines = 'RELEASE') and DebugDetails.DebugInfo and (DebugDetails.Optimization = 0) and
+        DebugDetails.Assertions and not ReleaseAfter.RangeChecks and BaseAfter.RangeChecks and (BaseAfter.Defines = 'BASE'),
+        MadeConfigs + ' ' + ActiveAfter + ' ' + ReleaseDetails.Defines);
       { Project > Default Options: a new project's lumi.json from them, its own main file, paths "." when not set }
       var KeptDefaultFolder := Shell.DefaultProjectFolder;
       Shell.DefaultProjectFolder := TPath.Combine(ExtractFilePath(MainFile), 'defaultproject-check');
@@ -23236,6 +23708,14 @@ begin
         Shell.Tabs.ActivePage := UsedDesign.Page;
         ExecuteCommand('file.close');
       end;
+      { Tools > Repository: an item of its own renamed, then deleted (CheckItem is the later checks') }
+      Shell.AddToRepository(ExtractFilePath(MainFile) + 'Form1.form', 'RenameCheck');
+      Shell.ApplyRepositoryChanges(['RenameCheck'], ['Renamed']);
+      var RenamedListed := string.Join(',', Shell.RepositoryItems);
+      Shell.ApplyRepositoryChanges(['Renamed'], ['']);
+      var DeletedListed := string.Join(',', Shell.RepositoryItems);
+      Check('tools repository: rename, delete', (RenamedListed = 'CheckItem,Renamed') and (DeletedListed = 'CheckItem') and
+        not DirectoryExists(TPath.Combine(Shell.RepositoryFolder, 'Renamed')), RenamedListed + ' / ' + DeletedListed);
       { Project > Languages: a unit's resource strings into en's file and the registering unit; the project built
         with it; a translation kept by an update that adds a new string; the language removed }
       var LangUnit := ExtractFilePath(MainFile) + 'Greeting.pas';
@@ -24406,11 +24886,11 @@ begin
         CompletionEditor.Lines[10] := '  TButton';
         CompletionEditor.TextPosition := GetPosition(Length('  TButton') + 1, 10);
         var ButtonUnit := Shell.CompletionUsesUnit(CompletionEditor, 'TButton');
-        Check('completion adds the unit', (ButtonUnit = 'UI.StdCtrls') and CompletionEditor.Text.Contains('Classes, SCJson, UI.StdCtrls;'),
+        Check('completion adds the unit', (ButtonUnit = 'UI.StdCtrls') and CompletionEditor.Text.Contains('  Classes,' + sLineBreak + '  SCJson,' + sLineBreak + '  UI.StdCtrls;'),
           ButtonUnit + ' / ' + string.Join(',', Shell.UnitsDeclaring(CompletionEditor, 'TButton')));
         Check('find unit', JsonUnits.Contains('SCJson') and AddedOnce and not AddedTwice and (AutoAdded = '') and
-          CompletionEditor.Lines[6].StartsWith('  Classes, SCJson') and (CompletionEditor.Lines[3] = '  SysUtils;'),
-          JsonUnits + ' / ' + CompletionEditor.Lines[6]);
+          (CompletionEditor.Lines[6] = '  Classes,') and CompletionEditor.Lines[7].StartsWith('  SCJson') and
+          (CompletionEditor.Lines[3] = '  SysUtils;'), JsonUnits + ' / ' + CompletionEditor.Lines[6] + ' / ' + CompletionEditor.Lines[7]);
         { declaration tip over Radius (the find-declaration text again) }
         CompletionEditor.Text := 'unit Shapes;' + sLineBreak + 'interface' + sLineBreak + 'type' + sLineBreak +
           '  TCircle = class' + sLineBreak + '    property Radius: Integer read FRadius;' + sLineBreak + '  end;' + sLineBreak +
@@ -25260,6 +25740,14 @@ begin
       var TextColoured := Assigned(AsText) and Assigned(AsText.Highlighter) and AsText.Highlighter.Loaded;
       if Assigned(AsText) then
         AsText.Text := AsText.Text.Replace('Caption = "Form1"', 'Caption = "Edited"');
+      { F12 from the form's text: the code, then the text again (user: the code could not be reached) }
+      ExecuteCommand('view.toggleFormUnit');
+      var CodeReached := not Shell.FormTextShowing and (Shell.ActiveDesign = nil) and (Shell.ViewTabs.TabIndex = 0);
+      ExecuteCommand('view.toggleFormUnit');
+      var TextAgain := Shell.FormTextShowing and (Shell.ViewTabs.TabIndex = 1) and Assigned(AsText) and
+        (Pos('Caption = "Edited"', AsText.Text) > 0);
+      Check('view as text: F12 to the code and back', CodeReached and TextAgain,
+        BoolToStr(CodeReached, True) + ' ' + BoolToStr(TextAgain, True));
       var BackResult := '';
       try
         BackResult := ExecuteCommand('designer.viewAsText');
@@ -25271,6 +25759,29 @@ begin
         (if Assigned(NewDesign) then NewDesign.Surface.Caption else 'no design: ' + BackResult + ' shown=' + BoolToStr(TextShown, True)) +
         ' coloured=' + BoolToStr(TextColoured, True));
       Shell.SaveAll;
+      { the project tree as Delphi's: the form under its unit, not beside it }
+      Shell.FillProjectTree;
+      var FormUnder := '';
+      var FormBeside := False;
+      var LookNodes: TProc<TTreeNode>;
+      LookNodes := procedure(AParent: TTreeNode)
+        begin
+          for var Index := 0 to AParent.Children.Count - 1 do
+          begin
+            var Node := TTreeNode(AParent.Children.Items[Index]);
+            if Node.Text = 'Form1.form' then
+              FormBeside := True;
+            for var Inner := 0 to Node.Children.Count - 1 do
+              if TTreeNode(Node.Children.Items[Inner]).Text = 'Form1.form' then
+                FormUnder := Node.Text;
+            if not SameText(ExtractFileExt(Node.Text), '.pas') then
+              LookNodes(Node);
+          end;
+        end;
+      for var Index := 0 to Shell.Tree.RootNodes.Count - 1 do
+        LookNodes(TTreeNode(Shell.Tree.RootNodes.Items[Index]));
+      Check('project tree: the form under its unit', (FormUnder = 'Form1.pas') and not FormBeside,
+        FormUnder + ' beside=' + BoolToStr(FormBeside, True));
       ExecuteCommand('file.close');
       var BuiltWithForm := ExecuteCommand('ide.build');
       Check('new form in the program: it builds', (Pos('"ok":true', BuiltWithForm) > 0) and

@@ -191,6 +191,9 @@ resourcestring
   SCmdProjectLanguagesUpdate = '언어 파일 갱신(&U)';
   SCmdProjectDeployment = '배포(&D)';
   SCmdProjectAddToRepository = '저장소에 추가(&E)...';
+  SCmdProjectConfiguration = '빌드 구성(&K)';
+  SCmdProjectConfigurationDebug = 'Debug';
+  SCmdProjectConfigurationRelease = 'Release';
   SCmdProjectOptions = '옵션(&O)...';
   SCmdProjectDefaultOptions = '기본 옵션(&P)...';
   SCmdRun = '실행(&R)';
@@ -235,6 +238,7 @@ resourcestring
   SCmdToolsKeymapDefault = '기본(델파이)(&D)';
   SCmdToolsKeymapVisualStudio = 'Visual Studio(&V)';
   SCmdToolsPackageManager = '패키지 관리자(&G)...';
+  SCmdToolsRepository = '저장소(&Y)...';
   SCmdToolsTemplateLibraries = '템플릿 라이브러리(&L)...';
   SCmdToolsImportDelphiSettings = '델파이 설정 가져오기(&D)...';
   SCmdToolsConfigureTools = '도구 구성(&C)...';
@@ -265,7 +269,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..288] of TMenuEntry = (
+  MenuEntries: array[0..292] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -484,6 +488,9 @@ const
     (Level: 1; Id: 'project.deployment'; Title: @SCmdProjectDeployment; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.addToRepository'; Title: @SCmdProjectAddToRepository; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'project.configuration'; Title: @SCmdProjectConfiguration; Shortcut: ''; IsMenu: True),
+    (Level: 2; Id: 'project.configuration.debug'; Title: @SCmdProjectConfigurationDebug; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'project.configuration.release'; Title: @SCmdProjectConfigurationRelease; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'project.options'; Title: @SCmdProjectOptions; Shortcut: 'Shift+Ctrl+F11'; IsMenu: False),
     (Level: 1; Id: 'project.defaultOptions'; Title: @SCmdProjectDefaultOptions; Shortcut: ''; IsMenu: False),
     (Level: 0; Id: 'run'; Title: @SCmdRun; Shortcut: ''; IsMenu: True),
@@ -537,6 +544,7 @@ const
     (Level: 2; Id: 'tools.keymap.visualStudio'; Title: @SCmdToolsKeymapVisualStudio; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'tools.packageManager'; Title: @SCmdToolsPackageManager; Shortcut: ''; IsMenu: False),
+    (Level: 1; Id: 'tools.repository'; Title: @SCmdToolsRepository; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'tools.templateLibraries'; Title: @SCmdToolsTemplateLibraries; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: '-'; Title: nil; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'tools.importDelphiSettings'; Title: @SCmdToolsImportDelphiSettings; Shortcut: ''; IsMenu: False),
@@ -755,7 +763,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..233] of TSCResStringItem = (
+  IdeMenuItems: array[0..237] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -933,6 +941,9 @@ const
     (Res: @SCmdProjectLanguagesUpdate; Name: 'SCmdProjectLanguagesUpdate'),
     (Res: @SCmdProjectDeployment; Name: 'SCmdProjectDeployment'),
     (Res: @SCmdProjectAddToRepository; Name: 'SCmdProjectAddToRepository'),
+    (Res: @SCmdProjectConfiguration; Name: 'SCmdProjectConfiguration'),
+    (Res: @SCmdProjectConfigurationDebug; Name: 'SCmdProjectConfigurationDebug'),
+    (Res: @SCmdProjectConfigurationRelease; Name: 'SCmdProjectConfigurationRelease'),
     (Res: @SCmdProjectOptions; Name: 'SCmdProjectOptions'),
     (Res: @SCmdProjectDefaultOptions; Name: 'SCmdProjectDefaultOptions'),
     (Res: @SCmdRun; Name: 'SCmdRun'),
@@ -977,6 +988,7 @@ const
     (Res: @SCmdToolsKeymapDefault; Name: 'SCmdToolsKeymapDefault'),
     (Res: @SCmdToolsKeymapVisualStudio; Name: 'SCmdToolsKeymapVisualStudio'),
     (Res: @SCmdToolsPackageManager; Name: 'SCmdToolsPackageManager'),
+    (Res: @SCmdToolsRepository; Name: 'SCmdToolsRepository'),
     (Res: @SCmdToolsTemplateLibraries; Name: 'SCmdToolsTemplateLibraries'),
     (Res: @SCmdToolsImportDelphiSettings; Name: 'SCmdToolsImportDelphiSettings'),
     (Res: @SCmdToolsConfigureTools; Name: 'SCmdToolsConfigureTools'),

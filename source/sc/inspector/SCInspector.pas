@@ -3643,7 +3643,7 @@ begin
   end;
 
   var LRect := RowRect(AIndex);
-  Winapi.Windows.InvalidateRect(Handle, @LRect, False);
+  Invalidate;  { the control's own: Handle is a message-only window (windowless SC), InvalidateRect on it paints nothing }
 end;
 
 procedure TSCCustomObjectInspector.UpdateEditorBounds;

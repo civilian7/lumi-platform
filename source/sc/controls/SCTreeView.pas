@@ -1778,7 +1778,7 @@ begin
   if HandleAllocated then
   begin
     var LR := Rect(0, EffectiveHeaderHeight, Width, Height);
-    InvalidateRect(Handle, @LR, False);
+    Invalidate;  { the control's own: Handle is a message-only window (windowless SC), InvalidateRect on it paints nothing }
   end;
 end;
 
@@ -3371,7 +3371,7 @@ begin
   if HandleAllocated then
   begin
     LR := Rect(0, EffectiveHeaderHeight, Width, Height);
-    InvalidateRect(Handle, @LR, False);
+    Invalidate;  { the control's own: Handle is a message-only window (windowless SC), InvalidateRect on it paints nothing }
   end;
 end;
 
@@ -3919,7 +3919,7 @@ begin
     if HandleAllocated then
     begin
       var LR := Rect(0, EffectiveHeaderHeight, Width, Height);
-      InvalidateRect(Handle, @LR, False);
+      Invalidate;  { the control's own: Handle is a message-only window (windowless SC), InvalidateRect on it paints nothing }
     end;
   end;
 end;

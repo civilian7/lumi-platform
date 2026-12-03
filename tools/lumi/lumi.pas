@@ -95,6 +95,10 @@ var
   ProjectDisabledMessages: TStringArray;
   ProjectMapFile, ProjectStripSymbols: Boolean;
   ProjectStackSize: Integer;
+  { Delphi's build configurations: lumi.json "configurations" (an object per name: "Debug", "Release"), each one's keys
+    over the project's; the one built: --config=<name>, else lumi.json "configuration" ('' none: the project's keys) }
+  ConfigName: string;
+  BuiltConfig: string;
 
 procedure AddDiag(const AFile: string; ALine, ACol: Integer; const ASeverity, ACode, AMessage: string);
 var
@@ -1139,6 +1143,36 @@ begin
   finally
     S.Free;
   end;
+  { the build configuration's keys over the project's }
+  BuiltConfig := ConfigName;
+  if BuiltConfig = '' then
+    BuiltConfig := UTF8Decode(Project.Get('configuration', ''));
+  var Configs := Project.Get('configurations', TJSONObject(nil));
+  if (BuiltConfig <> '') and Assigned(Configs) then
+  begin
+    var Config := Configs.Get(UTF8Encode(BuiltConfig), TJSONObject(nil));
+    if Config = nil then
+      raise Exception.Create('no build configuration "' + BuiltConfig + '" in lumi.json');
+    for I := 0 to Config.Count - 1 do
+    begin
+      var At := Project.IndexOfName(Config.Names[I]);
+      { the configuration's defines are added to the project's (Delphi's); every other key replaces }
+      if (Config.Names[I] = 'defines') and (At >= 0) and (Project.Items[At] is TJSONArray) and
+        (Config.Items[I] is TJSONArray) then
+      begin
+        var Own := TJSONArray(Project.Items[At]);
+        var Added := TJSONArray(Config.Items[I]);
+        for var Item := 0 to Added.Count - 1 do
+          Own.Add(Added.Strings[Item]);
+        Continue;
+      end;
+      if At >= 0 then
+        Project.Delete(At);
+      Project.Add(Config.Names[I], Config.Items[I].Clone);
+    end;
+  end
+  else if ConfigName <> '' then
+    raise Exception.Create('no build configurations in lumi.json (--config=' + ConfigName + ')');
   UnitScopes := nil;
   A := Project.Get('unitScopes', TJSONArray(nil));
   if Assigned(A) then
@@ -2120,6 +2154,7 @@ begin
     else if Arg = '--fix' then FixMode := True
     else if Arg = '--progress' then ProgressMode := True
     else if Arg = '--debug' then DebugBuild := True
+    else if Arg.StartsWith('--config=') then ConfigName := Copy(Arg, Length('--config=') + 1, MaxInt)
     else ProjectDir := Arg;
   end;
   if ProjectDir = '' then ProjectDir := GetCurrentDir;

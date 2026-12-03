@@ -232,6 +232,9 @@ project|프로젝트(&P)|&Project|
   project.deployment|배포(&D)|&Deployment|
   project.addToRepository|저장소에 추가(&E)...|Add to R&epository...|
   -
+  project.configuration|빌드 구성(&K)|Build Confi&guration|
+    project.configuration.debug|Debug|Debug|
+    project.configuration.release|Release|Release|
   project.options|옵션(&O)...|&Options...|Shift+Ctrl+F11
   project.defaultOptions|기본 옵션(&P)...|Default O&ptions...|
 run|실행(&R)|&Run|
@@ -285,6 +288,7 @@ tools|도구(&T)|&Tools|
     tools.keymap.visualStudio|Visual Studio(&V)|&Visual Studio|
   -
   tools.packageManager|패키지 관리자(&G)...|Packa&ge Manager...|
+  tools.repository|저장소(&Y)...|Repositor&y...|
   tools.templateLibraries|템플릿 라이브러리(&L)...|Template &Libraries...|
   -
   tools.importDelphiSettings|델파이 설정 가져오기(&D)...|Import &Delphi Settings...|

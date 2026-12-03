@@ -360,7 +360,7 @@ end;
 
 { the file:line's statement addresses, loaded; the line they are on }
 procedure SetBreakpoint(const AFile: string; ALine: Integer; const ACondition: string = ''; APassCount: Integer = 0;
-  ANoBreak: Boolean = False; const ALog: string = ''; const AEval: string = '');
+  ANoBreak: Boolean = False; const ALog: string = ''; const AEval: string = ''; AQuiet: Boolean = False);
 begin
   var Actual: Integer;
   var Addresses := Lines.AddressesOf(AFile, ALine, Actual);
@@ -382,7 +382,10 @@ begin
       Breakpoints[Index] := Breakpoint;
     end;
   end;
-  Emit(Result_);
+  if AQuiet then
+    Result_.Free
+  else
+    Emit(Result_);
 end;
 
 { run to cursor: a temporary breakpoint that stops (the first address of the line) }
@@ -527,7 +530,7 @@ begin
   var Line: Integer;
   LineAtAny(AAddress, FileName, Line);
   Emit(TJSONObject.Create(['event', 'stopped', 'reason', AReason, 'file', FileName, 'line', Line, 'address',
-    '$' + IntToHex(AAddress, 16), 'thread', StopThread]));
+    '$' + IntToHex(AAddress, 16), 'thread', StopThread, 'process', ProcessId]));
   Stopped := True;
 end;
 
@@ -813,6 +816,218 @@ begin
   Result := True;
 end;
 
+{ Delphi's Debug spawned processes (LUMIDBG_CHILDREN=1): the processes the program starts are debugged too. Each
+  process has its own state - its handle, lines, breakpoints, threads, modules, variables, data breakpoints, a step
+  under way; the one an event (or the stop) is of is swapped into the globals the rest of the debugger works with }
+type
+  TProcessState = class
+    Id: Cardinal;
+    Handle, MainThread: THandle;
+    MainThreadId: Cardinal;
+    Lines: TLineTable;
+    LoadOffset: Int64;
+    Breakpoints: TList<TBreakpoint>;
+    Threads: TDictionary<Cardinal, THandle>;
+    ModuleLines: TList<TLineTable>;
+    ModuleOffsets: TList<Int64>;
+    ModuleInfos: TList<TDebugInfo>;
+    LoadedBases: TList<UInt64>;
+    LoadedNames: TStringList;
+    Variables: TDebugInfo;
+    SymbolsReady: Boolean;
+    WatchAddresses: array[0..3] of UInt64;
+    WatchSizes: array[0..3] of Integer;
+    WatchNames: array[0..3] of string;
+    RearmAddress: UInt64;
+    StepMode: TStepMode;
+    StepLine: Integer;
+    StepFile: string;
+    StepFrame: UInt64;
+    PauseAsked: Boolean;
+    { the loader's breakpoint still to come (the first: the program is ready; a child's: its breakpoints set) }
+    LoaderBreak: Boolean;
+  end;
+
+var
+  FollowChildren: Boolean;
+  { the program's first, then its children while they run }
+  Processes: TList<TProcessState>;
+  Current: TProcessState;
+  { the source breakpoints asked for ("file|line" = the command): a child started gets them }
+  RequestedBreaks: TStringList;
+
+procedure SaveCurrent;
+begin
+  if Current = nil then
+    Exit;
+  Current.Id := ProcessId;
+  Current.Handle := Process;
+  Current.MainThread := MainThread;
+  Current.MainThreadId := MainThreadId;
+  Current.Lines := Lines;
+  Current.LoadOffset := LoadOffset;
+  Current.Breakpoints := Breakpoints;
+  Current.Threads := Threads;
+  Current.ModuleLines := ModuleLines;
+  Current.ModuleOffsets := ModuleOffsets;
+  Current.ModuleInfos := ModuleInfos;
+  Current.LoadedBases := LoadedBases;
+  Current.LoadedNames := LoadedNames;
+  Current.Variables := Variables;
+  Current.SymbolsReady := SymbolsReady;
+  for var Slot := 0 to 3 do
+  begin
+    Current.WatchAddresses[Slot] := WatchAddresses[Slot];
+    Current.WatchSizes[Slot] := WatchSizes[Slot];
+    Current.WatchNames[Slot] := WatchNames[Slot];
+  end;
+  Current.RearmAddress := RearmAddress;
+  Current.StepMode := StepMode;
+  Current.StepLine := StepLine;
+  Current.StepFile := StepFile;
+  Current.StepFrame := StepFrame;
+  Current.PauseAsked := PauseAsked;
+end;
+
+procedure LoadState(AState: TProcessState);
+begin
+  Current := AState;
+  ProcessId := AState.Id;
+  Process := AState.Handle;
+  MainThread := AState.MainThread;
+  MainThreadId := AState.MainThreadId;
+  Lines := AState.Lines;
+  LoadOffset := AState.LoadOffset;
+  Breakpoints := AState.Breakpoints;
+  Threads := AState.Threads;
+  ModuleLines := AState.ModuleLines;
+  ModuleOffsets := AState.ModuleOffsets;
+  ModuleInfos := AState.ModuleInfos;
+  LoadedBases := AState.LoadedBases;
+  LoadedNames := AState.LoadedNames;
+  Variables := AState.Variables;
+  SymbolsReady := AState.SymbolsReady;
+  for var Slot := 0 to 3 do
+  begin
+    WatchAddresses[Slot] := AState.WatchAddresses[Slot];
+    WatchSizes[Slot] := AState.WatchSizes[Slot];
+    WatchNames[Slot] := AState.WatchNames[Slot];
+  end;
+  RearmAddress := AState.RearmAddress;
+  StepMode := AState.StepMode;
+  StepLine := AState.StepLine;
+  StepFile := AState.StepFile;
+  StepFrame := AState.StepFrame;
+  PauseAsked := AState.PauseAsked;
+end;
+
+{ the globals: that process's (nothing when it is not one of them) }
+procedure SwitchTo(AProcessId: Cardinal);
+begin
+  if Assigned(Current) and (Current.Id = AProcessId) then
+    Exit;
+  for var State in Processes do
+    if State.Id = AProcessId then
+    begin
+      SaveCurrent;
+      LoadState(State);
+      Exit;
+    end;
+end;
+
+{ a child process's state: empty, its own tables }
+function NewProcessState(AProcessId: Cardinal): TProcessState;
+begin
+  Result := TProcessState.Create;
+  Result.Id := AProcessId;
+  Result.Lines := TLineTable.Create;
+  Result.Breakpoints := TList<TBreakpoint>.Create;
+  Result.Threads := TDictionary<Cardinal, THandle>.Create;
+  Result.ModuleLines := TList<TLineTable>.Create;
+  Result.ModuleOffsets := TList<Int64>.Create;
+  Result.ModuleInfos := TList<TDebugInfo>.Create;
+  Result.LoadedBases := TList<UInt64>.Create;
+  Result.LoadedNames := TStringList.Create;
+  Result.LoaderBreak := True;
+end;
+
+{ a breakpoint command's text as an object (nil: not one) }
+function ParseCommand(const AText: string): TJSONObject;
+begin
+  Result := nil;
+  var Data := GetJSON(UTF8Encode(AText));
+  if Data is TJSONObject then
+    Result := TJSONObject(Data)
+  else
+    Data.Free;
+end;
+
+{ a source breakpoint asked for (the command's text), set quietly in the current process }
+procedure SetAskedBreakpoint(const AAsked: string);
+begin
+  var Command := ParseCommand(AAsked);
+  if Command = nil then
+    Exit;
+  try
+    SetBreakpoint(Command.Get('file', ''), Command.Get('line', 0), Command.Get('condition', ''), Command.Get('passCount', 0),
+      not Command.Get('break', True), Command.Get('log', ''), Command.Get('eval', ''), True);
+  finally
+    Command.Free;
+  end;
+end;
+
+{ the source breakpoints asked for, set in the current process (a child just started) }
+procedure ApplyRequestedBreaks;
+begin
+  for var Index := 0 to RequestedBreaks.Count - 1 do
+    SetAskedBreakpoint(RequestedBreaks.ValueFromIndex[Index]);
+end;
+
+{ a breakpoint set (AAsked) or cleared (AFile and ALine) in the other processes; the current one back after }
+procedure BreakpointElsewhere(const AAsked, AFile: string; ALine: Integer);
+begin
+  if Processes.Count < 2 then
+    Exit;
+  SaveCurrent;
+  var Back := Current;
+  for var State in Processes.ToArray do
+    if State <> Back then
+    begin
+      LoadState(State);
+      if AAsked <> '' then
+        SetAskedBreakpoint(AAsked)
+      else
+        ClearBreakpoint(AFile, ALine);
+      SaveCurrent;
+    end;
+  LoadState(Back);
+end;
+
+{ the program's end (or the debugger's): its children go on without the debugger, their breakpoints' bytes back }
+procedure DetachChildren;
+begin
+  if Processes.Count < 2 then
+    Exit;
+  SaveCurrent;
+  var Back := Current;
+  for var State in Processes.ToArray do
+    if State <> Processes[0] then
+    begin
+      LoadState(State);
+      for var Breakpoint in Breakpoints do
+      begin
+        var Done: PtrUInt := 0;
+        var Original := Breakpoint.Original;
+        WriteProcessMemory(Process, Pointer(PtrUInt(Breakpoint.Address)), @Original, 1, Done);
+      end;
+      Breakpoints.Clear;
+      DebugActiveProcessStop(State.Id);
+      Emit(TJSONObject.Create(['event', 'process', 'id', State.Id, 'state', 'detached']));
+      Processes.Remove(State);
+    end;
+  LoadState(if Processes.IndexOf(Back) >= 0 then Back else Processes[0]);
+end;
+
 procedure EnsureVariables;
 begin
   if Variables = nil then
@@ -1033,8 +1248,16 @@ begin
   try
     var Name := Command.Get('cmd', '');
     if Name = 'break' then
+    begin
       SetBreakpoint(Command.Get('file', ''), Command.Get('line', 0), Command.Get('condition', ''), Command.Get('passCount', 0),
-        not Command.Get('break', True), Command.Get('log', ''), Command.Get('eval', ''))
+        not Command.Get('break', True), Command.Get('log', ''), Command.Get('eval', ''));
+      if FollowChildren then
+      begin
+        var Asked := Command.AsJSON;
+        RequestedBreaks.Values[LowerCase(ExtractFileName(Command.Get('file', ''))) + '|' + IntToStr(Command.Get('line', 0))] := Asked;
+        BreakpointElsewhere(Asked, '', 0);
+      end;
+    end
     else if Name = 'set' then
     begin
       { a new value; the answer as for eval (the value read back) }
@@ -1149,7 +1372,16 @@ begin
       end;
     end
     else if Name = 'clear' then
-      ClearBreakpoint(Command.Get('file', ''), Command.Get('line', 0))
+    begin
+      var Cleared := Command.Get('file', '');
+      var ClearedLine: Integer := Command.Get('line', 0);
+      ClearBreakpoint(Cleared, ClearedLine);
+      if FollowChildren then
+      begin
+        RequestedBreaks.Values[LowerCase(ExtractFileName(Cleared)) + '|' + IntToStr(ClearedLine)] := '';
+        BreakpointElsewhere('', Cleared, ClearedLine);
+      end;
+    end
     else if Name = 'stack' then
     begin
       if Stopped then EmitStack;
@@ -1211,6 +1443,8 @@ begin
     end
     else if Name = 'pause' then
     begin
+      if not Stopped and (Processes.Count > 0) then
+        SwitchTo(Processes[0].Id);
       if not Stopped and (Process <> 0) then
       begin
         PauseAsked := True;
@@ -1244,11 +1478,15 @@ begin
         Resume(StopThread, DBG_CONTINUE);
       end;
       DebugActiveProcessStop(ProcessId);
+      DetachChildren;
       Emit(TJSONObject.Create(['event', 'exited', 'code', 0, 'detached', True]));
       Finished := True;
     end
     else if Name = 'stop' then
     begin
+      for var State in Processes do
+        if (State <> Current) and (State.Handle <> 0) then
+          TerminateProcess(State.Handle, 1);
       TerminateProcess(Process, 1);
       if Stopped then
       begin
@@ -1433,7 +1671,11 @@ end;
 procedure DebugLoop;
 begin
   var Event: TDebugEvent;
-  var SystemBreak := True;
+  { the program's state: the globals as they are now }
+  Current := TProcessState.Create;
+  Current.LoaderBreak := True;
+  Processes.Add(Current);
+  SaveCurrent;
   while not Finished do
   begin
     HandleCommands;
@@ -1444,15 +1686,32 @@ begin
     end;
     if not WaitForDebugEvent(Event, if Profiling then 1 else 50) then
     begin
-      if Profiling and not SystemBreak then
+      if Profiling and not Processes[0].LoaderBreak then
         SampleProfile;
       Continue;
     end;
+    { a child starting: its state; any other event: its process's }
+    if (Event.dwDebugEventCode = CREATE_PROCESS_DEBUG_EVENT) and (Event.dwProcessId <> Processes[0].Id) then
+    begin
+      SaveCurrent;
+      var Child := NewProcessState(Event.dwProcessId);
+      Processes.Add(Child);
+      LoadState(Child);
+    end
+    else
+      SwitchTo(Event.dwProcessId);
     var Status: Cardinal := DBG_CONTINUE;
     StopThread := Event.dwThreadId;
     case Event.dwDebugEventCode of
       CREATE_PROCESS_DEBUG_EVENT:
         begin
+          { a child: its own program's lines }
+          var ChildPath := '';
+          if Current <> Processes[0] then
+          begin
+            ChildPath := PathOfHandle(Event.CreateProcessInfo.hFile);
+            LoadProgramLines(Lines, ChildPath);
+          end;
           Process := Event.CreateProcessInfo.hProcess;
           MainThreadId := Event.dwThreadId;
           MainThread := Event.CreateProcessInfo.hThread;
@@ -1461,7 +1720,10 @@ begin
           AddLoaded(UInt64(PtrUInt(Event.CreateProcessInfo.lpBaseOfImage)), PathOfHandle(Event.CreateProcessInfo.hFile));
           if Event.CreateProcessInfo.hFile <> 0 then
             CloseHandle(Event.CreateProcessInfo.hFile);
-          Emit(TJSONObject.Create(['event', 'started', 'process', ProcessId]));
+          if Current = Processes[0] then
+            Emit(TJSONObject.Create(['event', 'started', 'process', ProcessId]))
+          else
+            Emit(TJSONObject.Create(['event', 'process', 'id', ProcessId, 'path', ChildPath, 'state', 'created']));
           { the main thread is in the Threads window too (its own create event does not come) }
           Emit(TJSONObject.Create(['event', 'thread', 'id', Event.dwThreadId, 'state', 'created']));
           { breakpoints asked for before the start (none yet: they come while it waits at the system break) }
@@ -1529,10 +1791,18 @@ begin
           if Code = EXCEPTION_BREAKPOINT then
           begin
             var Index := BreakpointAt(Address);
-            if SystemBreak and (Index < 0) then
+            if Current.LoaderBreak and (Index < 0) and (Current <> Processes[0]) then
+            begin
+              { a child's loader breakpoint: the breakpoints asked for, then it runs on }
+              Current.LoaderBreak := False;
+              ApplyRequestedBreaks;
+              Resume(Event.dwThreadId, DBG_CONTINUE);
+              Continue;
+            end;
+            if Current.LoaderBreak and (Index < 0) then
             begin
               { the loader's breakpoint: the program is ready - its breakpoints may be set now }
-              SystemBreak := False;
+              Current.LoaderBreak := False;
               if Measuring then
               begin
                 { measuring: no one sets breakpoints, it runs on }
@@ -1691,7 +1961,21 @@ begin
           end;
         end;
       EXIT_PROCESS_DEBUG_EVENT:
+        if Current <> Processes[0] then
         begin
+          { a child ended: told, its state gone, the program's the current one again }
+          Emit(TJSONObject.Create(['event', 'process', 'id', ProcessId, 'state', 'exited', 'code',
+            Integer(Event.ExitProcess.dwExitCode)]));
+          Resume(Event.dwThreadId, Status);
+          var Ended := Current;
+          Processes.Remove(Ended);
+          Current := nil;
+          LoadState(Processes[0]);
+          Continue;
+        end
+        else
+        begin
+          DetachChildren;
           if Length(CoverFolders) > 0 then
             EmitCoverage;
           if Profiling then
@@ -1730,7 +2014,7 @@ begin
   var ProcessInfo: TProcessInformation;
   var WideLine := UnicodeString(CommandLine);
   UniqueString(WideLine);
-  if not CreateProcessW(PWideChar(UnicodeString(Exe)), PWideChar(WideLine), nil, nil, True, DEBUG_ONLY_THIS_PROCESS or CREATE_NO_WINDOW,
+  if not CreateProcessW(PWideChar(UnicodeString(Exe)), PWideChar(WideLine), nil, nil, True, (if FollowChildren then DEBUG_PROCESS else DEBUG_ONLY_THIS_PROCESS) or CREATE_NO_WINDOW,
     nil, PWideChar(UnicodeString(ExtractFilePath(Exe))), StartInfo, ProcessInfo) then
   begin
     EmitError('cannot start ' + Exe + ': ' + SysErrorMessage(GetLastError));
@@ -1912,6 +2196,9 @@ begin
   Lines := TLineTable.Create;
   Breakpoints := TList<TBreakpoint>.Create;
   Threads := TDictionary<Cardinal, THandle>.Create;
+  Processes := TList<TProcessState>.Create;
+  RequestedBreaks := TStringList.Create;
+  FollowChildren := GetEnvironmentVariable('LUMIDBG_CHILDREN') = '1';
   try
     if (ParamCount >= 2) and (ParamStr(1) = 'lines') then
       ShowLines

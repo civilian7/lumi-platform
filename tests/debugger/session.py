@@ -1,5 +1,6 @@
 """A lumidbg session on tests\\debugger\\Debuggee: a breakpoint, a step into, the stack, steps over, the end.
 Prints one line a check ("ok <name>" / "FAIL <name>: <detail>"); exit code = failures."""
+import os
 import json, subprocess, sys, threading, queue
 from pathlib import Path
 
@@ -263,4 +264,50 @@ try:
     paused_run.wait(timeout=10)
 except subprocess.TimeoutExpired:
     paused_run.kill()
+
+# Delphi's Debug spawned processes (LUMIDBG_CHILDREN=1): the program starts itself again (--spawn); the breakpoint
+# stops in the child too, its values its own, then both end
+child_env = dict(os.environ, LUMIDBG_CHILDREN='1')
+spawn_run = subprocess.Popen([str(ROOT / 'bin' / 'lumidbg.exe'), 'run', str(EXE), '--spawn'], stdin=subprocess.PIPE,
+                             stdout=subprocess.PIPE, text=True, encoding='utf-8', errors='replace', bufsize=1, env=child_env)
+debugger = spawn_run
+events = queue.Queue()
+log = []
+threading.Thread(target=read_events, daemon=True).start()
+started = wait('started')
+wait('ready')
+send({'cmd': 'break', 'file': 'Debuggee.pas', 'line': 18})
+wait('breakpoint')
+send({'cmd': 'continue'})
+parent_stop = wait('stopped')
+check(parent_stop and parent_stop.get('line') == 18 and parent_stop.get('process') == (started or {}).get('process'),
+      'debugger: children - the program stops first', parent_stop)
+child_stop = None
+for _ in range(6):
+    send({'cmd': 'continue'})
+    landed = wait('stopped')
+    if not landed:
+        break
+    if landed.get('process') != (started or {}).get('process') and landed.get('reason') == 'breakpoint':
+        child_stop = landed
+        break
+created = [e for e in log if isinstance(e, dict) and e.get('event') == 'process' and e.get('state') == 'created']
+check(any(e.get('path', '').lower().endswith('debuggee.exe') for e in created), 'debugger: children - a child process told', created)
+check(child_stop and child_stop.get('line') == 18, 'debugger: children - a breakpoint stops in the child', child_stop)
+send({'cmd': 'eval', 'expr': 'Total', 'id': 'child'})
+child_value = wait('value')
+check(child_value and child_value.get('value') == '1', "debugger: children - the child's value", child_value)
+spawn_end = None
+for _ in range(6):
+    send({'cmd': 'continue'})
+    event = wait('stopped')
+    if event is None or event.get('event') == 'exited':
+        spawn_end = event
+        break
+ended = [e for e in log if isinstance(e, dict) and e.get('event') == 'process' and e.get('state') == 'exited']
+check(spawn_end and spawn_end.get('code') == 7 and any(e.get('code') == 7 for e in ended), 'debugger: children - both end', [ended, spawn_end])
+try:
+    spawn_run.wait(timeout=10)
+except subprocess.TimeoutExpired:
+    spawn_run.kill()
 sys.exit(failures)

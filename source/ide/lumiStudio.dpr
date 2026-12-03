@@ -187,6 +187,8 @@ type
     { the debugger (Tools > Options > Debugger, Delphi's Language Exceptions): stop at a language exception; the
       exception classes it runs on past ('EAbort;EMine') }
     NotifyExceptions: Boolean;
+    { Delphi's Debug spawned processes: the processes the program starts are debugged too (LUMIDBG_CHILDREN) }
+    DebugChildren: Boolean;
     IgnoredExceptions: string;
     { the IDE's colours (Tools > Options > Theme, Delphi's Theme Manager): 'light' or 'dark' (SC's themes) }
     Theme: string;
@@ -6917,7 +6919,7 @@ begin
   var Doc := JsonObjectOf(['gridSize', GridSize, 'showGrid', ShowGrid, 'snapLines', SnapLines, 'closeOnSuccess', CloseOnSuccess,
     'showNonVisual', ShowNonVisual, 'paletteSort', PaletteSort, 'paletteUsage', PaletteUsage, 'paletteRecent', PaletteRecent, 'paletteFavorites', PaletteFavorites, 'paletteHidden', PaletteHidden, 'keymap', Keymap, 'packages', Packages,
     'hiddenTools', HiddenTools, 'editorFont', EditorFont, 'editorFontSize', EditorFontSize, 'uiFont', UIFont, 'uiFontSize', UIFontSize, 'bottomFullWidth', BottomFullWidth, 'leftTabs', LeftTabs, 'rightTabs', RightTabs, 'bottomTabs', BottomTabs, 'filesPinned', FilesPinned, 'disabledPackages', DisabledPackages, 'filesSourceOnly', FilesSourceOnly, 'filesBuildOutput', FilesBuildOutput, 'filesHidden', FilesHidden, 'filesFollow', FilesFollow, 'tabWidth', TabWidth,
-    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'notifyExceptions', NotifyExceptions, 'ignoredExceptions', IgnoredExceptions, 'theme', Theme, 'language', Language, 'windowPlace', WindowPlace, 'startupDesktop', StartupDesktop,
+    'autoCompletion', AutoCompletion, 'fadeUnused', FadeUnused, 'inspections', Inspections, 'disabledInspections', DisabledInspections, 'formatIndent', FormatIndent, 'formatBlankLines', FormatBlankLines, 'formatCommaSpace', FormatCommaSpace, 'formatAssignSpace', FormatAssignSpace, 'formatKeywords', FormatKeywords, 'formatOnSave', FormatOnSave, 'notifyExceptions', NotifyExceptions, 'debugChildren', DebugChildren, 'ignoredExceptions', IgnoredExceptions, 'theme', Theme, 'language', Language, 'windowPlace', WindowPlace, 'startupDesktop', StartupDesktop,
     'favoriteProjects', FavoriteProjects, 'showBuildProgress', ShowBuildProgress, 'environmentOverrides',
     EnvironmentOverrides, 'completionDelay', CompletionDelay, 'autoParameterHints', AutoParameterHints,
     'inspectorInstances', InspectorInstances, 'inspectorStatusBar', InspectorStatusBar, 'inspectorGridLines',
@@ -7104,6 +7106,8 @@ begin
       Result.FormatOnSave := Doc.B['formatOnSave'];
     if Doc.Contains('notifyExceptions') then
       Result.NotifyExceptions := Doc.B['notifyExceptions'];
+    if Doc.Contains('debugChildren') then
+      Result.DebugChildren := Doc.B['debugChildren'];
     if Doc.Contains('ignoredExceptions') then
       Result.IgnoredExceptions := Doc.S['ignoredExceptions'];
     if Doc.Contains('windowPlace') then
@@ -9615,6 +9619,11 @@ begin
     IgnoredBox.Parent := DebuggerPage;
     IgnoredBox.SetBounds(16, 70, 300, 200);
     IgnoredBox.Text := string.Join(sLineBreak, Options.IgnoredExceptions.Split([';'], TStringSplitOptions.ExcludeEmpty));
+    var ChildrenBox := TSCCheckBox.Create(Dialog);
+    ChildrenBox.Parent := DebuggerPage;
+    ChildrenBox.Caption := SRes(@SOptionsDebugChildren);
+    ChildrenBox.Checked := Options.DebugChildren;
+    ChildrenBox.SetBounds(16, 282, 400, 24);
     { Compiling and Running: the Compiling window, closed by itself after a success }
     var ProgressBox := TSCCheckBox.Create(Dialog);
     ProgressBox.Parent := Holder.Pages[6];
@@ -9922,6 +9931,7 @@ begin
     if Dialog.ShowModal <> mrOk then
       Exit;
     Options.NotifyExceptions := NotifyBox.Checked;
+    Options.DebugChildren := ChildrenBox.Checked;
     Options.ShowBuildProgress := ProgressBox.Checked;
     Options.InspectorInstances := InspectorBoxes[0].Checked;
     Options.InspectorStatusBar := InspectorBoxes[1].Checked;
@@ -18592,6 +18602,8 @@ begin
   var SymbolsFlag: string := if Options.LoadAllSymbols then '1' else '0';
   SetEnvironmentVariable('LUMIDBG_MODULE_SYMBOLS', PChar(SymbolsFlag));
   SetEnvironmentVariable('LUMIDBG_SYMBOLS', PChar(Options.SymbolPath));
+  var ChildrenFlag: string := if Options.DebugChildren then '1' else '0';
+  SetEnvironmentVariable('LUMIDBG_CHILDREN', PChar(ChildrenFlag));
 end;
 
 procedure TIdeShell.StartDebugger(const AArguments: TArray<string>; const AProgram: string);
@@ -19889,7 +19901,7 @@ begin
     { the event log: its time and what it said (stack and value answers are the panels') }
     { the kind's messages (Options > Event Log): breakpoints, the process, threads, modules, the output }
     var Category := if (Kind = 'breakpoint') or (Kind = 'stopped') or (Kind = 'where') or (Kind = 'log') then 'breakpoints'
-      else if (Kind = 'started') or (Kind = 'ready') or (Kind = 'exited') or (Kind = 'error') or (Kind = 'exception') then 'process'
+      else if (Kind = 'started') or (Kind = 'ready') or (Kind = 'exited') or (Kind = 'error') or (Kind = 'exception') or (Kind = 'process') then 'process'
       else if Kind = 'thread' then 'thread' else if Kind = 'module' then 'module' else if Kind = 'output' then 'output' else '';
     var Logged := (Category = '') or (Pos(',' + Category + ',', ',' + Options.HiddenEvents + ',') = 0);
     if Assigned(EventLog) and Logged and (Kind <> 'stack') and (Kind <> 'value') and (Kind <> 'locals') then
@@ -19903,6 +19915,9 @@ begin
         Said := Said + ' ' + Event.S['code'];
       if Event.Contains('text') then
         Said := Said + ' ' + Trim(Event.S['text']);
+      { a child process: its id, what happened, its program }
+      if Kind = 'process' then
+        Said := Said + Format(' %d %s %s', [Event.I['id'], Event.S['state'], ExtractFileName(Event.S['path'])]).TrimRight;
       if Event.Contains('value') and (Kind = 'log') then
         Said := Said + ' ' + Event.S['value'];
       EventLog.Items.Add(FormatDateTime('hh:nn:ss.zzz', Now) + '  ' + Said);
@@ -25847,6 +25862,15 @@ begin
       Check('breakpoint properties: kept and read back', (Shell.DesktopJson = Desktop) and
         (Shell.DebugBreakpoints.IndexOf('menu-test.pas|3') >= 0) and (Shell.BreakpointCommand('menu-test.pas|3') = SentCommand), Desktop);
       Shell.SetModuleBreakpoint('imm32.dll', False);
+      { Debug spawned processes: the option reaches the debugger's environment }
+      var ChildrenWas := Shell.Options.DebugChildren;
+      Shell.Options.DebugChildren := True;
+      Shell.ApplyDebuggerEnvironment;
+      var ChildrenOn := GetEnvironmentVariable('LUMIDBG_CHILDREN') = '1';
+      Shell.Options.DebugChildren := ChildrenWas;
+      Shell.ApplyDebuggerEnvironment;
+      Check('debugger: spawned processes option', ChildrenOn and (GetEnvironmentVariable('LUMIDBG_CHILDREN') = (if ChildrenWas then '1' else '0')),
+        GetEnvironmentVariable('LUMIDBG_CHILDREN'));
       { a watch switched off: shown <disabled>, kept with the project; a line's name and value }
       var WatchesBefore := Shell.WatchExpressions.Count;
       Shell.WatchExpressions.Add('MenuTestWatch');

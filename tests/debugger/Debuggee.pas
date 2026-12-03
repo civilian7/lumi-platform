@@ -28,4 +28,6 @@ begin
   if ParamStr(1) = '--wait' then
     Sleep(3000);
   ExitCode := Total;
+  if ParamStr(1) = '--spawn' then
+    ExecuteProcess(ParamStr(0), '--child');
 end.

@@ -458,6 +458,7 @@ IdeStrings.SWatchDisabled=<disabled>
 IdeStrings.SWatchGroupDefault=Watches
 IdeStrings.SWatchMoveToGroup=&Move Watch To Group...
 IdeStrings.SPromptWatchGroup=Group name
+IdeStrings.SOptionsDebugChildren=Debug &spawned processes
 IdeStrings.SOptionsCompiling=Compiling and Running
 IdeStrings.SOptionsShowBuildProgress=Show compiler progress
 IdeStrings.SOptionsEnvironment=Environment Variables

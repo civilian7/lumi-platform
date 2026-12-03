@@ -2,26 +2,11 @@
 
 { lumiStudio (codename seoul): the IDE of the platform, laid out as Delphi's. A GUI program: a
   console one hands its console to the terminal's shell.
-  Self-check: lumiStudio <bitmap>.bmp runs its checks unattended, writes them to <bitmap>.txt and
-  paints its window into the bitmap (tests\sc\run_pilots.ps1). }
-{$APPTYPE GUI}
-
-{ Port pilot P9: the IDE shell put together from the parts the earlier
-  pilots checked one by one. A dock host holds the project tree (the files of
-  a folder), the editor tabs (a TSCCodeEditor per opened file), the object
-  inspector (the active editor), the output log and the error list.
-  Double-clicking a file opens it in a tab (or brings its tab back); Ctrl+S
-  saves the active tab; F9 builds the folder with the platform's lumi tool
-  and lists its diagnostics; double-clicking one opens the file at its line.
-
-  PilotDemo9 [folder]      shows the shell on the folder (default: current)
-  PilotDemo9 <file.bmp>    makes a project in a temporary folder and goes
-                           through open, type, save, a failing build, the
-                           jump to the error, the fix and a clean build,
-                           checking each step; paints the shell into the
-                           bitmap and quits (exit code 1 if a step fails)
-
+  lumiStudio [folder]       the IDE on the folder (else the last session's)
+  lumiStudio <bitmap>.bmp   its self-check (IdeSelfTest): unattended, each check written to <bitmap>.txt, the
+                            window painted into the bitmap, exit code 1 when a check failed
   LUMI names lumi.exe (default: E:\ide\platform\bin\lumi.exe). }
+{$APPTYPE GUI}
 
 { the icon (MAINICON): build-studio.ps1 makes lumiStudio.res from lumiStudio.rc }
 {$R lumiStudio.res}
@@ -39,8 +24,6 @@ uses
   IdeShell,
   IdeSelfTest;
 
-{$I PilotTrace.inc}
-
 var
   Shell: TIdeShell;
 
@@ -49,14 +32,12 @@ begin
     nothing is copied beside a program while it is developed }
   SetEnvironmentVariableW('PATH',
     PWideChar(UnicodeString(ExtractFilePath(ParamStr(0)) + ';' + GetEnvironmentVariable('PATH'))));
-  InstallPilotTrace;
   Application.Initialize;
   Shell := TIdeShell.CreateNew(Application);
   { closing the IDE ends the program (CreateNew does not make it the main form) }
   UI.Forms.Application.SetMainForm(Shell);
-  { the language: PILOT_LANG, else the system's UI language }
-  var Language := GetEnvironmentVariable('PILOT_LANG');
-  ChangeLanguage(if Language <> '' then Language else SystemLanguageCode);
+  { the language: the system's UI language (the options' choice replaces it when they are read) }
+  ChangeLanguage(SystemLanguageCode);
   { the IDE's own style sheet (data\ide.css): its look - flat, one way for every part }
   var IdeSheet := ExtractFilePath(ParamStr(0)) + 'data\ide.css';
   if FileExists(IdeSheet) then

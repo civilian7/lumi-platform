@@ -8360,8 +8360,8 @@ begin
   Options := TIdeOptions.Defaults;
   if not UI.Forms.Application.Unattended and FileExists(OptionsFile) then
     Options := TIdeOptions.FromJson(TFile.ReadAllText(OptionsFile, TEncoding.UTF8));
-  { the language chosen last time (PILOT_LANG, a test's, first) }
-  if (Options.Language <> '') and (GetEnvironmentVariable('PILOT_LANG') = '') and (Options.Language <> CurrentLangCode) then
+  { the language chosen last time }
+  if (Options.Language <> '') and (Options.Language <> CurrentLangCode) then
     ChangeLanguage(Options.Language);
   { what the palette learned before }
   Palette.UsageText := Options.PaletteUsage;
@@ -18685,7 +18685,7 @@ end;
 function PackageSourceFile(const AModule, AFile: string): string;
 begin
   Result := AFile;
-  { the nearest folder up from the package's with a source folder (bin's parent; a pilot's run folder is deeper) }
+  { the nearest folder up from the package's with a source folder (bin's parent; a test run's folder is deeper) }
   var Root := '';
   var Folder := ExcludeTrailingPathDelimiter(ExtractFilePath(ExpandFileName(AModule)));
   for var Depth := 1 to 8 do

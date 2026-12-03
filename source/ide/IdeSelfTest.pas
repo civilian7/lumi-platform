@@ -1736,7 +1736,7 @@ begin
     TDirectory.Delete(Shell.RepositoryFolder, True);
     { Component > Install Packages: tests\designpkg's package (built beside by build-studio) - its component on
       the palette's Samples page, its Register run; removed again: off the palette }
-    { the platform's out\designpkg, found up from the program's folder (bin, or a pilot's run folder) }
+    { the platform's out\designpkg, found up from the program's folder (bin, or a test run's folder) }
     var CheckPackage := '';
     var SearchFolder := ExcludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0)));
     while (CheckPackage = '') and (SearchFolder <> '') do
@@ -3653,7 +3653,7 @@ begin
       sLineBreak + '  begin' + sLineBreak + '{$ENDIF}' + sLineBreak + '  end;' + sLineBreak + '  if not (try True except False) then;' + sLineBreak +
       'end;' + sLineBreak + 'begin' + sLineBreak + 'end.');
     var OwnSources := '';
-    { the sources from the exe's folder up (bin, or a pilot's copy under out) }
+    { the sources from the exe's folder up (bin, or a test run's copy under out) }
     var SourceRoot := ExtractFilePath(ParamStr(0));
     while (Length(SourceRoot) > 3) and not DirectoryExists(SourceRoot + 'source\insight') do
       SourceRoot := ExtractFilePath(ExcludeTrailingPathDelimiter(SourceRoot));

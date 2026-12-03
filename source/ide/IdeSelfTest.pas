@@ -6,7 +6,7 @@
 interface
 
 uses
-  IdeShell, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops;
+  IdeShell, IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages;
 
 { the checks on the built IDE; the program ends with 1 when one failed }
 procedure RunSelfTest(AShell: TIdeShell);
@@ -123,15 +123,15 @@ begin
     var BuildKey: Word := VK_F9;
     Shell.ShellKeyDown(Shell, BuildKey, []);
     Pump;
-    Check('build fails', not Shell.LastBuildOk and (Shell.Errors.Items.Count > 0) and
-      (Pos('Greeting', Shell.Errors.Items[0].Caption) > 0),
-      if Shell.Errors.Items.Count > 0 then 'first="' + Shell.Errors.Items[0].Caption + '"' else 'no diagnostics');
+    Check('build fails', not Shell.LastBuildOk and (Shell.MessageArea.Errors.Items.Count > 0) and
+      (Pos('Greeting', Shell.MessageArea.Errors.Items[0].Caption) > 0),
+      if Shell.MessageArea.Errors.Items.Count > 0 then 'first="' + Shell.MessageArea.Errors.Items[0].Caption + '"' else 'no diagnostics');
 
     { the double click on the error: the caret goes to its line }
-    Shell.ErrorDblClick(Shell.Errors, 0);
+    Shell.MessageArea.ErrorDblClick(Shell.MessageArea.Errors, 0);
     Pump;
     Check('go to error', Editor.TextPosition.Line = 3, 'caret line ' + IntToStr(Editor.TextPosition.Line + 1));
-    Check('error list counts', (Shell.ErrorsTitle <> SRes(@SPanelErrors)) and (Pos(SRes(@SPanelErrors), Shell.ErrorsTitle) = 1), Shell.ErrorsTitle);
+    Check('error list counts', (Shell.MessageArea.ErrorsTitle <> SRes(@SPanelErrors)) and (Pos(SRes(@SPanelErrors), Shell.MessageArea.ErrorsTitle) = 1), Shell.MessageArea.ErrorsTitle);
 
     { the fix, saved, and the build passes }
     Editor.Text := 'program Hello;' + sLineBreak + sLineBreak + 'uses' + sLineBreak + '  SysUtils, Classes;' + sLineBreak +
@@ -449,7 +449,7 @@ begin
     Shell.Options.UIFontSize := 0;
     Shell.ApplyOptions;
     Pump;
-    Check('ui font', DesignedKept and (DesignedFont <> '') and (PanelFont = 'Consolas') and (PanelSize = 11) and (Shell.FileTree.Font.Name = FontBefore) and (Shell.Errors.Font.Name = FontBefore) and
+    Check('ui font', DesignedKept and (DesignedFont <> '') and (PanelFont = 'Consolas') and (PanelSize = 11) and (Shell.FileTree.Font.Name = FontBefore) and (Shell.MessageArea.Errors.Font.Name = FontBefore) and
       (TIdeOptions.FromJson('{"uiFont":"Arial","uiFontSize":10}').UIFont = 'Arial'), PanelFont + ' ' + IntToStr(PanelSize) + ' designed ' + DesignedFont + ' ' + BoolToStr(DesignedKept, True));
     { Tools > Options > Theme: dark, its picture (out: dark.bmp), then light again }
     Shell.Options.Theme := 'dark';
@@ -2532,14 +2532,14 @@ begin
       (Shell.Debugging.DebugBreakpoints.IndexOf('menu-test.pas|3') >= 0) and (Shell.Debugging.BreakpointCommand('menu-test.pas|3') = SentCommand), Desktop);
     Shell.Debugging.SetModuleBreakpoint('imm32.dll', False);
     { Additional Message Info: a compiler message number's explanation }
-    var Explained5027 := Shell.MessageExplanation('5027');
-    Check('message info: an explanation', Explained5027.Contains('assigned') and not Explained5027.Contains('\var'), Explained5027 + ' count=' + IntToStr(Shell.MessageExplanations.Count));
+    var Explained5027 := Shell.MessageArea.MessageExplanation('5027');
+    Check('message info: an explanation', Explained5027.Contains('assigned') and not Explained5027.Contains('\var'), Explained5027 + ' count=' + IntToStr(Shell.MessageArea.MessageExplanations.Count));
     { Find source file: a unit of the platform's sources by its name }
     var FoundSource := Shell.FindSourceFile('Insight.Outline.pas', '');
     Check('open file at cursor: a platform unit', FoundSource.EndsWith('Insight.Outline.pas'), FoundSource);
     { the Event Log's comment, then Clear All Messages }
     var EventsBefore := Shell.Debugging.EventLog.Items.Count;
-    Shell.AddEventComment('marked');
+    Shell.MessageArea.AddEventComment('marked');
     var EventCommented := (Shell.Debugging.EventLog.Items.Count = EventsBefore + 1) and
       Shell.Debugging.EventLog.Items[Shell.Debugging.EventLog.Items.Count - 1].Caption.EndsWith('// marked');
     Shell.Debugging.EventLog.Items.Delete(Shell.Debugging.EventLog.Items.Count - 1);
@@ -3493,19 +3493,19 @@ begin
       var DisabledBefore := Shell.Options.DisabledInspections;
       Shell.QuickCheck(InspectQuickEditor, InspectQuickFile);
       var RowsBoth := 0;
-      for var Row in Shell.ErrorRows do
+      for var Row in Shell.MessageArea.ErrorRows do
         if SameText(Row.FileName, InspectQuickFile) then
           Inc(RowsBoth);
       Shell.Options.DisabledInspections := ',self,';
       Shell.QuickCheck(InspectQuickEditor, InspectQuickFile);
       var RowsOne := 0;
-      for var Row in Shell.ErrorRows do
+      for var Row in Shell.MessageArea.ErrorRows do
         if SameText(Row.FileName, InspectQuickFile) then
           Inc(RowsOne);
       Shell.Options.DisabledInspections := DisabledBefore;
       InspectQuickEditor.Text := '';
       Shell.QuickCheck(InspectQuickEditor, InspectQuickFile);
-      Check('inspections in the error list', (RowsBoth = 2) and (RowsOne = 1) and (Shell.Errors.Items.Count = Length(Shell.ErrorRows)),
+      Check('inspections in the error list', (RowsBoth = 2) and (RowsOne = 1) and (Shell.MessageArea.Errors.Items.Count = Length(Shell.MessageArea.ErrorRows)),
         Format('%d %d', [RowsBoth, RowsOne]));
     finally
       InspectQuickEditor.Free;
@@ -4001,7 +4001,7 @@ begin
     Check('new test case', CaseText.Contains('TShapeTests = class(TTestCase)') and CaseText.Contains('procedure TestDraw;') and
       CaseText.Contains('FTested := TShape.Create;') and CaseMain.Contains('ShapesTests') and
       (CaseListed = 'ShapesTests|TShapeTests|TestDraw'), CaseListed + ' / ' + CaseMain.Replace(sLineBreak, ' ') + ' / ' +
-      TFile.ReadAllText(TPath.Combine(CaseFolder, 'lumi.json')) + ' / ' + (if Shell.Errors.Items.Count > 0 then Shell.Errors.Items[0].Caption else '') + ' / ' +
+      TFile.ReadAllText(TPath.Combine(CaseFolder, 'lumi.json')) + ' / ' + (if Shell.MessageArea.Errors.Items.Count > 0 then Shell.MessageArea.Errors.Items[0].Caption else '') + ' / ' +
       Copy(Shell.Output.Text, Max(1, Length(Shell.Output.Text) - 400), 400).Replace(sLineBreak, ' | '));
     Shell.Testing.TestFolder := '';
     Shell.ShowDockPanel('project');

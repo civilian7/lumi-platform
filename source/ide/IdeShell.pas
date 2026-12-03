@@ -15,7 +15,7 @@ uses
     registrations (a package build links them; a static program names them) }
   SCResStrings.Core, SCResStrings.System, SCResStrings.Graphics, SCResStrings.Controls,
   SCResStrings.Controls.Widgets, SCResStrings.Controls.Grid, SCResStrings.Inspector,
-  IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops;
+  IdeTypes, IdeOptions, IdeCommands, IdeDebugger, IdeTests, IdeGit, IdeDesktops, IdeMessages;
 
 { a debugger value shown as a string list (the TStrings Visualizer offered) }
 function IsStringListValue(const AText: string): Boolean;
@@ -188,6 +188,8 @@ type
 
   TIdeShell = class(Vcl.Forms.TForm)
   public
+    { the Messages window: the build's and the checks' diagnostics, Additional Message Info (the compiler's explanations), event comments }
+    MessageArea: TIdeMessages;
     { the desktops (View > Desktops): the docks' layouts saved by name, the startup and debug ones, a project's breakpoints and watches with it, Zen Mode }
     Desktops: TIdeDesktops;
     { git: the changes panel (status, diff, commit), history, branches, pull and push, blame, the changed lines' marks }
@@ -199,7 +201,6 @@ type
     FFolder: string;
     FDiagnostics: TArray<TDiagnostic>;
     procedure TreeNodeDblClick(ANode: TTreeNode);
-    procedure ErrorDblClick(ASender: TObject; AIndex: Integer);
     function DependenciesOf(const AProject: string): TArray<string>;
     { the projects with what they need before them, each once (a cycle broken where it closes) }
     function BuildOrder(const AProjects: TArray<string>): TArray<string>;
@@ -380,9 +381,6 @@ type
     Tabs: TPageControl;
     Inspector: TSCObjectInspector;
     Output: TMemo;
-    Errors: TListBox;
-    { its rows' diagnostics }
-    ErrorRows: TArray<TDiagnostic>;
     Menu: TMenuBar;
     Tools: TToolBar;
     Terminal: TSCTerminal;
@@ -430,10 +428,6 @@ type
     DataTree: TTreeView;
     { Memory Leaks: the last run's report (the program and its file) }
     LeakTree: TTreeView;
-    { View > Additional Message Info (Delphi's Message Hints): each build message with the compiler's explanation of
-      its number (the toolchain's msg\errore.msg), read once }
-    MessageInfoTree: TTreeView;
-    MessageExplanations: TStringList;
     LeakProgram, LeakReport: string;
     { the status bar's last menu }
     StatusPopup: TSCPopupMenu;
@@ -510,8 +504,6 @@ type
     procedure MarkDiagnostics(const ADiagnostics: TArray<TDiagnostic>; const AFrom: string = ''; const ATo: string = '');
     { the marks again: the last check's and the quick ones (a line the check marked is not marked twice) }
     procedure ShowDiagnostics;
-    { the Error List: the build's diagnostics, then the quick ones }
-    procedure RefillErrors;
     { an editor's text through the quick syntax check (a Pascal source); its marks shown }
     procedure QuickCheck(AEditor: TSCCodeEditor; const AFileName: string);
     procedure EditorChanged(Sender: TObject);
@@ -1012,21 +1004,11 @@ type
     procedure MarkdownLinkClick(ASender: TObject; const AHref, AKind: string; ACtrl: Boolean);
     { the file a preview's link names, from the document AFromFile ('' a web address or none) }
     function MarkdownLinkFile(const AHref, AKind, AFromFile: string): string;
-    { Delphi's Messages > Clear All Messages: the build's messages, the search results, the message information,
-      the output }
-    procedure ClearAllMessages;
-    { the Event Log's Add Comment (d7studio's): the user's line among the events }
-    procedure AddEventComment(const AText: string);
-    { Additional Message Info as text: each message, its explanation indented; AOnlySelected: the chosen message's }
-    function MessageInfoText(AOnlySelected: Boolean): string;
     { Help > Create Bug Report: the About text, Windows' version and the newest of the error windows' log
       (%LOCALAPPDATA%\Lumi\lumiStudio\errors.log, UI.Forms) as bugreport.txt beside it, opened in the editor;
       the file's name }
     function CreateBugReport: string;
     function BugReportText: string;
-    procedure RefreshMessageInfo;
-    { a compiler message number's explanation ('' none) }
-    function MessageExplanation(const ANumber: string): string;
     { Search > Find Error (Delphi's): a run-time error's address in the program last built - its source line
       (lumidbg where); false: none found }
     function FindErrorAt(const AAddress: string): Boolean;
@@ -1114,8 +1096,6 @@ type
     { the main window's place into the options, and back at the start (on a monitor that is there) }
     function WindowPlaceText: string;
     procedure RestoreWindowPlace(const APlace: string);
-    { the error list's title with its counts (errors, warnings) when there are any }
-    function ErrorsTitle: string;
     procedure ToggleHiddenTool(const AId: string);
     { Delphi's Surround: the selected lines (the caret's) inside begin/end, try/finally, try/except, if, for or
       while ('begin', 'finally', 'except', 'if', 'for', 'while'), the caret where the code goes; one undo step }
@@ -1445,6 +1425,7 @@ end;
 
 procedure TIdeShell.Build;
 begin
+  MessageArea := TIdeMessages.Create(Self);
   Desktops := TIdeDesktops.Create(Self);
   Git := TIdeGit.Create(Self);
   Testing := TIdeTests.Create(Self);
@@ -1587,15 +1568,15 @@ begin
   Inspector.ShowSearch := True;
   Output := TMemo.Create(Self);
   Output.ReadOnly := True;
-  Errors := TListBox.Create(Self);
-  Errors.OnDblClickItem := ErrorDblClick;
+  MessageArea.Errors := TListBox.Create(Self);
+  MessageArea.Errors.OnDblClickItem := MessageArea.ErrorDblClick;
   Terminal := TSCTerminal.Create(Self);
   Terminal.ShellPath := GetEnvironmentVariable('ComSpec');
 
   NewPanel('project', Tree, RightDock);
   NewPanel('inspector', InspectorHost, LeftDock);
   NewPanel('output', Output, BottomDock);
-  NewPanel('errors', Errors, BottomDock);
+  NewPanel('errors', MessageArea.Errors, BottomDock);
   NewPanel('terminal', Terminal, BottomDock);
   SearchResults := TListBox.Create(Self);
   SearchResults.OnDblClickItem := SearchResultDblClick;
@@ -1792,8 +1773,8 @@ begin
   LeakTree := TTreeView.Create(Self);
   LeakTree.OnNodeDblClick := LeakNodeDblClick;
   NewPanel('leaks', LeakTree, BottomDock);
-  MessageInfoTree := TTreeView.Create(Self);
-  NewPanel('messageInfo', MessageInfoTree, BottomDock);
+  MessageArea.MessageInfoTree := TTreeView.Create(Self);
+  NewPanel('messageInfo', MessageArea.MessageInfoTree, BottomDock);
   Debugging.CpuList := TListBox.Create(Self);
   Debugging.CpuList.Font.Name := 'Consolas';
   NewPanel('cpu', Debugging.CpuList, BottomDock);
@@ -2893,7 +2874,7 @@ begin
     if Panel.PanelId = 'project' then Panel.Title := SRes(@SPanelProject)
     else if Panel.PanelId = 'inspector' then Panel.Title := SRes(@SPanelInspector)
     else if Panel.PanelId = 'output' then Panel.Title := SRes(@SPanelOutput)
-    else if Panel.PanelId = 'errors' then Panel.Title := ErrorsTitle
+    else if Panel.PanelId = 'errors' then Panel.Title := MessageArea.ErrorsTitle
     else if Panel.PanelId = 'search' then Panel.Title := SRes(@SPanelSearchResults)
     else if Panel.PanelId = 'refactorings' then Panel.Title := SRes(@SRefactorings)
     else if Panel.PanelId = 'bookmarks' then Panel.Title := PlainCaption(SRes(@SCmdViewBookmarks))
@@ -3977,7 +3958,7 @@ begin
 
   Router.Route('view.bookmarks', procedure begin ShowBookmarks; end);
   Router.Route('view.findResults', procedure begin ShowBottomPanel('search'); end);
-  Router.Route('view.messageInfo', procedure begin RefreshMessageInfo; ShowBottomPanel('messageInfo'); end);
+  Router.Route('view.messageInfo', procedure begin MessageArea.RefreshMessageInfo; ShowBottomPanel('messageInfo'); end);
 
   { Delphi's Messages: the build's messages when there are some, else the output }
   Router.Route('view.messages', procedure begin if Length(FDiagnostics) > 0 then ShowBottomPanel('errors') else ShowBottomPanel('output'); end);
@@ -5931,20 +5912,6 @@ begin
     GoToPlace(ToDoPlaces[AIndex]);
 end;
 
-function TIdeShell.ErrorsTitle: string;
-begin
-  Result := SRes(@SPanelErrors);
-  var ErrorCount := 0;
-  var WarningCount := 0;
-  for var Diagnostic in FDiagnostics do
-    if SameText(Diagnostic.Severity, 'error') then
-      Inc(ErrorCount)
-    else
-      Inc(WarningCount);
-  if ErrorCount + WarningCount > 0 then
-    Result := Result + Format(SRes(@SPanelErrorCounts), [ErrorCount, WarningCount]);
-end;
-
 { what the palette learned (its counts, the recent ones), for the next start }
 function TIdeShell.WindowPlaceText: string;
 begin
@@ -6639,6 +6606,7 @@ begin
   Testing.Free;
   Git.Free;
   Desktops.Free;
+  MessageArea.Free;
   inherited Destroy;
 end;
 
@@ -6938,43 +6906,6 @@ begin
   var Editor := OpenFile(Result);
   if Assigned(Editor) then
     Editor.LoadFromFile(Result);
-end;
-
-procedure TIdeShell.ClearAllMessages;
-begin
-  Errors.Items.Clear;
-  SearchResults.Items.Clear;
-  Output.Clear;
-  if Assigned(MessageInfoTree) then
-  begin
-    MessageInfoTree.RootNodes.Clear;
-    MessageInfoTree.Invalidate;
-  end;
-end;
-
-procedure TIdeShell.AddEventComment(const AText: string);
-begin
-  if Trim(AText) = '' then
-    Exit;
-  Debugging.EventLog.Items.Add(FormatDateTime('hh:nn:ss.zzz', Now) + '  // ' + Trim(AText));
-  Debugging.EventLog.SelectedIndex := Debugging.EventLog.Items.Count - 1;
-end;
-
-function TIdeShell.MessageInfoText(AOnlySelected: Boolean): string;
-begin
-  var Lines: TArray<string> := nil;
-  if Assigned(MessageInfoTree) then
-    for var Index := 0 to MessageInfoTree.RootNodes.Count - 1 do
-    begin
-      var Node := TTreeNode(MessageInfoTree.RootNodes[Index]);
-      if AOnlySelected and (MessageInfoTree.SelectedNode <> Node) and
-        ((MessageInfoTree.SelectedNode = nil) or (MessageInfoTree.SelectedNode.Parent <> Node)) then
-        Continue;
-      Lines := Lines + [Node.Text];
-      for var Child := 0 to Node.Children.Count - 1 do
-        Lines := Lines + ['    ' + TTreeNode(Node.Children[Child]).Text];
-    end;
-  Result := string.Join(sLineBreak, Lines);
 end;
 
 function TIdeShell.MarkdownLinkFile(const AHref, AKind, AFromFile: string): string;
@@ -11159,37 +11090,37 @@ begin
       APopup.AddSeparator;
       AddCommandItems(APopup, ['tools.options']);
     end);
-  SetListPanelMenu('errors', Errors, ErrorDblClick, True);
+  SetListPanelMenu('errors', MessageArea.Errors, MessageArea.ErrorDblClick, True);
   { the error list's Quick Fix (d7studio's): to the error, then the fixes the caret has there }
   var ErrorsMenu := PanelMenuBuilds[High(PanelMenuBuilds)];
   SetPanelMenu('errors', procedure(APopup: TSCPopupMenu)
     begin
       APopup.AddItem(SRes(@SQuickFix), procedure(ASender: TObject)
         begin
-          if Errors.SelectedIndex < 0 then
+          if MessageArea.Errors.SelectedIndex < 0 then
             Exit;
-          GoToDiagnostic(Errors.SelectedIndex);
+          GoToDiagnostic(MessageArea.Errors.SelectedIndex);
           ExecuteCommand('edit.quickFix');
-        end).Enabled := Errors.SelectedIndex >= 0;
+        end).Enabled := MessageArea.Errors.SelectedIndex >= 0;
       ErrorsMenu(APopup);
-      APopup.AddItem(SRes(@SClearAllMessages), procedure(ASender: TObject) begin ClearAllMessages; end);
+      APopup.AddItem(SRes(@SClearAllMessages), procedure(ASender: TObject) begin MessageArea.ClearAllMessages; end);
     end);
   { Additional Message Info: copy the message, copy them all, clear }
   SetPanelMenu('messageInfo', procedure(APopup: TSCPopupMenu)
     begin
       APopup.AddItem(SRes(@SMenuCopyItem), procedure(ASender: TObject)
         begin
-          UI.Clipboard.Clipboard.AsText := MessageInfoText(True);
-        end).Enabled := Assigned(MessageInfoTree) and Assigned(MessageInfoTree.SelectedNode);
+          UI.Clipboard.Clipboard.AsText := MessageArea.MessageInfoText(True);
+        end).Enabled := Assigned(MessageArea.MessageInfoTree) and Assigned(MessageArea.MessageInfoTree.SelectedNode);
       APopup.AddItem(SRes(@SMenuCopyAll), procedure(ASender: TObject)
         begin
-          UI.Clipboard.Clipboard.AsText := MessageInfoText(False);
+          UI.Clipboard.Clipboard.AsText := MessageArea.MessageInfoText(False);
         end);
       APopup.AddSeparator;
       APopup.AddItem(SRes(@SMenuClearList), procedure(ASender: TObject)
         begin
-          MessageInfoTree.RootNodes.Clear;
-          MessageInfoTree.Invalidate;
+          MessageArea.MessageInfoTree.RootNodes.Clear;
+          MessageArea.MessageInfoTree.Invalidate;
         end);
     end);
   SetListPanelMenu('search', SearchResults, SearchResultDblClick, True);
@@ -11319,7 +11250,7 @@ begin
         begin
           var Comment := '';
           if SCInputQuery(PlainCaption(SRes(@SEventAddComment)), SRes(@SPromptEventComment), Comment) then
-            AddEventComment(Comment);
+            MessageArea.AddEventComment(Comment);
         end);
       APopup.AddSeparator;
       EventsMenu(APopup);
@@ -13847,7 +13778,7 @@ procedure TIdeShell.ApplyBuildReport(const AReport: string);
 begin
   var Report := AReport;
   FDiagnostics := [];
-  Errors.Items.Clear;
+  MessageArea.Errors.Items.Clear;
   LastBuildOk := False;
   var Start := Pos('{', Report);
   if Start = 0 then
@@ -13878,13 +13809,13 @@ begin
   Log(if LastBuildOk then SRes(@SLogBuildOk) else SRes(@SLogBuildFailed, [Length(FDiagnostics)]));
   Notify(if LastBuildOk then SRes(@SLogBuildOk) else SRes(@SLogBuildFailed, [Length(FDiagnostics)]));
   MarkDiagnostics(FDiagnostics);
-  RefillErrors;
+  MessageArea.RefillErrors;
   { the error list's tab: its counts }
   var ErrorsHost := HostOfPanel('errors');
   if Assigned(ErrorsHost) then
     for var Index := 0 to ErrorsHost.Docking.PanelCount - 1 do
       if ErrorsHost.Docking.Panels[Index].PanelId = 'errors' then
-        ErrorsHost.Docking.Panels[Index].Title := ErrorsTitle;
+        ErrorsHost.Docking.Panels[Index].Title := MessageArea.ErrorsTitle;
   { a failed build brings the error list forward (Delphi's Messages slide out) }
   if not LastBuildOk then
     ShowBottomPanel('errors');
@@ -19941,106 +19872,7 @@ begin
     end;
   QuickDiagnostics := Kept;
   ShowDiagnostics;
-  RefillErrors;
-end;
-
-function TIdeShell.MessageExplanation(const ANumber: string): string;
-begin
-  if MessageExplanations = nil then
-  begin
-    { the toolchain's English messages: "name=05027_N_text" then its explanation's "% " lines; the TeX-like marks
-      (a backslash, a word, the text in braces) as their text }
-    MessageExplanations := TStringList.Create;
-    var Toolchain := GetEnvironmentVariable('LUMI_TOOLCHAIN');
-    if Toolchain = '' then
-      Toolchain := 'E:\ide\MoonCompiler\toolchain';
-    var MessageFile := TPath.Combine(Toolchain, 'msg\errore.msg');
-    if FileExists(MessageFile) then
-    begin
-      { an explanation kept when the next message (or anything else) starts }
-      var Number := '';
-      var Explained: TArray<string> := nil;
-      var Lines := TFile.ReadAllLines(MessageFile, TEncoding.UTF8);
-      var Marks := TRegExpr.Create('\\\w+\{([^}]*)\}');
-      try
-        for var Index := 0 to Length(Lines) do
-        begin
-          var Line := if Index < Length(Lines) then Lines[Index] else '';
-          if Line.StartsWith('%') and (Number <> '') then
-          begin
-            var Said := Marks.Replace(Trim(Copy(Line, 2, MaxInt)), '$1', True);
-            if (Said <> '') and not Said.StartsWith('\') then
-              Explained := Explained + [Said];
-            Continue;
-          end;
-          if (Number <> '') and (Length(Explained) > 0) then
-            MessageExplanations.Values[Number] := string.Join(#10, Explained);
-          Number := '';
-          Explained := nil;
-          if (Pos('=', Line) > 0) and not Line.StartsWith('#') then
-          begin
-            var Digits := Copy(Line, Pos('=', Line) + 1, 5);
-            if (Length(Digits) = 5) and (StrToIntDef(Digits, -1) >= 0) then
-              Number := IntToStr(StrToInt(Digits));
-          end;
-        end;
-      finally
-        Marks.Free;
-      end;
-    end;
-  end;
-  Result := MessageExplanations.Values[IntToStr(StrToIntDef(ANumber, -1))].Replace(#10, sLineBreak);
-end;
-
-procedure TIdeShell.RefreshMessageInfo;
-begin
-  if MessageInfoTree = nil then
-    Exit;
-  MessageInfoTree.RootNodes.Clear;
-  var Numbers := TRegExpr.Create('\((\d{4,5})\)');
-  try
-    for var Diagnostic in FDiagnostics do
-      if Numbers.Exec(Diagnostic.Message) then
-      begin
-        var Explained := MessageExplanation(Numbers.&Match[1]);
-        if Explained = '' then
-          Continue;
-        var Node := TTreeNode(MessageInfoTree.RootNodes.Add);
-        Node.Text := Format('%s(%d) %s: %s', [ExtractFileName(Diagnostic.FileName), Diagnostic.Line, Diagnostic.Severity,
-          Diagnostic.Message]);
-        for var Line in Explained.Split([sLineBreak]) do
-          Node.AddChild(Line);
-        Node.Expanded := True;
-      end;
-  finally
-    Numbers.Free;
-  end;
-  MessageInfoTree.Invalidate;
-end;
-
-procedure TIdeShell.RefillErrors;
-begin
-  { the build's, then the open files' quick ones (Error Insight, inspections) on lines the build has not marked }
-  ErrorRows := FDiagnostics;
-  for var Quick in QuickDiagnostics do
-  begin
-    var Marked := False;
-    for var Diagnostic in FDiagnostics do
-      if (Diagnostic.Line = Quick.Line) and SameText(ExpandFileName(Diagnostic.FileName), ExpandFileName(Quick.FileName)) then
-        Marked := True;
-    if not Marked then
-      ErrorRows := ErrorRows + [Quick];
-  end;
-  Errors.Items.BeginUpdate;
-  try
-    Errors.Items.Clear;
-    for var Diagnostic in ErrorRows do
-      Errors.Items.Add(Format('%s(%d,%d) %s: %s', [ExtractFileName(Diagnostic.FileName), Diagnostic.Line, Diagnostic.Column,
-        Diagnostic.Severity, Diagnostic.Message]));
-  finally
-    Errors.Items.EndUpdate;
-  end;
-  RefreshMessageInfo;
+  MessageArea.RefillErrors;
 end;
 
 procedure TIdeShell.ShowDiagnostics;
@@ -21002,9 +20834,9 @@ end;
 
 procedure TIdeShell.GoToDiagnostic(AIndex: Integer);
 begin
-  if (AIndex < 0) or (AIndex >= Length(ErrorRows)) then
+  if (AIndex < 0) or (AIndex >= Length(MessageArea.ErrorRows)) then
     Exit;
-  var Diagnostic := ErrorRows[AIndex];
+  var Diagnostic := MessageArea.ErrorRows[AIndex];
   RecordPlace;
   var Editor := OpenFile(Diagnostic.FileName);
   { diagnostics count lines from 1, the editor from 0; columns from 1 in both }
@@ -21022,11 +20854,6 @@ begin
   end;
   if Assigned(ANode) and (ANode.Hint <> '') and FileExists(ANode.Hint) then
     OpenFile(ANode.Hint);
-end;
-
-procedure TIdeShell.ErrorDblClick(ASender: TObject; AIndex: Integer);
-begin
-  GoToDiagnostic(AIndex);
 end;
 
 { a folder and all in it, hidden and read-only ones too }

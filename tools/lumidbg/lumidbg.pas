@@ -124,6 +124,8 @@ var
   PauseAsked: Boolean;
   { the status the stopped event is resumed with: an exception stopped on goes to the program on "continue" }
   ResumeStatus: Cardinal = DBG_CONTINUE;
+  { Delphi's module load breakpoints: the modules' file names (no folder) whose loading stops the program }
+  ModuleBreaks: TArray<string>;
 
 procedure Emit(AObject: TJSONObject);
 begin
@@ -1050,6 +1052,18 @@ begin
             'error', Error]));
       end;
     end
+    else if Name = 'modulebreak' then
+    begin
+      var Module := ExtractFileName(Command.Get('name', ''));
+      var Kept: TArray<string> := nil;
+      for var Item in ModuleBreaks do
+        if not SameText(Item, Module) then
+          Kept := Kept + [Item];
+      if Command.Get('on', True) and (Module <> '') then
+        Kept := Kept + [Module];
+      ModuleBreaks := Kept;
+      Emit(TJSONObject.Create(['event', 'modulebreak', 'name', Module, 'on', Command.Get('on', True)]));
+    end
     else if Name = 'watch' then
     begin
       { a data breakpoint on an expression's address (its type's size: 1, 2, 4 or 8); "clear": true takes it off }
@@ -1473,6 +1487,17 @@ begin
           AddLoaded(UInt64(PtrUInt(Event.LoadDll.lpBaseOfDll)), Path);
           LoadModuleLines(Path, UInt64(PtrUInt(Event.LoadDll.lpBaseOfDll)));
           Emit(TJSONObject.Create(['event', 'module', 'path', Path, 'base', '$' + IntToHex(PtrUInt(Event.LoadDll.lpBaseOfDll), 16)]));
+          { a module load breakpoint: stopped on its loading thread (continue resumes it) }
+          var Wanted := False;
+          for var Item in ModuleBreaks do
+            Wanted := Wanted or SameText(Item, ExtractFileName(Path));
+          if Wanted then
+          begin
+            var Context := ThreadContext(ThreadOf(Event.dwThreadId));
+            Emit(TJSONObject.Create(['event', 'modulebreak', 'name', ExtractFileName(Path), 'hit', True]));
+            EmitStopped('module', Context^.Rip);
+            Continue;
+          end;
         end;
       OUTPUT_DEBUG_STRING_EVENT:
         begin

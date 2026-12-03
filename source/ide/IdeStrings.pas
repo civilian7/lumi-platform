@@ -466,6 +466,8 @@ resourcestring
   SBreakpointEvalExpression = '식 평가';
   SMenuEnableGroup = '그룹 켜기(&G)';
   SMenuDisableGroup = '그룹 끄기(&R)';
+  SModuleBreakOnLoad = '로드 시 중단(&B)';
+  SPromptModuleName = '모듈 이름';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -544,7 +546,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..509] of TSCResStringItem = (
+  IdeStringItems: array[0..511] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -995,6 +997,8 @@ const
     (Res: @SBreakpointEvalExpression; Name: 'SBreakpointEvalExpression'),
     (Res: @SMenuEnableGroup; Name: 'SMenuEnableGroup'),
     (Res: @SMenuDisableGroup; Name: 'SMenuDisableGroup'),
+    (Res: @SModuleBreakOnLoad; Name: 'SModuleBreakOnLoad'),
+    (Res: @SPromptModuleName; Name: 'SPromptModuleName'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

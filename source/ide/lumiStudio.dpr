@@ -697,6 +697,8 @@ type
     BreakpointConditions: TStringList;
     { a breakpoint's other properties (Delphi's): its key = a JSON object - passCount, group, break, log, eval }
     BreakpointExtras: TStringList;
+    { module load breakpoints: the modules' file names (Delphi's; kept with the project's breakpoints) }
+    ModuleBreakpoints: TStringList;
     { the project's breakpoints and watches being read back: not written meanwhile }
     LoadingDesktop: Boolean;
     { the breakpoints switched off ("file|line"): kept in the list, not given to the debugger }
@@ -1418,6 +1420,8 @@ type
     function BreakpointPropertiesDialog(const AKey: string): Boolean;
     { the breakpoints of a group, all on or off (Delphi's Enable Group / Disable Group) }
     procedure SetBreakpointGroupEnabled(const AGroup: string; AEnabled: Boolean);
+    { a module load breakpoint on or off (the debugger told when it runs) }
+    procedure SetModuleBreakpoint(const AModule: string; AOn: Boolean);
     { the project's breakpoints (with their properties, on or off) and watches as JSON, and back (Delphi keeps
       them in the project's desktop file) }
     function DesktopJson: string;
@@ -1950,6 +1954,8 @@ begin
   WatchExpressions := TStringList.Create;
   BreakpointConditions := TStringList.Create;
   BreakpointExtras := TStringList.Create;
+  ModuleBreakpoints := TStringList.Create;
+  ModuleBreakpoints.CaseSensitive := False;
   DisabledBreakpoints := TStringList.Create;
   BreakpointList := TListBox.Create(Self);
   BreakpointList.OnDblClickItem := BreakpointDblClick;
@@ -3702,6 +3708,14 @@ begin
     Result := procedure begin SaveAll; BuildProject; if LastBuildOk then RunProgram; end
   else if AId = 'run.stepOver' then Result := procedure begin DebugStep(False); end
   else if AId = 'run.traceInto' then Result := procedure begin DebugStep(True); end
+  else if AId = 'run.addBreakpoint.module' then
+    Result := procedure
+    begin
+      { Delphi's module load breakpoint: the program stops when that module is loaded }
+      var Module := '';
+      if SCInputQuery(PlainCaption(SRes(@SCmdRunAddBreakpointModule)), SRes(@SPromptModuleName), Module) and (Trim(Module) <> '') then
+        SetModuleBreakpoint(Module, True);
+    end
   else if AId = 'run.addBreakpoint.data' then
     Result := procedure
     begin
@@ -11601,6 +11615,23 @@ begin
         end).Enabled := At >= 0;
     end);
   SetListPanelMenu('events', EventLog, nil, True);
+  SetListPanelMenu('modules', ModuleList, nil, False);
+  var ModulesMenu := PanelMenuBuilds[High(PanelMenuBuilds)];
+  SetPanelMenu('modules', procedure(APopup: TSCPopupMenu)
+    begin
+      { the line: its base, then its path }
+      var Chosen := ModuleList.SelectedIndex;
+      var Module := if Chosen >= 0 then ExtractFileName(Trim(Copy(ModuleList.Items[Chosen].Caption,
+        Pos(' ', ModuleList.Items[Chosen].Caption), MaxInt))) else '';
+      var IsOn := (Module <> '') and (ModuleBreakpoints.IndexOf(Module) >= 0);
+      APopup.AddItem((if IsOn then #$2713 + ' ' else '    ') + SRes(@SModuleBreakOnLoad), procedure(ASender: TObject)
+        begin
+          SetModuleBreakpoint(Module, not IsOn);
+        end).Enabled := Module <> '';
+      AddCommandItems(APopup, ['run.addBreakpoint.module']);
+      APopup.AddSeparator;
+      ModulesMenu(APopup);
+    end);
   SetListPanelMenu('callstack', CallStack, CallStackDblClick, False, ['run.inspect']);
   { Delphi's: View Locals (the frame's, in Local Variables), Toggle Breakpoint (on the frame's line) }
   var StackMenu: TPanelMenuBuild := nil;
@@ -11721,7 +11752,7 @@ begin
         end).Enabled := At >= 0;
       APopup.AddSeparator;
       AddCommandItems(APopup, ['>' + PlainCaption(SRes(@SCmdRunAddBreakpoint)), 'run.addBreakpoint.source',
-        'run.addBreakpoint.address', 'run.addBreakpoint.data', '<']);
+        'run.addBreakpoint.address', 'run.addBreakpoint.data', 'run.addBreakpoint.module', '<']);
       { the chosen one's group, all its breakpoints on or off }
       var Group := '';
       if (At >= 0) and (At < DebugBreakpoints.Count) then
@@ -19796,6 +19827,8 @@ begin
       for var Key in DebugBreakpoints do
         if BreakpointEnabled(Key) then
           DebugSend(BreakpointCommand(Key));
+      for var Module in ModuleBreakpoints do
+        DebugSend('{"cmd":"modulebreak","name":' + JsonQuote(Module) + '}');
       if PendingRunTo <> '' then
         DebugSend(PendingRunTo)
       else
@@ -20593,6 +20626,21 @@ begin
   end;
 end;
 
+procedure TIdeShell.SetModuleBreakpoint(const AModule: string; AOn: Boolean);
+begin
+  var Module := ExtractFileName(Trim(AModule));
+  if Module = '' then
+    Exit;
+  var At := ModuleBreakpoints.IndexOf(Module);
+  if AOn and (At < 0) then
+    ModuleBreakpoints.Add(Module)
+  else if not AOn and (At >= 0) then
+    ModuleBreakpoints.Delete(At);
+  if DebugRunning then
+    DebugSend('{"cmd":"modulebreak","name":' + JsonQuote(Module) + ',"on":' + LowerCase(BoolToStr(AOn, True)) + '}');
+  SaveProjectDesktop;
+end;
+
 procedure TIdeShell.SetBreakpointGroupEnabled(const AGroup: string; AEnabled: Boolean);
 begin
   if AGroup = '' then
@@ -20627,7 +20675,10 @@ begin
   var WatchList := TJsonArray.Create;
   for var Expression in WatchExpressions do
     WatchList.Add(Expression);
-  var Doc := JsonObjectOf(['breakpoints', Points, 'watches', WatchList]);
+  var Modules := TJsonArray.Create;
+  for var Module in ModuleBreakpoints do
+    Modules.Add(Module);
+  var Doc := JsonObjectOf(['breakpoints', Points, 'watches', WatchList, 'moduleBreakpoints', Modules]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -20647,6 +20698,11 @@ begin
     BreakpointConditions.Clear;
     BreakpointExtras.Clear;
     WatchExpressions.Clear;
+    ModuleBreakpoints.Clear;
+    if Doc.Contains('moduleBreakpoints') then
+      for var Index := 0 to Doc.A['moduleBreakpoints'].Count - 1 do
+        if Doc.A['moduleBreakpoints'].S[Index] <> '' then
+          ModuleBreakpoints.Add(Doc.A['moduleBreakpoints'].S[Index]);
     if Doc.Contains('breakpoints') then
       for var Index := 0 to Doc.A['breakpoints'].Count - 1 do
       begin
@@ -25563,10 +25619,17 @@ begin
       var GroupOff := not Shell.BreakpointEnabled('menu-test.pas|3');
       Shell.SetBreakpointGroupEnabled('g1', True);
       Check('breakpoint properties: a group off and on', GroupOff and Shell.BreakpointEnabled('menu-test.pas|3'), BoolToStr(GroupOff, True));
+      Shell.SetModuleBreakpoint('C:\Windows\System32\imm32.dll', True);
       var Desktop := Shell.DesktopJson;
       Shell.ApplyDesktopJson(Desktop);
+      Check('module load breakpoint: kept and read back', (Shell.ModuleBreakpoints.Count = 1) and
+        (Shell.ModuleBreakpoints[0] = 'imm32.dll') and Desktop.Contains('"moduleBreakpoints"'), Shell.ModuleBreakpoints.CommaText);
+      Shell.SetModuleBreakpoint('IMM32.DLL', False);
+      Check('module load breakpoint: off', Shell.ModuleBreakpoints.Count = 0, Shell.ModuleBreakpoints.CommaText);
+      Shell.SetModuleBreakpoint('imm32.dll', True);
       Check('breakpoint properties: kept and read back', (Shell.DesktopJson = Desktop) and
         (Shell.DebugBreakpoints.IndexOf('menu-test.pas|3') >= 0) and (Shell.BreakpointCommand('menu-test.pas|3') = SentCommand), Desktop);
+      Shell.SetModuleBreakpoint('imm32.dll', False);
       Shell.DeleteBreakpoints(['menu-test.pas|3']);
       Check('breakpoints menu: delete', (ListedWithIt = BreakpointsBefore + 1) and
         (Shell.DebugBreakpoints.Count = BreakpointsBefore) and (Shell.BreakpointList.Items.Count = BreakpointsBefore),

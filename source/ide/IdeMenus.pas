@@ -220,6 +220,7 @@ resourcestring
   SCmdRunAddBreakpointSource = '소스 중단점(&S)...';
   SCmdRunAddBreakpointAddress = '주소 중단점(&A)...';
   SCmdRunAddBreakpointData = '데이터 중단점(&D)...';
+  SCmdRunAddBreakpointModule = '모듈 로드 중단점(&M)...';
   SCmdRunToggleBreakpoint = '중단점 켜기/끄기(&G)';
   SCmdComponent = '컴포넌트(&C)';
   SCmdComponentNew = '새 컴포넌트(&N)...';
@@ -270,7 +271,7 @@ type
   end;
 
 const
-  MenuEntries: array[0..293] of TMenuEntry = (
+  MenuEntries: array[0..294] of TMenuEntry = (
     (Level: 0; Id: 'file'; Title: @SCmdFile; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'file.new'; Title: @SCmdFileNew; Shortcut: ''; IsMenu: True),
     (Level: 2; Id: 'file.new.vclApp'; Title: @SCmdFileNewVclApp; Shortcut: ''; IsMenu: False),
@@ -525,6 +526,7 @@ const
     (Level: 2; Id: 'run.addBreakpoint.source'; Title: @SCmdRunAddBreakpointSource; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'run.addBreakpoint.address'; Title: @SCmdRunAddBreakpointAddress; Shortcut: ''; IsMenu: False),
     (Level: 2; Id: 'run.addBreakpoint.data'; Title: @SCmdRunAddBreakpointData; Shortcut: ''; IsMenu: False),
+    (Level: 2; Id: 'run.addBreakpoint.module'; Title: @SCmdRunAddBreakpointModule; Shortcut: ''; IsMenu: False),
     (Level: 1; Id: 'run.toggleBreakpoint'; Title: @SCmdRunToggleBreakpoint; Shortcut: 'F5'; IsMenu: False),
     (Level: 0; Id: 'component'; Title: @SCmdComponent; Shortcut: ''; IsMenu: True),
     (Level: 1; Id: 'component.new'; Title: @SCmdComponentNew; Shortcut: ''; IsMenu: False),
@@ -765,7 +767,7 @@ begin
 end;
 
 const
-  IdeMenuItems: array[0..238] of TSCResStringItem = (
+  IdeMenuItems: array[0..239] of TSCResStringItem = (
     (Res: @SCmdFile; Name: 'SCmdFile'),
     (Res: @SCmdFileNew; Name: 'SCmdFileNew'),
     (Res: @SCmdFileNewVclApp; Name: 'SCmdFileNewVclApp'),
@@ -972,6 +974,7 @@ const
     (Res: @SCmdRunAddBreakpointSource; Name: 'SCmdRunAddBreakpointSource'),
     (Res: @SCmdRunAddBreakpointAddress; Name: 'SCmdRunAddBreakpointAddress'),
     (Res: @SCmdRunAddBreakpointData; Name: 'SCmdRunAddBreakpointData'),
+    (Res: @SCmdRunAddBreakpointModule; Name: 'SCmdRunAddBreakpointModule'),
     (Res: @SCmdRunToggleBreakpoint; Name: 'SCmdRunToggleBreakpoint'),
     (Res: @SCmdComponent; Name: 'SCmdComponent'),
     (Res: @SCmdComponentNew; Name: 'SCmdComponentNew'),

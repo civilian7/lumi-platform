@@ -239,6 +239,12 @@ debugger = paused_run
 events = queue.Queue()
 threading.Thread(target=read_events, daemon=True).start()
 wait('ready')
+# Delphi's module load breakpoint: imm32.dll is loaded after the start (it stops there, then runs on)
+send({'cmd': 'modulebreak', 'name': 'IMM32.DLL'})
+wait('modulebreak')
+send({'cmd': 'continue'})
+loaded = wait('stopped')
+check(loaded and loaded.get('reason') == 'module', 'debugger: a module load breakpoint', loaded)
 send({'cmd': 'continue'})
 wait('stopped')                    # the exception
 send({'cmd': 'continue'})

@@ -268,6 +268,7 @@ run|실행(&R)|&Run|
     run.addBreakpoint.source|소스 중단점(&S)...|&Source Breakpoint...|
     run.addBreakpoint.address|주소 중단점(&A)...|&Address Breakpoint...|
     run.addBreakpoint.data|데이터 중단점(&D)...|&Data Breakpoint...|
+    run.addBreakpoint.module|모듈 로드 중단점(&M)...|&Module Load Breakpoint...|
   run.toggleBreakpoint|중단점 켜기/끄기(&G)|Togg&le Breakpoint|F5
 component|컴포넌트(&C)|&Component|
   component.new|새 컴포넌트(&N)...|&New Component...|

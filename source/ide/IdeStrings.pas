@@ -468,6 +468,10 @@ resourcestring
   SMenuDisableGroup = '그룹 끄기(&R)';
   SModuleBreakOnLoad = '로드 시 중단(&B)';
   SPromptModuleName = '모듈 이름';
+  SWatchCopyName = '조사식 이름 복사(&Y)';
+  SWatchCopyValue = '조사식 값 복사(&V)';
+  SWatchBreakWhenChanged = '바뀌면 중단(&C)';
+  SWatchDisabled = '<사용 안 함>';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -546,7 +550,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..511] of TSCResStringItem = (
+  IdeStringItems: array[0..515] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -999,6 +1003,10 @@ const
     (Res: @SMenuDisableGroup; Name: 'SMenuDisableGroup'),
     (Res: @SModuleBreakOnLoad; Name: 'SModuleBreakOnLoad'),
     (Res: @SPromptModuleName; Name: 'SPromptModuleName'),
+    (Res: @SWatchCopyName; Name: 'SWatchCopyName'),
+    (Res: @SWatchCopyValue; Name: 'SWatchCopyValue'),
+    (Res: @SWatchBreakWhenChanged; Name: 'SWatchBreakWhenChanged'),
+    (Res: @SWatchDisabled; Name: 'SWatchDisabled'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

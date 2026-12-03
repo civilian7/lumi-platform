@@ -699,6 +699,8 @@ type
     BreakpointExtras: TStringList;
     { module load breakpoints: the modules' file names (Delphi's; kept with the project's breakpoints) }
     ModuleBreakpoints: TStringList;
+    { the watches switched off (their expressions): not evaluated, shown <disabled> (Delphi's Disable Watch) }
+    DisabledWatches: TStringList;
     { the project's breakpoints and watches being read back: not written meanwhile }
     LoadingDesktop: Boolean;
     { the breakpoints switched off ("file|line"): kept in the list, not given to the debugger }
@@ -1422,6 +1424,8 @@ type
     procedure SetBreakpointGroupEnabled(const AGroup: string; AEnabled: Boolean);
     { a module load breakpoint on or off (the debugger told when it runs) }
     procedure SetModuleBreakpoint(const AModule: string; AOn: Boolean);
+    { a watch on or off (Delphi's Enable Watch / Disable Watch) }
+    procedure SetWatchEnabled(const AExpression: string; AEnabled: Boolean);
     { the project's breakpoints (with their properties, on or off) and watches as JSON, and back (Delphi keeps
       them in the project's desktop file) }
     function DesktopJson: string;
@@ -1955,6 +1959,8 @@ begin
   BreakpointConditions := TStringList.Create;
   BreakpointExtras := TStringList.Create;
   ModuleBreakpoints := TStringList.Create;
+  DisabledWatches := TStringList.Create;
+  DisabledWatches.CaseSensitive := True;
   ModuleBreakpoints.CaseSensitive := False;
   DisabledBreakpoints := TStringList.Create;
   BreakpointList := TListBox.Create(Self);
@@ -11248,6 +11254,19 @@ begin
   PanelMenuBuilds := PanelMenuBuilds + [ABuild];
 end;
 
+{ a watch's or local's line, 'name = value': its name, its value }
+function WatchLineName(const ALine: string): string;
+begin
+  var At := Pos(' = ', ALine);
+  Result := if At > 0 then Copy(ALine, 1, At - 1) else ALine;
+end;
+
+function WatchLineValue(const ALine: string): string;
+begin
+  var At := Pos(' = ', ALine);
+  Result := if At > 0 then Copy(ALine, At + 3, MaxInt) else '';
+end;
+
 procedure TIdeShell.SetListPanelMenu(const AId: string; AList: TListBox; AOpen: TListBoxItemEvent; AClear: Boolean;
   const ACommands: TArray<string>);
 begin
@@ -11703,6 +11722,30 @@ begin
           RefreshWatches;
         end).Enabled := WatchExpressions.Count > 0;
       APopup.AddSeparator;
+      { on or off: this one, all of them }
+      var Chosen := if (At >= 0) and (At < WatchExpressions.Count) then WatchExpressions[At] else '';
+      var ChosenOn := (Chosen <> '') and (DisabledWatches.IndexOf(Chosen) < 0);
+      APopup.AddItem((if ChosenOn then #$2713 + ' ' else '    ') + SRes(@SMenuBreakEnabled), procedure(ASender: TObject)
+        begin
+          SetWatchEnabled(Chosen, not ChosenOn);
+        end).Enabled := Chosen <> '';
+      APopup.AddItem(SRes(@SMenuEnableAll), procedure(ASender: TObject)
+        begin
+          DisabledWatches.Clear;
+          RefreshWatches;
+        end).Enabled := DisabledWatches.Count > 0;
+      APopup.AddItem(SRes(@SMenuDisableAll), procedure(ASender: TObject)
+        begin
+          DisabledWatches.Assign(WatchExpressions);
+          RefreshWatches;
+        end).Enabled := DisabledWatches.Count < WatchExpressions.Count;
+      APopup.AddSeparator;
+      { Break When Changed: a data breakpoint on it (the program paused: its address known) }
+      APopup.AddItem(SRes(@SWatchBreakWhenChanged), procedure(ASender: TObject)
+        begin
+          DebugWatch(Chosen);
+        end).Enabled := (Chosen <> '') and DebugPaused;
+      APopup.AddSeparator;
       APopup.AddItem(SRes(@SStringsVisualizer), procedure(ASender: TObject)
         begin
           if Assigned(Watches.SelectedNode) then
@@ -11714,6 +11757,17 @@ begin
           if Assigned(Watches.SelectedNode) then
             UI.Clipboard.Clipboard.AsText := Watches.SelectedNode.Text;
         end).Enabled := Assigned(Watches.SelectedNode);
+      { the line is 'name = value': its two halves }
+      APopup.AddItem(SRes(@SWatchCopyName), procedure(ASender: TObject)
+        begin
+          if Assigned(Watches.SelectedNode) then
+            UI.Clipboard.Clipboard.AsText := WatchLineName(Watches.SelectedNode.Text);
+        end).Enabled := Assigned(Watches.SelectedNode);
+      APopup.AddItem(SRes(@SWatchCopyValue), procedure(ASender: TObject)
+        begin
+          if Assigned(Watches.SelectedNode) then
+            UI.Clipboard.Clipboard.AsText := WatchLineValue(Watches.SelectedNode.Text);
+        end).Enabled := Assigned(Watches.SelectedNode) and Watches.SelectedNode.Text.Contains(' = ');
     end);
   { Breakpoints (d7studio's BreakItemPopup and BreakPopup): View Source, Delete, Properties (the condition), Add >,
     Delete All }
@@ -19954,7 +20008,8 @@ begin
       if Id.StartsWith('watch:') then
       begin
         var Index := StrToIntDef(Copy(Id, 7, MaxInt), -1);
-        if (Index >= 0) and (Index < WatchExpressions.Count) and (Index < Watches.RootNodes.Count) then
+        if (Index >= 0) and (Index < WatchExpressions.Count) and (Index < Watches.RootNodes.Count) and
+          (DisabledWatches.IndexOf(WatchExpressions[Index]) < 0) then
         begin
           var Node := Watches.RootNodes[Index];
           SetDebugNodeValue(Node, WatchExpressions[Index], WatchExpressions[Index], Text,
@@ -20155,7 +20210,12 @@ begin
     end;
     Node.Text := WatchExpressions[Index];
     Node.Hint := WatchExpressions[Index];
-    if DebugPaused then
+    if DisabledWatches.IndexOf(WatchExpressions[Index]) >= 0 then
+    begin
+      Node.Text := WatchExpressions[Index] + ' = ' + SRes(@SWatchDisabled);
+      Node.Children.Clear;
+    end
+    else if DebugPaused then
       DebugSend('{"cmd":"eval","expr":' + JsonQuote(WatchExpressions[Index]) + ',"frame":' + IntToStr(DebugFrame) +
         ',"id":"watch:' + IntToStr(Index) + '"}')
     else
@@ -20163,6 +20223,10 @@ begin
   end;
   while Watches.RootNodes.Count > WatchExpressions.Count do
     Watches.RootNodes.Delete(Watches.RootNodes.Count - 1);
+  { the switched-off ones still listed }
+  for var Index := DisabledWatches.Count - 1 downto 0 do
+    if WatchExpressions.IndexOf(DisabledWatches[Index]) < 0 then
+      DisabledWatches.Delete(Index);
   Watches.Invalidate;
   SaveProjectDesktop;
 end;
@@ -20626,6 +20690,16 @@ begin
   end;
 end;
 
+procedure TIdeShell.SetWatchEnabled(const AExpression: string; AEnabled: Boolean);
+begin
+  var At := DisabledWatches.IndexOf(AExpression);
+  if AEnabled and (At >= 0) then
+    DisabledWatches.Delete(At)
+  else if not AEnabled and (At < 0) and (WatchExpressions.IndexOf(AExpression) >= 0) then
+    DisabledWatches.Add(AExpression);
+  RefreshWatches;
+end;
+
 procedure TIdeShell.SetModuleBreakpoint(const AModule: string; AOn: Boolean);
 begin
   var Module := ExtractFileName(Trim(AModule));
@@ -20678,7 +20752,10 @@ begin
   var Modules := TJsonArray.Create;
   for var Module in ModuleBreakpoints do
     Modules.Add(Module);
-  var Doc := JsonObjectOf(['breakpoints', Points, 'watches', WatchList, 'moduleBreakpoints', Modules]);
+  var Disabled := TJsonArray.Create;
+  for var Expression in DisabledWatches do
+    Disabled.Add(Expression);
+  var Doc := JsonObjectOf(['breakpoints', Points, 'watches', WatchList, 'moduleBreakpoints', Modules, 'disabledWatches', Disabled]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -20699,6 +20776,10 @@ begin
     BreakpointExtras.Clear;
     WatchExpressions.Clear;
     ModuleBreakpoints.Clear;
+    DisabledWatches.Clear;
+    if Doc.Contains('disabledWatches') then
+      for var Index := 0 to Doc.A['disabledWatches'].Count - 1 do
+        DisabledWatches.Add(Doc.A['disabledWatches'].S[Index]);
     if Doc.Contains('moduleBreakpoints') then
       for var Index := 0 to Doc.A['moduleBreakpoints'].Count - 1 do
         if Doc.A['moduleBreakpoints'].S[Index] <> '' then
@@ -25630,6 +25711,21 @@ begin
       Check('breakpoint properties: kept and read back', (Shell.DesktopJson = Desktop) and
         (Shell.DebugBreakpoints.IndexOf('menu-test.pas|3') >= 0) and (Shell.BreakpointCommand('menu-test.pas|3') = SentCommand), Desktop);
       Shell.SetModuleBreakpoint('imm32.dll', False);
+      { a watch switched off: shown <disabled>, kept with the project; a line's name and value }
+      var WatchesBefore := Shell.WatchExpressions.Count;
+      Shell.WatchExpressions.Add('MenuTestWatch');
+      Shell.SetWatchEnabled('MenuTestWatch', False);
+      var OffText := Shell.Watches.RootNodes[WatchesBefore].Text;
+      var WatchDesktop := Shell.DesktopJson;
+      Shell.ApplyDesktopJson(WatchDesktop);
+      var KeptOff := Shell.DisabledWatches.IndexOf('MenuTestWatch') >= 0;
+      Shell.SetWatchEnabled('MenuTestWatch', True);
+      Check('watches: switched off, kept, on again', OffText.EndsWith(SRes(@SWatchDisabled)) and KeptOff and
+        (Shell.DisabledWatches.Count = 0), OffText);
+      Shell.WatchExpressions.Delete(Shell.WatchExpressions.IndexOf('MenuTestWatch'));
+      Shell.RefreshWatches;
+      Check('watches: a line''s name and value', (WatchLineName('Box.Title = ''a = b''') = 'Box.Title') and
+        (WatchLineValue('Box.Title = ''a = b''') = '''a = b''') and (WatchLineValue('Nothing') = ''), WatchLineValue('Box.Title = ''a = b'''));
       Shell.DeleteBreakpoints(['menu-test.pas|3']);
       Check('breakpoints menu: delete', (ListedWithIt = BreakpointsBefore + 1) and
         (Shell.DebugBreakpoints.Count = BreakpointsBefore) and (Shell.BreakpointList.Items.Count = BreakpointsBefore),

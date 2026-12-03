@@ -402,6 +402,29 @@ resourcestring
   SOptionsRightMarginColumn = '오른쪽 여백 위치';
   SOptionsActiveLine = '현재 줄 강조';
   SOptionsKeyMappings = '키 매핑';
+  SOptionsIdeEnvironment = 'IDE 환경';
+  SOptionsWelcomeAtStart = '시작할 때 시작 페이지 열기';
+  SOptionsRecentCount = '다시 열기 목록 개수';
+  SProjectOptionsFor = '프로젝트 옵션 - %s';
+  SProjectPageGeneral = '일반';
+  SProjectPageCompiler = '컴파일러';
+  SProjectPageHints = '힌트와 경고';
+  SProjectPageLinker = '링커';
+  SProjectPageRun = '실행';
+  SProjectOptimizationLevel = '최적화 수준';
+  SProjectOptimizationOff = '끔';
+  SProjectRuntimeChecks = '런타임 오류';
+  SProjectRangeChecks = '범위 검사';
+  SProjectOverflowChecks = '오버플로 검사';
+  SProjectIOChecks = '입출력 검사';
+  SProjectStackChecks = '스택 검사';
+  SProjectAssertions = '어서션';
+  SProjectShowHints = '힌트 보이기';
+  SProjectShowWarnings = '경고 보이기';
+  SProjectDisabledMessages = '끌 메시지 번호';
+  SProjectMapFile = '맵 파일';
+  SProjectStripSymbols = '기호 제거';
+  SProjectStackSize = '스택 크기(KB)';
   SOptionsCompiling = '컴파일과 실행';
   SOptionsShowBuildProgress = '컴파일 진행 창 보이기';
   SOptionsEnvironment = '환경 변수';
@@ -480,7 +503,7 @@ begin
 end;
 
 const
-  IdeStringItems: array[0..445] of TSCResStringItem = (
+  IdeStringItems: array[0..468] of TSCResStringItem = (
     (Res: @SShellCaption; Name: 'SShellCaption'),
     (Res: @SPanelProject; Name: 'SPanelProject'),
     (Res: @SPanelEditors; Name: 'SPanelEditors'),
@@ -867,6 +890,29 @@ const
     (Res: @SOptionsRightMarginColumn; Name: 'SOptionsRightMarginColumn'),
     (Res: @SOptionsActiveLine; Name: 'SOptionsActiveLine'),
     (Res: @SOptionsKeyMappings; Name: 'SOptionsKeyMappings'),
+    (Res: @SOptionsIdeEnvironment; Name: 'SOptionsIdeEnvironment'),
+    (Res: @SOptionsWelcomeAtStart; Name: 'SOptionsWelcomeAtStart'),
+    (Res: @SOptionsRecentCount; Name: 'SOptionsRecentCount'),
+    (Res: @SProjectOptionsFor; Name: 'SProjectOptionsFor'),
+    (Res: @SProjectPageGeneral; Name: 'SProjectPageGeneral'),
+    (Res: @SProjectPageCompiler; Name: 'SProjectPageCompiler'),
+    (Res: @SProjectPageHints; Name: 'SProjectPageHints'),
+    (Res: @SProjectPageLinker; Name: 'SProjectPageLinker'),
+    (Res: @SProjectPageRun; Name: 'SProjectPageRun'),
+    (Res: @SProjectOptimizationLevel; Name: 'SProjectOptimizationLevel'),
+    (Res: @SProjectOptimizationOff; Name: 'SProjectOptimizationOff'),
+    (Res: @SProjectRuntimeChecks; Name: 'SProjectRuntimeChecks'),
+    (Res: @SProjectRangeChecks; Name: 'SProjectRangeChecks'),
+    (Res: @SProjectOverflowChecks; Name: 'SProjectOverflowChecks'),
+    (Res: @SProjectIOChecks; Name: 'SProjectIOChecks'),
+    (Res: @SProjectStackChecks; Name: 'SProjectStackChecks'),
+    (Res: @SProjectAssertions; Name: 'SProjectAssertions'),
+    (Res: @SProjectShowHints; Name: 'SProjectShowHints'),
+    (Res: @SProjectShowWarnings; Name: 'SProjectShowWarnings'),
+    (Res: @SProjectDisabledMessages; Name: 'SProjectDisabledMessages'),
+    (Res: @SProjectMapFile; Name: 'SProjectMapFile'),
+    (Res: @SProjectStripSymbols; Name: 'SProjectStripSymbols'),
+    (Res: @SProjectStackSize; Name: 'SProjectStackSize'),
     (Res: @SOptionsCompiling; Name: 'SOptionsCompiling'),
     (Res: @SOptionsShowBuildProgress; Name: 'SOptionsShowBuildProgress'),
     (Res: @SOptionsEnvironment; Name: 'SOptionsEnvironment'),

@@ -84,11 +84,27 @@ var
   { lumi.json's compiler options: "defines" (-d), "optimize" (-O2), "debugInfo" (-gw) }
   ProjectDefines: TStringArray;
   ProjectOptimize, ProjectDebugInfo: Boolean;
+  { Delphi's Project Options in lumi.json: "optimization" 0..4 (-O1..-O4; else "optimize" is -O2), the run-time
+    checks "rangeChecks" (-Cr), "overflowChecks" (-Co), "ioChecks" (-Ci), "stackChecks" (-Ct), "assertions" (-Sa);
+    "hideHints", "hideWarnings" (left out of the report), "disabledMessages" (-vm: their numbers); the linker's
+    "mapFile" (-Xm), "stripSymbols" (-Xs), "stackSize" (-Cs, bytes; 0 the default). No smart linking: -CX made
+    the library's units compile again in the project (Delphi has no such option: it always links smartly) }
+  ProjectOptimization: Integer;
+  ProjectRangeChecks, ProjectOverflowChecks, ProjectIOChecks, ProjectStackChecks, ProjectAssertions: Boolean;
+  ProjectHideHints, ProjectHideWarnings: Boolean;
+  ProjectDisabledMessages: TStringArray;
+  ProjectMapFile, ProjectStripSymbols: Boolean;
+  ProjectStackSize: Integer;
 
 procedure AddDiag(const AFile: string; ALine, ACol: Integer; const ASeverity, ACode, AMessage: string);
 var
   N: Integer;
 begin
+  { the hints and warnings the project hides (Project Options > Hints and Warnings): the compiler's and the ones lumi
+    makes of them (LUMI0010 a unit not used, LUMI0011 a hint) - not the project file's (LUMI0012) }
+  if (ACode <> 'LUMI0012') and ((ProjectHideWarnings and (ASeverity = 'warning')) or
+    (ProjectHideHints and ((ASeverity = 'hint') or (ASeverity = 'note')))) then
+    Exit;
   N := Length(Diags);
   SetLength(Diags, N + 1);
   Diags[N].FileName := AFile;
@@ -379,6 +395,9 @@ begin
     Result := Result + Ranked[R];
 end;
 
+{ the project's unit folders (lumi.json "paths") }
+function ProjectPaths: TStringArray; forward;
+
 procedure ParseCompilerOutput(const AText: string; const ADir: string);
 var
   L: TStringList;
@@ -426,6 +445,21 @@ begin
       end;
       if (F <> '') and not FileExists(F) and FileExists(ADir + F) then
         F := ADir + F;
+      { a warning or hint in a unit that is not the project's (the library's memory manager, compiled with each
+        project, warns at -O3): not the user's to fix }
+      if (Kind <> 'error') and (F <> '') and not FileExists(F) then
+      begin
+        var Found := False;
+        for U in ProjectPaths do
+          if FileExists(IncludeTrailingPathDelimiter(U) + F) then
+          begin
+            F := IncludeTrailingPathDelimiter(U) + F;
+            Found := True;
+            Break;
+          end;
+        if not Found then
+          Continue;
+      end;
       if Msg.StartsWith('There were ') or Msg.StartsWith('Compilation aborted') then
         Continue;
       if Kind = 'unused' then
@@ -531,8 +565,26 @@ begin
         Args.Add('--project-uses=' + string.Join(',', ProjectUses));
       for P in ProjectDefines do
         Args.Add('-d' + P);
-      if ProjectOptimize then
-        Args.Add('-O2');
+      if ProjectOptimization > 0 then
+        Args.Add('-O' + IntToStr(ProjectOptimization));
+      if ProjectRangeChecks then
+        Args.Add('-Cr');
+      if ProjectOverflowChecks then
+        Args.Add('-Co');
+      if ProjectIOChecks then
+        Args.Add('-Ci');
+      if ProjectStackChecks then
+        Args.Add('-Ct');
+      if ProjectAssertions then
+        Args.Add('-Sa');
+      if Length(ProjectDisabledMessages) > 0 then
+        Args.Add('-vm' + string.Join(',', ProjectDisabledMessages));
+      if ProjectMapFile then
+        Args.Add('-Xm');
+      if ProjectStripSymbols then
+        Args.Add('-Xs');
+      if ProjectStackSize > 0 then
+        Args.Add('-Cs' + IntToStr(ProjectStackSize));
       { --progress: "Compiling <unit>" and the closing "N lines compiled" }
       if ProgressMode then
         Args.Add('-vi');
@@ -1104,6 +1156,24 @@ begin
       ProjectDefines := ProjectDefines + [UTF8Decode(A.Strings[I])];
   ProjectOptimize := Project.Get('optimize', False);
   ProjectDebugInfo := Project.Get('debugInfo', False);
+  ProjectOptimization := Project.Get('optimization', if ProjectOptimize then 2 else 0);
+  if (ProjectOptimization < 0) or (ProjectOptimization > 4) then
+    ProjectOptimization := 0;
+  ProjectRangeChecks := Project.Get('rangeChecks', False);
+  ProjectOverflowChecks := Project.Get('overflowChecks', False);
+  ProjectIOChecks := Project.Get('ioChecks', False);
+  ProjectStackChecks := Project.Get('stackChecks', False);
+  ProjectAssertions := Project.Get('assertions', False);
+  ProjectHideHints := Project.Get('hideHints', False);
+  ProjectHideWarnings := Project.Get('hideWarnings', False);
+  ProjectDisabledMessages := nil;
+  A := Project.Get('disabledMessages', TJSONArray(nil));
+  if Assigned(A) then
+    for I := 0 to A.Count - 1 do
+      ProjectDisabledMessages := ProjectDisabledMessages + [UTF8Decode(A.Strings[I])];
+  ProjectMapFile := Project.Get('mapFile', False);
+  ProjectStripSymbols := Project.Get('stripSymbols', False);
+  ProjectStackSize := Project.Get('stackSize', 0);
 end;
 
 { The library's symbol index plus the project's own units (marked *). }

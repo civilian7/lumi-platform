@@ -123,6 +123,9 @@ type
       tab, the cursor past a line's end, the right margin and its column, the current line's highlight }
     EditorTabsToSpaces, EditorSmartTabs, EditorPastEndOfLine, EditorRightMargin, EditorActiveLine: Boolean;
     EditorRightMarginColumn: Integer;
+    { Tools > Options > IDE Environment (Delphi's): the Welcome Page at startup, the Reopen menu's length }
+    WelcomeAtStart: Boolean;
+    RecentCount: Integer;
     { File > Open Favorite: project folders, '|' between them }
     FavoriteProjects: string;
     { the code editor (Tools > Options > Editor): its font, the tab width, completion after a dot by itself }
@@ -169,6 +172,19 @@ type
     function FormatOptions: TFormatOptions;
     function ToJson: string;
     class function FromJson(const AJson: string): TIdeOptions; static;
+  end;
+
+  { Project > Options' compiler, hints and linker pages (Delphi's): lumi.json's keys lumi build reads - "optimization"
+    0..4, the run-time checks, "assertions", "hideHints", "hideWarnings", "disabledMessages", "mapFile",
+    "stripSymbols", "stackSize" (bytes) }
+  TProjectDetails = record
+    Optimization: Integer;
+    RangeChecks, OverflowChecks, IOChecks, StackChecks, Assertions: Boolean;
+    HideHints, HideWarnings: Boolean;
+    { the message numbers, ';' between them }
+    DisabledMessages: string;
+    MapFile, StripSymbols: Boolean;
+    StackSize: Integer;
   end;
 
   { a form file open in the designer: a window of its own (Delphi 7's floating designer) }
@@ -393,7 +409,9 @@ type
     function BuildOrder(const AProjects: TArray<string>): TArray<string>;
     procedure ProjectDependenciesDialog;
     { Project > Options for a project folder (or the defaults' folder) }
-    procedure ProjectOptionsDialogFor(const AFolder, ACaption: string);
+    procedure ProjectOptionsDialogFor(const AFolder, ACaption: string; APage: Integer = 0);
+    function ReadProjectDetails(const AFolder: string): TProjectDetails;
+    procedure WriteProjectDetails(const AFolder: string; const ADetails: TProjectDetails);
     procedure DefaultProjectOptionsDialog;
     { the unsaved edits (code editors, forms) as recover.json's text: "files", each a file and its text; '' when none }
     function RecoveryText: string;
@@ -2472,6 +2490,13 @@ begin
       end;
     end, 'debug', '', '', '{"type":"object","properties":{"path":{"type":"string"},"line":{"type":"integer"},"condition":{"type":"string"}},"required":["path","line"]}', Self);
   { Tools > Options at a page (0 Form Designer .. 9 Object Inspector, the tree's order) }
+  RegisterCommand('project.optionsPage', function: string begin Result := SRes(@SCmdProjectOptions); end,
+    procedure(ACall: TCommandCall)
+    begin
+      if FFolder <> '' then
+        ProjectOptionsDialogFor(FFolder, SRes(@SProjectOptionsFor, [ExtractFileName(ExcludeTrailingPathDelimiter(FFolder))]),
+          ACall.ArgInt('page', 0));
+    end, 'project', '', '', '{"type":"object","properties":{"page":{"type":"integer"}},"required":["page"]}', Self);
   RegisterCommand('ide.optionsPage', function: string begin Result := SRes(@SCmdToolsOptions); end,
     procedure(ACall: TCommandCall) begin OptionsDialog(ACall.ArgInt('page', 0)); end, 'ide', '', '',
     '{"type":"object","properties":{"page":{"type":"integer"}},"required":["page"]}', Self);
@@ -6052,7 +6077,7 @@ begin
   Result := nil;
   if FileExists(RecentFile) then
     for var Line in TFile.ReadAllLines(RecentFile, TEncoding.UTF8) do
-      if (Trim(Line) <> '') and DirectoryExists(Trim(Line)) then
+      if (Trim(Line) <> '') and DirectoryExists(Trim(Line)) and (Length(Result) < Max(1, Options.RecentCount)) then
         Result := Result + [Trim(Line)];
 end;
 
@@ -6102,7 +6127,7 @@ begin
     Exit;
   var List: TArray<string> := [AFolder];
   for var Folder in RecentProjects do
-    if not SameText(Folder, AFolder) and (Length(List) < 10) then
+    if not SameText(Folder, AFolder) and (Length(List) < Max(1, Options.RecentCount)) then
       List := List + [Folder];
   ForceDirectories(ExtractFilePath(RecentFile));
   TFile.WriteAllLines(RecentFile, List, TEncoding.UTF8);
@@ -6618,6 +6643,8 @@ begin
   Result.EditorRightMargin := True;
   Result.EditorRightMarginColumn := 80;
   Result.EditorActiveLine := True;
+  Result.WelcomeAtStart := True;
+  Result.RecentCount := 10;
   Result.AutoRecoverMinutes := 5;
   Result.InspectorGridLines := True;
   Result.InspectorGutter := True;
@@ -6647,7 +6674,8 @@ begin
     InspectorGridLines, 'inspectorGutter', InspectorGutter, 'inspectorHints', InspectorHints, 'autoRecover', AutoRecover,
     'autoRecoverMinutes', AutoRecoverMinutes, 'editorTabsToSpaces', EditorTabsToSpaces, 'editorSmartTabs', EditorSmartTabs,
     'editorPastEndOfLine', EditorPastEndOfLine, 'editorRightMargin', EditorRightMargin, 'editorRightMarginColumn',
-    EditorRightMarginColumn, 'editorActiveLine', EditorActiveLine]);
+    EditorRightMarginColumn, 'editorActiveLine', EditorActiveLine, 'welcomeAtStart', WelcomeAtStart, 'recentCount',
+    RecentCount]);
   try
     Result := Doc.ToJSON(False);
   finally
@@ -6744,6 +6772,10 @@ begin
       Result.EditorRightMarginColumn := EnsureRange(Doc.I['editorRightMarginColumn'], 20, 400);
     if Doc.Contains('editorActiveLine') then
       Result.EditorActiveLine := Doc.B['editorActiveLine'];
+    if Doc.Contains('welcomeAtStart') then
+      Result.WelcomeAtStart := Doc.B['welcomeAtStart'];
+    if Doc.Contains('recentCount') then
+      Result.RecentCount := EnsureRange(Doc.I['recentCount'], 1, 30);
     if Doc.Contains('autoRecoverMinutes') then
       Result.AutoRecoverMinutes := EnsureRange(Doc.I['autoRecoverMinutes'], 1, 120);
     if Doc.Contains('inspectorStatusBar') then
@@ -9004,7 +9036,7 @@ begin
     var Titles := [SRes(@SOptionsDesigner), SRes(@SOptionsLanguage), SRes(@SOptionsEditor), SRes(@SOptionsTheme),
       SRes(@SOptionsFormatter), SRes(@SOptionsDebugger), SRes(@SOptionsCompiling), SRes(@SOptionsEnvironment),
       SRes(@SOptionsCodeInsight), SRes(@SOptionsInspector), SRes(@SOptionsAutoRecover), SRes(@SOptionsEditorDisplay),
-      SRes(@SOptionsKeyMappings)];
+      SRes(@SOptionsKeyMappings), SRes(@SOptionsIdeEnvironment)];
     for var Index := 0 to High(Titles) do
     begin
       var Node := TTreeNode(Holder.Tree.RootNodes.Add);
@@ -9319,6 +9351,22 @@ begin
       16, 220);
     KeymapChoice.Parent := Holder.Pages[12];
     KeymapChoice.ItemIndex := if Options.Keymap = 'visualStudio' then 1 else 0;
+    { IDE Environment }
+    var WelcomeBox := TSCCheckBox.Create(Dialog);
+    WelcomeBox.Parent := Holder.Pages[13];
+    WelcomeBox.Caption := SRes(@SOptionsWelcomeAtStart);
+    WelcomeBox.Checked := Options.WelcomeAtStart;
+    WelcomeBox.SetBounds(16, 16, 400, 24);
+    var RecentLabel := TSCLabel.Create(Dialog);
+    RecentLabel.Parent := Holder.Pages[13];
+    RecentLabel.Caption := SRes(@SOptionsRecentCount);
+    RecentLabel.SetBounds(16, 52, 300, 20);
+    var RecentBox := TSpinEdit.Create(Dialog);
+    RecentBox.Parent := Holder.Pages[13];
+    RecentBox.Min := 1;
+    RecentBox.Max := 30;
+    RecentBox.Value := Options.RecentCount;
+    RecentBox.SetBounds(16, 74, 120, 28);
     Holder.Tree.OnSelectionChange := Holder.TreeSelected;
     if (APage > 0) and (APage < Holder.Tree.RootNodes.Count) then
     begin
@@ -9342,6 +9390,8 @@ begin
     Options.EditorActiveLine := DisplayBoxes[3].Checked;
     Options.EditorRightMargin := DisplayBoxes[4].Checked;
     Options.EditorRightMarginColumn := Round(MarginBox.Value);
+    Options.WelcomeAtStart := WelcomeBox.Checked;
+    Options.RecentCount := Round(RecentBox.Value);
     var WantedKeymap := if KeymapChoice.ItemIndex = 1 then 'visualStudio' else '';
     if WantedKeymap <> Options.Keymap then
     begin
@@ -9660,7 +9710,7 @@ procedure TIdeShell.ProjectOptionsDialog;
 begin
   if FFolder = '' then
     Exit;
-  ProjectOptionsDialogFor(FFolder, PlainCaption(SRes(@SCmdProjectOptions)));
+  ProjectOptionsDialogFor(FFolder, SRes(@SProjectOptionsFor, [ExtractFileName(ExcludeTrailingPathDelimiter(FFolder))]));
 end;
 
 procedure TIdeShell.DefaultProjectOptionsDialog;
@@ -9792,60 +9842,222 @@ begin
   end;
 end;
 
-procedure TIdeShell.ProjectOptionsDialogFor(const AFolder, ACaption: string);
+function TIdeShell.ReadProjectDetails(const AFolder: string): TProjectDetails;
+begin
+  Result := Default(TProjectDetails);
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  if not FileExists(ProjectFile) then
+    Exit;
+  var Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Exit;
+  try
+    var Flag := function(const AName: string): Boolean
+      begin
+        Result := Doc.Contains(AName) and Doc.B[AName];
+      end;
+    Result.Optimization := if Doc.Contains('optimization') then EnsureRange(Doc.I['optimization'], 0, 4)
+      else if Flag('optimize') then 2 else 0;
+    Result.RangeChecks := Flag('rangeChecks');
+    Result.OverflowChecks := Flag('overflowChecks');
+    Result.IOChecks := Flag('ioChecks');
+    Result.StackChecks := Flag('stackChecks');
+    Result.Assertions := Flag('assertions');
+    Result.HideHints := Flag('hideHints');
+    Result.HideWarnings := Flag('hideWarnings');
+    if Doc.Contains('disabledMessages') then
+    begin
+      var Items := Doc.A['disabledMessages'];
+      for var Index := 0 to Items.Count - 1 do
+        Result.DisabledMessages := Result.DisabledMessages + (if Index > 0 then ';' else '') + Items.S[Index];
+    end;
+    Result.MapFile := Flag('mapFile');
+    Result.StripSymbols := Flag('stripSymbols');
+    Result.StackSize := if Doc.Contains('stackSize') then Max(0, Doc.I['stackSize']) else 0;
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeShell.WriteProjectDetails(const AFolder: string; const ADetails: TProjectDetails);
+begin
+  var ProjectFile := IncludeTrailingPathDelimiter(AFolder) + 'lumi.json';
+  var Doc: TJsonObject := nil;
+  if FileExists(ProjectFile) then
+    Doc := ParseJsonObject(TFile.ReadAllText(ProjectFile, TEncoding.UTF8));
+  if Doc = nil then
+    Doc := TJsonObject.Create;
+  try
+    { false and 0 are the defaults: left out }
+    var SetFlag := procedure(const AName: string; AValue: Boolean)
+      begin
+        if AValue then
+          Doc.B[AName] := True
+        else if Doc.Contains(AName) then
+          Doc.Remove(AName);
+      end;
+    var SetNumber := procedure(const AName: string; AValue: Integer)
+      begin
+        if AValue > 0 then
+          Doc.I[AName] := AValue
+        else if Doc.Contains(AName) then
+          Doc.Remove(AName);
+      end;
+    SetNumber('optimization', ADetails.Optimization);
+    { the old switch (-O2) follows: lumi build reads "optimization" first }
+    SetFlag('optimize', ADetails.Optimization > 0);
+    SetFlag('rangeChecks', ADetails.RangeChecks);
+    SetFlag('overflowChecks', ADetails.OverflowChecks);
+    SetFlag('ioChecks', ADetails.IOChecks);
+    SetFlag('stackChecks', ADetails.StackChecks);
+    SetFlag('assertions', ADetails.Assertions);
+    SetFlag('hideHints', ADetails.HideHints);
+    SetFlag('hideWarnings', ADetails.HideWarnings);
+    var Numbers := ADetails.DisabledMessages.Split([';', ',', ' '], TStringSplitOptions.ExcludeEmpty);
+    if Length(Numbers) = 0 then
+    begin
+      if Doc.Contains('disabledMessages') then
+        Doc.Remove('disabledMessages');
+    end
+    else
+    begin
+      var List := Doc.A['disabledMessages'];
+      List.Clear;
+      for var Number in Numbers do
+        List.Add(Trim(Number));
+    end;
+    SetFlag('mapFile', ADetails.MapFile);
+    SetFlag('stripSymbols', ADetails.StripSymbols);
+    SetNumber('stackSize', ADetails.StackSize);
+    TFile.WriteAllText(ProjectFile, Doc.ToJSON(False), TEncoding.UTF8);
+  finally
+    Doc.Free;
+  end;
+end;
+
+procedure TIdeShell.ProjectOptionsDialogFor(const AFolder, ACaption: string; APage: Integer);
 begin
   { the defaults have no main file: a new project's is its own }
   var Defaults := SameText(ExcludeTrailingPathDelimiter(AFolder), ExcludeTrailingPathDelimiter(DefaultProjectFolder));
-  var Dialog := ModalDialog(ACaption, 480, 380);
+  var Dialog := ModalDialog(ACaption, 700, 460);
   try
+    { Delphi's Project Options: the pages in a tree on the left }
+    var Holder := TOptionsPages.Create(Dialog);
+    DialogButtons(Dialog);
+    Holder.Tree := TTreeView.Create(Dialog);
+    Holder.Tree.Parent := Dialog;
+    Holder.Tree.Align := alLeft;
+    Holder.Tree.Width := 170;
+    var Titles := [SRes(@SProjectPageGeneral), SRes(@SProjectPageCompiler), SRes(@SProjectPageHints),
+      SRes(@SProjectPageLinker), SRes(@SProjectPageRun)];
+    for var Index := 0 to High(Titles) do
+    begin
+      var Node := TTreeNode(Holder.Tree.RootNodes.Add);
+      Node.Text := Titles[Index];
+      Node.Hint := IntToStr(Index);
+      var Page := TSCPanel.Create(Dialog);
+      Page.Parent := Dialog;
+      Page.Align := alClient;
+      Page.Visible := Index = 0;
+      Holder.Pages := Holder.Pages + [Page];
+    end;
+    var Details := ReadProjectDetails(AFolder);
+    var LabelOn := procedure(APage: TSCPanel; const ACaption: string; ATop: Integer)
+      begin
+        var Caption := TSCLabel.Create(Dialog);
+        Caption.Parent := APage;
+        Caption.Caption := ACaption;
+        Caption.SetBounds(16, ATop, 460, 20);
+      end;
+    var BoxOn := function(APage: TSCPanel; const ACaption: string; AChecked: Boolean; ALeft, ATop: Integer): TSCCheckBox
+      begin
+        Result := TSCCheckBox.Create(Dialog);
+        Result.Parent := APage;
+        Result.Caption := ACaption;
+        Result.Checked := AChecked;
+        Result.SetBounds(ALeft, ATop, 440, 24);
+      end;
+    { General: the main file, the unit folders, the unit scopes }
     var Captions := [SRes(@SProjectMain), SRes(@SProjectPaths), SRes(@SProjectScopes)];
     var Values := [ReadProjectSetting(AFolder, 'main'), ReadProjectSetting(AFolder, 'paths'),
       ReadProjectSetting(AFolder, 'unitScopes')];
     var Edits: TArray<TSCEdit> := nil;
     for var Index := 0 to High(Captions) do
     begin
-      var Caption := TSCLabel.Create(Dialog);
-      Caption.Parent := Dialog;
-      Caption.Caption := Captions[Index];
-      Caption.SetBounds(12, 12 + Index * 58, 440, 20);
+      LabelOn(Holder.Pages[0], Captions[Index], 12 + Index * 58);
       var Edit := TSCEdit.Create(Dialog);
-      Edit.Parent := Dialog;
+      Edit.Parent := Holder.Pages[0];
       Edit.Text := Values[Index];
-      Edit.SetBounds(12, 34 + Index * 58, 440, 28);
+      Edit.SetBounds(16, 34 + Index * 58, 460, 28);
       Edits := Edits + [Edit];
     end;
     Edits[0].Enabled := not Defaults;
-    { the compiler: conditional defines, optimization, debug information }
-    var DefinesLabel := TSCLabel.Create(Dialog);
-    DefinesLabel.Parent := Dialog;
-    DefinesLabel.Caption := SRes(@SProjectDefines);
-    DefinesLabel.SetBounds(12, 186, 440, 20);
+    { Compiler: the defines, the optimization level, debug information, the run-time checks, assertions }
+    LabelOn(Holder.Pages[1], SRes(@SProjectDefines), 12);
     var Defines := TSCEdit.Create(Dialog);
-    Defines.Parent := Dialog;
+    Defines.Parent := Holder.Pages[1];
     Defines.Text := ReadProjectSetting(AFolder, 'defines');
-    Defines.SetBounds(12, 208, 440, 28);
-    var Optimize := TSCCheckBox.Create(Dialog);
-    Optimize.Parent := Dialog;
-    Optimize.Caption := SRes(@SProjectOptimize);
-    Optimize.Checked := ReadProjectFlag(AFolder, 'optimize');
-    Optimize.SetBounds(12, 246, 220, 24);
-    var DebugInfo := TSCCheckBox.Create(Dialog);
-    DebugInfo.Parent := Dialog;
-    DebugInfo.Caption := SRes(@SProjectDebugInfo);
-    DebugInfo.Checked := ReadProjectFlag(AFolder, 'debugInfo');
-    DebugInfo.SetBounds(240, 246, 220, 24);
-    var LeakBox := TSCCheckBox.Create(Dialog);
-    LeakBox.Parent := Dialog;
-    LeakBox.Caption := SRes(@SProjectLeakReport);
-    LeakBox.Checked := LeakReportWanted(AFolder);
-    LeakBox.SetBounds(12, 276, 440, 24);
+    Defines.SetBounds(16, 34, 460, 28);
+    LabelOn(Holder.Pages[1], SRes(@SProjectOptimizationLevel), 74);
+    var Level := TComboBox.Create(Dialog);
+    Level.Parent := Holder.Pages[1];
+    Level.SetBounds(16, 96, 160, 28);
+    Level.Items.Add(SRes(@SProjectOptimizationOff));
+    for var Number := 1 to 4 do
+      Level.Items.Add(IntToStr(Number));
+    Level.ItemIndex := Details.Optimization;
+    var DebugInfo := BoxOn(Holder.Pages[1], SRes(@SProjectDebugInfo), ReadProjectFlag(AFolder, 'debugInfo'), 16, 136);
+    var Assertions := BoxOn(Holder.Pages[1], SRes(@SProjectAssertions), Details.Assertions, 16, 164);
+    LabelOn(Holder.Pages[1], SRes(@SProjectRuntimeChecks), 200);
+    var RangeBox := BoxOn(Holder.Pages[1], SRes(@SProjectRangeChecks), Details.RangeChecks, 28, 224);
+    var OverflowBox := BoxOn(Holder.Pages[1], SRes(@SProjectOverflowChecks), Details.OverflowChecks, 28, 252);
+    var IOBox := BoxOn(Holder.Pages[1], SRes(@SProjectIOChecks), Details.IOChecks, 28, 280);
+    var StackBox := BoxOn(Holder.Pages[1], SRes(@SProjectStackChecks), Details.StackChecks, 28, 308);
+    { Hints and Warnings }
+    var HintsBox := BoxOn(Holder.Pages[2], SRes(@SProjectShowHints), not Details.HideHints, 16, 12);
+    var WarningsBox := BoxOn(Holder.Pages[2], SRes(@SProjectShowWarnings), not Details.HideWarnings, 16, 40);
+    LabelOn(Holder.Pages[2], SRes(@SProjectDisabledMessages), 80);
+    var MessagesBox := TSCEdit.Create(Dialog);
+    MessagesBox.Parent := Holder.Pages[2];
+    MessagesBox.Text := Details.DisabledMessages;
+    MessagesBox.SetBounds(16, 102, 460, 28);
+    { Linking }
+    var MapBox := BoxOn(Holder.Pages[3], SRes(@SProjectMapFile), Details.MapFile, 16, 12);
+    var StripBox := BoxOn(Holder.Pages[3], SRes(@SProjectStripSymbols), Details.StripSymbols, 16, 40);
+    LabelOn(Holder.Pages[3], SRes(@SProjectStackSize), 80);
+    var StackSizeBox := TSpinEdit.Create(Dialog);
+    StackSizeBox.Parent := Holder.Pages[3];
+    StackSizeBox.Min := 0;
+    StackSizeBox.Max := 1048576;
+    StackSizeBox.Value := Details.StackSize div 1024;
+    StackSizeBox.SetBounds(16, 102, 160, 28);
+    { Run }
+    var LeakBox := BoxOn(Holder.Pages[4], SRes(@SProjectLeakReport), LeakReportWanted(AFolder), 16, 12);
+    Holder.Tree.OnSelectionChange := Holder.TreeSelected;
+    if (APage > 0) and (APage < Holder.Tree.RootNodes.Count) then
+    begin
+      Holder.Tree.SelectNode(TTreeNode(Holder.Tree.RootNodes[APage]));
+      Holder.TreeSelected(nil);
+    end;
     Dialog.ActiveControl := if Defaults then Edits[1] else Edits[0];
-    DialogButtons(Dialog);
     if Dialog.ShowModal = mrOk then
     begin
       WriteProjectSettings(AFolder, Edits[0].Text, Edits[1].Text, Edits[2].Text);
-      WriteCompilerOptions(AFolder, Defines.Text, Optimize.Checked, DebugInfo.Checked);
+      WriteCompilerOptions(AFolder, Defines.Text, Level.ItemIndex > 0, DebugInfo.Checked);
       WriteLeakReportWanted(AFolder, LeakBox.Checked);
+      Details.Optimization := Max(0, Level.ItemIndex);
+      Details.Assertions := Assertions.Checked;
+      Details.RangeChecks := RangeBox.Checked;
+      Details.OverflowChecks := OverflowBox.Checked;
+      Details.IOChecks := IOBox.Checked;
+      Details.StackChecks := StackBox.Checked;
+      Details.HideHints := not HintsBox.Checked;
+      Details.HideWarnings := not WarningsBox.Checked;
+      Details.DisabledMessages := Trim(MessagesBox.Text);
+      Details.MapFile := MapBox.Checked;
+      Details.StripSymbols := StripBox.Checked;
+      Details.StackSize := Round(StackSizeBox.Value) * 1024;
+      WriteProjectDetails(AFolder, Details);
     end;
   finally
     Dialog.Free;
@@ -22871,9 +23083,50 @@ begin
       Shell.ApplyOptions;
       InspectorLook := InspectorLook and Shell.Instances.Visible and not Shell.Inspector.ShowStatusBar;
       Check('options page: object inspector', InspectorLook, BoolToStr(InspectorLook, True));
+      { IDE Environment: through the options file; the Reopen list no longer than asked }
+      var EnvironmentOptions := TIdeOptions.Defaults;
+      EnvironmentOptions.WelcomeAtStart := False;
+      EnvironmentOptions.RecentCount := 3;
+      var EnvironmentBack := TIdeOptions.FromJson(EnvironmentOptions.ToJson);
+      var KeptRecentCount := Shell.Options.RecentCount;
+      Shell.Options.RecentCount := 1;
+      var RecentShown := Length(Shell.RecentProjects);
+      Shell.Options.RecentCount := KeptRecentCount;
+      Check('options page: ide environment', not EnvironmentBack.WelcomeAtStart and (EnvironmentBack.RecentCount = 3) and
+        TIdeOptions.Defaults.WelcomeAtStart and (TIdeOptions.Defaults.RecentCount = 10) and (RecentShown <= 1),
+        Format('%d %d', [EnvironmentBack.RecentCount, RecentShown]));
       Check('options pages: compiling, environment, code insight', (DuringRun = '42|a=b') and (AfterRun = '') and
         not PageBack.ShowBuildProgress and (PageBack.CompletionDelay = 750) and not PageBack.AutoParameterHints and
         (PageBack.EnvironmentOverrides = 'A=1' + #10 + 'B=2'), Format('during %s, after "%s"', [DuringRun, AfterRun]));
+      { Project > Options' pages: the keys lumi build reads, read back the same; off and 0 left out }
+      var DetailsFolder := TPath.Combine(ExtractFilePath(MainFile), 'projectdetails-check');
+      ForceDirectories(DetailsFolder);
+      TFile.WriteAllText(TPath.Combine(DetailsFolder, 'lumi.json'), '{ "main": "P.dpr", "optimize": true }', TEncoding.UTF8);
+      var OldStyle := Shell.ReadProjectDetails(DetailsFolder);
+      var WantedDetails := Default(TProjectDetails);
+      WantedDetails.Optimization := 3;
+      WantedDetails.RangeChecks := True;
+      WantedDetails.IOChecks := True;
+      WantedDetails.HideHints := True;
+      WantedDetails.DisabledMessages := '5025;5027';
+      WantedDetails.MapFile := True;
+      WantedDetails.StackSize := 2097152;
+      Shell.WriteProjectDetails(DetailsFolder, WantedDetails);
+      var DetailsText := TFile.ReadAllText(TPath.Combine(DetailsFolder, 'lumi.json'), TEncoding.UTF8).Replace(' ', '')
+        .Replace(#9, '').Replace(#13, '').Replace(#10, '');
+      var DetailsBack := Shell.ReadProjectDetails(DetailsFolder);
+      WantedDetails.Optimization := 0;
+      WantedDetails.RangeChecks := False;
+      Shell.WriteProjectDetails(DetailsFolder, WantedDetails);
+      var Cleared := TFile.ReadAllText(TPath.Combine(DetailsFolder, 'lumi.json'), TEncoding.UTF8);
+      TDirectory.Delete(DetailsFolder, True);
+      Check('project options: compiler, hints, linker', (OldStyle.Optimization = 2) and
+        DetailsText.Contains('"optimization":3') and DetailsText.Contains('"rangeChecks":true') and
+        DetailsText.Contains('"disabledMessages":["5025","5027"]') and DetailsText.Contains('"stackSize":2097152') and
+        not DetailsText.Contains('overflowChecks') and (DetailsBack.Optimization = 3) and DetailsBack.IOChecks and
+        DetailsBack.HideHints and (DetailsBack.DisabledMessages = '5025;5027') and DetailsBack.MapFile and
+        not Cleared.Contains('optimization') and not Cleared.Contains('"optimize"') and not Cleared.Contains('rangeChecks'),
+        DetailsText);
       { Project > Default Options: a new project's lumi.json from them, its own main file, paths "." when not set }
       var KeptDefaultFolder := Shell.DefaultProjectFolder;
       Shell.DefaultProjectFolder := TPath.Combine(ExtractFilePath(MainFile), 'defaultproject-check');
@@ -25249,8 +25502,9 @@ begin
     Shell.OpenFolder(GetCurrentDir);
   { the edits a crash left (Autorecover): offered back }
   Shell.OfferRecovery;
-  { Delphi opens with its Welcome Page in front }
-  Shell.ShowWelcome;
+  { Delphi opens with its Welcome Page in front (unless Tools > Options > IDE Environment says not) }
+  if Shell.Options.WelcomeAtStart then
+    Shell.ShowWelcome;
   { other programs reach the IDE: a named pipe and local HTTP, found through
     %LOCALAPPDATA%\Lumi\ide\<pid>.json (lumi ide call ...) }
   SplashStep(Splash, SRes(@SSplashPlugins));
